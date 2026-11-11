@@ -40,7 +40,7 @@ const ICON = <Rocket className="size-6 text-muted-foreground" aria-hidden />;
 export function DeploymentDetailPending()
 {
     return (
-        <DetailFramePending crumbs={[{ label: "배포", href: paths.deployments() }]} icon={ICON} actions={<Button disabled><ArrowRight data-icon="inline-start" aria-hidden />지금 실행</Button>}>
+        <DetailFramePending crumbs={[{ label: "에이전트", href: paths.agents() }]} icon={ICON} actions={<Button disabled><ArrowRight data-icon="inline-start" aria-hidden />지금 실행</Button>}>
             <Tabs value="config" className="pt-6">
                 <TabsList variant="line">
                     <TabsTrigger value="config" disabled>구성</TabsTrigger>
@@ -78,7 +78,7 @@ export function DeploymentDetail({ params }: { readonly params: Promise<{ id: st
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="배포가 없어요" description="지워졌거나 볼 수 없는 배포예요." action={<Button nativeButton={false} render={<Link href={paths.deployments()} />}>배포 목록</Button>} />;
+        return <EmptyState className="h-full" title="배포가 없어요" description="지워졌거나 볼 수 없는 배포예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 보기</Button>} />;
     }
 
     const { deployment } = detail;
@@ -122,7 +122,7 @@ export function DeploymentDetail({ params }: { readonly params: Promise<{ id: st
 
     return (
         <DetailFrame
-            crumbs={[{ label: "배포", href: paths.deployments() }, { label: deployment.name }]}
+            crumbs={[{ label: "에이전트", href: paths.agents() }, { label: deployment.name }]}
             icon={ICON}
             title={<>{deployment.name}<StatusBadge tone={STATUS[deployment.status].tone} label={STATUS[deployment.status].label} /></>}
             description={createdOn(deployment.hiredAt)}

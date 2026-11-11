@@ -25,13 +25,31 @@ const rename = async (page: Page, name: string): Promise<void> =>
 
 test.describe("에이전트", () =>
 {
-    test("사이드바의 에이전트로 들어가 만들기로 가면 설명 칸과 템플릿이 서고, 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
+    test("다이렉트 메시지의 「+」로 템플릿을 배포하면 그 배포와의 DM 이 사이드바에 서고, 아이콘 줄의 에이전트는 사이드바를 맨 위 겹으로 둔 채 탐색 화면을 열며, 만들기의 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
     {
+        const direct = `리뷰 비서 ${Date.now()}`;
+
         await page.goto("/sessions");
+        await page.getByRole("button", { name: "DM 만들기" }).click();
+
+        const deploy = page.getByRole("dialog", { name: "에이전트 배포하기" });
+
+        await deploy.getByRole("combobox", { name: "배포할 에이전트" }).fill("리뷰");
+        await page.getByRole("option", { name: "코드 리뷰어 템플릿" }).click();
+        await expect(deploy.getByRole("textbox", { name: "배포 이름" })).toHaveValue("코드 리뷰어");
+        await deploy.getByRole("textbox", { name: "배포 이름" }).fill(direct);
+        await expect(deploy.getByRole("combobox", { name: "환경" })).toHaveValue("기본");
+        await deploy.getByRole("button", { name: "배포하고 DM 열기" }).click();
+        await expect(page).toHaveURL(/\/sessions\?instance=[0-9a-f-]{36}$/);
+        await expect(page.getByRole("list", { name: "다이렉트 메시지" })).toContainText(direct);
+
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트", exact: true }).click();
-        await expect(page).toHaveURL(/\/agents\/overview$/);
-        await expect(page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link")).toHaveText(["개요", "만들기", "에이전트", "세션", "배포", "환경", "메모리"]);
-        await page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link", { name: "만들기" }).click();
+        await expect(page).toHaveURL(/\/agents$/);
+        await expect(page.getByRole("list", { name: "에이전트 메뉴" })).toHaveCount(0);
+        await expect(page.locator('[data-slot="drill-layer"]')).toHaveCount(0);
+        await expect(page.getByRole("group", { name: "분류" }).getByRole("button")).toHaveText(["전체", "우리 조직", "개발", "문서", "운영", "리서치"]);
+        await expect(page.getByRole("list", { name: "추천" }).getByRole("listitem")).toHaveCount(4);
+        await page.getByRole("button", { name: "만들기", exact: true }).click();
 
         await expect(page.getByRole("heading", { name: "어떤 에이전트를 만들까요?" })).toBeVisible();
         await expect(page.getByRole("textbox", { name: "에이전트 설명" })).toBeVisible();
@@ -103,6 +121,7 @@ test.describe("에이전트", () =>
         {
             await page.goto(`${path}/deploy`);
             await expect(page.getByRole("heading", { name: "배포 만들기" })).toBeVisible();
+            await expect(page.getByRole("combobox", { name: "에이전트", exact: true })).toHaveValue(`정리 ${stamp}`);
             await page.getByRole("textbox", { name: "배포 이름" }).fill(name);
             await page.getByRole("textbox", { name: "초기 메시지" }).fill(message);
             await page.getByRole("button", { name: "배포 만들기" }).click();

@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 
 import type { SessionView } from "@os-playground/session";
 import { Blocks, BookOpen, Code, FileText, GitBranch, Image, Monitor, Settings } from "@os-playground/ui/icons";
 
 import { instanceMemory, type MemoryView } from "@/lib/agentsApi";
 import { bootedLabel, type SessionEnvironment } from "@/lib/environments";
-import { paths } from "@/lib/paths";
 
 import { ContextSection } from "./ContextSection";
 import { Fold } from "./Fold";
@@ -93,7 +91,7 @@ export function InfoPanel({ view, instanceId, environment, contextUpdatedAt, onO
         <section aria-label="세션 정보" data-slot="session-rail" className="flex h-full min-h-0 flex-col overflow-y-auto border-l border-border text-[length:var(--ui-text-sm)]">
             <Section title="환경">
                 <IconRow icon={<Monitor aria-hidden />}>
-                    {environment === undefined ? <span>로컬</span> : <Link href={paths.environment(environment.id)} className="truncate hover:underline">{environment.name}</Link>}
+                    {environment === undefined ? <span>로컬</span> : <span className="truncate">{environment.name}</span>}
                     <Settings aria-hidden className="ml-auto" />
                 </IconRow>
                 {environment?.computer === undefined

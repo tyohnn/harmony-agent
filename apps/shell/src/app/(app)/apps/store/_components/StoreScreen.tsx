@@ -88,6 +88,12 @@ export function StoreScreenPending({ kind, toolbar }: { readonly kind: StoreKind
     );
 }
 
+/** 틀 없이 스토어 한 종류의 카드만. 사용자 지정의 커넥터 탭이 공통 틀 안에 끼운다 */
+export function StoreBody({ kind, query = "" }: { readonly kind: StoreKind; readonly query?: string })
+{
+    return kind === "connectors" ? <StoreConnectors query={query} /> : <StoreApps query={query} />;
+}
+
 /**
  * 스토어 한 종류. 옛 스토어의 탭 하나를 떼어 낸 것이라 탭 없이 커넥터 또는 앱 카드만 그린다. `query` 는 이름으로 거른다.
  */
@@ -95,7 +101,7 @@ export function StoreScreen({ kind, query = "", toolbar }: { readonly kind: Stor
 {
     return (
         <ScreenFrame title={TITLES[kind]} toolbar={toolbar}>
-            {kind === "connectors" ? <StoreConnectors query={query} /> : <StoreApps query={query} />}
+            <StoreBody kind={kind} query={query} />
         </ScreenFrame>
     );
 }
