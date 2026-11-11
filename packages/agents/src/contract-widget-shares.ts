@@ -134,7 +134,7 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.findWidgetShareByPublicHash(hash)).toMatchObject({ tenantId: A, share: { id: shareId } });
     });
 
-    it("공유 목록은 그 조직의 공유를 고친 때가 늦은 것부터 100줄까지 돌려준다", async () =>
+    it("공유 목록은 그 조직의 공유를 고친 때가 늦은 것부터 100줄까지 돌려주고, 같은 때면 번호 차례다", async () =>
     {
         const store = await ready();
         const tenant = id();
@@ -147,6 +147,10 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         const middle = await store.saveWidgetShare(tenant, sharing(sessionId, id(), 2, "가운데"));
 
         expect((await store.listWidgetShares(tenant)).map((share) => share.id)).toEqual([newer?.id, middle?.id, older?.id]);
+
+        const tied = [await store.saveWidgetShare(tenant, sharing(sessionId, id(), 200)), await store.saveWidgetShare(tenant, sharing(sessionId, id(), 200))].map((share) => share?.id ?? "");
+
+        expect((await store.listWidgetShares(tenant)).slice(0, 2).map((share) => share.id)).toEqual([...tied].sort());
 
         for (let minute = 4; minute < 104; minute += 1)
         {

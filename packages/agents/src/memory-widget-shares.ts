@@ -65,7 +65,7 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
             Object.values(state.widgetShares)
                 .filter((stored) => stored.tenantId === tenantId)
                 .map((stored) => stored.share)
-                .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+                .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
                 .slice(0, WIDGET_SHARE_LIST_MAX)
                 .map(copy),
         deleteWidgetShare: async (tenantId, shareId) =>
