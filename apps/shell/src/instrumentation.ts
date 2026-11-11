@@ -23,7 +23,8 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { ensureHarmonies, installByteStore, installDurable, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler } = await import("@os-playground/kernel");
+    const { ensureHarmonies, installByteStore, installChangeBus, installDurable, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler } = await import("@os-playground/kernel");
+    const { broadcastChangeBus, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
     const bytes = chooseByteStore(process.env, kernelEnv().root);
@@ -35,6 +36,16 @@ export async function register(): Promise<void>
 
     await installStore(ledger.store);
     installByteStore(bytes.bytes);
+
+    // ⚠ 「바뀌었음」 버스(2026-11-11). 서버가 여럿인 운영에서는 Supabase Broadcast 로 인스턴스 사이에 퍼뜨리고, 그 밖에는 메모리 버스다(`lib/changeBus.ts`)
+    const changes = chooseChangeBus(process.env);
+
+    if (changes.kind === "supabase")
+    {
+        const { supabaseBroadcastChannel } = await import("./lib/changeBusSupabase");
+
+        installChangeBus(broadcastChangeBus(supabaseBroadcastChannel(changes.url, changes.key), (error) => console.error("[shell] 「바뀌었음」을 Broadcast 로 보내지 못했어요", error)));
+    }
 
     if (!bytes.ok)
     {
