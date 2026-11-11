@@ -81,6 +81,7 @@ export { ensureHarmonies } from "./harmony";
 export { dmSessionOf, sendToDm } from "./dm";
 export { completeDmThread, dmThreadsOf, openDmThread } from "./dm-threads";
 export { mentionCandidates } from "./mention-context";
+export { dmToggles, setDmToggle, type DmToggles, type ToggleRow } from "./toggles";
 export type { MentionCandidate } from "./mention-context";
 export type { CompletedDmThread, DmThreadSummary } from "./dm-threads";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";

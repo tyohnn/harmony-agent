@@ -28,6 +28,7 @@ import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
 import { wideningGate } from "./widening";
 import { prepareTurnFolders } from "./turn-folders";
+import { dmTurnedOff, withoutOffApps } from "./toggles";
 
 /**
  * 실물 차례의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 차례를 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 돌린다.
@@ -140,7 +141,9 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     });
     // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
     const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
-    const apps = loadedSeat.apps;
+    // ⚠ DM · DM 스레드는 그 DM 을 연 사람이 「+」 메뉴에서 끈 앱을 싣지 않는다(2026-11-11, `toggles.ts`). 채널의 차례는 좁히지 않는다
+    const off = await dmTurnedOff(session.id, config);
+    const apps = withoutOffApps(loadedSeat.apps, off);
     // ⚠ 사람이 `@` 로 고른 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 고른 앱은 그 차례에 곧바로 싣는다(2026-11-08)
     const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
     const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
