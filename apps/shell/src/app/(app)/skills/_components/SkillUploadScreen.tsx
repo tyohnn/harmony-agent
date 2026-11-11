@@ -141,7 +141,6 @@ export function SkillUploadScreen()
                     data-over={over || undefined}
                     role="button"
                     tabIndex={0}
-                    aria-label="스킬 파일 고르기"
                     className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10 text-center hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring data-over:border-ring data-over:bg-muted/40"
                     onClick={() => input.current?.click()}
                     onKeyDown={(event) =>

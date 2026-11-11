@@ -252,8 +252,8 @@ export function SkillFileExplorer({ files, folders, active, disabled = false, on
                                             {row.kind === "folder"
                                                 ? (
                                                     <>
-                                                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${row.name} 안에 파일 만들기`} title="안에 새 파일" disabled={disabled} onClick={() => begin("file", row.path)}><Added icon={<File aria-hidden />} /></Button>
-                                                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${row.name} 안에 폴더 만들기`} title="안에 새 폴더" disabled={disabled} onClick={() => begin("folder", row.path)}><Added icon={<Folder aria-hidden />} /></Button>
+                                                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${row.name} 안에 새 파일`} title="안에 새 파일" disabled={disabled} onClick={() => begin("file", row.path)}><Added icon={<File aria-hidden />} /></Button>
+                                                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${row.name} 안에 새 폴더`} title="안에 새 폴더" disabled={disabled} onClick={() => begin("folder", row.path)}><Added icon={<Folder aria-hidden />} /></Button>
                                                     </>
                                                 )
                                                 : null}
