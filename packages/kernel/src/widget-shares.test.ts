@@ -383,7 +383,7 @@ describe("조직의 공유 목록", () =>
         expect(await rowOf(person(jisu.tenantId, JISU))).toMatchObject({ canManage: false });
     });
 
-    it("원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 싣는다. 남의 DM · 들어가지 않은 비공개 채널 · 지운 세션의 번호는 싣지 않는다", async () =>
+    it("남의 DM · 들어가지 않은 비공개 채널의 공유는 목록에 서지 않고, 원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 싣는다. 세션을 지운 공유는 서되 번호가 없다 — 목록이 링크를 모르는 사람에게 숨은 대화의 화면을 드러내지 않는다", async () =>
     {
         const secret = await createTeam("목록 비공개", jisu, NOW, { visibility: "private" });
         const dm = await shareIn(jisu, { openedBy: JISU.userId, header: { dm: true } });
@@ -400,8 +400,11 @@ describe("조직의 공유 목록", () =>
 
         expect(row(mine, dm.shareId)).toMatchObject({ sessionId: dm.sessionId });
         expect(row(mine, hidden.shareId)).toMatchObject({ sessionId: hidden.sessionId });
-        expect(row(theirs, dm.shareId)).not.toHaveProperty("sessionId");
-        expect(row(theirs, hidden.shareId)).not.toHaveProperty("sessionId");
+        expect(row(theirs, dm.shareId)).toBeUndefined();
+        expect(row(theirs, hidden.shareId)).toBeUndefined();
+        expect(await widgetShare(dm.shareId, seoyeon)).toMatchObject({ ok: true });
+        expect(row(theirs, gone.shareId)).toMatchObject({ id: gone.shareId });
+        expect(row(theirs, gone.shareId)).not.toHaveProperty("sessionId");
         expect(row(theirs, open.shareId)).toMatchObject({ sessionId: open.sessionId });
         expect(row(mine, gone.shareId)).not.toHaveProperty("sessionId");
         expect(JSON.stringify(theirs)).not.toContain(dm.sessionId);
