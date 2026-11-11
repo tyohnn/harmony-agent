@@ -7,7 +7,7 @@ import type { KernelConfig } from "./config";
 import { listApps } from "./apps";
 import { listSpace, listSpaces, readDriveFile } from "./drive";
 import { scopeOf, spaceId } from "./system-tools/drive";
-import { dmInstance, turnedOffFor, withoutOffApps } from "./toggles";
+import { dmInstance, dmTurnedOff } from "./toggles";
 
 /**
  * 멘션의 문맥(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
@@ -153,10 +153,10 @@ export const mentionCandidates = async (config: KernelConfig, instanceId?: strin
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
         listApps(config),
-        dmInstance(instanceId, config).then((instance) => (instance === undefined ? turnedOffOf([]) : turnedOffFor(userId, instance.id, config))),
+        dmInstance(instanceId, config).then((instance) => (instance === undefined ? turnedOffOf([]) : dmTurnedOff(userId, instance.id, config))),
     ]);
     // ⚠ 그 사람이 그 배포(주지 않으면 하모니)와의 DM 에서 끈 앱은 고를 수 없다. DM 의 차례가 싣지 않기 때문이다(2026-11-11, `toggles.ts`)
-    const apps = withoutOffApps(installed, off);
+    const apps = installed.filter((app) => !off.apps.has(app.id));
     const listed = await Promise.all((spaces ?? []).filter((space) => MENTION_SPACES.has(space.scope.kind)).map(async (space) => ({ space, entries: (await listSpace(space.scope, { type: "user_actor", userId }, config)) ?? [] })));
     const files = listed.flatMap(({ space, entries }) => entries.filter((entry) => entry.shared === undefined).map((entry): MentionCandidate => ({
         kind: "file",

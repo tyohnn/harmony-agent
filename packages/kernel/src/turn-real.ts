@@ -1,12 +1,11 @@
 import { audienceOf, specOf, type Briefing, type Instance } from "@os-playground/agents";
-import type { AppManifest } from "@os-playground/apps";
 import { speakerOf, type AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
 import { listApps } from "./apps";
-import { seatLoad, type SeatLoad } from "./attach-seat";
+import { seatLoad } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import { mentionContext } from "./mention-context";
 import type { KernelConfig } from "./config";
@@ -29,7 +28,7 @@ import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
 import { wideningGate } from "./widening";
 import { prepareTurnFolders } from "./turn-folders";
-import { dmLoad, dmTurnedOff, withoutOffSkills } from "./toggles";
+import { withoutOffSkills } from "./toggles";
 
 /**
  * 실물 차례의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 차례를 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 돌린다.
@@ -140,18 +139,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ DM · DM 스레드는 조직이 설치한 것을 모두 싣고 그 DM 을 연 사람이 그 배포에서 끈 것만 뺀다(2026-11-11, `toggles.ts`).
-    //   그 밖의 배포 세션(채널)은 아직 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
-    const installed = await listApps(config);
-    const off = await dmTurnedOff(session.id, config);
-    const loadedSeat: SeatLoad & { readonly skillApps?: ReadonlyArray<AppManifest> } = off === undefined
-        ? await seatLoad(session.id, instance?.record.id, installed, config)
-        : await dmLoad(installed, off, instance?.definition?.skills ?? [], config);
+    // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 싣고 그 세션의 자리(DM · 채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
+    //   배포 없는 세션은 설치한 앱을 모두 싣는다
+    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [] }, await listApps(config), config);
     const apps = loadedSeat.apps;
     // ⚠ 사람이 `@` 로 고른 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 고른 앱은 그 차례에 곧바로 싣는다(2026-11-08)
     const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
     const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
-    const appSkills = await skillPlugins(loadedSeat.skillApps ?? apps, config);
+    const appSkills = await skillPlugins(loadedSeat.skillApps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
     // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
@@ -161,8 +156,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ DM 을 연 사람이 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
-    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, off);
+    // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
+    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, loadedSeat.off);
 
     // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 사건 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
     //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)

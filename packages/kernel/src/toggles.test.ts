@@ -4,17 +4,20 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { HookInput, Options, SDKControlGetContextUsageResponse, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { blankConfig, systemPrincipal, toggleSeatKey, type Principal } from "@os-playground/agents";
 import { personHolder } from "@os-playground/apps";
 import { decodeRecording, type SpeakerRef } from "@os-playground/session";
 
+import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { removeApp } from "./app-events";
 import { attach } from "./attach";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { saveAppKey } from "./connector-installs";
+import { savePublisherProfile } from "./connectors";
 import { createAgent, hire } from "./instances";
 import { mentionCandidates } from "./mention-context";
 import { archiveOrgSkill, createOrgSkill } from "./org-skills";
@@ -25,7 +28,7 @@ import { addTeamMember, createTeam } from "./teams";
 import { fakeSdk, type FakeStep } from "./testing/fake-sdk";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { changeToolPermissions } from "./tool-permissions";
-import { dmToggles, setDmToggle, type DmToggles } from "./toggles";
+import { channelToggles, dmToggles, setChannelToggle, setDmToggle, type DmToggles } from "./toggles";
 import { realTurn } from "./turn-real";
 import { openInstanceSession } from "./turns";
 
@@ -372,5 +375,106 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect(await setDmToggle(cast.writer, { kind: "app", id: "notion" }, false, system)).toBe("missing");
         expect(await dmToggles("없는-배포", me)).toBeUndefined();
         expect(await dmToggles(cast.writer, system)).toBeUndefined();
+    });
+});
+
+describe("채널의 켜기", () =>
+{
+    /** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 배포의 스레드 세션을 연다(차례는 돌리지 않는다) */
+    const threadOf = async (teamId: string, instanceId: string): Promise<string> =>
+    {
+        const root = await me.store.addChannelMessage(me.tenantId, { id: crypto.randomUUID(), channel: { kind: "team", teamId }, author: { type: "user", userId: LOCAL_USER.id }, text: "정리해 줘", at: "2026-11-11T00:00:00.000Z" });
+
+        return (await openInstanceSession(instanceId, system, { threadId: root?.id ?? "" }))?.id ?? "";
+    };
+
+    const channelOf = async (teamId: string, instanceId: string): Promise<string> => (await openInstanceSession(instanceId, system, { channel: { key: `team:${teamId}` } }))?.id ?? "";
+
+    it("채널에서 아무것도 끄지 않으면 조직이 설치한 앱이 코디네이터의 채널 세션과 팀원의 스레드 세션 차례에 모두 실린다 — 붙이지 않아도", async () =>
+    {
+        // 보드는 어디에도 붙지 않았다
+        for (const sessionId of [await channelOf(cast.team, cast.lead), await threadOf(cast.team, cast.lead)])
+        {
+            const ran = await run(sessionId, { inbound: { person: ME } });
+
+            expect(serversOf(ran)).toEqual(expect.arrayContaining(["board", "notion", "slack"]));
+            expect(ran.spec?.mcpServers.board).toMatchObject({ alwaysLoad: false });
+        }
+    });
+
+    it("채널에서 끈 앱은 그 채널의 모든 차례에 실리지 않고, 다른 채널에는 실린다", async () =>
+    {
+        const other = (await createTeam("기획", me))?.id ?? "";
+
+        await addTeamMember(other, { type: "instance", instanceId: cast.lead }, me);
+        expect(await setChannelToggle({ kind: "team", teamId: cast.team }, { kind: "app", id: "board" }, false, me)).toBe("saved");
+
+        for (const sessionId of [await channelOf(cast.team, cast.lead), await threadOf(cast.team, cast.lead)])
+        {
+            expect(serversOf(await run(sessionId, { inbound: { person: ME } }))).not.toContain("board");
+        }
+
+        expect(serversOf(await run(await channelOf(other, cast.lead), { inbound: { person: ME } }))).toContain("board");
+        expect((await channelToggles({ kind: "team", teamId: cast.team }, me))?.apps.find((row) => row.id === "board")?.on).toBe(false);
+
+        await setChannelToggle({ kind: "team", teamId: cast.team }, { kind: "app", id: "board" }, true, me);
+    });
+
+    it("채널의 켜기 설정은 채널의 목적을 고칠 수 있는 사람만 바꾼다. 구성원이 아니면 거절한다", async () =>
+    {
+        const scope = { kind: "team" as const, teamId: cast.team };
+
+        // 동료는 공개 팀 채널을 보지만 팀원이 아니다
+        expect((await channelToggles(scope, colleague))?.editable).toBe(false);
+        expect(await setChannelToggle(scope, { kind: "app", id: "notion" }, false, colleague)).toBe("not-member");
+        expect((await channelToggles(scope, me))?.editable).toBe(true);
+
+        await addTeamMember(cast.team, { type: "user", userId: COLLEAGUE_USER.id }, me);
+
+        expect(await setChannelToggle(scope, { kind: "app", id: "notion" }, false, colleague)).toBe("saved");
+        expect((await channelToggles(scope, me))?.apps.find((row) => row.id === "notion")?.on).toBe(false);
+
+        await setChannelToggle(scope, { kind: "app", id: "notion" }, true, colleague);
+    });
+
+    it("볼 수 없는 채널 · 설치하지 않은 앱을 끄려 하면 없는 것으로 답한다", async () =>
+    {
+        const hidden = (await createTeam("비밀", me, new Date(), { visibility: "private" }))?.id ?? "";
+
+        expect(await channelToggles({ kind: "team", teamId: hidden }, colleague)).toBeUndefined();
+        expect(await setChannelToggle({ kind: "team", teamId: hidden }, { kind: "app", id: "notion" }, false, colleague)).toBe("missing");
+        expect(await setChannelToggle({ kind: "team", teamId: cast.team }, { kind: "app", id: "nowhere" }, false, me)).toBe("missing");
+    });
+});
+
+describe("정의는 켜기의 대상이 아니다", () =>
+{
+    it("정의가 스킬을 적은 앱을 사람이 DM 에서 꺼도 그 스킬은 실린다. 앱 서버는 싣지 않는다", async () =>
+    {
+        const appId = `tidy-${crypto.randomUUID().slice(0, 8)}`;
+        const bundle = zipSync({
+            [`${appId}/plugin.json`]: strToU8(JSON.stringify({ name: appId, version: "1.0.0", extensions: { "os-playground": { displayName: "정리", permissions: [], supportEmail: "help@example.com" } } })),
+            [`${appId}/mcp.json`]: strToU8(JSON.stringify({ mcpServers: { tidy: { type: "streamable-http", url: CLOSED } } })),
+            [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 카드를 정리해요.\n---\n\n끝낸 카드를 지워요.\n"),
+        });
+
+        await savePublisherProfile({ displayName: "개발자" }, me);
+
+        const uploaded = await uploadBundle(bundle, me);
+
+        expect(uploaded.ok && (await installOwnVersion(uploaded.version.id, undefined, me)).ok).toBe(true);
+
+        const config = { ...blankConfig("정리"), skills: [{ type: "custom" as const, skill_id: `${appId}:tidy` }] };
+        const tidy = (await hire((await createAgent(config, me)).id, { name: "정리" }, me))?.id ?? "";
+
+        await setDmToggle(tidy, { kind: "app", id: appId }, false, me);
+
+        const ran = await run(await dmOf(tidy), { by: ME });
+
+        expect(serversOf(ran)).not.toContain(appId);
+        expect(pluginSkillsOf(ran)).toContain("tidy");
+        expect(ran.options?.skills).toEqual([`${appId}:tidy`]);
+
+        await removeApp(appId, me);
     });
 });
