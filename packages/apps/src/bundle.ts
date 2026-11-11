@@ -432,6 +432,8 @@ export interface AppVersion
     readonly read: BundleRead;
     /** 스킬의 본문. 경로 → 글이다 */
     readonly skillFiles: Readonly<Record<string, string>>;
+    /** 스토어 상세의 내용 탭에 보이는 묶음의 공개 글 파일(`publicContentFiles`). 이 칸이 생기기 전에 올린 판에는 없고 그때는 `skillFiles` 가 내용이다 */
+    readonly contentFiles?: Readonly<Record<string, string>>;
     /** 묶음의 주소로 찾은 커넥터. 없으면 제출할 때 등록을 권한다 */
     readonly connectorId?: string;
     /** 묶음의 로고(`read.logo` 가 가리키는 그림). 없으면 이은 커넥터의 로고나 이름의 첫 글자다 */
