@@ -43,8 +43,8 @@ export type Attachment = typeof Attachment.Type;
 /**
  * 에이전트가 다른 세션에 전한 말의 꼬리표(10c-4). 사람이 아니라 에이전트가 시스템 도구로 보낸 말이면 `user.said` 에 붙는다.
  *
- * - `via`: 어느 도구로 왔나. 코디네이터가 새 스레드를 열며(`thread.open`) · 이미 있는 스레드에(`thread.send`), 스레드의 에이전트가
- *   코디네이터에게(`coordinator.send`) 보냈다.
+ * - `via`: 어느 도구로 왔나. 새 스레드를 열며(`thread.open`, 맡기기와 자기 스레드 모두) · 이미 있는 스레드에(`thread.send`), 스레드의 에이전트가
+ *   코디네이터에게(`coordinator.send`) 보냈다. `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구라 지난 사건을 읽으려고만 남긴다.
  * - `origin` · `hops`: 사슬. 처음 차례(사람의 말 · 시계 · 웹훅이 연 차례)의 번호와, 그 뒤 에이전트끼리 몇 번째로 전한 말인지다.
  *   커널이 이 둘로 사람이 끼지 않은 전하기를 센다.
  */

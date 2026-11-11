@@ -1,4 +1,4 @@
-import type { SessionStatus } from "@os-playground/session";
+import { personName, type SessionStatus } from "@os-playground/session";
 
 /**
  * 하모니 얼굴(두 물방울)의 규칙. 그리는 것은 `components/harmony/HarmonyFace` 가 하고, 여기는 상태 → 표정과 모양의 숫자만 둔다.
@@ -8,6 +8,16 @@ import type { SessionStatus } from "@os-playground/session";
  * ⚠ 표정은 세션이 이미 아는 값에서 고른다. 감정 태그 같은 모델의 출력은 아직 읽지 않는다.
  */
 export type HarmonyMood = "idle" | "thinking" | "talking" | "waiting" | "done" | "failed";
+
+/** 하모니의 첫 화면의 인사. 이름을 받았으면 그 사람을 부르고, 받기 전이나 받지 못하면 이름 없이 인사한다 */
+export const harmonyGreeting = (name: string | undefined): string =>
+    name === undefined || name.trim() === "" ? "반가워요" : `${personName(name)}, 반가워요`;
+
+/** 하모니의 첫 화면에서 입력칸 아래에 서는 해 볼 말. 누르면 입력칸에 담긴다 */
+export const HARMONY_SUGGESTIONS: ReadonlyArray<string> = ["블로그 글 초안 써 줘", "회의록 정리해 줘", "경쟁사 소식 찾아 줘", "이번 주 할 일 정리해 줘"];
+
+/** 하모니에게 보내는 입력칸의 안내 */
+export const HARMONY_PLACEHOLDER = "하모니에게 말해 보세요";
 
 /** 세션의 상태로 고르는 표정. 끝난 차례(`finished`)는 쉼이다. 「끝남」은 방금 끝난 순간에만 부르는 쪽이 넘긴다 */
 export const moodOf = (status: SessionStatus | undefined, writing = false): HarmonyMood =>

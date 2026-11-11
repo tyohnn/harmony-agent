@@ -21,7 +21,7 @@ describe("DM 의 끝난 스레드 알림", () =>
 
     it("DM 세션의 브리핑은 끝난 스레드마다 제목 · 결과 · 마지막 답을 싣고, 알림이 없으면 서지 않는다", () =>
     {
-        const briefing = composeDmBriefing({ notes: [note("a", "표지 고치기")], tools: ["mcp__os__dm_thread"] });
+        const briefing = composeDmBriefing({ notes: [note("a", "표지 고치기")], tools: ["mcp__os__thread_open"] });
 
         expect(briefing?.mode).toBe("dm");
         expect(briefing?.text).toContain("「표지 고치기」");

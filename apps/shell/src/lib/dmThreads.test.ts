@@ -43,11 +43,12 @@ describe("「스레드」 곁칸의 묶음", () =>
 
 describe("본문에 끼우는 스레드", () =>
 {
-    it("dm.thread 호출은 그 결과의 스레드 번호와 제목으로 카드가 된다. 실패했거나 결과를 읽지 못하면 카드가 아니다", () =>
+    it("DM 에서 연 thread.open 호출은 그 결과의 스레드 번호와 제목으로 카드가 된다. 실패했거나 결과를 읽지 못하거나 채널에서 맡긴 결과면 카드가 아니다", () =>
     {
-        expect(threadOfCall({ name: "mcp__os__dm_thread", output: JSON.stringify({ thread: "s-1", title: "표지 손보기" }), status: "succeeded" })).toEqual({ id: "s-1", title: "표지 손보기" });
-        expect(threadOfCall({ name: "mcp__os__dm_thread", output: "DM 에서만 스레드를 열 수 있어요.", status: "failed" })).toBeUndefined();
+        expect(threadOfCall({ name: "mcp__os__thread_open", output: JSON.stringify({ thread: "s-1", title: "표지 손보기" }), status: "succeeded" })).toEqual({ id: "s-1", title: "표지 손보기" });
+        expect(threadOfCall({ name: "mcp__os__thread_open", output: "DM 에서만 스레드를 열 수 있어요.", status: "failed" })).toBeUndefined();
         expect(threadOfCall({ name: "mcp__os__drive_read", output: JSON.stringify({ thread: "s-1", title: "x" }), status: "succeeded" })).toBeUndefined();
+        expect(threadOfCall({ name: "mcp__os__thread_open", output: JSON.stringify({ channel: "team:t-1", messageId: "m-1", member: "카피", sessionId: "s-2" }), status: "succeeded" })).toBeUndefined();
     });
 
     it("사람이 답에서 연 스레드는 그 답의 차례에 모이고, 답글 수는 그 스레드들의 답글을 더한 것이다", () =>
