@@ -411,7 +411,7 @@ test.describe("앱 화면 7b", () =>
         await colleague.context().close();
     });
 
-    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
+    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄거나 조직 소유자가 「공개 링크 허용」을 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
     {
         // ⚠ 대화 안의 화면 위 도구 줄(4단계)에서 연다. 크게 보기의 머리에서 여는 길은 위 테스트가 잰다
         await open(page);
@@ -460,10 +460,38 @@ test.describe("앱 화면 7b", () =>
         await expect(section.getByRole("button", { name: "공개 링크 만들기" })).toBeVisible();
         await stranger.reload();
         await expect(stranger.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
+
+        // 조직 소유자가 구성원 화면 아래 「조직 설정」에서 공개 링크를 막으면 새로 켠 링크도 그 자리에서 404 이고,
+        // 대화 상자에는 막았다는 안내만 서며 만들기 단추가 없다(7단계). 다른 e2e 와 겹치지 않게 곧바로 다시 허용한다
+        const shareId = (await dialog.getByRole("textbox", { name: "공유 링크" }).inputValue()).split("/").at(-1) ?? "";
+
+        await section.getByRole("button", { name: "공개 링크 만들기" }).click();
+        await section.getByRole("button", { name: "그래도 공개하기" }).click();
+
+        const again = new URL(await link.inputValue()).pathname;
+        const settings = await page.context().newPage();
+
+        await settings.goto("/members");
+
+        const allow = settings.getByRole("region", { name: "조직 설정" }).getByRole("switch", { name: "공개 링크 허용" });
+
+        await expect(allow).toBeChecked();
+        await allow.click();
+        await settings.getByRole("alertdialog").getByRole("button", { name: "막기" }).click();
+        await expect(allow).not.toBeChecked();
+        await stranger.goto(again);
+        await expect(stranger.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
         await stranger.context().close();
+        await page.keyboard.press("Escape");
+        await tools.getByRole("button", { name: "공유", exact: true }).click();
+        await expect(section).toContainText("조직 소유자가 공개 링크를 막아 두었어요.");
+        await expect(section.getByRole("button", { name: "공개 링크 만들기" })).toHaveCount(0);
+        await allow.click();
+        await expect(allow).toBeChecked();
+        await settings.close();
+        await page.keyboard.press("Escape");
 
         // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「대화 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
-        const shareId = (await dialog.getByRole("textbox", { name: "공유 링크" }).inputValue()).split("/").at(-1) ?? "";
 
         await page.goto("/drive/shares");
 

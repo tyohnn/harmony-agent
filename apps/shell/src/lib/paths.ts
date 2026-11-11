@@ -56,6 +56,7 @@ export const paths = {
     orgMembersApi: (): string => "/api/org/members",
     orgMemberApi: (userId: string): string => `/api/org/members/${enc(userId)}`,
     orgInvitationsApi: (): string => "/api/org/invitations",
+    orgSharePolicyApi: (): string => "/api/org/share-policy",
     orgInvitationApi: (id: string): string => `/api/org/invitations/${enc(id)}`,
     /** 초대 링크의 미리 보기 · 받기 · 링크에서 계정 만들기 */
     invitationApi: (token: string): string => `/api/invitations/${enc(token)}`,

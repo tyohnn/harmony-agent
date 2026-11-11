@@ -8,7 +8,7 @@ import { paths } from "./paths";
 /**
  * 앱 화면 공유의 창구를 부르는 길(2026-11-10, 3a). 답은 Effect Schema 로 읽는다.
  *
- * ⚠ 실패하면 창구의 해요체 글을 그대로 돌려준다. DM · 비공개 채널의 화면은 확인이 필요하다는 답(`needsConfirm`)이 따로 온다.
+ * ⚠ 실패하면 창구의 해요체 글을 그대로 돌려준다. DM · 비공개 채널의 화면은 확인이 필요하다는 답(`needsConfirm`)이, 조직이 공개 링크를 막았다는 답(`publicLinksOff`)이 따로 온다.
  * ⚠ 공유한 화면의 복사본은 도메인의 Schema(`WidgetSnapshotSchema`)로 읽는다. 틀(HTML)과 결과는 앱이 정한 값이라 화면에는 샌드박스 프록시 안에서만 넘긴다.
  */
 const Share = Schema.Struct({
@@ -45,7 +45,7 @@ const PublicShare = Schema.Struct({ appName: Schema.String, sharedAt: Schema.Str
 
 export type PublicShareView = typeof PublicShare.Type;
 
-export type ShareResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string; readonly needsConfirm?: true };
+export type ShareResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string; readonly needsConfirm?: true; readonly publicLinksOff?: true };
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -75,7 +75,9 @@ const call = async (url: string, init?: RequestInit): Promise<ShareResult<unknow
 
         const error = isRecord(body) && typeof body.error === "string" ? body.error : "공유하지 못했어요. 잠시 뒤 다시 공유해 주세요.";
 
-        return { ok: false, error, ...(isRecord(body) && body.reason === "needs-confirm" ? { needsConfirm: true as const } : {}) };
+        const reason = isRecord(body) ? body.reason : undefined;
+
+        return { ok: false, error, ...(reason === "needs-confirm" ? { needsConfirm: true as const } : reason === "public-links-off" ? { publicLinksOff: true as const } : {}) };
     }
     catch
     {

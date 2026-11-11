@@ -107,6 +107,7 @@ export const WIDGET_LABELS = {
         renewNote: "새 링크를 만들면 지금 링크는 열리지 않아요.",
         copy: "공개 링크 복사하기",
         off: "공개 링크 끄기",
+        blocked: "조직 소유자가 공개 링크를 막아 두었어요.",
     },
     back: "뒤로",
     openInApp: "앱에서 열기",
