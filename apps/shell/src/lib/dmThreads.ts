@@ -6,7 +6,7 @@ import { paths } from "./paths";
  * DM 스레드의 화면 규칙과 창구 부르기(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
  * - 오른쪽 「스레드」 곁칸은 내 답변 대기 중 · 진행 중 · 해결됨으로 나눈다. 끝난 스레드는 상태와 상관없이 해결됨이다.
- * - 본문에는 에이전트가 `dm.thread` 로 연 자리에 스레드 카드가 서고, 사람이 답에서 연 스레드는 그 답 아래 「n 답글」로 선다.
+ * - 본문에는 에이전트가 `thread.open` 으로 연 자리에 스레드 카드가 서고, 사람이 답에서 연 스레드는 그 답 아래 「n 답글」로 선다.
  */
 /** 창구(`GET /api/sessions/[id]/threads`)가 주는 스레드 한 줄. 커널의 `DmThreadSummary` 와 같은 모양이다 */
 export const DmThreadRow = Schema.Struct({
@@ -43,15 +43,15 @@ export const threadGroups = (threads: ReadonlyArray<DmThreadRow>): ThreadGroups 
     };
 };
 
-export const DM_THREAD_TOOL = "mcp__os__dm_thread";
+export const THREAD_OPEN_TOOL = "mcp__os__thread_open";
 
-/** `dm.thread` 의 결과 글(JSON). 읽지 못하면 카드가 아니다 */
+/** DM 에서 연 `thread.open` 의 결과 글(JSON). 채널에서 연 결과는 모양이 달라 카드가 아니다 */
 const decodeOpened = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ thread: Schema.String, title: Schema.String })));
 
-/** `dm.thread` 호출이 연 스레드. 그 도구가 아니거나 실패했거나 결과를 읽지 못하면 `undefined` 다 */
+/** DM 에서 `thread.open` 호출이 연 스레드. 그 도구가 아니거나 실패했거나 결과를 읽지 못하면 `undefined` 다 */
 export const threadOfCall = (call: { readonly name: string; readonly output?: string; readonly status: string }): { readonly id: string; readonly title: string } | undefined =>
 {
-    if (call.name !== DM_THREAD_TOOL || call.status !== "succeeded" || call.output === undefined)
+    if (call.name !== THREAD_OPEN_TOOL || call.status !== "succeeded" || call.output === undefined)
     {
         return undefined;
     }
