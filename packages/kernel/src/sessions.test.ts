@@ -246,7 +246,8 @@ describe("세션 장부 · 녹취 재생", () =>
         }
         finally
         {
-            vi.stubEnv("KERNEL_EVENT_REPLAY", "on");
+            // ⚠ 설정(`vitest.config.ts`)이 켠 값으로 되돌린다
+            vi.unstubAllEnvs();
         }
     });
 
