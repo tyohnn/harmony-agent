@@ -16,7 +16,7 @@ import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
 import { publicShare, publishShare, unpublishShare } from "./widget-share-links";
-import { myWidgetShare, revokeShare, shareWidget, widgetShare } from "./widget-shares";
+import { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare } from "./widget-shares";
 
 /**
  * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 차례를 돌리지 않고 장부에 `app.widget` 사건을 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
@@ -349,5 +349,81 @@ describe("앱 화면 공유의 공개 링크", () =>
         {
             expect(await publicShare(wrong, env.store)).toEqual({ ok: false, reason: "missing" });
         }
+    });
+});
+
+describe("조직의 공유 목록", () =>
+{
+    const shareIn = async (who: KernelConfig, extra: Parameters<typeof sessionWithWidget>[0] = {}): Promise<{ readonly sessionId: string; readonly shareId: string }> =>
+    {
+        const sessionId = await sessionWithWidget(extra);
+        const shared = await shareWidget(sessionId, "toolu_board", { confirm: true }, who, NOW);
+
+        return { sessionId, shareId: shared.ok ? shared.value.id : "" };
+    };
+
+    it("조직의 구성원은 누구나 공유 목록을 보고, 줄마다 앱 이름 · 만든 사람 · 고친 때 · 공개 링크가 켜졌는지가 선다 — 공유는 같은 조직 누구나 링크로 보므로 목록도 같다", async () =>
+    {
+        const { shareId } = await shareIn(jisu);
+
+        await publishShare(shareId, { confirm: true }, jisu, NOW);
+
+        const listed = (await sharedWidgets(seoyeon)).find((row) => row.id === shareId);
+
+        expect(listed).toMatchObject({ id: shareId, appName: "할 일 카드", createdByName: "김지수", updatedAt: NOW.toISOString(), public: true });
+    });
+
+    it("끝내기 · 공개 끄기를 할 수 있는지(canManage)는 만든 사람과 조직 소유자에게만 참이다", async () =>
+    {
+        const { shareId } = await shareIn(seoyeon);
+        const rowOf = async (who: KernelConfig) => (await sharedWidgets(who)).find((row) => row.id === shareId);
+
+        expect(await rowOf(seoyeon)).toMatchObject({ canManage: true });
+        expect(await rowOf(jisu)).toMatchObject({ canManage: true });
+        expect(await rowOf(person(jisu.tenantId, JISU))).toMatchObject({ canManage: false });
+    });
+
+    it("원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 싣는다. 남의 DM · 들어가지 않은 비공개 채널 · 지운 세션의 번호는 싣지 않는다", async () =>
+    {
+        const secret = await createTeam("목록 비공개", jisu, NOW, { visibility: "private" });
+        const dm = await shareIn(jisu, { openedBy: JISU.userId, header: { dm: true } });
+        const hidden = await shareIn(jisu, { header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+        const open = await shareIn(jisu);
+        const gone = await shareIn(jisu);
+
+        await jisu.store.deleteSession(jisu.tenantId, gone.sessionId);
+        forgetSessions();
+
+        const mine = await sharedWidgets(jisu);
+        const theirs = await sharedWidgets(seoyeon);
+        const row = (rows: Awaited<ReturnType<typeof sharedWidgets>>, id: string) => rows.find((each) => each.id === id);
+
+        expect(row(mine, dm.shareId)).toMatchObject({ sessionId: dm.sessionId });
+        expect(row(mine, hidden.shareId)).toMatchObject({ sessionId: hidden.sessionId });
+        expect(row(theirs, dm.shareId)).not.toHaveProperty("sessionId");
+        expect(row(theirs, hidden.shareId)).not.toHaveProperty("sessionId");
+        expect(row(theirs, open.shareId)).toMatchObject({ sessionId: open.sessionId });
+        expect(row(mine, gone.shareId)).not.toHaveProperty("sessionId");
+        expect(JSON.stringify(theirs)).not.toContain(dm.sessionId);
+    });
+
+    it("만든 사람이 조직에서 빠진 공유는 목록에서 빠진다 — 링크와 같은 수명이다", async () =>
+    {
+        const leaver = { userId: "00000000-0000-4000-8000-0000000006a6", name: "윤가을" };
+
+        await env.store.ensureMember(jisu.tenantId, { userId: leaver.userId, role: "member", name: leaver.name }, NOW.toISOString());
+
+        const { shareId } = await shareIn(person(jisu.tenantId, leaver));
+
+        expect((await sharedWidgets(seoyeon)).map((row) => row.id)).toContain(shareId);
+        await env.store.removeMember(jisu.tenantId, leaver.userId, NOW.toISOString());
+        expect((await sharedWidgets(seoyeon)).map((row) => row.id)).not.toContain(shareId);
+    });
+
+    it("다른 조직의 사람에게는 그 조직의 공유가 보이지 않는다", async () =>
+    {
+        const { shareId } = await shareIn(jisu);
+
+        expect((await sharedWidgets(outsider)).map((row) => row.id)).not.toContain(shareId);
     });
 });

@@ -4,7 +4,7 @@ import { audienceOf, channelVisibility, type Member, type Store, type WidgetShar
 import { canManageShare, shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
-import { rosterOf, seatOf } from "./access";
+import { rosterOf, seatOf, visibleRecords } from "./access";
 import { appResource, getApp } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { loadSession } from "./registry";
@@ -38,7 +38,10 @@ export const fail = (reason: WidgetShareFailure): WidgetShareOutcome<never> => (
  * 공유를 만든 사람이 아직 그 조직의 구성원이면 그 구성원. 공유의 수명을 정하는 한 곳이다. 조직 안 공유(`viewOf`)와 공개 링크(`publicShare`)가 함께 쓴다
  */
 export const creatorOf = async (store: Store, tenantId: string, share: WidgetShare): Promise<Member | undefined> =>
-    (await store.listMembers(tenantId)).find((each) => each.userId === share.createdBy);
+    creatorIn(await store.listMembers(tenantId), share);
+
+/** 이미 읽은 명부에서 공유를 만든 사람. 목록이 줄마다 명부를 다시 읽지 않게 한다 */
+const creatorIn = (members: ReadonlyArray<Member>, share: WidgetShare): Member | undefined => members.find((each) => each.userId === share.createdBy);
 
 /**
  * 만든 사람의 이름을 붙인 공유. 만든 사람이 조직에서 빠졌으면 없다.
@@ -169,3 +172,58 @@ export const revokeShare = async (shareId: string, config: KernelConfig): Promis
 
     return (await config.store.deleteWidgetShare(config.tenantId, shareId)) ? { ok: true, value: true } : fail("missing");
 };
+
+/**
+ * 조직의 공유 목록의 한 줄(5단계). 원래 대화의 번호(`sessionId`)는 부른 사람이 그 세션을 볼 수 있을 때만 싣는다
+ */
+export interface SharedWidgetRow
+{
+    readonly id: string;
+    readonly appName: string;
+    readonly createdByName: string;
+    readonly updatedAt: string;
+    /** 공개 링크가 켜졌는가 */
+    readonly public: boolean;
+    /** 끝내고 공개를 끌 수 있는가(도메인의 `canManageShare`) */
+    readonly canManage: boolean;
+    readonly sessionId?: string;
+}
+
+/**
+ * 조직의 공유 목록(5단계). 같은 조직의 구성원이면 누구나 본다. 공유는 같은 조직 누구나 링크로 보므로 목록도 같다(사람이 고름).
+ *
+ * ⚠ 만든 사람이 조직에서 빠진 공유는 싣지 않는다(`creatorIn`, 링크와 같은 수명이다).
+ * ⚠ 원래 대화의 번호는 그 세션을 볼 수 있을 때만 싣는다(`visibleRecords`). 남의 DM · 들어가지 않은 비공개 채널 · 지운 세션은 번호도 싣지 않는다.
+ *    세션은 줄마다 나란히 읽고, 줄은 `WIDGET_SHARE_LIST_MAX` 까지다.
+ */
+export const sharedWidgets = async (config: KernelConfig): Promise<ReadonlyArray<SharedWidgetRow>> =>
+{
+    const person = personOf(config);
+
+    if (person === undefined)
+    {
+        return [];
+    }
+
+    const [shares, members] = await Promise.all([config.store.listWidgetShares(config.tenantId), config.store.listMembers(config.tenantId)]);
+    const live = shares.flatMap((share) =>
+    {
+        const creator = creatorIn(members, share);
+
+        return creator === undefined ? [] : [{ share, creatorName: creator.name || "이름 없는 사람" }];
+    });
+    const records = await Promise.all(live.map(({ share }) => config.store.getSession(config.tenantId, share.sessionId)));
+    const visible = new Set((await visibleRecords(records.filter((record) => record !== undefined), config)).map((record) => record.id));
+    const owner = config.principal.kind === "person" && config.principal.role === "owner";
+
+    return live.map(({ share, creatorName }) => ({
+        id: share.id,
+        appName: share.snapshot.appName,
+        createdByName: creatorName,
+        updatedAt: share.updatedAt,
+        public: share.publicSince !== undefined,
+        canManage: canManageShare(share, { userId: person.userId, owner }),
+        ...(visible.has(share.sessionId) ? { sessionId: share.sessionId } : {}),
+    }));
+};
+
