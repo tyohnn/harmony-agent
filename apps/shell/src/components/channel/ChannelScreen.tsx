@@ -186,8 +186,8 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
                         </>
                     ),
                 },
-                { value: "plan", label: "계획", icon: <SquareCheck aria-hidden />, content: <PlanTab kind={kind} id={id} names={agentNames} /> },
-                { value: "memory", label: "메모리", icon: <FileText aria-hidden />, content: <MemoryTab space={space} /> },
+                { value: "plan", label: "계획", icon: <SquareCheck aria-hidden />, content: <PlanTab kind={kind} id={id} plan={view.plan} names={agentNames} /> },
+                { value: "memory", label: "메모리", icon: <FileText aria-hidden />, content: <MemoryTab space={space} entries={view.files} {...(view.memoryIndex === undefined ? {} : { index: view.memoryIndex })} /> },
                 {
                     value: "files",
                     label: "파일 및 링크",

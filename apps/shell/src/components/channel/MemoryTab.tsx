@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { effectiveStatus, isMemoryFile, MEMORY_INDEX, memoryHealth, type SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 
 import { FileView } from "@/components/drive/FileView";
-import { listSpace, readFile, type DriveEntry } from "@/lib/driveApi";
+import type { DriveEntry } from "@/lib/driveApi";
+import { useNowOnce } from "@/lib/useNow";
+
+import { useRefresh } from "./useRefresh";
 import { statusLabel } from "@/lib/memoryHealth";
 
 import { MemoryContest } from "./MemoryContest";
@@ -21,43 +24,40 @@ import { MemoryHealthCard } from "./MemoryHealthCard";
  * ⚠ 다른 메모리 파일은 목록에 이름과 설명으로 서고, 누르면 그 파일을 같은 칸에서 연다. 파일 이름은 frontmatter 의 이름이 없을 때만 쓴다.
  * ⚠ 파일마다 상태(충돌 · 낡음 · 폐기 · 보관)와 고정을 표시하고, 맨 위에 그 공간의 건강도와 제안을 둔다. 충돌이 있는 파일을 열면 두 주장과 고르기가
  *   파일 위에 선다(`MemoryContest`). 고르고 나면 목록을 다시 읽는다.
+ * ⚠ **목록과 핵심 메모리의 글은 서버가 읽어 넘긴다**(`entries` · `index`, 채널의 `loadChannel`). 고치거나 충돌을 고르면 서버가 다시 그린다.
  * ⚠ `space` 는 부르는 쪽이 같은 공간이면 같은 객체를 넘긴다(`useMemo`). 새 객체를 넘기면 보던 판과 고치던 글이 처음으로 돌아간다.
  */
 /** 목록의 이름. 핵심 메모리는 「핵심 메모리」, 나머지는 frontmatter 의 이름이고 없으면 `memory/` 와 확장자를 뗀 파일 이름이다 */
 const labelOf = (entry: DriveEntry): string =>
     entry.path === MEMORY_INDEX ? "핵심 메모리" : entry.meta?.name ?? entry.path.slice("memory/".length).replace(/\.md$/u, "");
 
-export function MemoryTab({ space }: { readonly space: SpaceScope })
+export function MemoryTab({ space, entries, index }: {
+    readonly space: SpaceScope;
+    /** 서버가 읽은 그 채널 공간의 파일 목록 */
+    readonly entries: ReadonlyArray<DriveEntry>;
+    /** 핵심 메모리(`memory/MEMORY.md`)의 글 */
+    readonly index?: string;
+})
 {
-    const [files, setFiles] = useState<ReadonlyArray<DriveEntry> | undefined>(undefined);
-    const [index, setIndex] = useState<string | undefined>(undefined);
-    // ⚠ 낡음과 건강도를 셈하는 때는 목록을 읽을 때 정한다. 그리는 동안 시계를 읽지 않는다
-    const [now, setNow] = useState<Date | undefined>(undefined);
+    const files = entries.filter((entry) => entry.shared === undefined && (entry.path === MEMORY_INDEX || isMemoryFile(entry.path)));
+    // ⚠ 낡음과 건강도를 셈하는 때는 화면이 설 때 한 번 정한다. 그리는 동안 시계를 읽지 않는다
+    const nowMs = useNowOnce();
     const [open, setOpen] = useState<string | undefined>(undefined);
-    const [round, setRound] = useState(0);
     const [settled, setSettled] = useState(0);
-    const reload = useCallback(() => setRound((value) => value + 1), []);
-    // ⚠ 충돌을 고르면 파일의 글이 바뀌므로 보던 칸을 새로 연다. 저장은 그 칸이 스스로 새 판을 보이므로 목록만 다시 읽는다
+    const reload = useRefresh();
+    // ⚠ 충돌을 고르면 파일의 글이 바뀌므로 보던 칸을 새로 연다. 목록은 서버가 다시 그린다
     const settle = useCallback(() =>
     {
         setSettled((value) => value + 1);
-        setRound((value) => value + 1);
-    }, []);
+        reload();
+    }, [reload]);
 
-    useEffect(() =>
-    {
-        void listSpace(space).then((sent) =>
-        {
-            setNow(new Date());
-            setFiles(sent.ok ? sent.value.filter((entry) => entry.shared === undefined && (entry.path === MEMORY_INDEX || isMemoryFile(entry.path))) : []);
-        });
-        void readFile(space, MEMORY_INDEX).then((found) => setIndex(found?.content ?? undefined));
-    }, [space, round]);
-
-    if (files === undefined || now === undefined)
+    if (nowMs === 0)
     {
         return null;
     }
+
+    const now = new Date(nowMs);
 
     if (files.length === 0)
     {

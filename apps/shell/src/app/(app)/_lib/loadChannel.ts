@@ -1,11 +1,15 @@
 import { Schema } from "effect";
 
+import { MEMORY_INDEX } from "@os-playground/agents";
+
+import { GET as fileGet } from "@/app/api/drive/file/route";
 import { GET as projectGet } from "@/app/api/projects/[id]/route";
 import { GET as staffingGet } from "@/app/api/projects/[id]/staffing/route";
 import { GET as teamGet } from "@/app/api/teams/[id]/route";
 import { channelSnapshot, type ChannelKind, type RouteCaller } from "@/app/api/_lib/channelSnapshot";
-import { ChannelFeed } from "@/lib/channelApi";
-import { DriveEntry, listingOf, type DriveListing } from "@/lib/driveApi";
+import { ChannelFeed, ChannelPlan } from "@/lib/channelApi";
+import { channelSpace } from "@/lib/channel";
+import { DriveEntry, DriveFile, listingOf, type DriveListing } from "@/lib/driveApi";
 import { paths } from "@/lib/paths";
 import { readSent, type Sent } from "@/lib/request";
 import { Staffing, TeamDetail } from "@/lib/teamsApi";
@@ -25,6 +29,10 @@ export interface ChannelView
     readonly files: ReadonlyArray<DriveEntry>;
     /** 「파일 및 링크」 탭이 그리는 같은 목록(읽지 못함 · 실패를 가른다) */
     readonly listing: DriveListing;
+    /** 「계획」 탭의 작업 목록. 읽지 못하면 비어 있고 고치지 못한다 */
+    readonly plan: ChannelPlan;
+    /** 「메모리」 탭의 핵심 메모리(`memory/MEMORY.md`)의 글. 없으면 비어 있다 */
+    readonly memoryIndex?: string;
     readonly digest: string;
 }
 
@@ -34,10 +42,26 @@ const asResponse = (body: { readonly status: number; readonly text: string }): R
 
 export const loadChannel = async (kind: ChannelKind, id: string): Promise<ChannelView> =>
 {
-    const snapshot = await channelSnapshot(serverCall, kind, id);
-    const [feed, files] = await Promise.all([readSent(ChannelFeed, asResponse(snapshot.feed)), readSent(Schema.Array(DriveEntry), asResponse(snapshot.files))]);
+    const space = channelSpace(kind, id);
+    const [snapshot, index] = await Promise.all([
+        channelSnapshot(serverCall, kind, id),
+        readRoute(DriveFile, fileGet, paths.driveFileApi(space, MEMORY_INDEX), { params: {} }),
+    ]);
+    const [feed, files, plan] = await Promise.all([
+        readSent(ChannelFeed, asResponse(snapshot.feed)),
+        readSent(Schema.Array(DriveEntry), asResponse(snapshot.files)),
+        readSent(ChannelPlan, asResponse(snapshot.plan)),
+    ]);
+    const memoryIndex = index.ok ? index.value.content ?? undefined : undefined;
 
-    return { feed, files: files.ok ? files.value : [], listing: listingOf(files), digest: snapshot.digest };
+    return {
+        feed,
+        files: files.ok ? files.value : [],
+        listing: listingOf(files),
+        plan: plan.ok ? plan.value : { items: [], editable: false },
+        ...(memoryIndex === undefined ? {} : { memoryIndex }),
+        digest: snapshot.digest,
+    };
 };
 
 export const loadTeam = (id: string): Promise<Sent<TeamDetail>> => readRoute(TeamDetail, teamGet, paths.teamApi(id), { params: { id } });
