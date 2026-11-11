@@ -198,15 +198,21 @@ export const addStandaloneSkill = async (id: string, config: KernelConfig, now: 
         return refused("스토어에서 스킬을 찾지 못했어요.", 404);
     }
 
+    // ⚠ 추가한 기록을 먼저 적고, 스킬을 만들지 못하면 거둔다. 스킬은 있는데 설치 수에 안 잡히는 쪽으로 어긋나지 않게 한다.
+    //    이미 적혀 있으면(앞서 만들다 끊긴 뒤의 다시 하기) 그대로 만들러 간다
+    const recorded = await config.store.addSkillListing(config.tenantId, id, now.toISOString());
     const encoder = new TextEncoder();
     const created = await createOrgSkill(found.name, found.files.map((file) => ({ path: file.path, bytes: encoder.encode(file.content) })), config, now);
 
     if (!created.ok)
     {
+        if (recorded)
+        {
+            await config.store.removeSkillListingAdd(config.tenantId, id);
+        }
+
         return created.status === 409 ? refused(`이 조직에 「${found.name}」 이름의 스킬이 이미 있어요.`, 409) : refused(created.reason, created.status);
     }
-
-    await config.store.addSkillListing(config.tenantId, id, now.toISOString());
 
     return { ok: true, value: { skillId: created.value.skill.id } };
 };

@@ -100,6 +100,15 @@ export const memorySkillListings = (state: LedgerState, save: () => void): Skill
 
             return true;
         },
+        removeSkillListingAdd: async (tenantId, listingId) =>
+        {
+            const before = state.skillListingAdds.length;
+
+            state.skillListingAdds = state.skillListingAdds.filter((add) => !(add.listingId === listingId && add.tenantId === tenantId));
+            save();
+
+            return state.skillListingAdds.length < before;
+        },
         listTenantSkillAdds: async (tenantId) => state.skillListingAdds.filter((add) => add.tenantId === tenantId).map((add) => add.listingId),
         countSkillListingAdds: async (listingIds) =>
         {

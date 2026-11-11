@@ -70,7 +70,7 @@ export const skillListingContract = (ready: () => Promise<Store>, A: string, B: 
         expect(await store.withdrawSkillListing(A, input.id, at(3))).toMatchObject({ status: "withdrawn" });
     });
 
-    it("두 조직: SkillListingStore.addSkillListing · SkillListingStore.listTenantSkillAdds 는 조직마다 한 번만 적고 그 조직이 추가한 줄만 싣고 추가한 조직의 수를 센다", async () =>
+    it("두 조직: SkillListingStore.addSkillListing · SkillListingStore.removeSkillListingAdd · SkillListingStore.listTenantSkillAdds 는 조직마다 한 번만 적고 그 조직이 추가한 줄만 싣고 추가한 조직의 수를 센다", async () =>
     {
         const store = await ready();
         const input = listing();
@@ -84,6 +84,12 @@ export const skillListingContract = (ready: () => Promise<Store>, A: string, B: 
         expect((await store.countSkillListingAdds([input.id]))[input.id]).toBe(2);
         expect(await store.listTenantSkillAdds(B)).toContain(input.id);
         expect(await store.listTenantSkillAdds(crypto.randomUUID())).toEqual([]);
+
+        // 되돌리기는 그 조직의 기록만 거둔다
+        expect(await store.removeSkillListingAdd(B, input.id)).toBe(true);
+        expect(await store.removeSkillListingAdd(B, input.id)).toBe(false);
+        expect(await store.listTenantSkillAdds(B)).not.toContain(input.id);
+        expect((await store.countSkillListingAdds([input.id]))[input.id]).toBe(1);
         expect((await store.countSkillListingAdds([id()]))).toEqual({});
     });
 };
