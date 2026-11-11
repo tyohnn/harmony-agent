@@ -115,6 +115,9 @@ const tapedConfig = (session: LiveSession, config: KernelConfig): { readonly con
     return { config: { ...config, sdkEnv: { ...rest, ANTHROPIC_API_KEY: TAPE_KEY } }, options: scenarioOptions(scenario) };
 };
 
+/** 재생 모드에서 첫 말에 맞는 테이프가 없을 때의 안내 */
+const NO_TAPE = "이 말의 테이프가 없어요. 시나리오를 만들고 npm run record 로 떠 주세요.";
+
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
     const said = session.events.flatMap((timed) => (timed.event.kind === "user.said" ? [timed.event.text] : []));
@@ -179,6 +182,14 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             if (taped !== undefined)
             {
                 await realTurn(session, taped.config, context, { message: { ...message, options: taped.options }, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
+
+                return;
+            }
+
+            // ⚠ 옛 사건 녹취는 커널 시험(`KERNEL_EVENT_REPLAY=on`)에서만 재생한다(2026-11-11). 창 · e2e 의 재생은 테이프만 쓰고, 테이프가 없으면 멈춘다
+            if (process.env.KERNEL_EVENT_REPLAY !== "on")
+            {
+                context.emit({ kind: "session.failed", message: NO_TAPE });
 
                 return;
             }

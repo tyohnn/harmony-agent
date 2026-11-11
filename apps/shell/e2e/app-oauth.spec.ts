@@ -1,21 +1,23 @@
 import { expect, test, type APIRequestContext, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, openProjectWithTeam, openTeamDetails, send, transcript } from "./helpers";
+import { idle, openProjectWithTeam, openTeamDetails, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 7b-2 의 완료 조건. OAuth 로 지켜지는 본보기 앱(`/secure/mcp`)을 본보기 앱의 시험용 인가 서버로 연결하고, 앱 녹취를 재생한다.
+ * 7b-2 의 완료 조건. OAuth 로 지켜지는 본보기 앱(`/secure/mcp`)을 본보기 앱의 시험용 인가 서버로 연결하고, 앱의 테이프(`recordings/app-cards`)로
+ * 차례를 돌린다.
  *
- * ⚠ 앱 번호는 `sample-todo` 다. 녹취(`recordings/20261105-024210.jsonl`)의 화면이 그 번호를 가리키기 때문이다. 그 번호를 열린 자리(`/mcp`)로
+ * ⚠ 앱 번호는 `sample-todo` 다. 테이프의 도구(`mcp__sample-todo__…`)와 화면이 그 번호를 가리키기 때문이다. 그 번호를 열린 자리(`/mcp`)로
  *    설치해 쓰는 앱 e2e · 앱 권한 e2e 와 함께 돌면 서로 덮으므로, 이 파일은 Playwright 의 따로 선 프로젝트(`oauth`)로 다른 e2e 가 모두
  *    끝난 뒤에 돈다(`playwright.config.ts`). 끝에 열린 자리로 되돌려 둔다.
- * ⚠ 재생은 모델 길로 앱 서버를 부르지 않는다. 녹취의 도구 호출이 서고, 화면 길(화면 틀 · 화면의 도구)이 금고의 토큰으로 지켜지는 자리를 지난다.
- *    모델 길의 머리는 커널 테스트가 잰다.
+ * ⚠ 테이프는 모델의 답만 대신하고 도구는 진짜로 돈다(2026-11-11). 연결하지 않은 지켜지는 앱은 모델에 넘기지 않아(`app-turn.ts`) 화면이 서지 않으므로,
+ *    지켜지는 자리는 먼저 「내 연결」에서 연결한 뒤 보낸다. 섞인 인증의 자리는 전송이 열려 연결 없이도 도구가 모델에 간다. 다만 읽기 범위만 받은
+ *    연결이면 쓰는 도구(`add_card`)는 모델에 가지 않아 목록 화면 하나만 선다.
  * ⚠ 테스트들이 같은 앱 번호를 다른 자리로 다시 설치하므로 차례대로 돈다.
  * ⚠ 화면 안에서는 연결하지 않는다. 이 세션은 「나」가 연 세션이라 화면이 「내 연결」로 가는 길을 세우고, 거기서 맺은 연결은 「나」의 대화에만 쓰인다.
  *    설치한 앱 카드의 조직 전체 연결과 비공개 팀의 연결은 따로다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  */
-const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
 const OPEN = {
     id: "sample-todo",
@@ -56,11 +58,11 @@ const stats = async (request: APIRequestContext): Promise<{ readonly authorized:
     (await request.get(`${SAMPLE_APP_URL}/oauth/test/stats`)).json();
 
 /** 앱 화면이 띄우지 못한 자리의 길로 「내 연결」에 가서 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 「내 연결」로 돌아오고, 세션으로 돌아간다 */
-const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결하기"): Promise<void> =>
+const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결하기", widget = 0): Promise<void> =>
 {
     const sessionPath = new URL(page.url()).pathname;
 
-    await widgets(page).nth(0).getByRole("button", { name: "커넥터 열기" }).click();
+    await widgets(page).nth(widget).getByRole("button", { name: "커넥터 열기" }).click();
     await expect(page).toHaveURL(/\/customize\/connectors$/);
     await page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]').getByRole("button", { name: `할 일 카드 ${label}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
@@ -69,11 +71,30 @@ const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연
     await page.goto(sessionPath);
 };
 
+/** 「내 연결」에서 이 앱을 연결한다(모든 범위를 허락한다) */
+const connectMine = async (page: Page): Promise<void> =>
+{
+    await page.goto("/customize/connectors");
+    await page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]').getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
+    await page.getByRole("button", { name: "허용" }).click();
+    await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=sample-todo%3Aconnected$/);
+};
+
+/**
+ * 「우유 사기」 카드를 끝내지 않은 카드로 본보기 앱에 둔다. 카드는 본보기 앱의 메모리에 남아 앞 테스트가 끝낸 채로 남고, 쓰는 도구(`add_card`)가
+ * 모델에 가지 않거나 토큰 없이 거절되는 장면에서는 테이프의 차례가 카드를 다시 만들지 못한다
+ */
+const seedCard = async (request: APIRequestContext): Promise<void> =>
+{
+    expect((await request.post(`${SAMPLE_APP_URL}/cards`, { data: { title: "우유 사기" } })).ok()).toBe(true);
+};
+
 test.describe("앱 연결", () =>
 {
     test.describe.configure({ mode: "serial" });
 
-    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결하면 녹취의 화면이 서고 화면의 도구가 토큰으로 불리며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이고 비공개 프로젝트는 채널 메뉴에서 연결하며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
+    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결한 뒤 부르면 테이프의 화면이 서고 화면의 도구가 토큰으로 불리며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이고 비공개 프로젝트는 채널 메뉴에서 연결하며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
     {
         expect((await request.post("/api/apps", { data: SECURE })).status()).toBe(201);
         await request.delete("/api/apps/sample-todo/oauth");
@@ -81,17 +102,11 @@ test.describe("앱 연결", () =>
 
         try
         {
-            // 연결하지 않았으면 녹취가 낸 화면이 서지 못하고, 그 자리에 연결하기가 선다
-            await send(page, PROMPT);
+            // 「내 연결」에서 인가 서버에 허용한 뒤 부르면, 모델의 도구와 세션의 화면이 금고의 토큰으로 지켜지는 자리를 지난다
+            await connectMine(page);
+            await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
             await expect(widgets(page)).toHaveCount(2);
-            await expect(widgets(page).nth(0)).toContainText("앱에 연결해 주세요.");
-            await expect(widgets(page).nth(0).locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
-            await expect(widgets(page).nth(0).getByRole("button", { name: "연결하기" })).toHaveCount(0);
-            await page.screenshot({ path: test.info().outputPath("apps-oauth-connect.png") });
-
-            // 「내 연결」에서 인가 서버에 허용하면 세션의 화면이 금고의 토큰으로 화면 틀을 읽는다
-            await connectFromWidget(page, "연결하기");
 
             const boardView = viewOf(widgets(page).nth(0));
 
@@ -178,12 +193,14 @@ test.describe("앱 연결", () =>
 
         try
         {
-            // 전송은 열려 있어 연결 없이 화면 틀을 읽는다
-            await send(page, PROMPT);
+            // 전송은 열려 있어 연결 없이 모델의 도구와 화면 틀이 지난다. 앞 테스트가 끝낸 카드를 끝내지 않은 카드로 되돌려 둔다
+            await seedCard(request);
+            await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
             await expect(widgets(page)).toHaveCount(2);
 
-            const board = widgets(page).nth(0);
+            // ⚠ 보드(add_card)는 토큰 없이 거절되어 카드를 싣지 못한다. 카드는 목록 화면(list_cards, noauth)에 선다
+            const board = widgets(page).nth(1);
             const boardView = viewOf(board);
             const connect = board.locator('[data-slot="app-widget-connect"]');
 
@@ -205,9 +222,9 @@ test.describe("앱 연결", () =>
             await page.screenshot({ path: test.info().outputPath("apps-mixed-connect.png") });
 
             // 「내 연결」에서 맺으면 같은 도구가 토큰을 싣고 불린다
-            await connectFromWidget(page, "연결하기");
+            await connectFromWidget(page, "연결하기", 1);
 
-            const again = viewOf(widgets(page).nth(0));
+            const again = viewOf(widgets(page).nth(1));
 
             await again.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
             await expect(again.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
@@ -324,11 +341,13 @@ test.describe("앱 연결", () =>
             await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=sample-todo%3Aconnected$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
 
-            await send(page, PROMPT);
+            // cards.read 만 받은 연결이다. 쓰는 도구(add_card)는 막혔다고 적혀 있으면 모델에 가지 않고, 아니면 앱이 거절해 보드가 카드를 싣지 못한다.
+            // 어느 쪽이든 카드는 마지막 화면(목록, list_cards)에 선다
+            await seedCard(request);
+            await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
-            await expect(widgets(page)).toHaveCount(2);
 
-            const board = widgets(page).nth(0);
+            const board = widgets(page).last();
             const boardView = viewOf(board);
             const connect = board.locator('[data-slot="app-widget-connect"]');
             const before = (await stats(request)).authorized.complete_card ?? 0;
@@ -360,7 +379,7 @@ test.describe("앱 연결", () =>
             // 범위를 받았으니 막혔던 도구가 다시 불린다
             await page.goto(sessionPath);
 
-            const again = viewOf(widgets(page).nth(0));
+            const again = viewOf(widgets(page).last());
 
             await again.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
             await expect(again.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
