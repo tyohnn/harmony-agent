@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import type { Store } from "@os-playground/agents";
-import { canManageShare, publicShareView, shareNeedsConfirm, type PublicWidgetShare } from "@os-playground/apps";
+import { canManageShare, canSetSharePolicy, publicShareView, publishVerdict, shareNeedsConfirm, type PublicWidgetShare, type SharePolicy } from "@os-playground/apps";
 
 import { personOf, type KernelConfig } from "./config";
 import { creatorOf, fail, sourceOf, viewOf, type WidgetShareOutcome, type WidgetShareView } from "./widget-shares";
@@ -14,6 +14,8 @@ import { creatorOf, fail, sourceOf, viewOf, type WidgetShareOutcome, type Widget
  *    세션을 지워 넓이를 알 수 없으면 확인을 받는다.
  * ⚠ 공개 링크로 여는 길(`publicShare`)은 부르는 사람이 없다. 장부의 해시로 공유와 그 조직을 찾고, 만든 사람이 그 조직에 남아 있을 때만 보인다.
  *    보이는 것은 앱 이름 · 공유한 때 · 복사본뿐이다(`publicShareView`). 틀린 열쇠 · 끈 링크 · 끝낸 공유는 모두 `missing` 이고 어느 조직인지 말하지 않는다.
+ * ⚠ 조직 소유자는 공개 링크를 막을 수 있다(2026-11-11, 7단계, `sharePolicy` · `setSharePolicy`). 막으면 장부가 그 조직의 해시를 모두 걷고,
+ *    켜기는 누구든 `public-links-off` 다. 다시 허용해도 옛 링크는 살아나지 않는다. 여는 길도 설정을 한 번 더 본다.
  */
 export interface PublishedShare
 {
@@ -27,8 +29,20 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 const hashOf = (token: string): string => createHash("sha256").update(token, "utf8").digest("hex");
 
-/** 켜고 끌 공유. 부른 사람이 그 조직의 사람이고, 만든 사람이 조직에 남아 있으며, 켜고 끌 수 있어야 한다 */
-const managed = async (shareId: string, config: KernelConfig): Promise<WidgetShareOutcome<WidgetShareView>> =>
+/** 조직의 공유 설정과 부른 사람이 바꿀 수 있는지 */
+export interface SharePolicyView extends SharePolicy
+{
+    readonly canChange: boolean;
+}
+
+const isOwner = (config: KernelConfig): boolean => config.principal.kind === "person" && config.principal.role === "owner";
+
+/** 켜고 끌 공유. 부른 사람이 그 조직의 사람이고, 만든 사람이 조직에 남아 있으며, 켜고 끌 수 있어야 한다(`allowed` 가 판정한다) */
+const managed = async (
+    shareId: string,
+    config: KernelConfig,
+    allowed: (view: WidgetShareView, viewer: { readonly userId: string; readonly owner: boolean }) => "ok" | "forbidden" | "public-links-off" = (view, viewer) => (canManageShare(view, viewer) ? "ok" : "forbidden"),
+): Promise<WidgetShareOutcome<WidgetShareView>> =>
 {
     const person = personOf(config);
     const share = person === undefined ? undefined : await config.store.getWidgetShare(config.tenantId, shareId);
@@ -39,13 +53,16 @@ const managed = async (shareId: string, config: KernelConfig): Promise<WidgetSha
         return fail("missing");
     }
 
-    return canManageShare(view, { userId: person.userId, owner: config.principal.kind === "person" && config.principal.role === "owner" }) ? { ok: true, value: view } : fail("forbidden");
+    const verdict = allowed(view, { userId: person.userId, owner: isOwner(config) });
+
+    return verdict === "ok" ? { ok: true, value: view } : fail(verdict);
 };
 
-/** 공유를 공개한다. 이미 켜져 있으면 새 열쇠로 바꾼다(옛 링크는 404 다) */
+/** 공유를 공개한다. 이미 켜져 있으면 새 열쇠로 바꾼다(옛 링크는 404 다). 조직이 막았으면 누구든 `public-links-off` 다 */
 export const publishShare = async (shareId: string, input: { readonly confirm: boolean }, config: KernelConfig, now: Date = new Date()): Promise<WidgetShareOutcome<PublishedShare>> =>
 {
-    const found = await managed(shareId, config);
+    const policy = await config.store.getSharePolicy(config.tenantId);
+    const found = await managed(shareId, config, (view, viewer) => publishVerdict(view, viewer, policy));
 
     if (!found.ok)
     {
@@ -87,6 +104,41 @@ export const publicShare = async (token: string, store: Store): Promise<WidgetSh
 {
     const found = TOKEN.test(token) ? await store.findWidgetShareByPublicHash(hashOf(token)) : undefined;
     const member = found === undefined ? undefined : await creatorOf(store, found.tenantId, found.share);
+    // 막을 때 해시를 걷으므로 여기 닿지 않는다. 장부가 어긋나도 막은 조직의 화면은 열지 않는다
+    const open = found !== undefined && (await store.getSharePolicy(found.tenantId)).publicLinks;
 
-    return found === undefined || member === undefined ? fail("missing") : { ok: true, value: publicShareView(found.share) };
+    return found === undefined || member === undefined || !open ? fail("missing") : { ok: true, value: publicShareView(found.share) };
+};
+
+/** 조직의 공유 설정. 그 조직의 사람이면 누구나 읽고, 바꿀 수 있는지는 소유자만이다 */
+export const sharePolicy = async (config: KernelConfig): Promise<WidgetShareOutcome<SharePolicyView>> =>
+{
+    if (personOf(config) === undefined)
+    {
+        return fail("missing");
+    }
+
+    const { publicLinks } = await config.store.getSharePolicy(config.tenantId);
+
+    return { ok: true, value: { publicLinks, canChange: canSetSharePolicy({ owner: isOwner(config) }) } };
+};
+
+/** 조직의 공유 설정을 바꾼다. 소유자만이고, 막으면 그 조직의 모든 공개 링크가 그 자리에서 404 다 */
+export const setSharePolicy = async (input: SharePolicy, config: KernelConfig, now: Date = new Date()): Promise<WidgetShareOutcome<SharePolicyView>> =>
+{
+    const person = personOf(config);
+
+    if (person === undefined)
+    {
+        return fail("missing");
+    }
+
+    if (!canSetSharePolicy({ owner: isOwner(config) }))
+    {
+        return fail("forbidden");
+    }
+
+    const saved = await config.store.setSharePolicy(config.tenantId, { publicLinks: input.publicLinks, updatedBy: person.userId, now: now.toISOString() });
+
+    return { ok: true, value: { publicLinks: saved.publicLinks, canChange: true } };
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COMMENT_POLL_MS, commentPollMs, refusedRead, watchCount, withWatch } from "./commentPoll";
+import { COMMENT_POLL_MS, commentPollMs, knownVersion, refusedRead, versionChanged, watchCount, withWatch } from "./commentPoll";
 
 describe("댓글을 다시 읽는 간격", () =>
 {
@@ -46,3 +46,25 @@ describe("댓글을 다시 읽을 화면 세기", () =>
     });
 });
 
+
+describe("댓글의 버전으로 다시 읽을지 정하기", () =>
+{
+    it("버전이 아는 것과 같으면 스레드 목록을 다시 읽지 않고, 다르면 읽는다 — 바뀐 것이 없을 때는 가벼운 버전만 오간다", () =>
+    {
+        expect(versionChanged("v1", "v1")).toBe(false);
+        expect(versionChanged("v1", "v2")).toBe(true);
+    });
+
+    it("처음 받은 버전도 다시 읽는다 — 세션을 열 때 읽은 뒤 첫 버전을 받기까지 달린 댓글을 놓치지 않는다", () =>
+    {
+        expect(versionChanged(undefined, "v1")).toBe(true);
+    });
+
+    it("다시 읽기에 실패하면 아는 버전을 그대로 둔다 — 다음 물음에 같은 버전을 받아도 다시 읽는다", () =>
+    {
+        expect(knownVersion("v1", "v2", true)).toBe("v2");
+        expect(knownVersion("v1", "v2", false)).toBe("v1");
+        expect(versionChanged(knownVersion("v1", "v2", false), "v2")).toBe(true);
+        expect(knownVersion(undefined, "v1", false)).toBeUndefined();
+    });
+});

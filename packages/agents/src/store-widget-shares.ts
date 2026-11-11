@@ -31,6 +31,14 @@ export interface NewWidgetShare
     readonly now: string;
 }
 
+/** 조직의 공유 설정 한 줄. 정한 적이 없으면 `updatedAt` · `updatedBy` 가 없다 */
+export interface SharePolicyRow
+{
+    readonly publicLinks: boolean;
+    readonly updatedBy?: string;
+    readonly updatedAt?: string;
+}
+
 /** 공유 목록이 한 번에 돌려주는 줄 수(5단계). 쪽 넘김은 아직 없다 */
 export const WIDGET_SHARE_LIST_MAX = 100;
 
@@ -59,4 +67,8 @@ export interface WidgetShareStore
     setWidgetSharePublic(tenantId: string, shareId: string, tokenHash: string | null, now: string): Promise<WidgetShare | undefined>;
     /** 공개 링크의 해시로 공유와 그 조직을 찾는다. 조직을 묻지 않는 유일한 길이다(로그인하지 않은 사람이 연다) */
     findWidgetShareByPublicHash(tokenHash: string): Promise<{ readonly tenantId: string; readonly share: WidgetShare } | undefined>;
+    /** 조직의 공유 설정(7단계). 정한 적이 없으면 공개 링크를 허용한다 */
+    getSharePolicy(tenantId: string): Promise<SharePolicyRow>;
+    /** 조직의 공유 설정을 둔다. 공개 링크를 막으면 그 조직의 모든 공개 링크의 해시를 함께 걷는다(같은 묶음 안에서) */
+    setSharePolicy(tenantId: string, input: { readonly publicLinks: boolean; readonly updatedBy: string; readonly now: string }): Promise<SharePolicyRow>;
 }

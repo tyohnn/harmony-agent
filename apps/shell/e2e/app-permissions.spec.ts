@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, openProjectWithTeam, transcript } from "./helpers";
+import { appWidgets, idle, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -26,7 +26,7 @@ const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소�
 const MEMORY_DENIED = "이 앱에는 「메모리 쓰기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 const SCHEDULE_DENIED = "이 앱에는 「다시 깨우기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 
-const board = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"][data-flavor="mcp-app"]').first();
+const board = (page: Page): Locator => appWidgets(page).and(page.locator('[data-flavor="mcp-app"]')).first();
 
 /** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();

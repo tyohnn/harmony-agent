@@ -41,7 +41,7 @@ export const toggleSeatKey = (seat: ToggleSeat): string =>
     }
 };
 
-/** 번호의 상한. 마이그레이션(`20261111002000_turned_off.sql`)의 `turned_off_item_check` 와 짝이다 */
+/** 번호의 상한. 마이그레이션(`20261111003000_turned_off.sql`)의 `turned_off_item_check` 와 짝이다 */
 export const TOGGLE_ID_LIMIT = 400;
 
 /** 끈 줄을 종류마다 모은다 */

@@ -19,6 +19,12 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
+/**
+ * 대화 안에 선 앱 화면들. 화면(iframe)은 대화의 DOM 이 아니라 무대의 층에 서고 대화에는 빈 자리만 남으므로(2026-11-11) 층에서 찾는다.
+ * 층에 뜬 화면(곁칸 · 크게 보기 · 작은 창)은 `app-widget-overlay` 라 여기에 들지 않는다. 차례는 화면이 처음 선 차례다.
+ */
+export const appWidgets = (page: Page) => page.locator('[data-slot="widget-overlay"] [data-slot="app-widget"]');
+
 /** 사이드바 머리의 조직 이름. 「조직 고르기, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
 export const orgMenuTrigger = (page: Page) => page.getByRole("button", { name: /^조직 고르기, 지금 / });
 

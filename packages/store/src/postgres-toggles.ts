@@ -3,7 +3,7 @@ import type { ToggleItem, ToggleKind, ToggleStore } from "@os-playground/agents"
 import type { Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 자리마다 끈 커넥터 · 스킬(`os.turned_off`, `20261111002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres 장부의 자리마다 끈 커넥터 · 스킬(`os.turned_off`, `20261111003000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 끄는지는 커널이 정한다.
  * ⚠ 줄은 (조직, 자리, 종류, 번호)마다 하나다. 자리는 도메인의 `toggleSeatKey` 가 지은 글이다. 다시 끄면 기본 키에 걸려 한 줄이고(`on conflict do nothing`)

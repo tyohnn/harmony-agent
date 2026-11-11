@@ -9,7 +9,7 @@ import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./confi
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
-import { deleteThread, editComment, openThread, replyThread, resolveThread, widgetThreads } from "./widget-comments";
+import { deleteThread, editComment, openThread, replyThread, resolveThread, widgetCommentsVersion, widgetThreads } from "./widget-comments";
 
 /**
  * 앱 화면에 다는 댓글(2026-11-09, 2a). 스레드는 그 세션을 볼 수 있는 사람이 함께 보고, 세션을 읽는 판정(`loadSession`)을 그대로 지난다.
@@ -185,6 +185,54 @@ describe("앱 화면 댓글", () =>
 
         expect(reopened.ok).toBe(true);
         expect(reopened.ok ? reopened.value.resolvedAt : "실패").toBeUndefined();
+    });
+
+    it("댓글의 버전은 열기 · 답 · 고치기 · 해결 · 다시 열기 · 지우기마다 바뀌고, 아무것도 바뀌지 않으면 같다 — 창이 바뀐 때만 스레드를 다시 읽는다", async () =>
+    {
+        await ready();
+
+        const sessionId = await sessionWithWidget(jisu);
+        const versions: Array<string | undefined> = [await widgetCommentsVersion(sessionId, seoyeon)];
+        const changed = async (work: Promise<unknown>): Promise<void> =>
+        {
+            await work;
+            versions.push(await widgetCommentsVersion(sessionId, seoyeon));
+
+            expect(versions.at(-1)).not.toBe(versions.at(-2));
+        };
+
+        expect(versions[0]).toBeTypeOf("string");
+        expect(await widgetCommentsVersion(sessionId, jisu)).toBe(versions[0]);
+
+        const opened = await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "처음 글" }, jisu, later(1));
+        const threadId = opened.ok ? opened.value.id : "";
+        const commentId = opened.ok ? opened.value.comments[0]?.id ?? "" : "";
+
+        versions.push(await widgetCommentsVersion(sessionId, seoyeon));
+        expect(versions[1]).not.toBe(versions[0]);
+        expect(await widgetCommentsVersion(sessionId, seoyeon)).toBe(versions[1]);
+
+        await changed(replyThread(threadId, { body: "답" }, seoyeon, later(2)));
+        await changed(editComment(threadId, commentId, { body: "고친 글" }, jisu, later(3)));
+        await changed(resolveThread(threadId, true, seoyeon, later(4)));
+        await changed(resolveThread(threadId, false, seoyeon, later(5)));
+        await changed(deleteThread(threadId, jisu));
+    });
+
+    it("남의 DM · 볼 수 없는 비공개 채널 · 다른 조직의 세션은 댓글의 버전도 없다 — 목록과 같은 보기 판정을 지난다", async () =>
+    {
+        await ready();
+
+        const dm = await sessionWithWidget(jisu, { openedBy: JISU.userId, header: { dm: true } });
+        const secret = await createTeam("버전 비밀", jisu, NOW, { visibility: "private" });
+        const hidden = await sessionWithWidget(jisu, { header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+        const mine = await sessionWithWidget(jisu);
+
+        expect(await widgetCommentsVersion(dm, jisu)).toBeTypeOf("string");
+        expect(await widgetCommentsVersion(dm, seoyeon)).toBeUndefined();
+        expect(await widgetCommentsVersion(hidden, seoyeon)).toBeUndefined();
+        expect(await widgetCommentsVersion(mine, outsider)).toBeUndefined();
+        expect(await widgetCommentsVersion(randomUUID(), jisu)).toBeUndefined();
     });
 
     it("댓글은 모델에도 앱의 웹훅에도 가지 않는다 — 세션의 사건으로 적지 않는다", async () =>

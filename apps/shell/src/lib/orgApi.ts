@@ -48,6 +48,15 @@ export type Person = typeof Person.Type;
 /** 들어온 사람. 온보딩이 이름 칸을 미리 채운다 */
 export const fetchPerson = async (): Promise<Sent<Person>> => send(Person, paths.mePersonApi());
 
+const SharePolicy = Schema.Struct({ publicLinks: Schema.Boolean, canChange: Schema.Boolean });
+
+export type SharePolicy = typeof SharePolicy.Type;
+
+/** 조직의 공유 설정(7단계). 구성원 누구나 읽고 소유자만 바꾼다 */
+export const fetchSharePolicy = async (): Promise<Sent<SharePolicy>> => send(SharePolicy, paths.orgSharePolicyApi());
+
+export const saveSharePolicy = async (publicLinks: boolean): Promise<Sent<SharePolicy>> => send(SharePolicy, paths.orgSharePolicyApi(), json("PUT", { publicLinks }));
+
 export const fetchMembers = async (): Promise<Sent<MembersPage>> => send(MembersPage, paths.orgMembersApi());
 
 export const setRole = async (userId: string, role: Role): Promise<Sent<{ readonly ok: boolean }>> => send(Ok, paths.orgMemberApi(userId), json("PATCH", { role }));
