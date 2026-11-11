@@ -328,7 +328,7 @@ const NOT_HUMAN_TURN = "사람이 말한 차례에서만 자기 스레드를 열
 const DM_MEMBER = "DM의 스레드는 이 에이전트 자신의 것이에요. 자기 스레드를 열려면 member 를 비우고, 팀원에게 맡기려면 channel 에 맡을 채널을 함께 적어 주세요.";
 const DM_CHANNEL = "자기 스레드는 이 DM에 열려요. channel 을 비우고 다시 불러 주세요. 그 채널의 팀원에게 맡기려면 member 를 함께 적어 주세요.";
 const REFUSALS = { "dm-member": DM_MEMBER, "dm-channel": DM_CHANNEL, woken: NOT_HUMAN_TURN } as const;
-const NO_CHANNEL_GIVEN = "어느 채널에 열지 몰라요. channel 을 적어 주세요.";
+const NO_CHANNEL_GIVEN = "스레드를 열 채널이 정해지지 않았어요. channel 을 적어 주세요.";
 
 /**
  * DM 에서 자기 스레드를 연다. 브리프는 DM 의 에이전트가 전한 말이라 사람의 말로 적히지 않는다.
@@ -452,7 +452,7 @@ export const threadOpen = defineTool({
 
         if (opened.replied.kind === "invalid")
         {
-            return fail("위임장이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
+            return fail("맡길 일의 설명이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
         }
 
         return plan.kind === "own"

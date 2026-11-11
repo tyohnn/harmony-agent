@@ -10,7 +10,7 @@ import { harmonyGreeting, HARMONY_SUGGESTIONS } from "@/lib/harmonyFace";
 import { HarmonyFace } from "./HarmonyFace";
 
 /**
- * 하모니와의 첫 화면에서 입력칸 위에 서는 인사(하모니의 방, 2026-11-11). 큰 얼굴과 들어온 사람을 부르는 인사, 한 줄 안내다.
+ * 하모니와의 첫 화면에서 입력칸 위에 서는 인사(하모니의 방, 2026-11-11). 큰 얼굴과 들어온 사람을 부르는 인사다. 할 일의 안내는 입력칸과 해 볼 말이 한다.
  *
  * ⚠ 셸(아이콘 줄 · 사이드바 · 머리)은 건드리지 않는다. 첫 말 화면의 가운데 내용만 바꾼다.
  * ⚠ 이름은 `/api/me` 에서 받고, 받기 전이나 받지 못하면 이름 없는 인사가 선다. 인사의 자리는 같은 높이로 늘 선다.
@@ -41,7 +41,6 @@ export function HarmonyWelcome({ className }: { readonly className?: string })
         <div data-slot="harmony-welcome" className={`flex flex-col items-center gap-3 text-center ${className ?? ""}`}>
             <HarmonyFace size={120} />
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">{harmonyGreeting(name)}</h1>
-            <p className="text-muted-foreground">무엇이든 말해 보세요. 함께 할게요.</p>
         </div>
     );
 }
