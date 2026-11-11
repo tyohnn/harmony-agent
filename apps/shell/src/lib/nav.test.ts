@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, activityBadge, appsTabOf, channelOf, drills, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
+import { activeHref, activityBadge, appsTabOf, channelOf, drillsDown, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
     it("에이전트 · 앱 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
     {
-        expect(["/agents", "/agents/overview", "/agents/abc/deploy", "/agents/deployments"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
+        expect(["/agents", "/agents/abc", "/agents/abc/deploy", "/agents/deployments/d-1"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
         expect(["/apps", "/apps/defaults", "/apps/notion", "/drive"].map(layerOf)).toEqual(["apps", "apps", "apps", "drive"]);
+    });
+
+    it("드라이브만 2차 사이드바로 들어가고, 에이전트 · 사용자 지정 · 앱은 맨 위 겹을 그대로 둔다", () =>
+    {
+        expect((["home", "agents", "customize", "apps", "drive"] as const).map(drillsDown)).toEqual([false, false, false, false, true]);
+    });
+
+    it("앱 화면의 위 탭은 기본 앱 아래면 기본 앱이고, 다른 앱 주소는 앱이다", () =>
+    {
+        expect(["/apps", "/apps/notion", "/apps/open/x", "/apps/defaults", "/apps/defaultsx", "/drive"].map(appsTabOf)).toEqual(["apps", "apps", "apps", "defaults", "apps", undefined]);
     });
 
     it("스킬 · 커넥터 · 팀 템플릿은 사용자 지정 겹이고, 상세와 넣기도 그렇다", () =>
@@ -25,16 +35,6 @@ describe("사이드바의 겹", () =>
     it("세션 · 프로젝트 채널은 맨 위 겹이고, 이름이 겹으로 시작하기만 하는 주소도 그렇다", () =>
     {
         expect(["/sessions", "/sessions/s-1", "/projects/p-1", "/agentsx", "/drivex"].map(layerOf)).toEqual(["home", "home", "home", "home", "home"]);
-    });
-
-    it("2차 사이드바로 들어가는 겹은 에이전트 · 드라이브뿐이고, 앱 · 사용자 지정은 맨 위 겹에 머문다", () =>
-    {
-        expect((["home", "agents", "drive", "apps", "customize"] as const).filter(drills)).toEqual(["agents", "drive"]);
-    });
-
-    it("앱 화면의 위 탭은 기본 앱 아래면 기본 앱이고, 다른 앱 주소는 앱이다", () =>
-    {
-        expect(["/apps", "/apps/notion", "/apps/open/x", "/apps/defaults", "/apps/defaultsx", "/drive"].map(appsTabOf)).toEqual(["apps", "apps", "apps", "defaults", "apps", undefined]);
     });
 });
 

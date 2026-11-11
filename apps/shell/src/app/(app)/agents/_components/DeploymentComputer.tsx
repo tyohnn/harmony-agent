@@ -1,24 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
-import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { RefreshCw } from "@os-playground/ui/icons";
 
 import type { DeploymentRow } from "@/lib/agentsApi";
 import { computerLabel, networkLabel, packagesLabel, partsLabel } from "@/lib/environments";
-import { computerView, listEnvironments, restartComputer, setDeploymentEnvironment, type ComputerView, type EnvironmentRow } from "@/lib/environmentsApi";
-import { paths } from "@/lib/paths";
+import { computerView, restartComputer, setDeploymentEnvironment, type ComputerView } from "@/lib/environmentsApi";
+import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { wallTime } from "./labels";
 
 /**
- * 배포 카드의 컴퓨터 줄. 배포가 가리키는 환경(바꾸기), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
+ * 배포 카드의 컴퓨터 줄. 배포가 가리키는 환경(고르개로 바꾸고 「편집」으로 고친다, 2026-11-11), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
  * 「새 설정으로 다시 띄우기」를 보인다.
  *
  * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 배포가 다른 환경을 가리키게 되면 떠 있는 컴퓨터는 옛 설정이다. 다시 띄워야 지금 설정이 된다.
@@ -29,7 +27,6 @@ const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 떠요."; //
 export function DeploymentComputer({ deployment, onChange }: { readonly deployment: DeploymentRow; readonly onChange: () => void })
 {
     const [view, setView] = useState<ComputerView | null | undefined>(null);
-    const [choices, setChoices] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const archived = deployment.status === "archived";
@@ -39,7 +36,6 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
     useEffect(() =>
     {
         load();
-        void listEnvironments().then((rows) => setChoices(rows ?? []));
     }, [load, deployment.environmentId]);
 
     if (view === null || view === undefined)
@@ -48,11 +44,18 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
     }
 
     const { environment, computer } = view;
-    const options = choices.filter((row) => row.archivedAt === undefined || row.id === environment.id);
     const stale = view.drift === "changed" || view.drift === "moved";
 
     const choose = (environmentId: string): void =>
     {
+        if (environmentId === environment.id)
+        {
+            // 편집에서 저장하면 같은 환경을 다시 고른다. 설정이 바뀌었을 수 있어 컴퓨터만 다시 읽는다
+            load();
+
+            return;
+        }
+
         setError(null);
         void setDeploymentEnvironment(deployment.id, environmentId).then((sent) =>
         {
@@ -91,15 +94,8 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
         <div role="group" aria-label="컴퓨터" className="flex flex-col gap-2 rounded-md bg-muted/40 p-3 text-[length:var(--ui-text-sm)]">
             <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">환경</span>
-                <Link href={paths.environment(environment.id)} className="font-medium hover:underline">{environment.name}</Link>
+                <EnvironmentPicker label="배포의 환경" value={environment.id} disabled={archived} onValueChange={choose} onArchived={() => load()} />
                 {environment.archivedAt === undefined ? null : <Badge variant="outline">보관됨</Badge>}
-                {archived || options.length < 2
-                    ? null
-                    : (
-                        <NativeSelect aria-label="배포의 환경" size="sm" className="ml-auto" value={environment.id} onChange={(event) => choose(event.target.value)}>
-                            {options.map((row) => <NativeSelectOption key={row.id} value={row.id}>{row.name}</NativeSelectOption>)}
-                        </NativeSelect>
-                    )}
             </div>
             {computer === undefined
                 ? <p className="text-muted-foreground">{NOT_BOOTED}</p>

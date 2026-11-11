@@ -24,6 +24,7 @@ import { NavPendingRows, NavSection } from "./NavSection";
  *
  * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 팀도 채널처럼 줄 앞에 같은 표시를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
+ * ⚠ 「다이렉트 메시지」의 「+」(DM 만들기)는 에이전트 배포하기 대화 상자를 열고, 배포하면 그 배포에게 첫 말을 보낼 화면으로 간다(2026-11-11).
  * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다.
  *    「다이렉트 메시지」 묶음이 사이드바의 첫 묶음이고, 그 맨 위 줄이 하모니와의 DM 이다(2026-11-11, 2026-11-10 의 「사이드바 맨 위 한 줄」을 바꿨다).
  *    하모니가 목록에 없으면 그 줄은 서지 않는다. 「최근 세션」 묶음은 걷었다.
@@ -82,12 +83,14 @@ function HarmonyPending()
     );
 }
 
-export function HomeLayer({ current, activeSession, sections, onSearch, onCreateTeam, onCreateProject }: {
+export function HomeLayer({ current, activeSession, sections, onSearch, onCreateDm, onCreateTeam, onCreateProject }: {
     readonly current: ChannelRef | undefined;
     readonly activeSession: string | undefined;
     readonly sections: SidebarSections | undefined;
     /** 비우면 단추가 막힌다(목록이 오기 전) */
     readonly onSearch?: () => void;
+    /** 「다이렉트 메시지」의 「+」. 에이전트 배포하기 대화 상자를 연다(2026-11-11) */
+    readonly onCreateDm?: () => void;
     readonly onCreateTeam?: () => void;
     readonly onCreateProject?: () => void;
 })
@@ -107,7 +110,7 @@ export function HomeLayer({ current, activeSession, sections, onSearch, onCreate
                 </SidebarMenuItem>
             </SidebarMenu>
 
-            <NavSection label="다이렉트 메시지">
+            <NavSection label="다이렉트 메시지" action={<Button variant="ghost" size="icon-xs" aria-label="DM 만들기" onClick={onCreateDm} disabled={onCreateDm === undefined}><Plus aria-hidden /></Button>}>
                 {sections === undefined
                     ? (
                         <>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -35,5 +36,16 @@ export function AppsTabs()
                 개발자 콘솔
             </a>
         </nav>
+    );
+}
+
+/** 앱 화면의 위 줄. 탭 오른쪽에 그 화면의 도구(「내 항목 / 스토어」 · 검색)를 끼운다. 도구가 없는 화면(기본 앱)도 같은 높이로 서서 제목이 흔들리지 않는다 */
+export function AppsBar({ children }: { readonly children?: ReactNode })
+{
+    return (
+        <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-3">
+            <AppsTabs />
+            {children}
+        </div>
     );
 }
