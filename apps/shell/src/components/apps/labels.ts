@@ -12,6 +12,8 @@ export const WIDGET_LABELS = {
     panel: { title: "앱", label: "앱 화면" },
     toPip: "작은 창",
     toFullscreen: "크게 보기",
+    /** 대화 안 화면 위의 도구 줄 이름(4단계). 화면이 여럿이면 화면 읽기 프로그램이 어느 화면의 도구인지 가른다 */
+    toolsOf: (name: string) => `${name} 도구`,
     close: "닫기",
     stateFailed: "화면 상태를 저장하지 못했어요.",
     pick: { title: "파일 고르기", empty: "이 대화에 올린 파일이 없어요.", choose: "고르기", cancel: "닫기" },
@@ -74,6 +76,22 @@ export const WIDGET_LABELS = {
         missing: "이 링크로는 화면을 찾을 수 없어요. 링크를 보낸 사람에게 새 링크를 받아 주세요.",
         /** 공개 링크로 연 화면의 설명 줄(3b). 조직 · 사람 이름은 싣지 않는다 */
         publicNote: (at: string) => `${at}에 공유한 모습이에요. 보기만 할 수 있어요.`,
+    },
+    /** 조직의 공유 목록(5단계, `/drive/shares`) */
+    sharedList: {
+        title: "공유한 화면",
+        list: "공유한 화면 목록",
+        empty: "공유한 화면이 없어요",
+        emptyBody: "대화 안 앱 화면의 「공유」로 조직에 공유하면 여기에 모여요.",
+        by: (name: string, at: string) => `${name} 님 · ${at}`,
+        public: "공개 링크 켜짐",
+        conversation: "대화 보기",
+        conversationOf: (app: string) => `${app} 대화 보기`,
+        revoke: "공유 끝내기",
+        revokeOf: (app: string) => `${app} 공유 끝내기`,
+        confirmTitle: (app: string) => `${app} 공유를 끝낼까요?`,
+        confirmBody: "이 링크와 공개 링크로는 더 열리지 않아요. 다시 공유하면 새 링크가 생겨요.",
+        cancel: "닫기",
     },
     /** 공유 대화 상자의 공개 링크 칸(3b) */
     publicLink: {

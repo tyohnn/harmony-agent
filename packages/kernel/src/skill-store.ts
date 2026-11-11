@@ -1,5 +1,5 @@
 import { categoriesOf } from "@os-playground/apps";
-import { currentVersionOf, isTextMedia, type SkillListing, type SkillListingFile } from "@os-playground/agents";
+import { canManageListing, currentVersionOf, listingFilesProblem, type SkillListing, type SkillListingFile } from "@os-playground/agents";
 
 import { isReviewer } from "./app-submissions";
 import { personOf, type KernelConfig } from "./config";
@@ -10,12 +10,10 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  * 독립 스킬의 스토어 게시(2026-11-10). 조직 소유자가 독립 스킬의 지금 판을 올리고, 심사자가 게시하면 모든 조직의 탐색에 선다. 다른 조직의 소유자가
  * 「추가」하면 그 판이 그 조직의 독립 스킬로 복사된다(승인한 첫 판).
  *
- * ⚠ 올릴 때의 판의 글을 줄에 그대로 담는다. 글 파일만 올리고(바이너리는 거절), 한 줄은 합쳐 `LISTING_BYTES_LIMIT` 까지다.
+ * ⚠ 올릴 때의 판의 글을 줄에 그대로 담는다. 글 파일만 · 크기 한도는 도메인의 `listingFilesProblem` 이 정한다.
  * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자(`isReviewer`)만 하고 거절에는 까닭이 있어야 한다.
  * ⚠ 추가는 복사다. 이름이 이 조직에 이미 있으면 거절하고(`409`), 복사한 스킬은 원본과 이어지지 않는다.
  */
-export const LISTING_BYTES_LIMIT = 512 * 1024;
-
 export type ListingOutcome<T> =
     | { readonly ok: true; readonly value: T }
     | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 409 };
@@ -26,7 +24,7 @@ const ownerOf = (config: KernelConfig): { readonly userId: string } | undefined 
 {
     const person = personOf(config);
 
-    return person !== undefined && config.principal.kind === "person" && config.principal.role === "owner" ? { userId: person.userId } : undefined;
+    return person !== undefined && config.principal.kind === "person" && canManageListing(config.principal.role) ? { userId: person.userId } : undefined;
 };
 
 /** 올린다. 조직 소유자가 이 조직의 독립 스킬의 지금 판을 올린다 */
@@ -55,25 +53,26 @@ export const submitSkillToStore = async (skillId: string, categories: unknown, c
         return refused("승인한 버전이 있어야 올릴 수 있어요.", 400);
     }
 
-    const files: Array<SkillListingFile> = [];
-    let bytes = 0;
+    const listed = skillFilesOf(version);
+    const problem = listingFilesProblem(listed);
 
-    for (const file of skillFilesOf(version))
+    if (problem !== undefined)
     {
-        const read = isTextMedia(file.mediaType) ? await skillFileBytes(version, file.path, config) : undefined;
+        return refused(problem, 400);
+    }
+
+    const files: Array<SkillListingFile> = [];
+
+    for (const file of listed)
+    {
+        const read = await skillFileBytes(version, file.path, config);
 
         if (read === undefined)
         {
-            return refused(`글 파일만 올릴 수 있어요. 올리지 못하는 파일: ${file.path}`, 400);
+            return refused(`파일을 읽지 못했어요: ${file.path}`, 400);
         }
 
-        bytes += read.bytes.byteLength;
         files.push({ path: file.path, content: new TextDecoder().decode(read.bytes) });
-    }
-
-    if (bytes > LISTING_BYTES_LIMIT)
-    {
-        return refused(`합쳐서 ${LISTING_BYTES_LIMIT / 1024}KB까지 올릴 수 있어요.`, 400);
     }
 
     const made = await config.store.submitSkillListing(config.tenantId, {
@@ -199,15 +198,22 @@ export const addStandaloneSkill = async (id: string, config: KernelConfig, now: 
         return refused("스토어에서 스킬을 찾지 못했어요.", 404);
     }
 
+    // ⚠ 추가한 기록을 먼저 적고, 스킬을 만들지 못하면 거둔다. 스킬은 있는데 설치 수에 안 잡히는 쪽으로 어긋나지 않게 한다.
+    //    이미 적혀 있으면(앞서 만들다 끊긴 뒤의 다시 하기) 그대로 만들러 간다
+    // ⚠ 한 트랜잭션이 아니라 보상이다. 같은 조직의 소유자 둘이 동시에 부르면 한쪽의 실패가 기록을 거둬 성공한 쪽의 설치 수가 빠질 수 있다(드문 경쟁이고 스킬은 그대로다)
+    const recorded = await config.store.addSkillListing(config.tenantId, id, now.toISOString());
     const encoder = new TextEncoder();
     const created = await createOrgSkill(found.name, found.files.map((file) => ({ path: file.path, bytes: encoder.encode(file.content) })), config, now);
 
     if (!created.ok)
     {
+        if (recorded)
+        {
+            await config.store.removeSkillListingAdd(config.tenantId, id);
+        }
+
         return created.status === 409 ? refused(`이 조직에 「${found.name}」 이름의 스킬이 이미 있어요.`, 409) : refused(created.reason, created.status);
     }
-
-    await config.store.addSkillListing(config.tenantId, id, now.toISOString());
 
     return { ok: true, value: { skillId: created.value.skill.id } };
 };

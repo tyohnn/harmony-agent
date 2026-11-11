@@ -13,7 +13,7 @@ import { Result, Schema } from "effect";
 /**
  * 규칙 하나와 답 하나의 상한.
  *
- * ⚠ `ruleContent` 의 상한은 `os.permission_rule` 의 검사 제약(`permission_rule_content_check`, 마이그레이션 `20261111000000`)과 짝이고,
+ * ⚠ `ruleContent` 의 상한은 `os.permission_rule` 의 검사 제약(`permission_rule_content_check`, 마이그레이션 `20261111001000`)과 짝이고,
  *    `toolName` 의 상한은 같은 표의 `permission_rule_tool_check` 와 짝이다. 한쪽을 고치면 다른 쪽도 함께 고친다.
  */
 export const RULE_LIMITS = {

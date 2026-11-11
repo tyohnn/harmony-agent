@@ -380,6 +380,15 @@ test.describe("앱 화면 7b", () =>
         await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
         expect(await shared.locator("iframe").getAttribute("sandbox")).not.toContain("allow-forms");
 
+        // 드라이브 겹의 「공유한 화면」 목록에는 서지 않는다. 동료가 볼 수 없는 DM 의 공유라 링크로만 열린다(5단계)
+        await colleague.getByRole("link", { name: "드라이브", exact: true }).click();
+        await colleague.getByRole("link", { name: "공유한 화면", exact: true }).click();
+        await expect(colleague).toHaveURL(/\/drive\/shares$/);
+        await expect(colleague.getByRole("heading", { name: "공유한 화면" })).toBeVisible();
+        await expect(colleague.locator('[aria-busy="true"]')).toHaveCount(0);
+        await expect(colleague.locator(`[data-share="${url.split("/").at(-1) ?? ""}"]`)).toHaveCount(0);
+        await colleague.goto(url);
+
         // 공유를 끝내면 그 링크는 찾을 수 없다
         await dialog.getByRole("button", { name: "공유 끝내기" }).click();
         await expect(dialog.getByRole("button", { name: "조직에 공유하기" })).toBeVisible();
@@ -391,9 +400,16 @@ test.describe("앱 화면 7b", () =>
 
     test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
     {
+        // ⚠ 대화 안의 화면 위 도구 줄(4단계)에서 연다. 크게 보기의 머리에서 여는 길은 위 테스트가 잰다
         await open(page);
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
-        await page.locator('[data-slot="app-widget-overlay"]').getByRole("button", { name: "공유", exact: true }).click();
+
+        // 대화 안의 화면 위 도구 줄(4단계): 화면마다 「{앱} 도구」 이름을 달고 크게 보기 머리와 같은 단추가 선다
+        const tools = widgets(page).nth(1).getByRole("toolbar", { name: / 도구$/ });
+
+        await expect(tools.getByRole("button", { name: "크게 보기", exact: true })).toBeVisible();
+        await expect(tools.getByRole("button", { name: "댓글", exact: true })).toBeVisible();
+        await widgets(page).nth(1).screenshot({ path: test.info().outputPath("widget-inline-tools.png") });
+        await tools.getByRole("button", { name: "공유", exact: true }).click();
 
         const dialog = page.locator('[data-slot="widget-share"]');
         const section = dialog.locator('[data-slot="public-link"]');
@@ -432,7 +448,19 @@ test.describe("앱 화면 7b", () =>
         await stranger.reload();
         await expect(stranger.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
         await stranger.context().close();
-        await dialog.getByRole("button", { name: "공유 끝내기" }).click();
+
+        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「대화 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
+        const shareId = (await dialog.getByRole("textbox", { name: "공유 링크" }).inputValue()).split("/").at(-1) ?? "";
+
+        await page.goto("/drive/shares");
+
+        const row = page.getByRole("list", { name: "공유한 화면 목록" }).locator(`[data-share="${shareId}"]`);
+
+        await expect(row.getByRole("button", { name: "할 일 카드 대화 보기" })).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("drive-shares.png") });
+        await row.getByRole("button", { name: "할 일 카드 공유 끝내기" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "공유 끝내기" }).click();
+        await expect(row).toHaveCount(0);
     });
 
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>

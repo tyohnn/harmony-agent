@@ -181,7 +181,8 @@ export interface ListingFiles
 /**
  * 스토어 앱의 파일. 게시되지 않은 앱 · 판이 없는 앱은 없다.
  *
- * ⚠ 장부에는 스킬의 글만 있고 묶음의 나머지 파일(README · 설정)은 두지 않는다. 그래서 파일 나무는 스킬의 `SKILL.md` 들이다.
+ * ⚠ 판에는 올릴 때 담은 공개 글 파일(`contentFiles`: README · LICENSE · commands · skills)이 있고, 설정 파일(`plugin.json` · `mcp.json`)은 담지 않는다.
+ *    그 칸이 생기기 전에 올린 판은 스킬의 `SKILL.md` 들(`skillFiles`)만 보인다.
  * ⚠ 게시해 가리키는 판(`listing.versionId`)만 준다. 올렸지만 게시하지 않은 판의 글은 내지 않는다.
  */
 export const listingFiles = async (slug: string, config: Pick<KernelConfig, "store">): Promise<ListingFiles | undefined> =>
@@ -194,7 +195,8 @@ export const listingFiles = async (slug: string, config: Pick<KernelConfig, "sto
         : {
             versionId: version.id,
             version: version.read.version,
-            files: Object.entries(version.skillFiles).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([path, content]) => ({ path, content })),
+            // 내용 탭은 공개 글 파일(README · commands · skills …)을 보이고, 그 칸이 생기기 전의 판은 스킬의 글만 있다
+            files: Object.entries(version.contentFiles ?? version.skillFiles).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([path, content]) => ({ path, content })),
         };
 };
 
