@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Input } from "@os-playground/ui/components/input";
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@os-playground/ui/components/native-select";
 
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
+import { AgentPicker } from "./AgentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { TEMPLATES } from "@/lib/agentTemplates";
 import { createAgent, createDeployment, listAgents, type AgentRow } from "@/lib/agentsApi";
@@ -112,17 +112,10 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
                         void submit();
                     }}
                 >
-                    <label className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1.5">
                         <span className="font-medium">배포할 에이전트</span>
-                        <NativeSelect aria-label="배포할 에이전트" className="w-full" disabled={agents === null} value={choice === undefined ? "" : choiceValue(choice)} onChange={(event) => setPicked(event.target.value)}>
-                            <NativeSelectOptGroup label="우리 조직">
-                                {choices.filter((entry) => entry.kind === "agent").map((entry) => <NativeSelectOption key={choiceValue(entry)} value={choiceValue(entry)}>{entry.name}</NativeSelectOption>)}
-                            </NativeSelectOptGroup>
-                            <NativeSelectOptGroup label="템플릿">
-                                {choices.filter((entry) => entry.kind === "template").map((entry) => <NativeSelectOption key={choiceValue(entry)} value={choiceValue(entry)}>{entry.name}</NativeSelectOption>)}
-                            </NativeSelectOptGroup>
-                        </NativeSelect>
-                    </label>
+                        <AgentPicker label="배포할 에이전트" choices={choices} disabled={agents === null} value={choice === undefined ? "" : choiceValue(choice)} onValueChange={setPicked} />
+                    </div>
                     <label className="flex flex-col gap-1.5">
                         <span className="font-medium">배포 이름</span>
                         <Input aria-label="배포 이름" value={name} onChange={(event) => setTyped(event.target.value)} />

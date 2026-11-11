@@ -34,7 +34,8 @@ test.describe("에이전트", () =>
 
         const deploy = page.getByRole("dialog", { name: "에이전트 배포하기" });
 
-        await deploy.getByRole("combobox", { name: "배포할 에이전트" }).selectOption({ label: "코드 리뷰어" });
+        await deploy.getByRole("combobox", { name: "배포할 에이전트" }).fill("리뷰");
+        await page.getByRole("option", { name: "코드 리뷰어 템플릿" }).click();
         await expect(deploy.getByRole("textbox", { name: "배포 이름" })).toHaveValue("코드 리뷰어");
         await deploy.getByRole("textbox", { name: "배포 이름" }).fill(direct);
         await expect(deploy.getByRole("combobox", { name: "환경" })).toHaveValue("기본");
@@ -120,6 +121,7 @@ test.describe("에이전트", () =>
         {
             await page.goto(`${path}/deploy`);
             await expect(page.getByRole("heading", { name: "배포 만들기" })).toBeVisible();
+            await expect(page.getByRole("combobox", { name: "에이전트", exact: true })).toHaveValue(`정리 ${stamp}`);
             await page.getByRole("textbox", { name: "배포 이름" }).fill(name);
             await page.getByRole("textbox", { name: "초기 메시지" }).fill(message);
             await page.getByRole("button", { name: "배포 만들기" }).click();

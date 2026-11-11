@@ -15,6 +15,7 @@ import { EnvironmentDialog } from "./EnvironmentDialog";
  * 환경 고르개(2026-11-11). 환경은 표로 모아 보지 않고 여기서 고른다: 이름으로 걸러 고르는 콤보박스 · 줄마다 호버하면 오른쪽에 서는 「편집」 ·
  * 목록 아래의 「새 환경 추가」. 「편집」과 「새 환경 추가」는 같은 대화 상자(`EnvironmentDialog`)를 연다. 새로 만든 환경은 곧장 골라진다.
  *
+ * ⚠ 「편집」은 마우스로는 줄을 호버하거나 키보드로 그 줄에 갈 때만 서고, 터치 화면(`pointer-coarse`)에서는 늘 선다.
  * ⚠ 「편집」은 줄 안의 단추라 누르면 그 줄을 고르지 않고 대화 상자만 연다(사건을 줄로 올려 보내지 않는다). 목록은 닫는다.
  * ⚠ 값이 비어 있으면 목록이 온 뒤 기본 환경을 고른다(`initialEnvironment`). 값이 있으면 보관한 환경이라도 그대로 두고 「(보관됨)」으로 세운다.
  *    보관한 뒤 어떻게 할지는 부른 쪽이 정한다(`onArchived`). 배포 만들기는 값을 비워 기본 환경으로 돌아가고, 배포 카드는 그대로 둔다.
@@ -107,7 +108,7 @@ export function EnvironmentPicker({ value, onValueChange, onArchived, label = "�
                                             variant="ghost"
                                             size="icon-xs"
                                             aria-label={`${byId.get(id)?.name ?? ""} 편집`}
-                                            className="opacity-0 group-hover/environment:opacity-100 group-data-highlighted/environment:opacity-100 focus-visible:opacity-100"
+                                            className="opacity-0 group-hover/environment:opacity-100 group-data-highlighted/environment:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                                             onPointerDown={swallow}
                                             onMouseDown={swallow}
                                             onPointerUp={swallow}

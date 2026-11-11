@@ -11,13 +11,15 @@ import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { toast } from "@os-playground/ui/components/toast";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Badge } from "@os-playground/ui/components/badge";
-import { Bot, Calendar, ExternalLink, MessageCircleQuestion } from "@os-playground/ui/icons";
+import { Calendar, ExternalLink, MessageCircleQuestion } from "@os-playground/ui/icons";
 
 import { validSchedule } from "@os-playground/agents";
 
 import { FieldError, invalidProps } from "@/components/form/FieldError";
 import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
-import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
+import { AgentPicker } from "@/components/agents/AgentPicker";
+import { agentDetail, createDeployment, listAgents, type AgentDetail, type AgentRow } from "@/lib/agentsApi";
+import { deployChoices } from "@/lib/deployChoice";
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
@@ -80,7 +82,10 @@ const DEFAULT_TIMEZONE = "Asia/Seoul";
 
 export function DeployForm({ params }: { readonly params: Promise<{ id: string }> })
 {
-    const { id } = use(params);
+    const { id: routeId } = use(params);
+    // 고른 에이전트. 처음에는 주소의 에이전트이고, 고르개로 바꾸면 주소도 함께 바꾼다(양식에 적은 것은 그대로 둔다)
+    const [id, setId] = useState(routeId);
+    const [agents, setAgents] = useState<ReadonlyArray<AgentRow> | null>(null);
     const router = useRouter();
     const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [name, setName] = useState("");
@@ -107,6 +112,26 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     {
         void agentDetail(id).then(setDetail);
     }, [id]);
+
+    useEffect(() =>
+    {
+        void listAgents().then(setAgents);
+    }, []);
+
+    const chooseAgent = (value: string): void =>
+    {
+        const next = value.startsWith("agent:") ? value.slice("agent:".length) : "";
+
+        if (next === "" || next === id)
+        {
+            return;
+        }
+
+        setId(next);
+        // 버전은 에이전트마다 다르다. 새 에이전트의 최신 버전으로 돌아간다
+        setVersion("");
+        window.history.replaceState(null, "", paths.deploy(next));
+    };
 
     const chooseEnvironment = useCallback((next: string): void =>
     {
@@ -184,7 +209,13 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                     <Section title="일반">
                         <Field label="이름" error={nameError} errorId="deploy-name-error"><Input aria-label="배포 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("deploy-name-error", nameError)} /></Field>
                         <Field label="에이전트" aside={<Link href={paths.agent(id)} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">에이전트 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
-                            <span className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5"><Bot className="size-4" aria-hidden />{detail.agent.config.name}</span>
+                            <AgentPicker
+                                label="에이전트"
+                                disabled={agents === null}
+                                value={`agent:${id}`}
+                                onValueChange={chooseAgent}
+                                choices={deployChoices([...(agents ?? []).map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), ...(agents?.some((agent) => agent.id === id) === true ? [] : [{ id, name: detail.agent.config.name }])], [])}
+                            />
                         </Field>
                         <Field label="버전" hint="바꾸기 전까지 이 버전으로 돌아요.">
                             <div className="flex items-center gap-2">
