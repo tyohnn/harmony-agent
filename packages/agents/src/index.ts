@@ -33,8 +33,8 @@ export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plai
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
-export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadReplyOf, withoutMention } from "./channel";
-export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadSession } from "./channel";
+export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
+export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadOpenPlan, ThreadOpenSeat, ThreadSession } from "./channel";
 export { digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
@@ -106,7 +106,8 @@ export type { NewWidgetShare, WidgetShare, WidgetShareKey, WidgetShareStore } fr
 export { WIDGET_SHARE_LIST_MAX } from "./store-widget-shares";
 export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
-export type { GithubInstallationStore } from "./store-github";
+export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleText } from "./permission-rule";
+export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";export type { GithubInstallationStore } from "./store-github";
 export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";
 export type { DefinitionStore } from "./store-definitions";

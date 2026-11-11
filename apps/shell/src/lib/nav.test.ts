@@ -92,13 +92,13 @@ describe("맨 위 겹의 묶음", () =>
         expect(sections.directs.map((direct) => direct.waiting)).toEqual([false, true]);
     });
 
-    it("하모니와의 DM 은 사이드바 맨 위 한 줄로 서고, 「다이렉트 메시지」 묶음에는 다시 서지 않는다", () =>
+    it("하모니와의 DM 은 「다이렉트 메시지」 묶음 맨 위의 따로 선 한 줄이고, 다른 배포의 줄(이름 차례)에는 다시 서지 않는다", () =>
     {
         expect(sections.harmony).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false, busy: false });
         expect(sections.directs.map((direct) => direct.id)).not.toContain("d-h");
     });
 
-    it("하모니가 목록에 없으면 맨 위 줄은 서지 않는다 — 빈 줄을 그리지 않는다", () =>
+    it("하모니가 목록에 없으면 하모니 줄은 서지 않는다 — 빈 줄을 그리지 않는다", () =>
     {
         const without = sidebarSections({ teams, projects, deployments: deployments.filter((deployment) => deployment.harmony !== true), sessions });
 

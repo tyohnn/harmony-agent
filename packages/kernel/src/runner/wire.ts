@@ -27,8 +27,8 @@ export const HookOutput = Schema.Struct({ hookSpecificOutput: Schema.optionalKey
 export type HookOutput = typeof HookOutput.Type;
 
 /**
- * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려주고, 「항상 허용」의 규칙(SDK 의 제안)도 실행기가 들고 있다가 `keepRules` 면 싣는다.
- * 그래서 SDK 의 규칙 모양이 연결에 오가지 않는다.
+ * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려준다. `keepRules` 면 실행기가 들고 있던 SDK 의 제안을 그 차례 안에서만 쓰이게(`session`) 돌려준다.
+ * 다음 차례에도 쓰일 규칙은 서버가 물음에 실려 온 제안(`suggestions`)에서 골라 장부에 적고, 다음 차례의 명세에 싣는다(`../permission-rules.ts`).
  * ⚠ 에이전트의 객관식 물음(`AskUserQuestion`)을 허락할 때만 사람의 답(`answers`, 물음 → 답)을 싣는다. 실행기가 넣은 값에 붙인다.
  */
 export const PermissionAnswer = Schema.Union([
@@ -99,7 +99,19 @@ export type ToRunner = typeof ToRunner.Type;
 export const FromRunner = Schema.Union([
     Schema.Struct({ type: Schema.Literal("message"), message: Schema.Unknown }),
     Schema.Struct({ type: Schema.Literal("hook"), id: Schema.String, name: Schema.String, input: Schema.Unknown }),
-    Schema.Struct({ type: Schema.Literal("permission"), id: Schema.String, toolName: Schema.String, toolUseId: Schema.String, input: Schema.Record(Schema.String, Schema.Unknown), canAlwaysAllow: Schema.Boolean }),
+    /**
+     * 승인의 물음. `suggestions` 는 SDK 가 「항상 허용」으로 제안한 것(`PermissionUpdate`)을 SDK 의 모양 그대로 실은 것이고, 제안이 없으면 싣지 않는다.
+     * ⚠ 실행기가 보낸 값이라 서버가 모양을 다시 확인하고 허용 규칙만 고른다(도메인의 `allowRulesOf`)
+     */
+    Schema.Struct({
+        type: Schema.Literal("permission"),
+        id: Schema.String,
+        toolName: Schema.String,
+        toolUseId: Schema.String,
+        input: Schema.Record(Schema.String, Schema.Unknown),
+        canAlwaysAllow: Schema.Boolean,
+        suggestions: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+    }),
     /**
      * 차례 끝에 잰 문맥. 결과 메시지 바로 뒤에 온다. 재지 못했으면 오지 않는다. `event` 는 실행기가 옮긴 `context.usage` 사건이고(서버가
      * `SessionEvent` 로 다시 확인한다), `usage` 는 SDK 의 `getContextUsage()` 답 그대로다(녹취의 날것)

@@ -19,13 +19,13 @@ import { NavPendingRows, NavSection } from "./NavSection";
 /**
  * 맨 위 겹. 조직의 사이드바다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
  *
- * 위에서부터 하모니와의 DM 한 줄 · 대화 찾기…, 그리고 세션 목록이 있던 자리에 「팀」(팀마다 채널 하나) · 「프로젝트」(채널의 한 갈래, 참여한 팀을 배지로) ·
- * 「다이렉트 메시지」(하모니를 뺀 배포마다 한 줄)가 선다.
+ * 위에서부터 대화 찾기…, 「다이렉트 메시지」(맨 위가 하모니, 그다음 배포마다 한 줄), 「팀」(팀마다 채널 하나) · 「프로젝트」(채널의 한 갈래,
+ * 참여한 팀을 배지로)가 선다(2026-11-11).
  *
  * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 팀도 채널처럼 줄 앞에 같은 표시를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
  * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다.
- *    하모니와의 DM 은 「새로 만들기」가 있던 사이드바 맨 위 한 줄이고(2026-11-10), 「다이렉트 메시지」 묶음에는 다시 세우지 않는다.
+ *    「다이렉트 메시지」 묶음이 사이드바의 첫 묶음이고, 그 맨 위 줄이 하모니와의 DM 이다(2026-11-11, 2026-11-10 의 「사이드바 맨 위 한 줄」을 바꿨다).
  *    하모니가 목록에 없으면 그 줄은 서지 않는다. 「최근 세션」 묶음은 걷었다.
  * ⚠ 「팀」 묶음 머리의 돋보기는 「팀 둘러보기」 창(`BrowseTeamsDialog`)을 연다. 창의 상태는 이 겹이 쥔다.
  * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 묶음의 이름만 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
@@ -63,7 +63,7 @@ function DirectItem({ direct, active }: { readonly direct: DirectRow; readonly a
     return <DirectLink direct={direct} active={active} face={<Initial name={direct.name} />} />;
 }
 
-/** 사이드바 맨 위의 하모니와의 DM 한 줄(2026-11-10). 얼굴은 두 물방울이고 그 DM 의 상태로 표정을 바꾼다 */
+/** 「다이렉트 메시지」 묶음 맨 위의 하모니와의 DM 한 줄(2026-11-11). 얼굴은 두 물방울이고 그 DM 의 상태로 표정을 바꾼다 */
 function HarmonyItem({ direct, active }: { readonly direct: DirectRow; readonly active: boolean })
 {
     return <DirectLink direct={direct} active={active} face={<HarmonyFace mood={sidebarMood(direct)} size={16} />} />;
@@ -98,7 +98,6 @@ export function HomeLayer({ current, activeSession, sections, onSearch, onCreate
     return (
         <div data-slot="home-layer" className="flex flex-col">
             <SidebarMenu>
-                {sections === undefined ? <HarmonyPending /> : sections.harmony === undefined ? null : <HarmonyItem direct={sections.harmony} active={isActive(sections.harmony)} />}
                 <SidebarMenuItem>
                     <SidebarMenuButton onClick={onSearch} disabled={onSearch === undefined} className="text-muted-foreground">
                         <Search aria-hidden />
@@ -107,6 +106,22 @@ export function HomeLayer({ current, activeSession, sections, onSearch, onCreate
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
+
+            <NavSection label="다이렉트 메시지">
+                {sections === undefined
+                    ? (
+                        <>
+                        <HarmonyPending />
+                        <NavPendingRows />
+                        </>
+                    )
+                    : (
+                        <>
+                        {sections.harmony === undefined ? null : <HarmonyItem direct={sections.harmony} active={isActive(sections.harmony)} />}
+                        {sections.directs.map((direct) => <DirectItem key={direct.id} direct={direct} active={isActive(direct)} />)}
+                        </>
+                    )}
+            </NavSection>
 
             <NavSection label="팀" action={
                 <>
@@ -160,15 +175,6 @@ export function HomeLayer({ current, activeSession, sections, onSearch, onCreate
                     )}
             </NavSection>
 
-            <NavSection label="다이렉트 메시지">
-                {sections === undefined
-                    ? <NavPendingRows />
-                    : (
-                        <>
-                        {sections.directs.map((direct) => <DirectItem key={direct.id} direct={direct} active={isActive(direct)} />)}
-                        </>
-                    )}
-            </NavSection>
             <BrowseTeamsDialog open={browsing} onOpenChange={setBrowsing} {...(onCreateTeam === undefined ? {} : { onCreate: onCreateTeam })} />
         </div>
     );

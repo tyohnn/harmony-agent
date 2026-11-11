@@ -2,6 +2,7 @@ import type { AgendaStore } from "./store-agenda";
 import type { AppLedgerStore } from "./store-apps";
 import type { AttachmentStore } from "./store-attachments";
 import type { BrowserStore } from "./store-browser";
+import type { PermissionRuleStore } from "./store-permission-rules";
 import type { CaptureStore } from "./store-captures";
 import type { DefinitionStore } from "./store-definitions";
 import type { DeploymentStore } from "./store-deployments";
@@ -64,6 +65,7 @@ export interface Store extends
     WidgetShareStore,
     ToolPermissionStore,
     BrowserStore,
+    PermissionRuleStore,
     AgendaStore,
     DriveDownloadStore,
     CaptureStore,
