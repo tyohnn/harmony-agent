@@ -20,12 +20,12 @@ const TABS = [
 
 const ITEM = "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground";
 
-export function AppsTabs()
+function AppsTabs()
 {
     const current = appsTabOf(usePathname());
 
     return (
-        <nav aria-label="앱" data-slot="apps-tabs" className="flex flex-wrap items-center gap-1">
+        <nav aria-label="앱 메뉴" data-slot="apps-tabs" className="flex flex-wrap items-center gap-1">
             {TABS.map((item) => (
                 <Link key={item.tab} href={item.href} aria-current={item.tab === current ? "page" : undefined} className={ITEM}>
                     {item.label}
