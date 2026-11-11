@@ -3,6 +3,7 @@
 import { use, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
+import { AppsTabs } from "@/components/apps/AppsTabs";
 import { MyConnectors } from "@/components/apps/MyConnectors";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
@@ -52,7 +53,7 @@ export function ConnectorsView({ searchParams }: { readonly searchParams: Search
 export function AppsView({ searchParams }: { readonly searchParams: Search })
 {
     const params = viewParamsOf(use(searchParams));
-    const toolbar = <ViewSwitch params={params} label="앱" />;
+    const toolbar = <ViewSwitch params={params} label="앱" lead={<AppsTabs />} />;
 
     return params.view === "mine" ? <AppsScreen toolbar={toolbar} /> : <StoreScreen kind="apps" query={params.query} toolbar={toolbar} />;
 }

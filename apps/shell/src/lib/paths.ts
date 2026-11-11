@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, GitBranch, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Cpu, Database, Folder, GitBranch, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -27,7 +27,7 @@ export const safeNext = (given: string | null | undefined): string =>
 const CONSOLE = (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "") === "" ? "http://localhost:3830" : (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "");
 
 export const paths = {
-    /** 개발자 콘솔. 사이드바의 「개발자 콘솔」이 간다 */
+    /** 개발자 콘솔. 앱 화면 위 탭 끝의 「개발자 콘솔」이 간다 */
     console: (): string => CONSOLE,
     home: (): string => "/sessions",
     /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
@@ -355,8 +355,10 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「대화 찾기…」는 사이드바가 따로 그린다.
- * - `agents` · `customize` · `apps` · `drive`: 들어간 겹의 메뉴. 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
+ * - `agents` · `drive`: 들어간 겹의 메뉴. 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
  *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 묶음에만 선다.
+ * - `customize`: 들어간 겹이 없고 화면 위의 탭(`CustomizeTabs`)이 선다. 앱도 들어간 겹 없이 화면 위의 탭(`AppsTabs`)에
+ *   기본 앱 · 개발자 콘솔을 둔다(2026-11-11).
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
  *    서버에서 요소로 만들어 넘기면 직렬화되지 않는다.
@@ -364,9 +366,9 @@ export interface NavItem
 export const navigation = {
     roots: [
         { root: "agents", label: "에이전트", href: paths.agentsOverview(), icon: Bot },
-        { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
-        { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
+        { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
+        { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
     ],
     agents: [
         { label: "개요", href: paths.agentsOverview(), icon: LayoutDashboard },
@@ -383,17 +385,11 @@ export const navigation = {
         { label: "깃허브", href: paths.github(), icon: GitBranch },
         { label: "팀 템플릿", href: paths.templates(), icon: Layers },
     ],
-    apps: [
-        { label: "앱", href: paths.apps(), icon: Blocks, exact: true },
-        { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
-        { label: "개발자 콘솔", href: paths.console(), icon: Code },
-    ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],
 } as const satisfies {
     readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "customize" | "apps" | "drive" }>;
     readonly agents: ReadonlyArray<NavItem>;
     readonly customize: ReadonlyArray<NavItem>;
-    readonly apps: ReadonlyArray<NavItem>;
     readonly drive: ReadonlyArray<NavItem>;
 };
 

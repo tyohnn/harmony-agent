@@ -8,6 +8,8 @@ import { paths } from "./paths";
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 잠시 볼 수 있지만, 주소가 바뀌면 다시 주소의 겹으로 돌아간다.
  * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀은 루트 메뉴가 아니다.
  * ⚠ 스킬 · 커넥터 · 팀 템플릿은 「사용자 지정」 겹(`/customize/…`)이다.
+ * ⚠ 2차 사이드바로 들어가는 루트는 에이전트 · 드라이브뿐이다(`drills`). 사용자 지정 · 앱은 사이드바가 맨 위 겹에 머물고
+ *    하위 메뉴를 화면 위의 탭으로 둔다(사용자 지정 2026-11-09, 앱 2026-11-11).
  */
 export type Root = "agents" | "customize" | "apps" | "drive";
 
@@ -31,6 +33,22 @@ export const layerOf = (pathname: string): Layer =>
     }
 
     return /^\/drive(\/|$)/.test(pathname) ? "drive" : "home";
+};
+
+/** 겹이 2차 사이드바로 들어가는지. 아니면 맨 위 겹을 그대로 보인다 */
+export type DrillRoot = "agents" | "drive";
+
+export const drills = (layer: Layer): layer is DrillRoot => layer === "agents" || layer === "drive";
+
+/** 앱 화면의 위 탭(`AppsTabs`) 가운데 지금 주소의 것. `/apps/defaults` 아래면 기본 앱이고, 나머지 앱 주소(스토어의 앱 하나 · 열기)는 앱이다 */
+export const appsTabOf = (pathname: string): "apps" | "defaults" | undefined =>
+{
+    if (/^\/apps\/defaults(\/|$)/.test(pathname))
+    {
+        return "defaults";
+    }
+
+    return /^\/apps(\/|$)/.test(pathname) ? "apps" : undefined;
 };
 
 export interface ChannelRef

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
 import { ArrowLeft, Bot, Folder, Hash, MessageSquare } from "@os-playground/ui/icons";
 
-import { activeHref, type Root } from "@/lib/nav";
+import { activeHref, type DrillRoot } from "@/lib/nav";
 import { navigation, paths, type NavItem } from "@/lib/paths";
 
 import { NavPendingRows, NavSection } from "./NavSection";
@@ -25,7 +25,7 @@ interface Named
     readonly name: string;
 }
 
-const TITLES: Readonly<Record<Root, string>> = { agents: "에이전트", customize: "사용자 지정", apps: "앱", drive: "드라이브" };
+const TITLES: Readonly<Record<DrillRoot, string>> = { agents: "에이전트", drive: "드라이브" };
 
 function Menu({ items, active }: { readonly items: ReadonlyArray<NavItem>; readonly active: string | undefined })
 {
@@ -46,7 +46,7 @@ function Menu({ items, active }: { readonly items: ReadonlyArray<NavItem>; reado
 const NONE: ReadonlyArray<Named> = [];
 
 export function DrillLayer({ root, pathname, lists, onBack }: {
-    readonly root: Root;
+    readonly root: DrillRoot;
     readonly pathname: string;
     readonly lists: { readonly teams: ReadonlyArray<Named>; readonly projects: ReadonlyArray<Named>; readonly deployments: ReadonlyArray<Named> } | undefined;
     /** 비우면 단추가 막힌다(목록이 오기 전) */
