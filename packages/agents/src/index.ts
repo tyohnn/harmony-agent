@@ -102,6 +102,7 @@ export type { NewSkillListing, SkillListing, SkillListingFile, SkillListingStatu
 export { appSkillKey, skillKey, USAGE_DAYS, usageSince } from "./skill-usage";
 export type { SkillRef } from "./skill-usage";
 export type { NewWidgetShare, WidgetShare, WidgetShareKey, WidgetShareStore } from "./store-widget-shares";
+export { WIDGET_SHARE_LIST_MAX } from "./store-widget-shares";
 export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
 export type { GithubInstallationStore } from "./store-github";

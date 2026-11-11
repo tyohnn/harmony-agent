@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, GitBranch, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, GitBranch, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -143,6 +143,8 @@ export const paths = {
     },
     /** 들어온 사람과 그 배포의 DM 공간. 사람 번호는 주소에 싣지 않고 화면이 들어온 사람으로 채운다. 그래서 남의 DM 은 주소로 가리키지 못한다 */
     driveDm: (instanceId: string): string => `/drive/agents/${enc(instanceId)}/dm`,
+    /** 조직의 공유한 화면 목록(5단계) */
+    driveShares: (): string => "/drive/shares",
     /** 배포로 연 세션 모두 */
     agentSessions: (): string => "/agents/sessions",
     /** 모든 에이전트의 배포 */
@@ -286,6 +288,7 @@ export const paths = {
     commentApi: (threadId: string, commentId: string): string => `/api/comments/${enc(threadId)}/${enc(commentId)}`,
     widgetShareApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/share`,
     shareApi: (id: string): string => `/api/shares/${enc(id)}`,
+    sharesApi: (): string => "/api/shares",
     sharePublicApi: (id: string): string => `/api/shares/${enc(id)}/public`,
     publicShareApi: (token: string): string => `/api/public/shares/${enc(token)}`,
     /** 세션의 파일 하나를 내려받는 서명한 주소 */
@@ -385,7 +388,7 @@ export const navigation = {
         { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],
-    drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
+    drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],
 } as const satisfies {
     readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "customize" | "apps" | "drive" }>;
     readonly agents: ReadonlyArray<NavItem>;

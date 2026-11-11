@@ -31,6 +31,9 @@ export interface NewWidgetShare
     readonly now: string;
 }
 
+/** 공유 목록이 한 번에 돌려주는 줄 수(5단계). 쪽 넘김은 아직 없다 */
+export const WIDGET_SHARE_LIST_MAX = 100;
+
 export interface WidgetShareKey
 {
     readonly sessionId: string;
@@ -45,6 +48,8 @@ export interface WidgetShareStore
     getWidgetShare(tenantId: string, shareId: string): Promise<WidgetShare | undefined>;
     /** (세션, 화면, 만든 사람)의 공유 */
     findWidgetShare(tenantId: string, key: WidgetShareKey): Promise<WidgetShare | undefined>;
+    /** 그 조직의 공유. 고친 때가 늦은 것부터 `WIDGET_SHARE_LIST_MAX` 줄까지다(5단계) */
+    listWidgetShares(tenantId: string): Promise<ReadonlyArray<WidgetShare>>;
     /** 지운 공유가 있었으면 `true` 다 */
     deleteWidgetShare(tenantId: string, shareId: string): Promise<boolean>;
     /**
