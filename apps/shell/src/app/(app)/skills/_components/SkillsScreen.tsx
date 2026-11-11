@@ -80,6 +80,20 @@ export function SkillTile()
     return <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Sparkles className="size-4" /></span>;
 }
 
+/** 내 항목이 오기 전의 얼굴. 묶음 머리는 서 있고(개수 자리는 비워 둔다) 줄 자리에 막대 줄이 선다. 채운 화면과 같은 틀이다 */
+export function SkillsScreenPending()
+{
+    return (
+        <div aria-busy className="flex flex-col gap-6">
+            {["직접 만든 스킬", "앱의 스킬"].map((label) => (
+                <Group key={label} label={label} count={null}>
+                    <ul aria-label={label} data-badge-size="sm" className="flex flex-col"><PendingFlatRows /></ul>
+                </Group>
+            ))}
+        </div>
+    );
+}
+
 export function SkillsScreen()
 {
     const router = useRouter();
