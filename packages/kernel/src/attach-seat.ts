@@ -87,7 +87,7 @@ const readAll = async (version: SkillVersion, config: KernelConfig): Promise<Rea
 };
 
 /** 승인한 지금 판의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 판들이면 같은 폴더이고, 싣기 전마다 승인한 글과 견준다 */
-const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
+export const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
 {
     const picked: Array<{ readonly name: string; readonly version: SkillVersion; readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> }> = [];
 

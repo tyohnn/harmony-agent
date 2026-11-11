@@ -1,4 +1,4 @@
-import { channelKey, channelOfKey, seesChannel, type Actor, type ChannelMessage } from "@os-playground/agents";
+import { channelKey, channelOfKey, seesChannel, turnedOffOf, type Actor, type ChannelMessage } from "@os-playground/agents";
 import type { Mention } from "@os-playground/session";
 
 import { rosterOf, type FullRoster } from "./access";
@@ -153,7 +153,7 @@ export const mentionCandidates = async (config: KernelConfig, instanceId?: strin
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
         listApps(config),
-        dmInstance(instanceId, config).then((instance) => (instance === undefined ? undefined : turnedOffFor(userId, instance.id, config))),
+        dmInstance(instanceId, config).then((instance) => (instance === undefined ? turnedOffOf([]) : turnedOffFor(userId, instance.id, config))),
     ]);
     // ⚠ 그 사람이 그 배포(주지 않으면 하모니)와의 DM 에서 끈 앱은 고를 수 없다. DM 의 차례가 싣지 않기 때문이다(2026-11-11, `toggles.ts`)
     const apps = withoutOffApps(installed, off);
