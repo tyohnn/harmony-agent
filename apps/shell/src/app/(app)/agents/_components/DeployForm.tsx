@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { toast } from "@os-playground/ui/components/toast";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -21,7 +20,7 @@ import { AgentPicker } from "@/components/agents/AgentPicker";
 import { agentDetail, createDeployment, listAgents, type AgentDetail, type AgentRow } from "@/lib/agentsApi";
 import { deployChoices } from "@/lib/deployChoice";
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
-import { FormScreenPending } from "@/components/screen/ScreenFrame";
+import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
@@ -156,14 +155,6 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <nav aria-label="이동 경로" className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
-                    <Link href={paths.agent(id)} className="text-muted-foreground hover:text-foreground">{detail.agent.config.name}</Link>
-                    <span className="text-muted-foreground">/</span>
-                    <span>새 배포</span>
-                </nav>
-            </div>
             <form
                 className="min-h-0 flex-1 overflow-y-auto"
                 onSubmit={(event) =>
@@ -204,6 +195,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                 }}
             >
                 <div className="mx-auto flex w-full max-w-4xl flex-col px-6 py-8">
+                    <div className="mb-3"><FormCrumbs crumbs={[{ label: detail.agent.config.name, href: paths.agent(id) }, "새 배포"]} /></div>
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">배포 만들기</h1>
 
                     <Section title="일반">
