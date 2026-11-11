@@ -6,8 +6,9 @@ import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
-import { approvalItems, approvalTitle, personName, wideningNote, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
+import { approvalItems, approvalTitle, personName, wideningNote, type Activity, type AllowRule, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
 
+import { alwaysAllowNote } from "@/lib/permissionRules";
 import { hasFinal } from "@/lib/templates";
 
 import { runningLine } from "./runningLine";
@@ -17,7 +18,7 @@ import { runningLine } from "./runningLine";
  *
  * ⚠ **첨부와 발췌는 말풍선 위에 따로 선다**(실물 앱의 화면 사진). 그림은 작은 그림으로, 발췌는 「발췌」 표가 붙은 카드로 선다.
  * ⚠ 승인 카드의 단추 이름은 「허용」 · 「항상 허용」 · 「거부」다. 실물의 코디네이터가 「허용」이 보이면 누르라고 안내한다.
- *    「항상 허용」은 SDK 가 다시 묻지 않을 규칙을 줄 때만 선다.
+ *    「항상 허용」은 서버가 받을 규칙을 물음에 실었을 때만 서고, 누르면 적힐 규칙의 글을 단추 위에 보인다(2026-11-11).
  * ⚠ 긴 명령과 고칠 글은 자르지 않고 줄을 바꿔 다 보인다.
  */
 export function Excerpts({ excerpts, onRemove }: { readonly excerpts: ReadonlyArray<string>; readonly onRemove?: (index: number) => void })
@@ -102,10 +103,12 @@ export function SaidTurn({ text, attachments, excerpts, relay, person, sessionFi
  * 승인 카드. DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 그 자리의 이름으로 묻고, 다른 사람도 보게 된다는 한 줄을 함께
  * 세운다(2026-11-06).
  */
-export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswer, waitingFor, widening }: {
+export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, onAnswer, waitingFor, widening }: {
     readonly toolName: string;
     readonly input: Readonly<Record<string, unknown>>;
     readonly canAlwaysAllow: boolean;
+    /** 「항상 허용」으로 답하면 적힐 규칙. 옛 물음에는 없다 */
+    readonly rules?: ReadonlyArray<AllowRule>;
     readonly widening?: Widening;
     readonly pending: boolean;
     readonly onAnswer: (decision: Decision) => void;
@@ -114,6 +117,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswe
 })
 {
     const items = approvalItems(input, { full: true }, widening);
+    const always = canAlwaysAllow && waitingFor === undefined ? alwaysAllowNote(rules) : undefined;
 
     return (
         <Card data-slot="approval" {...(widening === undefined ? {} : { "data-widening": widening.place })} className="gap-3 border-warning px-4 py-4">
@@ -133,6 +137,16 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswe
                             </div>
                         ))}
                     </dl>
+                )}
+            {always === undefined
+                ? null
+                : (
+                    <div data-slot="always-allow-rules" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">
+                        <p>{always.text}</p>
+                        <ul className="flex flex-col gap-1">
+                            {always.items.map((item) => <li key={item}><code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[length:var(--ui-text-xs)] break-all text-foreground">{item}</code></li>)}
+                        </ul>
+                    </div>
                 )}
             <div className="flex flex-wrap items-center gap-2">
                 {waitingFor === undefined
