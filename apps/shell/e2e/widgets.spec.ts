@@ -380,6 +380,18 @@ test.describe("앱 화면 7b", () =>
         await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
         expect(await shared.locator("iframe").getAttribute("sandbox")).not.toContain("allow-forms");
 
+        // 드라이브 겹의 「공유한 화면」 목록에 그 공유가 서고, 남의 DM 이라 「대화 보기」는 서지 않는다(5단계)
+        await colleague.getByRole("link", { name: "드라이브", exact: true }).click();
+        await colleague.getByRole("link", { name: "공유한 화면", exact: true }).click();
+        await expect(colleague).toHaveURL(/\/drive\/shares$/);
+
+        const row = colleague.getByRole("list", { name: "공유한 화면 목록" }).locator(`[data-share="${url.split("/").at(-1) ?? ""}"]`);
+
+        await expect(row).toContainText("김지수 님");
+        await expect(row.getByRole("link", { name: "대화 보기" })).toHaveCount(0);
+        await row.getByRole("link").first().click();
+        await expect(colleague).toHaveURL(new RegExp(`${url}$`));
+
         // 공유를 끝내면 그 링크는 찾을 수 없다
         await dialog.getByRole("button", { name: "공유 끝내기" }).click();
         await expect(dialog.getByRole("button", { name: "조직에 공유하기" })).toBeVisible();

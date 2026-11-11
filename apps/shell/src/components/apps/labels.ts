@@ -77,6 +77,17 @@ export const WIDGET_LABELS = {
         /** 공개 링크로 연 화면의 설명 줄(3b). 조직 · 사람 이름은 싣지 않는다 */
         publicNote: (at: string) => `${at}에 공유한 모습이에요. 보기만 할 수 있어요.`,
     },
+    /** 조직의 공유 목록(5단계, `/drive/shares`) */
+    sharedList: {
+        title: "공유한 화면",
+        list: "공유한 화면 목록",
+        empty: "공유한 화면이 없어요",
+        emptyBody: "대화 안 앱 화면의 「공유」로 조직에 공유하면 여기에 모여요.",
+        by: (name: string, at: string) => `${name} 님 · ${at}`,
+        public: "공개 링크 켜짐",
+        conversation: "대화 보기",
+        revoke: "공유 끝내기",
+    },
     /** 공유 대화 상자의 공개 링크 칸(3b) */
     publicLink: {
         heading: "공개 링크",
