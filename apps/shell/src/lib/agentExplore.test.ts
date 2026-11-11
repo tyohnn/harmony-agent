@@ -49,6 +49,13 @@ describe("에이전트 탐색", () =>
         ]);
     });
 
+    it("「전체」의 「우리 조직」은 에이전트가 없어도 선다 — 읽는 동안의 자리가 다 읽은 뒤에도 같다", () =>
+    {
+        expect(exploreSections(exploreItems([], templates), "all").map((section) => [section.label, section.items.length])).toEqual([
+            ["우리 조직", 0], ["개발", 2], ["문서", 1], ["운영", 1], ["리서치", 1],
+        ]);
+    });
+
     it("갈래를 고르면 그 갈래 한 묶음에 줄을 모두 보이고, 줄이 없어도 묶음은 선다", () =>
     {
         expect(exploreSections(exploreItems(agents, templates), "org", 2).map((section) => [section.label, section.items.length, section.more])).toEqual([["우리 조직", 3, false]]);

@@ -75,7 +75,8 @@ export interface ExploreSection
 }
 
 /**
- * 고른 칩의 묶음들. 「전체」는 갈래마다 한 묶음(줄이 없는 갈래는 빠진다, 묶음마다 `limit` 줄까지)이고, 갈래를 고르면 그 갈래 한 묶음에 줄을 모두 보인다.
+ * 고른 칩의 묶음들. 「전체」는 갈래마다 한 묶음(줄이 없는 템플릿 갈래는 빠지지만 「우리 조직」은 비어도 선다. 읽는 동안 그 자리가
+ * 막대로 서고, 다 읽은 뒤에 묶음이 끼어들어 화면이 밀리지 않는다. 묶음마다 `limit` 줄까지)이고, 갈래를 고르면 그 갈래 한 묶음에 줄을 모두 보인다.
  */
 export const exploreSections = (items: ReadonlyArray<ExploreItem>, tab: ExploreTab, limit = 6): ReadonlyArray<ExploreSection> =>
     EXPLORE_TABS
@@ -87,7 +88,7 @@ export const exploreSections = (items: ReadonlyArray<ExploreItem>, tab: ExploreT
 
             return { category: entry.id, label: entry.label, items: shown, more: shown.length < inCategory.length };
         })
-        .filter((section) => section.items.length > 0 || tab !== "all");
+        .filter((section) => section.items.length > 0 || tab !== "all" || section.category === "org");
 
 /** 얼굴의 색과 모양을 고르는 수. 이름이 같으면 늘 같다 */
 export const avatarSeed = (name: string): number => [...name].reduce((hash, char) => (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0, 7);
