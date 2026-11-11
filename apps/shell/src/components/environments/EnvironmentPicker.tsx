@@ -6,7 +6,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@os-playground/ui/components/select";
 
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
-import { initialEnvironment, NEW_ENVIRONMENT, pickableEnvironments } from "@/lib/environmentPicker";
+import { environmentLabel, initialEnvironment, NEW_ENVIRONMENT, pickableEnvironments } from "@/lib/environmentPicker";
 
 import { EnvironmentDialog } from "./EnvironmentDialog";
 
@@ -45,7 +45,7 @@ export function EnvironmentPicker({ value, onValueChange, onArchived, label = "�
         }
     }, [rows, value, onValueChange]);
 
-    const items = [...usable.map((row) => ({ value: row.id, label: row.name })), { value: NEW_ENVIRONMENT, label: "새 환경 추가" }];
+    const items = [...usable.map((row) => ({ value: row.id, label: environmentLabel(row) })), { value: NEW_ENVIRONMENT, label: "새 환경 추가" }];
 
     return (
         <div className="flex items-center gap-2">
@@ -71,7 +71,7 @@ export function EnvironmentPicker({ value, onValueChange, onArchived, label = "�
                     <SelectValue placeholder={rows === undefined ? "환경을 읽는 중이에요" : "환경 고르기"} />
                 </SelectTrigger>
                 <SelectContent>
-                    {usable.map((row) => <SelectItem key={row.id} value={row.id}>{row.archivedAt !== undefined ? `${row.name} (보관됨)` : row.isDefault ? `${row.name} (기본)` : row.name}</SelectItem>)}
+                    {usable.map((row) => <SelectItem key={row.id} value={row.id}>{environmentLabel(row)}</SelectItem>)}
                     <SelectSeparator />
                     <SelectItem value={NEW_ENVIRONMENT}>새 환경 추가</SelectItem>
                 </SelectContent>

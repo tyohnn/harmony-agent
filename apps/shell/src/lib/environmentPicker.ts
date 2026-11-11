@@ -33,3 +33,10 @@ export const initialEnvironment = (rows: ReadonlyArray<PickableRow>, current: st
 
     return (usable.find((row) => row.isDefault) ?? usable[0])?.id;
 };
+
+/**
+ * 고르개의 한 줄과 골라 둔 칸에 서는 이름. 보관한 환경은 「(보관됨)」, 기본 환경은 「(기본)」을 붙인다. 기본 환경의 이름이 이미 「기본」이면
+ * 같은 말을 두 번 세우지 않는다.
+ */
+export const environmentLabel = (row: { readonly name: string; readonly isDefault: boolean; readonly archivedAt?: string }): string =>
+    row.archivedAt !== undefined ? `${row.name} (보관됨)` : row.isDefault && row.name !== "기본" ? `${row.name} (기본)` : row.name;

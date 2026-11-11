@@ -34,6 +34,8 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
     const [typed, setTyped] = useState<string | undefined>(undefined);
     const [environmentId, setEnvironmentId] = useState("");
     const [busy, setBusy] = useState(false);
+    // 템플릿으로 만든 에이전트. 배포가 실패해 다시 누르면 새로 만들지 않고 이것을 배포한다
+    const [madeFrom, setMadeFrom] = useState<{ readonly template: string; readonly agentId: string } | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() =>
@@ -45,6 +47,7 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
 
         setPicked("");
         setTyped(undefined);
+        setMadeFrom(undefined);
         setEnvironmentId("");
         setError(null);
         void listAgents().then(setAgents);
@@ -68,7 +71,14 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
         setError(null);
 
         const template = choice.kind === "template" ? TEMPLATES.find((entry) => entry.key === choice.id) : undefined;
-        const agentId = template === undefined ? choice.id : (await createAgent(template.config))?.id;
+        const reused = template !== undefined && madeFrom?.template === template.key ? madeFrom.agentId : undefined;
+        const agentId = template === undefined ? choice.id : reused ?? (await createAgent(template.config))?.id;
+
+        if (template !== undefined && agentId !== undefined)
+        {
+            setMadeFrom({ template: template.key, agentId });
+        }
+
         const created = agentId === undefined ? undefined : await createDeployment(agentId, { name: name.trim(), ...(environmentId === "" ? {} : { environmentId }) });
 
         setBusy(false);

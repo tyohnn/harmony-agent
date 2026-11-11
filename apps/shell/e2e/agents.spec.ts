@@ -37,7 +37,7 @@ test.describe("에이전트", () =>
         await deploy.getByRole("combobox", { name: "배포할 에이전트" }).selectOption({ label: "코드 리뷰어" });
         await expect(deploy.getByRole("textbox", { name: "배포 이름" })).toHaveValue("코드 리뷰어");
         await deploy.getByRole("textbox", { name: "배포 이름" }).fill(direct);
-        await expect(deploy.getByRole("combobox", { name: "환경" })).toContainText("(기본)");
+        await expect(deploy.getByRole("combobox", { name: "환경" })).toHaveText("기본");
         await deploy.getByRole("button", { name: "배포하고 DM 열기" }).click();
         await expect(page).toHaveURL(/\/sessions\?instance=[0-9a-f-]{36}$/);
         await expect(page.getByRole("list", { name: "다이렉트 메시지" })).toContainText(direct);

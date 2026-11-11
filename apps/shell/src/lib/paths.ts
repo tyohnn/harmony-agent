@@ -183,7 +183,7 @@ export const paths = {
     instancesApi: (): string => "/api/instances",
     /** 배포로 연 세션의 쓰임새 수치(최근 `days` 일) */
     agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
-    /** 메모리 저장소의 목록과 저장소 파일 하나 지우기 */
+    /** 배포를 지금 실행한다 */
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
     /** 배포 하나. 웹훅이 이을 곳을 바꾼다 */
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,

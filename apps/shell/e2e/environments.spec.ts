@@ -23,7 +23,7 @@ test.describe("환경", () =>
 
         await page.goto(`${agentPath}/deploy`);
         await page.getByRole("textbox", { name: "배포 이름" }).fill(deployment);
-        await expect(page.getByRole("combobox", { name: "환경" })).toContainText("(기본)");
+        await expect(page.getByRole("combobox", { name: "환경" })).toHaveText("기본");
         await page.getByRole("combobox", { name: "환경" }).click();
         await page.getByRole("option", { name: "새 환경 추가" }).click();
 
@@ -133,7 +133,7 @@ test.describe("환경", () =>
 
         const picker = page.getByRole("combobox", { name: "환경" });
 
-        await expect(picker).toContainText("(기본)");
+        await expect(picker).toHaveText("기본");
         await page.getByRole("button", { name: "편집" }).click();
         await expect(page.getByRole("dialog", { name: "환경 편집" }).getByRole("button", { name: "변경사항 저장" })).toBeVisible();
         await expect(page.getByRole("button", { name: "환경 보관" })).toHaveCount(0);
@@ -171,7 +171,7 @@ test.describe("환경", () =>
         await page.getByRole("alertdialog").getByRole("button", { name: "보관하기" }).click();
         await expect(page.getByText("환경을 보관했어요")).toBeVisible();
 
-        await expect(picker).toContainText("(기본)");
+        await expect(picker).toHaveText("기본");
         await picker.click();
         await expect(page.getByRole("option", { name: environment })).toHaveCount(0);
     });

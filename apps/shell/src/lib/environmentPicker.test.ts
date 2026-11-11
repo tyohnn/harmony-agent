@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { initialEnvironment, pickableEnvironments } from "./environmentPicker";
+import { environmentLabel, initialEnvironment, pickableEnvironments } from "./environmentPicker";
 
 const ARCHIVED = "2026-11-01T00:00:00Z";
 const rows = [
@@ -36,5 +36,13 @@ describe("환경 고르개", () =>
     {
         expect(initialEnvironment([{ id: "e-d", isDefault: true, archivedAt: ARCHIVED }, { id: "e-1", isDefault: false }], "")).toBe("e-1");
         expect(initialEnvironment([{ id: "e-old", isDefault: true, archivedAt: ARCHIVED }], "")).toBeUndefined();
+    });
+
+    it("이름에 보관한 환경은 「(보관됨)」, 기본 환경은 「(기본)」을 붙이되, 이름이 「기본」이면 되풀이하지 않는다", () =>
+    {
+        expect(environmentLabel({ name: "분석", isDefault: false, archivedAt: ARCHIVED })).toBe("분석 (보관됨)");
+        expect(environmentLabel({ name: "조직 기본값", isDefault: true })).toBe("조직 기본값 (기본)");
+        expect(environmentLabel({ name: "기본", isDefault: true })).toBe("기본");
+        expect(environmentLabel({ name: "분석", isDefault: false })).toBe("분석");
     });
 });

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { PendingText } from "@os-playground/blocks/pending";
+import { ItemList } from "@os-playground/blocks/item-list";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@os-playground/ui/components/input-group";
@@ -59,30 +59,43 @@ function FeaturedCard({ item, busy, onAdd }: { readonly item: ExploreItem; reado
     );
 }
 
-function ItemRow({ item, busy, onAdd }: { readonly item: ExploreItem; readonly busy: boolean; readonly onAdd: (item: ExploreItem) => void })
+/** 줄 묶음 하나. 블록 `ItemList` 에 얼굴 · 배포 수 · 단추를 싣고, 줄을 누르면 조직의 에이전트는 상세로, 템플릿은 추가로 간다 */
+function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
+    readonly items: ReadonlyArray<ExploreItem>;
+    readonly loading?: boolean;
+    readonly busy: boolean;
+    readonly onAdd: (item: ExploreItem) => void;
+    readonly onOpen: (item: ExploreItem) => void;
+    readonly empty?: ReactNode;
+})
 {
-    return (
-        <li className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/40">
-            <AgentAvatar name={item.name} />
-            <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate">
-                    {item.kind === "agent" ? <Link href={paths.agent(item.id)} className="font-medium hover:underline">{item.name}</Link> : <span className="font-medium">{item.name}</span>}
-                    {item.kind === "agent" ? <span className="text-muted-foreground"> · {subtitle(item)}</span> : null}
-                </span>
-                {item.description === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{item.description}</span>}
-            </span>
-            <ItemAction item={item} busy={busy} onAdd={onAdd} />
-        </li>
-    );
-}
+    const byId = new Map(items.map((item) => [`${item.kind}-${item.id}`, item]));
 
-function PendingRow()
-{
     return (
-        <li className="flex items-center gap-3 px-3 py-2.5">
-            <span className="size-10 shrink-0 rounded-full bg-muted" aria-hidden />
-            <span className="flex flex-1 flex-col gap-1"><PendingText length={8} /><PendingText length={20} /></span>
-        </li>
+        <ItemList
+            appearance="plain"
+            className="grid gap-x-6 md:grid-cols-2"
+            loading={loading}
+            loadingRows={2}
+            empty={empty}
+            items={items.map((item) => ({
+                id: `${item.kind}-${item.id}`,
+                title: item.name,
+                ...(item.description === undefined ? {} : { description: item.description }),
+                ...(item.kind === "agent" ? { meta: subtitle(item) } : {}),
+                media: <AgentAvatar name={item.name} />,
+                actions: <ItemAction item={item} busy={busy} onAdd={onAdd} />,
+            }))}
+            onItemPress={(row) =>
+            {
+                const item = byId.get(row.id);
+
+                if (item !== undefined)
+                {
+                    onOpen(item);
+                }
+            }}
+        />
     );
 }
 
@@ -106,6 +119,8 @@ export function AgentExplore()
     const searching = query.trim() !== "";
     const found = items.filter((item) => matchesExplore(item, query));
     const sections = exploreSections(items, tab);
+
+    const open = (item: ExploreItem): void => (item.kind === "agent" ? router.push(paths.agent(item.id)) : add(item));
 
     const add = (item: ExploreItem): void =>
     {
@@ -155,9 +170,7 @@ export function AgentExplore()
                 ? (
                     <section className="flex flex-col gap-2">
                         <h2 className="text-[length:var(--ui-text-lg)] font-medium">검색 결과</h2>
-                        {found.length === 0
-                            ? <p className="py-6 text-muted-foreground">맞는 에이전트가 없어요.</p>
-                            : <ul aria-label="검색 결과" className="grid gap-x-6 md:grid-cols-2">{found.map((item) => <ItemRow key={`${item.kind}-${item.id}`} item={item} busy={busy} onAdd={add} />)}</ul>}
+                        <ItemRows items={found} busy={busy} onAdd={add} onOpen={open} empty={<p className="py-6 text-muted-foreground">맞는 에이전트가 없어요.</p>} />
                     </section>
                 )
                 : (
@@ -178,16 +191,19 @@ export function AgentExplore()
                                     <h2 className="text-[length:var(--ui-text-lg)] font-medium">{section.label}</h2>
                                     {section.more ? <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setTab(section.category)}>모두 보기</Button> : null}
                                 </div>
-                                {section.category === "org" && agents === null
-                                    ? <ul aria-busy className="grid gap-x-6 md:grid-cols-2"><PendingRow /><PendingRow /></ul>
-                                    : section.items.length === 0
-                                        ? (
-                                            <p className="py-4 text-muted-foreground">
-                                                아직 에이전트가 없어요.{" "}
-                                                <Link href={paths.newAgent()} className="text-primary underline-offset-4 hover:underline">에이전트 만들기</Link>
-                                            </p>
-                                        )
-                                        : <ul aria-label={section.label} className="grid gap-x-6 md:grid-cols-2">{section.items.map((item) => <ItemRow key={`${item.kind}-${item.id}`} item={item} busy={busy} onAdd={add} />)}</ul>}
+                                <ItemRows
+                                    items={section.items}
+                                    loading={section.category === "org" && agents === null}
+                                    busy={busy}
+                                    onAdd={add}
+                                    onOpen={open}
+                                    empty={(
+                                        <p className="py-4 text-muted-foreground">
+                                            아직 에이전트가 없어요.{" "}
+                                            <Link href={paths.newAgent()} className="text-primary underline-offset-4 hover:underline">에이전트 만들기</Link>
+                                        </p>
+                                    )}
+                                />
                             </section>
                         ))}
                     </>
