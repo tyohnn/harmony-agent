@@ -27,6 +27,8 @@ import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
+import { SharePolicySection } from "./SharePolicy";
+
 /**
  * 조직의 구성원(12c). 소유자는 이메일로 초대 링크를 만들고, 구성원의 역할을 바꾸거나 빼고, 기다리는 초대를 취소한다. 구성원은 목록만 본다.
  *
@@ -222,6 +224,7 @@ export function MembersScreen()
                         </Card>
                     </section>
                 )}
+            <SharePolicySection />
         </ScreenFrame>
     );
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 
 import { ErrorText } from "@/components/screen/ErrorText";
+import { fetchSharePolicy } from "@/lib/orgApi";
 import { paths } from "@/lib/paths";
 import { publishShare, unpublishShare, type WidgetShareView } from "@/lib/sharesApi";
 
@@ -19,6 +20,7 @@ import { WIDGET_LABELS } from "./labels";
  * | 꺼져 있다 | 안내와 「공개 링크 만들기」. DM · 비공개 채널의 화면이면 확인 안내와 「그래도 공개하기」 |
  * | 방금 만들었다 | 링크 칸 · 「링크 복사하기」 · 「이 링크는 지금만 보여요.」 · 「공개 링크 끄기」 |
  * | 켜져 있다(링크는 모른다) | 「공개 링크가 켜져 있어요.」 · 「새 링크 만들기」 · 「공개 링크 끄기」 |
+ * | 조직이 막았다(7단계) | 「이 조직에서는 공개 링크를 쓸 수 없어요.」와 다음 걸음(구성원은 소유자에게 청하기, 소유자는 조직 설정). 만들기 단추는 서지 않는다 |
  *
  * ⚠ 장부에는 열쇠의 해시만 있어 링크는 만든 답에만 실린다. 대화 상자를 닫으면 링크는 다시 보이지 않는다.
  */
@@ -31,6 +33,17 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
     const [busy, setBusy] = useState(false);
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [blocked, setBlocked] = useState(false);
+    const [owner, setOwner] = useState(false);
+
+    useEffect(() =>
+    {
+        void fetchSharePolicy().then((sent) =>
+        {
+            setBlocked(sent.ok && !sent.value.publicLinks);
+            setOwner(sent.ok && sent.value.canChange);
+        });
+    }, []);
 
     const publish = async (confirm: boolean): Promise<void> =>
     {
@@ -47,6 +60,15 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
             setWiden(false);
             setToken(got.value.token);
             onChange(got.value.share);
+
+            return;
+        }
+
+        if (got.publicLinksOff === true)
+        {
+            setError(null);
+            setWiden(false);
+            setBlocked(true);
 
             return;
         }
@@ -83,12 +105,13 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
     };
 
     const on = share.publicSince !== undefined;
+    const off = blocked && !on;
     const link = token === null ? "" : `${window.location.origin}${paths.publicWidget(token)}`;
 
     return (
         <section data-slot="public-link" aria-label={LABELS.heading} className="flex flex-col gap-2 border-t border-border pt-3">
             <h3 className="text-[length:var(--ui-text-sm)] font-medium">{LABELS.heading}</h3>
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{on && token === null ? LABELS.on : LABELS.body}</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{off ? `${LABELS.blocked} ${owner ? LABELS.blockedOwner : LABELS.blockedMember}` : on && token === null ? LABELS.on : LABELS.body}</p>
             {on && token === null ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{LABELS.renewNote}</p> : null}
             {on && token !== null
                 ? (
@@ -118,7 +141,7 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
                             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void unpublish()}>{LABELS.off}</Button>
                         </>
                     )
-                    : <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void publish(widen)}>{widen ? LABELS.confirm : LABELS.create}</Button>}
+                    : off ? null : <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void publish(widen)}>{widen ? LABELS.confirm : LABELS.create}</Button>}
             </div>
         </section>
     );

@@ -102,11 +102,3 @@ export const ChannelPlan = Schema.Struct({ items: Schema.Array(PlanItem), editab
 
 export type ChannelPlan = typeof ChannelPlan.Type;
 
-export const channelPlan = (kind: ChannelKind, id: string): Promise<Sent<ChannelPlan>> => send(ChannelPlan, paths.channelPlanApi(kind, id));
-
-export const addPlanItem = (kind: ChannelKind, id: string, title: string): Promise<Sent<ChannelPlan>> => send(ChannelPlan, paths.channelPlanApi(kind, id), json("POST", { title }));
-
-export const updatePlanItem = (kind: ChannelKind, id: string, change: { readonly id: string; readonly title?: string; readonly status?: PlanItem["status"] }): Promise<Sent<ChannelPlan>> =>
-    send(ChannelPlan, paths.channelPlanApi(kind, id), json("PATCH", change));
-
-export const removePlanItem = (kind: ChannelKind, id: string, itemId: string): Promise<Sent<ChannelPlan>> => send(ChannelPlan, paths.channelPlanApi(kind, id), json("DELETE", { id: itemId }));

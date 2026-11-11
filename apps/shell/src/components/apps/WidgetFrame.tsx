@@ -29,9 +29,10 @@ import type { WidgetHost } from "./WidgetStage";
  *    `window.openai.toolResponseMetadata` 둘 다). 화면이 부른 도구에는 서버가 같은 열쇠를 싣는다.
  * ⚠ 호스트는 화면이 `ui/notifications/initialized` 를 보내기 전에는 MCP Apps 알림을 보내지 않는다(명세). `window.openai` 흉내는
  *    문서에 처음 값을 싣고 시작하므로 그 알림을 기다리지 않는다.
- * ⚠ 화면을 내릴 때(대화와 크게 보기 사이를 옮기거나 세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다.
+ * ⚠ 화면을 내릴 때(세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다. 대화 · 곁칸 · 크게 보기 · 작은 창 사이를 옮겨도
+ *    같은 iframe 이라 내리지 않는다(2026-11-11, `AppWidget.tsx`).
  * ⚠ **화면 하나(마운트)마다 번호를 짓는다(`openai/widgetSessionId`).** 문서를 지을 때 한 번 짓고, 그 화면에 가는 도구 결과의 `_meta` 에만 싣는다.
- *    모델에는 가지 않는다. 다른 자리로 옮겨 다시 뜨면 새 화면이라 새 번호다.
+ *    모델에는 가지 않는다. 다른 자리로 옮겨도 같은 화면이라 같은 번호다.
  * ⚠ 도구가 연결이나 더 넓은 범위를 청했으면(securitySchemes · `mcp/www_authenticate` · 401 · 403) 화면 아래에 그 세션이 싣는 연결의 상태와 맺는
  *    자리로 가는 길(`WidgetConnection`)을 세운다. 화면 안에서는 연결하지 않는다. 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  */

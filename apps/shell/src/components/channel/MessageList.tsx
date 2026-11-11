@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { PendingText } from "@os-playground/blocks/pending";
+import { Button } from "@os-playground/ui/components/button";
 import { personName } from "@os-playground/session";
 import { Bot, FileText } from "@os-playground/ui/icons";
 import type { IconComponent } from "@os-playground/ui/icons/names";
@@ -174,13 +175,21 @@ export function MessageList({ items, names, activeThread, onOpenThread, onOpenFi
  *
  * ⚠ 메시지는 아래부터 쌓이는 것이 아니라 위에서 내려오므로, 값이 와도 시작 칸과 첫 메시지의 자리가 그대로다.
  */
-export function ChannelFeedPending()
+export function ChannelFeedPending({ actions = [] }: {
+    /** 채널의 시작 칸에 서는 단추의 글자 수(팀 채널의 「팀원 추가」 · 「프로젝트 만들기」). 값이 와도 줄이 밀리지 않게 같은 자리에 세운다 */
+    readonly actions?: ReadonlyArray<number>;
+})
 {
     return (
         <div aria-busy>
             <section aria-hidden className="flex flex-col gap-2 px-5 pt-8 pb-2">
                 <h2 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold"><PendingText length={8} /></h2>
                 <p className="text-muted-foreground"><PendingText length={36} /></p>
+                {actions.length === 0 ? null : (
+                    <div className="flex gap-2 pt-1">
+                        {actions.map((length, index) => <Button key={index} variant="outline" size="sm" disabled tabIndex={-1}><PendingText length={length} /></Button>)}
+                    </div>
+                )}
             </section>
             <div aria-hidden className="flex flex-col gap-1 px-5 py-4">
                 {[22, 34, 16].map((length) => (

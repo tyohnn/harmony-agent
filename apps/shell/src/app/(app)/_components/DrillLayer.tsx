@@ -25,7 +25,7 @@ interface Named
     readonly name: string;
 }
 
-const TITLES: Readonly<Record<DrillRoot, string>> = { apps: "앱", drive: "드라이브" };
+const TITLES: Readonly<Record<DrillRoot, string>> = { drive: "드라이브" };
 
 function Menu({ items, active }: { readonly items: ReadonlyArray<NavItem>; readonly active: string | undefined })
 {

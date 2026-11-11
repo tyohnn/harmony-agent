@@ -6,12 +6,13 @@ import { refresh } from "next/cache";
 import type { TurnOptions } from "@os-playground/session";
 
 import { POST as joinPost } from "@/app/api/channels/[kind]/[id]/join/route";
+import { DELETE as planDelete, PATCH as planPatch, POST as planPost } from "@/app/api/channels/[kind]/[id]/plan/route";
 import { POST as channelPost } from "@/app/api/channels/[kind]/[id]/route";
 import { PATCH as projectPatch } from "@/app/api/projects/[id]/route";
 import { POST as membersPost } from "@/app/api/teams/[id]/members/route";
 import { POST as donePost } from "@/app/api/threads/[id]/done/route";
 import { POST as replyPost } from "@/app/api/threads/[id]/messages/route";
-import { Completed, Posted, Replied, Standing, type ChannelKind } from "@/lib/channelApi";
+import { ChannelPlan, Completed, Posted, Replied, Standing, type ChannelKind, type PlanItem } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 
@@ -81,4 +82,28 @@ export async function addTeamAgentAction(teamId: string, instanceId: string): Pr
 export async function pinProjectAction(projectId: string, pinned: boolean): Promise<Sent<unknown>>
 {
     return done(await readRoute(Ok, projectPatch, paths.projectApi(projectId), { method: "PATCH", params: { id: projectId }, body: { pinned } }));
+}
+
+/** 「계획」 탭에 작업을 더한다. 답은 고친 뒤의 계획이다 */
+export async function addPlanItemAction(kind: ChannelKind, id: string, title: string): Promise<Sent<ChannelPlan>>
+{
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planPost, paths.channelPlanApi(channel, id), { method: "POST", params: { kind: channel, id }, body: { title } }));
+}
+
+/** 「계획」 탭의 작업 하나를 고친다(제목 · 상태) */
+export async function updatePlanItemAction(kind: ChannelKind, id: string, change: { readonly id: string; readonly title?: string; readonly status?: PlanItem["status"] }): Promise<Sent<ChannelPlan>>
+{
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planPatch, paths.channelPlanApi(channel, id), { method: "PATCH", params: { kind: channel, id }, body: change }));
+}
+
+/** 「계획」 탭의 작업 하나를 지운다 */
+export async function removePlanItemAction(kind: ChannelKind, id: string, itemId: string): Promise<Sent<ChannelPlan>>
+{
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planDelete, paths.channelPlanApi(channel, id), { method: "DELETE", params: { kind: channel, id }, body: { id: itemId } }));
 }
