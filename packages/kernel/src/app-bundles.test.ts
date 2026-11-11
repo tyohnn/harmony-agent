@@ -82,11 +82,11 @@ describe("묶음 올리기", () =>
         expect(await uploadBundle(zip(`n-${tag()}`), person("프로필 없음"))).toMatchObject({ ok: false, status: 403 });
     });
 
-    it("판의 내용에는 README · commands · skills 아래의 글만 담고 plugin.json · mcp.json 은 담지 않는다", async () =>
+    it("판의 내용에는 README · skills 아래의 글만 담고 commands · plugin.json · mcp.json 은 담지 않는다", async () =>
     {
         const withContent = await uploadBundle(zip(`c-${tag()}`, { "README.md": "# 안내", "commands/review.md": "리뷰" }), await developer());
 
-        expect(withContent.ok && Object.keys(withContent.version.contentFiles ?? {})).toEqual(["README.md", "commands/review.md", "skills/tidy/SKILL.md"]);
+        expect(withContent.ok && Object.keys(withContent.version.contentFiles ?? {})).toEqual(["README.md", "skills/tidy/SKILL.md"]);
     });
 
     it("검사에 걸리면 고칠 곳을 사람의 말로 모두 돌려준다", async () =>

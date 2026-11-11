@@ -6,7 +6,7 @@ const files = (entries: Record<string, string>): ReadonlyMap<string, string> => 
 
 describe("묶음의 공개 글 파일", () =>
 {
-    it("README · LICENSE · commands · skills 아래의 글만 담고 plugin.json · mcp.json 은 담지 않는다", () =>
+    it("README · LICENSE · skills 아래의 글만 담고 commands · plugin.json · mcp.json 은 담지 않는다", () =>
     {
         const picked = publicContentFiles(files({
             "plugin.json": "{\"extensions\":{\"review\":{\"account\":\"비밀\"}}}",
@@ -20,7 +20,7 @@ describe("묶음의 공개 글 파일", () =>
             "docs/internal.md": "내부 글",
         }));
 
-        expect(Object.keys(picked)).toEqual(["LICENSE", "README.md", "commands/review.md", "skills/ui-review/SKILL.md", "skills/ui-review/ref/notes.txt"]);
+        expect(Object.keys(picked)).toEqual(["LICENSE", "README.md", "skills/ui-review/SKILL.md", "skills/ui-review/ref/notes.txt"]);
         expect(JSON.stringify(picked)).not.toContain("비밀");
     });
 
@@ -36,10 +36,10 @@ describe("묶음의 공개 글 파일", () =>
 
     it("합친 크기가 한도를 넘으면 경로 차례로 넘는 파일부터 뺀다", () =>
     {
-        const big = "가".repeat(Math.floor(CONTENT_BYTES_LIMIT / 3) - 10);
-        const picked = publicContentFiles(files({ "README.md": big, "commands/a.md": big, "commands/b.md": big, "skills/c/SKILL.md": "작은 글" }));
+        const big = "a".repeat(400 * 1024);
+        const picked = publicContentFiles(files({ "README.md": big, "skills/a/SKILL.md": big, "skills/b/SKILL.md": big, "skills/c/SKILL.md": "작은 글" }));
 
-        expect(Object.keys(picked)).toEqual(["README.md", "commands/a.md", "commands/b.md", "skills/c/SKILL.md"].slice(0, 3).concat(["skills/c/SKILL.md"]).filter((path) => path in picked));
+        expect(Object.keys(picked)).toEqual(["README.md", "skills/a/SKILL.md", "skills/c/SKILL.md"]);
         expect(Object.values(picked).reduce((sum, body) => sum + new TextEncoder().encode(body).length, 0)).toBeLessThanOrEqual(CONTENT_BYTES_LIMIT);
     });
 });
