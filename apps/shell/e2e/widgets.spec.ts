@@ -380,17 +380,14 @@ test.describe("앱 화면 7b", () =>
         await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
         expect(await shared.locator("iframe").getAttribute("sandbox")).not.toContain("allow-forms");
 
-        // 드라이브 겹의 「공유한 화면」 목록에 그 공유가 서고, 남의 DM 이라 「대화 보기」는 서지 않는다(5단계)
+        // 드라이브 겹의 「공유한 화면」 목록에는 서지 않는다. 동료가 볼 수 없는 DM 의 공유라 링크로만 열린다(5단계)
         await colleague.getByRole("link", { name: "드라이브", exact: true }).click();
         await colleague.getByRole("link", { name: "공유한 화면", exact: true }).click();
         await expect(colleague).toHaveURL(/\/drive\/shares$/);
-
-        const row = colleague.getByRole("list", { name: "공유한 화면 목록" }).locator(`[data-share="${url.split("/").at(-1) ?? ""}"]`);
-
-        await expect(row).toContainText("김지수 님");
-        await expect(row.getByRole("link", { name: "대화 보기" })).toHaveCount(0);
-        await row.getByRole("link").first().click();
-        await expect(colleague).toHaveURL(new RegExp(`${url}$`));
+        await expect(colleague.getByRole("heading", { name: "공유한 화면" })).toBeVisible();
+        await expect(colleague.locator('[aria-busy="true"]')).toHaveCount(0);
+        await expect(colleague.locator(`[data-share="${url.split("/").at(-1) ?? ""}"]`)).toHaveCount(0);
+        await colleague.goto(url);
 
         // 공유를 끝내면 그 링크는 찾을 수 없다
         await dialog.getByRole("button", { name: "공유 끝내기" }).click();
@@ -451,7 +448,19 @@ test.describe("앱 화면 7b", () =>
         await stranger.reload();
         await expect(stranger.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
         await stranger.context().close();
-        await dialog.getByRole("button", { name: "공유 끝내기" }).click();
+
+        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「대화 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
+        const shareId = (await dialog.getByRole("textbox", { name: "공유 링크" }).inputValue()).split("/").at(-1) ?? "";
+
+        await page.goto("/drive/shares");
+
+        const row = page.getByRole("list", { name: "공유한 화면 목록" }).locator(`[data-share="${shareId}"]`);
+
+        await expect(row.getByRole("button", { name: "할 일 카드 대화 보기" })).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("drive-shares.png") });
+        await row.getByRole("button", { name: "할 일 카드 공유 끝내기" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "공유 끝내기" }).click();
+        await expect(row).toHaveCount(0);
     });
 
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>

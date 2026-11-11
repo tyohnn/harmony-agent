@@ -86,7 +86,12 @@ export const WIDGET_LABELS = {
         by: (name: string, at: string) => `${name} 님 · ${at}`,
         public: "공개 링크 켜짐",
         conversation: "대화 보기",
+        conversationOf: (app: string) => `${app} 대화 보기`,
         revoke: "공유 끝내기",
+        revokeOf: (app: string) => `${app} 공유 끝내기`,
+        confirmTitle: (app: string) => `${app} 공유를 끝낼까요?`,
+        confirmBody: "이 링크와 공개 링크로는 더 열리지 않아요. 다시 공유하면 새 링크가 생겨요.",
+        cancel: "닫기",
     },
     /** 공유 대화 상자의 공개 링크 칸(3b) */
     publicLink: {
