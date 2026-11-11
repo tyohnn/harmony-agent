@@ -48,7 +48,7 @@ test.describe("에이전트", () =>
         await expect(page.locator('[data-slot="drill-layer"]')).toHaveCount(0);
         await expect(page.getByRole("group", { name: "분류" }).getByRole("button")).toHaveText(["전체", "우리 조직", "개발", "문서", "운영", "리서치"]);
         await expect(page.getByRole("list", { name: "추천" }).getByRole("listitem")).toHaveCount(4);
-        await page.getByRole("link", { name: "만들기", exact: true }).click();
+        await page.getByRole("button", { name: "만들기", exact: true }).click();
 
         await expect(page.getByRole("heading", { name: "어떤 에이전트를 만들까요?" })).toBeVisible();
         await expect(page.getByRole("textbox", { name: "에이전트 설명" })).toBeVisible();

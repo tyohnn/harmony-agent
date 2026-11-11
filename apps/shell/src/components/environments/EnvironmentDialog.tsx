@@ -169,7 +169,10 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
                     className="flex min-h-0 flex-1 flex-col"
                     onSubmit={(event) =>
                     {
+                        // ⚠ 대화 상자는 포털로 뜨지만 React 의 사건은 컴포넌트 나무를 따라 올라간다. 막지 않으면 이 저장이
+                        //    바깥 양식(배포 만들기)의 제출로도 번져 배포가 함께 만들어진다
                         event.preventDefault();
+                        event.stopPropagation();
                         save();
                     }}
                 >

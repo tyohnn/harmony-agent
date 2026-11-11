@@ -106,7 +106,9 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
                     className="flex flex-col gap-4"
                     onSubmit={(event) =>
                     {
+                        // 포털로 뜬 대화 상자의 제출이 바깥 양식으로 번지지 않게 막는다(`EnvironmentDialog` 와 같다)
                         event.preventDefault();
+                        event.stopPropagation();
                         void submit();
                     }}
                 >
