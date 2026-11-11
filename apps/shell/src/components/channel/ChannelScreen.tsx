@@ -1,9 +1,9 @@
 "use client";
 
 import { startTransition, useMemo, useState, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
-import { CHANNEL_DIR, MEMORY_FOLDER, type SpaceScope } from "@os-playground/agents";
+import { CHANNEL_DIR, MEMORY_FOLDER } from "@os-playground/agents";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { PendingText } from "@os-playground/blocks/pending";
@@ -15,6 +15,7 @@ import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/turnOptions";
 import { addTeamAgentAction, completeThreadAction, joinChannelAction, postToChannelAction, replyInThreadAction } from "@/app/(app)/_lib/channelActions";
 import type { ChannelView } from "@/app/(app)/_lib/loadChannel";
+import { channelSpace } from "@/lib/channel";
 import type { ChannelCandidate, ChannelFeed, ChannelKind } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
@@ -29,6 +30,7 @@ import { MemoryTab } from "./MemoryTab";
 import { PlanTab } from "./PlanTab";
 import { ThreadPane } from "./ThreadPane";
 import { useChannelLive } from "./useChannelLive";
+import { useRefresh } from "./useRefresh";
 
 /**
  * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
@@ -70,14 +72,6 @@ interface ChannelScreenProps
     readonly onMissing: ReactNode;
 }
 
-/** 서버가 다시 그리게 한다. 이미 선 화면은 그대로 두고 값만 바꾼다(transition) */
-export const useRefresh = (): (() => void) =>
-{
-    const router = useRouter();
-
-    return () => startTransition(() => router.refresh());
-};
-
 /**
  * 채널 화면. 없거나 볼 수 없는 채널이면 `onMissing` 을, 읽지 못했으면 다시 불러오기를 세운다. 바뀌었다는 신호는 어느 경우에나 구독해,
  * 다시 볼 수 있게 되거나 장부가 돌아오면 저절로 다시 그린다.
@@ -118,7 +112,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
     const [thread, setThread] = useState<string | null>(useSearchParams().get("thread"));
     const [openPath, setOpenPath] = useState<string | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
-    const space = useMemo((): SpaceScope => (kind === "team" ? { kind, teamId: id } : { kind, projectId: id }), [kind, id]);
+    const space = useMemo(() => channelSpace(kind, id), [kind, id]);
     const act = <A,>(run: () => Promise<Sent<A>>): Promise<Sent<A>> => inTransition(run, setError);
 
     const candidates = feed.mentionable;

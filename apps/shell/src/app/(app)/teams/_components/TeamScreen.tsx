@@ -10,7 +10,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Hash, MoreVertical, UserPlus, Users } from "@os-playground/ui/icons";
 
 import { ChannelMark } from "@/components/channel/ChannelMark";
-import { ChannelScreen, useRefresh } from "@/components/channel/ChannelScreen";
+import { ChannelScreen } from "@/components/channel/ChannelScreen";
+import { useRefresh } from "@/components/channel/useRefresh";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { TeamDetailsDialog, type TeamDetailsTab } from "@/components/teams/TeamDetailsDialog";
 import { paths } from "@/lib/paths";

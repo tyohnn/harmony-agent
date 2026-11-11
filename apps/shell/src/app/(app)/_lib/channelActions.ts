@@ -1,6 +1,6 @@
 "use server";
 
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { refresh } from "next/cache";
 
 import type { TurnOptions } from "@os-playground/session";
@@ -34,12 +34,21 @@ const done = <A>(sent: Sent<A>): Sent<A> =>
 
 const Ok = Schema.Unknown;
 
+/** 브라우저가 보낸 채널의 갈래. 타입이 아니라 값으로 거른다. 모르는 갈래는 창구와 같은 404 다 */
+const Kind = Schema.Literals(["team", "project"]);
+
+const MISSING: Sent<never> = { ok: false, status: 404, error: "채널이 없어요." };
+
+const kindOf = (kind: unknown): ChannelKind | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Kind)(kind));
+
 const turn = (options: TurnOptions | undefined): { readonly options?: TurnOptions } => (options === undefined ? {} : { options });
 
 /** 본문에 말을 남긴다. 받는 이가 그 메시지 아래 스레드로 받으면 `sessionId` 가 온다 */
 export async function postToChannelAction(kind: ChannelKind, id: string, text: string, options?: TurnOptions): Promise<Sent<typeof Posted.Type>>
 {
-    return done(await readRoute(Posted, channelPost, paths.channelApi(kind, id), { method: "POST", params: { kind, id }, body: { text, ...turn(options) } }));
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : done(await readRoute(Posted, channelPost, paths.channelApi(channel, id), { method: "POST", params: { kind: channel, id }, body: { text, ...turn(options) } }));
 }
 
 /** 스레드(뿌리 메시지)에 답한다 */
@@ -57,7 +66,9 @@ export async function completeThreadAction(messageId: string): Promise<Sent<type
 /** 공개 채널에 들어온다 */
 export async function joinChannelAction(kind: ChannelKind, id: string): Promise<Sent<typeof Standing.Type>>
 {
-    return done(await readRoute(Standing, joinPost, paths.channelJoinApi(kind, id), { method: "POST", params: { kind, id }, body: {} }));
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : done(await readRoute(Standing, joinPost, paths.channelJoinApi(channel, id), { method: "POST", params: { kind: channel, id }, body: {} }));
 }
 
 /** 채널에 없는 에이전트를 팀원으로 더한다(입력칸의 「…에 추가할까요?」) */

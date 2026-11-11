@@ -23,3 +23,9 @@ export const channelDigest = (bodies: ReadonlyArray<RouteBody>): string =>
 
     return hash.digest("base64url").slice(0, 22);
 };
+
+/**
+ * 「바뀌었다」 신호의 규칙. 화면에 마지막으로 알린 지문(처음에는 화면이 그린 지문)과 지금 지문이 다를 때만 지금 지문을 보낸다.
+ * 같으면 `undefined` 라 보내지 않는다.
+ */
+export const nextSignal = (last: string, digest: string): string | undefined => (digest === last ? undefined : digest);

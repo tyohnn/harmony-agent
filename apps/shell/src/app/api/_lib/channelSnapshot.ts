@@ -1,5 +1,4 @@
-import type { SpaceScope } from "@os-playground/kernel";
-
+import { channelSpace } from "@/lib/channel";
 import { paths } from "@/lib/paths";
 
 import { GET as channelGet } from "../channels/[kind]/[id]/route";
@@ -23,8 +22,6 @@ export interface ChannelSnapshot
 }
 
 const bodyOf = async (response: Response): Promise<RouteBody> => ({ status: response.status, text: await response.text() });
-
-export const channelSpace = (kind: ChannelKind, id: string): SpaceScope => (kind === "team" ? { kind, teamId: id } : { kind, projectId: id });
 
 export const channelSnapshot = async (call: RouteCaller, kind: ChannelKind, id: string): Promise<ChannelSnapshot> =>
 {

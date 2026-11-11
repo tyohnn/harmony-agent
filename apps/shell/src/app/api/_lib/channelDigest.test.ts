@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelDigest } from "./channelDigest";
+import { channelDigest, nextSignal } from "./channelDigest";
 
 /**
  * 채널이 바뀌었다는 신호의 지문. 화면이 그린 창구의 답과 지금의 답을 견준다.
@@ -29,5 +29,29 @@ describe("채널 화면의 지문", () =>
     it("두 답의 경계가 옮겨 가도 같은 지문이 되지 않는다", () =>
     {
         expect(channelDigest([{ status: 200, text: "ab" }, { status: 200, text: "c" }])).not.toBe(channelDigest([{ status: 200, text: "a" }, { status: 200, text: "bc" }]));
+    });
+});
+
+describe("채널이 바뀌었다는 신호", () =>
+{
+    it("화면이 그린 지문과 지금 지문이 같으면 알리지 않는다", () =>
+    {
+        expect(nextSignal("a", "a")).toBeUndefined();
+    });
+
+    it("다르면 지금 지문을 알리고, 다음에는 그 지문과 견준다", () =>
+    {
+        const sent = nextSignal("a", "b");
+
+        expect(sent).toBe("b");
+        expect(nextSignal(sent ?? "", "b")).toBeUndefined();
+    });
+
+    it("볼 수 없게 되어 창구가 404 로 답하면 지문이 바뀌어 알린다", () =>
+    {
+        const before = channelDigest([feed, files]);
+        const gone = channelDigest([{ status: 404, text: "{\"error\":\"채널이 없어요.\"}" }, files]);
+
+        expect(nextSignal(before, gone)).toBe(gone);
     });
 });

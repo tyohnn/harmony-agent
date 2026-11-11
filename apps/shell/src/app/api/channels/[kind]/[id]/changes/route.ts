@@ -1,3 +1,4 @@
+import { nextSignal } from "../../../../_lib/channelDigest";
 import { channelScopeOf } from "../../../../_lib/channels";
 import { channelSnapshot, type ChannelKind, type RouteCaller } from "../../../../_lib/channelSnapshot";
 import { asPerson } from "../../../../_lib/kernel";
@@ -56,10 +57,12 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ kind
                 {
                     const { digest } = await channelSnapshot(call, channel, id);
 
-                    if (!closed && digest !== last)
+                    const signal = nextSignal(last, digest);
+
+                    if (!closed && signal !== undefined)
                     {
-                        last = digest;
-                        controller.enqueue(encoder.encode(`data: ${digest}\n\n`));
+                        last = signal;
+                        controller.enqueue(encoder.encode(`data: ${signal}\n\n`));
                     }
                 }
                 catch (error)

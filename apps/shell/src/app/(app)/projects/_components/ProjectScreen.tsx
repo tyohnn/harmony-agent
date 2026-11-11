@@ -11,7 +11,8 @@ import { Hash, MoreVertical, Users } from "@os-playground/ui/icons";
 
 import { ChannelConnectionsDialog, connectionsRequested, syncConnectionsParam } from "@/components/apps/ChannelConnectionsDialog";
 import { ChannelMark } from "@/components/channel/ChannelMark";
-import { ChannelScreen, useRefresh } from "@/components/channel/ChannelScreen";
+import { ChannelScreen } from "@/components/channel/ChannelScreen";
+import { useRefresh } from "@/components/channel/useRefresh";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
 import type { Staffing } from "@/lib/teamsApi";
