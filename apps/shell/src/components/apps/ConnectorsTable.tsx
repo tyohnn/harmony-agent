@@ -81,7 +81,7 @@ function Cell({ info, appId, name, holder }: { readonly info: ConnectionInfo | u
     return <AppConnection appId={appId} appName={name} {...(holder === undefined ? {} : { holder })} initial={info} />;
 }
 
-export function ConnectorsTable({ href = paths.connector, onRows }: {
+export function ConnectorsTable({ href = paths.connector, onRows, query = "" }: {
     /** 줄의 커넥터 상세 주소. 비우면 사용자 지정의 커넥터 상세(`paths.connector`)다 */
     readonly href?: (slug: string) => string;
     /**
@@ -89,6 +89,8 @@ export function ConnectorsTable({ href = paths.connector, onRows }: {
      * ⚠ 안정적인 함수(`useCallback`)를 넘긴다. 바뀌면 표를 다시 읽는다.
      */
     readonly onRows?: (appIds: ReadonlyArray<string>) => void;
+    /** 위 줄의 검색어. 이름에 들어 있는 줄만 남긴다(대소문자를 가리지 않는다). 비우면 모두다 */
+    readonly query?: string;
 })
 {
     const router = useRouter();
@@ -105,7 +107,17 @@ export function ConnectorsTable({ href = paths.connector, onRows }: {
 
     useEffect(load, [load]);
 
-    const sorted = useMemo(() => (rows === null || rows === undefined ? rows : sortRows(rows)), [rows]);
+    const sorted = useMemo(() =>
+    {
+        if (rows === null || rows === undefined)
+        {
+            return rows;
+        }
+
+        const needle = query.trim().toLowerCase();
+
+        return sortRows(needle === "" ? rows : rows.filter((row) => row.name.toLowerCase().includes(needle)));
+    }, [rows, query]);
 
     if (sorted === undefined)
     {
@@ -114,7 +126,9 @@ export function ConnectorsTable({ href = paths.connector, onRows }: {
 
     if (sorted !== null && sorted.length === 0)
     {
-        return <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="아직 설치한 커넥터가 없어요" />;
+        return query.trim() === ""
+            ? <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="아직 설치한 커넥터가 없어요" />
+            : <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title={`「${query.trim()}」에 맞는 커넥터가 없어요`} description="다른 이름으로 찾아보세요." />;
     }
 
     const open = (event: MouseEvent<HTMLTableRowElement>, slug: string): void =>

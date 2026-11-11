@@ -4,8 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Schema } from "effect";
 
+import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Card } from "@os-playground/ui/components/card";
+import { Link as LinkIcon } from "@os-playground/ui/icons";
 
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
@@ -71,9 +73,18 @@ function StoreConnectors({ query }: { readonly query: string })
         return <ErrorText>커넥터를 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
+    const found = rows.filter((row) => row.connector.name.toLowerCase().includes(query.trim().toLowerCase()));
+
+    if (found.length === 0)
+    {
+        return query.trim() === ""
+            ? <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="아직 게시된 커넥터가 없어요" />
+            : <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title={`「${query.trim()}」에 맞는 커넥터가 없어요`} description="다른 이름으로 찾아보세요." />;
+    }
+
     return (
         <ul aria-label="커넥터" data-reveal="" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {rows.filter((row) => row.connector.name.toLowerCase().includes(query.trim().toLowerCase())).map((row) => <ConnectorCard key={row.connector.id} row={row} />)}
+            {found.map((row) => <ConnectorCard key={row.connector.id} row={row} />)}
         </ul>
     );
 }
