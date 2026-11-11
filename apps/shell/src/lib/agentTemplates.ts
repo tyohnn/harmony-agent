@@ -10,6 +10,8 @@ export interface Template
     readonly title: string;
     readonly description: string;
     readonly tags: ReadonlyArray<string>;
+    /** 탐색 화면의 갈래(`lib/agentExplore.ts` 의 `TEMPLATE_CATEGORIES`) */
+    readonly category: "engineering" | "docs" | "operations" | "research";
     readonly config: AgentConfig;
 }
 
@@ -21,6 +23,7 @@ const base = (name: string, description: string, system: string): AgentConfig =>
 export const TEMPLATES: ReadonlyArray<Template> = [
     {
         key: "reviewer",
+        category: "engineering",
         title: "코드 리뷰어",
         description: "바뀐 코드를 읽고 위험한 곳과 고칠 곳을 근거와 함께 짚어요. 파일은 고치지 않아요.",
         tags: ["읽기 전용"],
@@ -30,6 +33,7 @@ export const TEMPLATES: ReadonlyArray<Template> = [
     },
     {
         key: "tester",
+        category: "engineering",
         title: "테스트 작성자",
         description: "고칠 코드에 맞는 테스트를 먼저 쓰고, 실패하는 것을 확인한 뒤 고쳐요.",
         tags: ["테스트 먼저"],
@@ -37,6 +41,7 @@ export const TEMPLATES: ReadonlyArray<Template> = [
     },
     {
         key: "docs",
+        category: "docs",
         title: "문서 정리",
         description: "README의 오타와 낡은 명령을 코드와 맞춰 고쳐요.",
         tags: ["편집 허용"],
@@ -46,6 +51,7 @@ export const TEMPLATES: ReadonlyArray<Template> = [
     },
     {
         key: "bug-hunter",
+        category: "engineering",
         title: "버그 사냥꾼",
         description: "코드베이스를 훑고, 재현으로 증명할 수 있는 버그만 알려요.",
         tags: ["증명만", "읽기 전용"],
@@ -55,6 +61,7 @@ export const TEMPLATES: ReadonlyArray<Template> = [
     },
     {
         key: "incident",
+        category: "operations",
         title: "인시던트 정리",
         description: "Sentry 알림을 읽고 원인으로 보이는 커밋을 찾아 Linear 티켓을 만들어요.",
         tags: ["Sentry", "Linear"],
@@ -64,6 +71,7 @@ export const TEMPLATES: ReadonlyArray<Template> = [
     },
     {
         key: "researcher",
+        category: "research",
         title: "리서처",
         description: "웹을 찾아 읽고, 출처를 붙인 정리 문서를 써요.",
         tags: ["웹"],

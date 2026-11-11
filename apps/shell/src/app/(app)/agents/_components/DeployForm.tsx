@@ -1,25 +1,26 @@
 "use client";
 
-import { use, useEffect, useState, type ReactNode } from "react";
+import { use, useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { toast } from "@os-playground/ui/components/toast";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Badge } from "@os-playground/ui/components/badge";
-import { Bot, Calendar, ExternalLink, MessageCircleQuestion } from "@os-playground/ui/icons";
+import { Calendar, ExternalLink, MessageCircleQuestion } from "@os-playground/ui/icons";
 
 import { validSchedule } from "@os-playground/agents";
 
 import { FieldError, invalidProps } from "@/components/form/FieldError";
 import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
-import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
-import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
-import { FormScreenPending } from "@/components/screen/ScreenFrame";
+import { AgentPicker } from "@/components/agents/AgentPicker";
+import { agentDetail, createDeployment, listAgents, type AgentDetail, type AgentRow } from "@/lib/agentsApi";
+import { deployChoices } from "@/lib/deployChoice";
+import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
+import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
@@ -31,7 +32,8 @@ import { cronOf, DEFAULT_PICKER } from "./scheduleCron";
  * 리소스(메모리 저장소), 아래의 「닫기 · 배포 만들기」.
  *
  * ⚠ 배포는 코드 안의 인스턴스(고용)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
- * ⚠ 환경은 보관하지 않은 것 가운데 고르고, 처음에는 조직의 기본 환경이 골라져 있다. 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
+ * ⚠ 환경은 보관하지 않은 것 가운데 고르개(`EnvironmentPicker`)로 고르고, 처음에는 조직의 기본 환경이 골라져 있다. 고르개의 「편집」 · 「새 환경 추가」가
+ *    환경 대화 상자를 연다(2026-11-11, 환경을 모아 보는 표는 두지 않는다). 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
  *    자격 증명 보관소는 서면 리소스에 칸을 더한다. 쓸 수 없는 칸은 세우지 않는다.
  * ⚠ 칸의 문제는 그 칸 아래에 붉은 글로 알린다(`FieldError`). 이름은 만들기를 눌러 본 뒤부터, 예산 · 일정은 적는 대로 알린다.
  * ⚠ 바꾼 것이 있는 채로 이 화면을 떠나면 확인 창이 묻는다(`useUnsavedGuard`). 만들기가 끝나면 묻지 않고 에이전트로 간다.
@@ -79,7 +81,10 @@ const DEFAULT_TIMEZONE = "Asia/Seoul";
 
 export function DeployForm({ params }: { readonly params: Promise<{ id: string }> })
 {
-    const { id } = use(params);
+    const { id: routeId } = use(params);
+    // 고른 에이전트. 처음에는 주소의 에이전트이고, 고르개로 바꾸면 주소도 함께 바꾼다(양식에 적은 것은 그대로 둔다)
+    const [id, setId] = useState(routeId);
+    const [agents, setAgents] = useState<ReadonlyArray<AgentRow> | null>(null);
     const router = useRouter();
     const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [name, setName] = useState("");
@@ -93,25 +98,45 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const now = useNowOnce();
-    const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [environmentId, setEnvironmentId] = useState("");
+    // 고르개가 처음 골라 둔 환경(기본 환경). 이것과 다르면 바꾼 것이다
+    const [firstEnvironment, setFirstEnvironment] = useState("");
     const [attempted, setAttempted] = useState(false);
     const guard = useUnsavedGuard(
         name.trim() !== "" || version !== "" || message.trim() !== "" || budget.trim() !== "" || trigger !== "manual" || cronOf(picker) !== DEFAULT_CRON || timezone !== DEFAULT_TIMEZONE
-        || environmentId !== ((environments.find((row) => row.isDefault) ?? environments[0])?.id ?? ""),
+        || environmentId !== firstEnvironment,
     );
 
     useEffect(() =>
     {
         void agentDetail(id).then(setDetail);
-        void listEnvironments().then((rows) =>
-        {
-            const usable = (rows ?? []).filter((row) => row.archivedAt === undefined);
-
-            setEnvironments(usable);
-            setEnvironmentId((current) => (current !== "" ? current : (usable.find((row) => row.isDefault) ?? usable[0])?.id ?? ""));
-        });
     }, [id]);
+
+    useEffect(() =>
+    {
+        void listAgents().then(setAgents);
+    }, []);
+
+    const chooseAgent = (value: string): void =>
+    {
+        const next = value.startsWith("agent:") ? value.slice("agent:".length) : "";
+
+        if (next === "" || next === id)
+        {
+            return;
+        }
+
+        setId(next);
+        // 버전은 에이전트마다 다르다. 새 에이전트의 최신 버전으로 돌아간다
+        setVersion("");
+        window.history.replaceState(null, "", paths.deploy(next));
+    };
+
+    const chooseEnvironment = useCallback((next: string): void =>
+    {
+        setFirstEnvironment((first) => (first === "" ? next : first));
+        setEnvironmentId(next);
+    }, []);
 
     if (detail === null || detail === undefined)
     {
@@ -130,14 +155,6 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <nav aria-label="이동 경로" className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
-                    <Link href={paths.agent(id)} className="text-muted-foreground hover:text-foreground">{detail.agent.config.name}</Link>
-                    <span className="text-muted-foreground">/</span>
-                    <span>새 배포</span>
-                </nav>
-            </div>
             <form
                 className="min-h-0 flex-1 overflow-y-auto"
                 onSubmit={(event) =>
@@ -178,12 +195,19 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                 }}
             >
                 <div className="mx-auto flex w-full max-w-4xl flex-col px-6 py-8">
+                    <div className="mb-3"><FormCrumbs crumbs={[{ label: detail.agent.config.name, href: paths.agent(id) }, "새 배포"]} /></div>
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">배포 만들기</h1>
 
                     <Section title="일반">
                         <Field label="이름" error={nameError} errorId="deploy-name-error"><Input aria-label="배포 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("deploy-name-error", nameError)} /></Field>
                         <Field label="에이전트" aside={<Link href={paths.agent(id)} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">에이전트 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
-                            <span className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5"><Bot className="size-4" aria-hidden />{detail.agent.config.name}</span>
+                            <AgentPicker
+                                label="에이전트"
+                                disabled={agents === null}
+                                value={`agent:${id}`}
+                                onValueChange={chooseAgent}
+                                choices={deployChoices([...(agents ?? []).map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), ...(agents?.some((agent) => agent.id === id) === true ? [] : [{ id, name: detail.agent.config.name }])], [])}
+                            />
                         </Field>
                         <Field label="버전" hint="바꾸기 전까지 이 버전으로 돌아요.">
                             <div className="flex items-center gap-2">
@@ -193,10 +217,8 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                                 {chosenVersion === latest ? <Badge variant="outline">최신</Badge> : null}
                             </div>
                         </Field>
-                        <Field label="환경" aside={<Link href={paths.environments()} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">환경 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
-                            <NativeSelect aria-label="환경" value={environmentId} onChange={(event) => setEnvironmentId(event.target.value)}>
-                                {environments.map((environment) => <NativeSelectOption key={environment.id} value={environment.id}>{environment.name}</NativeSelectOption>)}
-                            </NativeSelect>
+                        <Field label="환경" hint="에이전트가 도는 컴퓨터의 설정이에요.">
+                            <EnvironmentPicker value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
                         </Field>
                         <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 말을 직접 적어요.">
                             <Textarea aria-label="초기 메시지" rows={3} placeholder="오늘 고칠 README의 오타를 찾아 고쳐 줘" value={message} onChange={(event) => setMessage(event.target.value)} />

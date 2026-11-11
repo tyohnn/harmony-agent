@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import { PageHeader } from "@os-playground/blocks/page-header";
 import { PendingText } from "@os-playground/blocks/pending";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { ArrowLeft } from "@os-playground/ui/icons";
 
 import { PendingSection } from "./Pending";
@@ -81,6 +80,26 @@ export function FillScreenFrame({ title, actions, children }: { readonly title: 
  *
  * ⚠ 경로의 마디가 `undefined` 면 그 마디가 막대다. 값으로 서는 이름(에이전트 · 템플릿)이 그렇다.
  */
+/**
+ * 양식 화면의 이동 경로. 위쪽 머리 줄 없이 본문 안 제목 위 한 줄로 선다(2026-11-11). 마지막 마디는 지금 화면이라 고리가 없고,
+ * `href` 가 없는 앞 마디와 아직 모르는 마디(`undefined`, 막대)는 글로만 선다.
+ */
+export function FormCrumbs({ crumbs }: { readonly crumbs: ReadonlyArray<string | { readonly label: string; readonly href: string } | undefined> })
+{
+    return (
+        <nav aria-label="이동 경로" className="-mb-3 flex items-center gap-2 text-[length:var(--ui-text-sm)]">
+            {crumbs.map((crumb, index) => (
+                <span key={index} className="flex items-center gap-2">
+                    {index === 0 ? null : <span className="text-muted-foreground">/</span>}
+                    {crumb !== undefined && typeof crumb !== "string"
+                        ? <Link href={crumb.href} className="text-muted-foreground hover:text-foreground">{crumb.label}</Link>
+                        : <span className={index === crumbs.length - 1 ? "" : "text-muted-foreground"}>{crumb ?? <PendingText length={6} />}</span>}
+                </span>
+            ))}
+        </nav>
+    );
+}
+
 export function FormScreenPending({ crumbs, title, width = "max-w-4xl" }: {
     readonly crumbs: ReadonlyArray<string | undefined>;
     readonly title: string;
@@ -89,19 +108,9 @@ export function FormScreenPending({ crumbs, title, width = "max-w-4xl" }: {
 {
     return (
         <div className="flex h-full min-h-0 flex-col" aria-busy>
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <nav aria-label="이동 경로" className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
-                    {crumbs.map((crumb, index) => (
-                        <span key={index} className="flex items-center gap-2">
-                            {index === 0 ? null : <span className="text-muted-foreground">/</span>}
-                            <span className={index === crumbs.length - 1 ? "" : "text-muted-foreground"}>{crumb ?? <PendingText length={6} />}</span>
-                        </span>
-                    ))}
-                </nav>
-            </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className={`mx-auto flex w-full ${width} flex-col gap-6 px-6 py-8`}>
+                    <FormCrumbs crumbs={crumbs} />
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">{title}</h1>
                     <PendingSection blocks={3} />
                 </div>
