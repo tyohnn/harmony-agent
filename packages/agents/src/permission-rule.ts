@@ -48,7 +48,7 @@ const decodeSuggestion = Schema.decodeUnknownResult(AllowSuggestion);
 const decodeRule = Schema.decodeUnknownResult(PermissionRule);
 
 /** 같은 규칙인지 견주는 열쇠. 도구 이름에 공백이 없어 한 칸 띄운 글로 겹치지 않는다 */
-export const ruleKey = (rule: PermissionRule): string => `${rule.toolName} ${rule.ruleContent ?? ""}`;
+const ruleKey = (rule: PermissionRule): string => `${rule.toolName} ${rule.ruleContent ?? ""}`;
 
 /**
  * SDK 의 제안에서 장부에 적을 허용 규칙을 고른다. 모양이 틀린 제안과 규칙은 버리고, 같은 규칙은 한 번만, 답 하나에 `RULE_LIMITS.perAnswer` 개까지 받는다.

@@ -104,7 +104,7 @@ export type { SkillRef } from "./skill-usage";
 export type { NewWidgetShare, WidgetShare, WidgetShareKey, WidgetShareStore } from "./store-widget-shares";
 export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
-export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleKey, ruleText } from "./permission-rule";
+export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleText } from "./permission-rule";
 export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";export type { GithubInstallationStore } from "./store-github";
 export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";
