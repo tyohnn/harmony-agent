@@ -7,7 +7,7 @@
  */
 export const CONTENT_BYTES_LIMIT = 1024 * 1024;
 
-const ALLOWED = [/^README(\.[A-Za-z]+)?$/i, /^LICENSE(\.[A-Za-z]+)?$/i, /^(commands|skills)\/.+\.(md|txt)$/i];
+const ALLOWED = [/^README(\.(md|txt|rst))?$/i, /^LICENSE(\.(md|txt))?$/i, /^(commands|skills)\/.+\.(md|txt)$/i];
 
 const ENCODER = new TextEncoder();
 

@@ -24,6 +24,11 @@ describe("묶음의 공개 글 파일", () =>
         expect(JSON.stringify(picked)).not.toContain("비밀");
     });
 
+    it("README · LICENSE 라는 이름이어도 글 확장자(md · txt)가 아니면 담지 않는다", () =>
+    {
+        expect(Object.keys(publicContentFiles(files({ "README.json": "{}", "README.env": "x", "LICENSE.env": "x", "README.txt": "안내", "LICENSE": "MIT" })))).toEqual(["LICENSE", "README.txt"]);
+    });
+
     it("숨김 경로는 담지 않는다", () =>
     {
         expect(Object.keys(publicContentFiles(files({ "skills/a/.hidden.md": "x", "skills/.git/config.md": "x", "skills/a/SKILL.md": "y" })))).toEqual(["skills/a/SKILL.md"]);
