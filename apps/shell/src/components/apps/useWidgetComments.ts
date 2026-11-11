@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { awaitingAgent, pinsOf, threadsInView, type AnchorRect, type WidgetAnchor, type WidgetPin, type WidgetThreadView } from "@os-playground/apps";
 
-import { commentPollMs } from "@/lib/commentPoll";
+import { commentPollMs, refusedRead, watchCount, withWatch } from "@/lib/commentPoll";
 import * as api from "@/lib/commentsApi";
 import { useViewer } from "@/lib/useViewer";
 
@@ -112,7 +112,9 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
     const [opened, open] = useState<OpenedThread | null>(null);
     const [offscreen, setOffscreenMap] = useState<ReadonlyMap<string, number>>(new Map());
     const [error, setError] = useState<string | null>(null);
-    const [watched, setWatched] = useState<ReadonlySet<string>>(new Set());
+    const [watched, setWatched] = useState<ReadonlyMap<string, number>>(new Map());
+    const [refused, setRefused] = useState(false);
+    const reading = useRef(false);
     const visible = useVisible();
 
     const reload = useCallback(async (): Promise<void> =>
@@ -128,6 +130,8 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
         {
             setThreads(got.value);
         }
+
+        setRefused(!got.ok && refusedRead(got.status));
     }, [sessionId]);
 
     const agentName = agent?.name;
@@ -140,7 +144,7 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
     }, [reload, busy]);
 
     // 보는 동안 몇 초마다 다시 읽어 다른 사람이 단 댓글을 세운다
-    const pollMs = sessionId === undefined ? undefined : commentPollMs({ visible, widgets: watched.size });
+    const pollMs = sessionId === undefined ? undefined : commentPollMs({ visible, widgets: watchCount(watched), refused });
 
     useEffect(() =>
     {
@@ -149,16 +153,29 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
             return undefined;
         }
 
-        const timer = setInterval(() => void reload(), pollMs);
+        // ⚠ 앞선 읽기가 끝나지 않았으면 건너뛴다. 늦게 온 옛 답이 새 답을 덮지 않게 한다
+        const timer = setInterval(() =>
+        {
+            if (reading.current)
+            {
+                return;
+            }
+
+            reading.current = true;
+            void reload().finally(() =>
+            {
+                reading.current = false;
+            });
+        }, pollMs);
 
         return () => clearInterval(timer);
     }, [pollMs, reload]);
 
     const watch = useCallback((toolUseId: string) =>
     {
-        setWatched((current) => (current.has(toolUseId) ? current : new Set([...current, toolUseId])));
+        setWatched((current) => withWatch(current, toolUseId, 1));
 
-        return () => setWatched((current) => new Set([...current].filter((each) => each !== toolUseId)));
+        return () => setWatched((current) => withWatch(current, toolUseId, -1));
     }, []);
 
     // 차례가 끝났는데 답을 기다리는 스레드가 있으면 몇 번 더 읽는다. 다 읽고도 없으면 답하지 못한 것이다
