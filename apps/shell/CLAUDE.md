@@ -22,7 +22,7 @@
 | `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다. 환경은 보관하지 않은 것 가운데 고르고 처음에는 기본 환경이다 |
 | `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「harmonybot」 꼬리표의 환경 변수 · 네트워크 시크릿(값은 쓰기만 하고 저장한 값은 다시 보이지 않는다, `docs/decisions/2026-11-08-금고-대신-환경.md`) · 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세가 곧 양식(호스팅은 만든 뒤 바꾸지 못함 · 메타데이터 · 저장 띠 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기). `…/[id]/edit` 는 상세로 보낸다 |
-| `/agents/deployments` · `/agents/deployments/[id]` | 배포 목록과 배포 상세(구성 · 실행 기록 탭, 지금 실행 · 일시 중지 · 보관, 메모리 · 웹훅 · 앱 이벤트 · 컴퓨터 · 앱과 스킬). 목록들은 공통 틀 `components/list/ResourceTable` 위에 선다 |
+| `/agents/deployments` · `/agents/deployments/[id]` | 배포 목록과 배포 상세(구성 · 실행 기록 탭, 지금 실행 · 일시 중지 · 보관, 메모리 · 웹훅 · 앱 이벤트 · 컴퓨터. 붙이기 칸은 2026-11-11 에 걷었다). 목록들은 공통 틀 `components/list/ResourceTable` 위에 선다 |
 | `/agents/memory` · `/agents/memory/[id]` | 메모리 저장소. 배포마다 드라이브의 `memory/` 폴더가 저장소 하나다(나무 · 보기 · 고치기 · 넣기 · 지우기) |
 | `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
 | `/customize/templates` · `/customize/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」. 팀의 목적은 구성 › 일반, 프로젝트의 목적은 공간 틀 › 프로젝트 템플릿에 서고 넣기의 계획 보기 「팀」이 칸을 채운 목적을 보인다 |
@@ -60,6 +60,7 @@
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기(연 팀 `originTeamId` 는 선택이고, 없으면 코디네이터 에이전트를 꼭 줘야 한다. 코디네이터로 사람을 고르거나 고르지 않았는데 연 팀에 팀 코디네이터가 없으면 400), 프로젝트와 그 스레드 |
 | `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드(코디네이터의 줄 `lines` · 끝난 스레드 `done`), 코디네이터의 채널 세션(`channelSession`), 들어온 사람의 처지(`visibility` · `member` · `canJoin`), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터의 채널 세션)는 커널이 고른다. 볼 수 없는 채널은 404, 구성원이 아니면 말을 남기지 못해 403 · `reason: "not-member"` |
 | `POST /api/channels/[kind]/[id]/join` | 공개 채널에 들어온다(팀은 팀원, 프로젝트는 초대). 비공개 채널은 403 |
+| `GET` · `PUT /api/channels/[kind]/[id]/toggles` | 채널의 켜기 설정(2026-11-11, 세 층 가운데 켜기). 조직이 설치한 커넥터 · 스킬과 이 채널의 켜짐, 부른 사람이 바꿀 수 있는지(`editable`: 채널의 목적을 고칠 수 있는 사람)와 `PUT { kind, id, on }`. 볼 수 없는 채널 · 설치하지 않은 것 404, 고칠 수 없으면 403 · `reason: "not-member"`. 화면은 `components/apps/ChannelTogglePanel` 이고 팀 설정의 「설정」 탭과 프로젝트 채널 ⋮ 메뉴의 「연결」 창에 선다. 바꿀 수 없는 사람에게는 스위치가 읽기 전용이다(`lib/toggles.ts` 의 `menuRows`) |
 | `GET` · `PUT /api/channels/[kind]/[id]/purpose` | 채널의 목적(200자)과 부른 사람이 고칠 수 있는지(`editable`), 고치기. 적은 적 없는 지난 채널은 처음 읽을 때 `캔버스.md` 의 첫 단락이 옮겨진다. 볼 수 없는 채널 404 · 구성원이 아니면 403 · `reason: "not-member"` · 200자를 넘으면 400. 팀 · 프로젝트를 만드는 창구도 `purpose` 를 받는다 |
 | `POST /api/threads/[id]/messages` | 스레드(뿌리 메시지)에 답한다. 부른 에이전트의 세션을 잇거나 열고, 아무도 부르지 않으면 마지막으로 부른 이가 받는다(코디네이터면 채널 세션). 끝난 스레드면 다시 연다. 받는 이가 없으면 409, 구성원이 아니면 403 |
 | `POST /api/threads/[id]/done` | 사람의 「완료하기」. 스레드를 끝내고 팀 코디네이터 · 코디네이터에게 알린다. 구성원이 아니면 403 · `reason: "not-member"`, 없는 스레드는 404 |
