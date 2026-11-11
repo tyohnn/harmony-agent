@@ -11,6 +11,7 @@ import { AgentPicker } from "./AgentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { TEMPLATES } from "@/lib/agentTemplates";
 import { createAgent, createDeployment, listAgents, type AgentRow } from "@/lib/agentsApi";
+import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { choiceValue, deployChoices, deploymentName } from "@/lib/deployChoice";
 
 /**
@@ -37,6 +38,7 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
     // 템플릿으로 만든 에이전트. 배포가 실패해 다시 누르면 새로 만들지 않고 이것을 배포한다
     const [madeFrom, setMadeFrom] = useState<{ readonly template: string; readonly agentId: string } | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
+    const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow> | null>(null);
 
     useEffect(() =>
     {
@@ -50,7 +52,12 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
         setMadeFrom(undefined);
         setEnvironmentId("");
         setError(null);
-        void listAgents().then(setAgents);
+        // 대화 상자를 열 때 읽는다. 화면을 처음 그릴 값이 아니라 사람이 연 뒤에 쓰는 값이다(`.claude/rules/data-fetching.md`)
+        void Promise.all([listAgents(), listEnvironments()]).then(([listed, rows]) =>
+        {
+            setAgents(listed);
+            setEnvironments(rows ?? []);
+        });
     }, [open]);
 
     const choices = deployChoices((agents ?? []).map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), TEMPLATES);
@@ -122,7 +129,7 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
                     </label>
                     <div className="flex flex-col gap-1.5">
                         <span className="font-medium">환경</span>
-                        <EnvironmentPicker value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
+                        <EnvironmentPicker environments={environments ?? []} disabled={environments === null} value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
                     </div>
                     {error === null ? null : <ErrorText>{error}</ErrorText>}
                     <DialogFooter>

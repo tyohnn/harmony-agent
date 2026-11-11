@@ -24,6 +24,8 @@ import { useNowOnce } from "@/lib/useNow";
 import { STATUS } from "../../_components/deploymentStatus";
 import { since } from "../../_components/labels";
 
+import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
+
 import { DeploymentConfigTab } from "./DeploymentConfigTab";
 import { DeploymentRuns } from "./DeploymentRuns";
 
@@ -58,7 +60,12 @@ const createdOn = (iso: string): string => `${new Intl.DateTimeFormat("ko-KR", {
 /**
  * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail`, `agents/_lib/loadAgents.ts`). 고치거나 실행 · 보관하면 서버가 다시 그린다(`router.refresh()`).
  */
-export function DeploymentDetail({ id, detail }: { readonly id: string; readonly detail: Detail | undefined })
+export function DeploymentDetail({ id, detail, computer, environments }: {
+    readonly id: string;
+    readonly detail: Detail | undefined;
+    readonly computer: ComputerView | undefined;
+    readonly environments: ReadonlyArray<EnvironmentRow>;
+})
 {
     const [tab, setTab] = useState("config");
     const [archiving, setArchiving] = useState(false);
@@ -143,7 +150,7 @@ export function DeploymentDetail({ id, detail }: { readonly id: string; readonly
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="runs">실행 기록</TabsTrigger>
                 </TabsList>
-                <TabsContent value="config"><DeploymentConfigTab detail={detail} onChange={load} /></TabsContent>
+                <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} onChange={load} /></TabsContent>
                 <TabsContent value="runs"><DeploymentRuns deploymentId={id} reload={reload} /></TabsContent>
             </Tabs>
 

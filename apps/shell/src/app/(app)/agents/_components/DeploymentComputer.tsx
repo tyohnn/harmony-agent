@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -9,7 +9,7 @@ import { RefreshCw } from "@os-playground/ui/icons";
 
 import type { DeploymentRow } from "@/lib/agentsApi";
 import { computerLabel, networkLabel, packagesLabel, partsLabel } from "@/lib/environments";
-import { computerView, restartComputer, setDeploymentEnvironment, type ComputerView } from "@/lib/environmentsApi";
+import { restartComputer, setDeploymentEnvironment, type ComputerView, type EnvironmentRow } from "@/lib/environmentsApi";
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
 
@@ -24,23 +24,22 @@ import { wallTime } from "./labels";
  */
 const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 떠요."; // ux-writing: 세션은 이 창의 메뉴 이름이다
 
-export function DeploymentComputer({ deployment, onChange }: { readonly deployment: DeploymentRow; readonly onChange: () => void })
+export function DeploymentComputer({ deployment, view, environments, onChange }: {
+    readonly deployment: DeploymentRow;
+    /** 배포의 컴퓨터. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts` 의 `loadComputerView`). 읽지 못하면 `undefined` 다 */
+    readonly view: ComputerView | undefined;
+    readonly environments: ReadonlyArray<EnvironmentRow>;
+    /** 바꾼 뒤 서버가 다시 그리게 한다(`router.refresh()`) */
+    readonly onChange: () => void;
+})
 {
-    const [view, setView] = useState<ComputerView | null | undefined>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const archived = deployment.status === "archived";
 
-    const load = useCallback(() => void computerView(deployment.id).then(setView), [deployment.id]);
-
-    useEffect(() =>
+    if (view === undefined)
     {
-        load();
-    }, [load, deployment.environmentId]);
-
-    if (view === null || view === undefined)
-    {
-        return view === null ? null : <p className="text-[length:var(--ui-text-sm)] text-destructive">컴퓨터를 읽지 못했어요. 다시 열어 주세요.</p>;
+        return <p className="text-[length:var(--ui-text-sm)] text-destructive">컴퓨터를 읽지 못했어요. 다시 열어 주세요.</p>;
     }
 
     const { environment, computer } = view;
@@ -50,8 +49,8 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
     {
         if (environmentId === environment.id)
         {
-            // 편집에서 저장하면 같은 환경을 다시 고른다. 설정이 바뀌었을 수 있어 컴퓨터만 다시 읽는다
-            load();
+            // 편집에서 저장하면 같은 환경을 다시 고른다. 설정이 바뀌었을 수 있어 서버가 다시 그린다
+            onChange();
 
             return;
         }
@@ -66,7 +65,6 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
                 return;
             }
 
-            load();
             onChange();
         });
     };
@@ -81,7 +79,7 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
 
             if (sent.ok)
             {
-                setView(sent.value);
+                onChange();
             }
             else
             {
@@ -94,7 +92,7 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
         <div role="group" aria-label="컴퓨터" className="flex flex-col gap-2 rounded-md bg-muted/40 p-3 text-[length:var(--ui-text-sm)]">
             <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">환경</span>
-                <EnvironmentPicker label="배포의 환경" value={environment.id} disabled={archived} onValueChange={choose} onArchived={() => load()} />
+                <EnvironmentPicker environments={environments} label="배포의 환경" value={environment.id} disabled={archived} onValueChange={choose} onArchived={onChange} />
                 {environment.archivedAt === undefined ? null : <Badge variant="outline">보관됨</Badge>}
             </div>
             {computer === undefined
