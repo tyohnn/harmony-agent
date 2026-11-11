@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
@@ -10,11 +10,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Hash, MoreVertical, UserPlus, Users } from "@os-playground/ui/icons";
 
 import { ChannelMark } from "@/components/channel/ChannelMark";
-import { ChannelScreen } from "@/components/channel/ChannelScreen";
+import { ChannelScreen, useRefresh } from "@/components/channel/ChannelScreen";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { TeamDetailsDialog, type TeamDetailsTab } from "@/components/teams/TeamDetailsDialog";
 import { paths } from "@/lib/paths";
-import { teamDetail, type TeamDetail } from "@/lib/teamsApi";
+import type { Sent } from "@/lib/request";
+import type { TeamDetail } from "@/lib/teamsApi";
+
+import type { ChannelView } from "../../_lib/loadChannel";
 
 import { OpenProjectDialog } from "./OpenProjectDialog";
 
@@ -43,20 +46,13 @@ const systemLines = (detail: TeamDetail): ReadonlyArray<ChannelItem> => [
     })),
 ];
 
-export function TeamScreen({ params }: { readonly params: Promise<{ id: string }> })
+export function TeamScreen({ id, view, team }: { readonly id: string; readonly view: ChannelView; readonly team: Sent<TeamDetail> })
 {
-    const { id } = use(params);
-    const [detail, setDetail] = useState<TeamDetail | undefined | null>(null);
+    const detail = team.ok ? team.value : null;
+    const refresh = useRefresh();
     const [details, setDetails] = useState<TeamDetailsTab | null>(null);
     const [shown, setShown] = useState<TeamDetailsTab>("info");
     const [opening, setOpening] = useState(false);
-
-    const load = useCallback((): void =>
-    {
-        void teamDetail(id).then((sent) => setDetail(sent.ok ? sent.value : sent.status === 404 ? undefined : null));
-    }, [id]);
-
-    useEffect(load, [load]);
 
     const showDetails = (tab: TeamDetailsTab): void =>
     {
@@ -66,7 +62,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
 
     const missing = <EmptyState className="h-full" title="팀이 없어요" description="지워졌거나 볼 수 없는 팀이에요." action={<Button nativeButton={false} render={<Link href={paths.home()} />}>처음으로</Button>} />;
 
-    if (detail === undefined)
+    if (!team.ok && team.status === 404)
     {
         return missing;
     }
@@ -78,7 +74,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
             <ChannelScreen
                 kind="team"
                 id={id}
-                onJoined={load}
+                view={view}
                 onTitle={() => showDetails("info")}
                 members={<Button variant="ghost" size="sm" aria-label={`팀원 ${count}명`} disabled={detail === null} onClick={() => showDetails("members")}><Users data-icon="inline-start" aria-hidden />{detail === null ? <PendingText length={1} /> : count}</Button>}
                 menu={
@@ -111,7 +107,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
                 ? null
                 : (
                     <>
-                        <TeamDetailsDialog detail={detail} open={details !== null} initialTab={shown} onOpenChange={(next) => setDetails(next ? shown : null)} onChanged={load} onOpenProject={() => setOpening(true)} />
+                        <TeamDetailsDialog detail={detail} open={details !== null} initialTab={shown} onOpenChange={(next) => setDetails(next ? shown : null)} onChanged={refresh} onOpenProject={() => setOpening(true)} />
                         <OpenProjectDialog team={detail} open={opening} onOpenChange={setOpening} />
                     </>
                 )}

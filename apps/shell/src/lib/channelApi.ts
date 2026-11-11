@@ -1,7 +1,5 @@
 import { Schema } from "effect";
 
-import { TurnOptions } from "@os-playground/session";
-
 import { paths } from "./paths";
 import { json, send, type Sent } from "./request";
 
@@ -77,27 +75,16 @@ export const ChannelFeed = Schema.Struct({
 
 export type ChannelFeed = typeof ChannelFeed.Type;
 
-const Posted = Schema.Struct({ id: Schema.String, sessionId: Schema.optionalKey(Schema.String) });
+export const Posted = Schema.Struct({ id: Schema.String, sessionId: Schema.optionalKey(Schema.String) });
 
-const Replied = Schema.Struct({ sessionId: Schema.String });
+export const Replied = Schema.Struct({ sessionId: Schema.String });
 
-export const channelFeed = (kind: ChannelKind, id: string): Promise<Sent<ChannelFeed>> => send(ChannelFeed, paths.channelApi(kind, id));
-
-export const postToChannel = (kind: ChannelKind, id: string, text: string, options?: TurnOptions): Promise<Sent<typeof Posted.Type>> =>
-    send(Posted, paths.channelApi(kind, id), json("POST", { text, ...(options === undefined ? {} : { options }) }));
-
-const Standing = Schema.Struct({ visibility: Schema.Literals(["public", "private"]), member: Schema.Boolean, canJoin: Schema.Boolean });
+export const Standing = Schema.Struct({ visibility: Schema.Literals(["public", "private"]), member: Schema.Boolean, canJoin: Schema.Boolean });
 
 /** 공개 채널에 들어온다. 들어온 뒤의 처지를 돌려준다 */
 export const joinChannel = (kind: ChannelKind, id: string): Promise<Sent<typeof Standing.Type>> => send(Standing, paths.channelJoinApi(kind, id), json("POST", {}));
 
-export const replyInThread = (messageId: string, text: string, options?: TurnOptions): Promise<Sent<typeof Replied.Type>> =>
-    send(Replied, paths.threadMessagesApi(messageId), json("POST", { text, ...(options === undefined ? {} : { options }) }));
-
-const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
-
-/** 스레드를 끝낸다(사람의 「완료」). 팀 코디네이터 · 코디네이터에게 알림이 간다 */
-export const completeThread = (messageId: string): Promise<Sent<typeof Completed.Type>> => send(Completed, paths.threadDoneApi(messageId), json("POST", {}));
+export const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
 
 /** 채널의 계획(2026-11-06). 작업마다 한 줄이고 목록의 차례다 */
 export const PlanItem = Schema.Struct({

@@ -1,0 +1,25 @@
+import { createHash } from "node:crypto";
+
+/**
+ * 채널 화면이 그린 값의 지문. 채널의 본문 창구와 그 채널 공간의 파일 창구가 돌려준 몸(상태 번호와 글)을 그대로 이어 해시한다.
+ *
+ * ⚠ 화면이 그린 값과 같은 창구의 답으로 짓는다. 그래서 지문이 같으면 다시 그려도 화면이 같고, 다르면 무엇이든 바뀐 것이다.
+ *    바뀐 자리를 고르지 않는다(스레드의 상태 · 새 글 · 새 파일 · 구성원의 처지가 모두 한 지문에 든다).
+ */
+export interface RouteBody
+{
+    readonly status: number;
+    readonly text: string;
+}
+
+export const channelDigest = (bodies: ReadonlyArray<RouteBody>): string =>
+{
+    const hash = createHash("sha256");
+
+    for (const body of bodies)
+    {
+        hash.update(`${body.status}\u0000${body.text}\u0000`);
+    }
+
+    return hash.digest("base64url").slice(0, 22);
+};
