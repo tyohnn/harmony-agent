@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
@@ -12,9 +12,13 @@ import { Hash, MoreVertical, Users } from "@os-playground/ui/icons";
 import { ChannelConnectionsDialog, connectionsRequested, syncConnectionsParam } from "@/components/apps/ChannelConnectionsDialog";
 import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
+import { useRefresh } from "@/components/channel/useRefresh";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
-import { pinProject, projectStaffing, type Staffing } from "@/lib/teamsApi";
+import type { Staffing } from "@/lib/teamsApi";
+
+import { pinProjectAction } from "../../_lib/channelActions";
+import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
 
 import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
@@ -29,22 +33,14 @@ import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
  * ⚠ 프로젝트에는 설정 화면이 없어 앱의 연결은 ⋮ 메뉴의 「연결」 창에서 맺는다. `?connections=1` 이면 그 창을 연 채로 연다.
  * ⚠ 채널의 목적은 ⋮ 메뉴의 「프로젝트 설정」 창에서 고친다(걷은 캔버스의 자리, 2026-11-06).
  */
-interface Header
+export function ProjectScreen({ id, view, header, staffing }: {
+    readonly id: string;
+    readonly view: ChannelView;
+    readonly header: ProjectHeader | undefined;
+    readonly staffing: Staffing | undefined;
+})
 {
-    readonly pinned: boolean;
-    readonly createdAt: string;
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-const headerOf = (body: unknown): Header | undefined =>
-    isRecord(body) && isRecord(body.project) && typeof body.project.createdAt === "string" ? { pinned: body.project.pinned === true, createdAt: body.project.createdAt } : undefined;
-
-export function ProjectScreen({ params }: { readonly params: Promise<{ id: string }> })
-{
-    const { id } = use(params);
-    const [header, setHeader] = useState<Header | undefined>(undefined);
-    const [staffing, setStaffing] = useState<Staffing | null>(null);
+    const refresh = useRefresh();
     const [people, setPeople] = useState(false);
     const [connections, setConnections] = useState(false);
     const [settings, setSettings] = useState(false);
@@ -60,26 +56,12 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
         setConnections(open);
     };
 
-    const loadHeader = useCallback((): void =>
+    const star = (pinned: boolean): void => startTransition(async () =>
     {
-        void fetch(paths.projectApi(id))
-            .then(async (response): Promise<unknown> => (response.ok ? response.json() : null))
-            .then((body) => setHeader(headerOf(body)))
-            .catch(() => undefined);
-    }, [id]);
+        await pinProjectAction(id, pinned);
+    });
 
-    const loadStaffing = useCallback((): void =>
-    {
-        void projectStaffing(id).then((sent) => setStaffing(sent.ok ? sent.value : null));
-    }, [id]);
-
-    useEffect(() =>
-    {
-        loadHeader();
-        loadStaffing();
-    }, [loadHeader, loadStaffing]);
-
-    const count = staffing === null ? 0 : participantCount(staffing);
+    const count = staffing === undefined ? 0 : participantCount(staffing);
     const system: ReadonlyArray<ChannelItem> = header === undefined
         ? []
         : [{
@@ -87,7 +69,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
             id: "opened",
             at: header.createdAt,
             icon: Hash,
-            body: staffing === null || staffing.teams.length === 0 ? "프로젝트를 열었어요." : `${staffing.teams.map((team) => team.name).join(", ")} 팀과 프로젝트를 열었어요.`,
+            body: staffing === undefined || staffing.teams.length === 0 ? "프로젝트를 열었어요." : `${staffing.teams.map((team) => team.name).join(", ")} 팀과 프로젝트를 열었어요.`,
         }];
 
     return (
@@ -95,11 +77,11 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
             <ChannelScreen
                 kind="project"
                 id={id}
-                onJoined={loadStaffing}
-                {...(header === undefined ? {} : { starred: header.pinned, onStar: () => void pinProject(id, !header.pinned).then(loadHeader) })}
+                view={view}
+                {...(header === undefined ? {} : { starred: header.pinned, onStar: () => star(!header.pinned) })}
                 members={
-                    <Button variant="ghost" size="sm" aria-label={`참여자 ${count}명`} disabled={staffing === null} onClick={() => setPeople(true)}>
-                        <Users data-icon="inline-start" aria-hidden />{staffing === null ? <PendingText length={1} /> : count}
+                    <Button variant="ghost" size="sm" aria-label={`참여자 ${count}명`} disabled={staffing === undefined} onClick={() => setPeople(true)}>
+                        <Users data-icon="inline-start" aria-hidden />{staffing === undefined ? <PendingText length={1} /> : count}
                     </Button>
                 }
                 menu={
@@ -131,7 +113,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
             />
             <ChannelConnectionsDialog channel={`project:${id}`} open={connections} onOpenChange={openConnections} />
             <ProjectSettingsDialog projectId={id} open={settings} onOpenChange={setSettings} />
-            {staffing === null ? null : <ProjectPeopleDialog projectId={id} staffing={staffing} open={people} onOpenChange={setPeople} onChanged={loadStaffing} />}
+            {staffing === undefined ? null : <ProjectPeopleDialog projectId={id} staffing={staffing} open={people} onOpenChange={setPeople} onChanged={refresh} />}
         </>
     );
 }

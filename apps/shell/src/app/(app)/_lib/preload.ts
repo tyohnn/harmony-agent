@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookieHeader, invokeRoute, type RouteHandler } from "./route";
 
 /**
  * 창구(`app/api/…/route.ts`)의 `GET` 을 서버 안에서 그대로 불러 몸(JSON)을 읽는다. 셸이 첫 화면의 값(들어온 사람 · 사이드바 목록)을
@@ -11,16 +11,13 @@ import { cookies } from "next/headers";
  * ⚠ 실패(401 · 403 · 5xx · 깨진 몸)는 `undefined` 다. 들이지 않는 일은 관문(`Gate`)이 하고, 화면은 값이 없으면 브라우저에서 다시 읽는다.
  *    401 · 403 · 404 는 관문의 답이라 조용히 두고, 5xx 와 예외는 서버 기록에 남긴다.
  */
-type RouteGet = (request: Request, context: { readonly params: Promise<Record<string, string>> }) => Promise<Response>;
-
-export const preload = async (handler: RouteGet, path: string): Promise<unknown> =>
+export const preload = async (handler: RouteHandler<Record<string, string>>, path: string): Promise<unknown> =>
 {
-    const jar = await cookies();
-    const cookie = jar.getAll().map((entry) => `${entry.name}=${encodeURIComponent(entry.value)}`).join("; ");
+    const cookie = await cookieHeader();
 
     try
     {
-        const response = await handler(new Request(new URL(path, "http://shell.internal"), { headers: { cookie } }), { params: Promise.resolve({}) });
+        const response = await invokeRoute(cookie, handler, path, { params: {} });
 
         if (response.status >= 500)
         {

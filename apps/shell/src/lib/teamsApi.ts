@@ -100,8 +100,6 @@ export const openProject = (draft: ProjectDraft): Promise<Sent<{ readonly id: st
 /** 프로젝트를 고정하거나 고정을 푼다 */
 export const pinProject = (id: string, pinned: boolean): Promise<Sent<unknown>> => send(Ok, paths.projectApi(id), json("PATCH", { pinned }));
 
-export const projectStaffing = (id: string): Promise<Sent<Staffing>> => send(Staffing, paths.projectStaffingApi(id));
-
 export const invite = (projectId: string, invitee: Actor): Promise<Sent<unknown>> => send(Ok, paths.projectInviteesApi(projectId), json("POST", { invitee }));
 
 export const setCoordinator = (projectId: string, coordinator: Actor): Promise<Sent<unknown>> =>
