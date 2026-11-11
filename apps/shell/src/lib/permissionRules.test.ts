@@ -47,7 +47,7 @@ describe("항상 허용한 것의 묶음과 줄", () =>
         expect(groups.map((group) => [group.title, group.place, group.rows.map((row) => row.label)])).toEqual([
             ["작가", "콘텐츠 팀", ["npm test", "mcp__todo__add_card"]],
             ["작가", "다이렉트 메시지", ["node src/index.js"]],
-            ["README 고치기", "세션", ["WebFetch domain:example.com"]],
+            ["README 고치기", "대화", ["WebFetch domain:example.com"]],
             ["조사", "가을 캠페인 프로젝트", ["Read //tmp/**"]],
         ]);
         expect(groups[0]?.rows[1]?.rule).toEqual(rule("a/team:t", "mcp__todo__add_card", undefined, 3));

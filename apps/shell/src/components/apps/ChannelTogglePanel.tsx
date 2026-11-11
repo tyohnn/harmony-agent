@@ -78,10 +78,10 @@ export function ChannelTogglePanel({ kind, id }: { readonly kind: "team" | "proj
     };
 
     return (
-        <section aria-label="커넥터와 스킬" data-slot="channel-toggles" className="flex flex-col gap-2">
-            <h3 className="text-[length:var(--ui-text-sm)] font-medium">커넥터와 스킬</h3>
+        <section aria-labelledby="channel-toggles-title" data-slot="channel-toggles" className="flex flex-col gap-2">
+            <h3 id="channel-toggles-title" className="text-[length:var(--ui-text-sm)] font-medium">커넥터와 스킬</h3>
             {view === undefined
-                ? Array.from({ length: PENDING_ROWS }, (_, index) => <Skeleton key={index} className="h-5 w-full" />)
+                ? Array.from({ length: PENDING_ROWS }, (_, index) => <Skeleton key={index} className="h-9 w-full" />)
                 : view === null
                     ? <ErrorText size="sm">목록을 불러오지 못했어요.</ErrorText>
                     : view.apps.length + view.skills.length === 0

@@ -66,7 +66,7 @@ const titleOf = (place: RulePlace): { readonly title: string; readonly place: st
         case "project":
             return { title: place.agent, place: `${place.name} 프로젝트` };
         case "session":
-            return { title: place.name, place: "세션" };
+            return { title: place.name, place: "대화" };
         case "hidden":
             return { title: "", place: HIDDEN_PLACE };
     }
