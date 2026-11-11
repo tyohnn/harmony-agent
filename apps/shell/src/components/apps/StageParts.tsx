@@ -2,6 +2,8 @@
 
 import { use, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
+import type { WidgetPlace } from "@os-playground/apps";
+
 import { WidgetHostContext } from "./WidgetStage";
 
 /**
@@ -100,19 +102,21 @@ export function StageDock({ className, children }: { readonly className: string;
 }
 
 /**
- * 층에 뜬 화면의 자리. 화면이 받은 높이를 재서 무대에 알리고, 화면은 그 값을 `maxHeight` 로 받는다. 대화로 돌아가면 지운다.
+ * 층에 선 화면의 자리. 층에 떠 있는 동안(곁칸 · 크게 보기 · 작은 창) 화면이 받은 높이를 재서 무대에 알리고, 화면은 그 값을 `maxHeight` 로 받는다.
+ * 대화 안이면 화면이 제 높이로 서므로 재지 않고 지운다.
  */
-export function StageFrameArea({ toolUseId, children }: { readonly toolUseId: string; readonly children: ReactNode })
+export function StageFrameArea({ toolUseId, place, children }: { readonly toolUseId: string; readonly place: WidgetPlace; readonly children: ReactNode })
 {
     const host = use(WidgetHostContext);
     const area = useRef<HTMLDivElement>(null);
     const setFrameHeight = host?.setFrameHeight;
+    const floating = place !== "inline";
 
     useResize(area, null, () =>
     {
         if (host !== null && area.current !== null)
         {
-            const height = Math.round(area.current.clientHeight);
+            const height = floating ? Math.round(area.current.clientHeight) : undefined;
 
             if (host.frameHeightOf(toolUseId) !== height)
             {
@@ -123,14 +127,14 @@ export function StageFrameArea({ toolUseId, children }: { readonly toolUseId: st
 
     useEffect(() => () => setFrameHeight?.(toolUseId, undefined), [setFrameHeight, toolUseId]);
 
-    return <div ref={area} data-slot="app-widget-frame-area" className="flex min-h-0 flex-1 flex-col">{children}</div>;
+    return <div ref={area} data-slot="app-widget-frame-area" className={floating ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"}>{children}</div>;
 }
 
 /**
  * 곁칸 안의 빈 자리. 곁칸에 선 화면은 이 자리에 그려지지 않고, 이 자리가 층 안에서 차지하는 사각형을 재서 무대에 알린다. 화면은 층에서
  * 그 사각형 위에 선다(`AppWidget`). 곁칸의 손잡이를 끌거나 다른 곁칸이 열려 자리가 바뀌면 다시 잰다.
  *
- * ⚠ 화면을 곁칸의 DOM 으로 옮기면 iframe 이 다시 뜬다. 그래서 자리만 잰다.
+ * ⚠ 화면을 곁칸의 DOM 으로 옮기면 iframe 이 다시 뜬다. 그래서 자리만 잰다. 대화 안의 빈 자리도 같은 까닭이다(`useInlineSlot`).
  */
 export function StagePanelSlot()
 {

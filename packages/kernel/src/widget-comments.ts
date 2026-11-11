@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { canCallAgents } from "@os-playground/agents";
 import { readAnchor, readCommentBody, threadsInView, type ThreadScope, type WidgetCommentThread, type WidgetThreadView } from "@os-playground/apps";
@@ -117,6 +117,31 @@ export const widgetThreads = async (sessionId: string, query: ThreadListQuery, c
     });
 
     return threadsInView(await viewsOf(threads, config), query);
+};
+
+/** 스레드 줄의 지문. 번호 차례로 세워 장부가 돌려준 차례와 상관없이 같은 줄이면 같은 값이다 */
+const fingerprint = (threads: ReadonlyArray<WidgetCommentThread>): string =>
+    createHash("sha256")
+        .update(JSON.stringify([...threads].sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))))
+        .digest("base64url")
+        .slice(0, 22);
+
+/**
+ * 그 세션 댓글의 버전(2026-11-11, `docs/decisions/2026-11-11-화면-댓글은-버전을-먼저-묻고-바뀌었을-때만-다시-읽는다.md`). 창은 보는 동안 이 값만 묻고
+ * 바뀌었을 때만 스레드 목록을 다시 읽는다. 볼 수 없는 세션이면 `undefined` 다.
+ *
+ * ⚠ 보기 판정은 스레드 목록(`widgetThreads`)과 같은 길(`loadSession`)을 지난다. 버전으로 남의 대화에 댓글이 늘었는지 엿보지 못한다.
+ * ⚠ 값은 해결한 것까지 그 세션의 스레드 줄 모두(댓글 · 글 · 고친 때 · 해결)의 지문이다. 장부의 포트를 더하지 않고 같은 목록 읽기로 센다.
+ *    이름을 붙이지 않아(`viewsOf`) 구성원 · 배포 목록은 읽지 않는다. 그래서 구성원의 이름만 바뀌면 버전은 그대로다.
+ */
+export const widgetCommentsVersion = async (sessionId: string, config: KernelConfig): Promise<string | undefined> =>
+{
+    if (personOf(config) === undefined || (await loadSession(sessionId, config)) === undefined)
+    {
+        return undefined;
+    }
+
+    return fingerprint(await config.store.listWidgetThreads(config.tenantId, { sessionId }));
 };
 
 /** 그 세션의 화면 한 자리에 스레드를 연다 */

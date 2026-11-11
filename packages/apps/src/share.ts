@@ -112,6 +112,22 @@ export const snapshotOf = (widget: SharedWidget, state: unknown, resource: Snaps
 /** 화면이 뜬 세션의 넓이. 조직 전체(배포의 조직 세션) · 공개 채널 · 비공개 채널 · 한 사람(DM) 가운데 하나다 */
 export type ShareSource = "org" | "public-channel" | "private-channel" | "person";
 
+/** 조직의 공유 설정(7단계). 공개 링크를 허용하는가. 정한 적이 없으면 허용이다 */
+export interface SharePolicy
+{
+    readonly publicLinks: boolean;
+}
+
+/**
+ * 공개 링크를 켜도 되는가(7단계). 조직이 공개 링크를 막았으면 만든 사람 · 조직 소유자도 켜지 못한다(`public-links-off`).
+ * 조직이 허용하면 끝낼 수 있는 사람(`canManageShare`)만 켠다
+ */
+export const publishVerdict = (share: { readonly createdBy: string }, viewer: { readonly userId: string; readonly owner: boolean }, policy: SharePolicy): "ok" | "forbidden" | "public-links-off" =>
+    (!policy.publicLinks ? "public-links-off" : canManageShare(share, viewer) ? "ok" : "forbidden");
+
+/** 조직의 공유 설정을 바꿀 수 있는가. 조직 소유자뿐이다 */
+export const canSetSharePolicy = (viewer: { readonly owner: boolean }): boolean => viewer.owner;
+
 /** 공유를 끝내고 공개 링크를 켜고 끌 수 있는가. 만든 사람과 조직 소유자다 */
 export const canManageShare = (share: { readonly createdBy: string }, viewer: { readonly userId: string; readonly owner: boolean }): boolean =>
     viewer.owner || share.createdBy === viewer.userId;

@@ -41,7 +41,7 @@ const HEARTBEAT_MS = 10_000;
 
 export type FrameVariant = { readonly kind: "main" } | { readonly kind: "modal"; readonly uri: string; readonly params?: unknown };
 
-/** iframe 하나의 값. 화면을 다시 띄우면(다른 자리로 옮기면) 새로 선다 */
+/** iframe 하나의 값. 화면을 다시 띄우면 새로 선다. 대화 · 곁칸 · 크게 보기 · 작은 창 사이를 옮겨도 같은 iframe 이라 그대로다 */
 export interface Live
 {
     /** 화면이 `ui/initialize` 에서 받는다고 적은 표시 방식 */
@@ -54,7 +54,7 @@ export interface Live
     timer?: ReturnType<typeof setTimeout>;
     /** 화면 안의 기록에서 지금 깊이. 창의 기록과 맞춘다(`frameHistory.ts`) */
     depth?: number;
-    /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 뜨면 새로 짓는다 */
+    /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 뜨면 새로 짓는다. 자리를 옮겨도 그대로다 */
     widgetSessionId?: string;
     /** 화면이 스스로 댓글의 고정점을 고른다고 적었는지(`os-playground/comments`) */
     selfAnchoring?: boolean;

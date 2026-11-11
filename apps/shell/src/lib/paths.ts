@@ -56,6 +56,7 @@ export const paths = {
     orgMembersApi: (): string => "/api/org/members",
     orgMemberApi: (userId: string): string => `/api/org/members/${enc(userId)}`,
     orgInvitationsApi: (): string => "/api/org/invitations",
+    orgSharePolicyApi: (): string => "/api/org/share-policy",
     orgInvitationApi: (id: string): string => `/api/org/invitations/${enc(id)}`,
     /** 초대 링크의 미리 보기 · 받기 · 링크에서 계정 만들기 */
     invitationApi: (token: string): string => `/api/invitations/${enc(token)}`,
@@ -267,6 +268,7 @@ export const paths = {
     /** 세션의 파일(사람이 붙인 것과 화면이 올린 것) */
     sessionAttachmentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/attachments`,
     sessionCommentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/comments`,
+    sessionCommentsVersionApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/comments/version`,
     commentThreadApi: (threadId: string): string => `/api/comments/${enc(threadId)}`,
     commentRepliesApi: (threadId: string): string => `/api/comments/${enc(threadId)}/replies`,
     commentApi: (threadId: string, commentId: string): string => `/api/comments/${enc(threadId)}/${enc(commentId)}`,

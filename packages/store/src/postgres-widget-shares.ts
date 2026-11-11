@@ -1,6 +1,8 @@
 import { readSnapshot } from "@os-playground/apps";
 import { WIDGET_SHARE_LIST_MAX, type WidgetShare, type WidgetShareStore } from "@os-playground/agents";
 
+import type pg from "pg";
+
 import { iso, type Database } from "./postgres-db";
 
 /**
@@ -8,6 +10,8 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 공개 링크의 해시로 찾는 길(`findWidgetShareByPublicHash`)만 조직을 묻지 않고, 찾은 행의 조직을 함께 돌려준다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
  * ⚠ 세션에 외래 키가 없어서 두기 전에 그 조직의 세션인지 묻는다. 세션을 지워도 공유는 남는다.
+ * ⚠ 조직의 공유 설정(`os.widget_share_policy`, `20261111002000`)은 줄이 없으면 공개 링크를 허용한다. 막을 때는 같은 묶음에서 그 조직의 공개 해시를 모두 걷는다.
+ *    켜기와 막기는 조직마다의 트랜잭션 자문 잠금(`lockPolicy`)으로 줄을 세운다. 켜기는 잠금을 잡은 뒤 설정을 다시 읽어 막는 사이에 켠 링크가 남지 않는다.
  * ⚠ 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 묻기 전에 걸러 없는 것으로 답한다. 복사본의 모양이 틀린 행은 돌려주지 않는다.
  */
 interface ShareRow
@@ -26,6 +30,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 같은 해시를 두 요청이 함께 쓰면 고유 제약(`widget_share_public_hash`)이 던진다. 두지 않은 것으로 답한다 */
 const hashTaken = (error: unknown): boolean => typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+
+interface PolicyRow
+{
+    public_links: boolean;
+    updated_by: string;
+    updated_at: Date;
+}
+
+const toPolicy = (row: PolicyRow) => ({ publicLinks: row.public_links, updatedBy: row.updated_by, updatedAt: iso(row.updated_at) });
+
+/** 조직 하나의 공개 링크 켜기 · 막기를 줄 세우는 트랜잭션 자문 잠금. 묶음이 끝나면 풀린다 */
+const lockPolicy = async (client: pg.PoolClient, tenantId: string): Promise<void> =>
+{
+    await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`widget_share_policy:${tenantId}`]);
+};
 
 const uuids = (...values: ReadonlyArray<string>): boolean => values.every((value) => UUID.test(value));
 
@@ -48,7 +67,7 @@ const toShare = (row: ShareRow): WidgetShare | undefined =>
         };
 };
 
-export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
+export const postgresWidgetShares = ({ rows, transaction }: Database): WidgetShareStore => ({
     saveWidgetShare: async (tenantId, input) =>
     {
         if (!uuids(input.id, input.sessionId, input.createdBy))
@@ -115,13 +134,25 @@ export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
         }
 
         // ⚠ 이미 다른 공유가 쓰는 해시면 그 행을 건드리지 않고 undefined 로 답한다. 동시에 같은 해시를 쓰면 고유 제약이 막고 같은 답이다
-        const saved = await rows<ShareRow>(
-            `update os.widget_share set public_token_hash = $3, public_since = case when $3::text is null then null else $4::timestamptz end
-             where tenant_id = $1 and id = $2
-               and ($3::text is null or not exists (select 1 from os.widget_share other where other.public_token_hash = $3 and other.id <> $2))
-             returning *`,
-            [tenantId, shareId, tokenHash, now],
-        ).then(([row]) => row, (error: unknown) =>
+        // ⚠ 켤 때는 조직의 잠금을 잡고 설정을 같은 문장에서 다시 본다. 막혔으면 켜지 않고 undefined 다
+        const saved = await transaction(async (client) =>
+        {
+            if (tokenHash !== null)
+            {
+                await lockPolicy(client, tenantId);
+            }
+
+            const { rows: [row] } = await client.query<ShareRow>(
+                `update os.widget_share set public_token_hash = $3, public_since = case when $3::text is null then null else $4::timestamptz end
+                 where tenant_id = $1 and id = $2
+                   and ($3::text is null or not exists (select 1 from os.widget_share other where other.public_token_hash = $3 and other.id <> $2))
+                   and ($3::text is null or not exists (select 1 from os.widget_share_policy policy where policy.tenant_id = $1 and not policy.public_links))
+                 returning *`,
+                [tenantId, shareId, tokenHash, now],
+            );
+
+            return row;
+        }).catch((error: unknown) =>
         {
             if (hashTaken(error))
             {
@@ -145,4 +176,29 @@ export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
 
         return found === undefined || share === undefined ? undefined : { tenantId: found.tenant_id, share };
     },
+    getSharePolicy: async (tenantId) =>
+    {
+        const [found] = await rows<PolicyRow>("select public_links, updated_by, updated_at from os.widget_share_policy where tenant_id = $1", [tenantId]);
+
+        return found === undefined ? { publicLinks: true } : toPolicy(found);
+    },
+    setSharePolicy: async (tenantId, { publicLinks, updatedBy, now }) =>
+        transaction(async (client) =>
+        {
+            await lockPolicy(client, tenantId);
+
+            const { rows: [saved] } = await client.query<PolicyRow>(
+                `insert into os.widget_share_policy (tenant_id, public_links, updated_by, updated_at) values ($1, $2, $3, $4)
+                 on conflict (tenant_id) do update set public_links = excluded.public_links, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+                 returning public_links, updated_by, updated_at`,
+                [tenantId, publicLinks, updatedBy, now],
+            );
+
+            if (!publicLinks)
+            {
+                await client.query("update os.widget_share set public_token_hash = null, public_since = null where tenant_id = $1 and public_token_hash is not null", [tenantId]);
+            }
+
+            return saved === undefined ? { publicLinks } : toPolicy(saved);
+        }),
 });

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, idle, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -31,7 +31,7 @@ const MANIFEST = {
 
 type Marked = Window & { e2eMark?: string };
 
-const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
+const widgets = (page: Page): Locator => appWidgets(page);
 
 /** 화면의 문서. 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다 */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();

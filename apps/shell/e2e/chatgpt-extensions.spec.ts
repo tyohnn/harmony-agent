@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { composer, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, composer, idle, sendWithApp } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -21,7 +21,7 @@ const MANIFEST = {
     permissions: ["conversation.read"],
 };
 
-const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
+const widgets = (page: Page): Locator => appWidgets(page);
 
 const viewOf = (outer: Locator): FrameLocator => outer.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
