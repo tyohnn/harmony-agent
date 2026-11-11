@@ -93,7 +93,7 @@ export function ChannelScreen(props: ChannelScreenProps)
     {
         return view.feed.status === 404
             ? onMissing
-            : <EmptyState className="h-full" title="채널을 불러오지 못했어요" description={view.feed.error} action={<Button onClick={refresh}>다시 불러오기</Button>} />;
+            : <EmptyState className="h-full" title="채널을 불러오지 못했어요" action={<Button onClick={refresh}>다시 불러오기</Button>} />;
     }
 
     return <ChannelContent {...props} feed={view.feed.value} />;
