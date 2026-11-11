@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
 import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
+import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
  * Console 의 상세 화면 틀. 제목 위 한 줄의 이동 경로(「에이전트 / 이름」), 아이콘과 큰 제목, 한 줄 설명, 번호(고정폭) · 마지막 업데이트 ·
@@ -40,6 +41,7 @@ export function DetailFrame({ crumbs, icon, title, description, id, updated, act
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-8">
                     <nav aria-label="이동 경로" className="mb-3 flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
+                        <MobileSidebarTrigger />
                         {crumbs.map((crumb, index) => (
                             <Fragment key={`${crumb.label}-${index}`}>
                                 {index === 0 ? null : <span className="text-muted-foreground">/</span>}

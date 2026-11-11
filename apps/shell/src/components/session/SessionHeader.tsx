@@ -29,6 +29,7 @@ import {
 } from "@os-playground/ui/components/dropdown-menu";
 import { Input } from "@os-playground/ui/components/input";
 import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, MoreHorizontal, Share } from "@os-playground/ui/icons";
+import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
  * 세션의 머리. 왼쪽에 제목과 메뉴, 오른쪽에 곁칸 단추 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
@@ -112,6 +113,7 @@ export function SessionHeader(props: SessionHeaderProps)
 
     return (
         <div data-slot="session-header" className="flex h-12 min-w-0 shrink-0 items-center gap-1 px-3">
+            <MobileSidebarTrigger />
             <DropdownMenu open={menu} onOpenChange={setMenu}>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="min-w-0 shrink gap-1 font-medium" aria-label="세션 메뉴" />}>
                     <span className="truncate">{props.pending === true ? <PendingText length={8} /> : props.title}</span>

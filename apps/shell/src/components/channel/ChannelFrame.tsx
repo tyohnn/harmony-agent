@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@os-playground/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { ChevronDown, Hash, Lock, Star } from "@os-playground/ui/icons";
+import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
  * 채널 화면의 틀. Slack 의 채널을 따른다(화면 사진): 머리 줄(☆ · 🔒/# 채널 이름 · 팀 코디네이터 · 구성원 수 · ⋮)과 그 아래 탭
@@ -51,6 +52,7 @@ export function ChannelFrame({ closed, name, onTitle, pin, lead, members, menu, 
     return (
         <Tabs value={value} onValueChange={(next) => onValueChange(String(next))} className="flex h-full min-h-0 flex-col gap-0">
             <div data-slot="channel-header" className="flex h-12 shrink-0 items-center gap-1 px-3">
+                <MobileSidebarTrigger />
                 {pin !== undefined
                     ? (
                         <Button
