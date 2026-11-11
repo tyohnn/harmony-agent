@@ -177,6 +177,11 @@ export interface ThreadSession
 {
     readonly sessionId: string;
     readonly instanceId?: string;
+    /**
+     * 코디네이터가 `thread.open` 을 맡을 이 없이 불러 연 자기 스레드의 세션이면 `true` 다(2026-11-11). 뿌리 메시지를 쓴 배포와 세션의 배포가
+     * 같은 스레드 세션이 그렇다. 그 스레드에서 코디네이터에게 가는 말은 채널 세션이 아니라 이 세션이 받는다
+     */
+    readonly own?: boolean;
 }
 
 export type Reply<T extends Callable> =
@@ -216,6 +221,7 @@ export type ThreadAnswer<T extends Callable> = Reply<T> | { readonly kind: "coor
  *
  * - 코디네이터를 부르면 코디네이터의 채널 세션이다. 그 스레드에 코디네이터의 옛 스레드 세션이 있어도 그렇다.
  * - 아무도 부르지 않았는데 그 스레드에서 마지막으로 부른 이가 코디네이터면 코디네이터의 채널 세션이다.
+ * - 다만 그 스레드가 코디네이터의 자기 스레드(`own`, 2026-11-11)면 위 둘은 채널 세션이 아니라 그 스레드 세션을 잇는다.
  * - 그 밖은 `replyOf` 그대로다.
  *
  * ⚠ `sessions` 에는 코디네이터가 그 스레드의 말을 처음 받은 자리에 코디네이터의 줄(채널 세션)을 함께 넣는다. 연 차례가 「마지막으로 부른 이」를 정한다.
@@ -228,11 +234,48 @@ export const threadReplyOf = <T extends Callable>(text: string, roster: Readonly
     }
 
     const mentioned = mentionOf(text, roster);
+    const own = sessions.find((session) => session.own === true && session.instanceId === coordinator.instanceId);
 
     if (mentioned?.instanceId === coordinator.instanceId)
     {
-        return { kind: "coordinator", agent: coordinator, text: withoutMention(text, coordinator.name) };
+        const rest = withoutMention(text, coordinator.name);
+
+        return own === undefined ? { kind: "coordinator", agent: coordinator, text: rest } : { kind: "continue", sessionId: own.sessionId, text: rest };
     }
 
-    return mentioned === undefined && sessions.at(-1)?.instanceId === coordinator.instanceId ? { kind: "coordinator", agent: coordinator, text: text.trim() } : replyOf(text, roster, sessions);
+    if (mentioned === undefined && sessions.at(-1)?.instanceId === coordinator.instanceId)
+    {
+        return own === undefined ? { kind: "coordinator", agent: coordinator, text: text.trim() } : { kind: "continue", sessionId: own.sessionId, text: text.trim() };
+    }
+
+    return replyOf(text, roster, sessions);
+};
+
+/** `thread.open` 을 부른 세션의 자리. DM 세션이거나 코디네이터의 채널 세션이다 */
+export type ThreadOpenSeat = "dm" | "channel";
+
+export type ThreadOpenPlan =
+    /** 부른 에이전트 자신의 스레드를 연다 */
+    | { readonly kind: "own" }
+    /** 맡을 이(그 채널의 다른 에이전트 구성원)에게 스레드를 맡긴다 */
+    | { readonly kind: "delegate" }
+    /** `dm-member`: DM 에서 맡을 이를 주었다. `woken`: 사람이 말하지 않은 차례에서 자기 스레드를 열려 했다 */
+    | { readonly kind: "refused"; readonly reason: "dm-member" | "woken" };
+
+/**
+ * `thread.open` 이 무엇을 할지(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
+ * 맡을 이를 비우면 자기 스레드이고, 채우면 맡기기다.
+ *
+ * ⚠ **DM 의 스레드는 그 에이전트 자신의 것이라 DM 에서는 맡기지 않는다.**
+ * ⚠ **자기 스레드는 사람이 말한 차례에서만 연다**(`byPerson`). 스레드 끝 알림 · 시계가 깨운 차례에서 열 수 있으면 스레드 끝 → 깨우기 → 새 스레드의
+ *    고리가 사람 없이 끝없이 돈다. 맡기기는 지금처럼 말 전하기의 사슬(`nextRelay`)이 막는다.
+ */
+export const threadOpenPlan = (input: { readonly seat: ThreadOpenSeat; readonly member: boolean; readonly byPerson: boolean }): ThreadOpenPlan =>
+{
+    if (input.member)
+    {
+        return input.seat === "dm" ? { kind: "refused", reason: "dm-member" } : { kind: "delegate" };
+    }
+
+    return input.byPerson ? { kind: "own" } : { kind: "refused", reason: "woken" };
 };

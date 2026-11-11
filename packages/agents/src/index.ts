@@ -33,8 +33,8 @@ export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plai
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
-export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadReplyOf, withoutMention } from "./channel";
-export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadSession } from "./channel";
+export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
+export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadOpenPlan, ThreadOpenSeat, ThreadSession } from "./channel";
 export { digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";

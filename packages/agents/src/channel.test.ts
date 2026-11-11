@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, threadReplyOf, withoutMention } from "./channel";
+import { channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
 import type { Team } from "./team";
 
 const team = (id: string, members: ReadonlyArray<string>, lead?: string): Team => ({
@@ -154,5 +154,45 @@ describe("스레드의 답을 받는 이와 코디네이터의 채널 세션(10c
     it("코디네이터가 없는 채널은 지금의 규칙 그대로다", () =>
     {
         expect(threadReplyOf("@카피 라이터 정리해 줘", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-channel", text: "정리해 줘" });
+    });
+
+    it("코디네이터의 자기 스레드에 사람이 답하면 그 스레드 세션이 받는다. 채널 세션으로 가지 않는다", () =>
+    {
+        // ⚠ 코디네이터가 thread.open 을 맡을 이 없이 불러 연 스레드다. 그 세션에는 `own` 이 선다
+        const own = [{ sessionId: "s-own", instanceId: "d-3", own: true }];
+
+        expect(threadReplyOf("고마워요", roster, own, writer)).toEqual({ kind: "continue", sessionId: "s-own", text: "고마워요" });
+        expect(threadReplyOf("@카피 라이터 정리해 줘", roster, own, writer)).toEqual({ kind: "continue", sessionId: "s-own", text: "정리해 줘" });
+        expect(threadReplyOf("@리서처 그림도 찾아 줘", roster, own, writer)).toEqual({ kind: "start", agent: researcher, text: "그림도 찾아 줘" });
+    });
+});
+
+describe("스레드를 여는 thread.open 의 판정(2026-11-11)", () =>
+{
+    it("DM 의 에이전트가 thread.open 을 맡을 이 없이 부르면 자기 스레드를 연다", () =>
+    {
+        expect(threadOpenPlan({ seat: "dm", member: false, byPerson: true })).toEqual({ kind: "own" });
+    });
+
+    it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 부르면 자기 스레드를 연다", () =>
+    {
+        expect(threadOpenPlan({ seat: "channel", member: false, byPerson: true })).toEqual({ kind: "own" });
+    });
+
+    it("채널에서 맡을 이를 주면 지금처럼 그 팀원에게 맡긴다. 시스템이 깨운 차례에서도 맡길 수 있다", () =>
+    {
+        expect(threadOpenPlan({ seat: "channel", member: true, byPerson: true })).toEqual({ kind: "delegate" });
+        expect(threadOpenPlan({ seat: "channel", member: true, byPerson: false })).toEqual({ kind: "delegate" });
+    });
+
+    it("DM 에서 맡을 이를 주면 거절한다 — DM 의 스레드는 그 에이전트 자신의 것이다", () =>
+    {
+        expect(threadOpenPlan({ seat: "dm", member: true, byPerson: true })).toEqual({ kind: "refused", reason: "dm-member" });
+    });
+
+    it("시스템이 깨운 차례에서는 맡을 이 없는 thread.open 을 거절한다. DM 도 채널도 같다 — 스레드 끝 → 깨우기 → 새 스레드의 고리가 사람 없이 돌지 않는다", () =>
+    {
+        expect(threadOpenPlan({ seat: "dm", member: false, byPerson: false })).toEqual({ kind: "refused", reason: "woken" });
+        expect(threadOpenPlan({ seat: "channel", member: false, byPerson: false })).toEqual({ kind: "refused", reason: "woken" });
     });
 });
