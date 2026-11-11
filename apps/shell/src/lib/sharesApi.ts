@@ -25,6 +25,18 @@ const Share = Schema.Struct({
 
 export type WidgetShareView = typeof Share.Type;
 
+const SharedRow = Schema.Struct({
+    id: Schema.String,
+    appName: Schema.String,
+    createdByName: Schema.String,
+    updatedAt: Schema.String,
+    public: Schema.Boolean,
+    canManage: Schema.Boolean,
+    sessionId: Schema.optionalKey(Schema.String),
+});
+
+export type SharedRowView = typeof SharedRow.Type;
+
 const Published = Schema.Struct({ share: Share, token: Schema.String });
 
 export type PublishedShare = typeof Published.Type;
@@ -44,6 +56,7 @@ const UNREAD = {
     open: "공유한 화면을 열지 못했어요. 새로고침해 주세요.",
     publish: "공개 링크를 켜지 못했어요. 새로고침한 뒤 다시 해 주세요.",
     unpublish: "공개 링크를 끄지 못했어요. 새로고침한 뒤 다시 해 주세요.",
+    list: "공유한 화면을 불러오지 못했어요. 새로고침해 주세요.",
 } as const;
 
 const decodeShare = (value: unknown): WidgetShareView | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Share)(value));
@@ -123,3 +136,8 @@ export const openPublicShare = async (token: string): Promise<ShareResult<{ read
 
         return share === undefined || sandbox === undefined ? undefined : { share, sandbox };
     }, UNREAD.open);
+
+/** 조직의 공유 목록(5단계). 고친 때가 늦은 것부터다 */
+export const listShares = async (): Promise<ShareResult<ReadonlyArray<SharedRowView>>> =>
+    shaped(await call(paths.sharesApi()), (value) => (isRecord(value) ? Option.getOrUndefined(Schema.decodeUnknownOption(Schema.Array(SharedRow))(value.shares)) : undefined), UNREAD.list);
+

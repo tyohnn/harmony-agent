@@ -45,6 +45,22 @@ const published = async (slug: string): Promise<{ readonly store: ReturnType<typ
 
 describe("스토어 앱의 파일", () =>
 {
+    it("판에 공개 글 파일이 있으면 그것을, 옛 판처럼 없으면 스킬 파일을 내용으로 낸다", async () =>
+    {
+        const slug = `app-${id().slice(0, 8)}`;
+        const { store, add } = await published(slug);
+        const bundle = await store.bundleByAppId(slug);
+        const first = await add("1.0.0", { "skills/a/SKILL.md": "스킬" });
+
+        await store.saveListing({ id: id(), bundleId: bundle?.id ?? "", slug, publisherId: bundle?.publisherId ?? "", versionId: first, now: "2026-11-10T00:00:00.000Z" });
+        expect((await listingFiles(slug, { store }))?.files.map((file) => file.path)).toEqual(["skills/a/SKILL.md"]);
+
+        const second = await store.addVersion({ id: id(), bundleId: bundle?.id ?? "", hash: id(), read: read(slug, "1.1.0"), skillFiles: { "skills/a/SKILL.md": "스킬" }, contentFiles: { "README.md": "# 안내", "skills/a/SKILL.md": "스킬" }, now: "2026-11-10T00:00:00.000Z" });
+
+        await store.saveListing({ id: id(), bundleId: bundle?.id ?? "", slug, publisherId: bundle?.publisherId ?? "", versionId: second?.version.id ?? "", now: "2026-11-10T00:00:00.000Z" });
+        expect((await listingFiles(slug, { store }))?.files.map((file) => file.path)).toEqual(["README.md", "skills/a/SKILL.md"]);
+    });
+
     it("게시된 앱은 지금 판의 스킬 파일을 경로 차례로 내고, 새 판을 올려도 게시하기 전에는 옛 판의 파일을 내며, 없는 앱은 없다", async () =>
     {
         const slug = `app-${id().slice(0, 8)}`;
