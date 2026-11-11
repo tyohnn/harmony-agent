@@ -64,7 +64,7 @@ export function DeploymentConfigTab({ detail, onChange }: { readonly detail: Dep
                         {agent.archived ? <Badge variant="secondary">보관됨</Badge> : null}
                     </span>
                 </Value>
-                <Value label="환경">{environment === undefined ? "—" : <Link href={paths.environment(environment.id)} className="text-primary hover:underline">{environment.name}</Link>}</Value>
+                <Value label="환경">{environment === undefined ? "—" : environment.name}</Value>
                 <Value label="초기 메시지">
                     {deployment.initialMessage === undefined
                         ? "없어요. 세션에서 말을 직접 적어요."

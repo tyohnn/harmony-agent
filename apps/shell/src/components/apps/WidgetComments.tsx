@@ -28,6 +28,11 @@ export function CommentsToggle({ host, toolUseId }: { readonly host: WidgetHost;
 {
     const comments = host.comments;
 
+    const watch = comments?.watch;
+
+    // 이 화면이 서 있는 동안 무대가 댓글을 다시 읽게 알린다
+    useEffect(() => watch?.(toolUseId), [watch, toolUseId]);
+
     if (comments === undefined)
     {
         return null;
@@ -69,6 +74,11 @@ export function CommentLayer({ host, toolUseId }: { readonly host: WidgetHost; r
 
         return () => observer.disconnect();
     }, []);
+
+    const watch = comments?.watch;
+
+    // 이 화면이 서 있는 동안 무대가 댓글을 다시 읽게 알린다
+    useEffect(() => watch?.(toolUseId), [watch, toolUseId]);
 
     if (comments === undefined)
     {

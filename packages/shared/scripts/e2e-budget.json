@@ -71,7 +71,7 @@
         "tests": 4
     },
     "apps/shell/e2e/environments.spec.ts": {
-        "tests": 4
+        "tests": 3
     },
     "apps/shell/e2e/github.spec.ts": {
         "tests": 1,

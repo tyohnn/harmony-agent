@@ -20,7 +20,6 @@ import {
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { MoreHorizontal, Sparkles } from "@os-playground/ui/icons";
 
@@ -49,16 +48,13 @@ function Frame({ name, subtitle, actions, children, pending = false }: { readonl
 {
     return (
         <div className="flex h-full min-h-0 flex-col" aria-busy={pending || undefined}>
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <nav aria-label="이동 경로" className="flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
-                    <Link href={paths.skills()} className="shrink-0 text-muted-foreground hover:text-foreground">스킬</Link>
-                    <span className="text-muted-foreground">/</span>
-                    <span className="truncate">{name}</span>
-                </nav>
-            </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-4 pb-8">
+                <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-8 pb-8">
+                    <nav aria-label="이동 경로" className="mb-3 flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
+                        <Link href={paths.skills()} className="shrink-0 text-muted-foreground hover:text-foreground">스킬</Link>
+                        <span className="text-muted-foreground">/</span>
+                        <span className="truncate">{name}</span>
+                    </nav>
                     <div className="flex items-start gap-3">
                         <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Sparkles className="size-5" /></span>
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">

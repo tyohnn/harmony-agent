@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, use, useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,11 +10,10 @@ import { Stepper } from "@os-playground/blocks/stepper";
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ConfigField } from "@/components/config/ConfigSection";
-import { FormScreenPending } from "@/components/screen/ScreenFrame";
+import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { fieldIssue, firstBlockedStep, issuesForStep, issueView, WIZARD_STEPS, type WizardStep } from "@/lib/templates";
 import { inject, injectContext, planInjection, templateDetail, type InjectContext, type InjectDraft, type PlanView, type TemplateDetail } from "@/lib/templatesApi";
@@ -189,20 +188,9 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <nav aria-label="이동 경로" className="flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
-                    {[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }, { label: detail.template.content.name, href: paths.template(id) }].map((crumb) => (
-                        <Fragment key={crumb.href}>
-                            <Link href={crumb.href} className="shrink-0 text-muted-foreground hover:text-foreground">{crumb.label}</Link>
-                            <span className="text-muted-foreground">/</span>
-                        </Fragment>
-                    ))}
-                    <span>넣기</span>
-                </nav>
-            </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-6">
+                <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8">
+                    <FormCrumbs crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }, { label: detail.template.content.name, href: paths.template(id) }, "넣기"]} />
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">템플릿 넣기</h1>
                     <Stepper
                         steps={WIZARD_STEPS.map((item) => ({ id: item.key, label: item.label }))}

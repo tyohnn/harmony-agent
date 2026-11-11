@@ -232,9 +232,18 @@ test.describe("앱 화면 7b", () =>
         await expect(page.getByRole("region", { name: "세션 정보" })).toBeVisible();
     });
 
-    test("댓글을 켜고 카드를 눌러 남기면 그 자리에 핀이 서고 「댓글」 목록에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결한 댓글 보기」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치는 브라우저에서만 보인다", async ({ page }) =>
+    test("댓글을 켜고 카드를 눌러 남기면 그 자리에 핀이 서고(같은 세션을 연 다른 탭에도 새로고침 없이 선다) 「댓글」 목록에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결한 댓글 보기」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치, 탭 사이의 갱신은 브라우저에서만 보인다", async ({ page }) =>
     {
         await open(page);
+
+        // 같은 세션을 연 두 번째 탭(6단계): 새로고침하지 않아도 남긴 댓글의 핀이 선다
+        const second = await page.context().newPage();
+
+        await second.goto(page.url());
+        await expect(viewOf(widgets(second).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
+        // ⚠ 핀은 댓글 모드를 켠 동안만 화면에 보낸다(2a). 두 번째 탭도 대화 안 도구 줄에서 켜 둔다
+        await widgets(second).nth(1).getByRole("toolbar").getByRole("button", { name: "댓글", exact: true }).click();
+        await page.bringToFront();
         await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
@@ -276,6 +285,10 @@ test.describe("앱 화면 7b", () =>
         const pin = view.locator("[data-os-pin]");
 
         await expect(pin).toHaveCount(1);
+        await second.bringToFront();
+        await expect(viewOf(widgets(second).nth(1)).locator("[data-os-pin]")).toHaveCount(1);
+        await second.close();
+        await page.bringToFront();
         await thread.getByRole("textbox", { name: "답글", exact: true }).fill("「우유 두 통」은 어때요?");
         await thread.getByRole("button", { name: "답글 남기기" }).click();
         await expect(thread).toContainText("「우유 두 통」은 어때요?");

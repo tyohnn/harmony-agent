@@ -5,6 +5,8 @@
   문서의 Environments · Sessions · Create Environment, Vercel Sandbox 문서
 - 자리: `packages/agents/src/environment.ts` · `computer.ts` · `packages/kernel/src/environments.ts` · `computers.ts` ·
   `supabase/migrations/20261105900000_environments.sql` · `apps/shell/src/app/(app)/agents/environments`
+- 바뀜: 2026-11-11 에 환경의 화면(목록 · 만들기 · 상세 · 프리셋 복사)을 걷고 고르개와 대화 상자로 옮겼다
+  (`2026-11-11-에이전트-화면은-탐색-하나이고-배포는-쓰는-자리에서-만든다.md`). 모양과 배포가 가리키는 규칙은 그대로다.
 
 ## 무엇을 정했나
 

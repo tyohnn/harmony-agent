@@ -9,7 +9,7 @@ import { paths } from "./paths";
  *
  * ⚠ 실패하면 창구의 해요체 글을 그대로 돌려준다. 볼 수 없는 세션은 「댓글을 찾을 수 없어요.」다.
  */
-export type CommentResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
+export type CommentResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string; readonly status?: number };
 
 const Comment = Schema.Struct({
     id: Schema.String,
@@ -55,7 +55,7 @@ const call = async (url: string, init?: RequestInit): Promise<CommentResult<unkn
         const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
         const error = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string" ? body.error : FAILED;
 
-        return response.ok ? { ok: true, value: body } : { ok: false, error };
+        return response.ok ? { ok: true, value: body } : { ok: false, error, status: response.status };
     }
     catch
     {
