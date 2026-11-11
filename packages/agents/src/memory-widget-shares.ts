@@ -6,6 +6,14 @@ import { WIDGET_SHARE_LIST_MAX, type WidgetShare, type WidgetShareStore } from "
  *
  * ⚠ 그 조직의 세션이 아니면 두지 않는다. 세션을 지워도 공유는 지우지 않는다(복사본이다).
  */
+/** 메모리 장부의 조직 공유 설정 */
+export interface StoredSharePolicy
+{
+    readonly publicLinks: boolean;
+    readonly updatedBy: string;
+    readonly updatedAt: string;
+}
+
 export interface StoredWidgetShare
 {
     readonly tenantId: string;
@@ -97,6 +105,35 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
             save();
 
             return copy(share);
+        },
+        getSharePolicy: async (tenantId) =>
+        {
+            const stored = state.widgetSharePolicies?.[tenantId];
+
+            return stored === undefined ? { publicLinks: true } : { ...stored };
+        },
+        setSharePolicy: async (tenantId, input) =>
+        {
+            const stored: StoredSharePolicy = { publicLinks: input.publicLinks, updatedBy: input.updatedBy, updatedAt: input.now };
+
+            state.widgetSharePolicies = { ...(state.widgetSharePolicies ?? {}), [tenantId]: stored };
+
+            if (!input.publicLinks)
+            {
+                for (const [id, each] of Object.entries(state.widgetShares))
+                {
+                    if (each.tenantId === tenantId && each.publicHash !== undefined)
+                    {
+                        const { id: shareId, sessionId, toolUseId, createdBy, createdAt, updatedAt, snapshot } = each.share;
+
+                        state.widgetShares[id] = { tenantId, share: { id: shareId, sessionId, toolUseId, createdBy, createdAt, updatedAt, snapshot } };
+                    }
+                }
+            }
+
+            save();
+
+            return { ...stored };
         },
         findWidgetShareByPublicHash: async (tokenHash) =>
         {

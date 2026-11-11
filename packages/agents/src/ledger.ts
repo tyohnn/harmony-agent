@@ -31,7 +31,7 @@ import type { StoredSkillAdd } from "./memory-skill-listings";
 import type { StoredSkillCall } from "./memory-skill-usage";
 import type { SkillListing } from "./store-skill-listings";
 import type { StoredWidgetThread } from "./memory-widget-comments";
-import type { StoredWidgetShare } from "./memory-widget-shares";
+import type { StoredSharePolicy, StoredWidgetShare } from "./memory-widget-shares";
 
 /**
  * 메모리 장부의 상태. 계약 테스트의 기준이자 커널 테스트의 장부다.
@@ -125,6 +125,8 @@ export interface LedgerState
     skillListingAdds: Array<StoredSkillAdd>;
     /** 번호마다 앱 화면의 공유와 그 조직(2026-11-10) */
     widgetShares: Record<string, StoredWidgetShare>;
+    /** 조직마다의 공유 설정(7단계). 정한 적이 없으면 없다 */
+    widgetSharePolicies?: Record<string, StoredSharePolicy>;
     /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
     toolPermissions: Record<string, ToolPermission>;
     /** 번호마다 사람의 브라우저를 잇는 열쇠(2026-11-09). 사람의 것이라 테넌트가 없다 */
@@ -236,6 +238,7 @@ export const emptyLedger = (): LedgerState => ({
     skillListings: {},
     skillListingAdds: [],
     widgetShares: {},
+    widgetSharePolicies: {},
     toolPermissions: {},
     browserLinks: {},
     browserCommands: {},
