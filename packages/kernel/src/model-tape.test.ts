@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { decodeTape, mergeDeltas, scenarioHash, type Scenario, type TapeCall } from "@os-playground/session";
 
 import type { FetchLike } from "./egress";
-import { bindTape, scenarioOptions, tapedSend, tapeForPrompt } from "./model-tape";
+import { bindTape, noteTapeSession, scenarioOptions, tapedSend, tapeForPrompt } from "./model-tape";
 
 /**
  * 모델 테이프(2026-11-09). 대리 창구의 모델 길에 끼운 `send` 를 가짜 위 서버로 잰다. 클로드 코드를 띄우지 않고, 클로드 코드가 보내는 요청의 모양만 흉내 낸다.
@@ -167,6 +167,42 @@ describe("모델 테이프", () =>
         const answered = await tapedSend(never, "v1/messages", "s-labels", {})("https://api.anthropic.com/v1/messages", post(listed(nowId)));
 
         expect(await answered.text()).toBe(`{"space":"team:${nowId}"}`);
+    });
+
+    it("뜨는 동안 차례를 연 세션의 첫 말을 처음 한 번만 견줄 열쇠(절대 경로 · 장부 번호를 걷은 글)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
+    {
+        const file = join(root, "session-lines.jsonl");
+        const env = { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` };
+        const upstream: FetchLike = () => Promise.resolve(new Response("{}", { headers: { "content-type": "application/json" } }));
+
+        noteTapeSession("n-one", "카피를 써 줘", env);
+        await tapedSend(upstream, "v1/messages", "n-one", env)("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "카피를 써 줘")));
+        noteTapeSession("n-one", "카피를 써 줘", env);
+        noteTapeSession("n-two", "카피가 전합니다. /home/kim/seats/d1/drive 에서 근거를 받아 주세요.", env);
+        await tapedSend(upstream, "v1/messages", "n-two", env)("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "카피가 전합니다")));
+
+        const lines = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { kind: string; session?: number; prompt?: string });
+
+        expect(lines.filter((line) => line.kind === "session")).toEqual([{ kind: "session", session: 0, prompt: "카피를 써 줘" }, { kind: "session", session: 1, prompt: "카피가 전합니다. {{path}} 에서 근거를 받아 주세요." }]);
+        expect(lines.filter((line) => line.kind === "call").map((line) => line.session)).toEqual([undefined, 1]);
+    });
+
+    it("에이전트가 연 세션(전한 말 · 위임)도 테이프에 적힌 첫 말로 그 테이프를 고르고 그 세션의 줄에 묶인다", async () =>
+    {
+        writeScenario("relay", "카피를 써 줘", [
+            call("v1/messages", "# Environment", "카피의 답"),
+            { ...call("v1/messages", "# Environment", "팀장의 답"), session: 1 },
+        ]);
+        appendFileSync(join(root, "recordings", "relay", "tape.jsonl"), `${JSON.stringify({ kind: "session", session: 1, prompt: "카피가 전합니다. 근거를 받아 주세요." })}\n`);
+
+        const relayed = "  카피가 전합니다. 근거를 받아 주세요.\n";
+
+        expect(tapeForPrompt(relayed, root)).toBe("relay");
+        bindTape("s-relayed", "relay", root, relayed);
+
+        const answered = await tapedSend(never, "v1/messages", "s-relayed", {})("https://api.anthropic.com/v1/messages", post(request(NOW_SEAT, "# Environment")));
+
+        expect(await answered.text()).toBe("팀장의 답");
     });
 
     it("나란히 도는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>

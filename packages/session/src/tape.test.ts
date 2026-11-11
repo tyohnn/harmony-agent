@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeScenario, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, sessionOpeners, TAPE_PLACE, type TapeCall } from "./tape";
+import { decodeScenario, scenarioHash, sessionOpeners } from "./scenario";
+import { decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, promptKey, requestKeys, requestShape, restore, sessionOfPrompt, TAPE_PLACE, type TapeCall } from "./tape";
 import { idLabels, labelIds, unlabelIds } from "./tape-labels";
 
 /**
@@ -162,6 +163,30 @@ describe("테이프의 장부 번호", () =>
     });
 });
 
+describe("테이프의 세션", () =>
+{
+    const head = JSON.stringify({ kind: "tape", version: 1, scenario: "relay", scenarioHash: "0", model: "claude-haiku-5-5", recordedAt: "t", costUsd: 0 });
+    const call = JSON.stringify({ kind: "call", route: "v1/messages", model: "claude-haiku-5-5", lastUser: "", shape: "", status: 200, contentType: "application/json", body: "{}" });
+
+    it("테이프는 세션마다 그 세션의 첫 말을 한 줄로 적는다(kind: session). 옛 테이프는 그 줄 없이도 읽는다", () =>
+    {
+        const opened = JSON.stringify({ kind: "session", session: 1, prompt: "카피가 전합니다. 리서처에게 근거를 받아 주세요." });
+
+        expect(decodeTape([head, call, opened].join("\n"))?.sessions).toEqual([{ kind: "session", session: 1, prompt: "카피가 전합니다. 리서처에게 근거를 받아 주세요." }]);
+        expect(decodeTape([head, call].join("\n"))?.sessions).toEqual([]);
+    });
+
+    it("세션의 첫 말이 시나리오에 없어도 테이프에 적힌 세션의 첫 말과 같으면 그 세션의 줄로 짝짓는다. 장부 번호 · 절대 경로 · 앞뒤 빈칸은 견주지 않는다", () =>
+    {
+        const sessions = [{ kind: "session" as const, session: 2, prompt: "스레드 970c6282-2de5-401a-a850-a3beffc1d4b4 에서 근거를 찾아 주세요." }];
+
+        expect(sessionOfPrompt(sessions, "  스레드 252d8464-08a4-46da-8a5c-dc22d032dc7e 에서 근거를 찾아 주세요.\n")).toBe(2);
+        expect(sessionOfPrompt(sessions, "다른 말")).toBeUndefined();
+        expect(promptKey("a 970c6282-2de5-401a-a850-a3beffc1d4b4 ")).toBe("a {{id}}");
+        expect(promptKey("/home/kim/.sessions/seats/d1/work/README.md 를 봐 줘")).toBe("{{path}} 를 봐 줘");
+    });
+});
+
 describe("테이프의 짝짓기", () =>
 {
     it("같은 길 · 같은 모델의 줄 가운데 마지막 말이 가장 길게 같은 줄을 고르고, 같으면 앞선 줄이다. 제목 짓기와 본 차례가 나란히 와서 차례가 바뀐다", () =>
@@ -221,6 +246,14 @@ describe("시나리오", () =>
     {
         expect(decodeScenario(JSON.stringify(channel))).toMatchObject({ setup: { kind: "team-channel", team: "마케팅", lead: "팀장", members: ["카피"] } });
         expect(decodeScenario(JSON.stringify({ ...channel, org: undefined }))).toBeUndefined();
+    });
+
+    it("팀 채널 시나리오는 프로젝트를 둘 수 있고, 그러면 말은 그 팀으로 연 프로젝트 채널에 남긴다", () =>
+    {
+        const project = { ...channel, setup: { ...channel.setup, project: "가을 캠페인" } };
+
+        expect(decodeScenario(JSON.stringify(project))).toMatchObject({ setup: { kind: "team-channel", project: "가을 캠페인" } });
+        expect(decodeScenario(JSON.stringify({ ...project, setup: { ...project.setup, project: "" } }))).toBeUndefined();
     });
 
     it("팀 채널 시나리오에서 세션을 여는 말은 코디네이터의 채널 세션이 받는 첫 말과, 팀원을 부른 말에서 멘션을 뗀 글이다", () =>

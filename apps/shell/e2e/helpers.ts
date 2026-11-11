@@ -109,6 +109,30 @@ export const sendWithApp = async (page: Page, text: string, appId: string): Prom
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 };
 
+/**
+ * 테이프로 도는 팀 채널의 배포 정의. 녹취 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
+ */
+export const CHANNEL_AGENT = {
+    model: { id: "claude-haiku-5-5" },
+    tools: [{
+        type: "agent_toolset_20260401",
+        default_config: { enabled: true, permission_policy: { type: "auto" } },
+        configs: [{ name: "bash", enabled: false }, { name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
+    }],
+    mcp_servers: [],
+    skills: [],
+    hooks: [],
+};
+
+/** 테이프로 도는 팀 채널의 배포 하나. 이름은 시나리오의 이름 그대로다 */
+export const deployChannelAgent = async (request: APIRequestContext, name: string): Promise<string> =>
+{
+    const agent = await (await request.post("/api/agents", { data: { name, ...CHANNEL_AGENT } })).json() as { id: string };
+    const instance = await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name } })).json() as { id: string };
+
+    return instance.id;
+};
+
 export const say = async (page: Page, text: string): Promise<void> =>
 {
     await composer(page).fill(text);
