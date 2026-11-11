@@ -186,7 +186,10 @@ export const paths = {
     filesApi: (id: string): string => `/api/sessions/${enc(id)}/files`,
     fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
-    mentionsApi: (): string => "/api/mentions",
+    /** 입력칸의 `@` 후보. 배포를 주면 그 배포와의 DM 에서 끄지 않은 앱만 싣는다(주지 않으면 하모니) */
+    mentionsApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/mentions" : `/api/mentions?instance=${enc(instanceId)}`),
+    /** 입력칸 「+」 메뉴의 커넥터 · 스킬(`GET`, 배포를 주지 않으면 하모니와의 DM)과 켜고 끄기(`PUT`) */
+    togglesApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/me/toggles" : `/api/me/toggles?instance=${enc(instanceId)}`),
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     /** 이 인스턴스로 새 세션을 여는 주소 */
@@ -227,9 +230,6 @@ export const paths = {
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
-    /** 붙이기: 자리(`team:<번호>` · `project:<번호>` · `agent:<번호>`)에 붙은 것. 붙이고 뗄 때는 붙인 것(`app:<번호>` · `skill:<번호>`)을 함께 준다 */
-    attachmentsApi: (target?: string, item?: string): string =>
-        target === undefined ? "/api/attachments" : `/api/attachments?target=${enc(target)}${item === undefined ? "" : `&item=${enc(item)}`}`,
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
     skillApi: (id: string): string => `/api/skills/${enc(id)}`,
     skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,
@@ -324,6 +324,8 @@ export const paths = {
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     channelPurposeApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
+    /** 채널의 켜기 설정(`GET`)과 켜고 끄기(`PUT { kind, id, on }`) */
+    channelTogglesApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/toggles`,
     channelPlanApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,

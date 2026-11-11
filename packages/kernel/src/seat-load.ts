@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { channelOfKey, currentVersionOf, loadedApps, loadedSkills, validSkillName, validSkillPath, type ChannelScope, type SkillVersion } from "@os-playground/agents";
+import { channelOfKey, currentVersionOf, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
 import type { AppManifest } from "@os-playground/apps";
 
-import { loadedForSeat } from "./attach";
 import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
@@ -12,11 +11,13 @@ import { ensurePlugin } from "./plugin-folder";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
 /**
- * 세션 차례가 싣는 것은 붙이기가 정한다(2026-11-06, `docs/decisions/2026-11-06-앱과-독립-스킬은-팀-프로젝트-에이전트에-붙인다.md`).
+ * 세션 차례가 싣는 앱과 독립 스킬(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  *
- * ⚠ **배포가 있는 세션만 붙은 것의 합을 싣는다.** 어디에도 붙이지 않은 앱은 싣지 않는다. 배포 없이 여는 일반 세션은 붙을 자리가 없어 지금처럼
- *    설치한 앱을 모두 싣고, 독립 스킬은 싣지 않는다(사람의 결정, 2026-11-06).
- * ⚠ 세션이 선 채널은 세션의 기록에서 찾는다(`channelOfSeat`). 모델이 넘긴 값으로 정하지 않는다.
+ * ⚠ **배포의 세션은 조직이 설치한 앱과 보관하지 않은 독립 스킬을 모두 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다.** 붙이기는 걷었다.
+ *    자리는 DM · DM 스레드면 (배포, DM 을 연 사람), 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(일정 · 웹훅 · 지금 실행)은
+ *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
+ * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. 장부가 실패하면 끈 것이 없는 것으로 보고 차례를 돌린다.
+ * ⚠ 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
  * ⚠ 독립 스킬은 폴더째(2026-11-07) SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 부르므로 세션이 보는 이름은 `org:<이름>` 이다.
  */
 export interface SeatLoad
@@ -26,28 +27,22 @@ export interface SeatLoad
         readonly plugins: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
         readonly names: ReadonlyArray<string>;
     };
+    /** 스킬 플러그인을 지을 앱. 실리는 앱과 정의가 스킬을 적은 앱(꺼도)이다 */
+    readonly skillApps: ReadonlyArray<AppManifest>;
+    /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
+    readonly off: TurnedOff | undefined;
 }
 
-/** 이 세션이 싣는 앱과 독립 스킬. 배포 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
-export const seatLoad = async (sessionId: string, instanceId: string | undefined, installed: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<SeatLoad> =>
+/** 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
+export interface DefinitionSkill
 {
-    if (instanceId === undefined)
-    {
-        return { apps: installed, skills: { plugins: [], names: [] } };
-    }
+    readonly type: string;
+    readonly skill_id: string;
+}
 
-    // ⚠ 채널을 찾지 못하면 채널이 아닌 배포 자리만 본다. 프로젝트 · 팀에 붙은 것이 더 실리는 쪽이 아니라 덜 실리는 쪽으로 어긋난다
-    const channel = await channelOfSeat(sessionId, config).catch((error: unknown) =>
-    {
-        console.error(`[kernel] 세션이 선 채널을 찾지 못해 배포 자리만 봐요(${sessionId})`, error);
-
-        return undefined;
-    });
-    const loaded = await loadedForSeat({ instanceId, ...(channel === undefined ? {} : { channel }) }, config);
-    const appIds = new Set(loadedApps(loaded));
-
-    return { apps: installed.filter((app) => appIds.has(app.id)), skills: await orgSkillPlugin(loadedSkills(loaded), config) };
-};
+/** DM 이나 DM 스레드면 그 DM 을 연 사람. 아니면 `undefined` 다 */
+const dmOpenerOf = (record: { readonly header: { readonly dm?: boolean; readonly dmThread?: unknown }; readonly openedBy?: string } | undefined): string | undefined =>
+    record !== undefined && (record.header.dm === true || record.header.dmThread !== undefined) ? record.openedBy : undefined;
 
 /** 세션이 선 채널. 채널 스레드의 세션은 그 뿌리 메시지의 채널이고, 코디네이터의 채널 세션은 머리에 적은 채널이다. 그 밖은 없다 */
 const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<ChannelScope | undefined> =>
@@ -63,6 +58,65 @@ const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<C
     const mark = record === undefined ? undefined : channelMarkOf(record);
 
     return mark === undefined ? undefined : channelOfKey(mark.key);
+};
+
+/** 그 세션의 켜기 자리. DM · DM 스레드 → (배포, 연 사람), 채널의 세션 → 그 채널, 그 밖은 `undefined` 다 */
+export const seatOfSession = async (sessionId: string, config: KernelConfig): Promise<ToggleSeat | undefined> =>
+{
+    const record = await config.store.getSession(config.tenantId, sessionId);
+    const opener = dmOpenerOf(record);
+
+    if (opener !== undefined && record?.instanceId !== undefined)
+    {
+        return { kind: "dm", instanceId: record.instanceId, userId: opener };
+    }
+
+    return channelOfSeat(sessionId, config).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 세션이 선 채널을 찾지 못해 끈 목록 없이 실어요(${sessionId})`, error);
+
+        return undefined;
+    });
+};
+
+/** 그 자리에서 끈 것. 읽지 못하면 끈 것이 없다 */
+export const turnedOffAt = async (seat: ToggleSeat, config: KernelConfig): Promise<TurnedOff> =>
+    turnedOffOf(await config.store.listTurnedOff(config.tenantId, toggleSeatKey(seat)).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 끈 커넥터 · 스킬을 읽지 못했어요(${toggleSeatKey(seat)})`, error);
+
+        return [];
+    }));
+
+/** 정의의 스킬이 가리키는 앱 번호 */
+const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySet<string> =>
+    new Set(skills.flatMap((skill) => (skill.type === "custom" && skill.skill_id.includes(":") ? [skill.skill_id.split(":")[0] ?? ""] : [])));
+
+/** 이 세션이 싣는 앱과 독립 스킬. 배포 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
+export const seatLoad = async (
+    sessionId: string,
+    instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill> } | undefined,
+    installed: ReadonlyArray<AppManifest>,
+    config: KernelConfig,
+): Promise<SeatLoad> =>
+{
+    if (instance === undefined)
+    {
+        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined };
+    }
+
+    const seat = await seatOfSession(sessionId, config);
+    const off = seat === undefined ? undefined : await turnedOffAt(seat, config);
+    const isOff = (kind: "apps" | "skills", id: string): boolean => off?.[kind].has(id) === true;
+    const named = definitionSkillApps(instance.definitionSkills);
+    const skills = (await config.store.listSkills(config.tenantId)).filter((skill) => !isOff("skills", `org:${skill.name}`)).map((skill) => skill.id);
+
+    return {
+        apps: installed.filter((app) => !isOff("apps", app.id)),
+        skills: await orgSkillPlugin(skills, config),
+        skillApps: installed.filter((app) => !isOff("apps", app.id) || named.has(app.id)),
+        off,
+    };
 };
 
 /** 판의 파일을 모두 읽는다. 경로가 서지 않거나 바이트를 찾지 못한 파일이 하나라도 있으면 `undefined` 다 */
@@ -87,7 +141,7 @@ const readAll = async (version: SkillVersion, config: KernelConfig): Promise<Rea
 };
 
 /** 승인한 지금 판의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 판들이면 같은 폴더이고, 싣기 전마다 승인한 글과 견준다 */
-const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
+export const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
 {
     const picked: Array<{ readonly name: string; readonly version: SkillVersion; readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> }> = [];
 

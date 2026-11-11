@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/component
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { addSkillVersion, decideSkillVersion, type SkillDetail, type SkillSource, type SkillVersionRow } from "@/lib/attachApi";
+import { addSkillVersion, decideSkillVersion, type SkillDetail, type SkillSource, type SkillVersionRow } from "@/lib/skillsApi";
 
 import { SkillFolderPicker } from "./SkillFolderPicker";
 import { SkillFolderView } from "./SkillFolderView";

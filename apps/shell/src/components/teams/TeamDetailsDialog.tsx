@@ -12,12 +12,11 @@ import { Hash, Layers, Lock } from "@os-playground/ui/icons";
 
 import { MembersTab } from "@/app/(app)/teams/_components/MembersTab";
 import { OpenFromTemplateDialog } from "@/app/(app)/teams/_components/OpenFromTemplateDialog";
-import { AttachedPanel } from "@/components/apps/AttachedPanel";
+import { ChannelTogglePanel } from "@/components/apps/ChannelTogglePanel";
 import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { attachedTo, type AttachedView } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
 import type { TeamDetail } from "@/lib/teamsApi";
 import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
@@ -62,7 +61,6 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
     const router = useRouter();
     const id = detail.team.id;
     const [tab, setTab] = useState<TeamDetailsTab>(initialTab);
-    const [attached, setAttached] = useState<AttachedView | undefined>(undefined);
     const [link, setLink] = useState<TeamTemplateView | undefined>(undefined);
     const [fromTemplate, setFromTemplate] = useState(false);
     const [exporting, setExporting] = useState(false);
@@ -78,7 +76,6 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
 
     const load = useCallback((): void =>
     {
-        void attachedTo({ kind: "team", teamId: id }).then(setAttached);
         void teamTemplateOf(id).then(setLink);
     }, [id]);
 
@@ -112,8 +109,6 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
 
     const closed = detail.team.visibility === "private";
     const Mark = closed ? Lock : Hash;
-    const apps = attached?.attached.filter((row) => row.item.kind === "app") ?? [];
-    const skills = attached?.attached.filter((row) => row.item.kind === "skill") ?? [];
     const template = link === undefined || link === null ? null : link;
 
     return (
@@ -154,16 +149,6 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                                                 </ul>
                                             </Row>
                                         )}
-                                    {apps.length + skills.length === 0
-                                        ? null
-                                        : (
-                                            <Row label="앱 · 스킬">
-                                                <span className="mb-1 block">{`앱 ${apps.length} · 스킬 ${skills.length}`}</span>
-                                                <ul aria-label="앱 · 스킬" className="flex flex-wrap gap-1.5">
-                                                    {[...apps, ...skills].map((row) => <li key={row.key}><Badge variant="outline">{row.name}</Badge></li>)}
-                                                </ul>
-                                            </Row>
-                                        )}
                                     {template === null
                                         ? null
                                         : (
@@ -193,7 +178,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                                     </div>
                                     {failed ? <ErrorText size="sm">템플릿을 만들지 못했어요. 다시 해 주세요.</ErrorText> : null}
                                 </div>
-                                <AttachedPanel target={{ kind: "team", teamId: id }} subject="이 팀" />
+                                <ChannelTogglePanel kind="team" id={id} />
                                 <section aria-label="연결" className="flex flex-col gap-2">
                                     <h3 className="text-[length:var(--ui-text-sm)] font-medium">연결</h3>
                                     <ConnectionList target={`team:${id}`} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />

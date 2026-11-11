@@ -24,7 +24,7 @@ import { MoreHorizontal, Sparkles } from "@os-playground/ui/icons";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { PendingFlatRows } from "@/components/screen/Pending";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { archiveSkill, listSkills, type SkillRow } from "@/lib/attachApi";
+import { archiveSkill, listSkills, type SkillRow } from "@/lib/skillsApi";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 import { AppLogoView, AppSkillView, logoSrc } from "@/lib/store";

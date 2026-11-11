@@ -196,15 +196,15 @@ describe("DM 의 앱 싣기", () =>
     {
         const none = new Set<string>();
 
-        expect(alwaysLoadOf("todo", { dm: true, eager: none, fromConnector: none })).toBe(false);
-        expect(alwaysLoadOf("todo", { dm: true, eager: new Set(["todo"]), fromConnector: none })).toBe(true);
+        expect(alwaysLoadOf("todo", { eager: none })).toBe(false);
+        expect(alwaysLoadOf("todo", { eager: new Set(["todo"]) })).toBe(true);
     });
 
-    it("채널 세션의 앱은 지금처럼 싣는다. 커넥터에서 온 앱만 미룬다", () =>
+    it("채널 세션의 앱도 모두 도구 검색 뒤로 미룬다. 곧바로 싣는 것은 @ 로 고른 앱뿐이다", () =>
     {
         const none = new Set<string>();
 
-        expect(alwaysLoadOf("todo", { dm: false, eager: none, fromConnector: none })).toBe(true);
-        expect(alwaysLoadOf("notion", { dm: false, eager: none, fromConnector: new Set(["notion"]) })).toBe(false);
+        expect(alwaysLoadOf("todo", { eager: none })).toBe(false);
+        expect(alwaysLoadOf("notion", { eager: none })).toBe(false);
     });
 });

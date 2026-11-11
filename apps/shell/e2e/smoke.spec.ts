@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { composer, expectCurrentOrg, IDLE } from "./helpers";
+import { SAMPLE_APP_URL } from "./ports";
 
 /**
  * 스모크. 창이 뜨고 Slack 의 배치(맨 위 띠 · 아이콘 줄의 루트 메뉴 · 사이드바 머리의 조직 이름과 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이
@@ -106,13 +107,40 @@ test.describe("창", () =>
         await expect(trigger).toHaveText(/낮음/);
     });
 
-    test("「+」 메뉴는 파일 또는 사진 추가 · 커넥터만 보인다", async ({ page }) =>
+    test("하모니와의 DM 의 「+」 메뉴는 파일 또는 사진 추가 · 커넥터 · 스킬을 보이고, 설치한 앱이 켜진 채로 서며, 스위치를 눌러도 메뉴가 열려 있고 다시 열면 끈 채로 선다", async ({ page, request }) =>
     {
+        // ⚠ 실행마다 새 번호의 앱을 설치한다. 붙이지 않아도 DM 의 후보에 켜진 채로 선다(2026-11-11)
+        const suffix = crypto.randomUUID().slice(0, 8);
+        const name = `켜기 ${suffix}`;
+
+        expect((await request.post("/api/apps", { data: { id: `toggle-${suffix}`, name, server: { url: `${SAMPLE_APP_URL}/mcp` }, permissions: [] } })).status()).toBe(201);
+
+        const openConnectors = async (): Promise<void> =>
+        {
+            await page.getByRole("button", { name: "첨부와 도구" }).click();
+            await page.getByRole("menuitem", { name: /^커넥터/ }).click();
+            await expect(page.getByRole("menuitem", { name: /커넥터 둘러보기/ })).toBeVisible();
+        };
+
         await page.goto("/sessions");
         await page.getByRole("button", { name: "첨부와 도구" }).click();
-
         await expect(page.getByRole("menuitem", { name: /파일 또는 사진 추가/ })).toBeVisible();
-        await expect(page.getByRole("menuitem", { name: /커넥터/ })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: /^스킬/ })).toBeVisible();
+        await page.keyboard.press("Escape");
+
+        await openConnectors();
+
+        const toggle = page.getByRole("switch", { name });
+
+        await expect(toggle).toBeChecked();
+        await page.getByRole("menuitem", { name }).click();
+        await expect(toggle).not.toBeChecked();
+        await expect(page.getByRole("menuitem", { name: /커넥터 둘러보기/ })).toBeVisible();
+
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        await openConnectors();
+        await expect(page.getByRole("switch", { name })).not.toBeChecked();
     });
 
     test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 하모니에게 첫 말을 보낼 화면으로 간다", async ({ page }) =>

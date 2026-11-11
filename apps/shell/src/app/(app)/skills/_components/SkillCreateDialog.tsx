@@ -10,7 +10,7 @@ import { Input } from "@os-playground/ui/components/input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { createSkill, type SkillSource } from "@/lib/attachApi";
+import { createSkill, type SkillSource } from "@/lib/skillsApi";
 
 import { LineEditor } from "./LineEditor";
 import { SkillFileExplorer } from "./SkillFileExplorer";
