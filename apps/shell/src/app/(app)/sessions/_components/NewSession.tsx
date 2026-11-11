@@ -8,9 +8,11 @@ import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import type { TurnOptions } from "@os-playground/session";
 
 import { Composer } from "@/components/composer/Composer";
+import { HarmonySuggestions, HarmonyWelcome } from "@/components/harmony/HarmonyWelcome";
 import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
 import { storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
+import { HARMONY_PLACEHOLDER } from "@/lib/harmonyFace";
 import { onDraft, takeDraft } from "@/lib/draft";
 import { sessionsLanding } from "@/lib/nav";
 import { fetchNavSessions } from "@/lib/navLists";
@@ -99,6 +101,8 @@ export function NewSession()
     }, []);
 
     const instance = instances.find((candidate) => candidate.id === instanceId);
+    // ⚠ 받는 이가 하모니면 가운데 내용만 하모니의 방으로 바꾼다(인사 · 해 볼 말 · 입력칸의 안내, 2026-11-11). 셸과 머리는 그대로다
+    const harmony = instance?.harmony === true;
 
     // ⚠ 검색 창의 「작성」이 넘긴 글을 한 번 읽어 입력칸에 담는다. 읽은 뒤에 입력칸을 다시 세워 그 글로 시작한다
     useEffect(() =>
@@ -125,6 +129,7 @@ export function NewSession()
                     : <span className="font-medium">{instance?.name ?? ""}</span>}
             </div>
             <div className="flex flex-1 flex-col items-center justify-center px-4">
+                {harmony ? <HarmonyWelcome className="mb-28" /> : null}
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">
                     <div className="absolute inset-x-0 bottom-full flex flex-col gap-3 pb-3">
                         {instances.length === 0
@@ -144,6 +149,7 @@ export function NewSession()
                         busy={false}
                         autoFocus
                         initialText={draft ?? ""}
+                        {...(harmony ? { idlePlaceholder: HARMONY_PLACEHOLDER } : {})}
                         options={options}
                         onOptionsChange={(next) =>
                         {
@@ -173,6 +179,7 @@ export function NewSession()
                         }}
                     />
                     {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
+                    {harmony ? <HarmonySuggestions onPick={setDraft} /> : null}
                 </div>
             </div>
         </div>

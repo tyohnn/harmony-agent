@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BODIES, closedCurve, droplet, dropletRadius, moodOf, sidebarMood, step } from "./harmonyFace";
+import { BODIES, closedCurve, droplet, dropletRadius, harmonyGreeting, moodOf, sidebarMood, step } from "./harmonyFace";
 
 describe("하모니의 표정", () =>
 {
@@ -21,6 +21,16 @@ describe("하모니의 표정", () =>
     {
         expect(moodOf("finished")).toBe("idle");
         expect(moodOf(undefined)).toBe("idle");
+    });
+});
+
+describe("하모니의 첫 화면", () =>
+{
+    it("이름을 받았으면 그 사람을 「{이름} 님」으로 부르고, 받기 전이나 빈 이름이면 이름 없이 인사한다", () =>
+    {
+        expect(harmonyGreeting("김지수")).toBe("김지수 님, 반가워요");
+        expect(harmonyGreeting(undefined)).toBe("반가워요");
+        expect(harmonyGreeting("  ")).toBe("반가워요");
     });
 });
 
