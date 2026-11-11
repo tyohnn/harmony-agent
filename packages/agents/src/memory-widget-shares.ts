@@ -1,12 +1,7 @@
 import type { LedgerState } from "./ledger";
 import { WIDGET_SHARE_LIST_MAX, type WidgetShare, type WidgetShareStore } from "./store-widget-shares";
 
-/**
- * 메모리 장부의 화면 공유. 공유마다 조직 번호를 함께 든다.
- *
- * ⚠ 그 조직의 세션이 아니면 두지 않는다. 세션을 지워도 공유는 지우지 않는다(복사본이다).
- */
-/** 메모리 장부의 조직 공유 설정 */
+/** 메모리 장부의 조직 공유 설정(7단계) */
 export interface StoredSharePolicy
 {
     readonly publicLinks: boolean;
@@ -14,6 +9,12 @@ export interface StoredSharePolicy
     readonly updatedAt: string;
 }
 
+/**
+ * 메모리 장부의 화면 공유. 공유마다 조직 번호를 함께 든다.
+ *
+ * ⚠ 그 조직의 세션이 아니면 두지 않는다. 세션을 지워도 공유는 지우지 않는다(복사본이다).
+ * ⚠ 조직이 공개 링크를 막았으면 켜지 않는다. 설정과 켜기가 같은 장부 안에서 판정되어 막는 사이에 켠 링크가 남지 않는다.
+ */
 export interface StoredWidgetShare
 {
     readonly tenantId: string;
@@ -23,6 +24,16 @@ export interface StoredWidgetShare
 }
 
 const copy = (share: WidgetShare): WidgetShare => structuredClone(share);
+
+/** 공개 칸을 뺀 공유. 칸이 늘어도 그대로 옮긴다 */
+const closed = (share: WidgetShare): WidgetShare =>
+{
+    const next: { -readonly [K in keyof WidgetShare]: WidgetShare[K] } = { ...share };
+
+    delete next.publicSince;
+
+    return next;
+};
 
 export const memoryWidgetShares = (state: LedgerState, save: () => void): WidgetShareStore =>
 {
@@ -92,13 +103,14 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
         {
             const found = mine(tenantId, shareId);
             const taken = tokenHash === "" || (tokenHash !== null && Object.values(state.widgetShares).some((stored) => stored.publicHash === tokenHash && stored.share.id !== shareId));
+            const blocked = tokenHash !== null && state.widgetSharePolicies?.[tenantId]?.publicLinks === false;
 
-            if (found === undefined || taken)
+            if (found === undefined || taken || blocked)
             {
                 return undefined;
             }
 
-            const rest: WidgetShare = { id: found.id, sessionId: found.sessionId, toolUseId: found.toolUseId, createdBy: found.createdBy, createdAt: found.createdAt, updatedAt: found.updatedAt, snapshot: found.snapshot };
+            const rest = closed(found);
             const share: WidgetShare = tokenHash === null ? rest : { ...rest, publicSince: now };
 
             state.widgetShares[shareId] = { tenantId, share, ...(tokenHash === null ? {} : { publicHash: tokenHash }) };
@@ -124,9 +136,7 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
                 {
                     if (each.tenantId === tenantId && each.publicHash !== undefined)
                     {
-                        const { id: shareId, sessionId, toolUseId, createdBy, createdAt, updatedAt, snapshot } = each.share;
-
-                        state.widgetShares[id] = { tenantId, share: { id: shareId, sessionId, toolUseId, createdBy, createdAt, updatedAt, snapshot } };
+                        state.widgetShares[id] = { tenantId, share: closed(each.share) };
                     }
                 }
             }

@@ -125,7 +125,7 @@ export interface LedgerState
     skillListingAdds: Array<StoredSkillAdd>;
     /** 번호마다 앱 화면의 공유와 그 조직(2026-11-10) */
     widgetShares: Record<string, StoredWidgetShare>;
-    /** 조직마다의 공유 설정(7단계). 정한 적이 없으면 없다 */
+    /** 조직마다의 공유 설정(7단계). 이 칸이 생기기 전에 쓴 파일 장부(`.sessions/ledger`)에는 없어서 선택 칸이다 */
     widgetSharePolicies?: Record<string, StoredSharePolicy>;
     /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
     toolPermissions: Record<string, ToolPermission>;

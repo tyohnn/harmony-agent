@@ -198,6 +198,24 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
     });
 
+    it("막은 조직에서는 setWidgetSharePublic 이 공개 링크를 켜지 않고(undefined) 끄기만 한다 — 막는 사이에 켠 링크가 다시 허용할 때 살아나지 않는다", async () =>
+    {
+        const store = await ready();
+        const session = await sessionIn(store, A);
+        const shared = await store.saveWidgetShare(A, sharing(session, id(), 1));
+        const hash = `hash-${id()}`;
+
+        await store.setSharePolicy(A, { publicLinks: false, updatedBy: id(), now: at(2) });
+
+        expect(await store.setWidgetSharePublic(A, shared?.id ?? "", hash, at(3))).toBeUndefined();
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+        expect(await store.setWidgetSharePublic(A, shared?.id ?? "", null, at(3))).toMatchObject({ id: shared?.id });
+
+        await store.setSharePolicy(A, { publicLinks: true, updatedBy: id(), now: at(4) });
+
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+    });
+
     it("두 조직: WidgetShareStore.getSharePolicy · WidgetShareStore.setSharePolicy 는 다른 조직의 설정을 읽지도 바꾸지도 않고, 한 조직이 막아도 다른 조직의 공개 링크는 그대로다", async () =>
     {
         const store = await ready();
@@ -215,4 +233,3 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         await store.setSharePolicy(A, { publicLinks: true, updatedBy: id(), now: at(4) });
     });
 };
-
