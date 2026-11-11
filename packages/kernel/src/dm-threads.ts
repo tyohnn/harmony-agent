@@ -144,6 +144,32 @@ export const dmThreadsOf = async (dmId: string, config: KernelConfig): Promise<R
     }));
 };
 
+/**
+ * 그 DM 에서 에이전트가 `thread.open` 으로 연 스레드 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 견준다.
+ * 에이전트가 연 스레드는 첫 말에 꼬리표(`relay`)가 달려 있어, 사람이 제 DM 의 답에서 연 스레드(`openDmThread`)와 가린다. 끝남은 사건에서 읽으므로(`threadDone`)
+ * 끝났다가 사람이 답해 다시 열린 스레드는 다시 센다. 없는 DM 이면 0이다.
+ */
+export const openOwnDmThreads = async (dmId: string, config: KernelConfig): Promise<number> =>
+{
+    const dm = await dmRecord(dmId, config);
+
+    if (dm === undefined)
+    {
+        return 0;
+    }
+
+    const threads = (await config.store.listSessions(config.tenantId, { instanceId: dm.instanceId, archived: false })).filter((record) => record.header.dmThread?.parent === dm.id);
+    const open = await Promise.all(threads.map(async (record) =>
+    {
+        const events = await eventsOf(record.id, config);
+        const first = events.find((event) => event.kind === "user.said");
+
+        return first?.kind === "user.said" && first.relay !== undefined && !threadDone(events);
+    }));
+
+    return open.filter((each) => each).length;
+};
+
 /** DM 이 쉬고 있고 대기열이 비었고 전하지 않은 알림이 있으면 깨운다 */
 const wakeIfIdle = async (dm: LiveSession, config: KernelConfig): Promise<boolean> =>
     dm.turn === undefined && dm.queue.length === 0 && dmPendingNotes(dm.events.map((timed) => timed.event)).length > 0 && (await sendMessage(dm.id, { text: DM_WAKE_TEXT }, config)) === "sent";

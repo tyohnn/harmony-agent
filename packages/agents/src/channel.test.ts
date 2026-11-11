@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
+import { channelAgents, coordinatedChannels, coordinatorOf, mentionOf, OWN_THREAD_LIMIT, replyOf, routeOf, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
 import type { Team } from "./team";
 
 const team = (id: string, members: ReadonlyArray<string>, lead?: string): Team => ({
@@ -171,38 +171,48 @@ describe("스레드를 여는 thread.open 의 판정(2026-11-11)", () =>
 {
     it("DM 의 에이전트가 thread.open 을 맡을 이 없이 부르면 자기 스레드를 연다", () =>
     {
-        expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: true })).toEqual({ kind: "own" });
+        expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: true, openOwn: 0 })).toEqual({ kind: "own" });
     });
 
     it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 부르면 자기 스레드를 연다", () =>
     {
-        expect(threadOpenPlan({ seat: "channel", member: false, channel: false, byPerson: true })).toEqual({ kind: "own" });
+        expect(threadOpenPlan({ seat: "channel", member: false, channel: false, byPerson: true, openOwn: 0 })).toEqual({ kind: "own" });
     });
 
     it("채널에서 맡을 이를 주면 지금처럼 그 팀원에게 맡긴다. 시스템이 깨운 차례에서도 맡길 수 있다", () =>
     {
-        expect(threadOpenPlan({ seat: "channel", member: true, channel: false, byPerson: true })).toEqual({ kind: "delegate" });
-        expect(threadOpenPlan({ seat: "channel", member: true, channel: true, byPerson: false })).toEqual({ kind: "delegate" });
+        expect(threadOpenPlan({ seat: "channel", member: true, channel: false, byPerson: true, openOwn: 0 })).toEqual({ kind: "delegate" });
+        expect(threadOpenPlan({ seat: "channel", member: true, channel: true, byPerson: false, openOwn: 0 })).toEqual({ kind: "delegate" });
     });
 
     it("DM 에서 채널 없이 맡을 이만 주면 거절한다 — DM 의 스레드는 그 에이전트 자신의 것이다", () =>
     {
-        expect(threadOpenPlan({ seat: "dm", member: true, channel: false, byPerson: true })).toEqual({ kind: "refused", reason: "dm-member" });
+        expect(threadOpenPlan({ seat: "dm", member: true, channel: false, byPerson: true, openOwn: 0 })).toEqual({ kind: "refused", reason: "dm-member" });
     });
 
     it("DM 에서 채널과 맡을 이를 함께 주면 그 채널의 팀원에게 맡긴다 — DM 에서 받은 일을 팀에 넘기는 길이다", () =>
     {
-        expect(threadOpenPlan({ seat: "dm", member: true, channel: true, byPerson: true })).toEqual({ kind: "delegate" });
+        expect(threadOpenPlan({ seat: "dm", member: true, channel: true, byPerson: true, openOwn: 0 })).toEqual({ kind: "delegate" });
     });
 
     it("DM 에서 맡을 이 없이 채널만 주면 거절한다 — 자기 스레드는 그 DM 에 선다", () =>
     {
-        expect(threadOpenPlan({ seat: "dm", member: false, channel: true, byPerson: true })).toEqual({ kind: "refused", reason: "dm-channel" });
+        expect(threadOpenPlan({ seat: "dm", member: false, channel: true, byPerson: true, openOwn: 0 })).toEqual({ kind: "refused", reason: "dm-channel" });
     });
 
     it("시스템이 깨운 차례에서는 맡을 이 없는 thread.open 을 거절한다. DM 도 채널도 같다 — 스레드 끝 → 깨우기 → 새 스레드의 고리가 사람 없이 돌지 않는다", () =>
     {
-        expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: false })).toEqual({ kind: "refused", reason: "woken" });
-        expect(threadOpenPlan({ seat: "channel", member: false, channel: false, byPerson: false })).toEqual({ kind: "refused", reason: "woken" });
+        expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: false, openOwn: 0 })).toEqual({ kind: "refused", reason: "woken" });
+        expect(threadOpenPlan({ seat: "channel", member: false, channel: false, byPerson: false, openOwn: 0 })).toEqual({ kind: "refused", reason: "woken" });
+    });
+
+    it("끝나지 않은 자기 스레드가 상한에 닿으면 자기 스레드를 거절한다. 맡기기는 그 수와 상관없다", () =>
+    {
+        expect(OWN_THREAD_LIMIT).toBe(3);
+        expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: true, openOwn: OWN_THREAD_LIMIT - 1 })).toEqual({ kind: "own" });
+        expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: true, openOwn: OWN_THREAD_LIMIT })).toEqual({ kind: "refused", reason: "limit" });
+        expect(threadOpenPlan({ seat: "channel", member: false, channel: false, byPerson: true, openOwn: OWN_THREAD_LIMIT })).toEqual({ kind: "refused", reason: "limit" });
+        expect(threadOpenPlan({ seat: "channel", member: true, channel: false, byPerson: true, openOwn: OWN_THREAD_LIMIT })).toEqual({ kind: "delegate" });
+        expect(threadOpenPlan({ seat: "dm", member: true, channel: true, byPerson: true, openOwn: OWN_THREAD_LIMIT + 2 })).toEqual({ kind: "delegate" });
     });
 });

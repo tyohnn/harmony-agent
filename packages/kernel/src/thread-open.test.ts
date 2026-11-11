@@ -3,12 +3,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { blankConfig, type ChannelScope } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
-import { channelInfo } from "./channel-context";
+import { channelInfo, openOwnThreads } from "./channel-context";
 import { channelSession, WAKE_TEXT } from "./channel-session";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
 import type { KernelConfig } from "./config";
 import { sendToDm } from "./dm";
-import { DM_WAKE_TEXT, dmThreadsOf } from "./dm-threads";
+import { completeDmThread, DM_WAKE_TEXT, dmThreadsOf, openDmThread, openOwnDmThreads } from "./dm-threads";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { flushSession, live } from "./registry";
@@ -18,6 +18,7 @@ import type { ToolOutcome } from "./system-tools/registry";
 import { systemToolNames } from "./system-tools/turn";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
+import { sendMessage } from "./turns";
 
 /**
  * 스레드를 여는 도구는 `thread.open` 하나다(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
@@ -286,6 +287,159 @@ describe("채널에서 여는 스레드", () =>
         expect(await granted(ownSession, cast.lead)).toBe(false);
         expect(await granted(dmThread, deployment)).toBe(false);
         expect(await granted(member, cast.copy)).toBe(false);
+    });
+});
+
+describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
+{
+    const LIMITED = "지금 열어 둔 스레드가 3개예요. 스레드 하나가 끝나면 새로 열 수 있어요. 급한 일은 이 대화에서 바로 해 주세요.";
+
+    /** 새 팀과 그 팀 코디네이터 · 팀원 하나를 세운다. 테스트마다 채널이 따로라 앞선 테스트의 스레드가 세어지지 않는다 */
+    const staff = async (name: string): Promise<{ readonly lead: string; readonly scope: ChannelScope }> =>
+    {
+        const lead = await deploy(`${name}팀장`);
+        const member = await deploy(`${name}카피`);
+        const id = (await createTeam(name, config))?.id ?? "";
+
+        await addTeamMember(id, { type: "instance", instanceId: lead }, config);
+        await addTeamMember(id, { type: "instance", instanceId: member }, config);
+        await setTeamLead(id, lead, config);
+
+        return { lead, scope: { kind: "team", teamId: id } };
+    };
+
+    /** 사람이 그 채널 본문에 멘션 없이 남겨 코디네이터의 채널 세션이 받은 차례가 끝나길 기다린다 */
+    const turnIn = async (scope: ChannelScope): Promise<string> =>
+    {
+        await postToChannel(scope, { text: "이번 주 할 일을 정리해 줘" }, config);
+
+        const info = await channelInfo(scope, config);
+        const id = (info === undefined ? undefined : await channelSession(info, config))?.id ?? "";
+
+        await settle(id);
+
+        return id;
+    };
+
+    it("DM 에서 끝나지 않은 자기 스레드가 셋이면 넷째는 열지 않고 해요체로 거절한다. 하나를 끝내면 다시 열린다", async () =>
+    {
+        const { dm, deployment } = await openDm();
+        const caller = { sessionId: dm, instanceId: deployment };
+        const threads: Array<string> = [];
+
+        for (const title of ["하나", "둘", "셋"])
+        {
+            const outcome = await threadOpen.call({ title, brief: "조금 더 볼게" }, caller, config);
+
+            expect(outcome).toMatchObject({ ok: true });
+            threads.push(String(data(outcome).thread ?? ""));
+        }
+
+        await settle(...threads);
+
+        expect(await threadOpen.call({ title: "넷", brief: "조금 더 볼게" }, caller, config)).toEqual({ ok: false, message: LIMITED });
+        expect(await dmThreadsOf(dm, config)).toHaveLength(3);
+
+        expect(await completeDmThread(threads[0] ?? "", config)).toEqual({ kind: "completed" });
+
+        const again = await threadOpen.call({ title: "넷", brief: "조금 더 볼게" }, caller, config);
+
+        await settle(String(data(again).thread ?? ""));
+
+        expect(again).toMatchObject({ ok: true, data: { title: "넷" } });
+    });
+
+    it("사람이 제 DM 의 답에서 연 스레드는 에이전트의 상한에 세지 않는다", async () =>
+    {
+        const { dm, deployment } = await openDm();
+        const opened: Array<string> = [];
+
+        for (let count = 0; count < 3; count += 1)
+        {
+            const started = await openDmThread(dm, { text: "조금 더 볼게" }, config);
+
+            opened.push(started === "missing" ? "" : started.id);
+        }
+
+        await settle(...opened);
+
+        const outcome = await threadOpen.call({ title: "표지 손보기", brief: "조금 더 볼게" }, { sessionId: dm, instanceId: deployment }, config);
+
+        await settle(String(data(outcome).thread ?? ""));
+
+        expect(outcome).toMatchObject({ ok: true });
+        expect(await dmThreadsOf(dm, config)).toHaveLength(4);
+    });
+
+    it("채널에서 코디네이터의 끝나지 않은 자기 스레드가 셋이면 넷째를 거절한다. 팀원에게 맡긴 스레드는 세지 않는다", async () =>
+    {
+        const { lead, scope } = await staff("영업");
+        const channel = await turnIn(scope);
+        const caller = { sessionId: channel, instanceId: lead };
+        const delegated = await threadOpen.call({ title: "가을 카피", brief: "가을 카피를 써 줘", member: "영업카피" }, caller, config);
+        const sessions = [String(data(delegated).sessionId ?? "")];
+
+        expect(delegated).toMatchObject({ ok: true, data: { member: "영업카피" } });
+
+        for (const title of ["하나", "둘", "셋"])
+        {
+            const outcome = await threadOpen.call({ title, brief: "조금 더 볼게" }, caller, config);
+
+            expect(outcome).toMatchObject({ ok: true });
+            sessions.push(String(data(outcome).sessionId ?? ""));
+        }
+
+        await settle(...sessions);
+
+        const before = (await config.store.listChannelMessages(config.tenantId, scope)).length;
+
+        expect(await threadOpen.call({ title: "넷", brief: "조금 더 볼게" }, caller, config)).toEqual({ ok: false, message: LIMITED });
+        expect(await config.store.listChannelMessages(config.tenantId, scope)).toHaveLength(before);
+
+        const more = await threadOpen.call({ title: "겨울 카피", brief: "가을 카피를 써 줘", member: "영업카피" }, caller, config);
+
+        await settle(String(data(more).sessionId ?? ""));
+
+        expect(more).toMatchObject({ ok: true, data: { member: "영업카피" } });
+    });
+
+    it("끝났다가 사람이 답해 다시 열린 자기 스레드는 다시 센다", async () =>
+    {
+        // 채널: thread.done 으로 끝난 스레드는 세지 않다가, 사람이 답해 다시 열리면 센다
+        const { lead, scope } = await staff("디자인");
+        const channel = await turnIn(scope);
+        const caller = { sessionId: channel, instanceId: lead };
+        const done = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, caller, config);
+        const open = await Promise.all(["하나", "둘"].map(async (title) => threadOpen.call({ title, brief: "조금 더 볼게" }, caller, config)));
+
+        await settle(String(data(done).sessionId ?? ""), ...open.map((outcome) => String(data(outcome).sessionId ?? "")));
+        await vi.waitFor(async () => expect((await saidIn(channel)).at(-1)).toBe(WAKE_TEXT));
+        await settle(channel);
+        await turnIn(scope);
+
+        expect(await openOwnThreads(scope, lead, config)).toBe(2);
+        expect(await replyInThread(String(data(done).messageId ?? ""), { text: "조금 더 볼게" }, config)).toMatchObject({ kind: "continued" });
+        await settle(String(data(done).sessionId ?? ""));
+        expect(await openOwnThreads(scope, lead, config)).toBe(3);
+        expect(await threadOpen.call({ title: "셋", brief: "조금 더 볼게" }, caller, config)).toEqual({ ok: false, message: LIMITED });
+
+        // DM: thread.done 으로 끝난 스레드에 사람이 답하면 끝나지 않은 스레드로 다시 센다
+        const { dm, deployment } = await openDm();
+        const dmCaller = { sessionId: dm, instanceId: deployment };
+        const dmDone = String(data(await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, dmCaller, config)).thread ?? "");
+        const dmOpen = await Promise.all(["하나", "둘"].map(async (title) => String(data(await threadOpen.call({ title, brief: "조금 더 볼게" }, dmCaller, config)).thread ?? "")));
+
+        await settle(dmDone, ...dmOpen);
+        await vi.waitFor(async () => expect((await saidIn(dm)).at(-1)).toBe(DM_WAKE_TEXT));
+        await settle(dm);
+        await sendToDm(deployment, { text: "안녕" }, config);
+        await settle(dm);
+
+        expect(await openOwnDmThreads(dm, config)).toBe(2);
+        expect(await sendMessage(dmDone, { text: "조금 더 볼게" }, config)).toBe("sent");
+        await settle(dmDone);
+        expect(await openOwnDmThreads(dm, config)).toBe(3);
+        expect(await threadOpen.call({ title: "셋", brief: "조금 더 볼게" }, dmCaller, config)).toEqual({ ok: false, message: LIMITED });
     });
 });
 
