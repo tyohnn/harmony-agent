@@ -284,6 +284,7 @@ export const paths = {
     /** 세션의 파일(사람이 붙인 것과 화면이 올린 것) */
     sessionAttachmentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/attachments`,
     sessionCommentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/comments`,
+    sessionCommentsVersionApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/comments/version`,
     commentThreadApi: (threadId: string): string => `/api/comments/${enc(threadId)}`,
     commentRepliesApi: (threadId: string): string => `/api/comments/${enc(threadId)}/replies`,
     commentApi: (threadId: string, commentId: string): string => `/api/comments/${enc(threadId)}/${enc(commentId)}`,

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { awaitingAgent, pinsOf, threadsInView, type AnchorRect, type WidgetAnchor, type WidgetPin, type WidgetThreadView } from "@os-playground/apps";
 
-import { commentPollMs, refusedRead, watchCount, withWatch } from "@/lib/commentPoll";
+import { commentPollMs, knownVersion, refusedRead, versionChanged, watchCount, withWatch } from "@/lib/commentPoll";
 import * as api from "@/lib/commentsApi";
 import { useViewer } from "@/lib/useViewer";
 
@@ -14,7 +14,8 @@ import { useAnswerRetries } from "./useAnswerRetries";
  * 무대가 든 화면 댓글의 상태(2026-11-09, 2a). 세션 하나의 스레드를 한 번에 읽어 두고, 화면마다의 댓글 모드 · 새 댓글 칸 · 연 스레드 · 보이지 않는 핀의 수를 든다.
  *
  * ⚠ 스레드는 해결한 것까지 모두 읽고 거르기는 화면에서 한다(`threadsInView`). 바꾼 뒤에는 다시 읽는다. 다른 사람이 단 댓글은 탭이 보이고 화면이 서 있는
- *    동안 몇 초마다 다시 읽어 세운다(6단계, `commentPollMs`). 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
+ *    동안 몇 초마다 다시 읽어 세운다(6단계, `commentPollMs`). 몇 초마다 묻는 것은 그 세션 댓글의 버전이고, 스레드 목록은 버전이 바뀌었을 때만 읽는다
+ *    (2026-11-11, `versionChanged`). 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
  * ⚠ 댓글 모드는 화면 하나에만 켠다. 다른 화면에서 켜면 앞의 화면은 꺼지고, 끄면 새 댓글 칸과 연 스레드도 닫는다.
  * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 싣지 않는다).
  * ⚠ 이 대화의 에이전트(`agent`)를 `@이름` 으로 부른 스레드는 그 세션의 차례가 도는 동안 답을 기다린다(2b, `awaitingAgent`). 차례가 끝나면(`busy` 가 바뀌면)
@@ -115,13 +116,15 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
     const [watched, setWatched] = useState<ReadonlyMap<string, number>>(new Map());
     const [refused, setRefused] = useState(false);
     const reading = useRef(false);
+    const known = useRef<string | undefined>(undefined);
     const visible = useVisible();
 
-    const reload = useCallback(async (): Promise<void> =>
+    /** 스레드 목록을 읽는다. 읽었는지를 돌려준다 */
+    const load = useCallback(async (): Promise<boolean> =>
     {
         if (sessionId === undefined)
         {
-            return;
+            return false;
         }
 
         const got = await api.listThreads(sessionId, { resolved: true });
@@ -133,7 +136,43 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
         }
 
         setRefused(!got.ok && refusedRead(got.status));
+
+        return got.ok;
     }, [sessionId]);
+
+    const reload = useCallback(async (): Promise<void> =>
+    {
+        await load();
+    }, [load]);
+
+    // 세션이 바뀌면 알던 버전을 잊는다
+    useEffect(() =>
+    {
+        known.current = undefined;
+    }, [sessionId]);
+
+    /** 버전을 묻고 바뀌었을 때만 목록을 다시 읽는다. 버전이 거절되면(볼 수 없게 된 세션) 멈춘다 */
+    const poll = useCallback(async (): Promise<void> =>
+    {
+        if (sessionId === undefined)
+        {
+            return;
+        }
+
+        const got = await api.commentsVersion(sessionId);
+
+        if (!got.ok)
+        {
+            setRefused(refusedRead(got.status));
+
+            return;
+        }
+
+        if (versionChanged(known.current, got.value))
+        {
+            known.current = knownVersion(known.current, got.value, await load());
+        }
+    }, [sessionId, load]);
 
     const agentName = agent?.name;
     const busy = agent?.busy === true;
@@ -144,7 +183,7 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
         void reload();
     }, [reload, busy]);
 
-    // 보는 동안 몇 초마다 다시 읽어 다른 사람이 단 댓글을 세운다
+    // 보는 동안 몇 초마다 버전을 묻고, 바뀌었으면 다시 읽어 다른 사람이 단 댓글을 세운다
     const pollMs = sessionId === undefined ? undefined : commentPollMs({ visible, widgets: watchCount(watched), refused });
 
     useEffect(() =>
@@ -163,14 +202,14 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
             }
 
             reading.current = true;
-            void reload().finally(() =>
+            void poll().finally(() =>
             {
                 reading.current = false;
             });
         }, pollMs);
 
         return () => clearInterval(timer);
-    }, [pollMs, reload]);
+    }, [pollMs, poll]);
 
     const watch = useCallback((toolUseId: string) =>
     {

@@ -36,3 +36,14 @@ export const withWatch = (current: ReadonlyMap<string, number>, toolUseId: strin
 /** 댓글 층이 하나라도 선 화면의 수 */
 export const watchCount = (current: ReadonlyMap<string, number>): number => current.size;
 
+
+/**
+ * 버전 창구의 답으로 스레드 목록을 다시 읽을지 정한다(2026-11-11). 몇 초마다 묻는 것은 가벼운 버전이고, 목록은 버전이 아는 것과 다를 때만 읽는다.
+ *
+ * ⚠ 처음 받은 버전(아는 것이 없을 때)도 다시 읽는다. 세션을 열 때의 읽기와 첫 버전 사이에 단 댓글을 놓치지 않는다. 버전은 목록보다 먼저 물어서,
+ *    그사이 바뀐 것은 읽은 목록에 들거나 다음 버전이 다시 달라 읽힌다.
+ */
+export const versionChanged = (known: string | undefined, got: string): boolean => known !== got;
+
+/** 다시 읽은 뒤 알게 된 버전. 읽기가 실패하면 아는 버전을 그대로 두어 다음 물음에 다시 읽는다 */
+export const knownVersion = (known: string | undefined, got: string, reloaded: boolean): string | undefined => (reloaded ? got : known);
