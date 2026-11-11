@@ -17,6 +17,7 @@ import { tempRoot, type TempRoot } from "../testing/root";
 import { CHANNEL_TOOLS } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 import { RELAY_TOOLS } from "./relay";
+import { threadOpen } from "./thread-open";
 
 /**
  * 말을 전하는 시스템 도구(10c-4). 코디네이터는 이미 있는 스레드에 말을 전하고(`thread.send`), 스레드의 에이전트는 코디네이터에게 말을
@@ -33,7 +34,7 @@ const deploy = async (name: string): Promise<string> => (await hire((await creat
 
 const tool = (name: string) =>
 {
-    const found = [...RELAY_TOOLS, ...CHANNEL_TOOLS].find((candidate) => candidate.name === name);
+    const found = [...RELAY_TOOLS, ...CHANNEL_TOOLS, threadOpen].find((candidate) => candidate.name === name);
 
     if (found === undefined)
     {

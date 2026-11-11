@@ -13,7 +13,7 @@ import { completeDmThread, DM_WAKE_TEXT, dmThreadsOf, openDmThread } from "./dm-
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { flushSession, forgetSessions, listSessions, sendMessage } from "./sessions";
-import { threadOpen } from "./system-tools/channel";
+import { threadOpen } from "./system-tools/thread-open";
 import { systemToolNames } from "./system-tools/turn";
 
 /**

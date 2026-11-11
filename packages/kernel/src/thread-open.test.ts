@@ -12,7 +12,7 @@ import { DM_WAKE_TEXT, dmThreadsOf } from "./dm-threads";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { flushSession, live } from "./registry";
-import { threadOpen } from "./system-tools/channel";
+import { threadOpen } from "./system-tools/thread-open";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import type { ToolOutcome } from "./system-tools/registry";
 import { systemToolNames } from "./system-tools/turn";

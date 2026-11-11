@@ -16,6 +16,7 @@ import { sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 import { CHANNEL_TOOLS, notCoordinator, roleWith } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
+import { threadOpen } from "./thread-open";
 
 /**
  * 채널의 시스템 도구 넷. 읽기 · 찾기는 구성원인 채널만, 스레드 열기 · 요약 고치기는 그 채널의 코디네이터만 받는다.
@@ -35,7 +36,7 @@ const as = async (instanceId: string): Promise<ToolCaller> => ({ sessionId: awai
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> =>
 {
-    const tool = CHANNEL_TOOLS.find((candidate) => candidate.name === name);
+    const tool = [...CHANNEL_TOOLS, threadOpen].find((candidate) => candidate.name === name);
 
     if (tool === undefined)
     {
@@ -238,6 +239,6 @@ describe("채널 요약의 도구(걷었다)", () =>
 {
     it("채널 요약을 고치던 summary.update 는 없다. 채널의 핵심 메모리(memory/MEMORY.md)는 코디네이터가 메모리 도구로 고친다(2026-11-06)", () =>
     {
-        expect(CHANNEL_TOOLS.map((tool) => tool.name)).toEqual(["channel.read", "channel.search", "thread.open"]);
+        expect([...CHANNEL_TOOLS, threadOpen].map((tool) => tool.name)).toEqual(["channel.read", "channel.search", "thread.open"]);
     });
 });
