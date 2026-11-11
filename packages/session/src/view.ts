@@ -156,6 +156,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
                 toolName: event.toolName,
                 input: event.input,
                 canAlwaysAllow: event.canAlwaysAllow === true,
+                ...(event.rules === undefined ? {} : { rules: event.rules }),
                 ...(startedBy === undefined ? {} : { startedBy }),
                 ...(event.widening === undefined ? {} : { widening: event.widening }),
             };

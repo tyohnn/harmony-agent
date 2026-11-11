@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 
-import { ChangedFile, Decision, MessageParts, ToolInput, Usage, Widening } from "./events-parts";
+import { AllowRule, ChangedFile, Decision, MessageParts, ToolInput, Usage, Widening } from "./events-parts";
 import { Answers, Question } from "./questions";
 
-export { Attachment, ChannelInbound, CommentOrigin, Decision, Mention, Relay, speakerOf, SpeakerRef, TurnOptions, Widening } from "./events-parts";
+export { AllowRule, Attachment, ChannelInbound, CommentOrigin, Decision, Mention, Relay, speakerOf, SpeakerRef, TurnOptions, Widening } from "./events-parts";
 export type { ChangedFile } from "./events-parts";
 
 /**
@@ -147,8 +147,10 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         toolName: Schema.String,
         input: ToolInput,
-        /** SDK 가 「다시 묻지 않기」에 쓸 규칙(`suggestions`)을 함께 주었다 */
+        /** 「항상 허용」으로 답할 수 있다. 받을 규칙(`rules`)이 있고 장부에 적을 사람(차례를 시작한 사람)이 있을 때만이다 */
         canAlwaysAllow: Schema.optionalKey(Schema.Boolean),
+        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 사건과 녹취에는 없다 */
+        rules: Schema.optionalKey(Schema.Array(AllowRule)),
         /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리. 이 물음은 DM 을 연 사람만 답한다 */
         widening: Schema.optionalKey(Widening),
     }),

@@ -201,6 +201,14 @@ describe("세션 화면 상태", () =>
         expect(view.turns.find((turn) => turn.kind === "approval")).toMatchObject({ canAlwaysAllow: true, decision: "always" });
     });
 
+    it("물음에 실린 받을 규칙은 승인 카드로 옮기고, 규칙이 없는 옛 물음은 규칙 없이 선다", () =>
+    {
+        const rules = [{ toolName: "Bash", ruleContent: "node src/index.js" }];
+
+        expect(pendingApproval(fold([started, said, edit, { ...asked, canAlwaysAllow: true, rules }]))?.rules).toEqual(rules);
+        expect(pendingApproval(fold([started, said, edit, asked]))).not.toHaveProperty("rules");
+    });
+
     it("차례가 끝나며 바뀐 파일이 있으면 바뀐 파일 카드가 서고, 없으면 서지 않는다", () =>
     {
         const files = [{ path: "README.md", added: 3, removed: 1 }];

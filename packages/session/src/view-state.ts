@@ -1,4 +1,4 @@
-import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions, Widening } from "./events";
+import type { AllowRule, Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions, Widening } from "./events";
 import type { Todo } from "./tasks";
 import type { Answers, Question } from "./questions";
 
@@ -92,6 +92,8 @@ export type Turn =
         readonly toolName: string;
         readonly input: Readonly<Record<string, unknown>>;
         readonly canAlwaysAllow: boolean;
+        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 물음에는 없다 */
+        readonly rules?: ReadonlyArray<AllowRule>;
         readonly decision?: Decision;
         /** 그 차례를 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
         readonly startedBy?: SpeakerRef;
