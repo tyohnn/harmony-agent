@@ -128,7 +128,8 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
 
         if (got.ok)
         {
-            setThreads(got.value);
+            // ⚠ 같은 답이면 상태를 바꾸지 않는다. 몇 초마다 다시 읽을 때 무대 전체를 다시 그리지 않게 한다
+            setThreads((current) => (JSON.stringify(current) === JSON.stringify(got.value) ? current : got.value));
         }
 
         setRefused(!got.ok && refusedRead(got.status));
