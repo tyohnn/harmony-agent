@@ -33,7 +33,8 @@ import { buildTree } from "./tree";
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
  * ⚠ 쓰지 못하는 공간(`readOnly`, 소유자가 아닌 사람의 에이전트 공간)은 만들기 단추 없이 읽기만 한다. 창구도 같은 판정으로 거절한다.
- * ⚠ **파일 목록은 서버가 읽어 넘긴다(`listing`).** 만들기 · 올리기 · 고치기 뒤에는 서버가 다시 그린다(`router.refresh()`, `.claude/rules/data-fetching.md`).
+ * ⚠ **파일 목록은 서버가 읽어 넘긴다(`listing`).** 글 파일 · 링크를 쓰는 것은 Server Action(`writeDriveFileAction`)이라 끝나면 서버가 다시 그린다.
+ *    올리기(바이트)는 창구를 부르고 `router.refresh()` 한다(`.claude/rules/data-fetching.md`).
  * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
 /** 연 파일. 공유받은 파일이면 어느 공간에서 왔는지를 함께 든다 */
@@ -128,7 +129,6 @@ export function DriveBrowser({ space: given, listing, openPath, readOnly, classN
         setError(saved.kind === "conflict" ? "같은 경로에 파일이 이미 있어서 그 파일을 열었어요." : null);
         setCreating(false);
         setOpen({ path });
-        await reload();
     };
 
     const paste = async (url: string, title: string): Promise<void> =>
@@ -145,7 +145,6 @@ export function DriveBrowser({ space: given, listing, openPath, readOnly, classN
         setError(saved.kind === "conflict" ? "같은 이름의 링크가 이미 있어서 그 링크를 열었어요." : null);
         setCreating(false);
         setOpen({ path: saved.path });
-        await reload();
     };
 
     const upload = async (event: ChangeEvent<HTMLInputElement>): Promise<void> =>

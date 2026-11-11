@@ -2,6 +2,8 @@ import { Schema } from "effect";
 
 import { DRIVE_FILE_LIMIT, MEMORY_STATUSES, type ContestChoice, MEMORY_TYPES, ShareAccess, type SpaceScope } from "@os-playground/agents";
 
+import { writeDriveFileAction } from "@/app/(app)/_lib/driveActions";
+
 import { spaceParam } from "./drive";
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
@@ -96,14 +98,14 @@ export type Saved =
     | { readonly kind: "conflict" }
     | { readonly kind: "failed"; readonly error: string };
 
-const Written = Schema.Union([
+export const Written = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("written"), version: Schema.Number }),
     Schema.Struct({ kind: Schema.Literal("unchanged") }),
 ]);
 
 export const writeFile = async (space: SpaceScope, change: { readonly path: string; readonly content: string; readonly baseVersion: number }): Promise<Saved> =>
 {
-    const sent = await send(Written, paths.driveFileApi(space), json("PUT", change));
+    const sent = await writeDriveFileAction(space, change);
 
     if (sent.ok)
     {
