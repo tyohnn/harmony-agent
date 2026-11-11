@@ -4,10 +4,10 @@ import { navigation, paths } from "./paths";
 
 describe("사이드바의 메뉴", () =>
 {
-    it("루트 메뉴는 에이전트 · 사용자 지정 · 앱 · 드라이브 차례이고 팀과 스킬은 루트가 아니다", () =>
+    it("루트 메뉴는 에이전트 · 드라이브 · 앱 · 사용자 지정 차례이고 팀과 스킬은 루트가 아니다", () =>
     {
-        expect(navigation.roots.map((item) => item.label)).toEqual(["에이전트", "사용자 지정", "앱", "드라이브"]);
-        expect(navigation.roots.map((item) => item.root)).toEqual(["agents", "customize", "apps", "drive"]);
+        expect(navigation.roots.map((item) => item.label)).toEqual(["에이전트", "드라이브", "앱", "사용자 지정"]);
+        expect(navigation.roots.map((item) => item.root)).toEqual(["agents", "drive", "apps", "customize"]);
     });
 
     it("사용자 지정 메뉴는 스킬 · 커넥터 · 깃허브 · 팀 템플릿이다", () =>
@@ -15,10 +15,9 @@ describe("사이드바의 메뉴", () =>
         expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/skills", "/customize/connectors", "/customize/github", "/customize/templates"]);
     });
 
-    it("앱 메뉴는 앱 · 기본 앱 · 개발자 콘솔이고 스토어와 내 연결은 없다", () =>
+    it("앱은 들어간 겹의 메뉴가 없다", () =>
     {
-        expect(navigation.apps.map((item) => item.label)).toEqual(["앱", "기본 앱", "개발자 콘솔"]);
-        expect(navigation.apps.map((item) => item.href)).toEqual([paths.apps(), paths.linkDefaults(), paths.console()]);
+        expect(Object.keys(navigation)).not.toContain("apps");
     });
 });
 

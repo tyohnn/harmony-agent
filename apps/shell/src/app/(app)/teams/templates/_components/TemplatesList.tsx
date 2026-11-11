@@ -23,7 +23,7 @@ import { since } from "../../../agents/_components/labels";
  * ⚠ 템플릿은 팀에서 만든다(팀 설정의 「이 팀으로 템플릿 만들기」). 빈 템플릿을 여기서 만들지 않는다. 팀원이 없는 템플릿은 넣을 수 없다.
  * ⚠ 실물 화면이 없어 모양은 에이전트 목록(Console)을 따랐다(`docs/findings.md`).
  */
-export function TemplatesList()
+export function TemplatesList({ query = "" }: { /** 위 줄의 검색어. 이름 · 설명에 들어 있는 템플릿만 남긴다(대소문자를 가리지 않는다) */ readonly query?: string })
 {
     const router = useRouter();
     const [templates, setTemplates] = useState<ReadonlyArray<TemplateRow> | undefined | null>(null);
@@ -34,17 +34,20 @@ export function TemplatesList()
         void listTemplates().then(setTemplates);
     }, []);
 
+    const needle = query.trim().toLowerCase();
+    const shown = templates === null || templates === undefined || needle === ""
+        ? templates
+        : templates.filter((template) => `${template.name} ${template.description ?? ""}`.toLowerCase().includes(needle));
+
     return (
         <>
             {templates === undefined
                 ? <ErrorText>템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                : templates?.length === 0
+                : shown?.length === 0
                     ? (
-                        <EmptyState
-                            media={<Layers className="size-6" aria-hidden />}
-                            title="아직 템플릿이 없어요"
-                            description="팀 설정에서 그 팀으로 템플릿을 만들 수 있어요."
-                        />
+                        needle === ""
+                            ? <EmptyState media={<Layers className="size-6" aria-hidden />} title="아직 템플릿이 없어요" description="팀 설정에서 그 팀으로 템플릿을 만들 수 있어요." />
+                            : <EmptyState media={<Layers className="size-6" aria-hidden />} title={`「${query.trim()}」에 맞는 템플릿이 없어요`} description="다른 이름으로 찾아보세요." />
                     )
                     : (
                         <Table aria-label="템플릿" aria-busy={templates === null || undefined}>
@@ -57,7 +60,7 @@ export function TemplatesList()
                                 </TableRow>
                             </TableHeader>
                             <TableBody data-reveal={templates === null ? undefined : ""}>
-                                {templates === null ? <PendingTableRows columns={4} /> : templates.map((template) => (
+                                {shown === null || shown === undefined ? <PendingTableRows columns={4} /> : shown.map((template) => (
                                     <TableRow key={template.id} className="cursor-pointer" onClick={() => router.push(paths.template(template.id))}>
                                         <TableCell>
                                             <span className="flex flex-col">
@@ -73,6 +76,24 @@ export function TemplatesList()
                             </TableBody>
                         </Table>
                     )}
-    </>
-);
+        </>
+    );
+}
+
+/** 템플릿 목록이 오기 전의 얼굴. 표 머리는 서 있고 줄 자리에 막대 줄이 선다 */
+export function TemplatesListPending()
+{
+    return (
+        <Table aria-label="템플릿" aria-busy>
+            <TableHeader>
+                <TableRow>
+                    <TableHead>이름</TableHead>
+                    <TableHead>팀원</TableHead>
+                    <TableHead>버전</TableHead>
+                    <TableHead>마지막 업데이트</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody><PendingTableRows columns={4} /></TableBody>
+        </Table>
+    );
 }

@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, ExternalLink, Folder, GitBranch, Layers, Link, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Folder, GitBranch, Layers, Link, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -343,7 +343,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「대화 찾기…」는 사이드바가 따로 그린다.
- * - `customize` · `apps` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트는 메뉴 없이 한 화면이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
+ * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트 · 앱은 메뉴 없이 한 화면이고 앱의 기본 앱 · 개발자 콘솔은 화면 위의 탭(`AppsTabs`)이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
  *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 묶음에만 선다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
@@ -352,9 +352,9 @@ export interface NavItem
 export const navigation = {
     roots: [
         { root: "agents", label: "에이전트", href: paths.agents(), icon: Bot },
-        { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
-        { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
+        { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
+        { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
     ],
     customize: [
         { label: "스킬", href: paths.skills(), icon: Sparkles },
@@ -362,16 +362,10 @@ export const navigation = {
         { label: "깃허브", href: paths.github(), icon: GitBranch },
         { label: "팀 템플릿", href: paths.templates(), icon: Layers },
     ],
-    apps: [
-        { label: "앱", href: paths.apps(), icon: Blocks, exact: true },
-        { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
-        { label: "개발자 콘솔", href: paths.console(), icon: Code },
-    ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],
 } as const satisfies {
     readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "customize" | "apps" | "drive" }>;
     readonly customize: ReadonlyArray<NavItem>;
-    readonly apps: ReadonlyArray<NavItem>;
     readonly drive: ReadonlyArray<NavItem>;
 };
 
