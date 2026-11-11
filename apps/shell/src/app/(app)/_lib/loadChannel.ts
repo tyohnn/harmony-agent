@@ -5,7 +5,7 @@ import { GET as staffingGet } from "@/app/api/projects/[id]/staffing/route";
 import { GET as teamGet } from "@/app/api/teams/[id]/route";
 import { channelSnapshot, type ChannelKind, type RouteCaller } from "@/app/api/_lib/channelSnapshot";
 import { ChannelFeed } from "@/lib/channelApi";
-import { DriveEntry } from "@/lib/driveApi";
+import { DriveEntry, listingOf, type DriveListing } from "@/lib/driveApi";
 import { paths } from "@/lib/paths";
 import { readSent, type Sent } from "@/lib/request";
 import { Staffing, TeamDetail } from "@/lib/teamsApi";
@@ -23,6 +23,8 @@ export interface ChannelView
     /** 404 면 없거나 볼 수 없는 채널이다 */
     readonly feed: Sent<ChannelFeed>;
     readonly files: ReadonlyArray<DriveEntry>;
+    /** 「파일 및 링크」 탭이 그리는 같은 목록(읽지 못함 · 실패를 가른다) */
+    readonly listing: DriveListing;
     readonly digest: string;
 }
 
@@ -35,7 +37,7 @@ export const loadChannel = async (kind: ChannelKind, id: string): Promise<Channe
     const snapshot = await channelSnapshot(serverCall, kind, id);
     const [feed, files] = await Promise.all([readSent(ChannelFeed, asResponse(snapshot.feed)), readSent(Schema.Array(DriveEntry), asResponse(snapshot.files))]);
 
-    return { feed, files: files.ok ? files.value : [], digest: snapshot.digest };
+    return { feed, files: files.ok ? files.value : [], listing: listingOf(files), digest: snapshot.digest };
 };
 
 export const loadTeam = (id: string): Promise<Sent<TeamDetail>> => readRoute(TeamDetail, teamGet, paths.teamApi(id), { params: { id } });

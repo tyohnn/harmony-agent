@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
 import { PendingText } from "@os-playground/blocks/pending";
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -9,11 +9,12 @@ import { Button } from "@os-playground/ui/components/button";
 import { Link, Plus, Share, Upload } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
-import { listSpace, uploadFile, writeFile, type DriveEntry, type SharedMark } from "@/lib/driveApi";
+import { uploadFile, writeFile, type DriveListing, type SharedMark } from "@/lib/driveApi";
 import { parseSpace, spaceParam } from "@/lib/drive";
 import { saveLink } from "@/lib/linkApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { useHydrated } from "@/lib/useHydrated";
+import { useRefresh } from "@/components/channel/useRefresh";
 
 import { FileEditor } from "./FileEditor";
 import { FileTree } from "./FileTree";
@@ -32,10 +33,9 @@ import { buildTree } from "./tree";
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
  * ⚠ 쓰지 못하는 공간(`readOnly`, 소유자가 아닌 사람의 에이전트 공간)은 만들기 단추 없이 읽기만 한다. 창구도 같은 판정으로 거절한다.
+ * ⚠ **파일 목록은 서버가 읽어 넘긴다(`listing`).** 만들기 · 올리기 · 고치기 뒤에는 서버가 다시 그린다(`router.refresh()`, `.claude/rules/data-fetching.md`).
  * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
-type Listing = { readonly kind: "loading" } | { readonly kind: "unreadable" } | { readonly kind: "failed"; readonly error: string } | { readonly kind: "ready"; readonly entries: ReadonlyArray<DriveEntry> };
-
 /** 연 파일. 공유받은 파일이면 어느 공간에서 왔는지를 함께 든다 */
 interface Opened
 {
@@ -77,8 +77,10 @@ export function DriveBrowserPending({ className }: { readonly className?: string
     );
 }
 
-export function DriveBrowser({ space: given, openPath, readOnly, className }: {
+export function DriveBrowser({ space: given, listing, openPath, readOnly, className }: {
     readonly space: SpaceScope;
+    /** 서버가 읽은 이 공간의 파일 목록 */
+    readonly listing: DriveListing;
     /** 처음 열어 둘 파일. 채널의 파일 카드가 넘긴다 */
     readonly openPath?: string;
     /** 이 공간에 쓰지 못하는 까닭. 주면 만들기 · 올리기 · 링크 단추를 걷고 그 글을 파일 나무 위에 적는다 */
@@ -90,7 +92,6 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     // ⚠ 부르는 쪽이 그릴 때마다 새 객체를 넘겨도 같은 공간이면 같은 값으로 둔다. 그러지 않으면 프로젝트 화면이 2초마다 다시 그릴 때
     //    연 파일과 고치던 글이 처음으로 돌아간다
     const space = useMemo(() => given, [key]);
-    const [listing, setListing] = useState<Listing>({ kind: "loading" });
     const [open, setOpen] = useState<Opened | null>(openPath === undefined ? null : { path: openPath });
     const [creating, setCreating] = useState<"file" | "link" | false>(false);
     const [error, setError] = useState<string | null>(null);
@@ -100,19 +101,18 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     // ⚠ 공유받은 파일은 주인 공간에서 연다. 그릴 때마다 새 객체를 넘기면 연 파일과 고치던 글이 처음으로 돌아가므로 주인 공간이 같으면 같은 값으로 둔다
     const openSpace = useMemo(() => (sharedFrom === undefined ? space : (parseSpace(sharedFrom) ?? space)), [space, sharedFrom]);
 
-    const reload = useCallback(async (): Promise<void> =>
+    const refresh = useRefresh();
+    const reload = async (): Promise<void> =>
     {
-        const sent = await listSpace(space);
+        refresh();
+    };
 
-        setListing(sent.ok ? { kind: "ready", entries: sent.value } : sent.status === 404 ? { kind: "unreadable" } : { kind: "failed", error: sent.error });
-    }, [space]);
-
+    // ⚠ 채널의 파일 카드가 다른 파일을 가리키면 그 파일을 연다. 값을 읽지 않고 고른 것만 맞춘다
     useEffect(() =>
     {
         setOpen(openPath === undefined ? null : { path: openPath });
         setCreating(false);
-        void reload();
-    }, [reload, openPath]);
+    }, [space, openPath]);
 
     const create = async (path: string, content: string): Promise<void> =>
     {
@@ -225,7 +225,6 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                         : null}
                 </div>
                 {readOnly === undefined ? null : <p className="px-1.5 pb-1 text-muted-foreground">{readOnly}</p>}
-                {listing.kind === "loading" ? <PendingFileRows /> : null}
                 <FileTree
                     nodes={buildTree(own.map((entry) => entry.path))}
                     open={creating !== false || open?.shared !== undefined ? null : (open?.path ?? null)}
