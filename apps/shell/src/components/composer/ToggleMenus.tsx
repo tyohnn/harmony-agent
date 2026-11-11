@@ -106,7 +106,7 @@ export function ToggleSubmenus({ handle }: { readonly handle: TogglesHandle })
                         스킬 관리
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <Rows rows={toggles === undefined || toggles === null ? toggles : toggles.skills} empty="쓸 수 있는 스킬이 없어요" onFlip={onFlip} />
+                    <Rows rows={toggles === undefined || toggles === null ? toggles : toggles.skills} empty="설치한 스킬이 없어요" onFlip={onFlip} />
                 </DropdownMenuSubContent>
             </DropdownMenuSub>
         </>

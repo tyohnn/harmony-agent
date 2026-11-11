@@ -104,7 +104,7 @@ export const alwaysAllowNote =(rules: ReadonlyArray<AllowRule> | undefined): Alw
     }
 
     return {
-        text: rules.length === 1 ? "항상 허용하면 다음부터 이건 묻지 않아요." : `항상 허용하면 다음부터 이 ${rules.length}가지는 묻지 않아요.`,
+        text: rules.length === 1 ? "항상 허용하면 다음부터 아래 일은 묻지 않아요." : `항상 허용하면 다음부터 아래 일 ${rules.length}개는 묻지 않아요.`,
         items: rules.map(ruleLabel),
     };
 };

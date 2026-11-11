@@ -13,9 +13,9 @@ describe("「항상 허용」의 규칙 글", () =>
 
     it("승인 카드는 받을 규칙이 하나면 그 규칙을, 여럿이면 수와 함께 규칙마다 한 줄을 세운다", () =>
     {
-        expect(alwaysAllowNote([{ toolName: "Bash", ruleContent: "npm test" }])).toEqual({ text: "항상 허용하면 다음부터 이건 묻지 않아요.", items: ["npm test"] });
+        expect(alwaysAllowNote([{ toolName: "Bash", ruleContent: "npm test" }])).toEqual({ text: "항상 허용하면 다음부터 아래 일은 묻지 않아요.", items: ["npm test"] });
         expect(alwaysAllowNote([{ toolName: "Read", ruleContent: "//tmp/out/**" }, { toolName: "Read", ruleContent: "//var/log/**" }])).toEqual({
-            text: "항상 허용하면 다음부터 이 2가지는 묻지 않아요.",
+            text: "항상 허용하면 다음부터 아래 일 2개는 묻지 않아요.",
             items: ["Read //tmp/out/**", "Read //var/log/**"],
         });
     });
