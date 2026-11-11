@@ -393,8 +393,14 @@ test.describe("앱 화면 7b", () =>
     {
         // ⚠ 대화 안의 화면 위 도구 줄(4단계)에서 연다. 크게 보기의 머리에서 여는 길은 위 테스트가 잰다
         await open(page);
+
+        // 대화 안의 화면 위 도구 줄(4단계): 화면마다 「{앱} 도구」 이름을 달고 크게 보기 머리와 같은 단추가 선다
+        const tools = widgets(page).nth(1).getByRole("toolbar", { name: / 도구$/ });
+
+        await expect(tools.getByRole("button", { name: "크게 보기", exact: true })).toBeVisible();
+        await expect(tools.getByRole("button", { name: "댓글", exact: true })).toBeVisible();
         await widgets(page).nth(1).screenshot({ path: test.info().outputPath("widget-inline-tools.png") });
-        await widgets(page).nth(1).getByRole("toolbar").getByRole("button", { name: "공유", exact: true }).click();
+        await tools.getByRole("button", { name: "공유", exact: true }).click();
 
         const dialog = page.locator('[data-slot="widget-share"]');
         const section = dialog.locator('[data-slot="public-link"]');
