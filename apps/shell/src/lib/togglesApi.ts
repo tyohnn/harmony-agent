@@ -18,12 +18,12 @@ export const readToggles = async (instanceId?: string): Promise<Toggles | undefi
     }
 };
 
-/** 하나를 켜거나 끈다. 받았으면 `true` 다 */
-export const saveToggle = async (item: { readonly kind: ToggleKind; readonly id: string }, on: boolean): Promise<boolean> =>
+/** 그 배포와의 DM 에서 하나를 켜거나 끈다. 받았으면 `true` 다 */
+export const saveToggle = async (instanceId: string, item: { readonly kind: ToggleKind; readonly id: string }, on: boolean): Promise<boolean> =>
 {
     try
     {
-        const response = await fetch(paths.togglesApi(), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...item, on }) });
+        const response = await fetch(paths.togglesApi(), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ instanceId, ...item, on }) });
 
         return response.ok;
     }

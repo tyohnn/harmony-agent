@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { narrowSkills, turnedOffOf } from "./toggle";
+import { narrowSkills, toggleSeatKey, turnedOffOf } from "./toggle";
 
 /**
- * 사람이 DM 의 「+」 메뉴에서 끈 커넥터(앱)와 스킬(2026-11-11,
- * `docs/decisions/2026-11-11-DM-의-커넥터와-스킬은-사람이-끈-것만-장부에-적고-그-사람의-DM-차례에서-뺀다.md`).
+ * 자리마다 끈 커넥터(앱)와 스킬(2026-11-11,
+ * `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  */
 describe("사람이 끈 앱과 스킬", () =>
 {
@@ -19,10 +19,19 @@ describe("사람이 끈 앱과 스킬", () =>
 
     it("끈 스킬은 그 차례의 스킬 필터에서 뺀다 — 정의에 스킬 필터가 없으면 실린 스킬에서 끈 것만 뺀 필터를 둔다", () =>
     {
-        const loaded = ["todo:triage", "todo:report", "org:회의록"];
+        expect(narrowSkills(undefined, ["todo:triage", "todo:report", "org:회의록"], new Set(["todo:triage"]))).toEqual(["todo:report", "org:회의록"]);
+    });
 
-        expect(narrowSkills(undefined, loaded, new Set(["todo:triage"]))).toEqual(["todo:report", "org:회의록"]);
-        expect(narrowSkills(["todo:triage", "org:회의록"], loaded, new Set(["todo:triage"]))).toEqual(["org:회의록"]);
+    it("정의가 적은 스킬 필터는 끈 목록과 상관없이 그대로다", () =>
+    {
+        expect(narrowSkills(["todo:triage", "org:회의록"], ["todo:triage", "org:회의록"], new Set(["todo:triage"]))).toEqual(["todo:triage", "org:회의록"]);
+    });
+
+    it("자리의 열쇠는 DM 이면 배포와 사람, 채널이면 채널 하나다", () =>
+    {
+        expect(toggleSeatKey({ kind: "dm", instanceId: "i1", userId: "u1" })).toBe("dm:i1:u1");
+        expect(toggleSeatKey({ kind: "team", teamId: "t1" })).toBe("team:t1");
+        expect(toggleSeatKey({ kind: "project", projectId: "p1" })).toBe("project:p1");
     });
 
     it("실린 스킬 가운데 끈 것이 없으면 필터를 그대로 둔다 — 필터가 없던 차례에 필터를 새로 두지 않는다", () =>

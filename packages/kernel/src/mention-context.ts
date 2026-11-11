@@ -7,7 +7,7 @@ import type { KernelConfig } from "./config";
 import { listApps } from "./apps";
 import { listSpace, listSpaces, readDriveFile } from "./drive";
 import { scopeOf, spaceId } from "./system-tools/drive";
-import { turnedOffFor, withoutOffApps } from "./toggles";
+import { dmInstance, turnedOffFor, withoutOffApps } from "./toggles";
 
 /**
  * 멘션의 문맥(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
@@ -134,12 +134,12 @@ export type MentionCandidate = Mention & { readonly detail: string };
 export const CANDIDATE_FILES = 200;
 
 /**
- * 부른 사람이 `@` 로 고를 수 있는 것: 읽을 수 있는 공간(공용 · 팀 · 프로젝트)의 파일, 볼 수 있는 채널, 설치한 앱 가운데 그 사람이 끄지 않은 것.
+ * 부른 사람이 `@` 로 고를 수 있는 것: 읽을 수 있는 공간(공용 · 팀 · 프로젝트)의 파일, 볼 수 있는 채널, 설치한 앱 가운데 그 사람이 그 배포와의 DM 에서 끄지 않은 것.
  *
  * ⚠ 판정은 드라이브 API 와 채널의 보는 판정을 그대로 지난다. 사람이 아니면 빈 목록이다. 에이전트 · DM 공간의 파일은 싣지 않는다
  *    (`readableSpaces` 가 싣지 않는 자리다).
  */
-export const mentionCandidates = async (config: KernelConfig): Promise<ReadonlyArray<MentionCandidate>> =>
+export const mentionCandidates = async (config: KernelConfig, instanceId?: string): Promise<ReadonlyArray<MentionCandidate>> =>
 {
     if (config.principal.kind !== "person")
     {
@@ -153,9 +153,9 @@ export const mentionCandidates = async (config: KernelConfig): Promise<ReadonlyA
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
         listApps(config),
-        turnedOffFor(userId, config),
+        dmInstance(instanceId, config).then((instance) => (instance === undefined ? undefined : turnedOffFor(userId, instance.id, config))),
     ]);
-    // ⚠ 그 사람이 「+」 메뉴에서 끈 앱은 고를 수 없다. DM 의 차례가 싣지 않기 때문이다(2026-11-11, `toggles.ts`)
+    // ⚠ 그 사람이 그 배포(주지 않으면 하모니)와의 DM 에서 끈 앱은 고를 수 없다. DM 의 차례가 싣지 않기 때문이다(2026-11-11, `toggles.ts`)
     const apps = withoutOffApps(installed, off);
     const listed = await Promise.all((spaces ?? []).filter((space) => MENTION_SPACES.has(space.scope.kind)).map(async (space) => ({ space, entries: (await listSpace(space.scope, { type: "user_actor", userId }, config)) ?? [] })));
     const files = listed.flatMap(({ space, entries }) => entries.filter((entry) => entry.shared === undefined).map((entry): MentionCandidate => ({

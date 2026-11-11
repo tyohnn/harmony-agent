@@ -53,8 +53,14 @@ export const useToggles = (enabled: boolean, instanceId?: string): TogglesHandle
         toggles,
         flip: (item, on) =>
         {
+            if (toggles === undefined || toggles === null)
+            {
+                return;
+            }
+
             setToggles((current) => (current === undefined || current === null ? current : withToggle(current, item, on)));
-            void saveToggle(item, on).then((saved) =>
+            // ⚠ 끈 것은 그 배포와의 DM 에만 걸린다. 창구가 고른 배포(하모니면 그 번호)로 보낸다
+            void saveToggle(toggles.instanceId, item, on).then((saved) =>
             {
                 if (!saved)
                 {

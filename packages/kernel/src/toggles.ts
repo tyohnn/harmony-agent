@@ -1,5 +1,5 @@
 import { ORG_HOLDER, connectionView, personHolder, type AppManifest } from "@os-playground/apps";
-import { currentVersionOf, loadedApps, loadedSkills, narrowSkills, TOGGLE_ID_LIMIT, turnedOffOf, validSkillName, type SessionRecord, type ToggleItem, type ToggleKind, type TurnedOff } from "@os-playground/agents";
+import { currentVersionOf, loadedApps, loadedSkills, narrowSkills, TOGGLE_ID_LIMIT, toggleSeatKey, turnedOffOf, validSkillName, type SessionRecord, type ToggleItem, type ToggleKind, type TurnedOff } from "@os-playground/agents";
 
 import { appConnection } from "./app-auth/connect";
 import { installedVersionId } from "./app-skills";
@@ -43,21 +43,30 @@ export const dmOpenerOf = (record: Pick<SessionRecord, "header" | "openedBy"> | 
 
 const NOTHING_OFF: TurnedOff = { apps: new Set(), skills: new Set() };
 
-/** 그 사람이 끈 것. 읽지 못하면 끈 것이 없다 */
-export const turnedOffFor = async (userId: string, config: KernelConfig): Promise<TurnedOff> =>
-    turnedOffOf(await config.store.listTurnedOff(config.tenantId, userId).catch((error: unknown) =>
+/** 그 사람이 그 배포와의 DM 에서 끈 것. 읽지 못하면 끈 것이 없다 */
+export const turnedOffFor = async (userId: string, instanceId: string, config: KernelConfig): Promise<TurnedOff> =>
+    turnedOffOf(await config.store.listTurnedOff(config.tenantId, toggleSeatKey({ kind: "dm", instanceId, userId })).catch((error: unknown) =>
     {
         console.error(`[kernel] 끈 커넥터 · 스킬을 읽지 못했어요(${userId})`, error);
 
         return [];
     }));
 
+/** 그 사람이 DM 을 열 수 있는 배포. 주지 않으면 하모니다. 없거나 보관했으면 `undefined` 다 */
+export const dmInstance = async (instanceId: string | undefined, config: KernelConfig): Promise<{ readonly id: string } | undefined> =>
+{
+    const instance = instanceId === undefined ? await harmonyOf(config) : await config.store.getInstance(config.tenantId, instanceId);
+
+    return instance === undefined || instance.status === "archived" ? undefined : instance;
+};
+
 /** 그 세션의 차례에 걸 끈 목록. DM · DM 스레드면 그 DM 을 연 사람의 것이고, 아니면 `undefined`(좁히지 않는다)다 */
 export const dmTurnedOff = async (sessionId: string, config: KernelConfig): Promise<TurnedOff | undefined> =>
 {
-    const opener = dmOpenerOf(await config.store.getSession(config.tenantId, sessionId));
+    const record = await config.store.getSession(config.tenantId, sessionId);
+    const opener = dmOpenerOf(record);
 
-    return opener === undefined ? undefined : turnedOffFor(opener, config);
+    return opener === undefined || record?.instanceId === undefined ? undefined : turnedOffFor(opener, record.instanceId, config);
 };
 
 /** 끈 앱을 뺀다. 끈 목록이 없으면 그대로다 */
@@ -131,16 +140,14 @@ const byName = (left: ToggleRow, right: ToggleRow): number => left.name.localeCo
 export const dmToggles = async (instanceId: string | undefined, config: KernelConfig): Promise<DmToggles | undefined> =>
 {
     const person = personOf(config);
-    const instance = person === undefined
-        ? undefined
-        : instanceId === undefined ? await harmonyOf(config) : await config.store.getInstance(config.tenantId, instanceId);
+    const instance = person === undefined ? undefined : await dmInstance(instanceId, config);
 
-    if (person === undefined || instance === undefined || instance.status === "archived")
+    if (person === undefined || instance === undefined)
     {
         return undefined;
     }
 
-    const [loaded, installed, off] = await Promise.all([loadedForSeat({ instanceId: instance.id }, config), listApps(config), turnedOffFor(person.userId, config)]);
+    const [loaded, installed, off] = await Promise.all([loadedForSeat({ instanceId: instance.id }, config), listApps(config), turnedOffFor(person.userId, instance.id, config)]);
     const attached = new Set(loadedApps(loaded));
     const apps = installed.filter((app) => attached.has(app.id));
     const appRows = await Promise.all(apps.map(async (app): Promise<ToggleRow> =>
@@ -158,11 +165,12 @@ export const dmToggles = async (instanceId: string | undefined, config: KernelCo
  * 그 사람의 것 하나를 켜거나 끈다. 이 조직에 설치하지 않은 앱 · 없는 스킬(설치한 앱의 스킬과 보관하지 않은 독립 스킬 밖)이면 `missing` 이다.
  * 사람이 아니면 `missing` 이다.
  */
-export const setDmToggle = async (item: ToggleItem, on: boolean, config: KernelConfig, now: Date = new Date()): Promise<"saved" | "missing"> =>
+export const setDmToggle = async (instanceId: string, item: ToggleItem, on: boolean, config: KernelConfig, now: Date = new Date()): Promise<"saved" | "missing"> =>
 {
     const person = personOf(config);
+    const instance = person === undefined ? undefined : await dmInstance(instanceId, config);
 
-    if (person === undefined || item.id === "" || item.id.length > TOGGLE_ID_LIMIT)
+    if (person === undefined || instance === undefined || item.id === "" || item.id.length > TOGGLE_ID_LIMIT)
     {
         return "missing";
     }
@@ -177,7 +185,7 @@ export const setDmToggle = async (item: ToggleItem, on: boolean, config: KernelC
         return "missing";
     }
 
-    await config.store.setToggle(config.tenantId, person.userId, item, on, now.toISOString());
+    await config.store.setToggle(config.tenantId, toggleSeatKey({ kind: "dm", instanceId: instance.id, userId: person.userId }), item, on, now.toISOString());
 
     return "saved";
 };

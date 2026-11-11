@@ -3,9 +3,9 @@ import type { ToggleItem } from "./toggle";
 import type { ToggleStore } from "./store-toggles";
 
 /**
- * 메모리 장부의 끈 커넥터 · 스킬(2026-11-11). 열쇠는 (조직, 사람, 종류, 번호)라 Postgres 의 기본 키와 같은 규칙이다.
+ * 메모리 장부의 끈 커넥터 · 스킬(2026-11-11). 열쇠는 (조직, 자리, 종류, 번호)라 Postgres 의 기본 키와 같은 규칙이다.
  */
-const keyOf = (tenantId: string, userId: string, item: ToggleItem): string => JSON.stringify([tenantId, userId, item.kind, item.id]);
+const keyOf = (tenantId: string, seat: string, item: ToggleItem): string => JSON.stringify([tenantId, seat, item.kind, item.id]);
 
 /** 글자의 부호 차례다. Postgres 의 `collate "C"` 와 같게 견준다 */
 const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -13,9 +13,9 @@ const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const ordered = (a: ToggleItem, b: ToggleItem): number => byCode(a.kind, b.kind) || byCode(a.id, b.id);
 
 export const memoryToggles = (state: LedgerState, save: () => void): ToggleStore => ({
-    setToggle: async (tenantId, userId, item, on, now) =>
+    setToggle: async (tenantId, seat, item, on, now) =>
     {
-        const key = keyOf(tenantId, userId, item);
+        const key = keyOf(tenantId, seat, item);
         const present = state.turnedOff[key] !== undefined;
 
         if (on && present)
@@ -25,10 +25,13 @@ export const memoryToggles = (state: LedgerState, save: () => void): ToggleStore
         }
         else if (!on && !present)
         {
-            state.turnedOff[key] = { tenantId, userId, kind: item.kind, id: item.id, createdAt: now };
+            state.turnedOff[key] = { tenantId, seat, kind: item.kind, id: item.id, createdAt: now };
             save();
         }
     },
-    listTurnedOff: async (tenantId, userId) =>
-        Object.values(state.turnedOff).filter((row) => row.tenantId === tenantId && row.userId === userId).map((row): ToggleItem => ({ kind: row.kind, id: row.id })).sort(ordered),
+    listTurnedOff: async (tenantId, seat) =>
+        Object.values(state.turnedOff)
+            .filter((row) => row.tenantId === tenantId && row.seat === seat)
+            .map((row): ToggleItem => ({ kind: row.kind, id: row.id }))
+            .sort(ordered),
 });
