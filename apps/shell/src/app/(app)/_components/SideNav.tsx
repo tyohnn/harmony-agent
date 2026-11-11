@@ -1,12 +1,13 @@
 "use client";
 
 import { Suspense, addTransitionType, startTransition, use, useEffect, useRef, useState, ViewTransition } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
+import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { channelOf, drillsDown, layerOf, sidebarSections, type Layer } from "@/lib/nav";
 import { fetchNavLists, type NavLists } from "@/lib/navLists";
-import { sessionIdOf } from "@/lib/paths";
+import { paths, sessionIdOf } from "@/lib/paths";
 import type { SearchItem } from "@/lib/search";
 
 import { CreateProjectDialog } from "../projects/_components/CreateProjectDialog";
@@ -29,11 +30,12 @@ const LAYER_ENTER = { "layer-in": "layer-from-right", "layer-out": "layer-from-l
 const LAYER_EXIT = { "layer-in": "layer-to-left", "layer-out": "layer-to-right", default: "layer-fade-out" } as const;
 
 /** 지금 겹 하나. 겹이 바뀌면 `key` 가 바뀌어 옛 겹은 나가고 새 겹이 들어온다 */
-function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onCreateProject, onBack }: {
+function Layers({ layer, pathname, lists, onSearch, onCreateDm, onCreateTeam, onCreateProject, onBack }: {
     readonly layer: Layer;
     readonly pathname: string;
     readonly lists: NavLists | undefined;
     readonly onSearch?: () => void;
+    readonly onCreateDm?: () => void;
     readonly onCreateTeam?: () => void;
     readonly onCreateProject?: () => void;
     readonly onBack?: () => void;
@@ -48,6 +50,7 @@ function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onCreateProjec
                         activeSession={sessionIdOf(pathname)}
                         sections={lists === undefined ? undefined : sidebarSections(lists)}
                         {...(onSearch === undefined ? {} : { onSearch })}
+                        {...(onCreateDm === undefined ? {} : { onCreateDm })}
                         {...(onCreateTeam === undefined ? {} : { onCreateTeam })}
                         {...(onCreateProject === undefined ? {} : { onCreateProject })}
                     />
@@ -77,9 +80,11 @@ export function SideNav({ lists }: { readonly lists: Promise<NavLists> })
 function LiveNav({ first }: { readonly first: Promise<NavLists> })
 {
     const pathname = usePathname();
+    const router = useRouter();
     const [lists, setLists] = useState<NavLists>(use(first));
     const fresh = useRef(true);
     const [searching, setSearching] = useState(false);
+    const [creatingDm, setCreatingDm] = useState(false);
     const [creatingTeam, setCreatingTeam] = useState(false);
     const [creatingProject, setCreatingProject] = useState(false);
     const [reload, setReload] = useState(0);
@@ -144,6 +149,7 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
                 pathname={pathname}
                 lists={lists}
                 onSearch={() => setSearching(true)}
+                onCreateDm={() => setCreatingDm(true)}
                 onCreateTeam={() => setCreatingTeam(true)}
                 onCreateProject={() => setCreatingProject(true)}
                 onBack={() => startTransition(() =>
@@ -154,6 +160,18 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
             />
 
             <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} onCreateProject={() => setCreatingProject(true)} />
+            <DeployAgentDialog
+                open={creatingDm}
+                onOpenChange={setCreatingDm}
+                title="에이전트 배포하기"
+                description="배포한 에이전트와 다이렉트 메시지로 이야기해요. 팀과 프로젝트에도 더할 수 있어요."
+                submitLabel="배포하고 DM 열기"
+                onDeployed={(deployment) =>
+                {
+                    setReload((count) => count + 1);
+                    router.push(paths.sessionsAs(deployment.id));
+                }}
+            />
             <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />
             <CreateProjectDialog open={creatingProject} onOpenChange={setCreatingProject} />
         </>

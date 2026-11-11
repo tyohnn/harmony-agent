@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 
 import type { Actor } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -9,18 +8,18 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Account, Bot, UserPlus } from "@os-playground/ui/icons";
+import { Account, Bot, Plus, UserPlus } from "@os-playground/ui/icons";
 
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
-import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { actorKey, addMember, removeMember, setLead, type TeamDetail } from "@/lib/teamsApi";
+import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 팀 › 팀원 탭. 사람과 배포가 한 목록에 들어온 차례로 선다.
  *
- * ⚠ 팀원은 이미 있는 배포에서 고른다. 배포가 없으면 에이전트 화면에서 먼저 배포를 만든다.
+ * ⚠ 에이전트 팀원은 이미 배포된 에이전트에서 고르거나, 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 더한다(2026-11-11).
  * ⚠ 팀 코디네이터는 배포 팀원 가운데 하나다. 팀 코디네이터를 팀에서 빼면 팀 코디네이터 자리가 빈다.
  * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 그 팀에는 팀 코디네이터를 바꾸는 단추를 두지 않는다.
  * ⚠ 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 고른다.
@@ -31,7 +30,7 @@ const actorOfMember = (member: Member): Actor => (member.type === "user" ? { typ
 
 export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail; readonly onChanged: () => void })
 {
-    const router = useRouter();
+    const [deploying, setDeploying] = useState(false);
     const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice>>([]);
     const [error, setError] = useState<string | null>(null);
 
@@ -68,15 +67,16 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                     )}
                 {joined.has(actorKey(me)) ? null : <DropdownMenuSeparator />}
                 <DropdownMenuGroup>
-                    <DropdownMenuLabel>배포</DropdownMenuLabel>
+                    <DropdownMenuLabel>배포된 에이전트</DropdownMenuLabel>
                     {free.map((deployment) => (
                         <DropdownMenuItem key={deployment.id} onClick={() => run(addMember(teamId, { type: "instance", instanceId: deployment.id }))}>
                             <span className="truncate">{deployment.name}</span>
                             <span className="ml-auto truncate text-muted-foreground">{deployment.agentName}</span>
                         </DropdownMenuItem>
                     ))}
-                    {free.length === 0 ? <DropdownMenuItem onClick={() => router.push(paths.agents())}>배포 만들러 가기</DropdownMenuItem> : null}
                 </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setDeploying(true)}><Plus aria-hidden />새 에이전트 배포하기</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -92,6 +92,14 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                 <div className="ml-auto shrink-0">{add}</div>
             </div>
             {error === null ? null : <ErrorText>{error}</ErrorText>}
+            <DeployAgentDialog
+                open={deploying}
+                onOpenChange={setDeploying}
+                title="새 에이전트 배포하기"
+                description={`배포하면 ${detail.team.name} 팀의 팀원이 돼요.`}
+                submitLabel="배포하고 팀에 더하기"
+                onDeployed={(deployment) => run(addMember(teamId, { type: "instance", instanceId: deployment.id }))}
+            />
             {detail.members.length === 0
                 ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀 코디네이터로 정해 보세요." />
                 : (

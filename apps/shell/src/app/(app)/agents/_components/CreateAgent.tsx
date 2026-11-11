@@ -16,7 +16,7 @@ import { createAgent } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { TEMPLATES } from "./templates";
+import { TEMPLATES } from "@/lib/agentTemplates";
 
 /**
  * 만들기. Console 의 만들기 화면을 따른다: 설명 한 칸, 템플릿 카드, 「빈 에이전트로 시작」.

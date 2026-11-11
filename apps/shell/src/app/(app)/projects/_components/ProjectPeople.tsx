@@ -6,14 +6,15 @@ import Link from "next/link";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
-import { Lock, UserPlus } from "@os-playground/ui/icons";
+import { Lock, Plus, UserPlus } from "@os-playground/ui/icons";
 
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { actorKey, actorOf, invite, setCoordinator, type Staffing } from "@/lib/teamsApi";
+import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -21,6 +22,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  *
  * ⚠ 코디네이터는 함께하는 팀의 에이전트와 초대한 에이전트 가운데서 고른다(`candidates`). 사람은 고르지 못하고, 비우지도 못한다.
  *    팀 밖의 에이전트를 맡기려면 먼저 초대한다.
+ * ⚠ 「초대하기」는 이미 배포된 에이전트를 고르거나 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 초대한다(2026-11-11).
  * ⚠ 초대한 이는 이 프로젝트의 공간을 읽고 쓴다. 팀은 여기서 더하거나 빼지 않는다(그 연산이 아직 없다).
  */
 export const participantCount = (staffing: Staffing): number =>
@@ -36,6 +38,7 @@ export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange, o
 {
     const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice>>([]);
     const [error, setError] = useState<string | null>(null);
+    const [deploying, setDeploying] = useState(false);
 
     useEffect(() =>
     {
@@ -103,13 +106,24 @@ export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange, o
                         <div className="flex items-center">
                             <h3 className="font-medium text-muted-foreground">초대한 이</h3>
                             <DropdownMenu>
-                                <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="ml-auto" disabled={outsiders.length === 0} />}>
+                                <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="ml-auto" />}>
                                     <UserPlus data-icon="inline-start" aria-hidden />초대하기
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    {outsiders.map((deployment) => (
-                                        <DropdownMenuItem key={deployment.id} onClick={() => run(invite(projectId, { type: "instance", instanceId: deployment.id }))}>{deployment.name}</DropdownMenuItem>
-                                    ))}
+                                <DropdownMenuContent align="end" className="min-w-56">
+                                    {outsiders.length === 0
+                                        ? null
+                                        : (
+                                            <>
+                                                <DropdownMenuGroup>
+                                                    <DropdownMenuLabel>배포된 에이전트</DropdownMenuLabel>
+                                                    {outsiders.map((deployment) => (
+                                                        <DropdownMenuItem key={deployment.id} onClick={() => run(invite(projectId, { type: "instance", instanceId: deployment.id }))}>{deployment.name}</DropdownMenuItem>
+                                                    ))}
+                                                </DropdownMenuGroup>
+                                                <DropdownMenuSeparator />
+                                            </>
+                                        )}
+                                    <DropdownMenuItem onClick={() => setDeploying(true)}><Plus aria-hidden />새 에이전트 배포하기</DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </div>
@@ -119,6 +133,14 @@ export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange, o
                     </section>
                     {error === null ? null : <ErrorText>{error}</ErrorText>}
                 </div>
+                <DeployAgentDialog
+                    open={deploying}
+                    onOpenChange={setDeploying}
+                    title="새 에이전트 배포하기"
+                    description="배포하면 이 프로젝트에 초대돼 프로젝트의 공간을 함께 읽고 써요."
+                    submitLabel="배포하고 초대하기"
+                    onDeployed={(deployment) => run(invite(projectId, { type: "instance", instanceId: deployment.id }))}
+                />
             </DialogContent>
         </Dialog>
     );

@@ -17,7 +17,7 @@ import { EXPLORE_TABS, exploreItems, exploreSections, featuredItems, matchesExpl
 import { createAgent, listAgents, type AgentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
-import { TEMPLATES } from "./templates";
+import { TEMPLATES } from "@/lib/agentTemplates";
 
 /**
  * 에이전트 탐색(2026-11-11). Grok 의 봇 마켓플레이스를 따른다: 머리 · 갈래 칩 · 검색 · 「추천」 카드 넷 · 갈래마다의 줄 묶음(「모두 보기」).
