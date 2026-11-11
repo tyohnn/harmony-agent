@@ -42,7 +42,7 @@ afterAll(() =>
 
 describe("차례에 싣는 커넥터의 연결", () =>
 {
-    it("커넥터에서 온 앱 서버는 도구 검색 뒤로 미루고, 붙여 넣은 사설 앱은 지금처럼 바로 싣는다", async () =>
+    it("커넥터에서 온 앱 서버도 붙여 넣은 사설 앱도 도구 검색 뒤로 미룬다", async () =>
     {
         await installConnector("board", {}, config);
         await installApp({ id: "cards", name: "카드", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, config);
@@ -50,7 +50,7 @@ describe("차례에 싣는 커넥터의 연결", () =>
         const turn = await appTurn(await listApps(config), "s1", context(), config);
 
         expect(turn.servers["board"]?.alwaysLoad).toBe(false);
-        expect(turn.servers["cards"]?.alwaysLoad).toBe(true);
+        expect(turn.servers["cards"]?.alwaysLoad).toBe(false);
         expect(turn.note).toBeUndefined();
     });
 
