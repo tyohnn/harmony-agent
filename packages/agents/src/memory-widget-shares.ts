@@ -1,5 +1,5 @@
 import type { LedgerState } from "./ledger";
-import type { WidgetShare, WidgetShareStore } from "./store-widget-shares";
+import { WIDGET_SHARE_LIST_MAX, type WidgetShare, type WidgetShareStore } from "./store-widget-shares";
 
 /**
  * 메모리 장부의 화면 공유. 공유마다 조직 번호를 함께 든다.
@@ -61,6 +61,13 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
 
             return found === undefined ? undefined : copy(found);
         },
+        listWidgetShares: async (tenantId) =>
+            Object.values(state.widgetShares)
+                .filter((stored) => stored.tenantId === tenantId)
+                .map((stored) => stored.share)
+                .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+                .slice(0, WIDGET_SHARE_LIST_MAX)
+                .map(copy),
         deleteWidgetShare: async (tenantId, shareId) =>
         {
             if (mine(tenantId, shareId) === undefined)

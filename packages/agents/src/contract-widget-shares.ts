@@ -133,4 +133,39 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.setWidgetSharePublic(B, shareId, null, at(4))).toBeUndefined();
         expect(await store.findWidgetShareByPublicHash(hash)).toMatchObject({ tenantId: A, share: { id: shareId } });
     });
+
+    it("공유 목록은 그 조직의 공유를 고친 때가 늦은 것부터 100줄까지 돌려준다", async () =>
+    {
+        const store = await ready();
+        const tenant = id();
+
+        await store.ensureTenant({ id: tenant, name: "목록 조직" }, at(0));
+
+        const sessionId = await sessionIn(store, tenant);
+        const older = await store.saveWidgetShare(tenant, sharing(sessionId, id(), 1, "오래된 것"));
+        const newer = await store.saveWidgetShare(tenant, sharing(sessionId, id(), 3, "새것"));
+        const middle = await store.saveWidgetShare(tenant, sharing(sessionId, id(), 2, "가운데"));
+
+        expect((await store.listWidgetShares(tenant)).map((share) => share.id)).toEqual([newer?.id, middle?.id, older?.id]);
+
+        for (let minute = 4; minute < 104; minute += 1)
+        {
+            await store.saveWidgetShare(tenant, sharing(sessionId, id(), minute));
+        }
+
+        const listed = await store.listWidgetShares(tenant);
+
+        expect(listed).toHaveLength(100);
+        expect(listed.map((share) => share.id)).not.toContain(older?.id);
+    });
+
+    it("두 조직: WidgetShareStore.listWidgetShares 는 다른 조직의 공유를 돌려주지 않는다", async () =>
+    {
+        const store = await ready();
+        const sessionA = await sessionIn(store, A);
+        const shared = await store.saveWidgetShare(A, sharing(sessionA, id(), 1));
+
+        expect((await store.listWidgetShares(B)).map((share) => share.id)).not.toContain(shared?.id);
+        expect((await store.listWidgetShares(A)).map((share) => share.id)).toContain(shared?.id);
+    });
 };
