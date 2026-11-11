@@ -8,6 +8,7 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { ArrowLeft } from "@os-playground/ui/icons";
 
 import { PendingSection } from "./Pending";
+import { MobileSidebarTrigger } from "./MobileSidebarTrigger";
 
 /**
  * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 틀. 위쪽 머리 줄 없이 화면 제목(`PageHeader`)과 본문만 선다(2026-11-09).
@@ -19,7 +20,7 @@ function CenteredBody({ children }: { readonly children: ReactNode })
 {
     return (
         <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">{children}</div>
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8"><MobileSidebarTrigger />{children}</div>
         </div>
     );
 }
@@ -66,7 +67,7 @@ export function FillScreenFrame({ title, actions, children }: { readonly title: 
     return (
         <div className="flex h-full min-h-0 flex-col">
             <div className="flex min-h-0 flex-1 flex-col">
-                <h1 className="px-6 pt-4 pb-2 text-[length:var(--ui-text-base)] font-medium">{title}</h1>
+                <h1 className="flex items-center gap-2 px-6 pt-4 pb-2 text-[length:var(--ui-text-base)] font-medium"><MobileSidebarTrigger />{title}</h1>
                 {actions === undefined ? null : <div className="flex items-center gap-2 px-6 py-2">{actions}</div>}
                 {children}
             </div>
@@ -88,6 +89,7 @@ export function FormCrumbs({ crumbs }: { readonly crumbs: ReadonlyArray<string |
 {
     return (
         <nav aria-label="이동 경로" className="-mb-3 flex items-center gap-2 text-[length:var(--ui-text-sm)]">
+            <MobileSidebarTrigger />
             {crumbs.map((crumb, index) => (
                 <span key={index} className="flex items-center gap-2">
                     {index === 0 ? null : <span className="text-muted-foreground">/</span>}
