@@ -4,12 +4,15 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { DriveBrowser, DriveBrowserPending } from "@/components/drive/DriveBrowser";
 import { FillScreenFrame } from "@/components/screen/ScreenFrame";
 
+import { openedFrom, paramsOf } from "@/lib/driveOpen";
+
+import { loadOpenFile } from "../../_lib/loadFile";
 import { loadDrive, type DriveKind } from "../_lib/loadDrive";
 
 /**
  * 드라이브. 조직 드라이브의 공간 하나(공용 · 팀 · 프로젝트 · 에이전트 · 다이렉트 메시지)를 본다. 공간은 사이드바의 드라이브 겹에서 고른다.
  *
- * ⚠ **서버 컴포넌트다.** 이름 · 공간 · 파일 목록은 `loadDrive` 가 창구를 그대로 불러 읽고, 파일 칸(`DriveBrowser`)에 값으로 넘긴다.
+ * ⚠ **서버 컴포넌트다.** 이름 · 공간 · 파일 목록 · 연 파일(`?file=`)은 `loadDrive` 가 창구를 그대로 불러 읽고, 파일 칸(`DriveBrowser`)에 값으로 넘긴다.
  *    페이지가 `<Suspense fallback={<DriveScreenPending />}>` 로 감싼다(`params` · 쿠키를 기다리므로).
  * ⚠ 읽지 못하는 공간은 없는 것으로 답한다(드라이브 창구의 404). 공용 공간은 조직의 사람이 쓰고 에이전트는 읽기만 한다.
  * ⚠ 에이전트 공간(`/drive/agents/<배포>`)은 조직의 사람 누구나 읽고, 쓰는 것은 조직 소유자뿐이다(보안 리뷰 2026-11-06). 소유자가 아니면
@@ -18,10 +21,16 @@ import { loadDrive, type DriveKind } from "../_lib/loadDrive";
  *    남의 번호를 실어 부르면 없는 공간으로 답한다. 들어온 사람을 읽지 못하면 찾지 못했다고 알린다.
  * ⚠ 채널의 「파일 및 링크」는 그 채널의 공간 하나만 같은 칸으로 본다.
  */
-export async function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: string }>; readonly kind: DriveKind })
+export async function DriveScreen({ params, searchParams, kind }: {
+    readonly params?: Promise<{ id: string }>;
+    /** 연 파일(`?file=`)을 읽으려고 받는다(`lib/driveOpen.ts`) */
+    readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+    readonly kind: DriveKind;
+})
 {
-    const id = params === undefined ? "" : (await params).id;
+    const [id, search] = await Promise.all([params === undefined ? Promise.resolve("") : params.then((value) => value.id), searchParams]);
     const view = await loadDrive(kind, id);
+    const opened = view.space === undefined ? undefined : await loadOpenFile(view.space, openedFrom(paramsOf(search)));
 
     return (
         <FillScreenFrame title={view.name}>
@@ -32,6 +41,7 @@ export async function DriveScreen({ params, kind }: { readonly params?: Promise<
                         key={`${kind}:${id}`}
                         space={view.space}
                         listing={view.listing}
+                        {...(opened === undefined ? {} : { opened })}
                         className="min-h-0 flex-1"
                         {...(view.readOnly === undefined ? {} : { readOnly: view.readOnly })}
                     />

@@ -11,9 +11,12 @@ import { ChannelFeed, ChannelPlan } from "@/lib/channelApi";
 import { channelSpace } from "@/lib/channel";
 import { DriveEntry, DriveFile, listingOf, type DriveListing } from "@/lib/driveApi";
 import { paths } from "@/lib/paths";
+import type { OpenedFile } from "@/lib/driveOpen";
+import { memoryShown } from "@/lib/memoryShown";
 import { readSent, type Sent } from "@/lib/request";
 import { Staffing, TeamDetail } from "@/lib/teamsApi";
 
+import { loadOpenFile, type OpenFileView } from "./loadFile";
 import { callRoute, readRoute } from "./route";
 
 /**
@@ -33,6 +36,10 @@ export interface ChannelView
     readonly plan: ChannelPlan;
     /** 「메모리」 탭의 핵심 메모리(`memory/MEMORY.md`)의 글. 없으면 비어 있다 */
     readonly memoryIndex?: string;
+    /** 주소가 가리키는 연 파일(`?file=`). 「파일 및 링크」 탭이 연다 */
+    readonly opened?: OpenFileView;
+    /** 「메모리」 탭에 서는 메모리 파일(주소가 가리키는 메모리 파일이나 핵심 메모리, `memoryShown`) */
+    readonly memory?: OpenFileView;
     readonly digest: string;
 }
 
@@ -40,12 +47,13 @@ const serverCall: RouteCaller = (handler, path, params) => callRoute(handler, pa
 
 const asResponse = (body: { readonly status: number; readonly text: string }): Response => new Response(body.text, { status: body.status });
 
-export const loadChannel = async (kind: ChannelKind, id: string): Promise<ChannelView> =>
+export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: OpenedFile): Promise<ChannelView> =>
 {
     const space = channelSpace(kind, id);
-    const [snapshot, index] = await Promise.all([
+    const [snapshot, index, opened] = await Promise.all([
         channelSnapshot(serverCall, kind, id),
         readRoute(DriveFile, fileGet, paths.driveFileApi(space, MEMORY_INDEX), { params: {} }),
+        loadOpenFile(space, openedFile),
     ]);
     const [feed, files, plan] = await Promise.all([
         readSent(ChannelFeed, asResponse(snapshot.feed)),
@@ -53,13 +61,19 @@ export const loadChannel = async (kind: ChannelKind, id: string): Promise<Channe
         readSent(ChannelPlan, asResponse(snapshot.plan)),
     ]);
     const memoryIndex = index.ok ? index.value.content ?? undefined : undefined;
+    const entries = files.ok ? files.value : [];
+    const shownPath = memoryShown(entries, openedFile?.from === undefined ? openedFile?.path : undefined);
+    // ⚠ 메모리 탭의 파일이 주소의 연 파일과 같으면 다시 읽지 않는다
+    const memory = shownPath === undefined ? undefined : shownPath === opened?.path && opened.from === undefined ? opened : await loadOpenFile(space, { path: shownPath });
 
     return {
         feed,
-        files: files.ok ? files.value : [],
+        files: entries,
         listing: listingOf(files),
         plan: plan.ok ? plan.value : { items: [], editable: false },
         ...(memoryIndex === undefined ? {} : { memoryIndex }),
+        ...(opened === undefined ? {} : { opened }),
+        ...(memory === undefined ? {} : { memory }),
         digest: snapshot.digest,
     };
 };

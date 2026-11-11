@@ -11,6 +11,8 @@ import { Button } from "@os-playground/ui/components/button";
 import { FileText, Folder, MessageCircle, MoreVertical, SquareCheck, Users } from "@os-playground/ui/icons";
 
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
+import { useOpenFile } from "@/components/drive/useOpenFile";
+import { isMemoryEntryPath } from "@/lib/memoryShown";
 import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/turnOptions";
 import { addTeamAgentAction, completeThreadAction, joinChannelAction, postToChannelAction, replyInThreadAction } from "@/app/(app)/_lib/channelActions";
@@ -108,9 +110,10 @@ const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | 
 
 function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, menu, intro, system, feed }: ChannelScreenProps & { readonly feed: ChannelFeed })
 {
-    const [tab, setTab] = useState("messages");
+    // ⚠ 주소가 파일을 가리키면(`?file=`) 그 파일이 선 탭으로 연다. 메모리 파일이면 「메모리」, 아니면 「파일 및 링크」다
+    const [tab, setTab] = useState(view.opened === undefined ? "messages" : isMemoryEntryPath(view.opened.path) && view.opened.from === undefined ? "memory" : "files");
+    const openFile = useOpenFile();
     const [thread, setThread] = useState<string | null>(useSearchParams().get("thread"));
-    const [openPath, setOpenPath] = useState<string | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const space = useMemo(() => channelSpace(kind, id), [kind, id]);
     const act = <A,>(run: () => Promise<Sent<A>>): Promise<Sent<A>> => inTransition(run, setError);
@@ -160,7 +163,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
                                     onOpenThread={setThread}
                                     onOpenFile={(path) =>
                                     {
-                                        setOpenPath(path);
+                                        openFile({ path });
                                         setTab("files");
                                     }}
                                 />
@@ -187,12 +190,12 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
                     ),
                 },
                 { value: "plan", label: "계획", icon: <SquareCheck aria-hidden />, content: <PlanTab kind={kind} id={id} plan={view.plan} names={agentNames} /> },
-                { value: "memory", label: "메모리", icon: <FileText aria-hidden />, content: <MemoryTab space={space} entries={view.files} {...(view.memoryIndex === undefined ? {} : { index: view.memoryIndex })} /> },
+                { value: "memory", label: "메모리", icon: <FileText aria-hidden />, content: <MemoryTab space={space} entries={view.files} {...(view.memoryIndex === undefined ? {} : { index: view.memoryIndex })} {...(view.memory === undefined ? {} : { shown: view.memory })} /> },
                 {
                     value: "files",
                     label: "파일 및 링크",
                     icon: <Folder aria-hidden />,
-                    content: <DriveBrowser space={space} listing={view.listing} {...(openPath === undefined ? {} : { openPath })} className="min-h-0 flex-1" />,
+                    content: <DriveBrowser space={space} listing={view.listing} {...(view.opened === undefined ? {} : { opened: view.opened })} className="min-h-0 flex-1" />,
                 },
             ]}
         />

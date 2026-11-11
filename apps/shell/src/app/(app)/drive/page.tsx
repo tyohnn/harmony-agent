@@ -7,7 +7,7 @@ import { DriveScreen, DriveScreenPending } from "./_components/DriveScreen";
 
 export const metadata: Metadata = { title: "드라이브" };
 
-export default function Page()
+export default function Page({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> })
 {
-    return <PageTransition><Suspense fallback={<DriveScreenPending />}><DriveScreen kind="org" /></Suspense></PageTransition>;
+    return <PageTransition><Suspense fallback={<DriveScreenPending />}><DriveScreen searchParams={searchParams} kind="org" /></Suspense></PageTransition>;
 }
