@@ -132,12 +132,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                     />
                     <div className="flex min-w-0 flex-col gap-2">
                         {chosen === undefined
-                            ? (
-                                <Field>
-                                    <FieldLabel htmlFor="skill-content">SKILL.md</FieldLabel>
-                                    <LineEditor id="skill-content" label="SKILL.md" path={SKILL_ENTRY_PATH} value={text} onChange={setEntry} />
-                                </Field>
-                            )
+                            ? <LineEditor id="skill-content" label="SKILL.md" path={SKILL_ENTRY_PATH} value={text} onChange={setEntry} />
                             : <LineEditor key={chosen.key} label={`${chosen.path} 내용`} path={chosen.path} value={chosen.content} onChange={(content) => change(chosen.key, { content })} />}
                     </div>
                 </div>

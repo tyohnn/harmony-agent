@@ -41,9 +41,11 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
-        await page.getByRole("button", { name: "새 파일" }).click();
-        await page.getByLabel("새 파일 이름").fill("notes.md");
-        await page.getByLabel("새 파일 이름").press("Enter");
+        await page.getByRole("button", { name: "새 파일", exact: true }).click();
+        // 단추를 누르면 이름 칸이 바로 초점을 받아 키보드 입력이 들어간다(대화 상자가 초점을 되돌리지 못한다)
+        await expect(page.getByLabel("새 파일 이름")).toBeFocused();
+        await page.keyboard.type("notes.md");
+        await page.keyboard.press("Enter");
         await expect(page.getByRole("navigation", { name: "만들 파일" })).toBeVisible();
         await page.getByLabel("notes.md 내용").fill("참고 글");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
@@ -89,10 +91,10 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);
         // 나무에서 폴더 → 그 안의 파일을 만든다(VS Code 처럼). 고른 폴더 안에 새 파일이 생긴다
-        await page.getByRole("button", { name: "새 폴더" }).click();
+        await page.getByRole("button", { name: "새 폴더", exact: true }).click();
         await page.getByLabel("새 폴더 이름").fill("scripts");
         await page.getByLabel("새 폴더 이름").press("Enter");
-        await page.getByRole("button", { name: "새 파일" }).click();
+        await page.getByRole("button", { name: "새 파일", exact: true }).click();
         await page.getByLabel("새 파일 이름").fill("run.sh");
         await page.getByLabel("새 파일 이름").press("Enter");
         await page.getByLabel("scripts/run.sh 내용").fill("echo 첫 판");
