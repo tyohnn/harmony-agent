@@ -19,6 +19,7 @@ import { widgetShareContract } from "./contract-widget-shares";
 import { toolPermissionContract } from "./contract-tool-permissions";
 import { browserContract } from "./contract-browser";
 import { permissionRuleContract } from "./contract-permission-rules";
+import { toggleContract } from "./contract-toggles";
 import { githubInstallationContract } from "./contract-github";
 import { appEvalContract } from "./contract-app-evals";
 import { appStoreContract } from "./contract-app-store";
@@ -313,6 +314,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         toolPermissionContract(ready, A, B);
         browserContract(ready, A, B);
         permissionRuleContract(ready, A, B);
+        toggleContract(ready, A, B);
         githubInstallationContract(ready, A, B);
         attachmentContract(ready, A, B);
         driveDownloadContract(ready, A, B);

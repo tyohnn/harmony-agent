@@ -7,7 +7,10 @@ import type { ToggleStore } from "./store-toggles";
  */
 const keyOf = (tenantId: string, userId: string, item: ToggleItem): string => JSON.stringify([tenantId, userId, item.kind, item.id]);
 
-const ordered = (a: ToggleItem, b: ToggleItem): number => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id);
+/** 글자의 부호 차례다. Postgres 의 `collate "C"` 와 같게 견준다 */
+const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+const ordered = (a: ToggleItem, b: ToggleItem): number => byCode(a.kind, b.kind) || byCode(a.id, b.id);
 
 export const memoryToggles = (state: LedgerState, save: () => void): ToggleStore => ({
     setToggle: async (tenantId, userId, item, on, now) =>
