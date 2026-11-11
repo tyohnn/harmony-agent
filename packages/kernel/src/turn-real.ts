@@ -28,7 +28,7 @@ import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
 import { wideningGate } from "./widening";
 import { prepareTurnFolders } from "./turn-folders";
-import { dmTurnedOff, withoutOffApps } from "./toggles";
+import { dmTurnedOff, withoutOffApps, withoutOffSkills } from "./toggles";
 
 /**
  * 실물 차례의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 차례를 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 돌린다.
@@ -157,7 +157,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    const definition = instance?.definition === undefined ? undefined : definitionOptions(instance.definition, memory, names);
+    // ⚠ DM 을 연 사람이 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의에 필터가 없는 배포(하모니)도 실린 스킬에서 끈 것만 뺀 필터를 둔다(`toggles.ts`)
+    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, off);
 
     // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 사건 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
     //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)

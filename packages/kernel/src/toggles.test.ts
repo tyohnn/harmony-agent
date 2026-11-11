@@ -15,6 +15,7 @@ import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { mentionCandidates } from "./mention-context";
+import { createOrgSkill } from "./org-skills";
 import { contextOf, loadSession, type PreparedMessage } from "./registry";
 import { inlineHost, type RunnerHost } from "./runner/host";
 import type { TurnSpec } from "./runner/spec";
@@ -269,5 +270,46 @@ describe("DM 에서 끈 앱", () =>
         expect(await dmToggles(cast.writer, system)).toBeUndefined();
 
         await setDmToggle({ kind: "app", id: "slack" }, true, me);
+    });
+});
+
+describe("DM 에서 끈 스킬", () =>
+{
+    const SKILL = (name: string): string => `---\nname: ${name}\ndescription: 회의를 정리한다\n---\n본문`;
+
+    const skillOn = async (instanceId: string, name: string): Promise<void> =>
+    {
+        const created = await createOrgSkill(name, SKILL(name), me);
+
+        await attach({ kind: "agent", instanceId }, { kind: "skill", skillId: created.ok ? created.value.skill.id : "" }, me);
+    };
+
+    it("끈 스킬은 그 차례의 스킬에 실리지 않는다 — 정의에 스킬 필터가 없는 배포도", async () =>
+    {
+        const editor = await hired("편집");
+
+        await skillOn(editor, "meeting-notes");
+        await skillOn(editor, "korean-commit");
+
+        const dm = await dmOf(editor);
+
+        // 정의에 스킬이 없으니 끈 것이 없으면 필터를 두지 않는다
+        expect((await run(dm, { by: ME })).spec?.skills).toBeUndefined();
+        expect((await dmToggles(editor, me))?.skills).toEqual([
+            { kind: "skill", id: "org:korean-commit", name: "korean-commit", on: true },
+            { kind: "skill", id: "org:meeting-notes", name: "meeting-notes", on: true },
+        ]);
+
+        expect(await setDmToggle({ kind: "skill", id: "org:korean-commit" }, false, me)).toBe("saved");
+
+        const narrowed = await run(dm, { by: ME });
+
+        expect(narrowed.spec?.skills).toEqual(["org:meeting-notes"]);
+        expect(narrowed.options?.skills).toEqual(["org:meeting-notes"]);
+        expect((await dmToggles(editor, me))?.skills.find((row) => row.id === "org:korean-commit")?.on).toBe(false);
+        // 다른 사람의 DM 에는 걸리지 않는다
+        expect((await run(await dmOf(editor, colleague), { by: { userId: COLLEAGUE_USER.id, name: COLLEAGUE_USER.name } })).spec?.skills).toBeUndefined();
+
+        await setDmToggle({ kind: "skill", id: "org:korean-commit" }, true, me);
     });
 });

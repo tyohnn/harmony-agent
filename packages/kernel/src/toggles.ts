@@ -1,5 +1,5 @@
 import { ORG_HOLDER, connectionView, personHolder, type AppManifest } from "@os-playground/apps";
-import { currentVersionOf, loadedApps, loadedSkills, TOGGLE_ID_LIMIT, turnedOffOf, validSkillName, type SessionRecord, type ToggleItem, type ToggleKind, type TurnedOff } from "@os-playground/agents";
+import { currentVersionOf, loadedApps, loadedSkills, narrowSkills, TOGGLE_ID_LIMIT, turnedOffOf, validSkillName, type SessionRecord, type ToggleItem, type ToggleKind, type TurnedOff } from "@os-playground/agents";
 
 import { appConnection } from "./app-auth/connect";
 import { installedVersionId } from "./app-skills";
@@ -7,6 +7,7 @@ import { listApps } from "./apps";
 import { loadedForSeat } from "./attach";
 import { personOf, type KernelConfig } from "./config";
 import { harmonyOf } from "./harmony";
+import type { DefinitionOptions } from "./instances";
 
 /**
  * DM 의 「+」 메뉴에서 사람이 커넥터(앱)와 스킬을 켜고 끈다(2026-11-11,
@@ -62,6 +63,24 @@ export const dmTurnedOff = async (sessionId: string, config: KernelConfig): Prom
 /** 끈 앱을 뺀다. 끈 목록이 없으면 그대로다 */
 export const withoutOffApps = <T extends { readonly id: string }>(apps: ReadonlyArray<T>, off: TurnedOff | undefined): ReadonlyArray<T> =>
     off === undefined ? apps : apps.filter((app) => !off.apps.has(app.id));
+
+/**
+ * 끈 스킬을 뺀 정의의 SDK 선택. `loaded` 는 그 차례에 플러그인으로 실린 스킬의 이름이다. 끈 목록이 없거나 실린 스킬 가운데 끈 것이 없으면 그대로다.
+ *
+ * ⚠ 플러그인 폴더는 그대로 두고 필터로 가린다. 필터는 모델에게서 가리기만 하므로 파일은 셸로 읽을 수 있다(`instances.ts` 의 `definitionOptions` 와 같다).
+ */
+export const withoutOffSkills = (definition: DefinitionOptions, loaded: ReadonlyArray<string>, off: TurnedOff | undefined): DefinitionOptions =>
+{
+    if (off === undefined)
+    {
+        return definition;
+    }
+
+    const { skills: _filter, ...rest } = definition;
+    const narrowed = narrowSkills(definition.skills, loaded, off.skills);
+
+    return narrowed === undefined ? rest : { ...rest, skills: narrowed };
+};
 
 /** 앱 하나가 그 사람의 DM 에서 연결이 필요한지. 그 사람의 줄 → 조직 공개 줄 차례로 보고, 둘 다 없을 때만 지켜지는 서버인지 두드린다 */
 const needsConnect = async (app: AppManifest, userId: string, config: KernelConfig): Promise<boolean> =>
