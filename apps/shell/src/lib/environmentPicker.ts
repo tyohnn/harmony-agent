@@ -8,9 +8,6 @@ interface PickableRow
     readonly archivedAt?: string;
 }
 
-/** 고르개의 맨 끝 「새 환경 추가」 줄의 값. 고르면 값을 바꾸지 않고 새 환경 대화 상자를 연다 */
-export const NEW_ENVIRONMENT = "__new-environment__";
-
 /**
  * 고르개에 서는 환경. 보관한 환경은 새로 고르지 못하므로 빠지지만, 지금 골라 둔 환경은 보관했어도 남는다(이미 쓰는 배포는 그 환경 그대로 돈다).
  * 받은 차례(만든 차례)를 그대로 둔다.

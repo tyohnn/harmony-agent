@@ -23,9 +23,9 @@ test.describe("환경", () =>
 
         await page.goto(`${agentPath}/deploy`);
         await page.getByRole("textbox", { name: "배포 이름" }).fill(deployment);
-        await expect(page.getByRole("combobox", { name: "환경" })).toHaveText("기본");
+        await expect(page.getByRole("combobox", { name: "환경" })).toHaveValue("기본");
         await page.getByRole("combobox", { name: "환경" }).click();
-        await page.getByRole("option", { name: "새 환경 추가" }).click();
+        await page.getByRole("button", { name: "새 환경 추가" }).click();
 
         const dialog = page.getByRole("dialog", { name: "새 환경" });
 
@@ -46,10 +46,12 @@ test.describe("환경", () =>
         await dialog.getByLabel("네트워크 시크릿 값 1").fill(`Bearer tok-e2e-${stamp}`);
         await dialog.getByRole("button", { name: "환경 만들기" }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(page.getByRole("combobox", { name: "환경" })).toHaveText(environment);
+        await expect(page.getByRole("combobox", { name: "환경" })).toHaveValue(environment);
 
-        // 고쳐 열면 저장한 값이 서고 비밀의 값은 다시 보이지 않는다
-        await page.getByRole("button", { name: "편집" }).click();
+        // 고쳐 열면 저장한 값이 서고 비밀의 값은 다시 보이지 않는다. 「편집」은 줄을 호버하면 그 줄 오른쪽에 선다
+        await page.getByRole("combobox", { name: "환경" }).click();
+        await page.getByRole("option", { name: new RegExp(environment) }).hover();
+        await page.getByRole("button", { name: `${environment} 편집` }).click();
 
         const editor = page.getByRole("dialog", { name: "환경 편집" });
 
@@ -69,12 +71,14 @@ test.describe("환경", () =>
 
         const computer = page.getByRole("group", { name: "컴퓨터" });
 
-        await expect(computer.getByRole("combobox", { name: "배포의 환경" })).toHaveText(environment);
+        await expect(computer.getByRole("combobox", { name: "배포의 환경" })).toHaveValue(environment);
         await expect(computer.getByLabel("뜬 설정")).toContainText("제한 · 호스트 1개");
         await expect(computer).toContainText("실행 중");
         await expect(computer.getByText("환경의 설정이 바뀌었어요")).toHaveCount(0);
 
-        await computer.getByRole("button", { name: "편집" }).click();
+        await computer.getByRole("combobox", { name: "배포의 환경" }).click();
+        await page.getByRole("option", { name: new RegExp(environment) }).hover();
+        await page.getByRole("button", { name: `${environment} 편집` }).click();
         await editor.getByRole("checkbox", { name: "패키지 관리자 허용" }).click();
         await editor.getByRole("button", { name: "변경사항 저장" }).click();
         await expect(page.getByText("환경을 저장했어요")).toBeVisible();
@@ -133,14 +137,16 @@ test.describe("환경", () =>
 
         const picker = page.getByRole("combobox", { name: "환경" });
 
-        await expect(picker).toHaveText("기본");
-        await page.getByRole("button", { name: "편집" }).click();
+        await expect(picker).toHaveValue("기본");
+        await picker.click();
+        await page.getByRole("option", { name: /^기본/ }).hover();
+        await page.getByRole("button", { name: "기본 편집" }).click();
         await expect(page.getByRole("dialog", { name: "환경 편집" }).getByRole("button", { name: "변경사항 저장" })).toBeVisible();
         await expect(page.getByRole("button", { name: "환경 보관" })).toHaveCount(0);
         await page.getByRole("dialog", { name: "환경 편집" }).getByRole("button", { name: "닫기", exact: true }).first().click();
 
         await picker.click();
-        await page.getByRole("option", { name: "새 환경 추가" }).click();
+        await page.getByRole("button", { name: "새 환경 추가" }).click();
 
         const dialog = page.getByRole("dialog", { name: "새 환경" });
 
@@ -157,9 +163,11 @@ test.describe("환경", () =>
         await expect(dialog.getByRole("region", { name: "메타데이터" }).getByRole("alert")).toHaveText("같은 열쇠를 두 번 적었어요.");
         await dialog.getByRole("button", { name: "메타데이터 2 빼기" }).click();
         await dialog.getByRole("button", { name: "환경 만들기" }).click();
-        await expect(picker).toHaveText(environment);
+        await expect(picker).toHaveValue(environment);
 
-        await page.getByRole("button", { name: "편집" }).click();
+        await picker.click();
+        await page.getByRole("option", { name: new RegExp(environment) }).hover();
+        await page.getByRole("button", { name: `${environment} 편집` }).click();
 
         const editor = page.getByRole("dialog", { name: "환경 편집" });
 
@@ -171,7 +179,7 @@ test.describe("환경", () =>
         await page.getByRole("alertdialog").getByRole("button", { name: "보관하기" }).click();
         await expect(page.getByText("환경을 보관했어요")).toBeVisible();
 
-        await expect(picker).toHaveText("기본");
+        await expect(picker).toHaveValue("기본");
         await picker.click();
         await expect(page.getByRole("option", { name: environment })).toHaveCount(0);
     });

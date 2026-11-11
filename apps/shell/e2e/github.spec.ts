@@ -18,7 +18,7 @@ test.describe("깃허브와 환경의 저장소", () =>
             await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
             await page.goto(`${new URL(page.url()).pathname}/deploy`);
             await page.getByRole("combobox", { name: "환경" }).click();
-            await page.getByRole("option", { name: "새 환경 추가" }).click();
+            await page.getByRole("button", { name: "새 환경 추가" }).click();
         };
 
         await page.goto("/customize/github");
@@ -55,10 +55,12 @@ test.describe("깃허브와 환경의 저장소", () =>
         await page.getByRole("combobox", { name: "저장소" }).selectOption("e2e-org/api");
         await expect(page.getByRole("textbox", { name: "브랜치" })).toHaveAttribute("placeholder", "trunk");
         await page.getByRole("button", { name: "환경 만들기" }).click();
-        await expect(page.getByRole("combobox", { name: "환경" })).toHaveText(environment);
+        await expect(page.getByRole("combobox", { name: "환경" })).toHaveValue(environment);
 
         // 편집으로 다시 열면 저장한 저장소가 선다
-        await page.getByRole("button", { name: "편집" }).click();
+        await page.getByRole("combobox", { name: "환경" }).click();
+        await page.getByRole("option", { name: new RegExp(environment) }).hover();
+        await page.getByRole("button", { name: `${environment} 편집` }).click();
         await expect(page.getByRole("dialog", { name: "환경 편집" }).getByRole("combobox", { name: "저장소" })).toHaveValue("e2e-org/api");
         await expect(page.getByRole("dialog", { name: "환경 편집" }).getByRole("textbox", { name: "브랜치" })).toHaveValue("");
     });
