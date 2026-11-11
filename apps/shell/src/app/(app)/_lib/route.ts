@@ -70,6 +70,6 @@ export const readRoute = async <A, I, P>(schema: Schema.Codec<A, I>, handler: Ro
     {
         console.error(`[shell] 창구를 서버에서 부르다가 멈췄어요(${call.method ?? "GET"} ${path})`, error);
 
-        return { ok: false, status: 500, error: "다시 해 주세요." };
+        return { ok: false, status: 500, error: "잠시 뒤 다시 해 주세요." };
     }
 };
