@@ -156,7 +156,7 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
 
             await turn.rules?.remember(offered);
 
-            return { behavior: "allow", keepRules: true };
+            return { behavior: "allow", keepRules: true, rules: offered.map((rule) => ({ ...rule })) };
         }
         case "deny":
             return { behavior: "deny", message: DENIED };

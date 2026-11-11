@@ -27,12 +27,18 @@ export const HookOutput = Schema.Struct({ hookSpecificOutput: Schema.optionalKey
 export type HookOutput = typeof HookOutput.Type;
 
 /**
- * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려준다. `keepRules` 면 실행기가 들고 있던 SDK 의 제안을 그 차례 안에서만 쓰이게(`session`) 돌려준다.
+ * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려준다. `keepRules` 면 서버가 승인 카드에 보인 규칙(`rules`)만 그 차례 안에서 쓰이게(`session`) 돌려준다.
+ * ⚠ 실행기가 들고 있던 SDK 의 제안(폴더 더하기 · 권한 방식 바꾸기 · 다른 도구의 규칙)은 돌려주지 않는다. 사람은 카드에 보인 것만 허락했다(2026-11-11).
  * 다음 차례에도 쓰일 규칙은 서버가 물음에 실려 온 제안(`suggestions`)에서 골라 장부에 적고, 다음 차례의 명세에 싣는다(`../permission-rules.ts`).
  * ⚠ 에이전트의 객관식 물음(`AskUserQuestion`)을 허락할 때만 사람의 답(`answers`, 물음 → 답)을 싣는다. 실행기가 넣은 값에 붙인다.
  */
 export const PermissionAnswer = Schema.Union([
-    Schema.Struct({ behavior: Schema.Literal("allow"), keepRules: Schema.Boolean, answers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)) }),
+    Schema.Struct({
+        behavior: Schema.Literal("allow"),
+        keepRules: Schema.Boolean,
+        rules: Schema.optionalKey(Schema.Array(Schema.Struct({ toolName: Schema.String, ruleContent: Schema.optionalKey(Schema.String) }))),
+        answers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    }),
     Schema.Struct({ behavior: Schema.Literal("deny"), message: Schema.String, interrupt: Schema.optionalKey(Schema.Boolean) }),
 ]);
 

@@ -110,17 +110,19 @@ export const optionsOf = (spec: TurnSpec): Options =>
 };
 
 /**
- * 「항상 허용」으로 돌려줄 SDK 의 제안. 어디에 적으라는 제안이든 그 차례 안에서만 쓰이는 자리(`session`)로 바꾼다.
+ * 「항상 허용」으로 그 차례 안에 더할 허용. 서버가 승인 카드에 보인 규칙만 그 차례 안에서만 쓰이는 자리(`session`)로 더한다.
  *
+ * ⚠ **SDK 의 제안을 그대로 돌려주지 않는다.** 제안에는 카드에 보이지 않은 폴더 더하기 · 권한 방식 바꾸기 · 다른 도구의 규칙이 섞여 올 수 있다(2026-11-11).
  * ⚠ **작업 폴더의 설정 파일에 적게 두지 않는다.** 다음 차례는 그 파일을 읽지 않고, 다음 차례에도 쓰일 규칙은 서버가 장부에 적어 명세로 싣는다
- *    (2026-11-11, `../permission-rules.ts`).
+ *    (`../permission-rules.ts`).
  */
-export const inTurnOnly = (suggestions: ReadonlyArray<PermissionUpdate>): Array<PermissionUpdate> => suggestions.map((suggestion) => ({ ...suggestion, destination: "session" }));
+export const inTurnOnly = (rules: ReadonlyArray<{ readonly toolName: string; readonly ruleContent?: string }>): Array<PermissionUpdate> =>
+    rules.length === 0 ? [] : [{ type: "addRules", rules: rules.map((rule) => ({ ...rule })), behavior: "allow", destination: "session" }];
 
-/** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값과 「항상 허용」의 제안은 실행기가 들고 있던 것이다 */
-const permissionResult = (answer: PermissionAnswer, input: Record<string, unknown>, suggestions: Array<PermissionUpdate>): PermissionResult =>
+/** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값은 실행기가 들고 있던 것이다 */
+const permissionResult = (answer: PermissionAnswer, input: Record<string, unknown>): PermissionResult =>
     answer.behavior === "allow"
-        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules ? { updatedPermissions: inTurnOnly(suggestions) } : {}) }
+        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules && answer.rules !== undefined && answer.rules.length > 0 ? { updatedPermissions: inTurnOnly(answer.rules) } : {}) }
         : { behavior: "deny", message: answer.message, ...(answer.interrupt === true ? { interrupt: true } : {}) };
 
 /**
@@ -288,7 +290,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
                         send({ type: "permission", id, toolName, toolUseId: options.toolUseID, input, canAlwaysAllow: suggestions.length > 0, ...(suggestions.length === 0 ? {} : { suggestions }) });
                     });
 
-                    return permissionResult(answer, input, suggestions);
+                    return permissionResult(answer, input);
                 },
             },
         });
