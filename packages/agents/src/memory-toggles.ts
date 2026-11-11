@@ -1,0 +1,31 @@
+import type { LedgerState } from "./ledger";
+import type { ToggleItem } from "./toggle";
+import type { ToggleStore } from "./store-toggles";
+
+/**
+ * 메모리 장부의 끈 커넥터 · 스킬(2026-11-11). 열쇠는 (조직, 사람, 종류, 번호)라 Postgres 의 기본 키와 같은 규칙이다.
+ */
+const keyOf = (tenantId: string, userId: string, item: ToggleItem): string => JSON.stringify([tenantId, userId, item.kind, item.id]);
+
+const ordered = (a: ToggleItem, b: ToggleItem): number => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id);
+
+export const memoryToggles = (state: LedgerState, save: () => void): ToggleStore => ({
+    setToggle: async (tenantId, userId, item, on, now) =>
+    {
+        const key = keyOf(tenantId, userId, item);
+        const present = state.turnedOff[key] !== undefined;
+
+        if (on && present)
+        {
+            delete state.turnedOff[key];
+            save();
+        }
+        else if (!on && !present)
+        {
+            state.turnedOff[key] = { tenantId, userId, kind: item.kind, id: item.id, createdAt: now };
+            save();
+        }
+    },
+    listTurnedOff: async (tenantId, userId) =>
+        Object.values(state.turnedOff).filter((row) => row.tenantId === tenantId && row.userId === userId).map((row): ToggleItem => ({ kind: row.kind, id: row.id })).sort(ordered),
+});
