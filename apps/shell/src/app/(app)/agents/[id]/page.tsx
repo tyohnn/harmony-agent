@@ -4,11 +4,19 @@ import type { Metadata } from "next";
 import { PageTransition } from "@/components/screen/PageTransition";
 
 import { AgentDetailPending, AgentDetailScreen } from "../_components/AgentDetailScreen";
+import { loadAgentDetail } from "../_lib/loadAgents";
 
 export const metadata: Metadata = { title: "에이전트" };
 
-/** ⚠ `params` 는 기다리지 않고 넘긴다. 화면이 `use()` 로 읽어 정적 껍데기가 막히지 않는다 */
+/** ⚠ `params` 는 기다리지 않고 넘긴다. `<Suspense>` 안의 서버 컴포넌트가 기다려 읽고 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`) */
 export default function Page({ params }: { readonly params: Promise<{ id: string }> })
 {
-    return <PageTransition><Suspense fallback={<AgentDetailPending />}><AgentDetailScreen params={params} /></Suspense></PageTransition>;
+    return <PageTransition><Suspense fallback={<AgentDetailPending />}><Detail params={params} /></Suspense></PageTransition>;
+}
+
+async function Detail({ params }: { readonly params: Promise<{ id: string }> })
+{
+    const { id } = await params;
+
+    return <AgentDetailScreen key={id} id={id} detail={await loadAgentDetail(id)} />;
 }
