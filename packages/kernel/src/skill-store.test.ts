@@ -119,6 +119,8 @@ describe("독립 스킬의 스토어 게시", () =>
         expect((await standaloneSkills(neighbor))[0]).toMatchObject({ adds: 1, added: true });
         expect((await standaloneSkills(me))[0]).toMatchObject({ adds: 1, added: false });
         expect(await addStandaloneSkill(listing, neighbor)).toMatchObject({ ok: false, status: 409 });
+        // 이름이 겹쳐 만들지 못한 시도는 추가 기록을 남기지 않는다(처음 추가한 한 곳만 센다)
+        expect((await standaloneSkills(neighbor))[0]).toMatchObject({ adds: 1, added: true });
         expect(await addStandaloneSkill(listing, colleague)).toMatchObject({ ok: false, status: 403 });
     });
 

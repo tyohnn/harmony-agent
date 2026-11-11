@@ -9,7 +9,7 @@ import { SKILL_ENTRY_PATH, cleanPath } from "./skillText";
 import { creationProblem, filesUnder, joinPath, treeRows } from "./skillTree";
 
 /**
- * 스킬 만들기 창의 파일 나무(2026-11-10, VS Code 의 탐색기처럼). 위의 「새 파일」 · 「새 폴더」(아이콘 단추, 이름은 `aria-label` 과 `title`)는 고른 폴더(파일을 골랐으면 그 파일이 든 폴더, 아무것도 없으면 맨 위) 안에
+ * 스킬 만들기 창의 파일 나무(2026-11-10, VS Code 의 탐색기처럼). 왼쪽 위의 「탐색기」 글 맞은편 오른쪽 끝에 아이콘 단추(새 파일 · 새 폴더 · 삭제, 이름은 `aria-label` 과 `title`)가 선다. 「새 파일」 · 「새 폴더」는 고른 폴더(파일을 골랐으면 그 파일이 든 폴더, 아무것도 없으면 맨 위) 안에
  * 이름을 적는 칸을 열고, 엔터로 만들고 Esc 로 거둔다. 고른 것을 「삭제」하면 폴더는 그 아래 파일째 빠진다.
  *
  * ⚠ 만들 때 이름의 문제(같은 이름 · 숨김 · 상위 폴더)는 칸 아래에 알리고 만들지 않는다. `SKILL.md` 는 늘 첫 줄이고 지우지 못한다.
@@ -172,9 +172,12 @@ export function SkillFileExplorer({ files, folders, active, disabled = false, on
     return (
         <div data-slot="skill-explorer" className="flex flex-col gap-1 rounded-xl border border-border bg-muted/30 p-1.5">
             <div className="flex items-center gap-1">
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="새 파일" title="새 파일" disabled={disabled} onClick={() => begin("file")}><Added icon={<File aria-hidden />} /></Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="새 폴더" title="새 폴더" disabled={disabled} onClick={() => begin("folder")}><Added icon={<Folder aria-hidden />} /></Button>
-                <Button type="button" variant="ghost" size="icon-xs" className="ml-auto" aria-label="삭제" disabled={disabled || selected === null || selected.path === SKILL_ENTRY_PATH} onClick={remove}><Trash aria-hidden /></Button>
+                <span className="pl-2 text-[length:var(--ui-text-xs)] font-medium text-muted-foreground">탐색기</span>
+                <div className="ml-auto flex items-center gap-0.5">
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label="새 파일" title="새 파일" disabled={disabled} onClick={() => begin("file")}><Added icon={<File aria-hidden />} /></Button>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label="새 폴더" title="새 폴더" disabled={disabled} onClick={() => begin("folder")}><Added icon={<Folder aria-hidden />} /></Button>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label="삭제" title="삭제" disabled={disabled || selected === null || selected.path === SKILL_ENTRY_PATH} onClick={remove}><Trash aria-hidden /></Button>
+                </div>
             </div>
             <nav aria-label="만들 파일" className="flex flex-col text-[length:var(--ui-text-sm)]">
                 {rows.map((row) =>

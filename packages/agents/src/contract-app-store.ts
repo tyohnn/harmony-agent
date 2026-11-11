@@ -41,6 +41,7 @@ const version = (bundleId: string, appId: string, hash: string, now: string): Ne
     hash,
     read: read(appId),
     skillFiles: { "skills/tidy/SKILL.md": "---\nname: tidy\n---\n정리" },
+    contentFiles: { "README.md": "# 안내", "skills/tidy/SKILL.md": "---\nname: tidy\n---\n정리" },
     connectorId: "conn_todo",
     logo: { contentType: "image/svg+xml", base64: "PHN2Zy8+" },
     now,
