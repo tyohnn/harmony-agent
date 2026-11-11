@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 
-import type { SkillDetail } from "@/lib/attachApi";
+import type { SkillDetail } from "@/lib/skillsApi";
 
 import { SkillFolderView } from "./SkillFolderView";
 import { versionOption } from "./skillText";

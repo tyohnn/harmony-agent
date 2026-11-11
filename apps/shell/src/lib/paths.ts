@@ -227,9 +227,6 @@ export const paths = {
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
-    /** 붙이기: 자리(`team:<번호>` · `project:<번호>` · `agent:<번호>`)에 붙은 것. 붙이고 뗄 때는 붙인 것(`app:<번호>` · `skill:<번호>`)을 함께 준다 */
-    attachmentsApi: (target?: string, item?: string): string =>
-        target === undefined ? "/api/attachments" : `/api/attachments?target=${enc(target)}${item === undefined ? "" : `&item=${enc(item)}`}`,
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
     skillApi: (id: string): string => `/api/skills/${enc(id)}`,
     skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,

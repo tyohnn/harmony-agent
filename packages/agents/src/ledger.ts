@@ -7,7 +7,6 @@ import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
-import type { Attachment } from "./attachment";
 import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
@@ -140,8 +139,6 @@ export interface LedgerState
     turnedOff: Record<string, StoredToggle>;
     /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
     githubInstallations: Record<string, GithubInstallation>;
-    /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
-    attachments: Record<string, Attachment>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
     orgSkills: Record<string, OrgSkill>;
     skillVersions: Record<string, Array<SkillVersion>>;
@@ -246,7 +243,6 @@ export const emptyLedger = (): LedgerState => ({
     permissionRules: {},
     turnedOff: {},
     githubInstallations: {},
-    attachments: {},
     orgSkills: {},
     skillVersions: {},
     driveDownloads: {},

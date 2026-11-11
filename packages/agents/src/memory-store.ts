@@ -8,7 +8,7 @@ import { memoryAppAccess } from "./memory-app-access";
 import { memoryAppCredentials } from "./memory-app-credentials";
 import { memoryAppInstallations } from "./memory-app-installations";
 import { memoryAgenda } from "./memory-agenda";
-import { memoryAttachments } from "./memory-attachments";
+import { memoryOrgSkills } from "./memory-org-skills";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memorySkillListings } from "./memory-skill-listings";
@@ -204,7 +204,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryToggles(state, save),
         ...memoryGithubInstallations(state, save),
         ...memoryAgenda(state, save),
-        ...memoryAttachments(state, save),
+        ...memoryOrgSkills(state, save),
         ...memoryDriveDownloads(state, save),
         ...memoryCaptures(state, save),
         ...memoryTranscripts(state, hooks),

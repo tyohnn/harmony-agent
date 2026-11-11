@@ -128,7 +128,7 @@ export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
 export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";
 export type { AgendaStore } from "./store-agenda";
-export type { AttachmentStore } from "./store-attachments";
+export type { OrgSkillStore } from "./store-org-skills";
 export { DRIVE_DOWNLOAD_KEEP_MS } from "./store-drive-downloads";
 export type { DriveDownload, DriveDownloadStore, NewDriveDownload } from "./store-drive-downloads";
 export type { CaptureStore } from "./store-captures";
@@ -138,8 +138,6 @@ export { turnShelf, type TurnShelf } from "./memory-system-turns";
 export type { ProxyTurnRecord, ProxyTurnStore } from "./store-proxy-turns";
 export { principalOf } from "./store-system-turns";
 export type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
-export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
-export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";
 export {
     canManageSkill,
     compareSkillFiles,

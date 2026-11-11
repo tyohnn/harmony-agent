@@ -13,7 +13,6 @@ import { decodeRecording, type SpeakerRef } from "@os-playground/session";
 
 import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { removeApp } from "./app-events";
-import { attach } from "./attach";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { saveAppKey } from "./connector-installs";
@@ -38,7 +37,7 @@ import { openInstanceSession } from "./turns";
  *
  * 실물 차례의 몸통(`realTurn`)을 가짜 SDK 로 돌려 SDK 에 넘어간 앱 서버와 스킬 필터를 본다. 나는 조직의 소유자이고 동료는 구성원이다.
  * 작가 · 팀장 · 서기는 배포이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 차례를 재는 데 쓴다.
- * 채널은 아직 붙인 것만 싣는다(작가와 팀장에게 노션 · 슬랙 · 금고가 붙어 있다). DM 은 붙이기와 상관없이 설치한 것을 모두 싣는다.
+ * 붙이기는 걷었다. DM 과 채널은 설치한 것을 모두 싣고 그 자리에서 끈 것만 뺀다.
  */
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -162,14 +161,6 @@ beforeAll(async () =>
     await install("slack", "슬랙");
     await install("board", "보드");
     await install("vault", "금고", guardedUrl);
-
-    for (const instanceId of [cast.writer, cast.lead])
-    {
-        for (const appId of ["notion", "slack", "vault"])
-        {
-            await attach({ kind: "agent", instanceId }, { kind: "app", appId }, me);
-        }
-    }
 });
 
 afterAll(async () =>

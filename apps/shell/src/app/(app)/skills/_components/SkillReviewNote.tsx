@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@os-playground/ui/component
 import { Badge } from "@os-playground/ui/components/badge";
 import { ShieldCheck, TriangleAlert } from "@os-playground/ui/icons";
 
-import type { SkillReviewRow, SkillVersionRow } from "@/lib/attachApi";
+import type { SkillReviewRow, SkillVersionRow } from "@/lib/skillsApi";
 
 /**
  * 판 하나의 점검 결과(2026-11-07). 리뷰어가 판을 먼저 읽고 안전을 본다.

@@ -6,7 +6,7 @@ import { agendaContract } from "./contract-agenda";
 import { appAccessContract } from "./contract-app-access";
 import { appCredentialContract } from "./contract-app-credentials";
 import { appInstallationContract } from "./contract-app-installations";
-import { attachmentContract } from "./contract-attachments";
+import { orgSkillContract } from "./contract-org-skills";
 import { captureContract } from "./contract-captures";
 import { systemTurnContract } from "./contract-system-turns";
 import { transcriptContract } from "./contract-transcripts";
@@ -316,7 +316,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         permissionRuleContract(ready, A, B);
         toggleContract(ready, A, B);
         githubInstallationContract(ready, A, B);
-        attachmentContract(ready, A, B);
+        orgSkillContract(ready, A, B);
         driveDownloadContract(ready, A, B);
         captureContract(ready, A, B);
         transcriptContract(ready, A, B);

@@ -1,51 +1,11 @@
 import { Schema } from "effect";
 
-import type { AttachItem, AttachTarget } from "@os-playground/agents";
-
-import { itemKey, targetKey } from "./attachKeys";
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
 
 /**
- * 붙이기와 독립 스킬 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다.
- *
- * ⚠ 붙이기와 떼기는 사람만 한다. 거절은 403 이고 까닭의 글이 함께 온다. 창구는 부른 사람이 붙일 수 있는지(`canAttach`)를 함께 줘서 화면이 단추를 미리 가린다.
+ * 독립 스킬 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
  */
-const AppOption = Schema.Struct({ id: Schema.String, name: Schema.String, connector: Schema.Boolean });
-
-const SkillOption = Schema.Struct({ id: Schema.String, name: Schema.String, description: Schema.String, version: Schema.Number });
-
-const AttachedItem = Schema.Struct({
-    key: Schema.String,
-    item: Schema.Union([
-        Schema.Struct({ kind: Schema.Literal("app"), appId: Schema.String }),
-        Schema.Struct({ kind: Schema.Literal("skill"), skillId: Schema.String }),
-    ]),
-    name: Schema.String,
-    connector: Schema.Boolean,
-    description: Schema.optionalKey(Schema.String),
-    attachedAt: Schema.String,
-    by: Schema.optionalKey(Schema.String),
-});
-
-export type AttachedItem = typeof AttachedItem.Type;
-
-export const AttachedView = Schema.Struct({
-    canAttach: Schema.Boolean,
-    attached: Schema.Array(AttachedItem),
-    options: Schema.Struct({ apps: Schema.Array(AppOption), skills: Schema.Array(SkillOption) }),
-});
-
-export type AttachedView = typeof AttachedView.Type;
-
-/** 그 자리에 붙은 것과 붙일 수 있는 것. 읽지 못하면 `undefined` 다 */
-export const attachedTo = (target: AttachTarget): Promise<AttachedView | undefined> => read(AttachedView, paths.attachmentsApi(targetKey(target)));
-
-export const attachTo = (target: AttachTarget, item: AttachItem): Promise<Sent<unknown>> => send(Schema.Unknown, paths.attachmentsApi(), json("POST", { target, item }));
-
-export const detachFrom = (target: AttachTarget, item: AttachItem): Promise<Sent<unknown>> =>
-    send(Schema.Unknown, paths.attachmentsApi(targetKey(target), itemKey(item)), { method: "DELETE" });
-
 export const SkillRow = Schema.Struct({
     id: Schema.String,
     name: Schema.String,

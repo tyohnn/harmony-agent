@@ -28,7 +28,7 @@ const install = (id: string): Promise<unknown> =>
 
 beforeAll(() =>
 {
-    root = mkdtempSync(join(tmpdir(), "kernel-attach-seat-"));
+    root = mkdtempSync(join(tmpdir(), "kernel-seat-load-"));
     writeFileSync(join(root, "turbo.json"), "{}");
 });
 

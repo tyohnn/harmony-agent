@@ -87,21 +87,11 @@ export const send = async (page: Page, text: string): Promise<void> =>
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 };
 
-/**
- * 배포에 설치한 앱을 붙인다. 배포의 세션은 붙인 앱의 도구만 싣는다. 사건 녹취의 재생은 도구를 돌리지 않아 붙이지 않아도 화면이 섰지만,
- * 테이프는 도구를 진짜로 돌려서 붙여야 한다(2026-11-10)
- */
-export const attachApp = async (request: APIRequestContext, deployment: string, appId: string): Promise<void> =>
-{
-    expect((await request.post("/api/attachments", { data: { target: { kind: "agent", instanceId: deployment }, item: { kind: "app", appId } } })).ok()).toBe(true);
-};
-
-/** 설치한 앱을 붙인 새 배포와의 DM 에 첫 말을 보내고 그 DM 의 화면으로 간다 */
-export const sendWithApp = async (page: Page, text: string, appId: string): Promise<void> =>
+/** 새 배포와의 DM 에 첫 말을 보내고 그 DM 의 화면으로 간다. DM 은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
+export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<void> =>
 {
     const deployment = await deploy(page.request, `비서 ${crypto.randomUUID().slice(0, 8)}`);
 
-    await attachApp(page.request, deployment, appId);
     await page.goto(`/sessions?instance=${deployment}`);
     await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
     await composer(page).fill(text);

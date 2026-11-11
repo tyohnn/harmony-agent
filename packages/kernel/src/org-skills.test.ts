@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { memoryStore, skillObjectKey } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { attach } from "./attach";
 import { sha256Hex } from "./drive-bytes";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, localConfig, personOf, type KernelConfig } from "./config";
@@ -177,14 +176,12 @@ describe("제안 정하기", () =>
 
 describe("보관", () =>
 {
-    it("보관하면 그 스킬에 붙인 줄이 사라지고 목록에서 빠진다", async () =>
+    it("보관하면 목록에서 빠진다", async () =>
     {
         const id = await created();
 
-        await attach({ kind: "agent", instanceId: agentId }, { kind: "skill", skillId: id }, me);
         await archiveOrgSkill(id, me);
 
-        expect(await me.store.listAttachments(me.tenantId)).toEqual([]);
         expect(await listOrgSkills(me)).toEqual([]);
         expect((await listOrgSkills(me, { archived: true })).map((row) => row.skill.archived)).toEqual([true]);
     });

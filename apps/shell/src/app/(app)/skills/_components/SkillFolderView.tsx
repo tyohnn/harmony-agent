@@ -11,7 +11,7 @@ import { Markdown } from "@/components/Markdown";
 
 import { FileTree } from "@/components/drive/FileTree";
 import { buildTree, folderPaths } from "@/components/drive/tree";
-import type { SkillFileRow } from "@/lib/attachApi";
+import type { SkillFileRow } from "@/lib/skillsApi";
 import { paths } from "@/lib/paths";
 import { changesOf, sizeLabel } from "@/lib/skillFolder";
 
