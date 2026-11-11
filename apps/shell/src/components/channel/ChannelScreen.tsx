@@ -192,7 +192,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
                     value: "files",
                     label: "파일 및 링크",
                     icon: <Folder aria-hidden />,
-                    content: <DriveBrowser space={space} {...(openPath === undefined ? {} : { openPath })} className="min-h-0 flex-1" />,
+                    content: <DriveBrowser space={space} listing={view.listing} {...(openPath === undefined ? {} : { openPath })} className="min-h-0 flex-1" />,
                 },
             ]}
         />
@@ -264,7 +264,7 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
                             icon: <MessageCircle aria-hidden />,
                             content: (
                                 <>
-                                    <div className="min-h-0 flex-1 overflow-y-auto"><ChannelFeedPending /></div>
+                                    <div className="min-h-0 flex-1 overflow-y-auto"><ChannelFeedPending {...(kind === "team" ? { actions: TEAM_INTRO_ACTIONS } : {})} /></div>
                                     <fieldset disabled className="flex flex-col gap-1 px-5 pb-4">
                                         <ChannelComposer placeholder="" candidates={[]} onSubmit={refuse} />
                                     </fieldset>
@@ -280,6 +280,9 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
         />
     );
 }
+
+/** 팀 채널의 시작 칸에 서는 단추(「팀원 추가」 · 「프로젝트 만들기」)의 자리. `TeamScreen` 의 시작 칸과 짝이다 */
+const TEAM_INTRO_ACTIONS = [6, 8];
 
 const ignore = (): void => undefined;
 
