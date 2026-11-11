@@ -200,6 +200,7 @@ export const addStandaloneSkill = async (id: string, config: KernelConfig, now: 
 
     // ⚠ 추가한 기록을 먼저 적고, 스킬을 만들지 못하면 거둔다. 스킬은 있는데 설치 수에 안 잡히는 쪽으로 어긋나지 않게 한다.
     //    이미 적혀 있으면(앞서 만들다 끊긴 뒤의 다시 하기) 그대로 만들러 간다
+    // ⚠ 한 트랜잭션이 아니라 보상이다. 같은 조직의 소유자 둘이 동시에 부르면 한쪽의 실패가 기록을 거둬 성공한 쪽의 설치 수가 빠질 수 있다(드문 경쟁이고 스킬은 그대로다)
     const recorded = await config.store.addSkillListing(config.tenantId, id, now.toISOString());
     const encoder = new TextEncoder();
     const created = await createOrgSkill(found.name, found.files.map((file) => ({ path: file.path, bytes: encoder.encode(file.content) })), config, now);
