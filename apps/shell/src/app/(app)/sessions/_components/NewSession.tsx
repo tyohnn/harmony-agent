@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import type { TurnOptions } from "@os-playground/session";
 
 import { Composer } from "@/components/composer/Composer";
@@ -123,7 +122,6 @@ export function NewSession()
     return (
         <div data-slot="first-message" data-recipient={instanceId} className="flex h-full min-h-0 flex-col">
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
                 {!listed
                     ? <span data-slot="skeleton" aria-hidden className="cn-skeleton h-4 w-16 animate-pulse rounded-sm" />
                     : <span className="font-medium">{instance?.name ?? ""}</span>}

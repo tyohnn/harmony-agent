@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { ChevronDown, Hash, Lock, Star } from "@os-playground/ui/icons";
 
@@ -52,7 +51,6 @@ export function ChannelFrame({ closed, name, onTitle, pin, lead, members, menu, 
     return (
         <Tabs value={value} onValueChange={(next) => onValueChange(String(next))} className="flex h-full min-h-0 flex-col gap-0">
             <div data-slot="channel-header" className="flex h-12 shrink-0 items-center gap-1 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
                 {pin !== undefined
                     ? (
                         <Button

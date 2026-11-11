@@ -28,7 +28,6 @@ import {
     DropdownMenuTrigger,
 } from "@os-playground/ui/components/dropdown-menu";
 import { Input } from "@os-playground/ui/components/input";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, MoreHorizontal, Share } from "@os-playground/ui/icons";
 
 /**
@@ -113,7 +112,6 @@ export function SessionHeader(props: SessionHeaderProps)
 
     return (
         <div data-slot="session-header" className="flex h-12 min-w-0 shrink-0 items-center gap-1 px-3">
-            <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
             <DropdownMenu open={menu} onOpenChange={setMenu}>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="min-w-0 shrink gap-1 font-medium" aria-label="세션 메뉴" />}>
                     <span className="truncate">{props.pending === true ? <PendingText length={8} /> : props.title}</span>
