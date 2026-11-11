@@ -13,7 +13,7 @@ import { listSpace, writeDriveFile } from "../drive";
 import { liveIn } from "../registry";
 import { spaceId } from "./drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
-import { relayMark, relayOrStop } from "./relay-chain";
+import { relayMark, relayOrStop, turnChain } from "./relay-chain";
 
 /**
  * 채널의 시스템 도구 셋(10c). 7단계의 읽기 API 를 에이전트에게 연 것과, 코디네이터가 일을 넘기는 도구다
@@ -330,18 +330,17 @@ const DM_CHANNEL = "자기 스레드는 이 DM 에 열려요. channel 을 비우
 const REFUSALS = { "dm-member": DM_MEMBER, "dm-channel": DM_CHANNEL, woken: NOT_HUMAN_TURN } as const;
 const NO_CHANNEL_GIVEN = "어느 채널에 열지 몰라요. channel 을 적어 주세요.";
 
-/** DM 에서 자기 스레드를 연다. 브리프는 DM 의 에이전트가 전한 말이라 사람의 말로 적히지 않는다 */
+/**
+ * DM 에서 자기 스레드를 연다. 브리프는 DM 의 에이전트가 전한 말이라 사람의 말로 적히지 않는다.
+ *
+ * ⚠ **자기 스레드는 사슬을 세지 않는다.** 다른 에이전트에게 넘긴 것이 아니라 같은 에이전트의 자리가 하나 더 선 것이라, 지금 차례의 사슬을 그대로 싣는다.
+ *    고리는 사람이 말한 차례에서만 여는 것(`threadOpenPlan` 의 `byPerson`)이 막는다. 전한 말로 열린 스레드는 자기 스레드를 다시 열지 못한다.
+ */
 const openOwnInDm = async (input: { readonly title: string; readonly brief: string }, caller: ToolCaller, config: KernelConfig): Promise<ToolOutcome> =>
 {
-    const step = await relayOrStop(caller, config);
-
-    if (!step.ok)
-    {
-        return fail(step.message);
-    }
-
+    const turn = await turnChain(caller.sessionId, config);
     const deployment = await config.store.getInstance(config.tenantId, caller.instanceId);
-    const relay = relayMark("thread.open", { instanceId: caller.instanceId, name: deployment?.name ?? "에이전트" }, caller, step.chain);
+    const relay = relayMark("thread.open", { instanceId: caller.instanceId, name: deployment?.name ?? "에이전트" }, caller, turn.chain);
     const opened = await openThreadFromDm(caller.sessionId, { ...input, relay }, config);
 
     return opened === "missing" ? fail("DM에서만 스레드를 열 수 있어요.") : ok({ thread: opened.id, title: input.title.trim() });
@@ -349,7 +348,7 @@ const openOwnInDm = async (input: { readonly title: string; readonly brief: stri
 
 export const threadOpen = defineTool({
     name: "thread.open",
-    description: `스레드를 연다. 파일과 도구를 오래 쓰는 일을 대화와 따로 돌릴 때 쓰고, 짧은 물음에는 쓰지 않고 이 대화에서 바로 답한다. member 를 비우면 이 에이전트 자신의 스레드다. DM 에서는 같은 에이전트의 새 세션을, 채널 세션에서는 본문에 제목을 남기고 그 아래 이 에이전트의 스레드 세션을 brief 를 첫 말로 열고 곧바로 돌아온다. 자기 스레드는 사람이 말한 차례에서만 열 수 있다. member 를 주면 코디네이터가 그 채널의 에이전트 구성원에게 일을 넘긴다. 본문에 \`@구성원 제목\` 메시지를 남기고 그 아래 스레드에서 그 구성원의 세션을 연다. DM 에서 member 를 주려면 channel 에 이 에이전트가 코디네이터인 채널을 함께 적는다. 그 채널에 쓰기 전에 DM 을 연 사람에게 먼저 묻는다. 스레드가 끝나면 결과와 마지막 답이 이 대화에 알림으로 온다. 이미 있는 스레드에 말을 더하려면 thread_send 를 쓴다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지다. 결과의 번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 부른다.`,
+    description: `스레드를 연다. 파일과 도구를 오래 쓰는 일을 대화와 따로 돌릴 때 쓰고, 짧은 물음에는 쓰지 않고 이 대화에서 바로 답한다. member 를 비우면 이 에이전트 자신의 스레드다. DM 에서는 같은 에이전트의 새 세션을, 채널 세션에서는 본문에 제목을 남기고 그 아래 이 에이전트의 스레드 세션을 brief 를 첫 말로 열고 곧바로 돌아온다. 자기 스레드는 사람이 말한 차례에서만 열 수 있다. member 를 주면 코디네이터가 그 채널의 에이전트 구성원에게 일을 넘긴다. 본문에 \`@구성원 제목\` 메시지를 남기고 그 아래 스레드에서 그 구성원의 세션을 연다. DM 에서 member 를 주려면 channel 에 이 에이전트가 코디네이터인 채널을 함께 적는다. 그 채널에 쓰기 전에 DM 을 연 사람에게 먼저 묻는다. 스레드가 끝나면 결과와 마지막 답이 이 대화에 알림으로 온다. 이미 있는 스레드에 말을 더하려면 thread_send 를 쓴다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지이고 자기 스레드는 세지 않는다. 결과의 번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 부른다.`,
     input: Schema.Struct({
         title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)).annotate({ description: "스레드의 한 줄 제목. 채널에서는 본문에 남는다" }),
         brief: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "위임장. 무엇을 왜 하는지, 끝난 모양, 참고할 파일을 적는다" }),
@@ -431,7 +430,8 @@ export const threadOpen = defineTool({
             return fail("자기에게는 일을 넘길 수 없어요. 자기 스레드를 열려면 member 를 비워 주세요.");
         }
 
-        const relay = await relayOrStop(caller, config);
+        // 자기 스레드는 사슬을 세지 않고 지금 차례의 사슬을 그대로 싣는다(`openOwnInDm` 과 같다). 맡기기만 한 번을 센다
+        const relay = plan.kind === "own" ? { ok: true as const, ...await turnChain(caller.sessionId, config) } : await relayOrStop(caller, config);
 
         if (!relay.ok)
         {

@@ -173,6 +173,19 @@ describe("DM 에서 여는 스레드", () =>
 
         await settle(String(data(outcome).sessionId ?? ""));
     });
+
+    it("자기 스레드는 말 전하기의 사슬을 세지 않는다. 스레드의 첫 말은 사슬의 0번째다 — 다른 에이전트에게 넘긴 것이 아니다", async () =>
+    {
+        const { dm, deployment } = await openDm();
+        const outcome = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deployment }, config);
+        const thread = String(data(outcome).thread ?? "");
+
+        await settle(thread);
+
+        const first = (await eventsOf(thread)).find((event) => event.kind === "user.said");
+
+        expect(first).toMatchObject({ relay: { via: "thread.open", hops: 0 } });
+    });
 });
 
 describe("채널에서 여는 스레드", () =>
