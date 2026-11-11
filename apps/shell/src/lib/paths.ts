@@ -49,6 +49,9 @@ export const paths = {
     browserLink: (): string => "/browser-link",
     browserLinksApi: (): string => "/api/browser-links",
     browserLinkApi: (id: string): string => `/api/browser-links/${enc(id)}`,
+    /** 계정 메뉴의 「항상 허용한 것」(2026-11-11)과 그 창구 */
+    permissions: (): string => "/permissions",
+    permissionRulesApi: (): string => "/api/me/permission-rules",
     /** 초대 링크를 연 자리. 셸 밖이고 로그인하지 않아도 열린다 */
     invite: (token: string): string => `/invite/${enc(token)}`,
     /** 조직 만들기 */

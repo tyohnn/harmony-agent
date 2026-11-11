@@ -77,6 +77,7 @@ export type { Injection, InjectionPreview, InjectionRequest, OpenedFromTemplate,
 export { introduceMembers } from "./introductions";
 export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
+export { myPermissionRules, revokeMyPermissionRule } from "./my-permission-rules";
 export { ensureHarmonies } from "./harmony";
 export { dmSessionOf, sendToDm } from "./dm";
 export { completeDmThread, dmThreadsOf, openDmThread } from "./dm-threads";
@@ -84,6 +85,7 @@ export { mentionCandidates } from "./mention-context";
 export type { MentionCandidate } from "./mention-context";
 export type { CompletedDmThread, DmThreadSummary } from "./dm-threads";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";
+export type { MyRule, MyRules, RulePlace } from "./my-permission-rules";
 export type { Introduced, IntroductionLine } from "./introductions";
 export { driveDownload, driveFileHistory, listSpace, readDriveBytes, readDriveFile, spaceName, writeDriveFile } from "./drive";
 export type { DriveDownload, DriveRead, DriveVersion, SharedMark, SpaceEntry } from "./drive";
