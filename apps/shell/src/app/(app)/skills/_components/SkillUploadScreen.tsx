@@ -139,7 +139,19 @@ export function SkillUploadScreen()
                 <div
                     data-slot="skill-drop"
                     data-over={over || undefined}
-                    className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10 text-center data-over:border-ring data-over:bg-muted/40"
+                    role="button"
+                    tabIndex={0}
+                    aria-label="스킬 파일 고르기"
+                    className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10 text-center hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring data-over:border-ring data-over:bg-muted/40"
+                    onClick={() => input.current?.click()}
+                    onKeyDown={(event) =>
+                    {
+                        if (event.key === "Enter" || event.key === " ")
+                        {
+                            event.preventDefault();
+                            input.current?.click();
+                        }
+                    }}
                     onDragOver={(event) =>
                     {
                         event.preventDefault();
@@ -151,16 +163,16 @@ export function SkillUploadScreen()
                     <Upload className="size-5 text-muted-foreground" aria-hidden />
                     <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
                         스킬 파일을 여기로 끌어 놓거나{" "}
-                        <button type="button" className="underline hover:text-foreground" onClick={() => input.current?.click()}>찾아보기</button>
-                        
+                        <span className="underline">찾아보기</span>
                     </p>
                     <input
                         ref={input}
                         type="file"
                         hidden
+                        onClick={(event) => event.stopPropagation()}
                         multiple
                         accept=".md,.zip,.skill"
-                        aria-label="스킬 파일 고르기"
+                        aria-label="스킬 파일"
                         onChange={(event) =>
                         {
                             add([...(event.target.files ?? [])]);
