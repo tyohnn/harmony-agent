@@ -12,6 +12,7 @@ import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileR
 import { wakeClock } from "./wake-clock";
 import { sessionEnvironment, type SessionEnvironment } from "./session-spec";
 import { live, loadSession, placesOf } from "./registry";
+import { seatKey } from "./runner/host";
 import { notifyEnded } from "./webhooks";
 import { workspacePath } from "./workspace";
 import { errorText } from "./failure";
@@ -152,6 +153,8 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
     if (record.instanceId === undefined)
     {
         rmSync(workspacePath(id), { recursive: true, force: true });
+        // ⚠ 배포 없는 세션은 세션 하나가 자리다. 그 자리에서 「항상 허용」으로 허락한 규칙은 세션과 함께 지운다. 배포의 자리에 적은 규칙은 남는다
+        await config.store.forgetPermissionRules(config.tenantId, seatKey(id, undefined, {}));
     }
 
     await notifyEnded(config, id);

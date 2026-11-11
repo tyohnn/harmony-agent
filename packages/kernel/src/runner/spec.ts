@@ -40,6 +40,11 @@ export const SpecSettings = Schema.Struct({
     hooks: Schema.optionalKey(SpecHooks),
     autoMemoryEnabled: Schema.optionalKey(Schema.Boolean),
     autoDreamEnabled: Schema.optionalKey(Schema.Boolean),
+    /**
+     * 묻지 않을 규칙 글(`Bash(node src/index.js)` 꼴). 이 차례를 시작한 사람이 이 자리에서 「항상 허용」으로 허락해 장부에 적어 둔 것이다(`../permission-rules.ts`).
+     * 작업 폴더의 설정 파일은 읽지 않으므로 규칙은 이 칸으로만 간다
+     */
+    permissions: Schema.optionalKey(Schema.Struct({ allow: Strings })),
 });
 
 export const SpecPlugin = Schema.Struct({ type: Schema.Literal("local"), path: Schema.String, skipMcpDiscovery: Schema.Literal(true) });

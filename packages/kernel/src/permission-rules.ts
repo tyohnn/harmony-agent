@@ -1,0 +1,68 @@
+import { allowRulesOf, RULE_LIMITS, ruleText, type PermissionRule } from "@os-playground/agents";
+
+import type { KernelConfig } from "./config";
+import { errorText } from "./failure";
+import { OS_SERVER } from "./system-tools/registry";
+
+/**
+ * 「항상 허용」의 규칙을 장부에 두고 차례에 싣는 서버 쪽 일(2026-11-11,
+ * `docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
+ *
+ * 1. 사람이 승인 카드에서 「항상 허용」으로 답하면 `remember` 가 그 물음에 실려 온 SDK 의 제안에서 허용 규칙을 골라 장부에 적는다. 줄은
+ *    (조직, 자리, 허락한 사람)마다 따로다. SDK 에는 그 차례 안에서만 쓰이게 돌려준다(`runner/execute.ts` 의 `inTurnOnly`).
+ * 2. 다음 차례를 열 때 그 자리에서 그 차례를 시작한 사람이 허락해 둔 규칙을 읽어 명세의 설정(`settings.permissions.allow`)에 싣는다.
+ *
+ * ⚠ **내가 허락한 규칙은 내가 시작한 차례에만 실린다.** 채널 세션과 그 채널의 스레드는 같은 자리(작업 폴더)를 쓰지만, 다른 사람이 시작한 차례에는
+ *    싣지 않는다. 승인은 그 차례를 시작한 사람만 하기 때문이다(`registry.ts` 의 `answer`). 시스템이 깨운 차례(시작한 사람 없음)에는 싣지 않고,
+ *    그 차례에서 「항상 허용」으로 답해도 적을 사람이 없어 그 차례 안에서만 쓰인다.
+ * ⚠ **제안은 실행기가 보낸 값이라 믿지 않는다.** 모양과 길이는 도메인의 `allowRulesOf` 가 다시 확인하고 허용 규칙만 받는다.
+ * ⚠ **시스템 도구(`os` 서버)를 가리키는 규칙은 적지도 싣지도 않는다.** 그 도구의 쓰기는 사람이 허락할 때까지 창구가 붙들고(`real-answers.ts` 의
+ *    `holdsUntilAnswered`), 더 넓은 자리의 쓰기는 호출마다 묻는다(`widening.ts`). 규칙이 생기면 SDK 가 묻지 않고 부르는데 창구는 허락을 찾지 못한다.
+ *    다른 도구의 물음에 실려 와도 받지 않는다.
+ * ⚠ 장부를 읽지 못하거나 적지 못해도 차례는 돈다. 규칙 없이 돌면 다시 물을 뿐이다.
+ */
+export interface TurnRules
+{
+    /** 이 차례의 설정에 실을 규칙 글 */
+    readonly allow: ReadonlyArray<string>;
+    /** 「항상 허용」으로 답한 물음의 제안(실행기가 보낸 그대로)을 장부에 적는다. 적기가 끝난 뒤에 승인의 답을 보낸다 */
+    readonly remember: (suggestions: unknown) => Promise<void>;
+}
+
+/** 커널이 쓰는 MCP 서버(`os`)의 도구나 그 서버 전체를 가리키는 규칙인가 */
+const reserved = (rule: PermissionRule): boolean => rule.toolName === `mcp__${OS_SERVER}` || rule.toolName.startsWith(`mcp__${OS_SERVER}__`);
+
+/**
+ * 차례 하나의 규칙. `seat` 는 실행기의 자리(`runner/host.ts` 의 `seatKey`), `starter` 는 그 차례를 시작한 사람이다. 시작한 사람이 없으면 `undefined` 다.
+ */
+export const turnRules = async (seat: string, starter: string | undefined, config: Pick<KernelConfig, "store" | "tenantId">): Promise<TurnRules | undefined> =>
+{
+    if (starter === undefined)
+    {
+        return undefined;
+    }
+
+    const held = await config.store.listPermissionRules(config.tenantId, seat, starter).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 「항상 허용」의 규칙을 읽지 못했어요(${seat})`, errorText(error));
+
+        return [];
+    });
+
+    return {
+        // ⚠ 상한을 넘으면 나중에 허락한 것부터 싣는다. 장부는 적은 차례로 돌려준다
+        allow: held.filter((rule) => !reserved(rule)).slice(-RULE_LIMITS.perTurn).map(ruleText),
+        remember: async (suggestions) =>
+        {
+            const rules = allowRulesOf(suggestions).filter((rule) => !reserved(rule));
+
+            if (rules.length === 0)
+            {
+                return;
+            }
+
+            await config.store.rememberPermissionRules(config.tenantId, seat, starter, rules, new Date().toISOString())
+                .catch((error: unknown) => console.error(`[kernel] 「항상 허용」의 규칙을 적지 못했어요(${seat})`, errorText(error)));
+        },
+    };
+};

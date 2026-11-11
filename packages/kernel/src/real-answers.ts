@@ -78,6 +78,8 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
  * 승인 하나의 답(서버가 판정한다). 사람에게 묻고(`permission.asked` → `ask` → `permission.answered`) 그 답을 실행기의 말로 옮긴다.
  *
  * ⚠ 더 넓은 자리에 쓰는 물음은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
+ * ⚠ 「항상 허용」으로 답하면 물음에 실려 온 제안을 장부에 적은 뒤에 답을 보낸다(`permission-rules.ts`). 붙든 호출(`holdsUntilAnswered`)과 더 넓은 자리의
+ *    물음은 그 답이 와도 적지 않는다.
  */
 export const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>, watch?: SliceWatch): Promise<PermissionAnswer> =>
 {
@@ -142,7 +144,16 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
         case "allow":
             return { behavior: "allow", keepRules: false };
         case "always":
-            return { behavior: "allow", keepRules: !holdsUntilAnswered(turn, asked.toolName) };
+        {
+            const keepRules = !holdsUntilAnswered(turn, asked.toolName);
+
+            if (keepRules)
+            {
+                await turn.rules?.remember(asked.suggestions ?? []);
+            }
+
+            return { behavior: "allow", keepRules };
+        }
         case "deny":
             return { behavior: "deny", message: DENIED };
     }
