@@ -142,13 +142,36 @@ describe("DM 에서 여는 스레드", () =>
         expect(await saidIn(dm)).toEqual(["안녕"]);
     });
 
-    it("DM 에서 맡을 이를 주면 거절한다 — DM 의 스레드는 그 에이전트 자신의 것이다", async () =>
+    it("DM 에서 채널 없이 맡을 이만 주면 거절한다 — DM 의 스레드는 그 에이전트 자신의 것이다", async () =>
     {
         const { dm, deployment } = await openDm();
         const outcome = await threadOpen.call({ title: "카피 맡기기", brief: "가을 카피를 써 줘", member: "카피" }, { sessionId: dm, instanceId: deployment }, config);
 
         expect(outcome).toEqual({ ok: false, message: expect.stringContaining("DM 의 스레드는") });
         expect(await dmThreadsOf(dm, config)).toEqual([]);
+    });
+
+    it("DM 의 코디네이터가 채널과 맡을 이를 주면 DM 을 연 사람에게 물을 자리이고, 허락한 호출만 그 채널에 「@팀원 제목」을 남기고 맡긴다 — DM 에서 받은 일을 팀에 넘기는 길이다", async () =>
+    {
+        const started = await sendToDm(cast.lead, { text: "안녕" }, config);
+        const dm = typeof started === "object" ? started.id : "";
+
+        await settle(dm);
+
+        const input = { channel: `team:${teamId}`, member: "카피", title: "가을 카피", brief: "가을 카피를 써 줘" };
+        const caller = { sessionId: dm, instanceId: cast.lead };
+
+        expect(await threadOpen.widens(input, caller, config)).toMatchObject({ widening: { place: "channel", name: "마케팅" } });
+        expect(await threadOpen.call(input, caller, config)).toMatchObject({ ok: false });
+
+        const outcome = await threadOpen.call(input, { ...caller, approved: true }, config);
+        const root = await config.store.getChannelMessage(config.tenantId, String(data(outcome).messageId ?? ""));
+
+        expect(outcome).toMatchObject({ ok: true, data: { member: "카피" } });
+        expect(root).toMatchObject({ text: "@카피 가을 카피" });
+        expect(await dmThreadsOf(dm, config)).toEqual([]);
+
+        await settle(String(data(outcome).sessionId ?? ""));
     });
 });
 
