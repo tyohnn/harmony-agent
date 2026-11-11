@@ -1,3 +1,5 @@
+import { isRecord, parse } from "./json";
+
 /**
  * 테이프의 답에 박힌 장부 번호를 이름표로 바꾸고 되돌린다(2026-11-10, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`
  * 「다시 정한 것: 장부 번호는 이름표로」). 모델은 도구 결과에서 읽은 팀 · 공간의 번호를 도구 입력에 싣는데, 재생하는 장부의 번호는 다르다.
@@ -8,20 +10,6 @@ export const LEDGER_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 
 /** 짝짓기의 마지막 말에서 장부 번호 대신 쓰는 자리표시 */
 export const ID_MARK = "{{id}}";
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-const parse = (text: string): unknown =>
-{
-    try
-    {
-        return JSON.parse(text);
-    }
-    catch
-    {
-        return undefined;
-    }
-};
 
 /** 이름표로 쓸 수 있는 이름. 자리표시와 JSON 글을 깨는 글자가 없어야 한다 */
 const labelable = (name: string): boolean => name.trim() !== "" && name.length <= 80 && !/["\\{}\n]/.test(name);

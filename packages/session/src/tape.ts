@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { canonical, isRecord, parse } from "./json";
 import { CWD } from "./recording";
 import { ID_MARK, LEDGER_ID } from "./tape-labels";
 
@@ -17,57 +18,6 @@ import { ID_MARK, LEDGER_ID } from "./tape-labels";
  * ⚠ 요청을 글자 그대로 견주지 않는다. 남은 토큰 수 · 시각 · 세션 번호가 매번 달라서다. 어긋남은 그것을 걷은 모양(`requestShape`)으로 잰다.
  */
 export const TAPE_PLACE = CWD;
-
-/** 팀 채널에서 부를 배포의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
-const AgentName = Schema.String.check(Schema.isPattern(/^\S+$/));
-
-/** 시나리오의 이름. 폴더 이름이 되므로 소문자 · 숫자 · 붙임표만 받는다 */
-const ScenarioName = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/));
-
-export const Scenario = Schema.Struct({
-    name: ScenarioName,
-    description: Schema.String,
-    /** 입력칸의 모델 열쇠(`haiku-5.5`). 새 시나리오는 Haiku 5.5 로 뜬다 */
-    model: Schema.String,
-    effort: Schema.optionalKey(Schema.String),
-    /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
-    mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
-    /**
-     * 무엇을 세우는가. 새 배포와의 DM 과 하모니 DM 둘이다. 새 배포는 이름과 정의의 지침(`system`)을 정할 수 있다. 하모니의 정의는 조직이 고치지 못해 지침을 받지 않는다
-     */
-    setup: Schema.Union([
-        Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))), system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }),
-        Schema.Struct({ kind: Schema.Literal("harmony") }),
-        /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 배포로 둔다. 말은 그 채널 본문에 남긴다 */
-        Schema.Struct({ kind: Schema.Literal("team-channel"), team: Schema.String.check(Schema.isMinLength(1)), lead: AgentName, members: Schema.Array(AgentName) }),
-    ]),
-    /** `fresh` 면 새 조직을 세워 그 조직에서 뜬다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
-    org: Schema.optionalKey(Schema.Literal("fresh")),
-    /** 뜨기 전에 세울 팀. 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 배포도 팀원이다. 새 조직에서만 세운다 */
-    teams: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String.check(Schema.isMinLength(1)), members: Schema.Array(Schema.Literals(["me", "agent"])) }))),
-    /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
-    apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
-    /**
-     * 차례마다 보낼 말. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
-     * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(도는 명령을 멈추는 장면). `comment` 가 있으면 말로 보내지 않고 그 세션의 마지막 앱 화면에서
-     * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 대화의 에이전트를 부르면 그 차례가 돈다.
-     */
-    messages: Schema.Array(Schema.Union([Schema.Struct({
-        text: Schema.String.check(Schema.isMinLength(1)),
-        upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
-        interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
-        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 말을 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
-        newSession: Schema.optionalKey(Schema.Literal(true)),
-        comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
-    }),
-    /** 팀 채널에서 앞서 남긴 말(그 차례)의 스레드를 사람이 「완료하기」로 끝낸다. 말이 아니라 세션을 열지 않는다 */
-    Schema.Struct({ complete: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) }),
-    ])).check(Schema.isMinLength(1)),
-    /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
-    approvals: Schema.optionalKey(Schema.Literals(["allow", "always", "deny"])),
-});
-
-export type Scenario = typeof Scenario.Type;
 
 export const TapeHeader = Schema.Struct({
     kind: Schema.Literal("tape"),
@@ -100,112 +50,44 @@ export const TapeCall = Schema.Struct({
 
 export type TapeCall = typeof TapeCall.Type;
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+/**
+ * 세션 하나의 첫 말(2026-11-10). 뜨는 동안 차례를 연 세션마다 처음 한 번 적는다. 에이전트가 연 세션(전한 말 · 위임)은 첫 말을 모델이 지어
+ * 시나리오에 없으므로, 재생은 이 줄의 첫 말로 그 세션의 줄을 찾는다(`sessionOfPrompt`). 첫 말은 테이프에서 나온 모델의 글이라 재생에서도 같다
+ */
+export const TapeSession = Schema.Struct({ kind: Schema.Literal("session"), session: Schema.Number, prompt: Schema.String });
 
-const parse = (text: string): unknown =>
-{
-    try
-    {
-        return JSON.parse(text);
-    }
-    catch
-    {
-        return undefined;
-    }
-};
+export type TapeSession = typeof TapeSession.Type;
 
-/** 시나리오 파일을 읽는다. 모르는 칸이 있거나 모양이 맞지 않으면 `undefined` 다 */
-export const decodeScenario = (text: string): Scenario | undefined =>
-{
-    const scenario = Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
-    const openers = scenario === undefined ? [] : sessionOpeners(scenario).map((opener) => opener.trim());
-
-    // ⚠ 팀 채널도 새 조직에서만 세운다. 「완료하기」는 팀 채널에서 앞서 남긴 말만 가리킨다
-    if (scenario !== undefined && scenario.setup.kind === "team-channel" && scenario.org !== "fresh")
-    {
-        return undefined;
-    }
-
-    if (scenario?.messages.some((message, at) => "complete" in message && (scenario.setup.kind !== "team-channel" || message.complete >= at || !("text" in (scenario.messages[message.complete] ?? {})))) === true)
-    {
-        return undefined;
-    }
-
-    // ⚠ 팀은 새 조직에서만 세운다. 시드 조직에는 같은 이름의 팀이 쌓여 이름표가 차례로 밀린다
-    if (scenario?.teams !== undefined && scenario.org !== "fresh")
-    {
-        return undefined;
-    }
-
-    // ⚠ 세션을 여는 말이 겹치면 재생이 몇 번째 세션인지 가리지 못해 뒤 세션이 앞 세션의 줄을 가져간다
-    return new Set(openers).size === openers.length ? scenario : undefined;
-};
-
-/** 칸의 차례와 상관없는 JSON 글 */
-const canonical = (value: unknown): string =>
-{
-    if (Array.isArray(value))
-    {
-        return `[${value.map(canonical).join(",")}]`;
-    }
-
-    if (isRecord(value))
-    {
-        return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
-    }
-
-    return JSON.stringify(value);
-};
-
-/** FNV-1a 64비트. 도메인이라 런타임의 해시를 쓰지 않는다. 지문은 보안이 아니라 바뀌었는지만 가린다 */
-const fnv64 = (text: string): string =>
-{
-    let hash = 0xcbf29ce484222325n;
-
-    for (const byte of new TextEncoder().encode(text))
-    {
-        hash ^= BigInt(byte);
-        hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
-    }
-
-    return hash.toString(16).padStart(16, "0");
-};
-
-/** 세션을 여는 말들. 첫 말과 새 DM 에서 보내는 말이다. 재생은 세션의 첫 말이 이 가운데 하나면 이 시나리오의 테이프로 돈다 */
-export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
-{
-    const said = scenario.messages.flatMap((message) => ("text" in message ? [message] : []));
-
-    if (scenario.setup.kind !== "team-channel")
-    {
-        return said.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
-    }
-
-    // ⚠ 팀원을 부른 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 말은 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 말만 연다
-    const members = scenario.setup.members;
-    const calledOf = (text: string): string | undefined =>
-    {
-        const mention = /^@(\S+)\s+([\s\S]+)$/.exec(text);
-
-        return mention !== null && members.includes(mention[1] ?? "") ? mention[2] : undefined;
-    };
-    const firstChannel = said.findIndex((message) => calledOf(message.text) === undefined);
-
-    return said.flatMap((message, index) => [calledOf(message.text) ?? (index === firstChannel ? message.text : undefined)].filter((text): text is string => text !== undefined));
-};
-
-/** 시나리오의 지문. 띄어쓰기와 칸의 차례는 지문을 바꾸지 않는다 */
-export const scenarioHash = (scenario: Scenario): string => fnv64(canonical(scenario));
-
-/** 테이프 파일을 읽는다. 머리가 없거나 줄이 하나라도 맞지 않으면 `undefined` 다 */
-export const decodeTape = (text: string): { readonly header: TapeHeader; readonly calls: ReadonlyArray<TapeCall> } | undefined =>
+/** 테이프 파일을 읽는다. 머리가 없거나 줄이 하나라도 맞지 않으면 `undefined` 다. 세션의 첫 말 줄이 없는 옛 테이프도 읽는다 */
+export const decodeTape = (text: string): { readonly header: TapeHeader; readonly calls: ReadonlyArray<TapeCall>; readonly sessions: ReadonlyArray<TapeSession> } | undefined =>
 {
     const lines = text.split("\n").filter((line) => line.trim() !== "").map(parse);
     const header = Option.getOrUndefined(Schema.decodeUnknownOption(TapeHeader)(lines[0]));
-    const calls = lines.slice(1).map((line) => Option.getOrUndefined(Schema.decodeUnknownOption(TapeCall)(line)));
+    const entries = lines.slice(1).map((line) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.Union([TapeCall, TapeSession]))(line)));
 
-    return header === undefined || calls.some((entry) => entry === undefined) ? undefined : { header, calls: calls.flatMap((entry) => (entry === undefined ? [] : [entry])) };
+    if (header === undefined || entries.some((entry) => entry === undefined))
+    {
+        return undefined;
+    }
+
+    const known = entries.flatMap((entry) => (entry === undefined ? [] : [entry]));
+
+    return {
+        header,
+        calls: known.flatMap((entry) => (entry.kind === "call" ? [entry] : [])),
+        sessions: known.flatMap((entry) => (entry.kind === "session" ? [entry] : [])),
+    };
 };
+
+/** 첫 말의 절대 경로. 자리의 폴더처럼 뜬 곳마다 다르고, 테이프에 남으면 뜬 사람의 디스크가 저장소에 실린다 */
+const ABSOLUTE_PATH = /(?<![\w.])\/(?:[^\s/"'`]+\/)+[^\s"'`]*/g;
+
+/** 세션의 첫 말을 견줄 열쇠. 앞뒤 빈칸 · 절대 경로 · 장부 번호는 걷는다. 테이프에 적을 때도 이 열쇠로 적는다 */
+export const promptKey = (prompt: string): string => prompt.trim().replace(ABSOLUTE_PATH, "{{path}}").replace(LEDGER_ID, ID_MARK);
+
+/** 첫 말이 같은 테이프의 세션 번호 */
+export const sessionOfPrompt = (sessions: ReadonlyArray<TapeSession>, prompt: string): number | undefined =>
+    sessions.find((entry) => promptKey(entry.prompt) === promptKey(prompt))?.session;
 
 /** 요청의 시스템 프롬프트(환경 절)에 적힌 작업 폴더의 부모. 작은 호출(토큰 세기 · 제목)은 환경 절이 없어 `undefined` 다 */
 export const placeOf = (requestText: string): string | undefined =>

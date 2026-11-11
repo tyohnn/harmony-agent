@@ -36,6 +36,9 @@ import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
  */
 const FILES = { copy: "20261105-101839.jsonl", day: "20261105-101844.jsonl", research: "20261105-101852.jsonl" } as const;
 
+// ⚠ 옛 사건 녹취의 재생을 잰다. 테이프(`recordings/channel-relay`)가 같은 말로 세션을 가로채지 않게 테이프 길을 끈다(2026-11-10)
+vi.stubEnv("KERNEL_TURN_PROXY", "off");
+
 const root = findRoot(process.cwd());
 const places = { cwd: "/tmp/os-playground/homes/test", root };
 

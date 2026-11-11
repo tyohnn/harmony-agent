@@ -1,24 +1,35 @@
 import { expect, test } from "@playwright/test";
 
 import { ME } from "./auth";
-import { composer, deploy, ledTeam } from "./helpers";
+import { composer, deploy, deployChannelAgent, ledTeam } from "./helpers";
 
 /**
  * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 아무도 부르지 않은 말은 코디네이터의
- * 채널 세션이 받아 그 메시지의 스레드에 답한다. 실물 녹취 `20261105-213334`(팀장의 채널 세션이 사람의 말에 답한 차례)를 재생한다.
+ * 채널 세션이 받아 그 메시지의 스레드에 답한다. 첫 테스트는 테이프 `recordings/project-coordinator` 로 돈다.
  *
  * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
- * ⚠ 재생은 채널 세션의 차례마다 같은 말로 녹취의 차례를 찾는다. 그래서 남기는 말은 녹취의 말 그대로다.
+ * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「마케팅」 팀 · 「팀장」 · 프로젝트 「가을 캠페인」)을 세운다. 모델이 도구에 실은 번호는
+ *    테이프에 이름표로 적혀 재생할 때 지금의 번호로 바뀌는데, 이름과 순서가 뜰 때와 같아야 맞는다(2026-11-10).
  */
-const ASK = "이번 주에 할 일을 한 줄로 알려 줘";
+const ASK = "이 프로젝트에서 이번 주에 할 일을 한 줄로 정리해 줘";
 
 test.describe("프로젝트 채널", () =>
 {
-    test("프로젝트 화면에서 팀장이 있는 팀을 골라 열면 공개 채널로 서고 연 사람이 구성원이며, 팀장이 코디네이터라 멘션 없이 남긴 말을 그 스레드에서 받아 답한다", async ({ page, request }) =>
+    test("프로젝트 화면에서 팀장이 있는 팀을 골라 열면 공개 채널로 서고 연 사람이 구성원이며, 팀장이 코디네이터라 멘션 없이 남긴 말을 그 스레드에서 받아 답한다", async ({ page }) =>
     {
-        const stamp = Date.now();
-        const name = `프로젝트 ${stamp}`;
-        const { teamId, lead } = await ledTeam(request, `연 팀 ${stamp}`);
+        const request = page.request;
+
+        // ⚠ 새 조직으로 옮긴다(조직 쿠키는 이 테스트의 문맥에만 실린다)
+        expect((await request.post("/api/orgs", { data: { name: `프로젝트 ${crypto.randomUUID().slice(0, 8)}` } })).ok()).toBe(true);
+
+        const name = "가을 캠페인";
+        const lead = "팀장";
+        const leadId = await deployChannelAgent(request, lead);
+        const team = await (await request.post("/api/teams", { data: { name: "마케팅", visibility: "public" } })).json() as { id: string };
+        const teamId = team.id;
+
+        expect((await request.post(`/api/teams/${teamId}/members`, { data: { member: { type: "instance", instanceId: leadId } } })).ok()).toBe(true);
+        expect((await request.put(`/api/teams/${teamId}/lead`, { data: { instanceId: leadId } })).ok()).toBe(true);
 
         await page.goto("/projects");
         await page.getByRole("button", { name: "새 프로젝트" }).click();
@@ -41,7 +52,7 @@ test.describe("프로젝트 채널", () =>
 
         await expect(message).toBeVisible();
         await expect(lines.locator('li[data-role="human"]')).toContainText(ASK);
-        await expect(lines.locator('li[data-role="coordinator"]')).toContainText("가을 캠핑 인스타그램 광고 카피");
+        await expect(lines.locator('li[data-role="coordinator"]')).toContainText("이번 주에 할 일을 한 줄로 정리할 근거가 아직 없다");
     });
 
     test("사이드바의 「+」로 연 창에서 팀 없음을 고르고 코디네이터 에이전트를 골라 열면 공개 채널로 서고 그 에이전트가 코디네이터다", async ({ page, request }) =>

@@ -7,7 +7,7 @@ import { saveAttachments, type Upload } from "./attachments";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { captureTurn } from "./memory-capture";
-import { bindTape, scenarioOptions, tapeForPrompt } from "./model-tape";
+import { bindTape, noteTapeSession, scenarioOptions, tapeForPrompt } from "./model-tape";
 import { seatKey } from "./runner/host";
 import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
@@ -188,6 +188,8 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
+        // ⚠ 테이프를 뜨는 중이면 이 세션의 첫 말을 적는다. 에이전트가 연 세션은 재생에서 이 줄로 제 테이프 줄을 찾는다(2026-11-10)
+        noteTapeSession(session.id, session.prompt);
         await realTurn(session, config, context, { message, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
     };
 

@@ -1,0 +1,12 @@
+{
+    "name": "project-coordinator",
+    "description": "새 조직의 「마케팅」 팀(팀 코디네이터 「팀장」)으로 프로젝트 「가을 캠페인」을 연다. 아무도 부르지 않고 프로젝트 채널에 남긴 말은 팀장의 채널 세션이 받아 그 스레드에 답한다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "auto",
+    "org": "fresh",
+    "setup": { "kind": "team-channel", "team": "마케팅", "lead": "팀장", "members": [], "project": "가을 캠페인" },
+    "messages": [
+        { "text": "이 프로젝트에서 이번 주에 할 일을 한 줄로 정리해 줘" }
+    ]
+}
