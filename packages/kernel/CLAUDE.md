@@ -5,6 +5,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | 파일 | 맡는 것 |
 |---|---|
 | `config.ts` | 프로세스의 설정(`kernelEnv`: 환경 변수 `KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠, SDK 에 넘길 환경, 장부. 실행기 어댑터를 고르는 `KERNEL_RUNNER` 는 `runner/local.ts` 가 읽는다)과 한 번 부르는 설정(`kernelFor`: + 조직 · 부르는 쪽). 사람 없이 도는 길의 설정(`systemKernel` · 장부의 줄로 조직을 찾는 `kernelForRow` · 조직마다 도는 `eachTenant`), 부른 사람(`personOf`), 로컬 조직의 소유자(`localConfig`, 테스트). 장부는 `installStore`, 바이트 저장소는 `installByteStore` 로 넣고 안 넣으면 메모리 구현이다. 주인의 줄만 싣는 부름(`credentialHolderOnly`, 드라이브의 링크)은 조직 공개 줄로 내려가지 않는다 |
+| `changes.ts` | 「바뀌었음」 버스(2026-11-11). 포트(`ChangeBus`: 조직 번호만 싣는 `publish` · `subscribe`)와 메모리 버스, 넣기(`installChangeBus`, 창이 운영에서 Supabase Broadcast 버스를 넣는다). 장부를 감싸 채널에 닿는 쓰기(`CHANNEL_WRITES`) 뒤에 알리고(`signalingStore`, `installStore` 가 감싼다), 채널에 보이는 세션의 사건(`CHANNEL_EVENTS`)은 `registry.ts` 가 장부에 덧붙인 뒤 알린다. 창의 채널 신호 창구가 이 알림을 받을 때만 지문을 다시 짓는다 |
 | `auth/cookies.ts` | 세션 · 조직 쿠키의 이름과 `Set-Cookie` 글, 쿠키를 읽는 창(`CookieJar`). 프록시가 읽는 가벼운 하위 경로(`@os-playground/kernel/auth/cookies`)다 |
 | `auth/local.ts` · `password.ts` | 로컬 어댑터: 장부의 계정 · scrypt 해시 · HMAC 으로 서명한 httpOnly 세션 쿠키(7일). 비밀은 `AUTH_SECRET`, 개발에서만 `.sessions/auth.key` |
 | `auth/supabase.ts` | Supabase 어댑터: `@supabase/ssr` 의 세션 쿠키(`sb-<ref>-auth-token`, 나뉜 쿠키 · `base64-`)의 접근 토큰을 JWKS 로 확인한다(ES256 · RS256 · `iss` · `aud` · `role` · `exp` · `sub`). 원격에는 붙지 않고 단위 테스트로 잰다 |

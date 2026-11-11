@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+
+import { memoryStore } from "@os-playground/agents";
+
+import { CHANNEL_EVENTS, memoryChangeBus, signalingStore } from "./changes";
+
+/**
+ * 「바뀌었음」 버스. 채널에 닿는 장부의 쓰기가 끝나면 그 조직 번호로 알리고, 채널의 신호 창구가 그 알림을 받을 때만 지문을 다시 짓는다.
+ */
+const A = "00000000-0000-4000-8000-0000000000aa";
+const B = "00000000-0000-4000-8000-0000000000bb";
+const NOW = "2026-11-11T00:00:00.000Z";
+
+const watched = (tenantId: string): { readonly bus: ReturnType<typeof memoryChangeBus>; readonly seen: Array<string> } =>
+{
+    const bus = memoryChangeBus();
+    const seen: Array<string> = [];
+
+    bus.subscribe(tenantId, () => seen.push(tenantId));
+
+    return { bus, seen };
+};
+
+describe("「바뀌었음」 버스", () =>
+{
+    it("채널 본문에 글이 서면 그 조직으로 알린다", async () =>
+    {
+        const { bus, seen } = watched(A);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.addChannelMessage(A, { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW });
+
+        expect(seen).toEqual([A]);
+    });
+
+    it("계획 · 스레드 끝내기 · 드라이브 쓰기 같은 채널에 닿는 쓰기도 알린다", async () =>
+    {
+        const { bus, seen } = watched(A);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.removePlanItem(A, "없는 작업");
+        await store.reopenThread(A, "없는 스레드");
+        await store.setDriveFileMeta(A, "없는 공간", "a.md", 1, {});
+
+        expect(seen).toEqual([A, A, A]);
+    });
+
+    it("두 조직: 한 조직의 쓰기는 다른 조직의 구독자에게 알리지 않는다", async () =>
+    {
+        const { bus, seen } = watched(B);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.addChannelMessage(A, { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW });
+
+        expect(seen).toEqual([]);
+    });
+
+    it("읽기와 채널에 닿지 않는 쓰기는 알리지 않는다", async () =>
+    {
+        const { bus, seen } = watched(A);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.listChannelMessages(A, { kind: "team", teamId: "t1" });
+        await store.ensureTenant({ id: A, name: "가" }, NOW);
+
+        expect(seen).toEqual([]);
+    });
+
+    it("구독을 끊으면 더 알리지 않는다", async () =>
+    {
+        const bus = memoryChangeBus();
+        const seen: Array<string> = [];
+        const stop = bus.subscribe(A, () => seen.push(A));
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        stop();
+        await store.removePlanItem(A, "없는 작업");
+
+        expect(seen).toEqual([]);
+    });
+});
+
+describe("채널에 보이는 세션의 사건", () =>
+{
+    it("답의 글 · 사람의 말 · 세션 상태 · 끝난 스레드는 알리고, 흐르는 조각과 도구의 오감은 알리지 않는다", () =>
+    {
+        expect(["assistant.text", "user.said", "session.finished", "thread.completed", "channel.noted"].every((kind) => CHANNEL_EVENTS.has(kind))).toBe(true);
+        expect(["assistant.delta", "tool.called", "tool.returned", "hook", "context.usage"].some((kind) => CHANNEL_EVENTS.has(kind))).toBe(false);
+    });
+});
