@@ -6,7 +6,8 @@ import { GET as driveGet } from "@/app/api/drive/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
 import { GET as projectsGet } from "@/app/api/projects/route";
 import { GET as teamsGet } from "@/app/api/teams/route";
-import { DriveEntry, listingOf, type DriveListing } from "@/lib/driveApi";
+import { DriveEntry } from "@/lib/driveApi";
+import { listingOf, type DriveListing } from "@/lib/driveListing";
 import { paths } from "@/lib/paths";
 
 import { loadMe } from "../../_lib/loadShell";

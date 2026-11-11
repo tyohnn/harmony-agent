@@ -10,7 +10,8 @@ import { Link, Plus, Share, Upload } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
 import type { OpenFileView } from "@/app/(app)/_lib/loadFile";
-import { uploadFile, writeFile, type DriveListing } from "@/lib/driveApi";
+import { uploadFile, writeFile } from "@/lib/driveApi";
+import type { DriveListing } from "@/lib/driveListing";
 import { spaceParam } from "@/lib/drive";
 import { saveLink } from "@/lib/linkApi";
 import { ErrorText } from "@/components/screen/ErrorText";

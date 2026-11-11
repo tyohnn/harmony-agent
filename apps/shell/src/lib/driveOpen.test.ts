@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { openedFrom, paramsOf, withOpened } from "./driveOpen";
+import { listedOpened, openedFrom, paramsOf, withOpened } from "./driveOpen";
 
 /**
  * 파일 칸에서 연 파일은 주소에 둔다. 서버가 그 주소로 파일을 읽고, 뒤로 가기가 연 파일을 되살린다.
@@ -39,5 +39,26 @@ describe("연 파일의 주소", () =>
     {
         expect(withOpened("?file=a.md&from=org&version=2", undefined)).toBe("");
         expect(withOpened("thread=9&file=a.md", undefined)).toBe("?thread=9");
+    });
+});
+
+describe("공유받은 파일을 주소로 열기", () =>
+{
+    const entries = [{ path: "a.md" }, { path: "notes.md", shared: { space: "project:B" } }];
+
+    it("이 공간의 파일은 그대로 연다", () =>
+    {
+        expect(listedOpened({ path: "a.md" }, entries)).toEqual({ path: "a.md" });
+    });
+
+    it("목록에 그 주인 공간 · 경로의 공유받은 줄이 있으면 주인 공간으로 연다", () =>
+    {
+        expect(listedOpened({ path: "notes.md", from: "project:B" }, entries)).toEqual({ path: "notes.md", from: "project:B" });
+    });
+
+    it("공유받은 줄이 없는 주인 공간을 주소에 실으면 열지 않는다", () =>
+    {
+        expect(listedOpened({ path: "notes.md", from: "project:C" }, entries)).toBeUndefined();
+        expect(listedOpened({ path: "a.md", from: "project:B" }, entries)).toBeUndefined();
     });
 });

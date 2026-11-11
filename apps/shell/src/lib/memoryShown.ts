@@ -12,10 +12,10 @@ interface Entry
     readonly shared?: unknown;
 }
 
-export const memoryFilesOf = <E extends Entry>(entries: ReadonlyArray<E>): ReadonlyArray<E> =>
-    entries.filter((entry) => entry.shared === undefined && (entry.path === MEMORY_INDEX || isMemoryFile(entry.path)));
-
 export const isMemoryEntryPath = (path: string): boolean => path === MEMORY_INDEX || isMemoryFile(path);
+
+export const memoryFilesOf = <E extends Entry>(entries: ReadonlyArray<E>): ReadonlyArray<E> =>
+    entries.filter((entry) => entry.shared === undefined && isMemoryEntryPath(entry.path));
 
 export const memoryShown = (entries: ReadonlyArray<Entry>, opened?: string): string | undefined =>
 {

@@ -76,3 +76,12 @@ export const withOpened = (current: string, opened: OpenedFile | undefined): str
 
     return text === "" ? "" : `?${text}`;
 };
+
+/**
+ * 주소의 연 파일을 그 공간의 목록과 맞춘다. 공유받은 파일(`from`)은 목록에 그 주인 공간 · 경로의 「공유받은 파일」 줄이 있을 때만 주인 공간으로 연다.
+ * 맞는 줄이 없으면 연 파일이 없다.
+ *
+ * ⚠ 주소만 보고 다른 공간의 파일을 이 공간의 파일처럼 열지 않는다. 읽고 쓰는 권한은 창구가 판정하지만, 사람이 어느 공간에 쓰는지 잘못 알 수 있다(보안 리뷰).
+ */
+export const listedOpened = (opened: OpenedFile | undefined, entries: ReadonlyArray<{ readonly path: string; readonly shared?: { readonly space: string } }>): OpenedFile | undefined =>
+    opened?.from === undefined || entries.some((entry) => entry.shared?.space === opened.from && entry.path === opened.path) ? opened : undefined;

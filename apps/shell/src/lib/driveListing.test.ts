@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { listingOf, type DriveEntry } from "./driveApi";
+import type { DriveEntry } from "./driveApi";
+import { listingOf } from "./driveListing";
 
 /**
  * 공간 하나의 파일 목록이 화면에 서는 모양. 서버가 창구의 답을 옮긴다.

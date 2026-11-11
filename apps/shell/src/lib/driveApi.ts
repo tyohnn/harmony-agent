@@ -73,24 +73,8 @@ export const FileVersionRow = Schema.Struct({
 
 export type FileVersionRow = typeof FileVersionRow.Type;
 
-/**
- * 공간 하나의 파일 목록이 화면에 서는 모양. 읽지 못하는 공간(창구의 404)은 그 공간이 있는지 알리지 않고 「읽지 못함」으로만 선다.
- * 서버의 첫 읽기(드라이브 화면 · 채널의 「파일 및 링크」)가 창구의 답을 이 모양으로 옮겨 파일 칸에 넘긴다.
- */
-export type DriveListing =
-    | { readonly kind: "unreadable" }
-    | { readonly kind: "failed"; readonly error: string }
-    | { readonly kind: "ready"; readonly entries: ReadonlyArray<DriveEntry> };
-
-export const listingOf = (sent: Sent<ReadonlyArray<DriveEntry>>): DriveListing =>
-    sent.ok ? { kind: "ready", entries: sent.value } : sent.status === 404 ? { kind: "unreadable" } : { kind: "failed", error: sent.error };
-
-export const listSpace = (space: SpaceScope): Promise<Sent<ReadonlyArray<DriveEntry>>> => send(Schema.Array(DriveEntry), paths.driveApi(space));
-
 /** 파일 하나를 읽는다. 판을 주면 그 판이다 */
 export const readFile = (space: SpaceScope, path: string, version?: number): Promise<DriveFile | undefined> => read(DriveFile, paths.driveFileApi(space, path, version));
-
-export const fileHistory = async (space: SpaceScope, path: string): Promise<ReadonlyArray<FileVersionRow>> => (await read(Schema.Array(FileVersionRow), paths.driveHistoryApi(space, path))) ?? [];
 
 export type Saved =
     | { readonly kind: "written"; readonly version: number }

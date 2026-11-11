@@ -29,6 +29,4 @@ export const RunWithSession = Schema.Struct({
 
 export type RunWithSession = typeof RunWithSession.Type;
 
-export const deploymentDetail = (id: string): Promise<DeploymentDetail | undefined> => read(DeploymentDetail, paths.instanceApi(id));
-
 export const deploymentRunsWithSession = (id: string): Promise<ReadonlyArray<RunWithSession> | undefined> => read(Schema.Array(RunWithSession), paths.instanceRunsApi(id));

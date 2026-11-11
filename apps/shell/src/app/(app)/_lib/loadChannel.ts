@@ -9,9 +9,10 @@ import { GET as teamGet } from "@/app/api/teams/[id]/route";
 import { channelSnapshot, type ChannelKind, type RouteCaller } from "@/app/api/_lib/channelSnapshot";
 import { ChannelFeed, ChannelPlan } from "@/lib/channelApi";
 import { channelSpace } from "@/lib/channel";
-import { DriveEntry, DriveFile, listingOf, type DriveListing } from "@/lib/driveApi";
+import { DriveEntry, DriveFile } from "@/lib/driveApi";
+import { listingOf, type DriveListing } from "@/lib/driveListing";
 import { paths } from "@/lib/paths";
-import type { OpenedFile } from "@/lib/driveOpen";
+import { listedOpened, type OpenedFile } from "@/lib/driveOpen";
 import { memoryShown } from "@/lib/memoryShown";
 import { readSent, type Sent } from "@/lib/request";
 import { Staffing, TeamDetail } from "@/lib/teamsApi";
@@ -50,10 +51,11 @@ const asResponse = (body: { readonly status: number; readonly text: string }): R
 export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: OpenedFile): Promise<ChannelView> =>
 {
     const space = channelSpace(kind, id);
-    const [snapshot, index, opened] = await Promise.all([
+    // ⚠ 공유받은 파일(`&from=`)은 목록과 맞춘 뒤에 연다(`listedOpened`). 이 공간의 파일은 목록을 기다리지 않고 함께 읽는다
+    const [snapshot, index, own] = await Promise.all([
         channelSnapshot(serverCall, kind, id),
         readRoute(DriveFile, fileGet, paths.driveFileApi(space, MEMORY_INDEX), { params: {} }),
-        loadOpenFile(space, openedFile),
+        openedFile?.from === undefined ? loadOpenFile(space, openedFile) : Promise.resolve(undefined),
     ]);
     const [feed, files, plan] = await Promise.all([
         readSent(ChannelFeed, asResponse(snapshot.feed)),
@@ -62,6 +64,7 @@ export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: Op
     ]);
     const memoryIndex = index.ok ? index.value.content ?? undefined : undefined;
     const entries = files.ok ? files.value : [];
+    const opened = openedFile?.from === undefined ? own : await loadOpenFile(space, listedOpened(openedFile, entries));
     const shownPath = memoryShown(entries, openedFile?.from === undefined ? openedFile?.path : undefined);
     // ⚠ 메모리 탭의 파일이 주소의 연 파일과 같으면 다시 읽지 않는다
     const memory = shownPath === undefined ? undefined : shownPath === opened?.path && opened.from === undefined ? opened : await loadOpenFile(space, { path: shownPath });

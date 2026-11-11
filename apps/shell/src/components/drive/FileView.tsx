@@ -149,7 +149,7 @@ export function FileView({ view: opened, shared, onView }: {
                 : editing === null && old === undefined && appOpen
                 ? <LinkView space={space} path={path} file />
                 : editing === null
-                ? <FileBody space={space} path={path} file={shown} deleted={old?.operation === "deleted"} loading={false} />
+                ? <FileBody space={space} path={path} file={shown} deleted={old?.operation === "deleted"} />
                 : <FileEditor key={`${editing.base}-${editing.draft.length}`} path={path} content={editing.draft} submit="새 버전으로 저장" onSave={save} onClose={() => setEditing(null)} />}
 
             <div className="flex flex-col gap-1">
@@ -183,12 +183,11 @@ export function FileView({ view: opened, shared, onView }: {
  *
  * ⚠ 내용 칸에 상자를 한 겹 더 두지 않는다. 글과 그림은 칸에 바로 서고, 미리 보기 틀만 제 바탕을 갖는다.
  */
-function FileBody({ space, path, file, deleted, loading }: {
+function FileBody({ space, path, file, deleted }: {
     readonly space: SpaceScope;
     readonly path: string;
     readonly file: DriveFile | undefined;
     readonly deleted: boolean;
-    readonly loading: boolean;
 })
 {
     const note = "text-[length:var(--ui-text-sm)] text-muted-foreground";
@@ -198,9 +197,9 @@ function FileBody({ space, path, file, deleted, loading }: {
         return <p aria-label="파일 내용" className={note}>이 버전에서 파일을 지웠어요.</p>;
     }
 
-    if (loading || file === undefined)
+    if (file === undefined)
     {
-        return loading ? <div aria-label="파일 내용" className="min-h-32" /> : <p aria-label="파일 내용" className={note}>이 버전을 읽지 못했어요.</p>;
+        return <p aria-label="파일 내용" className={note}>이 버전을 읽지 못했어요.</p>;
     }
 
     if (file.content !== null)

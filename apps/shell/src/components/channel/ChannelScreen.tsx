@@ -95,6 +95,10 @@ export function ChannelScreen(props: ChannelScreenProps)
     return <ChannelContent {...props} feed={view.feed.value} />;
 }
 
+/** 연 파일이 서는 탭. 메모리 파일이면 「메모리」, 다른 파일이면 「파일 및 링크」, 연 파일이 없으면 「메시지」다 */
+const tabFor = (opened: { readonly path: string; readonly from?: string } | undefined): string =>
+    opened === undefined ? "messages" : isMemoryEntryPath(opened.path) && opened.from === undefined ? "memory" : "files";
+
 /** 액션을 transition 안에서 부르고 실패의 까닭을 넘긴다 */
 const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | null) => void): Promise<Sent<A>> =>
     new Promise((resolve) =>
@@ -110,8 +114,22 @@ const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | 
 
 function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, menu, intro, system, feed }: ChannelScreenProps & { readonly feed: ChannelFeed })
 {
-    // ⚠ 주소가 파일을 가리키면(`?file=`) 그 파일이 선 탭으로 연다. 메모리 파일이면 「메모리」, 아니면 「파일 및 링크」다
-    const [tab, setTab] = useState(view.opened === undefined ? "messages" : isMemoryEntryPath(view.opened.path) && view.opened.from === undefined ? "memory" : "files");
+    // ⚠ 주소가 파일을 가리키면(`?file=`) 그 파일이 선 탭으로 연다. 메모리 파일이면 「메모리」, 아니면 「파일 및 링크」다.
+    //    뒤로 가기로 주소의 파일이 바뀌면 탭도 따라간다(그릴 때 지난 주소와 견줘 맞춘다)
+    const openedKey = view.opened === undefined ? "" : `${view.opened.from ?? ""}:${view.opened.path}`;
+    const [tab, setTab] = useState(tabFor(view.opened));
+    const [seenOpened, setSeenOpened] = useState(openedKey);
+
+    if (seenOpened !== openedKey)
+    {
+        setSeenOpened(openedKey);
+
+        if (view.opened !== undefined)
+        {
+            setTab(tabFor(view.opened));
+        }
+    }
+
     const openFile = useOpenFile();
     const [thread, setThread] = useState<string | null>(useSearchParams().get("thread"));
     const [error, setError] = useState<string | null>(null);

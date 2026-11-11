@@ -20,7 +20,7 @@ import { readRoute } from "./route";
  *    창구가 판정한다(읽지 못하는 공간 404 · 읽기만 403 · 어긋난 판 409).
  * ⚠ 파일 올리기(바이트, 4MB)는 액션의 몸 한도를 넘어 여기 두지 않는다. 화면이 창구(`POST /api/drive/raw`)를 부르고 `router.refresh()` 한다.
  */
-const MISSING: Sent<never> = { ok: false, status: 404, error: "공간이 없어요." };
+const MISSING: Sent<never> = { ok: false, status: 404, error: "이 공간을 찾지 못했어요." };
 
 export async function writeDriveFileAction(space: SpaceScope, change: { readonly path: string; readonly content: string; readonly baseVersion: number }): Promise<Sent<typeof Written.Type>>
 {

@@ -4,7 +4,7 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { DriveBrowser, DriveBrowserPending } from "@/components/drive/DriveBrowser";
 import { FillScreenFrame } from "@/components/screen/ScreenFrame";
 
-import { openedFrom, paramsOf } from "@/lib/driveOpen";
+import { listedOpened, openedFrom, paramsOf } from "@/lib/driveOpen";
 
 import { loadOpenFile } from "../../_lib/loadFile";
 import { loadDrive, type DriveKind } from "../_lib/loadDrive";
@@ -30,12 +30,14 @@ export async function DriveScreen({ params, searchParams, kind }: {
 {
     const [id, search] = await Promise.all([params === undefined ? Promise.resolve("") : params.then((value) => value.id), searchParams]);
     const view = await loadDrive(kind, id);
-    const opened = view.space === undefined ? undefined : await loadOpenFile(view.space, openedFrom(paramsOf(search)));
+    // ⚠ 공유받은 파일(`&from=`)은 그 공간의 목록에 공유받은 줄이 있을 때만 연다(`listedOpened`)
+    const entries = view.listing.kind === "ready" ? view.listing.entries : [];
+    const opened = view.space === undefined ? undefined : await loadOpenFile(view.space, listedOpened(openedFrom(paramsOf(search)), entries));
 
     return (
         <FillScreenFrame title={view.name}>
             {view.space === undefined
-                ? <EmptyState className="m-auto" title="이 공간을 찾지 못했어요" description="잠시 뒤 다시 열어 주세요." />
+                ? <EmptyState className="m-auto" title="이 공간을 찾지 못했어요" description="지워졌거나 볼 수 없는 공간이에요." />
                 : (
                     <DriveBrowser
                         key={`${kind}:${id}`}
