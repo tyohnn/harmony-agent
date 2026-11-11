@@ -15,7 +15,7 @@ import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./confi
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
-import { publicShare, publishShare, unpublishShare } from "./widget-share-links";
+import { publicShare, publishShare, setSharePolicy, sharePolicy, unpublishShare } from "./widget-share-links";
 import { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare } from "./widget-shares";
 
 /**
@@ -349,6 +349,66 @@ describe("앱 화면 공유의 공개 링크", () =>
         {
             expect(await publicShare(wrong, env.store)).toEqual({ ok: false, reason: "missing" });
         }
+    });
+
+    describe("공개 링크의 조직 설정", () =>
+    {
+        const allow = async (): Promise<void> =>
+        {
+            expect(await setSharePolicy({ publicLinks: true }, jisu, NOW)).toMatchObject({ ok: true });
+        };
+
+        it("정한 적이 없으면 공개 링크를 허용하고, 구성원 누구나 읽되 바꿀 수 있는 것은 소유자뿐이다", async () =>
+        {
+            expect(await sharePolicy(jisu)).toEqual({ ok: true, value: { publicLinks: true, canChange: true } });
+            expect(await sharePolicy(seoyeon)).toEqual({ ok: true, value: { publicLinks: true, canChange: false } });
+            expect(await setSharePolicy({ publicLinks: false }, seoyeon, NOW)).toEqual({ ok: false, reason: "forbidden" });
+            expect(await sharePolicy(jisu)).toMatchObject({ ok: true, value: { publicLinks: true } });
+        });
+
+        it("소유자가 막으면 그 조직의 공개 링크가 그 자리에서 404 이고, 소유자를 포함해 누구도 켜지 못한다(public-links-off)", async () =>
+        {
+            const mine = await sharedBy(jisu);
+            const theirs = await sharedBy(seoyeon);
+            const tokens = [await tokenOf(mine), await tokenOf(theirs, seoyeon)];
+
+            expect(await setSharePolicy({ publicLinks: false }, jisu, NOW)).toEqual({ ok: true, value: { publicLinks: false, canChange: true } });
+
+            for (const token of tokens)
+            {
+                expect(await publicShare(token, env.store)).toEqual({ ok: false, reason: "missing" });
+            }
+
+            expect(await publishShare(mine, { confirm: true }, jisu, NOW)).toEqual({ ok: false, reason: "public-links-off" });
+            expect(await publishShare(theirs, { confirm: true }, seoyeon, NOW)).toEqual({ ok: false, reason: "public-links-off" });
+            expect(await widgetShare(mine, jisu)).toMatchObject({ ok: true });
+            expect(await widgetShare(mine, jisu)).not.toMatchObject({ value: { publicSince: expect.any(String) } });
+            await allow();
+        });
+
+        it("다시 허용해도 옛 링크는 살아나지 않고, 새로 켠 링크만 열린다", async () =>
+        {
+            const shareId = await sharedBy(jisu);
+            const old = await tokenOf(shareId);
+
+            await setSharePolicy({ publicLinks: false }, jisu, NOW);
+            await allow();
+
+            expect(await publicShare(old, env.store)).toEqual({ ok: false, reason: "missing" });
+
+            const fresh = await tokenOf(shareId);
+
+            expect(await publicShare(fresh, env.store)).toMatchObject({ ok: true });
+        });
+
+        it("다른 조직의 사람은 이 조직의 설정을 읽지도 바꾸지도 못하고, 한 조직이 막아도 다른 조직의 설정은 그대로다", async () =>
+        {
+            await setSharePolicy({ publicLinks: false }, jisu, NOW);
+
+            expect(await sharePolicy(outsider)).toMatchObject({ ok: true, value: { publicLinks: true } });
+            expect(await sharePolicy(jisu)).toMatchObject({ ok: true, value: { publicLinks: false } });
+            await allow();
+        });
     });
 });
 

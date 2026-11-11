@@ -22,7 +22,7 @@ import { withSessionCredentials } from "./session-spec";
  * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 만든 사람이 조직에서 빠지면 `missing` 이다.
  *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canManageShare`).
  */
-export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable";
+export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable" | "public-links-off";
 
 export type WidgetShareOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: WidgetShareFailure };
 
