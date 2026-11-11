@@ -15,6 +15,7 @@ import { DmHeaderExtra, ThreadPanel, useDmThreads, useStartThread } from "@/comp
 import { WidgetStage, type StagePanel } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
 import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
+import { useToggles } from "@/components/composer/useToggles";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { BrowserPanel } from "@/components/panels/BrowserPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
@@ -102,6 +103,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const threads = useDmThreads(id, dmKind.kind === "dm", events.length);
     // ⚠ 멘션은 DM 과 DM 스레드에서만 싣는다(커널의 `mention-context.ts`). 다른 세션의 입력칸은 `@` 를 찾지 않는다
     const mentionCandidates = useMentionCandidates(dmKind.kind !== "none");
+    // ⚠ 「+」 메뉴의 커넥터 · 스킬 켜고 끄기도 DM 과 DM 스레드에서만 선다. 후보는 그 배포와의 DM 이 싣는 것이다(2026-11-11)
+    const toggles = useToggles(dmKind.kind !== "none" && instance !== null, instance?.id);
     const starter = useStartThread(id);
     const busy = isBusy(view);
 
@@ -366,6 +369,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     excerpts={excerpts}
                     onExcerptsChange={setExcerpts}
                     connectors={view.mcpServers}
+                    {...(toggles === undefined ? {} : { toggles })}
                     {...(mentionCandidates === undefined ? {} : { mentionCandidates })}
                     {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
                     onInterrupt={() => void api.interrupt(id)}
