@@ -8,7 +8,7 @@ import { composer, expectCurrentOrg, IDLE } from "./helpers";
  */
 test.describe("창", () =>
 {
-    test("뿌리 주소로 오면 하모니와의 DM 으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 서며, 사이드바 맨 위의 하모니를 누르면 하모니와의 DM 이 열린다", async ({ page }) =>
+    test("뿌리 주소로 오면 하모니와의 DM 으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 서며, 「다이렉트 메시지」 묶음 맨 위의 하모니를 누르면 하모니와의 DM 이 열린다", async ({ page }) =>
     {
         // ⚠ 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면이다(`sessionsLanding`). 시드의 장부에 따라 둘 가운데 하나다.
         //    뿌리 주소에서 온 첫 말 화면은 주소에 받는 이를 적지 않고, 사이드바의 줄은 `?instance=` 로 간다
@@ -25,7 +25,7 @@ test.describe("창", () =>
         await expect(harmony).toHaveCount(1);
         await expect(harmony).toHaveAccessibleName("하모니");
         await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
-        await expect(page.getByRole("list", { name: "다이렉트 메시지", exact: true }).locator('[data-slot="harmony-face"]')).toHaveCount(0);
+        await expect(page.getByRole("list", { name: "다이렉트 메시지", exact: true }).locator('li:first-child [data-slot="harmony-face"]')).toHaveCount(1);
         await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
         await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "사용자 지정", "앱", "드라이브"]);
 
@@ -35,7 +35,8 @@ test.describe("창", () =>
         }
 
         await expect(page.getByRole("link", { name: "예약됨" })).toHaveCount(0);
-        await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
+        // ⚠ 하모니에게 첫 말을 보낼 화면이면 입력칸의 안내가 하모니를 부른다(2026-11-11)
+        await expect(composer(page)).toHaveAttribute("placeholder", new RegExp(`^(${IDLE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|하모니에게 말해 보세요)$`));
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
 
