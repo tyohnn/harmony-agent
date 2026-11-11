@@ -33,5 +33,5 @@ export const PUT = asPerson(async (request, _context: unknown, kernel): Promise<
 
     return changed.ok || changed.reason !== "forbidden"
         ? shareResponse(changed)
-        : Response.json({ error: "조직 소유자만 공유 설정을 바꿀 수 있어요." }, { status: 403 });
+        : Response.json({ error: "조직 소유자만 공개 링크를 허용하거나 막을 수 있어요." }, { status: 403 });
 });

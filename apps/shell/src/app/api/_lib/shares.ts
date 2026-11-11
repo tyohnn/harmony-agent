@@ -23,7 +23,7 @@ export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): 
         case "needs-confirm":
             return Response.json({ error: "이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.", reason: "needs-confirm" }, { status: 409 });
         case "public-links-off":
-            return Response.json({ error: "조직 소유자가 공개 링크를 막아 두었어요.", reason: "public-links-off" }, { status: 409 });
+            return Response.json({ error: "이 조직에서는 공개 링크를 쓸 수 없어요.", reason: "public-links-off" }, { status: 409 });
         case "too-large":
             return Response.json({ error: "화면이 너무 커서 공유하지 못했어요." }, { status: 413 });
         case "unavailable":

@@ -27,11 +27,11 @@ import { fetchSharePolicy, saveSharePolicy, type SharePolicy } from "@/lib/orgAp
 export const SHARE_POLICY_LABELS = {
     heading: "조직 설정",
     publicLinks: "공개 링크 허용",
-    publicLinksBody: "켜 두면 구성원이 공유한 앱 화면에 로그인 없이 여는 링크를 만들 수 있어요.",
-    confirmTitle: "공개 링크를 막을까요?",
-    confirmBody: "이 조직의 공개 링크가 모두 바로 닫혀요. 다시 허용해도 지금 링크는 열리지 않아요.",
+    publicLinksBody: "구성원이 공유한 앱 화면을 로그인 없이 볼 수 있는 링크를 만들 수 있어요.",
+    confirmTitle: "공개 링크를 끌까요?",
+    confirmBody: "이 조직의 공개 링크가 모두 닫혀요. 다시 허용해도 지금 링크는 열리지 않아요.",
     cancel: "닫기",
-    confirm: "막기",
+    confirm: "끄기",
 } as const;
 
 const LABELS = SHARE_POLICY_LABELS;

@@ -170,14 +170,14 @@ test.describe("앱 화면의 공유", () =>
 
         await expect(allow).toBeChecked();
         await allow.click();
-        await settings.getByRole("alertdialog").getByRole("button", { name: "막기" }).click();
+        await settings.getByRole("alertdialog").getByRole("button", { name: "끄기" }).click();
         await expect(allow).not.toBeChecked();
         await stranger.goto(again);
         await expect(stranger.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
         await stranger.context().close();
         await page.keyboard.press("Escape");
         await tools.getByRole("button", { name: "공유", exact: true }).click();
-        await expect(section).toContainText("조직 소유자가 공개 링크를 막아 두었어요.");
+        await expect(section).toContainText("이 조직에서는 공개 링크를 쓸 수 없어요. 구성원 화면의 조직 설정에서 허용할 수 있어요.");
         await expect(section.getByRole("button", { name: "공개 링크 만들기" })).toHaveCount(0);
         await allow.click();
         await expect(allow).toBeChecked();
