@@ -12,23 +12,31 @@ const ErrorBody = Schema.Struct({ error: Schema.String });
 
 export const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+/**
+ * 창구의 답을 `Sent` 로 읽는다. 브라우저의 `send` 와 서버의 읽기 · 액션(`(app)/_lib/route.ts`)이 함께 쓴다.
+ * 성공이면 몸을 Schema 로 읽고, 실패면 몸의 `error` 를 까닭으로 싣는다.
+ */
+export const readSent = async <A, I>(schema: Schema.Codec<A, I>, response: Response): Promise<Sent<A>> =>
+{
+    const body: unknown = await response.json().catch(() => null);
+
+    if (!response.ok)
+    {
+        const reason = Schema.decodeUnknownOption(ErrorBody)(body);
+
+        return { ok: false, status: response.status, error: Option.isSome(reason) ? reason.value.error : "다시 해 주세요." };
+    }
+
+    const decoded = Schema.decodeUnknownOption(schema)(body);
+
+    return Option.isSome(decoded) ? { ok: true, value: decoded.value } : { ok: false, status: response.status, error: "답을 읽지 못했어요. 다시 해 주세요." };
+};
+
 export const send = async <A, I>(schema: Schema.Codec<A, I>, url: string, init?: RequestInit): Promise<Sent<A>> =>
 {
     try
     {
-        const response = await fetch(url, init);
-        const body: unknown = await response.json().catch(() => null);
-
-        if (!response.ok)
-        {
-            const reason = Schema.decodeUnknownOption(ErrorBody)(body);
-
-            return { ok: false, status: response.status, error: Option.isSome(reason) ? reason.value.error : "다시 해 주세요." };
-        }
-
-        const decoded = Schema.decodeUnknownOption(schema)(body);
-
-        return Option.isSome(decoded) ? { ok: true, value: decoded.value } : { ok: false, status: response.status, error: "답을 읽지 못했어요. 다시 해 주세요." };
+        return await readSent(schema, await fetch(url, init));
     }
     catch
     {
