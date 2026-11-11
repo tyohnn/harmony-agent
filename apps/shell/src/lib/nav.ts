@@ -8,10 +8,18 @@ import { paths } from "./paths";
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 잠시 볼 수 있지만, 주소가 바뀌면 다시 주소의 겹으로 돌아간다.
  * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀은 루트 메뉴가 아니다.
  * ⚠ 스킬 · 커넥터 · 팀 템플릿은 「사용자 지정」 겹(`/customize/…`)이다.
+ * ⚠ 에이전트 · 사용자 지정은 아이콘 줄만 켜고 2차 사이드바가 없다(`drillsDown`). 에이전트는 API 로 부르는 서비스가 아니라
+ *    개요 · 세션 · 메모리 · 환경을 따로 볼 까닭이 없어 겹을 걷었다(2026-11-11).
  */
 export type Root = "agents" | "customize" | "apps" | "drive";
 
 export type Layer = "home" | Root;
+
+/** 2차 사이드바로 들어가는 루트. 에이전트 · 사용자 지정은 맨 위 겹을 그대로 두고 화면만 바꾼다(2026-11-11) */
+export type DrillRoot = "apps" | "drive";
+
+/** 이 겹이 2차 사이드바를 갖는가. 아니면 사이드바는 맨 위 겹이다 */
+export const drillsDown = (layer: Layer): layer is DrillRoot => layer === "apps" || layer === "drive";
 
 export const layerOf = (pathname: string): Layer =>
 {

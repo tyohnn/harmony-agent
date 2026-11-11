@@ -1,4 +1,4 @@
-import { navigation } from "./paths";
+import { paths } from "./paths";
 
 /**
  * 검색 창의 규칙. 실물 앱의 검색 창을 따른다(화면 사진, 2026-11-04).
@@ -60,7 +60,9 @@ export interface ScreenItem
 }
 
 /**
- * 「화면」 묶음: 에이전트 겹의 화면(개요 · 만들기 · 에이전트 · 세션 · 배포 · 환경 · 메모리). 사이드바 메뉴의 정본(`navigation.agents`)을 그대로 쓴다.
+ * 「화면」 묶음: 에이전트 탐색과 에이전트 만들기. 에이전트 겹의 하위 메뉴는 2026-11-11 에 걷었다.
  * 고른 유형이 「전체」일 때만 보이고, 검색어가 없을 때도 모두 보인다(많지 않아 다섯으로 줄이지 않는다).
  */
-export const screenItems = (tab: SearchTab): ReadonlyArray<ScreenItem> => (tab === "all" ? navigation.agents.map((item) => ({ label: `에이전트 · ${item.label}`, href: item.href })) : []);
+const SCREENS: ReadonlyArray<ScreenItem> = [{ label: "에이전트", href: paths.agents() }, { label: "에이전트 만들기", href: paths.newAgent() }];
+
+export const screenItems = (tab: SearchTab): ReadonlyArray<ScreenItem> => (tab === "all" ? SCREENS : []);

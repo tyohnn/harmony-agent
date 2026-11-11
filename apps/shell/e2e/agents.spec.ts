@@ -25,13 +25,14 @@ const rename = async (page: Page, name: string): Promise<void> =>
 
 test.describe("에이전트", () =>
 {
-    test("사이드바의 에이전트로 들어가 만들기로 가면 설명 칸과 템플릿이 서고, 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
+    test("아이콘 줄의 에이전트는 사이드바를 맨 위 겹으로 둔 채 탐색 화면을 열고, 만들기로 가면 설명 칸과 템플릿이 서며, 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트", exact: true }).click();
-        await expect(page).toHaveURL(/\/agents\/overview$/);
-        await expect(page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link")).toHaveText(["개요", "만들기", "에이전트", "세션", "배포", "환경", "메모리"]);
-        await page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link", { name: "만들기" }).click();
+        await expect(page).toHaveURL(/\/agents$/);
+        await expect(page.getByRole("list", { name: "에이전트 메뉴" })).toHaveCount(0);
+        await expect(page.locator('[data-slot="drill-layer"]')).toHaveCount(0);
+        await page.goto("/agents/new");
 
         await expect(page.getByRole("heading", { name: "어떤 에이전트를 만들까요?" })).toBeVisible();
         await expect(page.getByRole("textbox", { name: "에이전트 설명" })).toBeVisible();

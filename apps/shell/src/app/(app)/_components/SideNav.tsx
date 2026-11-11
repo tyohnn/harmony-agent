@@ -4,7 +4,7 @@ import { Suspense, addTransitionType, startTransition, use, useEffect, useRef, u
 import { usePathname } from "next/navigation";
 
 import { SearchDialog } from "@/components/search/SearchDialog";
-import { channelOf, layerOf, sidebarSections, type Layer } from "@/lib/nav";
+import { channelOf, drillsDown, layerOf, sidebarSections, type Layer } from "@/lib/nav";
 import { fetchNavLists, type NavLists } from "@/lib/navLists";
 import { sessionIdOf } from "@/lib/paths";
 import type { SearchItem } from "@/lib/search";
@@ -15,7 +15,7 @@ import { DrillLayer } from "./DrillLayer";
 import { HomeLayer } from "./HomeLayer";
 
 /**
- * 사이드바. 겹이 둘이다(`@/lib/nav`): 맨 위 겹(조직의 사이드바)과, 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브)에서 들어가는 2차 겹.
+ * 사이드바. 겹이 둘이다(`@/lib/nav`): 맨 위 겹(조직의 사이드바)과, 루트 메뉴(앱 · 드라이브)에서 들어가는 2차 겹.
  *
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 보이면 그 주소에 있는 동안만 그렇고, 다른 화면으로 가면 다시 주소의 겹이다.
  * ⚠ 주소가 바뀔 때마다 목록을 다시 읽는다. 새 세션 · 새 팀 · 새 프로젝트를 열면 그 화면으로 옮겨 가므로, 그때 다시 읽으면 방금 연 것이 선다.
@@ -40,8 +40,8 @@ function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onCreateProjec
 })
 {
     return (
-        <ViewTransition key={layer === "customize" ? "home" : layer} enter={LAYER_ENTER} exit={LAYER_EXIT} default="none">
-            {layer === "home" || layer === "customize"
+        <ViewTransition key={drillsDown(layer) ? layer : "home"} enter={LAYER_ENTER} exit={LAYER_EXIT} default="none">
+            {!drillsDown(layer)
                 ? (
                     <HomeLayer
                         current={channelOf(pathname)}

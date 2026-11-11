@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, GitBranch, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, ExternalLink, Folder, GitBranch, Layers, Link, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -70,8 +70,6 @@ export const paths = {
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
     agents: (): string => "/agents",
-    /** 에이전트 겹의 첫 화면 */
-    agentsOverview: (): string => "/agents/overview",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
     /** 팀 채널 */
@@ -145,15 +143,8 @@ export const paths = {
     driveDm: (instanceId: string): string => `/drive/agents/${enc(instanceId)}/dm`,
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
-    /** 배포로 연 세션 모두 */
-    agentSessions: (): string => "/agents/sessions",
-    /** 모든 에이전트의 배포 */
-    deployments: (): string => "/agents/deployments",
     /** 배포 하나의 화면 */
     deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
-    /** 메모리 저장소 목록과 저장소 하나 */
-    memoryStores: (): string => "/agents/memory",
-    memoryStore: (id: string): string => `/agents/memory/${enc(id)}`,
     /** 이 정의로 배포를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 환경(Console 의 Environments): 목록 · 만들기 · 하나 · 고치기 */
@@ -198,8 +189,6 @@ export const paths = {
     /** 배포로 연 세션의 쓰임새 수치(최근 `days` 일) */
     agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
     /** 메모리 저장소의 목록과 저장소 파일 하나 지우기 */
-    memoryStoresApi: (): string => "/api/memory-stores",
-    memoryStoreFileApi: (id: string, path: string): string => `/api/memory-stores/${enc(id)}/files?path=${enc(path)}`,
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
     /** 배포 하나. 웹훅이 이을 곳을 바꾼다 */
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
@@ -355,7 +344,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「대화 찾기…」는 사이드바가 따로 그린다.
- * - `agents` · `customize` · `apps` · `drive`: 들어간 겹의 메뉴. 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
+ * - `customize` · `apps` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트는 메뉴 없이 한 화면이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
  *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 묶음에만 선다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
@@ -363,19 +352,10 @@ export interface NavItem
  */
 export const navigation = {
     roots: [
-        { root: "agents", label: "에이전트", href: paths.agentsOverview(), icon: Bot },
+        { root: "agents", label: "에이전트", href: paths.agents(), icon: Bot },
         { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
         { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
-    ],
-    agents: [
-        { label: "개요", href: paths.agentsOverview(), icon: LayoutDashboard },
-        { label: "만들기", href: paths.newAgent(), icon: Plus },
-        { label: "에이전트", href: paths.agents(), icon: Bot },
-        { label: "세션", href: paths.agentSessions(), icon: MessageSquare }, // ux-writing: 실물 Console 의 에이전트 메뉴 이름(Sessions)을 따른다
-        { label: "배포", href: paths.deployments(), icon: Rocket },
-        { label: "환경", href: paths.environments(), icon: Cpu },
-        { label: "메모리", href: paths.memoryStores(), icon: Database },
     ],
     customize: [
         { label: "스킬", href: paths.skills(), icon: Sparkles },
@@ -391,7 +371,6 @@ export const navigation = {
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],
 } as const satisfies {
     readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "customize" | "apps" | "drive" }>;
-    readonly agents: ReadonlyArray<NavItem>;
     readonly customize: ReadonlyArray<NavItem>;
     readonly apps: ReadonlyArray<NavItem>;
     readonly drive: ReadonlyArray<NavItem>;
