@@ -163,7 +163,7 @@
   아무 글이나 배포의 이름으로 올리는 창구를 열어야 하기 때문입니다. 글은 `src/lib/templates.ts` 의 `introductionText` 가 짓습니다.
 - ⚠ **앱 화면은 창과 다른 출처에 섭니다.** 틀은 `WIDGET_SANDBOX_ORIGIN`(기본 `http://{label}.sandbox.localhost:{port}`)이고 빌드할 때
   읽힙니다. 창은 화면의 출처에서 온 메시지만 듣고 그 출처로만 보냅니다(`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
-- e2e 는 커널을 녹취 재생(`KERNEL_MODE=replay` · `KERNEL_REPLAY_SPEED=0`)으로 띄웁니다. 실물 모델을 부르는 e2e 는 두지 않습니다. 첫 말에 맞는 테이프(`recordings/<이름>/`)가 있으면 모델만 테이프가 답하고 도구는 진짜로 돌아서, 그 시나리오의 모델 · 권한 방식을 입력칸에서 같게 고릅니다(`session.spec.ts`, 2026-11-09).
+- e2e 는 커널을 녹취 재생(`KERNEL_MODE=replay` · `KERNEL_REPLAY_SPEED=0`)으로 띄웁니다. 실물 모델을 부르는 e2e 는 두지 않습니다. 첫 말에 맞는 테이프(`recordings/<이름>/`)가 모델만 대신 답하고 도구는 진짜로 돌며, 그 시나리오의 모델 · 권한 방식으로 돕니다(2026-11-09). 테이프가 없는 말은 「이 말의 테이프가 없어요」로 멈추고, 옛 사건 녹취는 창에서 재생하지 않습니다(2026-11-11).
   본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`). 금고의 열쇠는 e2e 만 쓰는
   고정 열쇠를 넘깁니다. OAuth e2e(`app-oauth.spec.ts`)는 앱 번호 `sample-todo` 를 지켜지는 자리로 다시 설치하므로, 다른 e2e 가 모두 끝난 뒤
   따로 선 프로젝트(`oauth`)로 돕니다. 시계 창구의 `CRON_SECRET` 도 e2e 만 쓰는 값을 넘깁니다(`e2e/secrets.ts`). 설치한 앱은 세션 · 배포처럼
