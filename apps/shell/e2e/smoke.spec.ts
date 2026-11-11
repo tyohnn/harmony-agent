@@ -106,13 +106,14 @@ test.describe("창", () =>
         await expect(trigger).toHaveText(/낮음/);
     });
 
-    test("「+」 메뉴는 파일 또는 사진 추가 · 커넥터만 보인다", async ({ page }) =>
+    test("첫 말 화면의 「+」 메뉴는 파일 또는 사진 추가 · 커넥터 · 스킬을 보인다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await page.getByRole("button", { name: "첨부와 도구" }).click();
 
         await expect(page.getByRole("menuitem", { name: /파일 또는 사진 추가/ })).toBeVisible();
         await expect(page.getByRole("menuitem", { name: /커넥터/ })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: /스킬/ })).toBeVisible();
     });
 
     test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 하모니에게 첫 말을 보낼 화면으로 간다", async ({ page }) =>
