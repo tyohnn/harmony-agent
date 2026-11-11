@@ -11,28 +11,15 @@ const keyOf = (tenantId: string, seat: string, userId: string, rule: PermissionR
 const ruleOf = (row: PermissionRule): PermissionRule => (row.ruleContent === undefined ? { toolName: row.toolName } : { toolName: row.toolName, ruleContent: row.ruleContent });
 
 const ordered = (a: StoredPermissionRule, b: StoredPermissionRule): number =>
-    a.createdAt.localeCompare(b.createdAt) || a.toolName.localeCompare(b.toolName) || (a.ruleContent ?? "").localeCompare(b.ruleContent ?? "");
+    a.createdAt.localeCompare(b.createdAt) || a.seat.localeCompare(b.seat) || a.toolName.localeCompare(b.toolName) || (a.ruleContent ?? "").localeCompare(b.ruleContent ?? "");
 
-export const memoryPermissionRules = (state: LedgerState, save: () => void): PermissionRuleStore => ({
-    rememberPermissionRules: async (tenantId, seat, userId, rules, now) =>
+const stored = (row: StoredPermissionRule): StoredPermissionRule => ({ tenantId: row.tenantId, seat: row.seat, userId: row.userId, ...ruleOf(row), createdAt: row.createdAt });
+
+export const memoryPermissionRules = (state: LedgerState, save: () => void): PermissionRuleStore =>
+{
+    const forget = (keep: (row: StoredPermissionRule) => boolean): number =>
     {
-        const fresh = rules.filter((rule) => state.permissionRules[keyOf(tenantId, seat, userId, rule)] === undefined);
-
-        for (const rule of fresh)
-        {
-            state.permissionRules[keyOf(tenantId, seat, userId, rule)] = { tenantId, seat, userId, toolName: rule.toolName, ...(rule.ruleContent === undefined ? {} : { ruleContent: rule.ruleContent }), createdAt: now };
-        }
-
-        if (fresh.length > 0)
-        {
-            save();
-        }
-    },
-    listPermissionRules: async (tenantId, seat, userId) =>
-        Object.values(state.permissionRules).filter((row) => row.tenantId === tenantId && row.seat === seat && row.userId === userId).sort(ordered).map(ruleOf),
-    forgetPermissionRules: async (tenantId, seat) =>
-    {
-        const keys = Object.entries(state.permissionRules).filter(([, row]) => row.tenantId === tenantId && row.seat === seat).map(([key]) => key);
+        const keys = Object.entries(state.permissionRules).filter(([, row]) => !keep(row)).map(([key]) => key);
 
         for (const key of keys)
         {
@@ -45,5 +32,34 @@ export const memoryPermissionRules = (state: LedgerState, save: () => void): Per
         }
 
         return keys.length;
-    },
-});
+    };
+
+    return {
+        rememberPermissionRules: async (tenantId, seat, userId, rules, now) =>
+        {
+            const fresh = rules.filter((rule) => state.permissionRules[keyOf(tenantId, seat, userId, rule)] === undefined);
+
+            for (const rule of fresh)
+            {
+                state.permissionRules[keyOf(tenantId, seat, userId, rule)] = { tenantId, seat, userId, toolName: rule.toolName, ...(rule.ruleContent === undefined ? {} : { ruleContent: rule.ruleContent }), createdAt: now };
+            }
+
+            if (fresh.length > 0)
+            {
+                save();
+            }
+        },
+        listPermissionRules: async (tenantId, seat, userId) =>
+            Object.values(state.permissionRules).filter((row) => row.tenantId === tenantId && row.seat === seat && row.userId === userId).sort(ordered).map(ruleOf),
+        forgetPermissionRules: async (tenantId, seat) => forget((row) => !(row.tenantId === tenantId && row.seat === seat)),
+        listPersonPermissionRules: async (tenantId, userId) =>
+            Object.values(state.permissionRules).filter((row) => row.tenantId === tenantId && row.userId === userId).sort(ordered).map(stored),
+        forgetPermissionRule: async (tenantId, seat, userId, rule) =>
+        {
+            const key = keyOf(tenantId, seat, userId, rule);
+
+            return forget((row) => keyOf(row.tenantId, row.seat, row.userId, row) !== key) > 0;
+        },
+        forgetPersonPermissionRules: async (tenantId, userId) => forget((row) => !(row.tenantId === tenantId && row.userId === userId)),
+    };
+};

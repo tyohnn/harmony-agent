@@ -1,6 +1,6 @@
-import type { PermissionRule, PermissionRuleStore } from "@os-playground/agents";
+import type { PermissionRule, PermissionRuleStore, StoredPermissionRule } from "@os-playground/agents";
 
-import type { Database } from "./postgres-db";
+import { iso, type Database } from "./postgres-db";
 
 /**
  * Postgres 장부의 「항상 허용」 규칙(`os.permission_rule`, `20261111001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
@@ -14,6 +14,12 @@ interface RuleRow
 {
     tool_name: string;
     rule_content: string;
+}
+
+interface StoredRow extends RuleRow
+{
+    seat: string;
+    created_at: Date;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,4 +48,17 @@ export const postgresPermissionRules = ({ rows }: Database): PermissionRuleStore
             : []).map(toRule),
     forgetPermissionRules: async (tenantId, seat) =>
         (await rows<{ tool_name: string }>("delete from os.permission_rule where tenant_id = $1 and seat = $2 returning tool_name", [tenantId, seat])).length,
+    listPersonPermissionRules: async (tenantId, userId) =>
+        (UUID.test(userId)
+            ? await rows<StoredRow>("select seat, tool_name, rule_content, created_at from os.permission_rule where tenant_id = $1 and user_id = $2 order by created_at, seat, tool_name, rule_content", [tenantId, userId])
+            : []).map((row): StoredPermissionRule => ({ tenantId, seat: row.seat, userId, ...toRule(row), createdAt: iso(row.created_at) })),
+    // ⚠ 규칙 글은 유일 색인처럼 md5 로 견준다. 같은 글이면 같은 줄이다
+    forgetPermissionRule: async (tenantId, seat, userId, rule) =>
+        UUID.test(userId)
+        && (await rows<{ tool_name: string }>(
+            "delete from os.permission_rule where tenant_id = $1 and seat = $2 and user_id = $3 and tool_name = $4 and md5(rule_content) = md5($5) returning tool_name",
+            [tenantId, seat, userId, rule.toolName, rule.ruleContent ?? ""],
+        )).length > 0,
+    forgetPersonPermissionRules: async (tenantId, userId) =>
+        (UUID.test(userId) ? await rows<{ tool_name: string }>("delete from os.permission_rule where tenant_id = $1 and user_id = $2 returning tool_name", [tenantId, userId]) : []).length,
 });
