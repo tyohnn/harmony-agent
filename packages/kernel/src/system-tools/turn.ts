@@ -16,7 +16,7 @@ import { openSystemTurn, type OpenedSystemTurn } from "./remote";
  *    차례 · 호출 · 허락은 장부의 표에 적는다. 처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 차례부터 코디네이터의
  *    도구가 바뀐다. 차례가 끝나면 부르는 쪽이 `release` 로 장부에서 지운다.
  * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드 · DM 스레드의 세션에만 준다. 코디네이터의 채널 세션 · DM 세션에는 서지 않는다.
- * ⚠ DM 에서 스레드를 여는 도구(`dm.thread`, 2026-11-08)는 DM 세션에만 준다.
+ * ⚠ 스레드를 여는 도구(`thread.open`, 2026-11-11)는 DM 세션과 코디네이터의 채널 세션에만 준다. 스레드 세션 · 팀원의 세션에는 서지 않는다.
  * ⚠ 재생 차례에는 서버를 세우지 않는다. `replays` 를 켠 도구만 녹취의 호출로 처리기를 다시 부른다(`replayedTools`).
  */
 export interface SystemTurn
@@ -48,6 +48,7 @@ const grantedTools = async (instanceId: string, sessionId: string, config: Kerne
         coordinator: isCoordinator(teams, projects, { type: "instance", instanceId }),
         thread: session?.threadId !== undefined || session?.header.dmThread !== undefined,
         dm: session?.header.dm === true,
+        channelSession: session?.header.channel !== undefined,
         personal: session?.header.dm === true || session?.header.dmThread !== undefined,
     });
 };

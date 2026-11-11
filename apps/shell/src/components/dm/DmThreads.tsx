@@ -16,7 +16,7 @@ import { paths } from "@/lib/paths";
 /**
  * DM 스레드의 화면 조각(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
- * - 본문: 에이전트가 `dm.thread` 로 연 자리의 스레드 카드(`ThreadCards`), 사람이 답에서 연 스레드의 「답글 n개」와 「스레드에서 답하기」(`ReplyThreads`, 대화 상자는 `useStartThread` 하나).
+ * - 본문: 에이전트가 `thread.open` 으로 연 자리의 스레드 카드(`ThreadCards`), 사람이 답에서 연 스레드의 「답글 n개」와 「스레드에서 답하기」(`ReplyThreads`, 대화 상자는 `useStartThread` 하나).
  * - 오른쪽 「스레드」 곁칸: 내 답변 대기 중 · 진행 중 · 해결됨(`ThreadPanel`). 해결됨은 접혀 선다.
  * - 세션 머리: DM 의 「스레드 n」, 스레드 화면의 DM 으로 돌아가기와 「완료하기」(`DmHeaderExtra` · `ThreadBar`).
  *
@@ -63,7 +63,7 @@ function StatusIcon({ thread }: { readonly thread: Pick<DmThreadRow, "done" | "s
         : <Circle aria-label="내 답변 대기 중" className="shrink-0 text-warning" />;
 }
 
-/** 본문의 스레드 카드. `dm.thread` 호출 하나가 카드 하나다 */
+/** 본문의 스레드 카드. `thread.open` 호출 하나가 카드 하나다 */
 export function ThreadCards({ calls, threads }: { readonly calls: ReadonlyArray<Call>; readonly threads: ReadonlyArray<DmThreadRow> })
 {
     const opened = calls.flatMap((call) =>

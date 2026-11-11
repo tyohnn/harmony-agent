@@ -10,6 +10,7 @@ import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
 import type { DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
+import type { TurnRules } from "./permission-rules";
 import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall, permissionAnswer, settled, toolCallOf } from "./real-answers";
 
 export { MEASURED_AT } from "./real-answers";
@@ -72,6 +73,11 @@ export interface RealTurn
     readonly proxy?: OpenedProxy;
     /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
     readonly widening?: WideningGate;
+    /**
+     * 이 차례를 시작한 사람이 이 자리에서 「항상 허용」으로 허락해 둔 규칙과, 이 차례에서 허락한 규칙을 장부에 적는 길(`permission-rules.ts`).
+     * 시작한 사람이 없는 차례(시스템이 깨운 차례)에는 주지 않는다
+     */
+    readonly rules?: TurnRules;
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 차례 앞에 받고 차례 끝에 올린다 */
     readonly drive?: SeatDrive;
     /** 대화 기록을 옮겨 적을 그 세션의 장부(`transcripts.ts`). 주면 실행기가 SDK 의 `sessionStore` 로 기록을 장부에 적고 `resume` 도 장부에서 한다 */
@@ -163,6 +169,7 @@ export const appendedPrompt = (definition: string | undefined, drive: string | u
  * 차례 명세를 조합한다(실행 구조 C-1). 입력칸의 고른 것 · 정의 · 설치한 앱 · 시스템 도구 · 예산 · 이어 갈 세션을 실행기가 받을 값 하나로 모은다.
  *
  * ⚠ 배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06).
+ * ⚠ 「항상 허용」의 규칙은 설정의 `permissions.allow` 로 싣는다(2026-11-11). 작업 폴더의 설정 파일은 읽지 않으므로 규칙이 가는 길은 이것뿐이다.
  */
 export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTurn): TurnSpec =>
 {
@@ -183,6 +190,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
             ...(chosen.settings ?? {}),
             ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: definition.hooks }),
             ...(definition === undefined ? {} : { autoMemoryEnabled: definition.autoMemory, autoDreamEnabled: false }),
+            ...(turn.rules === undefined || turn.rules.allow.length === 0 ? {} : { permissions: { allow: [...turn.rules.allow] } }),
         },
         appendSystemPrompt: appendedPrompt(definition?.appendSystemPrompt, turn.drive?.guide, turn.browser === true),
         allowedTools,

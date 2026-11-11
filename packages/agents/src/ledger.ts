@@ -1,5 +1,6 @@
 import type { MemoryCapture } from "./memory-capture";
 import type { BrowserCommand, BrowserHostGrant, BrowserLink } from "./store-browser";
+import type { StoredPermissionRule } from "./store-permission-rules";
 import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
@@ -132,6 +133,8 @@ export interface LedgerState
     browserCommands: Record<string, BrowserCommand>;
     /** `<사람>/<호스트>` 마다 「항상 허용」한 호스트(2026-11-09) */
     browserHosts: Record<string, BrowserHostGrant>;
+    /** (조직, 자리, 사람, 규칙)마다 「항상 허용」으로 허락한 규칙(2026-11-11) */
+    permissionRules: Record<string, StoredPermissionRule>;
     /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
     githubInstallations: Record<string, GithubInstallation>;
     /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
@@ -237,6 +240,7 @@ export const emptyLedger = (): LedgerState => ({
     browserLinks: {},
     browserCommands: {},
     browserHosts: {},
+    permissionRules: {},
     githubInstallations: {},
     attachments: {},
     orgSkills: {},

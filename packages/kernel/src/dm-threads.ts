@@ -13,7 +13,7 @@ import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSe
  *
  * ⚠ **DM 스레드는 그 DM 과 같은 배포 · 같은 사람 · 같은 자리의 세션이다.** 머리의 `dmThread` 가 DM 세션을 가리키고, 연 사람(`openedBy`)은 늘 DM 을 연
  *    사람이다. 그래서 청중 · 디스크 · DM 공간 · 메모리가 DM 과 같고, 같은 조직의 다른 사람에게는 보이지 않는다.
- * ⚠ **여는 길은 둘이다.** 사람은 제 DM 의 답에서 연다(`openDmThread`). DM 의 에이전트는 시스템 도구 `dm.thread` 로 연다(`openThreadFromDm`).
+ * ⚠ **여는 길은 둘이다.** 사람은 제 DM 의 답에서 연다(`openDmThread`). DM 의 에이전트는 시스템 도구 `thread.open` 을 맡을 이 없이 불러 연다(`openThreadFromDm`, 2026-11-11 전에는 `dm.thread` 였다).
  * ⚠ **끝남은 그 스레드의 사건에서 읽는다**(`@os-playground/session` 의 `threadDone`). 에이전트가 `thread.done` 으로 끝낸 차례가 지나면 DM 에 알림을
  *    붙이고 쉬던 DM 을 깨운다. 사람이 「완료하기」를 누르면 알림만 붙이고 깨우지 않는다. 사람이 이미 그 대화에 있기 때문이다.
  * ⚠ 알림은 `channel.noted` 를 그대로 쓰고 `threadId` 에 스레드 세션의 번호를 싣는다. 녹취 파일에는 적지 않는다.
@@ -77,7 +77,7 @@ export const openDmThread = async (dmId: string, message: OutgoingMessage & { re
 /**
  * DM 의 에이전트가 시스템 도구로 스레드를 연다. 부른 세션이 DM 이 아니면 `missing` 이다. 스레드의 첫 말은 브리프다.
  *
- * ⚠ **브리프는 사람의 말이 아니라 DM 의 에이전트가 전한 말이다**(보안 리뷰 2026-11-08). 꼬리표(`relay`, `via: "dm.thread"`)를 달아 보내 보낸 이(`by`)가
+ * ⚠ **브리프는 사람의 말이 아니라 DM 의 에이전트가 전한 말이다**(보안 리뷰 2026-11-08). 꼬리표(`relay`, `via: "thread.open"`)를 달아 보내 보낸 이(`by`)가
  *    서지 않는다. 연 사람(`openedBy`)만 DM 을 연 사람이다.
  */
 export const openThreadFromDm = async (dmId: string, input: { readonly title: string; readonly brief: string; readonly relay: Relay }, config: KernelConfig): Promise<StartedSession | "missing"> =>

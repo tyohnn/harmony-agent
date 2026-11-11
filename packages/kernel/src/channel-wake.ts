@@ -2,7 +2,7 @@ import { clipTokens, digestLine, NOTE_REPLY_LIMIT, noteEnding, threadHref, threa
 import type { SessionEvent } from "@os-playground/session";
 import { Option, Schema } from "effect";
 
-import { channelInfo, channelRhythm, threadLines, threadOfSession, timelineOf, type ChannelInfo, type Timeline } from "./channel-context";
+import { channelInfo, channelRhythm, ownThread, threadLines, threadOfSession, timelineOf, type ChannelInfo, type Timeline } from "./channel-context";
 import { channelStanding } from "./channel-access";
 import { noteToChannel, type NoteDelivery } from "./channel-session";
 import { personOf, type KernelConfig } from "./config";
@@ -82,7 +82,7 @@ const latestFiles = (files: ReadonlyArray<WrittenFile>): ReadonlyArray<WrittenFi
 const finishThread = async (
     thread: { readonly info: ChannelInfo; readonly root: ChannelMessage },
     closure: ThreadClosure,
-    end: { readonly agent: string; readonly by?: string; readonly reply?: string; readonly error?: string; readonly files: ReadonlyArray<WrittenFile> },
+    end: { readonly agent: string; readonly by?: string; readonly reply?: string; readonly error?: string; readonly files: ReadonlyArray<WrittenFile>; readonly own?: boolean },
     config: KernelConfig,
     now: Date,
 ): Promise<ThreadRecord> =>
@@ -93,7 +93,8 @@ const finishThread = async (
     const parts = { at: now, channel: info.key, title, agent: end.by ?? end.agent, href: threadHref(info.scope, root.id), files: latestFiles(end.files), failed: end.error !== undefined };
     // ⚠ 알림의 줄에는 결과를 싣지 않는다. 결과는 알림의 칸(`result`)이 따로 들고 브리핑이 한 줄로 적는다
     const line = digestLine(parts, rhythm.timezone);
-    const byCoordinator = closure.by.type === "instance" && closure.by.instanceId === info.coordinator?.instanceId;
+    // ⚠ 코디네이터의 자기 스레드(2026-11-11)가 끝나면 알린다. 채널 세션과 따로 돈 일이라 채널 세션이 결과를 알아야 한다
+    const byCoordinator = closure.by.type === "instance" && closure.by.instanceId === info.coordinator?.instanceId && end.own !== true;
     const noted = info.coordinator === undefined || byCoordinator
         ? undefined
         : await noteToChannel(info, {
@@ -140,6 +141,7 @@ export const recordThreadTurn = async (sessionId: string, config: KernelConfig, 
         agent: info.names.get(record.instanceId) ?? "에이전트",
         ...(ending === undefined ? {} : ending),
         files: writtenFiles(timeline.events.map(({ event }) => event)),
+        own: ownThread(root, record),
     }, config, now);
 };
 

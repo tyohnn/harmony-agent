@@ -299,8 +299,16 @@ export const writeChannelFile = async (
 export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelRhythm> => rhythmOf((await readChannelFile(scope, SETTINGS_PATH, config))?.content);
 
 /**
+ * 그 스레드 세션이 뿌리 메시지를 쓴 배포 자신의 스레드인가(2026-11-11). 코디네이터가 `thread.open` 을 맡을 이 없이 불러 연 스레드가 그렇다.
+ * 맡긴 스레드는 뿌리를 쓴 코디네이터와 세션의 팀원이 달라서, 사람이 멘션해 연 세션은 뿌리를 사람이 써서 자기 스레드가 아니다.
+ */
+export const ownThread = (root: Pick<ChannelMessage, "author">, session: { readonly instanceId?: string }): boolean =>
+    root.author.type === "instance" && session.instanceId !== undefined && root.author.instanceId === session.instanceId;
+
+/**
  * 코디네이터가 팀원에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@팀원 제목`)를 남기고, 그 아래 스레드에 팀원을
  * 위임장과 함께 부른다(`callIntoThread`). 위임장에는 사슬의 꼬리표와 코디네이터가 고른 것을 싣는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
+ * 맡을 이가 코디네이터 자신이면(2026-11-11) 본문에 제목만 남기고 그 아래 코디네이터의 스레드 세션을 연다.
  */
 export const openThreadFor = async (
     info: ChannelInfo,
@@ -315,7 +323,8 @@ export const openThreadFor = async (
         id: randomUUID(),
         channel: info.scope,
         author: { type: "instance", instanceId: from.instanceId },
-        text: `@${member.name} ${request.title.trim()}`,
+        // ⚠ 코디네이터 자신의 스레드(2026-11-11)는 멘션 없이 제목만 남긴다. 뿌리를 쓴 배포와 스레드 세션의 배포가 같아 자기 스레드로 읽힌다
+        text: member.instanceId === from.instanceId ? request.title.trim() : `@${member.name} ${request.title.trim()}`,
         at: now.toISOString(),
     });
 

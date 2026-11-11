@@ -97,14 +97,15 @@ describe("실물 차례의 시스템 도구", () =>
         expect(await replayedTools(await sessionInLedger(config), undefined, config, tools)).toBeUndefined();
     });
 
-    it("코디네이터만 쓰는 도구(스레드 열기 · 스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다", async () =>
+    it("코디네이터만 쓰는 도구(스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다. 스레드 열기는 채널 세션에만 붙는다(2026-11-11)", async () =>
     {
         const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config);
         const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
-        const coordinatorOnly = ["mcp__os__thread_open", "mcp__os__thread_send"];
+        const coordinatorOnly = ["mcp__os__thread_send"];
 
         expect(lead?.tools.filter((name) => coordinatorOnly.includes(name))).toEqual(coordinatorOnly);
         expect(lead?.allowedTools.filter((name) => coordinatorOnly.includes(name))).toEqual([]);
         expect(copy?.tools.filter((name) => coordinatorOnly.includes(name))).toEqual([]);
+        expect(lead?.tools).not.toContain("mcp__os__thread_open");
     });
 });

@@ -17,6 +17,7 @@ import { memoryWidgetComments } from "./memory-widget-comments";
 import { memoryWidgetShares } from "./memory-widget-shares";
 import { memoryToolPermissions } from "./memory-tool-permissions";
 import { memoryBrowser } from "./memory-browser";
+import { memoryPermissionRules } from "./memory-permission-rules";
 import { memoryGithubInstallations } from "./memory-github";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
@@ -198,6 +199,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryWidgetShares(state, save),
         ...memoryToolPermissions(state, save),
         ...memoryBrowser(state, save),
+        ...memoryPermissionRules(state, save),
         ...memoryGithubInstallations(state, save),
         ...memoryAgenda(state, save),
         ...memoryAttachments(state, save),

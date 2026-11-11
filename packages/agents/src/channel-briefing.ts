@@ -53,6 +53,7 @@ export interface ReceivedRelay
 {
     /** 보낸 에이전트의 이름 */
     readonly from: string;
+    /** `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구다. 지난 사건의 꼬리표를 읽으려고만 남긴다(`@os-playground/session` 의 `Relay`) */
     readonly via: "thread.open" | "thread.send" | "coordinator.send" | "dm.thread";
     /** 스레드에서 보냈으면 그 스레드(코디네이터에게 보낸 말) */
     readonly thread?: { readonly messageId: string; readonly title: string };

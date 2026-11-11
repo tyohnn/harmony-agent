@@ -47,6 +47,8 @@ export interface ComposerProps
     readonly autoFocus?: boolean;
     /** 처음 입력칸에 담아 둘 글. 검색 창의 「작성」(Tab)이 찾던 글을 넘긴다 */
     readonly initialText?: string;
+    /** 쉬는 입력칸의 안내를 바꾼다. 도는 동안과 첨부 · 발췌를 붙였을 때의 안내는 그대로다 */
+    readonly idlePlaceholder?: string;
 }
 
 interface Attached
@@ -188,7 +190,7 @@ export function Composer(props: ComposerProps)
                         rows={1}
                         value={text}
                         autoFocus={props.autoFocus}
-                        placeholder={placeholderFor(busy, hasExtras)}
+                        placeholder={!busy && !hasExtras && props.idlePlaceholder !== undefined ? props.idlePlaceholder : placeholderFor(busy, hasExtras)}
                         className="max-h-60 min-h-[var(--control-height-sm)] flex-1 resize-none border-0 bg-transparent px-1 py-[calc((var(--control-height-sm)-var(--ui-line-height-lg))/2)] text-[length:var(--ui-text-lg)] leading-[var(--ui-line-height-lg)] shadow-none focus-visible:ring-0"
                         onChange={(event) =>
                         {

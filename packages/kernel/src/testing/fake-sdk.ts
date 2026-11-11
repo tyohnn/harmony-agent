@@ -1,4 +1,4 @@
-import type { HookInput, Options, PermissionResult, SDKControlGetContextUsageResponse, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { HookInput, Options, PermissionResult, PermissionUpdate, SDKControlGetContextUsageResponse, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { SdkQuery, SdkSession } from "../runner/sdk";
@@ -14,7 +14,8 @@ import type { SdkQuery, SdkSession } from "../runner/sdk";
 export type FakeStep =
     | { readonly kind: "message"; readonly message: SDKMessage }
     | { readonly kind: "hook"; readonly input: HookInput }
-    | { readonly kind: "permission"; readonly toolName: string; readonly toolUseId: string; readonly input: Record<string, unknown> }
+    /** 승인의 물음. `suggestions` 는 SDK 가 「항상 허용」으로 제안하는 규칙이고, 없으면 제안 없이 묻는다 */
+    | { readonly kind: "permission"; readonly toolName: string; readonly toolUseId: string; readonly input: Record<string, unknown>; readonly suggestions?: ReadonlyArray<PermissionUpdate> }
     /** SDK 의 흐름이 이 오류로 던지며 끝난다. 멈춘 뒤의 SDK 가 결과 대신 이렇게 끝난다(2026-11-07 실물) */
     | { readonly kind: "throw"; readonly message: string };
 
@@ -109,7 +110,7 @@ export const fakeSdk = (steps: ReadonlyArray<FakeStep>, usage?: SDKControlGetCon
 
                     if (ask !== undefined)
                     {
-                        pending.push(ask(step.toolName, step.input, { signal, toolUseID: step.toolUseId, requestId: `fake-${step.toolUseId}`, suggestions: [] }).then((result) =>
+                        pending.push(ask(step.toolName, step.input, { signal, toolUseID: step.toolUseId, requestId: `fake-${step.toolUseId}`, suggestions: [...(step.suggestions ?? [])] }).then((result) =>
                         {
                             if (result !== null)
                             {
