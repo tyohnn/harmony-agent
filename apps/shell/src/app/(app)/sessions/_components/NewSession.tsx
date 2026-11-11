@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import type { TurnOptions } from "@os-playground/session";
 
@@ -28,9 +27,10 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * ⚠ **받는 이 없이 연 `/sessions` 는 하모니와의 DM 으로 보낸다(2026-11-10, `sessionsLanding`).** DM 세션이 있으면 그 세션으로 가고, 없으면 이 화면에서
  *    하모니를 받는 이로 고른다. 주소는 `?instance=` 로 바꾸지 않는다(아래 효과의 주석).
  *    고르면 입력칸의 모델 · 노력 · 권한 방식을 정의의 값으로 채운다. DM 은 (배포, 사람)마다 하나라 이미 있으면 그 DM 에 잇는다.
- * ⚠ **입력칸 위의 줄(「누구에게」 · 설명)은 흐름에서 빼어 입력칸 위에 띄운다.** 「누구에게」는 배포 목록을 받은 뒤에야 서는데,
- *    흐름 안에 두면 가운데 맞춤이 다시 계산되어 입력칸이 아래로 밀린다. 그때 열어 둔 메뉴는 단추를 따라 움직이지만 마우스는 그
- *    자리에 남으므로, 노력 메뉴 같은 곁 메뉴가 닫힌다.
+ * ⚠ **받는 이는 이 화면에서 고르지 않는다(2026-11-11).** 「누구에게」 고르기는 걷었다. 받는 이는 사이드바의 「다이렉트 메시지」 줄이 주소의
+ *    `?instance=` 로 정하고, 머리에 그 이름이 선다. 정해진 받는 이는 화면 뿌리의 `data-recipient` 에도 적는다(e2e 가 기다린다).
+ * ⚠ **입력칸 위의 줄(설명)은 흐름에서 빼어 입력칸 위에 띄운다.** 배포 목록을 받은 뒤에야 서는데, 흐름 안에 두면 가운데 맞춤이 다시
+ *    계산되어 입력칸이 아래로 밀린다. 그때 열어 둔 메뉴는 단추를 따라 움직이지만 마우스는 그 자리에 남으므로, 노력 메뉴 같은 곁 메뉴가 닫힌다.
  */
 export function NewSession()
 {
@@ -47,7 +47,7 @@ export function NewSession()
     // ⚠ 검색 창이 적던 글을 넘겼는지. 넘겼으면 하모니와의 DM 세션으로 보내지 않고 이 화면에 둔다(`sessionsLanding` 의 `drafting`)
     const drafting = useRef(false);
 
-    // ⚠ 정의의 모델 · 노력 · 권한 방식은 사람이 받는 이를 골랐을 때(주소의 `?instance=` · 「누구에게」)만 채운다. 저절로 고른 하모니는
+    // ⚠ 정의의 모델 · 노력 · 권한 방식은 사람이 받는 이를 골랐을 때(주소의 `?instance=`)만 채운다. 저절로 고른 하모니는
     //    입력칸의 값을 그대로 둔다. 목록이 늦게 와서 사람이 그사이 고른 모델을 덮지 않게 한다
     const choose = (id: string, from: ReadonlyArray<InstanceChoice>): void =>
     {
@@ -121,7 +121,7 @@ export function NewSession()
     }, []);
 
     return (
-        <div className="flex h-full min-h-0 flex-col">
+        <div data-slot="first-message" data-recipient={instanceId} className="flex h-full min-h-0 flex-col">
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
                 {!listed
@@ -132,16 +132,6 @@ export function NewSession()
                 {harmony ? <HarmonyWelcome className="mb-28" /> : null}
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">
                     <div className="absolute inset-x-0 bottom-full flex flex-col gap-3 pb-3">
-                        {instances.length === 0
-                            ? null
-                            : (
-                                <label className="flex items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                                    누구에게
-                                    <NativeSelect aria-label="누구에게" value={instanceId} onChange={(event) => choose(event.target.value, instances)}>
-                                        {instances.map((candidate) => <NativeSelectOption key={candidate.id} value={candidate.id}>{`${candidate.name} · ${candidate.agentName} v${candidate.version}`}</NativeSelectOption>)}
-                                    </NativeSelect>
-                                </label>
-                            )}
                         {instance === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">지난 DM에 이어서 보내요.</p>}
                     </div>
                     <Composer

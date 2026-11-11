@@ -74,7 +74,7 @@ test.describe("창", () =>
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Haiku 5\.5\s*낮음/);
     });
 
-    test("「누구에게」가 늦게 서도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
+    test("받는 이의 목록이 늦게 와도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
     {
         let release = (): void => undefined;
         const listed = new Promise<void>((resolve) =>
@@ -82,7 +82,7 @@ test.describe("창", () =>
             release = resolve;
         });
 
-        // ⚠ 배포 목록을 붙잡아 두었다가 노력 메뉴를 연 뒤에 내준다. 장부에 배포가 없어도 「누구에게」가 서도록 배포 하나를 지어 준다
+        // ⚠ 배포 목록을 붙잡아 두었다가 노력 메뉴를 연 뒤에 내준다. 장부에 배포가 없어도 받는 이가 정해지도록 배포 하나를 지어 준다
         await page.route("**/api/instances", async (route) =>
         {
             await listed;
@@ -99,7 +99,8 @@ test.describe("창", () =>
         const before = await trigger.boundingBox();
 
         release();
-        await expect(page.getByRole("combobox", { name: "누구에게" })).toBeVisible();
+        await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", "late");
+        await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveCount(0);
         expect(await trigger.boundingBox()).toEqual(before);
         await page.getByRole("menuitem", { name: /^낮음/ }).click();
         await expect(trigger).toHaveText(/낮음/);

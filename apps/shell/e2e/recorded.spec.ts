@@ -236,7 +236,7 @@ test.describe("실물 녹취", () =>
         const ask = async (instanceId: string, text: string): Promise<void> =>
         {
             await page.goto(`/sessions?instance=${instanceId}`);
-            await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(instanceId);
+            await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", instanceId);
             await composer(page).fill(text);
             await composer(page).press("Enter");
             await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
