@@ -1,5 +1,5 @@
 import { categoriesOf } from "@os-playground/apps";
-import { currentVersionOf, isTextMedia, type SkillListing, type SkillListingFile } from "@os-playground/agents";
+import { canManageListing, currentVersionOf, listingFilesProblem, type SkillListing, type SkillListingFile } from "@os-playground/agents";
 
 import { isReviewer } from "./app-submissions";
 import { personOf, type KernelConfig } from "./config";
@@ -10,12 +10,10 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  * 독립 스킬의 스토어 게시(2026-11-10). 조직 소유자가 독립 스킬의 지금 판을 올리고, 심사자가 게시하면 모든 조직의 탐색에 선다. 다른 조직의 소유자가
  * 「추가」하면 그 판이 그 조직의 독립 스킬로 복사된다(승인한 첫 판).
  *
- * ⚠ 올릴 때의 판의 글을 줄에 그대로 담는다. 글 파일만 올리고(바이너리는 거절), 한 줄은 합쳐 `LISTING_BYTES_LIMIT` 까지다.
+ * ⚠ 올릴 때의 판의 글을 줄에 그대로 담는다. 글 파일만 · 크기 한도는 도메인의 `listingFilesProblem` 이 정한다.
  * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자(`isReviewer`)만 하고 거절에는 까닭이 있어야 한다.
  * ⚠ 추가는 복사다. 이름이 이 조직에 이미 있으면 거절하고(`409`), 복사한 스킬은 원본과 이어지지 않는다.
  */
-export const LISTING_BYTES_LIMIT = 512 * 1024;
-
 export type ListingOutcome<T> =
     | { readonly ok: true; readonly value: T }
     | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 409 };
@@ -26,7 +24,7 @@ const ownerOf = (config: KernelConfig): { readonly userId: string } | undefined 
 {
     const person = personOf(config);
 
-    return person !== undefined && config.principal.kind === "person" && config.principal.role === "owner" ? { userId: person.userId } : undefined;
+    return person !== undefined && config.principal.kind === "person" && canManageListing(config.principal.role) ? { userId: person.userId } : undefined;
 };
 
 /** 올린다. 조직 소유자가 이 조직의 독립 스킬의 지금 판을 올린다 */
@@ -55,25 +53,26 @@ export const submitSkillToStore = async (skillId: string, categories: unknown, c
         return refused("승인한 버전이 있어야 올릴 수 있어요.", 400);
     }
 
-    const files: Array<SkillListingFile> = [];
-    let bytes = 0;
+    const listed = skillFilesOf(version);
+    const problem = listingFilesProblem(listed);
 
-    for (const file of skillFilesOf(version))
+    if (problem !== undefined)
     {
-        const read = isTextMedia(file.mediaType) ? await skillFileBytes(version, file.path, config) : undefined;
+        return refused(problem, 400);
+    }
+
+    const files: Array<SkillListingFile> = [];
+
+    for (const file of listed)
+    {
+        const read = await skillFileBytes(version, file.path, config);
 
         if (read === undefined)
         {
-            return refused(`글 파일만 올릴 수 있어요. 올리지 못하는 파일: ${file.path}`, 400);
+            return refused(`파일을 읽지 못했어요: ${file.path}`, 400);
         }
 
-        bytes += read.bytes.byteLength;
         files.push({ path: file.path, content: new TextDecoder().decode(read.bytes) });
-    }
-
-    if (bytes > LISTING_BYTES_LIMIT)
-    {
-        return refused(`합쳐서 ${LISTING_BYTES_LIMIT / 1024}KB까지 올릴 수 있어요.`, 400);
     }
 
     const made = await config.store.submitSkillListing(config.tenantId, {
