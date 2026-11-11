@@ -210,6 +210,12 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
         ? await config.store.removeMember(config.tenantId, userId, now.toISOString())
         : (await config.store.setMemberRole(config.tenantId, userId, change.role)) !== undefined;
 
+    // ⚠ 뺀 사람이 「항상 허용」한 규칙은 이 조직에서 모두 지운다. 다시 초대받아 들어와도 예전 규칙이 차례에 실리지 않게 한다(2026-11-11)
+    if (done && change.kind === "remove")
+    {
+        await config.store.forgetPersonPermissionRules(config.tenantId, userId);
+    }
+
     return done ? { kind: "changed" } : { kind: "refused", reason: "not-member", error: "그 멤버를 찾지 못했어요." };
 };
 

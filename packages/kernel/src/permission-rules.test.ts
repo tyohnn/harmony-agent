@@ -16,6 +16,7 @@ import { deleteSession } from "./catalog";
 import { joinChannel } from "./channel-access";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
+import { revokeMyPermissionRule } from "./my-permission-rules";
 import { answer, contextOf, loadSession, type PreparedMessage } from "./registry";
 import { inlineHost, type RunnerHost } from "./runner/host";
 import type { TurnSpec } from "./runner/spec";
@@ -375,6 +376,23 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         await me.store.rememberPermissionRules(me.tenantId, `${careful}/dm:${LOCAL_USER.id}`, LOCAL_USER.id, [{ toolName: "Bash", ruleContent: "node src/index.js" }, { toolName: "WebFetch", ruleContent: "domain:example.com" }], new Date().toISOString());
 
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["WebFetch(domain:example.com)"] });
+    });
+
+    it("규칙 하나를 거두면 그 줄만 사라지고, 그 사람이 시작한 다음 차례가 다시 묻는다", async () =>
+    {
+        const scribe = await hired("필경사");
+        const dm = await dmWith(scribe);
+        const seat = `${scribe}/dm:${LOCAL_USER.id}`;
+
+        await run(dm, { by: ME }, asking(), { decision: "always", as: me });
+        await run(dm, { by: ME }, asking(TEST_RULE), { decision: "always", as: me });
+        expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)", "Bash(npm test)"] });
+
+        expect(await revokeMyPermissionRule(me, { seat, toolName: "Bash", ruleContent: "node src/index.js" })).toBe("revoked");
+
+        // ⚠ 차례를 열 때마다 장부를 읽으므로 거둔 다음 차례의 설정에는 그 규칙이 없다. SDK 는 그 명령을 다시 묻는다
+        expect(await rulesOf(seat, ME)).toEqual([{ toolName: "Bash", ruleContent: "npm test" }]);
+        expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(npm test)"] });
     });
 
     it("배포 없는 세션을 지우면 그 세션의 자리에 적은 규칙도 지운다", async () =>
