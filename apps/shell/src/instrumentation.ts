@@ -24,7 +24,7 @@ export async function register(): Promise<void>
     }
 
     const { ensureHarmonies, installByteStore, installChangeBus, installDurable, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler } = await import("@os-playground/kernel");
-    const { broadcastChangeBus, chooseChangeBus } = await import("./lib/changeBus");
+    const { broadcastChangeBus, changeKeys, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
     const bytes = chooseByteStore(process.env, kernelEnv().root);
@@ -44,7 +44,9 @@ export async function register(): Promise<void>
     {
         const { supabaseBroadcastChannel } = await import("./lib/changeBusSupabase");
 
-        installChangeBus(broadcastChangeBus(supabaseBroadcastChannel(changes.url, changes.key), (error) => console.error("[shell] 「바뀌었음」을 Broadcast 로 보내지 못했어요", error)));
+        const keys = changeKeys(changes.key);
+
+        installChangeBus(broadcastChangeBus(supabaseBroadcastChannel(changes.url, changes.key, keys.topic), keys.secret, { onError: (error) => console.error("[shell] 「바뀌었음」을 Broadcast 로 보내지 못했어요", error) }));
     }
 
     if (!bytes.ok)
