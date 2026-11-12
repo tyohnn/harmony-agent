@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useMemo, useOptimistic } from "react";
 
 import { StatCard, StatGrid } from "@os-playground/blocks/stat-card";
 import { InfoCard } from "@os-playground/ui/blocks/info-card";
@@ -9,8 +9,9 @@ import { TrendAreaChart } from "@os-playground/ui/blocks/trend-area-chart";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 
 import { FilterPill } from "@/components/list/ListToolbar";
+import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { AgentDetail } from "@/lib/agentsApi";
-import { chartData, dailySeries, errorRate, listSessionStats, percentiles, rateText, sumCounts, type Percentiles, type SessionStatRow } from "@/lib/agentStats";
+import { chartData, dailySeries, errorRate, percentiles, rateText, sumCounts, type Percentiles, type SessionStatRow } from "@/lib/agentStats";
 import { elapsed, tokens } from "@/lib/format";
 import { useNowOnce } from "@/lib/useNow";
 
@@ -71,19 +72,22 @@ function Ranking({ title, description, entries, empty }: { readonly title: strin
     );
 }
 
-export function AgentObservability({ detail }: { readonly detail: AgentDetail })
+/**
+ * ⚠ 기간(`?days=`)과 그 기간의 통계는 서버가 읽어 넘긴다(`_lib/loadTabs.ts`). 고른 기간은 곧바로 서고(`useOptimistic`), 통계는 서버가 새로 읽어 온다.
+ */
+export function AgentObservability({ detail, days: read, all }: { readonly detail: AgentDetail; readonly days: string; readonly all: ReadonlyArray<SessionStatRow> })
 {
-    const [days, setDays] = useState("30");
-    const [stats, setStats] = useState<ReadonlyArray<SessionStatRow> | null>(null);
+    const setParams = useUrlParams();
+    const [days, showDays] = useOptimistic(read);
+    const setDays = (next: string): void => startTransition(() =>
+    {
+        showDays(next);
+        setParams({ days: next === "30" ? undefined : next });
+    });
     const now = useNowOnce();
     const agentId = detail.agent.id;
     const instanceIds = useMemo(() => new Set(detail.instances.map((instance) => instance.id)), [detail.instances]);
-
-    useEffect(() =>
-    {
-        setStats(null);
-        void listSessionStats(Number(days)).then((all) => setStats(all.filter((stat) => stat.agentId === agentId || (stat.instanceId !== undefined && instanceIds.has(stat.instanceId)))));
-    }, [days, agentId, instanceIds]);
+    const stats = useMemo(() => all.filter((stat) => stat.agentId === agentId || (stat.instanceId !== undefined && instanceIds.has(stat.instanceId))), [all, agentId, instanceIds]);
 
     const view = useMemo(() =>
     {
@@ -101,9 +105,9 @@ export function AgentObservability({ detail }: { readonly detail: AgentDetail })
             spent: percentiles(stats.map((stat) => stat.inputTokens + stat.outputTokens)),
             tools: sumCounts(stats.map((stat) => stat.tools)),
             stops: sumCounts(stats.map((stat) => stat.stops)),
-            chart: now === 0 ? undefined : chartData(dailySeries(stats, () => "s", now, Number(days)), () => "세션"),
+            chart: now === 0 ? undefined : chartData(dailySeries(stats, () => "s", now, Number(read)), () => "세션"),
         };
-    }, [stats, now, days]);
+    }, [stats, now, read]);
 
     return (
         <div className="flex flex-col gap-6 py-6">

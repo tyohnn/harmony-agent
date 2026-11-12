@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import type { Actor } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -10,7 +10,7 @@ import { Card } from "@os-playground/ui/components/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Account, Bot, Plus, UserPlus } from "@os-playground/ui/icons";
 
-import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
+import type { InstanceChoice } from "@/lib/agentsApi";
 import { addTeamMemberAction } from "@/app/(app)/_lib/channelActions";
 import { removeTeamMemberAction, setTeamLeadAction } from "@/app/(app)/_lib/teamActions";
 import type { Sent } from "@/lib/request";
@@ -30,17 +30,16 @@ type Member = TeamDetail["members"][number];
 
 const actorOfMember = (member: Member): Actor => (member.type === "user" ? { type: "user", userId: member.userId } : { type: "instance", instanceId: member.instanceId });
 
-export function MembersTab({ detail }: { readonly detail: TeamDetail })
+export function MembersTab({ detail, deployments }: {
+    readonly detail: TeamDetail;
+    /** 더할 수 있는 배포. 팀 정보 창을 열 때 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`) */
+    readonly deployments: ReadonlyArray<InstanceChoice>;
+})
 {
     const [deploying, setDeploying] = useState(false);
-    const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice>>([]);
     const [error, setError] = useState<string | null>(null);
     const [, startChange] = useTransition();
 
-    useEffect(() =>
-    {
-        void listInstances().then(setDeployments);
-    }, []);
 
     const teamId = detail.team.id;
     const me: Actor = { type: "user", userId: detail.me.userId };

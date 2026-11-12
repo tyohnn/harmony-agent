@@ -1,11 +1,9 @@
 import { Schema } from "effect";
 
 import { DeploymentRunRow, InstanceRow } from "./agentsApi";
-import { paths } from "./paths";
-import { read } from "./request";
 
 /**
- * 배포 상세 화면이 읽는 창구: 배포 하나와 실행 기록(세션의 쪽을 더한 것).
+ * 배포 상세 화면이 받는 값의 모양: 배포 하나와 실행 기록(세션의 쪽을 더한 것). 서버가 창구의 답을 이 모양으로 읽는다(`agents/_lib/loadAgents.ts` · `loadTabs.ts`).
  */
 const DeploymentAgent = Schema.Struct({
     id: Schema.String,
@@ -28,5 +26,3 @@ export const RunWithSession = Schema.Struct({
 });
 
 export type RunWithSession = typeof RunWithSession.Type;
-
-export const deploymentRunsWithSession = (id: string): Promise<ReadonlyArray<RunWithSession> | undefined> => read(Schema.Array(RunWithSession), paths.instanceRunsApi(id));

@@ -1,8 +1,5 @@
 import { Schema } from "effect";
 
-import { paths } from "./paths";
-import { read } from "./request";
-
 /**
  * 에이전트 개요 · 세션 목록 · 관찰 가능성이 함께 읽는 세션 수치(커널의 `sessionStats`)와 그 셈.
  *
@@ -28,9 +25,6 @@ export const SessionStatRow = Schema.Struct({
 });
 
 export type SessionStatRow = typeof SessionStatRow.Type;
-
-/** 최근 `days` 일 안에 활동한 세션의 수치. 읽지 못하면 빈 목록이다 */
-export const listSessionStats = async (days = 30): Promise<ReadonlyArray<SessionStatRow>> => (await read(Schema.Array(SessionStatRow), paths.agentStatsApi(days))) ?? [];
 
 /** 오류율(0~1). 세션이 없으면 `undefined` */
 export const errorRate = (sessions: ReadonlyArray<SessionStatRow>): number | undefined =>

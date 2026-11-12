@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 
 import { Badge } from "@os-playground/ui/components/badge";
@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 import { Lock, Plus, UserPlus } from "@os-playground/ui/icons";
 
 import { inviteToProjectAction, setProjectCoordinatorAction } from "@/app/(app)/_lib/projectActions";
-import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
+import type { InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { actorKey, actorOf, type Staffing } from "@/lib/teamsApi";
@@ -29,25 +29,18 @@ import { ErrorText } from "@/components/screen/ErrorText";
 export const participantCount = (staffing: Staffing): number =>
     new Set([...staffing.members, staffing.coordinator].map((actor) => actorKey(actorOf(actor)))).size;
 
-export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange }: {
+export function ProjectPeopleDialog({ projectId, staffing, deployments, open, onOpenChange }: {
     readonly projectId: string;
     readonly staffing: Staffing;
+    /** 초대할 수 있는 배포. 창을 열 때(`?people=1`) 서버가 읽어 넘기고, 읽는 동안은 비어 있다 */
+    readonly deployments: ReadonlyArray<InstanceChoice>;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
 })
 {
-    const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice>>([]);
     const [error, setError] = useState<string | null>(null);
     const [deploying, setDeploying] = useState(false);
     const [, startChange] = useTransition();
-
-    useEffect(() =>
-    {
-        if (open)
-        {
-            void listInstances().then(setDeployments);
-        }
-    }, [open]);
 
     /** 바꾸고 나면 액션이 서버에서 프로젝트를 다시 그린다. 실패의 까닭만 여기서 적는다 */
     const run = (action: () => Promise<Sent<unknown>>): void =>

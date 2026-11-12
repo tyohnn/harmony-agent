@@ -15,6 +15,7 @@ paths:
 - ❌ 렌더 중 `new Date()` · `Date.now()` · `Math.random()` · `crypto.randomUUID()`. 값을 그리는 조각 안에서만 부르거나 포트로 받습니다.
 - ❌ `use cache` 안에서 세션 읽기. 빌드는 통과하고 `next start` 에서 터집니다.
 - ❌ 모듈 스코프에 요청별 상태(세션 · 토큰 · 사용자). 요청끼리 섞입니다.
+  `"use client"` 모듈의 브라우저 탭 하나의 상태(다시 그리기를 모으는 시계 `components/screen/scheduleRefresh.ts`)는 요청별 상태가 아니라 둡니다. 서버가 읽는 모듈에는 두지 않습니다.
 - ❌ `forwardRef` · `useContext`. `ref` 는 일반 prop 이고 컨텍스트는 `use()` 로 읽습니다.
 
 ## 창구

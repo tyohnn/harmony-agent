@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
@@ -20,33 +20,43 @@ import { CreateProjectDialog } from "./CreateProjectDialog";
 /** 프로젝트 목록이 오기 전에 서는 줄의 글자 수 */
 const PENDING = [8, 6, 10] as const;
 
-/** ⚠ 목록은 서버가 읽어 넘긴다. 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 같은 화면에 줄 자리만 막대로 선다 */
-export function ProjectList({ projects }: { readonly projects: ReadonlyArray<ProjectRow> | null })
+/**
+ * 화면의 틀과 「새 프로젝트」. 목록(`ProjectRows`)은 페이지의 `<Suspense>` 안에서 서고, 이 틀은 그 밖에 선다.
+ *
+ * ⚠ 만들기 창의 상태를 `<Suspense>` 밖에 둔다. 기다리는 얼굴과 채운 목록이 같은 단추를 따로 들면, 목록이 오기 전에 누른 창이 목록이 오며 닫혔다.
+ */
+export function ProjectsFrame({ children }: { readonly children: ReactNode })
 {
     const [creating, setCreating] = useState(false);
 
     return (
         <ScreenFrame title="프로젝트" actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />새 프로젝트</Button>}>
-            {projects?.length === 0
-                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요.</p>
-                : (
-                    <ul className="flex flex-col" aria-busy={projects === null || undefined} data-reveal={projects === null ? undefined : ""}>
-                        {projects === null ? PENDING.map((length) => (
-                            <li key={length} aria-hidden className="flex items-center gap-2 px-2 py-2">
-                                <Folder className="size-4 text-muted-foreground" aria-hidden />
-                                <PendingText length={length} />
-                            </li>
-                        )) : projects.map((project) => (
-                            <li key={project.id}>
-                                <Link href={paths.project(project.id)} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/60">
-                                    <Folder className="size-4 text-muted-foreground" aria-hidden />
-                                    {project.name}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+            {children}
             <CreateProjectDialog open={creating} onOpenChange={setCreating} />
         </ScreenFrame>
     );
+}
+
+/** ⚠ 목록은 서버가 읽어 넘긴다. 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 같은 자리에 줄 자리만 막대로 선다 */
+export function ProjectRows({ projects }: { readonly projects: ReadonlyArray<ProjectRow> | null })
+{
+    return projects?.length === 0
+        ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요.</p>
+        : (
+            <ul className="flex flex-col" aria-busy={projects === null || undefined} data-reveal={projects === null ? undefined : ""}>
+                {projects === null ? PENDING.map((length) => (
+                    <li key={length} aria-hidden className="flex items-center gap-2 px-2 py-2">
+                        <Folder className="size-4 text-muted-foreground" aria-hidden />
+                        <PendingText length={length} />
+                    </li>
+                )) : projects.map((project) => (
+                    <li key={project.id}>
+                        <Link href={paths.project(project.id)} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/60">
+                            <Folder className="size-4 text-muted-foreground" aria-hidden />
+                            {project.name}
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        );
 }
