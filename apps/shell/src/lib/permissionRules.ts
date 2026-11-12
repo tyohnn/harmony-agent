@@ -108,3 +108,11 @@ export const alwaysAllowNote =(rules: ReadonlyArray<AllowRule> | undefined): Alw
         items: rules.map(ruleLabel),
     };
 };
+
+/**
+ * 규칙 하나를 거둔 뒤의 목록(거두기를 먼저 그릴 때 `useOptimistic` 의 reducer). 같은 규칙은 자리 · 도구 이름 · 규칙 글이 모두 같은 것이다.
+ *
+ * ⚠ 서버가 다시 그린 값이 오면 이 값은 버려진다. 거두기가 실패하면 처음 목록으로 돌아온다.
+ */
+export const withoutRule = (rules: ReadonlyArray<MyRule>, target: Pick<MyRule, "seat" | "toolName" | "ruleContent">): ReadonlyArray<MyRule> =>
+    rules.filter((rule) => !(rule.seat === target.seat && rule.toolName === target.toolName && rule.ruleContent === target.ruleContent));

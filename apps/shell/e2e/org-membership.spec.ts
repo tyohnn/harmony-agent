@@ -44,6 +44,8 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
 
     expect(link).toMatch(/\/invite\/[A-Za-z0-9_-]{43}$/);
     await expect(me.getByRole("list", { name: "기다리는 초대" })).toContainText(email);
+    // 서버가 다시 그려도(초대 목록이 맞춰진 뒤에도) 만든 직후의 링크는 화면에 남는다
+    await expect(me.getByRole("textbox", { name: "초대 링크" })).toHaveValue(link);
 
     // 동료: 로그인하지 않은 채 링크를 열고, 그 자리에서 계정을 만들어 참여한다
     const peer = await fresh(browser);
