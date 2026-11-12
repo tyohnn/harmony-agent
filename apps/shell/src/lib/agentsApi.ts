@@ -115,8 +115,7 @@ export const listAgents = async (): Promise<ReadonlyArray<AgentRow>> => (await r
 
 export const agentDetail = (id: string): Promise<AgentDetail | undefined> => read(AgentDetail, paths.agentApi(id));
 
-export const createAgent = (config: AgentConfig): Promise<{ readonly id: string } | undefined> =>
-    read(Schema.Struct({ id: Schema.String }), paths.agentsApi(), json("POST", config));
+/* 에이전트 만들기는 Server Action 이다(`(app)/_lib/agentActions.ts`, 2026-11-12) */
 
 export type SaveResult = { readonly kind: "saved"; readonly version: number } | { readonly kind: "conflict" } | { readonly kind: "archived" } | { readonly kind: "failed" };
 

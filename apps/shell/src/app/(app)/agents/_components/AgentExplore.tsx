@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -14,7 +14,8 @@ import { AgentAvatar } from "@/components/agents/AgentAvatar";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { EXPLORE_TABS, exploreItems, exploreSections, featuredItems, matchesExplore, type ExploreItem, type ExploreTab } from "@/lib/agentExplore";
-import { createAgent, type AgentRow } from "@/lib/agentsApi";
+import { createAgentAction } from "@/app/(app)/_lib/agentActions";
+import type { AgentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
 import { TEMPLATES } from "@/lib/agentTemplates";
@@ -108,7 +109,7 @@ export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentR
     const router = useRouter();
     const [tab, setTab] = useState<ExploreTab>("all");
     const [query, setQuery] = useState("");
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
     const items = agents === null
@@ -129,20 +130,19 @@ export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentR
             return;
         }
 
-        setBusy(true);
         setError(null);
-        void createAgent(template.config).then((created) =>
+        startTransition(async () =>
         {
-            setBusy(false);
+            const created = await createAgentAction(template.config);
 
-            if (created === undefined)
+            if (!created.ok)
             {
-                setError("에이전트를 추가하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+                setError(created.error);
 
                 return;
             }
 
-            router.push(paths.deploy(created.id));
+            router.push(paths.deploy(created.value.id));
         });
     };
 

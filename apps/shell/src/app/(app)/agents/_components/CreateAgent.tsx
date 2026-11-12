@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { blankConfig, fromDescription, type AgentConfig } from "@os-playground/agents";
@@ -10,7 +10,7 @@ import { Card } from "@os-playground/ui/components/card";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { ArrowUp } from "@os-playground/ui/icons";
 
-import { createAgent } from "@/lib/agentsApi";
+import { createAgentAction } from "@/app/(app)/_lib/agentActions";
 import { paths } from "@/lib/paths";
 import { FormCrumbs } from "@/components/screen/ScreenFrame";
 import { ErrorText } from "@/components/screen/ErrorText";
@@ -27,25 +27,24 @@ export function CreateAgent()
 {
     const router = useRouter();
     const [text, setText] = useState("");
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
     const create = (config: AgentConfig): void =>
     {
-        setBusy(true);
         setError(null);
-        void createAgent(config).then((created) =>
+        startTransition(async () =>
         {
-            setBusy(false);
+            const created = await createAgentAction(config);
 
-            if (created === undefined)
+            if (!created.ok)
             {
-                setError("에이전트를 만들지 못했어요. 다시 해 주세요.");
+                setError(created.error);
 
                 return;
             }
 
-            router.push(paths.agent(created.id));
+            router.push(paths.agent(created.value.id));
         });
     };
 
