@@ -9,7 +9,7 @@ import type { AppPermission } from "./manifest";
  * |---|---|
  * | `memory.*` · `drive.*` · `notify` · `schedule` | 앱이 9단계의 API 를 부를 때. 거절된 부름도 남는다 |
  * | `conversation.read` | 앱이 읽기 API(7단계)로 대화를 읽을 때 |
- * | `widget.tool` | 화면이 앱의 도구를 부를 때. 모델이 부른 도구는 세션의 사건에 이미 남으므로 따로 적지 않는다 |
+ * | `widget.tool` | 화면이 앱의 도구를 부를 때. 모델이 호출한 도구는 세션의 사건에 이미 남으므로 따로 적지 않는다 |
  *
  * ⚠ 기록에는 내용을 싣지 않는다. 경로 · 공간 · 도구 이름 같은 자리만 `detail` 에 남긴다. 내용은 메모리와 드라이브의 판에 있다.
  * ⚠ 장부는 덧붙이기만 한다. 앱이나 세션을 지워도 기록은 남는다.
@@ -37,7 +37,7 @@ export type NewAppCall = Omit<AppCall, "tenantId">;
 
 export type CallOutcome = "allowed" | "denied" | "failed";
 
-/** 부름의 결과. 열쇠가 틀렸거나(401) 권한이 없으면(403) 거절이고, 그 밖의 4xx · 5xx 는 실패다 */
+/** 부름의 결과. 키가 틀렸거나(401) 권한이 없으면(403) 거절이고, 그 밖의 4xx · 5xx 는 실패다 */
 export const callOutcome = (status: number): CallOutcome =>
 {
     if (status < 400)

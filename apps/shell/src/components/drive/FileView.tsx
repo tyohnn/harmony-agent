@@ -86,7 +86,7 @@ export function FileView({ view: opened, shared, onView }: {
 
     if (file === undefined)
     {
-        return <p className="text-muted-foreground">파일을 찾지 못했어요. 목록에서 다시 골라 주세요.</p>;
+        return <p className="text-muted-foreground">파일을 찾지 못했어요. 목록에서 다시 선택해 주세요.</p>;
     }
 
     const viewing = opened.past?.version;
@@ -195,7 +195,7 @@ function FileBody({ space, path, file, deleted }: {
 
     if (deleted)
     {
-        return <p aria-label="파일 내용" className={note}>이 버전에서 파일을 지웠어요.</p>;
+        return <p aria-label="파일 내용" className={note}>이 버전에서 파일을 삭제했어요.</p>;
     }
 
     if (file === undefined)

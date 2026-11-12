@@ -148,7 +148,7 @@ export function SubmissionScreen({ params }: { readonly params: Promise<{ id: st
                 ? (
                     <section aria-label="결정" className="flex flex-col gap-3">
                         <Field>
-                            <FieldLabel htmlFor="review-note">메모 (거절할 때는 까닭)</FieldLabel>
+                            <FieldLabel htmlFor="review-note">메모 (거절할 때는 사유)</FieldLabel>
                             <Textarea id="review-note" rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
                         </Field>
                         <div className="flex gap-2">

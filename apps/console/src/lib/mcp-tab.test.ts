@@ -55,7 +55,7 @@ describe("MCP 탭", () =>
             ["list_cards", ["읽기", "화면"], []],
             ["drop_card", ["쓰기", "지움"], ["drop_card에 제목이 없어요."]],
         ]);
-        expect(serverFindings(found)).toEqual(["커넥터 주소에 닿지 않아요."]);
+        expect(serverFindings(found)).toEqual(["커넥터 주소에 연결할 수 없어요."]);
         expect(toolRows(undefined)).toEqual([]);
     });
 

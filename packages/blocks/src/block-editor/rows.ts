@@ -17,7 +17,7 @@ import { blockRange, indentOf } from "./indent";
  *    목록 전체가 잡혔다(2026-10-09 사용자).
  * ⚠ **마우스의 높이(y)로만 고른다.** 줄 사이 여백이나 글머리 기호 위, 블록 왼쪽 여백에 있어도 그 높이의 줄이 잡힌다.
  * ⚠ **맨 바깥 블록의 안쪽 블록은 뒤에 이어지는 더 깊은 블록이다**(`indent.ts`). 그래서 맨 바깥 줄의 범위(`end`)는 제 노드를
- *    넘어 안쪽 블록까지다. 옮기기 · 지우기 · 복사가 이 범위를 통째로 다룬다.
+ *    넘어 안쪽 블록까지다. 옮기기 · 삭제 · 복사가 이 범위를 통째로 다룬다.
  */
 export interface BlockRow
 {
@@ -140,7 +140,7 @@ export const isInside = (row: BlockRow, ancestor: BlockRow): boolean =>
 export const outermost = (rows: ReadonlyArray<BlockRow>): ReadonlyArray<BlockRow> =>
     rows.filter((row) => !rows.some((other) => other !== row && isInside(row, other)));
 
-/** 키보드로 고른 블록. 처음 고른 줄(`anchor`)과 지금 줄(`focus`)의 자리다 */
+/** 키보드로 선택한 블록. 처음 선택한 줄(`anchor`)과 지금 줄(`focus`)의 자리다 */
 export interface KeySelection
 {
     readonly anchor: number;
@@ -148,7 +148,7 @@ export interface KeySelection
 }
 
 /**
- * 블록을 고른 채 위 · 아래 화살표를 누른 뒤의 선택. 줄은 문서 차례라서 부모 다음이 그 안쪽 첫 줄이다(부모 먼저, 그다음 자식 하나씩).
+ * 블록을 선택한 채 위 · 아래 화살표를 누른 뒤의 선택. 줄은 문서 차례라서 부모 다음이 그 안쪽 첫 줄이다(부모 먼저, 그다음 자식 하나씩).
  * `extend`(Shift)면 `anchor` 에서 옮긴 `focus` 까지 고르고, 아니면 옮긴 줄 하나만 고른다. 맨 앞 · 맨 뒤에서는 머문다.
  */
 export const stepSelection = (
@@ -215,7 +215,7 @@ const parentOf = (rows: ReadonlyArray<BlockRow>, row: BlockRow): BlockRow | null
     return parent;
 };
 
-/** 깊이를 고를 수 있는 놓을 자리 하나. 마우스의 가로 위치와 `lineLeft` 를 견준다 */
+/** 깊이를 선택할 수 있는 놓을 자리 하나. 마우스의 가로 위치와 `lineLeft` 를 견준다 */
 const choose = (options: ReadonlyArray<DropTarget>, x: number): DropTarget | null =>
 {
     // 마우스가 그 깊이의 글 시작선을 넘어야 그 깊이다. 조금만 오른쪽으로 가도 안쪽으로 빨려 들지 않게 한다

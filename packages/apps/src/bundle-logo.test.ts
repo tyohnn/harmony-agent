@@ -6,7 +6,7 @@ const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
-describe("묶음의 로고", () =>
+describe("패키지의 로고", () =>
 {
     it("PNG · JPEG · WebP · SVG 는 이름이 아니라 바이트의 머리로 가린다", () =>
     {

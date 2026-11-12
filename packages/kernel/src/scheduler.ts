@@ -1,7 +1,8 @@
 import { rescanListings } from "./app-listings";
 import { anthropicCompiler } from "./compiler-anthropic";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
-import { compileMemories, type Compiler } from "./memory-compile";
+import { compileMemories } from "./memory-compile";
+import type { Compiler } from "./memory-compiler";
 import { anthropicSkillReviewer } from "./skill-reviewer-anthropic";
 import { reviewSkills, type SkillReviewer } from "./skill-reviews";
 import { wakeSessions } from "./session-wakes";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { startTransition, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -20,6 +20,7 @@ import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
 import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
 import { paths } from "@/lib/paths";
 import { PendingSection } from "@/components/screen/Pending";
+import { useUrlParams } from "@/components/screen/useUrlParams";
 import { useNowOnce } from "@/lib/useNow";
 
 import { archiveAgents, archiveCopy } from "./agentArchive";
@@ -28,6 +29,8 @@ import { AgentObservability } from "./AgentObservability";
 import { AgentSessionsTab } from "./AgentSessionsTab";
 import { DeploymentsTab } from "./DeploymentsTab";
 import { since } from "./labels";
+
+import type { AgentTabView } from "../_lib/loadTabs";
 
 /**
  * 에이전트 상세. Console 을 따른다: 이동 줄(에이전트 / 이름), 머리(이름 · 설명 · 번호 · 마지막 업데이트 · 만든 사람),
@@ -61,20 +64,29 @@ export function AgentDetailPending()
 }
 
 /**
- * ⚠ 에이전트의 상세와 구성 탭이 쓰는 목록(`agents` · `org`)은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 고치기 · 보관은 Server Action 이고
+ * ⚠ 에이전트의 상세와 구성 탭이 쓰는 목록(`agents` · `org`)은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 세션 · 관찰 가능성은 그 탭을 연 주소에서 읽는다(`_lib/loadTabs.ts`). 고치기 · 보관은 Server Action 이고
  *    액션이 끝나면 서버가 다시 그린다(`(app)/_lib/agentActions.ts`).
  */
-export function AgentDetailScreen({ id, detail, agents, org }: {
+export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
     readonly id: string;
     readonly detail: AgentDetail | undefined;
     /** 멀티에이전트 칸이 고르는 조직의 에이전트 */
     readonly agents: ReadonlyArray<AgentRow>;
     /** 도구 칸의 MCP 서버 줄이 보이는 조직의 한계 */
     readonly org: TenantToolPermissions;
+    /** 주소의 탭(`?tab=`)과 그 탭의 값(`_lib/loadTabs.ts`) */
+    readonly tabView: AgentTabView;
 })
 {
     const router = useRouter();
-    const [tab, setTab] = useState("config");
+    // ⚠ 탭은 주소에 둔다. 누른 탭은 곧바로 서고(`useOptimistic`), 그 탭의 값은 서버가 읽어 오는 동안 기다리는 얼굴로 선다
+    const [tab, setTab] = useOptimistic<string>(tabView.tab);
+    const setParams = useUrlParams();
+    const chooseTab = (next: string): void => startTransition(() =>
+    {
+        setTab(next);
+        setParams({ tab: next === "config" ? undefined : next, days: undefined });
+    });
     const [confirmArchive, setConfirmArchive] = useState(false);
     const [, startArchive] = useTransition();
     const now = useNowOnce();
@@ -122,7 +134,7 @@ export function AgentDetailScreen({ id, detail, agents, org }: {
                 </>
             }
         >
-            <Tabs value={tab} onValueChange={(next) => setTab(String(next))} className="pt-6">
+            <Tabs value={tab} onValueChange={(next) => chooseTab(String(next))} className="pt-6">
                 <TabsList variant="line">
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="sessions">세션</TabsTrigger>
@@ -154,9 +166,9 @@ export function AgentDetailScreen({ id, detail, agents, org }: {
                         }}
                     />
                 </TabsContent>
-                <TabsContent value="sessions"><AgentSessionsTab agentId={id} /></TabsContent>
+                <TabsContent value="sessions"><AgentSessionsTab sessions={tabView.tab === "sessions" ? tabView.sessions : null} /></TabsContent>
                 <TabsContent value="deployments"><DeploymentsTab detail={detail} onChange={load} /></TabsContent>
-                <TabsContent value="observability"><AgentObservability detail={detail} /></TabsContent>
+                <TabsContent value="observability">{tabView.tab === "observability" ? <AgentObservability detail={detail} days={tabView.days} all={tabView.stats} /> : <PendingSection />}</TabsContent>
             </Tabs>
 
             <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>

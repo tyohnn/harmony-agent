@@ -16,7 +16,7 @@ const ScenarioName = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/
 export const Scenario = Schema.Struct({
     name: ScenarioName,
     description: Schema.String,
-    /** 입력칸의 모델 열쇠(`haiku-5.5`). 새 시나리오는 Haiku 5.5 로 뜬다 */
+    /** 입력칸의 모델 키(`haiku-5.5`). 새 시나리오는 Haiku 5.5 로 뜬다 */
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
     /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
@@ -44,7 +44,7 @@ export const Scenario = Schema.Struct({
     /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
     apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
     /**
-     * 차례마다 보낼 말. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
+     * 차례마다 보낼 메시지. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
      * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(도는 명령을 멈추는 장면). `comment` 가 있으면 말로 보내지 않고 그 세션의 마지막 앱 화면에서
      * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 대화의 에이전트를 부르면 그 차례가 돈다.
      */
@@ -52,7 +52,7 @@ export const Scenario = Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
         interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
-        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 말을 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
+        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 메시지를 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
         newSession: Schema.optionalKey(Schema.Literal(true)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     }),
@@ -106,7 +106,7 @@ const fnv64 = (text: string): string =>
     return hash.toString(16).padStart(16, "0");
 };
 
-/** 세션을 여는 말들. 첫 말과 새 DM 에서 보내는 말이다. 재생은 세션의 첫 말이 이 가운데 하나면 이 시나리오의 테이프로 돈다 */
+/** 세션을 여는 말들. 첫 메시지와 새 DM 에서 보내는 말이다. 재생은 세션의 첫 메시지가 이 가운데 하나면 이 시나리오의 테이프로 돈다 */
 export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
 {
     const said = scenario.messages.flatMap((message) => ("text" in message ? [message] : []));
@@ -116,7 +116,7 @@ export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
         return said.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
     }
 
-    // ⚠ 팀원을 부른 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 말은 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 말만 연다
+    // ⚠ 팀원을 부른 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 메시지는 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 메시지만 연다
     const members = scenario.setup.members;
     const calledOf = (text: string): string | undefined =>
     {

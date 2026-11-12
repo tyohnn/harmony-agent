@@ -29,7 +29,7 @@ export const PUT = asPerson(async (request, _context: unknown, kernel): Promise<
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "켜고 끌 커넥터나 스킬을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "켜고 끌 커넥터나 스킬을 선택해 주세요." }, { status: 400 });
     }
 
     const { instanceId, kind, id, on } = body.value;

@@ -17,7 +17,7 @@ import { clearConditions, hasCondition, resolvePillValues, toggleFacetValue } fr
 import { FILTER_BAR_LABELS } from "./labels";
 import type { FacetSpec, FilterBarLabels, FilterBarProps, SortChoice } from "./types";
 
-/** 격자 배치의 트리거에 적는 말. 이름은 위의 라벨이 맡으므로 고른 것만 적는다 */
+/** 격자 배치의 트리거에 적는 말. 이름은 위의 라벨이 맡으므로 선택한 것만 적는다 */
 function summaryText(facet: FacetSpec, selected: ReadonlyArray<string>, text: FilterBarLabels): string
 {
     if (selected.length === 0)
@@ -92,7 +92,7 @@ export function FilterBar({
     };
 
     /**
-     * 격자 칸 하나 — 라벨이 위에 서고 트리거는 고른 값만 적는다.
+     * 격자 칸 하나 — 라벨이 위에 서고 트리거는 선택한 값만 적는다.
      *
      * ⚠ 이름을 `aria-labelledby` 로 라벨과 트리거 내용에서 함께 짓는다. `<label for>` 만으로는
      *    버튼의 접근 이름을 브라우저마다 다르게 계산해 「회사」 와 「전체」 중 무엇이 읽힐지 갈린다.

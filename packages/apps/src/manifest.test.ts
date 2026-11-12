@@ -93,7 +93,7 @@ describe("앱 매니페스트", () =>
 
     it("opens 의 패턴이 틀렸거나 비었거나 도구가 없으면 까닭과 함께 읽지 않는다", () =>
     {
-        expect(decodeManifest({ ...sample, opens: [{ urls: ["*://www.notion.so/*"], tool: "open_page" }] })).toEqual({ ok: false, reason: "열 수 있는 주소 「*://www.notion.so/*」의 모양이 맞지 않아요. 예: https://www.notion.so/*" });
+        expect(decodeManifest({ ...sample, opens: [{ urls: ["*://www.notion.so/*"], tool: "open_page" }] })).toEqual({ ok: false, reason: "열 수 있는 주소 「*://www.notion.so/*」의 형식이 맞지 않아요. 예: https://www.notion.so/*" });
         expect(decodeManifest({ ...sample, opens: [{ urls: [], tool: "open_page" }] }).ok).toBe(false);
         expect(decodeManifest({ ...sample, opens: [{ urls: ["https://www.notion.so/*"] }] }).ok).toBe(false);
     });
@@ -103,7 +103,7 @@ describe("앱 매니페스트", () =>
         const ok = decodeManifest({ ...sample, permissions: ["drive.open"], opens: [{ mediaTypes: ["application/pdf", "image/*"], tool: "show" }, { urls: ["https://www.notion.so/*"], tool: "open_page" }] });
 
         expect(ok.ok).toBe(true);
-        expect(decodeManifest({ ...sample, opens: [{ mediaTypes: ["*/*"], tool: "show" }] })).toEqual({ ok: false, reason: "열 수 있는 파일 형식 「*/*」의 모양이 맞지 않아요. 예: application/pdf, image/*" });
+        expect(decodeManifest({ ...sample, opens: [{ mediaTypes: ["*/*"], tool: "show" }] })).toEqual({ ok: false, reason: "열 수 있는 파일 형식 「*/*」의 형식이 맞지 않아요. 예: application/pdf, image/*" });
         expect(decodeManifest({ ...sample, opens: [{ tool: "show" }] })).toEqual({ ok: false, reason: "opens 의 한 줄에는 열 수 있는 주소(urls)나 파일 형식(mediaTypes)을 적어 주세요." });
         expect(decodeManifest({ ...sample, opens: [{ mediaTypes: [], tool: "show" }] }).ok).toBe(false);
     });

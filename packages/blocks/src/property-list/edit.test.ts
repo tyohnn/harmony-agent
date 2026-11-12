@@ -136,12 +136,12 @@ describe("shouldCommit", () =>
 
 describe("toggleChoice", () =>
 {
-    it("고른 것을 다시 누르면 뺀다", () =>
+    it("선택한 것을 다시 누르면 뺀다", () =>
     {
         expect(toggleChoice(["kim", "lee"], "kim")).toEqual(["lee"]);
     });
 
-    it("없던 것은 뒤에 붙어 고른 차례를 지킨다", () =>
+    it("없던 것은 뒤에 붙어 선택한 차례를 지킨다", () =>
     {
         expect(toggleChoice(["kim"], "lee")).toEqual(["kim", "lee"]);
     });
@@ -171,7 +171,7 @@ describe("parseDay · formatDay", () =>
         expect(parseDay("2026-09")).toBeUndefined();
     });
 
-    it("고른 날이 UTC 로 밀리지 않는다", () =>
+    it("선택한 날이 UTC 로 밀리지 않는다", () =>
     {
         expect(formatDay(new Date(2026, 8, 25))).toBe("2026-09-25");
         expect(formatDay(new Date(2026, 0, 1))).toBe("2026-01-01");

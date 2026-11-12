@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { startTransition, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -15,6 +15,7 @@ import { MoreHorizontal, ArrowRight, Rocket } from "@os-playground/ui/icons";
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { displayId } from "@/components/list/filters";
 import { PendingSection } from "@/components/screen/Pending";
+import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { AppEventChoice, MemoryView } from "@/lib/agentsApi";
 import { useRefresh } from "@/components/channel/useRefresh";
 import type { DeploymentDetail as Detail } from "@/lib/deploymentsApi";
@@ -29,6 +30,8 @@ import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
 
 import { DeploymentConfigTab } from "./DeploymentConfigTab";
 import { DeploymentRuns } from "./DeploymentRuns";
+
+import type { DeploymentTabView } from "../../_lib/loadTabs";
 
 /**
  * 배포 상세(`/agents/deployments/[id]`). Console 의 배포 상세를 따른다: 이동 줄(배포 / 이름), 머리(이름 · 상태 · 번호 · 만든 날), 「지금 실행」과 「…」,
@@ -60,20 +63,28 @@ const createdOn = (iso: string): string => `${new Intl.DateTimeFormat("ko-KR", {
 
 /**
  * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail` · `computer` · `environments` · `appEvents` · `memory`, `agents/_lib/loadAgents.ts`). 일시 중지 · 보관은
- *    Server Action 이고 끝나면 서버가 다시 그린다. 「지금 실행」은 화면이 바뀌지 않아 실행 기록 탭이 다시 읽는다(`reload`).
+ *    Server Action 이고 끝나면 서버가 다시 그린다. 탭은 주소(`?tab=`)에 두고 실행 기록은 그 탭을 연 주소에서 서버가 읽는다(`_lib/loadTabs.ts`).
+ *    「지금 실행」은 실행 기록 탭으로 옮기고, 그 뒤의 줄은 「바뀌었다」 신호로 따라온다(`DeploymentRuns`).
  */
-export function DeploymentDetail({ id, detail, computer, environments, appEvents, memory }: {
+export function DeploymentDetail({ id, detail, computer, environments, appEvents, memory, tabView }: {
     readonly id: string;
     readonly detail: Detail | undefined;
     readonly computer: ComputerView | undefined;
     readonly environments: ReadonlyArray<EnvironmentRow>;
     readonly appEvents: ReadonlyArray<AppEventChoice> | undefined;
     readonly memory: MemoryView | undefined;
+    readonly tabView: DeploymentTabView;
 })
 {
-    const [tab, setTab] = useState("config");
+    // ⚠ 탭은 주소에 둔다. 누른 탭은 곧바로 서고(`useOptimistic`), 실행 기록은 서버가 읽어 오는 동안 기다리는 얼굴로 선다
+    const [tab, setTab] = useOptimistic<string>(tabView.tab);
+    const setParams = useUrlParams();
+    const chooseTab = (next: string): void => startTransition(() =>
+    {
+        setTab(next);
+        setParams({ tab: next === "config" ? undefined : next });
+    });
     const [archiving, setArchiving] = useState(false);
-    const [reload, setReload] = useState(0);
     const [running, startRun] = useTransition();
     const [changing, startChange] = useTransition();
     const now = useNowOnce();
@@ -102,8 +113,12 @@ export function DeploymentDetail({ id, detail, computer, environments, appEvents
             }
 
             toast.add({ title: "실행을 시작했어요", type: "success" });
-            setTab("runs");
-            setReload((count) => count + 1);
+
+            // ⚠ 실행 기록 탭이 아니면 주소로 옮겨 서버가 그 탭을 읽게 한다. 이미 그 탭이면 「바뀌었다」 신호가 새 줄을 그린다
+            if (tab !== "runs")
+            {
+                chooseTab("runs");
+            }
         });
 
     const change = (action: "pause" | "unpause" | "archive", done: string): void =>
@@ -148,20 +163,20 @@ export function DeploymentDetail({ id, detail, computer, environments, appEvents
                     )
             }
         >
-            <Tabs value={tab} onValueChange={(next) => setTab(String(next))} className="pt-6">
+            <Tabs value={tab} onValueChange={(next) => chooseTab(String(next))} className="pt-6">
                 <TabsList variant="line">
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="runs">실행 기록</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} appEvents={appEvents} memory={memory} onChange={load} /></TabsContent>
-                <TabsContent value="runs"><DeploymentRuns deploymentId={id} reload={reload} /></TabsContent>
+                <TabsContent value="runs">{tabView.tab === "runs" ? <DeploymentRuns deploymentId={id} runs={tabView.runs} digest={tabView.digest} /> : <PendingSection blocks={3} />}</TabsContent>
             </Tabs>
 
             <AlertDialog open={archiving} onOpenChange={setArchiving}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>배포를 보관할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 다시 시작할 수 없어요. 일정 · 웹훅 · 지금 실행 어느 것으로도 깨우지 않아요. 실행 기록은 남아요.</AlertDialogDescription>
+                        <AlertDialogDescription>보관하면 다시 시작할 수 없어요. 일정 · 웹훅 · 지금 실행 어느 것으로도 실행하지 않아요. 실행 기록은 남아요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

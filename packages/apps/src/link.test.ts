@@ -70,7 +70,7 @@ describe("드라이브의 링크 파일", () =>
         expect(linkFileName({ url: "https://a.example/", title: "///" })).toBe("a.example.link");
     });
 
-    it("「항상 이 앱으로 열기」의 열쇠는 주소의 호스트(소문자)다", () =>
+    it("「항상 이 앱으로 열기」의 키는 주소의 호스트(소문자)다", () =>
     {
         expect(linkPreferenceKey("https://WWW.notion.so/team/plan?x=1")).toBe("www.notion.so");
         expect(linkPreferenceKey("http://127.0.0.1:3820/cards")).toBe("127.0.0.1:3820");
@@ -132,7 +132,7 @@ describe("앱이 열 수 있는 주소의 패턴", () =>
     });
 });
 
-describe("링크를 열 앱 고르기", () =>
+describe("링크를 열 앱 선택", () =>
 {
     const notion = { id: "notion", name: "노션", permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*"], tool: "open_page" }] };
     const board = { id: "board", name: "보드", permissions: ["drive.read", "drive.open"], opens: [{ urls: ["https://*.example.com/*"], tool: "show" }, { urls: ["https://www.notion.so/*"], tool: "import_page" }] };
@@ -148,7 +148,7 @@ describe("링크를 열 앱 고르기", () =>
         expect(linkOpenersFor([{ id: "plain", name: "평범한 앱", permissions: ["drive.open"] }], "https://www.notion.so/plan")).toEqual([]);
     });
 
-    it("열 수 있는 앱이 하나여도 그 사람이 고르기 전에는 열지 않는다(남이 설치한 앱에 주소가 가지 않게)", () =>
+    it("열 수 있는 앱이 하나여도 그 사람이 선택 전에는 열지 않는다(남이 설치한 앱에 주소가 가지 않게)", () =>
     {
         const only = [{ appId: "notion", name: "노션", tool: "open_page" }];
 
@@ -207,13 +207,13 @@ describe("파일 형식으로 여는 opens", () =>
         expect(linkOpenersFor([viewer], "https://cards.example.com/x")).toEqual([]);
     });
 
-    it("기억의 열쇠는 형식이고, 호스트와 겹치지 않는다", () =>
+    it("기억의 키는 형식이고, 호스트와 겹치지 않는다", () =>
     {
         expect(mediaPreferenceKey("Application/PDF; charset=x")).toBe("type/application/pdf");
         expect(linkPreferenceKey("https://type/application/pdf")).not.toBe(mediaPreferenceKey("application/pdf"));
     });
 
-    it("기억의 열쇠를 읽으면 호스트의 링크인지 파일 형식인지 알 수 있다", () =>
+    it("기억의 키를 읽으면 호스트의 링크인지 파일 형식인지 알 수 있다", () =>
     {
         expect(preferenceSubject("www.notion.so")).toEqual({ kind: "host", host: "www.notion.so" });
         expect(preferenceSubject("127.0.0.1:3820")).toEqual({ kind: "host", host: "127.0.0.1:3820" });

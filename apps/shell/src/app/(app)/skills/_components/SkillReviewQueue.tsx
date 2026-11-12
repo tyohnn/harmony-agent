@@ -14,9 +14,9 @@ import type { ReviewQueue } from "@/lib/skillsApi";
 import { Row, SkillTile } from "./SkillsScreen";
 
 /**
- * 심사 대기(2026-11-10). 조직이 스토어에 올린 독립 스킬을 심사자가 보고 게시하거나 거절한다. 심사자가 아니면 창구가 403 이라 아무것도 서지 않는다.
+ * 심사 대기(2026-11-10). 조직이 스토어에 업로드한 독립 스킬을 심사자가 보고 게시하거나 거절한다. 심사자가 아니면 창구가 403 이라 아무것도 서지 않는다.
  *
- * ⚠ 줄마다 올린 판의 글(`SKILL.md` 등)을 펴서 읽을 수 있다. 거절에는 까닭을 적어야 하고, 올린 조직은 그 까닭을 본다.
+ * ⚠ 줄마다 업로드한 판의 글(`SKILL.md` 등)을 펴서 읽을 수 있다. 거절에는 까닭을 적어야 하고, 업로드한 조직은 그 까닭을 본다.
  * ⚠ 줄은 서버가 읽어 넘기고(`skills/_lib/loadSkills.ts`), 게시 · 거절은 Server Action 이다. 끝나면 서버가 다시 그려 줄이 빠진다(2026-11-12).
  */
 export function SkillReviewQueue({ rows }: { readonly rows: ReviewQueue | undefined })
@@ -70,7 +70,7 @@ export function SkillReviewQueue({ rows }: { readonly rows: ReviewQueue | undefi
                             )}
                         />
                         <details className="px-1 pb-3 text-[length:var(--ui-text-sm)]">
-                            <summary className="cursor-pointer text-muted-foreground">{`올린 글 보기 · 파일 ${row.files.length}개`}</summary>
+                            <summary className="cursor-pointer text-muted-foreground">{`업로드한 글 보기 · 파일 ${row.files.length}개`}</summary>
                             {row.files.map((file) => (
                                 <div key={file.path} className="mt-2">
                                     <span className="font-mono text-[length:var(--ui-text-xs)]">{file.path}</span>
@@ -83,8 +83,8 @@ export function SkillReviewQueue({ rows }: { readonly rows: ReviewQueue | undefi
             </ul>
             <Dialog open={rejecting !== null} onOpenChange={(open) => { if (!open) { setRejecting(null); } }}>
                 <DialogContent>
-                    <DialogHeader><DialogTitle>거절하는 까닭</DialogTitle></DialogHeader>
-                    <Textarea aria-label="거절하는 까닭" rows={4} value={reason} onChange={(event) => setReason(event.target.value)} />
+                    <DialogHeader><DialogTitle>거절 사유</DialogTitle></DialogHeader>
+                    <Textarea aria-label="거절 사유" rows={4} value={reason} onChange={(event) => setReason(event.target.value)} />
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setRejecting(null)}>닫기</Button>
                         <Button variant="destructive" disabled={reason.trim() === "" || rejecting === null} onClick={() => { if (rejecting !== null) { decide(rejecting, "rejected", reason.trim()); } }}>거절하기</Button>

@@ -121,10 +121,10 @@ describe("묶음 검사", () =>
         });
     });
 
-    it("든 것을 사람의 말로 옮긴다", () =>
+    it("든 것을 사용자 메시지로 옮긴다", () =>
     {
         expect(bundleIssueText({ kind: "server-count", count: 2 })).toBe("mcp.json 에는 서버가 하나여야 해요(지금 2개).");
-        expect(bundleIssueText({ kind: "hooks" })).toBe("훅은 올릴 수 없어요. hooks 를 빼 주세요.");
+        expect(bundleIssueText({ kind: "hooks" })).toBe("훅은 업로드할 수 없어요. hooks 를 제거해 주세요.");
     });
 });
 
@@ -215,7 +215,7 @@ describe("묶음이 정하는 리뷰와 게시의 칸", () =>
         ]);
     });
 
-    it("test_credentials · reviewer_instructions 가 있으면 거절한다 — 리뷰 계정은 묶음에 두지 않는다", () =>
+    it("test_credentials · reviewer_instructions 가 있으면 거절한다 — 리뷰 계정은 패키지에 두지 않는다", () =>
     {
         const read = readBundle(withOpenai({ review: { test_credentials: { email: "a@b.c" }, reviewer_instructions: "로그인하세요" } }));
 
@@ -231,7 +231,7 @@ describe("묶음이 정하는 리뷰와 게시의 칸", () =>
     });
 });
 
-describe("묶음의 카테고리", () =>
+describe("패키지의 카테고리", () =>
 {
     const read = (extension: Record<string, unknown>) => readBundle(files({
         "plugin.json": plugin({ extensions: { "os-playground": { displayName: "할 일 카드", permissions: [], ...extension } } }),

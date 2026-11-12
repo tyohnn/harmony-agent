@@ -15,7 +15,7 @@ describe("호스트 다리", () =>
         expect(readAction(notification("ui/notifications/initialized"))).toEqual({ kind: "initialized" });
     });
 
-    it("tools/call 은 도구 부르기가 된다. MCP Apps 화면과 window.openai.callTool 이 같은 요청을 보낸다", () =>
+    it("tools/call 은 도구 호출가 된다. MCP Apps 화면과 window.openai.callTool 이 같은 요청을 보낸다", () =>
     {
         expect(readAction(request("openai:1", "tools/call", { name: "complete_card", arguments: { id: "c1" } }))).toEqual({ kind: "call-tool", id: "openai:1", name: "complete_card", arguments: { id: "c1" } });
         expect(readAction(request(2, "tools/call", { name: "list_cards" }))).toEqual({ kind: "call-tool", id: 2, name: "list_cards", arguments: {} });
@@ -34,8 +34,8 @@ describe("호스트 다리", () =>
 
     it("ui/update-model-context 는 글 블록과 structuredContent 를 다음 차례의 문맥 글로 옮긴다", () =>
     {
-        expect(readAction(request(6, "ui/update-model-context", { content: [{ type: "text", text: "고른 카드: 우유 사기" }], structuredContent: { selected: "c1" } })))
-            .toEqual({ kind: "model-context", id: 6, text: "고른 카드: 우유 사기\n{\"selected\":\"c1\"}" });
+        expect(readAction(request(6, "ui/update-model-context", { content: [{ type: "text", text: "선택한 카드: 우유 사기" }], structuredContent: { selected: "c1" } })))
+            .toEqual({ kind: "model-context", id: 6, text: "선택한 카드: 우유 사기\n{\"selected\":\"c1\"}" });
         expect(readAction(request(7, "ui/update-model-context", {}))).toEqual({ kind: "model-context", id: 7, text: "" });
     });
 

@@ -1,0 +1,10 @@
+{
+    "name": "ask-question",
+    "description": "새 배포와의 DM 에서 README 를 고치기 전에 에이전트가 객관식으로 묻는다(AskUserQuestion). 첫 보기로 답하면 그 답대로 README 에 한 줄을 더한다. 질문 카드 e2e 가 이 대화로 돈다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "default",
+    "setup": { "kind": "dm" },
+    "messages": [{ "text": "README 의 설치 방법 절에 설치 명령 한 줄을 더해 줘. 고치기 전에 AskUserQuestion 도구로 npm 과 yarn 가운데 무엇으로 적을지 나에게 꼭 물어 보고, 내가 고른 것으로 적어 줘" }],
+    "approvals": "allow"
+}

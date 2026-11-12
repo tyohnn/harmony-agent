@@ -20,10 +20,10 @@ import { listTeams, type TeamRow, type Visibility } from "@/lib/teamsApi";
 const NO_TEAM = "none";
 
 /**
- * 프로젝트 만들기. 사이드바 「프로젝트」 묶음의 「+」가 여는 창이다. 이름 · 함께 열 팀 · 공개 범위(기본 공개) · 목적(비워도 된다)을 받고,
+ * 프로젝트 만들기. 사이드바 「프로젝트」 패키지의 「+」가 여는 창이다. 이름 · 함께 열 팀 · 공개 범위(기본 공개) · 목적(비워도 된다)을 받고,
  * 만들면 그 프로젝트의 채널로 간다. 슬랙의 「채널 생성」(이름 80자)과 Claude 의 「새 프로젝트」(이름 → 하려는 일 → 닫기 · 만들기)를 따라 한 장에 둔다.
  *
- * ⚠ 고를 수 있는 팀은 팀 코디네이터가 있는 팀뿐이다(`ProjectList` 와 같다). 창은 열 때마다 팀을 다시 읽는다.
+ * ⚠ 선택할 수 있는 팀은 팀 코디네이터가 있는 팀뿐이다(`ProjectList` 와 같다). 창은 열 때마다 팀을 다시 읽는다.
  * ⚠ 팀 없이도 열 수 있다(2026-11-09). 「팀 없음」을 고르면 코디네이터로 맡을 에이전트를 꼭 골라야 한다.
  *    하모니(DM 에서만 일한다)와 보관한 배포는 고르지 못한다(`docs/decisions/2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
  * ⚠ 사이드바가 띄운 창은 화면을 옮겨도 남으므로 만들면 닫고 간다.
@@ -111,12 +111,12 @@ export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boo
                     {teamId === NO_TEAM
                         ? (
                             <NativeSelect aria-label="코디네이터" className="w-full" value={coordinatorId} onChange={(event) => setCoordinatorId(event.target.value)}>
-                                <NativeSelectOption value="">에이전트 고르기</NativeSelectOption>
+                                <NativeSelectOption value="">에이전트 선택</NativeSelectOption>
                                 {(agents ?? []).map((agent) => <NativeSelectOption key={agent.id} value={agent.id}>{agent.name}</NativeSelectOption>)}
                             </NativeSelect>
                         )
                         : null}
-                    {teamId === NO_TEAM && agents?.length === 0 ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">고를 수 있는 에이전트가 없어요. 에이전트를 먼저 배포해 주세요.</p> : null}
+                    {teamId === NO_TEAM && agents?.length === 0 ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">선택할 수 있는 에이전트가 없어요. 에이전트를 먼저 배포해 주세요.</p> : null}
                     <VisibilityChoice value={visibility} onChange={setVisibility} />
                     {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                     <DialogFooter>

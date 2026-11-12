@@ -22,7 +22,7 @@ describe("검색 창", () =>
         expect(nextTab("scheduled", 1)).toBe("all");
     });
 
-    it("최근 항목은 고른 유형의 것만 받은 차례대로 보이고, 새로 만들기는 「전체」에서만 보인다", () =>
+    it("최근 항목은 선택한 유형의 것만 받은 차례대로 보이고, 새로 만들기는 「전체」에서만 보인다", () =>
     {
         expect(recentItems(items, "all").map((item) => item.id)).toEqual(["s1", "p1", "s2"]);
         expect(recentItems(items, "session").map((item) => item.id)).toEqual(["s1", "s2"]);

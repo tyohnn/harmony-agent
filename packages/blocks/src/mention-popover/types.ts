@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-/** 후보 한 줄. 같은 `group` 이 이어지면 한 묶음이고, 묶음의 첫 줄 위에 그 이름이 머리로 선다. `group` 이 없으면 머리를 세우지 않는다 */
+/** 후보 한 줄. 같은 `group` 이 이어지면 한 묶음이고, 패키지의 첫 줄 위에 그 이름이 머리로 선다. `group` 이 없으면 머리를 세우지 않는다 */
 export interface MentionPopoverItem
 {
     readonly key: string;
     readonly label: string;
-    /** 묶음의 머리에 서는 이름. 없으면 머리가 서지 않는다 */
+    /** 패키지의 머리에 서는 이름. 없으면 머리가 서지 않는다 */
     readonly group?: string;
     /** 줄 오른쪽에 흐리게 서는 설명(이름이 같은 후보를 가르는 경로 등) */
     readonly detail?: string;
@@ -26,7 +26,7 @@ export interface MentionPopoverProps
     /** 목록의 번호. 줄마다 `<번호>-<차례>` 이고 입력칸의 `aria-activedescendant` 가 가리킨다 */
     readonly id: string;
     readonly items: ReadonlyArray<MentionPopoverItem>;
-    /** 키보드로 고른 줄의 차례 */
+    /** 키보드로 선택한 줄의 차례 */
     readonly highlight: number;
     /** 적는 `@` 가 선 줄의 왼쪽 위(감싼 상자 안의 좌표). 목록은 그 줄 바로 위에 선다. 주지 않으면 감싼 상자 위 왼쪽이다 */
     readonly anchor?: { readonly left: number; readonly top: number };

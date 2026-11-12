@@ -52,7 +52,7 @@ export const SessionEvent = Schema.Union([
         messageId: Schema.String,
         index: Schema.Number,
         text: Schema.String,
-        /** 하위 에이전트의 메시지면 그 에이전트를 부른 도구 호출(`Task` · `Agent`)의 번호 */
+        /** 하위 에이전트의 메시지면 그 에이전트를 호출한 도구 호출(`Task` · `Agent`)의 번호 */
         parentToolUseId: Schema.optionalKey(Schema.String),
     }),
     Schema.Struct({
@@ -60,7 +60,7 @@ export const SessionEvent = Schema.Union([
         messageId: Schema.String,
         index: Schema.Number,
         text: Schema.String,
-        /** 하위 에이전트의 메시지면 그 에이전트를 부른 도구 호출(`Task` · `Agent`)의 번호 */
+        /** 하위 에이전트의 메시지면 그 에이전트를 호출한 도구 호출(`Task` · `Agent`)의 번호 */
         parentToolUseId: Schema.optionalKey(Schema.String),
     }),
     /** 모델 호출 한 번이 읽은 문맥의 크기(입력 · 캐시에서 읽은 것 · 캐시에 쓴 것의 합) */
@@ -121,7 +121,7 @@ export const SessionEvent = Schema.Union([
             toolUseId: Schema.optionalKey(Schema.String),
             /** 이 작업을 띄운 하위 에이전트(`local_agent`)의 작업 번호(SDK 의 `parent_task_id`). 최상위 대화가 띄웠으면 없다 */
             parentTaskId: Schema.optionalKey(Schema.String),
-            /** 이 작업을 띄운 하위 에이전트를 부른 도구 호출(`Task` · `Agent`)의 번호. 커널이 부모의 `task_started` 에서 찾아 넣는다 */
+            /** 이 작업을 띄운 하위 에이전트를 호출한 도구 호출(`Task` · `Agent`)의 번호. 커널이 부모의 `task_started` 에서 찾아 넣는다 */
             parentToolUseId: Schema.optionalKey(Schema.String),
         })),
     }),
@@ -130,7 +130,7 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         name: Schema.String,
         input: ToolInput,
-        /** 하위 에이전트가 부른 도구면 그 에이전트를 부른 도구 호출의 번호 */
+        /** 하위 에이전트가 호출한 도구면 그 에이전트를 호출한 도구 호출의 번호 */
         parentToolUseId: Schema.optionalKey(Schema.String),
     }),
     Schema.Struct({
@@ -189,7 +189,7 @@ export const SessionEvent = Schema.Union([
         subtype: Schema.optionalKey(Schema.String),
     }),
     /**
-     * 차례 끝에 드라이브에 새 판으로 올린 파일. 기준 판과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
+     * 차례 끝에 드라이브에 새 판으로 업로드한 파일. 기준 판과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
      * 그 전의 녹취는 작업 폴더를 처음 복사한 본보기와 견준 것이다.
      */
     Schema.Struct({
@@ -200,7 +200,7 @@ export const SessionEvent = Schema.Union([
     /**
      * 앱의 도구가 화면 틀을 가진 채 답했다(7단계). 커널이 실물 차례에서 내고 녹취에 남으므로 재생도 같은 화면을 세운다.
      * `result` 는 MCP 의 CallToolResult 모양(`content` · `structuredContent` · `_meta`)이고, 클로드 코드가 넘기지 않은 칸은 비어 있다.
-     * `toolMeta` 는 도구 설명의 `_meta`(`ui.resourceUri` · `openai/outputTemplate` 등)이고, `flavor` 는 틀을 어느 열쇠에서 찾았는지다.
+     * `toolMeta` 는 도구 설명의 `_meta`(`ui.resourceUri` · `openai/outputTemplate` 등)이고, `flavor` 는 틀을 어느 키에서 찾았는지다.
      */
     Schema.Struct({
         kind: Schema.Literal("app.widget"),
@@ -230,7 +230,7 @@ export const SessionEvent = Schema.Union([
      * 채널 스레드의 세션이면 커널이 그 차례의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 차례(`first`)는 채널(목적 포함) · 요약 · 스레드의
      * 지금까지이고, 다음 차례(`delta`)는 지난 차례 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 차례마다
      * `day` 였고(지난 녹취), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. DM 세션은 끝난 DM 스레드를 `dm` 으로 싣는다(2026-11-08). `tokens` 는 어림이고 `cut` 은 상한
-     * 때문에 뺀 것이다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
+     * 때문에 뺀 것이다. 사용자 메시지(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
      */
     Schema.Struct({
         kind: Schema.Literal("channel.briefed"),

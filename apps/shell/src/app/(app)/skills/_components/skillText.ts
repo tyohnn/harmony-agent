@@ -150,7 +150,7 @@ export const toolUse = (files: ReadonlyArray<{ readonly path: string }>): { read
     return extra.length === 0 ? { scripts: false, label: "지시만 있어요" } : { scripts: true, label: `파일 ${extra.length}개가 있어요` };
 };
 
-/** 버전 고르기의 한 줄. 「v3 · 지금」 · 「v4 · 제안」 · 「v2」 */
+/** 버전 선택의 한 줄. 「v3 · 지금」 · 「v4 · 제안」 · 「v2」 */
 export const versionOption = (version: { readonly version: number; readonly status: "approved" | "proposed" | "rejected" }, current: number | undefined): string =>
     version.version === current ? `v${version.version} · 지금` : version.status === "proposed" ? `v${version.version} · 제안` : version.status === "rejected" ? `v${version.version} · 거절` : `v${version.version}`;
 

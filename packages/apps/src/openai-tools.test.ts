@@ -26,14 +26,14 @@ describe("도구의 인증 방식(securitySchemes)", () =>
         expect(toolAccess(undefined, { connected: false })).toBe("open");
     });
 
-    it("연결한 앱이라도 받은 범위가 도구의 범위를 담지 못하면 단계 올리기(scope)로 잇는다", () =>
+    it("연결한 앱이라도 받은 범위가 도구의 범위를 담지 못하면 단계 업로드(scope)로 잇는다", () =>
     {
         expect(toolAccess({ noauth: false, oauth2: ["cards.write"] }, { connected: true, scope: "cards.read" })).toBe("scope");
         expect(toolAccess({ noauth: false, oauth2: ["cards.write"] }, { connected: true, scope: "cards.read cards.write" })).toBe("open");
         expect(toolAccess({ noauth: false, oauth2: [] }, { connected: true })).toBe("open");
     });
 
-    it("범위를 적지 않았는데 403 을 받아 막힌 도구는 그 도구만 단계 올리기이고, 같은 연결의 다른 도구는 그대로 부른다", () =>
+    it("범위를 적지 않았는데 403 을 받아 막힌 도구는 그 도구만 단계 업로드이고, 같은 연결의 다른 도구는 그대로 부른다", () =>
     {
         const connection = { connected: true, scope: "cards.read", blockedTools: ["export_cards"] };
 

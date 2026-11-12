@@ -122,7 +122,7 @@ export const blockRange = (doc: PmNode, index: number): { readonly from: number;
 };
 
 /**
- * 고른 맨 바깥 블록들(과 그 안쪽 블록)의 들여쓰기를 `delta` 만큼 바꾼다. 바뀐 것이 없으면 `false` 다.
+ * 선택한 맨 바깥 블록들(과 그 안쪽 블록)의 들여쓰기를 `delta` 만큼 바꾼다. 바뀐 것이 없으면 `false` 다.
  *
  * ⚠ **바로 앞 블록보다 두 단계 깊게 들어가지 않는다.** 노션처럼 앞 블록이 있어야 그 안쪽이 된다. 첫 블록은 들여 쓰지 않는다.
  */
@@ -284,7 +284,7 @@ export const BlockIndent = Extension.create({
 
                 return true;
             },
-            // 들여 쓴 블록의 맨 앞에서 지우기는 노션처럼 먼저 내어 쓴다
+            // 들여 쓴 블록의 맨 앞에서 삭제는 노션처럼 먼저 내어 쓴다
             Backspace: () =>
             {
                 const { selection } = this.editor.state;

@@ -7,7 +7,7 @@ describe("메모리 탭의 말", () =>
     it("건강도의 제안은 해요체 한 줄이고 몇 개인지 센다", () =>
     {
         expect(healthLabel({ kind: "no_index" })).toBe("핵심 메모리가 아직 없어요.");
-        expect(healthLabel({ kind: "contested", paths: ["memory/a.md", "memory/b.md"] })).toBe("충돌한 내용이 2곳 있어요. 어느 쪽을 남길지 골라 주세요.");
+        expect(healthLabel({ kind: "contested", paths: ["memory/a.md", "memory/b.md"] })).toBe("충돌한 내용이 2곳 있어요. 어느 쪽을 남길지 선택해 주세요.");
         expect(healthLabel({ kind: "stale", paths: ["memory/a.md"] })).toBe("90일 넘게 읽거나 고치지 않은 파일이 1개 있어요.");
         expect(healthLabel({ kind: "no_description", paths: ["memory/a.md"] })).toBe("설명이 없는 파일이 1개 있어요. 설명이 있어야 에이전트가 언제 읽을지 알아요.");
         expect(healthLabel({ kind: "broken_link", names: ["배포", "결제"] })).toBe("핵심 메모리가 가리키는 파일 2개를 찾지 못했어요. (배포, 결제)");

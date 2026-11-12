@@ -276,6 +276,14 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
                     await call(`/api/sessions/${sessionId}/permissions`, { method: "POST", body: JSON.stringify({ requestId: event.requestId, decision: scenario.approvals ?? "allow" }) });
                 }
 
+                // ⚠ 객관식 물음에는 물음마다 첫 보기로 답한다. 재생하는 e2e 도 첫 보기를 골라야 테이프의 다음 호출과 짝지어진다
+                if (event.kind === "question.asked")
+                {
+                    const answers = Object.fromEntries(event.questions.flatMap((question) => (question.options.length === 0 ? [] : [[question.question, question.options[0].label]])));
+
+                    await call(`/api/sessions/${sessionId}/questions`, { method: "POST", body: JSON.stringify({ requestId: event.requestId, answers }) });
+                }
+
                 if (event.kind === "session.failed")
                 {
                     return { ok: false, reason: event.message, index };

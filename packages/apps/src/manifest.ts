@@ -64,7 +64,7 @@ export const AppManifest = Schema.Struct({
     oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String })),
     /**
      * 에이전트의 계정을 받는다(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 적으면 조직 소유자가 「내 연결」로 맺은
-     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 열쇠로 서명한
+     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 키로 서명한
      * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(창이 링크로 건다).
      */
     agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),
@@ -102,7 +102,7 @@ export const decodeManifest = (input: unknown): ManifestResult =>
 
     if (Option.isNone(decoded))
     {
-        return { ok: false, reason: "매니페스트의 모양이 맞지 않아요." };
+        return { ok: false, reason: "매니페스트의 형식이 맞지 않아요." };
     }
 
     const manifest = decoded.value;
@@ -136,14 +136,14 @@ export const decodeManifest = (input: unknown): ManifestResult =>
 
     if (wrongType !== undefined)
     {
-        return { ok: false, reason: `열 수 있는 파일 형식 「${wrongType}」의 모양이 맞지 않아요. 예: application/pdf, image/*` };
+        return { ok: false, reason: `열 수 있는 파일 형식 「${wrongType}」의 형식이 맞지 않아요. 예: application/pdf, image/*` };
     }
 
     const wrong = manifest.opens?.flatMap((rule) => rule.urls ?? []).find((pattern) => !validOpenPattern(pattern));
 
     if (wrong !== undefined)
     {
-        return { ok: false, reason: `열 수 있는 주소 「${wrong}」의 모양이 맞지 않아요. 예: https://www.notion.so/*` };
+        return { ok: false, reason: `열 수 있는 주소 「${wrong}」의 형식이 맞지 않아요. 예: https://www.notion.so/*` };
     }
 
     return { ok: true, manifest };

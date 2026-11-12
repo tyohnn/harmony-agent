@@ -39,10 +39,10 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 /**
  * 스킬 하나(2026-11-08). 머리(아이콘 · 이름 · 회색 「만든 사람 · vN · 고친 때」 · 오른쪽 `···`)와 밑줄 탭 셋: 개요 · 내용 · 버전.
  *
- * ⚠ 개요는 설명과 작은 판, 내용은 버전을 골라 파일을 보는 곳, 버전은 새 버전 올리기와 승인 · 제안 · 거절이 서는 곳이다.
+ * ⚠ 개요는 설명과 작은 판, 내용은 버전을 골라 파일을 보는 곳, 버전은 새 버전 업로드와 승인 · 제안 · 거절이 서는 곳이다.
  * ⚠ 보관하면 붙인 곳에서 모두 떨어지고 새 판도 받지 않는다. 이름은 다시 쓸 수 없다. 보관은 `···` 메뉴에 있다.
- * ⚠ 「고친 때」는 가장 새 버전을 올린 때다.
- * ⚠ **스킬과 스토어의 게시 상태는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`, 게시 줄은 서버가 이 스킬의 것만 걸러 준다). 보관 · 스토어에서 거두기 · 올리기 · 버전 바꾸기는
+ * ⚠ 「고친 때」는 가장 새 버전을 업로드한 때다.
+ * ⚠ **스킬과 스토어의 게시 상태는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`, 게시 줄은 서버가 이 스킬의 것만 걸러 준다). 보관 · 스토어에서 게시 취소 · 업로드 · 버전 바꾸기는
  *    Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12). 어느 탭을 보는지와 열린 창은 화면의 상태로 남는다.
  */
 function Frame({ name, subtitle, actions, children, pending = false }: { readonly name: ReactNode; readonly subtitle: ReactNode; readonly actions: ReactNode; readonly children: ReactNode; readonly pending?: boolean })
@@ -119,8 +119,8 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
                             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                                 {listing === undefined
-                                    ? <DropdownMenuItem onClick={() => setPublishing(true)}>스토어에 올리기</DropdownMenuItem>
-                                    : <DropdownMenuItem onClick={() => startTransition(async () => { await withdrawListingAction(listing.id); })}>스토어에서 거두기</DropdownMenuItem>}
+                                    ? <DropdownMenuItem onClick={() => setPublishing(true)}>스토어에 업로드</DropdownMenuItem>
+                                    : <DropdownMenuItem onClick={() => startTransition(async () => { await withdrawListingAction(listing.id); })}>스토어에서 게시 취소</DropdownMenuItem>}
                                 <DropdownMenuItem onClick={() => setArchiving(true)}>보관하기</DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -139,7 +139,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>스킬을 보관할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 버전도 올릴 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
+                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 버전도 업로드할 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

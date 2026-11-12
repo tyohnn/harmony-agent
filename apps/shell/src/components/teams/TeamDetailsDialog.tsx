@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -17,24 +17,28 @@ import { ChannelTogglePanel } from "@/components/apps/ChannelTogglePanel";
 import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
+import type { TeamDetailsTab, TeamDialogValues } from "@/app/(app)/_lib/loadChannelDialogs";
 import { ErrorText } from "@/components/screen/ErrorText";
+import { PendingCardList, PendingLines } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
 import type { TeamDetail } from "@/lib/teamsApi";
-import { teamTemplateOf, type TeamTemplateView } from "@/lib/templatesApi";
+import type { TeamTemplateView } from "@/lib/templatesApi";
 
 /**
  * 팀 정보 창. Slack 의 채널 정보 창처럼 팀 채널 머리의 이름(⌄)을 누르면 열린다. 옛 팀 설정 화면을 이 창으로 옮겼다.
  *
- * - 정보: 목적(설명) · 공개 범위 · 만든 날 · 팀 코디네이터 · 함께하는 프로젝트 · 붙은 앱과 스킬 · 템플릿 출처. 있는 것만 선다.
- * - 멤버: 팀원 목록, 팀원 더하기와 빼기, 팀 코디네이터 정하기(`MembersTab`).
- * - 설정: 이 팀으로 템플릿 만들기 · 프로젝트 만들기, 앱 · 스킬 붙이기, 연결.
+ * - 정보: 목적(설명) · 공개 범위 · 만든 날 · 팀 코디네이터 · 함께하는 프로젝트 · 템플릿 출처. 있는 것만 선다.
+ * - 멤버: 팀원 목록, 팀원 더하기와 제거, 팀 코디네이터 정하기(`MembersTab`).
+ * - 설정: 이 팀으로 템플릿 만들기 · 프로젝트 만들기, 이 채널의 커넥터 · 스킬 켜기(`ChannelTogglePanel`), 연결.
  *
+ * ⚠ 창과 처음 고를 탭은 주소(`?details=`)에 있고, 목적 · 켜기 · 템플릿 출처 · 배포 · 연결은 서버가 창을 열 때 함께 읽어 넘긴다(`values`).
+ *    주소가 바뀌어 서버가 읽는 동안은 `values` 가 없어 기다리는 얼굴로 선다. 창 안의 탭은 다시 읽지 않아 주소에 두지 않는다.
  * ⚠ 팀의 이름 · 공개 범위 · 보관을 바꾸는 창구는 아직 없다. 공개 범위는 읽기만 하고 이름 고치기와 보관은 서지 않는다.
  * ⚠ 만든 사람은 팀에 남지 않아 서지 않는다(`TeamDetail` 에 없다).
  * ⚠ 팀의 파일은 팀 채널의 「파일 및 링크」 탭에 있어 이 창에 두지 않는다.
  * ⚠ 「프로젝트 만들기」와 「템플릿으로 프로젝트 만들기」는 이 창을 닫고 연다. 후자의 창은 이 창이 닫혀도 남도록 이 창 밖에 둔다.
  */
-export type TeamDetailsTab = "info" | "members" | "settings";
+export type { TeamDetailsTab };
 
 const day = (iso: string): string => new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(new Date(iso));
 
@@ -48,8 +52,10 @@ function Row({ label, children }: { readonly label: string; readonly children: R
     );
 }
 
-export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "info", onOpenProject }: {
+export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialTab = "info", onOpenProject }: {
     readonly detail: TeamDetail;
+    /** 서버가 읽은 창의 값. 창을 막 열어 서버가 읽는 동안은 없다 */
+    readonly values: TeamDialogValues | undefined;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly initialTab?: TeamDetailsTab;
@@ -60,38 +66,31 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
     const router = useRouter();
     const id = detail.team.id;
     const [tab, setTab] = useState<TeamDetailsTab>(initialTab);
-    const [link, setLink] = useState<TeamTemplateView | undefined>(undefined);
     const [fromTemplate, setFromTemplate] = useState(false);
-    const [exporting, startExporting] = useTransition();
+    // ⚠ 「템플릿으로 프로젝트 만들기」는 이 창을 닫고 연다. 닫으면 주소의 `?details=` 가 빠져 서버가 템플릿을 더 읽지 않으므로, 누를 때의 템플릿을 든다
+    const [heldTemplate, setHeldTemplate] = useState<NonNullable<TeamTemplateView> | null>(null);
+    const [exporting, startExport] = useTransition();
     const [failed, setFailed] = useState(false);
 
-    useEffect(() =>
-    {
-        if (open)
-        {
-            setTab(initialTab);
-        }
-    }, [open, initialTab]);
+    // ⚠ 창을 열 때마다 부른 쪽이 선택한 탭으로 연다(머리의 사람 수는 멤버, ⋮ 의 「팀 설정」은 설정). 효과 대신 그리는 동안 (열림, 선택한 탭)이 바뀐 것을 보고 맞춘다
+    const opening = open ? initialTab : undefined;
+    const [seen, setSeen] = useState(opening);
 
-    const load = useCallback((): void =>
+    if (opening !== seen)
     {
-        void teamTemplateOf(id).then(setLink);
-    }, [id]);
+        setSeen(opening);
 
-    useEffect(() =>
-    {
-        if (open)
+        if (opening !== undefined)
         {
-            load();
+            setTab(opening);
         }
-    }, [open, load]);
+    }
 
     const exportTeam = (): void =>
     {
-        startExporting(async () =>
+        setFailed(false);
+        startExport(async () =>
         {
-            setFailed(false);
-
             const sent = await templateFromTeamAction(id);
 
             if (sent.ok)
@@ -108,7 +107,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
 
     const closed = detail.team.visibility === "private";
     const Mark = closed ? Lock : Hash;
-    const template = link === undefined || link === null ? null : link;
+    const template = values?.template ?? null;
 
     return (
         <>
@@ -128,7 +127,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                         </TabsList>
                         <TabsContent value="info" className="min-h-0 overflow-y-auto">
                             <div className="flex flex-col gap-5 pb-2">
-                                <PurposeField kind="team" id={id} />
+                                {values === undefined ? <PendingLines /> : <PurposeField key={values.purpose?.purpose ?? ""} kind="team" id={id} purpose={values.purpose} />}
                                 <dl className="flex flex-col gap-4">
                                     <Row label="공개 범위"><span className="font-medium">{closed ? "비공개 채널" : "공개 채널"}</span> <span className="text-muted-foreground">{visibilityHint(detail.team.visibility)}</span></Row>
                                     <Row label="만든 날">{day(detail.team.createdAt)}</Row>
@@ -166,28 +165,30 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                                 </dl>
                             </div>
                         </TabsContent>
-                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} /></TabsContent>
+                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} deployments={values?.deployments ?? []} /></TabsContent>
                         <TabsContent value="settings" className="min-h-0 overflow-y-auto">
                             <div className="flex flex-col gap-6 pb-2">
                                 <div className="flex flex-col gap-2">
                                     <div className="flex flex-wrap gap-2">
                                         <Button variant="outline" size="sm" disabled={exporting} onClick={exportTeam}>이 팀으로 템플릿 만들기</Button>
                                         <Button variant="outline" size="sm" onClick={() => { onOpenChange(false); onOpenProject(); }}>프로젝트 만들기</Button>
-                                        {template === null ? null : <Button variant="outline" size="sm" onClick={() => { onOpenChange(false); setFromTemplate(true); }}>템플릿으로 프로젝트 만들기</Button>}
+                                        {template === null ? null : <Button variant="outline" size="sm" onClick={() => { setHeldTemplate(template); onOpenChange(false); setFromTemplate(true); }}>템플릿으로 프로젝트 만들기</Button>}
                                     </div>
                                     {failed ? <ErrorText size="sm">템플릿을 만들지 못했어요. 다시 해 주세요.</ErrorText> : null}
                                 </div>
-                                <ChannelTogglePanel kind="team" id={id} />
+                                {values === undefined ? <PendingLines lines={3} /> : <ChannelTogglePanel kind="team" id={id} view={values.toggles} />}
                                 <section aria-label="연결" className="flex flex-col gap-2">
                                     <h3 className="text-[length:var(--ui-text-sm)] font-medium">연결</h3>
-                                    <ConnectionList target={`team:${id}`} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
+                                    {values === undefined
+                                        ? <PendingCardList label="앱 연결" tile detail={false} />
+                                        : <ConnectionList target={`team:${id}`} initial={values.connections} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />}
                                 </section>
                             </div>
                         </TabsContent>
                     </Tabs>
                 </DialogContent>
             </Dialog>
-            {template === null ? null : <OpenFromTemplateDialog teamId={id} template={template} open={fromTemplate} onOpenChange={setFromTemplate} />}
+            {heldTemplate === null ? null : <OpenFromTemplateDialog teamId={id} template={heldTemplate} open={fromTemplate} onOpenChange={setFromTemplate} />}
         </>
     );
 }

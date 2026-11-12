@@ -102,7 +102,7 @@ test.describe("에이전트", () =>
         await raw.fill(valid.replace(/"name": "[^"]*"/, '"name": "원본에서 고침"'));
         await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toHaveCount(0);
         await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
-        await page.getByRole("button", { name: "되돌리기" }).click();
+        await page.getByRole("button", { name: "되실행하기" }).click();
 
         await page.getByRole("button", { name: "렌더링됨" }).click();
         await page.getByRole("combobox", { name: "버전" }).selectOption("1");
@@ -144,7 +144,8 @@ test.describe("에이전트", () =>
         await deployments.filter({ hasText: `하나 ${stamp}` }).getByRole("link", { name: `하나 ${stamp}` }).click();
         await page.getByRole("button", { name: "지금 실행" }).click();
         await expect(page.getByText("실행을 시작했어요")).toBeVisible();
-        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
+        // 「지금 실행」은 실행 기록 탭(주소의 `?tab=runs`)으로 옮기고, 서버가 그 탭의 실행 기록을 읽어 그린다
+        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}\?tab=runs$/);
         await page.getByRole("table", { name: "실행 기록" }).locator("tbody tr").first().getByRole("link", { name: /^sesn_/ }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);

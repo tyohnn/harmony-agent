@@ -211,7 +211,7 @@ export function ToolCallList({ calls, detail = "hidden", labels, className }: To
 }
 
 /**
- * 잇달아 부른 도구를 한 덩이로 접는다.
+ * 잇달아 호출한 도구를 한 덩이로 접는다.
  *
  * ⚠ **겹의 수가 호출의 수를 따른다**(`rules.ts` 의 `needsGroup`). 하나만 불렀으면 묶음을 세우지
  *    않고 그 줄 하나가 곧 호출이다. 둘부터 「도구 n번」 한 줄이 서고, 펴면 상자 안에 줄이 선다.

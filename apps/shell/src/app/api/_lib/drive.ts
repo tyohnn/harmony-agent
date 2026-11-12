@@ -22,9 +22,9 @@ export const versionOf = (request: Request): number | undefined =>
     return Number.isInteger(value) && value >= 1 ? value : undefined;
 };
 
-export const NO_SPACE = (): Response => Response.json({ error: "공간을 골라 주세요." }, { status: 400 });
+export const NO_SPACE = (): Response => Response.json({ error: "공간을 선택해 주세요." }, { status: 400 });
 
-export const NO_PATH = (): Response => Response.json({ error: "파일을 골라 주세요." }, { status: 400 });
+export const NO_PATH = (): Response => Response.json({ error: "파일을 선택해 주세요." }, { status: 400 });
 
 /** 읽지 못하는 공간은 없는 것으로 답한다. 공간이 있는지조차 알리지 않는다 */
 export const UNREADABLE = (): Response => Response.json({ error: "이 공간을 찾지 못했어요." }, { status: 404 });

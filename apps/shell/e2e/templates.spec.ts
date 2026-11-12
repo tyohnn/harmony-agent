@@ -68,7 +68,7 @@ test.describe("팀 템플릿", () =>
 
         await expect(page.getByRole("heading", { level: 1, name: team })).toBeVisible();
         await expect(page.getByRole("navigation", { name: "이동 경로" })).toContainText(`사용자 지정/템플릿/${team}`);
-        await expect(page.getByRole("tab")).toHaveText(["구성", "팀원", "일정", "공간 틀", "버전 기록"]);
+        await expect(page.getByRole("tab")).toHaveText(["구성", "팀원", "일정", "공간 템플릿", "버전 기록"]);
         await expect(page.getByRole("combobox", { name: "버전" })).toHaveValue("1");
         await expect(page.getByRole("navigation", { name: "이동 경로" }).getByRole("link", { name: "사용자 지정" })).toBeVisible();
 
@@ -95,7 +95,7 @@ test.describe("팀 템플릿", () =>
         const approvals = page.getByRole("region", { name: "승인 자리" });
 
         await approvals.getByRole("button", { name: "자리 추가" }).click();
-        await approvals.getByRole("textbox", { name: "열쇠" }).fill("marketer");
+        await approvals.getByRole("textbox", { name: "키" }).fill("marketer");
         await approvals.getByRole("textbox", { name: "자리 이름" }).fill("승인 마케터");
 
         // 팀원: 팀장의 설명에 채울 칸을 넣는다. 일정: 작성자의 일정과 다음 실행이 선다
@@ -109,8 +109,8 @@ test.describe("팀 템플릿", () =>
         await expect(page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" })).toHaveValue("0 9 * * 1");
         await expect(page.getByRole("region", { name: "팀 일정" })).toContainText("다음 실행:");
 
-        // 공간 틀: 프로젝트 템플릿에 목적과 폴더 하나
-        await page.getByRole("tab", { name: "공간 틀" }).click();
+        // 공간 템플릿: 프로젝트 템플릿에 목적과 폴더 하나
+        await page.getByRole("tab", { name: "공간 템플릿" }).click();
         await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: /^목적/ }).fill("{{company}}의 이번 달 글을 내요.");
         await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: "폴더" }).fill("원고");
         await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: "폴더" }).press("Enter");
@@ -182,9 +182,9 @@ test.describe("팀 템플릿", () =>
         const approvers = page.getByRole("region", { name: "승인자" });
 
         await expect(approvers.getByRole("combobox", { name: "승인 마케터" })).toBeVisible();
-        await expect(approvers.getByText("이 자리를 맡을 사람을 골라 주세요.")).toHaveCount(0);
+        await expect(approvers.getByText("이 자리를 맡을 사람을 선택해 주세요.")).toHaveCount(0);
         await page.getByRole("button", { name: "다음" }).click();
-        await expect(approvers.getByText("이 자리를 맡을 사람을 골라 주세요.")).toBeVisible();
+        await expect(approvers.getByText("이 자리를 맡을 사람을 선택해 주세요.")).toBeVisible();
         await approvers.getByRole("combobox", { name: "승인 마케터" }).selectOption({ label: ME.name });
         await page.getByRole("button", { name: "다음" }).click();
 

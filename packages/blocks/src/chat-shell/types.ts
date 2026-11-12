@@ -59,7 +59,7 @@ export interface ChatPaneProps
      * 어떤가」에 답한다.
      *
      * ⚠ **속성을 늘어놓는 자리가 아니다**(2026-09-22 사용자 확정). 에이전트와 모델과 스킬은 실행을
-     *    걸 때 고른 것이라 대화를 읽는 동안 다시 볼 일이 없고, 되짚을 자리는 실행 목록이다.
+     *    걸 때 선택한 것이라 대화를 읽는 동안 다시 볼 일이 없고, 되짚을 자리는 실행 목록이다.
      */
     readonly note?: string;
     readonly actions?: React.ReactNode;

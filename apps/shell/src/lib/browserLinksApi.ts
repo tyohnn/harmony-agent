@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { LINK_FRESH_MS } from "@os-playground/agents";
 
 /**
- * 「브라우저 연결」 화면이 읽는 창구의 답과 화면에 서는 상태(2026-11-09). 열쇠의 원문은 만든 답에만 온다.
+ * 「브라우저 연결」 화면이 읽는 창구의 답과 화면에 서는 상태(2026-11-09). 키의 원문은 만든 답에만 온다.
  * 읽기는 서버가(`browser-link/_lib/loadBrowserLinks.ts`), 만들기와 끊기는 Server Action 이(`(app)/_lib/browserLinkActions.ts`) 한다.
  */
 export const BrowserLinkSummary = Schema.Struct({
@@ -22,7 +22,7 @@ export const BrowserLinkCreated = Schema.Struct({ link: BrowserLinkSummary, toke
 
 export type LinkState = "live" | "idle" | "never" | "revoked";
 
-/** 열쇠 하나의 상태. 확장이 90초 안에 물었으면 이어져 있다(판정의 `browserTarget` 과 같은 경계) */
+/** 키 하나의 상태. 확장이 90초 안에 물었으면 이어져 있다(판정의 `browserTarget` 과 같은 경계) */
 export const linkState = (link: Pick<BrowserLinkSummary, "lastSeenAt" | "revokedAt">, now: number): LinkState =>
 {
     if (link.revokedAt !== undefined)

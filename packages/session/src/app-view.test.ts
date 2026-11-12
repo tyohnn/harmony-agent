@@ -56,7 +56,7 @@ describe("앱 도구 호출의 화면 상태", () =>
         expect(done?.widget?.pending).toBeUndefined();
     });
 
-    it("기다리던 화면의 도구가 실패하거나 거부되면 화면은 취소되고, 차례를 멈추면 멈춘 까닭으로 취소된다", () =>
+    it("기다리던 화면의 도구가 실패하거나 거부되면 화면은 취소되고, 차례를 멈추면 멈춘 이유으로 취소된다", () =>
     {
         expect(callOf([started, said, call, called, { kind: "tool.returned", toolUseId: "t1", output: "오류", isError: true }])?.widget).toMatchObject({ cancelled: "tool call failed" });
         expect(callOf([started, said, call, called, { kind: "turn.interrupted" }])?.widget).toMatchObject({ cancelled: "turn interrupted" });

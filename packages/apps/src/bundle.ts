@@ -14,7 +14,7 @@ import { PERMISSIONS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPerm
  * ⚠ **ZIP 을 푸는 일은 커널이 한다.** 여기는 풀어 둔 글 파일들(경로 → 글)을 받아 읽고 검사한다. 그림은 이름만 받는다.
  * ⚠ **훅은 받지 않는다.** `hooks/` 가 있거나 `extensions["com.openai"].hooks` 가 있으면 거절한다. 훅은 커널 안에만 둔다(7단계의 결정).
  * ⚠ **MCP 서버는 하나다(ChatGPT 와 같다).** 원격 `streamable-http`(또는 `http`) 주소여야 하고, 커넥터 등록부의 커넥터를 그 주소로 찾는다.
- * ⚠ API 키 인증(`auth.type: "api_key"`)은 개발자의 묶음에서 받지 않는다(ChatGPT 의 제출 포털과 같다). 비밀은 묶음에 두지 않는다.
+ * ⚠ API 키 인증(`auth.type: "api_key"`)은 개발자의 패키지에서 받지 않는다(ChatGPT 의 제출 포털과 같다). 비밀은 패키지에 두지 않는다.
  * ⚠ 검사는 걸린 것을 모두 돌려준다(`BundleIssue`). 개발자가 한 번에 고치게 한다.
  */
 export const OUR_EXTENSION = "os-playground";
@@ -38,7 +38,7 @@ export interface BundleRead
     readonly longDescription?: string;
     readonly developerName?: string;
     readonly category?: string;
-    /** 표(`STORE_CATEGORIES`) 안의 카테고리, 네 개까지. 이 칸이 생기기 전에 올린 판에는 없고 `readCategories` 가 `category` 글에서 읽는다 */
+    /** 표(`STORE_CATEGORIES`) 안의 카테고리, 네 개까지. 이 칸이 생기기 전에 업로드한 판에는 없고 `readCategories` 가 `category` 글에서 읽는다 */
     readonly categories?: ReadonlyArray<string>;
     readonly websiteUrl?: string;
     readonly privacyPolicyUrl?: string;
@@ -52,9 +52,9 @@ export interface BundleRead
     readonly skills: ReadonlyArray<BundleSkill>;
     /** 묶음 안의 로고 경로(있으면) */
     readonly logo?: string;
-    /** 심사자가 해 볼 케이스(`com.openai.review.test_cases`). 이 칸이 생기기 전에 올린 판에는 없다 */
+    /** 심사자가 해 볼 케이스(`com.openai.review.test_cases`). 이 칸이 생기기 전에 업로드한 판에는 없다 */
     readonly review?: BundleReview;
-    /** 받을 나라 · 번역 · 릴리스 노트 · 데모 영상(`com.openai.publication` · `review.demo_recording_url`). 이 칸이 생기기 전에 올린 판에는 없다 */
+    /** 받을 나라 · 번역 · 릴리스 노트 · 데모 영상(`com.openai.publication` · `review.demo_recording_url`). 이 칸이 생기기 전에 업로드한 판에는 없다 */
     readonly publication?: BundlePublication;
 }
 
@@ -316,7 +316,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
 
     if (events.some((event) => !EVENT_SET.has(event)))
     {
-        issues.push({ kind: "invalid-field", path: "plugin.json", field: `extensions.${OUR_EXTENSION}.webhook.events`, reason: "모르는 사건이 있어요." });
+        issues.push({ kind: "invalid-field", path: "plugin.json", field: `extensions.${OUR_EXTENSION}.webhook.events`, reason: "모르는 이벤트가 있어요." });
     }
 
     const supportEmail = text(ours.supportEmail);
@@ -382,7 +382,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
 };
 
 /**
- * 묶음으로 지은 매니페스트. 웹훅은 사건을 고른 묶음이고 커넥터에 웹훅 주소가 있을 때만 싣는다(웹훅 주소는 서버의 일이다).
+ * 묶음으로 지은 매니페스트. 웹훅은 사건을 선택한 묶음이고 커넥터에 웹훅 주소가 있을 때만 싣는다(웹훅 주소는 서버의 일이다).
  */
 export const bundleManifest = (bundle: BundleRead, webhookUrl?: string): AppManifest => ({
     id: bundle.appId,
@@ -394,7 +394,7 @@ export const bundleManifest = (bundle: BundleRead, webhookUrl?: string): AppMani
     ...(bundle.server.clientId === undefined ? {} : { oauth: { clientId: bundle.server.clientId } }),
 });
 
-/** 검사가 든 것을 사람의 말로. 화면 · 창구가 함께 쓴다 */
+/** 검사가 든 것을 사용자 메시지로. 화면 · 창구가 함께 쓴다 */
 export const bundleIssueText = (issue: BundleIssue): string =>
 {
     switch (issue.kind)
@@ -406,7 +406,7 @@ export const bundleIssueText = (issue: BundleIssue): string =>
         case "invalid-field":
             return `${issue.path} 의 ${issue.field}: ${issue.reason}`;
         case "hooks":
-            return "훅은 올릴 수 없어요. hooks 를 빼 주세요.";
+            return "훅은 업로드할 수 없어요. hooks 를 제거해 주세요.";
         case "server-count":
             return `mcp.json 에는 서버가 하나여야 해요(지금 ${issue.count}개).`;
         case "server-transport":
@@ -418,7 +418,7 @@ export const bundleIssueText = (issue: BundleIssue): string =>
         case "skill":
             return `${issue.path}: ${issue.reason}`;
         case "too-large":
-            return "묶음의 글 파일이 너무 커요(2MB 까지).";
+            return "패키지의 글 파일이 너무 커요(2MB 까지).";
     }
 };
 
@@ -427,16 +427,16 @@ export interface AppVersion
 {
     readonly id: string;
     readonly bundleId: string;
-    /** ZIP 바이트의 sha256(16진수). 같은 ZIP 을 다시 올리면 같은 판이다 */
+    /** ZIP 바이트의 sha256(16진수). 같은 ZIP 을 다시 업로드하면 같은 판이다 */
     readonly hash: string;
     readonly read: BundleRead;
     /** 스킬의 본문. 경로 → 글이다 */
     readonly skillFiles: Readonly<Record<string, string>>;
-    /** 스토어 상세의 내용 탭에 보이는 묶음의 공개 글 파일(`publicContentFiles`). 이 칸이 생기기 전에 올린 판에는 없고 그때는 `skillFiles` 가 내용이다 */
+    /** 스토어 상세의 내용 탭에 보이는 패키지의 공개 글 파일(`publicContentFiles`). 이 칸이 생기기 전에 업로드한 판에는 없고 그때는 `skillFiles` 가 내용이다 */
     readonly contentFiles?: Readonly<Record<string, string>>;
-    /** 묶음의 주소로 찾은 커넥터. 없으면 제출할 때 등록을 권한다 */
+    /** 패키지의 주소로 찾은 커넥터. 없으면 제출할 때 등록을 권한다 */
     readonly connectorId?: string;
-    /** 묶음의 로고(`read.logo` 가 가리키는 그림). 없으면 이은 커넥터의 로고나 이름의 첫 글자다 */
+    /** 패키지의 로고(`read.logo` 가 가리키는 그림). 없으면 이은 커넥터의 로고나 이름의 첫 글자다 */
     readonly logo?: BundleLogo;
     readonly createdAt: string;
 }

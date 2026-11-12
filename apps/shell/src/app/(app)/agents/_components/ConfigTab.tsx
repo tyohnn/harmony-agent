@@ -27,7 +27,7 @@ import { ToolsSection } from "./ToolsSection";
  * 상세 › 구성. Console 을 따른다: 「버전: N 최신 ▾」과 「렌더링됨 | 원본」, 그리고 왼쪽에 제목과 설명 · 오른쪽에 칸이 서는 단락들
  * (일반 · 도구 · Skills · 멀티에이전트). Console 에 없는 「Agent SDK」 단락(권한 방식 · 훅)을 맨 아래에 더한다.
  *
- * ⚠ 지난 버전을 고르면 읽기만 한다. 「이 버전으로 되돌리기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
+ * ⚠ 지난 버전을 고르면 읽기만 한다. 「이 버전으로 되실행하기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
  * ⚠ 보관한 에이전트는 지난 버전처럼 칸이 모두 꺼지고 저장 줄이 서지 않는다.
  * ⚠ 바꾼 것이 있는 채로 다른 화면으로 가면 확인 창이 묻는다(`useUnsavedGuard`). 저장 결과는 상세 화면이 토스트로 알린다.
@@ -71,7 +71,7 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
                         지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived} onClick={() => save(shown)}>이 버전으로 되실행하기</Button>
                     </div>
                 )
                 : null}
@@ -96,7 +96,7 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                                 <div key={item.skill_id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
                                     <Badge variant="outline">{item.type}</Badge>
                                     <span className="flex-1 font-mono">{item.skill_id}</span>
-                                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`${item.skill_id} 빼기`} onClick={() => change(withoutSkill(draft, item.skill_id))}><X aria-hidden /></Button>
+                                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`${item.skill_id} 제거`} onClick={() => change(withoutSkill(draft, item.skill_id))}><X aria-hidden /></Button>
                                 </div>
                             ))}
                             <SkillPicker chosen={shown.skills.map((item) => item.skill_id)} onAdd={(picked) => change(withSkill(draft, picked))} />
@@ -121,7 +121,7 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                                         change(isMode(event.target.value) ? { ...rest, permission_mode: event.target.value } : rest);
                                     }}
                                 >
-                                    <NativeSelectOption value="">입력칸에서 고른 것</NativeSelectOption>
+                                    <NativeSelectOption value="">입력칸에서 선택한 것</NativeSelectOption>
                                     {MODES.map((mode) => <NativeSelectOption key={mode.key} value={mode.key}>{mode.label}</NativeSelectOption>)}
                                 </NativeSelect>
                             </ConfigField>
@@ -129,11 +129,11 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                                 <span className="font-medium">훅</span>
                                 {shown.hooks.map((hook, index) => (
                                     <div key={index} className="flex items-center gap-2">
-                                        <NativeSelect aria-label="훅 사건" value={hook.event} onChange={(event) => change({ ...draft, hooks: draft.hooks.map((other, at) => (at === index ? { ...other, event: event.target.value } : other)) })}>
+                                        <NativeSelect aria-label="훅 이벤트" value={hook.event} onChange={(event) => change({ ...draft, hooks: draft.hooks.map((other, at) => (at === index ? { ...other, event: event.target.value } : other)) })}>
                                             {HOOK_EVENTS.map((name) => <NativeSelectOption key={name} value={name}>{name}</NativeSelectOption>)}
                                         </NativeSelect>
                                         <Input aria-label="훅 명령" className="flex-1 font-mono" value={hook.command} onChange={(event) => change({ ...draft, hooks: draft.hooks.map((other, at) => (at === index ? { ...other, command: event.target.value } : other)) })} />
-                                        <Button type="button" variant="ghost" size="icon-sm" aria-label="훅 빼기" onClick={() => change({ ...draft, hooks: draft.hooks.filter((_, at) => at !== index) })}><X aria-hidden /></Button>
+                                        <Button type="button" variant="ghost" size="icon-sm" aria-label="훅 제거" onClick={() => change({ ...draft, hooks: draft.hooks.filter((_, at) => at !== index) })}><X aria-hidden /></Button>
                                     </div>
                                 ))}
                                 <Button type="button" variant="ghost" className="w-fit" onClick={() => change({ ...draft, hooks: [...draft.hooks, { event: "PostToolUse", command: "" }] })}><Plus data-icon="inline-start" aria-hidden />훅 추가</Button>
@@ -146,7 +146,7 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                 ? (
                     <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
                         <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">저장하지 않은 변경 사항이 있어요.</span>
-                        <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => setDraft(detail.agent.config)}>되돌리기</Button>
+                        <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => setDraft(detail.agent.config)}>되실행하기</Button>
                         <Button type="button" disabled={saving || draft.name.trim() === ""} onClick={() => save({ ...draft, hooks: draft.hooks.filter((hook) => hook.command.trim() !== "") })}>새 버전으로 저장</Button>
                     </div>
                 )

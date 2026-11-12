@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -8,7 +8,7 @@ import { EmptyState } from "@os-playground/blocks/empty-state";
 import { FilterPill, ListToolbar, PeriodPill } from "@/components/list/ListToolbar";
 import { displayId, inPeriod, matchesQuery, type Period } from "@/components/list/filters";
 import { ResourceTable, type Column } from "@/components/list/ResourceTable";
-import { agentSessions, type AgentSession } from "@/lib/agentsApi";
+import type { AgentSession } from "@/lib/agentsApi";
 import { STATUS_GROUPS, statusGroup, type StatusGroup } from "@/lib/agentStats";
 import { statusWord } from "@/lib/format";
 import { paths } from "@/lib/paths";
@@ -21,21 +21,16 @@ import { since } from "./labels";
  *
  * ⚠ 버전과 배포의 선택지는 이 에이전트의 세션에 실제로 나온 것만이다. 상태는 실행 중 · 대기 · 끝남으로 묶는다(`statusGroup`).
  * ⚠ 줄을 누르면 그 세션의 화면으로 간다. 세션이 하나도 없으면 조건 줄 없이 안내만 선다.
+ * ⚠ 세션 목록은 서버가 읽어 넘긴다(`_lib/loadTabs.ts`). 거르기만 화면이 한다.
  */
-export function AgentSessionsTab({ agentId }: { readonly agentId: string })
+export function AgentSessionsTab({ sessions }: { readonly sessions: ReadonlyArray<AgentSession> | null })
 {
-    const [sessions, setSessions] = useState<ReadonlyArray<AgentSession> | null>(null);
     const [search, setSearch] = useState("");
     const [period, setPeriod] = useState<Period>("all");
     const [version, setVersion] = useState("all");
     const [deployment, setDeployment] = useState("all");
     const [status, setStatus] = useState<StatusGroup | "all">("all");
     const now = useNowOnce();
-
-    useEffect(() =>
-    {
-        void agentSessions(agentId).then(setSessions);
-    }, [agentId]);
 
     const versionChoices = useMemo(
         () => [{ value: "all", label: "전체" }, ...[...new Set((sessions ?? []).flatMap((session) => (session.agentVersion === undefined ? [] : [session.agentVersion])))].sort((left, right) => right - left).map((item) => ({ value: String(item), label: `v${item}` }))],

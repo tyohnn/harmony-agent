@@ -45,7 +45,7 @@ describe("파일 나무", () =>
         expect(dir?.children[0]?.children[0]?.path).toBe("a/b/c.md");
     });
 
-    it("같은 이름의 파일과 폴더가 함께 서고, 줄의 열쇠는 둘을 구분한다", () =>
+    it("같은 이름의 파일과 폴더가 함께 서고, 줄의 키는 둘을 구분한다", () =>
     {
         const nodes = buildTree(["notes", "notes/a.md"]);
 

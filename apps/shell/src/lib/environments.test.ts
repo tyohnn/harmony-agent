@@ -4,7 +4,7 @@ import { blankEnvironmentDraft, defaultEnvironmentDraft } from "@os-playground/a
 
 import { bootedLabel, computerLabel, draftOf, formOf, issuesAt, itemIssues, networkLabel, packagesLabel, parseList, partsLabel, sessionEnvironmentOf, vaultLabel } from "./environments";
 
-describe("세션 곁칸의 환경 줄", () =>
+describe("세션 사이드 패널의 환경 줄", () =>
 {
     it("세션 요약의 환경을 읽고, 배포의 세션이면 컴퓨터를 띄운 때와 지문 · 지금도 그 설정인지를 함께 읽으며, 모양이 틀리면 버린다", () =>
     {
@@ -41,7 +41,7 @@ describe("환경 화면의 글", () =>
     {
         expect(computerLabel(defaultEnvironmentDraft().computer)).toBe("vCPU 2 · 메모리 4GB · 자격 증명 모든 앱");
         expect(vaultLabel({ type: "listed", app_ids: [] })).toBe("쓰지 않음");
-        expect(vaultLabel({ type: "listed", app_ids: ["sample-todo"] })).toBe("고른 앱 1개");
+        expect(vaultLabel({ type: "listed", app_ids: ["sample-todo"] })).toBe("선택한 앱 1개");
     });
 
     it("줄이나 쉼표로 적은 목록을 읽고, 고칠 곳은 그 자리의 문구만 한 번씩 준다", () =>
@@ -94,7 +94,7 @@ describe("환경 화면의 글", () =>
         ]);
     });
 
-    it("직접 호스팅은 네트워크와 패키지를 비우고 호스팅을 초안에 싣는다. 메타데이터는 줄에서 열쇠를 다듬어 옮기고, 없으면 칸을 뺀다", () =>
+    it("직접 호스팅은 네트워크와 패키지를 비우고 호스팅을 초안에 싣는다. 메타데이터는 줄에서 키를 다듬어 옮기고, 없으면 칸을 뺀다", () =>
     {
         const base = formOf(blankEnvironmentDraft());
         const form = { ...base, name: "내 서버", hosting: "self_hosted" as const, hosts: "api.example.com", packages: { ...base.packages, pip: "pandas" }, metadata: [{ key: " team ", value: "ops" }, { key: "owner", value: "me" }] };

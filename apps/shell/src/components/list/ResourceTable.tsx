@@ -20,8 +20,8 @@ import { headerState, prune, toggleAll, toggleId } from "./selection";
 /**
  * 목록 표의 공통 틀. 에이전트 · 배포 · 세션 · 환경 목록이 모두 이 틀 위에 선다(Console 의 목록 무늬).
  *
- * - 번호 칸(고정폭 · 가운데 줄임 · 누르면 복사), 줄 끝의 늘 보이는 `···` 메뉴, 줄에 마우스를 올리면 나오는 「빠른 보기」.
- * - 줄 고르기: 머리 칸과 줄 칸, 고르면 아래 가운데에 일괄 작업 띠가 뜬다. 띠에는 `bulk` 를 켠 작업만 선다.
+ * - 번호 칸(고정폭 · 가운데 줄임 · 누르면 복사), 줄 끝의 늘 보이는 `···` 메뉴, 줄에 마우스를 업로드하면 나오는 「빠른 보기」.
+ * - 줄 선택: 머리 칸과 줄 칸, 고르면 아래 가운데에 일괄 작업 띠가 뜬다. 띠에는 `bulk` 를 켠 작업만 선다.
  * - 값이 오기 전(`rows === null`)에는 같은 표 틀에 막대 줄이 선다.
  *
  * ⚠ 작업(`RowAction`) 하나가 줄 메뉴와 일괄 띠를 함께 먹인다. `show` 는 줄마다 그 작업이 맞는지 가르고, 띠에서는 맞는 줄만 넘긴다.
@@ -69,7 +69,7 @@ export interface ResourceTableProps<T>
     /** `null` 이면 값을 기다리는 중이다 */
     readonly rows: ReadonlyArray<T> | null;
     readonly getId: (row: T) => string;
-    /** 줄을 가리키는 짧은 이름. 줄 메뉴 · 고르기 칸의 이름이 된다 */
+    /** 줄을 가리키는 짧은 이름. 줄 메뉴 · 선택 칸의 이름이 된다 */
     readonly rowName: (row: T) => string;
     /** 보이는 번호. 주면 번호 칸이 첫 열에 선다 */
     readonly displayId?: (row: T) => string;
@@ -97,7 +97,7 @@ export function ResourceTable<T>({ label, rows, getId, rowName, displayId, colum
     const [pending, setPending] = useState<Pending<T> | null>(null);
     const [busy, setBusy] = useState(false);
     const ids = rows?.map(getId) ?? [];
-    // 목록이 바뀌어 사라진 줄은 고른 채로 두지 않는다
+    // 목록이 바뀌어 사라진 줄은 선택한 채로 두지 않는다
     const kept = prune(selected, ids);
     const selectable = actions.some((action) => action.bulk === true);
     const chosen = (rows ?? []).filter((row) => kept.has(getId(row)));
@@ -153,7 +153,7 @@ export function ResourceTable<T>({ label, rows, getId, rowName, displayId, colum
                             ? (
                                 <TableHead className="w-10">
                                     <Checkbox
-                                        aria-label="모두 고르기"
+                                        aria-label="모두 선택"
                                         disabled={rows === null}
                                         checked={headerState(kept, ids) === true}
                                         indeterminate={headerState(kept, ids) === "mixed"}
@@ -185,7 +185,7 @@ export function ResourceTable<T>({ label, rows, getId, rowName, displayId, colum
                                 {selectable
                                     ? (
                                         <TableCell {...stop}>
-                                            <Checkbox aria-label={`${rowName(row)} 고르기`} checked={kept.has(id)} onCheckedChange={() => setSelected(toggleId(kept, id))} />
+                                            <Checkbox aria-label={`${rowName(row)} 선택`} checked={kept.has(id)} onCheckedChange={() => setSelected(toggleId(kept, id))} />
                                         </TableCell>
                                     )
                                     : null}

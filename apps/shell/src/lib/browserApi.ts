@@ -5,7 +5,7 @@ import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
 
 /**
- * 자리의 브라우저를 여는 창구의 답(13b). 열리면 스트림 주소 · 보기 열쇠 · 만료이고, 브라우저가 없는 컴퓨터면 그 까닭이다.
+ * 자리의 브라우저를 여는 창구의 답(13b). 열리면 스트림 주소 · 보기 키 · 만료이고, 브라우저가 없는 컴퓨터면 그 까닭이다.
  * 볼 수 없거나 실패한 것은 `Sent` 의 상태 번호와 까닭으로 온다(404 · 400 · 502).
  */
 export const BrowserOpening = Schema.Union([
@@ -29,7 +29,7 @@ const opening = sharedInFlight<Sent<BrowserOpening>>();
 export const openBrowser = (sessionId: string, open?: string): Promise<Sent<BrowserOpening>> =>
     opening(`${sessionId}\n${open ?? ""}`, () => send(BrowserOpening, paths.browserApi(sessionId), json("POST", open === undefined ? {} : { open })));
 
-/** 곁칸이 자리의 브라우저에 시키는 일. 창구가 커널의 `BrowserAction` 으로 받는다 */
+/** 사이드 패널이 자리의 브라우저에 시키는 일. 창구가 커널의 `BrowserAction` 으로 받는다 */
 export type BrowserAction =
     | { readonly kind: "back" }
     | { readonly kind: "forward" }
@@ -38,7 +38,7 @@ export type BrowserAction =
     | { readonly kind: "tab-close"; readonly tabId: string };
 
 /**
- * 자리의 브라우저에 뒤로 · 앞으로 · 탭 일을 시킨다. 보기 열쇠를 함께 받지만 이미 이어진 곁칸은 쓰지 않는다.
+ * 자리의 브라우저에 뒤로 · 앞으로 · 탭 일을 시킨다. 보기 키를 함께 받지만 이미 이어진 사이드 패널은 쓰지 않는다.
  * ⚠ 열기와 같은 창구라 데몬 · 스트림 · 문지기가 없으면 함께 띄운다.
  */
 export const browserAction = (sessionId: string, action: BrowserAction): Promise<Sent<BrowserOpening>> =>

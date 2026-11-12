@@ -31,7 +31,7 @@ describe("설치할 때의 동의", () =>
         expect(after.id).toBe("sample-todo");
     });
 
-    it("사람이 고른 권한은 청한 차례로 겹치지 않게 남기고, 청하지 않았거나 모르는 이름은 버린다", () =>
+    it("사람이 선택한 권한은 청한 차례로 겹치지 않게 남기고, 청하지 않았거나 모르는 이름은 버린다", () =>
     {
         expect(chosenPermissions(["memory.read", "notify", "schedule"], ["schedule", "memory.read", "schedule", "drive.write", "everything"])).toEqual(["memory.read", "schedule"]);
     });
@@ -54,14 +54,14 @@ describe("설치할 때의 동의", () =>
         expect(APP_APIS.map(permissionFor)).not.toContain("drive.open");
     });
 
-    it("drive.open 의 동의 줄은 여는 주소와 파일 형식을 적고, 파일을 열면 앱이 내려받기 주소를 받는다고 알린다", () =>
+    it("drive.open 의 동의 줄은 여는 주소와 파일 형식을 적고, 파일을 열면 앱이 다운로드 주소를 받는다고 알린다", () =>
     {
         const [item] = consentItems({ permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*"], mediaTypes: ["application/pdf"], tool: "open" }] }, undefined, "install");
 
         expect(item?.description).toContain("이런 주소를 열어요: https://www.notion.so/*.");
         expect(item?.description).toContain("이런 형식의 파일을 열어요: application/pdf.");
-        expect(item?.description).toContain("5분 동안 받을 수 있는 내려받기 주소");
-        expect(consentItems({ permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*"], tool: "open" }] }, undefined, "install")[0]?.description).not.toContain("내려받기");
+        expect(item?.description).toContain("5분 동안 받을 수 있는 다운로드 주소");
+        expect(consentItems({ permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*"], tool: "open" }] }, undefined, "install")[0]?.description).not.toContain("다운로드");
     });
 
     it("모든 권한에 사람이 읽는 이름과 해요체 한 줄 설명이 있다", () =>
@@ -90,7 +90,7 @@ describe("어느 권한이 어느 API 를 허용하나", () =>
         expect(judgeApi(["drive.write"], "drive.read").ok).toBe(false);
     });
 
-    it("알림은 notify, 다시 깨우기는 schedule 이 허용한다", () =>
+    it("알림은 notify, 재실행는 schedule 이 허용한다", () =>
     {
         expect(permissionFor("notify")).toBe("notify");
         expect(permissionFor("schedule")).toBe("schedule");

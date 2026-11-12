@@ -9,7 +9,7 @@ import { AppLogoView, AppSkillView, type SkillListingRow } from "./store";
  *
  * ⚠ 이 모듈은 서버(`skills/_lib/loadSkills.ts`)도 읽는다. 클라이언트 모듈의 값을 서버가 import 하지 않도록 스킬 화면이 읽는 스키마는 여기에 둔다.
  * ⚠ 읽기와 바꾸기는 서버로 옮겼다(`(app)/_lib/skillActions.ts`). 남은 브라우저 길은 목록을 열 때 읽는 `listSkills` 와,
- *    바이트를 싣는 `createSkill` · `addSkillVersion` 의 multipart 갈래다(큰 몸 예외 — 서명한 올리기 주소로 옮길 몫).
+ *    바이트를 싣는 `createSkill` · `addSkillVersion` 의 multipart 갈래다(큰 몸 예외 — 서명한 업로드 주소로 옮길 몫).
  */
 export const SkillRow = Schema.Struct({
     id: Schema.String,
@@ -63,12 +63,12 @@ export type SkillDetail = typeof SkillDetail.Type;
 
 export const listSkills = (archived = false): Promise<ReadonlyArray<SkillRow> | undefined> => read(Schema.Array(SkillRow), paths.skillsApi(archived));
 
-/** 스킬 목록 위에 서는 「앱의 스킬」 묶음의 줄. 설치한 앱 목록(`/api/apps`)에서 스킬이 든 부분만 읽는다 */
+/** 스킬 목록 위에 서는 「앱의 스킬」 패키지의 줄. 설치한 앱 목록(`/api/apps`)에서 스킬이 든 부분만 읽는다 */
 export const InstalledSkills = Schema.Struct({ id: Schema.String, name: Schema.String, logo: Schema.optionalKey(AppLogoView), skills: Schema.optionalKey(Schema.Array(AppSkillView)) });
 
 export type InstalledSkills = typeof InstalledSkills.Type;
 
-/** 심사 대기의 줄. 올린 판의 글을 함께 싣는다 */
+/** 심사 대기의 줄. 업로드한 판의 글을 함께 싣는다 */
 export const ReviewQueue = Schema.Array(Schema.Struct({
     id: Schema.String,
     name: Schema.String,
@@ -85,7 +85,7 @@ export const StandaloneFiles = Schema.Struct({ name: Schema.String, version: Sch
 export type StandaloneFiles = typeof StandaloneFiles.Type;
 
 /**
- * 이 스킬로 올린 게시 줄 가운데 지금 살아 있는 것(심사 중 · 게시됨). 거절 · 거둔 줄은 배지를 세우지 않는다.
+ * 이 스킬로 업로드한 게시 줄 가운데 지금 살아 있는 것(심사 중 · 게시됨). 거절 · 거둔 줄은 배지를 세우지 않는다.
  * 게시 목록 창구는 조직의 줄 전체를 주므로 서버가 이 스킬의 것만 걸러 화면에 넘긴다.
  */
 export const activeListing = (rows: ReadonlyArray<SkillListingRow>, skillId: string): SkillListingRow | undefined =>

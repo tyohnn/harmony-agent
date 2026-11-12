@@ -41,14 +41,14 @@ export interface BlockEditorLabels
 
 export const BLOCK_EDITOR_LABELS: BlockEditorLabels = {
     content: "내용",
-    placeholder: "/를 눌러 블록 고르기",
+    placeholder: "/를 눌러 블록 선택",
     headingPlaceholder: (level) => `제목 ${level}`,
     slashMenu: "블록",
     noMatch: "맞는 블록이 없어요.",
     blockMenu: "블록 메뉴",
     moveBlock: "블록 옮기기",
     addBelow: "아래에 블록 넣기",
-    delete: "지우기",
+    delete: "삭제",
     duplicate: "복제",
     turnInto: "바꾸기",
     dragFallback: "블록",

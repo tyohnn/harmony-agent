@@ -13,7 +13,7 @@ import { paths } from "@/lib/paths";
 import { json, send } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-/** 평가 케이스를 손으로 담는 칸(7d-4). 나서지 말아야 할 말에는 도구를 적지 않는다 */
+/** 평가 케이스를 손으로 담는 칸(7d-4). 호출되지 말아야 할 프롬프트에는 도구를 적지 않는다 */
 export function EvalCaseForm({ appId, onAdded }: { readonly appId: string; readonly onAdded: () => void })
 {
     const [kind, setKind] = useState<EvalCaseView["kind"]>("positive");
@@ -69,9 +69,9 @@ export function EvalCaseForm({ appId, onAdded }: { readonly appId: string; reado
             {kind === "positive"
                 ? (
                     <Field>
-                        <FieldLabel htmlFor="case-tools">불러야 할 도구 (선택)</FieldLabel>
+                        <FieldLabel htmlFor="case-tools">호출해야 할 도구 (선택)</FieldLabel>
                         <Input id="case-tools" value={tools} onChange={(event) => setTools(event.target.value)} placeholder="list_cards, add_card" />
-                        <FieldDescription>적은 도구를 모두 불러야 통과예요. 비우면 앱의 도구를 하나라도 부르면 통과예요.</FieldDescription>
+                        <FieldDescription>적은 도구를 모두 호출해야 통과예요. 비우면 앱의 도구를 하나라도 호출하면 통과예요.</FieldDescription>
                     </Field>
                 )
                 : null}

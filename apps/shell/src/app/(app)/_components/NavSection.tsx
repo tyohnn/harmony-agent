@@ -10,7 +10,7 @@ import { ChevronDown } from "@os-playground/ui/icons";
 /**
  * 사이드바의 접히는 묶음 하나(즐겨찾기 · 채널 · 다이렉트 메시지 · 고정됨 · 최근 항목). 이름을 누르면 접고 편다.
  *
- * ⚠ 묶음의 목록은 그 이름으로 읽히는 목록이다(`aria-label`). 이름 옆의 단추(`action`, 채널의 「+」)는 접는 단추 밖에 둔다.
+ * ⚠ 패키지의 목록은 그 이름으로 읽히는 목록이다(`aria-label`). 이름 옆의 단추(`action`, 채널의 「+」)는 접는 단추 밖에 둔다.
  *    단추 안에 단추를 넣으면 브라우저가 바깥 단추를 닫아 버린다.
  * ⚠ 접는 자리는 `div`(`SidebarGroupLabel`)라 `nativeButton={false}` 를 준다. 빼면 Base UI 가 단추가 아니라고 콘솔에 오류를 낸다.
  */

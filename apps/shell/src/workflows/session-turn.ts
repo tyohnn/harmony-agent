@@ -53,7 +53,7 @@ const runSlices = async (turn: DurableTurn): Promise<void> =>
         }
         catch (error)
         {
-            await failStep(turn, `차례를 이어 가지 못했어요: ${messageOf(error)}`);
+            await failStep(turn, `턴을 이어 가지 못했어요: ${messageOf(error)}`);
 
             return;
         }
@@ -67,7 +67,7 @@ const runSlices = async (turn: DurableTurn): Promise<void> =>
         previous = outcome;
     }
 
-    await failStep(turn, `차례가 너무 길어 ${MAX_SLICES}번째 조각에서 멈췄어요. 이어서 말해 주세요.`);
+    await failStep(turn, `턴이 너무 길어 ${MAX_SLICES}번째 조각에서 멈췄어요. 이어서 말해 주세요.`);
 };
 
 export async function sessionTurn(first: DurableTurn): Promise<void>

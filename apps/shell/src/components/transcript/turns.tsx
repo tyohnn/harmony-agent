@@ -14,7 +14,7 @@ import { hasFinal } from "@/lib/templates";
 import { runningLine } from "./runningLine";
 
 /**
- * 대화의 줄들. 사람의 말 · 승인 카드 · 바뀐 파일 카드 · 작업 카드 · 도는 중 표시 · 대기열의 말 · 알림이다.
+ * 대화의 줄들. 사용자 메시지 · 승인 카드 · 바뀐 파일 카드 · 작업 카드 · 실행 중 표시 · 대기열의 말 · 알림이다.
  *
  * ⚠ **첨부와 발췌는 말풍선 위에 따로 선다**(실물 앱의 화면 사진). 그림은 작은 그림으로, 발췌는 「발췌」 표가 붙은 카드로 선다.
  * ⚠ 승인 카드의 단추 이름은 「허용」 · 「항상 허용」 · 「거부」다. 실물의 코디네이터가 「허용」이 보이면 누르라고 안내한다.
@@ -30,7 +30,7 @@ export function Excerpts({ excerpts, onRemove }: { readonly excerpts: ReadonlyAr
             {onRemove === undefined
                 ? null
                 : (
-                    <button type="button" aria-label="발췌 빼기" className="absolute top-1 right-1 rounded p-0.5 hover:bg-muted" onClick={() => onRemove(index)}>
+                    <button type="button" aria-label="발췌 제거" className="absolute top-1 right-1 rounded p-0.5 hover:bg-muted" onClick={() => onRemove(index)}>
                         <X className="size-3" aria-hidden />
                     </button>
                 )}
@@ -51,8 +51,8 @@ export function AttachmentTiles({ attachments, sessionFile }: { readonly attachm
 }
 
 /**
- * 에이전트가 전한 말(10c-4)의 머리. 사람의 말과 같은 자리에 서지만 누가 전했는지를 「카피가 전했어요」로 단다. 이름 뒤의 이 · 가는
- * 받침으로 고른다. 코디네이터가 스레드에 전한 말은 스레드 칸에, 스레드의 에이전트가 코디네이터에게 전한 말은 채널 세션에 선다.
+ * 에이전트가 전한 메시지(10c-4)의 머리. 사용자 메시지와 같은 자리에 서지만 누가 전했는지를 「카피가 전했어요」로 단다. 이름 뒤의 이 · 가는
+ * 받침으로 고른다. 코디네이터가 스레드에 전한 메시지는 스레드 칸에, 스레드의 에이전트가 코디네이터에게 전한 메시지는 채널 세션에 선다.
  */
 function RelayedBy({ relay }: { readonly relay: RelayedByView })
 {
@@ -64,7 +64,7 @@ function RelayedBy({ relay }: { readonly relay: RelayedByView })
 }
 
 /**
- * 사람이 채널에서 남겨 코디네이터의 채널 세션(10c-5)에 온 말의 머리. 채널 세션에는 여러 사람의 말이 오므로 남긴 사람의 이름을 단다.
+ * 사람이 채널에서 남겨 코디네이터의 채널 세션(10c-5)에 온 말의 머리. 채널 세션에는 여러 사용자 메시지가 오므로 남긴 사람의 이름을 단다.
  * 이름 뒤에 조사를 붙이지 않는다(「나」에는 「가」가 맞지 않는다).
  */
 function LeftBy({ person }: { readonly person: string })
@@ -197,7 +197,7 @@ export function ChangesCard({ files, onOpen }: { readonly files: ReadonlyArray<C
  * 도는 차례의 작업 카드. 실물의 「마지막 메시지 이전의 플랜」 카드를 따른다(화면 사진, 2026-11-05).
  *
  * ⚠ 끝낸 작업은 채운 체크 원, 진행 중인 작업은 점선 원, 남은 작업은 빈 원을 단다. 줄은 길면 말줄임으로 자른다.
- * ⚠ 보일 작업은 `planSnapshot` 이 고른다. 목록 전체는 「계획」 곁칸에 있다.
+ * ⚠ 보일 작업은 `planSnapshot` 이 고른다. 목록 전체는 「계획」 사이드 패널에 있다.
  */
 export function PlanCard({ todos }: { readonly todos: ReadonlyArray<Todo> })
 {
@@ -234,7 +234,7 @@ function TodoMark({ status }: { readonly status: string })
     );
 }
 
-/** 도는 중의 깜박이는 점 셋. 하위 에이전트의 페이지는 글 없이 이것만 맨 아래에 세운다 */
+/** 실행 중의 깜박이는 점 셋. 하위 에이전트의 페이지는 글 없이 이것만 맨 아래에 세운다 */
 export function RunningDots()
 {
     return (
@@ -248,7 +248,7 @@ export function RunningDots()
 
 /**
  * 차례의 끝에 서는 백그라운드 칩. 실물의 「백그라운드 명령어 1개 완료, 2개 실행 중 ›」 카드를 따른다(화면 사진, 2026-11-05).
- * 왼쪽에 아이콘, 오른쪽에 › 가 서고 누르면 백그라운드 작업 곁칸이 열린다. 글은 `backgroundChip` 이 짓는다.
+ * 왼쪽에 아이콘, 오른쪽에 › 가 서고 누르면 백그라운드 작업 사이드 패널이 열린다. 글은 `backgroundChip` 이 짓는다.
  */
 export function BackgroundChip({ text, onOpen }: { readonly text: string; readonly onOpen: () => void })
 {
@@ -267,7 +267,7 @@ export function BackgroundChip({ text, onOpen }: { readonly text: string; readon
 }
 
 /**
- * 도는 중 표시. 점이 깜박이고 그 뒤에 한 줄이 선다(`runningLine`). 걸린 시간은 1초마다 다시 잰다.
+ * 실행 중 표시. 점이 깜박이고 그 뒤에 한 줄이 선다(`runningLine`). 걸린 시간은 1초마다 다시 잰다.
  *
  * ⚠ 지금 시각은 효과 안에서만 읽는다. 렌더 중에 시계를 읽으면 서버와 브라우저의 그림이 어긋난다.
  * ⚠ 펼칠 표(▸)는 아직 아무것도 펼치지 않는다. 실물이 무엇을 펼치는지 사진으로 확인하지 못했다.
@@ -306,7 +306,7 @@ export function RunningIndicator({ since, activity, turnTokens }: { readonly sin
 /**
  * 대기열의 말. 실물처럼 말풍선 오른쪽 아래에 「지금 보내기」가 작은 흐린 링크로 선다.
  *
- * ⚠ 빼기 단추는 실물 사진에 없어서 그 줄에 마우스를 올리거나 키보드로 닿을 때만 보인다.
+ * ⚠ 제거 단추는 실물 사진에 없어서 그 줄에 마우스를 올리거나 키보드로 닿을 때만 보인다.
  * ⚠ 「대기 중」은 화면에 보이지 않고 화면 읽기 프로그램에만 읽힌다. 흐린 말풍선이 그 상태를 보인다.
  */
 export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: QueuedMessage; readonly onSendNow: () => void; readonly onRemove: () => void })
@@ -322,7 +322,7 @@ export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: Q
                 <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="대기열에서 빼기"
+                    aria-label="대기열에서 제거"
                     className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
                     onClick={onRemove}
                 >

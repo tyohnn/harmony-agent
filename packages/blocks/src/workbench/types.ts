@@ -4,7 +4,7 @@ export interface WorkbenchProps
 {
     /** 왼쪽 기둥의 알맹이. 대개 목록이다 */
     readonly aside: React.ReactNode;
-    /** 오른쪽 본문. 고른 것의 상세가 들어온다 */
+    /** 오른쪽 본문. 선택한 것의 상세가 들어온다 */
     readonly children: React.ReactNode;
     /** 왼쪽 기둥의 폭(px). 비우면 360 이다 */
     readonly asideWidth?: number;

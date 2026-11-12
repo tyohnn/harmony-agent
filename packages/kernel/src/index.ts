@@ -1,6 +1,6 @@
 export { eachTenant, installByteStore, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
 export type { KernelConfig, KernelEnv, KernelMode } from "./config";
-export { CHANNEL_EVENTS, CHANNEL_WRITES, changeBus, installChangeBus, memoryChangeBus, signalingStore } from "./changes";
+export { CHANGE_EVENTS, CHANGE_WRITES, changeBus, installChangeBus, memoryChangeBus, signalingStore } from "./changes";
 export type { ChangeBus } from "./changes";
 export { authKind, chooseTenant, gate, kernelOf, orgCookie, prepareAuth, signIn, signOut, whoIs } from "./auth/gate";
 export { ACCOUNT_NAME_LIMIT, PASSWORD_MIN, signUpForInvitation } from "./auth/invite";
@@ -41,7 +41,7 @@ export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
-export type { Compiler, CompileOutcome } from "./memory-compile";
+export type { Compiler, CompileOutcome } from "./memory-compiler";
 export { resolveContest } from "./memory-contest";
 export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";

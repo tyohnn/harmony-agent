@@ -42,7 +42,7 @@ describe("날짜 알약", () =>
 
 describe("서식 줄", () =>
 {
-    it("고른 글을 굵게 · 기울임 · 취소선 · 코드 표시로 감싸고 고른 자리를 따라간다", () =>
+    it("선택한 글을 굵게 · 기울임 · 취소선 · 코드 표시로 감싸고 선택한 자리를 따라간다", () =>
     {
         expect(applyFormat("안녕 세상", 3, 5, "bold")).toEqual({ value: "안녕 **세상**", start: 5, end: 7 });
         expect(applyFormat("ab", 0, 2, "italic").value).toBe("_ab_");
@@ -50,12 +50,12 @@ describe("서식 줄", () =>
         expect(applyFormat("ab", 0, 2, "code").value).toBe("`ab`");
     });
 
-    it("고른 글이 없으면 표시만 넣고 그 사이에 커서를 둔다", () =>
+    it("선택한 글이 없으면 표시만 넣고 그 사이에 커서를 둔다", () =>
     {
         expect(applyFormat("ab", 1, 1, "bold")).toEqual({ value: "a****b", start: 3, end: 3 });
     });
 
-    it("링크는 고른 글을 [글](주소) 로 만들고 주소 자리를 고른다", () =>
+    it("링크는 선택한 글을 [글](주소) 로 만들고 주소 자리를 고른다", () =>
     {
         const edited = applyFormat("문서 보기", 0, 5, "link");
 
@@ -63,7 +63,7 @@ describe("서식 줄", () =>
         expect(edited.value.slice(edited.start, edited.end)).toBe("https://");
     });
 
-    it("목록과 인용은 고른 줄마다 앞에 붙이고, 번호 목록은 1 부터 센다", () =>
+    it("목록과 인용은 선택한 줄마다 앞에 붙이고, 번호 목록은 1 부터 센다", () =>
     {
         expect(applyFormat("하나\n둘", 0, 4, "bullet").value).toBe("- 하나\n- 둘");
         expect(applyFormat("하나\n둘", 0, 4, "number").value).toBe("1. 하나\n2. 둘");
@@ -160,7 +160,7 @@ describe("입력칸의 멘션", () =>
         expect(mentionQuery("멘션 없음", 5)).toBeUndefined();
     });
 
-    it("고른 이름으로 멘션을 채우고 뒤에 빈칸 하나를 둔다", () =>
+    it("선택한 이름으로 멘션을 채우고 뒤에 빈칸 하나를 둔다", () =>
     {
         expect(applyMention("안녕 @리서 뒤", 3, 6, "리서처")).toEqual({ value: "안녕 @리서처  뒤", start: 8, end: 8 });
     });

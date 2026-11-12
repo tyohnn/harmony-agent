@@ -256,7 +256,7 @@ declare module "@tiptap/core"
     interface Commands<ReturnType>
     {
         callout: {
-            /** 고른 블록을 콜아웃으로 감싼다 */
+            /** 선택한 블록을 콜아웃으로 감싼다 */
             setCallout: () => ReturnType;
         };
     }

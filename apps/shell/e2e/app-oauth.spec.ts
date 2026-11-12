@@ -113,7 +113,7 @@ test.describe("앱 연결", () =>
             await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
             await expect(viewOf(widgets(page).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
-            // 화면의 단추가 부른 도구(쓰는 도구라 cards.write 가 있어야 한다)가 토큰을 싣고 지켜지는 자리를 지난다
+            // 화면의 단추가 호출한 도구(쓰는 도구라 cards.write 가 있어야 한다)가 토큰을 싣고 지켜지는 자리를 지난다
             const before = (await stats(request)).authorized.complete_card ?? 0;
 
             await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
@@ -144,7 +144,7 @@ test.describe("앱 연결", () =>
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
 
             // 비공개 프로젝트 채널의 ⋮ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 창이 다시 열리고 연결됨이 선다
-            const project = await openProjectWithTeam(request, { name: `사건 ${Date.now()}`, visibility: "private" });
+            const project = await openProjectWithTeam(request, { name: `이벤트 ${Date.now()}`, visibility: "private" });
             const projectRow = page.getByRole("dialog", { name: "연결" }).getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
             await page.goto(`/projects/${project.id}`);
@@ -247,7 +247,7 @@ test.describe("앱 연결", () =>
         }
     });
 
-    test("조직 소유자가 「내 연결」에서 등록 권한을 주고 배포를 앱에 에이전트로 등록하면 앱에는 권한 없는 에이전트로 서고, 앱의 화면에서 권한을 주면 「권한 확인」이 우리 열쇠로 서명해 받은 토큰의 범위로 보이며, 등록을 거두면 앱에서도 빠진다", async ({ page, request }) =>
+    test("조직 소유자가 「내 연결」에서 등록 권한을 주고 배포를 앱에 에이전트로 등록하면 앱에는 권한 없는 에이전트로 서고, 앱의 화면에서 권한을 주면 「권한 확인」이 우리 키로 서명해 받은 토큰의 범위로 보이며, 등록을 거두면 앱에서도 빠진다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `코디네이터 ${stamp}`;
@@ -289,7 +289,7 @@ test.describe("앱 연결", () =>
             await expect(mine).toContainText("등록함");
             expect((await stats(request)).agents).toContainEqual(expect.objectContaining({ name, owner: "user-1", permission: "none" }));
 
-            // 「권한 확인」은 우리 열쇠로 서명한 증서로 토큰을 받는다. 앱은 창의 공개 열쇠로 서명을 확인하고, 아직 준 권한이 없다
+            // 「권한 확인」은 우리 키로 서명한 증서로 토큰을 받는다. 앱은 창의 공개 키로 서명을 확인하고, 아직 준 권한이 없다
             const tokensBefore = (await stats(request)).agentDesk.tokens;
 
             await mine.getByRole("button", { name: `${name} 권한 확인` }).click();

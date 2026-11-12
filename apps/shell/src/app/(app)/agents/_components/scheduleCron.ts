@@ -165,7 +165,7 @@ const offsetMinutes = (label: string): number =>
     return match === null ? 0 : (match[1] === "-" ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]));
 };
 
-/** 고를 수 있는 시간대. UTC 차이가 앞선 쪽이 위이고, 지금 값은 목록에 없어도 끼워 넣는다 */
+/** 선택할 수 있는 시간대. UTC 차이가 앞선 쪽이 위이고, 지금 값은 목록에 없어도 끼워 넣는다 */
 export const timezoneChoices = (at: Date, current: string): ReadonlyArray<{ readonly value: string; readonly label: string }> =>
 {
     const names = new Set<string>(["UTC", current]);
@@ -190,7 +190,7 @@ export const timezoneChoices = (at: Date, current: string): ReadonlyArray<{ read
 
 const clockText = (state: PickerState): string => `${state.meridiem === "am" ? "오전" : "오후"} ${state.hour}:${String(state.minute).padStart(2, "0")}`;
 
-/** 일정을 사람의 말로: 「평일 오전 9:00」 · 「매주 월요일 오후 2:30」. 고르개의 꼴이 아니면 식 그대로다 */
+/** 일정을 사용자 메시지로: 「평일 오전 9:00」 · 「매주 월요일 오후 2:30」. 고르개의 꼴이 아니면 식 그대로다 */
 export const scheduleSummary = (expression: string): string =>
 {
     const state = pickerOf(expression);

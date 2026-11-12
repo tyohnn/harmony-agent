@@ -199,7 +199,7 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
         case "not-member":
             return { kind: "refused", reason: "not-member", error: "그 멤버를 찾지 못했어요." };
         case "last-owner":
-            return { kind: "refused", reason: "last-owner", error: change.kind === "remove" ? "마지막 소유자는 뺄 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." : "마지막 소유자는 멤버로 바꿀 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." };
+            return { kind: "refused", reason: "last-owner", error: change.kind === "remove" ? "마지막 소유자는 제거할 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." : "마지막 소유자는 멤버로 바꿀 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." };
         case "unchanged":
             return { kind: "changed" };
         case "ok":

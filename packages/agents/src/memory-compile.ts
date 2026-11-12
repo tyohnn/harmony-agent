@@ -1,5 +1,5 @@
 import { validDrivePath } from "./drive";
-import { isMemoryFile, MEMORY_FOLDER, MEMORY_INDEX, memoryFileIssue, resolveMemoryPath, toolPathOf, type MemoryPlace } from "./memory-folder";
+import { frontmatterOf, isMemoryFile, MEMORY_FOLDER, MEMORY_INDEX, memoryFileIssue, resolveMemoryPath, toolPathOf, type MemoryPlace } from "./memory-folder";
 import { MEMORY_TYPES, type MemoryMeta, type MemoryType } from "./memory-meta";
 import { searchTerms } from "./memory-index";
 
@@ -47,6 +47,11 @@ export interface FilePlan
     readonly description: string;
     readonly type: MemoryType;
     readonly claims: ReadonlyArray<string>;
+    /**
+     * 이름을 모델이 지었는가(2026-11-12, 실물 시험의 ④). 새 파일인데 모델이 이름을 주지 않았으면 거짓이고, `name` · `description` 은 사실에서 끊은
+     * 임시 값이다. 고쳐 쓸 때 모델이 frontmatter 에 이름을 지으면 `namedPlan` 이 그 이름과 경로로 바꾼다
+     */
+    readonly named: boolean;
 }
 
 /** 이 값보다 낱말이 덜 겹치면 가장 가까운 파일로 보지 않고 새 파일을 만든다 */
@@ -89,6 +94,9 @@ const freshPath = (name: string, taken: ReadonlySet<string>): string =>
 
 const firstWords = (claim: string): string => claim.trim().split(/\s+/).slice(0, 6).join(" ");
 
+/** 이름 없는 파일의 임시 설명. 「…에 대해 배운 것」 대신 첫 사실을 그대로 둬 언제 읽을지 알 수 있게 한다 */
+const claimSummary = (claim: string): string => (claim.length <= 80 ? claim : `${claim.slice(0, 79)}…`);
+
 /**
  * 뽑은 사실을 파일마다 모은다. 쓸 수 없는 자리의 사실과 빈 사실은 버린다. 팀 · 프로젝트의 MEMORY.md 를 가리킨 사실은 그 자리의 다른 파일로 보낸다
  * (코디네이터가 고치는 자리다). 에이전트 · DM 의 MEMORY.md 를 가리킨 사실은 MEMORY.md 를 고친다.
@@ -118,8 +126,11 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
             .filter((file) => isMemoryFile(file.path))
             .map((file) => ({ file, score: closeness(claim, file) }))
             .sort((left, right) => right.score - left.score)[0];
-        // ⚠ 새 이름이 이미 있는 파일의 이름과 같으면 그 파일이다
-        const sameName = fact.name === undefined ? undefined : own.find((file) => file.path === `${MEMORY_FOLDER}/${slugOf(fact.name ?? "")}.md` || file.meta?.name === fact.name)?.path;
+        // ⚠ 새 이름이 이미 있는 파일이나 이번에 새로 세운 파일의 이름과 같으면 그 파일이다. 같은 이름으로 `-2` 파일을 따로 세우지 않는다
+        const sameName = fact.name === undefined
+            ? undefined
+            : own.find((file) => file.path === `${MEMORY_FOLDER}/${slugOf(fact.name ?? "")}.md` || file.meta?.name === fact.name)?.path
+                ?? [...plans.values()].find((plan) => plan.place.root === place.root && !plan.existing && plan.named && (plan.name === fact.name || slugOf(plan.name) === slugOf(fact.name ?? "")))?.path;
         const path = chosen !== undefined && (chosen !== MEMORY_INDEX || indexOk) && (chosen === MEMORY_INDEX || isMemoryFile(chosen))
             ? chosen
             : sameName !== undefined && isMemoryFile(sameName)
@@ -148,13 +159,39 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
             path,
             existing: existing !== undefined,
             name,
-            description: existing?.meta?.description ?? fact.description ?? `${name}에 대해 배운 것`,
+            description: existing?.meta?.description ?? fact.description ?? claimSummary(claim),
             type: existing?.meta?.type ?? fact.type,
             claims: [claim],
+            named: existing !== undefined || path === MEMORY_INDEX || fact.name !== undefined,
         });
     }
 
     return [...plans.values()];
+};
+
+/**
+ * 고쳐 쓴 글로 이름 없는 새 파일의 이름 · 설명 · 경로를 정한다(2026-11-12, ④). 모델이 frontmatter 에 이름을 지었으면 그 이름의 경로로 옮기고(`taken` 은 그
+ * 자리에서 이미 쓴 경로, 이 계획의 임시 경로는 빼고 견준다), 짓지 않았으면 계획 그대로다. 이름이 있던 계획과 이미 있는 파일은 건드리지 않는다.
+ */
+export const namedPlan = (plan: FilePlan, content: string, taken: ReadonlySet<string>): FilePlan =>
+{
+    if (plan.named || plan.existing)
+    {
+        return plan;
+    }
+
+    const meta = frontmatterOf(content);
+    const name = meta?.name?.trim() ?? "";
+
+    if (name === "")
+    {
+        return plan;
+    }
+
+    const others = new Set([...taken].filter((path) => path !== plan.path));
+    const description = meta?.description?.trim() ?? "";
+
+    return { ...plan, name, description: description === "" ? plan.description : description, path: freshPath(name, others), named: true };
 };
 
 /** 사실을 견주려고 글자 · 숫자만 남긴다. 띄어쓰기 · 문장부호 · 대소문자가 달라도 같은 사실로 본다 */

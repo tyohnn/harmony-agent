@@ -9,10 +9,10 @@ import { envRowsOf, networkRowsOf, secretIssueText, secretsOf, type EnvVarRow, t
  *
  * ⚠ 고칠 곳(`EnvironmentIssue`)은 도메인이 `kind` 로만 돌려준다. 문구는 이 파일 한 곳에 둔다.
  * ⚠ 양식은 허용 호스트와 패키지를 글로 받는다(한 줄에 하나, 쉼표도 된다). 초안으로 옮길 때 나누고, 빈 목록의 패키지 관리자는 뺀다.
- * ⚠ 세션 곁칸의 환경 줄(`sessionEnvironmentOf` · `bootedLabel`)도 여기서 읽는다. 배포의 세션은 연 때 컴퓨터를 띄운 설정의 지문을 든다.
+ * ⚠ 세션 사이드 패널의 환경 줄(`sessionEnvironmentOf` · `bootedLabel`)도 여기서 읽는다. 배포의 세션은 연 때 컴퓨터를 띄운 설정의 지문을 든다.
  */
 
-/** 세션 요약의 환경. 배포의 세션이면 연 때 컴퓨터가 뜬 설정의 지문 · 띄운 때와 그 배포의 컴퓨터가 지금도 그 설정인지가 붙는다 */
+/** 세션 요약의 환경. 배포의 세션이면 연 때 컴퓨터가 실행된 설정의 지문 · 띄운 때와 그 배포의 컴퓨터가 지금도 그 설정인지가 붙는다 */
 export const SessionEnvironment = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
@@ -43,10 +43,10 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     empty_package: "빈 패키지 이름을 지워 주세요.",
     invalid_host: "api.example.com이나 *.example.com처럼 호스트만 적어 주세요.",
     duplicate_host: "같은 호스트를 두 번 적었어요.",
-    invalid_vcpus: "vCPU를 1, 2, 4, 6, 8 가운데서 골라 주세요.",
-    invalid_app_id: "앱을 다시 골라 주세요.",
+    invalid_vcpus: "vCPU를 1, 2, 4, 6, 8 가운데서 선택해 주세요.",
+    invalid_app_id: "앱을 다시 선택해 주세요.",
     duplicate_app: "같은 앱을 두 번 골랐어요.",
-    invalid_repository: "저장소를 다시 골라 주세요.",
+    invalid_repository: "저장소를 다시 선택해 주세요.",
     hosting_locked: "호스팅은 만든 뒤에 바꿀 수 없어요.",
     empty_metadata_key: metadataIssueText("empty_metadata_key"),
     invalid_metadata_key: metadataIssueText("invalid_metadata_key"),
@@ -64,7 +64,7 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     too_many_secrets: secretIssueText("too_many_secrets"),
 };
 
-/** 브랜치가 틀렸을 때만 브랜치를 말한다. 저장소 칸(owner · name)은 고르는 칸이라 다시 고르라고 한다 */
+/** 브랜치가 틀렸을 때만 브랜치를 말한다. 저장소 칸(owner · name)은 선택 칸이라 다시 고르라고 한다 */
 const BRANCH_ISSUE = "브랜치 이름을 확인해 주세요. 예: main, release/1.0";
 
 export const issueText = (issue: EnvironmentIssue): string => (issue.kind === "invalid_repository" && issue.at === "computer.repository.branch" ? BRANCH_ISSUE : ISSUES[issue.kind]);
@@ -113,7 +113,7 @@ export const packagesLabel = (packages: Packages | undefined): string =>
         ? PACKAGE_MANAGERS.flatMap((manager) => ((packages?.[manager] ?? []).length === 0 ? [] : [`${manager} ${packages?.[manager]?.length ?? 0}`])).join(" · ")
         : "없음";
 
-/** 「모든 앱」 · 「고른 앱 2개」 · 「쓰지 않음」 */
+/** 「모든 앱」 · 「선택한 앱 2개」 · 「쓰지 않음」 */
 export const vaultLabel = (access: AppCredentialAccess): string =>
 {
     if (access.type === "all")
@@ -121,7 +121,7 @@ export const vaultLabel = (access: AppCredentialAccess): string =>
         return "모든 앱";
     }
 
-    return access.app_ids.length === 0 ? "쓰지 않음" : `고른 앱 ${access.app_ids.length}개`;
+    return access.app_ids.length === 0 ? "쓰지 않음" : `선택한 앱 ${access.app_ids.length}개`;
 };
 
 /** 「vCPU 2 · 메모리 4GB」 */

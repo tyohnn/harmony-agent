@@ -5,7 +5,7 @@ import type { ChannelCandidate, ChannelKind } from "./channelApi";
 
 /**
  * 채널 화면의 순수 규칙. Slack 의 채널을 따른다(화면 사진): 날마다 가운데에 날짜 알약(「10월 23일 금요일」 · 「오늘」)이 서고,
- * 입력칸 위의 서식 줄이 고른 글을 마크다운 표시로 감싼다.
+ * 입력칸 위의 서식 줄이 선택한 글을 마크다운 표시로 감싼다.
  *
  * ⚠ 날짜는 이 창의 시간대로 나눈다. 같은 사건도 보는 사람의 시간대에 따라 다른 날에 설 수 있다.
  * ⚠ 서식은 마크다운으로 적는다. 대화의 글은 마크다운으로 그려지므로(`Markdown`) 따로 서식 모델을 두지 않는다. 밑줄은 마크다운에
@@ -89,8 +89,8 @@ const WRAP: Readonly<Partial<Record<Format, readonly [string, string]>>> = { bol
 const PREFIX: Readonly<Partial<Record<Format, (index: number) => string>>> = { bullet: () => "- ", number: (index) => `${index + 1}. `, quote: () => "> " };
 
 /**
- * 서식 단추 하나를 입력칸의 글에 입힌다. 고른 글이 있으면 감싸고, 없으면 표시만 넣고 그 사이에 커서를 둔다.
- * 목록과 인용은 고른 줄마다 앞에 붙인다. 링크는 고른 글을 `[글](주소)` 로 만들고 주소 자리를 고른다.
+ * 서식 단추 하나를 입력칸의 글에 입힌다. 선택한 글이 있으면 감싸고, 없으면 표시만 넣고 그 사이에 커서를 둔다.
+ * 목록과 인용은 선택한 줄마다 앞에 붙인다. 링크는 선택한 글을 `[글](주소)` 로 만들고 주소 자리를 고른다.
  */
 export const applyFormat = (value: string, start: number, end: number, format: Format): Edited =>
 {
@@ -252,7 +252,7 @@ export interface ThreadFooter
 
 /**
  * 메시지 아래 스레드 줄(얼굴들 · 「답글 2개」 · 마지막 답글의 때). 세션마다 사람이 한 말은 그대로 세고, 에이전트의 답은 끝난 차례만 센다.
- * 첫 세션의 첫 말은 본문의 메시지라 빼고 센다. 세션이 없으면 `undefined` 다.
+ * 첫 세션의 첫 메시지는 본문의 메시지라 빼고 센다. 세션이 없으면 `undefined` 다.
  */
 export const threadFooter = (threads: ReadonlyArray<ThreadLine>): ThreadFooter | undefined =>
 {
@@ -308,7 +308,7 @@ export const mentionQuery = (text: string, cursor: number): { readonly start: nu
     return start < 0 || query.includes("\n") || query.length > 20 || (start > 0 && !/\s/.test(before[start - 1] ?? "")) ? undefined : { start, query };
 };
 
-/** 고른 이름으로 지금 적는 멘션을 채우고 뒤에 빈칸 하나를 둔다 */
+/** 선택한 이름으로 지금 적는 멘션을 채우고 뒤에 빈칸 하나를 둔다 */
 export const applyMention = (text: string, start: number, cursor: number, name: string): Edited =>
 {
     const inserted = `@${name} `;

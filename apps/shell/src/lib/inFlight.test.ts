@@ -18,7 +18,7 @@ const pending = () =>
 
 describe("같은 요청 나누기", () =>
 {
-    it("같은 열쇠로 답을 기다리는 동안 다시 부르면 새로 부르지 않고 같은 답을 나눈다", async () =>
+    it("같은 키로 답을 기다리는 동안 다시 부르면 새로 부르지 않고 같은 답을 나눈다", async () =>
     {
         const shared = sharedInFlight<string>();
         const work = pending();
@@ -65,7 +65,7 @@ describe("같은 요청 나누기", () =>
         expect(count).toBe(2);
     });
 
-    it("다른 열쇠는 따로 부른다", () =>
+    it("다른 키는 따로 부른다", () =>
     {
         const shared = sharedInFlight<string>();
         const work = pending();

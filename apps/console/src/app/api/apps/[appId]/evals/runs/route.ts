@@ -18,7 +18,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "돌릴 버전을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "돌릴 버전을 선택해 주세요." }, { status: 400 });
     }
 
     const started = await runEval((await params).appId, body.value.versionId, evalRunnerFor(kernel), kernel);

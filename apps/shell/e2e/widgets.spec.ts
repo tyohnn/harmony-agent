@@ -14,7 +14,7 @@ import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
-/** 테이프(`recordings/comment-call`)의 첫 말과 댓글. 시나리오와 같은 글이어야 테이프와 짝지어진다 */
+/** 테이프(`recordings/comment-call`)의 첫 메시지와 댓글. 시나리오와 같은 글이어야 테이프와 짝지어진다 */
 const TAPED_PROMPT = "설치한 할 일 카드 앱(sample-todo)의 도구로 「우유 사기」 카드를 만들고 카드 목록을 화면으로 보여 줘. 작업 폴더의 파일은 쓰지 마";
 const TAPED_COMMENT = "@하모니 이 카드는 무슨 일이야? 한 줄로 답해 줘";
 
@@ -45,7 +45,7 @@ const frameOf = async (widget: Locator): Promise<Frame> =>
     return frame;
 };
 
-/** 첫 말을 보내고 두 화면이 선 뒤의 세션 번호 */
+/** 첫 메시지를 보내고 두 화면이 선 뒤의 세션 번호 */
 const open = async (page: Page): Promise<string> =>
 {
     await sendWithApp(page, PROMPT, "sample-todo");
@@ -133,7 +133,7 @@ test.describe("앱 화면 7b", () =>
         await expect(modal).toHaveCount(0);
     });
 
-    test("화면이 올린 파일은 세션의 첨부에 서고, getFileDownloadUrl 의 주소는 서버가 서명해 짧게 살며, 파일 칸이 있는 도구는 서버가 채운 주소로 그 파일을 읽는다", async ({ page, request }) =>
+    test("화면이 업로드한 파일은 세션의 첨부에 서고, getFileDownloadUrl 의 주소는 서버가 서명해 짧게 살며, 파일 칸이 있는 도구는 서버가 채운 주소로 그 파일을 읽는다", async ({ page, request }) =>
     {
         const sessionId = await open(page);
         const view = viewOf(widgets(page).nth(1));
@@ -149,7 +149,7 @@ test.describe("앱 화면 7b", () =>
         expect(JSON.stringify(await (await request.get(`/api/sessions/${sessionId}/files`)).json())).toMatch(/\.attachments\/[^"]*memo\.txt/);
         expect((await (await request.get(`/api/sessions/${sessionId}/attachments`)).json()).files).toContainEqual(expect.objectContaining({ fileId, fileName: "memo.txt", mimeType: "text/plain", source: "widget" }));
 
-        // 서명한 주소는 내려받기로 열리고, 서명을 바꾸면 받지 못한다
+        // 서명한 주소는 다운로드로 열리고, 서명을 바꾸면 받지 못한다
         expect(url).toContain(`/api/files/${fileId}?`);
 
         const download = await request.get(url);
@@ -166,7 +166,7 @@ test.describe("앱 화면 7b", () =>
         expect((await request.get(forged.toString())).status()).toBe(403);
     });
 
-    test("대화 · 곁칸 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 곁칸에 선 동안 대화와 입력칸을 그대로 쓰며, 곁칸을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
+    test("대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 사이드 패널에 선 동안 대화와 입력칸을 그대로 쓰며, 사이드 패널을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
     {
         await open(page);
 
@@ -195,7 +195,7 @@ test.describe("앱 화면 7b", () =>
         await expect(panel.getByRole("heading", { name: "할 일 카드" })).toBeVisible();
         expect(await marked()).toBe("kept");
 
-        // 층의 화면은 곁칸의 빈 자리 위에 선다
+        // 층의 화면은 사이드 패널의 빈 자리 위에 선다
         const slot = await panel.locator('[data-slot="widget-stage-panel"]').boundingBox();
         const shown = await overlay.boundingBox();
 
@@ -203,11 +203,11 @@ test.describe("앱 화면 7b", () =>
         expect(Math.abs((shown?.x ?? 0) - (slot?.x ?? -100))).toBeLessThanOrEqual(1);
         expect(Math.abs((shown?.width ?? 0) - (slot?.width ?? -100))).toBeLessThanOrEqual(1);
 
-        // 곁칸에 선 동안 대화의 입력칸은 가려지지 않는다
-        await composer(page).fill("곁칸 옆에서 써요");
-        await expect(composer(page)).toHaveValue("곁칸 옆에서 써요");
+        // 사이드 패널에 선 동안 대화의 입력칸은 가려지지 않는다
+        await composer(page).fill("사이드 패널 옆에서 써요");
+        await expect(composer(page)).toHaveValue("사이드 패널 옆에서 써요");
 
-        // 곁칸의 머리에 틀의 도구가 서고, 작은 창으로 옮겨도 다시 뜨지 않는다
+        // 사이드 패널의 머리에 틀의 도구가 서고, 작은 창으로 옮겨도 다시 뜨지 않는다
         await panel.getByRole("button", { name: "작은 창" }).click();
         await expect(overlay).toHaveAttribute("data-mode", "pip");
         await expect(panel).toHaveCount(0);
@@ -314,7 +314,7 @@ test.describe("앱 화면 7b", () =>
         const deployment = await deploy(page.request, "하모니");
 
         await page.goto(`/sessions?instance=${deployment}`);
-        // 받는 이가 그 배포로 정해진 뒤에 고른다. 목록이 늦게 읽히면 고른 모델이 풀리고 보낼 배포가 비어 있다
+        // 받는 이가 그 배포로 정해진 뒤에 고른다. 목록이 늦게 읽히면 선택한 모델이 풀리고 보낼 배포가 비어 있다
         await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
         await page.getByRole("button", { name: "모델과 노력" }).click();
         await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
@@ -339,7 +339,7 @@ test.describe("앱 화면 7b", () =>
         const draft = overlay.getByRole("region", { name: "새 댓글", exact: true });
 
         await draft.getByRole("textbox").fill("@하");
-        await draft.getByRole("group", { name: "부를 수 있는 에이전트" }).getByRole("button", { name: "@하모니" }).click();
+        await draft.getByRole("group", { name: "멘션할 수 있는 에이전트" }).getByRole("button", { name: "@하모니" }).click();
         await expect(draft.getByRole("textbox")).toHaveValue("@하모니 ");
         await draft.getByRole("textbox").pressSequentially(TAPED_COMMENT.slice("@하모니 ".length));
         await draft.getByRole("button", { name: "댓글 남기기" }).click();

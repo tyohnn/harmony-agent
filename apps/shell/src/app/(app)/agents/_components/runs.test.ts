@@ -46,7 +46,7 @@ describe("실행 기록 거르기", () =>
         expect(filterRuns(runs, { ...ALL, trigger: "app" }).map((item) => item.status)).toEqual(["started"]);
     });
 
-    it("깨운 것과 결과를 함께 좁힌다", () =>
+    it("실행 계기과 결과를 함께 좁힌다", () =>
     {
         expect(filterRuns(runs, { ...ALL, trigger: "webhook", result: "failed" })).toHaveLength(1);
         expect(filterRuns(runs, { ...ALL, trigger: "schedule", result: "failed" })).toHaveLength(0);

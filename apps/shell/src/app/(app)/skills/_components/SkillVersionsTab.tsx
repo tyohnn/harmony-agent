@@ -19,13 +19,13 @@ import { SkillFolderView } from "./SkillFolderView";
 import { SkillReviewBadge, SkillReviewNote } from "./SkillReviewNote";
 
 /**
- * 스킬의 「버전」 탭. 맨 위에 새 버전 올리기, 그 아래 지금의 버전 목록(승인 · 제안 · 거절 · 점검 결과 · 파일과 앞 판과 견준 바뀜).
+ * 스킬의 「버전」 탭. 맨 위에 새 버전 업로드, 그 아래 지금의 버전 목록(승인 · 제안 · 거절 · 점검 결과 · 파일과 앞 판과 견준 바뀜).
  *
  * ⚠ 판은 폴더다(2026-11-07). 판을 펴면 파일 나무와 미리보기가 서고, 앞 판과 견줘 바뀐 파일에 표시를 단다. 지금 판과 기다리는 제안은 처음부터 펴 둔다.
  * ⚠ 새 판은 폴더를 고르거나 `SKILL.md` 글만 고쳐 올린다. 글만 고치면 `SKILL.md` 하나뿐인 폴더가 된다(앞 판의 다른 파일은 따라오지 않는다).
- * ⚠ 사람이 올린 판은 곧바로 서고 에이전트가 올린 판은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 까닭이 뜬다.
- * ⚠ 글 하나로 올리기와 승인 · 거절은 Server Action 이고 끝나면 서버가 상세를 다시 그린다(2026-11-12). 폴더로 올리는 갈래는 바이트 몸이 액션의 몸 한도를 넘을 수 있어
- *    브라우저가 창구를 그대로 부르고 끝나면 `router.refresh()` 한다(큰 몸 예외 — 서명한 올리기 주소로 옮길 몫).
+ * ⚠ 사람이 업로드한 판은 곧바로 서고 에이전트가 업로드한 판은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 까닭이 뜬다.
+ * ⚠ 글 하나로 업로드와 승인 · 거절은 Server Action 이고 끝나면 서버가 상세를 다시 그린다(2026-11-12). 폴더로 올리는 갈래는 바이트 몸이 액션의 몸 한도를 넘을 수 있어
+ *    브라우저가 창구를 그대로 부르고 끝나면 `router.refresh()` 한다(큰 몸 예외 — 서명한 업로드 주소로 옮길 몫).
  * ⚠ 판마다 리뷰어의 점검 결과를 단다(2026-11-07). 에이전트의 제안은 점검을 지나면 리뷰어가 승인한 판이 되고, 걸리면 까닭과 함께 사람이 정하기를 기다린다.
  */
 const STATUS = {
@@ -44,7 +44,7 @@ export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, startTransition] = useTransition();
 
-    /** `browser` 는 브라우저가 창구를 부른 길(폴더 올리기)이라 끝나면 직접 다시 그린다. 액션은 안에서 다시 그린다 */
+    /** `browser` 는 브라우저가 창구를 부른 길(폴더 업로드)이라 끝나면 직접 다시 그린다. 액션은 안에서 다시 그린다 */
     const run = (work: () => Promise<{ readonly ok: boolean; readonly error?: string }>, after?: () => void, browser = false): void =>
     {
         setProblem(null);
@@ -83,15 +83,15 @@ export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
                 ? null
                 : (
                     <Field>
-                        <FieldLabel htmlFor="skill-next">새 버전 올리기</FieldLabel>
+                        <FieldLabel htmlFor="skill-next">새 버전 업로드</FieldLabel>
                         <SkillFolderPicker label="새 버전 폴더" folder={folder} onFolder={setFolder} disabled={busy} />
                         {folder === null ? <Textarea id="skill-next" rows={12} className="font-mono text-[length:var(--ui-text-sm)]" value={text} onChange={(event) => setDraft(event.target.value)} /> : null}
                         <FieldDescription>
                             {folder !== null
-                                ? "고른 폴더가 새 버전이 돼요. 올리면 곧바로 지금 버전이 돼요."
+                                ? "선택한 폴더가 새 버전이 돼요. 업로드하면 곧바로 지금 버전이 돼요."
                                 : onlyEntry
-                                    ? "올리면 곧바로 지금 버전이 돼요. SKILL.md 맨 앞 이름은 스킬 이름과 같아야 해요."
-                                    : "글만 고쳐 올리면 SKILL.md 하나뿐인 버전이 돼요. 다른 파일까지 두려면 폴더를 골라 주세요."}
+                                    ? "업로드하면 곧바로 지금 버전이 돼요. SKILL.md 맨 앞 이름은 스킬 이름과 같아야 해요."
+                                    : "글만 고쳐 업로드하면 SKILL.md 하나뿐인 버전이 돼요. 다른 파일까지 두려면 폴더를 선택해 주세요."}
                         </FieldDescription>
                         <div className="flex gap-2">
                             <Button
@@ -106,7 +106,7 @@ export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
                                     folder !== null,
                                 )}
                             >
-                                버전 올리기
+                                버전 업로드
                             </Button>
                             {draft === null && folder === null
                                 ? null
@@ -119,7 +119,7 @@ export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
                                             setFolder(null);
                                         }}
                                     >
-                                        되돌리기
+                                        되실행하기
                                     </Button>
                                 )}
                         </div>

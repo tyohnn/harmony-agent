@@ -1,7 +1,7 @@
 import { connectionIssue } from "./snapshot";
 
 /**
- * 확장의 설정 화면. 창 주소와 잇기 열쇠를 받아 `chrome.storage.local` 에 두고, 그 주소에만 닿을 권한을 청한다.
+ * 확장의 설정 화면. 창 주소와 잇기 키를 받아 `chrome.storage.local` 에 두고, 그 주소에만 닿을 권한을 청한다.
  * ⚠ 권한은 그 창의 출처 하나만 청한다(`optional_host_permissions` 가운데). 다른 사이트에 닿을 권한은 받지 않는다.
  */
 const field = (id: string): HTMLInputElement =>
@@ -67,7 +67,7 @@ const save = async (): Promise<void> =>
 
     if (response === undefined || response.status === 401)
     {
-        show(response === undefined ? "창에 닿지 못했어요. 주소를 확인해 주세요." : "연결 코드가 맞지 않아요. 창에서 새로 만들어 주세요.");
+        show(response === undefined ? "창에 연결하지 못했어요. 주소를 확인해 주세요." : "연결 코드가 맞지 않아요. 창에서 새로 만들어 주세요.");
 
         return;
     }

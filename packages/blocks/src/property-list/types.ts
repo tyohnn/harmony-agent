@@ -52,7 +52,7 @@ export interface DateEdit
     readonly onCommit: (value: string | null) => void;
 }
 
-/** ③ 하나 고르기 */
+/** ③ 하나 선택 */
 export interface SelectEdit
 {
     readonly kind: "select";
@@ -63,7 +63,7 @@ export interface SelectEdit
     readonly onCommit: (value: string | null) => void;
 }
 
-/** ④ 여럿 고르기 — 칩과 더하기 */
+/** ④ 여럿 선택 — 칩과 더하기 */
 export interface MultiEdit
 {
     readonly kind: "multi";

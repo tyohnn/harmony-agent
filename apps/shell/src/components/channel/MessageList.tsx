@@ -138,7 +138,7 @@ export function MessageList({ items, names, activeThread, onOpenThread, onOpenFi
                                 <Face name={item.author} agent={item.agent} />
                                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                                     <Header name={item.author} at={item.at} now={now} />
-                                    <p className="text-muted-foreground">{item.version === 1 ? "파일을 올렸어요." : "새 버전을 올렸어요."}</p>
+                                    <p className="text-muted-foreground">{item.version === 1 ? "파일을 업로드했어요." : "새 버전을 업로드했어요."}</p>
                                     <button
                                         type="button"
                                         onClick={() => onOpenFile(item.path)}

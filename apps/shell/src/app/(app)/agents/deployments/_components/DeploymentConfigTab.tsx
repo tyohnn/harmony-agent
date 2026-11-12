@@ -60,7 +60,7 @@ export function DeploymentConfigTab({ detail, computer, environments, appEvents,
 
     return (
         <div className="flex flex-col">
-            <ConfigSection title="일반" description="이 배포가 무엇을 어디서 돌리는지예요.">
+            <ConfigSection title="일반" description="이 배포가 무엇을 어디서 실행하는지예요.">
                 <Value label="에이전트">
                     <span className="flex items-center gap-2">
                         <Link href={paths.agent(agent.id)} className="text-primary hover:underline">{agent.name}</Link>
@@ -72,7 +72,7 @@ export function DeploymentConfigTab({ detail, computer, environments, appEvents,
                 <Value label="환경">{environment === undefined ? "—" : environment.name}</Value>
                 <Value label="초기 메시지">
                     {deployment.initialMessage === undefined
-                        ? "없어요. 세션에서 말을 직접 적어요."
+                        ? "없어요. 세션에서 메시지를 직접 적어요."
                         : <p className="whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-foreground">{deployment.initialMessage}</p>}
                 </Value>
                 <Value label="예산">{deployment.budgetUsd === undefined ? "없어요" : `US$${deployment.budgetUsd}`}</Value>
@@ -93,7 +93,7 @@ export function DeploymentConfigTab({ detail, computer, environments, appEvents,
                                         </ul>
                                     </Value>
                                 )
-                                : <Value label="다음 실행">{deployment.status === "paused" ? "일시 중지해서 일정이 깨우지 않아요." : "보관한 배포라 일정이 깨우지 않아요."}</Value>}
+                                : <Value label="다음 실행">{deployment.status === "paused" ? "일시 중지해서 일정이 실행하지 않아요." : "보관한 배포라 일정이 실행하지 않아요."}</Value>}
                         </>
                     )}
                 {deployment.pausedReason?.type === "error" ? <p role="alert" className="text-destructive">{deployment.pausedReason.error.message}</p> : null}
@@ -103,15 +103,15 @@ export function DeploymentConfigTab({ detail, computer, environments, appEvents,
                 <DeploymentMemory deploymentId={deployment.id} view={memory} />
             </ConfigSection>
 
-            <ConfigSection title="웹훅" description="바깥에서 이 배포를 깨우는 주소예요.">
+            <ConfigSection title="웹훅" description="바깥에서 이 배포를 실행하는 주소예요.">
                 <WebhookPanel deployment={deployment} />
             </ConfigSection>
 
-            <ConfigSection title="앱 이벤트" description="설치한 앱의 이벤트가 이 배포를 깨우게 해요.">
+            <ConfigSection title="앱 이벤트" description="설치한 앱의 이벤트가 이 배포를 실행하게 해요.">
                 <AppEventsPanel deployment={deployment} choices={appEvents} />
             </ConfigSection>
 
-            <ConfigSection title="컴퓨터" description="세션이 도는 환경과 컴퓨터예요.">
+            <ConfigSection title="컴퓨터" description="세션이 실행되는 환경과 컴퓨터예요.">
                 <p className="truncate font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{deployment.home}</p>
                 <DeploymentComputer deployment={deployment} view={computer} environments={environments} onChange={onChange} />
             </ConfigSection>

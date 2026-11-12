@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { appEventWake, callbackPath, challengeReply, chooseEvents, hasEventsCapability, readEventList, readIncoming, subscribeFailureOf, subscribeParams, unsubscribeParams, type AppSubscription } from "./events";
 
 /**
- * 앱이 배포를 깨우는 MCP Events 구독(8b). 모양은 MCP Events 초안(SEP-3415)과 ChatGPT 의 「MCP Events」 문서를 따르고,
+ * 앱이 배포를 실행하는 MCP Events 구독(8b). 모양은 MCP Events 초안(SEP-3415)과 ChatGPT 의 「MCP Events」 문서를 따르고,
  * 받는 길은 웹훅 하나다.
  */
 
@@ -55,7 +55,7 @@ describe("MCP Events 구독", () =>
         expect(hasEventsCapability(undefined)).toBe(false);
     });
 
-    it("사람이 고른 사건은 앱이 낸 차례대로 겹치지 않게 두고, 앱이 내지 않는 이름이나 빈 선택은 거절한다", () =>
+    it("사람이 선택한 사건은 앱이 낸 차례대로 겹치지 않게 두고, 앱이 내지 않는 이름이나 빈 선택은 거절한다", () =>
     {
         const listed = [{ name: "card.added" }, { name: "card.completed" }];
 
@@ -121,7 +121,7 @@ describe("콜백이 받은 것", () =>
 
 describe("사건을 깨우기로 옮기기", () =>
 {
-    it("구독한 이름의 사건은 그 배포를 깨우고, 배포가 웹훅에 고른 대로 새 세션을 열거나 마지막 세션을 잇는다", () =>
+    it("구독한 이름의 사건은 그 배포를 깨우고, 배포가 웹훅에 선택한 대로 새 세션을 열거나 마지막 세션을 잇는다", () =>
     {
         expect(appEventWake(subscription, { webhookId: "evt_1", name: "card.added" }, { hookTarget: "new_session", initialMessage: "카드를 정리해 줘" }, app))
             .toMatchObject({ deploymentId: "d1", target: "new_session" });

@@ -58,11 +58,11 @@ export interface AppContext
     readonly toolUseId: string;
     readonly text: string;
     readonly source?: "state";
-    /** 화면 상태의 `imageIds`. 화면이 올리거나 고른 파일의 번호이고, 다음 차례에 모델이 그림으로 본다 */
+    /** 화면 상태의 `imageIds`. 화면이 올리거나 선택한 파일의 번호이고, 다음 차례에 모델이 그림으로 본다 */
     readonly images?: ReadonlyArray<string>;
 }
 
-/** 에이전트가 전한 말의 보낸 이. 사람의 말에는 없다 */
+/** 에이전트가 전한 메시지의 보낸 이. 사용자 메시지에는 없다 */
 export interface RelayedBy
 {
     readonly name: string;
@@ -156,7 +156,7 @@ export interface SessionView
     readonly background: ReadonlyArray<BackgroundTask>;
     readonly slashCommands: ReadonlyArray<string>;
     readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** 사람이 마지막으로 보낸 말에 고른 것. 입력칸이 다음 말의 기본값으로 쓴다 */
+    /** 사람이 마지막으로 보낸 말에 선택한 것. 입력칸이 다음 말의 기본값으로 쓴다 */
     readonly lastOptions?: TurnOptions;
     /** 마지막 모델 호출이 읽은 문맥의 크기 */
     readonly contextTokens?: number;

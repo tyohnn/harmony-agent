@@ -14,10 +14,10 @@ import { WIDGET_LABELS } from "./labels";
 import type { CommentsHost } from "./useWidgetComments";
 
 /**
- * 화면 댓글의 칸들이 함께 쓰는 조각(2026-11-09, 2a): 얼굴 · 가리키는 자리 · 글 칸 · 스레드의 손(해결 · 고치기 · 지우기) · 떠 있는 칸.
+ * 화면 댓글의 칸들이 함께 쓰는 조각(2026-11-09, 2a): 얼굴 · 가리키는 자리 · 글 칸 · 스레드의 손(해결 · 고치기 · 삭제) · 떠 있는 칸.
  *
- * ⚠ 고치기는 그 댓글을 쓴 사람에게만, 지우기는 스레드를 연 사람에게만 세운다. 판정은 커널이 다시 한다.
- * ⚠ 지우기는 답글까지 함께 지워 되돌릴 수 없으므로 확인을 받는다.
+ * ⚠ 고치기는 그 댓글을 쓴 사람에게만, 삭제는 스레드를 연 사람에게만 세운다. 판정은 커널이 다시 한다.
+ * ⚠ 삭제는 답글까지 함께 지워 되돌릴 수 없으므로 확인을 받는다.
  */
 export const COMMENT_LABELS = WIDGET_LABELS.comments;
 
@@ -134,7 +134,7 @@ export function CommentInput({ label, sendLabel, placeholder, initial = "", agen
     );
 }
 
-/** 스레드 하나의 손: 해결과 ⋯(고치기 · 지우기). 지우기는 확인을 받는다 */
+/** 스레드 하나의 손: 해결과 ⋯(고치기 · 삭제). 삭제는 확인을 받는다 */
 export function ThreadActions({ comments, thread, onEdit }: { readonly comments: CommentsHost; readonly thread: WidgetThreadView; readonly onEdit?: () => void })
 {
     const [removing, setRemoving] = useState(false);
@@ -188,7 +188,7 @@ export interface Spot
     readonly top: number;
 }
 
-/** 화면 위에 떠 있는 칸. 고른 자리 곁에 선다(`popoverAt`) */
+/** 화면 위에 떠 있는 칸. 선택한 자리 곁에 선다(`popoverAt`) */
 export function Floating({ at, size, label, children }: { readonly at: Spot; readonly size: Size; readonly label: string; readonly children: ReactNode })
 {
     return (

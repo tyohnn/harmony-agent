@@ -24,12 +24,12 @@ import { NavPendingRows, NavSection } from "./NavSection";
  *
  * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 팀도 채널처럼 줄 앞에 같은 표시를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
- * ⚠ 「다이렉트 메시지」의 「+」(DM 만들기)는 에이전트 배포하기 대화 상자를 열고, 배포하면 그 배포에게 첫 말을 보낼 화면으로 간다(2026-11-11).
- * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다.
+ * ⚠ 「다이렉트 메시지」의 「+」(DM 만들기)는 에이전트 배포하기 대화 상자를 열고, 배포하면 그 배포에게 첫 메시지를 보낼 화면으로 간다(2026-11-11).
+ * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다.
  *    「다이렉트 메시지」 묶음이 사이드바의 첫 묶음이고, 그 맨 위 줄이 하모니와의 DM 이다(2026-11-11, 2026-11-10 의 「사이드바 맨 위 한 줄」을 바꿨다).
  *    하모니가 목록에 없으면 그 줄은 서지 않는다. 「최근 세션」 묶음은 걷었다.
  * ⚠ 「팀」 묶음 머리의 돋보기는 「팀 둘러보기」 창(`BrowseTeamsDialog`)을 연다. 창의 상태는 이 겹이 쥔다.
- * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 묶음의 이름만 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
+ * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 패키지의 이름만 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
  */
 const BADGES = 2;
 
@@ -44,7 +44,7 @@ function Waiting()
     return <span aria-label="승인을 기다려요" className="ml-auto size-2 shrink-0 rounded-full bg-primary" />;
 }
 
-/** DM 한 줄의 틀. 그 배포와 나의 DM 세션으로 가고, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다 */
+/** DM 한 줄의 틀. 그 배포와 나의 DM 세션으로 가고, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다 */
 function DirectLink({ direct, active, face }: { readonly direct: DirectRow; readonly active: boolean; readonly face: ReactNode })
 {
     return (
@@ -58,7 +58,7 @@ function DirectLink({ direct, active, face }: { readonly direct: DirectRow; read
     );
 }
 
-/** 「다이렉트 메시지」 묶음의 한 줄 */
+/** 「다이렉트 메시지」 패키지의 한 줄 */
 function DirectItem({ direct, active }: { readonly direct: DirectRow; readonly active: boolean })
 {
     return <DirectLink direct={direct} active={active} face={<Initial name={direct.name} />} />;

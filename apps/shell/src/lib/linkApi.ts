@@ -10,7 +10,7 @@ import { json, send, type Sent } from "./request";
 /**
  * 드라이브의 링크를 붙여 넣고 여는 창구(2026-11-06). 링크는 드라이브 파일(`.link`)이라 붙여 넣기는 드라이브의 쓰기 그대로이고, 열기는 `/api/drive/open` 이다.
  *
- * ⚠ 링크가 아닌 파일도 같은 `/api/drive/open` 으로 연다. 서버가 파일의 형식으로 열 앱을 고르고, 앱의 도구에는 서명한 내려받기 주소를 넘긴다(`input.url`).
+ * ⚠ 링크가 아닌 파일도 같은 `/api/drive/open` 으로 연다. 서버가 파일의 형식으로 열 앱을 고르고, 앱의 도구에는 서명한 다운로드 주소를 넘긴다(`input.url`).
  * ⚠ 붙여 넣은 주소는 보내기 전에 도메인의 `checkLink` 로 한 번 재고, 서버가 같은 검사를 다시 한다.
  */
 const Link = Schema.Struct({ url: Schema.String, title: Schema.optionalKey(Schema.String) });
@@ -60,10 +60,10 @@ const Default = Schema.Struct({
 
 export type LinkDefault = typeof Default.Type;
 
-/** 「항상 이 앱으로 열기」로 고른 앱의 목록(`GET /api/drive/defaults`). 서버의 첫 읽기(`app/(app)/apps/_lib/loadLinkDefaults.ts`)가 읽는다 */
+/** 「항상 이 앱으로 열기」로 선택한 앱의 목록(`GET /api/drive/defaults`). 서버의 첫 읽기(`app/(app)/apps/_lib/loadLinkDefaults.ts`)가 읽는다 */
 export const LinkDefaultsPage = Schema.Struct({ rows: Schema.Array(Default) });
 
-/* 고른 앱을 모아 보는 읽기는 서버가(`loadLinkDefaults`), 잊게 하는 바꾸기는 Server Action 이 한다(`(app)/_lib/appActions.ts`, 2026-11-12) */
+/* 선택한 앱을 모아 보는 읽기는 서버가(`loadLinkDefaults`), 잊게 하는 바꾸기는 Server Action 이 한다(`(app)/_lib/appActions.ts`, 2026-11-12) */
 
 export type SavedLink = { readonly kind: "saved"; readonly path: string } | { readonly kind: "conflict"; readonly path: string } | { readonly kind: "failed"; readonly error: string };
 

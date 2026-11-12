@@ -132,7 +132,7 @@ export function LinkView({ space, path, file = false, initial }: { readonly spac
 
             {state.kind === "choose"
                 ? (
-                    <div role="group" aria-label="앱 고르기" className="flex flex-col gap-3">
+                    <div role="group" aria-label="앱 선택" className="flex flex-col gap-3">
                         <p className="font-medium">어느 앱으로 열까요?</p>
                         <ul className="flex flex-wrap gap-2">
                             {state.openers.map((opener) => (
@@ -145,7 +145,7 @@ export function LinkView({ space, path, file = false, initial }: { readonly spac
                             <Checkbox checked={always} onCheckedChange={(on) => setAlways(on)} />
                             항상 이 앱으로 열기
                         </label>
-                        <p className={note}>고른 앱은 <NextLink className="underline underline-offset-2" href={paths.linkDefaults()}>기본 앱</NextLink>에서 지울 수 있어요.</p>
+                        <p className={note}>선택한 앱은 <NextLink className="underline underline-offset-2" href={paths.linkDefaults()}>기본 앱</NextLink>에서 삭제할 수 있어요.</p>
                     </div>
                 )
                 : null}

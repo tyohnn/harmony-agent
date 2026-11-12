@@ -193,7 +193,7 @@ describe("토큰과 갱신 규칙", () =>
         expect(freshness({}, NOW, minute)).toBe("fresh");
     });
 
-    it("invalid_grant 는 다시 연결해야 하는 거절이고, 5xx · 429 · 닿지 않음은 잠시의 일이다", () =>
+    it("invalid_grant 는 다시 연결해야 하는 거절이고, 5xx · 429 · 연결할 수 없음은 잠시의 일이다", () =>
     {
         expect(tokenErrorOf(400, { error: "invalid_grant" })).toBe("invalid-grant");
         expect(tokenErrorOf(401, { error: "invalid_client" })).toBe("invalid-client");

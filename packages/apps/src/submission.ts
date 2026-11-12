@@ -20,7 +20,7 @@ export const TestCase = Schema.Struct({
     description: Schema.optionalKey(Schema.String),
     /** 사람이 말한 것 */
     prompt: Schema.String,
-    /** 불릴 도구(없으면 부르지 않아야 한다) */
+    /** 호출될 도구(없으면 부르지 않아야 한다) */
     tool: Schema.optionalKey(Schema.String),
     /** 보여야 할 것. 실패 케이스는 비어 있을 수 있다(앱이 불리지 않는 것이 기대다) */
     expected: Schema.String,
@@ -167,15 +167,15 @@ export const readReviewDraft = (input: unknown): DraftRead =>
 
 const blank = (value: string | undefined): boolean => value === undefined || value.trim() === "";
 
-/** 케이스 하나에 빠진 칸. 성공은 말 · 불릴 도구 · 기대 결과, 실패는 시나리오 · 말이다(ChatGPT 의 제출과 같다) */
+/** 케이스 하나에 빠진 칸. 성공은 말 · 호출될 도구 · 기대 결과, 실패는 시나리오 · 말이다(ChatGPT 의 제출과 같다) */
 const missingField = (entry: TestCase, kind: "positive" | "negative"): string | undefined =>
 {
     if (kind === "negative")
     {
-        return blank(entry.description) ? "시나리오" : blank(entry.prompt) ? "말" : undefined;
+        return blank(entry.description) ? "시나리오" : blank(entry.prompt) ? "프롬프트" : undefined;
     }
 
-    return blank(entry.prompt) ? "말" : blank(entry.tool) ? "불릴 도구" : blank(entry.expected) ? "기대 결과" : undefined;
+    return blank(entry.prompt) ? "프롬프트" : blank(entry.tool) ? "호출될 도구" : blank(entry.expected) ? "기대 결과" : undefined;
 };
 
 /**
@@ -189,7 +189,7 @@ export const reviewInfoOf = (read: Pick<BundleRead, "review" | "publication">, d
 
     if (positive.length !== POSITIVE_CASES || negative.length !== NEGATIVE_CASES)
     {
-        return { ok: false, reason: `묶음 ZIP에 성공 케이스 ${POSITIVE_CASES}개와 실패 케이스 ${NEGATIVE_CASES}개를 적어 주세요(지금 ${positive.length}개 · ${negative.length}개).` };
+        return { ok: false, reason: `패키지 ZIP에 성공 케이스 ${POSITIVE_CASES}개와 실패 케이스 ${NEGATIVE_CASES}개를 적어 주세요(지금 ${positive.length}개 · ${negative.length}개).` };
     }
 
     for (const [kind, cases, label] of [["positive", positive, "성공 케이스"], ["negative", negative, "실패 케이스"]] as const)
@@ -200,7 +200,7 @@ export const reviewInfoOf = (read: Pick<BundleRead, "review" | "publication">, d
 
             if (missing !== undefined)
             {
-                return { ok: false, reason: `${label} ${index + 1}의 ${missing} 칸이 비어 있어요. 묶음 ZIP을 고쳐 다시 올려 주세요.` };
+                return { ok: false, reason: `${label} ${index + 1}의 ${missing} 칸이 비어 있어요. 패키지 ZIP을 고쳐 다시 업로드해 주세요.` };
             }
         }
     }
@@ -267,7 +267,7 @@ export const move = (status: SubmissionStatus, action: Action, actor: ReviewActo
 
     if (action === "reject" && (note ?? "").trim() === "")
     {
-        return { ok: false, reason: "거절하는 까닭을 적어 주세요." };
+        return { ok: false, reason: "거절 사유을 적어 주세요." };
     }
 
     return { ok: true, status: rule.to };
@@ -289,7 +289,7 @@ const skillIssues = (files: Readonly<Record<string, string>>): ReadonlyArray<{ r
 
 export const skillFindings = (files: Readonly<Record<string, string>>): ReadonlyArray<string> => skillIssues(files).map((issue) => issue.text);
 
-/** 제출의 검사. 커넥터 · 도메인 · 마지막 스캔 · 묶음의 칸 · 스킬로 짓는다 */
+/** 제출의 검사. 커넥터 · 도메인 · 마지막 스캔 · 패키지의 칸 · 스킬로 짓는다 */
 export const submissionChecks = (input: {
     readonly read: BundleRead;
     readonly skillFiles: Readonly<Record<string, string>>;
@@ -301,9 +301,9 @@ export const submissionChecks = (input: {
     const findings = skillIssues(input.skillFiles);
 
     return [
-        { name: "connector", ok: input.connector !== undefined, ...(input.connector === undefined ? { detail: "묶음의 서버 주소로 커넥터를 먼저 등록해 주세요." } : {}) },
+        { name: "connector", ok: input.connector !== undefined, ...(input.connector === undefined ? { detail: "패키지의 서버 주소로 커넥터를 먼저 등록해 주세요." } : {}) },
         { name: "domain", ok: input.connector?.verified === true || input.connector?.platform === true, ...(input.connector?.verified === true || input.connector?.platform === true ? {} : { detail: "커넥터의 도메인을 확인해 주세요." }) },
-        { name: "reachable", ok: input.scan?.reachable === true, ...(input.scan?.reachable === true ? {} : { detail: "커넥터 주소에 닿지 않아요. 다시 스캔해 주세요." }) },
+        { name: "reachable", ok: input.scan?.reachable === true, ...(input.scan?.reachable === true ? {} : { detail: "커넥터 주소에 연결할 수 없어요. 다시 스캔해 주세요." }) },
         { name: "annotations", ok: annotationIssues.length === 0, ...(annotationIssues.length === 0 ? {} : { detail: `도구 주석을 고칠 곳이 ${annotationIssues.length}개 있어요.` }) },
         { name: "privacy", ok: input.read.privacyPolicyUrl !== undefined, ...(input.read.privacyPolicyUrl === undefined ? { detail: "처리방침 주소를 적어 주세요." } : {}) },
         { name: "support", ok: input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined, ...(input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined ? {} : { detail: "지원 메일이나 웹사이트를 적어 주세요." }) },
@@ -313,11 +313,11 @@ export const submissionChecks = (input: {
 
 export const checksPass = (checks: ReadonlyArray<CheckResult>): boolean => checks.every((check) => check.ok);
 
-/** 검사의 이름을 사람의 말로 */
+/** 검사의 이름을 사용자 메시지로 */
 export const CHECK_LABELS: Readonly<Record<CheckName, string>> = {
     connector: "커넥터 등록",
     domain: "도메인 소유 확인",
-    reachable: "주소에 닿음",
+    reachable: "주소에 연결됨",
     annotations: "도구 주석",
     privacy: "처리방침",
     support: "지원 창구",
@@ -332,7 +332,7 @@ export const firstReview = (input: { readonly read: BundleRead; readonly checks:
     const added = input.published === undefined ? input.read.permissions : addedPermissions(input.read, input.published.permissions);
     const lines = [
         input.published === undefined ? "첫 버전이에요." : input.read.server.url === input.published.server.url ? "서버 주소는 그대로예요." : "서버 주소가 바뀌었어요.",
-        added.length === 0 ? "새로 청하는 권한이 없어요." : `새로 청하는 권한: ${added.join(", ")}.`,
+        added.length === 0 ? "새로 요청하는 권한이 없어요." : `새로 요청하는 권한: ${added.join(", ")}.`,
         `도구 ${input.toolCount}개 · 스킬 ${input.read.skills.length}개예요.`,
         checksPass(input.checks) ? "검사를 모두 지났어요. 테스트 케이스대로 써 보고 승인해도 좋아요." : "검사에 걸린 것이 있어요. 거절을 권해요.",
     ];

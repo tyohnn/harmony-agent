@@ -1,8 +1,5 @@
 import { Schema } from "effect";
 
-import { paths } from "./paths";
-import { read } from "./request";
-
 /**
  * 에이전트 개요 · 세션 목록 · 관찰 가능성이 함께 읽는 세션 수치(커널의 `sessionStats`)와 그 셈.
  *
@@ -29,9 +26,6 @@ export const SessionStatRow = Schema.Struct({
 
 export type SessionStatRow = typeof SessionStatRow.Type;
 
-/** 최근 `days` 일 안에 활동한 세션의 수치. 읽지 못하면 빈 목록이다 */
-export const listSessionStats = async (days = 30): Promise<ReadonlyArray<SessionStatRow>> => (await read(Schema.Array(SessionStatRow), paths.agentStatsApi(days))) ?? [];
-
 /** 오류율(0~1). 세션이 없으면 `undefined` */
 export const errorRate = (sessions: ReadonlyArray<SessionStatRow>): number | undefined =>
     sessions.length === 0 ? undefined : sessions.filter((session) => session.errored).length / sessions.length;
@@ -49,12 +43,12 @@ export const STATUS_GROUPS: ReadonlyArray<{ readonly value: StatusGroup | "all";
     { value: "done", label: "끝남" },
 ];
 
-/** 도는 중(시작 · 실행)은 실행 중, 승인을 기다리면 대기, 끝났거나 멈췄으면 끝남 */
+/** 실행 중(시작 · 실행)은 실행 중, 승인을 기다리면 대기, 끝났거나 멈췄으면 끝남 */
 export const statusGroup = (status: string): StatusGroup => (status === "starting" || status === "running" ? "running" : status === "waiting" ? "waiting" : "done");
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
-/** 이 브라우저의 시간대로 본 날짜 열쇠(`2026-11-08`) */
+/** 이 브라우저의 시간대로 본 날짜 키(`2026-11-08`) */
 export const dayKey = (at: number): string =>
 {
     const date = new Date(at);
@@ -66,11 +60,11 @@ const DAY_MS = 86_400_000;
 
 export interface DailySeries
 {
-    /** 오래된 날부터 `days` 개의 날짜 열쇠 */
+    /** 오래된 날부터 `days` 개의 날짜 키 */
     readonly days: ReadonlyArray<string>;
-    /** 묶음 열쇠(에이전트)들. 많이 쓴 것부터 */
+    /** 묶음 키(에이전트)들. 많이 쓴 것부터 */
     readonly keys: ReadonlyArray<string>;
-    /** `counts[key][i]` 가 `days[i]` 날 그 묶음의 세션 수 */
+    /** `counts[key][i]` 가 `days[i]` 날 그 패키지의 세션 수 */
     readonly counts: Readonly<Record<string, ReadonlyArray<number>>>;
     readonly max: number;
 }

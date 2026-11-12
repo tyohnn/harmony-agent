@@ -34,8 +34,8 @@ import { SkillCreateDialog } from "./SkillCreateDialog";
 import { SkillReviewQueue } from "./SkillReviewQueue";
 
 /**
- * 스킬. 줄 목록 두 묶음이다(2026-11-08): 「직접 만든 스킬」(앱에 속하지 않은 조직의 스킬, 독립 스킬)과 「앱의 스킬」(설치한 앱이 묶음에 담은 것).
- * 판이 쌓이고, 사람이 올린 판은 곧바로 서며, 에이전트가 올린 판은 제안으로 사람이 정하기를 기다린다.
+ * 스킬. 줄 목록 두 묶음이다(2026-11-08): 「직접 만든 스킬」(앱에 속하지 않은 조직의 스킬, 독립 스킬)과 「앱의 스킬」(설치한 앱이 패키지에 담은 것).
+ * 판이 쌓이고, 사람이 업로드한 판은 곧바로 서며, 에이전트가 업로드한 판은 제안으로 사람이 정하기를 기다린다.
  *
  * ⚠ 앱에 든 스킬은 설치한 앱의 목록(`/api/apps`, 설치한 앱 화면과 같은 창구)에서 읽어 오고, 읽기 전용이라 고치는 단추가 없다.
  * ⚠ **두 묶음과 심사 대기는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 보관은 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
@@ -168,7 +168,7 @@ export function SkillsScreen({ skills, apps, queue }: { readonly skills: Readonl
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>{`「${archiving?.name ?? ""}」 스킬을 보관할까요?`}</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 버전도 올릴 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
+                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 버전도 업로드할 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

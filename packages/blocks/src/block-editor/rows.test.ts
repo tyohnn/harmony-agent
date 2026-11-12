@@ -77,7 +77,7 @@ describe("놓을 자리", () =>
         assert.deepStrictEqual([nested?.mode, nested?.insertAt], ["nest", 14]);
     });
 
-    it("마지막 안쪽 항목 뒤는 안쪽 깊이와 바깥 깊이 둘 다 고를 수 있다", () =>
+    it("마지막 안쪽 항목 뒤는 안쪽 깊이와 바깥 깊이 둘 다 선택할 수 있다", () =>
     {
         const inner = dropAt(doc, [last], 151, 245);
         const outer = dropAt(doc, [last], 126, 245);
@@ -86,7 +86,7 @@ describe("놓을 자리", () =>
         assert.strictEqual(outer?.insertAt, 45);
     });
 
-    it("가로 위치가 어느 깊이에도 닿지 않으면 가장 바깥 깊이다", () =>
+    it("가로 위치가 어느 깊이에도 연결할 수 없으면 가장 바깥 깊이다", () =>
     {
         assert.strictEqual(dropAt(doc, [last], 0, 245)?.lineLeft, 125);
     });
@@ -148,7 +148,7 @@ describe("키보드로 옮기는 블록 선택", () =>
         assert.deepStrictEqual(stepSelection(rows, { anchor: 40, focus: 40 }, "down", false).selected, [40]);
     });
 
-    it("Shift 를 누르면 처음 고른 줄에서 지금 줄까지 여럿을 고른다. 부모가 들면 그 안쪽 줄은 부모에 묻힌다", () =>
+    it("Shift 를 누르면 처음 선택한 줄에서 지금 줄까지 여럿을 고른다. 부모가 들면 그 안쪽 줄은 부모에 묻힌다", () =>
     {
         const first = stepSelection(rows, start, "down", true);
 
@@ -157,7 +157,7 @@ describe("키보드로 옮기는 블록 선택", () =>
         assert.deepStrictEqual(stepSelection(rows, { anchor: 15, focus: 15 }, "up", true).selected, [10]);
     });
 
-    it("여럿을 고른 채 Shift 없이 누르면 지금 줄에서 한 칸 옮긴 줄 하나만 남는다", () =>
+    it("여럿을 선택한 채 Shift 없이 누르면 지금 줄에서 한 칸 옮긴 줄 하나만 남는다", () =>
     {
         assert.deepStrictEqual(stepSelection(rows, { anchor: 1, focus: 10 }, "down", false).selected, [15]);
     });

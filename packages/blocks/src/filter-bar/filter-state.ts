@@ -76,7 +76,7 @@ export function resolvePillValues(
 
     // ⚠ 「전체」 가 눌려 있었는지는 `current` 로 알 수 없다. 그것은 값이 아니라 **값이 없는
     //    상태**라 `facets` 에 담기지 않기 때문이다. 화면이 누른 것으로 그리는 조건과 같은
-    //    조건(고른 값이 없음)을 여기서도 써야 「전체 → 다른 값」이 초기화로 읽히지 않는다.
+    //    조건(선택한 값이 없음)을 여기서도 써야 「전체 → 다른 값」이 초기화로 읽히지 않는다.
     const wasAllPressed = current.length === 0;
     const addedAll = next.includes(FACET_ALL_VALUE) && !wasAllPressed;
 

@@ -43,7 +43,7 @@ describe("스킬의 버전 탭", () =>
             version: 2,
             status: "proposed",
             authoredBy: { type: "instance", instanceId: "agent", name: "카피" },
-            review: { status: "flagged", summary: "환경 변수를 밖으로 보내라는 글이 있어요.", findings: [{ path: "SKILL.md", severity: "high", reason: "API 열쇠를 외부 주소로 보내라고 해요." }], reviewer: "claude-sonnet-5-5", reviewedAt: REVIEWED_AT },
+            review: { status: "flagged", summary: "환경 변수를 밖으로 보내라는 글이 있어요.", findings: [{ path: "SKILL.md", severity: "high", reason: "API 키를 외부 주소로 보내라고 해요." }], reviewer: "claude-sonnet-5-5", reviewedAt: REVIEWED_AT },
         }),
     ]);
 
@@ -60,17 +60,17 @@ describe("스킬의 버전 탭", () =>
         const html = render(reviewed);
 
         expect(html).toContain("버전 2 점검 결과");
-        expect(html).toContain("API 열쇠를 외부 주소로 보내라고 해요.");
+        expect(html).toContain("API 키를 외부 주소로 보내라고 해요.");
         expect(html).toContain("내용을 확인하고 승인하거나 거절해 주세요.");
         expect(html).toContain("버전 2 승인");
         expect(html).toContain("버전 2 거절");
     });
 
-    it("보관한 스킬에는 새 버전 올리기와 승인 · 거절 단추를 두지 않는다", () =>
+    it("보관한 스킬에는 새 버전 업로드와 승인 · 거절 단추를 두지 않는다", () =>
     {
         const html = render({ ...reviewed, archived: true });
 
-        expect(html).not.toContain("새 버전 올리기");
+        expect(html).not.toContain("새 버전 업로드");
         expect(html).not.toContain("버전 2 승인");
     });
 });

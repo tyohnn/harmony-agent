@@ -43,7 +43,7 @@ function Preview({ skillId, version, file, rendered }: { readonly skillId: strin
     if (text)
     {
         return body === undefined
-            ? <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">파일을 읽지 못했어요. 다시 골라 주세요.</p>
+            ? <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">파일을 읽지 못했어요. 다시 선택해 주세요.</p>
             : rendered && isMarkdownPath(file.path)
                 ? <div aria-label={`${file.path} 보기`} className="max-h-96 min-h-24 overflow-auto rounded bg-muted/40 px-4 py-3"><Markdown text={splitSkillText(body ?? "").body} /></div>
                 : <pre aria-label={`${file.path} 내용`} className="max-h-96 min-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/40 px-3 py-2 font-mono text-[length:var(--ui-text-xs)]">{body ?? ""}</pre>;
@@ -58,9 +58,9 @@ function Preview({ skillId, version, file, rendered }: { readonly skillId: strin
 }
 
 /**
- * 판 하나의 폴더(2026-11-07). 왼쪽은 파일 나무(크기와 앞 판과 견준 바뀜), 오른쪽은 고른 파일의 미리보기다.
+ * 판 하나의 폴더(2026-11-07). 왼쪽은 파일 나무(크기와 앞 판과 견준 바뀜), 오른쪽은 선택한 파일의 미리보기다.
  *
- * ⚠ 바뀜은 앞 판과 경로별 해시를 견준다(`compareSkillFiles`). 첫 판에는 달지 않는다. 지운 파일은 나무에 없으니 아래에 따로 적는다.
+ * ⚠ 바뀜은 앞 판과 경로별 해시를 견준다(`compareSkillFiles`). 첫 판에는 달지 않는다. 삭제한 파일은 나무에 없으니 아래에 따로 적는다.
  * ⚠ 글은 창구가 `text/plain` 으로 주는 것을 그대로 `<pre>` 에 그린다. 그림은 `<img>` 로, 나머지는 받기 단추만 둔다.
  */
 export function SkillFolderView({ skillId, version, files, before }: {
@@ -102,7 +102,7 @@ export function SkillFolderView({ skillId, version, files, before }: {
                         );
                     }}
                 />
-                {removed.length === 0 ? null : <p className="pl-1.5 text-muted-foreground">{`앞 판에서 지운 파일: ${removed.join(", ")}`}</p>}
+                {removed.length === 0 ? null : <p className="pl-1.5 text-muted-foreground">{`앞 판에서 삭제한 파일: ${removed.join(", ")}`}</p>}
             </nav>
             {chosen === undefined
                 ? null

@@ -36,7 +36,7 @@ describe("떠 있는 화면에 바뀐 값 알리기", () =>
         ]);
     });
 
-    it("곁칸과 크게 보기 사이를 옮기면 displayMode 는 싣지 않고 containerDimensions 만 host-context-changed 로 보낸다 — 앱이 받는 방식은 바뀌지 않았다", () =>
+    it("사이드 패널과 크게 보기 사이를 옮기면 displayMode 는 싣지 않고 containerDimensions 만 host-context-changed 로 보낸다 — 앱이 받는 방식은 바뀌지 않았다", () =>
     {
         const panel: FrameSnapshot = { ...shown, place: "panel", width: 520, maxHeight: 700 };
 

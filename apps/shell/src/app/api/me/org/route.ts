@@ -17,7 +17,7 @@ export async function PUT(request: Request): Promise<Response>
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "바꿀 조직을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "바꿀 조직을 선택해 주세요." }, { status: 400 });
     }
 
     const chosen = await chooseTenant(jarOf(request.headers.get("cookie")), body.value.tenantId, kernelEnv(), new Date());

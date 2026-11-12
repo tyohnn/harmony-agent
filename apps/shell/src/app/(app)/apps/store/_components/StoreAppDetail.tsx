@@ -33,13 +33,13 @@ import { detailSubtitle, hostOf, isNewListing, skillDetailSubtitle, tabLabel } f
 import type { StoreAppPage } from "../../_lib/loadApps";
 
 /**
- * 스토어의 앱 하나(7c-4). 머리(아이콘 · 이름 · 「만든 곳 · 버전 · 스킬 N」)와 밑줄 탭 넷(개요 · 내용 · 스킬 · 커넥터)이다. 개요에는 설명 · 해 볼 말 ·
- * 동의가 서고, 오른쪽 판에 「커넥터와 도구」가 선다. 설치 전이면 머리 오른쪽에 「조직에 설치하기」, 설치 뒤면 `···`(앱 열기 · 권한 · 지우기)가 선다.
+ * 스토어의 앱 하나(7c-4). 머리(아이콘 · 이름 · 「만든 곳 · 버전 · 스킬 N」)와 밑줄 탭 넷(개요 · 내용 · 스킬 · 커넥터)이다. 개요에는 설명 · 예시 프롬프트 ·
+ * 동의가 서고, 오른쪽 판에 「커넥터와 도구」가 선다. 설치 전이면 머리 오른쪽에 「조직에 설치하기」, 설치 뒤면 `···`(앱 열기 · 권한 · 삭제)가 선다.
  * 새 판이 권한을 더 청하면 「업데이트하기」가 그 권한의 동의를 다시 묻는다.
  *
  * ⚠ 주소의 `?then=open` 이 있으면(딥링크로 왔으면) 설치한 뒤 「앱 열기」로 이어 간다.
  * ⚠ 동의 스위치는 개요 탭에 서고 설치 단추는 머리에 선다. 둘이 같은 상태(`useInstall`)를 쓰므로 다른 탭에 가 있어도 켠 것만 허용해 설치한다.
- * ⚠ **앱 · 연결 · 스킬 사용 현황은 서버가 함께 읽어 넘긴다**(`StoreAppPage`, `apps/_lib/loadApps.ts`). 설치 · 업데이트 · 지우기는 Server Action 이고(2026-11-12),
+ * ⚠ **앱 · 연결 · 스킬 사용 현황은 서버가 함께 읽어 넘긴다**(`StoreAppPage`, `apps/_lib/loadApps.ts`). 설치 · 업데이트 · 삭제는 Server Action 이고(2026-11-12),
  *    설치한 자리에 머물면 서버가 다시 그리고 「앱 열기」로 이어 가거나 앱 목록으로 가면 옮겨 간다.
  */
 
@@ -85,7 +85,7 @@ function useInstall(row: StoreAppView)
 
 type InstallState = ReturnType<typeof useInstall>;
 
-/** 청하는 권한마다의 동의와 대화 공유. 단추는 머리의 「조직에 설치하기」 */
+/** 요청하는 권한마다의 동의와 대화 공유. 단추는 머리의 「조직에 설치하기」 */
 function Consent({ row, state }: { readonly row: StoreAppView; readonly state: InstallState })
 {
     const requested = permissionsOf(row);
@@ -111,7 +111,7 @@ function PermissionList({ row }: { readonly row: StoreAppView })
     const permissions = permissionsOf(row);
 
     return permissions.length === 0
-        ? <span className="text-muted-foreground">청하는 권한이 없어요.</span>
+        ? <span className="text-muted-foreground">요청하는 권한이 없어요.</span>
         : <ul className="flex flex-col gap-1">{permissions.map((permission) => <li key={permission}>{PERMISSION_COPY[permission].title}</li>)}</ul>;
 }
 
@@ -174,7 +174,7 @@ function Overview({ row, install, skillsMode, usage }: { readonly row: StoreAppV
                     ? null
                     : (
                         <section aria-labelledby="app-prompts" className="flex flex-col gap-2">
-                            <h2 id="app-prompts" className="font-medium">해 볼 말</h2>
+                            <h2 id="app-prompts" className="font-medium">예시 프롬프트</h2>
                             <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">{app.prompts.map((prompt) => <li key={prompt}>「{prompt}」</li>)}</ul>
                         </section>
                     )}
@@ -198,7 +198,7 @@ function Contents({ row }: { readonly row: StoreAppView })
                     <dd>{app.version}</dd>
                     <dt className="text-muted-foreground">주소</dt>
                     <dd><code className="break-all">{app.server.url}</code></dd>
-                    <dt className="text-muted-foreground">청하는 권한</dt>
+                    <dt className="text-muted-foreground">요청하는 권한</dt>
                     <dd><PermissionList row={row} /></dd>
                     {app.privacyPolicyUrl === undefined ? null : <><dt className="text-muted-foreground">개인정보</dt><dd><a href={app.privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">개인정보 처리방침</a></dd></>}
                     {app.supportEmail === undefined ? null : <><dt className="text-muted-foreground">문의</dt><dd>{app.supportEmail}</dd></>}
@@ -220,7 +220,7 @@ function Skills({ row, skillsMode }: { readonly row: StoreAppView; readonly skil
 
     return (
         <section aria-label="스킬" className="flex flex-col gap-3 pt-6">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/로 부르거나 에이전트가 알아서 써요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/로 호출하거나 에이전트가 알아서 써요.</p>
             {skills.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱에는 스킬이 없어요.</span> : <AppSkillList skills={skills} />}
         </section>
     );
@@ -248,7 +248,7 @@ function Connectors({ row, connection }: { readonly row: StoreAppView; readonly 
     );
 }
 
-/** 설치한 뒤 머리 오른쪽의 `···`. 앱 열기 · 권한은 위, 지우기는 구분선 아래 맨 끝의 빨간 글이다 */
+/** 설치한 뒤 머리 오른쪽의 `···`. 앱 열기 · 권한은 위, 삭제는 구분선 아래 맨 끝의 빨간 글이다 */
 function InstalledMenu({ row, onPermissions, onRemove }: { readonly row: StoreAppView; readonly onPermissions: () => void; readonly onRemove: () => void })
 {
     const router = useRouter();
@@ -260,7 +260,7 @@ function InstalledMenu({ row, onPermissions, onRemove }: { readonly row: StoreAp
                 <DropdownMenuItem onClick={() => router.push(paths.openApp(row.listing.slug))}>앱 열기</DropdownMenuItem>
                 <DropdownMenuItem onClick={onPermissions}>권한</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={onRemove}><Trash aria-hidden />지우기</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onClick={onRemove}><Trash aria-hidden />삭제</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -321,7 +321,7 @@ function Detail({ page }: { readonly page: StoreAppPage })
             <AlertDialog open={removing} onOpenChange={setRemoving}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>{`「${app.displayName}」 앱을 지울까요?`}</AlertDialogTitle>
+                        <AlertDialogTitle>{`「${app.displayName}」 앱을 삭제할까요?`}</AlertDialogTitle>
                         <AlertDialogDescription>이 조직의 에이전트가 더는 이 앱을 쓰지 못해요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -343,7 +343,7 @@ function Detail({ page }: { readonly page: StoreAppPage })
                                 });
                             }}
                         >
-                            지우기
+                            삭제
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

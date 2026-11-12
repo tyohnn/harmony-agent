@@ -99,7 +99,7 @@ export const writeFile = async (space: SpaceScope, change: { readonly path: stri
 };
 
 /**
- * 사람이 고른 파일 하나를 바이트 그대로 올린다. 처음 올리는 파일이면 기준 판은 0 이고, 같은 경로에 파일이 있으면 `conflict` 다.
+ * 사람이 선택한 파일 하나를 바이트 그대로 올린다. 처음 올리는 파일이면 기준 판은 0 이고, 같은 경로에 파일이 있으면 `conflict` 다.
  *
  * ⚠ 4MB 를 넘으면 보내지 않고 바로 실패로 답한다. 창의 서버가 받는 본문의 상한이다.
  */
@@ -107,7 +107,7 @@ export const uploadFile = async (space: SpaceScope, path: string, file: Blob, ba
 {
     if (file.size > DRIVE_FILE_LIMIT)
     {
-        return { kind: "failed", error: "파일은 4MB까지 올릴 수 있어요." };
+        return { kind: "failed", error: "파일은 4MB까지 업로드할 수 있어요." };
     }
 
     const sent = await send(Written, paths.driveRawApi(space, path, undefined, baseVersion), { method: "POST", headers: { "content-type": file.type === "" ? "application/octet-stream" : file.type }, body: file });
@@ -121,7 +121,7 @@ export const uploadFile = async (space: SpaceScope, path: string, file: Blob, ba
 };
 
 /**
- * 파일 하나의 공유 화면(서버가 연 파일과 함께 읽는다, `(app)/_lib/loadFile.ts`). 공유하기 · 거두기는 Server Action 이다(`driveActions.ts`). 공유할 수 있는지, 지금 공유(번호 · 공유받은 공간 · 권한), 고를 수 있는 공간이다. 보는 사람이 볼 수 없는 대상 공간이면
+ * 파일 하나의 공유 화면(서버가 연 파일과 함께 읽는다, `(app)/_lib/loadFile.ts`). 공유하기 · 거두기는 Server Action 이다(`driveActions.ts`). 공유할 수 있는지, 지금 공유(번호 · 공유받은 공간 · 권한), 선택할 수 있는 공간이다. 보는 사람이 볼 수 없는 대상 공간이면
  * 공간과 이름이 `null` 이다.
  */
 export const ShareView = Schema.Struct({

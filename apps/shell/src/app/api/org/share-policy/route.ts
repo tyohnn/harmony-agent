@@ -26,7 +26,7 @@ export const PUT = asPerson(async (request, _context: unknown, kernel): Promise<
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "공개 링크를 허용할지 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "공개 링크를 허용할지 선택해 주세요." }, { status: 400 });
     }
 
     const changed = await setSharePolicy(body.value, kernel);

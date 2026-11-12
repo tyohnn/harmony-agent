@@ -8,12 +8,12 @@ import { driveReady } from "./helpers";
 
 /**
  * 드라이브의 링크(2026-11-06, `docs/decisions/2026-11-06-드라이브의-링크는-앱의-화면으로-열고-앱이-없으면-창-안에서-연다.md`). 사람이 공용 공간에 링크를
- * 붙여 넣으면, 그 주소를 열 수 있는 앱이 여럿일 때 처음에 고르게 하고 고른 앱의 화면(대화 안의 앱 화면과 같은 샌드박스 프록시)으로 열며, 다음에는 고르지
+ * 붙여 넣으면, 그 주소를 열 수 있는 앱이 여럿일 때 처음에 고르게 하고 선택한 앱의 화면(대화 안의 앱 화면과 같은 샌드박스 프록시)으로 열며, 다음에는 고르지
  * 않고 연다. 열 수 있는 앱이 없는 링크는 창 안의 패널(샌드박스 iframe)과 「새 탭으로 열기」로 연다.
  *
  * ⚠ 본보기 앱의 매니페스트(`/manifest.json`)를 번호만 바꿔 둘로 설치한다. 공유 앱 `sample-todo` 의 동의를 바꾸지 않으려는 것이다.
- * ⚠ 파일의 기억은 사람 × 형식이라 실행마다 쌓인다. PDF 테스트는 시작할 때 「다른 앱으로 열기」(`ask`)로 그 형식의 기억을 지워 첫 열기가 늘 고르기가 되게 한다.
- * ⚠ 기억은 사람 × 호스트라 실행마다 쌓인다. 링크의 호스트에 실행의 표지를 넣어 첫 열기가 늘 고르기가 되게 한다.
+ * ⚠ 파일의 기억은 사람 × 형식이라 실행마다 쌓인다. PDF 테스트는 시작할 때 「다른 앱으로 열기」(`ask`)로 그 형식의 기억을 지워 첫 열기가 늘 선택가 되게 한다.
+ * ⚠ 기억은 사람 × 호스트라 실행마다 쌓인다. 링크의 호스트에 실행의 표지를 넣어 첫 열기가 늘 선택가 되게 한다.
  */
 const install = async (page: Page, id: string, name: string): Promise<void> =>
 {
@@ -59,7 +59,7 @@ test.describe("드라이브의 링크", () =>
 
         // 1. 붙여 넣으면 링크 파일이 서고, 열 수 있는 앱이 둘이라 고르게 한다
         const file = await pasteLink(page, url, title);
-        const choose = file.getByRole("group", { name: "앱 고르기" });
+        const choose = file.getByRole("group", { name: "앱 선택" });
 
         await expect(choose.getByRole("button", { name: "링크 보드" })).toBeVisible();
         await expect(choose.getByRole("button", { name: "링크 노트" })).toBeVisible();
@@ -77,14 +77,14 @@ test.describe("드라이브의 링크", () =>
         await page.reload();
         await page.getByRole("navigation", { name: "파일" }).getByRole("button", { name: `${title}.link` }).click();
         await expect(viewOf(file).getByRole("listitem").filter({ hasText: url })).toBeVisible();
-        await expect(file.getByRole("group", { name: "앱 고르기" })).toHaveCount(0);
+        await expect(file.getByRole("group", { name: "앱 선택" })).toHaveCount(0);
 
         // 4. 「다른 앱으로 열기」는 다시 고르게 한다
         await file.getByRole("button", { name: "다른 앱으로 열기" }).click();
-        await expect(file.getByRole("group", { name: "앱 고르기" }).getByRole("button", { name: "링크 노트" })).toBeVisible();
+        await expect(file.getByRole("group", { name: "앱 선택" }).getByRole("button", { name: "링크 노트" })).toBeVisible();
     });
 
-    test("「항상 이 앱으로 열기」로 고른 앱은 기본 앱에서 모아 보이고, 지우면 다음에 열 때 다시 고르게 한다", async ({ page }) =>
+    test("「항상 이 앱으로 열기」로 선택한 앱은 기본 앱에서 모아 보이고, 삭제하면 다음에 열 때 다시 고르게 한다", async ({ page }) =>
     {
         const stamp = Date.now();
         const host = `defaults-${stamp}.sample-todo.example.com`;
@@ -97,7 +97,7 @@ test.describe("드라이브의 링크", () =>
         // 1. 고르면서 「항상 이 앱으로 열기」를 켠다
         const file = await pasteLink(page, `https://${host}/cards`, title);
 
-        await file.getByRole("group", { name: "앱 고르기" }).getByRole("button", { name: "링크 보드" }).click();
+        await file.getByRole("group", { name: "앱 선택" }).getByRole("button", { name: "링크 보드" }).click();
         await expect(viewOf(file).getByRole("listitem").filter({ hasText: host })).toBeVisible();
 
         // 2. 기본 앱 화면에 그 호스트의 줄이 서고, 어느 앱으로 여는지 적힌다
@@ -109,12 +109,12 @@ test.describe("드라이브의 링크", () =>
         await expect(row.getByText("지금은 쓸 수 없어요")).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("defaults.png") });
 
-        // 3. 지우면 줄이 빠지고, 다시 열 때 고르게 한다
-        await row.getByRole("button", { name: `${host} 링크 기본 앱 지우기` }).click();
+        // 3. 삭제하면 줄이 빠지고, 다시 열 때 고르게 한다
+        await row.getByRole("button", { name: `${host} 링크 기본 앱 삭제` }).click();
         await expect(row).toHaveCount(0);
         await page.goto("/drive");
         await page.getByRole("navigation", { name: "파일" }).getByRole("button", { name: `${title}.link` }).click();
-        await expect(page.getByRole("region", { name: `${title}.link` }).getByRole("group", { name: "앱 고르기" })).toBeVisible();
+        await expect(page.getByRole("region", { name: `${title}.link` }).getByRole("group", { name: "앱 선택" })).toBeVisible();
     });
 
     test("열 수 있는 앱이 없는 링크는 창 안의 패널에 열리고 「새 탭으로 열기」가 늘 함께 선다", async ({ page }) =>
@@ -130,7 +130,7 @@ test.describe("드라이브의 링크", () =>
         await expect(frame).toHaveAttribute("src", url);
         await expect(frame).toHaveAttribute("sandbox", /allow-scripts/);
         await expect(file.getByRole("link", { name: "새 탭으로 열기" })).toHaveAttribute("href", url);
-        await expect(file.getByRole("group", { name: "앱 고르기" })).toHaveCount(0);
+        await expect(file.getByRole("group", { name: "앱 선택" })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("panel.png") });
     });
 
@@ -148,7 +148,7 @@ test.describe("드라이브의 링크", () =>
 
         await page.goto("/drive");
         await driveReady(page);
-        await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType: "application/pdf", buffer: pdf });
+        await page.getByLabel("업로드할 파일").setInputFiles({ name, mimeType: "application/pdf", buffer: pdf });
 
         const file = page.getByRole("region", { name });
 
@@ -157,7 +157,7 @@ test.describe("드라이브의 링크", () =>
         expect((await page.request.post(`/api/drive/open?space=org&path=${encodeURIComponent(name)}`, { data: { ask: true } })).ok()).toBe(true);
         await file.getByRole("button", { name: "앱으로 열기" }).click();
 
-        const choose = file.getByRole("group", { name: "앱 고르기" });
+        const choose = file.getByRole("group", { name: "앱 선택" });
 
         await expect(choose.getByRole("button", { name: "PDF 보드" }).first()).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("file-choose.png") });
@@ -168,7 +168,7 @@ test.describe("드라이브의 링크", () =>
         await expect(file.getByRole("link", { name: "새 탭으로 열기" })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("file-opened.png") });
 
-        // 3. 앱에 넘긴 서명한 주소는 쿠키 없이 그 판의 바이트를 내려받기로 주고, 주소를 고치면 거절한다
+        // 3. 앱에 넘긴 서명한 주소는 쿠키 없이 그 판의 바이트를 다운로드로 주고, 주소를 고치면 거절한다
         // ⚠ 고르는 일은 Server Action 이라 브라우저가 창구를 부르지 않는다. 같은 창구를 같은 선택으로 불러 서명한 주소를 받는다
         const opened = (await (await page.request.post(`/api/drive/open?space=org&path=${encodeURIComponent(name)}`, { data: { appId: "pdf-board" } })).json()) as { readonly widget: { readonly input: { readonly url: string; readonly name: string; readonly mediaType: string } } };
         const signed = opened.widget.input.url;
@@ -190,7 +190,7 @@ test.describe("드라이브의 링크", () =>
 
         await page.goto("/drive");
         await driveReady(page);
-        await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType: "text/markdown", buffer: Buffer.from("# 안녕") });
+        await page.getByLabel("업로드할 파일").setInputFiles({ name, mimeType: "text/markdown", buffer: Buffer.from("# 안녕") });
 
         const file = page.getByRole("region", { name });
 

@@ -13,7 +13,7 @@ import type { Sent } from "@/lib/request";
 import { readRoute } from "./route";
 
 /**
- * 조직 구성원 화면의 바꾸기(Server Action, 2026-11-12). 초대 · 역할 · 빼기와 나가기 · 초대 취소 · 공유 정책이 `useTransition` 안에서 부른다
+ * 조직 구성원 화면의 바꾸기(Server Action, 2026-11-12). 초대 · 역할 · 제거와 나가기 · 초대 취소 · 공유 정책이 `useTransition` 안에서 부른다
  * (`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 소유자만 하는 일의 판정과 마지막 소유자를 막는 글은 창구의 것이다.

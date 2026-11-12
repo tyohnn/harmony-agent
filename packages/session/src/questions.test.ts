@@ -41,7 +41,7 @@ describe("에이전트의 객관식 물음", () =>
         expect(view.turns.some((turn) => turn.kind === "question")).toBe(false);
     });
 
-    it("도구 입력에서 물음을 꺼내고, 고른 보기와 「기타」 글을 쉼표로 이어 SDK 의 answers 에 싣는다", () =>
+    it("도구 입력에서 물음을 꺼내고, 선택한 보기와 「기타」 글을 쉼표로 이어 SDK 의 answers 에 싣는다", () =>
     {
         expect(questionsOf({ questions: QUESTIONS })).toEqual(QUESTIONS);
         expect(questionsOf({ questions: "x" })).toEqual([]);

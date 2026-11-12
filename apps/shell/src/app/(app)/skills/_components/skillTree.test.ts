@@ -19,7 +19,7 @@ describe("스킬 파일 나무", () =>
         expect(treeRows(["x/y/z.md"], []).filter((row) => row.kind === "folder").map((row) => row.path)).toEqual(["x", "x/y"]);
     });
 
-    it("새 파일 · 폴더의 경로는 고른 폴더 밑에 이름을 붙이고 앞뒤 공백을 걷는다", () =>
+    it("새 파일 · 폴더의 경로는 선택한 폴더 밑에 이름을 붙이고 앞뒤 공백을 걷는다", () =>
     {
         expect(joinPath("", " a.md ")).toBe("a.md");
         expect(joinPath("scripts", "run.sh")).toBe("scripts/run.sh");
@@ -38,7 +38,7 @@ describe("스킬 파일 나무", () =>
         expect(creationProblem("file", "scripts", "run.sh", [], ["scripts"])).toBeUndefined();
     });
 
-    it("폴더를 지우면 그 아래 파일과 폴더도 함께 빠진다", () =>
+    it("폴더를 삭제하면 그 아래 파일과 폴더도 함께 빠진다", () =>
     {
         expect(filesUnder("scripts", ["scripts/run.sh", "scripts/lib/u.sh", "scriptsx/a.md", "b.md"])).toEqual(["scripts/run.sh", "scripts/lib/u.sh"]);
         expect(foldersWithout("scripts", ["scripts", "scripts/lib", "other"])).toEqual(["other"]);
