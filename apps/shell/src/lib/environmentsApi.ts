@@ -122,11 +122,5 @@ export const ComputerView = Schema.Struct({
 
 export type ComputerView = typeof ComputerView.Type;
 
-export const computerView = (deploymentId: string): Promise<ComputerView | undefined> => read(ComputerView, paths.deploymentComputerApi(deploymentId));
 
-/** 지금 환경의 설정으로 컴퓨터를 다시 띄운다 */
-export const restartComputer = (deploymentId: string): Promise<Sent<ComputerView>> => send(ComputerView, paths.deploymentComputerApi(deploymentId), json("POST", { action: "restart" }));
-
-/** 배포가 가리키는 환경을 바꾼다 */
-export const setDeploymentEnvironment = (deploymentId: string, environmentId: string): Promise<Sent<{ readonly id: string }>> =>
-    send(Schema.Struct({ id: Schema.String }), paths.deploymentApi(deploymentId), json("PATCH", { environmentId }));
+/* 컴퓨터 다시 띄우기 · 배포의 환경 바꾸기는 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */

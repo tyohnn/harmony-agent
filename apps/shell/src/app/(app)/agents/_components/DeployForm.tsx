@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -17,7 +17,7 @@ import { validSchedule } from "@os-playground/agents";
 import { FieldError, invalidProps } from "@/components/form/FieldError";
 import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { AgentPicker } from "@/components/agents/AgentPicker";
-import { agentDetail, createDeployment, type AgentDetail, type AgentRow } from "@/lib/agentsApi";
+import { agentDetail, type AgentDetail, type AgentRow } from "@/lib/agentsApi";
 import { initialEnvironment } from "@/lib/environmentPicker";
 import type { EnvironmentRow } from "@/lib/environmentsApi";
 import { deployChoices } from "@/lib/deployChoice";
@@ -26,6 +26,7 @@ import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
+import { createDeploymentAction } from "../../_lib/deploymentActions";
 import { SchedulePicker } from "./SchedulePicker";
 import { cronOf, DEFAULT_PICKER } from "./scheduleCron";
 
@@ -102,7 +103,7 @@ export function DeployForm({ initial, agents, environments }: {
     const [picker, setPicker] = useState(DEFAULT_PICKER);
     const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
     const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
     const now = useNowOnce();
     // 처음 골라 둘 환경(기본 환경). 이것과 다르면 바꾼 것이다
     const [firstEnvironment] = useState(() => initialEnvironment(environments, "") ?? "");
@@ -173,22 +174,23 @@ export function DeployForm({ initial, agents, environments }: {
                         return;
                     }
 
-                    setBusy(true);
                     setError(null);
-                    void createDeployment(id, {
+                    const draft = {
                         name: name.trim(),
                         agentVersion: chosenVersion,
                         ...(message.trim() === "" ? {} : { initialMessage: message.trim() }),
                         ...(budgetUsd === undefined ? {} : { budgetUsd }),
                         ...(trigger === "schedule" ? { schedule: { type: "cron" as const, expression: cron.trim(), timezone: timezone.trim() } } : {}),
                         ...(environmentId === "" ? {} : { environmentId }),
-                    }).then((created) =>
-                    {
-                        setBusy(false);
+                    };
 
-                        if (created === undefined)
+                    startTransition(async () =>
+                    {
+                        const created = await createDeploymentAction(id, draft);
+
+                        if (!created.ok)
                         {
-                            setError("배포를 만들지 못했어요. 칸을 확인하고 다시 해 주세요.");
+                            setError(created.error);
 
                             return;
                         }

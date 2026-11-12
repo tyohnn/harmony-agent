@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -9,10 +9,11 @@ import { RefreshCw } from "@os-playground/ui/icons";
 
 import type { DeploymentRow } from "@/lib/agentsApi";
 import { computerLabel, networkLabel, packagesLabel, partsLabel } from "@/lib/environments";
-import { restartComputer, setDeploymentEnvironment, type ComputerView, type EnvironmentRow } from "@/lib/environmentsApi";
+import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
 
+import { restartComputerAction, setDeploymentEnvironmentAction } from "../../_lib/deploymentActions";
 import { wallTime } from "./labels";
 
 /**
@@ -29,12 +30,12 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
     /** 배포의 컴퓨터. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts` 의 `loadComputerView`). 읽지 못하면 `undefined` 다 */
     readonly view: ComputerView | undefined;
     readonly environments: ReadonlyArray<EnvironmentRow>;
-    /** 바꾼 뒤 서버가 다시 그리게 한다(`router.refresh()`) */
+    /** 대화 상자에서 환경을 고치거나 보관한 뒤 서버가 다시 그리게 한다(`router.refresh()`). 환경 바꾸기 · 다시 띄우기는 액션이 다시 그린다 */
     readonly onChange: () => void;
 })
 {
     const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
     const archived = deployment.status === "archived";
 
     if (view === undefined)
@@ -56,35 +57,23 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
         }
 
         setError(null);
-        void setDeploymentEnvironment(deployment.id, environmentId).then((sent) =>
+        // 액션이 끝나면 서버가 다시 그린다(`refresh()`). 화면은 실패한 까닭만 든다
+        startTransition(async () =>
         {
-            if (!sent.ok)
-            {
-                setError(sent.error);
+            const sent = await setDeploymentEnvironmentAction(deployment.id, environmentId);
 
-                return;
-            }
-
-            onChange();
+            setError(sent.ok ? null : sent.error);
         });
     };
 
     const restart = (): void =>
     {
-        setBusy(true);
         setError(null);
-        void restartComputer(deployment.id).then((sent) =>
+        startTransition(async () =>
         {
-            setBusy(false);
+            const sent = await restartComputerAction(deployment.id);
 
-            if (sent.ok)
-            {
-                onChange();
-            }
-            else
-            {
-                setError(sent.error);
-            }
+            setError(sent.ok ? null : sent.error);
         });
     };
 
@@ -92,7 +81,7 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
         <div role="group" aria-label="컴퓨터" className="flex flex-col gap-2 rounded-md bg-muted/40 p-3 text-[length:var(--ui-text-sm)]">
             <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">환경</span>
-                <EnvironmentPicker environments={environments} label="배포의 환경" value={environment.id} disabled={archived} onValueChange={choose} onArchived={onChange} />
+                <EnvironmentPicker environments={environments} label="배포의 환경" value={environment.id} disabled={archived || busy} onValueChange={choose} onArchived={onChange} />
                 {environment.archivedAt === undefined ? null : <Badge variant="outline">보관됨</Badge>}
             </div>
             {computer === undefined

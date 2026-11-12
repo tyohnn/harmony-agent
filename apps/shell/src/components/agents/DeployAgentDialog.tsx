@@ -10,7 +10,8 @@ import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { AgentPicker } from "./AgentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { TEMPLATES } from "@/lib/agentTemplates";
-import { createAgent, createDeployment, listAgents, type AgentRow } from "@/lib/agentsApi";
+import { createDeploymentAction } from "@/app/(app)/_lib/deploymentActions";
+import { createAgent, listAgents, type AgentRow } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { choiceValue, deployChoices, deploymentName } from "@/lib/deployChoice";
 
@@ -86,19 +87,19 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
             setMadeFrom({ template: template.key, agentId });
         }
 
-        const created = agentId === undefined ? undefined : await createDeployment(agentId, { name: name.trim(), ...(environmentId === "" ? {} : { environmentId }) });
+        const created = agentId === undefined ? undefined : await createDeploymentAction(agentId, { name: name.trim(), ...(environmentId === "" ? {} : { environmentId }) });
 
         setBusy(false);
 
-        if (created === undefined)
+        if (created === undefined || !created.ok)
         {
-            setError("배포하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+            setError(created?.error ?? "배포하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
 
             return;
         }
 
         onOpenChange(false);
-        onDeployed({ id: created.id, name: name.trim() });
+        onDeployed({ id: created.value.id, name: name.trim() });
     };
 
     return (

@@ -147,10 +147,6 @@ export interface DeploymentDraft
     readonly environmentId?: string;
 }
 
-/** 배포를 만든다(코드 안에서는 고용 · 인스턴스) */
-export const createDeployment = (agentId: string, draft: DeploymentDraft): Promise<{ readonly id: string } | undefined> =>
-    read(Schema.Struct({ id: Schema.String }), paths.hireApi(agentId), json("POST", draft));
-
 /** 배포의 상태를 바꾼다. 바뀐 배포를 돌려주고, 바꾸지 못했으면 화면에 보일 까닭을 돌려준다(코디네이터인 배포의 보관 등) */
 export const setDeploymentStatus = async (id: string, action: "pause" | "unpause" | "archive"): Promise<{ readonly ok: true; readonly deployment: DeploymentRow } | { readonly ok: false; readonly error: string }> =>
 {
