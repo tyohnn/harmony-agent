@@ -20,10 +20,11 @@ import { postgresWidgetShares } from "./postgres-widget-shares";
 import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresBrowser } from "./postgres-browser";
 import { postgresPermissionRules } from "./postgres-permission-rules";
+import { postgresToggles } from "./postgres-toggles";
 import { postgresConnectorConnections } from "./postgres-connector-connections";
 import { postgresGithubInstallations } from "./postgres-github";
 import { postgresMarketplace } from "./postgres-marketplace";
-import { postgresAttachments } from "./postgres-attachments";
+import { postgresOrgSkills } from "./postgres-org-skills";
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
 import { postgresChannels } from "./postgres-channels";
 import { database, iso } from "./postgres-db";
@@ -43,7 +44,7 @@ import { postgresTemplates } from "./postgres-templates";
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-subscriptions.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-app-installations.ts` · `postgres-link-preferences.ts` · `postgres-attachments.ts` · `postgres-templates.ts` · `postgres-channels.ts` · `postgres-environments.ts` · `postgres-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-subscriptions.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-app-installations.ts` · `postgres-link-preferences.ts` · `postgres-org-skills.ts` · `postgres-templates.ts` · `postgres-channels.ts` · `postgres-environments.ts` · `postgres-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -311,9 +312,10 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresToolPermissions(db),
         ...postgresBrowser(db),
         ...postgresPermissionRules(db),
+        ...postgresToggles(db),
         ...postgresGithubInstallations(db),
         ...postgresAgenda(db),
-        ...postgresAttachments(db),
+        ...postgresOrgSkills(db),
         ...postgresDriveDownloads(db),
         ...postgresCaptures(db),
         ...postgresTranscripts(db),

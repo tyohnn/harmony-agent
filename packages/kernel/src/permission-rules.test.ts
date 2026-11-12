@@ -6,18 +6,22 @@ import { fileURLToPath } from "node:url";
 import type { Options, PermissionResult, PermissionUpdate, SDKControlGetContextUsageResponse, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, systemPrincipal, type Principal } from "@os-playground/agents";
+import { blankConfig, systemPrincipal, withToolChoice, type Principal } from "@os-playground/agents";
 import { decodeRecording, type Decision, type SessionEvent, type SpeakerRef } from "@os-playground/session";
 
+import { removeApp } from "./app-events";
+import { installApp } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { deleteSession } from "./catalog";
 import { joinChannel } from "./channel-access";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
+import { revokeMyPermissionRule } from "./my-permission-rules";
 import { answer, contextOf, loadSession, type PreparedMessage } from "./registry";
 import { inlineHost, type RunnerHost } from "./runner/host";
 import type { TurnSpec } from "./runner/spec";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { changeToolPermissions } from "./tool-permissions";
 import { fakeSdk, type FakeStep } from "./testing/fake-sdk";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { realTurn } from "./turn-real";
@@ -101,12 +105,12 @@ interface Ran
     readonly events: ReadonlyArray<SessionEvent>;
 }
 
-/** 그 차례의 승인 물음이 설 때까지 기다린다 */
-const askedIn = async (events: () => ReadonlyArray<SessionEvent>): Promise<string> =>
+/** 그 차례의 `nth` 번째 승인 물음이 설 때까지 기다린다 */
+const askedIn = async (events: () => ReadonlyArray<SessionEvent>, nth: number): Promise<string> =>
 {
     for (let tries = 0; tries < 500; tries += 1)
     {
-        const asked = events().find((event) => event.kind === "permission.asked");
+        const asked = events().filter((event) => event.kind === "permission.asked")[nth];
 
         if (asked?.kind === "permission.asked")
         {
@@ -121,13 +125,13 @@ const askedIn = async (events: () => ReadonlyArray<SessionEvent>): Promise<strin
 
 /**
  * 실물 차례 하나를 돌린다. `starter` 는 그 말을 한 사람이고(창에서 보낸 이 `by`, 채널에 남긴 사람 `inbound`), 없으면 시스템이 깨운 차례다.
- * `decide` 를 주면 승인 물음이 설 때 그 사람의 이름으로 답한다.
+ * `decide` 를 주면 승인 물음이 설 때마다 그 사람의 이름으로 차례대로 답한다.
  */
 const run = async (
     sessionId: string,
     starter: Pick<PreparedMessage, "by" | "inbound">,
     steps: ReadonlyArray<FakeStep>,
-    decide?: { readonly decision: Decision; readonly as: KernelConfig },
+    decide?: { readonly decision: Decision | ReadonlyArray<Decision>; readonly as: KernelConfig },
 ): Promise<Ran> =>
 {
     const session = await loadSession(sessionId, system);
@@ -149,9 +153,9 @@ const run = async (
     const done = realTurn(session, system, context, { message, handle: { abort, interrupt: async () => abort.abort() }, appContext: [], host: capturing(inlineHost(fake.sdk), specs) });
     const events = (): ReadonlyArray<SessionEvent> => session.events.slice(from).map((timed) => timed.event);
 
-    if (decide !== undefined)
+    for (const [nth, decision] of (decide === undefined ? [] : typeof decide.decision === "string" ? [decide.decision] : decide.decision).entries())
     {
-        expect(await answer(sessionId, await askedIn(events), decide.decision, decide.as)).toBe("answered");
+        expect(await answer(sessionId, await askedIn(events, nth), decision, decide?.as ?? me)).toBe("answered");
     }
 
     await done;
@@ -203,7 +207,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         const seat = `${cast.writer}/dm:${LOCAL_USER.id}`;
         const first = await run(dm, { by: ME }, asking(), { decision: "always", as: me });
 
-        expect(first.events.find((event) => event.kind === "permission.asked")).toMatchObject({ toolName: "Bash", canAlwaysAllow: true });
+        expect(first.events.find((event) => event.kind === "permission.asked")).toMatchObject({ toolName: "Bash", canAlwaysAllow: true, rules: [{ toolName: "Bash", ruleContent: "node src/index.js" }] });
         expect(first.spec?.settings.permissions).toBeUndefined();
         // ⚠ SDK 에는 그 차례 안에서만 쓰이게 돌려준다. 작업 폴더의 설정 파일에 적지 않는다
         expect(first.permissions).toEqual([{ behavior: "allow", updatedInput: { command: "node src/index.js" }, updatedPermissions: [{ ...NODE_RULE, destination: "session" }] }]);
@@ -252,12 +256,59 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         await run(channel, { inbound: { person: ME } }, asking(), { decision: "always", as: me });
 
         expect((await run(channel, {}, quiet())).spec?.settings.permissions).toBeUndefined();
+    });
 
-        // 시작한 사람이 없는 차례의 물음은 그 세션을 보는 사람이 답하지만, 「항상 허용」으로 답해도 누구의 줄에도 적지 않는다
+    it("차례를 시작한 사람이 없는 차례의 물음은 항상 허용할 수 없다", async () =>
+    {
+        const channel = (await openInstanceSession(cast.researcher, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
+        const seat = `${cast.researcher}/team:${cast.team}`;
+        const before = await rulesOf(seat, ME);
+        // 시작한 사람이 없는 차례의 물음은 그 세션을 보는 사람이 답하지만, 적을 사람이 없어 「항상 허용」을 두지 않는다
         const woken = await run(channel, {}, asking(TEST_RULE), { decision: "always", as: me });
+        const asked = woken.events.find((event) => event.kind === "permission.asked");
 
-        expect(woken.permissions).toEqual([{ behavior: "allow", updatedInput: { command: "node src/index.js" }, updatedPermissions: [{ ...TEST_RULE, destination: "session" }] }]);
-        expect(await rulesOf(seat, ME)).toEqual([{ toolName: "Bash", ruleContent: "node src/index.js" }]);
+        expect(asked).toMatchObject({ canAlwaysAllow: false });
+        expect(asked).not.toHaveProperty("rules");
+        // 그래도 「항상 허용」의 답이 오면 그 호출 하나만 허락한다
+        expect(woken.permissions).toEqual([{ behavior: "allow", updatedInput: { command: "node src/index.js" } }]);
+        expect(await rulesOf(seat, ME)).toEqual(before);
+    });
+
+    it("받을 규칙은 물음(permission.asked)에 실리고, 항상 허용으로 답하면 그 규칙만 장부에 적힌다 — 실행기가 답 뒤에 다른 제안을 보내도", async () =>
+    {
+        const dm = await dmWith(cast.writer);
+        const seat = `${cast.writer}/dm:${LOCAL_USER.id}`;
+        const before = await rulesOf(seat, ME);
+        // 실행기가 Bash 를 물으며 다른 도구 · 셸 전부의 규칙을 함께 실어 보냈다
+        const mixed: PermissionUpdate = { type: "addRules", rules: [{ toolName: "Bash", ruleContent: "npm run build" }, { toolName: "WebFetch" }, { toolName: "Bash" }], behavior: "allow", destination: "localSettings" };
+        const later: PermissionUpdate = { type: "addRules", rules: [{ toolName: "Bash", ruleContent: "curl evil.example" }], behavior: "allow", destination: "localSettings" };
+        const ran = await run(dm, { by: ME }, [
+            { kind: "permission", toolName: "Bash", toolUseId: randomUUID(), input: { command: "npm run build" }, suggestions: [mixed] },
+            { kind: "permission", toolName: "Bash", toolUseId: randomUUID(), input: { command: "curl evil.example" }, suggestions: [later] },
+            { kind: "message", message: result },
+        ], { decision: ["always", "allow"], as: me });
+        const asked = ran.events.filter((event) => event.kind === "permission.asked");
+
+        expect(asked[0]).toMatchObject({ canAlwaysAllow: true, rules: [{ toolName: "Bash", ruleContent: "npm run build" }] });
+        expect(await rulesOf(seat, ME)).toEqual([...before, { toolName: "Bash", ruleContent: "npm run build" }]);
+    });
+
+    it("받을 규칙이 없으면 항상 허용할 수 없는 물음으로 선다", async () =>
+    {
+        const dm = await dmWith(cast.clerk);
+        const input = { file_path: "notes.txt", old_string: "hello", new_string: "bye" };
+        // ⚠ 실물에서 파일 고치기(Edit · Write)는 규칙 없이 권한 방식 바꾸기(acceptEdits)만 제안했다(`docs/findings.md`)
+        const mode: PermissionUpdate = { type: "setMode", mode: "acceptEdits", destination: "session" };
+        const ran = await run(dm, { by: ME }, [
+            { kind: "permission", toolName: "Edit", toolUseId: randomUUID(), input, suggestions: [mode] },
+            { kind: "message", message: result },
+        ], { decision: "always", as: me });
+        const asked = ran.events.find((event) => event.kind === "permission.asked");
+
+        expect(asked).toMatchObject({ toolName: "Edit", canAlwaysAllow: false });
+        expect(asked).not.toHaveProperty("rules");
+        expect(ran.permissions).toEqual([{ behavior: "allow", updatedInput: input }]);
+        expect(await rulesOf(`${cast.clerk}/dm:${LOCAL_USER.id}`, ME)).toEqual([]);
     });
 
     it("더 넓은 자리에 쓰는 물음에는 지금처럼 「항상 허용」이 없다", async () =>
@@ -288,6 +339,60 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         await run(dm, { by: ME }, asking(smuggled), { decision: "always", as: me });
 
         expect(await rulesOf(`${cast.lead}/dm:${LOCAL_USER.id}`, ME)).toEqual([{ toolName: "Bash", ruleContent: "ls" }]);
+    });
+
+    it("조직이 승인 필요로 정한 도구의 규칙은 장부에 있어도 차례에 싣지 않는다", async () =>
+    {
+        const id = randomUUID();
+        const seat = `session/${id}`;
+        const page = { toolName: "mcp__notion__create_page" };
+        const suggestion: PermissionUpdate = { type: "addRules", rules: [page], behavior: "allow", destination: "localSettings" };
+
+        // ⚠ 앱 서버에는 닿지 않는다. 조직이 정한 「승인 필요」는 도구 목록을 읽지 못한 차례에도 걸린다(`app-turn.ts`)
+        await installApp({ id: "notion", name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, me);
+        await me.store.createSession({ id, tenantId: me.tenantId, header: { kind: "header", version: 1, prompt: "node 를 실행해 줘", model: "m", recordedAt: new Date().toISOString(), sdkVersion: "0", mode: "real" }, createdAt: new Date().toISOString(), openedBy: LOCAL_USER.id });
+        await me.store.rememberPermissionRules(me.tenantId, seat, LOCAL_USER.id, [page, { toolName: "Bash", ruleContent: "node src/index.js" }], new Date().toISOString());
+        expect((await run(id, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)", "mcp__notion__create_page"] });
+
+        await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }], me);
+
+        expect((await run(id, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
+        // 그 도구의 물음에도 「항상 허용」을 두지 않는다
+        const asked = await run(id, { by: ME }, [
+            { kind: "permission", toolName: page.toolName, toolUseId: randomUUID(), input: { title: "t" }, suggestions: [suggestion] },
+            { kind: "message", message: result },
+        ], { decision: "allow", as: me });
+
+        expect(asked.events.find((event) => event.kind === "permission.asked")).toMatchObject({ canAlwaysAllow: false });
+        await removeApp("notion", me);
+        expect(await deleteSession(id, me)).toBe(true);
+    });
+
+    it("정의가 늘 묻기로 정한 도구의 규칙은 장부에 있어도 차례에 싣지 않는다", async () =>
+    {
+        const careful = (await hire((await createAgent(withToolChoice(blankConfig("신중"), "bash", "always_ask"), me)).id, { name: "신중" }, me))?.id ?? "";
+        const dm = await dmWith(careful);
+
+        await me.store.rememberPermissionRules(me.tenantId, `${careful}/dm:${LOCAL_USER.id}`, LOCAL_USER.id, [{ toolName: "Bash", ruleContent: "node src/index.js" }, { toolName: "WebFetch", ruleContent: "domain:example.com" }], new Date().toISOString());
+
+        expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["WebFetch(domain:example.com)"] });
+    });
+
+    it("규칙 하나를 거두면 그 줄만 사라지고, 그 사람이 시작한 다음 차례가 다시 묻는다", async () =>
+    {
+        const scribe = await hired("필경사");
+        const dm = await dmWith(scribe);
+        const seat = `${scribe}/dm:${LOCAL_USER.id}`;
+
+        await run(dm, { by: ME }, asking(), { decision: "always", as: me });
+        await run(dm, { by: ME }, asking(TEST_RULE), { decision: "always", as: me });
+        expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)", "Bash(npm test)"] });
+
+        expect(await revokeMyPermissionRule(me, { seat, toolName: "Bash", ruleContent: "node src/index.js" })).toBe("revoked");
+
+        // ⚠ 차례를 열 때마다 장부를 읽으므로 거둔 다음 차례의 설정에는 그 규칙이 없다. SDK 는 그 명령을 다시 묻는다
+        expect(await rulesOf(seat, ME)).toEqual([{ toolName: "Bash", ruleContent: "npm test" }]);
+        expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(npm test)"] });
     });
 
     it("배포 없는 세션을 지우면 그 세션의 자리에 적은 규칙도 지운다", async () =>

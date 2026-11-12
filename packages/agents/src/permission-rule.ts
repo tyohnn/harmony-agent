@@ -50,10 +50,18 @@ const decodeRule = Schema.decodeUnknownResult(PermissionRule);
 /** 같은 규칙인지 견주는 열쇠. 도구 이름에 공백이 없어 한 칸 띄운 글로 겹치지 않는다 */
 const ruleKey = (rule: PermissionRule): string => `${rule.toolName} ${rule.ruleContent ?? ""}`;
 
+/** 셸 도구의 이름. 규칙 글이 없으면 셸의 명령 모두라 받지 않는다 */
+const SHELL_TOOL = "Bash";
+
 /**
- * SDK 의 제안에서 장부에 적을 허용 규칙을 고른다. 모양이 틀린 제안과 규칙은 버리고, 같은 규칙은 한 번만, 답 하나에 `RULE_LIMITS.perAnswer` 개까지 받는다.
+ * 승인 물음 하나에 실려 온 SDK 의 제안에서 장부에 적을 허용 규칙을 고른다. 모양이 틀린 제안과 규칙은 버리고, 같은 규칙은 한 번만, 답 하나에
+ * `RULE_LIMITS.perAnswer` 개까지 받는다.
+ *
+ * ⚠ **물은 도구(`toolName`)의 규칙만 받는다.** 실행기 안의 모델이 연결에 말을 끼워 넣을 수 있으므로, Read 를 물으면서 Bash 의 규칙을 실어 보낼 수 있다.
+ *    실물(SDK 0.3.318, `docs/findings.md`)은 물은 도구의 이름으로만 규칙을 제안했고 다른 이름으로 제안하는 짝은 보지 못했다. 짝이 실물에서 보이면 그때 표로 둔다.
+ * ⚠ **규칙 글 없는 Bash(셸 전부)는 받지 않는다.** 실물은 셸에 늘 명령 글이 있는 규칙을 제안했다. 다른 도구는 글이 없어도 받는다(MCP 도구의 규칙은 글이 없다).
  */
-export const allowRulesOf = (suggestions: unknown): ReadonlyArray<PermissionRule> =>
+export const allowRulesOf = (toolName: string, suggestions: unknown): ReadonlyArray<PermissionRule> =>
 {
     const picked = new Map<string, PermissionRule>();
 
@@ -65,10 +73,12 @@ export const allowRulesOf = (suggestions: unknown): ReadonlyArray<PermissionRule
         {
             const rule = decodeRule(candidate);
 
-            if (Result.isSuccess(rule) && !picked.has(ruleKey(rule.success)))
+            if (Result.isFailure(rule) || rule.success.toolName !== toolName || (toolName === SHELL_TOOL && rule.success.ruleContent === undefined) || picked.has(ruleKey(rule.success)))
             {
-                picked.set(ruleKey(rule.success), rule.success.ruleContent === undefined ? { toolName: rule.success.toolName } : { toolName: rule.success.toolName, ruleContent: rule.success.ruleContent });
+                continue;
             }
+
+            picked.set(ruleKey(rule.success), rule.success.ruleContent === undefined ? { toolName: rule.success.toolName } : { toolName: rule.success.toolName, ruleContent: rule.success.ruleContent });
         }
     }
 

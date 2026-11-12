@@ -8,7 +8,8 @@ import type { PermissionRule } from "./permission-rule";
  *    배포 없는 세션은 `session/<세션>`). 같은 자리라도 사람이 다르면 줄이 따로라, 한 사람이 허락한 규칙이 다른 사람의 차례에 읽히지 않는다.
  * ⚠ 장부는 적고 읽기만 한다. 받을 규칙의 모양은 도메인의 `allowRulesOf` 가, 어느 차례에 싣는지는 커널이 정한다.
  * ⚠ 자리와 사람은 외래 키가 아니다. 배포는 지우지 않고 보관만 하므로 배포의 자리에 적은 줄은 남는다. 배포 없는 세션의 자리(`session/<세션>`)는 그 세션을
- *    지울 때 커널이 `forgetPermissionRules` 로 함께 지운다.
+ *    지울 때 커널이 `forgetPermissionRules` 로 함께 지운다. 구성원을 빼면 그 사람의 줄을 그 조직에서 모두 지운다(`forgetPersonPermissionRules`).
+ * ⚠ 사람이 제 규칙을 보고 거두는 화면(2026-11-11)은 사람 하나의 줄만 읽고 지운다. 남의 줄을 가리키는 메서드는 두지 않는다.
  */
 export interface StoredPermissionRule extends PermissionRule
 {
@@ -26,4 +27,10 @@ export interface PermissionRuleStore
     listPermissionRules(tenantId: string, seat: string, userId: string): Promise<ReadonlyArray<PermissionRule>>;
     /** 그 자리의 규칙을 허락한 사람을 가리지 않고 모두 지운다. 지운 수를 돌려준다 */
     forgetPermissionRules(tenantId: string, seat: string): Promise<number>;
+    /** 그 조직에서 그 사람이 허락한 규칙 모두. 적은 차례이고, 같은 때에 적은 것은 자리 · 도구 이름 · 규칙 글의 차례다 */
+    listPersonPermissionRules(tenantId: string, userId: string): Promise<ReadonlyArray<StoredPermissionRule>>;
+    /** 그 자리에서 그 사람이 허락한 규칙 하나를 지운다. 없으면 `false` 다 */
+    forgetPermissionRule(tenantId: string, seat: string, userId: string, rule: PermissionRule): Promise<boolean>;
+    /** 그 조직에서 그 사람이 허락한 규칙을 자리를 가리지 않고 모두 지운다. 지운 수를 돌려준다 */
+    forgetPersonPermissionRules(tenantId: string, userId: string): Promise<number>;
 }

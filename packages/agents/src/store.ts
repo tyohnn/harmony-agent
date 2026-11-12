@@ -1,8 +1,9 @@
 import type { AgendaStore } from "./store-agenda";
 import type { AppLedgerStore } from "./store-apps";
-import type { AttachmentStore } from "./store-attachments";
+import type { OrgSkillStore } from "./store-org-skills";
 import type { BrowserStore } from "./store-browser";
 import type { PermissionRuleStore } from "./store-permission-rules";
+import type { ToggleStore } from "./store-toggles";
 import type { CaptureStore } from "./store-captures";
 import type { DefinitionStore } from "./store-definitions";
 import type { DeploymentStore } from "./store-deployments";
@@ -66,10 +67,11 @@ export interface Store extends
     ToolPermissionStore,
     BrowserStore,
     PermissionRuleStore,
+    ToggleStore,
     AgendaStore,
     DriveDownloadStore,
     CaptureStore,
-    AttachmentStore,
+    OrgSkillStore,
     TranscriptStore,
     SystemTurnStore,
     ProxyTurnStore

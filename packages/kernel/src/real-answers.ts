@@ -78,8 +78,9 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
  * 승인 하나의 답(서버가 판정한다). 사람에게 묻고(`permission.asked` → `ask` → `permission.answered`) 그 답을 실행기의 말로 옮긴다.
  *
  * ⚠ 더 넓은 자리에 쓰는 물음은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
- * ⚠ 「항상 허용」으로 답하면 물음에 실려 온 제안을 장부에 적은 뒤에 답을 보낸다(`permission-rules.ts`). 붙든 호출(`holdsUntilAnswered`)과 더 넓은 자리의
- *    물음은 그 답이 와도 적지 않는다.
+ * ⚠ 「항상 허용」으로 받을 규칙은 물을 때 미리 골라 물음(`permission.asked` 의 `rules`)에 싣고, 사람이 「항상 허용」으로 답하면 그 규칙만 장부에 적은 뒤에
+ *    답을 보낸다(`permission-rules.ts`). 받을 규칙이 없으면(시작한 사람이 없는 차례 · 붙든 호출(`holdsUntilAnswered`) · 더 넓은 자리의 물음 · 물은 도구의
+ *    규칙이 없는 제안) 「항상 허용」을 두지 않고, 그 답이 와도 이 호출 하나만 허락한다.
  */
 export const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>, watch?: SliceWatch): Promise<PermissionAnswer> =>
 {
@@ -108,7 +109,9 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
         return { behavior: "allow", keepRules: false };
     }
 
-    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: widened === undefined && asked.canAlwaysAllow && !holdsUntilAnswered(turn, asked.toolName), ...(widened === undefined ? {} : { widening: widened.widening }) });
+    const offered = widened !== undefined || holdsUntilAnswered(turn, asked.toolName) ? [] : turn.rules?.offer(asked.toolName, asked.suggestions ?? []) ?? [];
+
+    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: offered.length > 0, ...(offered.length === 0 ? {} : { rules: offered }), ...(widened === undefined ? {} : { widening: widened.widening }) });
 
     // ⚠ 조각으로 도는 차례는 사람의 답을 부드러운 마감까지만 기다린다. 그 뒤로는 거절로 풀고 조각을 멈춘다(`slice.ts`)
     const decision = watch === undefined ? await context.ask(requestId) : await watch.wait(context.ask(requestId), { requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input });
@@ -145,14 +148,15 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
             return { behavior: "allow", keepRules: false };
         case "always":
         {
-            const keepRules = !holdsUntilAnswered(turn, asked.toolName);
-
-            if (keepRules)
+            // ⚠ 물음에 실은 규칙만 적는다. 실행기가 그 뒤에 보낸 말은 보지 않는다
+            if (offered.length === 0)
             {
-                await turn.rules?.remember(asked.suggestions ?? []);
+                return { behavior: "allow", keepRules: false };
             }
 
-            return { behavior: "allow", keepRules };
+            await turn.rules?.remember(offered);
+
+            return { behavior: "allow", keepRules: true, rules: offered.map((rule) => ({ ...rule })) };
         }
         case "deny":
             return { behavior: "deny", message: DENIED };

@@ -1,29 +1,17 @@
 import { Option, Schema } from "effect";
 
-import type { AttachItem, Attachment, AttachmentStore, AttachTarget, OrgSkill, ReviewStatus, SkillFile, SkillReview, SkillVersion, VersionStatus } from "@os-playground/agents";
+import type { OrgSkill, OrgSkillStore, ReviewStatus, SkillFile, SkillReview, SkillVersion, VersionStatus } from "@os-playground/agents";
 
 import { actorValues, iso, toActor, type ActorColumns, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 붙이기와 독립 스킬(`os.attachment` · `os.org_skill` · `os.org_skill_version`, `20261106007000`, 판의 파일 `os.org_skill_file`, `20261107002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres 장부의 독립 스킬(`os.org_skill` · `os.org_skill_version`, `20261106007000`, 판의 파일 `os.org_skill_file`, `20261107002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
- * ⚠ 외래 키가 던지기 전에 조건으로 먼저 걸러 `undefined` 로 답한다(자리 · 붙일 것 · 붙인 사람이 이 조직에 있는지). 번호가 uuid 꼴이 아니면 Postgres 가 던지므로 묻기 전에 걸러 없는 것으로 답한다.
- * ⚠ 열쇠(`target_key` · `item_key`)는 생성 칸이다. 목록의 차례는 메모리 장부의 열쇠(`attachmentKey`)와 같게 `target_key || '/' || item_key` 의 바이트 차례다.
+ * ⚠ 외래 키가 던지기 전에 조건으로 먼저 걸러 `undefined` 로 답한다(만든 사람 · 올린 이가 이 조직에 있는지). 번호가 uuid 꼴이 아니면 Postgres 가 던지므로 묻기 전에 걸러 없는 것으로 답한다.
+ * ⚠ 붙이기(`os.attachment`)는 2026-11-11 에 걷었다. 이 파일은 그 표를 더 읽고 쓰지 않는다. 표를 지우는 마이그레이션은 다음 PR 이다.
  * ⚠ 새 판의 번호는 스킬 행을 `for update` 로 잡고 센다. 두 사람이 겹쳐 올려도 번호가 겹치지 않는다.
  */
-interface AttachmentRow
-{
-    tenant_id: string;
-    team_id: string | null;
-    project_id: string | null;
-    instance_id: string | null;
-    app_id: string | null;
-    skill_id: string | null;
-    attached_by: string | null;
-    attached_at: Date;
-}
-
 interface SkillRow
 {
     id: string;
@@ -78,19 +66,6 @@ const reviewOf = (row: VersionRow): SkillReview | undefined =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const targetOf = (row: AttachmentRow): AttachTarget =>
-    row.team_id !== null ? { kind: "team", teamId: row.team_id } : row.project_id !== null ? { kind: "project", projectId: row.project_id } : { kind: "agent", instanceId: row.instance_id ?? "" };
-
-const itemOf = (row: AttachmentRow): AttachItem => (row.app_id !== null ? { kind: "app", appId: row.app_id } : { kind: "skill", skillId: row.skill_id ?? "" });
-
-const toAttachment = (row: AttachmentRow): Attachment => ({
-    tenantId: row.tenant_id,
-    target: targetOf(row),
-    item: itemOf(row),
-    ...(row.attached_by === null ? {} : { attachedBy: row.attached_by }),
-    attachedAt: iso(row.attached_at),
-});
-
 const toSkill = (row: SkillRow): OrgSkill => ({ id: row.id, tenantId: row.tenant_id, name: row.name, createdBy: row.created_by, createdAt: iso(row.created_at), archived: row.archived });
 
 interface FileRow
@@ -123,28 +98,9 @@ const toVersion = (row: VersionRow, files: ReadonlyArray<FileRow> = []): SkillVe
     };
 };
 
-/** 자리와 붙인 것을 칸 여섯 개의 값(`team_id` · `project_id` · `instance_id` · `app_id` · `skill_id`)으로 푼다. uuid 꼴이 아니면 `undefined` 다 */
-const columnsOf = (target: AttachTarget, item: AttachItem): readonly [string | null, string | null, string | null, string | null, string | null] | undefined =>
-{
-    const targetId = target.kind === "team" ? target.teamId : target.kind === "project" ? target.projectId : target.instanceId;
-
-    if (!UUID.test(targetId) || (item.kind === "skill" && !UUID.test(item.skillId)))
-    {
-        return undefined;
-    }
-
-    return [
-        target.kind === "team" ? targetId : null,
-        target.kind === "project" ? targetId : null,
-        target.kind === "agent" ? targetId : null,
-        item.kind === "app" ? item.appId : null,
-        item.kind === "skill" ? item.skillId : null,
-    ];
-};
-
 const MEMBER = (tenant: string, user: string): string => `exists (select 1 from os.member where tenant_id = ${tenant} and user_id = ${user} and removed_at is null)`;
 
-export const postgresAttachments = ({ rows, transaction }: Database): AttachmentStore =>
+export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStore =>
 {
     /** 판의 파일들. 판을 주지 않으면 그 스킬의 모든 판의 것이고, 경로의 바이트 차례다 */
     const filesOf = (tenantId: string, skillId: string, version?: number): Promise<ReadonlyArray<FileRow>> =>
@@ -154,86 +110,6 @@ export const postgresAttachments = ({ rows, transaction }: Database): Attachment
         );
 
     return {
-    attach: async (tenantId, attachment) =>
-    {
-        const columns = columnsOf(attachment.target, attachment.item);
-
-        if (columns === undefined || (attachment.attachedBy !== undefined && !UUID.test(attachment.attachedBy)))
-        {
-            return undefined;
-        }
-
-        const [team, project, instance, app, skill] = columns;
-        const values = [tenantId, team, project, instance, app, skill, attachment.attachedBy ?? null, attachment.attachedAt];
-        const inserted = await rows<AttachmentRow>(
-            `insert into os.attachment (tenant_id, team_id, project_id, instance_id, app_id, skill_id, attached_by, attached_at)
-             select $1, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::uuid, $7::uuid, $8
-             where ($2::uuid is null or exists (select 1 from os.team where tenant_id = $1 and id = $2::uuid))
-               and ($3::uuid is null or exists (select 1 from os.project where tenant_id = $1 and id = $3::uuid))
-               and ($4::uuid is null or exists (select 1 from os.instance where tenant_id = $1 and id = $4::uuid))
-               and ($5::text is null or exists (select 1 from os.app_installation where tenant_id = $1 and app_id = $5::text))
-               and ($6::uuid is null or exists (select 1 from os.org_skill where tenant_id = $1 and id = $6::uuid and not archived))
-               and ($7::uuid is null or ${MEMBER("$1", "$7::uuid")})
-             on conflict (tenant_id, target_key, item_key) do nothing
-             returning *`,
-            values,
-        );
-
-        if (inserted[0] !== undefined)
-        {
-            return toAttachment(inserted[0]);
-        }
-
-        // ⚠ 넣지 않았다면 이미 붙어 있거나(처음 붙인 줄을 돌려준다), 참조가 맞지 않은 것이다
-        const [existing] = await rows<AttachmentRow>(
-            `select * from os.attachment
-             where tenant_id = $1 and team_id is not distinct from $2::uuid and project_id is not distinct from $3::uuid and instance_id is not distinct from $4::uuid
-               and app_id is not distinct from $5::text and skill_id is not distinct from $6::uuid`,
-            values.slice(0, 6),
-        );
-
-        return existing === undefined ? undefined : toAttachment(existing);
-    },
-    detach: async (tenantId, target, item) =>
-    {
-        const columns = columnsOf(target, item);
-
-        if (columns === undefined)
-        {
-            return false;
-        }
-
-        return (await rows<{ tenant_id: string }>(
-            `delete from os.attachment
-             where tenant_id = $1 and team_id is not distinct from $2::uuid and project_id is not distinct from $3::uuid and instance_id is not distinct from $4::uuid
-               and app_id is not distinct from $5::text and skill_id is not distinct from $6::uuid
-             returning tenant_id`,
-            [tenantId, ...columns],
-        )).length > 0;
-    },
-    listAttachments: async (tenantId, filter) =>
-    {
-        const target = filter?.target;
-        const item = filter?.item;
-        const targetId = target === undefined ? undefined : target.kind === "team" ? target.teamId : target.kind === "project" ? target.projectId : target.instanceId;
-
-        if ((targetId !== undefined && !UUID.test(targetId)) || (item?.kind === "skill" && !UUID.test(item.skillId)))
-        {
-            return [];
-        }
-
-        const found = await rows<AttachmentRow>(
-            `select * from os.attachment
-             where tenant_id = $1
-               and ($2::text is null or ($2::text = 'team' and team_id = $3::uuid) or ($2::text = 'project' and project_id = $3::uuid) or ($2::text = 'agent' and instance_id = $3::uuid))
-               and ($4::text is null or ($4::text = 'app' and app_id = $5::text) or ($4::text = 'skill' and skill_id = $6::uuid))
-             order by attached_at, (target_key || '/' || item_key) collate "C"`,
-            [tenantId, target?.kind ?? null, targetId ?? null, item?.kind ?? null, item?.kind === "app" ? item.appId : null, item?.kind === "skill" ? item.skillId : null],
-        );
-
-        return found.map(toAttachment);
-    },
-
     createSkill: async (tenantId, skill) =>
     {
         if (!UUID.test(skill.createdBy) || !UUID.test(skill.id))
@@ -284,9 +160,6 @@ export const postgresAttachments = ({ rows, transaction }: Database): Attachment
             {
                 return undefined;
             }
-
-            // ⚠ 보관은 행을 지우지 않아 외래 키가 붙인 줄을 지우지 않는다. 연산이 함께 지운다
-            await client.query("delete from os.attachment where tenant_id = $1 and skill_id = $2", [tenantId, id]);
 
             return toSkill(found[0]);
         });

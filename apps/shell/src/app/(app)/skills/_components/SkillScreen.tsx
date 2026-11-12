@@ -24,7 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/comp
 import { MoreHorizontal, Sparkles } from "@os-playground/ui/icons";
 
 import { PendingSection } from "@/components/screen/Pending";
-import { archiveSkill, skillDetail, type SkillDetail } from "@/lib/attachApi";
+import { archiveSkill, skillDetail, type SkillDetail } from "@/lib/skillsApi";
 import { paths } from "@/lib/paths";
 import { read, send } from "@/lib/request";
 import { SkillListingRow } from "@/lib/store";

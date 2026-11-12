@@ -1,6 +1,6 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { appWidgets, attachApp, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -307,10 +307,9 @@ test.describe("앱 화면 7b", () =>
 
     test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님이 불러서」 답이 선다 — 테이프로 재생", async ({ page }) =>
     {
-        // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. 배포의 세션은 붙인 앱만 싣는다
+        // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. DM 은 설치한 앱을 모두 싣는다
         const deployment = await deploy(page.request, "하모니");
 
-        await attachApp(page.request, deployment, "sample-todo");
         await page.goto(`/sessions?instance=${deployment}`);
         // 받는 이가 그 배포로 정해진 뒤에 고른다. 목록이 늦게 읽히면 고른 모델이 풀리고 보낼 배포가 비어 있다
         await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);

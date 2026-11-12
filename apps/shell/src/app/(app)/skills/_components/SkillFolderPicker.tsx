@@ -5,7 +5,7 @@ import { useRef, useState, type DragEvent } from "react";
 import { Button } from "@os-playground/ui/components/button";
 import { Folder, X } from "@os-playground/ui/icons";
 
-import type { SkillSource } from "@/lib/attachApi";
+import type { SkillSource } from "@/lib/skillsApi";
 import { pickFolder, sizeLabel, type PickedFile } from "@/lib/skillFolder";
 
 /**

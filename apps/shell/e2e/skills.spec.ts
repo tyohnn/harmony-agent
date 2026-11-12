@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
 import { ledTeam, openTeamDetails } from "./helpers";
 
 /**
- * 붙이기(2026-11-06). 독립 스킬을 만들고 팀에 붙였다가 뗀다. 세션이 싣는 것은 커널 시험(`attach-seat.test.ts`)이 잰다.
+ * 켜기(2026-11-11). 독립 스킬을 만들면 붙이지 않아도 팀 채널의 「커넥터와 스킬」에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다. 세션이 싣는 것은
+ * 커널 시험(`seat-load.test.ts` · `toggles.test.ts`)이 잰다.
  * 스킬 폴더(2026-11-07). 폴더를 골라 스킬을 만들고, 판의 파일 나무 · 미리보기 · 앞 판과 견준 바뀜을 본다.
  * 스킬 메뉴(2026-11-08). 조직의 스킬은 앱 메뉴 밖의 제 루트 메뉴에 서고 옛 주소는 그리로 간다. 앱에 든 스킬을 어느 판에서 읽는지는 커널 시험이 잰다.
  * 판의 점검(2026-11-07). e2e 의 커널은 녹취를 재생해 리뷰어가 돌지 않는다. 점검 결과는 창구의 답에 얹어 화면이 그리는 것만 잰다(리뷰어는 커널 시험이 잰다).
@@ -24,13 +25,13 @@ const skillFolder = (name: string, script: string): string =>
     return root;
 };
 
-test.describe("스킬 붙이기", () =>
+test.describe("스킬", () =>
 {
-    test("스킬을 만들어 팀 정보 창의 「설정」 탭에서 붙이고 뗀다", async ({ page, request }) =>
+    test("스킬을 만들면 팀 정보 창의 「설정」 탭에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `e2e-skill-${stamp}`;
-        const { teamId } = await ledTeam(request, `붙이기 팀 ${stamp}`);
+        const { teamId } = await ledTeam(request, `켜기 팀 ${stamp}`);
 
         // 조직의 스킬은 루트 메뉴 「사용자 지정」 › 위쪽 탭 「스킬」이다(메뉴의 차례는 `paths.test.ts` 가 잰다)
         await page.goto("/sessions");
@@ -65,21 +66,17 @@ test.describe("스킬 붙이기", () =>
         await expect(page.getByRole("group", { name: "보기" }).getByRole("radio", { name: "탐색" }).or(page.getByRole("button", { name: "탐색" }))).toBeVisible();
         await expect(page.getByRole("list", { name: "직접 만든 스킬", exact: true })).toHaveCount(0);
 
-        // 팀 정보 창의 「설정」 탭에서 붙인다
+        // 팀 정보 창의 「설정」 탭: 붙이지 않아도 켜진 채로 선다. 끄면 다시 열어도 꺼져 있다
+        const toggleOf = () => page.locator('[data-slot="channel-toggles"]').getByRole("switch", { name });
+
         await openTeamDetails(page, teamId, "설정");
-        await expect(page.getByText("붙인 것이 없어요")).toBeVisible();
-        await page.screenshot({ path: test.info().outputPath("attached-empty.png") });
-
-        await page.getByRole("button", { name: "붙이기" }).click();
-        await page.getByRole("menuitem", { name }).click();
-
-        const attached = page.getByRole("list", { name: "붙인 앱과 스킬" });
-
-        await expect(attached.getByText(name)).toBeVisible();
-        await page.screenshot({ path: test.info().outputPath("attached.png") });
-
-        await page.getByRole("button", { name: `${name} 떼기` }).click();
-        await expect(page.getByText("붙인 것이 없어요")).toBeVisible();
+        await expect(toggleOf()).toBeChecked();
+        await page.screenshot({ path: test.info().outputPath("channel-toggles.png") });
+        await toggleOf().click();
+        await expect(toggleOf()).not.toBeChecked();
+        await page.keyboard.press("Escape");
+        await openTeamDetails(page, teamId, "설정");
+        await expect(toggleOf()).not.toBeChecked();
     });
 
     test("파일 나무에서 폴더와 파일을 만들어 스킬을 만들고, 새 버전의 파일 나무에서 바뀐 파일과 내용을 보며, 버전마다 리뷰어의 점검 결과를 본다", async ({ page }) =>

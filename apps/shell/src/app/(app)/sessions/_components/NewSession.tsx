@@ -8,6 +8,7 @@ import type { TurnOptions } from "@os-playground/session";
 import { Composer } from "@/components/composer/Composer";
 import { HarmonySuggestions, HarmonyWelcome } from "@/components/harmony/HarmonyWelcome";
 import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
+import { useToggles } from "@/components/composer/useToggles";
 import { storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { HARMONY_PLACEHOLDER } from "@/lib/harmonyFace";
@@ -43,7 +44,9 @@ export function NewSession()
     // ⚠ 목록이 오기 전에는 머리의 받는 이 자리에 막대를 세운다. 온 뒤에 받는 이가 없으면 비운다
     const [listed, setListed] = useState(false);
     const [instanceId, setInstanceId] = useState<string>("");
-    const mentionCandidates = useMentionCandidates(true);
+    const mentionCandidates = useMentionCandidates(true, instanceId === "" ? undefined : instanceId);
+    // ⚠ 「+」 메뉴의 커넥터 · 스킬은 고른 받는 이와의 DM 이 싣는 것이다(2026-11-11). 받는 이가 서기 전에는 읽지 않는다
+    const toggles = useToggles(instanceId !== "", instanceId);
     // ⚠ 검색 창이 적던 글을 넘겼는지. 넘겼으면 하모니와의 DM 세션으로 보내지 않고 이 화면에 둔다(`sessionsLanding` 의 `drafting`)
     const drafting = useRef(false);
 
@@ -150,6 +153,7 @@ export function NewSession()
                         excerpts={excerpts}
                         onExcerptsChange={setExcerpts}
                         connectors={[]}
+                        {...(toggles === undefined ? {} : { toggles })}
                         mentionCandidates={mentionCandidates ?? []}
                         onSubmit={async (draft) =>
                         {

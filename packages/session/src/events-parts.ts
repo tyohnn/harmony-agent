@@ -89,6 +89,14 @@ export const Widening = Schema.Struct({
 export type Widening = typeof Widening.Type;
 
 /**
+ * 「항상 허용」으로 답하면 장부에 적힐 규칙 하나(2026-11-11). 서버가 물을 때 SDK 의 제안에서 미리 골라 승인 물음(`permission.asked`)에 싣고,
+ * 사람이 「항상 허용」으로 답하면 이 규칙만 적는다. `ruleContent` 가 없으면 그 도구의 호출 모두다.
+ */
+export const AllowRule = Schema.Struct({ toolName: Schema.String, ruleContent: Schema.optionalKey(Schema.String) });
+
+export type AllowRule = typeof AllowRule.Type;
+
+/**
  * 코디네이터의 채널 세션(10c-5)에 온 말이 어디서 왔는지. 사람이 채널에 남긴 말(멘션 없이 본문에 남긴 말 · 스레드에서 코디네이터를 부른
  * 말)이면 그 스레드와 남긴 사람을 싣는다. 코디네이터의 답은 이 스레드에 코디네이터의 메시지로 선다.
  *

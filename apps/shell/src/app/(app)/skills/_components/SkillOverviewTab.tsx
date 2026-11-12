@@ -3,7 +3,7 @@
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 
-import type { SkillDetail } from "@/lib/attachApi";
+import type { SkillDetail } from "@/lib/skillsApi";
 
 import { toolUse } from "./skillText";
 

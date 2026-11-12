@@ -5,7 +5,7 @@ import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
 import { listApps } from "./apps";
-import { seatLoad } from "./attach-seat";
+import { seatLoad } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import { mentionContext } from "./mention-context";
 import type { KernelConfig } from "./config";
@@ -28,6 +28,7 @@ import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
 import { wideningGate } from "./widening";
 import { prepareTurnFolders } from "./turn-folders";
+import { withoutOffSkills } from "./toggles";
 
 /**
  * 실물 차례의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 차례를 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 돌린다.
@@ -138,13 +139,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
-    const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
+    // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 싣고 그 세션의 자리(DM · 채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
+    //   배포 없는 세션은 설치한 앱을 모두 싣는다
+    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [] }, await listApps(config), config);
     const apps = loadedSeat.apps;
     // ⚠ 사람이 `@` 로 고른 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 고른 앱은 그 차례에 곧바로 싣는다(2026-11-08)
     const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
     const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
-    const appSkills = await skillPlugins(apps, config);
+    const appSkills = await skillPlugins(loadedSeat.skillApps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
     // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
@@ -154,7 +156,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    const definition = instance?.definition === undefined ? undefined : definitionOptions(instance.definition, memory, names);
+    // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
+    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, loadedSeat.off);
 
     // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 사건 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
     //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
@@ -169,7 +172,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 열쇠 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
     // ⚠ 「항상 허용」의 규칙은 이 차례를 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
-    const rules = await turnRules(seat, speakerOf(message)?.userId, config);
+    //   조직 · 정의가 「늘 묻기」로 정한 도구의 규칙은 장부에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록)
+    const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? [])], config);
     let outcome: SliceOutcome;
 
     // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 연결에 끼워 넣은 호출도 처리하지 않는다(`system-tools/remote.ts`)

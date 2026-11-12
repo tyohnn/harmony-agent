@@ -306,6 +306,27 @@ export const ownThread = (root: Pick<ChannelMessage, "author">, session: { reado
     root.author.type === "instance" && session.instanceId !== undefined && root.author.instanceId === session.instanceId;
 
 /**
+ * 그 채널에서 그 배포가 연 자기 스레드(`ownThread`) 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 견준다.
+ * 맡긴 스레드는 세션의 배포가 팀원이라, 사람이 멘션해 연 스레드는 뿌리를 사람이 써서 세지 않는다. 끝남은 장부의 끝남 기록으로 읽으므로
+ * 끝났다가 사람이 답해 다시 열린 스레드(`reopenThread`)는 다시 센다.
+ */
+export const openOwnThreads = async (scope: ChannelScope, instanceId: string, config: KernelConfig): Promise<number> =>
+{
+    const roots = (await config.store.listChannelMessages(config.tenantId, scope)).filter((message) => message.author.type === "instance" && message.author.instanceId === instanceId);
+
+    if (roots.length === 0)
+    {
+        return 0;
+    }
+
+    const ids = roots.map((root) => root.id);
+    const [sessions, closures] = await Promise.all([config.store.listSessions(config.tenantId, { threadIds: ids }), config.store.listThreadClosures(config.tenantId, ids)]);
+    const closed = new Set(closures.map((closure) => closure.messageId));
+
+    return roots.filter((root) => !closed.has(root.id) && sessions.some((session) => session.threadId === root.id && ownThread(root, session))).length;
+};
+
+/**
  * 코디네이터가 팀원에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@팀원 제목`)를 남기고, 그 아래 스레드에 팀원을
  * 위임장과 함께 부른다(`callIntoThread`). 위임장에는 사슬의 꼬리표와 코디네이터가 고른 것을 싣는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
  * 맡을 이가 코디네이터 자신이면(2026-11-11) 본문에 제목만 남기고 그 아래 코디네이터의 스레드 세션을 연다.

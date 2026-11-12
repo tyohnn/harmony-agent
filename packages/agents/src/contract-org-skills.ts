@@ -1,25 +1,17 @@
-import type { AppManifest } from "@os-playground/apps";
 import { expect, it } from "vitest";
 
-import type { AttachItem, AttachTarget } from "./attachment";
 import { coordinatorIn } from "./contract-fixtures";
 import type { SkillReview } from "./skill-review";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 붙이기와 독립 스킬(2026-11-06). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 독립 스킬(2026-11-06). `storeContract` 가 같은 묶음 안에서 부른다. 붙이기는 2026-11-11 에 걷었다.
  *
- * ⚠ 장부는 참조가 맞는지만 지킨다. 누가 붙일 수 있는지(`attachVerdict`)와 스킬의 글이 서는지(`skillIssue`)는 도메인이 판정한다.
+ * ⚠ 장부는 참조가 맞는지만 지킨다. 스킬의 글이 서는지(`skillIssue`)는 도메인이 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 
 const at = (minute: number): string => `2026-11-06T01:${String(minute).padStart(2, "0")}:00.000Z`;
-
-const manifest = (appId: string): AppManifest => ({ id: appId, name: appId, server: { url: `http://127.0.0.1:3820/${appId}/mcp` }, permissions: [] });
-
-const app = (appId: string): AttachItem => ({ kind: "app", appId });
-
-const skillItem = (skillId: string): AttachItem => ({ kind: "skill", skillId });
 
 const content = (name: string): string => `---\nname: ${name}\ndescription: 설명\n---\n본문`;
 
@@ -28,111 +20,14 @@ const person = async (store: Store, tenantId: string): Promise<string> => (await
 
 interface Setting
 {
-    readonly team: AttachTarget;
-    readonly project: AttachTarget;
-    readonly agent: AttachTarget;
-    readonly appId: string;
     readonly userId: string;
 }
 
-/** 조직에 팀 · 프로젝트 · 배포 · 앱 · 사람을 하나씩 세운다 */
-const setting = async (store: Store, tenantId: string): Promise<Setting> =>
+/** 조직에 사람 하나를 세운다 */
+const setting = async (store: Store, tenantId: string): Promise<Setting> => ({ userId: await person(store, tenantId) });
+
+export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    const team = await store.createTeam(tenantId, { id: id(), name: "마케팅", createdAt: at(0) });
-    const coordinator = await coordinatorIn(store, tenantId);
-    const project = await store.createProject(tenantId, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id, coordinator });
-    const appId = `app-${id().slice(0, 8)}`;
-
-    await store.saveAppInstallation(tenantId, { manifest: manifest(appId), now: at(0) });
-
-    return {
-        team: { kind: "team", teamId: team.id },
-        project: { kind: "project", projectId: project?.id ?? "" },
-        agent: { kind: "agent", instanceId: coordinator.instanceId },
-        appId,
-        userId: await person(store, tenantId),
-    };
-};
-
-export const attachmentContract = (ready: () => Promise<Store>, A: string, B: string): void =>
-{
-    it("붙인 줄은 자리와 붙인 것마다 하나이고, 다시 붙이면 처음 붙인 줄을 그대로 돌려준다", async () =>
-    {
-        const store = await ready();
-        const set = await setting(store, A);
-        const first = await store.attach(A, { target: set.team, item: app(set.appId), attachedBy: set.userId, attachedAt: at(1) });
-
-        expect(first).toEqual({ tenantId: A, target: set.team, item: app(set.appId), attachedBy: set.userId, attachedAt: at(1) });
-
-        const again = await store.attach(A, { target: set.team, item: app(set.appId), attachedBy: set.userId, attachedAt: at(2) });
-
-        expect(again).toEqual(first);
-        expect(await store.listAttachments(A, { target: set.team })).toEqual([first]);
-    });
-
-    it("팀 · 프로젝트 · 배포 어디에든 앱과 스킬을 붙이고, 자리나 붙인 것으로 좁혀 읽는다", async () =>
-    {
-        const store = await ready();
-        const set = await setting(store, A);
-        const skill = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: set.userId, createdAt: at(1) });
-        const skillId = typeof skill === "object" ? skill.id : "";
-
-        await store.addSkillVersion(A, skillId, { files: [], content: content("x"), description: "설명", authoredBy: { type: "user", userId: set.userId }, now: at(1) });
-        await store.attach(A, { target: set.team, item: app(set.appId), attachedAt: at(1) });
-        await store.attach(A, { target: set.project, item: app(set.appId), attachedAt: at(2) });
-        await store.attach(A, { target: set.agent, item: skillItem(skillId), attachedAt: at(3) });
-
-        expect((await store.listAttachments(A)).map((row) => row.target.kind)).toEqual(["team", "project", "agent"]);
-        expect((await store.listAttachments(A, { target: set.project })).map((row) => row.item)).toEqual([app(set.appId)]);
-        expect((await store.listAttachments(A, { item: app(set.appId) })).map((row) => row.target.kind)).toEqual(["team", "project"]);
-        expect((await store.listAttachments(A, { item: skillItem(skillId) })).map((row) => row.target.kind)).toEqual(["agent"]);
-    });
-
-    it("이 조직의 자리와 이 조직이 설치한 앱 · 보관하지 않은 스킬에만 붙이고, 붙인 사람은 이 조직의 사람이어야 한다", async () =>
-    {
-        const store = await ready();
-        const set = await setting(store, A);
-        const other = await setting(store, B);
-
-        expect(await store.attach(A, { target: { kind: "team", teamId: id() }, item: app(set.appId), attachedAt: at(1) })).toBeUndefined();
-        expect(await store.attach(A, { target: other.team, item: app(set.appId), attachedAt: at(1) })).toBeUndefined();
-        expect(await store.attach(A, { target: other.agent, item: app(set.appId), attachedAt: at(1) })).toBeUndefined();
-        expect(await store.attach(A, { target: set.team, item: app("설치하지-않음"), attachedAt: at(1) })).toBeUndefined();
-        expect(await store.attach(A, { target: set.team, item: app(other.appId), attachedAt: at(1) })).toBeUndefined();
-        expect(await store.attach(A, { target: set.team, item: skillItem(id()), attachedAt: at(1) })).toBeUndefined();
-        expect(await store.attach(A, { target: set.team, item: app(set.appId), attachedBy: other.userId, attachedAt: at(1) })).toBeUndefined();
-        expect(await store.listAttachments(A)).toEqual([]);
-    });
-
-    it("뗀 줄은 다시 읽히지 않고, 다시 떼면 거짓이며, 다른 조직의 줄은 읽거나 떼지 못한다", async () =>
-    {
-        const store = await ready();
-        const set = await setting(store, A);
-
-        await store.attach(A, { target: set.team, item: app(set.appId), attachedAt: at(1) });
-
-        expect(await store.listAttachments(B)).toEqual([]);
-        expect(await store.detach(B, set.team, app(set.appId))).toBe(false);
-        expect(await store.detach(A, set.team, app(set.appId))).toBe(true);
-        expect(await store.detach(A, set.team, app(set.appId))).toBe(false);
-        expect(await store.listAttachments(A, { target: set.team })).toEqual([]);
-    });
-
-    it("앱의 설치를 지우면 그 앱에 붙인 줄도 사라지고, 다시 설치해도 돌아오지 않는다", async () =>
-    {
-        const store = await ready();
-        const set = await setting(store, A);
-
-        await store.attach(A, { target: set.team, item: app(set.appId), attachedAt: at(1) });
-        await store.attach(A, { target: set.agent, item: app(set.appId), attachedAt: at(2) });
-        await store.deleteAppInstallation(A, set.appId);
-
-        expect(await store.listAttachments(A)).toEqual([]);
-
-        await store.saveAppInstallation(A, { manifest: manifest(set.appId), now: at(3) });
-
-        expect(await store.listAttachments(A)).toEqual([]);
-    });
 
     it("스킬은 조직 안에서 이름 하나에 하나이고, 이름은 보관한 뒤에도 쓰인 것으로 본다", async () =>
     {
@@ -202,7 +97,7 @@ export const attachmentContract = (ready: () => Promise<Store>, A: string, B: st
         expect((await store.getSkillVersion(B, skillId, 1))).toBeUndefined();
     });
 
-    it("두 조직: AttachmentStore.listUnreviewedSkillVersions · AttachmentStore.recordSkillReview 는 점검을 판마다 한 번 적고, 지난 제안은 승인한 판이 되며 사람이 먼저 정한 제안 · 사람이 올린 판은 상태를 바꾸지 않는다. 거절한 판과 다른 조직의 판은 꺼내지도 적지도 않는다", async () =>
+    it("두 조직: OrgSkillStore.listUnreviewedSkillVersions · OrgSkillStore.recordSkillReview 는 점검을 판마다 한 번 적고, 지난 제안은 승인한 판이 되며 사람이 먼저 정한 제안 · 사람이 올린 판은 상태를 바꾸지 않는다. 거절한 판과 다른 조직의 판은 꺼내지도 적지도 않는다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
@@ -288,7 +183,7 @@ export const attachmentContract = (ready: () => Promise<Store>, A: string, B: st
         expect((await store.getSkillVersion(A, skillId, 1))?.status).toBe("approved");
     });
 
-    it("스킬을 보관하면 그 스킬에 붙인 줄이 사라지고, 새 판도 새 붙이기도 받지 않으며, 목록은 보관한 것을 빼고 준다", async () =>
+    it("스킬을 보관하면 새 판을 받지 않고, 목록은 보관한 것을 빼고 준다", async () =>
     {
         const store = await ready();
         const set = await setting(store, A);
@@ -296,14 +191,11 @@ export const attachmentContract = (ready: () => Promise<Store>, A: string, B: st
         const skillId = typeof created === "object" ? created.id : "";
 
         await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: { type: "user", userId: set.userId }, now: at(2) });
-        await store.attach(A, { target: set.team, item: skillItem(skillId), attachedAt: at(3) });
 
         const archived = await store.archiveSkill(A, skillId);
 
         expect(archived?.archived).toBe(true);
         expect(await store.archiveSkill(A, skillId)).toEqual(archived);
-        expect(await store.listAttachments(A)).toEqual([]);
-        expect(await store.attach(A, { target: set.team, item: skillItem(skillId), attachedAt: at(4) })).toBeUndefined();
         expect(await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: { type: "user", userId: set.userId }, now: at(5) })).toBeUndefined();
         expect((await store.listSkills(A)).map((row) => row.id)).not.toContain(skillId);
         expect((await store.listSkills(A, { archived: true })).map((row) => row.id)).toContain(skillId);

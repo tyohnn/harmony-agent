@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { appWidgets, attachApp, idle, openProjectWithTeam } from "./helpers";
+import { appWidgets, idle, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -72,8 +72,6 @@ test.describe("앱에게 더 주기", () =>
         })).json()) as { readonly id: string };
         const deployment = (await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name: deploymentName, initialMessage: PROMPT } })).json()) as { readonly id: string };
         const project = await openProjectWithTeam(request, { name: `장보기 ${stamp}` });
-
-        await attachApp(request, deployment.id, "sample-todo");
 
         expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
 

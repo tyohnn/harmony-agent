@@ -8,7 +8,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@os-playground/ui/components/popover";
 import { Plus } from "@os-playground/ui/icons";
 
-import { listSkills, type SkillRow } from "@/lib/attachApi";
+import { listSkills, type SkillRow } from "@/lib/skillsApi";
 
 import { ANTHROPIC_SKILLS } from "./pickers";
 

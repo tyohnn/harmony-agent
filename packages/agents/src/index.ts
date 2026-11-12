@@ -33,7 +33,7 @@ export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plai
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
-export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
+export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, OWN_THREAD_LIMIT, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
 export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadOpenPlan, ThreadOpenSeat, ThreadSession } from "./channel";
 export { digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
@@ -107,7 +107,10 @@ export { WIDGET_SHARE_LIST_MAX } from "./store-widget-shares";
 export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
 export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleText } from "./permission-rule";
-export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";export type { GithubInstallationStore } from "./store-github";
+export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";
+export { narrowSkills, TOGGLE_ID_LIMIT, toggleSeatKey, turnedOffOf, type ToggleItem, type ToggleKind, type ToggleSeat, type TurnedOff } from "./toggle";
+export type { StoredToggle, ToggleStore } from "./store-toggles";
+export type { GithubInstallationStore } from "./store-github";
 export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";
 export type { DefinitionStore } from "./store-definitions";
@@ -125,7 +128,7 @@ export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
 export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";
 export type { AgendaStore } from "./store-agenda";
-export type { AttachmentStore } from "./store-attachments";
+export type { OrgSkillStore } from "./store-org-skills";
 export { DRIVE_DOWNLOAD_KEEP_MS } from "./store-drive-downloads";
 export type { DriveDownload, DriveDownloadStore, NewDriveDownload } from "./store-drive-downloads";
 export type { CaptureStore } from "./store-captures";
@@ -135,8 +138,6 @@ export { turnShelf, type TurnShelf } from "./memory-system-turns";
 export type { ProxyTurnRecord, ProxyTurnStore } from "./store-proxy-turns";
 export { principalOf } from "./store-system-turns";
 export type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
-export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
-export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";
 export {
     canManageSkill,
     compareSkillFiles,

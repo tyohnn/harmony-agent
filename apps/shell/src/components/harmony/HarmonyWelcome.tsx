@@ -40,7 +40,7 @@ export function HarmonyWelcome({ className }: { readonly className?: string })
 
     return (
         <div data-slot="harmony-welcome" className={`flex flex-col items-center gap-3 text-center ${className ?? ""}`}>
-            <HarmonyFace size={120} className="[@media(max-height:760px)]:hidden" />
+            <HarmonyFace size={120} className="[@media(max-height:680px)]:hidden" />
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">{harmonyGreeting(name)}</h1>
         </div>
     );

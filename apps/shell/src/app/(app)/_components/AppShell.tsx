@@ -8,7 +8,7 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Toaster } from "@os-playground/ui/components/toast";
-import { Globe, LogOut, Users } from "@os-playground/ui/icons";
+import { Globe, LogOut, ShieldCheck, Users } from "@os-playground/ui/icons";
 
 import { initialOf, logout, type Me } from "@/lib/meApi";
 import type { NavLists } from "@/lib/navLists";
@@ -39,7 +39,7 @@ const LABELS = { fallbackTitle: "harmonybot" };
 const WIDTHS = { "--icon-nav-width": "4.5rem" } as CSSProperties;
 
 /**
- * 계정 자리. 아이콘 줄 맨 아래의 얼굴이고, 펼치면 이름 · 조직과 「멤버」 · 「로그아웃」이 선다. 조직을 바꾸는 것은
+ * 계정 자리. 아이콘 줄 맨 아래의 얼굴이고, 펼치면 이름 · 조직과 「멤버」 · 「브라우저 연결」 · 「항상 허용한 것」 · 「로그아웃」이 선다. 조직을 바꾸는 것은
  * 사이드바 머리의 `OrgMenu` 가 한다. 들어온 사람이 오기 전(`me` 가 없을 때)에는 얼굴 자리만 막대로 선다
  */
 function AccountRow({ me }: { readonly me?: Me })
@@ -58,6 +58,7 @@ function AccountRow({ me }: { readonly me?: Me })
                 <DropdownMenuSeparator />
                 <DropdownMenuItem render={<Link href={paths.members()} />}><Users aria-hidden />멤버</DropdownMenuItem>
                 <DropdownMenuItem render={<Link href={paths.browserLink()} />}><Globe aria-hidden />브라우저 연결</DropdownMenuItem>
+                <DropdownMenuItem render={<Link href={paths.permissions()} />}><ShieldCheck aria-hidden />항상 허용한 것</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => void logout().then(() => window.location.assign(paths.login()))}><LogOut aria-hidden />로그아웃</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

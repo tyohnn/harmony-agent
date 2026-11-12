@@ -78,4 +78,95 @@ export const permissionRuleContract = (ready: () => Promise<PermissionRuleStore>
         expect(await store.forgetPermissionRules(A, seat)).toBe(0);
         expect(await store.listPermissionRules(B, seat, person)).toEqual([NODE]);
     });
+
+    it("사람의 규칙은 그 조직의 자리마다 적은 차례로 읽히고, 남의 규칙은 읽히지 않는다", async () =>
+    {
+        const store = await ready();
+        const [me, colleague] = [id(), id()];
+        const dm = `${id()}/dm:${me}`;
+        const team = `${id()}/team:${id()}`;
+
+        await store.rememberPermissionRules(A, team, me, [NODE], at(1));
+        await store.rememberPermissionRules(A, dm, me, [FETCH, NODE], at(2));
+        await store.rememberPermissionRules(A, team, colleague, [FETCH], at(3));
+
+        expect(await store.listPersonPermissionRules(A, me)).toEqual([
+            { tenantId: A, seat: team, userId: me, ...NODE, createdAt: at(1) },
+            { tenantId: A, seat: dm, userId: me, ...NODE, createdAt: at(2) },
+            { tenantId: A, seat: dm, userId: me, ...FETCH, createdAt: at(2) },
+        ]);
+        expect(await store.listPersonPermissionRules(A, id())).toEqual([]);
+    });
+
+    it("규칙 하나를 지우면 그 줄만 사라지고, 남의 줄 · 없는 줄은 지우지 못한다", async () =>
+    {
+        const store = await ready();
+        const [me, colleague] = [id(), id()];
+        const seat = `${id()}/team:${id()}`;
+
+        await store.rememberPermissionRules(A, seat, me, [NODE, FETCH], at(1));
+        await store.rememberPermissionRules(A, seat, colleague, [NODE], at(2));
+
+        expect(await store.forgetPermissionRule(A, seat, me, NODE)).toBe(true);
+        expect(await store.forgetPermissionRule(A, seat, me, NODE)).toBe(false);
+        expect(await store.forgetPermissionRule(A, seat, me, { toolName: "Bash" })).toBe(false);
+        expect(await store.forgetPermissionRule(A, `${id()}/team:${id()}`, me, FETCH)).toBe(false);
+        expect(await store.listPermissionRules(A, seat, me)).toEqual([FETCH]);
+        expect(await store.listPermissionRules(A, seat, colleague)).toEqual([NODE]);
+    });
+
+    it("사람의 규칙을 모두 지우면 그 사람의 줄만 자리를 가리지 않고 사라진다", async () =>
+    {
+        const store = await ready();
+        const [me, colleague] = [id(), id()];
+        const seat = `${id()}/team:${id()}`;
+        const dm = `${id()}/dm:${me}`;
+
+        await store.rememberPermissionRules(A, seat, me, [NODE], at(1));
+        await store.rememberPermissionRules(A, dm, me, [FETCH], at(2));
+        await store.rememberPermissionRules(A, seat, colleague, [NODE], at(3));
+
+        expect(await store.forgetPersonPermissionRules(A, me)).toBe(2);
+        expect(await store.forgetPersonPermissionRules(A, me)).toBe(0);
+        expect(await store.listPersonPermissionRules(A, me)).toEqual([]);
+        expect(await store.listPermissionRules(A, seat, colleague)).toEqual([NODE]);
+    });
+
+    it("두 조직: PermissionRuleStore.listPersonPermissionRules 는 다른 조직에 적은 그 사람의 규칙을 읽지 않는다", async () =>
+    {
+        const store = await ready();
+        const person = id();
+        const seat = `${id()}/dm:${person}`;
+
+        await store.rememberPermissionRules(B, seat, person, [NODE], at(1));
+        await store.rememberPermissionRules(A, seat, person, [FETCH], at(2));
+
+        expect((await store.listPersonPermissionRules(A, person)).map((row) => [row.tenantId, row.toolName])).toEqual([[A, "WebFetch"]]);
+        expect((await store.listPersonPermissionRules(B, person)).map((row) => [row.tenantId, row.toolName])).toEqual([[B, "Bash"]]);
+    });
+
+    it("두 조직: PermissionRuleStore.forgetPermissionRule 은 다른 조직에 적은 같은 규칙을 지우지 못한다", async () =>
+    {
+        const store = await ready();
+        const person = id();
+        const seat = `${id()}/dm:${person}`;
+
+        await store.rememberPermissionRules(B, seat, person, [NODE], at(1));
+
+        expect(await store.forgetPermissionRule(A, seat, person, NODE)).toBe(false);
+        expect(await store.listPermissionRules(B, seat, person)).toEqual([NODE]);
+    });
+
+    it("두 조직: PermissionRuleStore.forgetPersonPermissionRules 는 다른 조직에 적은 그 사람의 규칙을 남긴다", async () =>
+    {
+        const store = await ready();
+        const person = id();
+        const seat = `${id()}/dm:${person}`;
+
+        await store.rememberPermissionRules(A, seat, person, [NODE], at(1));
+        await store.rememberPermissionRules(B, seat, person, [NODE], at(2));
+
+        expect(await store.forgetPersonPermissionRules(A, person)).toBe(1);
+        expect(await store.listPermissionRules(B, seat, person)).toEqual([NODE]);
+    });
 };

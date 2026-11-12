@@ -259,8 +259,17 @@ export type ThreadOpenPlan =
     | { readonly kind: "own" }
     /** 맡을 이(그 채널의 다른 에이전트 구성원)에게 스레드를 맡긴다 */
     | { readonly kind: "delegate" }
-    /** `dm-member`: DM 에서 채널 없이 맡을 이만 주었다. `dm-channel`: DM 에서 맡을 이 없이 채널만 주었다. `woken`: 사람이 말하지 않은 차례에서 자기 스레드를 열려 했다 */
-    | { readonly kind: "refused"; readonly reason: "dm-member" | "dm-channel" | "woken" };
+    /**
+     * `dm-member`: DM 에서 채널 없이 맡을 이만 주었다. `dm-channel`: DM 에서 맡을 이 없이 채널만 주었다. `woken`: 사람이 말하지 않은 차례에서 자기 스레드를 열려 했다.
+     * `limit`: 그 대화에 끝나지 않은 자기 스레드가 이미 상한(`OWN_THREAD_LIMIT`)만큼 있다
+     */
+    | { readonly kind: "refused"; readonly reason: "dm-member" | "dm-channel" | "woken" | "limit" };
+
+/**
+ * 한 대화(DM 하나 · 코디네이터의 채널 하나)에 에이전트가 열어 둘 수 있는 끝나지 않은 자기 스레드의 수(2026-11-11, 보안 리뷰).
+ * 프롬프트 주입을 받은 차례가 자기 스레드를 끝없이 열어 토큰을 쓰지 못하게 막는다. 3은 추천값이라 사람이 바꿀 수 있다.
+ */
+export const OWN_THREAD_LIMIT = 3;
 
 /**
  * `thread.open` 이 무엇을 할지(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
@@ -270,8 +279,10 @@ export type ThreadOpenPlan =
  *    그 채널의 코디네이터인지와 DM 을 연 사람의 허락은 커널이 잰다.
  * ⚠ **자기 스레드는 사람이 말한 차례에서만 연다**(`byPerson`). 스레드 끝 알림 · 시계가 깨운 차례에서 열 수 있으면 스레드 끝 → 깨우기 → 새 스레드의
  *    고리가 사람 없이 끝없이 돈다. 맡기기는 지금처럼 말 전하기의 사슬(`nextRelay`)이 막는다.
+ * ⚠ **끝나지 않은 자기 스레드는 대화마다 `OWN_THREAD_LIMIT` 개까지다**(`openOwn`). 사람이 말한 차례 하나에서도 자기 스레드를 여러 번 열 수 있어서다.
+ *    수는 커널이 센다. 사람이 연 스레드 · 맡긴 스레드 · 끝난 스레드는 세지 않고, 끝났다가 사람이 답해 다시 열린 스레드는 센다.
  */
-export const threadOpenPlan = (input: { readonly seat: ThreadOpenSeat; readonly member: boolean; readonly channel: boolean; readonly byPerson: boolean }): ThreadOpenPlan =>
+export const threadOpenPlan = (input: { readonly seat: ThreadOpenSeat; readonly member: boolean; readonly channel: boolean; readonly byPerson: boolean; readonly openOwn: number }): ThreadOpenPlan =>
 {
     if (input.member)
     {
@@ -283,5 +294,10 @@ export const threadOpenPlan = (input: { readonly seat: ThreadOpenSeat; readonly 
         return { kind: "refused", reason: "dm-channel" };
     }
 
-    return input.byPerson ? { kind: "own" } : { kind: "refused", reason: "woken" };
+    if (!input.byPerson)
+    {
+        return { kind: "refused", reason: "woken" };
+    }
+
+    return input.openOwn < OWN_THREAD_LIMIT ? { kind: "own" } : { kind: "refused", reason: "limit" };
 };

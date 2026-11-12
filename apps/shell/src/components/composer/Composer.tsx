@@ -18,6 +18,7 @@ import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
 import { useDictation } from "./useDictation";
+import type { TogglesHandle } from "./useToggles";
 
 /**
  * 입력칸. 실물 클로드 코드 앱의 입력칸을 따른다(화면 사진, 2026-11-04).
@@ -39,6 +40,8 @@ export interface ComposerProps
     readonly excerpts: ReadonlyArray<string>;
     readonly onExcerptsChange: (excerpts: ReadonlyArray<string>) => void;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
+    /** DM · DM 스레드 · 첫 말 화면의 「+」 메뉴에서 커넥터 · 스킬을 켜고 끈다(`useToggles`). 주지 않으면 `connectors` 를 보이기만 한다 */
+    readonly toggles?: TogglesHandle;
     readonly contextTokens?: number;
     /** `@` 로 고를 수 있는 것. 주지 않으면 `@` 를 찾지 않는다 */
     readonly mentionCandidates?: ReadonlyArray<MentionCandidate>;
@@ -181,7 +184,7 @@ export function Composer(props: ComposerProps)
                         />
                     )}
                 <div className="flex items-end gap-2">
-                    <PlusMenu onAttach={() => picker.current?.click()} connectors={props.connectors} />
+                    <PlusMenu onAttach={() => picker.current?.click()} connectors={props.connectors} {...(props.toggles === undefined ? {} : { toggles: props.toggles })} />
                     <Textarea
                         ref={box}
                         aria-label="메시지"

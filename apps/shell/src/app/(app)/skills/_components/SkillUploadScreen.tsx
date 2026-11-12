@@ -9,7 +9,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { File as FileIcon, Upload, X } from "@os-playground/ui/icons";
 
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { createSkill, type SkillSource } from "@/lib/attachApi";
+import { createSkill, type SkillSource } from "@/lib/skillsApi";
 import { paths } from "@/lib/paths";
 import { sizeLabel } from "@/lib/skillFolder";
 

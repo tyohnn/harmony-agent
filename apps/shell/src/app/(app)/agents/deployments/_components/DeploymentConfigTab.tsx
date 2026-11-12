@@ -7,7 +7,6 @@ import { validSchedule } from "@os-playground/agents";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Clock } from "@os-playground/ui/icons";
 
-import { AttachedPanel } from "@/components/apps/AttachedPanel";
 import { ConfigSection } from "@/components/config/ConfigSection";
 import type { DeploymentDetail } from "@/lib/deploymentsApi";
 import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
@@ -110,10 +109,6 @@ export function DeploymentConfigTab({ detail, computer, environments, onChange }
             <ConfigSection title="컴퓨터" description="세션이 도는 환경과 컴퓨터예요.">
                 <p className="truncate font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{deployment.home}</p>
                 <DeploymentComputer deployment={deployment} view={computer} environments={environments} onChange={onChange} />
-            </ConfigSection>
-
-            <ConfigSection title="앱 · 스킬" description="이 배포에 붙인 앱과 독립 스킬이에요.">
-                <AttachedPanel target={{ kind: "agent", instanceId: deployment.id }} subject="이 배포" />
             </ConfigSection>
         </div>
     );

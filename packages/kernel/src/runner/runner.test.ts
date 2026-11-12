@@ -114,10 +114,14 @@ describe("실행기", () =>
 {
     const startOf = (sdk: SdkQuery, sent: Array<FromRunner>) => executeTurn(turnSpec(contextOf([]), config, baseTurn), { PATH: "/bin" }, (message) => sent.push(message), sdk);
 
-    it("승인은 서버에 묻고 SDK 의 제안을 물음에 실어 보낸다. 서버가 「항상 허용」이면 그 제안을 그 차례 안에서만 쓰이게(session) 돌려주고 넣은 값은 물은 그대로 돌려준다", async () =>
+    it("승인은 서버에 묻고 SDK 의 제안을 물음에 실어 보낸다. 서버가 「항상 허용」이면 서버가 카드에 보인 규칙만 그 차례 안에서 쓰이게(session) 돌려주고, 제안의 폴더 더하기 · 권한 방식 바꾸기는 돌려주지 않는다", async () =>
     {
         const sent: Array<FromRunner> = [];
-        const suggestions: Array<PermissionUpdate> = [{ type: "addRules", rules: [{ toolName: "Bash" }], behavior: "allow", destination: "localSettings" }];
+        const suggestions: Array<PermissionUpdate> = [
+            { type: "addRules", rules: [{ toolName: "Bash", ruleContent: "ls" }, { toolName: "Write" }], behavior: "allow", destination: "localSettings" },
+            { type: "addDirectories", directories: ["/tmp"], destination: "session" },
+            { type: "setMode", mode: "acceptEdits", destination: "session" },
+        ];
         const sdk: SdkQuery = (params) =>
         {
             const fake = fakeSdk([]).sdk(params);
@@ -136,12 +140,12 @@ describe("실행기", () =>
         const asked = sent.find((message) => message.type === "permission");
 
         expect(asked).toMatchObject({ type: "permission", toolName: "Bash", toolUseId: "tu1", input: { command: "ls" }, canAlwaysAllow: true, suggestions });
-        turn.deliver({ type: "permission.answer", id: asked?.type === "permission" ? asked.id : "", answer: { behavior: "allow", keepRules: true } });
+        turn.deliver({ type: "permission.answer", id: asked?.type === "permission" ? asked.id : "", answer: { behavior: "allow", keepRules: true, rules: [{ toolName: "Bash", ruleContent: "ls" }] } });
         await turn.done;
 
         const finished = sent.find((message) => message.type === "message");
 
-        expect(finished?.type === "message" && typeof finished.message === "object" && finished.message !== null && "result" in finished.message ? JSON.parse(String(finished.message.result)) : undefined).toEqual({ behavior: "allow", updatedInput: { command: "ls" }, updatedPermissions: [{ type: "addRules", rules: [{ toolName: "Bash" }], behavior: "allow", destination: "session" }] });
+        expect(finished?.type === "message" && typeof finished.message === "object" && finished.message !== null && "result" in finished.message ? JSON.parse(String(finished.message.result)) : undefined).toEqual({ behavior: "allow", updatedInput: { command: "ls" }, updatedPermissions: [{ type: "addRules", rules: [{ toolName: "Bash", ruleContent: "ls" }], behavior: "allow", destination: "session" }] });
         expect(sent.at(-1)).toEqual({ type: "end" });
     });
 

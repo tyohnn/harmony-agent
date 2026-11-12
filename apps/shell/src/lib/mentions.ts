@@ -80,11 +80,11 @@ export const addMention = (picked: ReadonlyArray<Mention>, candidate: MentionCan
 };
 
 /** 부른 사람이 고를 수 있는 것. 읽지 못하면 빈 목록이다 */
-export const listMentionCandidates = async (): Promise<ReadonlyArray<MentionCandidate>> =>
+export const listMentionCandidates = async (instanceId?: string): Promise<ReadonlyArray<MentionCandidate>> =>
 {
     try
     {
-        const response = await fetch(paths.mentionsApi());
+        const response = await fetch(paths.mentionsApi(instanceId));
 
         return response.ok ? Schema.decodeUnknownSync(Schema.Array(MentionCandidate))(await response.json()) : [];
     }
