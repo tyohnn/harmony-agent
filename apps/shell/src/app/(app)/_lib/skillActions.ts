@@ -8,8 +8,10 @@ import { DELETE as listingDelete } from "@/app/api/skill-listings/[id]/route";
 import { POST as reviewPost } from "@/app/api/skill-listings/review/[id]/route";
 import { POST as publishPost } from "@/app/api/skills/[id]/publish/route";
 import { POST as decidePost } from "@/app/api/skills/[id]/versions/[version]/route";
+import { POST as skillsPost } from "@/app/api/skills/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
+import { SkillRow } from "@/lib/skillsApi";
 
 import { readRoute } from "./route";
 
@@ -85,4 +87,10 @@ export async function withdrawListingAction(id: string): Promise<Sent<unknown>>
     refresh();
 
     return sent;
+}
+
+/** 글(`SKILL.md`) 하나로 스킬을 만든다. 만든 뒤 화면이 그 스킬로 옮겨 간다 */
+export async function createSkillAction(name: string, content: string): Promise<Sent<SkillRow>>
+{
+    return readRoute(SkillRow, skillsPost, paths.skillsApi(), { method: "POST", params: {}, body: { name, content } });
 }
