@@ -63,8 +63,8 @@ const EXTRACT_TOOL = {
                         claim: { type: "string", description: "사실 한 줄" },
                         type: { type: "string", enum: [...MEMORY_TYPES] },
                         file: { type: "string", description: "고칠 파일의 경로(목록에 있는 것). 새 파일이면 비운다" },
-                        name: { type: "string", description: "새 파일이면 짧은 이름" },
-                        description: { type: "string", description: "새 파일이면 언제 읽을지 한 줄" },
+                        name: { type: "string", description: "새 파일이면 꼭 준다. 사실을 묶는 짧은 주제 이름(「출시 일정」 · 「보고서 형식」). 사실의 첫머리를 끊어 쓰지 않는다" },
+                        description: { type: "string", description: "새 파일이면 꼭 준다. 이 파일을 언제 읽을지 한 줄" },
                     },
                     required: ["place", "claim", "type"],
                 },
@@ -132,7 +132,9 @@ export const anthropicCompiler = (env: KernelEnv, fetcher: typeof fetch = fetch)
                 placeText(input.place),
                 "",
                 `# 고칠 파일 ${input.path}`,
-                `이름: ${input.name} · 설명: ${input.description} · type: ${input.type}`,
+                ...(input.named
+                    ? [`이름: ${input.name} · 설명: ${input.description} · type: ${input.type}`]
+                    : [`이 파일은 아직 이름이 없다(type: ${input.type}). frontmatter 의 name 에 사실을 묶는 짧은 주제 이름을, description 에 이 파일을 언제 읽을지 한 줄을 지어 적어라. 사실의 첫머리를 끊어 이름으로 쓰지 않는다.`]),
                 "지금 내용:",
                 input.current ?? "(새 파일이다)",
                 "",

@@ -1,0 +1,154 @@
+import { randomUUID } from "node:crypto";
+
+import type { ExtractedFact, MemoryCapture, Rewritten } from "@os-playground/agents";
+import type { SessionEvent } from "@os-playground/session";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { ensureTenant, LOCAL_USER, localConfig } from "./config";
+import { readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
+import { captureTurn } from "./memory-capture";
+import { compileMemories, type Compiler, type RewriteInput } from "./memory-compile";
+import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { hireInLedger } from "./testing/fixtures";
+
+/**
+ * 시계 한 번의 정리를 파일마다 판 하나로 쓰기와 이름 짓기(2026-11-12, `docs/findings.md` 의 실물 시험 ④ ⑤). 모델은 가짜 정리기(`byText`)가 대신한다.
+ * 카피는 마케팅(공개) 팀의 팀원이고, 팀장이 팀 코디네이터다.
+ */
+const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
+
+const cast = { lead: "", copy: "", marketing: "", marketingRoot: "" };
+
+const NOW = new Date("2026-11-12T06:00:00.000Z");
+
+const FINISHED: SessionEvent = { kind: "session.finished", isError: false, subtype: "success", costUsd: 0, durationMs: 1, turns: 1, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
+
+const owner: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
+
+const drain: Compiler = { extract: async () => [], rewrite: async () => ({ content: "" }) };
+
+/** 그 자리에서 끝난 차례 하나를 날것으로 쌓는다 */
+const turnIn = async (seat: { readonly channel?: { readonly kind: "team"; readonly teamId: string }; readonly openedBy?: string }, said: string): Promise<MemoryCapture> =>
+{
+    const sessionId = randomUUID();
+    const threadId = seat.channel === undefined
+        ? undefined
+        : (await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: seat.channel, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-12T05:00:00.000Z" }))?.id;
+
+    await config.store.createSession({
+        id: sessionId,
+        tenantId: config.tenantId,
+        header: { kind: "header", version: 1, prompt: said, model: "m", recordedAt: NOW.toISOString(), sdkVersion: "0" },
+        createdAt: NOW.toISOString(),
+        instanceId: cast.copy,
+        ...(threadId === undefined ? {} : { threadId }),
+        ...(seat.openedBy === undefined ? {} : { openedBy: seat.openedBy }),
+    });
+
+    const capture = await captureTurn({ sessionId, seat, instanceId: cast.copy, events: [{ kind: "user.said", text: said }, { kind: "assistant.text", messageId: "m", index: 0, text: "알겠어요" }, FINISHED], turn: 0, closed: false }, config, NOW);
+
+    if (capture === undefined)
+    {
+        throw new Error("날것을 쌓지 못했다");
+    }
+
+    return capture;
+};
+
+beforeAll(async () =>
+{
+    await ensureTenant(config);
+    cast.lead = await hireInLedger(config, "팀장");
+    cast.copy = await hireInLedger(config, "카피");
+
+    const marketing = await createTeam("마케팅", config);
+
+    cast.marketing = marketing?.id ?? "";
+    cast.marketingRoot = `/memories/team/${marketing?.slug ?? ""}`;
+
+    for (const member of [{ type: "instance", instanceId: cast.lead } as const, { type: "instance", instanceId: cast.copy } as const])
+    {
+        await addTeamMember(cast.marketing, member, config);
+    }
+
+    await setTeamLead(cast.marketing, cast.lead, config);
+});
+
+describe("시계 한 번의 정리", () =>
+{
+    /** 날것의 글에 든 낱말로 사실을 고르는 가짜 정리기. 고쳐 쓴 횟수를 센다 */
+    const byText = (rules: ReadonlyArray<{ readonly when: string; readonly facts: ReadonlyArray<ExtractedFact> }>, rewrite?: (input: RewriteInput) => Rewritten): Compiler & { readonly rewrites: Array<RewriteInput> } =>
+    {
+        const rewrites: Array<RewriteInput> = [];
+
+        return {
+            rewrites,
+            extract: async (input) => rules.filter((rule) => input.text.includes(rule.when)).flatMap((rule) => rule.facts),
+            rewrite: async (input) =>
+            {
+                rewrites.push(input);
+
+                return rewrite?.(input) ?? { content: [input.current ?? "", ...input.claims.map((claim) => `- ${claim}`)].join("\n").trim() };
+            },
+        };
+    };
+
+    it("시계 한 번에 같은 자리로 간 날것들의 사실은 파일마다 한 번 고쳐 써서 판 하나로 쓰고, 그 판의 출처에 날것을 모두 적는다", async () =>
+    {
+        await compileMemories(config, drain, NOW, 1_000);
+
+        const tag = randomUUID().slice(0, 6);
+        const name = `회의 규칙 ${tag}`;
+        const first = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `주간 회의는 화요일이에요 ${tag}`);
+        const second = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `회의록은 금요일까지 올려요 ${tag}`);
+        const compiler = byText([
+            { when: `주간 회의는 화요일이에요 ${tag}`, facts: [{ place: cast.marketingRoot, claim: "주간 회의는 화요일에 연다", type: "project", name, description: "팀 회의의 때와 규칙" }] },
+            { when: `회의록은 금요일까지 올려요 ${tag}`, facts: [{ place: cast.marketingRoot, claim: "회의록은 금요일까지 올린다", type: "project", name, description: "팀 회의의 때와 규칙" }] },
+        ]);
+
+        expect(await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000)).toBe(2);
+        expect(compiler.rewrites.map((input) => input.claims)).toEqual([["주간 회의는 화요일에 연다", "회의록은 금요일까지 올린다"]]);
+
+        const team = await readDriveFile({ kind: "team", teamId: cast.marketing }, `memory/회의-규칙-${tag}.md`, owner, config);
+        const history = await config.store.driveFileVersions(config.tenantId, team?.spaceId ?? "", `memory/회의-규칙-${tag}.md`);
+
+        expect(history).toHaveLength(1);
+        expect(history[0]?.author).toEqual({ type: "compiler_actor", captureId: first.id, instanceId: cast.copy, alsoCaptureIds: [second.id] });
+    });
+
+    it("이름 없이 온 새 사실은 모델이 지은 이름의 파일로 쓰고, DM 의 MEMORY.md 를 고친 사실과 함께 나오면 MEMORY.md 는 새 파일의 줄까지 실어 판 하나만 오른다", async () =>
+    {
+        await compileMemories(config, drain, NOW, 1_000);
+
+        const person = randomUUID();
+        const dm = { kind: "dm", instanceId: cast.copy, userId: person } as const;
+        const reader: DriveCaller = { type: "user_actor", userId: person };
+
+        await config.store.ensureMember(config.tenantId, { userId: person, role: "member", name: "다은" });
+        await writeDriveFile(dm, { path: "memory/MEMORY.md", content: "# 다은\n- 답은 짧게", baseVersion: 0 }, reader, config, NOW);
+
+        await turnIn({ openedBy: person }, "저는 회의 전에 안건을 받고 싶어요. 출시 행사는 성수동이에요");
+        const compiler = byText([{
+            when: "안건을 받고 싶어요",
+            facts: [
+                { place: "/memories/dm", claim: "다은은 회의 전에 안건을 받고 싶어 한다", type: "feedback", file: "/memories/dm/MEMORY.md" },
+                { place: "/memories/dm", claim: "출시 행사는 서울 성수동에서 연다", type: "project" },
+            ],
+        }], (input) => (input.named
+            ? { content: [input.current ?? "", ...input.claims.map((claim) => `- ${claim}`)].join("\n").trim() }
+            : { content: `---\nname: 출시 행사\ndescription: 출시 행사의 자리\n---\n\n${input.claims.map((claim) => `- ${claim}`).join("\n")}\n` }));
+
+        await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000);
+
+        const made = await readDriveFile(dm, "memory/출시-행사.md", reader, config);
+        const index = await readDriveFile(dm, "memory/MEMORY.md", reader, config);
+        const history = await config.store.driveFileVersions(config.tenantId, index?.spaceId ?? "", "memory/MEMORY.md");
+
+        expect(compiler.rewrites.find((input) => !input.named)?.path).toBe("/memories/dm/출시-행사는-서울-성수동에서-연다.md");
+        expect(made?.meta).toMatchObject({ name: "출시 행사", description: "출시 행사의 자리" });
+        expect(await readDriveFile(dm, "memory/출시-행사는-서울-성수동에서-연다.md", reader, config)).toBeUndefined();
+        expect(index?.content).toContain("- 다은은 회의 전에 안건을 받고 싶어 한다");
+        expect(index?.content).toContain("- [[출시 행사]]: 출시 행사의 자리");
+        expect(history).toHaveLength(2);
+    });
+});
