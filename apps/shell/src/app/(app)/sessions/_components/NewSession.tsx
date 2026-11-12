@@ -7,16 +7,18 @@ import type { TurnOptions } from "@os-playground/session";
 
 import { Composer } from "@/components/composer/Composer";
 import { HarmonySuggestions, HarmonyWelcome } from "@/components/harmony/HarmonyWelcome";
-import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
 import { useToggles } from "@/components/composer/useToggles";
-import { storedOptions, storeOptions } from "@/components/session/turnOptions";
-import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
+import { startDraft } from "@/components/session/sendDraft";
+import { DEFAULT_OPTIONS, storedOptions, storeOptions } from "@/components/session/turnOptions";
+import type { InstanceChoice } from "@/lib/agentsApi";
 import { HARMONY_PLACEHOLDER } from "@/lib/harmonyFace";
 import { onDraft, takeDraft } from "@/lib/draft";
 import { sessionsLanding } from "@/lib/nav";
-import { fetchNavSessions } from "@/lib/navLists";
+import type { NavSession } from "@/lib/navLists";
 import { paths } from "@/lib/paths";
-import * as api from "@/lib/sessionApi";
+import { withRecipientOptions } from "@/lib/recipient";
+import type { MentionCandidate } from "@/lib/mentions";
+import type { Toggles } from "@/lib/toggles";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
@@ -29,82 +31,74 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  *    하모니를 받는 이로 고른다. 주소는 `?instance=` 로 바꾸지 않는다(아래 효과의 주석).
  *    고르면 입력칸의 모델 · 노력 · 권한 방식을 정의의 값으로 채운다. DM 은 (배포, 사람)마다 하나라 이미 있으면 그 DM 에 잇는다.
  * ⚠ **받는 이는 이 화면에서 고르지 않는다(2026-11-11).** 「누구에게」 고르기는 걷었다. 받는 이는 사이드바의 「다이렉트 메시지」 줄이 주소의
- *    `?instance=` 로 정하고, 머리에 그 이름이 선다. 정해진 받는 이는 화면 뿌리의 `data-recipient` 에도 적는다(e2e 가 기다린다).
- * ⚠ 인사의 이름은 페이지가 서버에서 읽어 약속째 넘긴다(`name`, `../_lib/loadName.ts`). 목록 · 말 보내기는 아직 브라우저가 부른다.
+ *    `?instance=` 로 정하고, 머리에 그 이름이 선다. 정해진 받는 이는 화면 뿌리의 `data-recipient` 에도 적는다(e2e 가 기다린다. 화면이 브라우저에서 살아난 뒤부터 적는다).
+ * ⚠ **값은 모두 페이지가 서버에서 읽어 넘긴다(2026-11-12, `../_lib/loadNewSession.ts`).** 인사의 이름은 약속째(`name`, `../_lib/loadName.ts`), 배포 목록 · 받는 이 ·
+ *    `@` 후보 · 「+」 메뉴는 값으로 받는다. 받는 이는 주소의 `?instance=` 이므로 사이드바에서 다른 DM 을 고르면 서버가 새 값을 읽어 넘긴다. 말 보내기는 Server Action 이다
+ *    (`components/session/sendDraft.ts`, 첨부가 있는 첫 말만 브라우저가 창구를 부른다).
  * ⚠ **입력칸 위의 줄(설명)은 흐름에서 빼어 입력칸 위에 띄운다.** 배포 목록을 받은 뒤에야 서는데, 흐름 안에 두면 가운데 맞춤이 다시
  *    계산되어 입력칸이 아래로 밀린다. 그때 열어 둔 메뉴는 단추를 따라 움직이지만 마우스는 그 자리에 남으므로, 노력 메뉴 같은 곁 메뉴가 닫힌다.
  */
-export function NewSession({ name }: { readonly name: Promise<string | undefined> })
+/** 페이지가 서버에서 읽어 넘기는 첫 말 화면의 값 */
+export interface NewSessionData
+{
+    /** 주소의 `?instance=`. 없으면 `null` */
+    readonly asked: string | null;
+    readonly instances: ReadonlyArray<InstanceChoice>;
+    /** 받는 이 없이 연 화면만 싣는다. 하모니와의 DM 세션을 찾는 데 쓴다 */
+    readonly sessions: ReadonlyArray<NavSession>;
+    /** 받는 이. 배포가 하나도 없으면 `undefined` */
+    readonly recipient: InstanceChoice | undefined;
+    /** 사람이 받는 이를 골랐는지(주소가 가리킨 배포가 있는지) */
+    readonly picked: boolean;
+    readonly mentions: ReadonlyArray<MentionCandidate>;
+    readonly toggles: Toggles | null | undefined;
+}
+
+export function NewSession({ name, data }: { readonly name: Promise<string | undefined>; readonly data: NewSessionData })
 {
     const router = useRouter();
-    const [options, setOptions] = useState<TurnOptions>(storedOptions);
+    const { asked, instances, sessions, recipient: instance, picked, mentions, toggles: initialToggles } = data;
+    const instanceId = instance?.id ?? "";
+    // ⚠ 정의의 모델 · 노력 · 권한 방식은 사람이 받는 이를 골랐을 때(주소의 `?instance=`)만 채운다. 저절로 고른 하모니는 입력칸의 값을 그대로 둔다
+    const [options, setOptions] = useState<TurnOptions>(() => (picked && instance !== undefined ? withRecipientOptions(storedOptions(), instance) : storedOptions()));
+    const [appliedFor, setAppliedFor] = useState(picked ? instanceId : "");
     const [excerpts, setExcerpts] = useState<ReadonlyArray<string>>([]);
     const [error, setError] = useState<string | null>(null);
     const [draft, setDraft] = useState<string | null>(null);
-    const [instances, setInstances] = useState<ReadonlyArray<InstanceChoice>>([]);
-    // ⚠ 목록이 오기 전에는 머리의 받는 이 자리에 막대를 세운다. 온 뒤에 받는 이가 없으면 비운다
-    const [listed, setListed] = useState(false);
-    const [instanceId, setInstanceId] = useState<string>("");
-    const mentionCandidates = useMentionCandidates(true, instanceId === "" ? undefined : instanceId);
-    // ⚠ 「+」 메뉴의 커넥터 · 스킬은 고른 받는 이와의 DM 이 싣는 것이다(2026-11-11). 받는 이가 서기 전에는 읽지 않는다
-    const toggles = useToggles(instanceId !== "", instanceId);
+    // ⚠ 「+」 메뉴의 커넥터 · 스킬은 고른 받는 이와의 DM 이 싣는 것이다(2026-11-11). 받는 이가 서기 전에는 서버가 읽지 않는다
+    const toggles = useToggles(initialToggles);
     // ⚠ 검색 창이 적던 글을 넘겼는지. 넘겼으면 하모니와의 DM 세션으로 보내지 않고 이 화면에 둔다(`sessionsLanding` 의 `drafting`)
     const drafting = useRef(false);
+    // ⚠ 받는 이는 값이 서버에서 오므로 문서에 처음부터 실린다. 입력칸이 눌릴 때(이 화면이 브라우저에서 살아난 뒤)부터 화면 뿌리에 적어, e2e 가 받는 이를 기다리면 입력칸도 눌린다
+    const [alive, setAlive] = useState(false);
 
-    // ⚠ 정의의 모델 · 노력 · 권한 방식은 사람이 받는 이를 골랐을 때(주소의 `?instance=`)만 채운다. 저절로 고른 하모니는
-    //    입력칸의 값을 그대로 둔다. 목록이 늦게 와서 사람이 그사이 고른 모델을 덮지 않게 한다
-    const choose = (id: string, from: ReadonlyArray<InstanceChoice>): void =>
+    useEffect(() => setAlive(true), []);
+
+    // ⚠ 사이드바에서 다른 받는 이를 고르면 주소가 바뀌어 서버가 새 값을 넘긴다. 그때 그 배포의 값으로 입력칸을 채운다(그릴 때 지난 받는 이와 견줘 맞춘다)
+    if (picked && instance !== undefined && appliedFor !== instance.id)
     {
-        const picked = from.find((instance) => instance.id === id);
-        const chosen = picked ?? from.find((instance) => instance.harmony === true) ?? from[0];
-
-        setInstanceId(chosen === undefined ? "" : chosen.id);
-
-        if (picked !== undefined)
-        {
-            setOptions((current) => ({ ...current, model: chosen.model, ...(chosen.effort === undefined ? {} : { effort: chosen.effort }), ...(chosen.mode === undefined ? {} : { mode: chosen.mode }) }));
-        }
-    };
+        setAppliedFor(instance.id);
+        setOptions((current) => withRecipientOptions(current, instance));
+    }
 
     useEffect(() =>
     {
-        const asked = new URLSearchParams(window.location.search).get("instance");
-        // ⚠ 목록이 오기 전에 사람이 다른 화면으로 가면 이 화면은 내려간다. 그 뒤에 하모니와의 DM 으로 끌고 가지 않는다
-        let live = true;
+        const landing = sessionsLanding(asked, { deployments: instances, sessions }, { drafting: drafting.current });
 
-        void Promise.all([listInstances(), asked === null || asked === "" ? fetchNavSessions() : Promise.resolve([])]).then(([found, sessions]) =>
+        // ⚠ 받는 이 없이 연 화면만 하모니와의 DM 으로 보낸다. 사람이 그사이 다른 화면으로 옮겼으면 끌고 가지 않는다
+        if (landing === undefined || window.location.pathname !== paths.sessions())
         {
-            if (!live)
-            {
-                return;
-            }
+            return;
+        }
 
-            const landing = sessionsLanding(asked, { deployments: found, sessions }, { drafting: drafting.current });
-
-            setInstances(found);
-            setListed(true);
-            choose(asked ?? "", found);
-
-            if (landing === undefined || window.location.pathname !== paths.sessions())
-            {
-                return;
-            }
-
-            // ⚠ DM 세션이 없으면 이 화면이 이미 하모니를 받는 이로 골랐다(`choose`). 주소에 `?instance=` 를 적으려고 이동하면, 그사이 사람이 누른
-            //    다른 화면으로의 이동을 덮으므로 주소는 그대로 둔다. DM 세션이 있을 때만 그 세션으로 간다
-            if (!landing.startsWith(`${paths.sessions()}?`))
-            {
-                router.replace(landing);
-            }
-        });
-
-        return () =>
+        // ⚠ DM 세션이 없으면 이 화면이 이미 하모니를 받는 이로 골랐다. 주소에 `?instance=` 를 적으려고 이동하면, 그사이 사람이 누른
+        //    다른 화면으로의 이동을 덮으므로 주소는 그대로 둔다. DM 세션이 있을 때만 그 세션으로 간다
+        if (!landing.startsWith(`${paths.sessions()}?`))
         {
-            live = false;
-        };
+            router.replace(landing);
+        }
     }, []);
 
-    const instance = instances.find((candidate) => candidate.id === instanceId);
     // ⚠ 받는 이가 하모니면 가운데 내용만 하모니의 방으로 바꾼다(인사 · 해 볼 말 · 입력칸의 안내, 2026-11-11). 셸과 머리는 그대로다
     const harmony = instance?.harmony === true;
 
@@ -125,12 +119,10 @@ export function NewSession({ name }: { readonly name: Promise<string | undefined
     }, []);
 
     return (
-        <div data-slot="first-message" data-recipient={instanceId} className="flex h-full min-h-0 flex-col">
+        <div data-slot="first-message" data-recipient={alive ? instanceId : ""} className="flex h-full min-h-0 flex-col">
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
                 <MobileSidebarTrigger />
-                {!listed
-                    ? <span data-slot="skeleton" aria-hidden className="cn-skeleton h-4 w-16 animate-pulse rounded-sm" />
-                    : <span className="font-medium">{instance?.name ?? ""}</span>}
+                <span className="font-medium">{instance?.name ?? ""}</span>
             </div>
             <div className="flex flex-1 flex-col items-center justify-center px-4">
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">
@@ -155,12 +147,12 @@ export function NewSession({ name }: { readonly name: Promise<string | undefined
                         onExcerptsChange={setExcerpts}
                         connectors={[]}
                         {...(toggles === undefined ? {} : { toggles })}
-                        mentionCandidates={mentionCandidates ?? []}
+                        mentionCandidates={mentions}
                         onSubmit={async (draft) =>
                         {
                             setError(null);
 
-                            const id = instanceId === "" ? undefined : await api.startSession({ text: draft.text, uploads: draft.uploads, excerpts, mentions: draft.mentions, options, instanceId });
+                            const id = instanceId === "" ? undefined : await startDraft({ text: draft.text, uploads: draft.uploads, excerpts, mentions: draft.mentions, options, instanceId });
 
                             if (id === undefined)
                             {
@@ -181,3 +173,38 @@ export function NewSession({ name }: { readonly name: Promise<string | undefined
         </div>
     );
 }
+
+/**
+ * 첫 말 화면이 서기 전(라우트의 `Suspense` 가 받는 얼굴). 머리의 받는 이 자리만 막대이고 입력칸은 실제 조각을 `fieldset disabled` 로 막아 같은 자리에 세운다.
+ *
+ * ⚠ 받는 이를 모르는 동안 보낸 말은 갈 곳이 없다. 화면 뿌리의 `data-slot="first-message"` · `data-recipient` 는 달지 않는다. 서버가 기다리는 얼굴을 숨은 사본으로 문서에 남기므로
+ *    같은 표지를 달면 e2e 의 자리 찾기가 둘을 찾는다.
+ */
+export function NewSessionPending()
+{
+    return (
+        <div className="flex h-full min-h-0 flex-col">
+            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
+                <MobileSidebarTrigger />
+                <span data-slot="skeleton" aria-hidden className="cn-skeleton h-4 w-16 animate-pulse rounded-sm" />
+            </div>
+            <div className="flex flex-1 flex-col items-center justify-center px-4">
+                <fieldset disabled className="relative flex w-full max-w-2xl flex-col gap-3">
+                    <Composer
+                        busy={false}
+                        options={DEFAULT_OPTIONS}
+                        onOptionsChange={ignore}
+                        excerpts={[]}
+                        onExcerptsChange={ignore}
+                        connectors={[]}
+                        onSubmit={refuse}
+                    />
+                </fieldset>
+            </div>
+        </div>
+    );
+}
+
+const ignore = (): void => undefined;
+
+const refuse = async (): Promise<boolean> => false;

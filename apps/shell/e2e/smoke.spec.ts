@@ -75,20 +75,11 @@ test.describe("창", () =>
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Haiku 5\.5\s*낮음/);
     });
 
-    test("받는 이의 목록이 늦게 와도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
+    test("서버가 첫 말 화면을 다시 그려도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
     {
-        let release = (): void => undefined;
-        const listed = new Promise<void>((resolve) =>
-        {
-            release = resolve;
-        });
+        // ⚠ 배포 목록 · 받는 이는 서버가 읽어 넘기므로 늦게 오지 않는다. 대신 열어 둔 채로 셸의 신호가 서버를 다시 그리게 해도(`router.refresh()`) 입력칸이 서 있는지 본다
+        const name = `다시 그리기 팀 ${crypto.randomUUID().slice(0, 8)}`;
 
-        // ⚠ 배포 목록을 붙잡아 두었다가 노력 메뉴를 연 뒤에 내준다. 장부에 배포가 없어도 받는 이가 정해지도록 배포 하나를 지어 준다
-        await page.route("**/api/instances", async (route) =>
-        {
-            await listed;
-            await route.fulfill({ json: [{ id: "late", name: "늦게 온 배포", agentId: "e2e", agentName: "e2e", version: 1, status: "active", model: "haiku-5.5" }] });
-        });
         await page.goto("/sessions");
 
         const trigger = page.getByRole("button", { name: "모델과 노력" });
@@ -99,8 +90,8 @@ test.describe("창", () =>
 
         const before = await trigger.boundingBox();
 
-        release();
-        await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", "late");
+        expect((await page.request.post("/api/teams", { data: { name } })).ok()).toBe(true);
+        await expect(page.getByRole("link", { name })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveCount(0);
         expect(await trigger.boundingBox()).toEqual(before);
         await page.getByRole("menuitem", { name: /^낮음/ }).click();

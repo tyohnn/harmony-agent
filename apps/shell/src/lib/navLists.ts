@@ -1,8 +1,6 @@
-import { paths } from "./paths";
-
 /**
  * 사이드바가 그리는 목록 넷(세션 · 프로젝트 · 팀 · 배포)의 모양과 가드. 셸이 서버에서 창구의 답을 읽어(`loadShell`) 이 가드로 접는다.
- * 받는 이 없이 연 `/sessions` 만 브라우저에서 세션 목록을 읽는다(`fetchNavSessions`).
+ * 받는 이 없이 연 `/sessions` 는 페이지가 서버에서 세션 목록만 따로 읽는다(`navSessionsOf`).
  *
  * ⚠ 줄 하나가 가드에 걸리면 그 줄만 빠진다. 목록 전체를 버리지 않는다.
  */
@@ -89,17 +87,5 @@ export const navListsOf = (bodies: { readonly sessions: unknown; readonly projec
     deployments: listOf(bodies.deployments, isDeployment),
 });
 
-const readBody = async (url: string): Promise<unknown> =>
-{
-    try
-    {
-        return await (await fetch(url)).json();
-    }
-    catch
-    {
-        return undefined;
-    }
-};
-
-/** 브라우저에서 세션 목록만 읽는다. 받는 이 없이 연 `/sessions` 가 하모니와의 DM 을 찾을 때 쓴다(`sessionsLanding`) */
-export const fetchNavSessions = async (): Promise<ReadonlyArray<NavSession>> => listOf(await readBody(paths.sessionsApi()), isSession);
+/** 세션 목록 창구(`GET /api/sessions`)의 몸에서 세션 줄을 거른다. 받는 이 없이 연 `/sessions` 가 하모니와의 DM 을 찾을 때 쓴다(`sessionsLanding`) */
+export const navSessionsOf = (body: unknown): ReadonlyArray<NavSession> => listOf(body, isSession);

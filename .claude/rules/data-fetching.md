@@ -45,7 +45,7 @@ paths:
   팀 만들기 · 팀원 빼기 · 팀 코디네이터(`teamActions.ts`), 팀원 더하기 · 참여(`channelActions.ts`), 프로젝트 만들기 · 코디네이터 · 초대(`projectActions.ts`), 채널의 목적 저장(`channelActions.ts`),
   메모리 충돌 고르기(`driveActions.ts`)도 Server Action 입니다. 만들고 옮겨 가는 것(팀 · 프로젝트 · 템플릿 만들기 · 참여)은 `refresh()` 없이 `router.push` 하고, 그 자리에서 바꾸는 것은 `refresh()` 합니다.
   대화 상자를 열 때 읽는 것(팀 목록 · 팀원 명단 · 배포 목록 · 템플릿 출처 · 목적)은 그대로 둡니다. 「팀 둘러보기」는 `GET /api/teams` 가 내가 팀원인지를 싣지 않아 팀마다 상세를 읽는 길이 남아 있습니다.
-  공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다. 말 보내기 화면(`NewSession`)의 배포 목록 · 사이드바 세션 읽기는 아직 옛 방식입니다.
+  공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다.
   앱 · 커넥터 · 스토어 · 깃허브 · 공유 목록(2026-11-12): 설치한 앱(줄마다의 연결을 `Promise.all` 로 함께) · 앱 열기(설치하지 않은 앱이면 서버가 스토어로 `redirect`) · 스토어의 앱 · 커넥터 목록과 상세(연결 · 도구 권한 · 쓰는 에이전트) ·
   사용자 지정 › 커넥터의 내 항목(표와 「앱 연결」 목록이 「내 연결」 읽기를 나눠 쓴다) · 기본 앱 · 깃허브(상태와 저장소를 함께) · 「공유한 화면」을 서버가 읽어 넘기고(`apps/_lib/loadApps.ts` · `loadConnectors.ts` · `loadLinkDefaults.ts`, `customize/github/_lib/loadGithub.ts`, `drive/_lib/loadShares.ts`),
   바꾸기는 Server Action 이다: 설치 · 지우기 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 · 기본 앱 잊기(`appActions.ts`), API 키 · 연결 끊기 · 에이전트 계정 · 커넥터 설치 · 이름 바꾸기(`connectionActions.ts`), 새 세션 열기(`sessionActions.ts`),
@@ -58,3 +58,14 @@ paths:
   ⚠ **바이트 올리기는 큰 몸 예외로 브라우저가 창구를 그대로 부른다**(액션의 몸 한도 · Vercel 4.5MB. 서명한 올리기 주소로 옮길 몫): 스킬 업로드 화면(ZIP · 폴더)과, 만들기 · 버전 올리기에서 파일을 multipart 로 싣는 갈래(`createSkill` · `addSkillVersion`).
   같은 화면의 글 갈래만 액션이고, 폴더 갈래는 끝나면 `router.refresh()` 한다. 파일을 고른 뒤 읽는 미리보기(`SkillFolderView`)와 에이전트 구성의 스킬 고르개(`SkillPicker`, 열 때 읽는다)는 그대로 둔다.
   대화 상자 · 탭을 연 뒤 읽는 것(권한 대화 상자 · 스토어 파일 · 공유 대화 상자 · 채널 스위치 · 연결 목록의 창 안 읽기)과 앱 화면(위젯)의 다리는 아직 옛 방식이다.
+  세션 · 첫 말 · DM · 채널의 스레드 칸 · 입력칸 · 곁칸(2026-11-12): 세션 화면(`sessions/[id]`)은 `<Suspense>` 안의 `SessionLoader` 가 요약(제목 · 연 때 · 환경 · DM 의 갈래 · 인스턴스) · 브라우저가 있는지 · 인스턴스의 메모리 ·
+  DM 의 스레드 목록 · `@` 후보 · 「+」 메뉴를 함께 읽어 값으로 넘기고(`sessions/_lib/loadSession.ts`), 첫 말 화면(`/sessions`)은 배포 목록 · 받는 이 · `@` 후보 · 「+」 메뉴를 같은 모양으로 읽는다(`loadNewSession.ts`, 받는 이는 `lib/recipient.ts`).
+  `useViewer` 는 셸이 읽은 「나」(`loadMe`)를 `ViewerContext` 로 받아 `use()` 로 읽으므로 세션 화면 · 채널의 스레드 칸 · 앱 화면의 댓글(`useWidgetComments`)이 따로 읽지 않는다.
+  바꾸기(`sessionActions.ts`)는 Server Action 이다: 말 보내기 · 첫 말 · 승인 · 객관식 답 · 멈추기 · 대기열(지금 보내기 · 빼기) · 백그라운드 작업 멈추기 · 이름 바꾸기 · 보관 · 지우기 · DM 스레드 열기 · 완료하기 · 「+」 메뉴의 켜고 끄기.
+  ⚠ **세션 화면은 사건(SSE)으로 그려지므로 대화를 맞추는 바꾸기는 `refresh()` 하지 않는다**(말 보내기 · 승인 · 대기열 · 멈추기 · 스레드 완료는 사건이 화면을 맞춘다). `refresh()` 하는 것은 서버가 그린 값이 바뀌는 둘이다:
+  이름 바꾸기(제목, 먼저 그린다 `useOptimistic`)와 「+」 메뉴의 켜고 끄기(켜짐, 먼저 그린다 `useOptimistic`). 보관 · 지우기 · 스레드 열기 · 첫 말은 다른 화면으로 옮겨 가므로 `router.push` 만 한다.
+  서버가 그린 값 가운데 곁칸의 메모리와 DM 의 스레드 목록은 사건이 맞추지 못하므로, 차례가 끝나거나 기억을 적거나 스레드를 열고 · 보내고 · 끝낸 사건이 올 때만 `router.refresh()` 로 다시 읽는다
+  (`lib/sessionRefresh.ts` 의 수 · `components/session/useServerRefresh.ts`, 사건마다 읽지 않는다). 사건 흐름이 지난 사건부터 흘려보내므로 차례를 마친 세션을 열면 한 번 다시 읽는다.
+  ⚠ **첨부가 있는 말 · 첫 말은 큰 몸 예외로 브라우저가 창구를 그대로 부른다**(첨부는 base64 로 JSON 몸에 실려 파일 하나가 20MB 까지라 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘는다. 서명한 올리기 주소로 옮길 몫).
+  첨부가 없을 때만 액션이고 어느 길인지는 `components/session/sendDraft.ts` 가 고른다. `next.config.ts` 의 액션 몸 한도는 올리지 않는다.
+  실시간(`useSessionEvents`) · 원격 브라우저 · 앱 화면의 다리 · 연 뒤 읽는 「파일」 곁칸(`FilesPanel`)은 그대로 두었다.

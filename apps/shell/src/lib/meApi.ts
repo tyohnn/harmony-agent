@@ -18,20 +18,6 @@ export const Me = Schema.Struct({
 
 export type Me = typeof Me.Type;
 
-export type MeAnswer = { readonly kind: "ready"; readonly me: Me } | { readonly kind: "no-session" } | { readonly kind: "no-access" } | { readonly kind: "failed" };
-
-export const fetchMe = async (): Promise<MeAnswer> =>
-{
-    const sent = await send(Me, paths.meApi());
-
-    if (sent.ok)
-    {
-        return { kind: "ready", me: sent.value };
-    }
-
-    return sent.status === 401 ? { kind: "no-session" } : sent.status === 403 ? { kind: "no-access" } : { kind: "failed" };
-};
-
 export const switchOrg = async (tenantId: string): Promise<Sent<{ readonly id: string }>> => send(Schema.Struct({ id: Schema.String }), paths.meOrgApi(), json("PUT", { tenantId }));
 
 /**

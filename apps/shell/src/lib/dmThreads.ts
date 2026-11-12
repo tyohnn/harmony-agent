@@ -1,9 +1,7 @@
 import { Option, Schema } from "effect";
 
-import { paths } from "./paths";
-
 /**
- * DM 스레드의 화면 규칙과 창구 부르기(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
+ * DM 스레드의 화면 규칙(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
  * - 오른쪽 「스레드」 곁칸은 내 답변 대기 중 · 진행 중 · 해결됨으로 나눈다. 끝난 스레드는 상태와 상관없이 해결됨이다.
  * - 본문에는 에이전트가 `thread.open` 으로 연 자리에 스레드 카드가 서고, 사람이 답에서 연 스레드는 그 답 아래 「n 답글」로 선다.
@@ -104,28 +102,5 @@ export const dmKindOf = (body: unknown): DmKind =>
     return found?.dmThread === undefined ? { kind: "none" } : { kind: "thread", parent: found.dmThread.parent, title: found.dmThread.title };
 };
 
-const decodeRows = Schema.decodeUnknownOption(Schema.Array(DmThreadRow));
-
-/** 그 DM 의 스레드. 읽지 못하면 빈 목록이다 */
-export const listDmThreads = async (sessionId: string): Promise<ReadonlyArray<DmThreadRow>> =>
-{
-    const response = await fetch(paths.sessionThreadsApi(sessionId)).catch(() => undefined);
-    const body: unknown = response?.ok === true ? await response.json().catch(() => null) : null;
-
-    return Option.getOrElse(decodeRows(body), () => []);
-};
-
-const decodeOpenedId = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.String }));
-
-/** 사람이 DM 의 답에서 스레드를 연다. 연 스레드의 번호를 돌려주고, 열지 못하면 `undefined` 다 */
-export const openDmThread = async (sessionId: string, text: string, turn: number): Promise<string | undefined> =>
-{
-    const response = await fetch(paths.sessionThreadsApi(sessionId), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, turn }) }).catch(() => undefined);
-    const body: unknown = response?.ok === true ? await response.json().catch(() => null) : null;
-
-    return Option.getOrUndefined(Option.map(decodeOpenedId(body), (opened) => opened.id));
-};
-
-/** 사람의 「완료하기」. 끝냈으면 `true` 다 */
-export const completeDmThread = async (threadId: string): Promise<boolean> =>
-    (await fetch(paths.sessionDoneApi(threadId), { method: "POST" }).catch(() => undefined))?.ok === true;
+/** 창구(`GET /api/sessions/[id]/threads`)의 몸. 페이지가 서버에서 읽어 화면에 값으로 넘긴다(`sessions/_lib/loadSession.ts`) */
+export const DmThreadRows = Schema.Array(DmThreadRow);

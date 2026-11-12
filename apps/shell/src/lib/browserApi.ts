@@ -15,7 +15,7 @@ export const BrowserOpening = Schema.Union([
 
 export type BrowserOpening = typeof BrowserOpening.Type;
 
-const Availability = Schema.Struct({ available: Schema.Boolean });
+export const Availability = Schema.Struct({ available: Schema.Boolean });
 
 /** 이 컴퓨터에 브라우저가 있는지. 읽지 못하면 없는 것으로 본다 */
 export const browserAvailable = async (sessionId: string): Promise<boolean> => (await read(Availability, paths.browserApi(sessionId)))?.available === true;
