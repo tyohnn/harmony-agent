@@ -1,8 +1,8 @@
 import { paths } from "./paths";
 
 /**
- * 사이드바가 그리는 목록 넷(세션 · 프로젝트 · 팀 · 배포)의 모양과 읽기. 셸이 서버에서 첫 값을 읽고(`loadShell`), 주소가 바뀌면 브라우저가
- * 같은 창구를 다시 읽는다. 두 길이 같은 가드를 지나 같은 모양이 된다.
+ * 사이드바가 그리는 목록 넷(세션 · 프로젝트 · 팀 · 배포)의 모양과 가드. 셸이 서버에서 창구의 답을 읽어(`loadShell`) 이 가드로 접는다.
+ * 받는 이 없이 연 `/sessions` 만 브라우저에서 세션 목록을 읽는다(`fetchNavSessions`).
  *
  * ⚠ 줄 하나가 가드에 걸리면 그 줄만 빠진다. 목록 전체를 버리지 않는다.
  */
@@ -99,19 +99,6 @@ const readBody = async (url: string): Promise<unknown> =>
     {
         return undefined;
     }
-};
-
-/** 브라우저에서 네 창구를 함께 읽는다 */
-export const fetchNavLists = async (): Promise<NavLists> =>
-{
-    const [sessions, projects, teams, deployments] = await Promise.all([
-        readBody(paths.sessionsApi()),
-        readBody(paths.projectsApi()),
-        readBody(paths.teamsApi()),
-        readBody(paths.instancesApi()),
-    ]);
-
-    return navListsOf({ sessions, projects, teams, deployments });
 };
 
 /** 브라우저에서 세션 목록만 읽는다. 받는 이 없이 연 `/sessions` 가 하모니와의 DM 을 찾을 때 쓴다(`sessionsLanding`) */

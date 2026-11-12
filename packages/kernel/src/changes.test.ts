@@ -45,6 +45,19 @@ describe("「바뀌었음」 버스", () =>
         expect(seen).toEqual([A, A, A]);
     });
 
+    it("팀 · 프로젝트 · 배포를 세우거나 고치는 것과 알림이 오고 읽히는 것도 알린다(사이드바 목록과 「내 활동」 배지가 맞춰진다)", async () =>
+    {
+        const { bus, seen } = watched(A);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.createTeam(A, { id: "t1", name: "팀", createdAt: NOW });
+        await store.updateInstance(A, "없는 배포", {}, NOW);
+        await store.addNotification(A, { title: "알림", source: { type: "app_actor", appId: "a", appName: "앱" }, createdAt: NOW } as Parameters<typeof store.addNotification>[1]);
+        await store.markNotificationRead(A, "없는 알림", NOW, "u1");
+
+        expect(seen).toEqual([A, A, A, A]);
+    });
+
     it("세션을 만들면 그 세션 줄의 조직으로 알린다", async () =>
     {
         const { bus, seen } = watched(A);

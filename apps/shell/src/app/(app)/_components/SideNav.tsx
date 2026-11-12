@@ -1,14 +1,15 @@
 "use client";
 
-import { Suspense, addTransitionType, startTransition, use, useEffect, useRef, useState, ViewTransition } from "react";
+import { Suspense, addTransitionType, startTransition, use, useEffect, useState, ViewTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { channelOf, drillsDown, layerOf, sidebarSections, type Layer } from "@/lib/nav";
-import { fetchNavLists, type NavLists } from "@/lib/navLists";
+import type { NavLists } from "@/lib/navLists";
 import { paths, sessionIdOf } from "@/lib/paths";
 import type { SearchItem } from "@/lib/search";
+import type { ShellSnapshot } from "@/lib/shellView";
 
 import { CreateProjectDialog } from "../projects/_components/CreateProjectDialog";
 import { CreateTeamDialog } from "../teams/_components/CreateTeamDialog";
@@ -19,9 +20,10 @@ import { HomeLayer } from "./HomeLayer";
  * 사이드바. 겹이 둘이다(`@/lib/nav`): 맨 위 겹(조직의 사이드바)과, 루트 메뉴(드라이브)에서 들어가는 2차 겹.
  *
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 보이면 그 주소에 있는 동안만 그렇고, 다른 화면으로 가면 다시 주소의 겹이다.
- * ⚠ 주소가 바뀔 때마다 목록을 다시 읽는다. 새 세션 · 새 팀 · 새 프로젝트를 열면 그 화면으로 옮겨 가므로, 그때 다시 읽으면 방금 연 것이 선다.
+ * ⚠ **목록은 서버가 읽어 오고 브라우저가 다시 읽지 않는다.** 새 세션 · 새 팀 · 새 프로젝트 · 고정 · 이름 바꾸기가 장부에 닿으면 바뀌었다는 신호(`ShellLive`)가 오고,
+ *    서버가 셸을 다시 그려 목록이 맞춰진다. 주소가 바뀌어도 다시 읽지 않는다.
  * ⚠ 검색(⌘K)은 세션과 프로젝트의 이름에서 찾는다. 창의 모양과 열쇠는 `SearchDialog` 가 갖는다.
- * ⚠ **첫 목록은 서버가 읽어 온다**(`loadNavLists`). 오기 전에는 같은 겹이 묶음마다 막대 줄로 서고, 온 뒤에 주소가 바뀌면 브라우저가 다시 읽는다.
+ * ⚠ **목록은 서버가 읽어 온다**(`loadShell`). 오기 전에는 같은 겹이 묶음마다 막대 줄로 서고, 신호가 와서 다시 읽는 동안에도 선 목록은 그대로다(transition).
  * ⚠ **겹을 바꿀 때 미끄러진다.** 루트 메뉴로 들어가면 새 겹이 오른쪽에서, 「←」로 나오면 왼쪽에서 들어온다(`layer-in` · `layer-out`).
  *    루트 메뉴의 링크가 `layer-in` 을 싣고, 「←」는 같은 갈래를 `startTransition` 안에서 싣는다. 다른 길로 겹이 바뀌면 엷게 바뀐다.
  *    모양은 `transitions.css` 가 갖는다.
@@ -68,53 +70,25 @@ function PendingNav()
     return <Layers layer={layerOf(pathname)} pathname={pathname} lists={undefined} />;
 }
 
-export function SideNav({ lists }: { readonly lists: Promise<NavLists> })
+export function SideNav({ shell }: { readonly shell: Promise<ShellSnapshot> })
 {
     return (
         <Suspense fallback={<PendingNav />}>
-            <LiveNav first={lists} />
+            <LiveNav shell={shell} />
         </Suspense>
     );
 }
 
-function LiveNav({ first }: { readonly first: Promise<NavLists> })
+function LiveNav({ shell }: { readonly shell: Promise<ShellSnapshot> })
 {
     const pathname = usePathname();
     const router = useRouter();
-    const [lists, setLists] = useState<NavLists>(use(first));
-    const fresh = useRef(true);
+    const { lists } = use(shell);
     const [searching, setSearching] = useState(false);
     const [creatingDm, setCreatingDm] = useState(false);
     const [creatingTeam, setCreatingTeam] = useState(false);
     const [creatingProject, setCreatingProject] = useState(false);
-    const [reload, setReload] = useState(0);
     const [shown, setShown] = useState<{ readonly pathname: string; readonly layer: Layer } | null>(null);
-
-    useEffect(() =>
-    {
-        // 첫 그림은 서버가 읽은 목록이다. 다시 읽는 것은 그 뒤에 주소가 바뀌거나 검색 창이 무언가를 바꿨을 때부터다
-        if (fresh.current)
-        {
-            fresh.current = false;
-
-            return undefined;
-        }
-
-        let current = true;
-
-        void fetchNavLists().then((next) =>
-        {
-            if (current)
-            {
-                setLists(next);
-            }
-        });
-
-        return () =>
-        {
-            current = false;
-        };
-    }, [pathname, reload]);
 
     useEffect(() =>
     {
@@ -159,17 +133,13 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
                 })}
             />
 
-            <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} onCreateProject={() => setCreatingProject(true)} />
+            <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onCreateProject={() => setCreatingProject(true)} />
             <DeployAgentDialog
                 open={creatingDm}
                 onOpenChange={setCreatingDm}
                 title="에이전트 배포하기"
                 submitLabel="배포하고 DM 열기"
-                onDeployed={(deployment) =>
-                {
-                    setReload((count) => count + 1);
-                    router.push(paths.sessionsAs(deployment.id));
-                }}
+                onDeployed={(deployment) => router.push(paths.sessionsAs(deployment.id))}
             />
             <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />
             <CreateProjectDialog open={creatingProject} onOpenChange={setCreatingProject} />
