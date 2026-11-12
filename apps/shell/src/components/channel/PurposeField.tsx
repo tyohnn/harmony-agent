@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 
 import { PURPOSE_LIMIT } from "@os-playground/agents";
 import { Button } from "@os-playground/ui/components/button";
 import { Label } from "@os-playground/ui/components/label";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
-import { channelPurpose, saveChannelPurpose, type ChannelPurpose } from "@/lib/teamsApi";
+import { saveChannelPurposeAction } from "@/app/(app)/_lib/channelActions";
+import { channelPurpose, type ChannelPurpose } from "@/lib/teamsApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -38,7 +39,7 @@ export function PurposeField({ kind, id }: { readonly kind: "team" | "project"; 
     const [saved, setSaved] = useState<ChannelPurpose | null>(null);
     const [draft, setDraft] = useState("");
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startSaving] = useTransition();
 
     useEffect(() =>
     {
@@ -71,11 +72,11 @@ export function PurposeField({ kind, id }: { readonly kind: "team" | "project"; 
             onSubmit={(event) =>
             {
                 event.preventDefault();
-                setSaving(true);
-                setError(null);
-                void saveChannelPurpose(kind, id, draft).then((sent) =>
+                startSaving(async () =>
                 {
-                    setSaving(false);
+                    setError(null);
+
+                    const sent = await saveChannelPurposeAction(kind, id, draft);
 
                     if (!sent.ok)
                     {

@@ -15,7 +15,7 @@ import { useOpenFile } from "@/components/drive/useOpenFile";
 import { isMemoryEntryPath } from "@/lib/memoryShown";
 import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/turnOptions";
-import { addTeamAgentAction, completeThreadAction, joinChannelAction, postToChannelAction, replyInThreadAction } from "@/app/(app)/_lib/channelActions";
+import { addTeamMemberAction, completeThreadAction, joinChannelAction, postToChannelAction, replyInThreadAction } from "@/app/(app)/_lib/channelActions";
 import type { ChannelView } from "@/app/(app)/_lib/loadChannel";
 import { channelSpace } from "@/lib/channel";
 import type { ChannelCandidate, ChannelFeed, ChannelKind } from "@/lib/channelApi";
@@ -150,7 +150,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
     const name = feed.name;
     const join = async (): Promise<boolean> => (await act(() => joinChannelAction(kind, id))).ok;
     // ⚠ 채널에 없는 에이전트는 팀 채널에서만 후보로 서므로(`mentionCandidatesOf`) 더하는 길도 팀원 더하기 하나다
-    const addAgent = async (candidate: ChannelCandidate): Promise<boolean> => (await act(() => addTeamAgentAction(id, candidate.id))).ok;
+    const addAgent = async (candidate: ChannelCandidate): Promise<boolean> => (await act(() => addTeamMemberAction(id, { type: "instance", instanceId: candidate.id }))).ok;
     const composer: ChannelComposerMentions = { candidates, channelName: name, addHref: paths.newAgent(), ...(kind === "team" ? { onAddAgent: addAgent } : {}) };
     const blocked = feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
 

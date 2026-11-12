@@ -11,7 +11,6 @@ import { Hash, MoreVertical, UserPlus, Users } from "@os-playground/ui/icons";
 
 import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
-import { useRefresh } from "@/components/channel/useRefresh";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { TeamDetailsDialog, type TeamDetailsTab } from "@/components/teams/TeamDetailsDialog";
 import { paths } from "@/lib/paths";
@@ -50,7 +49,6 @@ const systemLines = (detail: TeamDetail): ReadonlyArray<ChannelItem> => [
 export function TeamScreen({ id, view, team }: { readonly id: string; readonly view: ChannelView; readonly team: Sent<TeamDetail> })
 {
     const detail = team.ok ? team.value : null;
-    const refresh = useRefresh();
     const [details, setDetails] = useState<TeamDetailsTab | null>(null);
     const [shown, setShown] = useState<TeamDetailsTab>("info");
     const [opening, setOpening] = useState(false);
@@ -108,7 +106,7 @@ export function TeamScreen({ id, view, team }: { readonly id: string; readonly v
                 ? null
                 : (
                     <>
-                        <TeamDetailsDialog detail={detail} open={details !== null} initialTab={shown} onOpenChange={(next) => setDetails(next ? shown : null)} onChanged={refresh} onOpenProject={() => setOpening(true)} />
+                        <TeamDetailsDialog detail={detail} open={details !== null} initialTab={shown} onOpenChange={(next) => setDetails(next ? shown : null)} onOpenProject={() => setOpening(true)} />
                         <OpenProjectDialog team={detail} open={opening} onOpenChange={setOpening} />
                     </>
                 )}

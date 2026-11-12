@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import type { Actor } from "@os-playground/agents";
 
 import { paths } from "./paths";
-import { json, read, send, type Sent } from "./request";
+import { read, send, type Sent } from "./request";
 
 /**
  * 팀 · 프로젝트의 함께하는 이 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다.
@@ -56,14 +56,7 @@ export const Staffing = Schema.Struct({
 
 export type Staffing = typeof Staffing.Type;
 
-const Created = Schema.Struct({ id: Schema.String });
-
-const Ok = Schema.Unknown;
-
 export const listTeams = async (): Promise<ReadonlyArray<TeamRow> | undefined> => read(Schema.Array(TeamRow), paths.teamsApi());
-
-export const createTeam = (name: string, visibility: Visibility = "public", purpose = ""): Promise<Sent<{ readonly id: string }>> =>
-    send(Created, paths.teamsApi(), json("POST", { name, visibility, purpose }));
 
 /** 채널의 목적과 부른 사람이 고칠 수 있는지 */
 export const ChannelPurpose = Schema.Struct({ purpose: Schema.String, editable: Schema.Boolean });
@@ -72,17 +65,11 @@ export type ChannelPurpose = typeof ChannelPurpose.Type;
 
 export const channelPurpose = (kind: "team" | "project", id: string): Promise<Sent<ChannelPurpose>> => send(ChannelPurpose, paths.channelPurposeApi(kind, id));
 
-export const saveChannelPurpose = (kind: "team" | "project", id: string, purpose: string): Promise<Sent<ChannelPurpose>> =>
-    send(ChannelPurpose, paths.channelPurposeApi(kind, id), json("PUT", { purpose }));
-
 export const teamDetail = (id: string): Promise<Sent<TeamDetail>> => send(TeamDetail, paths.teamApi(id));
 
-export const addMember = (teamId: string, member: Actor): Promise<Sent<unknown>> => send(Ok, paths.teamMembersApi(teamId), json("POST", { member }));
+/* 팀 만들기 · 팀원 · 팀 코디네이터 · 프로젝트 만들기 · 코디네이터 · 초대 · 목적 저장은 Server Action 이다(`(app)/_lib/teamActions.ts` · `projectActions.ts` · `channelActions.ts`, 2026-11-12) */
 
-export const removeMember = (teamId: string, member: Actor): Promise<Sent<unknown>> => send(Ok, paths.teamMembersApi(teamId), json("DELETE", { member }));
-
-export const setLead = (teamId: string, instanceId: string | null): Promise<Sent<unknown>> => send(Ok, paths.teamLeadApi(teamId), json("PUT", { instanceId }));
-
+/** 프로젝트를 여는 몸. 연 프로젝트의 번호가 돌아온다 */
 export interface ProjectDraft
 {
     readonly name: string;
@@ -94,10 +81,3 @@ export interface ProjectDraft
     readonly purpose?: string;
 }
 
-/** 팀과 함께 프로젝트를 연다. 연 프로젝트의 번호를 돌려준다 */
-export const openProject = (draft: ProjectDraft): Promise<Sent<{ readonly id: string }>> => send(Created, paths.projectsApi(), json("POST", draft));
-
-export const invite = (projectId: string, invitee: Actor): Promise<Sent<unknown>> => send(Ok, paths.projectInviteesApi(projectId), json("POST", { invitee }));
-
-export const setCoordinator = (projectId: string, coordinator: Actor): Promise<Sent<unknown>> =>
-    send(Ok, paths.projectCoordinatorApi(projectId), json("PUT", { coordinator }));

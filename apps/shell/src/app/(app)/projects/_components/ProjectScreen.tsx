@@ -12,7 +12,6 @@ import { Hash, MoreVertical, Users } from "@os-playground/ui/icons";
 import { ChannelConnectionsDialog, connectionsRequested, syncConnectionsParam } from "@/components/apps/ChannelConnectionsDialog";
 import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
-import { useRefresh } from "@/components/channel/useRefresh";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
 import type { Staffing } from "@/lib/teamsApi";
@@ -40,7 +39,6 @@ export function ProjectScreen({ id, view, header, staffing }: {
     readonly staffing: Staffing | undefined;
 })
 {
-    const refresh = useRefresh();
     const [people, setPeople] = useState(false);
     const [connections, setConnections] = useState(false);
     const [settings, setSettings] = useState(false);
@@ -113,7 +111,7 @@ export function ProjectScreen({ id, view, header, staffing }: {
             />
             <ChannelConnectionsDialog channel={`project:${id}`} open={connections} onOpenChange={openConnections} />
             <ProjectSettingsDialog projectId={id} open={settings} onOpenChange={setSettings} />
-            {staffing === undefined ? null : <ProjectPeopleDialog projectId={id} staffing={staffing} open={people} onOpenChange={setPeople} onChanged={refresh} />}
+            {staffing === undefined ? null : <ProjectPeopleDialog projectId={id} staffing={staffing} open={people} onOpenChange={setPeople} />}
         </>
     );
 }

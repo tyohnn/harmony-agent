@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@os-playground/ui/components/button";
@@ -9,8 +9,9 @@ import { Input } from "@os-playground/ui/components/input";
 
 import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
+import { createTeamAction } from "@/app/(app)/_lib/teamActions";
 import { paths } from "@/lib/paths";
-import { createTeam, type Visibility } from "@/lib/teamsApi";
+import type { Visibility } from "@/lib/teamsApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -23,7 +24,7 @@ export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolea
     const [visibility, setVisibility] = useState<Visibility>("public");
     const [purpose, setPurpose] = useState("");
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startSaving] = useTransition();
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -34,11 +35,11 @@ export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolea
                     onSubmit={(event) =>
                     {
                         event.preventDefault();
-                        setSaving(true);
-                        setError(null);
-                        void createTeam(name, visibility, purpose).then((sent) =>
+                        startSaving(async () =>
                         {
-                            setSaving(false);
+                            setError(null);
+
+                            const sent = await createTeamAction(name, visibility, purpose);
 
                             if (!sent.ok)
                             {

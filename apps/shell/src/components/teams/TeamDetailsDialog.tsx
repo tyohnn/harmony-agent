@@ -48,13 +48,11 @@ function Row({ label, children }: { readonly label: string; readonly children: R
     );
 }
 
-export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "info", onChanged, onOpenProject }: {
+export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "info", onOpenProject }: {
     readonly detail: TeamDetail;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly initialTab?: TeamDetailsTab;
-    /** 팀원이 바뀌었다. 부르는 쪽이 팀을 다시 읽는다 */
-    readonly onChanged: () => void;
     /** 「프로젝트 만들기」. 부르는 쪽이 그 창을 연다 */
     readonly onOpenProject: () => void;
 })
@@ -168,7 +166,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                                 </dl>
                             </div>
                         </TabsContent>
-                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} onChanged={onChanged} /></TabsContent>
+                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} /></TabsContent>
                         <TabsContent value="settings" className="min-h-0 overflow-y-auto">
                             <div className="flex flex-col gap-6 pb-2">
                                 <div className="flex flex-col gap-2">
