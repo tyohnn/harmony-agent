@@ -4,12 +4,13 @@ import { GET as appsGet } from "@/app/api/apps/route";
 import { GET as listingsGet } from "@/app/api/skill-listings/route";
 import { GET as reviewGet } from "@/app/api/skill-listings/review/route";
 import { GET as skillGet } from "@/app/api/skills/[id]/route";
+import { GET as standaloneFilesGet } from "@/app/api/store/skills/[id]/files/route";
 import { GET as skillsGet } from "@/app/api/skills/route";
 import { GET as skillUsageGet } from "@/app/api/store/skill-usage/route";
 import { GET as standaloneListGet } from "@/app/api/store/skills/route";
 import { GET as storeAppsGet } from "@/app/api/store/apps/route";
 import { paths } from "@/lib/paths";
-import { activeListing, InstalledSkills, ReviewQueue, SkillDetail, SkillRow } from "@/lib/skillsApi";
+import { activeListing, InstalledSkills, ReviewQueue, SkillDetail, SkillRow, StandaloneFiles } from "@/lib/skillsApi";
 import { SkillListingRow, StandaloneSkillView, StoreAppView, StoreSkillUsage } from "@/lib/store";
 
 import { readRoute } from "../../_lib/route";
@@ -88,4 +89,21 @@ export const loadSkill = async (id: string): Promise<SkillPage> =>
     }
 
     return { kind: "found", detail: detail.value, listing: listings.ok ? activeListing(listings.value, id) : undefined };
+};
+
+/** 스토어에 게시된 독립 스킬 하나와 그 파일. 목록에서 찾아 읽고, 없으면 `row` 가 `undefined` 다. 파일을 읽지 못하면 `files` 가 `undefined` 다 */
+export interface StandalonePage
+{
+    readonly row: StandaloneSkillView | undefined;
+    readonly files: StandaloneFiles | undefined;
+}
+
+export const loadStandalone = async (id: string): Promise<StandalonePage> =>
+{
+    const [rows, files] = await Promise.all([
+        readRoute(Schema.Array(StandaloneSkillView), standaloneListGet, paths.storeStandaloneListApi(), { params: {} }),
+        readRoute(StandaloneFiles, standaloneFilesGet, paths.storeSkillFilesApi(id), { params: { id } }),
+    ]);
+
+    return { row: valueOf(rows)?.find((each) => each.id === id), files: valueOf(files) };
 };

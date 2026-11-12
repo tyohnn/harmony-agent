@@ -79,6 +79,11 @@ export const ReviewQueue = Schema.Array(Schema.Struct({
 
 export type ReviewQueue = typeof ReviewQueue.Type;
 
+/** 스토어 파일 창구(`/api/store/skills/:id/files`)의 답 */
+export const StandaloneFiles = Schema.Struct({ name: Schema.String, version: Schema.Number, files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })) });
+
+export type StandaloneFiles = typeof StandaloneFiles.Type;
+
 /**
  * 이 스킬로 올린 게시 줄 가운데 지금 살아 있는 것(심사 중 · 게시됨). 거절 · 거둔 줄은 배지를 세우지 않는다.
  * 게시 목록 창구는 조직의 줄 전체를 주므로 서버가 이 스킬의 것만 걸러 화면에 넘긴다.

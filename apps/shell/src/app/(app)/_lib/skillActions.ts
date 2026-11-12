@@ -9,6 +9,7 @@ import { POST as reviewPost } from "@/app/api/skill-listings/review/[id]/route";
 import { POST as publishPost } from "@/app/api/skills/[id]/publish/route";
 import { POST as decidePost } from "@/app/api/skills/[id]/versions/[version]/route";
 import { POST as skillsPost } from "@/app/api/skills/route";
+import { POST as addPost } from "@/app/api/store/skills/[id]/add/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { SkillRow } from "@/lib/skillsApi";
@@ -24,6 +25,7 @@ import { readRoute } from "./route";
  *    다른 화면으로 옮겨 가는 것(만들기 · 스토어의 추가, 상세에서의 보관)은 성공하면 다시 그리지 않고 화면이 `router.push` 한다.
  * ⚠ 글 하나(JSON)만 액션으로 보낸다. 폴더(multipart)는 바이트 몸이 액션의 몸 한도를 넘을 수 있어 브라우저가 창구를 그대로 부른다(`lib/skillsApi.ts`).
  */
+const Added = Schema.Struct({ skillId: Schema.String });
 const Made = Schema.Struct({ id: Schema.String, status: Schema.String });
 
 /** 스킬을 보관한다. `leaving` 이면 성공한 뒤 화면이 목록으로 옮겨 가므로 다시 그리지 않는다 */
@@ -93,4 +95,10 @@ export async function withdrawListingAction(id: string): Promise<Sent<unknown>>
 export async function createSkillAction(name: string, content: string): Promise<Sent<SkillRow>>
 {
     return readRoute(SkillRow, skillsPost, paths.skillsApi(), { method: "POST", params: {}, body: { name, content } });
+}
+
+/** 스토어의 독립 스킬을 이 조직의 스킬로 복사한다. 성공하면 화면이 그 스킬로 옮겨 간다 */
+export async function addStoreSkillAction(id: string): Promise<Sent<typeof Added.Type>>
+{
+    return readRoute(Added, addPost, paths.storeSkillAddApi(id), { method: "POST", params: { id } });
 }
