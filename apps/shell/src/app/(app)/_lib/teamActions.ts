@@ -15,7 +15,7 @@ import type { Visibility } from "@/lib/teamsApi";
 import { readRoute } from "./route";
 
 /**
- * 팀의 바꾸기(Server Action, 2026-11-12). 팀 만들기 · 팀 정보 창의 팀원 빼기 · 팀 코디네이터 정하기가 부른다(`.claude/rules/data-fetching.md`).
+ * 팀의 바꾸기(Server Action, 2026-11-12). 팀 만들기 · 팀 정보 창의 팀원 제거 · 팀 코디네이터 정하기가 부른다(`.claude/rules/data-fetching.md`).
  * 팀원 더하기는 입력칸의 「…에 추가할까요?」와 한 길이라 `channelActions.ts` 의 `addTeamMemberAction` 이다.
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다. 관문 · 몸의 검증 · 「전체」 팀의 409 가 창구와 한 길이다.

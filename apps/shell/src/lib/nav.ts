@@ -115,7 +115,7 @@ export interface DeploymentLite extends Named
     readonly harmony?: boolean;
 }
 
-/** 「채널」 묶음의 한 줄. 프로젝트 하나이고, 참여한 팀을 배지로 보인다 */
+/** 「채널」 패키지의 한 줄. 프로젝트 하나이고, 참여한 팀을 배지로 보인다 */
 export interface ChannelRow extends Named
 {
     readonly pinned: boolean;
@@ -124,7 +124,7 @@ export interface ChannelRow extends Named
     readonly teams: ReadonlyArray<Named>;
 }
 
-/** 「다이렉트 메시지」의 에이전트 한 줄. 그 배포와 나의 DM 세션이 있으면 그 세션으로 가고, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다 */
+/** 「다이렉트 메시지」의 에이전트 한 줄. 그 배포와 나의 DM 세션이 있으면 그 세션으로 가고, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다 */
 export interface DirectRow extends Named
 {
     readonly dmSessionId?: string;
@@ -134,7 +134,7 @@ export interface DirectRow extends Named
     readonly busy: boolean;
 }
 
-/** 「팀」 묶음의 한 줄. 비공개 팀은 🔒 를 단다 */
+/** 「팀」 패키지의 한 줄. 비공개 팀은 🔒 를 단다 */
 export interface TeamRow extends Named
 {
     readonly closed: boolean;
@@ -158,7 +158,7 @@ const byName = (left: Named, right: Named): number => left.name.localeCompare(ri
  * ⚠ **DM 은 (배포, 사람)마다 대화 하나다.** 줄은 그 배포와 나의 DM 세션(`dm`)으로만 간다. DM 전에 그 배포와 연 세션 · 채널의 스레드 ·
  *    코디네이터의 채널 세션으로는 가지 않는다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
  * ⚠ 「최근 세션」 묶음은 2026-11-08 에 걷었다. 배포 없이 연 세션은 사이드바에 서지 않고 대화 찾기(⌘K)로 찾는다.
- * ⚠ 이름을 찾지 못한 팀(지운 팀)은 배지에서 뺀다.
+ * ⚠ 이름을 찾지 못한 팀(삭제한 팀)은 배지에서 뺀다.
  * ⚠ 받은 팀 · 프로젝트는 서버가 이미 부른 사람이 볼 수 있는 것만 준다(12b). 비공개 채널은 🔒 로 선다(`closed`).
  */
 export const sidebarSections = (input: {
@@ -199,9 +199,9 @@ export const sidebarSections = (input: {
 };
 
 /**
- * 받는 이 없이 연 `/sessions` 가 갈 주소(2026-11-10). 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면(`?instance=`)이다.
+ * 받는 이 없이 연 `/sessions` 가 갈 주소(2026-11-10). 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 메시지를 보낼 화면(`?instance=`)이다.
  * 주소가 이미 받는 이(`?instance=`)를 가리키거나 하모니가 목록에 없으면 `undefined` 로, 그 화면에 그대로 둔다.
- * 검색 창의 「작성」이 적던 글을 들고 왔으면(`drafting`) DM 세션이 있어도 첫 말 화면으로 보낸다. 그 글은 첫 말 화면의 입력칸만 받는다(`lib/draft.ts`).
+ * 검색 창의 「작성」이 적던 글을 들고 왔으면(`drafting`) DM 세션이 있어도 첫 메시지 화면으로 보낸다. 그 글은 첫 메시지 화면의 입력칸만 받는다(`lib/draft.ts`).
  *
  * ⚠ DM 은 사이드바 줄과 같은 규칙으로 찾는다(`sidebarSections` 의 `harmony`). DM 전에 하모니와 연 세션 · 채널 세션으로는 가지 않는다.
  */

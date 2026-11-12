@@ -63,7 +63,7 @@ export const ago = (iso: string, now: number): string =>
     return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 };
 
-const STATUS_WORDS: Readonly<Record<string, string>> = { starting: "도는 중", running: "도는 중", waiting: "승인 대기", finished: "끝남", failed: "멈춤" };
+const STATUS_WORDS: Readonly<Record<string, string>> = { starting: "실행 중", running: "실행 중", waiting: "승인 대기", finished: "끝남", failed: "멈춤" };
 
 /** 세션 상태의 우리말. 목록의 상태 칸이다. 모르는 상태는 빈 글이다 */
 export const statusWord = (status: string): string => STATUS_WORDS[status] ?? "";

@@ -8,10 +8,10 @@ import { Switch } from "@os-playground/ui/components/switch";
 import { Check, ChevronDown, TriangleAlert } from "@os-playground/ui/icons";
 
 /**
- * 구성 › 모델 고르기. Console 처럼 단추 하나가 모델 번호와 흐린 노력을 보이고, 메뉴 안에 모델 목록 · 「노력 ▸」 · 「속도」가 함께 선다.
+ * 구성 › 모델 선택. Console 처럼 단추 하나가 모델 번호와 흐린 노력을 보이고, 메뉴 안에 모델 목록 · 「노력 ▸」 · 「속도」가 함께 선다.
  *
  * ⚠ 저장하는 모양은 그대로다(`model.id` · `model.effort`). 「속도」는 `model.speed` 로 적고, 끄면 칸을 지운다. 이 창의 실행(클로드 코드)은 속도를 넘기지 않는다.
- * ⚠ 내려가는 날이 알려진 모델은 줄에 경고와 날짜를 단다(`retirementNote`). 목록에 없는 모델 번호(Managed Agents 에서 옮겨 온 것)도 그대로 보이고 고르기 전까지 바꾸지 않는다.
+ * ⚠ 내려가는 날이 알려진 모델은 줄에 경고와 날짜를 단다(`retirementNote`). 목록에 없는 모델 번호(Managed Agents 에서 옮겨 온 것)도 그대로 보이고 선택 전까지 바꾸지 않는다.
  */
 type Model = AgentConfig["model"];
 
@@ -44,7 +44,7 @@ export function ModelPicker({ model, disabled, onChange }: { readonly model: Mod
                 <ChevronDown aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-72">
-                {MODELS.some((item) => item.id === model.id) ? null : <DropdownMenuItem disabled><span className="font-mono">{model.id}</span><Check className="ml-auto text-primary" aria-label="고름" /></DropdownMenuItem>}
+                {MODELS.some((item) => item.id === model.id) ? null : <DropdownMenuItem disabled><span className="font-mono">{model.id}</span><Check className="ml-auto text-primary" aria-label="선택됨" /></DropdownMenuItem>}
                 {MODELS.map((item) =>
                 {
                     const note = retirementNote(item);
@@ -53,7 +53,7 @@ export function ModelPicker({ model, disabled, onChange }: { readonly model: Mod
                         <DropdownMenuItem key={item.key} onClick={() => onChange({ ...model, id: item.id })}>
                             <span className="font-mono">{item.id}</span>
                             {note === undefined ? null : <span className="flex items-center gap-1 text-[length:var(--ui-text-xs)] text-warning"><TriangleAlert className="size-3" aria-hidden />{note}</span>}
-                            {item.id === model.id ? <Check className="ml-auto text-primary" aria-label="고름" /> : null}
+                            {item.id === model.id ? <Check className="ml-auto text-primary" aria-label="선택됨" /> : null}
                         </DropdownMenuItem>
                     );
                 })}
@@ -67,13 +67,13 @@ export function ModelPicker({ model, disabled, onChange }: { readonly model: Mod
                         <p className="px-2 py-1.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{EFFORT_NOTE}</p>
                         <DropdownMenuItem onClick={() => onChange(withEffort(model, undefined))}>
                             기본
-                            {effort === undefined ? <Check className="ml-auto text-primary" aria-label="고름" /> : null}
+                            {effort === undefined ? <Check className="ml-auto text-primary" aria-label="선택됨" /> : null}
                         </DropdownMenuItem>
                         {EFFORTS.map((item) => (
                             <DropdownMenuItem key={item.key} onClick={() => onChange(withEffort(model, item.key))}>
                                 {item.label}
                                 {item.note === undefined ? null : <span className="rounded-full border border-border px-2 text-[length:var(--ui-text-xs)] text-muted-foreground">{item.note}</span>}
-                                {item.key === effort?.key ? <Check className="ml-auto text-primary" aria-label="고름" /> : null}
+                                {item.key === effort?.key ? <Check className="ml-auto text-primary" aria-label="선택됨" /> : null}
                             </DropdownMenuItem>
                         ))}
                     </DropdownMenuSubContent>

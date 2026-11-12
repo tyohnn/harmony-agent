@@ -9,7 +9,7 @@ import { Check, MessageCircleQuestion } from "@os-playground/ui/icons";
 import { joinAnswer, personName, type Answers, type Question } from "@os-playground/session";
 
 /**
- * 에이전트의 객관식 물음 카드(`AskUserQuestion`, 2026-11-06). 물음마다 보기를 고르고(여럿 고르기면 여럿), 보기에 없으면 「직접 적기」에 적는다.
+ * 에이전트의 객관식 물음 카드(`AskUserQuestion`, 2026-11-06). 물음마다 보기를 고르고(여럿 선택면 여럿), 보기에 없으면 「직접 적기」에 적는다.
  *
  * ⚠ **답하지 않은 물음은 답에서 뺀다.** 하나도 답하지 않고 「답하기」를 누를 수는 없고, 그만두려면 「건너뛰기」를 누른다. 건너뛰면 모델은
  *    사람이 답하지 않고 넘어갔다고 읽는다(커널의 `askQuestion`).
@@ -65,7 +65,7 @@ export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
                         <legend className="flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)]">
                             {question.header === undefined ? null : <span className="rounded bg-muted px-1.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{question.header}</span>}
                             <span className="font-medium">{question.question}</span>
-                            {multiple ? <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">여러 개 고를 수 있어요</span> : null}
+                            {multiple ? <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">여러 개 선택할 수 있어요</span> : null}
                         </legend>
                         <div className="flex flex-col gap-1.5" role={multiple ? "group" : "radiogroup"} aria-label={question.question}>
                             {question.options.map((option) =>
@@ -116,13 +116,13 @@ export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
     );
 }
 
-/** 답한 뒤의 줄. 물음마다 고른 답을 적고, 건너뛰었으면 그렇게 적는다 */
+/** 답한 뒤의 줄. 물음마다 선택한 답을 적고, 건너뛰었으면 그렇게 적는다 */
 export function AnsweredQuestion({ questions, answers, skipped }: { readonly questions: ReadonlyArray<Question>; readonly answers: Answers; readonly skipped: boolean })
 {
     return (
         <div data-slot="question-answered" className="flex flex-col gap-1 rounded-md border border-border px-3 py-2 text-[length:var(--ui-text-sm)]">
             {skipped
-                ? <p className="text-muted-foreground">물음에 답하지 않고 넘어갔어요.</p>
+                ? <p className="text-muted-foreground">질문에 답하지 않고 넘어갔어요.</p>
                 : questions.filter((question) => answers[question.question] !== undefined).map((question) => (
                     <p key={question.question}><span className="text-muted-foreground">{question.question}</span> {answers[question.question]}</p>
                 ))}

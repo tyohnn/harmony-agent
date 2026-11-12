@@ -20,9 +20,9 @@ test.describe("채널 입력칸의 멘션", () =>
         await page.goto(`/teams/${teamId}`);
 
         const field = composer(page);
-        const list = page.getByRole("listbox", { name: "부를 이름" });
+        const list = page.getByRole("listbox", { name: "멘션할 이름" });
 
-        // @ 만 쳐도 팝오버가 서고, 구성원 에이전트와 채널에 없는 에이전트가 서로 다른 묶음에 선다
+        // @ 만 쳐도 팝오버가 서고, 구성원 에이전트와 채널에 없는 에이전트가 서로 다른 패키지에 선다
         await field.fill("@");
         await expect(list).toBeVisible();
         await expect(list.getByRole("option", { name: lead })).toBeVisible();

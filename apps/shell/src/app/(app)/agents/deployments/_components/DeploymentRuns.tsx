@@ -21,8 +21,8 @@ import { filterRuns, RESULT, RESULT_CHOICES, runDisplayId, TRIGGER_CHOICES, type
 const SESSION_TONE: Readonly<Record<string, Tone>> = { starting: "info", running: "info", waiting: "warning", finished: "success", failed: "danger" };
 
 /**
- * 배포 상세 › 실행 기록. 깨울 때마다 선 실행 한 줄: 번호 · 시작 시각 · 깨운 것 · 결과 · 에이전트 버전 · 세션 · 세션 상태(Console 의 Runs).
- * 번호로 찾고, 깨운 것과 결과로 좁힌다.
+ * 배포 상세 › 실행 기록. 깨울 때마다 선 실행 한 줄: 번호 · 시작 시각 · 실행 계기 · 결과 · 에이전트 버전 · 세션 · 세션 상태(Console 의 Runs).
+ * 번호로 찾고, 실행 계기과 결과로 좁힌다.
  *
  * ⚠ 실행 기록은 서버가 읽어 넘긴다(실행 기록 탭의 `agents/_lib/loadTabs.ts`). 일정이나 웹훅이 깨운 실행은 이 화면이 모르는 사이에 서므로,
  *    「바뀌었다」 신호(`…/runs/changes`)를 받으면 서버가 다시 그린다. 시계로 묻지 않는다.
@@ -45,7 +45,7 @@ export function DeploymentRuns({ deploymentId, runs, digest }: { readonly deploy
 
     const columns: ReadonlyArray<Column<RunWithSession>> = [
         { id: "startedAt", header: "시작 시각", className: "whitespace-nowrap", cell: (run) => wallTime(run.startedAt) },
-        { id: "trigger", header: "깨운 것", cell: (run) => triggerLabel(run.trigger, run.source, run.eventId) },
+        { id: "trigger", header: "실행 계기", cell: (run) => triggerLabel(run.trigger, run.source, run.eventId) },
         {
             id: "result",
             header: "결과",
@@ -79,7 +79,7 @@ export function DeploymentRuns({ deploymentId, runs, digest }: { readonly deploy
                 ? null
                 : (
                     <ListToolbar search={query} onSearch={setQuery} searchLabel="실행 번호로 찾기">
-                        <FilterPill label="깨운 것" value={trigger} choices={TRIGGER_CHOICES} onChange={setTrigger} />
+                        <FilterPill label="실행 계기" value={trigger} choices={TRIGGER_CHOICES} onChange={setTrigger} />
                         <FilterPill label="결과" value={result} choices={RESULT_CHOICES} onChange={setResult} />
                     </ListToolbar>
                 )}

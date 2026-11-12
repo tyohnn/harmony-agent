@@ -13,7 +13,7 @@ import type { ProjectDialogs } from "../../_lib/loadChannelDialogs";
  * 이 채널의 커넥터 · 스킬 켜기는 ⋮ 메뉴의 「연결」 창에 있다(`ChannelConnectionsDialog`, 2026-11-11).
  *
  * ⚠ 창은 주소(`?settings=1`)에 있고, 목적은 서버가 창을 열 때 읽어 넘긴다(`values`). 읽는 동안은 기다리는 얼굴이다.
- * ⚠ 칸은 저장된 목적을 열쇠로 다시 선다. 다시 열 때 지난 값이 먼저 서도, 서버가 새로 읽은 값이 오면 칸이 그 값으로 바뀐다.
+ * ⚠ 칸은 저장된 목적을 키로 다시 선다. 다시 열 때 지난 값이 먼저 서도, 서버가 새로 읽은 값이 오면 칸이 그 값으로 바뀐다.
  */
 export function ProjectSettingsDialog({ projectId, values, open, onOpenChange }: {
     readonly projectId: string;

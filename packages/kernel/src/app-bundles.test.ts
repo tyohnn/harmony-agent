@@ -68,10 +68,10 @@ describe("ZIP 풀기", () =>
         expect(unzipBundle(many)).toEqual({ ok: false, reason: "ZIP 을 풀면 너무 커요." });
     });
 
-    it("ZIP 이 아니거나 경로가 묶음 밖을 가리키면 거절한다", () =>
+    it("ZIP 이 아니거나 경로가 패키지 밖을 가리키면 거절한다", () =>
     {
         expect(unzipBundle(new Uint8Array([1, 2, 3]))).toEqual({ ok: false, reason: "ZIP 을 풀지 못했어요." });
-        expect(unzipBundle(zipSync({ "../evil.md": strToU8("x") }))).toEqual({ ok: false, reason: "ZIP 의 경로가 묶음 밖을 가리켜요." });
+        expect(unzipBundle(zipSync({ "../evil.md": strToU8("x") }))).toEqual({ ok: false, reason: "ZIP 의 경로가 패키지 밖을 가리켜요." });
     });
 });
 
@@ -91,7 +91,7 @@ describe("묶음 올리기", () =>
 
     it("검사에 걸리면 고칠 곳을 사람의 말로 모두 돌려준다", async () =>
     {
-        expect(await uploadBundle(zip(`h-${tag()}`, { "hooks/hooks.json": "{}" }), await developer())).toEqual({ ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: ["훅은 올릴 수 없어요. hooks 를 빼 주세요."] });
+        expect(await uploadBundle(zip(`h-${tag()}`, { "hooks/hooks.json": "{}" }), await developer())).toEqual({ ok: false, status: 400, reason: "패키지에 고칠 곳이 있어요.", issues: ["훅은 업로드할 수 없어요. hooks 를 제거해 주세요."] });
     });
 
     it("plugin.json 이 가리키는 로고는 판에 담고, 없거나 스크립트가 든 SVG 면 고칠 곳으로 돌려준다", async () =>
@@ -105,7 +105,7 @@ describe("묶음 올리기", () =>
         const good = await uploadBundle(withLogo(`l-${tag()}`, '<svg xmlns="http://www.w3.org/2000/svg"/>'), config);
 
         expect(good.ok ? good.version.logo : undefined).toEqual({ contentType: "image/svg+xml", base64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString("base64") });
-        expect(await uploadBundle(withLogo(`m-${tag()}`), config)).toEqual({ ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: ["plugin.json 이 가리키는 로고(assets/logo.svg)를 찾지 못했어요."] });
+        expect(await uploadBundle(withLogo(`m-${tag()}`), config)).toEqual({ ok: false, status: 400, reason: "패키지에 고칠 곳이 있어요.", issues: ["plugin.json 이 가리키는 로고(assets/logo.svg)를 찾지 못했어요."] });
         expect(await uploadBundle(withLogo(`s-${tag()}`, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), config)).toMatchObject({ ok: false, status: 400, issues: ["로고 SVG 에 스크립트나 바깥 주소가 있어요. 그림만 남겨 주세요."] });
     });
 

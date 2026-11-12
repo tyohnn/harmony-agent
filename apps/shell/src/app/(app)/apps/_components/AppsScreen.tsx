@@ -35,10 +35,10 @@ import { rowSubtitle } from "./appMeta";
  * ⚠ 설치는 매니페스트 JSON 을 그대로 받는다. 같은 번호로 다시 설치하면 매니페스트를 바꾼다.
  * ⚠ **설치는 두 걸음이다**(9단계). 매니페스트를 읽은 뒤 앱이 청한 권한마다 켜고 끄는 동의(`AppConsent`)를 보이고, 켠 것만 허용해
  *    설치한다. 설치한 앱의 「권한」에서 언제든 고치고, 거둔 권한은 그 자리에서 막힌다.
- * ⚠ 목록은 줄이다(아이콘 · 이름 · 회색 설명 · 연결 · `···`). 권한 고치기와 지우기는 `···` 메뉴에 있고, 지우기는 구분선 아래 맨 끝에 빨간 글로 선다.
+ * ⚠ 목록은 줄이다(아이콘 · 이름 · 회색 설명 · 연결 · `···`). 권한 고치기와 삭제는 `···` 메뉴에 있고, 삭제는 구분선 아래 맨 끝에 빨간 글로 선다.
  * ⚠ 화면이 말을 보내거나 문맥을 붙이는 일은 권한이 아니다(`packages/apps/src/manifest.ts`).
  * ⚠ 앱에 든 스킬은 카드 아래에 **읽기 전용**으로 선다. 앱 개발자만 고치고, 조직이 고치는 스킬은 사이드바의 「스킬」(독립 스킬)이다.
- * ⚠ **목록과 줄마다의 연결은 서버가 함께 읽어 넘긴다**(`apps/_lib/loadApps.ts`). 설치 · 지우기는 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
+ * ⚠ **목록과 줄마다의 연결은 서버가 함께 읽어 넘긴다**(`apps/_lib/loadApps.ts`). 설치 · 삭제는 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
  */
 const EXAMPLE = JSON.stringify({ id: "my-app", name: "내 앱", server: { url: "https://example.com/mcp" }, permissions: ["conversation.read"] }, null, 4);
 
@@ -141,7 +141,7 @@ function InstallDialog({ open, onOpenChange }: { readonly open: boolean; readonl
     );
 }
 
-/** 앱에 든 스킬. 앱 개발자가 묶음에 넣은 것이라 고치는 단추 없이 이름과 설명만 보인다 */
+/** 앱에 든 스킬. 앱 개발자가 패키지에 넣은 것이라 고치는 단추 없이 이름과 설명만 보인다 */
 function AppSkills({ skills }: { readonly skills: ReadonlyArray<AppSkillView> })
 {
     return (
@@ -152,7 +152,7 @@ function AppSkills({ skills }: { readonly skills: ReadonlyArray<AppSkillView> })
     );
 }
 
-/** 설치한 앱의 줄 하나. 오른쪽에 조직 전체 연결과 `···` 메뉴(권한 · 지우기)가 서고, 든 스킬은 줄 밑에 접어 둔다 */
+/** 설치한 앱의 줄 하나. 오른쪽에 조직 전체 연결과 `···` 메뉴(권한 · 삭제)가 서고, 든 스킬은 줄 밑에 접어 둔다 */
 function AppRow({ app, connection, onManage, onRemove }: { readonly app: InstalledApp; readonly connection: ConnectionInfo | undefined; readonly onManage: () => void; readonly onRemove: () => void })
 {
     return (
@@ -173,7 +173,7 @@ function AppRow({ app, connection, onManage, onRemove }: { readonly app: Install
                         <DropdownMenuContent align="end" className="min-w-40">
                             <DropdownMenuItem onClick={onManage}>권한</DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" onClick={onRemove}><Trash aria-hidden />지우기</DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onClick={onRemove}><Trash aria-hidden />삭제</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </span>

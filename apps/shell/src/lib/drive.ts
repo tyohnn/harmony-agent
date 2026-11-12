@@ -5,7 +5,7 @@ import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/agents"
  *
  * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `team:<번호>` · `project:<번호>` · `agent:<배포 번호>` · `dm:<배포 번호>:<사람 번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
  *    자리가 비기 때문이다.
- * ⚠ 쓴 이의 이름은 서버가 장부에서 찾아 넘긴다. 이름을 찾지 못한 배포는 지운 배포로 친다. 판은 덧붙이기만 해서 쓴 배포가
+ * ⚠ 쓴 이의 이름은 서버가 장부에서 찾아 넘긴다. 이름을 찾지 못한 배포는 삭제한 배포로 친다. 판은 덧붙이기만 해서 쓴 배포가
  *    사라진 뒤에도 남는다.
  */
 export const spaceParam = (scope: SpaceScope): string =>
@@ -71,7 +71,7 @@ export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
         case "user_actor":
             return names.users[author.userId] ?? "사람";
         case "session_actor":
-            return `${names.instances[author.instanceId] ?? "지운 배포"}의 세션`;
+            return `${names.instances[author.instanceId] ?? "삭제한 배포"}의 세션`;
         case "app_actor":
             return "앱";
         case "compiler_actor":

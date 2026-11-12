@@ -2,12 +2,12 @@ import { axNodesOf, pageOfSnapshot, snapshotText, TabRefs } from "./snapshot";
 
 /**
  * 확장의 서비스 워커(2026-11-09, `docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
- * 창의 `/api/browser-links/commands` 에 잇기 열쇠로 긴 폴링을 걸어 명령을 꺼내고, 「OS Playground」 탭 묶음의 탭에서 한 뒤 답한다.
+ * 창의 `/api/browser-links/commands` 에 잇기 키로 긴 폴링을 걸어 명령을 꺼내고, 「OS Playground」 탭 패키지의 탭에서 한 뒤 답한다.
  *
  * ⚠ **묶음 밖의 탭은 다루지 않는다.** 명령은 늘 묶음 안의 탭에서만 하고, 사람의 다른 탭은 읽지도 누르지도 않는다.
  * ⚠ 쪽의 글은 `chrome.debugger`(CDP)의 접근성 트리로 읽는다. 붙은 탭 위에 Chrome 이 「디버깅 중」 띠를 띄우고, 그것이 지금 에이전트가 움직인다는 표시가 된다.
  * ⚠ 서비스 워커는 쉬면 잠든다. `chrome.alarms` 가 30초마다 깨워 끊긴 폴링을 다시 건다.
- * ⚠ 열쇠는 `chrome.storage.local` 에만 두고 창의 주소 말고 어디에도 보내지 않는다.
+ * ⚠ 키는 `chrome.storage.local` 에만 두고 창의 주소 말고 어디에도 보내지 않는다.
  */
 const GROUP_TITLE = "OS Playground";
 const POLL_WAIT_MS = 25_000;
@@ -48,7 +48,7 @@ const settings = async (): Promise<Settings | undefined> =>
 };
 
 /**
- * 이 확장이 만든 묶음의 번호. 제목으로 찾지 않는다(보안 리뷰 2026-11-09): 사람이 같은 이름의 묶음을 만들어도 그 탭은 다루지 않는다.
+ * 이 확장이 만든 패키지의 번호. 제목으로 찾지 않는다(보안 리뷰 2026-11-09): 사람이 같은 이름의 묶음을 만들어도 그 탭은 다루지 않는다.
  * 브라우저를 다시 열면 묶음 번호가 바뀌므로 `storage.session` 에 둔다.
  */
 const ownGroup = async (): Promise<number | undefined> =>
@@ -124,7 +124,7 @@ const open = async (input: Result): Promise<Result> =>
 {
     const url = typeof input.url === "string" ? input.url : "";
 
-    // ⚠ 서버가 이미 거른 주소지만 열쇠가 신뢰의 경계라 여기서도 http · https 만 연다
+    // ⚠ 서버가 이미 거른 주소지만 키가 신뢰의 경계라 여기서도 http · https 만 연다
     if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol))
     {
         return { error: "http · https 주소만 열 수 있어요." };
@@ -275,7 +275,7 @@ const commandOf = (body: unknown): Command | undefined =>
         : undefined;
 };
 
-/** 명령을 꺼내고 하고 답하기를 되풀이한다. 열쇠가 없거나 401 이면 멈추고 배지로 알린다 */
+/** 명령을 꺼내고 하고 답하기를 되풀이한다. 키가 없거나 401 이면 멈추고 배지로 알린다 */
 const poll = async (): Promise<void> =>
 {
     if (polling)
@@ -332,7 +332,7 @@ const poll = async (): Promise<void> =>
     }
     catch
     {
-        // 창에 닿지 못했다. 다음 알람이 다시 건다
+        // 창에 연결하지 못했다. 다음 알람이 다시 건다
     }
     finally
     {

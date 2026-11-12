@@ -28,7 +28,7 @@ import { ConnectionListing } from "./connectionRows";
  *    서버가 그린 목록은 액션이 다시 그리고, 열 때 읽은 목록은 이 조각이 다시 읽는다.
  */
 export function ConnectionList({ target, note, orgNote, inTable, initial }: {
-    /** `me` 이거나 채널의 열쇠(`team:<번호>` · `project:<번호>`) */
+    /** `me` 이거나 채널의 키(`team:<번호>` · `project:<번호>`) */
     readonly target: string;
     /** 목록 위에 세울 한 줄 */
     readonly note?: string;

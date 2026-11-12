@@ -4,7 +4,7 @@ import { ME } from "./auth";
 import { composer, deploy, deployChannelAgent, ledTeam } from "./helpers";
 
 /**
- * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 아무도 부르지 않은 말은 코디네이터의
+ * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 아무도 멘션하지 않은 메시지는 코디네이터의
  * 채널 세션이 받아 그 메시지의 스레드에 답한다. 첫 테스트는 테이프 `recordings/project-coordinator` 로 돈다.
  *
  * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
@@ -86,8 +86,8 @@ test.describe("프로젝트 채널", () =>
         const human = await request.post("/api/projects", { data: { name: `사람이 맡는 프로젝트 ${stamp}`, originTeamId: teamId, teamIds: [], coordinator: { type: "user", userId: me.userId } } });
 
         expect(teamless.status()).toBe(400);
-        expect(await teamless.json()).toEqual({ error: "팀 없이 열려면 코디네이터로 맡을 에이전트를 골라 주세요." });
+        expect(await teamless.json()).toEqual({ error: "팀 없이 열려면 코디네이터로 맡을 에이전트를 선택해 주세요." });
         expect(human.status()).toBe(400);
-        expect(await human.json()).toEqual({ error: "코디네이터는 에이전트만 맡을 수 있어요. 에이전트를 골라 주세요." });
+        expect(await human.json()).toEqual({ error: "코디네이터는 에이전트만 맡을 수 있어요. 에이전트를 선택해 주세요." });
     });
 });

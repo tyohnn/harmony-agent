@@ -122,7 +122,7 @@ describe("화면 공유의 판정", () =>
         expect(JSON.stringify(shown)).not.toMatch(/share-1|session-1|u1"/);
     });
 
-    it("공유한 화면은 도구 부르기 · 상태 저장 · 말 보내기 · 파일 올리기 · 표시 방식 바꾸기를 거절하고, 바깥 링크 열기만 사람에게 묻는다 — 보기만 하는 화면이다", () =>
+    it("공유한 화면은 도구 호출 · 상태 저장 · 말 보내기 · 파일 업로드 · 표시 방식 바꾸기를 거절하고, 바깥 링크 열기만 사람에게 묻는다 — 보기만 하는 화면이다", () =>
     {
         for (const kind of ["call-tool", "list-tools", "list-resources", "list-templates", "read-resource", "set-state", "send-message", "model-context", "upload-file", "file-url", "select-files", "request-modal", "display-mode", "open-in-app"] as const)
         {

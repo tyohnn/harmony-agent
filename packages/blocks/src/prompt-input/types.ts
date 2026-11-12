@@ -48,6 +48,6 @@ export interface PromptInputLabels
 
     readonly attach: string;
     readonly send: string;
-    /** 보내는 열쇠 두 벌. 칸 오른쪽에 그대로 선다 */
+    /** 보내는 키 두 벌. 칸 오른쪽에 그대로 선다 */
     readonly shortcut: readonly [string, string];
 }

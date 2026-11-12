@@ -7,7 +7,7 @@ import { readMessage, toOutgoing } from "@/lib/messageBody";
 import { asPerson } from "../_lib/kernel";
 
 /**
- * 세션 목록과 새 세션. 첫 말을 받아 커널에 넘기고 세션 번호를 돌려준다. 사건은 `events` 창구로 흘러나온다.
+ * 세션 목록과 새 세션. 첫 메시지를 받아 커널에 넘기고 세션 번호를 돌려준다. 사건은 `events` 창구로 흘러나온다.
  *
  * ⚠ 로그인이 없다. 0~3단계의 창은 한 사람이 자기 컴퓨터에서 띄우는 서버다(`apps/shell/CLAUDE.md`).
  * ⚠ 목록은 요청마다 장부를 읽는다. `connection()` 이 없으면 빌드가 목록을 한 번 구워 두고 그것만 돌려준다.
@@ -30,12 +30,12 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     if (body === undefined)
     {
-        return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "보낼 메시지를 적어 주세요." }, { status: 400 });
     }
 
     if (body.instanceId === undefined)
     {
-        return Response.json({ error: "보낼 에이전트를 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "보낼 에이전트를 선택해 주세요." }, { status: 400 });
     }
 
     const scope = body.projectId === undefined ? {} : { projectId: body.projectId };

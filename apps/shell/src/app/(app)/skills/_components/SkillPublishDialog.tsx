@@ -11,9 +11,9 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { publishSkillAction } from "@/app/(app)/_lib/skillActions";
 
 /**
- * 독립 스킬을 스토어에 올리는 창(2026-11-10). 카테고리를 네 개까지 고르고 올리면 지금 판이 심사 줄로 선다. 올린 뒤에는 심사자가 게시하기 전까지 탐색에 서지 않는다.
+ * 독립 스킬을 스토어에 올리는 창(2026-11-10). 카테고리를 네 개까지 고르고 업로드하면 지금 판이 심사 줄로 선다. 업로드한 뒤에는 심사자가 게시하기 전까지 탐색에 서지 않는다.
  *
- * ⚠ 올리기는 Server Action 이다. 성공하면 서버가 상세를 다시 그려 「스토어 심사 중」 배지가 선다(2026-11-12).
+ * ⚠ 업로드는 Server Action 이다. 성공하면 서버가 상세를 다시 그려 「스토어 심사 중」 배지가 선다(2026-11-12).
  */
 export function SkillPublishDialog({ skillId, open, onOpenChange }: { readonly skillId: string; readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
 {
@@ -46,7 +46,7 @@ export function SkillPublishDialog({ skillId, open, onOpenChange }: { readonly s
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>스토어에 올리기</DialogTitle>
+                    <DialogTitle>스토어에 업로드</DialogTitle>
                     <DialogDescription>심사를 거쳐 게시하면 다른 조직이 이 스킬을 추가할 수 있어요.</DialogDescription>
                 </DialogHeader>
                 <fieldset className="flex flex-col gap-2">
@@ -68,7 +68,7 @@ export function SkillPublishDialog({ skillId, open, onOpenChange }: { readonly s
                 {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
-                    <Button disabled={saving} onClick={submit}>올리기</Button>
+                    <Button disabled={saving} onClick={submit}>업로드</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

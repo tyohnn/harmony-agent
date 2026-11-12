@@ -18,12 +18,12 @@ export const parseRawConfig = (text: string): RawResult =>
     }
     catch
     {
-        return { ok: false, error: "JSON 모양이 아니에요. 따옴표와 쉼표, 괄호를 확인해 주세요." };
+        return { ok: false, error: "JSON 형식이 아니에요. 따옴표와 쉼표, 괄호를 확인해 주세요." };
     }
 
     const decoded = decodeAgentConfig(parsed);
 
     return decoded._tag === "Some"
         ? { ok: true, config: decoded.value }
-        : { ok: false, error: "에이전트 설정의 모양이 아니에요. 이름 · 모델 · 도구 · 훅 칸을 확인해 주세요." };
+        : { ok: false, error: "에이전트 설정의 형식이 아니에요. 이름 · 모델 · 도구 · 훅 칸을 확인해 주세요." };
 };

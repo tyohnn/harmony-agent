@@ -8,9 +8,9 @@ import { asPerson } from "../../../_lib/kernel";
 
 /**
  * 프로젝트에 누가 함께하는가. 함께하는 팀(연 팀이 맨 앞) · 코디네이터 · 따로 초대한 이 · 함께하는 사람과 배포 모두(`members`)와,
- * 코디네이터로 고를 수 있는 배포(`candidates`)를 준다.
+ * 코디네이터로 선택할 수 있는 배포(`candidates`)를 준다.
  *
- * ⚠ 코디네이터로 고를 수 있는 이는 함께하는 팀의 에이전트와 초대한 에이전트다(`@os-playground/agents` 의 `canCoordinate`). 사람은 고르지
+ * ⚠ 코디네이터로 선택할 수 있는 이는 함께하는 팀의 에이전트와 초대한 에이전트다(`@os-playground/agents` 의 `canCoordinate`). 사람은 고르지
  *    못하고, 팀 밖의 에이전트를 맡기려면 먼저 초대한다.
  */
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>

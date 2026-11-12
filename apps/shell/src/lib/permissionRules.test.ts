@@ -53,7 +53,7 @@ describe("항상 허용한 것의 묶음과 줄", () =>
         expect(groups[0]?.rows[1]?.rule).toEqual(rule("a/team:t", "mcp__todo__add_card", undefined, 3));
     });
 
-    it("지금 볼 수 없는 자리의 규칙은 이름 없이 한 묶음으로 맨 끝에 서고, 거둘 규칙은 그대로 든다", () =>
+    it("지금 볼 수 없는 자리의 규칙은 이름 없이 한 묶음으로 맨 끝에 서고, 철회할 규칙은 그대로 든다", () =>
     {
         const hidden = rule("x/team:secret", "Bash", "ls", 1);
         const groups = ruleGroups([hidden, rule("a/dm:me", "Bash", "pwd", 2), rule("gone/dm:me", "Bash", "env", 3)], { "x/team:secret": { kind: "hidden" }, "a/dm:me": { kind: "dm", agent: "작가" } });

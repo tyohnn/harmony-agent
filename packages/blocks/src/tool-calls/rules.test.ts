@@ -8,7 +8,7 @@ const call = (id: string, status: ToolCallStatus, output?: string): ToolCall =>
 
 describe("isPending", () =>
 {
-    it("도는 중과 승인 대기는 아직 끝나지 않았다", () =>
+    it("실행 중과 승인 대기는 아직 끝나지 않았다", () =>
     {
         expect(isPending("running")).toBe(true);
         expect(isPending("awaiting_approval")).toBe(true);
@@ -33,7 +33,7 @@ describe("hasPending", () =>
         expect(hasPending([call("a", "succeeded"), call("b", "awaiting_approval")])).toBe(true);
     });
 
-    it("도는 중인 호출이 섞여 있으면 참이다", () =>
+    it("실행 중인 호출이 섞여 있으면 참이다", () =>
     {
         expect(hasPending([call("a", "succeeded"), call("b", "running")])).toBe(true);
     });

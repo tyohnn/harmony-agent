@@ -18,7 +18,7 @@ const skillFolder = (name: string, script: string): string =>
     const root = join(mkdtempSync(join(tmpdir(), "e2e-skill-")), name);
 
     mkdirSync(join(root, "scripts"), { recursive: true });
-    writeFileSync(join(root, "SKILL.md"), `---\nname: ${name}\ndescription: 폴더로 올린 스킬\n---\n\nscripts/run.sh 를 돌린다\n`);
+    writeFileSync(join(root, "SKILL.md"), `---\nname: ${name}\ndescription: 폴더로 업로드한 스킬\n---\n\nscripts/run.sh 를 돌린다\n`);
     writeFileSync(join(root, "scripts", "run.sh"), script);
     writeFileSync(join(root, ".DS_Store"), "x");
 
@@ -87,7 +87,7 @@ test.describe("스킬", () =>
         await page.getByRole("button", { name: "추가" }).click();
         await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);
-        // 나무에서 폴더 → 그 안의 파일을 만든다(VS Code 처럼). 고른 폴더 안에 새 파일이 생긴다
+        // 나무에서 폴더 → 그 안의 파일을 만든다(VS Code 처럼). 선택한 폴더 안에 새 파일이 생긴다
         await page.getByRole("button", { name: "새 폴더", exact: true }).click();
         await page.getByLabel("새 폴더 이름").fill("scripts");
         await page.getByLabel("새 폴더 이름").press("Enter");
@@ -107,19 +107,19 @@ test.describe("스킬", () =>
 
         await page.getByRole("tab", { name: "버전" }).click();
         await page.getByLabel("새 버전 폴더").setInputFiles(skillFolder(name, "echo 둘째 판"));
-        await page.getByRole("button", { name: "버전 올리기" }).click();
+        await page.getByRole("button", { name: "버전 업로드" }).click();
 
         const second = page.getByRole("navigation", { name: "v2 파일" });
 
         await expect(second).toBeVisible();
-        // 만들기 창의 본보기 SKILL.md 와 올린 폴더의 SKILL.md 가 달라 둘 다 바뀐 것으로 선다
+        // 만들기 창의 본보기 SKILL.md 와 업로드한 폴더의 SKILL.md 가 달라 둘 다 바뀐 것으로 선다
         await expect(second.locator("[data-change=changed]")).toHaveCount(2);
         await second.getByRole("button", { name: /run\.sh/ }).click();
         await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 둘째 판");
         await page.screenshot({ path: test.info().outputPath("skill-folder.png"), fullPage: true });
 
         // 점검 결과의 배지 · 까닭 · 승인과 거절 단추는 이제 서버가 상세를 읽어 그리므로 브라우저의 창구 호출을 바꿔치는 이 자리에서 잴 수 없다.
-        // 같은 그림을 `SkillVersionsTab.test.tsx` 가 처음 그린 모습으로 잰다. 이 시험은 사람이 올린 판에 점검 배지가 달리지 않는 것까지 본다.
+        // 같은 그림을 `SkillVersionsTab.test.tsx` 가 처음 그린 모습으로 잰다. 이 시험은 사람이 업로드한 판에 점검 배지가 달리지 않는 것까지 본다.
         await expect(page.locator("[data-version='1'] [data-review]")).toHaveCount(0);
         await expect(page.locator("[data-version='2'] [data-review]")).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("skill-review.png"), fullPage: true });

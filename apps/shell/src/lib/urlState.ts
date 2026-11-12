@@ -2,7 +2,7 @@
  * 화면의 탭과 창을 주소에 둔다(`?tab=` · `?details=` 등, 2026-11-12). 서버가 주소를 읽어 연 탭 · 창의 값만 읽고(`.claude/rules/data-fetching.md`),
  * 뒤로 가기 · 링크 공유가 연 탭 · 창을 되살린다. 연 파일(`lib/driveOpen.ts`)과 같은 방식이다.
  *
- * ⚠ 고를 수 있는 값만 받는다. 모르는 값이나 빈 값이면 기본값이다.
+ * ⚠ 선택할 수 있는 값만 받는다. 모르는 값이나 빈 값이면 기본값이다.
  * ⚠ 바꾸는 값 말고는 주소의 다른 값을 건드리지 않는다. 기본값으로 바꾸면 그 이름을 걷어 주소를 짧게 둔다.
  */
 export type Params = { readonly get: (name: string) => string | null };
@@ -17,7 +17,7 @@ export const paramsOf = (search: Readonly<Record<string, string | ReadonlyArray<
     },
 });
 
-/** 주소의 값 하나를 고를 수 있는 것 가운데서 읽는다. 없거나 모르는 값이면 `fallback` 이다 */
+/** 주소의 값 하나를 선택할 수 있는 것 가운데서 읽는다. 없거나 모르는 값이면 `fallback` 이다 */
 export const choiceFrom = <T extends string>(params: Params, name: string, choices: ReadonlyArray<T>, fallback: T): T =>
 {
     const value = params.get(name);

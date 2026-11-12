@@ -29,7 +29,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
 {
     const [active, setActive] = useState(0);
     const latest = useRef({ items, active, command });
-    // 목록이 새 배열로 와도 고를 거리가 같으면 고른 자리를 지킨다. 한글을 조합하다 끝낼 때마다 목록이 다시 와서 첫 줄로 돌아갔다
+    // 목록이 새 배열로 와도 고를 거리가 같으면 선택한 자리를 지킨다. 한글을 조합하다 끝낼 때마다 목록이 다시 와서 첫 줄로 돌아갔다
     const kinds = items.map((item) => item.kind).join(" ");
 
     useEffect(() => setActive(0), [kinds]);
@@ -135,7 +135,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
         list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
     }, [active]);
 
-    // 모양은 시스템의 메뉴(DropdownMenu)와 같은 면 · 줄이다. 고른 줄의 바탕은 accent 다. muted 는 어두운 loam 에서 면과 같은 값이라 보이지 않았다
+    // 모양은 시스템의 메뉴(DropdownMenu)와 같은 면 · 줄이다. 선택한 줄의 바탕은 accent 다. muted 는 어두운 loam 에서 면과 같은 값이라 보이지 않았다
     return (
         <div ref={list} role="listbox" aria-label={labels.slashMenu} data-slash-menu className="cn-command z-50 max-h-80 w-60 overflow-y-auto">
             {items.length === 0
@@ -147,7 +147,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
                         role="option"
                         data-index={index}
                         aria-selected={index === active}
-                        // 마우스를 실제로 움직였을 때만 고른다. 키로 옮기다 목록이 굴러 마우스 밑에 다른 줄이 와도 고른 줄을 뺏지 않는다
+                        // 마우스를 실제로 움직였을 때만 고른다. 키로 옮기다 목록이 굴러 마우스 밑에 다른 줄이 와도 선택한 줄을 뺏지 않는다
                         onMouseMove={() => setActive(index)}
                         onMouseDown={(event) =>
                         {

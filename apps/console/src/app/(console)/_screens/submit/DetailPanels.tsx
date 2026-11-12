@@ -9,9 +9,9 @@ import type { BundleReadView, CheckView } from "@/lib/store";
 import { skillStatus } from "@/lib/submit-form";
 
 /**
- * 제출 화면 왼쪽의 「메타데이터와 스킬」 탭. 묶음 ZIP 이 정한 소개 · 정보 · 스킬을 읽기만 한다. 「MCP」 탭은 `McpTab.tsx` 다.
+ * 제출 화면 왼쪽의 「메타데이터와 스킬」 탭. 패키지 ZIP 이 정한 소개 · 정보 · 스킬을 읽기만 한다. 「MCP」 탭은 `McpTab.tsx` 다.
  *
- * ⚠ 여기 보이는 값은 묶음 ZIP 이 정한다. 고치려면 ZIP 을 고쳐 새 버전으로 올린다.
+ * ⚠ 여기 보이는 값은 패키지 ZIP 이 정한다. 고치려면 ZIP 을 고쳐 새 버전으로 올린다.
  */
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode })
 {
@@ -92,7 +92,7 @@ export function MetadataPanel({ read, metadataFindings, checks }: { readonly rea
                 ? null
                 : (
                     <section aria-labelledby="prompts-heading" className="flex flex-col gap-3">
-                        <h2 id="prompts-heading" className="text-[length:var(--ui-text-lg)] font-medium">시작 말</h2>
+                        <h2 id="prompts-heading" className="text-[length:var(--ui-text-lg)] font-medium">시작 프롬프트</h2>
                         <ul className="flex flex-wrap gap-2">{read.prompts.map((prompt) => <li key={prompt} className="rounded-full border px-3 py-1 text-[length:var(--ui-text-sm)]">{prompt}</li>)}</ul>
                     </section>
                 )}

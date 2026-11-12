@@ -119,7 +119,7 @@ export const prefersBorderOf = (resourceMeta: unknown): boolean | undefined =>
  * 리소스 목록(`resources/list`)의 `_meta` 와 리소스를 읽은 답의 `_meta` 를 합친다.
  *
  * ⚠ `ui` 는 통째로 고른다. 읽은 답에 있으면 그것을, 없으면 목록의 것을 쓴다(명세의 예시 코드가 `content.ui ?? listing.ui` 다).
- *    나머지 열쇠는 읽은 답이 앞선다.
+ *    나머지 키는 읽은 답이 앞선다.
  */
 export const mergeResourceMeta = (listing: unknown, content: unknown): unknown =>
 {

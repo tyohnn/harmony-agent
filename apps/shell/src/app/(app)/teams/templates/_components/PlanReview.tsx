@@ -13,7 +13,7 @@ import { introductionText, permissionLabel } from "@/lib/templates";
 import type { PlanView } from "@/lib/templatesApi";
 
 /**
- * 넣기 › 계획 보기. 넣으면 무엇이 생기는지를 한 장으로 보인다: 팀(이름 · 칸을 채운 목적) · 팀원(역할 · 정의 · 모델 · 일정) · 승인자 · 팀 공간의 틀 · 빠진 앱 ·
+ * 넣기 › 계획 보기. 넣으면 무엇이 생기는지를 한 장으로 보인다: 팀(이름 · 칸을 채운 목적) · 팀원(역할 · 정의 · 모델 · 일정) · 승인자 · 팀 공간 템플릿 · 빠진 앱 ·
  * 그대로 남는 자리표시 · 팀 채널에 올라갈 소개.
  *
  * ⚠ 빠진 앱은 넣기를 막지 않는다. 앱 화면으로 가는 「설치하기」를 함께 둔다.
@@ -68,7 +68,7 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
                                 <TableCell>{member.name}</TableCell>
                                 <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{member.model}</TableCell>
                                 <TableCell className="text-[length:var(--ui-text-sm)] whitespace-normal text-muted-foreground">
-                                    {member.schedule === undefined ? (member.initialMessage === undefined ? "없음" : "지금 실행할 때 첫 말") : <span className="font-mono">{`${member.schedule.expression} · ${member.schedule.timezone}`}</span>}
+                                    {member.schedule === undefined ? (member.initialMessage === undefined ? "없음" : "지금 실행할 때 첫 메시지") : <span className="font-mono">{`${member.schedule.expression} · ${member.schedule.timezone}`}</span>}
                                 </TableCell>
                             </TableRow>
                         ))}
@@ -86,11 +86,11 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
                     </Block>
                 )}
 
-            <Block title="팀 공간의 틀">
+            <Block title="팀 공간 템플릿">
                 {plan.spaceFiles.length === 0
-                    ? <p className="text-muted-foreground">틀 파일이 없어요.</p>
+                    ? <p className="text-muted-foreground">템플릿 파일이 없어요.</p>
                     : (
-                        <ul aria-label="쓸 틀 파일" className="flex flex-col gap-1">
+                        <ul aria-label="쓸 템플릿 파일" className="flex flex-col gap-1">
                             {plan.spaceFiles.map((path) => <li key={path} className="flex items-center gap-2"><FileText className="size-4 text-muted-foreground" aria-hidden /><span className="font-mono text-[length:var(--ui-text-sm)]">{path}</span></li>)}
                         </ul>
                     )}

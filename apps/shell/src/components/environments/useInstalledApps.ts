@@ -6,7 +6,7 @@ import { Schema } from "effect";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
-/** 컴퓨터 칸의 「고른 앱만」이 고를 수 있는 설치한 앱. 읽지 못하면 빈 목록이다 */
+/** 컴퓨터 칸의 「선택한 앱만」이 선택할 수 있는 설치한 앱. 읽지 못하면 빈 목록이다 */
 const InstalledApp = Schema.Struct({ id: Schema.String, name: Schema.String });
 
 export type InstalledApp = typeof InstalledApp.Type;

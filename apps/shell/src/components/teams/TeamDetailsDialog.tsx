@@ -28,7 +28,7 @@ import type { TeamTemplateView } from "@/lib/templatesApi";
  * 팀 정보 창. Slack 의 채널 정보 창처럼 팀 채널 머리의 이름(⌄)을 누르면 열린다. 옛 팀 설정 화면을 이 창으로 옮겼다.
  *
  * - 정보: 목적(설명) · 공개 범위 · 만든 날 · 팀 코디네이터 · 함께하는 프로젝트 · 템플릿 출처. 있는 것만 선다.
- * - 멤버: 팀원 목록, 팀원 더하기와 빼기, 팀 코디네이터 정하기(`MembersTab`).
+ * - 멤버: 팀원 목록, 팀원 더하기와 제거, 팀 코디네이터 정하기(`MembersTab`).
  * - 설정: 이 팀으로 템플릿 만들기 · 프로젝트 만들기, 이 채널의 커넥터 · 스킬 켜기(`ChannelTogglePanel`), 연결.
  *
  * ⚠ 창과 처음 고를 탭은 주소(`?details=`)에 있고, 목적 · 켜기 · 템플릿 출처 · 배포 · 연결은 서버가 창을 열 때 함께 읽어 넘긴다(`values`).
@@ -72,7 +72,7 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
     const [exporting, startExport] = useTransition();
     const [failed, setFailed] = useState(false);
 
-    // ⚠ 창을 열 때마다 부른 쪽이 고른 탭으로 연다(머리의 사람 수는 멤버, ⋮ 의 「팀 설정」은 설정). 효과 대신 그리는 동안 (열림, 고른 탭)이 바뀐 것을 보고 맞춘다
+    // ⚠ 창을 열 때마다 부른 쪽이 선택한 탭으로 연다(머리의 사람 수는 멤버, ⋮ 의 「팀 설정」은 설정). 효과 대신 그리는 동안 (열림, 선택한 탭)이 바뀐 것을 보고 맞춘다
     const opening = open ? initialTab : undefined;
     const [seen, setSeen] = useState(opening);
 

@@ -95,7 +95,7 @@ describe("차례 워크플로", () =>
 
         await sessionTurn(turn("하나"));
 
-        expect(failStep).toHaveBeenCalledWith(turn("하나"), "차례를 이어 가지 못했어요: 단계가 함수 한도에서 끊겼어요");
+        expect(failStep).toHaveBeenCalledWith(turn("하나"), "턴을 이어 가지 못했어요: 단계가 함수 한도에서 끊겼어요");
         expect(settleStep).toHaveBeenCalledTimes(1);
     });
 

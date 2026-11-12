@@ -12,7 +12,7 @@ describe("화면 틀", () =>
         expect(templateOf({ "openai/outputTemplate": "ui://todo/board.skybridge.html" })).toEqual({ uri: "ui://todo/board.skybridge.html", flavor: "openai" });
     });
 
-    it("곧 없어질 평평한 열쇠(ui/resourceUri)도 MCP Apps 로 읽는다", () =>
+    it("곧 없어질 평평한 키(ui/resourceUri)도 MCP Apps 로 읽는다", () =>
     {
         expect(templateOf({ "ui/resourceUri": "ui://todo/old.html" })).toEqual({ uri: "ui://todo/old.html", flavor: "mcp-app" });
     });
@@ -68,7 +68,7 @@ describe("화면 틀", () =>
         expect(csp).toContain("object-src 'none'");
     });
 
-    it("적은 도메인만 열고, ChatGPT 의 옛 열쇠(openai/widgetCSP)도 읽는다", () =>
+    it("적은 도메인만 열고, ChatGPT 의 옛 키(openai/widgetCSP)도 읽는다", () =>
     {
         expect(cspOf({ ui: { csp: { connectDomains: ["https://api.example.com"], resourceDomains: ["https://cdn.example.com"] } } })).toContain("connect-src https://api.example.com");
         expect(cspOf({ "openai/widgetCSP": { connect_domains: ["https://legacy.example.com"] } })).toContain("connect-src https://legacy.example.com");

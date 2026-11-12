@@ -59,7 +59,7 @@ export const accountProblem = (account: AccountForm): string | undefined =>
     return missing.length === 0 ? undefined : `빈 칸이 있어요: ${missing.join(" · ")}`;
 };
 
-/** 묶음이 정한 리뷰 · 게시의 칸. 이 칸이 생기기 전에 올린 판이면 비어 있다 */
+/** 묶음이 정한 리뷰 · 게시의 칸. 이 칸이 생기기 전에 업로드한 판이면 비어 있다 */
 export interface Packaged
 {
     readonly positive: ReadonlyArray<ReviewCase>;
@@ -91,15 +91,15 @@ export const REVIEW_STEPS: ReadonlyArray<{ readonly id: StepId; readonly label: 
 
 const blank = (value: string | undefined): boolean => value === undefined || value.trim() === "";
 
-/** 케이스 하나에 빠진 칸. 성공은 말 · 불릴 도구 · 기대 결과, 실패는 시나리오 · 말이다 */
+/** 케이스 하나에 빠진 칸. 성공은 말 · 호출될 도구 · 기대 결과, 실패는 시나리오 · 말이다 */
 export const caseMissing = (entry: ReviewCase, kind: "positive" | "negative"): string | undefined =>
 {
     if (kind === "negative")
     {
-        return blank(entry.description) ? "시나리오" : blank(entry.prompt) ? "말" : undefined;
+        return blank(entry.description) ? "시나리오" : blank(entry.prompt) ? "프롬프트" : undefined;
     }
 
-    return blank(entry.prompt) ? "말" : blank(entry.tool) ? "불릴 도구" : blank(entry.expected) ? "기대 결과" : undefined;
+    return blank(entry.prompt) ? "프롬프트" : blank(entry.tool) ? "호출될 도구" : blank(entry.expected) ? "기대 결과" : undefined;
 };
 
 /** 낼 릴리스 노트 · 데모 영상. ZIP 에 적혀 있으면 그 값이고 화면에서 고치지 않는다 */
@@ -186,8 +186,8 @@ export const mcpReady = (checks: ReadonlyArray<CheckView>): boolean => checks.fi
 const STEP_FINDING: Readonly<Record<StepId, string>> = {
     countries: "나라와 번역을 확인해 주세요.",
     account: "리뷰 계정을 적어 주세요.",
-    positive: "묶음 ZIP의 성공 케이스 5개에 말 · 불릴 도구 · 기대 결과를 모두 적어 새 버전으로 올려 주세요.",
-    negative: "묶음 ZIP의 실패 케이스 3개에 시나리오와 말을 적어 새 버전으로 올려 주세요.",
+    positive: "패키지 ZIP의 성공 케이스 5개에 프롬프트 · 호출될 도구 · 기대 결과를 모두 적어 새 버전으로 업로드해 주세요.",
+    negative: "패키지 ZIP의 실패 케이스 3개에 시나리오와 프롬프트를 적어 새 버전으로 업로드해 주세요.",
     supporting: "릴리스 노트와 데모 영상 주소가 있어야 해요.",
 };
 
@@ -217,7 +217,7 @@ export const findingsText = (findings: ReadonlyArray<Finding>): string =>
         .map((entry) => [`[${entry.group.label}]`, ...entry.rows.map((row) => `- ${row.blocking ? "(막음) " : ""}${row.text}`)].join("\n"))
         .join("\n\n");
 
-/** 지울 수 있는 판인가: 그 앱의 최신 판이고 아직 내지 않았다 */
+/** 삭제할 수 있는 판인가: 그 앱의 최신 판이고 아직 내지 않았다 */
 export const deletable = (versionId: string, versions: ReadonlyArray<{ readonly id: string; readonly submission?: unknown }>): boolean =>
     versions[0]?.id === versionId && versions[0].submission === undefined;
 

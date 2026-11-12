@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { runningLine } from "./runningLine";
 
-describe("도는 중 표시의 한 줄", () =>
+describe("실행 중 표시의 한 줄", () =>
 {
     it("생각할 때는 걸린 시간 · 이번 차례의 토큰 · 하는 일을 적는다", () =>
     {

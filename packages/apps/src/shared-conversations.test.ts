@@ -18,7 +18,7 @@ const B = session("b", "조직 9z8y", "2026-11-06T00:00:00.000Z", [
 
 describe("공유된 대화", () =>
 {
-    it("도구 · 실패 · 글로 세션을 거르고, 글은 사람의 말 · 답 · 도구의 입출력에서 대소문자 없이 찾는다", () =>
+    it("도구 · 실패 · 글로 세션을 거르고, 글은 사용자 메시지 · 답 · 도구의 입출력에서 대소문자 없이 찾는다", () =>
     {
         expect(filterSessions([A, B], { tool: "add_card" }).map((row) => row.session_id)).toEqual(["a"]);
         expect(filterSessions([A, B], { failedOnly: true }).map((row) => row.session_id)).toEqual(["b"]);
@@ -27,7 +27,7 @@ describe("공유된 대화", () =>
         expect(filterSessions([A, B], { query: "  ", tool: "" })).toHaveLength(2);
     });
 
-    it("요약은 세션 · 조직 · 사람의 말 · 도구 호출 · 실패를 세고, 도구는 많이 불린 차례, 첫 말은 최근 세션이 앞이다", () =>
+    it("요약은 세션 · 조직 · 사용자 메시지 · 도구 호출 · 실패를 세고, 도구는 많이 불린 차례, 첫 메시지는 최근 세션이 앞이다", () =>
     {
         expect(conversationInsights([A, B])).toEqual({
             sessions: 2,

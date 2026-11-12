@@ -6,9 +6,9 @@ import { checkLink } from "@os-playground/apps";
  * 자리의 브라우저 스트림과 주고받는 말(13b). 스트림은 agent-browser 의 것이고 문지기가 그대로 넘긴다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
- * ⚠ 첫 말은 보기 열쇠(`viewer`)다. 문지기는 그 뒤에야 스트림에 잇는다. 열쇠는 주소에 싣지 않는다.
+ * ⚠ 첫 메시지는 보기 키(`viewer`)다. 문지기는 그 뒤에야 스트림에 잇는다. 키는 주소에 싣지 않는다.
  * ⚠ 프레임은 ack 로 받는다. 그린 프레임의 `seq` 를 돌려보내야 다음 프레임이 온다. 느린 창에도 지난 화면이 밀려 쌓이지 않는다.
- * ⚠ 좌표는 페이지의 CSS 픽셀이다. 곁칸에 줄여 그린 캔버스의 좌표를 프레임의 `deviceWidth` · `deviceHeight` 로 되돌린다.
+ * ⚠ 좌표는 페이지의 CSS 픽셀이다. 사이드 패널에 줄여 그린 캔버스의 좌표를 프레임의 `deviceWidth` · `deviceHeight` 로 되돌린다.
  */
 const Frame = Schema.Struct({
     type: Schema.Literal("frame"),
@@ -59,7 +59,7 @@ export interface BrowserTab
 
 export type Incoming = StreamFrame | { readonly type: "url"; readonly url: string } | { readonly type: "tabs"; readonly tabs: ReadonlyArray<BrowserTab>; readonly url: string } | ConsoleLine;
 
-/** 빈 탭의 주소. 주소 줄에는 비워 두고 곁칸은 빈 화면을 세운다 */
+/** 빈 탭의 주소. 주소 줄에는 비워 두고 사이드 패널은 빈 화면을 세운다 */
 export const isBlankPage = (url: string): boolean => url === "" || url === "about:blank";
 
 /** 탭 줄에 적을 이름. 제목이 없으면 호스트, 빈 탭이면 `blank` 를 준다 */
@@ -78,7 +78,7 @@ export const tabLabel = (tab: Pick<BrowserTab, "title" | "url">, blank: string):
     return URL.canParse(tab.url) ? new URL(tab.url).hostname : tab.url;
 };
 
-/** 콘솔 한 줄의 글은 이만큼에서 자른다. 페이지가 아주 긴 글을 쏟아도 곁칸을 연 사람의 탭이 묶이지 않게 한다 */
+/** 콘솔 한 줄의 글은 이만큼에서 자른다. 페이지가 아주 긴 글을 쏟아도 사이드 패널을 연 사람의 탭이 묶이지 않게 한다 */
 export const CONSOLE_TEXT_LIMIT = 2000;
 
 const clip = (text: string): string => (text.length > CONSOLE_TEXT_LIMIT ? `${text.slice(0, CONSOLE_TEXT_LIMIT)}…` : text);
@@ -107,7 +107,7 @@ const levelOf = (level: string): ConsoleLevel =>
 const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(Message));
 
 /**
- * 스트림이 보낸 말. 곁칸이 쓰는 프레임 · 주소 · 콘솔만 읽고 나머지(`status` 등)는 `undefined` 다.
+ * 스트림이 보낸 말. 사이드 패널이 쓰는 프레임 · 주소 · 콘솔만 읽고 나머지(`status` 등)는 `undefined` 다.
  * ⚠ 연결하자마자 오는 것은 `url` 이 아니라 `tabs` 다(2026-11-08 실물). 탭 줄과 함께 활성 탭의 주소를 `url` 로 읽는다.
  * ⚠ 콘솔은 agent-browser 의 `console`(`level` · `text` · `timestamp`, 날 CDP 값인 `args` 는 버린다)과 `page_error` 를 한 꼴로 읽고, 글은 `CONSOLE_TEXT_LIMIT` 에서 자른다.
  */
@@ -135,7 +135,7 @@ export const incoming = (text: string): Incoming | undefined =>
 
 export const viewerHello = (token: string): string => JSON.stringify({ type: "viewer", token });
 
-/** 곁칸이 받는 프레임의 빠르기. ack 로 한 장씩 받고 초당 15장을 넘기지 않는다 */
+/** 사이드 패널이 받는 프레임의 빠르기. ack 로 한 장씩 받고 초당 15장을 넘기지 않는다 */
 export const STREAM_CONFIG: ReadonlyArray<string> = [JSON.stringify({ type: "config", pacing: "ack" }), JSON.stringify({ type: "config", maxFps: 15 })];
 
 export const ack = (seq: number): string => JSON.stringify({ type: "ack", seq });
@@ -240,7 +240,7 @@ export const keyInput = (eventType: "keyDown" | "keyUp", event: KeyLike): string
     });
 };
 
-/** 연결이 닫힌 까닭. 문지기가 고른 코드를 사람에게 보일 말로 바꾼다 */
+/** 연결이 닫힌 까닭. 문지기가 선택한 코드를 사람에게 보일 말로 바꾼다 */
 export const closedReason = (code: number): string =>
 {
     switch (code)
@@ -250,7 +250,7 @@ export const closedReason = (code: number): string =>
         case 4408:
             return "한동안 쓰지 않아 연결을 닫았어요. 다시 연결해 주세요.";
         case 1011:
-            return "브라우저에 닿지 못했어요. 잠시 뒤 다시 연결해 주세요.";
+            return "브라우저에 연결하지 못했어요. 잠시 뒤 다시 연결해 주세요.";
         default:
             return "연결이 끊겼어요. 다시 연결해 주세요.";
     }

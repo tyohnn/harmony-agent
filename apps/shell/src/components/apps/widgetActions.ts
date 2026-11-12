@@ -24,12 +24,12 @@ import type { WidgetHost } from "./WidgetStage";
 /**
  * 화면이 보낸 일 하나를 호스트의 일로 옮긴다. `WidgetFrame` 이 다리에서 읽은 일(`readAction`)을 여기에 넘긴다.
  *
- * ⚠ **화면이 부른 도구는 진행을 받는다(7b).** 화면이 `_meta.progressToken` 을 주었으면 앱 서버의 진행을 `notifications/progress` 로
+ * ⚠ **화면이 호출한 도구는 진행을 받는다(7b).** 화면이 `_meta.progressToken` 을 주었으면 앱 서버의 진행을 `notifications/progress` 로
  *    건네고, 앱이 알리지 않는 동안에는 10초마다 진행을 보내 화면의 SDK 가 기다림을 끝내지 않게 한다(ext-apps 의 `callServerTool` 이
  *    `resetTimeoutOnProgress` 로 기다린다). 화면이 `notifications/cancelled` 를 보내면 그 요청을 끊고 답하지 않는다(MCP 의 취소).
  * ⚠ 모달 안의 화면(`variant.kind === "modal"`)이 닫기를 부르면 모달을 닫는다. 표시 방식은 바꾸지 않는다.
  * ⚠ 화면 상태는 250ms 모아 한 번 저장한다. ChatGPT 문서가 상호작용마다 부르라고 해서 자주 온다.
- * ⚠ 화면이 부른 도구의 답에도 화면 번호(`_meta["openai/widgetSessionId"]`)를 싣는다. 도구가 연결이나 더 넓은 범위를 청하면(securitySchemes ·
+ * ⚠ 화면이 호출한 도구의 답에도 화면 번호(`_meta["openai/widgetSessionId"]`)를 싣는다. 도구가 연결이나 더 넓은 범위를 청하면(securitySchemes ·
  *    `mcp/www_authenticate` · 401 · 403) 그 화면 아래에 연결하기를 세운다.
  * ⚠ 바깥 링크는 앱이 적은 되돌아올 곳(`redirect_domains`)이면 바로 열고 `redirectUrl` 을 붙이며, 그 밖은 사람에게 묻는다(`externalLink`).
  */
@@ -41,7 +41,7 @@ const HEARTBEAT_MS = 10_000;
 
 export type FrameVariant = { readonly kind: "main" } | { readonly kind: "modal"; readonly uri: string; readonly params?: unknown };
 
-/** iframe 하나의 값. 화면을 다시 띄우면 새로 선다. 대화 · 곁칸 · 크게 보기 · 작은 창 사이를 옮겨도 같은 iframe 이라 그대로다 */
+/** iframe 하나의 값. 화면을 다시 띄우면 새로 선다. 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 옮겨도 같은 iframe 이라 그대로다 */
 export interface Live
 {
     /** 화면이 `ui/initialize` 에서 받는다고 적은 표시 방식 */
@@ -58,7 +58,7 @@ export interface Live
     widgetSessionId?: string;
     /** 화면이 스스로 댓글의 고정점을 고른다고 적었는지(`os-playground/comments`) */
     selfAnchoring?: boolean;
-    /** 댓글 스크립트가 준비됐는지(`os/comments-ready`). 준비되기 전에 보낸 모드와 핀은 닿지 않는다 */
+    /** 댓글 스크립트가 준비됐는지(`os/comments-ready`). 준비되기 전에 보낸 모드와 핀은 연결할 수 없다 */
     commentsReady?: boolean;
     /** 도는 도구 호출. 화면이 멈추면 끊는다 */
     readonly calls: Map<string, AbortController>;
@@ -76,7 +76,7 @@ export interface ActionContext
     readonly place: WidgetPlace;
     /** 화면이 받는 높이. 층에 떴으면 층에서 받은 높이다 */
     readonly maxHeight: number;
-    /** 곁칸의 너비. 곁칸에 선 화면만 받는다 */
+    /** 사이드 패널의 너비. 사이드 패널에 선 화면만 받는다 */
     readonly width?: number;
     readonly theme: "light" | "dark";
     readonly locale: string;
@@ -98,7 +98,7 @@ const answer = async <T>(context: ActionContext, id: RequestId, work: Promise<Ou
     context.post(result.ok ? reply(id, shape(result.value)) : failure(id, -32000, result.error));
 };
 
-/** 화면이 부른 도구. 진행을 건네고, 앱이 알리지 않는 동안에는 기다림이 끝나지 않게 진행을 보낸다 */
+/** 화면이 호출한 도구. 진행을 건네고, 앱이 알리지 않는 동안에는 기다림이 끝나지 않게 진행을 보낸다 */
 const callWithProgress = async (context: ActionContext, action: Extract<HostAction, { kind: "call-tool" }>): Promise<void> =>
 {
     const controller = new AbortController();

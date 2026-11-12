@@ -174,7 +174,7 @@ export function ChannelComposer({ placeholder = "", label = "메시지", candida
                         {...(anchor === undefined ? {} : { anchor })}
                         empty={(
                             <>
-                                <p className="text-muted-foreground">{candidates.length === 0 ? "부를 수 있는 에이전트가 아직 없어요." : "맞는 이름이 없어요."}</p>
+                                <p className="text-muted-foreground">{candidates.length === 0 ? "멘션할 수 있는 에이전트가 아직 없어요." : "맞는 이름이 없어요."}</p>
                                 {candidates.length === 0 && addHref !== undefined ? <Link href={addHref} className="font-medium text-primary hover:underline">에이전트 만들기</Link> : null}
                             </>
                         )}

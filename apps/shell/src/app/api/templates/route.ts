@@ -40,7 +40,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "템플릿으로 만들 팀을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "템플릿으로 만들 팀을 선택해 주세요." }, { status: 400 });
     }
 
     const draft = "teamId" in body.value ? await exportTeam(body.value.teamId, kernel) : body.value.content;

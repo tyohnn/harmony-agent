@@ -42,7 +42,7 @@ export async function pinSessionAction(sessionId: string, pinned: boolean): Prom
 const Started = Schema.Struct({ id: Schema.String });
 
 /**
- * 딥링크 「앱 열기」의 「새 세션에서 열기」. 첫 말만 보내 새 세션을 연다. 답의 번호로 화면이 세션으로 옮겨 가므로 다시 그리지 않는다.
+ * 딥링크 「앱 열기」의 「새 세션에서 열기」. 첫 메시지만 보내 새 세션을 연다. 답의 번호로 화면이 세션으로 옮겨 가므로 다시 그리지 않는다.
  *
  * ⚠ 사람이 단추를 눌러야 세션이 열린다. 남이 보낸 링크 하나로 사람의 이름으로 말이 나가지 않는다.
  */
@@ -55,7 +55,7 @@ export async function startSessionAction(text: string): Promise<Sent<typeof Star
  * 세션 화면의 바꾸기(Server Action, 2026-11-12). 화면은 `startTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **세션 화면은 사건(SSE)으로 그려진다.** 말 보내기 · 승인 · 대기열 · 멈추기는 사건이 화면을 맞추므로 `refresh()` 를 부르지 않는다(전체를 다시 그리지 않는다).
- *    서버가 그린 값(제목)이 바뀌는 이름 바꾸기만 `refresh()` 한다. 보관 · 지우기는 화면을 떠나므로 부르지 않는다.
+ *    서버가 그린 값(제목)이 바뀌는 이름 바꾸기만 `refresh()` 한다. 보관 · 삭제는 화면을 떠나므로 부르지 않는다.
  * ⚠ 실패는 창구의 답 그대로 돌려준다(403 `not-starter` · 404 · 409). 화면이 상태 번호로 갈래를 고른다.
  * ⚠ **첨부가 있는 말은 이 길이 아니다.** 첨부는 base64 로 몸에 실려 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘으므로 브라우저가 창구를 그대로 부른다(`components/session/sendDraft.ts`).
  */
@@ -67,7 +67,7 @@ export async function sendMessageAction(sessionId: string, draft: OutgoingDraft)
     return readRoute(Said, messagesPost, paths.messagesApi(sessionId), { method: "POST", params: { id: sessionId }, body: draft });
 }
 
-/** 받는 이에게 첫 말을 보내 새 세션을 연다. 답의 번호로 화면이 옮겨 가므로 다시 그리지 않는다 */
+/** 받는 이에게 첫 메시지를 보내 새 세션을 연다. 답의 번호로 화면이 옮겨 가므로 다시 그리지 않는다 */
 export async function startSessionWithDraftAction(draft: OutgoingDraft): Promise<Sent<typeof Started.Type>>
 {
     return readRoute(Started, sessionsPost, paths.sessionsApi(), { method: "POST", params: {}, body: draft });
@@ -144,7 +144,7 @@ export async function completeDmThreadAction(threadId: string): Promise<Sent<unk
 }
 
 /**
- * DM · 첫 말 화면의 「+」 메뉴에서 커넥터 · 스킬 하나를 켜거나 끈다(`useToggles`). 켜짐은 서버가 그려 넘기는 값이라 끝나면 `refresh()` 한다.
+ * DM · 첫 메시지 화면의 「+」 메뉴에서 커넥터 · 스킬 하나를 켜거나 끈다(`useToggles`). 켜짐은 서버가 그려 넘기는 값이라 끝나면 `refresh()` 한다.
  * 실패해도 `refresh()` 한다. 그사이 배포나 커넥터가 바뀌었을 수 있어 서버가 다시 그려야 맞다.
  */
 export async function saveToggleAction(instanceId: string, item: { readonly kind: ToggleKind; readonly id: string }, on: boolean): Promise<Sent<unknown>>

@@ -16,10 +16,10 @@ import { subscribeAppEventsAction, unsubscribeAppEventsAction } from "../../_lib
  *
  * ⚠ 구독하는 동안 앱이 이 창의 콜백에 확인 요청을 보내므로 단추를 누르면 답이 올 때까지 기다린다. 구독 · 끊기는 Server Action 이고 끝나면
  *    서버가 다시 그린다. 앱 목록은 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts` 의 `loadAppEventChoices`).
- * ⚠ 구독하지 못하는 앱(배포 깨우기 권한이 없는 앱 · 이벤트를 보내지 않는 앱 · 닿지 않는 앱)은 까닭만 한 줄 보인다.
+ * ⚠ 구독하지 못하는 앱(배포 실행 권한이 없는 앱 · 이벤트를 보내지 않는 앱 · 연결할 수 없는 앱)은 까닭만 한 줄 보인다.
  */
 const UNAVAILABLE: Readonly<Record<NonNullable<AppEventChoice["unavailable"]>, string>> = {
-    permission: "설치할 때 배포 깨우기 권한을 받지 않은 앱이에요.",
+    permission: "설치할 때 배포 실행 권한을 받지 않은 앱이에요.",
     unsupported: "이벤트를 보내지 않는 앱이에요.",
     unreachable: "앱에 연결하지 못했어요.",
 };

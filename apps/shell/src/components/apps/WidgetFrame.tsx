@@ -25,11 +25,11 @@ import type { WidgetHost } from "./WidgetStage";
  *    문서를 다시 지으면 화면이 다시 떠서 포커스와 화면 안의 상태를 잃는다. 바뀐 값은 `frameSync.ts` 의 메시지로 보낸다.
  * ⚠ **다리는 하나다.** MCP Apps 화면의 메시지와 `window.openai` 흉내의 메시지를 같은 `readAction` 이 읽고 `runAction` 이 처리한다.
  *    다리의 일은 `useEffectEvent` 로 지금의 값을 읽어서, 사건이 와도 듣는 함수를 다시 걸지 않는다.
- * ⚠ 도구 답의 `_meta["os-playground/session"]` 에 그 세션을 읽는 열쇠를 더해 화면에 준다(MCP Apps 의 tool-result 와
- *    `window.openai.toolResponseMetadata` 둘 다). 화면이 부른 도구에는 서버가 같은 열쇠를 싣는다.
+ * ⚠ 도구 답의 `_meta["os-playground/session"]` 에 그 세션을 읽는 키를 더해 화면에 준다(MCP Apps 의 tool-result 와
+ *    `window.openai.toolResponseMetadata` 둘 다). 화면이 호출한 도구에는 서버가 같은 키를 싣는다.
  * ⚠ 호스트는 화면이 `ui/notifications/initialized` 를 보내기 전에는 MCP Apps 알림을 보내지 않는다(명세). `window.openai` 흉내는
  *    문서에 처음 값을 싣고 시작하므로 그 알림을 기다리지 않는다.
- * ⚠ 화면을 내릴 때(세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다. 대화 · 곁칸 · 크게 보기 · 작은 창 사이를 옮겨도
+ * ⚠ 화면을 내릴 때(세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다. 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 옮겨도
  *    같은 iframe 이라 내리지 않는다(2026-11-11, `AppWidget.tsx`).
  * ⚠ **화면 하나(마운트)마다 번호를 짓는다(`openai/widgetSessionId`).** 문서를 지을 때 한 번 짓고, 그 화면에 가는 도구 결과의 `_meta` 에만 싣는다.
  *    모델에는 가지 않는다. 다른 자리로 옮겨도 같은 화면이라 같은 번호다.
@@ -55,7 +55,7 @@ const useTheme = (): "light" | "dark" => useSyncExternalStore(watchTheme, themeN
 /** 화면에 알릴 말과 글의 지역. 브라우저의 것을 쓴다 */
 const localeNow = (): string => navigator.language === "" ? "ko-KR" : navigator.language;
 
-/** 도구의 답에 그 세션을 읽는 열쇠와 화면 번호를 더한다. 답을 기다리는 화면이면 `undefined` 다 */
+/** 도구의 답에 그 세션을 읽는 키와 화면 번호를 더한다. 답을 기다리는 화면이면 `undefined` 다 */
 const resultWith = (widget: CallWidget, grant: SessionGrant | undefined, widgetSessionId: string | undefined): Record<string, unknown> | undefined =>
 {
     if (widget.pending === true)
@@ -97,8 +97,8 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
     const theme = useTheme();
     const state = host.states.has(toolUseId) ? host.states.get(toolUseId) : widget.state;
     const { resources, sessionId, declare } = host;
-    // ⚠ 층에 뜬 화면(곁칸 · 크게 보기 · 작은 창)은 층에서 받은 높이를, 대화 안과 모달의 화면은 대화 안의 끝 높이를 `maxHeight` 로 받는다.
-    //    곁칸의 화면은 곁칸의 너비도 받는다
+    // ⚠ 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 창)은 층에서 받은 높이를, 대화 안과 모달의 화면은 대화 안의 끝 높이를 `maxHeight` 로 받는다.
+    //    사이드 패널의 화면은 사이드 패널의 너비도 받는다
     const mode = displayModeOf(place);
     const maxHeight = variant.kind === "main" && place !== "inline" ? host.frameHeightOf(toolUseId) ?? INLINE_MAX : INLINE_MAX;
     const width = variant.kind === "main" && place === "panel" ? host.panelRect?.width : undefined;
@@ -309,7 +309,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
         return () => window.removeEventListener("popstate", listener);
     }, [variant.kind]);
 
-    // ⚠ 요소를 지우기 전에 부르도록 레이아웃 효과의 정리에서 보낸다. 그때는 iframe 이 아직 문서에 있다. 도는 도구 호출도 끊는다
+    // ⚠ 요소를 삭제 전에 부르도록 레이아웃 효과의 정리에서 보낸다. 그때는 iframe 이 아직 문서에 있다. 도는 도구 호출도 끊는다
     useLayoutEffect(() =>
     {
         const current = live.current;

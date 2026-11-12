@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dmKindOf, repliesByTurn, threadGroups, threadOfCall, type DmThreadRow } from "./dmThreads";
 
 /**
- * DM 스레드의 화면 규칙(2026-11-08). 오른쪽 「스레드」 곁칸의 묶음, 본문에 끼우는 스레드 카드와 「n 답글」.
+ * DM 스레드의 화면 규칙(2026-11-08). 오른쪽 「스레드」 사이드 패널의 묶음, 본문에 끼우는 스레드 카드와 「n 답글」.
  */
 const row = (id: string, change: Partial<DmThreadRow>): DmThreadRow => ({
     id,
@@ -17,7 +17,7 @@ const row = (id: string, change: Partial<DmThreadRow>): DmThreadRow => ({
     ...change,
 });
 
-describe("「스레드」 곁칸의 묶음", () =>
+describe("「스레드」 사이드 패널의 묶음", () =>
 {
     it("스레드는 내 답변 대기 중 · 진행 중 · 해결됨으로 나뉜다. 승인을 기다리는 스레드와 답을 마친 스레드는 내 답변 대기 중이다", () =>
     {

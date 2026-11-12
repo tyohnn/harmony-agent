@@ -28,7 +28,7 @@ describe("스킬 업로드", () =>
         expect(found).toEqual({ ok: true, prefix: "", paths: ["SKILL.md"] });
     });
 
-    it("올릴 수 있는 파일은 .md · .zip · .skill 이다", () =>
+    it("업로드할 수 있는 파일은 .md · .zip · .skill 이다", () =>
     {
         expect(["a.md", "A.ZIP", "b.skill", "c.txt"].map(uploadKind)).toEqual(["md", "zip", "zip", undefined]);
     });

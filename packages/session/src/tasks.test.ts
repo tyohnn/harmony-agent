@@ -25,7 +25,7 @@ describe("작업 목록", () =>
         expect(nextTodos(two, "TaskCreate", { description: "제목 없음" })).toBe(two);
     });
 
-    it("TaskUpdate 는 그 번호의 작업만 고치고, 지운 작업은 목록에 보이지 않지만 번호는 다시 쓰지 않는다", () =>
+    it("TaskUpdate 는 그 번호의 작업만 고치고, 삭제한 작업은 목록에 보이지 않지만 번호는 다시 쓰지 않는다", () =>
     {
         const created = nextTodos(nextTodos([], "TaskCreate", { subject: "가", description: "" }), "TaskCreate", { subject: "나", description: "" });
         const started = nextTodos(created, "TaskUpdate", { taskId: "1", status: "in_progress", activeForm: "가 하는 중" });
@@ -65,7 +65,7 @@ describe("작업 카드", () =>
         expect(planSnapshot(todos).map((shown) => shown.id)).toEqual(["2", "3", "4"]);
     });
 
-    it("진행 중인 작업이 없으면 마지막으로 끝낸 작업과 다음에 할 작업을 보이고, 지운 작업은 세지 않는다", () =>
+    it("진행 중인 작업이 없으면 마지막으로 끝낸 작업과 다음에 할 작업을 보이고, 삭제한 작업은 세지 않는다", () =>
     {
         const todos = [todo("1", "completed"), todo("2", "deleted"), todo("3", "pending"), todo("4", "pending")];
 

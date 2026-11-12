@@ -30,7 +30,7 @@ const madeAgent = async (config: AgentConfig): Promise<string | undefined> =>
  * 「에이전트 배포하기」 대화 상자(2026-11-11). 배포는 따로 모아 보지 않고 쓰는 자리에서 만든다: 다이렉트 메시지의 「+」, 팀의 「팀원 추가」,
  * 프로젝트의 「초대하기」가 이 대화 상자를 열고, 만든 배포를 부른 쪽이 받아 그 자리에 잇는다(`onDeployed`).
  *
- * ⚠ 고를 것은 조직의 에이전트와 템플릿이다. 템플릿을 고르면 먼저 조직의 에이전트로 만든 뒤 그 최신 버전을 배포한다.
+ * ⚠ 선택지은 조직의 에이전트와 템플릿이다. 템플릿을 고르면 먼저 조직의 에이전트로 만든 뒤 그 최신 버전을 배포한다.
  * ⚠ 일정 · 초기 메시지 · 예산은 여기서 묻지 않는다. 그런 배포는 에이전트 상세의 「배포 만들기」에서 만든다.
  */
 export function DeployAgentDialog({ open, onOpenChange, title, description, submitLabel, onDeployed }: {
@@ -81,7 +81,7 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
     {
         if (choice === undefined || name.trim() === "")
         {
-            setError("에이전트를 고르고 이름을 적어 주세요.");
+            setError("에이전트를 선택하고 이름을 적어 주세요.");
 
             return;
         }

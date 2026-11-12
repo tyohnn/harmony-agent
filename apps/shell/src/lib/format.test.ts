@@ -26,7 +26,7 @@ describe("화면의 수", () =>
 
     it("세션 상태는 우리말 한두 마디로 적고, 모르는 상태는 비운다", () =>
     {
-        expect(["starting", "running", "waiting", "finished", "failed", "모름"].map(statusWord)).toEqual(["도는 중", "도는 중", "승인 대기", "끝남", "멈춤", ""]);
+        expect(["starting", "running", "waiting", "finished", "failed", "모름"].map(statusWord)).toEqual(["실행 중", "실행 중", "승인 대기", "끝남", "멈춤", ""]);
     });
 });
 

@@ -28,7 +28,7 @@ const REASON: Readonly<Record<ConnectFailure, string>> = {
     forbidden: "이 연결은 맺을 수 없어요.",
     vault: "연결 정보를 저장할 수 없어요. 관리자에게 알려 주세요.",
     unprotected: "이 앱은 연결하지 않아도 써요.",
-    unreachable: "앱에 닿지 않아요. 잠시 뒤 다시 해 주세요.",
+    unreachable: "앱에 연결할 수 없어요. 잠시 뒤 다시 해 주세요.",
     "no-resource-metadata": MISSING_INFO,
     "resource-mismatch": MISSING_INFO,
     "no-authorization-server": MISSING_INFO,
@@ -45,7 +45,7 @@ const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app
 
 const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String), holder: Schema.optionalKey(Schema.String) });
 
-/** 주는 주인을 장부의 열쇠로. `me` 는 부른 사람의 줄이고, 비우면 조직 공개 줄이다 */
+/** 주는 주인을 장부의 키로. `me` 는 부른 사람의 줄이고, 비우면 조직 공개 줄이다 */
 const holderOf = (given: string | null | undefined, kernel: KernelConfig): string =>
 {
     if (given === "me")

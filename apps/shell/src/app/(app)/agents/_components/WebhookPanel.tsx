@@ -23,7 +23,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { deploymentSecretAction, setHookTargetAction } from "../../_lib/deploymentActions";
 
 /**
- * 배포 카드의 「웹훅」. 이 배포를 깨우는 주소, 서명 비밀(보기 · 다시 만들기), 웹훅이 오면 할 일(새 세션 · 마지막 세션 잇기).
+ * 배포 카드의 「웹훅」. 이 배포를 실행하는 주소, 서명 비밀(보기 · 다시 만들기), 웹훅이 오면 할 일(새 세션 · 마지막 세션 잇기).
  *
  * ⚠ 비밀은 「비밀 보기」를 누를 때만 읽는다. 없으면 그때 만든다. 다시 만들면 앞의 비밀로 서명한 요청을 받지 않으므로 확인 창을 띄운다.
  * ⚠ 비밀 읽기와 「웹훅이 오면」은 Server Action 이다. 「웹훅이 오면」은 끝나면 서버가 다시 그린다.

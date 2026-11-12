@@ -15,7 +15,7 @@ import { readRoute } from "../../_lib/route";
 import type { NewSessionData } from "../_components/NewSession";
 
 /**
- * 첫 말 화면이 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 첫 메시지 화면이 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 배포 목록을 먼저 읽어 받는 이를 정하고(`recipientOf`), 그 배포로 `@` 후보와 「+」 메뉴를 읽는다. 받는 이 없이 연 화면(`asked` 가 없음)만 세션 목록을 함께 읽는다.
  *    하모니와의 DM 세션이 있으면 화면이 그 세션으로 보낸다(`sessionsLanding`). 셸이 읽은 사이드바 목록은 레이아웃의 약속이라 페이지가 그 값을 받을 길이 없어 따로 읽는다.

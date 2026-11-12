@@ -13,7 +13,7 @@ export type HarmonyMood = "idle" | "thinking" | "talking" | "waiting" | "done" |
 export const harmonyGreeting = (name: string | undefined): string =>
     name === undefined || name.trim() === "" ? "반가워요" : `${personName(name)}, 반가워요`;
 
-/** 하모니의 첫 화면에서 입력칸 아래에 서는 해 볼 말. 누르면 입력칸에 담긴다 */
+/** 하모니의 첫 화면에서 입력칸 아래에 서는 예시 프롬프트. 누르면 입력칸에 담긴다 */
 export const HARMONY_SUGGESTIONS: ReadonlyArray<string> = ["블로그 글 초안 써 줘", "회의록 정리해 줘", "경쟁사 소식 찾아 줘", "이번 주 할 일 정리해 줘"];
 
 /** 하모니에게 보내는 입력칸의 안내 */

@@ -6,8 +6,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { driveReady } from "./helpers";
 
 /**
- * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 글 파일을 쓰고 고치면 지난 판도 그 내용으로 읽히고, 그림 · PDF 를 올리면 바이트
- * 그대로 서며 그림은 미리 보이고 PDF 는 내려받기로만 받는다. e2e 의 서버는 로컬 바이트 저장소(`.sessions/bytes`)로 돈다.
+ * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 글 파일을 쓰고 고치면 지난 판도 그 내용으로 읽히고, 그림 · PDF 를 업로드하면 바이트
+ * 그대로 서며 그림은 미리 보이고 PDF 는 다운로드로만 받는다. e2e 의 서버는 로컬 바이트 저장소(`.sessions/bytes`)로 돈다.
  * PDF · DOCX · PPTX · XLSX 는 출처 없는 미리 보기 틀(`/drive-preview`) 안에서 그려지고, 그리지 못하면 「받기」 안내로 넘어간다.
  */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -21,11 +21,11 @@ const OFFICE = {
     xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-/** 파일을 올리고, 그 파일의 미리 보기 틀이 그린 뒤(`data-state="shown"`)의 틀을 돌려준다 */
+/** 파일을 업로드하고, 그 파일의 미리 보기 틀이 그린 뒤(`data-state="shown"`)의 틀을 돌려준다 */
 const uploadAndPreview = async (page: Page, name: string, mimeType: string, buffer: Buffer): Promise<{ readonly region: Locator; readonly frame: Locator }> =>
 {
     await driveReady(page);
-    await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType, buffer });
+    await page.getByLabel("업로드할 파일").setInputFiles({ name, mimeType, buffer });
 
     const region = page.getByRole("region", { name });
     const frame = region.locator(`iframe[title="${name} 미리 보기"]`);
@@ -39,7 +39,7 @@ const raw = (path: string, version?: number): string => `/api/drive/raw?space=or
 
 test.describe("드라이브의 바이트", () =>
 {
-    test("글 파일을 고치면 지난 판을 눌러 그 판의 내용을 읽고, 그림을 올리면 미리 보이며 PDF 는 내려받기로만 받는다", async ({ page, request }) =>
+    test("글 파일을 고치면 지난 판을 눌러 그 판의 내용을 읽고, 그림을 업로드하면 미리 보이며 PDF 는 다운로드로만 받는다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const note = `메모-${stamp}.md`;
@@ -65,9 +65,9 @@ test.describe("드라이브의 바이트", () =>
         await expect(file.getByLabel("파일 내용")).toHaveText("# 첫 판");
         await expect(file.getByRole("button", { name: "고치기" })).toHaveCount(0);
 
-        // 2. 그림 올리기: 바이트 그대로 서고 미리 보이며, 고치기는 없다
+        // 2. 그림 업로드: 바이트 그대로 서고 미리 보이며, 고치기는 없다
         await driveReady(page);
-        await page.getByLabel("올릴 파일").setInputFiles({ name: cover, mimeType: "image/png", buffer: PNG });
+        await page.getByLabel("업로드할 파일").setInputFiles({ name: cover, mimeType: "image/png", buffer: PNG });
 
         const image = page.getByRole("region", { name: cover });
 
@@ -83,9 +83,9 @@ test.describe("드라이브의 바이트", () =>
         expect(Buffer.compare(await png.body(), PNG)).toBe(0);
         expect(await (await request.get(`/api/drive/file?space=org&path=${encodeURIComponent(cover)}`)).json()).toMatchObject({ content: null, mediaType: "image/png", size: PNG.length, version: 1 });
 
-        // 3. PDF 올리기: 미리 볼 수 없고, 받으면 내려받기(attachment)다
+        // 3. PDF 업로드: 미리 볼 수 없고, 받으면 다운로드(attachment)다
         await driveReady(page);
-        await page.getByLabel("올릴 파일").setInputFiles({ name: report, mimeType: "application/pdf", buffer: PDF });
+        await page.getByLabel("업로드할 파일").setInputFiles({ name: report, mimeType: "application/pdf", buffer: PDF });
         await expect(page.getByRole("region", { name: report }).getByLabel("파일 내용")).toContainText("미리 볼 수 없는 파일이에요");
 
         const pdf = await request.get(raw(report));
@@ -94,9 +94,9 @@ test.describe("드라이브의 바이트", () =>
         expect(pdf.headers()["content-type"]).toBe("application/octet-stream");
         expect(Buffer.compare(await pdf.body(), PDF)).toBe(0);
 
-        // 4. 같은 이름으로 다시 올리면 덮지 않고 그 파일을 연다
+        // 4. 같은 이름으로 다시 업로드하면 덮지 않고 그 파일을 연다
         await driveReady(page);
-        await page.getByLabel("올릴 파일").setInputFiles({ name: cover, mimeType: "image/png", buffer: PDF });
+        await page.getByLabel("업로드할 파일").setInputFiles({ name: cover, mimeType: "image/png", buffer: PDF });
         await expect(page.locator('[data-slot="drive"]').getByRole("alert")).toHaveText("같은 이름의 파일이 이미 있어서 그 파일을 열었어요.");
         expect(Buffer.compare(await (await request.get(raw(cover, 1))).body(), PNG)).toBe(0);
     });
@@ -110,7 +110,7 @@ test.describe("드라이브의 바이트", () =>
         expect((await request.get("/api/drive/raw?space=team:00000000-0000-4000-8000-00000000dead&path=a.png")).status()).toBe(404);
     });
 
-    test("PDF · DOCX · PPTX · XLSX 를 올리면 출처 없는 미리 보기 틀 안에 내용이 서고, 지난 판도 미리 보며 그리지 못하는 판은 받기 안내로 넘어간다", async ({ page, request }) =>
+    test("PDF · DOCX · PPTX · XLSX 를 업로드하면 출처 없는 미리 보기 틀 안에 내용이 서고, 지난 판도 미리 보며 그리지 못하는 판은 받기 안내로 넘어간다", async ({ page, request }) =>
     {
         const stamp = Date.now();
 

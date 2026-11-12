@@ -42,7 +42,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (Option.isNone(body) || (body.value.action === "message" && body.value.text.trim() === ""))
     {
-        return Response.json({ error: "화면이 보낸 것의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "화면이 보낸 것의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const result = await widgetAction(id, toolUseId, actionOf(body.value), kernel);

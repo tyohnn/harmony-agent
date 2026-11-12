@@ -6,9 +6,9 @@ import { answerBrowserCommand, browserLinkValid, kernelEnv } from "@os-playgroun
 import { bearerOf, UNAUTHORIZED } from "../../../_lib/browserLinkToken";
 
 /**
- * 확장이 명령에 답한다(2026-11-09). 그 열쇠가 꺼낸 명령에 처음 온 답만 받고(202), 남의 명령 · 두 번째 답 · 끝난 명령은 409 다.
+ * 확장이 명령에 답한다(2026-11-09). 그 키가 꺼낸 명령에 처음 온 답만 받고(202), 남의 명령 · 두 번째 답 · 끝난 명령은 409 다.
  *
- * ⚠ 쿠키 없이 연결 코드(잇기 열쇠)만 본다. 열쇠가 맞을 때만 본문을 읽는다. 답의 몸은 JSON 객체 하나이고 1MB(바이트)를 넘으면 받지 않는다.
+ * ⚠ 쿠키 없이 연결 코드(잇기 키)만 본다. 키가 맞을 때만 본문을 읽는다. 답의 몸은 JSON 객체 하나이고 1MB(바이트)를 넘으면 받지 않는다.
  */
 const Body = Schema.Struct({ result: Schema.Record(Schema.String, Schema.Unknown) });
 
@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const token = bearerOf(request);
     const store = kernelEnv().store;
 
-    // ⚠ 열쇠를 먼저 본다. 열쇠 없는 요청의 본문은 읽지 않는다(보안 리뷰 2026-11-09). 크기는 글자 수가 아니라 바이트로 잰다
+    // ⚠ 키를 먼저 본다. 키 없는 요청의 본문은 읽지 않는다(보안 리뷰 2026-11-09). 크기는 글자 수가 아니라 바이트로 잰다
     if (!await browserLinkValid(token, store))
     {
         return Response.json(UNAUTHORIZED, { status: 401 });
@@ -57,7 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "답의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "답의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const answered = await answerBrowserCommand(token, id, body.value.result, store);

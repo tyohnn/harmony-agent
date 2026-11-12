@@ -15,9 +15,9 @@ const CALLS: Readonly<Record<AuditedApi, string>> = {
     "drive.read": "드라이브 파일 읽기",
     "drive.write": "드라이브에 저장",
     notify: "알림 보내기",
-    schedule: "다시 깨우기 요청",
+    schedule: "재실행 요청",
     "conversation.read": "대화 읽기",
-    "widget.tool": "화면에서 도구 부르기",
+    "widget.tool": "화면에서 도구 호출",
 };
 
 /** 앱이 한 일 한 줄의 이름. 화면의 도구는 도구 이름을 함께 적는다 */
@@ -26,12 +26,12 @@ export const callLabel = (api: AuditedApi, detail?: Readonly<Record<string, stri
 
 const OUTCOMES = { allowed: "허용", denied: "거절", failed: "실패" } as const;
 
-/** 앱이 한 일의 결과. 열쇠가 틀렸거나 권한이 없으면 거절, 그 밖의 오류와 오류로 답한 화면의 도구는 실패다 */
+/** 앱이 한 일의 결과. 키가 틀렸거나 권한이 없으면 거절, 그 밖의 오류와 오류로 답한 화면의 도구는 실패다 */
 export const outcomeLabel = (status: number, detail?: Readonly<Record<string, string>>): string =>
     detail?.outcome === "error" && status < 400 ? OUTCOMES.failed : OUTCOMES[callOutcome(status)];
 
 /**
- * 알림 줄 아래에 서는 보낸 이. 앱은 앱의 이름, 에이전트는 그 배포의 이름이다(지운 배포면 「에이전트」).
+ * 알림 줄 아래에 서는 보낸 이. 앱은 앱의 이름, 에이전트는 그 배포의 이름이다(삭제한 배포면 「에이전트」).
  * 채널의 멘션은 제목이 이미 부른 사람을 말하므로 비운다(화면 글 리뷰 2026-11-09)
  */
 export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<string, string>>): string | undefined =>
@@ -57,7 +57,7 @@ export const noticeLink = (source: NoticeSource): { readonly href: string; reado
 {
     if (source.type === "memory_compiler")
     {
-        // ⚠ 메모리의 충돌은 팀 · 프로젝트면 그 채널로 잇는다. 고르기는 채널의 「메모리」 탭에서 한다
+        // ⚠ 메모리의 충돌은 팀 · 프로젝트면 그 채널로 잇는다. 선택는 채널의 「메모리」 탭에서 한다
         const channel = channelOfSpace(source.space);
 
         return channel === undefined ? undefined : { href: paths.channel(channel), label: "채널 보기" };

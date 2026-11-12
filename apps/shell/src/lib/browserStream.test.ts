@@ -6,7 +6,7 @@ const none = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
 
 describe("자리의 브라우저 스트림", () =>
 {
-    it("프레임과 주소(활성 탭의 주소)를 읽고, 곁칸이 쓰지 않는 말과 깨진 글은 지나친다", () =>
+    it("프레임과 주소(활성 탭의 주소)를 읽고, 사이드 패널이 쓰지 않는 말과 깨진 글은 지나친다", () =>
     {
         const frame = { type: "frame", seq: 3, data: "AAAA", metadata: { deviceWidth: 1280, deviceHeight: 720, pageScaleFactor: 1 } };
 
@@ -42,7 +42,7 @@ describe("자리의 브라우저 스트림", () =>
         expect(consoleClock(new Date(2026, 10, 8, 15, 4, 12))).toMatch(/^오후 3:04:12$/u);
     });
 
-    it("곁칸에 줄여 그린 캔버스의 점을 페이지의 좌표로 되돌리고, 비율을 지키느라 남은 띠는 그림 밖이다", () =>
+    it("사이드 패널에 줄여 그린 캔버스의 점을 페이지의 좌표로 되돌리고, 비율을 지키느라 남은 띠는 그림 밖이다", () =>
     {
         const device = { width: 1280, height: 720 };
         const box = { left: 100, top: 50, width: 640, height: 480 };
@@ -68,7 +68,7 @@ describe("자리의 브라우저 스트림", () =>
         expect(JSON.parse(keyInput("keyUp", { ...none, key: "a", code: "KeyA" }))).not.toHaveProperty("text");
     });
 
-    it("문지기가 닫은 까닭을 사람의 말로 보이고, 새 탭으로는 http · https 만 열며, 스킴 없이 적은 주소는 https 로 연다", () =>
+    it("문지기가 닫은 까닭을 사용자 메시지로 보이고, 새 탭으로는 http · https 만 열며, 스킴 없이 적은 주소는 https 로 연다", () =>
     {
         expect(closedReason(4401)).toContain("연결 시간이 지났어요");
         expect(closedReason(4408)).toContain("한동안 쓰지 않아");

@@ -5,8 +5,8 @@ import { PERMISSIONS, type AppManifest, type AppPermission } from "./manifest";
  *
  * ⚠ **매니페스트의 `permissions` 는 앱이 청하는 것이다.** 앱이 실제로 갖는 것은 사람이 설치할 때 켠 것이고, 동의 기록은 조직과 앱
  *    하나에 하나다(`AppGrant`). 앱이 가진 권한은 「청한 것 ∩ 동의한 것」이라 매니페스트가 새 권한을 청해도 다시 동의받기 전에는 갖지 않는다.
- * ⚠ **판정은 부를 때마다 지금의 동의 기록으로 다시 한다.** 열쇠(7단계의 세션 토큰)에는 권한을 싣지 않는다. 그래서 사람이 동의를
- *    거두면 이미 나간 열쇠로 부른 다음 요청부터 거절된다.
+ * ⚠ **판정은 부를 때마다 지금의 동의 기록으로 다시 한다.** 키(7단계의 세션 토큰)에는 권한을 싣지 않는다. 그래서 사람이 동의를
+ *    거두면 이미 나간 키로 부른 다음 요청부터 거절된다.
  * ⚠ **동의 기록이 없는 앱은 7 · 8단계에 이미 허용하던 `conversation.read` · `agent.wake` 만 갖는다.** 그 단계의 설치는 매니페스트의
  *    권한에 동의한 것으로 보았고, 그 앱들이 고치지 않고 돌게 하려는 것이다. 9단계에 생긴 권한(메모리 쓰기 · 드라이브 · 알림 · 다시
  *    깨우기)과 이제야 무언가를 허용하는 `memory.read` 는 동의해야 갖는다.
@@ -63,14 +63,14 @@ export const chosenPermissions = (requested: ReadonlyArray<AppPermission>, chose
 
 /** 권한마다 동의 화면에 서는 이름과 한 줄 설명 */
 export const PERMISSION_COPY: Readonly<Record<AppPermission, { readonly title: string; readonly description: string }>> = {
-    "conversation.read": { title: "대화 읽기", description: "이 앱의 도구를 부른 차례의 말과 답을 읽어요." },
-    "memory.read": { title: "메모리 읽기", description: "앱을 부른 에이전트가 기억하는 것을 읽어요." },
-    "memory.write": { title: "메모리 쓰기", description: "앱을 부른 에이전트의 메모리에 메모를 남기려 해요. 에이전트 메모리는 정리기와 조직 소유자만 고쳐서 지금은 쓰지 못해요." },
-    "drive.read": { title: "드라이브 읽기", description: "앱을 부른 에이전트가 볼 수 있는 드라이브 파일을 읽어요." },
-    "drive.write": { title: "드라이브 쓰기", description: "앱을 부른 에이전트가 쓸 수 있는 드라이브 공간에 파일을 저장해요." },
+    "conversation.read": { title: "대화 읽기", description: "이 앱의 도구를 호출한 턴의 메시지와 답을 읽어요." },
+    "memory.read": { title: "메모리 읽기", description: "앱을 호출한 에이전트가 기억하는 것을 읽어요." },
+    "memory.write": { title: "메모리 쓰기", description: "앱을 호출한 에이전트의 메모리에 메모를 남기려 해요. 에이전트 메모리는 정리기와 조직 소유자만 고쳐서 지금은 쓰지 못해요." },
+    "drive.read": { title: "드라이브 읽기", description: "앱을 호출한 에이전트가 볼 수 있는 드라이브 파일을 읽어요." },
+    "drive.write": { title: "드라이브 쓰기", description: "앱을 호출한 에이전트가 쓸 수 있는 드라이브 공간에 파일을 저장해요." },
     notify: { title: "알림 보내기", description: "조직 사람들의 받은편지함에 알림을 보내요." },
-    schedule: { title: "다시 깨우기", description: "앱을 부른 에이전트를 정한 때에 한 번 깨워요." },
-    "agent.wake": { title: "배포 깨우기", description: "앱에서 일이 생기면 고른 배포를 깨워요." },
+    schedule: { title: "재실행", description: "앱을 호출한 에이전트를 정한 때에 한 번 실행해요." },
+    "agent.wake": { title: "배포 실행", description: "앱에서 일이 생기면 선택한 배포를 실행해요." },
     "drive.open": { title: "드라이브 링크 열기", description: "드라이브의 링크와 파일을 이 앱의 화면으로 열어요." },
 };
 
@@ -100,8 +100,8 @@ export const consentItems = (manifest: Pick<AppManifest, "permissions" | "opens"
     {
         const copy = PERMISSION_COPY[permission];
         const urlNote = permission === "drive.open" && patterns.length > 0 ? ` 이런 주소를 열어요: ${patterns.join(", ")}${types.length > 0 ? "." : ""}` : "";
-        // ⚠ 파일을 열면 앱 서버가 그 파일의 5분짜리 내려받기 주소를 받는다. 사람이 무엇에 동의하는지 글에 적는다
-        const typeNote = permission === "drive.open" && types.length > 0 ? ` 이런 형식의 파일을 열어요: ${types.join(", ")}. 파일을 열면 앱이 5분 동안 받을 수 있는 내려받기 주소를 받고, 앱 서버에 파일의 사본이 남을 수 있어요.` : "";
+        // ⚠ 파일을 열면 앱 서버가 그 파일의 5분짜리 다운로드 주소를 받는다. 사람이 무엇에 동의하는지 글에 적는다
+        const typeNote = permission === "drive.open" && types.length > 0 ? ` 이런 형식의 파일을 열어요: ${types.join(", ")}. 파일을 열면 앱이 5분 동안 받을 수 있는 다운로드 주소를 받고, 앱 서버에 파일의 사본이 남을 수 있어요.` : "";
         const description = `${copy.description}${urlNote}${typeNote}`;
 
         return { permission, title: copy.title, description, granted: granted.includes(permission) };
@@ -109,7 +109,7 @@ export const consentItems = (manifest: Pick<AppManifest, "permissions" | "opens"
 };
 
 /**
- * 앱이 부르는 서버의 API(`/api/apps/<앱>/sessions/<세션>/…`). 모두 7단계의 열쇠로 부르고 그 앱의 동의로 판정한다.
+ * 앱이 부르는 서버의 API(`/api/apps/<앱>/sessions/<세션>/…`). 모두 7단계의 키로 부르고 그 앱의 동의로 판정한다.
  *
  * | API | 허용하는 권한 | 무엇 |
  * |---|---|---|

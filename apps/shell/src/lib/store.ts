@@ -75,13 +75,13 @@ export const StoreConnectorRow = Schema.Struct({
 
 export type StoreConnectorRow = typeof StoreConnectorRow.Type;
 
-/** 스캔이 든 것 하나를 사람의 말로 옮긴다 */
+/** 스캔이 든 것 하나를 사용자 메시지로 옮긴다 */
 export const issueText = (issue: typeof ScanIssue.Type): string =>
 {
     switch (issue.kind)
     {
         case "unreachable":
-            return "연결 주소에 닿지 않아요.";
+            return "연결 주소에 연결할 수 없어요.";
         case "auth-unreadable":
             return "로그인 정보를 읽지 못했어요.";
         case "missing-title":
@@ -99,7 +99,7 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
 export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
     methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키"; // ux-writing: 서비스가 사람에게 요구하는 이름 그대로다(API 키는 사람이 발급받아 넣는 값)
 
-/** 앱에 든 스킬 하나(묶음의 `skills/<이름>/SKILL.md`). 앱 개발자의 것이라 화면은 읽기 전용으로 보인다 */
+/** 앱에 든 스킬 하나(패키지의 `skills/<이름>/SKILL.md`). 앱 개발자의 것이라 화면은 읽기 전용으로 보인다 */
 export const AppSkillView = Schema.Struct({ name: Schema.String, description: Schema.String });
 
 export type AppSkillView = typeof AppSkillView.Type;
@@ -145,7 +145,7 @@ export const OpenTargetView = Schema.Union([
 
 export type OpenTargetView = typeof OpenTargetView.Type;
 
-/** 스토어 앱마다 사용 현황. `usage` 는 이 조직의 최근 30일, `popularity` 는 모든 조직의 합이고 열쇠는 앱 번호다 */
+/** 스토어 앱마다 사용 현황. `usage` 는 이 조직의 최근 30일, `popularity` 는 모든 조직의 합이고 키는 앱 번호다 */
 export const StoreSkillUsage = Schema.Struct({
     usage: Schema.Record(Schema.String, Schema.Struct({ adopters: Schema.Number, runs: Schema.Number })),
     popularity: Schema.Record(Schema.String, Schema.Number),
@@ -169,7 +169,7 @@ export const StandaloneSkillView = Schema.Struct({
 
 export type StandaloneSkillView = typeof StandaloneSkillView.Type;
 
-/** 이 조직이 올린 독립 스킬의 줄 */
+/** 이 조직이 업로드한 독립 스킬의 줄 */
 export const SkillListingRow = Schema.Struct({
     id: Schema.String,
     sourceSkillId: Schema.String,

@@ -26,7 +26,7 @@ test.describe("채널의 계획", () =>
         await page.reload();
         await page.getByRole("tab", { name: "계획" }).click();
         await expect(page.getByRole("listitem").filter({ hasText: "자료 모으기" })).toHaveAttribute("data-status", "completed");
-        await page.getByRole("button", { name: "자료 모으기 지우기" }).click();
+        await page.getByRole("button", { name: "자료 모으기 삭제" }).click();
         await expect(page.getByText("아직 계획이 없어요")).toBeVisible();
     });
 });

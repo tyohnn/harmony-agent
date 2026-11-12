@@ -14,11 +14,11 @@ import { PendingCardList } from "@/components/screen/Pending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 드라이브에서 링크나 파일을 열 때 「항상 이 앱으로 열기」로 고른 앱의 목록(2026-11-06). 줄마다 무엇을 열 때(사이트 · 파일 형식)의 기본인지, 어느 앱인지,
- * 지금도 쓸 수 있는지를 보이고 「지우기」로 잊게 한다. 지우면 다음에 열 때 다시 고르게 한다.
+ * 드라이브에서 링크나 파일을 열 때 「항상 이 앱으로 열기」로 선택한 앱의 목록(2026-11-06). 줄마다 무엇을 열 때(사이트 · 파일 형식)의 기본인지, 어느 앱인지,
+ * 지금도 쓸 수 있는지를 보이고 「삭제」로 잊게 한다. 삭제하면 다음에 열 때 다시 고르게 한다.
  *
- * ⚠ 앱을 지웠거나 「드라이브 링크 열기」 동의를 거둔 줄도 선다. 열 때는 그런 줄을 쓰지 않고 다시 묻지만, 사람이 보고 지울 수 있어야 한다.
- * ⚠ **값은 서버가 읽어 넘기고**(`apps/_lib/loadLinkDefaults.ts`, `rows` 가 `null` 이면 기다리는 얼굴) 지우기는 Server Action 이다. 끝나면 서버가 목록을 다시 그린다(2026-11-12).
+ * ⚠ 앱을 지웠거나 「드라이브 링크 열기」 동의를 거둔 줄도 선다. 열 때는 그런 줄을 쓰지 않고 다시 묻지만, 사람이 보고 삭제할 수 있어야 한다.
+ * ⚠ **값은 서버가 읽어 넘기고**(`apps/_lib/loadLinkDefaults.ts`, `rows` 가 `null` 이면 기다리는 얼굴) 삭제는 Server Action 이다. 끝나면 서버가 목록을 다시 그린다(2026-11-12).
  */
 const subjectLabel = (row: LinkDefault): string => (row.subject.kind === "host" ? `${row.subject.host} 링크` : `${row.subject.mediaType} 파일`);
 
@@ -61,15 +61,15 @@ export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefaul
         return (
             <EmptyState
                 media={<ExternalLink className="size-6" aria-hidden />}
-                title="고른 기본 앱이 없어요"
-                description="드라이브에서 링크나 파일을 열 때 「항상 이 앱으로 열기」를 켜고 앱을 고르면 여기에 모여요."
+                title="선택한 기본 앱이 없어요"
+                description="드라이브에서 링크나 파일을 열 때 「항상 이 앱으로 열기」를 켜고 앱을 선택하면 여기에 모여요."
             />
         );
     }
 
     return (
         <div data-slot="link-defaults" data-reveal="" className="flex flex-col gap-3">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">드라이브에서 링크나 파일을 열 때 묻지 않고 바로 여는 앱이에요. 지우면 다음에 열 때 다시 물어요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">드라이브에서 링크나 파일을 열 때 묻지 않고 바로 여는 앱이에요. 삭제하면 다음에 열 때 다시 물어요.</p>
             {error === null ? null : <ErrorText>{error}</ErrorText>}
             <ul aria-label="기본 앱" className="flex flex-col gap-2">
                 {rows.map((row) => (
@@ -79,11 +79,11 @@ export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefaul
                                 <div className="flex min-w-0 flex-1 flex-col">
                                     <span className="truncate font-medium">{subjectLabel(row)}</span>
                                     <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                                        여는 앱: {row.appName ?? "지운 앱"}
+                                        여는 앱: {row.appName ?? "삭제한 앱"}
                                     </span>
                                 </div>
                                 {row.usable ? null : <Badge variant="outline">지금은 쓸 수 없어요</Badge>}
-                                <Button variant="outline" size="sm" disabled={working === row.key} aria-label={`${subjectLabel(row)} 기본 앱 지우기`} onClick={() => clear(row)}>지우기</Button>
+                                <Button variant="outline" size="sm" disabled={working === row.key} aria-label={`${subjectLabel(row)} 기본 앱 삭제`} onClick={() => clear(row)}>삭제</Button>
                             </div>
                             {row.usable ? null : (
                                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">

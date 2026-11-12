@@ -28,7 +28,7 @@ const Registered = Schema.Struct({ connector: Schema.Struct({ id: Schema.String 
 const STATUS: Readonly<Record<DevConnectorRow["connector"]["status"], { readonly label: string; readonly tone: Tone }>> = {
     verified: { label: "도메인 확인됨", tone: "success" },
     registered: { label: "도메인 확인 전", tone: "neutral" },
-    broken: { label: "닿지 않음", tone: "danger" },
+    broken: { label: "연결할 수 없음", tone: "danger" },
 };
 
 function RegisterForm({ onRegistered }: { readonly onRegistered: () => void })

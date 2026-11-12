@@ -25,7 +25,7 @@ test.describe("깃허브와 환경의 저장소", () =>
 
         const uninstall = page.getByRole("button", { name: "연결 끊기" });
 
-        await expect(page.getByRole("button", { name: /^(설치하기|저장소 고르기)$/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: /^(설치하기|저장소 선택)$/ })).toBeVisible();
 
         if (await uninstall.isVisible())
         {
@@ -33,13 +33,13 @@ test.describe("깃허브와 환경의 저장소", () =>
             await page.getByRole("alertdialog").getByRole("button", { name: "연결 끊기" }).click();
         }
 
-        await expect(page.getByText("깃허브 앱을 설치하면 환경에서 저장소를 고를 수 있어요.")).toBeVisible();
+        await expect(page.getByText("깃허브 앱을 설치하면 환경에서 저장소를 선택할 수 있어요.")).toBeVisible();
 
         await openNewEnvironment();
 
         const section = page.getByRole("region", { name: "저장소", exact: true });
 
-        await expect(section.getByText("깃허브 앱을 설치하면 저장소를 고를 수 있어요.")).toBeVisible();
+        await expect(section.getByText("깃허브 앱을 설치하면 저장소를 선택할 수 있어요.")).toBeVisible();
         await section.getByRole("link", { name: "깃허브 설정" }).click();
         await expect(page).toHaveURL(/\/customize\/github$/);
 

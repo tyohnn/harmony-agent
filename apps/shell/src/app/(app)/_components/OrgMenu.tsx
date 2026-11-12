@@ -11,7 +11,7 @@ import { initialOf, moveToOrg, type Me } from "@/lib/meApi";
 import { CreateOrgDialog } from "./CreateOrgDialog";
 
 /**
- * 조직 고르기. 사이드바 머리의 조직 이름이 단추이고, 누르면 속한 조직들과 「조직 만들기」가 펼쳐진다(Slack 의 사이드바 머리를 따른다).
+ * 조직 선택. 사이드바 머리의 조직 이름이 단추이고, 누르면 속한 조직들과 「조직 만들기」가 펼쳐진다(Slack 의 사이드바 머리를 따른다).
  *
  * ⚠ 셸 블록이 머리의 요소로 이것을 받아(`brand.render`) 제 모양(`className`)과 네모 글자 · 이름(`children`)을 실어 복제한다.
  * ⚠ 들어온 사람이 오기 전에는 같은 모양의 누를 수 없는 줄이 선다. 블록의 머리가 값을 기다리지 않게 경계를 여기에 둔다.
@@ -39,7 +39,7 @@ function Loaded({ me: loading, className, children }: Shape & { readonly me: Pro
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger aria-label={`조직 고르기, 지금 ${me.current.name}`} className={cn(className, TRIGGER)}>
+                <DropdownMenuTrigger aria-label={`조직 선택, 지금 ${me.current.name}`} className={cn(className, TRIGGER)}>
                     {children}
                     <Chevron />
                 </DropdownMenuTrigger>

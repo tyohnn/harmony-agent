@@ -37,7 +37,7 @@ export const PUT = asPerson(async (request, { params }: Params, kernel): Promise
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "켜고 끌 커넥터나 스킬을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "켜고 끌 커넥터나 스킬을 선택해 주세요." }, { status: 400 });
     }
 
     const changed = scope === undefined ? "missing" : await setChannelToggle(scope, { kind: body.value.kind, id: body.value.id }, body.value.on, kernel);

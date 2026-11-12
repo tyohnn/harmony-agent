@@ -189,7 +189,7 @@ export function DataTableRoot<Row extends DataRow>(props: DataTableProps<Row>)
     {
         const left = [...view.columnPinning.left];
 
-        // 가로 스크롤 표는 식별 열을 자동으로 붙인다. 사용자가 고른 고정 열이 있으면 그것을 존중한다.
+        // 가로 스크롤 표는 식별 열을 자동으로 붙인다. 사용자가 선택한 고정 열이 있으면 그것을 존중한다.
         if (features.overflow === "horizontal" && left.length === 0 && orderedData[0] !== undefined)
         {
             left.push(orderedData[0]);

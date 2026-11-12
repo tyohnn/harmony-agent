@@ -17,13 +17,13 @@ describe("리뷰 계정", () =>
         expect(readReviewAccount({ method: "password", loginUrl: `https://x.example.com/${"a".repeat(2000)}` }, EMAIL)).toEqual({ ok: false, reason: "로그인 주소는 2000자까지 적을 수 있어요." });
     });
 
-    it("워크스페이스 · 로그인 순서는 고를 수 있고, 로그인 순서는 2000자까지다", () =>
+    it("워크스페이스 · 로그인 순서는 선택할 수 있고, 로그인 순서는 2000자까지다", () =>
     {
         expect(readReviewAccount({ method: "password", steps: "가".repeat(2001) }, EMAIL)).toEqual({ ok: false, reason: "로그인 순서는 2000자까지 적을 수 있어요." });
         expect(readReviewAccount({ method: "password", steps: "1. 로그인\n2. 연결" }, EMAIL)).toMatchObject({ ok: true, value: { steps: "1. 로그인\n2. 연결" } });
     });
 
-    it("메일 방식은 심사용 메일이 정해져 있을 때만 고를 수 있다", () =>
+    it("메일 방식은 심사용 메일이 정해져 있을 때만 선택할 수 있다", () =>
     {
         expect(readReviewAccount({ method: "email", invited: true, username: "버림" }, EMAIL)).toEqual({ ok: true, value: { method: "email", invited: true } });
         expect(readReviewAccount({ method: "email", invited: true }, undefined)).toMatchObject({ ok: false });

@@ -30,8 +30,8 @@ import type { OpenedFile } from "@/lib/driveOpen";
  * 조직 드라이브의 공간 하나(팀 공간 · 프로젝트 공간)를 보는 칸. 왼쪽에 파일 나무, 오른쪽에 연 파일이나 새 파일 칸이 선다.
  *
  * ⚠ 창에서 쓰는 판은 창의 사람의 이름으로 쌓인다. 에이전트의 세션이 쓴 판은 그 배포의 세션으로 적힌다.
- * ⚠ 새 파일과 올린 파일은 기준 판 0 으로 쓴다. 같은 경로에 이미 파일이 있으면 창구가 충돌로 답하고, 그때는 그 파일을 연다.
- * ⚠ 올린 파일은 공간의 맨 위에 그 파일의 이름으로 선다. 그림 · PDF 같은 글이 아닌 파일도 받고, 4MB 까지다.
+ * ⚠ 새 파일과 업로드한 파일은 기준 판 0 으로 쓴다. 같은 경로에 이미 파일이 있으면 창구가 충돌로 답하고, 그때는 그 파일을 연다.
+ * ⚠ 업로드한 파일은 공간의 맨 위에 그 파일의 이름으로 선다. 그림 · PDF 같은 글이 아닌 파일도 받고, 4MB 까지다.
  * ⚠ 읽지 못하는 공간은 창구가 없는 것으로 답한다(404). 그 공간이 있는지는 알리지 않는다.
  * ⚠ 칸은 테두리 · 둥근 모서리 없이 놓인 자리(드라이브 화면의 본문 · 채널의 「파일 및 링크」 탭)를 그대로 채운다. 위쪽 경계는 놓는 쪽이 정한다.
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
@@ -39,7 +39,7 @@ import type { OpenedFile } from "@/lib/driveOpen";
  * ⚠ 쓰지 못하는 공간(`readOnly`, 소유자가 아닌 사람의 에이전트 공간)은 만들기 단추 없이 읽기만 한다. 창구도 같은 판정으로 거절한다.
  * ⚠ **연 파일은 주소에 둔다(`?file=`, `lib/driveOpen.ts`).** 서버가 그 파일과 내력을 읽어 `opened` 로 넘기고, 고르면 주소만 바꾼다.
  * ⚠ **파일 목록은 서버가 읽어 넘긴다(`listing`).** 글 파일 · 링크를 쓰는 것은 Server Action(`writeDriveFileAction`)이라 끝나면 서버가 다시 그린다.
- *    올리기(바이트)는 창구를 부르고 `router.refresh()` 한다(`.claude/rules/data-fetching.md`).
+ *    업로드(바이트)는 창구를 부르고 `router.refresh()` 한다(`.claude/rules/data-fetching.md`).
  * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
 /** 파일 나무가 오기 전의 줄. 나무의 줄과 같은 여백 · 글 크기에 아이콘과 이름 자리만 막대로 선다 */
@@ -82,7 +82,7 @@ export function DriveBrowser({ space: given, listing, opened, readOnly, classNam
     readonly listing: DriveListing;
     /** 주소가 가리키는 연 파일(`?file=`). 서버가 그 파일과 내력을 읽었다 */
     readonly opened?: OpenFileView;
-    /** 이 공간에 쓰지 못하는 까닭. 주면 만들기 · 올리기 · 링크 단추를 걷고 그 글을 파일 나무 위에 적는다 */
+    /** 이 공간에 쓰지 못하는 까닭. 주면 만들기 · 업로드 · 링크 단추를 걷고 그 글을 파일 나무 위에 적는다 */
     readonly readOnly?: string;
     readonly className?: string;
 })
@@ -198,8 +198,8 @@ export function DriveBrowser({ space: given, listing, opened, readOnly, classNam
                     {readOnly === undefined
                         ? (
                             <span className="flex items-center">
-                                <Button variant="ghost" size="icon-sm" aria-label="파일 올리기" title="파일 올리기" onClick={() => picker.current?.click()}><Upload aria-hidden /></Button>
-                                <input ref={picker} type="file" hidden aria-label="올릴 파일" onChange={(event) => void upload(event)} />
+                                <Button variant="ghost" size="icon-sm" aria-label="파일 업로드" title="파일 업로드" onClick={() => picker.current?.click()}><Upload aria-hidden /></Button>
+                                <input ref={picker} type="file" hidden aria-label="업로드할 파일" onChange={(event) => void upload(event)} />
                                 <Button
                                     variant="ghost"
                                     size="icon-sm"
@@ -275,7 +275,7 @@ export function DriveBrowser({ space: given, listing, opened, readOnly, classNam
                                 ? <EmptyState className="m-auto" title="아직 파일이 없어요" action={newFile} />
                                 : <EmptyState className="m-auto" title="아직 파일이 없어요" />
                             : listing.kind === "ready"
-                                ? <p className="m-auto text-muted-foreground">왼쪽에서 파일을 골라 주세요.</p>
+                                ? <p className="m-auto text-muted-foreground">왼쪽에서 파일을 선택해 주세요.</p>
                                 : null}
             </div>
         </div>

@@ -156,7 +156,7 @@ export class TabRefs
     }
 }
 
-/** 창의 주소가 맞지 않으면 그 까닭. https 와 내 컴퓨터의 http 만 받는다(열쇠가 평문으로 바깥에 나가지 않게) */
+/** 창의 주소가 맞지 않으면 그 까닭. https 와 내 컴퓨터의 http 만 받는다(키가 평문으로 바깥에 나가지 않게) */
 export const connectionIssue = (server: string): string | undefined =>
 {
     if (!URL.canParse(server))

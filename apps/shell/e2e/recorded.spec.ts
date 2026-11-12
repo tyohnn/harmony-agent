@@ -8,8 +8,8 @@ import { approveUntilIdle, composer, idle, newDm, readmeText, say, send, transcr
  * 실물 녹취를 재생한다. 녹취마다 테스트 하나다.
  *
  * ⚠ 테이프(`recordings/<이름>/`)로 도는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 돈다(2026-11-09). 모델이 지은 글(명령의 설명 · 답)은 그 테이프에서 왔다.
- *   다시 뜨면(`npm run record -- <이름>`) 바뀌므로 그 글을 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 곁칸의 묶음)은 그대로다.
- * ⚠ 재생은 녹취를 첫 말로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 돌고, 옛 녹취는 뜰 때 고른 것이 사건에 남아 있다.
+ *   다시 뜨면(`npm run record -- <이름>`) 바뀌므로 그 글을 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 사이드 패널의 묶음)은 그대로다.
+ * ⚠ 재생은 녹취를 첫 메시지로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 돌고, 옛 녹취는 뜰 때 선택한 것이 사건에 남아 있다.
  */
 const ALWAYS = "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마";
 const ALWAYS_AGAIN = "같은 명령을 한 번 더 실행해 줘. 다른 명령은 실행하지 마";
@@ -26,7 +26,7 @@ const SUBAGENT = "하위 에이전트(Agent)에게 src/index.js 를 읽고 `node
 
 const approvals = (page: Page) => page.locator('[data-slot="approval"]');
 
-/** 세션 정보 레일. 연 곁칸이 없으면 기본으로 서고 컨텍스트는 늘 펴져 있다. 레일이 꺼져 있을 때만 머리의 단추로 켠다 */
+/** 세션 정보 레일. 연 사이드 패널이 없으면 기본으로 서고 컨텍스트는 늘 펴져 있다. 레일이 꺼져 있을 때만 머리의 단추로 켠다 */
 const contextOf = async (page: Page) =>
 {
     const info = page.getByRole("region", { name: "세션 정보" });
@@ -39,7 +39,7 @@ const contextOf = async (page: Page) =>
     return info;
 };
 
-/** 머리의 「더 보기」 메뉴에서 곁칸 하나를 켠다 */
+/** 머리의 「더 보기」 메뉴에서 사이드 패널 하나를 켠다 */
 const openFromMenu = async (page: Page, name: RegExp): Promise<void> =>
 {
     await page.locator('[data-slot="session-header"]').getByRole("button", { name: "더 보기" }).click();
@@ -123,7 +123,7 @@ test.describe("실물 녹취", () =>
         await expect(opus.getByText(/^마지막 차례 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
     });
 
-    test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더하고, 차례의 끝에 칩이 서며 칩을 누르면 곁칸에 끝난 명령 둘이 선다", async ({ page }) =>
+    test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더하고, 차례의 끝에 칩이 서며 칩을 누르면 사이드 패널에 끝난 명령 둘이 선다", async ({ page }) =>
     {
         await send(page, BACKGROUND);
         await approveUntilIdle(page);
@@ -152,12 +152,12 @@ test.describe("실물 녹취", () =>
         await background.getByRole("button", { name: /Inspect src\/index\.js and count command-related lines/ }).click();
         await expect(background.getByText("wc -l src/index.js", { exact: false })).toBeVisible();
 
-        await background.getByRole("button", { name: "완료한 작업 지우기" }).click();
+        await background.getByRole("button", { name: "완료한 작업 삭제" }).click();
         await expect(background.getByRole("button", { name: "완료 0" })).toBeVisible();
         await expect(background.getByText("Run sleep 20 in the background")).toHaveCount(0);
     });
 
-    test("하위 에이전트를 부르면 곁칸에 그 에이전트가 한 줄로 서고 띄운 명령이 「작업」 아래 접히며, 줄을 누르면 곁칸 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>
+    test("하위 에이전트를 부르면 사이드 패널에 그 에이전트가 한 줄로 서고 띄운 명령이 「작업」 아래 접히며, 줄을 누르면 사이드 패널 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>
     {
         await send(page, SUBAGENT);
         await approveUntilIdle(page);
@@ -165,7 +165,7 @@ test.describe("실물 녹취", () =>
         await expect(transcript(page).getByText("한 번 실행한 결과입니다", { exact: false })).toBeVisible({ timeout: 45_000 });
         await idle(page);
 
-        // 하위 에이전트가 부른 도구는 세션의 대화에 서지 않는다. 그 에이전트의 페이지에만 선다
+        // 하위 에이전트가 호출한 도구는 세션의 대화에 서지 않는다. 그 에이전트의 페이지에만 선다
         await expect(transcript(page).getByText("한 번 실행한 결과입니다", { exact: false })).toBeVisible();
         await expect(transcript(page).getByText("Run src/index.js once and print exit code")).toHaveCount(0);
 
@@ -191,7 +191,7 @@ test.describe("실물 녹취", () =>
         const calls = layer.locator('[data-slot="tool-calls"]');
 
         await expect(background.getByRole("heading", { name: /src\/index\.js 실행 요약/ })).toBeVisible();
-        await expect(background.getByRole("button", { name: "완료한 작업 지우기" })).toHaveCount(0);
+        await expect(background.getByRole("button", { name: "완료한 작업 삭제" })).toHaveCount(0);
         await expect(background.getByRole("button", { name: "크게 보기" })).toBeVisible();
         await expect(background.getByRole("textbox")).toHaveCount(0);
         // 하위 에이전트가 넘긴 보고는 도구 호출로 세지 않고 그 에이전트의 마지막 말로 선다
@@ -206,7 +206,7 @@ test.describe("실물 녹취", () =>
         await expect(background.getByRole("button", { name: "완료 1" })).toBeVisible();
         await expect(layer).toHaveCount(0);
 
-        // 곁칸을 닫았다 다시 열면 들어가 있던 페이지가 아니라 목록부터 보인다
+        // 사이드 패널을 닫았다 다시 열면 들어가 있던 페이지가 아니라 목록부터 보인다
         await agent.getByRole("button", { name: "src/index.js 실행 요약" }).click();
         await expect(layer).toBeVisible();
         await background.getByRole("button", { name: "닫기" }).click();

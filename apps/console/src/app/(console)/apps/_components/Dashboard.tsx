@@ -16,12 +16,12 @@ import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 하나의 대시보드(7d-2). 설치한 조직들의 집계: 핵심 수 넷(설치한 조직 · 7일 활성 조직 · 기간의 도구 호출 · 실패율) → 날짜별 도구 호출 →
- * 도구별 쓰임새 → 버전별 설치.
+ * 도구별 사용량 → 버전별 설치.
  *
  * ⚠ **차트는 강조 하나다.** 성공은 회색(본문의 보조 글색), 실패는 위험 색이다. 이 차트의 일은 「실패가 언제 났나」라서 실패만 색을 갖는다
  *    (dataviz 의 emphasis). 두 색은 밝은 · 어두운 판 모두 카드 면에 3:1 을 넘는다. 색 말고도 범례 · 툴팁 · 표 보기로 읽힌다.
  * ⚠ 축은 하나다. 설치는 같은 축에 섞지 않고 표와 핵심 수로 낸다.
- * ⚠ 기간 고르기(7 · 30 · 90일)는 차트들 위 한 줄에 둔다.
+ * ⚠ 기간 선택(7 · 30 · 90일)는 차트들 위 한 줄에 둔다.
  */
 const PERIODS = [7, 30, 90] as const;
 
@@ -52,7 +52,7 @@ function CallsChart({ data }: { readonly data: AnalyticsView })
             </ChartContainer>
             <details>
                 <summary className="cursor-pointer text-[length:var(--ui-text-sm)] text-muted-foreground">표로 보기</summary>
-                <Table aria-label="날마다의 쓰임새">
+                <Table aria-label="일별 사용량">
                     <TableHeader><TableRow><TableHead>날짜</TableHead><TableHead>새 설치</TableHead><TableHead>성공</TableHead><TableHead>실패</TableHead></TableRow></TableHeader>
                     <TableBody>
                         {data.series.map((row) => (
@@ -99,7 +99,7 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
     return (
         <div className="flex flex-col gap-4" data-slot="dashboard">
             {periods}
-            {data.listed ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 스토어에 게시하지 않았어요. 게시하면 설치한 조직의 쓰임새를 볼 수 있어요.</p>}
+            {data.listed ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 스토어에 게시하지 않았어요. 게시하면 설치한 조직의 사용량을 볼 수 있어요.</p>}
             <StatGrid columns={4}>
                 <StatCard label="설치한 조직" value={number(data.installs.total)} />
                 <StatCard label="7일 활성 조직" value={number(data.activeOrgs.last7)} description={`30일 ${number(data.activeOrgs.last30)}곳`} />
@@ -108,12 +108,12 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
             </StatGrid>
             <CallsChart data={data} />
             <Card className="gap-3 px-4 py-4">
-                <h2 className="font-medium">도구별 쓰임새</h2>
+                <h2 className="font-medium">도구별 사용량</h2>
                 {data.tools.length === 0
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 기간에 불린 도구가 없어요.</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 기간에 호출된 도구가 없어요.</p>
                     : (
-                        <Table aria-label="도구별 쓰임새">
-                            <TableHeader><TableRow><TableHead>도구</TableHead><TableHead>호출</TableHead><TableHead>실패율</TableHead><TableHead>다시 부름</TableHead><TableHead>모델 · 화면</TableHead></TableRow></TableHeader>
+                        <Table aria-label="도구별 사용량">
+                            <TableHeader><TableRow><TableHead>도구</TableHead><TableHead>호출</TableHead><TableHead>실패율</TableHead><TableHead>재호출</TableHead><TableHead>모델 · 화면</TableHead></TableRow></TableHeader>
                             <TableBody>
                                 {data.tools.map((row) => (
                                     <TableRow key={row.tool} data-tool={row.tool}>

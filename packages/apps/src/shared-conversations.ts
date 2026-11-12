@@ -14,11 +14,11 @@ export interface SharedSession extends DeveloperSession
 
 export interface ConversationFilter
 {
-    /** 이 도구를 부른 세션만 */
+    /** 이 도구를 호출한 세션만 */
     readonly tool?: string;
     /** 도구가 실패한 세션만 */
     readonly failedOnly?: boolean;
-    /** 사람의 말 · 답 · 도구의 입출력 가운데 이 글이 든 세션만(대소문자를 가리지 않는다) */
+    /** 사용자 메시지 · 답 · 도구의 입출력 가운데 이 글이 든 세션만(대소문자를 가리지 않는다) */
     readonly query?: string;
 }
 
@@ -31,7 +31,7 @@ export interface ConversationInsights
     readonly failedCalls: number;
     /** 공유된 대화에서 도구마다 불린 수와 실패한 수. 많이 불린 차례다 */
     readonly tools: ReadonlyArray<{ readonly tool: string; readonly calls: number; readonly failures: number }>;
-    /** 세션마다 사람의 첫 말. 최근 세션이 앞이다 */
+    /** 세션마다 사람의 첫 메시지. 최근 세션이 앞이다 */
     readonly firstPrompts: ReadonlyArray<{ readonly sessionId: string; readonly org: string; readonly text: string }>;
 }
 

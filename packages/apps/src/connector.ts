@@ -7,7 +7,7 @@ import { canonicalResource } from "./oauth-discovery";
  * 커넥터 등록부(7c-1). 커넥터는 등록한 원격 MCP 서버 하나이고, 조직의 경계를 지나는 전역 객체다
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
- * ⚠ **주소 하나에 커넥터 하나다.** 등록부는 정준 주소(`connectorKey`)로 겹침을 막는다. 주소 틀이 있으면 틀이 열쇠다.
+ * ⚠ **주소 하나에 커넥터 하나다.** 등록부는 정준 주소(`connectorKey`)로 겹침을 막는다. 주소 틀이 있으면 틀이 키다.
  * ⚠ **커넥터는 묶음 없이도 설치된다(스킬 없는 앱).** 설치는 `connectorManifest` 로 지은 매니페스트를 지금의 설치 길로 넘긴다. 그래서 동의 · 금고 ·
  *    세션 · 구독의 길을 다시 짓지 않는다.
  * ⚠ **주소 틀(`variables`)은 운영 카탈로그와 사설 앱에만 허용한다.** 개발자가 등록하는 커넥터는 주소 하나다(`readConnectorRegistration`).
@@ -152,7 +152,7 @@ export const templateVariables = (template: string): ReadonlyArray<string> => [.
 const blanked = (template: string): string => template.replace(VARIABLE, "x");
 
 /**
- * 등록부의 열쇠. 같은 서버의 주소는 끝의 슬래시와 호스트의 대소문자가 달라도 같은 열쇠다. 틀이면 틀을 정준 주소처럼 다듬는다.
+ * 등록부의 키. 같은 서버의 주소는 끝의 슬래시와 호스트의 대소문자가 달라도 같은 키다. 틀이면 틀을 정준 주소처럼 다듬는다.
  * 읽지 못하는 주소는 `undefined` 다.
  */
 export const connectorKey = (url: string): string | undefined =>
@@ -254,7 +254,7 @@ export const connectorManifest = (connector: Connector, url: string, scan?: Pick
     };
 };
 
-/** 사람이 고를 수 있는 연결 방식. 화면의 단추가 이것으로 선다 */
+/** 사람이 선택할 수 있는 연결 방식. 화면의 단추가 이것으로 선다 */
 export const connectMethods = (auth: ConnectorAuth): ReadonlyArray<"oauth" | "api_key"> =>
     auth.type === "none" ? [] : auth.type === "api_key" ? ["api_key"] : auth.apiKey === true ? ["oauth", "api_key"] : ["oauth"];
 
@@ -298,7 +298,7 @@ export const toolIssues = (tools: ReadonlyArray<ScannedTool>): ReadonlyArray<Sca
     return issues;
 };
 
-/** 두드린 답의 상태로 읽은 인증. 0 은 닿지 않음이다 */
+/** 두드린 답의 상태로 읽은 인증. 0 은 연결할 수 없음이다 */
 export const authOfStatus = (status: number): ConnectorScan["auth"] => (status === 401 ? "oauth" : status >= 200 && status < 500 && status !== 0 ? "none" : "unknown");
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -355,7 +355,7 @@ export const readChallengeBase = (serverUrl: string, base: string): ChallengeBas
 
     if (server === undefined || given === undefined)
     {
-        return { ok: false, reason: "주소 모양이 맞지 않아요. https://example.com 처럼 적어 주세요." };
+        return { ok: false, reason: "주소 형식이 맞지 않아요. https://example.com 처럼 적어 주세요." };
     }
 
     const host = given.hostname.toLowerCase();
@@ -389,7 +389,7 @@ export const readChallengeBase = (serverUrl: string, base: string): ChallengeBas
     return given.port === "" || given.port === server.port ? { ok: true, origin: given.origin } : { ok: false, reason: "토큰을 둘 주소의 포트는 서버 주소와 같아야 해요." };
 };
 
-/** 도전 토큰을 둘 자리. 고른 도전 주소나 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
+/** 도전 토큰을 둘 자리. 선택한 도전 주소나 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
 export const challengeUrl = (url: string, base?: string): string | undefined =>
 {
     const chosen = base === undefined ? undefined : readChallengeBase(url, base);

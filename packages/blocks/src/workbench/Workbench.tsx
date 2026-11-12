@@ -12,7 +12,7 @@ import type { WorkbenchProps } from "./types";
  * 호출부가 `asideWidth` 를 주면 그때만 인라인으로 덮는다.
  */
 
-/** 오른쪽에 아직 고른 것이 없는가. React 가 아무것도 그리지 않는 값 셋을 본다 */
+/** 오른쪽에 아직 선택한 것이 없는가. React 가 아무것도 그리지 않는 값 셋을 본다 */
 function isBlank(node: React.ReactNode): boolean
 {
     return node === undefined || node === null || node === false;

@@ -14,10 +14,10 @@ import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 채널의 「계획」 탭(2026-11-06, 사람의 결정). 그 채널의 작업 목록이고 장부의 `plan_item` 이 정본이다. 코디네이터가 `plan.update` 로 더하고 고치며,
- * 스레드와 짝지은 작업은 그 스레드가 끝나면 끝남이 된다. 세션의 「계획」 곁칸(`PlanPanel`)과 같은 모양으로 그린다.
+ * 스레드와 짝지은 작업은 그 스레드가 끝나면 끝남이 된다. 세션의 「계획」 사이드 패널(`PlanPanel`)과 같은 모양으로 그린다.
  *
  * ⚠ 그 채널에 쓸 수 있는 사람(`editable`)만 동그라미를 눌러 상태를 바꾸고(할 일 → 하는 중 → 끝남 → 할 일), 지우고, 더한다.
- * ⚠ **계획은 서버가 읽어 넘긴다(`plan`, 채널의 `loadChannel`).** 더하기 · 고치기 · 지우기는 Server Action 이고 끝나면 서버가 다시 그린다.
+ * ⚠ **계획은 서버가 읽어 넘긴다(`plan`, 채널의 `loadChannel`).** 더하기 · 고치기 · 삭제는 Server Action 이고 끝나면 서버가 다시 그린다.
  *    에이전트가 고친 것은 채널의 「바뀌었음」 신호(지문에 계획이 든다)로 따라온다(`.claude/rules/data-fetching.md`).
  */
 const NEXT: Readonly<Record<PlanItem["status"], PlanItem["status"]>> = { pending: "in_progress", in_progress: "completed", completed: "pending" };
@@ -89,7 +89,7 @@ export function PlanTab({ kind, id, plan, names }: { readonly kind: ChannelKind;
                                 </div>
                                 {plan.editable
                                     ? (
-                                        <Button size="icon-sm" variant="ghost" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label={`${item.title} 지우기`} onClick={() => void act(() => removePlanItemAction(kind, id, item.id))}>
+                                        <Button size="icon-sm" variant="ghost" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label={`${item.title} 삭제`} onClick={() => void act(() => removePlanItemAction(kind, id, item.id))}>
                                             <Trash aria-hidden />
                                         </Button>
                                     )

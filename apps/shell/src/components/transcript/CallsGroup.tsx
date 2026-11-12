@@ -12,10 +12,10 @@ import { callsSummary, describeCall, formatInput, type Call } from "@os-playgrou
 import { lineCounts } from "@/lib/background";
 
 /**
- * 잇달아 부른 도구 호출의 묶음. 접힌 줄이 종류별로 센 요약과 더하고 뺀 줄 수를 적는다(실물 앱의 화면 사진, 2026-11-05:
+ * 잇달아 호출한 도구 호출의 묶음. 접힌 줄이 종류별로 센 요약과 더하고 뺀 줄 수를 적는다(실물 앱의 화면 사진, 2026-11-05:
  * 「생성됨 파일 8개, 실행됨 명령 11개, 3개 실패 +1230 −0 ▸」). 요약은 `callsSummary`(`packages/session`)가 짓는다.
  *
- * ⚠ **묶음의 머리를 여기서 그리고, 펴면 서는 줄은 블록의 `ToolCallRow` 를 쓴다.** 블록 `ToolCalls` 의 머리 글(`labels.count`)은
+ * ⚠ **패키지의 머리를 여기서 그리고, 펴면 서는 줄은 블록의 `ToolCallRow` 를 쓴다.** 블록 `ToolCalls` 의 머리 글(`labels.count`)은
  *    글자만 받아서 초록 · 빨강 줄 수를 그 안에 넣을 수 없다. 블록은 고치지 않으므로 머리만 같은 모양으로 새로 그렸다.
  *    머리의 여백과 글씨와 셰브런은 블록의 머리와 같게 둔다. 블록이 바뀌면 이 머리도 함께 맞춘다.
  * ⚠ 호출이 하나면 묶지 않고 블록이 줄 하나로 그린다(블록의 `needsGroup`). 멈춰 선 호출이 섞이면 처음부터 펴 둔다(`hasPending`).

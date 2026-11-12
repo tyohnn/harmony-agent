@@ -190,8 +190,8 @@ export function ItemList({
                             )}
                     </Item>
                     {/* ⚠ 여백을 0으로 덮지 않는다. 3층이 구분선에 `margin-block: var(--item-gap)` 을 주어 두었고,
-                        그것을 지우면 칠해진 줄의 둥근 모서리와 곧게 그어진 선이 맞닿아 겹쳐 보인다(2026-09-22 실측).
-                        묶음의 간격(gap-0)은 그대로 두므로 줄 사이를 벌리는 것은 이 여백 하나다. */}
+                        그것을 삭제하면 칠해진 줄의 둥근 모서리와 곧게 그어진 선이 맞닿아 겹쳐 보인다(2026-09-22 실측).
+                        패키지의 간격(gap-0)은 그대로 두므로 줄 사이를 벌리는 것은 이 여백 하나다. */}
                     {appearance === "divided" && index < items.length - 1 ? <ItemSeparator /> : null}
                 </Fragment>
             ))}
