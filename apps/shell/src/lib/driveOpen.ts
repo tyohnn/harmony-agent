@@ -15,7 +15,6 @@ export interface OpenedFile
     readonly version?: number;
 }
 
-
 const FILE = "file";
 const FROM = "from";
 const VERSION = "version";

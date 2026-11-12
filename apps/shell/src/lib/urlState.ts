@@ -17,7 +17,7 @@ export const paramsOf = (search: Readonly<Record<string, string | ReadonlyArray<
     },
 });
 
-
+/** 주소의 값 하나를 고를 수 있는 것 가운데서 읽는다. 없거나 모르는 값이면 `fallback` 이다 */
 export const choiceFrom = <T extends string>(params: Params, name: string, choices: ReadonlyArray<T>, fallback: T): T =>
 {
     const value = params.get(name);
