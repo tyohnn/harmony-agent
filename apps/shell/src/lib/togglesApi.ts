@@ -33,20 +33,7 @@ export const readChannelToggles = async (kind: "team" | "project", id: string): 
     }
 };
 
-/** 채널에서 하나를 켜거나 끈다. 받았으면 `true` 다 */
-export const saveChannelToggle = async (kind: "team" | "project", id: string, item: { readonly kind: ToggleKind; readonly id: string }, on: boolean): Promise<boolean> =>
-{
-    try
-    {
-        const response = await fetch(paths.channelTogglesApi(kind, id), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...item, on }) });
-
-        return response.ok;
-    }
-    catch
-    {
-        return false;
-    }
-};
+/* 채널에서 하나를 켜거나 끄는 것은 Server Action 이다(`(app)/_lib/toggleActions.ts`, 2026-11-12) */
 
 /** 그 배포와의 DM 에서 하나를 켜거나 끈다. 받았으면 `true` 다 */
 export const saveToggle = async (instanceId: string, item: { readonly kind: ToggleKind; readonly id: string }, on: boolean): Promise<boolean> =>

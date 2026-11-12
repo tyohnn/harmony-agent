@@ -1,38 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Schema } from "effect";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Card } from "@os-playground/ui/components/card";
 import { Check, LayoutGrid, Plus } from "@os-playground/ui/icons";
 
 import { LogoTile } from "@/components/apps/LogoTile";
-import { paths } from "@/lib/paths";
-import { read } from "@/lib/request";
-import { logoSrc, StoreAppView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
-
-import { StoreCardsPending } from "./StoreCardsPending";
+import { paths } from "@/lib/paths";
+import { logoSrc, type StoreAppView } from "@/lib/store";
 
 /**
  * 스토어의 앱 탭(7c-4). 심사를 지나 게시된 앱 묶음이다. 카드는 두 열이고, 오른쪽 위의 상태가 설치했으면 ✓(「설치됨」), 아니면 회색 `+`, 새 판이 있으면 「업데이트」다.
+ *
+ * ⚠ 목록은 서버가 읽어 넘긴다(`apps/_lib/loadApps.ts`, 2026-11-12). 읽지 못했으면 `undefined` 이고 한 줄로 알린다.
  */
-export function StoreApps({ query = "" }: { readonly query?: string })
+export function StoreApps({ rows, query = "" }: { readonly rows: ReadonlyArray<StoreAppView> | undefined; readonly query?: string })
 {
-    const [rows, setRows] = useState<ReadonlyArray<StoreAppView> | undefined | null>(null);
-
-    useEffect(() =>
-    {
-        void read(Schema.Array(StoreAppView), paths.storeAppsApi()).then(setRows);
-    }, []);
-
-    if (rows === null)
-    {
-        return <StoreCardsPending label="앱" />;
-    }
-
     if (rows === undefined)
     {
         return <ErrorText>앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;

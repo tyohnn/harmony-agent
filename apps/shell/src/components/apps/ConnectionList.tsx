@@ -1,19 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Schema } from "effect";
+import { useCallback, useEffect, useState } from "react";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Card } from "@os-playground/ui/components/card";
 import { Link as LinkIcon } from "@os-playground/ui/icons";
 
 import { paths } from "@/lib/paths";
-import { read } from "@/lib/request";
+import { read, type Sent } from "@/lib/request";
 import { PendingCardList } from "@/components/screen/Pending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { Accounts, AgentAccounts } from "./AgentAccounts";
+import { AgentAccounts } from "./AgentAccounts";
 import { AppConnection } from "./AppConnection";
+import { ConnectionListing } from "./connectionRows";
 
 /**
  * 앱의 연결을 모아 보는 목록. 앱 › 내 연결(`me`)과 팀 설정의 연결(`team:<번호>`)이 끼운다. 지켜지는 앱마다 이름과 그 자리의 연결 상태 · 단추가 선다.
@@ -24,23 +24,10 @@ import { AppConnection } from "./AppConnection";
  * ⚠ 「내 연결」에서 조직 소유자가 보면, 에이전트를 받는 앱의 줄 아래에 배포마다의 에이전트 계정이 선다(`AgentAccounts`, 2026-11-06).
  * ⚠ 사용자 지정 › 커넥터의 「내 항목」은 커넥터 표 아래에 이 목록을 둔다. 표에 이미 선 앱(`inTable`)은 연결 단추를 빼고 에이전트 계정이 있을 때만 선다.
  *    표에 없는 앱(매니페스트로 설치한 지켜지는 앱)은 여기서만 연결한다. 남는 줄이 없으면 아무것도 세우지 않는다.
+ * ⚠ **받은 값이 있으면 쓰고(`initial`, 「내 항목」은 서버가 표와 함께 읽는다) 없으면 열 때 읽는다**(팀 설정 · 채널의 「연결」 창). 연결을 끊거나 키를 저장하면
+ *    서버가 그린 목록은 액션이 다시 그리고, 열 때 읽은 목록은 이 조각이 다시 읽는다.
  */
-const Row = Schema.Struct({
-    appId: Schema.String,
-    name: Schema.String,
-    state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
-    protected: Schema.Boolean,
-    reason: Schema.optionalKey(Schema.String),
-    manageable: Schema.Boolean,
-    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
-    agents: Schema.optionalKey(Accounts),
-    missingScope: Schema.optionalKey(Schema.String),
-    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
-});
-
-const Listed = Schema.Struct({ holder: Schema.String, rows: Schema.Array(Row) });
-
-export function ConnectionList({ target, note, orgNote, inTable }: {
+export function ConnectionList({ target, note, orgNote, inTable, initial }: {
     /** `me` 이거나 채널의 열쇠(`team:<번호>` · `project:<번호>`) */
     readonly target: string;
     /** 목록 위에 세울 한 줄 */
@@ -49,14 +36,27 @@ export function ConnectionList({ target, note, orgNote, inTable }: {
     readonly orgNote?: string;
     /** 다른 곳(커넥터 표)에서 이미 연결 단추가 선 앱 번호 */
     readonly inTable?: ReadonlyArray<string>;
+    /** 서버가 이미 읽은 목록. 없으면 열 때 읽는다 */
+    readonly initial?: Sent<ConnectionListing>;
 })
 {
-    const [listed, setListed] = useState<typeof Listed.Type | null | undefined>(null);
+    const [fetched, setFetched] = useState<ConnectionListing | null | undefined>(null);
+    const given = initial !== undefined;
+
+    const load = useCallback((): void =>
+    {
+        void read(ConnectionListing, paths.connectionsApi(target)).then(setFetched);
+    }, [target]);
 
     useEffect(() =>
     {
-        void read(Listed, paths.connectionsApi(target)).then(setListed);
-    }, [target]);
+        if (!given)
+        {
+            load();
+        }
+    }, [given, load]);
+
+    const listed = initial === undefined ? fetched : initial.ok ? initial.value : undefined;
 
     if (listed === null)
     {
@@ -91,11 +91,11 @@ export function ConnectionList({ target, note, orgNote, inTable }: {
                                     ? null
                                     : (
                                         <span className="ml-auto flex shrink-0 items-center gap-1">
-                                            <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} />
+                                            <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} {...(given ? {} : { onChanged: load })} />
                                         </span>
                                     )}
                             </div>
-                            {row.agents === undefined ? null : <AgentAccounts appId={row.appId} appName={row.name} initial={row.agents} />}
+                            {row.agents === undefined ? null : <AgentAccounts appId={row.appId} appName={row.name} accounts={row.agents} />}
                         </Card>
                     </li>
                 ))}

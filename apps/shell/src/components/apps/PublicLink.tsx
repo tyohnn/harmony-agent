@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 
+import { publishShareAction, unpublishShareAction } from "@/app/(app)/_lib/shareActions";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { fetchSharePolicy } from "@/lib/orgApi";
 import { paths } from "@/lib/paths";
-import { publishShare, unpublishShare, type WidgetShareView } from "@/lib/sharesApi";
+import type { WidgetShareView } from "@/lib/sharesApi";
 
 import { WIDGET_LABELS } from "./labels";
 
@@ -23,6 +24,7 @@ import { WIDGET_LABELS } from "./labels";
  * | 조직이 막았다(7단계) | 「이 조직에서는 공개 링크를 쓸 수 없어요.」와 다음 걸음(구성원은 소유자에게 청하기, 소유자는 조직 설정). 만들기 단추는 서지 않는다 |
  *
  * ⚠ 장부에는 열쇠의 해시만 있어 링크는 만든 답에만 실린다. 대화 상자를 닫으면 링크는 다시 보이지 않는다.
+ * ⚠ 켜기 · 끄기는 Server Action 이다(2026-11-12). 만든 직후에만 보이는 링크는 액션의 답으로 받아 이 칸의 상태에만 둔다. 공유 정책은 대화 상자를 연 뒤 읽는다.
  */
 const LABELS = WIDGET_LABELS.publicLink;
 
@@ -30,7 +32,7 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
 {
     const [token, setToken] = useState<string | null>(null);
     const [widen, setWiden] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [blocked, setBlocked] = useState(false);
@@ -45,63 +47,62 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
         });
     }, []);
 
-    const publish = async (confirm: boolean): Promise<void> =>
+    const publish = (confirm: boolean): void =>
     {
-        setBusy(true);
-
-        const got = await publishShare(share.id, confirm);
-
-        setBusy(false);
-        setCopied(false);
-
-        if (got.ok)
+        startTransition(async () =>
         {
-            setError(null);
-            setWiden(false);
-            setToken(got.value.token);
-            onChange(got.value.share);
+            const got = await publishShareAction(share.id, confirm);
 
-            return;
-        }
+            setCopied(false);
 
-        if (got.publicLinksOff === true)
-        {
-            setError(null);
-            setWiden(false);
-            setBlocked(true);
+            if (got.ok)
+            {
+                setError(null);
+                setWiden(false);
+                setToken(got.value.token);
+                onChange(got.value.share);
 
-            return;
-        }
+                return;
+            }
 
-        if (got.needsConfirm === true)
-        {
-            setError(null);
-            setWiden(true);
+            if (got.publicLinksOff === true)
+            {
+                setError(null);
+                setWiden(false);
+                setBlocked(true);
 
-            return;
-        }
+                return;
+            }
 
-        setError(got.error);
+            if (got.needsConfirm === true)
+            {
+                setError(null);
+                setWiden(true);
+
+                return;
+            }
+
+            setError(got.error);
+        });
     };
 
-    const unpublish = async (): Promise<void> =>
+    const unpublish = (): void =>
     {
-        setBusy(true);
-
-        const got = await unpublishShare(share.id);
-
-        setBusy(false);
-
-        if (got.ok)
+        startTransition(async () =>
         {
-            setError(null);
-            setToken(null);
-            onChange(got.value);
+            const got = await unpublishShareAction(share.id);
 
-            return;
-        }
+            if (got.ok)
+            {
+                setError(null);
+                setToken(null);
+                onChange(got.value);
 
-        setError(got.error);
+                return;
+            }
+
+            setError(got.error);
+        });
     };
 
     const on = share.publicSince !== undefined;
@@ -137,11 +138,11 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
                 {on
                     ? (
                         <>
-                            {token === null ? <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void publish(true)}>{LABELS.renew}</Button> : null}
-                            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void unpublish()}>{LABELS.off}</Button>
+                            {token === null ? <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => publish(true)}>{LABELS.renew}</Button> : null}
+                            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={unpublish}>{LABELS.off}</Button>
                         </>
                     )
-                    : off ? null : <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void publish(widen)}>{widen ? LABELS.confirm : LABELS.create}</Button>}
+                    : off ? null : <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => publish(widen)}>{widen ? LABELS.confirm : LABELS.create}</Button>}
             </div>
         </section>
     );

@@ -1,19 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useTransition, type ReactNode } from "react";
 import Link from "next/link";
 
 import { Button } from "@os-playground/ui/components/button";
 import { TriangleAlert } from "@os-playground/ui/icons";
 
-import { listAgents } from "@/lib/agentsApi";
-import { disconnectApp } from "@/lib/appsApi";
-import { paths } from "@/lib/paths";
-import { read } from "@/lib/request";
+import { disconnectAppAction } from "@/app/(app)/_lib/connectionActions";
 
 import { AppConnection } from "./AppConnection";
-import { connectionCopy, ConnectionInfoSchema, type ConnectionInfo } from "./connection";
-import { idleTitle, PANEL_LABELS, panelStateOf, type PanelState } from "./connectorRows";
+import { connectionCopy, type ConnectionInfo } from "./connection";
+import { idleTitle, PANEL_LABELS, panelStateOf, type PanelState, type PanelUser } from "./connectorRows";
 import { LogoTile } from "./LogoTile";
 
 /**
@@ -23,14 +20,8 @@ import { LogoTile } from "./LogoTile";
  *    「연결 끊기」를 끼워 준다. 연결 흐름을 여기서 다시 짜지 않는다.
  * ⚠ 「이 커넥터를 쓰는 에이전트」는 에이전트 정의의 MCP 서버 주소가 커넥터의 주소와 같은 것이다. 앱이 커넥터를 쓰는 관계는 아직 장부에 없어 앱은 싣지 않는다.
  * ⚠ 이 연결 하나만 보인다. 커넥터에 연결이 여럿이면 판을 세우지 않고 연결마다의 줄에 맡긴다(`ConnectorDetail`).
+ * ⚠ **상태와 쓰는 에이전트는 서버가 읽어 넘긴다**(`apps/_lib/loadConnectors.ts`). 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 판이 바뀐다.
  */
-export interface PanelUser
-{
-    readonly id: string;
-    readonly name: string;
-    readonly href?: string;
-}
-
 export function ConnectorStatusPanel({ name, logo, state, reason, users, actions }: {
     readonly name: string;
     readonly logo?: string | undefined;
@@ -72,51 +63,31 @@ export function ConnectorStatusPanel({ name, logo, state, reason, users, actions
 }
 
 /**
- * 연결 하나를 읽어 안 붙었거나 끊겼으면 판을 세운다. 판을 세웠는지는 `onTaken` 으로 알려, 같은 연결의 단추를 아래에서 또 세우지 않게 한다.
+ * 연결 하나가 안 붙었거나 끊겼으면 판을 세운다. 판을 세우는지는 `panelStateOf` 가 정하고, 상세가 같은 함수로 물어 같은 연결의 단추를 아래에서 또 세우지 않는다.
  */
-export function ConnectorStatus({ appId, name, logo, url, onTaken }: {
+export function ConnectorStatus({ appId, name, logo, info, users }: {
     readonly appId: string;
     readonly name: string;
     readonly logo?: string | undefined;
-    /** 커넥터의 주소. 같은 주소의 MCP 서버를 쓰는 에이전트를 찾는다 */
-    readonly url: string;
-    readonly onTaken: (taken: boolean) => void;
+    /** 서버가 읽은 연결 상태. 읽지 못했으면 `undefined` 이고 판을 세우지 않는다 */
+    readonly info: ConnectionInfo | undefined;
+    /** 이 커넥터를 쓰는 에이전트 */
+    readonly users: ReadonlyArray<PanelUser>;
 })
 {
-    const [info, setInfo] = useState<ConnectionInfo | undefined | null>(null);
-    const [users, setUsers] = useState<ReadonlyArray<PanelUser>>([]);
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
+    const state = panelStateOf(info);
 
-    const load = useCallback((): void =>
-    {
-        void read(ConnectionInfoSchema, paths.appConnectionApi(appId)).then(setInfo);
-    }, [appId]);
-
-    useEffect(load, [load]);
-
-    useEffect(() =>
-    {
-        void listAgents().then((agents) => setUsers(agents
-            .filter((agent) => agent.config.mcp_servers.some((server) => server.url === url))
-            .map((agent) => ({ id: agent.id, name: agent.config.name, href: paths.agent(agent.id) }))));
-    }, [url]);
-
-    const state = info === null ? undefined : panelStateOf(info);
-
-    useEffect(() => onTaken(state !== undefined), [state, onTaken]);
-
-    if (info === null || info === undefined || state === undefined)
+    if (info === undefined || state === undefined)
     {
         return null;
     }
 
     const disconnect = (): void =>
     {
-        setBusy(true);
-        void disconnectApp(appId).then(() =>
+        startTransition(async () =>
         {
-            setBusy(false);
-            load();
+            await disconnectAppAction(appId, undefined);
         });
     };
 
@@ -132,7 +103,7 @@ export function ConnectorStatus({ appId, name, logo, url, onTaken }: {
                     {state === "needs-reconnect" && info.manageable !== false
                         ? <Button variant="outline" disabled={busy} aria-label={`${name} ${PANEL_LABELS.disconnect}`} onClick={disconnect}>{PANEL_LABELS.disconnect}</Button>
                         : null}
-                    <AppConnection key={info.state} bare appId={appId} appName={name} initial={info} onChanged={load} />
+                    <AppConnection bare appId={appId} appName={name} initial={info} />
                 </>
             )}
         />

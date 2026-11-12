@@ -60,19 +60,10 @@ const Default = Schema.Struct({
 
 export type LinkDefault = typeof Default.Type;
 
-const Defaults = Schema.Struct({ rows: Schema.Array(Default) });
+/** 「항상 이 앱으로 열기」로 고른 앱의 목록(`GET /api/drive/defaults`). 서버의 첫 읽기(`app/(app)/apps/_lib/loadLinkDefaults.ts`)가 읽는다 */
+export const LinkDefaultsPage = Schema.Struct({ rows: Schema.Array(Default) });
 
-/** 「항상 이 앱으로 열기」로 고른 앱을 모아 본다. 읽지 못하면 `undefined` 다 */
-export const fetchLinkDefaults = async (): Promise<ReadonlyArray<LinkDefault> | undefined> =>
-{
-    const sent = await send(Defaults, paths.linkDefaultsApi());
-
-    return sent.ok ? sent.value.rows : undefined;
-};
-
-/** 고른 앱 하나를 잊는다. 다음에 열 때 다시 고르게 한다 */
-export const clearLinkDefault = (key: string): Promise<Sent<{ readonly removed: boolean }>> =>
-    send(Schema.Struct({ removed: Schema.Boolean }), paths.linkDefaultsApi(key), { method: "DELETE" });
+/* 고른 앱을 모아 보는 읽기는 서버가(`loadLinkDefaults`), 잊게 하는 바꾸기는 Server Action 이 한다(`(app)/_lib/appActions.ts`, 2026-11-12) */
 
 export type SavedLink = { readonly kind: "saved"; readonly path: string } | { readonly kind: "conflict"; readonly path: string } | { readonly kind: "failed"; readonly error: string };
 
