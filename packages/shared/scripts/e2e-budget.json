@@ -100,6 +100,10 @@
     "apps/shell/e2e/recorded.spec.ts": {
         "tests": 7
     },
+    "apps/shell/e2e/shell-live.spec.ts": {
+        "tests": 2,
+        "why": "열어 둔 화면이 SSE 신호를 받아 새로고침 없이 사이드바 · 배지 · 받은편지함을 맞추는지는 브라우저의 EventSource 와 router.refresh() 가 이어져야 보인다. 지문의 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 `changes.test.ts` 가 잰다"
+    },
     "apps/shell/e2e/session.spec.ts": {
         "tests": 5
     },
