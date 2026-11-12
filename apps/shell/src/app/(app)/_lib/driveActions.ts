@@ -3,11 +3,15 @@
 import { Option, Schema } from "effect";
 import { refresh } from "next/cache";
 
-import { SpaceScope, type ContestChoice } from "@os-playground/agents";
+import { ShareAccess, SpaceScope, type ContestChoice } from "@os-playground/agents";
 
 import { POST as contestPost } from "@/app/api/drive/contest/route";
 import { PUT as filePut } from "@/app/api/drive/file/route";
+import { POST as openPost } from "@/app/api/drive/open/route";
+import { DELETE as sharesDelete, PUT as sharesPut } from "@/app/api/drive/shares/route";
+import { spaceParam } from "@/lib/drive";
 import { Written } from "@/lib/driveApi";
+import { LinkOpening, type LinkChoice } from "@/lib/linkApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 
@@ -58,4 +62,67 @@ export async function resolveContestAction(space: SpaceScope, change: { readonly
     refresh();
 
     return sent;
+}
+
+const Shared = Schema.Struct({ space: Schema.String, access: ShareAccess });
+
+const Removed = Schema.Struct({ kind: Schema.Literal("removed") });
+
+/**
+ * 파일 하나를 그 공간에 공유하거나 권한을 바꾼다(2026-11-12). 이미 공유한 공간이면 줄이 더해지지 않고 권한만 바뀐다.
+ *
+ * ⚠ 공간 둘(주인 공간 · 받는 공간)은 브라우저가 보낸 값이라 먼저 모양을 거른다. 쓸 수 있는지 · 볼 수 없는 공간(404)은 창구가 판정한다.
+ * ⚠ 끝나면(실패해도) 서버가 공유 화면을 다시 그린다. 그사이 다른 사람이 공유를 바꿨을 수 있다.
+ */
+export async function shareFileAction(space: SpaceScope, path: string, target: SpaceScope, access: ShareAccess): Promise<Sent<typeof Shared.Type>>
+{
+    const owner = Option.getOrUndefined(Schema.decodeUnknownOption(SpaceScope)(space));
+    const to = Option.getOrUndefined(Schema.decodeUnknownOption(SpaceScope)(target));
+    const level = Option.getOrUndefined(Schema.decodeUnknownOption(ShareAccess)(access));
+
+    if (owner === undefined || to === undefined || level === undefined)
+    {
+        return MISSING;
+    }
+
+    const sent = await readRoute(Shared, sharesPut, paths.driveSharesApi(owner, path), { method: "PUT", params: {}, body: { target: spaceParam(to), access: level } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 공유 하나를 그 번호로 거둔다. 볼 수 없는 대상 공간의 공유도 같다 */
+export async function unshareFileAction(space: SpaceScope, path: string, share: string): Promise<Sent<typeof Removed.Type>>
+{
+    const owner = Option.getOrUndefined(Schema.decodeUnknownOption(SpaceScope)(space));
+
+    if (owner === undefined)
+    {
+        return MISSING;
+    }
+
+    const sent = await readRoute(Removed, sharesDelete, paths.driveSharesApi(owner, path, share), { method: "DELETE", params: {} });
+
+    refresh();
+
+    return sent;
+}
+
+/**
+ * 링크 파일을 고른 앱으로 연다(2026-11-12). `remember` 면 사람 × 호스트로 「항상 이 앱으로 열기」를 장부에 적는다.
+ *
+ * ⚠ 열린 화면은 액션의 답으로 받아 화면 상태에 둔다. 서버가 다시 그리지 않는다(앱을 부른 결과는 서버가 그린 값이 아니라 여는 순간의 것이다).
+ * ⚠ 「다른 앱으로 열기」(`ask`)는 기억을 지우고 다시 고르게 하는 누른 뒤 읽기라 이 액션이 아니다(`LinkView`).
+ */
+export async function openLinkAction(space: SpaceScope, path: string, choice: Pick<LinkChoice, "appId" | "remember">): Promise<Sent<LinkOpening>>
+{
+    const scope = Option.getOrUndefined(Schema.decodeUnknownOption(SpaceScope)(space));
+
+    if (scope === undefined)
+    {
+        return MISSING;
+    }
+
+    return readRoute(LinkOpening, openPost, paths.driveOpenApi(scope, path), { method: "POST", params: {}, body: choice });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import NextLink from "next/link";
 
 import type { SpaceScope } from "@os-playground/agents";
@@ -8,8 +8,10 @@ import { Button, buttonVariants } from "@os-playground/ui/components/button";
 import { Checkbox } from "@os-playground/ui/components/checkbox";
 import { ExternalLink } from "@os-playground/ui/icons";
 
+import { openLinkAction } from "@/app/(app)/_lib/driveActions";
 import { openLink, type LinkChoice, type LinkOpening } from "@/lib/linkApi";
 import { paths } from "@/lib/paths";
+import type { Sent } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { AppWidget } from "../apps/AppWidget";
@@ -24,6 +26,10 @@ import { WidgetStage } from "../apps/WidgetStage";
  * ⚠ 화면의 무대는 세션 없는 무대다(`WidgetStage` 에 세션을 주지 않는다). 화면이 부르는 도구 · 목록 · 틀은 여는 사람의 연결로 간다.
  * ⚠ `file` 이면 링크가 아닌 드라이브 파일을 형식으로 연다(2026-11-06). 주소 줄과 「새 탭으로 열기」는 없고(주소가 아니라 파일의 경로다), 열 수 있는 앱이 없으면 패널 대신 그렇다고 알린다.
  * ⚠ 「항상 이 앱으로 열기」는 처음부터 켜져 있다. 끄고 고르면 이번에만 그 앱으로 연다. 「다른 앱으로 열기」는 기억을 지우고 다시 고르게 한다.
+ * ⚠ **링크 파일(`.link`)의 처음 연 결과는 서버가 연 파일과 함께 읽어 넘긴다(`initial`, `(app)/_lib/loadFile.ts`, 2026-11-12).** 마운트에 읽지 않는다.
+ *    앱을 고르는 것(「항상 이 앱으로 열기」 포함)은 Server Action 이고, 「다른 앱으로 열기」는 기억을 지우고 다시 읽는 누른 뒤 읽기라 브라우저가 창구를 부른다.
+ *    서버가 다시 그려도(`initial` 이 새로 와도) 이미 선 화면은 그대로 둔다. 앱의 화면은 여는 순간의 것이다.
+ * ⚠ 파일 방식(`file`, 「앱으로 열기」를 누른 뒤)은 서버가 읽지 않은 자리라 `initial` 이 없고, 서면 한 번 읽는다.
  */
 type State = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: string } | LinkOpening;
 
@@ -57,24 +63,48 @@ const sameOrigin = (url: string): boolean =>
     }
 };
 
-export function LinkView({ space, path, file = false }: { readonly space: SpaceScope; readonly path: string; readonly file?: boolean })
+const stateOf = (initial: Sent<LinkOpening> | undefined): State =>
 {
-    const [state, setState] = useState<State>({ kind: "loading" });
-    const [always, setAlways] = useState(true);
+    if (initial === undefined)
+    {
+        return { kind: "loading" };
+    }
 
+    return initial.ok ? initial.value : { kind: "error", error: initial.error };
+};
+
+export function LinkView({ space, path, file = false, initial }: { readonly space: SpaceScope; readonly path: string; readonly file?: boolean; readonly initial?: Sent<LinkOpening> })
+{
+    const [state, setState] = useState<State>(() => stateOf(initial));
+    const [always, setAlways] = useState(true);
+    const [, startTransition] = useTransition();
+
+    const settle = useCallback((sent: Sent<LinkOpening>): void => setState(sent.ok ? sent.value : { kind: "error", error: sent.error }), []);
+
+    /** 「다른 앱으로 열기」(`ask`)와 파일 방식의 처음 읽기. 누른 뒤 읽는다 */
     const open = useCallback(async (choice: LinkChoice = {}): Promise<void> =>
     {
         setState({ kind: "loading" });
+        settle(await openLink(space, path, choice));
+    }, [space, path, settle]);
 
-        const sent = await openLink(space, path, choice);
-
-        setState(sent.ok ? sent.value : { kind: "error", error: sent.error });
-    }, [space, path]);
+    /** 고른 앱으로 연다. 「항상 이 앱으로 열기」면 장부에 적는다 */
+    const pick = (appId: string, remember: boolean): void =>
+    {
+        setState({ kind: "loading" });
+        startTransition(async () =>
+        {
+            settle(await openLinkAction(space, path, { appId, remember }));
+        });
+    };
 
     useEffect(() =>
     {
-        void open();
-    }, [open]);
+        if (initial === undefined)
+        {
+            void open();
+        }
+    }, [initial, open]);
 
     const url = !file && "link" in state ? state.link.url : undefined;
     const note = "text-[length:var(--ui-text-sm)] text-muted-foreground";
@@ -107,7 +137,7 @@ export function LinkView({ space, path, file = false }: { readonly space: SpaceS
                         <ul className="flex flex-wrap gap-2">
                             {state.openers.map((opener) => (
                                 <li key={opener.appId}>
-                                    <Button variant="outline" onClick={() => void open({ appId: opener.appId, remember: always })}>{opener.name}</Button>
+                                    <Button variant="outline" onClick={() => pick(opener.appId, always)}>{opener.name}</Button>
                                 </li>
                             ))}
                         </ul>
