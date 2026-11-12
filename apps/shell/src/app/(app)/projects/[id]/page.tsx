@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { openedFrom, paramsOf } from "@/lib/driveOpen";
+import { openedFrom } from "@/lib/driveOpen";
+import { paramsOf } from "@/lib/urlState";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 import { ChannelScreenPending } from "@/components/channel/ChannelScreen";

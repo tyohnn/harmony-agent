@@ -1,3 +1,5 @@
+import type { Params } from "./urlState";
+
 /**
  * 파일 칸에서 연 파일은 주소에 둔다(`?file=<경로>`, 공유받은 파일이면 `&from=<주인 공간>`, 지난 판이면 `&version=<번호>`).
  * 서버가 그 주소로 파일과 내력을 읽어 넘기고(`.claude/rules/data-fetching.md`), 뒤로 가기 · 링크 공유가 연 파일을 그대로 되살린다.
@@ -13,7 +15,6 @@ export interface OpenedFile
     readonly version?: number;
 }
 
-type Params = { readonly get: (name: string) => string | null };
 
 const FILE = "file";
 const FROM = "from";
@@ -37,16 +38,6 @@ export const openedFrom = (params: Params): OpenedFile | undefined =>
         ...(Number.isInteger(version) && version >= 1 ? { version } : {}),
     };
 };
-
-/** 서버 컴포넌트의 `searchParams` 를 같은 모양으로 읽는다. 값이 여럿이면 처음 것이다 */
-export const paramsOf = (search: Readonly<Record<string, string | ReadonlyArray<string> | undefined>>): Params => ({
-    get: (name) =>
-    {
-        const value = search[name];
-
-        return value === undefined ? null : typeof value === "string" ? value : (value[0] ?? null);
-    },
-});
 
 /** 지금 주소의 쿼리에 연 파일을 적은 새 쿼리(`?` 포함, 비면 빈 글). `undefined` 면 연 파일을 걷는다 */
 export const withOpened = (current: string, opened: OpenedFile | undefined): string =>

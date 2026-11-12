@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { listedOpened, openedFrom, paramsOf, withOpened } from "./driveOpen";
+import { listedOpened, openedFrom, withOpened } from "./driveOpen";
+import { paramsOf } from "./urlState";
 
 /**
  * 파일 칸에서 연 파일은 주소에 둔다. 서버가 그 주소로 파일을 읽고, 뒤로 가기가 연 파일을 되살린다.
