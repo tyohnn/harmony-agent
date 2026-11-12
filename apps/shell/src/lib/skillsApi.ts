@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
-import { AppLogoView, AppSkillView } from "./store";
+import { AppLogoView, AppSkillView, type SkillListingRow } from "./store";
 
 /**
  * 독립 스킬의 모양과, 브라우저가 부르는 길로 남은 것. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
@@ -79,6 +79,13 @@ export const ReviewQueue = Schema.Array(Schema.Struct({
 
 export type ReviewQueue = typeof ReviewQueue.Type;
 
+/**
+ * 이 스킬로 올린 게시 줄 가운데 지금 살아 있는 것(심사 중 · 게시됨). 거절 · 거둔 줄은 배지를 세우지 않는다.
+ * 게시 목록 창구는 조직의 줄 전체를 주므로 서버가 이 스킬의 것만 걸러 화면에 넘긴다.
+ */
+export const activeListing = (rows: ReadonlyArray<SkillListingRow>, skillId: string): SkillListingRow | undefined =>
+    rows.find((each) => each.sourceSkillId === skillId && (each.status === "submitted" || each.status === "published"));
+
 /** 판으로 올릴 것. `SKILL.md` 글 하나이거나 폴더(폴더 안의 경로와 파일)다 */
 export type SkillSource =
     | { readonly kind: "text"; readonly content: string }
@@ -111,11 +118,3 @@ const sourceBody = (source: SkillSource, name?: string): RequestInit =>
 export const createSkill = (name: string, source: SkillSource): Promise<Sent<SkillRow>> => send(SkillRow, paths.skillsApi(), sourceBody(source, name));
 
 export const addSkillVersion = (id: string, source: SkillSource): Promise<Sent<unknown>> => send(Schema.Unknown, paths.skillApi(id), sourceBody(source));
-
-
-export const skillDetail = async (id: string): Promise<Sent<SkillDetail>> => send(SkillDetail, paths.skillApi(id));
-
-export const decideSkillVersion = (id: string, version: number, decision: "approved" | "rejected"): Promise<Sent<unknown>> =>
-    send(Schema.Unknown, paths.skillVersionApi(id, version), json("POST", { decision }));
-
-export const archiveSkill = (id: string): Promise<Sent<unknown>> => send(Schema.Unknown, paths.skillApi(id), { method: "DELETE" });

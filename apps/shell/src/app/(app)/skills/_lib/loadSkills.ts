@@ -1,14 +1,16 @@
 import { Schema } from "effect";
 
 import { GET as appsGet } from "@/app/api/apps/route";
+import { GET as listingsGet } from "@/app/api/skill-listings/route";
 import { GET as reviewGet } from "@/app/api/skill-listings/review/route";
+import { GET as skillGet } from "@/app/api/skills/[id]/route";
 import { GET as skillsGet } from "@/app/api/skills/route";
 import { GET as skillUsageGet } from "@/app/api/store/skill-usage/route";
 import { GET as standaloneListGet } from "@/app/api/store/skills/route";
 import { GET as storeAppsGet } from "@/app/api/store/apps/route";
 import { paths } from "@/lib/paths";
-import { InstalledSkills, ReviewQueue, SkillRow } from "@/lib/skillsApi";
-import { StandaloneSkillView, StoreAppView, StoreSkillUsage } from "@/lib/store";
+import { activeListing, InstalledSkills, ReviewQueue, SkillDetail, SkillRow } from "@/lib/skillsApi";
+import { SkillListingRow, StandaloneSkillView, StoreAppView, StoreSkillUsage } from "@/lib/store";
 
 import { readRoute } from "../../_lib/route";
 
@@ -66,3 +68,24 @@ const loadStore = async (): Promise<StoreSkills> =>
 };
 
 export const loadSkillsData = (view: "mine" | "store"): Promise<SkillsData> => (view === "mine" ? loadMine() : loadStore());
+
+/** 스킬 하나. 없거나 볼 수 없으면(404) `missing`, 그 밖의 실패는 `failed` 다 */
+export type SkillPage =
+    | { readonly kind: "found"; readonly detail: SkillDetail; readonly listing: SkillListingRow | undefined }
+    | { readonly kind: "missing" }
+    | { readonly kind: "failed" };
+
+export const loadSkill = async (id: string): Promise<SkillPage> =>
+{
+    const [detail, listings] = await Promise.all([
+        readRoute(SkillDetail, skillGet, paths.skillApi(id), { params: { id } }),
+        readRoute(Schema.Array(SkillListingRow), listingsGet, paths.skillListingsApi(), { params: {} }),
+    ]);
+
+    if (!detail.ok)
+    {
+        return detail.status === 404 ? { kind: "missing" } : { kind: "failed" };
+    }
+
+    return { kind: "found", detail: detail.value, listing: listings.ok ? activeListing(listings.value, id) : undefined };
+};

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -10,7 +11,8 @@ import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/component
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { addSkillVersion, decideSkillVersion, type SkillDetail, type SkillSource, type SkillVersionRow } from "@/lib/skillsApi";
+import { addSkillVersionAction, decideSkillVersionAction } from "@/app/(app)/_lib/skillActions";
+import { addSkillVersion, type SkillDetail, type SkillSource, type SkillVersionRow } from "@/lib/skillsApi";
 
 import { SkillFolderPicker } from "./SkillFolderPicker";
 import { SkillFolderView } from "./SkillFolderView";
@@ -22,6 +24,8 @@ import { SkillReviewBadge, SkillReviewNote } from "./SkillReviewNote";
  * ⚠ 판은 폴더다(2026-11-07). 판을 펴면 파일 나무와 미리보기가 서고, 앞 판과 견줘 바뀐 파일에 표시를 단다. 지금 판과 기다리는 제안은 처음부터 펴 둔다.
  * ⚠ 새 판은 폴더를 고르거나 `SKILL.md` 글만 고쳐 올린다. 글만 고치면 `SKILL.md` 하나뿐인 폴더가 된다(앞 판의 다른 파일은 따라오지 않는다).
  * ⚠ 사람이 올린 판은 곧바로 서고 에이전트가 올린 판은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 까닭이 뜬다.
+ * ⚠ 글 하나로 올리기와 승인 · 거절은 Server Action 이고 끝나면 서버가 상세를 다시 그린다(2026-11-12). 폴더로 올리는 갈래는 바이트 몸이 액션의 몸 한도를 넘을 수 있어
+ *    브라우저가 창구를 그대로 부르고 끝나면 `router.refresh()` 한다(큰 몸 예외 — 서명한 올리기 주소로 옮길 몫).
  * ⚠ 판마다 리뷰어의 점검 결과를 단다(2026-11-07). 에이전트의 제안은 점검을 지나면 리뷰어가 승인한 판이 되고, 걸리면 까닭과 함께 사람이 정하기를 기다린다.
  */
 const STATUS = {
@@ -30,22 +34,23 @@ const STATUS = {
     rejected: { label: "거절", tone: "danger" },
 } as const;
 
-export function SkillVersionsTab({ detail, onChanged }: { readonly detail: SkillDetail; readonly onChanged: () => void })
+export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
 {
     const id = detail.id;
+    const router = useRouter();
     const [draft, setDraft] = useState<string | null>(null);
     const [folder, setFolder] = useState<Extract<SkillSource, { kind: "folder" }> | null>(null);
     const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
     const [problem, setProblem] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
 
-    const run = (work: () => Promise<{ readonly ok: boolean; readonly error?: string }>, after?: () => void): void =>
+    /** `browser` 는 브라우저가 창구를 부른 길(폴더 올리기)이라 끝나면 직접 다시 그린다. 액션은 안에서 다시 그린다 */
+    const run = (work: () => Promise<{ readonly ok: boolean; readonly error?: string }>, after?: () => void, browser = false): void =>
     {
-        setBusy(true);
         setProblem(null);
-        void work().then((sent) =>
+        startTransition(async () =>
         {
-            setBusy(false);
+            const sent = await work();
 
             if (!sent.ok)
             {
@@ -56,7 +61,10 @@ export function SkillVersionsTab({ detail, onChanged }: { readonly detail: Skill
                 after?.();
             }
 
-            onChanged();
+            if (browser)
+            {
+                router.refresh();
+            }
         });
     };
 
@@ -88,11 +96,15 @@ export function SkillVersionsTab({ detail, onChanged }: { readonly detail: Skill
                         <div className="flex gap-2">
                             <Button
                                 disabled={busy || (folder === null && text === (current?.content ?? ""))}
-                                onClick={() => run(() => addSkillVersion(id, folder ?? { kind: "text", content: text }), () =>
-                                {
-                                    setDraft(null);
-                                    setFolder(null);
-                                })}
+                                onClick={() => run(
+                                    () => (folder === null ? addSkillVersionAction(id, text) : addSkillVersion(id, folder)),
+                                    () =>
+                                    {
+                                        setDraft(null);
+                                        setFolder(null);
+                                    },
+                                    folder !== null,
+                                )}
                             >
                                 버전 올리기
                             </Button>
@@ -133,8 +145,8 @@ export function SkillVersionsTab({ detail, onChanged }: { readonly detail: Skill
                                 {version.status === "proposed" && !detail.archived
                                     ? (
                                         <div className="flex gap-1">
-                                            <Button size="sm" disabled={busy} aria-label={`버전 ${version.version} 승인`} onClick={() => run(() => decideSkillVersion(id, version.version, "approved"))}>승인</Button>
-                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`버전 ${version.version} 거절`} onClick={() => run(() => decideSkillVersion(id, version.version, "rejected"))}>거절</Button>
+                                            <Button size="sm" disabled={busy} aria-label={`버전 ${version.version} 승인`} onClick={() => run(() => decideSkillVersionAction(id, version.version, "approved"))}>승인</Button>
+                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`버전 ${version.version} 거절`} onClick={() => run(() => decideSkillVersionAction(id, version.version, "rejected"))}>거절</Button>
                                         </div>
                                     )
                                     : null}

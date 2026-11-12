@@ -3,8 +3,11 @@
 import { Schema } from "effect";
 import { refresh } from "next/cache";
 
-import { DELETE as skillDelete } from "@/app/api/skills/[id]/route";
+import { DELETE as skillDelete, POST as versionPost } from "@/app/api/skills/[id]/route";
+import { DELETE as listingDelete } from "@/app/api/skill-listings/[id]/route";
 import { POST as reviewPost } from "@/app/api/skill-listings/review/[id]/route";
+import { POST as publishPost } from "@/app/api/skills/[id]/publish/route";
+import { POST as decidePost } from "@/app/api/skills/[id]/versions/[version]/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 
@@ -19,6 +22,8 @@ import { readRoute } from "./route";
  *    다른 화면으로 옮겨 가는 것(만들기 · 스토어의 추가, 상세에서의 보관)은 성공하면 다시 그리지 않고 화면이 `router.push` 한다.
  * ⚠ 글 하나(JSON)만 액션으로 보낸다. 폴더(multipart)는 바이트 몸이 액션의 몸 한도를 넘을 수 있어 브라우저가 창구를 그대로 부른다(`lib/skillsApi.ts`).
  */
+const Made = Schema.Struct({ id: Schema.String, status: Schema.String });
+
 /** 스킬을 보관한다. `leaving` 이면 성공한 뒤 화면이 목록으로 옮겨 가므로 다시 그리지 않는다 */
 export async function archiveSkillAction(id: string, leaving: boolean): Promise<Sent<unknown>>
 {
@@ -36,6 +41,46 @@ export async function archiveSkillAction(id: string, leaving: boolean): Promise<
 export async function decideListingAction(id: string, status: "published" | "rejected", reason: string | undefined): Promise<Sent<unknown>>
 {
     const sent = await readRoute(Schema.Unknown, reviewPost, paths.skillReviewDecisionApi(id), { method: "POST", params: { id }, body: { status, ...(reason === undefined ? {} : { reason }) } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 글 하나로 새 버전을 올린다 */
+export async function addSkillVersionAction(id: string, content: string): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, versionPost, paths.skillApi(id), { method: "POST", params: { id }, body: { content } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 제안된 버전을 승인하거나 거절한다 */
+export async function decideSkillVersionAction(id: string, version: number, decision: "approved" | "rejected"): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, decidePost, paths.skillVersionApi(id, version), { method: "POST", params: { id, version: String(version) }, body: { decision } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 지금 판을 스토어의 심사 줄로 올린다 */
+export async function publishSkillAction(id: string, categories: ReadonlyArray<string>): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Made, publishPost, paths.skillPublishApi(id), { method: "POST", params: { id }, body: { categories } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 스토어에 올린 줄을 거둔다 */
+export async function withdrawListingAction(id: string): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, listingDelete, paths.skillListingApi(id), { method: "DELETE", params: { id } });
 
     refresh();
 

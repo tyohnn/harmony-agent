@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Schema } from "effect";
+import { useState, useTransition } from "react";
 
 import { CATEGORY_LIMIT, STORE_CATEGORIES } from "@os-playground/apps";
 import { Button } from "@os-playground/ui/components/button";
@@ -9,29 +8,27 @@ import { Checkbox } from "@os-playground/ui/components/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { paths } from "@/lib/paths";
-import { json, send } from "@/lib/request";
+import { publishSkillAction } from "@/app/(app)/_lib/skillActions";
 
 /**
  * 독립 스킬을 스토어에 올리는 창(2026-11-10). 카테고리를 네 개까지 고르고 올리면 지금 판이 심사 줄로 선다. 올린 뒤에는 심사자가 게시하기 전까지 탐색에 서지 않는다.
+ *
+ * ⚠ 올리기는 Server Action 이다. 성공하면 서버가 상세를 다시 그려 「스토어 심사 중」 배지가 선다(2026-11-12).
  */
-const Made = Schema.Struct({ id: Schema.String, status: Schema.String });
-
-export function SkillPublishDialog({ skillId, open, onOpenChange, onSent }: { readonly skillId: string; readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onSent: () => void })
+export function SkillPublishDialog({ skillId, open, onOpenChange }: { readonly skillId: string; readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
 {
     const [chosen, setChosen] = useState<ReadonlyArray<string>>([]);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
     const toggle = (category: string, on: boolean): void => setChosen(on ? [...chosen, category] : chosen.filter((each) => each !== category));
 
     const submit = (): void =>
     {
-        setSaving(true);
         setError(null);
-        void send(Made, paths.skillPublishApi(skillId), json("POST", { categories: chosen })).then((sent) =>
+        startTransition(async () =>
         {
-            setSaving(false);
+            const sent = await publishSkillAction(skillId, chosen);
 
             if (!sent.ok)
             {
@@ -42,7 +39,6 @@ export function SkillPublishDialog({ skillId, open, onOpenChange, onSent }: { re
 
             setChosen([]);
             onOpenChange(false);
-            onSent();
         });
     };
 
