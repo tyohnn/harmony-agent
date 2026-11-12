@@ -201,14 +201,14 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(page.anchors()).toHaveLength(1);
     });
 
-    it("댓글 모드에서 글을 고르면 고른 글을 보내고, 입력칸 · 비밀번호 칸 안의 고르기는 보내지 않는다", () =>
+    it("댓글 모드에서 글을 고르면 선택한 글을 보내고, 입력칸 · 비밀번호 칸 안의 선택는 보내지 않는다", () =>
     {
         const page = setup();
 
         page.send("os/comment-mode", { on: true, self: false });
         page.select("우유", page.first);
         page.fire("mouseup", {});
-        // 글을 고른 뒤 따라오는 누름은 요소로 보내지 않는다
+        // 글을 선택한 뒤 따라오는 누름은 요소로 보내지 않는다
         page.fire("click", { target: page.first, clientX: 60, clientY: 30 });
         page.select("비밀", page.input);
         page.fire("mouseup", {});

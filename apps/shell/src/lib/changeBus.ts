@@ -3,17 +3,17 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { memoryChangeBus, type ChangeBus } from "@os-playground/kernel";
 
 /**
- * 「바뀌었음」 버스의 어댑터 고르기와 Supabase Broadcast 어댑터(2026-11-11). 서버가 여럿인 운영(Vercel)에서 한 인스턴스의 쓰기가 다른 인스턴스의
+ * 「바뀌었음」 버스의 어댑터 선택와 Supabase Broadcast 어댑터(2026-11-11). 서버가 여럿인 운영(Vercel)에서 한 인스턴스의 쓰기가 다른 인스턴스의
  * 채널 신호 창구(`…/changes`)에 닿게 한다.
  *
  * | 변수 | 뜻 |
  * |---|---|
- * | `CHANGE_BUS` | `supabase` · `memory`. 비우면 Vercel 에서 Supabase 주소와 서버 열쇠가 있을 때 `supabase`, 아니면 `memory` |
- * | `SUPABASE_URL` · `SUPABASE_SECRET_KEY`(또는 `SUPABASE_SERVICE_ROLE_KEY`) | Broadcast 에 붙을 주소와 서버 열쇠. 드라이브 바이트 저장소와 같은 값이다 |
+ * | `CHANGE_BUS` | `supabase` · `memory`. 비우면 Vercel 에서 Supabase 주소와 서버 키가 있을 때 `supabase`, 아니면 `memory` |
+ * | `SUPABASE_URL` · `SUPABASE_SECRET_KEY`(또는 `SUPABASE_SERVICE_ROLE_KEY`) | Broadcast 에 붙을 주소와 서버 키. 드라이브 바이트 저장소와 같은 값이다 |
  *
- * ⚠ **서버끼리만 쓰는 private 채널 하나(이름은 서버 열쇠에서 짓는다)에 조직 번호와 서명만 싣는다.** 브라우저는 이 채널을 구독하지 않고, 화면은 늘 서버의 신호 창구를 지난다.
+ * ⚠ **서버끼리만 쓰는 private 채널 하나(이름은 서버 키에서 짓는다)에 조직 번호와 서명만 싣는다.** 브라우저는 이 채널을 구독하지 않고, 화면은 늘 서버의 신호 창구를 지난다.
  * ⚠ 알림은 이 서버의 구독자에게 먼저 바로 가고(Broadcast 는 보낸 쪽에 되돌려 주지 않는다), 다른 서버에는 Broadcast 로 간다.
- * ⚠ **받은 알림은 서버끼리만 아는 서명을 확인한 뒤에만 나눠 준다**(보안 리뷰). 서명 열쇠와 채널 이름은 서버 열쇠에서 짓는다(`changeKeys`).
+ * ⚠ **받은 알림은 서버끼리만 아는 서명을 확인한 뒤에만 나눠 준다**(보안 리뷰). 서명 키와 채널 이름은 서버 키에서 짓는다(`changeKeys`).
  *    Realtime 의 private 채널 규칙이 언젠가 열려도, 브라우저가 채널 이름을 알 수 없고 가짜 알림은 버려진다. 60초보다 오래된 알림도 버린다.
  * ⚠ Broadcast 에 붙지 못해도 이 서버 안의 알림은 돈다. 신호 창구가 60초마다 한 번 다시 견주므로 다른 서버의 쓰기도 늦게나마 닿는다.
  */
@@ -31,7 +31,7 @@ export const chooseChangeBus = (env: Readonly<Record<string, string | undefined>
     return wanted === "supabase" && ready ? { kind: "supabase", url, key } : { kind: "memory" };
 };
 
-/** 서버 열쇠에서 지은 채널 이름과 서명 열쇠. 같은 서버 열쇠를 가진 인스턴스만 같은 값을 짓는다 */
+/** 서버 키에서 지은 채널 이름과 서명 키. 같은 서버 키를 가진 인스턴스만 같은 값을 짓는다 */
 export interface ChangeKeys
 {
     readonly topic: string;

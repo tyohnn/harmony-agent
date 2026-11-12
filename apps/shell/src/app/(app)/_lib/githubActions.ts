@@ -10,7 +10,7 @@ import type { Sent } from "@/lib/request";
 import { readRoute } from "./route";
 
 /**
- * 「깃허브」 화면의 바꾸기(Server Action, 2026-11-12). 「연결 지우기」가 `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
+ * 「깃허브」 화면의 바꾸기(Server Action, 2026-11-12). 「연결 삭제」가 `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 조직 소유자만 지우는 판정은 창구의 것이다.
  * ⚠ 실패해도 `refresh()` 한다. 그사이 다른 창에서 바뀌었을 수 있다.

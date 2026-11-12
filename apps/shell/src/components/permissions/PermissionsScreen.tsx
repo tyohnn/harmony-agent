@@ -27,7 +27,7 @@ function RuleItem({ row, onRevoke }: { readonly row: RuleRow; readonly onRevoke:
         <li className="flex items-center gap-3 px-4 py-3">
             <code className="min-w-0 flex-1 font-mono text-[length:var(--ui-text-sm)] break-all">{row.label}</code>
             <span className="shrink-0 text-[length:var(--ui-text-sm)] text-muted-foreground">{monthDay(row.createdAt)}</span>
-            <Button type="button" variant="ghost" aria-label={`${row.label} 허용 거두기`} onClick={() => onRevoke(row)}>허용 거두기</Button>
+            <Button type="button" variant="ghost" aria-label={`${row.label} 허용 철회`} onClick={() => onRevoke(row)}>허용 철회</Button>
         </li>
     );
 }

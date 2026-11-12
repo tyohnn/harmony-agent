@@ -47,7 +47,7 @@ const answer = (changed: PlanChangeResult): Response =>
 const bodyOf = async <A>(schema: Schema.Codec<A, unknown>, request: Request): Promise<A | undefined> =>
     Option.getOrUndefined(Schema.decodeUnknownOption(schema)(await request.json().catch(() => null)));
 
-const badBody = (): Response => Response.json({ error: "보낸 몸의 모양이 맞지 않아요." }, { status: 400 });
+const badBody = (): Response => Response.json({ error: "요청 본문의 형식이 맞지 않아요." }, { status: 400 });
 
 export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {

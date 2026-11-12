@@ -44,18 +44,18 @@ import type { SessionPage } from "../_lib/loadSession";
 import { EventLog } from "./EventLog";
 
 /**
- * 세션 하나. 실물 클로드 코드 앱의 세션 화면을 따른다: 머리 · 대화 · 입력칸, 그리고 오른쪽의 세션 레일이나 나뉘어 서는 곁칸들.
+ * 세션 하나. 실물 클로드 코드 앱의 세션 화면을 따른다: 머리 · 대화 · 입력칸, 그리고 오른쪽의 세션 레일이나 나뉘어 서는 사이드 패널들.
  *
- * ⚠ 오른쪽에는 연 곁칸이 없으면 세션 레일(「세션 정보」)이 서고, 곁칸을 하나라도 열면 곁칸들이 그 자리를 갖는다. 마지막 곁칸을
- *    닫으면 레일이 돌아온다. 머리의 「세션 정보」를 눌러 레일을 끄면 곁칸을 닫아도 오른쪽이 빈다.
- * ⚠ 레일과 곁칸은 `ChatSplit` 의 같은 칸에 번갈아 선다. 칸이 그대로 남아 있어 둘이 바뀌어도 대화와 입력칸이 다시 서지 않는다.
- * ⚠ 앱 화면의 무대(`WidgetStage`)는 `ChatSplit` 전체를 감싼다. 크게 본 앱 화면이 머리 · 대화 · 곁칸을 함께 덮고, 입력칸(`StageDock`)만
+ * ⚠ 오른쪽에는 연 사이드 패널이 없으면 세션 레일(「세션 정보」)이 서고, 사이드 패널을 하나라도 열면 사이드 패널들이 그 자리를 갖는다. 마지막 사이드 패널을
+ *    닫으면 레일이 돌아온다. 머리의 「세션 정보」를 눌러 레일을 끄면 사이드 패널을 닫아도 오른쪽이 빈다.
+ * ⚠ 레일과 사이드 패널은 `ChatSplit` 의 같은 칸에 번갈아 선다. 칸이 그대로 남아 있어 둘이 바뀌어도 대화와 입력칸이 다시 서지 않는다.
+ * ⚠ 앱 화면의 무대(`WidgetStage`)는 `ChatSplit` 전체를 감싼다. 크게 본 앱 화면이 머리 · 대화 · 사이드 패널을 함께 덮고, 입력칸(`StageDock`)만
  *    그 위로 떠오른다. 작은 창은 대화 칸(`StagePane`)의 오른쪽 아래에 선다.
  * ⚠ 사건을 받아 `fold` 로 접고 그 상태만 그린다. 세션의 규칙은 `packages/session` 에 있다.
- * ⚠ 도는 동안 보낸 말은 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 뺄 수 있다.
+ * ⚠ 도는 동안 보낸 말은 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 제거할 수 있다.
  * ⚠ 답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙는다. 보낼 때 그 발췌가 함께 간다.
- * ⚠ 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 페이지로 한 겹 들어간다. 어느 에이전트인지는
- *    세션 번호와 함께 들고 있어서 다른 세션을 열면 목록으로 돌아가고, 곁칸을 닫아도 목록으로 돌아간다.
+ * ⚠ 백그라운드 작업 사이드 패널에서 하위 에이전트 줄을 누르면 사이드 패널 안에서 그 에이전트의 페이지로 한 겹 들어간다. 어느 에이전트인지는
+ *    세션 번호와 함께 들고 있어서 다른 세션을 열면 목록으로 돌아가고, 사이드 패널을 닫아도 목록으로 돌아간다.
  */
 export function SessionScreen({ page }: { readonly page: SessionPage })
 {
@@ -80,7 +80,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
     // ⚠ 제목은 서버가 그린다. 이름을 바꾸면 먼저 그리고(`useOptimistic`), 액션이 `refresh()` 로 서버가 새 제목을 그릴 때까지 선다
     const [title, setTitle] = useOptimistic(summary.title);
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
-    // 곁칸에 선 앱 화면. 무대가 알리고, 곁칸의 닫기는 그 화면을 대화로 돌린다
+    // 사이드 패널에 선 앱 화면. 무대가 알리고, 사이드 패널의 닫기는 그 화면을 대화로 돌린다
     const [appPanel, setAppPanel] = useState<StagePanel | null>(null);
     // ⚠ 인스턴스의 메모리 · DM 의 스레드 목록 · 멘션 · 「+」 메뉴는 서버가 읽어 넘긴다(`page`). 멘션과 「+」 메뉴는 DM 과 DM 스레드에서만 선다(2026-11-11)
     const { threads, mentions: mentionCandidates } = page;
@@ -104,7 +104,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
     const lastAt = events.at(-1)?.at;
     const [runningSince, setRunningSince] = useState<number | undefined>(undefined);
 
-    // ⚠ 도는 중 표시의 시작 시각은 이 브라우저의 시계로 고친다. 사건의 `at` 은 서버가 세션을 연 때부터 잰 ms 다
+    // ⚠ 실행 중 표시의 시작 시각은 이 브라우저의 시계로 고친다. 사건의 `at` 은 서버가 세션을 연 때부터 잰 ms 다
     useEffect(() =>
     {
         setRunningSince(lastSaidAt === undefined ? undefined : Date.now() - ((lastAt ?? lastSaidAt) - lastSaidAt));
@@ -119,7 +119,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 
     const toggle = (panel: PanelKey): void =>
     {
-        // 백그라운드 작업 곁칸을 닫으면 들어가 있던 에이전트의 페이지에서도 나온다. 다시 열면 목록부터 보인다
+        // 백그라운드 작업 사이드 패널을 닫으면 들어가 있던 에이전트의 페이지에서도 나온다. 다시 열면 목록부터 보인다
         if (panel === "background" && open.has(panel))
         {
             setLayer(null);
@@ -158,7 +158,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 
             return (await renameSessionAction(id, name)).ok;
         });
-    // ⚠ 보관 · 지우기는 세션 목록으로 옮겨 가므로 다시 그리지 않는다. 사이드바 목록은 셸의 「바뀌었음」 신호가 맞춘다
+    // ⚠ 보관 · 삭제는 세션 목록으로 옮겨 가므로 다시 그리지 않는다. 사이드바 목록은 셸의 「바뀌었음」 신호가 맞춘다
     const leave = (run: () => Promise<Sent<unknown>>): void =>
         startTransition(async () =>
         {
@@ -181,7 +181,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
             const sent = await answerPermissionAction(id, requestId, decision);
 
             setAnswering((current) => settleAnswer(current, requestId, sent.ok));
-            setFailure(sent.ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
+            setFailure(sent.ok ? null : "답을 넘기지 못했어요. 이미 답한 질문일 수 있어요.");
         });
     };
 
@@ -200,7 +200,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
             const sent = await answerQuestionAction(id, requestId, answers);
 
             setAnswering((current) => settleAnswer(current, requestId, sent.ok));
-            setFailure(sent.ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
+            setFailure(sent.ok ? null : "답을 넘기지 못했어요. 이미 답한 질문일 수 있어요.");
         });
     };
 
@@ -234,13 +234,13 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
             : []),
         ...(open.has("plan") ? [{ key: "plan", title: "계획", body: <PlanPanel todos={view.todos} /> }] : []),
         ...(open.has("threads") ? [{ key: "threads", title: "스레드", body: <ThreadPanel threads={threads} /> }] : []),
-        ...(open.has("events") ? [{ key: "events", title: `사건 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
+        ...(open.has("events") ? [{ key: "events", title: `이벤트 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
     ];
 
     const railShown = rail && panels.length === 0;
     const toggleRail = (): void =>
     {
-        // 곁칸에 가려 레일이 보이지 않을 때 누르면 곁칸을 닫고 레일을 다시 세운다
+        // 사이드 패널에 가려 레일이 보이지 않을 때 누르면 사이드 패널을 닫고 레일을 다시 세운다
         if (railShown)
         {
             setRail(false);
@@ -274,7 +274,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
             : {};
 
     const first = view.turns.find((turn) => turn.kind === "said");
-    const problem = lost ? "대화를 찾을 수 없어요. 하모니에게 말을 걸어 주세요." : (view.error ?? failure);
+    const problem = lost ? "대화를 찾을 수 없어요. 하모니에게 메시지를 보내 주세요." : (view.error ?? failure);
 
     const pane = (
         <div className="flex h-full min-h-0 flex-col">
@@ -349,7 +349,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 
                         if (result === undefined)
                         {
-                            setFailure("말을 보내지 못했어요. 다시 보내 주세요.");
+                            setFailure("메시지를 보내지 못했어요. 다시 보내 주세요.");
                         }
 
                         return result !== undefined;

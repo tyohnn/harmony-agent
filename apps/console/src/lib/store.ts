@@ -86,13 +86,13 @@ export const PublisherView = Schema.Struct({
 
 export type PublisherView = typeof PublisherView.Type;
 
-/** 스캔이 든 것 하나를 사람의 말로 옮긴다 */
+/** 스캔이 든 것 하나를 사용자 메시지로 옮긴다 */
 export const issueText = (issue: typeof ScanIssue.Type): string =>
 {
     switch (issue.kind)
     {
         case "unreachable":
-            return "커넥터 주소에 닿지 않아요.";
+            return "커넥터 주소에 연결할 수 없어요.";
         case "auth-unreadable":
             return "로그인 정보를 읽지 못했어요.";
         case "missing-title":
@@ -248,11 +248,11 @@ export const eventText = (event: EventView): string =>
     return `${who} · ${what[event.kind] ?? event.kind}`;
 };
 
-/** 검사의 이름을 사람의 말로 */
+/** 검사의 이름을 사용자 메시지로 */
 export const CHECK_NAMES: Readonly<Record<string, string>> = {
     connector: "커넥터 등록",
     domain: "도메인 소유 확인",
-    reachable: "주소에 닿음",
+    reachable: "주소에 연결됨",
     annotations: "도구 주석",
     privacy: "처리방침",
     support: "지원 창구",

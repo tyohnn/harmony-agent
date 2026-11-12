@@ -1,7 +1,7 @@
 import type { SessionEvent, TimedEvent } from "./events";
 
 /**
- * 백그라운드 작업 곁칸의 줄. 실물 앱은 이 곁칸에 셸 명령(앞에서 돈 것도)과 백그라운드 작업 · 하위 에이전트를 모두 걸린 시간과 함께 보인다
+ * 백그라운드 작업 사이드 패널의 줄. 실물 앱은 이 사이드 패널에 셸 명령(앞에서 돈 것도)과 백그라운드 작업 · 하위 에이전트를 모두 걸린 시간과 함께 보인다
  * (2026-11-05 화면 사진: 「완료 43」 아래 「Rerun agents and recorded specs three times · 1분 27초」).
  *
  * ⚠ 시각은 사건의 `at`(세션을 연 때부터 지난 밀리초)이다. 걸린 시간은 그 차이로 잰다.
@@ -21,11 +21,11 @@ export interface BackgroundRow
     readonly output?: string;
     readonly subagentType?: string;
     /**
-     * 백그라운드로 띄운 하위 에이전트 줄이면 그 에이전트를 부른 도구 호출의 번호. 그 에이전트의 사건이 `parentToolUseId` 로 이 번호를
+     * 백그라운드로 띄운 하위 에이전트 줄이면 그 에이전트를 호출한 도구 호출의 번호. 그 에이전트의 사건이 `parentToolUseId` 로 이 번호를
      * 가리키므로 `subagentEvents` 에 넘긴다. 앞에서 부른 에이전트 줄은 `id` 가 곧 그 번호라서 적지 않는다. 잇지 못했으면 없다.
      */
     readonly toolUseId?: string;
-    /** 하위 에이전트 줄이면 그 에이전트가 띄운 셸 명령 · 작업. 곁칸에서 그 줄 아래 아코디언으로 접힌다. 없으면 이 칸도 없다 */
+    /** 하위 에이전트 줄이면 그 에이전트가 띄운 셸 명령 · 작업. 사이드 패널에서 그 줄 아래 아코디언으로 접힌다. 없으면 이 칸도 없다 */
     readonly children?: BackgroundRows;
 }
 
@@ -42,7 +42,7 @@ type Called = Extract<SessionEvent, { kind: "tool.called" }>;
 
 type Listed = Extract<SessionEvent, { kind: "tasks.background" }>;
 
-/** 끝난 셸 명령의 출력은 여기까지만 든다. 곁칸에서 펼쳐 보는 글이라 전부 들 까닭이 없고, 사건을 접을 때마다 복사된다 */
+/** 끝난 셸 명령의 출력은 여기까지만 든다. 사이드 패널에서 펼쳐 보는 글이라 전부 들 까닭이 없고, 사건을 접을 때마다 복사된다 */
 const OUTPUT_LIMIT = 4000;
 
 /** 앞에서 부르는 하위 에이전트의 도구다. SDK 의 판에 따라 이름이 `Task` 이거나 `Agent` 다 */
@@ -50,11 +50,11 @@ const AGENT_TOOLS: ReadonlySet<string> = new Set(["Task", "Agent"]);
 
 const textOf = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 
-/** 도구 호출이 하위 에이전트 안에서 불렸으면 그 에이전트를 부른 도구 호출의 번호다 */
+/** 도구 호출이 하위 에이전트 안에서 불렸으면 그 에이전트를 호출한 도구 호출의 번호다 */
 const parentOf = (event: { readonly parentToolUseId?: string }): ReadonlyArray<string> => (event.parentToolUseId === undefined ? [] : [event.parentToolUseId]);
 
 /**
- * 도구 호출 하나로 곁칸의 줄을 만든다. 셸 명령과 앞에서 부른 하위 에이전트만 줄이 된다.
+ * 도구 호출 하나로 사이드 패널의 줄을 만든다. 셸 명령과 앞에서 부른 하위 에이전트만 줄이 된다.
  *
  * ⚠ **백그라운드로 띄운 호출(`run_in_background`)은 여기서 줄을 만들지 않는다.** 도구의 답은 띄우자마자 오므로 그 답으로
  *    끝을 재면 걸린 시간이 0 초가 된다. 그 작업의 줄은 SDK 의 작업 목록(`tasks.background`)이 만든다.
@@ -231,7 +231,7 @@ const nest = (drafts: ReadonlyArray<Draft>, parents: ReadonlyMap<Draft, Readonly
 };
 
 /**
- * 사건에서 곁칸의 줄을 짓는다. 도는 것과 끝난 것을 나누고, 끝난 것은 늦게 끝난 것이 위다.
+ * 사건에서 사이드 패널의 줄을 짓는다. 도는 것과 끝난 것을 나누고, 끝난 것은 늦게 끝난 것이 위다.
  *
  * ⚠ **작업 목록(`tasks.background`)은 받을 때마다 통째로 바꾼다.** 처음 보인 때가 그 작업의 시작이고, 다음 목록에서 빠진 때가
  *    끝이다. SDK 는 작업이 어떻게 끝났는지를 이 목록에 싣지 않으므로 빠진 작업은 모두 「끝남」이다.

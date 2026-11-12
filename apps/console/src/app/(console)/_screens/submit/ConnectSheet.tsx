@@ -18,7 +18,7 @@ import type { DevConnectorRow } from "@/lib/store";
  * 「MCP 서버 연결」 시트. ChatGPT 의 MCP 탭처럼 서버 주소 · 인증 · `mcp.json` 의 서버 줄을 보이고, 다시 스캔과 도메인 확인을 한다.
  * 커넥터가 아직 없으면 이 서버 주소로 등록하는 단추가 선다. 지켜지는 서버면 「OAuth 연결」로 개발자가 제 서버에 로그인해(B2) 스캔이 그 토큰으로 도구를 읽는다.
  *
- * ⚠ 주소 · 인증 · 고급 인증 설정(CIMD · OAuth 클라이언트)은 묶음의 `mcp.json` 이 정해 여기서 고치지 않는다.
+ * ⚠ 주소 · 인증 · 고급 인증 설정(CIMD · OAuth 클라이언트)은 패키지의 `mcp.json` 이 정해 여기서 고치지 않는다.
  * ⚠ 도메인 확인은 도전 주소(비우면 MCP 서버의 origin, ChatGPT 의 Challenge Base URL 과 같다)의 잘 알려진 주소에 토큰을 글 그대로 두는 것이다.
  *    도전 주소는 확인하기 전에만 고르고, 확인한 뒤에는 다시 스캔 · 제출이 같은 주소로 다시 확인한다. 화면에서는 「토큰을 둘 주소」라 부른다.
  * ⚠ 저장한 도전 주소를 입력칸의 처음 값으로 쓰므로, 부르는 쪽은 커넥터가 바뀌면 `key` 로 시트를 새로 세운다.
@@ -139,7 +139,7 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                             <Input id="mcp-auth" readOnly value={row === undefined ? "등록 전" : authName(row.connector.auth.type)} />
                         </Field>
                         <Section title="인증 설정">
-                            <p className="text-muted-foreground">클라이언트 비밀은 묶음에 넣지 마세요.</p>
+                            <p className="text-muted-foreground">클라이언트 비밀은 패키지에 넣지 마세요.</p>
                             <div className="overflow-hidden rounded-xl border">
                                 <div className="flex items-center justify-between border-b px-4 py-2">
                                     <span className="text-muted-foreground">JSON</span>
@@ -171,7 +171,7 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                                             {verified ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-destructive" />}
                                             {verified ? "확인했어요" : state === "lapsed" ? "토큰을 찾지 못해 확인이 풀렸어요" : "아직 확인하지 않았어요"}
                                         </span>
-                                        <p className="text-muted-foreground">{verified ? "아래 토큰을 그대로 두세요." : "아래 토큰을 아래 주소에 올리고 「도메인 확인」을 눌러 주세요."}</p>
+                                        <p className="text-muted-foreground">{verified ? "아래 토큰을 그대로 두세요." : "아래 토큰을 아래 주소에 올려 두고 「도메인 확인」을 눌러 주세요."}</p>
                                         {verified && row.connector.verifiedAt !== undefined ? <p className="text-muted-foreground" data-slot="domain-checked">마지막 확인: {checkedLabel(row.connector.verifiedAt)}</p> : null}
                                         {verified
                                             ? null

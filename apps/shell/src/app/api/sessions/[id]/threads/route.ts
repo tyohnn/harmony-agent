@@ -36,7 +36,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (Option.isNone(body) || body.value.text.trim() === "")
     {
-        return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "보낼 메시지를 적어 주세요." }, { status: 400 });
     }
 
     const { text, turn, options, excerpts } = body.value;

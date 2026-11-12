@@ -35,11 +35,11 @@ export interface StoreSkill
     readonly name: string;
     readonly description: string;
     readonly installed: boolean;
-    /** 묶음에 든 스킬의 수 */
+    /** 패키지에 든 스킬의 수 */
     readonly skillCount: number;
     /** 표 안의 카테고리, 네 개까지 */
     readonly categories: ReadonlyArray<string>;
-    /** 묶음에 든 스킬의 이름들. 검색이 함께 본다 */
+    /** 패키지에 든 스킬의 이름들. 검색이 함께 본다 */
     readonly skillNames: ReadonlyArray<string>;
     /** 그 앱의 설치 수. 스킬은 앱으로 설치하므로 앱의 수를 그대로 쓴다 */
     readonly installs: number;
@@ -123,7 +123,7 @@ export const exploreSections = (skills: ReadonlyArray<StoreSkill>): ReadonlyArra
     { key: "popular", title: "가장 많이 설치된 스킬", all: sortSkills(skills, "installs") },
 ];
 
-/** 이름 · 설명 · 묶음에 든 스킬 이름에 검색어가 들어 있는 줄만 남긴다(대소문자 무시, 앞뒤 공백 무시) */
+/** 이름 · 설명 · 패키지에 든 스킬 이름에 검색어가 들어 있는 줄만 남긴다(대소문자 무시, 앞뒤 공백 무시) */
 export const filterSkills = (skills: ReadonlyArray<StoreSkill>, query: string): ReadonlyArray<StoreSkill> =>
 {
     const needle = query.trim().toLowerCase();
@@ -133,13 +133,13 @@ export const filterSkills = (skills: ReadonlyArray<StoreSkill>, query: string): 
         : skills.filter((skill) => [skill.name, skill.description, skill.appName, ...skill.skillNames].some((text) => text.toLowerCase().includes(needle)));
 };
 
-/** 고른 카테고리를 가진 줄만 남긴다. 고르지 않으면(「모든 카테고리」) 전부다 */
+/** 선택한 카테고리를 가진 줄만 남긴다. 고르지 않으면(「모든 카테고리」) 전부다 */
 export const filterByCategory = (skills: ReadonlyArray<StoreSkill>, category: string | undefined): ReadonlyArray<StoreSkill> =>
     category === undefined ? skills : skills.filter((skill) => skill.categories.includes(category));
 
 /** 탐색 맨 위 추천 배너에 설 줄: 아직 설치하지 않은 줄 가운데 설치 수 1위. 같으면 이름 차례. 모두 설치했거나 줄이 없으면 배너도 없다 */
 export const featured = (skills: ReadonlyArray<StoreSkill>): StoreSkill | undefined => sortSkills(skills.filter((skill) => !skill.installed), "installs")[0];
 
-/** 줄마다 모든 조직의 호출 수를 붙인다. 열쇠는 앱 번호다 */
+/** 줄마다 모든 조직의 호출 수를 붙인다. 키는 앱 번호다 */
 export const withPopularity = (skills: ReadonlyArray<StoreSkill>, popularity: Readonly<Record<string, number>>): ReadonlyArray<StoreSkill> =>
     skills.map((skill) => (skill.kind !== "app" || popularity[skill.appSlug] === undefined ? skill : { ...skill, runs: popularity[skill.appSlug] }));

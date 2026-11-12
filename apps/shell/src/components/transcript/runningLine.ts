@@ -3,7 +3,7 @@ import type { Activity } from "@os-playground/session";
 import { elapsed, tokens } from "@/lib/format";
 
 /**
- * 도는 중 표시의 한 줄. 실물 앱의 화면 사진(2026-11-05)을 따른다.
+ * 실행 중 표시의 한 줄. 실물 앱의 화면 사진(2026-11-05)을 따른다.
  *
  * - 도구가 돌 때: 「Showing the deployment's memory files 32분 23초 ▸」 · 「실행 중 명령어 31분 58초」
  * - 생각할 때: 「32분 48초 · 19.5k 토큰 · 생각 중」

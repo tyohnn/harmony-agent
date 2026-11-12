@@ -3,7 +3,7 @@
 import { eventDetail, type TimedEvent } from "@os-playground/session";
 
 /**
- * 사건 곁칸. 세션에서 오간 사건을 시각과 함께 차례대로 보이는 개발 도구다. 훅이 언제 불렸는지, 승인이 어디서 멈췄는지를 여기서 본다.
+ * 사건 사이드 패널. 세션에서 오간 사건을 시각과 함께 차례대로 보이는 개발 도구다. 훅이 언제 불렸는지, 승인이 어디서 멈췄는지를 여기서 본다.
  *
  * ⚠ 흘러나오는 글 조각(`assistant.delta`)은 너무 많아 접어 둔다. 몇 개였는지만 센다.
  * ⚠ 줄을 펼치면 사건을 JSON 그대로 보인다. 무엇이 화면에 옮겨지지 않았는지 대조하는 자리다.
@@ -17,7 +17,7 @@ export function EventLog({ events }: { readonly events: ReadonlyArray<TimedEvent
     const hooks = events.filter((timed) => timed.event.kind === "hook").length;
 
     return (
-        <section aria-label="사건" className="flex flex-col gap-2 py-4 text-[length:var(--ui-text-xs)]">
+        <section aria-label="이벤트" className="flex flex-col gap-2 py-4 text-[length:var(--ui-text-xs)]">
             <p className="text-muted-foreground">
                 사건 {events.length}개 · 훅 {hooks}번 · 글 조각 {deltas}개
             </p>

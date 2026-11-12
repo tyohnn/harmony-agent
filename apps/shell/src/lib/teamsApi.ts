@@ -45,7 +45,7 @@ export const TeamDetail = Schema.Struct({
 
 export type TeamDetail = typeof TeamDetail.Type;
 
-/** 프로젝트에 함께하는 이. `members` 는 함께하는 팀의 팀원과 초대한 이 모두이고, `candidates` 는 그 가운데 코디네이터로 고를 수 있는 배포다 */
+/** 프로젝트에 함께하는 이. `members` 는 함께하는 팀의 팀원과 초대한 이 모두이고, `candidates` 는 그 가운데 코디네이터로 선택할 수 있는 배포다 */
 export const Staffing = Schema.Struct({
     teams: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, origin: Schema.Boolean })),
     coordinator: NamedActor,

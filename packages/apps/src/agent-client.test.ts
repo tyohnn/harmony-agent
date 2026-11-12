@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { acceptsAgentClients, agentRegistrationRequest, CLIENT_ASSERTION_TYPE, clientAssertionClaims, clientCredentialsBody, readAgentRegistration } from "./agent-client";
 
 /**
- * 에이전트의 계정. 소유자의 토큰으로 등록하고, 배포는 우리 열쇠로 서명한 증서로 토큰을 받는다.
+ * 에이전트의 계정. 소유자의 토큰으로 등록하고, 배포는 우리 키로 서명한 증서로 토큰을 받는다.
  */
 const NOW = new Date("2026-11-06T10:00:00.000Z");
 
@@ -17,7 +17,7 @@ describe("에이전트의 계정", () =>
         expect(acceptsAgentClients({ registrationEndpoint: "https://as.example/register" })).toBe(false);
     });
 
-    it("등록은 이름 · client_credentials · private_key_jwt · 공개 열쇠 주소만 싣고, 콜백 · 범위 · 비밀은 싣지 않는다", () =>
+    it("등록은 이름 · client_credentials · private_key_jwt · 공개 키 주소만 싣고, 콜백 · 범위 · 비밀은 싣지 않는다", () =>
     {
         const body = agentRegistrationRequest({ clientName: "메디웨이 자문 코디네이터", jwksUri: "https://os.example/oauth/jwks.json" });
 

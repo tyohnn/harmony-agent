@@ -37,7 +37,7 @@ import { SharePolicySection } from "./SharePolicy";
  * ⚠ 초대 링크는 만든 직후 한 번만 보인다. 장부에는 링크의 해시만 남아 다시 보여 줄 수 없다.
  * ⚠ 마지막 소유자를 빼거나 내리는 것은 창구가 막고 그 까닭을 돌려준다. 화면은 그 글을 그대로 보인다.
  * ⚠ 자기 자신을 빼면 이 조직에 더 들 수 없으므로 처음 화면으로 문서를 다시 읽는다(관문이 다른 조직이나 온보딩(`/welcome`)으로 보낸다).
- * ⚠ **값은 서버가 읽어 넘긴다**(`loadMembers`). 바꾸기는 Server Action 이고 끝나면 서버가 다시 그린다. 역할 · 빼기 · 초대 취소는 먼저 그린다(`useOptimistic`).
+ * ⚠ **값은 서버가 읽어 넘긴다**(`loadMembers`). 바꾸기는 Server Action 이고 끝나면 서버가 다시 그린다. 역할 · 제거 · 초대 취소는 먼저 그린다(`useOptimistic`).
  *    만든 초대 링크는 액션의 답으로 받아 이 화면의 상태에만 둔다(서버가 다시 그려도 사라지지 않는다). 머리(`ScreenFrame`)는 페이지가 세운다.
  */
 type Member = MembersPage["members"][number];
@@ -129,7 +129,7 @@ function MemberRow({ member, page, onRole, onRemove }: {
                             <NativeSelectOption value="member">멤버</NativeSelectOption>
                             <NativeSelectOption value="owner">소유자</NativeSelectOption>
                         </NativeSelect>
-                        <Button type="button" variant="ghost" aria-label={`${member.name} 빼기`} onClick={() => setRemoving(true)}>빼기</Button>
+                        <Button type="button" variant="ghost" aria-label={`${member.name} 제거`} onClick={() => setRemoving(true)}>제거</Button>
                         <AlertDialog open={removing} onOpenChange={setRemoving}>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
@@ -146,7 +146,7 @@ function MemberRow({ member, page, onRole, onRemove }: {
                                             onRemove(member, mine);
                                         }}
                                     >
-                                        빼기
+                                        제거
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>

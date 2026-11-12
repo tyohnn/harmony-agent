@@ -17,10 +17,10 @@ import { useNowOnce } from "@/lib/useNow";
 
 /**
  * 에이전트 상세 › 관찰 가능성. 기간(최근 7 · 30 · 90일)을 고르면 이 에이전트의 세션으로 수치 넷(세션 · 오류율 · 입력 토큰 · 출력 토큰),
- * 「세션 활동」 그림, 분포 카드(차례 수 · 활동 시간 · 토큰의 p50 · p90 · p95), 도구 사용과 멈춘 까닭을 보인다.
+ * 「세션 활동」 그림, 분포 카드(턴 수 · 활동 시간 · 토큰의 p50 · p90 · p95), 도구 사용과 멈춘 이유을 보인다.
  *
  * ⚠ 모두 세션의 사건 장부에서 접은 수치다(`sessionStats`). 이 에이전트의 배포로 연 세션만 센다.
- * ⚠ 차례 수는 모델이 돈 횟수(SDK 의 턴)의 세션 합계이고, 활동 시간은 차례를 도는 데 쓴 시간이다. 지연 시간은 장부에 없어 두지 않았다.
+ * ⚠ 턴 수는 모델 실행 횟수(SDK 의 턴)의 세션 합계이고, 활동 시간은 차례를 도는 데 쓴 시간이다. 지연 시간은 장부에 없어 두지 않았다.
  */
 const PERIOD_CHOICES = [
     { value: "7", label: "최근 7일" },
@@ -73,7 +73,7 @@ function Ranking({ title, description, entries, empty }: { readonly title: strin
 }
 
 /**
- * ⚠ 기간(`?days=`)과 그 기간의 통계는 서버가 읽어 넘긴다(`_lib/loadTabs.ts`). 고른 기간은 곧바로 서고(`useOptimistic`), 통계는 서버가 새로 읽어 온다.
+ * ⚠ 기간(`?days=`)과 그 기간의 통계는 서버가 읽어 넘긴다(`_lib/loadTabs.ts`). 선택한 기간은 곧바로 서고(`useOptimistic`), 통계는 서버가 새로 읽어 온다.
  */
 export function AgentObservability({ detail, days: read, all }: { readonly detail: AgentDetail; readonly days: string; readonly all: ReadonlyArray<SessionStatRow> })
 {
@@ -128,13 +128,13 @@ export function AgentObservability({ detail, days: read, all }: { readonly detai
                             {view?.chart === undefined ? null : <TrendAreaChart data={view.chart.rows} xKey="day" series={view.chart.series} />}
                         </InfoCard>
                         <div className="grid gap-[var(--surface-gap-lg)] md:grid-cols-3">
-                            <Distribution title="차례 수" description="세션마다 모델이 돈 횟수" spread={view?.turns} format={(value) => `${value}번`} />
-                            <Distribution title="활동 시간" description="세션마다 차례를 돈 시간" spread={view?.active} format={elapsed} />
+                            <Distribution title="턴 수" description="세션마다 모델 실행 횟수" spread={view?.turns} format={(value) => `${value}번`} />
+                            <Distribution title="활동 시간" description="세션마다 턴 실행 시간" spread={view?.active} format={elapsed} />
                             <Distribution title="토큰" description="세션마다 입력과 출력의 합" spread={view?.spent} format={tokens} />
                         </div>
                         <div className="grid gap-[var(--surface-gap-lg)] md:grid-cols-2">
-                            <Ranking title="도구 사용" description="많이 부른 도구" entries={view?.tools ?? []} empty="부른 도구가 없어요" />
-                            <Ranking title="멈춘 까닭" description="차례가 끝난 까닭마다의 횟수" entries={view?.stops ?? []} empty="끝난 차례가 없어요" />
+                            <Ranking title="도구 사용" description="많이 호출한 도구" entries={view?.tools ?? []} empty="호출한 도구가 없어요" />
+                            <Ranking title="멈춘 이유" description="턴이 끝난 이유별 횟수" entries={view?.stops ?? []} empty="끝난 턴이 없어요" />
                         </div>
                     </>
                 )}

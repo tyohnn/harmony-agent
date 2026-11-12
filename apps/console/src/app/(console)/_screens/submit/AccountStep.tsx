@@ -20,7 +20,7 @@ interface AccountStepProps
 {
     readonly account: AccountForm;
     readonly reviewEmail: string | undefined;
-    /** 저장한 계정의 봉인을 풀지 못했다(열쇠가 바뀌었다). 다시 적어야 한다 */
+    /** 저장한 계정의 봉인을 풀지 못했다(키가 바뀌었다). 다시 적어야 한다 */
     readonly unreadable: boolean;
     readonly onChange: (account: AccountForm) => void;
 }

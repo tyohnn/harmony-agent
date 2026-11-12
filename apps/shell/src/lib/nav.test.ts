@@ -86,7 +86,7 @@ describe("맨 위 겹의 묶음", () =>
         expect(sections.channels.find((channel) => channel.id === "p-2")?.teams.map((team) => team.name)).toEqual(["디자인", "콘텐츠"]);
     });
 
-    it("지운 팀은 배지에서 빠지고, 비공개 프로젝트만 닫힌 채널이다. 공개 여부가 없는 옛 프로젝트는 공개다", () =>
+    it("삭제한 팀은 배지에서 빠지고, 비공개 프로젝트만 닫힌 채널이다. 공개 여부가 없는 옛 프로젝트는 공개다", () =>
     {
         expect(sections.channels.find((channel) => channel.id === "p-1")?.teams).toEqual([{ id: "t-2", name: "콘텐츠" }]);
         expect(sections.channels.map((channel) => channel.closed)).toEqual([false, false, true]);
@@ -133,7 +133,7 @@ describe("받는 이 없이 연 /sessions", () =>
 {
     const deployments = [{ id: "d-1", name: "카피라이터" }, { id: "d-h", name: "하모니", harmony: true }];
 
-    it("받는 이 없이 연 /sessions 는 하모니와의 DM 으로 간다. DM 세션이 없으면 하모니에게 첫 말을 보낼 화면이다", () =>
+    it("받는 이 없이 연 /sessions 는 하모니와의 DM 으로 간다. DM 세션이 없으면 하모니에게 첫 메시지를 보낼 화면이다", () =>
     {
         const sessions = [{ id: "s-1", title: "카피와의 대화", instanceId: "d-1", dm: true }, { id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
 
@@ -144,7 +144,7 @@ describe("받는 이 없이 연 /sessions", () =>
         expect(sessionsLanding(null, { deployments: [{ id: "d-1", name: "카피라이터" }], sessions })).toBeUndefined();
     });
 
-    it("검색 창에서 적던 글을 들고 온 /sessions 는 DM 세션이 있어도 하모니에게 첫 말을 보낼 화면이다 — 들고 온 글을 잃지 않는다", () =>
+    it("검색 창에서 적던 글을 들고 온 /sessions 는 DM 세션이 있어도 하모니에게 첫 메시지를 보낼 화면이다 — 들고 온 글을 잃지 않는다", () =>
     {
         const sessions = [{ id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
 

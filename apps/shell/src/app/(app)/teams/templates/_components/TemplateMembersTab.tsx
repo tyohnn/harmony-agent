@@ -18,10 +18,10 @@ import { paths } from "@/lib/paths";
 
 /**
  * 템플릿 › 팀원. 팀원마다 단락 하나이고, 오른쪽 칸은 에이전트 상세의 일반 단락과 같다(이름 · 모델과 노력 · 설명 · 시스템 프롬프트).
- * 역할 · 팀 코디네이터 · 첫 말 · 예산은 팀원의 칸이다. 넣으면 팀원마다 이 정의로 새 에이전트 하나와 그 1 판을 고정한 배포 하나가 선다.
+ * 역할 · 팀 코디네이터 · 첫 메시지 · 예산은 팀원의 칸이다. 넣으면 팀원마다 이 정의로 새 에이전트 하나와 그 1 판을 고정한 배포 하나가 선다.
  *
- * ⚠ 열쇠는 일정 · 팀 코디네이터가 팀원을 가리키는 이름이라 여기서 바꾸지 않는다.
- * ⚠ 일정이 있는 팀원은 일정의 말이 첫 말이다. 그 팀원에게는 첫 말 칸을 세우지 않는다.
+ * ⚠ 키는 일정 · 팀 코디네이터가 팀원을 가리키는 이름이라 여기서 바꾸지 않는다.
+ * ⚠ 일정이 있는 팀원은 일정 메시지가 첫 메시지이다. 그 팀원에게는 첫 메시지 칸을 세우지 않는다.
  * ⚠ 도구 · Skills · MCP 서버는 수만 적고 정의 원본에서 본다. 그 칸을 고치는 화면은 에이전트 상세다.
  * ⚠ 예산은 적는 동안의 글(「1.」)을 따로 들고, 수로 읽히면 팀원에 넣는다. 판을 바꾸면 위가 탭을 다시 세워 글도 새로 읽는다.
  */
@@ -43,7 +43,7 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
     const [budget, setBudget] = useState(member.budgetUsd === undefined ? "" : String(member.budgetUsd));
 
     return (
-        <ConfigSection title={member.role} description={`${lead ? "팀 코디네이터예요. 팀 채널에서 아무도 부르지 않은 말을 받아요." : "팀원이에요."} 뽑아 온 정의 v${member.definitionVersion}.`}>
+        <ConfigSection title={member.role} description={`${lead ? "팀 코디네이터예요. 팀 채널에서 아무도 멘션하지 않은 메시지를 받아요." : "팀원이에요."} 뽑아 온 정의 v${member.definitionVersion}.`}>
             <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[length:var(--ui-text-sm)] text-muted-foreground">{member.key}</span>
                 {lead ? <Badge variant="secondary">팀 코디네이터</Badge> : null}
@@ -71,8 +71,8 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
             <ConfigField label="설명" optional><Textarea rows={2} value={agent.description ?? ""} onChange={(event) => setAgent({ description: event.target.value })} /></ConfigField>
             <ConfigField label="시스템 프롬프트" optional><Textarea rows={8} value={agent.system ?? ""} onChange={(event) => setAgent({ system: event.target.value })} /></ConfigField>
             {scheduled
-                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">일정이 있어 일정의 말이 첫 말이에요.</p>
-                : <ConfigField label="첫 말" optional><Textarea rows={2} value={member.initialMessage ?? ""} onChange={(event) => onChange({ ...member, initialMessage: event.target.value })} /></ConfigField>}
+                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">일정이 있어 일정 메시지가 첫 메시지이에요.</p>
+                : <ConfigField label="첫 메시지" optional><Textarea rows={2} value={member.initialMessage ?? ""} onChange={(event) => onChange({ ...member, initialMessage: event.target.value })} /></ConfigField>}
             <ConfigField label="예산(USD)" optional>
                 <Input
                     inputMode="decimal"

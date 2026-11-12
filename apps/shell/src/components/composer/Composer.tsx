@@ -29,7 +29,7 @@ import type { TogglesHandle } from "./useToggles";
  *
  * ⚠ ⌘U 는 파일을 고르고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
  * ⚠ 슬래시 명령 찾기는 걷었다(2026-11-09). 「/」 는 그냥 글자다.
- * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다. 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
+ * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다. 선택한 것은 위의 칩으로 서고 말과 함께 보낸다.
  * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 글과 첨부가 그대로 남는다.
  */
 export interface ComposerProps
@@ -40,10 +40,10 @@ export interface ComposerProps
     readonly excerpts: ReadonlyArray<string>;
     readonly onExcerptsChange: (excerpts: ReadonlyArray<string>) => void;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** DM · DM 스레드 · 첫 말 화면의 「+」 메뉴에서 커넥터 · 스킬을 켜고 끈다(`useToggles`). 주지 않으면 `connectors` 를 보이기만 한다 */
+    /** DM · DM 스레드 · 첫 메시지 화면의 「+」 메뉴에서 커넥터 · 스킬을 켜고 끈다(`useToggles`). 주지 않으면 `connectors` 를 보이기만 한다 */
     readonly toggles?: TogglesHandle;
     readonly contextTokens?: number;
-    /** `@` 로 고를 수 있는 것. 주지 않으면 `@` 를 찾지 않는다 */
+    /** `@` 로 선택할 수 있는 것. 주지 않으면 `@` 를 찾지 않는다 */
     readonly mentionCandidates?: ReadonlyArray<MentionCandidate>;
     readonly onSubmit: (draft: { readonly text: string; readonly uploads: ReadonlyArray<Upload>; readonly mentions: ReadonlyArray<Mention> }, how: "send" | "queue") => Promise<boolean>;
     readonly onInterrupt?: () => void;
@@ -153,7 +153,7 @@ export function Composer(props: ComposerProps)
                                     {item.preview === undefined
                                         ? <div className="flex h-24 w-36 items-center gap-2 rounded-lg border border-border px-3 text-[length:var(--ui-text-xs)]"><FileText className="size-4 shrink-0" aria-hidden /><span className="truncate">{item.upload.name}</span></div>
                                         : <img src={item.preview} alt={item.upload.name} className="h-24 w-36 rounded-lg border border-border object-cover" />}
-                                    <button type="button" aria-label={`${item.upload.name} 빼기`} className="absolute top-1 right-1 rounded bg-background/80 p-0.5" onClick={() => setAttached((current) => current.filter((other) => other.id !== item.id))}>
+                                    <button type="button" aria-label={`${item.upload.name} 제거`} className="absolute top-1 right-1 rounded bg-background/80 p-0.5" onClick={() => setAttached((current) => current.filter((other) => other.id !== item.id))}>
                                         <X className="size-3" aria-hidden />
                                     </button>
                                 </div>

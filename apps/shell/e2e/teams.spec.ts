@@ -8,7 +8,7 @@ import { approveIn, composer, driveReady, openTeamDetails, README } from "./help
  * 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 서며, 그 채널의 「파일 및 링크」에서 판이 쌓인다. 루트 메뉴로 2차 겹에
  * 들어갔다 돌아온다.
  *
- * ⚠ 멘션은 팀장을 정하기 전에 잰다. 팀장이 없는 팀 채널에서 아무도 부르지 않은 말은 아무도 받지 않으므로, 스레드가 섰다면 멘션이
+ * ⚠ 멘션은 팀장을 정하기 전에 잰다. 팀장이 없는 팀 채널에서 아무도 멘션하지 않은 메시지는 아무도 받지 않으므로, 스레드가 섰다면 멘션이
  *    부른 것이다.
  */
 const deploy = async (page: Page, name: string): Promise<void> =>
@@ -33,7 +33,7 @@ test.describe("팀 · 채널", () =>
 
         await deploy(page, agent);
 
-        // 팀 만들기: 사이드바 「팀」 묶음의 「+」
+        // 팀 만들기: 사이드바 「팀」 패키지의 「+」
         await page.goto("/sessions");
         await page.getByRole("button", { name: "팀 만들기" }).click();
         await page.getByRole("textbox", { name: "팀 이름" }).fill(team);
@@ -68,7 +68,7 @@ test.describe("팀 · 채널", () =>
         // 그 배포를 팀 코디네이터로 정한다
         await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
         await members.getByRole("button", { name: "팀 코디네이터로 정하기" }).click();
-        await expect(members.getByRole("button", { name: "팀 코디네이터에서 빼기" })).toBeVisible();
+        await expect(members.getByRole("button", { name: "팀 코디네이터에서 제거" })).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`팀 코디네이터(${agent})`);
 
@@ -115,7 +115,7 @@ test.describe("팀 · 채널", () =>
         await expect(page).toHaveURL(/\/drive$/);
     });
 
-    test("조직의 「전체」 팀은 사이드바에 서고, 나는 처음부터 팀원이며, 사람에게는 「팀에서 빼기」가 없다", async ({ page }) =>
+    test("조직의 「전체」 팀은 사이드바에 서고, 나는 처음부터 팀원이며, 사람에게는 「팀에서 제거」가 없다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await page.getByRole("list", { name: "팀", exact: true }).getByRole("link", { name: "전체", exact: true }).click();
@@ -126,7 +126,7 @@ test.describe("팀 · 채널", () =>
 
         await expect(members.getByText("조직의 모든 사람이 들어 있는 팀이에요.", { exact: false })).toBeVisible();
         await expect(members.getByRole("list", { name: "팀원" })).toContainText(ME.name);
-        await expect(members.getByRole("button", { name: "팀에서 빼기" })).toHaveCount(0);
+        await expect(members.getByRole("button", { name: "팀에서 제거" })).toHaveCount(0);
     });
 
     test("머리의 팀 이름(⌄)이 팀 정보 창을 열고 탭(정보 · 멤버 · 설정)이 서며, 사이드바의 「팀 둘러보기」 창에서 팀을 찾아 연다", async ({ page, request }) =>

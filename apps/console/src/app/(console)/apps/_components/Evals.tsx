@@ -16,10 +16,10 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { EvalCaseForm } from "./EvalCaseForm";
 
 /**
- * 앱 하나의 평가(7d-4). 평가 세트(케이스) → 판을 골라 돌리기 → 가장 최근 실행의 케이스마다의 결과(지난 실행과 견준 바뀜) → 지난 실행들이다.
+ * 앱 하나의 평가(7d-4). 평가 세트(케이스) → 판을 골라 실행하기 → 가장 최근 실행의 케이스마다의 결과(지난 실행과 견준 바뀜) → 지난 실행들이다.
  *
  * ⚠ 자동 판정은 도구로만 한다. 「보여야 할 것」은 답과 나란히 두고 사람이 읽는다.
- * ⚠ 실행기는 서버가 고른다. 재생 모드에는 실행기가 없어서 돌리기 단추 대신 까닭을 적는다. 시험 실행기면 모델 없이 도구만 부른다고 적는다.
+ * ⚠ 실행기는 서버가 고른다. 재생 모드에는 실행기가 없어서 실행하기 단추 대신 까닭을 적는다. 시험 실행기면 모델 없이 도구만 부른다고 적는다.
  */
 const Imported = Schema.Struct({ added: Schema.Number });
 
@@ -36,11 +36,11 @@ function CaseRow({ appId, evalCase, onRemoved }: { readonly appId: string; reado
                 </span>
                 <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">
                     {SOURCE_LABEL[evalCase.source]}
-                    {evalCase.expectTools.length === 0 ? "" : ` · 불러야 할 도구 ${evalCase.expectTools.join(", ")}`}
+                    {evalCase.expectTools.length === 0 ? "" : ` · 호출해야 할 도구 ${evalCase.expectTools.join(", ")}`}
                     {evalCase.expectation === "" ? "" : ` · 보여야 할 것: ${evalCase.expectation}`}
                 </span>
             </span>
-            <Button variant="ghost" size="sm" onClick={() => void send(Schema.Unknown, paths.appEvalCaseApi(appId, evalCase.id), { method: "DELETE" }).then(onRemoved)}>빼기</Button>
+            <Button variant="ghost" size="sm" onClick={() => void send(Schema.Unknown, paths.appEvalCaseApi(appId, evalCase.id), { method: "DELETE" }).then(onRemoved)}>제거</Button>
         </li>
     );
 }
@@ -65,10 +65,10 @@ function RunResults({ run, cases }: { readonly run: EvalRunView; readonly cases:
                             <span className="flex flex-wrap items-center gap-2">
                                 <Badge variant={result.passed ? "secondary" : "destructive"}>{result.passed ? "통과" : "실패"}</Badge>
                                 {change === undefined ? null : <Badge variant="outline">{change}</Badge>}
-                                <span className="font-medium">{evalCase?.prompt ?? "지운 케이스"}</span>
+                                <span className="font-medium">{evalCase?.prompt ?? "삭제한 케이스"}</span>
                             </span>
                             {result.reasons.length === 0 ? null : <span className="text-[length:var(--ui-text-sm)] text-destructive">{result.reasons.join(" ")}</span>}
-                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">부른 도구 {result.outcome.toolsCalled.length === 0 ? "없음" : result.outcome.toolsCalled.join(", ")}</span>
+                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">호출한 도구 {result.outcome.toolsCalled.length === 0 ? "없음" : result.outcome.toolsCalled.join(", ")}</span>
                             {evalCase?.expectation === undefined || evalCase.expectation === "" ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">보여야 할 것: {evalCase.expectation}</span>}
                             {result.outcome.answer === "" ? null : (
                                 <details>
@@ -149,8 +149,8 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                     : <ul aria-label="평가 케이스" className="flex flex-col divide-y rounded-lg border">{data.cases.map((evalCase) => <CaseRow key={evalCase.id} appId={appId} evalCase={evalCase} onRemoved={load} />)}</ul>}
                 <EvalCaseForm appId={appId} onAdded={load} />
             </section>
-            <section aria-label="돌리기" className="flex flex-col gap-3">
-                <h2 className="font-medium">버전 골라 돌리기</h2>
+            <section aria-label="실행하기" className="flex flex-col gap-3">
+                <h2 className="font-medium">버전 선택해 실행하기</h2>
                 {data.runner === null
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 환경에서는 평가를 돌릴 수 없어요.</p>
                     : (
@@ -158,8 +158,8 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                             <NativeSelect aria-label="버전" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
                                 {data.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>버전 {version.version}</NativeSelectOption>)}
                             </NativeSelect>
-                            <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "도는 중" : "돌리기"}</Button>
-                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "모델 없이 불러야 할 도구만 불러요." : "케이스마다 모델이 답해요. 비용이 들어요."}</span>
+                            <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "실행 중" : "실행하기"}</Button>
+                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "모델 없이 호출해야 할 도구만 호출해요." : "케이스마다 모델이 답해요. 비용이 들어요."}</span>
                         </div>
                     )}
                 {note === null ? null : <p role="status" className="text-[length:var(--ui-text-sm)]">{note}</p>}

@@ -12,15 +12,15 @@ import { taskDuration } from "@/lib/duration";
 import { useNow } from "@/lib/useNow";
 
 /**
- * 백그라운드 작업 곁칸. 실물 앱을 따른다(화면 사진, 2026-11-05): 「실행 중 N」 · 「완료 N」 묶음 아래 옅은 카드 줄이 서고,
+ * 백그라운드 작업 사이드 패널. 실물 앱을 따른다(화면 사진, 2026-11-05): 「실행 중 N」 · 「완료 N」 묶음 아래 옅은 카드 줄이 서고,
  * 줄마다 이름과 걸린 시간을 적는다. 명령 · 작업의 줄을 펴면 명령과 출력이 고정폭 글씨로 선다.
  *
  * ⚠ **하위 에이전트는 한 줄이다.** 셰브런 · 이름 · 작은 › · 걸린 시간 · 멈추기(■)가 서고, 그 아래에 그 에이전트가 띄운 작업이
  *    「작업 24개 1개 실패」 아코디언으로 접힌다. 아코디언 안에는 도는 작업(저마다 ■) · 실패한 작업 · 「종료됨 21개」 아코디언이 선다.
- *    이름이나 › 를 누르면 곁칸 안에서 그 에이전트의 페이지로 한 겹 들어간다(`onOpenAgent`, `SubagentPage`).
+ *    이름이나 › 를 누르면 사이드 패널 안에서 그 에이전트의 페이지로 한 겹 들어간다(`onOpenAgent`, `SubagentPage`).
  * ⚠ 줄은 `backgroundRows`(`packages/session`)가 사건에서 짓는다. 시각은 사건의 `at`(세션을 연 때부터 지난 ms)이다.
  * ⚠ 도는 줄의 걸린 시간은 1초마다 다시 잰다. 지금 시각은 효과 안에서 읽고(`useNow`), 세션을 연 시각(`origin`)을 빼 사건의 시계로 옮긴다.
- * ⚠ 「완료한 작업 지우기」는 이 화면에서만 줄을 숨긴다. 머리의 단추는 `ClearDoneButton` 이고, 숨긴 줄은 세션 화면이 들고 있다.
+ * ⚠ 「완료한 작업 삭제」는 이 화면에서만 줄을 숨긴다. 머리의 단추는 `ClearDoneButton` 이고, 숨긴 줄은 세션 화면이 들고 있다.
  * ⚠ 멈추기는 커널에 맡긴다(`onStop`). 멈춘 작업은 사건으로 끝나 「완료」로 옮겨 가므로 여기서 줄을 고치지 않는다.
  *    커널은 SDK 의 작업 번호나 그 작업을 띄운 도구 호출의 번호로 멈추므로 백그라운드 작업과 하위 에이전트의 줄은 `id` 를 그대로 넘긴다.
  *    앞에서 도는 셸 명령(`command`)은 SDK 의 작업이 아니라 멈출 수 없으므로 ■ 를 세우지 않는다. 그 명령은 입력칸의 멈추기가 차례째 멈춘다.
@@ -222,11 +222,11 @@ function Group({ title, rows, env }: { readonly title: string; readonly rows: Re
     );
 }
 
-/** 머리의 「완료한 작업 지우기」. 숨길 줄이 없으면 잠근다 */
+/** 머리의 「완료한 작업 삭제」. 숨길 줄이 없으면 잠근다 */
 export function ClearDoneButton({ disabled, onClear }: { readonly disabled: boolean; readonly onClear: () => void })
 {
     return (
-        <Button variant="ghost" size="icon-sm" aria-label="완료한 작업 지우기" disabled={disabled} onClick={onClear}>
+        <Button variant="ghost" size="icon-sm" aria-label="완료한 작업 삭제" disabled={disabled} onClick={onClear}>
             <Trash aria-hidden />
         </Button>
     );

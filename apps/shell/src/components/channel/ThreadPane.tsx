@@ -23,8 +23,8 @@ import { MessageBody } from "./MessageBody";
 /**
  * 스레드 칸. 채널 본문의 메시지 하나와 그 아래에서 답하는 이들을 오른쪽 칸에 연다(Slack 의 스레드).
  *
- * ⚠ **팀원의 답은 세션이다.** 세션은 (스레드, 에이전트)마다 하나이고, 칸은 고른 세션의 대화를 세션 화면과 같은 줄로 그린다. 승인 카드도 여기서 답한다.
- *    남이 시작한 차례의 승인 카드는 기다리는 중으로만 선다(12b). 「세션 열기」는 곁칸까지 갖춘 세션 화면으로 간다.
+ * ⚠ **팀원의 답은 세션이다.** 세션은 (스레드, 에이전트)마다 하나이고, 칸은 선택한 세션의 대화를 세션 화면과 같은 줄로 그린다. 승인 카드도 여기서 답한다.
+ *    남이 시작한 차례의 승인 카드는 기다리는 중으로만 선다(12b). 「세션 열기」는 사이드 패널까지 갖춘 세션 화면으로 간다.
  * ⚠ **팀 코디네이터 · 코디네이터의 답은 스레드의 메시지로 선다(10c-5).** 코디네이터는 채널 세션 하나에서 답하므로, 그 스레드에서 받은 말과 답만 메시지 줄로 그리고
  *    「세션 열기」는 채널 세션으로 간다.
  * ⚠ 에이전트가 둘 이상이면 머리의 이름으로 고른다. 처음에는 마지막으로 부른 이다.
@@ -90,7 +90,7 @@ function ThreadTranscript({ sessionId }: { readonly sessionId: string })
     );
 }
 
-/** 코디네이터의 줄: 그 스레드에서 채널 세션이 받은 말(사람의 말 · 에이전트가 전한 말)과 코디네이터의 답을 메시지로 그린다 */
+/** 코디네이터의 줄: 그 스레드에서 채널 세션이 받은 말(사용자 메시지 · 에이전트가 전한 메시지)과 코디네이터의 답을 메시지로 그린다 */
 function CoordinatorLines({ lines, names }: { readonly lines: ReadonlyArray<CoordinatorLine>; readonly names: ReadonlyArray<string> })
 {
     return (
@@ -99,7 +99,7 @@ function CoordinatorLines({ lines, names }: { readonly lines: ReadonlyArray<Coor
                 <li key={`${line.at}-${line.role}-${index}`} data-role={line.role} className="flex flex-col gap-0.5">
                     <p className="flex items-baseline gap-2">
                         <span className="font-semibold">{line.who}</span>
-                        {line.role === "relay" ? <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">전한 말</span> : null}
+                        {line.role === "relay" ? <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">전한 메시지</span> : null}
                         <time dateTime={line.at} className="text-[length:var(--ui-text-xs)] text-muted-foreground">{clockLabel(line.at)}</time>
                     </p>
                     <MessageBody text={line.text} names={names} />
@@ -144,7 +144,7 @@ export function ThreadPane({ post, names, composer, onReply, onComplete, blocked
                     )}
             </div>
             {post.threads.length === 0
-                ? <p className="px-4 py-6 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 답한 에이전트가 없어요. @로 에이전트를 불러 보세요.</p>
+                ? <p className="px-4 py-6 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 답한 에이전트가 없어요. @로 에이전트를 멘션해 보세요.</p>
                 : (
                     <div className="flex items-center gap-1 border-b border-border px-3 py-1.5" role="group" aria-label="답하는 에이전트">
                         {post.threads.map((thread) => (

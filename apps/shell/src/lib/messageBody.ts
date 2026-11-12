@@ -13,7 +13,7 @@ export const MessageBody = Schema.Struct({
     options: Schema.optionalKey(TurnOptions),
     uploads: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, mediaType: Schema.String, data: Schema.String }))),
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
-    /** `@` 로 고른 파일 · 채널 · 앱. 커널은 DM 에서만 싣는다 */
+    /** `@` 로 선택한 파일 · 채널 · 앱. 커널은 DM 에서만 싣는다 */
     mentions: Schema.optionalKey(Schema.Array(Mention)),
     projectId: Schema.optionalKey(Schema.String),
     /** 인스턴스로 열 때 그 인스턴스. 그 정의의 지금 버전을 세션에 고정한다 */

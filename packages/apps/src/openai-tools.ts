@@ -14,7 +14,7 @@ import { coversScope, scopeUnion } from "./oauth-flow";
  *
  * ⚠ **호출의 힌트는 힌트일 뿐이다.** 앱은 이 값으로 판정하지 말아야 하고(레퍼런스: "Never use them for authorization"), 이 창도 판정에 쓰지
  *    않는다. 가명은 커널이 비밀과 함께 지으며 앱마다 달라 다른 앱의 기록과 이어 볼 수 없다. 지역은 좌표 없이 시간대와 나라만 싣는다.
- * ⚠ `securitySchemes` 도 판정이 아니라 고르기다. 서버는 부를 때마다 토큰 · 범위 · 자원을 스스로 확인해야 한다(레퍼런스). 이 창은 연결하지 않은 앱의
+ * ⚠ `securitySchemes` 도 판정이 아니라 선택다. 서버는 부를 때마다 토큰 · 범위 · 자원을 스스로 확인해야 한다(레퍼런스). 이 창은 연결하지 않은 앱의
  *    `oauth2` 도구를 모델에 넘기지 않고, 화면이 부르면 서버에 보내기 전에 연결부터 청한다.
  */
 export const WIDGET_SESSION_META = "openai/widgetSessionId";
@@ -71,10 +71,10 @@ export interface ToolConnection
 }
 
 /**
- * 도구를 지금 부를 수 있는가. `open` 은 부른다, `connect` 는 연결부터, `scope` 는 다시 연결해 범위를 더 받아야 한다(단계 올리기).
+ * 도구를 지금 부를 수 있는가. `open` 은 부른다, `connect` 는 연결부터, `scope` 는 다시 연결해 범위를 더 받아야 한다(단계 업로드).
  *
  * ⚠ `noauth` 를 함께 적은 도구는 언제나 부른다. 연결하지 않았으면 익명으로, 범위가 모자라면 서버가 익명으로 받는 몫을 한다.
- * ⚠ 도구 이름(`name`)을 주면, 연결한 앱에서 403 을 받아 막힌 도구(`blockedTools`)는 `securitySchemes` 와 상관없이 단계 올리기다. 서버가 이미 거절했다.
+ * ⚠ 도구 이름(`name`)을 주면, 연결한 앱에서 403 을 받아 막힌 도구(`blockedTools`)는 `securitySchemes` 와 상관없이 단계 업로드다. 서버가 이미 거절했다.
  */
 export const toolAccess = (schemes: SecuritySchemes | undefined, connection: ToolConnection, name?: string): "open" | "connect" | "scope" =>
 {

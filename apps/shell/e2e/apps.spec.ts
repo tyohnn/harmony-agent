@@ -13,8 +13,8 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 단언한 글과 수치는 테이프 `recordings/app-cards`(두 차례)에서 왔다. 다시 뜨면 새 테이프에 맞춰 고친다.
  * ⚠ 화면은 다른 출처의 샌드박스 프록시 iframe 안의 안쪽 iframe 에 선다(7b). 화면의 문서는 두 겹 아래에 있다.
  * ⚠ 읽기 API 는 그 앱의 도구가 불린 차례만 돌려준다. 테이프의 둘째 차례(화면이 보낸 말)는 앱의 도구를 부르지 않아서, 앱이 읽은
- *    마지막 사람의 말은 첫 말이다.
- * ⚠ 본보기 앱(SDK 2.x 서버)은 MCP 요청마다 SDK 가 고른 시대를 센다(`GET /protocols`). 커널이 2026-07-28 로 붙고 옛 시대(`initialize`)로
+ *    마지막 사용자 메시지는 첫 메시지이다.
+ * ⚠ 본보기 앱(SDK 2.x 서버)은 MCP 요청마다 SDK 가 선택한 시대를 센다(`GET /protocols`). 커널이 2026-07-28 로 붙고 옛 시대(`initialize`)로
  *    돌아가지 않았는지를 그 수로 잰다. 함께 도는 다른 e2e 도 커널을 거쳐 같은 앱을 부르므로, 옛 시대의 수는 그대로인지만 본다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
@@ -63,14 +63,14 @@ const markOf = async (frame: Frame): Promise<string | undefined> => frame.evalua
 const protocols = async (request: APIRequestContext): Promise<{ readonly modern: number; readonly legacy: number; readonly versions: Readonly<Record<string, number>> }> =>
     (await request.get(`${SAMPLE_APP_URL}/protocols`)).json();
 
-/** 「사건과 훅」 곁칸을 연다. 그 세션에 낸 사건이 줄마다 선다 */
+/** 「이벤트와 훅」 사이드 패널을 연다. 그 세션에 낸 사건이 줄마다 선다 */
 const openEventLog = async (page: Page): Promise<Locator> =>
 {
     await page.getByRole("button", { name: "세션 메뉴" }).click();
     await page.getByRole("menuitem", { name: "트랜스크립트 보기" }).hover();
-    await page.getByRole("menuitem", { name: "사건과 훅" }).click();
+    await page.getByRole("menuitem", { name: "이벤트와 훅" }).click();
 
-    return page.getByRole("region", { name: "사건", exact: true });
+    return page.getByRole("region", { name: "이벤트", exact: true });
 };
 
 test.describe("앱", () =>
@@ -129,7 +129,7 @@ test.describe("앱", () =>
         expect(served.versions["2026-07-28"] ?? 0).toBeGreaterThan(eras.versions["2026-07-28"] ?? 0);
         expect(served.legacy).toBe(eras.legacy);
 
-        // 화면만 부르는 도구(visibility: app)가 창이 실어 준 열쇠로 읽기 API 를 불러 대화를 읽는다
+        // 화면만 부르는 도구(visibility: app)가 창이 실어 준 키로 읽기 API 를 불러 대화를 읽는다
         await boardView.getByRole("button", { name: "대화 읽기" }).click();
         await expect(boardView.getByRole("status")).toContainText(`· ${PROMPT}`);
 

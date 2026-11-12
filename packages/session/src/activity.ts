@@ -3,9 +3,9 @@ import { shownTodos } from "./tasks";
 import type { Call, SessionView, Turn } from "./view";
 
 /**
- * 세션이 지금 무엇을 하는지. 도는 중 표시의 글이다(화면 사진, 2026-11-05).
+ * 세션이 지금 무엇을 하는지. 실행 중 표시의 글이다(화면 사진, 2026-11-05).
  *
- * ⚠ **도는 중 표시는 두 모양이다.** 도구가 돌면 「Showing the deployment's memory files 32분 23초 ▸」처럼 도구의 설명 뒤에
+ * ⚠ **실행 중 표시는 두 모양이다.** 도구가 돌면 「Showing the deployment's memory files 32분 23초 ▸」처럼 도구의 설명 뒤에
  *    걸린 시간을 적고(`tool`), 모델이 생각하면 「32분 48초 · 19.5k 토큰 · 생각 중」처럼 걸린 시간과 토큰 뒤에 무엇을 하는지
  *    적는다(`status`).
  * ⚠ 펼칠 표(▸)는 도구의 설명이 있을 때만 단다. 설명 없이 도는 명령은 실물이 「실행 중 명령어」로 보이고 ▸ 가 없었다.
@@ -57,11 +57,11 @@ export const currentActivity = (view: SessionView): Activity =>
     return { kind: "status", label: shownTodos(view.todos).find((todo) => todo.status === "in_progress")?.activeForm ?? "생각 중" };
 };
 
-/** 도는 중 표시의 글만 필요할 때 쓴다 */
+/** 실행 중 표시의 글만 필요할 때 쓴다 */
 export const activityLabel = (view: SessionView): string => currentActivity(view).label;
 
 /**
- * 이번 차례에 모델이 쓴 토큰의 어림. 도는 중 표시의 「19.5k 토큰」이다.
+ * 이번 차례에 모델이 쓴 토큰의 어림. 실행 중 표시의 「19.5k 토큰」이다.
  *
  * ⚠ **어림이다.** 실물의 수는 이번 차례에 모델이 내보낸 토큰으로 보인다(30분 넘게 돈 차례가 19.5k 였다. 추측이다).
  *    그런데 사건에는 차례 중간의 출력 토큰이 오지 않는다. `context.measured` 는 모델 호출 한 번이 읽은 문맥의 크기라서

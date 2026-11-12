@@ -46,7 +46,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (environment.kind !== "usable")
     {
-        return environment.kind === "missing" ? Response.json({ error: "환경이 없어요." }, { status: 404 }) : Response.json({ error: "보관한 환경은 고를 수 없어요." }, { status: 409 });
+        return environment.kind === "missing" ? Response.json({ error: "환경이 없어요." }, { status: 404 }) : Response.json({ error: "보관한 환경은 선택할 수 없어요." }, { status: 409 });
     }
 
     const instance = await hire((await params).id, body.value, kernel);

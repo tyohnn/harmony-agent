@@ -2,7 +2,7 @@ import { revokeBrowserLink } from "@os-playground/kernel";
 
 import { asSignedIn } from "../../_lib/kernel";
 
-/** 잇기 열쇠 거두기(2026-11-09). 그 사람의 열쇠가 아니거나 이미 거뒀으면 404 이다. 거둔 열쇠의 확장은 다음 요청부터 401 이다 */
+/** 잇기 키 거두기(2026-11-09). 그 사람의 키가 아니거나 이미 거뒀으면 404 이다. 거둔 키의 확장은 다음 요청부터 401 이다 */
 export const DELETE = asSignedIn(async (_request, { params }: { params: Promise<{ id: string }> }, { env, person }): Promise<Response> =>
 {
     const { id } = await params;

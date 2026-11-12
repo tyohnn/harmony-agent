@@ -19,7 +19,7 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "팀 코디네이터로 둘 배포를 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "팀 코디네이터로 둘 배포를 선택해 주세요." }, { status: 400 });
     }
 
     if (await getTeam(id, kernel) === undefined)

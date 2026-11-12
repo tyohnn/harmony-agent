@@ -38,10 +38,10 @@ describe("판을 쓴 이", () =>
         expect(authorLabel({ type: "user_actor", userId: "user-9" }, NAMES)).toBe("사람");
     });
 
-    it("세션이 쓴 판은 그 세션을 연 배포의 세션으로 적고, 배포를 찾지 못하면 지운 배포의 세션으로 적는다", () =>
+    it("세션이 쓴 판은 그 세션을 연 배포의 세션으로 적고, 배포를 찾지 못하면 삭제한 배포의 세션으로 적는다", () =>
     {
         expect(authorLabel({ type: "session_actor", sessionId: "s-1", instanceId: "inst-1" }, NAMES)).toBe("리서처의 세션");
-        expect(authorLabel({ type: "session_actor", sessionId: "s-1", instanceId: "inst-9" }, NAMES)).toBe("지운 배포의 세션");
+        expect(authorLabel({ type: "session_actor", sessionId: "s-1", instanceId: "inst-9" }, NAMES)).toBe("삭제한 배포의 세션");
     });
 
     it("앱이 쓴 판은 번호를 보이지 않고 「앱」으로 적는다", () =>
@@ -52,7 +52,7 @@ describe("판을 쓴 이", () =>
 
 describe("판의 동작", () =>
 {
-    it("만들고 고치고 지운 판을 우리말로 적는다", () =>
+    it("만들고 고치고 삭제한 판을 우리말로 적는다", () =>
     {
         const operations: ReadonlyArray<FileVersion["operation"]> = ["created", "modified", "deleted"];
 

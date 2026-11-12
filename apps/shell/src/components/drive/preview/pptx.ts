@@ -78,7 +78,7 @@ const frameOf = (xfrm: Element | undefined): Frame | undefined =>
     return { x: Number(attr(off, "x") ?? 0), y: Number(attr(off, "y") ?? 0), w: Number(attr(ext, "cx") ?? 0), h: Number(attr(ext, "cy") ?? 0) };
 };
 
-/** 자리 표시자의 열쇠. 번호가 있으면 번호로, 없으면 종류로 짝을 찾는다 */
+/** 자리 표시자의 키. 번호가 있으면 번호로, 없으면 종류로 짝을 찾는다 */
 interface PlaceholderKey
 {
     readonly type: string;

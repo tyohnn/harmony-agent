@@ -17,7 +17,7 @@ import type { Sent } from "@/lib/request";
 import { readRoute } from "./route";
 
 /**
- * 앱 화면들의 바꾸기(Server Action, 2026-11-12). 설치 · 지우기 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 저장 · 기본 앱 잊기가
+ * 앱 화면들의 바꾸기(Server Action, 2026-11-12). 설치 · 삭제 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 저장 · 기본 앱 잊기가
  * `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 인자는 브라우저가 보낸 값이라 창구의 몸으로 실어
@@ -94,7 +94,7 @@ export async function saveToolPermissionsAction(appId: string, changes: Readonly
     return sent;
 }
 
-/** 「항상 이 앱으로 열기」로 고른 앱 하나를 잊는다. 다음에 열 때 다시 고르게 한다 */
+/** 「항상 이 앱으로 열기」로 선택한 앱 하나를 잊는다. 다음에 열 때 다시 고르게 한다 */
 export async function clearLinkDefaultAction(key: string): Promise<Sent<{ readonly removed: boolean }>>
 {
     const sent = await readRoute(Removed, defaultsDelete, paths.linkDefaultsApi(key), { method: "DELETE", params: {} });

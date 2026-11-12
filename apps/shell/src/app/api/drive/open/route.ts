@@ -22,7 +22,7 @@ const FAILED: Readonly<Record<string, string>> = {
     "no-widget": CANNOT_OPEN,
     "not-found": CANNOT_OPEN,
     "not-read-only": CANNOT_OPEN,
-    "missing-app": "이 앱은 설치돼 있지 않아요. 다른 앱을 골라 주세요.",
+    "missing-app": "이 앱은 설치돼 있지 않아요. 다른 앱을 선택해 주세요.",
 };
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>

@@ -89,7 +89,7 @@ export const loadStoreApp = async (slug: string, skillsMode: boolean): Promise<S
     };
 };
 
-/** 딥링크 「앱 열기」의 목적지. 설치했으면 첫 말을 채워 주고, 설치하지 않았으면 스토어로 보낸다. 읽지 못하면 `undefined` 다 */
+/** 딥링크 「앱 열기」의 목적지. 설치했으면 첫 메시지를 채워 주고, 설치하지 않았으면 스토어로 보낸다. 읽지 못하면 `undefined` 다 */
 export const loadOpenTarget = async (id: string, prompt: string | undefined): Promise<OpenTargetView | undefined> =>
 {
     const sent = await readRoute(OpenTargetView, appOpenGet, paths.appOpenApi(id, prompt), { params: { id } });

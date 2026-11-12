@@ -81,7 +81,7 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
         <>
             <LocalLimitNotice />
 
-            <Section title="일반" description="이 환경이 무엇이고 어디서 도는지 적어요.">
+            <Section title="일반" description="이 환경이 무엇이고 어디서 실행되는지 적어요.">
                 <div className="flex flex-col gap-1.5">
                     <span className="font-medium">호스팅</span>
                     {hostingLocked
@@ -128,7 +128,7 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
                 </Section>
             </fieldset>
 
-            <Section title="메타데이터" description="내가 정리하려고 적는 열쇠와 값이에요. 에이전트에게는 보이지 않아요.">
+            <Section title="메타데이터" description="내가 정리하려고 적는 키와 값이에요. 에이전트에게는 보이지 않아요.">
                 <MetadataFields rows={form.metadata} issues={{ rows: rowIssues, ...(total === undefined ? {} : { total }) }} onChange={(metadata) => onChange({ metadata })} />
             </Section>
 

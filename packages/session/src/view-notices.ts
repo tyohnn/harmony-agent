@@ -39,7 +39,7 @@ export const relayNotice = (view: SessionView, event: Extract<SessionEvent, { ki
     }
 
     // ⚠ 메모리 도구가 메모리에 쓰면 그 자리에서 알린다(2026-11-09). 메모리를 드라이브의 `memory/` 와 메모리 도구로 옮긴 뒤로는 차례 끝의 `memory.written` 을
-    //    내는 곳이 없어, 이 알림이 실물 세션에서 서지 않았다. 지우기 · 읽기는 「적었다」가 아니라 알리지 않는다
+    //    내는 곳이 없어, 이 알림이 실물 세션에서 서지 않았다. 삭제 · 읽기는 「적었다」가 아니라 알리지 않는다
     const written = !event.isError && call?.status === "succeeded" ? memoryWritten(call.name, call.input) : undefined;
 
     if (written !== undefined)
@@ -94,7 +94,7 @@ const HELD_TEXT = {
 /** 알림 한 줄에 적는 파일의 수. 넘으면 「외 N개」로 줄인다 */
 const NOTICE_FILES = 3;
 
-/** 차례 끝에 드라이브에 올린 것의 알림들(실행 구조 C-3). 올린 것 → 사본 → 올리지 않은 것을 까닭마다 차례로 세우고, 빈 묶음은 세우지 않는다 */
+/** 차례 끝에 드라이브에 업로드한 것의 알림들(실행 구조 C-3). 업로드한 것 → 사본 → 올리지 않은 것을 까닭마다 차례로 세우고, 빈 묶음은 세우지 않는다 */
 export const driveNotices = (view: SessionView, event: Extract<SessionEvent, { kind: "drive.synced" }>): SessionView =>
 {
     const at = view.turns.length;
@@ -113,8 +113,8 @@ export const driveNotices = (view: SessionView, event: Extract<SessionEvent, { k
         return files.length > NOTICE_FILES ? `${shown} 외 ${files.length - NOTICE_FILES}개` : shown;
     };
     const groups: ReadonlyArray<readonly [string, string, ReadonlyArray<string>]> = [
-        ["uploaded", "드라이브에 올렸어요", event.uploaded],
-        ["copied", "다른 사람이 먼저 고쳐서 사본으로 올렸어요", event.copied.map((each) => each.copy)],
+        ["uploaded", "드라이브에 업로드했어요", event.uploaded],
+        ["copied", "다른 사람이 먼저 고쳐서 사본으로 업로드했어요", event.copied.map((each) => each.copy)],
         ...(["wider", "readonly", "conflict", "invalid", "outside"] as const).map((reason) => [reason, HELD_TEXT[reason], event.held.filter((each) => each.reason === reason).map((each) => each.file)] as const),
     ];
     const notices = groups.filter(([, , files]) => files.length > 0).map(([key, text, files]) => ({ kind: "notice" as const, id: `drive:${at}:${key}`, text: `${text} · ${listed(files)}` }));

@@ -152,7 +152,7 @@ describe("테이프의 장부 번호", () =>
         expect(replayed).toContain("team:{{id:마케팅}}");
     });
 
-    it("짝짓기 열쇠(마지막 말)의 장부 번호는 자리표시로 바꿔 견준다", () =>
+    it("짝짓기 키(마지막 말)의 장부 번호는 자리표시로 바꿔 견준다", () =>
     {
         const recorded = requestKeys("v1/messages", withResult("", spaces(MARKETING, SALES)));
         const replayed = requestKeys("v1/messages", JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: `team:${NOW} 에 써 줘` }] }));
@@ -168,7 +168,7 @@ describe("테이프의 세션", () =>
     const head = JSON.stringify({ kind: "tape", version: 1, scenario: "relay", scenarioHash: "0", model: "claude-haiku-5-5", recordedAt: "t", costUsd: 0 });
     const call = JSON.stringify({ kind: "call", route: "v1/messages", model: "claude-haiku-5-5", lastUser: "", shape: "", status: 200, contentType: "application/json", body: "{}" });
 
-    it("테이프는 세션마다 그 세션의 첫 말을 한 줄로 적는다(kind: session). 옛 테이프는 그 줄 없이도 읽는다", () =>
+    it("테이프는 세션마다 그 세션의 첫 메시지를 한 줄로 적는다(kind: session). 옛 테이프는 그 줄 없이도 읽는다", () =>
     {
         const opened = JSON.stringify({ kind: "session", session: 1, prompt: "카피가 전합니다. 리서처에게 근거를 받아 주세요." });
 
@@ -176,7 +176,7 @@ describe("테이프의 세션", () =>
         expect(decodeTape([head, call].join("\n"))?.sessions).toEqual([]);
     });
 
-    it("세션의 첫 말이 시나리오에 없어도 테이프에 적힌 세션의 첫 말과 같으면 그 세션의 줄로 짝짓는다. 장부 번호 · 절대 경로 · 앞뒤 빈칸은 견주지 않는다", () =>
+    it("세션의 첫 메시지가 시나리오에 없어도 테이프에 적힌 세션의 첫 메시지와 같으면 그 세션의 줄로 짝짓는다. 장부 번호 · 절대 경로 · 앞뒤 빈칸은 견주지 않는다", () =>
     {
         const sessions = [{ kind: "session" as const, session: 2, prompt: "스레드 970c6282-2de5-401a-a850-a3beffc1d4b4 에서 근거를 찾아 주세요." }];
 
@@ -256,7 +256,7 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...project, setup: { ...project.setup, project: "" } }))).toBeUndefined();
     });
 
-    it("팀 채널 시나리오에서 세션을 여는 말은 코디네이터의 채널 세션이 받는 첫 말과, 팀원을 부른 말에서 멘션을 뗀 글이다", () =>
+    it("팀 채널 시나리오에서 세션을 여는 말은 코디네이터의 채널 세션이 받는 첫 메시지과, 팀원을 부른 말에서 멘션을 뗀 글이다", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { text: "@카피 카피를 한 줄 써 줘" }, { text: "다른 말도 받아 줘" }] }));
 

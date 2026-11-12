@@ -34,7 +34,7 @@ test("채널에서 동료를 부르면 동료의 「내 활동」에 배지와 �
     await page.goto(`/teams/${team.id}`);
     await composer(page).fill(`@${COLLEAGUE.name.slice(0, 2)}`);
     // ⚠ 후보는 채널 피드와 함께 온다. 후보가 서기 전에 Enter 를 누르면 고르지 않고 「@이서」만 보낸다
-    await expect(page.getByRole("listbox", { name: "부를 이름" }).getByRole("option", { name: COLLEAGUE.name })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("listbox", { name: "멘션할 이름" }).getByRole("option", { name: COLLEAGUE.name })).toHaveAttribute("aria-selected", "true");
     await composer(page).press("Enter");
     await composer(page).pressSequentially(`초안 봐 주세요 ${stamp}`);
     await composer(page).press("Enter");

@@ -4,7 +4,7 @@ import { hasMetadataIssues, hostingLabel, metadataOf, metadataRowIssues } from "
 
 describe("환경 양식의 메타데이터 줄", () =>
 {
-    it("열쇠가 빈 줄 · 겹친 열쇠 · 모양이 틀린 열쇠 · 긴 값을 줄마다 문구로 알리고, 줄에 고칠 곳이 둘이면 열쇠 것만 보인다", () =>
+    it("키가 빈 줄 · 겹친 키 · 모양이 틀린 키 · 긴 값을 줄마다 문구로 알리고, 줄에 고칠 곳이 둘이면 키 것만 보인다", () =>
     {
         const issues = metadataRowIssues([
             { key: "", value: "x" },
@@ -15,9 +15,9 @@ describe("환경 양식의 메타데이터 줄", () =>
         ]);
 
         expect([...issues.rows.entries()]).toEqual([
-            [0, "열쇠를 적어 주세요."],
-            [2, "같은 열쇠를 두 번 적었어요."],
-            [3, "열쇠는 영문과 숫자로 시작하고 영문 · 숫자 · _ . : - 만 써서 64자까지 적어 주세요."],
+            [0, "키를 적어 주세요."],
+            [2, "같은 키를 두 번 적었어요."],
+            [3, "키는 영문과 숫자로 시작하고 영문 · 숫자 · _ . : - 만 써서 64자까지 적어 주세요."],
             [4, "값은 512자까지 적을 수 있어요."],
         ]);
         expect(issues.total).toBeUndefined();
@@ -35,7 +35,7 @@ describe("환경 양식의 메타데이터 줄", () =>
         expect(many.rows.size).toBe(0);
     });
 
-    it("열쇠 앞뒤의 빈칸은 걷고 값은 그대로 두며, 호스팅은 말로 적는다", () =>
+    it("키 앞뒤의 빈칸은 걷고 값은 그대로 두며, 호스팅은 말로 적는다", () =>
     {
         expect(metadataOf([{ key: " team ", value: " ops " }])).toEqual({ team: " ops " });
         expect(hostingLabel("cloud")).toBe("클라우드");

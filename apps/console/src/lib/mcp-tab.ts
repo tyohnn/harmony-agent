@@ -120,7 +120,7 @@ export const toolRows = (scan: ScanView | undefined): ReadonlyArray<ToolRow> =>
         };
     });
 
-/** 도구에 매이지 않은 스캔의 발견(닿지 않음 · 로그인 정보를 읽지 못함) */
+/** 도구에 매이지 않은 스캔의 발견(연결할 수 없음 · 로그인 정보를 읽지 못함) */
 export const serverFindings = (scan: ScanView | undefined): ReadonlyArray<string> => (scan?.issues ?? []).filter((issue) => issue.tool === undefined).map(issueText);
 
 /** 스토어의 목록이 이 판을 가리키는가와 보일 도구. 보일 도구가 없으면 거르지 않는다(모두 보인다) */

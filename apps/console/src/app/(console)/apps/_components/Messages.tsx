@@ -17,7 +17,7 @@ import { json, read, send } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 앱 하나의 메시지(7d-3). 「개발자에게 대화 보여 주기」를 켠 조직의 대화를 읽고 거른다. 요약(공유한 조직 · 세션 · 사람의 말 · 도구 실패) →
+ * 앱 하나의 메시지(7d-3). 「개발자에게 대화 보여 주기」를 켠 조직의 대화를 읽고 거른다. 요약(공유한 조직 · 세션 · 사용자 메시지 · 도구 실패) →
  * 도구마다 불린 수 → 세션마다의 대화다.
  *
  * ⚠ **늘 가명이다.** 조직은 `조직 1a2b3c`, 사람과 에이전트는 개발자 기록의 가명이다. 대화의 범위는 그 조직에서 앱이 가진 `conversation.read` 다.
@@ -26,7 +26,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  */
 const time = (iso: string): string => new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 
-/** 대화에서 평가 케이스로 담을 것: 사람의 첫 말과 그 세션이 부른 도구(7d-4) */
+/** 대화에서 평가 케이스로 담을 것: 사람의 첫 메시지와 그 세션이 호출한 도구(7d-4) */
 const caseOf = (session: SharedSessionView): { readonly prompt: string; readonly expectTools: ReadonlyArray<string> } | undefined =>
 {
     const first = session.messages.find((message) => message.role === "user");
@@ -145,15 +145,15 @@ export function Messages({ params }: { readonly params: Promise<{ appId: string 
                         <StatGrid columns={4}>
                             <StatCard label="조직" value={String(insights.orgs)} />
                             <StatCard label="대화" value={String(insights.sessions)} />
-                            <StatCard label="사람의 말" value={String(insights.userTurns)} />
+                            <StatCard label="사용자 메시지" value={String(insights.userTurns)} />
                             <StatCard label="도구 실패" value={String(insights.failedCalls)} description={`도구 호출 ${insights.toolCalls}번`} />
                         </StatGrid>
                         {insights.tools.length === 0
                             ? null
                             : (
                                 <Card className="gap-2 px-4 py-4">
-                                    <h2 className="font-medium">대화에서 불린 도구</h2>
-                                    <ul aria-label="대화에서 불린 도구" className="flex flex-wrap gap-2">
+                                    <h2 className="font-medium">대화에서 호출된 도구</h2>
+                                    <ul aria-label="대화에서 호출된 도구" className="flex flex-wrap gap-2">
                                         {insights.tools.map((row) => <li key={row.tool}><Badge variant={row.failures > 0 ? "destructive" : "secondary"}>{row.tool} · {row.calls}번{row.failures > 0 ? ` · 실패 ${row.failures}` : ""}</Badge></li>)}
                                     </ul>
                                 </Card>

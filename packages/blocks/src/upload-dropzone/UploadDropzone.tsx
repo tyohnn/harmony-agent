@@ -17,7 +17,7 @@ import { partitionFiles } from "./upload";
  * 점선 면은 프리미티브에 드롭존이 없어 직접 그렸다. 색·모서리·테두리 폭과 위아래 여백까지
  * 전부 토큰이다(위아래는 surface/padding-lg).
  *
- * ⚠ 올린 파일의 목록은 이 블록이 갖지 않는다. AttachmentList 가 맡는다 —
+ * ⚠ 업로드한 파일의 목록은 이 블록이 갖지 않는다. AttachmentList 가 맡는다 —
  * 드롭존 안에 목록을 그리면 같은 것이 둘이 된다.
  */
 export function UploadDropzone({

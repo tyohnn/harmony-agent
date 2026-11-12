@@ -25,7 +25,7 @@ import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
 
 /**
- * 프로젝트 채널. 공개면 #, 비공개면 🔒 다(12b). 아무도 부르지 않은 말은 프로젝트의 코디네이터 에이전트가 스레드로 받는다.
+ * 프로젝트 채널. 공개면 #, 비공개면 🔒 다(12b). 아무도 멘션하지 않은 메시지는 프로젝트의 코디네이터 에이전트가 스레드로 받는다.
  * 프로젝트는 늘 코디네이터 에이전트를 둔다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  *
  * ⚠ ☆ 는 프로젝트의 고정이다. 고정한 채널은 사이드바의 「채널」 맨 앞에 선다.
@@ -126,7 +126,7 @@ export function ProjectScreen({ id, view, header, staffing, dialogs }: {
                                 <ChannelMark visibility={feed.visibility} className="size-6 text-muted-foreground" />{feed.name}
                             </h2>
                             <p className="text-muted-foreground">
-                                {feed.coordinator === undefined ? "에이전트는 @로 불러요." : `아무도 부르지 않은 말은 코디네이터(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
+                                {feed.coordinator === undefined ? "에이전트는 @로 멘션해요." : `아무도 멘션하지 않은 메시지는 코디네이터(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 멘션해요.`}
                             </p>
                         </section>
                     );

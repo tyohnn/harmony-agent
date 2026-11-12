@@ -15,7 +15,7 @@ const done = (id: string): ReadonlyArray<SessionEvent> => [
 
 describe("DM 스레드의 끝남", () =>
 {
-    it("마지막 사람의 말 뒤에 thread.done 이 성공했으면 스레드는 끝났다. 그 뒤에 사람이 말하면 다시 열린다", () =>
+    it("마지막 사용자 메시지 뒤에 thread.done 이 성공했으면 스레드는 끝났다. 그 뒤에 사람이 말하면 다시 열린다", () =>
     {
         const finished = [said("표지 고쳐 줘"), ...done("t1")];
 

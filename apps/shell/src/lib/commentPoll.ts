@@ -13,7 +13,7 @@ export const commentPollMs = ({ visible, widgets, refused = false }: { readonly 
 export const refusedRead = (status: number | undefined): boolean => status === 401 || status === 403 || status === 404;
 
 /**
- * 댓글 층이 선 화면의 등록 수. 같은 화면을 여러 자리(대화 안 · 크게 보기 · 곁칸)가 함께 등록할 수 있어 화면마다 수를 센다.
+ * 댓글 층이 선 화면의 등록 수. 같은 화면을 여러 자리(대화 안 · 크게 보기 · 사이드 패널)가 함께 등록할 수 있어 화면마다 수를 센다.
  * 0 이 된 화면은 지운다
  */
 export const withWatch = (current: ReadonlyMap<string, number>, toolUseId: string, delta: 1 | -1): ReadonlyMap<string, number> =>

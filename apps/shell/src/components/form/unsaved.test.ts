@@ -29,7 +29,7 @@ describe("저장하지 않은 변경 사항의 문", () =>
         expect(interceptedDestination(click({ dirty: false }))).toBeUndefined();
     });
 
-    it("새 탭 · 수정 키 · 가운데 클릭 · 내려받기 · 이미 막은 클릭은 보내 준다", () =>
+    it("새 탭 · 수정 키 · 가운데 클릭 · 다운로드 · 이미 막은 클릭은 보내 준다", () =>
     {
         expect(interceptedDestination(click({ target: "_blank" }))).toBeUndefined();
         expect(interceptedDestination(click({ modified: true }))).toBeUndefined();

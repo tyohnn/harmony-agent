@@ -50,7 +50,7 @@ export const loadEnvironmentList = async (): Promise<ReadonlyArray<EnvironmentRo
     return sent.ok ? sent.value : [];
 };
 
-/** 배포의 컴퓨터(지금 환경 · 뜬 설정 · 맞는지). 읽지 못하면 `undefined` 다 */
+/** 배포의 컴퓨터(지금 환경 · 실행된 설정 · 맞는지). 읽지 못하면 `undefined` 다 */
 export const loadComputerView = async (id: string): Promise<ComputerView | undefined> =>
 {
     const sent = await readRoute(ComputerView, computerGet, paths.deploymentComputerApi(id), { params: { id } });

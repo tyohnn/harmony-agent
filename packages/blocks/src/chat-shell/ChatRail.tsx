@@ -30,8 +30,8 @@ export function ChatRail({ children, className }: ChatRailProps)
         //    화면 밖으로 나가고, 셸이 화면 높이에 묶여 있으므로 넘친 만큼 잘린다
         <div data-slot="chat-rail" className="flex h-full min-h-0 items-start py-4 pr-4">
             {/*
-              * ⚠ **묶음 사이를 24px 로 벌린다**(2026-09-22 사용자 지적). 12px 에서는 한 묶음의 속과
-              *    다음 묶음의 머리가 같은 간격으로 붙어 어디서 끊기는지가 보이지 않았다. surface 축의
+              * ⚠ **묶음 사이를 24px 로 벌린다**(2026-09-22 사용자 지적). 12px 에서는 한 패키지의 속과
+              *    다음 패키지의 머리가 같은 간격으로 붙어 어디서 끊기는지가 보이지 않았다. surface 축의
               *    lg 가 그 값이라 리터럴을 새로 고르지 않는다
               */}
             <Card className={cn("h-auto max-h-full w-full gap-[var(--surface-gap-lg)] overflow-y-auto px-4", className)}>

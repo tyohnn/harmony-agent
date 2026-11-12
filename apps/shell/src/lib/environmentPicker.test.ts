@@ -11,7 +11,7 @@ const rows = [
 
 describe("환경 고르개", () =>
 {
-    it("보관한 환경은 고를 수 없고, 나머지는 만든 차례 그대로다", () =>
+    it("보관한 환경은 선택할 수 없고, 나머지는 만든 차례 그대로다", () =>
     {
         expect(pickableEnvironments(rows, "").map((row) => row.id)).toEqual(["e-1", "e-default"]);
     });

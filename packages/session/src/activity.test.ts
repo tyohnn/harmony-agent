@@ -16,7 +16,7 @@ const finished: SessionEvent = {
     usage: { input: 10, output: 10, cacheRead: 0, cacheWrite: 0 },
 };
 
-describe("도는 중 표시", () =>
+describe("실행 중 표시", () =>
 {
     it("도는 도구 호출에 설명이 있으면 그 설명을 보이고 펼칠 표(▸)를 단다", () =>
     {
@@ -43,7 +43,7 @@ describe("도는 중 표시", () =>
         expect(currentActivity(fold([started, said]))).toEqual({ kind: "status", label: "생각 중" });
     });
 
-    it("지난 차례에 답을 받지 못한 호출은 이번 차례의 도는 중 표시에 보이지 않는다", () =>
+    it("지난 차례에 답을 받지 못한 호출은 이번 차례의 실행 중 표시에 보이지 않는다", () =>
     {
         const view = fold([
             started,

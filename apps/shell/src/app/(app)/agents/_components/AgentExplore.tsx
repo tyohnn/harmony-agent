@@ -158,7 +158,7 @@ export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentR
                     <InputGroupAddon align="inline-start"><Search aria-hidden /></InputGroupAddon>
                     <InputGroupInput placeholder="이름이나 설명으로 찾기" aria-label="에이전트 찾기" value={query} onChange={(event) => setQuery(event.target.value)} />
                     {searching
-                        ? <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="검색어 지우기" onClick={() => setQuery("")}><X aria-hidden /></InputGroupButton></InputGroupAddon>
+                        ? <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="검색어 삭제" onClick={() => setQuery("")}><X aria-hidden /></InputGroupButton></InputGroupAddon>
                         : null}
                 </InputGroup>
             </div>

@@ -28,7 +28,7 @@ const shared = async <T, P>(handler: RouteHandler<P>, path: string, call: { read
     }
     catch (error)
     {
-        console.error(`[shell] 공유 창구를 서버에서 부르다가 멈췄어요(${call.method} ${path})`, error);
+        console.error(`[shell] 공유 창구를 서버에서 호출하다가 멈췄어요(${call.method} ${path})`, error);
 
         return { ok: false, error: "공유하지 못했어요. 잠시 뒤 다시 해 주세요." };
     }
@@ -55,7 +55,7 @@ export async function revokeShareAction(id: string, listed: boolean): Promise<Sh
     return got;
 }
 
-/** 공개 링크를 켠다. 열쇠는 이 답에만 있다. 이미 켜져 있으면 새 열쇠로 바꾼다 */
+/** 공개 링크를 켠다. 키는 이 답에만 있다. 이미 켜져 있으면 새 키로 바꾼다 */
 export async function publishShareAction(id: string, confirm: boolean): Promise<ShareResult<PublishedShare>>
 {
     return shared(publishPost, paths.sharePublicApi(id), { method: "POST", params: { id }, body: { confirm } }, publishedOf, UNREAD.publish);

@@ -17,10 +17,10 @@ import { ConnectSheet } from "./ConnectSheet";
 import { useConnectorActions } from "./useConnectorActions";
 
 /**
- * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 카드(주소 · 연결 · 도메인 확인, 다시 연결 · 다시 스캔 · mcp.json 내려받기) · 도구 목록을 두고,
+ * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 카드(주소 · 연결 · 도메인 확인, 다시 연결 · 다시 스캔 · mcp.json 다운로드) · 도구 목록을 두고,
  * 「다시 연결」이 「MCP 서버 연결」 시트를 연다. 커넥터 등록부의 창구(목록 · 스캔 · 도메인 확인 · 등록)를 그대로 쓴다.
  *
- * ⚠ 묶음의 MCP 서버는 하나다(ChatGPT 와 같다). 고를 것이 없어 서버 고르기와 「MCP 키」(서버 이름) 칸은 두지 않는다.
+ * ⚠ 패키지의 MCP 서버는 하나다(ChatGPT 와 같다). 선택지이 없어 서버 선택와 「MCP 키」(서버 이름) 칸은 두지 않는다.
  * ⚠ 스캔 · 도메인 확인 · 등록이 끝나면 제출의 검사도 다시 부른다(`onChanged`). 발견한 것과 머리의 MCP 설정이 함께 바뀐다.
  */
 interface McpTabProps
@@ -103,7 +103,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
                         <Search />
                         다시 스캔
                     </Button>
-                    <Button variant="ghost" size="icon-sm" aria-label="mcp.json 내려받기" onClick={() => download(server.name, server.url)}>
+                    <Button variant="ghost" size="icon-sm" aria-label="mcp.json 다운로드" onClick={() => download(server.name, server.url)}>
                         <Download />
                     </Button>
                     {note === null || sheet ? null : <span role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{note}</span>}

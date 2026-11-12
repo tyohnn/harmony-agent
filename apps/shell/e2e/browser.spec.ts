@@ -4,7 +4,7 @@ import { README, send } from "./helpers";
 import { BROWSER_STREAM_URL } from "./ports";
 
 /**
- * 자리의 브라우저(13b). 창의 커널은 가짜 스트림(`e2e/browser-stream.mjs`)을 자리의 브라우저로 돌려준다. 곁칸이 첫 말로 보기 열쇠를 보내고,
+ * 자리의 브라우저(13b). 창의 커널은 가짜 스트림(`e2e/browser-stream.mjs`)을 자리의 브라우저로 돌려준다. 사이드 패널이 첫 메시지로 보기 키를 보내고,
  * 프레임을 그리고, 클릭을 페이지의 좌표로 되돌려 `input_mouse` 로 보내며, 브라우저의 콘솔을 Web Preview 의 콘솔에 싣는지 잰다.
  */
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -33,7 +33,7 @@ test.describe("자리의 브라우저", () =>
         await expect(panel.getByRole("button", { name: "새 탭으로 열기" })).toBeEnabled();
         await expect(panel.getByRole("tab", { name: "시작" })).toHaveAttribute("aria-selected", "true");
 
-        // 곁칸의 가운데는 페이지의 가운데다. 프레임(실물 example.com, 1280 × 577)은 deviceHeight 를 720 으로 적지만 페이지는 그림이 보이는 쪽이다
+        // 사이드 패널의 가운데는 페이지의 가운데다. 프레임(실물 example.com, 1280 × 577)은 deviceHeight 를 720 으로 적지만 페이지는 그림이 보이는 쪽이다
         await screen.click();
         await expect.poll(async () => (await received()).find((message) => message.type === "input_mouse" && message.eventType === "mousePressed")).toMatchObject({ x: 640, button: "left", clickCount: 1 });
 

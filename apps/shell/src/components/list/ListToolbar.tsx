@@ -72,7 +72,7 @@ export function ListToolbar({ search, onSearch, searchLabel = "이름 또는 정
                     ? null
                     : (
                         <InputGroupAddon align="inline-end">
-                            <InputGroupButton size="icon-xs" aria-label="검색어 지우기" onClick={() => onSearch("")}><X aria-hidden /></InputGroupButton>
+                            <InputGroupButton size="icon-xs" aria-label="검색어 삭제" onClick={() => onSearch("")}><X aria-hidden /></InputGroupButton>
                         </InputGroupAddon>
                     )}
             </InputGroup>

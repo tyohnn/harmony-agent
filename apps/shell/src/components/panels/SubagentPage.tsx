@@ -11,18 +11,18 @@ import { CallsGroup } from "@/components/transcript/CallsGroup";
 import { RunningDots } from "@/components/transcript/turns";
 
 /**
- * 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 한 겹 들어가는 페이지. 실물 앱을 따른다(화면 사진, 2026-11-05).
+ * 백그라운드 작업 사이드 패널에서 하위 에이전트 줄을 누르면 한 겹 들어가는 페이지. 실물 앱을 따른다(화면 사진, 2026-11-05).
  * 머리에는 「‹ 에이전트 이름」(뒤로) · 크게 보기 · 닫기가 서고, 몸에는 그 에이전트의 대화가 선다.
  *
  * ⚠ **읽기만 한다.** 입력칸도 승인 카드도 없다. 하위 에이전트의 사건만 골라(`subagentEvents`) 세션의 대화와 같은 `fold` 로 접고,
  *    접힌 도구 호출 묶음(종류별 요약과 줄 수) · 중간에 적은 글 · 도는 도구의 설명(▸)을 차례대로 세운다.
  * ⚠ **하위 에이전트가 넘긴 보고(`SubagentHandback`)는 도구 호출이 아니라 그 에이전트의 마지막 말로 그린다.** 보고의 글은 그 호출의
  *    넣은 값(`message`)에 있다. 글을 따로 쓰지 않는 하위 에이전트(2026-11-05 녹취 `20261105-015309.jsonl` 의 Haiku)는 이 보고가 유일한 말이다.
- * ⚠ 하위 에이전트의 사건은 그 에이전트를 부른 도구 호출의 번호로 고른다. 백그라운드로 띄운 에이전트 줄은 그 번호를 `toolUseId` 로 들고,
+ * ⚠ 하위 에이전트의 사건은 그 에이전트를 호출한 도구 호출의 번호로 고른다. 백그라운드로 띄운 에이전트 줄은 그 번호를 `toolUseId` 로 들고,
  *    앞에서 부른 에이전트 줄은 `id` 가 곧 그 번호다.
- * ⚠ 도는 동안 맨 아래에 점 셋이 깜박인다. 돌고 있는지는 곁칸의 줄(`BackgroundRow`)이 말한다. 하위 에이전트의 사건에는 차례의
+ * ⚠ 도는 동안 맨 아래에 점 셋이 깜박인다. 돌고 있는지는 사이드 패널의 줄(`BackgroundRow`)이 말한다. 하위 에이전트의 사건에는 차례의
  *    시작과 끝이 없어 `fold` 의 처지로는 알 수 없다.
- * ⚠ 어느 에이전트의 페이지를 열었는지는 세션 화면이 곁칸마다 들고 있다. 다른 세션을 열면 목록으로 돌아간다.
+ * ⚠ 어느 에이전트의 페이지를 열었는지는 세션 화면이 사이드 패널마다 들고 있다. 다른 세션을 열면 목록으로 돌아간다.
  */
 export function SubagentTitle({ label, onBack }: { readonly label: string; readonly onBack: () => void })
 {
@@ -43,7 +43,7 @@ type Line =
     | { readonly kind: "text"; readonly id: string; readonly text: string }
     | { readonly kind: "calls"; readonly id: string; readonly calls: ReadonlyArray<Call> };
 
-/** 접힌 대화의 줄을 페이지의 줄로 옮긴다. 도구 묶음에서 보고를 떼어 그 묶음 뒤에 글로 세운다 */
+/** 접힌 대화의 줄을 페이지의 줄로 옮긴다. 도구 패키지에서 보고를 떼어 그 묶음 뒤에 글로 세운다 */
 const linesOf = (turns: ReadonlyArray<Turn>): ReadonlyArray<Line> => turns.flatMap((turn): Array<Line> =>
 {
     if (turn.kind === "replied")

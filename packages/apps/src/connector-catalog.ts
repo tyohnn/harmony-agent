@@ -58,7 +58,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         url: "https://mcp.supabase.com/mcp?project_ref={project_ref}&read_only={read_only}",
         variables: [
             { name: "project_ref", label: "프로젝트 ref", description: "비우면 조직의 모든 프로젝트를 다룹니다.", required: false },
-            { name: "read_only", label: "읽기 전용", description: "true 면 읽기만 하는 Postgres 사용자로 돌아요.", required: false },
+            { name: "read_only", label: "읽기 전용", description: "true 면 읽기만 하는 Postgres 사용자로 실행돼요.", required: false },
         ],
         auth: { type: "oauth", apiKey: true },
         category: "개발",

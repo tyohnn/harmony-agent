@@ -25,14 +25,14 @@ import { BrowserTabs } from "./BrowserTabs";
 import { useBrowserStream, type StreamPhase } from "./useBrowserStream";
 
 /**
- * 「브라우저」 곁칸(13b). 세션의 자리(배포 × 자리)의 샌드박스에 뜬 브라우저를 비춘다. 사람과 에이전트, 그리고 이 대화를 보는 사람이 같은 브라우저를 본다
+ * 「브라우저」 사이드 패널(13b). 세션의 자리(배포 × 자리)의 샌드박스에 뜬 브라우저를 비춘다. 사람과 에이전트, 그리고 이 대화를 보는 사람이 같은 브라우저를 본다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
  * ⚠ 띠는 늘 선다. 여기서 로그인한 계정은 에이전트와 이 대화를 보는 사람도 쓴다는 것을 사람이 알고 써야 한다.
  * ⚠ 주소 줄 · 띠 · 화면의 틀은 열리는 중에도, 켤 수 없을 때도 같다. 까닭은 화면 자리에 선다.
  * ⚠ 「새 탭으로 열기」는 사람의 브라우저로 여는 것이라 자리의 브라우저의 로그인을 잇지 않는다.
  * ⚠ 스트림 잇기와 입력의 좌표는 `useBrowserStream` 이 한다. 틀은 AI Elements 의 Web Preview 이고 화면 자리에 iframe 대신 캔버스를 둔다.
- * ⚠ 생김새는 클로드 데스크톱 앱의 브라우저 곁칸을 따른다(2026-11-09 화면 사진): 탭 줄 · 뒤로 · 앞으로 · 새로고침 · 「URL 입력」 · 빈 탭의 안내. 콘솔은 ⋯ 메뉴가 연다.
+ * ⚠ 생김새는 클로드 데스크톱 앱의 브라우저 사이드 패널을 따른다(2026-11-09 화면 사진): 탭 줄 · 뒤로 · 앞으로 · 새로고침 · 「URL 입력」 · 빈 탭의 안내. 콘솔은 ⋯ 메뉴가 연다.
  * ⚠ 뒤로 · 앞으로 · 탭은 스트림에 그런 말이 없어 창구로 커널에 시킨다(agent-browser 의 `back` · `forward` · `tab`). 하는 동안 새로고침 단추가 스피너가 된다.
  * ⚠ 「새로고침」은 지금 주소를 다시 연다.
  */
@@ -136,7 +136,7 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
 
     const onKey = (eventType: "keyDown" | "keyUp") => (event: KeyboardEvent<HTMLCanvasElement>): void =>
     {
-        // Tab 과 화살표 · 글자 키가 창이 아니라 자리의 브라우저로 가게 막는다. Escape 는 곁칸을 빠져나가게 둔다
+        // Tab 과 화살표 · 글자 키가 창이 아니라 자리의 브라우저로 가게 막는다. Escape 는 사이드 패널을 빠져나가게 둔다
         if (event.key === "Escape")
         {
             return;

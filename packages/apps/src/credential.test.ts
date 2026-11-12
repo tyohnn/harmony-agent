@@ -100,7 +100,7 @@ describe("범위가 모자란 도구(2026-11-06 에 다시 정함)", () =>
 
 describe("자격 증명의 주인", () =>
 {
-    it("주인은 조직 공개 · 팀 · 프로젝트 · 사람 · 배포의 에이전트 계정의 열쇠만 받는다", () =>
+    it("주인은 조직 공개 · 팀 · 프로젝트 · 사람 · 배포의 에이전트 계정의 키만 받는다", () =>
     {
         expect(["org", "team:t1", "project:p1", "person:u1", "agent:d1"].every(validHolder)).toBe(true);
         expect(["", "me", "team:", "person:a:b", "person:a/b", "org:1", "user:u1", "agent:"].some(validHolder)).toBe(false);

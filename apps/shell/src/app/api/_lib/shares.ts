@@ -32,7 +32,7 @@ export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): 
 };
 
 /**
- * 공개 링크의 답과 쪽에 거는 머리(3b). 저장하지 않고, 검색에 싣지 않으며, 다른 출처로 가는 요청에 주소(열쇠)를 싣지 않는다.
+ * 공개 링크의 답과 쪽에 거는 머리(3b). 저장하지 않고, 검색에 싣지 않으며, 다른 출처로 가는 요청에 주소(키)를 싣지 않는다.
  * 쪽(`/p/[token]`)에는 `next.config.ts` 가 같은 값을 건다
  */
 export const PUBLIC_HEADERS: Readonly<Record<string, string>> = {

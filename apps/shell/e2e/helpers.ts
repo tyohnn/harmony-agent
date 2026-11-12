@@ -9,7 +9,7 @@ export const README = "README 의 오타를 고쳐 줘";
 export const REMOVE = "할 일을 지우는 remove 명령을 더해 줘";
 export const REMOVE_FOLLOW_UP = "README 에도 그 명령을 적어 줘";
 
-/** 테이프 시나리오 `recordings/readme-typo` 의 첫 말. 재생하면 모델만 테이프가 답하고 도구는 진짜로 돈다(2026-11-09) */
+/** 테이프 시나리오 `recordings/readme-typo` 의 첫 메시지. 재생하면 모델만 테이프가 답하고 도구는 진짜로 돈다(2026-11-09) */
 export const TAPED_README = "README 의 오타를 찾아서 고쳐 줘";
 
 export const IDLE = "Claude에게 질문하거나 작업을 시작하세요...";
@@ -21,21 +21,21 @@ export const transcript = (page: Page) => page.getByRole("region", { name: "대�
 
 /**
  * 대화 안에 선 앱 화면들. 화면(iframe)은 대화의 DOM 이 아니라 무대의 층에 서고 대화에는 빈 자리만 남으므로(2026-11-11) 층에서 찾는다.
- * 층에 뜬 화면(곁칸 · 크게 보기 · 작은 창)은 `app-widget-overlay` 라 여기에 들지 않는다. 차례는 화면이 처음 선 차례다.
+ * 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 창)은 `app-widget-overlay` 라 여기에 들지 않는다. 차례는 화면이 처음 선 차례다.
  */
 export const appWidgets = (page: Page) => page.locator('[data-slot="widget-overlay"] [data-slot="app-widget"]');
 
-/** 사이드바 머리의 조직 이름. 「조직 고르기, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
-export const orgMenuTrigger = (page: Page) => page.getByRole("button", { name: /^조직 고르기, 지금 / });
+/** 사이드바 머리의 조직 이름. 「조직 선택, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
+export const orgMenuTrigger = (page: Page) => page.getByRole("button", { name: /^조직 선택, 지금 / });
 
 /** 지금 조직이 `name` 인지 잰다 */
 export const expectCurrentOrg = async (page: Page, name: string): Promise<void> =>
 {
-    await expect(orgMenuTrigger(page)).toHaveAccessibleName(`조직 고르기, 지금 ${name}`);
+    await expect(orgMenuTrigger(page)).toHaveAccessibleName(`조직 선택, 지금 ${name}`);
 };
 
 /**
- * 조직 이름을 눌러 조직 고르기를 펼친다. 서버가 그린 단추는 하이드레이션 전에도 보여서, 그때 누르면 아무 일도 없다.
+ * 조직 이름을 눌러 조직 선택를 펼친다. 서버가 그린 단추는 하이드레이션 전에도 보여서, 그때 누르면 아무 일도 없다.
  * 펼쳐질 때까지 다시 누른다.
  */
 export const openOrgMenu = async (page: Page): Promise<void> =>
@@ -53,7 +53,7 @@ export const openOrgMenu = async (page: Page): Promise<void> =>
     }).toPass();
 };
 
-/** 조직 고르기에서 다른 조직으로 옮겨 간다. 옮기면 문서를 다시 읽는다 */
+/** 조직 선택에서 다른 조직으로 옮겨 간다. 옮기면 문서를 다시 읽는다 */
 export const switchOrg = async (page: Page, name: string): Promise<void> =>
 {
     await openOrgMenu(page);
@@ -62,8 +62,8 @@ export const switchOrg = async (page: Page, name: string): Promise<void> =>
 };
 
 /**
- * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 단추는 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 올리면 아무 일도 없다.
- * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 올리기 전에 부른다.
+ * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 단추는 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 업로드하면 아무 일도 없다.
+ * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 업로드 전에 부른다.
  */
 export const driveReady = async (page: Page): Promise<void> =>
 {
@@ -71,7 +71,7 @@ export const driveReady = async (page: Page): Promise<void> =>
 };
 
 /**
- * 새 배포 하나와의 DM 을 첫 말을 보낼 화면(`/sessions?instance=`)에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
+ * 새 배포 하나와의 DM 을 첫 메시지를 보낼 화면(`/sessions?instance=`)에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
  * 테스트마다 새 배포를 세워야 다른 실행의 DM 과 섞이지 않는다.
  */
 export const newDm = async (page: Page): Promise<string> =>
@@ -84,7 +84,7 @@ export const newDm = async (page: Page): Promise<string> =>
     return deployment;
 };
 
-/** 새 배포와의 DM 에 첫 말을 보내고 그 DM 의 화면으로 간다 */
+/** 새 배포와의 DM 에 첫 메시지를 보내고 그 DM 의 화면으로 간다 */
 export const send = async (page: Page, text: string): Promise<void> =>
 {
     await newDm(page);
@@ -93,7 +93,7 @@ export const send = async (page: Page, text: string): Promise<void> =>
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 };
 
-/** 새 배포와의 DM 에 첫 말을 보내고 그 DM 의 화면으로 간다. DM 은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
+/** 새 배포와의 DM 에 첫 메시지를 보내고 그 DM 의 화면으로 간다. DM 은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
 export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<void> =>
 {
     const deployment = await deploy(page.request, `비서 ${crypto.randomUUID().slice(0, 8)}`);

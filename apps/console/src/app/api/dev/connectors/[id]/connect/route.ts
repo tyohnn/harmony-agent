@@ -13,7 +13,7 @@ import { asPerson } from "../../../../_lib/kernel";
  * | 200 | `{ authorizationUrl }` · 끊었다 |
  * | 404 | 커넥터가 없거나 내 것이 아니다 |
  * | 422 | 지켜지지 않는 서버 · 인가 서버를 찾지 못함 · 동적 등록을 받지 않음 · 등록 실패 |
- * | 503 | 금고의 열쇠가 없거나 콘솔의 바깥 주소(`OS_CONSOLE_URL`)가 정해지지 않았다 |
+ * | 503 | 금고의 키가 없거나 콘솔의 바깥 주소(`OS_CONSOLE_URL`)가 정해지지 않았다 |
  */
 type Params = { params: Promise<{ id: string }> };
 

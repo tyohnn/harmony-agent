@@ -20,7 +20,7 @@ import { AccountStep } from "./AccountStep";
  * 리뷰 정보 시트. ChatGPT 의 제출처럼 다섯 단계(나라와 번역 · 리뷰 계정 · 성공 케이스 · 실패 케이스 · 보조 자료)를 위의 단계 표시로 오가고,
  * 아래에서 이전 · 저장 · 다음을 누른다. 어느 단계든 바로 누를 수 있다.
  *
- * ⚠ 나라 · 번역 · 케이스는 묶음 ZIP 이 정해 읽기만 한다. 릴리스 노트 · 데모 영상도 ZIP 에 있으면 읽기만 하고, 없을 때만 적어 리뷰 초안으로 저장한다.
+ * ⚠ 나라 · 번역 · 케이스는 패키지 ZIP 이 정해 읽기만 한다. 릴리스 노트 · 데모 영상도 ZIP 에 있으면 읽기만 하고, 없을 때만 적어 리뷰 초안으로 저장한다.
  * ⚠ 리뷰 계정은 저장하면 커널이 봉인해 초안에 둔다(`AccountStep.tsx`).
  */
 interface ReviewSheetProps
@@ -35,11 +35,11 @@ interface ReviewSheetProps
     readonly onSave: () => void;
     readonly saving: boolean;
     readonly note: string | null;
-    /** 심사용 메일. 있으면 리뷰 계정의 메일 방식을 고를 수 있다 */
+    /** 심사용 메일. 있으면 리뷰 계정의 메일 방식을 선택할 수 있다 */
     readonly reviewEmail: string | undefined;
 }
 
-const ZIP_NOTE = { title: "읽기만 하는 칸은 묶음 ZIP이 정해요", description: "바꾸려면 묶음 ZIP을 고쳐 새 버전으로 올려 주세요." };
+const ZIP_NOTE = { title: "읽기만 하는 칸은 패키지 ZIP이 정해요", description: "바꾸려면 패키지 ZIP을 고쳐 새 버전으로 업로드해 주세요." };
 
 function StepBar({ packaged, form, step, onStep }: { readonly packaged: Packaged; readonly form: ReviewForm; readonly step: StepId; readonly onStep: (step: StepId) => void })
 {
@@ -88,7 +88,7 @@ function CaseTabs({ kind, label, cases, count }: { readonly kind: "positive" | "
 {
     if (cases.length === 0)
     {
-        return <ErrorText size="sm">묶음 ZIP에 {label}가 없어요. plugin.json의 extensions.com.openai.review.test_cases에 {count}개를 적어 주세요.</ErrorText>;
+        return <ErrorText size="sm">패키지 ZIP에 {label}가 없어요. plugin.json의 extensions.com.openai.review.test_cases에 {count}개를 적어 주세요.</ErrorText>;
     }
 
     return (
@@ -106,11 +106,11 @@ function CaseTabs({ kind, label, cases, count }: { readonly kind: "positive" | "
                 {cases.map((entry, index) => (
                     <TabsContent key={index} value={index} className="flex flex-col gap-4 p-4">
                         <ReadOnly id={`${kind}-${index}-description`} label="시나리오" value={entry.description} />
-                        <ReadOnly id={`${kind}-${index}-prompt`} label="말" value={entry.prompt} />
+                        <ReadOnly id={`${kind}-${index}-prompt`} label="프롬프트" value={entry.prompt} />
                         {kind === "positive"
                             ? (
                                 <>
-                                    <ReadOnly id={`${kind}-${index}-tool`} label="불릴 도구" value={entry.tool} />
+                                    <ReadOnly id={`${kind}-${index}-tool`} label="호출될 도구" value={entry.tool} />
                                     <ReadOnly id={`${kind}-${index}-expected`} label="기대 결과" value={entry.expected} multiline />
                                 </>
                             )
@@ -201,7 +201,7 @@ function StepBody({ packaged, form, step, reviewEmail, onChange }: { readonly pa
             return (
                 <section aria-labelledby="step-heading" className="flex flex-col gap-4">
                     <Heading>3. 성공 케이스</Heading>
-                    <Lead>심사자가 그대로 따라 해 볼 케이스예요. 앱의 주요 쓰임새를 고루 담아 주세요.</Lead>
+                    <Lead>심사자가 그대로 따라 해 볼 케이스예요. 앱의 주요 사용량을 고루 담아 주세요.</Lead>
                     <CaseTabs kind="positive" label="성공 케이스" cases={packaged.positive} count={POSITIVE_CASES} />
                 </section>
             );
@@ -209,7 +209,7 @@ function StepBody({ packaged, form, step, reviewEmail, onChange }: { readonly pa
             return (
                 <section aria-labelledby="step-heading" className="flex flex-col gap-4">
                     <Heading>4. 실패 케이스</Heading>
-                    <Lead>앱이 불리면 안 되는 말이에요. 앱과 비슷해 보이지만 상관없는 말이면 좋아요.</Lead>
+                    <Lead>앱이 호출되면 안 되는 프롬프트예요. 앱과 비슷해 보이지만 상관없는 프롬프트면 좋아요.</Lead>
                     <CaseTabs kind="negative" label="실패 케이스" cases={packaged.negative} count={NEGATIVE_CASES} />
                 </section>
             );

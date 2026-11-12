@@ -33,7 +33,7 @@ export type Issues = ReadonlyArray<EnvironmentIssue>;
 const VCPUS = [1, 2, 4, 6, 8] as const;
 
 export const MCP_TOGGLE = "MCP 서버 허용"; // ux-writing: 에이전트 구성의 「MCP 서버」와 같은 이름이다
-const MCP_HINT = "에이전트에 적은 MCP 서버에 닿아요."; // ux-writing: 에이전트 구성의 「MCP 서버」와 같은 이름이다
+const MCP_HINT = "에이전트에 적은 MCP 서버에 연결할 수 있어요."; // ux-writing: 에이전트 구성의 「MCP 서버」와 같은 이름이다
 
 const EXAMPLES: Readonly<Record<PackageManager, string>> = {
     apt: "예: graphviz",
@@ -117,7 +117,7 @@ export function NetworkFields({ form, issues, onChange }: { readonly form: Envir
                     <Alert variant="destructive">
                         <TriangleAlert aria-hidden />
                         <AlertTitle>어디로든 요청을 보낼 수 있어요</AlertTitle>
-                        <AlertDescription>읽은 글에 숨은 지시가 있으면 파일과 열쇠가 새어 나갈 수 있어요.</AlertDescription>
+                        <AlertDescription>읽은 글에 숨은 지시가 있으면 파일과 키가 새어 나갈 수 있어요.</AlertDescription>
                     </Alert>
                 )
                 : (
@@ -126,7 +126,7 @@ export function NetworkFields({ form, issues, onChange }: { readonly form: Envir
                             <Textarea aria-label="허용 호스트" rows={3} className="font-mono" placeholder="예: api.example.com" value={form.hosts} onChange={(event) => onChange({ hosts: event.target.value })} {...invalidProps("environment-hosts-error", hostIssues[0])} />
                         </Field>
                         {hostIssues.map((issue) => <FieldError key={issue} id="environment-hosts-error">{issue}</FieldError>)}
-                        <Toggle id="allow-package-managers" label="패키지 관리자 허용" hint="npm · PyPI 같은 패키지 저장소와 GitHub에 닿아요." checked={form.packageManagers} onChange={(packageManagers) => onChange({ packageManagers })} />
+                        <Toggle id="allow-package-managers" label="패키지 관리자 허용" hint="npm · PyPI 같은 패키지 저장소와 GitHub에 연결할 수 있어요." checked={form.packageManagers} onChange={(packageManagers) => onChange({ packageManagers })} />
                         {managerIssues.map((issue) => <FieldError key={issue} id="environment-package-managers-error">{issue}</FieldError>)}
                         <Toggle id="allow-mcp-servers" label={MCP_TOGGLE} hint={MCP_HINT} checked={form.mcpServers} onChange={(mcpServers) => onChange({ mcpServers })} />
                         {nothing ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">지금은 어디로도 요청을 보낼 수 없어요.</p> : null}
@@ -175,7 +175,7 @@ export function ComputerFields({ form, apps, issues, onChange }: { readonly form
             {vcpuIssues.map((issue) => <FieldError key={issue} id="environment-vcpus-error">{issue}</FieldError>)}
             <div className="flex flex-col gap-2">
                 <span className="font-medium">앱 자격 증명</span>
-                <Choice label="앱 자격 증명" value={form.vault} options={[{ value: "all", label: "모든 앱" }, { value: "listed", label: "고른 앱만" }]} onChange={(vault) => onChange({ vault })} />
+                <Choice label="앱 자격 증명" value={form.vault} options={[{ value: "all", label: "모든 앱" }, { value: "listed", label: "선택한 앱만" }]} onChange={(vault) => onChange({ vault })} />
                 {form.vault === "all"
                     ? null
                     : apps.length === 0

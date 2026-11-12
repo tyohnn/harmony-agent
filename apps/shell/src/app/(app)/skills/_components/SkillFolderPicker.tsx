@@ -9,10 +9,10 @@ import type { SkillSource } from "@/lib/skillsApi";
 import { pickFolder, sizeLabel, type PickedFile } from "@/lib/skillFolder";
 
 /**
- * 스킬 폴더 고르기(2026-11-07). 고르면 `SKILL.md` 글 대신 폴더가 판이 된다.
+ * 스킬 폴더 선택(2026-11-07). 고르면 `SKILL.md` 글 대신 폴더가 판이 된다.
  *
  * ⚠ 폴더를 고르는 입력은 `webkitdirectory` 다. 표준 속성이 아니라 React 가 타입을 모르므로 ref 로 단다.
- * ⚠ `zone` 이면 끌어 놓는 판이 선다(2026-11-08). 끌어 놓은 폴더는 `webkitGetAsEntry` 로 내려가며 읽고, 고른 폴더와 같은 모양(`webkitRelativePath`)으로 맞춰 같은 검사를 지난다.
+ * ⚠ `zone` 이면 끌어 놓는 판이 선다(2026-11-08). 끌어 놓은 폴더는 `webkitGetAsEntry` 로 내려가며 읽고, 선택한 폴더와 같은 모양(`webkitRelativePath`)으로 맞춰 같은 검사를 지난다.
  */
 type FolderSource = Extract<SkillSource, { kind: "folder" }>;
 
@@ -121,7 +121,7 @@ export function SkillFolderPicker({ label, folder, onFolder, disabled, zone = fa
     const controls = (
         <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => input.current?.click()}>
-                <Folder data-icon="inline-start" aria-hidden />폴더 고르기
+                <Folder data-icon="inline-start" aria-hidden />폴더 선택
             </Button>
             <input
                 ref={(node) =>
@@ -144,7 +144,7 @@ export function SkillFolderPicker({ label, folder, onFolder, disabled, zone = fa
                 : (
                     <>
                         <span className="text-[length:var(--ui-text-sm)]">{`파일 ${folder.files.length}개 · ${sizeLabel(size)}`}</span>
-                        <Button type="button" variant="ghost" size="icon-sm" aria-label="고른 폴더 빼기" onClick={() => onFolder(null)}><X aria-hidden /></Button>
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label="선택한 폴더 제거" onClick={() => onFolder(null)}><X aria-hidden /></Button>
                     </>
                 )}
         </div>
@@ -166,13 +166,13 @@ export function SkillFolderPicker({ label, folder, onFolder, disabled, zone = fa
                         onDragLeave={() => setOver(false)}
                         onDrop={drop}
                     >
-                        <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">여기에 스킬 폴더를 끌어 놓거나 골라 주세요</span>
+                        <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">여기에 스킬 폴더를 끌어 놓거나 선택해 주세요</span>
                         {controls}
                     </div>
                 )
                 : controls}
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-            {folder === null || skipped === 0 ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{`숨김 파일 ${skipped}개는 빼고 올려요.`}</p>}
+            {folder === null || skipped === 0 ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{`숨김 파일 ${skipped}개는 제외하고 업로드해요.`}</p>}
         </div>
     );
 }

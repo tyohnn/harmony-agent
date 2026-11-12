@@ -1,9 +1,9 @@
 import { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, type TurnOptions } from "@os-playground/session";
 
 /**
- * 입력칸이 고른 모델 · 노력 · 권한 방식의 기본값.
+ * 입력칸이 선택한 모델 · 노력 · 권한 방식의 기본값.
  *
- * ⚠ 고른 것은 이 브라우저에 기억한다(`localStorage`). 새 세션을 열 때 지난번에 고른 것으로 시작한다. 읽지 못하면 기본값이다.
+ * ⚠ 선택한 것은 이 브라우저에 기억한다(`localStorage`). 새 세션을 열 때 지난번에 선택한 것으로 시작한다. 읽지 못하면 기본값이다.
  */
 const KEY = "os-playground:turn-options";
 
@@ -47,6 +47,6 @@ export const storeOptions = (options: TurnOptions): void =>
     }
     catch
     {
-        // 기억하지 못해도 고른 것은 이번 화면에서 그대로 쓴다
+        // 기억하지 못해도 선택한 것은 이번 화면에서 그대로 쓴다
     }
 };

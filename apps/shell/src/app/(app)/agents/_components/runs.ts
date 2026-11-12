@@ -3,7 +3,7 @@ import type { Tone } from "@os-playground/blocks/tone";
 import type { DeploymentRunRow } from "@/lib/agentsApi";
 
 /**
- * 배포 상세 › 실행 기록 표의 순수 규칙: 번호 · 깨운 것과 결과의 말 · 조건으로 거르기.
+ * 배포 상세 › 실행 기록 표의 순수 규칙: 번호 · 실행 계기과 결과의 말 · 조건으로 거르기.
  *
  * ⚠ 실행의 결과는 실행이 세션을 열었는지다(`started` 열리는 중 · `succeeded` 열림 · `failed` 못 엶). 세션이 그 뒤 어떻게 됐는지는 「세션 상태」 칸이 따로 보인다.
  */
@@ -42,10 +42,10 @@ export interface RunFilters
     readonly result: ResultFilter;
 }
 
-/** 앱 이벤트나 앱이 청한 깨우기가 깨운 실행은 「앱」이다. 그 밖은 깨운 길(`trigger`) 그대로다 */
+/** 앱 이벤트나 앱이 요청한 실행가 깨운 실행은 「앱」이다. 그 밖은 깨운 길(`trigger`) 그대로다 */
 const triggerOf = (run: DeploymentRunRow): Exclude<TriggerFilter, "all"> => (run.source === undefined ? run.trigger : "app");
 
-/** 번호(보이는 번호나 장부의 번호)가 정확히 같은 실행만 찾고, 깨운 것과 결과로 좁힌다. 빈 검색어는 모두 맞는다 */
+/** 번호(보이는 번호나 장부의 번호)가 정확히 같은 실행만 찾고, 실행 계기과 결과로 좁힌다. 빈 검색어는 모두 맞는다 */
 export const filterRuns = <T extends DeploymentRunRow>(runs: ReadonlyArray<T>, filters: RunFilters): ReadonlyArray<T> =>
 {
     const needle = filters.query.trim();

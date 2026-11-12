@@ -105,7 +105,7 @@ describe("toggleFacetValue", () =>
 
 describe("resolvePillValues", () =>
 {
-    it("고른 값이 여럿이면 여럿 그대로 담긴다 — 다중 선택이다", () =>
+    it("선택한 값이 여럿이면 여럿 그대로 담긴다 — 다중 선택이다", () =>
     {
         expect(resolvePillValues({}, "status", ["pending", "review"]).facets).toEqual({
             status: ["pending", "review"],

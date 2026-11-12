@@ -58,7 +58,7 @@ const columnLabel = (column: DataColumn): string =>
     return typeof header === "string" ? header : column.id;
 };
 
-/** 전역 검색(9). 값은 view.globalFilter 이고 지우기 버튼은 값이 있을 때만 붙는다 */
+/** 전역 검색(9). 값은 view.globalFilter 이고 삭제 버튼은 값이 있을 때만 붙는다 */
 function GlobalSearch()
 {
     const { state, meta } = useDataTable();
@@ -125,7 +125,7 @@ function TextFilter({ column }: Readonly<{ column: DataColumn }>)
  * 패싯 열 필터(12). 선택지는 spec 의 facetOptions 가 우선이고, 없으면 데이터의 고유값에서 만든다.
  *
  * ⚠ **고유값은 거르기 전의 행에서 뽑는다.** `getFacetedUniqueValues()` 는 다른 열의 조건을 반영하므로,
- *    제목 검색이 한 줄도 남기지 않으면 회사와 담당의 선택지가 통째로 비어 고를 것도 되돌릴 것도
+ *    제목 검색이 한 줄도 남기지 않으면 회사와 담당의 선택지가 통째로 비어 선택지도 되돌릴 것도
  *    없는 막다른 골목이 된다(2026-09-21 실측). 선택지는 조건과 무관하게 같은 자리에 있어야 한다.
  */
 function FacetFilter({ column }: Readonly<{ column: DataColumn }>)
@@ -170,7 +170,7 @@ function FacetFilter({ column }: Readonly<{ column: DataColumn }>)
         column.setFilterValue(next.length > 0 ? next : undefined);
     };
 
-    /* ⚠ 고른 값을 `options` 에서 찾아 그리지 않는다. 선택지가 비면 걸린 조건까지 칩에서 사라져,
+    /* ⚠ 선택한 값을 `options` 에서 찾아 그리지 않는다. 선택지가 비면 걸린 조건까지 칩에서 사라져,
        무엇이 걸려 있는지 모른 채 화면만 비는 일이 생긴다. 이름을 못 찾으면 값을 그대로 적는다. */
     const labelOf = new Map(options.map((option) => [option.value, option.label]));
     const summary = facetSummary(selected.map((value) => labelOf.get(value) ?? value), labels.selected);
@@ -267,7 +267,7 @@ function SortRuleRow(
     );
 }
 
-/** 다중 정렬 편집기(32). 규칙 목록 · 방향 · 순서 · 추가 · 지우기 */
+/** 다중 정렬 편집기(32). 규칙 목록 · 방향 · 순서 · 추가 · 삭제 */
 function SortMenu()
 {
     const { state, actions, meta } = useDataTable();

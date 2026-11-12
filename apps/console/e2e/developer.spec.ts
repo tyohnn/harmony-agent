@@ -4,11 +4,11 @@ import { strToU8, zipSync } from "fflate";
 import { SAMPLE_APP_URL, SHELL_URL } from "./ports";
 
 /**
- * 개발자 콘솔의 길(7c → 7d-1). 개발자가 콘솔에서 커넥터를 등록해 도메인을 확인하고, 묶음 ZIP 을 올려 판을 내고, 심사자가 콘솔에서 승인하면
- * 게시해서, 사람이 창의 스토어에서 설치하고 딥링크 「앱 열기」로 첫 말을 채운 세션 열기 화면까지 간다.
+ * 개발자 콘솔의 길(7c → 7d-1). 개발자가 콘솔에서 커넥터를 등록해 도메인을 확인하고, 패키지 ZIP 을 올려 판을 내고, 심사자가 콘솔에서 승인하면
+ * 게시해서, 사람이 창의 스토어에서 설치하고 딥링크 「앱 열기」로 첫 메시지를 채운 세션 열기 화면까지 간다.
  *
  * ⚠ 장부는 실행마다 쌓인다. 앱 번호와 커넥터의 주소는 실행마다 새로 짓는다. 세션은 열지 않는다(재생 모드는 녹취에 없는 말로 세션을 열지 못한다).
- * ⚠ 묶음의 서버 주소는 등록한 커넥터의 주소와 같아야 제출의 검사(커넥터 · 도메인 · 서버 · 도구 주석)를 지난다.
+ * ⚠ 패키지의 서버 주소는 등록한 커넥터의 주소와 같아야 제출의 검사(커넥터 · 도메인 · 서버 · 도구 주석)를 지난다.
  * ⚠ 본보기 앱은 `PUT /challenge` 로 넣은 토큰을 `/.well-known/os-playground-challenge` 로 돌려준다(시험용 자리).
  * ⚠ 본보기 앱의 도전 토큰은 서버 하나에 하나뿐이다. 토큰은 커넥터 주소마다 다르므로 도메인 확인이 있는 시험끼리 나란히 돌면 서로의 토큰을 덮는다. 그래서 이 파일은 차례로 돌린다.
  */
@@ -81,9 +81,9 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await verifiedConnector(page, url, "할 일 카드", `conn-${tag}`);
 
     await page.goto("/apps");
-    await page.getByLabel("묶음 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
-    await page.getByRole("button", { name: "올리기" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "버전을 올렸어요." })).toBeVisible();
+    await page.getByLabel("패키지 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
+    await page.getByRole("button", { name: "업로드" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "버전을 업로드했어요." })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("console-apps.png") });
 
     const app = page.locator(`[data-bundle="${appId}"]`);
@@ -123,8 +123,8 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await sheet.getByLabel("아이디", { exact: true }).fill("review@example.com");
     await sheet.getByLabel("비밀번호", { exact: true }).fill("시험용-비밀");
     await sheet.getByRole("button", { name: "성공 케이스", exact: true }).click();
-    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).toHaveValue("성공 말 1");
-    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).not.toBeEditable();
+    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("프롬프트", { exact: true })).toHaveValue("성공 말 1");
+    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("프롬프트", { exact: true })).not.toBeEditable();
     await sheet.getByRole("button", { name: "나라와 번역" }).click();
     await expect(sheet.getByRole("list", { name: "받을 나라" })).toHaveText("KR");
     await sheet.getByRole("button", { name: "보조 자료" }).click();
@@ -207,18 +207,18 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     for (const [prompt, tool] of [["카드 보여 줘", "list_cards"], ["카드 보관해 줘", "archive_card"]] as const)
     {
         await page.getByLabel("사람이 말한 것").fill(prompt);
-        await page.getByLabel("불러야 할 도구 (선택)").fill(tool);
+        await page.getByLabel("호출해야 할 도구 (선택)").fill(tool);
         await page.getByRole("button", { name: "담기" }).click();
         await expect(page.getByRole("list", { name: "평가 케이스" })).toContainText(prompt);
     }
 
     await expect(page.getByRole("heading", { name: "평가 세트 · 10개" })).toBeVisible();
-    await page.getByRole("button", { name: "돌리기" }).click();
+    await page.getByRole("button", { name: "실행하기" }).click();
 
     const run = page.locator('[data-slot="eval-run"]');
 
     await expect(run.locator('[data-slot="eval-summary"]')).toHaveText("통과 9 · 실패 1");
-    await expect(run.locator('[data-eval-result="pass"]').filter({ hasText: "카드 보여 줘" })).toContainText("부른 도구 list_cards");
+    await expect(run.locator('[data-eval-result="pass"]').filter({ hasText: "카드 보여 줘" })).toContainText("호출한 도구 list_cards");
     await expect(run.locator('[data-eval-result="fail"]').filter({ hasText: "카드 보관해 줘" })).toContainText("archive_card가 실패했어요.");
     await expect(run).toContainText("시험 실행기");
     await run.scrollIntoViewIfNeeded();
@@ -227,11 +227,11 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     await page.getByRole("button", { name: "할 일 카드 스토어판 메뉴" }).click();
     await page.getByRole("menuitem", { name: "앱 열기" }).click();
-    await expect(page.getByLabel("첫 말")).toHaveValue("할 일 카드 스토어판 앱으로 할 일을 도와줘");
+    await expect(page.getByLabel("첫 메시지")).toHaveValue("할 일 카드 스토어판 앱으로 할 일을 도와줘");
     await expect(page.getByRole("button", { name: "새 세션에서 열기" })).toBeEnabled();
 
     await page.goto(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
-    await expect(page.getByLabel("첫 말")).toHaveValue("카드 보여 줘");
+    await expect(page.getByLabel("첫 메시지")).toHaveValue("카드 보여 줘");
 
     await page.goto(`${SHELL_URL}/apps`);
     await expect(page.locator(`[data-app="${appId}"] [data-slot="logo-tile"] img`)).toHaveAttribute("src", new RegExp(`^/api/store/apps/${appId}/logo\\?v=`));
@@ -241,11 +241,11 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await expect(page).toHaveURL(new RegExp(`/apps/${appId}\\?then=open$`));
 
     await page.goto(`/apps/${appId}/playground`);
-    await expect(page.getByLabel("첫 말")).toHaveValue("할 일 카드 보여 줘");
-    await page.getByLabel("첫 말").fill("카드 보여 줘");
+    await expect(page.getByLabel("첫 메시지")).toHaveValue("할 일 카드 보여 줘");
+    await page.getByLabel("첫 메시지").fill("카드 보여 줘");
     await page.getByRole("button", { name: "창에서 써 보기" }).click();
     await expect(page).toHaveURL(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
-    await expect(page.getByLabel("첫 말")).toHaveValue("카드 보여 줘");
+    await expect(page.getByLabel("첫 메시지")).toHaveValue("카드 보여 줘");
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
 });
 
@@ -258,13 +258,13 @@ test("검사에 걸린 묶음은 판이 서지 않고 고칠 곳을 모두 보�
 
     const broken = Buffer.from(zipSync({ "plugin.json": strToU8(JSON.stringify({ name: `bad-${tag}`, version: "v1" })), "hooks/hooks.json": strToU8("{}") }));
 
-    await page.getByLabel("묶음 ZIP").setInputFiles({ name: "bad.zip", mimeType: "application/zip", buffer: broken });
-    await page.getByRole("button", { name: "올리기" }).click();
+    await page.getByLabel("패키지 ZIP").setInputFiles({ name: "bad.zip", mimeType: "application/zip", buffer: broken });
+    await page.getByRole("button", { name: "업로드" }).click();
 
     const issues = page.getByRole("list", { name: "고칠 곳" });
 
     await expect(issues).toContainText("mcp.json 파일이 없어요.");
-    await expect(issues).toContainText("훅은 올릴 수 없어요.");
+    await expect(issues).toContainText("훅은 업로드할 수 없어요.");
     await expect(issues).toContainText("1.2.3 모양의 버전을 적어 주세요.");
 });
 
@@ -304,8 +304,8 @@ test("지켜지는 본보기 앱을 「MCP 서버 연결」의 연결하기로 �
     expect([200, 201, 409]).toContain(registered.status());
 
     await page.goto("/apps");
-    await page.getByLabel("묶음 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
-    await page.getByRole("button", { name: "올리기" }).click();
+    await page.getByLabel("패키지 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
+    await page.getByRole("button", { name: "업로드" }).click();
     await page.locator(`[data-bundle="${appId}"]`).getByRole("button", { name: "제출하기" }).click();
     await page.getByRole("tab", { name: "MCP" }).click();
     await page.getByRole("button", { name: "다시 연결" }).click();

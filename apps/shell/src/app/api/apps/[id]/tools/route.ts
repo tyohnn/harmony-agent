@@ -7,16 +7,16 @@ import { failureLine, failureResponse } from "@/lib/appFailure";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 화면이 부른 도구를 그 앱의 MCP 서버로 넘긴다(`tools/call` · `window.openai.callTool`). 모델을 지나지 않는다.
+ * 화면이 호출한 도구를 그 앱의 MCP 서버로 넘긴다(`tools/call` · `window.openai.callTool`). 모델을 지나지 않는다.
  *
- * ⚠ `sessionId` 를 주면 그 세션을 읽는 열쇠를 도구 호출의 `_meta["os-playground/session"]` 에 실어 보낸다. 앱 서버가 그것으로
+ * ⚠ `sessionId` 를 주면 그 세션을 읽는 키를 도구 호출의 `_meta["os-playground/session"]` 에 실어 보낸다. 앱 서버가 그것으로
  *    읽기 API 를 부른다. `locale` · `userAgent` 는 `_meta["openai/locale"]` · `_meta["openai/userAgent"]` 로, `timeZone` 은 locale 의 나라와 함께
  *    `_meta["openai/userLocation"]` 으로 간다. 앱마다 다른 가명(`openai/subject` · `openai/organization` · `openai/session`)은 커널이 싣는다.
  * ⚠ `stream: true` 면 답을 NDJSON 으로 흘린다. 앱이 진행을 알리면 `{ type: "progress" }` 줄이, 끝나면 `{ type: "result" }` 나
  *    `{ type: "error" }` 줄이 선다. 창이 요청을 끊으면(`request.signal`) 앱 서버에 보낸 호출도 끊는다(7b).
  * ⚠ 답은 MCP 의 CallToolResult 그대로다. 호스트가 화면에 그대로 돌려준다.
- * ⚠ 부름마다 앱이 한 일(`widget.tool`)로 남긴다(9단계). 개발자 기록의 쓰임새가 모델이 부른 도구와 함께 센다.
- * ⚠ `drive: true` 면 드라이브의 링크로 연 화면이 부른 도구다. 세션 없이 부른 사람의 연결만 싣는다(`linkOpenerConfig`, 2026-11-06).
+ * ⚠ 부름마다 앱이 한 일(`widget.tool`)로 남긴다(9단계). 개발자 기록의 쓰임새가 모델이 호출한 도구와 함께 센다.
+ * ⚠ `drive: true` 면 드라이브의 링크로 연 화면이 호출한 도구다. 세션 없이 부른 사람의 연결만 싣는다(`linkOpenerConfig`, 2026-11-06).
  */
 const Body = Schema.Struct({
     name: Schema.String,
@@ -44,7 +44,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "도구 호출의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "도구 호출의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const given = body.value;

@@ -70,7 +70,7 @@ describe("DM 에서 더 넓은 자리에 쓰는 물음(2026-11-06)", () =>
             { label: "파일", value: "MEMORY.md" },
             { label: "내용", value: "- 10월에 연다" },
         ]);
-        expect(approvalItems({ channel: "team:t1", member: "조사", title: "가을", brief: "조사해 줘" }, { full: true }, { place: "channel", name: "마케팅", message: "가을 · 조사해 줘" })).toEqual([{ label: "말", value: "가을 · 조사해 줘" }]);
+        expect(approvalItems({ channel: "team:t1", member: "조사", title: "가을", brief: "조사해 줘" }, { full: true }, { place: "channel", name: "마케팅", message: "가을 · 조사해 줘" })).toEqual([{ label: "메시지", value: "가을 · 조사해 줘" }]);
     });
 });
 
@@ -88,10 +88,10 @@ describe("사건 곁칸의 한 줄", () =>
         expect(eventDetail({ kind: "user.said", text: "가".repeat(60) })).toHaveLength(48);
     });
 
-    it("채널 브리핑은 첫 차례인지 새 말인지 채널 세션인지와 어림 크기, 줄인 것의 수를 붙인다", () =>
+    it("채널 브리핑은 첫 턴인지 새 메시지인지 채널 세션인지와 어림 크기, 줄인 것의 수를 붙인다", () =>
     {
-        expect(eventDetail({ kind: "channel.briefed", mode: "first", text: "…", tokens: 1234, cut: [] })).toBe("첫 차례 · 약 1,234 토큰");
-        expect(eventDetail({ kind: "channel.briefed", mode: "delta", text: "…", tokens: 80, cut: ["스레드의 앞선 말 2개"] })).toBe("새 말 · 약 80 토큰 · 줄임 1");
+        expect(eventDetail({ kind: "channel.briefed", mode: "first", text: "…", tokens: 1234, cut: [] })).toBe("첫 턴 · 약 1,234 토큰");
+        expect(eventDetail({ kind: "channel.briefed", mode: "delta", text: "…", tokens: 80, cut: ["스레드의 앞선 말 2개"] })).toBe("새 메시지 · 약 80 토큰 · 줄임 1");
         expect(eventDetail({ kind: "channel.briefed", mode: "channel", text: "…", tokens: 700, cut: [] })).toBe("채널 세션 · 약 700 토큰");
     });
 
@@ -101,7 +101,7 @@ describe("사건 곁칸의 한 줄", () =>
     });
 });
 
-describe("접힌 도구 호출 묶음의 한 줄", () =>
+describe("접힌 도구 호출 패키지의 한 줄", () =>
 {
     type Status = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
 

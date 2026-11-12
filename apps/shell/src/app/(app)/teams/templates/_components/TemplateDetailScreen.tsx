@@ -30,9 +30,9 @@ import { TemplateScheduleTab, TemplateSpaceTab } from "./TemplateScheduleTab";
 
 /**
  * 템플릿 상세. Console 의 에이전트 상세를 따른다: 이동 줄(팀 / 템플릿 / 이름), 머리(이름 · 설명 · 번호 · 마지막 업데이트 · 만든 사람),
- * 「넣기」와 「…」(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력).
+ * 「넣기」와 「…」(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 템플릿 · 판 내력).
  *
- * ⚠ 구성 · 팀원 · 일정 · 공간 틀은 한 초안을 함께 고친다. 고친 것이 있으면 아래에 저장 줄이 서고, 저장하면 새 판이 선다.
+ * ⚠ 구성 · 팀원 · 일정 · 공간 템플릿은 한 초안을 함께 고친다. 고친 것이 있으면 아래에 저장 줄이 서고, 저장하면 새 판이 선다.
  * ⚠ 「버전」에서 지난 판을 고르면 네 탭이 모두 그 판을 읽기만 한다. 「원본」은 그 판의 템플릿 JSON 전체다.
  * ⚠ 「넣기」는 저장한 판을 넣는다. 저장하지 않은 고침은 넣지 않는다.
  * ⚠ 템플릿을 지우는 연산은 장부에 없어 메뉴에 세우지 않는다.
@@ -87,7 +87,7 @@ export function TemplateDetailPending()
                     <TabsTrigger value="config" disabled>구성</TabsTrigger>
                     <TabsTrigger value="members" disabled>팀원</TabsTrigger>
                     <TabsTrigger value="schedules" disabled>일정</TabsTrigger>
-                    <TabsTrigger value="space" disabled>공간 틀</TabsTrigger>
+                    <TabsTrigger value="space" disabled>공간 템플릿</TabsTrigger>
                     <TabsTrigger value="history" disabled>버전 기록</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><PendingSection /></TabsContent>
@@ -192,7 +192,7 @@ function TemplateEditor({ detail }: { readonly detail: TemplateDetail })
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
                         지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 버전으로 되실행하기</Button>
                     </div>
                 )
                 : null}
@@ -205,7 +205,7 @@ function TemplateEditor({ detail }: { readonly detail: TemplateDetail })
                     ? (
                         <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
                             <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">저장하지 않은 변경 사항이 있어요.</span>
-                            <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => { setDraft(record.content); setIssues([]); }}>되돌리기</Button>
+                            <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => { setDraft(record.content); setIssues([]); }}>되실행하기</Button>
                             <Button type="button" disabled={saving} onClick={() => save(draft)}>새 버전으로 저장</Button>
                         </div>
                     )
@@ -249,7 +249,7 @@ function TemplateEditor({ detail }: { readonly detail: TemplateDetail })
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="members">팀원</TabsTrigger>
                     <TabsTrigger value="schedules">일정</TabsTrigger>
-                    <TabsTrigger value="space">공간 틀</TabsTrigger>
+                    <TabsTrigger value="space">공간 템플릿</TabsTrigger>
                     <TabsTrigger value="history">버전 기록</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config">{editor(<TemplateConfigTab shown={shown} readOnly={readOnly} onChange={setDraft} />)}</TabsContent>

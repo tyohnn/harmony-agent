@@ -10,7 +10,7 @@ import { containerDimensionsOf, contextChanged, displayModeOf, setGlobals, toolC
  * ⚠ **화면은 도구의 답을 기다리지 않고 선다(7b).** 넣은 값이 아직 흐르면 `tool-input-partial`, 다 오면 `tool-input` 을 한 번, 답이
  *    오면 `tool-result` 를, 끝나지 못하면 `tool-cancelled` 를 보낸다. 명세의 차례(partial → input → result | cancelled)를 지킨다.
  * ⚠ 화면 상태는 MCP Apps 에 없는 값이라 `window.openai` 에만 알린다.
- * ⚠ **앱에게는 자리가 아니라 표시 방식을 알린다.** 곁칸과 크게 보기는 둘 다 `fullscreen` 이라, 그 사이를 옮기면 칸의 크기(`containerDimensions`)만 보낸다.
+ * ⚠ **앱에게는 자리가 아니라 표시 방식을 알린다.** 사이드 패널과 크게 보기는 둘 다 `fullscreen` 이라, 그 사이를 옮기면 칸의 크기(`containerDimensions`)만 보낸다.
  */
 export interface FrameSnapshot
 {
@@ -19,13 +19,13 @@ export interface FrameSnapshot
     readonly place: WidgetPlace;
     /** 화면이 받는 높이(`window.openai.maxHeight` · MCP Apps 의 `containerDimensions`) */
     readonly maxHeight: number;
-    /** 곁칸의 너비. 곁칸에서만 싣는다 */
+    /** 사이드 패널의 너비. 사이드 패널에서만 싣는다 */
     readonly width?: number;
     readonly state: unknown;
     readonly input: Readonly<Record<string, unknown>>;
     /** 모델이 아직 넣은 값을 쓰는 중이다 */
     readonly inputPartial: boolean;
-    /** 도구의 답(세션의 열쇠를 더한 것). 기다리는 동안은 없다 */
+    /** 도구의 답(세션의 키를 더한 것). 기다리는 동안은 없다 */
     readonly result?: Readonly<Record<string, unknown>>;
     readonly cancelled?: string;
 }
