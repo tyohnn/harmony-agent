@@ -1,7 +1,7 @@
 import type { Store } from "@os-playground/agents";
 
 /**
- * 「바뀌었음」 버스. 채널에 닿는 쓰기(글 · 스레드 · 세션 · 드라이브 · 계획 · 팀과 프로젝트의 사람)가 있으면 그 조직 번호로 알린다.
+ * 「바뀌었음」 버스. 화면이 지켜보는 쓰기(채널의 글 · 스레드 · 세션 · 드라이브 · 계획 · 팀과 프로젝트의 사람, 배포의 실행)가 있으면 그 조직 번호로 알린다.
  * 채널의 신호 창구(`…/changes`)가 이 알림을 받을 때만 자기 채널의 지문을 다시 짓는다(`docs/decisions/2026-11-11-화면의-값은-서버가-그리고-채널의-변화는-지문-신호로-다시-그린다.md`).
  *
  * ⚠ **알림에는 조직 번호만 싣는다.** 어느 채널 · 글 · 사람인지 싣지 않는다. 받는 쪽이 들어온 사람의 관문으로 다시 읽어 판정한다.
@@ -63,11 +63,11 @@ export const changeBus = (): ChangeBus =>
 };
 
 /**
- * 채널 화면에 닿는 장부의 쓰기. 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
+ * 화면이 지켜보는 장부의 쓰기(채널 화면 · 배포의 실행 기록). 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
  *
  * ⚠ 세션의 사건(`appendEvent`)은 넣지 않는다. 차례가 도는 동안 아주 잦고, 채널에 서는 스레드의 상태는 `updateSession` 이 바꾼다.
  */
-export const CHANNEL_WRITES = [
+export const CHANGE_WRITES = [
     "addChannelMessage",
     "addProjectMessage",
     "closeThread",
@@ -89,6 +89,9 @@ export const CHANNEL_WRITES = [
     "updateProject",
     "inviteToProject",
     "setProjectCoordinator",
+    // ⚠ 배포의 실행(배포 상세 › 실행 기록). 일정 · 웹훅이 깨운 실행이 화면이 모르는 사이에 선다
+    "startRun",
+    "settleRun",
 ] as const satisfies ReadonlyArray<keyof Store>;
 
 /**
@@ -112,13 +115,13 @@ const tenantOfCall = (first: unknown): string | undefined =>
 };
 
 /**
- * 장부를 감싸 채널에 닿는 쓰기(`CHANNEL_WRITES`)가 끝나면 그 조직 번호로 알린다. 읽기와 다른 쓰기는 그대로 지난다.
+ * 장부를 감싸 채널에 닿는 쓰기(`CHANGE_WRITES`)가 끝나면 그 조직 번호로 알린다. 읽기와 다른 쓰기는 그대로 지난다.
  *
  * ⚠ 쓰기가 실패하거나(던져도) 바뀐 것이 없어도 알린다. 받는 쪽이 지문을 견줘 바뀐 것이 없으면 화면에 알리지 않으므로 넉넉히 알려도 틀리지 않는다.
  */
 export const signalingStore = (store: Store, publish: (tenantId: string) => void): Store =>
 {
-    const writes = new Set<string | symbol>(CHANNEL_WRITES);
+    const writes = new Set<string | symbol>(CHANGE_WRITES);
 
     return new Proxy(store, {
         get: (target, property, receiver) =>
@@ -155,7 +158,7 @@ export const signalingStore = (store: Store, publish: (tenantId: string) => void
  *
  * ⚠ 흐르는 조각(`assistant.delta`)과 도구의 오감은 넣지 않는다. 차례가 도는 동안 아주 잦고, 채널에는 답의 글과 상태만 선다.
  */
-export const CHANNEL_EVENTS: ReadonlySet<string> = new Set([
+export const CHANGE_EVENTS: ReadonlySet<string> = new Set([
     "session.started",
     "user.said",
     "assistant.text",

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { memoryStore } from "@os-playground/agents";
 
-import { CHANNEL_EVENTS, memoryChangeBus, signalingStore } from "./changes";
+import { CHANGE_EVENTS, memoryChangeBus, signalingStore } from "./changes";
 
 /**
  * 「바뀌었음」 버스. 채널에 닿는 장부의 쓰기가 끝나면 그 조직 번호로 알리고, 채널의 신호 창구가 그 알림을 받을 때만 지문을 다시 짓는다.
@@ -55,6 +55,16 @@ describe("「바뀌었음」 버스", () =>
         expect(seen).toEqual([A]);
     });
 
+    it("배포의 실행을 잡거나 끝내면 알린다(배포 상세 › 실행 기록)", async () =>
+    {
+        const { bus, seen } = watched(A);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.settleRun(A, "없는 실행", { sessionId: "s1" }, NOW);
+
+        expect(seen).toEqual([A]);
+    });
+
     it("두 조직: 한 조직의 쓰기는 다른 조직의 구독자에게 알리지 않는다", async () =>
     {
         const { bus, seen } = watched(B);
@@ -94,7 +104,7 @@ describe("채널에 보이는 세션의 사건", () =>
 {
     it("답의 글 · 사람의 말 · 세션 상태 · 끝난 스레드는 알리고, 흐르는 조각과 도구의 오감은 알리지 않는다", () =>
     {
-        expect(["assistant.text", "user.said", "session.finished", "thread.completed", "channel.noted"].every((kind) => CHANNEL_EVENTS.has(kind))).toBe(true);
-        expect(["assistant.delta", "tool.called", "tool.returned", "hook", "context.usage"].some((kind) => CHANNEL_EVENTS.has(kind))).toBe(false);
+        expect(["assistant.text", "user.said", "session.finished", "thread.completed", "channel.noted"].every((kind) => CHANGE_EVENTS.has(kind))).toBe(true);
+        expect(["assistant.delta", "tool.called", "tool.returned", "hook", "context.usage"].some((kind) => CHANGE_EVENTS.has(kind))).toBe(false);
     });
 });

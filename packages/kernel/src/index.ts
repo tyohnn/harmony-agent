@@ -1,6 +1,6 @@
 export { eachTenant, installByteStore, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
 export type { KernelConfig, KernelEnv, KernelMode } from "./config";
-export { CHANNEL_EVENTS, CHANNEL_WRITES, changeBus, installChangeBus, memoryChangeBus, signalingStore } from "./changes";
+export { CHANGE_EVENTS, CHANGE_WRITES, changeBus, installChangeBus, memoryChangeBus, signalingStore } from "./changes";
 export type { ChangeBus } from "./changes";
 export { authKind, chooseTenant, gate, kernelOf, orgCookie, prepareAuth, signIn, signOut, whoIs } from "./auth/gate";
 export { ACCOUNT_NAME_LIMIT, PASSWORD_MIN, signUpForInvitation } from "./auth/invite";
