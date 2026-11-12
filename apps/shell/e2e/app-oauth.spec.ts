@@ -167,7 +167,8 @@ test.describe("앱 연결", () =>
             const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
             await page.goto("/customize/connectors");
-            await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.")).toBeVisible();
+            // ⚠ 서버가 읽어 흘린 목록은 자리를 바꾸기 전까지 숨은 채로도 문서에 있어, 보이는 것으로 좁힌다
+            await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.").locator("visible=true")).toBeVisible();
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
             await mine.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();

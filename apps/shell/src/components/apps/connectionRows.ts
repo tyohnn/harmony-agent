@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { ConnectionInfoSchema } from "./connection";
+
 /**
  * 앱 연결 목록(`GET /api/connections?for=`)의 답과 에이전트 계정의 모양. 서버의 첫 읽기(`app/(app)/apps/_lib`)와 화면(`ConnectionList` · `AgentAccounts`)이 함께 읽는다.
  *
@@ -18,17 +20,13 @@ export const Accounts = Schema.Struct({
 
 export type Accounts = typeof Accounts.Type;
 
+/** 연결 하나의 상태(`ConnectionInfoSchema`)에 앱의 번호 · 이름과, 「내 연결」에서 조직 소유자에게만 서는 에이전트 계정이 붙는다. 키를 받는 앱의 방식(`methods`)도 상태에 실려 온다 */
 export const ConnectionRow = Schema.Struct({
+    ...ConnectionInfoSchema.fields,
     appId: Schema.String,
     name: Schema.String,
-    state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
-    protected: Schema.Boolean,
-    reason: Schema.optionalKey(Schema.String),
     manageable: Schema.Boolean,
-    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
     agents: Schema.optionalKey(Accounts),
-    missingScope: Schema.optionalKey(Schema.String),
-    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 export type ConnectionRow = typeof ConnectionRow.Type;
