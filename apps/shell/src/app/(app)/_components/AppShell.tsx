@@ -11,11 +11,12 @@ import { Toaster } from "@os-playground/ui/components/toast";
 import { Globe, LogOut, ShieldCheck, Users } from "@os-playground/ui/icons";
 
 import { initialOf, logout, type Me } from "@/lib/meApi";
-import type { NavLists } from "@/lib/navLists";
 import { paths } from "@/lib/paths";
+import type { ShellSnapshot } from "@/lib/shellView";
 
 import { IconNav } from "./IconNav";
 import { OrgMenu } from "./OrgMenu";
+import { ShellLive } from "./ShellLive";
 import { SideNav } from "./SideNav";
 
 /**
@@ -27,9 +28,10 @@ import { SideNav } from "./SideNav";
  * ⚠ **`layout="full"` 이다.** 화면마다 제 머리를 갖고, 사이드바 여닫기 단추도 그 머리에 둔다.
  * ⚠ 사이드바 머리의 브랜드는 지금 조직의 이름이고, 누르면 조직 고르기가 펼쳐진다(`OrgMenu`). 처음 화면은 아이콘 줄의 「홈」으로 간다.
  * ⚠ 계정 자리는 아이콘 줄 맨 아래의 얼굴이다. 펼치면 이름 · 조직과 「멤버」(12c) · 「로그아웃」이 선다.
- * ⚠ **들어온 사람과 사이드바 목록은 레이아웃이 서버에서 읽어 약속으로 넘긴다(`loadShell`).** 브랜드 · 계정 자리 · 사이드바가 저마다
+ * ⚠ **들어온 사람과 배지의 수 · 사이드바 목록은 레이아웃이 서버에서 읽어 약속으로 넘긴다(`loadShell`).** 브랜드 · 계정 자리 · 사이드바가 저마다
  *    `<Suspense>` 안에서 `use()` 로 읽고, 기다리는 동안에는 같은 자리 · 같은 크기의 얼굴(막대)이 선다. 셸의 틀은 값을 기다리지 않는다.
  *    세션이 없거나 소속이 없으면 서버의 관문(`Gate`)과 프록시가 로그인 · 온보딩으로 보낸다.
+ *    셸의 값이 바뀌면 신호(`ShellLive`)가 서버가 다시 읽게 한다. 브라우저가 시계로 창구를 다시 부르지 않는다.
  * ⚠ 토스트는 셸이 한 번 깔아 둔다(`Toaster`). 화면은 `@os-playground/ui/components/toast` 의 `toast.add()` 로 띄운다.
  */
 const GROUPS = [] as const;
@@ -81,13 +83,15 @@ function OrgName({ me }: { readonly me: Promise<Me | undefined> })
     return use(me)?.current.name ?? "";
 }
 
-export function AppShell({ me, lists, children }: { readonly me: Promise<Me | undefined>; readonly lists: Promise<NavLists>; readonly children: ReactNode })
+export function AppShell({ me, shell, children }: { readonly me: Promise<Me | undefined>; readonly shell: Promise<ShellSnapshot>; readonly children: ReactNode })
 {
     return (
         <Toaster>
+            <Suspense fallback={null}><ShellLive shell={shell} /></Suspense>
             <div className="flex h-svh flex-col bg-background" style={WIDTHS}>
                 <div className="flex min-h-0 flex-1">
                     <IconNav
+                        shell={shell}
                         account={<Suspense fallback={<AccountRow />}><Account me={me} /></Suspense>} />
                     <div className="relative my-2 mr-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
                         <AppShellBlock
@@ -97,7 +101,7 @@ export function AppShell({ me, lists, children }: { readonly me: Promise<Me | un
                                 render: <OrgMenu me={me} />,
                             }}
                             groups={GROUPS}
-                            nav={<SideNav lists={lists} />}
+                            nav={<SideNav shell={shell} />}
                             title={null}
                             labels={LABELS}
                             layout="full"

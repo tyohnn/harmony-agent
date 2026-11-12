@@ -256,6 +256,8 @@ export const paths = {
     appOpenApi: (appId: string, prompt?: string): string => `/api/apps/${enc(appId)}/open${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 받은편지함과 알림 하나(읽음으로 적기) */
     inboxApi: (): string => "/api/inbox",
+    /** 셸 둘레(배지 · 사이드바 · 받은편지함)가 바뀌었다는 신호(SSE). `since` 는 화면이 그린 값의 지문이고, 그와 다를 때만 알린다 */
+    changesApi: (since: string): string => `/api/changes?since=${enc(since)}`,
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
     appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,

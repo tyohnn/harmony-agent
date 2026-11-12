@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@os-playground/ui/components/command";
@@ -8,9 +8,9 @@ import { Dialog, DialogContent, DialogTitle } from "@os-playground/ui/components
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Bot, Code, Folder, MoreHorizontal, Plus, X } from "@os-playground/ui/icons";
 
+import { pinProjectAction } from "@/app/(app)/_lib/channelActions";
+import { pinSessionAction } from "@/app/(app)/_lib/sessionActions";
 import { putDraft } from "@/lib/draft";
-import { patchSession } from "@/lib/sessionApi";
-import { pinProject } from "@/lib/teamsApi";
 import { paths } from "@/lib/paths";
 import { nextTab, recentItems, screenItems, SEARCH_TABS, showsActions, type SearchItem, type SearchTab } from "@/lib/search";
 
@@ -35,16 +35,16 @@ function Key({ children }: { readonly children: ReactNode })
     return <kbd className="rounded border border-border px-1.5 font-sans text-[length:var(--ui-text-xs)] text-muted-foreground">{children}</kbd>;
 }
 
-export function SearchDialog({ open, onOpenChange, items, onChanged, onCreateProject }: {
+export function SearchDialog({ open, onOpenChange, items, onCreateProject }: {
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly items: ReadonlyArray<SearchItem>;
-    readonly onChanged: () => void;
     /** 「새 프로젝트」를 고르면 검색 창을 닫고 「새 프로젝트」 창을 연다. 비우면 프로젝트 화면으로 간다 */
     readonly onCreateProject?: () => void;
 })
 {
     const router = useRouter();
+    const [, startTransition] = useTransition();
     const [tab, setTab] = useState<SearchTab>("all");
     const [query, setQuery] = useState("");
     const [highlighted, setHighlighted] = useState("");
@@ -66,7 +66,11 @@ export function SearchDialog({ open, onOpenChange, items, onChanged, onCreatePro
 
     const pin = (item: SearchItem): void =>
     {
-        void (item.kind === "session" ? patchSession(item.id, { pinned: !item.pinned }) : pinProject(item.id, !item.pinned)).then(onChanged);
+        // ⚠ 액션이 끝나면 `refresh()` 로 서버가 셸을 다시 그려 사이드바의 고정 묶음이 맞춰진다
+        startTransition(async () =>
+        {
+            await (item.kind === "session" ? pinSessionAction(item.id, !item.pinned) : pinProjectAction(item.id, !item.pinned));
+        });
         setMenuFor(null);
     };
 
