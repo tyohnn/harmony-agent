@@ -44,3 +44,4 @@ paths:
   서버가 읽을 것이 있으면(탭 · 창 열기) `router.push` 로 옮기고, 닫기는 `history.replaceState` 로 주소만 바꿉니다(`useUrlParams`). 서버에 묻는 이동이 적을수록 신호의 `refresh()` 와 덜 겹칩니다.
   누른 탭은 `useOptimistic` 으로, 창의 열고 닫힘은 화면의 상태로 곧바로 세우고, 서버가 읽는 동안 그 조각은 기다리는 얼굴로 둡니다. 창 안의 탭처럼 다시 읽을 것이 없으면 주소에 두지 않습니다.
 - 바뀌었다는 신호는 채널과 배포의 실행 기록(`components/screen/useChangeSignal.ts`, 창구의 흐름은 `api/_lib/changeStream.ts`), 셸 둘레(`ShellLive`)가 받습니다.
+  ⚠ 신호가 부르는 다시 그리기는 `scheduleRefresh`(`components/screen/scheduleRefresh.ts`, 규칙은 `lib/refreshPlan.ts`)로 창 하나에서 한 줄로 모읍니다. ❌ 신호마다 `router.refresh()` 를 곧바로 부르기.
