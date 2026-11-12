@@ -69,3 +69,11 @@ paths:
   ⚠ **첨부가 있는 말 · 첫 말은 큰 몸 예외로 브라우저가 창구를 그대로 부른다**(첨부는 base64 로 JSON 몸에 실려 파일 하나가 20MB 까지라 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘는다. 서명한 올리기 주소로 옮길 몫).
   첨부가 없을 때만 액션이고 어느 길인지는 `components/session/sendDraft.ts` 가 고른다. `next.config.ts` 의 액션 몸 한도는 올리지 않는다.
   실시간(`useSessionEvents`) · 원격 브라우저 · 앱 화면의 다리 · 연 뒤 읽는 「파일」 곁칸(`FilesPanel`)은 그대로 두었다.
+  연 파일의 공유 · 링크 · 공유한 화면 · 앱 화면의 댓글(2026-11-12): 연 파일을 읽을 때(`loadOpenFile`) 「공유」 화면(`shares`)과 링크 파일(`.link`)의 처음 연 결과(`link`)도 함께 읽어 넘기고
+  (공유받은 파일과 지난 판은 읽지 않는다), 공유하기 · 공유 끊기 · 고른 앱으로 열기(「항상 이 앱으로 열기」 포함)는 `driveActions.ts` 의 Server Action 이다. 링크를 처음 여는 창구(`POST /api/drive/open`)는
+  고른 앱이 없으면 아무것도 저장하지 않아 서버 읽기에서 그대로 부른다. 「다른 앱으로 열기」(기억을 지우고 다시 읽는다)와 「앱으로 열기」를 누른 뒤의 파일 방식 읽기는 누른 뒤 읽기라 그대로 둔다.
+  「공유한 화면」 하나(`/shared/[id]`)는 `shared/_lib/loadShared.ts` 가 서버에서 읽는다. 세션 화면은 앱 화면의 댓글 스레드와 버전도 함께 읽어 무대(`WidgetStage`)에 값으로 넘기고(`sessions/_lib/loadComments.ts`, 버전을 먼저 읽는다),
+  스레드 열기 · 답글 · 고치기 · 해결 · 지우기는 `commentActions.ts` 의 Server Action 이며 끝나면 `refresh()` 로 서버가 스레드를 다시 그린다.
+  ⚠ **댓글은 시계로 읽지 않는다.** 4초마다 버전을 묻던 폴링을 세션 단위 신호(`GET /api/sessions/[id]/comments/changes`, SSE)로 바꿨다. 창은 서버가 그린 버전을 싣고 열고(`useCommentsLive`, 탭이 보이고 댓글 층이 선 화면이 있을 때만),
+  서버는 그 조직의 `changeBus` 알림이 올 때만 버전을 다시 보고 달라졌을 때만 한 줄 보낸다(`app/api/_lib/changeStream.ts`). 커널이 댓글의 쓰기와 에이전트의 답이 달리는 쓰기를 알림으로 내므로(`CHANNEL_WRITES`) 에이전트의 답도 신호로 선다.
+  차례가 끝난 뒤 답을 다시 읽던 재시도는 없앴고, 「…가 답하지 못했어요」는 사건의 없음이라 한 번의 기한(`ANSWER_WAIT_MS`)과 순수 함수 `answerState`(`lib/commentLive.ts`)로 판정한다.
