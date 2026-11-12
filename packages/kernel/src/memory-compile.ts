@@ -2,32 +2,25 @@ import {
     afterFailure,
     CLAIM_TIMEOUT_MS,
     compileTargets,
-    dropDuplicateFacts,
     fileLines,
-    finishedContent,
     isMemoryFile,
     MEMORY_INDEX,
     MEMORY_PROFILE,
-    memoryLinks,
-    namedPlan,
-    planFacts,
-    toolPathOf,
-    type CaptureKind,
     type CompileFile,
     type ExtractedFact,
-    type FilePlan,
     type MemoryCapture,
     type MemoryPlace,
-    type MemoryType,
-    type Rewritten,
 } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
-import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
+import { listSpace, readDriveFile, type DriveCaller } from "./drive";
 import { fullRoster } from "./drive-access";
 import { readSpaceFile, textOf } from "./drive-bytes";
-import { markContested } from "./memory-contest";
 import { errorText } from "./failure";
+import { writeFacts } from "./memory-compile-write";
+import type { CompileOutcome, CompilePlace, Compiler, ReadPlace } from "./memory-compiler";
+
+export type { CompileOutcome, CompilePlace, Compiler, ExtractInput, RewriteInput } from "./memory-compiler";
 
 /**
  * 백그라운드 정리기(compile, 2026-11-06, Living Brain 의 compile, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
@@ -44,54 +37,6 @@ import { errorText } from "./failure";
  * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
  * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 자리는 팀 · 프로젝트 · DM 뿐이다.
  */
-
-/** 자리 하나를 모델에 보이는 것 */
-export interface CompilePlace
-{
-    readonly root: string;
-    readonly kind: MemoryPlace["kind"];
-    /** 그 자리의 PROFILE.md. 없으면 비운다 */
-    readonly profile?: string;
-    /** 그 자리의 MEMORY.md */
-    readonly index?: string;
-    /** 메모리 파일의 줄(경로 · 이름 · 설명 · type) */
-    readonly files: ReadonlyArray<string>;
-}
-
-export interface ExtractInput
-{
-    readonly kind: CaptureKind;
-    readonly text: string;
-    readonly places: ReadonlyArray<CompilePlace>;
-}
-
-export interface RewriteInput
-{
-    readonly place: CompilePlace;
-    /** 메모리 도구의 경로 */
-    readonly path: string;
-    readonly name: string;
-    readonly description: string;
-    readonly type: MemoryType;
-    /** 지금 파일의 글. 새 파일이면 없다 */
-    readonly current?: string;
-    readonly claims: ReadonlyArray<string>;
-    /** 거짓이면 새 파일의 이름 · 설명이 임시 값이라, 모델이 frontmatter 에 이름과 설명을 지어 적는다(2026-11-12) */
-    readonly named: boolean;
-}
-
-/** 정리기의 모델. 사실을 뽑고, 파일 하나를 고쳐 쓴다 */
-export interface Compiler
-{
-    extract(input: ExtractInput): Promise<ReadonlyArray<ExtractedFact>>;
-    rewrite(input: RewriteInput): Promise<Rewritten>;
-}
-
-export interface CompileOutcome
-{
-    readonly written: ReadonlyArray<string>;
-    readonly contested: ReadonlyArray<string>;
-}
 
 /** 자리 하나의 재료. 정리기의 자격으로 드라이브 API 를 부른다 */
 const readPlace = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig): Promise<{ readonly view: CompilePlace; readonly files: ReadonlyArray<CompileFile> }> =>
@@ -122,36 +67,6 @@ const uploadText = async (capture: MemoryCapture, config: KernelConfig): Promise
     return text === null ? undefined : `파일 ${capture.source.path}(판 ${capture.source.version}):\n\n${text.slice(0, 12_000)}`;
 };
 
-/** 새로 쓴 파일을 MEMORY.md 에 잇는 줄. 이미 가리키는 이름은 빼고, 글 끝에 붙인 글을 돌려준다. 붙일 줄이 없으면 `undefined` 다 */
-const withLinks = (text: string, fresh: ReadonlyArray<FilePlan>): string | undefined =>
-{
-    const linked = memoryLinks(text);
-    const lines = fresh.filter((plan) => !linked.includes(plan.name)).map((plan) => `- [[${plan.name}]]: ${plan.description}`);
-
-    return lines.length === 0 ? undefined : `${text.replace(/\s*$/, "")}${text.trim() === "" ? "" : "\n"}${lines.join("\n")}\n`;
-};
-
-/**
- * 새 파일을 DM 의 MEMORY.md 에 한 줄로 잇는다. 이미 가리키면 둔다. 이번에 MEMORY.md 를 고쳐 쓴 계획이 있으면 그 판에 함께 실었으므로 따로 쓰지 않는다
- * (2026-11-12, 실물 시험의 ⑤: 한 번에 MEMORY.md 의 판이 둘 오르지 않게)
- */
-const linkIndex = async (place: MemoryPlace, fresh: ReadonlyArray<FilePlan>, by: DriveCaller, config: KernelConfig, now: Date): Promise<void> =>
-{
-    // ⚠ 팀 · 프로젝트의 MEMORY.md 에는 잇지 않는다. 그 채널의 코디네이터가 고치는 자리다. (에이전트 공간은 정리기가 아예 쓰지 않는다)
-    if (place.kind !== "dm" || fresh.length === 0)
-    {
-        return;
-    }
-
-    const current = await readDriveFile(place.space, MEMORY_INDEX, by, config);
-    const content = withLinks(current?.content ?? "", fresh);
-
-    if (content !== undefined)
-    {
-        await writeDriveFile(place.space, { path: MEMORY_INDEX, content, baseVersion: current?.version ?? 0 }, by, config, now);
-    }
-};
-
 /** 정리할 날것 하나: 쓸 자리와 정리할 글. 쓸 자리나 글이 없으면 `undefined` 다 */
 interface Prepared
 {
@@ -173,7 +88,6 @@ const prepare = async (capture: MemoryCapture, config: KernelConfig): Promise<Pr
 const compilerOf = (first: MemoryCapture, also: ReadonlyArray<string> = []): DriveCaller =>
     ({ type: "compiler_actor", captureId: first.id, ...(also.length === 0 ? {} : { alsoCaptureIds: also }), compiler: { audience: first.audience, ...(first.instanceId === undefined ? {} : { instanceId: first.instanceId }) } });
 
-type ReadPlace = { readonly place: MemoryPlace; readonly view: CompilePlace; readonly files: ReadonlyArray<CompileFile> };
 
 const readPlaces = async (targets: ReadonlyArray<MemoryPlace>, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<ReadPlace>> =>
     Promise.all(targets.map(async (place) => ({ place, ...(await readPlace(place, by, config)) })));
@@ -184,119 +98,6 @@ const extractFacts = async (prepared: Prepared, read: ReadonlyArray<ReadPlace>, 
     const roots = new Set(read.map((each) => each.place.root));
 
     return (await compiler.extract({ kind: prepared.capture.kind, text: prepared.text, places: read.map((each) => each.view) })).filter((fact) => roots.has(fact.place.replace(/\/+$/u, "")));
-};
-
-/** 고쳐 쓴 것 하나. 충돌이면 표시만 하고, 아니면 쓸 글과 (이름을 지었으면 바뀐) 계획이다 */
-type Drafted =
-    | { readonly kind: "write"; readonly plan: FilePlan; readonly content: string; readonly baseVersion: number }
-    | { readonly kind: "contested"; readonly path: string }
-    | { readonly kind: "skip" };
-
-/**
- * 모은 사실을 파일마다 한 번씩 고쳐 써서 판 하나로 쓴다(2026-11-12, 실물 시험의 ⑤). 시계 한 번에 같은 자리로 간 날것들의 사실을 함께 계획하므로, 한 파일의
- * 판은 사실마다가 아니라 한 번 오른다. DM 의 MEMORY.md 는 새 파일의 줄까지 실어 마지막에 한 번 쓴다.
- */
-const writeFacts = async (facts: ReadonlyArray<ExtractedFact>, read: ReadonlyArray<ReadPlace>, targets: ReadonlyArray<MemoryPlace>, compiler: Compiler, by: DriveCaller, captureId: string, config: KernelConfig, now: Date): Promise<CompileOutcome> =>
-{
-    const plans = planFacts(dropDuplicateFacts(facts, new Map(read.flatMap((each) => (each.view.index === undefined ? [] : [[each.place.root, each.view.index] as const])))), targets, new Map(read.map((each) => [each.place.root, each.files])));
-    const taken = new Map(read.map((each) => [each.place.root, new Set([...each.files.map((file) => file.path), ...plans.filter((plan) => plan.place.root === each.place.root).map((plan) => plan.path)])]));
-    const written: Array<string> = [];
-    const contested: Array<string> = [];
-    const fresh: Array<FilePlan> = [];
-
-    const draft = async (plan: FilePlan): Promise<Drafted> =>
-    {
-        const view = read.find((each) => each.place.root === plan.place.root)?.view;
-        const current = await readDriveFile(plan.place.space, plan.path, by, config);
-
-        if (view === undefined || (current !== undefined && current.content === null))
-        {
-            return { kind: "skip" };
-        }
-
-        const rewritten = await compiler.rewrite({ place: view, path: toolPathOf(plan.place, plan.path), name: plan.name, description: plan.description, type: plan.type, ...(current === undefined || current.content === null ? {} : { current: current.content }), claims: plan.claims, named: plan.named });
-        const used = taken.get(plan.place.root) ?? new Set<string>();
-        const settled = namedPlan(plan, rewritten.content, used);
-        const content = finishedContent(settled, rewritten.content);
-
-        used.delete(plan.path);
-        used.add(settled.path);
-
-        if (content === undefined)
-        {
-            return { kind: "skip" };
-        }
-
-        const clash = rewritten.contested?.[0];
-
-        if (current !== undefined && clash !== undefined && plan.path !== MEMORY_INDEX)
-        {
-            const mark = await markContested(plan.place.space, plan.path, { version: current.version, claim: clash.claim, existing: clash.existing, proposal: content, captureId }, by, config, now);
-
-            if (mark.kind === "conflict")
-            {
-                throw new Error(`정리하는 사이 ${toolPathOf(plan.place, plan.path)} 가 바뀌었어요`);
-            }
-
-            return mark.kind === "marked" ? { kind: "contested", path: toolPathOf(plan.place, plan.path) } : { kind: "skip" };
-        }
-
-        return { kind: "write", plan: settled, content, baseVersion: current?.version ?? 0 };
-    };
-
-    const put = async (plan: FilePlan, content: string, baseVersion: number): Promise<boolean> =>
-    {
-        const outcome = await writeDriveFile(plan.place.space, { path: plan.path, content, baseVersion }, by, config, now);
-
-        if (outcome?.kind === "conflict")
-        {
-            throw new Error(`정리하는 사이 ${toolPathOf(plan.place, plan.path)} 가 바뀌었어요`);
-        }
-
-        if (outcome?.kind === "written")
-        {
-            written.push(toolPathOf(plan.place, plan.path));
-        }
-
-        return outcome?.kind === "written";
-    };
-
-    // ⚠ MEMORY.md 는 맨 뒤다. 새 파일의 이름이 정해진 뒤 그 줄까지 실어 한 번에 쓴다
-    for (const plan of [...plans.filter((each) => each.path !== MEMORY_INDEX), ...plans.filter((each) => each.path === MEMORY_INDEX)])
-    {
-        const drafted = await draft(plan);
-
-        if (drafted.kind === "contested")
-        {
-            contested.push(drafted.path);
-        }
-
-        if (drafted.kind !== "write")
-        {
-            continue;
-        }
-
-        const linked = drafted.plan.path === MEMORY_INDEX && drafted.plan.place.kind === "dm"
-            ? withLinks(drafted.content, fresh.filter((each) => each.place.root === drafted.plan.place.root)) ?? drafted.content
-            : drafted.content;
-
-        if ((await put(drafted.plan, linked, drafted.baseVersion)) && !drafted.plan.existing && drafted.plan.path !== MEMORY_INDEX)
-        {
-            fresh.push(drafted.plan);
-        }
-    }
-
-    for (const place of targets)
-    {
-        const indexWritten = written.includes(toolPathOf(place, MEMORY_INDEX));
-
-        if (!indexWritten)
-        {
-            await linkIndex(place, fresh.filter((plan) => plan.place.root === place.root), by, config, now);
-        }
-    }
-
-    return { written, contested };
 };
 
 /** 날것 하나를 정리한다. 쓴 파일과 충돌로 남긴 파일의 메모리 경로를 돌려준다. 다시 해 볼 일이면 던진다 */
