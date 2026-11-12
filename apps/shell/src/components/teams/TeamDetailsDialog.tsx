@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { Hash, Layers, Lock } from "@os-playground/ui/icons";
 
+import { templateFromTeamAction } from "@/app/(app)/_lib/templateActions";
 import { MembersTab } from "@/app/(app)/teams/_components/MembersTab";
 import { OpenFromTemplateDialog } from "@/app/(app)/teams/_components/OpenFromTemplateDialog";
 import { ChannelTogglePanel } from "@/components/apps/ChannelTogglePanel";
@@ -19,7 +20,7 @@ import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
 import type { TeamDetail } from "@/lib/teamsApi";
-import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
+import { teamTemplateOf, type TeamTemplateView } from "@/lib/templatesApi";
 
 /**
  * 팀 정보 창. Slack 의 채널 정보 창처럼 팀 채널 머리의 이름(⌄)을 누르면 열린다. 옛 팀 설정 화면을 이 창으로 옮겼다.
@@ -63,7 +64,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
     const [tab, setTab] = useState<TeamDetailsTab>(initialTab);
     const [link, setLink] = useState<TeamTemplateView | undefined>(undefined);
     const [fromTemplate, setFromTemplate] = useState(false);
-    const [exporting, setExporting] = useState(false);
+    const [exporting, startExporting] = useTransition();
     const [failed, setFailed] = useState(false);
 
     useEffect(() =>
@@ -89,11 +90,11 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
 
     const exportTeam = (): void =>
     {
-        setExporting(true);
-        setFailed(false);
-        void templateFromTeam(id).then((sent) =>
+        startExporting(async () =>
         {
-            setExporting(false);
+            setFailed(false);
+
+            const sent = await templateFromTeamAction(id);
 
             if (sent.ok)
             {

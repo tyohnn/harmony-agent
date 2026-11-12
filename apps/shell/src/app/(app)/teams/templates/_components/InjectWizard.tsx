@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -12,11 +12,13 @@ import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
+import { injectTemplateAction, planInjectionAction } from "@/app/(app)/_lib/templateActions";
 import { ConfigField } from "@/components/config/ConfigSection";
 import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { fieldIssue, firstBlockedStep, issuesForStep, issueView, WIZARD_STEPS, type WizardStep } from "@/lib/templates";
-import { inject, injectContext, planInjection, templateDetail, type InjectContext, type InjectDraft, type PlanView, type TemplateDetail } from "@/lib/templatesApi";
+import type { Sent } from "@/lib/request";
+import type { InjectContext, InjectDraft, PlanView, TemplateDetail } from "@/lib/templatesApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { PlanReview } from "./PlanReview";
@@ -63,48 +65,37 @@ export function InjectWizardPending()
     return <FormScreenPending crumbs={["팀", "템플릿", undefined, "넣기"]} title="템플릿 넣기" width="max-w-3xl" />;
 }
 
-export function InjectWizard({ params }: { readonly params: Promise<{ id: string }> })
+/** 서버가 읽은 템플릿과 넣을 조직(`teams/templates/_lib/loadTemplates.ts`)으로 마법사를 세운다. 없어졌거나 읽지 못했으면 그 얼굴이 선다 */
+export function InjectWizard({ detail, context }: { readonly detail: Sent<TemplateDetail>; readonly context: InjectContext | undefined })
 {
-    const { id } = use(params);
+    if (!detail.ok)
+    {
+        const back = <Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>;
+
+        return detail.status === 404
+            ? <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={back} />
+            : <EmptyState className="h-full" title="템플릿을 읽지 못했어요" description={detail.error} action={back} />;
+    }
+
+    return <InjectSteps key={detail.value.template.id} detail={detail.value} context={context} />;
+}
+
+function InjectSteps({ detail, context }: { readonly detail: TemplateDetail; readonly context: InjectContext | undefined })
+{
+    const id = detail.template.id;
     const router = useRouter();
-    const [detail, setDetail] = useState<TemplateDetail | undefined | null>(null);
-    const [context, setContext] = useState<InjectContext | undefined>(undefined);
-    const [draft, setDraft] = useState<InjectDraft | null>(null);
+    const [draft, setDraft] = useState<InjectDraft>(() => ({
+        tenantId: context?.organizations[0]?.id ?? "",
+        version: detail.template.version,
+        teamName: detail.template.content.name,
+        values: valuesFor(detail.template.content, {}),
+        approvers: {},
+    }));
     const [step, setStep] = useState(0);
     const [issues, setIssues] = useState<ReadonlyArray<TemplateIssue>>([]);
     const [plan, setPlan] = useState<PlanView | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-
-    useEffect(() =>
-    {
-        void Promise.all([templateDetail(id), injectContext(id)]).then(([sent, found]) =>
-        {
-            setContext(found);
-
-            if (!sent.ok)
-            {
-                setDetail(sent.status === 404 ? undefined : null);
-
-                return;
-            }
-
-            const { template } = sent.value;
-
-            setDetail(sent.value);
-            setDraft({ tenantId: found?.organizations[0]?.id ?? "", version: template.version, teamName: template.content.name, values: valuesFor(template.content, {}), approvers: {} });
-        });
-    }, [id]);
-
-    if (detail === undefined)
-    {
-        return <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
-    }
-
-    if (detail === null || draft === null)
-    {
-        return <InjectWizardPending />;
-    }
+    const [busy, startBusy] = useTransition();
 
     const template = detail.versions.find((item) => item.version === draft.version)?.content ?? detail.template.content;
     const current: WizardStep = WIZARD_STEPS[step]?.key ?? "target";
@@ -113,11 +104,11 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
 
     const next = (): void =>
     {
-        setBusy(true);
-        setError(null);
-        void planInjection(id, draft).then((sent) =>
+        startBusy(async () =>
         {
-            setBusy(false);
+            setError(null);
+
+            const sent = await planInjectionAction(id, draft);
 
             if (sent.ok)
             {
@@ -162,10 +153,12 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
 
     const submit = (): void =>
     {
-        setBusy(true);
-        setError(null);
-        void inject(id, draft).then((sent) =>
+        startBusy(async () =>
         {
+            setError(null);
+
+            const sent = await injectTemplateAction(id, draft);
+
             if (sent.ok)
             {
                 router.push(paths.team(sent.value.teamId));
@@ -173,7 +166,6 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
                 return;
             }
 
-            setBusy(false);
             setError(sent.error);
             setIssues(sent.issues);
 
