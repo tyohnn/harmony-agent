@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelDigest, nextSignal } from "./channelDigest";
+import { channelDigest, checkDelay, nextSignal } from "./channelDigest";
 
 /**
  * 채널이 바뀌었다는 신호의 지문. 화면이 그린 창구의 답과 지금의 답을 견준다.
@@ -53,5 +53,18 @@ describe("채널이 바뀌었다는 신호", () =>
         const gone = channelDigest([{ status: 404, text: "{\"error\":\"채널이 없어요.\"}" }, files]);
 
         expect(nextSignal(before, gone)).toBe(gone);
+    });
+});
+
+describe("알림이 몰릴 때 지문을 다시 짓는 때", () =>
+{
+    it("마지막으로 지은 지 간격이 지났으면 바로 짓는다", () =>
+    {
+        expect(checkDelay(1_000, 3_000, 1_000)).toBe(0);
+    });
+
+    it("간격 안에 온 알림은 남은 시간만큼 기다렸다 한 번 짓는다", () =>
+    {
+        expect(checkDelay(1_000, 1_400, 1_000)).toBe(600);
     });
 });
