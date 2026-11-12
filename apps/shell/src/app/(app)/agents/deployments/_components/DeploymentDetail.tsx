@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -15,12 +15,13 @@ import { MoreHorizontal, ArrowRight, Rocket } from "@os-playground/ui/icons";
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { displayId } from "@/components/list/filters";
 import { PendingSection } from "@/components/screen/Pending";
-import { runDeployment, setDeploymentStatus } from "@/lib/agentsApi";
+import type { AppEventChoice, MemoryView } from "@/lib/agentsApi";
 import { useRefresh } from "@/components/channel/useRefresh";
 import type { DeploymentDetail as Detail } from "@/lib/deploymentsApi";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
+import { runDeploymentAction, setDeploymentStatusAction } from "../../../_lib/deploymentActions";
 import { STATUS } from "../../_components/deploymentStatus";
 import { since } from "../../_components/labels";
 
@@ -58,19 +59,23 @@ export function DeploymentDetailPending()
 const createdOn = (iso: string): string => `${new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(new Date(iso))}에 만들었어요`;
 
 /**
- * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail`, `agents/_lib/loadAgents.ts`). 고치거나 실행 · 보관하면 서버가 다시 그린다(`router.refresh()`).
+ * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail` · `computer` · `environments` · `appEvents` · `memory`, `agents/_lib/loadAgents.ts`). 일시 중지 · 보관은
+ *    Server Action 이고 끝나면 서버가 다시 그린다. 「지금 실행」은 화면이 바뀌지 않아 실행 기록 탭이 다시 읽는다(`reload`).
  */
-export function DeploymentDetail({ id, detail, computer, environments }: {
+export function DeploymentDetail({ id, detail, computer, environments, appEvents, memory }: {
     readonly id: string;
     readonly detail: Detail | undefined;
     readonly computer: ComputerView | undefined;
     readonly environments: ReadonlyArray<EnvironmentRow>;
+    readonly appEvents: ReadonlyArray<AppEventChoice> | undefined;
+    readonly memory: MemoryView | undefined;
 })
 {
     const [tab, setTab] = useState("config");
     const [archiving, setArchiving] = useState(false);
     const [reload, setReload] = useState(0);
-    const [running, setRunning] = useState(false);
+    const [running, startRun] = useTransition();
+    const [changing, startChange] = useTransition();
     const now = useNowOnce();
     const load = useRefresh();
 
@@ -85,15 +90,13 @@ export function DeploymentDetail({ id, detail, computer, environments }: {
     const runnable = deployment.initialMessage !== undefined;
 
     const run = (): void =>
-    {
-        setRunning(true);
-        void runDeployment(id).then((started) =>
+        startRun(async () =>
         {
-            setRunning(false);
+            const started = await runDeploymentAction(id);
 
-            if (started === undefined)
+            if (!started.ok)
             {
-                toast.add({ title: "실행하지 못했어요", description: "다시 해 주세요.", type: "error" });
+                toast.add({ title: "실행하지 못했어요", description: started.error, type: "error" });
 
                 return;
             }
@@ -102,15 +105,15 @@ export function DeploymentDetail({ id, detail, computer, environments }: {
             setTab("runs");
             setReload((count) => count + 1);
         });
-    };
 
     const change = (action: "pause" | "unpause" | "archive", done: string): void =>
-        void setDeploymentStatus(id, action).then((changed) =>
+        startChange(async () =>
         {
+            const changed = await setDeploymentStatusAction(id, action);
+
             if (changed.ok)
             {
                 toast.add({ title: done, type: "success" });
-                load();
             }
             else
             {
@@ -136,7 +139,7 @@ export function DeploymentDetail({ id, detail, computer, environments }: {
                             <DropdownMenu>
                                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="배포 더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onClick={() => change(paused ? "unpause" : "pause", paused ? "배포를 다시 시작했어요" : "배포를 일시 중지했어요")}>{paused ? "다시 시작" : "일시 중지"}</DropdownMenuItem>
+                                    <DropdownMenuItem disabled={changing} onClick={() => change(paused ? "unpause" : "pause", paused ? "배포를 다시 시작했어요" : "배포를 일시 중지했어요")}>{paused ? "다시 시작" : "일시 중지"}</DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem variant="destructive" onClick={() => setArchiving(true)}>보관</DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -150,7 +153,7 @@ export function DeploymentDetail({ id, detail, computer, environments }: {
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="runs">실행 기록</TabsTrigger>
                 </TabsList>
-                <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} onChange={load} /></TabsContent>
+                <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} appEvents={appEvents} memory={memory} onChange={load} /></TabsContent>
                 <TabsContent value="runs"><DeploymentRuns deploymentId={id} reload={reload} /></TabsContent>
             </Tabs>
 

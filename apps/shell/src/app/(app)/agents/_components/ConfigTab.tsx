@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { withoutSkill, withSkill, type AgentConfig } from "@os-playground/agents";
 import { MODES } from "@os-playground/session";
@@ -14,7 +14,8 @@ import { Plus, X } from "@os-playground/ui/icons";
 import { ConfigField, ConfigSection } from "@/components/config/ConfigSection";
 import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
-import type { AgentDetail } from "@/lib/agentsApi";
+import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
+import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
 
 import { ModelPicker } from "./ModelPicker";
 import { MultiagentSection } from "./MultiagentSection";
@@ -38,14 +39,21 @@ const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "S
 const isMode = (value: string): value is NonNullable<AgentConfig["permission_mode"]> => MODES.some((mode) => mode.key === value);
 
 /** ⚠ 저장의 알림(토스트)은 위(상세 화면)가 띄운다. 저장하면 새 버전으로 이 탭이 다시 서서, 여기서 띄우면 흐름이 끊긴다 */
-export function ConfigTab({ detail, onSave }: { readonly detail: AgentDetail; readonly onSave: (config: AgentConfig) => Promise<void> })
+export function ConfigTab({ detail, agents, org, onSave }: {
+    readonly detail: AgentDetail;
+    /** 멀티에이전트 칸이 고르는 조직의 에이전트. 서버가 읽어 넘긴다 */
+    readonly agents: ReadonlyArray<AgentRow>;
+    /** 도구 칸의 MCP 서버 줄이 보이는 조직의 한계. 서버가 읽어 넘긴다 */
+    readonly org: TenantToolPermissions;
+    readonly onSave: (config: AgentConfig) => Promise<void>;
+})
 {
     const latest = detail.agent.version;
     const [version, setVersion] = useState(latest);
     const [view, setView] = useState<ConfigView>("rendered");
     const [draft, setDraft] = useState<AgentConfig>(detail.agent.config);
     const [skill, setSkill] = useState("");
-    const [saving, setSaving] = useState(false);
+    const [saving, startSaving] = useTransition();
     const shown = version === latest ? draft : (detail.versions.find((item) => item.version === version)?.config ?? draft);
     const archived = detail.agent.archived === true;
     const oldVersion = version !== latest;
@@ -54,11 +62,7 @@ export function ConfigTab({ detail, onSave }: { readonly detail: AgentDetail; re
     const guard = useUnsavedGuard(dirty && !readOnly);
     const createdAt = Object.fromEntries(detail.versions.map((item) => [item.version, item.createdAt]));
     const change = (next: AgentConfig): void => setDraft(next);
-    const save = (config: AgentConfig): void =>
-    {
-        setSaving(true);
-        void onSave(config).finally(() => setSaving(false));
-    };
+    const save = (config: AgentConfig): void => startSaving(async () => { await onSave(config); });
 
     return (
         <div className="flex flex-col pb-24">
@@ -84,7 +88,7 @@ export function ConfigTab({ detail, onSave }: { readonly detail: AgentDetail; re
                         </ConfigSection>
 
                         <ConfigSection title="도구" optional>
-                            <ToolsSection config={shown} readOnly={readOnly} onChange={change} />
+                            <ToolsSection config={shown} org={org} readOnly={readOnly} onChange={change} />
                         </ConfigSection>
 
                         <ConfigSection title="Skills" optional>
@@ -103,7 +107,7 @@ export function ConfigTab({ detail, onSave }: { readonly detail: AgentDetail; re
                         </ConfigSection>
 
                         <ConfigSection title="멀티에이전트" optional>
-                            <MultiagentSection config={shown} selfId={detail.agent.id} onChange={change} />
+                            <MultiagentSection config={shown} agents={agents} selfId={detail.agent.id} onChange={change} />
                         </ConfigSection>
 
                         <ConfigSection title="Agent SDK" optional description="클로드 코드로 돌릴 때만 쓰는 칸이에요.">

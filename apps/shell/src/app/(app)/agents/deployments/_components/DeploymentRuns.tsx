@@ -21,12 +21,10 @@ import { filterRuns, RESULT, RESULT_CHOICES, runDisplayId, TRIGGER_CHOICES, type
  * 배포 상세 › 실행 기록. 깨울 때마다 선 실행 한 줄: 번호 · 시작 시각 · 깨운 것 · 결과 · 에이전트 버전 · 세션 · 세션 상태(Console 의 Runs).
  * 번호로 찾고, 깨운 것과 결과로 좁힌다.
  *
- * ⚠ 보이는 동안 10초마다 다시 읽는다. 일정이나 웹훅이 깨운 실행은 이 화면이 모르는 사이에 서기 때문이다. 부모가 `reload` 를 올리면 바로 다시 읽는다
- *    (「지금 실행」 직후 새 줄이 서게 한다).
+ * ⚠ 탭을 열 때 읽고, 부모가 `reload` 를 올리면 다시 읽는다(「지금 실행」 직후 새 줄이 서게 한다). 시계로 다시 읽지 않는다
+ *    (`.claude/rules/data-fetching.md`). 일정이나 웹훅이 깨운 실행은 탭을 다시 열면 보인다.
  * ⚠ 「결과」는 실행이 세션을 열었는지다. 열린 세션이 그 뒤 어떻게 됐는지는 「세션 상태」가 보인다.
  */
-const REFRESH_MS = 10_000;
-
 const SESSION_TONE: Readonly<Record<string, Tone>> = { starting: "info", running: "info", waiting: "warning", finished: "success", failed: "danger" };
 
 export function DeploymentRuns({ deploymentId, reload }: { readonly deploymentId: string; readonly reload: number })
@@ -38,15 +36,7 @@ export function DeploymentRuns({ deploymentId, reload }: { readonly deploymentId
 
     useEffect(() =>
     {
-        const load = (): void =>
-        {
-            void deploymentRunsWithSession(deploymentId).then(setRuns);
-        };
-        const timer = setInterval(load, REFRESH_MS);
-
-        load();
-
-        return () => clearInterval(timer);
+        void deploymentRunsWithSession(deploymentId).then(setRuns);
     }, [deploymentId, reload]);
 
     if (runs === undefined)

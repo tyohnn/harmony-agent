@@ -56,7 +56,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
     const [busy, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
     const [archiving, setArchiving] = useState(false);
-    const apps = useInstalledApps();
+    const apps = useInstalledApps(open);
 
     useEffect(() =>
     {

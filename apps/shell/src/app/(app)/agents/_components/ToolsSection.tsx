@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
     agentToolset,
@@ -32,7 +32,7 @@ import { Briefcase, ChevronDown, ChevronRight, CircleCheck, Globe, MessageCircle
 import { Hint } from "@/components/form/InfoTip";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { limitOfServer } from "@/lib/toolPermissions";
-import { readTenantToolPermissions, type TenantToolPermissions } from "@/lib/toolPermissionsApi";
+import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
 
 import { McpPicker } from "./McpPicker";
 import { WebFetchDomains } from "./WebFetchDomains";
@@ -99,21 +99,22 @@ function ChoiceMenu({ label, value, onChange, limit }: { readonly label: string;
     );
 }
 
-export function ToolsSection({ config, readOnly, onChange }: { readonly config: AgentConfig; readonly readOnly: boolean; readonly onChange: (config: AgentConfig) => void })
+export function ToolsSection({ config, org, readOnly, onChange }: {
+    readonly config: AgentConfig;
+    /** 조직의 설치한 앱의 정책. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`) */
+    readonly org: TenantToolPermissions;
+    readonly readOnly: boolean;
+    readonly onChange: (config: AgentConfig) => void;
+})
 {
     const [open, setOpen] = useState(true);
     const [adding, setAdding] = useState<"mcp" | "custom" | null>(null);
     const [server, setServer] = useState({ name: "", url: "" });
     const [custom, setCustom] = useState({ name: "", description: "", schema: "{\n  \"type\": \"object\",\n  \"properties\": {}\n}" });
     const [error, setError] = useState<string | null>(null);
-    const [org, setOrg] = useState<TenantToolPermissions>([]);
     const toolset = agentToolset(config);
     const choices = BUILTIN_TOOLS.map((tool) => toolChoice(config, tool.name));
     const uniform = choices.every((choice) => choice === choices[0]) ? (choices[0] ?? "auto") : "mixed";
-    useEffect(() =>
-    {
-        void readTenantToolPermissions().then((sent) => setOrg(sent.ok ? sent.value : []));
-    }, []);
 
     const change = (next: AgentConfig): void =>
     {

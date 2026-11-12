@@ -1,7 +1,7 @@
 import { toast } from "@os-playground/ui/components/toast";
 
 import type { ConfirmCopy } from "@/components/list/ResourceTable";
-import { archiveAgent } from "@/lib/agentsApi";
+import { archiveAgentAction } from "@/app/(app)/_lib/agentActions";
 
 /**
  * 에이전트 보관의 확인 글과 실행. 목록의 줄 메뉴 · 일괄 띠와 상세의 `···` 가 함께 쓴다.
@@ -17,10 +17,10 @@ export const archiveCopy = (names: ReadonlyArray<string>): ConfirmCopy => ({
     action: "보관",
 });
 
-/** 에이전트를 보관하고 결과를 토스트로 알린다. 하나라도 보관했으면 `true` 다 */
+/** 에이전트를 보관하고 결과를 토스트로 알린다. 하나라도 보관했으면 `true` 다. 화면은 액션이 서버를 다시 그리게 한다 */
 export const archiveAgents = async (ids: ReadonlyArray<string>): Promise<boolean> =>
 {
-    const results = await Promise.all(ids.map((id) => archiveAgent(id)));
+    const results = await Promise.all(ids.map((id) => archiveAgentAction(id)));
     const done = results.filter((result) => result.ok).length;
 
     if (done > 0)

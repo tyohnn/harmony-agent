@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { advisorModel, multiagentFlags, subagentIds, withAdvisorModel, withMultiagent, withSubagentIds, withWorkflowAgentIds, workflowAgentIds, type AgentConfig } from "@os-playground/agents";
 import { MODELS } from "@os-playground/session";
@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 import { Popover, PopoverContent, PopoverTrigger } from "@os-playground/ui/components/popover";
 import { Plus, X } from "@os-playground/ui/icons";
 
-import { listAgents, type AgentRow } from "@/lib/agentsApi";
+import type { AgentRow } from "@/lib/agentsApi";
 
 /**
  * 구성 › 멀티에이전트. Workflows · Subagents 는 켜면 「맡길 수 있는 에이전트」 명단이 서고(조직의 저장한 에이전트에서 고른다),
@@ -27,13 +27,13 @@ const GROUPS = [
 function AgentList({ label, ids, rows, selfId, onChange }: {
     readonly label: string;
     readonly ids: ReadonlyArray<string>;
-    readonly rows: ReadonlyArray<AgentRow> | undefined;
+    readonly rows: ReadonlyArray<AgentRow>;
     readonly selfId: string;
     readonly onChange: (ids: ReadonlyArray<string>) => void;
 })
 {
     const [open, setOpen] = useState(false);
-    const nameOf = (id: string): string => rows?.find((row) => row.id === id)?.config.name ?? id;
+    const nameOf = (id: string): string => rows.find((row) => row.id === id)?.config.name ?? id;
 
     return (
         <div data-slot="agent-list" className="ml-7 flex flex-col gap-2">
@@ -50,9 +50,9 @@ function AgentList({ label, ids, rows, selfId, onChange }: {
                     <Command>
                         <CommandInput aria-label="에이전트 검색" placeholder="에이전트를 찾아요" />
                         <CommandList>
-                            <CommandEmpty>{rows === undefined ? "목록을 읽는 중이에요." : "맞는 에이전트가 없어요."}</CommandEmpty>
+                            <CommandEmpty>맞는 에이전트가 없어요.</CommandEmpty>
                             <CommandGroup>
-                                {(rows ?? []).filter((row) => row.archived !== true && row.id !== selfId).map((row) => (
+                                {rows.filter((row) => row.archived !== true && row.id !== selfId).map((row) => (
                                     <CommandItem key={row.id} value={`${row.config.name} ${row.config.description ?? ""}`} disabled={ids.includes(row.id)} onSelect={() => { onChange([...ids, row.id]); setOpen(false); }}>
                                         <span className="flex min-w-0 flex-col">
                                             <span>{row.config.name}</span>
@@ -69,17 +69,17 @@ function AgentList({ label, ids, rows, selfId, onChange }: {
     );
 }
 
-export function MultiagentSection({ config, selfId, onChange }: { readonly config: AgentConfig; readonly selfId: string; readonly onChange: (config: AgentConfig) => void })
+export function MultiagentSection({ config, agents, selfId, onChange }: {
+    readonly config: AgentConfig;
+    /** 맡길 수 있는 조직의 에이전트. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`) */
+    readonly agents: ReadonlyArray<AgentRow>;
+    readonly selfId: string;
+    readonly onChange: (config: AgentConfig) => void;
+})
 {
-    const [rows, setRows] = useState<ReadonlyArray<AgentRow> | undefined>(undefined);
     const flags = multiagentFlags(config);
     const advisor = advisorModel(config);
     const toggle = (key: keyof typeof flags, checked: boolean): void => onChange(withMultiagent(config, { ...flags, [key]: checked }));
-
-    useEffect(() =>
-    {
-        void listAgents().then(setRows);
-    }, []);
 
     return (
         <>
@@ -97,7 +97,7 @@ export function MultiagentSection({ config, selfId, onChange }: { readonly confi
                             <AgentList
                                 label={group.label}
                                 ids={group.key === "workflows" ? workflowAgentIds(config) : subagentIds(config)}
-                                rows={rows}
+                                rows={agents}
                                 selfId={selfId}
                                 onChange={(ids) => onChange(group.key === "workflows" ? withWorkflowAgentIds(config, ids) : withSubagentIds(config, ids))}
                             />
