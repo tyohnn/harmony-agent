@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
@@ -13,12 +13,14 @@ import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
 import { useRefresh } from "@/components/channel/useRefresh";
 import type { ChannelItem } from "@/components/channel/MessageList";
-import { TeamDetailsDialog, type TeamDetailsTab } from "@/components/teams/TeamDetailsDialog";
+import { TeamDetailsDialog } from "@/components/teams/TeamDetailsDialog";
+import { useUrlParams } from "@/components/screen/useUrlParams";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import type { TeamDetail } from "@/lib/teamsApi";
 
 import type { ChannelView } from "../../_lib/loadChannel";
+import type { TeamDetailsTab, TeamDialogs } from "../../_lib/loadChannelDialogs";
 
 import { OpenProjectDialog } from "./OpenProjectDialog";
 
@@ -28,6 +30,7 @@ import { OpenProjectDialog } from "./OpenProjectDialog";
  * ⚠ 본문 사이에 팀의 일(팀을 만든 때 · 팀원이 들어온 때 · 프로젝트를 연 때)이 시스템 줄로 선다.
  * ⚠ 머리의 이름(⌄)을 누르면 팀 정보 창(정보 · 멤버 · 설정)이 열린다(Slack 의 채널 정보 창). 머리의 사람 수와 ⋮ 메뉴의 「팀원 보기」 · 「팀 설정」은 그 창의 멤버 · 설정 탭으로 바로 연다.
  *   팀원은 그 창의 멤버 탭에서 더하고 빼고 팀 코디네이터를 정한다.
+ * ⚠ 팀 정보 창은 주소(`?details=<탭>`)에 둔다. 누르면 창이 곧바로 열리고(`useOptimistic`), 창의 값은 서버가 읽어 온다(`dialogs`).
  */
 const systemLines = (detail: TeamDetail): ReadonlyArray<ChannelItem> => [
     { kind: "system", id: "created", at: detail.team.createdAt, icon: Users, body: "팀을 만들었어요." },
@@ -47,19 +50,26 @@ const systemLines = (detail: TeamDetail): ReadonlyArray<ChannelItem> => [
     })),
 ];
 
-export function TeamScreen({ id, view, team }: { readonly id: string; readonly view: ChannelView; readonly team: Sent<TeamDetail> })
+export function TeamScreen({ id, view, team, dialogs }: { readonly id: string; readonly view: ChannelView; readonly team: Sent<TeamDetail>; readonly dialogs: TeamDialogs })
 {
     const detail = team.ok ? team.value : null;
     const refresh = useRefresh();
-    const [details, setDetails] = useState<TeamDetailsTab | null>(null);
-    const [shown, setShown] = useState<TeamDetailsTab>("info");
+    const setParams = useUrlParams();
+    const [details, setDetails] = useOptimistic<TeamDetailsTab | undefined>(dialogs.details);
+    // ⚠ 닫는 동안에도 창의 탭이 그대로 남게, 마지막으로 연 탭을 따로 든다
+    const [shown, setShown] = useState<TeamDetailsTab>(dialogs.details ?? "info");
     const [opening, setOpening] = useState(false);
 
-    const showDetails = (tab: TeamDetailsTab): void =>
+    const showDetails = (tab: TeamDetailsTab | undefined): void => startTransition(() =>
     {
-        setShown(tab);
+        if (tab !== undefined)
+        {
+            setShown(tab);
+        }
+
         setDetails(tab);
-    };
+        setParams({ details: tab });
+    });
 
     const missing = <EmptyState className="h-full" title="팀이 없어요" description="지워졌거나 볼 수 없는 팀이에요." action={<Button nativeButton={false} render={<Link href={paths.home()} />}>처음으로</Button>} />;
 
@@ -108,7 +118,15 @@ export function TeamScreen({ id, view, team }: { readonly id: string; readonly v
                 ? null
                 : (
                     <>
-                        <TeamDetailsDialog detail={detail} open={details !== null} initialTab={shown} onOpenChange={(next) => setDetails(next ? shown : null)} onChanged={refresh} onOpenProject={() => setOpening(true)} />
+                        <TeamDetailsDialog
+                            detail={detail}
+                            values={dialogs.details === undefined ? undefined : dialogs}
+                            open={details !== undefined}
+                            initialTab={shown}
+                            onOpenChange={(next) => showDetails(next ? shown : undefined)}
+                            onChanged={refresh}
+                            onOpenProject={() => setOpening(true)}
+                        />
                         <OpenProjectDialog team={detail} open={opening} onOpenChange={setOpening} />
                     </>
                 )}

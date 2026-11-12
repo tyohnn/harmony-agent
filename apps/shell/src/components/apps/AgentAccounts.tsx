@@ -7,6 +7,7 @@ import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Button, buttonVariants } from "@os-playground/ui/components/button";
 import { ExternalLink } from "@os-playground/ui/icons";
 
+import { Accounts } from "@/lib/connectionsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 
@@ -19,17 +20,6 @@ import { returnPath } from "./connection";
  * ⚠ 등록은 내 연결의 토큰으로 한다. 그 연결에 등록 권한이 없으면 「등록 권한 주기」가 다시 연결한다(커널이 소유자에게는 등록 범위를 함께 청한다).
  * ⚠ 앱이 준 권한은 마지막으로 받은 토큰의 범위다. 앱에서 바꿨으면 「권한 확인」을 눌러야 보인다.
  */
-export const Accounts = Schema.Struct({
-    manageUrl: Schema.optionalKey(Schema.String),
-    ready: Schema.Boolean,
-    agents: Schema.Array(Schema.Struct({
-        deploymentId: Schema.String,
-        name: Schema.String,
-        state: Schema.Literals(["registered", "not-registered", "needs-reregister"]),
-        scope: Schema.optionalKey(Schema.String),
-    })),
-});
-
 const Done = Schema.Struct({ ok: Schema.Boolean });
 
 const Checked = Schema.Struct({ scope: Schema.String });

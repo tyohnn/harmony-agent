@@ -30,10 +30,15 @@ test.describe("채널의 목적", () =>
         await expect(purpose.getByRole("textbox", { name: "목적" })).toHaveValue("20대 캠퍼에게 가을 캠핑을 알려요");
         await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
         await purpose.getByRole("textbox", { name: "목적" }).fill("11월 첫 주까지 가을 캠핑 광고를 내요");
+        // ⚠ 저장은 Server Action 이고 도는 동안에도 단추가 꺼진다. 액션의 답을 기다린 뒤 다시 읽는다
+        const savedTeam = page.waitForResponse((response) => response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined);
+
         await purpose.getByRole("button", { name: "목적 저장" }).click();
+        await savedTeam;
         await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
+        // 창은 주소(`?details=info`)에 있어 새로고침해도 열린 채로 서고, 서버가 저장한 목적을 읽어 넘긴다
+        await expect(page).toHaveURL(/\?details=info$/);
         await page.reload();
-        await page.locator('[data-slot="channel-header"] [aria-haspopup="dialog"]').click();
         await expect(page.getByRole("form", { name: "목적" }).getByRole("textbox", { name: "목적" })).toHaveValue("11월 첫 주까지 가을 캠핑 광고를 내요");
 
         // 프로젝트 화면에서 팀장이 있는 팀과 함께 연 프로젝트의 목적을 「프로젝트 설정」에서 고친다
@@ -56,7 +61,11 @@ test.describe("채널의 목적", () =>
 
         await expect(dialog.getByRole("textbox", { name: "목적" })).toHaveValue("행사 일정을 모아요");
         await dialog.getByRole("textbox", { name: "목적" }).fill("");
+
+        const savedProject = page.waitForResponse((response) => response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined);
+
         await dialog.getByRole("button", { name: "목적 저장" }).click();
+        await savedProject;
         await expect(dialog.getByRole("button", { name: "목적 저장" })).toBeDisabled();
         await dialog.getByRole("button", { name: "닫기" }).first().click();
         await page.getByRole("button", { name: "채널 메뉴" }).click();

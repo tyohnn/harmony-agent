@@ -6,6 +6,8 @@ import { refresh } from "next/cache";
 import type { TurnOptions } from "@os-playground/session";
 
 import { POST as joinPost } from "@/app/api/channels/[kind]/[id]/join/route";
+import { PUT as purposePut } from "@/app/api/channels/[kind]/[id]/purpose/route";
+import { PUT as togglesPut } from "@/app/api/channels/[kind]/[id]/toggles/route";
 import { DELETE as planDelete, PATCH as planPatch, POST as planPost } from "@/app/api/channels/[kind]/[id]/plan/route";
 import { POST as channelPost } from "@/app/api/channels/[kind]/[id]/route";
 import { PATCH as projectPatch } from "@/app/api/projects/[id]/route";
@@ -13,6 +15,7 @@ import { POST as membersPost } from "@/app/api/teams/[id]/members/route";
 import { POST as donePost } from "@/app/api/threads/[id]/done/route";
 import { POST as replyPost } from "@/app/api/threads/[id]/messages/route";
 import { ChannelPlan, Completed, Posted, Replied, Standing, type ChannelKind, type PlanItem } from "@/lib/channelApi";
+import { ChannelPurpose } from "@/lib/teamsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 
@@ -106,4 +109,20 @@ export async function removePlanItemAction(kind: ChannelKind, id: string, itemId
     const channel = kindOf(kind);
 
     return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planDelete, paths.channelPlanApi(channel, id), { method: "DELETE", params: { kind: channel, id }, body: { id: itemId } }));
+}
+
+/** 채널의 목적을 고친다(팀 정보 · 프로젝트 설정의 「목적 저장」) */
+export async function saveChannelPurposeAction(kind: ChannelKind, id: string, purpose: string): Promise<Sent<ChannelPurpose>>
+{
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : done(await readRoute(ChannelPurpose, purposePut, paths.channelPurposeApi(channel, id), { method: "PUT", params: { kind: channel, id }, body: { purpose } }));
+}
+
+/** 채널에서 커넥터 · 스킬 하나를 켜거나 끈다(팀 정보의 설정 · 프로젝트의 「연결」 창). 갈래와 번호는 창구가 몸으로 다시 확인한다 */
+export async function saveChannelToggleAction(kind: ChannelKind, id: string, item: { readonly kind: unknown; readonly id: unknown }, on: boolean): Promise<Sent<unknown>>
+{
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : done(await readRoute(Ok, togglesPut, paths.channelTogglesApi(channel, id), { method: "PUT", params: { kind: channel, id }, body: { kind: item.kind, id: item.id, on } }));
 }
