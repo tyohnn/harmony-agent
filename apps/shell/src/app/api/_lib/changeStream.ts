@@ -10,9 +10,11 @@ import { checkDelay, nextSignal } from "./channelDigest";
  * ⚠ **시계로 묻지 않는다.** 그 조직에 지켜보는 쓰기가 있었다는 알림(커널의 `changeBus`)이 올 때만 다시 짓고, 알림이 몰려도 1초에 한 번만 짓는다(`checkDelay`).
  *    놓친 알림을 받쳐 60초마다 한 번 다시 견준다. 15초마다 빈 줄(`: ping`)을 보낸다.
  * ⚠ 서버리스 함수의 시간이 다해 흐름이 끊기면 브라우저의 `EventSource` 가 같은 주소로 다시 붙고, 붙자마자 한 번 견준다.
+ * 신호 창구가 지문을 지을 때 들어온 사람의 쿠키로 창구를 부르는 길(`callerFor`)도 여기 둔다.
  */
 const encoder = new TextEncoder();
-const GAP_MS = 1000;
+/** 알림이 몰려도 지문을 다시 짓는 사이 */
+const DIGEST_GAP_MS = 1000;
 const FALLBACK_MS = 60_000;
 const PING_MS = 15_000;
 
@@ -26,22 +28,32 @@ export const changeStream = (request: Request, tenantId: string, label: string, 
     let stop = (): void => undefined;
     let closed = false;
 
+    // ⚠ 끊는 길이 둘(요청이 끊김 · 브라우저가 흐름을 버림)이라 정리는 이 하나로 모은다. 두 번 불려도 한 번만 정리한다
+    const release = (): boolean =>
+    {
+        if (closed)
+        {
+            return false;
+        }
+
+        closed = true;
+        stop();
+        clearTimeout(timer);
+        clearInterval(fallback);
+        clearInterval(ping);
+
+        return true;
+    };
+
     const stream = new ReadableStream<Uint8Array>({
         start(controller)
         {
             const close = (): void =>
             {
-                if (closed)
+                if (release())
                 {
-                    return;
+                    controller.close();
                 }
-
-                closed = true;
-                stop();
-                clearTimeout(timer);
-                clearInterval(fallback);
-                clearInterval(ping);
-                controller.close();
             };
 
             const check = async (): Promise<void> =>
@@ -76,7 +88,7 @@ export const changeStream = (request: Request, tenantId: string, label: string, 
                 {
                     timer = undefined;
                     void check();
-                }, checkDelay(lastCheckedAt, Date.now(), GAP_MS));
+                }, checkDelay(lastCheckedAt, Date.now(), DIGEST_GAP_MS));
             };
 
             stop = changeBus().subscribe(tenantId, schedule);
@@ -87,11 +99,7 @@ export const changeStream = (request: Request, tenantId: string, label: string, 
         },
         cancel()
         {
-            closed = true;
-            stop();
-            clearTimeout(timer);
-            clearInterval(fallback);
-            clearInterval(ping);
+            release();
         },
     });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { startTransition, useMemo, useOptimistic } from "react";
 
 import { StatCard, StatGrid } from "@os-playground/blocks/stat-card";
 import { InfoCard } from "@os-playground/ui/blocks/info-card";
@@ -73,12 +73,17 @@ function Ranking({ title, description, entries, empty }: { readonly title: strin
 }
 
 /**
- * ⚠ 기간(`?days=`)과 그 기간의 통계는 서버가 읽어 넘긴다(`_lib/loadTabs.ts`). 기간을 고르면 주소만 바꾼다.
+ * ⚠ 기간(`?days=`)과 그 기간의 통계는 서버가 읽어 넘긴다(`_lib/loadTabs.ts`). 고른 기간은 곧바로 서고(`useOptimistic`), 통계는 서버가 새로 읽어 온다.
  */
-export function AgentObservability({ detail, days, all }: { readonly detail: AgentDetail; readonly days: string; readonly all: ReadonlyArray<SessionStatRow> })
+export function AgentObservability({ detail, days: read, all }: { readonly detail: AgentDetail; readonly days: string; readonly all: ReadonlyArray<SessionStatRow> })
 {
     const setParams = useUrlParams();
-    const setDays = (next: string): void => setParams({ days: next === "30" ? undefined : next });
+    const [days, showDays] = useOptimistic(read);
+    const setDays = (next: string): void => startTransition(() =>
+    {
+        showDays(next);
+        setParams({ days: next === "30" ? undefined : next });
+    });
     const now = useNowOnce();
     const agentId = detail.agent.id;
     const instanceIds = useMemo(() => new Set(detail.instances.map((instance) => instance.id)), [detail.instances]);
@@ -100,9 +105,9 @@ export function AgentObservability({ detail, days, all }: { readonly detail: Age
             spent: percentiles(stats.map((stat) => stat.inputTokens + stat.outputTokens)),
             tools: sumCounts(stats.map((stat) => stat.tools)),
             stops: sumCounts(stats.map((stat) => stat.stops)),
-            chart: now === 0 ? undefined : chartData(dailySeries(stats, () => "s", now, Number(days)), () => "세션"),
+            chart: now === 0 ? undefined : chartData(dailySeries(stats, () => "s", now, Number(read)), () => "세션"),
         };
-    }, [stats, now, days]);
+    }, [stats, now, read]);
 
     return (
         <div className="flex flex-col gap-6 py-6">

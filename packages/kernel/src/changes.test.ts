@@ -73,9 +73,10 @@ describe("「바뀌었음」 버스", () =>
         const { bus, seen } = watched(A);
         const store = signalingStore(memoryStore(), bus.publish);
 
-        await store.settleRun(A, "없는 실행", { sessionId: "s1" }, NOW);
+        await store.startRun(A, { id: "r1", deploymentId: "d1", trigger: "manual", startedAt: NOW });
+        await store.settleRun(A, "r1", { sessionId: "s1" }, NOW);
 
-        expect(seen).toEqual([A]);
+        expect(seen).toEqual([A, A]);
     });
 
     it("두 조직: 한 조직의 쓰기는 다른 조직의 구독자에게 알리지 않는다", async () =>
