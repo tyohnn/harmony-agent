@@ -11,6 +11,7 @@ import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 
 import { returnPath } from "./connection";
+import { Accounts } from "./connectionRows";
 
 /**
  * 「내 연결」의 앱 줄 아래 선 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 조직 소유자에게만,
@@ -19,17 +20,6 @@ import { returnPath } from "./connection";
  * ⚠ 등록은 내 연결의 토큰으로 한다. 그 연결에 등록 권한이 없으면 「등록 권한 주기」가 다시 연결한다(커널이 소유자에게는 등록 범위를 함께 청한다).
  * ⚠ 앱이 준 권한은 마지막으로 받은 토큰의 범위다. 앱에서 바꿨으면 「권한 확인」을 눌러야 보인다.
  */
-export const Accounts = Schema.Struct({
-    manageUrl: Schema.optionalKey(Schema.String),
-    ready: Schema.Boolean,
-    agents: Schema.Array(Schema.Struct({
-        deploymentId: Schema.String,
-        name: Schema.String,
-        state: Schema.Literals(["registered", "not-registered", "needs-reregister"]),
-        scope: Schema.optionalKey(Schema.String),
-    })),
-});
-
 const Done = Schema.Struct({ ok: Schema.Boolean });
 
 const Checked = Schema.Struct({ scope: Schema.String });
@@ -52,7 +42,7 @@ const scopeText = (scope: string | undefined): string | undefined =>
 export function AgentAccounts({ appId, appName, initial }: {
     readonly appId: string;
     readonly appName: string;
-    readonly initial: typeof Accounts.Type;
+    readonly initial: Accounts;
 })
 {
     const [accounts, setAccounts] = useState(initial);

@@ -24,7 +24,8 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
-import { AppLogoView, AppSkillView, logoSrc } from "@/lib/store";
+import { InstalledApp } from "@/lib/installedApps";
+import { AppSkillView, logoSrc } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { rowSubtitle } from "./appMeta";
@@ -39,10 +40,6 @@ import { rowSubtitle } from "./appMeta";
  * ⚠ 화면이 말을 보내거나 문맥을 붙이는 일은 권한이 아니다(`packages/apps/src/manifest.ts`).
  * ⚠ 앱에 든 스킬은 카드 아래에 **읽기 전용**으로 선다. 앱 개발자만 고치고, 조직이 고치는 스킬은 사이드바의 「스킬」(독립 스킬)이다.
  */
-const InstalledApp = Schema.Struct({ ...AppManifest.fields, granted: Schema.Array(AppPermission), logo: Schema.optionalKey(AppLogoView), skills: Schema.optionalKey(Schema.Array(AppSkillView)) });
-
-type InstalledApp = typeof InstalledApp.Type;
-
 const EXAMPLE = JSON.stringify({ id: "my-app", name: "내 앱", server: { url: "https://example.com/mcp" }, permissions: ["conversation.read"] }, null, 4);
 
 function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onInstalled: () => void })
