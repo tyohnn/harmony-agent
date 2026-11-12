@@ -75,6 +75,16 @@ describe("「바뀌었음」 버스", () =>
         expect(seen).toEqual([]);
     });
 
+    it("두 조직: 한 조직의 실행을 끝내도 다른 조직의 구독자(그 조직의 실행 기록)에게 알리지 않는다", async () =>
+    {
+        const { bus, seen } = watched(B);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.settleRun(A, "없는 실행", { sessionId: "s1" }, NOW);
+
+        expect(seen).toEqual([]);
+    });
+
     it("읽기와 채널에 닿지 않는 쓰기는 알리지 않는다", async () =>
     {
         const { bus, seen } = watched(A);
