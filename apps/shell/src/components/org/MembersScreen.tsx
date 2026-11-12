@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import {
     AlertDialog,
@@ -20,12 +20,14 @@ import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { personName } from "@os-playground/session";
 
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { inviteAction, removeMemberAction, revokeInviteAction, setRoleAction } from "@/app/(app)/_lib/orgActions";
+import type { MembersView } from "@/app/(app)/members/_lib/loadMembers";
+import { ErrorText } from "@/components/screen/ErrorText";
 import { monthDay } from "@/lib/format";
-import { fetchMembers, invite, removeMember, revokeInvite, roleLabel, setRole, type MembersPage, type Role } from "@/lib/orgApi";
+import { roleLabel, type MembersPage, type Role } from "@/lib/orgApi";
+import { changedMembers, type MemberChange } from "@/lib/orgMembers";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
-import { ErrorText } from "@/components/screen/ErrorText";
 
 import { SharePolicySection } from "./SharePolicy";
 
@@ -35,17 +37,19 @@ import { SharePolicySection } from "./SharePolicy";
  * ⚠ 초대 링크는 만든 직후 한 번만 보인다. 장부에는 링크의 해시만 남아 다시 보여 줄 수 없다.
  * ⚠ 마지막 소유자를 빼거나 내리는 것은 창구가 막고 그 까닭을 돌려준다. 화면은 그 글을 그대로 보인다.
  * ⚠ 자기 자신을 빼면 이 조직에 더 들 수 없으므로 처음 화면으로 문서를 다시 읽는다(관문이 다른 조직이나 온보딩(`/welcome`)으로 보낸다).
+ * ⚠ **값은 서버가 읽어 넘긴다**(`loadMembers`). 바꾸기는 Server Action 이고 끝나면 서버가 다시 그린다. 역할 · 빼기 · 초대 취소는 먼저 그린다(`useOptimistic`).
+ *    만든 초대 링크는 액션의 답으로 받아 이 화면의 상태에만 둔다(서버가 다시 그려도 사라지지 않는다). 머리(`ScreenFrame`)는 페이지가 세운다.
  */
 type Member = MembersPage["members"][number];
 
-function InviteForm({ onInvited }: { readonly onInvited: () => void })
+function InviteForm()
 {
     const [email, setEmail] = useState("");
     const [role, setRoleChoice] = useState<Role>("member");
     const [link, setLink] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
 
     return (
         <Card className="flex flex-col gap-3 p-4">
@@ -54,11 +58,10 @@ function InviteForm({ onInvited }: { readonly onInvited: () => void })
                 onSubmit={(event) =>
                 {
                     event.preventDefault();
-                    setSaving(true);
                     setError(null);
-                    void invite(email, role).then((sent) =>
+                    startTransition(async () =>
                     {
-                        setSaving(false);
+                        const sent = await inviteAction(email, role);
 
                         if (!sent.ok)
                         {
@@ -70,7 +73,6 @@ function InviteForm({ onInvited }: { readonly onInvited: () => void })
                         setEmail("");
                         setCopied(false);
                         setLink(sent.value.link);
-                        onInvited();
                     });
                 }}
             >
@@ -103,7 +105,12 @@ function InviteForm({ onInvited }: { readonly onInvited: () => void })
     );
 }
 
-function MemberRow({ member, page, run }: { readonly member: Member; readonly page: MembersPage; readonly run: (action: Promise<Sent<unknown>>, leaving?: boolean) => void })
+function MemberRow({ member, page, onRole, onRemove }: {
+    readonly member: Member;
+    readonly page: MembersPage;
+    readonly onRole: (member: Member, role: Role) => void;
+    readonly onRemove: (member: Member, leaving: boolean) => void;
+})
 {
     const [removing, setRemoving] = useState(false);
     const mine = member.userId === page.me;
@@ -117,7 +124,7 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
                         <NativeSelect
                             aria-label={`${personName(member.name)}의 역할`}
                             value={member.role}
-                            onChange={(event) => run(setRole(member.userId, event.target.value === "owner" ? "owner" : "member"))}
+                            onChange={(event) => onRole(member, event.target.value === "owner" ? "owner" : "member")}
                         >
                             <NativeSelectOption value="member">멤버</NativeSelectOption>
                             <NativeSelectOption value="owner">소유자</NativeSelectOption>
@@ -136,7 +143,7 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
                                         onClick={() =>
                                         {
                                             setRemoving(false);
-                                            run(removeMember(member.userId), mine);
+                                            onRemove(member, mine);
                                         }}
                                     >
                                         빼기
@@ -151,33 +158,43 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
     );
 }
 
-export function MembersScreen()
+export function MembersScreen({ view }: { readonly view: MembersView | null })
 {
-    const [page, setPage] = useState<MembersPage | undefined>(undefined);
+    const [, startTransition] = useTransition();
+    const [page, change] = useOptimistic(view?.members.ok === true ? view.members.value : undefined, (current: MembersPage | undefined, next: MemberChange) => (current === undefined ? current : changedMembers(current, next)));
     const [error, setError] = useState<string | null>(null);
 
-    const load = (): void =>
+    // ⚠ 먼저 그리고, 액션이 끝나면 서버가 다시 그린 값으로 맞춘다(`refresh()`). 실패하면 처음 값으로 돌아오고 까닭을 한 줄로 보인다
+    const run = (next: MemberChange | undefined, action: () => Promise<Sent<unknown>>): void =>
     {
-        void fetchMembers().then((sent) =>
+        setError(null);
+        startTransition(async () =>
         {
-            if (sent.ok)
+            if (next !== undefined)
             {
-                setPage(sent.value);
+                change(next);
             }
-            else
-            {
-                setError(sent.error);
-            }
+
+            const sent = await action();
+
+            setError(sent.ok ? null : sent.error);
         });
     };
 
-    useEffect(load, []);
+    const onRole = (member: Member, role: Role): void => run({ kind: "role", userId: member.userId, role }, () => setRoleAction(member.userId, role));
 
-    const run = (action: Promise<Sent<unknown>>, leaving = false): void =>
+    const onRemove = (member: Member, leaving: boolean): void =>
     {
         setError(null);
-        void action.then((sent) =>
+        startTransition(async () =>
         {
+            if (!leaving)
+            {
+                change({ kind: "remove", userId: member.userId });
+            }
+
+            const sent = await removeMemberAction(member.userId, leaving);
+
             if (sent.ok && leaving)
             {
                 window.location.assign(paths.home());
@@ -186,13 +203,17 @@ export function MembersScreen()
             }
 
             setError(sent.ok ? null : sent.error);
-            load();
         });
     };
 
+    if (view !== null && !view.members.ok)
+    {
+        return <ErrorText size="sm">{view.members.error}</ErrorText>;
+    }
+
     return (
-        <ScreenFrame title="멤버">
-            {page?.canManage === true ? <InviteForm onInvited={load} /> : null}
+        <>
+            {page?.canManage === true ? <InviteForm /> : null}
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <Card className="p-0">
                 <ul aria-label="멤버" aria-busy={page === undefined || undefined} data-reveal={page === undefined ? undefined : ""} className="divide-y">
@@ -202,7 +223,7 @@ export function MembersScreen()
                                 <span className="min-w-0 flex-1 truncate font-medium"><PendingText length={length} /></span>
                             </li>
                         ))
-                        : page.members.map((member) => <MemberRow key={member.userId} member={member} page={page} run={run} />)}
+                        : page.members.map((member) => <MemberRow key={member.userId} member={member} page={page} onRole={onRole} onRemove={onRemove} />)}
                 </ul>
             </Card>
             {page === undefined || page.invitations.length === 0
@@ -217,14 +238,21 @@ export function MembersScreen()
                                         <span className="min-w-0 flex-1 truncate">{invitation.email}</span>
                                         <Badge variant="secondary">{roleLabel(invitation.role)}</Badge>
                                         <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{monthDay(invitation.expiresAt)}까지</span>
-                                        <Button type="button" variant="ghost" aria-label={`${invitation.email} 초대 취소`} onClick={() => run(revokeInvite(invitation.id))}>초대 취소</Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            aria-label={`${invitation.email} 초대 취소`}
+                                            onClick={() => run({ kind: "revoke", invitationId: invitation.id }, () => revokeInviteAction(invitation.id))}
+                                        >
+                                            초대 취소
+                                        </Button>
                                     </li>
                                 ))}
                             </ul>
                         </Card>
                     </section>
                 )}
-            <SharePolicySection />
-        </ScreenFrame>
+            {view === null ? null : <SharePolicySection policy={view.policy} />}
+        </>
     );
 }

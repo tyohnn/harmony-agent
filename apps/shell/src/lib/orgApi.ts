@@ -7,6 +7,8 @@ import { json, send, type Sent } from "./request";
  * 조직 만들기 · 구성원 · 초대(12c). 조직 고르기의 「조직 만들기」, 구성원 화면, 초대 링크의 화면이 부른다.
  *
  * ⚠ 초대 링크는 초대를 만든 답에만 실린다. 다시 받을 길이 없어서 화면은 만든 직후 보여 주고 복사하게 한다.
+ * ⚠ 구성원 화면의 읽기와 바꾸기(초대 · 역할 · 빼기 · 초대 취소 · 공유 정책 바꾸기)는 서버가 한다(`members/_lib/loadMembers.ts` · `(app)/_lib/orgActions.ts`).
+ *    여기에는 그 답을 읽는 스키마만 남는다. 공유 정책 읽기(`fetchSharePolicy`)는 공유 대화 상자가 열 때 부른다.
  */
 const Role = Schema.Literals(["owner", "member"]);
 
@@ -14,7 +16,7 @@ export type Role = typeof Role.Type;
 
 const Member = Schema.Struct({ userId: Schema.String, name: Schema.String, role: Role });
 
-const Invitation = Schema.Struct({
+export const Invitation = Schema.Struct({
     id: Schema.String,
     email: Schema.String,
     role: Role,
@@ -34,7 +36,7 @@ export type MembersPage = typeof MembersPage.Type;
 
 export type InvitationRow = typeof Invitation.Type;
 
-const Ok = Schema.Struct({ ok: Schema.Boolean });
+export const Ok = Schema.Struct({ ok: Schema.Boolean });
 
 const Moved = Schema.Struct({ id: Schema.String });
 
@@ -48,26 +50,14 @@ export type Person = typeof Person.Type;
 /** 들어온 사람. 온보딩이 이름 칸을 미리 채운다 */
 export const fetchPerson = async (): Promise<Sent<Person>> => send(Person, paths.mePersonApi());
 
-const SharePolicy = Schema.Struct({ publicLinks: Schema.Boolean, canChange: Schema.Boolean });
+export const SharePolicy = Schema.Struct({ publicLinks: Schema.Boolean, canChange: Schema.Boolean });
 
 export type SharePolicy = typeof SharePolicy.Type;
 
 /** 조직의 공유 설정(7단계). 구성원 누구나 읽고 소유자만 바꾼다 */
 export const fetchSharePolicy = async (): Promise<Sent<SharePolicy>> => send(SharePolicy, paths.orgSharePolicyApi());
 
-export const saveSharePolicy = async (publicLinks: boolean): Promise<Sent<SharePolicy>> => send(SharePolicy, paths.orgSharePolicyApi(), json("PUT", { publicLinks }));
-
-export const fetchMembers = async (): Promise<Sent<MembersPage>> => send(MembersPage, paths.orgMembersApi());
-
-export const setRole = async (userId: string, role: Role): Promise<Sent<{ readonly ok: boolean }>> => send(Ok, paths.orgMemberApi(userId), json("PATCH", { role }));
-
-export const removeMember = async (userId: string): Promise<Sent<{ readonly ok: boolean }>> => send(Ok, paths.orgMemberApi(userId), { method: "DELETE" });
-
-const Invited = Schema.Struct({ invitation: Invitation, link: Schema.String });
-
-export const invite = async (email: string, role: Role): Promise<Sent<typeof Invited.Type>> => send(Invited, paths.orgInvitationsApi(), json("POST", { email, role }));
-
-export const revokeInvite = async (id: string): Promise<Sent<{ readonly ok: boolean }>> => send(Ok, paths.orgInvitationApi(id), { method: "DELETE" });
+export const Invited = Schema.Struct({ invitation: Invitation, link: Schema.String });
 
 export const InvitationPreview = Schema.Struct({
     organization: Schema.String,
