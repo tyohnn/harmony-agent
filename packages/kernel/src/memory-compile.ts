@@ -315,9 +315,12 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
     return writeFacts(await extractFacts(prepared, read, compiler), read, prepared.targets, compiler, by, capture.id, config, now);
 };
 
-/** 함께 정리할 묶음의 열쇠. 같은 배포 · 같은 청중이고 쓸 자리가 같은 날것은 한 묶음이다 */
+/**
+ * 함께 정리할 묶음의 열쇠. 같은 배포 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
+ * ⚠ 뿌리(`root`)만으로 묶지 않는다. DM 의 뿌리는 사람과 상관없이 `/memories/dm` 이라 두 사람의 날것이 한 묶음이 되면 남의 DM 메모리에 쓴다(12b)
+ */
 const groupKey = (prepared: Prepared): string =>
-    JSON.stringify([prepared.capture.instanceId ?? "", prepared.capture.audience, prepared.targets.map((place) => place.root).sort()]);
+    JSON.stringify([prepared.capture.instanceId ?? "", prepared.capture.audience, prepared.targets.map((place) => JSON.stringify([place.root, place.space])).sort()]);
 
 /** 시계 한 번에 한 조직에서 잡는 날것의 수 */
 export const COMPILE_BATCH = 4;

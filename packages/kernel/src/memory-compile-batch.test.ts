@@ -107,13 +107,18 @@ describe("시계 한 번의 정리", () =>
         ]);
 
         expect(await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000)).toBe(2);
-        expect(compiler.rewrites.map((input) => input.claims)).toEqual([["주간 회의는 화요일에 연다", "회의록은 금요일까지 올린다"]]);
+        // ⚠ 같은 때에 쌓인 날것은 장부가 잡는 차례를 정하지 않는다. 사실의 차례와 첫 출처는 보지 않는다
+        expect(compiler.rewrites.map((input) => [...input.claims].sort())).toEqual([["주간 회의는 화요일에 연다", "회의록은 금요일까지 올린다"].sort()]);
 
         const team = await readDriveFile({ kind: "team", teamId: cast.marketing }, `memory/회의-규칙-${tag}.md`, owner, config);
         const history = await config.store.driveFileVersions(config.tenantId, team?.spaceId ?? "", `memory/회의-규칙-${tag}.md`);
 
         expect(history).toHaveLength(1);
-        expect(history[0]?.author).toEqual({ type: "compiler_actor", captureId: first.id, instanceId: cast.copy, alsoCaptureIds: [second.id] });
+        const author = history[0]?.author;
+        const sources = author?.type === "compiler_actor" ? [author.captureId, ...(author.alsoCaptureIds ?? [])].sort() : [];
+
+        expect(author).toMatchObject({ type: "compiler_actor", instanceId: cast.copy });
+        expect(sources).toEqual([first.id, second.id].sort());
     });
 
     it("이름 없이 온 새 사실은 모델이 지은 이름의 파일로 쓰고, DM 의 MEMORY.md 를 고친 사실과 함께 나오면 MEMORY.md 는 새 파일의 줄까지 실어 판 하나만 오른다", async () =>
@@ -150,5 +155,42 @@ describe("시계 한 번의 정리", () =>
         expect(index?.content).toContain("- 다은은 회의 전에 안건을 받고 싶어 한다");
         expect(index?.content).toContain("- [[출시 행사]]: 출시 행사의 자리");
         expect(history).toHaveLength(2);
+    });
+
+    it("두 청중: 두 사람의 DM 날것은 같은 시계에 잡혀도 한 묶음이 되지 않고, 사람마다 제 DM 공간에만 쓴다", async () =>
+    {
+        await compileMemories(config, drain, NOW, 1_000);
+
+        const [left, right] = [randomUUID(), randomUUID()];
+
+        for (const [person, name] of [[left, "가람"], [right, "나래"]] as const)
+        {
+            await config.store.ensureMember(config.tenantId, { userId: person, role: "member", name });
+        }
+
+        const fromLeft = await turnIn({ openedBy: left }, "저는 보고를 아침에 받고 싶어요");
+        const fromRight = await turnIn({ openedBy: right }, "저는 보고를 저녁에 받고 싶어요");
+        const compiler = byText([
+            { when: "아침에", facts: [{ place: "/memories/dm", claim: "보고는 아침에 받고 싶어 한다", type: "feedback", name: "보고 때", description: "보고를 받고 싶은 때" }] },
+            { when: "저녁에", facts: [{ place: "/memories/dm", claim: "보고는 저녁에 받고 싶어 한다", type: "feedback", name: "보고 때", description: "보고를 받고 싶은 때" }] },
+        ]);
+
+        await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000);
+
+        const read = async (person: string) => readDriveFile({ kind: "dm", instanceId: cast.copy, userId: person }, "memory/보고-때.md", { type: "user_actor", userId: person }, config);
+        const [leftFile, rightFile] = [await read(left), await read(right)];
+
+        expect(compiler.rewrites).toHaveLength(2);
+        expect(leftFile?.content).toContain("아침");
+        expect(leftFile?.content).not.toContain("저녁");
+        expect(rightFile?.content).toContain("저녁");
+        expect(rightFile?.content).not.toContain("아침");
+
+        for (const [file, capture] of [[leftFile, fromLeft], [rightFile, fromRight]] as const)
+        {
+            const history = await config.store.driveFileVersions(config.tenantId, file?.spaceId ?? "", "memory/보고-때.md");
+
+            expect(history[0]?.author).toEqual({ type: "compiler_actor", captureId: capture.id, instanceId: cast.copy });
+        }
     });
 });
