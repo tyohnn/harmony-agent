@@ -6,14 +6,25 @@ import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Input } from "@os-playground/ui/components/input";
 
+import type { AgentConfig } from "@os-playground/agents";
+
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { AgentPicker } from "./AgentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { TEMPLATES } from "@/lib/agentTemplates";
 import { createDeploymentAction } from "@/app/(app)/_lib/deploymentActions";
-import { createAgent, listAgents, type AgentRow } from "@/lib/agentsApi";
+import { createAgentAction } from "@/app/(app)/_lib/agentActions";
+import { listAgents, type AgentRow } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { choiceValue, deployChoices, deploymentName } from "@/lib/deployChoice";
+
+/** 템플릿으로 조직의 에이전트를 만들고 그 번호를 돌려준다. 만들지 못하면 `undefined` 다 */
+const madeAgent = async (config: AgentConfig): Promise<string | undefined> =>
+{
+    const created = await createAgentAction(config);
+
+    return created.ok ? created.value.id : undefined;
+};
 
 /**
  * 「에이전트 배포하기」 대화 상자(2026-11-11). 배포는 따로 모아 보지 않고 쓰는 자리에서 만든다: 다이렉트 메시지의 「+」, 팀의 「팀원 추가」,
@@ -80,7 +91,7 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
 
         const template = choice.kind === "template" ? TEMPLATES.find((entry) => entry.key === choice.id) : undefined;
         const reused = template !== undefined && madeFrom?.template === template.key ? madeFrom.agentId : undefined;
-        const agentId = template === undefined ? choice.id : reused ?? (await createAgent(template.config))?.id;
+        const agentId = template === undefined ? choice.id : reused ?? await madeAgent(template.config);
 
         if (template !== undefined && agentId !== undefined)
         {

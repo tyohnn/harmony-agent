@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import {
     AlertDialog,
@@ -20,7 +20,8 @@ import { blankEnvironmentDraft, type EnvironmentIssue } from "@os-playground/age
 
 import { ErrorText } from "@/components/screen/ErrorText";
 import { draftOf, formOf, type EnvironmentForm } from "@/lib/environments";
-import { archiveEnvironment, environmentDetail, saveEnvironment, type EnvironmentRow } from "@/lib/environmentsApi";
+import { archiveEnvironmentAction, saveEnvironmentAction } from "@/app/(app)/_lib/environmentActions";
+import { environmentDetail, type EnvironmentRow } from "@/lib/environmentsApi";
 import { hasMetadataIssues, metadataRowIssues } from "@/lib/environmentsMetadata";
 
 import { EnvironmentSections } from "./EnvironmentSections";
@@ -52,7 +53,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
     const [form, setForm] = useState<EnvironmentForm | undefined>(undefined);
     const [issues, setIssues] = useState<ReadonlyArray<EnvironmentIssue>>([]);
     const [attempted, setAttempted] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
     const [archiving, setArchiving] = useState(false);
     const apps = useInstalledApps();
@@ -116,10 +117,12 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
             return;
         }
 
-        setBusy(true);
-        void saveEnvironment(draftOf(form), environmentId).then((result) =>
+        const draft = draftOf(form);
+
+        startTransition(async () =>
         {
-            setBusy(false);
+            const result = await saveEnvironmentAction(draft, environmentId);
+
             setIssues(result.kind === "invalid" ? result.issues : []);
 
             if (result.kind === "failed")
@@ -145,8 +148,12 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
             return;
         }
 
-        void archiveEnvironment(environmentId).then((sent) =>
+        const id = environmentId;
+
+        startTransition(async () =>
         {
+            const sent = await archiveEnvironmentAction(id);
+
             if (!sent.ok)
             {
                 toast.add({ title: "보관하지 못했어요", description: sent.error, type: "error" });

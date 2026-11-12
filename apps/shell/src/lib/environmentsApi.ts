@@ -1,9 +1,9 @@
 import { Option, Schema } from "effect";
 
-import { CloudConfig, ComputerSpec, HOSTINGS, Metadata, type EnvironmentDraft, type EnvironmentIssue } from "@os-playground/agents";
+import { CloudConfig, ComputerSpec, HOSTINGS, Metadata, type EnvironmentIssue } from "@os-playground/agents";
 
 import { paths } from "./paths";
-import { json, read, send, type Sent } from "./request";
+import { read } from "./request";
 
 /**
  * 환경과 배포의 컴퓨터 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다.
@@ -57,48 +57,35 @@ export type EnvironmentSave =
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> }
     | { readonly kind: "failed"; readonly error: string };
 
-/** 만들거나(`id` 없음) 고친다. 검사에 걸리면 고칠 곳을 돌려준다 */
-export const saveEnvironment = async (draft: EnvironmentDraft, id?: string): Promise<EnvironmentSave> =>
+/**
+ * 환경을 만들거나 고친 창구의 답(상태 · 몸)을 화면의 갈래로 읽는다. 400 에 고칠 곳(`issues`)이 실렸으면 `invalid`, 환경이 오면 `saved`,
+ * 그 밖에는 창구가 적은 까닭(없으면 기본 글)으로 `failed` 다. Server Action(`(app)/_lib/environmentActions.ts`)이 쓴다.
+ */
+export const environmentSaveOf = (status: number, body: unknown): EnvironmentSave =>
 {
-    const init = json(id === undefined ? "POST" : "PATCH", draft);
-    const url = id === undefined ? paths.environmentsApi() : paths.environmentApi(id);
-
-    try
+    if (status === 400)
     {
-        const response = await fetch(url, init);
-        const body: unknown = await response.json().catch(() => null);
+        const decoded = Schema.decodeUnknownOption(Schema.Struct({ issues: Schema.Array(Issue) }))(body);
 
-        if (response.status === 400)
+        if (Option.isSome(decoded))
         {
-            const decoded = Schema.decodeUnknownOption(Schema.Struct({ issues: Schema.Array(Issue) }))(body);
-
-            if (Option.isSome(decoded))
-            {
-                return { kind: "invalid", issues: decoded.value.issues };
-            }
+            return { kind: "invalid", issues: decoded.value.issues };
         }
-
-        const saved = response.ok ? Schema.decodeUnknownOption(EnvironmentRow)(body) : Option.none();
-
-        if (Option.isSome(saved))
-        {
-            return { kind: "saved", environment: saved.value };
-        }
-
-        const reason = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(body);
-
-        return { kind: "failed", error: Option.isSome(reason) ? reason.value.error : "저장하지 못했어요. 다시 해 주세요." };
     }
-    catch
+
+    const saved = status >= 200 && status < 300 ? Schema.decodeUnknownOption(EnvironmentRow)(body) : Option.none();
+
+    if (Option.isSome(saved))
     {
-        return { kind: "failed", error: "연결이 끊겼어요. 잠시 뒤 다시 해 주세요." };
+        return { kind: "saved", environment: saved.value };
     }
+
+    const reason = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(body);
+
+    return { kind: "failed", error: Option.isSome(reason) ? reason.value.error : "저장하지 못했어요. 다시 해 주세요." };
 };
 
-export const archiveEnvironment = (id: string): Promise<Sent<EnvironmentRow>> => send(EnvironmentRow, paths.environmentArchiveApi(id), { method: "POST" });
-
-export const deleteEnvironment = (id: string): Promise<Sent<{ readonly deleted: true }>> =>
-    send(Schema.Struct({ deleted: Schema.Literal(true) }), paths.environmentApi(id), { method: "DELETE" });
+/* 환경 만들기 · 고치기 · 보관은 Server Action 이다(`(app)/_lib/environmentActions.ts`, 2026-11-12) */
 
 const Spec = Schema.Struct({ config: CloudConfig, computer: ComputerSpec });
 

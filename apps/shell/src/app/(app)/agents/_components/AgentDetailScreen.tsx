@@ -15,7 +15,8 @@ import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { useRefresh } from "@/components/channel/useRefresh";
-import { createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
+import { createAgentAction } from "@/app/(app)/_lib/agentActions";
+import { saveAgent, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import { PendingSection } from "@/components/screen/Pending";
 import { useNowOnce } from "@/lib/useNow";
@@ -103,7 +104,7 @@ export function AgentDetailScreen({ id, detail }: { readonly id: string; readonl
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(JSON.stringify(agent.config, null, 2)).catch(() => undefined)}>원본 복사</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => void createAgent({ ...agent.config, name: `${agent.config.name} 사본` }).then((created) => created !== undefined && router.push(paths.agent(created.id)))}>복제</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => void createAgentAction({ ...agent.config, name: `${agent.config.name} 사본` }).then((created) => (created.ok ? router.push(paths.agent(created.value.id)) : toast.add({ title: "복제하지 못했어요", description: created.error, type: "error" })))}>복제</DropdownMenuItem>
                             {archived ? null : <DropdownMenuSeparator />}
                             {archived ? null : <DropdownMenuItem variant="destructive" onClick={() => setConfirmArchive(true)}>보관</DropdownMenuItem>}
                         </DropdownMenuContent>
