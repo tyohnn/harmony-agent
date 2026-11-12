@@ -1,0 +1,105 @@
+"use server";
+
+import { Schema } from "effect";
+import { refresh } from "next/cache";
+
+import type { AppPermission, ToolPermissionChange } from "@os-playground/apps";
+
+import { PUT as grantsPut } from "@/app/api/apps/[id]/grants/route";
+import { PUT as toolPermissionsPut } from "@/app/api/apps/[id]/tool-permissions/route";
+import { DELETE as appDelete } from "@/app/api/apps/[id]/route";
+import { POST as appsPost } from "@/app/api/apps/route";
+import { DELETE as defaultsDelete } from "@/app/api/drive/defaults/route";
+import { POST as storeAppPost } from "@/app/api/store/apps/[slug]/route";
+import { paths } from "@/lib/paths";
+import type { Sent } from "@/lib/request";
+
+import { readRoute } from "./route";
+
+/**
+ * 앱 화면들의 바꾸기(Server Action, 2026-11-12). 설치 · 지우기 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 저장 · 기본 앱 잊기가
+ * `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
+ *
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 인자는 브라우저가 보낸 값이라 창구의 몸으로 실어
+ *    관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
+ * ⚠ 그 자리에서 바뀌는 것은 `refresh()` 로 서버가 화면을 다시 그린다. 실패해도 다시 그린다(그사이 다른 창에서 바뀌었을 수 있다).
+ *    다른 화면으로 옮겨 가는 것(`leaving`)은 성공하면 다시 그리지 않고 화면이 `router.push` 한다.
+ */
+const Removed = Schema.Struct({ removed: Schema.Boolean });
+
+/** 매니페스트를 읽고 앱이 청한 권한 가운데 사람이 켠 것만 허용해 설치한다. 같은 번호로 다시 설치하면 매니페스트를 바꾼다 */
+export async function installAppAction(manifest: unknown, granted: ReadonlyArray<AppPermission>): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, appsPost, paths.appsApi(), { method: "POST", params: {}, body: { manifest, granted } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 설치한 앱을 지운다. 이미 지웠으면(404) 실패로 돌려준다. `leaving` 이면 성공한 뒤 화면이 옮겨 가므로 다시 그리지 않는다 */
+export async function removeAppAction(appId: string, leaving: boolean): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, appDelete, paths.appApi(appId), { method: "DELETE", params: { id: appId } });
+
+    if (!(leaving && sent.ok))
+    {
+        refresh();
+    }
+
+    return sent;
+}
+
+/** 설치한 앱에 허용한 권한을 바꾼다. 대화 공유(`shareConversations`)는 스토어에서 설치한 앱에만 있다 */
+export async function saveAppGrantsAction(appId: string, permissions: ReadonlyArray<AppPermission>, shareConversations: boolean | undefined): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, grantsPut, paths.appGrantsApi(appId), {
+        method: "PUT",
+        params: { id: appId },
+        body: { permissions, ...(shareConversations === undefined ? {} : { shareConversations }) },
+    });
+
+    refresh();
+
+    return sent;
+}
+
+/**
+ * 스토어의 앱을 이 조직에 설치하거나 새 판으로 올린다. `shareConversations` 는 처음 설치할 때만 보낸다.
+ * 설치한 뒤 「앱 열기」로 이어 가면(`leaving`) 화면이 옮겨 가므로 성공해도 다시 그리지 않는다.
+ */
+export async function installStoreAppAction(slug: string, granted: ReadonlyArray<AppPermission>, shareConversations: boolean | undefined, leaving: boolean): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, storeAppPost, paths.storeAppApi(slug), {
+        method: "POST",
+        params: { slug },
+        body: { granted, ...(shareConversations === undefined ? {} : { shareConversations }) },
+    });
+
+    if (!(leaving && sent.ok))
+    {
+        refresh();
+    }
+
+    return sent;
+}
+
+/** 커넥터의 도구 권한을 바꾼다(조직 소유자만). 답은 바꾼 뒤의 상태이고 서버가 다시 그린다 */
+export async function saveToolPermissionsAction(appId: string, changes: ReadonlyArray<ToolPermissionChange>): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, toolPermissionsPut, paths.appToolPermissionsApi(appId), { method: "PUT", params: { id: appId }, body: { changes } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 「항상 이 앱으로 열기」로 고른 앱 하나를 잊는다. 다음에 열 때 다시 고르게 한다 */
+export async function clearLinkDefaultAction(key: string): Promise<Sent<{ readonly removed: boolean }>>
+{
+    const sent = await readRoute(Removed, defaultsDelete, paths.linkDefaultsApi(key), { method: "DELETE", params: {} });
+
+    refresh();
+
+    return sent;
+}

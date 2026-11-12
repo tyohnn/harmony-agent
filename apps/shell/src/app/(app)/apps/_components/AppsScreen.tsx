@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Schema } from "effect";
+import { useState, useTransition, type ReactNode } from "react";
 
-import { AppManifest, AppPermission, consentItems, decodeManifest, PERMISSION_COPY } from "@os-playground/apps";
+import { AppManifest, type AppPermission, consentItems, decodeManifest, PERMISSION_COPY } from "@os-playground/apps";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -12,20 +11,21 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { PendingText } from "@os-playground/blocks/pending";
 import { Blocks, MoreActions, Plus, Trash } from "@os-playground/ui/icons";
 
 import { AppConnection } from "@/components/apps/AppConnection";
+import type { ConnectionInfo } from "@/components/apps/connection";
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
 import { AppSkillList } from "@/components/apps/AppSkillList";
-import { LogoTile, LogoTilePending } from "@/components/apps/LogoTile";
+import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { removeApp } from "@/lib/appsApi";
-import { paths } from "@/lib/paths";
-import { json, read, send } from "@/lib/request";
-import { AppLogoView, AppSkillView, logoSrc } from "@/lib/store";
+import { installAppAction, removeAppAction } from "@/app/(app)/_lib/appActions";
 import { ErrorText } from "@/components/screen/ErrorText";
+import type { InstalledApp } from "@/lib/installedApps";
+import { AppSkillView, logoSrc } from "@/lib/store";
+
+import type { InstalledAppRow } from "../_lib/loadApps";
 
 import { rowSubtitle } from "./appMeta";
 
@@ -38,18 +38,15 @@ import { rowSubtitle } from "./appMeta";
  * ⚠ 목록은 줄이다(아이콘 · 이름 · 회색 설명 · 연결 · `···`). 권한 고치기와 지우기는 `···` 메뉴에 있고, 지우기는 구분선 아래 맨 끝에 빨간 글로 선다.
  * ⚠ 화면이 말을 보내거나 문맥을 붙이는 일은 권한이 아니다(`packages/apps/src/manifest.ts`).
  * ⚠ 앱에 든 스킬은 카드 아래에 **읽기 전용**으로 선다. 앱 개발자만 고치고, 조직이 고치는 스킬은 사이드바의 「스킬」(독립 스킬)이다.
+ * ⚠ **목록과 줄마다의 연결은 서버가 함께 읽어 넘긴다**(`apps/_lib/loadApps.ts`). 설치 · 지우기는 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
  */
-const InstalledApp = Schema.Struct({ ...AppManifest.fields, granted: Schema.Array(AppPermission), logo: Schema.optionalKey(AppLogoView), skills: Schema.optionalKey(Schema.Array(AppSkillView)) });
-
-type InstalledApp = typeof InstalledApp.Type;
-
 const EXAMPLE = JSON.stringify({ id: "my-app", name: "내 앱", server: { url: "https://example.com/mcp" }, permissions: ["conversation.read"] }, null, 4);
 
-function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onInstalled: () => void })
+function InstallDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
 {
     const [text, setText] = useState("");
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
     const [manifest, setManifest] = useState<{ readonly raw: unknown; readonly app: AppManifest } | null>(null);
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set());
 
@@ -100,11 +97,10 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
             return;
         }
 
-        setSaving(true);
         setError(null);
-        void send(AppManifest, paths.appsApi(), json("POST", { manifest: manifest.raw, granted: [...chosen] })).then((sent) =>
+        startTransition(async () =>
         {
-            setSaving(false);
+            const sent = await installAppAction(manifest.raw, [...chosen]);
 
             if (!sent.ok)
             {
@@ -115,7 +111,6 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
 
             setText("");
             close(false);
-            onInstalled();
         });
     };
 
@@ -157,26 +152,8 @@ function AppSkills({ skills }: { readonly skills: ReadonlyArray<AppSkillView> })
     );
 }
 
-/** 앱이 오기 전의 줄. 같은 줄에 로고 · 이름 · 설명 자리만 막대로 선다 */
-function AppRowsPending()
-{
-    return (
-        <>
-            {[6, 9].map((length) => (
-                <li key={length} aria-hidden className="flex items-center gap-3 border-b py-3 last:border-b-0">
-                    <LogoTilePending />
-                    <span className="flex min-w-0 flex-col">
-                        <span className="font-medium"><PendingText length={length} /></span>
-                        <span className="text-[length:var(--ui-text-sm)] text-muted-foreground"><PendingText length={length * 3} /></span>
-                    </span>
-                </li>
-            ))}
-        </>
-    );
-}
-
 /** 설치한 앱의 줄 하나. 오른쪽에 조직 전체 연결과 `···` 메뉴(권한 · 지우기)가 서고, 든 스킬은 줄 밑에 접어 둔다 */
-function AppRow({ app, onManage, onRemove }: { readonly app: InstalledApp; readonly onManage: () => void; readonly onRemove: () => void })
+function AppRow({ app, connection, onManage, onRemove }: { readonly app: InstalledApp; readonly connection: ConnectionInfo | undefined; readonly onManage: () => void; readonly onRemove: () => void })
 {
     return (
         <li data-app={app.id} className="flex flex-col gap-2 border-b py-3 last:border-b-0">
@@ -190,7 +167,7 @@ function AppRow({ app, onManage, onRemove }: { readonly app: InstalledApp; reado
                         : <span aria-label="허용한 권한" className="mt-1 flex flex-wrap gap-1">{app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}</span>}
                 </span>
                 <span className="ml-auto flex shrink-0 items-center gap-1">
-                    <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
+                    <AppConnection appId={app.id} appName={app.name} initial={connection} label="조직 전체" />
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${app.name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="min-w-40">
@@ -213,19 +190,20 @@ function AppRow({ app, onManage, onRemove }: { readonly app: InstalledApp; reado
     );
 }
 
-export function AppsScreen({ toolbar }: { readonly toolbar?: ReactNode })
+export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; readonly apps: ReadonlyArray<InstalledAppRow> | undefined })
 {
-    const [apps, setApps] = useState<ReadonlyArray<InstalledApp> | undefined | null>(null);
     const [installing, setInstalling] = useState(false);
     const [managing, setManaging] = useState<string | null>(null);
     const [removing, setRemoving] = useState<InstalledApp | null>(null);
+    const [, startTransition] = useTransition();
 
-    const load = useCallback((): void =>
+    const remove = (target: InstalledApp): void =>
     {
-        void read(Schema.Array(InstalledApp), paths.appsApi()).then(setApps);
-    }, []);
-
-    useEffect(load, [load]);
+        startTransition(async () =>
+        {
+            await removeAppAction(target.id, false);
+        });
+    };
 
     const install = <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>;
 
@@ -236,12 +214,12 @@ export function AppsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                 : apps?.length === 0
                     ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
                     : (
-                        <ul aria-label="설치한 앱" aria-busy={apps === null || undefined} data-reveal={apps === null ? undefined : ""} className="flex flex-col">
-                            {apps === null ? <AppRowsPending /> : apps.map((app) => <AppRow key={app.id} app={app} onManage={() => setManaging(app.id)} onRemove={() => setRemoving(app)} />)}
+                        <ul aria-label="설치한 앱" data-reveal="" className="flex flex-col">
+                            {apps.map(({ app, connection }) => <AppRow key={app.id} app={app} connection={connection} onManage={() => setManaging(app.id)} onRemove={() => setRemoving(app)} />)}
                         </ul>
                     )}
-        <InstallDialog open={installing} onOpenChange={setInstalling} onInstalled={load} />
-        {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} onSaved={load} />}
+        <InstallDialog open={installing} onOpenChange={setInstalling} />
+        {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} />}
         <AlertDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
             <AlertDialogContent>
                 <AlertDialogHeader>
@@ -258,7 +236,7 @@ export function AppsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                             setRemoving(null);
                             if (target !== null)
                             {
-                                void removeApp(target.id).then(load);
+                                remove(target);
                             }
                         }}
                     >

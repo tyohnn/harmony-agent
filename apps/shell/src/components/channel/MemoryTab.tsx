@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { effectiveStatus, MEMORY_INDEX, memoryHealth, type SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -13,7 +13,6 @@ import { memoryFilesOf } from "@/lib/memoryShown";
 import type { DriveEntry } from "@/lib/driveApi";
 import { useNowOnce } from "@/lib/useNow";
 
-import { useRefresh } from "./useRefresh";
 import { statusLabel } from "@/lib/memoryHealth";
 
 import { MemoryContest } from "./MemoryContest";
@@ -49,14 +48,9 @@ export function MemoryTab({ space, entries, index, shown: view }: {
     // ⚠ 낡음과 건강도를 셈하는 때는 화면이 설 때 한 번 정한다. 그리는 동안 시계를 읽지 않는다
     const nowMs = useNowOnce();
     const [settled, setSettled] = useState(0);
-    const reload = useRefresh();
     const openFile = useOpenFile();
-    // ⚠ 충돌을 고르면 파일의 글이 바뀌므로 보던 칸을 새로 연다. 목록은 서버가 다시 그린다
-    const settle = useCallback(() =>
-    {
-        setSettled((value) => value + 1);
-        reload();
-    }, [reload]);
+    // ⚠ 충돌을 고르면 파일의 글이 바뀌므로 보던 칸을 새로 연다. 목록은 고르는 액션이 서버에서 다시 그린다
+    const settle = (): void => setSettled((value) => value + 1);
 
     if (nowMs === 0)
     {

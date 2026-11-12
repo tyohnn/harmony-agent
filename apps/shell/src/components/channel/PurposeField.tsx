@@ -15,8 +15,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이고, 에이전트가 채널의 브리핑에서 읽는다.
  *
  * - `PurposeInput`: 팀 · 프로젝트를 만들 때 함께 적는 칸. 비워도 된다.
- * - `PurposeField`: 팀 정보 · 프로젝트 설정에서 고치는 칸. 목적은 창을 연 주소를 보고 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`).
- *   그 채널의 구성원(과 조직의 소유자)만 고치고, 나머지에게는 글만 선다. 저장은 Server Action 이고 끝나면 서버가 창을 다시 그린다.
+ * - `PurposeField`: 팀 정보 · 프로젝트 설정에서 고치는 칸. 목적은 서버가 읽어 넘기고 저장은 Server Action 이다. 그 채널의 구성원(과 조직의 소유자)만 고치고, 나머지에게는 글만 선다.
  *
  * ⚠ 200자를 넘겨 적지 못하게 칸이 막는다. 서버도 같은 상한으로 거절한다.
  */
@@ -37,26 +36,28 @@ export function PurposeInput({ value, onChange }: { readonly value: string; read
 export function PurposeField({ kind, id, purpose }: {
     readonly kind: "team" | "project";
     readonly id: string;
-    /** 서버가 읽은 목적. 읽지 못했으면 칸을 세우지 않는다 */
+    /** 서버가 읽은 목적. 창을 연 주소를 보고 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`). 읽지 못했으면 칸을 세우지 않는다 */
     readonly purpose: ChannelPurpose | undefined;
 })
 {
     const fieldId = useId();
+    // ⚠ 저장의 답으로 제 상태를 맞춘다(액션이 다시 그리지 않는다). 서버가 새로 읽은 목적은 부르는 쪽이 열쇠로 칸을 다시 세워 받는다
+    const [saved, setSaved] = useState<ChannelPurpose | undefined>(purpose);
     const [draft, setDraft] = useState(purpose?.purpose ?? "");
     const [error, setError] = useState<string | null>(null);
     const [saving, startSaving] = useTransition();
 
-    if (purpose === undefined)
+    if (saved === undefined)
     {
         return null;
     }
 
-    if (!purpose.editable)
+    if (!saved.editable)
     {
         return (
             <section aria-label="목적" className="flex flex-col gap-1">
                 <h3 className="text-[length:var(--ui-text-sm)] font-medium">목적</h3>
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{purpose.purpose === "" ? "아직 목적이 없어요." : purpose.purpose}</p>
+                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{saved.purpose === "" ? "아직 목적이 없어요." : saved.purpose}</p>
             </section>
         );
     }
@@ -68,9 +69,10 @@ export function PurposeField({ kind, id, purpose }: {
             onSubmit={(event) =>
             {
                 event.preventDefault();
-                setError(null);
                 startSaving(async () =>
                 {
+                    setError(null);
+
                     const sent = await saveChannelPurposeAction(kind, id, draft);
 
                     if (!sent.ok)
@@ -80,6 +82,7 @@ export function PurposeField({ kind, id, purpose }: {
                         return;
                     }
 
+                    setSaved(sent.value);
                     setDraft(sent.value.purpose);
                 });
             }}
@@ -89,7 +92,7 @@ export function PurposeField({ kind, id, purpose }: {
             <div className="flex items-center gap-3">
                 <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{count(draft)}/{PURPOSE_LIMIT}</span>
                 {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-                <Button type="submit" size="sm" variant="outline" className="ml-auto" disabled={saving || draft.trim() === purpose.purpose}>목적 저장</Button>
+                <Button type="submit" size="sm" variant="outline" className="ml-auto" disabled={saving || draft.trim() === saved.purpose}>목적 저장</Button>
             </div>
         </form>
     );

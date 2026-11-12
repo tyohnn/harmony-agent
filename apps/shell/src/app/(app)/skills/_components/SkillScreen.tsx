@@ -1,7 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState, type ReactNode } from "react";
-import { Schema } from "effect";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -24,10 +23,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/comp
 import { MoreHorizontal, Sparkles } from "@os-playground/ui/icons";
 
 import { PendingSection } from "@/components/screen/Pending";
-import { archiveSkill, skillDetail, type SkillDetail } from "@/lib/skillsApi";
+import { archiveSkillAction, withdrawListingAction } from "@/app/(app)/_lib/skillActions";
 import { paths } from "@/lib/paths";
-import { read, send } from "@/lib/request";
-import { SkillListingRow } from "@/lib/store";
 import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "../../agents/_components/labels";
@@ -35,6 +32,7 @@ import { SkillContentTab } from "./SkillContentTab";
 import { SkillPublishDialog } from "./SkillPublishDialog";
 import { SkillOverviewTab } from "./SkillOverviewTab";
 import { SkillVersionsTab } from "./SkillVersionsTab";
+import type { SkillPage } from "../_lib/loadSkills";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
@@ -44,6 +42,8 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  * ⚠ 개요는 설명과 작은 판, 내용은 버전을 골라 파일을 보는 곳, 버전은 새 버전 올리기와 승인 · 제안 · 거절이 서는 곳이다.
  * ⚠ 보관하면 붙인 곳에서 모두 떨어지고 새 판도 받지 않는다. 이름은 다시 쓸 수 없다. 보관은 `···` 메뉴에 있다.
  * ⚠ 「고친 때」는 가장 새 버전을 올린 때다.
+ * ⚠ **스킬과 스토어의 게시 상태는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`, 게시 줄은 서버가 이 스킬의 것만 걸러 준다). 보관 · 스토어에서 거두기 · 올리기 · 버전 바꾸기는
+ *    Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12). 어느 탭을 보는지와 열린 창은 화면의 상태로 남는다.
  */
 function Frame({ name, subtitle, actions, children, pending = false }: { readonly name: ReactNode; readonly subtitle: ReactNode; readonly actions: ReactNode; readonly children: ReactNode; readonly pending?: boolean })
 {
@@ -80,40 +80,28 @@ const TABS = (disabled: boolean) => (
     </TabsList>
 );
 
-export function SkillScreen({ params }: { readonly params: Promise<{ id: string }> })
+export function SkillScreen({ page }: { readonly page: SkillPage })
 {
-    const { id } = use(params);
     const router = useRouter();
     const now = useNowOnce();
-    const [detail, setDetail] = useState<SkillDetail | undefined | null>(null);
     const [tab, setTab] = useState("overview");
     const [problem, setProblem] = useState<string | null>(null);
     const [archiving, setArchiving] = useState(false);
     const [publishing, setPublishing] = useState(false);
-    const [listing, setListing] = useState<SkillListingRow | undefined>(undefined);
+    const [, startTransition] = useTransition();
 
-    const load = useCallback((): void =>
-    {
-        void skillDetail(id).then((sent) => setDetail(sent.ok ? sent.value : sent.status === 404 ? undefined : null));
-    }, [id]);
-
-    const loadListing = useCallback((): void =>
-    {
-        void read(Schema.Array(SkillListingRow), paths.skillListingsApi()).then((rows) => setListing(rows?.find((each) => each.sourceSkillId === id && (each.status === "submitted" || each.status === "published"))));
-    }, [id]);
-
-    useEffect(load, [load]);
-    useEffect(loadListing, [loadListing]);
-
-    if (detail === undefined)
+    if (page.kind === "missing")
     {
         return <EmptyState className="h-full" title="스킬이 없어요" description="지워졌거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.skills()} />}>조직 스킬 보기</Button>} />;
     }
 
-    if (detail === null)
+    if (page.kind === "failed")
     {
-        return <SkillScreenPending />;
+        return <EmptyState className="h-full" title="스킬을 읽지 못했어요" description="새로고침해 주세요." />;
     }
+
+    const { detail, listing } = page;
+    const id = detail.id;
 
     const latest = detail.versions.at(-1);
     const subtitle = [detail.createdBy, detail.current === undefined ? undefined : `v${detail.current}`, latest === undefined ? undefined : since(latest.authoredAt, now)].filter((part) => part !== undefined && part !== "").join(" · ");
@@ -132,7 +120,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                             <DropdownMenuContent align="end">
                                 {listing === undefined
                                     ? <DropdownMenuItem onClick={() => setPublishing(true)}>스토어에 올리기</DropdownMenuItem>
-                                    : <DropdownMenuItem onClick={() => void send(Schema.Unknown, paths.skillListingApi(listing.id), { method: "DELETE" }).then(loadListing)}>스토어에서 거두기</DropdownMenuItem>}
+                                    : <DropdownMenuItem onClick={() => startTransition(async () => { await withdrawListingAction(listing.id); })}>스토어에서 거두기</DropdownMenuItem>}
                                 <DropdownMenuItem onClick={() => setArchiving(true)}>보관하기</DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -140,12 +128,12 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                 )}
         >
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
-            <SkillPublishDialog skillId={id} open={publishing} onOpenChange={setPublishing} onSent={loadListing} />
+            <SkillPublishDialog skillId={id} open={publishing} onOpenChange={setPublishing} />
             <Tabs value={tab} onValueChange={(next) => setTab(String(next))} className="pt-6">
                 {TABS(false)}
                 <TabsContent value="overview"><SkillOverviewTab detail={detail} onVersions={() => setTab("versions")} /></TabsContent>
                 <TabsContent value="content"><SkillContentTab detail={detail} /></TabsContent>
-                <TabsContent value="versions"><SkillVersionsTab detail={detail} onChanged={load} /></TabsContent>
+                <TabsContent value="versions"><SkillVersionsTab detail={detail} /></TabsContent>
             </Tabs>
             <AlertDialog open={archiving} onOpenChange={setArchiving}>
                 <AlertDialogContent>
@@ -160,8 +148,10 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                             onClick={() =>
                             {
                                 setProblem(null);
-                                void archiveSkill(id).then((sent) =>
+                                startTransition(async () =>
                                 {
+                                    const sent = await archiveSkillAction(id, true);
+
                                     if (sent.ok)
                                     {
                                         router.push(paths.skills());

@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useOptimistic, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
@@ -8,13 +8,13 @@ import { ConversationSkeleton } from "@os-playground/blocks/conversation";
 import { Button } from "@os-playground/ui/components/button";
 import { backgroundRows, fold, isBusy, threadDone, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
+import { answerPermissionAction, answerQuestionAction, archiveSessionAction, deleteSessionAction, interruptAction, removeQueuedAction, renameSessionAction, sendQueuedNowAction, stopTaskAction } from "@/app/(app)/_lib/sessionActions";
 import { AppPanelTitle, AppPanelTools } from "@/components/apps/AppWidget";
 import { WIDGET_LABELS } from "@/components/apps/labels";
 import { StageDock, StagePane, StagePanelSlot } from "@/components/apps/StageParts";
-import { DmHeaderExtra, ThreadPanel, useDmThreads, useStartThread } from "@/components/dm/DmThreads";
+import { DmHeaderExtra, ThreadPanel, useStartThread } from "@/components/dm/DmThreads";
 import { WidgetStage, type StagePanel } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
-import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
 import { useToggles } from "@/components/composer/useToggles";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { BrowserPanel } from "@/components/panels/BrowserPanel";
@@ -25,20 +25,22 @@ import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SubagentPage, SubagentTitle } from "@/components/panels/SubagentPage";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
+import { inTransition } from "@/components/session/inTransition";
+import { sendDraft } from "@/components/session/sendDraft";
 import { DEFAULT_OPTIONS, storedOptions, storeOptions } from "@/components/session/turnOptions";
+import { useServerRefresh } from "@/components/session/useServerRefresh";
 import { Transcript } from "@/components/transcript/Transcript";
-import { instanceMemory } from "@/lib/agentsApi";
-import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
 import { lockAnswer, settleAnswer, type AnswerLocks } from "@/lib/answers";
 import { backgroundChip } from "@/lib/background";
-import { browserAvailable } from "@/lib/browserApi";
 import { changesTurnOf } from "@/lib/changesTurn";
-import { dmKindOf, type DmKind } from "@/lib/dmThreads";
 import { paths } from "@/lib/paths";
-import * as api from "@/lib/sessionApi";
+import type { Sent } from "@/lib/request";
+import { serverDrawnSignal } from "@/lib/sessionRefresh";
+import { instanceNote } from "@/lib/sessionSummary";
 import { useSessionEvents } from "@/lib/useSessionEvents";
 import { useViewer } from "@/lib/useViewer";
 
+import type { SessionPage } from "../_lib/loadSession";
 import { EventLog } from "./EventLog";
 
 /**
@@ -55,56 +57,35 @@ import { EventLog } from "./EventLog";
  * ⚠ 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 페이지로 한 겹 들어간다. 어느 에이전트인지는
  *    세션 번호와 함께 들고 있어서 다른 세션을 열면 목록으로 돌아가고, 곁칸을 닫아도 목록으로 돌아간다.
  */
-export function SessionScreen({ params }: { readonly params: Promise<{ id: string }> })
+export function SessionScreen({ page }: { readonly page: SessionPage })
 {
-    const { id } = use(params);
+    const { id, summary, memory, browser } = page;
+    const { startedAt, environment, dmKind } = summary;
     const router = useRouter();
     const { events, lost } = useSessionEvents(id);
     const viewer = useViewer();
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
-    const [browser, setBrowser] = useState(false);
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
     const [touched, setTouched] = useState(false);
     const [excerpts, setExcerpts] = useState<ReadonlyArray<string>>([]);
     const [answering, setAnswering] = useState<AnswerLocks>(new Set());
     const [failure, setFailure] = useState<string | null>(null);
 
-    useEffect(() =>
-    {
-        let cancelled = false;
-
-        void browserAvailable(id).then((available) =>
-        {
-            if (!cancelled)
-            {
-                setBrowser(available);
-            }
-        });
-
-        return () =>
-        {
-            cancelled = true;
-        };
-    }, [id]);
     const [open, setOpen] = useState<ReadonlySet<PanelKey>>(new Set());
     const [rail, setRail] = useState(true);
     const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
-    const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
     const [focus, setFocus] = useState<string | null>(null);
     const [changesTurn, setChangesTurn] = useState<string | null>(null);
     const [openFile, setOpenFile] = useState<string | null>(null);
-    const [title, setTitle] = useState<string | null>(null);
-    const [instance, setInstance] = useState<{ readonly id: string; readonly name: string | undefined; readonly note: string } | null>(null);
-    const [environment, setEnvironment] = useState<SessionEnvironment | undefined>(undefined);
+    // ⚠ 제목은 서버가 그린다. 이름을 바꾸면 먼저 그리고(`useOptimistic`), 액션이 `refresh()` 로 서버가 새 제목을 그릴 때까지 선다
+    const [title, setTitle] = useOptimistic(summary.title);
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
-    const [dmKind, setDmKind] = useState<DmKind>({ kind: "none" });
     // 곁칸에 선 앱 화면. 무대가 알리고, 곁칸의 닫기는 그 화면을 대화로 돌린다
     const [appPanel, setAppPanel] = useState<StagePanel | null>(null);
-    const threads = useDmThreads(id, dmKind.kind === "dm", events.length);
-    // ⚠ 멘션은 DM 과 DM 스레드에서만 싣는다(커널의 `mention-context.ts`). 다른 세션의 입력칸은 `@` 를 찾지 않는다
-    const mentionCandidates = useMentionCandidates(dmKind.kind !== "none", instance?.id);
-    // ⚠ 「+」 메뉴의 커넥터 · 스킬 켜고 끄기도 DM 과 DM 스레드에서만 선다. 후보는 그 배포와의 DM 이 싣는 것이다(2026-11-11)
-    const toggles = useToggles(dmKind.kind !== "none" && instance !== null, instance?.id);
+    // ⚠ 인스턴스의 메모리 · DM 의 스레드 목록 · 멘션 · 「+」 메뉴는 서버가 읽어 넘긴다(`page`). 멘션과 「+」 메뉴는 DM 과 DM 스레드에서만 선다(2026-11-11)
+    const { threads, mentions: mentionCandidates } = page;
+    const instance = summary.instanceId === undefined ? null : { id: summary.instanceId, name: memory?.instance.name, note: instanceNote(memory?.instance.name, summary.agentVersion) };
+    const toggles = useToggles(page.toggles);
     const starter = useStartThread(id);
     const busy = isBusy(view);
 
@@ -116,30 +97,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         }
     }, [touched, view.lastOptions]);
 
-    useEffect(() =>
-    {
-        void fetch(paths.sessionApi(id))
-            .then(async (response) => (response.ok ? ((await response.json()) as unknown) : null))
-            .then(async (body) =>
-            {
-                setTitle(typeof body === "object" && body !== null && "title" in body && typeof body.title === "string" ? body.title : null);
-
-                const started = typeof body === "object" && body !== null && "startedAt" in body && typeof body.startedAt === "string" ? Date.parse(body.startedAt) : Number.NaN;
-
-                setStartedAt(Number.isFinite(started) ? started : undefined);
-                setEnvironment(sessionEnvironmentOf(body));
-                setDmKind(dmKindOf(body));
-
-                if (typeof body === "object" && body !== null && "instanceId" in body && typeof body.instanceId === "string")
-                {
-                    const version = "agentVersion" in body && typeof body.agentVersion === "number" ? ` · v${body.agentVersion}` : "";
-                    const memory = await instanceMemory(body.instanceId);
-
-                    setInstance({ id: body.instanceId, name: memory?.instance.name, note: `${memory?.instance.name ?? "에이전트"}${version}` });
-                }
-            })
-            .catch(() => undefined);
-    }, [id]);
+    // ⚠ 서버가 그린 값(메모리 · 스레드 목록)은 차례가 끝나거나 스레드가 바뀔 때 서버가 다시 읽는다. 대화는 사건이 그린다(`lib/sessionRefresh.ts`)
+    useServerRefresh(serverDrawnSignal(events.map((timed) => timed.event)), instance !== null || dmKind.kind === "dm");
 
     const lastSaidAt = [...events].reverse().find((timed) => timed.event.kind === "user.said")?.at;
     const lastAt = events.at(-1)?.at;
@@ -192,6 +151,21 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const show = (panel: PanelKey): void => setOpen((current) => new Set([...current, panel]));
 
     // ⚠ 답을 넘긴 카드는 사건이 거둘 때까지 잠가 둔다. 응답이 사건보다 먼저 와도 같은 카드에 두 번 답하지 않는다(`answers.ts`)
+    const rename = (name: string): Promise<boolean> =>
+        inTransition(async () =>
+        {
+            setTitle(name.trim());
+
+            return (await renameSessionAction(id, name)).ok;
+        });
+    // ⚠ 보관 · 지우기는 세션 목록으로 옮겨 가므로 다시 그리지 않는다. 사이드바 목록은 셸의 「바뀌었음」 신호가 맞춘다
+    const leave = (run: () => Promise<Sent<unknown>>): void =>
+        startTransition(async () =>
+        {
+            await run();
+            router.push(paths.sessions());
+        });
+
     const answer = (requestId: string, decision: Decision): void =>
     {
         const locked = lockAnswer(answering, requestId);
@@ -202,10 +176,12 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         }
 
         setAnswering(locked);
-        void api.answerPermission(id, requestId, decision).then((ok) =>
+        startTransition(async () =>
         {
-            setAnswering((current) => settleAnswer(current, requestId, ok));
-            setFailure(ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
+            const sent = await answerPermissionAction(id, requestId, decision);
+
+            setAnswering((current) => settleAnswer(current, requestId, sent.ok));
+            setFailure(sent.ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
         });
     };
 
@@ -219,10 +195,12 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         }
 
         setAnswering(locked);
-        void api.answerQuestion(id, requestId, answers).then((ok) =>
+        startTransition(async () =>
         {
-            setAnswering((current) => settleAnswer(current, requestId, ok));
-            setFailure(ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
+            const sent = await answerQuestionAction(id, requestId, answers);
+
+            setAnswering((current) => settleAnswer(current, requestId, sent.ok));
+            setFailure(sent.ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
         });
     };
 
@@ -242,7 +220,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                             running={background.running}
                             done={done}
                             {...(startedAt === undefined ? {} : { origin: startedAt })}
-                            onStop={(taskId) => api.stopTask(id, taskId)}
+                            onStop={(taskId) => inTransition(async () => (await stopTaskAction(id, taskId)).ok)}
                             onOpenAgent={(agent) => setLayer({ session: id, agent })}
                         />
                     ),
@@ -281,7 +259,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 side: (
                     <InfoPanel
                         view={view}
-                        {...(instance === null ? {} : { instanceId: instance.id })}
+                        {...(memory === undefined ? {} : { memory })}
                         {...(environment === undefined ? {} : { environment })}
                         {...(startedAt === undefined || usageAt === undefined ? {} : { contextUpdatedAt: startedAt + usageAt })}
                         onOpenFile={(path) =>
@@ -310,19 +288,9 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 browser={browser}
                 onToggle={toggle}
                 onToggleRail={toggleRail}
-                onRename={async (name) =>
-                {
-                    const ok = await api.patchSession(id, { title: name });
-
-                    if (ok)
-                    {
-                        setTitle(name.trim());
-                    }
-
-                    return ok;
-                }}
-                onArchive={() => void api.patchSession(id, { archived: true }).then(() => router.push(paths.sessions()))}
-                onDelete={() => void api.deleteSession(id).then(() => router.push(paths.sessions()))}
+                onRename={rename}
+                onArchive={() => leave(() => archiveSessionAction(id))}
+                onDelete={() => leave(() => deleteSessionAction(id))}
                 extra={<DmHeaderExtra kind={dmKind} threadId={id} threadCount={threads.length} threadsOpen={open.has("threads")} done={threadDone(events.map((timed) => timed.event))} onToggleThreads={() => toggle("threads")} />}
             />
             <StagePane>
@@ -345,8 +313,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                                 setFocus(path ?? null);
                                 show("changes");
                             },
-                            sendNow: (queueId) => void api.sendQueuedNow(id, queueId),
-                            removeQueued: (queueId) => void api.removeQueued(id, queueId),
+                            sendNow: (queueId) => startTransition(async () => void (await sendQueuedNowAction(id, queueId))),
+                            removeQueued: (queueId) => startTransition(async () => void (await removeQueuedAction(id, queueId))),
                             reply: (excerpt) => setExcerpts((current) => [...current, excerpt]),
                             sessionFile: (path) => paths.fileRawApi(id, path),
                             openBackground: () => show("background"),
@@ -372,12 +340,12 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     {...(toggles === undefined ? {} : { toggles })}
                     {...(mentionCandidates === undefined ? {} : { mentionCandidates })}
                     {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
-                    onInterrupt={() => void api.interrupt(id)}
+                    onInterrupt={() => startTransition(async () => void (await interruptAction(id)))}
                     onSubmit={async (draft) =>
                     {
                         setFailure(null);
 
-                        const result = await api.sendMessage(id, { text: draft.text, uploads: draft.uploads, excerpts, mentions: draft.mentions, options });
+                        const result = await sendDraft(id, { text: draft.text, uploads: draft.uploads, excerpts, mentions: draft.mentions, options });
 
                         if (result === undefined)
                         {

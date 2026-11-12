@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 
 import { Badge } from "@os-playground/ui/components/badge";
@@ -10,10 +10,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { Lock, Plus, UserPlus } from "@os-playground/ui/icons";
 
+import { inviteToProjectAction, setProjectCoordinatorAction } from "@/app/(app)/_lib/projectActions";
 import type { InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
-import { actorKey, actorOf, invite, setCoordinator, type Staffing } from "@/lib/teamsApi";
+import { actorKey, actorOf, type Staffing } from "@/lib/teamsApi";
 import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { ErrorText } from "@/components/screen/ErrorText";
 
@@ -28,26 +29,29 @@ import { ErrorText } from "@/components/screen/ErrorText";
 export const participantCount = (staffing: Staffing): number =>
     new Set([...staffing.members, staffing.coordinator].map((actor) => actorKey(actorOf(actor)))).size;
 
-export function ProjectPeopleDialog({ projectId, staffing, deployments, open, onOpenChange, onChanged }: {
+export function ProjectPeopleDialog({ projectId, staffing, deployments, open, onOpenChange }: {
     readonly projectId: string;
     readonly staffing: Staffing;
     /** 초대할 수 있는 배포. 창을 열 때(`?people=1`) 서버가 읽어 넘기고, 읽는 동안은 비어 있다 */
     readonly deployments: ReadonlyArray<InstanceChoice>;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
-    readonly onChanged: () => void;
 })
 {
     const [error, setError] = useState<string | null>(null);
     const [deploying, setDeploying] = useState(false);
+    const [, startChange] = useTransition();
 
-    const run = (action: Promise<Sent<unknown>>): void =>
+    /** 바꾸고 나면 액션이 서버에서 프로젝트를 다시 그린다. 실패의 까닭만 여기서 적는다 */
+    const run = (action: () => Promise<Sent<unknown>>): void =>
     {
-        setError(null);
-        void action.then((sent) =>
+        startChange(async () =>
         {
+            setError(null);
+
+            const sent = await action();
+
             setError(sent.ok ? null : sent.error);
-            onChanged();
         });
     };
 
@@ -86,7 +90,7 @@ export function ProjectPeopleDialog({ projectId, staffing, deployments, open, on
 
                                 if (picked !== undefined)
                                 {
-                                    run(setCoordinator(projectId, actorOf(picked)));
+                                    run(() => setProjectCoordinatorAction(projectId, actorOf(picked)));
                                 }
                             }}
                         >
@@ -110,7 +114,7 @@ export function ProjectPeopleDialog({ projectId, staffing, deployments, open, on
                                                 <DropdownMenuGroup>
                                                     <DropdownMenuLabel>배포된 에이전트</DropdownMenuLabel>
                                                     {outsiders.map((deployment) => (
-                                                        <DropdownMenuItem key={deployment.id} onClick={() => run(invite(projectId, { type: "instance", instanceId: deployment.id }))}>{deployment.name}</DropdownMenuItem>
+                                                        <DropdownMenuItem key={deployment.id} onClick={() => run(() => inviteToProjectAction(projectId, { type: "instance", instanceId: deployment.id }))}>{deployment.name}</DropdownMenuItem>
                                                     ))}
                                                 </DropdownMenuGroup>
                                                 <DropdownMenuSeparator />
@@ -132,7 +136,7 @@ export function ProjectPeopleDialog({ projectId, staffing, deployments, open, on
                     title="새 에이전트 배포하기"
                     description="배포하면 이 프로젝트에 초대돼요."
                     submitLabel="배포하고 초대하기"
-                    onDeployed={(deployment) => run(invite(projectId, { type: "instance", instanceId: deployment.id }))}
+                    onDeployed={(deployment) => run(() => inviteToProjectAction(projectId, { type: "instance", instanceId: deployment.id }))}
                 />
             </DialogContent>
         </Dialog>

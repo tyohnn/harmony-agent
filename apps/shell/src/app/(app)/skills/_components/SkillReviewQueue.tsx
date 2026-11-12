@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Schema } from "effect";
+import { useState, useTransition } from "react";
 
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
@@ -9,8 +8,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { paths } from "@/lib/paths";
-import { json, read, send } from "@/lib/request";
+import { decideListingAction } from "@/app/(app)/_lib/skillActions";
+import type { ReviewQueue } from "@/lib/skillsApi";
 
 import { Row, SkillTile } from "./SkillsScreen";
 
@@ -18,34 +17,22 @@ import { Row, SkillTile } from "./SkillsScreen";
  * 심사 대기(2026-11-10). 조직이 스토어에 올린 독립 스킬을 심사자가 보고 게시하거나 거절한다. 심사자가 아니면 창구가 403 이라 아무것도 서지 않는다.
  *
  * ⚠ 줄마다 올린 판의 글(`SKILL.md` 등)을 펴서 읽을 수 있다. 거절에는 까닭을 적어야 하고, 올린 조직은 그 까닭을 본다.
+ * ⚠ 줄은 서버가 읽어 넘기고(`skills/_lib/loadSkills.ts`), 게시 · 거절은 Server Action 이다. 끝나면 서버가 다시 그려 줄이 빠진다(2026-11-12).
  */
-const Queue = Schema.Array(Schema.Struct({
-    id: Schema.String,
-    name: Schema.String,
-    description: Schema.String,
-    categories: Schema.Array(Schema.String),
-    files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
-}));
-
-export function SkillReviewQueue()
+export function SkillReviewQueue({ rows }: { readonly rows: ReviewQueue | undefined })
 {
-    const [rows, setRows] = useState<typeof Queue.Type | undefined>(undefined);
     const [rejecting, setRejecting] = useState<string | null>(null);
     const [reason, setReason] = useState("");
     const [error, setError] = useState<string | null>(null);
-
-    const load = useCallback((): void =>
-    {
-        void read(Queue, paths.skillReviewApi()).then(setRows);
-    }, []);
-
-    useEffect(load, [load]);
+    const [, startTransition] = useTransition();
 
     const decide = (id: string, status: "published" | "rejected", why?: string): void =>
     {
         setError(null);
-        void send(Schema.Unknown, paths.skillReviewDecisionApi(id), json("POST", { status, ...(why === undefined ? {} : { reason: why }) })).then((sent) =>
+        startTransition(async () =>
         {
+            const sent = await decideListingAction(id, status, why);
+
             if (!sent.ok)
             {
                 setError(sent.error);
@@ -55,7 +42,6 @@ export function SkillReviewQueue()
 
             setRejecting(null);
             setReason("");
-            load();
         });
     };
 

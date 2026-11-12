@@ -11,7 +11,6 @@ import { Hash, MoreVertical, UserPlus, Users } from "@os-playground/ui/icons";
 
 import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
-import { useRefresh } from "@/components/channel/useRefresh";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { TeamDetailsDialog } from "@/components/teams/TeamDetailsDialog";
 import { useUrlParams } from "@/components/screen/useUrlParams";
@@ -54,7 +53,6 @@ const systemLines = (detail: TeamDetail): ReadonlyArray<ChannelItem> => [
 export function TeamScreen({ id, view, team, dialogs }: { readonly id: string; readonly view: ChannelView; readonly team: Sent<TeamDetail>; readonly dialogs: TeamDialogs })
 {
     const detail = team.ok ? team.value : null;
-    const refresh = useRefresh();
     const setParams = useUrlParams();
     const [details, setDetails] = useState<TeamDetailsTab | undefined>(dialogs.details);
     // ⚠ 닫는 동안에도 창의 탭이 그대로 남게, 마지막으로 연 탭을 따로 든다
@@ -125,7 +123,6 @@ export function TeamScreen({ id, view, team, dialogs }: { readonly id: string; r
                             open={details !== undefined}
                             initialTab={shown}
                             onOpenChange={(next) => showDetails(next ? shown : undefined)}
-                            onChanged={refresh}
                             onOpenProject={() => setOpening(true)}
                         />
                         <OpenProjectDialog team={detail} open={opening} onOpenChange={setOpening} />

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -11,7 +10,7 @@ import { Layers } from "@os-playground/ui/icons";
 
 import { PendingTableRows } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
-import { listTemplates, type TemplateRow } from "@/lib/templatesApi";
+import type { TemplateRow } from "@/lib/templatesApi";
 import { useNowOnce } from "@/lib/useNow";
 import { ErrorText } from "@/components/screen/ErrorText";
 
@@ -20,22 +19,22 @@ import { since } from "../../../agents/_components/labels";
 /**
  * 팀 › 템플릿. 조직이 만든 팀 템플릿의 목록이다. 줄을 누르면 그 템플릿의 상세(구성 · 팀원 · 일정 · 공간 틀 · 판 내력)로 간다.
  *
+ * ⚠ 목록은 서버가 읽어 값으로 넘긴다(`teams/templates/_lib/loadTemplates.ts`). 오는 동안에는 `TemplatesListPending` 이 선다.
  * ⚠ 템플릿은 팀에서 만든다(팀 설정의 「이 팀으로 템플릿 만들기」). 빈 템플릿을 여기서 만들지 않는다. 팀원이 없는 템플릿은 넣을 수 없다.
  * ⚠ 실물 화면이 없어 모양은 에이전트 목록(Console)을 따랐다(`docs/findings.md`).
  */
-export function TemplatesList({ query = "" }: { /** 위 줄의 검색어. 이름 · 설명에 들어 있는 템플릿만 남긴다(대소문자를 가리지 않는다) */ readonly query?: string })
+export function TemplatesList({ templates, query = "" }: {
+    /** 서버가 읽은 목록. 읽지 못했으면 `undefined` 다 */
+    readonly templates: ReadonlyArray<TemplateRow> | undefined;
+    /** 위 줄의 검색어. 이름 · 설명에 들어 있는 템플릿만 남긴다(대소문자를 가리지 않는다) */
+    readonly query?: string;
+})
 {
     const router = useRouter();
-    const [templates, setTemplates] = useState<ReadonlyArray<TemplateRow> | undefined | null>(null);
     const now = useNowOnce();
 
-    useEffect(() =>
-    {
-        void listTemplates().then(setTemplates);
-    }, []);
-
     const needle = query.trim().toLowerCase();
-    const shown = templates === null || templates === undefined || needle === ""
+    const shown = templates === undefined || needle === ""
         ? templates
         : templates.filter((template) => `${template.name} ${template.description ?? ""}`.toLowerCase().includes(needle));
 
@@ -50,7 +49,7 @@ export function TemplatesList({ query = "" }: { /** 위 줄의 검색어. 이름
                             : <EmptyState media={<Layers className="size-6" aria-hidden />} title={`「${query.trim()}」에 맞는 템플릿이 없어요`} description="다른 이름으로 찾아보세요." />
                     )
                     : (
-                        <Table aria-label="템플릿" aria-busy={templates === null || undefined}>
+                        <Table aria-label="템플릿">
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>이름</TableHead>
@@ -59,8 +58,8 @@ export function TemplatesList({ query = "" }: { /** 위 줄의 검색어. 이름
                                     <TableHead>마지막 업데이트</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody data-reveal={templates === null ? undefined : ""}>
-                                {shown === null || shown === undefined ? <PendingTableRows columns={4} /> : shown.map((template) => (
+                            <TableBody>
+                                {shown?.map((template) => (
                                     <TableRow key={template.id} className="cursor-pointer" onClick={() => router.push(paths.template(template.id))}>
                                         <TableCell>
                                             <span className="flex flex-col">

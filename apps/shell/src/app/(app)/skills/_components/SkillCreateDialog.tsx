@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
@@ -10,7 +10,8 @@ import { Input } from "@os-playground/ui/components/input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { createSkill, type SkillSource } from "@/lib/skillsApi";
+import { createSkillAction } from "@/app/(app)/_lib/skillActions";
+import { createSkill } from "@/lib/skillsApi";
 
 import { LineEditor } from "./LineEditor";
 import { SkillFileExplorer } from "./SkillFileExplorer";
@@ -24,6 +25,8 @@ import { foldersWithout } from "./skillTree";
  *    편집기에서 앞머리를 직접 고쳐도 설명 칸이 따라온다(글이 정본이다). 앞머리 틀은 지우지 않는다.
  * ⚠ `SKILL.md` 하나뿐이면 글 하나로, 파일을 더했으면 폴더로 만든다. 왼쪽 파일 나무(`SkillFileExplorer`)에서 VS Code 처럼 「새 파일」 · 「새 폴더」로 폴더 구조를 짠다.
  *    폴더째 올리는 것은 스킬의 「버전」 탭과 업로드 화면이 한다.
+ * ⚠ 글 하나(JSON)로 만들 때는 Server Action 이다. 파일을 더해 폴더로 만들 때는 바이트 몸이 액션의 몸 한도를 넘을 수 있어 브라우저가 창구를 그대로 부른다
+ *    (큰 몸 예외 — 서명한 올리기 주소로 옮길 몫). 만든 뒤에는 화면이 그 스킬로 옮겨 간다(2026-11-12).
  */
 interface Extra extends DraftFile
 {
@@ -39,7 +42,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
     const [active, setActive] = useState<number | "entry">("entry");
     const [serial, setSerial] = useState(0);
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
 
     const text = entry ?? skillTemplate(name.trim(), "");
     const chosen = active === "entry" ? undefined : extras.find((extra) => extra.key === active);
@@ -80,15 +83,14 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
     const save = (): void =>
     {
         // 폴더에 파일이 없으면 올리지 않는다(`folders` 는 나무에만 선다)
-        const source: SkillSource = extras.length === 0
-            ? { kind: "text", content: text }
-            : { kind: "folder", files: [{ path: SKILL_ENTRY_PATH, file: draftBlob(text) }, ...extras.map((extra) => ({ path: cleanPath(extra.path), file: draftBlob(extra.content) }))] };
+        const made = extras.length === 0
+            ? () => createSkillAction(name.trim(), text)
+            : () => createSkill(name.trim(), { kind: "folder", files: [{ path: SKILL_ENTRY_PATH, file: draftBlob(text) }, ...extras.map((extra) => ({ path: cleanPath(extra.path), file: draftBlob(extra.content) }))] });
 
-        setSaving(true);
         setError(null);
-        void createSkill(name.trim(), source).then((sent) =>
+        startTransition(async () =>
         {
-            setSaving(false);
+            const sent = await made();
 
             if (!sent.ok)
             {

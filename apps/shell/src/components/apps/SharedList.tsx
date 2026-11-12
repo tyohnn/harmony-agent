@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -18,10 +18,12 @@ import {
 import { Button } from "@os-playground/ui/components/button";
 import { Share } from "@os-playground/ui/icons";
 
+import { revokeShareAction } from "@/app/(app)/_lib/shareActions";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { monthDay } from "@/lib/format";
 import { paths } from "@/lib/paths";
-import { listShares, revokeShare, type SharedRowView } from "@/lib/sharesApi";
+import type { Sent } from "@/lib/request";
+import type { SharedRowView } from "@/lib/shareResult";
 
 import { WIDGET_LABELS } from "./labels";
 
@@ -29,11 +31,10 @@ import { WIDGET_LABELS } from "./labels";
  * 조직의 공유한 화면 목록(2026-11-10, 5단계). 줄은 앱 이름(공유한 화면으로 가는 링크) · 만든 사람과 고친 날 · 공개 링크가 켜졌는지이고,
  * 그 대화를 볼 수 있으면 「대화 보기」, 끝낼 수 있으면 「공유 끝내기」(확인 창을 거친다)가 선다.
  *
- * ⚠ 기다리는 얼굴은 같은 줄(`ShareRow`)에 막대를 넣어 그린다. 판정(볼 수 있는지 · 끝낼 수 있는지)은 창구가 줄에 실어 준다.
+ * ⚠ 기다리는 얼굴은 같은 줄(`ShareRow`)에 막대를 넣어 그린다(`view` 가 `null`). 판정(볼 수 있는지 · 끝낼 수 있는지)은 창구가 줄에 실어 준다.
+ * ⚠ **값은 서버가 읽어 넘긴다**(`drive/_lib/loadShares.ts`). 공유 끝내기는 Server Action 이고 끝나면 서버가 목록을 다시 그린다(2026-11-12).
  */
 const LABELS = WIDGET_LABELS.sharedList;
-
-type Loaded = { readonly kind: "loading" } | { readonly kind: "failed"; readonly error: string } | { readonly kind: "ready"; readonly rows: ReadonlyArray<SharedRowView> };
 
 /** 목록의 한 줄. 값이 오기 전과 뒤가 같은 마크업이다 */
 function ShareRow({ title, meta, actions, share }: { readonly title: ReactNode; readonly meta: ReactNode; readonly actions?: ReactNode; readonly share?: string })
@@ -72,32 +73,22 @@ function RevokeShare({ row, onRevoke }: { readonly row: SharedRowView; readonly 
     );
 }
 
-export function SharedList()
+export function SharedList({ view }: { readonly view: Sent<ReadonlyArray<SharedRowView>> | null })
 {
-    const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
     const [error, setError] = useState<string | null>(null);
+    const [, startTransition] = useTransition();
 
-    const load = useCallback(async (): Promise<void> =>
+    const revoke = (id: string): void =>
     {
-        const got = await listShares();
+        startTransition(async () =>
+        {
+            const got = await revokeShareAction(id, true);
 
-        setLoaded(got.ok ? { kind: "ready", rows: got.value } : { kind: "failed", error: got.error });
-    }, []);
-
-    useEffect(() =>
-    {
-        void load();
-    }, [load]);
-
-    const revoke = async (id: string): Promise<void> =>
-    {
-        const got = await revokeShare(id);
-
-        setError(got.ok ? null : got.error);
-        await load();
+            setError(got.ok ? null : got.error);
+        });
     };
 
-    if (loaded.kind === "loading")
+    if (view === null)
     {
         return (
             <ul aria-label={LABELS.list} aria-busy className="flex flex-col divide-y rounded-lg border">
@@ -106,12 +97,12 @@ export function SharedList()
         );
     }
 
-    if (loaded.kind === "failed")
+    if (!view.ok)
     {
-        return <ErrorText>{loaded.error}</ErrorText>;
+        return <ErrorText>{view.error}</ErrorText>;
     }
 
-    if (loaded.rows.length === 0)
+    if (view.value.length === 0)
     {
         return <EmptyState media={<Share className="size-6" aria-hidden />} title={LABELS.empty} description={LABELS.emptyBody} />;
     }
@@ -120,7 +111,7 @@ export function SharedList()
         <div className="flex flex-col gap-2">
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <ul aria-label={LABELS.list} className="flex flex-col divide-y rounded-lg border">
-                {loaded.rows.map((row) => (
+                {view.value.map((row) => (
                     <ShareRow
                         key={row.id}
                         share={row.id}
@@ -131,7 +122,7 @@ export function SharedList()
                                 {row.sessionId === undefined ? null : (
                                     <Button variant="ghost" size="sm" aria-label={LABELS.conversationOf(row.appName)} nativeButton={false} render={<Link href={paths.session(row.sessionId)} />}>{LABELS.conversation}</Button>
                                 )}
-                                {row.canManage ? <RevokeShare row={row} onRevoke={(id) => void revoke(id)} /> : null}
+                                {row.canManage ? <RevokeShare row={row} onRevoke={revoke} /> : null}
                             </>
                         )}
                     />

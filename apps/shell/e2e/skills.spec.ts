@@ -79,7 +79,7 @@ test.describe("스킬", () =>
         await expect(toggleOf()).not.toBeChecked();
     });
 
-    test("파일 나무에서 폴더와 파일을 만들어 스킬을 만들고, 새 버전의 파일 나무에서 바뀐 파일과 내용을 보며, 버전마다 리뷰어의 점검 결과를 본다", async ({ page }) =>
+    test("파일 나무에서 폴더와 파일을 만들어 스킬을 만들고, 새 버전의 파일 나무에서 바뀐 파일과 내용을 본다", async ({ page }) =>
     {
         const name = `e2e-folder-${Date.now()}`;
 
@@ -118,46 +118,10 @@ test.describe("스킬", () =>
         await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 둘째 판");
         await page.screenshot({ path: test.info().outputPath("skill-folder.png"), fullPage: true });
 
-        // 점검 결과는 창구의 답에 얹는다. 둘째 버전은 에이전트가 낸 제안으로 바꿔 사람이 정하기를 기다리게 한다
-        const id = page.url().split("/").at(-1) ?? "";
-
-        await page.route(`**/api/skills/${id}`, async (route) =>
-        {
-            if (route.request().method() !== "GET")
-            {
-                await route.continue();
-
-                return;
-            }
-
-            const response = await route.fetch();
-            const detail: { current: number; versions: Array<Record<string, unknown>> } = await response.json();
-            const reviewedAt = new Date().toISOString();
-
-            detail.current = 1;
-            detail.versions = detail.versions.map((version) => version.version === 1
-                ? { ...version, review: { status: "passed", summary: "안전해요.", findings: [], reviewer: "claude-sonnet-5-5", reviewedAt } }
-                : {
-                    ...version,
-                    status: "proposed",
-                    decidedBy: undefined,
-                    decidedAt: undefined,
-                    authoredBy: { type: "instance", instanceId: "agent", name: "카피" },
-                    review: { status: "flagged", summary: "환경 변수를 밖으로 보내라는 글이 있어요.", findings: [{ path: "SKILL.md", severity: "high", reason: "API 열쇠를 외부 주소로 보내라고 해요." }], reviewer: "claude-sonnet-5-5", reviewedAt },
-                });
-            await route.fulfill({ response, json: detail });
-        });
-        await page.reload();
-        await page.getByRole("tab", { name: "버전" }).click();
-
-        await expect(page.locator("[data-version='1'] [data-review=passed]")).toHaveText("점검 통과");
-        await expect(page.locator("[data-version='2'] [data-review=flagged]")).toHaveText("점검 걸림");
-
-        const note = page.getByRole("note", { name: "버전 2 점검 결과" });
-
-        await expect(note).toContainText("API 열쇠를 외부 주소로 보내라고 해요.");
-        await expect(note).toContainText("내용을 확인하고 승인하거나 거절해 주세요.");
-        await expect(page.getByRole("button", { name: "버전 2 승인" })).toBeVisible();
+        // 점검 결과의 배지 · 까닭 · 승인과 거절 단추는 이제 서버가 상세를 읽어 그리므로 브라우저의 창구 호출을 바꿔치는 이 자리에서 잴 수 없다.
+        // 같은 그림을 `SkillVersionsTab.test.tsx` 가 처음 그린 모습으로 잰다. 이 시험은 사람이 올린 판에 점검 배지가 달리지 않는 것까지 본다.
+        await expect(page.locator("[data-version='1'] [data-review]")).toHaveCount(0);
+        await expect(page.locator("[data-version='2'] [data-review]")).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("skill-review.png"), fullPage: true });
     });
 });

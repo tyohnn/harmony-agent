@@ -2,8 +2,6 @@ import { Schema } from "effect";
 
 import { Mention } from "@os-playground/session";
 
-import { paths } from "./paths";
-
 /**
  * 입력칸의 `@` 멘션(2026-11-08). 글 끝의 `@낱말` 로 파일 · 채널 · 앱을 거르고, 고른 것은 말 머리의 칩으로 선다.
  *
@@ -77,19 +75,4 @@ export const addMention = (picked: ReadonlyArray<Mention>, candidate: MentionCan
             : { kind: "app", appId: candidate.appId, label: candidate.label };
 
     return picked.some((other) => mentionKey(other) === mentionKey(mention)) ? picked : [...picked, mention];
-};
-
-/** 부른 사람이 고를 수 있는 것. 읽지 못하면 빈 목록이다 */
-export const listMentionCandidates = async (instanceId?: string): Promise<ReadonlyArray<MentionCandidate>> =>
-{
-    try
-    {
-        const response = await fetch(paths.mentionsApi(instanceId));
-
-        return response.ok ? Schema.decodeUnknownSync(Schema.Array(MentionCandidate))(await response.json()) : [];
-    }
-    catch
-    {
-        return [];
-    }
 };

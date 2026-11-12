@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@os-playground/ui/components/button";
@@ -12,8 +12,9 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 
 import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
+import { openProjectAction } from "@/app/(app)/_lib/projectActions";
 import { paths } from "@/lib/paths";
-import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type TeamRow, type Visibility } from "@/lib/teamsApi";
+import { actorKey, listTeams, teamDetail, type TeamDetail, type TeamRow, type Visibility } from "@/lib/teamsApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -42,7 +43,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
     const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
     const [coordinator, setCoordinator] = useState("");
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startSaving] = useTransition();
 
     useEffect(() =>
     {
@@ -86,18 +87,18 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                     onSubmit={(event) =>
                     {
                         event.preventDefault();
-                        setSaving(true);
-                        setError(null);
-                        void openProject({
-                            name,
-                            originTeamId: team.team.id,
-                            teamIds: [...picked],
-                            visibility,
-                            purpose,
-                            ...(chosen === undefined ? {} : { coordinator: { type: "instance", instanceId: chosen.instanceId } }),
-                        }).then((sent) =>
+                        startSaving(async () =>
                         {
-                            setSaving(false);
+                            setError(null);
+
+                            const sent = await openProjectAction({
+                                name,
+                                originTeamId: team.team.id,
+                                teamIds: [...picked],
+                                visibility,
+                                purpose,
+                                ...(chosen === undefined ? {} : { coordinator: { type: "instance", instanceId: chosen.instanceId } }),
+                            });
 
                             return sent.ok ? router.push(paths.project(sent.value.id)) : setError(sent.error);
                         });

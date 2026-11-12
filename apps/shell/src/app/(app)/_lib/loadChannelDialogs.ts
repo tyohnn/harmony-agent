@@ -5,8 +5,8 @@ import { GET as togglesGet } from "@/app/api/channels/[kind]/[id]/toggles/route"
 import { GET as connectionsGet } from "@/app/api/connections/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
 import { GET as teamTemplateGet } from "@/app/api/teams/[id]/template/route";
+import { ConnectionListing } from "@/components/apps/connectionRows";
 import { InstanceChoice } from "@/lib/agentsApi";
-import { Connections } from "@/lib/connectionsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { ChannelPurpose } from "@/lib/teamsApi";
@@ -36,7 +36,7 @@ export interface TeamDialogValues
     /** 이 팀이 넣어진 템플릿. 템플릿에서 오지 않았거나 읽지 못했으면 `null` */
     readonly template: TeamTemplateView;
     readonly deployments: ReadonlyArray<InstanceChoice>;
-    readonly connections: Connections | undefined;
+    readonly connections: Sent<ConnectionListing>;
 }
 
 /** 팀 정보 창. 닫혀 있으면 아무것도 읽지 않는다 */
@@ -47,7 +47,7 @@ export interface ProjectDialogs
     /** 참여자 창이 열렸으면 초대할 수 있는 배포 */
     readonly people?: ReadonlyArray<InstanceChoice>;
     readonly settings?: { readonly purpose: ChannelPurpose | undefined };
-    readonly connections?: { readonly toggles: ChannelToggles | undefined; readonly listed: Connections | undefined };
+    readonly connections?: { readonly toggles: ChannelToggles | undefined; readonly listed: Sent<ConnectionListing> };
 }
 
 const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
@@ -61,8 +61,7 @@ const purpose = async (kind: "team" | "project", id: string): Promise<ChannelPur
 const toggles = async (kind: "team" | "project", id: string): Promise<ChannelToggles | undefined> =>
     valueOf(await readRoute(ChannelToggles, togglesGet, paths.channelTogglesApi(kind, id), { params: { kind, id } }));
 
-const connections = async (target: string): Promise<Connections | undefined> =>
-    valueOf(await readRoute(Connections, connectionsGet, paths.connectionsApi(target), { params: {} }));
+const connections = (target: string): Promise<Sent<ConnectionListing>> => readRoute(ConnectionListing, connectionsGet, paths.connectionsApi(target), { params: {} });
 
 export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamDialogs> =>
 {

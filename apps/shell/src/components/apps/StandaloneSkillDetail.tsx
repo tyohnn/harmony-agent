@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Schema } from "effect";
 
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
@@ -12,38 +11,26 @@ import { Link } from "@os-playground/ui/icons";
 import { FileBrowser } from "@/components/apps/StoreAppFiles";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { addStoreSkillAction } from "@/app/(app)/_lib/skillActions";
 import { paths } from "@/lib/paths";
-import { read, send } from "@/lib/request";
-import { StandaloneSkillView } from "@/lib/store";
 import { SkillTile } from "@/app/(app)/skills/_components/SkillsScreen";
+import type { StandalonePage } from "@/app/(app)/skills/_lib/loadSkills";
 
 /**
  * 스토어에 게시된 독립 스킬 하나(2026-11-10). 앱의 스킬 상세와 같은 모양에서 개요 · 내용 두 탭이다. 「추가」는 그 판을 이 조직의 독립 스킬로 복사한다
  * (조직 소유자만, 같은 이름이 있으면 거절).
+ *
+ * ⚠ **스킬 줄과 파일은 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 읽지 못한 줄은 「찾을 수 없어요」, 읽지 못한 파일은 내용 탭에서 한 줄로 알린다.
+ *    「추가」는 Server Action 이고 성공하면 추가한 스킬로 옮겨 간다(2026-11-12).
  */
-const Files = Schema.Struct({ name: Schema.String, version: Schema.Number, files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })) });
-const Added = Schema.Struct({ skillId: Schema.String });
-
-export function StandaloneSkillDetail({ id }: { readonly id: string })
+export function StandaloneSkillDetail({ page }: { readonly page: StandalonePage })
 {
     const router = useRouter();
-    const [row, setRow] = useState<StandaloneSkillView | undefined | null>(null);
-    const [files, setFiles] = useState<typeof Files.Type | undefined | null>(null);
+    const { row, files } = page;
     const [tab, setTab] = useState("overview");
-    const [adding, setAdding] = useState(false);
+    const [adding, startTransition] = useTransition();
     const [problem, setProblem] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
-
-    useEffect(() =>
-    {
-        void read(Schema.Array(StandaloneSkillView), paths.storeStandaloneListApi()).then((rows) => setRow(rows === undefined ? undefined : rows.find((each) => each.id === id)));
-        void read(Files, `${paths.storeStandaloneApi(id)}/files`).then(setFiles);
-    }, [id]);
-
-    if (row === null)
-    {
-        return <ScreenFrame title="스킬" back={{ label: "스킬", href: paths.skills("store") }}><span aria-busy className="text-[length:var(--ui-text-sm)] text-muted-foreground">불러오는 중이에요.</span></ScreenFrame>;
-    }
 
     if (row === undefined)
     {
@@ -52,11 +39,10 @@ export function StandaloneSkillDetail({ id }: { readonly id: string })
 
     const add = (): void =>
     {
-        setAdding(true);
         setProblem(null);
-        void send(Added, `${paths.storeStandaloneApi(id)}/add`, { method: "POST" }).then((sent) =>
+        startTransition(async () =>
         {
-            setAdding(false);
+            const sent = await addStoreSkillAction(row.id);
 
             if (sent.ok)
             {
@@ -99,7 +85,7 @@ export function StandaloneSkillDetail({ id }: { readonly id: string })
                     </div>
                 </TabsContent>
                 <TabsContent value="contents">
-                    {files === undefined ? <ErrorText>파일을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : files === null ? null : <FileBrowser files={files.files} versionLabel={`${files.name} v${files.version} · 현재 버전`} />}
+                    {files === undefined ? <ErrorText>파일을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : <FileBrowser files={files.files} versionLabel={`${files.name} v${files.version} · 현재 버전`} />}
                 </TabsContent>
             </Tabs>
         </ScreenFrame>

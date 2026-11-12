@@ -145,7 +145,7 @@ export const agentSessions = async (id: string): Promise<ReadonlyArray<AgentSess
 
 export const listInstances = async (): Promise<ReadonlyArray<InstanceChoice>> => (await read(Schema.Array(InstanceChoice), paths.instancesApi())) ?? [];
 
-export const instanceMemory = (id: string): Promise<MemoryView | undefined> => read(MemoryView, paths.instanceMemoryApi(id));
+/* 인스턴스의 메모리는 세션 화면이 서버에서 읽는다(`(app)/sessions/_lib/loadSession.ts`) */
 
 /** 배포 카드의 「앱 이벤트」에 서는 앱 하나: 보내는 이벤트, 구독하지 못하는 까닭, 이 배포의 구독 */
 export const AppEventChoice = Schema.Struct({

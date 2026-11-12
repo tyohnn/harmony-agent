@@ -81,9 +81,6 @@ export const Replied = Schema.Struct({ sessionId: Schema.String });
 
 export const Standing = Schema.Struct({ visibility: Schema.Literals(["public", "private"]), member: Schema.Boolean, canJoin: Schema.Boolean });
 
-/** 공개 채널에 들어온다. 들어온 뒤의 처지를 돌려준다 */
-export const joinChannel = (kind: ChannelKind, id: string): Promise<Sent<typeof Standing.Type>> => send(Standing, paths.channelJoinApi(kind, id), json("POST", {}));
-
 export const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
 
 /** 채널의 계획(2026-11-06). 작업마다 한 줄이고 목록의 차례다 */

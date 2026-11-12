@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Input } from "@os-playground/ui/components/input";
 
+import { revokeShareAction, shareWidgetAction } from "@/app/(app)/_lib/shareActions";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
-import { myShare, revokeShare, shareWidget, type WidgetShareView } from "@/lib/sharesApi";
+import { myShare, type WidgetShareView } from "@/lib/sharesApi";
 
 import { WIDGET_LABELS } from "./labels";
 import { PublicLink } from "./PublicLink";
@@ -20,6 +21,7 @@ import { PublicLink } from "./PublicLink";
  *    「그래도 공유하기」로 보낸다. 실패가 아니라 확인이라 오류색을 쓰지 않는다.
  * ⚠ 조직에 공유한 뒤에는 공개 링크 칸(`PublicLink`, 3b)이 선다.
  * ⚠ 세션 없는 무대(드라이브에서 연 화면)에는 서지 않는다. 공유는 대화 안의 화면에서만 한다.
+ * ⚠ 공유 · 다시 공유 · 거두기는 Server Action 이다(2026-11-12). 공유했는지는 대화 상자를 연 뒤 읽고, 대화 상자의 상태는 액션의 답으로 맞춘다.
  */
 const LABELS = WIDGET_LABELS.share;
 
@@ -29,7 +31,7 @@ export function ShareWidget({ sessionId, toolUseId }: { readonly sessionId: stri
 {
     const [open, setOpen] = useState(false);
     const [shown, setShown] = useState<Shown>({ kind: "loading" });
-    const [busy, setBusy] = useState(false);
+    const [busy, startTransition] = useTransition();
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -52,50 +54,48 @@ export function ShareWidget({ sessionId, toolUseId }: { readonly sessionId: stri
         setShown(got.value === null ? { kind: "none", widen: false } : { kind: "shared", share: got.value });
     };
 
-    const share = async (confirm: boolean): Promise<void> =>
+    const share = (confirm: boolean): void =>
     {
-        setBusy(true);
-
-        const got = await shareWidget(sessionId, toolUseId, confirm);
-
-        setBusy(false);
-
-        if (got.ok)
+        startTransition(async () =>
         {
-            setError(null);
-            setShown({ kind: "shared", share: got.value });
+            const got = await shareWidgetAction(sessionId, toolUseId, confirm);
 
-            return;
-        }
+            if (got.ok)
+            {
+                setError(null);
+                setShown({ kind: "shared", share: got.value });
 
-        if (got.needsConfirm === true)
-        {
-            setError(null);
-            setShown({ kind: "none", widen: true });
+                return;
+            }
 
-            return;
-        }
+            if (got.needsConfirm === true)
+            {
+                setError(null);
+                setShown({ kind: "none", widen: true });
 
-        setError(got.error);
+                return;
+            }
+
+            setError(got.error);
+        });
     };
 
-    const revoke = async (id: string): Promise<void> =>
+    const revoke = (id: string): void =>
     {
-        setBusy(true);
-
-        const got = await revokeShare(id);
-
-        setBusy(false);
-
-        if (got.ok)
+        startTransition(async () =>
         {
-            setError(null);
-            setShown({ kind: "none", widen: false });
+            const got = await revokeShareAction(id, false);
 
-            return;
-        }
+            if (got.ok)
+            {
+                setError(null);
+                setShown({ kind: "none", widen: false });
 
-        setError(got.error);
+                return;
+            }
+
+            setError(got.error);
+        });
     };
 
     const link = shown.kind === "shared" ? `${window.location.origin}${paths.sharedWidget(shown.share.id)}` : "";
@@ -142,15 +142,15 @@ export function ShareWidget({ sessionId, toolUseId }: { readonly sessionId: stri
                         {shown.kind === "shared"
                             ? (
                                 <>
-                                    <Button type="button" variant="ghost" disabled={busy} onClick={() => void revoke(shown.share.id)}>{LABELS.revoke}</Button>
-                                    <Button type="button" variant="outline" disabled={busy} onClick={() => void share(true)}>{LABELS.refresh}</Button>
+                                    <Button type="button" variant="ghost" disabled={busy} onClick={() => revoke(shown.share.id)}>{LABELS.revoke}</Button>
+                                    <Button type="button" variant="outline" disabled={busy} onClick={() => share(true)}>{LABELS.refresh}</Button>
                                     <Button type="button" onClick={() => setOpen(false)}>{LABELS.close}</Button>
                                 </>
                             )
                             : (
                                 <>
                                     <Button type="button" variant="ghost" onClick={() => setOpen(false)}>{LABELS.close}</Button>
-                                    <Button type="button" disabled={busy || shown.kind === "loading"} onClick={() => void share(shown.kind === "none" && shown.widen)}>
+                                    <Button type="button" disabled={busy || shown.kind === "loading"} onClick={() => share(shown.kind === "none" && shown.widen)}>
                                         {shown.kind === "none" && shown.widen ? LABELS.confirm : LABELS.submit}
                                     </Button>
                                 </>

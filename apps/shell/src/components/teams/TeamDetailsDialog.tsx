@@ -10,10 +10,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { Hash, Layers, Lock } from "@os-playground/ui/icons";
 
+import { templateFromTeamAction } from "@/app/(app)/_lib/templateActions";
 import { MembersTab } from "@/app/(app)/teams/_components/MembersTab";
 import { OpenFromTemplateDialog } from "@/app/(app)/teams/_components/OpenFromTemplateDialog";
 import { ChannelTogglePanel } from "@/components/apps/ChannelTogglePanel";
-import { ConnectionRows } from "@/components/apps/ConnectionList";
+import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import type { TeamDetailsTab, TeamDialogValues } from "@/app/(app)/_lib/loadChannelDialogs";
@@ -21,7 +22,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { PendingCardList, PendingLines } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
 import type { TeamDetail } from "@/lib/teamsApi";
-import { templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
+import type { TeamTemplateView } from "@/lib/templatesApi";
 
 /**
  * 팀 정보 창. Slack 의 채널 정보 창처럼 팀 채널 머리의 이름(⌄)을 누르면 열린다. 옛 팀 설정 화면을 이 창으로 옮겼다.
@@ -51,15 +52,13 @@ function Row({ label, children }: { readonly label: string; readonly children: R
     );
 }
 
-export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialTab = "info", onChanged, onOpenProject }: {
+export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialTab = "info", onOpenProject }: {
     readonly detail: TeamDetail;
     /** 서버가 읽은 창의 값. 창을 막 열어 서버가 읽는 동안은 없다 */
     readonly values: TeamDialogValues | undefined;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly initialTab?: TeamDetailsTab;
-    /** 팀원이 바뀌었다. 부르는 쪽이 팀을 다시 읽는다 */
-    readonly onChanged: () => void;
     /** 「프로젝트 만들기」. 부르는 쪽이 그 창을 연다 */
     readonly onOpenProject: () => void;
 })
@@ -92,7 +91,7 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
         setFailed(false);
         startExport(async () =>
         {
-            const sent = await templateFromTeam(id);
+            const sent = await templateFromTeamAction(id);
 
             if (sent.ok)
             {
@@ -166,7 +165,7 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
                                 </dl>
                             </div>
                         </TabsContent>
-                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} deployments={values?.deployments ?? []} onChanged={onChanged} /></TabsContent>
+                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} deployments={values?.deployments ?? []} /></TabsContent>
                         <TabsContent value="settings" className="min-h-0 overflow-y-auto">
                             <div className="flex flex-col gap-6 pb-2">
                                 <div className="flex flex-col gap-2">
@@ -182,7 +181,7 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
                                     <h3 className="text-[length:var(--ui-text-sm)] font-medium">연결</h3>
                                     {values === undefined
                                         ? <PendingCardList label="앱 연결" tile detail={false} />
-                                        : <ConnectionRows target={`team:${id}`} listed={values.connections} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />}
+                                        : <ConnectionList target={`team:${id}`} initial={values.connections} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />}
                                 </section>
                             </div>
                         </TabsContent>

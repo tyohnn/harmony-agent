@@ -3,11 +3,12 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 
 import { PendingCardList, PendingLines } from "@/components/screen/Pending";
-import type { Connections } from "@/lib/connectionsApi";
+import type { Sent } from "@/lib/request";
 import type { ChannelToggles } from "@/lib/toggles";
 
 import { ChannelTogglePanel } from "./ChannelTogglePanel";
-import { ConnectionRows } from "./ConnectionList";
+import { ConnectionList } from "./ConnectionList";
+import type { ConnectionListing } from "./connectionRows";
 
 /**
  * 채널이 쓰는 앱의 연결을 채널 머리의 ⋮ 메뉴에서 연다. 프로젝트 채널은 설정 화면이 없어 이 창이 연결을 맺는 자리다
@@ -23,7 +24,7 @@ export function ChannelConnectionsDialog({ kind, id, values, open, onOpenChange 
     readonly kind: "team" | "project";
     readonly id: string;
     /** 서버가 읽은 켜기와 연결. 창을 막 열어 서버가 읽는 동안은 없다 */
-    readonly values: { readonly toggles: ChannelToggles | undefined; readonly listed: Connections | undefined } | undefined;
+    readonly values: { readonly toggles: ChannelToggles | undefined; readonly listed: Sent<ConnectionListing> } | undefined;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
 })
@@ -42,7 +43,7 @@ export function ChannelConnectionsDialog({ kind, id, values, open, onOpenChange 
                     : (
                         <>
                             <ChannelTogglePanel kind={kind} id={id} view={values.toggles} />
-                            <ConnectionRows target={`${kind}:${id}`} listed={values.listed} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
+                            <ConnectionList target={`${kind}:${id}`} initial={values.listed} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
                         </>
                     )}
             </DialogContent>

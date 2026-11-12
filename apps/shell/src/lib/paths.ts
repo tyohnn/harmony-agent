@@ -93,7 +93,8 @@ export const paths = {
     /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
     /** 스토어에 게시된 독립 스킬의 상세 */
     storeStandalone: (id: string): string => `/customize/skills/store/${enc(id)}`,
-    storeStandaloneApi: (id: string): string => `/api/store/skills/${enc(id)}`,
+    storeSkillAddApi: (id: string): string => `/api/store/skills/${enc(id)}/add`,
+    storeSkillFilesApi: (id: string): string => `/api/store/skills/${enc(id)}/files`,
     storeStandaloneListApi: (): string => "/api/store/skills",
     skillPublishApi: (id: string): string => `/api/skills/${enc(id)}/publish`,
     skillListingsApi: (): string => "/api/skill-listings",
@@ -240,6 +241,8 @@ export const paths = {
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
     /** 설치한 앱에 API 키 넣기 */
     appKeyApi: (appId: string): string => `/api/apps/${enc(appId)}/key`,
+    /** 커넥터의 도구 권한(`GET` · `PUT`) */
+    appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
     appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
     /** 부른 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */

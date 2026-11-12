@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@os-playground/ui/components/button";
@@ -8,12 +8,13 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 
+import { openProjectAction } from "@/app/(app)/_lib/projectActions";
 import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
-import { listTeams, openProject, type TeamRow, type Visibility } from "@/lib/teamsApi";
+import { listTeams, type TeamRow, type Visibility } from "@/lib/teamsApi";
 
 /** 「팀 없음」의 값. 팀 번호와 겹치지 않는다 */
 const NO_TEAM = "none";
@@ -38,7 +39,7 @@ export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boo
     const [visibility, setVisibility] = useState<Visibility>("public");
     const [purpose, setPurpose] = useState("");
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startSaving] = useTransition();
 
     useEffect(() =>
     {
@@ -80,11 +81,11 @@ export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boo
                     {
                         event.preventDefault();
 
-                        setSaving(true);
-                        setError(null);
-                        void openProject({ name, ...(teamId === NO_TEAM ? { coordinator: { type: "instance", instanceId: coordinatorId } } : { originTeamId: teamId }), teamIds: [], visibility, purpose }).then((sent) =>
+                        startSaving(async () =>
                         {
-                            setSaving(false);
+                            setError(null);
+
+                            const sent = await openProjectAction({ name, ...(teamId === NO_TEAM ? { coordinator: { type: "instance", instanceId: coordinatorId } } : { originTeamId: teamId }), teamIds: [], visibility, purpose });
 
                             if (!sent.ok)
                             {

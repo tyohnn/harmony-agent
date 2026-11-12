@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Schema } from "effect";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import {
@@ -24,10 +23,10 @@ import { MoreHorizontal, Sparkles } from "@os-playground/ui/icons";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { PendingFlatRows } from "@/components/screen/Pending";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { archiveSkill, listSkills, type SkillRow } from "@/lib/skillsApi";
+import { archiveSkillAction } from "@/app/(app)/_lib/skillActions";
+import { type InstalledSkills, type ReviewQueue, type SkillRow } from "@/lib/skillsApi";
 import { paths } from "@/lib/paths";
-import { read } from "@/lib/request";
-import { AppLogoView, AppSkillView, logoSrc } from "@/lib/store";
+import { logoSrc } from "@/lib/store";
 import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "../../agents/_components/labels";
@@ -39,14 +38,11 @@ import { SkillReviewQueue } from "./SkillReviewQueue";
  * 판이 쌓이고, 사람이 올린 판은 곧바로 서며, 에이전트가 올린 판은 제안으로 사람이 정하기를 기다린다.
  *
  * ⚠ 앱에 든 스킬은 설치한 앱의 목록(`/api/apps`, 설치한 앱 화면과 같은 창구)에서 읽어 오고, 읽기 전용이라 고치는 단추가 없다.
+ * ⚠ **두 묶음과 심사 대기는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 보관은 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
  * ⚠ 만든 스킬의 줄에 만든 사람은 아직 없다(목록 창구가 싣지 않는다). 대신 「조직」으로 적는다.
  * ⚠ 스킬은 폴더다(2026-11-07). 폴더를 고르지 않으면 적은 `SKILL.md` 글 하나(파일을 더하면 폴더)로 만든다. 만들기 창은 `SkillCreateDialog`.
  * ⚠ 스킬은 조직 전체가 함께 본다. 스킬마다 권한을 따로 두지 않는다. 붙이는 일은 팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 한다.
  */
-const InstalledSkills = Schema.Struct({ id: Schema.String, name: Schema.String, logo: Schema.optionalKey(AppLogoView), skills: Schema.optionalKey(Schema.Array(AppSkillView)) });
-
-type InstalledSkills = typeof InstalledSkills.Type;
-
 function Group({ label, count, children }: { readonly label: string; readonly count: number | null; readonly children: ReactNode })
 {
     return (
@@ -94,38 +90,30 @@ export function SkillsScreenPending()
     );
 }
 
-export function SkillsScreen()
+/** 값은 서버가 읽어 넘긴다. 읽지 못한 묶음은 `undefined` 이고, 심사 대기는 심사자가 아니면 `undefined` 라 서지 않는다 */
+export function SkillsScreen({ skills, apps, queue }: { readonly skills: ReadonlyArray<SkillRow> | undefined; readonly apps: ReadonlyArray<InstalledSkills> | undefined; readonly queue: ReviewQueue | undefined })
 {
     const router = useRouter();
     const now = useNowOnce();
-    const [skills, setSkills] = useState<ReadonlyArray<SkillRow> | undefined | null>(null);
-    const [apps, setApps] = useState<ReadonlyArray<InstalledSkills> | undefined | null>(null);
     const [creating, setCreating] = useState(false);
     const [archiving, setArchiving] = useState<SkillRow | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
-
-    const load = useCallback((): void =>
-    {
-        void listSkills().then(setSkills);
-        void read(Schema.Array(InstalledSkills), paths.appsApi()).then(setApps);
-    }, []);
-
-    useEffect(load, [load]);
+    const [, startTransition] = useTransition();
 
     const appSkills = (apps ?? []).flatMap((app) => (app.skills ?? []).map((skill) => ({ app, skill })));
 
     return (
         <>
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
-            <SkillReviewQueue />
-            <Group label="직접 만든 스킬" count={skills?.length ?? null}>
+            <SkillReviewQueue rows={queue} />
+            <Group label="직접 만든 스킬" count={skills?.length ?? 0}>
                 {skills === undefined
                     ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : skills?.length === 0
+                    : skills.length === 0
                         ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="직접 만든 스킬이 아직 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (
-                            <ul aria-label="직접 만든 스킬" data-badge-size="sm" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col">
-                                {skills === null ? <PendingFlatRows /> : skills.map((skill) => (
+                            <ul aria-label="직접 만든 스킬" data-badge-size="sm" data-reveal="" className="flex flex-col">
+                                {skills.map((skill) => (
                                     <li key={skill.id} data-skill={skill.name}>
                                         <Row
                                             icon={<SkillTile />}
@@ -155,14 +143,14 @@ export function SkillsScreen()
                             </ul>
                         )}
             </Group>
-            <Group label="앱의 스킬" count={apps === null || apps === undefined ? null : appSkills.length}>
+            <Group label="앱의 스킬" count={apps === undefined ? 0 : appSkills.length}>
                 {apps === undefined
                     ? <ErrorText>앱의 스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : apps !== null && appSkills.length === 0
+                    : appSkills.length === 0
                         ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">설치한 앱에 스킬이 없어요.</p>
                         : (
-                            <ul aria-label="앱의 스킬" data-badge-size="sm" aria-busy={apps === null || undefined} className="flex flex-col">
-                                {apps === null ? <PendingFlatRows /> : appSkills.map(({ app, skill }) => (
+                            <ul aria-label="앱의 스킬" data-badge-size="sm" className="flex flex-col">
+                                {appSkills.map(({ app, skill }) => (
                                     <li key={`${app.id}/${skill.name}`} data-app-skill={skill.name}>
                                         <Row
                                             icon={<LogoTile name={app.name} src={logoSrc(app.logo)} />}
@@ -195,14 +183,14 @@ export function SkillsScreen()
                                 if (target !== null)
                                 {
                                     setProblem(null);
-                                    void archiveSkill(target.id).then((sent) =>
+                                    startTransition(async () =>
                                     {
+                                        const sent = await archiveSkillAction(target.id, false);
+
                                         if (!sent.ok)
                                         {
                                             setProblem(sent.error);
                                         }
-
-                                        load();
                                     });
                                 }
                             }}

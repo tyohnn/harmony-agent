@@ -5,9 +5,12 @@ import type { Answers, Decision, Mention, TurnOptions } from "@os-playground/ses
 import { paths } from "@/lib/paths";
 
 /**
- * 창이 세션 API 를 부르는 자리. 화면의 조각들은 fetch 를 직접 쓰지 않고 이 함수들을 부른다.
+ * 첨부가 실린 말의 모양과 브라우저가 창구를 바로 부르는 길.
  *
- * ⚠ 실패는 던지지 않고 `false` 나 `undefined` 로 돌려준다. 부르는 쪽이 사람에게 보일 말을 고른다.
+ * ⚠ **세션의 바꾸기는 Server Action 이다**(`(app)/_lib/sessionActions.ts`, 2026-11-12). 이 파일에 남은 `startSession` · `sendMessage` 는 첨부가 있는 말의 길뿐이다.
+ *    첨부는 base64 로 JSON 몸에 실리고 파일 하나가 20MB(`MAX_UPLOAD_BYTES`)까지라 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘는다.
+ *    ⚠ 큰 몸 예외 — 서명한 올리기 주소로 옮길 몫. 어느 길로 보낼지는 `components/session/sendDraft.ts` 가 고른다.
+ * ⚠ 실패는 던지지 않고 `undefined` 로 돌려준다. 부르는 쪽이 사람에게 보일 말을 고른다.
  */
 export interface Upload
 {
@@ -44,7 +47,7 @@ const send = async (url: string, method: string, body?: unknown): Promise<Respon
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 새 세션을 연다. 세션 번호를 돌려준다 */
+/** 첨부가 있는 첫 말로 새 세션을 연다. 세션 번호를 돌려준다 */
 export const startSession = async (draft: OutgoingDraft): Promise<string | undefined> =>
 {
     const response = await send(paths.sessionsApi(), "POST", draft);
@@ -53,7 +56,7 @@ export const startSession = async (draft: OutgoingDraft): Promise<string | undef
     return isRecord(body) && typeof body.id === "string" ? body.id : undefined;
 };
 
-/** 이어 말한다. 도는 차례가 있으면 대기열에 선다 */
+/** 첨부가 있는 말로 이어 말한다. 도는 차례가 있으면 대기열에 선다 */
 export const sendMessage = async (id: string, draft: OutgoingDraft): Promise<"sent" | "queued" | undefined> =>
 {
     const response = await send(paths.messagesApi(id), "POST", draft);
@@ -61,27 +64,6 @@ export const sendMessage = async (id: string, draft: OutgoingDraft): Promise<"se
 
     return isRecord(body) && (body.result === "sent" || body.result === "queued") ? body.result : undefined;
 };
-
-export const answerPermission = async (id: string, requestId: string, decision: Decision): Promise<boolean> =>
-    (await send(paths.permissionsApi(id), "POST", { requestId, decision }))?.ok === true;
-
-/** 객관식 물음에 답한다. `answers` 를 주지 않으면 건너뛴 것이다 */
-export const answerQuestion = async (id: string, requestId: string, answers: Answers | undefined): Promise<boolean> =>
-    (await send(paths.questionsApi(id), "POST", { requestId, ...(answers === undefined ? {} : { answers }) }))?.ok === true;
-
-export const interrupt = async (id: string): Promise<boolean> => (await send(paths.interruptApi(id), "POST"))?.ok === true;
-
-export const sendQueuedNow = async (id: string, queueId: string): Promise<boolean> => (await send(paths.queueApi(id, queueId), "POST"))?.ok === true;
-
-/** 백그라운드 작업 하나를 멈춘다. 이미 끝났거나 모르는 작업이면 `false` 다 */
-export const stopTask = async (id: string, taskId: string): Promise<boolean> => (await send(paths.taskStopApi(id, taskId), "POST"))?.ok === true;
-
-export const removeQueued = async (id: string, queueId: string): Promise<boolean> => (await send(paths.queueApi(id, queueId), "DELETE"))?.ok === true;
-
-export const patchSession = async (id: string, patch: { title?: string; archived?: boolean; pinned?: boolean }): Promise<boolean> =>
-    (await send(paths.sessionApi(id), "PATCH", patch))?.ok === true;
-
-export const deleteSession = async (id: string): Promise<boolean> => (await send(paths.sessionApi(id), "DELETE"))?.ok === true;
 
 /** 파일을 base64 로 읽는다. 첨부를 JSON 에 싣는다 */
 export const readUpload = async (file: File): Promise<Upload> =>

@@ -1,17 +1,18 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState, useTransition } from "react";
 import { Schema } from "effect";
 
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Button, buttonVariants } from "@os-playground/ui/components/button";
 import { ExternalLink } from "@os-playground/ui/icons";
 
-import { Accounts } from "@/lib/connectionsApi";
+import { checkAgentAccountAction, registerAgentAccountAction, unregisterAgentAccountAction } from "@/app/(app)/_lib/connectionActions";
 import { paths } from "@/lib/paths";
-import { json, read, send } from "@/lib/request";
+import { json, send } from "@/lib/request";
 
 import { returnPath } from "./connection";
+import { Accounts } from "./connectionRows";
 
 /**
  * 「내 연결」의 앱 줄 아래 선 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 조직 소유자에게만,
@@ -19,11 +20,8 @@ import { returnPath } from "./connection";
  *
  * ⚠ 등록은 내 연결의 토큰으로 한다. 그 연결에 등록 권한이 없으면 「등록 권한 주기」가 다시 연결한다(커널이 소유자에게는 등록 범위를 함께 청한다).
  * ⚠ 앱이 준 권한은 마지막으로 받은 토큰의 범위다. 앱에서 바꿨으면 「권한 확인」을 눌러야 보인다.
+ * ⚠ **계정은 서버가 읽어 넘기고**(`accounts`, 「내 연결」 목록과 함께) 등록 · 권한 확인 · 해제는 Server Action 이다. 끝나면 서버가 다시 그린다(2026-11-12).
  */
-const Done = Schema.Struct({ ok: Schema.Boolean });
-
-const Checked = Schema.Struct({ scope: Schema.String });
-
 const Started = Schema.Struct({ authorizationUrl: Schema.String });
 
 /** 등록한 에이전트와 다시 등록해야 하는 에이전트를 위에 세운다 */
@@ -39,48 +37,38 @@ const STATE = {
 const scopeText = (scope: string | undefined): string | undefined =>
     scope === undefined ? undefined : scope.trim() === "" ? "앱에서 아직 권한을 받지 않았어요" : `앱이 준 권한: ${scope}`;
 
-export function AgentAccounts({ appId, appName, initial }: {
+export function AgentAccounts({ appId, appName, accounts }: {
     readonly appId: string;
     readonly appName: string;
-    readonly initial: typeof Accounts.Type;
+    readonly accounts: Accounts;
 })
 {
-    const [accounts, setAccounts] = useState(initial);
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-
-    const reload = useCallback(async (): Promise<void> =>
-    {
-        const next = await read(Accounts, paths.appAgentsApi(appId));
-
-        if (next !== undefined)
-        {
-            setAccounts(next);
-        }
-    }, [appId]);
+    const [, startTransition] = useTransition();
 
     const run = (deploymentId: string, work: () => Promise<string | undefined>): void =>
     {
         setBusy(deploymentId);
         setError(null);
         setNotice(null);
-        void work().then(async (failed) =>
+        startTransition(async () =>
         {
+            const failed = await work();
+
             setBusy(null);
 
             if (failed !== undefined)
             {
                 setError(failed);
             }
-
-            await reload();
         });
     };
 
     const register = (deploymentId: string): void => run(deploymentId, async () =>
     {
-        const sent = await send(Done, paths.appAgentsApi(appId), json("POST", { deploymentId }));
+        const sent = await registerAgentAccountAction(appId, deploymentId);
 
         if (sent.ok)
         {
@@ -92,7 +80,7 @@ export function AgentAccounts({ appId, appName, initial }: {
 
     const check = (deploymentId: string, name: string): void => run(deploymentId, async () =>
     {
-        const sent = await send(Checked, paths.appAgentsApi(appId), json("POST", { deploymentId, action: "check" }));
+        const sent = await checkAgentAccountAction(appId, deploymentId);
 
         if (sent.ok)
         {
@@ -104,7 +92,7 @@ export function AgentAccounts({ appId, appName, initial }: {
 
     const unregister = (deploymentId: string): void => run(deploymentId, async () =>
     {
-        const sent = await send(Done, paths.appAgentsApi(appId, deploymentId), { method: "DELETE" });
+        const sent = await unregisterAgentAccountAction(appId, deploymentId);
 
         return sent.ok ? undefined : sent.error;
     });

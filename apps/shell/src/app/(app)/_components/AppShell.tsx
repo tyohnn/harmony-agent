@@ -13,6 +13,7 @@ import { Globe, LogOut, ShieldCheck, Users } from "@os-playground/ui/icons";
 import { initialOf, logout, type Me } from "@/lib/meApi";
 import { paths } from "@/lib/paths";
 import type { ShellSnapshot } from "@/lib/shellView";
+import { ViewerContext } from "@/lib/useViewer";
 
 import { IconNav } from "./IconNav";
 import { OrgMenu } from "./OrgMenu";
@@ -87,31 +88,33 @@ export function AppShell({ me, shell, children }: { readonly me: Promise<Me | un
 {
     return (
         <Toaster>
-            <Suspense fallback={null}><ShellLive shell={shell} /></Suspense>
-            <div className="flex h-svh flex-col bg-background" style={WIDTHS}>
-                <div className="flex min-h-0 flex-1">
-                    <IconNav
-                        shell={shell}
-                        account={<Suspense fallback={<AccountRow />}><Account me={me} /></Suspense>} />
-                    <div className="relative my-2 mr-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
-                        <AppShellBlock
-                            brand={{
-                                mark: <Suspense fallback={<PendingText length={1} />}><OrgMark me={me} /></Suspense>,
-                                name: <Suspense fallback={<PendingText length={8} />}><OrgName me={me} /></Suspense>,
-                                render: <OrgMenu me={me} />,
-                            }}
-                            groups={GROUPS}
-                            nav={<SideNav shell={shell} />}
-                            title={null}
-                            labels={LABELS}
-                            layout="full"
-                            frame="framed"
-                        >
-                            {children}
-                        </AppShellBlock>
+            <ViewerContext value={me}>
+                <Suspense fallback={null}><ShellLive shell={shell} /></Suspense>
+                <div className="flex h-svh flex-col bg-background" style={WIDTHS}>
+                    <div className="flex min-h-0 flex-1">
+                        <IconNav
+                            shell={shell}
+                            account={<Suspense fallback={<AccountRow />}><Account me={me} /></Suspense>} />
+                        <div className="relative my-2 mr-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
+                            <AppShellBlock
+                                brand={{
+                                    mark: <Suspense fallback={<PendingText length={1} />}><OrgMark me={me} /></Suspense>,
+                                    name: <Suspense fallback={<PendingText length={8} />}><OrgName me={me} /></Suspense>,
+                                    render: <OrgMenu me={me} />,
+                                }}
+                                groups={GROUPS}
+                                nav={<SideNav shell={shell} />}
+                                title={null}
+                                labels={LABELS}
+                                layout="full"
+                                frame="framed"
+                            >
+                                {children}
+                            </AppShellBlock>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </ViewerContext>
         </Toaster>
     );
 }

@@ -12,7 +12,6 @@ import { Hash, MoreVertical, Users } from "@os-playground/ui/icons";
 import { ChannelConnectionsDialog, CONNECTIONS_PARAM } from "@/components/apps/ChannelConnectionsDialog";
 import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
-import { useRefresh } from "@/components/channel/useRefresh";
 import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
@@ -71,7 +70,6 @@ export function ProjectScreen({ id, view, header, staffing, dialogs }: {
     readonly dialogs: ProjectDialogs;
 })
 {
-    const refresh = useRefresh();
     const setParams = useUrlParams();
     const [open, setOpen] = useState<ReadonlySet<Dialog>>(() => openedIn(dialogs));
 
@@ -140,7 +138,7 @@ export function ProjectScreen({ id, view, header, staffing, dialogs }: {
             <ProjectSettingsDialog projectId={id} values={dialogs.settings} open={open.has("settings")} onOpenChange={show("settings")} />
             {staffing === undefined
                 ? null
-                : <ProjectPeopleDialog projectId={id} staffing={staffing} deployments={dialogs.people ?? []} open={open.has("people")} onOpenChange={show("people")} onChanged={refresh} />}
+                : <ProjectPeopleDialog projectId={id} staffing={staffing} deployments={dialogs.people ?? []} open={open.has("people")} onOpenChange={show("people")} />}
         </>
     );
 }

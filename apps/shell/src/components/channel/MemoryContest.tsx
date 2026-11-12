@@ -1,35 +1,37 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, useTransition } from "react";
 
 import type { ContestChoice, ContestedClaim, SpaceScope } from "@os-playground/agents";
 import { Button } from "@os-playground/ui/components/button";
 import { Label } from "@os-playground/ui/components/label";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
-import { readFile, resolveContest } from "@/lib/driveApi";
+import { resolveContestAction } from "@/app/(app)/_lib/driveActions";
+import { readFile } from "@/lib/driveApi";
 
 /**
  * 메모리 파일의 충돌 하나(2026-11-06). 정리기가 새로 배운 것과 파일에 적힌 것이 맞지 않으면 고치지 않고 두 주장을 남긴다. 사람이 「새 내용으로 바꾸기」 ·
  * 「지금대로 두기」 · 「직접 고치기」 가운데 하나를 고른다.
  *
  * ⚠ 직접 고치기는 새 주장을 받아들인 판(정리기가 둔 제안)을 처음 글로 채운다. 그 판을 고쳐 저장하면 새 판이 된다.
- * ⚠ 고르는 판정은 커널이 한다. 읽기만 하는 사람이 고르면 거절의 글이 선다.
+ * ⚠ 고르는 판정은 커널이 한다(Server Action 이 창구를 부르고 끝나면 서버가 메모리를 다시 그린다). 읽기만 하는 사람이 고르면 거절의 글이 선다.
  */
 export function MemoryContest({ space, path, claim, onResolved }: { readonly space: SpaceScope; readonly path: string; readonly claim: ContestedClaim; readonly onResolved: () => void })
 {
     const [manual, setManual] = useState<string | undefined>(undefined);
     const [busy, setBusy] = useState(false);
+    const [choosing, startChoosing] = useTransition();
     const [error, setError] = useState<string | undefined>(undefined);
     const textId = useId();
 
     const choose = (choice: ContestChoice, text?: string): void =>
     {
-        setBusy(true);
-        setError(undefined);
-        void resolveContest(space, { path, contest: claim.id, choice, ...(text === undefined ? {} : { text }) }).then((sent) =>
+        startChoosing(async () =>
         {
-            setBusy(false);
+            setError(undefined);
+
+            const sent = await resolveContestAction(space, { path, contest: claim.id, choice, ...(text === undefined ? {} : { text }) });
 
             if (sent.ok)
             {
@@ -75,17 +77,17 @@ export function MemoryContest({ space, path, claim, onResolved }: { readonly spa
             </div>
             {manual === undefined ? (
                 <div className="flex flex-wrap gap-2">
-                    <Button size="sm" disabled={busy} onClick={() => choose("new")}>새 내용으로 바꾸기</Button>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => choose("old")}>지금대로 두기</Button>
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={editByHand}>직접 고치기</Button>
+                    <Button size="sm" disabled={busy || choosing} onClick={() => choose("new")}>새 내용으로 바꾸기</Button>
+                    <Button size="sm" variant="outline" disabled={busy || choosing} onClick={() => choose("old")}>지금대로 두기</Button>
+                    <Button size="sm" variant="ghost" disabled={busy || choosing} onClick={editByHand}>직접 고치기</Button>
                 </div>
             ) : (
                 <div className="flex flex-col gap-2">
                     <Label htmlFor={textId}>고칠 내용</Label>
                     <Textarea id={textId} rows={10} value={manual} onChange={(event) => setManual(event.target.value)} />
                     <div className="flex gap-2">
-                        <Button size="sm" disabled={busy || manual.trim() === ""} onClick={() => choose("manual", manual)}>저장하기</Button>
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setManual(undefined)}>닫기</Button>
+                        <Button size="sm" disabled={busy || choosing || manual.trim() === ""} onClick={() => choose("manual", manual)}>저장하기</Button>
+                        <Button size="sm" variant="ghost" disabled={busy || choosing} onClick={() => setManual(undefined)}>닫기</Button>
                     </div>
                 </div>
             )}
