@@ -352,25 +352,19 @@ export const compileMemories = async (config: KernelConfig, compiler: Compiler, 
         await config.store.settleCapture(config.tenantId, capture.id, { claimedAt, status: afterFailure(capture.attempts), now: new Date().toISOString(), error: message.slice(0, 500) });
     };
 
+    // ⚠ `settle` 는 `try` 밖에서 부른다. 장부에 적다가 던져도 이미 끝냄으로 적은 날것을 실패로 다시 적지 않게
     for (const capture of claimed)
     {
-        try
+        const prepared = await prepare(capture, config).then((value) => ({ value }), (error: unknown) => ({ error }));
+
+        if ("error" in prepared || prepared.value === undefined)
         {
-            const prepared = await prepare(capture, config);
+            await settle(capture, "error" in prepared ? prepared.error : undefined);
 
-            if (prepared === undefined)
-            {
-                await settle(capture);
-
-                continue;
-            }
-
-            groups.set(groupKey(prepared), [...(groups.get(groupKey(prepared)) ?? []), prepared]);
+            continue;
         }
-        catch (error)
-        {
-            await settle(capture, error);
-        }
+
+        groups.set(groupKey(prepared.value), [...(groups.get(groupKey(prepared.value)) ?? []), prepared.value]);
     }
 
     for (const group of groups.values())
@@ -415,24 +409,13 @@ export const compileMemories = async (config: KernelConfig, compiler: Compiler, 
         const sources = extracted.filter((each) => each.facts.length > 0).map((each) => each.prepared.capture);
         const [lead, ...also] = sources;
 
-        try
-        {
-            if (lead !== undefined)
-            {
-                await writeFacts(extracted.flatMap((each) => each.facts), read, first.targets, compiler, compilerOf(lead, also.map((capture) => capture.id)), lead.id, config, now);
-            }
+        const failure = lead === undefined
+            ? undefined
+            : await writeFacts(extracted.flatMap((each) => each.facts), read, first.targets, compiler, compilerOf(lead, also.map((capture) => capture.id)), lead.id, config, now).then(() => undefined, (error: unknown) => ({ error }));
 
-            for (const each of extracted)
-            {
-                await settle(each.prepared.capture);
-            }
-        }
-        catch (error)
+        for (const each of extracted)
         {
-            for (const each of extracted)
-            {
-                await settle(each.prepared.capture, error);
-            }
+            await settle(each.prepared.capture, failure?.error);
         }
     }
 
