@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { closeness, dropDuplicateFacts, finishedContent, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
+import { closeness, dropDuplicateFacts, finishedContent, namedPlan, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
 import { frontmatterOf, isMemoryFile, type MemoryPlace } from "./memory-folder";
 
 /**
@@ -67,9 +67,62 @@ describe("뽑은 사실을 파일마다 모은다", () =>
     });
 });
 
+describe("이름 짓기와 한 번에 쓰기(2026-11-12 실물 시험의 ④ ⑤)", () =>
+{
+    it("같은 날것에서 같은 이름의 새 파일로 가는 사실은 따로 -2 파일을 세우지 않고 한 계획에 모은다", () =>
+    {
+        const plans = planFacts([
+            { place: "/memories/project", claim: "로고는 파란색이다", type: "entity", name: "로고" },
+            { place: "/memories/project", claim: "로고의 여백은 8픽셀이다", type: "entity", name: "로고" },
+        ], [project], files);
+
+        expect(plans.map((plan) => [plan.path, plan.claims])).toEqual([["memory/로고.md", ["로고는 파란색이다", "로고의 여백은 8픽셀이다"]]]);
+    });
+
+    it("이름 없이 온 새 사실은 이름을 짓지 않은 계획이고, 설명은 「…에 대해 배운 것」이 아니라 첫 사실이다", () =>
+    {
+        const [plan] = planFacts([{ place: "/memories/project", claim: "출시 행사는 서울 성수동에서 연다", type: "project" }], [project], files);
+
+        expect(plan).toMatchObject({ named: false, existing: false, description: "출시 행사는 서울 성수동에서 연다" });
+        expect(plan?.description).not.toContain("에 대해 배운 것");
+    });
+
+    it("이름을 짓지 않은 새 파일은 고쳐 쓴 글의 frontmatter 에 모델이 지은 이름과 설명으로 바뀌고 경로도 그 이름을 따른다. 겹치면 수를 붙인다", () =>
+    {
+        const [plan] = planFacts([{ place: "/memories/project", claim: "출시 행사는 서울 성수동에서 연다", type: "project" }], [project], files);
+        const content = "---\nname: 출시 행사\ndescription: 출시 행사의 자리와 때\n---\n\n- 서울 성수동에서 연다\n";
+
+        if (plan === undefined)
+        {
+            throw new Error("계획이 서지 않았다");
+        }
+
+        expect(namedPlan(plan, content, new Set([plan.path]))).toMatchObject({ name: "출시 행사", description: "출시 행사의 자리와 때", path: "memory/출시-행사.md", named: true });
+        expect(namedPlan(plan, content, new Set([plan.path, "memory/출시-행사.md"])).path).toBe("memory/출시-행사-2.md");
+        expect(finishedContent(namedPlan(plan, content, new Set()), content)).toContain("name: 출시 행사");
+    });
+
+    it("모델이 이름을 짓지 않았거나, 이름이 있던 계획 · 이미 있는 파일이면 계획을 바꾸지 않는다", () =>
+    {
+        const [unnamed, named, existing] = planFacts([
+            { place: "/memories/project", claim: "출시 행사는 서울 성수동에서 연다", type: "project" },
+            { place: "/memories/project", claim: "로고는 파란색", type: "entity", name: "로고 색" },
+            { place: "/memories/project", claim: "캠페인 마감은 금요일", type: "decision", file: "/memories/project/deadline.md" },
+        ], [project], files);
+        const renamed = "---\nname: 다른 이름\n---\n- 글\n";
+
+        for (const plan of [named, existing])
+        {
+            expect(plan === undefined ? undefined : namedPlan(plan, renamed, new Set())).toBe(plan);
+        }
+
+        expect(unnamed === undefined ? undefined : namedPlan(unnamed, "- 글만 있다", new Set())).toBe(unnamed);
+    });
+});
+
 describe("쓸 글", () =>
 {
-    const plan: FilePlan = { place: project, path: "memory/logo.md", existing: false, name: "로고 색", description: "로고의 색", type: "entity", claims: ["로고는 파란색"] };
+    const plan: FilePlan = { place: project, path: "memory/logo.md", existing: false, name: "로고 색", description: "로고의 색", type: "entity", claims: ["로고는 파란색"], named: true };
 
     it("frontmatter 가 없으면 계획의 name · description · type 을 달고, 이미 적은 칸은 둔다", () =>
     {

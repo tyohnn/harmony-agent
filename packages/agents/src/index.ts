@@ -25,7 +25,7 @@ export { memoryHealth, memoryLinks, PROMPT_INDEX_LIMIT, promptIndex, searchMemor
 export type { HealthIssue, IndexedEntry, IndexedFile, MemoryHealth, SearchDocument, SearchHit } from "./memory-index";
 export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, speakerOriginRef, turnOriginRef } from "./memory-capture";
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
-export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
+export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedPlan, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
