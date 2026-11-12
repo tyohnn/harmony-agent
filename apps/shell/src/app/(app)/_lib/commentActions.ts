@@ -24,7 +24,7 @@ import { readRoute } from "./route";
  * ⚠ 끝나면(실패해도) 서버가 세션 화면을 다시 그려 스레드 목록을 맞춘다(`refresh()`). 그사이 다른 사람이 바꿨을 수 있다. 다른 사람의 화면은 세션 단위 신호가 맞춘다
  *    (`GET /api/sessions/[id]/comments/changes`).
  */
-const FAILED = "댓글을 처리하지 못했어요. 잠시 뒤 다시 해 주세요.";
+const FAILED = "댓글을 반영하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 
 /** 창구가 돌려준 스레드를 읽는다. 모양이 다르면 실패다 */
 const threadSent = (sent: Sent<unknown>): Sent<WidgetThreadView> =>
