@@ -163,17 +163,14 @@ test.describe("드라이브의 링크", () =>
         await page.screenshot({ path: test.info().outputPath("file-choose.png") });
 
         // 2. 고르면 그 앱의 화면이 서고, 화면은 파일의 이름과 형식을 카드로 보인다
-        const opening = page.waitForResponse((response) => response.url().includes("/api/drive/open") && response.request().method() === "POST" && response.ok());
-
         await choose.getByRole("button", { name: "PDF 보드" }).first().click();
-
-        const opened = (await (await opening).json()) as { readonly widget: { readonly input: { readonly url: string; readonly name: string; readonly mediaType: string } } };
-
         await expect(viewOf(file).getByRole("listitem").filter({ hasText: `${name} · application/pdf · ${pdf.length}바이트 받음` })).toBeVisible();
         await expect(file.getByRole("link", { name: "새 탭으로 열기" })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("file-opened.png") });
 
         // 3. 앱에 넘긴 서명한 주소는 쿠키 없이 그 판의 바이트를 내려받기로 주고, 주소를 고치면 거절한다
+        // ⚠ 고르는 일은 Server Action 이라 브라우저가 창구를 부르지 않는다. 같은 창구를 같은 선택으로 불러 서명한 주소를 받는다
+        const opened = (await (await page.request.post(`/api/drive/open?space=org&path=${encodeURIComponent(name)}`, { data: { appId: "pdf-board" } })).json()) as { readonly widget: { readonly input: { readonly url: string; readonly name: string; readonly mediaType: string } } };
         const signed = opened.widget.input.url;
         const received = await request.get(signed, { headers: { cookie: "" } });
 
