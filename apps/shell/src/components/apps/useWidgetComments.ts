@@ -7,7 +7,6 @@ import { awaitingAgent, pinsOf, threadsInView, type AnchorRect, type WidgetAncho
 import { deleteThreadAction, editCommentAction, openThreadAction, replyThreadAction, resolveThreadAction } from "@/app/(app)/_lib/commentActions";
 import { answerState, liveWanted, watchCount, withWatch } from "@/lib/commentLive";
 import type { CommentsSnapshot } from "@/lib/commentsApi";
-import { readComments } from "@/lib/commentsRead";
 import type { Sent } from "@/lib/request";
 import { useViewer } from "@/lib/useViewer";
 
@@ -19,7 +18,7 @@ import { useCommentsLive } from "./useCommentsLive";
  *
  * ⚠ **스레드는 서버가 읽어 넘긴다(`server`, `sessions/_lib/loadComments.ts`, 2026-11-12).** 해결한 것까지 모두 받고 거르기는 화면에서 한다(`threadsInView`).
  *    바꾸기는 Server Action 이고(`(app)/_lib/commentActions.ts`) 끝나면 서버가 세션 화면을 다시 그려 새 스레드가 온다. 다른 사람이 단 댓글과 에이전트의 답은
- *    세션 단위 신호(`useCommentsLive`, SSE)가 알리고, 신호가 오면 댓글만 다시 읽는다(`lib/commentsRead.ts`. 세션 화면 전체를 `router.refresh()` 하면 둘레의 길까지 다시 받아 답이 늦게 선다).
+ *    세션 단위 신호(`useCommentsLive`, SSE)가 스레드 줄째 알린다(받은 쪽이 따로 창구를 부르거나 세션 화면 전체를 `router.refresh()` 하면 차례가 끝난 직후의 요청들과 다퉈 답이 몇 초 늦게 선다).
  *    시계로 창구를 다시 부르지 않는다. 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
  * ⚠ 댓글 모드는 화면 하나에만 켠다. 다른 화면에서 켜면 앞의 화면은 꺼지고, 끄면 새 댓글 칸과 연 스레드도 닫는다.
  * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 싣지 않는다).
@@ -140,23 +139,8 @@ export const useWidgetComments = (sessionId: string | undefined, agent: CommentA
         setThreads(incoming);
     }
 
-    // 보는 동안 그 세션 댓글의 바뀐 신호를 받고, 오면 댓글만 다시 읽는다
-    const reread = useCallback(async (): Promise<void> =>
-    {
-        if (sessionId === undefined)
-        {
-            return;
-        }
-
-        const next = await readComments(sessionId);
-
-        if (next !== undefined)
-        {
-            setSnapshot(next);
-        }
-    }, [sessionId]);
-
-    useCommentsLive(sessionId, snapshot?.version, liveWanted({ visible, widgets: watchCount(watched), commenting: active !== null, version: snapshot?.version }), reread);
+    // 보는 동안 그 세션 댓글의 바뀐 신호를 받는다. 신호가 스레드 줄을 싣고 와서 그대로 둔다
+    useCommentsLive(sessionId, snapshot?.version, liveWanted({ visible, widgets: watchCount(watched), commenting: active !== null, version: snapshot?.version }), setSnapshot);
 
     const watch = useCallback((toolUseId: string) =>
     {
