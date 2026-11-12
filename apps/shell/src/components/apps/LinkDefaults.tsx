@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState, useTransition } from "react";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -8,7 +8,8 @@ import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { ExternalLink } from "@os-playground/ui/icons";
 
-import { clearLinkDefault, fetchLinkDefaults, type LinkDefault } from "@/lib/linkApi";
+import { clearLinkDefaultAction } from "@/app/(app)/_lib/appActions";
+import type { LinkDefault } from "@/lib/linkApi";
 import { PendingCardList } from "@/components/screen/Pending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
@@ -17,40 +18,32 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * 지금도 쓸 수 있는지를 보이고 「지우기」로 잊게 한다. 지우면 다음에 열 때 다시 고르게 한다.
  *
  * ⚠ 앱을 지웠거나 「드라이브 링크 열기」 동의를 거둔 줄도 선다. 열 때는 그런 줄을 쓰지 않고 다시 묻지만, 사람이 보고 지울 수 있어야 한다.
+ * ⚠ **값은 서버가 읽어 넘기고**(`apps/_lib/loadLinkDefaults.ts`, `rows` 가 `null` 이면 기다리는 얼굴) 지우기는 Server Action 이다. 끝나면 서버가 목록을 다시 그린다(2026-11-12).
  */
 const subjectLabel = (row: LinkDefault): string => (row.subject.kind === "host" ? `${row.subject.host} 링크` : `${row.subject.mediaType} 파일`);
 
-export function LinkDefaults()
+export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefault> | null | undefined })
 {
-    const [rows, setRows] = useState<ReadonlyArray<LinkDefault> | null | undefined>(null);
     const [error, setError] = useState<string | null>(null);
     const [working, setWorking] = useState<string | null>(null);
+    const [, startTransition] = useTransition();
 
-    const load = useCallback(async (): Promise<void> =>
-    {
-        setRows(await fetchLinkDefaults());
-    }, []);
-
-    useEffect(() =>
-    {
-        void load();
-    }, [load]);
-
-    const clear = async (row: LinkDefault): Promise<void> =>
+    const clear = (row: LinkDefault): void =>
     {
         setWorking(row.key);
         setError(null);
-
-        const sent = await clearLinkDefault(row.key);
-
-        // ⚠ 이미 지워졌으면(404) 목록만 새로 읽는다. 그사이 다른 창에서 지웠을 수 있다
-        if (!sent.ok && sent.status !== 404)
+        startTransition(async () =>
         {
-            setError(sent.error);
-        }
+            const sent = await clearLinkDefaultAction(row.key);
 
-        setWorking(null);
-        await load();
+            // ⚠ 이미 지워졌으면(404) 서버가 다시 그린 목록만 본다. 그사이 다른 창에서 지웠을 수 있다
+            if (!sent.ok && sent.status !== 404)
+            {
+                setError(sent.error);
+            }
+
+            setWorking(null);
+        });
     };
 
     if (rows === null)
@@ -90,7 +83,7 @@ export function LinkDefaults()
                                     </span>
                                 </div>
                                 {row.usable ? null : <Badge variant="outline">지금은 쓸 수 없어요</Badge>}
-                                <Button variant="outline" size="sm" disabled={working === row.key} aria-label={`${subjectLabel(row)} 기본 앱 지우기`} onClick={() => void clear(row)}>지우기</Button>
+                                <Button variant="outline" size="sm" disabled={working === row.key} aria-label={`${subjectLabel(row)} 기본 앱 지우기`} onClick={() => clear(row)}>지우기</Button>
                             </div>
                             {row.usable ? null : (
                                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
