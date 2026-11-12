@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeShare, outcomeOf, publishedOf, shaped, sharedRowsOf, UNREAD } from "./shareResult";
+import { decodeShare, outcomeOf, publishedOf, shaped, sharedOpeningOf, sharedRowsOf, UNREAD } from "./shareResult";
 
 const SNAPSHOT = { appId: "sample-todo", appName: "할 일 카드", tool: "show_card", resourceUri: "ui://card", flavor: "mcp-app", input: {}, result: null, resource: { html: "<p>카드</p>" } };
 
@@ -46,5 +46,23 @@ describe("공유 창구의 답 읽기", () =>
         expect(publishedOf({ token: "t" })).toBeUndefined();
         expect(publishedOf({ share: SHARE, token: "t" })?.token).toBe("t");
         expect(shaped(outcomeOf(201, SHARE), decodeShare, UNREAD.share)).toMatchObject({ ok: true, value: { id: "s1" } });
+    });
+});
+
+describe("공유한 화면 하나의 답 읽기", () =>
+{
+    it("복사본과 샌드박스 프록시를 함께 읽고 프록시의 권한 이름은 빈 값으로 접는다", () =>
+    {
+        const opened = sharedOpeningOf({ share: SHARE, sandbox: { url: "http://p.example/s", origin: "http://p.example", allow: "", permissions: { camera: { x: 1 } }, prefersBorder: true } });
+
+        expect(opened?.share.id).toBe("s1");
+        expect(opened?.sandbox).toEqual({ url: "http://p.example/s", origin: "http://p.example", allow: "", permissions: { camera: {} }, prefersBorder: true });
+    });
+
+    it("권한이 없는 프록시는 빈 권한으로 읽고, 모양이 다른 답은 읽지 않는다", () =>
+    {
+        expect(sharedOpeningOf({ share: SHARE, sandbox: { url: "u", origin: "o", allow: "" } })?.sandbox).toEqual({ url: "u", origin: "o", allow: "", permissions: {} });
+        expect(sharedOpeningOf({ share: SHARE })).toBeUndefined();
+        expect(sharedOpeningOf({ share: 1, sandbox: { url: "u", origin: "o", allow: "" } })).toBeUndefined();
     });
 });

@@ -36,6 +36,7 @@ import { ShareDialog } from "./ShareDialog";
  * ⚠ 「고치기」는 그 파일의 새 판을 쓸 수 있는 사람에게만 선다(`writable`). 「보기」로 공유받은 파일과 읽기만 하는 공간의 파일이 그렇다.
  * ⚠ 링크가 아닌 파일의 머리에는 「앱으로 열기」가 서고, 누르면 그 형식을 열 수 있는 앱의 화면(`LinkView` 의 파일 방식)이 미리 보기 자리를 대신한다(2026-11-06).
  * ⚠ 링크 파일(`.link`)의 지금 판은 내용 대신 링크를 연 자리(`LinkView`)가 선다. 앱의 화면이나 창 안의 패널로 열고, 지난 판은 글로 읽는다(2026-11-06).
+ *    「공유」(`shares`)와 링크를 처음 연 결과(`link`)는 서버가 연 파일과 함께 읽어 넘긴다(2026-11-12).
  * ⚠ 공유받은 파일(`shared`)은 주인 공간의 주소(`space`)로 열고 어느 공간에서 왔는지를 보인다. 공유받은 공간은 다시 공유하지 못하므로 「공유」를 두지 않는다.
  */
 export function FileView({ view: opened, shared, onView }: {
@@ -100,7 +101,7 @@ export function FileView({ view: opened, shared, onView }: {
                 {shared === undefined ? null : <Badge variant="secondary">{shared.name}에서 공유</Badge>}
                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{old?.by ?? file.by} · {ago(old?.createdAt ?? file.updatedAt, now)}</span>
                 <span className="ml-auto flex items-center gap-2">
-                    {shared === undefined && old === undefined ? <ShareDialog space={space} path={path} /> : null}
+                    {shared === undefined && old === undefined ? <ShareDialog space={space} path={path} view={opened.shares} /> : null}
                     {shown === undefined
                         ? null
                         : <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={paths.driveRawApi(space, path, old?.version)} download><Download data-icon="inline-start" aria-hidden />받기</a>}
@@ -145,7 +146,7 @@ export function FileView({ view: opened, shared, onView }: {
                 )}
 
             {editing === null && old === undefined && isLinkFile(path, file.mediaType)
-                ? <LinkView space={space} path={path} />
+                ? <LinkView space={space} path={path} {...(opened.link === undefined ? {} : { initial: opened.link })} />
                 : editing === null && old === undefined && appOpen
                 ? <LinkView space={space} path={path} file />
                 : editing === null

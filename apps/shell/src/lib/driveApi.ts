@@ -4,9 +4,8 @@ import { DRIVE_FILE_LIMIT, MEMORY_STATUSES, type ContestChoice, MEMORY_TYPES, Sh
 
 import { writeDriveFileAction } from "@/app/(app)/_lib/driveActions";
 
-import { spaceParam } from "./drive";
 import { paths } from "./paths";
-import { json, read, send, type Sent } from "./request";
+import { read, send, type Sent } from "./request";
 
 /**
  * 드라이브 창구를 부르는 함수들. 창이 부르는 드라이브는 늘 창의 사람의 자격이다(`src/app/api/_lib/drive.ts`).
@@ -122,7 +121,7 @@ export const uploadFile = async (space: SpaceScope, path: string, file: Blob, ba
 };
 
 /**
- * 파일 하나의 공유 화면. 공유할 수 있는지, 지금 공유(번호 · 공유받은 공간 · 권한), 선택할 수 있는 공간이다. 보는 사람이 볼 수 없는 대상 공간이면
+ * 파일 하나의 공유 화면(서버가 연 파일과 함께 읽는다, `(app)/_lib/loadFile.ts`). 공유하기 · 거두기는 Server Action 이다(`driveActions.ts`). 공유할 수 있는지, 지금 공유(번호 · 공유받은 공간 · 권한), 선택할 수 있는 공간이다. 보는 사람이 볼 수 없는 대상 공간이면
  * 공간과 이름이 `null` 이다.
  */
 export const ShareView = Schema.Struct({
@@ -132,26 +131,3 @@ export const ShareView = Schema.Struct({
 });
 
 export type ShareView = typeof ShareView.Type;
-
-export const fileShares = (space: SpaceScope, path: string): Promise<ShareView | undefined> => read(ShareView, paths.driveSharesApi(space, path));
-
-const Shared = Schema.Struct({ space: Schema.String, access: ShareAccess });
-
-/** 파일 하나를 그 공간에 공유하거나 권한을 바꾼다. 실패하면 창구가 적은 까닭을 돌려준다 */
-export const shareFile = async (space: SpaceScope, path: string, target: SpaceScope, access: ShareAccess): Promise<string | null> =>
-{
-    const sent = await send(Shared, paths.driveSharesApi(space, path), json("PUT", { target: spaceParam(target), access }));
-
-    return sent.ok ? null : sent.error;
-};
-
-const Removed = Schema.Struct({ kind: Schema.Literal("removed") });
-
-/** 공유 하나를 그 번호로 거둔다. 볼 수 없는 대상 공간의 공유도 같다. 실패하면 창구가 적은 까닭을 돌려준다 */
-export const unshareFile = async (space: SpaceScope, path: string, share: string): Promise<string | null> =>
-{
-    const sent = await send(Removed, paths.driveSharesApi(space, path, share), { method: "DELETE" });
-
-    return sent.ok ? null : sent.error;
-};
-

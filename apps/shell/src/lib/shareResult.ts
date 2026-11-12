@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { WidgetSnapshotSchema } from "@os-playground/apps";
 
+import type { WidgetSandbox } from "./appsApi";
+
 /**
  * 앱 화면 공유의 창구 답을 읽는 순수한 규칙(2026-11-10, 3a). 브라우저의 읽기(`sharesApi.ts`)와 서버의 읽기 · Server Action(`(app)/_lib/shareActions.ts`)이 함께 쓴다.
  *
@@ -86,3 +88,38 @@ export const sharedRowsOf = (value: unknown): ReadonlyArray<SharedRowView> | und
     (isRecord(value) ? Option.getOrUndefined(Schema.decodeUnknownOption(Schema.Array(SharedRow))(value.shares)) : undefined);
 
 export const publishedOf = (value: unknown): PublishedShare | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Published)(value));
+
+/** 공유한 화면 하나를 열 때 창구가 싣는 샌드박스 프록시. `sandboxOf`(`appsApi.ts`, 클라이언트 모듈)와 같은 모양으로 읽는다 */
+const Sandbox = Schema.Struct({
+    url: Schema.String,
+    origin: Schema.String,
+    allow: Schema.String,
+    permissions: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+    prefersBorder: Schema.optionalKey(Schema.Boolean),
+});
+
+const Opened = Schema.Struct({ share: Share, sandbox: Sandbox });
+
+export interface SharedOpening
+{
+    readonly share: WidgetShareView;
+    readonly sandbox: WidgetSandbox;
+}
+
+/** `GET /api/shares/:id` 의 답을 읽는다. 서버의 읽기(`app/(app)/shared/_lib/loadShared.ts`)가 쓴다. 모양이 다르면 `undefined` 다 */
+export const sharedOpeningOf = (value: unknown): SharedOpening | undefined =>
+{
+    const opened = Option.getOrUndefined(Schema.decodeUnknownOption(Opened)(value));
+
+    if (opened === undefined)
+    {
+        return undefined;
+    }
+
+    const { permissions, prefersBorder, ...rest } = opened.sandbox;
+
+    return {
+        share: opened.share,
+        sandbox: { ...rest, permissions: Object.fromEntries(Object.keys(permissions ?? {}).map((key) => [key, {}])), ...(prefersBorder === undefined ? {} : { prefersBorder }) },
+    };
+};

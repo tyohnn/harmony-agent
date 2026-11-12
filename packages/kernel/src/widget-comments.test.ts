@@ -5,11 +5,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { emptyLedger, memoryStore } from "@os-playground/agents";
 import type { RecordingHeader } from "@os-playground/session";
 
+import { memoryChangeBus, signalingStore } from "./changes";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
-import { deleteThread, editComment, openThread, replyThread, resolveThread, widgetCommentsVersion, widgetThreads } from "./widget-comments";
+import { deleteThread, editComment, EMPTY_COMMENTS_VERSION, openThread, replyThread, resolveThread, widgetCommentsVersion, widgetThreads } from "./widget-comments";
 
 /**
  * 앱 화면에 다는 댓글(2026-11-09, 2a). 스레드는 그 세션을 볼 수 있는 사람이 함께 보고, 세션을 읽는 판정(`loadSession`)을 그대로 지난다.
@@ -187,6 +188,19 @@ describe("앱 화면 댓글", () =>
         expect(reopened.ok ? reopened.value.resolvedAt : "실패").toBeUndefined();
     });
 
+    it("스레드가 없는 세션의 버전은 EMPTY_COMMENTS_VERSION 이고, 스레드를 열면 그 값을 벗어난다", async () =>
+    {
+        await ready();
+
+        const sessionId = await sessionWithWidget(jisu);
+
+        expect(await widgetCommentsVersion(sessionId, jisu)).toBe(EMPTY_COMMENTS_VERSION);
+
+        await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "여기 봐 주세요" }, jisu);
+
+        expect(await widgetCommentsVersion(sessionId, jisu)).not.toBe(EMPTY_COMMENTS_VERSION);
+    });
+
     it("댓글의 버전은 열기 · 답 · 고치기 · 해결 · 다시 열기 · 지우기마다 바뀌고, 아무것도 바뀌지 않으면 같다 — 창이 바뀐 때만 스레드를 다시 읽는다", async () =>
     {
         await ready();
@@ -245,5 +259,43 @@ describe("앱 화면 댓글", () =>
         await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "사람끼리의 의논" }, jisu, later(1));
 
         expect(await env.store.readEvents(sessionId)).toEqual(before);
+    });
+});
+
+describe("앱 화면 댓글의 알림", () =>
+{
+    it("댓글을 열고 · 답하고 · 고치고 · 해결하고 · 지울 때마다 그 조직으로 알리고, 에이전트의 답이 달릴 때도 알린다(세션 단위 신호가 받는다)", async () =>
+    {
+        const bus = memoryChangeBus();
+        const signaled: KernelEnv = { ...kernelEnv({ PATH: process.env.PATH }, "/"), store: signalingStore(memoryStore(emptyLedger()), bus.publish) };
+        const created = await createOrganization(signaled, JISU, "알림 조직", NOW);
+        const tenantId = created.kind === "created" ? created.tenant.id : "";
+        const owner = kernelFor(tenantId, { kind: "person", userId: JISU.userId, role: "owner", name: JISU.name }, signaled);
+        const seen: Array<string> = [];
+        const sessionId = await sessionWithWidget(owner);
+
+        bus.subscribe(tenantId, () => seen.push(tenantId));
+
+        const opened = await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "여기 봐 주세요" }, owner, later(1));
+        const threadId = opened.ok ? opened.value.id : "";
+        const commentId = opened.ok ? opened.value.comments[0]?.id ?? "" : "";
+
+        expect(seen).toHaveLength(1);
+
+        await replyThread(threadId, { body: "답이에요" }, owner, later(2));
+        await editComment(threadId, commentId, { body: "여기를 봐 주세요" }, owner, later(2));
+        await resolveThread(threadId, true, owner, later(3));
+
+        expect(seen).toHaveLength(4);
+
+        const before = seen.length;
+
+        await signaled.store.addWidgetComment(tenantId, { id: randomUUID(), threadId, authorKind: "agent", authorId: "instance-1", body: "고쳤어요", now: later(4).toISOString() });
+
+        expect(seen.length).toBe(before + 1);
+
+        await deleteThread(threadId, owner);
+
+        expect(seen.length).toBe(before + 2);
     });
 });

@@ -281,6 +281,8 @@ export const paths = {
     sessionAttachmentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/attachments`,
     sessionCommentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/comments`,
     sessionCommentsVersionApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/comments/version`,
+    /** 그 세션의 화면 댓글이 바뀌었다는 신호(SSE). `since` 는 화면이 그린 스레드 줄의 버전이고, 그와 다를 때만 알린다 */
+    sessionCommentChangesApi: (sessionId: string, since: string): string => `/api/sessions/${enc(sessionId)}/comments/changes?since=${enc(since)}`,
     commentThreadApi: (threadId: string): string => `/api/comments/${enc(threadId)}`,
     commentRepliesApi: (threadId: string): string => `/api/comments/${enc(threadId)}/replies`,
     commentApi: (threadId: string, commentId: string): string => `/api/comments/${enc(threadId)}/${enc(commentId)}`,

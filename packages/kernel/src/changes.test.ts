@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { memoryStore } from "@os-playground/agents";
 
-import { CHANGE_EVENTS, memoryChangeBus, signalingStore } from "./changes";
+import { CHANGE_EVENTS, CHANGE_WRITES, memoryChangeBus, signalingStore } from "./changes";
 
 /**
  * 「바뀌었음」 버스. 채널에 닿는 장부의 쓰기가 끝나면 그 조직 번호로 알리고, 채널의 신호 창구가 그 알림을 받을 때만 지문을 다시 짓는다.
@@ -56,6 +56,11 @@ describe("「바뀌었음」 버스", () =>
         await store.markNotificationRead(A, "없는 알림", NOW, "u1");
 
         expect(seen).toEqual([A, A, A, A]);
+    });
+
+    it("앱 화면의 댓글 쓰기 다섯(열기 · 달기 · 고치기 · 해결 · 지우기)은 지켜보는 쓰기다 — 알림이 정말 나는지는 widget-comments.test.ts 가 잰다", () =>
+    {
+        expect(["openWidgetThread", "addWidgetComment", "editWidgetComment", "setWidgetThreadResolved", "deleteWidgetThread"].every((name) => CHANGE_WRITES.some((write) => write === name))).toBe(true);
     });
 
     it("세션을 만들면 그 세션 줄의 조직으로 알린다", async () =>

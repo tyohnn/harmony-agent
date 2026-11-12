@@ -8,6 +8,7 @@ import { GET as sessionGet } from "@/app/api/sessions/[id]/route";
 import { GET as threadsGet } from "@/app/api/sessions/[id]/threads/route";
 import { MemoryView } from "@/lib/agentsApi";
 import { Availability } from "@/lib/browserApi";
+import type { CommentsSnapshot } from "@/lib/commentsApi";
 import { DmThreadRows, type DmThreadRow } from "@/lib/dmThreads";
 import { MentionCandidate } from "@/lib/mentions";
 import { paths } from "@/lib/paths";
@@ -16,6 +17,8 @@ import { Toggles } from "@/lib/toggles";
 
 import { readRoute } from "../../_lib/route";
 
+import { loadComments } from "./loadComments";
+
 /**
  * 세션 화면이 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
@@ -23,6 +26,7 @@ import { readRoute } from "../../_lib/route";
  * - 사이드 패널이 쓰는 값: 브라우저가 있는지 · 인스턴스의 메모리
  * - 입력칸이 쓰는 값: `@` 후보 · 「+」 메뉴의 커넥터 · 스킬(DM 과 DM 스레드만, 그 배포와의 DM 이 싣는 것)
  * - DM 의 스레드 목록(DM 만)
+ * - 앱 화면의 댓글 스레드와 그 버전(`loadComments.ts`, 무대가 받는다)
  *
  * ⚠ 요약을 먼저 읽고 그 답의 인스턴스 · DM 의 갈래로 나머지를 함께 읽는다. 읽지 못한 값은 조용히 비운다(사이드 패널 · 메뉴가 없는 것으로 선다).
  *    세션이 없으면(404) 요약이 비고, 사건 흐름이 404 라 화면이 「대화를 찾을 수 없어요」를 그린다.
@@ -38,15 +42,18 @@ export interface SessionPage
     readonly mentions: ReadonlyArray<MentionCandidate> | undefined;
     /** 「+」 메뉴. 이 화면에 없으면 `undefined`, 읽지 못했으면 `null` 이다 */
     readonly toggles: Toggles | null | undefined;
+    /** 앱 화면의 댓글. 무대(`WidgetStage`)가 받아 화면마다 핀과 목록을 그린다 */
+    readonly comments: CommentsSnapshot;
 }
 
 const Mentions = Schema.Array(MentionCandidate);
 
 export const loadSession = async (id: string): Promise<SessionPage> =>
 {
-    const [summaryBody, available] = await Promise.all([
+    const [summaryBody, available, comments] = await Promise.all([
         readRoute(Schema.Unknown, sessionGet, paths.sessionApi(id), { params: { id } }),
         readRoute(Availability, browserGet, paths.browserApi(id), { params: { id } }),
+        loadComments(id),
     ]);
     const summary = summaryBody.ok ? sessionSummaryOf(summaryBody.value) : EMPTY_SUMMARY;
     const instanceId = summary.instanceId;
@@ -67,5 +74,6 @@ export const loadSession = async (id: string): Promise<SessionPage> =>
         threads: threads?.ok === true ? threads.value : [],
         mentions: mentions === undefined ? undefined : mentions.ok ? mentions.value : [],
         toggles: toggles === undefined ? undefined : toggles.ok ? toggles.value : null,
+        comments,
     };
 };
