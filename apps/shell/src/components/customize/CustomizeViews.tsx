@@ -3,6 +3,10 @@
 import { use } from "react";
 import { usePathname } from "next/navigation";
 
+import { EmptyState } from "@os-playground/blocks/empty-state";
+import { Layers } from "@os-playground/ui/icons";
+
+import { AppsBar } from "@/components/apps/AppsTabs";
 import { MyConnectors } from "@/components/apps/MyConnectors";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
@@ -12,9 +16,11 @@ import { SkillExplore, sectionTitle } from "@/app/(app)/skills/_components/Skill
 import { SkillFilterMenu } from "@/app/(app)/skills/_components/SkillFilterMenu";
 import { SkillSortMenu } from "@/app/(app)/skills/_components/SkillSortMenu";
 import { SkillsScreen } from "@/app/(app)/skills/_components/SkillsScreen";
+import { TemplatesList } from "@/app/(app)/teams/templates/_components/TemplatesList";
 import { paths } from "@/lib/paths";
 
 import { CustomizeBar } from "./CustomizeFrame";
+import { ExploreAddMenu } from "./ExploreAddMenu";
 import { ViewSwitch } from "./ViewSwitch";
 import { viewParamsOf } from "./view";
 
@@ -30,8 +36,22 @@ export function ConnectorsView({ searchParams }: { readonly searchParams: Search
 
     return (
         <>
-            <CustomizeBar><ViewSwitch inBar params={params} label="커넥터" storeLabel="탐색" /></CustomizeBar>
-            {params.view === "mine" ? <MyConnectors /> : <StoreBody kind="connectors" query={params.query} />}
+            <CustomizeBar><ViewSwitch inBar params={params} label="커넥터" storeLabel="탐색"><ExploreAddMenu params={params} what="커넥터" /></ViewSwitch></CustomizeBar>
+            {params.view === "mine" ? <MyConnectors query={params.query} /> : <StoreBody kind="connectors" query={params.query} />}
+        </>
+    );
+}
+
+export function TemplatesView({ searchParams }: { readonly searchParams: Search })
+{
+    const params = viewParamsOf(use(searchParams));
+
+    return (
+        <>
+            <CustomizeBar><ViewSwitch inBar params={params} label="템플릿" storeLabel="탐색"><ExploreAddMenu params={params} what="템플릿" /></ViewSwitch></CustomizeBar>
+            {params.view === "mine"
+                ? <TemplatesList query={params.query} />
+                : <EmptyState media={<Layers className="size-6" aria-hidden />} title="게시된 템플릿이 아직 없어요" description="팀 설정에서 만든 템플릿은 내 항목에서 볼 수 있어요." />}
         </>
     );
 }
@@ -39,7 +59,7 @@ export function ConnectorsView({ searchParams }: { readonly searchParams: Search
 export function AppsView({ searchParams }: { readonly searchParams: Search })
 {
     const params = viewParamsOf(use(searchParams));
-    const toolbar = <ViewSwitch params={params} label="앱" />;
+    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" /></AppsBar>;
 
     return params.view === "mine" ? <AppsScreen toolbar={toolbar} /> : <StoreScreen kind="apps" query={params.query} toolbar={toolbar} />;
 }

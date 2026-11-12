@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -14,7 +14,7 @@ import { AgentAvatar } from "@/components/agents/AgentAvatar";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { EXPLORE_TABS, exploreItems, exploreSections, featuredItems, matchesExplore, type ExploreItem, type ExploreTab } from "@/lib/agentExplore";
-import { createAgent, listAgents, type AgentRow } from "@/lib/agentsApi";
+import { createAgent, type AgentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
 import { TEMPLATES } from "@/lib/agentTemplates";
@@ -99,19 +99,17 @@ function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
     );
 }
 
-export function AgentExplore()
+/**
+ * ⚠ 조직의 에이전트 목록은 서버가 읽어 넘긴다(`agents`, `_lib/loadAgents.ts`). 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 템플릿 묶음이
+ *    먼저 서고 조직의 묶음만 기다리는 줄로 선다.
+ */
+export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentRow> | null })
 {
     const router = useRouter();
-    const [agents, setAgents] = useState<ReadonlyArray<AgentRow> | null>(null);
     const [tab, setTab] = useState<ExploreTab>("all");
     const [query, setQuery] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() =>
-    {
-        void listAgents().then(setAgents);
-    }, []);
 
     const items = agents === null
         ? TEMPLATE_ITEMS

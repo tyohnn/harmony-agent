@@ -6,7 +6,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxSeparator } from "@os-playground/ui/components/combobox";
 import { Pencil, Plus } from "@os-playground/ui/icons";
 
-import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
+import type { EnvironmentRow } from "@/lib/environmentsApi";
 import { environmentLabel, initialEnvironment, pickableEnvironments } from "@/lib/environmentPicker";
 
 import { EnvironmentDialog } from "./EnvironmentDialog";
@@ -17,7 +17,8 @@ import { EnvironmentDialog } from "./EnvironmentDialog";
  *
  * ⚠ 「편집」은 마우스로는 줄을 호버하거나 키보드로 그 줄에 갈 때만 서고, 터치 화면(`pointer-coarse`)에서는 늘 선다.
  * ⚠ 「편집」은 줄 안의 단추라 누르면 그 줄을 고르지 않고 대화 상자만 연다(사건을 줄로 올려 보내지 않는다). 목록은 닫는다.
- * ⚠ 값이 비어 있으면 목록이 온 뒤 기본 환경을 고른다(`initialEnvironment`). 값이 있으면 보관한 환경이라도 그대로 두고 「(보관됨)」으로 세운다.
+ * ⚠ 목록은 부른 쪽이 넘긴다(처음 그릴 값은 서버가 읽는다, `.claude/rules/data-fetching.md`). 고르개는 창구를 읽지 않는다.
+ * ⚠ 값이 비어 있으면 기본 환경을 고른다(`initialEnvironment`). 값이 있으면 보관한 환경이라도 그대로 두고 「(보관됨)」으로 세운다.
  *    보관한 뒤 어떻게 할지는 부른 쪽이 정한다(`onArchived`). 배포 만들기는 값을 비워 기본 환경으로 돌아가고, 배포 카드는 그대로 둔다.
  */
 interface Swallowable
@@ -32,7 +33,9 @@ const swallow = (event: Swallowable): void =>
     event.preventDefault();
 };
 
-export function EnvironmentPicker({ value, onValueChange, onArchived, label = "환경", disabled = false }: {
+export function EnvironmentPicker({ environments, value, onValueChange, onArchived, label = "환경", disabled = false }: {
+    /** 조직의 환경 목록. 처음 그릴 값은 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts` 의 `loadEnvironmentList`) */
+    readonly environments: ReadonlyArray<EnvironmentRow>;
     readonly value: string;
     readonly onValueChange: (id: string) => void;
     readonly onArchived?: (environment: EnvironmentRow) => void;
@@ -40,27 +43,27 @@ export function EnvironmentPicker({ value, onValueChange, onArchived, label = "�
     readonly disabled?: boolean;
 })
 {
-    const [rows, setRows] = useState<ReadonlyArray<EnvironmentRow> | undefined>(undefined);
+    // 대화 상자에서 만들거나 고치거나 보관한 환경. 받은 목록 위에 덮어 바로 보이고, 서버가 다시 그리면 받은 목록이 따라온다
+    const [touched, setTouched] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [open, setOpen] = useState(false);
     const [dialog, setDialog] = useState<{ readonly id?: string } | null>(null);
 
-    useEffect(() =>
-    {
-        void listEnvironments().then((listed) => setRows(listed ?? []));
-    }, []);
-
-    const usable = pickableEnvironments(rows ?? [], value);
+    const rows = [
+        ...environments.map((row) => touched.find((changed) => changed.id === row.id) ?? row),
+        ...touched.filter((changed) => !environments.some((row) => row.id === changed.id)),
+    ];
+    const usable = pickableEnvironments(rows, value);
     const byId = new Map(usable.map((row) => [row.id, row]));
 
     useEffect(() =>
     {
-        const initial = rows === undefined ? undefined : initialEnvironment(rows, value);
+        const initial = initialEnvironment(environments, value);
 
         if (initial !== undefined)
         {
             onValueChange(initial);
         }
-    }, [rows, value, onValueChange]);
+    }, [environments, value, onValueChange]);
 
     const edit = (id?: string): void =>
     {
@@ -75,7 +78,7 @@ export function EnvironmentPicker({ value, onValueChange, onArchived, label = "�
         return row === undefined ? "" : environmentLabel(row);
     };
 
-    const off = disabled || rows === undefined;
+    const off = disabled;
 
     return (
         <>
@@ -94,7 +97,7 @@ export function EnvironmentPicker({ value, onValueChange, onArchived, label = "�
                 }}
                 disabled={off}
             >
-                <ComboboxInput aria-label={label} className="min-w-56" placeholder={rows === undefined ? "환경을 읽는 중이에요" : "환경 찾기"} disabled={off} />
+                <ComboboxInput aria-label={label} className="min-w-56" placeholder="환경 찾기" disabled={off} />
                 <ComboboxContent>
                     <ComboboxEmpty>맞는 환경이 없어요.</ComboboxEmpty>
                     <ComboboxList>
@@ -135,12 +138,12 @@ export function EnvironmentPicker({ value, onValueChange, onArchived, label = "�
                 {...(dialog?.id === undefined ? {} : { environmentId: dialog.id })}
                 onSaved={(saved) =>
                 {
-                    setRows((current) => [...(current ?? []).filter((row) => row.id !== saved.id), saved]);
+                    setTouched((current) => [...current.filter((row) => row.id !== saved.id), saved]);
                     onValueChange(saved.id);
                 }}
                 onArchived={(archived) =>
                 {
-                    setRows((current) => (current ?? []).map((row) => (row.id === archived.id ? archived : row)));
+                    setTouched((current) => [...current.filter((row) => row.id !== archived.id), archived]);
                     onArchived?.(archived);
                 }}
             />

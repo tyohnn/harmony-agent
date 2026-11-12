@@ -28,7 +28,7 @@ test.describe("창", () =>
         await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
         await expect(page.getByRole("list", { name: "다이렉트 메시지", exact: true }).locator('li:first-child [data-slot="harmony-face"]')).toHaveCount(1);
         await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
-        await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "사용자 지정", "앱", "드라이브"]);
+        await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "드라이브", "앱", "사용자 지정"]);
 
         for (const label of ["팀", "프로젝트", "다이렉트 메시지"])
         {
@@ -48,12 +48,12 @@ test.describe("창", () =>
         await expect(composer(page)).toBeVisible();
     });
 
-    test("예약됨의 옛 주소는 에이전트 › 배포로 간다", async ({ page }) =>
+    test("예약됨의 옛 주소는 에이전트 화면으로 간다", async ({ page }) =>
     {
         await page.goto("/scheduled");
 
-        await expect(page).toHaveURL(/\/agents\/deployments$/);
-        await expect(page.getByRole("heading", { name: "배포", exact: true })).toBeVisible();
+        await expect(page).toHaveURL(/\/agents$/);
+        await expect(page.getByRole("heading", { name: "에이전트", exact: true })).toBeVisible();
     });
 
     test("모델 메뉴는 모델 넷과 노력 · 더 많은 모델을 보이고, 고른 것이 단추에 선다", async ({ page }) =>

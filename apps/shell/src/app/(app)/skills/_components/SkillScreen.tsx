@@ -36,6 +36,7 @@ import { SkillPublishDialog } from "./SkillPublishDialog";
 import { SkillOverviewTab } from "./SkillOverviewTab";
 import { SkillVersionsTab } from "./SkillVersionsTab";
 import { ErrorText } from "@/components/screen/ErrorText";
+import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
  * 스킬 하나(2026-11-08). 머리(아이콘 · 이름 · 회색 「만든 사람 · vN · 고친 때」 · 오른쪽 `···`)와 밑줄 탭 셋: 개요 · 내용 · 버전.
@@ -51,6 +52,7 @@ function Frame({ name, subtitle, actions, children, pending = false }: { readonl
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-8 pb-8">
                     <nav aria-label="이동 경로" className="mb-3 flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
+                        <MobileSidebarTrigger />
                         <Link href={paths.skills()} className="shrink-0 text-muted-foreground hover:text-foreground">스킬</Link>
                         <span className="text-muted-foreground">/</span>
                         <span className="truncate">{name}</span>

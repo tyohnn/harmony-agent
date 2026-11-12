@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import type { TurnOptions } from "@os-playground/session";
 
 import { Composer } from "@/components/composer/Composer";
@@ -19,6 +18,7 @@ import { fetchNavSessions } from "@/lib/navLists";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { ErrorText } from "@/components/screen/ErrorText";
+import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
  * 받는 이에게 첫 말을 보낼 화면. 머리에 받는 이의 이름이 서고 가운데에 입력칸 하나가 서며, 첫 말을 보내면 받는 이와의 DM 에 잇고 그 DM 의 화면으로 간다.
@@ -126,7 +126,7 @@ export function NewSession()
     return (
         <div data-slot="first-message" data-recipient={instanceId} className="flex h-full min-h-0 flex-col">
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
+                <MobileSidebarTrigger />
                 {!listed
                     ? <span data-slot="skeleton" aria-hidden className="cn-skeleton h-4 w-16 animate-pulse rounded-sm" />
                     : <span className="font-medium">{instance?.name ?? ""}</span>}

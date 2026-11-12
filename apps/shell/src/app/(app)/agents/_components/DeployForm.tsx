@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -17,7 +17,9 @@ import { validSchedule } from "@os-playground/agents";
 import { FieldError, invalidProps } from "@/components/form/FieldError";
 import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { AgentPicker } from "@/components/agents/AgentPicker";
-import { agentDetail, createDeployment, listAgents, type AgentDetail, type AgentRow } from "@/lib/agentsApi";
+import { agentDetail, createDeployment, type AgentDetail, type AgentRow } from "@/lib/agentsApi";
+import { initialEnvironment } from "@/lib/environmentPicker";
+import type { EnvironmentRow } from "@/lib/environmentsApi";
 import { deployChoices } from "@/lib/deployChoice";
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
@@ -79,14 +81,18 @@ export function DeployFormPending()
 const DEFAULT_CRON = cronOf(DEFAULT_PICKER);
 const DEFAULT_TIMEZONE = "Asia/Seoul";
 
-export function DeployForm({ params }: { readonly params: Promise<{ id: string }> })
+export function DeployForm({ initial, agents, environments }: {
+    /** 주소의 에이전트. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`). 읽지 못하면 `undefined` 다 */
+    readonly initial: AgentDetail | undefined;
+    readonly agents: ReadonlyArray<AgentRow>;
+    readonly environments: ReadonlyArray<EnvironmentRow>;
+})
 {
-    const { id: routeId } = use(params);
-    // 고른 에이전트. 처음에는 주소의 에이전트이고, 고르개로 바꾸면 주소도 함께 바꾼다(양식에 적은 것은 그대로 둔다)
-    const [id, setId] = useState(routeId);
-    const [agents, setAgents] = useState<ReadonlyArray<AgentRow> | null>(null);
+    // 고른 에이전트. 처음에는 주소의 에이전트이고, 고르개로 바꾸면 그 에이전트를 읽고 주소도 함께 바꾼다(양식에 적은 것은 그대로 둔다)
+    const [detail, setDetail] = useState<AgentDetail | undefined>(initial);
+    const [switching, setSwitching] = useState(false);
+    const id = detail?.agent.id ?? "";
     const router = useRouter();
-    const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [name, setName] = useState("");
     // 비어 있으면 지금의 최신 버전이다
     const [version, setVersion] = useState("");
@@ -98,24 +104,14 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const now = useNowOnce();
-    const [environmentId, setEnvironmentId] = useState("");
-    // 고르개가 처음 골라 둔 환경(기본 환경). 이것과 다르면 바꾼 것이다
-    const [firstEnvironment, setFirstEnvironment] = useState("");
+    // 처음 골라 둘 환경(기본 환경). 이것과 다르면 바꾼 것이다
+    const [firstEnvironment] = useState(() => initialEnvironment(environments, "") ?? "");
+    const [environmentId, setEnvironmentId] = useState(firstEnvironment);
     const [attempted, setAttempted] = useState(false);
     const guard = useUnsavedGuard(
         name.trim() !== "" || version !== "" || message.trim() !== "" || budget.trim() !== "" || trigger !== "manual" || cronOf(picker) !== DEFAULT_CRON || timezone !== DEFAULT_TIMEZONE
         || environmentId !== firstEnvironment,
     );
-
-    useEffect(() =>
-    {
-        void agentDetail(id).then(setDetail);
-    }, [id]);
-
-    useEffect(() =>
-    {
-        void listAgents().then(setAgents);
-    }, []);
 
     const chooseAgent = (value: string): void =>
     {
@@ -126,21 +122,30 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
             return;
         }
 
-        setId(next);
-        // 버전은 에이전트마다 다르다. 새 에이전트의 최신 버전으로 돌아간다
-        setVersion("");
-        window.history.replaceState(null, "", paths.deploy(next));
+        // 사람이 고른 뒤에 읽는 값이라 처음 그릴 값이 아니다. 버전은 에이전트마다 달라 새 에이전트의 최신 버전으로 돌아간다
+        setSwitching(true);
+        void agentDetail(next).then((read) =>
+        {
+            setSwitching(false);
+
+            if (read === undefined)
+            {
+                setError("에이전트를 읽지 못했어요. 잠시 뒤 다시 골라 주세요.");
+
+                return;
+            }
+
+            setDetail(read);
+            setVersion("");
+            window.history.replaceState(null, "", paths.deploy(next));
+        });
     };
 
-    const chooseEnvironment = useCallback((next: string): void =>
-    {
-        setFirstEnvironment((first) => (first === "" ? next : first));
-        setEnvironmentId(next);
-    }, []);
+    const chooseEnvironment = useCallback((next: string): void => setEnvironmentId(next), []);
 
-    if (detail === null || detail === undefined)
+    if (detail === undefined)
     {
-        return detail === null ? <DeployFormPending /> : <p className="p-6 text-destructive">에이전트를 읽지 못했어요.</p>;
+        return <p className="p-6 text-destructive">에이전트를 읽지 못했어요.</p>;
     }
 
     const budgetUsd = budget.trim() === "" ? undefined : Number(budget);
@@ -203,10 +208,10 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                         <Field label="에이전트" aside={<Link href={paths.agent(id)} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">에이전트 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
                             <AgentPicker
                                 label="에이전트"
-                                disabled={agents === null}
+                                disabled={switching}
                                 value={`agent:${id}`}
                                 onValueChange={chooseAgent}
-                                choices={deployChoices([...(agents ?? []).map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), ...(agents?.some((agent) => agent.id === id) === true ? [] : [{ id, name: detail.agent.config.name }])], [])}
+                                choices={deployChoices([...agents.map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), ...(agents.some((agent) => agent.id === id) ? [] : [{ id, name: detail.agent.config.name }])], [])}
                             />
                         </Field>
                         <Field label="버전" hint="바꾸기 전까지 이 버전으로 돌아요.">
@@ -218,7 +223,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                             </div>
                         </Field>
                         <Field label="환경" hint="에이전트가 도는 컴퓨터의 설정이에요.">
-                            <EnvironmentPicker value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
+                            <EnvironmentPicker environments={environments} value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
                         </Field>
                         <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 말을 직접 적어요.">
                             <Textarea aria-label="초기 메시지" rows={3} placeholder="오늘 고칠 README의 오타를 찾아 고쳐 줘" value={message} onChange={(event) => setMessage(event.target.value)} />

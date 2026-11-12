@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -16,12 +16,15 @@ import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame
 import { displayId } from "@/components/list/filters";
 import { PendingSection } from "@/components/screen/Pending";
 import { runDeployment, setDeploymentStatus } from "@/lib/agentsApi";
-import { deploymentDetail, type DeploymentDetail as Detail } from "@/lib/deploymentsApi";
+import { useRefresh } from "@/components/channel/useRefresh";
+import type { DeploymentDetail as Detail } from "@/lib/deploymentsApi";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
 import { STATUS } from "../../_components/deploymentStatus";
 import { since } from "../../_components/labels";
+
+import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
 
 import { DeploymentConfigTab } from "./DeploymentConfigTab";
 import { DeploymentRuns } from "./DeploymentRuns";
@@ -54,27 +57,22 @@ export function DeploymentDetailPending()
 
 const createdOn = (iso: string): string => `${new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(new Date(iso))}에 만들었어요`;
 
-export function DeploymentDetail({ params }: { readonly params: Promise<{ id: string }> })
+/**
+ * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail`, `agents/_lib/loadAgents.ts`). 고치거나 실행 · 보관하면 서버가 다시 그린다(`router.refresh()`).
+ */
+export function DeploymentDetail({ id, detail, computer, environments }: {
+    readonly id: string;
+    readonly detail: Detail | undefined;
+    readonly computer: ComputerView | undefined;
+    readonly environments: ReadonlyArray<EnvironmentRow>;
+})
 {
-    const { id } = use(params);
-    const [detail, setDetail] = useState<Detail | undefined | null>(null);
     const [tab, setTab] = useState("config");
     const [archiving, setArchiving] = useState(false);
     const [reload, setReload] = useState(0);
     const [running, setRunning] = useState(false);
     const now = useNowOnce();
-
-    const load = useCallback(() => void deploymentDetail(id).then(setDetail), [id]);
-
-    useEffect(() =>
-    {
-        load();
-    }, [load]);
-
-    if (detail === null)
-    {
-        return <DeploymentDetailPending />;
-    }
+    const load = useRefresh();
 
     if (detail === undefined)
     {
@@ -152,7 +150,7 @@ export function DeploymentDetail({ params }: { readonly params: Promise<{ id: st
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="runs">실행 기록</TabsTrigger>
                 </TabsList>
-                <TabsContent value="config"><DeploymentConfigTab detail={detail} onChange={load} /></TabsContent>
+                <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} onChange={load} /></TabsContent>
                 <TabsContent value="runs"><DeploymentRuns deploymentId={id} reload={reload} /></TabsContent>
             </Tabs>
 

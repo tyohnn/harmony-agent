@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import type { CredentialHolder } from "@os-playground/apps";
 import { memoryBytes, memoryStore, systemPrincipal, type AppCredentialAccess, type ByteStore, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
+import { changeBus, signalingStore } from "./changes";
+
 /**
  * 커널이 환경 변수에서 읽는 설정.
  *
@@ -160,12 +162,15 @@ export const installStore = async (store: Store): Promise<void> =>
     await store.ensureTenant(LOCAL_TENANT, now);
     await store.ensureMember(LOCAL_TENANT.id, LOCAL_MEMBER, now);
 
-    holder.osPlaygroundLedger = store;
+    holder.osPlaygroundLedger = signalingStore(store, notifyChange);
 };
+
+// ⚠ 채널에 닿는 쓰기마다 「바뀌었음」을 알린다(`changes.ts`). 버스는 알릴 때 고르므로 장부를 넣은 뒤에 버스를 넣어도 된다
+const notifyChange = (tenantId: string): void => changeBus().publish(tenantId);
 
 const ledger = (): Store =>
 {
-    holder.osPlaygroundLedger ??= memoryStore();
+    holder.osPlaygroundLedger ??= signalingStore(memoryStore(), notifyChange);
 
     return holder.osPlaygroundLedger;
 };

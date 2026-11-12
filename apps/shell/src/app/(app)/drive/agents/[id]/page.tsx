@@ -7,8 +7,8 @@ import { DriveScreen, DriveScreenPending } from "../../_components/DriveScreen";
 
 export const metadata: Metadata = { title: "드라이브" };
 
-/** 에이전트(배포) 하나의 공간. ⚠ `params` 는 기다리지 않고 넘긴다. 화면이 `use()` 로 읽어 정적 껍데기가 막히지 않는다 */
-export default function Page({ params }: { readonly params: Promise<{ id: string }> })
+/** 에이전트(배포) 하나의 공간. ⚠ `params` 는 기다리지 않고 넘긴다. `<Suspense>` 안의 서버 컴포넌트가 기다려 정적 껍데기가 막히지 않는다 */
+export default function Page({ params, searchParams }: { readonly params: Promise<{ id: string }>; readonly searchParams: Promise<Record<string, string | string[] | undefined>> })
 {
-    return <PageTransition><Suspense fallback={<DriveScreenPending />}><DriveScreen params={params} kind="agent" /></Suspense></PageTransition>;
+    return <PageTransition><Suspense fallback={<DriveScreenPending />}><DriveScreen params={params} searchParams={searchParams} kind="agent" /></Suspense></PageTransition>;
 }

@@ -11,6 +11,8 @@ import { Button } from "@os-playground/ui/components/button";
 import { FileText, Folder, MessageCircle, MoreVertical, SquareCheck, Users } from "@os-playground/ui/icons";
 
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
+import { useOpenFile } from "@/components/drive/useOpenFile";
+import { isMemoryEntryPath } from "@/lib/memoryShown";
 import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/turnOptions";
 import { addTeamAgentAction, completeThreadAction, joinChannelAction, postToChannelAction, replyInThreadAction } from "@/app/(app)/_lib/channelActions";
@@ -93,6 +95,10 @@ export function ChannelScreen(props: ChannelScreenProps)
     return <ChannelContent {...props} feed={view.feed.value} />;
 }
 
+/** 연 파일이 서는 탭. 메모리 파일이면 「메모리」, 다른 파일이면 「파일 및 링크」, 연 파일이 없으면 「메시지」다 */
+const tabFor = (opened: { readonly path: string; readonly from?: string } | undefined): string =>
+    opened === undefined ? "messages" : isMemoryEntryPath(opened.path) && opened.from === undefined ? "memory" : "files";
+
 /** 액션을 transition 안에서 부르고 실패의 까닭을 넘긴다 */
 const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | null) => void): Promise<Sent<A>> =>
     new Promise((resolve) =>
@@ -108,9 +114,24 @@ const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | 
 
 function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, menu, intro, system, feed }: ChannelScreenProps & { readonly feed: ChannelFeed })
 {
-    const [tab, setTab] = useState("messages");
+    // ⚠ 주소가 파일을 가리키면(`?file=`) 그 파일이 선 탭으로 연다. 메모리 파일이면 「메모리」, 아니면 「파일 및 링크」다.
+    //    뒤로 가기로 주소의 파일이 바뀌면 탭도 따라간다(그릴 때 지난 주소와 견줘 맞춘다)
+    const openedKey = view.opened === undefined ? "" : `${view.opened.from ?? ""}:${view.opened.path}`;
+    const [tab, setTab] = useState(tabFor(view.opened));
+    const [seenOpened, setSeenOpened] = useState(openedKey);
+
+    if (seenOpened !== openedKey)
+    {
+        setSeenOpened(openedKey);
+
+        if (view.opened !== undefined)
+        {
+            setTab(tabFor(view.opened));
+        }
+    }
+
+    const openFile = useOpenFile();
     const [thread, setThread] = useState<string | null>(useSearchParams().get("thread"));
-    const [openPath, setOpenPath] = useState<string | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const space = useMemo(() => channelSpace(kind, id), [kind, id]);
     const act = <A,>(run: () => Promise<Sent<A>>): Promise<Sent<A>> => inTransition(run, setError);
@@ -160,7 +181,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
                                     onOpenThread={setThread}
                                     onOpenFile={(path) =>
                                     {
-                                        setOpenPath(path);
+                                        openFile({ path });
                                         setTab("files");
                                     }}
                                 />
@@ -186,13 +207,13 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
                         </>
                     ),
                 },
-                { value: "plan", label: "계획", icon: <SquareCheck aria-hidden />, content: <PlanTab kind={kind} id={id} names={agentNames} /> },
-                { value: "memory", label: "메모리", icon: <FileText aria-hidden />, content: <MemoryTab space={space} /> },
+                { value: "plan", label: "계획", icon: <SquareCheck aria-hidden />, content: <PlanTab kind={kind} id={id} plan={view.plan} names={agentNames} /> },
+                { value: "memory", label: "메모리", icon: <FileText aria-hidden />, content: <MemoryTab space={space} entries={view.files} {...(view.memoryIndex === undefined ? {} : { index: view.memoryIndex })} {...(view.memory === undefined ? {} : { shown: view.memory })} /> },
                 {
                     value: "files",
                     label: "파일 및 링크",
                     icon: <Folder aria-hidden />,
-                    content: <DriveBrowser space={space} {...(openPath === undefined ? {} : { openPath })} className="min-h-0 flex-1" />,
+                    content: <DriveBrowser space={space} listing={view.listing} {...(view.opened === undefined ? {} : { opened: view.opened })} className="min-h-0 flex-1" />,
                 },
             ]}
         />
@@ -264,7 +285,7 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
                             icon: <MessageCircle aria-hidden />,
                             content: (
                                 <>
-                                    <div className="min-h-0 flex-1 overflow-y-auto"><ChannelFeedPending /></div>
+                                    <div className="min-h-0 flex-1 overflow-y-auto"><ChannelFeedPending {...(kind === "team" ? { actions: TEAM_INTRO_ACTIONS } : {})} /></div>
                                     <fieldset disabled className="flex flex-col gap-1 px-5 pb-4">
                                         <ChannelComposer placeholder="" candidates={[]} onSubmit={refuse} />
                                     </fieldset>
@@ -280,6 +301,9 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
         />
     );
 }
+
+/** 팀 채널의 시작 칸에 서는 단추(「팀원 추가」 · 「프로젝트 만들기」)의 자리. `TeamScreen` 의 시작 칸과 짝이다 */
+const TEAM_INTRO_ACTIONS = [6, 8];
 
 const ignore = (): void => undefined;
 

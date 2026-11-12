@@ -4,11 +4,21 @@ import type { Metadata } from "next";
 import { PageTransition } from "@/components/screen/PageTransition";
 
 import { DeploymentDetail, DeploymentDetailPending } from "../_components/DeploymentDetail";
+import { loadComputerView, loadDeploymentDetail, loadEnvironmentList } from "../../_lib/loadAgents";
 
 export const metadata: Metadata = { title: "배포" };
 
-/** ⚠ `params` 는 기다리지 않고 넘긴다. 화면이 `use()` 로 읽어 정적 껍데기가 막히지 않는다 */
+/** ⚠ `params` 는 기다리지 않고 넘긴다. `<Suspense>` 안의 서버 컴포넌트가 기다려 읽고 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`) */
 export default function Page({ params }: { readonly params: Promise<{ id: string }> })
 {
-    return <PageTransition><Suspense fallback={<DeploymentDetailPending />}><DeploymentDetail params={params} /></Suspense></PageTransition>;
+    return <PageTransition><Suspense fallback={<DeploymentDetailPending />}><Detail params={params} /></Suspense></PageTransition>;
+}
+
+async function Detail({ params }: { readonly params: Promise<{ id: string }> })
+{
+    const { id } = await params;
+
+    const [detail, computer, environments] = await Promise.all([loadDeploymentDetail(id), loadComputerView(id), loadEnvironmentList()]);
+
+    return <DeploymentDetail key={id} id={id} detail={detail} computer={computer} environments={environments} />;
 }

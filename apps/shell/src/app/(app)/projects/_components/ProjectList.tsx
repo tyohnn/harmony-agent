@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
@@ -9,36 +9,21 @@ import { Folder, Plus } from "@os-playground/ui/icons";
 
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
+
+import type { ProjectRow } from "../_lib/loadProjects";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 
 /**
  * 프로젝트 목록. 위쪽 머리 줄 없이 `ScreenFrame` 의 제목과 단추로 선다(2026-11-11). 머리의 「새 프로젝트」는 사이드바의 「+」와 같은 만들기 창을 연다(`CreateProjectDialog`). 목록에는
  * 들어온 사람이 볼 수 있는 프로젝트만 선다. 함께할 팀과 코디네이터를 따로 고르려면 팀 화면의 「프로젝트 열기」를 쓴다.
  */
-interface ProjectRow
-{
-    readonly id: string;
-    readonly name: string;
-}
-
-const isRow = (value: unknown): value is ProjectRow =>
-    typeof value === "object" && value !== null && "id" in value && "name" in value && typeof value.id === "string" && typeof value.name === "string";
-
 /** 프로젝트 목록이 오기 전에 서는 줄의 글자 수 */
 const PENDING = [8, 6, 10] as const;
 
-export function ProjectList()
+/** ⚠ 목록은 서버가 읽어 넘긴다. 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 같은 화면에 줄 자리만 막대로 선다 */
+export function ProjectList({ projects }: { readonly projects: ReadonlyArray<ProjectRow> | null })
 {
-    const [projects, setProjects] = useState<ReadonlyArray<ProjectRow> | null>(null);
     const [creating, setCreating] = useState(false);
-
-    useEffect(() =>
-    {
-        void fetch(paths.projectsApi())
-            .then(async (response) => (await response.json()) as unknown)
-            .then((body) => setProjects(Array.isArray(body) ? body.filter(isRow) : []))
-            .catch(() => setProjects([]));
-    }, []);
 
     return (
         <ScreenFrame title="프로젝트" actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />새 프로젝트</Button>}>

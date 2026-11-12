@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 
 import { PendingText } from "@os-playground/blocks/pending";
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -9,17 +9,22 @@ import { Button } from "@os-playground/ui/components/button";
 import { Link, Plus, Share, Upload } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
-import { listSpace, uploadFile, writeFile, type DriveEntry, type SharedMark } from "@/lib/driveApi";
-import { parseSpace, spaceParam } from "@/lib/drive";
+import type { OpenFileView } from "@/app/(app)/_lib/loadFile";
+import { uploadFile, writeFile } from "@/lib/driveApi";
+import type { DriveListing } from "@/lib/driveListing";
+import { spaceParam } from "@/lib/drive";
 import { saveLink } from "@/lib/linkApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { useHydrated } from "@/lib/useHydrated";
+import { useRefresh } from "@/components/channel/useRefresh";
 
 import { FileEditor } from "./FileEditor";
 import { FileTree } from "./FileTree";
 import { FileView } from "./FileView";
 import { LinkPaste } from "./LinkPaste";
 import { buildTree } from "./tree";
+import { useOpenFile } from "./useOpenFile";
+import type { OpenedFile } from "@/lib/driveOpen";
 
 /**
  * 조직 드라이브의 공간 하나(팀 공간 · 프로젝트 공간)를 보는 칸. 왼쪽에 파일 나무, 오른쪽에 연 파일이나 새 파일 칸이 선다.
@@ -32,17 +37,11 @@ import { buildTree } from "./tree";
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
  * ⚠ 쓰지 못하는 공간(`readOnly`, 소유자가 아닌 사람의 에이전트 공간)은 만들기 단추 없이 읽기만 한다. 창구도 같은 판정으로 거절한다.
+ * ⚠ **연 파일은 주소에 둔다(`?file=`, `lib/driveOpen.ts`).** 서버가 그 파일과 내력을 읽어 `opened` 로 넘기고, 고르면 주소만 바꾼다.
+ * ⚠ **파일 목록은 서버가 읽어 넘긴다(`listing`).** 글 파일 · 링크를 쓰는 것은 Server Action(`writeDriveFileAction`)이라 끝나면 서버가 다시 그린다.
+ *    올리기(바이트)는 창구를 부르고 `router.refresh()` 한다(`.claude/rules/data-fetching.md`).
  * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
-type Listing = { readonly kind: "loading" } | { readonly kind: "unreadable" } | { readonly kind: "failed"; readonly error: string } | { readonly kind: "ready"; readonly entries: ReadonlyArray<DriveEntry> };
-
-/** 연 파일. 공유받은 파일이면 어느 공간에서 왔는지를 함께 든다 */
-interface Opened
-{
-    readonly path: string;
-    readonly shared?: SharedMark;
-}
-
 /** 파일 나무가 오기 전의 줄. 나무의 줄과 같은 여백 · 글 크기에 아이콘과 이름 자리만 막대로 선다 */
 function PendingFileRows()
 {
@@ -77,10 +76,12 @@ export function DriveBrowserPending({ className }: { readonly className?: string
     );
 }
 
-export function DriveBrowser({ space: given, openPath, readOnly, className }: {
+export function DriveBrowser({ space: given, listing, opened, readOnly, className }: {
     readonly space: SpaceScope;
-    /** 처음 열어 둘 파일. 채널의 파일 카드가 넘긴다 */
-    readonly openPath?: string;
+    /** 서버가 읽은 이 공간의 파일 목록 */
+    readonly listing: DriveListing;
+    /** 주소가 가리키는 연 파일(`?file=`). 서버가 그 파일과 내력을 읽었다 */
+    readonly opened?: OpenFileView;
     /** 이 공간에 쓰지 못하는 까닭. 주면 만들기 · 올리기 · 링크 단추를 걷고 그 글을 파일 나무 위에 적는다 */
     readonly readOnly?: string;
     readonly className?: string;
@@ -90,29 +91,22 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     // ⚠ 부르는 쪽이 그릴 때마다 새 객체를 넘겨도 같은 공간이면 같은 값으로 둔다. 그러지 않으면 프로젝트 화면이 2초마다 다시 그릴 때
     //    연 파일과 고치던 글이 처음으로 돌아간다
     const space = useMemo(() => given, [key]);
-    const [listing, setListing] = useState<Listing>({ kind: "loading" });
-    const [open, setOpen] = useState<Opened | null>(openPath === undefined ? null : { path: openPath });
     const [creating, setCreating] = useState<"file" | "link" | false>(false);
     const [error, setError] = useState<string | null>(null);
     const hydrated = useHydrated();
     const picker = useRef<HTMLInputElement>(null);
-    const sharedFrom = open?.shared?.space;
-    // ⚠ 공유받은 파일은 주인 공간에서 연다. 그릴 때마다 새 객체를 넘기면 연 파일과 고치던 글이 처음으로 돌아가므로 주인 공간이 같으면 같은 값으로 둔다
-    const openSpace = useMemo(() => (sharedFrom === undefined ? space : (parseSpace(sharedFrom) ?? space)), [space, sharedFrom]);
-
-    const reload = useCallback(async (): Promise<void> =>
+    const openFile = useOpenFile();
+    const refresh = useRefresh();
+    const reload = async (): Promise<void> =>
     {
-        const sent = await listSpace(space);
-
-        setListing(sent.ok ? { kind: "ready", entries: sent.value } : sent.status === 404 ? { kind: "unreadable" } : { kind: "failed", error: sent.error });
-    }, [space]);
-
-    useEffect(() =>
+        refresh();
+    };
+    /** 파일을 고른다. 만들기 칸을 닫고 주소를 바꾼다 */
+    const setOpen = (next: OpenedFile | null): void =>
     {
-        setOpen(openPath === undefined ? null : { path: openPath });
         setCreating(false);
-        void reload();
-    }, [reload, openPath]);
+        openFile(next ?? undefined);
+    };
 
     const create = async (path: string, content: string): Promise<void> =>
     {
@@ -128,7 +122,6 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
         setError(saved.kind === "conflict" ? "같은 경로에 파일이 이미 있어서 그 파일을 열었어요." : null);
         setCreating(false);
         setOpen({ path });
-        await reload();
     };
 
     const paste = async (url: string, title: string): Promise<void> =>
@@ -145,7 +138,6 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
         setError(saved.kind === "conflict" ? "같은 이름의 링크가 이미 있어서 그 링크를 열었어요." : null);
         setCreating(false);
         setOpen({ path: saved.path });
-        await reload();
     };
 
     const upload = async (event: ChangeEvent<HTMLInputElement>): Promise<void> =>
@@ -182,6 +174,8 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     const entries = listing.kind === "ready" ? listing.entries : [];
     const own = entries.filter((entry) => entry.shared === undefined);
     const shared = entries.flatMap((entry) => (entry.shared === undefined ? [] : [{ path: entry.path, shared: entry.shared }]));
+    // ⚠ 공유받은 파일은 목록의 줄에서 어느 공간에서 왔는지(이름 · 권한)를 찾는다
+    const sharedMark = opened?.from === undefined ? undefined : shared.find((entry) => entry.shared.space === opened.from && entry.path === opened.path)?.shared;
     const newFile = (
         <Button
             variant="ghost"
@@ -225,14 +219,12 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                         : null}
                 </div>
                 {readOnly === undefined ? null : <p className="px-1.5 pb-1 text-muted-foreground">{readOnly}</p>}
-                {listing.kind === "loading" ? <PendingFileRows /> : null}
                 <FileTree
                     nodes={buildTree(own.map((entry) => entry.path))}
-                    open={creating !== false || open?.shared !== undefined ? null : (open?.path ?? null)}
+                    open={creating !== false || opened?.from !== undefined ? null : (opened?.path ?? null)}
                     onOpen={(path) =>
                     {
                         setError(null);
-                        setCreating(false);
                         setOpen({ path });
                     }}
                 />
@@ -244,7 +236,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                             <ul aria-label="공유받은 파일" className="flex flex-col">
                                 {shared.map((entry) =>
                                 {
-                                    const current = creating === false && open?.shared?.space === entry.shared.space && open.path === entry.path;
+                                    const current = creating === false && opened?.from === entry.shared.space && opened.path === entry.path;
 
                                     return (
                                         <li key={`${entry.shared.space}:${entry.path}`}>
@@ -255,8 +247,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                                                 onClick={() =>
                                                 {
                                                     setError(null);
-                                                    setCreating(false);
-                                                    setOpen(entry);
+                                                    setOpen({ path: entry.path, from: entry.shared.space });
                                                 }}
                                             >
                                                 <Share className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -277,8 +268,8 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                     ? <LinkPaste onSave={paste} onClose={() => setCreating(false)} />
                     : creating === "file"
                     ? <FileEditor content="" submit="파일 만들기" onSave={create} onClose={() => setCreating(false)} />
-                    : open !== null
-                        ? <FileView key={`${spaceParam(openSpace)}:${open.path}`} space={openSpace} path={open.path} {...(open.shared === undefined ? {} : { shared: open.shared })} onSaved={() => void reload()} />
+                    : opened !== undefined
+                        ? <FileView key={`${spaceParam(opened.space)}:${opened.path}`} view={opened} {...(sharedMark === undefined ? {} : { shared: sharedMark })} onView={(version) => setOpen({ path: opened.path, ...(opened.from === undefined ? {} : { from: opened.from }), ...(version === undefined ? {} : { version }) })} />
                         : listing.kind === "ready" && entries.length === 0
                             ? readOnly === undefined
                                 ? <EmptyState className="m-auto" title="아직 파일이 없어요" action={newFile} />
