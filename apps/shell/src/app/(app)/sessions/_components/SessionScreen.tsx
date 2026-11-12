@@ -360,7 +360,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
     );
 
     return (
-        <WidgetStage sessionId={id} {...(instance?.name === undefined ? {} : { agent: { name: instance.name, busy } })} onPanelChange={setAppPanel}>
+        <WidgetStage sessionId={id} comments={page.comments} {...(instance?.name === undefined ? {} : { agent: { name: instance.name, busy } })} onPanelChange={setAppPanel}>
             <ChatSplit pane={pane} {...side} />
         </WidgetStage>
     );

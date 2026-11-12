@@ -1,16 +1,13 @@
 import { Option, Schema } from "effect";
 
-import { readAnchor, type WidgetAnchor, type WidgetThreadView } from "@os-playground/apps";
-
-import { paths } from "./paths";
+import { readAnchor, type WidgetThreadView } from "@os-playground/apps";
 
 /**
- * 화면 댓글의 창구를 부르는 길(2026-11-09, 2a). 답은 Effect Schema 로 읽고, 고정점은 도메인의 `readAnchor` 로 다시 읽는다.
+ * 화면 댓글의 창구 답을 읽는 순수한 규칙(2026-11-09, 2a). 답은 Effect Schema 로 읽고, 고정점은 도메인의 `readAnchor` 로 다시 읽는다.
  *
- * ⚠ 실패하면 창구의 해요체 글을 그대로 돌려준다. 볼 수 없는 세션은 「댓글을 찾을 수 없어요.」다.
+ * ⚠ 읽기는 서버가(`app/(app)/sessions/_lib/loadComments.ts`), 바꾸기는 Server Action 이 한다(`(app)/_lib/commentActions.ts`, 2026-11-12). 이 모듈은 둘이 함께 쓰는 읽기 규칙만 둔다.
+ *    클라이언트 모듈의 값을 서버가 읽을 수 없어 fetch 를 두지 않는다. 실패하면 창구의 해요체 글을 그대로 돌려준다(`Sent`).
  */
-export type CommentResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string; readonly status?: number };
-
 const Comment = Schema.Struct({
     id: Schema.String,
     threadId: Schema.String,
@@ -37,7 +34,8 @@ const Thread = Schema.Struct({
     comments: Schema.Array(Comment),
 });
 
-const threadOf = (value: unknown): WidgetThreadView | undefined =>
+/** 창구가 돌려준 스레드 하나. 모양이 다르거나 고정점을 읽지 못하면 `undefined` 다 */
+export const threadOf = (value: unknown): WidgetThreadView | undefined =>
 {
     const decoded = Schema.decodeUnknownOption(Thread)(value);
     const anchor = Option.isSome(decoded) ? readAnchor(decoded.value.anchor) : undefined;
@@ -45,67 +43,21 @@ const threadOf = (value: unknown): WidgetThreadView | undefined =>
     return Option.isSome(decoded) && anchor !== undefined ? { ...decoded.value, anchor } : undefined;
 };
 
-const FAILED = "댓글을 처리하지 못했어요. 잠시 뒤 다시 해 주세요.";
-
-const call = async (url: string, init?: RequestInit): Promise<CommentResult<unknown>> =>
+/** 목록 창구의 답(`{ threads }`). 읽지 못하는 스레드는 건너뛴다 */
+export const threadsOf = (value: unknown): ReadonlyArray<WidgetThreadView> =>
 {
-    try
-    {
-        const response = await fetch(url, init);
-        const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
-        const error = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string" ? body.error : FAILED;
+    const list = typeof value === "object" && value !== null && "threads" in value && Array.isArray(value.threads) ? value.threads : [];
 
-        return response.ok ? { ok: true, value: body } : { ok: false, error, status: response.status };
-    }
-    catch
-    {
-        return { ok: false, error: FAILED };
-    }
+    return list.flatMap((each: unknown) => threadOf(each) ?? []);
 };
 
-const send = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+/** 버전 창구의 답. 그 세션 댓글 줄의 지문이다 */
+export const Version = Schema.Struct({ version: Schema.String });
 
-const one = async (url: string, init: RequestInit): Promise<CommentResult<WidgetThreadView>> =>
+/** 서버가 읽어 무대에 넘기는 세션의 화면 댓글(`app/(app)/sessions/_lib/loadComments.ts`). 스레드는 해결한 것까지 모두다 */
+export interface CommentsSnapshot
 {
-    const got = await call(url, init);
-    const thread = got.ok ? threadOf(got.value) : undefined;
-
-    return got.ok ? (thread === undefined ? { ok: false, error: FAILED } : { ok: true, value: thread }) : got;
-};
-
-/** 그 세션의 스레드. `toolUseId` 를 주면 그 화면의 것만, `resolved` 면 해결한 것도 */
-export const listThreads = async (sessionId: string, options: { readonly toolUseId?: string; readonly resolved?: boolean } = {}): Promise<CommentResult<ReadonlyArray<WidgetThreadView>>> =>
-{
-    const query = new URLSearchParams({ ...(options.toolUseId === undefined ? {} : { widget: options.toolUseId }), ...(options.resolved === true ? { resolved: "1" } : {}) });
-    const got = await call(`${paths.sessionCommentsApi(sessionId)}?${query.toString()}`);
-    const list = got.ok && typeof got.value === "object" && got.value !== null && "threads" in got.value && Array.isArray(got.value.threads) ? got.value.threads : [];
-
-    return got.ok ? { ok: true, value: list.flatMap((value: unknown) => threadOf(value) ?? []) } : got;
-};
-
-const Version = Schema.Struct({ version: Schema.String });
-
-/** 그 세션 댓글의 버전. 보는 동안 몇 초마다 묻고, 바뀌었을 때만 `listThreads` 로 다시 읽는다 */
-export const commentsVersion = async (sessionId: string): Promise<CommentResult<string>> =>
-{
-    const got = await call(paths.sessionCommentsVersionApi(sessionId));
-    const decoded = got.ok ? Schema.decodeUnknownOption(Version)(got.value) : Option.none();
-
-    return got.ok ? (Option.isSome(decoded) ? { ok: true, value: decoded.value.version } : { ok: false, error: FAILED }) : got;
-};
-
-export const openThread = (sessionId: string, input: { readonly toolUseId: string; readonly anchor: WidgetAnchor; readonly body: string }): Promise<CommentResult<WidgetThreadView>> =>
-    one(paths.sessionCommentsApi(sessionId), send("POST", input));
-
-export const replyThread = (threadId: string, body: string): Promise<CommentResult<WidgetThreadView>> => one(paths.commentRepliesApi(threadId), send("POST", { body }));
-
-export const editComment = (threadId: string, commentId: string, body: string): Promise<CommentResult<WidgetThreadView>> => one(paths.commentApi(threadId, commentId), send("PATCH", { body }));
-
-export const resolveThread = (threadId: string, resolved: boolean): Promise<CommentResult<WidgetThreadView>> => one(paths.commentThreadApi(threadId), send("PATCH", { resolved }));
-
-export const deleteThread = async (threadId: string): Promise<CommentResult<true>> =>
-{
-    const got = await call(paths.commentThreadApi(threadId), { method: "DELETE" });
-
-    return got.ok ? { ok: true, value: true } : got;
-};
+    readonly threads: ReadonlyArray<WidgetThreadView>;
+    /** 이 스레드 줄의 지문. 신호의 `since` 가 된다. 읽지 못했으면 없다 */
+    readonly version: string | undefined;
+}
