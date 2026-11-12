@@ -29,3 +29,9 @@ export const channelDigest = (bodies: ReadonlyArray<RouteBody>): string =>
  * 같으면 `undefined` 라 보내지 않는다.
  */
 export const nextSignal = (last: string, digest: string): string | undefined => (digest === last ? undefined : digest);
+
+/**
+ * 「바뀌었음」 알림을 받고 지문을 다시 지을 때까지 기다릴 시간(ms). 마지막으로 지은 때에서 `gap` 이 지나야 다시 짓는다.
+ * 알림이 몰려도 지문은 `gap` 에 한 번만 짓는다.
+ */
+export const checkDelay = (lastCheckedAt: number, now: number, gap: number): number => Math.max(0, lastCheckedAt + gap - now);
