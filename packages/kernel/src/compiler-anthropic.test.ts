@@ -44,6 +44,16 @@ describe("정리기의 실물 모델", () =>
         expect(JSON.stringify(sent[0]?.body.messages)).toContain("날짜는 YYYY-MM-DD 로 적는다");
     });
 
+    it("사실의 자리는 이번에 보인 자리의 뿌리만 고르도록 도구 입력의 열거로 묶는다. 보이지 않은 /memories/project 를 고르지 못한다", async () =>
+    {
+        const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [] } }] });
+        const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" }), fetcher);
+
+        await compiler?.extract({ kind: "thread_turn", text: "사람: 마감은 금요일", places: [{ ...place, root: "/memories/team/marketing", kind: "team" }] });
+
+        expect(sent[0]?.body).toMatchObject({ tools: [{ name: "record_facts", input_schema: { properties: { facts: { items: { properties: { place: { enum: ["/memories/team/marketing"] } } } } } } }] });
+    });
+
     it("날것은 <capture> 울타리 안에 자료로 싣고, 날것이 울타리를 닫으려 해도 닫히지 않는다", async () =>
     {
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [] } }] });
