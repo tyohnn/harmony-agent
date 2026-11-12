@@ -4,21 +4,26 @@ import { ANSWER_WAIT_MS, answerState, liveWanted, watchCount, withWatch } from "
 
 describe("화면 댓글의 신호를 받을 때", () =>
 {
-    it("탭이 보이고 댓글 층이 선 화면이 있고 버전을 읽었을 때만 받는다", () =>
+    it("탭이 보이고 댓글 층이 선 화면이 있고 댓글 모드가 켜져 있고 버전을 읽었을 때만 받는다", () =>
     {
-        expect(liveWanted({ visible: true, widgets: 1, version: "v1" })).toBe(true);
-        expect(liveWanted({ visible: true, widgets: 3, version: "v1" })).toBe(true);
+        expect(liveWanted({ visible: true, widgets: 1, commenting: true, version: "v1" })).toBe(true);
+        expect(liveWanted({ visible: true, widgets: 3, commenting: true, version: "v1" })).toBe(true);
     });
 
     it("탭이 가려졌거나 서 있는 화면이 없으면 받지 않는다", () =>
     {
-        expect(liveWanted({ visible: false, widgets: 2, version: "v1" })).toBe(false);
-        expect(liveWanted({ visible: true, widgets: 0, version: "v1" })).toBe(false);
+        expect(liveWanted({ visible: false, widgets: 2, commenting: true, version: "v1" })).toBe(false);
+        expect(liveWanted({ visible: true, widgets: 0, commenting: true, version: "v1" })).toBe(false);
+    });
+
+    it("댓글 모드를 끈 동안은 받지 않는다(핀 · 목록 · 스레드 칸이 서지 않는다)", () =>
+    {
+        expect(liveWanted({ visible: true, widgets: 2, commenting: false, version: "v1" })).toBe(false);
     });
 
     it("버전을 읽지 못한 세션(볼 수 없는 세션)은 받지 않는다", () =>
     {
-        expect(liveWanted({ visible: true, widgets: 1, version: undefined })).toBe(false);
+        expect(liveWanted({ visible: true, widgets: 1, commenting: true, version: undefined })).toBe(false);
     });
 });
 
