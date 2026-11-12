@@ -128,7 +128,7 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
                         </TabsList>
                         <TabsContent value="info" className="min-h-0 overflow-y-auto">
                             <div className="flex flex-col gap-5 pb-2">
-                                {values === undefined ? <PendingLines /> : <PurposeField kind="team" id={id} purpose={values.purpose} />}
+                                {values === undefined ? <PendingLines /> : <PurposeField key={values.purpose?.purpose ?? ""} kind="team" id={id} purpose={values.purpose} />}
                                 <dl className="flex flex-col gap-4">
                                     <Row label="공개 범위"><span className="font-medium">{closed ? "비공개 채널" : "공개 채널"}</span> <span className="text-muted-foreground">{visibilityHint(detail.team.visibility)}</span></Row>
                                     <Row label="만든 날">{day(detail.team.createdAt)}</Row>

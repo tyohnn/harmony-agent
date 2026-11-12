@@ -41,6 +41,6 @@ paths:
   공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다. 말 보내기 화면(`NewSession`)의 배포 목록 · 사이드바 세션 읽기는 아직 옛 방식입니다.
 - **탭과 창은 주소에 둡니다**(`lib/urlState.ts`, `components/screen/useUrlParams.ts`). 연 파일(`?file=` · `&from=` · `&version=`, `lib/driveOpen.ts`) · 상세의 탭(`?tab=` · `?days=`) ·
   채널의 창(`?details=` · `?people=1` · `?settings=1` · `?connections=1`)을 서버가 읽어 연 것의 값만 더 읽습니다(`agents/_lib/loadTabs.ts` · `(app)/_lib/loadChannelDialogs.ts`).
-  주소는 `history.pushState` 로 바꾸고 서버에는 `router.refresh()` 로 다시 그리게 합니다(`useUrlParams`). ❌ `router.push` 로 탭 · 창을 옮기기: 늦게 끝난 이동이 신호의 `refresh()` 와 겹쳐 그 뒤의 이동을 덮습니다.
+  서버가 읽을 것이 있으면(탭 · 창 열기) `router.push` 로 옮기고, 닫기는 `history.replaceState` 로 주소만 바꿉니다(`useUrlParams`). 서버에 묻는 이동이 적을수록 신호의 `refresh()` 와 덜 겹칩니다.
   누른 탭은 `useOptimistic` 으로, 창의 열고 닫힘은 화면의 상태로 곧바로 세우고, 서버가 읽는 동안 그 조각은 기다리는 얼굴로 둡니다. 창 안의 탭처럼 다시 읽을 것이 없으면 주소에 두지 않습니다.
 - 바뀌었다는 신호는 채널과 배포의 실행 기록(`components/screen/useChangeSignal.ts`, 창구의 흐름은 `api/_lib/changeStream.ts`), 셸 둘레(`ShellLive`)가 받습니다.
