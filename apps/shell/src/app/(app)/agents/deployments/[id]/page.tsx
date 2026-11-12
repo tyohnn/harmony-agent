@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { PageTransition } from "@/components/screen/PageTransition";
 
 import { DeploymentDetail, DeploymentDetailPending } from "../_components/DeploymentDetail";
-import { loadDeploymentDetail } from "../../_lib/loadAgents";
+import { loadComputerView, loadDeploymentDetail, loadEnvironmentList } from "../../_lib/loadAgents";
 
 export const metadata: Metadata = { title: "배포" };
 
@@ -18,5 +18,7 @@ async function Detail({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = await params;
 
-    return <DeploymentDetail key={id} id={id} detail={await loadDeploymentDetail(id)} />;
+    const [detail, computer, environments] = await Promise.all([loadDeploymentDetail(id), loadComputerView(id), loadEnvironmentList()]);
+
+    return <DeploymentDetail key={id} id={id} detail={detail} computer={computer} environments={environments} />;
 }

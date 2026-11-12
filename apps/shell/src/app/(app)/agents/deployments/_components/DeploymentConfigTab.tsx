@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { validSchedule } from "@os-playground/agents";
@@ -10,7 +10,7 @@ import { Clock } from "@os-playground/ui/icons";
 import { AttachedPanel } from "@/components/apps/AttachedPanel";
 import { ConfigSection } from "@/components/config/ConfigSection";
 import type { DeploymentDetail } from "@/lib/deploymentsApi";
-import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
+import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
@@ -40,19 +40,19 @@ function Value({ label, children }: { readonly label: string; readonly children:
     );
 }
 
-export function DeploymentConfigTab({ detail, onChange }: { readonly detail: DeploymentDetail; readonly onChange: () => void })
+export function DeploymentConfigTab({ detail, computer, environments, onChange }: {
+    readonly detail: DeploymentDetail;
+    /** 컴퓨터 줄과 환경 목록. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`) */
+    readonly computer: ComputerView | undefined;
+    readonly environments: ReadonlyArray<EnvironmentRow>;
+    readonly onChange: () => void;
+})
 {
     const { deployment, agent } = detail;
-    const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const now = useNowOnce();
     const environment = environments.find((row) => row.id === deployment.environmentId) ?? (deployment.environmentId === undefined ? environments.find((row) => row.isDefault) : undefined);
     const schedule = deployment.schedule;
     const upcoming = schedule === undefined || deployment.status !== "active" || !validSchedule(schedule) ? [] : nextRunsAt(schedule, now, 5);
-
-    useEffect(() =>
-    {
-        void listEnvironments().then((rows) => setEnvironments(rows ?? []));
-    }, [deployment.environmentId]);
 
     return (
         <div className="flex flex-col">
@@ -109,7 +109,7 @@ export function DeploymentConfigTab({ detail, onChange }: { readonly detail: Dep
 
             <ConfigSection title="컴퓨터" description="세션이 도는 환경과 컴퓨터예요.">
                 <p className="truncate font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{deployment.home}</p>
-                <DeploymentComputer deployment={deployment} onChange={onChange} />
+                <DeploymentComputer deployment={deployment} view={computer} environments={environments} onChange={onChange} />
             </ConfigSection>
 
             <ConfigSection title="앱 · 스킬" description="이 배포에 붙인 앱과 독립 스킬이에요.">
