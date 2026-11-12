@@ -1,53 +1,22 @@
-"use client";
-
-import { use, useEffect, useState } from "react";
-
 import { SHARED_FRAME_HEIGHT, SharedWidgetFrame } from "@/components/apps/SharedWidgetFrame";
 import { WIDGET_LABELS } from "@/components/apps/labels";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
-import type { WidgetSandbox } from "@/lib/appsApi";
 import { monthDay } from "@/lib/format";
-import { openShare, type WidgetShareView } from "@/lib/sharesApi";
+import type { SharedOpening } from "@/lib/shareResult";
+import type { Sent } from "@/lib/request";
 
 /**
  * 공유한 앱 화면의 쪽(2026-11-10, 3a): 앱 이름 · 공유한 사람과 때 · 「공유한 때의 모습이에요. 보기만 할 수 있어요.」 · 화면.
  *
+ * ⚠ 공유한 화면은 `/shared/[id]` 페이지가 서버에서 읽어 넘긴다(`../_lib/loadShared.ts`). 마운트에 읽지 않는다.
  * ⚠ 볼 수 없는 공유(다른 조직 · 끝낸 공유 · 만든 사람이 조직에서 빠진 공유)는 창구가 404 로 답하고 화면은 「이 링크로는 화면을 찾을 수 없어요.」 한 줄이다.
  */
 const LABELS = WIDGET_LABELS.share;
 
-type Loaded = { readonly kind: "loading" } | { readonly kind: "missing"; readonly error: string } | { readonly kind: "ready"; readonly share: WidgetShareView; readonly sandbox: WidgetSandbox };
-
-export function SharedScreen({ params }: { readonly params: Promise<{ id: string }> })
+export function SharedScreen({ opened }: { readonly opened: Sent<SharedOpening> })
 {
-    const { id } = use(params);
-    const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
-
-    useEffect(() =>
-    {
-        let alive = true;
-
-        void openShare(id).then((got) =>
-        {
-            if (alive)
-            {
-                setLoaded(got.ok ? { kind: "ready", ...got.value } : { kind: "missing", error: got.error });
-            }
-        });
-
-        return () =>
-        {
-            alive = false;
-        };
-    }, [id]);
-
-    if (loaded.kind === "loading")
-    {
-        return <SharedScreenPending />;
-    }
-
-    if (loaded.kind === "missing")
+    if (!opened.ok)
     {
         return (
             <ScreenFrame title={LABELS.page}>
@@ -56,7 +25,8 @@ export function SharedScreen({ params }: { readonly params: Promise<{ id: string
         );
     }
 
-    const { share, sandbox } = loaded;
+    const { share, sandbox } = opened.value;
+
 
     return (
         <ScreenFrame title={share.snapshot.appName}>
