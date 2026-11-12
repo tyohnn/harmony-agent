@@ -106,6 +106,34 @@ const useVisible = (): boolean =>
 
 const WIDGET_FILTER: CommentFilter = { scope: "widget", showResolved: false };
 
+/**
+ * 화면이 쥔 댓글의 지금 값. 처음은 서버가 읽어 넘긴 값(`server`)이고, 신호가 실어 온 값은 `setSnapshot` 으로 둔다.
+ *
+ * ⚠ 렌더 중에 상태를 맞춘다(React 의 「이전 prop 과 견주기」, effect 를 쓰지 않는다). 둘을 맞춘다:
+ *    `server` 가 바뀌면(액션 뒤 · 차례가 끝난 뒤 서버가 다시 그리면) 서버 값이 이기고,
+ *    스레드 줄이 글자 그대로 같으면 앞의 배열을 그대로 써서 서버가 다른 값 때문에 다시 그려도 무대 전체를 다시 그리지 않는다.
+ */
+const useCommentsSnapshot = (server: CommentsSnapshot | undefined) =>
+{
+    const [snapshot, setSnapshot] = useState<CommentsSnapshot | undefined>(server);
+    const [seen, setSeen] = useState(server);
+    const [threads, setThreads] = useState<ReadonlyArray<WidgetThreadView>>(server?.threads ?? []);
+
+    if (seen !== server)
+    {
+        setSeen(server);
+        setSnapshot(server);
+    }
+
+    const incoming = snapshot?.threads;
+
+    if (incoming !== undefined && incoming !== threads && JSON.stringify(incoming) !== JSON.stringify(threads))
+    {
+        setThreads(incoming);
+    }
+
+    return { snapshot, setSnapshot, threads };
+};
 
 export const useWidgetComments = (sessionId: string | undefined, agent: CommentAgent | undefined, server: CommentsSnapshot | undefined): CommentsHost | undefined =>
 {
@@ -119,25 +147,7 @@ export const useWidgetComments = (sessionId: string | undefined, agent: CommentA
     const [watched, setWatched] = useState<ReadonlyMap<string, number>>(new Map());
     const visible = useVisible();
 
-    // ⚠ 서버가 다시 그려도(다른 값이 바뀌어도) 스레드가 같으면 같은 배열을 쓴다. 무대 전체를 다시 그리지 않게 한다
-    // ⚠ 서버가 읽어 넘긴 값(`server`)이 바뀌면(액션 뒤 · 차례가 끝난 뒤 서버가 다시 그리면) 그 값으로 바꾼다. 신호가 알려 브라우저가 다시 읽은 값도 같은 자리에 둔다
-    const [snapshot, setSnapshot] = useState<CommentsSnapshot | undefined>(server);
-    const [seen, setSeen] = useState(server);
-
-    if (seen !== server)
-    {
-        setSeen(server);
-        setSnapshot(server);
-    }
-
-    // ⚠ 같은 스레드면 같은 배열을 쓴다. 서버가 다른 값 때문에 다시 그려도 무대 전체를 다시 그리지 않게 한다
-    const [threads, setThreads] = useState<ReadonlyArray<WidgetThreadView>>(snapshot?.threads ?? []);
-    const incoming = snapshot?.threads;
-
-    if (incoming !== undefined && incoming !== threads && JSON.stringify(incoming) !== JSON.stringify(threads))
-    {
-        setThreads(incoming);
-    }
+    const { snapshot, setSnapshot, threads } = useCommentsSnapshot(server);
 
     // 보는 동안 그 세션 댓글의 바뀐 신호를 받는다. 신호가 스레드 줄을 싣고 와서 그대로 둔다
     useCommentsLive(sessionId, snapshot?.version, liveWanted({ visible, widgets: watchCount(watched), commenting: active !== null, version: snapshot?.version }), setSnapshot);
