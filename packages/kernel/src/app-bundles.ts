@@ -156,7 +156,7 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 
     if (names.some((name) => name.startsWith("/") || name.split("/").includes("..")))
     {
-        return { ok: false, reason: "ZIP 의 경로가 묶음 밖을 가리켜요." };
+        return { ok: false, reason: "ZIP 의 경로가 패키지 밖을 가리켜요." };
     }
 
     const decoder = new TextDecoder("utf-8", { fatal: false });
@@ -224,14 +224,14 @@ export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now:
 
     if (!read.ok)
     {
-        return { ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: read.issues.map((issue: BundleIssue) => bundleIssueText(issue)) };
+        return { ok: false, status: 400, reason: "패키지에 고칠 곳이 있어요.", issues: read.issues.map((issue: BundleIssue) => bundleIssueText(issue)) };
     }
 
     const logo = bundleLogo(read.bundle.logo, unzipped);
 
     if (!logo.ok)
     {
-        return { ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: [logo.issue] };
+        return { ok: false, status: 400, reason: "패키지에 고칠 곳이 있어요.", issues: [logo.issue] };
     }
 
     const existing = await config.store.bundleByAppId(read.bundle.appId);
@@ -265,7 +265,7 @@ export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now:
 
     if (added === undefined)
     {
-        return { ok: false, status: 409, reason: "묶음을 적지 못했어요. 다시 해 주세요." };
+        return { ok: false, status: 409, reason: "패키지를 적지 못했어요. 다시 해 주세요." };
     }
 
     return { ok: true, bundle: saved.bundle, version: added.version, created: added.created };
