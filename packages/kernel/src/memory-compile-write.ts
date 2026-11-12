@@ -57,12 +57,33 @@ type Drafted =
     | { readonly kind: "contested"; readonly path: string }
     | { readonly kind: "skip" };
 
+/** 사실 하나와 그 사실을 낸 날것의 번호 */
+export interface SourcedFact
+{
+    readonly fact: ExtractedFact;
+    readonly captureId: string;
+}
+
+/**
+ * 충돌을 낸 날것(2026-11-12). 모델이 돌려준 주장 글이 사실 하나와 같으면 그 사실의 날것이고, 아니면 그 파일의 주장을 낸 날것이 하나뿐일 때 그 날것이다.
+ * 둘 다 아니면 묶음의 첫 날것으로 적는다(판의 출처 `alsoCaptureIds` 에는 모두 남는다)
+ */
+const originOf = (sourced: ReadonlyArray<SourcedFact>, claim: string, claims: ReadonlyArray<string>): string =>
+{
+    const exact = sourced.find((each) => each.fact.claim === claim);
+    const behind = new Set(sourced.filter((each) => claims.includes(each.fact.claim)).map((each) => each.captureId));
+    const [only] = behind;
+
+    return exact?.captureId ?? (behind.size === 1 && only !== undefined ? only : sourced[0]?.captureId ?? "");
+};
+
 /**
  * 모은 사실을 파일마다 한 번씩 고쳐 써서 판 하나로 쓴다(2026-11-12, 실물 시험의 ⑤). 시계 한 번에 같은 자리로 간 날것들의 사실을 함께 계획하므로, 한 파일의
  * 판은 사실마다가 아니라 한 번 오른다. DM 의 MEMORY.md 는 새 파일의 줄까지 실어 마지막에 한 번 쓴다.
  */
-export const writeFacts = async (facts: ReadonlyArray<ExtractedFact>, read: ReadonlyArray<ReadPlace>, targets: ReadonlyArray<MemoryPlace>, compiler: Compiler, by: DriveCaller, captureId: string, config: KernelConfig, now: Date): Promise<CompileOutcome> =>
+export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: ReadonlyArray<ReadPlace>, targets: ReadonlyArray<MemoryPlace>, compiler: Compiler, by: DriveCaller, config: KernelConfig, now: Date): Promise<CompileOutcome> =>
 {
+    const facts = sourced.map((each) => each.fact);
     const plans = planFacts(dropDuplicateFacts(facts, new Map(read.flatMap((each) => (each.view.index === undefined ? [] : [[each.place.root, each.view.index] as const])))), targets, new Map(read.map((each) => [each.place.root, each.files])));
     const taken = new Map(read.map((each) => [each.place.root, new Set([...each.files.map((file) => file.path), ...plans.filter((plan) => plan.place.root === each.place.root).map((plan) => plan.path)])]));
     const written: Array<string> = [];
@@ -96,7 +117,7 @@ export const writeFacts = async (facts: ReadonlyArray<ExtractedFact>, read: Read
 
         if (current !== undefined && clash !== undefined && plan.path !== MEMORY_INDEX)
         {
-            const mark = await markContested(plan.place.space, plan.path, { version: current.version, claim: clash.claim, existing: clash.existing, proposal: content, captureId }, by, config, now);
+            const mark = await markContested(plan.place.space, plan.path, { version: current.version, claim: clash.claim, existing: clash.existing, proposal: content, captureId: originOf(sourced, clash.claim, plan.claims) }, by, config, now);
 
             if (mark.kind === "conflict")
             {

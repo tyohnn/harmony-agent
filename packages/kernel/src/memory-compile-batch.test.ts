@@ -93,6 +93,36 @@ describe("시계 한 번의 정리", () =>
         };
     };
 
+    it("모아 쓴 묶음에서 맞지 않는 주장을 충돌로 남기면, 그 충돌의 출처는 묶음의 첫 날것이 아니라 그 주장을 낸 날것이다", async () =>
+    {
+        await compileMemories(config, drain, NOW, 1_000);
+
+        const tag = randomUUID().slice(0, 6);
+        const path = `memory/마감-${tag}.md`;
+        const space = { kind: "team", teamId: cast.marketing } as const;
+
+        await writeDriveFile(space, { path, content: `---\nname: 마감 ${tag}\ndescription: 캠페인 마감\ntype: decision\n---\n- 마감은 목요일` }, owner, config, NOW);
+
+        const calm = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `마감 회의는 오전이에요 ${tag}`);
+        const clash = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `마감이 금요일로 바뀌었어요 ${tag}`);
+        const file = `${cast.marketingRoot}/마감-${tag}.md`;
+        const compiler = byText(
+            [
+                { when: `마감 회의는 오전이에요 ${tag}`, facts: [{ place: cast.marketingRoot, claim: "마감 회의는 오전에 연다", type: "decision", file }] },
+                { when: `마감이 금요일로 바뀌었어요 ${tag}`, facts: [{ place: cast.marketingRoot, claim: "마감은 금요일", type: "decision", file }] },
+            ],
+            (input) => ({ content: `${input.current ?? ""}\n- 마감은 금요일`, contested: [{ claim: "마감은 금요일", existing: "마감은 목요일" }] }),
+        );
+
+        expect(await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000)).toBe(2);
+        expect(calm.id).not.toBe(clash.id);
+
+        const contest = (await readDriveFile(space, path, owner, config))?.meta?.contested?.[0];
+
+        expect(compiler.rewrites).toHaveLength(1);
+        expect(contest).toMatchObject({ claim: "마감은 금요일", captureId: clash.id });
+    });
+
     it("시계 한 번에 같은 자리로 간 날것들의 사실은 파일마다 한 번 고쳐 써서 판 하나로 쓰고, 그 판의 출처에 날것을 모두 적는다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);

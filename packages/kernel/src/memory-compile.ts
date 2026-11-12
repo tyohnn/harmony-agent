@@ -113,7 +113,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
     const by = compilerOf(capture);
     const read = await readPlaces(prepared.targets, by, config);
 
-    return writeFacts(await extractFacts(prepared, read, compiler), read, prepared.targets, compiler, by, capture.id, config, now);
+    return writeFacts((await extractFacts(prepared, read, compiler)).map((fact) => ({ fact, captureId: capture.id })), read, prepared.targets, compiler, by, config, now);
 };
 
 /**
@@ -215,7 +215,7 @@ export const compileMemories = async (config: KernelConfig, compiler: Compiler, 
 
         const failure = lead === undefined
             ? undefined
-            : await writeFacts(extracted.flatMap((each) => each.facts), read, first.targets, compiler, compilerOf(lead, also.map((capture) => capture.id)), lead.id, config, now).then(() => undefined, (error: unknown) => ({ error }));
+            : await writeFacts(extracted.flatMap((each) => each.facts.map((fact) => ({ fact, captureId: each.prepared.capture.id }))), read, first.targets, compiler, compilerOf(lead, also.map((capture) => capture.id)), config, now).then(() => undefined, (error: unknown) => ({ error }));
 
         for (const each of extracted)
         {
