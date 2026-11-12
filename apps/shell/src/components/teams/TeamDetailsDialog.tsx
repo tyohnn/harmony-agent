@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { Hash, Layers, Lock } from "@os-playground/ui/icons";
 
+import { templateFromTeamAction } from "@/app/(app)/_lib/templateActions";
 import { MembersTab } from "@/app/(app)/teams/_components/MembersTab";
 import { OpenFromTemplateDialog } from "@/app/(app)/teams/_components/OpenFromTemplateDialog";
 import { ChannelTogglePanel } from "@/components/apps/ChannelTogglePanel";
@@ -19,7 +20,7 @@ import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
 import type { TeamDetail } from "@/lib/teamsApi";
-import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
+import { teamTemplateOf, type TeamTemplateView } from "@/lib/templatesApi";
 
 /**
  * 팀 정보 창. Slack 의 채널 정보 창처럼 팀 채널 머리의 이름(⌄)을 누르면 열린다. 옛 팀 설정 화면을 이 창으로 옮겼다.
@@ -47,13 +48,11 @@ function Row({ label, children }: { readonly label: string; readonly children: R
     );
 }
 
-export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "info", onChanged, onOpenProject }: {
+export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "info", onOpenProject }: {
     readonly detail: TeamDetail;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly initialTab?: TeamDetailsTab;
-    /** 팀원이 바뀌었다. 부르는 쪽이 팀을 다시 읽는다 */
-    readonly onChanged: () => void;
     /** 「프로젝트 만들기」. 부르는 쪽이 그 창을 연다 */
     readonly onOpenProject: () => void;
 })
@@ -63,7 +62,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
     const [tab, setTab] = useState<TeamDetailsTab>(initialTab);
     const [link, setLink] = useState<TeamTemplateView | undefined>(undefined);
     const [fromTemplate, setFromTemplate] = useState(false);
-    const [exporting, setExporting] = useState(false);
+    const [exporting, startExporting] = useTransition();
     const [failed, setFailed] = useState(false);
 
     useEffect(() =>
@@ -89,11 +88,11 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
 
     const exportTeam = (): void =>
     {
-        setExporting(true);
-        setFailed(false);
-        void templateFromTeam(id).then((sent) =>
+        startExporting(async () =>
         {
-            setExporting(false);
+            setFailed(false);
+
+            const sent = await templateFromTeamAction(id);
 
             if (sent.ok)
             {
@@ -167,7 +166,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                                 </dl>
                             </div>
                         </TabsContent>
-                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} onChanged={onChanged} /></TabsContent>
+                        <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} /></TabsContent>
                         <TabsContent value="settings" className="min-h-0 overflow-y-auto">
                             <div className="flex flex-col gap-6 pb-2">
                                 <div className="flex flex-col gap-2">

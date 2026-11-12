@@ -3,10 +3,12 @@
 import { Option, Schema } from "effect";
 import { refresh } from "next/cache";
 
+import type { Actor } from "@os-playground/agents";
 import type { TurnOptions } from "@os-playground/session";
 
 import { POST as joinPost } from "@/app/api/channels/[kind]/[id]/join/route";
 import { DELETE as planDelete, PATCH as planPatch, POST as planPost } from "@/app/api/channels/[kind]/[id]/plan/route";
+import { PUT as purposePut } from "@/app/api/channels/[kind]/[id]/purpose/route";
 import { POST as channelPost } from "@/app/api/channels/[kind]/[id]/route";
 import { PATCH as projectPatch } from "@/app/api/projects/[id]/route";
 import { POST as membersPost } from "@/app/api/teams/[id]/members/route";
@@ -15,6 +17,7 @@ import { POST as replyPost } from "@/app/api/threads/[id]/messages/route";
 import { ChannelPlan, Completed, Posted, Replied, Standing, type ChannelKind, type PlanItem } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
+import { ChannelPurpose } from "@/lib/teamsApi";
 
 import { readRoute } from "./route";
 
@@ -72,10 +75,10 @@ export async function joinChannelAction(kind: ChannelKind, id: string): Promise<
     return channel === undefined ? MISSING : done(await readRoute(Standing, joinPost, paths.channelJoinApi(channel, id), { method: "POST", params: { kind: channel, id }, body: {} }));
 }
 
-/** 채널에 없는 에이전트를 팀원으로 더한다(입력칸의 「…에 추가할까요?」) */
-export async function addTeamAgentAction(teamId: string, instanceId: string): Promise<Sent<unknown>>
+/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(배포)와 팀 정보 창의 「팀원 추가」(나 · 배포)가 부른다 */
+export async function addTeamMemberAction(teamId: string, member: Actor): Promise<Sent<unknown>>
 {
-    return done(await readRoute(Ok, membersPost, paths.teamMembersApi(teamId), { method: "POST", params: { id: teamId }, body: { member: { type: "instance", instanceId } } }));
+    return done(await readRoute(Ok, membersPost, paths.teamMembersApi(teamId), { method: "POST", params: { id: teamId }, body: { member } }));
 }
 
 /** 프로젝트를 고정하거나 푼다(머리의 ☆) */
@@ -106,4 +109,16 @@ export async function removePlanItemAction(kind: ChannelKind, id: string, itemId
     const channel = kindOf(kind);
 
     return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planDelete, paths.channelPlanApi(channel, id), { method: "DELETE", params: { kind: channel, id }, body: { id: itemId } }));
+}
+
+/**
+ * 채널의 목적을 저장한다. 그 채널의 구성원(과 조직의 소유자)만 고치고, 200자를 넘으면 400 이다. 답은 저장한 뒤의 목적이다.
+ *
+ * ⚠ 목적 칸이 답으로 제 상태를 맞추므로 다시 그리지 않는다(채널 본문은 목적을 싣지 않는다).
+ */
+export async function saveChannelPurposeAction(kind: ChannelKind, id: string, purpose: string): Promise<Sent<ChannelPurpose>>
+{
+    const channel = kindOf(kind);
+
+    return channel === undefined ? MISSING : readRoute(ChannelPurpose, purposePut, paths.channelPurposeApi(channel, id), { method: "PUT", params: { kind: channel, id }, body: { purpose } });
 }

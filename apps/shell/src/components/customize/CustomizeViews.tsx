@@ -18,6 +18,7 @@ import { SkillSortMenu } from "@/app/(app)/skills/_components/SkillSortMenu";
 import { SkillsScreen } from "@/app/(app)/skills/_components/SkillsScreen";
 import { TemplatesList } from "@/app/(app)/teams/templates/_components/TemplatesList";
 import { paths } from "@/lib/paths";
+import type { TemplateRow } from "@/lib/templatesApi";
 
 import { CustomizeBar } from "./CustomizeFrame";
 import { ExploreAddMenu } from "./ExploreAddMenu";
@@ -42,7 +43,8 @@ export function ConnectorsView({ searchParams }: { readonly searchParams: Search
     );
 }
 
-export function TemplatesView({ searchParams }: { readonly searchParams: Search })
+/** `templates` 는 서버가 읽은 목록이다(「내 항목」일 때만 읽는다). 읽지 못했으면 `undefined` 다 */
+export function TemplatesView({ searchParams, templates }: { readonly searchParams: Search; readonly templates?: ReadonlyArray<TemplateRow> | undefined })
 {
     const params = viewParamsOf(use(searchParams));
 
@@ -50,7 +52,7 @@ export function TemplatesView({ searchParams }: { readonly searchParams: Search 
         <>
             <CustomizeBar><ViewSwitch inBar params={params} label="템플릿" storeLabel="탐색"><ExploreAddMenu params={params} what="템플릿" /></ViewSwitch></CustomizeBar>
             {params.view === "mine"
-                ? <TemplatesList query={params.query} />
+                ? <TemplatesList templates={templates} query={params.query} />
                 : <EmptyState media={<Layers className="size-6" aria-hidden />} title="게시된 템플릿이 아직 없어요" description="팀 설정에서 만든 템플릿은 내 항목에서 볼 수 있어요." />}
         </>
     );

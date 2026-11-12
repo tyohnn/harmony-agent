@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,9 +10,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground
 import { Input } from "@os-playground/ui/components/input";
 import { Users } from "@os-playground/ui/icons";
 
+import { joinChannelAction } from "@/app/(app)/_lib/channelActions";
 import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { joinChannel } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import { listTeams, teamDetail, type TeamRow } from "@/lib/teamsApi";
 
@@ -52,6 +52,7 @@ function Body({ onOpenChange, onCreate }: { readonly onOpenChange: (open: boolea
     const [entries, setEntries] = useState<ReadonlyArray<Entry> | undefined | null>(null);
     const [query, setQuery] = useState("");
     const [error, setError] = useState<string | null>(null);
+    const [, startJoin] = useTransition();
 
     useEffect(() =>
     {
@@ -60,9 +61,12 @@ function Body({ onOpenChange, onCreate }: { readonly onOpenChange: (open: boolea
 
     const join = (team: TeamRow): void =>
     {
-        setError(null);
-        void joinChannel("team", team.id).then((sent) =>
+        startJoin(async () =>
         {
+            setError(null);
+
+            const sent = await joinChannelAction("team", team.id);
+
             if (!sent.ok)
             {
                 setError(sent.error);

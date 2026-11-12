@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import type { Actor } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
@@ -11,8 +11,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Account, Bot, Plus, UserPlus } from "@os-playground/ui/icons";
 
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
+import { addTeamMemberAction } from "@/app/(app)/_lib/channelActions";
+import { removeTeamMemberAction, setTeamLeadAction } from "@/app/(app)/_lib/teamActions";
 import type { Sent } from "@/lib/request";
-import { actorKey, addMember, removeMember, setLead, type TeamDetail } from "@/lib/teamsApi";
+import { actorKey, type TeamDetail } from "@/lib/teamsApi";
 import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { ErrorText } from "@/components/screen/ErrorText";
 
@@ -28,11 +30,12 @@ type Member = TeamDetail["members"][number];
 
 const actorOfMember = (member: Member): Actor => (member.type === "user" ? { type: "user", userId: member.userId } : { type: "instance", instanceId: member.instanceId });
 
-export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail; readonly onChanged: () => void })
+export function MembersTab({ detail }: { readonly detail: TeamDetail })
 {
     const [deploying, setDeploying] = useState(false);
     const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice>>([]);
     const [error, setError] = useState<string | null>(null);
+    const [, startChange] = useTransition();
 
     useEffect(() =>
     {
@@ -43,13 +46,16 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
     const me: Actor = { type: "user", userId: detail.me.userId };
     const joined = new Set(detail.members.map((member) => actorKey(actorOfMember(member))));
     const free = deployments.filter((deployment) => !joined.has(actorKey({ type: "instance", instanceId: deployment.id })));
-    const run = (action: Promise<Sent<unknown>>): void =>
+    /** 바꾸고 나면 액션이 서버에서 팀을 다시 그린다. 실패의 까닭만 여기서 적는다 */
+    const run = (action: () => Promise<Sent<unknown>>): void =>
     {
-        setError(null);
-        void action.then((sent) =>
+        startChange(async () =>
         {
+            setError(null);
+
+            const sent = await action();
+
             setError(sent.ok ? null : sent.error);
-            onChanged();
         });
     };
 
@@ -62,14 +68,14 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                     : (
                         <DropdownMenuGroup>
                             <DropdownMenuLabel>사람</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => run(addMember(teamId, me))}>나</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => run(() => addTeamMemberAction(teamId, me))}>나</DropdownMenuItem>
                         </DropdownMenuGroup>
                     )}
                 {joined.has(actorKey(me)) ? null : <DropdownMenuSeparator />}
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>배포된 에이전트</DropdownMenuLabel>
                     {free.map((deployment) => (
-                        <DropdownMenuItem key={deployment.id} onClick={() => run(addMember(teamId, { type: "instance", instanceId: deployment.id }))}>
+                        <DropdownMenuItem key={deployment.id} onClick={() => run(() => addTeamMemberAction(teamId, { type: "instance", instanceId: deployment.id }))}>
                             <span className="truncate">{deployment.name}</span>
                             <span className="ml-auto truncate text-muted-foreground">{deployment.agentName}</span>
                         </DropdownMenuItem>
@@ -97,7 +103,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                 onOpenChange={setDeploying}
                 title="새 에이전트 배포하기"
                 submitLabel="배포하고 팀에 추가하기"
-                onDeployed={(deployment) => run(addMember(teamId, { type: "instance", instanceId: deployment.id }))}
+                onDeployed={(deployment) => run(() => addTeamMemberAction(teamId, { type: "instance", instanceId: deployment.id }))}
             />
             {detail.members.length === 0
                 ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀 코디네이터로 정해 보세요." />
@@ -116,11 +122,11 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                                         {lead ? <Badge>팀 코디네이터</Badge> : null}
                                         <div className="ml-auto flex gap-1">
                                             {member.type === "instance" && !detail.team.everyone
-                                                ? <Button variant="ghost" size="sm" onClick={() => run(setLead(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 빼기" : "팀 코디네이터로 정하기"}</Button>
+                                                ? <Button variant="ghost" size="sm" onClick={() => run(() => setTeamLeadAction(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 빼기" : "팀 코디네이터로 정하기"}</Button>
                                                 : null}
                                             {!member.removable
                                                 ? null
-                                                : <Button variant="ghost" size="sm" onClick={() => run(removeMember(teamId, actorOfMember(member)))}>팀에서 빼기</Button>}
+                                                : <Button variant="ghost" size="sm" onClick={() => run(() => removeTeamMemberAction(teamId, actorOfMember(member)))}>팀에서 빼기</Button>}
                                         </div>
                                     </Card>
                                 </li>

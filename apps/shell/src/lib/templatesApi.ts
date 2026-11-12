@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import { Template, type TemplateDiff, type TemplateIssue } from "@os-playground/agents";
 
 import { paths } from "./paths";
-import { json, read, send, type Sent } from "./request";
+import { read } from "./request";
 import { isIssueKind } from "./templates";
 
 /**
@@ -90,7 +90,9 @@ export const InjectContext = Schema.Struct({
 
 export type InjectContext = typeof InjectContext.Type;
 
-const Injected = Schema.Struct({ teamId: Schema.String, introduced: Schema.Number, missingApps: Schema.Array(MissingApp), unknownPlaceholders: Schema.Array(Placeholder) });
+export const Injected = Schema.Struct({ teamId: Schema.String, introduced: Schema.Number, missingApps: Schema.Array(MissingApp), unknownPlaceholders: Schema.Array(Placeholder) });
+
+export type Injected = typeof Injected.Type;
 
 export const TeamTemplateView = Schema.NullOr(Schema.Struct({
     source: Schema.Struct({ templateId: Schema.String, version: Schema.Number, local: Schema.Boolean, name: Schema.optionalKey(Schema.String) }),
@@ -109,52 +111,38 @@ export type Checked<A> = { readonly ok: true; readonly value: A } | { readonly o
 const asIssues = (rows: ReadonlyArray<{ readonly kind: string; readonly at: string }>): ReadonlyArray<TemplateIssue> =>
     rows.flatMap((row): ReadonlyArray<TemplateIssue> => (isIssueKind(row.kind) ? [{ kind: row.kind, at: row.at }] : []));
 
-/** 창구를 부르고, 422 면 고칠 곳을 함께 읽는다 */
-const checked = async <A, I>(schema: Schema.Codec<A, I>, url: string, init: RequestInit): Promise<Checked<A>> =>
+/**
+ * 창구의 답(상태 · 몸)을 고칠 곳이 함께 올 수 있는 갈래로 읽는다. 422 의 몸에 `issues` 가 실렸으면 알려진 종류만 고칠 곳으로 받고,
+ * 그 밖의 실패는 창구가 적은 까닭(없으면 기본 글)을 싣는다. Server Action(`(app)/_lib/templateActions.ts`)이 쓴다.
+ *
+ * ⚠ 409(그사이 바뀜)는 까닭의 글과 상태 번호를 그대로 싣는다. 화면이 상태 번호로 갈래를 고른다.
+ */
+export const checkedOf = <A, I>(schema: Schema.Codec<A, I>, status: number, body: unknown): Checked<A> =>
 {
-    try
+    if (status >= 200 && status < 300)
     {
-        const response = await fetch(url, init);
-        const body: unknown = await response.json().catch(() => null);
+        const decoded = Schema.decodeUnknownOption(schema)(body);
 
-        if (response.ok)
-        {
-            const decoded = Schema.decodeUnknownOption(schema)(body);
-
-            return Option.isSome(decoded) ? { ok: true, value: decoded.value } : { ok: false, status: response.status, error: "답을 읽지 못했어요. 다시 해 주세요.", issues: [] };
-        }
-
-        const reason = Schema.decodeUnknownOption(Issues)(body);
-        const message = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(body);
-
-        return {
-            ok: false,
-            status: response.status,
-            error: Option.isSome(reason) ? reason.value.error : Option.isSome(message) ? message.value.error : "다시 해 주세요.",
-            issues: Option.isSome(reason) ? asIssues(reason.value.issues) : [],
-        };
+        return Option.isSome(decoded) ? { ok: true, value: decoded.value } : { ok: false, status, error: "답을 읽지 못했어요. 다시 해 주세요.", issues: [] };
     }
-    catch
-    {
-        return { ok: false, status: 0, error: "연결이 끊겼어요. 잠시 뒤 다시 해 주세요.", issues: [] };
-    }
+
+    const reason = Schema.decodeUnknownOption(Issues)(body);
+    const message = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(body);
+
+    return {
+        ok: false,
+        status,
+        error: Option.isSome(reason) ? reason.value.error : Option.isSome(message) ? message.value.error : "다시 해 주세요.",
+        issues: Option.isSome(reason) ? asIssues(reason.value.issues) : [],
+    };
 };
 
-export const listTemplates = (): Promise<ReadonlyArray<TemplateRow> | undefined> => read(Schema.Array(TemplateRow), paths.templatesApi());
+/* 템플릿의 처음 읽기는 서버가(`teams/templates/_lib/loadTemplates.ts`), 저장 · 복제 · 계획 · 넣기 · 팀으로 만들기는 Server Action 이 한다
+   (`(app)/_lib/templateActions.ts`, 2026-11-12) */
 
-export const templateDetail = (id: string): Promise<Sent<TemplateDetail>> => send(TemplateDetail, paths.templateApi(id));
+export const Saved = Schema.Struct({ id: Schema.String, version: Schema.Number });
 
-const Saved = Schema.Struct({ id: Schema.String, version: Schema.Number });
-
-/** 팀을 뽑아 버전 1 로 저장한다 */
-export const templateFromTeam = (teamId: string): Promise<Checked<{ readonly id: string; readonly version: number }>> => checked(Saved, paths.templatesApi(), json("POST", { teamId }));
-
-/** 내용을 그대로 새 템플릿으로 저장한다(복제) */
-export const copyTemplate = (content: Template): Promise<Checked<{ readonly id: string; readonly version: number }>> => checked(Saved, paths.templatesApi(), json("POST", { content }));
-
-/** 새 판으로 저장한다. 기준 판이 지금과 다르면 409 다 */
-export const saveTemplate = (id: string, content: Template, version: number): Promise<Checked<{ readonly id: string; readonly version: number }>> =>
-    checked(Saved, paths.templateApi(id), json("PATCH", { content, version }));
+export type SavedTemplate = typeof Saved.Type;
 
 export const templateDiff = async (id: string, from: number, to: number): Promise<TemplateDiff | undefined> => read(Diff, paths.templateDiffApi(id, from, to));
 
@@ -167,13 +155,4 @@ export interface InjectDraft
     readonly approvers: Readonly<Record<string, string>>;
 }
 
-export const injectContext = (id: string): Promise<InjectContext | undefined> => read(InjectContext, paths.templateInjectApi(id));
-
-export const planInjection = (id: string, draft: InjectDraft): Promise<Checked<PlanView>> => checked(PlanView, paths.templatePlanApi(id), json("POST", draft));
-
-export const inject = (id: string, draft: InjectDraft): Promise<Checked<typeof Injected.Type>> => checked(Injected, paths.templateInjectApi(id), json("POST", draft));
-
 export const teamTemplateOf = (teamId: string): Promise<TeamTemplateView | undefined> => read(TeamTemplateView, paths.teamTemplateApi(teamId));
-
-export const openFromTemplate = (teamId: string, name: string): Promise<Sent<{ readonly id: string }>> =>
-    send(Schema.Struct({ id: Schema.String }), paths.teamTemplateProjectsApi(teamId), json("POST", { name }));

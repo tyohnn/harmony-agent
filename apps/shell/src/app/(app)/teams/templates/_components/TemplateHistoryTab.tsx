@@ -47,10 +47,6 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
 
     useEffect(() =>
     {
-    }, []);
-
-    useEffect(() =>
-    {
         let current = true;
 
         setDiff(null);

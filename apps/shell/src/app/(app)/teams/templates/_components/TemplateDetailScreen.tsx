@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -12,11 +12,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { Download, Layers, MoreHorizontal } from "@os-playground/ui/icons";
 
+import { copyTemplateAction, saveTemplateAction } from "@/app/(app)/_lib/templateActions";
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
 import { paths } from "@/lib/paths";
 import { cleanTemplate, issueView, templateLabel, type TemplateTab } from "@/lib/templates";
-import { copyTemplate, saveTemplate, templateDetail, type TemplateDetail } from "@/lib/templatesApi";
+import type { Sent } from "@/lib/request";
+import type { TemplateDetail } from "@/lib/templatesApi";
 import { PendingSection } from "@/components/screen/Pending";
 import { useNowOnce } from "@/lib/useNow";
 
@@ -94,50 +96,42 @@ export function TemplateDetailPending()
     );
 }
 
-export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id: string }> })
+/** 서버가 읽은 템플릿(`teams/templates/_lib/loadTemplates.ts`)을 그린다. 없어졌거나 읽지 못했으면 그 얼굴이 선다 */
+export function TemplateDetailScreen({ detail }: { readonly detail: Sent<TemplateDetail> })
 {
-    const { id } = use(params);
+    if (!detail.ok)
+    {
+        return detail.status === 404
+            ? <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />
+            : <EmptyState className="h-full" title="템플릿을 읽지 못했어요" description={detail.error} action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
+    }
+
+    return <TemplateEditor key={detail.value.template.id} detail={detail.value} />;
+}
+
+/**
+ * ⚠ 서버가 다시 그려 새 판이 오면(`record.version` · `updatedAt` 이 바뀌면) 초안과 보던 판을 새 판으로 맞춘다. 저장 · 그사이 다른 곳의 고침(409)이 모두 이 길이다.
+ *    같은 판이 다시 오는 것(다른 화면의 신호로 다시 그림)은 쓰던 초안을 건드리지 않는다.
+ */
+function TemplateEditor({ detail }: { readonly detail: TemplateDetail })
+{
+    const id = detail.template.id;
     const router = useRouter();
-    const [detail, setDetail] = useState<TemplateDetail | undefined | null>(null);
-    const [draft, setDraft] = useState<Template | null>(null);
-    const [version, setVersion] = useState(0);
+    const [draft, setDraft] = useState<Template>(detail.template.content);
+    const [version, setVersion] = useState(detail.template.version);
+    const [seen, setSeen] = useState(`${detail.template.version}:${detail.template.updatedAt}`);
     const [view, setView] = useState<ConfigView>("rendered");
     const [tab, setTab] = useState<Tab>("config");
     const [notice, setNotice] = useState<string | null>(null);
     const [issues, setIssues] = useState<ReadonlyArray<TemplateIssue>>([]);
-    const [saving, setSaving] = useState(false);
+    const [saving, startSaving] = useTransition();
     const now = useNowOnce();
 
-    const load = useCallback((): void =>
+    if (seen !== `${detail.template.version}:${detail.template.updatedAt}`)
     {
-        void templateDetail(id).then((sent) =>
-        {
-            if (!sent.ok)
-            {
-                setDetail(sent.status === 404 ? undefined : null);
-
-                return;
-            }
-
-            setDetail(sent.value);
-            setDraft(sent.value.template.content);
-            setVersion(sent.value.template.version);
-        });
-    }, [id]);
-
-    useEffect(() =>
-    {
-        load();
-    }, [load]);
-
-    if (detail === undefined)
-    {
-        return <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
-    }
-
-    if (detail === null || draft === null)
-    {
-        return <TemplateDetailPending />;
+        setSeen(`${detail.template.version}:${detail.template.updatedAt}`);
+        setDraft(detail.template.content);
+        setVersion(detail.template.version);
     }
 
     const record = detail.template;
@@ -148,33 +142,47 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
 
     const save = (content: Template): void =>
     {
-        setSaving(true);
-        setIssues([]);
-        void saveTemplate(id, cleanTemplate(content), latest).then((sent) =>
+        startSaving(async () =>
         {
-            setSaving(false);
+            setIssues([]);
+
+            const sent = await saveTemplateAction(id, cleanTemplate(content), latest);
 
             if (sent.ok)
             {
-                setNotice(sent.value.version === latest ? "바뀐 것이 없어 버전을 그대로 뒀어요." : `새 버전으로 저장했어요 · v${sent.value.version}`);
-                load();
+                const unchanged = sent.value.version === latest;
+
+                setNotice(unchanged ? "바뀐 것이 없어 버전을 그대로 뒀어요." : `새 버전으로 저장했어요 · v${sent.value.version}`);
+
+                if (unchanged)
+                {
+                    setDraft(record.content);
+                    setVersion(latest);
+                }
 
                 return;
             }
 
             setNotice(sent.status === 409 ? "그사이 다른 곳에서 고쳤어요. 새로 읽었으니 다시 고쳐 주세요." : sent.error);
             setIssues(sent.issues);
-
-            if (sent.status === 409)
-            {
-                load();
-            }
         });
     };
 
     const duplicate = (): void =>
     {
-        void copyTemplate(cleanTemplate({ ...shown, name: `${shown.name} 사본` })).then((sent) => (sent.ok ? router.push(paths.template(sent.value.id)) : setNotice(sent.error)));
+        startSaving(async () =>
+        {
+            const sent = await copyTemplateAction(cleanTemplate({ ...shown, name: `${shown.name} 사본` }));
+
+            if (sent.ok)
+            {
+                router.push(paths.template(sent.value.id));
+
+                return;
+            }
+
+            setNotice(sent.error);
+        });
     };
 
     const editor = (body: ReactNode): ReactNode => (

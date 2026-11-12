@@ -155,6 +155,3 @@ export const unshareFile = async (space: SpaceScope, path: string, share: string
     return sent.ok ? null : sent.error;
 };
 
-/** 메모리 파일의 충돌 하나를 고른다. `manual` 이면 `text` 가 새 판의 글이다 */
-export const resolveContest = async (space: SpaceScope, change: { readonly path: string; readonly contest: string; readonly choice: ContestChoice; readonly text?: string }): Promise<Sent<unknown>> =>
-    send(Schema.Unknown, paths.driveContestApi(space), json("POST", change));

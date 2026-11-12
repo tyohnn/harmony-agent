@@ -3,8 +3,9 @@
 import { Option, Schema } from "effect";
 import { refresh } from "next/cache";
 
-import { SpaceScope } from "@os-playground/agents";
+import { SpaceScope, type ContestChoice } from "@os-playground/agents";
 
+import { POST as contestPost } from "@/app/api/drive/contest/route";
 import { PUT as filePut } from "@/app/api/drive/file/route";
 import { Written } from "@/lib/driveApi";
 import { paths } from "@/lib/paths";
@@ -32,6 +33,27 @@ export async function writeDriveFileAction(space: SpaceScope, change: { readonly
     }
 
     const sent = await readRoute(Written, filePut, paths.driveFileApi(scope), { method: "PUT", params: {}, body: change });
+
+    refresh();
+
+    return sent;
+}
+
+/**
+ * 메모리 파일의 충돌 하나를 고른다. `manual` 이면 `text` 가 새 판의 글이다. 읽기만 하는 사람이 고르면 403, 이미 고른 충돌이면 404 다.
+ *
+ * ⚠ 파일의 글이 바뀌므로 끝나면(실패해도) 서버가 메모리 목록과 열린 파일을 다시 그린다.
+ */
+export async function resolveContestAction(space: SpaceScope, change: { readonly path: string; readonly contest: string; readonly choice: ContestChoice; readonly text?: string }): Promise<Sent<unknown>>
+{
+    const scope = Option.getOrUndefined(Schema.decodeUnknownOption(SpaceScope)(space));
+
+    if (scope === undefined)
+    {
+        return MISSING;
+    }
+
+    const sent = await readRoute(Schema.Unknown, contestPost, paths.driveContestApi(scope), { method: "POST", params: {}, body: change });
 
     refresh();
 

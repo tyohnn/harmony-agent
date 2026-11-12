@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@os-playground/ui/components/badge";
@@ -9,8 +9,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldLabel } from "@os-playground/ui/components/field";
 import { Input } from "@os-playground/ui/components/input";
 
+import { openFromTemplateAction } from "@/app/(app)/_lib/templateActions";
 import { paths } from "@/lib/paths";
-import { openFromTemplate, type TeamTemplateView } from "@/lib/templatesApi";
+import type { TeamTemplateView } from "@/lib/templatesApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -29,7 +30,7 @@ export function OpenFromTemplateDialog({ teamId, template, open, onOpenChange }:
     const router = useRouter();
     const [name, setName] = useState("");
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startSaving] = useTransition();
     const { project } = template;
 
     return (
@@ -41,11 +42,11 @@ export function OpenFromTemplateDialog({ teamId, template, open, onOpenChange }:
                     onSubmit={(event) =>
                     {
                         event.preventDefault();
-                        setSaving(true);
-                        setError(null);
-                        void openFromTemplate(teamId, name).then((sent) =>
+                        startSaving(async () =>
                         {
-                            setSaving(false);
+                            setError(null);
+
+                            const sent = await openFromTemplateAction(teamId, name);
 
                             return sent.ok ? router.push(paths.project(sent.value.id)) : setError(sent.error);
                         });
