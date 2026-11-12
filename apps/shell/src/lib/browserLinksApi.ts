@@ -2,11 +2,9 @@ import { Schema } from "effect";
 
 import { LINK_FRESH_MS } from "@os-playground/agents";
 
-import { paths } from "./paths";
-import { json, send, type Sent } from "./request";
-
 /**
- * 「브라우저 연결」 화면이 부르는 창구와 화면에 서는 상태(2026-11-09). 열쇠의 원문은 만든 답에만 온다.
+ * 「브라우저 연결」 화면이 읽는 창구의 답과 화면에 서는 상태(2026-11-09). 열쇠의 원문은 만든 답에만 온다.
+ * 읽기는 서버가(`browser-link/_lib/loadBrowserLinks.ts`), 만들기와 끊기는 Server Action 이(`(app)/_lib/browserLinkActions.ts`) 한다.
  */
 export const BrowserLinkSummary = Schema.Struct({
     id: Schema.String,
@@ -18,15 +16,9 @@ export const BrowserLinkSummary = Schema.Struct({
 
 export type BrowserLinkSummary = typeof BrowserLinkSummary.Type;
 
-const Links = Schema.Struct({ links: Schema.Array(BrowserLinkSummary) });
+export const BrowserLinks = Schema.Struct({ links: Schema.Array(BrowserLinkSummary) });
 
-const Created = Schema.Struct({ link: BrowserLinkSummary, token: Schema.String });
-
-export const fetchBrowserLinks = async (): Promise<Sent<typeof Links.Type>> => send(Links, paths.browserLinksApi());
-
-export const createLink = async (label: string): Promise<Sent<typeof Created.Type>> => send(Created, paths.browserLinksApi(), json("POST", { label }));
-
-export const revokeLink = async (id: string): Promise<Sent<unknown>> => send(Schema.Unknown, paths.browserLinkApi(id), { method: "DELETE" });
+export const BrowserLinkCreated = Schema.Struct({ link: BrowserLinkSummary, token: Schema.String });
 
 export type LinkState = "live" | "idle" | "never" | "revoked";
 

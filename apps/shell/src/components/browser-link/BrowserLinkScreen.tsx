@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import { PendingText } from "@os-playground/blocks/pending";
 import {
@@ -19,9 +19,10 @@ import { Card } from "@os-playground/ui/components/card";
 import { Input } from "@os-playground/ui/components/input";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { createLink, fetchBrowserLinks, LINK_STATE_LABEL, linkState, revokeLink, type BrowserLinkSummary } from "@/lib/browserLinksApi";
+import { createLinkAction, revokeLinkAction } from "@/app/(app)/_lib/browserLinkActions";
+import { BrowserLinks, LINK_STATE_LABEL, linkState, type BrowserLinkSummary } from "@/lib/browserLinksApi";
 import { monthDay } from "@/lib/format";
+import type { Sent } from "@/lib/request";
 import { useNow } from "@/lib/useNow";
 
 /**
@@ -31,6 +32,8 @@ import { useNow } from "@/lib/useNow";
  * ⚠ 열쇠는 만든 직후 한 번만 보인다. 장부에는 해시만 남아 다시 보여 줄 수 없다.
  * ⚠ 열쇠는 사람의 것이라 조직을 바꿔도 같은 목록이다.
  * ⚠ 상태(이어짐 · 꺼짐)는 확장이 마지막으로 물은 때로 정한다(`linkState`). 30초마다 다시 셈한다.
+ * ⚠ **목록은 서버가 읽어 넘긴다**(`loadBrowserLinks`). 만들기 · 끊기는 Server Action 이고 끝나면 서버가 다시 그린다. 연결 코드는 액션의 답으로 받아
+ *    이 화면의 상태에만 두므로 서버가 다시 그려도 사라지지 않는다. 끊기는 먼저 「연결 끊김」으로 그린다(`useOptimistic`). 머리(`ScreenFrame`)는 페이지가 세운다.
  */
 function CopyRow({ label, value }: { readonly label: string; readonly value: string })
 {
@@ -47,12 +50,12 @@ function CopyRow({ label, value }: { readonly label: string; readonly value: str
     );
 }
 
-function CreateForm({ onCreated }: { readonly onCreated: () => void })
+function CreateForm()
 {
     const [label, setLabel] = useState("");
     const [token, setToken] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
 
     return (
         <Card className="flex flex-col gap-3 p-4">
@@ -66,11 +69,10 @@ function CreateForm({ onCreated }: { readonly onCreated: () => void })
                 onSubmit={(event) =>
                 {
                     event.preventDefault();
-                    setSaving(true);
                     setError(null);
-                    void createLink(label).then((sent) =>
+                    startTransition(async () =>
                     {
-                        setSaving(false);
+                        const sent = await createLinkAction(label);
 
                         if (!sent.ok)
                         {
@@ -81,7 +83,6 @@ function CreateForm({ onCreated }: { readonly onCreated: () => void })
 
                         setLabel("");
                         setToken(sent.value.token);
-                        onCreated();
                     });
                 }}
             >
@@ -144,56 +145,51 @@ function LinkRow({ link, now, onRevoked }: { readonly link: BrowserLinkSummary; 
     );
 }
 
-export function BrowserLinkScreen()
+export function BrowserLinkScreen({ view }: { readonly view: Sent<typeof BrowserLinks.Type> | null })
 {
-    const [links, setLinks] = useState<ReadonlyArray<BrowserLinkSummary> | undefined>(undefined);
+    const [, startTransition] = useTransition();
+    const [links, markRevoked] = useOptimistic(
+        view?.ok === true ? view.value.links : undefined,
+        (current: ReadonlyArray<BrowserLinkSummary> | undefined, revoked: { readonly id: string; readonly at: string }) =>
+            current?.map((link) => (link.id === revoked.id ? { ...link, revokedAt: revoked.at } : link)),
+    );
     const [error, setError] = useState<string | null>(null);
     const now = useNow(30_000, true);
-
-    const load = (): void =>
-    {
-        void fetchBrowserLinks().then((sent) =>
-        {
-            if (sent.ok)
-            {
-                setLinks(sent.value.links);
-            }
-            else
-            {
-                setError(sent.error);
-            }
-        });
-    };
-
-    useEffect(load, []);
 
     const revoke = (id: string): void =>
     {
         setError(null);
-        void revokeLink(id).then((sent) =>
+        startTransition(async () =>
         {
+            markRevoked({ id, at: new Date().toISOString() });
+
+            const sent = await revokeLinkAction(id);
+
             setError(sent.ok ? null : sent.error);
-            load();
         });
     };
 
     return (
-        <ScreenFrame title="브라우저 연결">
-            <CreateForm onCreated={load} />
+        <>
+            <CreateForm />
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-            <Card className="p-0">
-                <ul aria-label="연결한 브라우저" aria-busy={links === undefined || undefined} className="divide-y">
-                    {links === undefined || now === undefined
-                        ? [5, 7].map((length) => (
-                            <li key={length} aria-hidden className="flex items-center gap-3 px-4 py-3">
-                                <span className="min-w-0 flex-1 truncate font-medium"><PendingText length={length} /></span>
-                            </li>
-                        ))
-                        : links.length === 0
-                            ? <li className="px-4 py-3 text-muted-foreground">아직 연결한 브라우저가 없어요.</li>
-                            : links.map((link) => <LinkRow key={link.id} link={link} now={now} onRevoked={revoke} />)}
-                </ul>
-            </Card>
-        </ScreenFrame>
+            {view !== null && !view.ok
+                ? <ErrorText size="sm">{view.error}</ErrorText>
+                : (
+                    <Card className="p-0">
+                        <ul aria-label="연결한 브라우저" aria-busy={view === null || undefined} className="divide-y">
+                            {links === undefined || now === undefined
+                                ? [5, 7].map((length) => (
+                                    <li key={length} aria-hidden className="flex items-center gap-3 px-4 py-3">
+                                        <span className="min-w-0 flex-1 truncate font-medium"><PendingText length={length} /></span>
+                                    </li>
+                                ))
+                                : links.length === 0
+                                    ? <li className="px-4 py-3 text-muted-foreground">아직 연결한 브라우저가 없어요.</li>
+                                    : links.map((link) => <LinkRow key={link.id} link={link} now={now} onRevoked={revoke} />)}
+                        </ul>
+                    </Card>
+                )}
+        </>
     );
 }
