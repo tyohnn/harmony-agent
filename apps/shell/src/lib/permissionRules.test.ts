@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { alwaysAllowNote, HIDDEN_PLACE, ruleGroups, ruleLabel } from "./permissionRules";
+import { alwaysAllowNote, HIDDEN_PLACE, ruleGroups, ruleLabel, withoutRule } from "./permissionRules";
 
 describe("「항상 허용」의 규칙 글", () =>
 {
@@ -65,5 +65,25 @@ describe("항상 허용한 것의 묶음과 줄", () =>
     it("규칙이 없으면 묶음도 없다", () =>
     {
         expect(ruleGroups([], {})).toEqual([]);
+    });
+});
+
+describe("규칙을 거둔 뒤의 목록", () =>
+{
+    const rule = (seat: string, toolName: string, ruleContent?: string) => ({ seat, toolName, createdAt: "2026-11-12T00:00:00.000Z", ...(ruleContent === undefined ? {} : { ruleContent }) });
+
+    it("자리 · 도구 이름 · 규칙 글이 모두 같은 규칙 하나만 빠진다", () =>
+    {
+        const rules = [rule("s1", "Bash", "npm test"), rule("s1", "Bash", "npm run build"), rule("s2", "Bash", "npm test"), rule("s1", "Read")];
+
+        expect(withoutRule(rules, { seat: "s1", toolName: "Bash", ruleContent: "npm test" })).toEqual([rules[1], rules[2], rules[3]]);
+        expect(withoutRule(rules, { seat: "s1", toolName: "Read" })).toEqual([rules[0], rules[1], rules[2]]);
+    });
+
+    it("없는 규칙을 거두면 목록이 그대로다", () =>
+    {
+        const rules = [rule("s1", "Bash", "npm test")];
+
+        expect(withoutRule(rules, { seat: "s9", toolName: "Bash", ruleContent: "npm test" })).toEqual(rules);
     });
 });
