@@ -1,3 +1,5 @@
+import { paths } from "@/lib/paths";
+
 import type { ConnectionInfo } from "./connection";
 
 /**
@@ -78,3 +80,20 @@ export const PANEL_LABELS = {
 export const idleTitle = (name: string): string => `아직 ${name}에 연결하지 않았어요`;
 
 export const COLUMN_LABELS = { connector: "커넥터", kind: "종류", org: "조직 연결", mine: "내 연결" } as const;
+
+/** 상세의 가운데 판에 서는 「이 커넥터를 쓰는 에이전트」 한 줄 */
+export interface PanelUser
+{
+    readonly id: string;
+    readonly name: string;
+    readonly href?: string;
+}
+
+/**
+ * 커넥터를 쓰는 에이전트. 에이전트 정의의 MCP 서버 주소가 커넥터의 주소와 같은 것이다. 서버가 에이전트 목록을 읽어 이 함수로 거르고
+ * 화면(`ConnectorStatusPanel`)에 값으로 넘긴다.
+ */
+export const usersOf = (agents: ReadonlyArray<{ readonly id: string; readonly config: { readonly name: string; readonly mcp_servers: ReadonlyArray<{ readonly url: string }> } }>, url: string): ReadonlyArray<PanelUser> =>
+    agents
+        .filter((agent) => agent.config.mcp_servers.some((server) => server.url === url))
+        .map((agent) => ({ id: agent.id, name: agent.config.name, href: paths.agent(agent.id) }));

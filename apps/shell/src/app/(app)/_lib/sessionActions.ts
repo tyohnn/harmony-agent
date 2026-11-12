@@ -4,6 +4,7 @@ import { Schema } from "effect";
 import { refresh } from "next/cache";
 
 import { PATCH as sessionPatch } from "@/app/api/sessions/[id]/route";
+import { POST as sessionsPost } from "@/app/api/sessions/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 
@@ -23,4 +24,16 @@ export async function pinSessionAction(sessionId: string, pinned: boolean): Prom
     refresh();
 
     return sent;
+}
+
+const Started = Schema.Struct({ id: Schema.String });
+
+/**
+ * 딥링크 「앱 열기」의 「새 세션에서 열기」. 첫 말만 보내 새 세션을 연다. 답의 번호로 화면이 세션으로 옮겨 가므로 다시 그리지 않는다.
+ *
+ * ⚠ 사람이 단추를 눌러야 세션이 열린다. 남이 보낸 링크 하나로 사람의 이름으로 말이 나가지 않는다.
+ */
+export async function startSessionAction(text: string): Promise<Sent<typeof Started.Type>>
+{
+    return readRoute(Started, sessionsPost, paths.sessionsApi(), { method: "POST", params: {}, body: { text } });
 }
