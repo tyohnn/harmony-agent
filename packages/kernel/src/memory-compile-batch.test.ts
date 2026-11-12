@@ -104,7 +104,7 @@ describe("시계 한 번의 정리", () =>
 
         await writeDriveFile(space, { path, content: `---\nname: 마감 ${tag}\ndescription: 캠페인 마감\ntype: decision\n---\n- 마감은 목요일` }, owner, config, NOW);
 
-        const calm = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `마감 회의는 오전이에요 ${tag}`);
+        await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `마감 회의는 오전이에요 ${tag}`);
         const clash = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `마감이 금요일로 바뀌었어요 ${tag}`);
         const file = `${cast.marketingRoot}/마감-${tag}.md`;
         const compiler = byText(
@@ -116,12 +116,37 @@ describe("시계 한 번의 정리", () =>
         );
 
         expect(await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000)).toBe(2);
-        expect(calm.id).not.toBe(clash.id);
 
         const contest = (await readDriveFile(space, path, owner, config))?.meta?.contested?.[0];
 
         expect(compiler.rewrites).toHaveLength(1);
         expect(contest).toMatchObject({ claim: "마감은 금요일", captureId: clash.id });
+    });
+
+    it("모델이 충돌의 주장을 사실과 다른 글로 돌려주면, 그 파일의 주장을 낸 날것이 하나일 때 그 날것을 출처로 적는다", async () =>
+    {
+        await compileMemories(config, drain, NOW, 1_000);
+
+        const tag = randomUUID().slice(0, 6);
+        const path = `memory/출시-${tag}.md`;
+        const space = { kind: "team", teamId: cast.marketing } as const;
+
+        await writeDriveFile(space, { path, content: `---\nname: 출시 ${tag}\ndescription: 출시 날짜\ntype: decision\n---\n- 출시는 3월` }, owner, config, NOW);
+
+        await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `새 팀원은 다음 주에 와요 ${tag}`);
+        const clash = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, `출시가 4월로 밀렸어요 ${tag}`);
+        const compiler = byText(
+            [
+                { when: `새 팀원은 다음 주에 와요 ${tag}`, facts: [{ place: cast.marketingRoot, claim: "새 팀원은 다음 주에 합류한다", type: "project", name: `합류 ${tag}`, description: "새 팀원" }] },
+                { when: `출시가 4월로 밀렸어요 ${tag}`, facts: [{ place: cast.marketingRoot, claim: "출시는 4월", type: "decision", file: `${cast.marketingRoot}/출시-${tag}.md` }] },
+            ],
+            (input) => (input.current === undefined
+                ? { content: `---\nname: ${input.name}\ndescription: ${input.description}\ntype: project\n---\n- ${input.claims.join("\n- ")}` }
+                : { content: `${input.current}\n- 출시는 4월`, contested: [{ claim: "출시가 4월로 밀렸다", existing: "출시는 3월" }] }),
+        );
+
+        expect(await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000)).toBe(2);
+        expect((await readDriveFile(space, path, owner, config))?.meta?.contested?.[0]).toMatchObject({ claim: "출시가 4월로 밀렸다", captureId: clash.id });
     });
 
     it("시계 한 번에 같은 자리로 간 날것들의 사실은 파일마다 한 번 고쳐 써서 판 하나로 쓰고, 그 판의 출처에 날것을 모두 적는다", async () =>
