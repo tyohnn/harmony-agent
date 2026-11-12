@@ -188,7 +188,7 @@ describe("앱 화면 댓글", () =>
         expect(reopened.ok ? reopened.value.resolvedAt : "실패").toBeUndefined();
     });
 
-    it("스레드가 없는 세션의 버전은 EMPTY_COMMENTS_VERSION 이고, 스레드를 열면 그 값을 벗어난다 — 서버의 첫 읽기가 빈 세션의 목록을 읽지 않는다", async () =>
+    it("스레드가 없는 세션의 버전은 EMPTY_COMMENTS_VERSION 이고, 스레드를 열면 그 값을 벗어난다", async () =>
     {
         await ready();
 
@@ -264,7 +264,7 @@ describe("앱 화면 댓글", () =>
 
 describe("앱 화면 댓글의 알림", () =>
 {
-    it("댓글을 열고 · 답하고 · 해결하고 · 지울 때마다 그 조직으로 알리고, 에이전트의 답이 달릴 때도 알린다(세션 단위 신호가 받는다)", async () =>
+    it("댓글을 열고 · 답하고 · 고치고 · 해결하고 · 지울 때마다 그 조직으로 알리고, 에이전트의 답이 달릴 때도 알린다(세션 단위 신호가 받는다)", async () =>
     {
         const bus = memoryChangeBus();
         const signaled: KernelEnv = { ...kernelEnv({ PATH: process.env.PATH }, "/"), store: signalingStore(memoryStore(emptyLedger()), bus.publish) };
@@ -278,13 +278,15 @@ describe("앱 화면 댓글의 알림", () =>
 
         const opened = await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "여기 봐 주세요" }, owner, later(1));
         const threadId = opened.ok ? opened.value.id : "";
+        const commentId = opened.ok ? opened.value.comments[0]?.id ?? "" : "";
 
         expect(seen).toHaveLength(1);
 
         await replyThread(threadId, { body: "답이에요" }, owner, later(2));
+        await editComment(threadId, commentId, { body: "여기를 봐 주세요" }, owner, later(2));
         await resolveThread(threadId, true, owner, later(3));
 
-        expect(seen).toHaveLength(3);
+        expect(seen).toHaveLength(4);
 
         const before = seen.length;
 
