@@ -93,6 +93,10 @@
     "apps/shell/e2e/panels.spec.ts": {
         "tests": 5
     },
+    "apps/shell/e2e/personal-screens.spec.ts": {
+        "tests": 1,
+        "why": "서버가 읽어 넘기는 화면에서 액션이 끝나 서버가 다시 그려도 만든 직후의 연결 코드가 남는 것과 먼저 그린 바꾸기가 서버의 값으로 맞춰지는 것은 브라우저의 React 상태와 refresh 가 만나야 보인다. 규칙은 orgMembers.test.ts 의 「역할을 바꾸면 그 사람의 역할만 바뀌고 나머지 줄과 초대는 그대로다」와 permissionRules.test.ts 의 「자리 · 도구 이름 · 규칙 글이 모두 같은 규칙 하나만 빠진다」가 잰다"
+    },
     "apps/shell/e2e/projects.spec.ts": {
         "tests": 3,
         "why": "사이드바의 「+」가 연 창에서 팀 없음 · 코디네이터 고르기를 거쳐 채널로 가는 브라우저 흐름(창 · 선택 상자 · 주소 상태)은 아래층이 보지 못한다. 규칙은 agents 의 team.test.ts 「팀 없이 코디네이터 에이전트를 골라 프로젝트를 열면…」과 커널의 projects.test.ts 「팀 없이 코디네이터 에이전트를 골라 열면…」이 잰다"
