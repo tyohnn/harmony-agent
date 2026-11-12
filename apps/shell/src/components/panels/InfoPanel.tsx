@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { SessionView } from "@os-playground/session";
 import { Blocks, BookOpen, Code, FileText, GitBranch, Image, Monitor, Settings } from "@os-playground/ui/icons";
 
-import { instanceMemory, type MemoryView } from "@/lib/agentsApi";
+import type { MemoryView } from "@/lib/agentsApi";
 import { bootedLabel, type SessionEnvironment } from "@/lib/environments";
 
 import { ContextSection } from "./ContextSection";
@@ -19,7 +19,7 @@ import { Fold } from "./Fold";
  *    컴퓨터를 띄운 때를 적고, 그 뒤 컴퓨터를 다른 설정으로 다시 띄웠으면 그렇다고 한 줄 더한다. 설정의 지문은 사람이 읽을 말이 아니라 세우지 않는다.
  *    환경을 읽기 전에는 「로컬」이다.
  * ⚠ 결과물은 이 세션에서 바뀐 파일과 붙인 파일이다. 누르면 「파일」 곁칸에서 연다. 곁칸이 열리면 레일은 물러난다.
- * ⚠ 인스턴스로 연 세션은 환경에 그 인스턴스의 홈 폴더를, 「메모리」에 그 저장소의 파일을 보인다(5단계). 차례가 끝날 때마다 다시 읽는다.
+ * ⚠ 인스턴스로 연 세션은 환경에 그 인스턴스의 홈 폴더를, 「메모리」에 그 저장소의 파일을 보인다(5단계). 메모리는 서버가 읽어 넘기고(`memory`), 차례가 끝날 때마다 세션 화면이 `router.refresh()` 로 서버가 다시 읽게 한다(`useServerRefresh`).
  * ⚠ 칸의 이름(`aria-label`)은 「세션 정보」다. e2e 가 그 이름으로 레일을 찾는다.
  */
 const SHOWN_RESULTS = 5;
@@ -57,9 +57,10 @@ const resultIcon = (result: { readonly path: string; readonly image: boolean }):
     return /\.(pdf|docx?|txt)$/i.test(result.path) ? <FileText aria-hidden /> : <Code aria-hidden />;
 };
 
-export function InfoPanel({ view, instanceId, environment, contextUpdatedAt, onOpenFile }: {
+export function InfoPanel({ view, memory, environment, contextUpdatedAt, onOpenFile }: {
     readonly view: SessionView;
-    readonly instanceId?: string;
+    /** 인스턴스로 연 세션의 홈 폴더와 메모리 저장소. 서버가 읽어 넘긴다 */
+    readonly memory?: MemoryView;
     /** 세션이 돈 환경. 세션 요약에서 읽는다 */
     readonly environment?: SessionEnvironment;
     /** 컨텍스트의 항목별 크기를 잰 때(이 브라우저의 시계, ms) */
@@ -68,16 +69,6 @@ export function InfoPanel({ view, instanceId, environment, contextUpdatedAt, onO
 })
 {
     const [more, setMore] = useState(false);
-    const [memory, setMemory] = useState<MemoryView | undefined>(undefined);
-    const finishedTurns = view.turns.filter((turn) => turn.kind === "notice").length + (view.result === undefined ? 0 : 1);
-
-    useEffect(() =>
-    {
-        if (instanceId !== undefined)
-        {
-            void instanceMemory(instanceId).then(setMemory);
-        }
-    }, [instanceId, finishedTurns]);
     const changed = view.turns.flatMap((turn) => (turn.kind === "changes" ? turn.files.map((file) => file.path) : []));
     const attached = view.turns.flatMap((turn) => (turn.kind === "said" ? turn.attachments : []));
     const results = [

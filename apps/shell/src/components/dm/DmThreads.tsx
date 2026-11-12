@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { startTransition, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,7 +10,8 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 import { ArrowLeft, Circle, CircleCheck, GitBranch, Loader, Reply } from "@os-playground/ui/icons";
 import type { Call } from "@os-playground/session";
 
-import { completeDmThread, listDmThreads, openDmThread, repliesByTurn, threadGroups, threadOfCall, type DmKind, type DmThreadRow } from "@/lib/dmThreads";
+import { completeDmThreadAction, openDmThreadAction } from "@/app/(app)/_lib/sessionActions";
+import { repliesByTurn, threadGroups, threadOfCall, type DmKind, type DmThreadRow } from "@/lib/dmThreads";
 import { paths } from "@/lib/paths";
 
 /**
@@ -20,37 +21,10 @@ import { paths } from "@/lib/paths";
  * - 오른쪽 「스레드」 곁칸: 내 답변 대기 중 · 진행 중 · 해결됨(`ThreadPanel`). 해결됨은 접혀 선다.
  * - 세션 머리: DM 의 「스레드 n」, 스레드 화면의 DM 으로 돌아가기와 「완료하기」(`DmHeaderExtra` · `ThreadBar`).
  *
+ * ⚠ 스레드 목록은 서버가 읽어 넘기고(`sessions/_lib/loadSession.ts`), 스레드를 열고 · 보내고 · 끝내는 사건이 올 때 세션 화면이 `router.refresh()` 로 서버가 다시 읽게 한다
+ *    (`lib/sessionRefresh.ts`). 사건마다 읽지 않는다.
  * ⚠ 묶음 · 카드 · 답글 수를 가리는 규칙은 `lib/dmThreads.ts` 에 있다. 여기서는 그 결과를 그리기만 한다.
  */
-export function useDmThreads(sessionId: string, enabled: boolean, revision: number): ReadonlyArray<DmThreadRow>
-{
-    const [threads, setThreads] = useState<ReadonlyArray<DmThreadRow>>([]);
-
-    // ⚠ DM 의 사건이 늘 때마다(스레드 카드 · 끝남 알림) 다시 읽는다
-    useEffect(() =>
-    {
-        let cancelled = false;
-
-        if (enabled)
-        {
-            void listDmThreads(sessionId).then((found) =>
-            {
-                if (!cancelled)
-                {
-                    setThreads(found);
-                }
-            });
-        }
-
-        return () =>
-        {
-            cancelled = true;
-        };
-    }, [sessionId, enabled, revision]);
-
-    return threads;
-}
-
 function StatusIcon({ thread }: { readonly thread: Pick<DmThreadRow, "done" | "status"> | undefined })
 {
     if (thread?.done === true)
@@ -138,15 +112,18 @@ export function useStartThread(sessionId: string): { readonly start: (turn: numb
                             return;
                         }
 
-                        void openDmThread(sessionId, text, turn).then((id) =>
+                        // ⚠ 연 스레드로 옮겨 가므로 다시 그리지 않는다. 돌아오면 서버가 스레드 목록을 새로 읽는다
+                        startTransition(async () =>
                         {
-                            setFailed(id === undefined);
+                            const sent = await openDmThreadAction(sessionId, text, turn);
 
-                            if (id !== undefined)
+                            setFailed(!sent.ok);
+
+                            if (sent.ok)
                             {
                                 close();
                                 setText("");
-                                router.push(paths.session(id));
+                                router.push(paths.session(sent.value.id));
                             }
                         });
                     }}
@@ -237,7 +214,14 @@ export function ThreadBar({ threadId, parent, done }: { readonly threadId: strin
                 onClick={() =>
                 {
                     setCompleting(true);
-                    void completeDmThread(threadId).then((ok) => setFailed(!ok)).finally(() => setCompleting(false));
+                    // ⚠ 끝남은 그 스레드의 사건(`thread.completed`)으로 화면에 닿는다. 다시 그리지 않는다
+                    startTransition(async () =>
+                    {
+                        const sent = await completeDmThreadAction(threadId);
+
+                        setFailed(!sent.ok);
+                        setCompleting(false);
+                    });
                 }}
             >
                 <CircleCheck data-icon="inline-start" aria-hidden />

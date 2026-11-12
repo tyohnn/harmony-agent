@@ -1,19 +1,19 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { startTransition, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import { fold, type Decision } from "@os-playground/session";
 import { Button } from "@os-playground/ui/components/button";
 import { CircleCheck } from "@os-playground/ui/icons";
 
+import { answerPermissionAction, answerQuestionAction, removeQueuedAction, sendQueuedNowAction } from "@/app/(app)/_lib/sessionActions";
 import { Transcript } from "@/components/transcript/Transcript";
 import { lockAnswer, settleAnswer, type AnswerLocks } from "@/lib/answers";
 import type { CoordinatorLine, Post } from "@/lib/channelApi";
 import { clockLabel, doneLabel } from "@/lib/channel";
 import { statusWord } from "@/lib/format";
 import { paths } from "@/lib/paths";
-import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
 import { useViewer } from "@/lib/useViewer";
 
@@ -28,6 +28,7 @@ import { MessageBody } from "./MessageBody";
  * ⚠ **팀 코디네이터 · 코디네이터의 답은 스레드의 메시지로 선다(10c-5).** 코디네이터는 채널 세션 하나에서 답하므로, 그 스레드에서 받은 말과 답만 메시지 줄로 그리고
  *    「세션 열기」는 채널 세션으로 간다.
  * ⚠ 에이전트가 둘 이상이면 머리의 이름으로 고른다. 처음에는 마지막으로 부른 이다.
+ * ⚠ 이 칸의 대화도 세션 사건(SSE)으로 그려지므로 승인 · 대기열의 바꾸기(`sessionActions.ts`)는 `refresh()` 하지 않는다.
  * ⚠ 답을 보내면 부른 에이전트(없으면 마지막으로 부른 이)가 받는다. 끝난 스레드에 답하면 다시 열린다. 「완료」는 스레드를 끝내고 팀 코디네이터 · 코디네이터에게
  *    알린다. 9단계에 코디네이터에게 한 옛 말에는 여기서 답하지 않고 세션 화면에서 잇는다.
  */
@@ -53,7 +54,12 @@ function ThreadTranscript({ sessionId }: { readonly sessionId: string })
                     }
 
                     setAnswering(locked);
-                    void api.answerPermission(sessionId, requestId, decision).then((ok) => setAnswering((current) => settleAnswer(current, requestId, ok)));
+                    startTransition(async () =>
+                    {
+                        const sent = await answerPermissionAction(sessionId, requestId, decision);
+
+                        setAnswering((current) => settleAnswer(current, requestId, sent.ok));
+                    });
                 },
                 answerQuestion: (requestId, answers) =>
                 {
@@ -65,12 +71,17 @@ function ThreadTranscript({ sessionId }: { readonly sessionId: string })
                     }
 
                     setAnswering(locked);
-                    void api.answerQuestion(sessionId, requestId, answers).then((ok) => setAnswering((current) => settleAnswer(current, requestId, ok)));
+                    startTransition(async () =>
+                    {
+                        const sent = await answerQuestionAction(sessionId, requestId, answers);
+
+                        setAnswering((current) => settleAnswer(current, requestId, sent.ok));
+                    });
                 },
                 answering,
                 openChanges: () => undefined,
-                sendNow: (queueId) => void api.sendQueuedNow(sessionId, queueId),
-                removeQueued: (queueId) => void api.removeQueued(sessionId, queueId),
+                sendNow: (queueId) => startTransition(async () => void (await sendQueuedNowAction(sessionId, queueId))),
+                removeQueued: (queueId) => startTransition(async () => void (await removeQueuedAction(sessionId, queueId))),
                 reply: () => undefined,
                 sessionFile: (path) => paths.fileRawApi(sessionId, path),
                 openBackground: () => undefined,
