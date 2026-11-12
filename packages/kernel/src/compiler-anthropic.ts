@@ -3,7 +3,7 @@ import { Schema } from "effect";
 
 import { callTool as callMessagesTool, fenced as fence, messagesRoute, type MessagesRoute } from "./anthropic-messages";
 import type { KernelEnv } from "./config";
-import type { CompilePlace, Compiler, ExtractInput, RewriteInput } from "./memory-compile";
+import type { CompilePlace, Compiler, ExtractInput, RewriteInput } from "./memory-compiler";
 
 /**
  * 정리기의 실물 모델(2026-11-06). Messages API 를 바로 부르고(새 의존 없이 `fetch`), 답은 도구 하나를 꼭 부르게 해(`tool_choice`) 꼴을 받는다.

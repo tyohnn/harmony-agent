@@ -41,7 +41,7 @@ export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
-export type { Compiler, CompileOutcome } from "./memory-compile";
+export type { Compiler, CompileOutcome } from "./memory-compiler";
 export { resolveContest } from "./memory-contest";
 export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";

@@ -7,7 +7,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { captureTurn } from "./memory-capture";
-import { compileMemories, type Compiler, type RewriteInput } from "./memory-compile";
+import { compileMemories } from "./memory-compile";
+import type { Compiler, RewriteInput } from "./memory-compiler";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 

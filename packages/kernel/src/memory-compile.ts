@@ -20,8 +20,6 @@ import { errorText } from "./failure";
 import { writeFacts } from "./memory-compile-write";
 import type { CompileOutcome, CompilePlace, Compiler, ReadPlace } from "./memory-compiler";
 
-export type { CompileOutcome, CompilePlace, Compiler, ExtractInput, RewriteInput } from "./memory-compiler";
-
 /**
  * 백그라운드 정리기(compile, 2026-11-06, Living Brain 의 compile, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
  * 시계(`scheduler.ts`)가 조직마다 부르고, 기다리는 날것을 몇 개씩 잡아 정리한다.
