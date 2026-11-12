@@ -50,7 +50,13 @@ export type FileAuthor =
      * 백그라운드 정리기(2026-11-06). 날것(capture) 하나를 정리해 쓴 판이다. 그 capture 가 출처(세션 · 스레드 · 파일)를 들고 있어 판마다 출처를 따라간다.
      * 배포의 날것이면 그 배포를 함께 적는다
      */
-    | { readonly type: "compiler_actor"; readonly captureId: string; readonly instanceId?: string };
+    | {
+        readonly type: "compiler_actor";
+        readonly captureId: string;
+        readonly instanceId?: string;
+        /** 한 번에 모아 쓴 다른 날것들(2026-11-12). 시계 한 번에 같은 자리로 간 날것은 파일마다 판 하나로 쓰고, 첫 날것 밖의 출처를 여기에 적는다 */
+        readonly alsoCaptureIds?: ReadonlyArray<string>;
+    };
 
 /**
  * 판의 몸. 바이트 저장소로 옮긴 판은 바이트의 자리(`stored`)를, 옮기기 전의 판(v0 에 글로 표에 둔 것)은 그 글(`inline`)을 든다.

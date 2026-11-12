@@ -43,7 +43,7 @@ export type DriveCaller =
      * 백그라운드 정리기(2026-11-06). 날것 하나를 정리하는 동안만 그 날것의 배포와 청중으로 부른다. 메모리 폴더만 읽고 쓰고, 판정은 도메인의
      * `compilerReads` · `compilerWrites` 하나다. 공유받은 파일은 보지 않는다
      */
-    | { readonly type: "compiler_actor"; readonly captureId: string; readonly compiler: CompilerScope };
+    | { readonly type: "compiler_actor"; readonly captureId: string; readonly alsoCaptureIds?: ReadonlyArray<string>; readonly compiler: CompilerScope };
 
 export interface Caller
 {
@@ -66,7 +66,7 @@ export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Ca
 
     if (by.type === "compiler_actor")
     {
-        return { actor: { type: "compiler", compiler: by.compiler }, author: { type: "compiler_actor", captureId: by.captureId, ...(by.compiler.instanceId === undefined ? {} : { instanceId: by.compiler.instanceId }) } };
+        return { actor: { type: "compiler", compiler: by.compiler }, author: { type: "compiler_actor", captureId: by.captureId, ...(by.compiler.instanceId === undefined ? {} : { instanceId: by.compiler.instanceId }), ...(by.alsoCaptureIds === undefined || by.alsoCaptureIds.length === 0 ? {} : { alsoCaptureIds: by.alsoCaptureIds }) } };
     }
 
     const session = await config.store.getSession(config.tenantId, by.sessionId);

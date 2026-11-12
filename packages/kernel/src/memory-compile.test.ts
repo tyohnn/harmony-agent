@@ -9,7 +9,8 @@ import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./dr
 import { listInbox } from "./inbox";
 import { captureTurn, captureUpload } from "./memory-capture";
 import { WAKE_TEXT } from "./wake-text";
-import { compileCapture, compileMemories, type Compiler, type ExtractInput, type RewriteInput } from "./memory-compile";
+import { compileCapture, compileMemories } from "./memory-compile";
+import type { Compiler, ExtractInput, RewriteInput } from "./memory-compiler";
 import { resolveContest } from "./memory-contest";
 import { shareDriveFile } from "./drive-shares";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";

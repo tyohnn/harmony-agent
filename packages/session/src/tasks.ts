@@ -4,7 +4,7 @@
  * ⚠ **목록을 고치는 도구는 두 벌이다.** 예전 도구 `TodoWrite` 는 목록 전체를 한 번에 보내고, 지금 도구 `TaskCreate` ·
  *    `TaskUpdate` 는 작업을 하나씩 만들고 고친다. 둘 다 받는다.
  * ⚠ `TaskCreate` 의 번호는 세션 안에서 1 부터 차례로 붙는다고 보고 매긴다. 도구의 답을 읽어 번호를 확인하지 않는다.
- *    실물 녹취로 확인하기 전까지는 추측이다(`docs/findings.md`).
+ *    번호의 차례는 테이프 `recordings/task-tools` 로 확인했다(`Task #1 created successfully: …`, `docs/findings.md`).
  * ⚠ 삭제한 작업(`deleted`)은 목록에 남겨 두고 보일 때만 뺀다. 남겨 두어야 다음 번호를 다시 쓰지 않는다.
  */
 export interface Todo

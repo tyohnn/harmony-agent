@@ -22,6 +22,7 @@ const BACKGROUND = "작업 목록을 세워서 차례로 해 줘. 1) `sleep 20` 
 const REMEMBER = "나는 커밋 메시지를 한국어로 쓰는 걸 좋아해. 이 선호를 기억해 둬";
 const RECALL = "내 커밋 메시지 선호가 뭐였는지 말해 줘";
 const LOOK_UP = "메모리에 내 선호가 적혀 있는지 봐 줘";
+const ASK = "README 의 설치 방법 절에 설치 명령 한 줄을 더해 줘. 고치기 전에 AskUserQuestion 도구로 npm 과 yarn 가운데 무엇으로 적을지 나에게 꼭 물어 보고, 내가 고른 것으로 적어 줘";
 const SUBAGENT = "하위 에이전트(Agent)에게 src/index.js 를 읽고 `node src/index.js` 를 Bash 로 꼭 한 번 실행해 결과를 요약하게 시켜 줘. 너는 그 요약만 전해 줘";
 
 const approvals = (page: Page) => page.locator('[data-slot="approval"]');
@@ -155,6 +156,32 @@ test.describe("실물 녹취", () =>
         await background.getByRole("button", { name: "완료한 작업 삭제" }).click();
         await expect(background.getByRole("button", { name: "완료 0" })).toBeVisible();
         await expect(background.getByText("Run sleep 20 in the background")).toHaveCount(0);
+    });
+
+    test("에이전트가 객관식으로 물으면 질문 카드가 서고, 보기를 골라 답하면 카드가 답한 줄로 접히며 모델이 그 답대로 README 를 고친다", async ({ page }) =>
+    {
+        // ⚠ 테이프 `recordings/ask-question` 은 첫 보기로 답하고 떴다. 다른 보기를 고르면 다음 호출이 테이프와 짝지어지지 않는다
+        await send(page, ASK);
+
+        const card = transcript(page).locator('[data-slot="question"]');
+
+        await expect(card).toBeVisible({ timeout: 30_000 });
+        await expect(card.getByText("패키지 도구")).toBeVisible();
+
+        const answer = card.getByRole("button", { name: "답하기" });
+
+        await expect(answer).toBeDisabled();
+        await card.getByRole("radio", { name: /^npm \(Recommended\)/ }).click();
+        await answer.click();
+
+        const answered = transcript(page).locator('[data-slot="question-answered"]');
+
+        await expect(answered).toContainText("npm (Recommended)");
+        await expect(card).toHaveCount(0);
+        await approveUntilIdle(page);
+
+        await expect(transcript(page).locator('[data-slot="markdown"]').filter({ hasText: "README 설치 절에 npm 명령을 적었습니다" })).toBeVisible();
+        expect(await readmeText(page)).toContain("npm install");
     });
 
     test("하위 에이전트를 부르면 사이드 패널에 그 에이전트가 한 줄로 서고 띄운 명령이 「작업」 아래 접히며, 줄을 누르면 사이드 패널 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>

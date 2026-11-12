@@ -1,0 +1,9 @@
+{
+    "name": "task-tools",
+    "description": "작업 목록 도구 넷(TaskCreate · TaskList · TaskGet · TaskUpdate)을 모두 부르게 해 실물에서 붙는지와 번호 · 답의 모양을 본다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "auto",
+    "setup": { "kind": "dm" },
+    "messages": [{ "text": "작업 목록 도구를 시험해 줘. TaskCreate 로 작업 둘(「README 읽기」 · 「명령 수 세기」)을 만들고, TaskList 로 목록을 본 뒤, TaskGet 으로 첫 작업을 읽고, TaskUpdate 로 두 작업을 차례로 끝냄으로 바꿔 줘. 실제 파일 작업은 하지 말고 각 도구가 돌려준 답을 한 줄씩 그대로 알려 줘" }]
+}
