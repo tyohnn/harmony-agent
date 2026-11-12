@@ -34,3 +34,8 @@ paths:
   넘깁니다(`inbox/_lib/loadInbox.ts`). 바뀌었다는 신호는 `GET /api/changes`(SSE, 지문)이고 셸의 `ShellLive` 가 받으면 `router.refresh()` 합니다. 읽음 표시(`inboxActions.ts`) · 세션 고정
   (`sessionActions.ts`) · 프로젝트 고정(`channelActions.ts`)은 Server Action 입니다. 로그아웃 · 조직 바꾸기 · 조직 만들기는 쿠키를 심는 창구라 아직 브라우저에서 부릅니다.
   파일 올리기는 바이트 몸(4MB)이 액션의 몸 한도를 넘어 창구를 그대로 부르고, 끝나면 `router.refresh()` 합니다.
+  조직 · 개인 화면(2026-11-12): 구성원(`/members`, 목록 · 공유 정책을 `members/_lib/loadMembers.ts` 가 함께 읽고 초대 · 역할 · 빼기와 나가기 · 초대 취소 · 공유 정책은 `orgActions.ts`),
+  「항상 허용한 것」(`permissions/_lib/loadPermissionRules.ts` · `permissionActions.ts`), 「브라우저 연결」(`browser-link/_lib/loadBrowserLinks.ts` · `browserLinkActions.ts`), 하모니 인사의 이름(`sessions/_lib/loadName.ts` 가 약속째 넘긴다)도 옮겼습니다.
+  머리(`ScreenFrame`)는 페이지가 세우고 값 자리만 `<Suspense>` 안에서 기다립니다. 역할 · 빼기 · 초대 취소 · 공유 정책 · 규칙 거두기 · 연결 끊기는 먼저 그립니다(`useOptimistic`).
+  ⚠ 만든 직후에만 보이는 값(초대 링크 · 연결 코드)은 액션의 답으로 받아 화면 상태에만 둡니다. 서버가 다시 그려도 사라지지 않고 기록에도 남기지 않습니다.
+  공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다. 말 보내기 화면(`NewSession`)의 배포 목록 · 사이드바 세션 읽기는 아직 옛 방식입니다.
