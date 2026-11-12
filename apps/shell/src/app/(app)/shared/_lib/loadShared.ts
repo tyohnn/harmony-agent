@@ -5,7 +5,7 @@ import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { sharedOpeningOf, UNREAD, type SharedOpening } from "@/lib/shareResult";
 
-import { readRoute } from "../../_lib/route";
+import { readRoute, requestOrigin } from "../../_lib/route";
 
 /**
  * 공유한 화면 하나가 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
@@ -14,7 +14,10 @@ import { readRoute } from "../../_lib/route";
  */
 export const loadShared = async (id: string): Promise<Sent<SharedOpening>> =>
 {
-    const sent = await readRoute(Schema.Unknown, shareGet, paths.shareApi(id), { params: { id } });
+    // ⚠ 창구가 샌드박스 프록시 주소를 사람이 연 창의 출처로 서명한다. 출처를 알 수 없으면 싣지 않는다
+    const opened = await requestOrigin();
+    const origin = opened === undefined ? {} : { origin: opened };
+    const sent = await readRoute(Schema.Unknown, shareGet, paths.shareApi(id), { params: { id }, ...origin });
 
     if (!sent.ok)
     {

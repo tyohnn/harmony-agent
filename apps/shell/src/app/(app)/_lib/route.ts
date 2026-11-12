@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers as requestHeaders } from "next/headers";
 import type { Schema } from "effect";
 
 import { readSent, type Sent } from "@/lib/request";
@@ -10,6 +10,8 @@ import { readSent, type Sent } from "@/lib/request";
  * ⚠ **창구를 다시 짜지 않고 그대로 부른다.** 들어온 사람의 쿠키를 요청 머리에 실어 넘기므로 관문(`asPerson`) · 몸의 검증 · 커널의 판정 ·
  *    부재(404) · 오류 문구가 브라우저에서 부를 때와 한 길이다. 액션이 커널을 바로 부르면 관문과 검증이 두 벌로 갈라진다.
  * ⚠ 주소는 처리기에 넘길 `Request` 의 주소일 뿐 밖으로 나가지 않는다. 쿼리(`?space=`)를 읽는 창구가 있어 실제 주소의 모양을 그대로 쓴다.
+ * ⚠ 샌드박스 프록시 주소에 서명해 넣는 부모를 창구가 `Referer` 의 출처로 정한다(`pageOrigin`). 그 주소를 싣는 창구(공유한 화면)를 부르는 읽기는 사람이 연 창의 출처를
+ *    `Call.origin` 으로 넘긴다(`requestOrigin`). 싣지 않으면 부모가 가짜 주소(`shell.internal`)로 서명되어 화면이 서지 못한다.
  */
 export type RouteHandler<P> = (request: Request, context: { readonly params: Promise<P> }) => Promise<Response>;
 
@@ -19,6 +21,8 @@ export interface Call<P>
     readonly params: P;
     /** JSON 으로 실을 몸. 없으면 몸 없이 부른다 */
     readonly body?: unknown;
+    /** 사람이 연 창의 출처. 있으면 `Referer` 로 싣는다 */
+    readonly origin?: string;
 }
 
 /**
@@ -34,6 +38,24 @@ export const cookieHeader = async (): Promise<string> =>
     return jar.getAll().map((entry) => `${entry.name}=${encodeURIComponent(entry.value)}`).join("; ");
 };
 
+/**
+ * 사람이 이 창을 연 출처(`https://창의-주소`). 프록시 뒤에서는 전달한 호스트와 프로토콜을 먼저 쓴다. 알 수 없으면 `undefined` 다.
+ *
+ * ⚠ `try` 밖에서 기다린다(`cookieHeader` 와 같은 까닭).
+ */
+export const requestOrigin = async (): Promise<string | undefined> =>
+{
+    const list = await requestHeaders();
+    const host = list.get("x-forwarded-host") ?? list.get("host");
+
+    if (host === null)
+    {
+        return undefined;
+    }
+
+    return `${list.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? "http"}://${host}`;
+};
+
 /** 지은 쿠키 머리로 처리기를 부른다 */
 export const invokeRoute = <P>(cookie: string, handler: RouteHandler<P>, path: string, call: Call<P>): Promise<Response> =>
 {
@@ -42,6 +64,11 @@ export const invokeRoute = <P>(cookie: string, handler: RouteHandler<P>, path: s
     if (call.body !== undefined)
     {
         headers.set("content-type", "application/json");
+    }
+
+    if (call.origin !== undefined)
+    {
+        headers.set("referer", `${call.origin}/`);
     }
 
     const request = new Request(new URL(path, "http://shell.internal"), {
