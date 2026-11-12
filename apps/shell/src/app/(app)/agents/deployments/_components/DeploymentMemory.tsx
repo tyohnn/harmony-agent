@@ -1,26 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { instanceMemory, type MemoryView } from "@/lib/agentsApi";
+import type { MemoryView } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
 /**
- * 배포 상세 › 구성의 「메모리」. 배포의 메모리 저장소와 지금의 기억 파일들을 보인다.
+ * 배포 상세 › 구성의 「메모리」. 배포의 메모리 저장소와 지금의 기억 파일들을 보인다. 값은 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`).
  */
-export function DeploymentMemory({ deploymentId }: { readonly deploymentId: string })
+export function DeploymentMemory({ deploymentId, view }: { readonly deploymentId: string; readonly view: MemoryView | undefined })
 {
-    const [view, setView] = useState<MemoryView | undefined | null>(null);
-
-    useEffect(() =>
+    if (view === undefined)
     {
-        void instanceMemory(deploymentId).then(setView);
-    }, [deploymentId]);
-
-    if (view === null || view === undefined)
-    {
-        return <p className="text-muted-foreground">{view === null ? "메모리를 읽는 중이에요." : "메모리를 읽지 못했어요."}</p>;
+        return <p className="text-muted-foreground">메모리를 읽지 못했어요.</p>;
     }
 
     return (

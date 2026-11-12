@@ -109,31 +109,13 @@ const read = async <A, I>(schema: Schema.Codec<A, I>, url: string, init?: Reques
     }
 };
 
-const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-
 export const listAgents = async (): Promise<ReadonlyArray<AgentRow>> => (await read(Schema.Array(AgentRow), paths.agentsApi())) ?? [];
 
 export const agentDetail = (id: string): Promise<AgentDetail | undefined> => read(AgentDetail, paths.agentApi(id));
 
 /* 에이전트 만들기는 Server Action 이다(`(app)/_lib/agentActions.ts`, 2026-11-12) */
 
-export type SaveResult = { readonly kind: "saved"; readonly version: number } | { readonly kind: "conflict" } | { readonly kind: "archived" } | { readonly kind: "failed" };
-
-export const saveAgent = async (id: string, config: AgentConfig, version: number): Promise<SaveResult> =>
-{
-    const response = await fetch(paths.agentApi(id), json("PATCH", { config, version })).catch(() => undefined);
-
-    if (response?.status === 409)
-    {
-        const body = Schema.decodeUnknownOption(Schema.Struct({ archived: Schema.optionalKey(Schema.Boolean) }))(await response.json().catch(() => null));
-
-        return Option.isSome(body) && body.value.archived === true ? { kind: "archived" } : { kind: "conflict" };
-    }
-
-    const decoded = response?.ok === true ? Schema.decodeUnknownOption(Schema.Struct({ version: Schema.Number }))(await response.json()) : Option.none();
-
-    return Option.isSome(decoded) ? { kind: "saved", version: decoded.value.version } : { kind: "failed" };
-};
+/* 에이전트 고치기는 Server Action 이다(`(app)/_lib/agentActions.ts`, 판정은 `lib/agentSave.ts`) */
 
 export interface DeploymentDraft
 {
@@ -146,45 +128,7 @@ export interface DeploymentDraft
     readonly environmentId?: string;
 }
 
-/** 배포의 상태를 바꾼다. 바뀐 배포를 돌려주고, 바꾸지 못했으면 화면에 보일 까닭을 돌려준다(코디네이터인 배포의 보관 등) */
-export const setDeploymentStatus = async (id: string, action: "pause" | "unpause" | "archive"): Promise<{ readonly ok: true; readonly deployment: DeploymentRow } | { readonly ok: false; readonly error: string }> =>
-{
-    const fallback = "배포의 상태를 바꾸지 못했어요. 다시 해 주세요.";
-
-    try
-    {
-        const response = await fetch(paths.deploymentStatusApi(id, action), { method: "POST" });
-        const body: unknown = await response.json().catch(() => null);
-
-        if (!response.ok)
-        {
-            const decoded = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(body);
-
-            return { ok: false, error: Option.isSome(decoded) ? decoded.value.error : fallback };
-        }
-
-        const deployment = Schema.decodeUnknownOption(InstanceRow)(body);
-
-        return Option.isSome(deployment) ? { ok: true, deployment: deployment.value } : { ok: false, error: fallback };
-    }
-    catch
-    {
-        return { ok: false, error: fallback };
-    }
-};
-
-export const setHookTarget = (id: string, hookTarget: DeploymentRow["hookTarget"]): Promise<DeploymentRow | undefined> =>
-    read(InstanceRow, paths.deploymentApi(id), json("PATCH", { hookTarget }));
-
-/** 배포의 웹훅 비밀. 없으면 이때 만들고, `rotate` 면 새로 만든다 */
-export const deploymentSecret = async (id: string, rotate: boolean): Promise<string | undefined> =>
-    (await read(Schema.Struct({ secret: Schema.String }), paths.deploymentSecretApi(id), json("POST", { rotate })))?.secret;
-
-export const deploymentRuns = (id: string): Promise<ReadonlyArray<DeploymentRunRow> | undefined> => read(Schema.Array(DeploymentRunRow), paths.deploymentRunsApi(id));
-
-/** 배포를 지금 실행한다. 연 세션의 번호를 돌려준다 */
-export const runDeployment = (id: string): Promise<{ readonly id: string } | undefined> =>
-    read(Schema.Struct({ id: Schema.String }), paths.runDeploymentApi(id), { method: "POST" });
+/* 배포의 상태 · 웹훅 · 실행은 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */
 
 export const AgentSession = Schema.Struct({
     id: Schema.String,
@@ -196,9 +140,6 @@ export const AgentSession = Schema.Struct({
 });
 
 export type AgentSession = typeof AgentSession.Type;
-
-/** 에이전트를 보관한다. 보관은 끝이라 되돌리는 길이 없다 */
-export const archiveAgent = (id: string): Promise<Sent<{ readonly archived: boolean }>> => send(Schema.Struct({ archived: Schema.Boolean }), paths.agentArchiveApi(id), { method: "POST" });
 
 export const agentSessions = async (id: string): Promise<ReadonlyArray<AgentSession>> => (await read(Schema.Array(AgentSession), paths.agentSessionsApi(id))) ?? [];
 
@@ -216,32 +157,3 @@ export const AppEventChoice = Schema.Struct({
 });
 
 export type AppEventChoice = typeof AppEventChoice.Type;
-
-export const appEventChoices = (id: string): Promise<ReadonlyArray<AppEventChoice> | undefined> => read(Schema.Array(AppEventChoice), paths.deploymentAppEventsApi(id));
-
-/** 구독하거나 바꾼다. 실패하면 화면에 보일 까닭을 돌려준다 */
-export const subscribeAppEvents = async (id: string, appId: string, events: ReadonlyArray<string>): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }> =>
-{
-    const fallback = "구독하지 못했어요. 다시 해 주세요.";
-
-    try
-    {
-        const response = await fetch(paths.deploymentAppEventApi(id, appId), json("PUT", { events }));
-
-        if (response.ok)
-        {
-            return { ok: true };
-        }
-
-        const decoded = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(await response.json().catch(() => null));
-
-        return { ok: false, error: Option.isSome(decoded) ? decoded.value.error : fallback };
-    }
-    catch
-    {
-        return { ok: false, error: fallback };
-    }
-};
-
-export const unsubscribeAppEvents = async (id: string, appId: string): Promise<boolean> =>
-    (await fetch(paths.deploymentAppEventApi(id, appId), { method: "DELETE" }).catch(() => undefined))?.ok === true;

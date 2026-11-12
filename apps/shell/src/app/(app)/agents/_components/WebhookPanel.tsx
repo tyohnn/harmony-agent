@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 
 import {
     AlertDialog,
@@ -16,14 +16,17 @@ import { Button } from "@os-playground/ui/components/button";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { Copy, Eye, RefreshCw } from "@os-playground/ui/icons";
 
-import { deploymentSecret, setHookTarget, type DeploymentRow } from "@/lib/agentsApi";
+import type { DeploymentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import { ErrorText } from "@/components/screen/ErrorText";
+
+import { deploymentSecretAction, setHookTargetAction } from "../../_lib/deploymentActions";
 
 /**
  * 배포 카드의 「웹훅」. 이 배포를 깨우는 주소, 서명 비밀(보기 · 다시 만들기), 웹훅이 오면 할 일(새 세션 · 마지막 세션 잇기).
  *
  * ⚠ 비밀은 「비밀 보기」를 누를 때만 읽는다. 없으면 그때 만든다. 다시 만들면 앞의 비밀로 서명한 요청을 받지 않으므로 확인 창을 띄운다.
+ * ⚠ 비밀 읽기와 「웹훅이 오면」은 Server Action 이다. 「웹훅이 오면」은 끝나면 서버가 다시 그린다.
  * ⚠ 주소의 origin 은 그린 뒤에 읽는다. 서버가 그린 글과 어긋나지 않게 하려는 것이다.
  */
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode })
@@ -41,12 +44,13 @@ const copy = (text: string): void =>
     void navigator.clipboard?.writeText(text).catch(() => undefined);
 };
 
-export function WebhookPanel({ deployment, onChange }: { readonly deployment: DeploymentRow; readonly onChange: () => void })
+export function WebhookPanel({ deployment }: { readonly deployment: DeploymentRow })
 {
     const [origin, setOrigin] = useState("");
     const [secret, setSecret] = useState<string | null>(null);
     const [rotating, setRotating] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [busy, startTransition] = useTransition();
     const url = `${origin}${paths.deploymentHooksApi(deployment.id)}`;
     const archived = deployment.status === "archived";
 
@@ -58,7 +62,33 @@ export function WebhookPanel({ deployment, onChange }: { readonly deployment: De
     const reveal = (rotate: boolean): void =>
     {
         setError(null);
-        void deploymentSecret(deployment.id, rotate).then((next) => (next === undefined ? setError("비밀을 읽지 못했어요. 다시 해 주세요.") : setSecret(next)));
+        startTransition(async () =>
+        {
+            const sent = await deploymentSecretAction(deployment.id, rotate);
+
+            if (sent.ok)
+            {
+                setSecret(sent.value.secret);
+            }
+            else
+            {
+                setError("비밀을 읽지 못했어요. 다시 해 주세요.");
+            }
+        });
+    };
+
+    const chooseHookTarget = (hookTarget: DeploymentRow["hookTarget"]): void =>
+    {
+        setError(null);
+        startTransition(async () =>
+        {
+            const sent = await setHookTargetAction(deployment.id, hookTarget);
+
+            if (!sent.ok)
+            {
+                setError("바꾸지 못했어요. 다시 해 주세요.");
+            }
+        });
     };
 
     return (
@@ -72,7 +102,7 @@ export function WebhookPanel({ deployment, onChange }: { readonly deployment: De
                     ? (
                         <>
                             <code className="font-mono text-muted-foreground">whsec_••••••••</code>
-                            <Button variant="outline" size="sm" className="ml-1" onClick={() => reveal(false)}><Eye data-icon="inline-start" aria-hidden />비밀 보기</Button>
+                            <Button variant="outline" size="sm" className="ml-1" disabled={busy} onClick={() => reveal(false)}><Eye data-icon="inline-start" aria-hidden />비밀 보기</Button>
                         </>
                     )
                     : (
@@ -87,8 +117,8 @@ export function WebhookPanel({ deployment, onChange }: { readonly deployment: De
                 <NativeSelect
                     aria-label="웹훅이 오면"
                     value={deployment.hookTarget}
-                    disabled={archived}
-                    onChange={(event) => void setHookTarget(deployment.id, event.target.value === "latest_session" ? "latest_session" : "new_session").then((updated) => (updated === undefined ? setError("바꾸지 못했어요. 다시 해 주세요.") : onChange()))}
+                    disabled={archived || busy}
+                    onChange={(event) => chooseHookTarget(event.target.value === "latest_session" ? "latest_session" : "new_session")}
                 >
                     <NativeSelectOption value="new_session">새 세션 열기</NativeSelectOption>
                     <NativeSelectOption value="latest_session">마지막 세션에 이어 말하기</NativeSelectOption>

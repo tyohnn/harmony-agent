@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -15,13 +15,14 @@ import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { useRefresh } from "@/components/channel/useRefresh";
-import { createAgentAction } from "@/app/(app)/_lib/agentActions";
-import { saveAgent, type AgentDetail } from "@/lib/agentsApi";
+import { createAgentAction, saveAgentAction } from "@/app/(app)/_lib/agentActions";
+import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
+import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
 import { paths } from "@/lib/paths";
 import { PendingSection } from "@/components/screen/Pending";
 import { useNowOnce } from "@/lib/useNow";
 
-import { archiveAgents, archiveCopy } from "./agentActions";
+import { archiveAgents, archiveCopy } from "./agentArchive";
 import { ConfigTab } from "./ConfigTab";
 import { AgentObservability } from "./AgentObservability";
 import { AgentSessionsTab } from "./AgentSessionsTab";
@@ -60,13 +61,22 @@ export function AgentDetailPending()
 }
 
 /**
- * ⚠ 에이전트의 상세는 서버가 읽어 넘긴다(`detail`, `_lib/loadAgents.ts`). 고치거나 보관하면 서버가 다시 그린다(`router.refresh()`).
+ * ⚠ 에이전트의 상세와 구성 탭이 쓰는 목록(`agents` · `org`)은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 고치기 · 보관은 Server Action 이고
+ *    액션이 끝나면 서버가 다시 그린다(`(app)/_lib/agentActions.ts`).
  */
-export function AgentDetailScreen({ id, detail }: { readonly id: string; readonly detail: AgentDetail | undefined })
+export function AgentDetailScreen({ id, detail, agents, org }: {
+    readonly id: string;
+    readonly detail: AgentDetail | undefined;
+    /** 멀티에이전트 칸이 고르는 조직의 에이전트 */
+    readonly agents: ReadonlyArray<AgentRow>;
+    /** 도구 칸의 MCP 서버 줄이 보이는 조직의 한계 */
+    readonly org: TenantToolPermissions;
+})
 {
     const router = useRouter();
     const [tab, setTab] = useState("config");
     const [confirmArchive, setConfirmArchive] = useState(false);
+    const [, startArchive] = useTransition();
     const now = useNowOnce();
     const load = useRefresh();
 
@@ -123,9 +133,11 @@ export function AgentDetailScreen({ id, detail }: { readonly id: string; readonl
                     <ConfigTab
                         key={agent.version}
                         detail={detail}
+                        agents={agents}
+                        org={org}
                         onSave={async (config) =>
                         {
-                            const result = await saveAgent(id, config, agent.version);
+                            const result = await saveAgentAction(id, config, agent.version);
 
                             if (result.kind === "saved")
                             {
@@ -139,8 +151,6 @@ export function AgentDetailScreen({ id, detail }: { readonly id: string; readonl
                             {
                                 toast.add({ title: result.kind === "archived" ? "보관한 에이전트는 고칠 수 없어요" : "저장하지 못했어요", type: "error" });
                             }
-
-                            load();
                         }}
                     />
                 </TabsContent>
@@ -158,7 +168,7 @@ export function AgentDetailScreen({ id, detail }: { readonly id: string; readonl
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>
                         {/* ⚠ 오른쪽 단추는 닫는 단추가 아니라서 실행하면서 스스로 닫는다 */}
-                        <AlertDialogAction variant="destructive" onClick={() => { setConfirmArchive(false); void archiveAgents([agent.id]).then((done) => done && load()); }}>{archiveCopy([agent.config.name]).action}</AlertDialogAction>
+                        <AlertDialogAction variant="destructive" onClick={() => { setConfirmArchive(false); startArchive(async () => { await archiveAgents([agent.id]); }); }}>{archiveCopy([agent.config.name]).action}</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

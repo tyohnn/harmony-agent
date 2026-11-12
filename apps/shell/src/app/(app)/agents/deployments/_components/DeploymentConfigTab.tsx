@@ -8,6 +8,7 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { Clock } from "@os-playground/ui/icons";
 
 import { ConfigSection } from "@/components/config/ConfigSection";
+import type { AppEventChoice, MemoryView } from "@/lib/agentsApi";
 import type { DeploymentDetail } from "@/lib/deploymentsApi";
 import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
@@ -39,11 +40,15 @@ function Value({ label, children }: { readonly label: string; readonly children:
     );
 }
 
-export function DeploymentConfigTab({ detail, computer, environments, onChange }: {
+export function DeploymentConfigTab({ detail, computer, environments, appEvents, memory, onChange }: {
     readonly detail: DeploymentDetail;
     /** 컴퓨터 줄과 환경 목록. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`) */
     readonly computer: ComputerView | undefined;
     readonly environments: ReadonlyArray<EnvironmentRow>;
+    /** 앱 이벤트 칸과 메모리 칸의 값. 서버가 읽어 넘기고, 못 읽었으면 `undefined` 다 */
+    readonly appEvents: ReadonlyArray<AppEventChoice> | undefined;
+    readonly memory: MemoryView | undefined;
+    /** 환경 대화 상자에서 고치거나 보관한 뒤 서버가 다시 그리게 한다 */
     readonly onChange: () => void;
 })
 {
@@ -95,15 +100,15 @@ export function DeploymentConfigTab({ detail, computer, environments, onChange }
             </ConfigSection>
 
             <ConfigSection title="메모리" description="배포마다 따로 쌓이는 기억이에요.">
-                <DeploymentMemory deploymentId={deployment.id} />
+                <DeploymentMemory deploymentId={deployment.id} view={memory} />
             </ConfigSection>
 
             <ConfigSection title="웹훅" description="바깥에서 이 배포를 깨우는 주소예요.">
-                <WebhookPanel deployment={deployment} onChange={onChange} />
+                <WebhookPanel deployment={deployment} />
             </ConfigSection>
 
             <ConfigSection title="앱 이벤트" description="설치한 앱의 이벤트가 이 배포를 깨우게 해요.">
-                <AppEventsPanel deployment={deployment} />
+                <AppEventsPanel deployment={deployment} choices={appEvents} />
             </ConfigSection>
 
             <ConfigSection title="컴퓨터" description="세션이 도는 환경과 컴퓨터예요.">
