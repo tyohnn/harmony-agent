@@ -1,18 +1,19 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Schema } from "effect";
 
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppConnection } from "@/components/apps/AppConnection";
+import type { ConnectionInfo } from "@/components/apps/connection";
+import { panelStateOf } from "@/components/apps/connectorRows";
 import { ConnectorStatus } from "@/components/apps/ConnectorStatusPanel";
 import { ToolPermissions } from "@/components/apps/ToolPermissions";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { installConnectorAction, renameConnectionAction } from "@/app/(app)/_lib/connectionActions";
 import { paths } from "@/lib/paths";
-import { json, read, send } from "@/lib/request";
-import { authLabel, issueText, StoreConnectorRow } from "@/lib/store";
+import { authLabel, issueText, type StoreConnectorRow } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { consentItems, type AppPermission } from "@os-playground/apps";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -22,7 +23,7 @@ import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/component
 import { Input } from "@os-playground/ui/components/input";
 import { ExternalLink } from "@os-playground/ui/icons";
 
-import { StoreDetailPending } from "./StoreCardsPending";
+import type { ConnectorPage } from "../../_lib/loadConnectors";
 
 /**
  * 스토어의 커넥터 하나(7c-1). 무엇을 하는지 · 연결 방식 · 도구 목록을 보이고, 이 조직에 설치하면 그 자리에서 로그인이나 API 키로 연결한다.
@@ -32,8 +33,9 @@ import { StoreDetailPending } from "./StoreCardsPending";
  * ⚠ 도구 목록은 마지막 스캔에서 읽는다. 로그인해야 도구를 주는 서버는 연결한 뒤 개발자 화면에서 다시 스캔하면 선다.
  * ⚠ 설치한 뒤에는 「다른 계정 연결하기」로 같은 커넥터의 연결을 더한다(2026-11-06). 사람은 연결 이름만 적고 앱 번호는 커널이 짓는다.
  *    연결이 여럿이면 연결마다 이름과 연결 단추가 서고, 이름은 「이름 바꾸기」로 고친다(앱 번호는 그대로다).
+ * ⚠ **커넥터 · 연결마다의 상태 · 도구 권한 · 쓰는 에이전트는 서버가 함께 읽어 넘긴다**(`ConnectorPage`, `apps/_lib/loadConnectors.ts`). 설치 · 이름 바꾸기 · 연결 끊기 · 키 저장 ·
+ *    도구 권한 저장은 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
  */
-const Installed = Schema.Struct({ appId: Schema.String });
 
 function ToolList({ row }: { readonly row: StoreConnectorRow })
 {
@@ -61,8 +63,9 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
  * 설치한 커넥터의 「도구」 영역은 도구 권한(2026-11-08)이다. 연결마다 앱 번호가 달라 정책도 연결마다 서므로, 연결이 여럿이면 연결 이름을 앞에 단다.
  * 스캔한 도구가 없거나 설치하지 않았으면 읽기 전용 목록(`ToolList`)을 그대로 보인다.
  */
-function PermissionSections({ row }: { readonly row: StoreConnectorRow })
+function PermissionSections({ page }: { readonly page: ConnectorPage })
 {
+    const { row } = page;
     const tools = row.scan?.tools ?? [];
 
     return (
@@ -70,7 +73,7 @@ function PermissionSections({ row }: { readonly row: StoreConnectorRow })
             {row.connections.map(({ appId, label }) => (
                 <div key={appId} className="flex flex-col gap-2">
                     {row.connections.length > 1 ? <h3 className="text-[length:var(--ui-text-sm)] text-muted-foreground">{label ?? appId}</h3> : null}
-                    <ToolPermissions appId={appId} tools={tools} />
+                    <ToolPermissions appId={appId} tools={tools} initial={page.permissions[appId]} />
                 </div>
             ))}
         </div>
@@ -78,22 +81,21 @@ function PermissionSections({ row }: { readonly row: StoreConnectorRow })
 }
 
 /** 설치하기와 연결 더하기가 함께 쓰는 폼. `another` 면 연결 이름을 받아 같은 커넥터의 연결을 하나 더 세운다 */
-function Installer({ row, another = false, onInstalled, onClose }: { readonly row: StoreConnectorRow; readonly another?: boolean; readonly onInstalled: () => void; readonly onClose?: () => void })
+function Installer({ row, another = false, onInstalled, onClose }: { readonly row: StoreConnectorRow; readonly another?: boolean; readonly onInstalled?: () => void; readonly onClose?: () => void })
 {
     const [label, setLabel] = useState("");
     const requested: ReadonlyArray<AppPermission> = row.scan?.events === true ? ["agent.wake"] : [];
     const [values, setValues] = useState<Readonly<Record<string, string>>>({});
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(requested));
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
     const install = (): void =>
     {
-        setSaving(true);
         setError(null);
-        void send(Installed, paths.storeConnectorApi(row.connector.slug), json("POST", { values, granted: [...chosen], ...(another ? { label } : {}) })).then((sent) =>
+        startTransition(async () =>
         {
-            setSaving(false);
+            const sent = await installConnectorAction(row.connector.slug, values, [...chosen], another ? label : undefined);
 
             if (!sent.ok)
             {
@@ -102,7 +104,7 @@ function Installer({ row, another = false, onInstalled, onClose }: { readonly ro
                 return;
             }
 
-            onInstalled();
+            onInstalled?.();
         });
     };
 
@@ -136,19 +138,18 @@ function Installer({ row, another = false, onInstalled, onClose }: { readonly ro
 }
 
 /** 연결 하나의 이름. 「이름 바꾸기」를 누르면 그 자리에서 고친다. 앱 번호는 그대로다 */
-function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; readonly name: string; readonly onRenamed: () => void })
+function ConnectionName({ appId, name }: { readonly appId: string; readonly name: string })
 {
     const [draft, setDraft] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
     const save = (): void =>
     {
-        setSaving(true);
         setError(null);
-        void send(Schema.Null, paths.appApi(appId), json("PATCH", { label: draft ?? "" })).then((sent) =>
+        startTransition(async () =>
         {
-            setSaving(false);
+            const sent = await renameConnectionAction(appId, draft ?? "");
 
             if (!sent.ok)
             {
@@ -158,7 +159,6 @@ function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; re
             }
 
             setDraft(null);
-            onRenamed();
         });
     };
 
@@ -184,7 +184,7 @@ function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; re
     );
 }
 
-function Connections({ row, onChanged, taken }: { readonly row: StoreConnectorRow; readonly onChanged: () => void; readonly taken: boolean })
+function Connections({ row, infos, taken }: { readonly row: StoreConnectorRow; readonly infos: Readonly<Record<string, ConnectionInfo | undefined>>; readonly taken: boolean })
 {
     const [adding, setAdding] = useState(false);
     const { connector, connections } = row;
@@ -198,13 +198,13 @@ function Connections({ row, onChanged, taken }: { readonly row: StoreConnectorRo
 
                 return (
                     <div key={appId} className="flex flex-col gap-2">
-                        {many ? <ConnectionName appId={appId} name={name} onRenamed={onChanged} /> : null}
-                        {taken ? null : <AppConnection appId={appId} appName={name} />}
+                        {many ? <ConnectionName appId={appId} name={name} /> : null}
+                        {taken ? null : <AppConnection appId={appId} appName={name} initial={infos[appId]} />}
                     </div>
                 );
             })}
             {adding
-                ? <Installer row={row} another onInstalled={() => { setAdding(false); onChanged(); }} onClose={() => setAdding(false)} />
+                ? <Installer row={row} another onInstalled={() => setAdding(false)} onClose={() => setAdding(false)} />
                 : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
             <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
@@ -215,41 +215,28 @@ function Connections({ row, onChanged, taken }: { readonly row: StoreConnectorRo
  * 설치한 커넥터의 연결 자리. 연결이 하나이고 안 붙었거나 끊겼으면 머리 밑에 가운데 판(`ConnectorStatus`)이 서고, 그 연결의 단추는 판이 갖는다.
  * 연결이 여럿이면 판 없이 연결마다의 줄이 그대로 서고, 판이 있던 때의 `taken` 은 쓰지 않는다(연결이 둘이 되면 판이 내려가도 그 값이 남는다).
  */
-function InstalledConnections({ row, onChanged }: { readonly row: StoreConnectorRow; readonly onChanged: () => void })
+function InstalledConnections({ page }: { readonly page: ConnectorPage })
 {
-    const [taken, setTaken] = useState(false);
+    const { row } = page;
     const [only] = row.connections.length === 1 ? row.connections : [];
+    const taken = only !== undefined && panelStateOf(page.connections[only.appId]) !== undefined;
 
     return (
         <>
-            {only === undefined ? null : <ConnectorStatus appId={only.appId} name={only.label ?? row.connector.name} logo={row.connector.logo} url={row.connector.url} onTaken={setTaken} />}
-            <Connections row={row} onChanged={onChanged} taken={only !== undefined && taken} />
+            {only === undefined ? null : <ConnectorStatus appId={only.appId} name={only.label ?? row.connector.name} logo={row.connector.logo} info={page.connections[only.appId]} users={page.users} />}
+            <Connections row={row} infos={page.connections} taken={taken} />
         </>
     );
 }
 
-export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: string }> })
+export function ConnectorDetail({ page }: { readonly page: ConnectorPage | undefined })
 {
-    const { slug } = use(params);
-    const [row, setRow] = useState<StoreConnectorRow | undefined | null>(null);
-
-    const load = useCallback((): void =>
-    {
-        void read(StoreConnectorRow, paths.storeConnectorApi(slug)).then(setRow);
-    }, [slug]);
-
-    useEffect(load, [load]);
-
-    if (row === null)
-    {
-        return <StoreDetailPending />;
-    }
-
-    if (row === undefined)
+    if (page === undefined)
     {
         return <ScreenFrame title="커넥터"><ErrorText>커넥터를 찾지 못했어요.</ErrorText></ScreenFrame>;
     }
 
+    const { row } = page;
     const { connector } = row;
 
     return (
@@ -270,10 +257,10 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
                     ? null
                     : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
             </Card>
-            {row.installed ? <InstalledConnections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
+            {row.installed ? <InstalledConnections page={page} /> : <Installer row={row} />}
             <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
                 {row.installed && row.scan?.listed === true
-                    ? <PermissionSections row={row} />
+                    ? <PermissionSections page={page} />
                     : (
                         <>
                             <h2 id="connector-tools" className="font-medium">도구</h2>

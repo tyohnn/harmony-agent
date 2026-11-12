@@ -10,6 +10,8 @@ import { AppsBar } from "@/components/apps/AppsTabs";
 import { MyConnectors } from "@/components/apps/MyConnectors";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
+import type { AppsData } from "@/app/(app)/apps/_lib/loadApps";
+import type { ConnectorsData } from "@/app/(app)/apps/_lib/loadConnectors";
 import { StoreBody, StoreScreen } from "@/app/(app)/apps/store/_components/StoreScreen";
 import { SkillAddMenu } from "@/app/(app)/skills/_components/SkillAddMenu";
 import { SkillExplore, sectionTitle } from "@/app/(app)/skills/_components/SkillExplore";
@@ -31,14 +33,15 @@ import { viewParamsOf } from "./view";
  */
 type Search = Promise<{ view?: string; q?: string; sort?: string; section?: string; category?: string }>;
 
-export function ConnectorsView({ searchParams }: { readonly searchParams: Search })
+/** `data` 는 서버가 읽은 값이다(`apps/_lib/loadConnectors.ts`). 보는 쪽(내 항목 · 스토어)의 것만 온다 */
+export function ConnectorsView({ searchParams, data }: { readonly searchParams: Search; readonly data: ConnectorsData })
 {
     const params = viewParamsOf(use(searchParams));
 
     return (
         <>
             <CustomizeBar><ViewSwitch inBar params={params} label="커넥터" storeLabel="탐색"><ExploreAddMenu params={params} what="커넥터" /></ViewSwitch></CustomizeBar>
-            {params.view === "mine" ? <MyConnectors query={params.query} /> : <StoreBody kind="connectors" query={params.query} />}
+            {data.kind === "mine" ? <MyConnectors view={data.view} query={params.query} /> : <StoreBody data={{ kind: "connectors", rows: data.rows }} query={params.query} />}
         </>
     );
 }
@@ -58,12 +61,13 @@ export function TemplatesView({ searchParams, templates }: { readonly searchPara
     );
 }
 
-export function AppsView({ searchParams }: { readonly searchParams: Search })
+/** `data` 는 서버가 읽은 값이다(`apps/_lib/loadApps.ts`). 보는 쪽(내 항목 · 스토어)의 것만 온다 */
+export function AppsView({ searchParams, data }: { readonly searchParams: Search; readonly data: AppsData })
 {
     const params = viewParamsOf(use(searchParams));
     const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" /></AppsBar>;
 
-    return params.view === "mine" ? <AppsScreen toolbar={toolbar} /> : <StoreScreen kind="apps" query={params.query} toolbar={toolbar} />;
+    return data.kind === "mine" ? <AppsScreen toolbar={toolbar} apps={data.apps} /> : <StoreScreen data={{ kind: "apps", rows: data.rows }} query={params.query} toolbar={toolbar} />;
 }
 
 export function SkillsView({ searchParams }: { readonly searchParams: Search })

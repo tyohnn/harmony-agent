@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Schema } from "effect";
 
@@ -20,17 +20,17 @@ import { AppSkillList } from "@/components/apps/AppSkillList";
 import { StoreAppFiles } from "@/components/apps/StoreAppFiles";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { removeApp } from "@/lib/appsApi";
+import { installStoreAppAction, removeAppAction } from "@/app/(app)/_lib/appActions";
+import type { ConnectionInfo } from "@/components/apps/connection";
 import { paths } from "@/lib/paths";
-import { json, read, send } from "@/lib/request";
-import { logoSrc, StoreAppView, StoreSkillUsage } from "@/lib/store";
+import { logoSrc, type StoreAppView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "@/app/(app)/agents/_components/labels";
 import { useNowOnce } from "@/lib/useNow";
 
 import { detailSubtitle, hostOf, isNewListing, skillDetailSubtitle, tabLabel } from "../../_components/appMeta";
-import { StoreDetailPending } from "./StoreCardsPending";
+import type { StoreAppPage } from "../../_lib/loadApps";
 
 /**
  * 스토어의 앱 하나(7c-4). 머리(아이콘 · 이름 · 「만든 곳 · 버전 · 스킬 N」)와 밑줄 탭 넷(개요 · 내용 · 스킬 · 커넥터)이다. 개요에는 설명 · 해 볼 말 ·
@@ -39,28 +39,32 @@ import { StoreDetailPending } from "./StoreCardsPending";
  *
  * ⚠ 주소의 `?then=open` 이 있으면(딥링크로 왔으면) 설치한 뒤 「앱 열기」로 이어 간다.
  * ⚠ 동의 스위치는 개요 탭에 서고 설치 단추는 머리에 선다. 둘이 같은 상태(`useInstall`)를 쓰므로 다른 탭에 가 있어도 켠 것만 허용해 설치한다.
+ * ⚠ **앱 · 연결 · 스킬 사용 현황은 서버가 함께 읽어 넘긴다**(`StoreAppPage`, `apps/_lib/loadApps.ts`). 설치 · 업데이트 · 지우기는 Server Action 이고(2026-11-12),
+ *    설치한 자리에 머물면 서버가 다시 그리고 「앱 열기」로 이어 가거나 앱 목록으로 가면 옮겨 간다.
  */
-const Installed = Schema.Struct({ appId: Schema.String });
 
 const isPermission = Schema.is(AppPermission);
 
 const permissionsOf = (row: StoreAppView): ReadonlyArray<AppPermission> => row.read.permissions.filter(isPermission);
 
-function useInstall(row: StoreAppView, onDone: () => void)
+function useInstall(row: StoreAppView)
 {
+    const router = useRouter();
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(permissionsOf(row)));
     const [share, setShare] = useState(false);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
     const updating = row.installed?.outdated === true;
 
     const install = (): void =>
     {
-        setSaving(true);
+        // ⚠ 딥링크로 왔으면(`?then=open`) 설치한 뒤 「앱 열기」로 옮겨 가므로 서버가 다시 그리지 않는다
+        const opening = new URLSearchParams(window.location.search).get("then") === "open";
+
         setError(null);
-        void send(Installed, paths.storeAppApi(row.listing.slug), json("POST", { granted: [...chosen], ...(updating ? {} : { shareConversations: share }) })).then((sent) =>
+        startTransition(async () =>
         {
-            setSaving(false);
+            const sent = await installStoreAppAction(row.listing.slug, [...chosen], updating ? undefined : share, opening);
 
             if (!sent.ok)
             {
@@ -69,11 +73,9 @@ function useInstall(row: StoreAppView, onDone: () => void)
                 return;
             }
 
-            onDone();
-
-            if (new URLSearchParams(window.location.search).get("then") === "open")
+            if (opening)
             {
-                window.location.assign(paths.openApp(row.listing.slug));
+                router.push(paths.openApp(row.listing.slug));
             }
         });
     };
@@ -225,7 +227,7 @@ function Skills({ row, skillsMode }: { readonly row: StoreAppView; readonly skil
 }
 
 /** 커넥터 탭: 이 앱이 쓰는 커넥터(앱의 서버)와 연결 상태. 설치하기 전에는 연결할 수 없다 */
-function Connectors({ row }: { readonly row: StoreAppView })
+function Connectors({ row, connection }: { readonly row: StoreAppView; readonly connection: ConnectionInfo | undefined })
 {
     const { read: app } = row;
     const connectable = row.installed !== undefined && !row.installed.outdated;
@@ -238,7 +240,7 @@ function Connectors({ row }: { readonly row: StoreAppView })
                 <span className="font-medium">{app.server.name}</span>
                 <span className="ml-auto text-[length:var(--ui-text-sm)]">
                     {connectable
-                        ? <AppConnection appId={row.listing.slug} appName={app.displayName} />
+                        ? <AppConnection appId={row.listing.slug} appName={app.displayName} initial={connection} />
                         : <span className="text-muted-foreground">조직에 설치한 뒤에 연결해요.</span>}
                 </span>
             </div>
@@ -264,25 +266,18 @@ function InstalledMenu({ row, onPermissions, onRemove }: { readonly row: StoreAp
     );
 }
 
-function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: () => void })
+function Detail({ page }: { readonly page: StoreAppPage })
 {
     const router = useRouter();
+    const { row, connection, usage } = page;
     const { read: app } = row;
-    const install = useInstall(row, reload);
+    const install = useInstall(row);
     const search = useSearchParams();
     const skillsMode = search.get("from") === "skills";
     const [tab, setTab] = useState(search.get("tab") === "skills" ? "skills" : "overview");
     const now = useNowOnce();
     const [copied, setCopied] = useState(false);
-    const [usage, setUsage] = useState<{ readonly adopters: number; readonly runs: number } | undefined>(undefined);
-
-    useEffect(() =>
-    {
-        if (skillsMode)
-        {
-            void read(StoreSkillUsage, paths.storeSkillUsageApi()).then((found) => setUsage(found?.usage[row.listing.slug]));
-        }
-    }, [skillsMode, row.listing.slug]);
+    const [, startTransition] = useTransition();
     const [managing, setManaging] = useState(false);
     const [removing, setRemoving] = useState(false);
     const settled = row.installed !== undefined && !row.installed.outdated;
@@ -320,9 +315,9 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
                 <TabsContent value="overview"><Overview row={row} install={settled ? null : install} skillsMode={skillsMode} usage={usage} /></TabsContent>
                 <TabsContent value="contents">{skillsMode ? <StoreAppFiles slug={row.listing.slug} appName={app.displayName} /> : <Contents row={row} />}</TabsContent>
                 <TabsContent value="skills"><Skills row={row} skillsMode={skillsMode} /></TabsContent>
-                {skillsMode ? null : <TabsContent value="connectors"><Connectors row={row} /></TabsContent>}
+                {skillsMode ? null : <TabsContent value="connectors"><Connectors row={row} connection={connection} /></TabsContent>}
             </Tabs>
-            {managing ? <AppPermissionsDialog appId={row.listing.slug} open onOpenChange={setManaging} onSaved={reload} /> : null}
+            {managing ? <AppPermissionsDialog appId={row.listing.slug} open onOpenChange={setManaging} /> : null}
             <AlertDialog open={removing} onOpenChange={setRemoving}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -336,7 +331,16 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
                             onClick={() =>
                             {
                                 setRemoving(false);
-                                void removeApp(row.listing.slug).then(() => router.push(paths.apps()));
+                                startTransition(async () =>
+                                {
+                                    const sent = await removeAppAction(row.listing.slug, true);
+
+                                    // ⚠ 그사이 다른 창에서 지웠으면(404) 목록으로 가는 것이 맞다
+                                    if (sent.ok || sent.status === 404)
+                                    {
+                                        router.push(paths.apps());
+                                    }
+                                });
                             }}
                         >
                             지우기
@@ -348,27 +352,12 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
     );
 }
 
-export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: string }> })
+export function StoreAppDetail({ page }: { readonly page: StoreAppPage | undefined })
 {
-    const { slug } = use(params);
-    const [row, setRow] = useState<StoreAppView | undefined | null>(null);
-
-    const load = useCallback((): void =>
-    {
-        void read(StoreAppView, paths.storeAppApi(slug)).then(setRow);
-    }, [slug]);
-
-    useEffect(load, [load]);
-
-    if (row === null)
-    {
-        return <StoreDetailPending />;
-    }
-
-    if (row === undefined)
+    if (page === undefined)
     {
         return <ScreenFrame title="앱"><ErrorText>이 앱을 찾을 수 없어요.</ErrorText></ScreenFrame>;
     }
 
-    return <Detail row={row} reload={load} />;
+    return <Detail page={page} />;
 }

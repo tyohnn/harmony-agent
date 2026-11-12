@@ -250,8 +250,4 @@ export type WidgetRequest =
 export const widgetRequest = async (sessionId: string, toolUseId: string, body: WidgetRequest): Promise<Outcome<unknown>> =>
     request(paths.widgetApi(sessionId, toolUseId), json(body));
 
-/** 설치한 앱을 지운다 */
-export const removeApp = async (appId: string): Promise<Outcome<unknown>> => request(paths.appApi(appId), { method: "DELETE" });
-
-/** 앱 연결을 끊는다. `holder` 를 주면 그 배포의 연결이다 */
-export const disconnectApp = async (appId: string, holder?: string): Promise<Outcome<unknown>> => request(paths.appConnectionApi(appId, holder), { method: "DELETE" });
+/* 설치한 앱을 지우고 연결을 끊는 것은 Server Action 이다(`(app)/_lib/appActions.ts` · `connectionActions.ts`, 2026-11-12) */

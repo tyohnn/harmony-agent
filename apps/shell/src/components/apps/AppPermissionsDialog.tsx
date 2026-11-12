@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Schema } from "effect";
 
 import { APP_APIS, AppManifest, AppPermission, type ConsentItem } from "@os-playground/apps";
@@ -8,9 +8,10 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 
+import { saveAppGrantsAction } from "@/app/(app)/_lib/appActions";
 import { callLabel, outcomeLabel, wallTimeOf } from "@/lib/appAccess";
 import { paths } from "@/lib/paths";
-import { json, read, send } from "@/lib/request";
+import { read } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { AppConsent, ShareConversations, toggled } from "./AppConsent";
@@ -20,6 +21,7 @@ import { AppConsent, ShareConversations, toggled } from "./AppConsent";
  *
  * ⚠ 저장하면 그 자리에서 듣는다. 앱이 이미 받은 열쇠로 부른 다음 요청부터 거둔 권한은 막힌다.
  * ⚠ 앱이 한 일은 최근 5줄이다. 내용 없이 무엇을 했는지와 결과만 적는다. 권한이 많은 앱도 저장 단추가 보이게 대화 상자가 스크롤한다.
+ * ⚠ 지금의 권한과 최근에 한 일은 대화 상자를 연 뒤에 읽는다. 저장은 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리므로 목록의 허용한 권한 배지가 바뀐다.
  */
 const Item = Schema.Struct({ permission: AppPermission, title: Schema.String, description: Schema.String, granted: Schema.Boolean });
 
@@ -35,11 +37,10 @@ const Call = Schema.Struct({
 
 const RECENT = 5;
 
-export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
+export function AppPermissionsDialog({ appId, open, onOpenChange }: {
     readonly appId: string;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
-    readonly onSaved: () => void;
 })
 {
     const [items, setItems] = useState<ReadonlyArray<ConsentItem> | undefined | null>(null);
@@ -48,7 +49,7 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
     const [share, setShare] = useState<boolean | undefined>(undefined);
     const [calls, setCalls] = useState<ReadonlyArray<typeof Call.Type>>([]);
     const [error, setError] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [saving, startTransition] = useTransition();
 
     useEffect(() =>
     {
@@ -69,11 +70,10 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
 
     const save = (): void =>
     {
-        setSaving(true);
         setError(null);
-        void send(Schema.Unknown, paths.appGrantsApi(appId), json("PUT", { permissions: [...chosen], ...(share === undefined ? {} : { shareConversations: share }) })).then((sent) =>
+        startTransition(async () =>
         {
-            setSaving(false);
+            const sent = await saveAppGrantsAction(appId, [...chosen], share);
 
             if (!sent.ok)
             {
@@ -83,7 +83,6 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
             }
 
             onOpenChange(false);
-            onSaved();
         });
     };
 
