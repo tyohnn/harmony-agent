@@ -63,7 +63,7 @@ export const changeBus = (): ChangeBus =>
 };
 
 /**
- * 채널 화면에 닿는 장부의 쓰기. 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
+ * 채널 화면(과 세션의 앱 화면 댓글)에 닿는 장부의 쓰기. 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
  *
  * ⚠ 세션의 사건(`appendEvent`)은 넣지 않는다. 차례가 도는 동안 아주 잦고, 채널에 서는 스레드의 상태는 `updateSession` 이 바꾼다.
  */
@@ -96,6 +96,12 @@ export const CHANNEL_WRITES = [
     "updateInstance",
     "addNotification",
     "markNotificationRead",
+    // 앱 화면의 댓글(스레드 · 댓글 · 해결 · 지움). 에이전트의 답이 달리는 길(`recordCommentTurn`)도 이 쓰기라 같이 알린다. 세션 단위 신호(`…/comments/changes`)가 받는다
+    "openWidgetThread",
+    "addWidgetComment",
+    "editWidgetComment",
+    "setWidgetThreadResolved",
+    "deleteWidgetThread",
 ] as const satisfies ReadonlyArray<keyof Store>;
 
 /**

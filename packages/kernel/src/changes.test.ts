@@ -58,6 +58,20 @@ describe("「바뀌었음」 버스", () =>
         expect(seen).toEqual([A, A, A, A]);
     });
 
+    it("앱 화면의 댓글을 열고 · 달고 · 고치고 · 해결하고 · 지우는 쓰기는 그 조직으로 알린다(에이전트의 답이 달릴 때도 같다)", async () =>
+    {
+        const { bus, seen } = watched(A);
+        const store = signalingStore(memoryStore(), bus.publish);
+
+        await store.openWidgetThread(A, { id: "th1", sessionId: "s1", toolUseId: "tu1", appId: "app", anchor: { kind: "point", x: 1, y: 1 }, createdBy: "u1", commentId: "c1", body: "고쳐 주세요", now: NOW });
+        await store.addWidgetComment(A, { id: "c2", threadId: "th1", authorKind: "agent", authorId: "inst", viaPerson: "u1", body: "고쳤어요", now: NOW });
+        await store.editWidgetComment(A, { threadId: "th1", commentId: "c1", body: "다시 고쳐 주세요", now: NOW });
+        await store.setWidgetThreadResolved(A, "th1", { by: "u1", at: NOW });
+        await store.deleteWidgetThread(A, "th1");
+
+        expect(seen).toEqual([A, A, A, A, A]);
+    });
+
     it("세션을 만들면 그 세션 줄의 조직으로 알린다", async () =>
     {
         const { bus, seen } = watched(A);
