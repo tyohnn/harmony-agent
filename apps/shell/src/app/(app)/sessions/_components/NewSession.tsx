@@ -30,10 +30,11 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  *    고르면 입력칸의 모델 · 노력 · 권한 방식을 정의의 값으로 채운다. DM 은 (배포, 사람)마다 하나라 이미 있으면 그 DM 에 잇는다.
  * ⚠ **받는 이는 이 화면에서 고르지 않는다(2026-11-11).** 「누구에게」 고르기는 걷었다. 받는 이는 사이드바의 「다이렉트 메시지」 줄이 주소의
  *    `?instance=` 로 정하고, 머리에 그 이름이 선다. 정해진 받는 이는 화면 뿌리의 `data-recipient` 에도 적는다(e2e 가 기다린다).
+ * ⚠ 인사의 이름은 페이지가 서버에서 읽어 약속째 넘긴다(`name`, `../_lib/loadName.ts`). 목록 · 말 보내기는 아직 브라우저가 부른다.
  * ⚠ **입력칸 위의 줄(설명)은 흐름에서 빼어 입력칸 위에 띄운다.** 배포 목록을 받은 뒤에야 서는데, 흐름 안에 두면 가운데 맞춤이 다시
  *    계산되어 입력칸이 아래로 밀린다. 그때 열어 둔 메뉴는 단추를 따라 움직이지만 마우스는 그 자리에 남으므로, 노력 메뉴 같은 곁 메뉴가 닫힌다.
  */
-export function NewSession()
+export function NewSession({ name }: { readonly name: Promise<string | undefined> })
 {
     const router = useRouter();
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
@@ -135,7 +136,7 @@ export function NewSession()
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">
                     {/* ⚠ 인사와 해 볼 말은 받는 이의 목록이 온 뒤에 선다. 흐름에 두면 그때 입력칸이 밀리므로 입력칸의 위 · 아래에 띄운다 */}
                     <div className="absolute inset-x-0 bottom-full flex flex-col gap-3 pb-3">
-                        {harmony ? <HarmonyWelcome className="pb-12" /> : null}
+                        {harmony ? <HarmonyWelcome name={name} className="pb-12" /> : null}
                         {instance === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">지난 DM에 이어서 보내요.</p>}
                     </div>
                     <Composer
