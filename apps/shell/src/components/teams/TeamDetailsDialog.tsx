@@ -73,16 +73,17 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
     const [exporting, startExport] = useTransition();
     const [failed, setFailed] = useState(false);
 
-    // ⚠ 창을 열 때마다 부른 쪽이 고른 탭으로 연다(머리의 사람 수는 멤버, ⋮ 의 「팀 설정」은 설정). 효과 대신 그리는 동안 열림이 바뀐 것을 보고 맞춘다
-    const [wasOpen, setWasOpen] = useState(open);
+    // ⚠ 창을 열 때마다 부른 쪽이 고른 탭으로 연다(머리의 사람 수는 멤버, ⋮ 의 「팀 설정」은 설정). 효과 대신 그리는 동안 (열림, 고른 탭)이 바뀐 것을 보고 맞춘다
+    const opening = open ? initialTab : undefined;
+    const [seen, setSeen] = useState(opening);
 
-    if (open !== wasOpen)
+    if (opening !== seen)
     {
-        setWasOpen(open);
+        setSeen(opening);
 
-        if (open)
+        if (opening !== undefined)
         {
-            setTab(initialTab);
+            setTab(opening);
         }
     }
 

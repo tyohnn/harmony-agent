@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useOptimistic } from "react";
+import { startTransition, useState } from "react";
 import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
@@ -34,7 +34,8 @@ import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
  * ⚠ 9단계에 코디네이터에게 한 말은 스레드 하나짜리 옛 메시지로 함께 선다.
  * ⚠ 프로젝트에는 설정 화면이 없어 앱의 연결은 ⋮ 메뉴의 「연결」 창에서 맺는다. `?connections=1` 이면 그 창을 연 채로 연다.
  * ⚠ 채널의 목적은 ⋮ 메뉴의 「프로젝트 설정」 창에서 고친다(걷은 캔버스의 자리, 2026-11-06).
- * ⚠ 세 창은 주소(`?people=1` · `?settings=1` · `?connections=1`)에 둔다. 누르면 창이 곧바로 열리고(`useOptimistic`), 창의 값은 서버가 읽어 온다(`dialogs`).
+ * ⚠ 세 창은 주소(`?people=1` · `?settings=1` · `?connections=1`)에도 둔다. 새로고침 · 인가 서버에서 돌아올 때 주소로 연 채 서고, 창의 값은 서버가 그 주소로 읽어 온다(`dialogs`).
+ *   열고 닫힘은 이 화면의 상태가 정하고 주소는 따라 바꾼다. 늦게 끝난 이동이 사람이 닫은 창을 다시 열지 않게 한다.
  *   연결 창을 닫으면 인가 서버가 붙여 보낸 결과(`app-connect`)도 걷는다.
  */
 type Dialog = "people" | "settings" | typeof CONNECTIONS_PARAM;
@@ -72,16 +73,13 @@ export function ProjectScreen({ id, view, header, staffing, dialogs }: {
 {
     const refresh = useRefresh();
     const setParams = useUrlParams();
-    const [open, setOpen] = useOptimistic<ReadonlySet<Dialog>, { readonly dialog: Dialog; readonly open: boolean }>(
-        openedIn(dialogs),
-        (current, change) => new Set<Dialog>([...current].filter((dialog) => dialog !== change.dialog).concat(change.open ? [change.dialog] : [])),
-    );
+    const [open, setOpen] = useState<ReadonlySet<Dialog>>(() => openedIn(dialogs));
 
-    const show = (dialog: Dialog) => (next: boolean): void => startTransition(() =>
+    const show = (dialog: Dialog) => (next: boolean): void =>
     {
-        setOpen({ dialog, open: next });
-        setParams({ [dialog]: next ? "1" : undefined, ...(dialog === CONNECTIONS_PARAM && !next ? { "app-connect": undefined } : {}) });
-    });
+        setOpen((current) => new Set<Dialog>([...current].filter((item) => item !== dialog).concat(next ? [dialog] : [])));
+        setParams({ [dialog]: next ? "1" : undefined, ...(dialog === CONNECTIONS_PARAM && !next ? { "app-connect": undefined } : {}) }, { load: next });
+    };
 
     const star = (pinned: boolean): void => startTransition(async () =>
     {
