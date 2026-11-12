@@ -4,7 +4,8 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { DriveBrowser, DriveBrowserPending } from "@/components/drive/DriveBrowser";
 import { FillScreenFrame } from "@/components/screen/ScreenFrame";
 
-import { listedOpened, openedFrom, paramsOf } from "@/lib/driveOpen";
+import { listedOpened, openedFrom } from "@/lib/driveOpen";
+import { paramsOf } from "@/lib/urlState";
 
 import { loadOpenFile } from "../../_lib/loadFile";
 import { loadDrive, type DriveKind } from "../_lib/loadDrive";

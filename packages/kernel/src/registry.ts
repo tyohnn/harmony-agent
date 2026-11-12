@@ -6,7 +6,7 @@ import { canApprove, type AgentConfig, type Instance, type SessionRecord, type S
 import { speakerOf, type Answers, type Attachment, type ChannelInbound, type CommentOrigin, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
-import { CHANNEL_EVENTS, changeBus } from "./changes";
+import { CHANGE_EVENTS, changeBus } from "./changes";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
 import { seatKey } from "./runner/host";
@@ -149,7 +149,7 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
         // ⚠ 채널에 보이는 사건이면 그 조직으로 「바뀌었음」을 알린다(`changes.ts`). 장부에 덧붙은 뒤라 다시 읽으면 그 사건까지 보인다
-        .then(() => (CHANNEL_EVENTS.has(entry.event.kind) ? changeBus().publish(config.tenantId) : undefined))
+        .then(() => (CHANGE_EVENTS.has(entry.event.kind) ? changeBus().publish(config.tenantId) : undefined))
         .then(() => notifyApps(config, id, entry.event, firstStart))
         // ⚠ 스킬 호출 기록이 실패해도 세션의 기록은 그대로다. 센 수가 한 번 덜 늘 뿐이라 삼킨다
         .then(() => recordSkillCall(config, entry.event, new Date().toISOString()).catch(() => undefined))
