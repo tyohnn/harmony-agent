@@ -2,7 +2,7 @@ import type { Tone } from "../tone";
 import type { ToolCall, ToolCallStatus } from "./types";
 
 /**
- * 도구 호출 묶음의 순수 규칙.
+ * 도구 호출 패키지의 순수 규칙.
  *
  * 컴포넌트가 이 판정을 안고 있으면 「승인 대기가 섞이면 펴 둔다」를 확인하려고 매번 화면을 띄워야
  * 한다. 여기 있는 것은 전부 데이터만 보는 함수라 vitest 가 그대로 잰다.
@@ -17,7 +17,7 @@ import type { ToolCall, ToolCallStatus } from "./types";
 export const isPending = (status: ToolCallStatus): boolean =>
     status === "running" || status === "awaiting_approval";
 
-/** 묶음에 멈춰 선 것이 섞여 있는가. 비제어 모드의 처음 상태를 이것이 정한다 */
+/** 패키지에 멈춰 선 것이 섞여 있는가. 비제어 모드의 처음 상태를 이것이 정한다 */
 export const hasPending = (calls: ReadonlyArray<ToolCall>): boolean =>
     calls.some((call) => isPending(call.status));
 

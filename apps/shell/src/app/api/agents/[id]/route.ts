@@ -41,7 +41,7 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
 
     if (Option.isNone(body) || body.value.config.name.trim() === "")
     {
-        return Response.json({ error: "정의의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "정의의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const updated = await updateAgent((await params).id, { ...body.value.config, name: body.value.config.name.trim() }, body.value.version, kernel);

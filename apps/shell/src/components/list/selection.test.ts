@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { headerState, prune, toggleAll, toggleId } from "./selection";
 
-describe("줄 고르기", () =>
+describe("줄 선택", () =>
 {
     it("줄을 누를 때마다 골랐다 풀었다 한다", () =>
     {
@@ -27,7 +27,7 @@ describe("줄 고르기", () =>
         expect([...toggleAll(all, ["a", "b", "c"])]).toEqual([]);
     });
 
-    it("보이지 않게 된 줄은 고른 채로 두지 않는다", () =>
+    it("보이지 않게 된 줄은 선택한 채로 두지 않는다", () =>
     {
         expect([...prune(new Set(["a", "b"]), ["b", "c"])]).toEqual(["b"]);
 

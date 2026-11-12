@@ -22,23 +22,23 @@ export interface IssueView
 const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
     empty_name: "이름을 적어 주세요.",
     no_members: "팀원이 하나는 있어야 해요.",
-    empty_key: "팀원의 열쇠를 적어 주세요.",
-    duplicate_member: "같은 열쇠의 팀원이 둘이에요.",
+    empty_key: "팀원의 키를 적어 주세요.",
+    duplicate_member: "같은 키의 팀원이 둘이에요.",
     invalid_budget: "예산은 0보다 큰 수로 적어 주세요.",
     invalid_version: "정의의 버전 번호를 확인해 주세요.",
-    message_twice: "일정이 있는 팀원은 첫 말을 따로 두지 않아요. 일정의 말을 고쳐 주세요.",
-    unknown_lead: "팀 코디네이터는 팀원 가운데에서 골라 주세요.",
-    unknown_member: "일정을 받을 팀원을 다시 골라 주세요.",
+    message_twice: "일정이 있는 팀원은 첫 메시지를 따로 두지 않아요. 일정 메시지를 고쳐 주세요.",
+    unknown_lead: "팀 코디네이터는 팀원 가운데에서 선택해 주세요.",
+    unknown_member: "일정을 받을 팀원을 다시 선택해 주세요.",
     duplicate_schedule: "팀원 하나에 일정은 하나예요.",
     invalid_cron: "cron을 다섯 칸으로 적어 주세요. 예: 0 9 * * 1",
     invalid_timezone: "시간대를 확인해 주세요. 예: Asia/Seoul",
-    empty_message: "일정에 보낼 말을 적어 주세요.",
+    empty_message: "일정에 보낼 메시지를 적어 주세요.",
     invalid_path: "경로를 확인해 주세요. 예: 지침/톤.md",
     duplicate_path: "같은 경로가 둘이에요.",
     too_large: "파일이 1MB를 넘어요.",
     invalid_variable_name: "칸 이름은 글자로 시작하고 글자 · 숫자 · 밑줄만 써요.",
     duplicate_variable: "같은 이름의 칸이 둘이에요.",
-    missing_options: "고르는 칸에는 고를 것을 적어 주세요.",
+    missing_options: "선택 칸에는 선택지을 적어 주세요.",
     invalid_default: "기본값이 칸의 종류와 맞지 않아요.",
     invalid_app_id: "앱 번호를 확인해 주세요. 예: search-console",
     duplicate_app: "같은 앱이 둘이에요.",
@@ -49,9 +49,9 @@ const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
     unknown_variable: "템플릿에 없는 칸이에요.",
     purpose_overflow: "채운 값을 넣으면 200자를 넘어요. 값을 줄이거나 템플릿의 목적을 고쳐 주세요.",
     empty_team_name: "팀 이름을 적어 주세요.",
-    unassigned_approval: "이 자리를 맡을 사람을 골라 주세요.",
+    unassigned_approval: "이 자리를 맡을 사람을 선택해 주세요.",
     unknown_approval: "템플릿에 없는 승인 자리예요.",
-    approver_outside: "이 조직의 사람을 골라 주세요.",
+    approver_outside: "이 조직의 사람을 선택해 주세요.",
     injector_outside: "이 조직의 사람만 넣을 수 있어요.",
     injector_cannot_write: "조직의 소유자이거나 승인자로 팀에 드는 사람만 넣을 수 있어요.",
 };
@@ -59,7 +59,7 @@ const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
 /** 창구가 글자로 보낸 종류가 아는 고칠 곳인가. 문구 표가 모든 종류를 들고 있어 그 표로 가린다 */
 export const isIssueKind = (kind: string): kind is TemplateIssueKind => Object.hasOwn(MESSAGES, kind);
 
-/** 종류에 맞지 않는 값의 문구. 주소와 고르는 칸은 무엇을 적어야 하는지 알린다 */
+/** 종류에 맞지 않는 값의 문구. 주소와 선택 칸은 무엇을 적어야 하는지 알린다 */
 const invalidValue = (template: Template | undefined, name: string): string =>
 {
     switch (template?.variables.find((variable) => variable.name === name)?.kind)
@@ -67,7 +67,7 @@ const invalidValue = (template: Template | undefined, name: string): string =>
         case "url":
             return "https://로 시작하는 주소를 적어 주세요.";
         case "choice":
-            return "고를 것 가운데 하나를 골라 주세요.";
+            return "선택지 가운데 하나를 선택해 주세요.";
         default:
             return MESSAGES.invalid_value;
     }
@@ -122,7 +122,7 @@ const placeOf = (at: string, template: Template | undefined): { readonly tab: Te
 
     if (at.startsWith("space/"))
     {
-        return { tab: "space", where: `팀 공간의 틀 · ${at.slice("space/".length)}`, name: "" };
+        return { tab: "space", where: `팀 공간 템플릿 · ${at.slice("space/".length)}`, name: "" };
     }
 
     return at.startsWith("project")
@@ -183,8 +183,8 @@ export const fieldIssue = (issues: ReadonlyArray<TemplateIssue>, at: string, tem
 const optionalText = (value: string | undefined): string | undefined => (value === undefined || value.trim() === "" ? undefined : value.trim());
 
 /**
- * 저장 전에 초안을 다듬는다. 이름 · 열쇠 · 경로의 앞뒤 빈칸을 걷고, 비운 선택 칸(설명 · 목적 · 기본값 · 첫 말 · 이유)은 칸째 뺀다.
- * 고르는 칸이 아닌 칸의 고를 것도 뺀다. 화면이 빈 글을 남기면 기본값 · 첫 말의 규칙에 걸리기 때문이다.
+ * 저장 전에 초안을 다듬는다. 이름 · 키 · 경로의 앞뒤 빈칸을 걷고, 비운 선택 칸(설명 · 목적 · 기본값 · 첫 메시지 · 이유)은 칸째 뺀다.
+ * 선택 칸이 아닌 칸의 선택지도 뺀다. 화면이 빈 글을 남기면 기본값 · 첫 메시지의 규칙에 걸리기 때문이다.
  */
 export const cleanTemplate = (draft: Template): Template =>
 {
@@ -244,7 +244,7 @@ export const cleanTemplate = (draft: Template): Template =>
     };
 };
 
-/** 쉼표나 줄로 적은 목록을 나눈다(고를 것 · 폴더) */
+/** 쉼표나 줄로 적은 목록을 나눈다(선택지 · 폴더) */
 export const splitList = (text: string): ReadonlyArray<string> => text.split(/[\n,]/).map((item) => item.trim()).filter((item) => item !== "");
 
 /** 템플릿의 번호를 Console 의 꼴(`template_…`)로 적는다 */
@@ -299,10 +299,10 @@ export const permissionLabel = (permission: string): string =>
     return known === undefined ? permission : PERMISSION_COPY[known].title;
 };
 
-/** 칸의 종류. 고르는 칸은 고를 것을 함께 받는다 */
+/** 칸의 종류. 선택 칸은 선택지을 함께 받는다 */
 export const VARIABLE_KINDS: ReadonlyArray<{ readonly key: Template["variables"][number]["kind"]; readonly label: string }> = [
     { key: "text", label: "글" },
     { key: "url", label: "주소" },
     { key: "list", label: "목록" },
-    { key: "choice", label: "고르기" },
+    { key: "choice", label: "선택" },
 ];

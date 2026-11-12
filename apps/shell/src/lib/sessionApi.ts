@@ -9,7 +9,7 @@ import { paths } from "@/lib/paths";
  *
  * ⚠ **세션의 바꾸기는 Server Action 이다**(`(app)/_lib/sessionActions.ts`, 2026-11-12). 이 파일에 남은 `startSession` · `sendMessage` 는 첨부가 있는 말의 길뿐이다.
  *    첨부는 base64 로 JSON 몸에 실리고 파일 하나가 20MB(`MAX_UPLOAD_BYTES`)까지라 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘는다.
- *    ⚠ 큰 몸 예외 — 서명한 올리기 주소로 옮길 몫. 어느 길로 보낼지는 `components/session/sendDraft.ts` 가 고른다.
+ *    ⚠ 큰 몸 예외 — 서명한 업로드 주소로 옮길 몫. 어느 길로 보낼지는 `components/session/sendDraft.ts` 가 고른다.
  * ⚠ 실패는 던지지 않고 `undefined` 로 돌려준다. 부르는 쪽이 사람에게 보일 말을 고른다.
  */
 export interface Upload
@@ -47,7 +47,7 @@ const send = async (url: string, method: string, body?: unknown): Promise<Respon
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 첨부가 있는 첫 말로 새 세션을 연다. 세션 번호를 돌려준다 */
+/** 첨부가 있는 첫 메시지로 새 세션을 연다. 세션 번호를 돌려준다 */
 export const startSession = async (draft: OutgoingDraft): Promise<string | undefined> =>
 {
     const response = await send(paths.sessionsApi(), "POST", draft);

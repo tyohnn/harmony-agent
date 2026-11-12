@@ -32,8 +32,8 @@ import { useInstalledApps } from "./useInstalledApps";
  * 이 대화 상자를 연다(Claude Code 의 「클라우드 환경 편집」을 따른다).
  *
  * ⚠ 고칠 때(`environmentId`)는 호스팅을 글로만 보이고, 비밀을 바꿀 수 없는 사람에게는 비밀 단락이 읽기만 한다. 만들 때만 호스팅을 고른다.
- * ⚠ 기본 환경 · 보관한 환경에는 「환경 보관」이 서지 않는다. 보관한 환경은 양식이 꺼진다. 지우기는 두지 않는다.
- * ⚠ 검사는 서버가 한다(도메인의 `environmentIssues`). 메타데이터 줄은 겹친 열쇠가 저장할 때 합쳐지므로 보내기 전에 먼저 잰다.
+ * ⚠ 기본 환경 · 보관한 환경에는 「환경 보관」이 서지 않는다. 보관한 환경은 양식이 꺼진다. 삭제는 두지 않는다.
+ * ⚠ 검사는 서버가 한다(도메인의 `environmentIssues`). 메타데이터 줄은 겹친 키가 저장할 때 합쳐지므로 보내기 전에 먼저 잰다.
  */
 type Loaded =
     | { readonly kind: "loading" }
@@ -215,7 +215,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
                     <AlertDialogContent>
                         <AlertDialogHeader>
                             <AlertDialogTitle>환경을 보관할까요?</AlertDialogTitle>
-                            <AlertDialogDescription>보관하면 고칠 수 없고 새 배포에서 고를 수 없어요. 이미 쓰는 배포는 그대로 돌아요.</AlertDialogDescription>
+                            <AlertDialogDescription>보관하면 고칠 수 없고 새 배포에서 선택할 수 없어요. 이미 쓰는 배포는 그대로 실행돼요.</AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>닫기</AlertDialogCancel>

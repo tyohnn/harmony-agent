@@ -1,5 +1,5 @@
 /**
- * 앱이 배포를 깨우는 MCP Events 구독(8b). 앱의 MCP 서버가 사건을 내면 우리 창이 그 사건으로 배포를 깨운다.
+ * 앱이 배포를 실행하는 MCP Events 구독(8b). 앱의 MCP 서버가 사건을 내면 우리 창이 그 사건으로 배포를 깨운다.
  *
  * 모양은 MCP Events 초안(SEP-3415, 프로토콜 2026-07-28)과 ChatGPT 의 「MCP Events」 문서를 따른다.
  *
@@ -44,7 +44,7 @@ export interface AppSubscription
 /** 구독을 세우거나 바꿀 때 받는 칸. 같은 앱 · 같은 배포의 구독이 있으면 그 번호와 만든 때는 두고 나머지를 바꾼다 */
 export type NewAppSubscription = Omit<AppSubscription, "tenantId" | "createdAt" | "updatedAt"> & { readonly now: string };
 
-/** 실행 기록에 남기는 「무엇이 깨웠나」. 앱을 지운 뒤에도 기록이 읽히도록 앱의 이름을 함께 둔다 */
+/** 실행 기록에 남기는 「무엇이 깨웠나」. 앱을 삭제한 뒤에도 기록이 읽히도록 앱의 이름을 함께 둔다 */
 export interface AppEventSource
 {
     readonly type: "app_event";
@@ -82,7 +82,7 @@ export const readEventList = (result: unknown): ReadonlyArray<ListedEvent> =>
     });
 };
 
-/** 서버가 사건을 낸다고 알렸는지. ChatGPT 는 능력의 `events` 를, SEP-3415 는 `extensions` 의 열쇠를 읽는다. 둘 다 받는다 */
+/** 서버가 사건을 낸다고 알렸는지. ChatGPT 는 능력의 `events` 를, SEP-3415 는 `extensions` 의 키를 읽는다. 둘 다 받는다 */
 export const hasEventsCapability = (capabilities: unknown): boolean =>
     isRecord(capabilities) && (isRecord(capabilities.events) || (isRecord(capabilities.extensions) && isRecord(capabilities.extensions[EVENTS_EXTENSION])));
 
@@ -143,7 +143,7 @@ export type ChosenEvents =
     | { readonly ok: true; readonly names: ReadonlyArray<string> }
     | { readonly ok: false; readonly reason: "empty" | "unknown"; readonly unknown: ReadonlyArray<string> };
 
-/** 사람이 고른 사건의 이름. 앱이 낸 차례대로 겹치지 않게 두고, 앱이 내지 않는 이름이 있으면 거절한다 */
+/** 사람이 선택한 사건의 이름. 앱이 낸 차례대로 겹치지 않게 두고, 앱이 내지 않는 이름이 있으면 거절한다 */
 export const chooseEvents = (chosen: ReadonlyArray<string>, listed: ReadonlyArray<ListedEvent>): ChosenEvents =>
 {
     const unknown = chosen.filter((name) => !listed.some((event) => event.name === name));

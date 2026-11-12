@@ -51,14 +51,14 @@ export const TapeCall = Schema.Struct({
 export type TapeCall = typeof TapeCall.Type;
 
 /**
- * 세션 하나의 첫 말(2026-11-10). 뜨는 동안 차례를 연 세션마다 처음 한 번 적는다. 에이전트가 연 세션(전한 말 · 위임)은 첫 말을 모델이 지어
- * 시나리오에 없으므로, 재생은 이 줄의 첫 말로 그 세션의 줄을 찾는다(`sessionOfPrompt`). 첫 말은 테이프에서 나온 모델의 글이라 재생에서도 같다
+ * 세션 하나의 첫 메시지(2026-11-10). 뜨는 동안 차례를 연 세션마다 처음 한 번 적는다. 에이전트가 연 세션(전한 메시지 · 위임)은 첫 메시지를 모델이 지어
+ * 시나리오에 없으므로, 재생은 이 줄의 첫 메시지로 그 세션의 줄을 찾는다(`sessionOfPrompt`). 첫 메시지는 테이프에서 나온 모델의 글이라 재생에서도 같다
  */
 export const TapeSession = Schema.Struct({ kind: Schema.Literal("session"), session: Schema.Number, prompt: Schema.String });
 
 export type TapeSession = typeof TapeSession.Type;
 
-/** 테이프 파일을 읽는다. 머리가 없거나 줄이 하나라도 맞지 않으면 `undefined` 다. 세션의 첫 말 줄이 없는 옛 테이프도 읽는다 */
+/** 테이프 파일을 읽는다. 머리가 없거나 줄이 하나라도 맞지 않으면 `undefined` 다. 세션의 첫 메시지 줄이 없는 옛 테이프도 읽는다 */
 export const decodeTape = (text: string): { readonly header: TapeHeader; readonly calls: ReadonlyArray<TapeCall>; readonly sessions: ReadonlyArray<TapeSession> } | undefined =>
 {
     const lines = text.split("\n").filter((line) => line.trim() !== "").map(parse);
@@ -79,13 +79,13 @@ export const decodeTape = (text: string): { readonly header: TapeHeader; readonl
     };
 };
 
-/** 첫 말의 절대 경로. 자리의 폴더처럼 뜬 곳마다 다르고, 테이프에 남으면 뜬 사람의 디스크가 저장소에 실린다 */
+/** 첫 메시지의 절대 경로. 자리의 폴더처럼 뜬 곳마다 다르고, 테이프에 남으면 뜬 사람의 디스크가 저장소에 실린다 */
 const ABSOLUTE_PATH = /(?<![\w.])\/(?:[^\s/"'`]+\/)+[^\s"'`]*/g;
 
-/** 세션의 첫 말을 견줄 열쇠. 앞뒤 빈칸 · 절대 경로 · 장부 번호는 걷는다. 테이프에 적을 때도 이 열쇠로 적는다 */
+/** 세션의 첫 메시지를 견줄 키. 앞뒤 빈칸 · 절대 경로 · 장부 번호는 걷는다. 테이프에 적을 때도 이 키로 적는다 */
 export const promptKey = (prompt: string): string => prompt.trim().replace(ABSOLUTE_PATH, "{{path}}").replace(LEDGER_ID, ID_MARK);
 
-/** 첫 말이 같은 테이프의 세션 번호 */
+/** 첫 메시지가 같은 테이프의 세션 번호 */
 export const sessionOfPrompt = (sessions: ReadonlyArray<TapeSession>, prompt: string): number | undefined =>
     sessions.find((entry) => promptKey(entry.prompt) === promptKey(prompt))?.session;
 
@@ -149,7 +149,7 @@ export const mergeDeltas = (body: string): string =>
     return `${out.join("\n\n")}\n\n`;
 };
 
-/** 짝지을 열쇠: 길 · 모델 · 마지막 말. 마지막 말은 글 블록과 도구 결과의 표지를 잇고, 숫자는 걷는다(남은 토큰 수가 매번 달라서다) */
+/** 짝지을 키: 길 · 모델 · 마지막 말. 마지막 말은 글 블록과 도구 결과의 표지를 잇고, 숫자는 걷는다(남은 토큰 수가 매번 달라서다) */
 export interface RequestKeys
 {
     readonly route: string;

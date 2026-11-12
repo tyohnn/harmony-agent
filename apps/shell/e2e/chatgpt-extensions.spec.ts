@@ -49,7 +49,7 @@ test.describe("ChatGPT 확장", () =>
         expect((await request.post("/api/apps", { data: MANIFEST })).status()).toBe(201);
     });
 
-    test("화면 하나마다 다른 openai/widgetSessionId 가 도구 결과와 화면이 부른 도구의 답에 실리고, 옛 이름 private 의 도구는 화면이 부르며, 그 호출에 가명 · 세션 · 지역의 힌트가 실린다", async ({ page, request }) =>
+    test("화면 하나마다 다른 openai/widgetSessionId 가 도구 결과와 화면이 호출한 도구의 답에 실리고, 옛 이름 private 의 도구는 화면이 부르며, 그 호출에 가명 · 세션 · 지역의 힌트가 실린다", async ({ page, request }) =>
     {
         await open(page);
 
@@ -143,14 +143,14 @@ test.describe("ChatGPT 확장", () =>
 
         await inside.getByRole("button", { name: "우유 사기" }).click();
         await expect(inside.getByRole("heading", { name: "카드 · 우유 사기" })).toBeVisible();
-        // 창이 화면 안의 이동을 기록에 올린 뒤(「뒤로」가 선 뒤)에 브라우저의 뒤로 가기를 누른다
+        // 창이 화면 안의 이동을 기록에 업로드한 뒤(「뒤로」가 선 뒤)에 브라우저의 뒤로 가기를 누른다
         await expect(overlay.getByRole("button", { name: "뒤로" })).toBeVisible();
         await page.evaluate(() => window.history.back());
         await expect(inside.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("chatgpt-extensions.png") });
     });
 
-    test("크게 보기는 곁칸을 연 채여도 대화 칸부터 곁칸까지 콘텐츠 칸 전체를 덮고, 입력칸은 그 위에 떠 있으며, 화면이 받은 높이를 maxHeight 로 알리고, 닫으면 대화 안으로 돌아온다", async ({ page }) =>
+    test("크게 보기는 사이드 패널을 연 채여도 대화 칸부터 사이드 패널까지 콘텐츠 칸 전체를 덮고, 입력칸은 그 위에 떠 있으며, 화면이 받은 높이를 maxHeight 로 알리고, 닫으면 대화 안으로 돌아온다", async ({ page }) =>
     {
         await page.setViewportSize({ width: 1440, height: 900 });
         await open(page);
@@ -173,7 +173,7 @@ test.describe("ChatGPT 확장", () =>
 
         await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
 
-        // 덮는 자리는 무대(콘텐츠 칸) 전체다. 대화 칸의 왼쪽 끝에서 시작해 연 곁칸의 오른쪽 끝까지 간다
+        // 덮는 자리는 무대(콘텐츠 칸) 전체다. 대화 칸의 왼쪽 끝에서 시작해 연 사이드 패널의 오른쪽 끝까지 간다
         const box = await overlay.boundingBox();
 
         expect(box).toEqual(stageBox);
@@ -200,7 +200,7 @@ test.describe("ChatGPT 확장", () =>
         await expect(inside.getByRole("status")).toHaveAttribute("data-max-height", String(Math.round(areaBox?.height ?? 0)));
         await page.screenshot({ path: test.info().outputPath("fullscreen-after.png") });
 
-        // 닫으면 층이 비고, 화면은 대화 안으로 돌아와 입력칸과 곁칸도 제자리에 선다
+        // 닫으면 층이 비고, 화면은 대화 안으로 돌아와 입력칸과 사이드 패널도 제자리에 선다
         await overlay.getByRole("button", { name: "닫기" }).click();
         await expect(overlay).toHaveCount(0);
         await expect(widgets(page).nth(1)).toHaveAttribute("data-mode", "inline");

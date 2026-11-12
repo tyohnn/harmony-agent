@@ -5,7 +5,7 @@ import { BLANK, expectCurrentOrg, openOrgMenu, switchOrg } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 조직 고르기와 로그인(12단계). 완료 조건: 두 조직을 오가도 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 · 앱이 보이지 않는다.
+ * 조직 선택와 로그인(12단계). 완료 조건: 두 조직을 오가도 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 · 앱이 보이지 않는다.
  *
  * 「나」는 Playground 와 이웃 조직의 구성원이고, 「이웃」은 이웃 조직만의 구성원이다(커널의 `auth/seed.ts`).
  *

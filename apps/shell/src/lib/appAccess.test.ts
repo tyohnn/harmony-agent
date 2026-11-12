@@ -7,16 +7,16 @@ describe("앱에게 더 준 것의 말", () =>
     it("앱이 한 일은 사람이 읽는 이름으로 적고, 화면의 도구는 도구 이름을 함께 적는다", () =>
     {
         expect(callLabel("memory.write")).toBe("메모리 쓰기");
-        expect(callLabel("widget.tool", { tool: "complete_card" })).toBe("화면에서 도구 부르기 · complete_card");
+        expect(callLabel("widget.tool", { tool: "complete_card" })).toBe("화면에서 도구 호출 · complete_card");
     });
 
-    it("결과는 허용 · 거절 · 실패 셋이다. 열쇠가 틀렸거나 권한이 없으면 거절이고, 오류로 답한 화면의 도구는 실패다", () =>
+    it("결과는 허용 · 거절 · 실패 셋이다. 키가 틀렸거나 권한이 없으면 거절이고, 오류로 답한 화면의 도구는 실패다", () =>
     {
         expect([200, 201, 401, 403, 404, 409].map((status) => outcomeLabel(status))).toEqual(["허용", "허용", "거절", "거절", "실패", "실패"]);
         expect(outcomeLabel(200, { tool: "schedule_reminder", outcome: "error" })).toBe("실패");
     });
 
-    it("알림을 보낸 이는 앱의 이름이거나 에이전트 배포의 이름이고, 지운 배포는 「에이전트」다", () =>
+    it("알림을 보낸 이는 앱의 이름이거나 에이전트 배포의 이름이고, 삭제한 배포는 「에이전트」다", () =>
     {
         expect(noticeFrom({ type: "app_actor", appId: "sample-todo", appName: "할 일 카드" }, {})).toBe("할 일 카드");
         expect(noticeFrom({ type: "session_actor", sessionId: "s", instanceId: "d1" }, { d1: "팀장" })).toBe("팀장");

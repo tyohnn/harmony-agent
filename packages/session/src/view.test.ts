@@ -40,7 +40,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.filter((turn) => turn.kind === "replied")).toEqual([{ kind: "replied", id: "m1:1", text: "고칠게요.", streaming: false }]);
     });
 
-    it("이어서 부른 도구는 한 묶음에 들어가고, 말이 끼면 새 묶음이 선다", () =>
+    it("이어서 호출한 도구는 한 패키지에 들어가고, 말이 끼면 새 묶음이 선다", () =>
     {
         const view = fold([started, said, read, edit]);
 
@@ -175,7 +175,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "notice:3", text: "멈췄어요" });
     });
 
-    it("조각이 끊겨도 차례는 끝나지 않는다. 마감에 닿았으면 도는 중이고, 사람의 답을 기다리느라 멈췄으면 기다리는 중이다", () =>
+    it("조각이 끊겨도 차례는 끝나지 않는다. 마감에 닿았으면 실행 중이고, 사람의 답을 기다리느라 멈췄으면 기다리는 중이다", () =>
     {
         const sliced = (reason: "deadline" | "approval") => fold([started, said, edit, { kind: "turn.sliced", reason, retry: [], cut: [], costUsd: 0.1 }]);
 
@@ -294,7 +294,7 @@ describe("세션 화면 상태", () =>
             ...memoryCall("m4", "create", { path: "/memories/dm/x.md", file_text: "x" }),
             { kind: "tool.returned", toolUseId: "m4", output: "frontmatter 가 없어요", isError: true },
             ...memoryCall("m5", "delete", { path: "/memories/dm/y.md" }),
-            { kind: "tool.returned", toolUseId: "m5", output: "지웠어요", isError: false },
+            { kind: "tool.returned", toolUseId: "m5", output: "삭제했어요", isError: false },
             ...memoryCall("m6", "view", { path: "/memories/dm/" }),
             { kind: "tool.returned", toolUseId: "m6", output: "MEMORY.md", isError: false },
         ]);
@@ -306,7 +306,7 @@ describe("세션 화면 상태", () =>
         ]);
     });
 
-    it("차례 끝에 드라이브에 올린 파일 · 사본 · 올리지 않은 파일이 까닭마다 알림으로 서고, 폴더는 공간의 이름으로 바뀐다", () =>
+    it("차례 끝에 드라이브에 업로드한 파일 · 사본 · 올리지 않은 파일이 까닭마다 알림으로 서고, 폴더는 공간의 이름으로 바뀐다", () =>
     {
         const view = fold([started, said, {
             kind: "drive.synced",
@@ -317,8 +317,8 @@ describe("세션 화면 상태", () =>
         }]);
 
         expect(view.turns.slice(1)).toEqual([
-            { kind: "notice", id: "drive:1:uploaded", text: "드라이브에 올렸어요 · 캠페인 공간/보고서.md, DM 공간/메모.txt" },
-            { kind: "notice", id: "drive:1:copied", text: "다른 사람이 먼저 고쳐서 사본으로 올렸어요 · 캠페인 공간/표 (리서처 고침).xlsx" },
+            { kind: "notice", id: "drive:1:uploaded", text: "드라이브에 업로드했어요 · 캠페인 공간/보고서.md, DM 공간/메모.txt" },
+            { kind: "notice", id: "drive:1:copied", text: "다른 사람이 먼저 고쳐서 사본으로 업로드했어요 · 캠페인 공간/표 (리서처 고침).xlsx" },
             { kind: "notice", id: "drive:1:wider", text: "더 많은 사람이 보는 공간이라 올리지 않았어요 · 마케팅 공간/a.md" },
             { kind: "notice", id: "drive:1:readonly", text: "읽기만 하는 공간이라 올리지 않았어요 · agent/노트.md" },
             { kind: "notice", id: "drive:1:conflict", text: "다른 사람이 먼저 고쳤는데 사본도 올리지 못했어요 · 캠페인 공간/표2.md" },
@@ -327,19 +327,19 @@ describe("세션 화면 상태", () =>
         ]);
     });
 
-    it("한 묶음에 파일이 넷 이상이면 셋만 적고 나머지는 「외 N개」로 줄인다", () =>
+    it("한 패키지에 파일이 넷 이상이면 셋만 적고 나머지는 「외 N개」로 줄인다", () =>
     {
         const view = fold([started, said, { kind: "drive.synced", uploaded: ["project/a.md", "project/b.md", "project/c.md", "project/d.md", "project/e.md"], copied: [], held: [] }]);
 
-        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "drive:1:uploaded", text: "드라이브에 올렸어요 · project/a.md, project/b.md, project/c.md 외 2개" });
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "drive:1:uploaded", text: "드라이브에 업로드했어요 · project/a.md, project/b.md, project/c.md 외 2개" });
     });
 
-    it("드라이브에 올린 것이 없으면 알림이 서지 않는다", () =>
+    it("드라이브에 업로드한 것이 없으면 알림이 서지 않는다", () =>
     {
         expect(fold([started, said, { kind: "drive.synced", uploaded: [], copied: [], held: [] }]).turns).toHaveLength(1);
     });
 
-    it("채널 스레드의 차례에 커널이 브리핑을 붙이면 사람의 말 뒤에 알림이 서고, 사람의 말은 그대로다", () =>
+    it("채널 스레드의 차례에 커널이 브리핑을 붙이면 사용자 메시지 뒤에 알림이 서고, 사용자 메시지는 그대로다", () =>
     {
         const first = fold([started, said, { kind: "channel.briefed", mode: "first", text: "<channel-briefing>…</channel-briefing>", tokens: 900, cut: [] }]);
         const delta = fold([started, said, { kind: "channel.briefed", mode: "delta", text: "<channel-briefing>…</channel-briefing>", tokens: 40, cut: [] }]);
@@ -349,7 +349,7 @@ describe("세션 화면 상태", () =>
         expect(delta.turns.at(-1)).toMatchObject({ text: "스레드에 새로 온 말을 함께 보냈어요" });
     });
 
-    it("코디네이터의 채널 세션에 커널이 브리핑을 붙여도 사람의 말 뒤에 채널 브리핑 알림이 선다. 지난 녹취의 하루 브리핑(day)도 같다", () =>
+    it("코디네이터의 채널 세션에 커널이 브리핑을 붙여도 사용자 메시지 뒤에 채널 브리핑 알림이 선다. 지난 녹취의 하루 브리핑(day)도 같다", () =>
     {
         const now = fold([started, said, { kind: "channel.briefed", mode: "channel", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
         const past = fold([started, said, { kind: "channel.briefed", mode: "day", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
@@ -405,7 +405,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toEqual(["완료했어요: 카피 세 줄을 정리했어요"]);
     });
 
-    it("에이전트가 전한 말은 보낸 에이전트의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다. 사람의 말에는 이름이 없다", () =>
+    it("에이전트가 전한 메시지는 보낸 에이전트의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다. 사용자 메시지에는 이름이 없다", () =>
     {
         const relay = { via: "thread.send", from: { instanceId: "i1", name: "팀장" }, sessionId: "s0", origin: "s9#0", hops: 2 } as const;
         const view = fold([
@@ -441,7 +441,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.map((turn) => turn.kind)).toEqual(["said", "calls", "notice", "calls", "notice", "calls"]);
     });
 
-    it("보낸 말에 붙인 것(고른 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
+    it("보낸 말에 붙인 것(선택한 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
     {
         const attachment = { kind: "image", name: "a.png", mediaType: "image/png", size: 10, path: ".attachments/a.png" } as const;
         const view = fold([started, { kind: "user.said", text: "이것 봐 줘", options: { model: "haiku-5.5", effort: "low" }, excerpts: ["앞선 답"], attachments: [attachment] }]);

@@ -19,7 +19,7 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "코디네이터를 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "코디네이터를 선택해 주세요." }, { status: 400 });
     }
 
     const project = await setProjectCoordinator((await params).id, body.value.coordinator, kernel);
@@ -36,7 +36,7 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if (project === "outsider")
     {
-        return Response.json({ error: "코디네이터는 프로젝트에 함께하는 에이전트 가운데서 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "코디네이터는 프로젝트에 함께하는 에이전트 가운데서 선택해 주세요." }, { status: 400 });
     }
 
     return project === undefined ? Response.json({ error: "프로젝트가 없어요." }, { status: 404 }) : Response.json(project);

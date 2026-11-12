@@ -121,7 +121,7 @@ const wideningItems = (widening: Widening | undefined): ReadonlyArray<ApprovalIt
         ? []
         : [
             ...(widening.file === undefined ? [] : [{ label: "파일", value: widening.file }]),
-            ...(widening.message === undefined ? [] : [{ label: "말", value: widening.message }]),
+            ...(widening.message === undefined ? [] : [{ label: "메시지", value: widening.message }]),
         ];
 
 /**
@@ -148,7 +148,7 @@ export const approvalItems = (input: Readonly<Record<string, unknown>>, options:
 const flat = (text: string): string => text.replace(/\s+/g, " ");
 
 /**
- * 사건 곁칸의 한 줄. 개발 도구라 사건의 이름(`kind`)을 그대로 보이고, 옆에 무엇에 대한 사건인지 짧게 붙인다.
+ * 사건 사이드 패널의 한 줄. 개발 도구라 사건의 이름(`kind`)을 그대로 보이고, 옆에 무엇에 대한 사건인지 짧게 붙인다.
  */
 export const eventDetail = (event: SessionEvent): string =>
 {
@@ -172,7 +172,7 @@ export const eventDetail = (event: SessionEvent): string =>
         case "drive.synced":
             return `올림 ${event.uploaded.length} · 사본 ${event.copied.length} · 올리지 않음 ${event.held.length}`;
         case "channel.briefed":
-            return `${event.mode === "first" ? "첫 차례" : event.mode === "delta" ? "새 말" : event.mode === "dm" ? "DM" : "채널 세션"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
+            return `${event.mode === "first" ? "첫 턴" : event.mode === "delta" ? "새 메시지" : event.mode === "dm" ? "DM" : "채널 세션"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
         case "channel.noted":
             return `${short(flat(event.title), 32)} · ${event.agent}`;
         case "thread.completed":
@@ -220,7 +220,7 @@ export const eventDetail = (event: SessionEvent): string =>
     }
 };
 
-/** 접힌 도구 호출 묶음의 한 줄. 실물은 종류별로 센다(「생성됨 파일 8개, 실행됨 명령 11개, 3개 실패 · +1230 −0」) */
+/** 접힌 도구 호출 패키지의 한 줄. 실물은 종류별로 센다(「생성됨 파일 8개, 실행됨 명령 11개, 3개 실패 · +1230 −0」) */
 export interface CallsSummary
 {
     readonly text: string;
@@ -233,7 +233,7 @@ type SummaryCall = { readonly name: string; readonly input: Readonly<Record<stri
 /** 끝의 줄바꿈 하나는 줄로 세지 않는다. 빈 글은 0 줄이다 */
 const linesOf = (text: string): ReadonlyArray<string> => (text === "" ? [] : text.replace(/\n$/, "").split("\n"));
 
-/** 가운데 칸이 이보다 많으면 공통 부분열을 찾지 않는다. 편집 하나의 글은 대개 수십 줄이라 이 한도에 닿지 않는다 */
+/** 가운데 칸이 이보다 많으면 공통 부분열을 찾지 않는다. 편집 하나의 글은 대개 수십 줄이라 이 한도에 연결할 수 없는다 */
 const LCS_LIMIT = 1_000_000;
 
 /** 두 줄 목록의 가장 긴 공통 부분열의 길이. 한 줄씩만 들고 센다 */
@@ -256,9 +256,9 @@ const commonLines = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): number
 };
 
 /**
- * 고치기 전과 뒤의 글에서 넣은 줄과 지운 줄을 센다. git 의 numstat 처럼 같은 줄은 세지 않는다.
+ * 고치기 전과 뒤의 글에서 넣은 줄과 삭제한 줄을 센다. git 의 numstat 처럼 같은 줄은 세지 않는다.
  *
- * ⚠ **지울 글을 통째로 지운 줄로 세지 않는다.** 모델은 고칠 자리를 하나로 집으려고 앞뒤의 줄을 지울 글에 함께 넣는다. 그 줄까지
+ * ⚠ **지울 글을 통째로 삭제한 줄로 세지 않는다.** 모델은 고칠 자리를 하나로 집으려고 앞뒤의 줄을 지울 글에 함께 넣는다. 그 줄까지
  *    세면 한 줄을 더한 편집이 「+3 −2」가 된다. 앞뒤의 같은 줄을 떼고, 남은 가운데에서 공통 부분열을 뺀다.
  */
 const lineDiff = (before: string, after: string): { readonly added: number; readonly removed: number } =>
@@ -335,7 +335,7 @@ interface Tally
 const sameFiles = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((path) => b.has(path));
 
 /**
- * 접힌 도구 호출 묶음의 한 줄과 바꾼 줄 수. 실물 앱의 화면 사진에 보인 줄 다섯(2026-11-05)에서 규칙을 읽었다.
+ * 접힌 도구 호출 패키지의 한 줄과 바꾼 줄 수. 실물 앱의 화면 사진에 보인 줄 다섯(2026-11-05)에서 규칙을 읽었다.
  *
  * - 종류는 처음 나온 차례대로 쉼표로 잇는다. 명령은 호출의 수(「실행됨 명령 11개」)를, 파일은 서로 다른 파일의 수(「생성됨 파일 8개」)를 센다.
  * - 같은 파일들을 만들고 고쳤으면 「생성됨 및 편집함 apps.test.ts」 하나로 묶는다. 만든 파일과 고친 파일이 다르면 따로 센다.
@@ -345,7 +345,7 @@ const sameFiles = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a
  *    - 파일 이름은 종류가 둘 이하일 때만 쓴다. 종류가 넷인 사진은 파일이 하나여도 「읽음 파일 1개」였고, 종류가 둘인 사진 둘은 이름을 썼다.
  *    - 종류가 하나면 실패를 괄호에 넣는다(「실행됨 명령 4개 (1개 실패)」). 그 사진만 종류가 하나였다.
  *    - 실패는 도구가 오류로 답한 것(`failed`)만 센다. 사람이 거절한 것(`rejected`)은 세지 않는다.
- *    - 실패하거나 거절된 호출은 파일을 바꾸지 않았으므로 줄 수에 넣지 않는다. 도는 중인 호출은 넣는다.
+ *    - 실패하거나 거절된 호출은 파일을 바꾸지 않았으므로 줄 수에 넣지 않는다. 실행 중인 호출은 넣는다.
  *    - 검색(`Grep` · `Glob`)은 「검색함 패턴 N개」, 하위 에이전트(`Task` · `Agent`)는 「실행됨 하위 에이전트 N개」, 그 밖의 도구는
  *      「사용함 <도구> N번」이다.
  */

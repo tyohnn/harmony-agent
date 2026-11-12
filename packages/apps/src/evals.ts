@@ -6,9 +6,9 @@ import type { TestCase } from "./submission";
  * 콘솔의 평가(7d-4). 개발자가 앱마다 평가 세트를 두고, 판 하나에 돌려 이전 실행과 견준다.
  *
  * ⚠ **자동 판정은 도구로만 한다.** 성공 케이스는 기대한 도구를 모두 불렀고 그 앱의 도구가 하나도 실패하지 않았으면 통과, 실패 케이스(앱이
- *    나서지 말아야 할 말)는 그 앱의 도구를 하나도 부르지 않았으면 통과다. 「보여야 할 것」은 사람이 답과 나란히 읽고 판단한다.
- * ⚠ 케이스의 출처는 셋이다. 제출의 테스트 케이스(성공 5 · 실패 3) · 공유된 대화에서 고른 말 · 손으로 적은 것.
- * ⚠ 평가 세트와 실행은 묶음의 것이고 조직의 경계를 건너는 전역 표다. 공유된 대화에서 고른 말은 가명이 된 글 그대로 담긴다.
+ *    호출되지 말아야 할 프롬프트)는 그 앱의 도구를 하나도 호출하지 않았으면 통과다. 「보여야 할 것」은 사람이 답과 나란히 읽고 판단한다.
+ * ⚠ 케이스의 출처는 셋이다. 제출의 테스트 케이스(성공 5 · 실패 3) · 공유된 대화에서 선택한 말 · 손으로 적은 것.
+ * ⚠ 평가 세트와 실행은 패키지의 것이고 조직의 경계를 건너는 전역 표다. 공유된 대화에서 선택한 말은 가명이 된 글 그대로 담긴다.
  */
 export type EvalKind = "positive" | "negative";
 
@@ -46,7 +46,7 @@ export interface EvalResult
 {
     readonly caseId: string;
     readonly passed: boolean;
-    /** 떨어진 까닭(사람의 말). 통과면 비어 있다 */
+    /** 떨어진 까닭(사용자 메시지). 통과면 비어 있다 */
     readonly reasons: ReadonlyArray<string>;
     readonly outcome: EvalOutcome;
 }
@@ -81,14 +81,14 @@ const CaseInput = Schema.Struct({
 
 export type CaseRead = { readonly ok: true; readonly value: Pick<EvalCase, "kind" | "prompt" | "expectation" | "expectTools"> } | { readonly ok: false; readonly reason: string };
 
-/** 손으로 적거나 대화에서 고른 케이스를 읽는다. 실패 케이스는 기대한 도구를 두지 않는다 */
+/** 손으로 적거나 대화에서 선택한 케이스를 읽는다. 실패 케이스는 기대한 도구를 두지 않는다 */
 export const readEvalCase = (input: unknown): CaseRead =>
 {
     const decoded = Schema.decodeUnknownOption(CaseInput)(input);
 
     if (Option.isNone(decoded))
     {
-        return { ok: false, reason: "케이스의 칸을 읽지 못했어요. 종류 · 말 · 도구 이름을 확인해 주세요." };
+        return { ok: false, reason: "케이스의 칸을 읽지 못했어요. 종류 · 프롬프트 · 도구 이름을 확인해 주세요." };
     }
 
     const prompt = decoded.value.prompt.trim();
@@ -124,14 +124,14 @@ export const gradeCase = (evalCase: Pick<EvalCase, "kind" | "expectTools">, outc
 
     if (evalCase.kind === "negative")
     {
-        return outcome.toolsCalled.length === 0 ? { passed: true, reasons: [] } : { passed: false, reasons: [`나서지 말아야 할 말에 ${[...new Set(outcome.toolsCalled)].join(", ")}를 불렀어요.`] };
+        return outcome.toolsCalled.length === 0 ? { passed: true, reasons: [] } : { passed: false, reasons: [`호출되지 말아야 할 프롬프트에 ${[...new Set(outcome.toolsCalled)].join(", ")}를 불렀어요.`] };
     }
 
     const missing = evalCase.expectTools.filter((tool) => !outcome.toolsCalled.includes(tool));
     const reasons = [
-        ...missing.map((tool) => `${tool}를 부르지 않았어요.`),
+        ...missing.map((tool) => `${tool}를 호출하지 않았어요.`),
         ...[...new Set(outcome.failedTools)].map((tool) => `${tool}가 실패했어요.`),
-        ...(evalCase.expectTools.length === 0 && outcome.toolsCalled.length === 0 ? ["앱의 도구를 하나도 부르지 않았어요."] : []),
+        ...(evalCase.expectTools.length === 0 && outcome.toolsCalled.length === 0 ? ["앱의 도구를 하나도 호출하지 않았어요."] : []),
     ];
 
     return { passed: reasons.length === 0, reasons };

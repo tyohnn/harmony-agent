@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 /**
- * 세션의 사건(`./events`)이 함께 쓰는 칸들: 쓴 토큰 · 승인의 답 · 차례의 선택 · 붙인 파일 · 전한 말의 꼬리표 · 말한 사람 · 채널에서 들어온 말.
+ * 세션의 사건(`./events`)이 함께 쓰는 칸들: 쓴 토큰 · 승인의 답 · 차례의 선택 · 붙인 파일 · 전한 메시지의 꼬리표 · 말한 사람 · 채널에서 들어온 말.
  * ⚠ 칸을 고치면 녹취를 읽지 못하게 된다. 더할 때는 `optionalKey` 로 더한다(`./events` 의 설명).
  */
 
@@ -19,7 +19,7 @@ export const Decision = Schema.Literals(["allow", "always", "deny"]);
 
 export type Decision = typeof Decision.Type;
 
-/** 사람이 말을 보낼 때 입력칸에서 고른 것. 실물 세션은 이 값으로 그 차례의 SDK 를 연다 */
+/** 사람이 말을 보낼 때 입력칸에서 선택한 것. 실물 세션은 이 값으로 그 차례의 SDK 를 연다 */
 export const TurnOptions = Schema.Struct({
     model: Schema.optionalKey(Schema.String),
     effort: Schema.optionalKey(Schema.String),
@@ -41,11 +41,11 @@ export const Attachment = Schema.Struct({
 export type Attachment = typeof Attachment.Type;
 
 /**
- * 에이전트가 다른 세션에 전한 말의 꼬리표(10c-4). 사람이 아니라 에이전트가 시스템 도구로 보낸 말이면 `user.said` 에 붙는다.
+ * 에이전트가 다른 세션에 전한 메시지의 꼬리표(10c-4). 사람이 아니라 에이전트가 시스템 도구로 보낸 말이면 `user.said` 에 붙는다.
  *
  * - `via`: 어느 도구로 왔나. 새 스레드를 열며(`thread.open`, 맡기기와 자기 스레드 모두) · 이미 있는 스레드에(`thread.send`), 스레드의 에이전트가
  *   코디네이터에게(`coordinator.send`) 보냈다. `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구라 지난 사건을 읽으려고만 남긴다.
- * - `origin` · `hops`: 사슬. 처음 차례(사람의 말 · 시계 · 웹훅이 연 차례)의 번호와, 그 뒤 에이전트끼리 몇 번째로 전한 말인지다.
+ * - `origin` · `hops`: 사슬. 처음 차례(사용자 메시지 · 시계 · 웹훅이 연 차례)의 번호와, 그 뒤 에이전트끼리 몇 번째로 전한 메시지인지다.
  *   커널이 이 둘로 사람이 끼지 않은 전하기를 센다.
  */
 export const Relay = Schema.Struct({
@@ -62,10 +62,10 @@ export const Relay = Schema.Struct({
 export type Relay = typeof Relay.Type;
 
 /**
- * 말을 보낸 사람(12b). 창의 사람이 보낸 말에만 붙는다. 공유 스레드의 승인은 그 차례를 시작한 사람만 하므로, 커널은 차례의 첫 말에서 이
+ * 말을 보낸 사람(12b). 창의 사람이 보낸 말에만 붙는다. 공유 스레드의 승인은 그 차례를 시작한 사람만 하므로, 커널은 차례의 첫 메시지에서 이
  * 사람을 읽어 승인의 답을 판정하고 화면은 남이 시작한 차례의 승인 카드를 기다리는 중으로 그린다.
  *
- * ⚠ 에이전트가 전한 말 · 일정 · 웹훅이 연 차례에는 없다. 녹취에도 없어서 재생은 지금 보낸 사람을 싣는다.
+ * ⚠ 에이전트가 전한 메시지 · 일정 · 웹훅이 연 차례에는 없다. 녹취에도 없어서 재생은 지금 보낸 사람을 싣는다.
  */
 export const SpeakerRef = Schema.Struct({ userId: Schema.String, name: Schema.String });
 
@@ -112,12 +112,12 @@ export type ChannelInbound = typeof ChannelInbound.Type;
 
 /**
  * 그 말을 한 사람. 창에서 보낸 이(`by`)가 먼저이고, 사람이 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람(`inbound.person`)이다.
- * 그 말로 시작한 차례의 승인은 이 사람만 한다(12b). 에이전트가 전한 말 · 스레드 끝 알림으로 깨운 말에는 없다.
+ * 그 말로 시작한 차례의 승인은 이 사람만 한다(12b). 에이전트가 전한 메시지 · 스레드 끝 알림으로 깨운 말에는 없다.
  */
 export const speakerOf = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): SpeakerRef | undefined => message.by ?? message.inbound?.person;
 
 /**
- * 사람이 입력칸에서 `@` 로 고른 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
+ * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
  * 커널은 DM 에서만 그 사람의 범위로 읽어 그 차례의 모델 입력 앞에 붙이고, 앱은 그 차례에 곧바로 싣는다(`mention-context.ts`).
  */
 export const Mention = Schema.Union([
@@ -133,15 +133,15 @@ export const CommentOrigin = Schema.Struct({ threadId: Schema.String });
 
 export type CommentOrigin = typeof CommentOrigin.Type;
 
-/** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
+/** 사용자 메시지에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 export const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
     attachments: Schema.optionalKey(Schema.Array(Attachment)),
     /** 앞선 답에서 골라 답글로 단 글(발췌) */
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
-    /** 사람이 `@` 로 고른 파일 · 채널 · 앱(2026-11-08) */
+    /** 사람이 `@` 로 선택한 파일 · 채널 · 앱(2026-11-08) */
     mentions: Schema.optionalKey(Schema.Array(Mention)),
-    /** 에이전트가 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
+    /** 에이전트가 전한 메시지이면 그 꼬리표. 사용자 메시지에는 없다 */
     relay: Schema.optionalKey(Relay),
     /** 창의 사람이 보낸 말이면 그 사람 */
     by: Schema.optionalKey(SpeakerRef),

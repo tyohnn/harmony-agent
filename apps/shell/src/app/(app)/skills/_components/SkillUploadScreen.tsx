@@ -18,7 +18,7 @@ import { findSkillRoot, readSkillMd, uploadKind } from "./skillUpload";
 /**
  * 스킬 업로드(실물 Claude 의 같은 화면). 파일을 끌어 놓거나 골라 한 번에 여럿을 올린다. 파일 하나가 스킬 하나이고, 파일마다 결과가 따로 선다.
  *
- * ⚠ 바이트 올리기라 브라우저가 창구를 그대로 부른다(큰 몸 예외 — 서명한 올리기 주소로 옮길 몫). 액션의 몸 한도와 Vercel 의 4.5MB 에 걸린다.
+ * ⚠ 바이트 업로드라 브라우저가 창구를 그대로 부른다(큰 몸 예외 — 서명한 업로드 주소로 옮길 몫). 액션의 몸 한도와 Vercel 의 4.5MB 에 걸린다.
  * ⚠ 하나라도 실패하면 화면에 남아 까닭을 보이고, 올라간 파일은 목록에서 빠진다. 모두 올라가면 스킬 목록으로 간다.
  */
 interface Picked
@@ -36,7 +36,7 @@ const upload = async (file: File): Promise<Outcome> =>
 
     if (kind === undefined)
     {
-        return { ok: false, reason: ".md · .zip · .skill 파일만 올릴 수 있어요." };
+        return { ok: false, reason: ".md · .zip · .skill 파일만 업로드할 수 있어요." };
     }
 
     let source: SkillSource;
@@ -188,7 +188,7 @@ export function SkillUploadScreen()
             {picked.length === 0
                 ? null
                 : (
-                    <ul aria-label="고른 파일" className="flex flex-col">
+                    <ul aria-label="선택한 파일" className="flex flex-col">
                         {picked.map((each) => (
                             <li key={each.key} className="flex items-center gap-3 border-b border-border px-1 py-2">
                                 <FileIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -196,7 +196,7 @@ export function SkillUploadScreen()
                                     <span className="truncate text-[length:var(--ui-text-sm)]">{each.file.name}<span className="text-muted-foreground">{` · ${sizeLabel(each.file.size)}`}</span></span>
                                     {each.problem === undefined ? null : <span role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{each.problem}</span>}
                                 </div>
-                                <Button type="button" variant="ghost" size="icon-sm" aria-label={`${each.file.name} 빼기`} disabled={busy} onClick={() => setPicked(picked.filter((other) => other.key !== each.key))}><X aria-hidden /></Button>
+                                <Button type="button" variant="ghost" size="icon-sm" aria-label={`${each.file.name} 제거`} disabled={busy} onClick={() => setPicked(picked.filter((other) => other.key !== each.key))}><X aria-hidden /></Button>
                             </li>
                         ))}
                     </ul>
@@ -204,7 +204,7 @@ export function SkillUploadScreen()
             <div className="flex items-center gap-2">
                 <Button disabled={picked.length === 0 || busy} onClick={send}>업로드하기</Button>
                 <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills()} />}>닫기</Button>
-                {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">파일을 골라 주세요.</span> : null}
+                {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">파일을 선택해 주세요.</span> : null}
             </div>
         </ScreenFrame>
     );

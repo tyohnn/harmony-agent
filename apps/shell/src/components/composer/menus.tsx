@@ -28,7 +28,7 @@ import type { TogglesHandle } from "./useToggles";
  *
  * ⚠ 모델 메뉴: 모델 넷(1~4) · 「노력 ▸」(설명 · 다섯 단계 · Ultracode 스위치) · 「더 많은 모델 ▸」.
  * ⚠ 「+」 메뉴: 「파일 또는 사진 추가 ⌘U」 · 「커넥터 ▸」. 실물의 「슬래시 명령어」 줄은 사람의 결정으로 걷었다(2026-11-09).
- *    DM · DM 스레드 · 첫 말 화면은 「커넥터 ▸」 · 「스킬 ▸」에서 켜고 끈다(`ToggleMenus`, 2026-11-11).
+ *    DM · DM 스레드 · 첫 메시지 화면은 「커넥터 ▸」 · 「스킬 ▸」에서 켜고 끈다(`ToggleMenus`, 2026-11-11).
  * ⚠ 권한 방식 메뉴는 실물 사진이 아직 없다. 「자동」 말고는 추측한 이름이다(`docs/findings.md`).
  */
 const EFFORT_NOTE = "노력을 높이면 더 꼼꼼히 답하지만 더 오래 걸리고 한도를 빨리 써요.";
@@ -50,7 +50,7 @@ export function ModelMenu({ options, onChange }: { readonly options: TurnOptions
                     {MODELS.filter((choice) => choice.primary).map((choice, index) => (
                         <DropdownMenuItem key={choice.key} onClick={() => choose({ model: choice.key })}>
                             {choice.label}
-                            {choice.key === model.key ? <Check className="ml-auto text-primary" aria-label="고름" /> : <DropdownMenuShortcut>{index + 1}</DropdownMenuShortcut>}
+                            {choice.key === model.key ? <Check className="ml-auto text-primary" aria-label="선택됨" /> : <DropdownMenuShortcut>{index + 1}</DropdownMenuShortcut>}
                         </DropdownMenuItem>
                     ))}
                 </DropdownMenuGroup>
@@ -70,7 +70,7 @@ export function ModelMenu({ options, onChange }: { readonly options: TurnOptions
                                     : choice.key === "max"
                                         ? <span className="flex items-center gap-1 rounded-full bg-warning-soft px-2 text-[length:var(--ui-text-xs)] text-warning"><TriangleAlert className="size-3" aria-hidden />{choice.note}</span>
                                         : <span className="rounded-full border border-border px-2 text-[length:var(--ui-text-xs)] text-muted-foreground">{choice.note}</span>}
-                                {choice.key === effort.key ? <Check className="ml-auto text-primary" aria-label="고름" /> : null}
+                                {choice.key === effort.key ? <Check className="ml-auto text-primary" aria-label="선택됨" /> : null}
                             </DropdownMenuItem>
                         ))}
                         <DropdownMenuSeparator />
@@ -86,7 +86,7 @@ export function ModelMenu({ options, onChange }: { readonly options: TurnOptions
                         {MODELS.filter((choice) => !choice.primary).map((choice) => (
                             <DropdownMenuItem key={choice.key} onClick={() => choose({ model: choice.key })}>
                                 {choice.label}
-                                {choice.key === model.key ? <Check className="ml-auto text-primary" aria-label="고름" /> : null}
+                                {choice.key === model.key ? <Check className="ml-auto text-primary" aria-label="선택됨" /> : null}
                             </DropdownMenuItem>
                         ))}
                     </DropdownMenuSubContent>
@@ -110,7 +110,7 @@ export function ModeMenu({ options, onChange }: { readonly options: TurnOptions;
                             <span>{choice.label}</span>
                             <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{choice.description}</span>
                         </span>
-                        {choice.key === mode.key ? <Check className="ml-auto text-primary" aria-label="고름" /> : null}
+                        {choice.key === mode.key ? <Check className="ml-auto text-primary" aria-label="선택됨" /> : null}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>
@@ -121,7 +121,7 @@ export function ModeMenu({ options, onChange }: { readonly options: TurnOptions;
 export function PlusMenu({ onAttach, connectors, toggles }: {
     readonly onAttach: () => void;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** DM · DM 스레드 · 첫 말 화면의 켜고 끄기. 주면 「커넥터 ▸」 · 「스킬 ▸」가 스위치로 선다(`ToggleMenus`) */
+    /** DM · DM 스레드 · 첫 메시지 화면의 켜고 끄기. 주면 「커넥터 ▸」 · 「스킬 ▸」가 스위치로 선다(`ToggleMenus`) */
     readonly toggles?: TogglesHandle;
 })
 {

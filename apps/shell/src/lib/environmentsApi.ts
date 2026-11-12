@@ -89,7 +89,7 @@ export const environmentSaveOf = (status: number, body: unknown): EnvironmentSav
 
 const Spec = Schema.Struct({ config: CloudConfig, computer: ComputerSpec });
 
-/** 배포의 컴퓨터: 배포가 지금 가리키는 환경과, 컴퓨터가 뜬 설정과, 둘이 맞는지 */
+/** 배포의 컴퓨터: 배포가 지금 가리키는 환경과, 컴퓨터가 실행된 설정과, 둘이 맞는지 */
 export const ComputerView = Schema.Struct({
     environment: EnvironmentRow,
     computer: Schema.optionalKey(Schema.Struct({
@@ -110,4 +110,4 @@ export const ComputerView = Schema.Struct({
 export type ComputerView = typeof ComputerView.Type;
 
 
-/* 컴퓨터 다시 띄우기 · 배포의 환경 바꾸기는 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */
+/* 컴퓨터 재시작 · 배포의 환경 바꾸기는 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */

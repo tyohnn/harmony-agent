@@ -19,7 +19,7 @@ describe("멘션", () =>
         expect(mentionMatches("@할", all, [])).toEqual([app]);
     });
 
-    it("고른 것은 설명을 떼고 한 번만 더하며, 목록에서 빠지고, 글 끝의 @낱말은 걷는다", () =>
+    it("선택한 것은 설명을 떼고 한 번만 더하며, 목록에서 빠지고, 글 끝의 @낱말은 걷는다", () =>
     {
         const picked = addMention([], brief);
 

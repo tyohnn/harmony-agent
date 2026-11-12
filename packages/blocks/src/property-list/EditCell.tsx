@@ -227,7 +227,7 @@ export function DateCell(
     );
 }
 
-/** ③ 하나 고르기 */
+/** ③ 하나 선택 */
 export function SelectCell(
     { edit, label, text, children }: Readonly<{
         edit: SelectEdit;
@@ -286,7 +286,7 @@ export function SelectCell(
 }
 
 /**
- * ④ 여럿 고르기 — 칩과 더하기.
+ * ④ 여럿 선택 — 칩과 더하기.
  *
  * ⚠ **값을 칩으로 그리는 것은 이 칸뿐이다.** 나머지 갈래는 `Property.value` 가 그려 둔 것을
  * 그대로 들고 서는데, 여기는 하나씩 빼는 자리가 칩마다 있어야 해서 블록이 직접 그린다.

@@ -13,15 +13,15 @@ describe("고칠 곳의 문구와 자리", () =>
         expect(issueView({ kind: "unassigned_approval", at: "approvals.marketer" }, SEO_GEO_TEAM)).toMatchObject({ where: "승인 자리 · 승인 마케터" });
         expect(issueView({ kind: "invalid_budget", at: "members.publisher" }, SEO_GEO_TEAM)).toMatchObject({ tab: "members", where: "팀원 · 발행 담당" });
         expect(issueView({ kind: "invalid_cron", at: "schedules.analyst" }, SEO_GEO_TEAM)).toMatchObject({ tab: "schedules", where: "일정 · 성과 분석가" });
-        expect(issueView({ kind: "invalid_path", at: "space/../밖.md" }, SEO_GEO_TEAM)).toMatchObject({ tab: "space", where: "팀 공간의 틀 · ../밖.md" });
+        expect(issueView({ kind: "invalid_path", at: "space/../밖.md" }, SEO_GEO_TEAM)).toMatchObject({ tab: "space", where: "팀 공간 템플릿 · ../밖.md" });
         expect(issueView({ kind: "duplicate_path", at: "project/브리프.md" }, SEO_GEO_TEAM)).toMatchObject({ tab: "space", where: "프로젝트 템플릿 · 브리프.md" });
         expect(issueView({ kind: "unknown_member", at: "project.schedules[0]" }, SEO_GEO_TEAM)).toMatchObject({ tab: "space", where: "프로젝트 템플릿 · 일정" });
     });
 
-    it("종류에 맞지 않는 값은 주소 칸이면 주소의 꼴을, 고르는 칸이면 고를 것을 알린다", () =>
+    it("종류에 맞지 않는 값은 주소 칸이면 주소의 꼴을, 선택 칸이면 선택지을 알린다", () =>
     {
         expect(issueView({ kind: "invalid_value", at: "variables.site" }, SEO_GEO_TEAM).message).toBe("https://로 시작하는 주소를 적어 주세요.");
-        expect(issueView({ kind: "invalid_value", at: "variables.language" }, SEO_GEO_TEAM).message).toBe("고를 것 가운데 하나를 골라 주세요.");
+        expect(issueView({ kind: "invalid_value", at: "variables.language" }, SEO_GEO_TEAM).message).toBe("선택지 가운데 하나를 선택해 주세요.");
         expect(fieldIssue([{ kind: "missing_value", at: "variables.company" }], "variables.company", SEO_GEO_TEAM)).toBe("채워 주세요.");
         expect(fieldIssue([{ kind: "missing_value", at: "variables.company" }], "variables.site", SEO_GEO_TEAM)).toBeUndefined();
     });
@@ -62,7 +62,7 @@ describe("넣기 마법사의 걸음", () =>
 
 describe("저장 전의 다듬기", () =>
 {
-    it("비운 설명 · 기본값 · 첫 말 · 이유는 칸째 빼고, 고르는 칸이 아니면 고를 것을 빼며, 이름과 경로의 빈칸을 걷는다", () =>
+    it("비운 설명 · 기본값 · 첫 메시지 · 이유는 칸째 빼고, 선택 칸이 아니면 선택지을 빼며, 이름과 경로의 빈칸을 걷는다", () =>
     {
         const draft: Template = {
             ...SEO_GEO_TEAM,
@@ -131,7 +131,7 @@ describe("필요한 앱의 권한 이름", () =>
 {
     it("권한은 동의 화면과 같은 이름으로 서고, 9단계의 새 권한도 이름으로 서며, 모르는 이름은 그대로 둔다", () =>
     {
-        expect(["conversation.read", "memory.write", "drive.write", "notify", "schedule", "agent.wake"].map(permissionLabel)).toEqual(["대화 읽기", "메모리 쓰기", "드라이브 쓰기", "알림 보내기", "다시 깨우기", "배포 깨우기"]);
+        expect(["conversation.read", "memory.write", "drive.write", "notify", "schedule", "agent.wake"].map(permissionLabel)).toEqual(["대화 읽기", "메모리 쓰기", "드라이브 쓰기", "알림 보내기", "재실행", "배포 실행"]);
         expect(permissionLabel("everything")).toBe("everything");
     });
 });

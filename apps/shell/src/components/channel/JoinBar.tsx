@@ -23,7 +23,7 @@ export function JoinBar({ canJoin, onJoin }: {
 
     return (
         <div role="region" aria-label="채널 참여" className="flex items-center gap-3 rounded-lg border border-border px-4 py-3">
-            <p className="min-w-0 flex-1 text-[length:var(--ui-text-sm)] text-muted-foreground">참여하면 메시지를 보내고 에이전트를 부를 수 있어요.</p>
+            <p className="min-w-0 flex-1 text-[length:var(--ui-text-sm)] text-muted-foreground">참여하면 메시지를 보내고 에이전트를 멘션할 수 있어요.</p>
             <Button
                 size="sm"
                 disabled={joining}

@@ -10,7 +10,7 @@ export const healthLabel = (issue: HealthIssue): string =>
         case "no_index":
             return "핵심 메모리가 아직 없어요.";
         case "contested":
-            return `충돌한 내용이 ${issue.paths.length}곳 있어요. 어느 쪽을 남길지 골라 주세요.`;
+            return `충돌한 내용이 ${issue.paths.length}곳 있어요. 어느 쪽을 남길지 선택해 주세요.`;
         case "stale":
             return `${STALE_DAYS}일 넘게 읽거나 고치지 않은 파일이 ${issue.paths.length}개 있어요.`;
         case "no_description":

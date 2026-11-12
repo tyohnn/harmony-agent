@@ -10,7 +10,7 @@ import { applyKind, type BlockKind } from "./kinds";
 import type { BlockRow, DropTarget } from "./rows";
 
 /**
- * 줄(블록) 단위의 조작 다섯. 옮기기 · 지우기 · 복제 · 복사 · 아래에 넣기 · 바꾸기. 손잡이 · 블록 메뉴 · 범위 선택이 같은 함수를 부른다.
+ * 줄(블록) 단위의 조작 다섯. 옮기기 · 삭제 · 복제 · 복사 · 아래에 넣기 · 바꾸기. 손잡이 · 블록 메뉴 · 범위 선택이 같은 함수를 부른다.
  *
  * ⚠ **줄은 범위다.** 맨 바깥 블록은 들여 쓴 안쪽 블록까지(`row.end`), 목록 항목 · 토글 안쪽 블록은 제 노드 하나다.
  * ⚠ **조작마다 거래(transaction) 하나다.** ⌘Z 한 번에 돌아간다.
@@ -108,7 +108,7 @@ const blocksFor = (picked: ReadonlyArray<Picked>, indent: number | null): Array<
 
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 
-/** 블록들을 놓을 자리로 옮긴다. 먼저 지우고, 지운 만큼 옮겨 잰 자리에 넣는다 */
+/** 블록들을 놓을 자리로 옮긴다. 먼저 지우고, 삭제한 만큼 옮겨 잰 자리에 넣는다 */
 export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target: DropTarget): void =>
 {
     const { state } = editor.view;
@@ -221,7 +221,7 @@ export const copyBlocks = async (editor: Editor, rows: ReadonlyArray<BlockRow>):
     }
     catch
     {
-        // 클립보드를 쓸 수 없는 창이면 복사하지 않는다. 지우기 · 옮기기는 그대로 된다
+        // 클립보드를 쓸 수 없는 창이면 복사하지 않는다. 삭제 · 옮기기는 그대로 된다
     }
 };
 
@@ -269,7 +269,7 @@ export const insertBelow = (editor: Editor, row: BlockRow): void =>
     editor.chain().focus().insertContent("/").run();
 };
 
-/** 고른 블록들을 이 종류로 바꾼다. 첫 블록의 글 처음부터 마지막 블록의 글 끝까지 고른 뒤 `/` 메뉴와 같은 명령을 부른다 */
+/** 선택한 블록들을 이 종류로 바꾼다. 첫 블록의 글 처음부터 마지막 블록의 글 끝까지 선택한 뒤 `/` 메뉴와 같은 명령을 부른다 */
 export const turnInto = (editor: Editor, rows: ReadonlyArray<BlockRow>, kind: BlockKind): void =>
 {
     const sorted = [...rows].sort((a, b) => a.pos - b.pos);

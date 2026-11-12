@@ -19,7 +19,7 @@ export interface ConnectionInfo
     readonly reason?: string;
     /** 키를 넣어 연결했으면 `api_key` 다(7c-1) */
     readonly method?: "api_key";
-    /** 사람이 고를 수 있는 연결 방식. 없으면 로그인(OAuth) 하나다 */
+    /** 사람이 선택할 수 있는 연결 방식. 없으면 로그인(OAuth) 하나다 */
     readonly methods?: ReadonlyArray<"oauth" | "api_key">;
     /** 부른 사람이 이 연결을 맺고 끊을 수 있는가. 없으면 그럴 수 있다고 본다 */
     readonly manageable?: boolean;
@@ -69,7 +69,7 @@ export const CONNECTION_LABELS = {
     key: "API 키 넣기",
     changeKey: "API 키 바꾸기",
     keyLabel: "API 키",
-    keyHint: "키는 저장한 뒤 다시 보이지 않아요. 에이전트가 이 앱을 부를 때만 써요.",
+    keyHint: "키는 저장한 뒤 다시 보이지 않아요. 에이전트가 이 앱을 호출할 때만 써요.",
     saveKey: "저장",
     cancel: "닫기",
 } as const;

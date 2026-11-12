@@ -17,7 +17,7 @@ import { SkillRow } from "@/lib/skillsApi";
 import { readRoute } from "./route";
 
 /**
- * 스킬 화면들의 바꾸기(Server Action, 2026-11-12). 보관 · 심사 게시와 거절 · 스토어에 올리기와 거두기 · 만들기 · 버전 올리기 · 버전 승인과 거절 ·
+ * 스킬 화면들의 바꾸기(Server Action, 2026-11-12). 보관 · 심사 게시와 거절 · 스토어에 업로드와 거두기 · 만들기 · 버전 업로드 · 버전 승인과 거절 ·
  * 스토어의 스킬 추가가 `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 관문 · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길이다.
@@ -81,7 +81,7 @@ export async function publishSkillAction(id: string, categories: ReadonlyArray<s
     return sent;
 }
 
-/** 스토어에 올린 줄을 거둔다 */
+/** 스토어에 업로드한 줄을 거둔다 */
 export async function withdrawListingAction(id: string): Promise<Sent<unknown>>
 {
     const sent = await readRoute(Schema.Unknown, listingDelete, paths.skillListingApi(id), { method: "DELETE", params: { id } });

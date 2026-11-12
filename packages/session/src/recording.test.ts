@@ -70,7 +70,7 @@ describe("녹취", () =>
         expect(decodeRecording(encodeLine(entry("/w", "/r"), places), places)).toEqual({ ok: false, reason: "첫 줄이 녹취의 머리가 아니에요" });
     });
 
-    it("모르는 사건이 든 줄이 있으면 몇째 줄인지 알린다", () =>
+    it("모르는 이벤트가 든 줄이 있으면 몇째 줄인지 알린다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
         const text = [encodeLine(header, places), JSON.stringify({ kind: "event", at: 1, event: { kind: "unknown" } })].join("\n");
@@ -88,7 +88,7 @@ describe("녹취", () =>
         expect(splitTurns({ header, entries: [said] })[0]?.said).toBe("@하모니 바꿔 줘");
     });
 
-    it("사람의 말마다 차례로 자르고, 말은 다음 차례에 넣지 않는다", () =>
+    it("사용자 메시지마다 차례로 자르고, 말은 다음 차례에 넣지 않는다", () =>
     {
         const event = (text: string): RecordingEntry => ({ kind: "event", at: 0, event: { kind: "assistant.text", messageId: text, index: 0, text } });
         const turns = splitTurns({

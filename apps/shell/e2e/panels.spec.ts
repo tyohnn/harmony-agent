@@ -3,13 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveUntilIdle, README, send } from "./helpers";
 
 /**
- * 머리와 오른쪽 칸. 연 곁칸이 없으면 세션 레일이 서고, 곁칸은 그 자리에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 지운다.
+ * 머리와 오른쪽 칸. 연 사이드 패널이 없으면 세션 레일이 서고, 사이드 패널은 그 자리에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 지운다.
  */
 const moreMenu = (page: Page) => page.locator('[data-slot="session-header"]').getByRole("button", { name: "더 보기" });
 
-test.describe("머리와 곁칸", () =>
+test.describe("머리와 사이드 패널", () =>
 {
-    test("세션 정보 레일이 기본으로 서고, 파일 곁칸을 열면 그 자리를 갖다가 닫으면 레일이 돌아오며, 머리의 단추로 레일을 끄고 켠다", async ({ page }) =>
+    test("세션 정보 레일이 기본으로 서고, 파일 사이드 패널을 열면 그 자리를 갖다가 닫으면 레일이 돌아오며, 머리의 단추로 레일을 끄고 켠다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);
@@ -53,7 +53,7 @@ test.describe("머리와 곁칸", () =>
         await expect(info.getByText("환경", { exact: true })).toBeVisible();
     });
 
-    test("「더 보기」로 계획과 백그라운드 작업을 켜고 끄며, 계획은 「작업」 아래 목록을, 백그라운드 작업은 실행 중과 완료 묶음을 보이고, 곁칸이 넷이면 2×2 로 선다", async ({ page }) =>
+    test("「더 보기」로 계획과 백그라운드 작업을 켜고 끄며, 계획은 「작업」 아래 목록을, 백그라운드 작업은 실행 중과 완료 묶음을 보이고, 사이드 패널이 넷이면 2×2 로 선다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);
@@ -78,7 +78,7 @@ test.describe("머리와 곁칸", () =>
 
         await expect(background.getByRole("button", { name: /^실행 중 \d+$/ })).toHaveAttribute("aria-expanded", "true");
         await expect(background.getByRole("button", { name: /^완료 \d+$/ })).toHaveAttribute("aria-expanded", "true");
-        await expect(background.getByRole("button", { name: "완료한 작업 지우기" })).toBeVisible();
+        await expect(background.getByRole("button", { name: "완료한 작업 삭제" })).toBeVisible();
         await expect(plan).toBeVisible();
 
         await background.getByRole("button", { name: "크게 보기" }).click();
@@ -86,7 +86,7 @@ test.describe("머리와 곁칸", () =>
         await background.getByRole("button", { name: "원래 크기로" }).click();
         await expect(plan).toBeVisible();
 
-        // 곁칸은 한 열에 둘까지 서고 셋째부터 다음 열로 넘어가 넷이면 2×2 다
+        // 사이드 패널은 한 열에 둘까지 서고 셋째부터 다음 열로 넘어가 넷이면 2×2 다
         const columns = page.locator('[data-slot="right-panels-column"]');
 
         await expect(columns).toHaveCount(1);
@@ -97,16 +97,16 @@ test.describe("머리와 곁칸", () =>
         await expect(columns.nth(1).getByRole("heading")).toHaveText(["백그라운드 작업", "계획"]);
     });
 
-    test("제목 메뉴의 트랜스크립트 보기 › 사건과 훅을 열면 오간 사건과 훅이 시각과 함께 선다", async ({ page }) =>
+    test("제목 메뉴의 트랜스크립트 보기 › 이벤트와 훅을 열면 오간 이벤트와 훅이 시각과 함께 선다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);
 
         await page.getByRole("button", { name: "세션 메뉴" }).click();
         await page.getByRole("menuitem", { name: "트랜스크립트 보기" }).hover();
-        await page.getByRole("menuitem", { name: "사건과 훅" }).click();
+        await page.getByRole("menuitem", { name: "이벤트와 훅" }).click();
 
-        const log = page.getByRole("region", { name: "사건", exact: true });
+        const log = page.getByRole("region", { name: "이벤트", exact: true });
 
         await expect(log.getByText(/^사건 \d+개 · 훅 \d+번 · 글 조각 \d+개$/)).toBeVisible();
         await expect(log.locator('li[data-kind="hook"]').filter({ hasText: "PreToolUse" }).first()).toBeVisible();

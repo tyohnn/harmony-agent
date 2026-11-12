@@ -16,9 +16,9 @@ import { json, read, send } from "@/lib/request";
 import { DevBundleView, SUBMISSION_STATUS, type VersionView } from "@/lib/store";
 
 /**
- * 콘솔 › 내 앱(7c-2). 묶음 ZIP 을 올리고, 판마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 묶음이면 스토어에 게시됨을 적는다.
+ * 콘솔 › 내 앱(7c-2). 패키지 ZIP 을 올리고, 판마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 묶음이면 스토어에 게시됨을 적는다.
  *
- * ⚠ 같은 ZIP 을 다시 올리면 같은 판이다. 고쳤으면 `plugin.json` 의 판을 올려 새 ZIP 을 올린다.
+ * ⚠ 같은 ZIP 을 다시 업로드하면 같은 판이다. 고쳤으면 `plugin.json` 의 판을 올려 새 ZIP 을 올린다.
  * ⚠ 검사에 걸린 ZIP 은 판이 서지 않고 고칠 곳이 모두 선다.
  */
 const Uploaded = Schema.Struct({ created: Schema.Boolean, version: Schema.Struct({ read: Schema.Struct({ appId: Schema.String, version: Schema.String }) }) });
@@ -53,7 +53,7 @@ function Upload({ onUploaded }: { readonly onUploaded: () => void })
             {
                 const decoded = Schema.decodeUnknownOption(Uploaded)(body);
 
-                setNote(Option.isSome(decoded) ? `${decoded.value.version.read.appId} ${decoded.value.version.read.version} ${decoded.value.created ? "버전을 올렸어요." : "이미 올린 버전이에요."}` : "올렸어요.");
+                setNote(Option.isSome(decoded) ? `${decoded.value.version.read.appId} ${decoded.value.version.read.version} ${decoded.value.created ? "버전을 업로드했어요." : "이미 업로드한 버전이에요."}` : "업로드했어요.");
                 onUploaded();
 
                 return;
@@ -61,22 +61,22 @@ function Upload({ onUploaded }: { readonly onUploaded: () => void })
 
             const failure = Schema.decodeUnknownOption(Failure)(body);
 
-            setNote(Option.isSome(failure) ? failure.value.error : "올리지 못했어요. 다시 해 주세요.");
+            setNote(Option.isSome(failure) ? failure.value.error : "업로드하지 못했어요. 다시 해 주세요.");
             setIssues(Option.isSome(failure) ? failure.value.issues ?? [] : []);
         });
     };
 
     return (
         <Card className="gap-4 px-4 py-4">
-            <h2 className="font-medium">앱 올리기</h2>
+            <h2 className="font-medium">앱 업로드</h2>
             <Field>
-                <FieldLabel htmlFor="bundle-zip">묶음 ZIP</FieldLabel>
+                <FieldLabel htmlFor="bundle-zip">패키지 ZIP</FieldLabel>
                 <Input id="bundle-zip" type="file" accept=".zip,application/zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
                 <FieldDescription>plugin.json, mcp.json, skills가 든 폴더를 ZIP으로 묶어 주세요.</FieldDescription>
             </Field>
             {note === null ? null : <p role="status" className="text-[length:var(--ui-text-sm)]">{note}</p>}
             {issues.length === 0 ? null : <ul aria-label="고칠 곳" className="flex flex-col gap-0.5 text-[length:var(--ui-text-sm)] text-destructive">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
-            <div><Button disabled={busy || file === null} onClick={upload}>올리기</Button></div>
+            <div><Button disabled={busy || file === null} onClick={upload}>업로드</Button></div>
         </Card>
     );
 }
@@ -126,7 +126,7 @@ export function DevApps()
     return (
         <section aria-label="내 앱" className="flex flex-col gap-3">
             {bundles.length === 0
-                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 올린 앱이 없어요.</p>
+                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 업로드한 앱이 없어요.</p>
                 : (
                     <ul className="flex flex-col gap-2">
                         {bundles.map((row) => (

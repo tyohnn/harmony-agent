@@ -5,7 +5,7 @@ import { SKILL_FILE_COUNT_LIMIT, SKILL_FOLDER_LIMIT } from "@os-playground/agent
 import type { SkillUpload } from "@os-playground/kernel";
 
 /**
- * 스킬의 판으로 올린 것을 읽는다(2026-11-07). JSON `{ content }` 는 `SKILL.md` 글 하나이고, `multipart/form-data` 는 폴더다.
+ * 스킬의 판으로 업로드한 것을 읽는다(2026-11-07). JSON `{ content }` 는 `SKILL.md` 글 하나이고, `multipart/form-data` 는 폴더다.
  *
  * ⚠ 폴더는 `path` 와 `file` 을 같은 차례로 거듭 싣는다. 경로를 파일 이름에 싣지 않는 까닭은 브라우저와 서버가 파일 이름의 `/` 를 떼어 낼 수 있어서다.
  * ⚠ 경로가 서는지(폴더 밖 · 중복 · 크기)는 도메인(`skillFolderIssue`)이 잰다. 여기서는 모양만 읽는다.
@@ -26,14 +26,14 @@ const multipart = async (request: Request): Promise<ReadUpload> =>
 
     if (!Number.isFinite(length) || length > SKILL_FOLDER_LIMIT + ENVELOPE)
     {
-        return { ok: false, error: `스킬 폴더는 모두 합쳐 ${Math.floor(SKILL_FOLDER_LIMIT / 1024 / 1024)}MB까지 올릴 수 있어요.`, status: 413 };
+        return { ok: false, error: `스킬 폴더는 모두 합쳐 ${Math.floor(SKILL_FOLDER_LIMIT / 1024 / 1024)}MB까지 업로드할 수 있어요.`, status: 413 };
     }
 
     const form = await request.formData().catch(() => undefined);
 
     if (form === undefined)
     {
-        return { ok: false, error: "올린 폴더를 읽지 못했어요. 다시 올려 주세요." };
+        return { ok: false, error: "업로드한 폴더를 읽지 못했어요. 다시 업로드해 주세요." };
     }
 
     const paths = form.getAll("path");
@@ -41,7 +41,7 @@ const multipart = async (request: Request): Promise<ReadUpload> =>
 
     if (paths.length === 0 || paths.length !== files.length)
     {
-        return { ok: false, error: "폴더의 파일과 경로가 맞지 않아요. 다시 올려 주세요." };
+        return { ok: false, error: "폴더의 파일과 경로가 맞지 않아요. 다시 업로드해 주세요." };
     }
 
     if (paths.length > SKILL_FILE_COUNT_LIMIT)
@@ -59,7 +59,7 @@ const multipart = async (request: Request): Promise<ReadUpload> =>
 
     return upload.every((each) => each !== undefined)
         ? { ok: true, name: typeof name === "string" ? name : undefined, upload: upload.flatMap((each) => (each === undefined ? [] : [each])) }
-        : { ok: false, error: "폴더의 파일과 경로가 맞지 않아요. 다시 올려 주세요." };
+        : { ok: false, error: "폴더의 파일과 경로가 맞지 않아요. 다시 업로드해 주세요." };
 };
 
 export const readUpload = async (request: Request, missing: string): Promise<ReadUpload> =>

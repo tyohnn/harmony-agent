@@ -16,8 +16,8 @@ import { AddButton, RowCard } from "./TemplateParts";
 /**
  * 템플릿 › 구성. Console 의 구성처럼 왼쪽에 제목과 설명, 오른쪽에 칸이 서는 단락 넷이다: 일반(이름 · 설명 · 팀의 목적) · 채울 칸 · 필요한 앱 · 승인 자리.
  *
- * ⚠ 채울 칸의 이름은 프롬프트 · 일정의 말 · 틀 파일의 `{{이름}}` 자리에 쓰인다. 이름을 바꾸면 그 자리도 함께 고쳐야 한다.
- * ⚠ 고르는 칸이 아니면 고를 것을 받지 않는다. 저장할 때 다듬는다(`cleanTemplate`).
+ * ⚠ 채울 칸의 이름은 프롬프트 · 일정 메시지 · 템플릿 파일의 `{{이름}}` 자리에 쓰인다. 이름을 바꾸면 그 자리도 함께 고쳐야 한다.
+ * ⚠ 선택 칸이 아니면 선택지을 받지 않는다. 저장할 때 다듬는다(`cleanTemplate`).
  */
 const isKind = (value: string): value is TemplateVariable["kind"] => VARIABLE_KINDS.some((kind) => kind.key === value);
 
@@ -35,9 +35,9 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                 <ConfigField label="목적" optional><Textarea rows={2} maxLength={PURPOSE_LIMIT} placeholder="예: {{company}}의 글이 검색에 잡히도록 매주 발행해요" value={shown.purpose ?? ""} onChange={(event) => onChange({ ...shown, purpose: event.target.value })} /></ConfigField>
             </ConfigSection>
 
-            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 목적 · 일정의 말 · 틀 파일의 {{이름}} 자리에 들어가요.">
+            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 목적 · 일정 메시지 · 템플릿 파일의 {{이름}} 자리에 들어가요.">
                 {shown.variables.map((variable, index) => (
-                    <RowCard key={index} title={variable.label === "" ? "새 칸" : variable.label} removeLabel={`${variable.label === "" ? "새 칸" : variable.label} 빼기`} readOnly={readOnly} onRemove={() => onChange({ ...shown, variables: shown.variables.filter((_, at) => at !== index) })}>
+                    <RowCard key={index} title={variable.label === "" ? "새 칸" : variable.label} removeLabel={`${variable.label === "" ? "새 칸" : variable.label} 제거`} readOnly={readOnly} onRemove={() => onChange({ ...shown, variables: shown.variables.filter((_, at) => at !== index) })}>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <ConfigField label="이름"><Input className="font-mono" placeholder="예: company" value={variable.name} onChange={(event) => setVariable(index, { ...variable, name: event.target.value })} /></ConfigField>
                             <ConfigField label="표시 이름"><Input placeholder="예: 회사 이름" value={variable.label} onChange={(event) => setVariable(index, { ...variable, label: event.target.value })} /></ConfigField>
@@ -51,8 +51,8 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                         {variable.kind === "choice"
                             ? (
                                 <div className="flex flex-col gap-1.5">
-                                    <span className="font-medium">고를 것</span>
-                                    <TagInput label="고를 것" placeholder="적고 Enter" value={variable.options ?? []} disabled={readOnly} onValueChange={(options) => setVariable(index, { ...variable, options })} />
+                                    <span className="font-medium">선택지</span>
+                                    <TagInput label="선택지" placeholder="적고 Enter" value={variable.options ?? []} disabled={readOnly} onValueChange={(options) => setVariable(index, { ...variable, options })} />
                                 </div>
                             )
                             : null}
@@ -67,7 +67,7 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
 
             <ConfigSection title="필요한 앱" optional description="팀원이 쓰는 앱과 그 앱에 줄 권한이에요. 빠진 앱이 있어도 넣을 수 있고, 넣은 뒤에 설치해요.">
                 {shown.apps.map((app, index) => (
-                    <RowCard key={index} title={app.appId === "" ? "새 앱" : app.appId} removeLabel={`${app.appId === "" ? "새 앱" : app.appId} 빼기`} readOnly={readOnly} onRemove={() => onChange({ ...shown, apps: shown.apps.filter((_, at) => at !== index) })}>
+                    <RowCard key={index} title={app.appId === "" ? "새 앱" : app.appId} removeLabel={`${app.appId === "" ? "새 앱" : app.appId} 제거`} readOnly={readOnly} onRemove={() => onChange({ ...shown, apps: shown.apps.filter((_, at) => at !== index) })}>
                         <ConfigField label="앱 번호"><Input className="font-mono" placeholder="예: search-console" value={app.appId} onChange={(event) => setApp(index, { ...app, appId: event.target.value })} /></ConfigField>
                         <fieldset className="flex flex-col gap-2">
                             <legend className="pb-1.5 font-medium">권한</legend>
@@ -82,17 +82,17 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                                 </label>
                             ))}
                         </fieldset>
-                        <ConfigField label="쓰는 까닭" optional><Input value={app.reason ?? ""} onChange={(event) => setApp(index, { ...app, reason: event.target.value })} /></ConfigField>
+                        <ConfigField label="쓰는 이유" optional><Input value={app.reason ?? ""} onChange={(event) => setApp(index, { ...app, reason: event.target.value })} /></ConfigField>
                     </RowCard>
                 ))}
                 <AddButton label="앱 추가" readOnly={readOnly} onClick={() => onChange({ ...shown, apps: [...shown.apps, { appId: "", permissions: [] }] })} />
             </ConfigSection>
 
-            <ConfigSection title="승인 자리" optional description="넣는 조직이 자리마다 사람 하나를 골라요. 고른 사람은 팀원으로 들어와요.">
+            <ConfigSection title="승인 자리" optional description="넣는 조직이 자리마다 사람 하나를 선택해요. 선택한 사람은 팀원으로 들어와요.">
                 {shown.approvals.map((slot, index) => (
-                    <RowCard key={index} title={slot.label === "" ? "새 자리" : slot.label} removeLabel={`${slot.label === "" ? "새 자리" : slot.label} 빼기`} readOnly={readOnly} onRemove={() => onChange({ ...shown, approvals: shown.approvals.filter((_, at) => at !== index) })}>
+                    <RowCard key={index} title={slot.label === "" ? "새 자리" : slot.label} removeLabel={`${slot.label === "" ? "새 자리" : slot.label} 제거`} readOnly={readOnly} onRemove={() => onChange({ ...shown, approvals: shown.approvals.filter((_, at) => at !== index) })}>
                         <div className="grid gap-3 sm:grid-cols-2">
-                            <ConfigField label="열쇠"><Input className="font-mono" placeholder="예: marketer" value={slot.key} onChange={(event) => setSlot(index, { ...slot, key: event.target.value })} /></ConfigField>
+                            <ConfigField label="키"><Input className="font-mono" placeholder="예: marketer" value={slot.key} onChange={(event) => setSlot(index, { ...slot, key: event.target.value })} /></ConfigField>
                             <ConfigField label="자리 이름"><Input placeholder="예: 승인 마케터" value={slot.label} onChange={(event) => setSlot(index, { ...slot, label: event.target.value })} /></ConfigField>
                         </div>
                         <ConfigField label="하는 일" optional><Input value={slot.description ?? ""} onChange={(event) => setSlot(index, { ...slot, description: event.target.value })} /></ConfigField>

@@ -72,7 +72,7 @@ describe("탭 번호", () =>
 
 describe("창의 주소", () =>
 {
-    it("https 와 내 컴퓨터의 http 만 받는다 — 열쇠가 평문으로 바깥에 나가지 않게 한다", () =>
+    it("https 와 내 컴퓨터의 http 만 받는다 — 키가 평문으로 바깥에 나가지 않게 한다", () =>
     {
         expect(connectionIssue("https://os-playground-alpha.vercel.app")).toBeUndefined();
         expect(connectionIssue("http://localhost:3800")).toBeUndefined();

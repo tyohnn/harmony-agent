@@ -102,7 +102,7 @@ export const orgLimitText = (limit: OrgLimit): string | undefined =>
     return parts.length === 0 ? undefined : `조직: ${parts.join(" · ")}`;
 };
 
-/** 이 선택이 조직 한계를 넘으려는 것인가. 늘 허용만 넓히는 선택이고, 한계가 있는 서버에서는 고를 수 없다 */
+/** 이 선택이 조직 한계를 넘으려는 것인가. 늘 허용만 넓히는 선택이고, 한계가 있는 서버에서는 선택할 수 없다 */
 export const agentChoiceWidens = (choice: AgentChoice, limit: OrgLimit): boolean => choice === "always_allow" && (limit.ask > 0 || limit.block > 0);
 
 export interface ToolGates

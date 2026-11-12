@@ -4,7 +4,7 @@ import { supabaseConfig } from "./supabase";
 
 describe("Supabase 로그인의 설정", () =>
 {
-    it("주소와 공개 열쇠가 다 있어야 선다", () =>
+    it("주소와 공개 키가 다 있어야 선다", () =>
     {
         expect(supabaseConfig({ NODE_ENV: "test",  SUPABASE_URL: "https://abc.supabase.co" })).toBeUndefined();
         expect(supabaseConfig({ NODE_ENV: "test",  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x" })).toBeUndefined();

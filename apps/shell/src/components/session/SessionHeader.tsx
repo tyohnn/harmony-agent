@@ -32,16 +32,16 @@ import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, More
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
- * 세션의 머리. 왼쪽에 제목과 메뉴, 오른쪽에 곁칸 단추 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
+ * 세션의 머리. 왼쪽에 제목과 메뉴, 오른쪽에 사이드 패널 단추 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
  *
  * 제목 메뉴: 다음에서 열기 ▸ · 이름 변경 R · 링크 복사 C · 트랜스크립트 보기 ▸ · 클라우드 환경 편집 · 보관 A · 삭제 D.
  *
- * 「…」 메뉴: 백그라운드 작업(도는 수) · 계획. 켜 둔 곁칸에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
+ * 「…」 메뉴: 백그라운드 작업(도는 수) · 계획. 켜 둔 사이드 패널에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
  *
- * ⚠ 첫 단추 「세션 정보」는 곁칸이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다.
+ * ⚠ 첫 단추 「세션 정보」는 사이드 패널이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다.
  *
- * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 열쇠를 적어 둔다.
- * ⚠ 사건 곁칸은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
+ * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 키를 적어 둔다.
+ * ⚠ 사건 사이드 패널은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
  * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
  */
 export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" | "events" | "threads";
@@ -125,7 +125,7 @@ export function SessionHeader(props: SessionHeaderProps)
                     <DropdownMenuSub>
                         <DropdownMenuSubTrigger>트랜스크립트 보기</DropdownMenuSubTrigger>
                         <DropdownMenuSubContent>
-                            <DropdownMenuItem onClick={() => props.onToggle("events")}>사건과 훅</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => props.onToggle("events")}>이벤트와 훅</DropdownMenuItem>
                         </DropdownMenuSubContent>
                     </DropdownMenuSub>
                     <DropdownMenuSeparator />

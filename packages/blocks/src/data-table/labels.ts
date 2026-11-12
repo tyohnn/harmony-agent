@@ -47,11 +47,11 @@ export interface Labels
 
 export const DEFAULT_LABELS: Labels = {
     search: "검색",
-    clearSearch: "검색어 지우기",
+    clearSearch: "검색어 삭제",
     columns: "열",
     sort: "정렬",
     addSort: "정렬 추가",
-    clearSort: "정렬 지우기",
+    clearSort: "정렬 삭제",
     density: "밀도",
     compact: "좁게",
     comfortable: "기본",
@@ -85,7 +85,7 @@ export const DEFAULT_LABELS: Labels = {
     noResults: "조건에 맞는 항목이 없어요",
     resetFilters: "필터 초기화",
     filterSearch: "찾기",
-    clearFilter: "지우기",
+    clearFilter: "삭제",
     ascending: "오름차순",
     descending: "내림차순",
 };

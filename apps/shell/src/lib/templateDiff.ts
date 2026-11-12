@@ -4,7 +4,7 @@ import type { GeneralField, KeyedChanges, MemberField, Template, TemplateDiff } 
  * 판 내력의 차이를 화면의 줄로 옮긴다. 렌더링됨은 도메인의 차이(`diffTemplates`)를 단락마다 「더함 · 뺌 · 바뀜」 줄로 펴고,
  * 원본은 두 판의 JSON 을 줄 단위로 견준 통합 차이(tyohnn 의 DiffView 가 그린다)다.
  *
- * ⚠ 팀원 · 일정은 열쇠로 견주므로 줄의 이름은 열쇠가 아니라 역할로 적는다. 뺀 팀원은 앞 판에서, 나머지는 뒤 판에서 역할을 찾는다.
+ * ⚠ 팀원 · 일정은 키로 견주므로 줄의 이름은 키가 아니라 역할로 적는다. 뺀 팀원은 앞 판에서, 나머지는 뒤 판에서 역할을 찾는다.
  * ⚠ 원본의 차이는 바뀐 줄 앞뒤로 세 줄만 남기고 나머지는 덩어리 머리(`@@ -a,b +c,d @@`)로 접는다.
  */
 export type ChangeKind = "added" | "removed" | "changed";
@@ -23,7 +23,7 @@ export interface ChangeSection
     readonly rows: ReadonlyArray<ChangeRow>;
 }
 
-const MEMBER_FIELDS: Readonly<Record<MemberField, string>> = { role: "역할", agent: "정의", initialMessage: "첫 말", budgetUsd: "예산" };
+const MEMBER_FIELDS: Readonly<Record<MemberField, string>> = { role: "역할", agent: "정의", initialMessage: "첫 메시지", budgetUsd: "예산" };
 
 const GENERAL_LABELS: Readonly<Record<GeneralField, string>> = { name: "이름", description: "설명", purpose: "목적" };
 
@@ -62,14 +62,14 @@ export const changeSections = (diff: TemplateDiff, before: Template, after: Temp
             ],
         },
         { title: "일정", rows: keyedRows(diff.schedules, member) },
-        { title: "팀 공간의 틀", rows: keyedRows(diff.space, (path) => path) },
+        { title: "팀 공간 템플릿", rows: keyedRows(diff.space, (path) => path) },
         {
             title: "프로젝트 템플릿",
             rows: [
                 ...keyedRows(diff.project.folders, (folder) => `${folder}/`),
                 ...keyedRows(diff.project.files, (path) => path),
                 ...(diff.project.purpose ? [{ change: "changed" as const, label: "목적", detail: `${quote(before.project.purpose)} → ${quote(after.project.purpose)}` }] : []),
-                ...(diff.project.firstMessage ? [{ change: "changed" as const, label: "첫 말" }] : []),
+                ...(diff.project.firstMessage ? [{ change: "changed" as const, label: "첫 메시지" }] : []),
                 ...keyedRows(diff.project.schedules, (key) => `일정 · ${roleIn(after, key.split(" ")[0] ?? key)} ${key.split(" ").slice(1, 6).join(" ")}`),
             ],
         },

@@ -8,9 +8,9 @@ import { asPerson } from "../../_lib/kernel";
 type Params = { params: Promise<{ id: string }> };
 
 /**
- * 설치한 앱 하나 · 커넥터로 세운 연결의 이름 고치기 · 그 앱 지우기. 지우기 전에 그 앱이 배포를 깨우던 이벤트 구독을 끊는다.
+ * 설치한 앱 하나 · 커넥터로 세운 연결의 이름 고치기 · 그 앱 삭제. 삭제 전에 그 앱이 배포를 깨우던 이벤트 구독을 끊는다.
  *
- * ⚠ 이름을 고쳐도 앱 번호는 그대로다. 앱 번호는 금고 · 동의 · 도구 이름의 열쇠라 바꾸지 않는다(`renameConnection`).
+ * ⚠ 이름을 고쳐도 앱 번호는 그대로다. 앱 번호는 금고 · 동의 · 도구 이름의 키라 바꾸지 않는다(`renameConnection`).
  */
 export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {

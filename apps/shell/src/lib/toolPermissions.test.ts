@@ -19,10 +19,10 @@ describe("도구 권한 묶음", () =>
         expect(write.map((tool) => tool.name)).toEqual(["create_page", "delete_page"]);
     });
 
-    it("묶음의 이름은 종류와 수를 적는다", () =>
+    it("패키지의 이름은 종류와 수를 적는다", () =>
     {
         expect(groupLabel("read", 16)).toBe("읽기 도구 16");
-        expect(groupLabel("write", 14)).toBe("쓰기 · 지우기 도구 14");
+        expect(groupLabel("write", 14)).toBe("쓰기 · 삭제 도구 14");
     });
 
     it("정하지 않은 도구는 어느 정책으로도 보이지 않아 묶음도 정하지 않음이다", () =>

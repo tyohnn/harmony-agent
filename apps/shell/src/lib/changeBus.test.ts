@@ -26,16 +26,16 @@ const fakeChannel = (): BroadcastChannel & { readonly sent: Array<unknown>; read
     };
 };
 
-describe("버스 고르기", () =>
+describe("버스 선택", () =>
 {
-    it("비우면 Vercel 에서 Supabase 주소와 서버 열쇠가 있을 때만 Broadcast 다", () =>
+    it("비우면 Vercel 에서 Supabase 주소와 서버 키가 있을 때만 Broadcast 다", () =>
     {
         expect(chooseChangeBus({ VERCEL: "1", SUPABASE_URL: "https://x.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_x" })).toEqual({ kind: "supabase", url: "https://x.supabase.co", key: "sb_secret_x" });
         expect(chooseChangeBus({ SUPABASE_URL: "https://x.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_x" })).toEqual({ kind: "memory" });
         expect(chooseChangeBus({ VERCEL: "1" })).toEqual({ kind: "memory" });
     });
 
-    it("CHANGE_BUS 로 고르되 열쇠가 없으면 메모리로 돈다", () =>
+    it("CHANGE_BUS 로 고르되 키가 없으면 메모리로 돈다", () =>
     {
         expect(chooseChangeBus({ CHANGE_BUS: "memory", VERCEL: "1", SUPABASE_URL: "u", SUPABASE_SECRET_KEY: "k" })).toEqual({ kind: "memory" });
         expect(chooseChangeBus({ CHANGE_BUS: "supabase", SUPABASE_URL: "u", SUPABASE_SERVICE_ROLE_KEY: "k" })).toEqual({ kind: "supabase", url: "u", key: "k" });
@@ -76,7 +76,7 @@ describe("Broadcast 버스", () =>
         expect(channel.sent).toEqual([]);
     });
 
-    it("서명이 없거나 다른 열쇠로 서명했거나 모양이 틀린 알림은 버린다", () =>
+    it("서명이 없거나 다른 키로 서명했거나 모양이 틀린 알림은 버린다", () =>
     {
         const channel = fakeChannel();
         const bus = broadcastChangeBus(channel, SECRET, clock);
@@ -84,7 +84,7 @@ describe("Broadcast 버스", () =>
 
         bus.subscribe(A, () => seen.push(A));
         channel.deliver({ tenantId: A });
-        channel.deliver(signChange(changeKeys("다른 열쇠").secret, A, NOW));
+        channel.deliver(signChange(changeKeys("다른 키").secret, A, NOW));
         channel.deliver({ ...signChange(SECRET, A, NOW), tenantId: "00000000-0000-4000-8000-0000000000bb" });
         channel.deliver(null);
 
@@ -97,7 +97,7 @@ describe("Broadcast 버스", () =>
         expect(verifiedTenant(SECRET, signChange(SECRET, A, NOW - 59_000), NOW)).toBe(A);
     });
 
-    it("채널 이름과 서명 열쇠는 서버 열쇠에서 짓고, 열쇠가 다르면 둘 다 다르다", () =>
+    it("채널 이름과 서명 키는 서버 키에서 짓고, 키가 다르면 둘 다 다르다", () =>
     {
         expect(changeKeys("가")).toEqual(changeKeys("가"));
         expect(changeKeys("가").topic).not.toBe(changeKeys("나").topic);

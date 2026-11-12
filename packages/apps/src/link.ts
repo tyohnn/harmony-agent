@@ -8,8 +8,8 @@ import { Option, Schema } from "effect";
  * ⚠ **앱은 매니페스트의 `opens` 에 열 수 있는 주소의 패턴과 그 화면을 세우는 도구를 적는다.** 패턴은 스킴 · 호스트 · 경로이고, 와일드카드는 호스트 맨 앞의
  *    `*.`(그 아래 이름만)과 경로의 `*` 둘뿐이다. 쿼리와 조각은 견주지 않는다. 포트를 적지 않은 패턴은 그 스킴의 기본 포트만 덮는다.
  * ⚠ 열 수 있는 앱은 사람이 설치할 때 「드라이브 링크 열기」(`drive.open`)에 동의한 앱뿐이다. 판정은 열 때마다 지금 가진 권한으로 한다(커널이 동의를 다시 읽어 넘긴다).
- * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 한 줄이다(`linkPreferenceKey`). 패턴은 앱의 판마다 바뀔 수 있어 열쇠로 삼지 않는다.
- * ⚠ **링크가 아닌 드라이브 파일도 `opens` 의 `mediaTypes` 로 연다**(2026-11-06). 앱은 파일의 서명한 내려받기 주소를 받고, 기억의 열쇠는 사람 × 형식이다(`mediaPreferenceKey`).
+ * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 한 줄이다(`linkPreferenceKey`). 패턴은 앱의 판마다 바뀔 수 있어 키로 삼지 않는다.
+ * ⚠ **링크가 아닌 드라이브 파일도 `opens` 의 `mediaTypes` 로 연다**(2026-11-06). 앱은 파일의 서명한 다운로드 주소를 받고, 기억의 키는 사람 × 형식이다(`mediaPreferenceKey`).
  */
 export const LINK_MEDIA_TYPE = "application/vnd.os-playground.link+json";
 
@@ -103,7 +103,7 @@ export const linkFileName = (link: DriveLink): string =>
     return `${name === "" ? "링크" : name}.${LINK_EXTENSION}`;
 };
 
-/** 기억의 열쇠가 말하는 것. 호스트(링크)이거나 파일 형식이다. 관리 화면(「기본 앱」)이 줄마다 무엇을 열 때의 기본인지 적는 데 쓴다 */
+/** 기억의 키가 말하는 것. 호스트(링크)이거나 파일 형식이다. 관리 화면(「기본 앱」)이 줄마다 무엇을 열 때의 기본인지 적는 데 쓴다 */
 export type PreferenceSubject = { readonly kind: "host"; readonly host: string } | { readonly kind: "type"; readonly mediaType: string };
 
 const MEDIA_KEY = "type/";
@@ -111,7 +111,7 @@ const MEDIA_KEY = "type/";
 export const preferenceSubject = (key: string): PreferenceSubject =>
     key.startsWith(MEDIA_KEY) ? { kind: "type", mediaType: key.slice(MEDIA_KEY.length) } : { kind: "host", host: key };
 
-/** 「항상 이 앱으로 열기」를 기억하는 열쇠. 주소의 호스트(기본이 아닌 포트를 붙인다, 소문자)다 */
+/** 「항상 이 앱으로 열기」를 기억하는 키. 주소의 호스트(기본이 아닌 포트를 붙인다, 소문자)다 */
 export const linkPreferenceKey = (url: string): string => parseUrl(url)?.host.toLowerCase() ?? "";
 
 const PATTERN = /^(https?):\/\/(\*\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(\d{1,5}))?(\/[^\s?#]*)$/i;
@@ -177,7 +177,7 @@ export const globMatches = (pattern: string, text: string): boolean =>
 const DEFAULT_PORT: Readonly<Record<string, string>> = { "http:": "80", "https:": "443" };
 
 /**
- * 와일드카드(`*.`) 뒤에 올 수 없는 공개 접미사(보안 리뷰 2026-11-06). `https://*.com/*` 같은 패턴을 받으면 그 앱이 고를 수 있는 링크가 사실상 모든 주소가
+ * 와일드카드(`*.`) 뒤에 올 수 없는 공개 접미사(보안 리뷰 2026-11-06). `https://*.com/*` 같은 패턴을 받으면 그 앱이 선택할 수 있는 링크가 사실상 모든 주소가
  * 되어, 공유 토큰이 든 주소 전체가 그 앱 서버로 간다.
  *
  * ⚠ 작은 고정 목록이다. Public Suffix List 전체가 아니므로 목록에 없는 접미사(예: 일부 국가 도메인의 둘째 단계)는 걸러지지 않는다. 의존성을 들이지
@@ -267,7 +267,7 @@ export const matchesMediaPattern = (pattern: string, mediaType: string): boolean
     return rule !== null && actual !== null && rule[1] === actual[1] && (rule[2] === "*" || rule[2] === actual[2]);
 };
 
-/** 파일을 「항상 이 앱으로 열기」로 기억하는 열쇠. 형식 하나가 한 줄이다. 호스트는 `/` 를 담지 않아 링크의 열쇠와 겹치지 않는다 */
+/** 파일을 「항상 이 앱으로 열기」로 기억하는 키. 형식 하나가 한 줄이다. 호스트는 `/` 를 담지 않아 링크의 키와 겹치지 않는다 */
 export const mediaPreferenceKey = (mediaType: string): string => `${MEDIA_KEY}${plain(mediaType)}`;
 
 /** 링크를 열 수 있는 앱 하나 */
@@ -320,12 +320,12 @@ export const chooseOpener = (openers: ReadonlyArray<LinkOpener>, remembered: str
         return { kind: "open", opener: kept, remembered: true };
     }
 
-    // ⚠ 앱이 하나여도 그 사람이 고르기 전에는 열지 않는다(보안 리뷰 2026-11-06). 앱을 설치한 것은 다른 구성원일 수 있고, 여는 순간 주소 전체
-    //    (공유 토큰까지)가 그 앱 서버로 간다. 그 사람이 고른 앱만 사람 × 호스트로 기억한다
+    // ⚠ 앱이 하나여도 그 사람이 선택 전에는 열지 않는다(보안 리뷰 2026-11-06). 앱을 설치한 것은 다른 구성원일 수 있고, 여는 순간 주소 전체
+    //    (공유 토큰까지)가 그 앱 서버로 간다. 그 사람이 선택한 앱만 사람 × 호스트로 기억한다
     return openers.length === 0 ? { kind: "none" } : { kind: "choose", openers };
 };
 
-/** 사람이 고른 「항상 이 앱으로 열기」 한 줄. 조직 하나 · 사람 하나 · 열쇠(호스트) 하나에 하나다 */
+/** 사람이 선택한 「항상 이 앱으로 열기」 한 줄. 조직 하나 · 사람 하나 · 키(호스트) 하나에 하나다 */
 export interface LinkPreference
 {
     readonly tenantId: string;

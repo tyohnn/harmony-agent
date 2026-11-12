@@ -5,7 +5,7 @@ import { deleteSession, renameSession, sessionSummary, setSessionFlags } from "@
 
 import { asPerson } from "../../_lib/kernel";
 
-/** 세션 하나의 꼬리표. 이름 바꾸기 · 보관 · 고정 · 지우기 */
+/** 세션 하나의 꼬리표. 이름 바꾸기 · 보관 · 고정 · 삭제 */
 const Patch = Schema.Struct({
     title: Schema.optionalKey(Schema.String),
     archived: Schema.optionalKey(Schema.Boolean),
@@ -30,7 +30,7 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "고칠 것의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "고칠 것의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const renamed = body.value.title === undefined || await renameSession(id, body.value.title, kernel);

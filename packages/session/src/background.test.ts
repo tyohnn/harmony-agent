@@ -17,14 +17,14 @@ type Listed = Extract<SessionEvent, { kind: "tasks.background" }>["tasks"][numbe
 
 const tasks = (...list: ReadonlyArray<Listed>): SessionEvent => ({ kind: "tasks.background", tasks: list });
 
-/** 하위 에이전트가 부른 셸 명령. 그 에이전트를 부른 도구 호출의 번호가 `parentToolUseId` 다 */
+/** 하위 에이전트가 부른 셸 명령. 그 에이전트를 호출한 도구 호출의 번호가 `parentToolUseId` 다 */
 const subBash = (parent: string, toolUseId: string, input: Readonly<Record<string, unknown>>): SessionEvent => ({ kind: "tool.called", toolUseId, name: "Bash", input, parentToolUseId: parent });
 
 const subReturned = (parent: string, toolUseId: string, output: string, isError = false): SessionEvent => ({ kind: "tool.returned", toolUseId, output, isError, parentToolUseId: parent });
 
 const agent = (toolUseId: string, description: string, extra: Readonly<Record<string, unknown>> = {}): SessionEvent => ({ kind: "tool.called", toolUseId, name: "Task", input: { description, prompt: "…", subagent_type: "general-purpose", ...extra } });
 
-describe("백그라운드 작업 곁칸 · 셸 명령", () =>
+describe("백그라운드 작업 사이드 패널 · 셸 명령", () =>
 {
     it("앞에서 돈 셸 명령도 줄이 되고, 설명이 있으면 설명을, 없으면 명령을 줄의 글로 쓴다", () =>
     {
@@ -77,7 +77,7 @@ describe("백그라운드 작업 곁칸 · 셸 명령", () =>
     });
 });
 
-describe("백그라운드 작업 곁칸 · 백그라운드 작업과 하위 에이전트", () =>
+describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 하위 에이전트", () =>
 {
     it("백그라운드로 띄운 셸 명령은 명령 줄이 되지 않고, 작업 목록에 처음 보인 때 시작해 목록에서 빠진 때 끝난다", () =>
     {
@@ -192,7 +192,7 @@ describe("백그라운드 작업 곁칸 · 백그라운드 작업과 하위 에�
     });
 });
 
-describe("백그라운드 작업 곁칸 · 하위 에이전트의 줄", () =>
+describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄", () =>
 {
     it("하위 에이전트가 부른 셸 명령은 맨 위에 서지 않고 그 에이전트 줄의 children 에 선다. children 이 없는 줄에는 그 칸이 없다", () =>
     {
@@ -322,7 +322,7 @@ describe("백그라운드 작업 곁칸 · 하위 에이전트의 줄", () =>
     });
 });
 
-describe("백그라운드 작업 곁칸 · 끝나는 때", () =>
+describe("백그라운드 작업 사이드 패널 · 끝나는 때", () =>
 {
     it("답이 끝나도(session.finished) 백그라운드 작업은 계속 돈다", () =>
     {
@@ -370,7 +370,7 @@ describe("백그라운드 작업 곁칸 · 끝나는 때", () =>
     });
 });
 
-describe("백그라운드 작업 곁칸 · 차례", () =>
+describe("백그라운드 작업 사이드 패널 · 차례", () =>
 {
     it("도는 줄은 먼저 시작한 것이 위이고, 끝난 줄은 늦게 끝난 것이 위다", () =>
     {
@@ -388,7 +388,7 @@ describe("백그라운드 작업 곁칸 · 차례", () =>
     });
 });
 
-describe("백그라운드 작업 곁칸 · 실물 녹취(sleep 20 을 백그라운드로 띄우고 그동안 명령 수 세기)", () =>
+describe("백그라운드 작업 사이드 패널 · 실물 녹취(sleep 20 을 백그라운드로 띄우고 그동안 명령 수 세기)", () =>
 {
     const root = join(import.meta.dirname, "..", "..", "..");
     const text = readFileSync(join(root, "recordings", "20261105-002634.jsonl"), "utf8");
@@ -413,7 +413,7 @@ describe("백그라운드 작업 곁칸 · 실물 녹취(sleep 20 을 백그라�
     });
 });
 
-describe("백그라운드 작업 곁칸 · 실물 녹취(하위 에이전트가 파일을 읽고 명령을 한 번 실행)", () =>
+describe("백그라운드 작업 사이드 패널 · 실물 녹취(하위 에이전트가 파일을 읽고 명령을 한 번 실행)", () =>
 {
     const root = join(import.meta.dirname, "..", "..", "..");
     const text = readFileSync(join(root, "recordings", "20261105-015309.jsonl"), "utf8");

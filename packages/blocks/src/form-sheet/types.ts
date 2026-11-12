@@ -18,7 +18,7 @@ export interface FormSheetProps
     /** 비우면 surface/panel-width(400) */
     readonly width?: number;
     readonly submitting?: boolean;
-    /** 지우기 버튼을 발에 둔다 */
+    /** 삭제 버튼을 발에 둔다 */
     readonly onDelete?: () => void;
     readonly onSubmit: () => void;
     readonly children?: React.ReactNode;

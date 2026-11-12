@@ -39,7 +39,7 @@ import { WebFetchDomains } from "./WebFetchDomains";
 
 /**
  * 구성 › 도구. Console 을 따른다: 기본 제공 도구 카드(`agent_toolset_20260401`)의 도구마다 ⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 ·
- * ⊗ 끄기, 한 메뉴로 모두 바꾸기(도구마다 다르면 「섞여 있음」), MCP 서버 카드(주소 · 연결 · 빼기 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
+ * ⊗ 끄기, 한 메뉴로 모두 바꾸기(도구마다 다르면 「섞여 있음」), MCP 서버 카드(주소 · 연결 · 제거 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
  *
  * ⚠ MCP 서버의 OAuth 연결은 자격 증명 보관소가 서면 단다. 누를 수 없는 단추는 세우지 않는다.
  * ⚠ MCP 서버가 내놓는 도구의 수는 연결해야 알 수 있어 세지 않는다. 권한은 서버 전체에 건다.
@@ -136,7 +136,7 @@ export function ToolsSection({ config, org, readOnly, onChange }: {
                                 <span className="font-medium">기본 제공 도구</span>
                                 <span className="font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{toolset.type}</span>
                             </div>
-                            <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" aria-label="기본 제공 도구 빼기" onClick={() => change(withoutAgentToolset(config))}><X aria-hidden /></Button>
+                            <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" aria-label="기본 제공 도구 제거" onClick={() => change(withoutAgentToolset(config))}><X aria-hidden /></Button>
                         </div>
                         <div className="flex items-center gap-2 px-4 py-2">
                             <button type="button" aria-expanded={open} className="flex items-center gap-2" onClick={() => setOpen((current) => !current)}>
@@ -176,7 +176,7 @@ export function ToolsSection({ config, org, readOnly, onChange }: {
                                 <span className="font-medium">{mcp.name}</span>
                                 <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{mcp.url}</span>
                             </div>
-                            <Button type="button" variant="ghost" size="icon-sm" aria-label={`${mcp.name} 빼기`} onClick={() => change(withoutMcpServer(config, mcp.name))}><X aria-hidden /></Button>
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label={`${mcp.name} 제거`} onClick={() => change(withoutMcpServer(config, mcp.name))}><X aria-hidden /></Button>
                         </div>
                         <div className="flex items-center gap-2 border-t border-border px-4 py-2">
                             <span>도구 권한</span>
@@ -192,7 +192,7 @@ export function ToolsSection({ config, org, readOnly, onChange }: {
                     <Code className="size-4 text-muted-foreground" aria-hidden />
                     <span className="font-mono">{tool.name}</span>
                     <span className="flex-1 truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{tool.description}</span>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`${tool.name} 빼기`} onClick={() => change(withoutCustomTool(config, tool.name))}><X aria-hidden /></Button>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`${tool.name} 제거`} onClick={() => change(withoutCustomTool(config, tool.name))}><X aria-hidden /></Button>
                 </Card>
             ))}
 

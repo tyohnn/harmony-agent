@@ -26,19 +26,19 @@ import { collectRows, dropAt, outermost, rowAt, stepSelection, type BlockRow, ty
  *
  * 1. **손잡이와 「+」.** 마우스가 있는 높이의 블록(줄) 왼쪽에 「+」와 여섯 점 손잡이가 선다. 블록 위든, 줄 사이 여백이든, 글머리 기호
  *    위든, 블록 왼쪽 여백이든 그 높이의 줄이 잡힌다(`rows.ts`). 「+」는 그 줄 아래에 새 블록을 넣고 `/` 메뉴를 연다.
- * 2. **블록 메뉴.** 손잡이를 누르면(끌지 않고) 그 블록이 골라지고 메뉴(지우기 · 복제 · 바꾸기)가 뜬다. 「바꾸기」는 옆으로 펴지는
- *    아래 메뉴다. 여러 블록을 고른 채 누르면 고른 블록 모두에 건다.
- * 3. **끌어 놓기.** 손잡이를 끌면 놓을 자리에 선이 서고, 놓으면 고른 블록(들)이 그 자리로 옮겨진다. 깊이는 마우스의 가로 위치로
+ * 2. **블록 메뉴.** 손잡이를 누르면(끌지 않고) 그 블록이 골라지고 메뉴(삭제 · 복제 · 바꾸기)가 뜬다. 「바꾸기」는 옆으로 펴지는
+ *    아래 메뉴다. 여러 블록을 선택한 채 누르면 선택한 블록 모두에 건다.
+ * 3. **끌어 놓기.** 손잡이를 끌면 놓을 자리에 선이 서고, 놓으면 선택한 블록(들)이 그 자리로 옮겨진다. 깊이는 마우스의 가로 위치로
  *    고른다(`dropAt`).
  * 4. **범위 선택.** 글 밖(블록 왼쪽 여백 · 아래 빈 곳)에서 끌면 네모가 그려지고 그 높이의 블록들이 골라진다.
  * 5. **글 안에서 여러 블록에 걸쳐 끌기.** 한 블록 안에서는 글자를 고르고, 다른 블록으로 넘어가면 노션처럼 블록 선택으로 바뀐다.
  *
- * 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 골라진다. 고른 블록은 Backspace · Delete 로 지우고, ⌘C · ⌘X 로 노션 꼴 글로 복사하고 잘라 내고, ⌘D 로 복제한다. Esc 나 다른 곳을 누르면 풀린다.
+ * 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 골라진다. 선택한 블록은 Backspace · Delete 로 지우고, ⌘C · ⌘X 로 노션 꼴 글로 복사하고 잘라 내고, ⌘D 로 복제한다. Esc 나 다른 곳을 누르면 풀린다.
  *
  * ⚠ **끌어 놓기는 브라우저의 끌어 놓기(HTML5 drag)를 쓰지 않는다.** 놓는 자리를 편집기가 어림잡아 엉뚱한 곳에 놓이기도 했고,
  *    브라우저의 끌기는 안쪽 목록이 있는 문서에서 멈추기도 했다(2026-10-09 시험). 포인터를 직접 따라간다. 4px 넘게 움직이지 않으면
  *    누르기(메뉴)다.
- * ⚠ **고른 블록은 자리(pos)로 쥔다.** 문서가 바뀌면 자리가 어긋나므로 선택을 푼다.
+ * ⚠ **선택한 블록은 자리(pos)로 쥔다.** 문서가 바뀌면 자리가 어긋나므로 선택을 푼다.
  */
 // 손잡이 · 「+」 왼쪽으로도 범위 선택을 시작할 빈 곳이 남도록 넉넉히 듣는다
 const GUTTER = 140;
@@ -75,13 +75,13 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
     const [, redraw] = useState(0);
     /** 끄는 중인가. 끌기 전에는 `false` 다 */
     const dragging = useRef(false);
-    /** 손잡이를 누른 자리와 끌 블록들. 고른 블록 위의 손잡이를 누르면 고른 블록 모두를 끈다 */
+    /** 손잡이를 누른 자리와 끌 블록들. 선택한 블록 위의 손잡이를 누르면 선택한 블록 모두를 끈다 */
     const press = useRef<{ x: number; y: number; positions: ReadonlyArray<number>; top: number } | null>(null);
     const marqueeStart = useRef<{ x: number; y: number } | null>(null);
     /** 글 안에서 누른 줄. 다른 줄로 넘어가면 블록 선택으로 바뀐다 */
     const textAnchor = useRef<{ pos: number; blockMode: boolean } | null>(null);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    /** 키보드로 옮기는 선택의 처음 줄과 지금 줄. Esc 로 고른 때부터 위 · 아래 화살표가 이어 쓴다 */
+    /** 키보드로 옮기는 선택의 처음 줄과 지금 줄. Esc 로 선택한 때부터 위 · 아래 화살표가 이어 쓴다 */
     const keySelection = useRef<KeySelection | null>(null);
     const view = editor.view;
 
@@ -268,7 +268,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
                 return;
             }
 
-            // 손잡이 · 「+」 · 블록 메뉴를 누르면 고른 블록을 그대로 둔다
+            // 손잡이 · 「+」 · 블록 메뉴를 누르면 선택한 블록을 그대로 둔다
             if (event.target.closest("[data-block-layer-control]") !== null)
             {
                 return;
@@ -314,7 +314,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
 
                 if (from === -1 || to === -1 || row?.pos === anchor.pos)
                 {
-                    // 같은 블록 안이면 글자 고르기다
+                    // 같은 블록 안이면 글자 선택다
                     if (anchor.blockMode)
                     {
                         anchor.blockMode = false;
@@ -355,7 +355,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
 
             if (anchor?.blockMode === true)
             {
-                // 글자 고르기를 접고 블록 선택만 남긴다. 키는 블록 선택이 받는다
+                // 글자 선택를 접고 블록 선택만 남긴다. 키는 블록 선택이 받는다
                 view.dom.classList.remove("block-editor-block-mode");
                 view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(Math.min(anchor.pos + 1, view.state.doc.content.size)))));
                 view.dom.blur();
@@ -380,7 +380,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
         };
     }, [editor, view, withinZone]);
 
-    // 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 골라진다(노션처럼). 그다음 키(지우기 · 복사 · 옮기기)는 블록에 건다
+    // 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 골라진다(노션처럼). 그다음 키(삭제 · 복사 · 옮기기)는 블록에 건다
     useEffect(() =>
     {
         const escape = (event: KeyboardEvent): void =>
@@ -422,7 +422,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
         return () => document.removeEventListener("keydown", escape, true);
     }, [editor, view]);
 
-    // 고른 블록을 지우고, 복사하고, 잘라 내고, 복제한다
+    // 선택한 블록을 지우고, 복사하고, 잘라 내고, 복제한다
     useEffect(() =>
     {
         if (selected.length === 0)
@@ -451,14 +451,14 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
 
             if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !modifier && !event.altKey)
             {
-                // 위 · 아래로 고른 줄을 옮긴다. Shift 면 처음 고른 줄부터 여럿을 고른다
+                // 위 · 아래로 선택한 줄을 옮긴다. Shift 면 처음 선택한 줄부터 여럿을 고른다
                 event.preventDefault();
                 event.stopPropagation();
 
                 const all = collectRows(view);
                 const picked = all.filter((row) => selected.includes(row.pos));
                 const kept = keySelection.current;
-                // 마우스로 다시 골랐으면 키보드의 처음 · 지금 줄은 지난 것이다. 지금 고른 블록 안에 있을 때만 이어 쓴다
+                // 마우스로 다시 골랐으면 키보드의 처음 · 지금 줄은 지난 것이다. 지금 선택한 블록 안에 있을 때만 이어 쓴다
                 const covered = (pos: number): boolean => picked.some((row) => pos >= row.pos && pos < row.end);
                 const valid = kept !== null && covered(kept.focus) && covered(kept.anchor);
                 const down = event.key === "ArrowDown";
@@ -519,7 +519,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
         return () => document.removeEventListener("keydown", key, true);
     }, [editor, view, selected]);
 
-    // 문서가 바뀌면 고른 자리가 어긋나므로 풀고, 화면이 움직이면 겹쳐 그린 것을 다시 잰다
+    // 문서가 바뀌면 선택한 자리가 어긋나므로 풀고, 화면이 움직이면 겹쳐 그린 것을 다시 잰다
     useEffect(() =>
     {
         const changed = ({ transaction }: { transaction: { docChanged: boolean } }): void =>
@@ -552,7 +552,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
             return;
         }
 
-        // 글자 고르기 · 포커스 이동을 막고 끌기를 기다린다
+        // 글자 선택 · 포커스 이동을 막고 끌기를 기다린다
         event.preventDefault();
         press.current = {
             x: event.clientX,
@@ -562,7 +562,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
         };
     };
 
-    /** 블록 메뉴의 한 줄을 누른다. 고른 블록에 걸고 메뉴를 닫는다 */
+    /** 블록 메뉴의 한 줄을 누른다. 선택한 블록에 걸고 메뉴를 닫는다 */
     const act = (run: (rows: ReadonlyArray<BlockRow>) => void): void =>
     {
         const rows = rowsAt(collectRows(view), selected);
@@ -712,7 +712,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
     );
 }
 
-/** 여섯 점 손잡이. 아이콘 묶음에 없어서 그린다 */
+/** 여섯 점 손잡이. 아이콘 패키지에 없어서 그린다 */
 function Grip()
 {
     return (

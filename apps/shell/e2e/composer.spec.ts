@@ -60,14 +60,14 @@ test.describe("입력칸", () =>
         await expect(page.locator('[data-slot="approval"]')).toBeVisible();
         await say(page, "보내지 않을 말");
 
-        await page.getByRole("button", { name: "대기열에서 빼기" }).click();
+        await page.getByRole("button", { name: "대기열에서 제거" }).click();
         await expect(page.locator('[data-slot="queued"]')).toHaveCount(0);
 
         await approveUntilIdle(page);
         await expect(transcript(page).getByText("보내지 않을 말")).toHaveCount(0);
     });
 
-    test("답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙고, 뺄 수 있다", async ({ page }) =>
+    test("답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙고, 제거할 수 있다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);
@@ -83,11 +83,11 @@ test.describe("입력칸", () =>
         await expect(excerpt).toContainText("발췌");
         await expect(excerpt).toContainText((await paragraph.innerText()).slice(0, 10));
 
-        await page.getByRole("button", { name: "발췌 빼기" }).click();
+        await page.getByRole("button", { name: "발췌 제거" }).click();
         await expect(excerpt).toHaveCount(0);
     });
 
-    test("첫 말을 보낼 화면에서 @ 를 치면 목록이 입력칸 상자 밖, 적는 @ 의 줄 위에 서고 입력칸은 커지지 않는다", async ({ page }) =>
+    test("첫 메시지를 보낼 화면에서 @ 를 치면 목록이 입력칸 상자 밖, 적는 @ 의 줄 위에 서고 입력칸은 커지지 않는다", async ({ page }) =>
     {
         await page.goto("/sessions");
 

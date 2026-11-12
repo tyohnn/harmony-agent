@@ -6,7 +6,7 @@ import type { ConnectionInfo } from "./connection";
  * 커넥터 「내 항목」 표의 줄을 고르고 늘어놓는 일. 화면(`ConnectorsTable`)과 상세의 상태 판(`ConnectorStatusPanel`)이 함께 쓴다.
  *
  * ⚠ 줄은 연결 하나다. 한 커넥터에 연결이 여럿(「다른 계정 연결하기」)이면 연결마다 줄이 선다. 앱 번호는 연결의 것이다.
- * ⚠ 칸 하나는 조직 연결이거나 내 연결이다. 연결할 것이 없는 커넥터(`protected: false`)는 두 칸 모두 「없음」이고, 붙은 것과 같은 묶음에 든다.
+ * ⚠ 칸 하나는 조직 연결이거나 내 연결이다. 연결할 것이 없는 커넥터(`protected: false`)는 두 칸 모두 「없음」이고, 붙은 것과 같은 패키지에 든다.
  * ⚠ 정렬은 손볼 것(다시 연결해야 하는 줄) → 붙은 것(이름순) → 안 붙은 것(이름순)이다. 이름이 같으면 앱 번호로 가른다.
  */
 export type CellState = "pending" | "none" | "connected" | "needs-reconnect" | "not-connected";

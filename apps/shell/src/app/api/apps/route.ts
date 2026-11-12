@@ -12,7 +12,7 @@ import { asPerson } from "../_lib/kernel";
  *    매니페스트만 보낸 설치(7 · 8단계의 API)는 동의를 적지 않아 그때 허용하던 권한(`conversation.read` · `agent.wake`)만 갖는다.
  * ⚠ 목록과 설치의 답에는 앱이 지금 가진 권한(`granted`)을 함께 싣는다. 매니페스트의 `permissions` 는 앱이 청한 것이다.
  * ⚠ 목록의 답에는 로고의 자리(`logo`: 카탈로그 커넥터의 정적 파일이거나 스토어 목록의 판에 담긴 로고)를 싣는다. 없으면 화면이 이름의 첫 글자로 그린다.
- * ⚠ 목록의 답에는 앱에 든 스킬(`skills`: 스토어의 목록으로 설치한 판의 묶음에 든 것)을 싣는다. 앱 개발자의 것이라 화면은 읽기 전용으로 보인다. 없으면 칸이 없다.
+ * ⚠ 목록의 답에는 앱에 든 스킬(`skills`: 스토어의 목록으로 설치한 판의 패키지에 든 것)을 싣는다. 앱 개발자의 것이라 화면은 읽기 전용으로 보인다. 없으면 칸이 없다.
  * ⚠ 같은 번호로 다시 설치하면 매니페스트를 바꾼다. 로그인이 없는 창이라 누구나 설치한다(`apps/shell/CLAUDE.md`).
  */
 const Consented = Schema.Struct({ manifest: Schema.Unknown, granted: Schema.Array(Schema.String) });

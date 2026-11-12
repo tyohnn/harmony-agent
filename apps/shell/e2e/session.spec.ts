@@ -4,7 +4,7 @@ import { approveUntilIdle, readmeText, README, REMOVE, REMOVE_FOLLOW_UP, say, se
 
 /**
  * 세션 하나의 큰 길. 승인 · 마크다운 · 이어 말하기 · 새로 고침. 세션은 테스트마다 새 배포와의 DM 이다(`send`).
- * ⚠ 창의 재생은 테이프만 쓴다(2026-11-11). 첫 말에 맞는 테이프가 없는 말은 「이 말의 테이프가 없어요」로 멈춘다. 옛 사건 녹취는 커널 시험에서만 재생한다.
+ * ⚠ 창의 재생은 테이프만 쓴다(2026-11-11). 첫 메시지에 맞는 테이프가 없는 말은 「이 말의 테이프가 없어요」로 멈춘다. 옛 사건 녹취는 커널 시험에서만 재생한다.
  */
 test.describe("세션", () =>
 {
@@ -16,7 +16,7 @@ test.describe("세션", () =>
         await expect(page.getByRole("alert").filter({ hasText: "이 말의 테이프가 없어요" })).toBeVisible();
     });
 
-    test("고치는 도구는 승인 카드가 서고, 도는 중 표시는 걸린 시간과 함께 기다린다고 적고, 허용하면 작업 폴더의 README 가 고쳐지고, 답은 마크다운으로 그린다", async ({ page }) =>
+    test("고치는 도구는 승인 카드가 서고, 실행 중 표시는 걸린 시간과 함께 기다린다고 적고, 허용하면 작업 폴더의 README 가 고쳐지고, 답은 마크다운으로 그린다", async ({ page }) =>
     {
         await send(page, README);
 

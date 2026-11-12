@@ -5,7 +5,7 @@ import { fireScheduledWake, kernelEnv } from "@os-playground/kernel";
 import { queue } from "../../_lib/queue-client";
 
 /**
- * 세션의 다시 깨우기를 받는 큐 소비 함수(2026-11-06). 커널이 예약마다 Vercel Schedules 의 동적 예약을 걸면(`KERNEL_WAKE_CLOCK=vercel`, 커널의
+ * 세션의 재실행를 받는 큐 소비 함수(2026-11-06). 커널이 예약마다 Vercel Schedules 의 동적 예약을 걸면(`KERNEL_WAKE_CLOCK=vercel`, 커널의
  * `wake-clock.ts`), 때가 되었을 때 Vercel 이 큐 토픽 `session-wake` 에 내고 큐가 이 함수를 부른다(`vercel.json` 의 `queue/v2beta` 트리거). cron 이
  * 훑지 않는다.
  *
@@ -31,7 +31,7 @@ export const POST = queue.handleCallback(async (message: unknown) =>
 
     if (Option.isNone(decoded))
     {
-        console.error("[queue] 세션의 다시 깨우기 값의 모양이 맞지 않아 버려요");
+        console.error("[queue] 세션의 재실행 값의 형식이 맞지 않아 버려요");
 
         return;
     }

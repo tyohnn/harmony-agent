@@ -11,7 +11,7 @@ import { asPerson } from "../../_lib/kernel";
  * 바꾼다. 둘 가운데 하나를 준다.
  *
  * ⚠ 보관한 배포와 하모니의 배포는 바꾸지 못해 409 다. 없는 환경은 404, 보관한 환경은 409 다.
- * ⚠ 환경을 바꿔도 떠 있는 컴퓨터는 그대로다. 다시 띄우기 전까지 옛 환경의 설정으로 떠 있고, 배포 화면이 알린다.
+ * ⚠ 환경을 바꿔도 떠 있는 컴퓨터는 그대로다. 재시작 전까지 옛 환경의 설정으로 떠 있고, 배포 화면이 알린다.
  */
 const Patch = Schema.Union([
     Schema.Struct({ hookTarget: Schema.Literals(["new_session", "latest_session"]) }),
@@ -24,7 +24,7 @@ export const PATCH = asPerson(async (request, { params }: { params: Promise<{ id
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "바꿀 것을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "바꿀 것을 선택해 주세요." }, { status: 400 });
     }
 
     const { id } = await params;
@@ -41,7 +41,7 @@ export const PATCH = asPerson(async (request, { params }: { params: Promise<{ id
         case "environment_missing":
             return Response.json({ error: "환경이 없어요." }, { status: 404 });
         case "environment_archived":
-            return Response.json({ error: "보관한 환경은 고를 수 없어요." }, { status: 409 });
+            return Response.json({ error: "보관한 환경은 선택할 수 없어요." }, { status: 409 });
         default:
             return Response.json(updated);
     }

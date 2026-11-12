@@ -7,7 +7,7 @@ import type { HostAction } from "./bridge";
  *
  * ⚠ **공유는 복사본이다.** 도구의 입력 · 결과 · 화면 상태 · 틀의 HTML 을 공유한 때 그대로 둔다. 원래 세션이 이어지거나 지워져도, 앱을 지워도 공유한 모습은
  *    그대로이고, 공유한 화면을 열 때 앱 서버를 부르지 않는다.
- * ⚠ **공유한 화면은 보기만 한다**(`sharedViewAllows`). 도구 부르기 · 상태 저장 · 말 보내기 · 파일 올리기 · 표시 방식 바꾸기는 거절하고 바깥 링크만 묻고 연다.
+ * ⚠ **공유한 화면은 보기만 한다**(`sharedViewAllows`). 도구 호출 · 상태 저장 · 말 보내기 · 파일 업로드 · 표시 방식 바꾸기는 거절하고 바깥 링크만 묻고 연다.
  * ⚠ 세션의 청중이 조직보다 좁으면(DM · 비공개 채널) 그 대화를 볼 수 없는 사람도 화면을 보게 되므로 사람에게 확인을 받는다(`shareNeedsConfirm`).
  */
 export interface SharedWidget
@@ -63,7 +63,7 @@ const without = (value: Readonly<Record<string, unknown>>, keys: ReadonlyArray<s
  * 공유할 틀의 `_meta`. 연결 · 프레임 도메인(`ui.csp.connectDomains` · `frameDomains`, `openai/widgetCSP` 의 `connect_domains` · `frame_domains`)과
  * 권한(`ui.permissions`, 카메라 등)을 걷고 자산 도메인과 나머지는 그대로 둔다.
  *
- * ⚠ 공유한 화면은 보기만 하므로 바깥으로 요청할 일이 없다. 열어 두면 앱의 스크립트가 누가 언제 공유를 열었는지 앱 서버로 보낼 수 있고, 앱을 지운 뒤에도 그렇다
+ * ⚠ 공유한 화면은 보기만 하므로 바깥으로 요청할 일이 없다. 열어 두면 앱의 스크립트가 누가 언제 공유를 열었는지 앱 서버로 보낼 수 있고, 앱을 삭제한 뒤에도 그렇다
  *    (보안 리뷰 2026-11-10). 서버가 서명하는 CSP · allow 와 화면 문서의 CSP 가 모두 이 값에서 나와 한 곳에서 함께 좁아진다.
  */
 const sharedMeta = (meta: unknown): unknown =>
@@ -144,7 +144,7 @@ export interface PublicWidgetShare
 /**
  * 공유를 공개 링크로 보일 모양으로 옮긴다. 앱 이름 · 공유한 때 · 복사본만 싣는다.
  *
- * ⚠ 공유 번호 · 만든 사람 · 세션 · 화면 번호는 싣지 않는다. 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다(사람이 「앱 이름과 날짜만」을 고름).
+ * ⚠ 공유 번호 · 만든 사람 · 세션 · 화면 번호는 싣지 않는다. 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다(사람이 「앱 이름과 날짜만」을 선택했다).
  */
 export const publicShareView = (share: { readonly updatedAt: string; readonly snapshot: WidgetSnapshot }): PublicWidgetShare =>
     ({ appName: share.snapshot.appName, sharedAt: share.updatedAt, snapshot: share.snapshot });

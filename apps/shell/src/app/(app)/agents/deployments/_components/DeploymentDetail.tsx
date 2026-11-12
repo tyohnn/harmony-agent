@@ -176,7 +176,7 @@ export function DeploymentDetail({ id, detail, computer, environments, appEvents
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>배포를 보관할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 다시 시작할 수 없어요. 일정 · 웹훅 · 지금 실행 어느 것으로도 깨우지 않아요. 실행 기록은 남아요.</AlertDialogDescription>
+                        <AlertDialogDescription>보관하면 다시 시작할 수 없어요. 일정 · 웹훅 · 지금 실행 어느 것으로도 실행하지 않아요. 실행 기록은 남아요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

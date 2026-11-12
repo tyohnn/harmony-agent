@@ -22,8 +22,8 @@ const ERROR: Readonly<Record<AgentRegisterFailure, readonly [number, string]>> =
     "not-connected": [409, "먼저 이 앱을 연결해 주세요."],
     scope: [409, "에이전트를 등록할 권한이 없어요. 「등록 권한 주기」로 다시 연결해 주세요."],
     vault: [503, "연결 정보를 저장할 수 없어요. 관리자에게 알려 주세요."],
-    keys: [503, "서명 열쇠가 없어 등록하지 못했어요. 관리자에게 알려 주세요."],
-    discovery: [502, "앱에 닿지 않아요. 잠시 뒤 다시 해 주세요."],
+    keys: [503, "서명 키가 없어 등록하지 못했어요. 관리자에게 알려 주세요."],
+    discovery: [502, "앱에 연결할 수 없어요. 잠시 뒤 다시 해 주세요."],
     "no-registration": [409, "이 앱은 에이전트를 받지 않아요."],
     registration: [502, "앱이 등록을 받지 않았어요. 앱을 만든 곳에 알려 주세요."],
 };
@@ -33,7 +33,7 @@ const CHECK_ERROR = {
     "missing-app": [404, "설치한 앱이 아니에요."],
     absent: [404, "등록하지 않은 에이전트예요."],
     reconnect: [409, "앱이 이 에이전트를 받지 않아요. 다시 등록해 주세요."],
-    unavailable: [502, "앱에 닿지 않아요. 잠시 뒤 다시 해 주세요."],
+    unavailable: [502, "앱에 연결할 수 없어요. 잠시 뒤 다시 해 주세요."],
 } as const;
 
 const Body = Schema.Struct({ deploymentId: Schema.String, action: Schema.optionalKey(Schema.Literals(["register", "check"])) });

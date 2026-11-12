@@ -32,7 +32,7 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "고칠 것의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "고칠 것의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const project = await updateProject((await params).id, body.value, kernel);

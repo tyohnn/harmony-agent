@@ -55,11 +55,11 @@ const request = async (url: string, init?: RequestInit): Promise<Outcome<unknown
         const response = await fetch(url, init);
         const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
 
-        return response.ok ? { ok: true, value: body } : { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : "앱에 닿지 않아요." };
+        return response.ok ? { ok: true, value: body } : { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : "앱에 연결할 수 없어요." };
     }
     catch
     {
-        return { ok: false, error: "앱에 닿지 않아요." };
+        return { ok: false, error: "앱에 연결할 수 없어요." };
     }
 };
 
@@ -79,7 +79,7 @@ export const sandboxOf = (value: unknown): WidgetSandbox | undefined =>
     return { url: value.url, origin: value.origin, allow: value.allow, permissions, ...(typeof value.prefersBorder === "boolean" ? { prefersBorder: value.prefersBorder } : {}) };
 };
 
-/** 앱 서버의 화면 틀과, 세션을 주면 그 세션을 읽는 열쇠. 세션이 없으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다 */
+/** 앱 서버의 화면 틀과, 세션을 주면 그 세션을 읽는 키. 세션이 없으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다 */
 export const readResource = async (appId: string, uri: string, sessionId: string | undefined): Promise<Outcome<WidgetResource>> =>
 {
     const got = await request(paths.appResourceApi(appId, uri, sessionId));
@@ -161,14 +161,14 @@ const lineOf = (text: string, options: CallOptions): Outcome<unknown> | undefine
         case "result":
             return { ok: true, value: line.result };
         case "error":
-            return { ok: false, error: typeof line.error === "string" ? line.error : "앱에 닿지 않아요.", ...connectOf(line) };
+            return { ok: false, error: typeof line.error === "string" ? line.error : "앱에 연결할 수 없어요.", ...connectOf(line) };
         default:
             return undefined;
     }
 };
 
 /**
- * 화면이 부른 도구를 그 앱 서버로 넘긴다. 답은 MCP 의 CallToolResult 그대로다.
+ * 화면이 호출한 도구를 그 앱 서버로 넘긴다. 답은 MCP 의 CallToolResult 그대로다.
  *
  * ⚠ 답을 NDJSON 으로 흘려 받아 진행을 알린다. `signal` 로 끊으면 서버도 앱 서버에 보낸 호출을 끊는다. 끊은 호출은 `cancelled` 다.
  */
@@ -183,7 +183,7 @@ export const callTool = async (appId: string, name: string, args: Readonly<Recor
         {
             const body: unknown = await response.json().catch(() => null);
 
-            return { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : "앱에 닿지 않아요.", ...connectOf(body) };
+            return { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : "앱에 연결할 수 없어요.", ...connectOf(body) };
         }
 
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -211,20 +211,20 @@ export const callTool = async (appId: string, name: string, args: Readonly<Recor
 
             if (done)
             {
-                return lineOf(buffer, options) ?? { ok: false, error: "앱에 닿지 않아요." };
+                return lineOf(buffer, options) ?? { ok: false, error: "앱에 연결할 수 없어요." };
             }
         }
     }
     catch
     {
-        return options.signal.aborted ? "cancelled" : { ok: false, error: "앱에 닿지 않아요." };
+        return options.signal.aborted ? "cancelled" : { ok: false, error: "앱에 연결할 수 없어요." };
     }
 };
 
-/** 화면이 묻는 앱 서버의 목록. 그 화면이 선 세션을 함께 보내 세션이 도는 환경의 앱 자격 증명을 따르게 한다(세션이 없으면 부른 사람의 연결) */
+/** 화면이 묻는 앱 서버의 목록. 그 화면이 선 세션을 함께 보내 세션이 실행되는 환경의 앱 자격 증명을 따르게 한다(세션이 없으면 부른 사람의 연결) */
 export const widgetList = async (appId: string, kind: "tools" | "resources" | "templates", sessionId: string | undefined): Promise<Outcome<unknown>> => request(paths.appListsApi(appId, kind, sessionId));
 
-/** 화면이 올린 파일을 그 세션의 첨부로 둔다 */
+/** 화면이 업로드한 파일을 그 세션의 첨부로 둔다 */
 export const uploadWidgetFile = async (sessionId: string, toolUseId: string, file: { readonly name: string; readonly mimeType: string; readonly data: string }): Promise<Outcome<unknown>> =>
     request(paths.widgetFilesApi(sessionId, toolUseId), json(file));
 

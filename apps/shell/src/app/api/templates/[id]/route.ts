@@ -43,7 +43,7 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "템플릿의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "템플릿의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const saved = await saveTemplate(body.value.content, { templateId: (await params).id, ...(body.value.version === undefined ? {} : { expectedVersion: body.value.version }) }, kernel);

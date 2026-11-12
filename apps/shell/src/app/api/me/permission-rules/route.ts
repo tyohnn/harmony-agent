@@ -24,7 +24,7 @@ export const DELETE = asPerson(async (request, _context: unknown, kernel): Promi
 
     if (Option.isNone(target))
     {
-        return Response.json({ error: "거둘 규칙을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "철회할 규칙을 선택해 주세요." }, { status: 400 });
     }
 
     return (await revokeMyPermissionRule(kernel, target.value)) === "revoked"

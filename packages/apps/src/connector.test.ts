@@ -44,12 +44,12 @@ describe("정준 주소", () =>
         expect(connectorKey("https://mcp.example.com")).not.toBe(connectorKey("https://mcp.example.com/mcp"));
     });
 
-    it("틀의 주소도 열쇠가 되고, 변수 자리는 그대로 남는다", () =>
+    it("틀의 주소도 키가 되고, 변수 자리는 그대로 남는다", () =>
     {
         expect(connectorKey("https://MCP.supabase.com/mcp/?project_ref={project_ref}")).toBe("https://mcp.supabase.com/mcp?project_ref={project_ref}");
     });
 
-    it("읽지 못하거나 http(s) 가 아닌 주소는 열쇠가 없다", () =>
+    it("읽지 못하거나 http(s) 가 아닌 주소는 키가 없다", () =>
     {
         expect(connectorKey("mcp.example.com")).toBeUndefined();
         expect(connectorKey("ftp://mcp.example.com/mcp")).toBeUndefined();
@@ -107,7 +107,7 @@ describe("커넥터로 지은 매니페스트", () =>
         expect(JSON.stringify(manifest)).not.toContain("secret");
     });
 
-    it("연결 방식은 인증에서 나온다. 키도 받는 OAuth 서버는 둘 다 고를 수 있다", () =>
+    it("연결 방식은 인증에서 나온다. 키도 받는 OAuth 서버는 둘 다 선택할 수 있다", () =>
     {
         expect(connectMethods({ type: "none" })).toEqual([]);
         expect(connectMethods({ type: "oauth" })).toEqual(["oauth"]);
@@ -124,7 +124,7 @@ describe("커넥터로 지은 매니페스트", () =>
 
 describe("스캔 읽기", () =>
 {
-    it("401 의 서버는 인증이 oauth 이고, 답하면 none 이며, 닿지 않으면 모른다", () =>
+    it("401 의 서버는 인증이 oauth 이고, 답하면 none 이며, 연결할 수 없으면 모른다", () =>
     {
         expect(authOfStatus(401)).toBe("oauth");
         expect(authOfStatus(200)).toBe("none");

@@ -12,7 +12,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (body === undefined)
     {
-        return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "보낼 메시지를 적어 주세요." }, { status: 400 });
     }
 
     const result = await sendMessage(id, toOutgoing(body), kernel);

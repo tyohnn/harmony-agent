@@ -22,7 +22,7 @@ export async function GET(request: Request, context: SessionParams): Promise<Res
 
     if (!read.ok)
     {
-        return Response.json({ error: read.status === 401 ? "이 세션을 읽을 열쇠가 아니에요." : "세션이나 앱이 없어요." }, { status: read.status });
+        return Response.json({ error: read.status === 401 ? "이 세션을 읽을 키가 아니에요." : "세션이나 앱이 없어요." }, { status: read.status });
     }
 
     return Response.json({ app_id: id, session_id: sessionId, ...read.conversation });

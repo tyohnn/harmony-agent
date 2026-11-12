@@ -41,7 +41,7 @@ function AgentList({ label, ids, rows, selfId, onChange }: {
             {ids.map((id) => (
                 <div key={id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
                     <span className="flex-1">{nameOf(id)}</span>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`${nameOf(id)} 빼기`} onClick={() => onChange(ids.filter((other) => other !== id))}><X aria-hidden /></Button>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`${nameOf(id)} 제거`} onClick={() => onChange(ids.filter((other) => other !== id))}><X aria-hidden /></Button>
                 </div>
             ))}
             <Popover open={open} onOpenChange={setOpen}>

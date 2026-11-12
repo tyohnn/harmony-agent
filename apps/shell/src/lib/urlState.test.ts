@@ -9,7 +9,7 @@ const TABS = ["config", "sessions", "deployments"] as const;
 
 describe("주소의 탭 · 창", () =>
 {
-    it("고를 수 있는 값이면 그 값이다", () =>
+    it("선택할 수 있는 값이면 그 값이다", () =>
     {
         expect(choiceFrom(new URLSearchParams("tab=sessions"), "tab", TABS, "config")).toBe("sessions");
     });

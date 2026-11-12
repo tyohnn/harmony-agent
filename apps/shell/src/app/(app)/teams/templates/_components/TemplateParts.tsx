@@ -17,7 +17,7 @@ import { nextRunAt, wallTime } from "../../../agents/_components/labels";
 /**
  * 템플릿 상세의 탭들이 함께 쓰는 조각. 줄 하나를 담는 상자, 경로 목록과 글 편집기가 나란한 파일 편집기, 일정 줄.
  *
- * ⚠ 지난 판을 볼 때는 `readOnly` 로 칸을 모두 끈다. 상자 밖의 `fieldset disabled` 가 입력칸을 끄지만 더하기 · 빼기 단추도 함께 숨긴다.
+ * ⚠ 지난 판을 볼 때는 `readOnly` 로 칸을 모두 끈다. 상자 밖의 `fieldset disabled` 가 입력칸을 끄지만 더하기 · 제거 단추도 함께 숨긴다.
  */
 export function RowCard({ title, onRemove, removeLabel, readOnly, children }: {
     readonly title: ReactNode;
@@ -43,7 +43,7 @@ export function AddButton({ label, readOnly, onClick }: { readonly label: string
     return readOnly ? null : <Button type="button" variant="ghost" className="w-fit" onClick={onClick}><Plus data-icon="inline-start" aria-hidden />{label}</Button>;
 }
 
-/** 경로 목록(왼쪽)과 고른 파일의 경로 · 글(오른쪽). 팀 공간의 틀과 프로젝트 템플릿의 파일이 쓴다 */
+/** 경로 목록(왼쪽)과 선택한 파일의 경로 · 글(오른쪽). 팀 공간 템플릿과 프로젝트 템플릿의 파일이 쓴다 */
 export function FileListEditor({ label, files, readOnly, onChange }: {
     readonly label: string;
     readonly files: ReadonlyArray<SkeletonFile>;
@@ -83,7 +83,7 @@ export function FileListEditor({ label, files, readOnly, onChange }: {
                     <div className="flex min-w-0 flex-col gap-3" aria-label={`${label} · ${file.path}`} role="group">
                         <div className="flex items-end gap-2">
                             <div className="min-w-0 flex-1"><ConfigField label="경로"><Input className="font-mono" placeholder="예: 지침/톤.md" value={file.path} readOnly={readOnly} onChange={(event) => update({ ...file, path: event.target.value })} /></ConfigField></div>
-                            {readOnly ? null : <Button type="button" variant="ghost" size="icon" aria-label={`${file.path === "" ? "새 파일" : file.path} 빼기`} onClick={() => onChange(files.filter((_, at) => at !== index))}><Trash aria-hidden /></Button>}
+                            {readOnly ? null : <Button type="button" variant="ghost" size="icon" aria-label={`${file.path === "" ? "새 파일" : file.path} 제거`} onClick={() => onChange(files.filter((_, at) => at !== index))}><Trash aria-hidden /></Button>}
                         </div>
                         <ConfigField label="내용"><Textarea rows={14} className="font-mono" value={file.content} readOnly={readOnly} onChange={(event) => update({ ...file, content: event.target.value })} /></ConfigField>
                     </div>
@@ -92,7 +92,7 @@ export function FileListEditor({ label, files, readOnly, onChange }: {
     );
 }
 
-/** 일정 줄. 팀원 · cron · 시간대 · 보낼 말과 다음 실행. 팀 일정과 프로젝트 템플릿의 일정이 쓴다 */
+/** 일정 줄. 팀원 · cron · 시간대 · 보낼 메시지와 다음 실행. 팀 일정과 프로젝트 템플릿의 일정이 쓴다 */
 export function ScheduleRows({ schedules, members, readOnly, now, onChange, addLabel, onAdd }: {
     readonly schedules: ReadonlyArray<TemplateSchedule>;
     readonly members: Template["members"];
@@ -123,7 +123,7 @@ export function ScheduleRows({ schedules, members, readOnly, now, onChange, addL
                 })();
 
                 return (
-                    <RowCard key={index} title={roleOf(schedule.member)} removeLabel={`${roleOf(schedule.member)} 일정 빼기`} readOnly={readOnly} onRemove={() => onChange(schedules.filter((_, at) => at !== index))}>
+                    <RowCard key={index} title={roleOf(schedule.member)} removeLabel={`${roleOf(schedule.member)} 일정 제거`} readOnly={readOnly} onRemove={() => onChange(schedules.filter((_, at) => at !== index))}>
                         <div className="grid gap-3 sm:grid-cols-3">
                             <ConfigField label="팀원">
                                 <NativeSelect className="w-full" value={schedule.member} onChange={(event) => update(index, { ...schedule, member: event.target.value })}>
@@ -133,7 +133,7 @@ export function ScheduleRows({ schedules, members, readOnly, now, onChange, addL
                             <ConfigField label="cron"><Input className="font-mono" placeholder="예: 0 9 * * 1" value={schedule.expression} onChange={(event) => update(index, { ...schedule, expression: event.target.value })} /></ConfigField>
                             <ConfigField label="시간대"><Input className="font-mono" placeholder="예: Asia/Seoul" value={schedule.timezone} onChange={(event) => update(index, { ...schedule, timezone: event.target.value })} /></ConfigField>
                         </div>
-                        <ConfigField label="보낼 말"><Textarea rows={2} value={schedule.message} onChange={(event) => update(index, { ...schedule, message: event.target.value })} /></ConfigField>
+                        <ConfigField label="보낼 메시지"><Textarea rows={2} value={schedule.message} onChange={(event) => update(index, { ...schedule, message: event.target.value })} /></ConfigField>
                         {next === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">다음 실행: {wallTime(next, schedule.timezone)}</p>}
                     </RowCard>
                 );

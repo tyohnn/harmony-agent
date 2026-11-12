@@ -32,7 +32,7 @@ import { paths } from "@/lib/paths";
  *
  * ⚠ 「설치하기」는 창구(`/api/github/install`)로 문서를 옮긴다. 깃허브의 설치 화면을 거쳐 콜백이 `?result=` 로 돌려준다.
  * ⚠ 여기서 푸는 것은 이 조직이 그 설치를 쓰지 않게 하는 것이다. 깃허브에 설치된 앱은 깃허브에서 지운다.
- * ⚠ **값은 서버가 읽어 넘기고**(`customize/github/_lib/loadGithub.ts`, `view` 가 `null` 이면 기다리는 얼굴) 지우기는 Server Action 이다. 끝나면 서버가 다시 그린다(2026-11-12).
+ * ⚠ **값은 서버가 읽어 넘기고**(`customize/github/_lib/loadGithub.ts`, `view` 가 `null` 이면 기다리는 얼굴) 삭제는 Server Action 이다. 끝나면 서버가 다시 그린다(2026-11-12).
  */
 export function GithubScreen({ view, result }: { readonly view: GithubView | null; readonly result?: string | undefined })
 {
@@ -58,7 +58,7 @@ export function GithubScreen({ view, result }: { readonly view: GithubView | nul
     const { status, list } = view;
 
     const install = status?.canManage === true && status.enabled
-        ? <Button nativeButton={false} render={<a href={paths.githubInstallApi()} />}>{status.installation === undefined ? "설치하기" : "저장소 고르기"}</Button>
+        ? <Button nativeButton={false} render={<a href={paths.githubInstallApi()} />}>{status.installation === undefined ? "설치하기" : "저장소 선택"}</Button>
         : undefined;
 
     return (
@@ -70,7 +70,7 @@ export function GithubScreen({ view, result }: { readonly view: GithubView | nul
                 : !status.enabled
                     ? <p className="text-muted-foreground">지금은 깃허브를 연결할 수 없어요. 운영자에게 알려 주세요.</p>
                     : status.installation === undefined
-                        ? <p className="text-muted-foreground">{status.canManage ? "깃허브 앱을 설치하면 환경에서 저장소를 고를 수 있어요." : "조직 소유자가 깃허브 앱을 설치하면 환경에서 저장소를 고를 수 있어요."}</p>
+                        ? <p className="text-muted-foreground">{status.canManage ? "깃허브 앱을 설치하면 환경에서 저장소를 선택할 수 있어요." : "조직 소유자가 깃허브 앱을 설치하면 환경에서 저장소를 선택할 수 있어요."}</p>
                         : (
                             <Card className="flex flex-col gap-4 p-4">
                                 <div className="flex items-center justify-between gap-3">
@@ -85,7 +85,7 @@ export function GithubScreen({ view, result }: { readonly view: GithubView | nul
                                                 <AlertDialogContent>
                                                     <AlertDialogHeader>
                                                         <AlertDialogTitle>깃허브 연결을 끊을까요?</AlertDialogTitle>
-                                                        <AlertDialogDescription>저장소를 고른 환경에서는 대화를 시작하지 못해요. 깃허브의 앱은 깃허브에서 따로 삭제해 주세요.</AlertDialogDescription>
+                                                        <AlertDialogDescription>저장소를 선택한 환경에서는 대화를 시작하지 못해요. 깃허브의 앱은 깃허브에서 따로 삭제해 주세요.</AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>
                                                         <AlertDialogCancel>닫기</AlertDialogCancel>
@@ -111,7 +111,7 @@ function RepositoryRows({ list }: { readonly list: RepositoryList | undefined })
     }
 
     return list.repositories.length === 0
-        ? <p className="text-muted-foreground">고른 저장소가 없어요.</p>
+        ? <p className="text-muted-foreground">선택한 저장소가 없어요.</p>
         : (
             <ul aria-label="저장소" className="flex flex-col divide-y divide-border">
                 {list.repositories.map((repository) => (

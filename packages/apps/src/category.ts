@@ -1,5 +1,5 @@
 /**
- * 스토어의 카테고리(2026-11-10). 실물 Claude 의 Skills 탐색이 쓰는 고정 표다. 앱 묶음의 `category`(글 하나, 쉼표로 이을 수 있음)나
+ * 스토어의 카테고리(2026-11-10). 실물 Claude 의 Skills 탐색이 쓰는 고정 표다. 앱 패키지의 `category`(글 하나, 쉼표로 이을 수 있음)나
  * `categories`(배열)에서 표 안의 값만 읽는다. 한 앱은 네 개까지 단다.
  *
  * ⚠ 표 밖의 값은 버린다. 개발자가 새 이름을 지을 수 없게 해 필터가 늘 같은 목록을 보이게 한다.
@@ -23,7 +23,7 @@ export const categoriesOf = (raw: unknown): ReadonlyArray<string> =>
     return [...new Set(parts.map((part) => part.trim()).filter((part) => KNOWN.has(part)))].slice(0, CATEGORY_LIMIT);
 };
 
-/** 읽어 둔 묶음에서 카테고리를 꺼낸다. `categories` 가 있으면 그것, 없으면(옛 판) `category` 글에서 읽는다 */
+/** 읽어 둔 패키지에서 카테고리를 꺼낸다. `categories` 가 있으면 그것, 없으면(옛 판) `category` 글에서 읽는다 */
 export const readCategories = (read: { readonly categories?: ReadonlyArray<string> | undefined; readonly category?: string | undefined }): ReadonlyArray<string> =>
     read.categories !== undefined ? categoriesOf(read.categories) : categoriesOf(read.category);
 

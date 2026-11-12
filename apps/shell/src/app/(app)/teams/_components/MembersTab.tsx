@@ -121,11 +121,11 @@ export function MembersTab({ detail, deployments }: {
                                         {lead ? <Badge>팀 코디네이터</Badge> : null}
                                         <div className="ml-auto flex gap-1">
                                             {member.type === "instance" && !detail.team.everyone
-                                                ? <Button variant="ghost" size="sm" onClick={() => run(() => setTeamLeadAction(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 빼기" : "팀 코디네이터로 정하기"}</Button>
+                                                ? <Button variant="ghost" size="sm" onClick={() => run(() => setTeamLeadAction(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 제거" : "팀 코디네이터로 정하기"}</Button>
                                                 : null}
                                             {!member.removable
                                                 ? null
-                                                : <Button variant="ghost" size="sm" onClick={() => run(() => removeTeamMemberAction(teamId, actorOfMember(member)))}>팀에서 빼기</Button>}
+                                                : <Button variant="ghost" size="sm" onClick={() => run(() => removeTeamMemberAction(teamId, actorOfMember(member)))}>팀에서 제거</Button>}
                                         </div>
                                     </Card>
                                 </li>

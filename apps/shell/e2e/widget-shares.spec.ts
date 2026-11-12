@@ -34,7 +34,7 @@ const widgets = (page: Page): Locator => appWidgets(page);
 
 const viewOf = (outer: Locator): FrameLocator => outer.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
-/** 첫 말을 보내고 두 화면이 선 뒤의 세션 번호 */
+/** 첫 메시지를 보내고 두 화면이 선 뒤의 세션 번호 */
 const open = async (page: Page): Promise<string> =>
 {
     await sendWithApp(page, PROMPT, "sample-todo");
@@ -104,7 +104,7 @@ test.describe("앱 화면의 공유", () =>
         await colleague.context().close();
     });
 
-    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄거나 조직 소유자가 「공개 링크 허용」을 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
+    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<키> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄거나 조직 소유자가 「공개 링크 허용」을 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
     {
         // ⚠ 대화 안의 화면 위 도구 줄(4단계)에서 연다. 크게 보기의 머리에서 여는 길은 위 테스트가 잰다
         await open(page);

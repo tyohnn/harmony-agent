@@ -18,7 +18,7 @@ import { callRoute, readRoute } from "../../_lib/route";
  * 구성 탭의 값(도구 한계 · 멀티에이전트 목록 · 메모리 · 앱 이벤트)은 페이지가 늘 읽는다(`loadAgents.ts`).
  *
  * ⚠ 읽지 못한 목록은 비어 있고, 실행 기록은 `undefined` 라 「읽지 못했어요」가 선다.
- * ⚠ 관찰 가능성의 기간도 주소(`?days=`)에 둔다. 고를 수 있는 기간만 받는다.
+ * ⚠ 관찰 가능성의 기간도 주소(`?days=`)에 둔다. 선택할 수 있는 기간만 받는다.
  */
 export const AGENT_TABS = ["config", "sessions", "deployments", "observability"] as const;
 

@@ -5,14 +5,14 @@ import { SAMPLE_APP_URL } from "./ports";
 
 /**
  * 스모크. 창이 뜨고 Slack 의 배치(맨 위 띠 · 아이콘 줄의 루트 메뉴 · 사이드바 머리의 조직 이름과 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이
- * 서는지를 잰다. 조직 고르기는 `orgs.spec.ts` 가 잰다.
+ * 서는지를 잰다. 조직 선택는 `orgs.spec.ts` 가 잰다.
  */
 test.describe("창", () =>
 {
     test("뿌리 주소로 오면 하모니와의 DM 으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 서며, 「다이렉트 메시지」 묶음 맨 위의 하모니를 누르면 하모니와의 DM 이 열린다", async ({ page }) =>
     {
-        // ⚠ 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면이다(`sessionsLanding`). 시드의 장부에 따라 둘 가운데 하나다.
-        //    뿌리 주소에서 온 첫 말 화면은 주소에 받는 이를 적지 않고, 사이드바의 줄은 `?instance=` 로 간다
+        // ⚠ 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 메시지를 보낼 화면이다(`sessionsLanding`). 시드의 장부에 따라 둘 가운데 하나다.
+        //    뿌리 주소에서 온 첫 메시지 화면은 주소에 받는 이를 적지 않고, 사이드바의 줄은 `?instance=` 로 간다
         const landed = /\/sessions(\/[0-9a-f-]{36})?$/;
         const harmonyDm = /\/sessions(\/[0-9a-f-]{36}|\?instance=[0-9a-f-]{36})$/;
         // ⚠ 다른 e2e 가 「하모니」라는 이름의 배포를 세우므로 이름이 아니라 얼굴 자리로 찾는다
@@ -36,7 +36,7 @@ test.describe("창", () =>
         }
 
         await expect(page.getByRole("link", { name: "예약됨" })).toHaveCount(0);
-        // ⚠ 하모니에게 첫 말을 보낼 화면이면 입력칸의 안내가 하모니를 부른다(2026-11-11)
+        // ⚠ 하모니에게 첫 메시지를 보낼 화면이면 입력칸의 안내가 하모니를 부른다(2026-11-11)
         await expect(composer(page)).toHaveAttribute("placeholder", new RegExp(`^(${IDLE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|하모니에게 말해 보세요)$`));
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
@@ -56,7 +56,7 @@ test.describe("창", () =>
         await expect(page.getByRole("heading", { name: "에이전트", exact: true })).toBeVisible();
     });
 
-    test("모델 메뉴는 모델 넷과 노력 · 더 많은 모델을 보이고, 고른 것이 단추에 선다", async ({ page }) =>
+    test("모델 메뉴는 모델 넷과 노력 · 더 많은 모델을 보이고, 선택한 것이 단추에 선다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await page.getByRole("button", { name: "모델과 노력" }).click();
@@ -75,7 +75,7 @@ test.describe("창", () =>
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Haiku 5\.5\s*낮음/);
     });
 
-    test("서버가 첫 말 화면을 다시 그려도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
+    test("서버가 첫 메시지 화면을 다시 그려도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
     {
         // ⚠ 배포 목록 · 받는 이는 서버가 읽어 넘기므로 늦게 오지 않는다. 대신 열어 둔 채로 셸의 신호가 서버를 다시 그리게 해도(`router.refresh()`) 입력칸이 서 있는지 본다
         const name = `다시 그리기 팀 ${crypto.randomUUID().slice(0, 8)}`;
@@ -134,7 +134,7 @@ test.describe("창", () =>
         await expect(page.getByRole("switch", { name })).not.toBeChecked();
     });
 
-    test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 하모니에게 첫 말을 보낼 화면으로 간다", async ({ page }) =>
+    test("검색 창은 유형 탭 · 최근 항목 · 작업 · 키 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 하모니에게 첫 메시지를 보낼 화면으로 간다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await page.getByRole("button", { name: /대화 찾기/ }).click();

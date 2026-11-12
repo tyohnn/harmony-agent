@@ -4,12 +4,12 @@ import { appWidgets, idle, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 동의 화면에서 권한을 골라 설치하고, 배포가 연 세션의 앱 화면이 열쇠로 배포의
+ * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 동의 화면에서 권한을 골라 설치하고, 배포가 연 세션의 앱 화면이 키로 배포의
  * 메모리 · 프로젝트 드라이브 · 받은편지함을 부르며, 거둔 권한은 해요체 거절로 돌아오고, 개발자 기록은 가명이다.
  *
  * ⚠ 앱 번호는 `sample-todo` 다. 배포가 도는 앱의 테이프(`recordings/app-cards`)의 도구와 화면이 그 번호로 서기 때문이다. 배포의 세션은 붙인 앱만 실으므로 그 배포에 앱을 붙인다. 앱 e2e
  *    (`apps.spec.ts`)도 같은 번호를 같은 매니페스트로 설치하고 함께 돈다. 매니페스트만 보낸 그 설치는 동의를 바꾸지 않으므로 이 테스트가
- *    고른 동의가 남는다. 그 테스트가 쓰는 대화 읽기는 끄지 않는다.
+ *    선택한 동의가 남는다. 그 테스트가 쓰는 대화 읽기는 끄지 않는다.
  * ⚠ 받은편지함과 장부는 실행마다 쌓인다. 단언은 이 테스트가 만든 배포 · 프로젝트 · 세션으로 좁힌다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
@@ -24,7 +24,7 @@ const MANIFEST = {
 
 const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소유자만 고쳐요. 앱은 읽기만 할 수 있어요.";
 const MEMORY_DENIED = "이 앱에는 「메모리 쓰기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
-const SCHEDULE_DENIED = "이 앱에는 「다시 깨우기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
+const SCHEDULE_DENIED = "이 앱에는 「재실행」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 
 const board = (page: Page): Locator => appWidgets(page).and(page.locator('[data-flavor="mcp-app"]')).first();
 
@@ -35,7 +35,7 @@ const installedRow = (page: Page): Locator => page.getByRole("list", { name: "�
 
 test.describe("앱에게 더 주기", () =>
 {
-    test("동의 화면에서 고른 권한으로 설치하면 앱 화면이 배포의 메모리와 프로젝트 드라이브에 쓰고 사람들에게 알리며, 거둔 권한은 해요체 거절이고, 개발자 기록은 가명이다", async ({ page, request }) =>
+    test("동의 화면에서 선택한 권한으로 설치하면 앱 화면이 배포의 메모리와 프로젝트 드라이브에 쓰고 사람들에게 알리며, 거둔 권한은 해요체 거절이고, 개발자 기록은 가명이다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const deploymentName = `카드 정리 비서 ${stamp}`;
@@ -51,22 +51,22 @@ test.describe("앱에게 더 주기", () =>
 
         await expect(dialog.getByRole("heading", { name: "할 일 카드에 허용할 권한" })).toBeVisible();
         await expect(consent.getByRole("switch")).toHaveCount(7);
-        await expect(consent.getByText("앱을 부른 에이전트의 메모리에 메모를 남기려 해요. 에이전트 메모리는 정리기와 조직 소유자만 고쳐서 지금은 쓰지 못해요.")).toBeVisible();
+        await expect(consent.getByText("앱을 호출한 에이전트의 메모리에 메모를 남기려 해요. 에이전트 메모리는 정리기와 조직 소유자만 고쳐서 지금은 쓰지 못해요.")).toBeVisible();
 
-        for (const name of ["대화 읽기", "메모리 읽기", "메모리 쓰기", "드라이브 읽기", "드라이브 쓰기", "알림 보내기", "다시 깨우기"])
+        for (const name of ["대화 읽기", "메모리 읽기", "메모리 쓰기", "드라이브 읽기", "드라이브 쓰기", "알림 보내기", "재실행"])
         {
             await expect(consent.getByRole("switch", { name })).toBeChecked();
         }
 
-        await consent.getByRole("switch", { name: "다시 깨우기" }).click();
-        await expect(consent.getByRole("switch", { name: "다시 깨우기" })).not.toBeChecked();
+        await consent.getByRole("switch", { name: "재실행" }).click();
+        await expect(consent.getByRole("switch", { name: "재실행" })).not.toBeChecked();
         await page.screenshot({ path: test.info().outputPath("consent.png") });
         await dialog.getByRole("button", { name: "설치하기" }).click();
         await expect(dialog).toHaveCount(0);
         await expect(installedRow(page).getByText("메모리 쓰기", { exact: true })).toBeVisible();
-        await expect(installedRow(page).getByText("다시 깨우기", { exact: true })).toHaveCount(0);
+        await expect(installedRow(page).getByText("재실행", { exact: true })).toHaveCount(0);
 
-        // 2. 배포 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 말로 지금 실행한다
+        // 2. 배포 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 메시지로 지금 실행한다
         const agent = (await (await request.post("/api/agents", {
             data: { name: `할 일 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] },
         })).json()) as { readonly id: string };
@@ -107,7 +107,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(view.getByRole("status")).toHaveText("사람들에게 알렸어요.");
 
         // 6. 설치할 때 끈 권한은 해요체 거절로 돌아온다
-        await view.getByRole("button", { name: "내일 다시 깨우기" }).click();
+        await view.getByRole("button", { name: "내일 재실행" }).click();
         await expect(view.getByRole("status")).toHaveText(SCHEDULE_DENIED);
 
         await page.goto("/inbox");
@@ -120,7 +120,7 @@ test.describe("앱에게 더 주기", () =>
         await notice.getByRole("button", { name: "읽음으로 표시" }).click();
         await expect(notice).toHaveAttribute("data-unread", "false");
 
-        // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 열쇠로 부른 다음 요청부터 거절된다
+        // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 키로 부른 다음 요청부터 거절된다
         await page.goto("/apps");
         await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
         await page.getByRole("menuitem", { name: "권한" }).click();
@@ -128,8 +128,8 @@ test.describe("앱에게 더 주기", () =>
         const manage = page.getByRole("dialog");
 
         await expect(manage.getByRole("heading", { name: "할 일 카드 권한" })).toBeVisible();
-        await expect(manage.getByRole("switch", { name: "다시 깨우기" })).not.toBeChecked();
-        await expect(manage.getByRole("region", { name: "최근에 한 일" }).getByRole("listitem").filter({ hasText: "다시 깨우기 요청" }).first()).toContainText("거절");
+        await expect(manage.getByRole("switch", { name: "재실행" })).not.toBeChecked();
+        await expect(manage.getByRole("region", { name: "최근에 한 일" }).getByRole("listitem").filter({ hasText: "재실행 요청" }).first()).toContainText("거절");
         await expect(manage.getByRole("region", { name: "최근에 한 일" }).getByRole("listitem").filter({ hasText: "알림 보내기" }).first()).toContainText("허용");
         await manage.getByRole("switch", { name: "메모리 쓰기" }).click();
         await manage.getByRole("button", { name: "저장하기" }).click();
@@ -141,7 +141,7 @@ test.describe("앱에게 더 주기", () =>
         await viewOf(board(page)).getByRole("button", { name: "취향 기억하기" }).click();
         await expect(viewOf(board(page)).getByRole("status")).toHaveText(MEMORY_DENIED);
 
-        // 8. 개발자 기록은 이 세션을 싣되 사람과 에이전트를 가명으로 적고, 화면이 부른 도구와 거절된 API 를 센다
+        // 8. 개발자 기록은 이 세션을 싣되 사람과 에이전트를 가명으로 적고, 화면이 호출한 도구와 거절된 API 를 센다
         const records = (await (await request.get("/api/developer/apps/sample-todo/records")).json()) as {
             readonly pseudonymized: boolean;
             readonly sessions: ReadonlyArray<{ readonly session_id: string; readonly agent?: string }>;

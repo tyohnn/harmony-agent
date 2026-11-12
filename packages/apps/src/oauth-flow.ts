@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import { loopbackUrl, type AuthorizationServer, type OAuthRead } from "./oauth-discovery";
 
 /**
- * 원격 앱 서버의 OAuth 2.1 흐름(7b-2): 등록 고르기 · 범위 · 인가 요청 · 콜백 확인 · 토큰 요청과 답 · 갱신 규칙. 모양은 MCP 인가 명세
+ * 원격 앱 서버의 OAuth 2.1 흐름(7b-2): 등록 선택 · 범위 · 인가 요청 · 콜백 확인 · 토큰 요청과 답 · 갱신 규칙. 모양은 MCP 인가 명세
  * (2026-07-28)를 따르고, 우리 창은 비밀이 없는 공개 클라이언트(`token_endpoint_auth_method: "none"`)다.
  *
  * ⚠ **등록은 미리 받은 번호 → Client ID Metadata Document(CIMD) → 동적 등록(DCR) 차례로 고른다.** 명세가 권하는 차례다. CIMD 의
@@ -298,7 +298,7 @@ export const readTokens = (body: unknown, now: Date, previous: { readonly refres
 export type TokenError = "invalid-grant" | "invalid-client" | "temporary" | "rejected";
 
 /**
- * 토큰 끝점이 거절한 까닭. `invalid_grant` 는 갱신 토큰이 끝났거나 철회된 것이라 사람이 다시 연결해야 한다. 5xx 와 닿지 않음은 잠시의
+ * 토큰 끝점이 거절한 까닭. `invalid_grant` 는 갱신 토큰이 끝났거나 철회된 것이라 사람이 다시 연결해야 한다. 5xx 와 연결할 수 없음은 잠시의
  * 일이라 상태를 바꾸지 않는다.
  */
 export const tokenErrorOf = (status: number, body: unknown): TokenError =>

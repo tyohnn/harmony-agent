@@ -5,11 +5,11 @@ import { recipientOf, withRecipientOptions } from "./recipient";
 
 const instance = (id: string, change: Partial<InstanceChoice> = {}): InstanceChoice => ({ id, name: id, agentId: `a-${id}`, agentName: id, version: 1, status: "active", model: "m-default", ...change });
 
-describe("첫 말 화면의 받는 이", () =>
+describe("첫 메시지 화면의 받는 이", () =>
 {
     const instances = [instance("d-1"), instance("d-h", { harmony: true }), instance("d-2")];
 
-    it("주소가 가리킨 배포가 있으면 그 배포이고 사람이 고른 것이다", () =>
+    it("주소가 가리킨 배포가 있으면 그 배포이고 사람이 선택한 것이다", () =>
     {
         expect(recipientOf("d-2", instances)).toEqual({ instance: instances[2], picked: true });
     });
@@ -32,7 +32,7 @@ describe("첫 말 화면의 받는 이", () =>
     });
 });
 
-describe("고른 받는 이의 입력칸 값", () =>
+describe("선택한 받는 이의 입력칸 값", () =>
 {
     it("모델은 늘 따르고, 정의가 정한 노력 · 권한 방식만 얹는다", () =>
     {

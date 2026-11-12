@@ -25,7 +25,7 @@ export interface Person
     readonly name: string;
 }
 
-/** 넣을 수 있는 조직과 그 조직에서 승인자로 고를 수 있는 사람. 지금 조직이 맨 앞이다 */
+/** 넣을 수 있는 조직과 그 조직에서 승인자로 선택할 수 있는 사람. 지금 조직이 맨 앞이다 */
 export const organizationsOf = async (kernel: KernelConfig): Promise<ReadonlyArray<{ readonly id: string; readonly name: string; readonly people: ReadonlyArray<Person> }>> =>
 {
     const memberships = [...await membershipsOf(kernel)].sort((left, right) => Number(right.tenantId === kernel.tenantId) - Number(left.tenantId === kernel.tenantId));

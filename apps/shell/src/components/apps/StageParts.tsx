@@ -10,7 +10,7 @@ import { WidgetHostContext } from "./WidgetStage";
  * 무대(`WidgetStage`) 안에서 자리를 재는 조각들. 무대는 세션의 콘텐츠 칸 전체를 감싸므로, 크게 본 화면 · 작은 창이 어디에 설지는
  * 이 조각들이 잰 값으로 정한다.
  *
- * ⚠ 재는 일은 `ResizeObserver` 로 한다. 곁칸의 손잡이를 끌거나 창의 크기가 바뀌면 다시 잰다.
+ * ⚠ 재는 일은 `ResizeObserver` 로 한다. 사이드 패널의 손잡이를 끌거나 창의 크기가 바뀌면 다시 잰다.
  */
 
 /**
@@ -102,7 +102,7 @@ export function StageDock({ className, children }: { readonly className: string;
 }
 
 /**
- * 층에 선 화면의 자리. 층에 떠 있는 동안(곁칸 · 크게 보기 · 작은 창) 화면이 받은 높이를 재서 무대에 알리고, 화면은 그 값을 `maxHeight` 로 받는다.
+ * 층에 선 화면의 자리. 층에 떠 있는 동안(사이드 패널 · 크게 보기 · 작은 창) 화면이 받은 높이를 재서 무대에 알리고, 화면은 그 값을 `maxHeight` 로 받는다.
  * 대화 안이면 화면이 제 높이로 서므로 재지 않고 지운다.
  */
 export function StageFrameArea({ toolUseId, place, children }: { readonly toolUseId: string; readonly place: WidgetPlace; readonly children: ReactNode })
@@ -131,10 +131,10 @@ export function StageFrameArea({ toolUseId, place, children }: { readonly toolUs
 }
 
 /**
- * 곁칸 안의 빈 자리. 곁칸에 선 화면은 이 자리에 그려지지 않고, 이 자리가 층 안에서 차지하는 사각형을 재서 무대에 알린다. 화면은 층에서
- * 그 사각형 위에 선다(`AppWidget`). 곁칸의 손잡이를 끌거나 다른 곁칸이 열려 자리가 바뀌면 다시 잰다.
+ * 사이드 패널 안의 빈 자리. 사이드 패널에 선 화면은 이 자리에 그려지지 않고, 이 자리가 층 안에서 차지하는 사각형을 재서 무대에 알린다. 화면은 층에서
+ * 그 사각형 위에 선다(`AppWidget`). 사이드 패널의 손잡이를 끌거나 다른 사이드 패널이 열려 자리가 바뀌면 다시 잰다.
  *
- * ⚠ 화면을 곁칸의 DOM 으로 옮기면 iframe 이 다시 뜬다. 그래서 자리만 잰다. 대화 안의 빈 자리도 같은 까닭이다(`useInlineSlot`).
+ * ⚠ 화면을 사이드 패널의 DOM 으로 옮기면 iframe 이 다시 뜬다. 그래서 자리만 잰다. 대화 안의 빈 자리도 같은 까닭이다(`useInlineSlot`).
  */
 export function StagePanelSlot()
 {

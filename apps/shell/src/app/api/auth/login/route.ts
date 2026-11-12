@@ -17,7 +17,7 @@ import { withCookies } from "../../_lib/kernel";
  * | 400 | 이메일이나 비밀번호가 비었다 |
  * | 401 | 이메일이나 비밀번호가 맞지 않는다. 어느 쪽인지 밝히지 않는다 |
  * | 403 | 다른 사이트에서 왔거나 본문이 JSON 이 아니다(로그인 CSRF) |
- * | 501 | 관문이 닫혔거나 Supabase 의 공개 열쇠(`SUPABASE_PUBLISHABLE_KEY`)가 없다 |
+ * | 501 | 관문이 닫혔거나 Supabase 의 공개 키(`SUPABASE_PUBLISHABLE_KEY`)가 없다 |
  *
  * ⚠ **Supabase 의 세션은 이 창구가 연다**(scaffold 의 `signInWithPassword` 액션을 옮겼다). 브라우저에 Supabase 클라이언트를 두지 않고,
  *    끝난 접근 토큰은 프록시가 새로 고친다(`src/proxy.ts`).

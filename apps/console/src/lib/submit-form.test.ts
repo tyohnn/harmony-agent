@@ -21,12 +21,12 @@ describe("리뷰 정보의 단계", () =>
         expect(stepMissing(packaged(), filled, "countries")).toBe(false);
     });
 
-    it("이 칸이 생기기 전에 올린 판은 케이스가 없어 테스트 케이스부터 빠졌다", () =>
+    it("이 칸이 생기기 전에 업로드한 판은 케이스가 없어 테스트 케이스부터 빠졌다", () =>
     {
         expect(firstMissingStep(packagedOf({}), filled)).toBe("positive");
     });
 
-    it("성공 케이스에 불릴 도구가, 실패 케이스에 시나리오가 없으면 그 단계가 빠진 것이다", () =>
+    it("성공 케이스에 호출될 도구가, 실패 케이스에 시나리오가 없으면 그 단계가 빠진 것이다", () =>
     {
         const noTool = packagedOf({ review: { positive: [...positive.slice(0, 4), { prompt: "말", expected: "보임" }], negative } });
         const noScenario = packagedOf({ review: { positive, negative: [...negative.slice(0, 2), { prompt: "딴 말", expected: "" }] } });
@@ -130,9 +130,9 @@ describe("발견한 것", () =>
     });
 });
 
-describe("초안 지우기", () =>
+describe("초안 삭제", () =>
 {
-    it("지울 수 있는 판은 그 앱의 최신 판이고 아직 내지 않은 것뿐이다", () =>
+    it("삭제할 수 있는 판은 그 앱의 최신 판이고 아직 내지 않은 것뿐이다", () =>
     {
         expect(deletable("b", [{ id: "b" }, { id: "a" }])).toBe(true);
         expect(deletable("a", [{ id: "b" }, { id: "a" }])).toBe(false);

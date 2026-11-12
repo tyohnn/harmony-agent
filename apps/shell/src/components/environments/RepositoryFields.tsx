@@ -18,7 +18,7 @@ import { Field, type FormChange, type Issues } from "./EnvironmentFields";
  * 환경 양식의 「저장소」 칸(2026-11-08). 조직의 깃허브 앱 설치가 닿는 저장소에서 고르고, 브랜치는 비우면 기본 브랜치다. 에이전트의 작업 폴더가 처음 설 때
  * 이 저장소로 채워진다.
  *
- * ⚠ 저장한 저장소가 지금 목록에 없어도(설치에서 뺐거나 설치가 풀림) 고른 값으로 남겨 보인다. 사람이 「없음」을 골라야 지운다.
+ * ⚠ 저장한 저장소가 지금 목록에 없어도(설치에서 뺐거나 설치가 풀림) 선택한 값으로 남겨 보인다. 사람이 「없음」을 골라야 지운다.
  * ⚠ 설치가 없거나 앱이 꺼졌으면 칸을 닫고 다음 걸음(사용자 지정 › 깃허브)만 보인다.
  */
 const NONE = "";
@@ -50,7 +50,7 @@ export function RepositoryFields({ form, issues, onChange }: { readonly form: En
                     ? "지금은 깃허브를 연결할 수 없어요. 운영자에게 알려 주세요."
                     : list.kind === "failed"
                         ? "저장소를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요."
-                        : <>깃허브 앱을 설치하면 저장소를 고를 수 있어요. <Link href={paths.github()} className="text-primary hover:underline">깃허브 설정</Link></>}
+                        : <>깃허브 앱을 설치하면 저장소를 선택할 수 있어요. <Link href={paths.github()} className="text-primary hover:underline">깃허브 설정</Link></>}
             </p>
         );
     }

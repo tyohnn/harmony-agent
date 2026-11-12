@@ -4,7 +4,7 @@ import { CONTENT_BYTES_LIMIT, publicContentFiles } from "./bundle-content";
 
 const files = (entries: Record<string, string>): ReadonlyMap<string, string> => new Map(Object.entries(entries));
 
-describe("묶음의 공개 글 파일", () =>
+describe("패키지의 공개 글 파일", () =>
 {
     it("README · LICENSE · skills 아래의 글만 담고 commands · plugin.json · mcp.json 은 담지 않는다", () =>
     {

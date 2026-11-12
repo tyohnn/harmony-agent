@@ -2,7 +2,7 @@
  * 화면 틀. 앱의 도구가 가리키는 `ui://` 리소스(HTML)와 그것을 띄울 때 지킬 것.
  *
  * ⚠ **두 표준을 함께 읽는다.** MCP Apps(`_meta.ui.resourceUri`, mime `text/html;profile=mcp-app`)를 먼저 보고, 없으면
- *    ChatGPT 의 `_meta["openai/outputTemplate"]`(mime `text/html+skybridge`)을 본다. OpenAI 문서도 MCP Apps 의 열쇠를 정본으로,
+ *    ChatGPT 의 `_meta["openai/outputTemplate"]`(mime `text/html+skybridge`)을 본다. OpenAI 문서도 MCP Apps 의 키를 정본으로,
  *    `openai/outputTemplate` 를 호환 별칭으로 적는다(2026-11 문서).
  * ⚠ 틀이 어디서 왔는지(`flavor`)는 기록과 화면의 표시에만 쓴다. 호스트는 어느 쪽이든 MCP Apps 다리와 `window.openai` 를 함께 준다.
  * ⚠ CSP 를 적지 않은 화면은 밖으로 나가는 연결을 모두 막는다(MCP Apps 명세의 기본값). 적은 도메인만 열고 더 열지 않는다.
@@ -12,8 +12,8 @@ export const MCP_APP_MIME = "text/html;profile=mcp-app";
 export const SKYBRIDGE_MIME = "text/html+skybridge";
 
 /**
- * 창이 앱에 세션을 읽는 열쇠를 실어 주는 `_meta` 의 이름. 모양은 `{ id, token, messagesUrl }` 이다.
- * 화면에는 도구 답의 `_meta` 로, 화면이 부른 도구에는 도구 호출의 `_meta` 로 간다.
+ * 창이 앱에 세션을 읽는 키를 실어 주는 `_meta` 의 이름. 모양은 `{ id, token, messagesUrl }` 이다.
+ * 화면에는 도구 답의 `_meta` 로, 화면이 호출한 도구에는 도구 호출의 `_meta` 로 간다.
  */
 export const SESSION_META = "os-playground/session";
 
@@ -48,7 +48,7 @@ export const templateOf = (toolMeta: unknown): WidgetTemplate | undefined =>
     return openai === undefined ? undefined : { uri: openai, flavor: "openai" };
 };
 
-/** 리소스의 mime 이 말하는 틀. 둘 다 아니면 도구가 가리킨 열쇠를 따른다 */
+/** 리소스의 mime 이 말하는 틀. 둘 다 아니면 도구가 가리킨 키를 따른다 */
 export const flavorOf = (mimeType: string | undefined, fallback: WidgetFlavor): WidgetFlavor =>
 {
     if (mimeType === SKYBRIDGE_MIME)
@@ -62,7 +62,7 @@ export const flavorOf = (mimeType: string | undefined, fallback: WidgetFlavor): 
 /**
  * 화면에서 부를 수 있는 도구인가. MCP Apps 의 `visibility` 에 `app` 이 있어야 하고, 적지 않았으면 기본값(`["model", "app"]`)이다.
  *
- * ⚠ ChatGPT 의 옛 열쇠 `openai/widgetAccessible` 은 보지 않는다. 기본값이 `false` 라 그것을 따르면 MCP Apps 의 기본값과 어긋나고,
+ * ⚠ ChatGPT 의 옛 키 `openai/widgetAccessible` 은 보지 않는다. 기본값이 `false` 라 그것을 따르면 MCP Apps 의 기본값과 어긋나고,
  *    ChatGPT 용 앱은 화면에서 부르는 도구에 이미 `true` 를 적는다.
  */
 export const widgetCallable = (toolMeta: unknown): boolean =>

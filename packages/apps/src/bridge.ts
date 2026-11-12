@@ -11,7 +11,7 @@ import type { DisplayMode } from "./widget";
  * ⚠ 메서드 이름과 칸은 MCP Apps 명세(2026-01-26)의 것이다. 잘못된 칸은 명세처럼 `-32000` 오류와 그 영어 문구로 답한다.
  * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트가 화면에 보내는 요청은 `ui/resource-teardown` 하나이고 그 답을 기다리지 않는다.
  * ⚠ ChatGPT 의 파일 · 모달(`uploadFile` · `getFileDownloadUrl` · `selectFiles` · `requestModal`)도 흉내가 `openai/` 이름의 요청으로
- *    보낸다(7b). 화면이 고른 파일의 바이트는 흉내가 base64 로 읽어 싣는다. 다리의 메시지가 늘 JSON 이도록 한다.
+ *    보낸다(7b). 화면이 선택한 파일의 바이트는 흉내가 base64 로 읽어 싣는다. 다리의 메시지가 늘 JSON 이도록 한다.
  * ⚠ ChatGPT 의 `setOpenInAppUrl` 과 화면 안의 주소 이동(`openai/navigation`, 호스트가 보내는 `openai/navigate` 의 절대 깊이)도 `openai/` 이름이다. MCP Apps
  *    명세(초안)에는 주소 이동 · 앱에서 열기 · 되돌아올 곳에 해당하는 메시지가 없다. `openExternal` 의 `redirectUrl` 은 `ui/open-link` 의
  *    `_meta["openai/redirectUrl"]` 로 싣는다.
@@ -22,7 +22,7 @@ export const PROTOCOL_VERSION = "2026-01-26";
 
 export const DISPLAY_MODES: ReadonlyArray<DisplayMode> = ["inline", "fullscreen", "pip"];
 
-/** 화면이 댓글의 고정점을 스스로 고른다고 적는 칸(`appCapabilities.experimental` 의 열쇠) */
+/** 화면이 댓글의 고정점을 스스로 고른다고 적는 칸(`appCapabilities.experimental` 의 키) */
 export const COMMENTS_CAPABILITY = "os-playground/comments";
 
 export type RequestId = string | number;
@@ -230,7 +230,7 @@ export interface HostContextInput
     readonly theme: "light" | "dark";
     readonly displayMode: DisplayMode;
     readonly maxHeight: number;
-    /** 칸의 너비. 곁칸에 선 화면이면 싣고, 그때 `containerDimensions` 는 너비와 높이가 정해진 칸이다 */
+    /** 칸의 너비. 사이드 패널에 선 화면이면 싣고, 그때 `containerDimensions` 는 너비와 높이가 정해진 칸이다 */
     readonly width?: number;
     readonly locale: string;
     readonly timeZone?: string;
@@ -295,7 +295,7 @@ export const toolInputPartial = (args: Readonly<Record<string, unknown>>) => not
 /** 도구가 끝나지 못했다(실패 · 거부 · 멈춤) */
 export const toolCancelled = (reason: string) => notification("ui/notifications/tool-cancelled", { reason });
 
-/** 화면이 부른 도구의 진행. 화면이 준 progressToken 으로 보낸다 */
+/** 화면이 호출한 도구의 진행. 화면이 준 progressToken 으로 보낸다 */
 export const progress = (token: RequestId, value: number, total?: number, message?: string) =>
     notification("notifications/progress", { progressToken: token, progress: value, ...(total === undefined ? {} : { total }), ...(message === undefined ? {} : { message }) });
 
@@ -308,7 +308,7 @@ export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notifi
 export const navigate = (depth: number) => notification("openai/navigate", { depth });
 
 /**
- * 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 고른 자리가 창으로 온다. `self` 면 화면이 스스로 고르는 화면이라 심은 스크립트는 고르지 않고
+ * 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 선택한 자리가 창으로 온다. `self` 면 화면이 스스로 고르는 화면이라 심은 스크립트는 고르지 않고
  * 화면에 사건(`os:comment-mode`)으로만 전한다.
  */
 export const commentMode = (on: boolean, self: boolean) => notification("os/comment-mode", { on, self });

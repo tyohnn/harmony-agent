@@ -48,8 +48,8 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ kin
         case "missing":
             return Response.json(MISSING, { status: 404 });
         case "not-member":
-            return Response.json({ error: "채널에 참여하면 에이전트를 부를 수 있어요.", reason: "not-member" }, { status: 403 });
+            return Response.json({ error: "채널에 참여하면 에이전트를 멘션할 수 있어요.", reason: "not-member" }, { status: 403 });
         case "invalid":
-            return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
+            return Response.json({ error: "보낼 메시지를 적어 주세요." }, { status: 400 });
     }
 });
