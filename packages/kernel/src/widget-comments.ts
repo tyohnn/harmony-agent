@@ -126,6 +126,9 @@ const fingerprint = (threads: ReadonlyArray<WidgetCommentThread>): string =>
         .digest("base64url")
         .slice(0, 22);
 
+/** 스레드가 하나도 없는 세션의 버전. 서버의 첫 읽기가 이 값이면 스레드 목록을 읽지 않는다 */
+export const EMPTY_COMMENTS_VERSION = fingerprint([]);
+
 /**
  * 그 세션 댓글의 버전(2026-11-11, `docs/decisions/2026-11-11-화면-댓글은-버전을-먼저-묻고-바뀌었을-때만-다시-읽는다.md`). 창은 보는 동안 이 값만 묻고
  * 바뀌었을 때만 스레드 목록을 다시 읽는다. 볼 수 없는 세션이면 `undefined` 다.

@@ -10,7 +10,7 @@ import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./confi
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
-import { deleteThread, editComment, openThread, replyThread, resolveThread, widgetCommentsVersion, widgetThreads } from "./widget-comments";
+import { deleteThread, editComment, EMPTY_COMMENTS_VERSION, openThread, replyThread, resolveThread, widgetCommentsVersion, widgetThreads } from "./widget-comments";
 
 /**
  * 앱 화면에 다는 댓글(2026-11-09, 2a). 스레드는 그 세션을 볼 수 있는 사람이 함께 보고, 세션을 읽는 판정(`loadSession`)을 그대로 지난다.
@@ -186,6 +186,19 @@ describe("앱 화면 댓글", () =>
 
         expect(reopened.ok).toBe(true);
         expect(reopened.ok ? reopened.value.resolvedAt : "실패").toBeUndefined();
+    });
+
+    it("스레드가 없는 세션의 버전은 EMPTY_COMMENTS_VERSION 이고, 스레드를 열면 그 값을 벗어난다 — 서버의 첫 읽기가 빈 세션의 목록을 읽지 않는다", async () =>
+    {
+        await ready();
+
+        const sessionId = await sessionWithWidget(jisu);
+
+        expect(await widgetCommentsVersion(sessionId, jisu)).toBe(EMPTY_COMMENTS_VERSION);
+
+        await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "여기 봐 주세요" }, jisu);
+
+        expect(await widgetCommentsVersion(sessionId, jisu)).not.toBe(EMPTY_COMMENTS_VERSION);
     });
 
     it("댓글의 버전은 열기 · 답 · 고치기 · 해결 · 다시 열기 · 지우기마다 바뀌고, 아무것도 바뀌지 않으면 같다 — 창이 바뀐 때만 스레드를 다시 읽는다", async () =>
