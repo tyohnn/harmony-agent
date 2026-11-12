@@ -1,24 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Schema } from "effect";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
-import { PendingText } from "@os-playground/blocks/pending";
 import { categoryChip } from "@os-playground/apps";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { ArrowRight, Check, Plus, Sparkles } from "@os-playground/ui/icons";
 
-import { LogoTile, LogoTilePending } from "@/components/apps/LogoTile";
+import { LogoTile } from "@/components/apps/LogoTile";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { PendingFlatRows } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
-import { read } from "@/lib/request";
-import { logoSrc, StandaloneSkillView, StoreAppView, StoreSkillUsage } from "@/lib/store";
+import { logoSrc } from "@/lib/store";
 import { viewQuery, type ViewParams } from "@/components/customize/view";
+
+import type { StoreSkills } from "../_lib/loadSkills";
 
 import { Row, SkillTile } from "./SkillsScreen";
 import { EXPLORE_LIMIT, exploreSections, expandSkills, expandStandalone, featured, filterByCategory, filterSkills, sortSkills, withPopularity, type StoreSkill, type StoreSort } from "./storeSkills";
@@ -28,6 +25,7 @@ import { EXPLORE_LIMIT, exploreSections, expandSkills, expandStandalone, feature
  *
  * ⚠ 세 모양이다. 처음 화면은 묶음(「새 Skills」 · 「가장 많이 설치된 Skills」)마다 카드 여섯 장과 「모두 보기 →」이고,
  *    `?section=` 이 있으면 그 묶음 하나를 줄 목록으로 펼치며, 검색 · 정렬을 쓰면 묶음 없이 결과 카드 전체다.
+ * ⚠ **게시된 앱 · 독립 스킬 · 설치 수는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 읽지 못한 앱 목록은 `undefined` 이고 한 줄로 알린다(2026-11-12).
  * ⚠ 카드와 줄은 겹쳐 놓은 링크 하나가 카드 전체를 누르게 하고(`after:absolute after:inset-0`), 「+」는 그 뒤에 그려 위로 올린다. 링크 안에 링크를 두지 않는다.
  */
 const sectionTitle = (key: "new" | "popular"): string => (key === "new" ? "새 스킬" : "가장 많이 설치된 스킬");
@@ -121,56 +119,14 @@ function FeaturedBanner({ skill }: { readonly skill: StoreSkill })
     );
 }
 
-/** 처음 화면이 오기 전의 얼굴. 묶음 머리와 같은 크기의 카드 두 열이 막대로 선다 */
-export function SkillExplorePending()
+export function SkillExplore({ params, pathname, data }: { readonly params: ViewParams; readonly pathname: string; readonly data: StoreSkills })
 {
-    return (
-        <div aria-busy className="flex flex-col gap-8">
-            {[0, 1].map((group) => (
-                <section key={group} className="flex flex-col gap-3">
-                    <h2 className="text-[length:var(--ui-text-base)] font-medium"><PendingText length={8} /></h2>
-                    <ul aria-hidden className="grid gap-3 sm:grid-cols-2">
-                        {[6, 9, 7, 5].map((length, index) => (
-                            <li key={index}>
-                                <Card className="flex-row items-start gap-3 px-4 py-4">
-                                    <LogoTilePending />
-                                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                        <span className="font-medium"><PendingText length={length} /></span>
-                                        <span className="text-[length:var(--ui-text-sm)]"><PendingText length={length * 3} /></span>
-                                        <span className="text-[length:var(--ui-text-sm)]"><PendingText length={length * 2} /></span>
-                                    </span>
-                                </Card>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            ))}
-        </div>
-    );
-}
-
-export function SkillExplore({ params, pathname }: { readonly params: ViewParams; readonly pathname: string })
-{
-    const [apps, setApps] = useState<ReadonlyArray<StoreAppView> | undefined | null>(null);
-    const [standalone, setStandalone] = useState<ReadonlyArray<StandaloneSkillView>>([]);
-    const [popularity, setPopularity] = useState<Readonly<Record<string, number>>>({});
+    const { apps, standalone, popularity } = data;
     const sort: StoreSort = params.sort ?? "installs";
-
-    useEffect(() =>
-    {
-        void read(Schema.Array(StoreAppView), paths.storeAppsApi()).then(setApps);
-        void read(Schema.Array(StandaloneSkillView), paths.storeStandaloneListApi()).then((found) => setStandalone(found ?? []));
-        void read(StoreSkillUsage, paths.storeSkillUsageApi()).then((found) => setPopularity(found?.popularity ?? {}));
-    }, []);
 
     if (apps === undefined)
     {
         return <ErrorText>스토어의 스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
-    }
-
-    if (apps === null)
-    {
-        return params.section === undefined ? <SkillExplorePending /> : <ul aria-label="스토어의 스킬 목록" aria-busy className="flex flex-col"><PendingFlatRows /></ul>;
     }
 
     const published = withPopularity([...expandSkills(apps), ...expandStandalone(standalone)], popularity);

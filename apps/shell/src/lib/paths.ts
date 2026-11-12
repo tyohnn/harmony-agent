@@ -93,7 +93,8 @@ export const paths = {
     /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
     /** 스토어에 게시된 독립 스킬의 상세 */
     storeStandalone: (id: string): string => `/customize/skills/store/${enc(id)}`,
-    storeStandaloneApi: (id: string): string => `/api/store/skills/${enc(id)}`,
+    storeSkillAddApi: (id: string): string => `/api/store/skills/${enc(id)}/add`,
+    storeSkillFilesApi: (id: string): string => `/api/store/skills/${enc(id)}/files`,
     storeStandaloneListApi: (): string => "/api/store/skills",
     skillPublishApi: (id: string): string => `/api/skills/${enc(id)}/publish`,
     skillListingsApi: (): string => "/api/skill-listings",
