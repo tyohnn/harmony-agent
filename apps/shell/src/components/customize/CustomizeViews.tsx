@@ -18,6 +18,7 @@ import { SkillExplore, sectionTitle } from "@/app/(app)/skills/_components/Skill
 import { SkillFilterMenu } from "@/app/(app)/skills/_components/SkillFilterMenu";
 import { SkillSortMenu } from "@/app/(app)/skills/_components/SkillSortMenu";
 import { SkillsScreen } from "@/app/(app)/skills/_components/SkillsScreen";
+import type { SkillsData } from "@/app/(app)/skills/_lib/loadSkills";
 import { TemplatesList } from "@/app/(app)/teams/templates/_components/TemplatesList";
 import { paths } from "@/lib/paths";
 import type { TemplateRow } from "@/lib/templatesApi";
@@ -70,7 +71,8 @@ export function AppsView({ searchParams, data }: { readonly searchParams: Search
     return data.kind === "mine" ? <AppsScreen toolbar={toolbar} apps={data.apps} /> : <StoreScreen data={{ kind: "apps", rows: data.rows }} query={params.query} toolbar={toolbar} />;
 }
 
-export function SkillsView({ searchParams }: { readonly searchParams: Search })
+/** `data` 는 서버가 읽은 값이다(`skills/_lib/loadSkills.ts`). 보는 쪽(내 항목 · 탐색)의 것만 온다 */
+export function SkillsView({ searchParams, data }: { readonly searchParams: Search; readonly data: SkillsData })
 {
     const params = viewParamsOf(use(searchParams));
     const pathname = usePathname();
@@ -92,7 +94,7 @@ export function SkillsView({ searchParams }: { readonly searchParams: Search })
                 back={{ label: "스킬", href: paths.skills("store") }}
                 toolbar={<ViewSwitch params={params} label="스킬" storeLabel="탐색" hideView>{controls}</ViewSwitch>}
             >
-                <SkillExplore params={params} pathname={pathname} />
+                {data.kind === "store" ? <SkillExplore params={params} pathname={pathname} data={data} /> : null}
             </ScreenFrame>
         );
     }
@@ -100,7 +102,7 @@ export function SkillsView({ searchParams }: { readonly searchParams: Search })
     return (
         <>
             <CustomizeBar><ViewSwitch inBar params={params} label="스킬" storeLabel="탐색">{controls}</ViewSwitch></CustomizeBar>
-            {store ? <SkillExplore params={params} pathname={pathname} /> : <SkillsScreen />}
+            {data.kind === "store" ? <SkillExplore params={params} pathname={pathname} data={data} /> : <SkillsScreen skills={data.skills} apps={data.apps} queue={data.queue} />}
         </>
     );
 }

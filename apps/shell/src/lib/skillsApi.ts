@@ -2,9 +2,14 @@ import { Schema } from "effect";
 
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
+import { AppLogoView, AppSkillView } from "./store";
 
 /**
- * 독립 스킬 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
+ * 독립 스킬의 모양과, 브라우저가 부르는 길로 남은 것. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
+ *
+ * ⚠ 이 모듈은 서버(`skills/_lib/loadSkills.ts`)도 읽는다. 클라이언트 모듈의 값을 서버가 import 하지 않도록 스킬 화면이 읽는 스키마는 여기에 둔다.
+ * ⚠ 읽기와 바꾸기는 서버로 옮겼다(`(app)/_lib/skillActions.ts`). 남은 브라우저 길은 목록을 열 때 읽는 `listSkills` 와,
+ *    바이트를 싣는 `createSkill` · `addSkillVersion` 의 multipart 갈래다(큰 몸 예외 — 서명한 올리기 주소로 옮길 몫).
  */
 export const SkillRow = Schema.Struct({
     id: Schema.String,
@@ -58,7 +63,21 @@ export type SkillDetail = typeof SkillDetail.Type;
 
 export const listSkills = (archived = false): Promise<ReadonlyArray<SkillRow> | undefined> => read(Schema.Array(SkillRow), paths.skillsApi(archived));
 
-export const skillDetail = async (id: string): Promise<Sent<SkillDetail>> => send(SkillDetail, paths.skillApi(id));
+/** 스킬 목록 위에 서는 「앱의 스킬」 묶음의 줄. 설치한 앱 목록(`/api/apps`)에서 스킬이 든 부분만 읽는다 */
+export const InstalledSkills = Schema.Struct({ id: Schema.String, name: Schema.String, logo: Schema.optionalKey(AppLogoView), skills: Schema.optionalKey(Schema.Array(AppSkillView)) });
+
+export type InstalledSkills = typeof InstalledSkills.Type;
+
+/** 심사 대기의 줄. 올린 판의 글을 함께 싣는다 */
+export const ReviewQueue = Schema.Array(Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    description: Schema.String,
+    categories: Schema.Array(Schema.String),
+    files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
+}));
+
+export type ReviewQueue = typeof ReviewQueue.Type;
 
 /** 판으로 올릴 것. `SKILL.md` 글 하나이거나 폴더(폴더 안의 경로와 파일)다 */
 export type SkillSource =
@@ -92,6 +111,9 @@ const sourceBody = (source: SkillSource, name?: string): RequestInit =>
 export const createSkill = (name: string, source: SkillSource): Promise<Sent<SkillRow>> => send(SkillRow, paths.skillsApi(), sourceBody(source, name));
 
 export const addSkillVersion = (id: string, source: SkillSource): Promise<Sent<unknown>> => send(Schema.Unknown, paths.skillApi(id), sourceBody(source));
+
+
+export const skillDetail = async (id: string): Promise<Sent<SkillDetail>> => send(SkillDetail, paths.skillApi(id));
 
 export const decideSkillVersion = (id: string, version: number, decision: "approved" | "rejected"): Promise<Sent<unknown>> =>
     send(Schema.Unknown, paths.skillVersionApi(id, version), json("POST", { decision }));
