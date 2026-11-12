@@ -8,15 +8,16 @@ import { checkDelay, nextSignal } from "./channelDigest";
  *
  * ⚠ **값을 싣지 않고 지문만 보낸다.** 화면이 그릴 값은 늘 서버 컴포넌트가 창구를 불러 읽으므로 그리는 길이 하나다.
  * ⚠ **시계로 묻지 않는다.** 그 조직에 닿는 쓰기가 있었다는 알림(커널의 `changeBus`, 운영은 Supabase Broadcast)이 올 때만 `digest()` 를 다시 부르고,
- *    알림이 몰려도 1초에 한 번만 부른다(`checkDelay`). 알림을 놓쳤을 때를 받쳐 60초마다 한 번 다시 견준다. 15초마다 빈 줄(`: ping`)을 보낸다.
+ *    알림이 몰려도 `gapMs`(기본 1초)에 한 번만 부른다(`checkDelay`). 알림을 놓쳤을 때를 받쳐 60초마다 한 번 다시 견준다. 15초마다 빈 줄(`: ping`)을 보낸다.
  * ⚠ 서버리스 함수의 시간이 다해 흐름이 끊기면 브라우저의 `EventSource` 가 같은 주소로 다시 붙고, 붙자마자 한 번 견준다.
  */
 const encoder = new TextEncoder();
+/** 알림이 몰려도 지문을 다시 짓는 간격의 기본값(ms). 흐름마다 줄일 수 있다 */
 const GAP_MS = 1000;
 const FALLBACK_MS = 60_000;
 const PING_MS = 15_000;
 
-export const changeStream = (request: Request, kernel: KernelConfig, digest: () => Promise<string>, label: string): Response =>
+export const changeStream = (request: Request, kernel: KernelConfig, digest: () => Promise<string>, label: string, gapMs: number = GAP_MS): Response =>
 {
     let last = new URL(request.url).searchParams.get("since") ?? "";
     let lastCheckedAt = 0;
@@ -76,7 +77,7 @@ export const changeStream = (request: Request, kernel: KernelConfig, digest: () 
                 {
                     timer = undefined;
                     void check();
-                }, checkDelay(lastCheckedAt, Date.now(), GAP_MS));
+                }, checkDelay(lastCheckedAt, Date.now(), gapMs));
             };
 
             stop = changeBus().subscribe(kernel.tenantId, schedule);

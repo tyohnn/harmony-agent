@@ -1,5 +1,6 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
+import { STATE } from "./auth";
 import { appWidgets, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
@@ -223,12 +224,14 @@ test.describe("앱 화면 7b", () =>
         await expect(page.getByRole("region", { name: "세션 정보" })).toBeVisible();
     });
 
-    test("댓글을 켜고 카드를 눌러 남기면 그 자리에 핀이 서고(같은 세션을 연 다른 탭에도 새로고침 없이 선다) 「댓글」 목록에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결한 댓글 보기」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치, 탭 사이의 갱신은 브라우저에서만 보인다", async ({ page }) =>
+    test("댓글을 켜고 카드를 눌러 남기면 그 자리에 핀이 서고(같은 세션을 연 다른 탭에도 새로고침 없이 선다) 「댓글」 목록에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결한 댓글 보기」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치, 탭 사이의 갱신은 브라우저에서만 보인다", async ({ page, browser }) =>
     {
         await open(page);
 
         // 같은 세션을 연 두 번째 탭(6단계): 새로고침하지 않아도 남긴 댓글의 핀이 선다
-        const second = await page.context().newPage();
+        // ⚠ 탭마다 셸 · 세션 사건 · 댓글의 흐름(SSE) 셋을 열어 두는데 HTTP/1.1 은 주소당 연결이 6개뿐이다. 같은 컨텍스트의 두 탭이 6개를 다 쓰면 말 남기기(POST)가 줄을 서
+        //    끝나지 않는다. 같은 사람의 두 번째 탭은 따로 연 컨텍스트로 세운다(운영의 HTTP/2 는 이 상한이 없다)
+        const second = await (await browser.newContext({ storageState: STATE })).newPage();
 
         await second.goto(page.url());
         await expect(viewOf(widgets(second).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();

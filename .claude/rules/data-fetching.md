@@ -74,6 +74,7 @@ paths:
   고른 앱이 없으면 아무것도 저장하지 않아 서버 읽기에서 그대로 부른다. 「다른 앱으로 열기」(기억을 지우고 다시 읽는다)와 「앱으로 열기」를 누른 뒤의 파일 방식 읽기는 누른 뒤 읽기라 그대로 둔다.
   「공유한 화면」 하나(`/shared/[id]`)는 `shared/_lib/loadShared.ts` 가 서버에서 읽는다. 세션 화면은 앱 화면의 댓글 스레드와 버전도 함께 읽어 무대(`WidgetStage`)에 값으로 넘기고(`sessions/_lib/loadComments.ts`, 버전을 먼저 읽는다),
   스레드 열기 · 답글 · 고치기 · 해결 · 지우기는 `commentActions.ts` 의 Server Action 이며 끝나면 `refresh()` 로 서버가 스레드를 다시 그린다.
-  ⚠ **댓글은 시계로 읽지 않는다.** 4초마다 버전을 묻던 폴링을 세션 단위 신호(`GET /api/sessions/[id]/comments/changes`, SSE)로 바꿨다. 창은 서버가 그린 버전을 싣고 열고(`useCommentsLive`, 탭이 보이고 댓글 층이 선 화면이 있을 때만),
-  서버는 그 조직의 `changeBus` 알림이 올 때만 버전을 다시 보고 달라졌을 때만 한 줄 보낸다(`app/api/_lib/changeStream.ts`). 커널이 댓글의 쓰기와 에이전트의 답이 달리는 쓰기를 알림으로 내므로(`CHANNEL_WRITES`) 에이전트의 답도 신호로 선다.
+  ⚠ **댓글은 시계로 읽지 않는다.** 4초마다 버전을 묻던 폴링을 세션 단위 신호(`GET /api/sessions/[id]/comments/changes`, SSE)로 바꿨다. 창은 서버가 그린 버전을 싣고 열고(`useCommentsLive`, 탭이 보이고 댓글 층이 선 화면이 있고 댓글 모드를 켠 동안만),
+  서버는 그 조직의 `changeBus` 알림이 올 때만 버전을 다시 보고 달라졌을 때만 한 줄 보낸다(`app/api/_lib/changeStream.ts`). 신호가 오면 `router.refresh()` 가 아니라 **그 세션의 댓글만 다시 읽는다**(`lib/commentsRead.ts`, 서버의 첫 읽기와 같은 두 창구). 세션 화면 전체를 다시 그리면 둘레의 길까지 다시 받아 답이 몇 초 늦게 서기 때문이다.
+  ⚠ 흐름 하나는 HTTP/1.1 에서 주소당 6개뿐인 연결을 길게 차지한다(탭마다 셸 · 세션 사건의 흐름이 이미 둘). 새 흐름은 필요한 때만 연다. 커널이 댓글의 쓰기와 에이전트의 답이 달리는 쓰기를 알림으로 내므로(`CHANNEL_WRITES`) 에이전트의 답도 신호로 선다.
   차례가 끝난 뒤 답을 다시 읽던 재시도는 없앴고, 「…가 답하지 못했어요」는 사건의 없음이라 한 번의 기한(`ANSWER_WAIT_MS`)과 순수 함수 `answerState`(`lib/commentLive.ts`)로 판정한다.

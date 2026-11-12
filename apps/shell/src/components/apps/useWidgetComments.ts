@@ -7,6 +7,7 @@ import { awaitingAgent, pinsOf, threadsInView, type AnchorRect, type WidgetAncho
 import { deleteThreadAction, editCommentAction, openThreadAction, replyThreadAction, resolveThreadAction } from "@/app/(app)/_lib/commentActions";
 import { answerState, liveWanted, watchCount, withWatch } from "@/lib/commentLive";
 import type { CommentsSnapshot } from "@/lib/commentsApi";
+import { readComments } from "@/lib/commentsRead";
 import type { Sent } from "@/lib/request";
 import { useViewer } from "@/lib/useViewer";
 
@@ -18,7 +19,8 @@ import { useCommentsLive } from "./useCommentsLive";
  *
  * ⚠ **스레드는 서버가 읽어 넘긴다(`server`, `sessions/_lib/loadComments.ts`, 2026-11-12).** 해결한 것까지 모두 받고 거르기는 화면에서 한다(`threadsInView`).
  *    바꾸기는 Server Action 이고(`(app)/_lib/commentActions.ts`) 끝나면 서버가 세션 화면을 다시 그려 새 스레드가 온다. 다른 사람이 단 댓글과 에이전트의 답은
- *    세션 단위 신호(`useCommentsLive`, SSE)가 알려 서버가 다시 그리게 한다. 시계로 창구를 다시 부르지 않는다. 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
+ *    세션 단위 신호(`useCommentsLive`, SSE)가 알리고, 신호가 오면 댓글만 다시 읽는다(`lib/commentsRead.ts`. 세션 화면 전체를 `router.refresh()` 하면 둘레의 길까지 다시 받아 답이 늦게 선다).
+ *    시계로 창구를 다시 부르지 않는다. 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
  * ⚠ 댓글 모드는 화면 하나에만 켠다. 다른 화면에서 켜면 앞의 화면은 꺼지고, 끄면 새 댓글 칸과 연 스레드도 닫는다.
  * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 싣지 않는다).
  * ⚠ 이 대화의 에이전트(`agent`)를 `@이름` 으로 부른 스레드는 그 세션의 차례가 도는 동안 답을 기다린다(2b, `awaitingAgent`). 차례가 끝나면(`busy` 가 바뀌면)
@@ -119,22 +121,42 @@ export const useWidgetComments = (sessionId: string | undefined, agent: CommentA
     const visible = useVisible();
 
     // ⚠ 서버가 다시 그려도(다른 값이 바뀌어도) 스레드가 같으면 같은 배열을 쓴다. 무대 전체를 다시 그리지 않게 한다
-    const served = server?.threads;
-    const [threads, setThreads] = useState<ReadonlyArray<WidgetThreadView>>(served ?? []);
-    const [seen, setSeen] = useState(served);
+    // ⚠ 서버가 읽어 넘긴 값(`server`)이 바뀌면(액션 뒤 · 차례가 끝난 뒤 서버가 다시 그리면) 그 값으로 바꾼다. 신호가 알려 브라우저가 다시 읽은 값도 같은 자리에 둔다
+    const [snapshot, setSnapshot] = useState<CommentsSnapshot | undefined>(server);
+    const [seen, setSeen] = useState(server);
 
-    if (seen !== served)
+    if (seen !== server)
     {
-        setSeen(served);
-
-        if (served !== undefined && JSON.stringify(served) !== JSON.stringify(threads))
-        {
-            setThreads(served);
-        }
+        setSeen(server);
+        setSnapshot(server);
     }
 
-    // 보는 동안 그 세션 댓글의 바뀐 신호를 받고, 오면 서버가 다시 그린다
-    useCommentsLive(sessionId, server?.version, liveWanted({ visible, widgets: watchCount(watched), version: server?.version }));
+    // ⚠ 같은 스레드면 같은 배열을 쓴다. 서버가 다른 값 때문에 다시 그려도 무대 전체를 다시 그리지 않게 한다
+    const [threads, setThreads] = useState<ReadonlyArray<WidgetThreadView>>(snapshot?.threads ?? []);
+    const incoming = snapshot?.threads;
+
+    if (incoming !== undefined && incoming !== threads && JSON.stringify(incoming) !== JSON.stringify(threads))
+    {
+        setThreads(incoming);
+    }
+
+    // 보는 동안 그 세션 댓글의 바뀐 신호를 받고, 오면 댓글만 다시 읽는다
+    const reread = useCallback(async (): Promise<void> =>
+    {
+        if (sessionId === undefined)
+        {
+            return;
+        }
+
+        const next = await readComments(sessionId);
+
+        if (next !== undefined)
+        {
+            setSnapshot(next);
+        }
+    }, [sessionId]);
+
+    useCommentsLive(sessionId, snapshot?.version, liveWanted({ visible, widgets: watchCount(watched), commenting: active !== null, version: snapshot?.version }), reread);
 
     const watch = useCallback((toolUseId: string) =>
     {

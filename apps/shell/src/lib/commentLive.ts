@@ -1,13 +1,16 @@
 /**
  * 화면 댓글이 바뀌었다는 신호를 받는 규칙(2026-11-12). 다른 사람이 단 댓글과 에이전트의 답은 세션 단위 신호(`GET /api/sessions/[id]/comments/changes`, SSE)가 알리고,
- * 신호가 오면 서버가 세션 화면을 다시 그린다(`router.refresh()`). 시계로 창구를 다시 부르지 않는다(`.claude/rules/data-fetching.md`).
+ * 신호가 오면 브라우저가 그 세션의 댓글만 다시 읽는다(`lib/commentsRead.ts`). 시계로 창구를 다시 부르지 않는다(`.claude/rules/data-fetching.md`).
+ * 신호마다 `router.refresh()` 로 세션 화면 전체를 다시 그리지 않는 까닭: 레이아웃과 둘레의 길까지 다시 받아 에이전트의 답이 몇 초 늦게 섰다(e2e 에서 잰 값).
  *
  * ⚠ 탭이 가려졌거나 세션에 선 앱 화면이 없으면 신호를 받지 않는다. 보지 않는 동안 흐름을 열어 두지 않는다. 다시 보이면 연결이 새로 열리고, 열자마자 서버가
  *    그린 값의 버전과 견주어 그사이 바뀐 것을 알린다.
+ * ⚠ **댓글 모드를 켠 동안만 받는다**(`commenting`). 스레드는 댓글 모드에서만 핀 · 목록 · 스레드 칸으로 보이므로 꺼 둔 동안 흐름을 열 까닭이 없다. 흐름 하나는
+ *    HTTP/1.1 에서 주소(호스트)당 6개뿐인 연결 하나를 길게 차지하므로(탭마다 셸 · 세션 사건의 흐름이 이미 둘이다) 필요한 때만 연다. 켜면 열자마자 견주어 그사이 바뀐 것을 알린다.
  * ⚠ 버전이 없으면(읽지 못한 세션 · 볼 수 없는 세션) 구독하지 않는다.
  */
-export const liveWanted = ({ visible, widgets, version }: { readonly visible: boolean; readonly widgets: number; readonly version: string | undefined }): boolean =>
-    visible && widgets > 0 && version !== undefined;
+export const liveWanted = ({ visible, widgets, commenting, version }: { readonly visible: boolean; readonly widgets: number; readonly commenting: boolean; readonly version: string | undefined }): boolean =>
+    visible && widgets > 0 && commenting && version !== undefined;
 
 /**
  * 댓글 층이 선 화면의 등록 수. 같은 화면을 여러 자리(대화 안 · 크게 보기 · 곁칸)가 함께 등록할 수 있어 화면마다 수를 센다.
