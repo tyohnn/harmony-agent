@@ -46,3 +46,10 @@ paths:
   메모리 충돌 고르기(`driveActions.ts`)도 Server Action 입니다. 만들고 옮겨 가는 것(팀 · 프로젝트 · 템플릿 만들기 · 참여)은 `refresh()` 없이 `router.push` 하고, 그 자리에서 바꾸는 것은 `refresh()` 합니다.
   대화 상자를 열 때 읽는 것(팀 목록 · 팀원 명단 · 배포 목록 · 템플릿 출처 · 목적)은 그대로 둡니다. 「팀 둘러보기」는 `GET /api/teams` 가 내가 팀원인지를 싣지 않아 팀마다 상세를 읽는 길이 남아 있습니다.
   공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다. 말 보내기 화면(`NewSession`)의 배포 목록 · 사이드바 세션 읽기는 아직 옛 방식입니다.
+  앱 · 커넥터 · 스토어 · 깃허브 · 공유 목록(2026-11-12): 설치한 앱(줄마다의 연결을 `Promise.all` 로 함께) · 앱 열기(설치하지 않은 앱이면 서버가 스토어로 `redirect`) · 스토어의 앱 · 커넥터 목록과 상세(연결 · 도구 권한 · 쓰는 에이전트) ·
+  사용자 지정 › 커넥터의 내 항목(표와 「앱 연결」 목록이 「내 연결」 읽기를 나눠 쓴다) · 기본 앱 · 깃허브(상태와 저장소를 함께) · 「공유한 화면」을 서버가 읽어 넘기고(`apps/_lib/loadApps.ts` · `loadConnectors.ts` · `loadLinkDefaults.ts`, `customize/github/_lib/loadGithub.ts`, `drive/_lib/loadShares.ts`),
+  바꾸기는 Server Action 이다: 설치 · 지우기 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 · 기본 앱 잊기(`appActions.ts`), API 키 · 연결 끊기 · 에이전트 계정 · 커넥터 설치 · 이름 바꾸기(`connectionActions.ts`), 새 세션 열기(`sessionActions.ts`),
+  공유 · 공개 링크 · 거두기(`shareActions.ts`), 연결 지우기(`githubActions.ts`), 채널의 스위치(`toggleActions.ts`). 도구 권한 칸과 채널 스위치는 먼저 그린다(`useOptimistic`).
+  연결 단추(`AppConnection`)는 상태를 읽지 않고 받은 값을 그리며(`initial`), 창을 연 뒤 읽는 연결 목록(채널의 「연결」 창)만 `onChanged` 로 다시 읽는다. 공유 · 공개 링크는 대화 상자의 상태를 액션의 답으로 맞추고 다시 그리지 않는다.
+  DM 의 확인(`needsConfirm`)과 공개 링크 막힘(`publicLinksOff`)은 순수 함수(`lib/shareResult.ts`)로 읽어 화면에 돌려준다. OAuth 로 옮겨 가는 길(「연결하기」)과 깃허브의 설치 링크는 사람이 정하기 전까지 브라우저에서 부른다.
+  대화 상자 · 탭을 연 뒤 읽는 것(권한 대화 상자 · 스토어 파일 · 공유 대화 상자 · 채널 스위치 · 연결 목록의 창 안 읽기)과 앱 화면(위젯)의 다리 · 스킬 화면은 아직 옛 방식이다.
