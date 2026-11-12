@@ -68,6 +68,7 @@ test.describe("채널의 목적", () =>
         await savedProject;
         await expect(dialog.getByRole("button", { name: "목적 저장" })).toBeDisabled();
         await dialog.getByRole("button", { name: "닫기" }).first().click();
+        await expect(page).not.toHaveURL(/settings=1/);
         await page.getByRole("button", { name: "채널 메뉴" }).click();
         await page.getByRole("menuitem", { name: "프로젝트 설정" }).click();
         await expect(page.getByRole("dialog", { name: "프로젝트 설정" }).getByRole("textbox", { name: "목적" })).toHaveValue("");

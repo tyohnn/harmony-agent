@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
+import { paramsOf } from "@/lib/urlState";
 
 import { DeploymentDetail, DeploymentDetailPending } from "../_components/DeploymentDetail";
-import { paramsOf } from "@/lib/urlState";
 
 import { loadAppEventChoices, loadComputerView, loadDeploymentDetail, loadEnvironmentList, loadInstanceMemory } from "../../_lib/loadAgents";
 import { loadDeploymentTab } from "../../_lib/loadTabs";

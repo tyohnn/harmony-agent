@@ -6,18 +6,18 @@ import { refresh } from "next/cache";
 import type { TurnOptions } from "@os-playground/session";
 
 import { POST as joinPost } from "@/app/api/channels/[kind]/[id]/join/route";
+import { DELETE as planDelete, PATCH as planPatch, POST as planPost } from "@/app/api/channels/[kind]/[id]/plan/route";
 import { PUT as purposePut } from "@/app/api/channels/[kind]/[id]/purpose/route";
 import { PUT as togglesPut } from "@/app/api/channels/[kind]/[id]/toggles/route";
-import { DELETE as planDelete, PATCH as planPatch, POST as planPost } from "@/app/api/channels/[kind]/[id]/plan/route";
 import { POST as channelPost } from "@/app/api/channels/[kind]/[id]/route";
 import { PATCH as projectPatch } from "@/app/api/projects/[id]/route";
 import { POST as membersPost } from "@/app/api/teams/[id]/members/route";
 import { POST as donePost } from "@/app/api/threads/[id]/done/route";
 import { POST as replyPost } from "@/app/api/threads/[id]/messages/route";
 import { ChannelPlan, Completed, Posted, Replied, Standing, type ChannelKind, type PlanItem } from "@/lib/channelApi";
-import { ChannelPurpose } from "@/lib/teamsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
+import { ChannelPurpose } from "@/lib/teamsApi";
 
 import { readRoute } from "./route";
 
