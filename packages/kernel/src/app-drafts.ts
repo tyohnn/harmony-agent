@@ -95,7 +95,7 @@ export const reviewDraftView = async (versionId: string, config: KernelConfig): 
 
 export type DraftSave = { readonly ok: true; readonly draft: DraftOut } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
-/** 리뷰 초안을 저장한다. 남의 버전이면 404, 이미 낸 버전이면 409 다 */
+/** 리뷰 초안을 저장한다. 남의 버전이면 404, 이미 제출한 버전이면 409 다 */
 export const saveReviewDraft = async (versionId: string, input: unknown, config: KernelConfig, now: Date = new Date()): Promise<DraftSave> =>
 {
     const owned = await ownVersion(versionId, config);

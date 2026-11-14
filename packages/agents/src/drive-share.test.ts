@@ -112,7 +112,7 @@ describe("공유한 파일의 읽기와 고치기", () =>
         expect(liveShares(without("project", "campaign"), [{ owner: design, target: campaign }, { owner: design, target: other }])).toEqual([{ owner: design, target: other }]);
     });
 
-    it("에이전트는 공유받은 공간을 거쳐 읽되, 그 대화를 보는 사람이 그 공간을 함께 볼 때만 읽는다", () =>
+    it("에이전트는 공유받은 공간을 거쳐 읽되, 그 세션을 보는 사람이 그 공간을 함께 볼 때만 읽는다", () =>
     {
         const inCampaign: Audience = { kind: "channel", channel: { kind: "project", projectId: "campaign" } };
 
@@ -122,7 +122,7 @@ describe("공유한 파일의 읽기와 고치기", () =>
         expect(canEditFile(roster, agent("기획봇"), editable, inCampaign)).toBe(true);
     });
 
-    it("파일을 고치는 쓰기는 그 파일을 보는 공간(주인 공간과 공유받은 공간) 모두가 지금 세션보다 넓지 않을 때만 지금 대화의 것을 옮겨 적는다", () =>
+    it("파일을 고치는 쓰기는 그 파일을 보는 공간(주인 공간과 공유받은 공간) 모두가 지금 세션보다 넓지 않을 때만 지금 세션의 것을 옮겨 적는다", () =>
     {
         const inDesign: Audience = { kind: "channel", channel: { kind: "team", teamId: "design" } };
         const inSquare: Audience = { kind: "channel", channel: { kind: "project", projectId: "square" } };
@@ -136,7 +136,7 @@ describe("공유한 파일의 읽기와 고치기", () =>
 
 describe("DM 에서 공유한 파일을 고치기(2026-11-06 의 묻는 길)", () =>
 {
-    it("파일을 보는 공간이 모두 지금 대화 안이면 묻지 않고, DM 을 연 사람이 그 파일을 고칠 수 있으면 묻고, 아니면 거절한다. 비공개 채널의 대화는 묻지 않는다", () =>
+    it("파일을 보는 공간이 모두 지금 세션 안이면 묻지 않고, DM 을 연 사람이 그 파일을 고칠 수 있으면 묻고, 아니면 거절한다. 비공개 채널의 세션은 묻지 않는다", () =>
     {
         expect(fileWriteVerdict({ kind: "channel", channel: { kind: "project", projectId: "square" } }, editable, roster)).toBe("covered");
         expect(fileWriteVerdict({ kind: "person", userId: "민지" }, editable, roster)).toBe("ask");

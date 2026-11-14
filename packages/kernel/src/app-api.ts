@@ -56,7 +56,7 @@ const fail = (status: AppApiStatus, error: string, permission?: AppPermission): 
 
 const ok = (value: Readonly<Record<string, unknown>>, status: 200 | 201 = 200): AppApiResult => ({ ok: true, status, value });
 
-const NO_DEPLOYMENT = "에이전트 배포에서 연 대화에서만 쓸 수 있어요.";
+const NO_DEPLOYMENT = "에이전트 배포에서 연 세션에서만 쓸 수 있어요.";
 
 /**
  * 에이전트 메모리는 정리기와 조직 소유자만 고친다(보안 리뷰 2026-11-06, 사람의 결정). 앱 폴더(`memory/apps/<앱>/`)도 메모리 파일이라 그 배포의 모든
@@ -101,7 +101,7 @@ const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<stri
 
     if (session === undefined)
     {
-        return record(fail(404, "대화를 찾지 못했어요."));
+        return record(fail(404, "세션을 찾지 못했어요."));
     }
 
     const verdict = judgeApi(await grantedPermissions(app, config), api);

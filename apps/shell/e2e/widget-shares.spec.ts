@@ -184,13 +184,13 @@ test.describe("앱 화면의 공유", () =>
         await settings.close();
         await page.keyboard.press("Escape");
 
-        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「대화 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
+        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「세션 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
 
         await page.goto("/drive/shares");
 
         const row = page.getByRole("list", { name: "공유한 화면 목록" }).locator(`[data-share="${shareId}"]`);
 
-        await expect(row.getByRole("button", { name: "할 일 카드 대화 보기" })).toBeVisible();
+        await expect(row.getByRole("button", { name: "할 일 카드 세션 보기" })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("drive-shares.png") });
         await row.getByRole("button", { name: "할 일 카드 공유 끝내기" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "공유 끝내기" }).click();

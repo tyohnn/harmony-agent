@@ -234,7 +234,7 @@ const MODEL_ROUTES: ReadonlyArray<{ readonly method: string; readonly path: RegE
     { method: "GET", path: /^v1\/models(\/[^/]+)?$/ },
 ];
 
-const UNAUTHORIZED = { error: "이 세션의 대리 키가 아니에요. 턴이 끝났거나 다른 대화의 키예요." };
+const UNAUTHORIZED = { error: "이 세션의 대리 키가 아니에요. 턴이 끝났거나 다른 세션의 키예요." };
 
 /** 실행기의 요청을 서버의 비밀을 붙여 위로 보내고 답을 그대로 흘려보낸다(스트림 포함) */
 export const forward = async (url: string, request: Request, secrets: Readonly<Record<string, string>>, send: FetchLike = guardedFetch): Promise<Response> =>

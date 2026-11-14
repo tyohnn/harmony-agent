@@ -53,7 +53,7 @@ export type EvalSetView = typeof EvalSetView.Type;
 
 export const KIND_LABEL: Readonly<Record<EvalCaseView["kind"], string>> = { positive: "트리거 발화", negative: "트리거 무시 발화" };
 
-export const SOURCE_LABEL: Readonly<Record<EvalCaseView["source"], string>> = { review: "제출", message: "대화", manual: "직접" };
+export const SOURCE_LABEL: Readonly<Record<EvalCaseView["source"], string>> = { review: "제출", message: "세션", manual: "직접" };
 
 export const RUNNER_LABEL: Readonly<Record<EvalRunView["runner"], string>> = { real: "모델", scripted: "시험 실행기" };
 
