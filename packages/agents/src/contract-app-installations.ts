@@ -4,9 +4,9 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 조직이 설치한 앱. `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 조직이 설치한 앱. `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 매니페스트는 커널이 검사를 지난 것만 넘긴다. 장부는 받은 그대로 두고 돌려준다.
+ * ⚠ 매니페스트는 커널이 검사를 지난 것만 넘긴다. DB 는 받은 그대로 두고 돌려준다.
  */
 const manifest = (id: string, extra: Partial<AppManifest> = {}): AppManifest => ({ id, name: id, server: { url: `http://127.0.0.1:3820/${id}/mcp` }, permissions: [], ...extra });
 

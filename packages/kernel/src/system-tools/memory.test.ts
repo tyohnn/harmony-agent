@@ -139,7 +139,7 @@ describe("메모리 도구 묶음", () =>
         expect((await readDriveFile({ kind: "dm", instanceId: cast.copy, userId: cast.minji }, "memory/tone.md", { type: "user_actor", userId: cast.minji }, config))?.content).toBe(NOTE);
     });
 
-    it("str_replace 는 한 번만 나오는 글을 바꾸고, insert 는 그 줄 뒤에 넣고, rename 은 옮기고, delete 는 삭제한다. 판은 남는다", async () =>
+    it("str_replace 는 한 번만 나오는 글을 바꾸고, insert 는 그 줄 뒤에 넣고, rename 은 옮기고, delete 는 삭제한다. 버전은 남는다", async () =>
     {
         const dm = await sessionOf(cast.copy, { openedBy: cast.minji });
 

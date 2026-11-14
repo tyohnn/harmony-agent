@@ -155,7 +155,7 @@ const teamB = (): string => (injected.kind === "injected" ? injected.team.id : "
 
 describe("팀 뽑기와 저장", () =>
 {
-    it("팀을 뽑으면 팀원의 정의는 배포가 고정한 판으로, 팀장 · 일정과 첫 메시지 · 지금 팀 공간의 파일은 그대로 담기고, 기억 · 프로젝트 파일은 담기지 않는다", () =>
+    it("팀을 뽑으면 팀원의 정의는 배포가 고정한 버전으로, 팀장 · 일정과 첫 메시지 · 지금 팀 공간의 파일은 그대로 담기고, 기억 · 프로젝트 파일은 담기지 않는다", () =>
     {
         expect(draft.members.map((member) => [member.key, member.definitionVersion])).toEqual(SEO_GEO_TEAM.members.map((member) => [member.role, 1]));
         expect(draft.members[2]?.agent).toEqual(SEO_GEO_TEAM.members[2]?.agent);
@@ -203,7 +203,7 @@ describe("다른 조직에 넣기", () =>
         );
     });
 
-    it("팀 일정은 넣은 조직의 배포에 활성으로 걸려 그 시각에 실행하고, 배포는 새 정의의 1 판을 고정한다", async () =>
+    it("팀 일정은 넣은 조직의 배포에 활성으로 걸려 그 시각에 실행하고, 배포는 새 정의의 1 버전을 고정한다", async () =>
     {
         const deployments = await b.store.listInstances(B);
         const researcher = deployments.find((deployment) => deployment.name === "키워드 리서처");
@@ -214,7 +214,7 @@ describe("다른 조직에 넣기", () =>
         expect((await tick(b, mondayNine)).map((run) => [run.deploymentId, run.trigger, run.status])).toEqual([[researcher?.id, "schedule", "succeeded"]]);
     });
 
-    it("넣은 조직의 팀 공간에는 채운 값으로 템플릿 파일이 서고, 넣은 사람이 첫 판을 쓴 것으로 남는다", async () =>
+    it("넣은 조직의 팀 공간에는 채운 값으로 템플릿 파일이 서고, 넣은 사람이 첫 버전을 쓴 것으로 남는다", async () =>
     {
         const scope = { kind: "team", teamId: teamB() } as const;
         const guide = await readDriveFile(scope, "브랜드-톤-가이드.md", { type: "user_actor", userId: MINJI }, b);
@@ -315,17 +315,17 @@ describe("넣은 팀의 목적", () =>
         expect(await census(b)).toBe(before);
     });
 
-    it("목적 없는 지난 판의 템플릿도 넣어지고, 넣은 팀과 그 템플릿으로 연 프로젝트의 목적은 빈 글이다", async () =>
+    it("목적 없는 지난 버전의 템플릿도 넣어지고, 넣은 팀과 그 템플릿으로 연 프로젝트의 목적은 빈 글이다", async () =>
     {
         const v1 = saved.kind === "saved" ? saved.template.content : draft;
         const { purpose: _purpose, ...older } = v1;
         const { purpose: _project, ...project } = v1.project;
         const legacy = await saveTemplate({ ...older, project }, {}, a, NOW);
-        const put = await injectTemplate({ ...request, templateId: legacy.kind === "saved" ? legacy.template.id : "", teamName: "지난 판 팀" }, a, NOW);
+        const put = await injectTemplate({ ...request, templateId: legacy.kind === "saved" ? legacy.template.id : "", teamName: "지난 버전 팀" }, a, NOW);
         const teamId = put.kind === "injected" ? put.team.id : "";
-        const opened = await openProjectFromTemplate(teamId, "지난 판 프로젝트", B_OWNER, b, NOW);
+        const opened = await openProjectFromTemplate(teamId, "지난 버전 프로젝트", B_OWNER, b, NOW);
 
-        expect(put).toMatchObject({ kind: "injected", team: { name: "지난 판 팀", purpose: "" } });
+        expect(put).toMatchObject({ kind: "injected", team: { name: "지난 버전 팀", purpose: "" } });
         expect(opened).toMatchObject({ kind: "opened", project: { purpose: "" } });
     });
 });

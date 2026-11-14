@@ -15,13 +15,13 @@ import { seal, unseal, vaultKey } from "./vault";
  * ⚠ **대신 보내는 길은 둘이다.** 모델 호출(`/proxy/model/…`)은 Anthropic(또는 AI Gateway)으로, 앱 · 정의의 MCP 서버(`/proxy/apps/<이름>`)는 그 서버로
  *    간다. 앞은 Console 키를, 뒤는 앱 API 의 키(`grants.ts`)와 금고의 OAuth 토큰을 서버가 붙인다. 이 비밀들은 턴 명세에도, 실행기의 환경에도,
  *    `--mcp-config` 인자에도 실리지 않는다.
- * ⚠ **키는 그 세션의 그 턴에만 듣는다.** 서명한 본문(`k: "proxy"`)에 세션 · 조직 · 턴을 싣고, 창구의 세션과 다르거나 턴이 끝나 장부에서 삭제됐으면
+ * ⚠ **키는 그 세션의 그 턴에만 듣는다.** 서명한 본문(`k: "proxy"`)에 세션 · 조직 · 턴을 싣고, 창구의 세션과 다르거나 턴이 끝나 DB 에서 삭제됐으면
  *    거절한다. 서명의 만료(`LIFETIME_MS`)는 턴을 삭제하지 못했을 때 키가 듣는 시간을 줄인다. 앱의 키와 종류 칸이 달라 서로의 창구에서 듣지 않는다.
  * ⚠ **앱 서버의 대리는 판정을 더하지 않는다.** 앱 도구는 앱 서버가 실행하고 권한은 훅과 승인이 지키므로, 키를 가진 모델이 이 창구로 앱 서버를 직접 호출해도
  *    예전에 머리의 키를 읽어 호출하던 것보다 더 얻는 것이 없다. 달라지는 것은 비밀이 실행기에 없다는 것(턴이 끝나면 키가 죽는다는 것)이다.
- * ⚠ **턴은 장부의 표(`ProxyTurnStore`)에 적고, 위 서버와 그 비밀은 금고의 키로 봉인해 적는다**(2026-11-07). 창구는 어느 인스턴스가 요청을 받아도
- *    장부에서 턴을 읽어 풀고 보낸다. 봉인은 그 조직 · 세션 · 턴에 묶여(`sealContext`) 다른 턴의 줄로 옮겨 적어도 풀리지 않는다. 금고의 키가 없으면
- *    턴을 열지 않고 던진다. 비밀을 봉인하지 않고 장부에 적지 않기 위해서다.
+ * ⚠ **턴은 DB 의 표(`ProxyTurnStore`)에 적고, 위 서버와 그 비밀은 금고의 키로 봉인해 적는다**(2026-11-07). 창구는 어느 인스턴스가 요청을 받아도
+ *    DB 에서 턴을 읽어 풀고 보낸다. 봉인은 그 조직 · 세션 · 턴에 묶여(`sealContext`) 다른 턴의 줄로 옮겨 적어도 풀리지 않는다. 금고의 키가 없으면
+ *    턴을 열지 않고 던진다. 비밀을 봉인하지 않고 DB 에 적지 않기 위해서다.
  * ⚠ `KERNEL_TURN_PROXY=off` 면 열지 않는다(옛 길: 모델의 키를 실행기의 환경으로, 앱의 키를 MCP 머리로 준다). 창구에 닿지 못하는 곳에서 쓴다.
  */
 const LIFETIME_MS = 6 * 60 * 60 * 1000;
@@ -107,7 +107,7 @@ export interface OpenedProxy
     readonly env: Readonly<Record<string, string>>;
     /** 명세에 실을 MCP 서버. 머리가 있던 서버는 대리 창구를 가리키고 머리에는 키 자리만 적는다. 머리가 없던 서버는 그대로다 */
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
-    /** 턴을 장부에서 삭제한다. 그 뒤로 이 턴의 키는 듣지 않는다 */
+    /** 턴을 DB 에서 삭제한다. 그 뒤로 이 턴의 키는 듣지 않는다 */
     readonly release: () => Promise<void>;
 }
 
@@ -127,7 +127,7 @@ const isHttp = (server: McpHttpServerConfig): server is McpHttpServerConfig & { 
  * 턴 하나의 대리를 열고 실행기에 줄 것을 낸다. 머리가 있던 MCP 서버(앱 API 의 키 · OAuth 토큰이 든 서버)만 창구 뒤로 옮긴다.
  *
  * ⚠ 이름이 길 조각이 되므로 퍼센트 인코딩한다. 같은 이름의 서버는 하나뿐이다(`toolOptions` 가 합친다).
- * ⚠ 그 조직의 세션이 아니라 장부에 적지 못하거나 금고의 키가 없으면 던진다.
+ * ⚠ 그 조직의 세션이 아니라 DB 에 적지 못하거나 금고의 키가 없으면 던진다.
  */
 export const openProxy = async (turn: ProxyTurn, config: Pick<KernelConfig, "store" | "tenantId" | "root">, now: Date = new Date(), env: NodeJS.ProcessEnv = process.env): Promise<OpenedProxy> =>
 {
@@ -150,7 +150,7 @@ export const openProxy = async (turn: ProxyTurn, config: Pick<KernelConfig, "sto
 
     if (!(await store.openProxyTurn(tenantId, { turnId, sessionId: turn.sessionId, sealed, expiresAt: new Date(expiresAt).toISOString() })))
     {
-        throw new Error(`대리 창구의 턴을 장부에 적지 못했어요(${turn.sessionId}).`);
+        throw new Error(`대리 창구의 턴을 DB 에 적지 못했어요(${turn.sessionId}).`);
     }
 
     return {
@@ -166,7 +166,7 @@ export const openProxy = async (turn: ProxyTurn, config: Pick<KernelConfig, "sto
 
 /**
  * 턴 하나의 대리. `KERNEL_TURN_PROXY=off` 면 열지 않고 `undefined` 다. 열지 못해 던질 때는 먼저 `cleanup`(앞서 연 `os` 창구의 턴을 삭제하기)을
- * 호출하고 던진다. 턴이 실행되지 않았는데 장부에 턴이 남지 않게 하기 위해서다.
+ * 호출하고 던진다. 턴이 실행되지 않았는데 DB 에 턴이 남지 않게 하기 위해서다.
  */
 export const proxyForTurn = async (turn: ProxyTurn, config: Pick<KernelConfig, "store" | "tenantId" | "root">, cleanup: () => Promise<void> | undefined): Promise<OpenedProxy | undefined> =>
 {
@@ -187,7 +187,7 @@ export const proxyForTurn = async (turn: ProxyTurn, config: Pick<KernelConfig, "
     }
 };
 
-/** 창구가 쓰는 장부 · 시각 · 금고의 환경 · 위로 보내는 길. 창의 라우트는 넘기지 않고 테스트가 넘긴다 */
+/** 창구가 쓰는 DB · 시각 · 금고의 환경 · 위로 보내는 길. 창의 라우트는 넘기지 않고 테스트가 넘긴다 */
 export interface ProxyDesk
 {
     readonly env?: KernelEnv;
@@ -197,7 +197,7 @@ export interface ProxyDesk
 }
 
 /**
- * 창구에 들어온 키가 가리키는 실행되는 턴. 서명이 틀리거나 끝났거나 다른 세션의 키거나 장부에 없는 턴이거나 봉인이 풀리지 않으면 `undefined` 다.
+ * 창구에 들어온 키가 가리키는 실행되는 턴. 서명이 틀리거나 끝났거나 다른 세션의 키거나 DB 에 없는 턴이거나 봉인이 풀리지 않으면 `undefined` 다.
  */
 export const proxyTurnOf = async (sessionId: string, authorization: string | null, desk: ProxyDesk = {}): Promise<LiveProxy | undefined> =>
 {

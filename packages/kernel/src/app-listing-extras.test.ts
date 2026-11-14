@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { listingFiles, storeSkillUsage } from "./app-listings";
 
 /**
- * 스토어 목록의 파일(스킬 상세의 「내용」 탭)과 사용 현황(「도입률」 · 「활동」 · 「많이 사용됨」). 장부에 묶음 · 판 · 목록을 바로 적어 앱 서버 없이 잰다.
+ * 스토어 목록의 파일(스킬 상세의 「내용」 탭)과 사용 현황(「도입률」 · 「활동」 · 「많이 사용됨」). DB 에 묶음 · 버전 · 목록을 바로 적어 앱 서버 없이 잰다.
  * 게시 흐름 전체는 `app-store.test.ts` 가 잰다.
  */
 const id = (): string => crypto.randomUUID();
@@ -45,7 +45,7 @@ const published = async (slug: string): Promise<{ readonly store: ReturnType<typ
 
 describe("스토어 앱의 파일", () =>
 {
-    it("판에 공개 글 파일이 있으면 그것을, 옛 판처럼 없으면 스킬 파일을 내용으로 낸다", async () =>
+    it("버전에 공개 글 파일이 있으면 그것을, 옛 버전처럼 없으면 스킬 파일을 내용으로 낸다", async () =>
     {
         const slug = `app-${id().slice(0, 8)}`;
         const { store, add } = await published(slug);
@@ -61,7 +61,7 @@ describe("스토어 앱의 파일", () =>
         expect((await listingFiles(slug, { store }))?.files.map((file) => file.path)).toEqual(["README.md", "skills/a/SKILL.md"]);
     });
 
-    it("게시된 앱은 지금 판의 스킬 파일을 경로 차례로 내고, 새 판을 올려도 게시하기 전에는 옛 판의 파일을 내며, 없는 앱은 없다", async () =>
+    it("게시된 앱은 지금 버전의 스킬 파일을 경로 차례로 내고, 새 버전을 올려도 게시하기 전에는 옛 버전의 파일을 내며, 없는 앱은 없다", async () =>
     {
         const slug = `app-${id().slice(0, 8)}`;
         const { store, add } = await published(slug);

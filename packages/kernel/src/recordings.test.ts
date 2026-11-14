@@ -8,8 +8,8 @@ import { findTurn, recordingsDir, recordsTurns } from "./recordings";
 import { EARLIER_WAKE_TEXTS, sameSaid, WAKE_TEXT } from "./wake-text";
 
 /**
- * 코디네이터의 채널 세션은 턴마다 그 말로 녹취를 찾는다(`findTurn`). 실행한 턴은 늘 같은 말이라, 뒤에 뜬 다른 채널의 녹취가 앞 녹취의 그 턴을
- * 가로채지 않게 이 세션이 앞서 받은 말이 든 녹취를 먼저 선택한다.
+ * 코디네이터의 채널 세션은 턴마다 그 말로 녹화를 찾는다(`findTurn`). 실행한 턴은 늘 같은 말이라, 뒤에 뜬 다른 채널의 녹화가 앞 녹화의 그 턴을
+ * 가로채지 않게 이 세션이 앞서 받은 말이 든 녹화를 먼저 선택한다.
  */
 const root = mkdtempSync(join(tmpdir(), "kernel-recordings-"));
 const places = { cwd: "/tmp/os-playground/homes/test", root };
@@ -42,21 +42,21 @@ afterAll(() =>
 const answerOf = (turn: ReturnType<typeof findTurn>): string =>
     turn?.entries.flatMap((entry) => (entry.event.kind === "assistant.text" ? [entry.event.text] : [])).join("") ?? "";
 
-describe("녹취 턴 찾기", () =>
+describe("녹화 턴 찾기", () =>
 {
-    it("같은 말의 턴이 여러 녹취에 있으면 이 세션이 앞서 받은 말이 든 녹취를 선택한다", () =>
+    it("같은 말의 턴이 여러 녹화에 있으면 이 세션이 앞서 받은 말이 든 녹화를 선택한다", () =>
     {
         expect(answerOf(findTurn(WAKE, 0, places, ["앞 채널의 말"]))).toBe("앞 1");
         expect(answerOf(findTurn(WAKE, 0, places, ["뒤 채널의 말"]))).toBe("뒤 1");
     });
 
-    it("앞서 받은 말이 든 녹취가 없으면 지금처럼 가장 늦은 녹취를 선택한다", () =>
+    it("앞서 받은 말이 든 녹화가 없으면 지금처럼 가장 늦은 녹화를 선택한다", () =>
     {
         expect(answerOf(findTurn(WAKE, 0, places, ["처음 보는 말"]))).toBe("뒤 1");
         expect(answerOf(findTurn(WAKE, 0, places))).toBe("뒤 1");
     });
 
-    it("실행하는 말은 지난 말(summary_update 를 가리키던 말)도 같은 말로 쳐서 그날의 녹취를 재생한다. 다른 말은 같은 말로 치지 않는다", () =>
+    it("실행하는 말은 지난 말(summary_update 를 가리키던 말)도 같은 말로 쳐서 그날의 녹화를 재생한다. 다른 말은 같은 말로 치지 않는다", () =>
     {
         expect(WAKE_TEXT).not.toContain("summary_update");
         expect(EARLIER_WAKE_TEXTS.every((text) => sameSaid(text, WAKE_TEXT))).toBe(true);
@@ -64,9 +64,9 @@ describe("녹취 턴 찾기", () =>
     });
 });
 
-describe("녹취를 적는 자리", () =>
+describe("녹화를 적는 자리", () =>
 {
-    it("로컬은 실물 세션을 녹취로 적고 운영(Vercel)은 적지 않는다. KERNEL_RECORD 가 on · off 면 그대로 따른다", () =>
+    it("로컬은 실물 세션을 녹화로 적고 운영(Vercel)은 적지 않는다. KERNEL_RECORD 가 on · off 면 그대로 따른다", () =>
     {
         expect(recordsTurns({})).toBe(true);
         expect(recordsTurns({ VERCEL: "1" })).toBe(false);

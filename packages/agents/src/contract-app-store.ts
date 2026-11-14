@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱 패키지 · 판 · 제출 · 심사의 이벤트 · 스토어의 목록(7c-2 ~ 7c-4). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 패키지 · 버전 · 제출 · 심사의 이벤트 · 스토어의 목록(7c-2 ~ 7c-4). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 전역 표라 테스트마다 앱 번호 · 프로필 · 해시를 새로 짓는다.
  */
@@ -53,7 +53,7 @@ const submission = (bundleId: string, versionId: string, publisherId: string, ex
     versionId,
     publisherId,
     status: "submitted",
-    review: { positive: [{ prompt: "카드 만들어 줘", tool: "add_card", expected: "카드가 선다" }], negative: [], releaseNotes: "첫 판" },
+    review: { positive: [{ prompt: "카드 만들어 줘", tool: "add_card", expected: "카드가 선다" }], negative: [], releaseNotes: "첫 버전" },
     checks: [{ name: "domain", ok: true }],
     needsReviewer: true,
     now: "2026-11-05T01:00:00.000Z",
@@ -74,7 +74,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect((await store.listBundles(publisherId)).map((row) => row.appId)).toEqual([appId, second]);
     });
 
-    it("판은 덧붙이기만 하고(로고까지 받은 그대로 돌려준다), 같은 묶음에 같은 해시를 다시 올리면 같은 판을 돌려주며, 판들은 최근 것이 앞이다", async () =>
+    it("버전은 덧붙이기만 하고(로고까지 받은 그대로 돌려준다), 같은 묶음에 같은 해시를 다시 올리면 같은 버전을 돌려주며, 버전들은 최근 것이 앞이다", async () =>
     {
         const { store, bundleId, appId } = await ready(make);
         const first = version(bundleId, appId, "h1", "2026-11-05T01:00:00.000Z");
@@ -91,7 +91,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.addVersion(version(fresh(), appId, "h3", "2026-11-05T03:00:00.000Z"))).toBeUndefined();
     });
 
-    it("제출은 판 하나에 하나이고, 다시 적으면 만든 때는 두고 상태를 바꾸며, 묶음 · 상태로 좁혀 최근 것이 앞이다", async () =>
+    it("제출은 버전 하나에 하나이고, 다시 적으면 만든 때는 두고 상태를 바꾸며, 묶음 · 상태로 좁혀 최근 것이 앞이다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const v1 = (await store.addVersion(version(bundleId, appId, "s1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
@@ -120,7 +120,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         const versionId = (await store.addVersion(version(bundleId, appId, "e1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
         const given = await store.saveSubmission(submission(bundleId, versionId, publisherId));
         const first = { submissionId: given.id, at: "2026-11-05T01:00:00.000Z", actor: { kind: "publisher" as const, userId: fresh() }, kind: "submitted" as const };
-        const note = { submissionId: given.id, at: "2026-11-05T01:00:01.000Z", actor: { kind: "agent" as const }, kind: "agent-note" as const, note: "첫 판이에요." };
+        const note = { submissionId: given.id, at: "2026-11-05T01:00:01.000Z", actor: { kind: "agent" as const }, kind: "agent-note" as const, note: "첫 버전이에요." };
         const decided = { submissionId: given.id, at: "2026-11-05T02:00:00.000Z", actor: { kind: "reviewer" as const, userId: fresh() }, kind: "rejected" as const, note: "도구가 답하지 않아요." };
 
         await store.addReviewEvent(first);
@@ -131,7 +131,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.listReviewEvents(fresh())).toEqual([]);
     });
 
-    it("스토어의 목록은 묶음 하나에 하나이고, 다시 게시하면 처음 게시한 때는 두고 판을 바꾸며, 그 목록으로 설치한 조직을 센다", async () =>
+    it("스토어의 목록은 묶음 하나에 하나이고, 다시 게시하면 처음 게시한 때는 두고 버전을 바꾸며, 그 목록으로 설치한 조직을 센다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const v1 = (await store.addVersion(version(bundleId, appId, "l1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
@@ -155,28 +155,28 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.countListingInstalls(listing.id)).toBe(1);
     });
 
-    it("리뷰 초안은 판 하나에 하나이고 다시 적으면 받은 칸으로 바꾸며, 없는 판이면 적지 않는다", async () =>
+    it("리뷰 초안은 버전 하나에 하나이고 다시 적으면 받은 칸으로 바꾸며, 없는 버전이면 적지 않는다", async () =>
     {
         const { store, bundleId, appId } = await ready(make);
         const versionId = (await store.addVersion(version(bundleId, appId, "d1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
 
         expect(await store.getReviewDraft(versionId)).toBeUndefined();
-        expect(await store.saveReviewDraft({ versionId, videoUrl: "https://v.example.com/a", releaseNotes: "첫 판", now: "2026-11-05T02:00:00.000Z" })).toEqual({ versionId, videoUrl: "https://v.example.com/a", releaseNotes: "첫 판", updatedAt: "2026-11-05T02:00:00.000Z" });
+        expect(await store.saveReviewDraft({ versionId, videoUrl: "https://v.example.com/a", releaseNotes: "첫 버전", now: "2026-11-05T02:00:00.000Z" })).toEqual({ versionId, videoUrl: "https://v.example.com/a", releaseNotes: "첫 버전", updatedAt: "2026-11-05T02:00:00.000Z" });
         expect(await store.saveReviewDraft({ versionId, releaseNotes: "고친 노트", now: "2026-11-05T03:00:00.000Z" })).toEqual({ versionId, releaseNotes: "고친 노트", updatedAt: "2026-11-05T03:00:00.000Z" });
         expect(await store.getReviewDraft(versionId)).toEqual({ versionId, releaseNotes: "고친 노트", updatedAt: "2026-11-05T03:00:00.000Z" });
-        expect(await store.saveReviewDraft({ versionId: fresh(), releaseNotes: "없는 판", now: "2026-11-05T03:00:00.000Z" })).toBeUndefined();
+        expect(await store.saveReviewDraft({ versionId: fresh(), releaseNotes: "없는 버전", now: "2026-11-05T03:00:00.000Z" })).toBeUndefined();
     });
 
-    it("리뷰 초안은 봉인한 리뷰 계정을 받은 그대로 돌려주고 장부가 풀지 않는다", async () =>
+    it("리뷰 초안은 봉인한 리뷰 계정을 받은 그대로 돌려주고 DB 가 풀지 않는다", async () =>
     {
         const { store, bundleId, appId } = await ready(make);
         const versionId = (await store.addVersion(version(bundleId, appId, "d2", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
 
-        await store.saveReviewDraft({ versionId, releaseNotes: "첫 판", sealedAccount: "v1.k.i.c", now: "2026-11-05T02:00:00.000Z" });
-        expect(await store.getReviewDraft(versionId)).toEqual({ versionId, releaseNotes: "첫 판", sealedAccount: "v1.k.i.c", updatedAt: "2026-11-05T02:00:00.000Z" });
+        await store.saveReviewDraft({ versionId, releaseNotes: "첫 버전", sealedAccount: "v1.k.i.c", now: "2026-11-05T02:00:00.000Z" });
+        expect(await store.getReviewDraft(versionId)).toEqual({ versionId, releaseNotes: "첫 버전", sealedAccount: "v1.k.i.c", updatedAt: "2026-11-05T02:00:00.000Z" });
     });
 
-    it("판을 삭제하면 그 초안도 삭제되고 판 목록에서 빠진다. 제출이나 스토어의 목록이 가리키는 판은 삭제하지 않고 false 다", async () =>
+    it("버전을 삭제하면 그 초안도 삭제되고 버전 목록에서 빠진다. 제출이나 스토어의 목록이 가리키는 버전은 삭제하지 않고 false 다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const submitted = (await store.addVersion(version(bundleId, appId, "x1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
@@ -196,7 +196,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.deleteVersion(draft)).toBe(false);
     });
 
-    it("판을 써 보기로 설치한 조직과 앱 번호를 조직을 가리지 않고 찾는다. 스토어의 목록으로 설치한 것은 들지 않는다", async () =>
+    it("버전을 써 보기로 설치한 조직과 앱 번호를 조직을 가리지 않고 찾는다. 스토어의 목록으로 설치한 것은 들지 않는다", async () =>
     {
         const { store, bundleId, appId } = await ready(make);
         const versionId = (await store.addVersion(version(bundleId, appId, "t1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";

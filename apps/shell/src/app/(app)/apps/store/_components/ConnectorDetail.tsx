@@ -212,8 +212,8 @@ function Connections({ row, infos, taken }: { readonly row: StoreConnectorRow; r
 }
 
 /**
- * 설치한 커넥터의 연결 자리. 연결이 하나이고 안 붙었거나 끊겼으면 머리 밑에 가운데 판(`ConnectorStatus`)이 서고, 그 연결의 단추는 판이 갖는다.
- * 연결이 여럿이면 판 없이 연결마다의 줄이 그대로 서고, 판이 있던 때의 `taken` 은 쓰지 않는다(연결이 둘이 되면 판이 내려가도 그 값이 남는다).
+ * 설치한 커넥터의 연결 자리. 연결이 하나이고 안 붙었거나 끊겼으면 머리 밑에 가운데 버전(`ConnectorStatus`)이 서고, 그 연결의 단추는 버전이 갖는다.
+ * 연결이 여럿이면 버전 없이 연결마다의 줄이 그대로 서고, 버전이 있던 때의 `taken` 은 쓰지 않는다(연결이 둘이 되면 버전이 내려가도 그 값이 남는다).
  */
 function InstalledConnections({ page }: { readonly page: ConnectorPage })
 {

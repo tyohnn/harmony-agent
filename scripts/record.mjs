@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 녹취(테이프)를 뜬다(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * 녹화(테이프)를 뜬다(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  *
  *   npm run record -- <시나리오 이름> [--budget <달러>]   창을 실물 모드로 띄워 시나리오를 실행하고, 끝나면 recordings/<이름>/tape.jsonl 을 갈아 끼운다
- *   npm run record -- --check                            시나리오가 바뀌었거나 테이프가 없는 이름을 알린다(pr:check 의 「녹취」 칸)
+ *   npm run record -- --check                            시나리오가 바뀌었거나 테이프가 없는 이름을 알린다(pr:check 의 「녹화」 칸)
  *
  * ⚠ **모델을 호출한다.** 키(CLAUDE_API_KEY · ANTHROPIC_API_KEY · AI_GATEWAY_API_KEY)가 있어야 하고 돈이 든다. 턴이 끝날 때마다 누계를
  *   `--budget`(기본 $1)과 견주어, 넘으면 남은 턴을 보내지 않고 옛 테이프를 둔다. 테스트와 pr:check 는 이 명령으로 뜨지 않는다.
@@ -190,7 +190,7 @@ const recipient = async () =>
         return instances.body.find((instance) => instance.harmony === true)?.id;
     }
 
-    const name = scenario.setup.name ?? `녹취 ${options.name} ${Date.now()}`;
+    const name = scenario.setup.name ?? `녹화 ${options.name} ${Date.now()}`;
     const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, ...(scenario.setup.system === undefined ? {} : { system: scenario.setup.system }), tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] }) });
     const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
 
@@ -347,7 +347,7 @@ const record = async () =>
     // ⚠ 새 조직에서 뜨면 그 조직으로 옮긴다(조직 쿠키). 팀 · 공간의 이름이 그 조직에서 하나뿐이라 테이프의 이름표가 재생에서도 맞는다
     if (scenario.org === "fresh")
     {
-        const org = await call("/api/orgs", { method: "POST", body: JSON.stringify({ name: `녹취 ${randomUUID().slice(0, 8)}` }) });
+        const org = await call("/api/orgs", { method: "POST", body: JSON.stringify({ name: `녹화 ${randomUUID().slice(0, 8)}` }) });
 
         if (org.status >= 400)
         {

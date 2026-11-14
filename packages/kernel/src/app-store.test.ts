@@ -24,9 +24,9 @@ import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { challengeToken, registerConnector, savePublisherProfile, verifyConnector } from "./connectors";
 
 /**
- * 제출 · 심사 · 게시 · 판 따라가기 · 보일 도구(7c-3 · 7c-4)를 끝까지 잰다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고 도전 파일도 낸다.
+ * 제출 · 심사 · 게시 · 버전 따라가기 · 보일 도구(7c-3 · 7c-4)를 끝까지 잰다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고 도전 파일도 낸다.
  *
- * ⚠ 심사자는 `OS_REVIEWERS` 로 정한다. 장부는 프로세스의 메모리 장부를 함께 쓰므로 앱 번호 · 사람 · 주소는 테스트마다 새로 짓는다.
+ * ⚠ 심사자는 `OS_REVIEWERS` 로 정한다. DB 는 프로세스의 메모리 DB 를 함께 쓰므로 앱 번호 · 사람 · 주소는 테스트마다 새로 짓는다.
  */
 const TEST_KEY = Buffer.alloc(32, 5).toString("base64");
 
@@ -83,7 +83,7 @@ const negative = (count: number) => Array.from({ length: count }, (_, index) => 
 const ACCOUNT = { account: "review@example.com / 비밀" }; // 제출에는 리뷰 계정이 있어야 한다(옛 글 한 줄)
 const REVIEWED = {
     review: { test_cases: { positive: positive(5), negative: negative(3) }, demo_recording_url: "https://video.example.com/demo" },
-    publication: { release_notes: "첫 판이에요." },
+    publication: { release_notes: "첫 버전이에요." },
 };
 
 /** 묶음 하나. `skills` 를 주면 이름마다 `skills/<이름>/SKILL.md` 를 넣고, `openai` 로 리뷰 · 게시의 칸을 바꾼다 */
@@ -189,7 +189,7 @@ afterAll(async () =>
 
 describe("제출", () =>
 {
-    it("확인한 도메인의 토큰이 사라지면 낼 때 다시 확인해 확인을 풀고, 판은 제출하지 못한 채 걸린 검사를 돌려준다", async () =>
+    it("확인한 도메인의 토큰이 사라지면 낼 때 다시 확인해 확인을 풀고, 버전은 제출하지 못한 채 걸린 검사를 돌려준다", async () =>
     {
         const dev = await developer(tenant);
 
@@ -214,7 +214,7 @@ describe("제출", () =>
 
 describe("심사와 게시", () =>
 {
-    it("첫 판은 심사자가 보고 1차 검토가 남으며, 심사자만 승인하고 리뷰 계정은 심사자에게만 풀리며, 게시하면 검사를 지난 도구만 보인다", async () =>
+    it("첫 버전은 심사자가 보고 1차 검토가 남으며, 심사자만 승인하고 리뷰 계정은 심사자에게만 풀리며, 게시하면 검사를 지난 도구만 보인다", async () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", ["conversation.read"]);
@@ -243,7 +243,7 @@ describe("심사와 게시", () =>
         expect((await storeApps(person("고객", other))).map((row) => row.listing.slug)).toContain(dev.appId);
     });
 
-    it("거절은 이유가 있어야 하고, 거절한 판은 다시 내지 못한다", async () =>
+    it("거절은 이유가 있어야 하고, 거절한 버전은 다시 내지 못한다", async () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", []);
@@ -257,7 +257,7 @@ describe("심사와 게시", () =>
     });
 });
 
-/** 첫 판을 심사자가 승인해 게시까지 한다 */
+/** 첫 버전을 심사자가 승인해 게시까지 한다 */
 const publishFirst = async (dev: Developer, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Promise<void> =>
 {
     const versionId = await upload(dev, "1.0.0", permissions, skills);
@@ -268,9 +268,9 @@ const publishFirst = async (dev: Developer, permissions: ReadonlyArray<string>, 
     await publishSubmission(id, dev.config);
 };
 
-describe("새 판 따라가기", () =>
+describe("새 버전 따라가기", () =>
 {
-    it("권한이 같은 새 판은 검사만으로 승인되고, 게시하면 그 목록으로 설치한 조직이 조용히 따라간다", async () =>
+    it("권한이 같은 새 버전은 검사만으로 승인되고, 게시하면 그 목록으로 설치한 조직이 조용히 따라간다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -288,7 +288,7 @@ describe("새 판 따라가기", () =>
         await uninstallApp(dev.appId, customer);
     });
 
-    it("권한이 는 새 판은 심사자가 보고, 게시해도 다시 동의할 때까지 옛 판이 실행되며 받은편지함에 알린다", async () =>
+    it("권한이 는 새 버전은 심사자가 보고, 게시해도 다시 동의할 때까지 옛 버전이 실행되며 받은편지함에 알린다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -308,7 +308,7 @@ describe("새 판 따라가기", () =>
         expect(await publishSubmission(id, dev.config)).toMatchObject({ ok: true, followed: 0, asked: 1 });
         expect((await customer.store.getAppInstallation(other, dev.appId))?.source).toMatchObject({ versionId: first });
         expect((await storeApp(dev.appId, customer))?.installed).toEqual({ versionId: first, outdated: true, addedPermissions: ["notify"] });
-        expect((await customer.store.listNotifications(other)).map((row) => row.title)).toContain("할 일 카드 새 판이 권한을 더 청해요");
+        expect((await customer.store.listNotifications(other)).map((row) => row.title)).toContain("할 일 카드 새 버전이 권한을 더 청해요");
 
         await installListing(dev.appId, ["notify"], customer);
         expect((await getApp(dev.appId, customer))?.permissions).toEqual(["notify"]);
@@ -367,7 +367,7 @@ describe("앱 열기 딥링크", () =>
 
 describe("스토어 앱의 로고", () =>
 {
-    it("묶음의 로고는 판에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고, 창구는 지금 판의 바이트를 낸다", async () =>
+    it("묶음의 로고는 버전에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고, 창구는 지금 버전의 바이트를 낸다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -392,7 +392,7 @@ describe("스토어 앱의 로고", () =>
 
 describe("설치한 앱에 든 스킬", () =>
 {
-    it("스토어의 목록으로 설치한 앱은 설치한 판의 묶음에 든 스킬을 이름 차례로 보이고, 묶음이 없는 앱과 스킬이 없는 앱은 없다", async () =>
+    it("스토어의 목록으로 설치한 앱은 설치한 버전의 묶음에 든 스킬을 이름 차례로 보이고, 묶음이 없는 앱과 스킬이 없는 앱은 없다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -408,7 +408,7 @@ describe("설치한 앱에 든 스킬", () =>
         await uninstallApp(dev.appId, customer);
     });
 
-    it("개발자가 제 판을 써 보려고 설치한 앱도 그 판에 든 스킬을 보인다. 세션이 그 스킬을 싣기 때문이다", async () =>
+    it("개발자가 제 버전을 써 보려고 설치한 앱도 그 버전에 든 스킬을 보인다. 세션이 그 스킬을 싣기 때문이다", async () =>
     {
         const dev = await developer(tenant);
 
@@ -425,7 +425,7 @@ describe("설치한 앱에 든 스킬", () =>
 
 describe("콘솔의 애널리틱스", () =>
 {
-    it("스토어의 목록으로 설치한 조직의 설치와 도구 호출만 세고, 제 판을 써 본 설치는 세지 않으며, 남의 앱은 없는 것이다", async () =>
+    it("스토어의 목록으로 설치한 조직의 설치와 도구 호출만 세고, 제 버전을 써 본 설치는 세지 않으며, 남의 앱은 없는 것이다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);

@@ -1,7 +1,7 @@
 import type { LinkPreference, NewLinkPreference } from "@os-playground/apps";
 
 /**
- * 장부의 포트 가운데 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06). 조직 하나 · 사람 하나 · 키(주소의 호스트) 하나에 한 줄이다. `Store` 가
+ * Store 포트 가운데 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06). 조직 하나 · 사람 하나 · 키(주소의 호스트) 하나에 한 줄이다. `Store` 가
  * 이 포트를 함께 든다.
  *
  * ⚠ 사람은 그 조직의 사람이어야 한다. 아니면 적지 않고 `undefined` 를 돌려준다(Postgres 는 외래 키가 지킨다).

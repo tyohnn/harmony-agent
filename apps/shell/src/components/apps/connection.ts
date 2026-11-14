@@ -31,7 +31,7 @@ export interface ConnectionInfo
     readonly blockedTools?: ReadonlyArray<string>;
 }
 
-/** 연결 하나를 읽는 창구(`GET /api/apps/[id]/oauth`)의 답. 표 · 상세의 판 · 연결 단추가 이 하나를 나눠 쓴다 */
+/** 연결 하나를 읽는 창구(`GET /api/apps/[id]/oauth`)의 답. 표 · 상세의 버전 · 연결 단추가 이 하나를 나눠 쓴다 */
 export const ConnectionInfoSchema = Schema.Struct({
     state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
     protected: Schema.Boolean,

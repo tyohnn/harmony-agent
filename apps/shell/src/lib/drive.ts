@@ -1,11 +1,11 @@
 import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/agents";
 
 /**
- * 조직 드라이브를 화면과 창구가 함께 읽는 모양. 공간을 주소의 한 칸으로 적고 다시 읽으며, 판을 쓴 이와 판의 동작을 사람이 읽는 말로 옮긴다.
+ * 조직 드라이브를 화면과 창구가 함께 읽는 모양. 공간을 주소의 한 칸으로 적고 다시 읽으며, 버전을 쓴 이와 버전의 동작을 사람이 읽는 말로 옮긴다.
  *
  * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `team:<번호>` · `project:<번호>` · `agent:<배포 번호>` · `dm:<배포 번호>:<사람 번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
  *    자리가 비기 때문이다.
- * ⚠ 쓴 이의 이름은 서버가 장부에서 찾아 넘긴다. 이름을 찾지 못한 배포는 삭제한 배포로 친다. 판은 덧붙이기만 해서 쓴 배포가
+ * ⚠ 쓴 이의 이름은 서버가 DB 에서 찾아 넘긴다. 이름을 찾지 못한 배포는 삭제한 배포로 친다. 버전은 덧붙이기만 해서 쓴 배포가
  *    사라진 뒤에도 남는다.
  */
 export const spaceParam = (scope: SpaceScope): string =>
@@ -63,7 +63,7 @@ export interface ActorNames
     readonly instances: Readonly<Record<string, string>>;
 }
 
-/** 판을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 배포의 세션, 앱은 「앱」, 백그라운드 정리기는 「메모리 정리」다 */
+/** 버전을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 배포의 세션, 앱은 「앱」, 백그라운드 정리기는 「메모리 정리」다 */
 export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
 {
     switch (author.type)

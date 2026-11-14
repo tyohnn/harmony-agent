@@ -238,7 +238,7 @@ const measureApp = async (key, app, paths, delay) =>
         const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
         const login = await context.newPage();
 
-        // ⚠ 갓 띄운 서버의 첫 요청은 시드와 장부 준비가 늦춘 DB 를 지나 수십 초가 걸린다(지연 1200ms 면 30초를 넘는다). 첫 쪽만 넉넉히 기다린다
+        // ⚠ 갓 띄운 서버의 첫 요청은 시드와 DB 준비가 늦춘 DB 를 지나 수십 초가 걸린다(지연 1200ms 면 30초를 넘는다). 첫 쪽만 넉넉히 기다린다
         await login.goto(`${server.base}/login`, { timeout: 180_000 });
         await login.getByLabel("이메일").fill(app.email);
         await login.getByLabel("비밀번호").fill(app.password);

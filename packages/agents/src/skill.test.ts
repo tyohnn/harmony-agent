@@ -4,7 +4,7 @@ import { canManageSkill, compareSkillFiles, currentVersionOf, decideRefusal, dec
 import type { Actor, Roster } from "./team";
 
 /**
- * 독립 스킬(2026-11-06, 사람의 결정). 판이 쌓이는 조직의 객체이고, 에이전트는 새 판을 제안만 하고 사람이 승인한다.
+ * 독립 스킬(2026-11-06, 사람의 결정). 버전이 쌓이는 조직의 객체이고, 에이전트는 새 버전을 제안만 하고 사람이 승인한다.
  */
 const user = (userId: string): Actor => ({ type: "user", userId });
 const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
@@ -125,7 +125,7 @@ describe("스킬 폴더", () =>
         expect(skillIssueText({ kind: "no_entry" })).toContain("SKILL.md");
     });
 
-    it("폴더를 받기 전에 올린 판은 SKILL.md 하나로 읽는다", () =>
+    it("폴더를 받기 전에 올린 버전은 SKILL.md 하나로 읽는다", () =>
     {
         const single = { path: "SKILL.md", size: 3, sha256: "h", mediaType: "text/markdown" };
 
@@ -133,7 +133,7 @@ describe("스킬 폴더", () =>
         expect(filesOfVersion({ files: [single, { ...single, path: "b" }], content: "본문" }, () => single)).toHaveLength(2);
     });
 
-    it("두 판의 파일을 경로마다 더함 · 바뀜 · 지움 · 같음으로 견준다", () =>
+    it("두 버전의 파일을 경로마다 더함 · 바뀜 · 지움 · 같음으로 견준다", () =>
     {
         expect(compareSkillFiles([{ path: "SKILL.md", sha256: "1" }, { path: "a", sha256: "2" }, { path: "b", sha256: "3" }], [{ path: "SKILL.md", sha256: "1" }, { path: "a", sha256: "9" }, { path: "c", sha256: "4" }])).toEqual([
             { path: "SKILL.md", change: "same" },
@@ -145,15 +145,15 @@ describe("스킬 폴더", () =>
     });
 });
 
-describe("판", () =>
+describe("버전", () =>
 {
-    it("사람이 올린 판은 곧바로 승인한 판이고, 에이전트가 올린 판은 제안이다", () =>
+    it("사람이 올린 버전은 곧바로 승인한 버전이고, 에이전트가 올린 버전은 제안이다", () =>
     {
         expect(statusOfNew(user("민지"))).toBe("approved");
         expect(statusOfNew(agent("카피"))).toBe("proposed");
     });
 
-    it("지금 판은 승인한 판 가운데 가장 높은 번호다. 제안과 거절은 세지 않는다", () =>
+    it("지금 버전은 승인한 버전 가운데 가장 높은 번호다. 제안과 거절은 세지 않는다", () =>
     {
         expect(currentVersionOf([])).toBeUndefined();
         expect(currentVersionOf([{ version: 1, status: "proposed" }])).toBeUndefined();

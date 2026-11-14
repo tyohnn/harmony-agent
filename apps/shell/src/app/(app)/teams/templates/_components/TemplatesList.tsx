@@ -17,7 +17,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { since } from "../../../agents/_components/labels";
 
 /**
- * 팀 › 템플릿. 조직이 만든 팀 템플릿의 목록이다. 줄을 누르면 그 템플릿의 상세(구성 · 팀원 · 일정 · 공간 템플릿 · 판 내력)로 간다.
+ * 팀 › 템플릿. 조직이 만든 팀 템플릿의 목록이다. 줄을 누르면 그 템플릿의 상세(구성 · 팀원 · 일정 · 공간 템플릿 · 버전 내력)로 간다.
  *
  * ⚠ 목록은 서버가 읽어 값으로 넘긴다(`teams/templates/_lib/loadTemplates.ts`). 오는 동안에는 `TemplatesListPending` 이 선다.
  * ⚠ 템플릿은 팀에서 만든다(팀 설정의 「이 팀으로 템플릿 만들기」). 빈 템플릿을 여기서 만들지 않는다. 팀원이 없는 템플릿은 넣을 수 없다.

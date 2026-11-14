@@ -3,7 +3,7 @@ import type { NewPlanItem, PlanItem, PlanPatch } from "./plan";
 import type { NewSessionWake, SessionWake, SessionWakeStatus } from "./session-wake";
 
 /**
- * 장부의 포트 가운데 채널의 계획(`plan_item`)과 세션을 잇는 예약(`session_wake`, 2026-11-06). `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 채널의 계획(`plan_item`)과 세션을 잇는 예약(`session_wake`, 2026-11-06). `Store` 가 이 포트를 함께 든다.
  *
  * ⚠ 계획은 채널이 그 테넌트의 팀 · 프로젝트인지와 고친 이가 그 조직의 사람 · 배포인지, 맡은 이가 그 조직의 배포인지만 지킨다. 누가 고칠 수 있는지는
  *    커널(코디네이터 판정)이 정한다.

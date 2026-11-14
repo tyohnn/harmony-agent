@@ -7,9 +7,9 @@ import type { Store } from "./store";
 import type { NewWidgetShare } from "./store-widget-shares";
 
 /**
- * 장부 계약 가운데 앱 화면의 공유(2026-11-10, 3a). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 화면의 공유(2026-11-10, 3a). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 그 조직의 세션에서 만든 공유인지만 지킨다. 누가 공유하고 보고 거두는지는 커널의 `widget-shares.ts` 가 판정한다.
+ * ⚠ DB 는 그 조직의 세션에서 만든 공유인지만 지킨다. 누가 공유하고 보고 거두는지는 커널의 `widget-shares.ts` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 

@@ -1,10 +1,10 @@
 import type { WidgetAnchor, WidgetComment, WidgetCommentThread } from "@os-playground/apps";
 
 /**
- * 장부의 포트 가운데 앱 화면에 단 댓글(2026-11-09, 2a). 스레드는 세션 안의 화면(도구 호출 번호) 하나에 붙고 댓글을 차례대로 든다. `Store` 가
+ * Store 포트 가운데 앱 화면에 단 댓글(2026-11-09, 2a). 스레드는 세션 안의 화면(도구 호출 번호) 하나에 붙고 댓글을 차례대로 든다. `Store` 가
  * 이 포트를 함께 든다.
  *
- * ⚠ 장부는 그 조직의 세션인지만 지킨다. 누가 그 세션을 볼 수 있는지, 누가 고치고 삭제할 수 있는지는 커널(`widget-comments.ts`)이 판정한다.
+ * ⚠ DB 는 그 조직의 세션인지만 지킨다. 누가 그 세션을 볼 수 있는지, 누가 고치고 삭제할 수 있는지는 커널(`widget-comments.ts`)이 판정한다.
  * ⚠ 세션을 삭제하면 그 세션의 스레드가, 스레드를 삭제하면 그 댓글이 함께 삭제된다(Postgres 는 외래 키의 cascade).
  */
 export interface NewWidgetThread

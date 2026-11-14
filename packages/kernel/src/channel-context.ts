@@ -111,7 +111,7 @@ export const memberChannel = async (scope: ChannelScope, instanceId: string, con
     return info !== undefined && isMember(info, instanceId) ? info : undefined;
 };
 
-/** 세션의 이벤트와 그 이벤트의 시계. 실행되는 세션은 메모리의 것을, 아니면 장부의 것을 읽는다 */
+/** 세션의 이벤트와 그 이벤트의 시계. 실행되는 세션은 메모리의 것을, 아니면 DB 의 것을 읽는다 */
 export interface Timeline
 {
     readonly record: SessionRecord;
@@ -265,7 +265,7 @@ export const readChannelFile = async (scope: ChannelScope, path: string, config:
 
 export type ChannelWrite = "written" | "unchanged" | "conflict" | "missing";
 
-/** 채널 공간에 파일 하나를 새 판으로 쓴다. 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않는다(`conflict`) */
+/** 채널 공간에 파일 하나를 새 버전으로 쓴다. 기준 버전을 주면 그 사이 남이 고친 파일은 덮지 않는다(`conflict`) */
 export const writeChannelFile = async (
     scope: ChannelScope,
     change: { readonly path: string; readonly content: string; readonly baseVersion?: number },
@@ -307,7 +307,7 @@ export const ownThread = (root: Pick<ChannelMessage, "author">, session: { reado
 
 /**
  * 그 채널에서 그 배포가 연 자기 스레드(`ownThread`) 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 견준다.
- * 맡긴 스레드는 세션의 배포가 팀원이라, 사람이 멘션해 연 스레드는 뿌리를 사람이 써서 세지 않는다. 끝남은 장부의 끝남 기록으로 읽으므로
+ * 맡긴 스레드는 세션의 배포가 팀원이라, 사람이 멘션해 연 스레드는 뿌리를 사람이 써서 세지 않는다. 끝남은 DB 의 끝남 기록으로 읽으므로
  * 끝났다가 사람이 답해 다시 열린 스레드(`reopenThread`)는 다시 센다.
  */
 export const openOwnThreads = async (scope: ChannelScope, instanceId: string, config: KernelConfig): Promise<number> =>

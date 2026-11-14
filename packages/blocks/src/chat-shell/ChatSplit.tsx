@@ -42,7 +42,7 @@ export function ChatSplit({ pane, side, defaultWidth, labels, className }: ChatS
     }
 
     /*
-     * ⚠ **수는 픽셀이다.** `react-resizable-panels` 4 판은 수를 픽셀로, 문자열을 백분율로 읽는다.
+     * ⚠ **수는 픽셀이다.** `react-resizable-panels` 4 버전은 수를 픽셀로, 문자열을 백분율로 읽는다.
      *    백분율인 줄 알고 26 을 넘겼다가 오른쪽 칸이 26px 로 섰다(2026-09-22 실측).
      */
     return (

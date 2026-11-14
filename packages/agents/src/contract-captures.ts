@@ -5,9 +5,9 @@ import type { NewCapture } from "./memory-capture";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 메모리의 날것(capture, 2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 메모리의 날것(capture, 2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 키가 하나인지 · 그 조직의 배포인지 · 한 날것을 한 번만 내주는지만 지킨다. 어느 자리에 정리할지는 도메인의 `compileTargets` 가 판정한다.
+ * ⚠ DB 는 키가 하나인지 · 그 조직의 배포인지 · 한 날것을 한 번만 내주는지만 지킨다. 어느 자리에 정리할지는 도메인의 `compileTargets` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -64,7 +64,7 @@ export const captureContract = (ready: () => Promise<Store>, A: string, B: strin
         const tenant = A;
         const refs = [id(), id(), id()];
 
-        // ⚠ 앞선 계약이 남긴 기다리는 날것을 먼저 잡아 둔다. 같은 조직을 함께 쓰는 장부(Postgres)에서도 이 계약의 날것만 센다
+        // ⚠ 앞선 계약이 남긴 기다리는 날것을 먼저 잡아 둔다. 같은 조직을 함께 쓰는 DB(Postgres)에서도 이 계약의 날것만 센다
         await store.claimCaptures(tenant, { limit: 1_000, now: at(9), staleBefore: at(0) });
 
         for (const [minute, ref] of refs.entries())

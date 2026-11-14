@@ -38,12 +38,12 @@ test("진짜", async () => { await page.goto("https://example.test/a"); });`;
 
 describe("판정", () =>
 {
-    it("장부와 같으면 통과한다", () =>
+    it("예외 목록과 같으면 통과한다", () =>
     {
         assert.deepEqual(judgeE2e(counts({ "apps/web/e2e/a.spec.ts": 3 }), { "apps/web/e2e/a.spec.ts": { tests: 3 } }), []);
     });
 
-    it("스펙의 테스트가 장부보다 많으면 실패한다", () =>
+    it("스펙의 테스트가 예외 목록보다 많으면 실패한다", () =>
     {
         const errors = judgeE2e(counts({ "apps/web/e2e/a.spec.ts": 4 }), { "apps/web/e2e/a.spec.ts": { tests: 3 } });
 
@@ -51,7 +51,7 @@ describe("판정", () =>
         assert.match(errors[0], /3 → 4/);
     });
 
-    it("장부에 없는 새 스펙은 실패한다", () =>
+    it("예외 목록에 없는 새 스펙은 실패한다", () =>
     {
         const errors = judgeE2e(counts({ "apps/web/e2e/new.spec.ts": 1 }), {});
 
@@ -59,7 +59,7 @@ describe("판정", () =>
         assert.match(errors[0], /새 스펙/);
     });
 
-    it("장부보다 줄었으면 --write 로 장부를 줄이라고 실패한다", () =>
+    it("예외 목록보다 줄었으면 --write 로 예외 목록을 줄이라고 실패한다", () =>
     {
         const errors = judgeE2e(counts({ "apps/web/e2e/a.spec.ts": 2 }), { "apps/web/e2e/a.spec.ts": { tests: 3 } });
 
@@ -67,7 +67,7 @@ describe("판정", () =>
         assert.match(errors[0], /--write/);
     });
 
-    it("장부에 있는데 스펙이 사라졌으면 실패한다", () =>
+    it("예외 목록에 있는데 스펙이 사라졌으면 실패한다", () =>
     {
         const errors = judgeE2e(counts({}), { "apps/web/e2e/gone.spec.ts": { tests: 1 } });
 
@@ -84,7 +84,7 @@ describe("판정", () =>
     });
 });
 
-describe("장부 줄이기", () =>
+describe("예외 목록 줄이기", () =>
 {
     it("줄어든 스펙만 낮추고 사라진 스펙을 삭제하며, 늘어난 스펙과 새 스펙은 그대로 둔다", () =>
     {
@@ -115,7 +115,7 @@ describe("기준 브랜치와 견준 늘린 줄", () =>
         assert.deepEqual(raisedWithoutWhy(before, now), []);
     });
 
-    it("기준 브랜치에 장부가 없으면 견주지 않는다", () =>
+    it("기준 브랜치에 예외 목록이 없으면 견주지 않는다", () =>
     {
         assert.deepEqual(raisedWithoutWhy(undefined, { "a.spec.ts": { tests: 3 } }), []);
     });

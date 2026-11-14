@@ -11,7 +11,7 @@ import { fitsText, validDrivePath } from "./drive";
  * (`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 4번).
  *
  * 들어가는 것은 이렇다.
- * - 팀원: 에이전트 정의(Managed Agents 모양의 설정과 그 판 번호)와 역할. 팀장은 그 가운데 하나다(`lead`).
+ * - 팀원: 에이전트 정의(Managed Agents 모양의 설정과 그 버전 번호)와 역할. 팀장은 그 가운데 하나다(`lead`).
  * - 필요한 앱(앱 매니페스트의 번호)과 그 앱에 줄 권한.
  * - 팀 일정: 팀원의 배포마다 cron 과 IANA 시간대와 그때 보낼 말.
  * - 승인 자리: 넣는 조직이 사람에게 주는 이름 붙은 자리.
@@ -23,7 +23,7 @@ import { fitsText, validDrivePath } from "./drive";
  * ⚠ **기억 · 프레임 밖의 드라이브 파일 · 대화는 들어가지 않는다.** 템플릿은 일하는 방식이고, 그 조직이 쌓은 것은 그 조직의 것이다.
  * ⚠ **템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다.** v1 을 넣은 조직은 올리기로 선택할 때까지 v1 을 실행한다.
  * ⚠ 팀원 · 팀장 · 일정은 템플릿 안에서 팀원의 키(`key`)로 서로를 가리킨다. 넣을 때 그 키가 새 정의와 배포의 번호로 바뀐다.
- * ⚠ 목적은 없어도 된다(`optionalKey`). 목적 칸이 서기 전에 저장한 판도 그대로 읽히고, 넣으면 목적이 빈 팀 · 프로젝트가 선다.
+ * ⚠ 목적은 없어도 된다(`optionalKey`). 목적 칸이 서기 전에 저장한 버전도 그대로 읽히고, 넣으면 목적이 빈 팀 · 프로젝트가 선다.
  */
 export const VariableKind = Schema.Literals(["text", "url", "list", "choice"]);
 
@@ -47,7 +47,7 @@ export const TemplateMember = Schema.Struct({
     key: Schema.String,
     role: Schema.String,
     agent: AgentConfig,
-    /** 이 설정을 뽑아 온 정의의 판 번호. 넣는 조직에서는 새 정의의 1 판이 된다 */
+    /** 이 설정을 뽑아 온 정의의 버전 번호. 넣는 조직에서는 새 정의의 1 버전이 된다 */
     definitionVersion: Schema.Number,
     /** 일정 없이 「지금 실행」으로 보낼 첫 메시지. 일정이 있는 팀원은 일정의 말이 첫 메시지이다 */
     initialMessage: Schema.optionalKey(Schema.String),
@@ -119,7 +119,7 @@ export type Template = typeof Template.Type;
 
 export const decodeTemplate = Schema.decodeUnknownOption(Template);
 
-/** 장부의 템플릿. 정의처럼 지금 버전과 그 내용을 함께 준다 */
+/** DB 의 템플릿. 정의처럼 지금 버전과 그 내용을 함께 준다 */
 export interface TemplateRecord
 {
     readonly id: string;

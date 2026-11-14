@@ -30,7 +30,7 @@ const packaged = (extra: { readonly releaseNotes?: string; readonly demoRecordin
 
 describe("리뷰 정보", () =>
 {
-    it("리뷰 정보의 케이스는 판(ZIP)의 것이고, 릴리스 노트와 데모 영상은 ZIP 이 비웠을 때만 초안의 값이다", () =>
+    it("리뷰 정보의 케이스는 버전(ZIP)의 것이고, 릴리스 노트와 데모 영상은 ZIP 이 비웠을 때만 초안의 값이다", () =>
     {
         const built = reviewInfoOf(packaged(), { releaseNotes: "초안의 노트", videoUrl: "https://v.example.com/draft" });
 
@@ -69,16 +69,16 @@ describe("리뷰 정보", () =>
 
     it("초안은 비운 칸을 싣지 않고, https 가 아닌 영상과 4000자를 넘는 릴리스 노트는 받지 않는다", () =>
     {
-        expect(readReviewDraft({ videoUrl: " ", releaseNotes: " 첫 판 " })).toEqual({ ok: true, value: { releaseNotes: "첫 판" } });
+        expect(readReviewDraft({ videoUrl: " ", releaseNotes: " 첫 버전 " })).toEqual({ ok: true, value: { releaseNotes: "첫 버전" } });
         expect(readReviewDraft({ videoUrl: "ftp://v" })).toEqual({ ok: false, reason: "영상 주소는 https 로 시작해야 해요." });
         expect(readReviewDraft({ releaseNotes: "가".repeat(4001) })).toMatchObject({ ok: false });
         expect(readReviewDraft("x")).toMatchObject({ ok: false });
     });
 });
 
-describe("사람이 볼 판", () =>
+describe("사람이 볼 버전", () =>
 {
-    it("첫 판 · 권한이 는 판 · 서버 주소가 바뀐 판은 심사자가 보고, 그 밖의 판은 검사만 지나면 곧바로 승인된다", () =>
+    it("첫 버전 · 권한이 는 버전 · 서버 주소가 바뀐 버전은 심사자가 보고, 그 밖의 버전은 검사만 지나면 곧바로 승인된다", () =>
     {
         expect(needsReviewer(read, undefined)).toBe(true);
         expect(needsReviewer({ ...read, permissions: ["conversation.read", "notify"] }, read)).toBe(true);
@@ -106,7 +106,7 @@ describe("제출의 상태", () =>
         expect(move("approved", "publish", publisher)).toEqual({ ok: true, status: "published" });
     });
 
-    it("거절은 이유가 있어야 하고, 거절한 판은 다시 승인하지 못한다(새 판으로만 다시 낸다)", () =>
+    it("거절은 이유가 있어야 하고, 거절한 버전은 다시 승인하지 못한다(새 버전으로만 다시 낸다)", () =>
     {
         expect(move("in_review", "reject", reviewer, " ")).toEqual({ ok: false, reason: "거절 사유을 적어 주세요." });
         expect(move("in_review", "reject", reviewer, "도구가 답하지 않아요")).toEqual({ ok: true, status: "rejected" });
@@ -124,7 +124,7 @@ describe("제출의 검사", () =>
 {
     const scan = { reachable: true, issues: [] };
 
-    it("도메인을 확인하지 않은 커넥터의 판은 제출하지 못하고, 운영 카탈로그의 커넥터는 확인 없이 제출할 수 있다", () =>
+    it("도메인을 확인하지 않은 커넥터의 버전은 제출하지 못하고, 운영 카탈로그의 커넥터는 확인 없이 제출할 수 있다", () =>
     {
         expect(checksPass(submissionChecks({ read, skillFiles: {}, connector: { verified: false, platform: false }, scan }))).toBe(false);
         expect(submissionChecks({ read, skillFiles: {}, connector: { verified: false, platform: false }, scan }).find((check) => check.name === "domain")).toEqual({ name: "domain", ok: false, detail: "커넥터의 도메인을 확인해 주세요." });
@@ -159,7 +159,7 @@ describe("제출의 검사", () =>
 
 describe("1차 검토", () =>
 {
-    it("첫 판이면 요청하는 권한을 모두 적고, 검사를 지났으면 써 보고 승인하라고 권한다", () =>
+    it("첫 버전이면 요청하는 권한을 모두 적고, 검사를 지났으면 써 보고 승인하라고 권한다", () =>
     {
         const checks = submissionChecks({ read, skillFiles: {}, connector: { verified: true, platform: false }, scan: { reachable: true, issues: [] } });
 

@@ -11,7 +11,7 @@ import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } f
 import { clearLinkDefault, linkDefaultsOf } from "./link-defaults";
 
 /**
- * 「항상 이 앱으로 열기」 모아 보기. 기억은 장부에 바로 적고(여는 길은 `drive-links.test.ts` 가 잰다), 앱 서버는 호출하지 않는다.
+ * 「항상 이 앱으로 열기」 모아 보기. 기억은 DB 에 바로 적고(여는 길은 `drive-links.test.ts` 가 잰다), 앱 서버는 호출하지 않는다.
  */
 let root = "";
 let config: KernelConfig;

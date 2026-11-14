@@ -13,7 +13,7 @@ import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { SETTLING, SLICE_PARKED, type SliceWatch } from "./slice";
 import { OS_SERVER } from "./system-tools/registry";
 
-// 실물 턴(`real.ts`)이 실행기의 훅 · 승인 질문에 지어 보내는 답과, 그 사이에 `os` 창구의 장부에 적는 것. 판정은 모두 서버가 한다.
+// 실물 턴(`real.ts`)이 실행기의 훅 · 승인 질문에 지어 보내는 답과, 그 사이에 `os` 창구의 DB 에 적는 것. 판정은 모두 서버가 한다.
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -25,7 +25,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
  *    received」로 실패하고, 2026-11-05 에 훅 없이 실물로 호출했을 때 실제로 그렇게 실패했다. Stop 훅이 실행되는 동안에는 CLI 가 훅의
  *    답을 기다리므로 세션이 반드시 살아 있다. 그동안 턴의 끝이 잰 시간만큼 늦어진다(짧은 대화에서 0.4초쯤).
  * ⚠ 결과 앞에 Stop 훅이 오지 않는 턴이 있다. 백그라운드 작업이 끝나고 SDK 가 다시 낸 두 번째 결과와 멈춘 턴의 결과가
- *    그렇다(녹취 `20261105-002634.jsonl` · `20261105-002531.jsonl`). 그때는 결과를 받은 뒤에 한 번 묻고, 실패하면 이벤트 없이 넘어간다.
+ *    그렇다(녹화 `20261105-002634.jsonl` · `20261105-002531.jsonl`). 그때는 결과를 받은 뒤에 한 번 묻고, 실패하면 이벤트 없이 넘어간다.
  */
 export const MEASURED_AT: HookEvent = "Stop";
 
@@ -78,7 +78,7 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
  * 승인 하나의 답(서버가 판정한다). 사람에게 묻고(`permission.asked` → `ask` → `permission.answered`) 그 답을 실행기의 말로 옮긴다.
  *
  * ⚠ 더 넓은 자리에 쓰는 질문은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
- * ⚠ 「항상 허용」으로 받을 규칙은 물을 때 미리 선택해 질문(`permission.asked` 의 `rules`)에 싣고, 사람이 「항상 허용」으로 답하면 그 규칙만 장부에 적은 뒤에
+ * ⚠ 「항상 허용」으로 받을 규칙은 물을 때 미리 선택해 질문(`permission.asked` 의 `rules`)에 싣고, 사람이 「항상 허용」으로 답하면 그 규칙만 DB 에 적은 뒤에
  *    답을 보낸다(`permission-rules.ts`). 받을 규칙이 없으면(시작한 사람이 없는 턴 · 붙든 호출(`holdsUntilAnswered`) · 더 넓은 자리의 질문 · 물은 도구의
  *    규칙이 없는 제안) 「항상 허용」을 두지 않고, 그 답이 와도 이 호출 하나만 허락한다.
  */
@@ -95,7 +95,7 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
     const widened = turn.widening?.asked(asked.toolUseId);
 
     // ⚠ 앞 조각에서 사람이 허락하고 멈춘 호출이면 다시 묻지 않는다. 허락 하나는 같은 도구 · 같은 넣은 값의 호출 한 번에만 쓰인다(`slice.ts`).
-    //    질문과 답은 이벤트로 남기고, 더 넓은 자리의 쓰기면 그 허락을 창구의 장부에 다시 적는다
+    //    질문과 답은 이벤트로 남기고, 더 넓은 자리의 쓰기면 그 허락을 창구의 DB 에 다시 적는다
     if (watch?.takeApproved(asked.toolName, asked.input) === true)
     {
         context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: false, ...(widened === undefined ? {} : { widening: widened.widening }) });
@@ -163,7 +163,7 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
     }
 };
 
-/** 창구의 장부에 쓰기를 기다린다. 쓰지 못하면 기록만 남기고 `false` 다 */
+/** 창구의 DB 에 쓰기를 기다린다. 쓰지 못하면 기록만 남기고 `false` 다 */
 export const settled = async (work: Promise<void> | undefined, what: string): Promise<boolean> =>
 {
     try
@@ -174,7 +174,7 @@ export const settled = async (work: Promise<void> | undefined, what: string): Pr
     }
     catch (error: unknown)
     {
-        console.error(`[kernel] os 창구의 장부에 쓰지 못했어요(${what})`, error);
+        console.error(`[kernel] os 창구의 DB 에 쓰지 못했어요(${what})`, error);
 
         return false;
     }

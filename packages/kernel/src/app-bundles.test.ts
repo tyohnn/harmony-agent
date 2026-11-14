@@ -11,7 +11,7 @@ import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig } from "./config"
 import { savePublisherProfile } from "./connectors";
 
 /**
- * 앱 패키지와 판(7c-2). ZIP 은 이 테스트가 짓는다.
+ * 앱 패키지와 버전(7c-2). ZIP 은 이 테스트가 짓는다.
  */
 let root = "";
 
@@ -82,7 +82,7 @@ describe("묶음 올리기", () =>
         expect(await uploadBundle(zip(`n-${tag()}`), person("프로필 없음"))).toMatchObject({ ok: false, status: 403 });
     });
 
-    it("판의 내용에는 README · skills 아래의 글만 담고 commands · plugin.json · mcp.json 은 담지 않는다", async () =>
+    it("버전의 내용에는 README · skills 아래의 글만 담고 commands · plugin.json · mcp.json 은 담지 않는다", async () =>
     {
         const withContent = await uploadBundle(zip(`c-${tag()}`, { "README.md": "# 안내", "commands/review.md": "리뷰" }), await developer());
 
@@ -94,7 +94,7 @@ describe("묶음 올리기", () =>
         expect(await uploadBundle(zip(`h-${tag()}`, { "hooks/hooks.json": "{}" }), await developer())).toEqual({ ok: false, status: 400, reason: "패키지에 고칠 곳이 있어요.", issues: ["훅은 업로드할 수 없어요. hooks 를 제거해 주세요."] });
     });
 
-    it("plugin.json 이 가리키는 로고는 판에 담고, 없거나 스크립트가 든 SVG 면 고칠 곳으로 돌려준다", async () =>
+    it("plugin.json 이 가리키는 로고는 버전에 담고, 없거나 스크립트가 든 SVG 면 고칠 곳으로 돌려준다", async () =>
     {
         const config = await developer();
         const withLogo = (appId: string, svg?: string): Uint8Array => zipSync({
@@ -109,7 +109,7 @@ describe("묶음 올리기", () =>
         expect(await uploadBundle(withLogo(`s-${tag()}`, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), config)).toMatchObject({ ok: false, status: 400, issues: ["로고 SVG 에 스크립트나 바깥 주소가 있어요. 그림만 남겨 주세요."] });
     });
 
-    it("올리면 패키지와 판이 서고, 같은 ZIP 을 다시 올리면 같은 판이며, 다른 개발자는 그 앱 번호로 올리지 못한다", async () =>
+    it("올리면 패키지와 버전이 서고, 같은 ZIP 을 다시 올리면 같은 버전이며, 다른 개발자는 그 앱 번호로 올리지 못한다", async () =>
     {
         const config = await developer();
         const appId = `u-${tag()}`;
@@ -125,9 +125,9 @@ describe("묶음 올리기", () =>
     });
 });
 
-describe("써 보는 판과 스킬", () =>
+describe("써 보는 버전과 스킬", () =>
 {
-    it("개발자가 제 판을 제 조직에 설치하면 출처는 판이고, 그 판의 스킬이 플러그인 폴더로 실리며 SDK 는 <앱 번호>:<스킬 이름> 으로 호출한다", async () =>
+    it("개발자가 제 버전을 제 조직에 설치하면 출처는 버전이고, 그 버전의 스킬이 플러그인 폴더로 실리며 SDK 는 <앱 번호>:<스킬 이름> 으로 호출한다", async () =>
     {
         const config = await developer();
         const appId = `s-${tag()}`;
@@ -154,7 +154,7 @@ describe("써 보는 판과 스킬", () =>
         await uninstallApp(appId, config);
     });
 
-    it("남의 판은 설치하지 못하고, 사설 앱이나 커넥터로 설치한 앱의 스킬은 싣지 않는다", async () =>
+    it("남의 버전은 설치하지 못하고, 사설 앱이나 커넥터로 설치한 앱의 스킬은 싣지 않는다", async () =>
     {
         const config = await developer();
         const uploaded = await uploadBundle(zip(`o-${tag()}`), config);

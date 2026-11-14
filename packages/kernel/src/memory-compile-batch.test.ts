@@ -13,7 +13,7 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 시계 한 번의 정리를 파일마다 판 하나로 쓰기와 이름 짓기(2026-11-12, `docs/findings.md` 의 실물 시험 ④ ⑤). 모델은 가짜 정리기(`byText`)가 대신한다.
+ * 시계 한 번의 정리를 파일마다 버전 하나로 쓰기와 이름 짓기(2026-11-12, `docs/findings.md` 의 실물 시험 ④ ⑤). 모델은 가짜 정리기(`byText`)가 대신한다.
  * 카피는 마케팅(공개) 팀의 팀원이고, 팀장이 팀 코디네이터다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
@@ -149,7 +149,7 @@ describe("시계 한 번의 정리", () =>
         expect((await readDriveFile(space, path, owner, config))?.meta?.contested?.[0]).toMatchObject({ claim: "출시가 4월로 밀렸다", captureId: clash.id });
     });
 
-    it("시계 한 번에 같은 자리로 간 날것들의 사실은 파일마다 한 번 고쳐 써서 판 하나로 쓰고, 그 판의 출처에 날것을 모두 적는다", async () =>
+    it("시계 한 번에 같은 자리로 간 날것들의 사실은 파일마다 한 번 고쳐 써서 버전 하나로 쓰고, 그 버전의 출처에 날것을 모두 적는다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);
 
@@ -163,7 +163,7 @@ describe("시계 한 번의 정리", () =>
         ]);
 
         expect(await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000)).toBe(2);
-        // ⚠ 같은 때에 쌓인 날것은 장부가 잡는 차례를 정하지 않는다. 사실의 턴과 첫 출처는 보지 않는다
+        // ⚠ 같은 때에 쌓인 날것은 DB 가 잡는 차례를 정하지 않는다. 사실의 턴과 첫 출처는 보지 않는다
         expect(compiler.rewrites.map((input) => [...input.claims].sort())).toEqual([["주간 회의는 화요일에 연다", "회의록은 금요일까지 올린다"].sort()]);
 
         const team = await readDriveFile({ kind: "team", teamId: cast.marketing }, `memory/회의-규칙-${tag}.md`, owner, config);
@@ -177,7 +177,7 @@ describe("시계 한 번의 정리", () =>
         expect(sources).toEqual([first.id, second.id].sort());
     });
 
-    it("이름 없이 온 새 사실은 모델이 지은 이름의 파일로 쓰고, DM 의 MEMORY.md 를 고친 사실과 함께 나오면 MEMORY.md 는 새 파일의 줄까지 실어 판 하나만 오른다", async () =>
+    it("이름 없이 온 새 사실은 모델이 지은 이름의 파일로 쓰고, DM 의 MEMORY.md 를 고친 사실과 함께 나오면 MEMORY.md 는 새 파일의 줄까지 실어 버전 하나만 오른다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);
 

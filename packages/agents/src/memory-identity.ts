@@ -5,9 +5,9 @@ import type { Store } from "./store";
 export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "locateTenant" | "ensureLocalAccount" | "findLocalAccount" | "renameLocalAccount" | "findLocalAccountByUser" | "findInvitation">;
 
 /**
- * 메모리 장부의 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직 · 로컬 계정, 토큰의 해시로 찾는 초대(12c).
+ * 메모리 DB 의 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직 · 로컬 계정, 토큰의 해시로 찾는 초대(12c).
  *
- * ⚠ 목록은 조직 번호 차례다. Postgres 장부의 `order by tenant_id` 와 같다.
+ * ⚠ 목록은 조직 번호 차례다. Postgres DB 의 `order by tenant_id` 와 같다.
  */
 export const memoryIdentity = (state: LedgerState, save: () => void): IdentityLedger => ({
     listTenants: async () => Object.values(state.tenants).sort((left, right) => left.id.localeCompare(right.id)).map((tenant) => ({ ...tenant })),

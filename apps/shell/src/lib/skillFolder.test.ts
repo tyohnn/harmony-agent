@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { changesOf, pickFolder, sizeLabel } from "./skillFolder";
 
 /**
- * 선택한 폴더를 스킬의 판으로 올릴 모양(2026-11-07). 선택한 폴더의 이름을 떼고, 숨김 파일을 빼고, 크기를 미리 잰다.
+ * 선택한 폴더를 스킬의 버전으로 올릴 모양(2026-11-07). 선택한 폴더의 이름을 떼고, 숨김 파일을 빼고, 크기를 미리 잰다.
  */
 const file = (webkitRelativePath: string, size = 10): { readonly webkitRelativePath: string; readonly name: string; readonly size: number } => ({ webkitRelativePath, name: webkitRelativePath.split("/").at(-1) ?? "", size });
 
@@ -24,9 +24,9 @@ describe("폴더 선택", () =>
     });
 });
 
-describe("판 견주기", () =>
+describe("버전 견주기", () =>
 {
-    it("앞 판과 경로별 해시를 견주고, 첫 판에는 바뀜을 달지 않는다", () =>
+    it("앞 버전과 경로별 해시를 견주고, 첫 버전에는 바뀜을 달지 않는다", () =>
     {
         const before = [{ path: "SKILL.md", sha256: "a" }, { path: "old.md", sha256: "b" }];
         const after = [{ path: "SKILL.md", sha256: "c" }, { path: "new.md", sha256: "d" }];

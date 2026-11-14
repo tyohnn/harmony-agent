@@ -64,7 +64,7 @@ const installEnv = (): Record<string, string> => ({ HOME: BROWSER_INSTALL_HOME, 
 /** 데몬은 에이전트 사용자로 호출한다 */
 const asAgent = { env: browserEnv(), user: SANDBOX_AGENT.name } as const;
 
-/** agent-browser 와 Chromium 을 깐다. 표지(`version`)가 지금 판이면 건너뛴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 호출한 쪽이다 */
+/** agent-browser 와 Chromium 을 깐다. 표지(`version`)가 지금 버전이면 건너뛴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 호출한 쪽이다 */
 const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof sandboxNetworkPolicy>): Promise<boolean> =>
 {
     const marker = `${SANDBOX_PATHS.browser}/version`;
@@ -92,7 +92,7 @@ const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof 
 };
 
 /**
- * 샌드박스 안의 설치 잠금을 쥔다. 다른 서버 인스턴스가 쥐고 있으면 풀리거나 표지가 지금 판이 될 때까지 기다린다.
+ * 샌드박스 안의 설치 잠금을 쥔다. 다른 서버 인스턴스가 쥐고 있으면 풀리거나 표지가 지금 버전이 될 때까지 기다린다.
  * 쥐었으면 `true`, 그사이 남이 깔았으면 `false` 다. 기다리다 그만두면 던진다.
  */
 const acquireInstallLock = async (machine: SandboxMachine, marker: string): Promise<boolean> =>
@@ -136,7 +136,7 @@ const installBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof
     await ensured(machine, "ln", ["-sf", BIN, "/usr/local/bin/agent-browser"], { sudo: true });
     // ⚠ `--with-deps` 는 Chromium 의 시스템 라이브러리를 패키지 관리자(dnf)로 깐다. root 가 아니면 CLI 가 스스로 sudo 를 호출한다(agent-browser 문서)
     await ensured(machine, BIN, ["install", "--with-deps"], { env: installEnv() });
-    // 판이 붙은 Chromium 의 자리를 고정 경로로 잇는다. 데몬은 이 경로로 띄운다
+    // 버전이 붙은 Chromium 의 자리를 고정 경로로 잇는다. 데몬은 이 경로로 띄운다
     await ensured(machine, "bash", ["-c", `ln -sfn "$(ls -d ${BROWSER_INSTALL_HOME}/.agent-browser/browsers/chrome-*/chrome | sort -V | tail -1)" ${BROWSER_EXECUTABLE}`], { env: installEnv() });
     await machine.writeFiles([{ path: marker, content: utf8(AGENT_BROWSER_VERSION) }]);
 };

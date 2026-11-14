@@ -1,9 +1,9 @@
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 /**
- * e2e 가 함께 쓰는 걸음. 창은 녹취를 재생하는 커널(`KERNEL_MODE=replay`)과 함께 뜬다(`playwright.config.ts`).
+ * e2e 가 함께 쓰는 걸음. 창은 녹화를 재생하는 커널(`KERNEL_MODE=replay`)과 함께 뜬다(`playwright.config.ts`).
  *
- * ⚠ 단언한 글과 수치는 `recordings/` 의 실물 녹취에서 왔다. 녹취를 다시 뜨면 새 녹취에 맞춰 고친다.
+ * ⚠ 단언한 글과 수치는 `recordings/` 의 실물 녹화에서 왔다. 녹화를 다시 뜨면 새 녹화에 맞춰 고친다.
  */
 export const README = "README 의 오타를 고쳐 줘";
 export const REMOVE = "할 일을 지우는 remove 명령을 더해 줘";
@@ -106,7 +106,7 @@ export const sendWithApp = async (page: Page, text: string, _appId: string): Pro
 };
 
 /**
- * 테이프로 실행되는 팀 채널의 배포 정의. 녹취 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
+ * 테이프로 실행되는 팀 채널의 배포 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
  */
 export const CHANNEL_AGENT = {
     model: { id: "claude-haiku-5-5" },

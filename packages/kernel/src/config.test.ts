@@ -8,7 +8,7 @@ const base = { PATH: "/usr/bin", HTTPS_PROXY: "http://proxy" };
 
 describe("커널 설정", () =>
 {
-    it("실물 모드를 켜지 않으면 녹취를 재생한다", () =>
+    it("실물 모드를 켜지 않으면 녹화를 재생한다", () =>
     {
         expect(localConfig({ ...base }, "/").mode).toBe("replay");
         expect(localConfig({ ...base, KERNEL_MODE: "real" }, "/").mode).toBe("real");

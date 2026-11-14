@@ -9,7 +9,7 @@ import type { KernelConfig } from "./config";
  * 글의 규칙과 고치는 사람의 판정은 도메인의 `channel-purpose.ts` 다.
  *
  * ⚠ **목적을 적은 적이 없는 지난 채널은 처음 읽을 때 한 번 옮긴다**(`purposeOf`). 그 채널 공간에 `캔버스.md` 가 있으면 첫 단락을, 없으면 빈 글을
- *    장부에 적는다. 다음부터는 적은 목적만 읽어서, 캔버스 파일을 고쳐도 목적은 따라가지 않는다. 캔버스 파일은 삭제하지 않고 공간에 그대로 둔다.
+ *    DB 에 적는다. 다음부터는 적은 목적만 읽어서, 캔버스 파일을 고쳐도 목적은 따라가지 않는다. 캔버스 파일은 삭제하지 않고 공간에 그대로 둔다.
  * ⚠ 옮기기는 커널의 자격으로 채널 공간을 읽는다. 호출한 쪽이 그 채널을 볼 수 있는지는 호출하는 자리(`channelPurpose` · 브리핑)가 먼저 정한다.
  */
 export type PurposeChange =
@@ -18,7 +18,7 @@ export type PurposeChange =
     | { readonly kind: "not-member" }
     | { readonly kind: "too-long"; readonly limit: number };
 
-/** 장부의 그 채널 줄. 없으면 `undefined` 다 */
+/** DB 의 그 채널 줄. 없으면 `undefined` 다 */
 const rowOf = async (scope: ChannelScope, config: KernelConfig): Promise<{ readonly purpose?: string } | undefined> =>
     scope.kind === "team" ? config.store.getTeam(config.tenantId, scope.teamId) : config.store.getProject(config.tenantId, scope.projectId);
 

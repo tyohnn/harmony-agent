@@ -7,13 +7,13 @@ import type { FetchLike } from "./egress";
 import { recordingsDir } from "./recordings";
 
 /**
- * 모델 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * 모델 테이프(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  * 대리 창구의 모델 길(`turn-proxy.ts` 의 `answerProxy`)에 끼운다. 재생하는 세션은 모델 대신 테이프가 답하고, 뜨는 동안은 모델의 답을 테이프에 적는다.
  * 짝짓기 · 경로 바꾸기 · 조각 합치기의 규칙은 도메인(`@os-playground/session` 의 `tape.ts`)에 있다.
  *
  * ⚠ **재생은 세션마다 따로 짝짓는다.** 테이프는 세션의 첫 메시지로 선택하고(`tapeForPrompt`), 턴을 열 때 그 세션에 묶는다(`bindTape`). 묶음은 이 서버의
  *    메모리에 있다. 재생은 e2e 와 로컬에서만 실행되어 서버가 하나이고, 서버를 다시 띄우면 쓴 줄을 잊고 마지막 메시지로만 짝짓는다.
- * ⚠ **답에 박힌 장부 번호는 이름표로 적는다**(2026-11-10). 모델은 도구 결과에서 읽은 팀 · 공간의 번호를 도구 입력에 싣는데, 재생하는 장부의 번호는 다르다.
+ * ⚠ **답에 박힌 DB 번호는 이름표로 적는다**(2026-11-10). 모델은 도구 결과에서 읽은 팀 · 공간의 번호를 도구 입력에 싣는데, 재생하는 DB 의 번호는 다르다.
  *    뜰 때 그 요청의 이름표(`idLabels`)로 바꿔 적고, 재생할 때 지금 요청의 같은 이름표의 번호로 되돌린다.
  * ⚠ **재생하는 세션의 모델 호출은 위로 보내지 않는다.** 테이프에 답이 없으면 400 으로 답해 클로드 코드가 다시 보내지 않고 그 턴만 멈춘다.
  * ⚠ 뜨기는 `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때 이 서버를 지나는 모든 모델 호출을 그 파일에 적는다. `npm run record` 가 한 시나리오만 실행할 때 켠다.
@@ -197,7 +197,7 @@ export const noteTapeSession = (sessionId: string, prompt: string, env: NodeJS.P
 
     noted.add(sessionId);
     notedSessions.set(file, noted);
-    // ⚠ 첫 메시지는 견줄 키(`promptKey`)로 적는다. 절대 경로 · 장부 번호가 테이프에 실려 저장소에 들어가지 않게 한다(보안 리뷰 2026-11-10)
+    // ⚠ 첫 메시지는 견줄 키(`promptKey`)로 적는다. 절대 경로 · DB 번호가 테이프에 실려 저장소에 들어가지 않게 한다(보안 리뷰 2026-11-10)
     appendFileSync(file, `${JSON.stringify({ kind: "session", session: recordSessionOf(file, sessionId), prompt: promptKey(prompt) })}\n`);
 };
 

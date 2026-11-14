@@ -29,8 +29,8 @@ import { bearerOfLine, type TokenLedger } from "./token-refresh";
  * ⚠ **부름의 금고 줄(`config.appCredentials`, 세션이 실행되는 환경의 「앱 자격 증명」)에 없는 앱은 연결하지 않은 것으로 답한다.** 금고의 줄은
  *    읽지도 고치지도 않는다. 그 앱은 지켜지는 앱을 연결하지 않았을 때와 같은 길로 간다(`session-spec.ts`).
  * ⚠ **갱신은 앱 하나에 하나씩만 실행된다.** 공개 클라이언트의 갱신 토큰은 쓸 때마다 바뀌어서, 두 갱신이 겹치면 늦은 쪽이 지난 토큰을 내밀어
- *    `invalid_grant` 를 받고 멀쩡한 연결을 「철회됨」으로 적는다. 그래서 갱신은 장부의 잠금(`lockAppCredential`) 안에서 한다. Postgres 는 DB 가
- *    잠가 서버리스의 함수가 여럿이어도 하나씩이고, 메모리 · 파일 장부는 프로세스 안에서 잠근다. 잠금을 기다린 쪽은 줄을 다시 읽어, 봉인한
+ *    `invalid_grant` 를 받고 멀쩡한 연결을 「철회됨」으로 적는다. 그래서 갱신은 DB 의 잠금(`lockAppCredential`) 안에서 한다. Postgres 는 DB 가
+ *    잠가 서버리스의 함수가 여럿이어도 하나씩이고, 메모리 · 파일 DB 는 프로세스 안에서 잠근다. 잠금을 기다린 쪽은 줄을 다시 읽어, 봉인한
  *    글이 그사이 바뀌었으면(다른 쪽이 갱신했으면) 그 토큰을 쓰고 갱신하지 않는다.
  * ⚠ 잠금을 얻지 못하면(DB 의 기다림 15초를 넘김) 갱신하지 않는다. 끝나지 않은 토큰은 그대로 쓰고, 끝났으면 잠시 쓸 수 없는 것으로 답한다.
  * ⚠ **부름이 실을 줄은 그 대화의 청중이 정한다**(`callHolder`). DM 은 그 사람의 줄, 비공개 채널은 그 채널의 줄이고, 그 줄이 없으면 조직 공개 줄로
@@ -128,7 +128,7 @@ export const openSecrets = (keys: ReadonlyArray<Buffer>, sealed: string | undefi
 
 export const sealJson = (key: Buffer, value: unknown, context: string): string => seal(key, JSON.stringify(value), context);
 
-/** 자격 증명을 다시 적을 때 쓰는 칸. 장부의 줄에서 만든 때 · 고친 때 · 테넌트를 뺀 것이다 */
+/** 자격 증명을 다시 적을 때 쓰는 칸. DB 의 줄에서 만든 때 · 고친 때 · 테넌트를 뺀 것이다 */
 export const credentialFields = (credential: AppCredential): Omit<AppCredential, "tenantId" | "createdAt" | "updatedAt"> =>
 {
     const { tenantId: _tenant, createdAt: _created, updatedAt: _updated, ...fields } = credential;

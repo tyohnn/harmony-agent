@@ -9,7 +9,7 @@ import { failStep, pendingStep, settleStep, sliceStep } from "./steps";
  * 세션의 턴 워크플로(2026-11-07, `docs/decisions/2026-11-06-에이전트의-턴은-Workflow-SDK-의-단계로-나눠-실행하고-durable-harness-는-쓰지-않는다.md`).
  * 커널이 실물 턴을 열 때 `start(sessionTurn, [turn])` 으로 연다(`instrumentation.ts` 가 넣은 포트). 턴이 끝나면 대기열의 다음 메시지로 이어 간다.
  *
- * ⚠ **워크플로의 몸에는 Node 모듈을 들이지 않는다.** 시계는 `sleep`, 기다림은 `createHook` 이고, 장부는 단계(`steps.ts`)만 읽는다.
+ * ⚠ **워크플로의 몸에는 Node 모듈을 들이지 않는다.** 시계는 `sleep`, 기다림은 `createHook` 이고, DB 는 단계(`steps.ts`)만 읽는다.
  * ⚠ **맡겨 둔 질문은 훅을 모두 먼저 세운 뒤 기다린다.** 하나씩 세우면 뒤의 질문에 먼저 온 답이 훅을 찾지 못한다. 기다림의 상한은 7일이고, 넘으면 거절로 본다.
  * ⚠ 조각은 `MAX_SLICES` 까지만 잇는다. 넘거나 조각이 실패하면 턴을 실패로 닫고 대기열로 넘어간다.
  */
@@ -24,7 +24,7 @@ const waitAnswers = async (turn: DurableTurn, parked: ReadonlyArray<ParkedAsk>):
     const pending = await pendingStep(turn, parked);
     const answers: Record<string, Decision> = { ...pending.answered };
     const hooks = pending.waiting.map((waiting) => ({ requestId: waiting.requestId, hook: createHook<Decision>({ token: waiting.token }) }));
-    // ⚠ 훅은 워크플로가 멈출 때 선다. 다음 단계에서 장부를 다시 읽으면, 첫 읽기와 훅이 서기 사이에 적힌 답도 잃지 않는다
+    // ⚠ 훅은 워크플로가 멈출 때 선다. 다음 단계에서 DB 를 다시 읽으면, 첫 읽기와 훅이 서기 사이에 적힌 답도 잃지 않는다
     const recheck = hooks.length === 0 ? pending : await pendingStep(turn, parked);
     const expired = sleep(APPROVAL_WAIT).then((): Decision => "deny");
 

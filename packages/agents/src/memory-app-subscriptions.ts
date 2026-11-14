@@ -6,7 +6,7 @@ import type { Store } from "./store";
 export type AppSubscriptionLedger = Pick<Store, "saveAppSubscription" | "getAppSubscription" | "listAppSubscriptions" | "deleteAppSubscription">;
 
 /**
- * 메모리 장부의 앱 이벤트 구독(8b). 앱 하나 · 배포 하나에 구독 하나다. Postgres 의 유일 색인 `(tenant_id, app_id, deployment_id)` 과
+ * 메모리 DB 의 앱 이벤트 구독(8b). 앱 하나 · 배포 하나에 구독 하나다. Postgres 의 유일 색인 `(tenant_id, app_id, deployment_id)` 과
  * 같은 규칙이다.
  *
  * ⚠ 다시 세우면 있던 구독의 번호와 만든 때를 둔다. 앱에 넘긴 콜백 주소가 구독 번호로 서기 때문이다.

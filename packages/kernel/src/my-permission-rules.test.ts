@@ -14,7 +14,7 @@ import { setDeploymentStatus } from "./wake";
 
 /**
  * 사람이 제 「항상 허용」 규칙을 보고 거둔다(2026-11-11, 계정 메뉴의 「항상 허용한 것」). 나는 조직의 소유자이고 동료는 구성원이다.
- * 규칙은 장부에 바로 적는다. 승인 카드에서 적히는 길은 `permission-rules.test.ts` 가 잰다.
+ * 규칙은 DB 에 바로 적는다. 승인 카드에서 적히는 길은 `permission-rules.test.ts` 가 잰다.
  */
 const COLLEAGUE_PRINCIPAL: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 

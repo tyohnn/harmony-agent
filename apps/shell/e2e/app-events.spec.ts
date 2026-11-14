@@ -12,7 +12,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 본보기 앱을 `todo-events` 라는 번호로 따로 설치한다. 앱 e2e(`apps.spec.ts`)가 같은 서버를 `sample-todo` 로 설치하고 함께 실행되기
  *    때문에, 같은 번호로 다른 권한을 적으면 서로 덮는다.
  * ⚠ 배포의 초기 메시지는 README 테이프(`recordings/readme-fix`)의 첫 메시지이다. 앱 이벤트가 연 세션은 그 테이프로 실행되고 첫 승인에서 기다린다.
- * ⚠ 구독은 테스트의 끝에서 끊는다. 장부(`.sessions/ledger`)는 실행마다 남으므로 끊지 않으면 다음 실행의 카드가 이 배포도 실행한다.
+ * ⚠ 구독은 테스트의 끝에서 끊는다. DB(`.sessions/ledger`)는 실행마다 남으므로 끊지 않으면 다음 실행의 카드가 이 배포도 실행한다.
  */
 const MANIFEST = {
     id: "todo-events",

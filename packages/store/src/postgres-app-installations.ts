@@ -4,7 +4,7 @@ import type { Store } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 설치한 앱. `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 설치한 앱. `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 매니페스트는 jsonb 로 받은 그대로 둔다. 다시 설치하면 처음 설치한 때(installed_at)는 두고 매니페스트와 고친 때만 바꾼다.
@@ -53,7 +53,7 @@ export const postgresAppInstallations = ({ rows }: Database): Pick<Store, Instal
 
         return row === undefined ? undefined : toInstallation(row);
     },
-    // ⚠ 메모리 장부와 같은 차례가 되게 같은 때의 앱 번호는 바이트 차례(C)로 세운다
+    // ⚠ 메모리 DB 와 같은 차례가 되게 같은 때의 앱 번호는 바이트 차례(C)로 세운다
     listAppInstallations: async (tenantId) =>
         (await rows<InstallationRow>("select * from os.app_installation where tenant_id = $1 order by installed_at, app_id collate \"C\"", [tenantId])).map(toInstallation),
     deleteAppInstallation: async (tenantId, appId) =>

@@ -36,7 +36,7 @@ export type { NewEnvironment, EnvironmentPatch } from "./store-environments";
 export type { Instance, NewInstance, InstancePatch } from "./store-deployments";
 
 /**
- * 장부의 포트. 커널이 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·
+ * Store 포트. 커널이 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·
  * 받은편지함 · 환경과 배포의 컴퓨터를 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 실행되는 개발),

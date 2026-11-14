@@ -8,11 +8,11 @@ import { messagesUrl, sessionGrant } from "./grants";
 import { loggedAs } from "./failure";
 
 /**
- * 앱에 웹훅을 보낸다. 장부에 이벤트가 덧붙은 뒤(`registry.ts` 의 `persister`)와 세션을 보관하거나 삭제한 뒤(`catalog.ts`)에 호출한다.
+ * 앱에 웹훅을 보낸다. DB 에 이벤트가 덧붙은 뒤(`registry.ts` 의 `persister`)와 세션을 보관하거나 삭제한 뒤(`catalog.ts`)에 호출한다.
  *
- * ⚠ **보내고 기다리지 않는다.** 앱이 늦거나 죽어도 세션의 흐름과 장부에는 아무 일이 없다. 3초가 지나면 끊고 실패는 버린다.
+ * ⚠ **보내고 기다리지 않는다.** 앱이 늦거나 죽어도 세션의 흐름과 DB 에는 아무 일이 없다. 3초가 지나면 끊고 실패는 버린다.
  * ⚠ 본문은 종류와 번호와 읽기 API 의 주소(`messages_url`)뿐이다. 그 세션을 읽는 키는 머리 `x-os-playground-token` 에 싣는다.
- * ⚠ 녹취를 재생한 세션도 이벤트가 장부에 덧붙으므로 웹훅이 간다. e2e 가 그것으로 앱이 센 수를 잰다.
+ * ⚠ 녹화를 재생한 세션도 이벤트가 DB 에 덧붙으므로 웹훅이 간다. e2e 가 그것으로 앱이 센 수를 잰다.
  * ⚠ 웹훅이 될 수 없는 이벤트(흘러나오는 조각 · 훅 등)에는 설치한 앱도 읽지 않는다.
  * ⚠ 기다리는 것은 설치한 앱을 읽는 데까지다. 보내기는 기다리지 않는다.
  */
@@ -42,7 +42,7 @@ const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, tenantId: string, s
     }
 };
 
-/** 장부에 덧붙은 이벤트 하나를 구독한 앱에 알린다 */
+/** DB 에 덧붙은 이벤트 하나를 구독한 앱에 알린다 */
 export const notifyApps = async (config: KernelConfig, sessionId: string, event: SessionEvent, firstStart: boolean, send: Send = guardedFetch): Promise<void> =>
 {
     const owner = event.kind === "tool.called" ? appToolOf(event.name)?.appId ?? "" : "";

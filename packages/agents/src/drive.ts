@@ -14,7 +14,7 @@ import { isChannelMember, seesChannel } from "./visibility";
  * ⚠ **프로젝트 공간은 어느 팀 아래가 아니라 조직 드라이브 바로 아래에 있다.** 프로젝트 하나에 여러 팀이 참여하기 때문이다.
  * ⚠ **쓰기는 모두 서버의 드라이브 API 를 지나고, 누가 어느 공간을 읽고 쓰는지는 `canRead` · `canWrite` 하나가 정한다.**
  *    에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 결과는 그 API 로 쓴다.
- * ⚠ **파일은 바꿀 때마다 불변 판이 쌓인다**(메모리의 판과 같다). 판 번호는 파일마다 1 부터 오르고, 삭제한 것도 판 하나이며,
+ * ⚠ **파일은 바꿀 때마다 불변 버전이 쌓인다**(메모리의 버전과 같다). 버전 번호는 파일마다 1 부터 오르고, 삭제한 것도 버전 하나이며,
  *    누가 썼는지(세션 · 사람 · 앱)를 적는다.
  * ⚠ **에이전트 공간(`agent`)과 DM 공간(`dm`)도 조직 드라이브의 칸이다**(2026-11-06, 사람의 결정). 에이전트 공간은 배포마다 하나이고
  *    조직의 사람과 그 배포가 읽고 조직 소유자만 쓴다(보안 리뷰 2026-11-06). DM 공간은 (사람, 배포)마다 하나이고 그 사람과 그 배포만 읽고 쓴다. 소유자도 보지 못한다.
@@ -39,7 +39,7 @@ export interface DriveSpace
 }
 
 /**
- * 파일을 쓴 이. Managed Agents 의 메모리 판처럼 `*_actor` 로 적는다. 세션이 쓴 것은 그 세션을 실행한 배포를 함께 적어,
+ * 파일을 쓴 이. Managed Agents 의 메모리 버전처럼 `*_actor` 로 적는다. 세션이 쓴 것은 그 세션을 실행한 배포를 함께 적어,
  * 세션을 삭제한 뒤에도 어느 에이전트가 썼는지 남긴다. 앱은 7단계(App SDK)의 `drive.*` 권한으로 쓴다.
  */
 export type FileAuthor =
@@ -47,21 +47,21 @@ export type FileAuthor =
     | { readonly type: "user_actor"; readonly userId: string }
     | { readonly type: "app_actor"; readonly appId: string }
     /**
-     * 백그라운드 정리기(2026-11-06). 날것(capture) 하나를 정리해 쓴 판이다. 그 capture 가 출처(세션 · 스레드 · 파일)를 들고 있어 판마다 출처를 따라간다.
+     * 백그라운드 정리기(2026-11-06). 날것(capture) 하나를 정리해 쓴 버전이다. 그 capture 가 출처(세션 · 스레드 · 파일)를 들고 있어 버전마다 출처를 따라간다.
      * 배포의 날것이면 그 배포를 함께 적는다
      */
     | {
         readonly type: "compiler_actor";
         readonly captureId: string;
         readonly instanceId?: string;
-        /** 한 번에 모아 쓴 다른 날것들(2026-11-12). 시계 한 번에 같은 자리로 간 날것은 파일마다 판 하나로 쓰고, 첫 날것 밖의 출처를 여기에 적는다 */
+        /** 한 번에 모아 쓴 다른 날것들(2026-11-12). 시계 한 번에 같은 자리로 간 날것은 파일마다 버전 하나로 쓰고, 첫 날것 밖의 출처를 여기에 적는다 */
         readonly alsoCaptureIds?: ReadonlyArray<string>;
     };
 
 /**
- * 판의 몸. 바이트 저장소로 옮긴 판은 바이트의 자리(`stored`)를, 옮기기 전의 판(v0 에 글로 표에 둔 것)은 그 글(`inline`)을 든다.
+ * 버전의 몸. 바이트 저장소로 옮긴 버전은 바이트의 자리(`stored`)를, 옮기기 전의 버전(v0 에 글로 표에 둔 것)은 그 글(`inline`)을 든다.
  *
- * ⚠ 새로 쓰는 판은 늘 `stored` 다. `inline` 은 처음 읽힐 때나 옮기는 스크립트가 실행될 때 `stored` 로 바뀌고(`moveDriveVersion`), 바뀌는
+ * ⚠ 새로 쓰는 버전은 늘 `stored` 다. `inline` 은 처음 읽힐 때나 옮기는 스크립트가 실행될 때 `stored` 로 바뀌고(`moveDriveVersion`), 바뀌는
  *    동안에도 그 글로 그대로 읽힌다.
  */
 export type DriveBody =
@@ -69,7 +69,7 @@ export type DriveBody =
     | { readonly kind: "inline"; readonly text: string };
 
 /**
- * 메모리 파일(`memory/*.md`)의 frontmatter 에서 읽은 것과 장부에만 두는 칸(읽은 때 · 충돌, 2026-11-06, `memory-meta.ts`). 드라이브 쓰기가 적어 두어
+ * 메모리 파일(`memory/*.md`)의 frontmatter 에서 읽은 것과 DB 에만 두는 칸(읽은 때 · 충돌, 2026-11-06, `memory-meta.ts`). 드라이브 쓰기가 적어 두어
  * 메모리의 목록이 바이트 저장소를 열지 않고 나온다. 칸이 없는 줄(`meta` 없음)은 아직 읽지 않은 것이다.
  */
 export type DriveFileMeta = MemoryMeta;
@@ -87,15 +87,15 @@ export interface DriveEntry
     readonly version: number;
     /** 바이트 수 */
     readonly size: number;
-    /** 미디어 형식. 옮기기 전의 판은 경로의 확장자로 선택한 글의 형식이다 */
+    /** 미디어 형식. 옮기기 전의 버전은 경로의 확장자로 선택한 글의 형식이다 */
     readonly mediaType: string;
     readonly author: FileAuthor;
     readonly updatedAt: string;
-    /** 지금 판의 frontmatter. 메모리 파일만 적고, 없으면 아직 읽지 않았다 */
+    /** 지금 버전의 frontmatter. 메모리 파일만 적고, 없으면 아직 읽지 않았다 */
     readonly meta?: DriveFileMeta;
 }
 
-/** 장부의 지금 파일 한 줄. 내용 대신 몸(`body`)을 든다. 바이트를 읽는 일은 커널의 드라이브 API 가 바이트 저장소에서 한다 */
+/** DB 의 지금 파일 한 줄. 내용 대신 몸(`body`)을 든다. 바이트를 읽는 일은 커널의 드라이브 API 가 바이트 저장소에서 한다 */
 export interface DriveFile extends DriveEntry
 {
     readonly body: DriveBody;
@@ -109,13 +109,13 @@ export interface FileVersion
     readonly path: string;
     readonly version: number;
     readonly operation: "created" | "modified" | "deleted";
-    /** 삭제한 판은 `null` 이다 */
+    /** 삭제한 버전은 `null` 이다 */
     readonly body: DriveBody | null;
     readonly author: FileAuthor;
     readonly createdAt: string;
 }
 
-/** 옮기기 전의 판(`inline`) 하나. 옮기는 스크립트와 처음 읽을 때의 옮기기가 이것을 바이트 저장소에 둔다 */
+/** 옮기기 전의 버전(`inline`) 하나. 옮기는 스크립트와 처음 읽을 때의 옮기기가 이것을 바이트 저장소에 둔다 */
 export interface InlineVersion
 {
     readonly id: string;
@@ -142,10 +142,10 @@ export const fitsText = (content: string): boolean => byteSize(content) <= DRIVE
 /** 몸의 바이트 수 */
 export const bodySize = (body: DriveBody): number => (body.kind === "stored" ? body.blob.size : byteSize(body.text));
 
-/** 몸의 미디어 형식. 옮기기 전의 판은 경로의 확장자로 선택한 글의 형식이다 */
+/** 몸의 미디어 형식. 옮기기 전의 버전은 경로의 확장자로 선택한 글의 형식이다 */
 export const bodyMediaType = (body: DriveBody, path: string): string => (body.kind === "stored" ? body.blob.mediaType : mediaTypeOf(path));
 
-/** 두 몸이 같은 바이트와 형식인가. 옮기기 전의 판은 글끼리만 견준다(해시를 셈하지 않는 장부도 같은 답을 내게) */
+/** 두 몸이 같은 바이트와 형식인가. 옮기기 전의 버전은 글끼리만 견준다(해시를 셈하지 않는 DB 도 같은 답을 내게) */
 export const sameBody = (left: DriveBody, right: DriveBody): boolean =>
     left.kind === "stored" && right.kind === "stored"
         ? left.blob.sha256 === right.blob.sha256 && left.blob.mediaType === right.blob.mediaType

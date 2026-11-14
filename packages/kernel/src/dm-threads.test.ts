@@ -18,7 +18,7 @@ import { systemToolNames } from "./system-tools/turn";
 
 /**
  * DM 의 스레드(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
- * 녹취를 재생해 스레드의 턴을 실행한다. `표지 고쳐 줘` 녹취는 그 턴에 thread.done 을 호출한다.
+ * 녹화를 재생해 스레드의 턴을 실행한다. `표지 고쳐 줘` 녹화는 그 턴에 thread.done 을 호출한다.
  */
 let root = "";
 let jisu: KernelConfig;

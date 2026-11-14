@@ -5,7 +5,7 @@ import { installOwnVersion } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 개발자가 제 판을 제 조직에 설치해 써 본다(7c-2, 게시 전). `granted` 는 동의한 권한이다.
+ * 개발자가 제 버전을 제 조직에 설치해 써 본다(7c-2, 게시 전). `granted` 는 동의한 권한이다.
  */
 type Params = { params: Promise<{ id: string }> };
 

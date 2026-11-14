@@ -18,7 +18,7 @@ import {
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 환경과 배포의 컴퓨터(13단계). `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 환경과 배포의 컴퓨터(13단계). `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
  * 배포 · 세션이 환경을 가리키는 칸은 `postgres-instances.ts` 와 `postgres-store.ts` 가 읽고 쓴다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.

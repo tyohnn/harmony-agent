@@ -12,7 +12,7 @@ import { errorText } from "../failure";
  * 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 실행기가 턴 앞에 받고(`pullDrive`) 턴 끝에 바뀐 파일을 업로드한다(`pushDrive`).
  *
  * ⚠ **판정하지 않는다.** 받을 것 · 어느 공간의 어느 경로인지 · 올려도 되는지는 서버가 정하고, 여기는 바이트를 디스크에 두고 해시로 바뀐 것을 찾는다.
- * ⚠ **어디까지 받았는지는 맞춘 목록(`manifest`)에 적는다.** 파일마다 받은 판 · 그때의 해시 · 크기 · 고친 때다. 크기와 고친 때가 같으면 해시를 다시 재지 않는다.
+ * ⚠ **어디까지 받았는지는 맞춘 목록(`manifest`)에 적는다.** 파일마다 받은 버전 · 그때의 해시 · 크기 · 고친 때다. 크기와 고친 때가 같으면 해시를 다시 재지 않는다.
  *    올리지 못한 파일은 그 해시(`held`)를 적어 같은 내용을 턴마다 다시 올리지 않는다.
  * ⚠ **같은 자리의 차례는 맞추기를 하나씩 한다.** 코디네이터의 채널 세션과 그 채널 스레드의 세션이 같은 디스크를 쓰므로 맞춘 목록 옆의 잠금 폴더로 막는다.
  * ⚠ **심볼릭 링크는 따라가지 않는다.** 올릴 때는 건너뛰고, 받을 때는 그 자리의 링크를 삭제하고 쓴다. 쓸 폴더가 드라이브 밖으로 풀리면 쓰지 않는다.
@@ -267,7 +267,7 @@ const place = (root: string, path: string, bytes: Uint8Array): boolean =>
 };
 
 /**
- * 턴 앞에 받는다. 디스크에 있는 판을 서버에 알리고(`ask`), 받은 답대로 삭제하고 받는다. 받지 못한 파일은 맞춘 목록을 고치지 않아 다음 턴에 다시 받는다.
+ * 턴 앞에 받는다. 디스크에 있는 버전을 서버에 알리고(`ask`), 받은 답대로 삭제하고 받는다. 받지 못한 파일은 맞춘 목록을 고치지 않아 다음 턴에 다시 받는다.
  */
 export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ readonly file: string; readonly version: number }>) => Promise<DrivePull | undefined>, fetcher: FetchBytes = fetchBytes): Promise<void> =>
 {
@@ -362,8 +362,8 @@ const walk = (root: string, folder: string = root): ReadonlyArray<string> =>
     });
 
 /**
- * 턴 끝에 올린다. 받은 때와 해시가 다른 파일과 새 파일을 서버에 보내고(`ask`), 새 판으로 적힌 파일만 맞춘 목록의 판을 올린다. 사본으로 올렸으면 그대로 두어
- * 다음 턴 앞에 원본의 새 판을 받고, 올리지 않았으면 그 해시를 적어 같은 내용을 다시 보내지 않는다.
+ * 턴 끝에 올린다. 받은 때와 해시가 다른 파일과 새 파일을 서버에 보내고(`ask`), 새 버전으로 적힌 파일만 맞춘 목록의 버전을 올린다. 사본으로 올렸으면 그대로 두어
+ * 다음 턴 앞에 원본의 새 버전을 받고, 올리지 않았으면 그 해시를 적어 같은 내용을 다시 보내지 않는다.
  */
 export const pushDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<DriveChange>) => Promise<DriveSaved | undefined>): Promise<void> =>
 {

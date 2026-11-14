@@ -59,7 +59,7 @@ export const accountProblem = (account: AccountForm): string | undefined =>
     return missing.length === 0 ? undefined : `빈 칸이 있어요: ${missing.join(" · ")}`;
 };
 
-/** 묶음이 정한 리뷰 · 게시의 칸. 이 칸이 생기기 전에 업로드한 판이면 비어 있다 */
+/** 묶음이 정한 리뷰 · 게시의 칸. 이 칸이 생기기 전에 업로드한 버전이면 비어 있다 */
 export interface Packaged
 {
     readonly positive: ReadonlyArray<ReviewCase>;
@@ -217,7 +217,7 @@ export const findingsText = (findings: ReadonlyArray<Finding>): string =>
         .map((entry) => [`[${entry.group.label}]`, ...entry.rows.map((row) => `- ${row.blocking ? "(막음) " : ""}${row.text}`)].join("\n"))
         .join("\n\n");
 
-/** 삭제할 수 있는 판인가: 그 앱의 최신 판이고 아직 내지 않았다 */
+/** 삭제할 수 있는 버전인가: 그 앱의 최신 버전이고 아직 내지 않았다 */
 export const deletable = (versionId: string, versions: ReadonlyArray<{ readonly id: string; readonly submission?: unknown }>): boolean =>
     versions[0]?.id === versionId && versions[0].submission === undefined;
 

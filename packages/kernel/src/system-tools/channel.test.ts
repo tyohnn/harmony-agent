@@ -48,7 +48,7 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
 
 const data = (outcome: ToolOutcome): Readonly<Record<string, unknown>> => (outcome.ok ? outcome.data : {});
 
-/** 스레드 세션 하나를 장부에 바로 적는다. 사람의 메시지와 턴의 답이 번갈아 서고, 연 사람은 창의 사람이다 */
+/** 스레드 세션 하나를 DB 에 바로 적는다. 사람의 메시지와 턴의 답이 번갈아 서고, 연 사람은 창의 사람이다 */
 const threadSession = async (threadId: string, instanceId: string, turns: ReadonlyArray<{ readonly said: string; readonly result: string }>): Promise<string> =>
 {
     const id = randomUUID();

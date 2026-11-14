@@ -71,7 +71,7 @@ export async function decideSkillVersionAction(id: string, version: number, deci
     return sent;
 }
 
-/** 지금 판을 스토어의 심사 줄로 올린다 */
+/** 지금 버전을 스토어의 심사 줄로 올린다 */
 export async function publishSkillAction(id: string, categories: ReadonlyArray<string>): Promise<Sent<unknown>>
 {
     const sent = await readRoute(Made, publishPost, paths.skillPublishApi(id), { method: "POST", params: { id }, body: { categories } });

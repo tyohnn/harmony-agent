@@ -121,7 +121,7 @@ export interface WidgetHost
     /** 사이드 패널의 빈 자리가 잰 사각형. 사이드 패널이 아직 서지 않았으면 없다 */
     readonly panelRect: PanelRect | undefined;
     readonly setPanelRect: (rect: PanelRect | undefined) => void;
-    /** 화면이 마지막으로 저장한 상태. 장부에 닿기 전에 다시 띄운 화면도 이 값으로 연다 */
+    /** 화면이 마지막으로 저장한 상태. DB 에 닿기 전에 다시 띄운 화면도 이 값으로 연다 */
     readonly states: Map<string, unknown>;
     /** 읽어 둔 화면 프레임. 화면을 다른 자리로 옮겨 다시 띄울 때 다시 읽지 않는다 */
     readonly resources: Map<string, Outcome<WidgetResource>>;

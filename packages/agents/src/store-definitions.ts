@@ -2,7 +2,7 @@ import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
 
 /**
- * 장부의 포트 가운데 정의(에이전트)와 팀 템플릿. 둘 다 고치면 버전이 오른다. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 정의(에이전트)와 팀 템플릿. 둘 다 고치면 버전이 오른다. `Store` 가 이 포트를 함께 든다.
  */
 export interface DefinitionStore
 {

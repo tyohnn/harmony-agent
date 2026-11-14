@@ -43,7 +43,7 @@ const recordedResult = (): SDKMessage =>
 
     if (typeof raw !== "object" || raw === null || !("type" in raw) || raw.type !== "result")
     {
-        throw new Error("녹취에 결과가 없어요.");
+        throw new Error("녹화에 결과가 없어요.");
     }
 
     return JSON.parse(JSON.stringify(raw));

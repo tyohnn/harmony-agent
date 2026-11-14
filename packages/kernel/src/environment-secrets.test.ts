@@ -60,7 +60,7 @@ describe("환경의 비밀", () =>
         expect(await getEnvironment(id, config)).toMatchObject({ secrets: { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] } });
     });
 
-    it("장부에는 봉인한 글만 있고, 그 글은 조직 · 환경 · 줄의 문맥으로만 풀린다", async () =>
+    it("DB 에는 봉인한 글만 있고, 그 글은 조직 · 환경 · 줄의 문맥으로만 풀린다", async () =>
     {
         const id = await created();
         const stored = await config.store.environmentSecrets(config.tenantId, id);
@@ -181,7 +181,7 @@ describe("환경의 비밀", () =>
         expect(await seatSecrets(undefined, config)).toBeUndefined();
     });
 
-    it("장부에 바로 적힌 줄이라도 실을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
+    it("DB 에 바로 적힌 줄이라도 실을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
     {
         const id = await created();
         const stored = await config.store.environmentSecrets(config.tenantId, id);

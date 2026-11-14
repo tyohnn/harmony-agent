@@ -11,7 +11,7 @@ import { sdkToolName } from "./system-tools/registry";
 import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
 
 /**
- * 메모리 실물 시험(2026-11-06, `docs/archive/인계-2026-11-06.md` 의 E). 자동 메모리를 끈 채 Sonnet 5.5 · 낮음으로 실물 모드를 돌려 뜬 녹취 넷이다.
+ * 메모리 실물 시험(2026-11-06, `docs/archive/인계-2026-11-06.md` 의 E). 자동 메모리를 끈 채 Sonnet 5.5 · 낮음으로 실물 모드를 돌려 뜬 녹화 넷이다.
  * 한 프로젝트(코디네이터 「조율이」, 팀원 「도움이」)와 조율이의 DM 에서 실행했다.
  *
  * - `20261106-141543` 조율이의 채널 세션. 「이 고객은 계약서를 PDF 로만 받아. 기억해 둬」에 `memory_create` 로 프로젝트의 MEMORY.md 를 썼다.
@@ -21,9 +21,9 @@ import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
  *   따로 남기라는 말은 frontmatter 를 단 새 파일로 남겼다.
  * - `20261106-141815` 조율이의 DM. 「나는 짧은 보고를 좋아해. 기억해」는 DM 공간의 MEMORY.md 로 갔고, 에이전트 메모리에 적으라는 말은 읽기 전용이라는 글로 거절됐다.
  *
- * 넷을 합쳐 $0.27 이다(녹취마다 마지막 `costUsd` 가 세션 누계다). 백그라운드 정리기(Haiku 5.5)의 비용은 녹취에 없다.
+ * 넷을 합쳐 $0.27 이다(녹화마다 마지막 `costUsd` 가 세션 누계다). 백그라운드 정리기(Haiku 5.5)의 비용은 녹화에 없다.
  *
- * ⚠ 녹취를 다시 뜨면 아래의 도구 호출 턴 · 비용 · 글이 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
+ * ⚠ 녹화를 다시 뜨면 아래의 도구 호출 턴 · 비용 · 글이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const FILES = { coordinator: "20261106-141543.jsonl", recall: "20261106-141623.jsonl", helper: "20261106-141708.jsonl", dm: "20261106-141815.jsonl" } as const;
 
@@ -36,7 +36,7 @@ const load = (file: string): Recording =>
 
     if (!decoded.ok)
     {
-        throw new Error(`녹취를 읽지 못했다: ${file}`);
+        throw new Error(`녹화를 읽지 못했다: ${file}`);
     }
 
     return decoded.recording;
@@ -125,7 +125,7 @@ describe("메모리 실물 시험 · 자동 메모리를 끈 채 모델이 메�
         expect(costs.reduce((sum, cost) => sum + cost, 0)).toBeLessThan(0.3);
     });
 
-    it("녹취에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
+    it("녹화에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
     {
         for (const call of callsOf(all).filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {

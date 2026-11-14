@@ -11,7 +11,7 @@ const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 �
 
 const packaged = (publication: Partial<Packaged["publication"]> = {}): Packaged => packagedOf({ review: { positive, negative }, publication: { countries: [], translations: {}, ...publication } });
 
-const filled = { ...blankForm(), releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo", account: { ...blankAccount(), loginUrl: "https://app.example.com/login", username: "reviewer", password: "p" } };
+const filled = { ...blankForm(), releaseNotes: "첫 버전이에요.", videoUrl: "https://v.example.com/demo", account: { ...blankAccount(), loginUrl: "https://app.example.com/login", username: "reviewer", password: "p" } };
 
 describe("리뷰 정보의 단계", () =>
 {
@@ -21,7 +21,7 @@ describe("리뷰 정보의 단계", () =>
         expect(stepMissing(packaged(), filled, "countries")).toBe(false);
     });
 
-    it("이 칸이 생기기 전에 업로드한 판은 케이스가 없어 테스트 케이스부터 빠졌다", () =>
+    it("이 칸이 생기기 전에 업로드한 버전은 케이스가 없어 테스트 케이스부터 빠졌다", () =>
     {
         expect(firstMissingStep(packagedOf({}), filled)).toBe("positive");
     });
@@ -132,7 +132,7 @@ describe("발견한 것", () =>
 
 describe("초안 삭제", () =>
 {
-    it("삭제할 수 있는 판은 그 앱의 최신 판이고 아직 내지 않은 것뿐이다", () =>
+    it("삭제할 수 있는 버전은 그 앱의 최신 버전이고 아직 내지 않은 것뿐이다", () =>
     {
         expect(deletable("b", [{ id: "b" }, { id: "a" }])).toBe(true);
         expect(deletable("a", [{ id: "b" }, { id: "a" }])).toBe(false);

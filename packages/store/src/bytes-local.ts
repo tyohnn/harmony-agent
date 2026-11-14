@@ -7,7 +7,7 @@ import { validObjectKey, type ByteStore } from "@os-playground/agents";
  * 바이트 저장소의 로컬 어댑터. 개발 · 테스트 · e2e 의 기본이다. 객체 하나를 `<뿌리>/<키>` 파일 하나로 둔다(창은 `.sessions/bytes`).
  *
  * ⚠ 키는 도메인의 `validObjectKey` 를 지난 것만 받는다. 그래서 키로 뿌리 밖에 쓰거나 읽지 못한다.
- * ⚠ 있는 키에는 쓰지 않는다(`wx`). 판마다 키가 달라 정상으로는 겹치지 않고, 겹치면 그 쓰기를 거절해 지난 판을 지킨다.
+ * ⚠ 있는 키에는 쓰지 않는다(`wx`). 버전마다 키가 달라 정상으로는 겹치지 않고, 겹치면 그 쓰기를 거절해 지난 버전을 지킨다.
  * ⚠ 서명한 주소는 없다. 창은 판정을 지난 뒤 바이트를 그대로 흘려보낸다.
  */
 export const localBytes = (root: string): ByteStore =>

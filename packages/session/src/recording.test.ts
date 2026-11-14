@@ -10,7 +10,7 @@ const entry = (cwd: string, root: string): RecordingEntry => ({
     raw: { cwd, transcript_path: `${root}/.sessions/.claude/projects/x.jsonl` },
 });
 
-describe("녹취", () =>
+describe("녹화", () =>
 {
     it("작업 폴더와 저장소의 경로는 자리표시로 적고, 읽을 때 지금의 경로로 되돌린다", () =>
     {
@@ -67,7 +67,7 @@ describe("녹취", () =>
     {
         const places = { cwd: "/w", root: "/r" };
 
-        expect(decodeRecording(encodeLine(entry("/w", "/r"), places), places)).toEqual({ ok: false, reason: "첫 줄이 녹취의 머리가 아니에요" });
+        expect(decodeRecording(encodeLine(entry("/w", "/r"), places), places)).toEqual({ ok: false, reason: "첫 줄이 녹화의 머리가 아니에요" });
     });
 
     it("모르는 이벤트가 든 줄이 있으면 몇째 줄인지 알린다", () =>
@@ -78,7 +78,7 @@ describe("녹취", () =>
         expect(decodeRecording(text, places)).toEqual({ ok: false, reason: "2째 줄을 읽지 못했어요" });
     });
 
-    it("user.said 는 댓글 스레드에서 왔다는 표시(comment.threadId)를 싣고, 녹취를 읽고 쓰고 차례로 자를 때 그대로 둔다", () =>
+    it("user.said 는 댓글 스레드에서 왔다는 표시(comment.threadId)를 싣고, 녹화를 읽고 쓰고 차례로 자를 때 그대로 둔다", () =>
     {
         const said: RecordingEntry = { kind: "event", at: 0, event: { kind: "user.said", text: "@하모니 바꿔 줘", excerpts: ["「할 일 카드」 화면에 단 댓글이에요."], comment: { threadId: "th1" } } };
         const places = { cwd: "/w", root: "/r" };

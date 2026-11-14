@@ -11,12 +11,12 @@ import { isManagedDeployment } from "./managed";
  * (`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 4번).
  *
  * ⚠ **팀을 만들면 팀 공간이 함께 선다.** 팀 공간에는 그 팀이 일하는 지침과 프레임을 두고, 팀원만 읽는다(`@os-playground/agents` 의 `canRead`).
- * ⚠ 팀장은 그 팀의 에이전트 팀원 가운데 하나다. 팀원이 아닌 에이전트를 팀장으로 정하면 장부가 `undefined` 로 답하고,
+ * ⚠ 팀장은 그 팀의 에이전트 팀원 가운데 하나다. 팀원이 아닌 에이전트를 팀장으로 정하면 DB 가 `undefined` 로 답하고,
  *    팀장을 팀에서 빼면 팀장 자리가 빈다.
  * ⚠ 누가 팀을 만들고 고칠 수 있는지는 아직 판정하지 않는다. 지금은 창의 사람(로컬 테넌트의 소유자) 하나만 호출한다.
  * ⚠ **팀 채널은 공개이거나 비공개다(12b).** 목록과 상세는 호출하는 쪽이 볼 수 있는 팀만 준다(`canSeeChannel`). 비공개 팀은 구성원이 아닌
  *    사람에게 없는 팀이다. 사람이 팀을 만들면 그 사람이 첫 팀원이 된다. 채널에서 에이전트를 멘션하려면 구성원이어야 하기 때문이다.
- * ⚠ **조직마다 「전체」 팀이 하나 있다.** 장부가 조직과 함께 세우고 조직의 사람을 모두 넣는다. 여기서 만들지 않고, 사람은 빼지 못한다
+ * ⚠ **조직마다 「전체」 팀이 하나 있다.** DB 가 조직과 함께 세우고 조직의 사람을 모두 넣는다. 여기서 만들지 않고, 사람은 빼지 못한다
  *    (`@os-playground/agents` 의 `teamRemoval`).
  */
 export type { Actor, Team } from "@os-playground/agents";
@@ -92,7 +92,7 @@ export const addTeamMember = async (teamId: string, member: Actor, config: Kerne
         ? "managed"
         : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
-/** 「전체」 팀의 배포 팀원이 운영이 관리하는 배포(하모니)인가. 다른 팀에서는 판정이 쓰지 않으므로 장부를 읽지 않는다 */
+/** 「전체」 팀의 배포 팀원이 운영이 관리하는 배포(하모니)인가. 다른 팀에서는 판정이 쓰지 않으므로 DB 를 읽지 않는다 */
 const managedInEveryone = async (team: Team, member: Actor, config: KernelConfig): Promise<boolean> =>
     isEveryoneTeam(team) && member.type === "instance" && await isManagedDeployment(member.instanceId, config);
 

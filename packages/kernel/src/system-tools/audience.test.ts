@@ -45,7 +45,7 @@ const data = (outcome: ToolOutcome): Readonly<Record<string, unknown>> => (outco
 const keysOf = (value: unknown, key: string): ReadonlyArray<unknown> =>
     Array.isArray(value) ? value.map((row: unknown) => (typeof row === "object" && row !== null && key in row ? (row as Record<string, unknown>)[key] : undefined)) : [];
 
-/** 카피가 연 세션 하나를 장부에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
+/** 카피가 연 세션 하나를 DB 에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
 const sessionOf = async (seat: { readonly threadId?: string; readonly openedBy?: string }): Promise<ToolCaller> =>
 {
     const id = randomUUID();

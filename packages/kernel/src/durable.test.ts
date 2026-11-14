@@ -16,7 +16,7 @@ import { realTurn, type RealTurnInput } from "./turn-real";
 import { sendMessage } from "./turns";
 
 /**
- * 턴을 Workflow 의 단계로 나눠 실행하는 커널 쪽 몸통(`durable.ts`). 실물 몸통(`realTurn`)은 갈음하고, 장부 · 대기열 · 이어 가기 글 · 다른 인스턴스로 온
+ * 턴을 Workflow 의 단계로 나눠 실행하는 커널 쪽 몸통(`durable.ts`). 실물 몸통(`realTurn`)은 갈음하고, DB · 대기열 · 이어 가기 글 · 다른 인스턴스로 온
  * 승인의 답을 잰다. 다른 인스턴스는 메모리의 세션을 잊는 것(`forgetSessions`)으로 갈음한다.
  */
 vi.mock("./turn-real", async (original) => ({ ...(await original<typeof import("./turn-real")>()), realTurn: vi.fn() }));
@@ -81,7 +81,7 @@ afterEach(() =>
 
 describe("워크플로에 넘기는 턴", () =>
 {
-    it("실물 세션의 말은 user.said 를 장부에 낸 뒤 실행을 열고, 이 서버는 턴을 실행하지 않아 곧바로 쉰다", async () =>
+    it("실물 세션의 말은 user.said 를 DB 에 낸 뒤 실행을 열고, 이 서버는 턴을 실행하지 않아 곧바로 쉰다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -95,7 +95,7 @@ describe("워크플로에 넘기는 턴", () =>
         expect(realTurnMock).not.toHaveBeenCalled();
     });
 
-    it("워크플로의 턴이 실행되는 동안 온 말은 장부의 대기열에 서고, 끝난 턴의 정리가 그 말로 다음 턴을 연다", async () =>
+    it("워크플로의 턴이 실행되는 동안 온 말은 DB 의 대기열에 서고, 끝난 턴의 정리가 그 말로 다음 턴을 연다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -158,7 +158,7 @@ describe("워크플로에 넘기는 턴", () =>
         expect(await sendMessage(id, { text: "둘" }, config)).toBe("sent");
     });
 
-    it("다른 인스턴스에서 멈추면 장부에 멈춤을 적어 턴을 닫고, 조각을 실행하는 인스턴스가 그것을 읽어 멈춘다", async () =>
+    it("다른 인스턴스에서 멈추면 DB 에 멈춤을 적어 턴을 닫고, 조각을 실행하는 인스턴스가 그것을 읽어 멈춘다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -231,7 +231,7 @@ describe("조각 하나", () =>
         expect(live().get(id)?.turn).toBeUndefined();
     });
 
-    it("조각이 기다리는 승인의 답이 다른 인스턴스로 오면 그 인스턴스가 장부에 적고, 조각은 장부를 읽어 풀며 답을 두 번 적지 않는다", async () =>
+    it("조각이 기다리는 승인의 답이 다른 인스턴스로 오면 그 인스턴스가 DB 에 적고, 조각은 DB 를 읽어 풀며 답을 두 번 적지 않는다", async () =>
     {
         const port = fakePort(false);
         const id = await realSession();
@@ -266,7 +266,7 @@ describe("조각 하나", () =>
         expect(port.resumed).toEqual([]);
     }, TAIL_MS * 5);
 
-    it("맡겨 둔 질문의 답은 장부에 적고 그 질문의 훅에 넘기며, 이미 답이 있는 질문과 기다릴 질문을 나눈다", async () =>
+    it("맡겨 둔 질문의 답은 DB 에 적고 그 질문의 훅에 넘기며, 이미 답이 있는 질문과 기다릴 질문을 나눈다", async () =>
     {
         const port = fakePort();
         const id = await realSession();

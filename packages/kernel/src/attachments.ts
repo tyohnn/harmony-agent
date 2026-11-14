@@ -70,7 +70,7 @@ export const imageBlocks = (cwd: string, attachments: ReadonlyArray<Attachment>)
 /**
  * 모델에 보낼 글. 발췌는 인용(`>`)으로 앞에 두고, 그림이 아닌 첨부는 자리를 뒤에 알린다.
  *
- * ⚠ 사람이 적은 글은 그대로 둔다. 녹취를 재생할 때는 사람이 적은 글로 차례를 맞춘다.
+ * ⚠ 사람이 적은 글은 그대로 둔다. 녹화를 재생할 때는 사람이 적은 글로 차례를 맞춘다.
  */
 export const composePrompt = (text: string, excerpts: ReadonlyArray<string>, attachments: ReadonlyArray<Attachment>): string =>
 {

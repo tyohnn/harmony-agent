@@ -3,7 +3,7 @@ import type { DeploymentRun, DeploymentStatus, HookTarget, Instance, PausedReaso
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 배포(인스턴스) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 배포(인스턴스) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
  * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b) · 들어오는 웹훅의 비밀이 여기 있다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.

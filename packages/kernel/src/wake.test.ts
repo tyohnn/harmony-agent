@@ -16,7 +16,7 @@ import { flushSession, forgetSessions, subscribe } from "./sessions";
 import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
 
 /**
- * 실행하기(8단계). 일정 하나와 웹훅 하나가 배포의 세션을 연다. 시계는 넣어 주고, 턴은 녹취 재생으로 돌려 실물 모델을 호출하지 않는다.
+ * 실행하기(8단계). 일정 하나와 웹훅 하나가 배포의 세션을 연다. 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
  * ⚠ 9시 KST 는 00:00Z 다. 배포는 그 전날 고용한다.
  */
@@ -68,7 +68,7 @@ beforeAll(() =>
     });
 });
 
-// ⚠ 테스트마다 장부를 새로 둔다. 일정은 테넌트의 모든 배포를 실행하므로 앞 테스트의 배포가 섞이지 않게 한다
+// ⚠ 테스트마다 DB 를 새로 둔다. 일정은 테넌트의 모든 배포를 실행하므로 앞 테스트의 배포가 섞이지 않게 한다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };

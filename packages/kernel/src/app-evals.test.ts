@@ -10,7 +10,7 @@ import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import type { CaseRunner } from "./eval-runners";
 
 /**
- * 콘솔의 평가(7d-4). 실물 모델은 호출하지 않는다. 실행기는 이 테스트가 넘기는 가짜이고, 프로필 · 묶음 · 판 · 제출은 장부에 바로 적는다.
+ * 콘솔의 평가(7d-4). 실물 모델은 호출하지 않는다. 실행기는 이 테스트가 넘기는 가짜이고, 프로필 · 묶음 · 버전 · 제출은 DB 에 바로 적는다.
  */
 let root = "";
 
@@ -27,7 +27,7 @@ beforeAll(() =>
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-/** 프로필 · 묶음 · 판 하나와 테스트 케이스가 든 제출 하나를 세운 개발자 */
+/** 프로필 · 묶음 · 버전 하나와 테스트 케이스가 든 제출 하나를 세운 개발자 */
 const developer = async (): Promise<{ readonly config: KernelConfig; readonly appId: string; readonly versionId: string }> =>
 {
     const userId = crypto.randomUUID();
@@ -56,7 +56,7 @@ const developer = async (): Promise<{ readonly config: KernelConfig; readonly ap
         versionId,
         publisherId,
         status: "submitted",
-        review: { positive: [{ prompt: "카드 보여 줘", tool: "list_cards", expected: "카드 목록" }], negative: [{ prompt: "날씨 알려 줘", expected: "나서지 않는다" }], releaseNotes: "첫 판" },
+        review: { positive: [{ prompt: "카드 보여 줘", tool: "list_cards", expected: "카드 목록" }], negative: [{ prompt: "날씨 알려 줘", expected: "나서지 않는다" }], releaseNotes: "첫 버전" },
         checks: [],
         needsReviewer: true,
         now,
@@ -96,7 +96,7 @@ describe("콘솔의 평가", () =>
         expect(await evalSet(dev.appId, person())).toBeUndefined();
     });
 
-    it("판에 실행하면 케이스마다 판정하고, 다음 실행은 지난 실행과 견줘 새로 떨어진 케이스를 알린다", async () =>
+    it("버전에 실행하면 케이스마다 판정하고, 다음 실행은 지난 실행과 견줘 새로 떨어진 케이스를 알린다", async () =>
     {
         const dev = await developer();
 
@@ -119,7 +119,7 @@ describe("콘솔의 평가", () =>
         expect(set?.runs).toHaveLength(2);
     });
 
-    it("실행기가 없으면(재생 모드) 409, 케이스가 없으면 400, 남의 판이면 404 다", async () =>
+    it("실행기가 없으면(재생 모드) 409, 케이스가 없으면 400, 남의 버전이면 404 다", async () =>
     {
         const dev = await developer();
         const other = await developer();

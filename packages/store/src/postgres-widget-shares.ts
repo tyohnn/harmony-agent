@@ -6,7 +6,7 @@ import type pg from "pg";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 화면 공유(`os.widget_share`, `20261110001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 화면 공유(`os.widget_share`, `20261110001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 공개 링크의 해시로 찾는 길(`findWidgetShareByPublicHash`)만 조직을 묻지 않고, 찾은 행의 조직을 함께 돌려준다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
  * ⚠ 세션에 외래 키가 없어서 두기 전에 그 조직의 세션인지 묻는다. 세션을 삭제해도 공유는 남는다.
@@ -48,7 +48,7 @@ const lockPolicy = async (client: pg.PoolClient, tenantId: string): Promise<void
 
 const uuids = (...values: ReadonlyArray<string>): boolean => values.every((value) => UUID.test(value));
 
-/** 장부의 jsonb 는 도메인의 Schema 로 다시 읽는다(`readSnapshot`). 모양이 틀린 행은 돌려주지 않는다 */
+/** DB 의 jsonb 는 도메인의 Schema 로 다시 읽는다(`readSnapshot`). 모양이 틀린 행은 돌려주지 않는다 */
 const toShare = (row: ShareRow): WidgetShare | undefined =>
 {
     const snapshot = readSnapshot(row.snapshot);

@@ -30,7 +30,7 @@ export type AgentActor = Extract<Actor, { readonly type: "instance" }>;
  * 채널의 공개 여부(12b). 팀 채널은 팀에, 프로젝트 채널은 프로젝트에 적는다. 공개 채널은 조직의 누구나 읽고 들어올 수 있고, 비공개 채널은
  * 구성원만 본다(`docs/decisions/2026-11-05-조직-안의-채널은-공개와-비공개로-나누고-DM-은-그-사람-것이며-에이전트는-보는-사람의-범위-안에서만-꺼낸다.md`).
  *
- * ⚠ 칸이 없으면 공개다. 12b 전의 팀 · 프로젝트와 파일 장부의 옛 줄이 그렇다(`visibilityOf`).
+ * ⚠ 칸이 없으면 공개다. 12b 전의 팀 · 프로젝트와 파일 DB 의 옛 줄이 그렇다(`visibilityOf`).
  */
 export const ChannelVisibility = Schema.Literals(["public", "private"]);
 
@@ -55,7 +55,7 @@ export interface Team
     readonly id: string;
     readonly tenantId: string;
     readonly name: string;
-    /** 조직 안에서 유일한 짧은 이름(`team-slug.ts`). 만들 때 장부가 한 번 짓고, 이름을 바꿔도 그대로다. 메모리 경로 `/memories/team/<슬러그>` 가 쓴다 */
+    /** 조직 안에서 유일한 짧은 이름(`team-slug.ts`). 만들 때 DB 가 한 번 짓고, 이름을 바꿔도 그대로다. 메모리 경로 `/memories/team/<슬러그>` 가 쓴다 */
     readonly slug: string;
     readonly leadInstanceId?: string;
     readonly members: ReadonlyArray<TeamMember>;
@@ -72,7 +72,7 @@ export interface Team
  * 「전체」 팀. 조직마다 하나이고 조직과 함께 서며, 조직의 사람은 모두 그 팀원이다. 조직 전체가 보는 자료는 이 팀의 채널에 둔다
  * (`docs/decisions/2026-11-06-조직마다-전체-팀을-하나-두고-사람은-모두-그-팀원이다.md`).
  *
- * ⚠ **장부가 지킨다.** 조직을 세우면(`ensureTenant`) 장부가 이 팀을 세우고, 사람을 세우면(`ensureMember`) 그 사람을 이 팀에 넣는다.
+ * ⚠ **DB 가 지킨다.** 조직을 세우면(`ensureTenant`) DB 가 이 팀을 세우고, 사람을 세우면(`ensureMember`) 그 사람을 이 팀에 넣는다.
  *    조직에서 뺀 사람은 다른 팀처럼 이 팀에서도 빠지고, 다시 들어오면 다시 팀원이 된다.
  * ⚠ 사람은 이 팀에서 빼지 못하고(`teamRemoval`), 팀은 늘 공개이며 삭제하지 못한다. 에이전트(배포)는 다른 팀처럼 더하고 뺀다.
  */
@@ -90,7 +90,7 @@ export type TeamRemoval =
 /**
  * 그 팀원을 팀에서 뺄 수 있는가. 「전체」 팀의 사람과 하모니는 빼지 못한다.
  *
- * ⚠ 그 배포가 운영이 관리하는 것인지(`managed`)는 호출하는 쪽이 장부에서 읽어 넘긴다. 커널의 제거하기와 창구의 「팀에서 제거하기」 단추가 이 함수 하나로 판정한다.
+ * ⚠ 그 배포가 운영이 관리하는 것인지(`managed`)는 호출하는 쪽이 DB 에서 읽어 넘긴다. 커널의 제거하기와 창구의 「팀에서 제거하기」 단추가 이 함수 하나로 판정한다.
  */
 export const teamRemoval = (team: Pick<Team, "everyone">, member: Actor, managed = false): TeamRemoval =>
 {
@@ -116,7 +116,7 @@ export interface ProjectStaffing
 }
 
 /**
- * 판정에 쓰는 조직의 명부. 서버가 장부에서 읽어 넘긴다. 드라이브의 공간(`drive.ts`)과 채널 · 세션을 보는 판정(`visibility.ts`)이 함께 쓴다.
+ * 판정에 쓰는 조직의 명부. 서버가 DB 에서 읽어 넘긴다. 드라이브의 공간(`drive.ts`)과 채널 · 세션을 보는 판정(`visibility.ts`)이 함께 쓴다.
  *
  * ⚠ 명부에 없는 사람과 에이전트는 조직 밖이다. 팀원 명단이나 초대에 남아 있어도 아무것도 읽지 못한다.
  */
@@ -204,7 +204,7 @@ export type ProjectPlan =
 /**
  * 새 프로젝트의 팀과 코디네이터를 정한다. 연 팀은 참여한 팀의 맨 앞에 서고, 같은 팀은 한 번만 선다.
  * 코디네이터를 선택하지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 열지 않는다.
- * 연 팀 없이도 열 수 있다(2026-11-09). 그때는 코디네이터 에이전트를 꼭 선택해야 하고 팀원이 아니어도 된다(조직의 배포인지는 장부가 본다).
+ * 연 팀 없이도 열 수 있다(2026-11-09). 그때는 코디네이터 에이전트를 꼭 선택해야 하고 팀원이 아니어도 된다(조직의 배포인지는 DB 가 본다).
  *
  * ⚠ `teams` 는 이 조직의 팀이다. 없는 팀이 하나라도 있으면 열지 않는다.
  * ⚠ 선택한 코디네이터는 참여한 팀의 에이전트 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.

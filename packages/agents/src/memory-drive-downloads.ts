@@ -1,7 +1,7 @@
 import { DRIVE_DOWNLOAD_KEEP_MS, type DriveDownloadStore } from "./store-drive-downloads";
 import { type LedgerState } from "./ledger";
 
-/** 메모리 장부의 드라이브 다운로드하기 줄. 키는 토큰의 해시라 Postgres 의 기본 키와 같은 규칙이다 */
+/** 메모리 DB 의 드라이브 다운로드하기 줄. 키는 토큰의 해시라 Postgres 의 기본 키와 같은 규칙이다 */
 export const memoryDriveDownloads = (state: LedgerState, save: () => void): DriveDownloadStore => ({
     saveDriveDownload: async (tenantId, download) =>
     {

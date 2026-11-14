@@ -1,5 +1,5 @@
 /**
- * `pr-check.mjs` 가 읽는 이 저장소의 설정이다. scaffold 의 판에서 받아 이 저장소의 값으로 채웠다.
+ * `pr-check.mjs` 가 읽는 이 저장소의 설정이다. scaffold 의 버전에서 받아 이 저장소의 값으로 채웠다.
  *
  * 값이 없는 칸(null)은 그 검사를 쓰지 않는다는 뜻이고, 표에는 「이 저장소는 쓰지 않음」이 통과로 남는다.
  * 빈칸으로 두지 않는 이유는 보는 사람이 「안 실행했는지 쓰지 않는지」 알 수 없게 되기 때문이다.
@@ -14,8 +14,8 @@
  *   e2e.apps     e2e 가 있는 앱. dir: 앱 폴더, ports: Playwright 가 쓰는 포트(비어 있어야 시작)
  *   skeleton     `skeleton-check.mjs` 가 재는 앱. 키는 `--app` 에 넘기는 이름이고 name · dir · 들어오는 시드 계정(email · password)을 둔다
  *   rehearsal    마이그레이션 리허설(`migration-rehearsal.mjs`). 원격의 가린 데이터에 이번 PR 의 마이그레이션을 미리 붓는다
- *   e2eBudget    e2e 테스트 수의 장부. command: 장부와 견주는 검사, budget: 장부 파일
- *   tapes        녹취의 테이프가 시나리오와 맞는지. command: 낡은 테이프를 알리는 검사(`scripts/record.mjs --check`)
+ *   e2eBudget    e2e 테스트 수의 예외 목록. command: 예외 목록과 견주는 검사, budget: 예외 목록 파일
+ *   tapes        녹화의 테이프가 시나리오와 맞는지. command: 낡은 테이프를 알리는 검사(`scripts/record.mjs --check`)
  *   vercel       Vercel 로 배포하면 프로젝트 id 를 적는다. 쓰지 않으면 null
  *   icons        화면이 디자인 시스템의 아이콘만 쓰게 하려면 직접 호출하면 안 되는 라이브러리를 적는다
  *   copy         화면 글 검사기
@@ -48,7 +48,7 @@ export default {
         },
     },
 
-    // e2e 는 아래층이 볼 수 없는 것만 둔다(`.claude/rules/testing.md`). 테스트가 늘면 장부를 손으로 고쳐야 지나간다
+    // e2e 는 아래층이 볼 수 없는 것만 둔다(`.claude/rules/testing.md`). 테스트가 늘면 예외 목록을 손으로 고쳐야 지나간다
     e2eBudget: {
         command: ["node", "packages/shared/scripts/check-e2e.mjs"],
         budget: "packages/shared/scripts/e2e-budget.json",

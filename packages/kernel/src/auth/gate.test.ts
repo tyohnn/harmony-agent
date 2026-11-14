@@ -147,7 +147,7 @@ describe("시드", () =>
         expect(await kernel.store.findLocalAccount("me@playground.local")).toEqual(before);
     });
 
-    it("옛 이름으로 시드된 장부는 다시 세울 때 번호가 같은 계정과 구성원의 이름만 새 이름으로 고치고, 비밀번호는 그대로 둔다", async () =>
+    it("옛 이름으로 시드된 DB 는 다시 세울 때 번호가 같은 계정과 구성원의 이름만 새 이름으로 고치고, 비밀번호는 그대로 둔다", async () =>
     {
         const kernel = fresh();
         const hash = "scrypt$16384$8$1$c2FsdA$aGFzaA";

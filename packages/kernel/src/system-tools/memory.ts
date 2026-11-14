@@ -26,12 +26,12 @@ import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, IN
  * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 호출하므로 청중 판정 · DM 에서 묻기(`widens` → `spaceToWiden`) · 비공개 채널에서 에이전트 메모리를
  *    거절하는 일이 드라이브의 문 하나에서 일어난다. 이 파일이 더 지키는 것은 셋이다: MEMORY.md 밖의 파일은 frontmatter 의 name · description 이 있어야
  *    하고(`memoryFileIssue`), 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고치며(드라이브 API 도 막는다), 크기의 상한이다.
- * ⚠ 쓰기는 모두 읽은 판을 기준 판으로 준다. 그 사이 사람이 드라이브 화면에서 고쳤으면 덮지 않는다.
+ * ⚠ 쓰기는 모두 읽은 버전을 기준 버전으로 준다. 그 사이 사람이 드라이브 화면에서 고쳤으면 덮지 않는다.
  */
 
 export const memoryView = defineTool({
     name: "memory.view",
-    description: "메모리를 본다. /memories 를 주면 이 대화의 자리(경로 · 종류)를, 자리나 폴더를 주면 그 아래 메모리 파일(경로 · name · description · 바이트 수 · 고친 시각)을, 파일을 주면 내용과 판을 돌려준다. view_range [첫 줄, 끝 줄](1부터, 끝 줄 -1 은 끝까지)을 주면 그 줄만 준다.",
+    description: "메모리를 본다. /memories 를 주면 이 대화의 자리(경로 · 종류)를, 자리나 폴더를 주면 그 아래 메모리 파일(경로 · name · description · 바이트 수 · 고친 시각)을, 파일을 주면 내용과 버전을 돌려준다. view_range [첫 줄, 끝 줄](1부터, 끝 줄 -1 은 끝까지)을 주면 그 줄만 준다.",
     input: Schema.Struct({
         path: memoryPath,
         view_range: Schema.optionalKey(Schema.Array(Schema.Int).annotate({ description: "[첫 줄, 끝 줄]. 1부터 세고, 끝 줄이 -1 이면 끝까지다" })),
@@ -98,7 +98,7 @@ export const memoryView = defineTool({
 
 export const memoryCreate = defineTool({
     name: "memory.create",
-    description: "메모리 파일 하나를 만들거나 통째로 고쳐 쓴다. 지난 판은 삭제하지 않고 드라이브의 내력에 남는다. MEMORY.md 가 아니면 frontmatter 의 name · description 이 있어야 한다. 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고친다.",
+    description: "메모리 파일 하나를 만들거나 통째로 고쳐 쓴다. 지난 버전은 삭제하지 않고 드라이브의 내력에 남는다. MEMORY.md 가 아니면 frontmatter 의 name · description 이 있어야 한다. 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고친다.",
     input: Schema.Struct({ path: memoryPath, file_text: fileText }),
     access: "deployment",
     readOnly: false,
@@ -164,7 +164,7 @@ export const memoryInsert = defineTool({
 
 export const memoryDelete = defineTool({
     name: "memory.delete",
-    description: "메모리 파일 하나를 삭제한다. 삭제한 것도 드라이브의 내력에 판으로 남는다. 폴더는 삭제하지 않는다.",
+    description: "메모리 파일 하나를 삭제한다. 삭제한 것도 드라이브의 내력에 버전으로 남는다. 폴더는 삭제하지 않는다.",
     input: Schema.Struct({ path: memoryPath }),
     access: "deployment",
     readOnly: false,

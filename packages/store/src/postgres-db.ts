@@ -3,7 +3,7 @@ import type pg from "pg";
 import type { Actor } from "@os-playground/agents";
 
 /**
- * Postgres 장부의 질의 도구. 표의 묶음마다 나눈 파일(`postgres-*.ts`)이 같은 풀을 함께 쓴다.
+ * Postgres DB 의 질의 도구. 표의 묶음마다 나눈 파일(`postgres-*.ts`)이 같은 풀을 함께 쓴다.
  *
  * ⚠ 여러 표를 함께 바꾸는 연산은 `transaction` 안에서 하고, 지금 행을 `for update` 로 잡는다.
  * ⚠ 시각은 ISO 문자열로 받아 timestamptz 로 쓰고, 읽을 때 다시 ISO 문자열로 실행한다(`iso`).

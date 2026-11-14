@@ -388,7 +388,7 @@ describe("백그라운드 작업 사이드 패널 · 턴", () =>
     });
 });
 
-describe("백그라운드 작업 사이드 패널 · 실물 녹취(sleep 20 을 백그라운드로 띄우고 그동안 명령 수 세기)", () =>
+describe("백그라운드 작업 사이드 패널 · 실물 녹화(sleep 20 을 백그라운드로 띄우고 그동안 명령 수 세기)", () =>
 {
     const root = join(import.meta.dirname, "..", "..", "..");
     const text = readFileSync(join(root, "recordings", "20261105-002634.jsonl"), "utf8");
@@ -413,7 +413,7 @@ describe("백그라운드 작업 사이드 패널 · 실물 녹취(sleep 20 을 
     });
 });
 
-describe("백그라운드 작업 사이드 패널 · 실물 녹취(하위 에이전트가 파일을 읽고 명령을 한 번 실행)", () =>
+describe("백그라운드 작업 사이드 패널 · 실물 녹화(하위 에이전트가 파일을 읽고 명령을 한 번 실행)", () =>
 {
     const root = join(import.meta.dirname, "..", "..", "..");
     const text = readFileSync(join(root, "recordings", "20261105-015309.jsonl"), "utf8");

@@ -79,7 +79,7 @@ interface ToolbarProps
     readonly canSubmit: boolean;
     readonly busy: boolean;
     readonly onRecheck: () => void;
-    /** 그 앱의 최신 판이고 아직 내지 않았으면 삭제할 수 있다 */
+    /** 그 앱의 최신 버전이고 아직 내지 않았으면 삭제할 수 있다 */
     readonly deletable: boolean;
     readonly onDelete: () => void;
     readonly onOpenReview: () => void;

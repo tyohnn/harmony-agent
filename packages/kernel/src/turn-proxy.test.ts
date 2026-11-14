@@ -11,7 +11,7 @@ import { answerProxy, directModelEnv, modelUpstream, openProxy, PROXY_TOKEN_ENV,
 
 /**
  * 대리 창구(실행 구조 C-5). 실행기에는 짧은 키만 가고, 비밀은 서버가 붙여 위로 보낸다. 위 서버는 가짜 `fetch` 로 갈음하고 모델은 호출하지 않는다.
- * 턴은 장부에 봉인한 글로 적는다(2026-11-07). 창구는 장부에서 턴을 읽어 풀므로, 연 프로세스가 아니어도 답한다.
+ * 턴은 DB 에 봉인한 글로 적는다(2026-11-07). 창구는 DB 에서 턴을 읽어 풀므로, 연 프로세스가 아니어도 답한다.
  */
 // ⚠ 서버 밖으로 나가는 길(`egress.ts`)은 DNS 를 풀므로 갈음한다. 어떤 옵션으로 호출했는지는 가짜 `fetch` 의 호출에 남는다
 vi.mock("./egress", () => ({ guardedFetch: ((url, init) => globalThis.fetch(url, init)) satisfies FetchLike }));
@@ -114,9 +114,9 @@ describe("키 확인", () =>
     });
 });
 
-describe("장부의 턴", () =>
+describe("DB 의 턴", () =>
 {
-    it("장부에는 위 서버의 비밀이 봉인한 글로만 남는다", async () =>
+    it("DB 에는 위 서버의 비밀이 봉인한 글로만 남는다", async () =>
     {
         const opened = await open();
         const turnId = (await proxyTurnOf(sessions.s1, `Bearer ${tokenOf(opened)}`, desk))?.turnId ?? "";
@@ -148,7 +148,7 @@ describe("장부의 턴", () =>
 
     it("그 조직의 세션이 아니거나 금고의 키가 없으면 턴을 열지 않고 던진다", async () =>
     {
-        await expect(openProxy({ sessionId: randomUUID(), sdkEnv, servers: {} }, config)).rejects.toThrow("장부에 적지 못했어요");
+        await expect(openProxy({ sessionId: randomUUID(), sdkEnv, servers: {} }, config)).rejects.toThrow("DB 에 적지 못했어요");
         await expect(openProxy({ sessionId: sessions.s1, sdkEnv, servers: {} }, config, new Date(), { NODE_ENV: "production" })).rejects.toThrow("금고의 키가 없어");
     });
 
@@ -156,7 +156,7 @@ describe("장부의 턴", () =>
     {
         const cleanup = vi.fn(async () => undefined);
 
-        await expect(proxyForTurn({ sessionId: randomUUID(), sdkEnv, servers: {} }, config, cleanup)).rejects.toThrow("장부에 적지 못했어요");
+        await expect(proxyForTurn({ sessionId: randomUUID(), sdkEnv, servers: {} }, config, cleanup)).rejects.toThrow("DB 에 적지 못했어요");
         expect(cleanup).toHaveBeenCalledTimes(1);
     });
 });

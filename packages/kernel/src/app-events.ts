@@ -35,9 +35,9 @@ import { isManagedDeployment } from "./managed";
  *    결과 프레임(`anyResult`)으로 받아 도메인(`readEventList`)이 읽는다. 2026-07-28 서버에는 SDK 가 요청마다 `_meta` 를 싣는다(`mcp-client.ts`).
  * ⚠ **SDK 는 능력을 읽을 때 모르는 칸을 버린다.** ChatGPT 방식의 `capabilities.events` 가 사라지므로, 옛 서버는 `initialize` 의 첫 답을,
  *    새 서버는 `server/discover` 의 답을 원래 모양 그대로 읽는다(`AppSession.capabilities`).
- * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀을 실은 구독(`pending`)을 장부에 먼저 적고 `events/subscribe` 를
+ * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀을 실은 구독(`pending`)을 DB 에 먼저 적고 `events/subscribe` 를
  *    보낸다. 앱이 받아 주면 `active` 로 바꾸고, 거절하면 이번에 더한 이름을 끊고 새로 적은 구독은 삭제한다.
- * ⚠ 끊는 일은 앱에 닿지 않아도 장부의 구독을 삭제한다. 콜백이 그 구독을 찾지 못하면 서명을 확인하지 못해 이벤트를 받지 않는다.
+ * ⚠ 끊는 일은 앱에 닿지 않아도 DB 의 구독을 삭제한다. 콜백이 그 구독을 찾지 못하면 서명을 확인하지 못해 이벤트를 받지 않는다.
  */
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 10;
@@ -274,7 +274,7 @@ const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConf
 };
 
 /**
- * 앱 하나가 배포 하나를 실행하는 구독을 끊는다. 앱에 닿지 않아도 장부의 구독은 삭제한다. 구독이 없으면 `undefined` 다.
+ * 앱 하나가 배포 하나를 실행하는 구독을 끊는다. 앱에 닿지 않아도 DB 의 구독은 삭제한다. 구독이 없으면 `undefined` 다.
  * 앱이 끊었다고 답했는지(`acknowledged`)를 돌려준다.
  */
 export const unsubscribeAppEvents = async (appId: string, deploymentId: string, config: KernelConfig): Promise<{ readonly acknowledged: boolean } | undefined> =>

@@ -33,7 +33,7 @@ afterEach(() => errors.mockClear());
 const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 /**
- * 세션을 여는 테스트의 환경. 녹취가 없는 임시 저장소라 열린 세션은 곧 「녹취가 없어요」로 멈추고, 여기서는 어느 배포의 세션이 섰는지만 본다.
+ * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 배포의 세션이 섰는지만 본다.
  */
 let root = "";
 const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };

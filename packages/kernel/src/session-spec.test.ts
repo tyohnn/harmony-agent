@@ -12,7 +12,7 @@ import { tempRoot } from "./testing/root";
 
 /**
  * 세션이 어느 설정으로 실행됐는지(13단계의 남은 몫). 배포의 세션은 열 때 그 컴퓨터가 뜬 설정의 지문과 뜬 때를 세션의 머리에 남기고, 세션의
- * 요약(사이드 패널의 환경 줄)이 그것과 그 배포의 컴퓨터가 지금도 그 설정인지를 준다. 세션은 녹취 없이 열어 곧 멈춘다.
+ * 요약(사이드 패널의 환경 줄)이 그것과 그 배포의 컴퓨터가 지금도 그 설정인지를 준다. 세션은 녹화 없이 열어 곧 멈춘다.
  */
 const temp = tempRoot("kernel-session-spec-");
 const config = { ...temp.config, store: memoryStore() };
@@ -45,7 +45,7 @@ const deploy = async (name: string, environmentId: string): Promise<string> =>
 
 const open = async (deployment: string): Promise<string> =>
 {
-    const started = await startInstanceSession(deployment, { text: "녹취 없는 말" }, config);
+    const started = await startInstanceSession(deployment, { text: "녹화 없는 말" }, config);
 
     await flushSession(started?.id ?? "");
 

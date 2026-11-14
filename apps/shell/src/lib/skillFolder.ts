@@ -1,7 +1,7 @@
 import { compareSkillFiles, SKILL_ENTRY, SKILL_FOLDER_LIMIT, type FileChange } from "@os-playground/agents";
 
 /**
- * 선택한 폴더를 스킬의 판으로 올릴 모양으로 바꾸고, 판끼리 견준다(2026-11-07).
+ * 선택한 폴더를 스킬의 버전으로 올릴 모양으로 바꾸고, 버전끼리 견준다(2026-11-07).
  *
  * ⚠ 브라우저가 주는 경로(`webkitRelativePath`)는 선택한 폴더의 이름부터 시작한다. 맨 앞 조각을 떼어 폴더 안의 경로로 쓴다.
  * ⚠ 숨김 파일(조각 하나라도 `.` 로 시작)은 뺀다. `.git` · `.DS_Store` 같은 것이 스킬에 섞이지 않게 한다.
@@ -48,7 +48,7 @@ export const pickFolder = <F extends PickedFile>(picked: ReadonlyArray<F>): Pick
 export const sizeLabel = (bytes: number): string =>
     bytes < 1024 ? `${bytes}B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 
-/** 앞 판과 견준 파일마다의 바뀜. 경로를 키로 찾는다. 첫 판이면 비교하지 않는다 */
+/** 앞 버전과 견준 파일마다의 바뀜. 경로를 키로 찾는다. 첫 버전이면 비교하지 않는다 */
 export const changesOf = (
     before: ReadonlyArray<{ readonly path: string; readonly sha256: string }> | undefined,
     after: ReadonlyArray<{ readonly path: string; readonly sha256: string }>,

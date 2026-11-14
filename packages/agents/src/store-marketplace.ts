@@ -23,10 +23,10 @@ import type {
 } from "@os-playground/apps";
 
 /**
- * 장부의 포트 가운데 앱 스토어(7c)의 전역 표. 커넥터 · 개발자 프로필 · 스캔은 조직의 경계를 지나서 `tenantId` 를 받지 않는다
+ * Store 포트 가운데 앱 스토어(7c)의 전역 표. 커넥터 · 개발자 프로필 · 스캔은 조직의 경계를 지나서 `tenantId` 를 받지 않는다
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`). `Store` 가 이 포트를 함께 든다.
  *
- * ⚠ 누가 고칠 수 있는지는 커널이 판정한다(`ownsConnector`). 장부는 받은 줄을 그대로 적는다.
+ * ⚠ 누가 고칠 수 있는지는 커널이 판정한다(`ownsConnector`). DB 는 받은 줄을 그대로 적는다.
  * ⚠ 주소는 정준 주소(`connectorKey`)로 하나다. 다른 커넥터가 같은 주소나 슬러그를 들고 있으면 적지 않고 이유를 돌려준다.
  */
 export type ConnectorSave =
@@ -70,23 +70,23 @@ export interface MarketplaceStore
     /** 프로필의 묶음. 앱 번호의 바이트 차례다 */
     listBundles(publisherId: string): Promise<ReadonlyArray<AppBundle>>;
 
-    /** 판을 덧붙인다. 같은 묶음에 같은 해시의 판이 있으면 적지 않고 그 판을 돌려준다(`created: false`). 없는 묶음이면 `undefined` 다 */
+    /** 버전을 덧붙인다. 같은 묶음에 같은 해시의 버전이 있으면 적지 않고 그 버전을 돌려준다(`created: false`). 없는 묶음이면 `undefined` 다 */
     addVersion(version: NewAppVersion): Promise<{ readonly version: AppVersion; readonly created: boolean } | undefined>;
     getVersion(id: string): Promise<AppVersion | undefined>;
-    /** 패키지의 판들. 최근 것이 앞이다 */
+    /** 패키지의 버전들. 최근 것이 앞이다 */
     listVersions(bundleId: string): Promise<ReadonlyArray<AppVersion>>;
-    /** 판을 삭제한다. 그 판의 리뷰 초안도 함께 삭제한다. 제출이나 스토어의 목록이 가리키는 판은 삭제하지 않고 `false` 다(심사 기록과 스토어가 그 판을 가리킨다) */
+    /** 버전을 삭제한다. 그 버전의 리뷰 초안도 함께 삭제한다. 제출이나 스토어의 목록이 가리키는 버전은 삭제하지 않고 `false` 다(심사 기록과 스토어가 그 버전을 가리킨다) */
     deleteVersion(id: string): Promise<boolean>;
-    /** 판의 리뷰 초안(판 하나에 하나) */
+    /** 버전의 리뷰 초안(버전 하나에 하나) */
     getReviewDraft(versionId: string): Promise<ReviewDraft | undefined>;
-    /** 리뷰 초안을 적는다. 다시 적으면 받은 칸으로 바꾼다. 없는 판이면 `undefined` 다 */
+    /** 리뷰 초안을 적는다. 다시 적으면 받은 칸으로 바꾼다. 없는 버전이면 `undefined` 다 */
     saveReviewDraft(draft: NewReviewDraft): Promise<ReviewDraft | undefined>;
     /**
-     * 판을 써 보기로 설치한 조직과 그 앱 번호. ⚠ 조직을 가리지 않는 읽기다. 개발자가 최신 판을 삭제할 때 그 판의 써 보기 설치를 걷는 길만 쓴다
+     * 버전을 써 보기로 설치한 조직과 그 앱 번호. ⚠ 조직을 가리지 않는 읽기다. 개발자가 최신 버전을 삭제할 때 그 버전의 써 보기 설치를 걷는 길만 쓴다
      */
     listVersionInstallations(versionId: string): Promise<ReadonlyArray<{ readonly tenantId: string; readonly appId: string }>>;
 
-    /** 제출을 적는다(7c-3). 번호마다 한 줄이고 판 하나에 하나다. 다시 적으면 만든 때는 두고 받은 칸으로 바꾼다 */
+    /** 제출을 적는다(7c-3). 번호마다 한 줄이고 버전 하나에 하나다. 다시 적으면 만든 때는 두고 받은 칸으로 바꾼다 */
     saveSubmission(submission: NewAppSubmission): Promise<AppSubmission>;
     getSubmission(id: string): Promise<AppSubmission | undefined>;
     submissionOfVersion(versionId: string): Promise<AppSubmission | undefined>;
@@ -97,7 +97,7 @@ export interface MarketplaceStore
     /** 제출 하나의 이벤트. 덧붙인 턴이다 */
     listReviewEvents(submissionId: string): Promise<ReadonlyArray<ReviewEvent>>;
 
-    /** 스토어의 목록을 적는다(7c-4). 묶음 하나에 하나이고, 다시 적으면 처음 게시한 때는 두고 판과 고친 때를 바꾼다 */
+    /** 스토어의 목록을 적는다(7c-4). 묶음 하나에 하나이고, 다시 적으면 처음 게시한 때는 두고 버전과 고친 때를 바꾼다 */
     saveListing(listing: NewAppListing): Promise<AppListing>;
     getListing(id: string): Promise<AppListing | undefined>;
     listingBySlug(slug: string): Promise<AppListing | undefined>;

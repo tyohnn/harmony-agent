@@ -12,7 +12,7 @@ export const Variable = Schema.Struct({
     required: Schema.Boolean,
 });
 
-/** 앱의 로고 자리(커널의 `AppLogo`): 창의 정적 파일이거나 스토어 목록의 판에 담긴 로고 */
+/** 앱의 로고 자리(커널의 `AppLogo`): 창의 정적 파일이거나 스토어 목록의 버전에 담긴 로고 */
 export const AppLogoView = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("file"), path: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("listing"), slug: Schema.String, versionId: Schema.String }),
@@ -104,7 +104,7 @@ export const AppSkillView = Schema.Struct({ name: Schema.String, description: Sc
 
 export type AppSkillView = typeof AppSkillView.Type;
 
-/** 읽어 둔 묶음(판의 `read`) 가운데 화면에 쓰는 칸 */
+/** 읽어 둔 묶음(버전의 `read`) 가운데 화면에 쓰는 칸 */
 export const BundleReadView = Schema.Struct({
     appId: Schema.String,
     version: Schema.String,

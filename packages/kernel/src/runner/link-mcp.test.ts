@@ -31,7 +31,7 @@ const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-link-"));
 const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "키-비밀" }, cwd);
 
-/** 녹취의 날것이 SDK 의 결과 메시지인가. 모양은 녹취를 적은 SDK 가 정했다 */
+/** 녹화의 날것이 SDK 의 결과 메시지인가. 모양은 녹화를 적은 SDK 가 정했다 */
 const isResult = (raw: unknown): raw is Extract<SDKMessage, { type: "result" }> => typeof raw === "object" && raw !== null && "type" in raw && raw.type === "result";
 
 const result = ((): SDKMessage =>
@@ -41,7 +41,7 @@ const result = ((): SDKMessage =>
 
     if (!isResult(raw))
     {
-        throw new Error("녹취에 결과가 없어요.");
+        throw new Error("녹화에 결과가 없어요.");
     }
 
     return raw;

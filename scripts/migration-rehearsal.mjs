@@ -17,11 +17,11 @@
  *
  *   1. 스냅샷   원격 DB(`rehearsal.projectRef`)의 행을 표마다 받아 개인정보를 가린 뒤 저장소 밖(`~/.cache/os-playground-rehearsal`)에
  *              둔다. 클라우드 컨테이너는 5432 로 나가지 못하므로 pg_dump 대신 Management API 의 읽기 전용 SQL 창구로 받는다.
- *              뜬 지 24시간이 지났거나 원격의 마이그레이션 장부가 바뀌었으면 다시 뜬다
+ *              뜬 지 24시간이 지났거나 원격의 마이그레이션 DB 가 바뀌었으면 다시 뜬다
  *   2. 바탕     로컬 스택의 Postgres 안에 시드 DB(`postgres`)와 다른 데이터베이스 `rehearsal` 을 세운다. Supabase 가 깔아 두는
- *              auth · storage 는 시드 DB 에서 모양만 떠 오고, 원격의 장부에 있는 마이그레이션을 차례로 붓고, 마이그레이션
+ *              auth · storage 는 시드 DB 에서 모양만 떠 오고, 원격의 DB 에 있는 마이그레이션을 차례로 붓고, 마이그레이션
  *              밖에서 원격에 생긴 표 · 뷰 · 함수(drift)를 모양만 세운 다음 가린 행을 붓는다
- *   3. 리허설   원격의 장부에 없는 마이그레이션만 파일마다 한 트랜잭션으로 붓는다. 막히면 파일 · 줄 · 그 SQL 문 · 원인을 적는다
+ *   3. 리허설   원격의 DB 에 없는 마이그레이션만 파일마다 한 트랜잭션으로 붓는다. 막히면 파일 · 줄 · 그 SQL 문 · 원인을 적는다
  *   4. 두 단계 삭제 규칙  이번 PR 의 마이그레이션이 칸을 삭제하거나 이름을 바꾸는데 직전 코드(base 브랜치)가 그 칸을 읽고
  *              있었으면 경고한다. 칸을 빨갛게 만들지 않는다
  *
@@ -67,7 +67,7 @@ export * from "./migration-rehearsal/sql.mjs";
  *
  * 지난 일을 다시 재 볼 때 쓰는 손잡이가 셋 있다. pr:check 는 쓰지 않는다.
  *
- *   until        이 판부터는 원격이 아직 붓지 않은 것으로 본다
+ *   until        이 버전부터는 원격이 아직 붓지 않은 것으로 본다
  *   skip         붓지 않고 건너뛸 파일
  *   beforeApply  행을 부은 뒤, 붓지 않은 마이그레이션을 붓기 전에 실행할 SQL. 그날의 drift 를 되살릴 때 쓴다
  */
@@ -171,12 +171,12 @@ const rehearseOnBase = async ({ container, files, ledger, plan, meta, until, bef
     const driftFailed = buildDrift(container, drift.missing);
     const data = await loadData();
 
-    lines.push(`- 스냅샷 ${meta.takenAt.slice(0, 16).replace("T", " ")} UTC · 장부 ${ledger.length}개 · 가린 행 ${data.loaded}개를 부음`);
+    lines.push(`- 스냅샷 ${meta.takenAt.slice(0, 16).replace("T", " ")} UTC · DB ${ledger.length}개 · 가린 행 ${data.loaded}개를 부음`);
     lines.push(`- 마이그레이션 밖에서 생긴 것 ${drift.missing.length}개를 모양만 세움${driftFailed.length > 0 ? ` (못 세운 것 ${driftFailed.length}개)` : ""}`);
 
     if (plan.missingInRepo.length > 0)
     {
-        warnings.push(`원격의 장부에만 있고 저장소에 없는 판 ${plan.missingInRepo.length}개: ${plan.missingInRepo.slice(0, 5).join(", ")}`);
+        warnings.push(`원격의 DB 에만 있고 저장소에 없는 버전 ${plan.missingInRepo.length}개: ${plan.missingInRepo.slice(0, 5).join(", ")}`);
     }
 
     if (until === null && drift.extra.length > 0)

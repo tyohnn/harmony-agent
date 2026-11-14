@@ -4,7 +4,7 @@ import type { LinkPreferenceStore } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 드라이브 링크 「항상 이 앱으로 열기」(`os.link_preference`, `20261106001100`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 드라이브 링크 「항상 이 앱으로 열기」(`os.link_preference`, `20261106001100`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 그 조직에서 빠지지 않은 사람만 적는다(`removed_at is null`). 외래 키는 뺀 사람의 행도 가리킬 수 있어서 질의가 한 번 더 건다.

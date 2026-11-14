@@ -14,13 +14,13 @@ import { idleTitle, PANEL_LABELS, panelStateOf, type PanelState, type PanelUser 
 import { LogoTile } from "./LogoTile";
 
 /**
- * 커넥터 상세에서 설치했지만 안 붙었거나 끊겼을 때 머리 밑에 서는 가운데 판. 붙은 커넥터에는 서지 않는다.
+ * 커넥터 상세에서 설치했지만 안 붙었거나 끊겼을 때 머리 밑에 서는 가운데 버전. 붙은 커넥터에는 서지 않는다.
  *
  * ⚠ `ConnectorStatusPanel` 은 그리기만 한다. 단추는 칸(`actions`)으로 받고, `ConnectorStatus` 가 연결을 읽어 `AppConnection`(연결하기 · 다시 연결하기)과
  *    「연결 끊기」를 끼워 준다. 연결 흐름을 여기서 다시 짜지 않는다.
- * ⚠ 「이 커넥터를 쓰는 에이전트」는 에이전트 정의의 MCP 서버 주소가 커넥터의 주소와 같은 것이다. 앱이 커넥터를 쓰는 관계는 아직 장부에 없어 앱은 싣지 않는다.
- * ⚠ 이 연결 하나만 보인다. 커넥터에 연결이 여럿이면 판을 세우지 않고 연결마다의 줄에 맡긴다(`ConnectorDetail`).
- * ⚠ **상태와 쓰는 에이전트는 서버가 읽어 넘긴다**(`apps/_lib/loadConnectors.ts`). 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 판이 바뀐다.
+ * ⚠ 「이 커넥터를 쓰는 에이전트」는 에이전트 정의의 MCP 서버 주소가 커넥터의 주소와 같은 것이다. 앱이 커넥터를 쓰는 관계는 아직 DB 에 없어 앱은 싣지 않는다.
+ * ⚠ 이 연결 하나만 보인다. 커넥터에 연결이 여럿이면 버전을 세우지 않고 연결마다의 줄에 맡긴다(`ConnectorDetail`).
+ * ⚠ **상태와 쓰는 에이전트는 서버가 읽어 넘긴다**(`apps/_lib/loadConnectors.ts`). 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 버전이 바뀐다.
  */
 export function ConnectorStatusPanel({ name, logo, state, reason, users, actions }: {
     readonly name: string;
@@ -63,13 +63,13 @@ export function ConnectorStatusPanel({ name, logo, state, reason, users, actions
 }
 
 /**
- * 연결 하나가 안 붙었거나 끊겼으면 판을 세운다. 판을 세우는지는 `panelStateOf` 가 정하고, 상세가 같은 함수로 물어 같은 연결의 단추를 아래에서 또 세우지 않는다.
+ * 연결 하나가 안 붙었거나 끊겼으면 버전을 세운다. 버전을 세우는지는 `panelStateOf` 가 정하고, 상세가 같은 함수로 물어 같은 연결의 단추를 아래에서 또 세우지 않는다.
  */
 export function ConnectorStatus({ appId, name, logo, info, users }: {
     readonly appId: string;
     readonly name: string;
     readonly logo?: string | undefined;
-    /** 서버가 읽은 연결 상태. 읽지 못했으면 `undefined` 이고 판을 세우지 않는다 */
+    /** 서버가 읽은 연결 상태. 읽지 못했으면 `undefined` 이고 버전을 세우지 않는다 */
     readonly info: ConnectionInfo | undefined;
     /** 이 커넥터를 쓰는 에이전트 */
     readonly users: ReadonlyArray<PanelUser>;

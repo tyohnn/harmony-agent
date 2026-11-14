@@ -4,13 +4,13 @@ import { effectiveStatus, hiddenStatus, type MemoryMeta, type MemoryStatus } fro
  * 프롬프트 인덱스 · 건강도 · 키워드 검색(2026-11-06, Living Brain 의 prompt index · brain health · search 를 빌렸다,
  * `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
  *
- * ⚠ 모두 순수 함수다. 커널이 장부의 목록(경로 · meta · 고친 때)과 필요하면 본문을 읽어 넘긴다.
+ * ⚠ 모두 순수 함수다. 커널이 DB 의 목록(경로 · meta · 고친 때)과 필요하면 본문을 읽어 넘긴다.
  */
 
 /** 프롬프트에 실리는 메모리 파일의 상한. Living Brain 의 프롬프트 인덱스(어림 40개)를 따랐다 */
 export const PROMPT_INDEX_LIMIT = 40;
 
-/** 목록의 한 줄. 장부의 드라이브 줄에서 선택한다 */
+/** 목록의 한 줄. DB 의 드라이브 줄에서 선택한다 */
 export interface IndexedFile
 {
     readonly path: string;

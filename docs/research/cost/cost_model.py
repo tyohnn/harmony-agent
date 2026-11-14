@@ -13,7 +13,7 @@ import json, sys
 # ===========================================================================
 # 1. 단가(확인함)
 # ===========================================================================
-# platform.claude.com/docs/en/about-claude/pricing ($/MTok). 5분 캐시 쓰기를 쓴다(SDK 녹취가 ephemeral_5m)
+# platform.claude.com/docs/en/about-claude/pricing ($/MTok). 5분 캐시 쓰기를 쓴다(SDK 녹화가 ephemeral_5m)
 PRICES = {
     "opus":       dict(i=4.00, w=5.00,  r=0.20, o=20.00),
     "sonnet":     dict(i=2.00, w=2.50,  r=0.10, o=10.00),
@@ -34,14 +34,14 @@ SB_EGRESS_GB, SB_EGRESS_CACHED_GB, SB_STORAGE_GBM = 0.09, 0.03, 0.0213
 REGION_MULT = 1.0  # ⚑ 함수의 서울(icn1) 단가는 iad1 의 약 1.32배. 샌드박스의 서울 단가는 찾지 못했다
 
 # ===========================================================================
-# 2. 차례 유형 ⚑ (실무 가정. 녹취는 Haiku 시연이라 그대로 쓰지 않는다)
+# 2. 차례 유형 ⚑ (실무 가정. 녹화는 Haiku 시연이라 그대로 쓰지 않는다)
 # ===========================================================================
 TURN_TYPES = {
     "A": dict(name="짧은 후속(기한 · 메일 초안 · 상태 정리)", share=0.55, calls=5,  ctx0=30_000, ctx1=45_000,  out_per_call=600, active_min=0.5, upload_mb=0.05),
     "B": dict(name="자문 검토(문서 몇 개 → 의견 초안)",      share=0.35, calls=20, ctx0=35_000, ctx1=150_000, out_per_call=750, active_min=4,   upload_mb=0.5),
     "C": dict(name="긴 문서 · 계약서 작성",                 share=0.10, calls=50, ctx0=40_000, ctx1=280_000, out_per_call=800, active_min=15,  upload_mb=2),
 }
-DEMO = dict(name="녹취 시연(Haiku 중앙값)", share=1, calls=3, ctx0=15_000, ctx1=18_000, out_per_call=160, active_min=0.1, upload_mb=0)
+DEMO = dict(name="녹화 시연(Haiku 중앙값)", share=1, calls=3, ctx0=15_000, ctx1=18_000, out_per_call=160, active_min=0.1, upload_mb=0)
 COLD_FIRST = 0.5            # ⚑ 증분 캐시: 차례 첫 호출에서 캐시에 없는 몫
 CLASSIFIER_IN, CLASSIFIER_OUT = 3_000, 50   # ⚑ 자동 권한 분류기(Haiku), 호출마다 한 번
 ROUTER_IN, ROUTER_OUT = 3_000, 100          # ⚑ Haiku 라우터
@@ -52,7 +52,7 @@ MIXES = {
     "Haiku 라우팅(어려운 것만 Opus)":   {"A": {"haiku": 1},  "B": {"haiku": 0.5, "opus": 0.5}, "C": {"opus": 1}},
 }
 SONNET = "Sonnet 위주(긴 작성 절반만 Opus)"
-CACHE_HITS = [0.5, 0.8, 0.9, "inc"]   # "inc" = 호출마다 새로 붙은 토큰만 쓰는 모양(녹취와 같은 모양)
+CACHE_HITS = [0.5, 0.8, 0.9, "inc"]   # "inc" = 호출마다 새로 붙은 토큰만 쓰는 모양(녹화와 같은 모양)
 
 # ===========================================================================
 # 3. 인프라 가정 ⚑
@@ -322,7 +322,7 @@ def main():
               f"{turn_model_cost(t,'opus',0.8):.3f} | {turn_model_cost(t,'opus','inc'):.3f} | {turn_model_cost(t,'sonnet',0.8):.3f} | "
               f"{turn_model_cost(t,'sonnet','inc'):.3f} | {turn_model_cost(t,'haiku','inc'):.4f} | {turn_model_cost(t,'fable','inc'):.3f} | {turn_model_cost(t,'opus',0.5):.3f} |")
     i, o = turn_tokens(DEMO)
-    print(f"\n시연(녹취 맞춤): 입력 {f(i)} · 출력 {f(o)} → Haiku 증분 ${turn_model_cost(DEMO,'haiku','inc'):.4f} · Opus 증분 ${turn_model_cost(DEMO,'opus','inc'):.4f}")
+    print(f"\n시연(녹화 맞춤): 입력 {f(i)} · 출력 {f(o)} → Haiku 증분 ${turn_model_cost(DEMO,'haiku','inc'):.4f} · Opus 증분 ${turn_model_cost(DEMO,'opus','inc'):.4f}")
     print(f"차례당 인프라: 샌드박스 ${sandbox_cost_per_turn():.4f} · 함수 ${function_cost_per_turn():.5f} · 서버 읽기 ${server_read_per_turn():.5f}")
     for mn in MIXES:
         cs = cost_share_by_type(mn, 0.8)

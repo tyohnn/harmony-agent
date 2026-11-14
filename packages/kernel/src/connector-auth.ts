@@ -319,7 +319,7 @@ export interface ConnectorConnectionView
     readonly redirectUri?: string;
 }
 
-/** 커넥터 주인 프로필의 연결 상태. 남의 커넥터면 늘 `none` 이다(장부를 읽지 않는다) */
+/** 커넥터 주인 프로필의 연결 상태. 남의 커넥터면 늘 `none` 이다(DB 를 읽지 않는다) */
 export const connectorConnectionView = async (connector: Connector, publisherId: string | undefined, config: KernelConfig): Promise<ConnectorConnectionView> =>
 {
     const callback = connectorCallbackUrl(connector.id);

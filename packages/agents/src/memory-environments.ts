@@ -10,7 +10,7 @@ export type EnvironmentLedger = Pick<
 >;
 
 /**
- * 메모리 장부의 환경과 배포의 컴퓨터(13단계). 배포 · 세션이 환경을 가리키는 규칙(그 테넌트의 보관하지 않은 환경)은 `memory-store.ts` 의 고용 ·
+ * 메모리 DB 의 환경과 배포의 컴퓨터(13단계). 배포 · 세션이 환경을 가리키는 규칙(그 테넌트의 보관하지 않은 환경)은 `memory-store.ts` 의 고용 ·
  * 세션 열기와 `memory-deployments.ts` 의 고침이 이 파일의 `usableEnvironment` 로 지킨다.
  *
  * ⚠ 기본 환경은 조직마다 하나다. Postgres 의 부분 유일 색인 `(tenant_id) where is_default` 와 같은 규칙이다.
@@ -35,7 +35,7 @@ const recordOf = (tenantId: string, environment: NewEnvironment, isDefault: bool
 });
 
 /**
- * 장부에서 꺼낸 줄의 복사본. 호스팅 · 메타데이터 칸이 생기기 전에 적힌 줄(파일 장부)에는 그 칸이 없어 기본값(클라우드 · 빈 메타데이터)을 채운다.
+ * DB 에서 꺼낸 줄의 복사본. 호스팅 · 메타데이터 칸이 생기기 전에 적힌 줄(파일 DB)에는 그 칸이 없어 기본값(클라우드 · 빈 메타데이터)을 채운다.
  * ⚠ 채우지 않으면 창구의 답을 읽는 쪽이 모양이 틀렸다고 보고 목록 전체를 비운다.
  */
 const view = (row: Environment): Environment => ({ ...structuredClone(row), hosting: row.hosting ?? "cloud", metadata: structuredClone(row.metadata ?? {}), secrets: structuredClone(row.secrets ?? secretsView(undefined)) });

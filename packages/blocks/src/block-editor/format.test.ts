@@ -5,7 +5,7 @@ import { parseBody, readsAsMarkdown, roundTrip } from "./format";
 /**
  * 본문의 꼴(노션 enhanced markdown)과 편집기의 문서를 오가는 검사. 편집기가 쓰는 확장 목록을 그대로 쓴다.
  *
- * ⚠ 같은 글이 한 번 오가도 바뀌지 않아야 한다. 바뀌면 열기만 해도 자동 저장이 판을 올리고, 다른 탭에서 연 사람이
+ * ⚠ 같은 글이 한 번 오가도 바뀌지 않아야 한다. 바뀌면 열기만 해도 자동 저장이 버전을 올리고, 다른 탭에서 연 사람이
  *    「다른 곳에서 먼저 고쳤어요」를 받는다.
  */
 const types = (body: string): ReadonlyArray<string> =>

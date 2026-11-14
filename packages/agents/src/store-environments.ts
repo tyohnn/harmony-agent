@@ -3,7 +3,7 @@ import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from ".
 import type { Metadata } from "./environment-metadata";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
 
-/** 환경을 만들 때 받는 칸. 비밀은 커널이 봉인한 모양(`sealedSecrets`)으로 넘기고, 초안의 `secrets`(값이 든 모양)는 장부가 읽지 않는다 */
+/** 환경을 만들 때 받는 칸. 비밀은 커널이 봉인한 모양(`sealedSecrets`)으로 넘기고, 초안의 `secrets`(값이 든 모양)는 DB 가 읽지 않는다 */
 export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string; readonly sealedSecrets?: StoredEnvironmentSecrets; readonly createdBy?: string };
 
 /** 환경의 고칠 칸. 받은 칸만 바꾼다. 설명을 `null` 로 주면 삭제한다 */
@@ -20,7 +20,7 @@ export interface EnvironmentPatch
 }
 
 /**
- * 장부의 포트 가운데 환경과 배포의 컴퓨터(13단계). `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 환경과 배포의 컴퓨터(13단계). `Store` 가 이 포트를 함께 든다.
  */
 export interface EnvironmentStore
 {
@@ -41,7 +41,7 @@ export interface EnvironmentStore
     /** 삭제한다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 삭제한다) */
     deleteEnvironment(tenantId: string, id: string): Promise<"deleted" | "in_use" | "default" | undefined>;
     /**
-     * 환경의 봉인한 비밀(2026-11-08). 장부는 풀지 않고 받은 그대로 돌려준다. 환경을 읽는 다른 연산은 이름 · 호스트 · 헤더만 싣는다.
+     * 환경의 봉인한 비밀(2026-11-08). DB 는 풀지 않고 받은 그대로 돌려준다. 환경을 읽는 다른 연산은 이름 · 호스트 · 헤더만 싣는다.
      * 그 테넌트에 없는 환경이면 `undefined`, 비밀이 없으면 빈 목록이다
      */
     environmentSecrets(tenantId: string, id: string): Promise<StoredEnvironmentSecrets | undefined>;

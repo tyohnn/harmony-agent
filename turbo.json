@@ -17,13 +17,13 @@
         "VERCEL_ENV"
     ],
     "globalPassThroughEnv": [
-        // 실물 세션을 여는 열쇠. 없으면 커널은 녹취 재생으로만 돈다
+        // 실물 세션을 여는 열쇠. 없으면 커널은 녹화 재생으로만 돈다
         "CLAUDE_API_KEY",
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_AUTH_TOKEN",
         "ANTHROPIC_BASE_URL",
         "AI_GATEWAY_API_KEY",
-        // turbo 가 걸러 내면 `KERNEL_MODE=real npm run dev` 가 재생 모드로, `DATABASE_URL` 은 파일 장부로 조용히 돈다
+        // turbo 가 걸러 내면 `KERNEL_MODE=real npm run dev` 가 재생 모드로, `DATABASE_URL` 은 파일 DB 로 조용히 돈다
         "KERNEL_MODE",
         "KERNEL_MODEL",
         "KERNEL_REPLAY_SPEED",

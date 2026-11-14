@@ -4,11 +4,11 @@
  *
  *   npm run lint                                        # 저장소 전체(turbo lint)
  *   npx turbo lint --filter=@os-playground/shell        # 한 곳만
- *   npx turbo lint --force -- --prune-suppressions      # 고쳐서 줄어든 장부를 깎는다
+ *   npx turbo lint --force -- --prune-suppressions      # 고쳐서 줄어든 DB 를 깎는다
  *
- * ⚠ **이미 있던 위반은 워크스페이스마다 `eslint-suppressions.json` 이 들고 있다.** 규칙은 모두 오류이고, 그 장부에
+ * ⚠ **이미 있던 위반은 워크스페이스마다 `eslint-suppressions.json` 이 들고 있다.** 규칙은 모두 오류이고, 그 DB 에
  *    적힌 자리만 통과한다. 경고로 두지 않은 것은 노란 줄이 쌓여도 아무도 읽지 않아서다. 새 위반은 그 자리에서 빨강이 되고,
- *    고쳐서 줄어든 장부는 위의 `--prune-suppressions` 로 깎는다. 장부를 늘리는 `--suppress-all` 은 규칙을 처음 들일
+ *    고쳐서 줄어든 DB 는 위의 `--prune-suppressions` 로 깎는다. DB 를 늘리는 `--suppress-all` 은 규칙을 처음 들일
  *    때만 쓴다.
  * ⚠ **떠 있는 Promise 검사는 타입 정보를 읽는다.** 저장소를 한 프로세스로 실행하면 메모리가 넘쳐서 워크스페이스마다
  *    따로 실행되고, 바뀌지 않은 워크스페이스는 turbo 캐시가 건너뛴다. ESLint 자체의 `--cache` 는 쓰지 않는다. 그 캐시는

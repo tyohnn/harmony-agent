@@ -31,7 +31,7 @@ import { WAKE_TEXT, sameSaid } from "./wake-text";
  *    사람 없이 연 실행은 쌓지 않는다. 정리기는 에이전트 공간에 쓰지 않는다.
  * ⚠ **코디네이터를 실행하는 말(`WAKE_TEXT`)로 연 턴은 쌓지 않는다**(2026-11-06 실물 시험). 일을 시키는 글과 진행 경과라 정리기가 지식처럼 적었다.
  * ⚠ 쌓지 못해도 턴은 그대로 간다. 호출하는 쪽이 실패를 서버 기록에만 남긴다.
- * ⚠ 녹취 재생에서도 쌓는다. 정리기가 실물 모드에서만 실행되므로 토큰을 쓰지 않는다.
+ * ⚠ 녹화 재생에서도 쌓는다. 정리기가 실물 모드에서만 실행되므로 토큰을 쓰지 않는다.
  */
 
 /** 그 턴의 말과 답. 사람의 메시지(`user.said`)와 답의 정본(`assistant.text`, 하위 에이전트의 답은 뺀다)이다 */
@@ -168,8 +168,8 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
 };
 
 /**
- * 사람이 올린 파일을 날것으로 쌓는다. 팀 · 프로젝트 공간의 글 파일만이고, 메모리 폴더 안의 파일(이미 메모리다)과 삭제한 판은 쌓지 않는다.
- * 청중은 그 공간의 채널이다. 정리할 때 그 판을 읽으므로 글은 담지 않는다.
+ * 사람이 올린 파일을 날것으로 쌓는다. 팀 · 프로젝트 공간의 글 파일만이고, 메모리 폴더 안의 파일(이미 메모리다)과 삭제한 버전은 쌓지 않는다.
+ * 청중은 그 공간의 채널이다. 정리할 때 그 버전을 읽으므로 글은 담지 않는다.
  */
 export const captureUpload = async (scope: SpaceScope, version: FileVersion, mediaType: string, config: KernelConfig, now: Date = new Date()): Promise<MemoryCapture | undefined> =>
 {

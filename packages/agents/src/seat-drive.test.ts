@@ -83,7 +83,7 @@ describe("받을 것과 삭제할 것", () =>
 {
     const remote = [file({ file: "project/a.md", path: "a.md", version: 2 }), file({ file: "project/b.md", path: "b.md", version: 1 })];
 
-    it("판이 다르거나 디스크에 없는 파일만 받는다. 바뀐 것이 없으면 아무것도 오가지 않는다", () =>
+    it("버전이 다르거나 디스크에 없는 파일만 받는다. 바뀐 것이 없으면 아무것도 오가지 않는다", () =>
     {
         expect(pullPlan(remote, [{ file: "project/a.md", version: 1 }, { file: "project/b.md", version: 1 }])).toEqual({ put: [remote[0]], remove: [] });
         expect(pullPlan(remote, [{ file: "project/a.md", version: 2 }, { file: "project/b.md", version: 1 }])).toEqual({ put: [], remove: [] });
@@ -92,7 +92,7 @@ describe("받을 것과 삭제할 것", () =>
         expect(pullPlan(remote, [], { files: 1, bytes: 8 }).put).toEqual([remote[0]]);
     });
 
-    it("드라이브에서 사라진 파일은 디스크에서도 삭제한다. 아직 올리지 않은 새 파일(판 0)은 둔다", () =>
+    it("드라이브에서 사라진 파일은 디스크에서도 삭제한다. 아직 올리지 않은 새 파일(버전 0)은 둔다", () =>
     {
         expect(pullPlan(remote, [{ file: "project/a.md", version: 2 }, { file: "project/b.md", version: 1 }, { file: "project/c.md", version: 4 }, { file: "project/새.md", version: 0 }]).remove).toEqual(["project/c.md"]);
     });

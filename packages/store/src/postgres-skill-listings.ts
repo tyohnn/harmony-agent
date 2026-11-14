@@ -3,7 +3,7 @@ import type { SkillListing, SkillListingFile, SkillListingStatus, SkillListingSt
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 독립 스킬 게시(`os.skill_listing` · `os.skill_listing_add`, `20261110003000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 독립 스킬 게시(`os.skill_listing` · `os.skill_listing_add`, `20261110003000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 전역 표라 읽기와 심사는 조직을 가리지 않는다. 올리기 · 거두기는 올린 조직(`publisher_tenant_id`)으로 좁힌다.
  * ⚠ 한 스킬의 활성 줄(심사 중 · 게시)은 부분 유일 색인이 하나로 지킨다. 겹쳐 올리면 `exists` 로 답한다.

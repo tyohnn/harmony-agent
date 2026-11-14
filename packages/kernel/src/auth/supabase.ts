@@ -16,7 +16,7 @@ import type { CookieJar, SetCookie } from "./cookies";
  *    0.12.7 의 `cookies.js` · `utils/chunker.js` 에서 확인). 접두가 없으면 JSON 그대로 읽는다.
  * ⚠ **비대칭 키(ES256 · RS256)만 받는다.** JWKS 는 비대칭 키만 내준다. HS256(공유 비밀)과 `none` 은 거절한다.
  * ⚠ 확인하는 칸: 서명 · `iss`(`<주소>/auth/v1`) · `aud` 에 `authenticated` · `exp` · `role` 이 `authenticated` · `sub` 가 uuid 꼴.
- *    `user_metadata` 는 사람이 고칠 수 있어 판정에 쓰지 않는다. 조직과 역할은 장부의 `member` 가 정한다.
+ *    `user_metadata` 는 사람이 고칠 수 있어 판정에 쓰지 않는다. 조직과 역할은 DB 의 `member` 가 정한다.
  * ⚠ JWKS 는 10분 담아 둔다. 모르는 `kid` 가 오면 1분에 한 번까지 다시 읽는다(Supabase 의 가장자리도 10분 담는다).
  * ⚠ 토큰을 새로 고치는 일은 하지 않는다. 끝난 토큰이면 들이지 않고, 브라우저의 Supabase 클라이언트가 새로 고친 쿠키를 다시 보낸다.
  */

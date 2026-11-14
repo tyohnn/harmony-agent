@@ -10,11 +10,11 @@
 
 ## 짧은 사이클
 
-고치기 → 녹취 재생 테스트(초 단위) → 실물 한 번 → 녹취 저장 → 그 녹취로 테스트 하나 → 커밋.
+고치기 → 녹화 재생 테스트(초 단위) → 실물 한 번 → 녹화 저장 → 그 녹화로 테스트 하나 → 커밋.
 
-- **녹취**는 실물 세션이 모델과 주고받은 호출을 적은 테이프(`recordings/<이름>/`)입니다. 재생은 테이프가 모델 대신 답하고 도구는 진짜로 실행되어 토큰을 쓰지 않습니다.
+- **녹화**는 실물 세션이 모델과 주고받은 호출을 적은 테이프(`recordings/<이름>/`)입니다. 재생은 테이프가 모델 대신 답하고 도구는 진짜로 실행되어 토큰을 쓰지 않습니다.
   시나리오가 바뀌면 **에이전트가 `npm run record -- <이름>` 으로 다시 뜹니다**.
-- **실물에서 본 것**은 `docs/findings.md` 에 근거(녹취 · 문서 · 추측)와 함께 적습니다. 추측이 줄어드는 것이 진척입니다.
+- **실물에서 본 것**은 `docs/findings.md` 에 근거(녹화 · 문서 · 추측)와 함께 적습니다. 추측이 줄어드는 것이 진척입니다.
 
 ## 개발 과정
 
@@ -33,15 +33,15 @@
 | 자리 | 무엇 |
 |---|---|
 | `apps/shell` | 사람이 보는 창(Next 16 · React 19 · tyohnn loam). 포트 3800, e2e 3801 |
-| `apps/console` | 앱 개발자의 콘솔. 창과 같은 커널 · 장부 · 로그인. 포트 3830, e2e 3831 |
+| `apps/console` | 앱 개발자의 콘솔. 창과 같은 커널 · DB · 로그인. 포트 3830, e2e 3831 |
 | `apps/extension` | 사람의 브라우저를 잇는 확장 |
 | `packages/session` · `agents` · `apps` | 도메인. 순수 함수와 Effect Schema 만 둔다 |
-| `packages/kernel` · `store` | 어댑터. Agent SDK · 녹취 재생 · 장부(파일 · Postgres) · 바이트 저장소 |
+| `packages/kernel` · `store` | 어댑터. Agent SDK · 녹화 재생 · DB(파일 · Postgres) · 바이트 저장소 |
 | `packages/ui` · `blocks` | tyohnn 에서 받은 컴포넌트(손대지 않고 다시 받는다)와 그것을 조합한 화면 형태 |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
 | `supabase/migrations` | `os` 스키마의 표 |
 | `examples/sample-project` · `sample-app` | 에이전트가 손댈 본보기 저장소와 본보기 앱 「할 일 카드」(포트 3820) |
-| `recordings/` | 실물 세션의 녹취. 커밋한다. 재생과 테스트의 재료다 |
+| `recordings/` | 실물 세션의 녹화. 커밋한다. 재생과 테스트의 재료다 |
 
 - 의존은 한 방향입니다. 앱 → 어댑터 · 도메인 → `core` · `shared`, 블록 → `ui` · `shared`. 층은 `packages/shared/scripts/check-dependencies.mjs` 의
   `LAYER` 표가 정하고, 새 패키지는 그 표에 줄을 더하는 것이 첫 작업입니다.
@@ -52,20 +52,20 @@
 
 ```
 npx -y npm@11.6.2 install
-npm run dev                                   # 창(3800). 커널은 녹취를 재생한다
+npm run dev                                   # 창(3800). 커널은 녹화를 재생한다
 KERNEL_MODE=real npm run dev                  # 실물 세션. 키는 CLAUDE_API_KEY → ANTHROPIC_API_KEY → AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
 scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 DATABASE_URL 을 찍는다(리눅스, 맥 · 윈도는 scripts/db-docker.sh)
-DATABASE_URL=… npx turbo test                 # Postgres 장부의 계약과 RLS 까지 잰다
+DATABASE_URL=… npx turbo test                 # Postgres DB 의 계약과 RLS 까지 잰다
 npm run pr:check                              # PR 전의 게이트. npm run test:scripts 는 그 스크립트의 시험
 ```
 
 ## 하지 않는 것
 
 - ❌ 원격 DB 에 직접 쓰기. 원격 마이그레이션은 Supabase 의 GitHub 연동이 `main` 머지에 맞춰 알아서 적용하니 사람에게 손으로 적용해 달라고 묻지 않습니다. 적용이 실패하면 사람이 준 로그로 고칩니다.
-- ❌ 검사를 끄거나 장부(크기 · CLAUDE.md · ESLint 억제)를 늘려 초록을 만들기. 장부는 줄어들기만 합니다.
-- ❌ 테스트에서 실물 모델 호출하기. 테스트는 녹취를 재생하고, 실물은 사람이 켜거나 에이전트가 `npm run record` 로 뜰 때만 실행됩니다.
+- ❌ 검사를 끄거나 예외 목록(크기 · CLAUDE.md · ESLint 억제)을 늘려 초록을 만들기. 예외 목록은 줄어들기만 합니다.
+- ❌ 테스트에서 실물 모델 호출하기. 테스트는 녹화를 재생하고, 실물은 사람이 켜거나 에이전트가 `npm run record` 로 뜰 때만 실행됩니다.
 - ❌ 작업 중의 push, 그리고 `pr:check` 를 백그라운드로 실행해 놓고 턴을 끝내기. 클라우드 스레드는 깨어날 때 실행되던 검사와 Postgres 를 잃습니다.
 
 ## 코드 스타일

@@ -100,7 +100,7 @@ describe("묶음 검사", () =>
         expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp({ k: { type: "streamable-http", url: "https://x.example.com/mcp", extensions: { "com.openai": { auth: { type: "api_key", headerScheme: "bearer" } } } } }) }))).toMatchObject({ ok: false, issues: [{ kind: "api-key-auth" }] });
     });
 
-    it("앱 번호 · 판 · 모르는 권한 · https 가 아닌 처리방침을 함께 든다", () =>
+    it("앱 번호 · 버전 · 모르는 권한 · https 가 아닌 처리방침을 함께 든다", () =>
     {
         const bad = plugin({ name: "Todo Cards", version: "v1", extensions: { "os-playground": { permissions: ["root"] }, "com.openai": { interface: { privacyPolicyURL: "http://x.example.com" } } } });
         const read = readBundle(files({ "plugin.json": bad, "mcp.json": mcp() }));
@@ -189,10 +189,10 @@ describe("묶음이 정하는 리뷰와 게시의 칸", () =>
     {
         const read = readBundle(withOpenai({
             review: { demo_recording_url: "https://v.example.com/demo" },
-            publication: { countries: ["KR", "US", "KR"], translations: { "ko-KR": { subtitle: "할 일 카드", description: "카드로 할 일을 적어요." } }, release_notes: "첫 판이에요." },
+            publication: { countries: ["KR", "US", "KR"], translations: { "ko-KR": { subtitle: "할 일 카드", description: "카드로 할 일을 적어요." } }, release_notes: "첫 버전이에요." },
         }));
 
-        expect(read).toMatchObject({ ok: true, bundle: { publication: { countries: ["KR", "US"], translations: { "ko-KR": { subtitle: "할 일 카드", description: "카드로 할 일을 적어요." } }, releaseNotes: "첫 판이에요.", demoRecordingUrl: "https://v.example.com/demo" } } });
+        expect(read).toMatchObject({ ok: true, bundle: { publication: { countries: ["KR", "US"], translations: { "ko-KR": { subtitle: "할 일 카드", description: "카드로 할 일을 적어요." } }, releaseNotes: "첫 버전이에요.", demoRecordingUrl: "https://v.example.com/demo" } } });
         expect(readBundle(withOpenai({}))).toMatchObject({ ok: true, bundle: { publication: { countries: [], translations: {} } } });
         expect(readBundle(withOpenai({ publication: { countries: [] } }))).toMatchObject({ ok: true, bundle: { publication: { countries: [] } } });
     });

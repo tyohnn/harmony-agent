@@ -24,7 +24,7 @@ import { seatOf } from "./access";
 import { type KernelConfig } from "./config";
 
 /**
- * 드라이브 API 의 문(`drive.ts` 가 쓴다). 호출한 이를 판정받는 쪽(사람 · 배포)과 판에 적을 쓴 이로 옮기고, 판정에 쓸 명부를 장부에서 읽어
+ * 드라이브 API 의 문(`drive.ts` 가 쓴다). 호출한 이를 판정받는 쪽(사람 · 배포)과 버전에 적을 쓴 이로 옮기고, 판정에 쓸 명부를 DB 에서 읽어
  * 공간 하나(`access`) · 파일 하나(`fileAccess`)를 판정한다. 판정 자체는 도메인의 `canRead` · `canWrite` · `canReadFile` · `canEditFile` 이다.
  *
  * ⚠ 파일 하나를 읽고 쓰는 길은 `fileAccess` 를 지난다. 공유받은 공간 · 그 대화의 청중 · 주인 공간인지가 여기서 함께 걸린다.
@@ -32,7 +32,7 @@ import { type KernelConfig } from "./config";
 /**
  * 드라이브를 호출한 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 호출된 앱이다.
  *
- * ⚠ 앱(`app_actor`)은 앱을 호출한 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 판의 쓴
+ * ⚠ 앱(`app_actor`)은 앱을 호출한 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 버전의 쓴
  *    이는 앱이다. `drive.read` · `drive.write` 의 동의는 그 앞에서 앱 API(`app-api.ts`)가 판정한다.
  */
 export type DriveCaller =
@@ -52,11 +52,11 @@ export interface Caller
     readonly author: FileAuthor;
     /** 세션의 이름으로 호출했으면 그 세션의 청중. 사람이 창에서 호출하면 없다 */
     readonly audience?: Audience;
-    /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 장부에서 꺼내 싣는다. 앱의 쓰기에는 서지 않는다 */
+    /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 DB 에서 꺼내 싣는다. 앱의 쓰기에는 서지 않는다 */
     readonly approved?: true;
 }
 
-/** 호출한 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 호출된 앱)은 `undefined` 다 */
+/** 호출한 이를 판정받는 쪽과 버전에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 호출된 앱)은 `undefined` 다 */
 export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | undefined> =>
 {
     if (by.type === "user_actor")
@@ -161,7 +161,7 @@ export interface FileAccess
     readonly roster: Roster & { readonly rows: ReadonlyArray<Project> };
     readonly spaceId: string | undefined;
     readonly file: FilePlacement;
-    /** 그 파일의 새 판을 쓸 수 있는가. 주인 공간이나 「고치기」로 공유받은 공간에 쓸 수 있다 */
+    /** 그 파일의 새 버전을 쓸 수 있는가. 주인 공간이나 「고치기」로 공유받은 공간에 쓸 수 있다 */
     readonly writable: boolean;
     /** 주인 공간에 쓸 수 있는가. 새 파일을 만들고 삭제하는 것은 주인 공간의 몫이다 */
     readonly owned: boolean;

@@ -3,9 +3,9 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 드라이브 파일의 다운로드하기 주소(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 드라이브 파일의 다운로드하기 주소(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 토큰의 해시로 줄을 찾고 그 줄의 조직을 돌려줄 뿐이다. 서명 대신 이 줄이 자격이라, 끝남 · 앱의 동의 · 공간의 판정은 커널이 받을 때마다 다시 본다.
+ * ⚠ DB 는 토큰의 해시로 줄을 찾고 그 줄의 조직을 돌려줄 뿐이다. 서명 대신 이 줄이 자격이라, 끝남 · 앱의 동의 · 공간의 판정은 커널이 받을 때마다 다시 본다.
  */
 const hash = (): string => `hash-${crypto.randomUUID()}`;
 
@@ -13,7 +13,7 @@ const line = (tokenHash: string, now: string, expiresAt: string) => ({ tokenHash
 
 export const driveDownloadContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("토큰의 해시로 줄을 찾고, 그 줄의 조직 · 앱 · 공간 · 경로 · 판을 돌려주며, 받은 때는 처음 한 번만 적는다", async () =>
+    it("토큰의 해시로 줄을 찾고, 그 줄의 조직 · 앱 · 공간 · 경로 · 버전을 돌려주며, 받은 때는 처음 한 번만 적는다", async () =>
     {
         const store = await ready();
         const token = hash();

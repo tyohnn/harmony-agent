@@ -1,7 +1,7 @@
 import type { ChannelScope } from "./channel";
 import { localTime } from "./channel-memory";
 
-/** 그 턴에 드라이브에 쓴 판 하나 */
+/** 그 턴에 드라이브에 쓴 버전 하나 */
 export interface WrittenFile
 {
     readonly space: string;
@@ -14,8 +14,8 @@ export interface WrittenFile
  * 이 한 줄을 싣는다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
  *
  * ⚠ **날짜별 일지 파일은 걷었다**(2026-11-06). 채널의 기억은 그 채널 공간의 `memory/` 이고 코디네이터가 MEMORY.md 를 고친다. 줄의 모양과 이름은
- *    지난 녹취의 브리핑과 맞추려고 그대로 둔다.
- * ⚠ **스레드의 상세는 장부의 메시지가 원본이다.** 코디네이터는 더 필요하면 링크의 `thread=<뿌리 메시지>` 로 `channel.read` 를 호출한다.
+ *    지난 녹화의 브리핑과 맞추려고 그대로 둔다.
+ * ⚠ **스레드의 상세는 DB 의 메시지가 원본이다.** 코디네이터는 더 필요하면 링크의 `thread=<뿌리 메시지>` 로 `channel.read` 를 호출한다.
  */
 export interface DigestLine
 {
@@ -28,7 +28,7 @@ export interface DigestLine
     readonly href: string;
     /** 스레드를 끝내며 남긴 결과 한두 줄. 없거나 비었으면 적지 않는다 */
     readonly result?: string;
-    /** 그 턴에 드라이브에 쓴 판 */
+    /** 그 턴에 드라이브에 쓴 버전 */
     readonly files: ReadonlyArray<WrittenFile>;
     readonly failed: boolean;
 }
@@ -39,7 +39,7 @@ export const threadHref = (channel: ChannelScope, messageId: string): string =>
 
 const linkText = (title: string): string => title.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s+/g, " ").trim();
 
-const fileText = (file: WrittenFile, channel: string): string => (file.space === channel ? `${file.path}(판 ${file.version})` : `${file.path}(${file.space}, 판 ${file.version})`);
+const fileText = (file: WrittenFile, channel: string): string => (file.space === channel ? `${file.path}(버전 ${file.version})` : `${file.path}(${file.space}, 버전 ${file.version})`);
 
 /** 끝난 스레드의 한 줄: 때 · 링크를 단 스레드 제목 · 끝낸 이 · 결과(있으면) · 쓴 파일(있으면) · 실패(실패한 턴이면) */
 export const digestLine = (line: DigestLine, timezone: string): string =>

@@ -21,7 +21,7 @@ export const paths = {
     logoutApi: (): string => "/api/auth/logout",
     meApi: (): string => "/api/me",
 
-    /** 내 앱(묶음 업로드와 판) */
+    /** 내 앱(묶음 업로드와 버전) */
     apps: (): string => "/apps",
     /** 앱 하나의 대시보드(7d-2)와 그 아래 화면들 */
     app: (appId: string): string => `/apps/${enc(appId)}`,

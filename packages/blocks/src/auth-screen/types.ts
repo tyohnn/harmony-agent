@@ -15,9 +15,9 @@ export interface AuthScreenProps
 {
     /** 왼쪽 위 제목. 굵게 나오는 앞말과 보통으로 나오는 뒷말 */
     readonly brand: { readonly strong: string; readonly rest: string };
-    /** 제목 아래 한두 줄. 로그인 판이 이미 할 일을 말하면 두지 않는다 */
+    /** 제목 아래 한두 줄. 로그인 버전이 이미 할 일을 말하면 두지 않는다 */
     readonly description?: React.ReactNode;
-    /** 오른쪽 판. 앱마다 다른 그림이고, 없으면 왼쪽만 선다 */
+    /** 오른쪽 버전. 앱마다 다른 그림이고, 없으면 왼쪽만 선다 */
     readonly showcase?: React.ReactNode;
     readonly children: React.ReactNode;
 }

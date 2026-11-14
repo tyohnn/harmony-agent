@@ -39,7 +39,7 @@ import { withAppClient, type BearerSource } from "./mcp-client";
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
  * ⚠ **커넥터 · 프로필 · 스캔은 전역 표다.** 설치 · 동의 · 금고는 지금처럼 호출한 조직(`config.tenantId`)의 표에 둔다.
- * ⚠ **기본 카탈로그는 처음 읽을 때 한 번 넣는다**(`ensureCatalog`). 장부마다 한 번이고, 같은 주소나 슬러그를 이미 개발자가 들고 있으면 덮지 않는다.
+ * ⚠ **기본 카탈로그는 처음 읽을 때 한 번 넣는다**(`ensureCatalog`). DB 마다 한 번이고, 같은 주소나 슬러그를 이미 개발자가 들고 있으면 덮지 않는다.
  * ⚠ **스캔은 사람이 누를 때만 실행된다.** 카탈로그를 넣을 때 바깥 서버를 두드리지 않는다(테스트와 오프라인 개발이 바깥에 닿지 않는다).
  * ⚠ **도메인 소유 확인의 토큰은 (프로필, 정준 주소)로 늘 같다.** 비밀이 아니어도 된다. 다른 프로필의 토큰과 다르기만 하면 그 도메인에 파일을 둘 수
  *    있는 쪽이 누구인지 가린다. 확인을 지나면 주인이 그 프로필로 바뀐다(같은 주소를 둘이 등록하면 확인한 쪽이 가져간다).
@@ -47,7 +47,7 @@ import { withAppClient, type BearerSource } from "./mcp-client";
  */
 const SCAN_TIMEOUT_MS = 8_000;
 
-// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 장부마다 한 번만 넣는다. 실패하면 삭제해 다음 부름이 다시 넣는다
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 DB 마다 한 번만 넣는다. 실패하면 삭제해 다음 부름이 다시 넣는다
 const holder = globalThis as typeof globalThis & { osPlaygroundCatalog?: WeakMap<Store, Promise<void>> };
 
 /** 운영의 클라이언트 번호들. 환경 변수 `KERNEL_OAUTH_CLIENT_<슬러그>` 에서 읽는다 */
@@ -83,7 +83,7 @@ const seed = async (store: Store, now: Date, env: NodeJS.ProcessEnv): Promise<vo
     }
 };
 
-/** 기본 카탈로그를 장부에 넣는다. 장부마다 한 번이다 */
+/** 기본 카탈로그를 DB 에 넣는다. DB 마다 한 번이다 */
 export const ensureCatalog = async (config: Pick<KernelConfig, "store">, now: Date = new Date(), env: NodeJS.ProcessEnv = process.env): Promise<void> =>
 {
     holder.osPlaygroundCatalog ??= new WeakMap();
@@ -211,7 +211,7 @@ const checkChallenge = async (connector: Connector, publisherId: string, base: s
 };
 
 /**
- * 스캔하고 장부에 덧붙인다. 두드릴 수 없었으면 커넥터를 `broken` 으로, 다시 닿으면 원래 상태로 실행한다.
+ * 스캔하고 DB 에 덧붙인다. 두드릴 수 없었으면 커넥터를 `broken` 으로, 다시 닿으면 원래 상태로 실행한다.
  *
  * ⚠ 한 번 확인한 개발자의 커넥터는 닿을 때마다 도메인도 다시 확인한다(제출할 때 · 하루 한 번의 다시 스캔 · 「다시 스캔」). 토큰이 그대로면 확인한 때를
  *    지금으로 고치고, 없으면(넘겨주기 · 4xx · 다른 글) `registered` 로 실행한다. 지금 읽지 못했으면(5xx · 늦음) 확인을 그대로 둔다.

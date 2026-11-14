@@ -6,12 +6,12 @@ import { postForm } from "./http";
 
 /**
  * 봉인한 OAuth 토큰 줄 하나를 쓰고 갱신하는 규칙. 조직의 앱 금고(`credentials.ts` 의 `bearerFor`)와 콘솔의 커넥터 연결(`connector-auth.ts` 의
- * `connectorBearer`)이 함께 쓴다. 줄마다 다른 것(장부의 메서드 · 봉인 문맥 · 다시 적는 칸)은 호출하는 쪽이 `TokenLedger` 로 넘긴다.
+ * `connectorBearer`)이 함께 쓴다. 줄마다 다른 것(DB 의 메서드 · 봉인 문맥 · 다시 적는 칸)은 호출하는 쪽이 `TokenLedger` 로 넘긴다.
  *
  * ⚠ **갱신은 그 줄의 잠금 안에서만 한다.** 잠근 뒤 줄을 다시 읽어, 그사이 다른 쪽이 갱신했거나(봉인한 글이 바뀜) 「다시 연결」로 적었으면 그것을 따른다.
  *    갱신 토큰은 돌려 쓰는 인가 서버가 많아 둘이 함께 갱신하면 한쪽이 거절당한다.
  * ⚠ 인가 서버가 잠시 답하지 못하면(`temporary`) 끝나지 않은 토큰을 그대로 쓰고, 거절하면(`invalid_grant` 등) 「다시 연결」로 적는다.
- * ⚠ **잠금을 얻지 못한 것(Postgres 의 `lock_timeout`, 55P03)만 「다른 쪽이 갱신하는 중」으로 보고 끝나지 않은 토큰을 쓴다.** 그 밖의 장부 오류는 남기고
+ * ⚠ **잠금을 얻지 못한 것(Postgres 의 `lock_timeout`, 55P03)만 「다른 쪽이 갱신하는 중」으로 보고 끝나지 않은 토큰을 쓴다.** 그 밖의 DB 오류는 남기고
  *    잠시 쓸 수 없는 것으로 답한다.
  */
 export interface TokenLine

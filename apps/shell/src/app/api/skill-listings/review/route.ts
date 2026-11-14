@@ -4,7 +4,7 @@ import { skillReviewQueue } from "@os-playground/kernel";
 
 import { asPerson } from "../../_lib/kernel";
 
-/** 심사를 기다리는 독립 스킬. 심사자만 본다(아니면 403). 판의 글은 심사에 쓰이므로 파일 내용도 싣는다 */
+/** 심사를 기다리는 독립 스킬. 심사자만 본다(아니면 403). 버전의 글은 심사에 쓰이므로 파일 내용도 싣는다 */
 export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();

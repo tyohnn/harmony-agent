@@ -56,7 +56,7 @@ const hiddenSegment = (path: string): boolean => path.split("/").some((part) => 
 /** 목록에 서는 메모리 파일인가. `memory/` 아래 `.md` 이고 MEMORY.md · PROFILE.md 가 아니며 숨은 자리가 아니다 */
 export const isMemoryFile = (path: string): boolean => isMemoryPath(path) && path.endsWith(".md") && path !== MEMORY_INDEX && path !== MEMORY_PROFILE && !hiddenSegment(path);
 
-/** frontmatter 에서 읽은 것과 장부의 칸. 드라이브 파일 줄의 `meta` 칸과 같은 모양이다(`memory-meta.ts`) */
+/** frontmatter 에서 읽은 것과 DB 의 칸. 드라이브 파일 줄의 `meta` 칸과 같은 모양이다(`memory-meta.ts`) */
 export type { MemoryMeta } from "./memory-meta";
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
@@ -141,7 +141,7 @@ export interface MemoryPlace
  * 채널의 메모리 자리의 경로. 팀 채널은 `/memories/team/<팀 슬러그>`, 프로젝트 채널은 `/memories/project` 다.
  *
  * ⚠ 팀은 이름이 아니라 슬러그로 호출한다(2026-11-06). 이름이 같은 팀이 한 조직에 둘 서면 경로가 겹치고, 이름을 바꾸면 적어 둔 경로가 깨지기 때문이다.
- *    슬러그는 장부가 만들 때 짓는다(`team-slug.ts`).
+ *    슬러그는 DB 가 만들 때 짓는다(`team-slug.ts`).
  */
 export const channelMemoryRoot = (kind: "team" | "project", slug: string): string => (kind === "project" ? `${MEMORY_ROOT}/project` : `${MEMORY_ROOT}/team/${slug}`);
 
@@ -278,7 +278,7 @@ export const memoryGuide = (places: ReadonlyArray<MemoryPlace>): string =>
             "- 지금 대화를 보는 사람보다 넓은 자리에 쓰면 거절되거나 사람에게 묻는다. 비밀번호나 키는 적지 않는다.",
         ].join("\n");
 
-/** 세션에 넣을 자리 하나의 재료. 커널이 장부에서 읽어 넘긴다 */
+/** 세션에 넣을 자리 하나의 재료. 커널이 DB 에서 읽어 넘긴다 */
 export interface PlacedMemory
 {
     readonly place: MemoryPlace;

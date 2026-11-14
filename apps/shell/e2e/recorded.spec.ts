@@ -5,11 +5,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveUntilIdle, composer, idle, newDm, readmeText, say, send, transcript } from "./helpers";
 
 /**
- * 실물 녹취를 재생한다. 녹취마다 테스트 하나다.
+ * 실물 녹화를 재생한다. 녹화마다 테스트 하나다.
  *
  * ⚠ 테이프(`recordings/<이름>/`)로 실행되는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 실행된다(2026-11-09). 모델이 지은 글(명령의 설명 · 답)은 그 테이프에서 왔다.
  *   다시 뜨면(`npm run record -- <이름>`) 바뀌므로 그 글을 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 사이드 패널의 묶음)은 그대로다.
- * ⚠ 재생은 녹취를 첫 메시지로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 실행되고, 옛 녹취는 뜰 때 선택한 것이 이벤트에 남아 있다.
+ * ⚠ 재생은 녹화를 첫 메시지로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 실행되고, 옛 녹화는 뜰 때 선택한 것이 이벤트에 남아 있다.
  */
 const ALWAYS = "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마";
 const ALWAYS_AGAIN = "같은 명령을 한 번 더 실행해 줘. 다른 명령은 실행하지 마";
@@ -48,7 +48,7 @@ const openFromMenu = async (page: Page, name: RegExp): Promise<void> =>
     await page.keyboard.press("Escape");
 };
 
-test.describe("실물 녹취", () =>
+test.describe("실물 녹화", () =>
 {
     test("「항상 허용」을 누르면 다음 턴에 같은 명령을 다시 묻지 않는다", async ({ page }) =>
     {
@@ -101,7 +101,7 @@ test.describe("실물 녹취", () =>
         await send(page, LINK_HAIKU);
         await approveUntilIdle(page);
 
-        // ⚠ 배포의 세션은 사라져도 되는 작업 폴더(`work/`)에서 고친다. 「바뀐 파일」 카드와 세션 정보의 결과물은 드라이브에 새 판을 올릴 때만 서므로 여기서는 서지 않는다
+        // ⚠ 배포의 세션은 사라져도 되는 작업 폴더(`work/`)에서 고친다. 「바뀐 파일」 카드와 세션 정보의 결과물은 드라이브에 새 버전을 올릴 때만 서므로 여기서는 서지 않는다
         await expect(approvals(page)).toHaveCount(0);
 
         const haiku = await contextOf(page);

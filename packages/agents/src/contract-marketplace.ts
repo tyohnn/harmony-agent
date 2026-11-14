@@ -4,9 +4,9 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱 스토어(7c)의 전역 표: 개발자 프로필 · 커넥터 · 스캔. `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 스토어(7c)의 전역 표: 개발자 프로필 · 커넥터 · 스캔. `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 전역 표라 테스트마다 번호 · 슬러그 · 주소 · 사람을 새로 짓는다. Postgres 장부는 같은 DB 를 여러 테스트가 함께 쓴다.
+ * ⚠ 전역 표라 테스트마다 번호 · 슬러그 · 주소 · 사람을 새로 짓는다. Postgres DB 는 같은 DB 를 여러 테스트가 함께 쓴다.
  */
 const fresh = (): string => crypto.randomUUID();
 

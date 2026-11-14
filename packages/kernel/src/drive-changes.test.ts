@@ -10,7 +10,7 @@ const lines = (prefix: string, count: number): string => Array.from({ length: co
 
 describe("드라이브의 변경 사항", () =>
 {
-    it("기준 판을 읽지 못한 파일은 견주지 않고 이름만 싣는다. 사실과 다른 diff 를 보이지 않는다", () =>
+    it("기준 버전을 읽지 못한 파일은 견주지 않고 이름만 싣는다. 사실과 다른 diff 를 보이지 않는다", () =>
     {
         const changes = driveChanges([{ path: "캠페인 공간/표.md", before: "unread", after: bytes("새 표\n") }]);
 

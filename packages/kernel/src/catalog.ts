@@ -20,10 +20,10 @@ import { errorText } from "./failure";
 /**
  * 세션의 목록과 꼬리표, 작업 폴더의 파일.
  *
- * ⚠ 목록의 행은 장부의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 이유)은 그 세션의 이벤트를 접어(`fold`) 얻는다.
- *    실행되는 세션은 메모리의 이벤트를, 아니면 장부의 이벤트를 읽는다.
- * ⚠ 보관한 세션은 목록에서 뺀다. 삭제하면 장부의 세션과 이벤트, 그리고 임시 작업 폴더를 함께 삭제한다(인스턴스의 홈 폴더는 남긴다).
- * ⚠ 보관하거나 삭제하면 구독한 앱에 `session.ended` 웹훅을 보낸다. 삭제할 때는 장부에서 삭제하기 전에 보낸다.
+ * ⚠ 목록의 행은 DB 의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 이유)은 그 세션의 이벤트를 접어(`fold`) 얻는다.
+ *    실행되는 세션은 메모리의 이벤트를, 아니면 DB 의 이벤트를 읽는다.
+ * ⚠ 보관한 세션은 목록에서 뺀다. 삭제하면 DB 의 세션과 이벤트, 그리고 임시 작업 폴더를 함께 삭제한다(인스턴스의 홈 폴더는 남긴다).
+ * ⚠ 보관하거나 삭제하면 구독한 앱에 `session.ended` 웹훅을 보낸다. 삭제할 때는 DB 에서 삭제하기 전에 보낸다.
  */
 export interface SessionSummary
 {
@@ -134,7 +134,7 @@ export const setSessionFlags = async (id: string, flags: { readonly archived?: b
     return updated;
 };
 
-/** 세션을 삭제한다. 실행되는 턴이 있으면 멈추고, 장부의 세션과 이벤트와 임시 작업 폴더를 삭제한다 */
+/** 세션을 삭제한다. 실행되는 턴이 있으면 멈추고, DB 의 세션과 이벤트와 임시 작업 폴더를 삭제한다 */
 export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
     const record = await visibleRecord(id, config);
@@ -159,7 +159,7 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
 
     await notifyEnded(config, id);
 
-    // ⚠ 장부의 예약은 세션과 함께 사라지지만 바깥 시계(Vercel Schedules)에 건 되풀이는 남는다. 삭제하기 전에 거둔다
+    // ⚠ DB 의 예약은 세션과 함께 사라지지만 바깥 시계(Vercel Schedules)에 건 되풀이는 남는다. 삭제하기 전에 거둔다
     const clock = wakeClock();
 
     for (const wake of await config.store.listSessionWakes(config.tenantId, { sessionId: id, status: "pending" }))

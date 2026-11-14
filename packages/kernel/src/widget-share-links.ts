@@ -9,12 +9,12 @@ import { creatorOf, fail, sourceOf, viewOf, type WidgetShareOutcome, type Widget
 /**
  * 앱 화면 공유의 공개 링크(2026-11-10, 3b). 조직에 공유한 화면에 딸린 스위치이고, 켜면 링크가 있는 누구나 로그인 없이 복사본을 본다.
  *
- * ⚠ **키는 켤 때 한 번만 돌려주고 장부에는 sha256 해시만 둔다**(사람이 「해시만 두기」를 고름). 잃으면 끄고 다시 켜 새 링크를 받는다. 옛 링크는 살아나지 않는다.
+ * ⚠ **키는 켤 때 한 번만 돌려주고 DB 에는 sha256 해시만 둔다**(사람이 「해시만 두기」를 고름). 잃으면 끄고 다시 켜 새 링크를 받는다. 옛 링크는 살아나지 않는다.
  * ⚠ 켜고 끄는 사람은 만든 사람과 조직 소유자다(도메인의 `canManageShare`). DM · 비공개 채널의 화면이면 켤 때도 확인을 받는다(`needs-confirm`).
  *    세션을 삭제해 넓이를 알 수 없으면 확인을 받는다.
- * ⚠ 공개 링크로 여는 길(`publicShare`)은 호출하는 사람이 없다. 장부의 해시로 공유와 그 조직을 찾고, 만든 사람이 그 조직에 남아 있을 때만 보인다.
+ * ⚠ 공개 링크로 여는 길(`publicShare`)은 호출하는 사람이 없다. DB 의 해시로 공유와 그 조직을 찾고, 만든 사람이 그 조직에 남아 있을 때만 보인다.
  *    보이는 것은 앱 이름 · 공유한 때 · 복사본뿐이다(`publicShareView`). 틀린 키 · 끈 링크 · 끝낸 공유는 모두 `missing` 이고 어느 조직인지 말하지 않는다.
- * ⚠ 조직 소유자는 공개 링크를 막을 수 있다(2026-11-11, 7단계, `sharePolicy` · `setSharePolicy`). 막으면 장부가 그 조직의 해시를 모두 걷고,
+ * ⚠ 조직 소유자는 공개 링크를 막을 수 있다(2026-11-11, 7단계, `sharePolicy` · `setSharePolicy`). 막으면 DB 가 그 조직의 해시를 모두 걷고,
  *    켜기는 누구든 `public-links-off` 다. 다시 허용해도 옛 링크는 살아나지 않는다. 여는 길도 설정을 한 번 더 본다.
  */
 export interface PublishedShare
@@ -98,13 +98,13 @@ export const unpublishShare = async (shareId: string, config: KernelConfig, now:
 };
 
 /**
- * 공개 링크로 연 화면. 로그인하지 않은 사람이 열므로 설정 없이 장부만 받는다. 장부만 읽고 앱 서버를 호출하지 않는다
+ * 공개 링크로 연 화면. 로그인하지 않은 사람이 열므로 설정 없이 DB 만 받는다. DB 만 읽고 앱 서버를 호출하지 않는다
  */
 export const publicShare = async (token: string, store: Store): Promise<WidgetShareOutcome<PublicWidgetShare>> =>
 {
     const found = TOKEN.test(token) ? await store.findWidgetShareByPublicHash(hashOf(token)) : undefined;
     const member = found === undefined ? undefined : await creatorOf(store, found.tenantId, found.share);
-    // 막을 때 해시를 걷으므로 여기 닿지 않는다. 장부가 어긋나도 막은 조직의 화면은 열지 않는다
+    // 막을 때 해시를 걷으므로 여기 닿지 않는다. DB 가 어긋나도 막은 조직의 화면은 열지 않는다
     const open = found !== undefined && (await store.getSharePolicy(found.tenantId)).publicLinks;
 
     return found === undefined || member === undefined || !open ? fail("missing") : { ok: true, value: publicShareView(found.share) };

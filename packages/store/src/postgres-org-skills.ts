@@ -5,12 +5,12 @@ import type { OrgSkill, OrgSkillStore, ReviewStatus, SkillFile, SkillReview, Ski
 import { actorValues, iso, toActor, type ActorColumns, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 독립 스킬(`os.org_skill` · `os.org_skill_version`, `20261106007000`, 판의 파일 `os.org_skill_file`, `20261107002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 독립 스킬(`os.org_skill` · `os.org_skill_version`, `20261106007000`, 버전의 파일 `os.org_skill_file`, `20261107002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 외래 키가 던지기 전에 조건으로 먼저 걸러 `undefined` 로 답한다(만든 사람 · 올린 이가 이 조직에 있는지). 번호가 uuid 꼴이 아니면 Postgres 가 던지므로 묻기 전에 걸러 없는 것으로 답한다.
  * ⚠ 붙이기(`os.attachment`)는 2026-11-11 에 걷었다. 이 파일은 그 표를 더 읽고 쓰지 않는다. 표를 삭제하는 마이그레이션은 다음 PR 이다.
- * ⚠ 새 판의 번호는 스킬 행을 `for update` 로 잡고 센다. 두 사람이 겹쳐 올려도 번호가 겹치지 않는다.
+ * ⚠ 새 버전의 번호는 스킬 행을 `for update` 로 잡고 센다. 두 사람이 겹쳐 올려도 번호가 겹치지 않는다.
  */
 interface SkillRow
 {
@@ -102,7 +102,7 @@ const MEMBER = (tenant: string, user: string): string => `exists (select 1 from 
 
 export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStore =>
 {
-    /** 판의 파일들. 판을 주지 않으면 그 스킬의 모든 판의 것이고, 경로의 바이트 차례다 */
+    /** 버전의 파일들. 버전을 주지 않으면 그 스킬의 모든 버전의 것이고, 경로의 바이트 차례다 */
     const filesOf = (tenantId: string, skillId: string, version?: number): Promise<ReadonlyArray<FileRow>> =>
         rows<FileRow>(
             "select version, path, size, sha256, media_type from os.org_skill_file where tenant_id = $1 and skill_id = $2 and ($3::integer is null or version = $3) order by version, path collate \"C\"",
@@ -290,7 +290,7 @@ export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStor
             return undefined;
         }
 
-        // ⚠ 점검하지 않은 판일 때만 적는다. 승인은 그 판이 아직 제안일 때만이고, 사람이 먼저 정했으면 상태를 그대로 둔다
+        // ⚠ 점검하지 않은 버전일 때만 적는다. 승인은 그 버전이 아직 제안일 때만이고, 사람이 먼저 정했으면 상태를 그대로 둔다
         const [changed] = await rows<VersionRow>(
             `update os.org_skill_version set
                  review_status = $4, review_summary = $5, review_findings = $6::jsonb, reviewer = $7, reviewed_at = $8,

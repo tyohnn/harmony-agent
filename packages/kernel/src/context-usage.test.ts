@@ -62,7 +62,7 @@ describe("문맥의 항목별 크기", () =>
         expect(event.agents).toEqual([{ agentType: "reviewer", source: "projectSettings", tokens: 90 }]);
     });
 
-    it("옮긴 이벤트는 녹취에 적었다가 그대로 다시 읽힌다", () =>
+    it("옮긴 이벤트는 녹화에 적었다가 그대로 다시 읽힌다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
         const event = contextUsageEvent(response);

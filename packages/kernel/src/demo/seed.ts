@@ -25,7 +25,7 @@ import { CAMPLINE, DEMO_FILES, DEMO_MESSAGES, DEMO_PEOPLE, MARKETING_TEAM } from
  * | 드라이브 · 메모리 | 공용 공간의 회사 소개 · 제품 목록, 팀과 프로젝트의 문서, 팀 · 프로젝트의 `memory/` |
  * | 채널 | 사람이 남긴 본문 몇 줄(아무도 호출하지 않는다) |
  *
- * ⚠ **화면과 같은 커널 함수로 만든다**(템플릿 넣기 · 프로젝트 열기 · 드라이브 쓰기). 그 함수들이 지키는 판정이 그대로 걸린다. 장부를 바로 호출하는
+ * ⚠ **화면과 같은 커널 함수로 만든다**(템플릿 넣기 · 프로젝트 열기 · 드라이브 쓰기). 그 함수들이 지키는 판정이 그대로 걸린다. DB 를 바로 호출하는
  *    것은 계정 · 구성원(로컬 시드와 같다)과 채널 본문의 사람 말(받는 이 없이 남기는 길이 커널에 없다)뿐이다.
  * ⚠ **세션을 하나도 열지 않는다.** 모델을 호출하지 않으므로 띄우는 것만으로 토큰이 나가지 않는다. 다만 배포는 활성으로 서므로 실물 모드에서는 일정
  *    (월요일 9시 리서치 · 금요일 17 · 18시 보고)이 오면 깬다.
@@ -59,7 +59,7 @@ const writeAll = async (scope: SpaceScope, files: ReadonlyArray<{ readonly path:
 {
     for (const file of files)
     {
-        // ⚠ 템플릿이 먼저 쓴 프레임(캠페인 브리프)은 판 1 이 있어 baseVersion 을 주지 않고 새 판으로 덮는다
+        // ⚠ 템플릿이 먼저 쓴 프레임(캠페인 브리프)은 버전 1 이 있어 baseVersion 을 주지 않고 새 버전으로 덮는다
         const written = await writeDriveFile(scope, { path: file.path, content: file.content }, { type: "user_actor", userId: LOCAL_USER.id }, config, now);
 
         if (written?.kind !== "written")
@@ -156,7 +156,7 @@ export const seedDemo = async (env: KernelEnv, now: Date = new Date()): Promise<
         [{ kind: "project", projectId: launch.project.id }, DEMO_FILES.launch],
     ];
 
-    // ⚠ 차례로 쓴다. 파일 장부는 한 파일에 덮어 적으므로 한꺼번에 쓰면 판이 엇갈릴 수 있다
+    // ⚠ 차례로 쓴다. 파일 DB 는 한 파일에 덮어 적으므로 한꺼번에 쓰면 버전이 엇갈릴 수 있다
     for (const [scope, list] of places)
     {
         if (!await writeAll(scope, list, owner, now))

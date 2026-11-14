@@ -7,10 +7,10 @@
  * | `type` | frontmatter | `entity` · `decision` · `project` · `reference` · `feedback`. Living Brain 의 버킷 대신 위계와 이 칸이 갈래를 맡는다 |
  * | `status` | frontmatter | `active` · `contested` · `stale` · `deprecated` · `archived`. 사람이나 정리기가 적는다 |
  * | `pinned` | frontmatter | 고정한 것. 프롬프트 인덱스의 맨 앞에 서고 낡음 처리하지 않는다 |
- * | `lastReferencedAt` | 커널(장부에만) | 에이전트가 그 파일을 실제로 연 때. 목록에 실리거나 검색에 걸린 것으로는 오르지 않는다 |
- * | `contested` | 정리기(장부에만) | 새로 배운 것과 적힌 것이 맞지 않은 자리. 사람이 선택할 때까지 남는다 |
+ * | `lastReferencedAt` | 커널(DB 에만) | 에이전트가 그 파일을 실제로 연 때. 목록에 실리거나 검색에 걸린 것으로는 오르지 않는다 |
+ * | `contested` | 정리기(DB 에만) | 새로 배운 것과 적힌 것이 맞지 않은 자리. 사람이 선택할 때까지 남는다 |
  *
- * ⚠ **장부에만 있는 두 칸은 새 판을 써도 이어진다**(`nextMeta`). frontmatter 를 읽어 meta 를 새로 적을 때 지난 줄의 두 칸을 옮긴다. 판이 오를 때마다
+ * ⚠ **DB 에만 있는 두 칸은 새 버전을 써도 이어진다**(`nextMeta`). frontmatter 를 읽어 meta 를 새로 적을 때 지난 줄의 두 칸을 옮긴다. 버전이 오를 때마다
  *    읽은 때나 충돌이 사라지면 낡음 판정과 사람의 선택하기가 흔들린다. 충돌을 걷는 길은 사람이 선택하는 것(`settleContest`) 하나다.
  */
 export const MEMORY_TYPES = ["entity", "decision", "project", "reference", "feedback"] as const;
@@ -31,7 +31,7 @@ export interface ContestedClaim
     readonly existing: string;
     /** 새 주장을 낸 capture */
     readonly captureId: string;
-    /** 새 주장을 받아들인 판의 내용을 둔 파일(같은 공간의 `memory/.contested/…`) */
+    /** 새 주장을 받아들인 버전의 내용을 둔 파일(같은 공간의 `memory/.contested/…`) */
     readonly proposal: string;
     readonly at: string;
 }
@@ -69,7 +69,7 @@ export const metaOfFields = (fields: ReadonlyMap<string, string>): MemoryMeta =>
     };
 };
 
-/** 새 판의 meta. frontmatter 에서 읽은 것에 지난 줄의 장부 칸(읽은 때 · 충돌)을 옮긴다 */
+/** 새 버전의 meta. frontmatter 에서 읽은 것에 지난 줄의 DB 칸(읽은 때 · 충돌)을 옮긴다 */
 export const nextMeta = (previous: MemoryMeta | undefined, written: MemoryMeta): MemoryMeta => ({
     ...written,
     ...(previous?.lastReferencedAt === undefined ? {} : { lastReferencedAt: previous.lastReferencedAt }),
@@ -96,7 +96,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * 지금의 상태. 충돌이 남았으면 `contested`, 사람이나 정리기가 적은 상태가 있으면 그것, 고정한 것은 `active`, 오래 읽히지 않았으면 `stale` 이다.
  *
- * ⚠ `stale` 은 장부에 적지 않고 읽을 때 셈한다. 다시 읽으면 바로 `active` 로 돌아온다.
+ * ⚠ `stale` 은 DB 에 적지 않고 읽을 때 셈한다. 다시 읽으면 바로 `active` 로 돌아온다.
  */
 export const effectiveStatus = (meta: MemoryMeta | undefined, updatedAt: string, now: Date): MemoryStatus =>
 {

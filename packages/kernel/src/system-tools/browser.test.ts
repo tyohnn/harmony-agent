@@ -31,7 +31,7 @@ afterAll(() =>
     temp.cleanup();
 });
 
-/** 세션 하나를 장부에 세우고 첫 메시지를 적는다. 채널 세션이면 그 채널을 머리에 적는다 */
+/** 세션 하나를 DB 에 세우고 첫 메시지를 적는다. 채널 세션이면 그 채널을 머리에 적는다 */
 const sessionWith = async (person: string, options: { readonly dm: boolean; readonly said: SessionEvent }): Promise<string> =>
 {
     const id = crypto.randomUUID();

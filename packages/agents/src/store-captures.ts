@@ -1,7 +1,7 @@
 import type { CaptureStatus, MemoryCapture, NewCapture } from "./memory-capture";
 
 /**
- * 장부의 포트 가운데 메모리의 날것(capture, 2026-11-06). 조직 하나 · 키(`originRef`) 하나에 한 줄이다. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 메모리의 날것(capture, 2026-11-06). 조직 하나 · 키(`originRef`) 하나에 한 줄이다. `Store` 가 이 포트를 함께 든다.
  *
  * ⚠ 같은 키를 다시 넣으면 넣지 않고 `undefined` 다. 날것의 배포는 그 조직의 배포여야 한다(Postgres 는 외래 키가 지킨다).
  * ⚠ **잡기(`claimCaptures`)는 서버가 여럿이어도 한 날것을 한 번만 내준다.** 기다리는 것과, `staleBefore` 보다 먼저 잡혔는데 아직 `compiling` 인 것을

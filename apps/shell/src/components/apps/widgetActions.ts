@@ -289,7 +289,7 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
             return;
         }
         case "set-state":
-            // ⚠ 화면이 저장한 값은 화면이 이미 안다. 장부를 돌아온 같은 값을 다시 알리지 않게 `shown` 도 고친다
+            // ⚠ 화면이 저장한 값은 화면이 이미 안다. DB 를 돌아온 같은 값을 다시 알리지 않게 `shown` 도 고친다
             host.states.set(toolUseId, action.state);
             live.shown = live.shown === undefined ? undefined : { ...live.shown, state: action.state };
             clearTimeout(live.timer);

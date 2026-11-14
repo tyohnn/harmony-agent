@@ -6,7 +6,7 @@ import { Schema } from "effect";
  * - 환경 변수(`env_vars`): 세션의 셸에 들어가는 이름과 값.
  * - 네트워크 시크릿(`network`): 호스트 하나에 묶인 토큰. 그 호스트로 가는 요청의 헤더에만 넣고 에이전트에게는 보이지 않는다.
  *
- * ⚠ **값은 쓰기만 한다.** 받는 모양(`EnvironmentSecretsDraft`)에만 값이 있고, 장부는 봉인한 글(`sealed`)만 두며, 밖으로 내는 모양
+ * ⚠ **값은 쓰기만 한다.** 받는 모양(`EnvironmentSecretsDraft`)에만 값이 있고, DB 는 봉인한 글(`sealed`)만 두며, 밖으로 내는 모양
  *    (`EnvironmentSecretsView`)에는 이름 · 호스트 · 헤더만 있다. 고칠 때 값을 비워 보내면 같은 이름(호스트)의 봉인한 값을 그대로 둔다.
  * ⚠ 다른 계정을 쓰려면 환경을 하나 더 만든다. 세션 · 배포마다 비밀을 선택하는 자리는 없다.
  */
@@ -33,7 +33,7 @@ export type EnvVarDraft = typeof EnvVarDraft.Type;
 export type NetworkSecretDraft = typeof NetworkSecretDraft.Type;
 export type EnvironmentSecretsDraft = typeof EnvironmentSecretsDraft.Type;
 
-/** 장부에 두는 모양. 값은 봉인한 글이다 */
+/** DB 에 두는 모양. 값은 봉인한 글이다 */
 export interface StoredEnvironmentSecrets
 {
     readonly env_vars: ReadonlyArray<{ readonly name: string; readonly sealed: string }>;
@@ -77,7 +77,7 @@ const RESERVED_ENV = /^(ANTHROPIC_|OS_PLAYGROUND_|CLAUDE_)|^(PATH|HOME|SHELL|USE
 
 /**
  * 세션에 실어도 되는 환경 변수 이름 · 시크릿 호스트인지. 저장할 때의 검사(`secretIssues`)와 같은 규칙을 실을 때 한 번 더 건다.
- * 규칙이 생기기 전에 적힌 줄이나 장부에 바로 적힌 줄이 실행기의 이름을 덮거나 와일드카드에 토큰을 묶지 못하게 한다.
+ * 규칙이 생기기 전에 적힌 줄이나 DB 에 바로 적힌 줄이 실행기의 이름을 덮거나 와일드카드에 토큰을 묶지 못하게 한다.
  */
 export const envNameUsable = (name: string): boolean => name.length <= ENV_VAR_NAME_LIMIT && ENV_NAME.test(name) && !RESERVED_ENV.test(name);
 
@@ -181,7 +181,7 @@ export const secretIssues = (draft: EnvironmentSecretsDraft, validHost: (host: s
 };
 
 /**
- * 검사를 지난 초안을 장부에 둘 모양으로. 값이 있는 줄은 `seal` 로 봉인하고, 값을 비운 줄은 같은 이름(호스트)의 봉인한 글을 그대로 옮긴다.
+ * 검사를 지난 초안을 DB 에 둘 모양으로. 값이 있는 줄은 `seal` 로 봉인하고, 값을 비운 줄은 같은 이름(호스트)의 봉인한 글을 그대로 옮긴다.
  * 초안에 없는 줄은 삭제한다. `seal` 은 줄의 자리(`env:<이름>` · `host:<호스트>`)를 문맥으로 받는다.
  */
 export const sealSecrets = (draft: EnvironmentSecretsDraft, existing: StoredEnvironmentSecrets, seal: (plain: string, slot: string) => string): StoredEnvironmentSecrets =>

@@ -346,7 +346,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(calls.at(-1)).toEqual({ name: "show_pdf", args: input });
     });
 
-    it("주소는 불투명한 토큰이라 조직 · 공간 · 경로를 싣지 않고, 그 판의 바이트를 5분 동안만 준다", async () =>
+    it("주소는 불투명한 토큰이라 조직 · 공간 · 경로를 싣지 않고, 그 버전의 바이트를 5분 동안만 준다", async () =>
     {
         const path = await saveFile("계약/주소.pdf", "%PDF 원본", "application/pdf");
         const url = argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url;
@@ -371,7 +371,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(await readSignedDrive("", systemConfig(), now)).toEqual({ ok: false, reason: "forbidden" });
     });
 
-    it("앱이 처음 받은 때가 장부에 남고, 그 앱의 받은 줄로 나열된다", async () =>
+    it("앱이 처음 받은 때가 DB 에 남고, 그 앱의 받은 줄로 나열된다", async () =>
     {
         const path = await saveFile("계약/기록.pdf", "%PDF 기록", "application/pdf");
         const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-b" }, config)).url);
@@ -433,16 +433,16 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).name).toBe("위험.pdf");
     });
 
-    it("주소를 지은 뒤 파일을 고쳐도 주소는 지은 때의 판을 준다", async () =>
+    it("주소를 지은 뒤 파일을 고쳐도 주소는 지은 때의 버전을 준다", async () =>
     {
-        const path = await saveFile("계약/판.pdf", "%PDF 첫 판", "application/pdf");
+        const path = await saveFile("계약/버전.pdf", "%PDF 첫 버전", "application/pdf");
         const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url);
 
-        await writeDriveFile(org, { path, content: new TextEncoder().encode("%PDF 둘째 판"), mediaType: "application/pdf", baseVersion: 1 }, { type: "user_actor", userId: LOCAL_USER.id }, config);
+        await writeDriveFile(org, { path, content: new TextEncoder().encode("%PDF 둘째 버전"), mediaType: "application/pdf", baseVersion: 1 }, { type: "user_actor", userId: LOCAL_USER.id }, config);
 
         const read = await readSignedDrive(token, systemConfig());
 
-        expect(read.ok && new TextDecoder().decode(read.bytes)).toBe("%PDF 첫 판");
+        expect(read.ok && new TextDecoder().decode(read.bytes)).toBe("%PDF 첫 버전");
     });
 
     it("「항상 이 앱으로 열기」는 형식마다 한 줄이라, 같은 형식의 다른 파일은 선택하지 않고 열고 다른 형식은 선택하게 한다", async () =>

@@ -1,7 +1,7 @@
 /**
  * 목록 위 조건 띠의 순수 규칙. 기간 · 검색 · 상태를 클라이언트에서 거른다(Console 의 목록 필터를 따른다).
  *
- * ⚠ 검색은 이름의 부분 일치이거나 번호의 정확한 일치다(「이름 또는 정확한 번호」). 번호는 화면에 보이는 번호(`agent_…`)와 장부의 번호를 모두 받는다.
+ * ⚠ 검색은 이름의 부분 일치이거나 번호의 정확한 일치다(「이름 또는 정확한 번호」). 번호는 화면에 보이는 번호(`agent_…`)와 DB 의 번호를 모두 받는다.
  * ⚠ 시각은 넣어 받는다(`now`). 렌더 중에 `Date.now()` 를 호출하지 않으므로 첫 그리기 전(`undefined`)에는 기간으로 거르지 않는다.
  */
 export type Period = "all" | "today" | "hour" | "day" | "week" | "month";
@@ -72,7 +72,7 @@ export const middleEllipsis = (text: string, max = 18): string =>
     return `${text.slice(0, head)}…${text.slice(text.length - (keep - head))}`;
 };
 
-/** 화면에 보이는 번호. 장부의 번호(UUID)에서 하이픈을 걷고 24자만 남겨 종류 접두어를 붙인다(Console 의 `agent_…` 꼴) */
+/** 화면에 보이는 번호. DB 의 번호(UUID)에서 하이픈을 걷고 24자만 남겨 종류 접두어를 붙인다(Console 의 `agent_…` 꼴) */
 export const displayId = (kind: "agent" | "depl" | "env" | "sesn", id: string): string => `${kind}_${id.replace(/-/g, "").slice(0, 24)}`;
 
 /** 줄 목록에서 보관한 것을 가리는 「상태」 조건. 기본은 「활성」이다 */

@@ -14,7 +14,7 @@ import { deleteThread, editComment, EMPTY_COMMENTS_VERSION, openThread, replyThr
 
 /**
  * 앱 화면에 다는 댓글(2026-11-09, 2a). 스레드는 그 세션을 볼 수 있는 사람이 함께 보고, 세션을 읽는 판정(`loadSession`)을 그대로 지난다.
- * 세션은 턴을 실행하지 않고 장부에 `app.widget` 이벤트를 바로 적어 세운다.
+ * 세션은 턴을 실행하지 않고 DB 에 `app.widget` 이벤트를 바로 적어 세운다.
  */
 const NOW = new Date("2026-11-09T09:00:00.000Z");
 const JISU = { userId: "00000000-0000-4000-8000-0000000003a1", name: "김지수" };

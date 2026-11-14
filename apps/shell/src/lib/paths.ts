@@ -83,7 +83,7 @@ export const paths = {
         `${channel.kind === "team" ? `/teams/${enc(channel.teamId)}` : `/projects/${enc(channel.projectId)}`}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}`,
     /** 사용자 지정 › 팀 템플릿 목록 */
     templates: (): string => "/customize/templates",
-    /** 팀 템플릿 하나(구성 · 팀원 · 일정 · 공간 템플릿 · 판 내력) */
+    /** 팀 템플릿 하나(구성 · 팀원 · 일정 · 공간 템플릿 · 버전 내력) */
     template: (id: string): string => `/customize/templates/${enc(id)}`,
     /** 템플릿을 조직에 넣는 마법사 */
     injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
@@ -109,7 +109,7 @@ export const paths = {
     linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 삭제한다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
-    /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(판이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
+    /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(버전이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
     skills: (view?: CustomizeView): string => withView("/customize/skills", view),
     skill: (id: string): string => `/customize/skills/${enc(id)}`,
     /** 사용자 지정 › 스킬 › 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다) */
@@ -223,7 +223,7 @@ export const paths = {
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
     skillApi: (id: string): string => `/api/skills/${enc(id)}`,
     skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,
-    /** 스킬 판의 파일 하나의 바이트. 글은 `text/plain` 으로 온다 */
+    /** 스킬 버전의 파일 하나의 바이트. 글은 `text/plain` 으로 온다 */
     skillFileApi: (id: string, version: number, path: string): string => `/api/skills/${enc(id)}/versions/${version}/file?path=${enc(path)}`,
     /** 설치한 앱 하나와 삭제 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
@@ -246,16 +246,16 @@ export const paths = {
     appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
     /** 호출한 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
-    /** 내 묶음(`GET`)과 ZIP 업로드(`POST`), 판 써 보기 · 검사 · 내기 */
+    /** 내 묶음(`GET`)과 ZIP 업로드(`POST`), 버전 써 보기 · 검사 · 내기 */
     /** 제출 하나와 상태 옮기기 */
     /** 스토어의 앱 탭과 앱 하나(`GET`) · 설치하기(`POST`) */
     storeAppsApi: (): string => "/api/store/apps",
-    /** 스토어 앱의 지금 판의 파일(스킬마다의 SKILL.md) */
+    /** 스토어 앱의 지금 버전의 파일(스킬마다의 SKILL.md) */
     storeAppFilesApi: (slug: string): string => `/api/store/apps/${enc(slug)}/files`,
     /** 스토어 앱마다 사용 현황(도입률 · 활동 · 많이 사용됨) */
     storeSkillUsageApi: (): string => "/api/store/skill-usage",
     storeAppApi: (slug: string): string => `/api/store/apps/${enc(slug)}`,
-    /** 스토어 앱의 로고. 판 번호를 붙여 새 판이 게시되면 다시 받는다 */
+    /** 스토어 앱의 로고. 버전 번호를 붙여 새 버전이 게시되면 다시 받는다 */
     storeAppLogoApi: (slug: string, versionId: string): string => `/api/store/apps/${enc(slug)}/logo?v=${enc(versionId)}`,
     /** 딥링크 「앱 열기」가 갈 곳 */
     appOpenApi: (appId: string, prompt?: string): string => `/api/apps/${enc(appId)}/open${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
@@ -303,13 +303,13 @@ export const paths = {
     projectCoordinatorApi: (id: string): string => `/api/projects/${enc(id)}/coordinator`,
     /** 공간 하나의 지금 파일 */
     driveApi: (space: SpaceScope): string => `/api/drive?space=${enc(spaceParam(space))}`,
-    /** 파일 하나를 읽는 주소(경로를 주면)와 새 판을 쓰는 주소(주지 않으면) */
+    /** 파일 하나를 읽는 주소(경로를 주면)와 새 버전을 쓰는 주소(주지 않으면) */
     driveFileApi: (space: SpaceScope, path?: string, version?: number): string =>
         `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}${version === undefined ? "" : `&version=${version}`}`,
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
     /** 링크 파일 하나를 연다(`POST`). 열 앱을 선택하고 기억하거나, 기억을 삭제하고 다시 선택한다 */
     driveOpenApi: (space: SpaceScope, path: string): string => `/api/drive/open?space=${enc(spaceParam(space))}&path=${enc(path)}`,
-    /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 업로드(`POST`, 기준 판과 함께) */
+    /** 파일의 바이트. 받기(`GET`, 버전을 주면 그 버전)와 업로드(`POST`, 기준 버전과 함께) */
     driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
         `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
     /** 메모리 파일의 충돌 하나를 선택한다(`POST`) */
@@ -331,9 +331,9 @@ export const paths = {
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
     /** 템플릿 목록과 만들기(팀을 뽑거나 내용을 그대로) */
     templatesApi: (): string => "/api/templates",
-    /** 템플릿 하나와 판의 내력, 새 판으로 저장 */
+    /** 템플릿 하나와 버전의 내력, 새 버전으로 저장 */
     templateApi: (id: string): string => `/api/templates/${enc(id)}`,
-    /** 템플릿 두 판의 차이 */
+    /** 템플릿 두 버전의 차이 */
     templateDiffApi: (id: string, from: number, to: number): string => `/api/templates/${enc(id)}/diff?from=${from}&to=${to}`,
     /** 넣기 전의 계획 */
     templatePlanApi: (id: string): string => `/api/templates/${enc(id)}/plan`,
@@ -359,7 +359,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「대화 찾기…」는 사이드바가 따로 그린다.
- * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트 · 앱은 메뉴 없이 한 화면이고 앱의 기본 앱 · 개발자 콘솔은 화면 위의 탭(`AppsTabs`)이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
+ * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트 · 앱은 메뉴 없이 한 화면이고 앱의 기본 앱 · 개발자 콘솔은 화면 위의 탭(`AppsTabs`)이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다).
  *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 패키지에만 선다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라

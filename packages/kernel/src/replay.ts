@@ -5,16 +5,16 @@ import type { RecordingEntry, SessionEvent } from "@os-playground/session";
 import type { RunContext } from "./run";
 
 /**
- * 녹취의 한 턴(`splitTurns`)을 다시 낸다. 실물 세션과 같은 이벤트를 같은 차례로 내므로 창과 테스트는 둘을 가리지 않는다.
+ * 녹화의 한 턴(`splitTurns`)을 다시 낸다. 실물 세션과 같은 이벤트를 같은 차례로 내므로 창과 테스트는 둘을 가리지 않는다.
  *
- * ⚠ **승인은 녹취의 답을 쓰지 않고 지금 사람에게 묻는다.** 녹취의 `permission.answered` 는 건너뛰고, 질문을 낸 뒤 사람의
- *    답을 기다려 그 답을 낸다. 그래서 재생으로도 승인 단추의 길을 잴 수 있다. 녹취와 다르게 답하면 그 뒤의 이벤트는 녹취를
- *    뜬 날의 답을 따른다. 갈래마다 다른 녹취를 떠야 하는 이유이다.
- * ⚠ 녹취의 `channel.briefed` · `channel.noted` 도 건너뛴다. 브리핑과 스레드 끝 알림은 커널이 지금의 장부로 다시 낸다.
- * ⚠ **도구는 실행하지 않는 것이 기본이다.** 녹취의 결과를 그대로 낸다. `onToolCalled` 를 주면 녹취의 `tool.returned` 를 내기 직전에
- *    그 호출(`tool.called`)로 기다려 호출한다. 지금 사람이 거부한 호출과 녹취에서 실패한 호출은 호출하지 않는다. 실물에서 처리기가 승인
+ * ⚠ **승인은 녹화의 답을 쓰지 않고 지금 사람에게 묻는다.** 녹화의 `permission.answered` 는 건너뛰고, 질문을 낸 뒤 사람의
+ *    답을 기다려 그 답을 낸다. 그래서 재생으로도 승인 단추의 길을 잴 수 있다. 녹화와 다르게 답하면 그 뒤의 이벤트는 녹화를
+ *    뜬 날의 답을 따른다. 갈래마다 다른 녹화를 떠야 하는 이유이다.
+ * ⚠ 녹화의 `channel.briefed` · `channel.noted` 도 건너뛴다. 브리핑과 스레드 끝 알림은 커널이 지금의 DB 로 다시 낸다.
+ * ⚠ **도구는 실행하지 않는 것이 기본이다.** 녹화의 결과를 그대로 낸다. `onToolCalled` 를 주면 녹화의 `tool.returned` 를 내기 직전에
+ *    그 호출(`tool.called`)로 기다려 호출한다. 지금 사람이 거부한 호출과 녹화에서 실패한 호출은 호출하지 않는다. 실물에서 처리기가 승인
  *    뒤 · 결과 앞에 실행되는 자리와 같다. 재생에서도 처리기를 다시 호출하는 시스템 도구(`replays`)가 이 자리를 쓴다(`system-tools/turn.ts`).
- * ⚠ 이벤트 사이의 간격은 녹취의 간격을 `speed` 로 나누고 한 번에 250ms 를 넘지 않게 한다. `speed` 가 0 이면 기다리지 않는다.
+ * ⚠ 이벤트 사이의 간격은 녹화의 간격을 `speed` 로 나누고 한 번에 250ms 를 넘지 않게 한다. `speed` 가 0 이면 기다리지 않는다.
  */
 const MAX_GAP_MS = 250;
 
@@ -44,7 +44,7 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
 
         const event = entry.event;
 
-        // ⚠ 브리핑은 커널이 지금의 장부로 다시 지어 턴 앞에 냈다. 녹취의 것을 또 내면 알림이 둘 선다. 스레드 끝 알림도 지금의 장부가 낸다
+        // ⚠ 브리핑은 커널이 지금의 DB 로 다시 지어 턴 앞에 냈다. 녹화의 것을 또 내면 알림이 둘 선다. 스레드 끝 알림도 지금의 DB 가 낸다
         if (event.kind === "user.said" || event.kind === "permission.answered" || event.kind === "question.answered" || event.kind === "channel.briefed" || event.kind === "channel.noted")
         {
             continue;

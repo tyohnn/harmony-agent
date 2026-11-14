@@ -3,9 +3,9 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 커넥터의 도구 권한(2026-11-08). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 커넥터의 도구 권한(2026-11-08). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 줄을 적고 읽기만 한다. 누가 고칠 수 있는지(조직 소유자)와 읽기 · 쓰기 가르기는 커널과 도메인이 정한다.
+ * ⚠ DB 는 줄을 적고 읽기만 한다. 누가 고칠 수 있는지(조직 소유자)와 읽기 · 쓰기 가르기는 커널과 도메인이 정한다.
  */
 const at = (minute: number): string => new Date(Date.UTC(2026, 10, 8, 9, minute)).toISOString();
 

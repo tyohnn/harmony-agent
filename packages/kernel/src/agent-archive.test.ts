@@ -39,7 +39,7 @@ beforeAll(() =>
     base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
-// ⚠ 일정은 테넌트의 모든 배포를 실행하므로 테스트마다 장부를 새로 둔다
+// ⚠ 일정은 테넌트의 모든 배포를 실행하므로 테스트마다 DB 를 새로 둔다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };

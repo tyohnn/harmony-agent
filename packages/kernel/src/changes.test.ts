@@ -5,7 +5,7 @@ import { memoryStore } from "@os-playground/agents";
 import { CHANGE_EVENTS, CHANGE_WRITES, memoryChangeBus, signalingStore } from "./changes";
 
 /**
- * 「바뀌었음」 버스. 채널에 닿는 장부의 쓰기가 끝나면 그 조직 번호로 알리고, 채널의 신호 창구가 그 알림을 받을 때만 지문을 다시 짓는다.
+ * 「바뀌었음」 버스. 채널에 닿는 DB 의 쓰기가 끝나면 그 조직 번호로 알리고, 채널의 신호 창구가 그 알림을 받을 때만 지문을 다시 짓는다.
  */
 const A = "00000000-0000-4000-8000-0000000000aa";
 const B = "00000000-0000-4000-8000-0000000000bb";
@@ -66,7 +66,7 @@ describe("「바뀌었음」 버스", () =>
     it("세션을 만들면 그 세션 줄의 조직으로 알린다", async () =>
     {
         const { bus, seen } = watched(A);
-        const store = signalingStore({ ...memoryStore(), createSession: async () => { throw new Error("시험의 가짜 장부"); } }, bus.publish);
+        const store = signalingStore({ ...memoryStore(), createSession: async () => { throw new Error("시험의 가짜 DB"); } }, bus.publish);
 
         await store.createSession({ tenantId: A } as Parameters<typeof store.createSession>[0]).catch(() => undefined);
 

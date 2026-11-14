@@ -45,7 +45,7 @@ type Listed = Extract<SessionEvent, { kind: "tasks.background" }>;
 /** 끝난 셸 명령의 출력은 여기까지만 든다. 사이드 패널에서 펼쳐 보는 글이라 전부 들 이유가 없고, 이벤트를 접을 때마다 복사된다 */
 const OUTPUT_LIMIT = 4000;
 
-/** 앞에서 호출하는 하위 에이전트의 도구다. SDK 의 판에 따라 이름이 `Task` 이거나 `Agent` 다 */
+/** 앞에서 호출하는 하위 에이전트의 도구다. SDK 의 버전에 따라 이름이 `Task` 이거나 `Agent` 다 */
 const AGENT_TOOLS: ReadonlySet<string> = new Set(["Task", "Agent"]);
 
 const textOf = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
@@ -236,7 +236,7 @@ const nest = (drafts: ReadonlyArray<Draft>, parents: ReadonlyMap<Draft, Readonly
  * ⚠ **작업 목록(`tasks.background`)은 받을 때마다 통째로 바꾼다.** 처음 보인 때가 그 작업의 시작이고, 다음 목록에서 빠진 때가
  *    끝이다. SDK 는 작업이 어떻게 끝났는지를 이 목록에 싣지 않으므로 빠진 작업은 모두 「끝남」이다.
  * ⚠ **답이 끝나도(`session.finished`) 줄을 끝내지 않는다.** SDK 는 백그라운드 작업이 끝날 때까지 흐름을 열어 두고, 작업이 끝나면
- *    두 번째 결과를 낸다(2026-11-05 녹취 `20261105-002634.jsonl`). 턴을 멈추거나(`turn.interrupted`) 세션이 실패하면
+ *    두 번째 결과를 낸다(2026-11-05 녹화 `20261105-002634.jsonl`). 턴을 멈추거나(`turn.interrupted`) 세션이 실패하면
  *    (`session.failed`) 실행되는 줄을 모두 그때 「멈춤」으로 끝낸다. 그 뒤에 늦게 온 답은 줄을 바꾸지 않는다.
  * ⚠ 도구 호출로 만든 줄의 번호는 그 호출의 번호(`toolUseId`)이고 작업 목록으로 만든 줄의 번호는 SDK 의 작업 번호다. 둘을 다른 표에 둔다.
  * ⚠ **하위 에이전트가 띄운 줄은 맨 위에 서지 않는다.** 그 에이전트가 호출한 셸 명령(`parentToolUseId` 가 있는 호출)과 백그라운드

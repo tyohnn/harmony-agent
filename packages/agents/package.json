@@ -2,7 +2,7 @@
     "name": "@os-playground/agents",
     "version": "0.0.1",
     "private": true,
-    "//": "정의(에이전트와 버전) · 인스턴스 · 메모리, 그리고 장부의 포트. 모양은 Managed Agents API 를 따른다. 규약은 CLAUDE.md.",
+    "//": "정의(에이전트와 버전) · 인스턴스 · 메모리, 그리고 Store 포트. 모양은 Managed Agents API 를 따른다. 규약은 CLAUDE.md.",
     "type": "module",
     "exports": {
         ".": "./src/index.ts",

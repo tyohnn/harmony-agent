@@ -5,14 +5,14 @@ import type { KernelConfig } from "./config";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
 /**
- * 스킬 판의 점검(2026-11-07, 사람의 결정). 시계가 점검을 기다리는 판을 꺼내 리뷰어에게 읽히고, 결과를 판에 적는다.
+ * 스킬 버전의 점검(2026-11-07, 사람의 결정). 시계가 점검을 기다리는 버전을 꺼내 리뷰어에게 읽히고, 결과를 버전에 적는다.
  *
- * ⚠ **에이전트가 낸 제안은 점검을 지나면 곧바로 선다.** 걸리거나 다 읽지 못하면 제안으로 남아 사람이 정한다. 사람이 올린 판은 경고만 받는다(`reviewOutcome`).
- * ⚠ **다 읽지 못한 판은 모델을 호출하지 않는다.** 바이너리가 있거나 글이 한도를 넘거나 바이트를 찾지 못하면 곧바로 `unreadable` 로 적는다.
+ * ⚠ **에이전트가 낸 제안은 점검을 지나면 곧바로 선다.** 걸리거나 다 읽지 못하면 제안으로 남아 사람이 정한다. 사람이 올린 버전은 경고만 받는다(`reviewOutcome`).
+ * ⚠ **다 읽지 못한 버전은 모델을 호출하지 않는다.** 바이너리가 있거나 글이 한도를 넘거나 바이트를 찾지 못하면 곧바로 `unreadable` 로 적는다.
  * ⚠ **이름만 그림인 파일은 읽지 못한 파일이다.** 그림은 글로 읽지 않으므로 머리 바이트가 그 형식인지 본다(`looksLike`). 스크립트를 `.png` 로 숨기지 못하게 한다.
  * ⚠ 모델에 닿지 못하면(`ModelUnavailableError`) 적지 않고 다음 시계에 다시 한다. 모델이 꼴이 틀린 답을 내면 다시 해도 같으니 `unreadable` 로 적어
- *    사람에게 넘긴다. 같은 판을 되풀이해 호출하며 턴을 막지 않게 한다. 조직마다 한 번에 `REVIEW_BATCH` 개까지만 본다.
- * ⚠ 녹취 재생 · 테스트에서는 리뷰어가 없어 실행되지 않는다. 그때 에이전트의 제안은 지금처럼 사람이 정한다.
+ *    사람에게 넘긴다. 같은 버전을 되풀이해 호출하며 턴을 막지 않게 한다. 조직마다 한 번에 `REVIEW_BATCH` 개까지만 본다.
+ * ⚠ 녹화 재생 · 테스트에서는 리뷰어가 없어 실행되지 않는다. 그때 에이전트의 제안은 지금처럼 사람이 정한다.
  */
 export const REVIEW_BATCH = 5;
 
@@ -24,7 +24,7 @@ export interface ReviewInput
     readonly images: ReadonlyArray<{ readonly path: string; readonly size: number }>;
 }
 
-/** 판을 읽고 답을 내는 리뷰어. 실물은 모델이고(`skill-reviewer-anthropic.ts`) 테스트는 가짜다 */
+/** 버전을 읽고 답을 내는 리뷰어. 실물은 모델이고(`skill-reviewer-anthropic.ts`) 테스트는 가짜다 */
 export interface SkillReviewer
 {
     /** 점검에 적는 리뷰어의 이름(모델) */
@@ -60,7 +60,7 @@ const looksLike = (mediaType: string, bytes: Uint8Array): boolean =>
  * 바이트 전체가 UTF-8 글로 읽히는가. 진짜 그림은 머리 뒤에 UTF-8 로 읽히지 않는 바이트가 꼭 섞인다.
  *
  * ⚠ 머리 바이트만으로는 그림이라 믿지 않는다(Vercel 보안 리뷰 #31). 에이전트는 `skill.propose` 로 UTF-8 글만 올리므로 `GIF8` 로 시작하는 글을
- *    `.gif` 로 내면 머리는 맞는다. 그 뒤의 지시문을 리뷰어가 읽지 못한 채 판 전체가 통과하던 것을 막는다.
+ *    `.gif` 로 내면 머리는 맞는다. 그 뒤의 지시문을 리뷰어가 읽지 못한 채 버전 전체가 통과하던 것을 막는다.
  */
 const readsAsText = (bytes: Uint8Array): boolean =>
 {
@@ -117,7 +117,7 @@ const textsOf = async (version: SkillVersion, paths: ReadonlyArray<string>, conf
     return texts;
 };
 
-/** 판 하나를 점검한다. 모델에 닿지 못하면 던진다 */
+/** 버전 하나를 점검한다. 모델에 닿지 못하면 던진다 */
 export const reviewVersion = async (skill: string, version: SkillVersion, reviewer: SkillReviewer, config: KernelConfig, now: Date = new Date()): Promise<SkillReview> =>
 {
     const listed = skillFilesOf(version);
@@ -135,7 +135,7 @@ export const reviewVersion = async (skill: string, version: SkillVersion, review
 
     if (texts === undefined)
     {
-        return unread("판의 파일을 다 찾지 못했어요.");
+        return unread("버전의 파일을 다 찾지 못했어요.");
     }
 
     try
@@ -157,7 +157,7 @@ export const reviewVersion = async (skill: string, version: SkillVersion, review
     }
 };
 
-/** 점검을 기다리는 판을 점검한다. 적은 수를 돌려준다 */
+/** 점검을 기다리는 버전을 점검한다. 적은 수를 돌려준다 */
 export const reviewSkills = async (config: KernelConfig, reviewer: SkillReviewer, now: Date = new Date(), limit: number = REVIEW_BATCH): Promise<number> =>
 {
     let reviewed = 0;
@@ -180,7 +180,7 @@ export const reviewSkills = async (config: KernelConfig, reviewer: SkillReviewer
         }
         catch (error)
         {
-            console.warn(`[kernel] 스킬 판을 점검하지 못했어요(${skill.name} v${version.version}): ${error instanceof Error ? error.message : String(error)}`);
+            console.warn(`[kernel] 스킬 버전을 점검하지 못했어요(${skill.name} v${version.version}): ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 

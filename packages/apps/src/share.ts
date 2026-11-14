@@ -30,7 +30,7 @@ export interface SnapshotResource
     readonly meta?: unknown;
 }
 
-/** 공유한 때의 화면 하나. 장부에서 읽을 때 이 모양으로 다시 읽는다(`readSnapshot`) */
+/** 공유한 때의 화면 하나. DB 에서 읽을 때 이 모양으로 다시 읽는다(`readSnapshot`) */
 export const WidgetSnapshotSchema = Schema.Struct({
     appId: Schema.String,
     appName: Schema.String,
@@ -46,7 +46,7 @@ export const WidgetSnapshotSchema = Schema.Struct({
 
 export type WidgetSnapshot = typeof WidgetSnapshotSchema.Type;
 
-/** 장부 · 창구에서 읽은 복사본. 모양이 틀리면 없다 */
+/** DB · 창구에서 읽은 복사본. 모양이 틀리면 없다 */
 export const readSnapshot = (value: unknown): WidgetSnapshot | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(WidgetSnapshotSchema)(value));
 
 /** 복사본의 상한(UTF-8 로 적은 JSON 의 바이트). 공유 표가 앱 결과의 창고가 되지 않게 한다 */

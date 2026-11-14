@@ -17,7 +17,7 @@ export interface DurableTurn
     readonly sessionId: string;
     /** 턴의 말. 실행한 턴의 선택할 것은 이미 정해 실었다 */
     readonly message: PreparedMessage;
-    /** 이 턴의 `user.said` 가 장부에서 몇 번째 이벤트인지 */
+    /** 이 턴의 `user.said` 가 DB 에서 몇 번째 이벤트인지 */
     readonly start: number;
     /** 이 세션의 몇 번째 차례인지(0부터) */
     readonly index: number;

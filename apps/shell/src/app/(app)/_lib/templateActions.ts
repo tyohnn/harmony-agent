@@ -22,7 +22,7 @@ import { callRoute, readRoute, type RouteHandler } from "./route";
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다. 관문 · 몸의 검증 · 422 의 고칠 곳 · 409 의 판정이 창구와 한 길이다.
  * ⚠ 422 의 `issues` 는 화면이 칸 아래에 적으므로 `readRoute` 가 아니라 답을 그대로 받아 `checkedOf` 로 읽는다.
- * ⚠ 저장만 끝나면 `refresh()` 로 서버가 상세를 다시 그린다(409 도 그사이 바뀐 판을 다시 읽어야 맞다). 복제 · 넣기 · 팀으로 만들기는 다른 화면으로 옮겨 가므로 다시 그리지 않는다.
+ * ⚠ 저장만 끝나면 `refresh()` 로 서버가 상세를 다시 그린다(409 도 그사이 바뀐 버전을 다시 읽어야 맞다). 복제 · 넣기 · 팀으로 만들기는 다른 화면으로 옮겨 가므로 다시 그리지 않는다.
  */
 const failed = (error: unknown): Checked<never> =>
 {
@@ -45,7 +45,7 @@ const checkedCall = async <A, I, P>(schema: Schema.Codec<A, I>, handler: RouteHa
     }
 };
 
-/** 새 판으로 저장한다. 기준 판이 지금과 다르면 409 다 */
+/** 새 버전으로 저장한다. 기준 버전이 지금과 다르면 409 다 */
 export async function saveTemplateAction(id: string, content: Template, version: number): Promise<Checked<SavedTemplate>>
 {
     const checked = await checkedCall(Saved, templatePatch, paths.templateApi(id), "PATCH", { id }, { content, version });

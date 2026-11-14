@@ -65,7 +65,7 @@ export async function saveAppGrantsAction(appId: string, permissions: ReadonlyAr
 }
 
 /**
- * 스토어의 앱을 이 조직에 설치하거나 새 판으로 올린다. `shareConversations` 는 처음 설치할 때만 보낸다.
+ * 스토어의 앱을 이 조직에 설치하거나 새 버전으로 올린다. `shareConversations` 는 처음 설치할 때만 보낸다.
  * 설치한 뒤 「앱 열기」로 이어 가면(`leaving`) 화면이 옮겨 가므로 성공해도 다시 그리지 않는다.
  */
 export async function installStoreAppAction(slug: string, granted: ReadonlyArray<AppPermission>, shareConversations: boolean | undefined, leaving: boolean): Promise<Sent<unknown>>

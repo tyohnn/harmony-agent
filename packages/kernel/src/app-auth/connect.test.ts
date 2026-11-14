@@ -129,7 +129,7 @@ describe("연결하기", () =>
         expect(second).not.toBe(first);
     });
 
-    it("콜백이 코드를 code_verifier · resource 와 함께 토큰으로 바꾸고, 토큰은 봉인해 금고에 두어 장부에 평문이 없다", async () =>
+    it("콜백이 코드를 code_verifier · resource 와 함께 토큰으로 바꾸고, 토큰은 봉인해 금고에 두어 DB 에 평문이 없다", async () =>
     {
         const server = await serve();
         const finished = await connect();
@@ -290,7 +290,7 @@ describe("갱신과 다시 연결", () =>
         expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(1);
     });
 
-    it("갱신은 장부의 잠금 안에서 하고, 잠금을 기다린 쪽은 다른 쪽(다른 서버)이 갱신한 토큰을 다시 읽어 써서 실행하는 갱신 토큰을 두 번 내밀지 않는다", async () =>
+    it("갱신은 DB 의 잠금 안에서 하고, 잠금을 기다린 쪽은 다른 쪽(다른 서버)이 갱신한 토큰을 다시 읽어 써서 실행하는 갱신 토큰을 두 번 내밀지 않는다", async () =>
     {
         const server = await serve();
 
@@ -299,7 +299,7 @@ describe("갱신과 다시 연결", () =>
         const before = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
         const locks: Array<string> = [];
         const shared = config.store;
-        // ⚠ 서버 둘이 한 장부(DB)를 함께 쓰는 것을 흉내 낸다. 프로세스 안의 상태는 없고 둘을 가르는 것은 장부의 잠금뿐이다
+        // ⚠ 서버 둘이 한 DB 를 함께 쓰는 것을 흉내 낸다. 프로세스 안의 상태는 없고 둘을 가르는 것은 DB 의 잠금뿐이다
         const serverOf = (name: string): KernelConfig => ({
             ...config,
             store: {
@@ -325,7 +325,7 @@ describe("갱신과 다시 연결", () =>
         expect(after?.sealed).not.toBe(before?.sealed);
     });
 
-    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고, 장부가 다른 이유로 실패하면 잠시 쓸 수 없다고 답하며, 둘 다 연결 상태를 바꾸지 않는다", async () =>
+    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고, DB 가 다른 이유로 실패하면 잠시 쓸 수 없다고 답하며, 둘 다 연결 상태를 바꾸지 않는다", async () =>
     {
         const server = await serve({ tokenTtlSec: 30 });
 

@@ -10,17 +10,17 @@ import { publicUrl } from "./grants";
  * 드라이브 파일의 다운로드하기 주소(2026-11-06). 파일을 열 수 있는 앱(`opens` 의 `mediaTypes`)이 파일의 바이트를 받는 길이다.
  *
  * ⚠ **주소는 불투명한 토큰이다**(`?token=`). 조직 · 공간 · 경로는 주소에 싣지 않는다(앱 서버의 접근 로그에 남지 않게 한다, 보안 리뷰 2026-11-06). 토큰이 가리키는 것
- *    (조직 · 앱 · 공간 · 경로 · 판 · 끝나는 때)은 장부의 줄(`os.drive_download`)이 들고, 장부에는 토큰의 해시만 둔다.
- * ⚠ **줄은 판정을 지난 바로 그 파일 한 판에 묶인다.** 여는 사람이 드라이브 판정(`readDriveFile`)을 지난 뒤에만 짓고, 5분 뒤에 끝난다. 쿠키 없이 받는 주소라 토큰이 자격이다.
+ *    (조직 · 앱 · 공간 · 경로 · 버전 · 끝나는 때)은 DB 의 줄(`os.drive_download`)이 들고, DB 에는 토큰의 해시만 둔다.
+ * ⚠ **줄은 판정을 지난 바로 그 파일 한 버전에 묶인다.** 여는 사람이 드라이브 판정(`readDriveFile`)을 지난 뒤에만 짓고, 5분 뒤에 끝난다. 쿠키 없이 받는 주소라 토큰이 자격이다.
  * ⚠ **받을 때 그 앱이 지금도 「드라이브 링크 열기」를 가졌는지 다시 본다.** 동의를 거두면 5분이 남았어도 받지 못한다. 앱이 처음 받은 때는 줄에 적힌다(`receivedAt`).
- *    파일의 공유를 풀거나 사람의 권한을 거둔 것은 이미 지은 주소에 닿지 않는다(5분 · 한 판 · 한 파일로 좁혔다).
+ *    파일의 공유를 풀거나 사람의 권한을 거둔 것은 이미 지은 주소에 닿지 않는다(5분 · 한 버전 · 한 파일로 좁혔다).
  * ⚠ 토큰은 32바이트 난수다. 없는 토큰 · 틀린 토큰 · 다른 조직의 토큰은 모두 같은 답(`forbidden`)이라 어느 것인지 밝히지 않는다.
  */
 export const DRIVE_URL_LIFETIME_MS = 5 * 60 * 1000;
 
 const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
 
-/** 새 다운로드하기 주소를 짓고 그 줄을 장부에 적는다. 창의 라우트 `GET /api/drive/signed` 와 같아야 한다 */
+/** 새 다운로드하기 주소를 짓고 그 줄을 DB 에 적는다. 창의 라우트 `GET /api/drive/signed` 와 같아야 한다 */
 export const signedDriveUrl = async (
     target: { readonly appId: string; readonly spaceId: string; readonly path: string; readonly version: number },
     config: KernelConfig,
@@ -28,7 +28,7 @@ export const signedDriveUrl = async (
     env: NodeJS.ProcessEnv = process.env,
 ): Promise<string> =>
 {
-    // ⚠ 256비트 난수라 해시가 겹칠 일은 없지만, 겹치면(장부가 덮지 않고 `false` 로 답한다) 새 토큰으로 다시 짓는다
+    // ⚠ 256비트 난수라 해시가 겹칠 일은 없지만, 겹치면(DB 가 덮지 않고 `false` 로 답한다) 새 토큰으로 다시 짓는다
     for (let attempt = 0; attempt < 3; attempt += 1)
     {
         const token = randomBytes(32).toString("base64url");
@@ -53,7 +53,7 @@ export type SignedDriveRead =
  */
 export const readSignedDrive = async (token: string, base: KernelConfig, now: number = Date.now()): Promise<SignedDriveRead> =>
 {
-    // ⚠ 토큰은 난수 글자만이다. 모양이 다르면 장부를 두드리지 않고 거절한다
+    // ⚠ 토큰은 난수 글자만이다. 모양이 다르면 DB 를 두드리지 않고 거절한다
     if (!/^[A-Za-z0-9_-]{43}$/.test(token))
     {
         return { ok: false, reason: "forbidden" };

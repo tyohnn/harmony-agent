@@ -4,7 +4,7 @@ import type { ConnectorConnectionStore } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 커넥터 연결(B2). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 커넥터 연결(B2). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 봉인한 글(sealed · pending)은 풀지 않고 받은 그대로 적고 돌려준다. 받지 않은 칸은 null 로 덮는다.
  * ⚠ 잠금은 트랜잭션 하나의 advisory lock 이다(`postgres-app-credentials.ts` 와 같은 이유). 기다림은 15초까지다.

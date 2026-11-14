@@ -15,7 +15,7 @@ import { withSessionCredentials } from "./session-spec";
  *
  * ⚠ **공유는 그 세션을 볼 수 있는 사람이 만든다.** 세션을 읽는 길(`loadSession`)이 판정을 맡으므로 볼 수 없는 세션(남의 DM · 비공개 채널 · 다른 조직)의
  *    화면은 `missing` 이다. 쓰기 권한(채널의 구성원)은 묻지 않는다. 공유는 그 대화에 무언가를 남기지 않는다.
- * ⚠ **공유는 복사본이다.** 만들 때 화면의 프레임(HTML)을 앱 서버에서 한 번 읽고 도구 입력 · 결과 · 화면 상태와 함께 둔다. 공유를 볼 때는 장부만 읽고 앱 서버를
+ * ⚠ **공유는 복사본이다.** 만들 때 화면의 프레임(HTML)을 앱 서버에서 한 번 읽고 도구 입력 · 결과 · 화면 상태와 함께 둔다. 공유를 볼 때는 DB 만 읽고 앱 서버를
  *    호출하지 않는다. 원래 세션이 이어지거나 삭제돼도, 앱을 삭제해도 공유한 모습 그대로다.
  * ⚠ **조직보다 좁은 자리(DM · 비공개 채널)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
  *    화면의 내용을 보게 되기 때문이다.
@@ -150,7 +150,7 @@ export const myWidgetShare = async (sessionId: string, toolUseId: string, config
 };
 
 /**
- * 공유 하나. 같은 조직의 사람이면 그 세션을 볼 수 없어도 본다. 장부만 읽고 앱 서버를 호출하지 않는다
+ * 공유 하나. 같은 조직의 사람이면 그 세션을 볼 수 없어도 본다. DB 만 읽고 앱 서버를 호출하지 않는다
  */
 export const widgetShare = async (shareId: string, config: KernelConfig): Promise<WidgetShareOutcome<WidgetShareView>> =>
 {

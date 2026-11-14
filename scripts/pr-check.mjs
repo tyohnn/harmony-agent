@@ -22,7 +22,7 @@
  *                             위반을 `eslint-suppressions.json` 이 들고 있어 새 위반만 빨강이다. build 는 e2e 가 이미 지은 앱을 뺀다
  *   e2e                       바뀐 앱의 Playwright 중 바뀐 코드에 닿는 스펙만(`e2e-select.mjs`). 공용 패키지 · 마이그레이션 ·
  *                             앱 설정 · 레이아웃이 바뀌면 그 앱의 스펙 전체. 실행된 스펙과 이유는 표 아래에 적힌다
- *   e2e 장부                   e2e 테스트 수가 장부(`e2e-budget.json`)를 넘지 않는가. 늘 실행된다(config.e2eBudget)
+ *   e2e 예외 목록             e2e 테스트 수가 예외 목록(`e2e-budget.json`)을 넘지 않는가. 늘 실행된다(config.e2eBudget)
  *   vercel build              바뀐 앱마다 `vercel pull` 로 프리뷰 env 를 받아 Vercel 과 같은 빌드를 로컬에서 실행한다(config.vercel)
  *   화면 글                    바뀐 파일에 걸린 화면 글 검사기의 지적(config.copy)
  *   아이콘                     더한 줄이 디자인 시스템의 아이콘 대신 아이콘 라이브러리를 직접 호출하는가(config.icons)
@@ -38,7 +38,7 @@
  * ⚠ **e2e 는 앱 포트가 비어 있어야 한다.** Playwright 설정이 로컬에서는 떠 있는 서버를 다시 쓰므로, 지난 빌드의
  *    서버가 남아 있으면 이번 코드가 아니라 그 서버를 잰다. 포트가 차 있으면 그 앱의 e2e 를 실패로 적는다.
  * ⚠ **Vercel 은 config.vercel.nodeMajor 로 빌드한다.** 로컬 Node 가 다르면 표에 그 차이를 적는다. 빌드가 같아지는 것은
- *    파이프라인과 env 와 `vercel.json` 까지이고 Node 판은 로컬의 것이다.
+ *    파이프라인과 env 와 `vercel.json` 까지이고 Node 버전은 로컬의 것이다.
  *
  * 시간을 줄이는 장치가 셋이다. 어느 것도 검사를 덜 실행하지 않는다.
  *
@@ -73,7 +73,7 @@ import { writeReport } from "./pr-check/report-file.mjs";
 import { codeFingerprint, emptyState, lastRunCopy, readState, writeState } from "./pr-check/state.mjs";
 import { vercelBuild } from "./pr-check/vercel.mjs";
 
-const CHECK_NAMES = ["typecheck", "test", "build", "e2e", "e2e 장부", "vercel build", "화면 글", "아이콘"];
+const CHECK_NAMES = ["typecheck", "test", "build", "e2e", "e2e 예외 목록", "vercel build", "화면 글", "아이콘"];
 
 const parseArgs = (argv) =>
 {
@@ -223,7 +223,7 @@ const remoteCacheEnv = () =>
 const STATE_MARK = { pass: "✓ 통과", fail: "✗ 실패", foreign: "⚑ 남의 빨강", skipped: "◌ 못 돌림" };
 
 /** 표에 서는 칸의 차례다. build 는 e2e 뒤에 실행되지만 표에서는 앞에 둔다 */
-const ORDER = ["typecheck", "lint", "test", "build", "e2e", "e2e 장부", "녹취", "vercel build", "화면 글", "아이콘", "리허설"];
+const ORDER = ["typecheck", "lint", "test", "build", "e2e", "e2e 예외 목록", "녹화", "vercel build", "화면 글", "아이콘", "리허설"];
 
 const main = async () =>
 {
@@ -442,8 +442,8 @@ const main = async () =>
             : { state: "fail", detail: `${failures.join(" / ")}${nodeNote}${container}${reuseNote}` };
     });
 
-    await record("e2e 장부", () => e2eBudgetScan(options.base));
-    await record("녹취", () => tapeScan());
+    await record("e2e 예외 목록", () => e2eBudgetScan(options.base));
+    await record("녹화", () => tapeScan());
     await record("화면 글", () => copyScan(files));
     await record("아이콘", () => iconScan(options.base, files));
     await record("리허설", () => rehearsalCheck(options.base, files));

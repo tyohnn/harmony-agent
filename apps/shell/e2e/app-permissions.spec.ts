@@ -10,7 +10,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 앱 번호는 `sample-todo` 다. 배포가 실행되는 앱의 테이프(`recordings/app-cards`)의 도구와 화면이 그 번호로 서기 때문이다. 배포의 세션은 붙인 앱만 실으므로 그 배포에 앱을 붙인다. 앱 e2e
  *    (`apps.spec.ts`)도 같은 번호를 같은 매니페스트로 설치하고 함께 실행된다. 매니페스트만 보낸 그 설치는 동의를 바꾸지 않으므로 이 테스트가
  *    선택한 동의가 남는다. 그 테스트가 쓰는 대화 읽기는 끄지 않는다.
- * ⚠ 받은편지함과 장부는 실행마다 쌓인다. 단언은 이 테스트가 만든 배포 · 프로젝트 · 세션으로 좁힌다.
+ * ⚠ 받은편지함과 DB 는 실행마다 쌓인다. 단언은 이 테스트가 만든 배포 · 프로젝트 · 세션으로 좁힌다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
@@ -92,7 +92,7 @@ test.describe("앱에게 더 주기", () =>
 
         expect(memory.memories.map((row) => row.path)).not.toContain("memory/apps/sample-todo/preferences.md");
 
-        // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 판의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
+        // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 버전의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
         //    대화로 셈한다(2026-11-06)
         await view.getByRole("button", { name: "드라이브에 저장" }).click();
         await expect(view.getByRole("status")).toHaveText(`「장보기 ${stamp}」에 카드 목록을 저장했어요.`);

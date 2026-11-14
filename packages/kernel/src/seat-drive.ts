@@ -13,8 +13,8 @@ import type { SeatPlaces } from "./seats";
 
 /**
  * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 4번).
- * 실행기가 턴 앞에 디스크의 판을 알리면 받을 것을 답하고(`pull`), 턴 끝에 바뀐 파일을 보내면 드라이브 API 로 새 판을 쓴다(`save`).
- * 새 판으로 쓴 파일은 기준 판과 견준 변경 사항(`files.changed`)으로도 낸다. 「변경 사항」 사이드 패널이 그린다(`drive-changes.ts`).
+ * 실행기가 턴 앞에 디스크의 버전을 알리면 받을 것을 답하고(`pull`), 턴 끝에 바뀐 파일을 보내면 드라이브 API 로 새 버전을 쓴다(`save`).
+ * 새 버전으로 쓴 파일은 기준 버전과 견준 변경 사항(`files.changed`)으로도 낸다. 「변경 사항」 사이드 패널이 그린다(`drive-changes.ts`).
  *
  * ⚠ **읽기와 쓰기는 모두 그 세션의 자격으로 드라이브 API 를 지난다.** 맞추는 공간은 메모리의 자리(`memoryPlaces`)이고, 그 대화의 청중이 볼 수 없는
  *    공간은 목록이 비어 디스크에서 삭제된다. 바이트는 판정을 지난 서명한 주소(60초)로 실행기가 바로 받고, 서명한 주소를 주지 않는 저장소(로컬)면 연결에 싣는다.
@@ -35,7 +35,7 @@ export interface SeatDrive
     readonly spec: SpecDrive;
     readonly guide: string;
     readonly pull: (held: ReadonlyArray<HaveFile>) => Promise<DrivePull>;
-    /** `changes` 는 새 판으로 쓴 파일의 변경 사항이다(`drive-changes.ts`) */
+    /** `changes` 는 새 버전으로 쓴 파일의 변경 사항이다(`drive-changes.ts`) */
     readonly save: (changes: ReadonlyArray<DriveChange>) => Promise<{ readonly answer: DriveSaved; readonly event?: Extract<SessionEvent, { kind: "drive.synced" }>; readonly changes?: Extract<SessionEvent, { kind: "files.changed" }> }>;
 }
 
@@ -46,7 +46,7 @@ export const driveGuide = (root: string, slots: ReadonlyArray<SeatSlot>, agentNa
     `드라이브: 이 대화에서 볼 수 있는 드라이브 공간을 ${root} 에 맞춰 두었다. 셸 · 읽기 · 고치기 도구로 바로 다룬다.`,
     ...slots.map((slot) => `- ${slot.folder}/: ${FOLDER_NAMES[slot.scope.kind]}`),
     "- shared/: 다른 공간에서 공유받은 파일. 있는 파일은 고칠 수 있지만 새 파일은 만들지 못한다",
-    `턴이 끝나면 위 폴더 안에서 고친 파일과 새 파일이 드라이브에 새 판으로 올라간다. 파일 하나는 ${DRIVE_FILE_LIMIT / 1024 / 1024}MB 까지다. ${root} 바로 아래나 다른 폴더에 둔 파일은 올라가지 않는다.`,
+    `턴이 끝나면 위 폴더 안에서 고친 파일과 새 파일이 드라이브에 새 버전으로 올라간다. 파일 하나는 ${DRIVE_FILE_LIMIT / 1024 / 1024}MB 까지다. ${root} 바로 아래나 다른 폴더에 둔 파일은 올라가지 않는다.`,
     `그사이 다른 사람이 고친 파일은 덮어쓰지 않고 \`보고서 (${copyLabel(agentName)}).md\` 같은 사본으로 올라간다. 더 많은 사람이 보는 공간 · 읽기만 하는 공간의 파일은 올라가지 않는다. 디스크에서 삭제한 파일은 드라이브에서 삭제되지 않고 다음 턴에 다시 받는다.`,
 ].join("\n");
 
@@ -203,11 +203,11 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
             }
 
             const bytes = new Uint8Array(Buffer.from(change.data, "base64"));
-            // ⚠ 견줄 기준 판은 쓰기 전에 읽는다. 읽지 못하면 견주지 않고 이름만 싣는다
+            // ⚠ 견줄 기준 버전은 쓰기 전에 읽는다. 읽지 못하면 견주지 않고 이름만 싣는다
             const before = change.baseVersion === 0 ? null : (await readDriveBytes(target.scope, target.path, by, config, change.baseVersion))?.bytes ?? "unread";
             const write = await writeDriveFile(target.scope, { path: target.path, content: bytes, baseVersion: change.baseVersion }, by, config);
 
-            // ⚠ 같은 바이트면 판을 맞춘 목록에만 적고 알리지 않는다. 올린 것이 없다
+            // ⚠ 같은 바이트면 버전을 맞춘 목록에만 적고 알리지 않는다. 올린 것이 없다
             if (write?.kind === "written" || write?.kind === "unchanged")
             {
                 results.push({ file: change.file, outcome: "written", version: write.kind === "written" ? write.version.version : change.baseVersion });

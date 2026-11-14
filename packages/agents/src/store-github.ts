@@ -1,7 +1,7 @@
 import type { GithubInstallation } from "./github-installation";
 
 /**
- * 장부의 포트 가운데 조직의 깃허브 앱 설치(2026-11-08). 조직마다 한 줄이고, 설치 번호는 조직 사이에 유일하다. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 조직의 깃허브 앱 설치(2026-11-08). 조직마다 한 줄이고, 설치 번호는 조직 사이에 유일하다. `Store` 가 이 포트를 함께 든다.
  */
 export interface GithubInstallationStore
 {

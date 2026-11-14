@@ -17,7 +17,7 @@ import { cronAuthorized } from "../../_lib/cron";
  *
  * ⚠ **`KERNEL_DISPATCH=queue` 이면 이 함수는 나누기만 한다.** 조직마다 큐 `clock-tick` 에 한 건을 내고 곧바로 끝나며, 처리는 큐 소비 함수
  *    (`/api/queues/clock-tick`)가 턴이 끝날 때까지 기다리며 한다. 이때 답의 `queued` 가 낸 조직의 수이고 `deployments` · `sessions` 는 0 이다.
- * ⚠ **로컬의 30초 시계(`instrumentation.ts`)와 함께 실행돼도 세션은 하나다.** 장부가 같은 예약 시각 · 같은 이벤트 번호의 실행을 한 번만
+ * ⚠ **로컬의 30초 시계(`instrumentation.ts`)와 함께 실행돼도 세션은 하나다.** DB 가 같은 예약 시각 · 같은 이벤트 번호의 실행을 한 번만
  *    잡는다. Vercel Cron 이 같은 분을 두 번 보내도 같다.
  * ⚠ Vercel 은 실패한 부름을 다시 보내지 않고 리다이렉트도 따르지 않는다. 늦거나 빠진 분은 다음 분의 시계가 유예(90초) 안에서 잡는다.
  */

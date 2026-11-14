@@ -58,7 +58,7 @@ export const loadStoreApps = async (): Promise<ReadonlyArray<StoreAppView> | und
 export interface StoreAppPage
 {
     readonly row: StoreAppView;
-    /** 설치했고 새 판을 기다리지 않을 때의 조직 전체 연결. 아니면 연결할 수 없어 읽지 않는다 */
+    /** 설치했고 새 버전을 기다리지 않을 때의 조직 전체 연결. 아니면 연결할 수 없어 읽지 않는다 */
     readonly connection: ConnectionInfo | undefined;
     /** 스킬 보기(`?from=skills`)의 사용 현황. 호출 기록이 없으면 `undefined` 다 */
     readonly usage: { readonly adopters: number; readonly runs: number } | undefined;

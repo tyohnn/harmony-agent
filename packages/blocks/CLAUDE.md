@@ -29,7 +29,7 @@
 | `@dnd-kit/core`·`sortable`·`utilities` | 도메인 타입 (`AgentDefinition`, `Skill` 등) |
 | `@tiptap/*` 3.31 · `@floating-ui/dom` 1.7 (`BlockEditor` 만) | |
 
-TanStack Table 은 8.x 에 고정합니다. 9.x 는 API 가 다시 쓰인 판이라 오프라인 환경에서 검증할 수 없었습니다.
+TanStack Table 은 8.x 에 고정합니다. 9.x 는 API 가 다시 쓰인 버전이라 오프라인 환경에서 검증할 수 없었습니다.
 
 ## 규약
 
@@ -73,7 +73,7 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx 
 | 블록 | 하는 일 | 눈여겨볼 것 |
 |---|---|---|
 | `ActionBar` | 선택 수와 일괄 액션을 담은 띠 | 선택 0 이면 그리지 않습니다. `DataTable` 의 선택 띠가 이것의 어댑터입니다 |
-| `AppShell` | 사이드바와 상단 띠와 본문 우물 | 사이드바는 떠 있는 판(`variant="floating"`)이고, 그 옆의 본문을 테두리 있는 판으로 그리는 것은 시스템(loam)의 3층입니다(2026-09-28). `layout` 이 둘입니다 — `well` 은 띠와 1280 우물을 셸이 갖고, `full` 은 둘 다 없이 본문이 남은 자리를 통째로 씁니다(기둥마다 제 머리를 갖는 화면). 둘 다 셸을 화면 높이에 묶어 위 띠가 늘 보이고, `well` 은 본문이 구릅니다(2026-10-02). `well` 에서 화면이 `data-screen="fill"` 을 달면 우물을 풀어 판 전체를 씁니다. 접힌 사이드바의 발치에는 얼굴만 섭니다. 머리 아래의 도구 줄(`tools`, 찾기 · 만들기)과 계정 위의 발치 메뉴(`footerGroups` · `footerNav`, 설정 · 문서)는 앱이 넘기고 주지 않으면 서지 않습니다(2026-10-06). `frame="framed"` 면 셸이 화면이 아니라 앱이 그린 판 하나 안에 서고 사이드바는 그 판의 왼쪽에 테두리 한 줄로 붙습니다. 위 띠 · 레일은 판 밖의 앱 몫이고 계정 자리(`user`)는 비울 수 있습니다(2026-11-08, Slack 의 배치) |
+| `AppShell` | 사이드바와 상단 띠와 본문 우물 | 사이드바는 떠 있는 버전(`variant="floating"`)이고, 그 옆의 본문을 테두리 있는 버전으로 그리는 것은 시스템(loam)의 3층입니다(2026-09-28). `layout` 이 둘입니다 — `well` 은 띠와 1280 우물을 셸이 갖고, `full` 은 둘 다 없이 본문이 남은 자리를 통째로 씁니다(기둥마다 제 머리를 갖는 화면). 둘 다 셸을 화면 높이에 묶어 위 띠가 늘 보이고, `well` 은 본문이 구릅니다(2026-10-02). `well` 에서 화면이 `data-screen="fill"` 을 달면 우물을 풀어 버전 전체를 씁니다. 접힌 사이드바의 발치에는 얼굴만 섭니다. 머리 아래의 도구 줄(`tools`, 찾기 · 만들기)과 계정 위의 발치 메뉴(`footerGroups` · `footerNav`, 설정 · 문서)는 앱이 넘기고 주지 않으면 서지 않습니다(2026-10-06). `frame="framed"` 면 셸이 화면이 아니라 앱이 그린 버전 하나 안에 서고 사이드바는 그 버전의 왼쪽에 테두리 한 줄로 붙습니다. 위 띠 · 레일은 버전 밖의 앱 몫이고 계정 자리(`user`)는 비울 수 있습니다(2026-11-08, Slack 의 배치) |
 | `AttachmentList` | 첨부 파일 목록 | 아이콘은 확장자가 아니라 정본 MIME 으로 고릅니다. 줄을 누르는 것(`onPress`)과 다운로드하는 것은 다른 일입니다 |
 | `BlockEditor` | 노션 같은 블록 편집기 | 본문은 노션 enhanced markdown 으로 열고 닫습니다. 이 블록만 CSS 파일을 갖습니다. 아래 절 |
 | `Callout` | 액션이 달린 배너 | 바탕은 card 그대로, 아이콘과 제목만 tone 색입니다 |
@@ -113,7 +113,7 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx 
 
 ⚠ **셸 자체는 `AppShell` 의 `layout="full"` 입니다.** 챗이 따로 셸을 갖지 않습니다 — 다른 것은 사이드바의 내용과 띠가 서지 않는 것뿐이고, 그 둘은 이미 축으로 열려 있습니다.
 
-⚠ **`react-resizable-panels` 4 판은 수를 픽셀로, 문자열을 백분율로 읽습니다.** 백분율인 줄 알고 26 을 넘겼다가 오른쪽 칸이 26px 로 섰습니다(2026-09-22 실측). `direction` 과 `order` 는 4 판에 없고, 묶음의 축은 `orientation` 이며 칸의 차례는 적는 턴이 정합니다.
+⚠ **`react-resizable-panels` 4 버전은 수를 픽셀로, 문자열을 백분율로 읽습니다.** 백분율인 줄 알고 26 을 넘겼다가 오른쪽 칸이 26px 로 섰습니다(2026-09-22 실측). `direction` 과 `order` 는 4 버전에 없고, 묶음의 축은 `orientation` 이며 칸의 차례는 적는 턴이 정합니다.
 
 ⚠ **칸에 `style={{ overflow: "visible" }}` 를 줍니다.** 그 라이브러리가 안쪽 상자에 `overflow: auto` 를 걸어 두는데, 카드가 칸의 왼쪽 끝에 붙어 서므로 그 선에서 그림자가 잘립니다. `style` 이 안쪽 상자에 닿는 유일한 길입니다.
 

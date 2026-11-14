@@ -65,7 +65,7 @@ const installedIn = async (target: KernelConfig): Promise<ReadonlyArray<Installe
     return apps.map((app) => ({ appId: app.id, permissions: granted[app.id] ?? [] }));
 };
 
-/** 팀 공간이나 프로젝트 공간에 템플릿 파일 하나를 처음 판으로 쓴다. 쓰지 못하면 던진다 */
+/** 팀 공간이나 프로젝트 공간에 템플릿 파일 하나를 처음 버전으로 쓴다. 쓰지 못하면 던진다 */
 const writeSkeleton = async (scope: SpaceScope, file: { readonly path: string; readonly content: string }, by: string, config: KernelConfig, now: Date): Promise<string> =>
 {
     const written = await writeDriveFile(scope, { path: file.path, content: file.content, baseVersion: 0 }, { type: "user_actor", userId: by }, config, now);
@@ -142,7 +142,7 @@ export const previewInjection = async (request: InjectionRequest, config: Kernel
 };
 
 /**
- * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 판을 고정한 배포 · 팀장 · 일정 · 팀 공간의 프레임 · 승인자를 만들고,
+ * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 버전을 고정한 배포 · 팀장 · 일정 · 팀 공간의 프레임 · 승인자를 만들고,
  * 팀이 실행되는 템플릿을 적는다. 빠진 앱은 막지 않고 알린다.
  */
 export const injectTemplate = async (request: InjectionRequest, config: KernelConfig, now: Date = new Date()): Promise<Injection> =>
@@ -249,7 +249,7 @@ export type OpenedFromTemplate =
         readonly threadId?: string;
         /**
          * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포 하나가 일정 하나를 들고 그 자리는 팀 일정이 쓰므로, 프로젝트의 일정을 둘
-         * 자리가 장부에 생길 때까지 무엇을 걸어야 하는지만 돌려준다.
+         * 자리가 DB 에 생길 때까지 무엇을 걸어야 하는지만 돌려준다.
          */
         readonly schedules: ReadonlyArray<ProjectSchedule>;
     }

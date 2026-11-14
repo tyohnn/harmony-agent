@@ -3,12 +3,12 @@ import { isOrgOwner, type Actor, type Roster } from "./team";
 import type { SkillReview } from "./skill-review";
 
 /**
- * 독립 스킬(2026-11-06, 사람의 결정). 앱에 속하지 않은 스킬이고, 판이 쌓이는 조직의 객체다. 보관하지 않은 것은 배포의 세션이 모두 싣고 자리마다 끈다(`toggle.ts`, 2026-11-11).
+ * 독립 스킬(2026-11-06, 사람의 결정). 앱에 속하지 않은 스킬이고, 버전이 쌓이는 조직의 객체다. 보관하지 않은 것은 배포의 세션이 모두 싣고 자리마다 끈다(`toggle.ts`, 2026-11-11).
  *
- * ⚠ **판은 사람이 승인해야 선다.** 사람이 올린 판은 곧바로 승인한 판이 되고, 에이전트는 새 판을 제안만 한다(`proposed`). 승인한 판 가운데
- *    가장 높은 번호가 지금 판이다. 거절한 판의 번호는 비어 있는 채로 남는다.
- * ⚠ **스킬은 폴더다**(2026-11-07, 사람의 결정). 루트에 `SKILL.md` 가 있고 스크립트 · 참고 파일이 함께 든다. 판마다 파일 목록(`SkillFile`)이 장부에
- *    서고 바이트는 바이트 저장소에 해시를 키로 둔다. `SKILL.md` 의 글은 판의 `content` 에도 두고 frontmatter 의 `name` 은 스킬의 이름과 같아야 한다.
+ * ⚠ **버전은 사람이 승인해야 선다.** 사람이 올린 버전은 곧바로 승인한 버전이 되고, 에이전트는 새 버전을 제안만 한다(`proposed`). 승인한 버전 가운데
+ *    가장 높은 번호가 지금 버전이다. 거절한 버전의 번호는 비어 있는 채로 남는다.
+ * ⚠ **스킬은 폴더다**(2026-11-07, 사람의 결정). 루트에 `SKILL.md` 가 있고 스크립트 · 참고 파일이 함께 든다. 버전마다 파일 목록(`SkillFile`)이 DB 에
+ *    서고 바이트는 바이트 저장소에 해시를 키로 둔다. `SKILL.md` 의 글은 버전의 `content` 에도 두고 frontmatter 의 `name` 은 스킬의 이름과 같아야 한다.
  * ⚠ 세션이 호출하는 이름은 `<이름>` 이다. 앱의 스킬은 `<앱 번호>:<이름>` 이라 겹치지 않는다.
  */
 export interface OrgSkill
@@ -27,7 +27,7 @@ export type NewOrgSkill = Pick<OrgSkill, "id" | "name" | "createdBy" | "createdA
 
 export type VersionStatus = "approved" | "proposed" | "rejected";
 
-/** 판의 파일 하나. 바이트는 바이트 저장소에 `sha256` 을 키로 둔다(`SKILL.md` 는 판의 `content` 다) */
+/** 버전의 파일 하나. 바이트는 바이트 저장소에 `sha256` 을 키로 둔다(`SKILL.md` 는 버전의 `content` 다) */
 export interface SkillFile
 {
     /** 폴더 안의 경로. `/` 로 나누고 `.` · `..` 칸이 없다 */
@@ -45,17 +45,17 @@ export interface SkillVersion
     readonly version: number;
     /** 루트의 `SKILL.md` 글 */
     readonly content: string;
-    /** 폴더의 파일들. 경로 차례이고 `SKILL.md` 도 든다. 폴더를 받기 전에 올린 판은 비어 있고, 그때는 `SKILL.md` 하나다(`filesOfVersion`) */
+    /** 폴더의 파일들. 경로 차례이고 `SKILL.md` 도 든다. 폴더를 받기 전에 올린 버전은 비어 있고, 그때는 `SKILL.md` 하나다(`filesOfVersion`) */
     readonly files: ReadonlyArray<SkillFile>;
     /** frontmatter 의 `description`. 목록이 읽는다 */
     readonly description: string;
     readonly status: VersionStatus;
     readonly authoredBy: Actor;
     readonly authoredAt: string;
-    /** 승인하거나 거절한 사람. 사람이 올려 곧바로 승인된 판에는 올린 사람이 든다. 리뷰어의 점검을 지나 선 제안에는 없다 */
+    /** 승인하거나 거절한 사람. 사람이 올려 곧바로 승인된 버전에는 올린 사람이 든다. 리뷰어의 점검을 지나 선 제안에는 없다 */
     readonly decidedBy?: string;
     readonly decidedAt?: string;
-    /** 리뷰어의 점검(2026-11-07). 아직 점검하지 않은 판에는 없다 */
+    /** 리뷰어의 점검(2026-11-07). 아직 점검하지 않은 버전에는 없다 */
     readonly review?: SkillReview;
 }
 
@@ -75,10 +75,10 @@ export const SKILL_DESCRIPTION_LIMIT = 1024;
 export const SKILL_CONTENT_LIMIT = 100_000;
 /** 루트의 스킬 글이다 */
 export const SKILL_ENTRY = "SKILL.md";
-/** 판 하나의 파일 수다 */
+/** 버전 하나의 파일 수다 */
 export const SKILL_FILE_COUNT_LIMIT = 500;
 /**
- * 판 하나의 바이트 합: 4MB. 사람이 올리는 폴더는 창의 서버 함수를 한 번에 지나는데, Vercel 함수가 받는 본문이 4.5MB 까지다(드라이브 파일의 상한과 같다).
+ * 버전 하나의 바이트 합: 4MB. 사람이 올리는 폴더는 창의 서버 함수를 한 번에 지나는데, Vercel 함수가 받는 본문이 4.5MB 까지다(드라이브 파일의 상한과 같다).
  * 더 큰 폴더는 서명한 올리기 주소로 바로 올리는 길이 서야 한다.
  */
 export const SKILL_FOLDER_LIMIT = 4 * 1024 * 1024;
@@ -181,7 +181,7 @@ export const validSkillPath = (path: string): boolean =>
     && path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 
 /**
- * 폴더로 올린 판이 서는 모양인가. 파일들(경로와 크기)과 루트 `SKILL.md` 의 글을 받는다. 서면 `undefined` 다.
+ * 폴더로 올린 버전이 서는 모양인가. 파일들(경로와 크기)과 루트 `SKILL.md` 의 글을 받는다. 서면 `undefined` 다.
  * 경로 → 수 → 크기 → 루트 `SKILL.md` → 그 글(`skillIssue`) 차례로 본다.
  */
 export const skillFolderIssue = (name: string, files: ReadonlyArray<Pick<SkillFile, "path" | "size">>, entry: string | undefined): SkillIssue | undefined =>
@@ -239,13 +239,13 @@ export const skillFolderIssue = (name: string, files: ReadonlyArray<Pick<SkillFi
     return skillIssue(name, entry);
 };
 
-/** 판의 파일들. 폴더를 받기 전에 올린 판은 `SKILL.md` 하나로 읽는다 */
+/** 버전의 파일들. 폴더를 받기 전에 올린 버전은 `SKILL.md` 하나로 읽는다 */
 export const filesOfVersion = (version: Pick<SkillVersion, "files" | "content">, entry: () => SkillFile): ReadonlyArray<SkillFile> =>
     version.files.length > 0 ? version.files : [entry()];
 
 export type FileChange = "added" | "changed" | "removed" | "same";
 
-/** 두 판의 파일을 경로마다 견준다. 앞 판이 없으면 모두 `added` 다. 경로 차례다 */
+/** 두 버전의 파일을 경로마다 견준다. 앞 버전이 없으면 모두 `added` 다. 경로 차례다 */
 export const compareSkillFiles = (before: ReadonlyArray<Pick<SkillFile, "path" | "sha256">> | undefined, after: ReadonlyArray<Pick<SkillFile, "path" | "sha256">>): ReadonlyArray<{ readonly path: string; readonly change: FileChange }> =>
 {
     const old = new Map((before ?? []).map((file) => [file.path, file.sha256]));
@@ -261,10 +261,10 @@ export const compareSkillFiles = (before: ReadonlyArray<Pick<SkillFile, "path" |
     });
 };
 
-/** 새 판의 상태. 사람이 올린 판은 곧바로 서고, 에이전트가 올린 판은 제안이다 */
+/** 새 버전의 상태. 사람이 올린 버전은 곧바로 서고, 에이전트가 올린 버전은 제안이다 */
 export const statusOfNew = (author: Actor): VersionStatus => (author.type === "user" ? "approved" : "proposed");
 
-/** 지금 판. 승인한 판 가운데 가장 높은 번호이고, 없으면 `undefined` 다 */
+/** 지금 버전. 승인한 버전 가운데 가장 높은 번호이고, 없으면 `undefined` 다 */
 export const currentVersionOf = (versions: ReadonlyArray<Pick<SkillVersion, "version" | "status">>): number | undefined =>
 {
     const approved = versions.filter((each) => each.status === "approved").map((each) => each.version);

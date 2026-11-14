@@ -91,7 +91,7 @@ describe("드라이브 공간의 판정", () =>
         expect(canRead(roster, agent("조사"), marketingSpace)).toBe(false);
     });
 
-    it("팀원 에이전트는 자기 팀 공간에 새 판을 쓴다. 팀의 사람과 팀장 에이전트도 쓴다", () =>
+    it("팀원 에이전트는 자기 팀 공간에 새 버전을 쓴다. 팀의 사람과 팀장 에이전트도 쓴다", () =>
     {
         expect(canWrite(roster, user("민지"), marketingSpace)).toBe(true);
         expect(canWrite(roster, agent("마케팅팀장"), marketingSpace)).toBe(true);
@@ -217,7 +217,7 @@ describe("드라이브 파일", () =>
     });
 });
 
-describe("판의 몸", () =>
+describe("버전의 몸", () =>
 {
     const stored = (sha256: string, mediaType: string = "text/markdown"): DriveBody => ({ kind: "stored", blob: { key: "k", size: 3, sha256, mediaType } });
 

@@ -15,7 +15,7 @@ import { kernelForRow, receiveAppEvent } from "@os-playground/kernel";
  * | 422 | 서명은 맞지만 본문을 읽지 못했거나, 보낼 메시지가 없어 실패한 실행으로 남았다 |
  *
  * ⚠ 서명은 받은 바이트 그대로 잰다. JSON 으로 읽었다가 다시 쓰면 서명이 맞지 않는다.
- * ⚠ 사람의 쿠키 없이 들어오는 길이라 조직은 장부의 구독이 정한다(`kernelForRow`). 없는 구독은 틀린 서명과 같은 401 이다.
+ * ⚠ 사람의 쿠키 없이 들어오는 길이라 조직은 DB 의 구독이 정한다(`kernelForRow`). 없는 구독은 틀린 서명과 같은 401 이다.
  */
 const MAX_BYTES = 256 * 1024;
 

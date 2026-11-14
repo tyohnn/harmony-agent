@@ -3,7 +3,7 @@ import type { ChannelVisibility, Project, Store } from "@os-playground/agents";
 import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 프로젝트와 코디네이터에게 한 말(`os.project` · `os.project_message`), 그리고 참여한 팀(`os.project_team`) ·
+ * Postgres DB 의 프로젝트와 코디네이터에게 한 말(`os.project` · `os.project_message`), 그리고 참여한 팀(`os.project_team`) ·
  * 따로 초대한 이(`os.project_invitee`) · 연 팀 · 코디네이터(10단계).
  *
  * ⚠ 코디네이터는 배포 하나이고 칸은 비지 않는다(`coordinator_instance_id`, 20261106001000). 사람은 맡지 못한다.

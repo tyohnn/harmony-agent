@@ -4,7 +4,7 @@ import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행 · 받은편지함. `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행 · 받은편지함. `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -63,7 +63,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.getAppGrant(A, "sample-todo")).toBeUndefined();
     });
 
-    it("앱이 쓴 메모리와 드라이브의 판은 앱을 쓴 이로 남기고, 메모리에는 앱을 호출한 세션도 함께 남긴다", async () =>
+    it("앱이 쓴 메모리와 드라이브의 버전은 앱을 쓴 이로 남기고, 메모리에는 앱을 호출한 세션도 함께 남긴다", async () =>
     {
         const store = await ready();
         const sessionId = id();

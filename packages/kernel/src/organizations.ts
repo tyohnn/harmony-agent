@@ -23,12 +23,12 @@ import { defaultEnvironmentOf } from "./environments";
 import { ensureHarmony } from "./harmony";
 
 /**
- * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 이 파일은 장부를 읽어 판정에 넘기고 그 답대로 적는다
+ * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 이 파일은 DB 를 읽어 판정에 넘기고 그 답대로 적는다
  * (`docs/decisions/2026-11-05-조직은-사람이-세우고-초대는-이메일에-묶인-링크로-하며-뺀-사람은-다음-요청부터-막는다.md`).
  *
  * ⚠ **조직이 처음 설 때 필요한 것은 `foundTenant` 하나가 세운다.** 조직 행 · 소유자 · 기본 환경 · 하모니다. 시드와 「조직 만들기」가 함께 쓴다.
- * ⚠ **초대의 토큰은 한 번만 보인다.** 장부에는 SHA-256 해시만 두고, 만든 사람에게 돌려준 토큰으로만 링크를 짓는다. 메일은 보내지 않는다.
- * ⚠ **뺀 사람은 다음 요청부터 막힌다.** 관문이 요청마다 장부의 소속을 다시 읽기 때문이다. 세션 쿠키를 삭제하지 않아도 그 조직에는 들지 못한다.
+ * ⚠ **초대의 토큰은 한 번만 보인다.** DB 에는 SHA-256 해시만 두고, 만든 사람에게 돌려준 토큰으로만 링크를 짓는다. 메일은 보내지 않는다.
+ * ⚠ **뺀 사람은 다음 요청부터 막힌다.** 관문이 요청마다 DB 의 소속을 다시 읽기 때문이다. 세션 쿠키를 삭제하지 않아도 그 조직에는 들지 못한다.
  * ⚠ 조직을 만드는 사람과 초대를 받는 사람은 아직 그 조직의 구성원이 아니다. 그래서 그 둘은 설정(`KernelConfig`) 대신 프로세스의 설정과 관문이
  *    확인한 사람(`Person`)을 받는다.
  * ⚠ 거절은 이유(`reason`)와 사람이 볼 말로 돌려준다. HTTP 상태 번호는 창구가 이유에서 선택한다.
@@ -81,7 +81,7 @@ export const createOrganization = async (env: KernelEnv, person: Person, name: s
 /** 초대 링크의 토큰. 32바이트를 base64url 로 적는다 */
 export const newInviteToken = (): string => randomBytes(32).toString("base64url");
 
-/** 장부에 두는 토큰의 해시 */
+/** DB 에 두는 토큰의 해시 */
 export const inviteTokenHash = (token: string): string => createHash("sha256").update(token, "utf8").digest("hex");
 
 export interface MemberView

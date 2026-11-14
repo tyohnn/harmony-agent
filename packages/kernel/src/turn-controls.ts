@@ -14,7 +14,7 @@ export const interruptSession = async (id: string, config: KernelConfig): Promis
 {
     const turn = (await liveIn(config, id))?.turn;
 
-    // ⚠ 워크플로가 실행하는 턴은 이 서버의 메모리에 없다. 장부에 멈춤을 적어 닫는다(`durable.ts`)
+    // ⚠ 워크플로가 실행하는 턴은 이 서버의 메모리에 없다. DB 에 멈춤을 적어 닫는다(`durable.ts`)
     if (turn === undefined)
     {
         return interruptRemote(id, config);

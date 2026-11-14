@@ -31,8 +31,8 @@ const withLinks = (text: string, fresh: ReadonlyArray<FilePlan>): string | undef
 };
 
 /**
- * 새 파일을 DM 의 MEMORY.md 에 한 줄로 잇는다. 이미 가리키면 둔다. 이번에 MEMORY.md 를 고쳐 쓴 계획이 있으면 그 판에 함께 실었으므로 따로 쓰지 않는다
- * (2026-11-12, 실물 시험의 ⑤: 한 번에 MEMORY.md 의 판이 둘 오르지 않게)
+ * 새 파일을 DM 의 MEMORY.md 에 한 줄로 잇는다. 이미 가리키면 둔다. 이번에 MEMORY.md 를 고쳐 쓴 계획이 있으면 그 버전에 함께 실었으므로 따로 쓰지 않는다
+ * (2026-11-12, 실물 시험의 ⑤: 한 번에 MEMORY.md 의 버전이 둘 오르지 않게)
  */
 const linkIndex = async (place: MemoryPlace, fresh: ReadonlyArray<FilePlan>, by: DriveCaller, config: KernelConfig, now: Date): Promise<void> =>
 {
@@ -66,7 +66,7 @@ export interface SourcedFact
 
 /**
  * 충돌을 낸 날것(2026-11-12). 모델이 돌려준 주장 글이 사실 하나와 같으면 그 사실의 날것이고, 아니면 그 파일의 주장을 낸 날것이 하나뿐일 때 그 날것이다.
- * ⚠ 둘 다 아니면(글이 다르고 그 파일에 날것이 여럿) 어느 날것의 주장인지 알 수 없어 묶음의 첫 날것으로 적는다. 그 판의 출처(`alsoCaptureIds`)에는 모두 남는다.
+ * ⚠ 둘 다 아니면(글이 다르고 그 파일에 날것이 여럿) 어느 날것의 주장인지 알 수 없어 묶음의 첫 날것으로 적는다. 그 버전의 출처(`alsoCaptureIds`)에는 모두 남는다.
  * `sourced` 는 비지 않는다(사실이 없는 묶음은 `writeFacts` 를 호출하지 않는다)
  */
 const originOf = (sourced: ReadonlyArray<SourcedFact>, claim: string, claims: ReadonlyArray<string>): string =>
@@ -79,8 +79,8 @@ const originOf = (sourced: ReadonlyArray<SourcedFact>, claim: string, claims: Re
 };
 
 /**
- * 모은 사실을 파일마다 한 번씩 고쳐 써서 판 하나로 쓴다(2026-11-12, 실물 시험의 ⑤). 시계 한 번에 같은 자리로 간 날것들의 사실을 함께 계획하므로, 한 파일의
- * 판은 사실마다가 아니라 한 번 오른다. DM 의 MEMORY.md 는 새 파일의 줄까지 실어 마지막에 한 번 쓴다.
+ * 모은 사실을 파일마다 한 번씩 고쳐 써서 버전 하나로 쓴다(2026-11-12, 실물 시험의 ⑤). 시계 한 번에 같은 자리로 간 날것들의 사실을 함께 계획하므로, 한 파일의
+ * 버전은 사실마다가 아니라 한 번 오른다. DM 의 MEMORY.md 는 새 파일의 줄까지 실어 마지막에 한 번 쓴다.
  */
 export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: ReadonlyArray<ReadPlace>, targets: ReadonlyArray<MemoryPlace>, compiler: Compiler, by: DriveCaller, config: KernelConfig, now: Date): Promise<CompileOutcome> =>
 {

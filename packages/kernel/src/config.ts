@@ -11,9 +11,9 @@ import { changeBus, signalingStore } from "./changes";
  *
  * | 변수 | 뜻 |
  * |---|---|
- * | `KERNEL_MODE` | `real` 이면 Agent SDK 를 실물로 실행하고 녹취를 남긴다. 그 밖에는 녹취를 재생한다 |
+ * | `KERNEL_MODE` | `real` 이면 Agent SDK 를 실물로 실행하고 녹화를 남긴다. 그 밖에는 녹화를 재생한다 |
  * | `KERNEL_MODEL` | 실물 세션의 모델. 비우면 키의 길에 맞춰 Claude Opus 5.5 를 쓴다 |
- * | `KERNEL_REPLAY_SPEED` | 재생 속도. 녹취의 이벤트 사이 간격을 이 값으로 나눈다. `0` 이면 기다리지 않는다 |
+ * | `KERNEL_REPLAY_SPEED` | 재생 속도. 녹화의 이벤트 사이 간격을 이 값으로 나눈다. `0` 이면 기다리지 않는다 |
  * | `CLAUDE_API_KEY` | Console 에서 발급한 키. 있으면 Anthropic 에 바로 간다. 사람이 이 이름으로 환경에 넣었다 |
  * | `ANTHROPIC_API_KEY` | 위 키가 없을 때 쓰는 Console 키. SDK 가 원래 읽는 이름이다 |
  * | `AI_GATEWAY_API_KEY` | Console 키가 하나도 없을 때만 Vercel AI Gateway 를 지난다 |
@@ -31,7 +31,7 @@ export type KeyRoute = "anthropic" | "gateway" | "none";
 
 export interface KernelEnv
 {
-    /** 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 장부. 창이 띄울 때 `installStore` 로 넣는다 */
+    /** 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 DB. 창이 띄울 때 `installStore` 로 넣는다 */
     readonly store: Store;
     /** 드라이브 파일의 바이트를 두는 저장소. 창이 띄울 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
     readonly bytes: ByteStore;
@@ -45,10 +45,10 @@ export interface KernelEnv
     readonly reviewEmail?: string;
 }
 
-/** 한 번 호출하는 데 쓰는 설정. 장부의 읽기 · 쓰기는 모두 `tenantId` 로 좁히고, 누가 호출했는지는 `principal` 이 말한다 */
+/** 한 번 호출하는 데 쓰는 설정. DB 의 읽기 · 쓰기는 모두 `tenantId` 로 좁히고, 누가 호출했는지는 `principal` 이 말한다 */
 export interface KernelConfig extends KernelEnv
 {
-    /** 호출하는 조직. 관문이나 장부의 줄이 정해 넘긴다 */
+    /** 호출하는 조직. 관문이나 DB 의 줄이 정해 넘긴다 */
     readonly tenantId: string;
     readonly principal: Principal;
     /**
@@ -147,13 +147,13 @@ const LOCAL_MEMBER: Omit<Member, "tenantId"> = { userId: LOCAL_USER.id, role: "o
 /** 로컬 조직의 소유자로 호출하는 사람. 커널 테스트가 쓴다 */
 export const LOCAL_OWNER: Principal = { kind: "person", userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 
-// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 장부를 쓴다. 장부는 프로세스에 하나이고 요청마다 바뀌지 않는다
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 DB 를 쓴다. DB 는 프로세스에 하나이고 요청마다 바뀌지 않는다
 const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; osPlaygroundBytes?: ByteStore };
 
 /**
- * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
+ * 커널이 쓸 DB 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
  *
- * ⚠ 넣지 않으면 메모리 장부로 실행된다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
+ * ⚠ 넣지 않으면 메모리 DB 로 실행된다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
  */
 export const installStore = async (store: Store): Promise<void> =>
 {
@@ -165,7 +165,7 @@ export const installStore = async (store: Store): Promise<void> =>
     holder.osPlaygroundLedger = signalingStore(store, notifyChange);
 };
 
-// ⚠ 채널에 닿는 쓰기마다 「바뀌었음」을 알린다(`changes.ts`). 버스는 알릴 때 선택하므로 장부를 넣은 뒤에 버스를 넣어도 된다
+// ⚠ 채널에 닿는 쓰기마다 「바뀌었음」을 알린다(`changes.ts`). 버스는 알릴 때 선택하므로 DB 를 넣은 뒤에 버스를 넣어도 된다
 const notifyChange = (tenantId: string): void => changeBus().publish(tenantId);
 
 const ledger = (): Store =>
@@ -192,7 +192,7 @@ const byteStore = (): ByteStore =>
 };
 
 /**
- * 장부에 로컬 조직과 그 소유자가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 호출한다.
+ * DB 에 로컬 조직과 그 소유자가 서 있게 한다. 메모리 DB 를 쓰다가 다른 DB 로 바꾼 뒤에도 안전하게 호출한다.
  *
  * ⚠ 로컬이 아닌 조직은 세운 쪽(시드 · 조직 만들기)이 이름과 함께 이미 세웠다. 여기서 다시 세우면 그 이름이 번호로 덮이므로
  *    건드리지 않는다. 템플릿을 다른 조직에 넣을 때 그 조직의 설정으로 커널을 호출하는 것이 그 자리다.
@@ -210,7 +210,7 @@ export const ensureTenant = async (config: KernelConfig): Promise<void> =>
     await config.store.ensureMember(config.tenantId, LOCAL_MEMBER, now);
 };
 
-/** 프로세스의 설정. 환경 변수와 장부만 읽고, 어느 조직 · 누구인지는 담지 않는다 */
+/** 프로세스의 설정. 환경 변수와 DB 만 읽고, 어느 조직 · 누구인지는 담지 않는다 */
 export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelEnv =>
 {
     const root = findRoot(cwd);
@@ -234,16 +234,16 @@ export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = pr
 /**
  * 한 번 호출하는 데 쓰는 설정. 프로세스의 설정에 호출하는 조직과 호출하는 쪽을 더한다.
  *
- * ⚠ **조직은 요청마다 경계에서 넘긴다.** 창의 창구는 관문이 확정한 사람으로, 사람 없이 실행되는 길은 장부의 줄이나 서명한 키가 정한
+ * ⚠ **조직은 요청마다 경계에서 넘긴다.** 창의 창구는 관문이 확정한 사람으로, 사람 없이 실행되는 길은 DB 의 줄이나 서명한 키가 정한
  *    조직의 시스템으로 이 함수를 호출한다. 모듈 스코프에 조직을 두지 않는다(`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
  */
 export const kernelFor = (tenantId: string, principal: Principal, env: KernelEnv = kernelEnv()): KernelConfig => ({ ...env, tenantId, principal });
 
-/** 사람 없이 실행되는 길의 설정. 조직은 호출하는 쪽이 장부의 줄이나 서명한 키에서 읽어 넘긴다 */
+/** 사람 없이 실행되는 길의 설정. 조직은 호출하는 쪽이 DB 의 줄이나 서명한 키에서 읽어 넘긴다 */
 export const systemKernel = (tenantId: string, via: SystemPath, env: KernelEnv = kernelEnv()): KernelConfig => kernelFor(tenantId, systemPrincipal(via), env);
 
 /**
- * 사람의 쿠키 없이 들어온 길의 설정. 장부의 줄(배포 · 앱 이벤트 구독)이 정한 조직의 시스템으로 호출한다. 없는 줄이면 `undefined` 다.
+ * 사람의 쿠키 없이 들어온 길의 설정. DB 의 줄(배포 · 앱 이벤트 구독)이 정한 조직의 시스템으로 호출한다. 없는 줄이면 `undefined` 다.
  *
  * ⚠ 번호가 어느 조직의 줄인지 밝히지 않도록, 호출하는 쪽은 없는 줄을 틀린 서명과 같은 답으로 돌려준다.
  */

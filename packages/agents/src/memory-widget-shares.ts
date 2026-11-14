@@ -1,7 +1,7 @@
 import type { LedgerState } from "./ledger";
 import { WIDGET_SHARE_LIST_MAX, type WidgetShare, type WidgetShareStore } from "./store-widget-shares";
 
-/** 메모리 장부의 조직 공유 설정(7단계) */
+/** 메모리 DB 의 조직 공유 설정(7단계) */
 export interface StoredSharePolicy
 {
     readonly publicLinks: boolean;
@@ -10,10 +10,10 @@ export interface StoredSharePolicy
 }
 
 /**
- * 메모리 장부의 화면 공유. 공유마다 조직 번호를 함께 든다.
+ * 메모리 DB 의 화면 공유. 공유마다 조직 번호를 함께 든다.
  *
  * ⚠ 그 조직의 세션이 아니면 두지 않는다. 세션을 삭제해도 공유는 삭제하지 않는다(복사본이다).
- * ⚠ 조직이 공개 링크를 막았으면 켜지 않는다. 설정과 켜기가 같은 장부 안에서 판정되어 막는 사이에 켠 링크가 남지 않는다.
+ * ⚠ 조직이 공개 링크를 막았으면 켜지 않는다. 설정과 켜기가 같은 DB 안에서 판정되어 막는 사이에 켠 링크가 남지 않는다.
  */
 export interface StoredWidgetShare
 {

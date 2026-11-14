@@ -16,14 +16,14 @@ import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
 /**
- * 실행되는 세션의 자리. 실행되는 세션은 프로세스의 메모리에, 세션과 지난 이벤트는 장부(`config.store`)에 둔다.
+ * 실행되는 세션의 자리. 실행되는 세션은 프로세스의 메모리에, 세션과 지난 이벤트는 DB(`config.store`)에 둔다.
  *
- * ⚠ 서버가 다시 뜨면 메모리는 비고, 세션을 처음 찾을 때 장부에서 다시 세운다. 그래서 지난 세션도 열어 보고 이어 말할 수 있다.
+ * ⚠ 서버가 다시 뜨면 메모리는 비고, 세션을 처음 찾을 때 DB 에서 다시 세운다. 그래서 지난 세션도 열어 보고 이어 말할 수 있다.
  * ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 실행되는 세션을 잃지 않는다.
- * ⚠ **이벤트는 낸 차례대로 장부에 덧붙인다.** 덧붙이기는 세션마다 한 줄로 이어 기다리므로(`persisted`) 차례가 섞이지 않는다.
- *    장부에 쓰지 못하면 화면은 그대로 흐르고 실패는 로그로만 남는다.
- * ⚠ 실물 세션의 녹취(`recordings/`)는 이 프로세스에서 연 세션만 적는다. 서버가 다시 뜬 뒤 이어 간 턴은 장부에만 남는다.
- * ⚠ 장부에 덧붙인 이벤트가 앱의 웹훅이 될 만하면 구독한 앱에 알린다(`webhooks.ts`). 훅은 웹훅이 되지 않는다.
+ * ⚠ **이벤트는 낸 차례대로 DB 에 덧붙인다.** 덧붙이기는 세션마다 한 줄로 이어 기다리므로(`persisted`) 차례가 섞이지 않는다.
+ *    DB 에 쓰지 못하면 화면은 그대로 흐르고 실패는 로그로만 남는다.
+ * ⚠ 실물 세션의 녹화(`recordings/`)는 이 프로세스에서 연 세션만 적는다. 서버가 다시 뜬 뒤 이어 간 턴은 DB 에만 남는다.
+ * ⚠ DB 에 덧붙인 이벤트가 앱의 웹훅이 될 만하면 구독한 앱에 알린다(`webhooks.ts`). 훅은 웹훅이 되지 않는다.
  */
 export type Listener = (timed: TimedEvent, index: number) => void;
 
@@ -69,7 +69,7 @@ export interface InstanceBinding
     readonly definition?: AgentConfig;
 }
 
-/** 세션이 묶인 인스턴스와 그 세션이 고정한 정의의 버전을 장부에서 읽는다 */
+/** 세션이 묶인 인스턴스와 그 세션이 고정한 정의의 버전을 DB 에서 읽는다 */
 export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord, "instanceId" | "agentId" | "agentVersion">): Promise<InstanceBinding | undefined> =>
 {
     const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
@@ -98,9 +98,9 @@ export interface LiveSession
     readonly home?: boolean;
     /** 인스턴스로 연 세션의 인스턴스 · 고정한 정의의 버전 · 메모리 저장소 */
     readonly instance?: InstanceBinding;
-    /** 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`, 10c-5). 재생은 턴마다 같은 말의 녹취 턴을 찾는다 */
+    /** 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`, 10c-5). 재생은 턴마다 같은 말의 녹화 턴을 찾는다 */
     readonly channel?: string;
-    /** 배포와 사람 사이의 DM 세션인지(2026-11-08). 재생은 채널 세션처럼 턴마다 같은 말의 녹취 턴을 찾는다 */
+    /** 배포와 사람 사이의 DM 세션인지(2026-11-08). 재생은 채널 세션처럼 턴마다 같은 말의 녹화 턴을 찾는다 */
     readonly dm?: true;
     readonly startedAt: number;
     readonly events: Array<TimedEvent>;
@@ -108,7 +108,7 @@ export interface LiveSession
     readonly pending: Map<string, (decision: Decision) => void>;
     /** 사람의 답을 기다리는 객관식 질문. 건너뛰면 `undefined` 로 푼다 */
     readonly questions: Map<string, (answers: Answers | undefined) => void>;
-    /** 장부에 덧붙이는 사슬. 테스트와 삭제하기가 이것을 기다린다 */
+    /** DB 에 덧붙이는 사슬. 테스트와 삭제하기가 이것을 기다린다 */
     persisted: Promise<void>;
     readonly persist: (entry: RecordingEntry) => void;
     readonly record?: (entry: RecordingEntry) => void;
@@ -127,13 +127,13 @@ export const live = (): Map<string, LiveSession> =>
     return holder.osPlaygroundSessions;
 };
 
-/** 테스트가 서버의 재시작을 흉내 낸다. 메모리의 세션을 모두 잊는다(장부는 남는다) */
+/** 테스트가 서버의 재시작을 흉내 낸다. 메모리의 세션을 모두 잊는다(DB 는 남는다) */
 export const forgetSessions = (): void => live().clear();
 
-/** 이 세션의 이벤트가 장부에 다 덧붙을 때까지 기다린다 */
+/** 이 세션의 이벤트가 DB 에 다 덧붙을 때까지 기다린다 */
 export const flushSession = async (id: string): Promise<void> => live().get(id)?.persisted;
 
-/** 장부에 이벤트를 차례대로 덧붙이는 함수를 만든다. 만든 함수는 `session.persisted` 사슬을 늘린다 */
+/** DB 에 이벤트를 차례대로 덧붙이는 함수를 만든다. 만든 함수는 `session.persisted` 사슬을 늘린다 */
 export const persister = (config: KernelConfig, id: string, chain: () => LiveSession | undefined) => (entry: RecordingEntry): void =>
 {
     const session = chain();
@@ -145,19 +145,19 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
 
     const firstStart = entry.event.kind === "session.started" && session.events.filter((timed) => timed.event.kind === "session.started").length === 1;
 
-    // ⚠ 앱의 웹훅은 장부에 덧붙은 뒤에 보낸다. 웹훅을 받은 앱이 바로 읽기 API 를 호출해도 그 이벤트까지 읽는다
+    // ⚠ 앱의 웹훅은 DB 에 덧붙은 뒤에 보낸다. 웹훅을 받은 앱이 바로 읽기 API 를 호출해도 그 이벤트까지 읽는다
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
-        // ⚠ 채널에 보이는 이벤트이면 그 조직으로 「바뀌었음」을 알린다(`changes.ts`). 장부에 덧붙은 뒤라 다시 읽으면 그 이벤트까지 보인다
+        // ⚠ 채널에 보이는 이벤트이면 그 조직으로 「바뀌었음」을 알린다(`changes.ts`). DB 에 덧붙은 뒤라 다시 읽으면 그 이벤트까지 보인다
         .then(() => (CHANGE_EVENTS.has(entry.event.kind) ? changeBus().publish(config.tenantId) : undefined))
         .then(() => notifyApps(config, id, entry.event, firstStart))
         // ⚠ 스킬 호출 기록이 실패해도 세션의 기록은 그대로다. 센 수가 한 번 덜 늘 뿐이라 삼킨다
         .then(() => recordSkillCall(config, entry.event, new Date().toISOString()).catch(() => undefined))
         .catch((error: unknown) =>
         {
-            // ⚠ 메모리와 장부의 이벤트 수가 어긋났다. 다음 이어 읽기가 장부에서 다시 맞춘다(`catchUp`)
+            // ⚠ 메모리와 DB 의 이벤트 수가 어긋났다. 다음 이어 읽기가 DB 에서 다시 맞춘다(`catchUp`)
             markDrifted(session);
-            console.error(`[kernel] 이벤트를 장부에 쓰지 못했어요(${id})`, error);
+            console.error(`[kernel] 이벤트를 DB 에 쓰지 못했어요(${id})`, error);
         });
 };
 
@@ -185,10 +185,10 @@ export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord,
 };
 
 /**
- * 이벤트를 낸다. 메모리에 쌓고 장부에 덧붙이고 녹취에 적고 구독자에게 넘긴다.
+ * 이벤트를 낸다. 메모리에 쌓고 DB 에 덧붙이고 녹화에 적고 구독자에게 넘긴다.
  *
- * ⚠ `recorded` 가 `false` 면 녹취 파일에는 적지 않는다. 턴 밖에서 덧붙는 이벤트(스레드가 끝났다는 알림, 10c-5)가 쓴다. 녹취에 적으면 재생이
- *    그 알림을 녹취의 것으로 한 번 더 낸다.
+ * ⚠ `recorded` 가 `false` 면 녹화 파일에는 적지 않는다. 턴 밖에서 덧붙는 이벤트(스레드가 끝났다는 알림, 10c-5)가 쓴다. 녹화에 적으면 재생이
+ *    그 알림을 녹화의 것으로 한 번 더 낸다.
  */
 export const emitter = (session: LiveSession, recorded = true) => (event: SessionEvent, raw?: unknown): void =>
 {
@@ -252,7 +252,7 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
  *
  * ⚠ **메모리의 세션은 조직을 가리지 않고 번호 하나로 모여 있다.** 번호로 메모리를 찾는 자리는 모두 이 함수를 지난다. `live().get` 을
  *    바로 호출하면 다른 조직의 세션이나 남의 DM 을 멈추거나 승인할 수 있다.
- * ⚠ 보는 판정은 조직의 명부가 있어야 해서 기다린다(12b). 명부는 호출할 때마다 장부에서 읽는다.
+ * ⚠ 보는 판정은 조직의 명부가 있어야 해서 기다린다(12b). 명부는 호출할 때마다 DB 에서 읽는다.
  */
 export const liveIn = async (config: KernelConfig, id: string): Promise<LiveSession | undefined> =>
 {
@@ -261,7 +261,7 @@ export const liveIn = async (config: KernelConfig, id: string): Promise<LiveSess
     return found?.tenantId === config.tenantId && await seesSeat(found.seat, config) ? found : undefined;
 };
 
-/** 메모리에 있으면 그것을(다른 인스턴스가 덧붙인 이벤트를 이어 읽고), 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
+/** 메모리에 있으면 그것을(다른 인스턴스가 덧붙인 이벤트를 이어 읽고), 없으면 DB 에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
 export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
 {
     if (live().has(id))
@@ -323,7 +323,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
  * 세션이 없으면 `undefined` 다.
  *
  * ⚠ 턴이 끝나도(`session.finished`) 구독은 이어진다. 사람이 이어 말하면 그 턴의 이벤트가 같은 구독으로 온다.
- * ⚠ 구독하는 동안 `TAIL_MS` 마다 장부를 이어 읽는다(`catchUp`). 다른 인스턴스가 실행한 턴의 이벤트도 같은 구독으로 온다. 같은 세션의 다른 구독이
+ * ⚠ 구독하는 동안 `TAIL_MS` 마다 DB 를 이어 읽는다(`catchUp`). 다른 인스턴스가 실행한 턴의 이벤트도 같은 구독으로 온다. 같은 세션의 다른 구독이
  *    방금 읽었으면 건너뛴다. `RECHECK_TICKS` 마다 보는 판정을 다시 견주고, 볼 수 없게 되었으면 구독을 끊는다.
  */
 export const subscribe = async (id: string, from: number, listener: Listener, config: KernelConfig): Promise<(() => void) | undefined> =>

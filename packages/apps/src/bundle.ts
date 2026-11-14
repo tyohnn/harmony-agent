@@ -28,7 +28,7 @@ export interface BundleSkill
     readonly path: string;
 }
 
-/** 읽어 둔 묶음. 판의 줄이 이것을 든다 */
+/** 읽어 둔 묶음. 버전의 줄이 이것을 든다 */
 export interface BundleRead
 {
     readonly appId: string;
@@ -38,7 +38,7 @@ export interface BundleRead
     readonly longDescription?: string;
     readonly developerName?: string;
     readonly category?: string;
-    /** 표(`STORE_CATEGORIES`) 안의 카테고리, 네 개까지. 이 칸이 생기기 전에 업로드한 판에는 없고 `readCategories` 가 `category` 글에서 읽는다 */
+    /** 표(`STORE_CATEGORIES`) 안의 카테고리, 네 개까지. 이 칸이 생기기 전에 업로드한 버전에는 없고 `readCategories` 가 `category` 글에서 읽는다 */
     readonly categories?: ReadonlyArray<string>;
     readonly websiteUrl?: string;
     readonly privacyPolicyUrl?: string;
@@ -52,9 +52,9 @@ export interface BundleRead
     readonly skills: ReadonlyArray<BundleSkill>;
     /** 묶음 안의 로고 경로(있으면) */
     readonly logo?: string;
-    /** 심사자가 해 볼 케이스(`com.openai.review.test_cases`). 이 칸이 생기기 전에 업로드한 판에는 없다 */
+    /** 심사자가 해 볼 케이스(`com.openai.review.test_cases`). 이 칸이 생기기 전에 업로드한 버전에는 없다 */
     readonly review?: BundleReview;
-    /** 받을 나라 · 번역 · 릴리스 노트 · 데모 영상(`com.openai.publication` · `review.demo_recording_url`). 이 칸이 생기기 전에 업로드한 판에는 없다 */
+    /** 받을 나라 · 번역 · 릴리스 노트 · 데모 영상(`com.openai.publication` · `review.demo_recording_url`). 이 칸이 생기기 전에 업로드한 버전에는 없다 */
     readonly publication?: BundlePublication;
 }
 
@@ -422,17 +422,17 @@ export const bundleIssueText = (issue: BundleIssue): string =>
     }
 };
 
-/** 판 하나. 묶음(ZIP)의 해시가 판이고 덧붙이기만 한다 */
+/** 버전 하나. 묶음(ZIP)의 해시가 버전이고 덧붙이기만 한다 */
 export interface AppVersion
 {
     readonly id: string;
     readonly bundleId: string;
-    /** ZIP 바이트의 sha256(16진수). 같은 ZIP 을 다시 업로드하면 같은 판이다 */
+    /** ZIP 바이트의 sha256(16진수). 같은 ZIP 을 다시 업로드하면 같은 버전이다 */
     readonly hash: string;
     readonly read: BundleRead;
     /** 스킬의 본문. 경로 → 글이다 */
     readonly skillFiles: Readonly<Record<string, string>>;
-    /** 스토어 상세의 내용 탭에 보이는 패키지의 공개 글 파일(`publicContentFiles`). 이 칸이 생기기 전에 업로드한 판에는 없고 그때는 `skillFiles` 가 내용이다 */
+    /** 스토어 상세의 내용 탭에 보이는 패키지의 공개 글 파일(`publicContentFiles`). 이 칸이 생기기 전에 업로드한 버전에는 없고 그때는 `skillFiles` 가 내용이다 */
     readonly contentFiles?: Readonly<Record<string, string>>;
     /** 패키지의 주소로 찾은 커넥터. 없으면 제출할 때 등록을 권한다 */
     readonly connectorId?: string;

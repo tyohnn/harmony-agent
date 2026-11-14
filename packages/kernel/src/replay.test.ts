@@ -46,7 +46,7 @@ const collect = (decision: Decision): { readonly context: RunContext; readonly e
     };
 };
 
-describe("녹취 재생", () =>
+describe("녹화 재생", () =>
 {
     it("사람의 첫 메시지는 다시 내지 않는다. 세션을 여는 쪽이 이미 냈다", async () =>
     {
@@ -57,7 +57,7 @@ describe("녹취 재생", () =>
         expect(run.events.filter((event) => event.kind === "user.said")).toEqual([]);
     });
 
-    it("승인은 녹취의 답을 쓰지 않고 지금 사람에게 물어 그 답을 낸다", async () =>
+    it("승인은 녹화의 답을 쓰지 않고 지금 사람에게 물어 그 답을 낸다", async () =>
     {
         const run = collect("deny");
 
@@ -67,7 +67,7 @@ describe("녹취 재생", () =>
         expect(run.events.filter((event) => event.kind === "permission.answered")).toEqual([{ kind: "permission.answered", requestId: "p1", decision: "deny" }]);
     });
 
-    it("나머지 이벤트는 녹취의 턴 그대로 내고 원래의 SDK 메시지도 함께 넘긴다", async () =>
+    it("나머지 이벤트는 녹화의 턴 그대로 내고 원래의 SDK 메시지도 함께 넘긴다", async () =>
     {
         const run = collect("allow");
 
@@ -77,7 +77,7 @@ describe("녹취 재생", () =>
         expect(run.raws[0]).toEqual({ type: "assistant" });
     });
 
-    it("도구를 실행하지 않는 것이 기본이고, 갈고리를 주면 녹취의 결과를 내기 직전에 그 호출로 호출한다. 지금 거부한 호출과 녹취에서 실패한 호출은 호출하지 않는다", async () =>
+    it("도구를 실행하지 않는 것이 기본이고, 갈고리를 주면 녹화의 결과를 내기 직전에 그 호출로 호출한다. 지금 거부한 호출과 녹화에서 실패한 호출은 호출하지 않는다", async () =>
     {
         const failed: ReadonlyArray<Recording["entries"][number]> = [
             { kind: "event", at: 50, event: { kind: "tool.called", toolUseId: "t2", name: "mcp__os__inbox_report", input: { title: "실패" } } },
@@ -105,7 +105,7 @@ describe("녹취 재생", () =>
         expect(none).toEqual([]);
     });
 
-    it("객관식 질문도 녹취의 답을 쓰지 않고 지금 사람에게 물어 그 답을 낸다. 답하지 않으면 건너뛴 것으로 낸다", async () =>
+    it("객관식 질문도 녹화의 답을 쓰지 않고 지금 사람에게 물어 그 답을 낸다. 답하지 않으면 건너뛴 것으로 낸다", async () =>
     {
         const questions = [{ question: "어느 쪽으로 갈까요?", options: [{ label: "가" }, { label: "나" }] }];
         const entries: ReadonlyArray<Recording["entries"][number]> = [

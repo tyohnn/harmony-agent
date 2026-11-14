@@ -7,7 +7,7 @@ import { asPerson } from "../../../../../_lib/kernel";
 /**
  * 화면이 업로드한 파일(`window.openai.uploadFile`). 바이트는 그 세션의 첨부(`.attachments/`)가 되고, 번호는 서버가 짓는다(7b).
  *
- * ⚠ 어느 앱의 화면인지는 장부의 `app.widget` · `app.call` 이 정한다. 몸에 앱 번호를 받지 않는다.
+ * ⚠ 어느 앱의 화면인지는 DB 의 `app.widget` · `app.call` 이 정한다. 몸에 앱 번호를 받지 않는다.
  * ⚠ 답은 ChatGPT 의 모양(`{ fileId }`)에 이름과 종류를 더한 것이다.
  */
 const Body = Schema.Struct({

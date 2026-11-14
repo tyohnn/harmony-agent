@@ -26,7 +26,7 @@ if (process.env.NODE_ENV !== "production" && existsSync(sharedEnvFile))
 }
 
 /**
- * 개발자 콘솔(7d). 창(`apps/shell`)과 같은 커널 · 장부를 쓰고 같은 로그인 쿠키를 읽는다.
+ * 개발자 콘솔(7d). 창(`apps/shell`)과 같은 커널 · DB 를 쓰고 같은 로그인 쿠키를 읽는다.
  *
  * ⚠ 앱 화면의 샌드박스 프록시는 두지 않는다. 대화 안의 앱 화면은 창의 몫이다.
  */

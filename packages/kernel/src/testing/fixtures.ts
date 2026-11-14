@@ -6,9 +6,9 @@ import { ensureTenant, type KernelConfig } from "../config";
 import { openProject } from "../projects";
 
 /**
- * 커널 테스트가 함께 쓰는 받침. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 장부에 바로 적는다.
+ * 커널 테스트가 함께 쓰는 받침. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
  *
- * ⚠ 커널의 `hire` 는 홈 폴더에 본보기 저장소를 펼친다. 팀과 드라이브의 판정에는 홈이 필요 없어서 장부에만 적는다.
+ * ⚠ 커널의 `hire` 는 홈 폴더에 본보기 저장소를 펼친다. 팀과 드라이브의 판정에는 홈이 필요 없어서 DB 에만 적는다.
  */
 export const hireInLedger = async (config: KernelConfig, name: string): Promise<string> =>
 {
@@ -21,7 +21,7 @@ export const hireInLedger = async (config: KernelConfig, name: string): Promise<
     return instance?.id ?? "";
 };
 
-/** 세션 하나를 장부에 연다. 배포를 주면 그 배포가 연 세션이다 */
+/** 세션 하나를 DB 에 연다. 배포를 주면 그 배포가 연 세션이다 */
 export const sessionInLedger = async (config: KernelConfig, instanceId?: string, openedBy?: string): Promise<string> =>
 {
     const id = randomUUID();
@@ -38,7 +38,7 @@ export const sessionInLedger = async (config: KernelConfig, instanceId?: string,
     return id;
 };
 
-/** 팀장 에이전트 하나만 둔 팀을 장부에 세운다. 사람은 팀원으로 세우지 않는다. 이 팀이 연 프로젝트는 그 팀장이 코디네이터를 맡는다 */
+/** 팀장 에이전트 하나만 둔 팀을 DB 에 세운다. 사람은 팀원으로 세우지 않는다. 이 팀이 연 프로젝트는 그 팀장이 코디네이터를 맡는다 */
 export const ledTeamInLedger = async (config: KernelConfig, name: string, visibility: ChannelVisibility = "public"): Promise<{ readonly teamId: string; readonly leadId: string }> =>
 {
     const at = "2026-11-05T00:00:00.000Z";

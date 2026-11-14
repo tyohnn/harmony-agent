@@ -12,7 +12,7 @@ import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { savePublisherProfile } from "./connectors";
 
 /**
- * 제출 전 판의 리뷰 초안과 최신 판 삭제하기(7c-3). 서버를 두드리지 않는 주소로 올려, 제출은 리뷰 정보를 지나면 검사(커넥터 등록)에서 422 로 멈춘다.
+ * 제출 전 버전의 리뷰 초안과 최신 버전 삭제하기(7c-3). 서버를 두드리지 않는 주소로 올려, 제출은 리뷰 정보를 지나면 검사(커넥터 등록)에서 422 로 멈춘다.
  */
 let root = "";
 let tenant = "";
@@ -32,7 +32,7 @@ const zip = (appId: string, version: string, openai: Readonly<Record<string, unk
     "mcp.json": strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url: `https://${appId}.example.com/mcp` } } })),
 });
 
-/** 프로필을 만들고 판을 올린다. 기본 묶음은 케이스만 있고 릴리스 노트 · 데모 영상이 없다 */
+/** 프로필을 만들고 버전을 올린다. 기본 묶음은 케이스만 있고 릴리스 노트 · 데모 영상이 없다 */
 const developer = async (): Promise<{ readonly config: KernelConfig; readonly appId: string; readonly upload: (version: string, openai?: Readonly<Record<string, unknown>>) => Promise<string> }> =>
 {
     const config = person(tenant);
@@ -75,17 +75,17 @@ afterAll(() =>
 
 describe("리뷰 초안", () =>
 {
-    it("개발자는 제출 전 판의 리뷰 초안(영상 · 릴리스 노트)을 저장하고 다시 읽는다. 남의 판이면 404 다", async () =>
+    it("개발자는 제출 전 버전의 리뷰 초안(영상 · 릴리스 노트)을 저장하고 다시 읽는다. 남의 버전이면 404 다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0", { review: { test_cases: { positive, negative } }, publication: { countries: ["KR"] } });
 
         expect(await reviewDraftView(versionId, dev.config)).toEqual({ publication: { countries: ["KR"], translations: {} } });
-        expect(await saveReviewDraft(versionId, { videoUrl: "https://v.example.com/demo", releaseNotes: "첫 판이에요." }, dev.config, new Date("2026-11-08T00:00:00.000Z"))).toEqual({
+        expect(await saveReviewDraft(versionId, { videoUrl: "https://v.example.com/demo", releaseNotes: "첫 버전이에요." }, dev.config, new Date("2026-11-08T00:00:00.000Z"))).toEqual({
             ok: true,
-            draft: { versionId, videoUrl: "https://v.example.com/demo", releaseNotes: "첫 판이에요.", updatedAt: "2026-11-08T00:00:00.000Z" },
+            draft: { versionId, videoUrl: "https://v.example.com/demo", releaseNotes: "첫 버전이에요.", updatedAt: "2026-11-08T00:00:00.000Z" },
         });
-        expect((await reviewDraftView(versionId, dev.config))?.draft?.releaseNotes).toBe("첫 판이에요.");
+        expect((await reviewDraftView(versionId, dev.config))?.draft?.releaseNotes).toBe("첫 버전이에요.");
 
         const stranger = person(tenant);
 
@@ -101,15 +101,15 @@ describe("리뷰 초안", () =>
         const versionId = await dev.upload("1.0.0");
 
         expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "릴리스 노트를 적어 주세요." });
-        await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요." }, dev.config);
+        await saveReviewDraft(versionId, { releaseNotes: "첫 버전이에요." }, dev.config);
         expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "데모 영상 주소를 적어 주세요." });
-        await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo" }, dev.config);
+        await saveReviewDraft(versionId, { releaseNotes: "첫 버전이에요.", videoUrl: "https://v.example.com/demo" }, dev.config);
         expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "리뷰 계정을 적어 주세요." });
-        await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo", account: { method: "password", loginUrl: "https://x.example.com/login", username: "r", password: "p" } }, dev.config);
+        await saveReviewDraft(versionId, { releaseNotes: "첫 버전이에요.", videoUrl: "https://v.example.com/demo", account: { method: "password", loginUrl: "https://x.example.com/login", username: "r", password: "p" } }, dev.config);
         expect(await submitVersion(versionId, {}, dev.config)).toMatchObject({ ok: false, status: 422 });
     });
 
-    it("제출한 판의 초안은 고치지 못하고 409 다", async () =>
+    it("제출한 버전의 초안은 고치지 못하고 409 다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
@@ -139,7 +139,7 @@ describe("리뷰 계정", () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
-        const saved = await saveReviewDraft(versionId, { releaseNotes: "첫 판", account: PASSWORD }, dev.config);
+        const saved = await saveReviewDraft(versionId, { releaseNotes: "첫 버전", account: PASSWORD }, dev.config);
 
         expect(saved).toMatchObject({ ok: true, draft: { account: { method: "password", username: "reviewer@example.com", hasPassword: true } } });
         expect(JSON.stringify(saved)).not.toContain("비밀-1");
@@ -164,7 +164,7 @@ describe("리뷰 계정", () =>
     it("봉인을 풀지 못한 계정은 없는 계정과 갈라 화면에 알리고, 제출은 다시 적을 때까지 막는다", async () =>
     {
         const dev = await developer();
-        const versionId = await dev.upload("1.0.0", { review: { test_cases: { positive, negative }, demo_recording_url: "https://v.example.com/demo" }, publication: { release_notes: "첫 판" } });
+        const versionId = await dev.upload("1.0.0", { review: { test_cases: { positive, negative }, demo_recording_url: "https://v.example.com/demo" }, publication: { release_notes: "첫 버전" } });
 
         await dev.config.store.saveReviewDraft({ versionId, sealedAccount: "v1.풀리지.않는.글", now: "2026-11-09T00:00:00.000Z" });
         expect((await reviewDraftView(versionId, dev.config))?.draft).toMatchObject({ accountUnreadable: true });
@@ -186,7 +186,7 @@ describe("리뷰 계정", () =>
 
 describe("초안 삭제하기", () =>
 {
-    it("최신 판만 삭제할 수 있고, 삭제하면 판과 초안이 사라져 판 목록에서 빠진다", async () =>
+    it("최신 버전만 삭제할 수 있고, 삭제하면 버전과 초안이 사라져 버전 목록에서 빠진다", async () =>
     {
         const dev = await developer();
         const first = await dev.upload("1.0.0");
@@ -200,7 +200,7 @@ describe("초안 삭제하기", () =>
         expect((await dev.config.store.listVersions(bundleId)).map((row) => row.id)).toEqual([first]);
     });
 
-    it("제출한 판은 삭제하지 못하고 409 다 — 심사 기록이 그 판을 가리킨다", async () =>
+    it("제출한 버전은 삭제하지 못하고 409 다 — 심사 기록이 그 버전을 가리킨다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
@@ -210,7 +210,7 @@ describe("초안 삭제하기", () =>
         expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 낸 버전은 삭제할 수 없어요." });
     });
 
-    it("최신 판을 삭제하면 그 판을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>
+    it("최신 버전을 삭제하면 그 버전을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
@@ -223,7 +223,7 @@ describe("초안 삭제하기", () =>
         expect(await dev.config.store.getAppInstallation(other, dev.appId)).toBeUndefined();
     });
 
-    it("남의 판은 삭제하지 못하고 404 다", async () =>
+    it("남의 버전은 삭제하지 못하고 404 다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");

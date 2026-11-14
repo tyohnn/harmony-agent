@@ -3,10 +3,10 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱의 자격 증명 금고(7b-2). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱의 자격 증명 금고(7b-2). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 봉인한 글은 장부가 풀지 않는다. 계약은 받은 글을 그대로 돌려주는지만 잰다. 봉인과 풀기는 커널의 몫이다.
- * ⚠ 잠금(`lockAppCredential`)은 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 자리다. Postgres 는 잠금마다 풀의 다른 연결을 쓰므로, 한 장부로
+ * ⚠ 봉인한 글은 DB 가 풀지 않는다. 계약은 받은 글을 그대로 돌려주는지만 잰다. 봉인과 풀기는 커널의 몫이다.
+ * ⚠ 잠금(`lockAppCredential`)은 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 자리다. Postgres 는 잠금마다 풀의 다른 연결을 쓰므로, 한 DB 로
  *    두 잠금을 함께 걸어도 서버 둘이 거는 것과 같이 DB 의 잠금을 잰다.
  */
 const SEALED = "v1.1a2b3c4d.aXY.Y2lwaGVy";

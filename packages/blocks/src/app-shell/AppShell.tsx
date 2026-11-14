@@ -58,20 +58,20 @@ export function AppShell(
         <SidebarProvider
             style={{ "--sidebar-width-icon": "var(--sidebar-collapsed-width)" } as React.CSSProperties}
             // ⚠ **셸은 화면 높이에 묶는다**(`full` 2026-09-23 · `well` 2026-10-02 사용자 확정). 묶지 않으면 셸이
-            //    본문만큼 자라서 문서 전체가 구르고, 위 띠와 판의 테두리가 본문과 함께 위로 밀려 올라간다.
+            //    본문만큼 자라서 문서 전체가 구르고, 위 띠와 버전의 테두리가 본문과 함께 위로 밀려 올라간다.
             //    구르는 자리는 안쪽에 둔다: `well` 은 본문(`main`)이 구르고, `full` 은 기둥마다 제 안에서 구른다.
-            //    ⚠ 위 띠를 `sticky` 로 붙이는 길은 없다. 판이 모서리를 깎느라 `overflow: hidden` 이라 붙을 자리가 없다
-            //    ⚠ `framed` 이면 화면이 아니라 앱이 그린 판에 묶는다. 판 바깥(위 띠 · 레일)은 앱의 것이다
+            //    ⚠ 위 띠를 `sticky` 로 붙이는 길은 없다. 버전이 모서리를 깎느라 `overflow: hidden` 이라 붙을 자리가 없다
+            //    ⚠ `framed` 이면 화면이 아니라 앱이 그린 버전에 묶는다. 버전 바깥(위 띠 · 레일)은 앱의 것이다
             className={frame === "framed" ? "h-full min-h-0 overflow-hidden" : "h-svh overflow-hidden"}
         >
             {/*
-              * ⚠ **떠 있는 사이드바다**(2026-09-28, loam). 사이드바와 본문이 검은 바닥 위의 판 둘로 서고 둘 다
-              *    테두리를 갖는다. 본문을 판으로 그리는 규칙은 loam 의 3층이 갖는다(떠 있는 사이드바 옆의 inset) —
+              * ⚠ **떠 있는 사이드바다**(2026-09-28, loam). 사이드바와 본문이 검은 바닥 위의 버전 둘로 서고 둘 다
+              *    테두리를 갖는다. 본문을 버전으로 그리는 규칙은 loam 의 3층이 갖는다(떠 있는 사이드바 옆의 inset) —
               *    여기서 본문에 테두리나 여백을 손으로 달지 않는다. 시스템을 갈아입으면 그쪽이 같이 바뀐다.
               */}
             {/*
-              * ⚠ **`framed` 는 판 안의 사이드바다**(2026-11-08, Slack 의 배치). 앱이 사이드바와 본문을 한 판으로 감싸고, 사이드바는
-              *    그 판의 왼쪽에 테두리 한 줄로 붙는다. 화면에 붙박이(`fixed`)면 판 밖의 레일과 위 띠를 덮으므로 판 안에서 자리를 잡는다(`absolute`).
+              * ⚠ **`framed` 는 버전 안의 사이드바다**(2026-11-08, Slack 의 배치). 앱이 사이드바와 본문을 한 버전으로 감싸고, 사이드바는
+              *    그 버전의 왼쪽에 테두리 한 줄로 붙는다. 화면에 붙박이(`fixed`)면 버전 밖의 레일과 위 띠를 덮으므로 버전 안에서 자리를 잡는다(`absolute`).
               */}
             <Sidebar
                 variant={frame === "framed" ? "sidebar" : "floating"}
@@ -152,8 +152,8 @@ export function AppShell(
                   *    랜드마크가 두 겹이 되어 스크린리더가 본문을 둘로 읽고, `getByRole("main")` 이 둘을 잡는다
                   *    (2026-10-02 실측).
                   *
-                  * ⚠ **`well` 에서 화면이 `data-screen="fill"` 을 달면 우물을 푼다.** 표 · 기둥으로 판을 다 쓰는 화면은 가운데로
-                  *    모은 너비와 큰 여백 대신 판의 가장자리까지 쓴다(안쪽 여백 16px). 셸이 화면을 알 필요 없이 화면이 스스로
+                  * ⚠ **`well` 에서 화면이 `data-screen="fill"` 을 달면 우물을 푼다.** 표 · 기둥으로 버전을 다 쓰는 화면은 가운데로
+                  *    모은 너비와 큰 여백 대신 버전의 가장자리까지 쓴다(안쪽 여백 16px). 셸이 화면을 알 필요 없이 화면이 스스로
                   *    선택한다. 서버가 구운 프레임에서도 같은 모양이라 붙을 때 움직이지 않는다
                   */}
                 {layout === "full"
@@ -165,7 +165,7 @@ export function AppShell(
                     : (
                         <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas px-8 py-6 has-[[data-screen=fill]]:p-4", className)}>
                             {/*
-                              * ⚠ **`min-h-0` 이 있어야 화면이 판의 높이에 맞춰 설 수 있다.** 화면이 `min-h-0 flex-1` 로 서면 남은
+                              * ⚠ **`min-h-0` 이 있어야 화면이 버전의 높이에 맞춰 설 수 있다.** 화면이 `min-h-0 flex-1` 로 서면 남은
                               *    높이를 채우고 제 안에서 구르고(목록 · 기둥 화면), 그러지 않으면 내용만큼 자라 본문이 구른다
                               */}
                             <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col gap-6 has-[[data-screen=fill]]:max-w-none">

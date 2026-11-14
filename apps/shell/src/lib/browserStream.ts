@@ -48,7 +48,7 @@ export interface ConsoleLine
     readonly timestamp: number;
 }
 
-/** 자리의 브라우저의 탭 하나. `id` 는 agent-browser 의 `t1` · `t2` 이고, 없는 탭(옛 판)은 선택하거나 닫지 못한다 */
+/** 자리의 브라우저의 탭 하나. `id` 는 agent-browser 의 `t1` · `t2` 이고, 없는 탭(옛 버전)은 선택하거나 닫지 못한다 */
 export interface BrowserTab
 {
     readonly id: string | undefined;

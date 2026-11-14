@@ -4,7 +4,7 @@ services:
     db:
         image: postgres:17
         container_name: os-playground-db
-        # 장부 계약 시험이 풀을 여럿 열어 기본 100 으로는 모자란다
+        # DB 계약 시험이 풀을 여럿 열어 기본 100 으로는 모자란다
         command: ["postgres", "-c", "max_connections=300"]
         environment:
             POSTGRES_HOST_AUTH_METHOD: trust

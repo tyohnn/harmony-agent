@@ -14,11 +14,11 @@ import type { Audience } from "./visibility";
  * | `thread_turn` · `thread_closed` | 채널 스레드 · 코디네이터의 채널 세션의 턴이 끝날 때(그 턴에 스레드가 끝났으면 `thread_closed`) | 그 턴의 말과 답 |
  * | `dm_turn` | DM 의 턴이 끝날 때 | 같다 |
  * | `run_turn` | (더는 쌓지 않는다) 사람 없이 연 실행은 쓸 사람도 채널도 없어 정리할 자리가 없다 | |
- * | `file` | 사람이 드라이브의 팀 · 프로젝트 공간에 글 파일을 업로드할 때 | 가리키는 자리(공간 · 경로 · 판)만 |
+ * | `file` | 사람이 드라이브의 팀 · 프로젝트 공간에 글 파일을 업로드할 때 | 가리키는 자리(공간 · 경로 · 버전)만 |
  *
  * ⚠ **청중을 함께 적는다.** 날것이 나온 대화를 누가 보는지가 정리기가 쓸 수 있는 자리의 상한이다(`compileTargets`). 비공개 채널 · DM 의 날것은
  *    조직 공개인 에이전트 공간에 오르지 않는다. 청중은 날것을 쌓을 때 정하고, 명부(채널의 공개 여부 · 구성원)는 정리할 때의 것으로 잰다.
- * ⚠ **같은 것을 두 번 쌓지 않는다.** `originRef`(턴 · 파일의 판)가 조직 안에서 하나다.
+ * ⚠ **같은 것을 두 번 쌓지 않는다.** `originRef`(턴 · 파일의 버전)가 조직 안에서 하나다.
  * ⚠ 상태는 `pending` → `compiling` → `completed` | `failed` 이다. 잡은 정리기가 죽으면 `compiling` 이 남으므로, 오래된 잡기는 다시 잡는다(`CLAIM_TIMEOUT_MS`).
  */
 export const CAPTURE_KINDS = ["thread_turn", "thread_closed", "dm_turn", "run_turn", "file"] as const;
@@ -29,7 +29,7 @@ export const CAPTURE_STATUSES = ["pending", "compiling", "completed", "failed"] 
 
 export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 
-/** 날것의 출처. 판마다 출처를 따라가는 고리다 */
+/** 날것의 출처. 버전마다 출처를 따라가는 고리다 */
 export type CaptureSource =
     | { readonly type: "turn"; readonly sessionId: string; readonly turn: number; readonly threadId?: string }
     | { readonly type: "file"; readonly space: SpaceScope; readonly path: string; readonly fileId: string; readonly version: number };
@@ -39,7 +39,7 @@ export interface MemoryCapture
     readonly id: string;
     readonly tenantId: string;
     readonly kind: CaptureKind;
-    /** 턴의 말과 답(`CAPTURE_TEXT_LIMIT` 안). 파일이면 없다(정리할 때 그 판을 읽는다) */
+    /** 턴의 말과 답(`CAPTURE_TEXT_LIMIT` 안). 파일이면 없다(정리할 때 그 버전을 읽는다) */
     readonly text?: string;
     readonly source: CaptureSource;
     /** 날것이 나온 대화를 보는 사람들. 파일이면 그 공간의 채널이다 */

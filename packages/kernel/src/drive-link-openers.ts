@@ -7,7 +7,7 @@ import { type KernelConfig } from "./config";
 /**
  * 드라이브의 링크를 열 수 있는 앱(2026-11-06). 창이 여는 길(`drive-links.ts`)과 시스템 도구 `drive.read` 가 함께 쓴다.
  *
- * ⚠ 열 때마다 장부의 동의로 다시 셈한다(`withGrants`). 지금 「드라이브 링크 열기」(`drive.open`)를 가진 앱의 `opens` 만 본다.
+ * ⚠ 열 때마다 DB 의 동의로 다시 셈한다(`withGrants`). 지금 「드라이브 링크 열기」(`drive.open`)를 가진 앱의 `opens` 만 본다.
  * ⚠ 시스템 도구가 이 파일을 읽으므로 세션 · 화면의 모듈을 들이지 않는다. 들이면 시스템 도구의 묶음과 서로를 호출하는 고리가 선다.
  */
 export const linkOpeners = async (url: string, config: KernelConfig): Promise<ReadonlyArray<LinkOpener>> =>

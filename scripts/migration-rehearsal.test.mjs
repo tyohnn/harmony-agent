@@ -27,7 +27,7 @@ describe("pendingMigrations", () =>
 {
     const files = ["20261030000002_b.sql", "20261028000001_a.sql", "20261029000001_c.sql", "README.md"];
 
-    it("원격의 장부에 없는 파일만 선택한다", () =>
+    it("원격의 DB 에 없는 파일만 선택한다", () =>
     {
         const plan = pendingMigrations(files, ["20261028000001"]);
 
@@ -35,14 +35,14 @@ describe("pendingMigrations", () =>
         assert.deepEqual(plan.replay, ["20261028000001_a.sql"]);
     });
 
-    it("판 번호 순으로 늘어놓는다", () =>
+    it("버전 번호 순으로 늘어놓는다", () =>
     {
         const plan = pendingMigrations(files, []);
 
         assert.deepEqual(plan.pending, ["20261028000001_a.sql", "20261029000001_c.sql", "20261030000002_b.sql"]);
     });
 
-    it("원격에만 있는 판은 「저장소에 없는 판」으로 따로 알린다", () =>
+    it("원격에만 있는 버전은 「저장소에 없는 버전」으로 따로 알린다", () =>
     {
         const plan = pendingMigrations(files, ["20261028000001", "20261001000000"]);
 
@@ -263,7 +263,7 @@ describe("snapshotFresh", () =>
         assert.equal(snapshotFresh(null, now, hash), false);
     });
 
-    it("원격의 마이그레이션 장부가 바뀌었으면 24시간 안이어도 다시 뜬다", () =>
+    it("원격의 마이그레이션 DB 가 바뀌었으면 24시간 안이어도 다시 뜬다", () =>
     {
         assert.equal(snapshotFresh({ takenAt: "2026-10-30T11:00:00Z", ledgerHash: hash }, now, ledgerHash(["20261028000001", "20261030000000"])), false);
     });

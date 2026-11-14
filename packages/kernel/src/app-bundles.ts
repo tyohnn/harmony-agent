@@ -24,13 +24,13 @@ import { myPublisher } from "./connectors";
 import type { KernelConfig } from "./config";
 
 /**
- * 앱 패키지와 판(7c-2). 개발자가 올린 ZIP 을 풀어 읽고 검사하고(`readBundle`), 판으로 덧붙인다. 판의 스킬은 그 앱을 설치한 조직의 세션에 플러그인
+ * 앱 패키지와 버전(7c-2). 개발자가 올린 ZIP 을 풀어 읽고 검사하고(`readBundle`), 버전으로 덧붙인다. 버전의 스킬은 그 앱을 설치한 조직의 세션에 플러그인
  * 폴더로 싣는다(`skillPlugins`).
  *
- * ⚠ **저장소를 묻지 않는다.** ZIP 하나가 판 하나이고 바이트의 sha256 이 판이다. 같은 ZIP 을 다시 올리면 같은 판이다.
- * ⚠ **ZIP 바이트는 두지 않는다.** 글 파일(json · md · txt)만 풀어 읽고, 판에는 읽어 둔 묶음과 스킬의 글만 둔다. 그림은 v0 에 담지 않는다.
+ * ⚠ **저장소를 묻지 않는다.** ZIP 하나가 버전 하나이고 바이트의 sha256 이 버전이다. 같은 ZIP 을 다시 올리면 같은 버전이다.
+ * ⚠ **ZIP 바이트는 두지 않는다.** 글 파일(json · md · txt)만 풀어 읽고, 버전에는 읽어 둔 묶음과 스킬의 글만 둔다. 그림은 v0 에 담지 않는다.
  * ⚠ ZIP 은 5MB, 풀어 둔 글은 2MB(`BUNDLE_TEXT_LIMIT`), 항목은 500개까지다. 경로에 `..` 이나 뿌리(`/`)가 있으면 거절한다.
- * ⚠ 스킬 폴더는 `.sessions/plugins/<조직>/<앱>/<해시>/` 에 쓰고, 싣기 전마다 판의 글과 견줘 다르면 다시 짓는다. SDK 에는 `skipMcpDiscovery` 로 넘긴다. MCP 연결은 커널이
+ * ⚠ 스킬 폴더는 `.sessions/plugins/<조직>/<앱>/<해시>/` 에 쓰고, 싣기 전마다 버전의 글과 견줘 다르면 다시 짓는다. SDK 에는 `skipMcpDiscovery` 로 넘긴다. MCP 연결은 커널이
  *    지금처럼 `mcpServers` 로 싣고, 묶음의 `mcp.json` 은 SDK 가 읽지 않는다.
  */
 export const ZIP_LIMIT = 5 * 1024 * 1024;
@@ -174,7 +174,7 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 };
 
 /**
- * 묶음이 가리키는 로고를 판에 담을 모양으로 읽는다. ZIP 이 폴더 하나로 감싸여 있으면 그 폴더 아래에서도 찾는다(`normalizePaths` 와 같다).
+ * 묶음이 가리키는 로고를 버전에 담을 모양으로 읽는다. ZIP 이 폴더 하나로 감싸여 있으면 그 폴더 아래에서도 찾는다(`normalizePaths` 와 같다).
  * 가리키지 않았으면 로고 없이 간다.
  */
 const bundleLogo = (path: string | undefined, unzipped: Extract<UnzipResult, { ok: true }>): { readonly ok: true; readonly logo?: BundleLogo } | { readonly ok: false; readonly issue: string } =>
@@ -202,7 +202,7 @@ export type UploadResult =
     | { readonly ok: false; readonly status: 400 | 403 | 409; readonly reason: string; readonly issues?: ReadonlyArray<string> };
 
 /**
- * 묶음 하나를 올린다. 프로필이 있어야 하고, 앱 번호가 다른 개발자의 묶음이면 409 다. 묶음의 서버 주소로 등록한 커넥터를 찾아 판에 잇는다.
+ * 묶음 하나를 올린다. 프로필이 있어야 하고, 앱 번호가 다른 개발자의 묶음이면 409 다. 묶음의 서버 주소로 등록한 커넥터를 찾아 버전에 잇는다.
  */
 export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now: Date = new Date()): Promise<UploadResult> =>
 {
@@ -271,13 +271,13 @@ export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now:
     return { ok: true, bundle: saved.bundle, version: added.version, created: added.created };
 };
 
-/** 판으로 지은 매니페스트. 이은 커넥터에 웹훅 주소는 아직 없어 웹훅은 싣지 않는다 */
+/** 버전으로 지은 매니페스트. 이은 커넥터에 웹훅 주소는 아직 없어 웹훅은 싣지 않는다 */
 export const versionManifest = (version: AppVersion): AppManifest => bundleManifest(version.read);
 
 export type VersionInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
 /**
- * 개발자가 제 판을 제 조직에 설치해 써 본다(게시 전). 출처는 `version` 이다. 같은 번호의 다른 앱이 있으면 덮지 않는다.
+ * 개발자가 제 버전을 제 조직에 설치해 써 본다(게시 전). 출처는 `version` 이다. 같은 번호의 다른 앱이 있으면 덮지 않는다.
  */
 export const installOwnVersion = async (versionId: string, granted: ReadonlyArray<string> | undefined, config: KernelConfig, now: Date = new Date()): Promise<VersionInstall> =>
 {
@@ -310,7 +310,7 @@ export interface SkillPlugin
 }
 
 /**
- * 판의 스킬을 플러그인 폴더로 쓴다. 판은 바뀌지 않지만 폴더는 싣기 전마다 판의 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29).
+ * 버전의 스킬을 플러그인 폴더로 쓴다. 버전은 바뀌지 않지만 폴더는 싣기 전마다 버전의 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29).
  * 짓지 못하면 `undefined` 다
  */
 const writePlugin = (root: string, tenantId: string, version: AppVersion): string | undefined =>
@@ -333,9 +333,9 @@ export interface AppSkills
 }
 
 /**
- * 설치한 앱 가운데 스토어의 판이나 써 보는 판으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 판은 싣지 않는다.
+ * 설치한 앱 가운데 스토어의 버전이나 써 보는 버전으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 버전은 싣지 않는다.
  *
- * ⚠ 플러그인의 이름이 앱 번호라서 SDK 는 판의 스킬을 `<앱 번호>:<스킬 이름>` 으로 호출한다. 정의의 `custom` 스킬이 이 이름을 가리킨다(`skillFilter`).
+ * ⚠ 플러그인의 이름이 앱 번호라서 SDK 는 버전의 스킬을 `<앱 번호>:<스킬 이름>` 으로 호출한다. 정의의 `custom` 스킬이 이 이름을 가리킨다(`skillFilter`).
  */
 export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<AppSkills> =>
 {
@@ -360,7 +360,7 @@ export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: Ker
     return { plugins, names };
 };
 
-/** 개발자의 묶음 하나와 그 판들 · 제출 · 스토어의 목록 */
+/** 개발자의 묶음 하나와 그 버전들 · 제출 · 스토어의 목록 */
 export interface DevBundle
 {
     readonly bundle: AppBundle;
@@ -368,7 +368,7 @@ export interface DevBundle
     readonly listing?: { readonly slug: string; readonly versionId: string; readonly approvedTools?: ReadonlyArray<string> };
 }
 
-/** 호출한 사람의 묶음들. 판은 최근 것이 앞이고 스킬의 본문은 싣지 않는다 */
+/** 호출한 사람의 묶음들. 버전은 최근 것이 앞이고 스킬의 본문은 싣지 않는다 */
 export const myBundles = async (config: KernelConfig): Promise<ReadonlyArray<DevBundle>> =>
 {
     const publisher = await myPublisher(config);

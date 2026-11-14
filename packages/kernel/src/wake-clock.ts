@@ -3,12 +3,12 @@ import { SchedulesApiError, SchedulesClient, type CreateScheduleParams, type Sch
 import type { SessionWake } from "@os-playground/agents";
 
 /**
- * 세션의 재실행을 거는 시계(2026-11-06, 사람의 결정). 장부의 `session_wake` 가 정본이고, 시계는 「그 때에 이 예약 하나를 처리하라」고 알려 주는
+ * 세션의 재실행을 거는 시계(2026-11-06, 사람의 결정). DB 의 `session_wake` 가 정본이고, 시계는 「그 때에 이 예약 하나를 처리하라」고 알려 주는
  * 바깥 것이다.
  *
- * - `tick`(기본): 아무것도 걸지 않는다. 시계 한 번(`scheduler.ts`)이 때가 온 예약을 장부에서 훑는다. 로컬은 30초, 배포한 서버는 매분 Vercel Cron 이다.
+ * - `tick`(기본): 아무것도 걸지 않는다. 시계 한 번(`scheduler.ts`)이 때가 온 예약을 DB 에서 훑는다. 로컬은 30초, 배포한 서버는 매분 Vercel Cron 이다.
  * - `vercel`: 예약마다 Vercel Schedules 의 동적 예약을 건다(한 번이면 `single`, 되풀이면 `cron` · 시간대). 때가 되면 Vercel 이 큐 토픽
- *   (`SESSION_WAKE_TOPIC`)에 내고, 큐가 창의 소비 함수(`/api/queues/session-wake`)를 호출해 그 예약 하나만 처리한다(`fireScheduledWake`). 장부를
+ *   (`SESSION_WAKE_TOPIC`)에 내고, 큐가 창의 소비 함수(`/api/queues/session-wake`)를 호출해 그 예약 하나만 처리한다(`fireScheduledWake`). DB 를
  *   훑지 않는다. `KERNEL_WAKE_CLOCK=vercel` 이면 선택한다.
  *
  * ⚠ **이름은 예약 번호이고 이름공간은 조직이다**(`wake-<번호>` · `tenant-<번호>`). 다시 걸면 `schedule_already_exists` 라 한 번만 선다.
@@ -38,7 +38,7 @@ export type SchedulesApi = Pick<SchedulesClient, "create" | "delete">;
 
 const identifier = (wake: Pick<SessionWake, "id" | "tenantId">): Required<ScheduleIdentifier> => ({ name: `wake-${wake.id}`, namespace: `tenant-${wake.tenantId}` });
 
-/** 장부의 때(ISO)를 Vercel 의 한 번 예약 칸(`YYYY-MM-DDTHH:mm`, UTC)으로 옮긴다 */
+/** DB 의 때(ISO)를 Vercel 의 한 번 예약 칸(`YYYY-MM-DDTHH:mm`, UTC)으로 옮긴다 */
 const minuteOf = (at: string): string => new Date(at).toISOString().slice(0, 16);
 
 export const scheduleOf = (wake: SessionWake): CreateScheduleParams => ({

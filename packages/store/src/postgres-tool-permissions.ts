@@ -4,7 +4,7 @@ import type { ToolPermission, ToolPolicy } from "@os-playground/apps";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 커넥터 도구 권한(`os.app_tool_permission`, `20261108005000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 커넥터 도구 권한(`os.app_tool_permission`, `20261108005000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 정책 값은 마이그레이션의 검사 제약(`app_tool_permission_policy_check`)과 코드의 `TOOL_POLICIES` 가 짝이다.

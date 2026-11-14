@@ -35,7 +35,7 @@ export interface RunnerBundle
 {
     readonly code: Uint8Array;
     readonly hash: string;
-    /** 샌드박스에 깔 Agent SDK 의 판 */
+    /** 샌드박스에 깔 Agent SDK 의 버전 */
     readonly sdk: string;
 }
 

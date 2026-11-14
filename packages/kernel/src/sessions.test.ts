@@ -11,7 +11,7 @@ import { live } from "./registry";
 import { answer, deleteSession, flushSession, forgetSessions, interruptSession, listSessions, renameSession, sendMessage, sendNow, setSessionFlags, startSession, stopTask, subscribe, unqueue } from "./sessions";
 
 /**
- * 장부를 녹취 재생으로 끝까지 잰다. 임시 폴더에 저장소의 모양(turbo.json · 본보기 · 녹취)을 세우고 그 위에서 실행된다.
+ * DB 를 녹화 재생으로 끝까지 잰다. 임시 폴더에 저장소의 모양(turbo.json · 본보기 · 녹화)을 세우고 그 위에서 실행된다.
  */
 let root = "";
 let config: KernelConfig;
@@ -108,9 +108,9 @@ const requestOf = (events: ReadonlyArray<SessionEvent>): string =>
     return asked !== undefined && asked.kind === "permission.asked" ? asked.requestId : "";
 };
 
-describe("세션 장부 · 녹취 재생", () =>
+describe("세션 DB · 녹화 재생", () =>
 {
-    it("첫 턴을 녹취대로 내고 승인을 기다렸다가, 답하면 그 턴을 마친다", async () =>
+    it("첫 턴을 녹화대로 내고 승인을 기다렸다가, 답하면 그 턴을 마친다", async () =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);
         const run = await watch(id);
@@ -123,7 +123,7 @@ describe("세션 장부 · 녹취 재생", () =>
         expect(run.events.map((event) => event.kind)).toEqual(["user.said", "tool.called", "permission.asked", "permission.answered", "tool.returned", "session.finished"]);
     });
 
-    it("녹취의 경로는 이 세션의 작업 폴더로 되돌아온다", async () =>
+    it("녹화의 경로는 이 세션의 작업 폴더로 되돌아온다", async () =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);
         const run = await watch(id);
@@ -202,7 +202,7 @@ describe("세션 장부 · 녹취 재생", () =>
         expect(run.events.map((event) => event.kind)).toContain("user.unqueued");
     });
 
-    it("끝난 세션에 녹취의 다음 메시지로 이어 말하면 그 턴을 낸다", async () =>
+    it("끝난 세션에 녹화의 다음 메시지로 이어 말하면 그 턴을 낸다", async () =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);
         const run = await watch(id);
@@ -217,7 +217,7 @@ describe("세션 장부 · 녹취 재생", () =>
         expect(run.events.filter((event) => event.kind === "assistant.text")).toEqual([{ kind: "assistant.text", messageId: "m2", index: 0, text: "커밋했어요" }]);
     });
 
-    it("녹취와 다른 말로 이어 말하면 그 턴만 실패하고, 녹취의 말이 무엇인지 알린다", async () =>
+    it("녹화와 다른 말로 이어 말하면 그 턴만 실패하고, 녹화의 말이 무엇인지 알린다", async () =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);
         const run = await watch(id);
@@ -228,10 +228,10 @@ describe("세션 장부 · 녹취 재생", () =>
 
         await sendMessage(id, { text: "다른 말" }, config);
         await run.until((event) => event.kind === "session.failed");
-        expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "녹취와 다른 말이에요. 녹취의 이번 턴은 「커밋해 줘」예요." });
+        expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "녹화와 다른 말이에요. 녹화의 이번 턴은 「커밋해 줘」예요." });
     });
 
-    it("옛 이벤트 녹취의 재생은 커널 시험(KERNEL_EVENT_REPLAY=on)에서만 실행된다. 꺼져 있으면 첫 메시지에 맞는 테이프가 없는 턴을 멈추고 npm run record 로 테이프를 뜨라고 알린다", async () =>
+    it("옛 이벤트 녹화의 재생은 커널 시험(KERNEL_EVENT_REPLAY=on)에서만 실행된다. 꺼져 있으면 첫 메시지에 맞는 테이프가 없는 턴을 멈추고 npm run record 로 테이프를 뜨라고 알린다", async () =>
     {
         vi.stubEnv("KERNEL_EVENT_REPLAY", "off");
 
@@ -251,7 +251,7 @@ describe("세션 장부 · 녹취 재생", () =>
         }
     });
 
-    it("서버가 다시 떠도 장부에서 목록과 지난 이벤트가 돌아오고, 이어 말할 수 있다", async () =>
+    it("서버가 다시 떠도 DB 에서 목록과 지난 이벤트가 돌아오고, 이어 말할 수 있다", async () =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);
         const before = await watch(id);
@@ -272,7 +272,7 @@ describe("세션 장부 · 녹취 재생", () =>
         await after.until((event) => event.kind === "session.finished", 2);
     });
 
-    it("이름을 바꾸면 목록에 바뀐 이름이 서고, 보관하면 목록에서 빠지며, 삭제하면 장부에서 사라진다", async () =>
+    it("이름을 바꾸면 목록에 바뀐 이름이 서고, 보관하면 목록에서 빠지며, 삭제하면 DB 에서 사라진다", async () =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);
         const run = await watch(id);
@@ -298,7 +298,7 @@ describe("세션 장부 · 녹취 재생", () =>
     });
 });
 
-describe("세션 장부 · 백그라운드 작업 멈추기", () =>
+describe("세션 DB · 백그라운드 작업 멈추기", () =>
 {
     /** 실물 턴의 손잡이를 흉내 낸다. 재생 턴에는 SDK 의 흐름이 없어서 손잡이에 작업을 멈추는 함수가 없다 */
     const withStopper = async (stop: (taskId: string) => Promise<boolean>): Promise<string> =>

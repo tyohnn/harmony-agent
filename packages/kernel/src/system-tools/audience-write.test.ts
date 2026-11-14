@@ -42,7 +42,7 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
     return tool.call(input, caller, me);
 };
 
-/** 그 배포가 연 세션 하나를 장부에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
+/** 그 배포가 연 세션 하나를 DB 에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
 const sessionOf = async (instanceId: string, seat: { readonly threadId?: string; readonly openedBy?: string }): Promise<ToolCaller> =>
 {
     const id = randomUUID();

@@ -20,7 +20,7 @@ import { challengeToken, ensureCatalog, registerConnector, rescanConnector, save
 /**
  * 커넥터 등록부와 기본 카탈로그(7c-1). 앱 서버는 이 테스트가 띄우는 작은 서버다. 지켜지지 않는 MCP 서버 · 401 을 주는 서버 · 도전 파일을 함께 낸다.
  *
- * ⚠ 장부는 프로세스의 메모리 장부를 함께 쓴다. 전역 표라 테스트마다 사람 · 슬러그 · 주소를 새로 짓는다.
+ * ⚠ DB 는 프로세스의 메모리 DB 를 함께 쓴다. 전역 표라 테스트마다 사람 · 슬러그 · 주소를 새로 짓는다.
  */
 const TEST_KEY = Buffer.alloc(32, 9).toString("base64");
 

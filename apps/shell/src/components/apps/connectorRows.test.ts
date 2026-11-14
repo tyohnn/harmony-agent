@@ -67,9 +67,9 @@ describe("커넥터 표의 묶음과 정렬", () =>
     });
 });
 
-describe("커넥터 상세의 가운데 판", () =>
+describe("커넥터 상세의 가운데 버전", () =>
 {
-    it("안 붙었거나 끊겼을 때만 판을 세운다", () =>
+    it("안 붙었거나 끊겼을 때만 버전을 세운다", () =>
     {
         expect(panelStateOf(off)).toBe("not-connected");
         expect(panelStateOf(broken)).toBe("needs-reconnect");
@@ -78,7 +78,7 @@ describe("커넥터 상세의 가운데 판", () =>
         expect(panelStateOf(undefined)).toBeUndefined();
     });
 
-    it("안 붙은 판의 제목은 커넥터 이름을 넣는다", () =>
+    it("안 붙은 버전의 제목은 커넥터 이름을 넣는다", () =>
     {
         expect(idleTitle("노션")).toBe("아직 노션에 연결하지 않았어요");
     });

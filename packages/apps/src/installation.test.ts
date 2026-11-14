@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { legacyAppsOf } from "./installation";
 
 /**
- * 조직이 설치한 앱 한 줄과, 장부로 옮기기 전의 파일(`.sessions/apps*.json`)을 읽는 규칙.
+ * 조직이 설치한 앱 한 줄과, DB 로 옮기기 전의 파일(`.sessions/apps*.json`)을 읽는 규칙.
  */
 const app = (id: string): Record<string, unknown> => ({ id, name: id, server: { url: "http://127.0.0.1:3820/mcp" }, permissions: [] });
 

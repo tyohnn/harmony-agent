@@ -15,7 +15,7 @@ import { asPerson } from "../../_lib/kernel";
  * ⚠ **같은 출처에서 그대로 보이는 것은 그림(PNG · JPEG · GIF · WebP · AVIF)뿐이다.** SVG · HTML · PDF 처럼 스크립트를 품을 수 있는 파일은
  *    다운로드(`attachment`)로 주고, 모든 응답에 `nosniff` 와 샌드박스 CSP 를 붙인다. 업로드한 HTML 이 창의 쿠키로 실행되지 못하게 한다.
  * ⚠ 업로드의 본문은 바이트 그대로이고 형식은 `Content-Type` 이다. 4MB 를 넘으면 413 이다(창의 서버 함수가 받는 본문이 4.5MB 까지라).
- *    기준 판(`baseVersion`, 처음 업로드하면 0)이 지금 판과 다르면 덮지 않고 409 다.
+ *    기준 버전(`baseVersion`, 처음 업로드하면 0)이 지금 버전과 다르면 덮지 않고 409 다.
  */
 export const GET = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {

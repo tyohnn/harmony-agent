@@ -1,6 +1,6 @@
 ---
 name: convention-reviewer
-description: PR 을 열기 전에 이번 변경이 이 저장소의 코드 규약을 지켰는지 새 눈으로 검토한다. 포트와 어댑터의 경계, 의존 방향, 창구와 커널, 녹취 재생, Effect Schema, 컴포넌트 composition 과 나눔, 블록 조립, 정적 껍데기와 레이아웃 밀림, 클린 코드가 대상이다. `pr-check` 스킬의 규약 점검이 `security-reviewer` · `ux-writing-reviewer` 와 함께 띄운다. "규약 점검", "컨벤션 봐줘" 라고 할 때도 쓴다. 고치지 않고 보고만 한다. 호출할 때는 볼 범위(기준 브랜치나 파일 목록)만 넘기고, 왜 그렇게 만들었는지는 넘기지 않는다.
+description: PR 을 열기 전에 이번 변경이 이 저장소의 코드 규약을 지켰는지 새 눈으로 검토한다. 포트와 어댑터의 경계, 의존 방향, 창구와 커널, 녹화 재생, Effect Schema, 컴포넌트 composition 과 나눔, 블록 조립, 정적 껍데기와 레이아웃 밀림, 클린 코드가 대상이다. `pr-check` 스킬의 규약 점검이 `security-reviewer` · `ux-writing-reviewer` 와 함께 띄운다. "규약 점검", "컨벤션 봐줘" 라고 할 때도 쓴다. 고치지 않고 보고만 한다. 호출할 때는 볼 범위(기준 브랜치나 파일 목록)만 넘기고, 왜 그렇게 만들었는지는 넘기지 않는다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -33,8 +33,8 @@ model: sonnet
 
 - 호출한 쪽이 기준 브랜치를 주었으면 `git diff --name-only <기준>...HEAD` 와 `git status --porcelain` 으로 바뀐 파일을 모은다.
   주지 않았으면 기준은 `origin/main` 이다.
-- `packages/ui/src/components/**` · `packages/ui/src/blocks/**`(tyohnn 이 내려준 원본) · 마이그레이션 SQL · 녹취(`recordings/`) · 잠금 파일은 뺀다. 테스트 파일은 본다. 테스트 이름과
-  층(규칙 · 시나리오 · 통합 · e2e, `.claude/rules/testing.md`)이 규약을 따르는지도 규약의 일부다. e2e 장부(`packages/shared/scripts/e2e-budget.json`)가
+- `packages/ui/src/components/**` · `packages/ui/src/blocks/**`(tyohnn 이 내려준 원본) · 마이그레이션 SQL · 녹화(`recordings/`) · 잠금 파일은 뺀다. 테스트 파일은 본다. 테스트 이름과
+  층(규칙 · 시나리오 · 통합 · e2e, `.claude/rules/testing.md`)이 규약을 따르는지도 규약의 일부다. e2e 예외 목록(`packages/shared/scripts/e2e-budget.json`)이
   늘었으면 그 줄의 `why` 가 아래층이 볼 수 없는 것을 말하는지, 아래층으로 내릴 수 있는 기본 화면 확인(제목 · 문구 · 행 수 · 화면마다의
   로그인 돌려보내기)이 아닌지 본다. 내릴 수 있으면 ✗ 다.
 
@@ -42,7 +42,7 @@ model: sonnet
 
 | 칸 | 보는 것 |
 |---|---|
-| 구조 | 판정이 도메인 패키지(`session` · `agents` · `apps`)의 순수 함수에 있는가. 창구(`route.ts`) · 커널 · 장부의 질의 · 화면 안에 규칙이 새지 않았는가. 포트가 `query(sql)` 같은 범용이 아니라 연산별 메서드인가. 의존이 `check-dependencies.mjs` 의 `LAYER` 한 방향인가(도메인에 `effect` 밖의 런타임 의존이 없는가). 사람이 호출하는 창구가 `asPerson` · `asSignedIn` 을 지나고, 커널 설정을 요청마다 인자로 넘기는가. 조직을 받는 새 포트 메서드에 「두 조직: 」 계약 장면이 있는가. 테스트가 실물 모델을 호출하지 않고 녹취를 재생하는가 |
+| 구조 | 판정이 도메인 패키지(`session` · `agents` · `apps`)의 순수 함수에 있는가. 창구(`route.ts`) · 커널 · DB 의 질의 · 화면 안에 규칙이 새지 않았는가. 포트가 `query(sql)` 같은 범용이 아니라 연산별 메서드인가. 의존이 `check-dependencies.mjs` 의 `LAYER` 한 방향인가(도메인에 `effect` 밖의 런타임 의존이 없는가). 사람이 호출하는 창구가 `asPerson` · `asSignedIn` 을 지나고, 커널 설정을 요청마다 인자로 넘기는가. 조직을 받는 새 포트 메서드에 「두 조직: 」 계약 장면이 있는가. 테스트가 실물 모델을 호출하지 않고 녹화를 재생하는가 |
 | Effect | 검증이 `Schema` 인가(zod 아님). 오류가 타입으로 드러나는가(`any` · 삼킨 `catch` 없음, 도메인은 던지지 않음). 시각과 식별자를 인자(`now`)나 포트로 받는가(도메인의 `Date.now()` · `new Date()` 없음) |
 | Next | `.claude/rules/next-react.md` 의 금지 목록(최상단의 요청 읽기 · 렌더 중 시각과 난수 · 모듈 스코프의 요청별 상태 · `forwardRef` · `useContext`). 목록 창구가 `connection()` 으로 요청마다 읽는가 |
 | 컴포넌트 | 아이콘이 `@os-playground/ui/icons` 의 의미 이름인가(라이브러리 직접 import · 손으로 그린 `<svg>` 아이콘 없음, 로고는 예외). boolean prop 으로 동작을 가르지 않는가(variant 컴포넌트로). 복합 컴포넌트가 context 로 상태를 읽는가. render prop 대신 `children`. `use client` 가 잎에만 있는가. 한 파일이 여러 책임을 지지 않는가(300 줄을 넘거나 하위 화면 둘 이상을 그리면 나눌 자리를 제안) |

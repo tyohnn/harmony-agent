@@ -73,7 +73,7 @@
         var(--page-move-duration) var(--page-ease) both vt-rise;
 }
 
-/* 2. 사이드바의 겹. 판 밖으로 삐지지 않게 밀리는 거리는 짧게 둔다 */
+/* 2. 사이드바의 겹. 버전 밖으로 삐지지 않게 밀리는 거리는 짧게 둔다 */
 ::view-transition-new(.layer-from-right) {
     --slide-offset: 24px;
     animation:

@@ -86,7 +86,7 @@ export interface ChannelFeed
 
 /**
  * 배포 없이 연 세션(코디네이터 v0)이 스레드에 설 때의 이름. 2026-11-06 전에 코디네이터에게 한 말(`project.messages`)로 연 세션만 그렇다.
- * 새로 그런 세션을 여는 길은 없고(`tellCoordinator` 는 코디네이터 에이전트의 채널 세션에 보낸다), 지난 장부의 옛 메시지를 읽느라 남긴다
+ * 새로 그런 세션을 여는 길은 없고(`tellCoordinator` 는 코디네이터 에이전트의 채널 세션에 보낸다), 지난 DB 의 옛 메시지를 읽느라 남긴다
  */
 export const UNSTAFFED_NAME = "코디네이터";
 

@@ -6,7 +6,7 @@ import { memoryAppStore, type AppStoreMethods } from "./memory-app-store";
 import type { MarketplaceStore } from "./store-marketplace";
 
 /**
- * 메모리 장부의 앱 스토어 표(7c). 조직을 가리지 않는 전역 표다. Postgres 의 유일 제약(사람 하나에 프로필 하나 · 정준 주소 · 슬러그)과 같은 규칙을
+ * 메모리 DB 의 앱 스토어 표(7c). 조직을 가리지 않는 전역 표다. Postgres 의 유일 제약(사람 하나에 프로필 하나 · 정준 주소 · 슬러그)과 같은 규칙을
  * 여기서 지킨다.
  *
  * ⚠ 커넥터의 목록은 슬러그의 바이트 차례다. Postgres 는 `order by slug collate "C"` 로 같게 세운다.

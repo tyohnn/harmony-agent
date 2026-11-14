@@ -105,7 +105,7 @@ describe("바깥 시계가 실행한 예약", () =>
         expect(await fireScheduledWake(payload, config, new Date(at(10)), clock)).toBeUndefined();
         expect(await fireScheduledWake({ tenantId: "없는-조직", wakeId: wake?.id ?? "" }, config, new Date(at(10)), clock)).toBeUndefined();
 
-        // 장부에 없는 예약이 호출되면 바깥 시계에 남은 찌꺼기라서 거둔다
+        // DB 에 없는 예약이 호출되면 바깥 시계에 남은 찌꺼기라서 거둔다
         const gone = { name: `wake-${wake?.id ?? ""}`, namespace: `tenant-${config.tenantId}` };
 
         expect(api.deleted).toEqual([gone]);

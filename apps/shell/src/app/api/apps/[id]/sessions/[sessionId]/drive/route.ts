@@ -12,7 +12,7 @@ import { asApp, bodyOf, callerOf, type SessionParams } from "../../../../../_lib
  * | `GET` | 읽을 수 있는 공간(글 번호 · 이름 · 쓸 수 있는지) | `drive.read` |
  * | `GET ?space=` | 공간의 지금 파일 | `drive.read` |
  * | `GET ?space=&path=` | 파일 하나 | `drive.read` |
- * | `PUT { space, path, content, baseVersion? }` | 새 판. 판의 쓴 이는 앱이다 | `drive.write` |
+ * | `PUT { space, path, content, baseVersion? }` | 새 버전. 버전의 쓴 이는 앱이다 | `drive.write` |
  */
 export async function GET(request: Request, context: SessionParams): Promise<Response>
 {

@@ -5,7 +5,7 @@ import type { KernelConfig } from "../config";
 import { errorText, loggedAs } from "../failure";
 
 /**
- * 시스템 도구의 장부(10c). 에이전트가 세션 안에서 호출하는 OS 의 도구다. 커널 프로세스 안의 MCP 서버(`os`)로 붙고, 모델에게는
+ * 시스템 도구의 DB(10c). 에이전트가 세션 안에서 호출하는 OS 의 도구다. 커널 프로세스 안의 MCP 서버(`os`)로 붙고, 모델에게는
  * `mcp__os__<묶음>_<동작>` 으로 보인다(`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
  *
  * ⚠ **도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.** 이 파일은 그 모양과
@@ -14,11 +14,11 @@ import { errorText, loggedAs } from "../failure";
  *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`),
  *    말 전하기 도구(`thread.send` · `coordinator.send`)가 그 자리다.
  * ⚠ **처리기는 세션을 연 배포의 자격으로 호출한다.** 호출한 이(`ToolCaller`)는 세션과 그 세션을 연 배포이고, 판정은 처리기가 호출하는
- *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. 장부의 `access` 는 도구를 보여 줄지만 정하는 문이다.
+ *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. DB 의 `access` 는 도구를 보여 줄지만 정하는 문이다.
  * ⚠ 들어온 값은 SDK 의 zod 검사를 지났어도 `call` 이 Effect Schema 로 다시 확인한다. zod 의 모양은 Effect Schema 에서 옮겨 만들
  *    뿐이고 검증의 정본은 Effect Schema 다.
- * ⚠ **재생은 도구를 실행하지 않는 것이 기본이다.** 녹취의 결과를 그대로 낸다. `replays` 를 켠 도구만 재생에서도 녹취의 입력으로 지금의
- *    세션의 자격으로 처리기를 다시 호출하고(`turn.ts` 의 `replayedTools`), 이벤트는 여전히 녹취의 것을 낸다.
+ * ⚠ **재생은 도구를 실행하지 않는 것이 기본이다.** 녹화의 결과를 그대로 낸다. `replays` 를 켠 도구만 재생에서도 녹화의 입력으로 지금의
+ *    세션의 자격으로 처리기를 다시 호출하고(`turn.ts` 의 `replayedTools`), 이벤트는 여전히 녹화의 것을 낸다.
  */
 export const OS_SERVER = "os";
 
@@ -29,7 +29,7 @@ export interface ToolCaller
     readonly instanceId: string;
     /**
      * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 대화보다 넓은 자리에
-     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. `os` 창구가 장부의 허락(`remote.ts` 의 `takeApproval`)에서
+     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. `os` 창구가 DB 의 허락(`remote.ts` 의 `takeApproval`)에서
      * 꺼내 싣고, 모델이 넘긴 값으로는 서지 않는다.
      */
     readonly approved?: true;
@@ -84,11 +84,11 @@ export interface ToolSpec<Input extends ToolInput>
     readonly access: ToolAccess;
     /** 읽기만 하는 도구는 묻지 않고 실행된다. 쓰는 도구는 세션의 권한 방식(자동 · 승인 요청)을 따른다 */
     readonly readOnly: boolean;
-    /** 되돌릴 수 없는 일을 하는가. 판을 남기는 쓰기는 되돌릴 수 있으므로 기본은 아니다 */
+    /** 되돌릴 수 없는 일을 하는가. 버전을 남기는 쓰기는 되돌릴 수 있으므로 기본은 아니다 */
     readonly destructive?: boolean;
     /**
-     * 녹취를 재생할 때도 처리기를 다시 호출하는가. 기본은 아니다. 입력에 녹취를 뜬 날의 장부 번호(공간 · 채널 · 스레드)가 없어
-     * 지금의 장부에서도 뜻이 같은 도구만 켠다. 코디네이터에게 전하기(`coordinator.send`)와 스레드 끝내기(`thread.done`)가 그렇다
+     * 녹화를 재생할 때도 처리기를 다시 호출하는가. 기본은 아니다. 입력에 녹화를 뜬 날의 DB 번호(공간 · 채널 · 스레드)가 없어
+     * 지금의 DB 에서도 뜻이 같은 도구만 켠다. 코디네이터에게 전하기(`coordinator.send`)와 스레드 끝내기(`thread.done`)가 그렇다
      */
     readonly replays?: boolean;
     /**
@@ -99,7 +99,7 @@ export interface ToolSpec<Input extends ToolInput>
     readonly run: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
 }
 
-/** 장부에 오른 도구. 입력의 타입을 삭제하고, 들어온 값을 다시 확인한 뒤 처리기를 호출하는 `call` 을 든다 */
+/** DB 에 오른 도구. 입력의 타입을 삭제하고, 들어온 값을 다시 확인한 뒤 처리기를 호출하는 `call` 을 든다 */
 export interface SystemTool
 {
     readonly name: string;
@@ -185,7 +185,7 @@ const NAME = /^[a-z]+(\.[a-z]+(_[a-z]+)*)+$/;
 /** 모델 API 가 받는 도구 이름의 최대 길이 */
 const NAME_LIMIT = 64;
 
-/** 장부가 지킬 것: 이름의 꼴, MCP 이름이 겹치지 않는지, 모델이 보는 이름의 길이. 빈 목록이면 맞는 장부다 */
+/** DB 가 지킬 것: 이름의 꼴, MCP 이름이 겹치지 않는지, 모델이 보는 이름의 길이. 빈 목록이면 맞는 DB 다 */
 export const catalogIssues = (tools: ReadonlyArray<Pick<SystemTool, "name">>): ReadonlyArray<string> =>
     tools.flatMap((tool, index) => [
         ...(NAME.test(tool.name) ? [] : [`이름이 규칙에 맞지 않는다: ${tool.name}`]),

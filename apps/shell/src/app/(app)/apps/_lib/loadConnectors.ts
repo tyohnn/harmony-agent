@@ -114,7 +114,7 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
     const [connections, permissions, users] = await Promise.all([
         Promise.all(appIds.map((appId) => loadConnection(appId))),
         Promise.all(appIds.map((appId) => (withTools ? loadToolPermissions(appId) : undefined))),
-        // 가운데 판의 「이 커넥터를 쓰는 에이전트」는 연결이 하나일 때만 선다
+        // 가운데 버전의 「이 커넥터를 쓰는 에이전트」는 연결이 하나일 때만 선다
         appIds.length === 1 ? loadAgentUsers(row.connector.url) : [],
     ]);
 

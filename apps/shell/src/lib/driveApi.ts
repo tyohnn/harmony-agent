@@ -10,17 +10,17 @@ import { read, send, type Sent } from "./request";
 /**
  * 드라이브 창구를 호출하는 함수들. 창이 호출하는 드라이브는 늘 창의 사람의 자격이다(`src/app/api/_lib/drive.ts`).
  *
- * ⚠ 쓰기는 기준 판을 함께 보낸다. 처음 쓰는 파일은 0 이다. 그사이 다른 곳에서 새 판을 저장했으면 `conflict` 로 답한다.
+ * ⚠ 쓰기는 기준 버전을 함께 보낸다. 처음 쓰는 파일은 0 이다. 그사이 다른 곳에서 새 버전을 저장했으면 `conflict` 로 답한다.
  */
 /** 공유받은 파일의 표시. 주인 공간(`space`, `spaceParam` 의 모양)과 그 이름, 공유받은 권한이다 */
 export const SharedMark = Schema.Struct({ space: Schema.String, name: Schema.String, access: ShareAccess });
 
 export type SharedMark = typeof SharedMark.Type;
 
-/** 메모리 파일의 충돌 하나. 새 주장 · 적힌 주장 · 새 주장을 받아들인 판의 자리다 */
+/** 메모리 파일의 충돌 하나. 새 주장 · 적힌 주장 · 새 주장을 받아들인 버전의 자리다 */
 export const ContestedClaim = Schema.Struct({ id: Schema.String, claim: Schema.String, existing: Schema.String, captureId: Schema.String, proposal: Schema.String, at: Schema.String });
 
-/** 메모리 파일의 meta(frontmatter 와 장부가 더한 것). ⚠ 칸은 `@os-playground/agents` 의 `MemoryMeta`(`memory-meta.ts`)를 따른다 */
+/** 메모리 파일의 meta(frontmatter 와 DB 가 더한 것). ⚠ 칸은 `@os-playground/agents` 의 `MemoryMeta`(`memory-meta.ts`)를 따른다 */
 export const MemoryMeta = Schema.Struct({
     name: Schema.optionalKey(Schema.String),
     description: Schema.optionalKey(Schema.String),
@@ -55,7 +55,7 @@ export const DriveFile = Schema.Struct({
     mediaType: Schema.String,
     updatedAt: Schema.String,
     by: Schema.String,
-    /** 호출한 사람이 이 파일의 새 판을 쓸 수 있는가 */
+    /** 호출한 사람이 이 파일의 새 버전을 쓸 수 있는가 */
     writable: Schema.Boolean,
 });
 
@@ -72,7 +72,7 @@ export const FileVersionRow = Schema.Struct({
 
 export type FileVersionRow = typeof FileVersionRow.Type;
 
-/** 파일 하나를 읽는다. 판을 주면 그 판이다 */
+/** 파일 하나를 읽는다. 버전을 주면 그 버전이다 */
 export const readFile = (space: SpaceScope, path: string, version?: number): Promise<DriveFile | undefined> => read(DriveFile, paths.driveFileApi(space, path, version));
 
 export type Saved =
@@ -99,7 +99,7 @@ export const writeFile = async (space: SpaceScope, change: { readonly path: stri
 };
 
 /**
- * 사람이 선택한 파일 하나를 바이트 그대로 올린다. 처음 올리는 파일이면 기준 판은 0 이고, 같은 경로에 파일이 있으면 `conflict` 다.
+ * 사람이 선택한 파일 하나를 바이트 그대로 올린다. 처음 올리는 파일이면 기준 버전은 0 이고, 같은 경로에 파일이 있으면 `conflict` 다.
  *
  * ⚠ 4MB 를 넘으면 보내지 않고 바로 실패로 답한다. 창의 서버가 받는 본문의 상한이다.
  */

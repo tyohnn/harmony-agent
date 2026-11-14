@@ -141,7 +141,7 @@ describe("자리의 브라우저(13b)", () =>
     {
         const fake = fakeSandboxes();
 
-        // 잠금 스크립트는 남이 표지를 지금 판으로 적고 나면 3 으로 끝난다
+        // 잠금 스크립트는 남이 표지를 지금 버전으로 적고 나면 3 으로 끝난다
         fake.answer = (cmd, args) => (cmd === "bash" && args.join(" ").includes(`mkdir ${BROWSER_INSTALL_LOCK}`) ? { exitCode: 3 } : undefined);
 
         const opened = await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });

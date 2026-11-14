@@ -19,7 +19,7 @@ import { publicShare, publishShare, setSharePolicy, sharePolicy, unpublishShare 
 import { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare } from "./widget-shares";
 
 /**
- * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 턴을 실행하지 않고 장부에 `app.widget` 이벤트를 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
+ * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 턴을 실행하지 않고 DB 에 `app.widget` 이벤트를 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
  * 화면의 프레임을 몇 번 읽었는지 센다.
  */
 const NOW = new Date("2026-11-10T09:00:00.000Z");

@@ -21,10 +21,10 @@ import { hireInLedger, ledTeamInLedger, sessionInLedger } from "./testing/fixtur
 import { deploymentRuns, tick } from "./wake";
 
 /**
- * 앱에게 더 주는 서버 API(9단계). 앱은 7단계의 키로 호출하고, 서버가 호출할 때마다 동의를 장부에서 다시 읽어 판정한다.
+ * 앱에게 더 주는 서버 API(9단계). 앱은 7단계의 키로 호출하고, 서버가 호출할 때마다 동의를 DB 에서 다시 읽어 판정한다.
  *
  * ⚠ 앱 서버는 띄우지 않는다. 이 API 는 앱 서버를 호출하지 않고 앱이 호출하는 쪽이라, 설치한 앱의 매니페스트만 있으면 된다.
- * ⚠ 재실행의 세션은 녹취를 재생한다. 배포의 초기 메시지가 녹취의 첫 메시지이다.
+ * ⚠ 재실행의 세션은 녹화를 재생한다. 배포의 초기 메시지가 녹화의 첫 메시지이다.
  */
 let root = "";
 let base: KernelConfig;
@@ -208,7 +208,7 @@ describe("키와 배포", () =>
 
 describe("앱의 드라이브", () =>
 {
-    it("앱은 그 배포가 쓸 수 있는 프로젝트 공간에 쓰고 판의 쓴 이는 앱이며, 읽기만 하는 공용 공간에는 동의가 있어도 403 이다", async () =>
+    it("앱은 그 배포가 쓸 수 있는 프로젝트 공간에 쓰고 버전의 쓴 이는 앱이며, 읽기만 하는 공용 공간에는 동의가 있어도 403 이다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
         const team = await ledTeamInLedger(config, "살림");

@@ -25,7 +25,7 @@ const sdkResult = (toolUseId: string) => ({
     tool_use_result: { content: "{\"cards\":[{\"id\":\"c1\"}]}", structuredContent: { cards: [{ id: "c1" }] }, _meta: { "sample-todo/size": 1 } },
 });
 
-/** 녹취 파일 하나를 읽는다. 같은 첫 메시지의 녹취가 여럿이라 이름으로 선택한다 */
+/** 녹화 파일 하나를 읽는다. 같은 첫 메시지의 녹화가 여럿이라 이름으로 선택한다 */
 const recordingFile = (name: string): Recording =>
 {
     const root = findRoot(process.cwd());
@@ -33,7 +33,7 @@ const recordingFile = (name: string): Recording =>
 
     if (!decoded.ok)
     {
-        throw new Error(`녹취를 읽지 못했다: ${name}`);
+        throw new Error(`녹화를 읽지 못했다: ${name}`);
     }
 
     return decoded.recording;
@@ -118,7 +118,7 @@ describe("실물 턴의 앱 화면", () =>
         expect(watch(returned, sdkResult("other"))).toEqual([expect.objectContaining({ result: { content: [{ type: "text", text: "만들었어요" }] } })]);
     });
 
-    it("앱 녹취(11-05)의 SDK 메시지로 화면을 다시 세우면 add_card 의 답에 앱이 실은 _meta 가 남는다", () =>
+    it("앱 녹화(11-05)의 SDK 메시지로 화면을 다시 세우면 add_card 의 답에 앱이 실은 _meta 가 남는다", () =>
     {
         const decoded = recordingFile("20261105-013642.jsonl");
         const meta = { ui: { resourceUri: "ui://sample-todo/board.html" } };
@@ -130,7 +130,7 @@ describe("실물 턴의 앱 화면", () =>
         expect(widgets).toMatchObject([{ kind: "app.widget", tool: "add_card", result: { _meta: { "sample-todo/size": 2 }, structuredContent: { added: { title: "우유 사기" } } } }]);
     });
 
-    it("앱 녹취(11-05, 세 턴)에서 읽기만 하는 도구는 규칙으로, 아닌 도구는 자동의 판정으로 허용되었고, 화면이 붙인 문맥은 셋째 턴의 모델 입력 앞에 갔다", () =>
+    it("앱 녹화(11-05, 세 턴)에서 읽기만 하는 도구는 규칙으로, 아닌 도구는 자동의 판정으로 허용되었고, 화면이 붙인 문맥은 셋째 턴의 모델 입력 앞에 갔다", () =>
     {
         const recording = recordingFile("20261105-024210.jsonl");
         const events = recording.entries.map((entry) => entry.event);

@@ -23,7 +23,7 @@ export const dmSessionOf = async (instanceId: string, config: KernelConfig): Pro
 
     const sessions = await config.store.listSessions(config.tenantId, { instanceId, archived: false });
 
-    // ⚠ 장부는 새것이 앞인 차례로 돌려준다. 겹쳐 열린 DM 이 있으면 가장 최근 것을 잇는다
+    // ⚠ DB 는 새것이 앞인 차례로 돌려준다. 겹쳐 열린 DM 이 있으면 가장 최근 것을 잇는다
     return sessions.find((session) => session.header.dm === true && session.openedBy === person.userId);
 };
 

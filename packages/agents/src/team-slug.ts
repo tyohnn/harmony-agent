@@ -8,7 +8,7 @@
  * ⚠ **슬러그는 늘 팀 번호의 앞 여섯 자를 붙인다**(`마케팅-3f9a1c`). 이름이 같은 팀이 둘이어도 겹치지 않는다. 처음에는 겹칠 때만 `-2` 를 붙였지만,
  *    그러면 구성원이 같은 이름의 팀을 만들어 돌려받은 슬러그를 보고, 자기에게 보이지 않는 비공개 팀이 있는지 알아낼 수 있다(Vercel 보안 리뷰 2026-11-06). 슬러그가 다른 팀을
  *    보지 않고 정해져야 그 길이 막힌다.
- * ⚠ 번호의 앞 여섯 자까지 같은 팀이 이미 있으면(드물다) 장부가 더 긴 꼬리로 다시 짓는다(`SLUG_TAILS`). Postgres 는 `(tenant_id, slug)` 유일 제약이 지킨다.
+ * ⚠ 번호의 앞 여섯 자까지 같은 팀이 이미 있으면(드물다) DB 가 더 긴 꼬리로 다시 짓는다(`SLUG_TAILS`). Postgres 는 `(tenant_id, slug)` 유일 제약이 지킨다.
  */
 export const SLUG_LIMIT = 40;
 
@@ -46,7 +46,7 @@ export const pickSlug = (name: string, teamId: string, taken: Iterable<string>):
 };
 
 /**
- * 슬러그가 없는 옛 팀에 슬러그를 짓는다. 파일 장부가 슬러그 전에 적은 줄을 열 때 쓴다. 팀 번호로 지으므로 열 때마다 같고, 이미 슬러그가 있는 팀은 그대로 둔다.
+ * 슬러그가 없는 옛 팀에 슬러그를 짓는다. 파일 DB 가 슬러그 전에 적은 줄을 열 때 쓴다. 팀 번호로 지으므로 열 때마다 같고, 이미 슬러그가 있는 팀은 그대로 둔다.
  * Postgres 는 같은 일을 마이그레이션(`20261106004000_team_slug.sql`)이 한다.
  */
 export const withSlugs = <T extends { readonly id: string; readonly tenantId: string; readonly name: string; readonly slug?: string }>(

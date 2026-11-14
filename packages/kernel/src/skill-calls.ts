@@ -4,7 +4,7 @@ import type { SessionEvent } from "@os-playground/session";
 import type { KernelConfig } from "./config";
 
 /**
- * 스킬 호출 기록(2026-11-10). 모델이 Agent SDK 의 `Skill` 도구로 스킬을 호출하면 한 줄을 장부에 적는다. 스킬 상세의 「도입률」 · 「활동」과
+ * 스킬 호출 기록(2026-11-10). 모델이 Agent SDK 의 `Skill` 도구로 스킬을 호출하면 한 줄을 DB 에 적는다. 스킬 상세의 「도입률」 · 「활동」과
  * 탐색의 「많이 사용됨」이 센다.
  *
  * ⚠ 하위 에이전트의 호출(`parentToolUseId` 가 있는 것)은 적지 않는다. 사람이 부린 한 번에 한 줄이다.

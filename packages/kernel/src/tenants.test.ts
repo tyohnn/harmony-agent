@@ -25,8 +25,8 @@ import { previewInjection } from "./template-inject";
 import { receiveAppEvent } from "./app-event-inbox";
 
 /**
- * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 장부에 서고, 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을
- * 보지 못한다. 사람 없이 실행되는 길은 장부의 줄이나 서명한 키가 정한 조직에 선다.
+ * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을
+ * 보지 못한다. 사람 없이 실행되는 길은 DB 의 줄이나 서명한 키가 정한 조직에 선다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
 const HIRED = new Date("2026-11-04T00:00:00.000Z");
@@ -155,7 +155,7 @@ describe("사람 없이 실행되는 길", () =>
         await settle(run?.sessionId ?? "", mine);
     });
 
-    it("웹훅은 장부의 배포가 정한 조직으로 실행하고, 없는 배포면 조직을 찾지 못한다", async () =>
+    it("웹훅은 DB 의 배포가 정한 조직으로 실행하고, 없는 배포면 조직을 찾지 못한다", async () =>
     {
         const config = await kernelForRow({ kind: "deployment", id: cast.theirDeployment }, "hook", temp.config);
         const body = JSON.stringify({ message: "이웃에게 온 일" });
@@ -173,7 +173,7 @@ describe("사람 없이 실행되는 길", () =>
         await settle(session, theirs);
     });
 
-    it("앱 이벤트는 장부의 구독이 정한 조직으로 받고, 다른 조직으로 호출하면 그 구독이 없는 것과 같다", async () =>
+    it("앱 이벤트는 DB 의 구독이 정한 조직으로 받고, 다른 조직으로 호출하면 그 구독이 없는 것과 같다", async () =>
     {
         const secret = `whsec_${"A".repeat(43)}=`;
         const subscription = await theirs.store.saveAppSubscription(theirs.tenantId, { id: crypto.randomUUID(), appId: "their-app", deploymentId: cast.theirDeployment, eventNames: ["card.added"], secret, status: "active", now: NINE.toISOString() });

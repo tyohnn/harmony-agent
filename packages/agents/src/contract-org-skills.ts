@@ -5,9 +5,9 @@ import type { SkillReview } from "./skill-review";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 독립 스킬(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다. 붙이기는 2026-11-11 에 걷었다.
+ * DB 계약 가운데 독립 스킬(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다. 붙이기는 2026-11-11 에 걷었다.
  *
- * ⚠ 장부는 참조가 맞는지만 지킨다. 스킬의 글이 서는지(`skillIssue`)는 도메인이 판정한다.
+ * ⚠ DB 는 참조가 맞는지만 지킨다. 스킬의 글이 서는지(`skillIssue`)는 도메인이 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -63,7 +63,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(await store.addSkillVersion(B, skillId, { files: [], content: content("x"), description: "설명", authoredBy: { type: "user", userId }, now: at(2) })).toBeUndefined();
     });
 
-    it("사람이 올린 판은 승인한 판이고 에이전트가 올린 판은 제안이며, 번호는 제안도 받아 1 부터 차례로 붙는다", async () =>
+    it("사람이 올린 버전은 승인한 버전이고 에이전트가 올린 버전은 제안이며, 번호는 제안도 받아 1 부터 차례로 붙는다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
@@ -80,7 +80,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(await store.getSkillVersion(A, skillId, 3)).toBeUndefined();
     });
 
-    it("판은 폴더의 파일 목록을 경로의 바이트 차례로 들고, 판마다 따로 읽는다", async () =>
+    it("버전은 폴더의 파일 목록을 경로의 바이트 차례로 들고, 버전마다 따로 읽는다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
@@ -97,7 +97,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         expect((await store.getSkillVersion(B, skillId, 1))).toBeUndefined();
     });
 
-    it("두 조직: OrgSkillStore.listUnreviewedSkillVersions · OrgSkillStore.recordSkillReview 는 점검을 판마다 한 번 적고, 지난 제안은 승인한 판이 되며 사람이 먼저 정한 제안 · 사람이 올린 판은 상태를 바꾸지 않는다. 거절한 판과 다른 조직의 판은 꺼내지도 적지도 않는다", async () =>
+    it("두 조직: OrgSkillStore.listUnreviewedSkillVersions · OrgSkillStore.recordSkillReview 는 점검을 버전마다 한 번 적고, 지난 제안은 승인한 버전이 되며 사람이 먼저 정한 제안 · 사람이 올린 버전은 상태를 바꾸지 않는다. 거절한 버전과 다른 조직의 버전은 꺼내지도 적지도 않는다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
@@ -135,7 +135,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         expect((await store.getSkillVersion(B, otherId, 1))?.review).toBeUndefined();
     });
 
-    it("보관한 스킬의 판은 점검을 기다리지 않는다", async () =>
+    it("보관한 스킬의 버전은 점검을 기다리지 않는다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
@@ -148,7 +148,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         expect((await store.listUnreviewedSkillVersions(A, 1000)).filter((row) => row.skillId === skillId)).toEqual([]);
     });
 
-    it("이 조직의 사람도 배포도 아닌 이는 판을 올리지 못한다", async () =>
+    it("이 조직의 사람도 배포도 아닌 이는 버전을 올리지 못한다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
@@ -183,7 +183,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         expect((await store.getSkillVersion(A, skillId, 1))?.status).toBe("approved");
     });
 
-    it("스킬을 보관하면 새 판을 받지 않고, 목록은 보관한 것을 빼고 준다", async () =>
+    it("스킬을 보관하면 새 버전을 받지 않고, 목록은 보관한 것을 빼고 준다", async () =>
     {
         const store = await ready();
         const set = await setting(store, A);

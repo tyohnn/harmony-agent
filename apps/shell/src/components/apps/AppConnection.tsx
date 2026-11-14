@@ -97,7 +97,7 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
     readonly label?: string;
     /** 끊거나 키를 저장해 상태가 바뀐 뒤에 호출한다. 창을 연 뒤 읽는 목록이 다시 읽는다. 서버가 그린 화면은 액션이 다시 그려 필요 없다 */
     readonly onChanged?: () => void;
-    /** 배지와 한 줄 없이 단추만 세운다. 상태를 제 글로 말하는 자리(상세의 상태 판)가 쓴다 */
+    /** 배지와 한 줄 없이 단추만 세운다. 상태를 제 글로 말하는 자리(상세의 상태 버전)가 쓴다 */
     readonly bare?: boolean;
 })
 {

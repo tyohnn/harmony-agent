@@ -9,7 +9,7 @@
  *    - `SendMessage` · `ListAgents`: 하위 에이전트 · 팀원 · 다른 로컬 세션에 말을 보내고 나열한다. 우리는 하위 에이전트 개념이 아직 없고, 말 전하기는
  *      `thread.send` · `coordinator.send`, 호출할 수 있는 에이전트는 `agent.list` 가 맡는다.
  *    - `EnterWorktree` · `ExitWorktree` · `Workflow`: git 작업 트리와 하위 에이전트 여럿을 부리는 스크립트다. 배포의 컴퓨터와 하위 에이전트가 서면 다시 본다.
- * ⚠ **켜는 것은 작업 목록 도구 넷이다.** 문서상 일부 모델에만 기본으로 붙고 나머지는 `allowedTools` 에 넣어야 붙는다. 녹취의 `init` 에는 하나도
+ * ⚠ **켜는 것은 작업 목록 도구 넷이다.** 문서상 일부 모델에만 기본으로 붙고 나머지는 `allowedTools` 에 넣어야 붙는다. 녹화의 `init` 에는 하나도
  *    없었다(`20261106-015200`). 작업 목록은 그 세션의 것이고, 채널의 계획은 시스템 도구 `plan.*` 가 따로 맡는다.
  *    `allowedTools` 로 붙고 도구 검색 뒤로 미뤄진다(테이프 `recordings/task-tools`, `docs/findings.md`).
  */

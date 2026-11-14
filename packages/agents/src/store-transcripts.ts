@@ -1,5 +1,5 @@
 /**
- * 장부의 포트 가운데 SDK 의 대화 기록(2026-11-06). Agent SDK 의 `sessionStore` 가 실행기 디스크의 `~/.claude/projects/*.jsonl` 을 이 장부에 옮겨 적는다.
+ * Store 포트 가운데 SDK 의 대화 기록(2026-11-06). Agent SDK 의 `sessionStore` 가 실행기 디스크의 `~/.claude/projects/*.jsonl` 을 이 DB 에 옮겨 적는다.
  * `Store` 가 이 포트를 함께 든다.
  *
  * 턴이 다른 인스턴스에서 이어져도(Workflow SDK 의 단계, `docs/decisions/2026-11-06-에이전트의-턴은-Workflow-SDK-의-단계로-나눠-실행하고-durable-harness-는-쓰지-않는다.md`)
@@ -17,7 +17,7 @@ export interface TranscriptKey
     readonly subpath?: string;
 }
 
-/** 대화 기록의 한 줄. 모양은 SDK 가 정하고 장부는 `uuid` 만 읽는다 */
+/** 대화 기록의 한 줄. 모양은 SDK 가 정하고 DB 는 `uuid` 만 읽는다 */
 export type TranscriptEntry = Readonly<Record<string, unknown>> & { readonly type: string; readonly uuid?: string };
 
 export interface TranscriptStore
@@ -28,7 +28,7 @@ export interface TranscriptStore
     hasTranscript(tenantId: string, sessionId: string): Promise<boolean>;
 }
 
-/** 키를 글 하나로 만든다. 메모리 · 파일 장부가 쓴다 */
+/** 키를 글 하나로 만든다. 메모리 · 파일 DB 가 쓴다 */
 export const transcriptKeyOf = (key: TranscriptKey): string => `${key.sdkSessionId}\u0000${key.subpath ?? ""}`;
 
 /** 대화 기록의 한 줄인지. 종류가 글인 객체이고, `uuid` 가 있으면 글이다 */

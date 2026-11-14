@@ -17,7 +17,7 @@ const CHECK_LABEL = {
     test: "테스트",
     build: "빌드",
     e2e: "e2e",
-    "e2e 장부": "e2e 장부",
+    "e2e 예외 목록": "e2e 예외 목록",
     "vercel build": "vercel build",
     "화면 글": "화면 글 스캔",
     아이콘: "아이콘",

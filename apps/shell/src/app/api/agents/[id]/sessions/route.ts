@@ -7,7 +7,7 @@ import { asPerson } from "../../../_lib/kernel";
 /**
  * 정의 하나로 연 세션들. 그 정의로 고용한 인스턴스마다의 세션을 모아 최근 것부터 준다(상세의 「세션」 탭).
  *
- * ⚠ 표를 직접 읽지 않는다. 테넌트로 좁히는 일은 커널의 장부 질의가 한다(RLS 는 모두 거절).
+ * ⚠ 표를 직접 읽지 않는다. 테넌트로 좁히는 일은 커널의 DB 질의가 한다(RLS 는 모두 거절).
  */
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {

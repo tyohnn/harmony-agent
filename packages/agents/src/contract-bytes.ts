@@ -25,15 +25,15 @@ export const byteStoreContract = (ready: () => Promise<ByteStore>): void =>
         expect([...(await store.get(keyOf("00000000-0000-4000-8000-000000000b02", "b"))) ?? []]).toEqual([...PNG]);
     });
 
-    it("이미 있는 키에는 쓰지 않고 던지며, 있던 바이트를 그대로 둔다. 판마다 키가 달라 지난 판이 덮이지 않는다", async () =>
+    it("이미 있는 키에는 쓰지 않고 던지며, 있던 바이트를 그대로 둔다. 버전마다 키가 달라 지난 버전이 덮이지 않는다", async () =>
     {
         const store = await ready();
         const key = keyOf("00000000-0000-4000-8000-000000000b03");
 
-        await store.put(key, new TextEncoder().encode("첫 판"), "text/plain");
+        await store.put(key, new TextEncoder().encode("첫 버전"), "text/plain");
 
         await expect(store.put(key, new TextEncoder().encode("덮어쓰기"), "text/plain")).rejects.toThrow();
-        expect(new TextDecoder().decode(await store.get(key))).toBe("첫 판");
+        expect(new TextDecoder().decode(await store.get(key))).toBe("첫 버전");
     });
 
     it("없는 키는 없는 것으로 답하고, 삭제한 키도 없는 것으로 답하며, 없는 키를 삭제해도 조용히 넘긴다", async () =>

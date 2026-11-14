@@ -1,7 +1,7 @@
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 
 /**
- * 장부의 포트 가운데 메모리 저장소와 기억 · 판의 내력. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 메모리 저장소와 기억 · 버전의 내력. `Store` 가 이 포트를 함께 든다.
  */
 export interface MemoryLedgerStore
 {
@@ -13,7 +13,7 @@ export interface MemoryLedgerStore
      */
     listMemories(tenantId: string, storeId: string, scope?: string): Promise<ReadonlyArray<Memory>>;
     /**
-     * 쓰거나(`content`) 삭제한다(`null`). 바뀐 것이 없으면 판을 쌓지 않고 `undefined` 를 돌려준다. 같은 경로라도 범위가 다르면 다른 기억이고,
+     * 쓰거나(`content`) 삭제한다(`null`). 바뀐 것이 없으면 버전을 쌓지 않고 `undefined` 를 돌려준다. 같은 경로라도 범위가 다르면 다른 기억이고,
      * 범위를 주지 않으면 조직 공개다
      */
     writeMemory(
@@ -21,6 +21,6 @@ export interface MemoryLedgerStore
         storeId: string,
         change: { readonly id: string; readonly path: string; readonly content: string | null; readonly actor: MemoryActor; readonly now: string; readonly scope?: string },
     ): Promise<MemoryVersion | undefined>;
-    /** 판의 내력. 경로와 범위로 좁힌다 */
+    /** 버전의 내력. 경로와 범위로 좁힌다 */
     memoryVersions(tenantId: string, storeId: string, path?: string, scope?: string): Promise<ReadonlyArray<MemoryVersion>>;
 }

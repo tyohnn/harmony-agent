@@ -4,14 +4,14 @@
  * 소스 파일이 더 길어지지 못하게 막는다.
  *
  *   npm run check:size -w @os-playground/shared            # 대조만
- *   npm run check:size -w @os-playground/shared -- --write # 줄어든 파일만큼 장부를 깎는다
+ *   npm run check:size -w @os-playground/shared -- --write # 줄어든 파일만큼 예외 목록을 깎는다
  *
  * 새 파일은 500줄까지다. 이미 500줄을 넘은 파일은 `size-baseline.json` 이 그 줄 수를 들고 있고, 그보다 길어지면
- * 실패한다. 파일을 나눠 줄이면 장부도 함께 깎아야 통과하므로 장부는 줄어들기만 한다.
+ * 실패한다. 파일을 나눠 줄이면 예외 목록도 함께 깎아야 통과하므로 예외 목록은 줄어들기만 한다.
  *
- * ⚠ **장부를 늘리는 길은 없다.** `--write` 는 줄어든 값을 깎고 500줄 아래로 내려간 파일과 삭제된 파일을 뺄 뿐이고,
+ * ⚠ **예외 목록을 늘리는 길은 없다.** `--write` 는 줄어든 값을 깎고 500줄 아래로 내려간 파일과 삭제된 파일을 뺄 뿐이고,
  *    새 파일이나 늘어난 파일은 적지 않는다. 늘려야 할 이유가 있으면 사람이 손으로 고치고 PR 에서 그 이유를 밝힌다.
- * ⚠ 장부에 오른 파일에 기능을 더하려면 먼저 나누는 커밋을 내고 그다음에 기능 커밋을 낸다(`.claude/rules/file-size.md`).
+ * ⚠ 예외 목록에 오른 파일에 기능을 더하려면 먼저 나누는 커밋을 내고 그다음에 기능 커밋을 낸다(`.claude/rules/file-size.md`).
  *
  * 편집 뒤에 줄 수를 알려 주는 훅(`.claude/hooks/report-size.mjs`)이 이 파일의 판정을 함께 쓴다.
  */
@@ -24,7 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const BASELINE = join(repoRoot, "packages/shared/scripts/size-baseline.json");
 
-/** 장부에 없는 파일이 가질 수 있는 줄 수 */
+/** 예외 목록에 없는 파일이 가질 수 있는 줄 수 */
 export const NEW_FILE_LIMIT = 500;
 
 /**
@@ -44,7 +44,7 @@ export const countLines = (text) => (text === "" ? 0 : text.split("\n").length -
  * 어긴 자리를 사람이 읽는 문장으로 돌려준다. 비어 있으면 통과다.
  *
  * @param {Map<string, number>} lines 파일 → 줄 수
- * @param {Record<string, number>} baseline 장부
+ * @param {Record<string, number>} baseline 예외 목록
  */
 export const judge = (lines, baseline) =>
 {
@@ -60,11 +60,11 @@ export const judge = (lines, baseline) =>
         }
         else if (allowed !== undefined && count > allowed)
         {
-            problems.push(`${path}: ${count}줄로 장부의 ${allowed}줄보다 길어졌다. 먼저 파일을 나누는 커밋을 낼 것`);
+            problems.push(`${path}: ${count}줄로 예외 목록의 ${allowed}줄보다 길어졌다. 먼저 파일을 나누는 커밋을 낼 것`);
         }
         else if (allowed !== undefined && count < allowed)
         {
-            problems.push(`${path}: ${allowed}줄에서 ${count}줄로 줄었다. --write 로 장부를 깎을 것`);
+            problems.push(`${path}: ${allowed}줄에서 ${count}줄로 줄었다. --write 로 예외 목록을 깎을 것`);
         }
     }
 
@@ -72,7 +72,7 @@ export const judge = (lines, baseline) =>
     {
         if (!lines.has(path))
         {
-            problems.push(`${path}: 파일이 없는데 장부에 남아 있다. --write 로 장부를 깎을 것`);
+            problems.push(`${path}: 파일이 없는데 예외 목록에 남아 있다. --write 로 예외 목록을 깎을 것`);
         }
     }
 
@@ -80,7 +80,7 @@ export const judge = (lines, baseline) =>
 };
 
 /**
- * 줄어든 만큼만 깎은 새 장부. 새 파일과 늘어난 파일은 적지 않는다.
+ * 줄어든 만큼만 깎은 새 예외 목록. 새 파일과 늘어난 파일은 적지 않는다.
  *
  * @param {Map<string, number>} lines
  * @param {Record<string, number>} baseline
@@ -125,7 +125,7 @@ const main = () =>
     {
         const next = prune(lines, baseline);
         writeFileSync(BASELINE, `${JSON.stringify(next, null, 4)}\n`);
-        console.log(`장부를 깎았다. ${Object.keys(baseline).length}개에서 ${Object.keys(next).length}개.`);
+        console.log(`예외 목록을 깎았다. ${Object.keys(baseline).length}개에서 ${Object.keys(next).length}개.`);
 
         return;
     }
@@ -138,7 +138,7 @@ const main = () =>
         process.exit(1);
     }
 
-    console.log(`파일 ${lines.size}개를 쟀다. 장부에 오른 큰 파일 ${Object.keys(baseline).length}개는 더 길어지지 않았다.`);
+    console.log(`파일 ${lines.size}개를 쟀다. 예외 목록에 오른 큰 파일 ${Object.keys(baseline).length}개는 더 길어지지 않았다.`);
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href)

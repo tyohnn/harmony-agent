@@ -5,9 +5,9 @@ import type { Store } from "./store";
 import { EVERYONE_TEAM_NAME, type Actor, type Team } from "./team";
 
 /**
- * 장부 계약 가운데 조직마다 하나인 「전체」 팀. `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 조직마다 하나인 「전체」 팀. `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부가 지킨다. 조직을 세우면 팀이 서고, 사람을 세우면 그 팀에 들며, 사람은 그 팀에서 빠지지 않는다. 조직에서 빼면 빠진다.
+ * ⚠ DB 가 지킨다. 조직을 세우면 팀이 서고, 사람을 세우면 그 팀에 들며, 사람은 그 팀에서 빠지지 않는다. 조직에서 빼면 빠진다.
  */
 const id = (): string => crypto.randomUUID();
 

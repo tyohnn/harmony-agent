@@ -12,7 +12,7 @@ import { acceptInvitation, changeMember, createOrganization, invitationPreview, 
 import { addTeamMember, createTeam, getTeam } from "./teams";
 
 /**
- * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 여기서는 커널이 장부와 관문을 거쳐 그 판정대로 실행되는지 잰다.
+ * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 여기서는 커널이 DB 와 관문을 거쳐 그 판정대로 실행되는지 잰다.
  */
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 const LATER = new Date("2026-11-05T10:00:00.000Z");
@@ -78,7 +78,7 @@ describe("조직 만들기", () =>
 
 describe("초대", () =>
 {
-    it("소유자가 이메일로 초대하면 토큰은 한 번만 돌려주고 장부에는 해시만 남으며, 기다리는 초대가 구성원 화면에 선다", async () =>
+    it("소유자가 이메일로 초대하면 토큰은 한 번만 돌려주고 DB 에는 해시만 남으며, 기다리는 초대가 구성원 화면에 선다", async () =>
     {
         const env = fresh();
         const owner = await founded(env);

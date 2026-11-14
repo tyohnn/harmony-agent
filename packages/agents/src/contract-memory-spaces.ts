@@ -6,10 +6,10 @@ import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 메모리를 담는 공간(2026-11-06). 에이전트 공간은 배포마다 하나, DM 공간은 (사람, 배포)마다 하나이고, 메모리 파일의
+ * DB 계약 가운데 메모리를 담는 공간(2026-11-06). 에이전트 공간은 배포마다 하나, DM 공간은 (사람, 배포)마다 하나이고, 메모리 파일의
  * frontmatter(`name` · `description`)는 드라이브 파일 줄의 `meta` 칸에 적혀 목록이 바이트 저장소를 열지 않고 나온다.
  *
- * ⚠ 장부는 참조(그 테넌트의 배포 · 사람)와 꼴만 지킨다. 누가 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 판정한다.
+ * ⚠ DB 는 참조(그 테넌트의 배포 · 사람)와 꼴만 지킨다. 누가 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -94,7 +94,7 @@ export const memorySpaceContract = (ready: () => Promise<Store>, a: string, b: s
         expect((await store.readDriveFile(a, space, "memory/tone.md"))?.meta).toEqual({ name: "말투", description: "보고서의 말투" });
     });
 
-    it("새 판은 그 판의 meta 로 바꾸고, 나중에 적는 meta 는 그 판이 지금 판일 때만 적는다", async () =>
+    it("새 버전은 그 버전의 meta 로 바꾸고, 나중에 적는 meta 는 그 버전이 지금 버전일 때만 적는다", async () =>
     {
         const store = await ready();
         const copy = await coordinatorIn(store, a, "카피");
@@ -104,9 +104,9 @@ export const memorySpaceContract = (ready: () => Promise<Store>, a: string, b: s
         await store.writeDriveFile(a, space, { id: id(), fileId: id(), path: "memory/tone.md", blob: blob("v2"), author, now: at(3) });
 
         expect((await store.readDriveFile(a, space, "memory/tone.md"))?.meta).toBeUndefined();
-        expect(await store.setDriveFileMeta(a, space, "memory/tone.md", 1, { name: "옛 판" })).toBe(false);
-        expect(await store.setDriveFileMeta(a, space, "memory/tone.md", 2, { name: "말투", description: "새 판" })).toBe(true);
-        expect((await store.readDriveFile(a, space, "memory/tone.md"))?.meta).toEqual({ name: "말투", description: "새 판" });
+        expect(await store.setDriveFileMeta(a, space, "memory/tone.md", 1, { name: "옛 버전" })).toBe(false);
+        expect(await store.setDriveFileMeta(a, space, "memory/tone.md", 2, { name: "말투", description: "새 버전" })).toBe(true);
+        expect((await store.readDriveFile(a, space, "memory/tone.md"))?.meta).toEqual({ name: "말투", description: "새 버전" });
         expect(await store.setDriveFileMeta(b, space, "memory/tone.md", 2, { name: "남의 조직" })).toBe(false);
     });
 };

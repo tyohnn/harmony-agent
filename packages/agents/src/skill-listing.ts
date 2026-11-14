@@ -5,7 +5,7 @@ import { isTextMedia } from "./drive-bytes";
  * 호출하기만 한다.
  *
  * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자 명부(`isReviewerOf`)가 따로 정한다.
- * ⚠ 글 파일만 업로드하고, 한 줄은 합쳐 `LISTING_BYTES_LIMIT` 까지다. 판정은 파일의 형식과 크기(장부의 `SkillFile`)로 하므로 바이트를 읽기 전에 거절할 수 있다.
+ * ⚠ 글 파일만 업로드하고, 한 줄은 합쳐 `LISTING_BYTES_LIMIT` 까지다. 판정은 파일의 형식과 크기(DB 의 `SkillFile`)로 하므로 바이트를 읽기 전에 거절할 수 있다.
  */
 export const LISTING_BYTES_LIMIT = 512 * 1024;
 

@@ -61,9 +61,9 @@ const choose = (kernel: KernelEnv, env: NodeJS.ProcessEnv): Authenticator =>
 const holder = globalThis as typeof globalThis & { osPlaygroundAuth?: { readonly key: string; readonly store: Store; readonly auth: Authenticator } };
 
 /**
- * 지금 쓸 인증 어댑터. 선택하는 데 쓰는 값과 장부가 같으면 담아 둔 것을 쓴다.
+ * 지금 쓸 인증 어댑터. 선택하는 데 쓰는 값과 DB 가 같으면 담아 둔 것을 쓴다.
  *
- * ⚠ 장부가 바뀌면(테스트가 장부를 새로 넣으면) 새로 선택한다. 로컬 어댑터가 옛 장부의 계정을 읽지 않게 한다.
+ * ⚠ DB 가 바뀌면(테스트가 DB 를 새로 넣으면) 새로 선택한다. 로컬 어댑터가 옛 DB 의 계정을 읽지 않게 한다.
  */
 export const authenticator = (kernel: KernelEnv, env: NodeJS.ProcessEnv = process.env): Authenticator =>
 {
@@ -127,7 +127,7 @@ export const orgCookie = (tenantId: string, env: NodeJS.ProcessEnv = process.env
 /**
  * 세션 쿠키가 가리키는 사람과 그 이메일 · 이름(12c). 아직 어느 조직의 구성원도 아닐 수 있는 길(조직 만들기 · 초대 받기)이 쓴다. 세션이 없으면 `undefined` 다.
  *
- * ⚠ 로컬 어댑터의 쿠키에는 이메일이 없어서 장부의 계정에서 읽는다. Supabase 어댑터는 접근 토큰의 `email` 이고, 이름은 그 앞부분이다.
+ * ⚠ 로컬 어댑터의 쿠키에는 이메일이 없어서 DB 의 계정에서 읽는다. Supabase 어댑터는 접근 토큰의 `email` 이고, 이름은 그 앞부분이다.
  */
 export const whoIs = async (jar: CookieJar, kernel: KernelEnv, now: Date, env: NodeJS.ProcessEnv = process.env): Promise<Person | undefined> =>
 {

@@ -11,7 +11,7 @@
 // | `POST /cards` | 앱 화면이 아닌 곳에서 카드를 만든다(e2e 가 `card.added` 를 내는 자리). 보낸 이벤트의 답을 기다려 돌려준다 |
 // | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
 // | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
-// | `GET /protocols` | MCP 요청마다 SDK 가 선택한 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 판. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
+// | `GET /protocols` | MCP 요청마다 SDK 가 선택한 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 버전. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
 // | `GET /manifest.json` | 이 앱의 매니페스트. 드라이브의 링크(`https://*.sample-todo.example.com/*`)를 `open_link` 로, PDF 파일(`application/pdf`)을 `open_file` 로 여는 `opens` 를 적는다(2026-11-06) |
 // | `GET /health` | 떠 있는지 |
 // | `POST /mixed/mcp` | 같은 MCP 서버를 섞인 인증(ChatGPT 의 `securitySchemes`)으로 한 벌 더. 토큰 없이도 열리고 도구마다 인증을 적는다(`chatgpt.mjs`) |
@@ -20,9 +20,9 @@
 //
 // ⚠ 화면 프레임은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 프레임(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
 //    ChatGPT 의 프레임(`text/html+skybridge`)은 `window.openai` 로 움직이게 `data-api` 를 달리 적는다. 실제 앱은 하나만 선택해도 된다.
-// ⚠ 카드는 이 프로세스의 메모리에만 있다. 녹취를 재생하면 모델이 만든 카드가 이 서버에 없으므로, 카드를 끝내는 도구는 없는
+// ⚠ 카드는 이 프로세스의 메모리에만 있다. 녹화를 재생하면 모델이 만든 카드가 이 서버에 없으므로, 카드를 끝내는 도구는 없는
 //    카드를 받으면 그 이름으로 새로 세운다.
-// ⚠ **2026-07-28 을 먼저 받고 옛 클라이언트도 받는다.** `createMcpHandler` 가 요청마다 시대를 선택한다. 요청의 `_meta` 에 판이 실려 오면
+// ⚠ **2026-07-28 을 먼저 받고 옛 클라이언트도 받는다.** `createMcpHandler` 가 요청마다 시대를 선택한다. 요청의 `_meta` 에 버전이 실려 오면
 //    2026-07-28 로, `initialize` 로 붙는 옛 클라이언트(클로드 코드의 모델 길 등)면 2025-11-25 이하의 상태 없는 길로 답한다. 두 시대가 같은
 //    서버 공장(`mcpServer`)을 쓰므로 도구와 화면 프레임이 어긋나지 않는다.
 // ⚠ `events/*` 는 MCP 명세에 없는 메서드라 SDK 의 사용자 정의 메서드(`setRequestHandler` 의 세 인자 꼴)로 건다. 그래야 2026-07-28 의 답에
@@ -81,7 +81,7 @@ const oauth = createOAuth({
     tokenTtlSec: Number(process.env.SAMPLE_APP_TOKEN_TTL ?? "3600"),
 });
 const sessions = new Map();
-/** SDK 가 선택한 시대마다 세운 서버의 수와 `MCP-Protocol-Version` 머리의 판마다 받은 요청의 수(`GET /protocols`) */
+/** SDK 가 선택한 시대마다 세운 서버의 수와 `MCP-Protocol-Version` 머리의 버전마다 받은 요청의 수(`GET /protocols`) */
 const protocols = { modern: 0, legacy: 0, versions: {} };
 let totalWebhooks = 0;
 
@@ -502,7 +502,7 @@ const webhook = async (request, response) =>
 /** MCP 처리기. 요청마다 시대를 선택하고 그 시대로 `mcpServer` 를 세워 답한다(옛 시대는 기본값인 상태 없는 길) */
 const mcp = createMcpHandler(mcpServer);
 
-/** MCP 요청 하나. 머리의 판을 세고 SDK 의 웹 표준 처리기에 넘긴다(`bridge.mjs`) */
+/** MCP 요청 하나. 머리의 버전을 세고 SDK 의 웹 표준 처리기에 넘긴다(`bridge.mjs`) */
 const serveMcp = async (request, response, text) =>
 {
     const version = request.headers["mcp-protocol-version"] ?? "none";

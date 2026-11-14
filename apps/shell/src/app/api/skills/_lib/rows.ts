@@ -1,6 +1,6 @@
 import type { SkillSummary } from "@os-playground/kernel";
 
-/** 스킬 목록의 한 줄. 지금 판의 번호와 설명, 사람이 정하기를 기다리는 제안의 수를 싣는다 */
+/** 스킬 목록의 한 줄. 지금 버전의 번호와 설명, 사람이 정하기를 기다리는 제안의 수를 싣는다 */
 export const skillRow = (summary: SkillSummary) => ({
     id: summary.skill.id,
     name: summary.skill.name,

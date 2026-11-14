@@ -15,7 +15,7 @@ import { fakeSdk, type FakeStep } from "../testing/fake-sdk";
 import { inlineHost } from "./host";
 
 /**
- * 서버가 `os` 창구의 장부에 알리는 시스템 도구의 호출(`system-tools/remote.ts`). 훅 · 승인의 질문을 받았을 때 무엇을 적고 붙들고 삭제하는지,
+ * 서버가 `os` 창구의 DB 에 알리는 시스템 도구의 호출(`system-tools/remote.ts`). 훅 · 승인의 질문을 받았을 때 무엇을 적고 붙들고 삭제하는지,
  * 그 쓰기가 끝난 뒤에 답을 보내는지를 가짜 SDK 로 모델 없이 잰다.
  */
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -35,7 +35,7 @@ const contextOf = (emitted: Array<SessionEvent>): RunContext => ({
 
 const baseTurn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => undefined };
 
-/** 녹취에서 꺼낸 SDK 의 결과 메시지 */
+/** 녹화에서 꺼낸 SDK 의 결과 메시지 */
 const recordedResult = (): SDKMessage =>
 {
     const decoded = decodeRecording(readFileSync(join(root, "recordings", "20261105-042952.jsonl"), "utf8"), { cwd, root });
@@ -43,7 +43,7 @@ const recordedResult = (): SDKMessage =>
 
     if (typeof raw !== "object" || raw === null || !("type" in raw) || raw.type !== "result")
     {
-        throw new Error("녹취에 결과가 없어요.");
+        throw new Error("녹화에 결과가 없어요.");
     }
 
     return JSON.parse(JSON.stringify(raw));
@@ -177,7 +177,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
         }
     });
 
-    it("붙들기를 장부에 적지 못하면 사람이 허락해도 승인을 거절로 답하고 그 호출을 삭제한다", async () =>
+    it("붙들기를 DB 에 적지 못하면 사람이 허락해도 승인을 거절로 답하고 그 호출을 삭제한다", async () =>
     {
         const log: Array<string> = [];
         const fake = fakeSdk([pre("tu1"), { kind: "permission", toolName: "mcp__os__drive_write", toolUseId: "tu1", input: { path: "tu1" } }, { kind: "message", message: result }], usage);
@@ -186,7 +186,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
             allowedTools: [],
             hold: async () =>
             {
-                throw new Error("장부에 닿지 못했어요");
+                throw new Error("DB 에 닿지 못했어요");
             },
             settle: async (toolUseId: string) =>
             {
@@ -200,7 +200,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
         expect(log).toEqual(["settle tu1"]);
     });
 
-    it("훅의 답과 승인의 답은 창구의 장부에 쓰기가 끝난 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 호출한다", async () =>
+    it("훅의 답과 승인의 답은 창구의 DB 에 쓰기가 끝난 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 호출한다", async () =>
     {
         const fake = fakeSdk([pre("tu1"), { kind: "permission", toolName: "mcp__os__drive_write", toolUseId: "tu1", input: { path: "tu1" } }, { kind: "message", message: result }], usage);
         const seen: Array<string> = [];
@@ -223,7 +223,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
         const widening = {
             check: async () =>
             {
-                throw new Error("장부를 읽지 못했어요");
+                throw new Error("DB 를 읽지 못했어요");
             },
             asked: () => undefined,
             allow: async () => undefined,

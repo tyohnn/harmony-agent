@@ -1,7 +1,7 @@
 import type { LedgerState } from "./ledger";
 import type { SkillListing, SkillListingStore } from "./store-skill-listings";
 
-/** 메모리 장부의 스킬 추가 한 줄. Postgres 의 `os.skill_listing_add` 와 같은 칸이다 */
+/** 메모리 DB 의 스킬 추가 한 줄. Postgres 의 `os.skill_listing_add` 와 같은 칸이다 */
 export interface StoredSkillAdd
 {
     readonly listingId: string;
@@ -11,7 +11,7 @@ export interface StoredSkillAdd
 
 const copy = (listing: SkillListing): SkillListing => ({ ...listing, files: listing.files.map((file) => ({ ...file })), categories: [...listing.categories] });
 
-/** 메모리 장부의 독립 스킬 게시. Postgres 의 부분 유일 색인(`skill_listing_one_active`)처럼 스킬마다 활성 줄 하나만 둔다 */
+/** 메모리 DB 의 독립 스킬 게시. Postgres 의 부분 유일 색인(`skill_listing_one_active`)처럼 스킬마다 활성 줄 하나만 둔다 */
 export const memorySkillListings = (state: LedgerState, save: () => void): SkillListingStore =>
 {
     const rows = (): ReadonlyArray<SkillListing> => Object.values(state.skillListings);

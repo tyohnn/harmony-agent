@@ -12,7 +12,7 @@ import { appMessages, grantToken } from "./grants";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
- * 설치할 때의 동의(9단계). 앱이 가진 권한은 매니페스트가 청한 것 가운데 사람이 켠 것이고, 호출할 때마다 장부의 동의로 다시 셈한다.
+ * 설치할 때의 동의(9단계). 앱이 가진 권한은 매니페스트가 청한 것 가운데 사람이 켠 것이고, 호출할 때마다 DB 의 동의로 다시 셈한다.
  */
 let config: KernelConfig;
 const NOW = new Date("2026-11-05T09:00:00.000Z");
@@ -137,7 +137,7 @@ describe("이미 있던 권한도 동의를 따른다", () =>
         expect(await appEventChoices(deploymentId, config)).toMatchObject([{ appId: "sample-todo", events: [], unavailable: "permission" }]);
     });
 
-    it("화면이 호출한 도구는 앱이 한 일(widget.tool)로 남고, 도구가 오류로 답했으면 그것도 남으며, 장부에 없는 세션 번호는 적지 않는다", async () =>
+    it("화면이 호출한 도구는 앱이 한 일(widget.tool)로 남고, 도구가 오류로 답했으면 그것도 남으며, DB 에 없는 세션 번호는 적지 않는다", async () =>
     {
         await installApp(manifest([]), config);
 

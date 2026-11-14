@@ -20,7 +20,7 @@ export const TOOL_CHOICES: ReadonlyArray<{ readonly key: ToolChoice; readonly la
  * 기본 제공 도구 여섯. 이름은 Managed Agents 의 것이고, `sdk` 는 같은 일을 하는 클로드 코드의 도구다.
  *
  * ⚠ **Managed Agents 의 `glob` · `grep` 은 두지 않는다(사람의 결정, 2026-11-06).** 클로드 코드 2.1.318 은 `Glob` · `Grep` 을 등록하지
- *    않아 `init` 의 도구 목록에 없고(녹취 `20261106-015200`), 검색은 `Bash` 로 한다. 켜도 꺼도 아무 일을 하지 않는 줄이라 걷었다.
+ *    않아 `init` 의 도구 목록에 없고(녹화 `20261106-015200`), 검색은 `Bash` 로 한다. 켜도 꺼도 아무 일을 하지 않는 줄이라 걷었다.
  *    정의에 두 줄(`configs`)이 남아 있어도 읽기는 그대로 받고, 세션에는 아무것도 싣지 않는다.
  */
 export const BUILTIN_TOOLS = [

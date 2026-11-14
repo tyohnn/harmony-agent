@@ -88,7 +88,7 @@ describe("템플릿의 검사", () =>
         ]);
     });
 
-    it("필요한 앱은 앱 매니페스트의 번호 규칙을 따르고, 승인 자리와 필요한 앱은 겹치지 않으며, 예산은 0 보다 크고 정의의 판 번호는 1 부터다", () =>
+    it("필요한 앱은 앱 매니페스트의 번호 규칙을 따르고, 승인 자리와 필요한 앱은 겹치지 않으며, 예산은 0 보다 크고 정의의 버전 번호는 1 부터다", () =>
     {
         const broke = { ...member, budgetUsd: 0, definitionVersion: 0 } as Template["members"][number];
 
@@ -111,7 +111,7 @@ describe("템플릿의 목적", () =>
         expect(kinds({ ...SEO_GEO_TEAM, purpose: long, project: { ...SEO_GEO_TEAM.project, purpose: long } })).toEqual(["purpose_too_long purpose", "purpose_too_long project.purpose"]);
     });
 
-    it("목적 없는 지난 판의 템플릿도 검사를 지나고 그 모양 그대로 읽힌다", () =>
+    it("목적 없는 지난 버전의 템플릿도 검사를 지나고 그 모양 그대로 읽힌다", () =>
     {
         const { purpose: _purpose, ...older } = SEO_GEO_TEAM;
         const { purpose: _project, ...project } = SEO_GEO_TEAM.project;

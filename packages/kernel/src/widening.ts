@@ -5,13 +5,13 @@ import { SYSTEM_TOOLS } from "./system-tools/index";
 import { sdkToolName, type SystemTool, type ToolCaller, type WideningAsk } from "./system-tools/registry";
 
 /**
- * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 턴 하나에 서는 허락의 장부다.
+ * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 턴 하나에 서는 허락의 DB 다.
  *
  * 1. PreToolUse 훅(`real.ts`)이 `check` 로 그 호출이 DM 을 연 사람에게 물을 쓰기인지 잰다. 물을 쓰기면 훅이 「묻기」로 돌려보내 권한 방식이
  *    「자동」이어도 `canUseTool` 이 호출된다. 정의의 「늘 묻기」와 같은 길이다.
  * 2. `canUseTool` 이 `asked` 로 그 질문을 꺼내 승인 카드에 자리(`widening`)를 싣는다. 사람이 허락하면 `allow` 로 적고, 거절하면 지금의 해요체
  *    거절 글(`refusal`)로 답한다.
- * 3. 허락은 `os` 창구의 장부에 적는다(`approve`, `system-tools/remote.ts`). 창구가 그 호출을 받으면 장부에서 허락을 꺼내(`takeApproval`)
+ * 3. 허락은 `os` 창구의 DB 에 적는다(`approve`, `system-tools/remote.ts`). 창구가 그 호출을 받으면 DB 에서 허락을 꺼내(`takeApproval`)
  *    `ToolCaller.approved` 로 싣고, 처리기는 그것이 있을 때만 그 자리에 쓴다. 창구가 다른 인스턴스에서 받아도 같다. 메모리도 메모리 도구(`memory.*`)라서
  *    같은 길을 지난다(2026-11-06).
  *
@@ -26,12 +26,12 @@ export interface WideningGate
 {
     readonly check: (toolUseId: string, toolName: string, input: unknown) => Promise<WideningAsk | undefined>;
     readonly asked: (toolUseId: string) => WideningAsk | undefined;
-    /** 사람이 허락한 질문을 창구의 장부에 적는다. 적기가 끝난 뒤에 승인의 답을 보낸다 */
+    /** 사람이 허락한 질문을 창구의 DB 에 적는다. 적기가 끝난 뒤에 승인의 답을 보낸다 */
     readonly allow: (toolUseId: string) => Promise<void>;
 }
 
 /**
- * 턴 하나의 허락 장부. `caller` 는 그 세션과 배포, `audience` 는 그 세션의 청중이고, `approve` 는 그 턴의 `os` 창구 장부에 허락을 적는다
+ * 턴 하나의 허락 DB. `caller` 는 그 세션과 배포, `audience` 는 그 세션의 청중이고, `approve` 는 그 턴의 `os` 창구 DB 에 허락을 적는다
  * (`SystemTurn.approve`). 묻는 중인 질문(`asks`)은 훅과 `canUseTool` 이 함께 실행되는 턴 안에만 있으면 되어 메모리에 둔다.
  */
 export const wideningGate = (caller: ToolCaller, audience: Audience, config: KernelConfig, approve: (key: string) => Promise<void>, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): WideningGate =>

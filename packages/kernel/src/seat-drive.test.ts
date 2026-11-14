@@ -111,7 +111,7 @@ describe("턴 앞에 받기", () =>
         expect(pulled.remove).toEqual([]);
     });
 
-    it("받은 판과 같으면 다시 받지 않고, 드라이브에서 사라진 파일은 삭제하라고 답한다", async () =>
+    it("받은 버전과 같으면 다시 받지 않고, 드라이브에서 사라진 파일은 삭제하라고 답한다", async () =>
     {
         const first = await (await threadDrive()).pull([]);
         const again = await (await threadDrive()).pull([...first.put.map((each) => ({ file: each.file, version: each.version })), { file: "project/삭제한.md", version: 2 }]);
@@ -133,7 +133,7 @@ describe("턴 앞에 받기", () =>
 
 describe("턴 끝에 올리기", () =>
 {
-    it("고친 파일과 새 파일은 새 판으로 쓰고, 쓴 이는 그 세션이다", async () =>
+    it("고친 파일과 새 파일은 새 버전으로 쓰고, 쓴 이는 그 세션이다", async () =>
     {
         const drive = await threadDrive();
         const saved = await drive.save([
@@ -230,7 +230,7 @@ describe("턴 끝의 변경 사항", () =>
     const project = (): SpaceScope => ({ kind: "project", projectId: ids.campaign });
     const minji = { type: "user_actor", userId: people.minji } as const;
 
-    it("드라이브에 새 판으로 올린 파일은 기준 판과 견준 diff 로 files.changed 에 실린다. 「변경 사항」은 에이전트가 드라이브에서 고친 것을 보인다", async () =>
+    it("드라이브에 새 버전으로 올린 파일은 기준 버전과 견준 diff 로 files.changed 에 실린다. 「변경 사항」은 에이전트가 드라이브에서 고친 것을 보인다", async () =>
     {
         await writeDriveFile(project(), { path: "변경/일정.md", content: "월 기획\n화 시안\n", baseVersion: 0 }, minji, config);
 
@@ -270,7 +270,7 @@ describe("턴 끝의 변경 사항", () =>
         expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/표 (기획봇 고침).md", added: 1, removed: 0 }]);
     });
 
-    it("보류한 파일과 같은 바이트라 새 판이 서지 않은 파일은 싣지 않는다. 드라이브에 새로 쓰지 않은 것은 바뀐 것이 아니다", async () =>
+    it("보류한 파일과 같은 바이트라 새 버전이 서지 않은 파일은 싣지 않는다. 드라이브에 새로 쓰지 않은 것은 바뀐 것이 아니다", async () =>
     {
         await writeDriveFile(project(), { path: "변경/그대로.md", content: "그대로", baseVersion: 0 }, minji, config);
 

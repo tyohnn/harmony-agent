@@ -19,13 +19,13 @@ import { scopeOf, spaceId } from "./system-tools/drive";
  * | `appMemory` | `memory.list` · `memory.read` | 앱을 호출한 배포의 메모리(그 배포의 에이전트 공간 `memory/`) 목록, 파일 하나 |
  * | `appMemoryWrite` | `memory.write` | 그 메모리의 앱 폴더(`memory/apps/<앱>/`)에 쓰려 하면 403 이다. 에이전트 메모리는 정리기와 조직 소유자만 고친다(보안 리뷰 2026-11-06) |
  * | `appDriveSpaces` · `appDriveList` · `appDriveRead` | `drive.spaces` · `drive.list` · `drive.read` | 그 배포가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
- * | `appDriveWrite` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다 |
+ * | `appDriveWrite` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 버전을 쓴다. 버전의 쓴 이는 앱이다 |
  * | `appNotify` | `notify` | 조직의 받은편지함에 알림 하나를 올린다 |
  * | `appSchedule` | `schedule` | 그 배포를 정한 때에 한 번 실행한다. 때가 오면 시계(`tick`)가 웹훅 실행으로 실행한다 |
  *
  * ⚠ **판정의 턴은 앱 → 키 → 세션 → 동의 → 배포다.** 설치하지 않은 앱은 404, 그 앱 · 그 세션의 키가 아니면 401, 동의하지 않은
  *    권한은 403(그 권한의 이름을 든 해요체 글), 배포가 연 세션이 아니라 메모리 · 드라이브 · 재실행이 없으면 409 다.
- * ⚠ **동의는 호출할 때마다 장부에서 다시 읽는다.** 사람이 거두면 이미 나간 키로 호출한 다음 요청부터 403 이다.
+ * ⚠ **동의는 호출할 때마다 DB 에서 다시 읽는다.** 사람이 거두면 이미 나간 키로 호출한 다음 요청부터 403 이다.
  * ⚠ **부름마다 앱이 한 일로 남긴다**(`auditAppCall`). 거절과 실패도 남긴다. 설치하지 않은 앱의 부름만 남기지 않는다(앱이 없다).
  * ⚠ 드라이브는 앱을 호출한 세션의 배포 자격으로 판정받는다(`drive.ts` 의 `app_actor`). 동의가 있어도 그 배포가 쓰지 못하는 공간에는 쓰지 못한다.
  * ⚠ **메모리도 드라이브다(2026-11-06).** 메모리는 그 배포의 에이전트 공간 `memory/` 이고 경로는 그 폴더 안의 상대 경로로 주고받는다(권한 이름은 그대로).
@@ -256,7 +256,7 @@ export const appDriveRead = async (caller: AppCaller, space: string, path: strin
             : ok({ space, path: file.path, version: file.version, content: file.content, media_type: file.mediaType, size: file.size, updated_at: file.updatedAt });
     }, config, now);
 
-/** 새 판을 쓴다. 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않고 409 다 */
+/** 새 버전을 쓴다. 기준 버전을 주면 그 사이 남이 고친 파일은 덮지 않고 409 다 */
 export const appDriveWrite = async (caller: AppCaller, body: unknown, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
 {
     const read = readDriveWrite(body);
@@ -280,7 +280,7 @@ export const appDriveWrite = async (caller: AppCaller, body: unknown, config: Ke
             case "invalid":
                 return fail(400, written.reason ?? "경로는 공간 안의 상대 경로로, 내용은 4MB 안으로 보내 주세요.");
             case "conflict":
-                return fail(409, "그 사이 다른 쪽이 파일을 고쳤어요. 지금 판을 다시 읽고 써 주세요.");
+                return fail(409, "그 사이 다른 쪽이 파일을 고쳤어요. 지금 버전을 다시 읽고 써 주세요.");
             case "unchanged":
                 return ok({ space, path, unchanged: true });
             case "written":

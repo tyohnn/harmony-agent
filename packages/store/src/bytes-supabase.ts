@@ -15,7 +15,7 @@ import { validObjectKey, type ByteStore } from "@os-playground/agents";
  * ⚠ **새 키(`sb_secret_…`)는 `apikey` 머리에만 싣는다.** JWT 가 아니라서 `Authorization: Bearer` 로 보내면 JWT 로 읽으려다 실패한다. 옛
  *    `service_role` 키(JWT)는 두 머리에 함께 싣는다.
  * ⚠ 키 · 응답 본문은 오류 글에 넣지 않는다. 상태 번호만 적는다.
- * ⚠ 원격에는 붙지 않고 `fetch` 를 흉내 낸 단위 테스트로만 잰다. 버킷은 사람이 만든다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md`).
+ * ⚠ 원격에는 붙지 않고 `fetch` 를 흉내 낸 단위 테스트로만 잰다. 버킷은 사람이 만든다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-DB는-자리만-든다.md`).
  */
 export interface SupabaseBytesOptions
 {
@@ -27,7 +27,7 @@ export interface SupabaseBytesOptions
     readonly fetch?: typeof fetch;
 }
 
-/** 삭제한 뒤에도 바뀌지 않는 객체라 오래 담아 둬도 된다(키마다 판 하나) */
+/** 삭제한 뒤에도 바뀌지 않는 객체라 오래 담아 둬도 된다(키마다 버전 하나) */
 const IMMUTABLE = "max-age=31536000";
 
 const notFound = async (response: Response): Promise<boolean> =>

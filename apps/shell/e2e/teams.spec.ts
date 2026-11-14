@@ -5,7 +5,7 @@ import { approveIn, composer, driveReady, openTeamDetails, README } from "./help
 
 /**
  * 10b 의 완료 조건. 팀을 만들고 배포를 팀원으로 더해 @멘션하면 그 메시지 아래 스레드로 답하고, 그 배포를 팀장으로 정해 팀과 함께
- * 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 서며, 그 채널의 「파일 및 링크」에서 판이 쌓인다. 루트 메뉴로 2차 겹에
+ * 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 서며, 그 채널의 「파일 및 링크」에서 버전이 쌓인다. 루트 메뉴로 2차 겹에
  * 들어갔다 돌아온다.
  *
  * ⚠ 멘션은 팀장을 정하기 전에 잰다. 팀장이 없는 팀 채널에서 아무도 멘션하지 않은 메시지는 아무도 받지 않으므로, 스레드가 섰다면 멘션이
@@ -24,7 +24,7 @@ const deploy = async (page: Page, name: string): Promise<void> =>
 
 test.describe("팀 · 채널", () =>
 {
-    test("팀을 만들어 배포를 더하고 @멘션하면 스레드로 답하며, 팀장을 정해 연 프로젝트가 채널에 팀 배지와 함께 서고 파일의 판이 쌓인다", async ({ page }) =>
+    test("팀을 만들어 배포를 더하고 @멘션하면 스레드로 답하며, 팀장을 정해 연 프로젝트가 채널에 팀 배지와 함께 서고 파일의 버전이 쌓인다", async ({ page }) =>
     {
         const stamp = Date.now();
         const agent = `리서처 ${stamp}`;
@@ -89,19 +89,19 @@ test.describe("팀 · 채널", () =>
         await page.getByRole("tab", { name: "메모리" }).click();
         await expect(page.getByText("아직 메모리가 없어요")).toBeVisible();
 
-        // 「파일 및 링크」에서 파일을 쓰고 고치면 판이 1 에서 2 로 오른다
+        // 「파일 및 링크」에서 파일을 쓰고 고치면 버전이 1 에서 2 로 오른다
         await page.getByRole("tab", { name: "파일 및 링크" }).click();
         await driveReady(page);
         await page.getByRole("button", { name: "새 파일" }).first().click();
         await page.getByRole("textbox", { name: "경로" }).fill("브리프.md");
-        await page.getByRole("textbox", { name: "내용" }).fill("# 첫 판");
+        await page.getByRole("textbox", { name: "내용" }).fill("# 첫 버전");
         await page.getByRole("button", { name: "파일 만들기" }).click();
 
         const file = page.getByRole("region", { name: "브리프.md" });
 
         await expect(file.getByText("버전 1", { exact: true }).first()).toBeVisible();
         await file.getByRole("button", { name: "고치기" }).click();
-        await file.getByRole("textbox", { name: "내용" }).fill("# 둘째 판");
+        await file.getByRole("textbox", { name: "내용" }).fill("# 둘째 버전");
         await file.getByRole("button", { name: "새 버전으로 저장" }).click();
         await expect(file.getByRole("list", { name: "버전 기록" }).getByRole("listitem")).toHaveCount(2);
         await expect(file.getByRole("button", { name: /버전 2.*지금 버전/ })).toBeVisible();

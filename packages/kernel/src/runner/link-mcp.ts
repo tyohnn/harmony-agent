@@ -31,7 +31,7 @@ class LinkedServer extends McpServer
     }
 }
 
-/** JSON-RPC 의 말인가. 칸의 모양은 받는 쪽(클로드 코드)이 다시 확인하므로 판만 본다 */
+/** JSON-RPC 의 말인가. 칸의 모양은 받는 쪽(클로드 코드)이 다시 확인하므로 버전만 본다 */
 const isJsonRpc = (value: unknown): value is JSONRPCMessage => typeof value === "object" && value !== null && "jsonrpc" in value && value.jsonrpc === "2.0";
 
 export interface LinkedMcp

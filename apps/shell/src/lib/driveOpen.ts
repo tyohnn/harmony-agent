@@ -1,7 +1,7 @@
 import type { Params } from "./urlState";
 
 /**
- * 파일 칸에서 연 파일은 주소에 둔다(`?file=<경로>`, 공유받은 파일이면 `&from=<주인 공간>`, 지난 판이면 `&version=<번호>`).
+ * 파일 칸에서 연 파일은 주소에 둔다(`?file=<경로>`, 공유받은 파일이면 `&from=<주인 공간>`, 지난 버전이면 `&version=<번호>`).
  * 서버가 그 주소로 파일과 내력을 읽어 넘기고(`.claude/rules/data-fetching.md`), 뒤로 가기 · 링크 공유가 연 파일을 그대로 되살린다.
  *
  * ⚠ 주소의 다른 값(`?thread=` 등)은 건드리지 않는다. 파일을 닫으면 이 셋만 걷는다.
@@ -11,7 +11,7 @@ export interface OpenedFile
     readonly path: string;
     /** 공유받은 파일이면 주인 공간(`spaceParam` 의 모양) */
     readonly from?: string;
-    /** 지난 판을 볼 때의 판 번호 */
+    /** 지난 버전을 볼 때의 버전 번호 */
     readonly version?: number;
 }
 
@@ -19,7 +19,7 @@ const FILE = "file";
 const FROM = "from";
 const VERSION = "version";
 
-/** 주소에서 연 파일을 읽는다. 경로가 없으면 연 파일이 없다. 판 번호가 1 이상의 정수가 아니면 지금 판이다 */
+/** 주소에서 연 파일을 읽는다. 경로가 없으면 연 파일이 없다. 버전 번호가 1 이상의 정수가 아니면 지금 버전이다 */
 export const openedFrom = (params: Params): OpenedFile | undefined =>
 {
     const path = params.get(FILE);

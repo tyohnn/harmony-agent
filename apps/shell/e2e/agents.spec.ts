@@ -5,7 +5,7 @@ import { approveUntilIdle, README } from "./helpers";
 /**
  * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 잰다.
  *
- * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹취 재생은 파일을 쓰지 않는다.
+ * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹화 재생은 파일을 쓰지 않는다.
  */
 const fromBlank = async (page: Page): Promise<string> =>
 {

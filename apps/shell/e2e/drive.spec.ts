@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { driveReady } from "./helpers";
 
 /**
- * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 글 파일을 쓰고 고치면 지난 판도 그 내용으로 읽히고, 그림 · PDF 를 업로드하면 바이트
+ * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 글 파일을 쓰고 고치면 지난 버전도 그 내용으로 읽히고, 그림 · PDF 를 업로드하면 바이트
  * 그대로 서며 그림은 미리 보이고 PDF 는 다운로드로만 받는다. e2e 의 서버는 로컬 바이트 저장소(`.sessions/bytes`)로 실행된다.
  * PDF · DOCX · PPTX · XLSX 는 출처 없는 미리 보기 프레임(`/drive-preview`) 안에서 그려지고, 그리지 못하면 「받기」 안내로 넘어간다.
  */
@@ -39,7 +39,7 @@ const raw = (path: string, version?: number): string => `/api/drive/raw?space=or
 
 test.describe("드라이브의 바이트", () =>
 {
-    test("글 파일을 고치면 지난 판을 눌러 그 판의 내용을 읽고, 그림을 업로드하면 미리 보이며 PDF 는 다운로드로만 받는다", async ({ page, request }) =>
+    test("글 파일을 고치면 지난 버전을 눌러 그 버전의 내용을 읽고, 그림을 업로드하면 미리 보이며 PDF 는 다운로드로만 받는다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const note = `메모-${stamp}.md`;
@@ -48,21 +48,21 @@ test.describe("드라이브의 바이트", () =>
 
         await page.goto("/drive");
 
-        // 1. 글 파일: 쓰고 고친 뒤 판 1 을 누르면 첫 판의 글이 선다
+        // 1. 글 파일: 쓰고 고친 뒤 버전 1 을 누르면 첫 버전의 글이 선다
         await driveReady(page);
         await page.getByRole("button", { name: "새 파일" }).first().click();
         await page.getByRole("textbox", { name: "경로" }).fill(note);
-        await page.getByRole("textbox", { name: "내용" }).fill("# 첫 판");
+        await page.getByRole("textbox", { name: "내용" }).fill("# 첫 버전");
         await page.getByRole("button", { name: "파일 만들기" }).click();
 
         const file = page.getByRole("region", { name: note });
 
         await file.getByRole("button", { name: "고치기" }).click();
-        await file.getByRole("textbox", { name: "내용" }).fill("# 둘째 판");
+        await file.getByRole("textbox", { name: "내용" }).fill("# 둘째 버전");
         await file.getByRole("button", { name: "새 버전으로 저장" }).click();
-        await expect(file.getByLabel("파일 내용")).toHaveText("# 둘째 판");
+        await expect(file.getByLabel("파일 내용")).toHaveText("# 둘째 버전");
         await file.getByRole("button", { name: /^버전 1/ }).click();
-        await expect(file.getByLabel("파일 내용")).toHaveText("# 첫 판");
+        await expect(file.getByLabel("파일 내용")).toHaveText("# 첫 버전");
         await expect(file.getByRole("button", { name: "고치기" })).toHaveCount(0);
 
         // 2. 그림 업로드: 바이트 그대로 서고 미리 보이며, 고치기는 없다
@@ -110,7 +110,7 @@ test.describe("드라이브의 바이트", () =>
         expect((await request.get("/api/drive/raw?space=team:00000000-0000-4000-8000-00000000dead&path=a.png")).status()).toBe(404);
     });
 
-    test("PDF · DOCX · PPTX · XLSX 를 업로드하면 출처 없는 미리 보기 프레임 안에 내용이 서고, 지난 판도 미리 보며 그리지 못하는 판은 받기 안내로 넘어간다", async ({ page, request }) =>
+    test("PDF · DOCX · PPTX · XLSX 를 업로드하면 출처 없는 미리 보기 프레임 안에 내용이 서고, 지난 버전도 미리 보며 그리지 못하는 버전은 받기 안내로 넘어간다", async ({ page, request }) =>
     {
         const stamp = Date.now();
 
@@ -148,7 +148,7 @@ test.describe("드라이브의 바이트", () =>
         await sheet.getByRole("tab", { name: "메모" }).click();
         await expect(sheet.getByRole("table", { name: "메모" })).toContainText("검토 필요");
 
-        // 5. 그리지 못하는 새 판은 받기 안내로 넘어가고, 판 1 을 누르면 그 판의 바이트로 다시 미리 본다
+        // 5. 그리지 못하는 새 버전은 받기 안내로 넘어가고, 버전 1 을 누르면 그 버전의 바이트로 다시 미리 본다
         const next = await request.post(`/api/drive/raw?space=org&path=${encodeURIComponent(pdfName)}&baseVersion=1`, { data: PDF, headers: { "content-type": "application/pdf" } });
 
         expect(next.status()).toBe(201);

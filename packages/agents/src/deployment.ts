@@ -107,7 +107,7 @@ export interface Scheduled
  * 지금 실행될 예약 시각. `(앞 끝, now]` 안의 마지막 시각이고, 앞 끝은 고용한 때 · 상태를 바꾼 때 · `now - graceMs` 가운데 늦은 것이다.
  *
  * ⚠ 유예는 실행하는 쪽의 간격보다 넉넉히 둔다. 30초마다 실행하면 한 번쯤 늦어도 그 시각을 놓치지 않게 90초쯤 둔다. 같은 시각을 두 번 선택하는
- *    것은 장부가 막는다(같은 배포의 같은 예약 시각은 한 번만 실행으로 잡힌다).
+ *    것은 DB 가 막는다(같은 배포의 같은 예약 시각은 한 번만 실행으로 잡힌다).
  */
 export const dueAt = (deployment: Scheduled, now: Date, graceMs: number): Date | undefined =>
 {

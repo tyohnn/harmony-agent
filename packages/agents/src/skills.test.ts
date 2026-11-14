@@ -25,7 +25,7 @@ describe("정의의 스킬을 SDK 의 스킬 필터로 옮기기", () =>
         expect(skillFilter([{ type: "anthropic", skill_id: "pdf" }, { type: "custom", skill_id: "notes:summarize" }], loaded)).toEqual({ skills: ["pdf", "notes:summarize"], dropped: [] });
     });
 
-    it("이 조직에 설치한 앱의 판에 없는 custom 스킬은 넘기지 않고 버린 것으로 돌려준다", () =>
+    it("이 조직에 설치한 앱의 버전에 없는 custom 스킬은 넘기지 않고 버린 것으로 돌려준다", () =>
     {
         const missing = { type: "custom" as const, skill_id: "linear:triage" };
         const absent = { type: "custom" as const, skill_id: "sample-todo:archive" };

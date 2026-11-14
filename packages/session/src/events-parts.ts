@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 /**
  * 세션의 이벤트(`./events`)가 함께 쓰는 칸들: 쓴 토큰 · 승인의 답 · 턴의 선택 · 붙인 파일 · 전한 메시지의 꼬리표 · 말한 사람 · 채널에서 들어온 말.
- * ⚠ 칸을 고치면 녹취를 읽지 못하게 된다. 더할 때는 `optionalKey` 로 더한다(`./events` 의 설명).
+ * ⚠ 칸을 고치면 녹화를 읽지 못하게 된다. 더할 때는 `optionalKey` 로 더한다(`./events` 의 설명).
  */
 
 export const Usage = Schema.Struct({
@@ -65,7 +65,7 @@ export type Relay = typeof Relay.Type;
  * 말을 보낸 사람(12b). 창의 사람이 보낸 메시지에만 붙는다. 공유 스레드의 승인은 그 턴을 시작한 사람만 하므로, 커널은 턴의 첫 메시지에서 이
  * 사람을 읽어 승인의 답을 판정하고 화면은 남이 시작한 턴의 승인 카드를 기다리는 중으로 그린다.
  *
- * ⚠ 에이전트가 전한 메시지 · 일정 · 웹훅이 연 턴에는 없다. 녹취에도 없어서 재생은 지금 보낸 사람을 싣는다.
+ * ⚠ 에이전트가 전한 메시지 · 일정 · 웹훅이 연 턴에는 없다. 녹화에도 없어서 재생은 지금 보낸 사람을 싣는다.
  */
 export const SpeakerRef = Schema.Struct({ userId: Schema.String, name: Schema.String });
 
@@ -89,7 +89,7 @@ export const Widening = Schema.Struct({
 export type Widening = typeof Widening.Type;
 
 /**
- * 「항상 허용」으로 답하면 장부에 적힐 규칙 하나(2026-11-11). 서버가 물을 때 SDK 의 제안에서 미리 선택해 승인 질문(`permission.asked`)에 싣고,
+ * 「항상 허용」으로 답하면 DB 에 적힐 규칙 하나(2026-11-11). 서버가 물을 때 SDK 의 제안에서 미리 선택해 승인 질문(`permission.asked`)에 싣고,
  * 사람이 「항상 허용」으로 답하면 이 규칙만 적는다. `ruleContent` 가 없으면 그 도구의 호출 모두다.
  */
 export const AllowRule = Schema.Struct({ toolName: Schema.String, ruleContent: Schema.optionalKey(Schema.String) });

@@ -10,7 +10,7 @@ import type { ToolCaller } from "./registry";
  * 전하는 턴은 사람의 메시지 하나 뒤에 세 번까지다(도메인의 `nextRelay`).
  *
  * ⚠ **지금 턴이 선 사슬은 그 턴을 연 말에서 읽는다.** 연 말에 꼬리표가 있으면 그 사슬을 잇고, 없으면(사람의 메시지 · 시계 · 웹훅) 그
- *    턴에서 새로 선다. 실행되는 턴은 메모리의 세션에, 아니면 장부에 있다.
+ *    턴에서 새로 선다. 실행되는 턴은 메모리의 세션에, 아니면 DB 에 있다.
  * ⚠ **넘으면 보내지 않고 해요체로 거절만 한다(10c-5, 사람의 결정).** 10c-4 에는 받은편지함에도 한 번 알렸지만 걷었다. 거절 글을 읽은 모델이
  *    지금까지의 결과를 그 대화의 답으로 남긴다.
  * ⚠ 전한 말은 보낸 턴의 선택한 것(모델 · 노력 · 권한 방식)을 그대로 싣는다. 사람이 선택한 값이 사슬을 따라 간다.
@@ -21,7 +21,7 @@ export interface TurnChain
     readonly options?: TurnOptions;
 }
 
-/** 그 조직의 그 세션의 이벤트. 실행되는 세션은 메모리에서, 아니면 장부에서 읽는다. 다른 조직의 세션이면 빈 목록이다 */
+/** 그 조직의 그 세션의 이벤트. 실행되는 세션은 메모리에서, 아니면 DB 에서 읽는다. 다른 조직의 세션이면 빈 목록이다 */
 const eventsOf = async (sessionId: string, config: KernelConfig): Promise<ReadonlyArray<SessionEvent>> =>
 {
     const running = await liveIn(config, sessionId);

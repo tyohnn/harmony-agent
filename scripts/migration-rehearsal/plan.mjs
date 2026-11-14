@@ -38,7 +38,7 @@ export const SUPABASE_DATA_TABLES = new Set(["auth.users", "auth.identities", "s
 const objectKey = (object) => `${object.kind}:${object.schema}.${object.name}${object.args === undefined ? "" : `(${object.args})`}`;
 
 /**
- * 원격에는 있고 리허설 바탕(장부의 마이그레이션을 다시 부은 DB)에는 없는 것을 선택한다. 세울 차례로 늘어놓는데, 스키마 ·
+ * 원격에는 있고 리허설 바탕(DB 의 마이그레이션을 다시 부은 DB)에는 없는 것을 선택한다. 세울 차례로 늘어놓는데, 스키마 ·
  * 함수 · 표가 먼저이고 뷰는 다른 뷰를 읽으면 읽히는 쪽이 먼저다. `remote` 의 뷰는 `reads`(읽는 관계의 `schema.name` 목록)를 갖는다.
  * `extra` 는 반대로 바탕에만 있는 것이다. 누가 원격에서 손으로 삭제한 것이라 경고로만 쓴다
  */
@@ -78,7 +78,7 @@ export const driftObjects = (remote, local) =>
 
 export const ledgerHash = (versions) => createHash("sha256").update([...versions].sort().join("\n")).digest("hex").slice(0, 16);
 
-/** 뜬 지 24시간 안이고 원격의 장부가 그대로면 다시 뜨지 않는다 */
+/** 뜬 지 24시간 안이고 원격의 DB 가 그대로면 다시 뜨지 않는다 */
 export const snapshotFresh = (meta, now, currentLedgerHash) =>
     meta !== null
     && meta.ledgerHash === currentLedgerHash

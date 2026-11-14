@@ -3,8 +3,8 @@ import { Schema } from "effect";
 import { SYSTEM_PATHS, type Principal } from "./identity";
 
 /**
- * 장부의 포트 가운데 `os` 창구의 턴 장부(2026-11-06). 실물 턴 하나가 시스템 도구의 창구를 열면 그 턴을 여기에 적고, 창구는 어느 인스턴스가
- * 요청을 받아도 이 장부로 판정한다. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 `os` 창구의 턴 DB(2026-11-06). 실물 턴 하나가 시스템 도구의 창구를 열면 그 턴을 여기에 적고, 창구는 어느 인스턴스가
+ * 요청을 받아도 이 DB 로 판정한다. `Store` 가 이 포트를 함께 든다.
  *
  * 턴을 연 인스턴스와 창구의 요청을 받는 인스턴스가 다를 수 있어서(Workflow SDK 의 단계,
  * `docs/decisions/2026-11-06-에이전트의-턴은-Workflow-SDK-의-단계로-나눠-실행하고-durable-harness-는-쓰지-않는다.md`) 프로세스의 메모리에 두지 않는다.
@@ -60,7 +60,7 @@ const PrincipalSchema = Schema.Union([
 
 const decodePrincipal = Schema.decodeUnknownOption(PrincipalSchema);
 
-/** 장부에 적힌 턴의 주인을 다시 읽는다. 모양이 맞지 않으면 `undefined` 다. Postgres 장부가 `jsonb` 칸을 읽을 때 쓴다 */
+/** DB 에 적힌 턴의 주인을 다시 읽는다. 모양이 맞지 않으면 `undefined` 다. Postgres DB 가 `jsonb` 칸을 읽을 때 쓴다 */
 export const principalOf = (value: unknown): Principal | undefined =>
 {
     const decoded = decodePrincipal(value);

@@ -6,7 +6,7 @@
  *   node scripts/build-runner.mjs            # packages/kernel/dist/runner/{runner.mjs,runner.json}
  *
  * ⚠ 창의 빌드(`apps/shell` 의 `build`)가 먼저 호출한다. Vercel 함수에는 저장소의 원본이 없어서 서버가 이 묶음을 읽어 샌드박스에 쓴다(`runner/bundle.ts`).
- * ⚠ `runner.json` 에 묶음의 해시와 SDK 의 판을 적는다. 샌드박스 어댑터는 해시가 다를 때만 묶음을 다시 싣고 SDK 를 다시 깐다.
+ * ⚠ `runner.json` 에 묶음의 해시와 SDK 의 버전을 적는다. 샌드박스 어댑터는 해시가 다를 때만 묶음을 다시 싣고 SDK 를 다시 깐다.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

@@ -88,7 +88,7 @@ export function LinkView({ space, path, file = false, initial }: { readonly spac
         settle(await openLink(space, path, choice));
     }, [space, path, settle]);
 
-    /** 선택한 앱으로 연다. 「항상 이 앱으로 열기」면 장부에 적는다 */
+    /** 선택한 앱으로 연다. 「항상 이 앱으로 열기」면 DB 에 적는다 */
     const pick = (appId: string, remember: boolean): void =>
     {
         setState({ kind: "loading" });

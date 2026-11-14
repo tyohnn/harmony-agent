@@ -13,7 +13,7 @@ const ALL = { query: "", trigger: "all", result: "all" } as const;
  */
 describe("실행 번호", () =>
 {
-    it("장부의 번호에서 하이픈을 걷고 24자만 남겨 drun_ 을 붙인다", () =>
+    it("DB 의 번호에서 하이픈을 걷고 24자만 남겨 drun_ 을 붙인다", () =>
     {
         expect(runDisplayId("a1b2c3d4-e5f6-4789-8abc-def012345678")).toBe("drun_a1b2c3d4e5f647898abcdef0");
     });
@@ -33,7 +33,7 @@ describe("실행 기록 거르기", () =>
         expect(filterRuns(runs, ALL)).toHaveLength(4);
     });
 
-    it("번호는 보이는 번호나 장부의 번호와 정확히 같을 때만 맞는다", () =>
+    it("번호는 보이는 번호나 DB 의 번호와 정확히 같을 때만 맞는다", () =>
     {
         expect(filterRuns(runs, { ...ALL, query: runDisplayId(runs[1]?.id ?? "") }).map((item) => item.id)).toEqual([runs[1]?.id]);
         expect(filterRuns(runs, { ...ALL, query: runs[0]?.id ?? "" })).toHaveLength(1);

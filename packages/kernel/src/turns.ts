@@ -29,21 +29,21 @@ import { prepareWorkspace } from "./workspace";
 import { seedForSession } from "./repository-seed";
 
 /**
- * 턴. 사람의 메시지 하나로 SDK 를(실물) 또는 녹취의 그 턴을(재생) 실행한다.
+ * 턴. 사람의 메시지 하나로 SDK 를(실물) 또는 녹화의 그 턴을(재생) 실행한다.
  *
  * ⚠ **한 세션에 턴은 하나씩만 실행된다.** 실행되는 동안 보낸 메시지는 대기열에 서고, 턴이 끝나면 차례대로 보낸다.
  * ⚠ **실물 턴의 조합(메모리 · 앱 · 시스템 도구 · 대리 창구)은 `turn-real.ts` 에 있다.** 창이 Workflow 포트를 넣었으면 실물 턴은 `user.said` 만 내고
- *    워크플로로 넘기며, 대기열 · 승인의 답 · 정리는 `durable.ts` 가 장부로 맡는다. 아래 설명은 한 서버에서 끝까지 실행되는 턴 기준이다.
+ *    워크플로로 넘기며, 대기열 · 승인의 답 · 정리는 `durable.ts` 가 DB 로 맡는다. 아래 설명은 한 서버에서 끝까지 실행되는 턴 기준이다.
  * ⚠ **「지금 보내기」는 실행되는 턴을 멈추고 그 말을 바로 보낸다.** 실물 앱은 실행되는 턴에 말을 끼워 넣는데(SDK 의 흐름 입력),
  *    이 창은 턴마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
  * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 턴이 끝난 뒤 `turn.interrupted` 를 낸다.
- * ⚠ 실물 턴이 드라이브에 새 판을 올리면 그 변경을 `files.changed` 로 낸다(`seat-drive.ts`). 재생은 녹취에 적힌 것을 그대로 낸다.
+ * ⚠ 실물 턴이 드라이브에 새 버전을 올리면 그 변경을 `files.changed` 로 낸다(`seat-drive.ts`). 재생은 녹화에 적힌 것을 그대로 낸다.
  * ⚠ **인스턴스로 연 세션은 턴 앞에 메모리를 시스템 프롬프트에 넣는다**(`memory-context.ts`, 2026-11-06). 홈에 펼치지 않고 턴 뒤에 올리지도 않는다.
  *    메모리는 메모리 도구가 호출할 때 드라이브에 바로 쓴다. 실물 턴에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
  * ⚠ **실물 턴은 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 메시지를 내기 전에 모아 그 턴의
  *    모델 입력 앞에 붙인다. 사람의 메시지(`user.said`)는 그대로라 재생도 같은 말로 차례를 맞춘다.
  * ⚠ **배포가 연 세션의 실물 턴에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
- *    재생 턴은 도구를 실행하지 않고, 재생에서도 실행되는 시스템 도구(`replays`, 받은편지함 보고)만 녹취의 입력으로 처리기를 다시 호출한다.
+ *    재생 턴은 도구를 실행하지 않고, 재생에서도 실행되는 시스템 도구(`replays`, 받은편지함 보고)만 녹화의 입력으로 처리기를 다시 호출한다.
  * ⚠ **세션은 그 세션이 실행된 환경을 적는다**(`environments.ts`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적고,
  *    배포가 연 세션은 그 배포의 컴퓨터를 먼저 세운다(`computers.ts`).
  * ⚠ **채널 스레드의 세션이면 턴마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 턴은 채널(목적 포함) · 메모리 · 스레드의 지금까지,
@@ -53,7 +53,7 @@ import { seedForSession } from "./repository-seed";
  * ⚠ **실행한 턴(사람이 보내지 않은 말로 시작한 턴)은 그 세션의 지난 턴과 같은 모델 · 노력 · 권한 방식으로 실행된다**(`turn-options.ts`). 지난 턴이
  *    없으면 실려 온 선택할 것, 그다음 배포의 정의다.
  * ⚠ **코디네이터의 채널 세션(10c-5)은 턴이 끝난 뒤 대기열이 비었으면 그동안 쌓인 스레드 끝 알림으로 한 번 더 실행한다**(`wakeOnNotes`). 재생은
- *    세션의 첫 메시지가 아니라 턴마다 같은 말의 녹취 턴을 찾는다(`findTurn`).
+ *    세션의 첫 메시지가 아니라 턴마다 같은 말의 녹화 턴을 찾는다(`findTurn`).
  */
 export interface OutgoingMessage
 {
@@ -125,14 +125,14 @@ const replayTurn = async (session: LiveSession, config: KernelConfig, context: R
 
     if (turn === "missing")
     {
-        context.emit({ kind: "session.failed", message: "이 말의 녹취가 없어요. 실물 모드(KERNEL_MODE=real)로 한 번 돌려 녹취를 남겨 주세요." });
+        context.emit({ kind: "session.failed", message: "이 말의 녹화가 없어요. 실물 모드(KERNEL_MODE=real)로 한 번 돌려 녹화를 남겨 주세요." });
 
         return;
     }
 
     if (turn === undefined || !sameSaid(turn.said, context.prompt))
     {
-        context.emit({ kind: "session.failed", message: turn === undefined ? "녹취가 여기서 끝나요. 이어 말한 턴은 실물 모드로 녹취를 남겨 주세요." : `녹취와 다른 말이에요. 녹취의 이번 턴은 「${turn.said}」예요.` });
+        context.emit({ kind: "session.failed", message: turn === undefined ? "녹화가 여기서 끝나요. 이어 말한 턴은 실물 모드로 녹화를 남겨 주세요." : `녹화와 다른 말이에요. 녹화의 이번 턴은 「${turn.said}」예요.` });
 
         return;
     }
@@ -178,7 +178,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         {
             const taped = tapedConfig(session, config);
 
-            // ⚠ 첫 메시지에 맞는 테이프가 있으면 진짜 턴을 시나리오의 모델 · 노력 · 권한 방식으로 실행하고 모델만 테이프가 답한다(2026-11-09). 없으면 옛 이벤트 녹취를 재생한다
+            // ⚠ 첫 메시지에 맞는 테이프가 있으면 진짜 턴을 시나리오의 모델 · 노력 · 권한 방식으로 실행하고 모델만 테이프가 답한다(2026-11-09). 없으면 옛 이벤트 녹화를 재생한다
             if (taped !== undefined)
             {
                 await realTurn(session, taped.config, context, { message: { ...message, options: taped.options }, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
@@ -186,7 +186,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 return;
             }
 
-            // ⚠ 옛 이벤트 녹취는 커널 시험(`KERNEL_EVENT_REPLAY=on`)에서만 재생한다(2026-11-11). 창 · e2e 의 재생은 테이프만 쓰고, 테이프가 없으면 멈춘다
+            // ⚠ 옛 이벤트 녹화는 커널 시험(`KERNEL_EVENT_REPLAY=on`)에서만 재생한다(2026-11-11). 창 · e2e 의 재생은 테이프만 쓰고, 테이프가 없으면 멈춘다
             if (process.env.KERNEL_EVENT_REPLAY !== "on")
             {
                 context.emit({ kind: "session.failed", message: NO_TAPE });
@@ -287,7 +287,7 @@ export interface StartOptions
     readonly agentId?: string;
     readonly agentVersion?: number;
     readonly channel?: { readonly key: string };
-    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 턴마다 녹취를 찾는다 */
+    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 턴마다 녹화를 찾는다 */
     readonly dm?: true;
     /** DM 스레드로 연다(2026-11-08, `dm-threads.ts`). 머리에 그 DM 과 제목을 적는다 */
     readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
@@ -399,7 +399,7 @@ export const startInstanceSession = async (instanceId: string, message: Outgoing
 
 /**
  * 인스턴스로 세션을 열기만 하고 턴은 실행하지 않는다. 코디네이터의 채널 세션(10c-5)이 첫 메시지보다 스레드 끝 알림을 먼저 받을 때 쓴다.
- * 머리의 첫 메시지는 비어 있고, 재생은 턴마다 같은 말로 녹취를 찾는다. 없는 인스턴스면 `undefined` 다.
+ * 머리의 첫 메시지는 비어 있고, 재생은 턴마다 같은 말로 녹화를 찾는다. 없는 인스턴스면 `undefined` 다.
  */
 export const openInstanceSession = async (instanceId: string, config: KernelConfig, options: InstanceOptions = {}): Promise<StartedSession | undefined> =>
 {
@@ -445,7 +445,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.comment === undefined ? {} : { comment: item.comment }),
     } as const;
 
-    // ⚠ 워크플로가 실행되는 턴의 대기열은 장부에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다
+    // ⚠ 워크플로가 실행되는 턴의 대기열은 DB 에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다
     if (port !== undefined)
     {
         await queueRemote(session, config, port, item, queued);
