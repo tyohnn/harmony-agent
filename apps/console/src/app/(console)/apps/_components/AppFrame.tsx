@@ -12,7 +12,7 @@ import { DevBundleView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 앱 하나의 틀(7d). 머리는 앱의 이름이고, 그 아래 화면들(대시보드 · 메시지 · 평가 · 플레이그라운드)을 탭 줄로 오간다. Play Console 의 앱 안쪽 메뉴다.
+ * 앱 하나의 프레임(7d). 머리는 앱의 이름이고, 그 아래 화면들(대시보드 · 메시지 · 평가 · 플레이그라운드)을 탭 줄로 오간다. Play Console 의 앱 안쪽 메뉴다.
  *
  * ⚠ 탭은 주소다. 지금 주소와 같은 탭이 `aria-current="page"` 로 선다.
  * ⚠ 내 패키지에 없는 앱 번호면 찾지 못했다고 적는다. 창구도 남의 앱은 404 다.

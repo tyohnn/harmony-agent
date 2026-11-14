@@ -10,7 +10,7 @@ import { effectiveStatus, hiddenStatus, type MemoryMeta, type MemoryStatus } fro
 /** 프롬프트에 실리는 메모리 파일의 상한. Living Brain 의 프롬프트 인덱스(어림 40개)를 따랐다 */
 export const PROMPT_INDEX_LIMIT = 40;
 
-/** 목록의 한 줄. 장부의 드라이브 줄에서 고른다 */
+/** 목록의 한 줄. 장부의 드라이브 줄에서 선택한다 */
 export interface IndexedFile
 {
     readonly path: string;
@@ -28,7 +28,7 @@ const RANK: Readonly<Record<MemoryStatus, number>> = { active: 0, contested: 1, 
 const lastTouched = (file: IndexedFile): number => Math.max(Date.parse(file.meta?.lastReferencedAt ?? "") || 0, Date.parse(file.updatedAt) || 0);
 
 /**
- * 프롬프트에 실을 차례. 고정한 것이 맨 앞이고, 그다음 상태(지금 · 충돌 · 낡음) 차례, 같은 상태 안에서는 최근에 읽거나 고친 것이 먼저다.
+ * 프롬프트에 실을 턴. 고정한 것이 맨 앞이고, 그다음 상태(지금 · 충돌 · 낡음) 턴, 같은 상태 안에서는 최근에 읽거나 고친 것이 먼저다.
  * 폐기 · 보관한 것은 싣지 않는다. 상한(`limit`)을 넘는 것은 `dropped` 로 센다.
  */
 export const promptIndex = (files: ReadonlyArray<IndexedFile>, now: Date, limit: number = PROMPT_INDEX_LIMIT): { readonly shown: ReadonlyArray<IndexedEntry>; readonly dropped: number; readonly hidden: number } =>
@@ -56,7 +56,7 @@ const linkTargets = (file: IndexedFile, name: string): boolean =>
     return base.toLowerCase() === wanted || file.meta?.name?.toLowerCase() === wanted || file.path.toLowerCase() === `memory/${wanted}.md`;
 };
 
-/** 건강도의 제안 하나. 화면이 그 종류로 글을 고른다 */
+/** 건강도의 제안 하나. 화면이 그 종류로 글을 선택한다 */
 export type HealthIssue =
     | { readonly kind: "no_index" }
     | { readonly kind: "contested"; readonly paths: ReadonlyArray<string> }
@@ -74,7 +74,7 @@ export interface MemoryHealth
     readonly issues: ReadonlyArray<HealthIssue>;
 }
 
-/** 깎는 몫. 충돌은 사람이 골라야 풀리므로 가장 크게 깎는다 */
+/** 깎는 몫. 충돌은 사람이 선택해야 풀리므로 가장 크게 깎는다 */
 const PENALTY = { no_index: 15, contested: 12, stale: 3, no_description: 4, broken_link: 5, orphan: 2, overflow: 10 } as const;
 
 const PENALTY_CAP = { contested: 36, stale: 24, no_description: 20, broken_link: 20, orphan: 12 } as const;

@@ -11,16 +11,16 @@ import { sessionVisible, withSessionCredentials } from "./session-spec";
 import { widgetGrant } from "./widgets";
 
 /**
- * 화면이 앱 서버에 묻는 일(7b): 도구 부르기와 목록 읽기. 창의 API(`/api/apps/[id]/tools` · `…/lists`)가 여기로 넘긴다.
+ * 화면이 앱 서버에 묻는 일(7b): 도구 호출하기와 목록 읽기. 창의 API(`/api/apps/[id]/tools` · `…/lists`)가 여기로 넘긴다.
  *
- * ⚠ **화면이 부른 도구에는 ChatGPT 가 싣는 힌트(`openai/locale` · `openai/userAgent`)를 `_meta` 에 싣는다.** 앱 서버는 이 값을
- *    표시 형식에만 쓰고 판정에 쓰지 않는다(OpenAI 문서). 모델이 부른 도구는 SDK 가 앱 서버를 바로 불러서 `_meta` 를 더할 수 없다.
+ * ⚠ **화면이 호출한 도구에는 ChatGPT 가 싣는 힌트(`openai/locale` · `openai/userAgent`)를 `_meta` 에 싣는다.** 앱 서버는 이 값을
+ *    표시 형식에만 쓰고 판정에 쓰지 않는다(OpenAI 문서). 모델이 호출한 도구는 SDK 가 앱 서버를 바로 호출해서 `_meta` 를 더할 수 없다.
  * ⚠ **가명 · 세션 · 지역의 힌트도 싣는다**(`openai/subject` · `openai/organization` · `openai/session` · `openai/userLocation`). 가명은 개발자
  *    기록과 같은 다이제스트(`pseudonymDigest`)라 앱마다 다르고, 지역은 좌표 없이 사람의 시간대와 locale 의 나라뿐이다. 모두 힌트이고 이 창도
- *    앱도 판정에 쓰지 않는다. 모델이 부른 도구에는 같은 까닭으로 싣지 못한다.
+ *    앱도 판정에 쓰지 않는다. 모델이 호출한 도구에는 같은 이유로 싣지 못한다.
  * ⚠ 파일 칸(`openai/fileParams`)은 세션의 파일로 다시 채운다. 화면이 넣은 `download_url` 은 버린다(`app-files.ts`).
- * ⚠ 화면의 `tools/list` 에는 화면이 부를 수 있는 도구만 돌려준다. 여러 쪽은 호스트가 모두 읽어 한 번에 준다.
- * ⚠ 세션에서 부른 화면은 그 세션이 도는 환경의 「앱 자격 증명」을 따른다(`withSessionCredentials`). 빠진 지켜지는 앱은 연결부터 하라는 답이다.
+ * ⚠ 화면의 `tools/list` 에는 화면이 호출할 수 있는 도구만 돌려준다. 여러 쪽은 호스트가 모두 읽어 한 번에 준다.
+ * ⚠ 세션에서 호출한 화면은 그 세션이 실행되는 환경의 「앱 자격 증명」을 따른다(`withSessionCredentials`). 빠진 지켜지는 앱은 연결부터 하라는 답이다.
  */
 export interface WidgetCall
 {
@@ -35,7 +35,7 @@ export interface WidgetCall
 
 export const callWidgetTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, call: WidgetCall, config: KernelConfig): Promise<AppResult<unknown>> =>
 {
-    // ⚠ 볼 수 없는 세션의 번호로 부르면 거절한다. 그 세션의 자격 증명으로 앱을 부르지 않는다
+    // ⚠ 볼 수 없는 세션의 번호로 호출하면 거절한다. 그 세션의 자격 증명으로 앱을 호출하지 않는다
     if (call.sessionId !== undefined && !await sessionVisible(call.sessionId, config))
     {
         return { ok: false, reason: "forbidden" };
@@ -62,7 +62,7 @@ export const callWidgetTool = async (appId: string, name: string, args: Readonly
     return callAppTool(appId, name, args, meta, scoped, {
         ...(call.signal === undefined ? {} : { signal: call.signal }),
         ...(call.onProgress === undefined ? {} : { onProgress: call.onProgress }),
-        // ⚠ 세션이 없으면 파일 칸을 채울 수 없다. 파일 칸이 없는 도구만 그대로 부른다
+        // ⚠ 세션이 없으면 파일 칸을 채울 수 없다. 파일 칸이 없는 도구만 그대로 호출한다
         prepare: async (toolMeta, given) => (sessionId !== undefined ? resolveToolFiles(sessionId, toolMeta, given, config) : fileParamsOf(toolMeta).length === 0 ? given : undefined),
     });
 };

@@ -59,13 +59,13 @@ const roots = (audience: Audience, extra: Partial<MemoryCapture> = {}): Readonly
 
 describe("메모리의 날것", () =>
 {
-    it("같은 차례 · 같은 파일의 판은 같은 열쇠라 두 번 쌓이지 않는다", () =>
+    it("같은 차례 · 같은 파일의 판은 같은 키라 두 번 쌓이지 않는다", () =>
     {
         expect(turnOriginRef("s1", 2)).toBe("turn:s1:2");
         expect(fileOriginRef("f1", 3)).toBe("file:f1:3");
     });
 
-    it("차례의 말과 답을 사람 · 에이전트로 적고, 빈 말은 버리며, 상한을 넘으면 앞과 끝을 남긴다", () =>
+    it("턴의 말과 답을 사람 · 에이전트로 적고, 빈 말은 버리며, 상한을 넘으면 앞과 끝을 남긴다", () =>
     {
         expect(captureText([{ who: "user", text: " 보고서는 해요체로 " }, { who: "agent", text: "" }, { who: "agent", text: "알겠어요" }])).toBe("사람: 보고서는 해요체로\n\n에이전트: 알겠어요");
         expect(captureText([{ who: "agent", text: "  " }])).toBeUndefined();
@@ -110,14 +110,14 @@ describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", (
         expect(places.map((place) => place.space)).toEqual([{ kind: "dm", instanceId: "카피", userId: "민지" }]);
     });
 
-    it("사람 없이 돈 실행의 날것은 쓸 자리가 없다. 정리기는 에이전트 공간에 쓰지 않는다", () =>
+    it("사람 없이 실행된 실행의 날것은 쓸 자리가 없다. 정리기는 에이전트 공간에 쓰지 않는다", () =>
     {
         expect(roots({ kind: "org" })).toEqual([]);
     });
 
     it("조직에서 빠진 배포 · 사람의 날것은 쓸 자리가 없다", () =>
     {
-        expect(roots({ kind: "org" }, { instanceId: "지운배포" })).toEqual([]);
+        expect(roots({ kind: "org" }, { instanceId: "삭제한배포" })).toEqual([]);
         expect(roots({ kind: "person", userId: "떠난사람" })).toEqual([]);
     });
 

@@ -3,9 +3,9 @@ import { expect, it } from "vitest";
 import type { PermissionRuleStore } from "./store-permission-rules";
 
 /**
- * 장부 계약 가운데 「항상 허용」의 규칙(2026-11-11). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 「항상 허용」의 규칙(2026-11-11). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 (조직, 자리, 허락한 사람)마다 규칙을 적고 읽기만 한다. 규칙의 모양(`permission-rule.ts`)과 어느 차례에 싣는지(그 사람이 시작한 차례만)는
+ * ⚠ 장부는 (조직, 자리, 허락한 사람)마다 규칙을 적고 읽기만 한다. 규칙의 모양(`permission-rule.ts`)과 어느 턴에 싣는지(그 사람이 시작한 턴만)는
  *    도메인과 커널이 정한다.
  */
 const id = (): string => crypto.randomUUID();
@@ -36,7 +36,7 @@ export const permissionRuleContract = (ready: () => Promise<PermissionRuleStore>
         expect(await store.listPermissionRules(A, dm, colleague)).toEqual([]);
     });
 
-    it("자리의 규칙을 지우면 그 자리에서 허락한 사람 모두의 규칙이 사라지고 다른 자리의 규칙은 남는다", async () =>
+    it("자리의 규칙을 삭제하면 그 자리에서 허락한 사람 모두의 규칙이 사라지고 다른 자리의 규칙은 남는다", async () =>
     {
         const store = await ready();
         const [me, colleague] = [id(), id()];
@@ -67,7 +67,7 @@ export const permissionRuleContract = (ready: () => Promise<PermissionRuleStore>
         expect(await store.listPermissionRules(B, seat, person)).toEqual([NODE]);
     });
 
-    it("두 조직: PermissionRuleStore.forgetPermissionRules 는 다른 조직의 자리에 적은 규칙을 지우지 못한다", async () =>
+    it("두 조직: PermissionRuleStore.forgetPermissionRules 는 다른 조직의 자리에 적은 규칙을 삭제하지 못한다", async () =>
     {
         const store = await ready();
         const person = id();
@@ -98,7 +98,7 @@ export const permissionRuleContract = (ready: () => Promise<PermissionRuleStore>
         expect(await store.listPersonPermissionRules(A, id())).toEqual([]);
     });
 
-    it("규칙 하나를 지우면 그 줄만 사라지고, 남의 줄 · 없는 줄은 지우지 못한다", async () =>
+    it("규칙 하나를 삭제하면 그 줄만 사라지고, 남의 줄 · 없는 줄은 삭제하지 못한다", async () =>
     {
         const store = await ready();
         const [me, colleague] = [id(), id()];
@@ -115,7 +115,7 @@ export const permissionRuleContract = (ready: () => Promise<PermissionRuleStore>
         expect(await store.listPermissionRules(A, seat, colleague)).toEqual([NODE]);
     });
 
-    it("사람의 규칙을 모두 지우면 그 사람의 줄만 자리를 가리지 않고 사라진다", async () =>
+    it("사람의 규칙을 모두 삭제하면 그 사람의 줄만 자리를 가리지 않고 사라진다", async () =>
     {
         const store = await ready();
         const [me, colleague] = [id(), id()];
@@ -145,7 +145,7 @@ export const permissionRuleContract = (ready: () => Promise<PermissionRuleStore>
         expect((await store.listPersonPermissionRules(B, person)).map((row) => [row.tenantId, row.toolName])).toEqual([[B, "Bash"]]);
     });
 
-    it("두 조직: PermissionRuleStore.forgetPermissionRule 은 다른 조직에 적은 같은 규칙을 지우지 못한다", async () =>
+    it("두 조직: PermissionRuleStore.forgetPermissionRule 은 다른 조직에 적은 같은 규칙을 삭제하지 못한다", async () =>
     {
         const store = await ready();
         const person = id();

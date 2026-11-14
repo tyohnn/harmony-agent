@@ -21,10 +21,10 @@ import type { WidgetHost } from "./WidgetStage";
  * ⚠ **창과 화면은 출처가 다르다(7b).** 프록시는 `<이름>.sandbox.localhost` 에서 서버가 CSP 머리와 함께 내고, 화면은 그 안쪽 iframe 에서
  *    `allow-same-origin` 으로 제 출처의 저장소를 쓴다. 창은 그 출처에서 온 메시지만 듣고 그 출처로만 보낸다
  *    (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
- * ⚠ **문서는 iframe 하나에 한 번만 짓고 한 번만 넘긴다.** 새 사건이 오면 대화를 다시 접어 `widget` 이 새 객체가 되는데, 그때마다
+ * ⚠ **문서는 iframe 하나에 한 번만 짓고 한 번만 넘긴다.** 새 이벤트가 오면 대화를 다시 접어 `widget` 이 새 객체가 되는데, 그때마다
  *    문서를 다시 지으면 화면이 다시 떠서 포커스와 화면 안의 상태를 잃는다. 바뀐 값은 `frameSync.ts` 의 메시지로 보낸다.
  * ⚠ **다리는 하나다.** MCP Apps 화면의 메시지와 `window.openai` 흉내의 메시지를 같은 `readAction` 이 읽고 `runAction` 이 처리한다.
- *    다리의 일은 `useEffectEvent` 로 지금의 값을 읽어서, 사건이 와도 듣는 함수를 다시 걸지 않는다.
+ *    다리의 일은 `useEffectEvent` 로 지금의 값을 읽어서, 이벤트가 와도 듣는 함수를 다시 걸지 않는다.
  * ⚠ 도구 답의 `_meta["os-playground/session"]` 에 그 세션을 읽는 키를 더해 화면에 준다(MCP Apps 의 tool-result 와
  *    `window.openai.toolResponseMetadata` 둘 다). 화면이 호출한 도구에는 서버가 같은 키를 싣는다.
  * ⚠ 호스트는 화면이 `ui/notifications/initialized` 를 보내기 전에는 MCP Apps 알림을 보내지 않는다(명세). `window.openai` 흉내는
@@ -167,7 +167,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
         return widgetDocument(got.html, cspOf(got.meta), { ...globals, ...view });
     });
 
-    // ⚠ 화면 틀이 오면 문서를 한 번 짓는다. 그 뒤로는 `resource` 가 바뀌지 않으므로 다시 짓지 않는다.
+    // ⚠ 화면 프레임이 오면 문서를 한 번 짓는다. 그 뒤로는 `resource` 가 바뀌지 않으므로 다시 짓지 않는다.
     //    층에 뜬 화면은 층이 높이를 잰 뒤에 짓는다. 먼저 지으면 처음 값의 `maxHeight` 가 틀리고, 고친 값은 흉내가 서기 전에 보내져 사라진다
     const measured = variant.kind !== "main" || place === "inline" || host.frameHeightOf(toolUseId) !== undefined;
 
@@ -228,7 +228,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
             {
                 live.current.delivered = true;
                 // ⚠ 문서는 넘길 때의 값으로 다시 짓는다. 지은 뒤 넘기기 전에 온 값(도구의 답 등)은 안쪽 문서가 아직 없어 메시지로 보내도 사라진다
-                //    (2026-11-10, 테이프로 도구를 진짜로 돌리자 목록 화면이 답 없이 섰다)
+                //    (2026-11-10, 테이프로 도구를 진짜로 실행하자 목록 화면이 답 없이 섰다)
                 post(resourceReady(build(got), got.sandbox.permissions));
             }
 
@@ -309,7 +309,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
         return () => window.removeEventListener("popstate", listener);
     }, [variant.kind]);
 
-    // ⚠ 요소를 삭제 전에 부르도록 레이아웃 효과의 정리에서 보낸다. 그때는 iframe 이 아직 문서에 있다. 도는 도구 호출도 끊는다
+    // ⚠ 요소를 삭제 전에 호출하도록 레이아웃 효과의 정리에서 보낸다. 그때는 iframe 이 아직 문서에 있다. 실행되는 도구 호출도 끊는다
     useLayoutEffect(() =>
     {
         const current = live.current;

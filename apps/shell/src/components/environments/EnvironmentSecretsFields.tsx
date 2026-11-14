@@ -17,7 +17,7 @@ import type { Issues } from "./EnvironmentFields";
  *
  * ⚠ **저장한 값은 다시 보이지 않는다.** 저장한 줄의 값 칸은 비어 있고 「저장한 값을 그대로 둬요」가 자리표시로 선다. 새로 적으면 바꾼다.
  * ⚠ 값 칸은 `type="password"` 다. 창구가 값을 돌려주지 않으니 양식도 적는 동안 가린다.
- * ⚠ 줄의 고칠 곳은 서버가 `secrets.env_vars.<차례>` · `secrets.network.<차례>` 로 돌려준다.
+ * ⚠ 줄의 고칠 곳은 서버가 `secrets.env_vars.<턴>` · `secrets.network.<턴>` 로 돌려준다.
  */
 const SAVED_HINT = "저장한 값을 그대로 둬요";
 

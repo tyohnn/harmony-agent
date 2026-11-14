@@ -10,9 +10,9 @@ describe("바이트 저장소의 계약(메모리)", () =>
     byteStoreContract(async () => memoryBytes());
 });
 
-describe("객체 열쇠", () =>
+describe("객체 키", () =>
 {
-    it("열쇠는 조직 · 공간 · 파일 번호 · 판 번호로 지어, 같은 파일의 판마다 다르고 경로(한글)가 열쇠에 들어가지 않는다", () =>
+    it("키는 조직 · 공간 · 파일 번호 · 판 번호로 지어, 같은 파일의 판마다 다르고 경로(한글)가 키에 들어가지 않는다", () =>
     {
         const key = driveObjectKey({ tenantId: "t-1", spaceId: "s-1", fileId: FILE, versionId: "v-1" });
 
@@ -21,7 +21,7 @@ describe("객체 열쇠", () =>
         expect(driveObjectKey({ tenantId: "t-1", spaceId: "s-1", fileId: FILE, versionId: "v-2" })).not.toBe(key);
     });
 
-    it("드라이브 열쇠의 모양이 아니면 받지 않는다: 다른 접두사 · 빈 조각 · 나가는 조각 · 경로 · 한글 · 조각 수가 다른 열쇠", () =>
+    it("드라이브 키의 모양이 아니면 받지 않는다: 다른 접두사 · 빈 조각 · 나가는 조각 · 경로 · 한글 · 조각 수가 다른 키", () =>
     {
         for (const key of ["", "drive", `other/t/s/${FILE}/v`, `drive/t//${FILE}/v`, `drive/../s/${FILE}/v`, "drive/t/s/브리프.md/v", "drive/t/s/briefs.md/v", `drive/t/s/${FILE}/v/x`, `drive/t/s/${FILE}`])
         {
@@ -29,7 +29,7 @@ describe("객체 열쇠", () =>
         }
     });
 
-    it("스킬 파일의 열쇠는 조직과 sha256 이고, 해시 모양이 아니거나 조각 수가 다르면 받지 않는다", () =>
+    it("스킬 파일의 키는 조직과 sha256 이고, 해시 모양이 아니거나 조각 수가 다르면 받지 않는다", () =>
     {
         const sha = "a".repeat(64);
 
@@ -44,7 +44,7 @@ describe("객체 열쇠", () =>
 
 describe("미디어 형식", () =>
 {
-    it("경로의 확장자로 형식을 고르고, 모르는 확장자는 글로 쓴 파일이면 text/plain, 올린 파일이면 넘겨준 기본값이다", () =>
+    it("경로의 확장자로 형식을 선택하고, 모르는 확장자는 글로 쓴 파일이면 text/plain, 올린 파일이면 넘겨준 기본값이다", () =>
     {
         expect(mediaTypeOf("briefs/가을.md")).toBe("text/markdown");
         expect(mediaTypeOf("그림/표지.PNG")).toBe("image/png");
@@ -66,7 +66,7 @@ describe("미디어 형식", () =>
         expect(["image/svg+xml", "image/png", "application/pdf", "application/octet-stream"].some(isTextMedia)).toBe(false);
     });
 
-    it("창이 그대로 보여 주는 형식은 스크립트를 품지 못하는 그림뿐이다. SVG · HTML · PDF 는 내려받기로 준다", () =>
+    it("창이 그대로 보여 주는 형식은 스크립트를 품지 못하는 그림뿐이다. SVG · HTML · PDF 는 다운로드하기로 준다", () =>
     {
         expect(inlineSafe("image/png")).toBe(true);
         expect(["image/svg+xml", "text/html", "application/pdf"].some(inlineSafe)).toBe(false);

@@ -1,4 +1,4 @@
-/** 열쇠마다 일을 하나씩 차례로 돌린다. 앞선 일이 실패해도 다음 일은 돌고, 다른 열쇠는 기다리지 않는다 */
+/** 키마다 일을 하나씩 차례로 실행한다. 앞선 일이 실패해도 다음 일은 실행되고, 다른 키는 기다리지 않는다 */
 export const queued = (): (<T>(key: string, task: () => Promise<T>) => Promise<T>) =>
 {
     const tails = new Map<string, Promise<void>>();

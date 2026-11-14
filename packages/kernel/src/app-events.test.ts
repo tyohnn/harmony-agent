@@ -21,13 +21,13 @@ import { flushSession, forgetSessions, subscribe } from "./sessions";
 import { deploymentRuns, setDeploymentStatus } from "./wake";
 
 /**
- * 앱 이벤트(8b). 설치한 앱의 MCP Events 를 구독하고, 앱이 서명해 보낸 사건이 배포를 깨운다.
+ * 앱 이벤트(8b). 설치한 앱의 MCP Events 를 구독하고, 앱이 서명해 보낸 이벤트가 배포를 실행한다.
  *
  * 앱 서버는 이 테스트가 띄우는 작은 HTTP 서버다. `initialize` · 도구는 SDK 서버가 답하고, SDK 에 없는 `events/*` 는 JSON-RPC 를 그대로
  * 읽어 답한다. 같은 서버가 창의 콜백(`/api/apps/<앱>/events/<구독>`)도 맡아 받은 바이트를 `receiveAppEvent` 에 넘긴다.
- * 차례는 녹취 재생으로 돌려 실물 모델을 부르지 않는다.
+ * 턴은 녹취 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
- * ⚠ 앱이 보내는 서명의 시각은 벽시계다. 시계를 넣어 재는 것(오래된 시각 · 같은 번호)은 `receiveAppEvent` 를 바로 불러 잰다.
+ * ⚠ 앱이 보내는 서명의 시각은 벽시계다. 시계를 넣어 재는 것(오래된 시각 · 같은 번호)은 `receiveAppEvent` 를 바로 호출해 잰다.
  */
 let root = "";
 let base = "";
@@ -49,7 +49,7 @@ interface Remote
     readonly secret: string;
 }
 
-/** 앱 서버가 들고 있는 구독. 열쇠는 「이름 콜백」이다(MCP Events 는 이름 · 인자 · 콜백으로 구독을 가린다) */
+/** 앱 서버가 들고 있는 구독. 키는 「이름 콜백」이다(MCP Events 는 이름 · 인자 · 콜백으로 구독을 가린다) */
 const remote = new Map<string, Remote>();
 const verified: Array<{ readonly url: string; readonly ok: boolean }> = [];
 const unsubscribed: Array<string> = [];
@@ -140,7 +140,7 @@ const events = async (method: string, params: Readonly<Record<string, unknown>>)
     }
 };
 
-/** 앱이 사건을 낸다. 그 이름을 구독한 콜백마다 서명해 보내고 답의 상태를 돌려준다 */
+/** 앱이 이벤트를 낸다. 그 이름을 구독한 콜백마다 서명해 보내고 답의 상태를 돌려준다 */
 const emit = async (name: string, eventId: string = `evt_${randomUUID()}`): Promise<ReadonlyArray<number>> =>
     Promise.all([...remote.values()].filter((item) => item.name === name).map(async (item) =>
     {
@@ -229,7 +229,7 @@ beforeEach(async () =>
 {
     config = { ...baseConfig, store: memoryStore() };
     await installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
-    await installApp({ id: "plain-app", name: "사건 없는 앱", server: { url: `${base}/plain/mcp` }, permissions: ["agent.wake"] }, config);
+    await installApp({ id: "plain-app", name: "이벤트 없는 앱", server: { url: `${base}/plain/mcp` }, permissions: ["agent.wake"] }, config);
     await installApp({ id: "quiet-app", name: "권한 없는 앱", server: { url: `${base}/mcp` }, permissions: ["conversation.read"] }, config);
     remote.clear();
     verified.length = 0;
@@ -281,7 +281,7 @@ const settle = async (sessionId: string): Promise<ReadonlyArray<SessionEvent>> =
 
 describe("앱 이벤트 구독", () =>
 {
-    it("앱이 사건을 낸다고 알리면 배포가 고른 사건을 구독하고, 앱이 콜백을 확인한 뒤 구독이 active 가 된다", async () =>
+    it("앱이 이벤트를 낸다고 알리면 배포가 선택한 이벤트를 구독하고, 앱이 콜백을 확인한 뒤 구독이 active 가 된다", async () =>
     {
         const deploymentId = await deploy();
         const result = await subscribeAppEvents("test-app", deploymentId, ["card.added"], config, NINE);
@@ -294,7 +294,7 @@ describe("앱 이벤트 구독", () =>
         expect((await config.store.getAppSubscription(config.tenantId, subscription?.id ?? ""))?.secret).toBe([...remote.values()][0]?.secret);
     });
 
-    it("배포 화면은 설치한 앱마다 웹훅으로 받을 수 있는 사건과 이 배포의 구독을 보이고, 구독하지 못하는 앱은 까닭을 보인다", async () =>
+    it("배포 화면은 설치한 앱마다 웹훅으로 받을 수 있는 이벤트와 이 배포의 구독을 보이고, 구독하지 못하는 앱은 이유를 보인다", async () =>
     {
         const deploymentId = await deploy();
 
@@ -311,7 +311,7 @@ describe("앱 이벤트 구독", () =>
         expect(await appEventChoices(randomUUID(), config)).toBeUndefined();
     });
 
-    it("agent.wake 권한이 없는 앱 · 사건을 내지 않는 앱 · 앱이 내지 않는 이름 · 보관한 배포는 구독하지 못한다", async () =>
+    it("agent.wake 권한이 없는 앱 · 이벤트를 내지 않는 앱 · 앱이 내지 않는 이름 · 보관한 배포는 구독하지 못한다", async () =>
     {
         const deploymentId = await deploy();
 
@@ -327,7 +327,7 @@ describe("앱 이벤트 구독", () =>
         expect(await config.store.listAppSubscriptions(config.tenantId)).toEqual([]);
     });
 
-    it("앱이 구독을 거절하면(콜백 확인 실패) 까닭을 돌려주고 새로 적은 구독을 지운다", async () =>
+    it("앱이 구독을 거절하면(콜백 확인 실패) 이유를 돌려주고 새로 적은 구독을 삭제한다", async () =>
     {
         const deploymentId = await deploy();
 
@@ -337,7 +337,7 @@ describe("앱 이벤트 구독", () =>
         expect(await config.store.listAppSubscriptions(config.tenantId)).toEqual([]);
     });
 
-    it("구독을 바꾸면 더한 이름은 구독하고 뺀 이름은 앱에 끊으며, 끊으면 앱에 알리고 장부에서 지운다", async () =>
+    it("구독을 바꾸면 더한 이름은 구독하고 뺀 이름은 앱에 끊으며, 끊으면 앱에 알리고 장부에서 삭제한다", async () =>
     {
         const deploymentId = await deploy();
         const first = await subscribeAppEvents("test-app", deploymentId, ["card.added"], config, NINE);
@@ -353,7 +353,7 @@ describe("앱 이벤트 구독", () =>
         expect(await unsubscribeAppEvents("test-app", deploymentId, config)).toBeUndefined();
     });
 
-    it("배포를 보관하거나 앱을 지우면 그 구독을 앱에 끊는다고 알리고 장부에서 지운다", async () =>
+    it("배포를 보관하거나 앱을 삭제하면 그 구독을 앱에 끊는다고 알리고 장부에서 삭제한다", async () =>
     {
         const kept = await deploy();
         const archived = await deploy();
@@ -365,7 +365,7 @@ describe("앱 이벤트 구독", () =>
         expect((await config.store.listAppSubscriptions(config.tenantId)).map((row) => row.deploymentId)).toEqual([kept]);
         expect(remote.size).toBe(1);
 
-        await installApp({ id: "doomed-app", name: "지울 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
+        await installApp({ id: "doomed-app", name: "삭제할 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
         await subscribeAppEvents("doomed-app", kept, ["card.completed"], config, NINE);
 
         expect(await removeApp("doomed-app", config)).toBe(true);
@@ -375,9 +375,9 @@ describe("앱 이벤트 구독", () =>
     });
 });
 
-describe("앱 이벤트로 깨우기", () =>
+describe("앱 이벤트로 실행하기", () =>
 {
-    it("구독한 사건이 오면 초기 메시지로 그 배포의 세션을 열고 사건을 app-event.json 으로 붙이며, 실행에 그 앱과 사건을 남긴다", async () =>
+    it("구독한 이벤트가 오면 초기 메시지로 그 배포의 세션을 열고 이벤트를 app-event.json 으로 붙이며, 실행에 그 앱과 이벤트를 남긴다", async () =>
     {
         const deploymentId = await deploy();
         const subscribed = await subscribeAppEvents("test-app", deploymentId, ["card.added"], config);
@@ -398,7 +398,7 @@ describe("앱 이벤트로 깨우기", () =>
         expect(said).toMatchObject({ kind: "user.said", text: TODAY, attachments: [{ kind: "file", name: "app-event.json", mediaType: "application/json" }] });
     });
 
-    it("같은 webhook-id 로 다시 온 사건은 실행을 다시 잡지 않고, 구독하지 않은 이름의 사건은 깨우지 않는다", async () =>
+    it("같은 webhook-id 로 다시 온 이벤트는 실행을 다시 잡지 않고, 구독하지 않은 이름의 이벤트는 실행하지 않는다", async () =>
     {
         const deploymentId = await deploy();
 
@@ -415,7 +415,7 @@ describe("앱 이벤트로 깨우기", () =>
         await settle((await deploymentRuns(deploymentId, config))[0]?.sessionId ?? "");
     });
 
-    it("일시 중지한 배포는 앱 이벤트로 깨우지 않고, 앱의 agent.wake 권한을 거두면 그 구독의 사건은 받지 않는다", async () =>
+    it("일시 중지한 배포는 앱 이벤트로 실행하지 않고, 앱의 agent.wake 권한을 거두면 그 구독의 이벤트는 받지 않는다", async () =>
     {
         const deploymentId = await deploy();
 
@@ -479,7 +479,7 @@ describe("콜백의 확인", () =>
         expect(await receive(randomUUID(), body)).toEqual({ kind: "rejected" });
     });
 
-    it("서명이 맞아도 읽지 못하는 본문은 malformed, 초안의 제어 알림은 받기만 하고, 보내는 중인 구독의 사건은 깨우지 않는다", async () =>
+    it("서명이 맞아도 읽지 못하는 본문은 malformed, 초안의 제어 알림은 받기만 하고, 보내는 중인 구독의 이벤트는 실행하지 않는다", async () =>
     {
         const active = await stored();
         const pending = await stored("pending");

@@ -2,20 +2,20 @@ import type { ChannelScope } from "./channel";
 import type { SpaceScope } from "./drive";
 
 /**
- * 조직의 받은편지함(9단계). 사람이 부르지 않은 일이 사람에게 알릴 것을 한곳에 모은다.
+ * 조직의 받은편지함(9단계). 사람이 호출하지 않은 일이 사람에게 알릴 것을 한곳에 모은다.
  *
  * | 보낸 이 | 언제 |
  * |---|---|
- * | 앱(`app_actor`) | 9단계의 `notify` 권한으로 앱이 알림을 보낼 때. 앱을 부른 세션과 그 배포가 함께 남는다 |
+ * | 앱(`app_actor`) | 9단계의 `notify` 권한으로 앱이 알림을 보낼 때. 앱을 호출한 세션과 그 배포가 함께 남는다 |
  * | 배포의 세션(`session_actor`) | 10c 의 시스템 도구 `inbox.report` 가 쓰던 자리다. 그 도구는 2026-11-06 에 걷었고, 남은 행을 읽을 수 있게 모양은 둔다 |
  * | 메모리 정리기(`memory_compiler`) | 정리하다 메모리 파일의 충돌을 찾았을 때(2026-11-06). 그 공간과 파일이 함께 남는다 |
- * | 채널의 사람(`channel_mention`) | 사람이 채널 본문 · 스레드 답글에서 다른 사람을 `@` 로 불렀을 때(2026-11-09, `mention-notice.ts`). 부른 사람 하나에게만 간다 |
+ * | 채널의 사람(`channel_mention`) | 사람이 채널 본문 · 스레드 답글에서 다른 사람을 `@` 로 멘션했을 때(2026-11-09, `mention-notice.ts`). 호출한 사람 하나에게만 간다 |
  *
  * ⚠ **받는 이는 받는 사람 칸(`recipient`)이 정한다.** 칸이 없으면 그 알림이 나온 대화를 볼 수 있는 사람 모두이고, 있으면 그 사람 하나다.
  * ⚠ **읽음은 사람마다다**(2026-11-09). 장부는 읽은 사람마다 한 줄을 두고, 목록은 읽는 사람(`reader`)의 읽음을 `readAt` 에 싣는다. 사람마다의
  *    읽음 전에 조직에 하나로 적힌 읽음은 그때의 구성원 모두의 읽음으로 옮겼다(`20261109006000_notification_read_backfill.sql`).
  * ⚠ 알림의 글은 보낸 이가 정한 것이다. 화면은 글로만 그리고 링크나 HTML 로 읽지 않는다.
- * ⚠ **보고의 채널 · 스레드는 모델이 적은 것이 아니라 커널이 그 세션에서 찾은 것이다.** 스레드 세션이면 그 스레드, 채널의 사건이 깨운
+ * ⚠ **보고의 채널 · 스레드는 모델이 적은 것이 아니라 커널이 그 세션에서 찾은 것이다.** 스레드 세션이면 그 스레드, 채널의 이벤트가 실행한
  *    세션이면 그 채널(과 스레드)이고, 어디에도 서지 않은 세션이면 없다. 화면은 이 칸으로만 채널과 스레드의 링크를 짓는다.
  */
 export type NoticeSource =
@@ -35,7 +35,7 @@ export type NoticeSource =
      */
     | { readonly type: "memory_compiler"; readonly space: SpaceScope; readonly path: string; readonly sessionId?: undefined }
     /**
-     * 채널에서 사람이 다른 사람을 부른 말(2026-11-09). 그 채널과 링크를 지을 메시지(본문이면 그 메시지, 스레드 답글이면 뿌리 메시지)와 부른 사람을 적는다.
+     * 채널에서 사람이 다른 사람을 멘션한 말(2026-11-09). 그 채널과 링크를 지을 메시지(본문이면 그 메시지, 스레드 답글이면 뿌리 메시지)와 호출한 사람을 적는다.
      * 받는 사람이 그 채널을 볼 수 없게 되면 서지 않는다
      */
     | { readonly type: "channel_mention"; readonly channel: ChannelScope; readonly messageId: string; readonly by: { readonly userId: string; readonly name: string }; readonly sessionId?: undefined };

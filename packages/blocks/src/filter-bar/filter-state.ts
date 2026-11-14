@@ -3,7 +3,7 @@ import type { FilterState } from "./types";
 /**
  * 알약 줄의 「전체」 항목이 갖는 값.
  *
- * 「전체」 는 값이 아니라 **값이 없는 상태**다. 그래서 골라도 `facets` 에 담기지 않고
+ * 「전체」 는 값이 아니라 **값이 없는 상태**다. 그래서 선택해도 `facets` 에 담기지 않고
  * 그 키가 아예 빠진다 — URL 에 `f.status=__all` 같은 군더더기가 남지 않게 하려는 것이다.
  * 화면의 ToggleGroup 은 눌린 항목을 값으로 식별하므로 이 자리표시자만 쓴다.
  *
@@ -93,7 +93,7 @@ export function resolvePillValues(
  *   q=<검색어>
  *   f.<패싯>=<값>                  (반복. DataTable 의 TableView 와 같은 형식)
  *
- * ⚠ 알약 배치의 값도 `f.` 로 나간다. 늘 보이느냐만 다르고 고르는 방법이 같기 때문이다.
+ * ⚠ 알약 배치의 값도 `f.` 로 나간다. 늘 보이느냐만 다르고 선택하는 방법이 같기 때문이다.
  */
 export function serializeFilterState(value: FilterState): URLSearchParams
 {

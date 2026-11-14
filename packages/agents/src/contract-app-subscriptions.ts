@@ -4,7 +4,7 @@ import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱이 배포를 깨우는 MCP Events 구독(8b). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 앱이 배포를 실행하는 MCP Events 구독(8b). `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -23,7 +23,7 @@ const hireOne = async (store: Store, tenantId: string, name: string): Promise<st
 
 export const appSubscriptionContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("앱의 구독은 앱 하나 · 배포 하나에 하나이고, 다시 세우면 번호와 만든 때는 두고 사건 이름 · 비밀 · 상태를 바꾼다", async () =>
+    it("앱의 구독은 앱 하나 · 배포 하나에 하나이고, 다시 세우면 번호와 만든 때는 두고 이벤트 이름 · 비밀 · 상태를 바꾼다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "카드 정리");
@@ -48,7 +48,7 @@ export const appSubscriptionContract = (ready: () => Promise<Store>, A: string, 
         expect(await store.listAppSubscriptions(A, { deploymentId })).toHaveLength(1);
     });
 
-    it("구독의 목록은 앱이나 배포로 좁히고 만든 차례이며, 지운 구독은 다시 읽히지 않는다", async () =>
+    it("구독의 목록은 앱이나 배포로 좁히고 만든 차례이며, 삭제한 구독은 다시 읽히지 않는다", async () =>
     {
         const store = await ready();
         const one = await hireOne(store, A, "하나");
@@ -68,7 +68,7 @@ export const appSubscriptionContract = (ready: () => Promise<Store>, A: string, 
         expect((await store.listAppSubscriptions(A, { deploymentId: one })).map((row) => row.id)).toEqual([third?.id]);
     });
 
-    it("다른 테넌트의 배포에는 구독을 세우지 못하고, 구독을 읽거나 지우지도 못한다", async () =>
+    it("다른 테넌트의 배포에는 구독을 세우지 못하고, 구독을 읽거나 삭제하지도 못한다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "남의 배포");
@@ -82,7 +82,7 @@ export const appSubscriptionContract = (ready: () => Promise<Store>, A: string, 
         expect(await store.getAppSubscription(A, mine?.id ?? "")).toMatchObject({ id: mine?.id });
     });
 
-    it("앱 이벤트가 깨운 실행은 웹훅 실행으로 잡히며 어느 앱의 어느 사건인지 남고, 같은 사건 번호는 한 번만 잡힌다", async () =>
+    it("앱 이벤트가 실행한 실행은 웹훅 실행으로 잡히며 어느 앱의 어느 이벤트인지 남고, 같은 이벤트 번호는 한 번만 잡힌다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "앱 이벤트");

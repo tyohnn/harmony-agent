@@ -75,7 +75,7 @@ export function PendingCardRows({ tile = false, detail = true }: { readonly tile
 }
 
 /**
- * 테두리 아래선만 있는 납작한 줄(`SkillsScreen` 의 `Row`)이 오기 전의 줄. 카드가 아니라 같은 줄 틀(`px-1 py-3` · 아래선)에 선다.
+ * 테두리 아래선만 있는 납작한 줄(`SkillsScreen` 의 `Row`)이 오기 전의 줄. 카드가 아니라 같은 줄 프레임(`px-1 py-3` · 아래선)에 선다.
  *
  * ⚠ 채운 줄과 높이를 맞추려고 타일 · 이름 · 설명 한 줄을 모두 세운다.
  */

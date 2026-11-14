@@ -3,7 +3,7 @@ import { myPublisher, rescanConnector } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 커넥터를 다시 스캔한다(7c-1). 그 커넥터의 주인만 부른다. 운영 카탈로그의 커넥터는 스토어의 상세에서 다시 스캔하지 않는다.
+ * 커넥터를 다시 스캔한다(7c-1). 그 커넥터의 주인만 호출한다. 운영 카탈로그의 커넥터는 스토어의 상세에서 다시 스캔하지 않는다.
  */
 type Params = { params: Promise<{ id: string }> };
 

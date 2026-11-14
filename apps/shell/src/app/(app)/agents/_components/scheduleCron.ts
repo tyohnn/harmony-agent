@@ -1,9 +1,9 @@
 /**
- * 일정 고르개의 순수 규칙. 「빈도 · 시각 · 요일」을 cron 다섯 칸으로 만들고, 거꾸로 cron 에서 고르개의 값을 읽는다(Console 의 일정 칸).
+ * 일정 선택기의 순수 규칙. 「빈도 · 시각 · 요일」을 cron 다섯 칸으로 만들고, 거꾸로 cron 에서 선택기의 값을 읽는다(Console 의 일정 칸).
  *
- * ⚠ 고르개가 만드는 식은 여섯 꼴뿐이다: 매분 `* * * * *` · 매시간 `M * * * *` · 매일 `M H * * *` · 평일 `M H * * 1-5` · 매주 `M H * * D` · 직접.
- *    이 꼴이 아닌 식(5분마다, 하루 두 번 같은 식)은 읽어도 「직접 cron」으로 서고 식은 그대로 둔다. 식을 고르개의 값으로 억지로 바꾸지 않는다.
- * ⚠ 시각은 12시간제(1~12 + 오전 · 오후)로 고르고 식에는 24시간으로 적는다. 12시는 정오(오후 12)이고 0시는 오전 12다.
+ * ⚠ 선택기가 만드는 식은 여섯 꼴뿐이다: 매분 `* * * * *` · 매시간 `M * * * *` · 매일 `M H * * *` · 평일 `M H * * 1-5` · 매주 `M H * * D` · 직접.
+ *    이 꼴이 아닌 식(5분마다, 하루 두 번 같은 식)은 읽어도 「직접 cron」으로 서고 식은 그대로 둔다. 식을 선택기의 값으로 억지로 바꾸지 않는다.
+ * ⚠ 시각은 12시간제(1~12 + 오전 · 오후)로 선택하고 식에는 24시간으로 적는다. 12시는 정오(오후 12)이고 0시는 오전 12다.
  * ⚠ 요일은 0(일)~6(토)이다. 식의 7(일요일)은 0 으로 읽는다.
  */
 export type Frequency = "minute" | "hour" | "day" | "weekdays" | "week" | "cron";
@@ -44,7 +44,7 @@ export const to24 = (hour: number, meridiem: Meridiem): number => (hour % 12) + 
 /** 24시간제의 시각을 12시간제로 */
 export const from24 = (hour24: number): { readonly hour: number; readonly meridiem: Meridiem } => ({ hour: hour24 % 12 === 0 ? 12 : hour24 % 12, meridiem: hour24 >= 12 ? "pm" : "am" });
 
-/** 고르개의 값에서 cron 식. 「직접 cron」이면 적힌 식 그대로다 */
+/** 선택기의 값에서 cron 식. 「직접 cron」이면 적힌 식 그대로다 */
 export const cronOf = (state: PickerState): string =>
 {
     const time = `${state.minute} ${to24(state.hour, state.meridiem)}`;
@@ -76,7 +76,7 @@ const inRange = (text: string | undefined, max: number): number | undefined =>
     return Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
 };
 
-/** cron 식에서 고르개의 값. 고르개의 꼴이 아니면 「직접 cron」으로 서고 식을 그대로 둔다 */
+/** cron 식에서 선택기의 값. 선택기의 꼴이 아니면 「직접 cron」으로 서고 식을 그대로 둔다 */
 export const pickerOf = (expression: string): PickerState =>
 {
     const text = expression.trim().replace(/\s+/g, " ");
@@ -122,7 +122,7 @@ export const pickerOf = (expression: string): PickerState =>
     return days === "1-5" ? { ...clock, frequency: "weekdays" } : { ...clock, frequency: "week", weekday: Number(days) % 7 };
 };
 
-/** 「직접 cron」으로 바꾼다. 지금 고르개가 만든 식을 그대로 가져가 고치게 한다 */
+/** 「직접 cron」으로 바꾼다. 지금 선택기가 만든 식을 그대로 가져가 고치게 한다 */
 export const editAsCron = (state: PickerState): PickerState => ({ ...state, frequency: "cron", cron: cronOf(state) });
 
 /** 빈도를 바꾼다. 시각은 그대로 두고, 「직접 cron」에서 돌아올 때는 식을 다시 읽어 맞는 꼴이면 그 꼴로 선다 */
@@ -190,7 +190,7 @@ export const timezoneChoices = (at: Date, current: string): ReadonlyArray<{ read
 
 const clockText = (state: PickerState): string => `${state.meridiem === "am" ? "오전" : "오후"} ${state.hour}:${String(state.minute).padStart(2, "0")}`;
 
-/** 일정을 사용자 메시지로: 「평일 오전 9:00」 · 「매주 월요일 오후 2:30」. 고르개의 꼴이 아니면 식 그대로다 */
+/** 일정을 사용자 메시지로: 「평일 오전 9:00」 · 「매주 월요일 오후 2:30」. 선택기의 꼴이 아니면 식 그대로다 */
 export const scheduleSummary = (expression: string): string =>
 {
     const state = pickerOf(expression);

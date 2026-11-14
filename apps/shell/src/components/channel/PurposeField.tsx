@@ -41,7 +41,7 @@ export function PurposeField({ kind, id, purpose }: {
 })
 {
     const fieldId = useId();
-    // ⚠ 저장의 답으로 제 상태를 맞춘다(액션이 다시 그리지 않는다). 서버가 새로 읽은 목적은 부르는 쪽이 키로 칸을 다시 세워 받는다
+    // ⚠ 저장의 답으로 제 상태를 맞춘다(액션이 다시 그리지 않는다). 서버가 새로 읽은 목적은 호출하는 쪽이 키로 칸을 다시 세워 받는다
     const [saved, setSaved] = useState<ChannelPurpose | undefined>(purpose);
     const [draft, setDraft] = useState(purpose?.purpose ?? "");
     const [error, setError] = useState<string | null>(null);

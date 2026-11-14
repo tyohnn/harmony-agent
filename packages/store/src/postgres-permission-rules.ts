@@ -6,7 +6,7 @@ import { iso, type Database } from "./postgres-db";
  * Postgres 장부의 「항상 허용」 규칙(`os.permission_rule`, `20261111001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
- * ⚠ 규칙 글이 없는 규칙은 빈 글로 적는다(`rule_content` 의 기본값). 읽을 때 빈 글은 규칙 글이 없는 것으로 돌린다.
+ * ⚠ 규칙 글이 없는 규칙은 빈 글로 적는다(`rule_content` 의 기본값). 읽을 때 빈 글은 규칙 글이 없는 것으로 실행한다.
  * ⚠ 같은 규칙을 다시 적어도 유일 색인(`permission_rule_once_idx`)에 걸려 한 줄이고, 처음 적은 때가 남는다.
  * ⚠ 사람의 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 그런 사람은 줄이 있을 수 없으므로 적지 않고 빈 목록으로 답한다.
  */

@@ -1,17 +1,17 @@
 /**
  * 마이그레이션의 변경이 어느 표에 닿고, 그 표를 어느 앱이 읽는지 잰다. `pr:check` 의 e2e 칸이 칸 하나를 더한 마이그레이션에서
- * 모든 앱의 스펙을 다 돌지 않고 그 표를 읽는 앱의 스펙만 전체를 돌게 하려는 것이다. 시드의 짝은 `seed-reach.mjs` 다.
+ * 모든 앱의 스펙을 다 실행되지 않고 그 표를 읽는 앱의 스펙만 전체를 실행하게 하려는 것이다. 시드의 짝은 `seed-reach.mjs` 다.
  *
  *   1. `migrationTargets` 는 파일의 문마다 닿는 표와 권한을 받는 롤을 모은다. 순수 함수라 `migration-reach.test.mjs` 가 잰다.
  *   2. `migrationReaders` 는 그 표를 로컬 DB 에 물어 앱마다 읽을 수 있는지 본다. `pr:check` 가 시작하기 전에 빠진 마이그레이션을
  *      부으므로 DB 는 이번 PR 의 모양이다. 롤이 그 표(또는 그 표에 기대는 뷰나 SECURITY DEFINER 함수)를 읽지 못하면 그 앱의
  *      화면은 그 변경을 보지 못한다.
  *
- * ⚠ **모르면 모든 앱을 돌린다.** 표 하나로 좁힐 수 없는 문(스키마 · 함수 · 타입 · `do` 블록 · 지우기 · 권한 거두기)이 하나라도
+ * ⚠ **모르면 모든 앱을 실행한다.** 표 하나로 좁힐 수 없는 문(스키마 · 함수 · 타입 · `do` 블록 · 삭제하기 · 권한 거두기)이 하나라도
  *    있으면 그 파일은 `{ unknown }` 이다. 마이그레이션은 앱이 무엇을 읽는지를 바꾸므로 시드보다 더 넓게 잡는다.
  * ⚠ **트리거와 `search_path` 도 모른다.** 트리거 함수는 다른 표에 쓸 수 있고, `search_path` 를 바꾸면 스키마 이름 없는 표를
  *    `public` 으로 읽을 수 없다.
- * ⚠ **권한을 주는 문은 받는 롤의 앱을 센다.** 쓰기만 받은 롤은 표를 읽지 못해도 그 화면이 쓰기를 부른다.
+ * ⚠ **권한을 주는 문은 받는 롤의 앱을 센다.** 쓰기만 받은 롤은 표를 읽지 못해도 그 화면이 쓰기를 호출한다.
  */
 import { EVERY_APP_SCHEMAS, NEUTRAL, READERS_SQL, escapeRegExp, quoteName, splitName, splitStatements } from "./seed-reach.mjs";
 
@@ -43,11 +43,11 @@ const qualified = (name) =>
 const short = (code) => code.trim().replace(/\s+/g, " ").slice(0, 80);
 
 /**
- * 마이그레이션 파일 하나가 닿는 표와 권한을 받는 롤이다. 좁힐 수 없으면 `{ unknown: 까닭 }` 이다
+ * 마이그레이션 파일 하나가 닿는 표와 권한을 받는 롤이다. 좁힐 수 없으면 `{ unknown: 이유 }` 이다
  */
 export const migrationTargets = (text) =>
 {
-    // 문을 자르면 문자열이 지워져 `set_config('search_path', …)` 를 알아볼 수 없으므로 파일 글에서 찾는다.
+    // 문을 자르면 문자열이 삭제돼 `set_config('search_path', …)` 를 알아볼 수 없으므로 파일 글에서 찾는다.
     // 주석에 적힌 이름도 걸리지만 모르는 쪽으로 넓게 잡는 것이라 괜찮다
     if (/\bsearch_path\b/i.test(text))
     {
@@ -100,7 +100,7 @@ export const migrationReaders = async ({ files, roles: appRoles, query, afterOf 
 
         if (text === undefined)
         {
-            result.set(file, { unknown: "마이그레이션 파일을 지우거나 이름을 바꿈" });
+            result.set(file, { unknown: "마이그레이션 파일을 삭제하거나 이름을 바꿈" });
             continue;
         }
 

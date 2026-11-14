@@ -20,9 +20,9 @@ import { tick } from "./wake";
 
 /**
  * 팀 템플릿(11단계). 가나 커피(A)가 꾸린 SEO/GEO 콘텐츠 팀을 뽑아 템플릿으로 저장하고, 다라 커피(B)가 그 템플릿을 넣어 같은 팀을 얻는다.
- * 창은 아직 조직이 하나지만 커널은 두 조직 사이에서 돈다.
+ * 창은 아직 조직이 하나지만 커널은 두 조직 사이에서 실행된다.
  *
- * A: 소유자 「가나 대표」. 팀원의 프롬프트에 채울 칸(`{{company}}` 등)을 둔 채 팀을 꾸리고 돌린다. 작성자의 정의는 배포한 뒤 v2 로 고쳤다.
+ * A: 소유자 「가나 대표」. 팀원의 프롬프트에 채울 칸(`{{company}}` 등)을 둔 채 팀을 꾸리고 실행한다. 작성자의 정의는 배포한 뒤 v2 로 고쳤다.
  * B: 소유자 「다라 대표」, 마케터 「민지」(승인자), 디자이너 「서준」(팀 밖).
  */
 const A = "00000000-0000-4000-8000-0000000000a1";
@@ -43,14 +43,14 @@ let draft: Template;
 let saved: SavedTemplate;
 let injected: Injection;
 
-/** 본보기의 팀원 열쇠를 뽑은 초안의 열쇠(배포의 이름 = 역할)로 바꾼다 */
+/** 본보기의 팀원 키를 뽑은 초안의 키(배포의 이름 = 역할)로 바꾼다 */
 const roleOf = (key: string): string => SEO_GEO_TEAM.members.find((member) => member.key === key)?.role ?? key;
 
 /** 조직 하나의 팀 · 정의 · 배포 · 사람의 수. 넣기 앞뒤로 견준다 */
 const census = async (config: KernelConfig): Promise<string> =>
     JSON.stringify(await Promise.all([config.store.listTeams(config.tenantId), config.store.listAgents(config.tenantId), config.store.listInstances(config.tenantId), config.store.listMembers(config.tenantId)]));
 
-/** A 가 템플릿 본보기의 팀원과 틀로 팀을 꾸린다. 기억과 프로젝트 파일도 남긴다. 뽑을 때 담기지 않아야 하는 것이다 */
+/** A 가 템플릿 본보기의 팀원과 프레임으로 팀을 꾸린다. 기억과 프로젝트 파일도 남긴다. 뽑을 때 담기지 않아야 하는 것이다 */
 const buildAuthorTeam = async (): Promise<void> =>
 {
     const team = await createTeam("콘텐츠 팀", a, NOW, { purpose: SEO_GEO_TEAM.purpose });
@@ -129,7 +129,7 @@ beforeAll(async () =>
     world.before = await census(a);
     injected = await injectTemplate({ templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER }, a, NOW);
     world.after = await census(a);
-    // 넣은 직후 B 의 세션 수와 배포마다의 실행 수. 뒤의 테스트가 일정을 깨우기 전에 잰다
+    // 넣은 직후 B 의 세션 수와 배포마다의 실행 수. 뒤의 테스트가 일정을 실행하기 전에 잰다
     world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listInstances(B)).map(async (deployment) => (await b.store.listRuns(B, deployment.id)).length))];
 });
 
@@ -155,7 +155,7 @@ const teamB = (): string => (injected.kind === "injected" ? injected.team.id : "
 
 describe("팀 뽑기와 저장", () =>
 {
-    it("팀을 뽑으면 팀원의 정의는 배포가 고정한 판으로, 팀장 · 일정과 첫 말 · 지금 팀 공간의 파일은 그대로 담기고, 기억 · 프로젝트 파일은 담기지 않는다", () =>
+    it("팀을 뽑으면 팀원의 정의는 배포가 고정한 판으로, 팀장 · 일정과 첫 메시지 · 지금 팀 공간의 파일은 그대로 담기고, 기억 · 프로젝트 파일은 담기지 않는다", () =>
     {
         expect(draft.members.map((member) => [member.key, member.definitionVersion])).toEqual(SEO_GEO_TEAM.members.map((member) => [member.role, 1]));
         expect(draft.members[2]?.agent).toEqual(SEO_GEO_TEAM.members[2]?.agent);
@@ -203,7 +203,7 @@ describe("다른 조직에 넣기", () =>
         );
     });
 
-    it("팀 일정은 넣은 조직의 배포에 활성으로 걸려 그 시각에 깨우고, 배포는 새 정의의 1 판을 고정한다", async () =>
+    it("팀 일정은 넣은 조직의 배포에 활성으로 걸려 그 시각에 실행하고, 배포는 새 정의의 1 판을 고정한다", async () =>
     {
         const deployments = await b.store.listInstances(B);
         const researcher = deployments.find((deployment) => deployment.name === "키워드 리서처");
@@ -214,7 +214,7 @@ describe("다른 조직에 넣기", () =>
         expect((await tick(b, mondayNine)).map((run) => [run.deploymentId, run.trigger, run.status])).toEqual([[researcher?.id, "schedule", "succeeded"]]);
     });
 
-    it("넣은 조직의 팀 공간에는 채운 값으로 틀 파일이 서고, 넣은 사람이 첫 판을 쓴 것으로 남는다", async () =>
+    it("넣은 조직의 팀 공간에는 채운 값으로 템플릿 파일이 서고, 넣은 사람이 첫 판을 쓴 것으로 남는다", async () =>
     {
         const scope = { kind: "team", teamId: teamB() } as const;
         const guide = await readDriveFile(scope, "브랜드-톤-가이드.md", { type: "user_actor", userId: MINJI }, b);
@@ -233,7 +233,7 @@ describe("다른 조직에 넣기", () =>
         expect(link?.members.map((member) => member.key)).toEqual(SEO_GEO_TEAM.members.map((member) => member.role));
     });
 
-    it("넣은 결과에는 팀원마다 올릴 배포와 함께 소개가 팀장부터 실리고 팀 공간에 쓴 틀 파일이 실린다. 넣는 동안 세션도 실행도 열지 않는다", async () =>
+    it("넣은 결과에는 팀원마다 올릴 배포와 함께 소개가 팀장부터 실리고 팀 공간에 쓴 템플릿 파일이 실린다. 넣는 동안 세션도 실행도 열지 않는다", async () =>
     {
         const deployments = await b.store.listInstances(B);
         const introductions = injected.kind === "injected" ? injected.introductions : [];
@@ -275,7 +275,7 @@ describe("다른 조직에 넣기", () =>
         expect(await teamTemplate(world.authorTeam, a)).toBeUndefined();
     });
 
-    it("필수 칸을 비우거나 그 조직 밖의 사람을 승인자로 고르면 아무것도 만들지 않고 까닭을 모두 돌려준다", async () =>
+    it("필수 칸을 비우거나 그 조직 밖의 사람을 승인자로 선택하면 아무것도 만들지 않고 이유를 모두 돌려준다", async () =>
     {
         const before = await census(b);
 
@@ -332,7 +332,7 @@ describe("넣은 팀의 목적", () =>
 
 describe("새 버전과 올리기", () =>
 {
-    it("템플릿에 새 버전을 저장해도 넣은 팀은 v1 을 돌리고, 두 버전의 차이는 더하고 뺀 팀원 · 바뀐 프롬프트 · 일정 · 틀 파일을 준다", async () =>
+    it("템플릿에 새 버전을 저장해도 넣은 팀은 v1 을 실행하고, 두 버전의 차이는 더하고 뺀 팀원 · 바뀐 프롬프트 · 일정 · 템플릿 파일을 준다", async () =>
     {
         const v1 = saved.kind === "saved" ? saved.template.content : draft;
         const writer = v1.members[2]!;
@@ -360,7 +360,7 @@ describe("새 버전과 올리기", () =>
 
 describe("템플릿으로 프로젝트 열기", () =>
 {
-    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 틀 파일이 서고, 첫 말은 프로젝트 채널 본문에 서서 코디네이터(팀장)의 채널 세션이 받는다", async () =>
+    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 템플릿 파일이 서고, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터(팀장)의 채널 세션이 받는다", async () =>
     {
         const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, b, NOW);
         const project = opened.kind === "opened" ? opened.project : undefined;

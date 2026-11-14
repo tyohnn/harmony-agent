@@ -10,7 +10,7 @@ import { defineTool, sdkToolName, type SystemTool } from "./registry";
 import { replayedTools, systemTurn } from "./turn";
 
 /**
- * 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
+ * 실물 턴 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 코디네이터는 팀장이다.
  */
@@ -30,9 +30,9 @@ beforeAll(async () =>
     await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, config);
 });
 
-describe("실물 차례의 시스템 도구", () =>
+describe("실물 턴의 시스템 도구", () =>
 {
-    it("배포가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 계획 보기 · 다시 깨우기 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 찾기, 계획 보기, 예약 보기)만 묻지 않는다", async () =>
+    it("배포가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 계획 보기 · 재실행 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 찾기, 계획 보기, 예약 보기)만 묻지 않는다", async () =>
     {
         const turn = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
@@ -67,7 +67,7 @@ describe("실물 차례의 시스템 도구", () =>
         expect(await systemTurn(await sessionInLedger(config), undefined, config)).toBeUndefined();
     });
 
-    it("재생에서는 replays 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부르고, 그 도구를 받지 않는 배포 · 배포 없는 세션에는 부르지 않는다", async () =>
+    it("재생에서는 replays 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 호출하고, 그 도구를 받지 않는 배포 · 배포 없는 세션에는 호출하지 않는다", async () =>
     {
         const calls: Array<[string, unknown, string]> = [];
         const tool = (name: string, access: "deployment" | "coordinator", replays: boolean): SystemTool => defineTool({

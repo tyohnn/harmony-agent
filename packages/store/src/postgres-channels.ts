@@ -3,8 +3,8 @@ import type { ChannelMessage, ChannelScope, Store, ThreadClosure } from "@os-pla
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 채널 메시지(`os.channel_message`, 10b). 덧붙이기만 하고, 남긴 차례(`seq`)대로 읽는다. 끝난 스레드의 기록(10c-5)은
- * `os.thread_closure` 에 뿌리 메시지마다 하나를 두고, 다시 끝내면 바꾸며 다시 열면 지운다.
+ * Postgres 장부의 채널 메시지(`os.channel_message`, 10b). 덧붙이기만 하고, 남긴 턴(`seq`)대로 읽는다. 끝난 스레드의 기록(10c-5)은
+ * `os.thread_closure` 에 뿌리 메시지마다 하나를 두고, 다시 끝내면 바꾸며 다시 열면 삭제한다.
  *
  * ⚠ 다른 테넌트의 팀 · 프로젝트나 조직 밖의 쓴 이는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
@@ -29,7 +29,7 @@ const toMessage = (row: MessageRow): ChannelMessage => ({
     at: iso(row.at),
 });
 
-/** 질의에 넘길 채널의 두 칸. `[team_id, project_id]` 차례다 */
+/** 질의에 넘길 채널의 두 칸. `[team_id, project_id]` 턴이다 */
 export const channelValues = (channel: ChannelScope): readonly [string | null, string | null] => (channel.kind === "team" ? [channel.teamId, null] : [null, channel.projectId]);
 
 const COLUMNS = "id, tenant_id, team_id, project_id, author_user_id, author_instance_id, text, at";

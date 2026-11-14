@@ -3,7 +3,7 @@
 #
 #   scripts/db-docker.sh          # 띄우고(이미 떠 있으면 그대로) 빈 DB 에 마이그레이션을 다시 적용한다
 #   scripts/db-docker.sh stop     # 내린다(데이터는 볼륨에 남는다)
-#   scripts/db-docker.sh reset    # 내리고 볼륨까지 지운다
+#   scripts/db-docker.sh reset    # 내리고 볼륨까지 삭제한다
 #
 # ⚠ 포트는 DB_PORT 로 바꾼다(기본 54422). 다 뜨면 붙을 주소를 찍는다.
 set -euo pipefail

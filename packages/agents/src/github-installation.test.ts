@@ -9,7 +9,7 @@ describe("깃허브 설치를 붙이는 판정", () =>
 {
     const caller = { tenantId: "org-a", userId: "person-1" };
 
-    it("돌아온 state 는 부른 조직 · 부른 사람의 것이고 끝나지 않았을 때만 맞다", () =>
+    it("돌아온 state 는 호출한 조직 · 호출한 사람의 것이고 끝나지 않았을 때만 맞다", () =>
     {
         const state = { ...caller, expiresAt: 1_000 };
 

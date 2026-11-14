@@ -9,7 +9,7 @@ import { forgetSessions } from "../registry";
  * 세션을 실제로 여는 커널 테스트의 받침. 임시 저장소(본보기 저장소 · SDK 판 · 녹취)를 세우고 작업 폴더와 홈을 그 안에 둔다.
  *
  * ⚠ 녹취는 재생할 것만 넣는다. 넣지 않은 말로 연 세션은 곧 「녹취가 없어요」로 멈춘다.
- * ⚠ 환경 변수(`KERNEL_WORKSPACES` · `KERNEL_HOMES`)를 바꾸므로 `cleanup` 에서 되돌린다. vitest 는 파일마다 따로 돌아 섞이지 않는다.
+ * ⚠ 환경 변수(`KERNEL_WORKSPACES` · `KERNEL_HOMES`)를 바꾸므로 `cleanup` 에서 되돌린다. vitest 는 파일마다 따로 실행되어 섞이지 않는다.
  */
 export interface TempRoot
 {
@@ -18,7 +18,7 @@ export interface TempRoot
     readonly cleanup: () => void;
 }
 
-/** 재생할 녹취 한 차례: 사람의 말과 그 차례의 마지막 답. `done` 을 주면 그 결과로 스레드를 끝내는 도구(`thread_done`)를 부른 차례다 */
+/** 재생할 녹취 한 턴: 사람의 메시지와 그 턴의 마지막 답. `done` 을 주면 그 결과로 스레드를 끝내는 도구(`thread_done`)를 호출한 턴이다 */
 export interface RecordedReply
 {
     readonly prompt: string;

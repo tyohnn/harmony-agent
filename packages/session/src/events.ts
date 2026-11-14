@@ -7,12 +7,12 @@ export { AllowRule, Attachment, ChannelInbound, CommentOrigin, Decision, Mention
 export type { ChangedFile } from "./events-parts";
 
 /**
- * 세션에서 일어난 일 하나. 실물 세션과 녹취 재생이 같은 모양의 사건을 내고, 창은 이 사건만 보고 화면을 그린다.
+ * 세션에서 일어난 일 하나. 실물 세션과 녹취 재생이 같은 모양의 이벤트를 내고, 창은 이 이벤트만 보고 화면을 그린다.
  *
  * ⚠ **SDK 의 메시지를 그대로 쓰지 않는다.** SDK 의 메시지는 판이 오를 때마다 칸이 늘고 이름이 바뀐다. 창과 녹취가
- *    그 모양에 기대면 판을 올릴 때마다 녹취를 다시 떠야 한다. 커널이 SDK 의 메시지를 이 사건으로 옮기고, 원래의 메시지는
+ *    그 모양에 기대면 판을 올릴 때마다 녹취를 다시 떠야 한다. 커널이 SDK 의 메시지를 이 이벤트로 옮기고, 원래의 메시지는
  *    녹취의 `raw` 칸에 함께 적어 둔다.
- * ⚠ 칸을 고치면 녹취를 읽지 못하게 된다. 칸을 더할 때는 `optionalKey` 로 더해 지난 녹취도 읽히게 한다. 사건의 종류를 더하는
+ * ⚠ 칸을 고치면 녹취를 읽지 못하게 된다. 칸을 더할 때는 `optionalKey` 로 더해 지난 녹취도 읽히게 한다. 이벤트의 종류를 더하는
  *    것은 괜찮다. 지난 녹취에 그 종류가 없을 뿐이다.
  */
 export const SessionEvent = Schema.Union([
@@ -34,7 +34,7 @@ export const SessionEvent = Schema.Union([
         queueId: Schema.optionalKey(Schema.String),
         ...MessageParts,
     }),
-    /** 차례가 도는 동안 보낸 말. 차례가 끝나면 차례대로 `user.said` 가 된다 */
+    /** 턴이 실행되는 동안 보낸 메시지. 턴이 끝나면 차례대로 `user.said` 가 된다 */
     Schema.Struct({
         kind: Schema.Literal("user.queued"),
         queueId: Schema.String,
@@ -69,7 +69,7 @@ export const SessionEvent = Schema.Union([
         tokens: Schema.Number,
     }),
     /**
-     * 차례가 끝날 때 SDK 에 물은 문맥의 항목별 크기(`query.getContextUsage()`, 클로드 코드의 `/context`). 세션 레일의 컨텍스트가 그린다.
+     * 턴이 끝날 때 SDK 에 물은 문맥의 항목별 크기(`query.getContextUsage()`, 클로드 코드의 `/context`). 세션 레일의 컨텍스트가 그린다.
      * ⚠ 항목은 `kind` 로 가른다(`used` 는 창을 차지하고, `free` 는 남은 자리, `buffer` 는 압축 예비, `deferred` 는 창 밖의 도구 설명).
      */
     Schema.Struct({
@@ -92,14 +92,14 @@ export const SessionEvent = Schema.Union([
      * 살아 있는 백그라운드 작업이 바뀌었다(SDK 의 `background_tasks_changed`). 목록 전체가 오고, 받으면 통째로 바꾼다.
      * 활동이 아닌 작업(`ambient`)은 어댑터가 뺀다.
      */
-    /** 인스턴스의 차례가 끝나고 홈에서 바뀐 메모리를 저장소에 적었다. 적은 경로들이다 */
+    /** 인스턴스의 턴이 끝나고 홈에서 바뀐 메모리를 저장소에 적었다. 적은 경로들이다 */
     Schema.Struct({
         kind: Schema.Literal("memory.written"),
         paths: Schema.Array(Schema.String),
     }),
     /**
-     * 차례 끝에 자리의 디스크(`/drive/`)에서 바뀐 파일을 드라이브에 올렸다(실행 구조 C-3). 경로는 드라이브 뿌리 아래의 자리다(`project/보고서.md`).
-     * 그사이 원본이 바뀐 파일은 사본(`copy`)으로 올렸고, 올리지 않은 파일은 그 까닭과 함께 싣는다: 이 대화보다 넓은 공간(`wider`) · 쓸 수 없는 공간
+     * 턴 끝에 자리의 디스크(`/drive/`)에서 바뀐 파일을 드라이브에 올렸다(실행 구조 C-3). 경로는 드라이브 뿌리 아래의 자리다(`project/보고서.md`).
+     * 그사이 원본이 바뀐 파일은 사본(`copy`)으로 올렸고, 올리지 않은 파일은 그 이유와 함께 싣는다: 이 대화보다 넓은 공간(`wider`) · 쓸 수 없는 공간
      * (`readonly`) · 드라이브에 둘 수 없는 파일(크기 · 경로 · 형식, `invalid`) · 새 파일을 둘 수 없는 폴더(`outside`)
      */
     Schema.Struct({
@@ -147,11 +147,11 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         toolName: Schema.String,
         input: ToolInput,
-        /** 「항상 허용」으로 답할 수 있다. 받을 규칙(`rules`)이 있고 장부에 적을 사람(차례를 시작한 사람)이 있을 때만이다 */
+        /** 「항상 허용」으로 답할 수 있다. 받을 규칙(`rules`)이 있고 장부에 적을 사람(턴을 시작한 사람)이 있을 때만이다 */
         canAlwaysAllow: Schema.optionalKey(Schema.Boolean),
-        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 사건과 녹취에는 없다 */
+        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 이벤트와 녹취에는 없다 */
         rules: Schema.optionalKey(Schema.Array(AllowRule)),
-        /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리. 이 물음은 DM 을 연 사람만 답한다 */
+        /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리. 이 질문은 DM 을 연 사람만 답한다 */
         widening: Schema.optionalKey(Widening),
     }),
     Schema.Struct({
@@ -166,14 +166,14 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         questions: Schema.Array(Question),
     }),
-    /** 사람의 답. 답하지 않은 물음은 빠진다. 모두 건너뛰었으면 `skipped` 다 */
+    /** 사람의 답. 답하지 않은 질문은 빠진다. 모두 건너뛰었으면 `skipped` 다 */
     Schema.Struct({
         kind: Schema.Literal("question.answered"),
         requestId: Schema.String,
         answers: Answers,
         skipped: Schema.optionalKey(Schema.Boolean),
     }),
-    /** 훅 하나가 불렸다. 입력은 SDK 가 넘긴 그대로다 */
+    /** 훅 하나가 호출됐다. 입력은 SDK 가 넘긴 그대로다 */
     Schema.Struct({
         kind: Schema.Literal("hook"),
         name: Schema.String,
@@ -189,7 +189,7 @@ export const SessionEvent = Schema.Union([
         subtype: Schema.optionalKey(Schema.String),
     }),
     /**
-     * 차례 끝에 드라이브에 새 판으로 업로드한 파일. 기준 판과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
+     * 턴 끝에 드라이브에 새 판으로 업로드한 파일. 기준 판과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
      * 그 전의 녹취는 작업 폴더를 처음 복사한 본보기와 견준 것이다.
      */
     Schema.Struct({
@@ -198,9 +198,9 @@ export const SessionEvent = Schema.Union([
         patch: Schema.String,
     }),
     /**
-     * 앱의 도구가 화면 틀을 가진 채 답했다(7단계). 커널이 실물 차례에서 내고 녹취에 남으므로 재생도 같은 화면을 세운다.
+     * 앱의 도구가 화면 프레임을 가진 채 답했다(7단계). 커널이 실물 턴에서 내고 녹취에 남으므로 재생도 같은 화면을 세운다.
      * `result` 는 MCP 의 CallToolResult 모양(`content` · `structuredContent` · `_meta`)이고, 클로드 코드가 넘기지 않은 칸은 비어 있다.
-     * `toolMeta` 는 도구 설명의 `_meta`(`ui.resourceUri` · `openai/outputTemplate` 등)이고, `flavor` 는 틀을 어느 키에서 찾았는지다.
+     * `toolMeta` 는 도구 설명의 `_meta`(`ui.resourceUri` · `openai/outputTemplate` 등)이고, `flavor` 는 프레임을 어느 키에서 찾았는지다.
      */
     Schema.Struct({
         kind: Schema.Literal("app.widget"),
@@ -219,7 +219,7 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         state: Schema.Unknown,
     }),
-    /** 화면이 다음 차례의 문맥을 붙였다(`ui/update-model-context`). 사람이 다음 말을 보내면 실물 차례가 그 앞에 붙여 모델에 넘긴다 */
+    /** 화면이 다음 턴의 문맥을 붙였다(`ui/update-model-context`). 사람이 다음 메시지를 보내면 실물 턴이 그 앞에 붙여 모델에 넘긴다 */
     Schema.Struct({
         kind: Schema.Literal("app.context"),
         appId: Schema.String,
@@ -227,10 +227,10 @@ export const SessionEvent = Schema.Union([
         text: Schema.String,
     }),
     /**
-     * 채널 스레드의 세션이면 커널이 그 차례의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 차례(`first`)는 채널(목적 포함) · 요약 · 스레드의
-     * 지금까지이고, 다음 차례(`delta`)는 지난 차례 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 차례마다
+     * 채널 스레드의 세션이면 커널이 그 턴의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 턴(`first`)은 채널(목적 포함) · 요약 · 스레드의
+     * 지금까지이고, 다음 턴(`delta`)은 지난 턴 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 턴마다
      * `day` 였고(지난 녹취), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. DM 세션은 끝난 DM 스레드를 `dm` 으로 싣는다(2026-11-08). `tokens` 는 어림이고 `cut` 은 상한
-     * 때문에 뺀 것이다. 사용자 메시지(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
+     * 때문에 뺀 것이다. 사용자 메시지(`user.said`)는 그대로라 재생도 같은 말로 차례를 맞춘다.
      */
     Schema.Struct({
         kind: Schema.Literal("channel.briefed"),
@@ -240,13 +240,13 @@ export const SessionEvent = Schema.Union([
         cut: Schema.Array(Schema.String),
     }),
     /**
-     * 채널 스레드가 끝났다는 알림이 코디네이터의 채널 세션에 닿았다(10c-5). 스레드의 에이전트가 `thread.done` 을 부르거나 사람이 「완료」를 누르면
-     * 선다. 이 사건은 차례를 돌리지 않는다. 채널 세션이 쉬고 있으면 커널이 곧바로 깨우는 차례를 열고, 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을
-     * 한 차례로 넘긴다. 알림은 그 차례의 브리핑에 실린다.
+     * 채널 스레드가 끝났다는 알림이 코디네이터의 채널 세션에 닿았다(10c-5). 스레드의 에이전트가 `thread.done` 을 호출하거나 사람이 「완료」를 누르면
+     * 선다. 이 이벤트는 턴을 실행하지 않는다. 채널 세션이 쉬고 있으면 커널이 곧바로 실행하는 턴을 열고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을
+     * 한 차례로 넘긴다. 알림은 그 턴의 브리핑에 실린다.
      *
      * - `at`: 스레드가 끝난 때(ISO). `line`: 그 스레드로 가는 링크를 단 한 줄(일지의 줄과 같은 모양). `agent`: 그 스레드에서 답한 에이전트.
      * - `result`: 끝내며 남긴 결과 한두 줄. `by`: 사람이 「완료」를 눌러 끝냈으면 그 사람의 이름.
-     * - `reply`: 그 스레드의 마지막 답(길면 자른 것). `error`: 끝낸 차례가 실패로 끝났으면 그 까닭.
+     * - `reply`: 그 스레드의 마지막 답(길면 자른 것). `error`: 끝낸 턴이 실패로 끝났으면 그 이유.
      *
      * ⚠ 녹취 파일에는 적지 않는다. 재생하는 커널이 지금의 장부로 다시 낸다.
      */
@@ -265,7 +265,7 @@ export const SessionEvent = Schema.Union([
     }),
     /**
      * 사람이 DM 스레드의 「완료하기」를 눌렀다(2026-11-08). 스레드의 에이전트가 `thread.done` 으로 끝낸 것과 같이 끝남으로 읽고(`dm-thread.ts`),
-     * 그 뒤에 사람이 말하면 다시 열린다. `by` 는 누른 사람의 이름이다. 차례를 돌리지 않는다
+     * 그 뒤에 사람이 말하면 다시 열린다. `by` 는 누른 사람의 이름이다. 턴을 실행하지 않는다
      */
     Schema.Struct({
         kind: Schema.Literal("thread.completed"),
@@ -273,8 +273,8 @@ export const SessionEvent = Schema.Union([
         by: Schema.String,
     }),
     /**
-     * 앱의 도구를 부르기 시작했다(7b). 실물 차례가 모델이 그 도구 호출을 쓰기 시작할 때(흐르는 블록의 시작) 내고, 흐름이 없으면
-     * `tool.called` 뒤에 낸다. 도구에 화면 틀이 있으면 `resourceUri` · `flavor` 가 들어 창이 답을 기다리지 않고 화면을 띄운다.
+     * 앱의 도구를 호출하기 시작했다(7b). 실물 턴이 모델이 그 도구 호출을 쓰기 시작할 때(흐르는 블록의 시작) 내고, 흐름이 없으면
+     * `tool.called` 뒤에 낸다. 도구에 화면 프레임이 있으면 `resourceUri` · `flavor` 가 들어 창이 답을 기다리지 않고 화면을 띄운다.
      * `toolMeta` 는 도구 설명의 `_meta` 다(`openai/toolInvocation/invoking` · `invoked` 등).
      */
     Schema.Struct({
@@ -292,7 +292,7 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         arguments: ToolInput,
     }),
-    /** 화면이 파일을 올렸다(`window.openai.uploadFile`). 바이트는 작업 폴더의 `.attachments/` 에 있고 번호는 서버가 지었다 */
+    /** 화면이 파일을 업로드했다(`window.openai.uploadFile`). 바이트는 작업 폴더의 `.attachments/` 에 있고 번호는 서버가 지었다 */
     Schema.Struct({
         kind: Schema.Literal("app.file"),
         appId: Schema.String,
@@ -303,20 +303,20 @@ export const SessionEvent = Schema.Union([
         size: Schema.Number,
         path: Schema.String,
     }),
-    /** 사람이 차례를 멈췄다 */
+    /** 사람이 턴을 멈췄다 */
     Schema.Struct({
         kind: Schema.Literal("turn.interrupted"),
     }),
     /**
-     * 차례가 함수 한도 안쪽에서 끊겼다(2026-11-07). 다음 조각이 같은 대화를 이어 간다. `deadline` 은 마감에 닿아 도구의 경계에서 멈췄고, `approval` 은
+     * 턴이 함수 한도 안쪽에서 끊겼다(2026-11-07). 다음 조각이 같은 대화를 이어 간다. `deadline` 은 마감에 닿아 도구의 경계에서 멈췄고, `approval` 은
      * 사람의 답을 기다리느라 멈췄다. 비용은 이 조각의 SDK 결과에서 옮긴다
      */
     Schema.Struct({
         kind: Schema.Literal("turn.sliced"),
         reason: Schema.Literals(["deadline", "approval"]),
-        /** 마감 뒤에 열려다 거절해 다음 조각에서 다시 부를 호출 */
+        /** 마감 뒤에 열려다 거절해 다음 조각에서 다시 보낼 호출 */
         retry: Schema.Array(Schema.String),
-        /** 돌던 중에 끊겨 끝났는지 모르는 호출 */
+        /** 실행되던 중에 끊겨 끝났는지 모르는 호출 */
         cut: Schema.Array(Schema.String),
         costUsd: Schema.Number,
     }),
@@ -330,7 +330,7 @@ export const SessionEvent = Schema.Union([
         usage: Usage,
         result: Schema.optionalKey(Schema.String),
     }),
-    /** 차례가 결과 없이 끝났다. SDK 를 띄우지 못했거나 녹취가 없을 때 온다 */
+    /** 턴이 결과 없이 끝났다. SDK 를 띄우지 못했거나 녹취가 없을 때 온다 */
     Schema.Struct({
         kind: Schema.Literal("session.failed"),
         message: Schema.String,
@@ -339,7 +339,7 @@ export const SessionEvent = Schema.Union([
 
 export type SessionEvent = typeof SessionEvent.Type;
 
-/** 세션이 시작된 뒤 몇 ms 에 일어났는지를 붙인 사건. 창으로 가는 흐름과 녹취가 이 모양이다 */
+/** 세션이 시작된 뒤 몇 ms 에 일어났는지를 붙인 이벤트. 창으로 가는 흐름과 녹취가 이 모양이다 */
 export const TimedEvent = Schema.Struct({
     at: Schema.Number,
     event: SessionEvent,

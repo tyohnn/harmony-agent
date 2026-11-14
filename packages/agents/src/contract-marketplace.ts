@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱 스토어(7c)의 전역 표: 개발자 프로필 · 커넥터 · 스캔. `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 앱 스토어(7c)의 전역 표: 개발자 프로필 · 커넥터 · 스캔. `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 전역 표라 테스트마다 번호 · 슬러그 · 주소 · 사람을 새로 짓는다. Postgres 장부는 같은 DB 를 여러 테스트가 함께 쓴다.
  */
@@ -62,7 +62,7 @@ export const marketplaceContract = (ready: () => Promise<Store>): void =>
         expect(await store.savePublisher({ id: fresh(), userId, displayName: "둘째", now: "2026-11-05T03:00:00.000Z" })).toEqual({ ok: false, reason: "user-taken" });
     });
 
-    it("커넥터는 번호마다 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 주소 틀 · 인증 · 주인 · 로고를 받은 그대로 돌려준다", async () =>
+    it("커넥터는 번호마다 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 주소 프레임 · 인증 · 주인 · 로고를 받은 그대로 돌려준다", async () =>
     {
         const store = await ready();
         const publisherId = fresh();
@@ -83,7 +83,7 @@ export const marketplaceContract = (ready: () => Promise<Store>): void =>
         expect(await store.connectorBySlug(given.slug)).toEqual(verified.ok ? verified.connector : undefined);
     });
 
-    it("커넥터는 고른 도전 주소를 받은 그대로 돌려주고, 다시 확인하다 토큰이 사라지면 확인한 때를 비울 수 있다", async () =>
+    it("커넥터는 선택한 도전 주소를 받은 그대로 돌려주고, 다시 확인하다 토큰이 사라지면 확인한 때를 비울 수 있다", async () =>
     {
         const store = await ready();
         const given = connector({ url: `https://api.${tag()}.example.com/mcp` });
@@ -114,7 +114,7 @@ export const marketplaceContract = (ready: () => Promise<Store>): void =>
         expect(await store.connectorByUrl("https://nobody.example.com/mcp")).toBeUndefined();
     });
 
-    it("커넥터의 목록은 주인으로 좁히고 슬러그 차례이며, 지운 커넥터는 그 스캔과 함께 다시 읽히지 않는다", async () =>
+    it("커넥터의 목록은 주인으로 좁히고 슬러그 차례이며, 삭제한 커넥터는 그 스캔과 함께 다시 읽히지 않는다", async () =>
     {
         const store = await ready();
         const publisherId = fresh();

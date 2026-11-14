@@ -113,7 +113,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await config.store.getSpace(config.tenantId, { kind: "project", projectId })).toMatchObject({ scope: { kind: "project", projectId } });
     });
 
-    it("팀 밖의 에이전트를 코디네이터로 고르면 열지 않고, 초대한 뒤에는 코디네이터로 바꿀 수 있다", async () =>
+    it("팀 밖의 에이전트를 코디네이터로 선택하면 열지 않고, 초대한 뒤에는 코디네이터로 바꿀 수 있다", async () =>
     {
         const marketing = await staffedTeam("콘텐츠");
         const outsider = await hireInLedger(config, "조사");
@@ -129,7 +129,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await setProjectCoordinator(projectId, agent(outsider), config)).toMatchObject({ coordinator: agent(outsider), invitees: [agent(outsider)] });
     });
 
-    it("팀 없이 코디네이터 에이전트를 골라 열면 그 에이전트가 맡고 연 팀은 없으며, 프로젝트 공간도 선다. 연 사람은 구성원으로 선다", async () =>
+    it("팀 없이 코디네이터 에이전트를 선택해 열면 그 에이전트가 맡고 연 팀은 없으며, 프로젝트 공간도 선다. 연 사람은 구성원으로 선다", async () =>
     {
         const coordinator = await hireInLedger(config, "혼자 맡는 이");
         const opened = await openProject({ name: "팀 없는 프로젝트", teamIds: [], coordinator: agent(coordinator) }, config);
@@ -141,7 +141,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await getProject(projectId, config)).toMatchObject({ invitees: [{ type: "user", userId: personOf(config)?.userId }] });
     });
 
-    it("팀 없이 코디네이터를 고르지 않으면 열지 않고, 사람이나 조직 밖의 배포를 고르면 거절한다", async () =>
+    it("팀 없이 코디네이터를 선택하지 않으면 열지 않고, 사람이나 조직 밖의 배포를 선택하면 거절한다", async () =>
     {
         const before = (await listProjects(config)).length;
         const human: Actor = { type: "user", userId: personOf(config)?.userId ?? "" };
@@ -157,7 +157,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await openProject({ name: "유령", teamIds: [], originTeamId: "00000000-0000-4000-8000-00000000dead" }, config)).toEqual({ kind: "unknown_team", teamId: "00000000-0000-4000-8000-00000000dead" });
     });
 
-    it("연 팀에 팀장이 없고 코디네이터도 고르지 않으면 열지 않는다. 코디네이터 없는 프로젝트는 없다", async () =>
+    it("연 팀에 팀장이 없고 코디네이터도 선택하지 않으면 열지 않는다. 코디네이터 없는 프로젝트는 없다", async () =>
     {
         const before = (await listProjects(config)).length;
         const leaderless = (await createTeam("팀장 없는 팀", config))?.id ?? "";
@@ -166,7 +166,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect((await listProjects(config)).length).toBe(before);
     });
 
-    it("사람은 코디네이터를 맡지 못한다. 열 때 고르면 열지 않고, 연 뒤에 바꾸려 하면 human 이며, 팀원이어도 같다", async () =>
+    it("사람은 코디네이터를 맡지 못한다. 열 때 선택하면 열지 않고, 연 뒤에 바꾸려 하면 human 이며, 팀원이어도 같다", async () =>
     {
         const marketing = await staffedTeam("홍보");
         const human: Actor = { type: "user", userId: personOf(config)?.userId ?? "" };
@@ -201,7 +201,7 @@ describe("코디네이터의 대화", () =>
 {
     const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], teamIds: ["팀"], originTeamId: "팀", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] };
 
-    it("사람의 말과 스레드의 소식을 시각 차례로 늘어놓고, 도는 중인 스레드는 소식이 없다", () =>
+    it("사람의 메시지와 스레드의 소식을 시각 차례로 늘어놓고, 실행되는 중인 스레드는 소식이 없다", () =>
     {
         const lines = coordinatorLines(project, [
             summary({ id: "a", title: "오타", status: "waiting", updatedAt: "2026-11-04T00:00:05.000Z" }),

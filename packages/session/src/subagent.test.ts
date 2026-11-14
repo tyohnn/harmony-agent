@@ -13,7 +13,7 @@ const otherChild: SessionEvent = { kind: "assistant.text", messageId: "m3", inde
 
 describe("하위 에이전트", () =>
 {
-    it("하위 에이전트의 사건은 세션의 대화에 들어가지 않는다", () =>
+    it("하위 에이전트의 이벤트는 세션의 대화에 들어가지 않는다", () =>
     {
         const withChildren = fold([started, said, delegated, childCall, childText]);
         const without = fold([started, said, delegated]);
@@ -21,7 +21,7 @@ describe("하위 에이전트", () =>
         expect(withChildren.turns).toEqual(without.turns);
     });
 
-    it("하위 에이전트 하나의 사건만 골라 칸을 떼면, 그 에이전트가 주인인 대화로 접힌다", () =>
+    it("하위 에이전트 하나의 이벤트만 선택해 칸을 떼면, 그 에이전트가 주인인 대화로 접힌다", () =>
     {
         const own = subagentEvents([started, said, delegated, childCall, childText, otherChild], "agent-1");
 

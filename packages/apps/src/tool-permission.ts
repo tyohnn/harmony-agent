@@ -6,7 +6,7 @@ import { Schema } from "effect";
  *
  * ⚠ **정하지 않은 도구는 지금 동작 그대로다.** 읽기(`readOnlyHint` 가 참)는 묻지 않고, 쓰기는 에이전트 정의의 선택과 대화의 권한 방식(자동이면 묻지
  *    않고 승인 요청이면 묻는다)을 따른다(`app-turn.ts` 의 `autoAllowedTools`). 그래서 줄이 없는 도구는 화면에서도 아무 정책으로 보이지 않고(「정하지 않음」) 조직이 한계를
- *    걸지 않는다(`narrowToolPolicy` 의 `mode`). 사람이 「승인 필요」를 직접 고르면 그때부터 대화의 권한 방식과 상관없이 묻는다.
+ *    걸지 않는다(`narrowToolPolicy` 의 `mode`). 사람이 「승인 필요」를 직접 선택하면 그때부터 대화의 권한 방식과 상관없이 묻는다.
  * ⚠ 읽기와 쓰기는 앱이 스스로 적은 힌트(`readOnlyHint`)로 가른다. 힌트가 없으면 쓰기다.
  * ⚠ 조직이 막은 도구는 모델의 맥락에서 빠지고, 승인 필요는 PreToolUse 훅이 「묻기」로 돌려보낸다. 도구 이름은 앱이 낸 그대로다.
  */
@@ -40,7 +40,7 @@ export interface ToolPermission
     readonly updatedAt: string;
 }
 
-/** 줄 하나를 바꾸는 요청. `policy` 가 없으면 줄을 지워 정하지 않은 상태로 돌린다 */
+/** 줄 하나를 바꾸는 요청. `policy` 가 없으면 줄을 삭제해 정하지 않은 상태로 실행한다 */
 export interface ToolPermissionChange
 {
     readonly tool: string;

@@ -12,7 +12,7 @@ import { LOCAL_USER, type KernelConfig } from "./config";
 import { readDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
 import { approverOf } from "./registry";
-// ⚠ 묶음 모두(`./system-tools/index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 부른다
+// ⚠ 묶음 모두(`./system-tools/index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { WIDER_CHANNEL } from "./system-tools/channel";
 import { WIDER_SPACE } from "./system-tools/drive";
@@ -23,8 +23,8 @@ import { tempRoot, type TempRoot } from "./testing/root";
 import { wideningGate, type WideningGate } from "./widening";
 
 /**
- * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 차례의 PreToolUse 훅 · `canUseTool` · SDK 어댑터가
- * 허락의 장부를 부르는 차례를 그대로 밟는다: `check`(묻는가) → `allow`(사람이 허락해 `os` 창구의 장부에 적는다) → `take`(창구가 장부에서 허락을 꺼낸다).
+ * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 턴의 PreToolUse 훅 · `canUseTool` · SDK 어댑터가
+ * 허락의 장부를 호출하는 턴을 그대로 밟는다: `check`(묻는가) → `allow`(사람이 허락해 `os` 창구의 장부에 적는다) → `take`(창구가 장부에서 허락을 꺼낸다).
  *
  * 나는 조직의 소유자이고 마케팅(공개) · 기밀(비공개) 팀을 만들어 두 팀의 구성원이다. 동료는 어느 팀에도 들지 않았다. 배포 팀장은 두 팀의 팀장이고,
  * 배포 조사는 두 팀의 팀원이다.
@@ -67,13 +67,13 @@ const sessionOf = async (instanceId: string, seat: { readonly threadId?: string;
 
 const dmOf = (userId: string): Audience => ({ kind: "person", userId });
 
-/** 그 차례의 `os` 창구를 장부에 열고 허락 장부를 세운다. `take` 는 그 차례로 장부에서 허락을 꺼낸다 */
+/** 그 턴의 `os` 창구를 장부에 열고 허락 장부를 세운다. `take` 는 그 턴으로 장부에서 허락을 꺼낸다 */
 const gateOf = async (caller: ToolCaller, audience: Audience): Promise<WideningGate & { readonly take: (toolName: string, input: unknown) => Promise<boolean> }> =>
 {
     const opened = await openSystemTurn({ caller, tools: SYSTEM_TOOLS, config: me });
     if (opened === undefined)
     {
-        throw new Error("os 창구의 차례를 열지 못했다");
+        throw new Error("os 창구의 턴을 열지 못했다");
     }
 
     return {
@@ -167,7 +167,7 @@ describe("DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(2026-1
         expect(await call("drive.write", memo, dm)).toEqual({ ok: false, message: WIDER_SPACE });
     });
 
-    it("비공개 채널의 차례는 공개 공간에 쓰지 못하고 묻지도 않는다", async () =>
+    it("비공개 채널의 턴은 공개 공간에 쓰지 못하고 묻지도 않는다", async () =>
     {
         const secret = await sessionOf(cast.research, { threadId: secretRoot, openedBy: LOCAL_USER.id });
         const gate = await gateOf(secret, { kind: "channel", channel: { kind: "team", teamId: cast.secret } });
@@ -228,14 +228,14 @@ describe("DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(2026-1
     });
 });
 
-describe("넓히는 물음에 답하는 사람(2026-11-06)", () =>
+describe("넓히는 질문에 답하는 사람(2026-11-06)", () =>
 {
     const at = (event: TimedEvent["event"], seq: number): TimedEvent => ({ at: seq, event });
     const opening = at({ kind: "user.said", text: "써 줘" }, 0);
     const asked = (widening: boolean): TimedEvent =>
         at({ kind: "permission.asked", requestId: "p1", toolUseId: "t1", toolName: "mcp__os__drive_write", input: {}, ...(widening ? { widening: { place: "space", name: "마케팅", file: "메모.md" } } : {}) }, 1);
 
-    it("DM 에서 더 넓은 자리에 쓰는 물음은 사람 없이 시작한 차례여도 DM 을 연 사람만 답한다", () =>
+    it("DM 에서 더 넓은 자리에 쓰는 질문은 사람 없이 시작한 턴이어도 DM 을 연 사람만 답한다", () =>
     {
         expect(approverOf([opening, asked(true)], "p1", "u-dm")).toBe("u-dm");
         expect(approverOf([opening, asked(false)], "p1", "u-dm")).toBeUndefined();

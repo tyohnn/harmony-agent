@@ -30,14 +30,14 @@ beforeEach(async () =>
 });
 
 /**
- * 창의 사람(조직의 소유자)에게 이름을 붙인다. 커널의 함수가 부를 때마다 로컬 테넌트의 사람을 「나」로 다시 세우므로 세션을 다 연 뒤에 부른다.
+ * 창의 사람(조직의 소유자)에게 이름을 붙인다. 커널의 함수가 호출할 때마다 로컬 테넌트의 사람을 「나」로 다시 세우므로 세션을 다 연 뒤에 호출한다.
  */
 const nameOwner = async (): Promise<void> =>
 {
     await config.store.ensureMember(config.tenantId, { userId: LOCAL_USER.id, role: "owner", name: "주환" });
 };
 
-/** 차례 하나를 세션에 적는다. 도구 호출은 `[번호, 앱, 도구, 실패했는지]` 다 */
+/** 턴 하나를 세션에 적는다. 도구 호출은 `[번호, 앱, 도구, 실패했는지]` 다 */
 const turn = async (sessionId: string, said: string, calls: ReadonlyArray<readonly [string, string, string, boolean]>, at = 0): Promise<void> =>
 {
     const events: ReadonlyArray<SessionEvent> = [
@@ -57,7 +57,7 @@ const turn = async (sessionId: string, said: string, calls: ReadonlyArray<readon
 
 describe("개발자 기록", () =>
 {
-    it("그 앱의 도구가 불린 세션만 싣고, 사람과 에이전트의 이름은 칸과 글 속에서 가명이며, 같은 이름은 늘 같은 가명이다", async () =>
+    it("그 앱의 도구가 호출된 세션만 싣고, 사람과 에이전트의 이름은 칸과 글 속에서 가명이며, 같은 이름은 늘 같은 가명이다", async () =>
     {
         const deploymentId = await hireInLedger(config, "카드 정리 비서");
         const used = await sessionInLedger(config, deploymentId);
@@ -95,7 +95,7 @@ describe("개발자 기록", () =>
         expect(mine?.sessions[0]?.agent).not.toBe(theirs?.sessions[0]?.agent);
     });
 
-    it("사람이 부르면 그 사람이 볼 수 있는 세션만 싣는다. 남의 DM 의 대화는 가명이어도 싣지 않는다(12b)", async () =>
+    it("사람이 호출하면 그 사람이 볼 수 있는 세션만 싣는다. 남의 DM 의 대화는 가명이어도 싣지 않는다(12b)", async () =>
     {
         const sessionId = await sessionInLedger(config, await hireInLedger(config, "카드 정리 비서"), LOCAL_USER.id);
 
@@ -123,7 +123,7 @@ describe("개발자 기록", () =>
         expect(records?.sessions[0]?.messages.map((message) => message.role)).toEqual(["tool"]);
     });
 
-    it("쓰임새는 모델과 화면이 부른 도구마다 부른 수 · 실패 · 다시 부름을 세고, 서버 API 마다 거절과 실패를 센다", async () =>
+    it("사용량은 모델과 화면이 호출한 도구마다 호출한 수 · 실패 · 다시 부름을 세고, 서버 API 마다 거절과 실패를 센다", async () =>
     {
         const deploymentId = await hireInLedger(config, "카드 정리 비서");
         const sessionId = await sessionInLedger(config, deploymentId);

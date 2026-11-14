@@ -4,15 +4,15 @@ import type { KernelConfig } from "./config";
 import type { FromRunner, ToRunner } from "./runner/wire";
 
 /**
- * 서버 쪽의 대화 기록 옮겨 적기. 실행기가 SDK 의 `sessionStore` 로 보낸 기록을 그 차례의 세션 아래 장부에 적고, `resume` 할 때 장부에서 꺼내 준다
+ * 서버 쪽의 대화 기록 옮겨 적기. 실행기가 SDK 의 `sessionStore` 로 보낸 기록을 그 턴의 세션 아래 장부에 적고, `resume` 할 때 장부에서 꺼내 준다
  * (실행기 쪽은 `runner/transcript.ts`).
  *
- * ⚠ **실행기가 보낸 말은 믿지 않는다.** 열쇠는 그 차례의 세션 아래에서만 읽고 쓰므로, 실행기가 어떤 SDK 세션 번호를 보내도 남의 세션에는 닿지 못한다.
- *    줄은 종류가 글인 객체만 받고, 열쇠와 묶음의 줄 수 · 바이트에 상한을 둔다. 넘으면 적지 않고 `ok: false` 로 답한다.
- * ⚠ 세션 하나의 기록 전체에는 아직 상한이 없다. 실행기가 `uuid` 없는 줄을 끝없이 보내면 장부가 그만큼 자란다. 사건(`session_event`)도 같아서 샌드박스(C-6)
+ * ⚠ **실행기가 보낸 메시지는 믿지 않는다.** 키는 그 턴의 세션 아래에서만 읽고 쓰므로, 실행기가 어떤 SDK 세션 번호를 보내도 남의 세션에는 닿지 못한다.
+ *    줄은 종류가 글인 객체만 받고, 키와 묶음의 줄 수 · 바이트에 상한을 둔다. 넘으면 적지 않고 `ok: false` 로 답한다.
+ * ⚠ 세션 하나의 기록 전체에는 아직 상한이 없다. 실행기가 `uuid` 없는 줄을 끝없이 보내면 장부가 그만큼 자란다. 이벤트(`session_event`)도 같아서 샌드박스(C-6)
  *    전에 세션마다의 상한과 알림을 함께 정한다(보안 리뷰).
  * ⚠ **쓰기는 받은 차례대로 하나씩 한다.** SDK 는 묶음을 차례대로 보내고 장부는 받은 차례를 지킨다(`seq`). 앞의 쓰기가 끝나기 전에 다음 쓰기를 내면
- *    차례가 바뀔 수 있다.
+ *    턴이 바뀔 수 있다.
  */
 export interface TurnTranscripts
 {
@@ -65,7 +65,7 @@ export const turnTranscripts = (sessionId: string, config: Pick<KernelConfig, "s
 });
 
 /**
- * 실행기의 물음 하나에 답을 짓는다. 판정이 실패해도 답은 보낸다(쓰기는 `ok: false`, 읽기는 `null`). 쓰기를 차례대로 세우는 일은 부르는 쪽(`real.ts`)이 한다.
+ * 실행기의 질문 하나에 답을 짓는다. 판정이 실패해도 답은 보낸다(쓰기는 `ok: false`, 읽기는 `null`). 쓰기를 차례대로 세우는 일은 호출하는 쪽(`real.ts`)이 한다.
  */
 export const transcriptAnswer = (transcripts: TurnTranscripts | undefined, message: Extract<FromRunner, { type: "transcript.append" | "transcript.load" }>): Promise<ToRunner> =>
 {

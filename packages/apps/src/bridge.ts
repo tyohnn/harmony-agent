@@ -22,7 +22,7 @@ export const PROTOCOL_VERSION = "2026-01-26";
 
 export const DISPLAY_MODES: ReadonlyArray<DisplayMode> = ["inline", "fullscreen", "pip"];
 
-/** 화면이 댓글의 고정점을 스스로 고른다고 적는 칸(`appCapabilities.experimental` 의 키) */
+/** 화면이 댓글의 고정점을 스스로 선택한다고 적는 칸(`appCapabilities.experimental` 의 키) */
 export const COMMENTS_CAPABILITY = "os-playground/comments";
 
 export type RequestId = string | number;
@@ -82,7 +82,7 @@ const requestAction = (id: RequestId, method: string, params: Readonly<Record<st
         {
             const capabilities = isRecord(params.appCapabilities) ? params.appCapabilities : {};
             const modes = Array.isArray(capabilities.availableDisplayModes) ? capabilities.availableDisplayModes.filter(isMode) : [];
-            // ⚠ 스스로 고르는 화면(os-playground/comments)이면 심은 스크립트가 대신 고르지도 핀을 세우지도 않는다
+            // ⚠ 스스로 선택하는 화면(os-playground/comments)이면 심은 스크립트가 대신 선택하지도 핀을 세우지도 않는다
             const selfAnchoring = isRecord(capabilities.experimental) && isRecord(capabilities.experimental[COMMENTS_CAPABILITY]);
 
             return { kind: "initialize", id, displayModes: modes, selfAnchoring };
@@ -281,7 +281,7 @@ export const failure = (id: RequestId, code: number, message: string) => ({ json
 /**
  * 화면을 내리기 전에 보내는 요청(MCP Apps 의 `ui/resource-teardown`). 화면이 저장할 것을 저장할 틈을 준다.
  *
- * ⚠ 호스트는 답을 기다리지 않는다. React 가 요소를 지우는 일을 늦출 수 없어서, 화면이 답하기 전에 iframe 이 사라질 수 있다.
+ * ⚠ 호스트는 답을 기다리지 않는다. React 가 요소를 삭제하는 일을 늦출 수 없어서, 화면이 답하기 전에 iframe 이 사라질 수 있다.
  */
 export const teardown = (id: RequestId) => ({ jsonrpc: "2.0" as const, id, method: "ui/resource-teardown", params: {} });
 
@@ -301,15 +301,15 @@ export const progress = (token: RequestId, value: number, total?: number, messag
 
 export const contextChanged = (changed: Readonly<Record<string, unknown>>) => notification("ui/notifications/host-context-changed", changed);
 
-/** `window.openai` 흉내에게 바뀐 값을 알린다. 흉내는 받은 값을 싣고 `openai:set_globals` 사건을 낸다 */
+/** `window.openai` 흉내에게 바뀐 값을 알린다. 흉내는 받은 값을 싣고 `openai:set_globals` 이벤트를 낸다 */
 export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notification("openai/set_globals", { globals });
 
 /** 화면 안의 기록을 그 깊이로 옮긴다. 창의 기록이 뒤로 · 앞으로 움직였을 때(「뒤로」 단추 · 브라우저) 보낸다 */
 export const navigate = (depth: number) => notification("openai/navigate", { depth });
 
 /**
- * 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 선택한 자리가 창으로 온다. `self` 면 화면이 스스로 고르는 화면이라 심은 스크립트는 고르지 않고
- * 화면에 사건(`os:comment-mode`)으로만 전한다.
+ * 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 선택한 자리가 창으로 온다. `self` 면 화면이 스스로 선택하는 화면이라 심은 스크립트는 선택하지 않고
+ * 화면에 이벤트(`os:comment-mode`)으로만 전한다.
  */
 export const commentMode = (on: boolean, self: boolean) => notification("os/comment-mode", { on, self });
 

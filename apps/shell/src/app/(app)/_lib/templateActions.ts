@@ -18,15 +18,15 @@ import { callRoute, readRoute, type RouteHandler } from "./route";
 
 /**
  * 템플릿의 바꾸기(Server Action, 2026-11-12). 상세의 저장 · 복제, 넣기 마법사의 계획 보기 · 넣기, 팀 정보 창의 「이 팀으로 템플릿 만들기」 ·
- * 「템플릿으로 프로젝트 만들기」가 `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
+ * 「템플릿으로 프로젝트 만들기」가 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다. 관문 · 몸의 검증 · 422 의 고칠 곳 · 409 의 판정이 창구와 한 길이다.
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다. 관문 · 몸의 검증 · 422 의 고칠 곳 · 409 의 판정이 창구와 한 길이다.
  * ⚠ 422 의 `issues` 는 화면이 칸 아래에 적으므로 `readRoute` 가 아니라 답을 그대로 받아 `checkedOf` 로 읽는다.
  * ⚠ 저장만 끝나면 `refresh()` 로 서버가 상세를 다시 그린다(409 도 그사이 바뀐 판을 다시 읽어야 맞다). 복제 · 넣기 · 팀으로 만들기는 다른 화면으로 옮겨 가므로 다시 그리지 않는다.
  */
 const failed = (error: unknown): Checked<never> =>
 {
-    console.error("[shell] 템플릿 창구를 서버에서 부르다가 멈췄어요", error);
+    console.error("[shell] 템플릿 창구를 서버에서 호출하다가 멈췄어요", error);
 
     return { ok: false, status: 500, error: "잠시 뒤 다시 해 주세요.", issues: [] };
 };
@@ -81,7 +81,7 @@ export async function injectTemplateAction(id: string, draft: InjectDraft): Prom
 
 const Opened = Schema.Struct({ id: Schema.String });
 
-/** 팀이 도는 템플릿의 프로젝트 템플릿대로 프로젝트를 연다. 팀 코디네이터가 없으면 409 다 */
+/** 팀이 실행되는 템플릿의 프로젝트 템플릿대로 프로젝트를 연다. 팀 코디네이터가 없으면 409 다 */
 export async function openFromTemplateAction(teamId: string, name: string): Promise<Sent<typeof Opened.Type>>
 {
     return readRoute(Opened, teamProjectsPost, paths.teamTemplateProjectsApi(teamId), { method: "POST", params: { id: teamId }, body: { name } });

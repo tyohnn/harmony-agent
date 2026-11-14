@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 커넥터의 도구 권한(2026-11-08). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 커넥터의 도구 권한(2026-11-08). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 줄을 적고 읽기만 한다. 누가 고칠 수 있는지(조직 소유자)와 읽기 · 쓰기 가르기는 커널과 도메인이 정한다.
  */
@@ -35,7 +35,7 @@ export const toolPermissionContract = (ready: () => Promise<Store>, A: string, B
         expect(await store.listToolPermissions(A, appId)).toEqual(again);
     });
 
-    it("정책 없이 바꾸면 그 줄을 지워 정하지 않은 상태로 돌아가고, 같은 요청의 나머지는 적힌다", async () =>
+    it("정책 없이 바꾸면 그 줄을 삭제해 정하지 않은 상태로 돌아가고, 같은 요청의 나머지는 적힌다", async () =>
     {
         const store = await ready();
         const appId = app();
@@ -62,7 +62,7 @@ export const toolPermissionContract = (ready: () => Promise<Store>, A: string, B
         expect((await store.listTenantToolPermissions(A)).filter((row) => row.appId === first || row.appId === second)).toHaveLength(3);
     });
 
-    it("앱의 줄을 모두 지우면 지운 수를 돌려주고 다시 읽히지 않는다", async () =>
+    it("앱의 줄을 모두 삭제하면 삭제한 수를 돌려주고 다시 읽히지 않는다", async () =>
     {
         const store = await ready();
         const appId = app();
@@ -87,7 +87,7 @@ export const toolPermissionContract = (ready: () => Promise<Store>, A: string, B
         expect((await store.listTenantToolPermissions(A)).filter((row) => row.appId === appId).map((row) => row.tenantId)).toEqual([A]);
     });
 
-    it("두 조직: ToolPermissionStore.changeToolPermissions · ToolPermissionStore.deleteToolPermissions 는 다른 조직의 줄을 고치거나 지우지 못한다", async () =>
+    it("두 조직: ToolPermissionStore.changeToolPermissions · ToolPermissionStore.deleteToolPermissions 는 다른 조직의 줄을 고치거나 삭제하지 못한다", async () =>
     {
         const store = await ready();
         const appId = app();

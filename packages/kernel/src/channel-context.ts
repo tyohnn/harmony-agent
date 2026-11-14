@@ -9,7 +9,7 @@ import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile } from "./drive-bytes";
 import { live } from "./registry";
 
-/** 이름을 모르는 사람. 12b 전의 말은 누가 했는지 사건에 없어서 세션을 연 사람(`openedBy`)의 이름으로 적는다 */
+/** 이름을 모르는 사람. 12b 전의 말은 누가 했는지 이벤트에 없어서 세션을 연 사람(`openedBy`)의 이름으로 적는다 */
 export const PERSON = "사람";
 
 /**
@@ -17,11 +17,11 @@ export const PERSON = "사람";
  *
  * ⚠ **구성원인지는 도메인의 `channelAgents` 하나로 정한다.** 팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 · 진행
  *    담당이다. 에이전트는 자기가 구성원인 채널만 읽고 찾는다(사람의 결정).
- * ⚠ **스레드의 말은 그 스레드 세션들의 사건에서 모은다.** 스레드에 따로 쌓이는 메시지 표는 없다(`2026-11-05-채널-메시지와-스레드-세션의-표.md`).
- *    사람의 말은 `user.said`, 에이전트의 답은 차례 끝의 `session.finished.result` 다. 본문에서 연 세션의 첫 말은 뿌리 메시지에서 멘션만
+ * ⚠ **스레드의 말은 그 스레드 세션들의 이벤트에서 모은다.** 스레드에 따로 쌓이는 메시지 표는 없다(`2026-11-05-채널-메시지와-스레드-세션의-표.md`).
+ *    사람의 메시지는 `user.said`, 에이전트의 답은 턴 끝의 `session.finished.result` 다. 본문에서 연 세션의 첫 메시지는 뿌리 메시지에서 멘션만
  *    뺀 것이라 한 번만 적는다.
  * ⚠ 채널 공간의 파일은 커널의 자격으로 바로 읽고 쓴다(`readChannelFile` · `writeChannelFile`). 에이전트의 자격으로 쓰는 길은 드라이브
- *    API 이고, 이 둘은 그날 일지처럼 커널이 사건에서 옮겨 쓰는 것과 브리핑에 넣을 글을 읽는 데만 쓴다.
+ *    API 이고, 이 둘은 그날 일지처럼 커널이 이벤트에서 옮겨 쓰는 것과 브리핑에 넣을 글을 읽는 데만 쓴다.
  */
 export interface ChannelInfo
 {
@@ -111,7 +111,7 @@ export const memberChannel = async (scope: ChannelScope, instanceId: string, con
     return info !== undefined && isMember(info, instanceId) ? info : undefined;
 };
 
-/** 세션의 사건과 그 사건의 시계. 도는 세션은 메모리의 것을, 아니면 장부의 것을 읽는다 */
+/** 세션의 이벤트와 그 이벤트의 시계. 실행되는 세션은 메모리의 것을, 아니면 장부의 것을 읽는다 */
 export interface Timeline
 {
     readonly record: SessionRecord;
@@ -132,11 +132,11 @@ const iso = (timeline: Timeline, at: number): string => new Date(timeline.starte
 
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/** 본문에서 연 세션의 첫 말인가. 받는 이에게는 멘션을 뺀 뿌리 메시지가 가므로 멘션을 빼고 견준다 */
+/** 본문에서 연 세션의 첫 메시지인가. 받는 이에게는 멘션을 뺀 뿌리 메시지가 가므로 멘션을 빼고 견준다 */
 const echoesRoot = (text: string, root: ChannelMessage, names: ReadonlyArray<string>): boolean =>
     flat(stripMentions(text, names)) === flat(stripMentions(root.text, names));
 
-/** 뿌리 메시지를 스레드의 첫 말로 옮긴다 */
+/** 뿌리 메시지를 스레드의 첫 메시지로 옮긴다 */
 export const rootLine = (root: ChannelMessage, info: ChannelInfo): ThreadLine => ({
     at: root.at,
     who: info.names.get(root.author.type === "user" ? root.author.userId : root.author.instanceId) ?? PERSON,
@@ -147,8 +147,8 @@ export const rootLine = (root: ChannelMessage, info: ChannelInfo): ThreadLine =>
 /**
  * 코디네이터가 그 배포에게 넘긴 스레드인가. `thread.open` 이 남긴 뿌리 메시지(`@팀원 제목`)를 그 채널의 코디네이터가 썼으면 그렇다.
  *
- * ⚠ 쓴 이만 보지 않고 첫 멘션까지 본다. 코디네이터는 소개(11b)처럼 일을 넘기지 않는 말도 본문에 쓰고, 사람이 그 스레드에서 팀원을 부르면
- *    그 말은 위임장이 아니라 사람의 말이다.
+ * ⚠ 쓴 이만 보지 않고 첫 멘션까지 본다. 코디네이터는 소개(11b)처럼 일을 넘기지 않는 말도 본문에 쓰고, 사람이 그 스레드에서 팀원을 멘션하면
+ *    그 말은 위임장이 아니라 사람의 메시지이다.
  */
 export const delegatedBy = (root: ChannelMessage, info: ChannelInfo, instanceId: string): Callable | undefined =>
 {
@@ -161,7 +161,7 @@ export const delegatedBy = (root: ChannelMessage, info: ChannelInfo, instanceId:
         : undefined;
 };
 
-/** 세션 하나에 선 스레드의 말. 사람의 말(코디네이터가 연 스레드의 첫 말은 위임장, 코디네이터가 전한 말은 그 이의 말)과 차례마다의 마지막 답이다 */
+/** 세션 하나에 선 스레드의 말. 사람의 메시지(코디네이터가 연 스레드의 첫 메시지는 위임장, 코디네이터가 전한 말은 그 이의 말)와 턴마다의 마지막 답이다 */
 export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: ChannelInfo): ReadonlyArray<ThreadLine> =>
 {
     const instanceId = timeline.record.instanceId;
@@ -178,7 +178,7 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
 
             said += 1;
 
-            // ⚠ 코디네이터가 전한 말(10c-4)은 사람의 말이 아니라 전한 이의 말로 선다. 새 스레드를 열며 보낸 말은 위임장이다
+            // ⚠ 코디네이터가 전한 말(10c-4)은 사람의 메시지가 아니라 전한 이의 말로 선다. 새 스레드를 열며 보낸 메시지는 위임장이다
             if (event.relay !== undefined)
             {
                 return [{ at: iso(timeline, at), who: event.relay.from.name, role: event.relay.via === "thread.open" ? "coordinator" : "relay", text: event.text, sessionId: timeline.record.id }];
@@ -199,7 +199,7 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
     });
 };
 
-/** 스레드의 세션들. 연 차례다 */
+/** 스레드의 세션들. 연 턴이다 */
 export const threadSessions = async (messageId: string, config: KernelConfig): Promise<ReadonlyArray<SessionRecord>> =>
     [...await config.store.listSessions(config.tenantId, { threadIds: [messageId] })].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 
@@ -220,8 +220,8 @@ export const coordinatorThreadsOf = async (info: ChannelInfo, config: KernelConf
 };
 
 /**
- * 스레드의 말 모두(뿌리 메시지 다음, 시각 차례). `exclude` 의 세션에 선 말은 뺀다. 코디네이터의 채널 세션에서 그 스레드로 온 사람의 말과 코디네이터의
- * 답도 스레드의 말로 선다(10c-5). 스레드의 에이전트가 코디네이터에게 보낸 말은 그 에이전트의 세션에 이미 있어 싣지 않는다.
+ * 스레드의 말 모두(뿌리 메시지 다음, 시각 차례). `exclude` 의 세션에 선 말은 뺀다. 코디네이터의 채널 세션에서 그 스레드로 온 사람의 메시지와 코디네이터의
+ * 답도 스레드의 말로 선다(10c-5). 스레드의 에이전트가 코디네이터에게 보낸 메시지는 그 에이전트의 세션에 이미 있어 싣지 않는다.
  */
 export const threadLines = async (root: ChannelMessage, info: ChannelInfo, config: KernelConfig, exclude?: string): Promise<ReadonlyArray<ThreadLine>> =>
 {
@@ -299,7 +299,7 @@ export const writeChannelFile = async (
 export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelRhythm> => rhythmOf((await readChannelFile(scope, SETTINGS_PATH, config))?.content);
 
 /**
- * 그 스레드 세션이 뿌리 메시지를 쓴 배포 자신의 스레드인가(2026-11-11). 코디네이터가 `thread.open` 을 맡을 이 없이 불러 연 스레드가 그렇다.
+ * 그 스레드 세션이 뿌리 메시지를 쓴 배포 자신의 스레드인가(2026-11-11). 코디네이터가 `thread.open` 을 맡을 이 없이 호출해 연 스레드가 그렇다.
  * 맡긴 스레드는 뿌리를 쓴 코디네이터와 세션의 팀원이 달라서, 사람이 멘션해 연 세션은 뿌리를 사람이 써서 자기 스레드가 아니다.
  */
 export const ownThread = (root: Pick<ChannelMessage, "author">, session: { readonly instanceId?: string }): boolean =>
@@ -328,7 +328,7 @@ export const openOwnThreads = async (scope: ChannelScope, instanceId: string, co
 
 /**
  * 코디네이터가 팀원에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@팀원 제목`)를 남기고, 그 아래 스레드에 팀원을
- * 위임장과 함께 부른다(`callIntoThread`). 위임장에는 사슬의 꼬리표와 코디네이터가 고른 것을 싣는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
+ * 위임장과 함께 호출한다(`callIntoThread`). 위임장에는 사슬의 꼬리표와 코디네이터가 선택한 것을 싣는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
  * 맡을 이가 코디네이터 자신이면(2026-11-11) 본문에 제목만 남기고 그 아래 코디네이터의 스레드 세션을 연다.
  */
 export const openThreadFor = async (

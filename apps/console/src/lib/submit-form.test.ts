@@ -7,7 +7,7 @@ import { accountFormOf, accountProblem, blankAccount, blankForm, deletable, draf
 
 const positive = Array.from({ length: 5 }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tool: "list_cards", expected: `보임 ${index}` }));
 
-const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}`, expected: "" }));
+const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 호출할 장면 ${index}`, prompt: `딴 말 ${index}`, expected: "" }));
 
 const packaged = (publication: Partial<Packaged["publication"]> = {}): Packaged => packagedOf({ review: { positive, negative }, publication: { countries: [], translations: {}, ...publication } });
 

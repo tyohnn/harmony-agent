@@ -9,15 +9,15 @@ import { getApp } from "./apps";
 import { type KernelConfig } from "./config";
 
 /**
- * 개발자 대시보드의 기록(9단계). 앱 개발자가 쌓인 대화에서 제 앱이 어떻게 쓰였는지 본다. 실행 중의 앱 API(7단계의 열쇠)와 따로 선다.
+ * 개발자 대시보드의 기록(9단계). 앱 개발자가 쌓인 대화에서 제 앱이 어떻게 쓰였는지 본다. 실행 중의 앱 API(7단계의 키)와 따로 선다.
  *
- * ⚠ **범위는 실행 중과 같다.** 세션마다 그 앱이 지금 가진 권한으로 `conversationFor` 를 지난 메시지만 싣는다. 그 앱의 도구가 불리지 않은
+ * ⚠ **범위는 실행 중과 같다.** 세션마다 그 앱이 지금 가진 권한으로 `conversationFor` 를 지난 메시지만 싣는다. 그 앱의 도구가 호출되지 않은
  *    세션은 싣지 않는다. 동의를 거두면 대시보드의 범위도 그 자리에서 좁아진다.
  * ⚠ **사람과 에이전트의 이름은 기본으로 가명이다.** 다이제스트는 `KERNEL_PSEUDONYM_SECRET`(없으면 `KERNEL_APP_SECRET`)과 조직 · 앱 · 종류 ·
  *    번호로 짓는다. 그래서 같은 앱의 기록에서는 같은 사람이 늘 같은 가명이고, 다른 앱과는 이어 볼 수 없다. 비밀이 없으면 번호를 아는 쪽은
  *    가명을 되짚을 수 있으니, 배포한 서버는 비밀을 넣는다.
- * ⚠ 쓰임새는 모델이 부른 도구(세션의 사건)와 화면이 부른 도구 · 서버 API(앱이 한 일)를 함께 센다.
- * ⚠ v0 은 부를 때마다 조직의 세션을 모두 읽는다. 세션이 많아지면 앱마다 쓰인 세션의 색인을 둔다.
+ * ⚠ 사용량은 모델이 호출한 도구(세션의 이벤트)와 화면이 호출한 도구 · 서버 API(앱이 한 일)를 함께 센다.
+ * ⚠ v0 은 호출할 때마다 조직의 세션을 모두 읽는다. 세션이 많아지면 앱마다 쓰인 세션의 색인을 둔다.
  */
 export interface DeveloperRecords
 {
@@ -29,7 +29,7 @@ export interface DeveloperRecords
 }
 
 /**
- * 앱 하나에서만 이어지는 가명의 다이제스트. 개발자 기록의 가명과 화면이 부른 도구의 힌트(`openai/subject` · `openai/organization` ·
+ * 앱 하나에서만 이어지는 가명의 다이제스트. 개발자 기록의 가명과 화면이 호출한 도구의 힌트(`openai/subject` · `openai/organization` ·
  * `openai/session`)가 같은 비밀 · 같은 방식으로 짓는다. 앱이 다르면 같은 사람도 다른 값이다.
  */
 export const pseudonymDigest = (tenantId: string, appId: string, env: NodeJS.ProcessEnv = process.env): ((kind: NamedKind | "organization" | "session", id: string) => string) =>
@@ -52,9 +52,9 @@ const namesOf = async (config: KernelConfig): Promise<ReadonlyArray<Named>> =>
 };
 
 /**
- * 부르는 쪽이 볼 수 있는 세션(보관한 것도). 시스템(앱 스토어의 대화 공유)은 모두 본다.
+ * 호출하는 쪽이 볼 수 있는 세션(보관한 것도). 시스템(앱 스토어의 대화 공유)은 모두 본다.
  *
- * ⚠ **사람이 부르면 그 사람이 볼 수 있는 세션만 읽는다**(12b). 가명은 권한이 아니다. 남의 DM · 비공개 채널의 대화를 기록에 싣지 않는다.
+ * ⚠ **사람이 호출하면 그 사람이 볼 수 있는 세션만 읽는다**(12b). 가명은 권한이 아니다. 남의 DM · 비공개 채널의 대화를 기록에 싣지 않는다.
  */
 const allSessions = async (config: KernelConfig): Promise<ReadonlyArray<SessionRecord>> =>
 {

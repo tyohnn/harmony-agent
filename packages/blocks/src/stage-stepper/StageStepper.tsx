@@ -28,7 +28,7 @@ const OPTIONAL_STRIPES =
  *
  * ⚠ **`style` 이 아니라 클래스로 둔다.** 세 갈래가 값이 아니라 자리로만 갈려서 클래스로
  *    표현되고, className 이라야 호출부가 덮을 수 있다(블록 규약 2). 파고드는 깊이 10px 은
- *    무늬와 같은 까닭으로 리터럴이다.
+ *    무늬와 같은 이유로 리터럴이다.
  */
 const CLIP_ONLY = "";
 const CLIP_FIRST = "[clip-path:polygon(0_0,calc(100%_-_10px)_0,100%_50%,calc(100%_-_10px)_100%,0_100%)]";
@@ -61,7 +61,7 @@ const STATUS_TEXT: Record<StageStepStatus, string> = {
     todo: "text-foreground-subtle",
 };
 
-/** 범례의 차례. 진행의 순서가 아니라 읽는 사람이 궁금해하는 순서다 */
+/** 범례의 턴. 진행의 순서가 아니라 읽는 사람이 궁금해하는 순서다 */
 const LEGEND_ORDER: ReadonlyArray<StageStepStatus> = ["done", "current", "optional", "hold", "todo"];
 
 function clipOf(first: boolean, last: boolean): string
@@ -82,7 +82,7 @@ function clipOf(first: boolean, last: boolean): string
 /**
  * 갈매기로 그리는 단계 띠.
  *
- * Stepper 와 따로 서는 까닭은 상태의 축이 다르기 때문이다. 저쪽 넷은 절차를 어디까지
+ * Stepper 와 따로 서는 이유는 상태의 축이 다르기 때문이다. 저쪽 넷은 절차를 어디까지
  * 밟았는지를 말하고 이쪽 다섯은 단계마다의 처지를 말하는데, 홀딩과 옵션은 앞뒤 순서로
  * 설명되지 않아서 저쪽 계약에 끼워 넣을 수 없다. 기존 계약을 비틀면 지금 Stepper 를 쓰는
  * 자리가 함께 다친다.

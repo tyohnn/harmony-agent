@@ -14,7 +14,7 @@ const CONSOLE_LIMIT = 200;
  * ⚠ 열 때마다(`reconnect`) 보기 키를 새로 받는다. 키는 첫 메시지로만 보내고 주소에 싣지 않는다.
  * ⚠ 프레임은 ack 로 한 장씩 받는다. 그린 뒤에 `seq` 를 돌려보내야 다음 프레임이 온다.
  * ⚠ 좌표는 그림이 덮는 페이지로 되돌린다(`pageSize`). 실물의 `deviceHeight` 는 그림의 높이와 다르다.
- * ⚠ 다시 열 때 갈 주소를 주면(`reconnect(url)`) 그 열기 하나에 실어 보낸다. 열리는 중에 주소를 따로 보내면 창구를 두 번 부른다.
+ * ⚠ 다시 열 때 갈 주소를 주면(`reconnect(url)`) 그 열기 하나에 실어 보낸다. 열리는 중에 주소를 따로 보내면 창구를 두 번 호출한다.
  * ⚠ 콘솔은 이 사이드 패널이 이어진 뒤에 온 줄만 있다. 지난 줄은 스트림이 다시 보내지 않는다. 오래된 줄부터 `CONSOLE_LIMIT` 을 넘으면 버린다.
  */
 export type StreamPhase =
@@ -29,7 +29,7 @@ export interface BrowserStream
     readonly phase: StreamPhase;
     /** 자리의 브라우저에 지금 떠 있는 주소 */
     readonly current: string;
-    /** 자리의 브라우저의 탭들. 스트림이 `tabs` 로 보낸 차례 그대로다 */
+    /** 자리의 브라우저의 탭들. 스트림이 `tabs` 로 보낸 턴 그대로다 */
     readonly tabs: ReadonlyArray<BrowserTab>;
     /** 그린 프레임의 수 */
     readonly frames: number;

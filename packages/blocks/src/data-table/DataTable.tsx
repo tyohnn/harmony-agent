@@ -405,7 +405,7 @@ export function DataTableRoot<Row extends DataRow>(props: DataTableProps<Row>)
         copyRange, reorderRows, reorderColumns, labels, rowActions, bulkActions, renderExpanded, emptyTitle, emptyDescription, onRowPress,
     ]);
 
-    // React context 는 타입 매개변수를 지우지 못한다. 서브컴포넌트는 행을 DataRow 로만 다루므로 이 경계 한 곳에서만 넓힌다.
+    // React context 는 타입 매개변수를 삭제하지 못한다. 서브컴포넌트는 행을 DataRow 로만 다루므로 이 경계 한 곳에서만 넓힌다.
     const erased = contextValue as unknown as DataTableContextValue;
 
     const body = children ?? (

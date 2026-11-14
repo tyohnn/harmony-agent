@@ -8,8 +8,8 @@ import type { SkillReview } from "./skill-review";
  * ⚠ **판은 사람이 승인해야 선다.** 사람이 올린 판은 곧바로 승인한 판이 되고, 에이전트는 새 판을 제안만 한다(`proposed`). 승인한 판 가운데
  *    가장 높은 번호가 지금 판이다. 거절한 판의 번호는 비어 있는 채로 남는다.
  * ⚠ **스킬은 폴더다**(2026-11-07, 사람의 결정). 루트에 `SKILL.md` 가 있고 스크립트 · 참고 파일이 함께 든다. 판마다 파일 목록(`SkillFile`)이 장부에
- *    서고 바이트는 바이트 저장소에 해시를 열쇠로 둔다. `SKILL.md` 의 글은 판의 `content` 에도 두고 frontmatter 의 `name` 은 스킬의 이름과 같아야 한다.
- * ⚠ 세션이 부르는 이름은 `<이름>` 이다. 앱의 스킬은 `<앱 번호>:<이름>` 이라 겹치지 않는다.
+ *    서고 바이트는 바이트 저장소에 해시를 키로 둔다. `SKILL.md` 의 글은 판의 `content` 에도 두고 frontmatter 의 `name` 은 스킬의 이름과 같아야 한다.
+ * ⚠ 세션이 호출하는 이름은 `<이름>` 이다. 앱의 스킬은 `<앱 번호>:<이름>` 이라 겹치지 않는다.
  */
 export interface OrgSkill
 {
@@ -27,7 +27,7 @@ export type NewOrgSkill = Pick<OrgSkill, "id" | "name" | "createdBy" | "createdA
 
 export type VersionStatus = "approved" | "proposed" | "rejected";
 
-/** 판의 파일 하나. 바이트는 바이트 저장소에 `sha256` 을 열쇠로 둔다(`SKILL.md` 는 판의 `content` 다) */
+/** 판의 파일 하나. 바이트는 바이트 저장소에 `sha256` 을 키로 둔다(`SKILL.md` 는 판의 `content` 다) */
 export interface SkillFile
 {
     /** 폴더 안의 경로. `/` 로 나누고 `.` · `..` 칸이 없다 */

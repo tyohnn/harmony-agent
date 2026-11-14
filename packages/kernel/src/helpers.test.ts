@@ -49,12 +49,12 @@ describe("작업 폴더의 파일", () =>
     });
 });
 
-describe("입력칸에서 고른 것", () =>
+describe("입력칸에서 선택한 것", () =>
 {
     const direct = localConfig({ PATH: "", CLAUDE_API_KEY: "k" }, "/");
     const gateway = localConfig({ PATH: "", AI_GATEWAY_API_KEY: "g" }, "/");
 
-    it("고른 모델은 열쇠의 길에 맞는 이름으로 넘기고, 고르지 않으면 설정의 모델을 쓴다", () =>
+    it("선택한 모델은 키의 길에 맞는 이름으로 넘기고, 선택하지 않으면 설정의 모델을 쓴다", () =>
     {
         expect(sdkOptions(direct, { model: "haiku-5.5" }).model).toBe("claude-haiku-5-5");
         expect(sdkOptions(gateway, { model: "haiku-5.5" }).model).toBe("anthropic/claude-haiku-5.5");

@@ -10,11 +10,11 @@ import { inOrg, isOrgOwner, isParticipant, isTeamMember, visibilityOf, type Acto
  *    이미 같은 조직의 행과 그 조직의 명부(`Roster`)만 받는다.
  * ⚠ **대화의 주인은 대화가 열린 자리가 정한다.** 채널의 스레드와 코디네이터의 채널 세션은 그 채널 것이라 그 채널을 볼 수 있는 사람이 모두
  *    보고(Slack), DM 과 배포 없는 「최근 세션」은 연 사람 것이라 그 사람만 본다(ChatGPT). 사람 없이 열렸고 채널에도 서지 않은 세션(일정 ·
- *    웹훅 · 앱 이벤트로 깨운 배포의 세션)은 조직의 누구나 본다.
+ *    웹훅 · 앱 이벤트로 실행한 배포의 세션)은 조직의 누구나 본다.
  * ⚠ **채널은 공개와 비공개다.** 공개 채널은 조직의 사람 누구나 보고, 비공개 채널은 구성원만 본다. 채널을 볼 수 있는 사람이 곧 그 채널의
- *    드라이브 공간을 읽을 수 있는 사람이라 드라이브의 `canRead` 도 `seesChannel` 을 부른다.
+ *    드라이브 공간을 읽을 수 있는 사람이라 드라이브의 `canRead` 도 `seesChannel` 을 호출한다.
  * ⚠ **조직의 소유자는 비공개 채널과 남의 DM 도 본다.** 10a 의 드라이브 규칙(소유자는 모든 공간을 읽는다)을 12b 는 바꾸지 않았다. 정해지면
- *    `isOrgOwner` 를 부르는 두 자리만 고친다.
+ *    `isOrgOwner` 를 호출하는 두 자리만 고친다.
  * ⚠ 스레드는 채널의 메시지 하나라서 채널을 볼 수 있으면 스레드도 본다.
  */
 export type { ChannelVisibility } from "./team";
@@ -76,13 +76,13 @@ export const seesChannel = (roster: Roster, actor: Actor, channel: ChannelScope)
 
 const personActor = (principal: Extract<Principal, { kind: "person" }>): Actor => ({ type: "user", userId: principal.userId });
 
-/** 부르는 쪽이 그 채널을 보는가. 시스템은 명부에 있는 채널을 모두 본다. 볼 수 없는 채널은 목록에서 빠지고 상세는 없는 것이다 */
+/** 호출하는 쪽이 그 채널을 보는가. 시스템은 명부에 있는 채널을 모두 본다. 볼 수 없는 채널은 목록에서 빠지고 상세는 없는 것이다 */
 export const canSeeChannel = (principal: Principal, channel: ChannelScope, roster: Roster): boolean =>
     principal.kind === "system" ? channelVisibility(roster, channel) !== undefined : seesChannel(roster, personActor(principal), channel);
 
 /**
- * 그 채널에서 에이전트를 부를 수 있는가(본문에 말 남기기 · 스레드에 답하기). 그 채널의 구성원이어야 한다(사람의 결정). 부른 사람이 그
- * 차례의 비용과 승인의 주인이다. 소유자도 구성원이어야 부른다.
+ * 그 채널에서 에이전트를 멘션할 수 있는가(본문에 말 남기기 · 스레드에 답하기). 그 채널의 구성원이어야 한다(사람의 결정). 호출한 사람이 그
+ * 턴의 비용과 승인의 주인이다. 소유자도 구성원이어야 호출한다.
  */
 export const canCallAgents = (principal: Principal, channel: ChannelScope, roster: Roster): boolean =>
     principal.kind === "system" ? channelVisibility(roster, channel) !== undefined : isChannelMember(roster, channel, personActor(principal));
@@ -108,7 +108,7 @@ export interface SessionSeat
  *
  * - `channel`: 채널의 스레드 · 코디네이터의 채널 세션. 그 채널을 볼 수 있는 사람들이다.
  * - `person`: DM · 배포 없는 「최근 세션」. 연 사람 하나다.
- * - `org`: 사람 없이 열렸고 채널에도 서지 않은 세션(일정 · 웹훅 · 앱 이벤트로 깨운 배포의 세션, 12 전의 세션). 조직의 누구나 본다.
+ * - `org`: 사람 없이 열렸고 채널에도 서지 않은 세션(일정 · 웹훅 · 앱 이벤트로 실행한 배포의 세션, 12 전의 세션). 조직의 누구나 본다.
  */
 export type Audience =
     | { readonly kind: "channel"; readonly channel: ChannelScope }
@@ -138,7 +138,7 @@ export const sameAudience = (left: Audience, right: Audience): boolean =>
     }
 };
 
-/** 부르는 쪽이 그 청중에 드는가. 시스템은 늘 든다 */
+/** 호출하는 쪽이 그 청중에 드는가. 시스템은 늘 든다 */
 export const inAudience = (principal: Principal, audience: Audience, roster: Roster): boolean =>
 {
     if (principal.kind === "system")
@@ -158,14 +158,14 @@ export const inAudience = (principal: Principal, audience: Audience, roster: Ros
     }
 };
 
-/** 부르는 쪽이 그 세션을 보는가. 볼 수 없는 세션은 목록에서 빠지고 상세는 없는 것이다(부재) */
+/** 호출하는 쪽이 그 세션을 보는가. 볼 수 없는 세션은 목록에서 빠지고 상세는 없는 것이다(부재) */
 export const canSeeSession = (principal: Principal, seat: SessionSeat, roster: Roster): boolean => inAudience(principal, audienceOf(seat), roster);
 
 /**
- * 그 승인 물음에 답할 수 있는가. 공유 스레드의 승인은 그 차례를 시작한 사람만 한다(사람의 결정). 다른 구성원에게는 기다리는 중으로만 보인다.
+ * 그 승인 질문에 답할 수 있는가. 공유 스레드의 승인은 그 턴을 시작한 사람만 한다(사람의 결정). 다른 구성원에게는 기다리는 중으로만 보인다.
  *
- * ⚠ 사람 없이 시작한 차례(에이전트가 전한 말 · 일정 · 웹훅)는 시작한 사람이 없다. 그때는 그 세션을 볼 수 있는 사람이 답한다. 그 세션을
- *    볼 수 있는지는 부르는 쪽이 먼저 판정한다(`canSeeSession`).
+ * ⚠ 사람 없이 시작한 턴(에이전트가 전한 말 · 일정 · 웹훅)은 시작한 사람이 없다. 그때는 그 세션을 볼 수 있는 사람이 답한다. 그 세션을
+ *    볼 수 있는지는 호출하는 쪽이 먼저 판정한다(`canSeeSession`).
  */
 export const canApprove = (principal: Principal, startedBy: string | undefined): boolean =>
     startedBy === undefined || (principal.kind === "person" && principal.userId === startedBy);

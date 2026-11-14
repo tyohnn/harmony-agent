@@ -6,10 +6,10 @@ import type { SandboxNetworkPolicy } from "@os-playground/agents";
  */
 export const SANDBOX_ROOT = "/vercel/sandbox";
 
-/** 샌드박스의 기본 사용자(`vercel-sandbox`)의 HOME. 서버가 기본 사용자로 돌리는 명령(설치 · 문지기)에 쓴다 */
+/** 샌드박스의 기본 사용자(`vercel-sandbox`)의 HOME. 서버가 기본 사용자로 실행하는 명령(설치 · 문지기)에 쓴다 */
 export const SANDBOX_DEFAULT_HOME = "/home/vercel-sandbox";
 
-/** 실행기 · SDK · 도구가 도는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
+/** 실행기 · SDK · 도구가 실행되는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
 export const SANDBOX_AGENT = { name: "os-agent", uid: 4242 } as const;
 
 /** 에이전트 사용자가 쓸 수 있는 자리는 `seat` 밑뿐이다. `runner` · `plugins` 는 기본 사용자의 것이라 에이전트가 고치지 못한다 */
@@ -25,7 +25,7 @@ export const SANDBOX_PATHS = {
     sample: `${SANDBOX_ROOT}/.sample`,
     /** 브라우저(13b): agent-browser 의 설치와 보기 목록. 기본 사용자의 것이다 */
     browser: `${SANDBOX_ROOT}/.browser`,
-    /** 브라우저(13b)의 프로필. 데몬이 에이전트 사용자로 돌아 그 사용자의 자리에 둔다 */
+    /** 브라우저(13b)의 프로필. 데몬이 에이전트 사용자로 실행되어 그 사용자의 자리에 둔다 */
     browserProfile: `${SANDBOX_ROOT}/seat/.browser-profile`,
     home: `/home/${SANDBOX_AGENT.name}`,
 } as const;
@@ -45,7 +45,7 @@ export interface SandboxFile
     readonly content: Uint8Array;
 }
 
-/** 샌드박스의 명령을 누구로 돌리는지. root(`sudo`)와 다른 사용자(`user`)는 함께 줄 수 없고, 둘 다 없으면 기본 사용자(`vercel-sandbox`)다 */
+/** 샌드박스의 명령을 누구로 실행하는지. root(`sudo`)와 다른 사용자(`user`)는 함께 줄 수 없고, 둘 다 없으면 기본 사용자(`vercel-sandbox`)다 */
 export type SandboxRunOptions = {
     readonly cwd?: string;
     readonly env?: Readonly<Record<string, string>>;
@@ -58,7 +58,7 @@ export interface SandboxRunResult
     readonly stderr: string;
 }
 
-/** 샌드박스에서 오래 도는 명령 하나. stdin 을 열어 둔다 */
+/** 샌드박스에서 오래 실행되는 명령 하나. stdin 을 열어 둔다 */
 export interface SandboxProcess
 {
     readonly output: AsyncIterable<{ readonly stream: "stdout" | "stderr"; readonly data: string }>;

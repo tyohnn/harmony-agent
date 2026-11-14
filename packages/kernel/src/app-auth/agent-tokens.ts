@@ -32,7 +32,7 @@ const rejected = async (config: KernelConfig, credential: AppCredential, now: Da
     return { kind: "reconnect", reason: "revoked" };
 };
 
-/** 우리 열쇠로 서명한 증서를 토큰 끝점에 내밀어 토큰을 받고 봉인한다 */
+/** 우리 키로 서명한 증서를 토큰 끝점에 내밀어 토큰을 받고 봉인한다 */
 const issueToken = async (config: KernelConfig, key: Buffer, credential: AppCredential, secrets: AgentSecrets, now: Date): Promise<Bearer> =>
 {
     const keys = assertionKeys(config.root);

@@ -5,7 +5,7 @@ import type { Database } from "./postgres-db";
 /**
  * Postgres 장부의 스킬 호출 기록(`os.skill_call`, `20261110002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
- * ⚠ 조직별 질의는 모두 tenant_id 로 좁힌다. `skillPopularity` 만 조직을 가로지르고 `app:` 열쇠의 호출 수 합만 낸다.
+ * ⚠ 조직별 질의는 모두 tenant_id 로 좁힌다. `skillPopularity` 만 조직을 가로지르고 `app:` 키의 호출 수 합만 낸다.
  * ⚠ 사람의 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 적기 전에 걸러 사람 없이 적는다.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

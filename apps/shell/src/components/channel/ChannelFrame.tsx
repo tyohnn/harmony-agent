@@ -8,7 +8,7 @@ import { ChevronDown, Hash, Lock, Star } from "@os-playground/ui/icons";
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
- * 채널 화면의 틀. Slack 의 채널을 따른다(화면 사진): 머리 줄(☆ · 🔒/# 채널 이름 · 팀 코디네이터 · 구성원 수 · ⋮)과 그 아래 탭
+ * 채널 화면의 프레임. Slack 의 채널을 따른다(화면 사진): 머리 줄(☆ · 🔒/# 채널 이름 · 팀 코디네이터 · 구성원 수 · ⋮)과 그 아래 탭
  * (메시지 · 계획 · 메모리 · 파일 및 링크), 그리고 선택한 탭의 본문. 「팀 코디네이터」(프로젝트 채널은 「코디네이터」)는 코디네이터의 채널 세션(채널마다 하나,
  * 10c-5)으로 가는 자리다.
  *

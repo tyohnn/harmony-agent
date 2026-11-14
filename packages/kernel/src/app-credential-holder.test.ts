@@ -21,7 +21,7 @@ import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 
 /**
  * 앱의 자격 증명은 대화가 열린 자리(청중)의 것이다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * 법무법인의 예: 변호사마다 볼 수 있는 사건이 달라서, 한 사람이 맺은 연결이 다른 사람이 보는 대화에 실리면 안 된다.
+ * 법무법인의 예: 변호사마다 볼 수 있는 이벤트가 달라서, 한 사람이 맺은 연결이 다른 사람이 보는 대화에 실리면 안 된다.
  *
  * 명부: 나(소유자)와 동료(구성원). 「인수 준비」는 나와 동료가 든 비공개 팀이고, 「마케팅」은 공개 팀이다. 시험 앱 서버는 OpenID Connect 를 받는다.
  */
@@ -36,7 +36,7 @@ const cast = { secret: "", open: "" };
 
 const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, askQuestion: async () => undefined, signal: new AbortController().signal });
 
-const manifest = (app: OAuthApp) => ({ id: "secure-app", name: "사건 기록", server: { url: app.url }, permissions: [] });
+const manifest = (app: OAuthApp) => ({ id: "secure-app", name: "이벤트 기록", server: { url: app.url }, permissions: [] });
 
 /** 그 사람이 그 주인의 줄을 맺는다. 인가 서버에는 `subject` 로 로그인한다 */
 const connectAs = async (config: KernelConfig, holder: string, subject: string): Promise<ConnectFinish | { readonly ok: false; readonly reason: string }> =>
@@ -65,7 +65,7 @@ const dmOf = async (userId: string): Promise<string> =>
 const inChannel = async (key: string): Promise<string> =>
     (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(key), createdAt: "2026-11-05T00:00:00.000Z" })).id;
 
-/** 그 세션의 차례가 앱 서버에 실을 토큰을 동의한 사람 */
+/** 그 세션의 턴이 앱 서버에 실을 토큰을 동의한 사람 */
 const subjectInTurn = async (sessionId: string): Promise<string | undefined> =>
 {
     const turn = await appTurn([manifest(server as OAuthApp)], sessionId, context(), await withSessionCredentials(sessionId, me));
@@ -119,7 +119,7 @@ afterAll(() =>
 
 describe("부름이 싣는 줄", () =>
 {
-    it("DM 의 차례는 그 사람이 맺은 줄을 싣고, 다른 사람의 DM 에는 싣지 않는다", async () =>
+    it("DM 의 턴은 그 사람이 맺은 줄을 싣고, 다른 사람의 DM 에는 싣지 않는다", async () =>
     {
         await connectAs(me, `person:${LOCAL_USER.id}`, "lawyer-kim");
 
@@ -127,7 +127,7 @@ describe("부름이 싣는 줄", () =>
         expect(await subjectInTurn(await dmOf(COLLEAGUE_USER.id))).toBeUndefined();
     });
 
-    it("사람의 줄은 채널의 차례에 실리지 않는다. 그 사람이 든 비공개 채널에도, 공개 채널에도", async () =>
+    it("사람의 줄은 채널의 턴에 실리지 않는다. 그 사람이 든 비공개 채널에도, 공개 채널에도", async () =>
     {
         await connectAs(colleague, `person:${COLLEAGUE_USER.id}`, "lawyer-lee");
 
@@ -135,7 +135,7 @@ describe("부름이 싣는 줄", () =>
         expect(await subjectInTurn(await inChannel(`team:${cast.open}`))).toBeUndefined();
     });
 
-    it("비공개 채널의 차례는 그 채널의 줄을 싣고, 채널의 줄이 없으면 조직 공개 줄을 싣는다", async () =>
+    it("비공개 채널의 턴은 그 채널의 줄을 싣고, 채널의 줄이 없으면 조직 공개 줄을 싣는다", async () =>
     {
         await connectAs(me, "org", "firm-admin");
 
@@ -212,7 +212,7 @@ describe("누가 줄을 맺는가", () =>
         expect((server as OAuthApp).records.authorize.map((query) => query.get("scope")?.split(" ").includes("openid"))).toEqual([true, false]);
     });
 
-    it("연결 끊기는 그 주인의 줄 하나만 철회하고, 남의 줄은 끊지 못하며, 앱을 지우면 모든 주인의 줄을 지운다", async () =>
+    it("연결 끊기는 그 주인의 줄 하나만 철회하고, 남의 줄은 끊지 못하며, 앱을 삭제하면 모든 주인의 줄을 삭제한다", async () =>
     {
         await connectAs(colleague, `person:${COLLEAGUE_USER.id}`, "lawyer-lee");
         await connectAs(me, "org", "firm-admin");
@@ -230,11 +230,11 @@ describe("누가 줄을 맺는가", () =>
 
 describe("연결을 모아 보는 자리", () =>
 {
-    it("내 연결은 부른 사람의 줄을 앱마다 보이고, 비공개 채널은 그 채널의 줄, 공개 채널은 조직 공개 줄을 보이며 볼 수 없는 채널은 없다", async () =>
+    it("내 연결은 호출한 사람의 줄을 앱마다 보이고, 비공개 채널은 그 채널의 줄, 공개 채널은 조직 공개 줄을 보이며 볼 수 없는 채널은 없다", async () =>
     {
         await connectAs(colleague, `person:${COLLEAGUE_USER.id}`, "lawyer-lee");
 
-        expect(await connectionsFor("me", colleague)).toMatchObject({ holder: `person:${COLLEAGUE_USER.id}`, rows: [{ appId: "secure-app", name: "사건 기록", state: "connected", manageable: true }] });
+        expect(await connectionsFor("me", colleague)).toMatchObject({ holder: `person:${COLLEAGUE_USER.id}`, rows: [{ appId: "secure-app", name: "이벤트 기록", state: "connected", manageable: true }] });
         expect(await connectionsFor("me", me)).toMatchObject({ holder: `person:${LOCAL_USER.id}`, rows: [{ appId: "secure-app", state: "not-connected", manageable: true }] });
         expect(await connectionsFor(`team:${cast.secret}`, colleague)).toMatchObject({ holder: `team:${cast.secret}`, rows: [{ state: "not-connected", manageable: true }] });
         expect(await connectionsFor(`team:${cast.open}`, colleague)).toMatchObject({ holder: "org", rows: [{ manageable: false }] });

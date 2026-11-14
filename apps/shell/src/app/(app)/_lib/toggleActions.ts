@@ -10,9 +10,9 @@ import type { ToggleKind } from "@/lib/toggles";
 import { readRoute } from "./route";
 
 /**
- * 채널의 켜기 설정의 바꾸기(Server Action, 2026-11-12). 팀 설정과 프로젝트 채널의 「연결」 창의 스위치가 `useTransition` 안에서 부르고, 먼저 그린다(`useOptimistic`).
+ * 채널의 켜기 설정의 바꾸기(Server Action, 2026-11-12). 팀 설정과 프로젝트 채널의 「연결」 창의 스위치가 `useTransition` 안에서 호출하고, 먼저 그린다(`useOptimistic`).
  *
- * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 모르는 채널의 갈래 · 채널의 구성원이 아닌 사람의 403 은 창구의 판정이다.
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 모르는 채널의 갈래 · 채널의 구성원이 아닌 사람의 403 은 창구의 판정이다.
  * ⚠ 서버가 다시 그리지 않는다. 이 목록은 창을 연 뒤 읽는 것이라 서버가 그린 화면에 없다. 창이 받은 답으로 제 목록을 맞춘다.
  */
 export async function saveChannelToggleAction(kind: "team" | "project", id: string, item: { readonly kind: ToggleKind; readonly id: string }, on: boolean): Promise<Sent<unknown>>

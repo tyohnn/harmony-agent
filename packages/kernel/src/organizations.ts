@@ -23,15 +23,15 @@ import { defaultEnvironmentOf } from "./environments";
 import { ensureHarmony } from "./harmony";
 
 /**
- * 조직 만들기 · 초대 · 구성원 빼기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 이 파일은 장부를 읽어 판정에 넘기고 그 답대로 적는다
+ * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 이 파일은 장부를 읽어 판정에 넘기고 그 답대로 적는다
  * (`docs/decisions/2026-11-05-조직은-사람이-세우고-초대는-이메일에-묶인-링크로-하며-뺀-사람은-다음-요청부터-막는다.md`).
  *
  * ⚠ **조직이 처음 설 때 필요한 것은 `foundTenant` 하나가 세운다.** 조직 행 · 소유자 · 기본 환경 · 하모니다. 시드와 「조직 만들기」가 함께 쓴다.
  * ⚠ **초대의 토큰은 한 번만 보인다.** 장부에는 SHA-256 해시만 두고, 만든 사람에게 돌려준 토큰으로만 링크를 짓는다. 메일은 보내지 않는다.
- * ⚠ **뺀 사람은 다음 요청부터 막힌다.** 관문이 요청마다 장부의 소속을 다시 읽기 때문이다. 세션 쿠키를 지우지 않아도 그 조직에는 들지 못한다.
+ * ⚠ **뺀 사람은 다음 요청부터 막힌다.** 관문이 요청마다 장부의 소속을 다시 읽기 때문이다. 세션 쿠키를 삭제하지 않아도 그 조직에는 들지 못한다.
  * ⚠ 조직을 만드는 사람과 초대를 받는 사람은 아직 그 조직의 구성원이 아니다. 그래서 그 둘은 설정(`KernelConfig`) 대신 프로세스의 설정과 관문이
  *    확인한 사람(`Person`)을 받는다.
- * ⚠ 거절은 까닭(`reason`)과 사람이 볼 말로 돌려준다. HTTP 상태 번호는 창구가 까닭에서 고른다.
+ * ⚠ 거절은 이유(`reason`)와 사람이 볼 말로 돌려준다. HTTP 상태 번호는 창구가 이유에서 선택한다.
  */
 export interface Person
 {
@@ -41,7 +41,7 @@ export interface Person
 }
 
 /**
- * 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경 · 하모니(2026-11-08). 다시 불러도 덮지 않고 이름과 소유자의 역할만 맞춘다.
+ * 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경 · 하모니(2026-11-08). 다시 호출해도 덮지 않고 이름과 소유자의 역할만 맞춘다.
  * 하모니도 하나만 선다(`ensureHarmony`).
  */
 export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Person, "userId" | "name">, now: Date): Promise<void> =>
@@ -210,7 +210,7 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
         ? await config.store.removeMember(config.tenantId, userId, now.toISOString())
         : (await config.store.setMemberRole(config.tenantId, userId, change.role)) !== undefined;
 
-    // ⚠ 뺀 사람이 「항상 허용」한 규칙은 이 조직에서 모두 지운다. 다시 초대받아 들어와도 예전 규칙이 차례에 실리지 않게 한다(2026-11-11)
+    // ⚠ 뺀 사람이 「항상 허용」한 규칙은 이 조직에서 모두 삭제한다. 다시 초대받아 들어와도 예전 규칙이 턴에 실리지 않게 한다(2026-11-11)
     if (done && change.kind === "remove")
     {
         await config.store.forgetPersonPermissionRules(config.tenantId, userId);
@@ -226,7 +226,7 @@ export interface InvitationPreview
     readonly status: InvitationStatus;
 }
 
-/** 링크를 연 사람에게 보이는 초대. 토큰이 맞지 않으면 `undefined` 다. 로그인하지 않아도 읽는다(링크가 곧 열쇠다) */
+/** 링크를 연 사람에게 보이는 초대. 토큰이 맞지 않으면 `undefined` 다. 로그인하지 않아도 읽는다(링크가 곧 키다) */
 export const invitationPreview = async (env: KernelEnv, token: string, now: Date = new Date()): Promise<InvitationPreview | undefined> =>
 {
     const invitation = await env.store.findInvitation(inviteTokenHash(token));
@@ -273,7 +273,7 @@ export const acceptInvitation = async (env: KernelEnv, person: Person, token: st
     return { kind: verdict.kind === "join" ? "joined" : "already-member", tenantId: invitation.tenantId };
 };
 
-/** 초대를 받지 못한 까닭의 글 */
+/** 초대를 받지 못한 이유의 글 */
 export const acceptRefusal = (verdict: Extract<AcceptResult, { kind: "refused" }>["verdict"]): string =>
 {
     switch (verdict)

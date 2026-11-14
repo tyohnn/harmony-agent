@@ -5,7 +5,7 @@ import type { CloudConfig, ComputerSpec, Environment } from "./environment";
  * 배포의 컴퓨터. 배포 하나에 컴퓨터 하나가 오래 서 있고, 그 규격이 환경이다(사람의 결정: 사람마다가 아니라 에이전트마다 규격이 나뉜 컴퓨터).
  *
  * ⚠ **환경에는 버전이 없어서, 컴퓨터가 어느 설정으로 떴는지를 사본으로 남긴다**(`spec`). Managed Agents 문서가 「환경을 자주 바꾸면
- *    어느 세션이 어떤 설정으로 돌았는지 직접 기록하라」고 하는 자리다. 해시가 아니라 사본을 두어 무엇이 바뀌었는지까지 보인다.
+ *    어느 세션이 어떤 설정으로 실행됐는지 직접 기록하라」고 하는 자리다. 해시가 아니라 사본을 두어 무엇이 바뀌었는지까지 보인다.
  * ⚠ 이름과 설명은 설정이 아니다. 둘만 바꾸면 컴퓨터는 옛 설정이 아니다.
  * ⚠ `environmentId` 는 외래 키가 아니라 기록이다. 배포가 다른 환경을 가리키게 되어도 컴퓨터는 다시 뜨기 전까지 뜬 환경을 적어 둔다.
  */
@@ -43,7 +43,7 @@ export const specOf = (environment: Pick<Environment, "config" | "computer">): E
 
 /**
  * 컴퓨터가 뜬 설정을 한 줄의 글로 옮긴다. 칸의 차례와 비운 칸이 달라도 같은 설정이면 같은 글이다. 커널이 이 글의 해시를 세션의 머리에
- * 남겨, 컴퓨터를 다시 띄운 뒤에도 지난 세션이 어느 설정으로 돌았는지 가린다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
+ * 남겨, 컴퓨터를 다시 띄운 뒤에도 지난 세션이 어느 설정으로 실행됐는지 가린다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
  */
 export const specText = (spec: EnvironmentSpec): string => canonicalJson(spec);
 

@@ -26,13 +26,13 @@ const InstallationEvent = Schema.Struct({ action: Schema.String, installation: S
 
 const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(InstallationEvent));
 
-/** 설치가 끝난 것으로 보는 사건. 풀었거나 막았다 */
+/** 설치가 끝난 것으로 보는 이벤트. 풀었거나 막았다 */
 const ENDING_ACTIONS: ReadonlySet<string> = new Set(["deleted", "suspend"]);
 
 export type WebhookOutcome = { readonly kind: "off" } | { readonly kind: "bad_signature" } | { readonly kind: "ignored" } | { readonly kind: "removed"; readonly tenantId: string };
 
 /**
- * 깃허브 앱의 웹훅. 서명이 맞는 `installation` 사건 가운데 풀었거나 막은 것만 본다. 설치 번호로 조직을 찾아 그 조직의 설치를 지운다.
+ * 깃허브 앱의 웹훅. 서명이 맞는 `installation` 이벤트 가운데 풀었거나 막은 것만 본다. 설치 번호로 조직을 찾아 그 조직의 설치를 삭제한다.
  *
  * ⚠ 장부(`store`)는 조직을 모른 채 받는다. 사람 없는 길이라 번호가 조직을 정한다.
  */

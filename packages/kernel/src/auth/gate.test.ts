@@ -25,11 +25,11 @@ const signedIn = async (kernel: KernelEnv, email: string, org?: string): Promise
     return [`${LOCAL_SESSION_COOKIE}=${encodeURIComponent(session)}`, ...(org === undefined ? [] : [`${ORG_COOKIE}=${org}`])].join("; ");
 };
 
-describe("어댑터 고르기", () =>
+describe("어댑터 선택하기", () =>
 {
-    it("고르지 않으면 개발은 로컬, 프로덕션은 Supabase 다", () =>
+    it("선택하지 않으면 개발은 로컬, 프로덕션은 Supabase 다", () =>
     {
-        // ⚠ 뿌리가 `/` 라 비밀을 안 주면 `/.sessions` 에 키 파일을 만들려다 권한이 없어 떨어진다. 비밀만 주고 어댑터는 고르지 않는다
+        // ⚠ 뿌리가 `/` 라 비밀을 안 주면 `/.sessions` 에 키 파일을 만들려다 권한이 없어 떨어진다. 비밀만 주고 어댑터는 선택하지 않는다
         expect(authenticator(fresh(), { AUTH_SECRET: LOCAL.AUTH_SECRET }).kind).toBe("local");
         expect(authenticator(fresh(), { NODE_ENV: "production", SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co" }).kind).toBe("supabase");
     });
@@ -60,7 +60,7 @@ describe("관문", () =>
         expect(await gate(jarOf(`${LOCAL_SESSION_COOKIE}=forged.value`), kernel, NOW, LOCAL)).toEqual({ kind: "no-session" });
     });
 
-    it("시드 계정으로 들어가면 첫 소속(로컬 조직)에 그 조직의 역할로 서고, 조직 쿠키로 고른 다른 소속에 선다", async () =>
+    it("시드 계정으로 들어가면 첫 소속(로컬 조직)에 그 조직의 역할로 서고, 조직 쿠키로 선택한 다른 소속에 선다", async () =>
     {
         const kernel = fresh();
 
@@ -108,7 +108,7 @@ describe("조직 바꾸기와 나가기", () =>
         expect(await chooseTenant(jarOf(null), LOCAL_TENANT.id, kernel, NOW, LOCAL)).toEqual({ kind: "no-session" });
     });
 
-    it("들어가면 앞 사람이 고른 조직 쿠키를 지우고, 비밀번호가 틀리면 거절하며, 나가면 세션과 조직 쿠키를 지운다", async () =>
+    it("들어가면 앞 사람이 선택한 조직 쿠키를 삭제하고, 비밀번호가 틀리면 거절하며, 나가면 세션과 조직 쿠키를 삭제한다", async () =>
     {
         const kernel = fresh();
 

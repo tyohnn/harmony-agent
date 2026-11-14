@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * 샌드박스에 싣는 실행기 묶음을 짓는다(실행 구조 C-6). `packages/kernel/src/runner/main.ts` 와 그것이 부르는 파일을 ESM 한 파일로 묶고,
+ * 샌드박스에 싣는 실행기 묶음을 짓는다(실행 구조 C-6). `packages/kernel/src/runner/main.ts` 와 그것이 호출하는 파일을 ESM 한 파일로 묶고,
  * Agent SDK 만 묶지 않는다. SDK 는 제 패키지 옆의 실행 파일(플랫폼별 `claude`)을 띄우므로 샌드박스 안에서 npm 으로 깐다.
  *
  *   node scripts/build-runner.mjs            # packages/kernel/dist/runner/{runner.mjs,runner.json}
  *
- * ⚠ 창의 빌드(`apps/shell` 의 `build`)가 먼저 부른다. Vercel 함수에는 저장소의 원본이 없어서 서버가 이 묶음을 읽어 샌드박스에 쓴다(`runner/bundle.ts`).
+ * ⚠ 창의 빌드(`apps/shell` 의 `build`)가 먼저 호출한다. Vercel 함수에는 저장소의 원본이 없어서 서버가 이 묶음을 읽어 샌드박스에 쓴다(`runner/bundle.ts`).
  * ⚠ `runner.json` 에 묶음의 해시와 SDK 의 판을 적는다. 샌드박스 어댑터는 해시가 다를 때만 묶음을 다시 싣고 SDK 를 다시 깐다.
  */
 import { createHash } from "node:crypto";
@@ -26,9 +26,9 @@ const result = await build({
     platform: "node",
     format: "esm",
     target: "node22",
-    // ⚠ `bufferutil` · `utf-8-validate` 는 `ws` 가 있으면 쓰는 선택 의존이다(없어도 돈다). 묶지 않고 두면 `require` 가 실패해 `ws` 가 JS 로 돈다
+    // ⚠ `bufferutil` · `utf-8-validate` 는 `ws` 가 있으면 쓰는 선택 의존이다(없어도 실행된다). 묶지 않고 두면 `require` 가 실패해 `ws` 가 JS 로 실행된다
     external: ["@anthropic-ai/claude-agent-sdk", "bufferutil", "utf-8-validate"],
-    // ⚠ ESM 묶음 안에서 CommonJS 의존이 `require` 를 부르면 깨진다. 묶음 머리에 `require` 를 세운다
+    // ⚠ ESM 묶음 안에서 CommonJS 의존이 `require` 를 호출하면 깨진다. 묶음 머리에 `require` 를 세운다
     banner: { js: "import { createRequire as __osCreateRequire } from 'node:module'; const require = __osCreateRequire(import.meta.url);" },
     write: false,
     logLevel: "warning",

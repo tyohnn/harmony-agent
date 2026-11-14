@@ -64,7 +64,7 @@ describe("날짜와 채널의 설정", () =>
         expect(rhythmOf(JSON.stringify({ daily: null }))).toEqual({ timezone: "Asia/Seoul" });
     });
 
-    it("읽지 못하는 설정이나 틀린 시간대는 기본값으로 돌고 그 까닭을 싣는다. 사람이 파일을 잘못 고쳐도 일지가 멈추지 않는다", () =>
+    it("읽지 못하는 설정이나 틀린 시간대는 기본값으로 실행되고 그 이유를 싣는다. 사람이 파일을 잘못 고쳐도 일지가 멈추지 않는다", () =>
     {
         expect(rhythmOf("{")).toMatchObject({ timezone: "Asia/Seoul", issue: expect.stringContaining("기본값") });
         expect(rhythmOf(JSON.stringify({ timezone: "Mars/Olympus" }))).toMatchObject({ timezone: "Asia/Seoul", issue: expect.stringContaining("시간대") });

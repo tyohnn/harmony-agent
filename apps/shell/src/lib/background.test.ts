@@ -8,7 +8,7 @@ const row = (id: string, kind: BackgroundRow["kind"], status: BackgroundRow["sta
 
 describe("대화의 백그라운드 칩", () =>
 {
-    it("끝난 것과 도는 것을 차례로 「백그라운드 명령어 1개 완료, 2개 실행 중」으로 적는다", () =>
+    it("끝난 것과 실행되는 것을 차례로 「백그라운드 명령어 1개 완료, 2개 실행 중」으로 적는다", () =>
     {
         expect(backgroundChip({ running: [row("a", "task", "running"), row("b", "task", "running")], done: [row("c", "task", "done")] }))
             .toBe("백그라운드 명령어 1개 완료, 2개 실행 중");
@@ -21,13 +21,13 @@ describe("대화의 백그라운드 칩", () =>
         expect(backgroundChip({ running: [], done: [row("a", "task", "failed"), row("b", "task", "stopped")] })).toBe("백그라운드 명령어 1개 완료, 1개 실패");
     });
 
-    it("앞에서 돈 셸 명령과 하위 에이전트는 세지 않고, 셀 것이 없으면 칩을 세우지 않는다", () =>
+    it("앞에서 실행된 셸 명령과 하위 에이전트는 세지 않고, 셀 것이 없으면 칩을 세우지 않는다", () =>
     {
         expect(backgroundChip({ running: [row("a", "agent", "running")], done: [row("b", "command", "done")] })).toBeUndefined();
         expect(backgroundChip({ running: [], done: [] })).toBeUndefined();
     });
 
-    it("이번 차례가 시작하기 전에 띄운 작업은 세지 않는다", () =>
+    it("이번 턴이 시작하기 전에 띄운 작업은 세지 않는다", () =>
     {
         expect(backgroundChip({ running: [row("old", "task", "running", 100)], done: [row("new", "task", "done", 900)] }, 500)).toBe("백그라운드 명령어 1개 완료");
     });
@@ -35,7 +35,7 @@ describe("대화의 백그라운드 칩", () =>
 
 describe("하위 에이전트의 작업 아코디언", () =>
 {
-    it("작업 수를 「작업 N개」로, 실패한 수를 「M개 실패」로 적고 도는 것 · 실패한 것 · 종료된 것으로 나눈다", () =>
+    it("작업 수를 「작업 N개」로, 실패한 수를 「M개 실패」로 적고 실행되는 것 · 실패한 것 · 종료된 것으로 나눈다", () =>
     {
         const tasks = childTasks({
             running: [row("r1", "task", "running"), row("r2", "command", "running")],

@@ -16,13 +16,13 @@ import { realTurn, type RealTurnInput } from "./turn-real";
 import { sendMessage } from "./turns";
 
 /**
- * 차례를 Workflow 의 단계로 나눠 돌리는 커널 쪽 몸통(`durable.ts`). 실물 몸통(`realTurn`)은 갈음하고, 장부 · 대기열 · 이어 가기 글 · 다른 인스턴스로 온
+ * 턴을 Workflow 의 단계로 나눠 실행하는 커널 쪽 몸통(`durable.ts`). 실물 몸통(`realTurn`)은 갈음하고, 장부 · 대기열 · 이어 가기 글 · 다른 인스턴스로 온
  * 승인의 답을 잰다. 다른 인스턴스는 메모리의 세션을 잊는 것(`forgetSessions`)으로 갈음한다.
  */
 vi.mock("./turn-real", async (original) => ({ ...(await original<typeof import("./turn-real")>()), realTurn: vi.fn() }));
 
-const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "real", CLAUDE_API_KEY: "열쇠" });
-// ⚠ 사람 없이 부르는 쪽은 모든 세션을 보지만 사람이 시작한 차례의 승인은 하지 못한다
+const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "real", CLAUDE_API_KEY: "키" });
+// ⚠ 사람 없이 호출하는 쪽은 모든 세션을 보지만 사람이 시작한 턴의 승인은 하지 못한다
 const system: KernelConfig = { ...config, principal: { kind: "system", via: "hook" } };
 const realTurnMock = vi.mocked(realTurn);
 
@@ -79,9 +79,9 @@ afterEach(() =>
     vi.unstubAllEnvs();
 });
 
-describe("워크플로에 넘기는 차례", () =>
+describe("워크플로에 넘기는 턴", () =>
 {
-    it("실물 세션의 말은 user.said 를 장부에 낸 뒤 실행을 열고, 이 서버는 차례를 돌리지 않아 곧바로 쉰다", async () =>
+    it("실물 세션의 말은 user.said 를 장부에 낸 뒤 실행을 열고, 이 서버는 턴을 실행하지 않아 곧바로 쉰다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -95,7 +95,7 @@ describe("워크플로에 넘기는 차례", () =>
         expect(realTurnMock).not.toHaveBeenCalled();
     });
 
-    it("워크플로의 차례가 도는 동안 온 말은 장부의 대기열에 서고, 끝난 차례의 정리가 그 말로 다음 차례를 연다", async () =>
+    it("워크플로의 턴이 실행되는 동안 온 말은 장부의 대기열에 서고, 끝난 턴의 정리가 그 말로 다음 턴을 연다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -116,7 +116,7 @@ describe("워크플로에 넘기는 차례", () =>
         expect(next === undefined ? "없음" : await settleTurn(next)).toBeUndefined();
     });
 
-    it("대기열에 세운 사이에 차례가 끝났으면 그 말을 꺼내 새 차례를 연다", async () =>
+    it("대기열에 세운 사이에 턴이 끝났으면 그 말을 꺼내 새 턴을 연다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -124,7 +124,7 @@ describe("워크플로에 넘기는 차례", () =>
         await sendMessage(id, { text: "하나" }, config);
         await vi.waitFor(() => expect(port.started).toHaveLength(1));
         await loadSession(id, config);
-        // ⚠ 다른 인스턴스가 차례를 끝냈지만 이 인스턴스는 아직 이어 읽지 않았다
+        // ⚠ 다른 인스턴스가 턴을 끝냈지만 이 인스턴스는 아직 이어 읽지 않았다
         vi.spyOn(config.store, "readEvents").mockResolvedValueOnce([]);
         await append(id, finished);
 
@@ -133,7 +133,7 @@ describe("워크플로에 넘기는 차례", () =>
         vi.restoreAllMocks();
     });
 
-    it("끝내지 못한 차례를 실패로 닫고, 이미 닫힌 차례는 그대로 둔다", async () =>
+    it("끝내지 못한 턴을 실패로 닫고, 이미 닫힌 턴은 그대로 둔다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -145,10 +145,10 @@ describe("워크플로에 넘기는 차례", () =>
 
         if (turn === undefined)
         {
-            throw new Error("차례가 없어요");
+            throw new Error("턴이 없어요");
         }
 
-        // ⚠ 차례를 시작한 사람이 그 세션을 더는 볼 수 없어도 닫는다
+        // ⚠ 턴을 시작한 사람이 그 세션을 더는 볼 수 없어도 닫는다
         const gone: DurableTurn = { ...turn, principal: { kind: "person", userId: "떠난-사람", role: "member", name: "떠난 사람" } };
 
         expect(await loadSession(id, { ...config, principal: gone.principal })).toBeUndefined();
@@ -158,7 +158,7 @@ describe("워크플로에 넘기는 차례", () =>
         expect(await sendMessage(id, { text: "둘" }, config)).toBe("sent");
     });
 
-    it("다른 인스턴스에서 멈추면 장부에 멈춤을 적어 차례를 닫고, 조각을 돌리는 인스턴스가 그것을 읽어 멈춘다", async () =>
+    it("다른 인스턴스에서 멈추면 장부에 멈춤을 적어 턴을 닫고, 조각을 실행하는 인스턴스가 그것을 읽어 멈춘다", async () =>
     {
         const port = fakePort();
         const id = await realSession();
@@ -193,13 +193,13 @@ describe("조각 하나", () =>
     const turnOf = async (id: string, port: FakePort = fakePort()): Promise<DurableTurn> =>
     {
 
-        await sendMessage(id, { text: "지워 줘" }, config);
+        await sendMessage(id, { text: "삭제해 줘" }, config);
         await vi.waitFor(() => expect(port.started).toHaveLength(1));
 
         return port.started[0] as DurableTurn;
     };
 
-    it("첫 조각은 사람의 말로, 이어 가는 조각은 앞 조각의 결과와 답으로 지은 글로 돌고 허락받은 호출 하나를 넘긴다", async () =>
+    it("첫 조각은 사람의 메시지로, 이어 가는 조각은 앞 조각의 결과와 답으로 지은 글로 실행되고 허락받은 호출 하나를 넘긴다", async () =>
     {
         vi.stubEnv("KERNEL_SLICE_SOFT_MS", "1000");
 
@@ -222,9 +222,9 @@ describe("조각 하나", () =>
         await runSlice({ ...turn, slice: 0 });
         await runSlice({ ...turn, slice: 1, previous, answers: { r1: "allow" } });
 
-        expect(prompts[0]).toBe("지워 줘");
+        expect(prompts[0]).toBe("삭제해 줘");
         expect(prompts[1]).toContain("Bash 호출을 허락했어요");
-        expect(inputs[0]).toMatchObject({ message: { text: "지워 줘" } });
+        expect(inputs[0]).toMatchObject({ message: { text: "삭제해 줘" } });
         expect(inputs[0]?.carry).toBeUndefined();
         expect(inputs[0]?.slice?.hard).toBeGreaterThan(inputs[0]?.slice?.soft ?? Infinity);
         expect(inputs[1]).toMatchObject({ carry: true, slice: { approved: { toolName: "Bash", input: { command: "rm -rf build" } } } });
@@ -236,7 +236,7 @@ describe("조각 하나", () =>
         const port = fakePort(false);
         const id = await realSession();
 
-        await sendMessage(id, { text: "지워 줘" }, config);
+        await sendMessage(id, { text: "삭제해 줘" }, config);
         await vi.waitFor(() => expect(port.started).toHaveLength(1));
 
         const turn = port.started[0] as DurableTurn;
@@ -262,11 +262,11 @@ describe("조각 하나", () =>
 
         expect(decided).toBe("allow");
         expect((await ledgerOf(id)).filter((event) => event.kind === "permission.answered")).toEqual([{ kind: "permission.answered", requestId: "r1", decision: "allow" }]);
-        // ⚠ 조각이 아직 기다리는 물음이라 훅에 넘기지 않는다
+        // ⚠ 조각이 아직 기다리는 질문이라 훅에 넘기지 않는다
         expect(port.resumed).toEqual([]);
     }, TAIL_MS * 5);
 
-    it("맡겨 둔 물음의 답은 장부에 적고 그 물음의 훅에 넘기며, 이미 답이 있는 물음과 기다릴 물음을 나눈다", async () =>
+    it("맡겨 둔 질문의 답은 장부에 적고 그 질문의 훅에 넘기며, 이미 답이 있는 질문과 기다릴 질문을 나눈다", async () =>
     {
         const port = fakePort();
         const id = await realSession();

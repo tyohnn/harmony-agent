@@ -24,12 +24,12 @@ import type { SdkQuery, SdkSession } from "./sdk";
 import type { FromRunner } from "./wire";
 
 /**
- * 연결로 잇는 MCP 서버(`link-mcp.ts` · `../system-tools/link.ts`). 클로드 코드 자리에 SDK 처럼 서버의 `connect(전송)` 을 부르는 가짜를 두고, 클로드 코드의
- * MCP 말이 실행기 → 연결 → 서버의 `os` 서버로 가서 답이 같은 길로 돌아오는지, 그 길 어디에도 열쇠가 없는지를 잰다. 모델은 부르지 않는다.
+ * 연결로 잇는 MCP 서버(`link-mcp.ts` · `../system-tools/link.ts`). 클로드 코드 자리에 SDK 처럼 서버의 `connect(전송)` 을 호출하는 가짜를 두고, 클로드 코드의
+ * MCP 말이 실행기 → 연결 → 서버의 `os` 서버로 가서 답이 같은 길로 돌아오는지, 그 길 어디에도 키가 없는지를 잰다. 모델은 호출하지 않는다.
  */
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-link-"));
-const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
+const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "키-비밀" }, cwd);
 
 /** 녹취의 날것이 SDK 의 결과 메시지인가. 모양은 녹취를 적은 SDK 가 정했다 */
 const isResult = (raw: unknown): raw is Extract<SDKMessage, { type: "result" }> => typeof raw === "object" && raw !== null && "type" in raw && raw.type === "result";
@@ -65,7 +65,7 @@ const echo = defineTool({
     run: async (input, by) => ({ ok: true, data: { word: input.word, sessionId: by.sessionId } }),
 });
 
-/** SDK 가 프로세스 안 서버에 붙이는 전송처럼 군다. 서버가 보낸 말(`send`)은 클로드 코드가 받은 것으로 모은다 */
+/** SDK 가 프로세스 안 서버에 붙이는 전송처럼 군다. 서버가 보낸 메시지(`send`)는 클로드 코드가 받은 것으로 모은다 */
 class CliSide implements Transport
 {
     public readonly received: Array<JSONRPCMessage> = [];
@@ -122,14 +122,14 @@ const callEcho = (toolUseId: string, word: string): JSONRPCMessage => ({ jsonrpc
 
 describe("연결로 잇는 os 서버", () =>
 {
-    it("클로드 코드의 MCP 말은 실행기의 연결을 지나 서버의 os 서버에 닿고 답이 같은 길로 돌아온다. 실행기의 환경에도 명세에도 os 열쇠가 없다", async () =>
+    it("클로드 코드의 MCP 말은 실행기의 연결을 지나 서버의 os 서버에 닿고 답이 같은 길로 돌아온다. 실행기의 환경에도 명세에도 os 키가 없다", async () =>
     {
         const sessionId = await sessionInLedger(config, "i1");
         const opened = await openSystemTurn({ caller: { sessionId, instanceId: "i1" }, tools: [echo], config });
 
         if (opened === undefined)
         {
-            throw new Error("차례를 열지 못했다");
+            throw new Error("턴을 열지 못했다");
         }
 
         await opened.expect("tu1", "mcp__os__test_echo", { word: "가을" }, false);

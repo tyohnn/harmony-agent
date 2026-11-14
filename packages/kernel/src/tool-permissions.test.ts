@@ -14,7 +14,7 @@ import type { RunContext } from "./run";
 import { changeToolPermissions, toolPermissionsOf, toolPermissionsOfTenant } from "./tool-permissions";
 
 /**
- * 커넥터의 도구 권한(2026-11-08). 조직의 소유자가 앱의 도구마다 정책을 정하고, 세션은 그 한계 안에서만 도구를 부른다.
+ * 커넥터의 도구 권한(2026-11-08). 조직의 소유자가 앱의 도구마다 정책을 정하고, 세션은 그 한계 안에서만 도구를 호출한다.
  *
  * ⚠ 정하지 않은 도구는 지금 동작 그대로다: 읽기는 묻지 않고, 쓰기는 정의와 대화의 권한 방식을 따른다.
  */
@@ -82,7 +82,7 @@ describe("도구 권한: 고치기", () =>
         expect(await toolPermissionsOfTenant(owner)).toEqual({ [APP]: { search: "ask" } });
     });
 
-    it("구성원이 앱을 지우고 다시 설치해도 소유자가 막은 도구는 막혀 있다", async () =>
+    it("구성원이 앱을 삭제하고 다시 설치해도 소유자가 막은 도구는 막혀 있다", async () =>
     {
         await changeToolPermissions(APP, [{ tool: "delete_page", policy: "block" }, { tool: "search", policy: "ask" }], owner, NOW);
 
@@ -94,7 +94,7 @@ describe("도구 권한: 고치기", () =>
         expect((await toolFilterOf({ id: APP }, member))?.("delete_page")).toBe(false);
     });
 
-    it("정책을 지우는 길은 소유자가 정하지 않음으로 되돌리는 것뿐이다", async () =>
+    it("정책을 삭제하는 길은 소유자가 정하지 않음으로 되돌리는 것뿐이다", async () =>
     {
         await changeToolPermissions(APP, [{ tool: "delete_page", policy: "block" }], owner, NOW);
         await removeApp(APP, owner);
@@ -135,7 +135,7 @@ describe("도구 권한: 세션에 싣기", () =>
         expect(askedTools(APP, tools, { connected: true }, { delete_page: "ask" })).toEqual(["mcp__notion__delete_page"]);
     });
 
-    it("화면만 부르는 도구는 정책이 허용이어도 모델이 부를 수 없다", () =>
+    it("화면만 호출하는 도구는 정책이 허용이어도 모델이 호출할 수 없다", () =>
     {
         const hidden = [{ name: "panel", annotations: { readOnlyHint: true }, meta: { ui: { visibility: ["app"] } } }];
 
@@ -143,7 +143,7 @@ describe("도구 권한: 세션에 싣기", () =>
         expect(hiddenTools(APP, hidden)).toEqual(["mcp__notion__panel"]);
     });
 
-    it("막은 도구는 도구 목록과 화면의 도구 부르기가 쓰는 걸러내기에서 빠진다", async () =>
+    it("막은 도구는 도구 목록과 화면의 도구 호출하기가 쓰는 걸러내기에서 빠진다", async () =>
     {
         expect(await toolFilterOf({ id: APP }, owner)).toBeUndefined();
 

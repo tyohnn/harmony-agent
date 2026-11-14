@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 
 /**
- * 개발자 프로필(7c). 사람 하나에 하나이고, 커넥터와 앱 묶음은 프로필의 것이라 조직을 옮겨도 따라간다
+ * 개발자 프로필(7c). 사람 하나에 하나이고, 커넥터와 앱 패키지는 프로필의 것이라 조직을 옮겨도 따라간다
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
  * ⚠ 개인 · 사업자 확인은 칸(`verified`)만 두고 미룬다. 지금은 아무도 확인하지 않는다.
@@ -45,7 +45,7 @@ const https = (url: string): boolean =>
     }
 };
 
-/** 프로필의 칸을 읽는다. 빈 칸은 뺀다. 읽지 못하면 까닭을 해요체로 돌려준다 */
+/** 프로필의 칸을 읽는다. 빈 칸은 뺀다. 읽지 못하면 이유를 해요체로 돌려준다 */
 export const readPublisher = (input: unknown): { readonly ok: true; readonly value: PublisherInput } | { readonly ok: false; readonly reason: string } =>
 {
     const decoded = decode(input);

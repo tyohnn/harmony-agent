@@ -32,7 +32,7 @@ describe("호스트 다리", () =>
         expect(readAction(request(5, "ui/message", { role: "user", content: [{ type: "image", data: "…" }] }))).toEqual({ kind: "invalid", id: 5, message: "Invalid message format" });
     });
 
-    it("ui/update-model-context 는 글 블록과 structuredContent 를 다음 차례의 문맥 글로 옮긴다", () =>
+    it("ui/update-model-context 는 글 블록과 structuredContent 를 다음 턴의 문맥 글로 옮긴다", () =>
     {
         expect(readAction(request(6, "ui/update-model-context", { content: [{ type: "text", text: "선택한 카드: 우유 사기" }], structuredContent: { selected: "c1" } })))
             .toEqual({ kind: "model-context", id: 6, text: "선택한 카드: 우유 사기\n{\"selected\":\"c1\"}" });
@@ -149,7 +149,7 @@ describe("호스트 다리", () =>
         expect(readAction(request(2, "ui/open-link", { url: "https://example.com", _meta: { "openai/redirectUrl": false } }))).toEqual({ kind: "open-link", id: 2, url: "https://example.com" });
     });
 
-    it("setOpenInAppUrl 은 http(s) 주소일 때만 앱에서 열기의 주소가 되고, 빈 값은 지운다", () =>
+    it("setOpenInAppUrl 은 http(s) 주소일 때만 앱에서 열기의 주소가 되고, 빈 값은 삭제한다", () =>
     {
         expect(readAction(notification("openai/setOpenInAppUrl", { href: "https://todo.example/board" }))).toEqual({ kind: "open-in-app", href: "https://todo.example/board" });
         expect(readAction(notification("openai/setOpenInAppUrl", { href: "javascript:alert(1)" }))).toEqual({ kind: "open-in-app" });

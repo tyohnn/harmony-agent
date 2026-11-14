@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 
 /**
  * 환경의 저장소(2026-11-08). 조직이 깃허브 앱을 설치하지 않았으면 환경 양식은 사용자 지정 › 깃허브로 가는 안내를 보이고, 설치하면 설치가 닿는
- * 저장소에서 골라 저장한다. 깃허브는 가짜다(`packages/kernel/src/testing/fake-github-server.ts`). 설치 화면은 묻지 않고 콜백으로 돌려보낸다.
+ * 저장소에서 선택해 저장한다. 깃허브는 가짜다(`packages/kernel/src/testing/fake-github-server.ts`). 설치 화면은 묻지 않고 콜백으로 돌려보낸다.
  *
  * ⚠ 장부는 e2e 실행마다 쌓인다. 지난 실행이 남긴 설치를 먼저 풀고 시작한다. 설치를 쓰는 e2e 는 이것 하나다.
  */
 test.describe("깃허브와 환경의 저장소", () =>
 {
-    test("깃허브 앱을 설치한 조직은 환경 양식에서 저장소를 골라 저장하고, 설치하지 않은 조직은 조직 설정으로 가는 안내를 본다", async ({ page }) =>
+    test("깃허브 앱을 설치한 조직은 환경 양식에서 저장소를 선택해 저장하고, 설치하지 않은 조직은 조직 설정으로 가는 안내를 본다", async ({ page }) =>
     {
         const environment = `저장소 환경 ${crypto.randomUUID()}`;
         const openNewEnvironment = async (): Promise<void> =>

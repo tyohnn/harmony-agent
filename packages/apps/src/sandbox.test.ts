@@ -34,7 +34,7 @@ describe("화면의 출처", () =>
         expect(sandboxLabel("evil-app", meta)).toBe("todo-example-com--evil-app");
     });
 
-    it("출처의 틀에 이름과 포트를 넣어 화면의 출처를 짓고, 틀에서 화면 출처들의 공통 꼬리를 읽는다", () =>
+    it("출처의 프레임에 이름과 포트를 넣어 화면의 출처를 짓고, 프레임에서 화면 출처들의 공통 꼬리를 읽는다", () =>
     {
         expect(sandboxOrigin("http://{label}.sandbox.localhost:{port}", "app--sample-todo", "3871")).toBe("http://app--sample-todo.sandbox.localhost:3871");
         expect(sandboxOrigin("https://{label}.usercontent.example.com", "todo-example-com", "443")).toBe("https://todo-example-com.usercontent.example.com");

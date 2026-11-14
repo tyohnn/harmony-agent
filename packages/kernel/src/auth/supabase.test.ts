@@ -6,7 +6,7 @@ import { jarOf } from "./cookies";
 import { accessTokenOf, storageKey, supabaseAuth, verifyAccessToken } from "./supabase";
 
 /**
- * Supabase 어댑터는 원격에 붙지 않고 여기서만 잰다. 열쇠 쌍을 지어 Supabase 가 서명한 것과 같은 모양의 접근 토큰과 세션 쿠키를 흉내 낸다.
+ * Supabase 어댑터는 원격에 붙지 않고 여기서만 잰다. 키 쌍을 지어 Supabase 가 서명한 것과 같은 모양의 접근 토큰과 세션 쿠키를 흉내 낸다.
  */
 const PROJECT = "https://abcdefghijklmnopqrst.supabase.co";
 const ISSUER = `${PROJECT}/auth/v1`;
@@ -43,7 +43,7 @@ const cookieOf = (accessToken: string): string => `base64-${Buffer.from(JSON.str
 
 describe("Supabase 의 세션 쿠키", () =>
 {
-    it("쿠키의 열쇠는 프로젝트 주소의 첫 이름이다", () =>
+    it("쿠키의 키는 프로젝트 주소의 첫 이름이다", () =>
     {
         expect(storageKey(PROJECT)).toBe("sb-abcdefghijklmnopqrst-auth-token");
     });
@@ -63,13 +63,13 @@ describe("Supabase 의 세션 쿠키", () =>
 
 describe("Supabase 의 접근 토큰", () =>
 {
-    it("JWKS 의 ES256 · RS256 열쇠로 서명한 토큰이면 sub 를 사람으로, email 을 이메일로 읽는다", () =>
+    it("JWKS 의 ES256 · RS256 키로 서명한 토큰이면 sub 를 사람으로, email 을 이메일로 읽는다", () =>
     {
         expect(verifyAccessToken(token(claims()), JWKS.keys, ISSUER, NOW)).toEqual({ userId: SUB, email: "me@example.com" });
         expect(verifyAccessToken(token(claims(), { alg: "RS256" }), JWKS.keys, ISSUER, NOW)).toEqual({ userId: SUB, email: "me@example.com" });
     });
 
-    it("JWKS 에 없는 열쇠로 서명했거나, 서명을 고쳤거나, 열쇠의 alg 와 머리의 alg 가 다르면 들이지 않는다", () =>
+    it("JWKS 에 없는 키로 서명했거나, 서명을 고쳤거나, 키의 alg 와 머리의 alg 가 다르면 들이지 않는다", () =>
     {
         const good = token(claims());
         const [head, body] = good.split(".");
@@ -130,7 +130,7 @@ describe("Supabase 어댑터", () =>
         expect(fetches).toBe(2);
     });
 
-    it("JWKS 를 읽지 못하면 들이지 않고, 나가기는 나뉜 세션 쿠키를 모두 지운다", async () =>
+    it("JWKS 를 읽지 못하면 들이지 않고, 나가기는 나뉜 세션 쿠키를 모두 삭제한다", async () =>
     {
         const auth = supabaseAuth(PROJECT, { secure: true, fetchJson: async () => { throw new Error("닿지 않음"); } });
         const errors: Array<unknown> = [];

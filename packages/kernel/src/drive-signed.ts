@@ -7,7 +7,7 @@ import { readSpaceFile } from "./drive-bytes";
 import { publicUrl } from "./grants";
 
 /**
- * 드라이브 파일의 내려받기 주소(2026-11-06). 파일을 열 수 있는 앱(`opens` 의 `mediaTypes`)이 파일의 바이트를 받는 길이다.
+ * 드라이브 파일의 다운로드하기 주소(2026-11-06). 파일을 열 수 있는 앱(`opens` 의 `mediaTypes`)이 파일의 바이트를 받는 길이다.
  *
  * ⚠ **주소는 불투명한 토큰이다**(`?token=`). 조직 · 공간 · 경로는 주소에 싣지 않는다(앱 서버의 접근 로그에 남지 않게 한다, 보안 리뷰 2026-11-06). 토큰이 가리키는 것
  *    (조직 · 앱 · 공간 · 경로 · 판 · 끝나는 때)은 장부의 줄(`os.drive_download`)이 들고, 장부에는 토큰의 해시만 둔다.
@@ -20,7 +20,7 @@ export const DRIVE_URL_LIFETIME_MS = 5 * 60 * 1000;
 
 const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
 
-/** 새 내려받기 주소를 짓고 그 줄을 장부에 적는다. 창의 라우트 `GET /api/drive/signed` 와 같아야 한다 */
+/** 새 다운로드하기 주소를 짓고 그 줄을 장부에 적는다. 창의 라우트 `GET /api/drive/signed` 와 같아야 한다 */
 export const signedDriveUrl = async (
     target: { readonly appId: string; readonly spaceId: string; readonly path: string; readonly version: number },
     config: KernelConfig,
@@ -40,7 +40,7 @@ export const signedDriveUrl = async (
         }
     }
 
-    throw new Error("내려받기 주소를 만들지 못했어요");
+    throw new Error("다운로드하기 주소를 만들지 못했어요");
 };
 
 export type SignedDriveRead =

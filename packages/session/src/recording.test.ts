@@ -88,7 +88,7 @@ describe("녹취", () =>
         expect(splitTurns({ header, entries: [said] })[0]?.said).toBe("@하모니 바꿔 줘");
     });
 
-    it("사용자 메시지마다 차례로 자르고, 말은 다음 차례에 넣지 않는다", () =>
+    it("사용자 메시지마다 차례로 자르고, 말은 다음 턴에 넣지 않는다", () =>
     {
         const event = (text: string): RecordingEntry => ({ kind: "event", at: 0, event: { kind: "assistant.text", messageId: text, index: 0, text } });
         const turns = splitTurns({

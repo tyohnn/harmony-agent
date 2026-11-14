@@ -50,10 +50,10 @@ import type { TranscriptEntry } from "./store-transcripts";
  */
 const newestFirst = (left: SessionRecord, right: SessionRecord): number => right.updatedAt.localeCompare(left.updatedAt);
 
-/** 세션 번호를 뺀 실행. 세션을 지우면 실행 기록은 남고 번호만 빠진다 */
+/** 세션 번호를 뺀 실행. 세션을 삭제하면 실행 기록은 남고 번호만 빠진다 */
 const withoutSession = ({ sessionId: _removed, ...run }: DeploymentRun): DeploymentRun => run;
 
-/** 기억의 열쇠. 조직 공개는 경로 그대로라 12b 전의 줄이 같은 열쇠로 읽힌다 */
+/** 기억의 키. 조직 공개는 경로 그대로라 12b 전의 줄이 같은 키로 읽힌다 */
 const memoryKey = (scope: string, path: string): string => (scope === ORG_MEMORY ? path : `${scope}\u0000${path}`);
 
 /** 범위가 없는 지난 줄을 조직 공개로 읽는다 */
@@ -157,7 +157,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             }
 
             delete state.sessions[id];
-            // Postgres 는 외래 키의 cascade 로 지운다. 같은 일을 한다
+            // Postgres 는 외래 키의 cascade 로 삭제한다. 같은 일을 한다
             state.sessionWakes = Object.fromEntries(Object.entries(state.sessionWakes).filter(([, wake]) => wake.sessionId !== id));
             state.widgetThreads = Object.fromEntries(Object.entries(state.widgetThreads).filter(([, stored]) => stored.thread.sessionId !== id));
             state.runs = state.runs.map((run) => (run.sessionId === id ? withoutSession(run) : run));

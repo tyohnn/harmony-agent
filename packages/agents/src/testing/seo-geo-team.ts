@@ -9,7 +9,7 @@ import type { Template } from "../template";
  * 짠다. 팀장은 콘텐츠 기획자이고, 리서처 · 기획자 · 분석가가 매주 정해진 때에 일을 시작한다.
  *
  * ⚠ 채울 칸은 넷이다: 회사 이름(`company`) · 사이트 주소(`site`) · 경쟁사(`competitors`) · 언어(`language`).
- * ⚠ 프로젝트 템플릿의 브리프 틀에 있는 `{{키워드}}` 는 일부러 선언하지 않았다. 넣는 조직이 아니라 글쓴이 에이전트가 채울 자리라서,
+ * ⚠ 프로젝트 템플릿의 브리프 프레임에 있는 `{{키워드}}` 는 일부러 선언하지 않았다. 넣는 조직이 아니라 글쓴이 에이전트가 채울 자리라서,
  *    채울 때 그대로 남고 「선언하지 않은 자리표시」로만 알려야 한다.
  */
 const agent = (name: string, description: string, system: string, web = false): AgentConfig =>
@@ -47,7 +47,7 @@ export const SEO_GEO_TEAM: Template = {
             agent: agent(
                 "콘텐츠 기획자",
                 "키워드로 이번 주의 글감과 브리프를 정하고 팀에 일을 나눈다",
-                "당신은 {{company}} 콘텐츠 팀의 팀장입니다. 리서처가 찾은 키워드로 이번 주에 쓸 글 세 편을 고르고, 팀 공간의 브랜드 톤 가이드를 따라 브리프를 써서 작성자에게 넘기세요.",
+                "당신은 {{company}} 콘텐츠 팀의 팀장입니다. 리서처가 찾은 키워드로 이번 주에 쓸 글 세 편을 선택하고, 팀 공간의 브랜드 톤 가이드를 따라 브리프를 써서 작성자에게 넘기세요.",
             ),
         },
         {
@@ -94,7 +94,7 @@ export const SEO_GEO_TEAM: Template = {
     ],
     lead: "planner",
     apps: [
-        { appId: "search-console", permissions: ["conversation.read"], reason: "대화에서 고른 키워드의 검색 노출을 잰다" },
+        { appId: "search-console", permissions: ["conversation.read"], reason: "대화에서 선택한 키워드의 검색 노출을 잰다" },
         { appId: "cms", permissions: ["conversation.read", "memory.read"], reason: "승인받은 원고를 발행하고 발행 담당이 기억한 지난 주소를 읽는다" },
     ],
     schedules: [

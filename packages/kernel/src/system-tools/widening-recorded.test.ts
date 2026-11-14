@@ -14,7 +14,7 @@ import { createNormalizer } from "../normalize";
  * 권한 방식이 「자동」이어도 PreToolUse 훅의 「묻기」로 DM 을 연 사람에게 묻고, 허락한 호출만 쓰는지 본다(2026-11-06). 녹취를 뜰 때 승인은 곧바로
  * 허락으로 답했다.
  *
- * ⚠ 녹취를 다시 뜨면 공간 번호와 도구 호출의 차례가 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
+ * ⚠ 녹취를 다시 뜨면 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
  */
 const FILE = "20261106-005657.jsonl";
 
@@ -50,7 +50,7 @@ const returned = (toolUseId: string): unknown =>
 
 describe("실물 녹취 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM 을 연 사람에게 묻는다", () =>
 {
-    it("권한 방식은 자동이고, 차례를 시작한 사람은 DM 을 연 사람이다", () =>
+    it("권한 방식은 자동이고, 턴을 시작한 사람은 DM 을 연 사람이다", () =>
     {
         const said = events.find((event) => event.kind === "user.said");
 
@@ -58,7 +58,7 @@ describe("실물 녹취 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM
         expect(events.find((event) => event.kind === "session.started")).toMatchObject({ permissionMode: "auto" });
     });
 
-    it("목록은 물으면 쓸 수 있는 팀 공간을 쓸 수 있다고 싣고 asks 를 붙이며, 모델은 그 공간에 drive_write 를 부른다", () =>
+    it("목록은 물으면 쓸 수 있는 팀 공간을 쓸 수 있다고 싣고 asks 를 붙이며, 모델은 그 공간에 drive_write 를 호출한다", () =>
     {
         const [listing, write] = calls;
         const listed = listing === undefined ? undefined : returned(listing.toolUseId);
@@ -81,7 +81,7 @@ describe("실물 녹취 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM
         expect(fold(events).turns.find((turn) => turn.kind === "approval")).toMatchObject({ widening: { place: "space", name: "마케팅" }, decision: "allow" });
     });
 
-    it("허락한 뒤 처리기가 그 공간에 새 판 1 을 쓰고 차례가 2센트 안에서 끝난다", () =>
+    it("허락한 뒤 처리기가 그 공간에 새 판 1 을 쓰고 턴이 2센트 안에서 끝난다", () =>
     {
         const write = calls.find((call) => call.name === "mcp__os__drive_write");
         const view = fold(events);
@@ -91,7 +91,7 @@ describe("실물 녹취 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM
         expect(view.result?.costUsd).toBeLessThan(0.02);
     });
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 사건이 그대로 나온다", () =>
+    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
 

@@ -15,10 +15,10 @@ import type { ProjectDraft } from "@/lib/teamsApi";
 import { readRoute } from "./route";
 
 /**
- * 프로젝트의 바꾸기(Server Action, 2026-11-12). 프로젝트 만들기 · 팀 채널의 「프로젝트 만들기」와 참여자 창의 코디네이터 · 초대가 부른다
+ * 프로젝트의 바꾸기(Server Action, 2026-11-12). 프로젝트 만들기 · 팀 채널의 「프로젝트 만들기」와 참여자 창의 코디네이터 · 초대가 호출한다
  * (`.claude/rules/data-fetching.md`). 프로젝트 고정은 `channelActions.ts` 의 `pinProjectAction` 이다.
  *
- * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다. 연 팀 · 코디네이터의 판정(404 · 400)이 창구와 한 길이다.
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다. 연 팀 · 코디네이터의 판정(404 · 400)이 창구와 한 길이다.
  * ⚠ 프로젝트를 열면 화면이 그 프로젝트의 채널로 옮겨 가므로 다시 그리지 않는다. 코디네이터 · 초대는 그 자리에서 바뀌므로 끝나면 서버가 다시 그린다.
  */
 const Created = Schema.Struct({ id: Schema.String });

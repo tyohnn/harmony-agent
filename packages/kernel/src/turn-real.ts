@@ -31,17 +31,17 @@ import { prepareTurnFolders } from "./turn-folders";
 import { withoutOffSkills } from "./toggles";
 
 /**
- * 실물 차례의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 차례를 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 돌린다.
- * 한 서버에서 끝까지 도는 차례와 Workflow 의 단계로 나눠 도는 조각(`durable.ts`)이 함께 쓴다.
+ * 실물 턴의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 턴을 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 실행한다.
+ * 한 서버에서 끝까지 실행되는 턴과 Workflow 의 단계로 나눠 실행되는 조각(`durable.ts`)이 함께 쓴다.
  *
- * ⚠ **이어 가는 조각(`carry`)은 사람의 말을 다시 싣지 않는다.** 모델 입력은 문맥(`context.prompt`)의 이어 가기 글이고, 첨부 · 발췌 · 화면이 붙여 둔
+ * ⚠ **이어 가는 조각(`carry`)은 사람의 메시지를 다시 싣지 않는다.** 모델 입력은 문맥(`context.prompt`)의 이어 가기 글이고, 첨부 · 발췌 · 화면이 붙여 둔
  *    문맥 · 브리핑은 첫 조각에만 싣는다. SDK 의 대화는 `resume` 으로 잇는다.
  */
 export interface RealTurnInput
 {
     readonly message: PreparedMessage;
     readonly handle: TurnHandle;
-    /** 사람의 말을 내기 전에 화면이 붙여 둔 문맥. `user.said` 가 비우므로 그 앞에서 접어 넘긴다 */
+    /** 사람의 메시지를 내기 전에 화면이 붙여 둔 문맥. `user.said` 가 비우므로 그 앞에서 접어 넘긴다 */
     readonly appContext: ReadonlyArray<AppContext>;
     readonly briefing?: Briefing;
     readonly slice?: SliceDeadlines;
@@ -59,7 +59,7 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
  * 자리의 컴퓨터 규격. 배포의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포가 가리키는 환경이다.
  * 배포 없는 세션은 조직의 기본 환경이다(세션에 적는 환경과 같다, `environments.ts` 의 `environmentForSession`).
  *
- * ⚠ 읽지 못하면 부르는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
+ * ⚠ 읽지 못하면 호출하는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
  */
 export const seatComputer = async (deployment: Instance | undefined, config: KernelConfig): Promise<SeatComputer> =>
 {
@@ -69,7 +69,7 @@ export const seatComputer = async (deployment: Instance | undefined, config: Ker
     return { vcpus: spec.computer.resources.vcpus, networking: spec.config.networking };
 };
 
-/** 채널 스레드의 세션이면 그 차례의 브리핑을 짓고 `channel.briefed` 로 남긴다. 짓지 못해도 차례는 돈다(브리핑 없이) */
+/** 채널 스레드의 세션이면 그 턴의 브리핑을 짓고 `channel.briefed` 로 남긴다. 짓지 못해도 턴은 실행된다(브리핑 없이) */
 export const briefTurn = async (session: LiveSession, config: KernelConfig, context: RunContext): Promise<Briefing | undefined> =>
 {
     const instance = session.instance;
@@ -88,7 +88,7 @@ export const briefTurn = async (session: LiveSession, config: KernelConfig, cont
     return briefing;
 };
 
-/** 실물 차례 하나(또는 조각 하나)를 돌린다. 바뀐 파일(`files.changed`)은 드라이브에 올릴 때 낸다(`seat-drive.ts`) */
+/** 실물 턴 하나(또는 조각 하나)를 실행한다. 바뀐 파일(`files.changed`)은 드라이브에 올릴 때 낸다(`seat-drive.ts`) */
 export const realTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, input: RealTurnInput): Promise<SliceOutcome> =>
 {
     const { message, handle, briefing } = input;
@@ -97,13 +97,13 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
     if (config.route === "none")
     {
-        context.emit({ kind: "session.failed", message: "실물 세션을 열 열쇠가 없어요. CLAUDE_API_KEY 를 넣어 주세요." });
+        context.emit({ kind: "session.failed", message: "실물 세션을 열 키가 없어요. CLAUDE_API_KEY 를 넣어 주세요." });
 
         return { kind: "finished" };
     }
 
     const seat = seatKey(session.id, instance?.record.id, session.seat);
-    // ⚠ 작업 폴더는 처음 설 때 환경의 저장소로 펼친다(`turn-folders.ts`). 받지 못하면 차례를 시작하지 않고 까닭을 알린다
+    // ⚠ 작업 폴더는 처음 설 때 환경의 저장소로 펼친다(`turn-folders.ts`). 받지 못하면 턴을 시작하지 않고 이유를 알린다
     const folders = await prepareTurnFolders({ id: session.id, home: session.home === true, cwd: session.places.cwd, seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }) }, config);
 
     if (folders.kind === "unavailable")
@@ -115,8 +115,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
     const { seatDisk, seed } = folders;
     const host = input.host ?? runnerHost(config);
-    // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이)
-    // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포)에서는 디스크에 내려받지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28). 자리마다 기계를 나누는 샌드박스는 맞춘다
+    // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 턴은 실행된다(드라이브 없이)
+    // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포)에서는 디스크에 다운로드하지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28). 자리마다 기계를 나누는 샌드박스는 맞춘다
     const drive = instance === undefined || seatDisk === undefined || !seatDriveMirrors(process.env, host.isolatesSeats === true) ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
@@ -131,8 +131,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 싣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 차례 · 다른 조직의
-    //   셸이 같은 기계의 프로세스 환경을 읽을 수 있다(보안 리뷰 2026-11-08, 드라이브의 #28 과 같은 까닭). 읽지 못하면 비밀 없이 돈다. 까닭에는 값이 없다
+    // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 싣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 턴 · 다른 조직의
+    //   셸이 같은 기계의 프로세스 환경을 읽을 수 있다(보안 리뷰 2026-11-08, 드라이브의 #28 과 같은 이유). 읽지 못하면 비밀 없이 실행된다. 이유에는 값이 없다
     const secrets = host.isolatesSeats !== true ? undefined : await seatSecrets(instance?.record, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 환경의 비밀을 풀지 못했어요(${session.id})`, error instanceof Error ? error.message : "");
@@ -143,13 +143,13 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     //   배포 없는 세션은 설치한 앱을 모두 싣는다
     const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [] }, await listApps(config), config);
     const apps = loadedSeat.apps;
-    // ⚠ 사람이 `@` 로 고른 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 고른 앱은 그 차례에 곧바로 싣는다(2026-11-08)
+    // ⚠ 사람이 `@` 로 선택한 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 선택한 앱은 그 턴에 곧바로 싣는다(2026-11-08)
     const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
     const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
     const appSkills = await skillPlugins(loadedSeat.skillApps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
-    // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
+    // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 턴은 실행된다(메모리 없이)
     const memory = instance === undefined ? undefined : await memoryPrompt(session.id, instance.record.id, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 메모리를 읽지 못했어요(${session.id})`, error);
@@ -159,7 +159,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, loadedSeat.off);
 
-    // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 사건 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
+    // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 이벤트 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
     //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
     if (definition?.droppedSkills !== undefined)
     {
@@ -167,22 +167,22 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     }
 
     const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
-    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 장부는 실물 차례마다 하나다(2026-11-06). 허락은 그 차례의 `os` 창구 장부에 적고, 시스템 도구가 없는 차례에는 넓힐 쓰기도 없다
+    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 장부는 실물 턴마다 하나다(2026-11-06). 허락은 그 턴의 `os` 창구 장부에 적고, 시스템 도구가 없는 턴에는 넓힐 쓰기도 없다
     const gate = instance === undefined || system === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audienceOf(session.seat), config, system.approve);
-    // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 열쇠 없이 실행기의 연결로 잇으므로 넣지 않는다
+    // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
-    // ⚠ 「항상 허용」의 규칙은 이 차례를 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
+    // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
     //   조직 · 정의가 「늘 묻기」로 정한 도구의 규칙은 장부에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록)
     const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? [])], config);
     let outcome: SliceOutcome;
 
-    // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 연결에 끼워 넣은 호출도 처리하지 않는다(`system-tools/remote.ts`)
+    // ⚠ 시스템 도구의 턴은 끝나면 창구의 장부에서 삭제한다. 그 뒤로는 연결에 끼워 넣은 호출도 처리하지 않는다(`system-tools/remote.ts`)
     try
     {
         outcome = await runReal(turnApps.context, config, {
             ...(resume === undefined ? {} : { resume }),
             ...(message.options === undefined ? {} : { options: message.options }),
-            // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 사건(`user.said`)에는 적지 않는다
+            // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 이벤트(`user.said`)에는 적지 않는다
             attachments: input.carry === true ? [] : [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
             excerpts: input.carry === true ? [] : message.excerpts,
             ...(definition === undefined ? {} : { definition }),

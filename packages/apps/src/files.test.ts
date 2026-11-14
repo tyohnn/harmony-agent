@@ -27,7 +27,7 @@ describe("파일 매개변수", () =>
         expect(result.ok && Array.isArray(result.args.files) ? result.args.files.length : 0).toBe(2);
     });
 
-    it("이 세션에 없는 파일이나 file_id 가 없는 값은 부르지 않고 모자란 것을 알린다. 넣지 않은 칸은 그대로 둔다", () =>
+    it("이 세션에 없는 파일이나 file_id 가 없는 값은 호출하지 않고 모자란 것을 알린다. 넣지 않은 칸은 그대로 둔다", () =>
     {
         expect(resolveFileParams({ file: { file_id: "file_9" } }, ["file"], resolve)).toEqual({ ok: false, missing: ["file_9"] });
         expect(resolveFileParams({ file: { download_url: "https://evil.example/x" } }, ["file"], resolve)).toEqual({ ok: false, missing: ["file"] });

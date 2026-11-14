@@ -12,13 +12,13 @@ import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer, T
 import { errorText } from "../failure";
 
 /**
- * 실행기의 몸통(실행 구조 C-1). 차례 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
+ * 실행기의 몸통(실행 구조 C-1). 턴 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
  *
  * ⚠ **판정하지 않는다.** 훅과 승인은 서버에 묻고 받은 답을 SDK 에 돌려준다. 실행기가 스스로 하는 것은 디스크 위의 일(SDK 가 도구를
- *    돌린다)과 문맥 재기(SDK 의 손잡이가 실행기에만 있다)뿐이다. 「항상 허용」의 제안도 물음에 실어 서버로 보내고, 무엇을 장부에 적을지는 서버가 정한다.
- * ⚠ 차례 하나가 끝나면 `end` 를 보내고 끝난다. 실행기 프로세스는 차례마다 새로 뜬다(`local.ts`).
- * ⚠ **명세에 드라이브가 있으면 SDK 를 열기 전에 받고, `end` 를 보내기 전에 올린다**(실행 구조 C-3, `drive.ts`). 멈춘 차례도 올린다. 맞추기가 실패해도
- *    차례는 돈다(드라이브 없이).
+ *    실행한다)과 문맥 재기(SDK 의 손잡이가 실행기에만 있다)뿐이다. 「항상 허용」의 제안도 질문에 실어 서버로 보내고, 무엇을 장부에 적을지는 서버가 정한다.
+ * ⚠ 턴 하나가 끝나면 `end` 를 보내고 끝난다. 실행기 프로세스는 턴마다 새로 뜬다(`local.ts`).
+ * ⚠ **명세에 드라이브가 있으면 SDK 를 열기 전에 받고, `end` 를 보내기 전에 올린다**(실행 구조 C-3, `drive.ts`). 멈춘 턴도 올린다. 맞추기가 실패해도
+ *    턴은 실행된다(드라이브 없이).
  */
 
 /**
@@ -26,7 +26,7 @@ import { errorText } from "../failure";
  *
  * ⚠ **목록을 손으로 적지 않고 SDK 의 `HOOK_EVENTS` 에서 읽는다.** SDK 의 판을 올려 훅이 늘어도 빠지지 않는다.
  * ⚠ **빼는 것은 훅이 기본 동작을 대신하는 둘뿐이다.** `WorktreeCreate` 는 훅이 작업 트리의 경로(`worktreePath`)를 돌려줘야 하고,
- *    `WorktreeRemove` 는 훅이 지우는 일을 맡는다. 빈 답을 돌려주면 작업 트리가 서지 않는다. `PermissionRequest` ·
+ *    `WorktreeRemove` 는 훅이 삭제하는 일을 맡는다. 빈 답을 돌려주면 작업 트리가 서지 않는다. `PermissionRequest` ·
  *    `Elicitation` · `Setup` 은 결정 칸이 모두 선택이라 빈 답이면 결정을 내리지 않고, 승인은 그대로 `canUseTool` 로 간다.
  */
 export const REPLACING: ReadonlySet<HookEvent> = new Set(["WorktreeCreate", "WorktreeRemove"]);
@@ -35,10 +35,10 @@ export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !
 
 /**
  * SDK 가 디스크에서 읽는 설정의 자리. 하나도 읽지 않는다(2026-11-11,
- * `docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
+ * `docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
  *
  * ⚠ **작업 폴더의 `CLAUDE.md` · `.claude/settings.json` · `.claude/settings.local.json` 을 읽지 않는다.** 작업 폴더는 에이전트가 쓰는 자리라서, 읽으면
- *    에이전트나 받아 온 저장소가 적은 글이 다음 차례의 지침과 허용 규칙이 된다. 설정은 서버가 조합한 명세의 것(`optionsOf` 의 `settings`)만 쓴다.
+ *    에이전트나 받아 온 저장소가 적은 글이 다음 턴의 지침과 허용 규칙이 된다. 설정은 서버가 조합한 명세의 것(`optionsOf` 의 `settings`)만 쓴다.
  * ⚠ 「항상 허용」의 규칙도 그 파일에 두지 않는다. 서버가 장부에 적고 명세의 `settings.permissions.allow` 로 싣는다(`../permission-rules.ts`).
  * ⚠ 사람의 `~/.claude` 설정(`user`)도 읽지 않는다.
  */
@@ -110,10 +110,10 @@ export const optionsOf = (spec: TurnSpec): Options =>
 };
 
 /**
- * 「항상 허용」으로 그 차례 안에 더할 허용. 서버가 승인 카드에 보인 규칙만 그 차례 안에서만 쓰이는 자리(`session`)로 더한다.
+ * 「항상 허용」으로 그 턴 안에 더할 허용. 서버가 승인 카드에 보인 규칙만 그 턴 안에서만 쓰이는 자리(`session`)로 더한다.
  *
  * ⚠ **SDK 의 제안을 그대로 돌려주지 않는다.** 제안에는 카드에 보이지 않은 폴더 더하기 · 권한 방식 바꾸기 · 다른 도구의 규칙이 섞여 올 수 있다(2026-11-11).
- * ⚠ **작업 폴더의 설정 파일에 적게 두지 않는다.** 다음 차례는 그 파일을 읽지 않고, 다음 차례에도 쓰일 규칙은 서버가 장부에 적어 명세로 싣는다
+ * ⚠ **작업 폴더의 설정 파일에 적게 두지 않는다.** 다음 턴은 그 파일을 읽지 않고, 다음 턴에도 쓰일 규칙은 서버가 장부에 적어 명세로 싣는다
  *    (`../permission-rules.ts`).
  */
 export const inTurnOnly = (rules: ReadonlyArray<{ readonly toolName: string; readonly ruleContent?: string }>): Array<PermissionUpdate> =>
@@ -126,7 +126,7 @@ const permissionResult = (answer: PermissionAnswer, input: Record<string, unknow
         : { behavior: "deny", message: answer.message, ...(answer.interrupt === true ? { interrupt: true } : {}) };
 
 /**
- * 차례 하나를 돈다. `send` 로 서버에 말하고, 서버의 말은 돌려준 `deliver` 로 받는다.
+ * 턴 하나를 실행한다. `send` 로 서버에 말하고, 서버의 말은 돌려준 `deliver` 로 받는다.
  *
  * ⚠ 환경(`env`)은 띄운 쪽이 준다. 자식 프로세스면 그 프로세스의 환경이고, 비밀은 명세에 싣지 않는다.
  */
@@ -141,10 +141,10 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
     const driveAnswers: { pull?: (answer: DrivePull | undefined) => void; saved?: (answer: DriveSaved | undefined) => void } = {};
     // ⚠ 대화 기록은 명세가 켤 때만 서버의 장부에 옮겨 적는다(`transcript.ts`). 끄면 지금처럼 디스크에만 남는다
     const transcripts = spec.transcripts === true ? transcriptLink(send, env, randomUUID) : undefined;
-    // ⚠ 연결로 잇는 MCP 서버(`os`)는 열쇠 없이 이 연결로 오간다(`link-mcp.ts`). 명세의 HTTP 서버와 이름이 겹치면 이쪽이 이긴다
+    // ⚠ 연결로 잇는 MCP 서버(`os`)는 키 없이 이 연결로 오간다(`link-mcp.ts`). 명세의 HTTP 서버와 이름이 겹치면 이쪽이 이긴다
     const linked = linkedMcp(spec.linkedMcp ?? [], send);
 
-    /** 드라이브 맞추기의 물음 하나. 서버가 답하지 않으면 2분 뒤 답 없이 끝난다(맞추기를 건너뛴다) */
+    /** 드라이브 맞추기의 질문 하나. 서버가 답하지 않으면 2분 뒤 답 없이 끝난다(맞추기를 건너뛴다) */
     const askDrive = <A>(message: FromRunner, hold: (resolve: (answer: A | undefined) => void) => void): Promise<A | undefined> =>
         new Promise<A | undefined>((resolve) =>
         {
@@ -212,7 +212,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
             case "interrupt":
                 interrupted = true;
                 void session?.interrupt().catch(() => undefined);
-                // ⚠ 받는 중에 멈추면 받기를 그만두고 차례를 끝낸다. 올리기는 멈춘 차례도 끝까지 한다
+                // ⚠ 받는 중에 멈추면 받기를 그만두고 턴을 끝낸다. 올리기는 멈춘 턴도 끝까지 한다
                 driveAnswers.pull?.(undefined);
                 break;
             case "drive.pull":
@@ -250,7 +250,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
                 send({ type: "hook", id, name, input });
             });
 
-            // ⚠ 차례 끝의 문맥은 Stop 훅이 도는 동안 잰다. 결과를 받은 뒤에 물으면 SDK 가 입력을 닫아 실패할 때가 있다(`context-usage.ts`)
+            // ⚠ 턴 끝의 문맥은 Stop 훅이 실행되는 동안 잰다. 결과를 받은 뒤에 물으면 SDK 가 입력을 닫아 실패할 때가 있다(`context-usage.ts`)
             if (answer.measure && !interrupted && session !== undefined)
             {
                 measured = await measureContext(session);

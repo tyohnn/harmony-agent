@@ -16,7 +16,7 @@ import { SkillListingRow, StandaloneSkillView, StoreAppView, StoreSkillUsage } f
 import { readRoute } from "../../_lib/route";
 
 /**
- * 스킬 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 스킬 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 읽지 못한 값은 `undefined` 다. 화면이 한 줄로 알린다(심사 대기는 서지 않는다 — 심사자가 아니면 창구가 403 이라 늘 읽지 못한다).
  * ⚠ 「사용자 지정 › 스킬」은 지금 보는 쪽(내 항목 · 탐색)의 값만 읽는다.

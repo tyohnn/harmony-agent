@@ -17,7 +17,7 @@ import { restartComputerAction, setDeploymentEnvironmentAction } from "../../_li
 import { wallTime } from "./labels";
 
 /**
- * 배포 카드의 컴퓨터 줄. 배포가 가리키는 환경(고르개로 바꾸고 「편집」으로 고친다, 2026-11-11), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
+ * 배포 카드의 컴퓨터 줄. 배포가 가리키는 환경(선택기로 바꾸고 「편집」으로 고친다, 2026-11-11), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
  * 「새 설정으로 재시작」를 보인다.
  *
  * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 배포가 다른 환경을 가리키게 되면 떠 있는 컴퓨터는 옛 설정이다. 다시 띄워야 지금 설정이 된다.
@@ -50,14 +50,14 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
     {
         if (environmentId === environment.id)
         {
-            // 편집에서 저장하면 같은 환경을 다시 고른다. 설정이 바뀌었을 수 있어 서버가 다시 그린다
+            // 편집에서 저장하면 같은 환경을 다시 선택한다. 설정이 바뀌었을 수 있어 서버가 다시 그린다
             onChange();
 
             return;
         }
 
         setError(null);
-        // 액션이 끝나면 서버가 다시 그린다(`refresh()`). 화면은 실패한 까닭만 든다
+        // 액션이 끝나면 서버가 다시 그린다(`refresh()`). 화면은 실패한 이유만 든다
         startTransition(async () =>
         {
             const sent = await setDeploymentEnvironmentAction(deployment.id, environmentId);

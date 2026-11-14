@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveUntilIdle, README, send } from "./helpers";
 
 /**
- * 머리와 오른쪽 칸. 연 사이드 패널이 없으면 세션 레일이 서고, 사이드 패널은 그 자리에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 지운다.
+ * 머리와 오른쪽 칸. 연 사이드 패널이 없으면 세션 레일이 서고, 사이드 패널은 그 자리에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 삭제한다.
  */
 const moreMenu = (page: Page) => page.locator('[data-slot="session-header"]').getByRole("button", { name: "더 보기" });
 
@@ -18,13 +18,13 @@ test.describe("머리와 사이드 패널", () =>
         const info = page.getByRole("region", { name: "세션 정보" });
         const files = page.getByRole("region", { name: "파일" });
 
-        // 테이프(`recordings/readme-fix`)로 도는 차례는 클로드 코드가 진짜로 돌아 차례 끝에 문맥을 잰다
+        // 테이프(`recordings/readme-fix`)로 실행되는 턴은 클로드 코드가 진짜로 실행되어 턴 끝에 문맥을 잰다
         await expect(toggle).toHaveAttribute("aria-pressed", "true");
         await expect(info.getByText("환경", { exact: true })).toBeVisible();
         await expect(info.getByText(/비서 \S+의 홈/)).toBeVisible();
         await expect(info.getByText("컨텍스트", { exact: true })).toBeVisible();
         await expect(info.getByText(/^\d+% 사용됨/)).toBeVisible();
-        await expect(info.getByText(/^마지막 차례 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
+        await expect(info.getByText(/^마지막 턴 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
         await expect(info.getByRole("button", { name: /커넥터/ })).toContainText(/\d+개 연결됨/);
         await expect(info.getByText("결과물", { exact: true })).toBeVisible();
 
@@ -108,7 +108,7 @@ test.describe("머리와 사이드 패널", () =>
 
         const log = page.getByRole("region", { name: "이벤트", exact: true });
 
-        await expect(log.getByText(/^사건 \d+개 · 훅 \d+번 · 글 조각 \d+개$/)).toBeVisible();
+        await expect(log.getByText(/^이벤트 \d+개 · 훅 \d+번 · 글 조각 \d+개$/)).toBeVisible();
         await expect(log.locator('li[data-kind="hook"]').filter({ hasText: "PreToolUse" }).first()).toBeVisible();
     });
 

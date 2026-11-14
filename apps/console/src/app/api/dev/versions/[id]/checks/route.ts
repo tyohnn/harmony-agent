@@ -5,7 +5,7 @@ import { myPublisher, versionChecks } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 제출하기 전의 검사(7c-3). 커넥터를 한 번 다시 스캔하고 검사마다의 결과를 준다. 그 판을 업로드한 개발자만 부른다.
+ * 제출하기 전의 검사(7c-3). 커넥터를 한 번 다시 스캔하고 검사마다의 결과를 준다. 그 판을 업로드한 개발자만 호출한다.
  */
 type Params = { params: Promise<{ id: string }> };
 

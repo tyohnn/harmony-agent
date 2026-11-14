@@ -26,14 +26,14 @@ import { collectRows, dropAt, outermost, rowAt, stepSelection, type BlockRow, ty
  *
  * 1. **손잡이와 「+」.** 마우스가 있는 높이의 블록(줄) 왼쪽에 「+」와 여섯 점 손잡이가 선다. 블록 위든, 줄 사이 여백이든, 글머리 기호
  *    위든, 블록 왼쪽 여백이든 그 높이의 줄이 잡힌다(`rows.ts`). 「+」는 그 줄 아래에 새 블록을 넣고 `/` 메뉴를 연다.
- * 2. **블록 메뉴.** 손잡이를 누르면(끌지 않고) 그 블록이 골라지고 메뉴(삭제 · 복제 · 바꾸기)가 뜬다. 「바꾸기」는 옆으로 펴지는
+ * 2. **블록 메뉴.** 손잡이를 누르면(끌지 않고) 그 블록이 선택되고 메뉴(삭제 · 복제 · 바꾸기)가 뜬다. 「바꾸기」는 옆으로 펴지는
  *    아래 메뉴다. 여러 블록을 선택한 채 누르면 선택한 블록 모두에 건다.
  * 3. **끌어 놓기.** 손잡이를 끌면 놓을 자리에 선이 서고, 놓으면 선택한 블록(들)이 그 자리로 옮겨진다. 깊이는 마우스의 가로 위치로
- *    고른다(`dropAt`).
- * 4. **범위 선택.** 글 밖(블록 왼쪽 여백 · 아래 빈 곳)에서 끌면 네모가 그려지고 그 높이의 블록들이 골라진다.
- * 5. **글 안에서 여러 블록에 걸쳐 끌기.** 한 블록 안에서는 글자를 고르고, 다른 블록으로 넘어가면 노션처럼 블록 선택으로 바뀐다.
+ *    선택한다(`dropAt`).
+ * 4. **범위 선택.** 글 밖(블록 왼쪽 여백 · 아래 빈 곳)에서 끌면 네모가 그려지고 그 높이의 블록들이 선택된다.
+ * 5. **글 안에서 여러 블록에 걸쳐 끌기.** 한 블록 안에서는 글자를 선택하고, 다른 블록으로 넘어가면 노션처럼 블록 선택으로 바뀐다.
  *
- * 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 골라진다. 선택한 블록은 Backspace · Delete 로 지우고, ⌘C · ⌘X 로 노션 꼴 글로 복사하고 잘라 내고, ⌘D 로 복제한다. Esc 나 다른 곳을 누르면 풀린다.
+ * 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 선택된다. 선택한 블록은 Backspace · Delete 로 삭제하고, ⌘C · ⌘X 로 노션 꼴 글로 복사하고 잘라 내고, ⌘D 로 복제한다. Esc 나 다른 곳을 누르면 풀린다.
  *
  * ⚠ **끌어 놓기는 브라우저의 끌어 놓기(HTML5 drag)를 쓰지 않는다.** 놓는 자리를 편집기가 어림잡아 엉뚱한 곳에 놓이기도 했고,
  *    브라우저의 끌기는 안쪽 목록이 있는 문서에서 멈추기도 했다(2026-10-09 시험). 포인터를 직접 따라간다. 4px 넘게 움직이지 않으면
@@ -52,14 +52,14 @@ interface Box
     readonly height: number;
 }
 
-/** 자리들에 해당하는 줄(문서 차례). 문서가 바뀌어 없어진 자리는 뺀다 */
+/** 자리들에 해당하는 줄(문서 턴). 문서가 바뀌어 없어진 자리는 뺀다 */
 const rowsAt = (rows: ReadonlyArray<BlockRow>, positions: ReadonlyArray<number>): ReadonlyArray<BlockRow> =>
     rows.filter((row) => positions.includes(row.pos));
 
 interface BlockLayerProps
 {
     readonly editor: Editor;
-    /** 편집기를 감싼 틀. 겹쳐 그리는 것의 좌표가 이 틀 기준이다 */
+    /** 편집기를 감싼 프레임. 겹쳐 그리는 것의 좌표가 이 프레임 기준이다 */
     readonly frame: RefObject<HTMLDivElement | null>;
     readonly labels: BlockEditorLabels;
 }
@@ -85,7 +85,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
     const keySelection = useRef<KeySelection | null>(null);
     const view = editor.view;
 
-    /** 화면 좌표를 이 층(편집기 틀) 안의 좌표로 */
+    /** 화면 좌표를 이 층(편집기 프레임) 안의 좌표로 */
     const local = useCallback((x: number, y: number): { x: number; y: number } =>
     {
         const box = frame.current?.getBoundingClientRect();
@@ -93,7 +93,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
         return box === undefined ? { x, y } : { x: x - box.left, y: y - box.top };
     }, [frame]);
 
-    /** 마우스가 손잡이 · 범위 선택이 듣는 자리(편집기 틀과 왼쪽 여백)에 있는가 */
+    /** 마우스가 손잡이 · 범위 선택이 듣는 자리(편집기 프레임과 왼쪽 여백)에 있는가 */
     const withinZone = useCallback((x: number, y: number, rows: ReadonlyArray<BlockRow>): boolean =>
     {
         const box = frame.current?.getBoundingClientRect();
@@ -220,7 +220,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
 
             if (!wasDragging)
             {
-                // 움직이지 않았으면 누르기다. 누른 블록(들)을 고르고 블록 메뉴를 연다
+                // 움직이지 않았으면 누르기다. 누른 블록(들)을 선택하고 블록 메뉴를 연다
                 setSelected(pressed.positions);
                 setMenu({ top: pressed.top });
 
@@ -380,7 +380,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
         };
     }, [editor, view, withinZone]);
 
-    // 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 골라진다(노션처럼). 그다음 키(삭제 · 복사 · 옮기기)는 블록에 건다
+    // 글을 쓰다 Esc 를 누르면 커서가 있는 블록이 선택된다(노션처럼). 그다음 키(삭제 · 복사 · 옮기기)는 블록에 건다
     useEffect(() =>
     {
         const escape = (event: KeyboardEvent): void =>
@@ -422,7 +422,7 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
         return () => document.removeEventListener("keydown", escape, true);
     }, [editor, view]);
 
-    // 선택한 블록을 지우고, 복사하고, 잘라 내고, 복제한다
+    // 선택한 블록을 삭제하고, 복사하고, 잘라 내고, 복제한다
     useEffect(() =>
     {
         if (selected.length === 0)
@@ -451,14 +451,14 @@ export function BlockLayer({ editor, frame, labels }: BlockLayerProps)
 
             if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !modifier && !event.altKey)
             {
-                // 위 · 아래로 선택한 줄을 옮긴다. Shift 면 처음 선택한 줄부터 여럿을 고른다
+                // 위 · 아래로 선택한 줄을 옮긴다. Shift 면 처음 선택한 줄부터 여럿을 선택한다
                 event.preventDefault();
                 event.stopPropagation();
 
                 const all = collectRows(view);
                 const picked = all.filter((row) => selected.includes(row.pos));
                 const kept = keySelection.current;
-                // 마우스로 다시 골랐으면 키보드의 처음 · 지금 줄은 지난 것이다. 지금 선택한 블록 안에 있을 때만 이어 쓴다
+                // 마우스로 다시 선택했으면 키보드의 처음 · 지금 줄은 지난 것이다. 지금 선택한 블록 안에 있을 때만 이어 쓴다
                 const covered = (pos: number): boolean => picked.some((row) => pos >= row.pos && pos < row.end);
                 const valid = kept !== null && covered(kept.focus) && covered(kept.anchor);
                 const down = event.key === "ArrowDown";

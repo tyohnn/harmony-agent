@@ -163,7 +163,7 @@ export const shiftIndent = (tr: Transaction, firstIndex: number, lastIndex: numb
     return true;
 };
 
-/** 커서가 있는 맨 바깥 블록들의 차례. 토글 · 콜아웃 안쪽이면 `null` 이다(그 안에서는 들여 쓰지 않는다) */
+/** 커서가 있는 맨 바깥 블록들의 턴. 토글 · 콜아웃 안쪽이면 `null` 이다(그 안에서는 들여 쓰지 않는다) */
 const selectedBlocks = (editor: Editor): { readonly first: number; readonly last: number } | null =>
 {
     const { $from, $to } = editor.state.selection;
@@ -206,7 +206,7 @@ const indentBy = (editor: Editor, delta: 1 | -1): boolean =>
 
 export const BlockIndent = Extension.create({
     name: "blockIndent",
-    // 맨 앞 Backspace(내어 쓰기)가 앞 블록과 합치기보다 먼저 돌아야 한다
+    // 맨 앞 Backspace(내어 쓰기)가 앞 블록과 합치기보다 먼저 실행돼야 한다
     priority: 1000,
 
     addGlobalAttributes()

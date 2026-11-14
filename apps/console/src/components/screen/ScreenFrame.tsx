@@ -7,7 +7,7 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 
 /**
- * 콘솔 화면의 틀. 머리 줄(사이드바 여닫기 · 화면 이름)과, 가운데로 모은 본문의 머리(`PageHeader`: 제목 · 단추).
+ * 콘솔 화면의 프레임. 머리 줄(사이드바 여닫기 · 화면 이름)과, 가운데로 모은 본문의 머리(`PageHeader`: 제목 · 단추).
  */
 export function TopBar({ title }: { readonly title: ReactNode })
 {

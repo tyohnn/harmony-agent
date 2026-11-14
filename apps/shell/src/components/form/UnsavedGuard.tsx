@@ -14,7 +14,7 @@ import { GUARD_IDLE, guardReducer, interceptedDestination } from "./unsaved";
  * - 코드의 이동은 `push` 를 거친다. 바꾼 것이 없거나 `allow` 한 뒤면 그냥 간다.
  * - 새로 고침 · 탭 닫기는 브라우저의 확인 창(`beforeunload`)이 맡는다. 글은 브라우저가 정한다.
  *
- * ⚠ 저장이나 만들기가 끝나 스스로 이동하기 전에는 `allow()` 를 부른다. 상태 갱신이 늦어 바뀐 것이 남은 채로 보이기 때문이다.
+ * ⚠ 저장이나 만들기가 끝나 스스로 이동하기 전에는 `allow()` 를 호출한다. 상태 갱신이 늦어 바뀐 것이 남은 채로 보이기 때문이다.
  * ⚠ 브라우저의 뒤로 가기는 가로채지 않는다(앱 라우터가 기록을 직접 다룬다).
  */
 export interface UnsavedGuard

@@ -3,9 +3,9 @@ import type { MemoryCapture } from "./memory-capture";
 import type { CaptureStore } from "./store-captures";
 
 /**
- * 메모리 장부의 날것(capture). 번호마다 한 줄이고, 열쇠(`originRef`)는 조직 안에서 하나다. Postgres 의 유일 제약 `(tenant_id, origin_ref)` 과 같은 규칙이다.
+ * 메모리 장부의 날것(capture). 번호마다 한 줄이고, 키(`originRef`)는 조직 안에서 하나다. Postgres 의 유일 제약 `(tenant_id, origin_ref)` 과 같은 규칙이다.
  *
- * ⚠ 잡기는 한 프로세스 안에서 차례로 돈다. 자바스크립트는 한 줄씩 돌므로 기다리는 사이에 끼어들 틈이 없다.
+ * ⚠ 잡기는 한 프로세스 안에서 차례로 실행된다. 자바스크립트는 한 줄씩 실행되므로 기다리는 사이에 끼어들 틈이 없다.
  */
 const copy = (capture: MemoryCapture): MemoryCapture => structuredClone(capture);
 

@@ -4,7 +4,7 @@ export interface SessionRecord
 {
     readonly id: string;
     readonly tenantId: string;
-    /** 녹취와 같은 머리. 첫 말 · 모델 · 연 시각 · SDK 판 · 실물인지 재생인지 */
+    /** 녹취와 같은 머리. 첫 메시지 · 모델 · 연 시각 · SDK 판 · 실물인지 재생인지 */
     readonly header: RecordingHeader;
     readonly title?: string;
     readonly archived: boolean;
@@ -16,7 +16,7 @@ export interface SessionRecord
     /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지. 세션은 (스레드, 배포)마다 하나다 */
     readonly threadId?: string;
     /**
-     * 세션이 돈 환경(Managed Agents 의 `environment_id`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적는다.
+     * 세션이 실행된 환경(Managed Agents 의 `environment_id`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적는다.
      * 13단계 전에 연 세션은 마이그레이션이 기본 환경으로 채웠고, 파일 장부의 옛 줄에는 없다
      */
     readonly environmentId?: string;
@@ -36,7 +36,7 @@ export interface SessionPatch
 }
 
 /**
- * 장부의 포트 가운데 세션과 그 사건. 사건은 덧붙이기만 하고, 차례는 덧붙인 순서다. `Store` 가 이 포트를 함께 든다.
+ * 장부의 포트 가운데 세션과 그 이벤트. 이벤트는 덧붙이기만 하고, 턴은 덧붙인 순서다. `Store` 가 이 포트를 함께 든다.
  */
 export interface SessionRecordStore
 {
@@ -50,6 +50,6 @@ export interface SessionRecordStore
     updateSession(tenantId: string, id: string, patch: SessionPatch, now: string): Promise<SessionRecord | undefined>;
     deleteSession(tenantId: string, id: string): Promise<boolean>;
     appendEvent(sessionId: string, entry: RecordingEntry, now: string): Promise<void>;
-    /** 그 세션의 사건. `from` 을 주면 그 차례(0부터)부터 읽는다. 다른 인스턴스가 덧붙인 사건을 이어 읽을 때 쓴다 */
+    /** 그 세션의 이벤트. `from` 을 주면 그 차례(0부터)부터 읽는다. 다른 인스턴스가 덧붙인 이벤트를 이어 읽을 때 쓴다 */
     readEvents(sessionId: string, from?: number): Promise<ReadonlyArray<RecordingEntry>>;
 }

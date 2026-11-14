@@ -7,7 +7,7 @@ import type { WidgetCommentStore } from "./store-widget-comments";
  * 메모리 장부의 화면 댓글. 스레드마다 조직 번호와 댓글을 함께 든다.
  *
  * ⚠ 그 조직의 세션이 아니면 열지 않는다. Postgres 의 외래 키 `(session_id) → os.session` 과 조직 검사와 같다.
- * ⚠ 세션을 지우면 그 세션의 스레드도 지운다(`memory-store.ts` 의 `deleteSession`). Postgres 는 cascade 로 지운다.
+ * ⚠ 세션을 삭제하면 그 세션의 스레드도 삭제한다(`memory-store.ts` 의 `deleteSession`). Postgres 는 cascade 로 삭제한다.
  */
 export interface StoredWidgetThread
 {

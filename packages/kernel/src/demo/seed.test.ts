@@ -12,7 +12,7 @@ import { kernelEnv, LOCAL_TENANT, type KernelEnv } from "../config";
 import { DEMO_TEAM_NAME, seedDemo, type DemoSeed } from "./seed";
 
 /**
- * 개발 서버의 데모 데이터(캠프라인). 시드 계정 위에 한 번 채우고, 다시 불러도 늘지 않으며, 세션을 하나도 열지 않는다.
+ * 개발 서버의 데모 데이터(캠프라인). 시드 계정 위에 한 번 채우고, 다시 호출해도 늘지 않으며, 세션을 하나도 열지 않는다.
  */
 const NOW = new Date("2026-11-08T05:00:00.000Z");
 const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };
@@ -87,7 +87,7 @@ describe("데모 데이터", () =>
         expect(await env.store.listSessions(LOCAL_TENANT.id)).toEqual([]);
     });
 
-    it("다시 불러도 아무것도 더하지 않는다", async () =>
+    it("다시 호출해도 아무것도 더하지 않는다", async () =>
     {
         const before = JSON.stringify([await env.store.listTeams(LOCAL_TENANT.id), await env.store.listInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)]);
 

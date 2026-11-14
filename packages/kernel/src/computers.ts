@@ -8,7 +8,7 @@ import { environmentOfDeployment } from "./environments";
  * (`ComputerHost`)가 하고, 이 파일은 세우기 · 이어 쓰기 · 멈추기와 어느 설정으로 떴는지를 장부에 적는다.
  *
  * ⚠ **지금 어댑터는 로컬 하나다**(`localComputers`). 고용할 때 펼친 홈 폴더를 그대로 컴퓨터의 자리로 쓴다. 네트워크 · 패키지 · 자원 ·
- *    금고 줄은 **기록만 하고 지키지 않는다.** 에이전트는 이 서버의 프로세스로 돌고 이 컴퓨터의 네트워크를 그대로 쓴다. 화면도
+ *    금고 줄은 **기록만 하고 지키지 않는다.** 에이전트는 이 서버의 프로세스로 실행되고 이 컴퓨터의 네트워크를 그대로 쓴다. 화면도
  *    같은 말을 적는다. 지키는 일은 13단계의 Vercel Sandbox 어댑터가 맡는다(`docs/findings.md` 의 「Vercel Sandbox 로 옮길 수 있는지」).
  * ⚠ **환경에는 버전이 없어서 컴퓨터가 뜬 설정을 사본으로 남긴다**(`Computer.spec`). 처음 세울 때와 「새 설정으로 다시 띄우기」(`fresh`)에서만
  *    지금 환경의 설정을 담는다. 멈췄다 이어 쓰면 뜬 설정 그대로다. Vercel 의 지속 샌드박스가 스냅숏에서 이어 뜨는 것과 같다.
@@ -26,7 +26,7 @@ export interface ComputerRequest
 
 /**
  * 컴퓨터를 세우는 어댑터의 포트. 13단계의 Vercel Sandbox 어댑터는 `start` 에서 `Sandbox.create({ name: 배포 번호, networkPolicy, resources, mounts })`
- * 나 `Sandbox.get({ name, resume: true })` 를, `stop` 에서 `sandbox.stop()`(지속 샌드박스라 스냅숏이 남는다)을 부른다.
+ * 나 `Sandbox.get({ name, resume: true })` 를, `stop` 에서 `sandbox.stop()`(지속 샌드박스라 스냅숏이 남는다)을 호출한다.
  */
 export interface ComputerHost
 {

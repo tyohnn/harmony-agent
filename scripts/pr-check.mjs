@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 
 /**
- * PR 을 열기 전에 돌리는 로컬 점검이다. CLAUDE.md 「개발 과정」 3단계가 이 명령이다.
+ * PR 을 열기 전에 실행하는 로컬 점검이다. CLAUDE.md 「개발 과정」 3단계가 이 명령이다.
  *
  *   npm run pr:check                       # 기준 브랜치와 견줘 바뀐 것만
  *   npm run pr:check -- --base origin/main
- *   npm run pr:check -- --e2e full         # 바뀐 앱의 스펙을 모두 돌린다(통합 브랜치를 릴리스 브랜치에 올리기 전에 한 번)
- *   npm run pr:check -- --skip e2e="까닭"   # 못 돌린 칸은 까닭과 함께 표에 남는다
- *   npm run pr:check -- --foreign e2e="까닭" # 기준 브랜치에서도 빨간 칸은 돌리되 「남의 빨강」으로 적는다
- *   npm run pr:check -- --fresh            # 앞선 실행의 결과를 이어 쓰지 않고 e2e 와 vercel build 를 처음부터 돈다
+ *   npm run pr:check -- --e2e full         # 바뀐 앱의 스펙을 모두 실행한다(통합 브랜치를 릴리스 브랜치에 올리기 전에 한 번)
+ *   npm run pr:check -- --skip e2e="이유"   # 못 실행한 칸은 이유와 함께 표에 남는다
+ *   npm run pr:check -- --foreign e2e="이유" # 기준 브랜치에서도 빨간 칸은 실행하되 「남의 빨강」으로 적는다
+ *   npm run pr:check -- --fresh            # 앞선 실행의 결과를 이어 쓰지 않고 e2e 와 vercel build 를 처음부터 실행된다
  *
  * 이 저장소에 맞추는 값은 모두 `scripts/pr-check.config.mjs` 에 있다. 이 파일은 고치지 않는다.
  *
- * GitHub Actions CI 를 돌리지 않는 저장소에서 이 명령이 유일한 게이트다. 여기서 초록이 아니면 아무도 잡아 주지
+ * GitHub Actions CI 를 실행하지 않는 저장소에서 이 명령이 유일한 게이트다. 여기서 초록이 아니면 아무도 잡아 주지
  * 않는다. 칸은 열이고, 결과는 PR 본문에 그대로 붙일 마크다운 표로 찍는다. 같은 내용을
  * `.pr-check/result.md` 와 `progress-board` 가 읽는 꼴의 `.pr-check/result.json` 으로도 남기고, 사람이 한 장으로 읽는
  * `.pr-check/report.html` 을 그린다(`pr-check/report.mjs`). 리뷰어의 보고는 `npm run pr:review` 가 그 보고서에 더한다.
@@ -21,43 +21,43 @@
  *                             `turbo run <작업> --affected`(runner: "turbo") 또는 `npm run <작업>`(runner: "npm"). lint 는 이미 있던
  *                             위반을 `eslint-suppressions.json` 이 들고 있어 새 위반만 빨강이다. build 는 e2e 가 이미 지은 앱을 뺀다
  *   e2e                       바뀐 앱의 Playwright 중 바뀐 코드에 닿는 스펙만(`e2e-select.mjs`). 공용 패키지 · 마이그레이션 ·
- *                             앱 설정 · 레이아웃이 바뀌면 그 앱의 스펙 전체. 돈 스펙과 까닭은 표 아래에 적힌다
- *   e2e 장부                   e2e 테스트 수가 장부(`e2e-budget.json`)를 넘지 않는가. 늘 돈다(config.e2eBudget)
- *   vercel build              바뀐 앱마다 `vercel pull` 로 프리뷰 env 를 받아 Vercel 과 같은 빌드를 로컬에서 돌린다(config.vercel)
+ *                             앱 설정 · 레이아웃이 바뀌면 그 앱의 스펙 전체. 실행된 스펙과 이유는 표 아래에 적힌다
+ *   e2e 장부                   e2e 테스트 수가 장부(`e2e-budget.json`)를 넘지 않는가. 늘 실행된다(config.e2eBudget)
+ *   vercel build              바뀐 앱마다 `vercel pull` 로 프리뷰 env 를 받아 Vercel 과 같은 빌드를 로컬에서 실행한다(config.vercel)
  *   화면 글                    바뀐 파일에 걸린 화면 글 검사기의 지적(config.copy)
- *   아이콘                     더한 줄이 디자인 시스템의 아이콘 대신 아이콘 라이브러리를 직접 부르는가(config.icons)
+ *   아이콘                     더한 줄이 디자인 시스템의 아이콘 대신 아이콘 라이브러리를 직접 호출하는가(config.icons)
  *   리허설                     마이그레이션을 고친 PR 에서 원격의 가린 데이터에 미리 붓는다(`migration-rehearsal.mjs`, config.rehearsal)
  *
- * 켜지 않은 칸(config 에 값이 없는 칸)은 「통과」로 적되 까닭에 「이 저장소는 쓰지 않음」이 남는다. 빈칸으로 두지 않는다.
+ * 켜지 않은 칸(config 에 값이 없는 칸)은 「통과」로 적되 이유에 「이 저장소는 쓰지 않음」이 남는다. 빈칸으로 두지 않는다.
  *
  * ⚠ **로컬 스택이 떠 있어야 한다**(config.stack). 계약 테스트와 e2e 가 거기 붙는다. 꺼져 있으면 도커 데몬과 스택을 먼저
  *    띄우고(`pr-check-stack.mjs`), 그래도 없으면 시작하지 않고 멈춘다. 스택 없이 돌려 「계약 테스트를 건너뛰었다」는 초록을
  *    만드는 것이 이 명령이 막으려는 일이다. 시작하기 전에 빠진 마이그레이션을 붓고, 시드가 바뀌었거나 앞선 e2e 가 행을
- *    남겼으면 DB 를 새로 올린다. 시드나 마이그레이션만 바뀐 PR 은 그 표를 읽는 앱의 스펙만 전체를 돈다(`seed-reach.mjs` ·
+ *    남겼으면 DB 를 새로 올린다. 시드나 마이그레이션만 바뀐 PR 은 그 표를 읽는 앱의 스펙만 전체를 실행한다(`seed-reach.mjs` ·
  *    `migration-reach.mjs`).
  * ⚠ **e2e 는 앱 포트가 비어 있어야 한다.** Playwright 설정이 로컬에서는 떠 있는 서버를 다시 쓰므로, 지난 빌드의
  *    서버가 남아 있으면 이번 코드가 아니라 그 서버를 잰다. 포트가 차 있으면 그 앱의 e2e 를 실패로 적는다.
  * ⚠ **Vercel 은 config.vercel.nodeMajor 로 빌드한다.** 로컬 Node 가 다르면 표에 그 차이를 적는다. 빌드가 같아지는 것은
  *    파이프라인과 env 와 `vercel.json` 까지이고 Node 판은 로컬의 것이다.
  *
- * 시간을 줄이는 장치가 셋이다. 어느 것도 검사를 덜 돌리지 않는다.
+ * 시간을 줄이는 장치가 셋이다. 어느 것도 검사를 덜 실행하지 않는다.
  *
- *   이어 돌리기   e2e 와 vercel build 의 결과를 코드의 지문과 함께 `.pr-check/state.json` 에 남긴다. 같은 코드로 다시 부르면
- *                앞에서 통과한 앱은 그 결과를 그대로 적고, 실패한 앱은 앞에서 실패한 검사만(`--last-failed`) 다시 돈다.
- *                도커가 e2e 도중에 죽어도 스택을 다시 올리고 같은 명령을 부르면 멈춘 자리부터 이어진다. 코드가 한 줄이라도
- *                바뀌면 지문이 달라져 처음부터 돈다
- *   스택 확인     앱마다 e2e 를 돌리기 전에 스택이 살아 있는지 본다. 죽었으면 남은 앱을 돌리지 않고 그 사실을 적는다.
+ *   이어 실행하기   e2e 와 vercel build 의 결과를 코드의 지문과 함께 `.pr-check/state.json` 에 남긴다. 같은 코드로 다시 호출하면
+ *                앞에서 통과한 앱은 그 결과를 그대로 적고, 실패한 앱은 앞에서 실패한 검사만(`--last-failed`) 다시 실행된다.
+ *                도커가 e2e 도중에 죽어도 스택을 다시 올리고 같은 명령을 호출하면 멈춘 자리부터 이어진다. 코드가 한 줄이라도
+ *                바뀌면 지문이 달라져 처음부터 실행된다
+ *   스택 확인     앱마다 e2e 를 실행하기 전에 스택이 살아 있는지 본다. 죽었으면 남은 앱을 실행하지 않고 그 사실을 적는다.
  *                죽은 스택에 대고 수십 개가 시간 초과로 실패하기를 기다리지 않는다
  *   원격 캐시     `PR_CHECK_REMOTE_CACHE=1` 이면 클라우드 세션이 turbo 의 결과를 Vercel 원격 캐시로 나눠 쓴다. 세션마다 새
- *                컨테이너라 로컬 캐시가 늘 비어 있어, 바뀌지 않은 패키지의 typecheck 를 세션마다 다시 돌린다. 입력 해시가 같은
+ *                컨테이너라 로컬 캐시가 늘 비어 있어, 바뀌지 않은 패키지의 typecheck 를 세션마다 다시 실행한다. 입력 해시가 같은
  *                작업만 받아 오므로 캐시가 검사를 바꾸지 않는다. ⚠ 기본은 꺼짐이다. Vercel 의 사용량과 비용에 닿는지 사람이
  *                정하기 전까지 켜지 않는다
  *
- * ⚠ **e2e 의 일꾼 수와 turbo 작업을 한데 돌리는 것은 재 보고 버렸다.** 4코어 컨테이너에서 e2e 를 일꾼 넷으로 돌리면
+ * ⚠ **e2e 의 일꾼 수와 turbo 작업을 한데 실행하는 것은 재 보고 버렸다.** 4코어 컨테이너에서 e2e 를 일꾼 넷으로 실행하면
  *    5.6분이 6.4분이 되고 실패가 1에서 5로 늘었다. typecheck · test · build 를 turbo 한 번에 몰면 53초를 벌지만
- *    PDF 렌더 테스트가 부하에 시간 초과로 빨개졌다. turbo 칸을 차례로 도는 까닭이다.
+ *    PDF 렌더 테스트가 부하에 시간 초과로 빨개졌다. turbo 칸을 차례로 실행되는 이유이다.
  * ⚠ **typecheck 를 바뀐 패키지에만 거는 것(`--only`)은 하지 않는다.** 빨라지지만 바뀐 타입에 기대는 위쪽 패키지가 깨진 것을
- *    놓친다. `--affected` 가 위쪽까지 돈다.
+ *    놓친다. `--affected` 가 위쪽까지 실행된다.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -124,7 +124,7 @@ const parseArgs = (argv) =>
 
             if (text === "")
             {
-                console.error(`${arg} ${name} 에 까닭이 없습니다. ${arg} ${name}="까닭" 꼴로 적습니다.`);
+                console.error(`${arg} ${name} 에 이유가 없습니다. ${arg} ${name}="이유" 꼴로 적습니다.`);
                 process.exit(2);
             }
 
@@ -158,7 +158,7 @@ const affectedPackages = (base) =>
 
     if (!ok)
     {
-        throw new Error(`바뀐 패키지를 고르지 못했습니다\n${output}`);
+        throw new Error(`바뀐 패키지를 선택하지 못했습니다\n${output}`);
     }
 
     const items = JSON.parse(stdout).data.affectedPackages.items;
@@ -173,10 +173,10 @@ const turboTask = (task, base, exclude = []) =>
     {
         const scripts = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).scripts ?? {};
 
-        // 없는 스크립트를 조용히 통과시키지 않는다. 그 칸을 쓰지 않으려면 --skip 으로 까닭을 남긴다
+        // 없는 스크립트를 조용히 통과시키지 않는다. 그 칸을 쓰지 않으려면 --skip 으로 이유를 남긴다
         if (scripts[task] === undefined)
         {
-            return { state: "fail", detail: `package.json 에 "${task}" 스크립트가 없음. 쓰지 않는 칸이면 --skip ${task}="까닭" 으로 적는다` };
+            return { state: "fail", detail: `package.json 에 "${task}" 스크립트가 없음. 쓰지 않는 칸이면 --skip ${task}="이유" 으로 적는다` };
         }
 
         console.log(`\n── npm run ${task} ──`);
@@ -197,7 +197,7 @@ const turboTask = (task, base, exclude = []) =>
     if (total === null || total[2] === "0")
     {
         return ok
-            ? { state: "pass", detail: `돌릴 작업 없음(바뀐 패키지가 이 작업을 갖지 않음)${excludedNote}` }
+            ? { state: "pass", detail: `실행할 작업 없음(바뀐 패키지가 이 작업을 갖지 않음)${excludedNote}` }
             : { state: "fail", detail: "turbo 가 요약 없이 끝났습니다. 위 출력을 봅니다" };
     }
 
@@ -222,7 +222,7 @@ const remoteCacheEnv = () =>
 // ⚠ 남의 빨강은 △ 가 아니다. △ 는 규약 점검에서 「고치면 나은 것」이라, 두 표가 한 PR 본문에 서면 뜻이 섞인다
 const STATE_MARK = { pass: "✓ 통과", fail: "✗ 실패", foreign: "⚑ 남의 빨강", skipped: "◌ 못 돌림" };
 
-/** 표에 서는 칸의 차례다. build 는 e2e 뒤에 돌지만 표에서는 앞에 둔다 */
+/** 표에 서는 칸의 차례다. build 는 e2e 뒤에 실행되지만 표에서는 앞에 둔다 */
 const ORDER = ["typecheck", "lint", "test", "build", "e2e", "e2e 장부", "녹취", "vercel build", "화면 글", "아이콘", "리허설"];
 
 const main = async () =>
@@ -242,7 +242,7 @@ const main = async () =>
         const result = await check();
         const seconds = Math.round((Date.now() - started) / 1000);
 
-        // 남의 빨강이라고 적은 칸도 돌린다. 초록이면 그대로 통과로 적어 낡은 까닭이 표에 남지 않는다
+        // 남의 빨강이라고 적은 칸도 실행한다. 초록이면 그대로 통과로 적어 낡은 이유가 표에 남지 않는다
         checks.push(result.state === "fail" && options.foreign.has(name)
             ? { name, seconds, state: "foreign", detail: `${result.detail}. ${options.foreign.get(name)}` }
             : { name, seconds, ...result });
@@ -254,7 +254,7 @@ const main = async () =>
 
     if (!(await stackAlive()))
     {
-        console.error(`로컬 스택이 없습니다. ${config.stack?.startHint ?? "스택을 띄운 뒤"} 다시 돌립니다.`);
+        console.error(`로컬 스택이 없습니다. ${config.stack?.startHint ?? "스택을 띄운 뒤"} 다시 실행합니다.`);
         process.exit(2);
     }
 
@@ -284,8 +284,8 @@ const main = async () =>
     }
 
     const e2ePlans = [];
-    // e2e 를 돈 앱은 Playwright 가 프로덕션 빌드를 세웠으므로 build 칸에서 빼 두 번 짓지 않는다. 그래서 build 칸은 e2e 뒤에 돈다.
-    // 스펙이 0개였거나 스택이 죽어 돌지 못했거나 실패한 앱은 빼지 않는다
+    // e2e 를 실행한 앱은 Playwright 가 프로덕션 빌드를 세웠으므로 build 칸에서 빼 두 번 짓지 않는다. 그래서 build 칸은 e2e 뒤에 실행된다.
+    // 스펙이 0개였거나 스택이 죽어 실행되지 못했거나 실패한 앱은 빼지 않는다
     const builtByE2e = [];
 
     await record("e2e", async () =>
@@ -301,13 +301,13 @@ const main = async () =>
 
         for (const [name, app] of targets)
         {
-            // select: false 인 앱은 스펙을 고르지 않고 늘 전체를 돈다(monorepo 가 아니거나 Next 앱 라우터가 아닐 때)
+            // select: false 인 앱은 스펙을 선택하지 않고 늘 전체를 실행한다(monorepo 가 아니거나 Next 앱 라우터가 아닐 때)
             const plan = app.select === false
                 ? { mode: "full", specs: [{ file: "(전체)", why: "스펙 선택을 끈 앱" }], skipped: [], reason: "스펙 선택을 끈 앱이라 늘 전체를 돎" }
                 : selectSpecs({ app: { name, dir: app.dir }, changed: files, workspaces, io, full: options.e2e === "full", tableReaders });
             const total = plan.specs.length + plan.skipped.length;
             const specs = plan.mode === "full" ? undefined : plan.specs.map((spec) => spec.file);
-            // 같은 지문이라도 고른 스펙이 다르면(--e2e full 과 affected) 앞선 결과를 쓰지 않는다
+            // 같은 지문이라도 선택한 스펙이 다르면(--e2e full 과 affected) 앞선 결과를 쓰지 않는다
             const planKey = specs === undefined ? "full" : specs.join(",");
             const previous = state.e2e[name]?.planKey === planKey ? state.e2e[name] : undefined;
             const tail = app.select === false ? `(${plan.reason})` : `(전체 ${total}개 중${plan.mode === "full" ? " 전부" : ""}, ${plan.reason})`;
@@ -326,21 +326,21 @@ const main = async () =>
             if (previous?.ok)
             {
                 builtByE2e.push(name);
-                results.push({ ok: true, summary: `${previous.summary} ${tail}. 같은 코드로 앞선 실행에서 통과해 다시 돌지 않음` });
+                results.push({ ok: true, summary: `${previous.summary} ${tail}. 같은 코드로 앞선 실행에서 통과해 다시 실행되지 않음` });
                 continue;
             }
 
             if (stackDown || !(await stackAlive()))
             {
                 stackDown = true;
-                results.push({ ok: false, summary: `${name}: 돌리지 않음. ${STACK_DOWN}` });
+                results.push({ ok: false, summary: `${name}: 실행하지 않음. ${STACK_DOWN}` });
                 continue;
             }
 
             const onlyLastFailed = previous !== undefined && existsSync(lastRunCopy(name));
             const entry = e2ePlans.find((planned) => planned.name === name);
 
-            // 보고서가 이 값으로 「다시 돈 검사의 사진만 있다」를 알린다. 요약 글을 다시 쪼개 읽지 않게 값으로 싣는다
+            // 보고서가 이 값으로 「다시 실행된 검사의 사진만 있다」를 알린다. 요약 글을 다시 쪼개 읽지 않게 값으로 싣는다
             if (entry !== undefined)
             {
                 entry.onlyLastFailed = onlyLastFailed;
@@ -348,7 +348,7 @@ const main = async () =>
 
             await markDbDirty(stack);
             const result = await e2eApp(name, app, specs, onlyLastFailed);
-            // 실패만 다시 돈 앱은 앞선 실행의 숫자를 함께 적는다. 다시 돈 몇 개만 적으면 그 앱이 몇 개만 도는 것처럼 읽힌다
+            // 실패만 다시 실행된 앱은 앞선 실행의 숫자를 함께 적는다. 다시 실행된 몇 개만 적으면 그 앱이 몇 개만 실행되는 것처럼 읽힌다
             const before = onlyLastFailed ? ` (앞선 실행: ${previous.summary.replace(/^[^:]+: /, "")})` : "";
             const summary = `${result.summary}${before}`;
 
@@ -360,7 +360,7 @@ const main = async () =>
                 builtByE2e.push(name);
             }
 
-            // 스택이 죽어 실패한 결과는 남기지 않는다. 남기면 다음 실행이 실패만 골라 돌다가 죽기 전에 돌지 못한 검사를 빠뜨린다
+            // 스택이 죽어 실패한 결과는 남기지 않는다. 남기면 다음 실행이 실패만 선택해 돌다가 죽기 전에 실행되지 못한 검사를 빠뜨린다
             if (stackDown)
             {
                 delete state.e2e[name];
@@ -458,7 +458,7 @@ const main = async () =>
         `| 합계 | | ${clock(totalSeconds)} | |`,
     ].join("\n");
 
-    // 어느 스펙이 왜 돌았는지와 건너뛴 스펙이다. 앱 하나가 접힌 목록 하나다
+    // 어느 스펙이 왜 실행됐는지와 건너뛴 스펙이다. 앱 하나가 접힌 목록 하나다
     const planText = e2ePlans.map((plan) =>
     {
         const short = (file) => file.split("/").pop().replace(/\.spec\.[jt]sx?$/, "");

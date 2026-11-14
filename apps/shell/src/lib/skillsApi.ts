@@ -5,7 +5,7 @@ import { json, read, send, type Sent } from "./request";
 import { AppLogoView, AppSkillView, type SkillListingRow } from "./store";
 
 /**
- * 독립 스킬의 모양과, 브라우저가 부르는 길로 남은 것. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
+ * 독립 스킬의 모양과, 브라우저가 호출하는 길로 남은 것. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
  *
  * ⚠ 이 모듈은 서버(`skills/_lib/loadSkills.ts`)도 읽는다. 클라이언트 모듈의 값을 서버가 import 하지 않도록 스킬 화면이 읽는 스키마는 여기에 둔다.
  * ⚠ 읽기와 바꾸기는 서버로 옮겼다(`(app)/_lib/skillActions.ts`). 남은 브라우저 길은 목록을 열 때 읽는 `listSkills` 와,

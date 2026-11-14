@@ -7,7 +7,7 @@ import type { Store } from "./store";
 import type { Actor } from "./team";
 
 /**
- * 장부 계약 가운데 채널의 계획(`plan_item`)과 세션을 잇는 예약(`session_wake`, 2026-11-06). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 채널의 계획(`plan_item`)과 세션을 잇는 예약(`session_wake`, 2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -19,7 +19,7 @@ export const agendaContract = (ready: () => Promise<Store>, a: string, b: string
 {
     const person = async (store: Store, tenantId: string): Promise<Actor> => ({ type: "user", userId: (await store.ensureMember(tenantId, { userId: id(), role: "member", name: "나" })).userId });
 
-    it("계획의 작업은 그 채널에만 목록의 차례로 서고, 고치면 고친 칸과 고친 이 · 때만 바뀌며, 지우면 사라진다. 다른 테넌트에는 없는 것으로 답한다", async () =>
+    it("계획의 작업은 그 채널에만 목록의 차례로 서고, 고치면 고친 칸과 고친 이 · 때만 바뀌며, 삭제하면 사라진다. 다른 테넌트에는 없는 것으로 답한다", async () =>
     {
         const store = await ready();
         const me = await person(store, a);
@@ -71,7 +71,7 @@ export const agendaContract = (ready: () => Promise<Store>, a: string, b: string
         expect((await store.getPlanItem(a, item?.id ?? ""))?.status).toBe("pending");
     });
 
-    it("세션의 예약은 그 테넌트의 세션에만 서고, 때가 온 것만 깨울 것으로 나오며, 같은 때를 두 번 넘기지 않는다. 되풀이는 다음 때로 옮긴다", async () =>
+    it("세션의 예약은 그 테넌트의 세션에만 서고, 때가 온 것만 실행할 것으로 나오며, 같은 때를 두 번 넘기지 않는다. 되풀이는 다음 때로 옮긴다", async () =>
     {
         const store = await ready();
         const lead = await coordinatorIn(store, a, "팀장");
@@ -99,12 +99,12 @@ export const agendaContract = (ready: () => Promise<Store>, a: string, b: string
         expect(await store.cancelSessionWake(a, session.id, daily?.id ?? "", at(13))).toBeUndefined();
         expect(await store.listSessionWakes(b)).toEqual([]);
 
-        // 남의 조직의 배포로는 걸 수 없고, 세션을 지우면 그 세션의 예약도 함께 사라진다
+        // 남의 조직의 배포로는 걸 수 없고, 세션을 삭제하면 그 세션의 예약도 함께 사라진다
         const outsider = await coordinatorIn(store, b, "남의 배포");
 
         expect(await store.scheduleSessionWake(a, { id: id(), sessionId: session.id, instanceId: outsider.instanceId, prompt: "남의 배포", at: at(1), createdAt: at(0) })).toBeUndefined();
 
-        const doomed = await store.createSession({ id: id(), tenantId: a, header: header("곧 지울 세션"), createdAt: at(0), instanceId: lead.instanceId });
+        const doomed = await store.createSession({ id: id(), tenantId: a, header: header("곧 삭제할 세션"), createdAt: at(0), instanceId: lead.instanceId });
 
         await store.scheduleSessionWake(a, { id: id(), sessionId: doomed.id, instanceId: lead.instanceId, prompt: "남을 예약", at: at(20), createdAt: at(0) });
         expect(await store.deleteSession(a, doomed.id)).toBe(true);

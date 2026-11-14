@@ -11,7 +11,7 @@ import { bindTape, noteTapeSession, scenarioOptions, tapedSend, tapeForPrompt } 
 
 /**
  * 모델 테이프(2026-11-09). 대리 창구의 모델 길에 끼운 `send` 를 가짜 위 서버로 잰다. 클로드 코드를 띄우지 않고, 클로드 코드가 보내는 요청의 모양만 흉내 낸다.
- * 진짜 클로드 코드가 테이프로 도는지는 창의 e2e(`session.spec.ts`)가 잰다.
+ * 진짜 클로드 코드가 테이프로 실행되는지는 창의 e2e(`session.spec.ts`)가 잰다.
  */
 let root = "";
 
@@ -92,7 +92,7 @@ describe("모델 테이프", () =>
         expect(decodeTape([JSON.stringify({ kind: "tape", version: 1, scenario: "x", scenarioHash: "0", model: "m", recordedAt: "t", costUsd: 0 }), ...readFileSync(file, "utf8").trim().split("\n")].join("\n"))?.calls).toHaveLength(1);
     });
 
-    it("재생하는 동안 대리 창구는 모델을 부르지 않고 테이프의 답을 돌려준다. 재생은 모델 열쇠 없이도 돈다", async () =>
+    it("재생하는 동안 대리 창구는 모델을 호출하지 않고 테이프의 답을 돌려준다. 재생은 모델 키 없이도 실행된다", async () =>
     {
         expect(bindTape("s-replay", "readme-typo", root)).toMatchObject({ name: "readme-typo" });
 
@@ -104,7 +104,7 @@ describe("모델 테이프", () =>
         expect(never).not.toHaveBeenCalled();
     });
 
-    it("세션의 첫 말로 테이프를 고르고, 맞는 테이프가 없으면 고르지 않는다. 그 차례는 옛 사건 녹취의 재생으로 간다. 새 DM 에서 보낸 말도 세션의 첫 말이라 그 테이프를 고르지만, 이어서 한 말은 고르지 않는다", () =>
+    it("세션의 첫 메시지로 테이프를 선택하고, 맞는 테이프가 없으면 선택하지 않는다. 그 턴은 옛 이벤트 녹취의 재생으로 간다. 새 DM 에서 보낸 메시지도 세션의 첫 메시지이라 그 테이프를 선택하지만, 이어서 한 말은 선택하지 않는다", () =>
     {
         expect(tapeForPrompt(PROMPT, root)).toBe("readme-typo");
         expect(tapeForPrompt(`  ${PROMPT}\n`, root)).toBe("readme-typo");
@@ -114,13 +114,13 @@ describe("모델 테이프", () =>
         expect(bindTape("s-none", "없는-시나리오", root)).toBeUndefined();
     });
 
-    it("테이프로 도는 차례는 시나리오의 모델 · 노력 · 권한 방식으로 돈다. 권한 방식을 적지 않았으면 묻는 쪽(승인 요청)이다. 입력칸에서 고른 것을 따르면 모델이 달라 짝지어지지 않고 뜰 때 섰던 승인 카드가 서지 않는다", () =>
+    it("테이프로 실행되는 턴은 시나리오의 모델 · 노력 · 권한 방식으로 실행된다. 권한 방식을 적지 않았으면 묻는 쪽(승인 요청)이다. 입력칸에서 선택한 것을 따르면 모델이 달라 짝지어지지 않고 뜰 때 섰던 승인 카드가 서지 않는다", () =>
     {
         expect(scenarioOptions({ ...scenario, effort: "low", mode: "default" })).toEqual({ model: "haiku-5.5", effort: "low", mode: "default" });
         expect(scenarioOptions(scenario)).toEqual({ model: "haiku-5.5", mode: "default" });
     });
 
-    it("새 DM 을 여는 시나리오는 세션마다 그 세션의 줄 안에서만 답한다. 첫 호출의 마지막 말이 같아도 앞 세션의 답을 가져가지 않는다", async () =>
+    it("새 DM 을 여는 시나리오는 세션마다 그 세션의 줄 안에서만 답한다. 첫 호출의 마지막 메시지가 같아도 앞 세션의 답을 가져가지 않는다", async () =>
     {
         bindTape("s-first", "remember", root, "기억해 둬");
         bindTape("s-second", "remember", root, "뭐였는지 말해 줘");
@@ -169,7 +169,7 @@ describe("모델 테이프", () =>
         expect(await answered.text()).toBe(`{"space":"team:${nowId}"}`);
     });
 
-    it("뜨는 동안 차례를 연 세션의 첫 말을 처음 한 번만 견줄 열쇠(절대 경로 · 장부 번호를 걷은 글)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
+    it("뜨는 동안 턴을 연 세션의 첫 메시지를 처음 한 번만 견줄 키(절대 경로 · 장부 번호를 걷은 글)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
     {
         const file = join(root, "session-lines.jsonl");
         const env = { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` };
@@ -187,7 +187,7 @@ describe("모델 테이프", () =>
         expect(lines.filter((line) => line.kind === "call").map((line) => line.session)).toEqual([undefined, 1]);
     });
 
-    it("에이전트가 연 세션(전한 말 · 위임)도 테이프에 적힌 첫 말로 그 테이프를 고르고 그 세션의 줄에 묶인다", async () =>
+    it("에이전트가 연 세션(전한 말 · 위임)도 테이프에 적힌 첫 메시지로 그 테이프를 선택하고 그 세션의 줄에 묶인다", async () =>
     {
         writeScenario("relay", "카피를 써 줘", [
             call("v1/messages", "# Environment", "카피의 답"),
@@ -205,7 +205,7 @@ describe("모델 테이프", () =>
         expect(await answered.text()).toBe("팀장의 답");
     });
 
-    it("나란히 도는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>
+    it("나란히 실행되는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>
     {
         bindTape("s-left", "readme-typo", root);
         bindTape("s-right", "readme-typo", root);
@@ -218,7 +218,7 @@ describe("모델 테이프", () =>
         expect(await left.text()).toBe(await right.text());
     });
 
-    it("테이프의 답이 떨어지면 다시 보내지 않을 모델 오류(400)로 답하고 그 차례만 멈춘다", async () =>
+    it("테이프의 답이 떨어지면 다시 보내지 않을 모델 오류(400)로 답하고 그 턴만 멈춘다", async () =>
     {
         bindTape("s-short", "only-title", root);
 

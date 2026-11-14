@@ -4,17 +4,17 @@ import { contextOf, liveIn } from "./registry";
 import { loggedAs } from "./failure";
 
 /**
- * 도는 차례를 다루는 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 빼기(`unqueue`) · 지금 보내기
- * (`sendNow`). 차례를 열고 잇는 일은 `turns.ts` 가 한다.
+ * 실행되는 턴을 다루는 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 제거하기(`unqueue`) · 지금 보내기
+ * (`sendNow`). 턴을 열고 잇는 일은 `turns.ts` 가 한다.
  *
- * ⚠ 메모리의 세션은 번호로 찾을 때 늘 `liveIn` 을 지난다. 부르는 조직의 세션이 아니면 없는 것으로 답한다.
+ * ⚠ 메모리의 세션은 번호로 찾을 때 늘 `liveIn` 을 지난다. 호출하는 조직의 세션이 아니면 없는 것으로 답한다.
  */
-/** 도는 차례를 멈춘다. 도는 차례가 없으면 `false` */
+/** 실행되는 턴을 멈춘다. 실행되는 턴이 없으면 `false` */
 export const interruptSession = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
     const turn = (await liveIn(config, id))?.turn;
 
-    // ⚠ 워크플로가 돌리는 차례는 이 서버의 메모리에 없다. 장부에 멈춤을 적어 닫는다(`durable.ts`)
+    // ⚠ 워크플로가 실행하는 턴은 이 서버의 메모리에 없다. 장부에 멈춤을 적어 닫는다(`durable.ts`)
     if (turn === undefined)
     {
         return interruptRemote(id, config);
@@ -29,10 +29,10 @@ export const interruptSession = async (id: string, config: KernelConfig): Promis
 const STOP_TIMEOUT_MS = 5000;
 
 /**
- * 도는 차례의 백그라운드 작업 하나를 멈춘다. `taskId` 는 곁칸 줄의 번호(SDK 의 작업 번호, 또는 그 작업을 띄운 도구 호출의 번호)다.
- * 멈추라는 요청을 SDK 가 받아들이면 `true` 이고, 작업은 SDK 가 목록에서 빼면 곁칸에서 끝난다.
+ * 실행되는 턴의 백그라운드 작업 하나를 멈춘다. `taskId` 는 사이드 패널 줄의 번호(SDK 의 작업 번호, 또는 그 작업을 띄운 도구 호출의 번호)다.
+ * 멈추라는 요청을 SDK 가 받아들이면 `true` 이고, 작업은 SDK 가 목록에서 빼면 사이드 패널에서 끝난다.
  *
- * ⚠ **`false` 인 때는 넷이다.** 세션이 없거나 도는 차례가 없을 때, 차례가 재생이라 SDK 의 흐름이 없을 때, 그 차례가 모르는(이미
+ * ⚠ **`false` 인 때는 넷이다.** 세션이 없거나 실행되는 턴이 없을 때, 턴이 재생이라 SDK 의 흐름이 없을 때, 그 턴이 모르는(이미
  *    끝난) 작업일 때, SDK 가 거절하거나 5초 안에 답하지 않을 때다. SDK 는 입력이 닫힌 뒤의 요청을 말없이 버려서 답이 영영 오지
  *    않으므로 기다림에 끝을 둔다.
  */
@@ -78,7 +78,7 @@ export const unqueue = async (id: string, queueId: string, config: KernelConfig)
     return true;
 };
 
-/** 대기열의 말을 맨 앞으로 옮기고 도는 차례를 멈춰 바로 보낸다 */
+/** 대기열의 말을 맨 앞으로 옮기고 실행되는 턴을 멈춰 바로 보낸다 */
 export const sendNow = async (id: string, queueId: string, config: KernelConfig): Promise<boolean> =>
 {
     const session = await liveIn(config, id);

@@ -9,7 +9,7 @@ import { loadBrowserLinks } from "./_lib/loadBrowserLinks";
 
 export const metadata: Metadata = { title: "브라우저 연결" };
 
-/** 브라우저 연결. 연결 코드를 만드는 양식은 틀에 서고, 연결한 브라우저의 목록은 서버가 읽어 넘긴다 */
+/** 브라우저 연결. 연결 코드를 만드는 양식은 프레임에 서고, 연결한 브라우저의 목록은 서버가 읽어 넘긴다 */
 export default function Page()
 {
     return (

@@ -28,13 +28,13 @@ import { call, postJson } from "./http";
 
 /**
  * 배포의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 규칙은 도메인의 `agent-client.ts` 가 정하고,
- * 여기서는 등록 끝점 · 토큰 끝점 · 관리 주소를 부르고 금고에 봉인한다.
+ * 여기서는 등록 끝점 · 토큰 끝점 · 관리 주소를 호출하고 금고에 봉인한다.
  *
  * ⚠ **등록은 조직 소유자가 「내 연결」로 맺은 자기 줄의 토큰으로 한다.** 그 토큰이 매니페스트의 `agents.scope` 를 담아야 하고, 담지 않았으면 다시 연결하라고
  *    답한다(연결할 때 소유자에게는 그 범위를 함께 청한다, `agentScopeFor`). 조직 공개 줄의 토큰으로는 등록하지 않는다.
- * ⚠ **봉인하는 비밀은 등록의 관리 토큰과 마지막으로 받은 접근 토큰뿐이다.** 서명 열쇠는 금고가 아니라 `assertion-keys.ts` 에 있고, 앱은 공개 열쇠 주소만 받는다.
+ * ⚠ **봉인하는 비밀은 등록의 관리 토큰과 마지막으로 받은 접근 토큰뿐이다.** 서명 키는 금고가 아니라 `assertion-keys.ts` 에 있고, 앱은 공개 키 주소만 받는다.
  * ⚠ 토큰은 갱신하지 않는다. 끝나 가면(또는 서버가 401 로 거절하면) 그 줄의 잠금 안에서 다시 서명해 받는다. 서버 여럿이 함께 받지 않는다.
- * ⚠ 앱이 클라이언트를 거절하면(`invalid_client` 등) 그 줄은 「다시 등록」(`needs-reconnect` · `revoked`)이 되고, 그 차례는 아래 줄(채널 · 조직)로 내려가지
+ * ⚠ 앱이 클라이언트를 거절하면(`invalid_client` 등) 그 줄은 「다시 등록」(`needs-reconnect` · `revoked`)이 되고, 그 턴은 아래 줄(채널 · 조직)로 내려가지
  *    않는다. 에이전트의 권한이 조용히 다른 자격으로 바뀌면 왜 결과가 달라졌는지 알 수 없다.
  */
 export const AgentSecrets = Schema.Struct({
@@ -56,7 +56,7 @@ export const openAgentSecrets = (keys: ReadonlyArray<Buffer>, credential: AppCre
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
 
-/** 앱이 받아 갈 우리 창의 공개 열쇠 주소. 창의 `/oauth/jwks.json` 이다 */
+/** 앱이 받아 갈 우리 창의 공개 키 주소. 창의 `/oauth/jwks.json` 이다 */
 export const agentJwksUrl = (): string => `${publicUrl()}/oauth/jwks.json`;
 
 export const ownerOf = async (config: KernelConfig): Promise<string | undefined> =>
@@ -87,7 +87,7 @@ export type AgentRegisterFailure =
 
 export type AgentRegisterResult = { readonly ok: true } | { readonly ok: false; readonly reason: AgentRegisterFailure };
 
-/** 앱의 등록을 지운다(RFC 7592). 관리 토큰이 없거나 앱에 닿지 않아도 우리 쪽 줄은 지운다. 앱이 지웠다고 답했는지를 돌려준다 */
+/** 앱의 등록을 삭제한다(RFC 7592). 관리 토큰이 없거나 앱에 닿지 않아도 우리 쪽 줄은 삭제한다. 앱이 삭제했다고 답했는지를 돌려준다 */
 const dropRegistration = async (credential: AppCredential, config: KernelConfig): Promise<boolean> =>
 {
     const vault = openVault(config);
@@ -102,8 +102,8 @@ const dropRegistration = async (credential: AppCredential, config: KernelConfig)
 };
 
 /**
- * 배포를 앱에 에이전트로 등록한다. 소유자의 토큰을 처음 접근 토큰으로 싣고, 이름과 공개 열쇠 주소를 건넨다. 이미 등록이 서 있으면 다시 하지 않고,
- * 앱이 등록을 지워 「다시 등록」이 된 줄이면 지난 등록을 지우고 새로 한다.
+ * 배포를 앱에 에이전트로 등록한다. 소유자의 토큰을 처음 접근 토큰으로 싣고, 이름과 공개 키 주소를 건넨다. 이미 등록이 서 있으면 다시 하지 않고,
+ * 앱이 등록을 삭제해 「다시 등록」이 된 줄이면 지난 등록을 삭제하고 새로 한다.
  */
 export const registerAgent = async (appId: string, deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<AgentRegisterResult> =>
 {
@@ -211,7 +211,7 @@ export const registerAgent = async (appId: string, deploymentId: string, config:
 
 export type AgentUnregisterResult = "removed" | "absent" | "forbidden";
 
-/** 배포의 등록을 거둔다. 앱의 등록을 지우고(RFC 7592) 금고의 줄을 지운다. 조직 소유자만이다 */
+/** 배포의 등록을 거둔다. 앱의 등록을 삭제하고(RFC 7592) 금고의 줄을 삭제한다. 조직 소유자만이다 */
 export const unregisterAgent = async (appId: string, deploymentId: string, config: KernelConfig): Promise<AgentUnregisterResult> =>
 {
     if ((await ownerOf(config)) === undefined)
@@ -232,8 +232,8 @@ export const unregisterAgent = async (appId: string, deploymentId: string, confi
 };
 
 /**
- * 에이전트 계정을 모두 거둔다. 배포를 보관할 때(`deploymentId`) 그 배포의 모든 앱의 등록을, 앱을 지울 때(`appId`) 그 앱의 모든 배포의 등록을 지운다.
- * 사람의 판정 없이 지운다(보관 · 지우기의 판정을 이미 지났다). 지운 줄의 수다.
+ * 에이전트 계정을 모두 거둔다. 배포를 보관할 때(`deploymentId`) 그 배포의 모든 앱의 등록을, 앱을 삭제할 때(`appId`) 그 앱의 모든 배포의 등록을 삭제한다.
+ * 사람의 판정 없이 삭제한다(보관 · 삭제하기의 판정을 이미 지났다). 삭제한 줄의 수다.
  */
 export const forgetAgentAccounts = async (target: { readonly deploymentId: string } | { readonly appId: string }, config: KernelConfig): Promise<number> =>
 {

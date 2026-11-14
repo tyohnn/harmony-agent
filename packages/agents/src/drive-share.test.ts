@@ -103,7 +103,7 @@ describe("공유한 파일의 읽기와 고치기", () =>
         expect(canEditFile(roster, user("주환"), shared)).toBe(true);
     });
 
-    it("주인 공간을 지우면 공유받은 공간에서 D 가 사라진다. 공유받은 공간이 사라져도 그 공유로는 읽지 못한다", () =>
+    it("주인 공간을 삭제하면 공유받은 공간에서 D 가 사라진다. 공유받은 공간이 사라져도 그 공유로는 읽지 못한다", () =>
     {
         expect(canReadFile(without("team", "design"), user("민지"), shared)).toBe(false);
         expect(canEditFile(without("team", "design"), user("민지"), editable)).toBe(false);

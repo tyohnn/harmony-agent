@@ -23,10 +23,10 @@ export const runnerBundle = (root: string): RunnerBundle =>
     const dir = join(root, RUNNER_BUNDLE_DIR);
     const info = join(dir, "runner.json");
 
-    // ⚠ Vercel 에서는 짓지 않는다. 빌드가 지어 실었어야 하고, 요청 안에서 esbuild 를 돌리면 이벤트 루프가 막힌다
+    // ⚠ Vercel 에서는 짓지 않는다. 빌드가 지어 실었어야 하고, 요청 안에서 esbuild 를 실행하면 이벤트 루프가 막힌다
     if (!existsSync(info) && process.env.VERCEL !== undefined)
     {
-        throw new Error("실행기 묶음이 함수에 실리지 않았어요. 창의 build 가 scripts/build-runner.mjs 를 먼저 돌렸는지 봐 주세요.");
+        throw new Error("실행기 묶음이 함수에 실리지 않았어요. 창의 build 가 scripts/build-runner.mjs 를 먼저 실행했는지 봐 주세요.");
     }
 
     if (!existsSync(info))

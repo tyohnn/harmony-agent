@@ -94,7 +94,7 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "folder-skill", "scripts", "deep", "run.sh"), "utf8")).toBe("echo 안녕");
     });
 
-    it("판의 파일을 읽지 못하면 그 스킬만 빼고 싣고, 바이트가 돌아오면 다음 차례에 싣는다", async () =>
+    it("판의 파일을 읽지 못하면 그 스킬만 빼고 싣고, 바이트가 돌아오면 다음 턴에 싣는다", async () =>
     {
         const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
         const result = await createOrgSkill("lost-skill", [{ path: "SKILL.md", bytes: encode(SKILL("lost-skill")) }, { path: "run.sh", bytes: encode("echo 잃은 판") }], me);

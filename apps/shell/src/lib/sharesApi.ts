@@ -33,11 +33,11 @@ const call = async (url: string, init?: RequestInit): Promise<ShareResult<unknow
     }
 };
 
-/** 부른 사람이 그 화면을 공유했으면 그 공유. 없으면 `null` 이다 */
+/** 호출한 사람이 그 화면을 공유했으면 그 공유. 없으면 `null` 이다 */
 export const myShare = async (sessionId: string, toolUseId: string): Promise<ShareResult<WidgetShareView | null>> =>
     shaped(await call(paths.widgetShareApi(sessionId, toolUseId)), (value) => (isRecord(value) && value.share === null ? null : isRecord(value) ? decodeShare(value.share) : undefined), UNREAD.state);
 
-/** 공개 링크로 연 화면과 그 화면을 띄울 샌드박스 프록시 주소. 로그인 없이 부른다 */
+/** 공개 링크로 연 화면과 그 화면을 띄울 샌드박스 프록시 주소. 로그인 없이 호출한다 */
 export const openPublicShare = async (token: string): Promise<ShareResult<{ readonly share: PublicShareView; readonly sandbox: WidgetSandbox }>> =>
     shaped(await call(paths.publicShareApi(token)), (value) =>
     {

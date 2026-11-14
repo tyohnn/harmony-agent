@@ -47,7 +47,7 @@ export type ConversationTurn =
         readonly title: string;
         /** 왜 멈췄는지. 허락의 어휘는 도메인의 것이라 호출부가 적는다 */
         readonly description?: React.ReactNode;
-        /** 넣어 부를 값과 읽는 것과 어느 눈으로 읽는가. 사람이 이것을 보고 답한다 */
+        /** 넣어 호출할 값과 읽는 것과 어느 눈으로 읽는가. 사람이 이것을 보고 답한다 */
         readonly items?: ReadonlyArray<Property>;
         readonly onApprove?: () => void;
         readonly onReject?: () => void;

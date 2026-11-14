@@ -1,28 +1,28 @@
 /**
- * 앱이 배포를 실행하는 MCP Events 구독(8b). 앱의 MCP 서버가 사건을 내면 우리 창이 그 사건으로 배포를 깨운다.
+ * 앱이 배포를 실행하는 MCP Events 구독(8b). 앱의 MCP 서버가 이벤트를 내면 우리 창이 그 이벤트로 배포를 실행한다.
  *
  * 모양은 MCP Events 초안(SEP-3415, 프로토콜 2026-07-28)과 ChatGPT 의 「MCP Events」 문서를 따른다.
  *
  * | 차례 | 누가 | 무엇 |
  * |---|---|---|
  * | 1 | 창 → 앱 | `initialize` 의 능력에서 `events`(ChatGPT) 나 `extensions["io.modelcontextprotocol/events"]`(SEP) 를 본다 |
- * | 2 | 창 → 앱 | `events/list` 로 사건의 이름을 읽는다. 웹훅으로 받을 수 있는 것만 고른다 |
+ * | 2 | 창 → 앱 | `events/list` 로 이벤트의 이름을 읽는다. 웹훅으로 받을 수 있는 것만 선택한다 |
  * | 3 | 창 → 앱 | 이름마다 `events/subscribe` 를 보낸다. 콜백 주소와 우리가 만든 `whsec_` 비밀을 싣는다 |
  * | 4 | 앱 → 창 | 구독을 받기 전에 콜백으로 확인 요청(`type: "verification"`)을 서명해 보내고, 창은 `challenge` 를 그대로 돌려준다 |
- * | 5 | 앱 → 창 | 사건마다 Standard Webhooks 로 서명한 POST 를 보낸다. 창은 서명을 확인하고 배포를 깨운다 |
+ * | 5 | 앱 → 창 | 이벤트마다 Standard Webhooks 로 서명한 POST 를 보낸다. 창은 서명을 확인하고 배포를 실행한다 |
  *
  * ⚠ **받는 길은 웹훅 하나다.** 초안의 poll(`events/poll`) · push(`events/stream`) 는 짓지 않았다. 창은 서버라서 콜백을 열 수 있고,
- *    ChatGPT 도 웹훅만 받는다. 그래서 ChatGPT 에 붙이던 앱 서버가 고치지 않고 여기서도 돈다.
- * ⚠ **사건의 data 는 말에 넣지 않는다.** 앱이 보낸 자료이지 사람의 지시가 아니다. 말은 배포의 초기 메시지이고 data 는 파일로 붙인다.
- * ⚠ 이 파일은 순수 규칙만 둔다. 앱 서버를 부르고 서명을 확인하는 일은 커널이 한다(`packages/kernel/src/app-events.ts` · `app-event-inbox.ts`).
+ *    ChatGPT 도 웹훅만 받는다. 그래서 ChatGPT 에 붙이던 앱 서버가 고치지 않고 여기서도 실행된다.
+ * ⚠ **이벤트의 data 는 말에 넣지 않는다.** 앱이 보낸 자료이지 사람의 지시가 아니다. 말은 배포의 초기 메시지이고 data 는 파일로 붙인다.
+ * ⚠ 이 파일은 순수 규칙만 둔다. 앱 서버를 호출하고 서명을 확인하는 일은 커널이 한다(`packages/kernel/src/app-events.ts` · `app-event-inbox.ts`).
  */
 export const EVENTS_EXTENSION = "io.modelcontextprotocol/events";
 
-/** `pending` 은 앱에 구독을 보내는 중이라 확인 요청에만 답한다. `active` 가 되어야 사건이 배포를 깨운다 */
+/** `pending` 은 앱에 구독을 보내는 중이라 확인 요청에만 답한다. `active` 가 되어야 이벤트가 배포를 실행한다 */
 export type SubscriptionStatus = "pending" | "active";
 
 /**
- * 앱 하나가 배포 하나를 깨우는 구독. 받을 사건의 이름 여럿을 갖는다. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
+ * 앱 하나가 배포 하나를 실행하는 구독. 받을 이벤트의 이름 여럿을 갖는다. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
  *
  * ⚠ 콜백 주소는 저장하지 않는다. 앱 번호와 구독 번호로 늘 같은 자리가 서므로(`callbackPath`) 창의 바깥 주소가 바뀌어도 구독을 고치지 않는다.
  */
@@ -31,10 +31,10 @@ export interface AppSubscription
     readonly id: string;
     readonly tenantId: string;
     readonly appId: string;
-    /** 이 구독이 깨우는 배포 */
+    /** 이 구독이 실행하는 배포 */
     readonly deploymentId: string;
     readonly eventNames: ReadonlyArray<string>;
-    /** 우리가 만든 `whsec_` 비밀. 앱은 이 비밀로 사건과 확인 요청에 서명한다 */
+    /** 우리가 만든 `whsec_` 비밀. 앱은 이 비밀로 이벤트와 확인 요청에 서명한다 */
     readonly secret: string;
     readonly status: SubscriptionStatus;
     readonly createdAt: string;
@@ -44,7 +44,7 @@ export interface AppSubscription
 /** 구독을 세우거나 바꿀 때 받는 칸. 같은 앱 · 같은 배포의 구독이 있으면 그 번호와 만든 때는 두고 나머지를 바꾼다 */
 export type NewAppSubscription = Omit<AppSubscription, "tenantId" | "createdAt" | "updatedAt"> & { readonly now: string };
 
-/** 실행 기록에 남기는 「무엇이 깨웠나」. 앱을 삭제한 뒤에도 기록이 읽히도록 앱의 이름을 함께 둔다 */
+/** 실행 기록에 남기는 「무엇이 실행했나」. 앱을 삭제한 뒤에도 기록이 읽히도록 앱의 이름을 함께 둔다 */
 export interface AppEventSource
 {
     readonly type: "app_event";
@@ -66,7 +66,7 @@ const EVENT_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 
 export const validEventName = (name: string): boolean => EVENT_NAME.test(name);
 
-/** `events/list` 의 답에서 웹훅으로 받을 수 있는 사건만 고른다. 이름이 바르지 않거나 모양이 틀린 줄은 버린다 */
+/** `events/list` 의 답에서 웹훅으로 받을 수 있는 이벤트만 선택한다. 이름이 바르지 않거나 모양이 틀린 줄은 버린다 */
 export const readEventList = (result: unknown): ReadonlyArray<ListedEvent> =>
 {
     const events = isRecord(result) && Array.isArray(result.events) ? result.events : [];
@@ -82,14 +82,14 @@ export const readEventList = (result: unknown): ReadonlyArray<ListedEvent> =>
     });
 };
 
-/** 서버가 사건을 낸다고 알렸는지. ChatGPT 는 능력의 `events` 를, SEP-3415 는 `extensions` 의 키를 읽는다. 둘 다 받는다 */
+/** 서버가 이벤트를 낸다고 알렸는지. ChatGPT 는 능력의 `events` 를, SEP-3415 는 `extensions` 의 키를 읽는다. 둘 다 받는다 */
 export const hasEventsCapability = (capabilities: unknown): boolean =>
     isRecord(capabilities) && (isRecord(capabilities.events) || (isRecord(capabilities.extensions) && isRecord(capabilities.extensions[EVENTS_EXTENSION])));
 
 /**
- * `events/subscribe` 의 매개변수. 지난 사건은 받지 않고(`cursor: null`) 끝나는 때를 두지 않는다(`ttlMs: null`).
+ * `events/subscribe` 의 매개변수. 지난 이벤트는 받지 않고(`cursor: null`) 끝나는 때를 두지 않는다(`ttlMs: null`).
  *
- * ⚠ 끝나는 때를 두지 않는 것은 다시 구독하는 일(refresh)을 아직 짓지 않아서다. 서버가 끝나는 때를 주면 그 뒤에는 사건이 오지 않는다.
+ * ⚠ 끝나는 때를 두지 않는 것은 다시 구독하는 일(refresh)을 아직 짓지 않아서다. 서버가 끝나는 때를 주면 그 뒤에는 이벤트가 오지 않는다.
  */
 export const subscribeParams = (name: string, url: string, secret: string) => ({
     name,
@@ -108,15 +108,15 @@ export const callbackPath = (appId: string, subscriptionId: string): string => `
 export type SubscribeFailure = "callback" | "invalid" | "unknown-event" | "forbidden" | "unsupported" | "rejected";
 
 /**
- * 구독을 거절한 JSON-RPC 오류의 까닭.
+ * 구독을 거절한 JSON-RPC 오류의 이유.
  *
- * | 번호 | 이름 | 까닭 |
+ * | 번호 | 이름 | 이유 |
  * |---|---|---|
  * | -32015 · -32027 | CallbackEndpointError | 콜백 확인에 실패했다. ChatGPT 문서는 -32015, SEP-3415 는 -32027(임시 번호)이다 |
  * | -32602 | InvalidParams | 비밀의 길이 · 콜백 주소 · 인자가 맞지 않는다 |
- * | -32023 | NotFound | 없는 사건이다 |
+ * | -32023 | NotFound | 없는 이벤트이다 |
  * | -32024 | Forbidden | 이 주체에게 허용하지 않는다 |
- * | -32026 · -32601 | Unsupported · Method not found | 사건을 내지 않는 서버이거나 사건의 모양이 바뀌었다 |
+ * | -32026 · -32601 | Unsupported · Method not found | 이벤트를 내지 않는 서버이거나 이벤트의 모양이 바뀌었다 |
  */
 export const subscribeFailureOf = (code: number | undefined): SubscribeFailure =>
 {
@@ -143,7 +143,7 @@ export type ChosenEvents =
     | { readonly ok: true; readonly names: ReadonlyArray<string> }
     | { readonly ok: false; readonly reason: "empty" | "unknown"; readonly unknown: ReadonlyArray<string> };
 
-/** 사람이 선택한 사건의 이름. 앱이 낸 차례대로 겹치지 않게 두고, 앱이 내지 않는 이름이 있으면 거절한다 */
+/** 사람이 선택한 이벤트의 이름. 앱이 낸 차례대로 겹치지 않게 두고, 앱이 내지 않는 이름이 있으면 거절한다 */
 export const chooseEvents = (chosen: ReadonlyArray<string>, listed: ReadonlyArray<ListedEvent>): ChosenEvents =>
 {
     const unknown = chosen.filter((name) => !listed.some((event) => event.name === name));
@@ -167,8 +167,8 @@ export type Incoming =
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value !== "";
 
 /**
- * 콜백이 받은 본문을 읽는다. `type` 이 `verification` 이면 확인 요청, `type` 이 없으면 사건, `gap` · `terminated` 는 초안의 제어
- * 알림이다. 서명은 이 함수를 부르기 전에 받은 바이트 그대로 확인한다.
+ * 콜백이 받은 본문을 읽는다. `type` 이 `verification` 이면 확인 요청, `type` 이 없으면 이벤트, `gap` · `terminated` 는 초안의 제어
+ * 알림이다. 서명은 이 함수를 호출하기 전에 받은 바이트 그대로 확인한다.
  */
 export const readIncoming = (body: string): Incoming =>
 {
@@ -211,22 +211,22 @@ export const challengeReply = (challenge: string): { readonly challenge: string 
 
 export type WakeTarget = "new_session" | "latest_session";
 
-/** 사건 하나가 배포를 깨우는 모양. 커널의 `wakeByEvent` 가 이것으로 실행을 잡는다 */
+/** 이벤트 하나가 배포를 실행하는 모양. 커널의 `wakeByEvent` 가 이것으로 실행을 잡는다 */
 export interface AppEventWake
 {
     readonly deploymentId: string;
     readonly target: WakeTarget;
     readonly text: string;
-    /** 실행의 사건 번호. 같은 번호는 한 번만 실행으로 잡힌다 */
+    /** 실행의 이벤트 번호. 같은 번호는 한 번만 실행으로 잡힌다 */
     readonly eventId: string;
     readonly source: AppEventSource;
 }
 
 /**
- * 사건을 깨우기로 옮긴다. 구독이 받기로 한 이름이 아니거나 아직 확인 중인 구독이면 `undefined` 다.
+ * 이벤트를 실행하기로 옮긴다. 구독이 받기로 한 이름이 아니거나 아직 확인 중인 구독이면 `undefined` 다.
  *
- * ⚠ 말은 배포의 초기 메시지이고, 없으면 앱과 사건의 이름으로 짓는다. 사건의 data 는 앱이 보낸 자료라 말에 넣지 않고 파일로 붙인다.
- * ⚠ 사건 번호는 앱 번호를 앞에 붙인 `webhook-id` 다. 같은 배포에 들어오는 웹훅(`/hooks`)의 사건 번호와 겹치지 않게 한다.
+ * ⚠ 말은 배포의 초기 메시지이고, 없으면 앱과 이벤트의 이름으로 짓는다. 이벤트의 data 는 앱이 보낸 자료라 말에 넣지 않고 파일로 붙인다.
+ * ⚠ 이벤트 번호는 앱 번호를 앞에 붙인 `webhook-id` 다. 같은 배포에 들어오는 웹훅(`/hooks`)의 이벤트 번호와 겹치지 않게 한다.
  */
 export const appEventWake = (
     subscription: Pick<AppSubscription, "id" | "appId" | "deploymentId" | "eventNames" | "status">,

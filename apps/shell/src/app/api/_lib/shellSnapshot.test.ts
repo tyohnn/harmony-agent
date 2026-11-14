@@ -40,7 +40,7 @@ describe("셸 둘레의 지문", () =>
         expect(shellDigest({ ...base, inbox: { status: 401, text: "[]" } })).not.toBe(shellDigest(base));
     });
 
-    it("도는 세션의 고친 때만 바뀌면 지문이 같다 — 차례가 도는 동안 셸이 1초마다 다시 그리지 않는다", () =>
+    it("실행되는 세션의 고친 때만 바뀌면 지문이 같다 — 턴이 실행되는 동안 셸이 1초마다 다시 그리지 않는다", () =>
     {
         const at = (time: string) => body(`[{"id":"s-1","status":"running","updatedAt":"${time}"}]`);
 

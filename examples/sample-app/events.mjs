@@ -1,11 +1,11 @@
-// 본보기 앱의 MCP Events(8b). 카드가 생기거나 끝나면 구독한 호스트에 사건을 서명해 보낸다.
+// 본보기 앱의 MCP Events(8b). 카드가 생기거나 끝나면 구독한 호스트에 이벤트를 서명해 보낸다.
 //
 // 모양은 MCP Events 초안(SEP-3415)과 ChatGPT 의 「MCP Events」 문서를 따르고, 받는 길은 웹훅 하나다. ChatGPT 에 붙일 때와 같은 서버가
-// 우리 창에서도 그대로 돈다.
+// 우리 창에서도 그대로 실행된다.
 //
 // | 메서드 | 하는 일 |
 // |---|---|
-// | `events/list` | 사건 둘(`card.added` · `card.completed`)과 그 인자 · 자료의 모양 |
+// | `events/list` | 이벤트 둘(`card.added` · `card.completed`)과 그 인자 · 자료의 모양 |
 // | `events/subscribe` | 콜백 주소와 `whsec_` 비밀을 받는다. 콜백에 한 번만 쓰는 challenge 를 서명해 보내 확인한 뒤 구독을 둔다 |
 // | `events/unsubscribe` | 같은 이름 · 인자 · 콜백 주소의 구독을 뗀다. 없어도 성공으로 답한다 |
 //
@@ -90,7 +90,7 @@ export const createEvents = () =>
     const subscriptions = new Map();
     const delivered = [];
 
-    /** 콜백을 확인한다. 실패하면 그 까닭을 돌려준다 */
+    /** 콜백을 확인한다. 실패하면 그 이유를 돌려준다 */
     const verify = async (subscription) =>
     {
         const challenge = randomBytes(24).toString("base64url");
@@ -168,7 +168,7 @@ export const createEvents = () =>
         }
     };
 
-    /** 한 구독에 사건 하나를 보낸다. 닿지 않거나 5xx 면 같은 번호로 다시 보내고, 410 · 413 과 그 밖의 4xx 는 다시 보내지 않는다 */
+    /** 한 구독에 이벤트 하나를 보낸다. 닿지 않거나 5xx 면 같은 번호로 다시 보내고, 410 · 413 과 그 밖의 4xx 는 다시 보내지 않는다 */
     const deliver = async (subscription, event, body) =>
     {
         let status = 0;
@@ -202,7 +202,7 @@ export const createEvents = () =>
         return { subscription: subscription.id, status };
     };
 
-    /** 사건을 낸다. 그 이름을 구독한 곳마다 보내고, 모두 끝나면 받은 상태를 돌려준다 */
+    /** 이벤트를 낸다. 그 이름을 구독한 곳마다 보내고, 모두 끝나면 받은 상태를 돌려준다 */
     const emit = async (name, data) =>
     {
         const event = { eventId: `evt_${randomUUID()}`, name, timestamp: new Date().toISOString(), data, cursor: null };

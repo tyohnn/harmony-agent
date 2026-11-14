@@ -11,14 +11,14 @@ import type { Audience } from "./visibility";
  *
  * | 갈래 | 언제 쌓는가 | 담는 것 |
  * |---|---|---|
- * | `thread_turn` · `thread_closed` | 채널 스레드 · 코디네이터의 채널 세션의 차례가 끝날 때(그 차례에 스레드가 끝났으면 `thread_closed`) | 그 차례의 말과 답 |
- * | `dm_turn` | DM 의 차례가 끝날 때 | 같다 |
+ * | `thread_turn` · `thread_closed` | 채널 스레드 · 코디네이터의 채널 세션의 턴이 끝날 때(그 턴에 스레드가 끝났으면 `thread_closed`) | 그 턴의 말과 답 |
+ * | `dm_turn` | DM 의 턴이 끝날 때 | 같다 |
  * | `run_turn` | (더는 쌓지 않는다) 사람 없이 연 실행은 쓸 사람도 채널도 없어 정리할 자리가 없다 | |
- * | `file` | 사람이 드라이브의 팀 · 프로젝트 공간에 글 파일을 올릴 때 | 가리키는 자리(공간 · 경로 · 판)만 |
+ * | `file` | 사람이 드라이브의 팀 · 프로젝트 공간에 글 파일을 업로드할 때 | 가리키는 자리(공간 · 경로 · 판)만 |
  *
  * ⚠ **청중을 함께 적는다.** 날것이 나온 대화를 누가 보는지가 정리기가 쓸 수 있는 자리의 상한이다(`compileTargets`). 비공개 채널 · DM 의 날것은
  *    조직 공개인 에이전트 공간에 오르지 않는다. 청중은 날것을 쌓을 때 정하고, 명부(채널의 공개 여부 · 구성원)는 정리할 때의 것으로 잰다.
- * ⚠ **같은 것을 두 번 쌓지 않는다.** `originRef`(차례 · 파일의 판)가 조직 안에서 하나다.
+ * ⚠ **같은 것을 두 번 쌓지 않는다.** `originRef`(턴 · 파일의 판)가 조직 안에서 하나다.
  * ⚠ 상태는 `pending` → `compiling` → `completed` | `failed` 이다. 잡은 정리기가 죽으면 `compiling` 이 남으므로, 오래된 잡기는 다시 잡는다(`CLAIM_TIMEOUT_MS`).
  */
 export const CAPTURE_KINDS = ["thread_turn", "thread_closed", "dm_turn", "run_turn", "file"] as const;
@@ -39,18 +39,18 @@ export interface MemoryCapture
     readonly id: string;
     readonly tenantId: string;
     readonly kind: CaptureKind;
-    /** 차례의 말과 답(`CAPTURE_TEXT_LIMIT` 안). 파일이면 없다(정리할 때 그 판을 읽는다) */
+    /** 턴의 말과 답(`CAPTURE_TEXT_LIMIT` 안). 파일이면 없다(정리할 때 그 판을 읽는다) */
     readonly text?: string;
     readonly source: CaptureSource;
     /** 날것이 나온 대화를 보는 사람들. 파일이면 그 공간의 채널이다 */
     readonly audience: Audience;
-    /** 그 차례를 돈 배포. 파일이면 없다 */
+    /** 그 턴을 실행한 배포. 파일이면 없다 */
     readonly instanceId?: string;
     readonly originRef: string;
     readonly status: CaptureStatus;
     /** 잡은 횟수 */
     readonly attempts: number;
-    /** 마지막으로 실패한 까닭(서버 기록용) */
+    /** 마지막으로 실패한 이유(서버 기록용) */
     readonly error?: string;
     readonly createdAt: string;
     readonly updatedAt: string;
@@ -60,7 +60,7 @@ export interface MemoryCapture
 
 export type NewCapture = Pick<MemoryCapture, "id" | "kind" | "source" | "audience" | "originRef" | "createdAt"> & Partial<Pick<MemoryCapture, "text" | "instanceId">>;
 
-/** 차례 하나의 날것에 담는 글의 상한(글자). 넘으면 앞과 끝을 남기고 가운데를 줄인다 */
+/** 턴 하나의 날것에 담는 글의 상한(글자). 넘으면 앞과 끝을 남기고 가운데를 줄인다 */
 export const CAPTURE_TEXT_LIMIT = 12_000;
 
 /** 한 날것을 잡는 횟수의 상한. 넘으면 `failed` 로 둔다 */
@@ -71,19 +71,19 @@ export const CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 
 export const turnOriginRef = (sessionId: string, turn: number): string => `turn:${sessionId}:${turn}`;
 
-/** 채널 차례에서 말한 사람 하나의 몫(그 사람의 DM 자리에 정리할 날것)의 `originRef` */
+/** 채널 턴에서 말한 사람 하나의 몫(그 사람의 DM 자리에 정리할 날것)의 `originRef` */
 export const speakerOriginRef = (sessionId: string, turn: number, userId: string): string => `turn:${sessionId}:${turn}:person:${userId}`;
 
 export const fileOriginRef = (fileId: string, version: number): string => `file:${fileId}:${version}`;
 
-/** 차례의 한 마디 */
+/** 턴의 한 마디 */
 export interface CapturedLine
 {
     readonly who: "user" | "agent";
     readonly text: string;
 }
 
-/** 차례의 말과 답을 날것의 글로. 빈 말은 버리고, 상한을 넘으면 앞 · 끝을 남긴다. 담을 것이 없으면 `undefined` 다 */
+/** 턴의 말과 답을 날것의 글로. 빈 말은 버리고, 상한을 넘으면 앞 · 끝을 남긴다. 담을 것이 없으면 `undefined` 다 */
 export const captureText = (lines: ReadonlyArray<CapturedLine>, limit: number = CAPTURE_TEXT_LIMIT): string | undefined =>
 {
     const text = lines

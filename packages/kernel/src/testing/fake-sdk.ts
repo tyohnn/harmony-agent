@@ -4,17 +4,17 @@ import type { RecordingEntry } from "@os-playground/session";
 import type { SdkQuery, SdkSession } from "../runner/sdk";
 
 /**
- * 모델 없이 도는 가짜 SDK. 녹취의 SDK 메시지 · 훅 · 승인을 그 차례대로 `query()` 의 흐름과 콜백으로 다시 낸다.
+ * 모델 없이 실행되는 가짜 SDK. 녹취의 SDK 메시지 · 훅 · 승인을 그 차례대로 `query()` 의 흐름과 콜백으로 다시 낸다.
  *
- * ⚠ **실물 차례의 길(조합 · 실행기 · 사건)을 잰다.** 녹취 재생(`replay.ts`)은 사건을 그대로 내고, 이것은 SDK 자리에 앉아
- *    커널의 실물 길이 그 녹취와 같은 사건을 같은 차례로 내는지 잰다(실행기를 나누기 전후가 같아야 한다).
- * ⚠ 승인은 기다리지 않고 연다. 녹취에서 SDK 가 승인을 묻는 사이에 `PermissionRequest` 훅이 돌았으므로, 승인의 답은 그 밖의 다음
+ * ⚠ **실물 턴의 길(조합 · 실행기 · 이벤트)을 잰다.** 녹취 재생(`replay.ts`)은 이벤트를 그대로 내고, 이것은 SDK 자리에 앉아
+ *    커널의 실물 길이 그 녹취와 같은 이벤트를 같은 차례로 내는지 잰다(실행기를 나누기 전후가 같아야 한다).
+ * ⚠ 승인은 기다리지 않고 연다. 녹취에서 SDK 가 승인을 묻는 사이에 `PermissionRequest` 훅이 실행됐으므로, 승인의 답은 그 밖의 다음
  *    훅이나 메시지 앞에서 받는다.
  */
 export type FakeStep =
     | { readonly kind: "message"; readonly message: SDKMessage }
     | { readonly kind: "hook"; readonly input: HookInput }
-    /** 승인의 물음. `suggestions` 는 SDK 가 「항상 허용」으로 제안하는 규칙이고, 없으면 제안 없이 묻는다 */
+    /** 승인의 질문. `suggestions` 는 SDK 가 「항상 허용」으로 제안하는 규칙이고, 없으면 제안 없이 묻는다 */
     | { readonly kind: "permission"; readonly toolName: string; readonly toolUseId: string; readonly input: Record<string, unknown>; readonly suggestions?: ReadonlyArray<PermissionUpdate> }
     /** SDK 의 흐름이 이 오류로 던지며 끝난다. 멈춘 뒤의 SDK 가 결과 대신 이렇게 끝난다(2026-11-07 실물) */
     | { readonly kind: "throw"; readonly message: string };
@@ -22,7 +22,7 @@ export type FakeStep =
 export interface FakeSdk
 {
     readonly sdk: SdkQuery;
-    /** 넘겨받은 옵션. 차례마다 하나씩 쌓인다 */
+    /** 넘겨받은 옵션. 턴마다 하나씩 쌓인다 */
     readonly options: Array<Options>;
     /** 훅마다 커널이 돌려준 답 */
     readonly hookOutputs: Array<{ readonly name: string; readonly output: unknown }>;
@@ -36,7 +36,7 @@ const isSdkMessage = (value: unknown): value is SDKMessage => isRecord(value) &&
 
 const isHookInput = (value: unknown): value is HookInput => isRecord(value) && typeof value.hook_event_name === "string";
 
-/** 녹취의 줄을 가짜 SDK 의 차례로 옮긴다. 사건을 낸 SDK 메시지 · 훅의 입력 · 승인의 물음만 옮기고 커널이 낸 사건은 버린다 */
+/** 녹취의 줄을 가짜 SDK 의 차례로 옮긴다. 이벤트를 낸 SDK 메시지 · 훅의 입력 · 승인의 질문만 옮기고 커널이 낸 이벤트는 버린다 */
 export const stepsOf = (entries: ReadonlyArray<RecordingEntry>): ReadonlyArray<FakeStep> =>
     entries.flatMap((entry): ReadonlyArray<FakeStep> =>
     {
@@ -57,7 +57,7 @@ export const stepsOf = (entries: ReadonlyArray<RecordingEntry>): ReadonlyArray<F
 
 const toolUseIdOf = (input: HookInput): string | undefined => ("tool_use_id" in input && typeof input.tool_use_id === "string" ? input.tool_use_id : undefined);
 
-/** 차례마다 같은 녹취를 다시 낸다. `usage` 를 주면 차례 끝에 문맥을 물을 때 그것을 돌려준다 */
+/** 턴마다 같은 녹취를 다시 낸다. `usage` 를 주면 턴 끝에 문맥을 물을 때 그것을 돌려준다 */
 export const fakeSdk = (steps: ReadonlyArray<FakeStep>, usage?: SDKControlGetContextUsageResponse): FakeSdk =>
 {
     const options: Array<Options> = [];
@@ -80,7 +80,7 @@ export const fakeSdk = (steps: ReadonlyArray<FakeStep>, usage?: SDKControlGetCon
             {
                 if (step.kind === "hook")
                 {
-                    // ⚠ 승인을 묻는 사이에 도는 훅은 `PermissionRequest` 뿐이다. 다른 훅은 도구가 돈 뒤라 승인의 답을 먼저 받는다
+                    // ⚠ 승인을 묻는 사이에 실행되는 훅은 `PermissionRequest` 뿐이다. 다른 훅은 도구가 실행된 뒤라 승인의 답을 먼저 받는다
                     if (step.input.hook_event_name !== "PermissionRequest")
                     {
                         await Promise.all(pending.splice(0));

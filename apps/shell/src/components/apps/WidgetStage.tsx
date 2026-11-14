@@ -24,7 +24,7 @@ import { WidgetModal } from "./WidgetModal";
  * ⚠ 크게 본 화면과 작은 창이 화면에 주는 높이(`maxHeight`)는 층에서 화면이 실제로 받은 높이다(`frameHeightOf`).
  * ⚠ **화면은 어느 자리에서나 층에 선다(2026-11-11).** 대화의 스크롤러는 제 안에 고정 위치를 가두므로(`contain`) 대화 안의 화면도 층에 두고,
  *    대화에는 높이를 잡은 빈 자리만 남겨 화면을 매 프레임 그 사각형 위로 옮긴다(`useInlineSlot`). 그래서 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를
- *    오가도, 새 사건이 와서 대화를 다시 접어도 iframe 이 다시 뜨지 않는다(`AppWidget.tsx`). 화면이 다시 뜨는 것은 세션을 떠났다 올 때뿐이고,
+ *    오가도, 새 이벤트가 와서 대화를 다시 접어도 iframe 이 다시 뜨지 않는다(`AppWidget.tsx`). 화면이 다시 뜨는 것은 세션을 떠났다 올 때뿐이고,
  *    그때는 저장한 상태(`states`)와 도구의 답으로 다시 선다.
  * ⚠ **사이드 패널도 화면이 서는 자리다.** 화면은 사이드 패널의 DOM 으로 옮기지 않고 층에 띄워, 사이드 패널에 둔 빈 자리(`StagePanelSlot`)가 잰 사각형 위에 세운다.
  *    그래서 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는다. 앱에게는 `fullscreen` 으로 알린다(`@os-playground/apps` 의 `place.ts`).
@@ -35,14 +35,14 @@ import { WidgetModal } from "./WidgetModal";
  * ⚠ 화면이 연 바깥 링크가 앱이 적은 되돌아올 곳(`redirect_domains`) 밖이면 창이 사람에게 묻는다(`confirmLink`). 화면마다의 「앱에서 열기」
  *    주소(`setOpenInAppUrl`) · 화면 안의 깊이(`openai/navigation`) · 연결하라는 표시(도구가 연결이나 범위를 청했다)도 무대가 든다. 화면이 다른
  *    자리로 옮겨 다시 떠도 남는다.
- * ⚠ 세션 없는 무대(`sessionId` 가 없음)는 드라이브의 링크를 연 화면이다(2026-11-06). 화면이 부르는 도구 · 목록 · 틀은 부른 사람의 연결로 가고,
+ * ⚠ 세션 없는 무대(`sessionId` 가 없음)는 드라이브의 링크를 연 화면이다(2026-11-06). 화면이 호출하는 도구 · 목록 · 프레임은 호출한 사람의 연결로 가고,
  *    세션에 하는 일(말 보내기 · 문맥 · 상태 저장 · 세션 파일)은 없다.
  */
 export interface ModalRequest
 {
     readonly toolUseId: string;
     readonly widget: CallWidget;
-    /** 모달에 띄울 화면 틀. 화면이 주지 않았으면 그 화면의 틀이다 */
+    /** 모달에 띄울 화면 프레임. 화면이 주지 않았으면 그 화면의 프레임이다 */
     readonly uri: string;
     readonly params?: unknown;
 }
@@ -60,7 +60,7 @@ interface Confirming
     readonly resolve: (open: boolean) => void;
 }
 
-/** 키 하나의 값을 바꾼 새 Map. 값이 `undefined` 면 지운다. 같으면 그대로 돌려준다 */
+/** 키 하나의 값을 바꾼 새 Map. 값이 `undefined` 면 삭제한다. 같으면 그대로 돌려준다 */
 const withEntry = <T,>(current: ReadonlyMap<string, T>, key: string, value: T | undefined): ReadonlyMap<string, T> =>
 {
     if (current.get(key) === value)
@@ -100,7 +100,7 @@ export interface PanelRect
     readonly height: number;
 }
 
-/** 사이드 패널에 선 화면. 세션 화면이 이 값으로 사이드 패널을 열고, 사이드 패널의 닫기가 `close` 를 부른다 */
+/** 사이드 패널에 선 화면. 세션 화면이 이 값으로 사이드 패널을 열고, 사이드 패널의 닫기가 `close` 를 호출한다 */
 export interface StagePanel
 {
     readonly toolUseId: string;
@@ -123,7 +123,7 @@ export interface WidgetHost
     readonly setPanelRect: (rect: PanelRect | undefined) => void;
     /** 화면이 마지막으로 저장한 상태. 장부에 닿기 전에 다시 띄운 화면도 이 값으로 연다 */
     readonly states: Map<string, unknown>;
-    /** 읽어 둔 화면 틀. 화면을 다른 자리로 옮겨 다시 띄울 때 다시 읽지 않는다 */
+    /** 읽어 둔 화면 프레임. 화면을 다른 자리로 옮겨 다시 띄울 때 다시 읽지 않는다 */
     readonly resources: Map<string, Outcome<WidgetResource>>;
     /** 화면이 받는다고 적은 표시 방식. 비었으면 적지 않은 것이다 */
     readonly acceptedOf: (toolUseId: string) => ReadonlyArray<DisplayMode>;
@@ -131,7 +131,7 @@ export interface WidgetHost
     readonly overlay: HTMLDivElement | null;
     readonly openModal: (request: ModalRequest) => void;
     readonly closeModal: () => void;
-    /** 세션의 파일에서 고르게 한다. 고르지 않고 닫으면 빈 목록이다 */
+    /** 세션의 파일에서 선택하게 한다. 선택하지 않고 닫으면 빈 목록이다 */
     readonly pickFiles: () => Promise<ReadonlyArray<SessionFile>>;
     /** 바깥 링크를 열지 사람에게 묻는다. 열기를 누르면 `true` */
     readonly confirmLink: (appName: string, url: string) => Promise<boolean>;

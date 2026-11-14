@@ -9,7 +9,7 @@ import { openDownload, systemKernel } from "@os-playground/kernel";
  * 서명한 다운로드 주소(`?session=` · `expires=` · `signature=`). 화면과 앱 서버가 이 주소로 파일을 받는다(7b).
  *
  * ⚠ 서명이 틀리면 403, 때가 지났으면 410, 파일이 없으면 404 다. 주소 자체가 자격이라 로그인을 묻지 않는다.
- * ⚠ 받은 파일은 문서로 열리지 않게 다운로드로 내고(`attachment`), 종류를 짐작하지 않게 한다(`nosniff`). 앱 서버와 화면이 부를 수
+ * ⚠ 받은 파일은 문서로 열리지 않게 다운로드로 내고(`attachment`), 종류를 짐작하지 않게 한다(`nosniff`). 앱 서버와 화면이 호출할 수
  *    있게 모든 출처에 연다. 쿠키는 싣지 않는다.
  */
 const STATUS = { forbidden: 403, expired: 410, missing: 404 } as const;

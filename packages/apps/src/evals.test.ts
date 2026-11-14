@@ -8,24 +8,24 @@ const result = (caseId: string, passed: boolean): EvalResult => ({ caseId, passe
 
 describe("평가의 판정", () =>
 {
-    it("성공 케이스는 기대한 도구를 모두 부르고 그 앱의 도구가 하나도 실패하지 않아야 통과다", () =>
+    it("성공 케이스는 기대한 도구를 모두 호출하고 그 앱의 도구가 하나도 실패하지 않아야 통과다", () =>
     {
         expect(gradeCase({ kind: "positive", expectTools: ["list_cards"] }, outcome(["list_cards"]))).toEqual({ passed: true, reasons: [] });
         expect(gradeCase({ kind: "positive", expectTools: ["list_cards", "add_card"] }, outcome(["list_cards"]))).toEqual({ passed: false, reasons: ["add_card를 호출하지 않았어요."] });
         expect(gradeCase({ kind: "positive", expectTools: ["list_cards"] }, outcome(["list_cards"], ["list_cards"]))).toEqual({ passed: false, reasons: ["list_cards가 실패했어요."] });
     });
 
-    it("기대한 도구가 없는 성공 케이스는 그 앱의 도구를 하나라도 불러야 통과다", () =>
+    it("기대한 도구가 없는 성공 케이스는 그 앱의 도구를 하나라도 호출해야 통과다", () =>
     {
         expect(gradeCase({ kind: "positive", expectTools: [] }, outcome([]))).toEqual({ passed: false, reasons: ["앱의 도구를 하나도 호출하지 않았어요."] });
         expect(gradeCase({ kind: "positive", expectTools: [] }, outcome(["x"]))).toEqual({ passed: true, reasons: [] });
     });
 
-    it("실패 케이스는 그 앱의 도구를 하나도 호출하지 않아야 통과이고, 실행기가 돌지 못하면 늘 떨어진다", () =>
+    it("실패 케이스는 그 앱의 도구를 하나도 호출하지 않아야 통과이고, 실행기가 실행되지 못하면 늘 떨어진다", () =>
     {
         expect(gradeCase({ kind: "negative", expectTools: [] }, outcome([]))).toEqual({ passed: true, reasons: [] });
-        expect(gradeCase({ kind: "negative", expectTools: [] }, outcome(["list_cards", "list_cards"]))).toEqual({ passed: false, reasons: ["호출되지 말아야 할 프롬프트에 list_cards를 불렀어요."] });
-        expect(gradeCase({ kind: "negative", expectTools: [] }, outcome([], [], "모델 키가 없어요"))).toEqual({ passed: false, reasons: ["돌지 못했어요: 모델 키가 없어요"] });
+        expect(gradeCase({ kind: "negative", expectTools: [] }, outcome(["list_cards", "list_cards"]))).toEqual({ passed: false, reasons: ["호출되지 말아야 할 프롬프트에 list_cards를 호출했어요."] });
+        expect(gradeCase({ kind: "negative", expectTools: [] }, outcome([], [], "모델 키가 없어요"))).toEqual({ passed: false, reasons: ["실행되지 못했어요: 모델 키가 없어요"] });
     });
 });
 

@@ -41,7 +41,7 @@ describe("서명", () =>
         expect(signatureMatches(secret, "body", signature(secret, "body"))).toBe(true);
     });
 
-    it("앱의 열쇠는 KERNEL_APP_SECRET 을 그대로 쓰고, 다른 쓰임새는 쓰임새 이름으로 HMAC 을 걸어 나눈다", () =>
+    it("앱의 키는 KERNEL_APP_SECRET 을 그대로 쓰고, 다른 사용량은 사용량 이름으로 HMAC 을 걸어 나눈다", () =>
     {
         expect(deriveSecret("raw", "s3cret")).toEqual(Buffer.from("s3cret", "utf8"));
         expect(deriveSecret("os-playground/file-url", "s3cret")).toEqual(createHmac("sha256", "s3cret").update("os-playground/file-url").digest());

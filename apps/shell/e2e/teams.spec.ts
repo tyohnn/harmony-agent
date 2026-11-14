@@ -9,7 +9,7 @@ import { approveIn, composer, driveReady, openTeamDetails, README } from "./help
  * 들어갔다 돌아온다.
  *
  * ⚠ 멘션은 팀장을 정하기 전에 잰다. 팀장이 없는 팀 채널에서 아무도 멘션하지 않은 메시지는 아무도 받지 않으므로, 스레드가 섰다면 멘션이
- *    부른 것이다.
+ *    호출한 것이다.
  */
 const deploy = async (page: Page, name: string): Promise<void> =>
 {
@@ -61,7 +61,7 @@ test.describe("팀 · 채널", () =>
 
         await expect(message.locator('[data-slot="mention"]')).toHaveText(`@${agent}`);
         await expect(thread.getByRole("group", { name: "답하는 에이전트" }).getByRole("button", { name: new RegExp(agent) })).toBeVisible();
-        // ⚠ 스레드의 차례는 README 테이프(`recordings/readme-fix`)로 돈다. 카드가 몇 번 설지는 테이프가 정한다
+        // ⚠ 스레드의 턴은 README 테이프(`recordings/readme-fix`)로 실행된다. 카드가 몇 번 설지는 테이프가 정한다
         await approveIn(thread);
         await expect(message.getByRole("button", { name: /답글 1개/ })).toContainText(agent, { timeout: 15_000 });
 

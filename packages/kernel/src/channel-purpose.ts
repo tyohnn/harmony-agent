@@ -9,8 +9,8 @@ import type { KernelConfig } from "./config";
  * 글의 규칙과 고치는 사람의 판정은 도메인의 `channel-purpose.ts` 다.
  *
  * ⚠ **목적을 적은 적이 없는 지난 채널은 처음 읽을 때 한 번 옮긴다**(`purposeOf`). 그 채널 공간에 `캔버스.md` 가 있으면 첫 단락을, 없으면 빈 글을
- *    장부에 적는다. 다음부터는 적은 목적만 읽어서, 캔버스 파일을 고쳐도 목적은 따라가지 않는다. 캔버스 파일은 지우지 않고 공간에 그대로 둔다.
- * ⚠ 옮기기는 커널의 자격으로 채널 공간을 읽는다. 부른 쪽이 그 채널을 볼 수 있는지는 부르는 자리(`channelPurpose` · 브리핑)가 먼저 정한다.
+ *    장부에 적는다. 다음부터는 적은 목적만 읽어서, 캔버스 파일을 고쳐도 목적은 따라가지 않는다. 캔버스 파일은 삭제하지 않고 공간에 그대로 둔다.
+ * ⚠ 옮기기는 커널의 자격으로 채널 공간을 읽는다. 호출한 쪽이 그 채널을 볼 수 있는지는 호출하는 자리(`channelPurpose` · 브리핑)가 먼저 정한다.
  */
 export type PurposeChange =
     | { readonly kind: "saved"; readonly purpose: string }
@@ -48,7 +48,7 @@ export const purposeOf = async (scope: ChannelScope, config: KernelConfig): Prom
     return (await write(scope, moved, config)) ? moved : undefined;
 };
 
-/** 화면이 볼 목적과 부른 사람이 고칠 수 있는지. 없거나 볼 수 없는 채널이면 `undefined` 다(부재) */
+/** 화면이 볼 목적과 호출한 사람이 고칠 수 있는지. 없거나 볼 수 없는 채널이면 `undefined` 다(부재) */
 export const channelPurpose = async (scope: ChannelScope, config: KernelConfig): Promise<{ readonly purpose: string; readonly editable: boolean } | undefined> =>
 {
     const roster = await rosterOf(config);

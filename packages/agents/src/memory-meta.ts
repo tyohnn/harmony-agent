@@ -8,10 +8,10 @@
  * | `status` | frontmatter | `active` · `contested` · `stale` · `deprecated` · `archived`. 사람이나 정리기가 적는다 |
  * | `pinned` | frontmatter | 고정한 것. 프롬프트 인덱스의 맨 앞에 서고 낡음 처리하지 않는다 |
  * | `lastReferencedAt` | 커널(장부에만) | 에이전트가 그 파일을 실제로 연 때. 목록에 실리거나 검색에 걸린 것으로는 오르지 않는다 |
- * | `contested` | 정리기(장부에만) | 새로 배운 것과 적힌 것이 맞지 않은 자리. 사람이 고를 때까지 남는다 |
+ * | `contested` | 정리기(장부에만) | 새로 배운 것과 적힌 것이 맞지 않은 자리. 사람이 선택할 때까지 남는다 |
  *
  * ⚠ **장부에만 있는 두 칸은 새 판을 써도 이어진다**(`nextMeta`). frontmatter 를 읽어 meta 를 새로 적을 때 지난 줄의 두 칸을 옮긴다. 판이 오를 때마다
- *    읽은 때나 충돌이 사라지면 낡음 판정과 사람의 고르기가 흔들린다. 충돌을 걷는 길은 사람이 고르는 것(`settleContest`) 하나다.
+ *    읽은 때나 충돌이 사라지면 낡음 판정과 사람의 선택하기가 흔들린다. 충돌을 걷는 길은 사람이 선택하는 것(`settleContest`) 하나다.
  */
 export const MEMORY_TYPES = ["entity", "decision", "project", "reference", "feedback"] as const;
 
@@ -51,7 +51,7 @@ const isType = (value: string): value is MemoryType => (MEMORY_TYPES as Readonly
 
 const isStatus = (value: string): value is MemoryStatus => (MEMORY_STATUSES as ReadonlyArray<string>).includes(value);
 
-/** frontmatter 의 한 줄 값들에서 메모리의 칸을 고른다. 모르는 값은 버린다 */
+/** frontmatter 의 한 줄 값들에서 메모리의 칸을 선택한다. 모르는 값은 버린다 */
 export const metaOfFields = (fields: ReadonlyMap<string, string>): MemoryMeta =>
 {
     const name = fields.get("name");

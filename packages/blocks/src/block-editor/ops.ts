@@ -10,7 +10,7 @@ import { applyKind, type BlockKind } from "./kinds";
 import type { BlockRow, DropTarget } from "./rows";
 
 /**
- * 줄(블록) 단위의 조작 다섯. 옮기기 · 삭제 · 복제 · 복사 · 아래에 넣기 · 바꾸기. 손잡이 · 블록 메뉴 · 범위 선택이 같은 함수를 부른다.
+ * 줄(블록) 단위의 조작 다섯. 옮기기 · 삭제 · 복제 · 복사 · 아래에 넣기 · 바꾸기. 손잡이 · 블록 메뉴 · 범위 선택이 같은 함수를 호출한다.
  *
  * ⚠ **줄은 범위다.** 맨 바깥 블록은 들여 쓴 안쪽 블록까지(`row.end`), 목록 항목 · 토글 안쪽 블록은 제 노드 하나다.
  * ⚠ **조작마다 거래(transaction) 하나다.** ⌘Z 한 번에 돌아간다.
@@ -108,7 +108,7 @@ const blocksFor = (picked: ReadonlyArray<Picked>, indent: number | null): Array<
 
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 
-/** 블록들을 놓을 자리로 옮긴다. 먼저 지우고, 삭제한 만큼 옮겨 잰 자리에 넣는다 */
+/** 블록들을 놓을 자리로 옮긴다. 먼저 삭제하고, 삭제한 만큼 옮겨 잰 자리에 넣는다 */
 export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target: DropTarget): void =>
 {
     const { state } = editor.view;
@@ -126,7 +126,7 @@ export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target
     {
         if (entry.isItem)
         {
-            // 목록의 마지막 항목이면 빈 목록이 남지 않도록 목록째 지운다
+            // 목록의 마지막 항목이면 빈 목록이 남지 않도록 목록째 삭제한다
             tr.deleteRange(entry.from, entry.to);
         }
         else
@@ -183,7 +183,7 @@ export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target
     editor.view.dispatch(tr.scrollIntoView());
 };
 
-/** 블록들을 지운다. 뒤에서부터 지워 앞의 자리가 어긋나지 않게 한다 */
+/** 블록들을 삭제한다. 뒤에서부터 삭제해 앞의 자리가 어긋나지 않게 한다 */
 export const deleteBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>): void =>
 {
     const tr = editor.view.state.tr;
@@ -269,7 +269,7 @@ export const insertBelow = (editor: Editor, row: BlockRow): void =>
     editor.chain().focus().insertContent("/").run();
 };
 
-/** 선택한 블록들을 이 종류로 바꾼다. 첫 블록의 글 처음부터 마지막 블록의 글 끝까지 선택한 뒤 `/` 메뉴와 같은 명령을 부른다 */
+/** 선택한 블록들을 이 종류로 바꾼다. 첫 블록의 글 처음부터 마지막 블록의 글 끝까지 선택한 뒤 `/` 메뉴와 같은 명령을 호출한다 */
 export const turnInto = (editor: Editor, rows: ReadonlyArray<BlockRow>, kind: BlockKind): void =>
 {
     const sorted = [...rows].sort((a, b) => a.pos - b.pos);

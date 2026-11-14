@@ -11,7 +11,7 @@ import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig } from "./config"
 import { savePublisherProfile } from "./connectors";
 
 /**
- * 앱 묶음과 판(7c-2). ZIP 은 이 테스트가 짓는다.
+ * 앱 패키지와 판(7c-2). ZIP 은 이 테스트가 짓는다.
  */
 let root = "";
 
@@ -32,7 +32,7 @@ const developer = async (): Promise<KernelConfig> =>
 const zip = (appId: string, extra: Record<string, string> = {}, url = `https://${appId}.example.com/mcp`): Uint8Array => zipSync({
     [`${appId}/plugin.json`]: strToU8(JSON.stringify({ name: appId, version: "1.0.0", extensions: { "os-playground": { displayName: "할 일 카드", permissions: ["conversation.read"], supportEmail: "help@example.com" } } })),
     [`${appId}/mcp.json`]: strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url } } })),
-    [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 카드를 정리해요.\n---\n\n끝낸 카드를 지워요.\n"),
+    [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 카드를 정리해요.\n---\n\n끝낸 카드를 삭제해요.\n"),
     [`${appId}/assets/logo.png`]: new Uint8Array([137, 80, 78, 71]),
     ...Object.fromEntries(Object.entries(extra).map(([path, body]) => [`${appId}/${path}`, strToU8(body)])),
 });
@@ -89,7 +89,7 @@ describe("묶음 올리기", () =>
         expect(withContent.ok && Object.keys(withContent.version.contentFiles ?? {})).toEqual(["README.md", "skills/tidy/SKILL.md"]);
     });
 
-    it("검사에 걸리면 고칠 곳을 사람의 말로 모두 돌려준다", async () =>
+    it("검사에 걸리면 고칠 곳을 사람의 메시지로 모두 돌려준다", async () =>
     {
         expect(await uploadBundle(zip(`h-${tag()}`, { "hooks/hooks.json": "{}" }), await developer())).toEqual({ ok: false, status: 400, reason: "패키지에 고칠 곳이 있어요.", issues: ["훅은 업로드할 수 없어요. hooks 를 제거해 주세요."] });
     });
@@ -109,7 +109,7 @@ describe("묶음 올리기", () =>
         expect(await uploadBundle(withLogo(`s-${tag()}`, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), config)).toMatchObject({ ok: false, status: 400, issues: ["로고 SVG 에 스크립트나 바깥 주소가 있어요. 그림만 남겨 주세요."] });
     });
 
-    it("올리면 묶음과 판이 서고, 같은 ZIP 을 다시 올리면 같은 판이며, 다른 개발자는 그 앱 번호로 올리지 못한다", async () =>
+    it("올리면 패키지와 판이 서고, 같은 ZIP 을 다시 올리면 같은 판이며, 다른 개발자는 그 앱 번호로 올리지 못한다", async () =>
     {
         const config = await developer();
         const appId = `u-${tag()}`;
@@ -127,7 +127,7 @@ describe("묶음 올리기", () =>
 
 describe("써 보는 판과 스킬", () =>
 {
-    it("개발자가 제 판을 제 조직에 설치하면 출처는 판이고, 그 판의 스킬이 플러그인 폴더로 실리며 SDK 는 <앱 번호>:<스킬 이름> 으로 부른다", async () =>
+    it("개발자가 제 판을 제 조직에 설치하면 출처는 판이고, 그 판의 스킬이 플러그인 폴더로 실리며 SDK 는 <앱 번호>:<스킬 이름> 으로 호출한다", async () =>
     {
         const config = await developer();
         const appId = `s-${tag()}`;
@@ -148,7 +148,7 @@ describe("써 보는 판과 스킬", () =>
         expect(plugins).toHaveLength(1);
         expect(names).toEqual([`${appId}:tidy`]);
         expect(plugin?.skipMcpDiscovery).toBe(true);
-        expect(readFileSync(join(plugin?.path ?? "", "skills", "tidy", "SKILL.md"), "utf8")).toContain("끝낸 카드를 지워요.");
+        expect(readFileSync(join(plugin?.path ?? "", "skills", "tidy", "SKILL.md"), "utf8")).toContain("끝낸 카드를 삭제해요.");
         expect(JSON.parse(readFileSync(join(plugin?.path ?? "", ".claude-plugin", "plugin.json"), "utf8"))).toMatchObject({ name: appId, version: "1.0.0" });
         expect(existsSync(join(plugin?.path ?? "", "mcp.json"))).toBe(false);
         await uninstallApp(appId, config);

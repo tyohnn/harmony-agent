@@ -335,7 +335,7 @@ function Detail({ page }: { readonly page: StoreAppPage })
                                 {
                                     const sent = await removeAppAction(row.listing.slug, true);
 
-                                    // ⚠ 그사이 다른 창에서 지웠으면(404) 목록으로 가는 것이 맞다
+                                    // ⚠ 그사이 다른 창에서 삭제했으면(404) 목록으로 가는 것이 맞다
                                     if (sent.ok || sent.status === 404)
                                     {
                                         router.push(paths.apps());

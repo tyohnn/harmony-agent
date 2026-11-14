@@ -8,8 +8,8 @@ import { ownBundle } from "./own-bundle";
  * 콘솔의 평가(7d-4). 앱마다 평가 세트(케이스)를 두고, 판 하나에 돌려 지난 실행과 견준다.
  *
  * ⚠ 모두 제 묶음에서만 한다(`ownBundle`). 남의 앱 번호는 없는 것이다.
- * ⚠ 실행은 요청 하나 안에서 케이스를 차례로 돌린다. 도는 중으로 먼저 적고 끝나면 결과와 함께 다시 적는다. 실물 실행기는 케이스마다 모델을
- *    부르므로 v0 은 케이스를 `RUN_LIMIT` 개까지만 받는다.
+ * ⚠ 실행은 요청 하나 안에서 케이스를 차례로 실행한다. 실행되는 중으로 먼저 적고 끝나면 결과와 함께 다시 적는다. 실물 실행기는 케이스마다 모델을
+ *    호출하므로 v0 은 케이스를 `RUN_LIMIT` 개까지만 받는다.
  * ⚠ 같은 말의 케이스는 두 번 담지 않는다(제출에서 가져오기 · 대화에서 담기).
  */
 export const RUN_LIMIT = 30;
@@ -52,7 +52,7 @@ export const evalSet = async (appId: string, config: KernelConfig): Promise<Eval
 
 export type CaseAdd = { readonly ok: true; readonly evalCase: EvalCase } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
-/** 손으로 적거나 공유된 대화에서 고른 케이스를 담는다 */
+/** 손으로 적거나 공유된 대화에서 선택한 케이스를 담는다 */
 export const addEvalCase = async (appId: string, input: unknown, source: Exclude<EvalSource, "review">, config: KernelConfig, now: Date = new Date()): Promise<CaseAdd> =>
 {
     const bundle = await ownBundle(appId, config);
@@ -117,7 +117,7 @@ export const removeEvalCase = async (appId: string, caseId: string, config: Kern
 
 export type RunStart = { readonly ok: true; readonly run: EvalRun } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
-/** 평가 세트를 판 하나에 돌린다. 실행기가 없으면(재생 모드) 409 다 */
+/** 평가 세트를 판 하나에 실행한다. 실행기가 없으면(재생 모드) 409 다 */
 export const runEval = async (appId: string, versionId: string, runner: CaseRunner | undefined, config: KernelConfig, now: () => Date = () => new Date()): Promise<RunStart> =>
 {
     const bundle = await ownBundle(appId, config);

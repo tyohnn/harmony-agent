@@ -15,12 +15,12 @@ export interface DriveStore
     /** 지금 파일 한 줄. 내용 대신 몸(바이트의 자리, 옮기기 전의 판이면 그 글)을 든다 */
     readDriveFile(tenantId: string, spaceId: string, path: string): Promise<DriveFile | undefined>;
     /**
-     * 쓰거나(바이트의 자리 `blob`) 지운다(`null`). 판 번호가 하나 오른 판을 돌려준다. 바뀐 것이 없으면(같은 해시와 형식) `unchanged`,
+     * 쓰거나(바이트의 자리 `blob`) 삭제한다(`null`). 판 번호가 하나 오른 판을 돌려준다. 바뀐 것이 없으면(같은 해시와 형식) `unchanged`,
      * 기준 판(`baseVersion`, 처음 쓰는 파일은 0)이 지금 판과 다르면 같은 내용이어도 `conflict`, 그 테넌트에 없는 공간이면 `undefined` 다.
      *
      * ⚠ 바이트는 커널이 바이트 저장소에 먼저 두고 그 자리를 넘긴다. 장부는 바이트를 보지 않는다.
-     * ⚠ 파일의 번호(`fileId`)는 그 경로에 판이 하나도 없을 때만 쓴다. 판이 있으면(지운 뒤에 다시 써도) 있던 번호를 이어 쓴다.
-     * ⚠ 지우면 그 파일의 공유도 함께 거둔다. 같은 경로에 다시 써서 번호가 같아도 공유는 되살아나지 않는다.
+     * ⚠ 파일의 번호(`fileId`)는 그 경로에 판이 하나도 없을 때만 쓴다. 판이 있으면(삭제한 뒤에 다시 써도) 있던 번호를 이어 쓴다.
+     * ⚠ 삭제하면 그 파일의 공유도 함께 거둔다. 같은 경로에 다시 써서 번호가 같아도 공유는 되살아나지 않는다.
      * ⚠ `meta` 는 새 판의 frontmatter 다(메모리 파일만). 주지 않으면 지금 파일의 줄에 meta 가 없다.
      */
     writeDriveFile(
@@ -53,7 +53,7 @@ export interface DriveStore
     ): Promise<FileShare | undefined>;
     /** 공유를 거둔다. 거뒀으면 `true`, 없는 공유면 `false` 다 */
     unshareDriveFile(tenantId: string, fileId: string, targetSpaceId: string): Promise<boolean>;
-    /** 파일 하나의 공유. 처음 공유한 차례다 */
+    /** 파일 하나의 공유. 처음 공유한 턴이다 */
     listFileShares(tenantId: string, fileId: string): Promise<ReadonlyArray<FileShare>>;
     /** 그 공간이 공유받은 파일. 주인 공간의 지금 파일 줄과 함께 경로 차례로 준다 */
     listSharedInto(tenantId: string, targetSpaceId: string): Promise<ReadonlyArray<SharedEntry>>;

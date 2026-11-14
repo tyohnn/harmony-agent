@@ -22,12 +22,12 @@ import { ChannelPurpose } from "@/lib/teamsApi";
 import { readRoute } from "./route";
 
 /**
- * 채널 화면의 바꾸기(Server Action). 화면은 `useTransition` 안에서 부르고, 끝나면 `refresh()` 로 서버가 채널을 다시 그린다
+ * 채널 화면의 바꾸기(Server Action). 화면은 `useTransition` 안에서 호출하고, 끝나면 `refresh()` 로 서버가 채널을 다시 그린다
  * (`.claude/rules/data-fetching.md`).
  *
- * ⚠ **액션도 공개된 진입점이다.** 그래서 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 인자는 브라우저가 보낸 값이라
+ * ⚠ **액션도 공개된 진입점이다.** 그래서 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라
  *    믿지 않고 창구의 몸으로 실어, 관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
- * ⚠ 실패해도 `refresh()` 를 부른다. 403(구성원이 아님) · 404(없어짐)는 그사이 채널이 바뀌었다는 뜻이라 다시 그려야 맞는다.
+ * ⚠ 실패해도 `refresh()` 를 호출한다. 403(구성원이 아님) · 404(없어짐)는 그사이 채널이 바뀌었다는 뜻이라 다시 그려야 맞는다.
  */
 const done = <A>(sent: Sent<A>): Sent<A> =>
 {
@@ -75,7 +75,7 @@ export async function joinChannelAction(kind: ChannelKind, id: string): Promise<
     return channel === undefined ? MISSING : done(await readRoute(Standing, joinPost, paths.channelJoinApi(channel, id), { method: "POST", params: { kind: channel, id }, body: {} }));
 }
 
-/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(배포)와 팀 정보 창의 「팀원 추가」(나 · 배포)가 부른다 */
+/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(배포)와 팀 정보 창의 「팀원 추가」(나 · 배포)가 호출한다 */
 export async function addTeamMemberAction(teamId: string, member: Actor): Promise<Sent<unknown>>
 {
     return done(await readRoute(Ok, membersPost, paths.teamMembersApi(teamId), { method: "POST", params: { id: teamId }, body: { member } }));
@@ -103,7 +103,7 @@ export async function updatePlanItemAction(kind: ChannelKind, id: string, change
     return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planPatch, paths.channelPlanApi(channel, id), { method: "PATCH", params: { kind: channel, id }, body: change }));
 }
 
-/** 「계획」 탭의 작업 하나를 지운다 */
+/** 「계획」 탭의 작업 하나를 삭제한다 */
 export async function removePlanItemAction(kind: ChannelKind, id: string, itemId: string): Promise<Sent<ChannelPlan>>
 {
     const channel = kindOf(kind);

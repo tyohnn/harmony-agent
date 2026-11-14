@@ -12,7 +12,7 @@ describe("드라이브 미리 보기의 길", () =>
         expect(previewKindOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; charset=binary", "예산.xlsx")).toBe("xlsx");
     });
 
-    it("형식이 뭉뚱그려 적혔으면 확장자로 고르고, 다른 형식이 적혔으면 확장자를 믿지 않는다", () =>
+    it("형식이 뭉뚱그려 적혔으면 확장자로 선택하고, 다른 형식이 적혔으면 확장자를 믿지 않는다", () =>
     {
         expect(previewKindOf("application/octet-stream", "자료/예산.XLSX")).toBe("xlsx");
         expect(previewKindOf("application/zip", "발표.pptx")).toBe("pptx");
@@ -27,9 +27,9 @@ describe("드라이브 미리 보기의 길", () =>
     });
 });
 
-describe("창과 미리 보기 틀 사이의 메시지", () =>
+describe("창과 미리 보기 프레임 사이의 메시지", () =>
 {
-    it("틀의 준비됨 · 그림 · 실패만 읽고 다른 모양은 버린다", () =>
+    it("프레임의 준비됨 · 그림 · 실패만 읽고 다른 모양은 버린다", () =>
     {
         expect(readFrameMessage({ type: "drive-preview/ready" })).toEqual({ type: "drive-preview/ready" });
         expect(readFrameMessage({ type: "drive-preview/failed" })).toEqual({ type: "drive-preview/failed" });

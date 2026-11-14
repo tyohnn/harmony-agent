@@ -212,7 +212,7 @@ export function ToolsSection({ config, org, readOnly, onChange }: {
                 ? (
                     <Card className="gap-3 px-4 py-4">
                         <Input aria-label="커스텀 도구 이름" placeholder="이름(예: get_weather)" value={custom.name} onChange={(event) => setCustom({ ...custom, name: event.target.value })} />
-                        <Input aria-label="커스텀 도구 설명" placeholder="모델이 언제 이 도구를 부를지 알 수 있는 설명" value={custom.description} onChange={(event) => setCustom({ ...custom, description: event.target.value })} />
+                        <Input aria-label="커스텀 도구 설명" placeholder="모델이 언제 이 도구를 호출할지 알 수 있는 설명" value={custom.description} onChange={(event) => setCustom({ ...custom, description: event.target.value })} />
                         <Textarea aria-label="입력 스키마" rows={5} className="font-mono" value={custom.schema} onChange={(event) => setCustom({ ...custom, schema: event.target.value })} />
                         {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                         <div className="flex gap-2">

@@ -26,7 +26,7 @@ import { receiveAppEvent } from "./app-event-inbox";
 
 /**
  * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 장부에 서고, 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을
- * 보지 못한다. 사람 없이 도는 길은 장부의 줄이나 서명한 열쇠가 정한 조직에 선다.
+ * 보지 못한다. 사람 없이 실행되는 길은 장부의 줄이나 서명한 키가 정한 조직에 선다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
 const HIRED = new Date("2026-11-04T00:00:00.000Z");
@@ -39,7 +39,7 @@ let mine: KernelConfig;
 let theirs: KernelConfig;
 const cast = { team: "", deployment: "", theirDeployment: "", session: "" };
 
-/** 세션의 차례가 끝날 때까지 기다린다 */
+/** 세션의 턴이 끝날 때까지 기다린다 */
 const settle = async (sessionId: string, config: KernelConfig): Promise<void> =>
 {
     let finished = false;
@@ -102,7 +102,7 @@ describe("두 조직의 사람", () =>
         expect(await getApp("mine-app", mine)).toBeDefined();
     });
 
-    it("다른 조직의 채널에는 말을 남기지 못하고, 시스템은 사람의 말을 남기지 못한다", async () =>
+    it("다른 조직의 채널에는 말을 남기지 못하고, 시스템은 사람의 메시지를 남기지 못한다", async () =>
     {
         expect(await postToChannel({ kind: "team", teamId: cast.team }, { text: "끼어들기" }, theirs)).toEqual({ kind: "missing" });
         expect(await postToChannel({ kind: "team", teamId: cast.team }, { text: "시계의 말" }, systemKernel(mine.tenantId, "schedule", mine))).toEqual({ kind: "invalid" });
@@ -117,7 +117,7 @@ describe("두 조직의 사람", () =>
         expect(await stopTask(cast.session, "b1", theirs)).toBe(false);
     });
 
-    it("템플릿은 부른 사람이 구성원인 조직에만 넣고, 구성원이 아닌 조직이면 계획도 세우지 않는다", async () =>
+    it("템플릿은 호출한 사람이 구성원인 조직에만 넣고, 구성원이 아닌 조직이면 계획도 세우지 않는다", async () =>
     {
         const saved = await saveTemplate(SEO_GEO_TEAM, {}, mine, NINE);
         const templateId = saved.kind === "saved" ? saved.template.id : "";
@@ -136,9 +136,9 @@ describe("두 조직의 사람", () =>
     });
 });
 
-describe("사람 없이 도는 길", () =>
+describe("사람 없이 실행되는 길", () =>
 {
-    it("시계는 조직마다 깨우고, 일정으로 깨운 세션은 그 배포의 조직에 서며 연 사람이 없다", async () =>
+    it("시계는 조직마다 실행하고, 일정으로 실행한 세션은 그 배포의 조직에 서며 연 사람이 없다", async () =>
     {
         expect(await tickClock(temp.config, NINE)).toMatchObject({ deployments: 2 });
 
@@ -155,7 +155,7 @@ describe("사람 없이 도는 길", () =>
         await settle(run?.sessionId ?? "", mine);
     });
 
-    it("웹훅은 장부의 배포가 정한 조직으로 깨우고, 없는 배포면 조직을 찾지 못한다", async () =>
+    it("웹훅은 장부의 배포가 정한 조직으로 실행하고, 없는 배포면 조직을 찾지 못한다", async () =>
     {
         const config = await kernelForRow({ kind: "deployment", id: cast.theirDeployment }, "hook", temp.config);
         const body = JSON.stringify({ message: "이웃에게 온 일" });
@@ -173,7 +173,7 @@ describe("사람 없이 도는 길", () =>
         await settle(session, theirs);
     });
 
-    it("앱 이벤트는 장부의 구독이 정한 조직으로 받고, 다른 조직으로 부르면 그 구독이 없는 것과 같다", async () =>
+    it("앱 이벤트는 장부의 구독이 정한 조직으로 받고, 다른 조직으로 호출하면 그 구독이 없는 것과 같다", async () =>
     {
         const secret = `whsec_${"A".repeat(43)}=`;
         const subscription = await theirs.store.saveAppSubscription(theirs.tenantId, { id: crypto.randomUUID(), appId: "their-app", deploymentId: cast.theirDeployment, eventNames: ["card.added"], secret, status: "active", now: NINE.toISOString() });
@@ -187,7 +187,7 @@ describe("사람 없이 도는 길", () =>
         expect(await receiveAppEvent("their-app", subscription?.id ?? "", { headers, body }, systemKernel(mine.tenantId, "app-event", mine), NINE)).toEqual({ kind: "rejected" });
     });
 
-    it("앱의 열쇠는 그 조직을 정하고, 다른 조직의 세션에는 듣지 않는다", () =>
+    it("앱의 키는 그 조직을 정하고, 다른 조직의 세션에는 듣지 않는다", () =>
     {
         const grant = sessionGrant("mine-app", cast.session, mine.tenantId, NINE);
 
@@ -197,7 +197,7 @@ describe("사람 없이 도는 길", () =>
         expect(grantTenant(`${grant.token}x`, NINE)).toBeUndefined();
     });
 
-    it("내려받기 주소는 조직을 함께 서명해서, 주소의 조직을 바꿔 적으면 받지 못한다", async () =>
+    it("다운로드하기 주소는 조직을 함께 서명해서, 주소의 조직을 바꿔 적으면 받지 못한다", async () =>
     {
         const fileId = "file_000000000000000000000000";
         const url = new URL(signedFileUrl(cast.session, fileId, mine.tenantId, NINE.getTime()));

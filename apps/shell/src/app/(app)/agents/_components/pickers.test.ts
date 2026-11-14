@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ANTHROPIC_SKILLS, isServerUrl, serverNameFor } from "./pickers";
 
-describe("구성의 고르개", () =>
+describe("구성의 선택기", () =>
 {
     it("MCP 서버의 이름은 주소의 호스트에서 흔한 앞뒤 말(mcp · www · com)을 빼고 짓는다", () =>
     {

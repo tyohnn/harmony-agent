@@ -6,10 +6,10 @@ import type { TeamTemplate, Template } from "./template";
 import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 
 /**
- * 장부 계약 가운데 팀 템플릿(11단계). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 팀 템플릿(11단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다. 넣은 조직은 올리기로 고를 때까지 넣은 버전을 돌린다.
- * ⚠ 팀이 도는 템플릿은 출처를 번호로만 적는다. 다른 조직의 템플릿일 수 있고, 그 템플릿이 사라져도 팀은 넣은 내용으로 돈다.
+ * ⚠ 템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다. 넣은 조직은 올리기로 선택할 때까지 넣은 버전을 실행한다.
+ * ⚠ 팀이 실행되는 템플릿은 출처를 번호로만 적는다. 다른 조직의 템플릿일 수 있고, 그 템플릿이 사라져도 팀은 넣은 내용으로 실행된다.
  *    장부는 팀 · 승인자 · 배포가 그 테넌트의 것인지만 지킨다.
  */
 const id = (): string => crypto.randomUUID();
@@ -30,7 +30,7 @@ const hired = async (store: Store, tenantId: string, name: string): Promise<{ re
 
 export const templateContract = (ready: () => Promise<Store>, a: string, b: string): void =>
 {
-    it("템플릿을 저장하면 버전 1 이고, 바꾸면 버전이 하나씩 오르며, 지난 버전은 고치지 않고 그대로 읽힌다. v1 을 넣은 조직이 v1 을 계속 돌린다", async () =>
+    it("템플릿을 저장하면 버전 1 이고, 바꾸면 버전이 하나씩 오르며, 지난 버전은 고치지 않고 그대로 읽힌다. v1 을 넣은 조직이 v1 을 계속 실행한다", async () =>
     {
         const store = await ready();
         const created = await store.createTemplate(a, { id: id(), content: SEO_GEO_TEAM, now: at(1) });
@@ -78,7 +78,7 @@ export const templateContract = (ready: () => Promise<Store>, a: string, b: stri
         expect((await store.listTemplates(a)).filter((row) => [first.id, second.id].includes(row.id)).map((row) => [row.content.name, row.version])).toEqual([["첫째 고침", 2], ["둘째", 1]]);
     });
 
-    it("팀이 도는 템플릿은 팀마다 하나이고 출처 · 채운 값 · 승인자 · 팀원의 배포 · 채운 내용을 그대로 돌려주며, 다시 적으면 바뀐다. 출처는 다른 조직의 템플릿이어도 번호만 적는다", async () =>
+    it("팀이 실행되는 템플릿은 팀마다 하나이고 출처 · 채운 값 · 승인자 · 팀원의 배포 · 채운 내용을 그대로 돌려주며, 다시 적으면 바뀐다. 출처는 다른 조직의 템플릿이어도 번호만 적는다", async () =>
     {
         const store = await ready();
         const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(1) });

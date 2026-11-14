@@ -5,7 +5,7 @@ import { appWidgets, sendWithApp, idle } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 앱 화면의 공유(3a) · 공개 링크(3b) · 공개 링크를 막는 조직 설정(7단계). `widgets.spec.ts` 와 같은 앱 · 같은 테이프(`recordings/app-cards`)로 돈다.
+ * 앱 화면의 공유(3a) · 공개 링크(3b) · 공개 링크를 막는 조직 설정(7단계). `widgets.spec.ts` 와 같은 앱 · 같은 테이프(`recordings/app-cards`)로 실행된다.
  *
  * ⚠ 공개 링크 테스트는 조직 설정을 잠시 막았다가 곧바로 다시 허용한다. 같은 조직에서 공개 링크를 켜는 e2e 는 이 파일에만 둔다.
  */

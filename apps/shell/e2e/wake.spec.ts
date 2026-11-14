@@ -5,11 +5,11 @@ import { expect, test } from "@playwright/test";
 import { approveUntilIdle, README, transcript } from "./helpers";
 
 /**
- * 깨우기(8단계). 「앱이 먼저 깨우기」: 사람이 부르지 않았는데 들어온 웹훅이 배포의 세션을 연다.
+ * 실행하기(8단계). 「앱이 먼저 실행하기」: 사람이 호출하지 않았는데 들어온 웹훅이 배포의 세션을 연다.
  *
  * ⚠ 서명은 보내는 쪽처럼 Standard Webhooks 로 이 테스트가 직접 만든다. 비밀은 배포 탭의 「비밀 보기」에서 읽는다.
- * ⚠ 웹훅이 연 세션은 README 테이프(`recordings/readme-fix`)로 돌고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
- * ⚠ 일정이 깨우는 길은 시계를 넣어야 재므로 커널 테스트(`packages/kernel/src/wake.test.ts`)가 잰다.
+ * ⚠ 웹훅이 연 세션은 README 테이프(`recordings/readme-fix`)로 실행되고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
+ * ⚠ 일정이 실행하는 길은 시계를 넣어야 재므로 커널 테스트(`packages/kernel/src/wake.test.ts`)가 잰다.
  */
 const sign = (secret: string, id: string, body: string): Record<string, string> =>
 {
@@ -20,12 +20,12 @@ const sign = (secret: string, id: string, body: string): Record<string, string> 
     return { "content-type": "application/json", "webhook-id": id, "webhook-timestamp": timestamp, "webhook-signature": `v1,${signature}` };
 };
 
-test.describe("깨우기", () =>
+test.describe("실행하기", () =>
 {
-    test("맞는 서명의 웹훅이 배포를 깨우면 실행 기록에 세션이 서고 재생되며, 틀린 서명과 일시 중지한 배포는 받지 않는다", async ({ page, request }) =>
+    test("맞는 서명의 웹훅이 배포를 실행하면 실행 기록에 세션이 서고 재생되며, 틀린 서명과 일시 중지한 배포는 받지 않는다", async ({ page, request }) =>
     {
         const stamp = Date.now();
-        const name = `깨우기 ${stamp}`;
+        const name = `실행하기 ${stamp}`;
 
         await page.goto("/agents/new");
         await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();

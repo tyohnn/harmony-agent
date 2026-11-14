@@ -11,7 +11,7 @@ import { unseal, vaultKey } from "./vault";
 
 /**
  * 환경의 비밀(2026-11-08, `docs/decisions/2026-11-08-금고-대신-환경.md`). 환경 변수 · 네트워크 시크릿의 값은 받은 자리에서 봉인하고 어떤 읽기 길도
- * 값을 돌려주지 않는다. 지운 금고의 「값은 목록과 상세 어디에도 돌아오지 않는다」를 옮겨 왔다.
+ * 값을 돌려주지 않는다. 삭제한 금고의 「값은 목록과 상세 어디에도 돌아오지 않는다」를 옮겨 왔다.
  */
 const SECRET = "sk-live-아주-비밀-1234567890";
 const TOKEN = "Bearer ghp_아주비밀토큰_0987654321";
@@ -85,7 +85,7 @@ describe("환경의 비밀", () =>
         expect(await openEnvironmentSecrets(id, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
     });
 
-    it("고칠 때 값을 비운 줄은 지금 값을 두고, 새 값은 바꾸며, 뺀 줄은 지우고, 비밀을 보내지 않으면 그대로 둔다", async () =>
+    it("고칠 때 값을 비운 줄은 지금 값을 두고, 새 값은 바꾸며, 뺀 줄은 삭제하고, 비밀을 보내지 않으면 그대로 둔다", async () =>
     {
         const id = await created();
 
@@ -122,7 +122,7 @@ describe("환경의 비밀", () =>
         expect((await openEnvironmentSecrets(id, config))?.env).toEqual({ MY_API_KEY: SECRET });
     });
 
-    it("봉인할 열쇠가 없는 프로덕션에서는 새 값을 받지 않는다", async () =>
+    it("봉인할 키가 없는 프로덕션에서는 새 값을 받지 않는다", async () =>
     {
         vi.stubEnv("NODE_ENV", "production");
         vi.stubEnv("KERNEL_VAULT_KEY", "");

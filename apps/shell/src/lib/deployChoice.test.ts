@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { choiceValue, deployChoices, deploymentName } from "./deployChoice";
 
-describe("에이전트 배포하기의 고르개", () =>
+describe("에이전트 배포하기의 선택기", () =>
 {
     const agents = [{ id: "a-2", name: "하모니" }, { id: "a-1", name: "카피" }, { id: "a-3", name: "옛 비서", archived: true }];
     const templates = [{ key: "reviewer", title: "코드 리뷰어" }];

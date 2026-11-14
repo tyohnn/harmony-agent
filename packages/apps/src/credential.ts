@@ -5,17 +5,17 @@ import { coversScope, scopeShortfall, scopeUnion } from "./oauth-flow";
  * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
  *
  * ⚠ **자격 증명은 대화가 열린 자리(청중)의 것이다.** 주인은 기억의 범위와 같은 키(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)이고,
- *    DM 의 차례는 그 사람의 줄을, 비공개 채널의 차례는 그 채널의 줄을, 공개 채널과 사람 없는 차례는 조직 공개 줄을 싣는다
+ *    DM 의 턴은 그 사람의 줄을, 비공개 채널의 턴은 그 채널의 줄을, 공개 채널과 사람 없는 턴은 조직 공개 줄을 싣는다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  *
  * ⚠ **토큰과 비밀은 봉인한 글(`sealed` · `pending`)로만 둔다.** 장부는 그 글을 풀지 않고 받은 그대로 돌려준다. 봉인과 풀기는 커널이
  *    `KERNEL_VAULT_KEY` 로 한다(`packages/kernel/src/vault.ts`). 화면 · 모델 · 앱의 화면에는 봉인한 글도 토큰도 나가지 않는다.
  * ⚠ 봉인하지 않은 칸(상태 · issuer · 클라이언트 번호 · 자원 · 범위 · 끝나는 때)은 비밀이 아니다. 화면이 연결 상태를 그리고, 커널이 토큰을
- *    어느 서버에 보내도 되는지 고르는 데 쓴다.
+ *    어느 서버에 보내도 되는지 선택하는 데 쓴다.
  */
 export type CredentialStatus = "pending" | "connected" | "needs-reconnect";
 
-/** 다시 연결해야 하는 까닭 */
+/** 다시 연결해야 하는 이유 */
 export type ReconnectReason = "expired" | "revoked" | "server-changed" | "unreadable";
 
 /** 자격 증명의 주인: `org` · `team:<팀 번호>` · `project:<프로젝트 번호>` · `person:<사람 번호>` · `agent:<배포 번호>` */
@@ -41,16 +41,16 @@ export const holderAgent = (holder: CredentialHolder): string | undefined => (ho
 
 /**
  * 부름이 실을 줄의 차례. 주인의 줄이 먼저이고 없으면 조직 공개 줄이다. 조직 공개 줄에는 조직의 누구나 볼 수 있는 것만 담기므로, DM 이든 비공개
- * 채널이든 그 청중이 볼 수 있는 범위 안이다(12b 에서 DM 과 비공개 채널이 조직 공개 기억을 함께 펼치는 것과 같은 까닭).
+ * 채널이든 그 청중이 볼 수 있는 범위 안이다(12b 에서 DM 과 비공개 채널이 조직 공개 기억을 함께 펼치는 것과 같은 이유).
  *
  * ⚠ 거꾸로는 없다. 조직 공개 청중에게 사람이나 채널의 줄을 싣지 않는다.
  */
 export const holderChain = (holder: CredentialHolder): ReadonlyArray<CredentialHolder> => (holder === ORG_HOLDER ? [ORG_HOLDER] : [holder, ORG_HOLDER]);
 
 /**
- * 배포가 부를 때 볼 줄의 차례(2026-11-06). 배포가 채널 · 조직의 자리에서 부르면 그 배포의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
+ * 배포가 호출할 때 볼 줄의 차례(2026-11-06). 배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
  *
- * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 자리라 그 사람이 맺은 연결로 부른다. 에이전트 계정은 앱의 소유자가 그 배포에게
+ * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 자리라 그 사람이 맺은 연결로 호출한다. 에이전트 계정은 앱의 소유자가 그 배포에게
  *    준 권한이라, 조직의 누구나 여는 DM 에서 그 권한을 빌려 쓰게 두지 않는다.
  */
 export const callChain = (holder: CredentialHolder, deploymentId?: string): ReadonlyArray<CredentialHolder> =>
@@ -92,7 +92,7 @@ export interface AppCredential
      * 받은 범위와 이 범위를 합쳐 다시 인가한다
      */
     readonly missingScope?: string;
-    /** 범위를 적지 않았는데 403 을 받아 막힌 도구. 이 도구만 막고 같은 연결의 다른 도구는 그대로 부른다 */
+    /** 범위를 적지 않았는데 403 을 받아 막힌 도구. 이 도구만 막고 같은 연결의 다른 도구는 그대로 호출한다 */
     readonly blockedTools?: ReadonlyArray<BlockedTool>;
     readonly expiresAt?: string;
     /**
@@ -187,7 +187,7 @@ const shortfall = (missingScope: string | undefined, blockedTools: ReadonlyArray
  * 범위가 모자라다는 답(403 `insufficient_scope`, 도구 결과의 같은 도전)을 받은 뒤의 모자람. 도전의 범위 가운데 받지 못한 것을 모자란 범위에
  * 더하고, 도구 이름을 주면 그 도구를 막는다(같은 도구는 한 줄로 바꿔 적는다).
  *
- * ⚠ **연결 상태는 바꾸지 않는다.** 도구 하나가 범위가 모자라도 같은 연결의 다른 도구는 그대로 부른다(2026-11-06 에 다시 정함).
+ * ⚠ **연결 상태는 바꾸지 않는다.** 도구 하나가 범위가 모자라도 같은 연결의 다른 도구는 그대로 호출한다(2026-11-06 에 다시 정함).
  * ⚠ 도구 이름은 그 도구가 `securitySchemes` 에 범위를 적지 않았을 때만 넘긴다. 적은 도구는 받은 범위로 셈해 막는다(`toolAccess`).
  */
 export const noteShortfall = (credential: Pick<AppCredential, "scope" | "missingScope" | "blockedTools">, challenge: { readonly scope?: string; readonly tool?: string }): Shortfall =>
@@ -200,7 +200,7 @@ export const noteShortfall = (credential: Pick<AppCredential, "scope" | "missing
 };
 
 /**
- * 새 토큰을 받은 뒤 남는 모자람. 받은 범위가 담은 모자란 범위는 지운다. 사람이 다시 인가했으면(`regranted`) 막힌 도구를 모두 풀어 다시 불러 보게 하고,
+ * 새 토큰을 받은 뒤 남는 모자람. 받은 범위가 담은 모자란 범위는 삭제한다. 사람이 다시 인가했으면(`regranted`) 막힌 도구를 모두 풀어 다시 호출해 보게 하고,
  * 갱신이면 받은 범위가 담은 도구만 푼다(범위를 모르는 도구는 갱신으로 풀리지 않는다).
  */
 export const shortfallAfterGrant = (credential: Pick<AppCredential, "missingScope" | "blockedTools">, granted: string | undefined, regranted: boolean): Shortfall =>
@@ -248,10 +248,10 @@ export const credentialFits = (credential: Pick<AppCredential, "resource">, serv
     credential.resource !== undefined && canonicalResource(serverUrl) !== undefined && resourceCovers(credential.resource, serverUrl);
 
 /**
- * 부르는 사람이 이 연결을 다루는가. 에이전트 계정의 연결은 에이전트를 등록할 수 있는 사람(`canRegister`)이, 사람의 연결은 그 사람이,
+ * 호출하는 사람이 이 연결을 다루는가. 에이전트 계정의 연결은 에이전트를 등록할 수 있는 사람(`canRegister`)이, 사람의 연결은 그 사람이,
  * 조직 · 배포의 연결은 누구나 다룬다.
  *
- * `holderPerson` 은 연결을 가진 사람(사람의 연결이 아니면 `undefined`), `caller` 는 부르는 사람의 번호(사람이 아니면 `undefined`)다.
+ * `holderPerson` 은 연결을 가진 사람(사람의 연결이 아니면 `undefined`), `caller` 는 호출하는 사람의 번호(사람이 아니면 `undefined`)다.
  */
 export const ownsConnection = (connection: { readonly agent: boolean; readonly holderPerson: string | undefined }, caller: string | undefined, canRegister: boolean): boolean =>
 {

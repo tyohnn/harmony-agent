@@ -19,7 +19,7 @@ describe("화면의 수", () =>
         expect(tokens(2_000_000)).toBe("2M");
     });
 
-    it("마지막 차례의 결과는 턴 · 초 · 달러를 한 줄로 적는다", () =>
+    it("마지막 턴의 결과는 턴 · 초 · 달러를 한 줄로 적는다", () =>
     {
         expect(usageLine({ turns: 5, durationMs: 16_840, costUsd: 0.07812 })).toBe("5턴 · 16.8초 · $0.078");
     });

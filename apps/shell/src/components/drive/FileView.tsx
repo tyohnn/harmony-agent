@@ -32,7 +32,7 @@ import { ShareDialog } from "./ShareDialog";
  * ⚠ 내력의 판을 누르면 그 판의 내용을 읽기만 한다. 지난 판을 보는 동안에는 고치지 않는다(어느 판을 기준으로 고치는지 헷갈린다).
  *    지난 판의 내용은 누를 때 한 번 읽는다(바이트는 바이트 저장소에 있어 내력에 싣지 않는다).
  * ⚠ 글이 아닌 파일(그림 · 문서)은 고치지 않는다. 그림은 바이트 창구(`/api/drive/raw`)의 주소로 보이고, PDF · DOCX · PPTX · XLSX 는
- *    출처 없는 틀에서 미리 보며(`FilePreview`), 나머지와 그리지 못한 문서는 「받기」로만 받는다.
+ *    출처 없는 프레임에서 미리 보며(`FilePreview`), 나머지와 그리지 못한 문서는 「받기」로만 받는다.
  * ⚠ 「고치기」는 그 파일의 새 판을 쓸 수 있는 사람에게만 선다(`writable`). 「보기」로 공유받은 파일과 읽기만 하는 공간의 파일이 그렇다.
  * ⚠ 링크가 아닌 파일의 머리에는 「앱으로 열기」가 서고, 누르면 그 형식을 열 수 있는 앱의 화면(`LinkView` 의 파일 방식)이 미리 보기 자리를 대신한다(2026-11-06).
  * ⚠ 링크 파일(`.link`)의 지금 판은 내용 대신 링크를 연 자리(`LinkView`)가 선다. 앱의 화면이나 창 안의 패널로 열고, 지난 판은 글로 읽는다(2026-11-06).
@@ -42,7 +42,7 @@ import { ShareDialog } from "./ShareDialog";
 export function FileView({ view: opened, shared, onView }: {
     readonly view: OpenFileView;
     readonly shared?: SharedMark;
-    /** 내력의 판을 고른다. `undefined` 면 지금 판이다 */
+    /** 내력의 판을 선택한다. `undefined` 면 지금 판이다 */
     readonly onView: (version: number | undefined) => void;
 })
 {
@@ -179,10 +179,10 @@ export function FileView({ view: opened, shared, onView }: {
 }
 
 /**
- * 파일의 내용 자리. 글은 그대로, 그림은 바이트 창구의 주소로, 문서(PDF · DOCX · PPTX · XLSX)는 출처 없는 미리 보기 틀로 보이고,
+ * 파일의 내용 자리. 글은 그대로, 그림은 바이트 창구의 주소로, 문서(PDF · DOCX · PPTX · XLSX)는 출처 없는 미리 보기 프레임으로 보이고,
  * 그 밖의 파일이나 그리지 못한 문서는 형식과 크기만 보인다(머리의 「받기」로 받는다).
  *
- * ⚠ 내용 칸에 상자를 한 겹 더 두지 않는다. 글과 그림은 칸에 바로 서고, 미리 보기 틀만 제 바탕을 갖는다.
+ * ⚠ 내용 칸에 상자를 한 겹 더 두지 않는다. 글과 그림은 칸에 바로 서고, 미리 보기 프레임만 제 바탕을 갖는다.
  */
 function FileBody({ space, path, file, deleted }: {
     readonly space: SpaceScope;

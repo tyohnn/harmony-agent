@@ -6,7 +6,7 @@ import { axNodesOf, pageOfSnapshot, snapshotText, TabRefs } from "./snapshot";
  *
  * ⚠ **묶음 밖의 탭은 다루지 않는다.** 명령은 늘 묶음 안의 탭에서만 하고, 사람의 다른 탭은 읽지도 누르지도 않는다.
  * ⚠ 쪽의 글은 `chrome.debugger`(CDP)의 접근성 트리로 읽는다. 붙은 탭 위에 Chrome 이 「디버깅 중」 띠를 띄우고, 그것이 지금 에이전트가 움직인다는 표시가 된다.
- * ⚠ 서비스 워커는 쉬면 잠든다. `chrome.alarms` 가 30초마다 깨워 끊긴 폴링을 다시 건다.
+ * ⚠ 서비스 워커는 쉬면 잠든다. `chrome.alarms` 가 30초마다 실행해 끊긴 폴링을 다시 건다.
  * ⚠ 키는 `chrome.storage.local` 에만 두고 창의 주소 말고 어디에도 보내지 않는다.
  */
 const GROUP_TITLE = "OS Playground";
@@ -157,7 +157,7 @@ const snapshot = async (input: Result): Promise<Result> =>
 
     if (tab?.id === undefined)
     {
-        return { error: "열린 탭이 없어요. browser_open 으로 먼저 여세요." }; // ux-writing: 모델이 읽는 도구의 답이다. 부를 도구의 이름을 알려야 다음 걸음을 고른다
+        return { error: "열린 탭이 없어요. browser_open 으로 먼저 여세요." }; // ux-writing: 모델이 읽는 도구의 답이다. 호출할 도구의 이름을 알려야 다음 걸음을 선택한다
     }
 
     const read = snapshotText(axNodesOf(await cdp(tab.id, "Accessibility.getFullAXTree")), { interactive: input.interactive === true });
@@ -196,7 +196,7 @@ const click = async (input: Result): Promise<Result> =>
 
     if (tab?.id === undefined || objectId === undefined)
     {
-        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` }; // ux-writing: 모델이 읽는 도구의 답이다. ref 와 부를 도구의 이름이 다음 걸음이다
+        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` }; // ux-writing: 모델이 읽는 도구의 답이다. ref 와 호출할 도구의 이름이 다음 걸음이다
     }
 
     await cdp(tab.id, "Runtime.callFunctionOn", { objectId, functionDeclaration: "function() { this.scrollIntoView({ block: 'center' }); this.click(); }" });
@@ -212,7 +212,7 @@ const type = async (input: Result): Promise<Result> =>
 
     if (tab?.id === undefined || objectId === undefined)
     {
-        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` }; // ux-writing: 모델이 읽는 도구의 답이다. ref 와 부를 도구의 이름이 다음 걸음이다
+        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` }; // ux-writing: 모델이 읽는 도구의 답이다. ref 와 호출할 도구의 이름이 다음 걸음이다
     }
 
     // ⚠ 글은 키를 하나씩 보내지 않고 Input.insertText 로 넣는다. 한글 조합을 거치지 않아도 그대로 들어간다

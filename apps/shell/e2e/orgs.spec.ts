@@ -43,7 +43,7 @@ test.describe("로그인", () =>
         await expectCurrentOrg(page, PLAYGROUND.name);
     });
 
-    test("비밀번호가 틀리면 들이지 않고 까닭을 보인다", async ({ page }) =>
+    test("비밀번호가 틀리면 들이지 않고 이유를 보인다", async ({ page }) =>
     {
         await page.goto("/login");
         await page.getByLabel("이메일").fill(ME.email);
@@ -59,7 +59,7 @@ test.describe("두 조직", () =>
 {
     test("두 조직을 오가도 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 · 앱이 보이지 않는다", async ({ browser }) =>
     {
-        // ⚠ 만드는 것은 이웃 조직에 둔다. 다른 e2e 가 도는 Playground 의 목록이 실행마다 길어지지 않게 한다
+        // ⚠ 만드는 것은 이웃 조직에 둔다. 다른 e2e 가 실행되는 Playground 의 목록이 실행마다 길어지지 않게 한다
         const page = await signedIn(browser, ME.email);
         const stamp = Date.now();
         const request = page.request;

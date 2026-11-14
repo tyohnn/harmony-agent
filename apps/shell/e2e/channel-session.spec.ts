@@ -5,9 +5,9 @@ import { deployChannelAgent, transcript } from "./helpers";
 
 /**
  * 10c-5 의 코디네이터의 채널 세션(채널마다 하나). 팀장이 있는 팀 채널에 멘션 없이 남긴 말은 팀장의 채널 세션이 받아 그 메시지의 스레드에 팀장의 말로
- * 답하고, 팀원이 `thread_done` 으로 스레드를 끝내면 팀장의 채널 세션이 곧바로 깨어 결과를 받는다. 테이프 `recordings/channel-coordinator` 로 돈다.
+ * 답하고, 팀원이 `thread_done` 으로 스레드를 끝내면 팀장의 채널 세션이 곧바로 깨어 결과를 받는다. 테이프 `recordings/channel-coordinator` 로 실행된다.
  *
- * ⚠ 테이프는 도구를 진짜로 돌린다. 팀장 · 카피의 차례는 모델의 답만 테이프에서 오고 `thread_done` · 채널 읽기는 지금의 장부에서 돈다(2026-11-10).
+ * ⚠ 테이프는 도구를 진짜로 실행한다. 팀장 · 카피의 턴은 모델의 답만 테이프에서 오고 `thread_done` · 채널 읽기는 지금의 장부에서 실행된다(2026-11-10).
  *    모델이 도구에 실은 팀의 번호는 테이프에 이름표로 적혀 재생할 때 지금의 번호로 바뀐다. 이름과 순서가 뜰 때와 같도록 테스트마다 새 조직에
  *    「마케팅」 팀 · 「팀장」 · 「카피」를 세운다(시나리오의 `org: "fresh"`).
  * ⚠ 날짜별 일지는 걷었다(2026-11-06). 스레드가 끝나도 채널 공간에 일지 파일이 서지 않는다.
@@ -55,7 +55,7 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(lines.locator('li[data-role="coordinator"]')).toContainText("이번 주 할 일은 아직 정리된 게 없어서");
         await expect(page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true })).toBeVisible();
 
-        // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 부르면 「완료했어요: …」와 끝난 한 줄이 선다
+        // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 호출하면 「완료했어요: …」와 끝난 한 줄이 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(`@카피 ${BRIEF}`);
         await page.getByRole("textbox", { name: "메시지" }).press("Enter");
         await expect(thread.getByText(`완료했어요: ${RESULT}`, { exact: false })).toBeVisible();
@@ -78,7 +78,7 @@ test.describe("코디네이터의 채널 세션", () =>
         await thread.getByRole("button", { name: "완료하기", exact: true }).click();
         await expect(thread.locator('[data-slot="thread-done"]')).toHaveText(`완료 · ${ME.name} 님`);
 
-        // 채널 머리의 「팀 코디네이터」는 채널 세션 하나로 간다. 사람이 남긴 말은 남긴 사람을 달고, 스레드가 끝났다는 알림과 그 알림으로 깨운 차례가 선다
+        // 채널 머리의 「팀 코디네이터」는 채널 세션 하나로 간다. 사람이 남긴 말은 남긴 사람을 달고, 스레드가 끝났다는 알림과 그 알림으로 실행한 턴이 선다
         await page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 

@@ -4,9 +4,9 @@ import type { ToggleStore } from "./store-toggles";
 import { toggleSeatKey } from "./toggle";
 
 /**
- * 장부 계약 가운데 자리마다 끈 커넥터 · 스킬(2026-11-11). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 자리마다 끈 커넥터 · 스킬(2026-11-11). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 자리마다 끈 것만 적고 읽는다. 무엇을 끌 수 있는지, 누가 바꾸는지와 어느 차례에 거는지는 커널이 정한다.
+ * ⚠ 장부는 자리마다 끈 것만 적고 읽는다. 무엇을 끌 수 있는지, 누가 바꾸는지와 어느 턴에 거는지는 커널이 정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -49,7 +49,7 @@ export const toggleContract = (ready: () => Promise<ToggleStore>, A: string, B: 
         expect(await store.listTurnedOff(A, toggleSeatKey({ kind: "team", teamId: team }))).toEqual([{ kind: "app", id: "slack" }]);
         expect(await store.listTurnedOff(A, toggleSeatKey({ kind: "project", projectId: team }))).toEqual([]);
 
-        // 다른 자리에서 켜도 그 자리의 줄은 지워지지 않는다
+        // 다른 자리에서 켜도 그 자리의 줄은 삭제되지 않는다
         await store.setToggle(A, dm(writer, me), { kind: "app", id: "notion" }, true, at(3));
 
         expect(await store.listTurnedOff(A, dm(harmony, me))).toEqual([{ kind: "app", id: "notion" }]);
@@ -66,7 +66,7 @@ export const toggleContract = (ready: () => Promise<ToggleStore>, A: string, B: 
         expect(await store.listTurnedOff(A, seat)).toEqual([{ kind: "skill", id: "todo" }]);
     });
 
-    it("두 조직: ToggleStore.setToggle · ToggleStore.listTurnedOff. 다른 조직에서 끈 것은 읽히지 않고, 다른 조직에서 켜도 지워지지 않는다", async () =>
+    it("두 조직: ToggleStore.setToggle · ToggleStore.listTurnedOff. 다른 조직에서 끈 것은 읽히지 않고, 다른 조직에서 켜도 삭제되지 않는다", async () =>
     {
         const store = await ready();
         const seat = dm(id(), id());

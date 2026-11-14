@@ -4,9 +4,9 @@ import { paths } from "./paths";
 import { json, send, type Sent } from "./request";
 
 /**
- * 채널 창구를 부르는 함수들. 본문과 스레드를 읽고, 본문에 말을 남기고, 스레드에 답한다. 받은 JSON 은 Schema 로 읽는다.
+ * 채널 창구를 호출하는 함수들. 본문과 스레드를 읽고, 본문에 말을 남기고, 스레드에 답한다. 받은 JSON 은 Schema 로 읽는다.
  *
- * ⚠ 받는 이(부른 에이전트 · 코디네이터)는 서버가 고른다. 화면은 받은 스레드를 그리기만 한다.
+ * ⚠ 받는 이(호출한 에이전트 · 코디네이터)는 서버가 선택한다. 화면은 받은 스레드를 그리기만 한다.
  */
 export type ChannelKind = "team" | "project";
 
@@ -16,7 +16,7 @@ export type ThreadStatus = typeof Status.Type;
 
 const Callable = Schema.Struct({ instanceId: Schema.String, name: Schema.String });
 
-/** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트(`inChannel: false`, 고르면 더할지 묻는다) 차례다 */
+/** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트(`inChannel: false`, 선택하면 더할지 묻는다) 턴이다 */
 export const ChannelCandidate = Schema.Struct({ kind: Schema.Literals(["agent", "person"]), id: Schema.String, name: Schema.String, inChannel: Schema.Boolean });
 
 export type ChannelCandidate = typeof ChannelCandidate.Type;
@@ -61,7 +61,7 @@ export const ChannelFeed = Schema.Struct({
     name: Schema.String,
     /** 채널의 공개 여부(12b) */
     visibility: Schema.Literals(["public", "private"]),
-    /** 들어온 사람이 이 채널의 구성원이다. 구성원만 에이전트를 부른다 */
+    /** 들어온 사람이 이 채널의 구성원이다. 구성원만 에이전트를 멘션한다 */
     member: Schema.Boolean,
     /** 공개 채널이고 아직 구성원이 아니라 한 번에 들어올 수 있다 */
     canJoin: Schema.Boolean,

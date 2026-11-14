@@ -60,7 +60,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((call) => call.id === "t2")?.status).toBe("awaiting_approval");
     });
 
-    it("승인 물음은 그 차례를 시작한 사람을 들고, 사람 없이 시작한 차례면 들지 않는다(12b)", () =>
+    it("승인 질문은 그 턴을 시작한 사람을 들고, 사람 없이 시작한 턴이면 들지 않는다(12b)", () =>
     {
         const minji = { userId: "u-minji", name: "민지" };
         const first = fold([started, { ...said, by: minji }, read, edit, asked]);
@@ -71,7 +71,7 @@ describe("세션 화면 상태", () =>
         expect(pendingApproval(relayed)?.startedBy).toBeUndefined();
     });
 
-    it("사람이 채널에 남겨 코디네이터의 채널 세션에 온 말로 시작한 차례의 승인 물음은 남긴 사람을 시작한 사람으로 든다", () =>
+    it("사람이 채널에 남겨 코디네이터의 채널 세션에 온 말로 시작한 턴의 승인 질문은 남긴 사람을 시작한 사람으로 든다", () =>
     {
         const minji = { userId: "u-minji", name: "민지" };
         const view = fold([started, { ...said, inbound: { threadId: "m1", person: minji } }, read, edit, asked]);
@@ -79,7 +79,7 @@ describe("세션 화면 상태", () =>
         expect(pendingApproval(view)?.startedBy).toEqual(minji);
     });
 
-    it("승인하면 도구가 다시 돌고, 결과가 오면 마친다", () =>
+    it("승인하면 도구가 다시 실행되고, 결과가 오면 마친다", () =>
     {
         const view = fold([
             started, said, edit, asked,
@@ -111,7 +111,7 @@ describe("세션 화면 상태", () =>
         expect(view.result).toEqual({ isError: false, costUsd: 0.12, durationMs: 9000, turns: 3, inputTokens: 130, outputTokens: 5 });
     });
 
-    it("끝난 세션에 이어 말하면 다시 돌고, 결과는 마지막 차례의 것으로 바뀐다", () =>
+    it("끝난 세션에 이어 말하면 다시 실행되고, 결과는 마지막 턴의 것으로 바뀐다", () =>
     {
         const first = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.1, durationMs: 1000, turns: 2, usage } as const;
         const view = fold([started, said, first, { kind: "user.said", text: "커밋해 줘" }]);
@@ -125,7 +125,7 @@ describe("세션 화면 상태", () =>
         expect(again.result?.turns).toBe(3);
     });
 
-    it("실패한 차례 뒤에 이어 말하면 지난 실패의 까닭을 지운다", () =>
+    it("실패한 턴 뒤에 이어 말하면 지난 실패의 이유를 삭제한다", () =>
     {
         const view = fold([said, { kind: "session.failed", message: "녹취와 다른 말이에요" }, { kind: "user.said", text: "다시" }]);
 
@@ -133,7 +133,7 @@ describe("세션 화면 상태", () =>
         expect(view.error).toBeUndefined();
     });
 
-    it("결과 없이 끝나면 실패이고 까닭을 남긴다", () =>
+    it("결과 없이 끝나면 실패이고 이유를 남긴다", () =>
     {
         const view = fold([said, { kind: "session.failed", message: "녹취가 없어요" }]);
 
@@ -141,7 +141,7 @@ describe("세션 화면 상태", () =>
         expect(view.error).toBe("녹취가 없어요");
     });
 
-    it("훅은 화면의 대화에 서지 않고 불린 차례만 남긴다", () =>
+    it("훅은 화면의 대화에 서지 않고 호출된 턴만 남긴다", () =>
     {
         const view = fold([started, { kind: "hook", name: "SessionStart", input: {} }, said, { kind: "hook", name: "UserPromptSubmit", input: {} }]);
 
@@ -149,7 +149,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.map((turn) => turn.kind)).toEqual(["said"]);
     });
 
-    it("도는 동안 보낸 말은 대기열에 서고, 그 말을 보내면 대기열에서 빠지며, 사람이 빼면 사라진다", () =>
+    it("실행되는 동안 보낸 메시지는 대기열에 서고, 그 말을 보내면 대기열에서 빠지며, 사람이 빼면 사라진다", () =>
     {
         const queued = fold([started, said, { kind: "user.queued", queueId: "q1", text: "커밋해 줘" }, { kind: "user.queued", queueId: "q2", text: "푸시해 줘" }]);
 
@@ -165,7 +165,7 @@ describe("세션 화면 상태", () =>
         expect(removed.queue).toEqual([]);
     });
 
-    it("멈추면 쉬는 상태가 되고, 기다리던 승인을 거두며, 돌던 도구는 실패로 남고 「멈췄어요」 한 줄이 선다", () =>
+    it("멈추면 쉬는 상태가 되고, 기다리던 승인을 거두며, 실행되던 도구는 실패로 남고 「멈췄어요」 한 줄이 선다", () =>
     {
         const view = fold([started, said, edit, asked, { kind: "turn.interrupted" }]);
 
@@ -175,7 +175,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "notice:3", text: "멈췄어요" });
     });
 
-    it("조각이 끊겨도 차례는 끝나지 않는다. 마감에 닿았으면 실행 중이고, 사람의 답을 기다리느라 멈췄으면 기다리는 중이다", () =>
+    it("조각이 끊겨도 턴은 끝나지 않는다. 마감에 닿았으면 실행 중이고, 사람의 답을 기다리느라 멈췄으면 기다리는 중이다", () =>
     {
         const sliced = (reason: "deadline" | "approval") => fold([started, said, edit, { kind: "turn.sliced", reason, retry: [], cut: [], costUsd: 0.1 }]);
 
@@ -193,7 +193,7 @@ describe("세션 화면 상태", () =>
         expect(pendingApproval(fold([started, said, edit, asked]))).not.toHaveProperty("widening");
     });
 
-    it("항상 허용으로 답하면 승인처럼 도구가 다시 돈다", () =>
+    it("항상 허용으로 답하면 승인처럼 도구가 다시 실행된다", () =>
     {
         const view = fold([started, said, edit, { ...asked, canAlwaysAllow: true }, { kind: "permission.answered", requestId: "p1", decision: "always" }]);
 
@@ -201,7 +201,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.find((turn) => turn.kind === "approval")).toMatchObject({ canAlwaysAllow: true, decision: "always" });
     });
 
-    it("물음에 실린 받을 규칙은 승인 카드로 옮기고, 규칙이 없는 옛 물음은 규칙 없이 선다", () =>
+    it("질문에 실린 받을 규칙은 승인 카드로 옮기고, 규칙이 없는 옛 질문은 규칙 없이 선다", () =>
     {
         const rules = [{ toolName: "Bash", ruleContent: "node src/index.js" }];
 
@@ -209,7 +209,7 @@ describe("세션 화면 상태", () =>
         expect(pendingApproval(fold([started, said, edit, asked]))).not.toHaveProperty("rules");
     });
 
-    it("차례가 끝나며 바뀐 파일이 있으면 바뀐 파일 카드가 서고, 없으면 서지 않는다", () =>
+    it("턴이 끝나며 바뀐 파일이 있으면 바뀐 파일 카드가 서고, 없으면 서지 않는다", () =>
     {
         const files = [{ path: "README.md", added: 3, removed: 1 }];
         const view = fold([started, said, { kind: "files.changed", files, patch: "diff" }]);
@@ -277,7 +277,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "memory:1", text: "메모리에 적었어요 · 핵심 메모리, notes/user, todo" });
     });
 
-    it("메모리 도구로 메모리에 쓰면(만들기 · 바꾸기 · 끼워 넣기 · 이름 바꾸기) 그 자리에서 알림이 서고, 실패하거나 지우거나 읽기만 하면 서지 않는다", () =>
+    it("메모리 도구로 메모리에 쓰면(만들기 · 바꾸기 · 끼워 넣기 · 이름 바꾸기) 그 자리에서 알림이 서고, 실패하거나 삭제하거나 읽기만 하면 서지 않는다", () =>
     {
         const memoryCall = (id: string, name: string, input: Record<string, unknown>): ReadonlyArray<SessionEvent> => [
             { kind: "tool.called", toolUseId: id, name: `mcp__os__memory_${name}`, input },
@@ -306,7 +306,7 @@ describe("세션 화면 상태", () =>
         ]);
     });
 
-    it("차례 끝에 드라이브에 업로드한 파일 · 사본 · 올리지 않은 파일이 까닭마다 알림으로 서고, 폴더는 공간의 이름으로 바뀐다", () =>
+    it("턴 끝에 드라이브에 업로드한 파일 · 사본 · 올리지 않은 파일이 이유마다 알림으로 서고, 폴더는 공간의 이름으로 바뀐다", () =>
     {
         const view = fold([started, said, {
             kind: "drive.synced",
@@ -321,9 +321,9 @@ describe("세션 화면 상태", () =>
             { kind: "notice", id: "drive:1:copied", text: "다른 사람이 먼저 고쳐서 사본으로 업로드했어요 · 캠페인 공간/표 (리서처 고침).xlsx" },
             { kind: "notice", id: "drive:1:wider", text: "더 많은 사람이 보는 공간이라 올리지 않았어요 · 마케팅 공간/a.md" },
             { kind: "notice", id: "drive:1:readonly", text: "읽기만 하는 공간이라 올리지 않았어요 · agent/노트.md" },
-            { kind: "notice", id: "drive:1:conflict", text: "다른 사람이 먼저 고쳤는데 사본도 올리지 못했어요 · 캠페인 공간/표2.md" },
-            { kind: "notice", id: "drive:1:invalid", text: "크기나 이름 · 형식이 맞지 않아 올리지 못했어요 · 캠페인 공간/큰.mov" },
-            { kind: "notice", id: "drive:1:outside", text: "새 파일을 둘 수 없는 폴더라 올리지 못했어요 · 공용 공간(공유)/새.md" },
+            { kind: "notice", id: "drive:1:conflict", text: "다른 사람이 먼저 고쳤는데 사본도 업로드하지 못했어요 · 캠페인 공간/표2.md" },
+            { kind: "notice", id: "drive:1:invalid", text: "크기나 이름 · 형식이 맞지 않아 업로드하지 못했어요 · 캠페인 공간/큰.mov" },
+            { kind: "notice", id: "drive:1:outside", text: "새 파일을 둘 수 없는 폴더라 업로드하지 못했어요 · 공용 공간(공유)/새.md" },
         ]);
     });
 
@@ -339,7 +339,7 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said, { kind: "drive.synced", uploaded: [], copied: [], held: [] }]).turns).toHaveLength(1);
     });
 
-    it("채널 스레드의 차례에 커널이 브리핑을 붙이면 사용자 메시지 뒤에 알림이 서고, 사용자 메시지는 그대로다", () =>
+    it("채널 스레드의 턴에 커널이 브리핑을 붙이면 사용자 메시지 뒤에 알림이 서고, 사용자 메시지는 그대로다", () =>
     {
         const first = fold([started, said, { kind: "channel.briefed", mode: "first", text: "<channel-briefing>…</channel-briefing>", tokens: 900, cut: [] }]);
         const delta = fold([started, said, { kind: "channel.briefed", mode: "delta", text: "<channel-briefing>…</channel-briefing>", tokens: 40, cut: [] }]);
@@ -368,7 +368,7 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said]).turns[0]).not.toHaveProperty("person");
     });
 
-    it("스레드가 끝났다는 알림은 그 자체로 차례가 아니라 상태를 바꾸지 않고, 누가 어느 스레드를 완료했는지 한 줄만 세운다. 사람이 완료로 끝냈으면 「{이름} 님이」이고, 에이전트면 조사가 이름의 받침을 따른다", () =>
+    it("스레드가 끝났다는 알림은 그 자체로 턴이 아니라 상태를 바꾸지 않고, 누가 어느 스레드를 완료했는지 한 줄만 세운다. 사람이 완료로 끝냈으면 「{이름} 님이」이고, 에이전트면 조사가 이름의 받침을 따른다", () =>
     {
         const finished: SessionEvent = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage };
         const note = (id: string, agent: string, title: string, extra: { readonly reply?: string; readonly error?: string; readonly by?: string }): SessionEvent =>
@@ -441,7 +441,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.map((turn) => turn.kind)).toEqual(["said", "calls", "notice", "calls", "notice", "calls"]);
     });
 
-    it("보낸 말에 붙인 것(선택한 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
+    it("보낸 메시지에 붙인 것(선택한 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
     {
         const attachment = { kind: "image", name: "a.png", mediaType: "image/png", size: 10, path: ".attachments/a.png" } as const;
         const view = fold([started, { kind: "user.said", text: "이것 봐 줘", options: { model: "haiku-5.5", effort: "low" }, excerpts: ["앞선 답"], attachments: [attachment] }]);
@@ -466,7 +466,7 @@ describe("앱의 화면", () =>
     };
     const callOf = (events: ReadonlyArray<SessionEvent>) => fold(events).turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((found) => found.id === "t9");
 
-    it("앱의 화면 사건은 그 도구 호출에 화면을 붙이고 대화의 줄을 늘리지 않는다. 도구가 답하기 전에 와도 붙는다", () =>
+    it("앱의 화면 이벤트는 그 도구 호출에 화면을 붙이고 대화의 줄을 늘리지 않는다. 도구가 답하기 전에 와도 붙는다", () =>
     {
         const early = fold([started, said, call, widget, { kind: "tool.returned", toolUseId: "t9", output: "만들었어요", isError: false }]);
 
@@ -481,12 +481,12 @@ describe("앱의 화면", () =>
         expect(callOf([started, said, call, { kind: "app.state", toolUseId: "t9", state: { done: [] } }])?.widget).toBeUndefined();
     });
 
-    it("화면이 붙인 문맥은 화면마다 마지막 것만 남고, 빈 글이면 지우고, 사람이 다음 말을 보내면 비운다", () =>
+    it("화면이 붙인 문맥은 화면마다 마지막 것만 남고, 빈 글이면 삭제하고, 사람이 다음 메시지를 보내면 비운다", () =>
     {
         const context = (text: string): SessionEvent => ({ kind: "app.context", appId: "sample-todo", toolUseId: "t9", text });
 
-        expect(fold([started, said, call, widget, context("우유 사기를 골랐어요"), context("빵 사기를 골랐어요")]).appContext).toEqual([{ appId: "sample-todo", toolUseId: "t9", text: "빵 사기를 골랐어요" }]);
-        expect(fold([started, said, call, widget, context("우유 사기를 골랐어요"), context("")]).appContext).toEqual([]);
-        expect(fold([started, said, call, widget, context("우유 사기를 골랐어요"), { kind: "user.said", text: "다음은?" }]).appContext).toEqual([]);
+        expect(fold([started, said, call, widget, context("우유 사기를 선택했어요"), context("빵 사기를 선택했어요")]).appContext).toEqual([{ appId: "sample-todo", toolUseId: "t9", text: "빵 사기를 선택했어요" }]);
+        expect(fold([started, said, call, widget, context("우유 사기를 선택했어요"), context("")]).appContext).toEqual([]);
+        expect(fold([started, said, call, widget, context("우유 사기를 선택했어요"), { kind: "user.said", text: "다음은?" }]).appContext).toEqual([]);
     });
 });

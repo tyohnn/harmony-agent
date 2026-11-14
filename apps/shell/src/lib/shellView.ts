@@ -30,7 +30,7 @@ export interface ShellView
     readonly lists: NavLists;
     /** 지금 조직에서 승인을 기다리는 세션의 수(채널의 스레드도 센다) */
     readonly waiting: number;
-    /** 부른 사람이 읽지 않은 알림의 수 */
+    /** 호출한 사람이 읽지 않은 알림의 수 */
     readonly unread: number;
 }
 

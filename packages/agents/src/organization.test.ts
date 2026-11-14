@@ -55,7 +55,7 @@ describe("구성원을 다루는 사람", () =>
         expect(canManageToolPermissions({ kind: "system", via: "schedule" })).toBe(false);
     });
 
-    it("조직의 깃허브 앱 설치는 소유자만 붙이고 푼다. 구성원과 시스템은 설치한 저장소를 고르기만 한다", () =>
+    it("조직의 깃허브 앱 설치는 소유자만 붙이고 푼다. 구성원과 시스템은 설치한 저장소를 선택하기만 한다", () =>
     {
         expect(canManageGithub(person(OWNER, "owner"))).toBe(true);
         expect(canManageGithub(person(PEER, "member"))).toBe(false);
@@ -79,7 +79,7 @@ describe("초대", () =>
         expect(invitationStatus(invitation({ acceptedAt: NOW, acceptedBy: PEER }), "2026-12-01T00:00:00.000Z")).toBe("accepted");
     });
 
-    it("소유자는 이메일로 초대하고, 이메일은 소문자로 맞추며, 역할을 고르지 않으면 구성원이다", () =>
+    it("소유자는 이메일로 초대하고, 이메일은 소문자로 맞추며, 역할을 선택하지 않으면 구성원이다", () =>
     {
         expect(inviteVerdict(person(OWNER, "owner"), { email: " New@Playground.Local " }, [], NOW)).toEqual({ kind: "ok", email: "new@playground.local", role: "member" });
         expect(inviteVerdict(person(OWNER, "owner"), { email: "a@b.co", role: "owner" }, [], NOW)).toEqual({ kind: "ok", email: "a@b.co", role: "owner" });
@@ -132,7 +132,7 @@ describe("초대 받기", () =>
     });
 });
 
-describe("구성원 빼기와 역할", () =>
+describe("구성원 제거하기와 역할", () =>
 {
     const roster = members([OWNER, "owner"], [SECOND, "owner"], [PEER, "member"]);
     const owner = person(OWNER, "owner");

@@ -72,7 +72,7 @@ describe("SKILL.md", () =>
         expect(skillIssue("Bad Name", body("Bad Name"))).toEqual({ kind: "bad_name" });
     });
 
-    it("받지 않는 까닭은 해요체의 글로 답한다", () =>
+    it("받지 않는 이유는 해요체의 글로 답한다", () =>
     {
         expect(skillIssueText({ kind: "name_mismatch", found: "other" })).toBe("SKILL.md 의 name(other)이 스킬 이름과 달라요.");
         expect(skillIssueText({ kind: "no_frontmatter" })).toContain("맨 앞");

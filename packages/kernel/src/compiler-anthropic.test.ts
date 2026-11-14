@@ -4,7 +4,7 @@ import { anthropicCompiler } from "./compiler-anthropic";
 import { kernelEnv } from "./config";
 
 /**
- * 정리기의 실물 모델(2026-11-06). 테스트는 모델을 부르지 않고 가짜 `fetch` 로 보낸 요청의 꼴과 답을 읽는 길을 잰다.
+ * 정리기의 실물 모델(2026-11-06). 테스트는 모델을 호출하지 않고 가짜 `fetch` 로 보낸 요청의 꼴과 답을 읽는 길을 잰다.
  */
 const place = { root: "/memories/project", kind: "project" as const, profile: "날짜는 YYYY-MM-DD 로 적는다", files: ["- /memories/project/deadline.md · 마감: 마감 날짜"] };
 
@@ -26,12 +26,12 @@ const recorder = (answer: unknown, status = 200): { readonly fetcher: typeof fet
 
 describe("정리기의 실물 모델", () =>
 {
-    it("열쇠가 없으면 정리기가 없다", () =>
+    it("키가 없으면 정리기가 없다", () =>
     {
         expect(anthropicCompiler(kernelEnv({ PATH: process.env.PATH }))).toBeUndefined();
     });
 
-    it("Console 열쇠면 Haiku 5.5 로 도구 하나를 꼭 부르게 하고, 뽑은 사실의 모르는 type 은 reference 로 둔다", async () =>
+    it("Console 키면 Haiku 5.5 로 도구 하나를 꼭 호출하게 하고, 뽑은 사실의 모르는 type 은 reference 로 둔다", async () =>
     {
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [{ place: "/memories/project", claim: "마감은 금요일", type: "mood" }] } }] });
         const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" }), fetcher);
@@ -44,7 +44,7 @@ describe("정리기의 실물 모델", () =>
         expect(JSON.stringify(sent[0]?.body.messages)).toContain("날짜는 YYYY-MM-DD 로 적는다");
     });
 
-    it("사실의 자리는 이번에 보인 자리의 뿌리만 고르도록 도구 입력의 열거로 묶는다. 보이지 않은 /memories/project 를 고르지 못한다", async () =>
+    it("사실의 자리는 이번에 보인 자리의 뿌리만 선택하도록 도구 입력의 열거로 묶는다. 보이지 않은 /memories/project 를 선택하지 못한다", async () =>
     {
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [] } }] });
         const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" }), fetcher);
@@ -82,7 +82,7 @@ describe("정리기의 실물 모델", () =>
         expect(prompt).toContain("‹/profile>");
     });
 
-    it("게이트웨이 열쇠면 게이트웨이의 이름으로 부르고, MEMORY_COMPILER_MODEL 로 모델을 바꾼다", async () =>
+    it("게이트웨이 키면 게이트웨이의 이름으로 호출하고, MEMORY_COMPILER_MODEL 로 모델을 바꾼다", async () =>
     {
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "write_memory", input: { content: "- 마감은 금요일", contested: [{ claim: "금요일", existing: "목요일" }] } }] });
         const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, AI_GATEWAY_API_KEY: "gw", MEMORY_COMPILER_MODEL: "anthropic/claude-sonnet-5.5" }), fetcher);
@@ -107,11 +107,11 @@ describe("정리기의 실물 모델", () =>
         expect(prompt).not.toContain("이름: 출시 행사는 서울 성수동에서 연다");
     });
 
-    it("모델이 실패하거나 도구를 부르지 않으면 던져서 그 날것을 다시 기다리게 한다", async () =>
+    it("모델이 실패하거나 도구를 호출하지 않으면 던져서 그 날것을 다시 기다리게 한다", async () =>
     {
         const env = kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" });
 
         await expect(anthropicCompiler(env, recorder({}, 529).fetcher)?.extract({ kind: "dm_turn", text: "가", places: [place] })).rejects.toThrow("529");
-        await expect(anthropicCompiler(env, recorder({ content: [{ type: "text", text: "싫다" }] }).fetcher)?.extract({ kind: "dm_turn", text: "가", places: [place] })).rejects.toThrow("도구를 부르지 않았어요");
+        await expect(anthropicCompiler(env, recorder({ content: [{ type: "text", text: "싫다" }] }).fetcher)?.extract({ kind: "dm_turn", text: "가", places: [place] })).rejects.toThrow("도구를 호출하지 않았어요");
     });
 });

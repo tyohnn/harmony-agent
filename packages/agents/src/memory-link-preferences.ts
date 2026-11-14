@@ -4,7 +4,7 @@ import { inTenant, type LedgerState } from "./ledger";
 import type { LinkPreferenceStore } from "./store-links";
 
 /**
- * 메모리 장부의 「항상 이 앱으로 열기」. 열쇠는 `<테넌트>/<사람>/<호스트>` 라 Postgres 의 기본 키 `(tenant_id, user_id, key)` 와 같은 규칙이다.
+ * 메모리 장부의 「항상 이 앱으로 열기」. 키는 `<테넌트>/<사람>/<호스트>` 라 Postgres 의 기본 키 `(tenant_id, user_id, key)` 와 같은 규칙이다.
  *
  * ⚠ 그 조직의 사람이 아니면 적지 않는다. Postgres 의 외래 키 `(tenant_id, user_id) → os.member` 와 같다.
  */

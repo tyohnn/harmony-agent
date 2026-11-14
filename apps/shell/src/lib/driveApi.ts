@@ -8,7 +8,7 @@ import { paths } from "./paths";
 import { read, send, type Sent } from "./request";
 
 /**
- * 드라이브 창구를 부르는 함수들. 창이 부르는 드라이브는 늘 창의 사람의 자격이다(`src/app/api/_lib/drive.ts`).
+ * 드라이브 창구를 호출하는 함수들. 창이 호출하는 드라이브는 늘 창의 사람의 자격이다(`src/app/api/_lib/drive.ts`).
  *
  * ⚠ 쓰기는 기준 판을 함께 보낸다. 처음 쓰는 파일은 0 이다. 그사이 다른 곳에서 새 판을 저장했으면 `conflict` 로 답한다.
  */
@@ -55,7 +55,7 @@ export const DriveFile = Schema.Struct({
     mediaType: Schema.String,
     updatedAt: Schema.String,
     by: Schema.String,
-    /** 부른 사람이 이 파일의 새 판을 쓸 수 있는가 */
+    /** 호출한 사람이 이 파일의 새 판을 쓸 수 있는가 */
     writable: Schema.Boolean,
 });
 

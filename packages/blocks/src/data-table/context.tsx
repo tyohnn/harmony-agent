@@ -148,7 +148,7 @@ export interface DataTableMeta<Row extends DataRow = DataRow>
     readonly hasRowPress: boolean;
 }
 
-/** context 는 `{ state, actions, meta }` 셋으로 가른다. provider 를 갈아끼워도 같은 UI 가 돈다 */
+/** context 는 `{ state, actions, meta }` 셋으로 가른다. provider 를 갈아끼워도 같은 UI 가 실행된다 */
 export interface DataTableContextValue<Row extends DataRow = DataRow>
 {
     readonly state: DataTableState<Row>;

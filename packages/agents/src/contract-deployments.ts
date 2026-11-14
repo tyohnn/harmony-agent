@@ -6,7 +6,7 @@ import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
 
 /**
- * 장부 계약 가운데 배포의 깨우기(8단계). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 배포의 실행하기(8단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -16,7 +16,7 @@ const session = (tenantId: string, prompt: string, at: string, extra: Partial<Ne
     ({ id: id(), tenantId, header: header(prompt), createdAt: at, ...extra });
 
 /** 배포 하나를 고용하고 그 번호를 돌려준다. 정의와 메모리 저장소를 함께 세운다 */
-const hireOne = async (store: Store, tenantId: string, name = "깨우기"): Promise<{ readonly id: string }> =>
+const hireOne = async (store: Store, tenantId: string, name = "실행하기"): Promise<{ readonly id: string }> =>
 {
     const agent = await store.createAgent(tenantId, { id: id(), config: blankConfig(name), now: "2026-11-05T00:00:00.000Z" });
     const memory = await store.createMemoryStore(tenantId, { id: id(), name, createdAt: "2026-11-05T00:00:00.000Z" });
@@ -28,13 +28,13 @@ const hireOne = async (store: Store, tenantId: string, name = "깨우기"): Prom
 };
 
 /**
- * 배포의 깨우기(8단계). 상태 · 실행 기록 · 웹훅 비밀. 모양은 Managed Agents 의 예약 배포와 `deployment_run` 을 따른다.
+ * 배포의 실행하기(8단계). 상태 · 실행 기록 · 웹훅 비밀. 모양은 Managed Agents 의 예약 배포와 `deployment_run` 을 따른다.
  *
  * ⚠ Postgres 는 실행의 세션 번호가 그 테넌트의 세션을 가리켜야 받으므로 세션을 먼저 연다.
  */
 export const deploymentContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("배포는 처음에 활성이고 웹훅이 오면 새 세션을 열며, 상태를 바꾸면 그 시각과 까닭이 남고 까닭을 비우면 지워진다", async () =>
+    it("배포는 처음에 활성이고 웹훅이 오면 새 세션을 열며, 상태를 바꾸면 그 시각과 이유가 남고 이유를 비우면 삭제된다", async () =>
     {
         const store = await ready();
         const deployment = await store.getInstance(A, (await hireOne(store, A)).id) ?? { id: "" };
@@ -87,7 +87,7 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect((await store.listRuns(A, deployment.id, 1)).map((run) => run.id)).toEqual([hook?.id]);
     });
 
-    it("같은 배포의 같은 예약 시각과 같은 웹훅 사건 번호는 한 번만 실행으로 잡힌다", async () =>
+    it("같은 배포의 같은 예약 시각과 같은 웹훅 이벤트 번호는 한 번만 실행으로 잡힌다", async () =>
     {
         const store = await ready();
         const deployment = await hireOne(store, A);
@@ -132,11 +132,11 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.getHookSecret(A, other.id)).toBeUndefined();
     });
 
-    it("세션을 지우면 실행 기록은 남고 세션 번호만 빠진다", async () =>
+    it("세션을 삭제하면 실행 기록은 남고 세션 번호만 빠진다", async () =>
     {
         const store = await ready();
         const deployment = await hireOne(store, A);
-        const opened = await store.createSession(session(A, "지울 세션", "2026-11-05T01:00:00.000Z", { instanceId: deployment.id }));
+        const opened = await store.createSession(session(A, "삭제할 세션", "2026-11-05T01:00:00.000Z", { instanceId: deployment.id }));
         const run = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "manual", startedAt: "2026-11-05T01:00:00.000Z" });
 
         await store.settleRun(A, run?.id ?? "", { sessionId: opened.id }, "2026-11-05T01:00:01.000Z");

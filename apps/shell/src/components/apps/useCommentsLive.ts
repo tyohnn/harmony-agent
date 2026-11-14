@@ -9,7 +9,7 @@ import { paths } from "@/lib/paths";
 /**
  * 그 세션의 화면 댓글이 바뀌었다는 신호를 구독한다(`GET /api/sessions/[id]/comments/changes`, SSE, 2026-11-12). 신호에는 새 버전과 스레드 줄이 실려 오고, `onChange` 가 받는다.
  *
- * ⚠ 이 효과는 바깥 시스템(SSE)의 구독이다. 시계로 묻지 않는다. 읽으려고 따로 창구를 부르지도 않는다(신호가 값을 싣는 까닭은 `lib/commentsApi.ts` 의 `commentsFrameOf`).
+ * ⚠ 이 효과는 바깥 시스템(SSE)의 구독이다. 시계로 묻지 않는다. 읽으려고 따로 창구를 호출하지도 않는다(신호가 값을 싣는 이유는 `lib/commentsApi.ts` 의 `commentsFrameOf`).
  * ⚠ 화면이 그린 스레드 줄의 버전(`version`)을 싣고 연다. 서버는 그 버전과 다를 때만 알린다. 흐름이 끊겨 `EventSource` 가 같은 주소로 다시 붙으면 서버가 지금 값과 견주어
  *    그사이 바뀐 것을 다시 보낸다(같은 값이 한 번 더 올 수 있고, 스레드가 같으면 화면은 다시 그려지지 않는다).
  * ⚠ 구독할지(`on`)는 `liveWanted` 가 정한다. 켜져 있지 않으면 흐름을 열지 않는다.

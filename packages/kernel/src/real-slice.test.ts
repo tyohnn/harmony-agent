@@ -16,12 +16,12 @@ import { fakeSdk, type FakeStep } from "./testing/fake-sdk";
 import { inlineHost } from "./runner/host";
 
 /**
- * 조각으로 도는 실물 차례(`slice.ts`). 마감을 받은 차례가 도구의 경계에서 멈추고, 사람의 답을 부드러운 마감까지만 기다리며, 끝이 아니라
+ * 조각으로 실행되는 실물 턴(`slice.ts`). 마감을 받은 턴이 도구의 경계에서 멈추고, 사람의 답을 부드러운 마감까지만 기다리며, 끝이 아니라
  * `turn.sliced` 로 끝나는지를 가짜 SDK 로 모델 없이 잰다.
  */
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-slice-"));
-const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
+const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "키-비밀" }, cwd);
 
 afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
@@ -57,9 +57,9 @@ const pre = (toolUseId: string, toolName = "Bash"): FakeStep => ({ kind: "hook",
 const never = (): Promise<never> => new Promise(() => undefined);
 const later = Date.now() + 60 * 60 * 1000;
 
-describe("조각으로 도는 실물 차례", () =>
+describe("조각으로 실행되는 실물 턴", () =>
 {
-    it("부드러운 마감이 지난 뒤에 새 도구를 열려 하면 다시 불러 달라고 거절하고 멈추며, 결과 대신 turn.sliced 로 끝난다", async () =>
+    it("부드러운 마감이 지난 뒤에 새 도구를 열려 하면 다시 호출해 달라고 거절하고 멈추며, 결과 대신 turn.sliced 로 끝난다", async () =>
     {
         const emitted: Array<SessionEvent> = [];
         const fake = fakeSdk([pre("tu1"), stoppedResult]);
@@ -93,7 +93,7 @@ describe("조각으로 도는 실물 차례", () =>
         expect(emitted.at(-1)).toMatchObject({ kind: "session.failed", message: expect.stringContaining("모델에 닿지 못했어요") });
     });
 
-    it("멈추기로 한 뒤에 잘 끝난 결과가 오면 멈춤보다 먼저 끝난 차례라 끊긴 조각이 아니라 끝으로 낸다", async () =>
+    it("멈추기로 한 뒤에 잘 끝난 결과가 오면 멈춤보다 먼저 끝난 턴이라 끊긴 조각이 아니라 끝으로 낸다", async () =>
     {
         const emitted: Array<SessionEvent> = [];
         const outcome = await runReal(contextOf(emitted), config, { ...baseTurn, slice: { soft: Date.now() - 1, hard: later } }, inlineHost(fakeSdk([pre("tu1"), result]).sdk));
@@ -103,7 +103,7 @@ describe("조각으로 도는 실물 차례", () =>
         expect(emitted.some((event) => event.kind === "turn.sliced")).toBe(false);
     });
 
-    it("마감 전에 끝난 차례는 마감이 있어도 그대로 끝난다", async () =>
+    it("마감 전에 끝난 턴은 마감이 있어도 그대로 끝난다", async () =>
     {
         const emitted: Array<SessionEvent> = [];
         const fake = fakeSdk([pre("tu1"), result]);
@@ -115,7 +115,7 @@ describe("조각으로 도는 실물 차례", () =>
         expect(emitted.some((event) => event.kind === "turn.sliced")).toBe(false);
     });
 
-    it("사람의 답을 부드러운 마감까지 받지 못하면 그 호출을 거절로 풀고 물음을 맡겨 두고 멈춘다", async () =>
+    it("사람의 답을 부드러운 마감까지 받지 못하면 그 호출을 거절로 풀고 질문을 맡겨 두고 멈춘다", async () =>
     {
         const emitted: Array<SessionEvent> = [];
         const forgotten: Array<string> = [];

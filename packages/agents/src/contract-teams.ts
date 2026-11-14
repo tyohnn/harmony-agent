@@ -6,7 +6,7 @@ import type { Store } from "./store";
 import type { Actor, AgentActor } from "./team";
 
 /**
- * 장부 계약 가운데 조직의 사람 · 팀 · 프로젝트의 참여(10단계). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 조직의 사람 · 팀 · 프로젝트의 참여(10단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 참조가 맞는지(그 테넌트에 있는 팀 · 사람 · 에이전트인지)와 코디네이터가 늘 에이전트로 있는지를 지킨다. 누가 코디네이터가 될 수 있는지처럼 참여를
  *    따지는 판정은 도메인(`team.ts`)이 하고, 커널이 그 판정을 지난 것만 장부에 적는다.
@@ -170,7 +170,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect(await store.getTeam(a, team.id)).not.toHaveProperty("leadInstanceId");
     });
 
-    it("프로젝트는 여러 팀과 함께 열리고, 참여한 팀의 차례 · 연 팀 · 코디네이터를 그대로 돌려준다", async () =>
+    it("프로젝트는 여러 팀과 함께 열리고, 참여한 팀의 턴 · 연 팀 · 코디네이터를 그대로 돌려준다", async () =>
     {
         const store = await ready();
         const marketing = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(1) });

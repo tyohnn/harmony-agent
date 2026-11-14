@@ -3,7 +3,7 @@ import { Gunzip } from "fflate";
 import { type SeedFile } from "./workspace";
 
 /**
- * 깃허브의 tar.gz 를 메모리에서 파일로 푼다(2026-11-08). 서버(Vercel 함수)에 `tar` 가 없을 수 있어 바깥 명령을 부르지 않는다.
+ * 깃허브의 tar.gz 를 메모리에서 파일로 푼다(2026-11-08). 서버(Vercel 함수)에 `tar` 가 없을 수 있어 바깥 명령을 호출하지 않는다.
  *
  * ⚠ 맨 위 폴더(`<owner>-<name>-<sha>/`) 하나를 걷는다(`tar --strip-components=1` 과 같다).
  * ⚠ 보통 파일만 꺼낸다. 폴더는 파일의 경로로 서고, 링크 · 장치 · 그 밖의 항목은 건너뛴다. 절대 경로와 `..` 이 든 경로는 묶음 전체를 거절한다.
@@ -60,7 +60,7 @@ const octal = (block: Uint8Array, start: number, length: number): number =>
     return value === "" ? 0 : parseInt(value, 8);
 };
 
-/** pax 머리의 `path` 값. 줄마다 `<길이> <열쇠>=<값>\n` 이다 */
+/** pax 머리의 `path` 값. 줄마다 `<길이> <키>=<값>\n` 이다 */
 const paxPath = (body: Uint8Array): string | undefined =>
 {
     let rest = decoder.decode(body);

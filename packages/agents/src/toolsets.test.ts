@@ -24,7 +24,7 @@ describe("도구 권한", () =>
         expect(toolChoice(withToolChoice(bare, "bash", "always_ask"), "read")).toBe("always_allow");
     });
 
-    it("도구 하나의 권한을 바꾸면 그 줄만 바뀌고, 모두 바꾸기는 도구마다의 줄을 지우고 기본값만 남긴다", () =>
+    it("도구 하나의 권한을 바꾸면 그 줄만 바뀌고, 모두 바꾸기는 도구마다의 줄을 삭제하고 기본값만 남긴다", () =>
     {
         const one = withToolChoice(blankConfig("가"), "web_fetch", "always_ask");
 
@@ -100,7 +100,7 @@ describe("커스텀 도구 · 스킬 · 멀티에이전트", () =>
         expect(withoutSkill(added, "xlsx").skills).toEqual([]);
     });
 
-    it("멀티에이전트는 하나라도 켜면 세 칸을 모두 적고(끈 것은 끔으로), 셋 다 끄면 칸을 지운다", () =>
+    it("멀티에이전트는 하나라도 켜면 세 칸을 모두 적고(끈 것은 끔으로), 셋 다 끄면 칸을 삭제한다", () =>
     {
         const on = withMultiagent(blankConfig("가"), { workflows: true, subagents: false, advisor: true });
 
@@ -160,7 +160,7 @@ describe("멀티에이전트의 명단", () =>
         expect(withWorkflowAgentIds(on, []).multiagent?.workflows).toEqual({ type: "enabled" });
     });
 
-    it("어드바이저의 모델을 고르면 그 모델로 서고, 꺼져 있으면 모델이 없다", () =>
+    it("어드바이저의 모델을 선택하면 그 모델로 서고, 꺼져 있으면 모델이 없다", () =>
     {
         const on = withMultiagent(blankConfig("가"), { workflows: false, subagents: false, advisor: true });
 

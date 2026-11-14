@@ -11,7 +11,7 @@ import { setDeploymentStatus } from "./wake";
 
 /**
  * 환경과 배포의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). 장부는 메모리 장부이고, 세션은 녹취 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
- * 세션의 차례가 아니라 세션과 배포가 적는 환경이다.
+ * 세션의 턴이 아니라 세션과 배포가 적는 환경이다.
  */
 const temp = tempRoot("kernel-environments-");
 const config = { ...temp.config, store: memoryStore() };
@@ -51,7 +51,7 @@ const deploy = async (name: string, environmentId?: string): Promise<string> =>
 
 describe("환경", () =>
 {
-    it("조직의 기본 환경은 처음 부를 때 한 번만 서고, 목록의 맨 앞에 선다", async () =>
+    it("조직의 기본 환경은 처음 호출할 때 한 번만 서고, 목록의 맨 앞에 선다", async () =>
     {
         const first = await defaultEnvironmentOf(config);
         const again = await defaultEnvironmentOf(config);
@@ -74,15 +74,15 @@ describe("환경", () =>
             .toEqual({ kind: "invalid", issues: [{ kind: "invalid_host", at: "config.networking.allowed_hosts.0" }] });
     });
 
-    it("환경을 고르지 않고 고용하면 조직의 기본 환경을 가리키고, 고른 환경으로 고용하면 그 환경을 가리킨다", async () =>
+    it("환경을 선택하지 않고 고용하면 조직의 기본 환경을 가리키고, 선택한 환경으로 고용하면 그 환경을 가리킨다", async () =>
     {
-        const environmentId = await made("고른 환경");
+        const environmentId = await made("선택한 환경");
         const plain = await config.store.getInstance(config.tenantId, await deploy("기본으로"));
-        const chosen = await config.store.getInstance(config.tenantId, await deploy("골라서", environmentId));
+        const chosen = await config.store.getInstance(config.tenantId, await deploy("선택해서", environmentId));
 
         expect(plain?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
         expect(chosen?.environmentId).toBe(environmentId);
-        expect((await environmentDeployments({ id: environmentId, isDefault: false }, config)).map((deployment) => deployment.name)).toEqual(["골라서"]);
+        expect((await environmentDeployments({ id: environmentId, isDefault: false }, config)).map((deployment) => deployment.name)).toEqual(["선택해서"]);
     });
 
     it("보관한 환경이나 없는 환경으로는 새 배포를 만들지 못하고, 기본 환경은 보관하지 못한다", async () =>
@@ -129,7 +129,7 @@ describe("환경", () =>
         expect((await config.store.getSession(config.tenantId, fresh?.id ?? ""))?.environmentId).toBe(next);
     });
 
-    it("가리키는 배포나 세션이 있는 환경은 지우지 못하고 보관은 되며, 아무도 가리키지 않는 환경은 지운다", async () =>
+    it("가리키는 배포나 세션이 있는 환경은 삭제하지 못하고 보관은 되며, 아무도 가리키지 않는 환경은 삭제한다", async () =>
     {
         const used = await made("쓰는 환경");
         const unused = await made("안 쓰는 환경");
@@ -223,7 +223,7 @@ describe("배포의 컴퓨터", () =>
         installComputerHost(localComputers);
     });
 
-    it("호스팅은 만들 때 정하고 고칠 때 바꾸지 못하며, 적지 않고 고치면 그대로 둔다. 메타데이터는 통째로 바뀌고 겹친 열쇠는 거절한다", async () =>
+    it("호스팅은 만들 때 정하고 고칠 때 바꾸지 못하며, 적지 않고 고치면 그대로 둔다. 메타데이터는 통째로 바뀌고 겹친 키는 거절한다", async () =>
     {
         const written = await createEnvironment(draft("직접 호스팅", { hosting: "self_hosted", metadata: { team: "ops" } }), config);
 

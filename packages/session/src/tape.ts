@@ -5,16 +5,16 @@ import { CWD } from "./recording";
 import { ID_MARK, LEDGER_ID } from "./tape-labels";
 
 /**
- * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
+ * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  * 실물 세션이 모델 대리 창구로 보낸 호출과 그 답을 차례대로 적은 JSONL 이다. 첫 줄은 머리이고 나머지는 호출 한 줄씩이다.
- * 재생할 때는 창구가 모델 대신 테이프의 답을 돌려주고, 도구 · 훅 · 승인은 진짜로 돈다.
+ * 재생할 때는 창구가 모델 대신 테이프의 답을 돌려주고, 도구 · 훅 · 승인은 진짜로 실행된다.
  *
  * ⚠ **답에 박힌 자리의 경로를 `{{cwd}}` 로 바꿔 적는다**(`neutralize`). 모델의 도구 입력에는 녹취를 뜬 자리의 절대 경로가 들어 있어서, 그대로 재생하면
  *    도구가 옛 자리를 고친다. 자리는 작업 폴더의 부모라 자리의 `drive/` 경로도 함께 옮긴다.
  * ⚠ **스트림의 조각은 블록마다 하나로 합쳐 적는다**(`mergeDeltas`). 도구 입력이 잘게 나뉘어 와서 경로가 조각 사이에 갈라지기 때문이다.
  * ⚠ **답에 박힌 장부 번호를 이름표로 적는다**(`idLabels` · `labelIds` · `unlabelIds`, 2026-11-10). 모델이 도구 결과에서 읽은 팀 · 공간의 번호를 도구 입력에
- *    실어서다. 이름표는 같은 객체의 이름(`{{id:마케팅}}`)이고, 이름이 없거나 겹치면 요청에 처음 나온 차례(`{{id:#1}}`)다.
- * ⚠ **짝은 마지막 말로 짓는다**(`pickCall`). 클로드 코드는 제목 짓기와 본 차례를 나란히 불러서 차례만으로 짝지으면 바뀐다.
+ *    실어서다. 이름표는 같은 객체의 이름(`{{id:마케팅}}`)이고, 이름이 없거나 겹치면 요청에 처음 나온 턴(`{{id:#1}}`)다.
+ * ⚠ **짝은 마지막 메시지로 짓는다**(`pickCall`). 클로드 코드는 제목 짓기와 본 턴을 나란히 호출해서 차례만으로 짝지으면 바뀐다.
  * ⚠ 요청을 글자 그대로 견주지 않는다. 남은 토큰 수 · 시각 · 세션 번호가 매번 달라서다. 어긋남은 그것을 걷은 모양(`requestShape`)으로 잰다.
  */
 export const TAPE_PLACE = CWD;
@@ -37,21 +37,21 @@ export const TapeCall = Schema.Struct({
     /** 창구의 `/model` 뒤 길(`v1/messages` · `v1/messages/count_tokens`) */
     route: Schema.String,
     model: Schema.String,
-    /** 짝지을 마지막 말(`requestKeys`) */
+    /** 짝지을 마지막 메시지(`requestKeys`) */
     lastUser: Schema.String,
     /** 어긋남을 잴 요청의 모양(`requestShape`) */
     shape: Schema.String,
     status: Schema.Number,
     contentType: Schema.String,
     body: Schema.String,
-    /** 몇 번째 세션의 호출인가(0 부터, `sessionOpeners` 의 차례). 새 DM 을 여는 시나리오는 세션마다 그 세션의 줄 안에서만 짝짓는다. 없으면 첫 세션이다 */
+    /** 몇 번째 세션의 호출인가(0 부터, `sessionOpeners` 의 턴). 새 DM 을 여는 시나리오는 세션마다 그 세션의 줄 안에서만 짝짓는다. 없으면 첫 세션이다 */
     session: Schema.optionalKey(Schema.Number),
 });
 
 export type TapeCall = typeof TapeCall.Type;
 
 /**
- * 세션 하나의 첫 메시지(2026-11-10). 뜨는 동안 차례를 연 세션마다 처음 한 번 적는다. 에이전트가 연 세션(전한 메시지 · 위임)은 첫 메시지를 모델이 지어
+ * 세션 하나의 첫 메시지(2026-11-10). 뜨는 동안 턴을 연 세션마다 처음 한 번 적는다. 에이전트가 연 세션(전한 메시지 · 위임)은 첫 메시지를 모델이 지어
  * 시나리오에 없으므로, 재생은 이 줄의 첫 메시지로 그 세션의 줄을 찾는다(`sessionOfPrompt`). 첫 메시지는 테이프에서 나온 모델의 글이라 재생에서도 같다
  */
 export const TapeSession = Schema.Struct({ kind: Schema.Literal("session"), session: Schema.Number, prompt: Schema.String });
@@ -149,7 +149,7 @@ export const mergeDeltas = (body: string): string =>
     return `${out.join("\n\n")}\n\n`;
 };
 
-/** 짝지을 키: 길 · 모델 · 마지막 말. 마지막 말은 글 블록과 도구 결과의 표지를 잇고, 숫자는 걷는다(남은 토큰 수가 매번 달라서다) */
+/** 짝지을 키: 길 · 모델 · 마지막 메시지. 마지막 메시지는 글 블록과 도구 결과의 표지를 잇고, 숫자는 걷는다(남은 토큰 수가 매번 달라서다) */
 export interface RequestKeys
 {
     readonly route: string;
@@ -198,7 +198,7 @@ const sharedPrefix = (left: string, right: string): number =>
     return at;
 };
 
-/** 테이프에서 답할 줄. 같은 길 · 같은 모델의 쓰지 않은 줄 가운데 마지막 말이 가장 길게 같은 줄이고, 같으면 앞선 줄이다 */
+/** 테이프에서 답할 줄. 같은 길 · 같은 모델의 쓰지 않은 줄 가운데 마지막 메시지가 가장 길게 같은 줄이고, 같으면 앞선 줄이다 */
 export const pickCall = (calls: ReadonlyArray<TapeCall>, used: ReadonlySet<number>, keys: RequestKeys): number | undefined =>
 {
     let best: number | undefined;
@@ -223,7 +223,7 @@ export const pickCall = (calls: ReadonlyArray<TapeCall>, used: ReadonlySet<numbe
     return best;
 };
 
-/** 어긋남을 잴 요청의 모양: 도구 이름 · 메시지의 차례(역할) · 도구 결과의 성공 여부. 바뀌는 값(토큰 수 · 시각 · 번호)은 싣지 않는다 */
+/** 어긋남을 잴 요청의 모양: 도구 이름 · 메시지의 턴(역할) · 도구 결과의 성공 여부. 바뀌는 값(토큰 수 · 시각 · 번호)은 싣지 않는다 */
 export const requestShape = (requestText: string): string =>
 {
     const parsed = parse(requestText);

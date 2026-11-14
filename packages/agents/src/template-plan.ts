@@ -9,15 +9,15 @@ import { renderTemplate, type Placeholder, type TemplateValues } from "./templat
 /**
  * 템플릿을 넣을 계획(11단계). 넣는 조직에 무엇이 생기는지와 무엇이 모자란지를 넣기 전에 정한다. 커널은 이 계획대로만 만든다.
  *
- * 생기는 것은 팀 하나, 팀원마다 정의 하나와 그 정의를 고정한 배포 하나, 팀장, 팀 일정(배포의 일정과 첫 말), 팀 공간의 틀 파일,
- * 승인 자리에 고른 사람이다. 승인자는 사람 팀원으로 팀에 든다. 팀 채널에 올릴 팀원의 소개도 함께 셈하지만 올리지는 않는다.
+ * 생기는 것은 팀 하나, 팀원마다 정의 하나와 그 정의를 고정한 배포 하나, 팀장, 팀 일정(배포의 일정과 첫 메시지), 팀 공간의 템플릿 파일,
+ * 승인 자리에 선택한 사람이다. 승인자는 사람 팀원으로 팀에 든다. 팀 채널에 올릴 팀원의 소개도 함께 셈하지만 올리지는 않는다.
  *
  * ⚠ **계획이 서지 않으면 아무것도 만들지 않는다.** 템플릿의 검사 · 채울 값 · 팀 이름 · 승인 자리 · 넣는 사람의 문제를 모두 돌려준다.
  * ⚠ **목적은 칸을 채운 뒤에 잰다.** 템플릿의 글은 200자 안이어도 채운 값이 길면 넘친다. 넘치면 그 자리(`purpose` · `project.purpose`)를
  *    `purpose_overflow` 로 알리고 계획을 세우지 않는다. 자르지 않는 것은 넣은 뒤에야 잘린 목적을 알게 되기 때문이다.
  * ⚠ **빠진 앱은 계획을 막지 않는다.** 앱은 넣은 뒤에 설치할 수 있으므로 무엇이 모자란지만 알린다.
- * ⚠ **넣는 사람은 새 팀 공간에 틀을 쓸 수 있어야 한다.** 판정은 드라이브의 `canWrite` 하나이고, 서기 전의 팀으로 묻는다. 그래서
- *    소유자이거나 승인자로 팀에 드는 사람만 넣는다. 드라이브 API 가 같은 판정으로 틀을 쓰므로 넣다가 멈추는 일이 없다.
+ * ⚠ **넣는 사람은 새 팀 공간에 프레임을 쓸 수 있어야 한다.** 판정은 드라이브의 `canWrite` 하나이고, 서기 전의 팀으로 묻는다. 그래서
+ *    소유자이거나 승인자로 팀에 드는 사람만 넣는다. 드라이브 API 가 같은 판정으로 프레임을 쓰므로 넣다가 멈추는 일이 없다.
  */
 export interface InstalledApp
 {
@@ -28,7 +28,7 @@ export interface InstalledApp
 export interface InjectionInput
 {
     readonly values: TemplateValues;
-    /** 승인 자리의 열쇠마다 고른 사람 */
+    /** 승인 자리의 키마다 선택한 사람 */
     readonly approvers: Readonly<Record<string, string>>;
     /** 넣는 사람. 넣는 조직의 사람이다 */
     readonly by: string;
@@ -68,7 +68,7 @@ export interface PlannedMember
  */
 export interface Introduction
 {
-    /** 팀원의 열쇠 */
+    /** 팀원의 키 */
     readonly key: string;
     /** 정의의 이름. 배포의 이름(역할)과 다를 수 있다 */
     readonly name: string;
@@ -90,8 +90,8 @@ const textOf = (purpose: string | undefined): string =>
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 /**
- * 팀원마다 소개 하나. 팀장이 먼저 서고 나머지는 템플릿의 차례다. 채운 템플릿을 넘기면 채운 값이 들어간 소개가 나온다.
- * 넣은 뒤에도 팀이 도는 템플릿의 내용으로 다시 셈할 수 있다.
+ * 팀원마다 소개 하나. 팀장이 먼저 서고 나머지는 템플릿의 턴이다. 채운 템플릿을 넘기면 채운 값이 들어간 소개가 나온다.
+ * 넣은 뒤에도 팀이 실행되는 템플릿의 내용으로 다시 셈할 수 있다.
  */
 export const introductionsOf = (template: Template): ReadonlyArray<Introduction> =>
 {
@@ -119,9 +119,9 @@ export type InjectionPlan =
         readonly spaceFiles: ReadonlyArray<SkeletonFile>;
         readonly missingApps: ReadonlyArray<MissingApp>;
         readonly unknownPlaceholders: ReadonlyArray<Placeholder>;
-        /** 기본값까지 채운 값. 팀이 도는 템플릿에 함께 적는다 */
+        /** 기본값까지 채운 값. 팀이 실행되는 템플릿에 함께 적는다 */
         readonly values: Readonly<Record<string, string>>;
-        /** 채운 템플릿. 팀이 도는 템플릿의 내용이 된다 */
+        /** 채운 템플릿. 팀이 실행되는 템플릿의 내용이 된다 */
         readonly content: Template;
     }
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<TemplateIssue> };

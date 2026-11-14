@@ -18,7 +18,7 @@ import { prepareFolder, skillFileBytes, skillFilesOf, storeBlobs, type SkillUplo
  * 독립 스킬(2026-11-06). 앱에 속하지 않은 스킬이고 판이 쌓이는 조직의 객체다. 글이 서는지는 도메인(`skillIssue`)이, 누가 정하는지는 `decideVerdict` 가 판정한다.
  *
  * ⚠ **사람이 올린 판은 곧바로 서고, 에이전트가 올린 판은 제안이다.** 상태는 장부가 올린 이를 보고 정한다. 이 파일은 에이전트가 제안하는 길
- *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받고, 에이전트가 부르는 길은 시스템 도구 `skill.propose` 다.
+ *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받고, 에이전트가 호출하는 길은 시스템 도구 `skill.propose` 다.
  * ⚠ **판은 폴더다**(2026-11-07). 글 하나를 받으면 `SKILL.md` 하나뿐인 폴더로 보고, 폴더의 바이트는 판을 적기 전에 바이트 저장소에 둔다(`skill-folders.ts`).
  * ⚠ 한 스킬에 기다리는 제안은 `PENDING_PROPOSAL_LIMIT` 개까지다. 사람이 정하지 않은 제안이 쌓여 승인하는 사람을 덮지 않게 한다.
  */
@@ -97,10 +97,10 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
         return refused(folder.reason, 400);
     }
 
-    // ⚠ 바이트를 먼저 둔다. 판을 적지 못하면 바이트만 남지만(열쇠가 해시라 다음 판이 다시 쓴다) 바이트 없는 판은 남지 않는다
+    // ⚠ 바이트를 먼저 둔다. 판을 적지 못하면 바이트만 남지만(키가 해시라 다음 판이 다시 쓴다) 바이트 없는 판은 남지 않는다
     if (!(await storeBlobs(folder.blobs, config)))
     {
-        return refused("파일을 두지 못했어요. 다시 올려 주세요.", 409);
+        return refused("파일을 두지 못했어요. 다시 업로드해 주세요.", 409);
     }
 
     const created = await config.store.createSkill(config.tenantId, { id: crypto.randomUUID(), name, createdBy: author.userId, createdAt: now.toISOString() });
@@ -121,7 +121,7 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
     {
         await config.store.archiveSkill(config.tenantId, created.id);
 
-        return refused("첫 판을 올리지 못했어요. 다시 시도해 주세요.", 409);
+        return refused("첫 판을 업로드하지 못했어요. 다시 시도해 주세요.", 409);
     }
 
     const detail = await orgSkillDetail(created.id, config);
@@ -130,7 +130,7 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
 };
 
 /**
- * 새 판. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 길은 부른 사람을 올린 이로 쓰고, 스킬을 만든 사람이나 조직 소유자만 올린다.
+ * 새 판. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 길은 호출한 사람을 올린 이로 쓰고, 스킬을 만든 사람이나 조직 소유자만 올린다.
  */
 export const addOrgSkillVersion = async (skillId: string, upload: SkillUpload, config: KernelConfig, author: Actor | undefined = humanOf(config), now: Date = new Date()): Promise<SkillOutcome<SkillVersion>> =>
 {
@@ -170,12 +170,12 @@ export const addOrgSkillVersion = async (skillId: string, upload: SkillUpload, c
 
     if (!(await storeBlobs(folder.blobs, config)))
     {
-        return refused("파일을 두지 못했어요. 다시 올려 주세요.", 409);
+        return refused("파일을 두지 못했어요. 다시 업로드해 주세요.", 409);
     }
 
     const version = await config.store.addSkillVersion(config.tenantId, skillId, { content: folder.entry, files: folder.files, description: frontmatterOf(folder.entry)?.description ?? "", authoredBy: author, now: now.toISOString() });
 
-    return version === undefined ? refused("판을 올리지 못했어요. 이 조직의 사람이나 에이전트인지 확인해 주세요.", 403) : { ok: true, value: version };
+    return version === undefined ? refused("판을 업로드하지 못했어요. 이 조직의 사람이나 에이전트인지 확인해 주세요.", 403) : { ok: true, value: version };
 };
 
 /** 제안을 승인하거나 거절한다. 스킬을 만든 사람이나 조직 소유자만 한다 */

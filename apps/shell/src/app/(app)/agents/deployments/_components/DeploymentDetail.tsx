@@ -92,7 +92,7 @@ export function DeploymentDetail({ id, detail, computer, environments, appEvents
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="배포가 없어요" description="지워졌거나 볼 수 없는 배포예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 보기</Button>} />;
+        return <EmptyState className="h-full" title="배포가 없어요" description="삭제됐거나 볼 수 없는 배포예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 보기</Button>} />;
     }
 
     const { deployment } = detail;

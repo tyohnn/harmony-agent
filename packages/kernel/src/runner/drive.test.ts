@@ -34,7 +34,7 @@ const pull = (put: DrivePull["put"], remove: ReadonlyArray<string> = []): DriveP
 
 const saved = (results: DriveSaved["results"]): DriveSaved => ({ type: "drive.saved", results });
 
-describe("차례 앞에 받기", () =>
+describe("턴 앞에 받기", () =>
 {
     it("처음에는 아무것도 없다고 알리고, 받은 파일을 그 자리에 둔다", async () =>
     {
@@ -52,7 +52,7 @@ describe("차례 앞에 받기", () =>
         expect(readFileSync(join(drive.root, "project", "보고서.md"), "utf8")).toBe("# 보고");
     });
 
-    it("다음 차례에는 받은 판을 알리고, 디스크에서 지운 파일은 없다고 알려 다시 받는다", async () =>
+    it("다음 턴에는 받은 판을 알리고, 디스크에서 삭제한 파일은 없다고 알려 다시 받는다", async () =>
     {
         const drive = seat();
 
@@ -105,7 +105,7 @@ describe("차례 앞에 받기", () =>
         expect(asked.map((each) => each.file)).toEqual(["project/a.png"]);
     });
 
-    it("서버가 지우라는 파일을 지우고, 밖으로 나가는 자리는 쓰지 않는다", async () =>
+    it("서버가 삭제하라는 파일을 삭제하고, 밖으로 나가는 자리는 쓰지 않는다", async () =>
     {
         const drive = seat();
 
@@ -116,7 +116,7 @@ describe("차례 앞에 받기", () =>
         expect(existsSync(join(drive.root, "..", "밖.md"))).toBe(false);
     });
 
-    it("받을 자리의 링크는 따라가지 않고 링크를 지운 뒤 쓴다. 폴더가 드라이브 밖으로 풀리면 쓰지 않는다", async () =>
+    it("받을 자리의 링크는 따라가지 않고 링크를 삭제한 뒤 쓴다. 폴더가 드라이브 밖으로 풀리면 쓰지 않는다", async () =>
     {
         const drive = seat();
         const outside = join(drive.root, "..", "outside");
@@ -135,7 +135,7 @@ describe("차례 앞에 받기", () =>
     });
 });
 
-describe("차례 끝에 올리기", () =>
+describe("턴 끝에 올리기", () =>
 {
     it("바뀐 것이 없으면 서버에 묻지 않는다", async () =>
     {
@@ -188,7 +188,7 @@ describe("차례 끝에 올리기", () =>
         expect([...asked].sort((left, right) => left.file.localeCompare(right.file))).toEqual([{ file: "project/a.md", version: 2 }, { file: "project/새/b.md", version: 1 }]);
     });
 
-    it("올리지 않은 내용은 다시 보내지 않고, 사본으로 올렸으면 다음 차례 앞에 원본을 다시 받는다", async () =>
+    it("올리지 않은 내용은 다시 보내지 않고, 사본으로 올렸으면 다음 턴 앞에 원본을 다시 받는다", async () =>
     {
         const drive = seat();
         const sent: Array<ReadonlyArray<string>> = [];
@@ -242,7 +242,7 @@ describe("차례 끝에 올리기", () =>
         expect(sent).toEqual([{ file: "project/큰.bin", baseVersion: 0, size: 40 }]);
     });
 
-    it("차례 하나에 싣는 상한을 넘는 파일은 다음 차례에 올린다", async () =>
+    it("턴 하나에 싣는 상한을 넘는 파일은 다음 턴에 올린다", async () =>
     {
         const drive = seat();
         const sent: Array<ReadonlyArray<string>> = [];
@@ -298,7 +298,7 @@ describe("차례 끝에 올리기", () =>
         }
     });
 
-    it("서버가 지우라는 자리가 폴더로 바뀌었어도 나머지 맞추기는 이어 간다", async () =>
+    it("서버가 삭제하라는 자리가 폴더로 바뀌었어도 나머지 맞추기는 이어 간다", async () =>
     {
         const drive = seat();
 
@@ -327,7 +327,7 @@ describe("차례 끝에 올리기", () =>
         expect(existsSync(lock)).toBe(false);
     });
 
-    it("맞추기를 마치면 잠금을 걷고, 그사이 남이 다시 세운 잠금은 지우지 않는다", async () =>
+    it("맞추기를 마치면 잠금을 걷고, 그사이 남이 다시 세운 잠금은 삭제하지 않는다", async () =>
     {
         const drive = seat();
         const lock = `${drive.manifest}.lock`;

@@ -18,10 +18,10 @@ import type { ToolPermissionState } from "@/lib/toolPermissionsApi";
  * (늘 허용 · 늘 묻기 · 끄기, 줄마다 다르면 섞여 있음) · 줄마다 아이콘 셋의 선택(늘 허용 ✓ · 늘 묻기 · 끄기).
  *
  * ⚠ 이것이 조직의 **위 한계**다. 에이전트 정의의 도구 칸은 이보다 좁히기만 한다. 조직 소유자만 고치고 다른 구성원에게는 읽기만 한다.
- * ⚠ 정하지 않은 도구는 아무 칸도 고르지 않고 묶음 단추에 「정하지 않음」으로 보인다. 실제로는 에이전트 설정과 대화의 권한 방식을 따른다(`@os-playground/apps` 의 `tool-permission.ts`).
- * ⚠ 선택한 칸을 한 번 더 누르면 풀려 정하지 않음으로 돌아가고, 묶음 메뉴의 「정하지 않기」는 그 패키지의 줄을 모두 지운다.
+ * ⚠ 정하지 않은 도구는 아무 칸도 선택하지 않고 묶음 단추에 「정하지 않음」으로 보인다. 실제로는 에이전트 설정과 대화의 권한 방식을 따른다(`@os-playground/apps` 의 `tool-permission.ts`).
+ * ⚠ 선택한 칸을 한 번 더 누르면 풀려 정하지 않음으로 돌아가고, 묶음 메뉴의 「정하지 않기」는 그 패키지의 줄을 모두 삭제한다.
  * ⚠ 도구 목록은 마지막 스캔에서 읽는다(`tools`). 이 조각은 라우트에 붙이지 않고 커넥터 상세가 끼운다.
- * ⚠ **정책은 서버가 읽어 넘기고**(`initial`) 저장은 Server Action 이다(2026-11-12). 칸을 누르면 답을 기다리지 않고 먼저 그린다(`useOptimistic`). 저장이 틀리면 서버의 값으로 저절로 되돌아가고 까닭을 보인다.
+ * ⚠ **정책은 서버가 읽어 넘기고**(`initial`) 저장은 Server Action 이다(2026-11-12). 칸을 누르면 답을 기다리지 않고 먼저 그린다(`useOptimistic`). 저장이 틀리면 서버의 값으로 저절로 되돌아가고 이유를 보인다.
  */
 const ICONS: Readonly<Record<ToolPolicy, typeof CircleCheck>> = { allow: CircleCheck, ask: MessageCircleQuestion, block: OctagonX };
 

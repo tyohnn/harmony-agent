@@ -2,9 +2,9 @@ import { createPublicKey, randomBytes, verify } from "node:crypto";
 
 /**
  * 시험 인가 서버의 에이전트 창구(2026-11-06). `oauth-app.ts` 가 쓴다. 앱의 소유자가 자기 토큰(등록 범위를 담은)으로 에이전트를 등록하고(RFC 7591 의
- * 처음 접근 토큰), 에이전트는 등록한 공개 열쇠로 서명한 증서로 토큰을 받으며(`client_credentials` + `private_key_jwt`), 관리 토큰으로 등록을 지운다(RFC 7592).
+ * 처음 접근 토큰), 에이전트는 등록한 공개 키로 서명한 증서로 토큰을 받으며(`client_credentials` + `private_key_jwt`), 관리 토큰으로 등록을 삭제한다(RFC 7592).
  *
- * ⚠ 등록은 비밀을 주지 않고 공개 열쇠 주소만 받는다. 열쇠는 테스트가 넘긴 `jwks` 로 그 주소에서 찾는다(커널 테스트에는 창이 떠 있지 않다).
+ * ⚠ 등록은 비밀을 주지 않고 공개 키 주소만 받는다. 키는 테스트가 넘긴 `jwks` 로 그 주소에서 찾는다(커널 테스트에는 창이 떠 있지 않다).
  */
 type Jwks = { readonly keys: ReadonlyArray<Readonly<Record<string, string>>> };
 
@@ -12,7 +12,7 @@ export interface AgentDeskOptions
 {
     /** 등록을 허락하는 범위 */
     readonly scope: string;
-    /** 공개 열쇠 주소에서 열쇠를 찾는다 */
+    /** 공개 키 주소에서 키를 찾는다 */
     readonly jwks: (uri: string) => Jwks | undefined;
 }
 
@@ -33,7 +33,7 @@ export interface AgentDesk
     readonly assertions: Array<Readonly<Record<string, unknown>>>;
     /** 등록. 소유자의 토큰(`owner`: 그 토큰의 사용자와 범위)이 없거나 범위가 모자라면 거절한다 */
     readonly register: (owner: { readonly subject: string; readonly scope: string } | undefined, body: unknown, base: string) => { readonly status: number; readonly body: unknown };
-    /** 등록 지우기. 관리 토큰이 맞아야 한다 */
+    /** 등록 삭제하기. 관리 토큰이 맞아야 한다 */
     readonly remove: (clientId: string, authorization: string | undefined) => number;
     /** 토큰 요청의 증서를 확인하고 그 클라이언트를 돌려준다 */
     readonly authenticate: (form: URLSearchParams, issuer: string) => AgentClient | undefined;

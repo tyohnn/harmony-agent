@@ -10,7 +10,7 @@ import type { NextConfig } from "next";
  * `OS_PLAYGROUND_ENV_FILE` 로 바꾼다)의 값을 비어 있는 변수에만 채운다. 셸의 값 · 이 앱의 `.env.local` 이 먼저다.
  *
  * ⚠ 개발에서만 읽는다. 프로덕션 빌드(e2e 의 `next start` · 배포)는 이 파일을 보지 않는다.
- * ⚠ 설정 파일은 워크스페이스의 TS 를 부르지 않으므로 창(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
+ * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 창(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
  */
 const sharedEnvFile = (process.env.OS_PLAYGROUND_ENV_FILE ?? "") === "" ? join(homedir(), ".config", "os-playground", ".env") : (process.env.OS_PLAYGROUND_ENV_FILE ?? "");
 
@@ -44,7 +44,7 @@ const nextConfig: NextConfig =
         "@os-playground/store",
     ],
 
-    // ⚠ Agent SDK 와 pg 는 묶지 않는다(창의 `next.config.ts` 와 같은 까닭)
+    // ⚠ Agent SDK 와 pg 는 묶지 않는다(창의 `next.config.ts` 와 같은 이유)
     serverExternalPackages: ["@anthropic-ai/claude-agent-sdk", "pg"],
 
     cacheComponents: true,

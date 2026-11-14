@@ -11,7 +11,7 @@ import { asPerson } from "../../../_lib/kernel";
  * ⚠ 칸은 Managed Agents 의 배포를 따른다: 이름 · 고정한 버전(없으면 최신) · 초기 메시지 · 예산 · 일정. 웹훅이 오면 할 일(새 세션 ·
  *    마지막 세션 잇기)을 더한다.
  * ⚠ 일정은 다섯 칸 cron 과 IANA 시간대를 둘 다 읽을 수 있어야 받는다.
- * ⚠ 환경을 고르지 않으면 조직의 기본 환경을 가리킨다. 없는 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
+ * ⚠ 환경을 선택하지 않으면 조직의 기본 환경을 가리킨다. 없는 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
  */
 const Body = Schema.Struct({
     name: Schema.String,

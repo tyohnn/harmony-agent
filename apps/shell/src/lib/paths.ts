@@ -105,9 +105,9 @@ export const paths = {
     app: (slug: string, tab?: "skills"): string => `/apps/${enc(slug)}${tab === undefined ? "" : `?tab=${tab}`}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
-    /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 선택한 앱을 모아 보고 지운다 */
+    /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 선택한 앱을 모아 보고 삭제한다 */
     linkDefaults: (): string => "/apps/defaults",
-    /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
+    /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 삭제한다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
     /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(판이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
     skills: (view?: CustomizeView): string => withView("/customize/skills", view),
@@ -158,7 +158,7 @@ export const paths = {
     sessionApi: (id: string): string => `/api/sessions/${enc(id)}`,
     sessionThreadsApi: (id: string): string => `/api/sessions/${enc(id)}/threads`,
     sessionDoneApi: (id: string): string => `/api/sessions/${enc(id)}/done`,
-    /** 세션의 사건이 흘러나오는 창구(SSE) */
+    /** 세션의 이벤트가 흘러나오는 창구(SSE) */
     eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
     permissionsApi: (id: string): string => `/api/sessions/${enc(id)}/permissions`,
@@ -189,7 +189,7 @@ export const paths = {
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
-    /** 배포로 연 세션의 쓰임새 수치(최근 `days` 일) */
+    /** 배포로 연 세션의 사용량 수치(최근 `days` 일) */
     agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
     /** 배포를 지금 실행한다 */
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
@@ -199,9 +199,9 @@ export const paths = {
     deploymentStatusApi: (id: string, action: "pause" | "unpause" | "archive"): string => `/api/deployments/${enc(id)}/${action}`,
     deploymentRunsApi: (id: string): string => `/api/deployments/${enc(id)}/runs`,
     deploymentSecretApi: (id: string): string => `/api/deployments/${enc(id)}/secret`,
-    /** 배포를 깨우는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
+    /** 배포를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
     deploymentHooksApi: (id: string): string => `/api/deployments/${enc(id)}/hooks`,
-    /** 배포를 깨우는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포의 구독 */
+    /** 배포를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포의 구독 */
     deploymentAppEventsApi: (id: string): string => `/api/deployments/${enc(id)}/app-events`,
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
     deploymentAppEventApi: (id: string, appId: string): string => `/api/deployments/${enc(id)}/app-events/${enc(appId)}`,
@@ -227,7 +227,7 @@ export const paths = {
     skillFileApi: (id: string, version: number, path: string): string => `/api/skills/${enc(id)}/versions/${version}/file?path=${enc(path)}`,
     /** 설치한 앱 하나와 삭제 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
-    /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 키를 함께 받고, 주지 않으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다(`drive=1`) */
+    /** 앱 서버의 화면 프레임. 세션을 주면 그 세션을 읽는 키를 함께 받고, 주지 않으면 드라이브에서 연 화면이라 호출한 사람의 연결로 읽는다(`drive=1`) */
     appResourceApi: (appId: string, uri: string, sessionId: string | undefined): string =>
         `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}${sessionId === undefined ? "&drive=1" : `&session=${enc(sessionId)}`}`,
     /** 화면이 호출한 도구를 그 앱 서버로 넘기는 창구 */
@@ -244,7 +244,7 @@ export const paths = {
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
     appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
-    /** 부른 사람의 개발자 프로필 */
+    /** 호출한 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
     /** 내 묶음(`GET`)과 ZIP 업로드(`POST`), 판 써 보기 · 검사 · 내기 */
     /** 제출 하나와 상태 옮기기 */
@@ -266,9 +266,9 @@ export const paths = {
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
     appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,
-    /** 연결을 모아 본다. `me` 는 부른 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 차례가 쓰는 연결이다 */
+    /** 연결을 모아 본다. `me` 는 호출한 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 턴이 쓰는 연결이다 */
     connectionsApi: (target: string): string => `/api/connections?for=${enc(target)}`,
-    /** 대화 안의 앱 화면이 보일 연결(그 세션의 차례가 싣는 연결과 맺는 자리) */
+    /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 싣는 연결과 맺는 자리) */
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
@@ -291,7 +291,7 @@ export const paths = {
     sharesApi: (): string => "/api/shares",
     sharePublicApi: (id: string): string => `/api/shares/${enc(id)}/public`,
     publicShareApi: (token: string): string => `/api/public/shares/${enc(token)}`,
-    /** 세션의 파일 하나를 내려받는 서명한 주소 */
+    /** 세션의 파일 하나를 다운로드하는 서명한 주소 */
     attachmentUrlApi: (sessionId: string, fileId: string): string => `/api/sessions/${enc(sessionId)}/attachments/${enc(fileId)}/url`,
     teamsApi: (): string => "/api/teams",
     teamApi: (id: string): string => `/api/teams/${enc(id)}`,
@@ -307,12 +307,12 @@ export const paths = {
     driveFileApi: (space: SpaceScope, path?: string, version?: number): string =>
         `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}${version === undefined ? "" : `&version=${version}`}`,
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
-    /** 링크 파일 하나를 연다(`POST`). 열 앱을 고르고 기억하거나, 기억을 지우고 다시 고른다 */
+    /** 링크 파일 하나를 연다(`POST`). 열 앱을 선택하고 기억하거나, 기억을 삭제하고 다시 선택한다 */
     driveOpenApi: (space: SpaceScope, path: string): string => `/api/drive/open?space=${enc(spaceParam(space))}&path=${enc(path)}`,
     /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 업로드(`POST`, 기준 판과 함께) */
     driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
         `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
-    /** 메모리 파일의 충돌 하나를 고른다(`POST`) */
+    /** 메모리 파일의 충돌 하나를 선택한다(`POST`) */
     driveContestApi: (space: SpaceScope): string => `/api/drive/contest?space=${enc(spaceParam(space))}`,
     /** 파일 하나의 공유. 공유 화면 · 공유하기(`PUT`) · 거두기(`DELETE`, 공유의 번호를 주면) */
     driveSharesApi: (space: SpaceScope, path: string, share?: string): string =>
@@ -339,9 +339,9 @@ export const paths = {
     templatePlanApi: (id: string): string => `/api/templates/${enc(id)}/plan`,
     /** 넣을 조직과 사람(`GET`), 넣기(`POST`) */
     templateInjectApi: (id: string): string => `/api/templates/${enc(id)}/inject`,
-    /** 팀이 도는 템플릿 */
+    /** 팀이 실행되는 템플릿 */
     teamTemplateApi: (id: string): string => `/api/teams/${enc(id)}/template`,
-    /** 팀이 도는 템플릿으로 프로젝트 열기 */
+    /** 팀이 실행되는 템플릿으로 프로젝트 열기 */
     teamTemplateProjectsApi: (id: string): string => `/api/teams/${enc(id)}/template/projects`,
 };
 

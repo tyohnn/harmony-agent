@@ -76,7 +76,7 @@ function ReadTrigger(
     );
 }
 
-/** 고를 거리 한 줄. tone 이 있으면 배지로 서고 없으면 글자로 선다 */
+/** 선택할 거리 한 줄. tone 이 있으면 배지로 서고 없으면 글자로 선다 */
 function OptionLabel({ option }: Readonly<{ option: PropertyOption }>)
 {
     return (
@@ -171,7 +171,7 @@ export function TextCell(
         onKeyDown,
     };
 
-    /* ⚠ 테두리를 지우고 면과 초점 고리만 남긴다. 테두리가 서면 그 폭만큼 아래가 밀린다 */
+    /* ⚠ 테두리를 삭제하고 면과 초점 고리만 남긴다. 테두리가 서면 그 폭만큼 아래가 밀린다 */
     return edit.multiline === true
         ? <Textarea {...common} className="min-h-20 border-0 bg-background shadow-none ring-1 ring-ring-focus" />
         : <Input {...common} className="h-(--control-height-sm) border-0 bg-background shadow-none ring-1 ring-ring-focus" />;
@@ -351,7 +351,7 @@ export function MultiCell(
 /**
  * ⑤ 전이 — 허용된 곳만 서고 사유를 받는다.
  *
- * ⚠ **고르는 것이 곧 확정이다.** 확인 단추를 두면 그것이 저장 단추가 되고, 규칙 하나가 이 칸에서만
+ * ⚠ **선택하는 것이 곧 확정이다.** 확인 단추를 두면 그것이 저장 단추가 되고, 규칙 하나가 이 칸에서만
  * 깨진다. 사유를 반드시 받는 전이는 사유를 적기 전까지 갈 곳이 눌리지 않는다 — 단추를 잠그는
  * 대신 갈 곳을 잠근다.
  */
@@ -437,7 +437,7 @@ export function TransitionCell(
     );
 }
 
-/** ⑥ 잠김 — 못 누르고 까닭이 붙는다 */
+/** ⑥ 잠김 — 못 누르고 이유가 붙는다 */
 export function LockedCell({ reason, children }: Readonly<{ reason: string; children: React.ReactNode }>)
 {
     return (

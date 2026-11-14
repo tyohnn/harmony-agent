@@ -90,7 +90,7 @@ describe("스킬 탐색의 줄", () =>
         expect(featured([])).toBeUndefined();
     });
 
-    it("많이 사용됨 정렬은 모든 조직의 호출 수 차례이고 기록이 없으면 뒤에 선다", () =>
+    it("많이 사용됨 정렬은 모든 조직의 호출 수 턴이고 기록이 없으면 뒤에 선다", () =>
     {
         const list = withPopularity(expandSkills([app("a", "에이", [["x", "x"]]), app("b", "비", [["y", "y"]]), app("c", "씨", [["z", "z"]])]), { b: 9, c: 3 });
 

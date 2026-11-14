@@ -59,20 +59,20 @@ describe("누구에게 어느 도구를 주나", () =>
         expect(toolsFor([echo, summary, done], { coordinator: false, thread: true }).map((tool) => tool.name)).toEqual(["drive.read", "thread.done"]);
     });
 
-    it("묻지 않고 돌릴 도구는 읽기만 하는 도구뿐이다. 쓰는 도구는 세션의 권한 방식을 따른다", () =>
+    it("묻지 않고 실행할 도구는 읽기만 하는 도구뿐이다. 쓰는 도구는 세션의 권한 방식을 따른다", () =>
     {
         expect(autoAllowed([echo, summary])).toEqual(["mcp__os__drive_read"]);
     });
 });
 
-describe("도구를 부르기", () =>
+describe("도구를 호출하기", () =>
 {
-    it("들어온 값을 Effect Schema 로 다시 확인한 뒤 처리기를 부른다", async () =>
+    it("들어온 값을 Effect Schema 로 다시 확인한 뒤 처리기를 호출한다", async () =>
     {
         expect(await echo.call({ path: "a.md" }, caller, config)).toEqual({ ok: true, data: { path: "a.md" } });
     });
 
-    it("입력이 맞지 않으면 처리기를 부르지 않고 무엇이 틀렸는지 한국어로 알린다", async () =>
+    it("입력이 맞지 않으면 처리기를 호출하지 않고 무엇이 틀렸는지 한국어로 알린다", async () =>
     {
         let called = false;
         const guarded = defineTool({ ...reading, run: async () =>

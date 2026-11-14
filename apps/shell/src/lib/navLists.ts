@@ -12,7 +12,7 @@ export interface NavSession
     readonly instanceId?: string;
     readonly threadId?: string;
     readonly channel?: { readonly key: string; readonly day: string };
-    /** 부른 사람과 그 배포의 DM 세션이다(2026-11-08) */
+    /** 호출한 사람과 그 배포의 DM 세션이다(2026-11-08) */
     readonly dm?: boolean;
     readonly status?: string;
     readonly pinned: boolean;

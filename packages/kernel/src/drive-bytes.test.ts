@@ -51,7 +51,7 @@ const legacy = (): LedgerState =>
     return state;
 };
 
-/** 무엇을 하든 실패하는 바이트 저장소. 프로덕션에서 고르지 못했을 때와 같다 */
+/** 무엇을 하든 실패하는 바이트 저장소. 프로덕션에서 선택하지 못했을 때와 같다 */
 const closed: ByteStore = { kind: "closed", put: () => Promise.reject(new Error("닫힘")), get: () => Promise.reject(new Error("닫힘")), remove: () => Promise.reject(new Error("닫힘")), signedUrl: () => Promise.reject(new Error("닫힘")) };
 
 describe("드라이브의 바이트", () =>
@@ -106,7 +106,7 @@ describe("드라이브의 바이트", () =>
         expect(await readDriveFile(org, "가짜.png", owner, config)).toMatchObject({ mediaType: "text/plain", content: "그림이 아니에요" });
     });
 
-    it("같은 바이트를 다시 쓰면 판을 쌓지 않고 올리지도 않으며, 기준 판이 어긋나 장부가 받지 않은 쓰기는 둔 바이트를 지운다", async () =>
+    it("같은 바이트를 다시 쓰면 판을 쌓지 않고 올리지도 않으며, 기준 판이 어긋나 장부가 받지 않은 쓰기는 둔 바이트를 삭제한다", async () =>
     {
         const bytes = memoryBytes();
         const config = await fresh(bytes);
@@ -118,7 +118,7 @@ describe("드라이브의 바이트", () =>
         expect(bytes.keys()).toHaveLength(1);
     });
 
-    it("읽지 못하는 공간의 바이트와 받는 길은 없는 것으로 답한다. 서명한 주소를 주는 저장소면 받는 길은 주소이고, 그림이 아니면 내려받을 이름을 붙인다", async () =>
+    it("읽지 못하는 공간의 바이트와 받는 길은 없는 것으로 답한다. 서명한 주소를 주는 저장소면 받는 길은 주소이고, 그림이 아니면 다운로드할 이름을 붙인다", async () =>
     {
         const signed: Array<string | undefined> = [];
         const base = memoryBytes();
@@ -184,7 +184,7 @@ describe("옮기기 전의 판", () =>
         expect(await writeDriveFile(org, { path: "지침.md", content: "셋째 지침", baseVersion: 2 }, owner, config)).toMatchObject({ kind: "written", version: { version: 3, fileId: "00000000-0000-4000-8000-0000000000d2" } });
     });
 
-    it("옮기는 길(moveDriveBytes)은 조직의 옮기기 전의 판을 모두 옮기고, 다시 불러도 할 일이 없으며, 옮긴 판은 그 글의 바이트다", async () =>
+    it("옮기는 길(moveDriveBytes)은 조직의 옮기기 전의 판을 모두 옮기고, 다시 호출해도 할 일이 없으며, 옮긴 판은 그 글의 바이트다", async () =>
     {
         const bytes = memoryBytes();
         const config = await fresh(bytes, legacy());

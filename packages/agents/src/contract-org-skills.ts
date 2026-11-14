@@ -5,7 +5,7 @@ import type { SkillReview } from "./skill-review";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 독립 스킬(2026-11-06). `storeContract` 가 같은 묶음 안에서 부른다. 붙이기는 2026-11-11 에 걷었다.
+ * 장부 계약 가운데 독립 스킬(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다. 붙이기는 2026-11-11 에 걷었다.
  *
  * ⚠ 장부는 참조가 맞는지만 지킨다. 스킬의 글이 서는지(`skillIssue`)는 도메인이 판정한다.
  */
@@ -104,7 +104,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         const agent = await coordinatorIn(store, A);
         const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
-        const review = (status: SkillReview["status"], minute: number): SkillReview => ({ status, summary: "요약이에요.", findings: status === "passed" ? [] : [{ path: "SKILL.md", severity: "high", reason: "까닭이에요." }], reviewer: "리뷰어", reviewedAt: at(minute) });
+        const review = (status: SkillReview["status"], minute: number): SkillReview => ({ status, summary: "요약이에요.", findings: status === "passed" ? [] : [{ path: "SKILL.md", severity: "high", reason: "이유이에요." }], reviewer: "리뷰어", reviewedAt: at(minute) });
         const ofSkill = async (): Promise<ReadonlyArray<number>> => (await store.listUnreviewedSkillVersions(A, 1000)).filter((row) => row.skillId === skillId).map((row) => row.version);
         const otherUser = await person(store, B);
         const other = await store.createSkill(B, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: otherUser, createdAt: at(1) });

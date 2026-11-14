@@ -18,33 +18,33 @@ import type { RunContext } from "./run";
 import { loggedAs } from "./failure";
 
 /**
- * 실물 차례 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 틀을 가진 채 답하면 `app.widget` 을 낸다.
+ * 실물 턴 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 프레임을 가진 채 답하면 `app.widget` 을 낸다.
  *
  * ⚠ **훅을 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어와 녹취에만 쓴다. 앱은 웹훅과 읽기 API 로 장부의 대화를 읽는다.
- * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 부른다. 붙여 넣은 사설 앱 · 스토어의 앱은 도구 검색
+ * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 호출한다. 붙여 넣은 사설 앱 · 스토어의 앱은 도구 검색
  *    뒤로 미루지 않게 `alwaysLoad` 를 켜고, **커넥터에서 온 앱은 미룬다**(2026-11-06). 같은 커넥터를 여러 계정으로 이으면 도구가 연결마다 한 벌씩
- *    늘고, 미룬 서버는 차례 사이에 더해도 캐시한 앞머리를 흔들지 않는다(`docs/findings.md`). 같은 커넥터의 연결이 여럿이면 차례 앞에
- *    연결 목록(`note`, `connectionNote`)을 붙여 모델이 서버 이름으로 연결을 고르게 한다.
- * ⚠ **묻지 않는 도구는 `readOnlyHint` 가 참인 것뿐이다.** 서버를 통째로 `allowedTools` 에 넣으면 지우는 도구까지 묻지 않고
- *    돈다. 나머지는 세션의 권한 방식과 정의의 도구 정책(늘 묻기 · 막기)을 그대로 따른다.
- * ⚠ MCP 요청의 머리에 이 세션을 읽는 열쇠를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
- * ⚠ **OAuth 로 지켜지는 앱은 금고의 토큰을 `Authorization: Bearer` 머리로 싣는다(7b-2).** 차례가 도는 동안 끝나지 않게 10분보다 적게
- *    남았으면 차례 앞에 갱신한다. 연결하지 않았거나 다시 연결해야 하는 앱은 SDK 에 넘기지 않는다. 넘기면 클로드 코드가 401 을 받고
+ *    늘고, 미룬 서버는 턴 사이에 더해도 캐시한 앞머리를 흔들지 않는다(`docs/findings.md`). 같은 커넥터의 연결이 여럿이면 턴 앞에
+ *    연결 목록(`note`, `connectionNote`)을 붙여 모델이 서버 이름으로 연결을 선택하게 한다.
+ * ⚠ **묻지 않는 도구는 `readOnlyHint` 가 참인 것뿐이다.** 서버를 통째로 `allowedTools` 에 넣으면 삭제하는 도구까지 묻지 않고
+ *    실행된다. 나머지는 세션의 권한 방식과 정의의 도구 정책(늘 묻기 · 막기)을 그대로 따른다.
+ * ⚠ MCP 요청의 머리에 이 세션을 읽는 키를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
+ * ⚠ **OAuth 로 지켜지는 앱은 금고의 토큰을 `Authorization: Bearer` 머리로 싣는다(7b-2).** 턴이 실행되는 동안 끝나지 않게 10분보다 적게
+ *    남았으면 턴 앞에 갱신한다. 연결하지 않았거나 다시 연결해야 하는 앱은 SDK 에 넘기지 않는다. 넘기면 클로드 코드가 401 을 받고
  *    제 OAuth 흐름을 열려 하는데, 그 흐름은 이 창의 금고를 모르고 사람에게 보일 자리도 없다.
  * ⚠ **화면의 답은 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 읽는다.** 거기에 `structuredContent` 와 `_meta` 가 남는다.
- *    PostToolUse 훅의 `tool_response` 와 사건의 `output` 은 글뿐이다. 그 메시지가 없을 때만 훅의 답을, 그것도 없으면 글을 쓰고,
+ *    PostToolUse 훅의 `tool_response` 와 이벤트의 `output` 은 글뿐이다. 그 메시지가 없을 때만 훅의 답을, 그것도 없으면 글을 쓰고,
  *    글에서 JSON 을 찾아 `structuredContent` 로 쓴다(MCP 명세가 권하는 뒤 호환 글).
  * ⚠ 클로드 코드는 도구가 낸 글 블록을 모델에 넘기지 않고 `structuredContent` 의 JSON 을 글 하나로 넘긴다. 그래서 `content` 는
  *    앱이 낸 글 블록이 아니라 그 JSON 글이다(`docs/findings.md`).
- * ⚠ **모델이 보지 않을 도구는 SDK 의 `disallowedTools` 로 모델의 맥락에서 뺀다.** 화면만 부르는 도구(`ui.visibility: ["app"]` · 옛 이름
- *    `openai/visibility: "private"`)와, `securitySchemes` 로 보아 지금 부를 수 없는 도구(연결하지 않은 앱의 `oauth2` 도구 · 범위가 모자란 도구)다.
- * ⚠ 모델이 부른 앱 도구가 오류 결과에 `mcp/www_authenticate` 를 실으면 401 과 같은 처리기로 금고에 적는다(`app-auth/challenge.ts`). 화면에는
+ * ⚠ **모델이 보지 않을 도구는 SDK 의 `disallowedTools` 로 모델의 맥락에서 뺀다.** 화면만 호출하는 도구(`ui.visibility: ["app"]` · 옛 이름
+ *    `openai/visibility: "private"`)와, `securitySchemes` 로 보아 지금 호출할 수 없는 도구(연결하지 않은 앱의 `oauth2` 도구 · 범위가 모자란 도구)다.
+ * ⚠ 모델이 호출한 앱 도구가 오류 결과에 `mcp/www_authenticate` 를 실으면 401 과 같은 처리기로 금고에 적는다(`app-auth/challenge.ts`). 화면에는
  *    앱 목록과 다음 화면의 「연결하기」로 선다.
  * ⚠ 재생은 이 일을 하지 않는다. 녹취에 남은 `app.widget` 을 그대로 낸다.
  * ⚠ 앱 도구의 호출은 시작할 때 `app.call`, 넣은 값이 흐를 때 `app.input` 으로 알린다(`app-calls.ts`). 창이 답을 기다리지 않고 화면을
- *    띄우고 도는 동안의 글(`openai/toolInvocation/invoking`)을 보인다(7b).
+ *    띄우고 실행되는 동안의 글(`openai/toolInvocation/invoking`)을 보인다(7b).
  * ⚠ 파일 칸(`openai/fileParams`)이 있는 도구는 PreToolUse 에서 넣은 값을 세션의 파일로 다시 채운다(`prepareInput`). 모델이 지어 넣은
- *    `download_url` 은 버린다. 화면 틀의 `openai/widgetDescription` 은 PostToolUse 의 덧붙일 문맥으로 모델에 보인다(`afterTool`).
+ *    `download_url` 은 버린다. 화면 프레임의 `openai/widgetDescription` 은 PostToolUse 의 덧붙일 문맥으로 모델에 보인다(`afterTool`).
  */
 export type PreparedInput = { readonly input: Readonly<Record<string, unknown>> } | { readonly deny: string };
 
@@ -56,13 +56,13 @@ export interface AppTurn
     /** 조직의 도구 권한이 「승인 필요」로 정한 도구. 훅이 묻기로 돌려보낸다(`real-answers.ts`) */
     readonly alwaysAsk: ReadonlyArray<string>;
     /**
-     * 모델의 맥락에서 뺄 앱의 도구(화면만 부르는 도구 · 지금 연결이나 범위가 모자라 부를 수 없는 도구)와, 스토어의 목록이 보류한 새 도구(7c-4).
+     * 모델의 맥락에서 뺄 앱의 도구(화면만 호출하는 도구 · 지금 연결이나 범위가 모자라 호출할 수 없는 도구)와, 스토어의 목록이 보류한 새 도구(7c-4).
      * SDK 가 서버에 바로 붙어 목록을 받으므로 `disallowedTools` 로 막는다
      */
     readonly disallowedTools: ReadonlyArray<string>;
     /** SDK 메시지 하나를 본다. 흐름의 조각에서 앱 도구 호출의 시작과 넣은 값을 낸다 */
     readonly observe: (raw: unknown) => void;
-    /** 모델이 부른 앱 도구의 넣은 값을 고친다. 고칠 것이 없으면 `undefined` */
+    /** 모델이 호출한 앱 도구의 넣은 값을 고친다. 고칠 것이 없으면 `undefined` */
     readonly prepareInput: (toolName: string, input: unknown) => Promise<PreparedInput | undefined>;
     /** 앱 도구가 답한 뒤 모델에 덧붙일 글. 없으면 `undefined` */
     readonly afterTool: (toolName: string) => Promise<string | undefined>;
@@ -119,7 +119,7 @@ export const sdkToolResult = (raw: unknown, toolUseId: string): Readonly<Record<
 };
 
 /**
- * 사건을 지켜보다 앱의 화면 사건을 만든다. 돌려준 함수에 사건과 그 사건을 낳은 SDK 메시지를 차례대로 넣으면, 그 뒤에 낼 사건을
+ * 이벤트를 지켜보다 앱의 화면 이벤트를 만든다. 돌려준 함수에 이벤트와 그 이벤트를 낳은 SDK 메시지를 차례대로 넣으면, 그 뒤에 낼 이벤트를
  * 돌려준다.
  *
  * ⚠ 훅과 도구 결과는 어느 쪽이 먼저 와도 된다. 결과가 오면 낸다. 실패한 호출에는 화면을 세우지 않는다.
@@ -193,18 +193,18 @@ export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event
     };
 };
 
-/** 조직의 도구 권한이 승인 필요일 때 사람에게 보일 까닭 */
+/** 조직의 도구 권한이 승인 필요일 때 사람에게 보일 이유 */
 export const ORG_ASK_REASON = "조직의 도구 권한이 승인 필요예요.";
 
 const OPEN: ToolConnection = { connected: true };
 
-/** 모델이 지금 부를 수 있는 도구인가. 모델이 보는 도구이고, `securitySchemes` 로 보아 지금 연결 · 범위로 부를 수 있어야 한다 */
+/** 모델이 지금 호출할 수 있는 도구인가. 모델이 보는 도구이고, `securitySchemes` 로 보아 지금 연결 · 범위로 호출할 수 있어야 한다 */
 const modelCallable = (tool: AppToolInfo, connection: ToolConnection): boolean =>
     modelVisible(tool.meta) && toolAccess(securitySchemesOf(tool), connection, tool.name) === "open";
 
 /**
- * 모델이 부르면 묻지 않을 앱의 도구. 조직이 정하지 않은 도구는 읽기만 한다고 적은 것(`readOnlyHint`)이고, 조직이 「늘 허용」으로 정한 도구는 쓰기여도 포함한다
- * (2026-11-08, 도메인의 `gateOfTools`). 모델이 지금 부를 수 있는 도구만 고른다.
+ * 모델이 호출하면 묻지 않을 앱의 도구. 조직이 정하지 않은 도구는 읽기만 한다고 적은 것(`readOnlyHint`)이고, 조직이 「늘 허용」으로 정한 도구는 쓰기여도 포함한다
+ * (2026-11-08, 도메인의 `gateOfTools`). 모델이 지금 호출할 수 있는 도구만 선택한다.
  */
 export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
     gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).allow.map((name) => appToolName(appId, name));
@@ -217,12 +217,12 @@ export const askedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, con
 const persistedAsks = (appId: string, policies: ToolPolicies): ReadonlyArray<string> =>
     Object.entries(policies).filter(([, policy]) => policy === "ask").map(([tool]) => appToolName(appId, tool));
 
-/** 모델의 맥락에서 뺄 앱의 도구. 화면만 부르는 도구와 지금 연결 · 범위로 부를 수 없는 도구(범위가 모자란 도구 · 403 을 받아 막힌 도구)다 */
+/** 모델의 맥락에서 뺄 앱의 도구. 화면만 호출하는 도구와 지금 연결 · 범위로 호출할 수 없는 도구(범위가 모자란 도구 · 403 을 받아 막힌 도구)다 */
 export const hiddenTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
     tools.filter((tool) => !modelCallable(tool, connection)).map((tool) => appToolName(appId, tool.name));
 
 /**
- * 모델이 부른 앱 도구의 오류 결과에 실린 도전. 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 `_meta["mcp/www_authenticate"]` 를 읽는다.
+ * 모델이 호출한 앱 도구의 오류 결과에 실린 도전. 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 `_meta["mcp/www_authenticate"]` 를 읽는다.
  *
  * ⚠ 클로드 코드는 오류 결과의 `_meta` 를 `tool_use_result` 에만 남긴다(녹취 `20261106-015200`). 그때 `content` 는 블록이 아니라 「Error: 」를 붙인
  *    글 하나다. user 메시지의 `tool_result` 블록과 훅에는 `_meta` 가 없고, 오류면 PostToolUse 대신 글(`error`)만 실은 PostToolUseFailure 가 온다.
@@ -236,7 +236,7 @@ export const toolChallenge = (raw: unknown, toolUseId: string): BearerChallenge 
 };
 
 /**
- * 화면 상태의 `imageIds` 를 이 세션의 그림 파일로 바꾼다. 실물 차례가 사람의 그림 첨부와 같은 길로 모델에 그림을 보낸다.
+ * 화면 상태의 `imageIds` 를 이 세션의 그림 파일로 바꾼다. 실물 턴이 사람의 그림 첨부와 같은 길로 모델에 그림을 보낸다.
  *
  * ⚠ 이 세션의 파일(사람이 말에 붙인 것 · 화면이 올린 것)에 있는 번호만 받는다. 앱이 지어 낸 번호나 다른 세션의 파일은 버린다. 그림이 아닌
  *    파일도 버린다. 같은 파일은 한 번만 싣는다.
@@ -248,27 +248,27 @@ export const widgetImages = (contexts: ReadonlyArray<AppContext>, files: Readonl
     return files.filter((file) => wanted.has(file.fileId) && isImageType(file.mediaType)).map((file): Attachment => ({ kind: "image", name: file.name, mediaType: file.mediaType, size: file.size, path: file.path }));
 };
 
-/** 앱이 준 글을 틀 안에 넣을 수 있게 바꿔 적는다. 글에 `</app-context>` 가 있어도 틀을 닫지 못한다 */
+/** 앱이 준 글을 프레임 안에 넣을 수 있게 바꿔 적는다. 글에 `</app-context>` 가 있어도 프레임을 닫지 못한다 */
 const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const isInput = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 실물 차례가 시작할 때 접근 토큰이 이만큼은 남아 있게 갱신한다. 차례 하나가 도는 동안 토큰이 끝나지 않게 한다 */
+/** 실물 턴이 시작할 때 접근 토큰이 이만큼은 남아 있게 갱신한다. 턴 하나가 실행되는 동안 토큰이 끝나지 않게 한다 */
 const TURN_MARGIN_MS = 10 * 60 * 1000;
 
 const AUTH_FAILURES: ReadonlySet<string> = new Set(["auth-required", "needs-reconnect", "insufficient-scope"]);
 
-/** 모델이 부를 때 MCP 요청에 실을 머리. 세션을 읽는 열쇠와, 금고에 토큰이 있으면 `Authorization` */
+/** 모델이 호출할 때 MCP 요청에 실을 머리. 세션을 읽는 키와, 금고에 토큰이 있으면 `Authorization` */
 export const modelHeaders = (appId: string, sessionId: string, tenantId: string, token: string | undefined): Readonly<Record<string, string>> => ({
     ...grantHeaders(sessionGrant(appId, sessionId, tenantId)),
     ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
 });
 
 /**
- * 차례 하나의 앱. 앱마다 토큰을 맞추고 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘기고, 인증에서
+ * 턴 하나의 앱. 앱마다 토큰을 맞추고 도구 목록을 읽어 화면 프레임이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘기고, 인증에서
  * 막힌 앱(연결하지 않음 · 다시 연결 · 범위 모자람)은 넘기지 않는다.
  */
-/** 스토어의 목록이 보류한 도구의 이름. 거를 것이 없으면 서버를 부르지 않는다 */
+/** 스토어의 목록이 보류한 도구의 이름. 거를 것이 없으면 서버를 호출하지 않는다 */
 const heldTools = async (app: AppManifest, config: KernelConfig, policies: ToolPolicies): Promise<ReadonlyArray<string>> =>
 {
     const shown = await toolFilterOf(app, config, policies);
@@ -286,9 +286,9 @@ const heldTools = async (app: AppManifest, config: KernelConfig, policies: ToolP
 };
 
 /**
- * 앱 서버를 그 차례에 곧바로 실을지(`alwaysLoad`). 아니면 도구 검색 뒤로 미룬다.
+ * 앱 서버를 그 턴에 곧바로 실을지(`alwaysLoad`). 아니면 도구 검색 뒤로 미룬다.
  *
- * - 사람이 `@` 로 고른 앱만 곧바로 싣는다(2026-11-08).
+ * - 사람이 `@` 로 선택한 앱만 곧바로 싣는다(2026-11-08).
  * - 그 밖은 자리와 상관없이 모두 미룬다. DM 과 채널이 조직이 설치한 것을 모두 싣기 때문이다(2026-11-11, `toggles.ts`).
  */
 export const alwaysLoadOf = (appId: string, where: { readonly eager: ReadonlySet<string> }): boolean => where.eager.has(appId);
@@ -318,7 +318,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
     const appOfCall = new Map<string, { readonly app: AppManifest; readonly tool: string }>();
     const appsById = new Map(usable.map(({ app, connection }) => [app.id, { app, connection }]));
 
-    // ⚠ 모델이 부른 앱 도구의 결과에 도전이 실려 오면 금고에 적는다. 차례를 붙잡지 않게 기다리지 않는다
+    // ⚠ 모델이 호출한 앱 도구의 결과에 도전이 실려 오면 금고에 적는다. 턴을 붙잡지 않게 기다리지 않는다
     const challenged = (event: SessionEvent, raw: unknown): void =>
     {
         if (event.kind === "tool.called")
@@ -337,7 +337,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         const call = event.kind === "tool.returned" && event.isError ? appOfCall.get(event.toolUseId) : undefined;
         const challenge = call === undefined || event.kind !== "tool.returned" ? undefined : toolChallenge(raw, event.toolUseId);
 
-        // ⚠ 범위가 모자라면 그 도구만 막는다. 다음 차례부터 그 도구가 모델의 맥락에서 빠지고, 같은 앱의 다른 도구는 그대로다
+        // ⚠ 범위가 모자라면 그 도구만 막는다. 다음 턴부터 그 도구가 모델의 맥락에서 빠지고, 같은 앱의 다른 도구는 그대로다
         if (call !== undefined && challenge !== undefined)
         {
             const { app, tool } = call;
@@ -367,7 +367,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         },
         servers,
         allowedTools: usable.flatMap(({ app, tools, connection, policies }) => autoAllowedTools(app.id, tools, connection, policies)),
-        // ⚠ 조직이 「승인 필요」로 정한 도구는 도구 목록을 읽지 못한 차례에도 묻는다. 서버는 그대로 실리고 SDK 가 따로 도구를 찾기 때문이다(실패 시 열리지 않는다)
+        // ⚠ 조직이 「승인 필요」로 정한 도구는 도구 목록을 읽지 못한 턴에도 묻는다. 서버는 그대로 실리고 SDK 가 따로 도구를 찾기 때문이다(실패 시 열리지 않는다)
         alwaysAsk: [...new Set(usable.flatMap(({ app, tools, connection, policies }) => [...askedTools(app.id, tools, connection, policies), ...persistedAsks(app.id, policies)]))],
         disallowedTools: [...held, ...usable.flatMap(({ app, tools, connection }) => hiddenTools(app.id, tools, connection))],
         observe: (raw) =>
@@ -388,7 +388,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
 
             const resolved = await resolveToolFiles(sessionId, entry.tool.meta, input, config);
 
-            return resolved === undefined ? { deny: "넘길 파일을 이 대화에서 찾지 못했어요. 파일을 다시 올려 주세요." } : { input: resolved };
+            return resolved === undefined ? { deny: "넘길 파일을 이 대화에서 찾지 못했어요. 파일을 다시 업로드해 주세요." } : { input: resolved };
         },
         afterTool: async (toolName) =>
         {
@@ -422,9 +422,9 @@ export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>
         ? text
         : [...contexts.map((context) =>
         {
-            // ⚠ 화면 상태의 modelContent(ChatGPT)는 문맥과 다른 틀로 싣는다. 모델이 어느 쪽에서 온 글인지 가릴 수 있게 한다
+            // ⚠ 화면 상태의 modelContent(ChatGPT)는 문맥과 다른 프레임으로 싣는다. 모델이 어느 쪽에서 온 글인지 가릴 수 있게 한다
             const tag = context.source === "state" ? "widget-state" : "app-context";
-            // ⚠ 화면 상태의 그림(imageIds)은 그림 블록으로 따로 간다(`widgetImages`). 틀에는 몇 장인지만 적는다
+            // ⚠ 화면 상태의 그림(imageIds)은 그림 블록으로 따로 간다(`widgetImages`). 프레임에는 몇 장인지만 적는다
             const images = (context.images ?? []).length === 0 ? "" : ` images="${(context.images ?? []).length}"`;
 
             return `<${tag} app="${context.appId}"${images}>\n${escapeFrame(context.text)}\n</${tag}>`;
@@ -433,7 +433,7 @@ export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>
 /**
  * 앱 도구의 훅이 돌려줄 것. PreToolUse 면 파일 칸을 채운 넣은 값(`updatedInput`)이나 거절, PostToolUse 면 화면의 설명(`additionalContext`).
  *
- * ⚠ 정의가 늘 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 부르는 쪽의 규칙을 따른다.
+ * ⚠ 정의가 늘 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 호출하는 쪽의 규칙을 따른다.
  */
 export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean, askReason: string = "정의의 도구 정책이 늘 묻기예요.") =>
 {

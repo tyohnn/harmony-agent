@@ -4,12 +4,12 @@ import type { ShareAccess } from "./drive-share";
 import { composeMemory, type PlacedMemory } from "./memory-folder";
 
 /**
- * 멘션되거나 불린 에이전트가 스레드에서 받는 브리핑(10c). 채널 전체가 아니라 그 스레드로 좁힌 짧은 글이고, 더 필요한 것은 에이전트가
+ * 멘션된 에이전트가 스레드에서 받는 브리핑(10c). 채널 전체가 아니라 그 스레드로 좁힌 짧은 글이고, 더 필요한 것은 에이전트가
  * 도구로 꺼내 본다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - **첫 차례**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 메모리(프로젝트 → 팀 → 에이전트의 MEMORY.md 와 다른 메모리 파일의 목록, 2026-11-06) ·
+ * - **첫 턴**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 메모리(프로젝트 → 팀 → 에이전트의 MEMORY.md 와 다른 메모리 파일의 목록, 2026-11-06) ·
  *   코디네이터가 넘긴 일이면 그 표시 · 스레드의 지금까지 · 더 꺼내 보는 도구.
- * - **다음 차례**: 지난 차례를 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
+ * - **다음 턴**: 지난 턴을 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
  * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 돌려줄 길, 사슬의 남은 횟수를 더한다.
  * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 메모리 · 사슬)을 함께 쓴다.
  *
@@ -17,7 +17,7 @@ import { composeMemory, type PlacedMemory } from "./memory-folder";
  *    안에서 짓고(`composeMemory`), 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
  *    채운다. 자른 것은 브리핑 끝과 `cut` 에 적어 에이전트가 무엇을 더 꺼내야 하는지 안다.
  * ⚠ **공유받은 파일은 몫 안에서 싣고, 넘치면 가장 먼저 줄인다.** 다른 공간이 이 채널 공간에 공유한 파일은 채널 공간의 목록에만 서서 에이전트가
- *    모르고 지나치기 쉽다. 그래서 첫 차례에 주인 공간과 함께 싣되, 스레드의 말(채널 세션이면 끝난 스레드의 알림)이 먼저 어림 800 토큰을 지키고
+ *    모르고 지나치기 쉽다. 그래서 첫 턴에 주인 공간과 함께 싣되, 스레드의 말(채널 세션이면 끝난 스레드의 알림)이 먼저 어림 800 토큰을 지키고
  *    남은 것에서 많아야 400 토큰만 쓴다. 최근에 고친 파일부터 싣고, 다 싣지 못한 파일은 수만 적어 `drive_list` 로 보게 한다.
  * ⚠ 자기 세션의 말은 싣지 않는다. 에이전트는 SDK 의 이어 가기로 제 대화를 이미 안다.
  * ⚠ 모델이 읽는 글이라 평서체로 쓰고 도구 이름은 모델이 보는 이름 그대로 적는다.
@@ -48,16 +48,16 @@ export interface BriefingChannel
     readonly coordinator?: string;
 }
 
-/** 에이전트가 전한 말(10c-4). 그 말로 시작한 차례의 브리핑이 누가 어디서 보냈는지와 사슬을 적는다 */
+/** 에이전트가 전한 말(10c-4). 그 말로 시작한 턴의 브리핑이 누가 어디서 보냈는지와 사슬을 적는다 */
 export interface ReceivedRelay
 {
     /** 보낸 에이전트의 이름 */
     readonly from: string;
-    /** `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구다. 지난 사건의 꼬리표를 읽으려고만 남긴다(`@os-playground/session` 의 `Relay`) */
+    /** `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구다. 지난 이벤트의 꼬리표를 읽으려고만 남긴다(`@os-playground/session` 의 `Relay`) */
     readonly via: "thread.open" | "thread.send" | "coordinator.send" | "dm.thread";
-    /** 스레드에서 보냈으면 그 스레드(코디네이터에게 보낸 말) */
+    /** 스레드에서 보냈으면 그 스레드(코디네이터에게 보낸 메시지) */
     readonly thread?: { readonly messageId: string; readonly title: string };
-    /** 사람의 말 뒤 몇 번째로 전한 말인지 */
+    /** 사람의 메시지 뒤 몇 번째로 전한 말인지 */
     readonly hops: number;
 }
 
@@ -76,9 +76,9 @@ export interface BriefingInput
     /** 이 세션에 붙은 os 도구(모델이 보는 이름) */
     readonly tools: ReadonlyArray<string>;
     readonly timezone: string;
-    /** 지난 차례를 시작한 때. 주면 그 뒤에 새로 온 말만 싣는다 */
+    /** 지난 턴을 시작한 때. 주면 그 뒤에 새로 온 말만 싣는다 */
     readonly since?: string;
-    /** 이번 차례가 코디네이터가 전한 말로 시작했으면 그 꼬리표 */
+    /** 이번 턴이 코디네이터가 전한 말로 시작했으면 그 꼬리표 */
     readonly relayed?: ReceivedRelay;
     /** 이 채널 공간에 공유받은 파일. 커널이 그 대화의 청중이 읽을 수 있는 것만 넘긴다 */
     readonly sharedFiles?: ReadonlyArray<BriefingSharedFile>;
@@ -121,7 +121,7 @@ const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__agent_list: "일을 넘길 수 있는 에이전트 구성원과 그 설명을 본다",
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
     mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
-    mcp__os__thread_done: "맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 부르지 않는다",
+    mcp__os__thread_done: "맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 호출하지 않는다",
     mcp__os__memory_view: "메모리의 자리 · 목록 · 본문을 본다. 메모리를 고치는 것은 memory_create · memory_str_replace · memory_insert 다",
     mcp__os__plan_view: "채널의 계획(작업 목록)을 본다",
     mcp__os__plan_update: "채널의 계획에 작업을 더하고 상태 · 맡은 이 · 짝지은 스레드를 고친다. 일을 넘기면 그 스레드를 작업에 짝짓는다",
@@ -282,7 +282,7 @@ export const sharedFilesWithin = (files: ReadonlyArray<BriefingSharedFile>, left
     return { text: "", cut, tokens: cutCost(cut) };
 };
 
-/** 스레드의 말을 남은 몫 안에서 고른다. 뿌리 메시지를 늘 두고 최근 말부터 채운다 */
+/** 스레드의 말을 남은 몫 안에서 선택한다. 뿌리 메시지를 늘 두고 최근 말부터 채운다 */
 const threadSection = (root: ThreadLine | undefined, lines: ReadonlyArray<ThreadLine>, budget: number, timezone: string): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
     const head = root === undefined ? undefined : lineText(root, timezone);
@@ -356,10 +356,10 @@ export const chainLine = (hops: number): string =>
 {
     const left = RELAY_LIMIT - hops;
 
-    return `- 사슬: 사람의 말 뒤 에이전트끼리 ${hops}번째로 전한 말이다. ${left > 0 ? `${RELAY_LIMIT}번까지 전할 수 있어 이 말에서 ${left}번 더 전할 수 있다.` : `${RELAY_LIMIT}번까지라 이 말에서는 더 전하지 못한다. 필요하면 사람에게 보고한다.`}`;
+    return `- 사슬: 사람의 메시지 뒤 에이전트끼리 ${hops}번째로 전한 말이다. ${left > 0 ? `${RELAY_LIMIT}번까지 전할 수 있어 이 말에서 ${left}번 더 전할 수 있다.` : `${RELAY_LIMIT}번까지라 이 말에서는 더 전하지 못한다. 필요하면 사람에게 보고한다.`}`;
 };
 
-/** 스레드의 차례가 코디네이터가 전한 말로 시작했을 때 붙이는 단락 */
+/** 스레드의 턴이 코디네이터가 전한 말로 시작했을 때 붙이는 단락 */
 const relayedSection = (relayed: ReceivedRelay | undefined): string =>
     relayed === undefined
         ? ""
@@ -375,7 +375,7 @@ const firstBriefing = (input: BriefingInput): Briefing =>
     const intro = `이 말은 채널 「${input.channel.name}」의 스레드에서 왔다. 너는 「${input.agent}」이고, 답은 이 스레드에 남는다. 아래는 커널이 붙인 브리핑이다.`;
     const delegation = input.delegatedBy === undefined
         ? ""
-        : `## 위임\n코디네이터(${input.delegatedBy})가 이 스레드를 열어 일을 넘겼다. 첫 말이 위임장이다. 끝나면 결과를 이 스레드의 답으로 남긴다.`;
+        : `## 위임\n코디네이터(${input.delegatedBy})가 이 스레드를 열어 일을 넘겼다. 첫 메시지가 위임장이다. 끝나면 결과를 이 스레드의 답으로 남긴다.`;
     const memory = memorySection(input.memory);
     const relay = relayedSection(input.relayed);
     const fixed = [intro, channelSection(input.channel), delegation, relay, memory.text, toolsNote(input.tools)];
@@ -404,12 +404,12 @@ const deltaBriefing = (input: BriefingInput, since: string): Briefing | undefine
     }
 
     const thread = fresh.length === 0 ? { text: "", cut: [] } : threadSection(undefined, fresh, BRIEFING_TOKEN_LIMIT - 200 - roughTokens(relay), input.timezone);
-    const intro = fresh.length === 0 ? "" : "지난 차례 뒤 이 스레드의 다른 세션에 새로 온 말이다.";
+    const intro = fresh.length === 0 ? "" : "지난 턴 뒤 이 스레드의 다른 세션에 새로 온 말이다.";
     const text = wrap([relay, intro, thread.text], thread.cut);
 
     return { mode: "delta", text, tokens: roughTokens(text), cut: thread.cut };
 };
 
-/** 그 차례에 붙일 브리핑. 다음 차례인데 새로 온 말이 없으면 `undefined` 다 */
+/** 그 턴에 붙일 브리핑. 다음 턴인데 새로 온 말이 없으면 `undefined` 다 */
 export const composeBriefing = (input: BriefingInput): Briefing | undefined =>
     input.since === undefined ? firstBriefing(input) : deltaBriefing(input, input.since);

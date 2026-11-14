@@ -20,7 +20,7 @@ describe("스킬 호출 기록", () =>
         expect(calledSkill(call({}))).toBeUndefined();
     });
 
-    it("이 조직에 설치한 앱의 스킬은 앱 열쇠로, 독립 스킬은 이름으로 찾아 스킬 열쇠로 적고, 설치하지 않은 앱 · 긴 앱 번호 · 어느 쪽도 아니면 적지 않는다", async () =>
+    it("이 조직에 설치한 앱의 스킬은 앱 키로, 독립 스킬은 이름으로 찾아 스킬 키로 적고, 설치하지 않은 앱 · 긴 앱 번호 · 어느 쪽도 아니면 적지 않는다", async () =>
     {
         const ledger = memoryStore();
         const tenantId = crypto.randomUUID();
@@ -43,7 +43,7 @@ describe("스킬 호출 기록", () =>
         expect(usage["app:not-installed"]).toBeUndefined();
     });
 
-    it("사람 없이 도는 길의 호출은 활동에만 세고 도입률에는 세지 않는다", async () =>
+    it("사람 없이 실행되는 길의 호출은 활동에만 세고 도입률에는 세지 않는다", async () =>
     {
         const ledger = memoryStore();
         const tenantId = crypto.randomUUID();

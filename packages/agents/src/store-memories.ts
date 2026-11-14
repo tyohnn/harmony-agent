@@ -13,7 +13,7 @@ export interface MemoryLedgerStore
      */
     listMemories(tenantId: string, storeId: string, scope?: string): Promise<ReadonlyArray<Memory>>;
     /**
-     * 쓰거나(`content`) 지운다(`null`). 바뀐 것이 없으면 판을 쌓지 않고 `undefined` 를 돌려준다. 같은 경로라도 범위가 다르면 다른 기억이고,
+     * 쓰거나(`content`) 삭제한다(`null`). 바뀐 것이 없으면 판을 쌓지 않고 `undefined` 를 돌려준다. 같은 경로라도 범위가 다르면 다른 기억이고,
      * 범위를 주지 않으면 조직 공개다
      */
     writeMemory(

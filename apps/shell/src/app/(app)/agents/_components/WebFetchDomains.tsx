@@ -8,7 +8,7 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 /**
  * 기본 제공 도구 › `web_fetch` 아래의 허용 도메인 칸. 줄이나 쉼표로 나누어 적는다. 비우면 모든 주소를 가져올 수 있다.
  *
- * ⚠ 정의에만 적고 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다. 칸의 글은 이 컴포넌트가 따로 들고(적는 도중에 줄바꿈이 지워지지 않게), 정의에는 걷은 도메인만 쓴다.
+ * ⚠ 정의에만 적고 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다. 칸의 글은 이 컴포넌트가 따로 들고(적는 도중에 줄바꿈이 삭제되지 않게), 정의에는 걷은 도메인만 쓴다.
  */
 export function WebFetchDomains({ config, onChange }: { readonly config: AgentConfig; readonly onChange: (config: AgentConfig) => void })
 {

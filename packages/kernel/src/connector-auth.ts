@@ -35,7 +35,7 @@ import { unseal } from "./vault";
  * ⚠ **등록은 동적 등록(DCR)뿐이고 연결을 시작할 때마다 새로 한다**(`registerClient`). 콜백은 콘솔의 주소(`connectorCallbackUrl`, `OS_CONSOLE_URL`)이고
  *    시트에 보여 개발자가 제 인가 서버에 미리 적을 수 있다.
  * ⚠ 흐름과 토큰은 `KERNEL_VAULT_KEY` 로 봉인한다. 문맥은 (커넥터, 프로필, 쓰임)이라 다른 줄의 봉인한 글을 옮겨 붙여도 풀리지 않는다.
- * ⚠ 흐름은 10분 뒤에 끝나고, state 가 다른 콜백은 흐름을 지우지 않는다(`connect.ts` 와 같다).
+ * ⚠ 흐름은 10분 뒤에 끝나고, state 가 다른 콜백은 흐름을 삭제하지 않는다(`connect.ts` 와 같다).
  * ⚠ **프로덕션에서 `OS_CONSOLE_URL` 이 없으면 연결을 열지 않는다**(`unconfigured`). 로컬 주소가 개발자의 인가 서버에 등록되지 않게 한다.
  */
 
@@ -59,10 +59,10 @@ export const connectorCallbackUrl = (connectorId: string, env: NodeJS.ProcessEnv
     return base === undefined ? undefined : `${base}/api/dev/connectors/${encodeURIComponent(connectorId)}/oauth/callback`;
 };
 
-/** 맺을 수 있는 커넥터와 부른 사람의 프로필. 커넥터 주인 프로필만 받는다 */
+/** 맺을 수 있는 커넥터와 호출한 사람의 프로필. 커넥터 주인 프로필만 받는다 */
 const ownedConnector = async (connectorId: string, config: KernelConfig): Promise<{ readonly connector: Connector; readonly publisherId: string } | "missing" | "forbidden"> =>
 {
-    // ⚠ `connectors.ts` 의 `myPublisher` 와 같다. 스캔(`connectors.ts`)이 이 모듈을 부르므로 고리를 만들지 않게 여기서 읽는다
+    // ⚠ `connectors.ts` 의 `myPublisher` 와 같다. 스캔(`connectors.ts`)이 이 모듈을 호출하므로 고리를 만들지 않게 여기서 읽는다
     const person = personOf(config);
     const [publisher, connector] = await Promise.all([person === undefined ? undefined : config.store.publisherOfUser(person.userId), config.store.getConnector(connectorId)]);
 
@@ -173,7 +173,7 @@ export type ConnectorFinishFailure = "missing" | "forbidden" | "vault" | "no-flo
 
 export type ConnectorConnectFinish = { readonly ok: true; readonly returnTo: string } | { readonly ok: false; readonly reason: ConnectorFinishFailure; readonly returnTo: string };
 
-/** 흐름만 지운다. 토큰이 없던 줄이면 줄째 지운다 */
+/** 흐름만 삭제한다. 토큰이 없던 줄이면 줄째 삭제한다 */
 const dropPending = async (connection: ConnectorConnection, config: KernelConfig, now: Date): Promise<void> =>
 {
     const { pending: _pending, ...fields } = fieldsOf(connection);
@@ -206,7 +206,7 @@ const storeTokens = async (config: KernelConfig, key: Buffer, connection: Omit<C
 };
 
 /**
- * 콜백. 부른 사람의 프로필이 커넥터 주인인지 다시 보고, state → iss → error 차례로 확인한 뒤 코드를 토큰으로 바꿔 봉인한다.
+ * 콜백. 호출한 사람의 프로필이 커넥터 주인인지 다시 보고, state → iss → error 차례로 확인한 뒤 코드를 토큰으로 바꿔 봉인한다.
  */
 export const finishConnectorConnect = async (connectorId: string, params: CallbackParams, config: KernelConfig, now: Date = new Date()): Promise<ConnectorConnectFinish> =>
 {
@@ -272,7 +272,7 @@ export const finishConnectorConnect = async (connectorId: string, params: Callba
     return { ok: true, returnTo: flow.returnTo };
 };
 
-/** 「연결 끊기」. 인가 서버에 철회를 알리고(닿지 않아도) 줄을 지운다 */
+/** 「연결 끊기」. 인가 서버에 철회를 알리고(닿지 않아도) 줄을 삭제한다 */
 export const disconnectConnector = async (connectorId: string, config: KernelConfig): Promise<"disconnected" | "absent" | "forbidden" | "missing"> =>
 {
     const owned = await ownedConnector(connectorId, config);

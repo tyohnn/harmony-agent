@@ -36,7 +36,7 @@ function renderValue(item: Property, emptyValue: string)
  *
  * ⚠ **그려지는 값은 갈래와 무관하게 `Property.value` 하나다.** 고치는 칸도 읽을 때는 그것을
  * 그대로 들고 선다 - 형식(금액·시간·날짜)이 표와 상세에서 갈리지 않게 하는 `formatCellValue` 가
- * 거기 걸려 있기 때문이다. 여럿 선택만 예외이고 까닭은 그 칸에 적혀 있다.
+ * 거기 걸려 있기 때문이다. 여럿 선택만 예외이고 이유는 그 칸에 적혀 있다.
  */
 function PropertyValue(
     { item, emptyValue, readOnly, text }: Readonly<{

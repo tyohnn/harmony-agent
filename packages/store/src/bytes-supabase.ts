@@ -1,33 +1,33 @@
 import { validObjectKey, type ByteStore } from "@os-playground/agents";
 
 /**
- * 바이트 저장소의 Supabase Storage 어댑터. Storage 의 REST(`/storage/v1/object/…`)를 서버 열쇠로 부른다. supabase-js 를 들이지 않는다.
+ * 바이트 저장소의 Supabase Storage 어댑터. Storage 의 REST(`/storage/v1/object/…`)를 서버 키로 호출한다. supabase-js 를 들이지 않는다.
  *
- * | 연산 | 부르는 것 |
+ * | 연산 | 호출하는 것 |
  * |---|---|
- * | 두기 | `POST /object/<버킷>/<열쇠>` · `x-upsert: false`(있는 자리면 Storage 가 400 「Asset Already Exists」로 거절한다) |
- * | 받기 | `GET /object/authenticated/<버킷>/<열쇠>`(비공개 버킷) |
- * | 지우기 | `DELETE /object/<버킷>/<열쇠>`. 표(`storage.objects`)를 SQL 로 지우면 바이트가 남으므로 늘 API 로 지운다 |
- * | 서명한 주소 | `POST /object/sign/<버킷>/<열쇠>` · `{ expiresIn }` → `{ signedURL }`. `download` 를 붙이면 그 이름으로 받게 한다 |
+ * | 두기 | `POST /object/<버킷>/<키>` · `x-upsert: false`(있는 자리면 Storage 가 400 「Asset Already Exists」로 거절한다) |
+ * | 받기 | `GET /object/authenticated/<버킷>/<키>`(비공개 버킷) |
+ * | 삭제하기 | `DELETE /object/<버킷>/<키>`. 표(`storage.objects`)를 SQL 로 삭제하면 바이트가 남으므로 늘 API 로 삭제한다 |
+ * | 서명한 주소 | `POST /object/sign/<버킷>/<키>` · `{ expiresIn }` → `{ signedURL }`. `download` 를 붙이면 그 이름으로 받게 한다 |
  *
- * ⚠ **버킷은 비공개이고 서버만 부른다.** 서버 열쇠는 Storage 의 RLS 를 지나치므로 `storage.objects` 에 정책을 두지 않는다(모두 거절과 같다).
- *    누가 무엇을 읽는지는 커널의 드라이브 API 가 판정한 뒤에 이 어댑터를 부른다.
- * ⚠ **새 열쇠(`sb_secret_…`)는 `apikey` 머리에만 싣는다.** JWT 가 아니라서 `Authorization: Bearer` 로 보내면 JWT 로 읽으려다 실패한다. 옛
- *    `service_role` 열쇠(JWT)는 두 머리에 함께 싣는다.
- * ⚠ 열쇠 · 응답 본문은 오류 글에 넣지 않는다. 상태 번호만 적는다.
+ * ⚠ **버킷은 비공개이고 서버만 호출한다.** 서버 키는 Storage 의 RLS 를 지나치므로 `storage.objects` 에 정책을 두지 않는다(모두 거절과 같다).
+ *    누가 무엇을 읽는지는 커널의 드라이브 API 가 판정한 뒤에 이 어댑터를 호출한다.
+ * ⚠ **새 키(`sb_secret_…`)는 `apikey` 머리에만 싣는다.** JWT 가 아니라서 `Authorization: Bearer` 로 보내면 JWT 로 읽으려다 실패한다. 옛
+ *    `service_role` 키(JWT)는 두 머리에 함께 싣는다.
+ * ⚠ 키 · 응답 본문은 오류 글에 넣지 않는다. 상태 번호만 적는다.
  * ⚠ 원격에는 붙지 않고 `fetch` 를 흉내 낸 단위 테스트로만 잰다. 버킷은 사람이 만든다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md`).
  */
 export interface SupabaseBytesOptions
 {
     /** 프로젝트 주소(`https://<ref>.supabase.co`) */
     readonly url: string;
-    /** 서버 열쇠. `sb_secret_…` 이나 옛 `service_role` */
+    /** 서버 키. `sb_secret_…` 이나 옛 `service_role` */
     readonly key: string;
     readonly bucket: string;
     readonly fetch?: typeof fetch;
 }
 
-/** 지운 뒤에도 바뀌지 않는 객체라 오래 담아 둬도 된다(열쇠마다 판 하나) */
+/** 삭제한 뒤에도 바뀌지 않는 객체라 오래 담아 둬도 된다(키마다 판 하나) */
 const IMMUTABLE = "max-age=31536000";
 
 const notFound = async (response: Response): Promise<boolean> =>
@@ -59,7 +59,7 @@ export const supabaseBytes = (options: SupabaseBytesOptions): ByteStore =>
     {
         if (!validObjectKey(key))
         {
-            throw new Error(`바이트 저장소가 받지 않는 열쇠예요: ${key}`);
+            throw new Error(`바이트 저장소가 받지 않는 키예요: ${key}`);
         }
     };
 
@@ -112,7 +112,7 @@ export const supabaseBytes = (options: SupabaseBytesOptions): ByteStore =>
 
             if (!response.ok && !(await notFound(response)))
             {
-                throw new Error(`Supabase Storage 에서 지우지 못했어요(${response.status}).`);
+                throw new Error(`Supabase Storage 에서 삭제하지 못했어요(${response.status}).`);
             }
         },
         signedUrl: async (key, seconds, download) =>

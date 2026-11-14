@@ -117,7 +117,7 @@ export const sortSkills = (skills: ReadonlyArray<StoreSkill>, sort: StoreSort): 
         return gap === 0 ? byName : gap;
     });
 
-/** 탐색의 첫 화면의 두 묶음: 「새 Skills」(최근 게시 차례)와 「가장 많이 설치된 Skills」(설치 차례). `more` 는 줄이 한도를 넘어 「모두 보기」가 서는지다 */
+/** 탐색의 첫 화면의 두 묶음: 「새 Skills」(최근 게시 턴)와 「가장 많이 설치된 Skills」(설치 턴). `more` 는 줄이 한도를 넘어 「모두 보기」가 서는지다 */
 export const exploreSections = (skills: ReadonlyArray<StoreSkill>): ReadonlyArray<{ readonly key: "new" | "popular"; readonly title: string; readonly all: ReadonlyArray<StoreSkill> }> => [
     { key: "new", title: "새 스킬", all: sortSkills(skills, "recent") },
     { key: "popular", title: "가장 많이 설치된 스킬", all: sortSkills(skills, "installs") },
@@ -133,7 +133,7 @@ export const filterSkills = (skills: ReadonlyArray<StoreSkill>, query: string): 
         : skills.filter((skill) => [skill.name, skill.description, skill.appName, ...skill.skillNames].some((text) => text.toLowerCase().includes(needle)));
 };
 
-/** 선택한 카테고리를 가진 줄만 남긴다. 고르지 않으면(「모든 카테고리」) 전부다 */
+/** 선택한 카테고리를 가진 줄만 남긴다. 선택하지 않으면(「모든 카테고리」) 전부다 */
 export const filterByCategory = (skills: ReadonlyArray<StoreSkill>, category: string | undefined): ReadonlyArray<StoreSkill> =>
     category === undefined ? skills : skills.filter((skill) => skill.categories.includes(category));
 

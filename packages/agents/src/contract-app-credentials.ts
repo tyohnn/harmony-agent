@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱의 자격 증명 금고(7b-2). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 앱의 자격 증명 금고(7b-2). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 봉인한 글은 장부가 풀지 않는다. 계약은 받은 글을 그대로 돌려주는지만 잰다. 봉인과 풀기는 커널의 몫이다.
  * ⚠ 잠금(`lockAppCredential`)은 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 자리다. Postgres 는 잠금마다 풀의 다른 연결을 쓰므로, 한 장부로
@@ -63,7 +63,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(await store.getAppCredential(A, "sample-todo", "org")).toEqual(connected);
     });
 
-    it("다시 연결해야 하는 까닭을 적고, 받지 않은 칸은 비운다", async () =>
+    it("다시 연결해야 하는 이유를 적고, 받지 않은 칸은 비운다", async () =>
     {
         const store = await ready();
 
@@ -109,7 +109,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(cleared).not.toHaveProperty("blockedTools");
     });
 
-    it("자격 증명의 목록은 그 테넌트의 것만 앱 번호 차례로 주고, 지운 줄은 다시 읽히지 않는다", async () =>
+    it("자격 증명의 목록은 그 테넌트의 것만 앱 번호 차례로 주고, 삭제한 줄은 다시 읽히지 않는다", async () =>
     {
         const store = await ready();
 
@@ -124,7 +124,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect((await store.listAppCredentials(A)).map((row) => row.appId)).toEqual(["zeta"]);
     });
 
-    it("자격 증명의 잠금은 테넌트 하나 · 앱 하나에 하나씩만 들이고, 기다린 쪽은 앞선 쪽이 적은 줄을 읽는다(갱신을 동시에 두 번 불러도 겹치지 않는다)", async () =>
+    it("자격 증명의 잠금은 테넌트 하나 · 앱 하나에 하나씩만 들이고, 기다린 쪽은 앞선 쪽이 적은 줄을 읽는다(갱신을 동시에 두 번 호출해도 겹치지 않는다)", async () =>
     {
         const store = await ready();
         const order: Array<string> = [];
@@ -194,7 +194,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(await store.lockAppCredential(A, "sample-todo", "org", async () => "after")).toBe("after");
     });
 
-    it("같은 앱 번호라도 테넌트마다 따로 두고, 다른 테넌트의 자격 증명은 읽거나 지우지 못한다", async () =>
+    it("같은 앱 번호라도 테넌트마다 따로 두고, 다른 테넌트의 자격 증명은 읽거나 삭제하지 못한다", async () =>
     {
         const store = await ready();
 
@@ -210,7 +210,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(await store.getAppCredential(B, "sample-todo", "org")).toMatchObject({ status: "pending" });
     });
 
-    it("같은 앱이라도 주인마다 따로 두고, 목록은 앱 번호와 주인의 차례이며, 한 주인의 줄을 지워도 다른 주인의 줄은 남는다", async () =>
+    it("같은 앱이라도 주인마다 따로 두고, 목록은 앱 번호와 주인의 턴이며, 한 주인의 줄을 삭제해도 다른 주인의 줄은 남는다", async () =>
     {
         const store = await ready();
 
@@ -267,7 +267,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(oauth).not.toHaveProperty("kind");
     });
 
-    it("배포의 에이전트 계정은 주인 agent:<배포> 의 줄에 종류 agent 로 적히고, 같은 앱의 다른 주인의 줄과 따로 읽고 지운다", async () =>
+    it("배포의 에이전트 계정은 주인 agent:<배포> 의 줄에 종류 agent 로 적히고, 같은 앱의 다른 주인의 줄과 따로 읽고 삭제한다", async () =>
     {
         const store = await ready();
 

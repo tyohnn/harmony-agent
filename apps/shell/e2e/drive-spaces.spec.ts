@@ -8,7 +8,7 @@ import { deploy, driveReady } from "./helpers";
  *
  * - 드라이브 겹의 「에이전트 공간」 패키지에 배포마다 그 공간이, 「다이렉트 메시지」 패키지에 배포마다 나와 그 배포의 공간이 선다.
  * - 에이전트 공간은 조직의 누구나 읽고 쓰는 것은 소유자뿐이다. 동료에게는 만들기 단추가 없고 읽기 전용이라고 알린다.
- * - 다이렉트 메시지 공간은 그 사람만 본다. 소유자도 남의 DM 공간 번호로 부르면 없는 공간(404)으로 답한다.
+ * - 다이렉트 메시지 공간은 그 사람만 본다. 소유자도 남의 DM 공간 번호로 호출하면 없는 공간(404)으로 답한다.
  * - 공간 맨 위의 `memory/` 는 「메모리」로 보인다.
  *
  * ⚠ 동료는 제 브라우저 문맥으로 들어간다. 다른 테스트가 쓰는 「나」의 상태를 바꾸지 않는다.
@@ -38,7 +38,7 @@ const writeIndex = async (page: Page, text: string): Promise<void> =>
 
 test.describe("드라이브의 에이전트 · DM 공간", () =>
 {
-    test("에이전트 공간은 누구나 읽고 소유자만 쓰며, 다이렉트 메시지 공간은 그 사람만 보고 남의 DM 번호로 부르면 없는 공간이다", async ({ page, browser }) =>
+    test("에이전트 공간은 누구나 읽고 소유자만 쓰며, 다이렉트 메시지 공간은 그 사람만 보고 남의 DM 번호로 호출하면 없는 공간이다", async ({ page, browser }) =>
     {
         const stamp = Date.now();
         const name = `기록봇 ${stamp}`;
@@ -71,7 +71,7 @@ test.describe("드라이브의 에이전트 · DM 공간", () =>
         await colleague.goto(`/drive/agents/${deploymentId}/dm`);
         await expect(colleague.getByText("아직 파일이 없어요")).toBeVisible();
 
-        // 4. 남의 DM 공간 번호로 부르면 소유자도 동료도 없는 공간으로 답한다
+        // 4. 남의 DM 공간 번호로 호출하면 소유자도 동료도 없는 공간으로 답한다
         const mine = await userIdOf(page);
         const theirs = await userIdOf(colleague);
         const dm = (userId: string): string => `/api/drive?space=${encodeURIComponent(`dm:${deploymentId}:${userId}`)}`;

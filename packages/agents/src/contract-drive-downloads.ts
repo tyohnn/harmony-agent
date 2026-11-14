@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 드라이브 파일의 내려받기 주소(2026-11-06). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 드라이브 파일의 다운로드하기 주소(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 토큰의 해시로 줄을 찾고 그 줄의 조직을 돌려줄 뿐이다. 서명 대신 이 줄이 자격이라, 끝남 · 앱의 동의 · 공간의 판정은 커널이 받을 때마다 다시 본다.
  */
@@ -47,7 +47,7 @@ export const driveDownloadContract = (ready: () => Promise<Store>, A: string, B:
         expect(late?.receivedAt).toBeUndefined();
     });
 
-    it("조직 · 앱마다 받은 줄을 만든 차례로 나열하고, 하루 넘게 끝난 줄은 다음 저장 때 지운다", async () =>
+    it("조직 · 앱마다 받은 줄을 만든 차례로 나열하고, 하루 넘게 끝난 줄은 다음 저장 때 삭제한다", async () =>
     {
         const store = await ready();
         const [old, fresh, other] = [hash(), hash(), hash()];

@@ -35,14 +35,14 @@ export const TOO_LARGE = "메모리 파일이 너무 커요. 여러 파일로 �
 export const NOT_COORDINATOR = "팀 · 프로젝트의 핵심 메모리는 그 채널의 코디네이터만 고쳐요. 이 자리의 다른 메모리 파일에 쓰거나 코디네이터에게 전해 주세요. (MEMORY.md, mcp__os__coordinator_send)";
 const WIDER_MEMORY = "이 메모리는 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 자리에 써 주세요. (채널이면 그 채널, DM 이면 /memories/dm)";
 /**
- * 에이전트 메모리는 대화에서 쓰지 않는다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서 쓴 것이 다른 사람의 DM 차례에 실려 지시를
- * 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기가 대화에서 골라 적고, 조직 소유자는 드라이브 화면에서 고친다.
+ * 에이전트 메모리는 대화에서 쓰지 않는다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서 쓴 것이 다른 사람의 DM 턴에 실려 지시를
+ * 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기가 대화에서 선택해 적고, 조직 소유자는 드라이브 화면에서 고친다.
  */
 export const AGENT_MEMORY_READONLY = "에이전트 메모리는 대화에서 고칠 수 없어요. 이 자리의 메모리(프로젝트 · 팀 · DM)에 적어 주세요. (/memories/agent 는 읽기 전용)";
 const DENIED = "이 메모리 자리에는 쓸 수 없어요. 읽기만 할 수 있는 자리예요.";
 const CONFLICT = "그사이 누군가 이 메모리를 고쳤어요. 지금 내용을 읽고 다시 고쳐 주세요. (memory_view)";
-export const EXISTS = "옮길 자리에 이미 파일이 있어요. 다른 경로를 고르거나 그 파일을 먼저 지워 주세요.";
-export const FOLDER = "폴더는 지우지 않아요. 파일을 하나씩 지워 주세요.";
+export const EXISTS = "옮길 자리에 이미 파일이 있어요. 다른 경로를 선택하거나 그 파일을 먼저 삭제해 주세요.";
+export const FOLDER = "폴더는 삭제하지 않아요. 파일을 하나씩 삭제해 주세요.";
 
 const indexTooLong = (place: MemoryPlace, content: string): string | undefined =>
 {

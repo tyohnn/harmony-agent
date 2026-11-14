@@ -4,7 +4,7 @@ import { runningLine } from "./runningLine";
 
 describe("실행 중 표시의 한 줄", () =>
 {
-    it("생각할 때는 걸린 시간 · 이번 차례의 토큰 · 하는 일을 적는다", () =>
+    it("생각할 때는 걸린 시간 · 이번 턴의 토큰 · 하는 일을 적는다", () =>
     {
         expect(runningLine({ kind: "status", label: "생각 중" }, 1_968_000, 19_500)).toEqual({ kind: "status", text: "32분 48초 · 19.5k 토큰 · 생각 중" });
     });
@@ -19,7 +19,7 @@ describe("실행 중 표시의 한 줄", () =>
         expect(runningLine({ kind: "status", label: "승인을 기다리는 중" }, 3_720_000, 950)).toEqual({ kind: "status", text: "1시간 2분 · 950 토큰 · 승인을 기다리는 중" });
     });
 
-    it("도구가 돌 때는 그 설명과 걸린 시간을 따로 돌려주고, 펼칠 표는 활동이 정한 대로 둔다", () =>
+    it("도구가 실행될 때는 그 설명과 걸린 시간을 따로 돌려주고, 펼칠 표는 활동이 정한 대로 둔다", () =>
     {
         expect(runningLine({ kind: "tool", label: "Showing the deployment's memory files", more: true }, 1_943_000, 19_500))
             .toEqual({ kind: "tool", label: "Showing the deployment's memory files", time: "32분 23초", more: true });

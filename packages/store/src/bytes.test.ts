@@ -22,7 +22,7 @@ interface Seen
 
 const BASE = "https://ref.supabase.co/storage/v1";
 
-/** Storage 의 REST 흉내. 비공개 버킷 하나를 지도에 두고, 서버 열쇠가 없는 부름은 400 으로 막는다 */
+/** Storage 의 REST 흉내. 비공개 버킷 하나를 지도에 두고, 서버 키가 없는 부름은 400 으로 막는다 */
 const fakeStorage = (bucket: string, key: string): { readonly fetch: typeof fetch; readonly seen: Array<Seen>; readonly objects: Map<string, Uint8Array> } =>
 {
     const objects = new Map<string, Uint8Array>();
@@ -90,7 +90,7 @@ describe("바이트 저장소의 계약(로컬 파일 시스템)", () =>
 {
     byteStoreContract(async () => localBytes(mkdtempSync(join(tmpdir(), "drive-bytes-"))));
 
-    it("객체 하나를 뿌리 아래 열쇠의 자리에 파일 하나로 둔다", async () =>
+    it("객체 하나를 뿌리 아래 키의 자리에 파일 하나로 둔다", async () =>
     {
         const root = mkdtempSync(join(tmpdir(), "drive-bytes-"));
 
@@ -119,7 +119,7 @@ describe("Supabase Storage 어댑터", () =>
         expect(storage.seen[0]?.headers).toMatchObject({ "content-type": "image/png", "x-upsert": "false" });
     });
 
-    it("새 서버 열쇠(sb_secret_)는 apikey 머리에만 싣고, 옛 service_role 열쇠(JWT)는 Authorization 에도 싣는다", async () =>
+    it("새 서버 키(sb_secret_)는 apikey 머리에만 싣고, 옛 service_role 키(JWT)는 Authorization 에도 싣는다", async () =>
     {
         const fresh = fakeStorage("drive", "sb_secret_test");
         const legacy = fakeStorage("drive", "eyJ.legacy.jwt");
@@ -131,7 +131,7 @@ describe("Supabase Storage 어댑터", () =>
         expect(legacy.seen[0]?.headers.authorization).toBe("Bearer eyJ.legacy.jwt");
     });
 
-    it("서명한 주소는 받은 시간만큼 살게 묻고, Storage 의 주소에 내려받을 이름을 붙여 돌려준다", async () =>
+    it("서명한 주소는 받은 시간만큼 살게 묻고, Storage 의 주소에 다운로드할 이름을 붙여 돌려준다", async () =>
     {
         const storage = fakeStorage("drive", "sb_secret_test");
         const bytes = supabaseBytes({ url: "https://ref.supabase.co", key: "sb_secret_test", bucket: "drive", fetch: storage.fetch });
@@ -142,7 +142,7 @@ describe("Supabase Storage 어댑터", () =>
         expect(storage.seen.at(-1)).toMatchObject({ method: "POST", url: `${BASE}/object/sign/drive/${KEY}` });
     });
 
-    it("Storage 가 거절하면 상태 번호만 적은 오류로 던지고, 열쇠는 오류 글에 넣지 않는다", async () =>
+    it("Storage 가 거절하면 상태 번호만 적은 오류로 던지고, 키는 오류 글에 넣지 않는다", async () =>
     {
         const bytes = supabaseBytes({ url: "https://ref.supabase.co", key: "sb_secret_wrong", bucket: "drive", fetch: fakeStorage("drive", "sb_secret_test").fetch });
         const failed = await bytes.put(KEY, new Uint8Array([1]), "image/png").then(() => "", (error: Error) => error.message);
@@ -152,7 +152,7 @@ describe("Supabase Storage 어댑터", () =>
     });
 });
 
-describe("바이트 저장소 고르기", () =>
+describe("바이트 저장소 선택하기", () =>
 {
     const root = "/repo";
 
@@ -161,7 +161,7 @@ describe("바이트 저장소 고르기", () =>
         expect(chooseByteStore({ NODE_ENV: "development" }, root)).toMatchObject({ ok: true, bytes: { kind: "local" } });
     });
 
-    it("Supabase 주소와 서버 열쇠가 있으면 적지 않아도 Supabase Storage 이고, DRIVE_BYTES=supabase 인데 열쇠가 없으면 닫는다", () =>
+    it("Supabase 주소와 서버 키가 있으면 적지 않아도 Supabase Storage 이고, DRIVE_BYTES=supabase 인데 키가 없으면 닫는다", () =>
     {
         expect(chooseByteStore({ NODE_ENV: "production", SUPABASE_URL: "https://ref.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_x" }, root)).toMatchObject({ ok: true, bytes: { kind: "supabase" } });
         expect(chooseByteStore({ NODE_ENV: "development", DRIVE_BYTES: "supabase", SUPABASE_URL: "https://ref.supabase.co" }, root)).toMatchObject({ ok: false, bytes: { kind: "closed" } });

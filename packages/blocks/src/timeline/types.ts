@@ -12,7 +12,7 @@ export interface TimelineEvent
     readonly tone?: Tone;
     /** 표식 아이콘. 비우면 tone 에 맞는 기본 표식 */
     readonly marker?: React.ReactNode;
-    /** 아직 일어나지 않은 사건. 흐리게 그린다 */
+    /** 아직 일어나지 않은 이벤트. 흐리게 그린다 */
     readonly pending?: boolean;
 }
 

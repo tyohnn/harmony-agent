@@ -12,7 +12,7 @@ import type { Me } from "./meApi";
 export const ViewerContext = createContext<Promise<Me | undefined> | null>(null);
 
 /**
- * 들어온 사람의 번호(12b). 승인 카드가 내가 시작한 차례인지 가린다(`approvals.ts`). 셸 밖이거나 읽지 못한 때는 `undefined` 다.
+ * 들어온 사람의 번호(12b). 승인 카드가 내가 시작한 턴인지 가린다(`approvals.ts`). 셸 밖이거나 읽지 못한 때는 `undefined` 다.
  *
  * ⚠ 따로 읽지 않는다. 셸이 한 번 읽은 값을 받는다. 조직을 바꾸면 문서를 통째로 다시 읽으므로 사람이 바뀌는 일은 없다.
  */

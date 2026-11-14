@@ -1,10 +1,10 @@
 /**
- * 화면 틀. 앱의 도구가 가리키는 `ui://` 리소스(HTML)와 그것을 띄울 때 지킬 것.
+ * 화면 프레임. 앱의 도구가 가리키는 `ui://` 리소스(HTML)와 그것을 띄울 때 지킬 것.
  *
  * ⚠ **두 표준을 함께 읽는다.** MCP Apps(`_meta.ui.resourceUri`, mime `text/html;profile=mcp-app`)를 먼저 보고, 없으면
  *    ChatGPT 의 `_meta["openai/outputTemplate"]`(mime `text/html+skybridge`)을 본다. OpenAI 문서도 MCP Apps 의 키를 정본으로,
  *    `openai/outputTemplate` 를 호환 별칭으로 적는다(2026-11 문서).
- * ⚠ 틀이 어디서 왔는지(`flavor`)는 기록과 화면의 표시에만 쓴다. 호스트는 어느 쪽이든 MCP Apps 다리와 `window.openai` 를 함께 준다.
+ * ⚠ 프레임이 어디서 왔는지(`flavor`)는 기록과 화면의 표시에만 쓴다. 호스트는 어느 쪽이든 MCP Apps 다리와 `window.openai` 를 함께 준다.
  * ⚠ CSP 를 적지 않은 화면은 밖으로 나가는 연결을 모두 막는다(MCP Apps 명세의 기본값). 적은 도메인만 열고 더 열지 않는다.
  */
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
@@ -33,7 +33,7 @@ const uiUri = (value: unknown): string | undefined => (typeof value === "string"
 
 const strings = (value: unknown): ReadonlyArray<string> => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 
-/** 도구 설명의 `_meta` 에서 화면 틀을 찾는다. 없으면 그 도구는 글로만 답한다 */
+/** 도구 설명의 `_meta` 에서 화면 프레임을 찾는다. 없으면 그 도구는 글로만 답한다 */
 export const templateOf = (toolMeta: unknown): WidgetTemplate | undefined =>
 {
     const standard = uiUri(field(field(toolMeta, "ui"), "resourceUri")) ?? uiUri(field(toolMeta, "ui/resourceUri"));
@@ -48,7 +48,7 @@ export const templateOf = (toolMeta: unknown): WidgetTemplate | undefined =>
     return openai === undefined ? undefined : { uri: openai, flavor: "openai" };
 };
 
-/** 리소스의 mime 이 말하는 틀. 둘 다 아니면 도구가 가리킨 키를 따른다 */
+/** 리소스의 mime 이 말하는 프레임. 둘 다 아니면 도구가 가리킨 키를 따른다 */
 export const flavorOf = (mimeType: string | undefined, fallback: WidgetFlavor): WidgetFlavor =>
 {
     if (mimeType === SKYBRIDGE_MIME)
@@ -60,10 +60,10 @@ export const flavorOf = (mimeType: string | undefined, fallback: WidgetFlavor): 
 };
 
 /**
- * 화면에서 부를 수 있는 도구인가. MCP Apps 의 `visibility` 에 `app` 이 있어야 하고, 적지 않았으면 기본값(`["model", "app"]`)이다.
+ * 화면에서 호출할 수 있는 도구인가. MCP Apps 의 `visibility` 에 `app` 이 있어야 하고, 적지 않았으면 기본값(`["model", "app"]`)이다.
  *
  * ⚠ ChatGPT 의 옛 키 `openai/widgetAccessible` 은 보지 않는다. 기본값이 `false` 라 그것을 따르면 MCP Apps 의 기본값과 어긋나고,
- *    ChatGPT 용 앱은 화면에서 부르는 도구에 이미 `true` 를 적는다.
+ *    ChatGPT 용 앱은 화면에서 호출하는 도구에 이미 `true` 를 적는다.
  */
 export const widgetCallable = (toolMeta: unknown): boolean =>
 {
@@ -76,7 +76,7 @@ export const widgetCallable = (toolMeta: unknown): boolean =>
  * 모델이 보는 도구인가. MCP Apps 의 `visibility` 에 `model` 이 있어야 하고, 적지 않았으면 기본값(`["model", "app"]`)이다.
  *
  * ⚠ `ui.visibility` 를 적지 않은 도구는 ChatGPT 의 옛 이름 `openai/visibility` 를 본다. `"private"` 는 `["app"]` 과 같아서 모델에게
- *    숨기고 화면에서만 부른다(OpenAI 레퍼런스: 기본값은 `"public"`, 새 앱은 `ui.visibility` 를 쓰라고 한다). 둘 다 적었으면 표준을 따른다.
+ *    숨기고 화면에서만 호출한다(OpenAI 레퍼런스: 기본값은 `"public"`, 새 앱은 `ui.visibility` 를 쓰라고 한다). 둘 다 적었으면 표준을 따른다.
  */
 export const modelVisible = (toolMeta: unknown): boolean =>
 {
@@ -187,7 +187,7 @@ export const widgetDescriptionOf = (resourceMeta: unknown): string | undefined =
     return typeof text === "string" && text.trim() !== "" ? text.trim() : undefined;
 };
 
-/** 도구가 도는 동안과 끝난 뒤에 대화에 보일 글(ChatGPT 의 `openai/toolInvocation/invoking` · `invoked`). 64자까지 받는다 */
+/** 도구가 실행되는 동안과 끝난 뒤에 대화에 보일 글(ChatGPT 의 `openai/toolInvocation/invoking` · `invoked`). 64자까지 받는다 */
 export const invocationTextOf = (toolMeta: unknown, phase: "invoking" | "invoked"): string | undefined =>
 {
     const text = field(toolMeta, `openai/toolInvocation/${phase}`);

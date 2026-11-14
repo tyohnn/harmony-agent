@@ -60,7 +60,7 @@ const idOf = (outcome: Awaited<ReturnType<typeof planView.call>>, title: string)
 
 describe("채널의 계획(plan.*)", () =>
 {
-    it("코디네이터가 더하고 고치고 지우면 채널의 구성원 누구나 같은 계획을 읽는다", async () =>
+    it("코디네이터가 더하고 고치고 삭제하면 채널의 구성원 누구나 같은 계획을 읽는다", async () =>
     {
         const lead = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
         const copy = { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy };
@@ -95,7 +95,7 @@ describe("채널의 계획(plan.*)", () =>
         expect(await message(planUpdate.call({ channel: key }, lead, config))).toContain("하나는 주세요");
     });
 
-    it("스레드를 짝지은 작업은 그 스레드의 에이전트가 thread.done 을 부르면 끝남이 된다", async () =>
+    it("스레드를 짝지은 작업은 그 스레드의 에이전트가 thread.done 을 호출하면 끝남이 된다", async () =>
     {
         const lead = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
         const messageId = randomUUID();

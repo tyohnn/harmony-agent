@@ -10,7 +10,7 @@ import { json, send, type Sent } from "./request";
 /**
  * 드라이브의 링크를 붙여 넣고 여는 창구(2026-11-06). 링크는 드라이브 파일(`.link`)이라 붙여 넣기는 드라이브의 쓰기 그대로이고, 열기는 `/api/drive/open` 이다.
  *
- * ⚠ 링크가 아닌 파일도 같은 `/api/drive/open` 으로 연다. 서버가 파일의 형식으로 열 앱을 고르고, 앱의 도구에는 서명한 다운로드 주소를 넘긴다(`input.url`).
+ * ⚠ 링크가 아닌 파일도 같은 `/api/drive/open` 으로 연다. 서버가 파일의 형식으로 열 앱을 선택하고, 앱의 도구에는 서명한 다운로드 주소를 넘긴다(`input.url`).
  * ⚠ 붙여 넣은 주소는 보내기 전에 도메인의 `checkLink` 로 한 번 재고, 서버가 같은 검사를 다시 한다.
  */
 const Link = Schema.Struct({ url: Schema.String, title: Schema.optionalKey(Schema.String) });

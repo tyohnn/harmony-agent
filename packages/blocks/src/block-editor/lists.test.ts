@@ -8,7 +8,7 @@ import { joinAdjacentLists, liftKeepingKind, sinkIntoPrevious } from "./lists";
 import { blockEditorExtensions } from "./schema";
 
 /**
- * 목록끼리의 일. 줄 조작 · 내어쓰기가 남기는 문서의 모양을 잰다. 조작 자체는 편집기와 화면 위에서 돌아 쓰는 앱의 e2e 가 잰다.
+ * 목록끼리의 일. 줄 조작 · 내어쓰기가 남기는 문서의 모양을 잰다. 조작 자체는 편집기와 화면 위에서 실행되어 쓰는 앱의 e2e 가 잰다.
  */
 const schema = getSchema(blockEditorExtensions());
 

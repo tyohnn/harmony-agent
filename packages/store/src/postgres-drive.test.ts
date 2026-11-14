@@ -7,7 +7,7 @@ import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
  * Postgres 장부가 옮기기 전의 줄(마이그레이션 `20261105970000` 전에 글로 적힌 판)을 바이트 저장소의 자리로 바꾸는 일. 포트로는 옮기기 전의 줄을
- * 만들 수 없어 SQL 로 지어 넣는다. `DATABASE_URL` 이 있을 때만 돈다.
+ * 만들 수 없어 SQL 로 지어 넣는다. `DATABASE_URL` 이 있을 때만 실행된다.
  *
  * ⚠ 테스트마다 테넌트를 통째로 비운다. 다른 일에 쓰는 DB 를 가리키지 않는다.
  */
@@ -117,7 +117,7 @@ describe.skipIf(url === undefined)("Postgres 장부의 옮기기", () =>
         expect(await sql("update os.drive_file_version set content = '고친 판' where id = $1", [versions[1]])).toMatch(/덧붙이기만 하는 표/);
     });
 
-    it("한 줄은 글과 자리 가운데 하나만 들고, 두 판이 같은 객체 열쇠를 가리키지 못한다", async () =>
+    it("한 줄은 글과 자리 가운데 하나만 들고, 두 판이 같은 객체 키를 가리키지 못한다", async () =>
     {
         const { store, spaceId, fileId, sql } = await seeded();
         const shared = blob(spaceId, fileId, "5");

@@ -12,10 +12,10 @@ import { readFile } from "@/lib/driveApi";
 
 /**
  * 메모리 파일의 충돌 하나(2026-11-06). 정리기가 새로 배운 것과 파일에 적힌 것이 맞지 않으면 고치지 않고 두 주장을 남긴다. 사람이 「새 내용으로 바꾸기」 ·
- * 「지금대로 두기」 · 「직접 고치기」 가운데 하나를 고른다.
+ * 「지금대로 두기」 · 「직접 고치기」 가운데 하나를 선택한다.
  *
  * ⚠ 직접 고치기는 새 주장을 받아들인 판(정리기가 둔 제안)을 처음 글로 채운다. 그 판을 고쳐 저장하면 새 판이 된다.
- * ⚠ 고르는 판정은 커널이 한다(Server Action 이 창구를 부르고 끝나면 서버가 메모리를 다시 그린다). 읽기만 하는 사람이 고르면 거절의 글이 선다.
+ * ⚠ 선택하는 판정은 커널이 한다(Server Action 이 창구를 호출하고 끝나면 서버가 메모리를 다시 그린다). 읽기만 하는 사람이 선택하면 거절의 글이 선다.
  */
 export function MemoryContest({ space, path, claim, onResolved }: { readonly space: SpaceScope; readonly path: string; readonly claim: ContestedClaim; readonly onResolved: () => void })
 {

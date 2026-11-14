@@ -4,7 +4,7 @@ import type { SessionEvent } from "@os-playground/session";
 import type { AppToolInfo } from "./apps";
 
 /**
- * 실물 차례에서 앱 도구 호출의 시작과 쓰는 중인 넣은 값을 사건으로 낸다(7b).
+ * 실물 턴에서 앱 도구 호출의 시작과 쓰는 중인 넣은 값을 이벤트로 낸다(7b).
  *
  * ⚠ **화면은 도구의 답을 기다리지 않고 선다.** 모델이 앱 도구의 호출 블록을 쓰기 시작하면(흐름의 `content_block_start`) `app.call`
  *    을 내고, 넣은 값이 흘러오면(`input_json_delta`) 닫아 읽은 값을 `app.input` 으로 낸다. 창은 `app.call` 에서 화면을 띄우고
@@ -44,7 +44,7 @@ export interface CallWatcher
 {
     /** SDK 메시지 하나. 흐름의 조각에서 `app.call` · `app.input` 을 낸다 */
     readonly onMessage: (raw: unknown) => ReadonlyArray<SessionEvent>;
-    /** 사건 하나. 흐름 없이 온 앱 도구 호출에 `app.call` 을 낸다 */
+    /** 이벤트 하나. 흐름 없이 온 앱 도구 호출에 `app.call` 을 낸다 */
     readonly onEvent: (event: SessionEvent) => ReadonlyArray<SessionEvent>;
 }
 

@@ -8,7 +8,7 @@ import { bearerOf, UNAUTHORIZED } from "../../_lib/browserLinkToken";
  * 확장이 다음 명령을 묻는다(2026-11-09, 긴 폴링). 기다리는 명령이 있으면 바로 `{ command }`, 없으면 `?wait=` 밀리초(25초까지) 뒤 `{ command: null }` 이다.
  *
  * ⚠ 사람의 쿠키 없이 들어온다. 잇기 키(`Authorization: Bearer osb_…`)만 보고, 맞지 않거나 거둔 키면 401 이다.
- * ⚠ 명령에는 조직 · 세션 · 사람의 번호를 싣지 않는다(`OutgoingCommand`). 확장은 그것을 알 까닭이 없다.
+ * ⚠ 명령에는 조직 · 세션 · 사람의 번호를 싣지 않는다(`OutgoingCommand`). 확장은 그것을 알 이유가 없다.
  */
 export async function GET(request: Request): Promise<Response>
 {

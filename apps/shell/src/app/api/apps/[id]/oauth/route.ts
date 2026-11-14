@@ -9,11 +9,11 @@ import { asPerson } from "../../../_lib/kernel";
 /**
  * 앱의 OAuth 연결(7b-2). 연결 상태 읽기 · 연결하기(사람의 브라우저가 갈 인가 주소를 돌려준다) · 연결 끊기.
  *
- * ⚠ 답에는 토큰도 봉인한 글도 싣지 않는다. 상태 · 다시 연결해야 하는 까닭 · 받은 범위 · 끝나는 때뿐이다.
+ * ⚠ 답에는 토큰도 봉인한 글도 싣지 않는다. 상태 · 다시 연결해야 하는 이유 · 받은 범위 · 끝나는 때뿐이다.
  * ⚠ 연결하기의 `returnTo` 는 이 창 안의 경로만 받는다. 커널이 다른 값을 `/apps` 로 바꾼다(열린 넘겨주기를 막는다).
- * ⚠ **연결은 주인(`holder`) 하나의 줄이다.** `me` 는 부른 사람의 줄(앱 › 내 연결), `org` 는 조직 공개 줄(설치한 앱의 카드), `team:<번호>` ·
+ * ⚠ **연결은 주인(`holder`) 하나의 줄이다.** `me` 는 호출한 사람의 줄(앱 › 내 연결), `org` 는 조직 공개 줄(설치한 앱의 카드), `team:<번호>` ·
  *    `project:<번호>` 는 비공개 채널의 줄이다. 비우면 조직 공개 줄이다. 누가 어느 줄을 맺고 끊는지는 커널이 판정한다(403).
- * ⚠ `GET ?session=<세션>` 은 대화 안의 앱 화면이 보일 연결이다. 그 세션의 차례가 실제로 싣는 연결의 상태와 맺는 자리(`manageAt`)를 준다.
+ * ⚠ `GET ?session=<세션>` 은 대화 안의 앱 화면이 보일 연결이다. 그 세션의 턴이 실제로 싣는 연결의 상태와 맺는 자리(`manageAt`)를 준다.
  *    볼 수 없는 세션이면 404 다.
  */
 type Params = { params: Promise<{ id: string }> };
@@ -45,7 +45,7 @@ const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app
 
 const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String), holder: Schema.optionalKey(Schema.String) });
 
-/** 주는 주인을 장부의 키로. `me` 는 부른 사람의 줄이고, 비우면 조직 공개 줄이다 */
+/** 주는 주인을 장부의 키로. `me` 는 호출한 사람의 줄이고, 비우면 조직 공개 줄이다 */
 const holderOf = (given: string | null | undefined, kernel: KernelConfig): string =>
 {
     if (given === "me")

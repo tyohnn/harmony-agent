@@ -278,7 +278,7 @@ export interface LinkOpener
     readonly tool: string;
 }
 
-/** 열 앱을 고를 재료. 권한은 사람이 동의해 지금 가진 것이다 */
+/** 열 앱을 선택할 재료. 권한은 사람이 동의해 지금 가진 것이다 */
 export interface OpeningApp
 {
     readonly id: string;
@@ -287,7 +287,7 @@ export interface OpeningApp
     readonly opens?: ReadonlyArray<OpenRule>;
 }
 
-/** 주소를 열 수 있는 앱. 설치한 차례이고, 앱마다 주소가 맞는 첫 `opens` 줄 하나다 */
+/** 주소를 열 수 있는 앱. 설치한 턴이고, 앱마다 주소가 맞는 첫 `opens` 줄 하나다 */
 export const linkOpenersFor = (apps: ReadonlyArray<OpeningApp>, url: string): ReadonlyArray<LinkOpener> =>
     apps.flatMap((app) =>
     {
@@ -296,7 +296,7 @@ export const linkOpenersFor = (apps: ReadonlyArray<OpeningApp>, url: string): Re
         return rule === undefined ? [] : [{ appId: app.id, name: app.name, tool: rule.tool }];
     });
 
-/** 파일 형식을 열 수 있는 앱. 설치한 차례이고, 앱마다 형식이 맞는 첫 `opens` 줄 하나다 */
+/** 파일 형식을 열 수 있는 앱. 설치한 턴이고, 앱마다 형식이 맞는 첫 `opens` 줄 하나다 */
 export const fileOpenersFor = (apps: ReadonlyArray<OpeningApp>, mediaType: string): ReadonlyArray<LinkOpener> =>
     apps.flatMap((app) =>
     {
@@ -310,7 +310,7 @@ export type OpenerChoice =
     | { readonly kind: "choose"; readonly openers: ReadonlyArray<LinkOpener> }
     | { readonly kind: "none" };
 
-/** 열 앱. 기억한 앱이 열 수 있으면 그 앱, 아니면 하나든 여럿이든 고르게 하고, 없으면 창 안에서 연다 */
+/** 열 앱. 기억한 앱이 열 수 있으면 그 앱, 아니면 하나든 여럿이든 선택하게 하고, 없으면 창 안에서 연다 */
 export const chooseOpener = (openers: ReadonlyArray<LinkOpener>, remembered: string | undefined): OpenerChoice =>
 {
     const kept = openers.find((opener) => opener.appId === remembered);

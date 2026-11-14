@@ -15,7 +15,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
 import { startInstanceSession, startSession } from "./turns";
 
 /**
- * 자리의 브라우저 열기(13b). 누가 볼 수 있는지는 세션의 판정과 같고, 샌드박스에는 열쇠의 해시만 간다.
+ * 자리의 브라우저 열기(13b). 누가 볼 수 있는지는 세션의 판정과 같고, 샌드박스에는 키의 해시만 간다.
  */
 const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 
@@ -51,7 +51,7 @@ afterAll(() => temp.cleanup());
 
 describe("자리의 브라우저 열기", () =>
 {
-    it("자리의 브라우저 보기 열쇠는 그 자리의 청중에게만 난다 — 남의 DM 과 다른 조직의 세션은 없는 것으로 답한다", async () =>
+    it("자리의 브라우저 보기 키는 그 자리의 청중에게만 난다 — 남의 DM 과 다른 조직의 세션은 없는 것으로 답한다", async () =>
     {
         const fake = fakeBrowser();
         const dm = (await startSession({ text: "나만 보는 일" }, me)).id;
@@ -63,7 +63,7 @@ describe("자리의 브라우저 열기", () =>
         expect(fake.opened).toHaveLength(1);
     });
 
-    it("보기 열쇠는 자리 하나에만 듣고 15분 뒤에 끝나며, 샌드박스에는 열쇠의 해시와 만료만 간다", async () =>
+    it("보기 키는 자리 하나에만 듣고 15분 뒤에 끝나며, 샌드박스에는 키의 해시와 만료만 간다", async () =>
     {
         const fake = fakeBrowser();
         const agent = await createAgent(blankConfig("비서"), me);
@@ -107,7 +107,7 @@ describe("자리의 브라우저 열기", () =>
         expect(fake.opened[0]?.seat.key).toBe(record?.header.seat);
     });
 
-    it("브라우저가 없는 어댑터에서는 까닭과 함께 없다고 답하고, 열 주소가 http · https 가 아니면 받지 않는다", async () =>
+    it("브라우저가 없는 어댑터에서는 이유와 함께 없다고 답하고, 열 주소가 http · https 가 아니면 받지 않는다", async () =>
     {
         const dm = (await startSession({ text: "나만 보는 일" }, me)).id;
         const fake = fakeBrowser();
@@ -122,7 +122,7 @@ describe("자리의 브라우저 열기", () =>
         expect((await openSessionBrowser(dm, { navigate: " https://example.com " }, me, { host: fake.host })).kind).toBe("ready");
         expect(fake.opened[0]?.request.navigate).toBe("https://example.com/");
     });
-    it("곁칸이 시킨 탭 일은 t 번호의 탭만, 새 탭의 주소는 열 주소와 같은 규칙으로 받아 자리의 브라우저에 넘긴다", async () =>
+    it("사이드 패널이 시킨 탭 일은 t 번호의 탭만, 새 탭의 주소는 열 주소와 같은 규칙으로 받아 자리의 브라우저에 넘긴다", async () =>
     {
         const dm = (await startSession({ text: "나만 보는 일" }, me)).id;
         const fake = fakeBrowser();

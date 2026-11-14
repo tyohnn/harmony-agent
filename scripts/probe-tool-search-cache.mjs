@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// 차례 사이에 MCP 서버를 더해도 프롬프트 캐시가 남는지 실물로 잰다(토큰을 쓴다).
+// 턴 사이에 MCP 서버를 더해도 프롬프트 캐시가 남는지 실물로 잰다(토큰을 쓴다).
 //
-// 같은 커넥터를 두 계정(acme · beta)으로 붙인 것처럼 프로세스 안 MCP 서버 둘을 세우고, 커널처럼 차례마다 query() 를 새로 열어 resume 으로 잇는다.
+// 같은 커넥터를 두 계정(acme · beta)으로 붙인 것처럼 프로세스 안 MCP 서버 둘을 세우고, 커널처럼 턴마다 query() 를 새로 열어 resume 으로 잇는다.
 //   T1  acme 만 붙인다
 //   T2  acme 와 beta 를 붙인다(`-same` 이면 acme 만 그대로)
-//   T3  beta 의 도구를 부르게 한다
+//   T3  beta 의 도구를 호출하게 한다
 // 모델 호출마다 cache_create · cache_read 를 찍는다. 결과는 docs/findings.md 「SDK 와 클로드 코드가 하는 일」에 적었다.
 //
 // 사용: CLAUDE_API_KEY=… node scripts/probe-tool-search-cache.mjs <deferred|always|deferred-same|always-same> [모델]
 //   deferred  서버의 도구를 도구 검색 뒤로 미룬다(alwaysLoad: false)
 //   always    지금 커널처럼 처음부터 싣는다(alwaysLoad: true)
-// 사건은 .sessions/probe-tool-search/<방식>/events.jsonl 에 남는다.
+// 이벤트는 .sessions/probe-tool-search/<방식>/events.jsonl 에 남는다.
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

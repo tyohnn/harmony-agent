@@ -12,9 +12,9 @@
 「룩을 바꾸는 방법」이 그 명령입니다. 한 화면이 앞세울 카드 하나에는 `data-emphasis` 를 달아 강조합니다.
 
 무엇이 어느 시스템을 입고 있는지는 저장소 루트 **`tyohnn.json`** 이 정본입니다. CLI 는 그 파일을
-고친 뒤 저장소를 거기에 맞추므로, 같은 명령을 두 번 돌려도 두 번째에는 아무것도 바뀌지 않습니다.
+고친 뒤 저장소를 거기에 맞추므로, 같은 명령을 두 번 실행해도 두 번째에는 아무것도 바뀌지 않습니다.
 
-원천은 tyohnn 의 `main` 입니다. 프로젝트 안에서 돌리는 명령은 `tyohnn.json` 에 적힌 커밋을 읽으므로, 새 판을
+원천은 tyohnn 의 `main` 입니다. 프로젝트 안에서 실행하는 명령은 `tyohnn.json` 에 적힌 커밋을 읽으므로, 새 판을
 받을 때는 `--ref main` 을 붙입니다(`npx tyohnn@latest blocks --ref main`). 받기 전에 `tyohnn diff --ref main` 이
 무엇이 바뀌는지 보여 줍니다.
 
@@ -75,10 +75,10 @@ tyohnn use <system> --app apps/shell     # 시스템을 간다. 밀도 · 형태
 tyohnn theme <name> --app apps/shell      # 색만 간다. 시스템은 그대로
 tyohnn fonts --sans <id> --app apps/shell
 tyohnn icons <library> --app apps/shell
-tyohnn list                               # 고를 수 있는 시스템·색·아이콘·글꼴
+tyohnn list                               # 선택할 수 있는 시스템·색·아이콘·글꼴
 ```
 
-⚠ **여러 앱을 한꺼번에 가는 명령은 없습니다.** 앱이 늘면 앱마다 `--app` 을 주어 따로 돌립니다. 앱끼리
+⚠ **여러 앱을 한꺼번에 가는 명령은 없습니다.** 앱이 늘면 앱마다 `--app` 을 주어 따로 실행합니다. 앱끼리
 갈라진 채로 두지 않으려면 `tyohnn doctor` 로 확인하십시오 — 어느 앱이 무엇을 입었는지 한 줄씩 찍습니다.
 
 시스템과 색은 **별도 축입니다.** `loam + blue` 처럼 어느 색이든 어느 시스템에나 얹힙니다. 시스템이
@@ -139,7 +139,7 @@ node .claude/skills/ux-writing/scripts/scan-copy.mjs apps/shell/src packages/blo
   체크박스의 indeterminate 아이콘은 컴포넌트 TSX 에 박혀 있습니다. 3층으로 뚫으려 하지 말고,
   고쳐야 하면 tyohnn 에 올리십시오.
 - **사문 토큰이 남아 있습니다.** 아무도 읽지 않는 2층 토큰을 토큰 스캔이 경고로 보고합니다. 시스템은
-  여러 앱이 공유하는 스냅숏이라 이 앱이 안 쓴다고 지우지 않습니다. 경고이고 실패가 아닙니다.
+  여러 앱이 공유하는 스냅숏이라 이 앱이 안 쓴다고 삭제하지 않습니다. 경고이고 실패가 아닙니다.
 - **`packages/ui` 의 영어 글을 이 저장소에서 직접 우리말로 바꿨습니다**(2026-09-29 사용자 결정). 스크린리더 글과 기본 문구
   (`breadcrumb` · `carousel` · `command` · `dialog` · `sheet` · `message-scroller` · `pagination` · `questionnaire` · `spinner` · `sidebar`)
   입니다. 그래서 `tyohnn doctor` 가 이 파일들을 「로컬에서 바뀐 파일」로 알리고, 다음 CLI 명령은 이 파일들을 덮지 않고 비켜

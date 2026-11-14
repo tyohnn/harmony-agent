@@ -44,7 +44,7 @@ function Waiting()
     return <span aria-label="승인을 기다려요" className="ml-auto size-2 shrink-0 rounded-full bg-primary" />;
 }
 
-/** DM 한 줄의 틀. 그 배포와 나의 DM 세션으로 가고, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다 */
+/** DM 한 줄의 프레임. 그 배포와 나의 DM 세션으로 가고, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다 */
 function DirectLink({ direct, active, face }: { readonly direct: DirectRow; readonly active: boolean; readonly face: ReactNode })
 {
     return (

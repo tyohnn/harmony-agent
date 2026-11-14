@@ -37,7 +37,7 @@ export const readReviews = () =>
             {
                 const reviewer = file.slice(0, -5);
 
-                return [[reviewer, { reviewer, broken: `${file} 를 읽지 못했어요(${error instanceof Error ? error.message : "알 수 없는 까닭"})` }]];
+                return [[reviewer, { reviewer, broken: `${file} 를 읽지 못했어요(${error instanceof Error ? error.message : "알 수 없는 이유"})` }]];
             }
         }));
 };

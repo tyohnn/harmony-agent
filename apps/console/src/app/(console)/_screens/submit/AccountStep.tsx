@@ -11,7 +11,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { accountProblem, type AccountForm } from "@/lib/submit-form";
 
 /**
- * 리뷰 정보 시트의 「리뷰 계정」 단계(ChatGPT 의 Reviewer credentials 와 같다). 심사자가 앱에 들어가 연결하고 테스트 케이스를 돌릴 데모 계정이다.
+ * 리뷰 정보 시트의 「리뷰 계정」 단계(ChatGPT 의 Reviewer credentials 와 같다). 심사자가 앱에 들어가 연결하고 테스트 케이스를 실행할 데모 계정이다.
  *
  * ⚠ 비밀번호는 저장하면 커널이 봉인하고 다시 내보내지 않는다. 저장된 비밀번호가 있으면 칸은 비어 있고 「저장됨」으로 알리며, 비워 두면 그대로 둔다.
  * ⚠ 메일 방식은 심사용 메일(`reviewEmail`)이 정해져 있을 때만 선다.

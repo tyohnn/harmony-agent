@@ -7,7 +7,7 @@ export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "lo
 /**
  * Postgres 장부의 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직 · 로컬 계정(`os.local_account`).
  *
- * ⚠ 이 파일의 질의만 `tenant_id` 로 좁히지 않는다. 관문과 사람 없이 도는 길이 조직을 찾을 때만 쓴다.
+ * ⚠ 이 파일의 질의만 `tenant_id` 로 좁히지 않는다. 관문과 사람 없이 실행되는 길이 조직을 찾을 때만 쓴다.
  * ⚠ 목록은 조직 번호 차례다. 메모리 장부와 같다.
  */
 interface MembershipRow

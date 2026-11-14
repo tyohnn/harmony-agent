@@ -27,7 +27,7 @@ export interface FieldSpec
     readonly render?: React.ReactNode;
     /**
      * 보임 조건. 다른 필드의 값에 따라 이 필드를 감춘다. 온톨로지의 `$cond` 가 여기로 내려온다.
-     * 여럿이면 전부 참이어야 한다. 감춰진 필드의 값은 블록이 지우지 않는다 — 값의 주인은 호출부다.
+     * 여럿이면 전부 참이어야 한다. 감춰진 필드의 값은 블록이 삭제하지 않는다 — 값의 주인은 호출부다.
      */
     readonly when?: FieldCondition | ReadonlyArray<FieldCondition>;
 }

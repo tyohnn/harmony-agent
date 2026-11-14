@@ -5,7 +5,7 @@ import { type KernelConfig } from "../config";
 import { loggedAs } from "../failure";
 
 /**
- * 연결한 계정. 그 주인의 줄의 토큰으로 `openai/profile` 이 붙은 읽기 전용 도구를 불러 읽는다. 없거나 실패하면 `undefined` 다.
+ * 연결한 계정. 그 주인의 줄의 토큰으로 `openai/profile` 이 붙은 읽기 전용 도구를 호출해 읽는다. 없거나 실패하면 `undefined` 다.
  *
  * ⚠ 계정은 화면에 이름을 보이는 데만 쓴다. 토큰의 주인을 판정하는 데 쓰지 않는다. 주인은 금고의 줄이 정한다.
  */

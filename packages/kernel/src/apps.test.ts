@@ -168,7 +168,7 @@ afterAll(async () =>
 
 describe("앱", () =>
 {
-    it("설치한 앱은 장부에 남고, 같은 번호로 다시 설치하면 바뀌며, 지우면 빠진다", async () =>
+    it("설치한 앱은 장부에 남고, 같은 번호로 다시 설치하면 바뀌며, 삭제하면 빠진다", async () =>
     {
         expect((await installApp(manifest([]), config)).ok).toBe(true);
         expect((await installApp(manifest(["conversation.read"]), config)).ok).toBe(true);
@@ -177,13 +177,13 @@ describe("앱", () =>
         expect(await listApps(config)).toEqual([]);
     });
 
-    it("잘못된 매니페스트는 설치하지 않고 까닭을 돌려준다", async () =>
+    it("잘못된 매니페스트는 설치하지 않고 이유를 돌려준다", async () =>
     {
         expect(await installApp({ ...manifest([]), id: "Test_App" }, config)).toEqual({ ok: false, reason: "앱 번호는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." });
         expect(await listApps(config)).toEqual([]);
     });
 
-    it("녹취를 재생한 세션도 장부에 덧붙은 사건이 구독한 앱에 웹훅으로 간다. 훅은 가지 않고 본문에는 종류와 번호만 있다", async () =>
+    it("녹취를 재생한 세션도 장부에 덧붙은 이벤트가 구독한 앱에 웹훅으로 간다. 훅은 가지 않고 본문에는 종류와 번호만 있다", async () =>
     {
         await installApp(manifest([]), config);
         hooks.length = 0;
@@ -201,7 +201,7 @@ describe("앱", () =>
         expect((await appMessages("test-app", id, mine[2]?.token ?? "", config)).ok).toBe(true);
     });
 
-    it("그 앱 · 그 세션의 열쇠로 읽기 API 를 부르면 권한만큼의 대화가 오고, 다른 세션이나 다른 앱이나 끝난 열쇠는 거절한다", async () =>
+    it("그 앱 · 그 세션의 키로 읽기 API 를 호출하면 권한만큼의 대화가 오고, 다른 세션이나 다른 앱이나 끝난 키는 거절한다", async () =>
     {
         await installApp(manifest([]), config);
 
@@ -233,7 +233,7 @@ describe("앱", () =>
         expect(hooks.filter((hook) => hook.body.type === "session.ended").map((hook) => hook.body)).toEqual([expect.objectContaining({ type: "session.ended", session_id: id })]);
     });
 
-    it("화면 틀은 앱 서버에서 읽고, 화면이 부른 도구는 _meta 의 열쇠와 함께 그 앱 서버로 간다. visibility 에 app 이 없는 도구는 거절한다", async () =>
+    it("화면 프레임은 앱 서버에서 읽고, 화면이 호출한 도구는 _meta 의 키와 함께 그 앱 서버로 간다. visibility 에 app 이 없는 도구는 거절한다", async () =>
     {
         await installApp(manifest([]), config);
         toolCalls.length = 0;
@@ -246,13 +246,13 @@ describe("앱", () =>
         const called = await callAppTool("test-app", "add_card", { title: "빵" }, { [SESSION_META]: { id: "s1" } }, config);
 
         expect(called.ok && called.value).toMatchObject({ structuredContent: { ok: true } });
-        // ⚠ SDK 가 진행 알림을 받으려고 progressToken 을 함께 싣는다(화면이 부른 도구의 진행 · 7b)
+        // ⚠ SDK 가 진행 알림을 받으려고 progressToken 을 함께 싣는다(화면이 호출한 도구의 진행 · 7b)
         expect(toolCalls).toEqual([{ name: "add_card", meta: { [SESSION_META]: { id: "s1" }, progressToken: expect.any(Number) } }]);
         expect(await callAppTool("test-app", "secret", {}, {}, config)).toEqual({ ok: false, reason: "forbidden" });
         expect(await callAppTool("test-app", "nothing", {}, {}, config)).toEqual({ ok: false, reason: "not-found" });
     });
 
-    it("화면이 보낸 말은 그 세션에서 사람이 마지막으로 고른 모델 · 노력 · 권한 방식으로 나간다", async () =>
+    it("화면이 보낸 메시지는 그 세션에서 사람이 마지막으로 선택한 모델 · 노력 · 권한 방식으로 나간다", async () =>
     {
         await installApp(manifest([]), config);
 
@@ -266,13 +266,13 @@ describe("앱", () =>
         expect(events.filter((event) => event.kind === "user.said").map((event) => event.kind === "user.said" ? event.options : undefined)).toEqual([{ model: "haiku-5.5", effort: "low" }, { model: "haiku-5.5", effort: "low" }]);
     });
 
-    it("화면의 말 보내기와 문맥 붙이기는 권한 없이 된다(Claude · ChatGPT 처럼). 화면 상태와 문맥은 세션의 사건으로 남는다", async () =>
+    it("화면의 말 보내기와 문맥 붙이기는 권한 없이 된다(Claude · ChatGPT 처럼). 화면 상태와 문맥은 세션의 이벤트로 남는다", async () =>
     {
         await installApp(manifest([]), config);
 
         const id = await finishedSession();
 
-        expect(await widgetAction(id, "t1", { kind: "context", text: "골랐어요" }, config)).toBe("saved");
+        expect(await widgetAction(id, "t1", { kind: "context", text: "선택했어요" }, config)).toBe("saved");
         expect(await widgetAction(id, "t1", { kind: "state", state: { done: ["c1"] } }, config)).toBe("saved");
         expect(await widgetAction(id, "nope", { kind: "state", state: {} }, config)).toBe("missing");
         expect(await widgetAction(id, "t1", { kind: "message", text: "다음은?" }, config)).toBe("sent");

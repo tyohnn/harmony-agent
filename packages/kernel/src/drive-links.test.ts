@@ -22,7 +22,7 @@ import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 
 /**
- * 드라이브의 링크를 앱의 화면으로 연다(2026-11-06). 시험 앱 서버 하나가 `open_page`(화면 틀이 있는 도구)를 낸다. 같은 서버를 번호만 다르게 여러 앱으로
+ * 드라이브의 링크를 앱의 화면으로 연다(2026-11-06). 시험 앱 서버 하나가 `open_page`(화면 프레임이 있는 도구)를 낸다. 같은 서버를 번호만 다르게 여러 앱으로
  * 설치해 「열 수 있는 앱이 여럿」을 세운다.
  *
  * 앱: 문서 갑 · 문서 을(둘 다 `https://*.docs.example/*` 를 열고 「드라이브 링크 열기」에 동의함) · 조용한 앱(같은 패턴이지만 동의하지 않음) · 혼자 앱(`https://solo.example/*`).
@@ -151,7 +151,7 @@ afterAll(async () =>
 
 describe("드라이브의 링크 열기", () =>
 {
-    it("열 수 있는 앱이 없는 링크는 앱 서버도 바깥 주소도 부르지 않고 링크만 돌려준다(창이 패널과 새 탭으로 연다)", async () =>
+    it("열 수 있는 앱이 없는 링크는 앱 서버도 바깥 주소도 호출하지 않고 링크만 돌려준다(창이 패널과 새 탭으로 연다)", async () =>
     {
         const path = await saveLink("바깥", "https://elsewhere.example/a");
         const before = calls.length;
@@ -160,7 +160,7 @@ describe("드라이브의 링크 열기", () =>
         expect(calls.length).toBe(before);
     });
 
-    it("열 수 있는 앱이 하나여도 처음에는 고르게 하고(보안 리뷰 2026-11-06), 고르면 그 앱의 도구를 { url } 로 불러 화면의 틀 · 넣은 값 · 답을 돌려준다", async () =>
+    it("열 수 있는 앱이 하나여도 처음에는 선택하게 하고(보안 리뷰 2026-11-06), 선택하면 그 앱의 도구를 { url } 로 호출해 화면의 프레임 · 넣은 값 · 답을 돌려준다", async () =>
     {
         const path = await saveLink("혼자", "https://solo.example/board");
         const before = calls.length;
@@ -179,7 +179,7 @@ describe("드라이브의 링크 열기", () =>
         expect(calls.at(-1)).toEqual({ name: "open_page", args: { url: "https://solo.example/board" } });
     });
 
-    it("열 수 있는 앱이 여럿이면 처음에는 「드라이브 링크 열기」를 가진 앱만 세워 고르게 하고, 「항상 이 앱으로 열기」로 고르면 다음부터 고르지 않고 그 앱으로 연다", async () =>
+    it("열 수 있는 앱이 여럿이면 처음에는 「드라이브 링크 열기」를 가진 앱만 세워 선택하게 하고, 「항상 이 앱으로 열기」로 선택하면 다음부터 선택하지 않고 그 앱으로 연다", async () =>
     {
         const path = await saveLink("문서", "https://team.docs.example/plan");
 
@@ -193,7 +193,7 @@ describe("드라이브의 링크 열기", () =>
         expect(await openDriveLink(org, await saveLink("같은 호스트", "https://team.docs.example/other"), {}, config)).toMatchObject({ kind: "opened", opener: { appId: "docs-b" } });
     });
 
-    it("기억은 사람마다라, 같은 링크라도 다른 사람에게는 고르게 한다", async () =>
+    it("기억은 사람마다라, 같은 링크라도 다른 사람에게는 선택하게 한다", async () =>
     {
         const path = await saveLink("동료도", "https://team.docs.example/plan");
         const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
@@ -203,9 +203,9 @@ describe("드라이브의 링크 열기", () =>
         expect(await openDriveLink(org, path, {}, colleague)).toMatchObject({ kind: "choose" });
     });
 
-    it("「다른 앱으로 열기」는 기억을 지우고 다시 고르게 하며, 고르기만 하고 기억하지 않으면 다음에도 고르게 한다", async () =>
+    it("「다른 앱으로 열기」는 기억을 삭제하고 다시 선택하게 하며, 선택하기만 하고 기억하지 않으면 다음에도 선택하게 한다", async () =>
     {
-        const path = await saveLink("다시 고르기", "https://wiki.docs.example/a");
+        const path = await saveLink("다시 선택하기", "https://wiki.docs.example/a");
 
         await openDriveLink(org, path, { appId: "docs-a", remember: true }, config);
 
@@ -214,7 +214,7 @@ describe("드라이브의 링크 열기", () =>
         expect(await openDriveLink(org, path, {}, config)).toMatchObject({ kind: "choose" });
     });
 
-    it("기억한 앱의 「드라이브 링크 열기」 동의를 거두면 다음 열기부터 그 앱은 빠지고, 남은 앱이 하나여도 다시 고르게 한다", async () =>
+    it("기억한 앱의 「드라이브 링크 열기」 동의를 거두면 다음 열기부터 그 앱은 빠지고, 남은 앱이 하나여도 다시 선택하게 한다", async () =>
     {
         const path = await saveLink("거두기", "https://notes.docs.example/a");
 
@@ -227,7 +227,7 @@ describe("드라이브의 링크 열기", () =>
         await setAppGrant("docs-b", ["drive.open"], config);
     });
 
-    it("링크를 여는 도구가 읽기 전용(readOnlyHint)이 아니면 부르지 않고 열지 못했다고 답한다(보안 리뷰 2026-11-06)", async () =>
+    it("링크를 여는 도구가 읽기 전용(readOnlyHint)이 아니면 호출하지 않고 열지 못했다고 답한다(보안 리뷰 2026-11-06)", async () =>
     {
         await installWithConsent(app("writer", "쓰는 앱", ["https://writer.example/*"], "save_page"), ["drive.open"], config);
 
@@ -237,7 +237,7 @@ describe("드라이브의 링크 열기", () =>
         expect(calls.length).toBe(before);
     });
 
-    it("고른 도구에 화면이 없으면 열지 못했다고 답한다", async () =>
+    it("선택한 도구에 화면이 없으면 열지 못했다고 답한다", async () =>
     {
         expect(await openDriveLink(org, await saveLink("화면 없음", "https://plain.example/x"), { appId: "no-view" }, config)).toMatchObject({ kind: "failed", reason: "no-widget" });
     });
@@ -250,7 +250,7 @@ describe("드라이브의 링크 열기", () =>
         expect(await openDriveLink(org, "메모.md", {}, config)).toEqual({ kind: "none", link: { url: "메모.md", title: "메모.md" } });
     });
 
-    it("에이전트가 drive.read 로 링크 파일을 읽으면 주소와, 그 주소를 열 수 있는 앱과 모델이 부를 도구 이름을 함께 받는다", async () =>
+    it("에이전트가 drive.read 로 링크 파일을 읽으면 주소와, 그 주소를 열 수 있는 앱과 모델이 호출할 도구 이름을 함께 받는다", async () =>
     {
         const path = await saveLink("에이전트", "https://solo.example/cards");
         const instanceId = await hireInLedger(config, "정리 담당");
@@ -322,7 +322,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
 
     const tokenOf = (url: string): string => new URL(url).searchParams.get("token") ?? "";
 
-    it("열 수 있는 앱이 없는 형식은 앱 서버를 부르지 않고 none 으로 답한다(창이 미리 보기로 둔다)", async () =>
+    it("열 수 있는 앱이 없는 형식은 앱 서버를 호출하지 않고 none 으로 답한다(창이 미리 보기로 둔다)", async () =>
     {
         const path = await saveFile("문서/메모.txt", "안녕", "text/plain");
         const before = calls.length;
@@ -331,7 +331,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(calls.length).toBe(before);
     });
 
-    it("형식이 맞고 「드라이브 링크 열기」에 동의한 앱만 세워 고르게 하고, 고르면 서명한 내려받기 주소와 이름 · 형식을 넣어 도구를 부른다", async () =>
+    it("형식이 맞고 「드라이브 링크 열기」에 동의한 앱만 세워 선택하게 하고, 선택하면 서명한 다운로드하기 주소와 이름 · 형식을 넣어 도구를 호출한다", async () =>
     {
         const path = await saveFile("계약/계약서.pdf", "%PDF-1.4 계약", "application/pdf");
 
@@ -402,7 +402,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect((await readSignedDrive(again, systemConfig())).ok).toBe(true);
     });
 
-    it("토큰이 가리키는 조직의 파일만 읽고, 다른 조직의 설정으로 불러도 그 줄의 조직으로 읽는다", async () =>
+    it("토큰이 가리키는 조직의 파일만 읽고, 다른 조직의 설정으로 호출해도 그 줄의 조직으로 읽는다", async () =>
     {
         const path = await saveFile("계약/조직.pdf", "%PDF 조직", "application/pdf");
         const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url);
@@ -445,7 +445,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(read.ok && new TextDecoder().decode(read.bytes)).toBe("%PDF 첫 판");
     });
 
-    it("「항상 이 앱으로 열기」는 형식마다 한 줄이라, 같은 형식의 다른 파일은 고르지 않고 열고 다른 형식은 고르게 한다", async () =>
+    it("「항상 이 앱으로 열기」는 형식마다 한 줄이라, 같은 형식의 다른 파일은 선택하지 않고 열고 다른 형식은 선택하게 한다", async () =>
     {
         const first = await saveFile("기억/하나.pdf", "%PDF 1", "application/pdf");
         const second = await saveFile("기억/둘.pdf", "%PDF 2", "application/pdf");

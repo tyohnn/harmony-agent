@@ -17,7 +17,7 @@ import { createTeam } from "./teams";
 import { openThread, replyThread, widgetThreads } from "./widget-comments";
 
 /**
- * 댓글로 에이전트 부르기(2026-11-09, 2b). 녹취를 재생해 차례를 돌린다. 「할 일 카드를 보여 줘」 녹취가 화면(toolu_board)을 세우고,
+ * 댓글로 에이전트 멘션하기(2026-11-09, 2b). 녹취를 재생해 턴을 실행한다. 「할 일 카드를 보여 줘」 녹취가 화면(toolu_board)을 세우고,
  * 「@하모니 …」 녹취가 답한다.
  */
 let root = "";
@@ -116,9 +116,9 @@ const eventsOf = async (id: string): Promise<ReadonlyArray<SessionEvent>> => (aw
 const saids = async (id: string): Promise<ReadonlyArray<Extract<SessionEvent, { kind: "user.said" }>>> =>
     (await eventsOf(id)).filter((event): event is Extract<SessionEvent, { kind: "user.said" }> => event.kind === "user.said");
 
-describe("댓글로 에이전트 부르기", () =>
+describe("댓글로 에이전트 멘션하기", () =>
 {
-    it("@에이전트를 부른 댓글은 스레드에 남고, 그 세션에 발췌와 함께 말로 들어가며 부른 사람이 그 차례의 보낸 이(승인하는 사람)다", async () =>
+    it("@에이전트를 멘션한 댓글은 스레드에 남고, 그 세션에 발췌와 함께 말로 들어가며 호출한 사람이 그 턴의 보낸 이(승인하는 사람)다", async () =>
     {
         const dm = await dmWithWidget();
         const opened = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: ASK }, jisu);
@@ -133,7 +133,7 @@ describe("댓글로 에이전트 부르기", () =>
         expect(said?.excerpts).toEqual([`${HEAD}\n${WHERE}`]);
     });
 
-    it("그 차례가 끝나면 마지막 답이 스레드에 에이전트의 댓글로 서고, 부른 사람을 적는다", async () =>
+    it("그 턴이 끝나면 마지막 답이 스레드에 에이전트의 댓글로 서고, 호출한 사람을 적는다", async () =>
     {
         const dm = await dmWithWidget();
         const opened = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: "이 카드 이름을 바꿔 주세요" }, jisu);
@@ -153,7 +153,7 @@ describe("댓글로 에이전트 부르기", () =>
         expect((await saids(dm)).at(-1)?.excerpts).toEqual([`${HEAD}\n${WHERE}\n김지수: 이 카드 이름을 바꿔 주세요`]);
     });
 
-    it("차례가 실패하거나 멈추면 스레드에 답을 달지 않는다", async () =>
+    it("턴이 실패하거나 멈추면 스레드에 답을 달지 않는다", async () =>
     {
         const dm = await dmWithWidget();
         const failed = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: "@하모니 실패해 줘" }, jisu);
@@ -176,10 +176,10 @@ describe("댓글로 에이전트 부르기", () =>
         expect((await eventsOf(dm)).map((event) => event.kind)).toEqual(expect.arrayContaining(["session.failed", "turn.interrupted"]));
     });
 
-    it("도는 차례가 있으면 부른 말은 대기열에 서고, 그 말의 차례가 끝난 뒤에 답이 선다", async () =>
+    it("실행되는 턴이 있으면 호출한 말은 대기열에 서고, 그 말의 턴이 끝난 뒤에 답이 선다", async () =>
     {
         const dm = await dmWithWidget();
-        // 녹취의 사건 사이(250ms 씩)를 그대로 기다려 첫 차례가 도는 동안 둘째 댓글이 닿게 한다
+        // 녹취의 이벤트 사이(250ms 씩)를 그대로 기다려 첫 턴이 실행되는 동안 둘째 댓글이 닿게 한다
         const opened = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: "@하모니 천천히 봐 줘" }, { ...jisu, replaySpeed: 0.001 });
         const queued = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: ASK }, jisu);
 
@@ -193,7 +193,7 @@ describe("댓글로 에이전트 부르기", () =>
         expect(answered?.comments.map((comment) => comment.body)).toEqual([ASK, "「우유 두 통」으로 바꿨어요"]);
     });
 
-    it("채널 세션에서 구성원이 아니면 에이전트를 부르지 못한다(forbidden). 남의 DM 은 404 다", async () =>
+    it("채널 세션에서 구성원이 아니면 에이전트를 멘션하지 못한다(forbidden). 남의 DM 은 404 다", async () =>
     {
         const dm = await dmWithWidget();
         const team = await createTeam("공개 의논", jisu, NOW, { visibility: "public" });
@@ -225,7 +225,7 @@ describe("댓글로 에이전트 부르기", () =>
         await openThread(dm, "toolu_board", { anchor: ANCHOR, body: "@카피 봐 줘" }, jisu);
         await settle(dm);
 
-        // 앱 웹훅은 세션의 사건에서 짓는다(`webhooks.ts`). 사건이 늘지 않았으면 모델에도 웹훅에도 가지 않았다
+        // 앱 웹훅은 세션의 이벤트에서 짓는다(`webhooks.ts`). 이벤트가 늘지 않았으면 모델에도 웹훅에도 가지 않았다
         expect(await eventsOf(dm)).toHaveLength(before.length);
     });
 });

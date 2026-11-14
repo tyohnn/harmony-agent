@@ -28,10 +28,10 @@ import { paths } from "@/lib/paths";
 
 /**
  * 사용자 지정 › 깃허브(2026-11-08). 조직의 깃허브 앱 설치와 그 설치가 닿는 저장소. 소유자는 설치하고 풀며, 구성원은 저장소만 본다.
- * 환경 양식의 「저장소」 칸이 이 목록에서 고른다.
+ * 환경 양식의 「저장소」 칸이 이 목록에서 선택한다.
  *
  * ⚠ 「설치하기」는 창구(`/api/github/install`)로 문서를 옮긴다. 깃허브의 설치 화면을 거쳐 콜백이 `?result=` 로 돌려준다.
- * ⚠ 여기서 푸는 것은 이 조직이 그 설치를 쓰지 않게 하는 것이다. 깃허브에 설치된 앱은 깃허브에서 지운다.
+ * ⚠ 여기서 푸는 것은 이 조직이 그 설치를 쓰지 않게 하는 것이다. 깃허브에 설치된 앱은 깃허브에서 삭제한다.
  * ⚠ **값은 서버가 읽어 넘기고**(`customize/github/_lib/loadGithub.ts`, `view` 가 `null` 이면 기다리는 얼굴) 삭제는 Server Action 이다. 끝나면 서버가 다시 그린다(2026-11-12).
  */
 export function GithubScreen({ view, result }: { readonly view: GithubView | null; readonly result?: string | undefined })

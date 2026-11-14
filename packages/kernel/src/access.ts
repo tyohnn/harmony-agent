@@ -7,8 +7,8 @@ import type { KernelConfig } from "./config";
  * 선 자리를 장부에서 읽어 넘기는 일을 이 파일이 맡는다.
  *
  * ⚠ **세션이 선 자리는 세션의 기록으로만 찾는다.** 스레드의 세션이면 뿌리 메시지의 채널, 코디네이터의 채널 세션이면 머리에 적은 채널,
- *    옛 프로젝트의 스레드면 그 프로젝트의 채널이다. 한 번 정해지면 바뀌지 않아 도는 세션은 메모리에 들고 다닌다(`LiveSession.seat`).
- * ⚠ 명부는 부를 때마다 장부에서 다시 읽는다. 채널에 들어오거나 빠진 일이 다음 판정부터 맞는다.
+ *    옛 프로젝트의 스레드면 그 프로젝트의 채널이다. 한 번 정해지면 바뀌지 않아 실행되는 세션은 메모리에 들고 다닌다(`LiveSession.seat`).
+ * ⚠ 명부는 호출할 때마다 장부에서 다시 읽는다. 채널에 들어오거나 빠진 일이 다음 판정부터 맞는다.
  */
 export interface FullRoster extends Roster
 {
@@ -67,7 +67,7 @@ export const audienceOfSession = async (sessionId: string, config: KernelConfig)
 };
 
 /**
- * 그 세션의 에이전트가 꺼낼 수 있는 범위의 재료(12b): 세션의 청중과 조직의 명부. 시스템 도구와 드라이브 API 가 세션의 이름으로 부를 때
+ * 그 세션의 에이전트가 꺼낼 수 있는 범위의 재료(12b): 세션의 청중과 조직의 명부. 시스템 도구와 드라이브 API 가 세션의 이름으로 호출할 때
  * 도메인의 `audienceSeesChannel` · `audienceSeesSpace` 에 넘긴다. 세션이 없으면 `undefined` 다.
  */
 export interface SessionRange
@@ -83,11 +83,11 @@ export const rangeOfSession = async (sessionId: string, config: KernelConfig): P
     return audience === undefined ? undefined : { audience, roster };
 };
 
-/** 부르는 쪽이 그 자리의 세션을 보는가. 시스템은 명부를 읽지 않고 본다 */
+/** 호출하는 쪽이 그 자리의 세션을 보는가. 시스템은 명부를 읽지 않고 본다 */
 export const seesSeat = async (seat: SessionSeat, config: KernelConfig, roster?: Roster): Promise<boolean> =>
     config.principal.kind === "system" || canSeeSession(config.principal, seat, roster ?? await rosterOf(config));
 
-/** 부르는 쪽이 볼 수 있는 세션만 남긴다. 명부는 한 번만 읽는다 */
+/** 호출하는 쪽이 볼 수 있는 세션만 남긴다. 명부는 한 번만 읽는다 */
 export const visibleRecords = async <T extends SeatSource>(records: ReadonlyArray<T>, config: KernelConfig): Promise<ReadonlyArray<T>> =>
 {
     if (config.principal.kind === "system" || records.length === 0)
@@ -101,7 +101,7 @@ export const visibleRecords = async <T extends SeatSource>(records: ReadonlyArra
     return records.filter((_, index) => canSeeSession(config.principal, seats[index] ?? {}, roster));
 };
 
-/** 부르는 쪽이 그 채널을 보는가 */
+/** 호출하는 쪽이 그 채널을 보는가 */
 export const visibleChannel = async (channel: ChannelScope, config: KernelConfig, roster?: Roster): Promise<boolean> =>
     canSeeChannel(config.principal, channel, roster ?? await rosterOf(config));
 

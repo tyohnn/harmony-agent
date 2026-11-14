@@ -9,14 +9,14 @@ import { loadSession } from "./registry";
 import { sendMessage, type SendResult } from "./turns";
 
 /**
- * 댓글로 에이전트 부르기(2026-11-09, 2b, `docs/decisions/2026-11-09-앱-화면의-댓글은-세션을-보는-사람이-함께-보는-스레드다.md`).
+ * 댓글로 에이전트 멘션하기(2026-11-09, 2b, `docs/decisions/2026-11-09-앱-화면의-댓글은-세션을-보는-사람이-함께-보는-스레드다.md`).
  *
- * ⚠ **부를 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다.** 댓글에 그 배포의 이름을 `@이름` 으로 적었을 때만 부른다(`mentionsAgent`).
- * ⚠ **부른 댓글은 그 세션에 사람의 말로 들어간다.** 글은 부른 댓글이고 발췌에 화면 · 고정점 · 앞의 댓글을 싣는다(`commentCall`). 보낸 이는 부른 사람이라
- *    그 차례의 승인도 그 사람이 한다. 말에는 스레드의 출처(`comment.threadId`)를 싣는다. 도는 차례가 있으면 대기열에 선다.
- * ⚠ **그 차례가 끝나면 마지막 답이 스레드에 에이전트의 댓글로 선다**(`recordCommentTurn`, `turns.ts` 의 차례 끝). 실패하거나 멈춘 차례는 답을 달지 않는다.
- *    답은 댓글의 상한(2,000자)에서 자른다. 쓴 이는 그 배포, 부른 사람은 `viaPerson` 이다.
- * ⚠ 누가 부를 수 있는지는 댓글을 쓸 수 있는지와 같다. 부르기 전에 `widget-comments.ts` 가 보기와 쓰기(채널의 구성원)를 판정한다.
+ * ⚠ **멘션할 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다.** 댓글에 그 배포의 이름을 `@이름` 으로 적었을 때만 멘션한다(`mentionsAgent`).
+ * ⚠ **멘션한 댓글은 그 세션에 사람의 메시지로 들어간다.** 글은 멘션한 댓글이고 발췌에 화면 · 고정점 · 앞의 댓글을 싣는다(`commentCall`). 보낸 이는 호출한 사람이라
+ *    그 턴의 승인도 그 사람이 한다. 말에는 스레드의 출처(`comment.threadId`)를 싣는다. 실행되는 턴이 있으면 대기열에 선다.
+ * ⚠ **그 턴이 끝나면 마지막 답이 스레드에 에이전트의 댓글로 선다**(`recordCommentTurn`, `turns.ts` 의 턴 끝). 실패하거나 멈춘 턴은 답을 달지 않는다.
+ *    답은 댓글의 상한(2,000자)에서 자른다. 쓴 이는 그 배포, 호출한 사람은 `viaPerson` 이다.
+ * ⚠ 누가 호출할 수 있는지는 댓글을 쓸 수 있는지와 같다. 호출하기 전에 `widget-comments.ts` 가 보기와 쓰기(채널의 구성원)를 판정한다.
  */
 export const callFromComment = async (thread: WidgetThreadView, config: KernelConfig): Promise<SendResult | "not-called"> =>
 {
@@ -36,7 +36,7 @@ export const callFromComment = async (thread: WidgetThreadView, config: KernelCo
     return sendMessage(thread.sessionId, { text: call.text, excerpts: call.excerpts, comment: { threadId: thread.id }, ...(options === undefined ? {} : { options }) }, config);
 };
 
-/** 차례의 마지막 답. 끝난 차례의 결과가 먼저이고, 없으면 그 차례의 글을 잇는다 */
+/** 턴의 마지막 답. 끝난 턴의 결과가 먼저이고, 없으면 그 턴의 글을 잇는다 */
 const answerOf = (turn: ReadonlyArray<SessionEvent>): string | undefined =>
 {
     const finished = turn.find((event): event is Extract<SessionEvent, { kind: "session.finished" }> => event.kind === "session.finished");
@@ -64,9 +64,9 @@ const answerOf = (turn: ReadonlyArray<SessionEvent>): string | undefined =>
 const clip = (text: string): string => (text.length <= COMMENT_MAX ? text : `${text.slice(0, COMMENT_MAX - 1)}…`);
 
 /**
- * 끝난 차례가 댓글에서 부른 말로 시작했으면 마지막 답을 그 스레드에 에이전트의 댓글로 단다. 단 답이 있으면 `true` 다.
+ * 끝난 턴이 댓글에서 호출한 말로 시작했으면 마지막 답을 그 스레드에 에이전트의 댓글로 단다. 단 답이 있으면 `true` 다.
  *
- * ⚠ 스레드가 그사이 지워졌으면 달지 않는다(장부가 없는 스레드에는 적지 않는다).
+ * ⚠ 스레드가 그사이 삭제됐으면 달지 않는다(장부가 없는 스레드에는 적지 않는다).
  */
 export const recordCommentTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, instanceId: string | undefined, config: KernelConfig, now: Date = new Date()): Promise<boolean> =>
 {

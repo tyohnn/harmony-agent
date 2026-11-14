@@ -108,7 +108,7 @@ describe("canCommitTransition", () =>
         expect(canCommitTransition(strict, "in_progress", "고객이 더 물어 왔습니다")).toBe(true);
     });
 
-    it("사유를 받지 않기로 한 전이는 고르는 것으로 끝난다", () =>
+    it("사유를 받지 않기로 한 전이는 선택하는 것으로 끝난다", () =>
     {
         expect(canCommitTransition({ ...TRANSITION, reason: "none" }, "completed", "")).toBe(true);
         expect(canCommitTransition(TRANSITION, "completed", "")).toBe(true);

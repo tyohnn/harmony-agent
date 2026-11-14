@@ -7,7 +7,7 @@ import { read } from "./request";
 import { isIssueKind } from "./templates";
 
 /**
- * 템플릿 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다.
+ * 템플릿 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽는다.
  *
  * ⚠ 저장 · 계획 · 넣기가 422 로 답하면 고칠 곳(`issues`)을 함께 읽어 돌려준다. 화면은 그 자리 아래에 문구를 적는다.
  */
@@ -82,7 +82,7 @@ export type PlanView = typeof PlanView.Type;
 
 const Person = Schema.Struct({ userId: Schema.String, name: Schema.String });
 
-/** 넣을 수 있는 조직(지금 조직이 맨 앞)과 조직마다 승인자로 고를 사람. `people` 은 지금 조직의 사람이다 */
+/** 넣을 수 있는 조직(지금 조직이 맨 앞)과 조직마다 승인자로 선택할 사람. `people` 은 지금 조직의 사람이다 */
 export const InjectContext = Schema.Struct({
     organizations: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, people: Schema.optionalKey(Schema.Array(Person)) })),
     people: Schema.Array(Person),
@@ -113,9 +113,9 @@ const asIssues = (rows: ReadonlyArray<{ readonly kind: string; readonly at: stri
 
 /**
  * 창구의 답(상태 · 몸)을 고칠 곳이 함께 올 수 있는 갈래로 읽는다. 422 의 몸에 `issues` 가 실렸으면 알려진 종류만 고칠 곳으로 받고,
- * 그 밖의 실패는 창구가 적은 까닭(없으면 기본 글)을 싣는다. Server Action(`(app)/_lib/templateActions.ts`)이 쓴다.
+ * 그 밖의 실패는 창구가 적은 이유(없으면 기본 글)를 싣는다. Server Action(`(app)/_lib/templateActions.ts`)이 쓴다.
  *
- * ⚠ 409(그사이 바뀜)는 까닭의 글과 상태 번호를 그대로 싣는다. 화면이 상태 번호로 갈래를 고른다.
+ * ⚠ 409(그사이 바뀜)는 이유의 글과 상태 번호를 그대로 싣는다. 화면이 상태 번호로 갈래를 선택한다.
  */
 export const checkedOf = <A, I>(schema: Schema.Codec<A, I>, status: number, body: unknown): Checked<A> =>
 {

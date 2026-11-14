@@ -6,21 +6,21 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 
 /**
  * 브라우저 스트림의 문지기(13b). 자리의 샌드박스에서 agent-browser 의 스트림(`127.0.0.1:9223`, localhost 출처만 받는다) 앞에 서서,
- * 바깥(창)에서 들어온 WebSocket 의 첫 말에 실린 보기 열쇠를 확인한 뒤 스트림으로 잇는다. 샌드박스의 포트 하나(`9224`)가 이 문지기로 열린다
+ * 바깥(창)에서 들어온 WebSocket 의 첫 메시지에 실린 보기 키를 확인한 뒤 스트림으로 잇는다. 샌드박스의 포트 하나(`9224`)가 이 문지기로 열린다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
- * ⚠ **판정하지 않는다.** 누가 이 자리의 브라우저를 볼 수 있는지는 서버가 정하고, 서버는 허락한 열쇠의 **해시**와 만료만 보기 목록(`viewers.json`)에 적는다.
- *    문지기는 그 목록에 있는 열쇠인지만 본다. 샌드박스의 셸이 목록을 읽어도 열쇠 원문은 나오지 않는다.
- * ⚠ 열쇠는 첫 말(`{"type":"viewer","token":…}`)로만 받고 주소에 싣지 않는다. 주소는 Vercel 의 라우트 로그에 남는다.
- * ⚠ 이어진 뒤에는 양쪽의 말을 바꾸지 않고 그대로 넘긴다. 사람이 보내는 입력(`input_*`)이 없는 채로 `idleMs` 가 지나면 끊고, 열쇠가 만료되어도 끊는다.
- *    끊어야 샌드박스의 유휴 시간이 돌아 멈춘다.
+ * ⚠ **판정하지 않는다.** 누가 이 자리의 브라우저를 볼 수 있는지는 서버가 정하고, 서버는 허락한 키의 **해시**와 만료만 보기 목록(`viewers.json`)에 적는다.
+ *    문지기는 그 목록에 있는 열쇠인지만 본다. 샌드박스의 셸이 목록을 읽어도 키 원문은 나오지 않는다.
+ * ⚠ 키는 첫 메시지(`{"type":"viewer","token":…}`)로만 받고 주소에 싣지 않는다. 주소는 Vercel 의 라우트 로그에 남는다.
+ * ⚠ 이어진 뒤에는 양쪽의 말을 바꾸지 않고 그대로 넘긴다. 사람이 보내는 입력(`input_*`)이 없는 채로 `idleMs` 가 지나면 끊고, 키가 만료되어도 끊는다.
+ *    끊어야 샌드박스의 유휴 시간이 실행되어 멈춘다.
  * ⚠ 스트림에 이을 때 `Origin` 을 `http://127.0.0.1` 로 보낸다. agent-browser 의 스트림은 그 출처만 받는다.
  */
 export const GATE_PORT = 9224;
 
 export const STREAM_PORT = 9223;
 
-/** 첫 말을 기다리는 시간 */
+/** 첫 메시지를 기다리는 시간 */
 const HELLO_MS = 5000;
 
 const Viewers = Schema.Struct({ viewers: Schema.Array(Schema.Struct({ hash: Schema.String, expiresAt: Schema.Number })) });
@@ -31,7 +31,7 @@ const decodeViewers = Schema.decodeUnknownOption(Schema.fromJsonString(Viewers))
 
 const decodeHello = Schema.decodeUnknownOption(Schema.fromJsonString(Hello));
 
-/** 보기 열쇠의 해시. 서버가 목록에 적는 것과 문지기가 견주는 것이 같다 */
+/** 보기 키의 해시. 서버가 목록에 적는 것과 문지기가 견주는 것이 같다 */
 export const viewerHash = (token: string): string => createHash("sha256").update(token).digest("hex");
 
 /** 보기 목록의 글. 만료된 줄은 걷고 새 줄을 더한다. 읽지 못하는 글이면 새 줄만 둔다 */
@@ -43,7 +43,7 @@ export const viewersFileWith = (existing: string | undefined, viewer: { readonly
     return `${JSON.stringify({ viewers: [...kept, viewer] })}\n`;
 };
 
-/** 열쇠가 목록에 있고 아직 살아 있으면 그 만료 시각, 아니면 `undefined` */
+/** 키가 목록에 있고 아직 살아 있으면 그 만료 시각, 아니면 `undefined` */
 export const viewerExpiry = (file: string | undefined, token: string, now: number): number | undefined =>
 {
     const parsed = file === undefined ? undefined : Option.getOrUndefined(decodeViewers(file));
@@ -81,7 +81,7 @@ export interface Gate
     readonly close: () => Promise<void>;
 }
 
-/** 문지기를 띄운다. 돌려주는 포트는 `0` 을 주었을 때 OS 가 고른 것이다(테스트) */
+/** 문지기를 띄운다. 돌려주는 포트는 `0` 을 주었을 때 OS 가 선택한 것이다(테스트) */
 export const startGate = (options: GateOptions): Promise<Gate> =>
     new Promise((resolve, reject) =>
     {
@@ -91,7 +91,7 @@ export const startGate = (options: GateOptions): Promise<Gate> =>
         server.on("error", reject);
         server.on("connection", (client) =>
         {
-            const hello = setTimeout(() => client.close(4401, "보기 열쇠가 없어요"), HELLO_MS);
+            const hello = setTimeout(() => client.close(4401, "보기 키가 없어요"), HELLO_MS);
 
             client.once("message", (data) =>
             {
@@ -102,7 +102,7 @@ export const startGate = (options: GateOptions): Promise<Gate> =>
 
                 if (expiresAt === undefined)
                 {
-                    client.close(4401, "보기 열쇠가 맞지 않아요");
+                    client.close(4401, "보기 키가 맞지 않아요");
 
                     return;
                 }
@@ -179,7 +179,7 @@ const bridge = (client: WebSocket, upstreamUrl: string, expiresAt: number, idleM
         idle = setTimeout(() => closeBoth(4408, "입력이 없어 닫았어요"), idleMs);
     };
 
-    const expiry = setTimeout(() => closeBoth(4401, "보기 열쇠가 만료됐어요"), Math.max(0, expiresAt - now()));
+    const expiry = setTimeout(() => closeBoth(4401, "보기 키가 만료됐어요"), Math.max(0, expiresAt - now()));
 
     touch();
 

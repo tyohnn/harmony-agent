@@ -17,9 +17,9 @@ import { bearerFor } from "./credentials";
 
 /**
  * 원격 앱 서버의 OAuth 2.1(7b-2). 시험 앱 서버(`testing/oauth-app.ts`)가 MCP 서버 · 보호 자원 메타데이터 · 인가 서버를 함께 맡는다.
- * 사람의 브라우저는 인가 주소를 넘겨주기 없이 부르고 `Location` 의 콜백을 그대로 커널에 넘기는 것으로 흉내 낸다.
+ * 사람의 브라우저는 인가 주소를 넘겨주기 없이 호출하고 `Location` 의 콜백을 그대로 커널에 넘기는 것으로 흉내 낸다.
  *
- * ⚠ 금고의 열쇠는 고정한 시험 열쇠다(`KERNEL_VAULT_KEY`). 창의 바깥 주소는 루프백 http 라서 등록은 동적 등록으로 떨어진다.
+ * ⚠ 금고의 키는 고정한 시험 키다(`KERNEL_VAULT_KEY`). 창의 바깥 주소는 루프백 http 라서 등록은 동적 등록으로 떨어진다.
  */
 const TEST_KEY = Buffer.alloc(32, 7).toString("base64");
 const saved = { key: process.env.KERNEL_VAULT_KEY, publicUrl: process.env.OS_PUBLIC_URL };
@@ -38,7 +38,7 @@ const serve = async (options: Partial<OAuthAppOptions> = {}, manifest: Record<st
     return app;
 };
 
-/** 「연결하기」부터 콜백까지. 사람의 브라우저 대신 인가 주소를 부르고 넘겨받은 콜백을 커널에 준다 */
+/** 「연결하기」부터 콜백까지. 사람의 브라우저 대신 인가 주소를 호출하고 넘겨받은 콜백을 커널에 준다 */
 const connect = async (appId = "secure-app", tamper: (params: URLSearchParams) => void = () => undefined): Promise<ConnectFinish> =>
 {
     const started = await startAppConnect(appId, { returnTo: "/sessions/abc", holder: "org" }, config);
@@ -191,7 +191,7 @@ describe("연결하기", () =>
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toBeUndefined();
     });
 
-    it("콜백의 state 가 다르면 흐름을 지우지 않아, 사람이 진행 중인 흐름은 그대로 마친다", async () =>
+    it("콜백의 state 가 다르면 흐름을 삭제하지 않아, 사람이 진행 중인 흐름은 그대로 마친다", async () =>
     {
         const server = await serve();
         const started = await startAppConnect("secure-app", { holder: "org" }, config);
@@ -263,7 +263,7 @@ describe("갱신과 다시 연결", () =>
         expect(second?.status).toBe("connected");
     });
 
-    it("실물 차례는 토큰이 10분보다 적게 남았으면 차례 앞에 갱신해, 모델 길의 머리와 화면 길이 새 토큰을 싣는다", async () =>
+    it("실물 턴은 토큰이 10분보다 적게 남았으면 턴 앞에 갱신해, 모델 길의 머리와 화면 길이 새 토큰을 싣는다", async () =>
     {
         const server = await serve({ tokenTtlSec: 300 });
 
@@ -277,7 +277,7 @@ describe("갱신과 다시 연결", () =>
         expect(lastAuthorization(server)).toBe(header);
     });
 
-    it("갱신이 함께 불려도 인가 서버에는 한 번만 간다(돌리는 갱신 토큰을 두 번 내밀지 않는다)", async () =>
+    it("갱신이 함께 불려도 인가 서버에는 한 번만 간다(실행하는 갱신 토큰을 두 번 내밀지 않는다)", async () =>
     {
         const server = await serve({ tokenTtlSec: 30 });
 
@@ -290,7 +290,7 @@ describe("갱신과 다시 연결", () =>
         expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(1);
     });
 
-    it("갱신은 장부의 잠금 안에서 하고, 잠금을 기다린 쪽은 다른 쪽(다른 서버)이 갱신한 토큰을 다시 읽어 써서 돌리는 갱신 토큰을 두 번 내밀지 않는다", async () =>
+    it("갱신은 장부의 잠금 안에서 하고, 잠금을 기다린 쪽은 다른 쪽(다른 서버)이 갱신한 토큰을 다시 읽어 써서 실행하는 갱신 토큰을 두 번 내밀지 않는다", async () =>
     {
         const server = await serve();
 
@@ -325,7 +325,7 @@ describe("갱신과 다시 연결", () =>
         expect(after?.sealed).not.toBe(before?.sealed);
     });
 
-    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고, 장부가 다른 까닭으로 실패하면 잠시 쓸 수 없다고 답하며, 둘 다 연결 상태를 바꾸지 않는다", async () =>
+    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고, 장부가 다른 이유로 실패하면 잠시 쓸 수 없다고 답하며, 둘 다 연결 상태를 바꾸지 않는다", async () =>
     {
         const server = await serve({ tokenTtlSec: 30 });
 
@@ -341,7 +341,7 @@ describe("갱신과 다시 연결", () =>
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
     });
 
-    it("서버가 401 로 토큰을 거절하면 한 번 갱신해 다시 부른다", async () =>
+    it("서버가 401 로 토큰을 거절하면 한 번 갱신해 다시 호출한다", async () =>
     {
         const server = await serve();
 
@@ -367,7 +367,7 @@ describe("갱신과 다시 연결", () =>
         expect((await appTurn([manifest], "s1", context(), config)).servers).toEqual({});
     });
 
-    it("전송의 403 insufficient_scope 는 그 도구만 막고 연결은 연결됨 그대로이며 같은 연결의 다른 도구는 그대로 불린다", async () =>
+    it("전송의 403 insufficient_scope 는 그 도구만 막고 연결은 연결됨 그대로이며 같은 연결의 다른 도구는 그대로 호출된다", async () =>
     {
         const server = await serve({ grantScope: "cards.read" });
 
@@ -380,13 +380,13 @@ describe("갱신과 다시 연결", () =>
 
         const sent = server.records.mcp.filter((record) => record.method === "tools/call").length;
 
-        // ⚠ 막힌 도구는 다시 부르면 앱에 보내지 않는다
+        // ⚠ 막힌 도구는 다시 호출하면 앱에 보내지 않는다
         expect(await callAppTool("secure-app", "add_card", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
         expect(server.records.mcp.filter((record) => record.method === "tools/call")).toHaveLength(sent);
         expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, "org", config)).toMatchObject({ state: "connected", missingScope: "cards.write", blockedTools: ["add_card"] });
     });
 
-    it("권한 더 받기는 받은 범위와 모자란 범위를 합쳐 다시 인가하고, 범위를 받으면 모자란 범위와 막힌 도구를 지워 막힌 도구가 다시 불린다", async () =>
+    it("권한 더 받기는 받은 범위와 모자란 범위를 합쳐 다시 인가하고, 범위를 받으면 모자란 범위와 막힌 도구를 삭제해 막힌 도구가 다시 호출된다", async () =>
     {
         const server = await serve({ grantScope: "cards.read" });
 
@@ -432,7 +432,7 @@ describe("갱신과 다시 연결", () =>
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "needs-reconnect", reason: "server-changed" });
     });
 
-    it("열쇠를 돌리면(지난 열쇠는 KERNEL_VAULT_KEY_PREVIOUS) 지난 열쇠로 봉인한 토큰도 쓰고, 다음에 갱신할 때 지금 열쇠로 다시 봉인하며, 지난 열쇠를 빼면 풀지 못해 다시 연결해야 한다", async () =>
+    it("키를 교체하면(지난 키는 KERNEL_VAULT_KEY_PREVIOUS) 지난 키로 봉인한 토큰도 쓰고, 다음에 갱신할 때 지금 키로 다시 봉인하며, 지난 키를 빼면 풀지 못해 다시 연결해야 한다", async () =>
     {
         const server = await serve();
         const next = Buffer.alloc(32, 11);
@@ -464,7 +464,7 @@ describe("갱신과 다시 연결", () =>
         }
     });
 
-    it("연결 끊기는 인가 서버에 갱신 토큰의 철회를 알리고 금고의 줄을 지운다", async () =>
+    it("연결 끊기는 인가 서버에 갱신 토큰의 철회를 알리고 금고의 줄을 삭제한다", async () =>
     {
         const server = await serve();
 

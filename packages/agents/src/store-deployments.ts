@@ -11,16 +11,16 @@ export interface Instance
     readonly agentId: string;
     /** 고정한 정의의 버전. 없으면 세션을 열 때의 최신 버전을 쓴다 */
     readonly agentVersion?: number;
-    /** 실행마다 에이전트에게 보내는 첫 말(Managed Agents 의 initial_events 의 user.message) */
+    /** 실행마다 에이전트에게 보내는 첫 메시지(Managed Agents 의 initial_events 의 user.message) */
     readonly initialMessage?: string;
     /** 한 세션의 예산(달러). 넘으면 세션을 멈춘다 */
     readonly budgetUsd?: number;
     /** 일정 실행. IANA 시간대의 벽시계로 맞춘다(`cron.ts`) */
     readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
-    /** 처음에는 활성이다. 멈추면 일정과 웹훅이 깨우지 않고, 보관하면 더 바꾸지 못한다 */
+    /** 처음에는 활성이다. 멈추면 일정과 웹훅이 실행하지 않고, 보관하면 더 바꾸지 못한다 */
     readonly status: DeploymentStatus;
     readonly pausedReason?: PausedReason;
-    /** 상태를 마지막으로 바꾼 때. 되살린 뒤에는 그다음 예약 시각부터 돈다 */
+    /** 상태를 마지막으로 바꾼 때. 되살린 뒤에는 그다음 예약 시각부터 실행된다 */
     readonly statusChangedAt?: string;
     /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 */
     readonly hookTarget: HookTarget;
@@ -36,13 +36,13 @@ export interface Instance
     readonly hiredAt: string;
 }
 
-/** 고용할 때 받는 칸. 상태는 활성으로 서고, 웹훅은 고르지 않으면 새 세션을 연다 */
+/** 고용할 때 받는 칸. 상태는 활성으로 서고, 웹훅은 선택하지 않으면 새 세션을 연다 */
 export type NewInstance = Omit<Instance, "tenantId" | "status" | "pausedReason" | "statusChangedAt" | "hookTarget"> & { readonly hookTarget?: HookTarget };
 
 export interface InstancePatch
 {
     readonly status?: DeploymentStatus;
-    /** `null` 이면 까닭을 지운다 */
+    /** `null` 이면 이유를 삭제한다 */
     readonly pausedReason?: PausedReason | null;
     readonly hookTarget?: HookTarget;
     /** 가리킬 환경을 바꾼다. 그 테넌트의 보관하지 않은 환경이어야 한다 */
@@ -59,12 +59,12 @@ export interface DeploymentStore
     getInstance(tenantId: string, id: string): Promise<Instance | undefined>;
     listInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<Instance>>;
     /**
-     * 상태 · 까닭 · 웹훅이 이을 곳 · 환경을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다.
+     * 상태 · 이유 · 웹훅이 이을 곳 · 환경을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다.
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
      */
     updateInstance(tenantId: string, id: string, patch: InstancePatch, now: string): Promise<Instance | "archived" | undefined>;
 
-    /** 실행을 시작으로 잡는다. 같은 배포의 같은 예약 시각이나 같은 웹훅 사건 번호가 이미 있으면 잡지 않고 `undefined` 다 */
+    /** 실행을 시작으로 잡는다. 같은 배포의 같은 예약 시각이나 같은 웹훅 이벤트 번호가 이미 있으면 잡지 않고 `undefined` 다 */
     startRun(tenantId: string, run: NewRun): Promise<DeploymentRun | undefined>;
     /** 시작한 실행을 세션 번호나 오류로 끝낸다. 이미 끝난 실행은 그대로 두고 `undefined` 다 */
     settleRun(tenantId: string, id: string, outcome: RunOutcome, now: string): Promise<DeploymentRun | undefined>;

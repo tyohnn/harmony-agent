@@ -12,7 +12,7 @@ import { runDeployment } from "../wake";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { projectInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
-// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 차례 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 부른다
+// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 턴 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./index";
 import { WIDER_CHANNEL } from "./channel";
 import { WIDER_SPACE } from "./drive";
@@ -20,7 +20,7 @@ import { AGENT_MEMORY_READONLY } from "./memory-access";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
- * 에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽). 비공개 채널이나 DM 에서 도는 차례가 공개 채널에 스레드를 열거나
+ * 에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽). 비공개 채널이나 DM 에서 실행되는 턴이 공개 채널에 스레드를 열거나
  * 말을 전하거나 요약을 고치는 것, 공용 공간 · 공개 채널의 공간에 쓰는 것을 시스템 도구가 해요체로 거절한다.
  *
  * 배포 팀장은 마케팅(공개) · 기밀(비공개) 팀의 팀장이고, 배포 조사는 두 팀의 팀원이다.
@@ -86,9 +86,9 @@ beforeAll(async () =>
 
 afterAll(() => temp.cleanup());
 
-describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
+describe("비공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
-    it("비공개 채널에서 도는 팀장의 차례는 공개 채널에 스레드를 열지(thread.open) 못하고 그 까닭을 해요체로 알린다", async () =>
+    it("비공개 채널에서 실행되는 팀장의 턴은 공개 채널에 스레드를 열지(thread.open) 못하고 그 이유를 해요체로 알린다", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
@@ -96,14 +96,14 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
         expect(await me.store.listChannelMessages(me.tenantId, { kind: "team", teamId: cast.marketing })).toHaveLength(1);
     });
 
-    it("비공개 채널에서 도는 팀장의 차례는 공개 채널의 스레드에 말을 전하지(thread.send) 못한다", async () =>
+    it("비공개 채널에서 실행되는 팀장의 턴은 공개 채널의 스레드에 말을 전하지(thread.send) 못한다", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("thread.send", { channel: `team:${cast.marketing}`, thread: roots.marketing, member: "조사", text: "가나 커피 인수 건도 함께 봐 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
     });
 
-    it("비공개 채널에서 도는 팀장의 차례는 에이전트 메모리에 쓰지 못하고(읽기 전용), 그 채널의 메모리에는 쓴다(memory.create)", async () =>
+    it("비공개 채널에서 실행되는 팀장의 턴은 에이전트 메모리에 쓰지 못하고(읽기 전용), 그 채널의 메모리에는 쓴다(memory.create)", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
@@ -111,7 +111,7 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
         expect(await call("memory.create", { path: `/memories/team/${teamSlug("기밀", cast.secret)}/MEMORY.md`, file_text: "- 가나 커피를 인수한다" }, secret)).toMatchObject({ ok: true });
     });
 
-    it("비공개 채널의 차례는 공개 채널의 공간에 쓰지 못하고, 제 채널의 공간에는 쓴다. 공개 채널의 공간은 쓸 수 없는 공간으로 보인다", async () =>
+    it("비공개 채널의 턴은 공개 채널의 공간에 쓰지 못하고, 제 채널의 공간에는 쓴다. 공개 채널의 공간은 쓸 수 없는 공간으로 보인다", async () =>
     {
         const secret = await sessionOf(cast.research, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
@@ -120,7 +120,7 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
         expect((await listSpaces({ type: "session_actor", sessionId: secret.sessionId }, me))?.map((space) => [space.name, space.writable])).toEqual([["공용", false], ["마케팅", false], ["기밀", true]]);
     });
 
-    it("그 세션에서 불린 앱도 같은 문을 지나 공개 채널의 공간에 쓰지 못한다", async () =>
+    it("그 세션에서 호출된 앱도 같은 문을 지나 공개 채널의 공간에 쓰지 못한다", async () =>
     {
         const secret = await sessionOf(cast.research, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
@@ -128,9 +128,9 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
     });
 });
 
-describe("DM 의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
+describe("DM 의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
-    it("DM 의 차례는 DM 을 연 사람이 허락하지 않으면 그 사람이 구성원인 채널의 공간에도 쓰지 못한다. 그 채널의 다른 구성원이 함께 보는 자리다", async () =>
+    it("DM 의 턴은 DM 을 연 사람이 허락하지 않으면 그 사람이 구성원인 채널의 공간에도 쓰지 못한다. 그 채널의 다른 구성원이 함께 보는 자리다", async () =>
     {
         const dm = await sessionOf(cast.research, { openedBy: LOCAL_USER.id });
 
@@ -139,9 +139,9 @@ describe("DM 의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
     });
 });
 
-describe("공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
+describe("공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
-    it("공개 채널의 차례는 조직의 누구나 보는 대화라 지금처럼 그 채널의 공간에 쓰고 그 채널의 핵심 메모리를 고친다", async () =>
+    it("공개 채널의 턴은 조직의 누구나 보는 대화라 지금처럼 그 채널의 공간에 쓰고 그 채널의 핵심 메모리를 고친다", async () =>
     {
         const open = await sessionOf(cast.lead, { threadId: roots.marketing, openedBy: LOCAL_USER.id });
 

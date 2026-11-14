@@ -68,7 +68,7 @@ const mcp = (): Server =>
     const app = new Server({ name: "cards", version: "0" }, { capabilities: { tools: {} } });
 
     app.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
-    app.setRequestHandler(CallToolRequestSchema, async (request) => ({ content: [{ type: "text", text: `불렀어요: ${request.params.name}` }] }));
+    app.setRequestHandler(CallToolRequestSchema, async (request) => ({ content: [{ type: "text", text: `호출했어요: ${request.params.name}` }] }));
 
     return app;
 };
@@ -77,7 +77,7 @@ const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect wi
 
 const positive = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tools_triggered: ["list_cards"], expected_behavior: `보임 ${index}` }));
 
-const negative = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}` }));
+const negative = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `안 호출할 장면 ${index}`, prompt: `딴 말 ${index}` }));
 
 /** 묶음이 정하는 리뷰 · 게시의 칸(`com.openai.review` · `publication`). 기본은 성공 5 · 실패 3 · 데모 영상 · 릴리스 노트가 모두 있다 */
 const ACCOUNT = { account: "review@example.com / 비밀" }; // 제출에는 리뷰 계정이 있어야 한다(옛 글 한 줄)
@@ -243,7 +243,7 @@ describe("심사와 게시", () =>
         expect((await storeApps(person("고객", other))).map((row) => row.listing.slug)).toContain(dev.appId);
     });
 
-    it("거절은 까닭이 있어야 하고, 거절한 판은 다시 내지 못한다", async () =>
+    it("거절은 이유가 있어야 하고, 거절한 판은 다시 내지 못한다", async () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", []);
@@ -288,7 +288,7 @@ describe("새 판 따라가기", () =>
         await uninstallApp(dev.appId, customer);
     });
 
-    it("권한이 는 새 판은 심사자가 보고, 게시해도 다시 동의할 때까지 옛 판이 돌며 받은편지함에 알린다", async () =>
+    it("권한이 는 새 판은 심사자가 보고, 게시해도 다시 동의할 때까지 옛 판이 실행되며 받은편지함에 알린다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -338,7 +338,7 @@ describe("보일 도구", () =>
         expect(listed?.ok ? listed.value.map((tool) => tool.name) : []).toEqual(["list_cards", "add_card"]);
         expect(await callAppTool(dev.appId, "wipe_cards", {}, {}, customer)).toEqual({ ok: false, reason: "not-found" });
 
-        tools = [...GOOD, { name: "wipe_cards", title: "카드 지우기", inputSchema: { type: "object" }, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } }];
+        tools = [...GOOD, { name: "wipe_cards", title: "카드 삭제하기", inputSchema: { type: "object" }, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } }];
         await rescanListings(env, new Date(Date.now() + 4 * day));
 
         expect((await customer.store.listingBySlug(dev.appId))?.approvedTools).toEqual(["list_cards", "add_card", "wipe_cards"]);

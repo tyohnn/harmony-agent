@@ -5,7 +5,7 @@ import type { TestCase } from "./submission";
 /**
  * 콘솔의 평가(7d-4). 개발자가 앱마다 평가 세트를 두고, 판 하나에 돌려 이전 실행과 견준다.
  *
- * ⚠ **자동 판정은 도구로만 한다.** 성공 케이스는 기대한 도구를 모두 불렀고 그 앱의 도구가 하나도 실패하지 않았으면 통과, 실패 케이스(앱이
+ * ⚠ **자동 판정은 도구로만 한다.** 성공 케이스는 기대한 도구를 모두 호출했고 그 앱의 도구가 하나도 실패하지 않았으면 통과, 실패 케이스(앱이
  *    호출되지 말아야 할 프롬프트)는 그 앱의 도구를 하나도 호출하지 않았으면 통과다. 「보여야 할 것」은 사람이 답과 나란히 읽고 판단한다.
  * ⚠ 케이스의 출처는 셋이다. 제출의 테스트 케이스(성공 5 · 실패 3) · 공유된 대화에서 선택한 말 · 손으로 적은 것.
  * ⚠ 평가 세트와 실행은 패키지의 것이고 조직의 경계를 건너는 전역 표다. 공유된 대화에서 선택한 말은 가명이 된 글 그대로 담긴다.
@@ -22,7 +22,7 @@ export interface EvalCase
     readonly prompt: string;
     /** 사람이 읽고 판단할 「보여야 할 것」 */
     readonly expectation: string;
-    /** 불러야 할 그 앱의 도구 이름(접두어 없이). 성공 케이스만 쓴다 */
+    /** 호출해야 할 그 앱의 도구 이름(접두어 없이). 성공 케이스만 쓴다 */
     readonly expectTools: ReadonlyArray<string>;
     readonly source: EvalSource;
     readonly createdAt: string;
@@ -30,15 +30,15 @@ export interface EvalCase
 
 export type NewEvalCase = Omit<EvalCase, "createdAt"> & { readonly now: string };
 
-/** 실행기가 케이스 하나를 돌린 결과 */
+/** 실행기가 케이스 하나를 실행한 결과 */
 export interface EvalOutcome
 {
-    /** 그 앱의 도구 가운데 부른 것(접두어 없이, 부른 차례) */
+    /** 그 앱의 도구 가운데 호출한 것(접두어 없이, 호출한 턴) */
     readonly toolsCalled: ReadonlyArray<string>;
     /** 그 앱의 도구 가운데 실패한 것 */
     readonly failedTools: ReadonlyArray<string>;
     readonly answer: string;
-    /** 실행기가 돌지 못했으면 까닭 */
+    /** 실행기가 실행되지 못했으면 이유 */
     readonly error?: string;
 }
 
@@ -46,12 +46,12 @@ export interface EvalResult
 {
     readonly caseId: string;
     readonly passed: boolean;
-    /** 떨어진 까닭(사용자 메시지). 통과면 비어 있다 */
+    /** 떨어진 이유(사용자 메시지). 통과면 비어 있다 */
     readonly reasons: ReadonlyArray<string>;
     readonly outcome: EvalOutcome;
 }
 
-/** 실행기. 실물은 Agent SDK 로 모델을 부르고, 시험 실행기는 모델 없이 기대한 도구를 직접 부른다 */
+/** 실행기. 실물은 Agent SDK 로 모델을 호출하고, 시험 실행기는 모델 없이 기대한 도구를 직접 호출한다 */
 export type EvalRunner = "real" | "scripted";
 
 export interface EvalRun
@@ -119,12 +119,12 @@ export const gradeCase = (evalCase: Pick<EvalCase, "kind" | "expectTools">, outc
 {
     if (outcome.error !== undefined)
     {
-        return { passed: false, reasons: [`돌지 못했어요: ${outcome.error}`] };
+        return { passed: false, reasons: [`실행되지 못했어요: ${outcome.error}`] };
     }
 
     if (evalCase.kind === "negative")
     {
-        return outcome.toolsCalled.length === 0 ? { passed: true, reasons: [] } : { passed: false, reasons: [`호출되지 말아야 할 프롬프트에 ${[...new Set(outcome.toolsCalled)].join(", ")}를 불렀어요.`] };
+        return outcome.toolsCalled.length === 0 ? { passed: true, reasons: [] } : { passed: false, reasons: [`호출되지 말아야 할 프롬프트에 ${[...new Set(outcome.toolsCalled)].join(", ")}를 호출했어요.`] };
     }
 
     const missing = evalCase.expectTools.filter((tool) => !outcome.toolsCalled.includes(tool));

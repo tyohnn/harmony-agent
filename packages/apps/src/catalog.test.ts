@@ -12,7 +12,7 @@ describe("앱 서버의 목록", () =>
         expect(nextCursor({ nextCursor: "2" }, new Set(["2"]))).toBeUndefined();
     });
 
-    it("리소스 틀의 단순 치환은 / 를 넘지 않는 한 덩이에 맞고, 나머지 표현은 아무 글에 맞는다", () =>
+    it("리소스 프레임의 단순 치환은 / 를 넘지 않는 한 덩이에 맞고, 나머지 표현은 아무 글에 맞는다", () =>
     {
         expect(matchesTemplate("ui://todo/{name}.html", "ui://todo/board.html")).toBe(true);
         expect(matchesTemplate("ui://todo/{name}.html", "ui://todo/a/board.html")).toBe(false);
@@ -20,7 +20,7 @@ describe("앱 서버의 목록", () =>
         expect(matchesTemplate("ui://todo/board.html", "ui://todo/boardXhtml")).toBe(false);
     });
 
-    it("화면 틀의 _meta 는 리소스 목록에서 먼저 찾고, 없으면 처음 맞는 리소스 틀에서 찾는다", () =>
+    it("화면 프레임의 _meta 는 리소스 목록에서 먼저 찾고, 없으면 처음 맞는 리소스 프레임에서 찾는다", () =>
     {
         const resources = [{ uri: "ui://todo/board.html", _meta: { ui: { prefersBorder: true } } }];
         const templates = [{ uriTemplate: "ui://todo/{name}.html", _meta: { ui: { prefersBorder: false } } }];

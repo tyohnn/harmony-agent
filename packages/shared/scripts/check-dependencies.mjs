@@ -9,12 +9,12 @@ import { fileURLToPath } from "node:url";
  * 지키게 한다. 보는 것은 셋이다.
  *
  *   1. 선언하지 않은 import: 소스가 `@os-playground/*` 를 import 하는데 그 워크스페이스의 package.json 에 없다.
- *   2. 층을 거스르는 의존: 도메인이 앱이나 어댑터를 부르는 것처럼 아래 층이 위 층을 가리킨다.
+ *   2. 층을 거스르는 의존: 도메인이 앱이나 어댑터를 호출하는 것처럼 아래 층이 위 층을 가리킨다.
  *   3. 도메인과 core 의 런타임 의존: `effect` 밖의 외부 패키지를 dependencies 에 둔다.
  *
  * ⚠ **1번이 가장 중요하다.** npm 워크스페이스는 선언하지 않은 `@os-playground/*` 도 그대로 import 하게 해 주지만
- *    turbo 는 package.json 의 선언만 해시에 넣는다. 그래서 선언이 빠지면 그 패키지를 고쳐도 부르는 쪽의
- *    검사가 캐시로 끝나 거짓 초록이 된다(resolv-ai 에서 도메인이 core 를 선언 없이 부르던 것을 이 검사가 찾았다).
+ *    turbo 는 package.json 의 선언만 해시에 넣는다. 그래서 선언이 빠지면 그 패키지를 고쳐도 호출하는 쪽의
+ *    검사가 캐시로 끝나 거짓 초록이 된다(resolv-ai 에서 도메인이 core 를 선언 없이 호출하던 것을 이 검사가 찾았다).
  *
  * 순환은 여기서 보지 않는다. turbo 가 선언된 그래프의 순환을 실행 전에 막고, 1번이 모든 import 를 선언으로
  * 끌어올리므로 선언되지 않은 순환이 남을 자리가 없다.
@@ -40,9 +40,9 @@ export const LAYER = {
 };
 
 /**
- * 층마다 부를 수 있는 층.
+ * 층마다 호출할 수 있는 층.
  *
- * 도메인끼리는 서로 부를 수 있다. 한 방향이어야 한다는 규칙은 순환을 막는 turbo 가 지킨다.
+ * 도메인끼리는 서로 호출할 수 있다. 한 방향이어야 한다는 규칙은 순환을 막는 turbo 가 지킨다.
  * 도메인 둘이 서로를 필요로 하면 그 조각이 core 나 shared 로 내려가야 한다는 것이 정본의 규칙이다.
  */
 export const ALLOWED = {
@@ -71,7 +71,7 @@ const SKIP_DIRS = new Set(["node_modules", ".next", "dist", ".turbo"]);
 /** 정적 import · export from · 동적 import · require · vi.mock 이 가리키는 워크스페이스 이름 */
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|\bvi\.mock\s*\(\s*)["'](@os-playground\/[a-z0-9-]+)(?:\/[^"']*)?["']/g;
 
-/** 검사 본체. eslint 설정이 층 표만 읽어 가도록 import 할 때는 돌지 않는다 */
+/** 검사 본체. eslint 설정이 층 표만 읽어 가도록 import 할 때는 실행되지 않는다 */
 const main = () =>
 {
     const workspaces = ["apps", "packages"].flatMap((group) =>

@@ -11,7 +11,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
 import { SESSION_WAKE_TOPIC, scheduleOf, vercelWakeClock, type SchedulesApi } from "./wake-clock";
 
 /**
- * 세션의 다시 깨우기를 Vercel Schedules 에 거는 시계(2026-11-06). SDK 는 가짜로 넣는다.
+ * 세션의 재실행을 Vercel Schedules 에 거는 시계(2026-11-06). SDK 는 가짜로 넣는다.
  */
 const fakeApi = (): SchedulesApi & { readonly created: Array<CreateScheduleParams>; readonly deleted: Array<ScheduleIdentifier> } =>
 {
@@ -76,7 +76,7 @@ describe("Vercel Schedules 시계", () =>
     });
 });
 
-describe("바깥 시계가 깨운 예약", () =>
+describe("바깥 시계가 실행한 예약", () =>
 {
     let temp: TempRoot;
     let config: KernelConfig;
@@ -105,15 +105,15 @@ describe("바깥 시계가 깨운 예약", () =>
         expect(await fireScheduledWake(payload, config, new Date(at(10)), clock)).toBeUndefined();
         expect(await fireScheduledWake({ tenantId: "없는-조직", wakeId: wake?.id ?? "" }, config, new Date(at(10)), clock)).toBeUndefined();
 
-        // 장부에 없는 예약이 불리면 바깥 시계에 남은 찌꺼기라서 거둔다
+        // 장부에 없는 예약이 호출되면 바깥 시계에 남은 찌꺼기라서 거둔다
         const gone = { name: `wake-${wake?.id ?? ""}`, namespace: `tenant-${config.tenantId}` };
 
         expect(api.deleted).toEqual([gone]);
-        expect(await fireScheduledWake({ tenantId: config.tenantId, wakeId: "지워진-예약" }, config, new Date(at(10)), clock)).toBeUndefined();
-        expect(api.deleted.at(-1)).toEqual({ name: "wake-지워진-예약", namespace: `tenant-${config.tenantId}` });
+        expect(await fireScheduledWake({ tenantId: config.tenantId, wakeId: "삭제된-예약" }, config, new Date(at(10)), clock)).toBeUndefined();
+        expect(api.deleted.at(-1)).toEqual({ name: "wake-삭제된-예약", namespace: `tenant-${config.tenantId}` });
     });
 
-    it("때보다 30초 일찍 불린 되풀이는 같은 때로 옮기지 않고 다음 때로 간다", async () =>
+    it("때보다 30초 일찍 호출된 되풀이는 같은 때로 옮기지 않고 다음 때로 간다", async () =>
     {
         const sessionId = await sessionInLedger(config, deployment);
         const wake = await config.store.scheduleSessionWake(config.tenantId, { id: crypto.randomUUID(), sessionId, instanceId: deployment, prompt: "매시간", at: at(40), schedule: { expression: "40 * * * *", timezone: "UTC" }, expiresAt: "2026-11-13T03:00:00.000Z", createdAt: at(0) });

@@ -20,7 +20,7 @@ import { agentDesk, type AgentClient, type AgentDeskOptions } from "./oauth-agen
  * | `GET /.well-known/oauth-authorization-server/as` | 인가 서버 메타데이터(issuer 에 경로 `/as` 가 있다) |
  * | `GET /as/authorize` | 사람이 동의했다고 보고 바로 콜백으로 넘긴다 |
  * | `POST /as/token` · `/as/register` · `/as/revoke` | 토큰(인가 코드 · 갱신 · 에이전트의 `client_credentials`) · 동적 등록(소유자의 토큰을 실으면 에이전트 등록) · 철회 |
- * | `DELETE /as/register/<번호>` | 에이전트 등록 지우기(RFC 7592, `oauth-agents.ts`) |
+ * | `DELETE /as/register/<번호>` | 에이전트 등록 삭제하기(RFC 7592, `oauth-agents.ts`) |
  *
  * ⚠ 도구 `add_card` 는 `cards.write` 가 있어야 한다. 없으면 403 `insufficient_scope` 로 답한다.
  * ⚠ `mixed` 면 전송이 토큰 없이도 열리고 도구마다 `securitySchemes` 를 적는다(`mixed-tools.ts`). 실린 토큰이 틀리면 그때만 401 이다.
@@ -44,7 +44,7 @@ export interface OAuthAppOptions
     preRegistered?: { readonly clientId: string; readonly redirectUris: ReadonlyArray<string> };
     /** OpenID Connect 를 받는다. `openid` 를 알리고, 청하면 ID 토큰(서명 없음)에 지금 로그인한 사람(`signIn`)의 `sub` 를 싣는다 */
     openid: boolean;
-    /** 에이전트의 계정을 받는다(2026-11-06). 이 범위를 담은 소유자의 토큰으로 등록하고, 에이전트는 등록한 공개 열쇠로 서명한 증서로 토큰을 받는다 */
+    /** 에이전트의 계정을 받는다(2026-11-06). 이 범위를 담은 소유자의 토큰으로 등록하고, 에이전트는 등록한 공개 키로 서명한 증서로 토큰을 받는다 */
     agents?: AgentDeskOptions;
     /** `list_cards` 가 돌려줄 카드와 그 카드를 볼 수 있는 사용자. 토큰의 사용자(사람이면 동의한 사람, 에이전트면 그 클라이언트 번호)가 볼 수 있는 카드만 받는다 */
     cards?: ReadonlyArray<{ readonly title: string; readonly owners: ReadonlyArray<string> }>;

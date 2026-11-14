@@ -1,12 +1,12 @@
 import { Option, Schema } from "effect";
 
 /**
- * 앱이 부르는 서버 API 의 요청과 그 규칙(9단계). 판정은 `consent.ts`, 서버의 일은 커널(`packages/kernel/src/app-api.ts`)이 한다.
+ * 앱이 호출하는 서버 API 의 요청과 그 규칙(9단계). 판정은 `consent.ts`, 서버의 일은 커널(`packages/kernel/src/app-api.ts`)이 한다.
  *
  * ⚠ **앱은 배포의 메모리 가운데 제 폴더(`apps/<앱>/`)에만 쓴다.** 읽기는 저장소 전체다. 클로드 코드는 세션을 열 때 메모리 뿌리의
  *    `MEMORY.md` 를 스스로 읽으므로, 앱이 그 파일을 고칠 수 있으면 앱이 쓴 글이 에이전트의 지시로 읽힌다.
- * ⚠ **다시 깨울 때 앱이 남긴 메모는 말이 아니라 파일이다.** 8b 의 앱 이벤트와 같은 까닭이다. 앱의 메모는 자료이지 사람의 지시가
- *    아니라서, 깨운 세션의 말은 배포의 초기 메시지가 정한다.
+ * ⚠ **다시 실행할 때 앱이 남긴 메모는 말이 아니라 파일이다.** 8b 의 앱 이벤트와 같은 이유이다. 앱의 메모는 자료이지 사람의 지시가
+ *    아니라서, 실행한 세션의 말은 배포의 초기 메시지가 정한다.
  * ⚠ 재실행는 30일 안의 한 번이다. 반복은 배포의 일정(8단계)이 맡는다.
  */
 export const APP_MEMORY_DIR = "apps";
@@ -102,17 +102,17 @@ export const readWake = (input: unknown, now: Date): Read<WakeInput> =>
 
     if (Option.isNone(decoded) || at === undefined || Number.isNaN(at.getTime()))
     {
-        return { ok: false, reason: "깨울 때를 2026-11-06T09:00:00Z 처럼 적어 주세요." };
+        return { ok: false, reason: "실행할 때를 2026-11-06T09:00:00Z 처럼 적어 주세요." };
     }
 
     if (at.getTime() <= now.getTime())
     {
-        return { ok: false, reason: "깨울 때는 지금보다 뒤여야 해요." };
+        return { ok: false, reason: "실행할 때는 지금보다 뒤여야 해요." };
     }
 
     if (at.getTime() - now.getTime() > WAKE_WINDOW_MS)
     {
-        return { ok: false, reason: "깨울 때는 30일 안이어야 해요." };
+        return { ok: false, reason: "실행할 때는 30일 안이어야 해요." };
     }
 
     const note = decoded.value.note?.trim();
@@ -125,7 +125,7 @@ export const readWake = (input: unknown, now: Date): Read<WakeInput> =>
     return { ok: true, value: { at: at.toISOString(), ...(note === undefined || note === "" ? {} : { note }) } };
 };
 
-/** 실행 기록에 남기는 「무엇이 깨웠나」. 앱이 청한 재실행다. 앱을 삭제한 뒤에도 읽히도록 앱의 이름을 함께 둔다 */
+/** 실행 기록에 남기는 「무엇이 실행했나」. 앱이 청한 재실행다. 앱을 삭제한 뒤에도 읽히도록 앱의 이름을 함께 둔다 */
 export interface AppScheduleSource
 {
     readonly type: "app_schedule";
@@ -134,7 +134,7 @@ export interface AppScheduleSource
     readonly wakeId: string;
 }
 
-/** `pending` 은 아직 때가 오지 않았다. 때가 오면 배포를 깨웠는지(`fired`), 배포가 멈췄거나 없어 건너뛰었는지(`skipped`) 남긴다 */
+/** `pending` 은 아직 때가 오지 않았다. 때가 오면 배포를 실행했는지(`fired`), 배포가 멈췄거나 없어 건너뛰었는지(`skipped`) 남긴다 */
 export type AppWakeStatus = "pending" | "fired" | "skipped";
 
 /** 앱이 청한 재실행 한 번. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다 */
@@ -145,12 +145,12 @@ export interface AppWake
     readonly appId: string;
     readonly appName: string;
     readonly deploymentId: string;
-    /** 청한 세션. 그 세션을 지워도 재실행는 남는다 */
+    /** 청한 세션. 그 세션을 삭제해도 재실행는 남는다 */
     readonly sessionId?: string;
     readonly at: string;
     readonly note?: string;
     readonly status: AppWakeStatus;
-    /** 깨웠으면 그 실행 */
+    /** 실행했으면 그 실행 */
     readonly runId?: string;
     readonly createdAt: string;
     readonly settledAt?: string;
@@ -160,7 +160,7 @@ export type NewAppWake = Omit<AppWake, "tenantId" | "status" | "runId" | "settle
 
 export interface AppWakeEvent
 {
-    /** 실행의 사건 번호. 같은 재실행는 깨우는 쪽이 둘이어도 실행 하나만 잡힌다 */
+    /** 실행의 이벤트 번호. 같은 재실행는 실행하는 쪽이 둘이어도 실행 하나만 잡힌다 */
     readonly eventId: string;
     readonly text: string;
     /** 붙이는 파일(`app-schedule.json`)의 내용 */
@@ -168,14 +168,14 @@ export interface AppWakeEvent
     readonly source: AppScheduleSource;
 }
 
-/** 때가 온 재실행를 깨우기의 사건으로 옮긴다. 말은 초기 메시지이고, 앱의 메모는 파일로 붙는다 */
+/** 때가 온 재실행를 실행하기의 이벤트로 옮긴다. 말은 초기 메시지이고, 앱의 메모는 파일로 붙는다 */
 export const appWakeEvent = (wake: Pick<AppWake, "id" | "appId" | "appName" | "at" | "note">, deployment: { readonly initialMessage?: string }): AppWakeEvent =>
 {
     const initial = deployment.initialMessage?.trim() ?? "";
 
     return {
         eventId: `app-schedule/${wake.id}`,
-        text: initial === "" ? `${wake.appName} 앱이 이때 다시 깨워 달라고 했어요. 붙인 파일을 읽고 무엇을 할지 정해 주세요.` : initial,
+        text: initial === "" ? `${wake.appName} 앱이 이때 다시 실행해 달라고 했어요. 붙인 파일을 읽고 무엇을 할지 정해 주세요.` : initial,
         body: JSON.stringify({ app: wake.appName, at: wake.at, ...(wake.note === undefined ? {} : { note: wake.note }) }),
         source: { type: "app_schedule", appId: wake.appId, appName: wake.appName, wakeId: wake.id },
     };

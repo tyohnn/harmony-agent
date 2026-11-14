@@ -5,12 +5,12 @@ import type { Audience } from "./visibility";
  * (13b, 원격)를 쓴다(`docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
  *
  * ⚠ **사람의 브라우저는 그 사람의 계정으로 로그인되어 있다.** 쪽에서 읽은 글은 도구 결과로 대화에 남으므로, 청중이 그 사람 하나(DM · 그 DM 의 스레드)이고
- *    그 사람이 보낸 말로 시작한 차례에서만 고른다. 채널은 청중이 여럿이고, 배포가 깨운 차례에는 앉아 있는 사람이 없다.
+ *    그 사람이 보낸 메시지로 시작한 턴에서만 선택한다. 채널은 청중이 여럿이고, 배포가 실행한 턴에는 앉아 있는 사람이 없다.
  * ⚠ 확장이 이어졌는지는 마지막으로 물은 때로 본다. 긴 폴링이 25초마다 다시 오므로 90초째까지 들어가고 그보다 오래되면 꺼진 것으로 본다.
  */
 export const LINK_FRESH_MS = 90_000;
 
-/** 판정에 드는 잇기 열쇠의 모양. 열쇠의 원문 · 해시는 싣지 않는다 */
+/** 판정에 드는 잇기 키의 모양. 키의 원문 · 해시는 싣지 않는다 */
 export interface BrowserLinkView
 {
     readonly id: string;
@@ -28,9 +28,9 @@ export interface BrowserTargetInput
 {
     /** 그 세션의 청중(`audienceOf`) */
     readonly audience: Audience;
-    /** 이 차례를 시작한 사람. 사람 없이 시작한 차례(일정 · 웹훅 · 에이전트가 전한 말)에는 없다 */
+    /** 이 턴을 시작한 사람. 사람 없이 시작한 턴(일정 · 웹훅 · 에이전트가 전한 말)에는 없다 */
     readonly turnStarter: string | undefined;
-    /** 차례를 시작한 사람의 잇기 열쇠. 없으면 확장을 잇지 않은 것이다 */
+    /** 턴을 시작한 사람의 잇기 키. 없으면 확장을 잇지 않은 것이다 */
     readonly link: BrowserLinkView | undefined;
     readonly now: number;
 }

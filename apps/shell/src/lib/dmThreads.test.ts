@@ -28,7 +28,7 @@ describe("「스레드」 사이드 패널의 묶음", () =>
         expect(groups.done.map((thread) => thread.id)).toEqual(["c"]);
     });
 
-    it("끝난 스레드는 돌고 있어도 해결됨이다. 완료가 상태보다 앞선다", () =>
+    it("끝난 스레드는 실행되고 있어도 해결됨이다. 완료가 상태보다 앞선다", () =>
     {
         expect(threadGroups([row("a", { done: true, status: "running" })]).done.map((thread) => thread.id)).toEqual(["a"]);
     });
@@ -51,7 +51,7 @@ describe("본문에 끼우는 스레드", () =>
         expect(threadOfCall({ name: "mcp__os__thread_open", output: JSON.stringify({ channel: "team:t-1", messageId: "m-1", member: "카피", sessionId: "s-2" }), status: "succeeded" })).toBeUndefined();
     });
 
-    it("사람이 답에서 연 스레드는 그 답의 차례에 모이고, 답글 수는 그 스레드들의 답글을 더한 것이다", () =>
+    it("사람이 답에서 연 스레드는 그 답의 턴에 모이고, 답글 수는 그 스레드들의 답글을 더한 것이다", () =>
     {
         const replies = repliesByTurn([row("a", { turn: 1, replies: 2 }), row("b", { turn: 1, replies: 3 }), row("c", { replies: 9 }), row("d", { turn: 4, replies: 1 })]);
 

@@ -35,13 +35,13 @@ import { challengeToken, ensureCatalog, myPublisher } from "./connectors";
  *
  * ⚠ API 키는 금고에 `token` 종류로 봉인하고 커널 밖으로 내지 않는다. 화면 · 모델에 가는 것은 `Authorization` 값뿐이다(`bearerFor`).
  */
-/** 스토어의 커넥터 한 줄. 이 조직에 설치했는지와, 부른 사람의 커넥터인지 함께 싣는다 */
+/** 스토어의 커넥터 한 줄. 이 조직에 설치했는지와, 호출한 사람의 커넥터인지 함께 싣는다 */
 export interface StoreConnector
 {
     readonly connector: Connector;
     readonly scan?: ConnectorScan;
     readonly installed: boolean;
-    /** 이 조직에 그 커넥터로 설치한 연결들. 설치한 차례다 */
+    /** 이 조직에 그 커넥터로 설치한 연결들. 설치한 턴이다 */
     readonly connections: ReadonlyArray<Connection>;
     readonly mine: boolean;
     readonly methods: ReadonlyArray<"oauth" | "api_key">;
@@ -63,7 +63,7 @@ const storeRow = async (connector: Connector, config: KernelConfig, publisher: P
 };
 
 /**
- * 스토어의 커넥터 탭. 운영 카탈로그와 부른 사람이 등록한 커넥터다. 다른 개발자의 커넥터는 묶음으로 제출해 게시해야 스토어에 선다(7c-3 · 7c-4).
+ * 스토어의 커넥터 탭. 운영 카탈로그와 호출한 사람이 등록한 커넥터다. 다른 개발자의 커넥터는 묶음으로 제출해 게시해야 스토어에 선다(7c-3 · 7c-4).
  */
 export const storeConnectors = async (config: KernelConfig): Promise<ReadonlyArray<StoreConnector>> =>
 {
@@ -76,7 +76,7 @@ export const storeConnectors = async (config: KernelConfig): Promise<ReadonlyArr
     return Promise.all([...platform, ...mine].map((connector) => storeRow(connector, config, publisher)));
 };
 
-/** 커넥터 하나. 부른 사람이 볼 수 없는(남의 개발자) 커넥터는 없는 것으로 답한다 */
+/** 커넥터 하나. 호출한 사람이 볼 수 없는(남의 개발자) 커넥터는 없는 것으로 답한다 */
 export const storeConnector = async (slug: string, config: KernelConfig): Promise<StoreConnector | undefined> =>
 {
     await ensureCatalog(config);
@@ -91,7 +91,7 @@ export const storeConnector = async (slug: string, config: KernelConfig): Promis
     return storeRow(connector, config, publisher);
 };
 
-/** 부른 사람의 커넥터들과 도전 토큰, 콘솔에서 맺은 OAuth 연결(B2) */
+/** 호출한 사람의 커넥터들과 도전 토큰, 콘솔에서 맺은 OAuth 연결(B2) */
 export const myConnectors = async (config: KernelConfig): Promise<ReadonlyArray<StoreConnector & { readonly challenge: { readonly url: string; readonly token: string }; readonly connection: ConnectorConnectionView }>> =>
 {
     const publisher = await myPublisher(config);
@@ -123,10 +123,10 @@ export interface ConnectorInstallInput
 }
 
 /**
- * 커넥터를 이 조직에 스킬 없는 앱으로 설치한다. 주소 틀이면 사람이 채운 값으로 설치 주소를 짓고, 커넥터로 지은 매니페스트를 동의와 함께 설치한다.
+ * 커넥터를 이 조직에 스킬 없는 앱으로 설치한다. 주소 프레임이면 사람이 채운 값으로 설치 주소를 짓고, 커넥터로 지은 매니페스트를 동의와 함께 설치한다.
  *
  * ⚠ 연결 이름(`label`)이 없으면 앱 번호는 슬러그이고, 그 커넥터의 첫 연결을 세우거나 고친다. 같은 번호의 다른 앱이 있으면 덮지 않고 409 다.
- *    사람이 먼저 지워야 한다(다른 서버의 앱을 모르고 바꾸지 않게 한다).
+ *    사람이 먼저 삭제해야 한다(다른 서버의 앱을 모르고 바꾸지 않게 한다).
  * ⚠ 연결 이름이 있으면 연결을 하나 더 세운다(2026-11-06). 슬러그가 비어 있으면 슬러그를, 아니면 `<슬러그>-<무작위 4자>` 를 앱 번호로 쓴다
  *    (`newConnectionId`). 같은 커넥터에 같은 이름의 연결이 있으면 409 다. 앱 번호에는 뜻을 싣지 않고, 이름은 앱 이름과 출처에만 둔다.
  */
@@ -175,7 +175,7 @@ const connectionTarget = async (connector: Connector, rawLabel: unknown, config:
     {
         if (atSlug !== undefined && !fromConnector)
         {
-            return { ok: false, reason: `이미 같은 번호(${connector.slug})의 앱이 설치되어 있어요. 그 앱을 지운 뒤 설치해 주세요.`, status: 409 };
+            return { ok: false, reason: `이미 같은 번호(${connector.slug})의 앱이 설치되어 있어요. 그 앱을 삭제한 뒤 설치해 주세요.`, status: 409 };
         }
 
         const label = atSlug?.source?.kind === "connector" ? atSlug.source.label : undefined;
@@ -233,7 +233,7 @@ export type KeyResult = { readonly ok: true } | { readonly ok: false; readonly r
 /**
  * 설치한 앱에 API 키를 넣는다. 금고에 `token` 종류로 봉인하고, 자원은 지금 서버 주소다(주소가 바뀌면 키를 보내지 않는다).
  *
- * ⚠ 키는 화면에 다시 보이지 않는다. 바꾸려면 새 키를 넣고, 지우려면 「연결 끊기」를 누른다.
+ * ⚠ 키는 화면에 다시 보이지 않는다. 바꾸려면 새 키를 넣고, 삭제하려면 「연결 끊기」를 누른다.
  * ⚠ 키도 OAuth 연결처럼 주인(`holder`) 하나의 줄이다. 비우면 조직 공개 줄이고, 그 주인의 연결을 맺을 수 있는 사람만 넣는다(`canConnectHolder`).
  */
 export const saveAppKey = async (appId: string, key: unknown, config: KernelConfig, now: Date = new Date(), holder: CredentialHolder = ORG_HOLDER): Promise<KeyResult> =>
@@ -282,7 +282,7 @@ export const saveAppKey = async (appId: string, key: unknown, config: KernelConf
 /**
  * 운영 커넥터로 설치한 앱의 클라이언트 비밀. 미리 받은 번호로 연결할 때 토큰 교환에 싣는다(깃허브 · 허브스팟처럼 비밀이 드는 인가 서버).
  *
- * ⚠ 개발자의 커넥터와 사설 앱은 비밀을 쓰지 못한다. 매니페스트가 환경 변수의 이름을 고르게 두면 서버의 다른 비밀이 남의 인가 서버로 나간다.
+ * ⚠ 개발자의 커넥터와 사설 앱은 비밀을 쓰지 못한다. 매니페스트가 환경 변수의 이름을 선택하게 두면 서버의 다른 비밀이 남의 인가 서버로 나간다.
  */
 export const platformClientSecret = async (appId: string, config: KernelConfig, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> =>
 {

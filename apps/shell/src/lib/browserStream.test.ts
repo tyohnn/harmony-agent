@@ -68,7 +68,7 @@ describe("자리의 브라우저 스트림", () =>
         expect(JSON.parse(keyInput("keyUp", { ...none, key: "a", code: "KeyA" }))).not.toHaveProperty("text");
     });
 
-    it("문지기가 닫은 까닭을 사용자 메시지로 보이고, 새 탭으로는 http · https 만 열며, 스킴 없이 적은 주소는 https 로 연다", () =>
+    it("문지기가 닫은 이유를 사용자 메시지로 보이고, 새 탭으로는 http · https 만 열며, 스킴 없이 적은 주소는 https 로 연다", () =>
     {
         expect(closedReason(4401)).toContain("연결 시간이 지났어요");
         expect(closedReason(4408)).toContain("한동안 쓰지 않아");

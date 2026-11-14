@@ -81,7 +81,7 @@ const staffedTeam = async (name: string, lead: boolean): Promise<{ readonly team
 
 describe("채널 본문", () =>
 {
-    it("팀 채널에서 아무도 부르지 않은 말은 그 메시지 아래 스레드 세션을 열지 않고 팀장의 채널 세션이 받으며, 그 스레드에는 팀장의 줄이 선다. 본문에는 사람의 말만 선다", async () =>
+    it("팀 채널에서 아무도 호출하지 않은 말은 그 메시지 아래 스레드 세션을 열지 않고 팀장의 채널 세션이 받으며, 그 스레드에는 팀장의 줄이 선다. 본문에는 사람의 메시지만 선다", async () =>
     {
         const { teamId, writer } = await staffedTeam("콘텐츠", true);
         const posted = await postToChannel({ kind: "team", teamId }, { text: "이번 주 글감을 정리해 줘" }, config);
@@ -98,7 +98,7 @@ describe("채널 본문", () =>
         ]);
     });
 
-    it("본문에서 팀장을 부르면 멘션 없는 말처럼 팀장의 채널 세션이 받고, 넘기는 글에서 멘션을 뺀다", async () =>
+    it("본문에서 팀장을 호출하면 멘션 없는 말처럼 팀장의 채널 세션이 받고, 넘기는 글에서 멘션을 뺀다", async () =>
     {
         const { teamId } = await staffedTeam("편집", true);
         const posted = await postToChannel({ kind: "team", teamId }, { text: "@편집 작가 이번 주 글감을 정리해 줘" }, config);
@@ -108,7 +108,7 @@ describe("채널 본문", () =>
         expect(session?.header).toMatchObject({ prompt: "이번 주 글감을 정리해 줘", channel: { key: `team:${teamId}` } });
     });
 
-    it("본문에서 @멘션한 에이전트가 팀장보다 앞서 스레드로 받고, 그 에이전트의 첫 말에는 멘션이 빠진다", async () =>
+    it("본문에서 @멘션한 에이전트가 팀장보다 앞서 스레드로 받고, 그 에이전트의 첫 메시지에는 멘션이 빠진다", async () =>
     {
         const { teamId, researcher } = await staffedTeam("리서치", true);
         const posted = await postToChannel({ kind: "team", teamId }, { text: "@리서치 리서처 경쟁사를 조사해 줘" }, config);
@@ -121,7 +121,7 @@ describe("채널 본문", () =>
         expect(session?.threadId).toBe(posted.kind === "posted" ? posted.id : "");
     });
 
-    it("팀장이 없는 팀 채널에서 아무도 부르지 않으면 메시지만 남고 스레드가 서지 않는다", async () =>
+    it("팀장이 없는 팀 채널에서 아무도 호출하지 않으면 메시지만 남고 스레드가 서지 않는다", async () =>
     {
         const { teamId } = await staffedTeam("디자인", false);
 
@@ -144,7 +144,7 @@ describe("채널 본문", () =>
         expect(thread).toMatchObject({ instanceId: researcher, projectId });
     });
 
-    it("코디네이터에게 한 말(tellCoordinator)은 멘션이 있어도 본문의 사람의 말로 서고 코디네이터 에이전트의 채널 세션이 받으며, 그 스레드에 코디네이터의 줄이 선다", async () =>
+    it("코디네이터에게 한 말(tellCoordinator)은 멘션이 있어도 본문의 사람의 메시지로 서고 코디네이터 에이전트의 채널 세션이 받으며, 그 스레드에 코디네이터의 줄이 선다", async () =>
     {
         const { teamId, writer } = await staffedTeam("행사", true);
         const opened = await openProject({ name: "가을 행사", originTeamId: teamId, teamIds: [] }, config, new Date("2026-11-04T00:00:00Z"));
@@ -161,7 +161,7 @@ describe("채널 본문", () =>
         expect((await config.store.getProject(config.tenantId, projectId))?.messages).toEqual([]);
     });
 
-    it("2026-11-06 전에 코디네이터에게 한 말(project.messages)은 배포 없는 세션의 옛 메시지로 서고, 아무도 부르지 않은 새 말은 코디네이터 에이전트가 받는다", async () =>
+    it("2026-11-06 전에 코디네이터에게 한 말(project.messages)은 배포 없는 세션의 옛 메시지로 서고, 아무도 호출하지 않은 새 말은 코디네이터 에이전트가 받는다", async () =>
     {
         const { teamId, writer } = await staffedTeam("전시", true);
         const opened = await openProject({ name: "가을 전시", originTeamId: teamId, teamIds: [] }, config, new Date("2026-11-04T00:00:00Z"));
@@ -192,7 +192,7 @@ describe("채널 본문", () =>
 
 describe("스레드의 답", () =>
 {
-    it("다른 에이전트를 부르면 그 에이전트의 세션이 같은 스레드에 새로 서고, 다시 부르면 그 세션을 잇는다", async () =>
+    it("다른 에이전트를 멘션하면 그 에이전트의 세션이 같은 스레드에 새로 서고, 다시 호출하면 그 세션을 잇는다", async () =>
     {
         const { teamId, writer, researcher } = await staffedTeam("영상", true);
         const posted = await postToChannel({ kind: "team", teamId }, { text: "다음 영상 대본을 써 줘" }, config);
@@ -206,7 +206,7 @@ describe("스레드의 답", () =>
         expect(threads.map((thread) => thread.instanceId)).toEqual([writer, researcher]);
     });
 
-    it("아무도 부르지 않은 답은 마지막으로 부른 세션이 받고, 받는 이가 없는 스레드나 없는 메시지에는 답하지 못한다", async () =>
+    it("아무도 호출하지 않은 답은 마지막으로 호출한 세션이 받고, 받는 이가 없는 스레드나 없는 메시지에는 답하지 못한다", async () =>
     {
         const { teamId } = await staffedTeam("홍보", false);
         const quiet = await postToChannel({ kind: "team", teamId }, { text: "공지 하나 올려요" }, config);
@@ -220,7 +220,7 @@ describe("스레드의 답", () =>
         expect(continued).toEqual({ kind: "continued", sessionId: asked.kind === "posted" ? asked.sessionId : "" });
     });
 
-    it("멘션 없이 배포를 스레드에 부르면 그 배포의 세션을 열거나 잇고, 채널의 구성원이 아니면 부르지 못한다", async () =>
+    it("멘션 없이 배포를 스레드에 호출하면 그 배포의 세션을 열거나 잇고, 채널의 구성원이 아니면 호출하지 못한다", async () =>
     {
         const { teamId, researcher } = await staffedTeam("기획", true);
         const outsider = await deploy("바깥 배포");
@@ -234,7 +234,7 @@ describe("스레드의 답", () =>
         expect(await callIntoThread(messageId, outsider, { text: "안녕" }, config)).toEqual({ kind: "missing" });
     });
 
-    it("팀장이 마지막으로 받은 스레드에 멘션 없이 답하거나 스레드에서 팀장을 부르면 팀장의 채널 세션이 그 스레드와 남긴 사람을 싣고 받는다", async () =>
+    it("팀장이 마지막으로 받은 스레드에 멘션 없이 답하거나 스레드에서 팀장을 호출하면 팀장의 채널 세션이 그 스레드와 남긴 사람을 싣고 받는다", async () =>
     {
         const { teamId, researcher } = await staffedTeam("홍보 둘", true);
         const posted = await postToChannel({ kind: "team", teamId }, { text: "보도 자료를 써 줘" }, config);

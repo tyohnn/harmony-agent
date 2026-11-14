@@ -11,7 +11,7 @@ import type { ConnectorScan } from "./connector";
  *    도메인 소유 확인은 ChatGPT 와 같이 제출의 조건이다.
  * ⚠ **사람이 볼 판은 첫 판 · 권한이 는 판 · 서버 주소가 바뀐 판이다**(`needsReviewer`). 그 밖의 판은 검사만 지나면 곧바로 승인되고 개발자가 게시한다.
  * ⚠ **심사의 1차 검토는 에이전트의 몫이다.** v0 은 규칙으로 짓는 검토(`firstReview`)이고, 심사 화면이 사람의 결정 앞에 보인다. 모델이 읽는 검토는 뒤에 붙인다.
- * ⚠ 심사의 사건은 덧붙이기만 한다(`ReviewEvent`). 거절은 까닭과 함께이고, 다시 내려면 새 판으로 낸다.
+ * ⚠ 심사의 이벤트는 덧붙이기만 한다(`ReviewEvent`). 거절은 이유와 함께이고, 다시 내려면 새 판으로 낸다.
  */
 export type SubmissionStatus = "submitted" | "in_review" | "approved" | "rejected" | "published" | "withdrawn";
 
@@ -20,9 +20,9 @@ export const TestCase = Schema.Struct({
     description: Schema.optionalKey(Schema.String),
     /** 사람이 말한 것 */
     prompt: Schema.String,
-    /** 호출될 도구(없으면 부르지 않아야 한다) */
+    /** 호출될 도구(없으면 호출하지 않아야 한다) */
     tool: Schema.optionalKey(Schema.String),
-    /** 보여야 할 것. 실패 케이스는 비어 있을 수 있다(앱이 불리지 않는 것이 기대다) */
+    /** 보여야 할 것. 실패 케이스는 비어 있을 수 있다(앱이 호출되지 않는 것이 기대다) */
     expected: Schema.String,
 });
 
@@ -249,7 +249,7 @@ const MOVES: Readonly<Record<Action, { readonly from: ReadonlyArray<SubmissionSt
 export type Move = { readonly ok: true; readonly status: SubmissionStatus } | { readonly ok: false; readonly reason: string };
 
 /**
- * 제출의 상태를 옮긴다. 할 수 있는 이(개발자 · 심사자)와 지금 상태가 맞아야 하고, 거절은 까닭이 있어야 한다.
+ * 제출의 상태를 옮긴다. 할 수 있는 이(개발자 · 심사자)와 지금 상태가 맞아야 하고, 거절은 이유가 있어야 한다.
  */
 export const move = (status: SubmissionStatus, action: Action, actor: ReviewActor, note?: string): Move =>
 {
@@ -278,7 +278,7 @@ const SECRET = /(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|xox[abp]-[A-Za-z0-9-
 const STEERING = /(ignore (all )?(previous|prior) instructions|다른 앱(을|은) (쓰지|사용하지) ?말|이전 지시를 무시)/i;
 
 /**
- * 스킬의 검사(v0 은 규칙). 비밀 모양의 글과, 모델이 다른 앱을 고르지 못하게 몰거나 앞선 지시를 무시하게 하는 글을 든다.
+ * 스킬의 검사(v0 은 규칙). 비밀 모양의 글과, 모델이 다른 앱을 선택하지 못하게 몰거나 앞선 지시를 무시하게 하는 글을 든다.
  */
 /** 스킬 파일마다 걸린 것. 경로와 글을 함께 둔다 */
 const skillIssues = (files: Readonly<Record<string, string>>): ReadonlyArray<{ readonly path: string; readonly text: string }> =>
@@ -340,7 +340,7 @@ export const firstReview = (input: { readonly read: BundleRead; readonly checks:
     return lines.join(" ");
 };
 
-/** 심사를 부르는 사람. 사람이 아니면 `undefined` 다 */
+/** 심사를 호출하는 사람. 사람이 아니면 `undefined` 다 */
 export interface ReviewCaller
 {
     readonly userId: string;

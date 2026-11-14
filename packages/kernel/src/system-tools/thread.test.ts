@@ -13,8 +13,8 @@ import { systemTurn } from "./turn";
 import { THREAD_TOOLS, threadDone } from "./thread";
 
 /**
- * 스레드를 끝내는 시스템 도구(10c-5). 채널 스레드의 에이전트가 맡은 일을 마쳤다고 판단하면 결과 한두 줄로 `thread.done` 을 부르고, 장부에 그 스레드가
- * 끝남으로 선다. 코디네이터에게 알리는 일은 그 차례가 끝날 때 커널이 한다(`channel-wake.test.ts`).
+ * 스레드를 끝내는 시스템 도구(10c-5). 채널 스레드의 에이전트가 맡은 일을 마쳤다고 판단하면 결과 한두 줄로 `thread.done` 을 호출하고, 장부에 그 스레드가
+ * 끝남으로 선다. 코디네이터에게 알리는 일은 그 턴이 끝날 때 커널이 한다(`channel-wake.test.ts`).
  *
  * 마케팅팀: 팀장(코디네이터) · 카피.
  */
@@ -59,7 +59,7 @@ afterAll(() => temp.cleanup());
 
 describe("스레드 끝내기(thread.done)", () =>
 {
-    it("채널 스레드의 세션에서 부르면 그 스레드를 끝남(끝낸 이 · 결과)으로 적고 스레드와 제목 · 결과를 돌려준다", async () =>
+    it("채널 스레드의 세션에서 호출하면 그 스레드를 끝남(끝낸 이 · 결과)으로 적고 스레드와 제목 · 결과를 돌려준다", async () =>
     {
         const thread = await threadSession(cast.copy);
         const outcome = await threadDone.call({ result: " 카피 세 줄을 drafts/카피.md 에 정리했어요 " }, { sessionId: thread.sessionId, instanceId: cast.copy }, config);
@@ -75,7 +75,7 @@ describe("스레드 끝내기(thread.done)", () =>
         expect((await threadDone.call({ result: "가".repeat(301) }, { sessionId: randomUUID(), instanceId: cast.copy }, config)).ok).toBe(false);
     });
 
-    it("스레드의 세션에만 붙는 쓰기 도구이고, 재생에서도 처리기를 다시 부른다. 채널 스레드가 아닌 세션 · 코디네이터의 채널 세션에는 붙지 않는다", async () =>
+    it("스레드의 세션에만 붙는 쓰기 도구이고, 재생에서도 처리기를 다시 호출한다. 채널 스레드가 아닌 세션 · 코디네이터의 채널 세션에는 붙지 않는다", async () =>
     {
         const thread = await threadSession(cast.copy);
         const inThread = await systemTurn(thread.sessionId, cast.copy, config);

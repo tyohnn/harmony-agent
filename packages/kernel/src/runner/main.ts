@@ -4,11 +4,11 @@ import { runGate } from "./browser-gate";
 import { serve } from "./serve";
 
 /**
- * 실행기 프로세스의 입구(실행 구조 C-1). 로컬 어댑터(`local.ts`)가 `node --import tsx` 로 띄운다. 차례 하나를 돌고 끝난다.
+ * 실행기 프로세스의 입구(실행 구조 C-1). 로컬 어댑터(`local.ts`)가 `node --import tsx` 로 띄운다. 턴 하나를 실행하고 끝난다.
  *
- * ⚠ stdout 은 연결만 쓴다. 다른 글이 섞이면 서버가 말로 읽지 못하므로 `console.log` · `info` · `debug` 를 stderr 로 돌린다.
- * ⚠ 첫 인자가 `browser-gate` 면 실행기가 아니라 브라우저 스트림의 문지기(13b, `browser-gate.ts`)로 돈다. 같은 묶음(`runner.mjs`)을 샌드박스에 한 번만
- *    실으려고 입구를 함께 둔다. 문지기는 차례와 상관없이 샌드박스가 켜져 있는 동안 산다.
+ * ⚠ stdout 은 연결만 쓴다. 다른 글이 섞이면 서버가 말로 읽지 못하므로 `console.log` · `info` · `debug` 를 stderr 로 실행한다.
+ * ⚠ 첫 인자가 `browser-gate` 면 실행기가 아니라 브라우저 스트림의 문지기(13b, `browser-gate.ts`)로 실행된다. 같은 묶음(`runner.mjs`)을 샌드박스에 한 번만
+ *    실으려고 입구를 함께 둔다. 문지기는 턴과 상관없이 샌드박스가 켜져 있는 동안 산다.
  */
 console.log = console.error;
 console.info = console.error;

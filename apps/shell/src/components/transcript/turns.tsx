@@ -18,7 +18,7 @@ import { runningLine } from "./runningLine";
  *
  * ⚠ **첨부와 발췌는 말풍선 위에 따로 선다**(실물 앱의 화면 사진). 그림은 작은 그림으로, 발췌는 「발췌」 표가 붙은 카드로 선다.
  * ⚠ 승인 카드의 단추 이름은 「허용」 · 「항상 허용」 · 「거부」다. 실물의 코디네이터가 「허용」이 보이면 누르라고 안내한다.
- *    「항상 허용」은 서버가 받을 규칙을 물음에 실었을 때만 서고, 누르면 적힐 규칙의 글을 단추 위에 보인다(2026-11-11).
+ *    「항상 허용」은 서버가 받을 규칙을 질문에 실었을 때만 서고, 누르면 적힐 규칙의 글을 단추 위에 보인다(2026-11-11).
  * ⚠ 긴 명령과 고칠 글은 자르지 않고 줄을 바꿔 다 보인다.
  */
 export function Excerpts({ excerpts, onRemove }: { readonly excerpts: ReadonlyArray<string>; readonly onRemove?: (index: number) => void })
@@ -52,7 +52,7 @@ export function AttachmentTiles({ attachments, sessionFile }: { readonly attachm
 
 /**
  * 에이전트가 전한 메시지(10c-4)의 머리. 사용자 메시지와 같은 자리에 서지만 누가 전했는지를 「카피가 전했어요」로 단다. 이름 뒤의 이 · 가는
- * 받침으로 고른다. 코디네이터가 스레드에 전한 메시지는 스레드 칸에, 스레드의 에이전트가 코디네이터에게 전한 메시지는 채널 세션에 선다.
+ * 받침으로 선택한다. 코디네이터가 스레드에 전한 메시지는 스레드 칸에, 스레드의 에이전트가 코디네이터에게 전한 메시지는 채널 세션에 선다.
  */
 function RelayedBy({ relay }: { readonly relay: RelayedByView })
 {
@@ -107,12 +107,12 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, 
     readonly toolName: string;
     readonly input: Readonly<Record<string, unknown>>;
     readonly canAlwaysAllow: boolean;
-    /** 「항상 허용」으로 답하면 적힐 규칙. 옛 물음에는 없다 */
+    /** 「항상 허용」으로 답하면 적힐 규칙. 옛 질문에는 없다 */
     readonly rules?: ReadonlyArray<AllowRule>;
     readonly widening?: Widening;
     readonly pending: boolean;
     readonly onAnswer: (decision: Decision) => void;
-    /** 남이 시작한 차례면 그 사람의 이름(12b). 단추 대신 기다리는 중으로 선다 */
+    /** 남이 시작한 턴이면 그 사람의 이름(12b). 단추 대신 기다리는 중으로 선다 */
     readonly waitingFor?: string;
 })
 {
@@ -194,10 +194,10 @@ export function ChangesCard({ files, onOpen }: { readonly files: ReadonlyArray<C
 }
 
 /**
- * 도는 차례의 작업 카드. 실물의 「마지막 메시지 이전의 플랜」 카드를 따른다(화면 사진, 2026-11-05).
+ * 실행되는 턴의 작업 카드. 실물의 「마지막 메시지 이전의 플랜」 카드를 따른다(화면 사진, 2026-11-05).
  *
  * ⚠ 끝낸 작업은 채운 체크 원, 진행 중인 작업은 점선 원, 남은 작업은 빈 원을 단다. 줄은 길면 말줄임으로 자른다.
- * ⚠ 보일 작업은 `planSnapshot` 이 고른다. 목록 전체는 「계획」 사이드 패널에 있다.
+ * ⚠ 보일 작업은 `planSnapshot` 이 선택한다. 목록 전체는 「계획」 사이드 패널에 있다.
  */
 export function PlanCard({ todos }: { readonly todos: ReadonlyArray<Todo> })
 {
@@ -247,7 +247,7 @@ export function RunningDots()
 }
 
 /**
- * 차례의 끝에 서는 백그라운드 칩. 실물의 「백그라운드 명령어 1개 완료, 2개 실행 중 ›」 카드를 따른다(화면 사진, 2026-11-05).
+ * 턴의 끝에 서는 백그라운드 칩. 실물의 「백그라운드 명령어 1개 완료, 2개 실행 중 ›」 카드를 따른다(화면 사진, 2026-11-05).
  * 왼쪽에 아이콘, 오른쪽에 › 가 서고 누르면 백그라운드 작업 사이드 패널이 열린다. 글은 `backgroundChip` 이 짓는다.
  */
 export function BackgroundChip({ text, onOpen }: { readonly text: string; readonly onOpen: () => void })

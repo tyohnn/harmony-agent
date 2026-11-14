@@ -7,9 +7,9 @@ import { approveUntilIdle, composer, idle, newDm, readmeText, say, send, transcr
 /**
  * 실물 녹취를 재생한다. 녹취마다 테스트 하나다.
  *
- * ⚠ 테이프(`recordings/<이름>/`)로 도는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 돈다(2026-11-09). 모델이 지은 글(명령의 설명 · 답)은 그 테이프에서 왔다.
+ * ⚠ 테이프(`recordings/<이름>/`)로 실행되는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 실행된다(2026-11-09). 모델이 지은 글(명령의 설명 · 답)은 그 테이프에서 왔다.
  *   다시 뜨면(`npm run record -- <이름>`) 바뀌므로 그 글을 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 사이드 패널의 묶음)은 그대로다.
- * ⚠ 재생은 녹취를 첫 메시지로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 돌고, 옛 녹취는 뜰 때 선택한 것이 사건에 남아 있다.
+ * ⚠ 재생은 녹취를 첫 메시지로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 실행되고, 옛 녹취는 뜰 때 선택한 것이 이벤트에 남아 있다.
  */
 const ALWAYS = "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마";
 const ALWAYS_AGAIN = "같은 명령을 한 번 더 실행해 줘. 다른 명령은 실행하지 마";
@@ -50,7 +50,7 @@ const openFromMenu = async (page: Page, name: RegExp): Promise<void> =>
 
 test.describe("실물 녹취", () =>
 {
-    test("「항상 허용」을 누르면 다음 차례에 같은 명령을 다시 묻지 않는다", async ({ page }) =>
+    test("「항상 허용」을 누르면 다음 턴에 같은 명령을 다시 묻지 않는다", async ({ page }) =>
     {
         await send(page, ALWAYS);
         await expect(approvals(page)).toHaveCount(1);
@@ -65,11 +65,11 @@ test.describe("실물 녹취", () =>
         await expect(page.getByRole("button", { name: "허용", exact: true })).toHaveCount(0);
     });
 
-    test("도는 명령을 멈추면 그 호출이 실패로 접히고 「멈췄어요」만 서며, 이어 말하면 멈춘 명령을 기억한다", async ({ page }) =>
+    test("실행되는 명령을 멈추면 그 호출이 실패로 접히고 「멈췄어요」만 서며, 이어 말하면 멈춘 명령을 기억한다", async ({ page }) =>
     {
-        // ⚠ 테이프 `recordings/long-command` 는 명령이 도는 동안 「멈추기」를 누르고 떴다. 재생에서도 명령이 진짜로 돌기 시작하면 사람이 누른다
+        // ⚠ 테이프 `recordings/long-command` 는 명령이 실행되는 동안 「멈추기」를 누르고 떴다. 재생에서도 명령이 진짜로 실행되기 시작하면 사람이 누른다
         await send(page, LONG_COMMAND);
-        // ⚠ 모델이 지은 설명에 기대지 않고, 도구 호출 줄이 서면(명령이 돌기 시작하면) 누른다
+        // ⚠ 모델이 지은 설명에 기대지 않고, 도구 호출 줄이 서면(명령이 실행되기 시작하면) 누른다
         await expect(transcript(page).getByRole("button", { name: "펼치기" }).first()).toBeVisible({ timeout: 45_000 });
         await page.getByRole("button", { name: "멈추기" }).click();
         await expect(transcript(page).getByText("멈췄어요")).toBeVisible();
@@ -96,7 +96,7 @@ test.describe("실물 녹취", () =>
         await expect(transcript(page).getByText("숫자는 37이고, 도형은 파란색 원입니다.")).toBeVisible();
     });
 
-    test("「자동」이면 묻지 않고 고치며, 세션 정보에 돈 모델과 비용과 문맥이 선다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
+    test("「자동」이면 묻지 않고 고치며, 세션 정보에 실행된 모델과 비용과 문맥이 선다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
     {
         await send(page, LINK_HAIKU);
         await approveUntilIdle(page);
@@ -107,7 +107,7 @@ test.describe("실물 녹취", () =>
         const haiku = await contextOf(page);
 
         await expect(haiku.getByText(/^Haiku 5\.5 · 창/)).toBeVisible();
-        await expect(haiku.getByText(/^마지막 차례 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
+        await expect(haiku.getByText(/^마지막 턴 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
         await expect(haiku.getByText(/^\d+% 사용됨/)).toBeVisible();
         await expect(haiku.getByText(/k \/ 1M$/)).toBeVisible();
 
@@ -121,22 +121,22 @@ test.describe("실물 녹취", () =>
         const opus = await contextOf(page);
 
         await expect(opus.getByText(/^Opus 5\.5 · 창/)).toBeVisible();
-        await expect(opus.getByText(/^마지막 차례 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
+        await expect(opus.getByText(/^마지막 턴 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
     });
 
-    test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더하고, 차례의 끝에 칩이 서며 칩을 누르면 사이드 패널에 끝난 명령 둘이 선다", async ({ page }) =>
+    test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더하고, 턴의 끝에 칩이 서며 칩을 누르면 사이드 패널에 끝난 명령 둘이 선다", async ({ page }) =>
     {
         await send(page, BACKGROUND);
         await approveUntilIdle(page);
 
         const answers = transcript(page).locator('[data-slot="markdown"]');
 
-        // ⚠ 테이프로 돌면 `sleep 20` 이 진짜로 돈다. 끝났다는 알림에 다시 깨어 둘째 답을 내기까지 기다린다
+        // ⚠ 테이프로 실행되면 `sleep 20` 이 진짜로 실행된다. 끝났다는 알림에 다시 깨어 둘째 답을 내기까지 기다린다
         await expect(answers.filter({ hasText: "작업 목록을 세웠습니다" })).toHaveCount(1);
         await expect(answers.filter({ hasText: "은 끝났습니다" })).toHaveCount(1, { timeout: 45_000 });
         await idle(page);
 
-        // 백그라운드로 띄운 것은 `sleep 20` 하나다. 앞에서 돈 `wc -l` 은 칩이 세지 않는다
+        // 백그라운드로 띄운 것은 `sleep 20` 하나다. 앞에서 실행된 `wc -l` 은 칩이 세지 않는다
         const chip = transcript(page).locator('[data-slot="background-chip"]');
 
         await expect(chip).toHaveCount(1);
@@ -158,9 +158,9 @@ test.describe("실물 녹취", () =>
         await expect(background.getByText("Run sleep 20 in the background")).toHaveCount(0);
     });
 
-    test("에이전트가 객관식으로 물으면 질문 카드가 서고, 보기를 골라 답하면 카드가 답한 줄로 접히며 모델이 그 답대로 README 를 고친다", async ({ page }) =>
+    test("에이전트가 객관식으로 물으면 질문 카드가 서고, 보기를 선택해 답하면 카드가 답한 줄로 접히며 모델이 그 답대로 README 를 고친다", async ({ page }) =>
     {
-        // ⚠ 테이프 `recordings/ask-question` 은 첫 보기로 답하고 떴다. 다른 보기를 고르면 다음 호출이 테이프와 짝지어지지 않는다
+        // ⚠ 테이프 `recordings/ask-question` 은 첫 보기로 답하고 떴다. 다른 보기를 선택하면 다음 호출이 테이프와 짝지어지지 않는다
         await send(page, ASK);
 
         const card = transcript(page).locator('[data-slot="question"]');
@@ -184,7 +184,7 @@ test.describe("실물 녹취", () =>
         expect(await readmeText(page)).toContain("npm install");
     });
 
-    test("하위 에이전트를 부르면 사이드 패널에 그 에이전트가 한 줄로 서고 띄운 명령이 「작업」 아래 접히며, 줄을 누르면 사이드 패널 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>
+    test("하위 에이전트를 호출하면 사이드 패널에 그 에이전트가 한 줄로 서고 띄운 명령이 「작업」 아래 접히며, 줄을 누르면 사이드 패널 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>
     {
         await send(page, SUBAGENT);
         await approveUntilIdle(page);
@@ -203,7 +203,7 @@ test.describe("실물 녹취", () =>
 
         await expect(background.getByRole("button", { name: "완료 1" })).toBeVisible();
         await expect(agent).toHaveCount(1);
-        // 끝난 줄과 앞에서 돈 셸 명령에는 멈추기가 서지 않는다
+        // 끝난 줄과 앞에서 실행된 셸 명령에는 멈추기가 서지 않는다
         await expect(background.getByRole("button", { name: "작업 멈추기" })).toHaveCount(0);
         await expect(agent.getByRole("button", { name: "src/index.js 실행 요약" })).toBeVisible();
 
@@ -221,7 +221,7 @@ test.describe("실물 녹취", () =>
         await expect(background.getByRole("button", { name: "완료한 작업 삭제" })).toHaveCount(0);
         await expect(background.getByRole("button", { name: "크게 보기" })).toBeVisible();
         await expect(background.getByRole("textbox")).toHaveCount(0);
-        // 하위 에이전트가 넘긴 보고는 도구 호출로 세지 않고 그 에이전트의 마지막 말로 선다
+        // 하위 에이전트가 넘긴 보고는 도구 호출로 세지 않고 그 에이전트의 마지막 메시지로 선다
         await expect(calls).toHaveCount(1);
         await expect(calls).toContainText(/읽음 .+, 실행됨 명령 1개/);
         await expect(calls).not.toContainText("SubagentHandback");

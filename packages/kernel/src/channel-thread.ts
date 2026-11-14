@@ -8,7 +8,7 @@ import type { ThreadReply } from "./channels";
  * 답을 스레드의 답하는 이 하나로 세운다. 세션 번호는 채널 세션이라 「세션 열기」는 채널 세션으로 간다.
  * 코디네이터가 `thread.open` 으로 연 자기 스레드(2026-11-11)는 그 스레드 세션이 답하므로, 팀원의 스레드처럼 그 세션의 대화로 선다.
  *
- * ⚠ 상태는 그 스레드의 말로 도는지로 센다. 채널 세션이 다른 스레드의 말로 돌고 있어도 이 스레드의 말이 대기열에 서 있으면 기다리는 중이다.
+ * ⚠ 상태는 그 스레드의 말로 실행되는지로 센다. 채널 세션이 다른 스레드의 말로 실행되고 있어도 이 스레드의 말이 대기열에 서 있으면 기다리는 중이다.
  */
 const STATUS: Readonly<Record<CoordinatorThread["status"], ThreadReply["status"]>> = { queued: "starting", running: "running", finished: "finished", failed: "failed" };
 

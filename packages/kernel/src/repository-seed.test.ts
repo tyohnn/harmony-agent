@@ -70,7 +70,7 @@ describe("저장소를 원본으로 받기", () =>
         expect(fake.tokens.map((token) => spawnSync("grep", ["-rlF", token, dir], { encoding: "utf8" }).status)).toEqual(fake.tokens.map(() => 1));
     });
 
-    it("브랜치를 고르면 그 브랜치의 커밋을 받는다", async () =>
+    it("브랜치를 선택하면 그 브랜치의 커밋을 받는다", async () =>
     {
         const fake = await ready();
         const seed = await repositorySeed({ ...web, branch: "next" }, config, fake.github, fake.deps);
@@ -93,13 +93,13 @@ describe("저장소를 원본으로 받기", () =>
         expect(git(dir, ["log", "--format=%s"])).toContain("@main");
     });
 
-    it("설치가 풀렸거나 저장소에 닿지 못하면 해요체의 까닭으로 던지고 작업 폴더는 서지 않는다", async () =>
+    it("설치가 풀렸거나 저장소에 닿지 못하면 해요체의 이유로 던지고 작업 폴더는 서지 않는다", async () =>
     {
         const fake = await ready();
         const reason = async (repository: RepositorySource): Promise<string> =>
             repositorySeed(repository, config, fake.github, fake.deps).then(() => "받았다", (error: unknown) => (error instanceof SeedUnavailable ? error.reason : "다른 실패"));
 
-        expect(await reason({ ...web, name: "secret" })).toBe("깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 사용자 지정 › 깃허브의 「저장소 고르기」에서 이 저장소를 골라 주세요.");
+        expect(await reason({ ...web, name: "secret" })).toBe("깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 사용자 지정 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요.");
         expect(await reason({ ...web, branch: "gone" })).toBe("pax-humana/web에 gone 브랜치가 없어요. 환경에서 브랜치를 고쳐 주세요.");
 
         const dir = join(temp.root, "work-failed");
@@ -116,7 +116,7 @@ describe("저장소를 원본으로 받기", () =>
         expect(await repositorySeed(web, config, { kind: "off" }, fake.deps).catch((error: unknown) => (error instanceof SeedUnavailable ? error.reason : ""))).toBe("지금은 깃허브를 쓸 수 없어 저장소를 받지 못했어요. 운영자에게 알려 주세요.");
     });
 
-    it("저장소를 고르지 않은 환경은 원본이 없고(본보기를 펼친다), 고른 환경은 한 차례에 한 번만 받는다", async () =>
+    it("저장소를 선택하지 않은 환경은 원본이 없고(본보기를 펼친다), 선택한 환경은 한 턴에 한 번만 받는다", async () =>
     {
         const fake = await ready();
 

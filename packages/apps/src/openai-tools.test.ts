@@ -18,7 +18,7 @@ describe("도구의 인증 방식(securitySchemes)", () =>
         expect(securitySchemesOf({ securitySchemes: "oauth2" })).toBeUndefined();
     });
 
-    it("연결하지 않은 앱의 oauth2 만 적은 도구는 연결부터 해야 하고, noauth 를 함께 적은 도구는 연결 없이 부른다", () =>
+    it("연결하지 않은 앱의 oauth2 만 적은 도구는 연결부터 해야 하고, noauth 를 함께 적은 도구는 연결 없이 호출한다", () =>
     {
         expect(toolAccess({ noauth: false, oauth2: ["cards.write"] }, { connected: false })).toBe("connect");
         expect(toolAccess({ noauth: true, oauth2: ["cards.read"] }, { connected: false })).toBe("open");
@@ -33,7 +33,7 @@ describe("도구의 인증 방식(securitySchemes)", () =>
         expect(toolAccess({ noauth: false, oauth2: [] }, { connected: true })).toBe("open");
     });
 
-    it("범위를 적지 않았는데 403 을 받아 막힌 도구는 그 도구만 단계 업로드이고, 같은 연결의 다른 도구는 그대로 부른다", () =>
+    it("범위를 적지 않았는데 403 을 받아 막힌 도구는 그 도구만 단계 업로드이고, 같은 연결의 다른 도구는 그대로 호출한다", () =>
     {
         const connection = { connected: true, scope: "cards.read", blockedTools: ["export_cards"] };
 
@@ -43,7 +43,7 @@ describe("도구의 인증 방식(securitySchemes)", () =>
         expect(toolAccess(undefined, { ...connection, connected: false }, "export_cards")).toBe("open");
     });
 
-    it("noauth 를 함께 적은 도구는 범위가 모자라도 부른다(서버가 익명으로 받는 몫을 한다)", () =>
+    it("noauth 를 함께 적은 도구는 범위가 모자라도 호출한다(서버가 익명으로 받는 몫을 한다)", () =>
     {
         expect(toolAccess({ noauth: true, oauth2: ["cards.write"] }, { connected: true, scope: "cards.read" })).toBe("open");
     });
@@ -99,7 +99,7 @@ describe("화면 하나의 번호(openai/widgetSessionId)", () =>
 
 describe("연결한 계정(openai/profile)", () =>
 {
-    it("openai/profile 이 true 이고 읽기 전용인 도구를 찾고, 문자열 · 거짓 · 쓰는 도구는 고르지 않는다", () =>
+    it("openai/profile 이 true 이고 읽기 전용인 도구를 찾고, 문자열 · 거짓 · 쓰는 도구는 선택하지 않는다", () =>
     {
         const tools = [
             { name: "write_profile", meta: { "openai/profile": true }, annotations: { readOnlyHint: false } },
@@ -111,7 +111,7 @@ describe("연결한 계정(openai/profile)", () =>
         expect(profileToolOf([{ name: "x", meta: {} }])).toBeUndefined();
     });
 
-    it("답의 structuredContent 에서 비지 않은 id 와 이름 · 이메일 · 별명을 읽고, 보일 이름은 이름 → 별명 → 이메일 → id 차례다", () =>
+    it("답의 structuredContent 에서 비지 않은 id 와 이름 · 이메일 · 별명을 읽고, 보일 이름은 이름 → 별명 → 이메일 → id 턴이다", () =>
     {
         expect(readProfile({ structuredContent: { id: "u1", name: "김하나", email: "a@example.com" } })).toEqual({ id: "u1", name: "김하나", email: "a@example.com", label: "김하나" });
         expect(readProfile({ structuredContent: { id: "u1", email: "a@example.com" } })?.label).toBe("a@example.com");

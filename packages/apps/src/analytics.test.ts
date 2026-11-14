@@ -27,7 +27,7 @@ describe("콘솔의 애널리틱스", () =>
         expect(result.installs).toEqual({ total: 2, byVersion: [{ versionId: "v1", installs: 1 }, { versionId: "v2", installs: 1 }] });
     });
 
-    it("활성 조직은 그 기간에 도구를 한 번이라도 부른 조직이고, 창 밖의 호출은 도구 표와 합계에 들지 않는다", () =>
+    it("활성 조직은 그 기간에 도구를 한 번이라도 호출한 조직이고, 창 밖의 호출은 도구 표와 합계에 들지 않는다", () =>
     {
         const result = appAnalytics([
             { installedAt: "2026-09-01T00:00:00.000Z", versionId: "v1", calls: [call("2026-10-20T00:00:00.000Z", "list_cards")] },
@@ -47,7 +47,7 @@ describe("콘솔의 애널리틱스", () =>
         expect(dayOf(at("2026-11-06T00:00:00.000Z"))).toBe("2026-11-06");
     });
 
-    it("세션의 사건에서 그 앱의 도구 호출만 모으고, 오류로 돌아온 호출은 실패다", () =>
+    it("세션의 이벤트에서 그 앱의 도구 호출만 모으고, 오류로 돌아온 호출은 실패다", () =>
     {
         const facts = modelToolFacts("cards", "s1", 1000, [
             { at: 10, event: { kind: "tool.called", toolUseId: "a", name: "mcp__cards__list_cards", input: {} } },

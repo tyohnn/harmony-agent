@@ -21,7 +21,7 @@ import { threadOpen } from "./thread-open";
 
 /**
  * 말을 전하는 시스템 도구(10c-4). 코디네이터는 이미 있는 스레드에 말을 전하고(`thread.send`), 스레드의 에이전트는 코디네이터에게 말을
- * 전한다(`coordinator.send`, 그날 채널 세션에 닿는다). 사람이 끼지 않은 전하기는 사람의 말 하나 뒤에 세 번까지다. 재생으로 돌린다.
+ * 전한다(`coordinator.send`, 그날 채널 세션에 닿는다). 사람이 끼지 않은 전하기는 사람의 메시지 하나 뒤에 세 번까지다. 재생으로 실행한다.
  *
  * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 디자인팀: 디자이너(코디네이터 없음).
  */
@@ -64,7 +64,7 @@ const eventsOf = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 배포가 답한 세션 하나를 장부에 적는다. 첫 말에 꼬리표를 주면 전한 말로 시작한 차례다 */
+/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 배포가 답한 세션 하나를 장부에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
 const threadSession = async (channel: ChannelScope, instanceId: string, opening: { readonly text: string; readonly relay?: Relay; readonly options?: { readonly model: string } } = { text: "가을 카피 정리해 줘" }, messageId: string = randomUUID()): Promise<{ readonly messageId: string; readonly sessionId: string }> =>
 {
     const sessionId = randomUUID();
@@ -110,7 +110,7 @@ afterAll(() => temp.cleanup());
 
 describe("코디네이터에게 전하기(coordinator.send)", () =>
 {
-    it("스레드의 에이전트가 보내면 코디네이터의 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 · 사슬의 꼬리표와 보낸 차례의 고른 것을 달고 선다", async () =>
+    it("스레드의 에이전트가 보내면 코디네이터의 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 · 사슬의 꼬리표와 보낸 턴의 선택한 것을 달고 선다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const thread = await threadSession(marketing, cast.copy, { text: "가을 카피 정리해 줘", options: { model: "haiku-5.5" } });
@@ -202,7 +202,7 @@ describe("스레드에 전하기(thread.send)", () =>
 
 describe("사람이 끼지 않은 전하기의 상한", () =>
 {
-    it("사람의 말 하나 뒤에 세 번까지 전하고, 네 번째는 보내지 않고 해요체로 거절만 한다. 받은편지함에는 알리지 않는다", async () =>
+    it("사람의 메시지 하나 뒤에 세 번까지 전하고, 네 번째는 보내지 않고 해요체로 거절만 한다. 받은편지함에는 알리지 않는다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const before = (await listInbox(config)).length;
@@ -215,12 +215,12 @@ describe("사람이 끼지 않은 전하기의 상한", () =>
         const again = await call("coordinator.send", { text: "다시 보내 볼게요" }, { sessionId: fourth.sessionId, instanceId: cast.copy });
         const inbox = await listInbox(config);
 
-        expect(stopped).toEqual({ ok: false, message: "에이전트끼리는 사람의 말 하나 뒤에 3번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 대화의 답으로 남겨 주세요." });
+        expect(stopped).toEqual({ ok: false, message: "에이전트끼리는 사람의 메시지 하나 뒤에 3번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 대화의 답으로 남겨 주세요." });
         expect(again.ok).toBe(false);
         expect(inbox).toHaveLength(before);
     });
 
-    it("사람이 다시 말해 연 차례는 사슬이 새로 서서 다시 전할 수 있다", async () =>
+    it("사람이 다시 말해 연 턴은 사슬이 새로 서서 다시 전할 수 있다", async () =>
     {
         const thread = await threadSession(scope(scopes.marketing), cast.copy, { text: "세 번 건너온 말", relay: relayOf(3, "o-fresh#0") });
 
@@ -229,7 +229,7 @@ describe("사람이 끼지 않은 전하기의 상한", () =>
         expect(data(await call("coordinator.send", { text: "사람이 다시 물었어요" }, { sessionId: thread.sessionId, instanceId: cast.copy }))).toMatchObject({ left: 2 });
     });
 
-    it("코디네이터가 새 스레드를 여는 위임장(thread.open)도 사슬을 세어, 상한에 닿은 차례에서는 열지 않는다", async () =>
+    it("코디네이터가 새 스레드를 여는 위임장(thread.open)도 사슬을 세어, 상한에 닿은 턴에서는 열지 않는다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const relay: Relay = { via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: "s-copy", origin: "o-open#0", hops: 3 };
@@ -248,7 +248,7 @@ describe("사람이 끼지 않은 전하기의 상한", () =>
 
 describe("말 전하기 도구의 모양", () =>
 {
-    it("thread.send 는 코디네이터만, coordinator.send 는 배포의 세션 모두가 받는 쓰기 도구이고, 재생에서는 coordinator.send 만 처리기를 다시 부른다", () =>
+    it("thread.send 는 코디네이터만, coordinator.send 는 배포의 세션 모두가 받는 쓰기 도구이고, 재생에서는 coordinator.send 만 처리기를 다시 호출한다", () =>
     {
         expect(RELAY_TOOLS.map((each) => [each.name, each.access, each.readOnly, each.replays])).toEqual([
             ["thread.send", "coordinator", false, false],

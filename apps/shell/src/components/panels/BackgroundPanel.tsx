@@ -16,14 +16,14 @@ import { useNow } from "@/lib/useNow";
  * 줄마다 이름과 걸린 시간을 적는다. 명령 · 작업의 줄을 펴면 명령과 출력이 고정폭 글씨로 선다.
  *
  * ⚠ **하위 에이전트는 한 줄이다.** 셰브런 · 이름 · 작은 › · 걸린 시간 · 멈추기(■)가 서고, 그 아래에 그 에이전트가 띄운 작업이
- *    「작업 24개 1개 실패」 아코디언으로 접힌다. 아코디언 안에는 도는 작업(저마다 ■) · 실패한 작업 · 「종료됨 21개」 아코디언이 선다.
+ *    「작업 24개 1개 실패」 아코디언으로 접힌다. 아코디언 안에는 실행되는 작업(저마다 ■) · 실패한 작업 · 「종료됨 21개」 아코디언이 선다.
  *    이름이나 › 를 누르면 사이드 패널 안에서 그 에이전트의 페이지로 한 겹 들어간다(`onOpenAgent`, `SubagentPage`).
- * ⚠ 줄은 `backgroundRows`(`packages/session`)가 사건에서 짓는다. 시각은 사건의 `at`(세션을 연 때부터 지난 ms)이다.
- * ⚠ 도는 줄의 걸린 시간은 1초마다 다시 잰다. 지금 시각은 효과 안에서 읽고(`useNow`), 세션을 연 시각(`origin`)을 빼 사건의 시계로 옮긴다.
+ * ⚠ 줄은 `backgroundRows`(`packages/session`)가 이벤트에서 짓는다. 시각은 이벤트의 `at`(세션을 연 때부터 지난 ms)이다.
+ * ⚠ 실행되는 줄의 걸린 시간은 1초마다 다시 잰다. 지금 시각은 효과 안에서 읽고(`useNow`), 세션을 연 시각(`origin`)을 빼 이벤트의 시계로 옮긴다.
  * ⚠ 「완료한 작업 삭제」는 이 화면에서만 줄을 숨긴다. 머리의 단추는 `ClearDoneButton` 이고, 숨긴 줄은 세션 화면이 들고 있다.
- * ⚠ 멈추기는 커널에 맡긴다(`onStop`). 멈춘 작업은 사건으로 끝나 「완료」로 옮겨 가므로 여기서 줄을 고치지 않는다.
+ * ⚠ 멈추기는 커널에 맡긴다(`onStop`). 멈춘 작업은 이벤트로 끝나 「완료」로 옮겨 가므로 여기서 줄을 고치지 않는다.
  *    커널은 SDK 의 작업 번호나 그 작업을 띄운 도구 호출의 번호로 멈추므로 백그라운드 작업과 하위 에이전트의 줄은 `id` 를 그대로 넘긴다.
- *    앞에서 도는 셸 명령(`command`)은 SDK 의 작업이 아니라 멈출 수 없으므로 ■ 를 세우지 않는다. 그 명령은 입력칸의 멈추기가 차례째 멈춘다.
+ *    앞에서 실행되는 셸 명령(`command`)은 SDK 의 작업이 아니라 멈출 수 없으므로 ■ 를 세우지 않는다. 그 명령은 입력칸의 멈추기가 차례째 멈춘다.
  */
 interface PanelEnv
 {
@@ -67,7 +67,7 @@ function Tail({ row, env }: { readonly row: BackgroundRow; readonly env: PanelEn
     );
 }
 
-/** 도는 줄의 멈추기. 둥근 네모 안의 ■ 다 */
+/** 실행되는 줄의 멈추기. 둥근 네모 안의 ■ 다 */
 function StopButton({ id, onStop }: { readonly id: string; readonly onStop: (taskId: string) => Promise<boolean> })
 {
     const [pending, setPending] = useState(false);
@@ -114,7 +114,7 @@ function TaskRow({ row, env, nested = false }: { readonly row: BackgroundRow; re
         </>
     );
     const running = row.status === "running" && row.kind !== "command";
-    // ⚠ 멈출 수 있는 도는 줄은 멈추기 단추가 오른쪽에 붙으므로 걸린 시간과 단추 사이를 하위 에이전트 줄과 같은 8px 로 맞춘다
+    // ⚠ 멈출 수 있는 실행되는 줄은 멈추기 단추가 오른쪽에 붙으므로 걸린 시간과 단추 사이를 하위 에이전트 줄과 같은 8px 로 맞춘다
     const lineClass = cn("flex min-w-0 flex-1 items-center gap-2 rounded-md pl-2.5", running ? "pr-1" : "pr-2.5", nested ? "py-1.5" : "py-2");
 
     return (
@@ -232,7 +232,7 @@ export function ClearDoneButton({ disabled, onClear }: { readonly disabled: bool
     );
 }
 
-/** `origin` 은 세션을 연 시각(이 브라우저의 시계, ms)이다. 모르면 도는 줄의 걸린 시간을 적지 않는다 */
+/** `origin` 은 세션을 연 시각(이 브라우저의 시계, ms)이다. 모르면 실행되는 줄의 걸린 시간을 적지 않는다 */
 export function BackgroundPanel({ running, done, origin, onStop, onOpenAgent }: {
     readonly running: ReadonlyArray<BackgroundRow>;
     readonly done: ReadonlyArray<BackgroundRow>;
@@ -241,7 +241,7 @@ export function BackgroundPanel({ running, done, origin, onStop, onOpenAgent }: 
     readonly onOpenAgent: (id: string) => void;
 })
 {
-    // ⚠ 끝난 하위 에이전트가 띄운 작업이 아직 돌 수 있어 그 줄도 센다
+    // ⚠ 끝난 하위 에이전트가 띄운 작업이 아직 실행될 수 있어 그 줄도 센다
     const ticking = running.length > 0 || done.some((row) => (row.children?.running.length ?? 0) > 0);
     const now = useNow(1000, ticking);
     const env: PanelEnv = { ...(now === undefined ? {} : { now }), ...(origin === undefined ? {} : { origin }), onStop, onOpenAgent };

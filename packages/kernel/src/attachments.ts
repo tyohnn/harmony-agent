@@ -4,11 +4,11 @@ import { basename, join } from "node:path";
 import type { Attachment } from "@os-playground/session";
 
 /**
- * 말에 붙인 파일. 바이트를 작업 폴더의 `.attachments/` 에 두고 사건에는 이름과 자리만 적는다.
+ * 말에 붙인 파일. 바이트를 작업 폴더의 `.attachments/` 에 두고 이벤트에는 이름과 자리만 적는다.
  *
  * ⚠ **그림은 모델에 그림으로 보내고, 나머지 파일은 자리만 알린다.** 에이전트가 Read 로 그 파일을 읽는다.
  * ⚠ `.attachments/` 는 작업 폴더의 git 이 보지 않는다(`.git/info/exclude`). 바뀐 파일 카드에 첨부가 서지 않게 한다.
- * ⚠ 이름은 파일 이름만 쓴다. 경로가 섞여 오면 버린다. 같은 이름이 겹치지 않게 차례 번호를 붙인다.
+ * ⚠ 이름은 파일 이름만 쓴다. 경로가 섞여 오면 버린다. 같은 이름이 겹치지 않게 턴 번호를 붙인다.
  */
 export interface Upload
 {
@@ -30,7 +30,7 @@ const safeName = (name: string): string => basename(name).replace(/[^\p{L}\p{N}.
 
 /**
  * ⚠ **첨부는 세션마다 폴더를 나눈다**(`.attachments/<세션>/`). 배포의 세션들은 홈 폴더 하나를 함께 쓰므로, 한 폴더에 모으면 다른 세션
- *    (비공개 채널 · 남의 DM)의 첨부와 섞인다. 파일 창구는 이 세션의 사건이 적은 자리만 연다(`catalog`).
+ *    (비공개 채널 · 남의 DM)의 첨부와 섞인다. 파일 창구는 이 세션의 이벤트가 적은 자리만 연다(`catalog`).
  */
 export const saveAttachments = (cwd: string, sessionId: string, uploads: ReadonlyArray<Upload>, stamp: number): ReadonlyArray<Attachment> =>
 {

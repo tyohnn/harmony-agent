@@ -7,7 +7,7 @@ import { asPerson } from "../../../_lib/kernel";
  * 세션 안의 앱 화면에 단 댓글(2026-11-09, 2a). `GET` 은 그 세션(`?widget=<도구 호출 번호>` 면 그 화면)의 스레드를 새 것부터, `?resolved=1` 이면 해결한 것도
  * 싣는다. `POST { toolUseId, anchor, body }` 는 그 화면의 한 자리에 스레드를 연다.
  *
- * ⚠ 볼 수 없는 세션은 404 다. 어느 앱의 화면인지는 장부의 `app.widget` 사건이 정하고, 몸에 앱 번호를 받지 않는다.
+ * ⚠ 볼 수 없는 세션은 404 다. 어느 앱의 화면인지는 장부의 `app.widget` 이벤트가 정하고, 몸에 앱 번호를 받지 않는다.
  */
 export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {

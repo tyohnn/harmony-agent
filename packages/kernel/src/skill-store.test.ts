@@ -87,7 +87,7 @@ describe("독립 스킬의 스토어 게시", () =>
         expect((await myListings(neighbor)).length).toBe(0);
     });
 
-    it("심사자만 정하고, 게시하기 전에는 탐색에 서지 않으며, 거절에는 까닭이 있어야 하고, 정한 줄은 다시 정하지 못한다", async () =>
+    it("심사자만 정하고, 게시하기 전에는 탐색에 서지 않으며, 거절에는 이유가 있어야 하고, 정한 줄은 다시 정하지 못한다", async () =>
     {
         const made = await submitSkillToStore(await skillOf(me), [], me);
         const listing = made.ok ? made.value.id : "";

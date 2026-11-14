@@ -35,8 +35,8 @@ import { openInstanceSession } from "./turns";
  * DM 의 「+」 메뉴에서 사람이 커넥터(앱)와 스킬을 켜고 끈다(2026-11-11,
  * `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  *
- * 실물 차례의 몸통(`realTurn`)을 가짜 SDK 로 돌려 SDK 에 넘어간 앱 서버와 스킬 필터를 본다. 나는 조직의 소유자이고 동료는 구성원이다.
- * 작가 · 팀장 · 서기는 배포이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 차례를 재는 데 쓴다.
+ * 실물 턴의 몸통(`realTurn`)을 가짜 SDK 로 돌려 SDK 에 넘어간 앱 서버와 스킬 필터를 본다. 나는 조직의 소유자이고 동료는 구성원이다.
+ * 작가 · 팀장 · 서기는 배포이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 턴을 재는 데 쓴다.
  * 붙이기는 걷었다. DM 과 채널은 설치한 것을 모두 싣고 그 자리에서 끈 것만 뺀다.
  */
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -56,7 +56,7 @@ const cast = { writer: "", lead: "", clerk: "", team: "" };
 
 const usage: SDKControlGetContextUsageResponse = JSON.parse("{\"categories\":[],\"totalTokens\":10,\"maxTokens\":100,\"rawMaxTokens\":100,\"percentage\":10,\"gridRows\":[],\"model\":\"m\",\"memoryFiles\":[],\"mcpTools\":[],\"agents\":[],\"isAutoCompactEnabled\":false,\"apiUsage\":null}");
 
-/** 녹취에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 차례를 끝낸다 */
+/** 녹취에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 턴을 끝낸다 */
 const recordedResult = (): SDKMessage =>
 {
     const decoded = decodeRecording(readFileSync(join(repo, "recordings", "20261105-042952.jsonl"), "utf8"), { cwd: temp.root, root: repo });
@@ -70,7 +70,7 @@ const recordedResult = (): SDKMessage =>
     return JSON.parse(JSON.stringify(raw));
 };
 
-/** 실행기에 넘어간 차례 명세를 모은다 */
+/** 실행기에 넘어간 턴 명세를 모은다 */
 const capturing = (host: RunnerHost, specs: Array<TurnSpec>): RunnerHost => ({
     ...host,
     open: (seat, env) =>
@@ -99,7 +99,7 @@ interface Ran
     readonly hooks: ReadonlyArray<{ readonly name: string; readonly output: unknown }>;
 }
 
-/** 실물 차례 하나를 돌린다. `starter` 는 그 말을 한 사람이고, 없으면 사람이 시작하지 않은 차례(깨운 차례)다 */
+/** 실물 턴 하나를 실행한다. `starter` 는 그 말을 한 사람이고, 없으면 사람이 시작하지 않은 턴(실행한 턴)다 */
 const run = async (sessionId: string, starter: Pick<PreparedMessage, "by" | "inbound"> = {}, steps: ReadonlyArray<FakeStep> = []): Promise<Ran> =>
 {
     const session = await loadSession(sessionId, system);
@@ -123,7 +123,7 @@ const run = async (sessionId: string, starter: Pick<PreparedMessage, "by" | "inb
 
 const serversOf = (ran: Ran): ReadonlyArray<string> => Object.keys(ran.options?.mcpServers ?? {}).sort();
 
-/** 그 차례의 플러그인 폴더에 실린 스킬의 이름(`SKILL.md` 가 든 폴더) */
+/** 그 턴의 플러그인 폴더에 실린 스킬의 이름(`SKILL.md` 가 든 폴더) */
 const pluginSkillsOf = (ran: Ran): ReadonlyArray<string> =>
     (ran.spec?.plugins ?? []).flatMap((plugin) => readdirSync(plugin.path, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith("SKILL.md")).map((file) => file.split(/[\\/]/).at(-2) ?? "")).sort();
 
@@ -136,12 +136,12 @@ const dmOf = async (instanceId: string, as: KernelConfig = me): Promise<string> 
 
 beforeAll(async () =>
 {
-    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹취는 이 장면이 재는 것이 아니라 끈다. 모델도 부르지 않는다(가짜 SDK)
+    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹취는 이 장면이 재는 것이 아니라 끈다. 모델도 호출하지 않는다(가짜 SDK)
     vi.stubEnv("KERNEL_TURN_PROXY", "off");
     vi.stubEnv("KERNEL_SEAT_DRIVE", "off");
     vi.stubEnv("KERNEL_RECORD", "off");
     temp = tempRoot("kernel-toggles-");
-    me = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "real", CLAUDE_API_KEY: "열쇠" }, temp.root);
+    me = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "real", CLAUDE_API_KEY: "키" }, temp.root);
     colleague = kernelFor(me.tenantId, COLLEAGUE_PRINCIPAL, me);
     system = { ...me, principal: systemPrincipal("channel") };
     result = recordedResult();
@@ -176,12 +176,12 @@ const on = async (instanceId: string, appId: string, as: KernelConfig = me): Pro
 
 const appsOn = (toggles: DmToggles | undefined): ReadonlyArray<string> => (toggles?.apps ?? []).filter((row) => row.on).map((row) => row.id);
 
-/** 앱 도구를 부르기 직전의 훅. 커널이 「승인 필요」면 묻는다고 답한다 */
+/** 앱 도구를 호출하기 직전의 훅. 커널이 「승인 필요」면 묻는다고 답한다 */
 const preToolUse = (tool: string): FakeStep => ({ kind: "hook", input: { hook_event_name: "PreToolUse", session_id: "s", transcript_path: "", cwd: "", tool_name: tool, tool_input: {}, tool_use_id: "t-ask" } as HookInput });
 
 describe("DM 의 켜기", () =>
 {
-    it("아무것도 끄지 않으면 조직이 설치한 앱이 모두 그 사람의 DM 차례에 도구 검색 뒤로 실린다", async () =>
+    it("아무것도 끄지 않으면 조직이 설치한 앱이 모두 그 사람의 DM 턴에 도구 검색 뒤로 실린다", async () =>
     {
         // 서기에게는 아무것도 붙지 않았다
         const ran = await run(await dmOf(cast.clerk), { by: ME });
@@ -194,11 +194,11 @@ describe("DM 의 켜기", () =>
         }
 
         expect(appsOn(await dmToggles(cast.clerk, me))).toEqual(["vault", "notion", "board", "slack"]);
-        // 금고는 켜져 있지만 연결이 없어 차례에 실리지 않는다
+        // 금고는 켜져 있지만 연결이 없어 턴에 실리지 않는다
         expect(serversOf(ran)).not.toContain("vault");
     });
 
-    it("끈 앱은 그 사람의 그 배포 DM 차례에 실리지 않는다. 같은 사람의 다른 배포 DM 과 다른 사람의 DM 에는 실린다", async () =>
+    it("끈 앱은 그 사람의 그 배포 DM 턴에 실리지 않는다. 같은 사람의 다른 배포 DM 과 다른 사람의 DM 에는 실린다", async () =>
     {
         await off(cast.writer, "notion");
 
@@ -207,12 +207,12 @@ describe("DM 의 켜기", () =>
         expect(serversOf(await run(await dmOf(cast.writer, colleague), { by: { userId: COLLEAGUE_USER.id, name: COLLEAGUE_USER.name } }))).toContain("notion");
         expect((await dmToggles(cast.writer, me))?.apps.find((row) => row.id === "notion")?.on).toBe(false);
 
-        // 다시 켜면 다음 차례부터 싣는다
+        // 다시 켜면 다음 턴부터 싣는다
         await on(cast.writer, "notion");
         expect(serversOf(await run(await dmOf(cast.writer), { by: ME }))).toContain("notion");
     });
 
-    it("DM 스레드의 차례와 깨운 차례도 DM 을 연 사람이 그 배포에서 끈 것을 따른다", async () =>
+    it("DM 스레드의 턴과 실행한 턴도 DM 을 연 사람이 그 배포에서 끈 것을 따른다", async () =>
     {
         const dm = await dmOf(cast.writer);
         const thread = (await openInstanceSession(cast.writer, me, { dmThread: { parent: dm, title: "정리" } }))?.id ?? "";
@@ -261,7 +261,7 @@ describe("DM 의 켜기", () =>
         await on(cast.writer, "board");
     });
 
-    it("사람이 DM 에서 끈 것은 채널의 차례에 걸리지 않는다", async () =>
+    it("사람이 DM 에서 끈 것은 채널의 턴에 걸리지 않는다", async () =>
     {
         const channel = (await openInstanceSession(cast.lead, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
 
@@ -301,16 +301,16 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect(serversOf(await run(dm, { by: ME }))).not.toContain("safe");
 
         // 조직 전체 연결이 서면 내 DM 에도 실린다
-        expect((await saveAppKey("safe", "조직-열쇠", me)).ok).toBe(true);
+        expect((await saveAppKey("safe", "조직-키", me)).ok).toBe(true);
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).toContain("safe");
 
         await removeApp("safe", me);
     });
 
-    it("설치를 지운 앱 · 보관한 스킬은 끈 줄이 남아 있어도 후보에 서지 않는다", async () =>
+    it("설치를 삭제한 앱 · 보관한 스킬은 끈 줄이 남아 있어도 후보에 서지 않는다", async () =>
     {
-        await install("gone", "지울 앱");
+        await install("gone", "삭제할 앱");
         await off(cast.clerk, "gone");
         const skill = await createOrgSkill("old-notes", "---\nname: old-notes\ndescription: 지난 회의\n---\n본문", me);
         const skillId = skill.ok ? skill.value.skill.id : "";
@@ -328,7 +328,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect(after?.skills.map((row) => row.id)).not.toContain("org:old-notes");
     });
 
-    it("끈 스킬은 그 차례의 스킬에서 빠진다 — 정의에 스킬 필터가 없는 배포도", async () =>
+    it("끈 스킬은 그 턴의 스킬에서 빠진다 — 정의에 스킬 필터가 없는 배포도", async () =>
     {
         const SKILL = (name: string): string => `---\nname: ${name}\ndescription: 회의를 정리한다\n---\n본문`;
         const editor = await hired("편집");
@@ -371,7 +371,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
 
 describe("채널의 켜기", () =>
 {
-    /** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 배포의 스레드 세션을 연다(차례는 돌리지 않는다) */
+    /** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 배포의 스레드 세션을 연다(턴은 실행하지 않는다) */
     const threadOf = async (teamId: string, instanceId: string): Promise<string> =>
     {
         const root = await me.store.addChannelMessage(me.tenantId, { id: crypto.randomUUID(), channel: { kind: "team", teamId }, author: { type: "user", userId: LOCAL_USER.id }, text: "정리해 줘", at: "2026-11-11T00:00:00.000Z" });
@@ -381,7 +381,7 @@ describe("채널의 켜기", () =>
 
     const channelOf = async (teamId: string, instanceId: string): Promise<string> => (await openInstanceSession(instanceId, system, { channel: { key: `team:${teamId}` } }))?.id ?? "";
 
-    it("채널에서 아무것도 끄지 않으면 조직이 설치한 앱이 코디네이터의 채널 세션과 팀원의 스레드 세션 차례에 모두 실린다 — 붙이지 않아도", async () =>
+    it("채널에서 아무것도 끄지 않으면 조직이 설치한 앱이 코디네이터의 채널 세션과 팀원의 스레드 세션 턴에 모두 실린다 — 붙이지 않아도", async () =>
     {
         // 보드는 어디에도 붙지 않았다
         for (const sessionId of [await channelOf(cast.team, cast.lead), await threadOf(cast.team, cast.lead)])
@@ -393,7 +393,7 @@ describe("채널의 켜기", () =>
         }
     });
 
-    it("채널에서 끈 앱은 그 채널의 모든 차례에 실리지 않고, 다른 채널에는 실린다", async () =>
+    it("채널에서 끈 앱은 그 채널의 모든 턴에 실리지 않고, 다른 채널에는 실린다", async () =>
     {
         const other = (await createTeam("기획", me))?.id ?? "";
 
@@ -446,7 +446,7 @@ describe("정의는 켜기의 대상이 아니다", () =>
         const bundle = zipSync({
             [`${appId}/plugin.json`]: strToU8(JSON.stringify({ name: appId, version: "1.0.0", extensions: { "os-playground": { displayName: "정리", permissions: [], supportEmail: "help@example.com" } } })),
             [`${appId}/mcp.json`]: strToU8(JSON.stringify({ mcpServers: { tidy: { type: "streamable-http", url: CLOSED } } })),
-            [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 카드를 정리해요.\n---\n\n끝낸 카드를 지워요.\n"),
+            [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 카드를 정리해요.\n---\n\n끝낸 카드를 삭제해요.\n"),
         });
 
         await savePublisherProfile({ displayName: "개발자" }, me);

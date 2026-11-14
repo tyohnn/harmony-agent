@@ -9,19 +9,19 @@ const rows = [
     { id: "e-old", isDefault: false, archivedAt: ARCHIVED },
 ];
 
-describe("환경 고르개", () =>
+describe("환경 선택기", () =>
 {
     it("보관한 환경은 선택할 수 없고, 나머지는 만든 차례 그대로다", () =>
     {
         expect(pickableEnvironments(rows, "").map((row) => row.id)).toEqual(["e-1", "e-default"]);
     });
 
-    it("지금 골라 둔 환경은 보관했어도 목록에 남는다 — 배포는 보관한 환경으로도 그대로 돈다", () =>
+    it("지금 선택해 둔 환경은 보관했어도 목록에 남는다 — 배포는 보관한 환경으로도 그대로 실행된다", () =>
     {
         expect(pickableEnvironments(rows, "e-old").map((row) => row.id)).toEqual(["e-1", "e-default", "e-old"]);
     });
 
-    it("값이 비었으면 기본 환경을 고른다", () =>
+    it("값이 비었으면 기본 환경을 선택한다", () =>
     {
         expect(initialEnvironment(rows, "")).toBe("e-default");
     });
@@ -32,7 +32,7 @@ describe("환경 고르개", () =>
         expect(initialEnvironment(rows, "e-1")).toBeUndefined();
     });
 
-    it("기본 환경이 없거나 보관됐으면 보관하지 않은 첫 환경이고, 고를 환경이 없으면 고르지 않는다", () =>
+    it("기본 환경이 없거나 보관됐으면 보관하지 않은 첫 환경이고, 선택할 환경이 없으면 선택하지 않는다", () =>
     {
         expect(initialEnvironment([{ id: "e-d", isDefault: true, archivedAt: ARCHIVED }, { id: "e-1", isDefault: false }], "")).toBe("e-1");
         expect(initialEnvironment([{ id: "e-old", isDefault: true, archivedAt: ARCHIVED }], "")).toBeUndefined();

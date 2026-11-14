@@ -31,7 +31,7 @@ afterAll(() =>
     temp.cleanup();
 });
 
-/** 세션 하나를 장부에 세우고 첫 말을 적는다. 채널 세션이면 그 채널을 머리에 적는다 */
+/** 세션 하나를 장부에 세우고 첫 메시지를 적는다. 채널 세션이면 그 채널을 머리에 적는다 */
 const sessionWith = async (person: string, options: { readonly dm: boolean; readonly said: SessionEvent }): Promise<string> =>
 {
     const id = crypto.randomUUID();
@@ -97,7 +97,7 @@ const linkedExtension = async (person: string): Promise<string> =>
 
 describe("사람의 브라우저 도구", () =>
 {
-    it("DM 의 차례에서 확장이 이어져 있으면 browser.open 은 그 사람의 확장에 명령을 내고, 처음 가는 호스트는 허락받은 호출만 열며 그 호스트를 기억한다", async () =>
+    it("DM 의 턴에서 확장이 이어져 있으면 browser.open 은 그 사람의 확장에 명령을 내고, 처음 가는 호스트는 허락받은 호출만 열며 그 호스트를 기억한다", async () =>
     {
         const person = crypto.randomUUID();
         const token = await linkedExtension(person);
@@ -115,7 +115,7 @@ describe("사람의 브라우저 도구", () =>
         expect((await open.call({ url: "javascript:alert(1)" }, caller, me)).ok).toBe(false);
     });
 
-    it("채널 스레드의 차례 · 사람이 말하지 않은 차례 · 확장이 꺼진 때는 사람의 브라우저를 쓰지 않고 자리의 브라우저로 가라고 알린다", async () =>
+    it("채널 스레드의 턴 · 사람이 말하지 않은 턴 · 확장이 꺼진 때는 사람의 브라우저를 쓰지 않고 자리의 브라우저로 가라고 알린다", async () =>
     {
         const person = crypto.randomUUID();
         const token = await linkedExtension(person);
@@ -123,7 +123,7 @@ describe("사람의 브라우저 도구", () =>
         const clock = extensionClock(token, () => ({ text: "쪽" }), seen);
         const snapshot = toolNamed(browserTools(clock), "browser.snapshot");
         const channel = await sessionWith(person, { dm: false, said: said(person) });
-        const woken = await sessionWith(person, { dm: true, said: { kind: "user.said", text: "일정이 깨웠어요" } });
+        const woken = await sessionWith(person, { dm: true, said: { kind: "user.said", text: "일정이 실행했어요" } });
         const dm = await sessionWith(person, { dm: true, said: said(person) });
 
         expect((await snapshot.call({}, { sessionId: channel, instanceId: "i" }, me)).ok).toBe(false);

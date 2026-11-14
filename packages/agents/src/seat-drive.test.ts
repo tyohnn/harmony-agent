@@ -79,7 +79,7 @@ describe("맞출 파일의 목록", () =>
     });
 });
 
-describe("받을 것과 지울 것", () =>
+describe("받을 것과 삭제할 것", () =>
 {
     const remote = [file({ file: "project/a.md", path: "a.md", version: 2 }), file({ file: "project/b.md", path: "b.md", version: 1 })];
 
@@ -92,7 +92,7 @@ describe("받을 것과 지울 것", () =>
         expect(pullPlan(remote, [], { files: 1, bytes: 8 }).put).toEqual([remote[0]]);
     });
 
-    it("드라이브에서 사라진 파일은 디스크에서도 지운다. 아직 올리지 않은 새 파일(판 0)은 둔다", () =>
+    it("드라이브에서 사라진 파일은 디스크에서도 삭제한다. 아직 올리지 않은 새 파일(판 0)은 둔다", () =>
     {
         expect(pullPlan(remote, [{ file: "project/a.md", version: 2 }, { file: "project/b.md", version: 1 }, { file: "project/c.md", version: 4 }, { file: "project/새.md", version: 0 }]).remove).toEqual(["project/c.md"]);
     });

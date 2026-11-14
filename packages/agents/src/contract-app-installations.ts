@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 조직이 설치한 앱. `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 조직이 설치한 앱. `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 매니페스트는 커널이 검사를 지난 것만 넘긴다. 장부는 받은 그대로 두고 돌려준다.
  */
@@ -34,7 +34,7 @@ export const appInstallationContract = (ready: () => Promise<Store>, A: string, 
         expect(await store.listAppInstallations(A)).toEqual([again]);
     });
 
-    it("설치한 앱의 목록은 그 테넌트의 것만 처음 설치한 차례로 주고(같은 때면 앱 번호 차례), 지운 앱은 다시 읽히지 않는다", async () =>
+    it("설치한 앱의 목록은 그 테넌트의 것만 처음 설치한 차례로 주고(같은 때면 앱 번호 차례), 삭제한 앱은 다시 읽히지 않는다", async () =>
     {
         const store = await ready();
 
@@ -51,7 +51,7 @@ export const appInstallationContract = (ready: () => Promise<Store>, A: string, 
         expect((await store.listAppInstallations(A)).map((row) => row.manifest.id)).toEqual(["zeta", "beta"]);
     });
 
-    it("같은 앱 번호라도 테넌트마다 따로 두고, 다른 테넌트의 앱은 읽거나 지우지 못한다", async () =>
+    it("같은 앱 번호라도 테넌트마다 따로 두고, 다른 테넌트의 앱은 읽거나 삭제하지 못한다", async () =>
     {
         const store = await ready();
 

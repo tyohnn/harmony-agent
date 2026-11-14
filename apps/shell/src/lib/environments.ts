@@ -40,12 +40,12 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     name_too_long: "이름은 256자까지 적을 수 있어요.",
     description_too_long: "설명은 1024자까지 적을 수 있어요.",
     packages_need_package_managers: "패키지를 설치하려면 네트워크에서 패키지 관리자를 허용해 주세요.",
-    empty_package: "빈 패키지 이름을 지워 주세요.",
+    empty_package: "빈 패키지 이름을 삭제해 주세요.",
     invalid_host: "api.example.com이나 *.example.com처럼 호스트만 적어 주세요.",
     duplicate_host: "같은 호스트를 두 번 적었어요.",
     invalid_vcpus: "vCPU를 1, 2, 4, 6, 8 가운데서 선택해 주세요.",
     invalid_app_id: "앱을 다시 선택해 주세요.",
-    duplicate_app: "같은 앱을 두 번 골랐어요.",
+    duplicate_app: "같은 앱을 두 번 선택했어요.",
     invalid_repository: "저장소를 다시 선택해 주세요.",
     hosting_locked: "호스팅은 만든 뒤에 바꿀 수 없어요.",
     empty_metadata_key: metadataIssueText("empty_metadata_key"),
@@ -64,7 +64,7 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     too_many_secrets: secretIssueText("too_many_secrets"),
 };
 
-/** 브랜치가 틀렸을 때만 브랜치를 말한다. 저장소 칸(owner · name)은 선택 칸이라 다시 고르라고 한다 */
+/** 브랜치가 틀렸을 때만 브랜치를 말한다. 저장소 칸(owner · name)은 선택 칸이라 다시 선택하라고 한다 */
 const BRANCH_ISSUE = "브랜치 이름을 확인해 주세요. 예: main, release/1.0";
 
 export const issueText = (issue: EnvironmentIssue): string => (issue.kind === "invalid_repository" && issue.at === "computer.repository.branch" ? BRANCH_ISSUE : ISSUES[issue.kind]);

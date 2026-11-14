@@ -1,5 +1,5 @@
 /**
- * 스냅샷의 개인정보 가리기. 순수 함수이고 salt 는 부르는 쪽이 스냅샷마다 새로 뽑는다
+ * 스냅샷의 개인정보 가리기. 순수 함수이고 salt 는 호출하는 쪽이 스냅샷마다 새로 뽑는다
  */
 
 import { createHash } from "node:crypto";
@@ -82,7 +82,7 @@ const SAFE_TYPES = new Set(["smallint", "integer", "bigint", "numeric", "real", 
 /**
  * 칸 하나를 어떻게 다룰지 정한다. 돌려주는 값은 셋이다.
  *
- *   keep   그대로 둔다. 숫자 · 날짜 · 불리언 · uuid · enum, 코드 칸, 값을 목록으로 묶는 CHECK 가 걸린 문자 칸
+ *   keep   그대로 둔다. 숫자 · 날짜 · 호출되언 · uuid · enum, 코드 칸, 값을 목록으로 묶는 CHECK 가 걸린 문자 칸
  *   mask   글자를 가린다. 문자 칸과 문자 배열, 그리고 모르는 타입
  *   json   안의 문자열을 가린다. jsonb · json
  *   blank  모양만 남긴다. bytea · inet · tsvector · vector

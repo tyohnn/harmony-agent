@@ -8,13 +8,13 @@ import { runnerKind } from "./kind";
 import { requiredHosts, runnerHost, sandboxPrefix, sandboxRegion } from "./select";
 
 /**
- * 실행기 어댑터 고르기(`KERNEL_RUNNER`)와 샌드박스 어댑터의 배선(실행 구조 C-6).
+ * 실행기 어댑터 선택하기(`KERNEL_RUNNER`)와 샌드박스 어댑터의 배선(실행 구조 C-6).
  */
 const temp = mkdtempSync(join(tmpdir(), "os-playground-select-"));
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
-describe("실행기 어댑터 고르기", () =>
+describe("실행기 어댑터 선택하기", () =>
 {
     it("KERNEL_RUNNER 가 없으면 Vercel 에서는 샌드박스, 로컬에서는 자식 프로세스다", () =>
     {
@@ -36,7 +36,7 @@ describe("실행기 어댑터 고르기", () =>
         expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "process" }).isolatesSeats).not.toBe(true);
     });
 
-    it("고정 주소의 브라우저(열쇠를 확인하지 않는다)는 Vercel 밖의 같은 프로세스 · 자식 프로세스 어댑터에서만 쓴다", async () =>
+    it("고정 주소의 브라우저(키를 확인하지 않는다)는 Vercel 밖의 같은 프로세스 · 자식 프로세스 어댑터에서만 쓴다", async () =>
     {
         const seat = { key: "d1/dm:u1" };
         const request = { viewer: { hash: "a".repeat(64), expiresAt: 2_000 }, now: 1_000 };

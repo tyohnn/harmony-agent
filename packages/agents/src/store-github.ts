@@ -10,7 +10,7 @@ export interface GithubInstallationStore
      * 조직의 설치를 적는다. 이미 있으면 바꾼다. 같은 설치 번호가 다른 조직에 붙어 있으면 적지 않고 `taken` 이다
      */
     saveGithubInstallation(installation: GithubInstallation): Promise<GithubInstallation | "taken">;
-    /** 조직의 설치를 지운다. 지웠으면 `true` 다 */
+    /** 조직의 설치를 삭제한다. 삭제했으면 `true` 다 */
     clearGithubInstallation(tenantId: string): Promise<boolean>;
     /** 설치 번호가 붙은 조직. 사람 없는 길(깃허브의 웹훅)이 번호로 조직을 찾는다 */
     tenantOfGithubInstallation(installationId: number): Promise<string | undefined>;

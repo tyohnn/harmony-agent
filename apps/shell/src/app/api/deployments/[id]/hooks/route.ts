@@ -2,12 +2,12 @@ import { kernelForRow, receiveHook } from "@os-playground/kernel";
 
 
 /**
- * 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명(`webhook-id` · `webhook-timestamp` · `webhook-signature`)을 배포의 비밀로
+ * 배포를 실행하는 들어오는 웹훅. Standard Webhooks 서명(`webhook-id` · `webhook-timestamp` · `webhook-signature`)을 배포의 비밀로
  * 확인하고, 맞으면 본문을 첨부한 말로 새 세션을 열거나 마지막 세션에 이어 말한다(`receiveHook`).
  *
  * | 답 | 뜻 |
  * |---|---|
- * | 202 | 깨웠다. 실행과 연 세션의 번호를 준다 |
+ * | 202 | 실행했다. 실행과 연 세션의 번호를 준다 |
  * | 200 | 같은 `webhook-id` 를 이미 받았다. 보낸 쪽이 다시 보내지 않게 성공으로 답한다 |
  * | 401 | 서명이 틀렸거나 오래되었거나, 비밀이 없거나, 없는 배포다. 어느 것인지 밝히지 않는다 |
  * | 409 | 일시 중지했거나 보관한 배포다 |

@@ -13,14 +13,14 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
  * 넣기 전에 무엇이 생기는지는 같은 계획으로 미리 보인다(`previewInjection`).
  *
  * ⚠ **무엇을 만들지는 도메인의 `planInjection` 이 정하고, 이 파일은 그 계획을 지금 있는 커널 함수로 만든다.** 팀 만들기(팀 공간이
- *    함께 선다) · 정의 만들기 · 고용 · 팀원 · 팀장 · 드라이브 쓰기를 넣는 조직의 설정으로 부른다. 그래서 그 함수들이 지키는 것
+ *    함께 선다) · 정의 만들기 · 고용 · 팀원 · 팀장 · 드라이브 쓰기를 넣는 조직의 설정으로 호출한다. 그래서 그 함수들이 지키는 것
  *    (일정의 cron · 시간대, 배포는 활성으로 선다, 드라이브의 `canWrite`)이 그대로 걸린다.
- * ⚠ **템플릿은 부른 설정의 조직(만든 조직)에서 읽고, 만드는 것은 모두 넣는 조직에 둔다.** 넣는 조직이 만든 조직과 같아도 된다.
+ * ⚠ **템플릿은 호출한 설정의 조직(만든 조직)에서 읽고, 만드는 것은 모두 넣는 조직에 둔다.** 넣는 조직이 만든 조직과 같아도 된다.
  *    만든 조직의 팀 · 정의 · 배포는 건드리지 않는다.
  * ⚠ 넣는 동안 하나라도 실패하면 거기서 던진다. 계획이 판정을 미리 지났으므로 일어나지 않아야 하는 일이고, 여러 커널 함수를 한
  *    트랜잭션으로 묶지 못해 앞에서 만든 것은 남는다.
- * ⚠ **넣는 조직은 부른 사람이 구성원인 조직이어야 한다(12단계).** 넣는 조직의 설정은 그 조직에서의 역할로 다시 세우고, 넣는 사람(`by`)은
- *    부른 사람이다. 구성원이 아닌 조직이면 아무것도 만들지 않고 `not_member` 다. 설치한 앱은 넣는 조직의 것으로 견준다.
+ * ⚠ **넣는 조직은 호출한 사람이 구성원인 조직이어야 한다(12단계).** 넣는 조직의 설정은 그 조직에서의 역할로 다시 세우고, 넣는 사람(`by`)은
+ *    호출한 사람이다. 구성원이 아닌 조직이면 아무것도 만들지 않고 `not_member` 다. 설치한 앱은 넣는 조직의 것으로 견준다.
  * ⚠ **만든 팀의 목적은 계획이 채운 글이다.** 칸을 채워 200자를 넘으면 계획이 서지 않아 아무것도 만들지 않는다. 템플릿으로 연 프로젝트의
  *    목적도 넣을 때 채운 프로젝트 템플릿의 목적이다(`openProjectFromTemplate`).
  * ⚠ **넣는 동안 세션을 열지 않는다.** 배포는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 싣기만 하고 팀 채널에 올리는
@@ -33,7 +33,7 @@ export interface InjectionRequest
     /** 넣는 조직 */
     readonly tenantId: string;
     readonly values: TemplateValues;
-    /** 승인 자리의 열쇠마다 넣는 조직의 사람 */
+    /** 승인 자리의 키마다 넣는 조직의 사람 */
     readonly approvers: Readonly<Record<string, string>>;
     /** 넣는 사람. 넣는 조직의 소유자이거나 승인자로 팀에 드는 사람이다 */
     readonly by: string;
@@ -45,7 +45,7 @@ export type Injection =
         readonly kind: "injected";
         readonly team: Team;
         readonly link: TeamTemplate;
-        /** 팀 공간에 쓴 틀 파일의 경로 */
+        /** 팀 공간에 쓴 템플릿 파일의 경로 */
         readonly files: ReadonlyArray<string>;
         /** 팀 채널에 올릴 팀원의 소개. 팀장부터이고, 올릴 배포를 함께 적는다. 아직 아무도 올리지 않았다 */
         readonly introductions: ReadonlyArray<Introduction & { readonly instanceId: string }>;
@@ -65,21 +65,21 @@ const installedIn = async (target: KernelConfig): Promise<ReadonlyArray<Installe
     return apps.map((app) => ({ appId: app.id, permissions: granted[app.id] ?? [] }));
 };
 
-/** 팀 공간이나 프로젝트 공간에 틀 파일 하나를 처음 판으로 쓴다. 쓰지 못하면 던진다 */
+/** 팀 공간이나 프로젝트 공간에 템플릿 파일 하나를 처음 판으로 쓴다. 쓰지 못하면 던진다 */
 const writeSkeleton = async (scope: SpaceScope, file: { readonly path: string; readonly content: string }, by: string, config: KernelConfig, now: Date): Promise<string> =>
 {
     const written = await writeDriveFile(scope, { path: file.path, content: file.content, baseVersion: 0 }, { type: "user_actor", userId: by }, config, now);
 
     if (written?.kind !== "written")
     {
-        throw new Error(`틀 파일을 쓰지 못했어요: ${file.path} (${written?.kind ?? "없는 공간"})`);
+        throw new Error(`템플릿 파일을 쓰지 못했어요: ${file.path} (${written?.kind ?? "없는 공간"})`);
     }
 
     return file.path;
 };
 
 /**
- * 넣는 조직의 설정. 부른 조직이면 그대로이고, 다른 조직이면 부른 사람이 그 조직의 구성원일 때만 그 조직의 역할로 세운다.
+ * 넣는 조직의 설정. 호출한 조직이면 그대로이고, 다른 조직이면 호출한 사람이 그 조직의 구성원일 때만 그 조직의 역할로 세운다.
  * 사람이 아니거나 구성원이 아니면 `undefined` 다.
  */
 const targetOf = async (tenantId: string, config: KernelConfig): Promise<KernelConfig | undefined> =>
@@ -131,7 +131,7 @@ const planFor = async (request: InjectionRequest, config: KernelConfig): Promise
 export type InjectionPreview = InjectionPlan | { readonly kind: "unknown_template" } | { readonly kind: "not_member" };
 
 /**
- * 넣기 전에 계획만 세운다. 넣으면 생길 팀 · 팀원 · 일정 · 틀 파일 · 승인자 · 소개와 빠진 앱을, 서지 않으면 고칠 곳을 모두 돌려준다.
+ * 넣기 전에 계획만 세운다. 넣으면 생길 팀 · 팀원 · 일정 · 템플릿 파일 · 승인자 · 소개와 빠진 앱을, 서지 않으면 고칠 곳을 모두 돌려준다.
  * 아무것도 만들지 않는다. 넣기 화면의 마지막 걸음이 이것을 보인다.
  */
 export const previewInjection = async (request: InjectionRequest, config: KernelConfig): Promise<InjectionPreview> =>
@@ -142,8 +142,8 @@ export const previewInjection = async (request: InjectionRequest, config: Kernel
 };
 
 /**
- * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 판을 고정한 배포 · 팀장 · 일정 · 팀 공간의 틀 · 승인자를 만들고,
- * 팀이 도는 템플릿을 적는다. 빠진 앱은 막지 않고 알린다.
+ * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 판을 고정한 배포 · 팀장 · 일정 · 팀 공간의 프레임 · 승인자를 만들고,
+ * 팀이 실행되는 템플릿을 적는다. 빠진 앱은 막지 않고 알린다.
  */
 export const injectTemplate = async (request: InjectionRequest, config: KernelConfig, now: Date = new Date()): Promise<Injection> =>
 {
@@ -217,7 +217,7 @@ export const injectTemplate = async (request: InjectionRequest, config: KernelCo
 
     if (link === undefined || settled === undefined)
     {
-        throw new Error("팀이 도는 템플릿을 적지 못했어요");
+        throw new Error("팀이 실행되는 템플릿을 적지 못했어요");
     }
 
     const introductions = plan.introductions.flatMap((row) =>
@@ -243,9 +243,9 @@ export type OpenedFromTemplate =
     | {
         readonly kind: "opened";
         readonly project: Project;
-        /** 프로젝트 공간에 쓴 틀 파일의 경로. 폴더는 `<폴더>/.keep` 이다 */
+        /** 프로젝트 공간에 쓴 템플릿 파일의 경로. 폴더는 `<폴더>/.keep` 이다 */
         readonly files: ReadonlyArray<string>;
-        /** 첫 말을 남긴 프로젝트 채널의 메시지(스레드의 뿌리). 프로젝트 템플릿에 첫 말이 없으면 없다 */
+        /** 첫 메시지를 남긴 프로젝트 채널의 메시지(스레드의 뿌리). 프로젝트 템플릿에 첫 메시지가 없으면 없다 */
         readonly threadId?: string;
         /**
          * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포 하나가 일정 하나를 들고 그 자리는 팀 일정이 쓰므로, 프로젝트의 일정을 둘
@@ -270,11 +270,11 @@ const canFill = async (team: Team, lead: string, by: string, config: KernelConfi
 };
 
 /**
- * 팀이 도는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 코디네이터는 그 팀의 팀장이며, 목적은 넣을 때 채운
+ * 팀이 실행되는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 코디네이터는 그 팀의 팀장이며, 목적은 넣을 때 채운
  * 프로젝트 템플릿의 목적이다(없으면 빈 글). 프로젝트 공간에
- * 폴더와 틀 파일을 쓰고, 첫 말이 있으면 프로젝트 채널 본문에 남겨 코디네이터의 채널 세션에 보낸다(`tellCoordinator`). `threadId` 는 그 메시지의 번호다.
+ * 폴더와 템플릿 파일을 쓰고, 첫 메시지가 있으면 프로젝트 채널 본문에 남겨 코디네이터의 채널 세션에 보낸다(`tellCoordinator`). `threadId` 는 그 메시지의 번호다.
  *
- * ⚠ 틀 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
+ * ⚠ 템플릿 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
  * ⚠ 팀장이 없는 팀은 열지 않는다(`no_lead`). 프로젝트는 늘 코디네이터 에이전트를 둔다.
  */
 export const openProjectFromTemplate = async (teamId: string, name: string, by: string, config: KernelConfig, now: Date = new Date()): Promise<OpenedFromTemplate> =>

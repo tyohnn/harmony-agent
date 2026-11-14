@@ -1,5 +1,5 @@
 /**
- * 앱 하나의 Playwright 를 돌리고 결과를 한 줄로 줄인다. 도중에 스택이 내려가면 그 실패를 코드의 것으로 적지 않는다
+ * 앱 하나의 Playwright 를 실행하고 결과를 한 줄로 줄인다. 도중에 스택이 내려가면 그 실패를 코드의 것으로 적지 않는다
  */
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
@@ -22,7 +22,7 @@ export const stackAlive = async () =>
     return true;
 };
 
-export const STACK_DOWN = "로컬 스택이 내려가 있음. 스택을 다시 올리고 같은 명령을 부르면 여기서부터 이어 돕니다";
+export const STACK_DOWN = "로컬 스택이 내려가 있음. 스택을 다시 올리고 같은 명령을 호출하면 여기서부터 이어 돕니다";
 
 export const chromiumPath = () =>
 {
@@ -51,7 +51,7 @@ export const e2eApp = async (name, app, specs, onlyLastFailed) =>
 
     if (busy.length > 0)
     {
-        return { ok: false, summary: `${name}: 포트 ${busy.join(", ")} 에 지난 서버가 떠 있어 돌리지 않음` };
+        return { ok: false, summary: `${name}: 포트 ${busy.join(", ")} 에 지난 서버가 떠 있어 실행하지 않음` };
     }
 
     console.log(`\n── e2e ${name}${onlyLastFailed ? " (앞선 실행의 실패만)" : ""} ──`);
@@ -59,7 +59,7 @@ export const e2eApp = async (name, app, specs, onlyLastFailed) =>
     // 스펙 경로는 앱 폴더 기준이다. Playwright 는 위치 인자를 파일 이름의 부분 일치로 거른다
     const filters = specs === undefined ? [] : specs.map((spec) => spec.slice(`${app.dir}/`.length));
     // Playwright 는 실패한 검사를 `test-results/.last-run.json` 에 적는다. 지난 코드의 것이 남아 있으면 `--last-failed` 가
-    // 엉뚱한 검사를 고르므로 돌기 전에 지우고, 이어 돌 때만 이번 지문으로 남겨 둔 것을 되돌려 놓는다
+    // 엉뚱한 검사를 선택하므로 실행되기 전에 삭제하고, 이어 실행될 때만 이번 지문으로 남겨 둔 것을 되돌려 놓는다
     const lastRun = join(repoRoot, app.dir, "test-results/.last-run.json");
     const saved = lastRunCopy(name);
 
@@ -71,15 +71,15 @@ export const e2eApp = async (name, app, specs, onlyLastFailed) =>
         copyFileSync(saved, lastRun);
     }
 
-    // 모노레포는 워크스페이스 이름으로, 패키지 하나짜리 저장소는 앱 폴더에서 부른다
+    // 모노레포는 워크스페이스 이름으로, 패키지 하나짜리 저장소는 앱 폴더에서 호출한다
     const { ok, output } = run("npm", ["run", "e2e", ...(RUNNER === "npm" ? [] : ["-w", name]), "--", ...filters, ...(onlyLastFailed ? ["--last-failed"] : [])], {
         cwd: RUNNER === "npm" ? join(repoRoot, app.dir) : undefined,
         // 보고서에 실을 사진을 남기게 한다. 통과한 검사도 마지막 화면을 찍는다(각 앱의 playwright.config.ts)
         env: { PR_CHECK_SHOTS: "1", ...(browser === undefined ? {} : { PLAYWRIGHT_CHROMIUM_PATH: browser }) },
     });
 
-    // 스택이 죽은 실행의 목록은 남기지 않는다. 죽은 뒤에 돌지 못한 검사가 빠져 있어서, 다음 실행이 그것을 읽으면 그 검사를
-    // 건너뛴다. 사본이 없으면 다음 실행은 고른 스펙을 모두 돈다
+    // 스택이 죽은 실행의 목록은 남기지 않는다. 죽은 뒤에 실행되지 못한 검사가 빠져 있어서, 다음 실행이 그것을 읽으면 그 검사를
+    // 건너뛴다. 사본이 없으면 다음 실행은 선택한 스펙을 모두 실행된다
     const stackDown = !ok && !(await stackAlive());
 
     mkdirSync(LAST_RUN_DIR, { recursive: true });

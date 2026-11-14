@@ -1,7 +1,7 @@
 /**
  * 화면 사이로 넘기는 쓰던 글. 검색 창의 「작성」(Tab)이 찾던 글을 새 세션의 입력칸으로 넘긴다.
  *
- * ⚠ 이 탭에만 남긴다(`sessionStorage`). 읽으면 지운다. 저장소를 쓸 수 없으면 넘기지 못할 뿐이다.
+ * ⚠ 이 탭에만 남긴다(`sessionStorage`). 읽으면 삭제한다. 저장소를 쓸 수 없으면 넘기지 못할 뿐이다.
  * ⚠ 새 세션 화면에서 검색 창을 열고 「작성」하면 주소가 같아 화면이 다시 서지 않는다. 그래서 넘길 때 알림(`EVENT`)도 낸다.
  */
 const KEY = "os-playground:draft";
@@ -36,7 +36,7 @@ export const takeDraft = (): string =>
     }
 };
 
-/** 글이 넘어올 때마다 부른다. 돌려준 함수로 듣기를 그친다 */
+/** 글이 넘어올 때마다 호출한다. 돌려준 함수로 듣기를 그친다 */
 export const onDraft = (listener: () => void): (() => void) =>
 {
     window.addEventListener(EVENT, listener);

@@ -11,9 +11,9 @@ const said: SessionEvent = { kind: "user.said", text: "날짜 고쳐 줘", by: {
 const called: SessionEvent = { kind: "tool.called", toolUseId: "t1", name: "AskUserQuestion", input: { questions: QUESTIONS } };
 const asked: SessionEvent = { kind: "question.asked", requestId: "q1", toolUseId: "t1", questions: QUESTIONS };
 
-describe("에이전트의 객관식 물음", () =>
+describe("에이전트의 객관식 질문", () =>
 {
-    it("물음이 오면 질문 카드가 서고 세션은 사람의 답을 기다린다. 그 차례를 시작한 사람이 답한다", () =>
+    it("질문이 오면 질문 카드가 서고 세션은 사람의 답을 기다린다. 그 턴을 시작한 사람이 답한다", () =>
     {
         const view = fold([started, said, called, asked]);
 
@@ -21,7 +21,7 @@ describe("에이전트의 객관식 물음", () =>
         expect(pendingQuestion(view)).toMatchObject({ kind: "question", requestId: "q1", questions: QUESTIONS, startedBy: { userId: "u1" } });
     });
 
-    it("답하면 카드에 답이 서고 도구 호출이 다시 돈다. 건너뛴 물음도 카드를 거둔다", () =>
+    it("답하면 카드에 답이 서고 도구 호출이 다시 실행된다. 건너뛴 질문도 카드를 거둔다", () =>
     {
         const view = fold([started, said, called, asked, { kind: "question.answered", requestId: "q1", answers: { [QUESTIONS[0]!.question]: "dayjs" } }]);
 
@@ -41,7 +41,7 @@ describe("에이전트의 객관식 물음", () =>
         expect(view.turns.some((turn) => turn.kind === "question")).toBe(false);
     });
 
-    it("도구 입력에서 물음을 꺼내고, 선택한 보기와 「기타」 글을 쉼표로 이어 SDK 의 answers 에 싣는다", () =>
+    it("도구 입력에서 질문을 꺼내고, 선택한 보기와 「기타」 글을 쉼표로 이어 SDK 의 answers 에 싣는다", () =>
     {
         expect(questionsOf({ questions: QUESTIONS })).toEqual(QUESTIONS);
         expect(questionsOf({ questions: "x" })).toEqual([]);

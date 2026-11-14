@@ -14,8 +14,8 @@ import { Plus, X } from "@os-playground/ui/icons";
 import type { AgentRow } from "@/lib/agentsApi";
 
 /**
- * 구성 › 멀티에이전트. Workflows · Subagents 는 켜면 「맡길 수 있는 에이전트」 명단이 서고(조직의 저장한 에이전트에서 고른다),
- * 어드바이저는 켜면 모델을 고른다.
+ * 구성 › 멀티에이전트. Workflows · Subagents 는 켜면 「맡길 수 있는 에이전트」 명단이 서고(조직의 저장한 에이전트에서 선택한다),
+ * 어드바이저는 켜면 모델을 선택한다.
  *
  * ⚠ 정의에는 적지만 이 창의 실행(클로드 코드)은 아직 이 칸을 넘기지 않는다. 명단의 자기 자신 줄(`{ type: "self" }`)은 화면에 세우지 않고 그대로 둔다.
  */

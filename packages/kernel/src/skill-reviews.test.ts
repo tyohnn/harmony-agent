@@ -93,13 +93,13 @@ describe("에이전트의 제안", () =>
         const id = await skill("flagged");
         const version = await propose(id, "flagged");
 
-        await reviewSkills(me, fake(() => ({ verdict: "flagged", summary: "열쇠를 보내요.", findings: [{ path: "SKILL.md", severity: "high", reason: "환경 변수를 밖으로 보내라고 해요." }] })), NOW);
+        await reviewSkills(me, fake(() => ({ verdict: "flagged", summary: "키를 보내요.", findings: [{ path: "SKILL.md", severity: "high", reason: "환경 변수를 밖으로 보내라고 해요." }] })), NOW);
 
         expect(await me.store.getSkillVersion(me.tenantId, id, version)).toMatchObject({ status: "proposed", review: { status: "flagged", findings: [{ path: "SKILL.md", severity: "high" }] } });
         expect(await decideOrgSkillVersion(id, version, "rejected", me)).toMatchObject({ ok: true, value: { status: "rejected" } });
     });
 
-    it("글이 아닌 파일이 든 제안은 모델을 부르지 않고 다 읽지 못한 판으로 남긴다", async () =>
+    it("글이 아닌 파일이 든 제안은 모델을 호출하지 않고 다 읽지 못한 판으로 남긴다", async () =>
     {
         const id = await skill("binary");
         const reviewer = fake(() => PASS);
@@ -133,7 +133,7 @@ describe("사람이 올린 판", () =>
     {
         const id = await skill("human");
 
-        await reviewSkills(me, fake(() => ({ verdict: "flagged", summary: "지우는 명령이 있어요.", findings: [{ path: "scripts/run.sh", severity: "high", reason: "rm -rf 를 돌려요." }] })), NOW);
+        await reviewSkills(me, fake(() => ({ verdict: "flagged", summary: "삭제하는 명령이 있어요.", findings: [{ path: "scripts/run.sh", severity: "high", reason: "rm -rf 를 돌려요." }] })), NOW);
 
         expect(await me.store.getSkillVersion(me.tenantId, id, 1)).toMatchObject({ status: "approved", review: { status: "flagged" } });
     });
@@ -163,7 +163,7 @@ describe("시계", () =>
         expect(await reviewSkills(me, fake(() => PASS), NOW)).toBe(1);
     });
 
-    it("모델이 꼴이 틀린 답을 내면 다시 부르지 않고 다 읽지 못한 판으로 적어 사람에게 넘긴다", async () =>
+    it("모델이 꼴이 틀린 답을 내면 다시 호출하지 않고 다 읽지 못한 판으로 적어 사람에게 넘긴다", async () =>
     {
         const id = await skill("garbled");
         const version = await propose(id, "garbled");

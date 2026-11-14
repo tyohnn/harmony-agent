@@ -17,7 +17,7 @@ import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
  * 브리프를 세 줄로 써 줘.」를 Haiku 5.5 · 낮음 · 승인 요청으로 한 번 돌려 떴다($0.0026). 팀원 에이전트라 팀 공간과 공용 공간은
  * 읽기만 하고 프로젝트 공간에 쓴다.
  *
- * ⚠ 녹취를 다시 뜨면 아래의 공간 번호와 도구 호출의 차례가 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
+ * ⚠ 녹취를 다시 뜨면 아래의 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
  */
 const FILE = "20261105-042952.jsonl";
 
@@ -66,7 +66,7 @@ describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴�
         ]);
     });
 
-    it("모델은 공간 없이 drive_list 를 불러 공간의 번호를 알아내고, 쓸 수 있다고 답한 프로젝트 공간에 drive_write 로 새 판 1 을 쓴다", () =>
+    it("모델은 공간 없이 drive_list 를 호출해 공간의 번호를 알아내고, 쓸 수 있다고 답한 프로젝트 공간에 drive_write 로 새 판 1 을 쓴다", () =>
     {
         const os = calls.filter((call) => call.name.startsWith("mcp__os__"));
         const [first] = os;
@@ -81,7 +81,7 @@ describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴�
         expect(write === undefined ? undefined : returned(write.toolUseId)).toEqual({ space: write?.input.space, path: "brief.md", version: 1, operation: "created" });
     });
 
-    it("읽기만 하는 도구는 묻지 않고(규칙), 쓰기만 승인 요청 방식에서 사람에게 물어 허락받은 뒤 돈다", () =>
+    it("읽기만 하는 도구는 묻지 않고(규칙), 쓰기만 승인 요청 방식에서 사람에게 물어 허락받은 뒤 실행된다", () =>
     {
         const view = fold(events);
         const asked = events.flatMap((event) => (event.kind === "permission.asked" ? [event.toolName] : []));
@@ -105,7 +105,7 @@ describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴�
         }
     });
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 사건이 그대로 나온다", () =>
+    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
 

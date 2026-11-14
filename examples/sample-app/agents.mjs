@@ -3,9 +3,9 @@
 //
 // | 자리 | 무엇 |
 // |---|---|
-// | `POST /oauth/register` + `Authorization: Bearer <소유자의 토큰>` | 에이전트 등록(RFC 7591 의 처음 접근 토큰). 그 토큰이 `agents.write` 를 담아야 한다. 비밀을 주지 않고 공개 열쇠 주소(`jwks_uri`)를 받는다 |
-// | `DELETE /oauth/register/<번호>` + `Authorization: Bearer <관리 토큰>` | 등록 지우기(RFC 7592) |
-// | `POST /oauth/token` 의 `client_credentials` + `private_key_jwt` | 에이전트의 토큰. 등록한 공개 열쇠로 서명을 보고 갱신 토큰 없이 준다(MCP OAuth Client Credentials 확장) |
+// | `POST /oauth/register` + `Authorization: Bearer <소유자의 토큰>` | 에이전트 등록(RFC 7591 의 처음 접근 토큰). 그 토큰이 `agents.write` 를 담아야 한다. 비밀을 주지 않고 공개 키 주소(`jwks_uri`)를 받는다 |
+// | `DELETE /oauth/register/<번호>` + `Authorization: Bearer <관리 토큰>` | 등록 삭제하기(RFC 7592) |
+// | `POST /oauth/token` 의 `client_credentials` + `private_key_jwt` | 에이전트의 토큰. 등록한 공개 키로 서명을 보고 갱신 토큰 없이 준다(MCP OAuth Client Credentials 확장) |
 // | `GET` · `POST /secure/agents` | 앱의 관리자가 에이전트의 권한을 정하는 화면. 새 에이전트는 「권한 없음」으로 선다 |
 //
 // ⚠ **우리 쪽이 지키는 것**(개발자 문서 「앱이 지킬 것」): 새 에이전트는 권한 없이 서고, 권한은 이 앱의 화면에서만 준다. 에이전트는 등록한 사람(소유자)의
@@ -83,7 +83,7 @@ export const createAgentDesk = ({ issuer }) =>
         };
     };
 
-    /** 관리 토큰으로 등록을 지운다 */
+    /** 관리 토큰으로 등록을 삭제한다 */
     const remove = (clientId, authorization) =>
     {
         const agent = agents.get(clientId);
@@ -105,7 +105,7 @@ export const createAgentDesk = ({ issuer }) =>
     };
 
     /**
-     * 토큰 요청의 증서를 확인한다(RFC 7523 §3). 등록한 공개 열쇠 주소에서 열쇠를 가져와 서명을 보고, 발급자 · 주체가 그 클라이언트이며 받는 이가 이 인가
+     * 토큰 요청의 증서를 확인한다(RFC 7523 §3). 등록한 공개 키 주소에서 키를 가져와 서명을 보고, 발급자 · 주체가 그 클라이언트이며 받는 이가 이 인가
      * 서버이고, 끝나지 않았고, 한 번만 쓰였는지 본다. 지나면 그 에이전트다.
      */
     const authenticate = async (form) =>

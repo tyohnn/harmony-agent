@@ -6,7 +6,7 @@ import type { StoredEnvironmentSecrets } from "./environment-secrets";
 /** 환경을 만들 때 받는 칸. 비밀은 커널이 봉인한 모양(`sealedSecrets`)으로 넘기고, 초안의 `secrets`(값이 든 모양)는 장부가 읽지 않는다 */
 export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string; readonly sealedSecrets?: StoredEnvironmentSecrets; readonly createdBy?: string };
 
-/** 환경의 고칠 칸. 받은 칸만 바꾼다. 설명을 `null` 로 주면 지운다 */
+/** 환경의 고칠 칸. 받은 칸만 바꾼다. 설명을 `null` 로 주면 삭제한다 */
 export interface EnvironmentPatch
 {
     readonly name?: string;
@@ -38,7 +38,7 @@ export interface EnvironmentStore
     updateEnvironment(tenantId: string, id: string, patch: EnvironmentPatch, now: string): Promise<Environment | "archived" | undefined>;
     /** 보관한다. 이미 보관했으면 처음 보관한 때를 둔다. 기본 환경은 보관하지 못해 `default` 다 */
     archiveEnvironment(tenantId: string, id: string, now: string): Promise<Environment | "default" | undefined>;
-    /** 지운다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 지운다) */
+    /** 삭제한다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 삭제한다) */
     deleteEnvironment(tenantId: string, id: string): Promise<"deleted" | "in_use" | "default" | undefined>;
     /**
      * 환경의 봉인한 비밀(2026-11-08). 장부는 풀지 않고 받은 그대로 돌려준다. 환경을 읽는 다른 연산은 이름 · 호스트 · 헤더만 싣는다.

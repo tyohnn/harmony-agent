@@ -20,7 +20,7 @@ const toggles: Toggles = {
 
 describe("「+」 메뉴의 커넥터 · 스킬 줄", () =>
 {
-    it("줄은 이름 차례(한국어 차례라 한글이 먼저)로 서고, 연결이 필요한 앱은 스위치 대신 「연결 필요」로 선다", () =>
+    it("줄은 이름 차례(한국어 턴이라 한글이 먼저)로 서고, 연결이 필요한 앱은 스위치 대신 「연결 필요」로 선다", () =>
     {
         expect(menuRows(toggles.apps)).toEqual([
             { kind: "app", id: "vault", name: "금고", state: "connect", locked: false },

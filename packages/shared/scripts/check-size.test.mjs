@@ -42,7 +42,7 @@ describe("판정", () =>
         assert.match(problems[0], /--write/);
     });
 
-    it("지워진 파일이 장부에 남아 있으면 실패한다", () =>
+    it("삭제된 파일이 장부에 남아 있으면 실패한다", () =>
     {
         const problems = judge(lines({}), { "apps/admin/src/gone.ts": 800 });
 
@@ -68,7 +68,7 @@ describe("장부 깎기", () =>
         assert.deepEqual(prune(lines({ "new.ts": 900 }), {}), {});
     });
 
-    it("500줄 이하로 줄었거나 지워진 파일은 장부에서 뺀다", () =>
+    it("500줄 이하로 줄었거나 삭제된 파일은 장부에서 뺀다", () =>
     {
         const next = prune(lines({ "small.ts": NEW_FILE_LIMIT }), { "small.ts": 700, "gone.ts": 800 });
 

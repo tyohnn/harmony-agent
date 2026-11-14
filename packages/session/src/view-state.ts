@@ -3,14 +3,14 @@ import type { Todo } from "./tasks";
 import type { Answers, Question } from "./questions";
 
 /**
- * 세션의 화면 상태의 모양. 사건을 접는 함수(`view.ts` 의 `reduce` · `fold`)가 이 모양을 만들고, 창은 이 모양만 그린다.
+ * 세션의 화면 상태의 모양. 이벤트를 접는 함수(`view.ts` 의 `reduce` · `fold`)가 이 모양을 만들고, 창은 이 모양만 그린다.
  *
  * ⚠ 칸을 더하면 `view.ts` 의 접는 규칙과 함께 고친다. 모양과 규칙을 나눈 것은 파일의 길이 때문이다(500줄).
  */
 
 export type CallStatus = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
 
-/** 도구 호출에 붙은 앱의 화면. 사건 `app.widget` 의 칸에, 화면이 저장한 상태를 더한 것이다 */
+/** 도구 호출에 붙은 앱의 화면. 이벤트 `app.widget` 의 칸에, 화면이 저장한 상태를 더한 것이다 */
 export interface CallWidget
 {
     readonly appId: string;
@@ -21,9 +21,9 @@ export interface CallWidget
     readonly result: unknown;
     readonly toolMeta?: unknown;
     readonly state?: unknown;
-    /** 답을 기다리는 화면. 도구를 부르기 시작할 때(`app.call`) 서고, `app.widget` 이 오면 지운다 */
+    /** 답을 기다리는 화면. 도구를 호출하기 시작할 때(`app.call`) 서고, `app.widget` 이 오면 삭제한다 */
     readonly pending?: true;
-    /** 기다리던 도구가 끝나지 못한 까닭. 화면에 `ui/notifications/tool-cancelled` 로 알린다 */
+    /** 기다리던 도구가 끝나지 못한 이유. 화면에 `ui/notifications/tool-cancelled` 로 알린다 */
     readonly cancelled?: string;
 }
 
@@ -44,12 +44,12 @@ export interface Call
     readonly output?: string;
     readonly widget?: CallWidget;
     readonly app?: CallApp;
-    /** 모델이 아직 넣은 값을 쓰는 중이다(`app.input`). `tool.called` 가 오면 지운다 */
+    /** 모델이 아직 넣은 값을 쓰는 중이다(`app.input`). `tool.called` 가 오면 삭제한다 */
     readonly inputPartial?: true;
 }
 
 /**
- * 화면이 붙인 다음 차례의 문맥. 화면과 출처마다 마지막 것 하나다.
+ * 화면이 붙인 다음 턴의 문맥. 화면과 출처마다 마지막 것 하나다.
  * `source` 가 없으면 `ui/update-model-context` 의 문맥이고, `state` 면 화면 상태의 `modelContent`(ChatGPT)다.
  */
 export interface AppContext
@@ -58,7 +58,7 @@ export interface AppContext
     readonly toolUseId: string;
     readonly text: string;
     readonly source?: "state";
-    /** 화면 상태의 `imageIds`. 화면이 올리거나 선택한 파일의 번호이고, 다음 차례에 모델이 그림으로 본다 */
+    /** 화면 상태의 `imageIds`. 화면이 올리거나 선택한 파일의 번호이고, 다음 턴에 모델이 그림으로 본다 */
     readonly images?: ReadonlyArray<string>;
 }
 
@@ -92,16 +92,16 @@ export type Turn =
         readonly toolName: string;
         readonly input: Readonly<Record<string, unknown>>;
         readonly canAlwaysAllow: boolean;
-        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 물음에는 없다 */
+        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 질문에는 없다 */
         readonly rules?: ReadonlyArray<AllowRule>;
         readonly decision?: Decision;
-        /** 그 차례를 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
+        /** 그 턴을 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 턴이면 없다 */
         readonly startedBy?: SpeakerRef;
         /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리(2026-11-06) */
         readonly widening?: Widening;
     }
     | {
-        /** 에이전트의 객관식 물음(`AskUserQuestion`). 답하면 `answers` 가 서고, 건너뛰면 `skipped` 다 */
+        /** 에이전트의 객관식 질문(`AskUserQuestion`). 답하면 `answers` 가 서고, 건너뛰면 `skipped` 다 */
         readonly kind: "question";
         readonly id: string;
         readonly requestId: string;
@@ -109,7 +109,7 @@ export type Turn =
         readonly questions: ReadonlyArray<Question>;
         readonly answers?: Answers;
         readonly skipped?: boolean;
-        /** 그 차례를 시작한 사람. 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
+        /** 그 턴을 시작한 사람. 이 사람만 답한다. 사람 없이 시작한 턴이면 없다 */
         readonly startedBy?: SpeakerRef;
     }
     | { readonly kind: "changes"; readonly id: string; readonly files: ReadonlyArray<ChangedFile>; readonly patch: string }
@@ -127,7 +127,7 @@ export interface SessionResult
     readonly outputTokens: number;
 }
 
-/** 대기열의 말. 도는 차례가 끝나면 차례대로 보낸다 */
+/** 대기열의 말. 실행되는 턴이 끝나면 차례대로 보낸다 */
 export interface QueuedMessage
 {
     readonly queueId: string;
@@ -156,13 +156,13 @@ export interface SessionView
     readonly background: ReadonlyArray<BackgroundTask>;
     readonly slashCommands: ReadonlyArray<string>;
     readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** 사람이 마지막으로 보낸 말에 선택한 것. 입력칸이 다음 말의 기본값으로 쓴다 */
+    /** 사람이 마지막으로 보낸 메시지에 선택한 것. 입력칸이 다음 메시지의 기본값으로 쓴다 */
     readonly lastOptions?: TurnOptions;
     /** 마지막 모델 호출이 읽은 문맥의 크기 */
     readonly contextTokens?: number;
-    /** 마지막으로 잰 문맥의 항목별 크기. 차례가 끝날 때마다 새로 온다 */
+    /** 마지막으로 잰 문맥의 항목별 크기. 턴이 끝날 때마다 새로 온다 */
     readonly contextUsage?: ContextUsage;
-    /** 앱의 화면이 붙여 두고 아직 보내지 않은 문맥. 사람이 다음 말을 보내면 비운다 */
+    /** 앱의 화면이 붙여 두고 아직 보내지 않은 문맥. 사람이 다음 메시지를 보내면 비운다 */
     readonly appContext: ReadonlyArray<AppContext>;
     readonly result?: SessionResult;
     readonly error?: string;

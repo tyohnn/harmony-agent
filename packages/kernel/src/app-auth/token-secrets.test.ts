@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { openSecrets, sealJson, TokenSecrets } from "./credentials";
 
 /**
- * 봉인한 토큰 묶음(`TokenSecrets`)의 모양. 금고의 열쇠는 이 테스트가 지은 고정 열쇠라 서버도 금고 설정도 없이 돈다.
+ * 봉인한 토큰 묶음(`TokenSecrets`)의 모양. 금고의 키는 이 테스트가 지은 고정 키라 서버도 금고 설정도 없이 실행된다.
  */
 const KEY = Buffer.alloc(32, 3);
 const CONTEXT = "tenant/app/tokens/org";

@@ -7,7 +7,7 @@ import { Switch } from "@os-playground/ui/components/switch";
  * 앱의 권한 동의(9단계). 앱이 청한 권한마다 이름 · 한 줄 설명 · 켜고 끄는 단추가 선다. 설치할 때와 설치한 앱의 권한을 고칠 때 함께 쓴다.
  *
  * ⚠ 줄은 커널이 정한다(`@os-playground/apps` 의 `consentItems`). 이 조각은 켠 것을 위로 알리기만 하고 저장하지 않는다.
- * ⚠ 다른 화면(앱 › 설치한 앱의 설치 · 권한 대화 상자)이 끼워 쓴다. 바깥 틀과 저장 단추는 끼우는 쪽이 갖는다.
+ * ⚠ 다른 화면(앱 › 설치한 앱의 설치 · 권한 대화 상자)이 끼워 쓴다. 바깥 프레임과 저장 단추는 끼우는 쪽이 갖는다.
  */
 export function AppConsent({ items, chosen, onToggle, disabled = false }: {
     readonly items: ReadonlyArray<ConsentItem>;

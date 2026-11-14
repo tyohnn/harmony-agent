@@ -11,7 +11,7 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  * 「추가」하면 그 판이 그 조직의 독립 스킬로 복사된다(승인한 첫 판).
  *
  * ⚠ 올릴 때의 판의 글을 줄에 그대로 담는다. 글 파일만 · 크기 한도는 도메인의 `listingFilesProblem` 이 정한다.
- * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자(`isReviewer`)만 하고 거절에는 까닭이 있어야 한다.
+ * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자(`isReviewer`)만 하고 거절에는 이유가 있어야 한다.
  * ⚠ 추가는 복사다. 이름이 이 조직에 이미 있으면 거절하고(`409`), 복사한 스킬은 원본과 이어지지 않는다.
  */
 export type ListingOutcome<T> =
@@ -110,7 +110,7 @@ export const withdrawListing = async (id: string, config: KernelConfig, now: Dat
 export const reviewQueue = async (config: KernelConfig): Promise<ListingOutcome<ReadonlyArray<SkillListing>>> =>
     isReviewer(config) ? { ok: true, value: await config.store.listSkillListings("submitted") } : refused("심사자만 볼 수 있어요.", 403);
 
-/** 심사. 게시하거나 거절한다. 거절에는 까닭이 있어야 한다 */
+/** 심사. 게시하거나 거절한다. 거절에는 이유가 있어야 한다 */
 export const decideListing = async (id: string, decision: { readonly status: "published" | "rejected"; readonly reason?: string }, config: KernelConfig, now: Date = new Date()): Promise<ListingOutcome<SkillListing>> =>
 {
     const person = personOf(config);
@@ -124,7 +124,7 @@ export const decideListing = async (id: string, decision: { readonly status: "pu
 
     if (decision.status === "rejected" && (reason === undefined || reason === ""))
     {
-        return refused("거절하는 까닭을 적어 주세요.", 400);
+        return refused("거절하는 이유를 적어 주세요.", 400);
     }
 
     const decided = await config.store.decideSkillListing(id, { status: decision.status, by: person.userId, now: now.toISOString(), ...(reason === undefined || reason === "" ? {} : { reason }) });
@@ -200,7 +200,7 @@ export const addStandaloneSkill = async (id: string, config: KernelConfig, now: 
 
     // ⚠ 추가한 기록을 먼저 적고, 스킬을 만들지 못하면 거둔다. 스킬은 있는데 설치 수에 안 잡히는 쪽으로 어긋나지 않게 한다.
     //    이미 적혀 있으면(앞서 만들다 끊긴 뒤의 다시 하기) 그대로 만들러 간다
-    // ⚠ 한 트랜잭션이 아니라 보상이다. 같은 조직의 소유자 둘이 동시에 부르면 한쪽의 실패가 기록을 거둬 성공한 쪽의 설치 수가 빠질 수 있다(드문 경쟁이고 스킬은 그대로다)
+    // ⚠ 한 트랜잭션이 아니라 보상이다. 같은 조직의 소유자 둘이 동시에 호출하면 한쪽의 실패가 기록을 거둬 성공한 쪽의 설치 수가 빠질 수 있다(드문 경쟁이고 스킬은 그대로다)
     const recorded = await config.store.addSkillListing(config.tenantId, id, now.toISOString());
     const encoder = new TextEncoder();
     const created = await createOrgSkill(found.name, found.files.map((file) => ({ path: file.path, bytes: encoder.encode(file.content) })), config, now);

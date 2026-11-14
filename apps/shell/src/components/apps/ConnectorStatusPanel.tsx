@@ -26,7 +26,7 @@ export function ConnectorStatusPanel({ name, logo, state, reason, users, actions
     readonly name: string;
     readonly logo?: string | undefined;
     readonly state: PanelState;
-    /** 끊긴 까닭의 한 줄 */
+    /** 끊긴 이유의 한 줄 */
     readonly reason?: string | undefined;
     readonly users: ReadonlyArray<PanelUser>;
     readonly actions: ReactNode;

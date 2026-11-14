@@ -9,7 +9,7 @@ export type DriveShareLedger = Pick<Store, "shareDriveFile" | "unshareDriveFile"
  * 메모리 장부의 드라이브 파일 공유. 파일 하나 · 공유받는 공간 하나에 한 줄이다.
  *
  * ⚠ 공유는 파일의 번호(`fileId`)를 가리킨다. 경로는 읽을 때마다 주인 공간의 지금 파일에서 찾는다. 지금 파일이 없는 공유는 읽히지 않고,
- *    파일을 지우면 공유도 함께 지운다(`memory-drive.ts`).
+ *    파일을 삭제하면 공유도 함께 삭제한다(`memory-drive.ts`).
  */
 export const memoryDriveShares = (state: LedgerState, save: () => void): DriveShareLedger =>
 {

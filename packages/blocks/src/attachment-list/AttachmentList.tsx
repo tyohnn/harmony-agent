@@ -26,7 +26,7 @@ const PRIMITIVE_STATE: Record<AttachmentStatus, "done" | "uploading" | "processi
     failed: "error",
 };
 
-/** 아이콘은 확장자가 아니라 정본 MIME 으로 고른다. 업로드 게이트와 표기가 갈리지 않게 한다 */
+/** 아이콘은 확장자가 아니라 정본 MIME 으로 선택한다. 업로드 게이트와 표기가 갈리지 않게 한다 */
 function mediaIcon(file: AttachmentFile)
 {
     return file.mime !== undefined && file.mime.startsWith("image/")
@@ -40,7 +40,7 @@ function mediaIcon(file: AttachmentFile)
  * 파일 한 줄은 Attachment 조각 그대로이고, 블록은 머리·나열·빈 상태만 맡는다.
  * 진행률과 오류 표시는 Attachment 의 상태가 그린다.
  *
- * ⚠ **줄을 누르는 것과 내려받는 것이 다른 일이다.** 다운로드는 파일을 디스크로 가져가는 일이고
+ * ⚠ **줄을 누르는 것과 다운로드하는 것이 다른 일이다.** 다운로드는 파일을 디스크로 가져가는 일이고
  * 줄을 누르는 것은 그 파일을 여기서 펴 보는 일이다. 안쪽 단추를 누른 것을 줄 누르기로 치지 않는
  * 술어는 `ItemList` 와 같은 것을 읽는다(`src/interaction.ts`).
  */

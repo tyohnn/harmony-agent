@@ -138,7 +138,7 @@ export function SkillExplore({ params, pathname, data }: { readonly params: View
         return <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 스킬이 없어요" />;
     }
 
-    const empty = <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="찾는 스킬이 없어요" description="이름이나 카테고리를 다르게 골라 보세요." />;
+    const empty = <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="찾는 스킬이 없어요" description="이름이나 카테고리를 바꿔 보세요." />;
 
     if (params.section !== undefined)
     {

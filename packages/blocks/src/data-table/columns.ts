@@ -18,7 +18,7 @@ const isDateInput = (value: unknown): value is string | Date => typeof value ===
 
 /**
  * 셀 값을 표시 문자열로 바꾼다. 형식은 packages/shared 의 포매터 하나뿐이다 — 표마다 `toLocaleString` 을
- * 따로 부르던 드리프트(admin 34 파일 · 비즈센터 22 파일)를 여기서 막는다.
+ * 따로 호출하던 드리프트(admin 34 파일 · 비즈센터 22 파일)를 여기서 막는다.
  */
 export function formatCellValue(kind: CellKind | undefined, value: unknown): string
 {

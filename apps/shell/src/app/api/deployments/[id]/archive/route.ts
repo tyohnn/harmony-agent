@@ -1,4 +1,4 @@
 import { statusRoute } from "../statusRoute";
 
-/** 배포를 보관한다. 끝이라 다시 시작할 수 없고, 일정 · 웹훅 · 지금 실행 어느 것으로도 깨우지 않는다 */
+/** 배포를 보관한다. 끝이라 다시 시작할 수 없고, 일정 · 웹훅 · 지금 실행 어느 것으로도 실행하지 않는다 */
 export const POST = statusRoute("archive");

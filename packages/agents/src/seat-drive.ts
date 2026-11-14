@@ -2,7 +2,7 @@ import { sameScope, validDrivePath, type SpaceScope } from "./drive";
 import { MEMORY_ROOT, type MemoryPlace } from "./memory-folder";
 
 /**
- * 자리의 디스크에 공간을 통째로 맞추는 규칙(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-돌고-서버가-조합하고-지킨다.md` 4번).
+ * 자리의 디스크에 공간을 통째로 맞추는 규칙(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 4번).
  *
  * ⚠ **맞추는 공간은 메모리의 자리와 같다**(`memoryPlaces`). 프로젝트 채널은 프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트, 팀 채널은 팀 → 에이전트,
  *    DM 은 에이전트 → DM 공간이다. 폴더 이름도 메모리 도구의 자리 이름을 따른다(`/memories/project` 는 드라이브 뿌리의 `project/`).
@@ -21,14 +21,14 @@ export interface SeatSlot
 }
 
 /**
- * 차례 하나에 올리는 상한. 파일 수와 바이트를 넘는 나머지는 다음 차례에 올린다. 실행기가 이만큼만 싣고, 서버도 넘는 것은 답하지 않는다.
- * 경로가 `SEAT_PATH_LIMIT` 를 넘는 파일은 올리지도 알리지도 않는다.
+ * 턴 하나에 올리는 상한. 파일 수와 바이트를 넘는 나머지는 다음 턴에 올린다. 실행기가 이만큼만 싣고, 서버도 넘는 것은 답하지 않는다.
+ * 경로가 `SEAT_PATH_LIMIT` 를 넘는 파일은 업로드하지도 알리지도 않는다.
  */
 export const SEAT_SYNC_LIMIT = { files: 100, bytes: 32 * 1024 * 1024 } as const;
 
 export const SEAT_PATH_LIMIT = 1024;
 
-/** 차례 하나 앞에 받는 상한. 넘는 나머지는 다음 차례 앞에 받는다. 공간이 아주 커도 한 차례의 내려받기와 디스크 쓰기가 끝없이 늘지 않게 한다 */
+/** 턴 하나 앞에 받는 상한. 넘는 나머지는 다음 턴 앞에 받는다. 공간이 아주 커도 한 턴의 다운로드하기와 디스크 쓰기가 끝없이 늘지 않게 한다 */
 export const SEAT_PULL_LIMIT = { files: 200, bytes: 128 * 1024 * 1024 } as const;
 
 /** 공유받은 파일을 두는 폴더의 뿌리 */
@@ -127,8 +127,8 @@ export interface HaveFile
 }
 
 /**
- * 차례 앞에 받을 것과 지울 것. 판이 다르거나 디스크에 없는 파일만 받는다. 드라이브에서 사라진 파일(지웠거나 이 자리에서 더 보이지 않는다)은 지운다.
- * 아직 올리지 않은 새 파일(판 0)은 그대로 둔다. 받을 것은 `limit` 의 파일 수와 바이트까지이고, 나머지는 다음 차례 앞에 받는다.
+ * 턴 앞에 받을 것과 삭제할 것. 판이 다르거나 디스크에 없는 파일만 받는다. 드라이브에서 사라진 파일(삭제했거나 이 자리에서 더 보이지 않는다)은 삭제한다.
+ * 아직 올리지 않은 새 파일(판 0)은 그대로 둔다. 받을 것은 `limit` 의 파일 수와 바이트까지이고, 나머지는 다음 턴 앞에 받는다.
  */
 export const pullPlan = (remote: ReadonlyArray<MirrorFile>, disk: ReadonlyArray<HaveFile>, limit: { readonly files: number; readonly bytes: number } = SEAT_PULL_LIMIT): { readonly put: ReadonlyArray<MirrorFile>; readonly remove: ReadonlyArray<string> } =>
 {

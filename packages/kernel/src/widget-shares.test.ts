@@ -19,8 +19,8 @@ import { publicShare, publishShare, setSharePolicy, sharePolicy, unpublishShare 
 import { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare } from "./widget-shares";
 
 /**
- * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 차례를 돌리지 않고 장부에 `app.widget` 사건을 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
- * 화면의 틀을 몇 번 읽었는지 센다.
+ * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 턴을 실행하지 않고 장부에 `app.widget` 이벤트를 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
+ * 화면의 프레임을 몇 번 읽었는지 센다.
  */
 const NOW = new Date("2026-11-10T09:00:00.000Z");
 const JISU = { userId: "00000000-0000-4000-8000-0000000006a1", name: "김지수" };
@@ -154,7 +154,7 @@ describe("앱 화면 공유", () =>
         expect(await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, seoyeon)).toMatchObject({ ok: true });
     });
 
-    it("공유한 뒤 세션이 이어지거나 지워져도 공유한 화면은 그때의 결과와 상태 그대로다", async () =>
+    it("공유한 뒤 세션이 이어지거나 삭제돼도 공유한 화면은 그때의 결과와 상태 그대로다", async () =>
     {
         const sessionId = await sessionWithWidget();
 
@@ -216,7 +216,7 @@ describe("앱 화면 공유", () =>
         expect(await widgetShare(shareId, seoyeon)).toEqual({ ok: false, reason: "missing" });
     });
 
-    it("공유한 화면을 열 때 앱 서버를 부르지 않는다 — 보기만 하는 화면이고 공유를 연 사람의 자격으로 앱 서버를 부르지 않는다. 앱을 지워도 공유는 열린다", async () =>
+    it("공유한 화면을 열 때 앱 서버를 호출하지 않는다 — 보기만 하는 화면이고 공유를 연 사람의 자격으로 앱 서버를 호출하지 않는다. 앱을 삭제해도 공유는 열린다", async () =>
     {
         const shared = await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, jisu, NOW);
         const shareId = shared.ok ? shared.value.id : "";
@@ -253,7 +253,7 @@ describe("앱 화면 공유의 공개 링크", () =>
         return published.ok ? published.value.token : "";
     };
 
-    it("공유를 공개하면 열쇠를 한 번 돌려주고, 그 열쇠로 로그인 없이 복사본을 연다 — 앱 서버를 부르지 않고, 공유 번호 · 만든 사람 · 세션은 싣지 않는다", async () =>
+    it("공유를 공개하면 키를 한 번 돌려주고, 그 키로 로그인 없이 복사본을 연다 — 앱 서버를 호출하지 않고, 공유 번호 · 만든 사람 · 세션은 싣지 않는다", async () =>
     {
         const shareId = await sharedBy(jisu);
         const published = await publishShare(shareId, { confirm: false }, jisu, NOW);
@@ -270,7 +270,7 @@ describe("앱 화면 공유의 공개 링크", () =>
         expect(await widgetShare(shareId, seoyeon)).toMatchObject({ ok: true, value: { publicSince: NOW.toISOString() } });
     });
 
-    it("공개를 끄면 그 열쇠는 404 이고, 다시 켜면 새 열쇠다 — 옛 링크는 살아나지 않는다", async () =>
+    it("공개를 끄면 그 키는 404 이고, 다시 켜면 새 키다 — 옛 링크는 살아나지 않는다", async () =>
     {
         const shareId = await sharedBy(jisu);
         const first = await tokenOf(shareId);
@@ -341,7 +341,7 @@ describe("앱 화면 공유의 공개 링크", () =>
         expect(await publishShare(await sharedBy(jisu), { confirm: false }, jisu, NOW)).toMatchObject({ ok: true });
     });
 
-    it("틀린 열쇠와 모양이 틀린 열쇠는 404 이고, 어느 조직의 공유인지 말하지 않는다", async () =>
+    it("틀린 키와 모양이 틀린 키는 404 이고, 어느 조직의 공유인지 말하지 않는다", async () =>
     {
         const token = await tokenOf(await sharedBy(jisu));
 
@@ -443,7 +443,7 @@ describe("조직의 공유 목록", () =>
         expect(await rowOf(person(jisu.tenantId, JISU))).toMatchObject({ canManage: false });
     });
 
-    it("남의 DM · 들어가지 않은 비공개 채널의 공유는 목록에 서지 않고, 원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 싣는다. 세션을 지운 공유는 서되 번호가 없다 — 목록이 링크를 모르는 사람에게 숨은 대화의 화면을 드러내지 않는다", async () =>
+    it("남의 DM · 들어가지 않은 비공개 채널의 공유는 목록에 서지 않고, 원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 싣는다. 세션을 삭제한 공유는 서되 번호가 없다 — 목록이 링크를 모르는 사람에게 숨은 대화의 화면을 드러내지 않는다", async () =>
     {
         const secret = await createTeam("목록 비공개", jisu, NOW, { visibility: "private" });
         const dm = await shareIn(jisu, { openedBy: JISU.userId, header: { dm: true } });

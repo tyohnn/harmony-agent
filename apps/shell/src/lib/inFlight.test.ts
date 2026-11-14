@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { sharedInFlight } from "./inFlight";
 
-/** 부를 때마다 수를 세고, 시험이 답을 놓아 줄 때까지 기다리는 일 */
+/** 호출할 때마다 수를 세고, 시험이 답을 놓아 줄 때까지 기다리는 일 */
 const pending = () =>
 {
     const calls: Array<(value: string) => void> = [];
@@ -18,7 +18,7 @@ const pending = () =>
 
 describe("같은 요청 나누기", () =>
 {
-    it("같은 키로 답을 기다리는 동안 다시 부르면 새로 부르지 않고 같은 답을 나눈다", async () =>
+    it("같은 키로 답을 기다리는 동안 다시 호출하면 새로 호출하지 않고 같은 답을 나눈다", async () =>
     {
         const shared = sharedInFlight<string>();
         const work = pending();
@@ -30,7 +30,7 @@ describe("같은 요청 나누기", () =>
         expect(await Promise.all([first, second])).toEqual(["답", "답"]);
     });
 
-    it("답이 온 뒤에 부르면 새로 부른다", async () =>
+    it("답이 온 뒤에 호출하면 새로 호출한다", async () =>
     {
         const shared = sharedInFlight<string>();
         const work = pending();
@@ -46,7 +46,7 @@ describe("같은 요청 나누기", () =>
         expect(work.calls).toHaveLength(2);
     });
 
-    it("실패한 요청도 끝나면 비워 다음에 새로 부른다", async () =>
+    it("실패한 요청도 끝나면 비워 다음에 새로 호출한다", async () =>
     {
         const shared = sharedInFlight<string>();
         let count = 0;
@@ -65,7 +65,7 @@ describe("같은 요청 나누기", () =>
         expect(count).toBe(2);
     });
 
-    it("다른 키는 따로 부른다", () =>
+    it("다른 키는 따로 호출한다", () =>
     {
         const shared = sharedInFlight<string>();
         const work = pending();

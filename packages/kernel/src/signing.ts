@@ -3,11 +3,11 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Option, Schema } from "effect";
 
 /**
- * 서버의 비밀로 서명하고 확인하는 한 자리. 앱의 열쇠(`grants.ts`) · 화면 샌드박스의 주소(`widget-sandbox.ts`) · 파일 내려받기 주소
+ * 서버의 비밀로 서명하고 확인하는 한 자리. 앱의 키(`grants.ts`) · 화면 샌드박스의 주소(`widget-sandbox.ts`) · 파일 다운로드하기 주소
  * (`app-files.ts`) · 로컬 로그인의 쿠키(`auth/local.ts`)가 함께 쓴다.
  *
- * ⚠ **쓰임새마다 비밀이 다르다.** `KERNEL_APP_SECRET` 하나에서 쓰임새 이름으로 HMAC 을 걸어 나눈다. 한 쓰임새의 서명을 다른 창구에
- *    내도 맞지 않는다. 앱의 열쇠는 처음부터 비밀을 그대로 써 왔으므로 `raw` 로 둔다(바꾸면 이미 나간 열쇠가 모두 끊긴다).
+ * ⚠ **사용량마다 비밀이 다르다.** `KERNEL_APP_SECRET` 하나에서 사용량 이름으로 HMAC 을 걸어 나눈다. 한 사용량의 서명을 다른 창구에
+ *    내도 맞지 않는다. 앱의 키는 처음부터 비밀을 그대로 써 왔으므로 `raw` 로 둔다(바꾸면 이미 나간 키가 모두 끊긴다).
  * ⚠ 비밀이 없으면 프로세스마다 무작위로 짓는다. 서버를 다시 띄우면 이전의 서명은 모두 맞지 않는다.
  * ⚠ 서명은 언제나 길이를 먼저 보고 `timingSafeEqual` 로 견준다.
  */
@@ -15,7 +15,7 @@ type Purpose = "raw" | "os-playground/widget-sandbox" | "os-playground/file-url"
 
 const holder = globalThis as typeof globalThis & { osPlaygroundSecrets?: Map<Purpose, Buffer> };
 
-/** `KERNEL_APP_SECRET` 값에서 쓰임새의 비밀을 짓는다. 값이 비면 `undefined` 다(그때는 `serverSecret` 이 무작위로 짓는다) */
+/** `KERNEL_APP_SECRET` 값에서 사용량의 비밀을 짓는다. 값이 비면 `undefined` 다(그때는 `serverSecret` 이 무작위로 짓는다) */
 export const deriveSecret = (purpose: Purpose, fromEnv: string): Buffer | undefined =>
 {
     if (fromEnv === "")
@@ -26,7 +26,7 @@ export const deriveSecret = (purpose: Purpose, fromEnv: string): Buffer | undefi
     return purpose === "raw" ? Buffer.from(fromEnv, "utf8") : createHmac("sha256", fromEnv).update(purpose).digest();
 };
 
-/** 이 프로세스의 쓰임새마다의 비밀. 처음 읽을 때 `process.env` 에서 짓고 프로세스가 끝날 때까지 둔다 */
+/** 이 프로세스의 사용량마다의 비밀. 처음 읽을 때 `process.env` 에서 짓고 프로세스가 끝날 때까지 둔다 */
 export const serverSecret = (purpose: Purpose): Buffer =>
 {
     holder.osPlaygroundSecrets ??= new Map();

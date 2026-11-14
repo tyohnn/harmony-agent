@@ -1,6 +1,6 @@
 /**
  * 확장의 순수한 조각(2026-11-09). 쪽을 에이전트가 읽을 글로 옮기고(`snapshotText`), 탭에 번호를 짓고(`TabRefs`), 창의 주소를 확인한다(`connectionIssue`).
- * chrome API 를 부르지 않아 vitest 로 잰다. chrome 과 잇는 일은 `background.ts` 가 한다.
+ * chrome API 를 호출하지 않아 vitest 로 잰다. chrome 과 잇는 일은 `background.ts` 가 한다.
  */
 
 /** CDP `Accessibility.getFullAXTree` 의 노드 가운데 쓰는 칸 */
@@ -156,7 +156,7 @@ export class TabRefs
     }
 }
 
-/** 창의 주소가 맞지 않으면 그 까닭. https 와 내 컴퓨터의 http 만 받는다(키가 평문으로 바깥에 나가지 않게) */
+/** 창의 주소가 맞지 않으면 그 이유. https 와 내 컴퓨터의 http 만 받는다(키가 평문으로 바깥에 나가지 않게) */
 export const connectionIssue = (server: string): string | undefined =>
 {
     if (!URL.canParse(server))

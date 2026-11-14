@@ -13,10 +13,10 @@ describe("독립 스킬의 스토어 게시 규칙", () =>
         expect(canManageListing(undefined)).toBe(false);
     });
 
-    it("글 파일만 올릴 수 있고, 글이 아닌 파일은 그 경로와 함께 거절한다", () =>
+    it("글 파일만 업로드할 수 있고, 글이 아닌 파일은 그 경로와 함께 거절한다", () =>
     {
         expect(listingFilesProblem([file("SKILL.md"), file("scripts/run.sh", "text/x-shellscript")])).toBeUndefined();
-        expect(listingFilesProblem([file("SKILL.md"), file("assets/logo.png", "image/png")])).toBe("글 파일만 올릴 수 있어요. 올리지 못하는 파일: assets/logo.png");
+        expect(listingFilesProblem([file("SKILL.md"), file("assets/logo.png", "image/png")])).toBe("글 파일만 업로드할 수 있어요. 올리지 못하는 파일: assets/logo.png");
     });
 
     it("합친 크기가 한도를 넘으면 거절하고 한도 그대로는 올릴 수 있다", () =>

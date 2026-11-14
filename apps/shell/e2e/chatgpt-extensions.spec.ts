@@ -6,9 +6,9 @@ import { SAMPLE_APP_URL } from "./ports";
 /**
  * ChatGPT Apps SDK 와 견주어 채운 화면의 일: 화면 번호(`openai/widgetSessionId`), 옛 이름 `openai/visibility: "private"` 의 도구, 호출의 힌트,
  * `openExternal` 의 되돌아올 곳과 확인, `setOpenInAppUrl`, 화면 안의 주소 이동과 창의 뒤로, 콘텐츠 칸 전체를 덮는 크게 보기. 7단계와 같은 앱의 테이프
- * `recordings/app-cards` 의 첫 차례로 돈다.
+ * `recordings/app-cards` 의 첫 턴으로 실행된다.
  *
- * ⚠ 첫 화면(보드)은 MCP Apps 틀이고, 둘째 화면(목록)은 ChatGPT 틀(`window.openai`)이다. 두 방식 모두 깨지지 않는지 함께 본다.
+ * ⚠ 첫 화면(보드)은 MCP Apps 프레임이고, 둘째 화면(목록)은 ChatGPT 프레임(`window.openai`)이다. 두 방식 모두 깨지지 않는지 함께 본다.
  * ⚠ 바깥 사이트에는 나가지 않는다. 화면이 여는 두 주소를 브라우저 문맥에서 가로채 빈 문서로 답한다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
@@ -49,7 +49,7 @@ test.describe("ChatGPT 확장", () =>
         expect((await request.post("/api/apps", { data: MANIFEST })).status()).toBe(201);
     });
 
-    test("화면 하나마다 다른 openai/widgetSessionId 가 도구 결과와 화면이 호출한 도구의 답에 실리고, 옛 이름 private 의 도구는 화면이 부르며, 그 호출에 가명 · 세션 · 지역의 힌트가 실린다", async ({ page, request }) =>
+    test("화면 하나마다 다른 openai/widgetSessionId 가 도구 결과와 화면이 호출한 도구의 답에 실리고, 옛 이름 private 의 도구는 화면이 호출하며, 그 호출에 가명 · 세션 · 지역의 힌트가 실린다", async ({ page, request }) =>
     {
         await open(page);
 

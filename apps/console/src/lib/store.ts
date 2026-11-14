@@ -231,7 +231,7 @@ export const SUBMISSION_STATUS: Readonly<Record<SubmissionStatus, { readonly lab
     withdrawn: { label: "취소됨", tone: "neutral" },
 };
 
-/** 심사의 사건을 한 줄로 */
+/** 심사의 이벤트를 한 줄로 */
 export const eventText = (event: EventView): string =>
 {
     const who = event.actor.kind === "publisher" ? "개발자" : event.actor.kind === "reviewer" ? "심사자" : event.actor.kind === "agent" ? "1차 검토" : "시스템";

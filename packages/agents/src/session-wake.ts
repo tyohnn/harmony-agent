@@ -1,8 +1,8 @@
 import { parseCron, upcomingRuns, validTimezone, type Schedule } from "./cron";
 
 /**
- * 이 세션을 이어가기로 깨우는 예약(2026-11-06, 사람의 결정). 클로드 코드의 `ScheduleWakeup` · `CronCreate` 를 끈 자리다. 그 둘은 도는 클로드 코드
- * 프로세스 안의 예약인데, 커널은 차례마다 `query()` 를 새로 열어 `resume` 으로 이으므로 차례 사이에 프로세스가 없다. 그래서 장부에 적고 시계(`tick`)가
+ * 이 세션을 이어가기로 실행하는 예약(2026-11-06, 사람의 결정). 클로드 코드의 `ScheduleWakeup` · `CronCreate` 를 끈 자리다. 그 둘은 실행되는 클로드 코드
+ * 프로세스 안의 예약인데, 커널은 턴마다 `query()` 를 새로 열어 `resume` 으로 이으므로 턴 사이에 프로세스가 없다. 그래서 장부에 적고 시계(`tick`)가
  * 때가 되면 그 세션에 프롬프트를 보낸다.
  *
  * ⚠ **배포의 일정과 다르다.** 배포의 일정은 정의대로 새 세션을 열고, 이 예약은 그 세션을 잇는다.
@@ -18,14 +18,14 @@ export interface SessionWake
     readonly sessionId: string;
     /** 그 세션을 연 배포 */
     readonly instanceId: string;
-    /** 깨울 때 세션에 보낼 말 */
+    /** 실행할 때 세션에 보낼 말 */
     readonly prompt: string;
-    /** 다음에 깨울 때 */
+    /** 다음에 실행할 때 */
     readonly at: string;
     /** 되풀이면 그 일정 */
     readonly schedule?: Schedule;
     readonly status: SessionWakeStatus;
-    /** 지금까지 깨운 수 */
+    /** 지금까지 실행한 수 */
     readonly fired: number;
     readonly createdAt: string;
     /** 되풀이가 저절로 끝나는 때 */
@@ -78,7 +78,7 @@ export const planWake = (request: { readonly delayMinutes?: number; readonly cro
             return { ok: false, reason: "too_late" };
         }
 
-        // ⚠ 분의 경계로 올린다. 바깥 시계(Vercel Schedules)는 분 단위로 깨우므로 초가 남으면 그 분에 깨어도 아직 때가 아니다
+        // ⚠ 분의 경계로 올린다. 바깥 시계(Vercel Schedules)는 분 단위로 실행하므로 초가 남으면 그 분에 깨어도 아직 때가 아니다
         return { ok: true, at: new Date(Math.ceil((now.getTime() + Math.round(request.delayMinutes) * MINUTE_MS) / MINUTE_MS) * MINUTE_MS).toISOString() };
     }
 
@@ -103,7 +103,7 @@ export const planWake = (request: { readonly delayMinutes?: number; readonly cro
 };
 
 /**
- * 깨운 뒤의 다음 때. 한 번이면 없고, 되풀이면 깨운 때 다음의 실행이되 끝나는 때를 넘으면 없다.
+ * 실행한 뒤의 다음 때. 한 번이면 없고, 되풀이면 실행한 때 다음의 실행이되 끝나는 때를 넘으면 없다.
  */
 export const nextWakeAt = (wake: Pick<SessionWake, "schedule" | "expiresAt">, firedAt: Date): string | undefined =>
 {

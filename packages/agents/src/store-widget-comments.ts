@@ -4,8 +4,8 @@ import type { WidgetAnchor, WidgetComment, WidgetCommentThread } from "@os-playg
  * 장부의 포트 가운데 앱 화면에 단 댓글(2026-11-09, 2a). 스레드는 세션 안의 화면(도구 호출 번호) 하나에 붙고 댓글을 차례대로 든다. `Store` 가
  * 이 포트를 함께 든다.
  *
- * ⚠ 장부는 그 조직의 세션인지만 지킨다. 누가 그 세션을 볼 수 있는지, 누가 고치고 지울 수 있는지는 커널(`widget-comments.ts`)이 판정한다.
- * ⚠ 세션을 지우면 그 세션의 스레드가, 스레드를 지우면 그 댓글이 함께 지워진다(Postgres 는 외래 키의 cascade).
+ * ⚠ 장부는 그 조직의 세션인지만 지킨다. 누가 그 세션을 볼 수 있는지, 누가 고치고 삭제할 수 있는지는 커널(`widget-comments.ts`)이 판정한다.
+ * ⚠ 세션을 삭제하면 그 세션의 스레드가, 스레드를 삭제하면 그 댓글이 함께 삭제된다(Postgres 는 외래 키의 cascade).
  */
 export interface NewWidgetThread
 {
@@ -54,6 +54,6 @@ export interface WidgetCommentStore
     editWidgetComment(tenantId: string, edit: { readonly threadId: string; readonly commentId: string; readonly body: string; readonly now: string }): Promise<WidgetComment | undefined>;
     /** 해결한 사람과 때를 주면 해결, `undefined` 면 다시 연다 */
     setWidgetThreadResolved(tenantId: string, threadId: string, resolved: { readonly by: string; readonly at: string } | undefined): Promise<WidgetCommentThread | undefined>;
-    /** 지운 스레드가 있었으면 `true` 다 */
+    /** 삭제한 스레드가 있었으면 `true` 다 */
     deleteWidgetThread(tenantId: string, threadId: string): Promise<boolean>;
 }

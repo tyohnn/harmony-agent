@@ -14,7 +14,7 @@ describe("공유 창구의 답 읽기", () =>
         expect(outcomeOf(204, null)).toEqual({ ok: true, value: null });
     });
 
-    it("실패는 창구가 적은 까닭을 그대로 싣고 없으면 기본 글을 싣는다", () =>
+    it("실패는 창구가 적은 이유를 그대로 싣고 없으면 기본 글을 싣는다", () =>
     {
         expect(outcomeOf(403, { error: "공유를 끝낼 수 없어요." })).toEqual({ ok: false, error: "공유를 끝낼 수 없어요." });
         expect(outcomeOf(500, null)).toEqual({ ok: false, error: "공유하지 못했어요. 잠시 뒤 다시 공유해 주세요." });

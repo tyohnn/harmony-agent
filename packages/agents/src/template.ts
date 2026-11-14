@@ -7,7 +7,7 @@ import { AgentConfig, sameJson, type UpdateOutcome } from "./definition";
 import { fitsText, validDrivePath } from "./drive";
 
 /**
- * 팀 템플릿(11단계). 다른 조직이 넣어 바로 도는 팀을 얻는 단위다
+ * 팀 템플릿(11단계). 다른 조직이 넣어 바로 실행되는 팀을 얻는 단위다
  * (`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 4번).
  *
  * 들어가는 것은 이렇다.
@@ -15,21 +15,21 @@ import { fitsText, validDrivePath } from "./drive";
  * - 필요한 앱(앱 매니페스트의 번호)과 그 앱에 줄 권한.
  * - 팀 일정: 팀원의 배포마다 cron 과 IANA 시간대와 그때 보낼 말.
  * - 승인 자리: 넣는 조직이 사람에게 주는 이름 붙은 자리.
- * - 팀 공간의 틀: 경로와 내용(지침 · 틀).
- * - 프로젝트 템플릿: 새 프로젝트를 열 때 생길 폴더 · 파일 · 첫 말 · 일정.
+ * - 팀 공간의 프레임: 경로와 내용(지침 · 프레임).
+ * - 프로젝트 템플릿: 새 프로젝트를 열 때 생길 폴더 · 파일 · 첫 메시지 · 일정.
  * - 팀의 목적과 프로젝트 템플릿의 목적(2026-11-06): 넣으면 만든 팀 · 연 프로젝트의 목적이 된다. 200자까지다(`channel-purpose.ts`).
- * - 채울 칸: 이름 · 표시 이름 · 종류 · 필수 · 기본값. 프롬프트 · 첫 말 · 일정의 말 · 파일 내용 · 목적의 `{{이름}}` 에 들어간다(`template-render.ts`).
+ * - 채울 칸: 이름 · 표시 이름 · 종류 · 필수 · 기본값. 프롬프트 · 첫 메시지 · 일정의 말 · 파일 내용 · 목적의 `{{이름}}` 에 들어간다(`template-render.ts`).
  *
- * ⚠ **기억 · 틀 밖의 드라이브 파일 · 대화는 들어가지 않는다.** 템플릿은 일하는 방식이고, 그 조직이 쌓은 것은 그 조직의 것이다.
- * ⚠ **템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다.** v1 을 넣은 조직은 올리기로 고를 때까지 v1 을 돌린다.
- * ⚠ 팀원 · 팀장 · 일정은 템플릿 안에서 팀원의 열쇠(`key`)로 서로를 가리킨다. 넣을 때 그 열쇠가 새 정의와 배포의 번호로 바뀐다.
+ * ⚠ **기억 · 프레임 밖의 드라이브 파일 · 대화는 들어가지 않는다.** 템플릿은 일하는 방식이고, 그 조직이 쌓은 것은 그 조직의 것이다.
+ * ⚠ **템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다.** v1 을 넣은 조직은 올리기로 선택할 때까지 v1 을 실행한다.
+ * ⚠ 팀원 · 팀장 · 일정은 템플릿 안에서 팀원의 키(`key`)로 서로를 가리킨다. 넣을 때 그 키가 새 정의와 배포의 번호로 바뀐다.
  * ⚠ 목적은 없어도 된다(`optionalKey`). 목적 칸이 서기 전에 저장한 판도 그대로 읽히고, 넣으면 목적이 빈 팀 · 프로젝트가 선다.
  */
 export const VariableKind = Schema.Literals(["text", "url", "list", "choice"]);
 
 export type VariableKind = typeof VariableKind.Type;
 
-/** 넣는 조직이 채우는 칸. 고르는 칸(`choice`)은 고를 것(`options`)을 둔다 */
+/** 넣는 조직이 채우는 칸. 선택하는 칸(`choice`)은 선택할 것(`options`)을 둔다 */
 export const TemplateVariable = Schema.Struct({
     name: Schema.String,
     label: Schema.String,
@@ -49,14 +49,14 @@ export const TemplateMember = Schema.Struct({
     agent: AgentConfig,
     /** 이 설정을 뽑아 온 정의의 판 번호. 넣는 조직에서는 새 정의의 1 판이 된다 */
     definitionVersion: Schema.Number,
-    /** 일정 없이 「지금 실행」으로 보낼 첫 말. 일정이 있는 팀원은 일정의 말이 첫 말이다 */
+    /** 일정 없이 「지금 실행」으로 보낼 첫 메시지. 일정이 있는 팀원은 일정의 말이 첫 메시지이다 */
     initialMessage: Schema.optionalKey(Schema.String),
     budgetUsd: Schema.optionalKey(Schema.Number),
 });
 
 export type TemplateMember = typeof TemplateMember.Type;
 
-/** 일정. 팀원(열쇠)의 배포를 그 시간대의 cron(`expression`)에 깨우고 말을 보낸다. 배포의 일정과 같은 모양이다 */
+/** 일정. 팀원(키)의 배포를 그 시간대의 cron(`expression`)에 실행하고 말을 보낸다. 배포의 일정과 같은 모양이다 */
 export const TemplateSchedule = Schema.Struct({
     member: Schema.String,
     expression: Schema.String,
@@ -75,7 +75,7 @@ export const RequiredApp = Schema.Struct({
 
 export type RequiredApp = typeof RequiredApp.Type;
 
-/** 승인 자리. 넣는 조직이 그 조직의 사람 하나를 고르고, 그 사람은 팀원이 된다 */
+/** 승인 자리. 넣는 조직이 그 조직의 사람 하나를 선택하고, 그 사람은 팀원이 된다 */
 export const ApprovalSlot = Schema.Struct({
     key: Schema.String,
     label: Schema.String,
@@ -139,10 +139,10 @@ export interface TemplateVersion
 }
 
 /**
- * 팀이 도는 템플릿. 템플릿을 넣어 만든 팀마다 하나다.
+ * 팀이 실행되는 템플릿. 템플릿을 넣어 만든 팀마다 하나다.
  *
  * ⚠ **넣을 때 채운 내용(`content`)을 그대로 둔다.** 출처는 다른 조직의 템플릿일 수 있어 번호만 적고(`source`), 그 조직의 행을
- *    가리키지 않는다. 출처의 템플릿이 새 버전을 내거나 사라져도 이 팀은 넣은 버전을 그대로 돌리고, 새 프로젝트는 이 내용의
+ *    가리키지 않는다. 출처의 템플릿이 새 버전을 내거나 사라져도 이 팀은 넣은 버전을 그대로 실행하고, 새 프로젝트는 이 내용의
  *    프로젝트 템플릿을 따른다.
  */
 export interface TeamTemplate
@@ -153,7 +153,7 @@ export interface TeamTemplate
     /** 채운 값. 기본값으로 채운 칸까지 들어 있다 */
     readonly values: Readonly<Record<string, string>>;
     readonly approvers: ReadonlyArray<{ readonly slot: string; readonly userId: string }>;
-    /** 팀원의 열쇠마다 넣는 조직에 선 정의와 배포 */
+    /** 팀원의 키마다 넣는 조직에 선 정의와 배포 */
     readonly members: ReadonlyArray<{ readonly key: string; readonly agentId: string; readonly instanceId: string }>;
     readonly content: Template;
     readonly injectedAt: string;
@@ -364,7 +364,7 @@ const duplicates = (values: ReadonlyArray<string>, kind: TemplateIssueKind, pref
 /**
  * 템플릿을 검사한다. 고칠 곳을 모두 돌려주고, 비어 있으면 저장하고 넣을 수 있다.
  *
- * ⚠ 선언하지 않은 자리표시는 고칠 곳이 아니다. 팀 공간의 틀에는 글쓴이 에이전트가 채울 `{{제목}}` 같은 자리가 있을 수 있어서,
+ * ⚠ 선언하지 않은 자리표시는 고칠 곳이 아니다. 팀 공간의 프레임에는 글쓴이 에이전트가 채울 `{{제목}}` 같은 자리가 있을 수 있어서,
  *    채울 때 그대로 두고 알리기만 한다(`renderTemplate`).
  */
 export const validateTemplate = (template: Template): ReadonlyArray<TemplateIssue> =>

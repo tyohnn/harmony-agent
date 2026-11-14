@@ -103,7 +103,7 @@ describe("메모리 파일의 자리와 모양", () =>
 
 describe("세션에 넣는 메모리의 자리", () =>
 {
-    it("프로젝트 채널의 대화는 프로젝트 → 그 프로젝트에 참여한 팀 가운데 이 에이전트가 속한 팀 → 에이전트 차례다", () =>
+    it("프로젝트 채널의 대화는 프로젝트 → 그 프로젝트에 참여한 팀 가운데 이 에이전트가 속한 팀 → 에이전트 턴이다", () =>
     {
         const places = memoryPlaces(inCampaign, roster, "카피");
 
@@ -131,7 +131,7 @@ describe("세션에 넣는 메모리의 자리", () =>
         expect(roots(memoryPlaces(nobody, roster, "카피"))).toEqual(["/memories/agent"]);
     });
 
-    it("팀 자리는 이름이 아니라 슬러그로 부른다. 이름이 같은 두 팀도 경로가 겹치지 않는다", () =>
+    it("팀 자리는 이름이 아니라 슬러그로 호출한다. 이름이 같은 두 팀도 경로가 겹치지 않는다", () =>
     {
         const twins: Roster = {
             ...roster,
@@ -183,14 +183,14 @@ describe("세션에 넣는 메모리의 글", () =>
     it("자리마다 MEMORY.md 본문과 다른 메모리 파일의 목록(경로 · name · description)을 차례대로 싣는다", () =>
     {
         const composed = composeMemory([
-            { place: project as MemoryPlace, index: "- 마감은 11월 20일이다", files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 까닭" }] },
+            { place: project as MemoryPlace, index: "- 마감은 11월 20일이다", files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 이유" }] },
             { place: marketing as MemoryPlace, files: [] },
             { place: self as MemoryPlace, index: "- 표는 마크다운으로 만든다", files: [{ path: "memory/style.md" }] },
         ], 2_000);
 
         expect(composed.text).toContain("/memories/project/MEMORY.md");
         expect(composed.text).toContain("- 마감은 11월 20일이다");
-        expect(composed.text).toContain("- /memories/project/decisions.md · 결정: 정한 것과 까닭");
+        expect(composed.text).toContain("- /memories/project/decisions.md · 결정: 정한 것과 이유");
         expect(composed.text).toContain("- /memories/agent/style.md");
         expect(composed.text.indexOf("마감")).toBeLessThan(composed.text.indexOf("마크다운"));
         expect(composed.text).toContain("(아직 없다)");

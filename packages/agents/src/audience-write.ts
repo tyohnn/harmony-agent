@@ -38,8 +38,8 @@ export const audienceCoversChannel = (audience: Audience, channel: ChannelScope,
 
 /**
  * 그 드라이브 공간을 읽는 사람이 모두 지금 대화를 보는가. 공용 · 에이전트 공간은 조직의 누구나 읽고, 팀 · 프로젝트 공간은 그 채널을 따른다.
- * DM 공간은 그 사람의 DM 대화에서만 덮인다(보안 리뷰 2026-11-06). 공개 채널 · 사람 없는 실행 · 비공개 채널의 차례가 남의 DM 공간에 쓰면, 다른
- * 사람이 그 사람의 DM 차례에 실릴 글을 심을 수 있다.
+ * DM 공간은 그 사람의 DM 대화에서만 덮인다(보안 리뷰 2026-11-06). 공개 채널 · 사람 없는 실행 · 비공개 채널의 턴이 남의 DM 공간에 쓰면, 다른
+ * 사람이 그 사람의 DM 턴에 실릴 글을 심을 수 있다.
  */
 export const audienceCoversSpace = (audience: Audience, space: SpaceScope, roster: Roster): boolean =>
 {

@@ -8,8 +8,8 @@ export const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
 const SKIPPED = "사용자가 답하지 않고 넘어갔어요.";
 
 /**
- * 객관식 물음 하나를 사람에게 묻는다(`question.asked` → `askQuestion` → `question.answered`). 답하면 그 답을 실어 허락하고, 건너뛰거나
- * 멈추면 거절해 모델이 그 까닭을 읽는다.
+ * 객관식 질문 하나를 사람에게 묻는다(`question.asked` → `askQuestion` → `question.answered`). 답하면 그 답을 실어 허락하고, 건너뛰거나
+ * 멈추면 거절해 모델이 그 이유를 읽는다.
  */
 export const questionAnswer = async (context: RunContext, requestId: string, asked: Extract<FromRunner, { type: "permission" }>): Promise<PermissionAnswer> =>
 {

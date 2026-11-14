@@ -55,14 +55,14 @@ describe("가두는 칸 되실행하기", () =>
         expect(rolled.top - (SCROLL_REST + 120)).toBe(rest.top - SCROLL_REST - 120);
     });
 
-    it("칸이 몇 프레임 동안 멈춰 있으면 제자리로 돌린다. 굴러가는 도중이면 돌리지 않는다 — 휠의 부드러운 스크롤이 끊기지 않는다", () =>
+    it("칸이 몇 프레임 동안 멈춰 있으면 제자리로 되돌린다. 굴러가는 도중이면 되돌리지 않는다 — 휠의 부드러운 스크롤이 끊기지 않는다", () =>
     {
         expect(shouldRecenter(SCROLL_REST + 120, IDLE_FRAMES)).toBe(true);
         expect(shouldRecenter(SCROLL_REST + 120, 0)).toBe(false);
         expect(shouldRecenter(SCROLL_REST, IDLE_FRAMES)).toBe(false);
     });
 
-    it("끝에 가까워 더 굴리지 못하게 되면 굴러가는 도중이라도 돌린다", () =>
+    it("끝에 가까워 더 굴리지 못하게 되면 굴러가는 도중이라도 실행한다", () =>
     {
         expect(shouldRecenter(SCROLL_REST * 1.6, 0)).toBe(true);
         expect(shouldRecenter(SCROLL_REST * 0.4, 0)).toBe(true);

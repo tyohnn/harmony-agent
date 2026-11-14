@@ -6,7 +6,7 @@ import { paths } from "./paths";
 import { read, send, type Sent } from "./request";
 
 /**
- * 팀 · 프로젝트의 함께하는 이 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다.
+ * 팀 · 프로젝트의 함께하는 이 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽는다.
  *
  * ⚠ 사람과 배포는 이름을 붙여 온다(`NamedActor`). 판정받는 쪽의 모양(`Actor`)으로 돌려보낼 때는 `actorOf` 로 이름을 뗀다.
  */
@@ -58,7 +58,7 @@ export type Staffing = typeof Staffing.Type;
 
 export const listTeams = async (): Promise<ReadonlyArray<TeamRow> | undefined> => read(Schema.Array(TeamRow), paths.teamsApi());
 
-/** 채널의 목적과 부른 사람이 고칠 수 있는지 */
+/** 채널의 목적과 호출한 사람이 고칠 수 있는지 */
 export const ChannelPurpose = Schema.Struct({ purpose: Schema.String, editable: Schema.Boolean });
 
 export type ChannelPurpose = typeof ChannelPurpose.Type;

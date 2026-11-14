@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SkillDetail, SkillVersionRow } from "@/lib/skillsApi";
 
-// 액션은 서버 모듈이라 이 시험에서는 부르지 않는다(처음 그린 모습만 잰다)
+// 액션은 서버 모듈이라 이 시험에서는 호출하지 않는다(처음 그린 모습만 잰다)
 vi.mock("@/app/(app)/_lib/skillActions", () => ({ addSkillVersionAction: vi.fn(), decideSkillVersionAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
@@ -55,7 +55,7 @@ describe("스킬의 버전 탭", () =>
         expect(html).toMatch(/data-version="2"[\s\S]*?data-review="flagged"[^>]*>[\s\S]*?점검 걸림/);
     });
 
-    it("걸린 제안에는 까닭과 다음 걸음을 적고 승인 · 거절 단추를 둔다", () =>
+    it("걸린 제안에는 이유와 다음 걸음을 적고 승인 · 거절 단추를 둔다", () =>
     {
         const html = render(reviewed);
 

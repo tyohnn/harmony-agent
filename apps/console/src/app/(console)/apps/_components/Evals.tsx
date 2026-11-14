@@ -16,10 +16,10 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { EvalCaseForm } from "./EvalCaseForm";
 
 /**
- * 앱 하나의 평가(7d-4). 평가 세트(케이스) → 판을 골라 실행하기 → 가장 최근 실행의 케이스마다의 결과(지난 실행과 견준 바뀜) → 지난 실행들이다.
+ * 앱 하나의 평가(7d-4). 평가 세트(케이스) → 판을 선택해 실행하기 → 가장 최근 실행의 케이스마다의 결과(지난 실행과 견준 바뀜) → 지난 실행들이다.
  *
  * ⚠ 자동 판정은 도구로만 한다. 「보여야 할 것」은 답과 나란히 두고 사람이 읽는다.
- * ⚠ 실행기는 서버가 고른다. 재생 모드에는 실행기가 없어서 실행하기 단추 대신 까닭을 적는다. 시험 실행기면 모델 없이 도구만 부른다고 적는다.
+ * ⚠ 실행기는 서버가 선택한다. 재생 모드에는 실행기가 없어서 실행하기 단추 대신 이유를 적는다. 시험 실행기면 모델 없이 도구만 호출한다고 적는다.
  */
 const Imported = Schema.Struct({ added: Schema.Number });
 
@@ -152,7 +152,7 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
             <section aria-label="실행하기" className="flex flex-col gap-3">
                 <h2 className="font-medium">버전 선택해 실행하기</h2>
                 {data.runner === null
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 환경에서는 평가를 돌릴 수 없어요.</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 환경에서는 평가를 실행할 수 없어요.</p>
                     : (
                         <div className="flex flex-wrap items-center gap-2">
                             <NativeSelect aria-label="버전" value={versionId} onChange={(event) => setVersionId(event.target.value)}>

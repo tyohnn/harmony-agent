@@ -5,9 +5,9 @@ import { listingLogoFile } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 스토어 앱의 로고(게시된 지금 판에 담긴 그림). 창은 `<img>` 로만 부른다.
+ * 스토어 앱의 로고(게시된 지금 판에 담긴 그림). 창은 `<img>` 로만 호출한다.
  *
- * ⚠ 개발자가 업로드한 SVG 가 이 주소를 문서로 열어도 아무것도 돌지 않게 샌드박스 CSP 를 건다. 형식을 짐작하지 못하게 `nosniff` 도 건다.
+ * ⚠ 개발자가 업로드한 SVG 가 이 주소를 문서로 열어도 아무것도 실행되지 않게 샌드박스 CSP 를 건다. 형식을 짐작하지 못하게 `nosniff` 도 건다.
  * ⚠ 주소의 `?v=` 는 판 번호다. 같은 판이면 같은 바이트라 한 시간 둔다.
  */
 type Params = { params: Promise<{ slug: string }> };

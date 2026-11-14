@@ -7,14 +7,14 @@ import { type KernelConfig } from "./config";
 import { openClaims, sealClaims, serverSecret } from "./signing";
 
 /**
- * 조직의 깃허브 앱(2026-11-08). 조직이 깃허브에 우리 GitHub App 을 설치하며 에이전트가 쓸 저장소를 고르고, 환경의 저장소 칸은 그 설치가 닿는 저장소에서만
- * 고른다. 작업 폴더를 펼칠 때 서버가 설치 토큰으로 저장소를 받는다(`repository-seed.ts`).
+ * 조직의 깃허브 앱(2026-11-08). 조직이 깃허브에 우리 GitHub App 을 설치하며 에이전트가 쓸 저장소를 선택하고, 환경의 저장소 칸은 그 설치가 닿는 저장소에서만
+ * 선택한다. 작업 폴더를 펼칠 때 서버가 설치 토큰으로 저장소를 받는다(`repository-seed.ts`).
  *
  * ⚠ **사람의 깃허브 권한을 비추지 않는다.** 설치한 순간 그 저장소는 이 조직의 것이고, 조직의 구성원은 에이전트를 통해 볼 수 있다. 숨기려면 채널
- *    범위(12b)로 한다(`docs/decisions/2026-11-08-환경의-저장소는-조직이-설치한-깃허브-앱에서-고르고-좌표만-적는다.md`).
+ *    범위(12b)로 한다(`docs/decisions/2026-11-08-환경의-저장소는-조직이-설치한-깃허브-앱에서-선택하고-좌표만-적는다.md`).
  * ⚠ **설치 토큰은 이 파일 밖으로 나가지 않는다.** 받는 쪽(`repository-seed.ts`)은 토큰으로 받은 바이트만 쓰고, 샌드박스 · 에이전트 셸 · git 의 원격
  *    주소에는 남기지 않는다. 토큰은 장부에도 두지 않고 앱의 비밀 키로 그때그때 받으며, 프로세스 안에서 끝나기 1분 전까지만 다시 쓴다.
- * ⚠ **설치를 붙이는 콜백은 세 번 막는다.** (1) `state` 는 이 서버가 서명한 것이고 부른 조직 · 사람 · 10분 안이어야 한다. (2) 부른 사람이 조직 소유자여야
+ * ⚠ **설치를 붙이는 콜백은 세 번 막는다.** (1) `state` 는 이 서버가 서명한 것이고 호출한 조직 · 사람 · 10분 안이어야 한다. (2) 호출한 사람이 조직 소유자여야
  *    한다. (3) 깃허브가 준 `code` 로 설치한 사람의 토큰을 받아, 그 사람이 그 설치에 닿는지 깃허브에 되묻는다. 남이 설치한 번호를 주소에 넣어 붙이지 못하게
  *    하려는 것이고, 장부도 번호를 조직 사이에 유일하게 지킨다(`taken`).
  * ⚠ 깃허브에서 설치를 풀면 웹훅(`installation.deleted`)이 온다. 사람 없는 길이라 서명(`X-Hub-Signature-256`)과 설치 번호가 조직을 정한다.
@@ -35,7 +35,7 @@ export interface GithubAppConfig
 
 export type GithubApp = { readonly kind: "off" } | { readonly kind: "on"; readonly app: GithubAppConfig };
 
-/** 깃허브를 부르는 자리. 시험은 가짜를 넣는다 */
+/** 깃허브를 호출하는 자리. 시험은 가짜를 넣는다 */
 export type GithubFetch = (url: string, init: { readonly method?: string; readonly headers: Readonly<Record<string, string>>; readonly body?: string }) => Promise<Response>;
 
 export interface GithubDeps
@@ -80,7 +80,7 @@ export const appJwt = (app: Pick<GithubAppConfig, "appId" | "privateKey">, now: 
     return `${body}.${signer.sign(app.privateKey).toString("base64url")}`;
 };
 
-/** 깃허브 API 를 부르는 머리. 토큰은 설치 토큰이거나 앱 JWT 다 */
+/** 깃허브 API 를 호출하는 머리. 토큰은 설치 토큰이거나 앱 JWT 다 */
 export const githubHeaders = (token: string): Record<string, string> => ({
     accept: "application/vnd.github+json",
     authorization: `Bearer ${token}`,
@@ -353,7 +353,7 @@ const userInstallation = async (app: GithubAppConfig, code: string, installation
 };
 
 /**
- * 깃허브의 설치 화면에서 돌아온 콜백. `state` 가 이 조직 · 이 사람 · 10분 안이고, 부른 사람이 소유자이며, 설치한 사람이 그 설치에 닿고 설치 계정을 관리할 때만 조직에 붙인다.
+ * 깃허브의 설치 화면에서 돌아온 콜백. `state` 가 이 조직 · 이 사람 · 10분 안이고, 호출한 사람이 소유자이며, 설치한 사람이 그 설치에 닿고 설치 계정을 관리할 때만 조직에 붙인다.
  */
 export const completeGithubInstall = async (callback: InstallCallback, config: KernelConfig, github: GithubApp = githubApp(), deps: GithubDeps = defaultGithubDeps()): Promise<InstallOutcome> =>
 {
@@ -405,7 +405,7 @@ export const completeGithubInstall = async (callback: InstallCallback, config: K
     return saved === "taken" ? { kind: "taken" } : { kind: "installed", installation: saved };
 };
 
-/** 깃허브 화면의 머리. 앱이 켜졌는지 · 부른 사람이 설치를 붙이고 풀 수 있는지 · 조직의 설치다 */
+/** 깃허브 화면의 머리. 앱이 켜졌는지 · 호출한 사람이 설치를 붙이고 풀 수 있는지 · 조직의 설치다 */
 export interface GithubStatus
 {
     readonly enabled: boolean;

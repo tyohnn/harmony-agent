@@ -1,5 +1,5 @@
 // 본보기 앱의 OAuth 보호 모드(7b-2). 같은 MCP 서버를 `/secure/mcp` 에 한 벌 더 세우고, 그 자리는 Bearer 토큰이 있어야 연다. 토큰은 같은
-// 프로세스 안의 작은 인가 서버(`/oauth/*`)가 준다. e2e 가 인터넷 없이 「연결하기」의 흐름을 끝까지 돌리려고 둔 **시험용**이다.
+// 프로세스 안의 작은 인가 서버(`/oauth/*`)가 준다. e2e 가 인터넷 없이 「연결하기」의 흐름을 끝까지 실행하려고 둔 **시험용**이다.
 //
 // | 자리 | 무엇 |
 // |---|---|
@@ -8,15 +8,15 @@
 // | `GET` · `POST /oauth/authorize` | 동의 화면과 그 답. 허용하면 code · state · iss 를 실어 콜백으로 넘긴다(RFC 9207). 「보기만 허락」은 `cards.write` 를 뺀 범위를 준다 |
 // | `POST /oauth/token` | 인가 코드(PKCE S256 · redirect_uri · resource 를 견준다)와 갱신(갱신 토큰을 돌려 새로 준다), 에이전트의 `client_credentials`(`agents.mjs`) |
 // | `POST /oauth/register` | 동적 등록(RFC 7591). 공개 클라이언트만 받는다. 소유자의 토큰을 실으면 에이전트 등록이다(`agents.mjs`) |
-// | `DELETE /oauth/register/<번호>` · `GET` · `POST /secure/agents` | 에이전트 등록 지우기(RFC 7592)와 에이전트의 권한 화면(`agents.mjs`) |
+// | `DELETE /oauth/register/<번호>` · `GET` · `POST /secure/agents` | 에이전트 등록 삭제하기(RFC 7592)와 에이전트의 권한 화면(`agents.mjs`) |
 // | `POST /oauth/revoke` | 철회(RFC 7009) |
-// | `POST /oauth/test/expire` · `POST /oauth/test/revoke` · `GET /oauth/test/stats` | 시험의 손잡이: 접근 토큰을 끝내기, 모두 철회하기, 토큰으로 부른 도구의 수 |
+// | `POST /oauth/test/expire` · `POST /oauth/test/revoke` · `GET /oauth/test/stats` | 시험의 손잡이: 접근 토큰을 끝내기, 모두 철회하기, 토큰으로 호출한 도구의 수 |
 //
 // ⚠ 범위는 `cards.read`(보기 · 화면 · 대화 읽기)와 `cards.write`(만들기 · 끝내기)다. 401 의 도전이 둘 다 청하고, 쓰는 도구를 `cards.read`
-//    만 가진 토큰으로 부르면 403 `insufficient_scope` 로 답한다.
+//    만 가진 토큰으로 호출하면 403 `insufficient_scope` 로 답한다.
 // ⚠ 토큰과 코드와 클라이언트는 이 프로세스의 메모리에만 있다. 서버가 다시 뜨면 모두 사라져 창은 「다시 연결」을 보게 된다.
 // ⚠ **에이전트의 계정**(`agents.mjs`, `docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`): `agents.write` 를 담은
-//    사람의 토큰으로 에이전트를 등록하고, 에이전트는 등록한 공개 열쇠로 서명한 증서로 토큰을 받는다. 그 토큰의 범위는 권한 화면에서 정한 것이다.
+//    사람의 토큰으로 에이전트를 등록하고, 에이전트는 등록한 공개 키로 서명한 증서로 토큰을 받는다. 그 토큰의 범위는 권한 화면에서 정한 것이다.
 // ⚠ **OpenID Connect**: `openid` 를 청하면 동의 화면의 「사용자」를 `sub` 로 실은 ID 토큰을 준다. 서명하지 않는다(시험용). 창은 토큰 끝점에서 바로 받은
 //    ID 토큰의 iss · aud · exp 만 본다.
 // ⚠ **섞인 인증의 자리**(`/mixed/mcp`, ChatGPT 의 `securitySchemes`): 같은 인가 서버가 그 자원의 토큰도 준다. 그 자리는 토큰 없이도 열리고, 실린
@@ -195,7 +195,7 @@ export const createOAuth = ({ origin, tokenTtlSec }) =>
 
         const tool = body?.method === "tools/call" ? String(body.params?.name ?? "") : undefined;
 
-        // ⚠ 에이전트는 이 앱이 권한 화면에서 준 만큼만 부른다. 아무 권한도 받지 못한 에이전트는 카드를 보지도 못한다
+        // ⚠ 에이전트는 이 앱이 권한 화면에서 준 만큼만 호출한다. 아무 권한도 받지 못한 에이전트는 카드를 보지도 못한다
         if (tool !== undefined && grant.agent === true && !grant.scope.split(" ").includes("cards.read"))
         {
             return { status: 403, headers: { "www-authenticate": `Bearer error="insufficient_scope", scope="cards.read", resource_metadata="${metadataUrl}"` }, body: { error: "insufficient_scope" } };

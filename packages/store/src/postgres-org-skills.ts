@@ -9,7 +9,7 @@ import { actorValues, iso, toActor, type ActorColumns, type Database } from "./p
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 외래 키가 던지기 전에 조건으로 먼저 걸러 `undefined` 로 답한다(만든 사람 · 올린 이가 이 조직에 있는지). 번호가 uuid 꼴이 아니면 Postgres 가 던지므로 묻기 전에 걸러 없는 것으로 답한다.
- * ⚠ 붙이기(`os.attachment`)는 2026-11-11 에 걷었다. 이 파일은 그 표를 더 읽고 쓰지 않는다. 표를 지우는 마이그레이션은 다음 PR 이다.
+ * ⚠ 붙이기(`os.attachment`)는 2026-11-11 에 걷었다. 이 파일은 그 표를 더 읽고 쓰지 않는다. 표를 삭제하는 마이그레이션은 다음 PR 이다.
  * ⚠ 새 판의 번호는 스킬 행을 `for update` 로 잡고 센다. 두 사람이 겹쳐 올려도 번호가 겹치지 않는다.
  */
 interface SkillRow

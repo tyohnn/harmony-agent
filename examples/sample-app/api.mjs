@@ -1,7 +1,7 @@
-// 본보기 앱이 9단계의 앱 API 를 부르는 자리. 도구 다섯이 창이 실어 준 열쇠 하나로 앱을 부른 배포의 메모리 · 드라이브와 조직의
-// 받은편지함 · 다시 깨우기를 부른다.
+// 본보기 앱이 9단계의 앱 API 를 호출하는 자리. 도구 다섯이 창이 실어 준 키 하나로 앱을 호출한 배포의 메모리 · 드라이브와 조직의
+// 받은편지함 · 재실행을 호출한다.
 //
-// | 도구 | 부르는 API | 필요한 권한 |
+// | 도구 | 호출하는 API | 필요한 권한 |
 // |---|---|---|
 // | `remember_preference` | `PUT memory` | `memory.write` |
 // | `recall_preferences` | `GET memory` | `memory.read` |
@@ -9,7 +9,7 @@
 // | `notify_people` | `POST notify` | `notify` |
 // | `schedule_reminder` | `POST schedule` | `schedule` |
 //
-// ⚠ 열쇠의 `apiUrl` 아래에 API 가 선다. 헤더 `Authorization: Bearer <토큰>` 은 읽기 API 와 같다.
+// ⚠ 키의 `apiUrl` 아래에 API 가 선다. 헤더 `Authorization: Bearer <토큰>` 은 읽기 API 와 같다.
 // ⚠ 창이 거절하면(403 등) 창이 준 해요체 글을 도구의 답으로 그대로 돌려준다. 사람이 무엇을 허용하면 되는지가 그 글에 있다.
 // ⚠ 메모리는 앱의 폴더(`apps/<앱>/`) 안에만 쓴다. 창이 경로를 그 폴더로 옮겨 적으므로 여기서는 파일 이름만 준다.
 
@@ -31,7 +31,7 @@ const tools = [
     appTool("recall_preferences", "취향 읽기", "Read the to-do preference this app remembered in the calling agent's memory.", { type: "object", properties: {} }, true),
     appTool("save_cards", "카드 목록 저장하기", "Save the card list as a markdown file in a drive space the calling agent can write.", { type: "object", properties: { cards: { type: "array", items: { type: "object" } } } }, false),
     appTool("notify_people", "알리기", "Notify the people of the organization that the to-do cards were tidied up.", { type: "object", properties: { cards: { type: "array", items: { type: "object" } } } }, false),
-    appTool("schedule_reminder", "다시 깨우기", "Ask the host to wake the calling agent once later to look at the cards again.", { type: "object", properties: { minutes: { type: "number" }, note: { type: "string" } } }, false),
+    appTool("schedule_reminder", "재실행", "Ask the host to wake the calling agent once later to look at the cards again.", { type: "object", properties: { minutes: { type: "number" }, note: { type: "string" } } }, false),
 ];
 
 const callHost = async (grant, method, path, body) =>
@@ -54,7 +54,7 @@ const refused = (reply) => ({
     isError: true,
 });
 
-const NO_GRANT = { content: [{ type: "text", text: "이 창은 앱 API 를 부를 열쇠를 주지 않았어요." }], isError: true };
+const NO_GRANT = { content: [{ type: "text", text: "이 창은 앱 API 를 호출할 키를 주지 않았어요." }], isError: true };
 
 /** 화면이 보낸 카드를 믿을 수 있는 모양으로만 남긴다 */
 const cardsOf = (given, board) =>
@@ -138,7 +138,7 @@ const call = async (name, args, grant, board) =>
             const at = new Date(Date.now() + minutes * 60_000).toISOString();
             const reply = await callHost(grant, "POST", "schedule", { at, note: String(args.note ?? "남은 할 일 카드를 다시 봐 주세요.") });
 
-            return reply.ok ? answer(minutes === DAY_MINUTES ? "내일 이때 다시 깨울게요." : `${minutes}분 뒤에 다시 깨울게요.`, { ok: true, id: reply.body.id, at }) : refused(reply);
+            return reply.ok ? answer(minutes === DAY_MINUTES ? "내일 이때 다시 실행할게요." : `${minutes}분 뒤에 다시 실행할게요.`, { ok: true, id: reply.body.id, at }) : refused(reply);
         }
         default:
             return undefined;

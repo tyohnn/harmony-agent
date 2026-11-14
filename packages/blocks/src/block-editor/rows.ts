@@ -15,7 +15,7 @@ import { blockRange, indentOf } from "./indent";
  * ⚠ **줄의 높이는 자기 몫만이다.** 안쪽 항목이 있는 목록 항목의 줄은 그 항목의 첫 줄부터 안쪽 첫 항목의 위까지다. 그래서 안쪽
  *    항목 위에 마우스가 있으면 바깥 항목이 아니라 안쪽 항목이 잡힌다. 처음에는 DOM 의 부모를 따라 올라가서, 항목 사이 여백 위에서는
  *    목록 전체가 잡혔다(2026-10-09 사용자).
- * ⚠ **마우스의 높이(y)로만 고른다.** 줄 사이 여백이나 글머리 기호 위, 블록 왼쪽 여백에 있어도 그 높이의 줄이 잡힌다.
+ * ⚠ **마우스의 높이(y)로만 선택한다.** 줄 사이 여백이나 글머리 기호 위, 블록 왼쪽 여백에 있어도 그 높이의 줄이 잡힌다.
  * ⚠ **맨 바깥 블록의 안쪽 블록은 뒤에 이어지는 더 깊은 블록이다**(`indent.ts`). 그래서 맨 바깥 줄의 범위(`end`)는 제 노드를
  *    넘어 안쪽 블록까지다. 옮기기 · 삭제 · 복사가 이 범위를 통째로 다룬다.
  */
@@ -136,7 +136,7 @@ export const rowAt = (rows: ReadonlyArray<BlockRow>, y: number): BlockRow | null
 export const isInside = (row: BlockRow, ancestor: BlockRow): boolean =>
     row.pos > ancestor.pos && row.pos < ancestor.end;
 
-/** 바깥 줄이 함께 골라졌으면 그 안쪽 줄은 빼고 바깥 줄만 남긴다(안쪽은 바깥과 함께 움직인다) */
+/** 바깥 줄이 함께 선택해졌으면 그 안쪽 줄은 빼고 바깥 줄만 남긴다(안쪽은 바깥과 함께 움직인다) */
 export const outermost = (rows: ReadonlyArray<BlockRow>): ReadonlyArray<BlockRow> =>
     rows.filter((row) => !rows.some((other) => other !== row && isInside(row, other)));
 
@@ -148,8 +148,8 @@ export interface KeySelection
 }
 
 /**
- * 블록을 선택한 채 위 · 아래 화살표를 누른 뒤의 선택. 줄은 문서 차례라서 부모 다음이 그 안쪽 첫 줄이다(부모 먼저, 그다음 자식 하나씩).
- * `extend`(Shift)면 `anchor` 에서 옮긴 `focus` 까지 고르고, 아니면 옮긴 줄 하나만 고른다. 맨 앞 · 맨 뒤에서는 머문다.
+ * 블록을 선택한 채 위 · 아래 화살표를 누른 뒤의 선택. 줄은 문서 턴이라서 부모 다음이 그 안쪽 첫 줄이다(부모 먼저, 그다음 자식 하나씩).
+ * `extend`(Shift)면 `anchor` 에서 옮긴 `focus` 까지 선택하고, 아니면 옮긴 줄 하나만 선택한다. 맨 앞 · 맨 뒤에서는 머문다.
  */
 export const stepSelection = (
     rows: ReadonlyArray<BlockRow>,
@@ -233,7 +233,7 @@ const choose = (options: ReadonlyArray<DropTarget>, x: number): DropTarget | nul
  * 끄는 블록들(`dragged`, 바깥 줄만)을 놓을 자리.
  *
  * ⚠ **끄는 블록과 그 안쪽 줄에는 놓지 않는다.**
- * ⚠ **안쪽 줄이 있는 줄 바로 아래 틈은 그 첫 안쪽 줄 앞 하나뿐이다.** 그 틈에서 「바깥 줄 뒤」를 고르면 안쪽 줄 전체를 건너뛰어 놓여서
+ * ⚠ **안쪽 줄이 있는 줄 바로 아래 틈은 그 첫 안쪽 줄 앞 하나뿐이다.** 그 틈에서 「바깥 줄 뒤」를 선택하면 안쪽 줄 전체를 건너뛰어 놓여서
  *    선이 선 자리와 놓인 자리가 다르다.
  */
 export const dropAt = (rows: ReadonlyArray<BlockRow>, dragged: ReadonlyArray<BlockRow>, x: number, y: number): DropTarget | null =>
@@ -248,7 +248,7 @@ export const dropAt = (rows: ReadonlyArray<BlockRow>, dragged: ReadonlyArray<Blo
 
     const index = candidates.indexOf(hit);
     const below = y >= (hit.top + hit.bottom) / 2;
-    // 틈의 위(above)와 아래(next). 줄은 문서 차례(앞에서 뒤, 바깥이 먼저)다
+    // 틈의 위(above)와 아래(next). 줄은 문서 턴(앞에서 뒤, 바깥이 먼저)다
     const above = below ? hit : (candidates[index - 1] ?? null);
     const next = below ? (candidates[index + 1] ?? null) : hit;
 

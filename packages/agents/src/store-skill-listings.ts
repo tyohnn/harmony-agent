@@ -3,7 +3,7 @@
  * 「추가」하면 그 판이 그 조직의 독립 스킬로 복사된다. `Store` 가 이 포트를 함께 든다.
  *
  * ⚠ **전역 표다.** 게시된 줄은 모든 조직이 읽는다. 올리고 거두는 일은 올린 조직의 것이라 그 조직으로 좁히고(`submitSkillListing` · `withdrawSkillListing`),
- *    심사(`decideSkillListing`)는 심사자 판정을 지난 커널만 부른다.
+ *    심사(`decideSkillListing`)는 심사자 판정을 지난 커널만 호출한다.
  * ⚠ 판의 글은 올릴 때의 것을 줄에 그대로 담는다(글 파일만). 올린 뒤에 원본 스킬이 바뀌어도 게시된 판은 그대로다.
  * ⚠ 한 스킬은 심사 중이거나 게시된 줄이 하나뿐이다. 거절 · 거둔 뒤에는 다시 올릴 수 있다.
  * ⚠ 상태 이름은 마이그레이션의 검사 제약(`skill_listing_status_check`)과 짝이다.
@@ -35,7 +35,7 @@ export interface SkillListing
     readonly submittedAt: string;
     readonly decidedBy?: string;
     readonly decidedAt?: string;
-    /** 거절한 까닭 */
+    /** 거절한 이유 */
     readonly reason?: string;
 }
 
@@ -56,7 +56,7 @@ export interface SkillListingStore
 {
     /** 올린다. 그 스킬에 심사 중이거나 게시된 줄이 이미 있으면 `exists` */
     submitSkillListing(tenantId: string, input: NewSkillListing): Promise<SkillListing | "exists">;
-    /** 모든 조직의 줄을 상태로 거른다. 올린 때의 차례다 */
+    /** 모든 조직의 줄을 상태로 거른다. 올린 때의 턴이다 */
     listSkillListings(status: SkillListingStatus): Promise<ReadonlyArray<SkillListing>>;
     /** 올린 조직의 모든 줄 */
     listTenantSkillListings(tenantId: string): Promise<ReadonlyArray<SkillListing>>;

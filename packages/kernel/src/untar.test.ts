@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { untarGz, UntarError } from "./untar";
 
 /**
- * tar.gz 를 메모리에서 풀기(2026-11-08). 서버에 `tar` 가 없을 수 있어 바깥 명령을 부르지 않는다. 시스템 tar 로 지은 묶음은
+ * tar.gz 를 메모리에서 풀기(2026-11-08). 서버에 `tar` 가 없을 수 있어 바깥 명령을 호출하지 않는다. 시스템 tar 로 지은 묶음은
  * `repository-seed.test.ts` 가 가짜 깃허브로 잰다. 여기서는 머리를 손으로 지어 pax · 링크 · 위험한 경로를 잰다.
  */
 const encoder = new TextEncoder();

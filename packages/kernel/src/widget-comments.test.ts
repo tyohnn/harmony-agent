@@ -14,7 +14,7 @@ import { deleteThread, editComment, EMPTY_COMMENTS_VERSION, openThread, replyThr
 
 /**
  * 앱 화면에 다는 댓글(2026-11-09, 2a). 스레드는 그 세션을 볼 수 있는 사람이 함께 보고, 세션을 읽는 판정(`loadSession`)을 그대로 지난다.
- * 세션은 차례를 돌리지 않고 장부에 `app.widget` 사건을 바로 적어 세운다.
+ * 세션은 턴을 실행하지 않고 장부에 `app.widget` 이벤트를 바로 적어 세운다.
  */
 const NOW = new Date("2026-11-09T09:00:00.000Z");
 const JISU = { userId: "00000000-0000-4000-8000-0000000003a1", name: "김지수" };
@@ -154,7 +154,7 @@ describe("앱 화면 댓글", () =>
         expect(await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "  " }, jisu)).toMatchObject({ ok: false, reason: "invalid" });
     });
 
-    it("댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 지운다. 남의 것은 403 이다", async () =>
+    it("댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 삭제한다. 남의 것은 403 이다", async () =>
     {
         await ready();
 
@@ -201,7 +201,7 @@ describe("앱 화면 댓글", () =>
         expect(await widgetCommentsVersion(sessionId, jisu)).not.toBe(EMPTY_COMMENTS_VERSION);
     });
 
-    it("댓글의 버전은 열기 · 답 · 고치기 · 해결 · 다시 열기 · 지우기마다 바뀌고, 아무것도 바뀌지 않으면 같다 — 창이 바뀐 때만 스레드를 다시 읽는다", async () =>
+    it("댓글의 버전은 열기 · 답 · 고치기 · 해결 · 다시 열기 · 삭제하기마다 바뀌고, 아무것도 바뀌지 않으면 같다 — 창이 바뀐 때만 스레드를 다시 읽는다", async () =>
     {
         await ready();
 
@@ -249,7 +249,7 @@ describe("앱 화면 댓글", () =>
         expect(await widgetCommentsVersion(randomUUID(), jisu)).toBeUndefined();
     });
 
-    it("댓글은 모델에도 앱의 웹훅에도 가지 않는다 — 세션의 사건으로 적지 않는다", async () =>
+    it("댓글은 모델에도 앱의 웹훅에도 가지 않는다 — 세션의 이벤트로 적지 않는다", async () =>
     {
         await ready();
 
@@ -264,7 +264,7 @@ describe("앱 화면 댓글", () =>
 
 describe("앱 화면 댓글의 알림", () =>
 {
-    it("댓글을 열고 · 답하고 · 고치고 · 해결하고 · 지울 때마다 그 조직으로 알리고, 에이전트의 답이 달릴 때도 알린다(세션 단위 신호가 받는다)", async () =>
+    it("댓글을 열고 · 답하고 · 고치고 · 해결하고 · 삭제할 때마다 그 조직으로 알리고, 에이전트의 답이 달릴 때도 알린다(세션 단위 신호가 받는다)", async () =>
     {
         const bus = memoryChangeBus();
         const signaled: KernelEnv = { ...kernelEnv({ PATH: process.env.PATH }, "/"), store: signalingStore(memoryStore(emptyLedger()), bus.publish) };

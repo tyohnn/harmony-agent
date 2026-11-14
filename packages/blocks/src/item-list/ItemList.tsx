@@ -157,7 +157,7 @@ export function ItemList({
                             ? null
                             : (
                                 // ⚠ **글리프의 크기는 프리미티브가 정한다.** `icon` 변형이 3층의
-                                //    `--item-media-icon-size` 를 읽으므로 블록이 값을 고르지 않는다. default 변형은
+                                //    `--item-media-icon-size` 를 읽으므로 블록이 값을 선택하지 않는다. default 변형은
                                 //    크기를 정하지 않아, 호출부가 아이콘을 그대로 넘기면 본래 크기인 24px 로 선다.
                                 //    색은 블록 사이에 고정된 한 값이다(`tone.ts` 의 GLYPH_COLOR).
                                 <ItemMedia variant="icon" className={GLYPH_COLOR}>{item.media}</ItemMedia>

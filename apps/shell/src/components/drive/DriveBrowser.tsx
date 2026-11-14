@@ -37,9 +37,9 @@ import type { OpenedFile } from "@/lib/driveOpen";
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
  * ⚠ 쓰지 못하는 공간(`readOnly`, 소유자가 아닌 사람의 에이전트 공간)은 만들기 단추 없이 읽기만 한다. 창구도 같은 판정으로 거절한다.
- * ⚠ **연 파일은 주소에 둔다(`?file=`, `lib/driveOpen.ts`).** 서버가 그 파일과 내력을 읽어 `opened` 로 넘기고, 고르면 주소만 바꾼다.
+ * ⚠ **연 파일은 주소에 둔다(`?file=`, `lib/driveOpen.ts`).** 서버가 그 파일과 내력을 읽어 `opened` 로 넘기고, 선택하면 주소만 바꾼다.
  * ⚠ **파일 목록은 서버가 읽어 넘긴다(`listing`).** 글 파일 · 링크를 쓰는 것은 Server Action(`writeDriveFileAction`)이라 끝나면 서버가 다시 그린다.
- *    업로드(바이트)는 창구를 부르고 `router.refresh()` 한다(`.claude/rules/data-fetching.md`).
+ *    업로드(바이트)는 창구를 호출하고 `router.refresh()` 한다(`.claude/rules/data-fetching.md`).
  * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
 /** 파일 나무가 오기 전의 줄. 나무의 줄과 같은 여백 · 글 크기에 아이콘과 이름 자리만 막대로 선다 */
@@ -82,13 +82,13 @@ export function DriveBrowser({ space: given, listing, opened, readOnly, classNam
     readonly listing: DriveListing;
     /** 주소가 가리키는 연 파일(`?file=`). 서버가 그 파일과 내력을 읽었다 */
     readonly opened?: OpenFileView;
-    /** 이 공간에 쓰지 못하는 까닭. 주면 만들기 · 업로드 · 링크 단추를 걷고 그 글을 파일 나무 위에 적는다 */
+    /** 이 공간에 쓰지 못하는 이유. 주면 만들기 · 업로드 · 링크 단추를 걷고 그 글을 파일 나무 위에 적는다 */
     readonly readOnly?: string;
     readonly className?: string;
 })
 {
     const key = spaceParam(given);
-    // ⚠ 부르는 쪽이 그릴 때마다 새 객체를 넘겨도 같은 공간이면 같은 값으로 둔다. 그러지 않으면 프로젝트 화면이 2초마다 다시 그릴 때
+    // ⚠ 호출하는 쪽이 그릴 때마다 새 객체를 넘겨도 같은 공간이면 같은 값으로 둔다. 그러지 않으면 프로젝트 화면이 2초마다 다시 그릴 때
     //    연 파일과 고치던 글이 처음으로 돌아간다
     const space = useMemo(() => given, [key]);
     const [creating, setCreating] = useState<"file" | "link" | false>(false);
@@ -101,7 +101,7 @@ export function DriveBrowser({ space: given, listing, opened, readOnly, classNam
     {
         refresh();
     };
-    /** 파일을 고른다. 만들기 칸을 닫고 주소를 바꾼다 */
+    /** 파일을 선택한다. 만들기 칸을 닫고 주소를 바꾼다 */
     const setOpen = (next: OpenedFile | null): void =>
     {
         setCreating(false);
@@ -168,7 +168,7 @@ export function DriveBrowser({ space: given, listing, opened, readOnly, classNam
 
     if (listing.kind === "unreadable")
     {
-        return <EmptyState className={className} title="이 공간을 찾지 못했어요" description="지워졌거나 볼 수 없는 공간이에요." />;
+        return <EmptyState className={className} title="이 공간을 찾지 못했어요" description="삭제됐거나 볼 수 없는 공간이에요." />;
     }
 
     const entries = listing.kind === "ready" ? listing.entries : [];

@@ -17,7 +17,7 @@ import { AllToolPermissions, type TenantToolPermissions } from "@/lib/toolPermis
 import { readRoute } from "../../_lib/route";
 
 /**
- * 에이전트 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 에이전트 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 읽지 못하면(없거나 볼 수 없는 에이전트 · 배포) `undefined` 다. 화면은 「없어요」를 세운다. 목록은 읽지 못하면 비어 있다.
  */
@@ -42,7 +42,7 @@ export const loadDeploymentDetail = async (id: string): Promise<DeploymentDetail
     return sent.ok ? sent.value : undefined;
 };
 
-/** 조직의 환경 목록(환경 고르개가 처음 그리는 줄). 읽지 못하면 비어 있다 */
+/** 조직의 환경 목록(환경 선택기가 처음 그리는 줄). 읽지 못하면 비어 있다 */
 export const loadEnvironmentList = async (): Promise<ReadonlyArray<EnvironmentRow>> =>
 {
     const sent = await readRoute(Schema.Array(EnvironmentRow), environmentsGet, paths.environmentsApi(), { params: {} });

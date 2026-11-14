@@ -29,31 +29,31 @@ import { prepareWorkspace } from "./workspace";
 import { seedForSession } from "./repository-seed";
 
 /**
- * 차례. 사람의 말 하나로 SDK 를(실물) 또는 녹취의 그 차례를(재생) 돌린다.
+ * 턴. 사람의 메시지 하나로 SDK 를(실물) 또는 녹취의 그 턴을(재생) 실행한다.
  *
- * ⚠ **한 세션에 차례는 하나씩만 돈다.** 도는 동안 보낸 말은 대기열에 서고, 차례가 끝나면 차례대로 보낸다.
- * ⚠ **실물 차례의 조합(메모리 · 앱 · 시스템 도구 · 대리 창구)은 `turn-real.ts` 에 있다.** 창이 Workflow 포트를 넣었으면 실물 차례는 `user.said` 만 내고
- *    워크플로로 넘기며, 대기열 · 승인의 답 · 정리는 `durable.ts` 가 장부로 맡는다. 아래 설명은 한 서버에서 끝까지 도는 차례 기준이다.
- * ⚠ **「지금 보내기」는 도는 차례를 멈추고 그 말을 바로 보낸다.** 실물 앱은 도는 차례에 말을 끼워 넣는데(SDK 의 흐름 입력),
- *    이 창은 차례마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
- * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 차례가 끝난 뒤 `turn.interrupted` 를 낸다.
- * ⚠ 실물 차례가 드라이브에 새 판을 올리면 그 변경을 `files.changed` 로 낸다(`seat-drive.ts`). 재생은 녹취에 적힌 것을 그대로 낸다.
- * ⚠ **인스턴스로 연 세션은 차례 앞에 메모리를 시스템 프롬프트에 넣는다**(`memory-context.ts`, 2026-11-06). 홈에 펼치지 않고 차례 뒤에 올리지도 않는다.
- *    메모리는 메모리 도구가 부를 때 드라이브에 바로 쓴다. 실물 차례에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
- * ⚠ **실물 차례는 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 말을 내기 전에 모아 그 차례의
- *    모델 입력 앞에 붙인다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
- * ⚠ **배포가 연 세션의 실물 차례에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
- *    재생 차례는 도구를 돌리지 않고, 재생에서도 도는 시스템 도구(`replays`, 받은편지함 보고)만 녹취의 입력으로 처리기를 다시 부른다.
- * ⚠ **세션은 그 세션이 돈 환경을 적는다**(`environments.ts`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적고,
+ * ⚠ **한 세션에 턴은 하나씩만 실행된다.** 실행되는 동안 보낸 메시지는 대기열에 서고, 턴이 끝나면 차례대로 보낸다.
+ * ⚠ **실물 턴의 조합(메모리 · 앱 · 시스템 도구 · 대리 창구)은 `turn-real.ts` 에 있다.** 창이 Workflow 포트를 넣었으면 실물 턴은 `user.said` 만 내고
+ *    워크플로로 넘기며, 대기열 · 승인의 답 · 정리는 `durable.ts` 가 장부로 맡는다. 아래 설명은 한 서버에서 끝까지 실행되는 턴 기준이다.
+ * ⚠ **「지금 보내기」는 실행되는 턴을 멈추고 그 말을 바로 보낸다.** 실물 앱은 실행되는 턴에 말을 끼워 넣는데(SDK 의 흐름 입력),
+ *    이 창은 턴마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
+ * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 턴이 끝난 뒤 `turn.interrupted` 를 낸다.
+ * ⚠ 실물 턴이 드라이브에 새 판을 올리면 그 변경을 `files.changed` 로 낸다(`seat-drive.ts`). 재생은 녹취에 적힌 것을 그대로 낸다.
+ * ⚠ **인스턴스로 연 세션은 턴 앞에 메모리를 시스템 프롬프트에 넣는다**(`memory-context.ts`, 2026-11-06). 홈에 펼치지 않고 턴 뒤에 올리지도 않는다.
+ *    메모리는 메모리 도구가 호출할 때 드라이브에 바로 쓴다. 실물 턴에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
+ * ⚠ **실물 턴은 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 메시지를 내기 전에 모아 그 턴의
+ *    모델 입력 앞에 붙인다. 사람의 메시지(`user.said`)는 그대로라 재생도 같은 말로 차례를 맞춘다.
+ * ⚠ **배포가 연 세션의 실물 턴에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
+ *    재생 턴은 도구를 실행하지 않고, 재생에서도 실행되는 시스템 도구(`replays`, 받은편지함 보고)만 녹취의 입력으로 처리기를 다시 호출한다.
+ * ⚠ **세션은 그 세션이 실행된 환경을 적는다**(`environments.ts`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적고,
  *    배포가 연 세션은 그 배포의 컴퓨터를 먼저 세운다(`computers.ts`).
- * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널(목적 포함) · 메모리 · 스레드의 지금까지,
- *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
- * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 차례가 사슬을 잇는다.
- * ⚠ **창의 사람이 보낸 말은 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 차례의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
- * ⚠ **깨운 차례(사람이 보내지 않은 말로 시작한 차례)는 그 세션의 지난 차례와 같은 모델 · 노력 · 권한 방식으로 돈다**(`turn-options.ts`). 지난 차례가
- *    없으면 실려 온 고를 것, 그다음 배포의 정의다.
- * ⚠ **코디네이터의 채널 세션(10c-5)은 차례가 끝난 뒤 대기열이 비었으면 그동안 쌓인 스레드 끝 알림으로 한 번 더 깨운다**(`wakeOnNotes`). 재생은
- *    세션의 첫 말이 아니라 차례마다 같은 말의 녹취 차례를 찾는다(`findTurn`).
+ * ⚠ **채널 스레드의 세션이면 턴마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 턴은 채널(목적 포함) · 메모리 · 스레드의 지금까지,
+ *    다음 턴은 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 턴의 모델 입력 맨 앞에 붙인다.
+ * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 턴이 사슬을 잇는다.
+ * ⚠ **창의 사람이 보낸 메시지는 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 턴의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
+ * ⚠ **실행한 턴(사람이 보내지 않은 말로 시작한 턴)은 그 세션의 지난 턴과 같은 모델 · 노력 · 권한 방식으로 실행된다**(`turn-options.ts`). 지난 턴이
+ *    없으면 실려 온 선택할 것, 그다음 배포의 정의다.
+ * ⚠ **코디네이터의 채널 세션(10c-5)은 턴이 끝난 뒤 대기열이 비었으면 그동안 쌓인 스레드 끝 알림으로 한 번 더 실행한다**(`wakeOnNotes`). 재생은
+ *    세션의 첫 메시지가 아니라 턴마다 같은 말의 녹취 턴을 찾는다(`findTurn`).
  */
 export interface OutgoingMessage
 {
@@ -61,17 +61,17 @@ export interface OutgoingMessage
     readonly options?: TurnOptions;
     readonly uploads?: ReadonlyArray<Upload>;
     readonly excerpts?: ReadonlyArray<string>;
-    /** 사람이 `@` 로 고른 파일 · 채널 · 앱(2026-11-08, `mention-context.ts`) */
+    /** 사람이 `@` 로 선택한 파일 · 채널 · 앱(2026-11-08, `mention-context.ts`) */
     readonly mentions?: ReadonlyArray<Mention>;
-    /** 에이전트가 시스템 도구로 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
+    /** 에이전트가 시스템 도구로 전한 말이면 그 꼬리표. 사람의 메시지에는 없다 */
     readonly relay?: Relay;
     /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 보내는 말이면 그 스레드와 사람(10c-5) */
     readonly inbound?: ChannelInbound;
-    /** 앱 화면의 댓글에서 에이전트를 부른 말이면 그 스레드(2b, `widget-comments.ts`) */
+    /** 앱 화면의 댓글에서 에이전트를 멘션한 말이면 그 스레드(2b, `widget-comments.ts`) */
     readonly comment?: CommentOrigin;
 }
 
-/** 말을 보낸 사람. 창의 사람이 보낸 말에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 차례는 사람이 시작하지 않았다) */
+/** 말을 보낸 사람. 창의 사람이 보낸 메시지에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 턴은 사람이 시작하지 않았다) */
 const speakerOf = (message: OutgoingMessage, config: KernelConfig): PreparedMessage["by"] =>
     message.relay === undefined ? personOf(config) : undefined;
 
@@ -92,13 +92,13 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
     };
 };
 
-/** 테이프로 재생하는 차례의 자리 열쇠. 대리 창구의 모델 길을 열기만 하고, 어디에도 듣지 않는다 */
+/** 테이프로 재생하는 턴의 자리 키. 대리 창구의 모델 길을 열기만 하고, 어디에도 듣지 않는다 */
 const TAPE_KEY = "tape-replay";
 
 /**
- * 테이프로 재생할 차례의 설정. 세션의 첫 말에 맞는 테이프가 있으면 그 세션에 묶고, 진짜 열쇠가 있어도 자리 열쇠로 바꿔 봉인한다.
+ * 테이프로 재생할 턴의 설정. 세션의 첫 메시지에 맞는 테이프가 있으면 그 세션에 묶고, 진짜 키가 있어도 자리 키로 바꿔 봉인한다.
  * 묶음을 잃은 서버로 모델 호출이 가도 위에서 401 로 닫혀, 재생 모드에서 진짜 모델이 진짜 도구를 몰지 않는다(보안 리뷰 2026-11-09).
- * 대리를 끈 서버에서는 클로드 코드가 모델을 바로 부르므로 테이프를 쓰지 않는다
+ * 대리를 끈 서버에서는 클로드 코드가 모델을 바로 호출하므로 테이프를 쓰지 않는다
  */
 const tapedConfig = (session: LiveSession, config: KernelConfig): { readonly config: KernelConfig; readonly options: TurnOptions } | undefined =>
 {
@@ -115,7 +115,7 @@ const tapedConfig = (session: LiveSession, config: KernelConfig): { readonly con
     return { config: { ...config, sdkEnv: { ...rest, ANTHROPIC_API_KEY: TAPE_KEY } }, options: scenarioOptions(scenario) };
 };
 
-/** 재생 모드에서 첫 말에 맞는 테이프가 없을 때의 안내 */
+/** 재생 모드에서 첫 메시지에 맞는 테이프가 없을 때의 안내 */
 const NO_TAPE = "이 말의 테이프가 없어요. 시나리오를 만들고 npm run record 로 떠 주세요.";
 
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
@@ -132,7 +132,7 @@ const replayTurn = async (session: LiveSession, config: KernelConfig, context: R
 
     if (turn === undefined || !sameSaid(turn.said, context.prompt))
     {
-        context.emit({ kind: "session.failed", message: turn === undefined ? "녹취가 여기서 끝나요. 이어 말한 차례는 실물 모드로 녹취를 남겨 주세요." : `녹취와 다른 말이에요. 녹취의 이번 차례는 「${turn.said}」예요.` });
+        context.emit({ kind: "session.failed", message: turn === undefined ? "녹취가 여기서 끝나요. 이어 말한 턴은 실물 모드로 녹취를 남겨 주세요." : `녹취와 다른 말이에요. 녹취의 이번 턴은 「${turn.said}」예요.` });
 
         return;
     }
@@ -142,7 +142,7 @@ const replayTurn = async (session: LiveSession, config: KernelConfig, context: R
 
 const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessage, queueId?: string): void =>
 {
-    // ⚠ 깨운 차례는 그 세션이 쓰던 고를 것을 잇는다(`turn-options.ts`). 정한 것을 `user.said` 에 적어 다음에 깨운 차례가 읽는다
+    // ⚠ 실행한 턴은 그 세션이 쓰던 선택할 것을 잇는다(`turn-options.ts`). 정한 것을 `user.said` 에 적어 다음에 실행한 턴이 읽는다
     const options = turnOptionsFor(session.events.map((timed) => timed.event), sent, session.instance?.definition);
     const { options: _sent, ...rest } = sent;
     const message: PreparedMessage = { ...rest, ...(options === undefined ? {} : { options }) };
@@ -155,12 +155,12 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
 
     const port = session.mode === "real" ? durablePort() : undefined;
 
-    // ⚠ 워크플로가 있으면 실물 차례는 이 서버에서 돌리지 않는다. `user.said` 를 내고 실행을 연 뒤 돌아온다(`durable.ts`)
+    // ⚠ 워크플로가 있으면 실물 턴은 이 서버에서 실행하지 않는다. `user.said` 를 내고 실행을 연 뒤 돌아온다(`durable.ts`)
     if (port !== undefined)
     {
         context.emit(saidOf(message, queueId));
         void handOff(session, port, { tenantId: config.tenantId, principal: config.principal, sessionId: session.id, message, start, index, appContext })
-            .catch((error: unknown) => context.emit({ kind: "session.failed", message: `차례를 워크플로에 넘기지 못했어요: ${error instanceof Error ? error.message : String(error)}` }));
+            .catch((error: unknown) => context.emit({ kind: "session.failed", message: `턴을 워크플로에 넘기지 못했어요: ${error instanceof Error ? error.message : String(error)}` }));
 
         return;
     }
@@ -178,7 +178,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         {
             const taped = tapedConfig(session, config);
 
-            // ⚠ 첫 말에 맞는 테이프가 있으면 진짜 차례를 시나리오의 모델 · 노력 · 권한 방식으로 돌리고 모델만 테이프가 답한다(2026-11-09). 없으면 옛 사건 녹취를 재생한다
+            // ⚠ 첫 메시지에 맞는 테이프가 있으면 진짜 턴을 시나리오의 모델 · 노력 · 권한 방식으로 실행하고 모델만 테이프가 답한다(2026-11-09). 없으면 옛 이벤트 녹취를 재생한다
             if (taped !== undefined)
             {
                 await realTurn(session, taped.config, context, { message: { ...message, options: taped.options }, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
@@ -186,7 +186,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 return;
             }
 
-            // ⚠ 옛 사건 녹취는 커널 시험(`KERNEL_EVENT_REPLAY=on`)에서만 재생한다(2026-11-11). 창 · e2e 의 재생은 테이프만 쓰고, 테이프가 없으면 멈춘다
+            // ⚠ 옛 이벤트 녹취는 커널 시험(`KERNEL_EVENT_REPLAY=on`)에서만 재생한다(2026-11-11). 창 · e2e 의 재생은 테이프만 쓰고, 테이프가 없으면 멈춘다
             if (process.env.KERNEL_EVENT_REPLAY !== "on")
             {
                 context.emit({ kind: "session.failed", message: NO_TAPE });
@@ -199,12 +199,12 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
-        // ⚠ 테이프를 뜨는 중이면 이 세션의 첫 말을 적는다. 에이전트가 연 세션은 재생에서 이 줄로 제 테이프 줄을 찾는다(2026-11-10)
+        // ⚠ 테이프를 뜨는 중이면 이 세션의 첫 메시지를 적는다. 에이전트가 연 세션은 재생에서 이 줄로 제 테이프 줄을 찾는다(2026-11-10)
         noteTapeSession(session.id, session.prompt);
         await realTurn(session, config, context, { message, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
     };
 
-    // ⚠ 채널 스레드가 그 차례에서 끝났으면 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 차례는 알리지 않는다. 실패해도 세션은 그대로 간다
+    // ⚠ 채널 스레드가 그 턴에서 끝났으면 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 턴은 알리지 않는다. 실패해도 세션은 그대로 간다
     const settleThread = async (): Promise<void> =>
     {
         if (abort.signal.aborted || !session.events.slice(start).some((timed) => timed.event.kind === "session.finished" || timed.event.kind === "session.failed"))
@@ -213,7 +213,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
 
         const closed = await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${session.id})`, error));
-        // ⚠ DM 스레드가 그 차례에서 끝났으면 DM 에 알리고 쉬던 DM 을 깨운다(2026-11-08)
+        // ⚠ DM 스레드가 그 턴에서 끝났으면 DM 에 알리고 쉬던 DM 을 실행한다(2026-11-08)
         const turnEvents = session.events.slice(start).map((timed) => timed.event);
         const dmClosed = await recordDmThreadTurn(session.id, turnEvents, session.events.map((timed) => timed.event), config).catch((error: unknown) =>
         {
@@ -222,11 +222,11 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return false;
         });
 
-        // ⚠ 댓글에서 부른 차례면 마지막 답을 그 스레드에 에이전트의 댓글로 단다(2026-11-09, 2b)
+        // ⚠ 댓글에서 호출한 턴이면 마지막 답을 그 스레드에 에이전트의 댓글로 단다(2026-11-09, 2b)
         await recordCommentTurn(session.id, turnEvents, instance?.record.id, config).catch((error: unknown) => console.error(`[kernel] 댓글 스레드에 답을 달지 못했어요(${session.id})`, error));
 
-        // ⚠ 끝난 차례를 메모리의 날것으로 쌓는다(2026-11-06). 정리는 시계의 정리기가 한다
-        await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: turnEvents, turn: index, closed: closed !== undefined || dmClosed }, config).catch((error: unknown) => console.error(`[kernel] 차례를 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
+        // ⚠ 끝난 턴을 메모리의 날것으로 쌓는다(2026-11-06). 정리는 시계의 정리기가 한다
+        await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: turnEvents, turn: index, closed: closed !== undefined || dmClosed }, config).catch((error: unknown) => console.error(`[kernel] 턴을 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
     };
 
     void run()
@@ -255,16 +255,16 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 resolve();
             }
 
-            // ⚠ 코디네이터의 채널 세션이면 이 차례가 도는 동안 쌓인 스레드 끝 알림을 한 차례로 넘긴다(10c-5)
+            // ⚠ 코디네이터의 채널 세션이면 이 턴이 실행되는 동안 쌓인 스레드 끝 알림을 한 차례로 넘긴다(10c-5)
             if (session.channel !== undefined)
             {
-                void wakeOnNotes(session.channel, session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 세션을 깨우지 못했어요(${session.id})`, error));
+                void wakeOnNotes(session.channel, session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 세션을 실행하지 못했어요(${session.id})`, error));
             }
 
-            // ⚠ DM 이면 이 차례가 도는 동안 쌓인 DM 스레드 끝 알림을 한 차례로 넘긴다(2026-11-08)
+            // ⚠ DM 이면 이 턴이 실행되는 동안 쌓인 DM 스레드 끝 알림을 한 차례로 넘긴다(2026-11-08)
             if (session.dm === true)
             {
-                void wakeDmOnNotes(session.id, config).catch((error: unknown) => console.error(`[kernel] DM 을 깨우지 못했어요(${session.id})`, error));
+                void wakeDmOnNotes(session.id, config).catch((error: unknown) => console.error(`[kernel] DM 을 실행하지 못했어요(${session.id})`, error));
             }
         });
 };
@@ -287,19 +287,19 @@ export interface StartOptions
     readonly agentId?: string;
     readonly agentVersion?: number;
     readonly channel?: { readonly key: string };
-    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 차례마다 녹취를 찾는다 */
+    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 턴마다 녹취를 찾는다 */
     readonly dm?: true;
     /** DM 스레드로 연다(2026-11-08, `dm-threads.ts`). 머리에 그 DM 과 제목을 적는다 */
     readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     readonly title?: string;
     /**
-     * 배포의 실행으로 연다(「지금 실행」, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 깨운 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
-     * 첫 말의 보낸 이(`by`)로만 남아 그 차례의 승인을 한다
+     * 배포의 실행으로 연다(「지금 실행」, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 실행한 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
+     * 첫 메시지의 보낸 이(`by`)로만 남아 그 턴의 승인을 한다
      */
     readonly run?: true;
 }
 
-/** 세션을 연다. 차례는 돌리지 않는다. 머리의 첫 말은 `prompt` 다 */
+/** 세션을 연다. 턴은 실행하지 않는다. 머리의 첫 메시지는 `prompt` 다 */
 const openSession = async (prompt: string, config: KernelConfig, options: StartOptions): Promise<LiveSession> =>
 {
     const id = randomUUID();
@@ -319,8 +319,8 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(dm === true ? { dm } : {}), ...(dmThread === undefined ? {} : { dmThread }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
-    // ⚠ 실물 모드에서 환경이 저장소를 골랐으면 여기서 펼치지 않는다. 저장소는 첫 실물 차례가 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
-    //    재생은 실물 차례가 오지 않으니 지금처럼 편다
+    // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
+    //    재생은 실물 턴이 오지 않으니 지금처럼 편다
     const fromRepository = config.mode === "real" && await seedForSession({ id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }) }, config) !== undefined;
 
     if (!fromRepository && record.instanceId === undefined)
@@ -377,7 +377,7 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
     const instance = await config.store.getInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
 
-    // ⚠ 보관한 정의의 배포는 새 세션을 열지 못한다. 도는 세션은 끝까지 간다(`instances.ts` 머리)
+    // ⚠ 보관한 정의의 배포는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리)
     if (instance === undefined || agent === undefined || agent.archived)
     {
         return undefined;
@@ -398,8 +398,8 @@ export const startInstanceSession = async (instanceId: string, message: Outgoing
 };
 
 /**
- * 인스턴스로 세션을 열기만 하고 차례는 돌리지 않는다. 코디네이터의 채널 세션(10c-5)이 첫 말보다 스레드 끝 알림을 먼저 받을 때 쓴다.
- * 머리의 첫 말은 비어 있고, 재생은 차례마다 같은 말로 녹취를 찾는다. 없는 인스턴스면 `undefined` 다.
+ * 인스턴스로 세션을 열기만 하고 턴은 실행하지 않는다. 코디네이터의 채널 세션(10c-5)이 첫 메시지보다 스레드 끝 알림을 먼저 받을 때 쓴다.
+ * 머리의 첫 메시지는 비어 있고, 재생은 턴마다 같은 말로 녹취를 찾는다. 없는 인스턴스면 `undefined` 다.
  */
 export const openInstanceSession = async (instanceId: string, config: KernelConfig, options: InstanceOptions = {}): Promise<StartedSession | undefined> =>
 {
@@ -410,7 +410,7 @@ export const openInstanceSession = async (instanceId: string, config: KernelConf
 
 export type SendResult = "sent" | "queued" | "missing";
 
-/** 세션에 이어 말한다. 도는 차례가 있으면 대기열에 세운다 */
+/** 세션에 이어 말한다. 실행되는 턴이 있으면 대기열에 세운다 */
 export const sendMessage = async (id: string, message: OutgoingMessage, config: KernelConfig): Promise<SendResult> =>
 {
     const session = await loadSession(id, config);
@@ -445,7 +445,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.comment === undefined ? {} : { comment: item.comment }),
     } as const;
 
-    // ⚠ 워크플로가 도는 차례의 대기열은 장부에 있다. 끝난 차례의 정리(`settleTurn`)가 꺼낸다
+    // ⚠ 워크플로가 실행되는 턴의 대기열은 장부에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다
     if (port !== undefined)
     {
         await queueRemote(session, config, port, item, queued);

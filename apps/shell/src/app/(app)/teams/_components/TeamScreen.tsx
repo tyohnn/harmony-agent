@@ -70,7 +70,7 @@ export function TeamScreen({ id, view, team, dialogs }: { readonly id: string; r
         setParams({ details: tab }, { load: tab !== undefined });
     };
 
-    const missing = <EmptyState className="h-full" title="팀이 없어요" description="지워졌거나 볼 수 없는 팀이에요." action={<Button nativeButton={false} render={<Link href={paths.home()} />}>처음으로</Button>} />;
+    const missing = <EmptyState className="h-full" title="팀이 없어요" description="삭제됐거나 볼 수 없는 팀이에요." action={<Button nativeButton={false} render={<Link href={paths.home()} />}>처음으로</Button>} />;
 
     if (!team.ok && team.status === 404)
     {

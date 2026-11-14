@@ -8,11 +8,11 @@ import { TimedEvent } from "@os-playground/session";
 import { paths } from "@/lib/paths";
 
 /**
- * 세션의 사건을 받는다. 서버가 SSE 로 흘리는 사건을 시각과 함께 차례대로 모은다.
+ * 세션의 이벤트를 받는다. 서버가 SSE 로 흘리는 이벤트를 시각과 함께 차례대로 모은다.
  *
- * ⚠ **사건을 차례 번호의 자리에 둔다.** 개발 모드의 StrictMode 는 효과를 두 번 돌려 흐름을 두 번 여는데, 두 번째 흐름이
- *    처음부터 다시 보내도 이미 받은 차례는 건너뛰어 같은 사건이 두 번 서지 않는다.
- * ⚠ 차례가 끝나도 닫지 않는다. 이어 말한 차례의 사건이 같은 흐름으로 온다.
+ * ⚠ **이벤트를 턴 번호의 자리에 둔다.** 개발 모드의 StrictMode 는 효과를 두 번 돌려 흐름을 두 번 여는데, 두 번째 흐름이
+ *    처음부터 다시 보내도 이미 받은 턴은 건너뛰어 같은 이벤트가 두 번 서지 않는다.
+ * ⚠ 턴이 끝나도 닫지 않는다. 이어 말한 턴의 이벤트가 같은 흐름으로 온다.
  */
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(TimedEvent));
 

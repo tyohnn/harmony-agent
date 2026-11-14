@@ -6,7 +6,7 @@ import { postForm } from "./http";
 
 /**
  * 봉인한 OAuth 토큰 줄 하나를 쓰고 갱신하는 규칙. 조직의 앱 금고(`credentials.ts` 의 `bearerFor`)와 콘솔의 커넥터 연결(`connector-auth.ts` 의
- * `connectorBearer`)이 함께 쓴다. 줄마다 다른 것(장부의 메서드 · 봉인 문맥 · 다시 적는 칸)은 부르는 쪽이 `TokenLedger` 로 넘긴다.
+ * `connectorBearer`)이 함께 쓴다. 줄마다 다른 것(장부의 메서드 · 봉인 문맥 · 다시 적는 칸)은 호출하는 쪽이 `TokenLedger` 로 넘긴다.
  *
  * ⚠ **갱신은 그 줄의 잠금 안에서만 한다.** 잠근 뒤 줄을 다시 읽어, 그사이 다른 쪽이 갱신했거나(봉인한 글이 바뀜) 「다시 연결」로 적었으면 그것을 따른다.
  *    갱신 토큰은 돌려 쓰는 인가 서버가 많아 둘이 함께 갱신하면 한쪽이 거절당한다.
@@ -32,7 +32,7 @@ export interface TokenLedger<L extends TokenLine>
     readonly lock: <T>(work: () => Promise<T>) => Promise<T>;
     readonly reread: () => Promise<L | undefined>;
     readonly open: (sealed: string | undefined) => TokenSecrets | undefined;
-    /** 새 토큰을 봉인해 적는다. 다시 연결해야 하는 까닭은 지운다 */
+    /** 새 토큰을 봉인해 적는다. 다시 연결해야 하는 이유는 삭제한다 */
     readonly renew: (line: L, tokens: AppTokens, rest: Omit<TokenSecrets, "accessToken" | "refreshToken">) => Promise<void>;
     readonly reconnect: (line: L, reason: ReconnectReason) => Promise<void>;
 }

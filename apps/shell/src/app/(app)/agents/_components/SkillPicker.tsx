@@ -13,7 +13,7 @@ import { listSkills, type SkillRow } from "@/lib/skillsApi";
 import { ANTHROPIC_SKILLS } from "./pickers";
 
 /**
- * 구성 › 「Skill 추가」. 조직의 스킬(보관하지 않은 것)과 Anthropic 스킬을 검색해 고른다. 목록에 없는 번호는 아래 입력칸에 그대로 적는다.
+ * 구성 › 「Skill 추가」. 조직의 스킬(보관하지 않은 것)과 Anthropic 스킬을 검색해 선택한다. 목록에 없는 번호는 아래 입력칸에 그대로 적는다.
  *
  * ⚠ 조직 스킬은 `custom`, Anthropic 스킬은 `anthropic` 으로 적는다. 이미 정의에 든 스킬은 흐리게 보이고 선택할 수 없다.
  */

@@ -7,8 +7,8 @@ import { driveReady } from "./helpers";
 
 /**
  * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 글 파일을 쓰고 고치면 지난 판도 그 내용으로 읽히고, 그림 · PDF 를 업로드하면 바이트
- * 그대로 서며 그림은 미리 보이고 PDF 는 다운로드로만 받는다. e2e 의 서버는 로컬 바이트 저장소(`.sessions/bytes`)로 돈다.
- * PDF · DOCX · PPTX · XLSX 는 출처 없는 미리 보기 틀(`/drive-preview`) 안에서 그려지고, 그리지 못하면 「받기」 안내로 넘어간다.
+ * 그대로 서며 그림은 미리 보이고 PDF 는 다운로드로만 받는다. e2e 의 서버는 로컬 바이트 저장소(`.sessions/bytes`)로 실행된다.
+ * PDF · DOCX · PPTX · XLSX 는 출처 없는 미리 보기 프레임(`/drive-preview`) 안에서 그려지고, 그리지 못하면 「받기」 안내로 넘어간다.
  */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const PDF = Buffer.from("%PDF-1.4\n%✓\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
@@ -21,7 +21,7 @@ const OFFICE = {
     xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-/** 파일을 업로드하고, 그 파일의 미리 보기 틀이 그린 뒤(`data-state="shown"`)의 틀을 돌려준다 */
+/** 파일을 업로드하고, 그 파일의 미리 보기 프레임이 그린 뒤(`data-state="shown"`)의 프레임을 돌려준다 */
 const uploadAndPreview = async (page: Page, name: string, mimeType: string, buffer: Buffer): Promise<{ readonly region: Locator; readonly frame: Locator }> =>
 {
     await driveReady(page);
@@ -101,7 +101,7 @@ test.describe("드라이브의 바이트", () =>
         expect(Buffer.compare(await (await request.get(raw(cover, 1))).body(), PNG)).toBe(0);
     });
 
-    test("4MB 를 넘는 파일은 올리지 않고, 다른 조직 사람처럼 읽지 못하는 공간의 바이트는 없는 것으로 답한다", async ({ request }) =>
+    test("4MB 를 넘는 파일은 업로드하지 않고, 다른 조직 사람처럼 읽지 못하는 공간의 바이트는 없는 것으로 답한다", async ({ request }) =>
     {
         const big = await request.post("/api/drive/raw?space=org&path=big.bin&baseVersion=0", { data: Buffer.alloc(4 * 1024 * 1024 + 1), headers: { "content-type": "application/octet-stream" } });
 
@@ -110,13 +110,13 @@ test.describe("드라이브의 바이트", () =>
         expect((await request.get("/api/drive/raw?space=team:00000000-0000-4000-8000-00000000dead&path=a.png")).status()).toBe(404);
     });
 
-    test("PDF · DOCX · PPTX · XLSX 를 업로드하면 출처 없는 미리 보기 틀 안에 내용이 서고, 지난 판도 미리 보며 그리지 못하는 판은 받기 안내로 넘어간다", async ({ page, request }) =>
+    test("PDF · DOCX · PPTX · XLSX 를 업로드하면 출처 없는 미리 보기 프레임 안에 내용이 서고, 지난 판도 미리 보며 그리지 못하는 판은 받기 안내로 넘어간다", async ({ page, request }) =>
     {
         const stamp = Date.now();
 
         await page.goto("/drive");
 
-        // 1. PDF: 쪽이 캔버스로 서고 글 층에 글이 있다. 틀은 sandbox="allow-scripts" 이고 출처가 없다
+        // 1. PDF: 쪽이 캔버스로 서고 글 층에 글이 있다. 프레임은 sandbox="allow-scripts" 이고 출처가 없다
         const pdfName = `분기-${stamp}.pdf`;
         const pdf = await uploadAndPreview(page, pdfName, "application/pdf", fixture("preview.pdf"));
         const pdfFrame = pdf.frame.contentFrame();
@@ -163,7 +163,7 @@ test.describe("드라이브의 바이트", () =>
         await expect(report.locator("iframe").contentFrame().getByRole("img", { name: "1쪽" })).toBeVisible();
     });
 
-    test("미리 보기 틀은 주소로 바로 열어도 출처 없이 서고, 나가는 요청을 막는 CSP 를 단다", async ({ request }) =>
+    test("미리 보기 프레임은 주소로 바로 열어도 출처 없이 서고, 나가는 요청을 막는 CSP 를 단다", async ({ request }) =>
     {
         const response = await request.get("/drive-preview");
         const csp = response.headers()["content-security-policy"] ?? "";

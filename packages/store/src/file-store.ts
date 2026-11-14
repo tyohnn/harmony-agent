@@ -8,10 +8,10 @@ import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
 
 /**
- * 파일 장부. DB 없이 도는 개발용이다. 메모리 장부에 갈고리를 걸어, 바뀔 때마다 상태를 `ledger.json` 에 쓰고 사건은
+ * 파일 장부. DB 없이 실행되는 개발용이다. 메모리 장부에 갈고리를 걸어, 바뀔 때마다 상태를 `ledger.json` 에 쓰고 이벤트는
  * `events/<세션 번호>.jsonl` 에 덧붙인다.
  *
- * ⚠ **창과 콘솔이 같은 폴더를 쓴다(7d).** 부를 때마다 `ledger.json` 이 남의 손으로 바뀌었는지(inode · 크기 · 수정 시각)를 보고, 바뀌었으면 파일에서
+ * ⚠ **창과 콘솔이 같은 폴더를 쓴다(7d).** 호출할 때마다 `ledger.json` 이 남의 손으로 바뀌었는지(inode · 크기 · 수정 시각)를 보고, 바뀌었으면 파일에서
  *    다시 읽는다. 그래서 콘솔에서 낸 앱이 창의 스토어에 선다. 다만 두 서버가 같은 순간에 쓰면 나중에 쓴 상태가 이기고, 잠금(`lockAppCredential`)도
  *    프로세스 안에서만 지킨다. 개발용이다. 여럿이 함께 쓰려면 Postgres 장부를 쓴다.
  * ⚠ 읽지 못하는 상태 파일은 빈 장부로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
@@ -94,14 +94,14 @@ export const fileStore = (dir: string): Store =>
     const eventsDir = join(dir, "events");
     const ledgerFile = join(dir, "ledger.json");
     const eventsFile = (sessionId: string): string => join(eventsDir, `${sessionId}.jsonl`);
-    // ⚠ SDK 의 대화 기록은 세션마다 폴더 하나이고, 열쇠(SDK 세션 · 하위 경로)는 해시로 파일 이름을 짓는다. 하위 경로의 `/` 가 폴더로 새지 않게 한다
+    // ⚠ SDK 의 대화 기록은 세션마다 폴더 하나이고, 키(SDK 세션 · 하위 경로)는 해시로 파일 이름을 짓는다. 하위 경로의 `/` 가 폴더로 새지 않게 한다
     const transcriptsDir = (sessionId: string): string => join(dir, "transcripts", sessionId);
     const transcriptFile = (sessionId: string, key: string): string => join(transcriptsDir(sessionId), `${createHash("sha256").update(key).digest("hex")}.jsonl`);
 
     mkdirSync(eventsDir, { recursive: true });
 
     let seen = stamp(ledgerFile);
-    // ⚠ 다른 프로세스가 파일을 바꿔 장부를 다시 지어도 도는 차례(`os` 창구 · 대리 창구)는 남는다
+    // ⚠ 다른 프로세스가 파일을 바꿔 장부를 다시 지어도 실행되는 턴(`os` 창구 · 대리 창구)은 남는다
     const shelf = turnShelf();
 
     const open = (): Store =>

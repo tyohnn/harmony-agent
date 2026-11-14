@@ -42,7 +42,7 @@ describe("플러그인 폴더", () =>
         expect(readFileSync(join(dir, "skills", "korean-commit", "SKILL.md"), "utf8")).toContain("승인한 본문");
     });
 
-    it("승인하지 않은 파일이 더 있으면 지운다", () =>
+    it("승인하지 않은 파일이 더 있으면 삭제한다", () =>
     {
         const dir = join(scratch, "extra");
 

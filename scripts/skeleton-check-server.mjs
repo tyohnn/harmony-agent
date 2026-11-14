@@ -72,7 +72,7 @@ export const startDelayProxy = async (dbPort, delay) =>
 };
 
 /**
- * 확장자 없이 부른 상대 경로(`./e2e/secrets`)를 `.ts` 로 한 번 더 찾는 resolve 훅. Playwright 는 제 로더로 그런 import 를 풀지만
+ * 확장자 없이 호출한 상대 경로(`./e2e/secrets`)를 `.ts` 로 한 번 더 찾는 resolve 훅. Playwright 는 제 로더로 그런 import 를 풀지만
  * node 의 타입 걷기(strip-types)는 풀지 못한다
  */
 const EXTENSIONLESS_HOOK = `export async function resolve(specifier, context, next)

@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱 묶음 · 판 · 제출 · 심사의 사건 · 스토어의 목록(7c-2 ~ 7c-4). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 앱 패키지 · 판 · 제출 · 심사의 이벤트 · 스토어의 목록(7c-2 ~ 7c-4). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 전역 표라 테스트마다 앱 번호 · 프로필 · 해시를 새로 짓는다.
  */
@@ -62,7 +62,7 @@ const submission = (bundleId: string, versionId: string, publisherId: string, ex
 
 export const appStoreContract = (make: () => Promise<Store>): void =>
 {
-    it("앱 묶음은 앱 번호 하나에 하나이고, 다른 묶음이 그 번호를 들고 있으면 적지 않으며 프로필의 묶음은 앱 번호 차례다", async () =>
+    it("앱 패키지는 앱 번호 하나에 하나이고, 다른 묶음이 그 번호를 들고 있으면 적지 않으며 프로필의 묶음은 앱 번호 차례다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const second = `${appId}-b`;
@@ -114,7 +114,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect((await store.listSubmissions({ bundleId, statuses: ["approved"] })).map((row) => row.id)).toEqual([approved.id]);
     });
 
-    it("심사의 사건은 덧붙인 차례로 돌아온다", async () =>
+    it("심사의 이벤트는 덧붙인 차례로 돌아온다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const versionId = (await store.addVersion(version(bundleId, appId, "e1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
@@ -176,7 +176,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.getReviewDraft(versionId)).toEqual({ versionId, releaseNotes: "첫 판", sealedAccount: "v1.k.i.c", updatedAt: "2026-11-05T02:00:00.000Z" });
     });
 
-    it("판을 지우면 그 초안도 지워지고 판 목록에서 빠진다. 제출이나 스토어의 목록이 가리키는 판은 지우지 않고 false 다", async () =>
+    it("판을 삭제하면 그 초안도 삭제되고 판 목록에서 빠진다. 제출이나 스토어의 목록이 가리키는 판은 삭제하지 않고 false 다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const submitted = (await store.addVersion(version(bundleId, appId, "x1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
@@ -185,7 +185,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
 
         await store.saveSubmission(submission(bundleId, submitted, publisherId));
         await store.saveListing({ id: fresh(), bundleId, slug: appId, publisherId, versionId: listed, now: "2026-11-05T02:00:00.000Z" });
-        await store.saveReviewDraft({ versionId: draft, releaseNotes: "지울 초안", now: "2026-11-05T03:00:00.000Z" });
+        await store.saveReviewDraft({ versionId: draft, releaseNotes: "삭제할 초안", now: "2026-11-05T03:00:00.000Z" });
 
         expect(await store.deleteVersion(submitted)).toBe(false);
         expect(await store.deleteVersion(listed)).toBe(false);

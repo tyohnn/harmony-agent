@@ -53,7 +53,7 @@ export const toolsBadge = (scan: ScanView | undefined): Badge =>
 };
 
 /** 도메인 확인의 상태 */
-/** 도메인 확인의 처지. 한 번 확인했는데 다시 확인하다 토큰을 찾지 못했으면 `lapsed` 다(커널의 `rescanConnector` 가 상태만 돌리고 확인한 때는 둔다) */
+/** 도메인 확인의 처지. 한 번 확인했는데 다시 확인하다 토큰을 찾지 못했으면 `lapsed` 다(커널의 `rescanConnector` 가 상태만 실행하고 확인한 때는 둔다) */
 export const domainState = (row: DevConnectorRow | undefined): "none" | "unverified" | "lapsed" | "verified" =>
     row === undefined ? "none" : row.connector.status === "verified" ? "verified" : row.connector.verifiedAt === undefined || row.connector.status === "broken" ? "unverified" : "lapsed";
 
@@ -68,7 +68,7 @@ export const domainBadge = (row: DevConnectorRow | undefined): Badge => DOMAIN_B
 
 /**
  * 도메인 확인 칸이 보일 도전 주소. 적은 도전 주소가 받는 모양이면 그 origin 의 잘 알려진 주소이고, 비웠으면 서버가 준 주소이며, 받지 않는 모양이면
- * 서버가 준 주소와 함께 까닭을 든다. 판정은 커널이 쓰는 `readChallengeBase` 그대로다.
+ * 서버가 준 주소와 함께 이유를 든다. 판정은 커널이 쓰는 `readChallengeBase` 그대로다.
  */
 export const challengePreview = (serverUrl: string, base: string, current: string): { readonly url: string; readonly problem?: string } =>
 {
@@ -87,7 +87,7 @@ export const challengePreview = (serverUrl: string, base: string, current: strin
 /** 연결 시트에 보일 `mcp.json` 의 서버 한 줄 */
 export const serverJson = (url: string): string => JSON.stringify({ type: "streamable-http", url, headers: {} }, null, 2);
 
-/** 내려받을 `mcp.json` 전체 */
+/** 다운로드할 `mcp.json` 전체 */
 export const mcpJsonFile = (name: string, url: string): string => `${JSON.stringify({ mcpServers: { [name]: { type: "streamable-http", url } } }, null, 2)}\n`;
 
 export interface ToolRow
@@ -100,7 +100,7 @@ export interface ToolRow
     readonly findings: ReadonlyArray<string>;
 }
 
-/** 도구 목록의 줄. 주석은 읽기 · 쓰기 · 지우는 도구 · 화면으로 붙이고, 스캔이 든 것은 그 도구의 줄에 단다 */
+/** 도구 목록의 줄. 주석은 읽기 · 쓰기 · 삭제하는 도구 · 화면으로 붙이고, 스캔이 든 것은 그 도구의 줄에 단다 */
 export const toolRows = (scan: ScanView | undefined): ReadonlyArray<ToolRow> =>
     (scan?.tools ?? []).map((tool) =>
     {

@@ -36,12 +36,12 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  *
  * 제목 메뉴: 다음에서 열기 ▸ · 이름 변경 R · 링크 복사 C · 트랜스크립트 보기 ▸ · 클라우드 환경 편집 · 보관 A · 삭제 D.
  *
- * 「…」 메뉴: 백그라운드 작업(도는 수) · 계획. 켜 둔 사이드 패널에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
+ * 「…」 메뉴: 백그라운드 작업(실행되는 수) · 계획. 켜 둔 사이드 패널에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
  *
  * ⚠ 첫 단추 「세션 정보」는 사이드 패널이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다.
  *
  * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 키를 적어 둔다.
- * ⚠ 사건 사이드 패널은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
+ * ⚠ 이벤트 사이드 패널은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
  * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
  */
 export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" | "events" | "threads";
@@ -49,7 +49,7 @@ export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" |
 export interface SessionHeaderProps
 {
     readonly title: string;
-    /** 이름이 오기 전. 이름 자리만 막대가 되고 머리의 틀과 단추는 그대로 선다 */
+    /** 이름이 오기 전. 이름 자리만 막대가 되고 머리의 프레임과 단추는 그대로 선다 */
     readonly pending?: boolean;
     readonly note?: string;
     readonly open: ReadonlySet<PanelKey>;
@@ -186,7 +186,7 @@ export function SessionHeader(props: SessionHeaderProps)
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>세션을 삭제할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>대화 기록과 작업 폴더가 함께 지워져요. 되돌릴 수 없어요.</AlertDialogDescription>
+                        <AlertDialogDescription>대화 기록과 작업 폴더가 함께 삭제돼요. 되돌릴 수 없어요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

@@ -3,7 +3,7 @@ import { DRIVE_DOWNLOAD_KEEP_MS, type DriveDownload, type DriveDownloadStore } f
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 드라이브 내려받기 주소(`os.drive_download`, `20261106006000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres 장부의 드라이브 다운로드하기 주소(`os.drive_download`, `20261106006000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
  * ⚠ 저장과 목록은 tenant_id 로 좁힌다. 찾는 읽기만 조직을 가리지 않는다. 토큰의 해시가 기본 키이고, 조직은 그 줄이 말해 준다.
  * ⚠ 받은 때는 끝나지 않은 줄의 첫 한 번만 적는다(`received_at is null`). 이미 받은 줄은 다시 쓰지 않는다.

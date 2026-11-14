@@ -6,11 +6,11 @@ import { loopbackUrl, type AuthorizationServer, type OAuthRead } from "./oauth-d
  * 원격 앱 서버의 OAuth 2.1 흐름(7b-2): 등록 선택 · 범위 · 인가 요청 · 콜백 확인 · 토큰 요청과 답 · 갱신 규칙. 모양은 MCP 인가 명세
  * (2026-07-28)를 따르고, 우리 창은 비밀이 없는 공개 클라이언트(`token_endpoint_auth_method: "none"`)다.
  *
- * ⚠ **등록은 미리 받은 번호 → Client ID Metadata Document(CIMD) → 동적 등록(DCR) 차례로 고른다.** 명세가 권하는 차례다. CIMD 의
+ * ⚠ **등록은 미리 받은 번호 → Client ID Metadata Document(CIMD) → 동적 등록(DCR) 차례로 선택한다.** 명세가 권하는 턴이다. CIMD 의
  *    `client_id` 는 경로가 있는 https 주소여야 해서, 창이 http 로 뜬 로컬에서는 DCR 로 떨어진다. DCR 은 명세에서 「낡음」이지만 CIMD 를
  *    받지 않는 인가 서버를 위해 남아 있다.
  * ⚠ **PKCE 는 S256 하나이고, `resource` 는 인가 요청과 토큰 요청(갱신 포함)에 모두 싣는다.** 인가 서버가 `resource` 를 몰라도 싣는다.
- * ⚠ 이 파일은 순수 규칙만 둔다. 난수 · 해시 · 주소 부르기는 커널이 한다.
+ * ⚠ 이 파일은 순수 규칙만 둔다. 난수 · 해시 · 주소 호출하기는 커널이 한다.
  */
 export type Registration =
     | { readonly kind: "pre-registered"; readonly clientId: string }
@@ -29,7 +29,7 @@ export const validClientMetadataUrl = (url: string): boolean =>
 };
 
 /**
- * 클라이언트 번호를 얻는 길을 고른다. 미리 받은 번호가 있으면 그것, 인가 서버가 CIMD 를 받고 우리 문서의 주소가 https 면 CIMD, 등록 끝점이
+ * 클라이언트 번호를 얻는 길을 선택한다. 미리 받은 번호가 있으면 그것, 인가 서버가 CIMD 를 받고 우리 문서의 주소가 https 면 CIMD, 등록 끝점이
  * 있으면 DCR 이다. 어느 것도 없으면 `none` 이다(사람이 번호를 넣어야 한다).
  */
 export const chooseRegistration = (server: AuthorizationServer, options: { readonly preRegisteredClientId?: string; readonly clientMetadataUrl?: string }): Registration =>
@@ -108,7 +108,7 @@ export const readRegistration = (body: unknown): OAuthRead<RegisteredClient, "in
 
 const words = (scope: string | undefined): ReadonlyArray<string> => (scope ?? "").split(/\s+/).filter((word) => word !== "");
 
-/** 범위 여럿을 겹치지 않게 잇는다. 차례는 처음 나온 대로다. 하나도 없으면 `undefined` 다 */
+/** 범위 여럿을 겹치지 않게 잇는다. 턴은 처음 나온 대로다. 하나도 없으면 `undefined` 다 */
 export const scopeUnion = (...scopes: ReadonlyArray<string | undefined>): string | undefined =>
 {
     const joined = [...new Set(scopes.flatMap(words))].join(" ");
@@ -261,7 +261,7 @@ const TokenDocument = Schema.Struct({
  * 토큰 끝점의 답을 읽는다. Bearer 만 받는다(DPoP 토큰은 증명을 지을 수 없어 쓰지 못한다).
  *
  * ⚠ 갱신의 답에 `refresh_token` 이 없으면 쓰던 갱신 토큰을 둔다. 공개 클라이언트에는 인가 서버가 갱신 토큰을 돌려 새로 주어야 하지만(명세
- * 「Token Theft」), 돌리지 않는 서버도 있다. `scope` 가 없으면 청했던 범위를 받은 것으로 본다(RFC 6749 §5.1).
+ * 「Token Theft」), 실행하지 않는 서버도 있다. `scope` 가 없으면 청했던 범위를 받은 것으로 본다(RFC 6749 §5.1).
  */
 export const readTokens = (body: unknown, now: Date, previous: { readonly refreshToken?: string; readonly scope?: string } = {}): OAuthRead<AppTokens, "invalid" | "token-type"> =>
 {
@@ -298,7 +298,7 @@ export const readTokens = (body: unknown, now: Date, previous: { readonly refres
 export type TokenError = "invalid-grant" | "invalid-client" | "temporary" | "rejected";
 
 /**
- * 토큰 끝점이 거절한 까닭. `invalid_grant` 는 갱신 토큰이 끝났거나 철회된 것이라 사람이 다시 연결해야 한다. 5xx 와 연결할 수 없음은 잠시의
+ * 토큰 끝점이 거절한 이유. `invalid_grant` 는 갱신 토큰이 끝났거나 철회된 것이라 사람이 다시 연결해야 한다. 5xx 와 연결할 수 없음은 잠시의
  * 일이라 상태를 바꾸지 않는다.
  */
 export const tokenErrorOf = (status: number, body: unknown): TokenError =>

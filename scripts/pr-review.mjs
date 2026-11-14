@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
 /**
- * 리뷰어의 보고를 남기고 pr:check 보고서(`.pr-check/report.html`)를 다시 그린다. `pr-check` 스킬 2단계가 부른다.
+ * 리뷰어의 보고를 남기고 pr:check 보고서(`.pr-check/report.html`)를 다시 그린다. `pr-check` 스킬 2단계가 호출한다.
  *
  *   npm run pr:review -- record convention .pr-check/convention.json   # 옮긴 보고를 남긴다. 꼴은 scripts/pr-check/review.mjs 머리말
  *   npm run pr:review -- resolve convention 2 "고침(1a2b3c)"            # 지적 하나를 처리했다고 적는다
- *   npm run pr:review -- clear                                         # 지난 PR 의 기록을 지운다
+ *   npm run pr:review -- clear                                         # 지난 PR 의 기록을 삭제한다
  *   npm run pr:review -- report                                        # 보고서만 다시 그린다
  *
  * 기록에는 검토한 코드의 지문이 함께 남는다. 고친 뒤 코드가 바뀌면 보고서가 그 리뷰를 「검토한 뒤 코드가 바뀌었다」로 알린다.

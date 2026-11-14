@@ -16,7 +16,7 @@ const response: SDKControlGetContextUsageResponse = JSON.parse(readFileSync(join
 
 describe("문맥의 항목별 크기", () =>
 {
-    it("실물 응답의 항목을 번호 · 이름 · 크기 · 색 · 종류 그대로 옮기고, 색은 클로드 코드 테마의 열쇠로 온다", () =>
+    it("실물 응답의 항목을 번호 · 이름 · 크기 · 색 · 종류 그대로 옮기고, 색은 클로드 코드 테마의 키로 온다", () =>
     {
         const event = contextUsageEvent(response);
 
@@ -62,7 +62,7 @@ describe("문맥의 항목별 크기", () =>
         expect(event.agents).toEqual([{ agentType: "reviewer", source: "projectSettings", tokens: 90 }]);
     });
 
-    it("옮긴 사건은 녹취에 적었다가 그대로 다시 읽힌다", () =>
+    it("옮긴 이벤트는 녹취에 적었다가 그대로 다시 읽힌다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
         const event = contextUsageEvent(response);
@@ -83,7 +83,7 @@ describe("문맥을 재기", () =>
         await expect(measureContext({ getContextUsage: async () => response })).resolves.toBe(response);
     });
 
-    it("SDK 가 답하지 못하면 사건 없이 넘어가도록 아무것도 돌려주지 않는다", async () =>
+    it("SDK 가 답하지 못하면 이벤트 없이 넘어가도록 아무것도 돌려주지 않는다", async () =>
     {
         await expect(measureContext({ getContextUsage: async () => Promise.reject(new Error("Query closed before response received")) })).resolves.toBeUndefined();
     });

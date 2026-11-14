@@ -7,7 +7,7 @@ import type { Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 와 세션으로 좁힌다. 그 조직의 세션이 아니면 넣는 줄이 없고 쓰기는 `false` 다.
  * ⚠ 같은 `uuid` 는 유일 색인(`sdk_transcript_uuid`)이 막고 `on conflict do nothing` 으로 건너뛴다. 묶음 안의 겹친 줄은 넣기 전에 하나로 줄인다.
- * ⚠ 차례는 `seq` 다. 한 묶음의 줄은 받은 차례(`ordinality`)대로 넣는다.
+ * ⚠ 턴은 `seq` 다. 한 묶음의 줄은 받은 턴(`ordinality`)대로 넣는다.
  * ⚠ 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 묻기 전에 걸러 없는 것으로 답한다.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

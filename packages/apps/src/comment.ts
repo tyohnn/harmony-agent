@@ -1,11 +1,11 @@
 /**
- * 앱 화면에 다는 댓글(2026-11-09, 2a). 사람이 화면의 한 자리(고정점)를 골라 스레드를 열고, 다른 사람이 답하고, 해결한다.
+ * 앱 화면에 다는 댓글(2026-11-09, 2a). 사람이 화면의 한 자리(고정점)를 선택해 스레드를 열고, 다른 사람이 답하고, 해결한다.
  *
- * ⚠ **고정점은 셋이고 앱마다 고르는 법이 다르다.** 글(`text`)은 선택한 글, 요소(`element`)는 누른 요소의 이름표와 참조, 점(`point`)은
- *    누른 자리의 가로 · 세로 % 다. 심은 스크립트가 글과 요소를 대신 고르고, 스스로 고르는 화면(이미지처럼 점이 맞는 앱)은 제가 보낸다.
+ * ⚠ **고정점은 셋이고 앱마다 선택하는 법이 다르다.** 글(`text`)은 선택한 글, 요소(`element`)는 누른 요소의 이름표와 참조, 점(`point`)은
+ *    누른 자리의 가로 · 세로 % 다. 심은 스크립트가 글과 요소를 대신 선택하고, 스스로 선택하는 화면(이미지처럼 점이 맞는 앱)은 제가 보낸다.
  *    어느 쪽이든 같은 알림(`os/anchor`)으로 오고 같은 스레드가 된다.
  * ⚠ 고정점은 어디를 가리키는지만 싣는다. 화면의 픽셀 크기나 화면의 다른 내용은 싣지 않는다.
- * ⚠ 댓글은 사람끼리의 의논이다. 모델과 앱의 웹훅에는 가지 않는다. 대화의 에이전트를 `@이름` 으로 부른 댓글만 그 세션에 말로 간다(2b, 아래 `mentionsAgent`).
+ * ⚠ 댓글은 사람끼리의 의논이다. 모델과 앱의 웹훅에는 가지 않는다. 대화의 에이전트를 `@이름` 으로 멘션한 댓글만 그 세션에 말로 간다(2b, 아래 `mentionsAgent`).
  */
 export type WidgetAnchor =
     | { readonly kind: "text"; readonly text: string; readonly truncated: boolean }
@@ -110,7 +110,7 @@ export interface WidgetComment
 {
     readonly id: string;
     readonly threadId: string;
-    /** 사람이 단 댓글은 `person` 이다. 에이전트의 답(2b)은 `agent` 이고 부른 사람을 `viaPerson` 에 적는다 */
+    /** 사람이 단 댓글은 `person` 이다. 에이전트의 답(2b)은 `agent` 이고 호출한 사람을 `viaPerson` 에 적는다 */
     readonly authorKind: "person" | "agent";
     readonly authorId: string;
     readonly viaPerson?: string;
@@ -134,7 +134,7 @@ export interface WidgetCommentThread
     readonly comments: ReadonlyArray<WidgetComment>;
 }
 
-/** 화면에 보일 스레드. 댓글마다 쓴 이의 이름을 붙이고, 에이전트의 답이면 부른 사람의 이름(`viaName`)도 붙인다 */
+/** 화면에 보일 스레드. 댓글마다 쓴 이의 이름을 붙이고, 에이전트의 답이면 호출한 사람의 이름(`viaName`)도 붙인다 */
 export interface WidgetThreadView extends Omit<WidgetCommentThread, "comments">
 {
     readonly comments: ReadonlyArray<WidgetComment & { readonly authorName: string; readonly viaName?: string }>;
@@ -171,11 +171,11 @@ export const pinsOf = (threads: ReadonlyArray<Pick<WidgetCommentThread, "id" | "
     threads.filter((thread) => thread.resolvedAt === undefined).map((thread) => ({ threadId: thread.id, anchor: thread.anchor }));
 
 /**
- * 댓글로 에이전트 부르기(2026-11-09, 2b). 댓글이나 답글에 이 대화의 에이전트를 `@이름` 으로 적으면 그 댓글이 그 세션에 사용자 메시지로 들어가고,
- * 그 차례의 마지막 답이 스레드에 에이전트의 댓글(「{에이전트} · {이름} 님이 불러서」)로 선다.
+ * 댓글로 에이전트 멘션하기(2026-11-09, 2b). 댓글이나 답글에 이 대화의 에이전트를 `@이름` 으로 적으면 그 댓글이 그 세션에 사용자 메시지로 들어가고,
+ * 그 턴의 마지막 답이 스레드에 에이전트의 댓글(「{에이전트} · {이름} 님이 호출해서」)로 선다.
  *
- * ⚠ 부를 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다. 이름 앞은 글의 처음이나 빈칸이어야 하고(메일 꼴의 @ 는 부르지 않는다),
- *    이름 뒤에 글자가 이어지면(「@하모니야」) 부르지 않는다.
+ * ⚠ 멘션할 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다. 이름 앞은 글의 처음이나 빈칸이어야 하고(메일 꼴의 @ 는 멘션하지 않는다),
+ *    이름 뒤에 글자가 이어지면(「@하모니야」) 멘션하지 않는다.
  */
 export const mentionsAgent = (body: string, agentName: string): boolean =>
 {
@@ -205,7 +205,7 @@ export const completeMention = (body: string, agentName: string): string | undef
     return `${body.slice(0, body.length - (typed[2] ?? "").length)}${name} `;
 };
 
-/** 스레드의 마지막 댓글이 사람이 에이전트를 부른 것인가. 창은 그 세션의 차례가 도는 동안 「…가 답하는 중이에요」를 세운다 */
+/** 스레드의 마지막 댓글이 사람이 에이전트를 멘션한 것인가. 창은 그 세션의 턴이 실행되는 동안 「…가 답하는 중이에요」를 세운다 */
 export const awaitingAgent = (thread: Pick<WidgetCommentThread, "comments">, agentName: string): boolean =>
 {
     const last = thread.comments.at(-1);
@@ -249,7 +249,7 @@ const anchorForAgent = (anchor: WidgetAnchor): string =>
 };
 
 /**
- * 에이전트에게 보낼 메시지. 글은 부른 댓글(스레드의 마지막 댓글)이고, 발췌 하나에 화면 · 고정점 · 그 앞의 댓글들을 싣는다. 발췌가 4,000자를 넘으면
+ * 에이전트에게 보낼 메시지. 글은 멘션한 댓글(스레드의 마지막 댓글)이고, 발췌 하나에 화면 · 고정점 · 그 앞의 댓글들을 싣는다. 발췌가 4,000자를 넘으면
  * 앞쪽 댓글부터 줄이고 줄였다고 적는다.
  *
  * ⚠ **화면의 이름과 고정점은 앱이 정한 것이다**(보안 리뷰 2026-11-09). 앱의 화면이 고정점의 글 · 이름표를 보내고 앱의 매니페스트가 이름을 정하므로,
@@ -278,4 +278,4 @@ export const commentCall = (thread: WidgetThreadView, screenName: string | undef
 };
 
 /** 스레드에 선 에이전트의 답의 이름표 */
-export const viaLabel = (agentName: string, personName: string): string => `${agentName} · ${personName} 님이 불러서`;
+export const viaLabel = (agentName: string, personName: string): string => `${agentName} · ${personName} 님이 호출해서`;

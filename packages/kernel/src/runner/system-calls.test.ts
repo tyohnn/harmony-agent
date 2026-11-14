@@ -15,12 +15,12 @@ import { fakeSdk, type FakeStep } from "../testing/fake-sdk";
 import { inlineHost } from "./host";
 
 /**
- * 서버가 `os` 창구의 장부에 알리는 시스템 도구의 호출(`system-tools/remote.ts`). 훅 · 승인의 물음을 받았을 때 무엇을 적고 붙들고 지우는지,
+ * 서버가 `os` 창구의 장부에 알리는 시스템 도구의 호출(`system-tools/remote.ts`). 훅 · 승인의 질문을 받았을 때 무엇을 적고 붙들고 삭제하는지,
  * 그 쓰기가 끝난 뒤에 답을 보내는지를 가짜 SDK 로 모델 없이 잰다.
  */
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-system-calls-"));
-const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
+const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "키-비밀" }, cwd);
 
 afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
@@ -58,7 +58,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
     const base = { session_id: "sdk-1", transcript_path: "", cwd, permission_mode: "default" };
     const pre = (toolUseId: string, toolName = "mcp__os__drive_write"): FakeStep => ({ kind: "hook", input: { ...base, hook_event_name: "PreToolUse", tool_name: toolName, tool_input: { path: toolUseId }, tool_use_id: toolUseId } });
 
-    it("PreToolUse 훅을 받으면 그 호출을 적고, 끝난 호출과 사람이 거절한 호출은 지운다", async () =>
+    it("PreToolUse 훅을 받으면 그 호출을 적고, 끝난 호출과 사람이 거절한 호출은 삭제한다", async () =>
     {
         const log: Array<string> = [];
         const steps: ReadonlyArray<FakeStep> = [
@@ -177,7 +177,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
         }
     });
 
-    it("붙들기를 장부에 적지 못하면 사람이 허락해도 승인을 거절로 답하고 그 호출을 지운다", async () =>
+    it("붙들기를 장부에 적지 못하면 사람이 허락해도 승인을 거절로 답하고 그 호출을 삭제한다", async () =>
     {
         const log: Array<string> = [];
         const fake = fakeSdk([pre("tu1"), { kind: "permission", toolName: "mcp__os__drive_write", toolUseId: "tu1", input: { path: "tu1" } }, { kind: "message", message: result }], usage);
@@ -200,7 +200,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
         expect(log).toEqual(["settle tu1"]);
     });
 
-    it("훅의 답과 승인의 답은 창구의 장부에 쓰기가 끝난 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 부른다", async () =>
+    it("훅의 답과 승인의 답은 창구의 장부에 쓰기가 끝난 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 호출한다", async () =>
     {
         const fake = fakeSdk([pre("tu1"), { kind: "permission", toolName: "mcp__os__drive_write", toolUseId: "tu1", input: { path: "tu1" } }, { kind: "message", message: result }], usage);
         const seen: Array<string> = [];
@@ -209,7 +209,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
             await new Promise((resolve) => setTimeout(resolve, 20));
             seen.push(`${what} 훅 답 ${fake.hookOutputs.length} · 승인 답 ${fake.permissions.length}`);
         };
-        const system = { servers: {}, allowedTools: [], expect: async () => slowly("적기"), hold: async () => slowly("붙들기"), clear: async () => slowly("풀기"), settle: async () => slowly("지우기") };
+        const system = { servers: {}, allowedTools: [], expect: async () => slowly("적기"), hold: async () => slowly("붙들기"), clear: async () => slowly("풀기"), settle: async () => slowly("삭제하기") };
 
         await runReal({ ...contextOf([]), ask: async () => "allow" }, config, { ...baseTurn, system }, inlineHost(fake.sdk));
 

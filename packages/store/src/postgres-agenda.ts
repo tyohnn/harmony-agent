@@ -120,7 +120,7 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
             return undefined;
         }
 
-        // ⚠ 칸마다 「그대로」와 「지운다」를 나눈다. `$n_set` 이 거짓이면 그 칸을 그대로 둔다
+        // ⚠ 칸마다 「그대로」와 「삭제한다」를 나눈다. `$n_set` 이 거짓이면 그 칸을 그대로 둔다
         const [row] = await rows<PlanRow>(
             `update os.plan_item set
                  title = coalesce($3, title),

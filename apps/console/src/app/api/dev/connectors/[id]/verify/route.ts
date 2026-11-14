@@ -15,7 +15,7 @@ const Body = Schema.Struct({ base: Schema.optionalKey(Schema.String) });
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
-    // 본문이 없으면 서버 주소로 확인한다. 읽지 못하는 본문은 저장한 도전 주소를 지우지 않게 422 로 거절한다
+    // 본문이 없으면 서버 주소로 확인한다. 읽지 못하는 본문은 저장한 도전 주소를 삭제하지 않게 422 로 거절한다
     const raw = await request.text();
     const body = raw.trim() === "" ? Option.some<typeof Body.Type>({}) : Schema.decodeUnknownOption(Schema.fromJsonString(Body))(raw);
 

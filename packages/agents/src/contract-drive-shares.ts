@@ -7,7 +7,7 @@ import type { Store } from "./store";
 
 /**
  * 장부 계약 가운데 드라이브 파일의 공유(`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
- * `storeContract` 가 같은 묶음 안에서 부른다.
+ * `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 참조가 맞는지만 지킨다. 그 공간의 지금 파일인지, 공유받는 공간이 그 테넌트의 다른 공간인지, 공유한 사람이 그 테넌트의 사람인지다.
  *    누가 공유할 수 있고 누가 공유받은 파일을 읽는지는 도메인의 `shareVerdict` · `canReadFile` 이 판정한다.
@@ -102,7 +102,7 @@ export const driveShareContract = (ready: () => Promise<Store>, a: string, b: st
         expect(await store.listFileShares(a, fileId)).toEqual([]);
     });
 
-    it("파일을 지우면 그 파일의 공유도 함께 거둔다. 같은 경로에 다시 써서 번호가 같아도 공유는 되살아나지 않는다", async () =>
+    it("파일을 삭제하면 그 파일의 공유도 함께 거둔다. 같은 경로에 다시 써서 번호가 같아도 공유는 되살아나지 않는다", async () =>
     {
         const store = await ready();
         const { person, author, owner, target, fileId } = await stage(store);

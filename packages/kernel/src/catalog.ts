@@ -20,10 +20,10 @@ import { errorText } from "./failure";
 /**
  * 세션의 목록과 꼬리표, 작업 폴더의 파일.
  *
- * ⚠ 목록의 행은 장부의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 까닭)은 그 세션의 사건을 접어(`fold`) 얻는다.
- *    도는 세션은 메모리의 사건을, 아니면 장부의 사건을 읽는다.
- * ⚠ 보관한 세션은 목록에서 뺀다. 지우면 장부의 세션과 사건, 그리고 임시 작업 폴더를 함께 지운다(인스턴스의 홈 폴더는 남긴다).
- * ⚠ 보관하거나 지우면 구독한 앱에 `session.ended` 웹훅을 보낸다. 지울 때는 장부에서 지우기 전에 보낸다.
+ * ⚠ 목록의 행은 장부의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 이유)은 그 세션의 이벤트를 접어(`fold`) 얻는다.
+ *    실행되는 세션은 메모리의 이벤트를, 아니면 장부의 이벤트를 읽는다.
+ * ⚠ 보관한 세션은 목록에서 뺀다. 삭제하면 장부의 세션과 이벤트, 그리고 임시 작업 폴더를 함께 삭제한다(인스턴스의 홈 폴더는 남긴다).
+ * ⚠ 보관하거나 삭제하면 구독한 앱에 `session.ended` 웹훅을 보낸다. 삭제할 때는 장부에서 삭제하기 전에 보낸다.
  */
 export interface SessionSummary
 {
@@ -32,7 +32,7 @@ export interface SessionSummary
     readonly startedAt: string;
     readonly updatedAt: string;
     readonly status: SessionStatus;
-    /** 마지막 답이나 실패의 까닭. 스레드 칸의 둘째 줄이다 */
+    /** 마지막 답이나 실패의 이유. 스레드 칸의 둘째 줄이다 */
     readonly summary: string;
     /** 사람이 한 말의 수. 채널 스레드의 답글 수를 셀 때 쓴다 */
     readonly said?: number;
@@ -43,15 +43,15 @@ export interface SessionSummary
     /** 코디네이터의 채널 세션이면 그 채널(10c-5, 하루치 채널 세션이면 날짜도). 「최근 세션」과 DM 은 이 세션을 뺀다 */
     readonly channel?: { readonly key: string; readonly day?: string };
     /**
-     * 부른 사람과 그 배포의 DM 세션이면 `true`(2026-11-08, `dm.ts`). 사이드바의 DM 줄이 이 세션으로 간다. 소유자는 남의 DM 도 보므로, 그 DM 을 연
-     * 사람이 부를 때만 단다
+     * 호출한 사람과 그 배포의 DM 세션이면 `true`(2026-11-08, `dm.ts`). 사이드바의 DM 줄이 이 세션으로 간다. 소유자는 남의 DM 도 보므로, 그 DM 을 연
+     * 사람이 호출할 때만 단다
      */
     readonly dm?: true;
     /** DM 스레드면 그 스레드가 선 DM 세션 · 제목 · 연 답의 차례(2026-11-08, `dm-threads.ts`) */
     readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
-    /** 세션이 돈 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
+    /** 세션이 실행된 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
     readonly environment?: SessionEnvironment;
     readonly pinned: boolean;
     readonly archived: boolean;
@@ -97,7 +97,7 @@ export const listSessions = async (
 
 export const hasSession = async (id: string, config: KernelConfig): Promise<boolean> => (await loadSession(id, config)) !== undefined;
 
-/** 부르는 쪽이 볼 수 있는 세션의 행. 다른 조직의 세션이거나 볼 수 없으면 `undefined` 다(부재) */
+/** 호출하는 쪽이 볼 수 있는 세션의 행. 다른 조직의 세션이거나 볼 수 없으면 `undefined` 다(부재) */
 const visibleRecord = async (id: string, config: KernelConfig): Promise<SessionRecord | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, id);
@@ -134,7 +134,7 @@ export const setSessionFlags = async (id: string, flags: { readonly archived?: b
     return updated;
 };
 
-/** 세션을 지운다. 도는 차례가 있으면 멈추고, 장부의 세션과 사건과 임시 작업 폴더를 지운다 */
+/** 세션을 삭제한다. 실행되는 턴이 있으면 멈추고, 장부의 세션과 이벤트와 임시 작업 폴더를 삭제한다 */
 export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
     const record = await visibleRecord(id, config);
@@ -153,29 +153,29 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
     if (record.instanceId === undefined)
     {
         rmSync(workspacePath(id), { recursive: true, force: true });
-        // ⚠ 배포 없는 세션은 세션 하나가 자리다. 그 자리에서 「항상 허용」으로 허락한 규칙은 세션과 함께 지운다. 배포의 자리에 적은 규칙은 남는다
+        // ⚠ 배포 없는 세션은 세션 하나가 자리다. 그 자리에서 「항상 허용」으로 허락한 규칙은 세션과 함께 삭제한다. 배포의 자리에 적은 규칙은 남는다
         await config.store.forgetPermissionRules(config.tenantId, seatKey(id, undefined, {}));
     }
 
     await notifyEnded(config, id);
 
-    // ⚠ 장부의 예약은 세션과 함께 사라지지만 바깥 시계(Vercel Schedules)에 건 되풀이는 남는다. 지우기 전에 거둔다
+    // ⚠ 장부의 예약은 세션과 함께 사라지지만 바깥 시계(Vercel Schedules)에 건 되풀이는 남는다. 삭제하기 전에 거둔다
     const clock = wakeClock();
 
     for (const wake of await config.store.listSessionWakes(config.tenantId, { sessionId: id, status: "pending" }))
     {
-        await clock.disarm(wake).catch((error: unknown) => console.error(`[kernel] 지운 세션의 예약을 바깥 시계에서 거두지 못했어요(${wake.id})`, errorText(error)));
+        await clock.disarm(wake).catch((error: unknown) => console.error(`[kernel] 삭제한 세션의 예약을 바깥 시계에서 거두지 못했어요(${wake.id})`, errorText(error)));
     }
 
     return config.store.deleteSession(config.tenantId, id);
 };
 
 /**
- * 세션의 작업 폴더와 그 세션이 열 수 있는 첨부. 부르는 쪽이 볼 수 없는 세션이면 `undefined` 다(12b: 남의 DM 의 파일도 읽지 못한다).
+ * 세션의 작업 폴더와 그 세션이 열 수 있는 첨부. 호출하는 쪽이 볼 수 없는 세션이면 `undefined` 다(12b: 남의 DM 의 파일도 읽지 못한다).
  *
  * ⚠ **첨부(`.attachments/`)는 그 세션의 것만 연다.** 인스턴스로 연 세션들은 홈 폴더 하나를 함께 쓰므로, 작업 폴더 안이라는 것만으로는
- *    다른 세션(비공개 채널 · 남의 DM)에 붙인 파일까지 열린다. 이 세션의 사건이 적은 첨부의 자리만 남긴다.
- * ⚠ **기억(`.memory/`)은 파일 창구로 열지 않는다.** 홈에는 지난 차례가 펼친 다른 공개 범위(비공개 채널 · DM 의 사람)의 기억이 남을 수
+ *    다른 세션(비공개 채널 · 남의 DM)에 붙인 파일까지 열린다. 이 세션의 이벤트가 적은 첨부의 자리만 남긴다.
+ * ⚠ **기억(`.memory/`)은 파일 창구로 열지 않는다.** 홈에는 지난 턴이 펼친 다른 공개 범위(비공개 채널 · DM 의 사람)의 기억이 남을 수
  *    있다. 기억은 범위를 판정하는 기억 창구로만 읽는다.
  */
 interface Workspace

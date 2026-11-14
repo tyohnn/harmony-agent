@@ -122,8 +122,8 @@ export const localObjects = (container) =>
 };
 
 /**
- * drift 를 모양만 세운다. 표는 칸만, 타입 · 뷰 · 함수는 원격의 정의 그대로다. 함수가 아직 없는 표를 읽거나 뷰가 함수를 부르면
- * 첫 차례에 실패하므로, 실패한 것을 더 세워지는 것이 없을 때까지 다시 돌린다. 끝까지 세우지 못한 것은 목록으로 돌려준다
+ * drift 를 모양만 세운다. 표는 칸만, 타입 · 뷰 · 함수는 원격의 정의 그대로다. 함수가 아직 없는 표를 읽거나 뷰가 함수를 호출하면
+ * 첫 턴에 실패하므로, 실패한 것을 더 세워지는 것이 없을 때까지 다시 실행한다. 끝까지 세우지 못한 것은 목록으로 돌려준다
  */
 export const buildDrift = (container, objects) =>
 {
@@ -156,7 +156,7 @@ export const buildDrift = (container, objects) =>
 
         for (const object of waiting)
         {
-            // 이관 스크립트의 함수는 자기 스키마의 표와 타입을 스키마 없이 부른다. 그 스키마를 search_path 앞에 둔다
+            // 이관 스크립트의 함수는 자기 스키마의 표와 타입을 스키마 없이 호출한다. 그 스키마를 search_path 앞에 둔다
             const path = `set search_path = ${quoteIdent(object.schema)}, public, extensions;`;
             const created = psql(container, [...ownerArgs(REHEARSAL_DB), "-c", path, "-c", ddl(object)]);
 

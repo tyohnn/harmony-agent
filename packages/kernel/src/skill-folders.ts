@@ -6,7 +6,7 @@ import { sha256Hex } from "./drive-bytes";
 /**
  * 스킬 폴더(2026-11-07, 사람의 결정). 올린 폴더를 판의 파일 목록과 바이트로 나누고, 판의 파일을 읽는다.
  *
- * ⚠ **파일 목록은 장부에, 바이트는 바이트 저장소에 둔다.** 열쇠는 `skills/<조직>/<sha256>` 이라 판이 바뀌어도 같은 파일은 한 번만 둔다.
+ * ⚠ **파일 목록은 장부에, 바이트는 바이트 저장소에 둔다.** 키는 `skills/<조직>/<sha256>` 이라 판이 바뀌어도 같은 파일은 한 번만 둔다.
  * ⚠ 루트의 `SKILL.md` 는 판의 `content` 가 정본이다. 바이트 저장소에 두지 않고, 읽을 때도 `content` 에서 읽는다.
  * ⚠ 글 하나(`string`)를 받으면 `SKILL.md` 하나뿐인 폴더로 본다. 폴더를 받기 전의 창구와 시스템 도구가 그 길을 쓴다.
  * ⚠ 확장자로 형식을 모르는 파일(`run.sh` · `Makefile`)은 바이트가 UTF-8 글이고 NUL 이 없으면 `text/plain` 으로 적는다. 화면이 글로 미리 보게 한다.
@@ -55,7 +55,7 @@ const entryFile = (content: string): SkillFile =>
     return { path: SKILL_ENTRY, size: bytes.length, sha256: sha256Hex(bytes), mediaType: "text/markdown" };
 };
 
-/** 올린 폴더를 판의 파일 목록과 둘 바이트로 나눈다. 서지 않으면 해요체의 까닭이다 */
+/** 올린 폴더를 판의 파일 목록과 둘 바이트로 나눈다. 서지 않으면 해요체의 이유이다 */
 export const prepareFolder = (name: string, upload: SkillUpload, tenantId: string): PreparedFolder =>
 {
     const uploaded: ReadonlyArray<UploadedFile> = typeof upload === "string" ? [{ path: SKILL_ENTRY, bytes: encoder.encode(upload) }] : upload;
@@ -89,7 +89,7 @@ export const prepareFolder = (name: string, upload: SkillUpload, tenantId: strin
     return { ok: true, entry, files, blobs };
 };
 
-/** 바이트를 둔다. 같은 열쇠에 같은 바이트가 이미 있으면 그대로 둔다. 하나라도 두지 못하면 `false` 다 */
+/** 바이트를 둔다. 같은 키에 같은 바이트가 이미 있으면 그대로 둔다. 하나라도 두지 못하면 `false` 다 */
 export const storeBlobs = async (blobs: Extract<PreparedFolder, { ok: true }>["blobs"], config: KernelConfig): Promise<boolean> =>
 {
     for (const blob of blobs)
@@ -100,7 +100,7 @@ export const storeBlobs = async (blobs: Extract<PreparedFolder, { ok: true }>["b
         }
         catch (error)
         {
-            // ⚠ 저장소는 있는 열쇠면 던진다. 열쇠가 해시라 이미 있으면 같은 바이트여야 하므로 해시를 다시 잰다. 쓰다 만 바이트를 받아 두지 않는다
+            // ⚠ 저장소는 있는 키면 던진다. 키가 해시라 이미 있으면 같은 바이트여야 하므로 해시를 다시 잰다. 쓰다 만 바이트를 받아 두지 않는다
             const existing = await config.bytes.get(blob.key);
 
             if (existing === undefined || skillObjectKey(config.tenantId, sha256Hex(existing)) !== blob.key)

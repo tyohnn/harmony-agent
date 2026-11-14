@@ -26,7 +26,7 @@ import { turnedOffAt } from "./seat-load";
 
 /**
  * 자리마다의 켜기(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`). 메뉴의 후보와 켜고 끄기다.
- * 차례가 무엇을 싣는지는 `seat-load.ts` 가 정한다.
+ * 턴이 무엇을 싣는지는 `seat-load.ts` 가 정한다.
  *
  * ⚠ **세 층이다.** 설치(조직 소유자) · 연결(누구의 계정으로, `app-auth/`) · 켜기(이 대화에서 쓰나, 이 파일). 정의가 적은 MCP 서버와 스킬은 켜기의 대상이 아니다.
  * ⚠ **후보는 조직이 설치한 것 모두이고 기본은 켜짐이다.** 설치한 앱(커넥터 포함), 보관하지 않은 독립 스킬, 켜진 앱에 든 스킬이다.
@@ -37,11 +37,11 @@ import { turnedOffAt } from "./seat-load";
 export interface ToggleRow
 {
     readonly kind: ToggleKind;
-    /** 앱 번호이거나 SDK 가 부르는 스킬의 이름(`<앱 번호>:<스킬 이름>` · `org:<이름>`) */
+    /** 앱 번호이거나 SDK 가 호출하는 스킬의 이름(`<앱 번호>:<스킬 이름>` · `org:<이름>`) */
     readonly id: string;
     readonly name: string;
     readonly on: boolean;
-    /** 지켜지는 앱인데 그 자리의 연결이 없으면 `true`. 그런 앱은 차례에 실리지 못한다 */
+    /** 지켜지는 앱인데 그 자리의 연결이 없으면 `true`. 그런 앱은 턴에 실리지 못한다 */
     readonly needsConnect?: boolean;
 }
 
@@ -53,18 +53,18 @@ export interface SeatToggles
 
 export interface DmToggles extends SeatToggles
 {
-    /** 후보를 고른 배포 */
+    /** 후보를 선택한 배포 */
     readonly instanceId: string;
 }
 
 export interface ChannelToggles extends SeatToggles
 {
-    /** 부른 사람이 바꿀 수 있는지(채널의 목적을 고칠 수 있는 사람) */
+    /** 호출한 사람이 바꿀 수 있는지(채널의 목적을 고칠 수 있는 사람) */
     readonly editable: boolean;
 }
 
 /**
- * 끈 스킬을 뺀 정의의 SDK 선택. `loaded` 는 그 차례에 플러그인으로 실린 스킬의 이름이다. 끈 목록이 없으면(자리가 없는 세션) 그대로다.
+ * 끈 스킬을 뺀 정의의 SDK 선택. `loaded` 는 그 턴에 플러그인으로 실린 스킬의 이름이다. 끈 목록이 없으면(자리가 없는 세션) 그대로다.
  *
  * ⚠ 정의가 스킬 필터를 적었으면 그대로 둔다(정의는 켜기의 대상이 아니다). 필터가 없으면 끈 스킬과 꺼진 앱의 스킬을 뺀 필터를 둔다(`narrowSkills`).
  * ⚠ 플러그인 폴더는 그대로 두고 필터로 가린다. 필터는 모델에게서 가리기만 하므로 파일은 셸로 읽을 수 있다(`instances.ts` 의 `definitionOptions` 와 같다).
@@ -85,7 +85,7 @@ export const withoutOffSkills = (definition: DefinitionOptions, loaded: Readonly
 
 interface SkillName
 {
-    /** SDK 가 부르는 이름 */
+    /** SDK 가 호출하는 이름 */
     readonly id: string;
     readonly name: string;
 }
@@ -129,7 +129,7 @@ const needsConnect = async (app: AppManifest, holder: CredentialHolder, config: 
 
 const byName = (left: ToggleRow, right: ToggleRow): number => left.name.localeCompare(right.name, "ko") || left.id.localeCompare(right.id);
 
-/** 그 자리의 후보와 켜짐. 스킬은 켜진 앱의 스킬과 조직의 독립 스킬이다. 꺼진 앱의 스킬은 차례에 실리지 않으므로 후보에도 서지 않는다 */
+/** 그 자리의 후보와 켜짐. 스킬은 켜진 앱의 스킬과 조직의 독립 스킬이다. 꺼진 앱의 스킬은 턴에 실리지 않으므로 후보에도 서지 않는다 */
 const seatToggles = async (seat: ToggleSeat, holder: CredentialHolder, config: KernelConfig): Promise<SeatToggles> =>
 {
     const [installed, off, orgSkills] = await Promise.all([listApps(config), turnedOffAt(seat, config), orgSkillNames(config)]);
@@ -199,7 +199,7 @@ export const setDmToggle = async (instanceId: string, item: ToggleItem, on: bool
     return "saved";
 };
 
-/** 채널의 켜기 설정과 부른 사람이 바꿀 수 있는지. 볼 수 없는 채널이면 `undefined` 다 */
+/** 채널의 켜기 설정과 호출한 사람이 바꿀 수 있는지. 볼 수 없는 채널이면 `undefined` 다 */
 export const channelToggles = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelToggles | undefined> =>
 {
     const roster = await rosterOf(config);

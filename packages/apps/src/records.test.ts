@@ -66,11 +66,11 @@ describe("개발자 기록의 가명", () =>
     });
 });
 
-describe("개발자 기록의 쓰임새", () =>
+describe("개발자 기록의 사용량", () =>
 {
     const call = (sessionId: string, tool: string, ok: boolean, at: number, source: ToolCallFact["source"] = "model"): ToolCallFact => ({ sessionId, tool, ok, at, source });
 
-    it("도구마다 부른 수 · 실패 · 다시 부른 수를 세고, 모델과 화면이 부른 수를 따로 센다", () =>
+    it("도구마다 호출한 수 · 실패 · 다시 호출한 수를 세고, 모델과 화면이 호출한 수를 따로 센다", () =>
     {
         const usage = toolUsage([
             call("s1", "add_card", false, 1),
@@ -86,7 +86,7 @@ describe("개발자 기록의 쓰임새", () =>
         ]);
     });
 
-    it("다시 부른 것은 같은 세션에서 같은 도구가 실패한 바로 뒤의 부름이다. 다른 세션이나 다른 도구의 실패는 세지 않는다", () =>
+    it("다시 호출한 것은 같은 세션에서 같은 도구가 실패한 바로 뒤의 부름이다. 다른 세션이나 다른 도구의 실패는 세지 않는다", () =>
     {
         const usage = toolUsage([
             call("s1", "add_card", false, 1),
@@ -100,7 +100,7 @@ describe("개발자 기록의 쓰임새", () =>
         expect(usage.find((row) => row.tool === "list_cards")).toMatchObject({ retries: 0 });
     });
 
-    it("서버 API 는 API 마다 부른 수와 거절 · 실패를 센다", () =>
+    it("서버 API 는 API 마다 호출한 수와 거절 · 실패를 센다", () =>
     {
         expect(apiUsage([{ api: "memory.write", status: 200 }, { api: "memory.write", status: 403 }, { api: "drive.write", status: 409 }, { api: "memory.write", status: 401 }])).toEqual([
             { api: "drive.write", calls: 1, denied: 0, failed: 1 },

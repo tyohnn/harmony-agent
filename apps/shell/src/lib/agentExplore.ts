@@ -38,7 +38,7 @@ export interface ExploreTemplate
     readonly category: Exclude<ExploreCategory, "org">;
 }
 
-/** 탐색의 줄 전부. 조직의 에이전트(보관한 것은 빼고 이름 차례)가 먼저, 그다음 템플릿(받은 차례)이다 */
+/** 탐색의 줄 전부. 조직의 에이전트(보관한 것은 빼고 이름 차례)가 먼저, 그다음 템플릿(받은 턴)이다 */
 export const exploreItems = (agents: ReadonlyArray<ExploreAgent>, templates: ReadonlyArray<ExploreTemplate>): ReadonlyArray<ExploreItem> => [
     ...agents
         .filter((agent) => agent.archived !== true)
@@ -76,7 +76,7 @@ export interface ExploreSection
 
 /**
  * 선택한 칩의 묶음들. 「전체」는 갈래마다 한 묶음(줄이 없는 템플릿 갈래는 빠지지만 「우리 조직」은 비어도 선다. 읽는 동안 그 자리가
- * 막대로 서고, 다 읽은 뒤에 묶음이 끼어들어 화면이 밀리지 않는다. 묶음마다 `limit` 줄까지)이고, 갈래를 고르면 그 갈래 한 패키지에 줄을 모두 보인다.
+ * 막대로 서고, 다 읽은 뒤에 묶음이 끼어들어 화면이 밀리지 않는다. 묶음마다 `limit` 줄까지)이고, 갈래를 선택하면 그 갈래 한 패키지에 줄을 모두 보인다.
  */
 export const exploreSections = (items: ReadonlyArray<ExploreItem>, tab: ExploreTab, limit = 6): ReadonlyArray<ExploreSection> =>
     EXPLORE_TABS
@@ -90,5 +90,5 @@ export const exploreSections = (items: ReadonlyArray<ExploreItem>, tab: ExploreT
         })
         .filter((section) => section.items.length > 0 || tab !== "all" || section.category === "org");
 
-/** 얼굴의 색과 모양을 고르는 수. 이름이 같으면 늘 같다 */
+/** 얼굴의 색과 모양을 선택하는 수. 이름이 같으면 늘 같다 */
 export const avatarSeed = (name: string): number => [...name].reduce((hash, char) => (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0, 7);

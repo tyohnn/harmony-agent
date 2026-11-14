@@ -14,7 +14,7 @@ export interface FacetChoice
  *   `dropdown` — 트리거를 누르면 열리는 다중 선택 목록(기본).
  *   `pills`    — 값이 늘 보이는 알약 줄. 줄을 통째로 쓰고 「전체」가 앞에 선다.
  *
- * 고르는 방법은 같다. 둘 다 값을 여럿 고르며 같은 자리(`facets`)에 실린다.
+ * 선택하는 방법은 같다. 둘 다 값을 여럿 선택하며 같은 자리(`facets`)에 실린다.
  * 다른 것은 **늘 보이느냐**뿐이라, 목록을 여는 이유의 대부분을 차지하는 축에만 `pills` 를 준다.
  */
 export type FacetDisplay = "dropdown" | "pills";
@@ -26,7 +26,7 @@ export interface FacetSpec
     readonly options: ReadonlyArray<FacetChoice>;
     readonly display?: FacetDisplay;
     /**
-     * 아무것도 고르지 않았을 때 격자 배치의 트리거에 적을 말. 기본은 `labels.all`.
+     * 아무것도 선택하지 않았을 때 격자 배치의 트리거에 적을 말. 기본은 `labels.all`.
      * 띠 배치는 트리거가 이름과 요약을 함께 그리므로 읽지 않는다.
      */
     readonly placeholder?: string;

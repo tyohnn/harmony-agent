@@ -5,7 +5,7 @@ import { iso, type Database } from "./postgres-db";
 /**
  * Postgres 장부의 사람의 브라우저(`os.browser_link` · `os.browser_command` · `os.browser_host`, `20261109003000`). `postgres-store.ts` 가 같은 풀을 넘긴다.
  *
- * ⚠ 열쇠는 사람의 것이라 조직으로 좁히지 않는다. 명령을 조직으로 읽는 질의(`getBrowserCommand` · `expireBrowserCommand`)는 tenant_id 로 좁힌다.
+ * ⚠ 키는 사람의 것이라 조직으로 좁히지 않는다. 명령을 조직으로 읽는 질의(`getBrowserCommand` · `expireBrowserCommand`)는 tenant_id 로 좁힌다.
  *    RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
  * ⚠ 꺼내기는 `for update skip locked` 로 명령 하나를 한 요청에만 내준다. 확장이 여러 인스턴스에 함께 물어도 같은 명령이 두 번 나가지 않는다.
  * ⚠ 답과 끝내기는 지금 상태를 조건으로 건 update 한 번이라 두 번째 답은 줄을 고치지 못한다.

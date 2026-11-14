@@ -11,8 +11,8 @@ import { addTeamMember, createTeam, removeTeamMember } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 채널에서 사람을 부른 말의 알림(2026-11-09). 같은 조직의 사람 둘(소유자 「나」와 구성원 「동료」 이서연)이 같은 팀에 있고,
- * 「나」가 본문 · 스레드 답글에서 동료를 부른다. 누구를 부른 것인지는 도메인(`mention-notice.ts`)이 정하고, 여기서는 받은편지함까지 잇는다.
+ * 채널에서 사람을 멘션한 말의 알림(2026-11-09). 같은 조직의 사람 둘(소유자 「나」와 구성원 「동료」 이서연)이 같은 팀에 있고,
+ * 「나」가 본문 · 스레드 답글에서 동료를 호출한다. 누구를 호출한 것인지는 도메인(`mention-notice.ts`)이 정하고, 여기서는 받은편지함까지 잇는다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
 const FOLLOW_UP = `@${COLLEAGUE_USER.name} 이것도 봐 주세요`;
@@ -52,14 +52,14 @@ afterAll(() => temp.cleanup());
 
 describe("채널 멘션의 알림", () =>
 {
-    it("채널 본문에서 사람을 부르면 그 사람의 받은편지함에만 알림이 서고 스레드로 가는 자리를 싣는다", async () =>
+    it("채널 본문에서 사람을 호출하면 그 사람의 받은편지함에만 알림이 서고 스레드로 가는 자리를 싣는다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: `@${COLLEAGUE_USER.name} 보고서 초안 봐 주세요` }, me);
         const id = posted.kind === "posted" ? posted.id : "";
         const [notice] = await listInbox(colleague);
 
         expect(notice).toMatchObject({
-            title: "김지수 님이 #마케팅에서 불렀어요",
+            title: "김지수 님이 #마케팅에서 호출했어요",
             body: `@${COLLEAGUE_USER.name} 보고서 초안 봐 주세요`,
             recipient: COLLEAGUE_USER.id,
             source: { type: "channel_mention", channel: { kind: "team", teamId: cast.team }, messageId: id, by: { userId: me.principal.kind === "person" ? me.principal.userId : "" } },
@@ -67,7 +67,7 @@ describe("채널 멘션의 알림", () =>
         expect(notice?.readAt).toBeUndefined();
     });
 
-    it("스레드 답글에서 부른 사람에게도 알림이 간다", async () =>
+    it("스레드 답글에서 호출한 사람에게도 알림이 간다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: `@카피 ${TODAY}` }, me);
         const root = posted.kind === "posted" ? posted.id : "";

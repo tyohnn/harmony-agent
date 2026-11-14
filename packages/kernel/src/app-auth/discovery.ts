@@ -12,7 +12,7 @@ import {
 import { call, getJson } from "./http";
 
 /**
- * 원격 앱 서버의 OAuth 발견(7b-2). 토큰 없이 한 번 불러 401 의 도전을 읽고, 보호 자원 메타데이터와 인가 서버 메타데이터를 차례로 읽는다.
+ * 원격 앱 서버의 OAuth 발견(7b-2). 토큰 없이 한 번 호출해 401 의 도전을 읽고, 보호 자원 메타데이터와 인가 서버 메타데이터를 차례로 읽는다.
  * 무엇을 받고 버리는지는 도메인(`@os-playground/apps` 의 `oauth-discovery.ts`)이 정한다.
  *
  * ⚠ 두드리는 요청은 2026-07-28 의 `server/discover` 다. 옛 서버도 인증이 먼저라 같은 401 을 준다. 401 이 아니면 지켜지지 않는 서버다.
@@ -45,7 +45,7 @@ export const probe = async (serverUrl: string): Promise<{ readonly status: numbe
     return { status: answer.status, ...(challenge === undefined ? {} : { challenge }) };
 };
 
-/** 차례대로 부르다 처음 200 으로 온 문서를 고른다 */
+/** 차례대로 호출하다 처음 200 으로 온 문서를 선택한다 */
 const firstDocument = async (urls: ReadonlyArray<string>): Promise<{ readonly url: string; readonly body: unknown } | undefined> =>
 {
     for (const url of urls)
@@ -63,7 +63,7 @@ const firstDocument = async (urls: ReadonlyArray<string>): Promise<{ readonly ur
 
 /**
  * 인가 서버 메타데이터를 issuer 의 주소들에서 차례로 읽는다. 문서가 issuer · PKCE · https 검사를 지나지 못하면 다음 주소를 보지 않고
- * 그 까닭으로 멈춘다(흉내 낸 문서를 건너뛰어 다른 문서를 고르지 않는다).
+ * 그 이유로 멈춘다(흉내 낸 문서를 건너뛰어 다른 문서를 선택하지 않는다).
  */
 export const readServerMetadata = async (issuer: string): Promise<{ readonly ok: true; readonly value: AuthorizationServer } | { readonly ok: false; readonly reason: AuthorizationServerFailure | "no-metadata" }> =>
 {
@@ -73,9 +73,9 @@ export const readServerMetadata = async (issuer: string): Promise<{ readonly ok:
 };
 
 /**
- * 발견 한 번. `challenge` 를 주면 두드리지 않고 그 도전으로 시작한다(앱 서버를 부르다 401 을 받은 자리에서).
+ * 발견 한 번. `challenge` 를 주면 두드리지 않고 그 도전으로 시작한다(앱 서버를 호출하다 401 을 받은 자리에서).
  *
- * ⚠ PRM 의 `authorization_servers` 가 여럿이면 첫 인가 서버를 쓴다(RFC 9728 §7.6 은 고르는 일을 클라이언트에 맡긴다).
+ * ⚠ PRM 의 `authorization_servers` 가 여럿이면 첫 인가 서버를 쓴다(RFC 9728 §7.6 은 선택하는 일을 클라이언트에 맡긴다).
  */
 export const discover = async (serverUrl: string, given?: BearerChallenge): Promise<DiscoveryResult> =>
 {

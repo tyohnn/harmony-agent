@@ -15,7 +15,7 @@ describe("앱의 연결 상태", () =>
         expect(connectionCopy({ state: "connected", protected: true })).toEqual({ badge: "연결됨", tone: "secondary", action: "disconnect", actionLabel: "연결 끊기" });
     });
 
-    it("다시 연결해야 하면 그 까닭을 한 줄로 세우고 「다시 연결하기」를 둔다", () =>
+    it("다시 연결해야 하면 그 이유를 한 줄로 세우고 「다시 연결하기」를 둔다", () =>
     {
         expect(connectionCopy({ state: "needs-reconnect", protected: true, reason: "expired" })).toMatchObject({ badge: "다시 연결 필요", note: "연결이 끝났어요.", action: "reconnect", actionLabel: "다시 연결하기" });
         expect(connectionCopy({ state: "needs-reconnect", protected: true })).toMatchObject({ note: "연결이 끊겼어요." });
@@ -34,7 +34,7 @@ describe("앱의 연결 상태", () =>
         expect(connectionCopy({ state: "connected", protected: true, missingScope: "cards.write", manageable: false })).toEqual({ badge: "연결됨", tone: "secondary", note: "권한이 더 있어야 쓸 수 있는 기능이 있어요." });
     });
 
-    it("콜백에서 실패하고 돌아오면 그 까닭을 한 줄로 세운다", () =>
+    it("콜백에서 실패하고 돌아오면 그 이유를 한 줄로 세운다", () =>
     {
         expect(connectionCopy({ state: "not-connected", protected: true }, "denied")).toMatchObject({ note: "연결을 거절했어요." });
         expect(connectionCopy({ state: "not-connected", protected: true }, "issuer")).toMatchObject({ note: "연결하지 못했어요. 다시 해 주세요." });

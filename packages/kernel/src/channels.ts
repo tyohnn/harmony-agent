@@ -16,19 +16,19 @@ import { sendMessage, startInstanceSession, type OutgoingMessage } from "./turns
 const PERSON = "사람";
 
 /**
- * 채널(10b). 팀 채널과 프로젝트 채널의 본문 메시지를 남기고, 받는 이를 골라 그 메시지 아래 스레드의 세션을 연다
+ * 채널(10b). 팀 채널과 프로젝트 채널의 본문 메시지를 남기고, 받는 이를 선택해 그 메시지 아래 스레드의 세션을 연다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 고른다.** 부른 구성원이 먼저이고, 아무도 부르지 않으면 코디네이터(팀 채널은 팀장,
+ * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 선택한다.** 호출한 구성원이 먼저이고, 아무도 호출하지 않으면 코디네이터(팀 채널은 팀장,
  *    프로젝트 채널은 프로젝트의 코디네이터 에이전트)다. 코디네이터가 없으면(팀장이 없는 팀 채널) 메시지만 남는다.
- * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 말로 간다.
+ * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 메시지로 간다.
  * ⚠ **코디네이터에게 가는 말은 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 말에는 그 스레드와 남긴 사람을 싣고
  *    (`inbound`), 코디네이터의 답은 그 스레드에 코디네이터의 줄(`ThreadReply.lines`)로 선다.
  * ⚠ 프로젝트 채널의 스레드 세션은 그 프로젝트의 세션이기도 하다(`projectId`). 사이드바의 DM 에 서지 않게 하고, 프로젝트의
  *    스레드 목록이 그대로 읽힌다.
  * ⚠ 9단계에 코디네이터에게 한 말(`project.messages`)은 스레드 하나짜리 옛 메시지(`legacy`)로 본문에 함께 선다. 그 스레드에는
  *    본문에서 답하지 않고 세션 화면에서 잇는다.
- * ⚠ 메시지를 쓰는 이는 부른 사람(`personOf`)이다. 시스템은 본문에 사람의 말을 남기지 못한다.
+ * ⚠ 메시지를 쓰는 이는 호출한 사람(`personOf`)이다. 시스템은 본문에 사람의 메시지를 남기지 못한다.
  */
 export type { ChannelMessage, ChannelScope } from "@os-playground/agents";
 
@@ -40,7 +40,7 @@ export interface ThreadReply
     readonly name: string;
     readonly status: SessionSummary["status"];
     readonly summary: string;
-    /** 그 세션에서 사람이 한 말의 수. 첫 말은 본문의 메시지이거나 스레드의 답이다 */
+    /** 그 세션에서 사람이 한 말의 수. 첫 메시지는 본문의 메시지이거나 스레드의 답이다 */
     readonly said: number;
     readonly startedAt: string;
     readonly updatedAt: string;
@@ -77,9 +77,9 @@ export interface ChannelFeed
     readonly channelSession?: ChannelSessionRef;
     /** 이 채널의 코디네이터 에이전트. 팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터다 */
     readonly coordinator?: Callable;
-    /** @멘션으로 부를 수 있는 에이전트 구성원 */
+    /** @멘션으로 멘션할 수 있는 에이전트 구성원 */
     readonly roster: ReadonlyArray<Callable>;
-    /** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트 차례다(`channel-mentions.ts`) */
+    /** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트 턴이다(`channel-mentions.ts`) */
     readonly mentionable: ReadonlyArray<ChannelMentionCandidate>;
     readonly posts: ReadonlyArray<ChannelPost>;
 }
@@ -97,7 +97,7 @@ interface Context
     readonly roster: ReadonlyArray<Callable>;
     readonly coordinator?: Callable;
     readonly names: ReadonlyMap<string, string>;
-    /** 부르는 쪽이 그 채널의 구성원이라 에이전트를 부를 수 있다(12b) */
+    /** 호출하는 쪽이 그 채널의 구성원이라 에이전트를 멘션할 수 있다(12b) */
     readonly member: boolean;
 }
 
@@ -206,7 +206,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
     };
 };
 
-/** 끝난 스레드의 표시. 끝낸 이는 종류와 이름으로 적는다(화면이 사람이면 「{이름} 님」으로 부른다) */
+/** 끝난 스레드의 표시. 끝낸 이는 종류와 이름으로 적는다(화면이 사람이면 「{이름} 님」으로 호출한다) */
 const doneOf = (closure: ThreadClosure | undefined, names: ReadonlyMap<string, string>): Pick<ChannelPost, "done"> =>
     closure === undefined ? {} : { done: { at: closure.at, type: closure.by.type, by: names.get(closure.by.type === "user" ? closure.by.userId : closure.by.instanceId) ?? PERSON, result: closure.result } };
 
@@ -229,8 +229,8 @@ const toCoordinator = async (info: ChannelInfo, message: OutgoingMessage, thread
 };
 
 /**
- * 스레드에서 답하는 이들. 연 차례의 스레드 세션에, 코디네이터가 그 스레드의 말을 처음 받은 자리의 코디네이터 줄(채널 세션)을 더한다. 받는 이를
- * 고르는 `threadReplyOf` 가 「마지막으로 부른 이」를 이 차례로 정한다.
+ * 스레드에서 답하는 이들. 연 턴의 스레드 세션에, 코디네이터가 그 스레드의 말을 처음 받은 자리의 코디네이터 줄(채널 세션)을 더한다. 받는 이를
+ * 선택하는 `threadReplyOf` 가 「마지막으로 호출한 이」를 이 차례로 정한다.
  */
 const answerers = async (info: ChannelInfo, root: ChannelMessage, config: KernelConfig): Promise<ReadonlyArray<{ readonly sessionId: string; readonly instanceId?: string; readonly own?: boolean; readonly at: string }>> =>
 {
@@ -252,7 +252,7 @@ const answerers = async (info: ChannelInfo, root: ChannelMessage, config: Kernel
 
 export type Posted =
     | { readonly kind: "posted"; readonly id: string; readonly route: Route<Callable>["kind"]; readonly sessionId?: string }
-    /** 그 채널의 구성원이 아니다. 에이전트를 부르려면 들어와야 한다(12b) */
+    /** 그 채널의 구성원이 아니다. 에이전트를 멘션하려면 들어와야 한다(12b) */
     | { readonly kind: "not-member" }
     | { readonly kind: "missing" }
     | { readonly kind: "invalid" };
@@ -263,12 +263,12 @@ const openThread = async (agent: Callable, message: OutgoingMessage, scope: { re
 
 const fits = (text: string): boolean => text.trim() !== "" && text.length <= CHANNEL_MESSAGE_LIMIT;
 
-/** 사람이 채널 본문에 남긴 말과 그 채널의 문맥. 남기지 못했으면 까닭이다 */
+/** 사람이 채널 본문에 남긴 말과 그 채널의 문맥. 남기지 못했으면 이유이다 */
 type Left =
     | { readonly kind: "left"; readonly posted: ChannelMessage; readonly context: Context; readonly person: { readonly userId: string; readonly name: string } }
     | Exclude<Posted, { readonly kind: "posted" }>;
 
-/** 부른 사람의 이름으로 채널 본문에 말을 남긴다. 받는 이는 고르지 않는다 */
+/** 호출한 사람의 이름으로 채널 본문에 말을 남긴다. 받는 이는 선택하지 않는다 */
 const leave = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date): Promise<Left> =>
 {
     if (!fits(message.text))
@@ -301,7 +301,7 @@ const leave = async (channel: ChannelScope, message: OutgoingMessage, config: Ke
         return { kind: "missing" };
     }
 
-    // ⚠ 본문에서 부른 사람에게 알린다(2026-11-09). 받는 에이전트는 부르는 쪽이 따로 고른다
+    // ⚠ 본문에서 호출한 사람에게 알린다(2026-11-09). 받는 에이전트는 호출하는 쪽이 따로 선택한다
     await notifyMentionsAfter({ channel, messageId: posted.id, channelName: context.name, text: posted.text, by: person }, config, now);
 
     return { kind: "left", posted, context, person };
@@ -333,7 +333,7 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
 
 /**
  * 채널 본문에 말을 남기고 멘션과 상관없이 그 채널의 코디네이터에게 보낸다. 코디네이터의 채널 세션이 받고 답은 이 메시지의 스레드에 선다.
- * 프로젝트 템플릿의 첫 말(`tellCoordinator`)이 쓴다(2026-11-06). 코디네이터가 없는 채널이면 말만 남고 `nobody` 다.
+ * 프로젝트 템플릿의 첫 메시지(`tellCoordinator`)가 쓴다(2026-11-06). 코디네이터가 없는 채널이면 말만 남고 `nobody` 다.
  *
  * ⚠ 글은 멘션을 빼지 않고 그대로 넘긴다. 멘션한 팀원에게 맡길지는 코디네이터가 정한다.
  */
@@ -359,7 +359,7 @@ export type Replied =
     | { readonly kind: "invalid" };
 
 /**
- * 스레드에 답한다. 부른 구성원의 세션을 잇거나 새로 열고, 아무도 부르지 않으면 그 스레드에서 마지막으로 부른 세션을 잇는다.
+ * 스레드에 답한다. 호출한 구성원의 세션을 잇거나 새로 열고, 아무도 호출하지 않으면 그 스레드에서 마지막으로 호출한 세션을 잇는다.
  * 없는 메시지면 `missing`, 받는 이가 없으면 `nobody` 다.
  */
 export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Replied | { readonly kind: "not-member" }> =>
@@ -389,7 +389,7 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
     // ⚠ 끝난 스레드에 사람이 새 말을 남기면 다시 열린 것으로 본다(10c-5)
     await reopenThread(root.id, config);
 
-    // ⚠ 받는 이가 있어 답글이 남을 때만 그 답글에서 부른 사람에게 알린다. 알림은 뿌리 메시지의 스레드를 가리킨다
+    // ⚠ 받는 이가 있어 답글이 남을 때만 그 답글에서 호출한 사람에게 알린다. 알림은 뿌리 메시지의 스레드를 가리킨다
     if (reply.kind !== "nobody" && person !== undefined)
     {
         await notifyMentionsAfter({ channel: root.channel, messageId: root.id, channelName: context.name, text: message.text, by: person }, config, now);
@@ -418,8 +418,8 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
 };
 
 /**
- * 그 배포를 스레드에 부른다. 그 스레드에 그 배포의 세션이 있으면 잇고, 없으면 연다. 세션은 (스레드, 배포)마다 하나다.
- * 코디네이터가 일을 넘기는 도구(10c)가 멘션 없이 부르는 길이다. 그 채널의 구성원이 아니거나 없는 메시지면 `missing` 이다.
+ * 그 배포를 스레드에 호출한다. 그 스레드에 그 배포의 세션이 있으면 잇고, 없으면 연다. 세션은 (스레드, 배포)마다 하나다.
+ * 코디네이터가 일을 넘기는 도구(10c)가 멘션 없이 호출하는 길이다. 그 채널의 구성원이 아니거나 없는 메시지면 `missing` 이다.
  */
 export const callIntoThread = async (messageId: string, instanceId: string, message: OutgoingMessage, config: KernelConfig): Promise<Replied> =>
 {

@@ -29,7 +29,7 @@ export interface ConversationInsights
     readonly userTurns: number;
     readonly toolCalls: number;
     readonly failedCalls: number;
-    /** 공유된 대화에서 도구마다 불린 수와 실패한 수. 많이 불린 차례다 */
+    /** 공유된 대화에서 도구마다 호출된 수와 실패한 수. 많이 호출된 턴이다 */
     readonly tools: ReadonlyArray<{ readonly tool: string; readonly calls: number; readonly failures: number }>;
     /** 세션마다 사람의 첫 메시지. 최근 세션이 앞이다 */
     readonly firstPrompts: ReadonlyArray<{ readonly sessionId: string; readonly org: string; readonly text: string }>;

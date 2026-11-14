@@ -15,10 +15,10 @@ import type { TeamTemplateView } from "@/lib/templatesApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 팀 › 템플릿으로 프로젝트 열기. 팀이 도는 템플릿의 프로젝트 템플릿대로 폴더 · 파일을 세우고, 첫 메시지가 있으면 팀 코디네이터에게 맡긴다.
+ * 팀 › 템플릿으로 프로젝트 열기. 팀이 실행되는 템플릿의 프로젝트 템플릿대로 폴더 · 파일을 세우고, 첫 메시지가 있으면 팀 코디네이터에게 맡긴다.
  * 열면 그 프로젝트의 채널로 간다.
  *
- * ⚠ 이 팀이 연 팀이 되고 코디네이터는 팀 코디네이터다. 팀 코디네이터가 없는 팀이면 열지 않는다(409). 함께할 팀과 코디네이터를 고르려면 「프로젝트 열기」를 쓴다.
+ * ⚠ 이 팀이 연 팀이 되고 코디네이터는 팀 코디네이터다. 팀 코디네이터가 없는 팀이면 열지 않는다(409). 함께할 팀과 코디네이터를 선택하려면 「프로젝트 열기」를 쓴다.
  */
 export function OpenFromTemplateDialog({ teamId, template, open, onOpenChange }: {
     readonly teamId: string;

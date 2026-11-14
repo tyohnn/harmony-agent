@@ -74,7 +74,7 @@ describe("앱 매니페스트", () =>
         expect(manifest !== undefined && hasPermission(manifest, "memory.read")).toBe(false);
     });
 
-    it("배포를 깨우는 일(agent.wake)은 설치할 때 동의받는 권한이고, 적지 않은 앱은 갖지 않는다", () =>
+    it("배포를 실행하는 일(agent.wake)은 설치할 때 동의받는 권한이고, 적지 않은 앱은 갖지 않는다", () =>
     {
         const result = decodeManifest({ ...sample, permissions: ["agent.wake"] });
         const manifest: AppManifest | undefined = result.ok ? result.manifest : undefined;
@@ -91,14 +91,14 @@ describe("앱 매니페스트", () =>
         expect(result.ok && hasPermission(result.manifest, "drive.open")).toBe(true);
     });
 
-    it("opens 의 패턴이 틀렸거나 비었거나 도구가 없으면 까닭과 함께 읽지 않는다", () =>
+    it("opens 의 패턴이 틀렸거나 비었거나 도구가 없으면 이유와 함께 읽지 않는다", () =>
     {
         expect(decodeManifest({ ...sample, opens: [{ urls: ["*://www.notion.so/*"], tool: "open_page" }] })).toEqual({ ok: false, reason: "열 수 있는 주소 「*://www.notion.so/*」의 형식이 맞지 않아요. 예: https://www.notion.so/*" });
         expect(decodeManifest({ ...sample, opens: [{ urls: [], tool: "open_page" }] }).ok).toBe(false);
         expect(decodeManifest({ ...sample, opens: [{ urls: ["https://www.notion.so/*"] }] }).ok).toBe(false);
     });
 
-    it("파일을 여는 앱은 opens 에 mediaTypes 를 적고, 틀린 형식이나 주소도 형식도 없는 줄은 까닭과 함께 읽지 않는다", () =>
+    it("파일을 여는 앱은 opens 에 mediaTypes 를 적고, 틀린 형식이나 주소도 형식도 없는 줄은 이유와 함께 읽지 않는다", () =>
     {
         const ok = decodeManifest({ ...sample, permissions: ["drive.open"], opens: [{ mediaTypes: ["application/pdf", "image/*"], tool: "show" }, { urls: ["https://www.notion.so/*"], tool: "open_page" }] });
 

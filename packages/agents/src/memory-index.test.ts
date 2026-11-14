@@ -34,7 +34,7 @@ describe("메모리 파일의 상태", () =>
         expect(touchedMeta({ name: "말투" }, daysAgo(0))).toEqual({ name: "말투", lastReferencedAt: daysAgo(0) });
     });
 
-    it("충돌은 사람이 고를 때 하나씩 걷히고, 남은 것이 없으면 칸이 사라진다", () =>
+    it("충돌은 사람이 선택할 때 하나씩 걷히고, 남은 것이 없으면 칸이 사라진다", () =>
     {
         const other = { ...contest, id: "c2" };
 
@@ -45,7 +45,7 @@ describe("메모리 파일의 상태", () =>
 
 describe("프롬프트 인덱스", () =>
 {
-    it("고정한 것이 맨 앞이고, 그다음 지금 · 충돌 · 낡음 차례이며, 같은 상태는 최근에 읽거나 고친 것이 먼저다", () =>
+    it("고정한 것이 맨 앞이고, 그다음 지금 · 충돌 · 낡음 턴이며, 같은 상태는 최근에 읽거나 고친 것이 먼저다", () =>
     {
         const files = [
             file("memory/old.md", {}, daysAgo(200)),

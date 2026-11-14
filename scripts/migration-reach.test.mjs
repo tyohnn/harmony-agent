@@ -50,7 +50,7 @@ describe("migrationTargets", () =>
         }
     });
 
-    it("스키마 · 함수 · 트리거 · 표 지우기 · 권한 거두기 · 이름 바꾸기 · search_path 는 좁히지 못한다", () =>
+    it("스키마 · 함수 · 트리거 · 표 삭제하기 · 권한 거두기 · 이름 바꾸기 · search_path 는 좁히지 못한다", () =>
     {
         for (const text of [
             "create schema dispatch;",
@@ -93,7 +93,7 @@ describe("migrationReaders", () =>
         return { rows: (readable[table] ?? []).map((role) => ({ role })) };
     };
 
-    it("표를 읽는 롤의 앱과 권한을 받은 롤의 앱만 돈다", async () =>
+    it("표를 읽는 롤의 앱과 권한을 받은 롤의 앱만 실행된다", async () =>
     {
         const files = ["supabase/migrations/1_a.sql", "supabase/migrations/2_b.sql"];
         const texts = {
@@ -111,7 +111,7 @@ describe("migrationReaders", () =>
         assert.deepEqual([...result.get(files[1]).apps], ["@os-playground/agent"]);
     });
 
-    it("지운 파일 · 로컬 DB 에 없는 표 · 로그인 스키마는 모르는 것으로 둔다", async () =>
+    it("삭제한 파일 · 로컬 DB 에 없는 표 · 로그인 스키마는 모르는 것으로 둔다", async () =>
     {
         const texts = {
             "a.sql": undefined,

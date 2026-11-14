@@ -5,7 +5,7 @@ import { blankEnvironmentDraft, decodeEnvironmentDraft, defaultEnvironmentDraft,
 import { repositoryIssues, repositoryLabel, validBranch, validRepositoryName, validRepositoryOwner, type RepositorySource } from "./environment-repository";
 
 /**
- * 환경의 저장소(2026-11-08). 조직이 깃허브 앱을 설치하며 고른 저장소 가운데 하나를 환경이 좌표(owner · name · branch)로 가리킨다.
+ * 환경의 저장소(2026-11-08). 조직이 깃허브 앱을 설치하며 선택한 저장소 가운데 하나를 환경이 좌표(owner · name · branch)로 가리킨다.
  * 연결 · 토큰 · 사람은 적지 않는다.
  */
 const draft = (repository?: RepositorySource): EnvironmentDraft => ({
@@ -18,7 +18,7 @@ const kinds = (value: EnvironmentDraft): ReadonlyArray<string> => environmentIss
 
 describe("환경의 저장소 칸", () =>
 {
-    it("저장소를 고르지 않은 환경은 지금처럼 받는다", () =>
+    it("저장소를 선택하지 않은 환경은 지금처럼 받는다", () =>
     {
         expect(kinds(draft())).toEqual([]);
         expect(decodeEnvironmentDraft(draft())).toEqual(draft());

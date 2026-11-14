@@ -5,10 +5,10 @@ import { roughTokens } from "./channel-memory";
 import type { PlacedMemory } from "./memory-folder";
 
 /**
- * 스레드에서 멘션되거나 불린 에이전트가 받는 브리핑. 첫 차례에는 채널(목적 포함) · 메모리 · 위임 · 스레드의 지금까지 · 더 꺼내 보는
- * 도구를, 다음 차례에는 지난 차례 뒤 다른 세션에 새로 온 말만 싣는다. 크기는 늘 상한 안이다.
+ * 스레드에서 멘션된 에이전트가 받는 브리핑. 첫 턴에는 채널(목적 포함) · 메모리 · 위임 · 스레드의 지금까지 · 더 꺼내 보는
+ * 도구를, 다음 턴에는 지난 턴 뒤 다른 세션에 새로 온 말만 싣는다. 크기는 늘 상한 안이다.
  *
- * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 조사. 민지가 본문에서 @조사 를 부른 스레드에 카피가 뒤에 불린다.
+ * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 조사. 민지가 본문에서 @조사 를 멘션한 스레드에 카피가 뒤에 멘션된다.
  */
 const root: ThreadLine = { at: "2026-11-05T05:00:00.000Z", who: "민지", role: "root", text: "@조사 가을 캠핑 시장을 조사해 줘" };
 const research: ReadonlyArray<ThreadLine> = [
@@ -33,9 +33,9 @@ const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
     ...extra,
 });
 
-describe("첫 차례의 브리핑", () =>
+describe("첫 턴의 브리핑", () =>
 {
-    it("채널(목적 포함) · 메모리(팀 → 에이전트) · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 틀(<channel-briefing>)로 감싼다. 목적은 채널 단락에 한 줄로 선다", () =>
+    it("채널(목적 포함) · 메모리(팀 → 에이전트) · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 프레임(<channel-briefing>)으로 감싼다. 목적은 채널 단락에 한 줄로 선다", () =>
     {
         const briefing = composeBriefing(input());
         const text = briefing?.text ?? "";
@@ -50,7 +50,7 @@ describe("첫 차례의 브리핑", () =>
         expect(briefing?.cut).toEqual([]);
     });
 
-    it("스레드의 지금까지는 멘션한 처음 말과 다른 세션의 답 · 사람의 말을 그 채널의 시간대로 적는다", () =>
+    it("스레드의 지금까지는 멘션한 처음 말과 다른 세션의 답 · 사람의 메시지를 그 채널의 시간대로 적는다", () =>
     {
         const text = composeBriefing(input())?.text ?? "";
 
@@ -74,14 +74,14 @@ describe("첫 차례의 브리핑", () =>
     {
         const text = composeBriefing(input({ tools: [...input().tools, "mcp__os__thread_done"] }))?.text ?? "";
 
-        expect(text).toContain("- mcp__os__thread_done: 맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 부르지 않는다");
+        expect(text).toContain("- mcp__os__thread_done: 맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 호출하지 않는다");
     });
 
     it("코디네이터가 연 스레드면 위임을 알리고, 목적과 그 자리의 MEMORY.md 가 없으면 없다고 적는다", () =>
     {
         const text = composeBriefing(input({ delegatedBy: "팀장", channel: { ...input().channel, purpose: " " }, memory: memoryOf("  ") }))?.text ?? "";
 
-        expect(text).toContain("코디네이터(팀장)가 이 스레드를 열어 일을 넘겼다. 첫 말이 위임장이다");
+        expect(text).toContain("코디네이터(팀장)가 이 스레드를 열어 일을 넘겼다. 첫 메시지가 위임장이다");
         expect(text).toContain("- 목적: (아직 없다)");
         expect(text).toContain("MEMORY.md(/memories/team/마케팅/MEMORY.md):\n(아직 없다)");
     });
@@ -146,7 +146,7 @@ describe("이 채널 공간에 공유받은 파일", () =>
         expect(text).toContain("mcp__os__drive_read 의 space 에 주인 공간의 번호를 주어 읽고");
     });
 
-    it("공유받은 파일이 없으면 그 단락을 두지 않고, 다음 차례(차이)에는 싣지 않는다", () =>
+    it("공유받은 파일이 없으면 그 단락을 두지 않고, 다음 턴(차이)에는 싣지 않는다", () =>
     {
         expect(composeBriefing(input())?.text).not.toContain("## 이 채널 공간에 공유받은 파일");
         expect(composeBriefing(input({ sharedFiles: shared, since: "2026-11-05T05:01:30.000Z" }))?.text).not.toContain("## 이 채널 공간에 공유받은 파일");
@@ -181,14 +181,14 @@ describe("이 채널 공간에 공유받은 파일", () =>
     });
 });
 
-describe("다음 차례의 브리핑(차이)", () =>
+describe("다음 턴의 브리핑(차이)", () =>
 {
-    it("지난 차례를 시작한 뒤 다른 세션에 새로 온 말만 싣는다. 스레드에 둘째로 불린 에이전트도 그 뒤의 말을 받는다", () =>
+    it("지난 턴을 시작한 뒤 다른 세션에 새로 온 말만 싣는다. 스레드에 둘째로 멘션된 에이전트도 그 뒤의 말을 받는다", () =>
     {
         const briefing = composeBriefing(input({ since: "2026-11-05T05:01:30.000Z" }));
 
         expect(briefing?.mode).toBe("delta");
-        expect(briefing?.text).toContain("지난 차례 뒤 이 스레드의 다른 세션에 새로 온 말이다.");
+        expect(briefing?.text).toContain("지난 턴 뒤 이 스레드의 다른 세션에 새로 온 말이다.");
         expect(briefing?.text).toContain("좋아, 카피 쪽에도 넘길게");
         expect(briefing?.text).not.toContain("캠핑 인구는");
         expect(briefing?.text).not.toContain("## 채널");
@@ -210,18 +210,18 @@ describe("코디네이터가 전한 말로 시작한 스레드의 차례(10c-4)"
 
         expect(text).toContain("## 전한 말\n- 보낸 이: 팀장(코디네이터, 채널 세션에서 mcp__os__thread_send)");
         expect(text).toContain("코디네이터에게 따로 전할 말은 mcp__os__coordinator_send 로 보낸다");
-        expect(text).toContain("사람의 말 뒤 에이전트끼리 2번째로 전한 말이다. 3번까지 전할 수 있어 이 말에서 1번 더 전할 수 있다.");
+        expect(text).toContain("사람의 메시지 뒤 에이전트끼리 2번째로 전한 말이다. 3번까지 전할 수 있어 이 말에서 1번 더 전할 수 있다.");
         expect(text).toContain("- mcp__os__coordinator_send: 코디네이터에게 말을 전한다");
     });
 
-    it("다음 차례에 새로 온 말이 없어도 전한 말이면 그것만 실은 브리핑을 붙이고, 상한에 닿았으면 더 전하지 못한다고 적는다", () =>
+    it("다음 턴에 새로 온 말이 없어도 전한 말이면 그것만 실은 브리핑을 붙이고, 상한에 닿았으면 더 전하지 못한다고 적는다", () =>
     {
         const briefing = composeBriefing(input({ since: "2026-11-05T06:00:00.000Z", relayed: { ...relayed, hops: 3 } }));
 
         expect(briefing?.mode).toBe("delta");
         expect(briefing?.text).toContain("## 전한 말");
         expect(briefing?.text).toContain("이 말에서는 더 전하지 못한다");
-        expect(briefing?.text).not.toContain("지난 차례 뒤 이 스레드의 다른 세션에 새로 온 말이다.");
+        expect(briefing?.text).not.toContain("지난 턴 뒤 이 스레드의 다른 세션에 새로 온 말이다.");
     });
 
     it("스레드에 선 전한 말은 코디네이터가 전한 말로 적는다", () =>

@@ -29,7 +29,7 @@ describe("화면 댓글의 신호를 받을 때", () =>
 
 describe("댓글 층이 선 화면의 수", () =>
 {
-    it("같은 화면을 여러 자리가 등록해도 한 화면으로 세고, 모두 거두면 지운다", () =>
+    it("같은 화면을 여러 자리가 등록해도 한 화면으로 세고, 모두 거두면 삭제한다", () =>
     {
         const once = withWatch(new Map(), "t1", 1);
         const twice = withWatch(once, "t1", 1);
@@ -42,26 +42,26 @@ describe("댓글 층이 선 화면의 수", () =>
     });
 });
 
-describe("에이전트를 부른 스레드의 처지", () =>
+describe("에이전트를 멘션한 스레드의 처지", () =>
 {
-    it("부른 스레드가 없으면 차례가 돌든 끝났든 아무 처지도 아니다", () =>
+    it("호출한 스레드가 없으면 턴이 실행되든 끝났든 아무 처지도 아니다", () =>
     {
         expect(answerState({ awaiting: false, busy: true, waited: false })).toBe("none");
         expect(answerState({ awaiting: false, busy: false, waited: true })).toBe("none");
     });
 
-    it("차례가 도는 동안은 답하는 중이다", () =>
+    it("턴이 실행되는 동안은 답하는 중이다", () =>
     {
         expect(answerState({ awaiting: true, busy: true, waited: false })).toBe("answering");
     });
 
-    it("차례가 끝났는데 답이 아직이면 기한 안에는 기다리고, 기한이 지나면 답하지 못한 것이다", () =>
+    it("턴이 끝났는데 답이 아직이면 기한 안에는 기다리고, 기한이 지나면 답하지 못한 것이다", () =>
     {
         expect(answerState({ awaiting: true, busy: false, waited: false })).toBe("settling");
         expect(answerState({ awaiting: true, busy: false, waited: true })).toBe("gave-up");
     });
 
-    it("기한은 차례가 끝나고 답이 달리기까지의 시간을 넉넉히 덮는다", () =>
+    it("기한은 턴이 끝나고 답이 달리기까지의 시간을 넉넉히 덮는다", () =>
     {
         expect(ANSWER_WAIT_MS).toBeGreaterThanOrEqual(5_000);
     });

@@ -1,7 +1,7 @@
 /**
  * 리뷰어의 보고를 `.pr-check/reviews/<리뷰어>.json` 에 남기는 꼴과 그 판정이다. 보고서(`report.mjs`)가 읽는다.
  *
- * 리뷰어는 글로 보고하고, 부른 쪽이 그 글을 아래 꼴의 JSON 으로 옮겨 `npm run pr:review -- record` 로 남긴다.
+ * 리뷰어는 글로 보고하고, 호출한 쪽이 그 글을 아래 꼴의 JSON 으로 옮겨 `npm run pr:review -- record` 로 남긴다.
  *
  *   { "summary": "구조 ✗1 · … · 클린 코드 △1",
  *     "findings": [
@@ -10,10 +10,10 @@
  *         "question": "…할까요?", "options": [{ "label": "고친다", "consequence": "…" }, { "label": "둔다", "consequence": "…" }],
  *         "recommended": 0, "why": "…" } ] }
  *
- * 리뷰어가 볼 것이 없었으면(화면 글이 바뀌지 않았다 등) `{ "notApplicable": "까닭" }` 하나만 남긴다. 빈칸으로 두지 않는다.
+ * 리뷰어가 볼 것이 없었으면(화면 글이 바뀌지 않았다 등) `{ "notApplicable": "이유" }` 하나만 남긴다. 빈칸으로 두지 않는다.
  */
 
-/** 보고서가 아는 리뷰어다. 차례가 보고서의 줄 차례다 */
+/** 보고서가 아는 리뷰어다. 턴이 보고서의 줄 차례다 */
 export const REVIEWERS = {
     convention: { label: "규약 리뷰어", source: ".claude/agents/convention-reviewer.md" },
     security: { label: "보안 리뷰어", source: ".claude/agents/security-reviewer.md" },
@@ -34,7 +34,7 @@ const text = (value, name) =>
 };
 
 /**
- * 정하지 않은 △ 는 사람에게 묻는 카드로 선다. 물음과 선택지 둘 이상과 추천 하나가 없으면 카드를 세울 수 없으므로 받지 않는다
+ * 정하지 않은 △ 는 사람에게 묻는 카드로 선다. 질문과 선택지 둘 이상과 추천 하나가 없으면 카드를 세울 수 없으므로 받지 않는다
  */
 const decision = (finding, label) =>
 {
@@ -59,7 +59,7 @@ const decision = (finding, label) =>
 };
 
 /**
- * 부른 쪽이 옮긴 보고를 검사해 남길 꼴로 다듬는다. 지적에는 1부터 번호를 붙인다
+ * 호출한 쪽이 옮긴 보고를 검사해 남길 꼴로 다듬는다. 지적에는 1부터 번호를 붙인다
  *
  * @param {string} reviewer `REVIEWERS` 의 키
  * @param {unknown} input 옮긴 보고

@@ -5,7 +5,7 @@ import { decodeTemplate, sameTemplate, templateOutcome, validateTemplate, type T
 import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 
 /**
- * 팀 템플릿의 검사(11단계). 다른 조직이 넣어 바로 도는 팀을 만들 수 있는 템플릿인지 저장하기 전에 가린다.
+ * 팀 템플릿의 검사(11단계). 다른 조직이 넣어 바로 실행되는 팀을 만들 수 있는 템플릿인지 저장하기 전에 가린다.
  * 검사는 모든 문제를 한 번에 돌려준다. 저장 화면이 고칠 곳을 한꺼번에 보여 주기 위해서다.
  */
 const kinds = (template: Template): ReadonlyArray<string> => validateTemplate(template).map((issue) => `${issue.kind} ${issue.at}`);
@@ -28,7 +28,7 @@ describe("템플릿의 검사", () =>
         expect(kinds({ ...leaderless, name: " ", members: [], schedules: [], project: { ...SEO_GEO_TEAM.project, schedules: [] } })).toEqual(["empty_name name", "no_members members"]);
     });
 
-    it("팀원의 열쇠는 비지 않고 겹치지 않는다. 팀장과 일정이 팀원을 열쇠로 가리키기 때문이다", () =>
+    it("팀원의 키는 비지 않고 겹치지 않는다. 팀장과 일정이 팀원을 키로 가리키기 때문이다", () =>
     {
         const twin = { ...SEO_GEO_TEAM.members[1], key: "researcher" } as Template["members"][number];
 
@@ -44,7 +44,7 @@ describe("템플릿의 검사", () =>
             .toEqual(["unknown_lead lead", "unknown_member schedules.ghost", "unknown_member project.schedules[0]"]);
     });
 
-    it("한 팀원의 팀 일정은 하나이고, 일정이 있는 팀원은 첫 말을 따로 두지 않는다. 배포 하나가 일정 하나와 첫 말 하나를 들기 때문이다", () =>
+    it("한 팀원의 팀 일정은 하나이고, 일정이 있는 팀원은 첫 메시지를 따로 두지 않는다. 배포 하나가 일정 하나와 첫 메시지 하나를 들기 때문이다", () =>
     {
         const again = { member: "researcher", expression: "0 9 * * 3", timezone: "Asia/Seoul", message: "수요일에도 찾아 주세요" };
         const talkative = { ...member, initialMessage: "안녕하세요" } as Template["members"][number];
@@ -60,7 +60,7 @@ describe("템플릿의 검사", () =>
         expect(kinds({ ...SEO_GEO_TEAM, schedules: [broken] })).toEqual(["invalid_cron schedules.researcher", "invalid_timezone schedules.researcher", "empty_message schedules.researcher"]);
     });
 
-    it("팀 공간의 틀과 프로젝트 템플릿의 경로는 드라이브의 경로 규칙을 따르고 겹치지 않으며, 파일은 1MB 를 넘지 않는다", () =>
+    it("팀 공간의 프레임과 프로젝트 템플릿의 경로는 드라이브의 경로 규칙을 따르고 겹치지 않으며, 파일은 1MB 를 넘지 않는다", () =>
     {
         const space = [{ path: "../밖.md", content: "" }, { path: "a.md", content: "하나" }, { path: "a.md", content: "둘" }, { path: "큰.md", content: "a".repeat(1024 * 1024 + 1) }];
 
@@ -68,7 +68,7 @@ describe("템플릿의 검사", () =>
             .toEqual(["invalid_path space/../밖.md", "duplicate_path space/a.md", "too_large space/큰.md", "invalid_path project.folders//원고", "invalid_path project/원고/"]);
     });
 
-    it("채울 칸의 이름은 자리표시에 쓸 수 있는 글자이고 겹치지 않는다. 고르는 칸은 고를 것을 두고, 기본값은 그 칸의 규칙을 지난다", () =>
+    it("채울 칸의 이름은 자리표시에 쓸 수 있는 글자이고 겹치지 않는다. 선택하는 칸은 선택할 것을 두고, 기본값은 그 칸의 규칙을 지난다", () =>
     {
         const variables: Template["variables"] = [
             { name: "회사 이름", label: "회사", kind: "text", required: true },

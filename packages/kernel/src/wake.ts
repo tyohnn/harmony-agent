@@ -17,17 +17,17 @@ import { publish } from "./outbound";
 import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
 
 /**
- * 깨우기(8단계). 사람이 부르지 않아도 배포가 세션을 연다. 일정(cron)과 들어오는 웹훅 둘이 깨우고, 「지금 실행」도 같은 길을 지난다.
- * 9단계부터는 앱이 청한 다시 깨우기도 시계(`tick`)가 웹훅의 길로 깨운다.
+ * 실행하기(8단계). 사람이 호출하지 않아도 배포가 세션을 연다. 일정(cron)과 들어오는 웹훅 둘이 실행하고, 「지금 실행」도 같은 길을 지난다.
+ * 9단계부터는 앱이 청한 재실행도 시계(`tick`)가 웹훅의 길로 실행한다.
  *
- * ⚠ **깨울 때마다 실행 한 줄을 먼저 잡는다.** 장부가 같은 배포의 같은 예약 시각 · 같은 웹훅 사건 번호를 한 번만 받으므로, 깨우는
+ * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** 장부가 같은 배포의 같은 예약 시각 · 같은 웹훅 이벤트 번호를 한 번만 받으므로, 실행하는
  *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 번 온 웹훅) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
- * ⚠ **실행은 세션을 열었는지로 끝난다**(Managed Agents 의 `deployment_run`). 세션이 끝났는지는 그 세션의 사건이 말한다.
- * ⚠ 일정과 웹훅이 깨운 실행은 `deployment_run.*` 사건을 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
+ * ⚠ **실행은 세션을 열었는지로 끝난다**(Managed Agents 의 `deployment_run`). 세션이 끝났는지는 그 세션의 이벤트가 말한다.
+ * ⚠ 일정과 웹훅이 실행한 실행은 `deployment_run.*` 이벤트를 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
  *    상태를 바꾸면 `deployment.paused` · `unpaused` · `archived` 를 알린다.
  * ⚠ 시계는 넣어 준다(`now`). 테스트가 9시를 흉내 낼 수 있게 하려는 것이다.
- * ⚠ 서버 안에서 30초마다 깨우는 것은 로컬 개발용이다(`startScheduler`). 배포한 서버는 함수가 잠들기 때문에 Vercel Cron 이나
- *    Workflow 가 같은 `tick` 을 부르게 한다.
+ * ⚠ 서버 안에서 30초마다 실행하는 것은 로컬 개발용이다(`startScheduler`). 배포한 서버는 함수가 잠들기 때문에 Vercel Cron 이나
+ *    Workflow 가 같은 `tick` 을 호출하게 한다.
  */
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
@@ -45,11 +45,11 @@ const ARCHIVED_AGENT: RunError = { type: "agent_archived_error", message: "배�
 const opened = (started: StartedSession | undefined): RunOutcome => (started === undefined ? { error: MISSING_AGENT } : { sessionId: started.id });
 
 /**
- * 배포의 초기 메시지로 새 세션을 연다. 배포의 실행이라 연 사람을 적지 않는다(청중은 조직). 「지금 실행」이면 누른 사람이 첫 말의 보낸 이로 남는다.
+ * 배포의 초기 메시지로 새 세션을 연다. 배포의 실행이라 연 사람을 적지 않는다(청중은 조직). 「지금 실행」이면 누른 사람이 첫 메시지의 보낸 이로 남는다.
  */
 const openWith = async (deployment: Instance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
 {
-    // ⚠ 보관한 에이전트의 배포는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 까닭을 바로 말한다
+    // ⚠ 보관한 에이전트의 배포는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 이유를 바로 말한다
     if ((await config.store.getAgent(config.tenantId, deployment.agentId))?.archived === true)
     {
         return { error: ARCHIVED_AGENT };
@@ -70,7 +70,7 @@ export type StatusResult =
     | "archived"
     /** 팀 코디네이터거나 프로젝트의 코디네이터라 보관하지 않았다. 먼저 다른 에이전트로 코디네이터를 바꿔야 한다 */
     /**
-     * ⚠ `channels` 는 부르는 쪽이 볼 수 있는 채널만이고, 볼 수 없는 채널은 `hidden` 에 수로만 센다(보안 리뷰 2026-11-06). 보관을 막는 판정은 조직의
+     * ⚠ `channels` 는 호출하는 쪽이 볼 수 있는 채널만이고, 볼 수 없는 채널은 `hidden` 에 수로만 센다(보안 리뷰 2026-11-06). 보관을 막는 판정은 조직의
      *    모든 채널로 하지만, 거절의 답으로 비공개 채널의 이름 · 번호가 새면 안 된다.
      */
     | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel>; readonly hidden: number }
@@ -135,7 +135,7 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
         announce(statusEventType(action), id, config, now);
     }
 
-    // ⚠ 보관한 배포는 다시 깨어나지 않으므로 그 배포를 깨우던 앱 이벤트 구독을 앱에 끊는다고 알리고 지우고, 앱에 등록한 에이전트 계정을 거두고(RFC 7592),
+    // ⚠ 보관한 배포는 다시 깨어나지 않으므로 그 배포를 실행하던 앱 이벤트 구독을 앱에 끊는다고 알리고 삭제하고, 앱에 등록한 에이전트 계정을 거두고(RFC 7592),
     //    그 배포의 컴퓨터를 멈춘다
     if (updated !== undefined && updated !== "archived" && updated.status === "archived")
     {
@@ -153,7 +153,7 @@ export const setHookTarget = async (id: string, hookTarget: HookTarget, config: 
 
 /**
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
- * 일정이 깨웠는데 고쳐야만 다시 돌 수 있는 실패면 그 오류를 까닭으로 배포를 멈춘다.
+ * 일정이 실행했는데 고쳐야만 다시 실행될 수 있는 실패면 그 오류를 이유로 배포를 멈춘다.
  */
 const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<DeploymentRun, "scheduledAt" | "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
 {
@@ -193,11 +193,11 @@ const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<Dep
 };
 
 /**
- * 일정이 깨운다. 이 테넌트의 배포 가운데 지금 돌 예약 시각이 있는 것마다 실행을 잡고 초기 메시지로 세션을 연다. 이번에 잡은 실행을
+ * 일정이 실행한다. 이 테넌트의 배포 가운데 지금 실행될 예약 시각이 있는 것마다 실행을 잡고 초기 메시지로 세션을 연다. 이번에 잡은 실행을
  * 돌려준다.
  *
- * ⚠ 깨우는 쪽이 늦어도 유예(90초) 안의 마지막 시각 하나만 돈다. 지난 실행은 몰아서 돌리지 않는다.
- * ⚠ 로그인이 들어오기 전이라 이 창의 테넌트 하나만 본다. 여러 테넌트를 돌릴 때는 테넌트마다 부른다.
+ * ⚠ 실행하는 쪽이 늦어도 유예(90초) 안의 마지막 시각 하나만 실행된다. 지난 실행은 몰아서 실행하지 않는다.
+ * ⚠ 로그인이 들어오기 전이라 이 창의 테넌트 하나만 본다. 여러 테넌트를 실행할 때는 테넌트마다 호출한다.
  */
 export const tick = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DeploymentRun>> =>
 {
@@ -225,11 +225,11 @@ export const tick = async (config: KernelConfig, now: Date = new Date(), graceMs
 };
 
 /**
- * 앱이 청한 다시 깨우기(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포를 깨운다. 깨운 실행을 돌려준다.
+ * 앱이 청한 재실행(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포를 실행한다. 실행한 실행을 돌려준다.
  *
- * ⚠ 앱 이벤트(8b)와 같은 길(`wakeByEvent`)을 지난다. 웹훅 실행이고, 사건 번호가 `app-schedule/<번호>` 라 깨우는 쪽이 둘이어도 실행은
+ * ⚠ 앱 이벤트(8b)와 같은 길(`wakeByEvent`)을 지난다. 웹훅 실행이고, 이벤트 번호가 `app-schedule/<번호>` 라 실행하는 쪽이 둘이어도 실행은
  *    하나이며, 같은 분의 일정 실행과 겹치지 않는다. 멈춘 배포 · 보관한 배포 · 없는 배포의 것은 건너뛴 것으로 끝낸다.
- * ⚠ 일정과 달리 늦게 와도 버리지 않는다. 한 번만 청한 것이라 서버가 꺼져 있다 켜지면 그때 깨운다.
+ * ⚠ 일정과 달리 늦게 와도 버리지 않는다. 한 번만 청한 것이라 서버가 꺼져 있다 켜지면 그때 실행한다.
  */
 const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArray<DeploymentRun>> =>
 {
@@ -260,8 +260,8 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
 /**
  * 배포를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 열고 수동 실행으로 남긴다.
  *
- * ⚠ **「지금 실행」은 배포의 실행이다**(사람의 결정, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 깨운 실행과 같이 조직의 청중으로 셈하고, 누른 사람은
- *    그 실행을 시작한 사람(첫 말의 `by`)으로만 남아 그 차례의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 배포가 맡은 채널의 공간에 쓰지 못한다.
+ * ⚠ **「지금 실행」은 배포의 실행이다**(사람의 결정, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 실행한 실행과 같이 조직의 청중으로 셈하고, 누른 사람은
+ *    그 실행을 시작한 사람(첫 메시지의 `by`)으로만 남아 그 턴의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 배포가 맡은 채널의 공간에 쓰지 못한다.
  * 없는 배포 · 보관한 배포 · 초기 메시지가 없는 배포면 실행을 남기지 않고 `undefined` 다. 멈춘 배포도 지금 실행은 된다.
  */
 export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | undefined> =>
@@ -300,7 +300,7 @@ const payloadOf = (body: string, name: string): { readonly parsed: unknown; read
  * 웹훅의 말을 보낸다. 마지막 세션을 잇는 배포는 그 세션에 이어 말하고, 그 세션이 없으면 새로 연다.
  *
  * ⚠ **잇는 세션은 배포의 실행으로 연 세션뿐이다**(보안 리뷰 2026-11-08). 사람이 연 세션(DM)이나 채널의 세션을 이으면 밖에서 온 말이 그 대화를 보는
- *    사람의 범위로 돌아, 그 사람만 볼 수 있는 채널 · 드라이브 · 기억을 꺼낸다(12b).
+ *    사람의 범위로 실행되어, 그 사람만 볼 수 있는 채널 · 드라이브 · 기억을 꺼낸다(12b).
  */
 const deliver = async (deployment: Instance, message: OutgoingMessage, target: HookTarget, config: KernelConfig): Promise<RunOutcome> =>
 {
@@ -321,31 +321,31 @@ export type EventResult =
     | { readonly kind: "duplicate" }
     | { readonly kind: "ran"; readonly run: DeploymentRun };
 
-/** 배포를 깨우는 사건 하나. 말 · 이을 곳 · 출처를 주지 않으면 배포의 들어오는 웹훅과 같이 다룬다 */
+/** 배포를 실행하는 이벤트 하나. 말 · 이을 곳 · 출처를 주지 않으면 배포의 들어오는 웹훅과 같이 다룬다 */
 export interface WakeEvent
 {
-    /** 실행의 사건 번호. 같은 배포에서 같은 번호는 한 번만 실행으로 잡힌다 */
+    /** 실행의 이벤트 번호. 같은 배포에서 같은 번호는 한 번만 실행으로 잡힌다 */
     readonly id: string;
     readonly body: string;
     /** 보낼 말. 없으면 본문의 `message`, 그다음 초기 메시지다 */
     readonly text?: string;
-    /** 새 세션을 열지 마지막 세션을 이을지. 없으면 배포가 고른 대로다 */
+    /** 새 세션을 열지 마지막 세션을 이을지. 없으면 배포가 선택한 대로다 */
     readonly target?: HookTarget;
-    /** 설치한 앱이 깨웠으면 그 앱. MCP Events 의 사건이면 본문이 `app-event.json`, 앱이 청한 다시 깨우기면 `app-schedule.json` 으로 붙는다 */
+    /** 설치한 앱이 실행했으면 그 앱. MCP Events 의 이벤트이면 본문이 `app-event.json`, 앱이 청한 재실행이면 `app-schedule.json` 으로 붙는다 */
     readonly source?: RunSource;
-    /** 본문을 붙일 첨부 파일의 이름(확장자 없이). 없으면 `webhook` 이고, 앱이 깨웠으면 `app-event` · `app-schedule` 다 */
+    /** 본문을 붙일 첨부 파일의 이름(확장자 없이). 없으면 `webhook` 이고, 앱이 실행했으면 `app-event` · `app-schedule` 다 */
     readonly attachment?: string;
-    /** 깨운 차례의 모델 · 노력 · 권한 방식. 없으면 커널의 기본값이다 */
+    /** 실행한 턴의 모델 · 노력 · 권한 방식. 없으면 커널의 기본값이다 */
     readonly options?: TurnOptions;
 }
 
 /**
- * 사건 하나로 배포를 깨운다. 어떻게 인증했는지는 묻지 않는다. 서명을 확인한 웹훅(`receiveHook`)과, 설치한 앱의 MCP Events 를 받아
- * 구독에 짝지은 콜백(`receiveAppEvent`)이 부른다.
+ * 이벤트 하나로 배포를 실행한다. 어떻게 인증했는지는 묻지 않는다. 서명을 확인한 웹훅(`receiveHook`)과, 설치한 앱의 MCP Events 를 받아
+ * 구독에 짝지은 콜백(`receiveAppEvent`)이 호출한다.
  *
- * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 차례다. 셋 다 없으면 실패한 실행을 남기되 배포를 멈추지는 않는다.
- * ⚠ 본문은 첨부 파일 하나로 붙인다. 배포가 고른 대로 새 세션을 열거나(기본) 마지막 세션에 이어 말한다.
- * ⚠ 같은 사건 번호로 다시 온 사건은 실행을 다시 잡지 않는다(`duplicate`).
+ * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 턴이다. 셋 다 없으면 실패한 실행을 남기되 배포를 멈추지는 않는다.
+ * ⚠ 본문은 첨부 파일 하나로 붙인다. 배포가 선택한 대로 새 세션을 열거나(기본) 마지막 세션에 이어 말한다.
+ * ⚠ 같은 이벤트 번호로 다시 온 이벤트는 실행을 다시 잡지 않는다(`duplicate`).
  */
 export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config: KernelConfig, now: Date = new Date()): Promise<EventResult> =>
 {
@@ -373,7 +373,7 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
 export type HookResult = { readonly kind: "rejected"; readonly reason: Exclude<HookVerdict, "ok"> } | Exclude<EventResult, { readonly kind: "missing" }>;
 
 /**
- * 들어오는 웹훅으로 깨운다. Standard Webhooks 서명을 확인한 뒤 `wakeByEvent` 에 넘긴다.
+ * 들어오는 웹훅으로 실행한다. Standard Webhooks 서명을 확인한 뒤 `wakeByEvent` 에 넘긴다.
  *
  * ⚠ 없는 배포 · 비밀을 만들지 않은 배포 · 틀린 서명은 모두 같은 거절(`invalid`)로 답한다. 어느 배포가 있는지 밖에서 알 수 없게 한다.
  * ⚠ 같은 `webhook-id` 로 다시 온 요청은 `duplicate` 다. 보낸 쪽이 다시 보내지 않게 창구는 성공으로 답한다.
@@ -405,7 +405,7 @@ export const hookSecret = async (id: string, options: { readonly rotate: boolean
         return undefined;
     }
 
-    // ⚠ 하모니는 조직이 깨우는 길을 열지 못한다(2026-11-08). 비밀이 없으면 들어오는 웹훅은 서명을 확인하지 못해 받지 않는다
+    // ⚠ 하모니는 조직이 실행하는 길을 열지 못한다(2026-11-08). 비밀이 없으면 들어오는 웹훅은 서명을 확인하지 못해 받지 않는다
     if (await isManagedDeployment(id, config))
     {
         return "managed";
@@ -430,10 +430,10 @@ export const deploymentRuns = async (id: string, config: KernelConfig, limit = 2
 const holder = globalThis as typeof globalThis & { osPlaygroundScheduler?: () => void };
 
 /**
- * 서버 안에서 일정을 깨운다. `intervalMs` 마다 할 일(`jobs`)을 차례로 부르고, 앞의 깨우기가 아직 돌면 이번 것은
- * 건너뛴다. 할 일 하나가 실패해도 다음 할 일은 돈다. 돌려준 함수로 멈춘다.
+ * 서버 안에서 일정을 실행한다. `intervalMs` 마다 할 일(`jobs`)을 차례로 호출하고, 앞의 실행하기가 아직 실행되면 이번 것은
+ * 건너뛴다. 할 일 하나가 실패해도 다음 할 일은 실행된다. 돌려준 함수로 멈춘다.
  *
- * ⚠ 로컬 개발용이다. 한 프로세스에 하나만 돈다(`globalThis`). 다시 부르면 앞의 것을 멈추고 새로 건다.
+ * ⚠ 로컬 개발용이다. 한 프로세스에 하나만 실행된다(`globalThis`). 다시 호출하면 앞의 것을 멈추고 새로 건다.
  */
 export const startScheduler = (options: { readonly intervalMs?: number; readonly jobs: ReadonlyArray<() => Promise<unknown>> }): (() => void) =>
 {
@@ -450,7 +450,7 @@ export const startScheduler = (options: { readonly intervalMs?: number; readonly
         }
 
         running = true;
-        void jobs.reduce<Promise<unknown>>((previous, job) => previous.then(() => job()).catch((error: unknown) => console.error("[kernel] 일정을 깨우지 못했어요", error)), Promise.resolve())
+        void jobs.reduce<Promise<unknown>>((previous, job) => previous.then(() => job()).catch((error: unknown) => console.error("[kernel] 일정을 실행하지 못했어요", error)), Promise.resolve())
             .finally(() =>
             {
                 running = false;

@@ -21,7 +21,7 @@ import { callWidgetTool } from "./widget-calls";
 
 /**
  * ChatGPT Apps SDK 와 견주어 채운 것(커널 쪽): 도구의 `securitySchemes`, 도구 결과의 `mcp/www_authenticate`, `openai/profile` 의 계정,
- * 화면이 부른 도구의 힌트, 모델의 맥락에서 빼는 도구, 화면 상태의 그림. 앱 서버는 시험 앱 서버의 섞인 인증 모드(`testing/mixed-tools.ts`)다.
+ * 화면이 호출한 도구의 힌트, 모델의 맥락에서 빼는 도구, 화면 상태의 그림. 앱 서버는 시험 앱 서버의 섞인 인증 모드(`testing/mixed-tools.ts`)다.
  */
 const TEST_KEY = Buffer.alloc(32, 9).toString("base64");
 const saved = { key: process.env.KERNEL_VAULT_KEY, publicUrl: process.env.OS_PUBLIC_URL };
@@ -39,7 +39,7 @@ const start = async (options: Partial<OAuthAppOptions> = {}): Promise<OAuthApp> 
     return server;
 };
 
-/** 사람의 브라우저 대신 인가 주소를 부르고 넘겨받은 콜백을 커널에 준다. 조직 공개 줄을 맺는다(로컬 조직의 소유자가 부른다) */
+/** 사람의 브라우저 대신 인가 주소를 호출하고 넘겨받은 콜백을 커널에 준다. 조직 공개 줄을 맺는다(로컬 조직의 소유자가 호출한다) */
 const connect = async (appId = "mixed-app"): Promise<URLSearchParams> =>
 {
     const started = await startAppConnect(appId, { holder: ORG_HOLDER }, config);
@@ -115,7 +115,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect(await appConnection({ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }, ORG_HOLDER, config)).toMatchObject({ state: "connected", protected: true, account: { id: "u1", label: "김하나" } });
     });
 
-    it("연결하지 않은 앱의 oauth2 도구를 화면이 부르면 서버에 보내지 않고 연결부터 청하고, noauth 를 함께 적은 도구는 연결 없이 부른다", async () =>
+    it("연결하지 않은 앱의 oauth2 도구를 화면이 호출하면 서버에 보내지 않고 연결부터 청하고, noauth 를 함께 적은 도구는 연결 없이 호출한다", async () =>
     {
         const app = await start();
 
@@ -132,7 +132,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toBeUndefined();
     });
 
-    it("도구 하나가 범위가 모자라면 그 도구만 막히고 같은 연결의 다른 도구는 그대로 불린다", async () =>
+    it("도구 하나가 범위가 모자라면 그 도구만 막히고 같은 연결의 다른 도구는 그대로 호출된다", async () =>
     {
         const app = await start({ grantScope: "cards.read" });
 
@@ -171,7 +171,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect(turn.disallowedTools).not.toContain("mcp__mixed-app__read_conversation");
     });
 
-    it("권한 더 받기로 범위를 받으면 막힌 도구가 다시 불린다", async () =>
+    it("권한 더 받기로 범위를 받으면 막힌 도구가 다시 호출된다", async () =>
     {
         const app = await start({ grantScope: "cards.read" });
 
@@ -212,7 +212,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect(await callWidgetTool("mixed-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
     });
 
-    it("실물 차례는 화면만 부르는 도구(openai/visibility: private)와 연결하지 않은 앱의 oauth2 도구를 모델의 맥락에서 빼고, 묻지 않는 도구에도 넣지 않는다", async () =>
+    it("실물 턴은 화면만 호출하는 도구(openai/visibility: private)와 연결하지 않은 앱의 oauth2 도구를 모델의 맥락에서 빼고, 묻지 않는 도구에도 넣지 않는다", async () =>
     {
         const app = await start();
         const turn = await appTurn([{ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }], "s1", context(), config);
@@ -221,7 +221,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect([...turn.allowedTools].sort()).toEqual(["mcp__mixed-app__list_cards", "mcp__mixed-app__read_conversation"]);
     });
 
-    it("연결한 뒤의 실물 차례는 받은 범위로 부를 수 있는 oauth2 도구를 모델에 돌려준다", async () =>
+    it("연결한 뒤의 실물 턴은 받은 범위로 호출할 수 있는 oauth2 도구를 모델에 돌려준다", async () =>
     {
         const app = await start();
 
@@ -234,7 +234,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
     });
 });
 
-describe("화면이 부른 도구의 힌트", () =>
+describe("화면이 호출한 도구의 힌트", () =>
 {
     it("_meta 에 앱마다 다른 가명(openai/subject · openai/organization) · 세션의 가명 · 좌표 없는 지역을 싣는다", async () =>
     {
@@ -258,7 +258,7 @@ describe("화면이 부른 도구의 힌트", () =>
     });
 });
 
-describe("모델이 부른 앱 도구의 도전과 화면 상태의 그림", () =>
+describe("모델이 호출한 앱 도구의 도전과 화면 상태의 그림", () =>
 {
     it("도구 결과를 실은 SDK 메시지의 tool_use_result 에서 mcp/www_authenticate 도전을 읽고, 다른 호출의 결과는 보지 않는다", () =>
     {
@@ -278,25 +278,25 @@ describe("모델이 부른 앱 도구의 도전과 화면 상태의 그림", () 
             { fileId: "file_a", name: "board.png", mediaType: "image/png", size: 3, path: ".attachments/1-board.png", source: "widget" },
             { fileId: "file_b", name: "memo.txt", mediaType: "text/plain", size: 3, path: ".attachments/2-memo.txt", source: "widget" },
         ];
-        const contexts: ReadonlyArray<AppContext> = [{ appId: "todo", toolUseId: "t1", source: "state", text: "골랐어요", images: ["file_a", "file_b", "file_made_up"] }];
+        const contexts: ReadonlyArray<AppContext> = [{ appId: "todo", toolUseId: "t1", source: "state", text: "선택했어요", images: ["file_a", "file_b", "file_made_up"] }];
 
         expect(widgetImages(contexts, files)).toEqual([{ kind: "image", name: "board.png", mediaType: "image/png", size: 3, path: ".attachments/1-board.png" }]);
     });
 
-    it("그림이 붙은 화면 상태의 틀에는 몇 장인지만 적고 번호는 싣지 않는다", () =>
+    it("그림이 붙은 화면 상태의 프레임에는 몇 장인지만 적고 번호는 싣지 않는다", () =>
     {
-        expect(withAppContext("봐 줘", [{ appId: "todo", toolUseId: "t1", source: "state", text: "골랐어요", images: ["file_a"] }])).toBe("<widget-state app=\"todo\" images=\"1\">\n골랐어요\n</widget-state>\n\n봐 줘");
+        expect(withAppContext("봐 줘", [{ appId: "todo", toolUseId: "t1", source: "state", text: "선택했어요", images: ["file_a"] }])).toBe("<widget-state app=\"todo\" images=\"1\">\n선택했어요\n</widget-state>\n\n봐 줘");
     });
 });
 
 /**
  * 실물 녹취로 잰 모델 길의 도전. 녹취는 본보기 앱의 섞인 인증 자리(`/mixed/mcp`)를 `cards.read` 만으로 연결하고, `securitySchemes` 를 적지 않은
- * `clear_done_cards` 를 Haiku 가 부르게 해 떴다. 앱은 오류 결과의 `_meta["mcp/www_authenticate"]` 에 `insufficient_scope` 도전을 실었다.
+ * `clear_done_cards` 를 Haiku 가 호출하게 해 떴다. 앱은 오류 결과의 `_meta["mcp/www_authenticate"]` 에 `insufficient_scope` 도전을 실었다.
  *
  * ⚠ 녹취의 도구 이름(`mcp__todo-mixed__clear_done_cards`)은 시험 앱 서버에서 같은 성격의 도구(`export_cards`: 적지 않음 · `cards.write` 가 없으면
  *    도전)로 옮겨 낸다. SDK 메시지(`raw`)는 녹취 그대로다.
  */
-describe("실물 녹취 · 모델이 부른 앱 도구의 오류 결과에 실린 도전", () =>
+describe("실물 녹취 · 모델이 호출한 앱 도구의 오류 결과에 실린 도전", () =>
 {
     const recordingRoot = findRoot(process.cwd());
     const recorded = decodeRecording(readFileSync(join(recordingRoot, "recordings", "20261106-015200.jsonl"), "utf8"), { cwd: "/tmp/os-playground/sessions/test", root: recordingRoot });
@@ -317,7 +317,7 @@ describe("실물 녹취 · 모델이 부른 앱 도구의 오류 결과에 실�
         expect(JSON.stringify((returned?.raw as { message?: unknown } | undefined)?.message)).not.toContain("mcp/www_authenticate");
     });
 
-    it("녹취의 SDK 메시지를 실물 차례의 앱에 넣으면 그 도전이 연결은 그대로 두고 그 도구만 막으며, 다음 차례는 그 도구만 모델에게서 뺀다", async () =>
+    it("녹취의 SDK 메시지를 실물 턴의 앱에 넣으면 그 도전이 연결은 그대로 두고 그 도구만 막으며, 다음 턴은 그 도구만 모델에게서 뺀다", async () =>
     {
         const app = await start({ grantScope: "cards.read" });
 

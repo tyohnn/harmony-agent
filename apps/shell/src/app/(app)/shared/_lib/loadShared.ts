@@ -8,9 +8,9 @@ import { sharedOpeningOf, UNREAD, type SharedOpening } from "@/lib/shareResult";
 import { readRoute, requestOrigin } from "../../_lib/route";
 
 /**
- * 공유한 화면 하나가 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 공유한 화면 하나가 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ 볼 수 없는 공유(다른 조직 · 끝낸 공유 · 만든 사람이 조직에서 빠진 공유)는 창구가 404 로 답하고, 화면은 까닭의 글 대신 「이 링크로는 화면을 찾을 수 없어요.」 한 줄을 그린다.
+ * ⚠ 볼 수 없는 공유(다른 조직 · 끝낸 공유 · 만든 사람이 조직에서 빠진 공유)는 창구가 404 로 답하고, 화면은 이유의 글 대신 「이 링크로는 화면을 찾을 수 없어요.」 한 줄을 그린다.
  */
 export const loadShared = async (id: string): Promise<Sent<SharedOpening>> =>
 {

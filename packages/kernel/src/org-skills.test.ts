@@ -61,7 +61,7 @@ describe("스킬 만들기", () =>
         expect(made.ok && made.value.skill.createdBy).toBe(me.principal.kind === "person" ? me.principal.userId : "");
     });
 
-    it("글이 서지 않으면 스킬도 세우지 않고 까닭을 해요체로 답한다", async () =>
+    it("글이 서지 않으면 스킬도 세우지 않고 이유를 해요체로 답한다", async () =>
     {
         expect(await createOrgSkill("korean-commit", "그냥 글", me)).toEqual({ ok: false, reason: "SKILL.md 맨 앞에 name 과 description 을 적어 주세요.", status: 400 });
         expect(await createOrgSkill("Bad", body("Bad"), me)).toMatchObject({ ok: false, status: 400 });
@@ -79,7 +79,7 @@ describe("스킬 만들기", () =>
         expect(await createOrgSkill("korean-commit", body("korean-commit"), me)).toMatchObject({ ok: false, status: 409 });
     });
 
-    it("사람 없이 도는 길은 스킬을 만들지 못한다", async () =>
+    it("사람 없이 실행되는 길은 스킬을 만들지 못한다", async () =>
     {
         const system = kernelFor(me.tenantId, { kind: "system", via: "schedule" }, me);
 
@@ -218,7 +218,7 @@ describe("폴더", () =>
         expect(await orgSkillFile(id, 1, "missing.txt", me)).toBeUndefined();
     });
 
-    it("판이 바뀌어도 같은 바이트는 한 번만 두고, 바뀐 파일만 새 열쇠로 둔다", async () =>
+    it("판이 바뀌어도 같은 바이트는 한 번만 두고, 바뀐 파일만 새 키로 둔다", async () =>
     {
         const made = await createOrgSkill("dedupe-skill", folder("dedupe-skill"), me);
         const id = made.ok ? made.value.skill.id : "";
@@ -233,7 +233,7 @@ describe("폴더", () =>
         expect(await me.bytes.get(skillObjectKey(me.tenantId, sha(second?.files, "scripts/run.sh")))).toBeDefined();
     });
 
-    it("같은 열쇠에 해시가 맞지 않는 바이트(쓰다 만 바이트)가 있으면 받아 두지 않는다", async () =>
+    it("같은 키에 해시가 맞지 않는 바이트(쓰다 만 바이트)가 있으면 받아 두지 않는다", async () =>
     {
         const script = encode("echo 온전한 바이트");
         const made = await createOrgSkill("first-skill", [{ path: "SKILL.md", bytes: encode(body("first-skill")) }], me);

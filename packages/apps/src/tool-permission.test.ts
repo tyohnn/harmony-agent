@@ -18,7 +18,7 @@ describe("도구 권한: 조직 한계 × 에이전트 선택", () =>
     type Row = readonly [org: ToolPolicy | undefined, kind: ToolKind, agent: AgentChoice, expected: ReturnType<typeof narrowToolPolicy>];
 
     const table: ReadonlyArray<Row> = [
-        // 조직이 막으면 에이전트가 무엇을 골라도 막힌다
+        // 조직이 막으면 에이전트가 무엇을 선택해도 막힌다
         ["block", "read", "auto", "block"],
         ["block", "write", "always_allow", "block"],
         ["block", "write", "always_ask", "block"],

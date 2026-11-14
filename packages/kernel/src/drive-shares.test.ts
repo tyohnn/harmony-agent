@@ -75,7 +75,7 @@ describe("드라이브 파일의 공유", () =>
         expect(await readDriveFile(spaces.design, DRAFT, harin, config)).toBeUndefined();
     });
 
-    it("고치기로 바꾸면 공유받은 프로젝트의 사람이 고친 판이 그 파일 하나에 쌓여 주인 공간에서도 보이고, 공유받은 쪽은 그 파일을 지우거나 주인 공간에 새 파일을 만들지 못한다", async () =>
+    it("고치기로 바꾸면 공유받은 프로젝트의 사람이 고친 판이 그 파일 하나에 쌓여 주인 공간에서도 보이고, 공유받은 쪽은 그 파일을 삭제하거나 주인 공간에 새 파일을 만들지 못한다", async () =>
     {
         await shareDriveFile(spaces.design, DRAFT, spaces.campaign, "edit", seojun, config);
 
@@ -97,7 +97,7 @@ describe("드라이브 파일의 공유", () =>
         expect(await driveShares(spaces.design, DRAFT, harin, config)).toBeUndefined();
     });
 
-    it("에이전트는 공유를 만들거나 거두지 못한다. 주인 공간에 쓸 수 있는 팀원 에이전트의 세션과 그 세션에서 불린 앱도 같다", async () =>
+    it("에이전트는 공유를 만들거나 거두지 못한다. 주인 공간에 쓸 수 있는 팀원 에이전트의 세션과 그 세션에서 호출된 앱도 같다", async () =>
     {
         const session = await sessionInLedger(config, cast.picture);
 
@@ -106,7 +106,7 @@ describe("드라이브 파일의 공유", () =>
         expect(await unshareDriveFile(spaces.design, DRAFT, spaces.campaign, { type: "session_actor", sessionId: session }, config)).toEqual({ kind: "denied", reason: "agent" });
     });
 
-    it("공유하는 사람이 고를 수 있는 공간은 볼 수 있는 공간 가운데 주인 공간이 아닌 것이고, 그 밖에 공유하면 거절한다", async () =>
+    it("공유하는 사람이 선택할 수 있는 공간은 볼 수 있는 공간 가운데 주인 공간이 아닌 것이고, 그 밖에 공유하면 거절한다", async () =>
     {
         const view = await driveShares(spaces.design, DRAFT, seojun, config);
 

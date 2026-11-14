@@ -21,8 +21,8 @@ import { paths } from "@/lib/paths";
  * - 오른쪽 「스레드」 사이드 패널: 내 답변 대기 중 · 진행 중 · 해결됨(`ThreadPanel`). 해결됨은 접혀 선다.
  * - 세션 머리: DM 의 「스레드 n」, 스레드 화면의 DM 으로 돌아가기와 「완료하기」(`DmHeaderExtra` · `ThreadBar`).
  *
- * ⚠ 스레드 목록은 서버가 읽어 넘기고(`sessions/_lib/loadSession.ts`), 스레드를 열고 · 보내고 · 끝내는 사건이 올 때 세션 화면이 `router.refresh()` 로 서버가 다시 읽게 한다
- *    (`lib/sessionRefresh.ts`). 사건마다 읽지 않는다.
+ * ⚠ 스레드 목록은 서버가 읽어 넘기고(`sessions/_lib/loadSession.ts`), 스레드를 열고 · 보내고 · 끝내는 이벤트가 올 때 세션 화면이 `router.refresh()` 로 서버가 다시 읽게 한다
+ *    (`lib/sessionRefresh.ts`). 이벤트마다 읽지 않는다.
  * ⚠ 묶음 · 카드 · 답글 수를 가리는 규칙은 `lib/dmThreads.ts` 에 있다. 여기서는 그 결과를 그리기만 한다.
  */
 function StatusIcon({ thread }: { readonly thread: Pick<DmThreadRow, "done" | "status"> | undefined })
@@ -84,7 +84,7 @@ export function ReplyThreads({ turn, threads, onStart }: { readonly turn: number
     );
 }
 
-/** 「스레드에서 답하기」의 대화 상자 하나와 그것을 여는 함수. 화면이 하나만 세우고 답마다 차례만 넘긴다 */
+/** 「스레드에서 답하기」의 대화 상자 하나와 그것을 여는 함수. 화면이 하나만 세우고 답마다 턴만 넘긴다 */
 export function useStartThread(sessionId: string): { readonly start: (turn: number) => void; readonly dialog: ReactNode }
 {
     const router = useRouter();
@@ -214,7 +214,7 @@ export function ThreadBar({ threadId, parent, done }: { readonly threadId: strin
                 onClick={() =>
                 {
                     setCompleting(true);
-                    // ⚠ 끝남은 그 스레드의 사건(`thread.completed`)으로 화면에 닿는다. 다시 그리지 않는다
+                    // ⚠ 끝남은 그 스레드의 이벤트(`thread.completed`)로 화면에 닿는다. 다시 그리지 않는다
                     startTransition(async () =>
                     {
                         const sent = await completeDmThreadAction(threadId);
