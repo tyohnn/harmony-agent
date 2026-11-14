@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 
 /**
- * 오피스 파일(DOCX · PPTX · XLSX)은 XML 을 담은 zip 이다. 미리 보기 틀이 그 안을 읽는 공용 걸음.
+ * 오피스 파일(DOCX · PPTX · XLSX)은 XML 을 담은 zip 이다. 미리 보기 프레임이 그 안을 읽는 공용 걸음.
  *
  * ⚠ 이름공간 접두사는 파일마다 다를 수 있어 요소는 늘 로컬 이름으로 찾는다.
  * ⚠ 관계(`.rels`)의 대상은 그 부분의 폴더에서 푼 상대 경로다. `/` 로 시작하면 꾸러미의 뿌리부터다. 바깥(`TargetMode="External"`)은 따르지 않는다.
@@ -30,7 +30,7 @@ export const kids = (element: Element | undefined, name: string): ReadonlyArray<
 
 export const kid = (element: Element | undefined, name: string): Element | undefined => kids(element, name)[0];
 
-/** 자손 가운데 로컬 이름이 맞는 것들(문서 차례) */
+/** 자손 가운데 로컬 이름이 맞는 것들(문서 턴) */
 export const descendants = (element: Element | Document | undefined, name: string): ReadonlyArray<Element> =>
     element === undefined ? [] : Array.from(element.getElementsByTagNameNS("*", name));
 
@@ -127,7 +127,7 @@ const IMAGE_TYPES: Readonly<Record<string, string>> = {
 
 /**
  * 꾸러미 안의 그림 하나를 `blob:` 주소로 만든다. 그림이 아니면(EMF · WMF 등) `undefined` 다.
- * ⚠ SVG 도 `<img>` 로만 그려서 그 안의 스크립트는 돌지 않는다
+ * ⚠ SVG 도 `<img>` 로만 그려서 그 안의 스크립트는 실행되지 않는다
  */
 export const imageUrl = async (zip: Zip, path: string): Promise<string | undefined> =>
 {

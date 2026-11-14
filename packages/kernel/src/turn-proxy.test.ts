@@ -10,10 +10,10 @@ import { sessionInLedger } from "./testing/fixtures";
 import { answerProxy, directModelEnv, modelUpstream, openProxy, PROXY_TOKEN_ENV, proxyForTurn, proxyTurnOf, type OpenedProxy } from "./turn-proxy";
 
 /**
- * 대리 창구(실행 구조 C-5). 실행기에는 짧은 열쇠만 가고, 비밀은 서버가 붙여 위로 보낸다. 위 서버는 가짜 `fetch` 로 갈음하고 모델은 부르지 않는다.
- * 차례는 장부에 봉인한 글로 적는다(2026-11-07). 창구는 장부에서 차례를 읽어 풀므로, 연 프로세스가 아니어도 답한다.
+ * 대리 창구(실행 구조 C-5). 실행기에는 짧은 키만 가고, 비밀은 서버가 붙여 위로 보낸다. 위 서버는 가짜 `fetch` 로 갈음하고 모델은 호출하지 않는다.
+ * 턴은 장부에 봉인한 글로 적는다(2026-11-07). 창구는 장부에서 턴을 읽어 풀므로, 연 프로세스가 아니어도 답한다.
  */
-// ⚠ 서버 밖으로 나가는 길(`egress.ts`)은 DNS 를 풀므로 갈음한다. 어떤 옵션으로 불렀는지는 가짜 `fetch` 의 호출에 남는다
+// ⚠ 서버 밖으로 나가는 길(`egress.ts`)은 DNS 를 풀므로 갈음한다. 어떤 옵션으로 호출했는지는 가짜 `fetch` 의 호출에 남는다
 vi.mock("./egress", () => ({ guardedFetch: ((url, init) => globalThis.fetch(url, init)) satisfies FetchLike }));
 
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" });
@@ -56,7 +56,7 @@ afterEach(() =>
 
 describe("대리 열고 닫기", () =>
 {
-    it("실행기의 환경에는 짧은 열쇠와 창구의 주소만 가고 모델의 진짜 열쇠는 가지 않는다", async () =>
+    it("실행기의 환경에는 짧은 키와 창구의 주소만 가고 모델의 진짜 키는 가지 않는다", async () =>
     {
         const opened = await open();
 
@@ -67,7 +67,7 @@ describe("대리 열고 닫기", () =>
         await opened.release();
     });
 
-    it("머리가 있던 앱 서버만 창구 뒤로 옮기고, 머리에는 열쇠 자리만 적는다. 머리가 없던 서버는 그대로다", async () =>
+    it("머리가 있던 앱 서버만 창구 뒤로 옮기고, 머리에는 키 자리만 적는다. 머리가 없던 서버는 그대로다", async () =>
     {
         const opened = await open();
 
@@ -80,7 +80,7 @@ describe("대리 열고 닫기", () =>
         await opened.release();
     });
 
-    it("모델의 열쇠가 하나도 없으면 모델의 길은 싣지 않는다", async () =>
+    it("모델의 키가 하나도 없으면 모델의 길은 싣지 않는다", async () =>
     {
         const opened = await openProxy({ sessionId: sessions.s1, sdkEnv: {}, servers: {} }, config);
 
@@ -89,7 +89,7 @@ describe("대리 열고 닫기", () =>
         await opened.release();
     });
 
-    it("게이트웨이 길의 열쇠는 Authorization 으로, Console 열쇠는 x-api-key 로 붙는다", () =>
+    it("게이트웨이 길의 키는 Authorization 으로, Console 키는 x-api-key 로 붙는다", () =>
     {
         expect(modelUpstream({ ANTHROPIC_BASE_URL: "https://gw.example/claude-code/", ANTHROPIC_AUTH_TOKEN: "gw", ANTHROPIC_API_KEY: "" })).toEqual({ url: "https://gw.example/claude-code", headers: { authorization: "Bearer gw" } });
         expect(modelUpstream(sdkEnv)).toEqual({ url: "https://api.anthropic.com", headers: { "x-api-key": "sk-real-key" } });
@@ -98,9 +98,9 @@ describe("대리 열고 닫기", () =>
     });
 });
 
-describe("열쇠 확인", () =>
+describe("키 확인", () =>
 {
-    it("그 세션의 도는 차례의 열쇠만 듣는다. 다른 세션 · 끝난 차례 · 서명이 틀린 열쇠는 듣지 않는다", async () =>
+    it("그 세션의 실행되는 턴의 키만 듣는다. 다른 세션 · 끝난 턴 · 서명이 틀린 키는 듣지 않는다", async () =>
     {
         const opened = await open();
 
@@ -114,7 +114,7 @@ describe("열쇠 확인", () =>
     });
 });
 
-describe("장부의 차례", () =>
+describe("장부의 턴", () =>
 {
     it("장부에는 위 서버의 비밀이 봉인한 글로만 남는다", async () =>
     {
@@ -129,7 +129,7 @@ describe("장부의 차례", () =>
         await opened.release();
     });
 
-    it("봉인한 글을 다른 차례의 줄로 옮겨 적어도 그 차례의 열쇠로는 풀리지 않는다", async () =>
+    it("봉인한 글을 다른 턴의 줄로 옮겨 적어도 그 턴의 키로는 풀리지 않는다", async () =>
     {
         const opened = await open();
         const turnId = (await proxyTurnOf(sessions.s1, `Bearer ${tokenOf(opened)}`, desk))?.turnId ?? "";
@@ -146,13 +146,13 @@ describe("장부의 차례", () =>
         await opened.release();
     });
 
-    it("그 조직의 세션이 아니거나 금고의 열쇠가 없으면 차례를 열지 않고 던진다", async () =>
+    it("그 조직의 세션이 아니거나 금고의 키가 없으면 턴을 열지 않고 던진다", async () =>
     {
         await expect(openProxy({ sessionId: randomUUID(), sdkEnv, servers: {} }, config)).rejects.toThrow("장부에 적지 못했어요");
-        await expect(openProxy({ sessionId: sessions.s1, sdkEnv, servers: {} }, config, new Date(), { NODE_ENV: "production" })).rejects.toThrow("금고의 열쇠가 없어");
+        await expect(openProxy({ sessionId: sessions.s1, sdkEnv, servers: {} }, config, new Date(), { NODE_ENV: "production" })).rejects.toThrow("금고의 키가 없어");
     });
 
-    it("차례의 대리를 열지 못하면 앞서 연 것을 먼저 치우고 던진다", async () =>
+    it("턴의 대리를 열지 못하면 앞서 연 것을 먼저 치우고 던진다", async () =>
     {
         const cleanup = vi.fn(async () => undefined);
 
@@ -163,7 +163,7 @@ describe("장부의 차례", () =>
 
 describe("모델 호출", () =>
 {
-    it("실행기의 열쇠를 떼고 서버의 진짜 열쇠를 붙여 위로 보내고, 답을 스트림 그대로 돌려준다", async () =>
+    it("실행기의 키를 떼고 서버의 진짜 키를 붙여 위로 보내고, 답을 스트림 그대로 돌려준다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();
@@ -180,7 +180,7 @@ describe("모델 호출", () =>
         await opened.release();
     });
 
-    it("열쇠가 없거나 끝났으면 위로 아무것도 보내지 않고 401 이다", async () =>
+    it("키가 없거나 끝났으면 위로 아무것도 보내지 않고 401 이다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();
@@ -227,7 +227,7 @@ describe("모델 호출", () =>
         await opened.release();
     });
 
-    it("위 서버의 다른 자리를 부르는 길 조각은 거절한다", async () =>
+    it("위 서버의 다른 자리를 호출하는 길 조각은 거절한다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();
@@ -254,7 +254,7 @@ describe("모델 호출", () =>
 
 describe("앱 서버 호출", () =>
 {
-    it("앱의 열쇠와 금고의 토큰을 서버가 붙여 그 서버로 보낸다", async () =>
+    it("앱의 키와 금고의 토큰을 서버가 붙여 그 서버로 보낸다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();
@@ -268,7 +268,7 @@ describe("앱 서버 호출", () =>
         await opened.release();
     });
 
-    it("이 차례에 없는 앱이나 모델의 길이 없는 차례는 404 다", async () =>
+    it("이 턴에 없는 앱이나 모델의 길이 없는 턴은 404 다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();

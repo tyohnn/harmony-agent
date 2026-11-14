@@ -13,7 +13,7 @@ import { ownBundle } from "./own-bundle";
  *    `conversation.read` 범위(`developerRecords`)인가. 공유를 끄면 다음 부름부터 그 조직의 대화가 빠진다.
  * ⚠ **늘 가명이다.** 사람 · 에이전트는 개발자 기록의 가명이고, 조직은 앱마다 다른 가명(`조직 1a2b3c`)이다. 비밀은 개발자 기록과 같은
  *    `KERNEL_PSEUDONYM_SECRET`(없으면 `KERNEL_APP_SECRET`)이다.
- * ⚠ v0 은 부를 때마다 조직과 세션을 모두 읽는다. 최근 세션 `limit` 개만 돌려준다.
+ * ⚠ v0 은 호출할 때마다 조직과 세션을 모두 읽는다. 최근 세션 `limit` 개만 돌려준다.
  */
 export interface SharedConversations
 {

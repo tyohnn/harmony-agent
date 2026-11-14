@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { objectOf, personName, subjectOf } from "./names";
 
-describe("화면의 글이 이름을 부르는 법", () =>
+describe("화면의 글이 이름을 호출하는 법", () =>
 {
-    it("사람은 「{이름} 님」으로 부르고, 이름 앞뒤의 빈칸은 걷는다", () =>
+    it("사람은 「{이름} 님」으로 호출하고, 이름 앞뒤의 빈칸은 걷는다", () =>
     {
         expect(personName("주환")).toBe("주환 님");
         expect(personName(" 나 ")).toBe("나 님");

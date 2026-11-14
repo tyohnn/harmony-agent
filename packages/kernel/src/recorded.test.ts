@@ -49,7 +49,7 @@ describe("실물 녹취 · README 의 오타를 고쳐 줘", () =>
         expect(paths).not.toContain("{{cwd}}");
     });
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 사건이 그대로 나온다", () =>
+    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
         const replayed = recording.entries.flatMap((entry) =>
@@ -67,7 +67,7 @@ describe("실물 녹취 · README 의 오타를 고쳐 줘", () =>
         }
     });
 
-    it("접으면 끝난 세션이고, 승인은 한 번이며, 도구 넷이 모두 돌았다", () =>
+    it("접으면 끝난 세션이고, 승인은 한 번이며, 도구 넷이 모두 실행됐다", () =>
     {
         const view = fold(recording.entries.map((entry) => entry.event));
         const calls = view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : []));
@@ -97,7 +97,7 @@ describe("실물 녹취 · 이어 말하기", () =>
         expect(splitTurns(recording).map((turn) => turn.said)).toEqual(["할 일을 지우는 remove 명령을 더해 줘", "README 에도 그 명령을 적어 줘"]);
     });
 
-    it("이어 간 차례는 SDK 의 같은 세션을 이어 간다(resume)", () =>
+    it("이어 간 턴은 SDK 의 같은 세션을 이어 간다(resume)", () =>
     {
         const sessions = recording.entries.flatMap((entry) => (entry.event.kind === "session.started" ? [entry.event.sessionId] : []));
 
@@ -105,7 +105,7 @@ describe("실물 녹취 · 이어 말하기", () =>
         expect(new Set(sessions).size).toBe(1);
     });
 
-    it("SDK 가 아는 훅 중 이 세션에서 불린 것에는 승인을 묻는 훅(PermissionRequest)도 있다", () =>
+    it("SDK 가 아는 훅 중 이 세션에서 호출된 것에는 승인을 묻는 훅(PermissionRequest)도 있다", () =>
     {
         const hooks = new Set(recording.entries.flatMap((entry) => (entry.event.kind === "hook" ? [entry.event.name] : [])));
 
@@ -120,7 +120,7 @@ describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 
     const agent = events.find((event) => event.kind === "tool.called" && event.name === "Agent");
     const agentId = agent?.kind === "tool.called" ? agent.toolUseId : "";
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 사건이 그대로 나온다", () =>
+    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
         const replayed = recording.entries.flatMap((entry) =>
@@ -138,7 +138,7 @@ describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 
         }
     });
 
-    it("SDK 0.3.318 은 하위 에이전트를 Agent 도구로 부르고, 그 에이전트의 호출 셋(Read · Bash · SubagentHandback)과 결과는 모두 Agent 호출의 번호를 parentToolUseId 로 든다", () =>
+    it("SDK 0.3.318 은 하위 에이전트를 Agent 도구로 호출하고, 그 에이전트의 호출 셋(Read · Bash · SubagentHandback)과 결과는 모두 Agent 호출의 번호를 parentToolUseId 로 든다", () =>
     {
         const nested = events.filter((event) => "parentToolUseId" in event && event.parentToolUseId !== undefined);
 
@@ -147,7 +147,7 @@ describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 
         expect(nested.every((event) => "parentToolUseId" in event && event.parentToolUseId === agentId)).toBe(true);
     });
 
-    it("세션을 접으면 대화에는 Agent 호출 하나만 서고, 그 에이전트의 사건만 접으면 그 호출 셋이 모두 성공한 한 묶음이다", () =>
+    it("세션을 접으면 대화에는 Agent 호출 하나만 서고, 그 에이전트의 이벤트만 접으면 그 호출 셋이 모두 성공한 한 묶음이다", () =>
     {
         const calls = (view: ReturnType<typeof fold>): ReadonlyArray<string> => view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls.map((call) => `${call.name}:${call.status}`) : []));
 
@@ -155,7 +155,7 @@ describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 
         expect(calls(fold(subagentEvents(events, agentId)))).toEqual(["Read:succeeded", "Bash:succeeded", "SubagentHandback:succeeded"]);
     });
 
-    it("도는 동안에는 Agent 호출의 번호로 그 하위 에이전트의 작업을 찾고, 끝을 알린 뒤(task_updated 의 completed 가 task_notification 보다 먼저 온다)에는 찾지 못한다", () =>
+    it("실행되는 동안에는 Agent 호출의 번호로 그 하위 에이전트의 작업을 찾고, 끝을 알린 뒤(task_updated 의 completed 가 task_notification 보다 먼저 온다)에는 찾지 못한다", () =>
     {
         const tasks = runningTasks();
         const messages = recording.entries.flatMap((entry) => asMessage(entry.raw) ?? []);
@@ -172,12 +172,12 @@ describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 
 });
 
 
-describe("실물 녹취 · 워크플로의 단계로 돈 차례(KERNEL_DURABLE=workflow)", () =>
+describe("실물 녹취 · 워크플로의 단계로 실행된 턴(KERNEL_DURABLE=workflow)", () =>
 {
     const recording = load("README 고쳐 줘");
     const events = recording.entries.map((entry) => entry.event);
 
-    it("단계 안에서 돈 차례도 한 서버에서 돈 차례와 같은 사건을 내고, 부드러운 마감 전에 끝나 끊긴 조각 없이 잘 끝난 결과로 닫힌다", () =>
+    it("단계 안에서 실행된 턴도 한 서버에서 실행된 턴과 같은 이벤트를 내고, 부드러운 마감 전에 끝나 끊긴 조각 없이 잘 끝난 결과로 닫힌다", () =>
     {
         expect(events[0]).toMatchObject({ kind: "user.said", text: "README 고쳐 줘" });
         expect(events.some((event) => event.kind === "turn.sliced")).toBe(false);
@@ -186,7 +186,7 @@ describe("실물 녹취 · 워크플로의 단계로 돈 차례(KERNEL_DURABLE=w
     });
 });
 
-describe("실물 녹취 · 부드러운 마감에 끊기고 다음 조각이 이어 간 차례", () =>
+describe("실물 녹취 · 부드러운 마감에 끊기고 다음 조각이 이어 간 턴", () =>
 {
     const recording = load("README 의 오타를 고치고 src/index.js 의 함수마다 한 줄 주석을 달아 줘");
     const events = recording.entries.map((entry) => entry.event);
@@ -202,7 +202,7 @@ describe("실물 녹취 · 부드러운 마감에 끊기고 다음 조각이 이
         expect(events.some((event) => event.kind === "session.failed")).toBe(false);
     });
 
-    it("다음 조각은 SDK 의 같은 세션을 이어 가고, 거절된 호출을 같은 넣은 값으로 다시 불러 한 번의 잘 끝난 결과로 닫힌다", () =>
+    it("다음 조각은 SDK 의 같은 세션을 이어 가고, 거절된 호출을 같은 넣은 값으로 다시 호출해 한 번의 잘 끝난 결과로 닫힌다", () =>
     {
         const retried = sliced?.kind === "turn.sliced" ? sliced.retry[0] ?? "" : "";
         const after = events.slice(events.indexOf(sliced ?? events[0]));

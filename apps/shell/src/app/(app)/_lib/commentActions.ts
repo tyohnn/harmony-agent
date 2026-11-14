@@ -16,10 +16,10 @@ import type { Sent } from "@/lib/request";
 import { readRoute } from "./route";
 
 /**
- * 앱 화면 댓글의 바꾸기(Server Action, 2026-11-12). 스레드 열기 · 답글 · 고치기 · 해결과 다시 열기 · 지우기가 화면의 `useWidgetComments` 에서 부른다
+ * 앱 화면 댓글의 바꾸기(Server Action, 2026-11-12). 스레드 열기 · 답글 · 고치기 · 해결과 다시 열기 · 삭제하기가 화면의 `useWidgetComments` 에서 호출한다
  * (`.claude/rules/data-fetching.md`).
  *
- * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 관문 · 몸의 검증(고정점 · 글의 길이) · 커널의 판정(볼 수 있는 세션 ·
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 관문 · 몸의 검증(고정점 · 글의 길이) · 커널의 판정(볼 수 있는 세션 ·
  *    채널의 구성원 · 쓴 사람) · 오류 문구가 창구와 한 길이다. 고정점은 브라우저가 보낸 값이라 창구가 도메인의 `readAnchor` 로 다시 읽는다.
  * ⚠ 끝나면(실패해도) 서버가 세션 화면을 다시 그려 스레드 목록을 맞춘다(`refresh()`). 그사이 다른 사람이 바꿨을 수 있다. 다른 사람의 화면은 세션 단위 신호가 맞춘다
  *    (`GET /api/sessions/[id]/comments/changes`).
@@ -79,7 +79,7 @@ export async function resolveThreadAction(threadId: string, resolved: boolean): 
     return sent;
 }
 
-/** 스레드를 지운다. 첫 댓글을 쓴 사람만 지운다(남이면 403) */
+/** 스레드를 삭제한다. 첫 댓글을 쓴 사람만 삭제한다(남이면 403) */
 export async function deleteThreadAction(threadId: string): Promise<Sent<true>>
 {
     const sent = await readRoute(Schema.Unknown, threadDelete, paths.commentThreadApi(threadId), { method: "DELETE", params: { threadId } });

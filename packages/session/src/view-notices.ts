@@ -38,7 +38,7 @@ export const relayNotice = (view: SessionView, event: Extract<SessionEvent, { ki
         return { ...view, turns: [...view.turns, { kind: "notice", id: `done:${event.toolUseId}`, text: result === "" ? "완료했어요" : `완료했어요: ${result}` }] };
     }
 
-    // ⚠ 메모리 도구가 메모리에 쓰면 그 자리에서 알린다(2026-11-09). 메모리를 드라이브의 `memory/` 와 메모리 도구로 옮긴 뒤로는 차례 끝의 `memory.written` 을
+    // ⚠ 메모리 도구가 메모리에 쓰면 그 자리에서 알린다(2026-11-09). 메모리를 드라이브의 `memory/` 와 메모리 도구로 옮긴 뒤로는 턴 끝의 `memory.written` 을
     //    내는 곳이 없어, 이 알림이 실물 세션에서 서지 않았다. 삭제 · 읽기는 「적었다」가 아니라 알리지 않는다
     const written = !event.isError && call?.status === "succeeded" ? memoryWritten(call.name, call.input) : undefined;
 
@@ -82,19 +82,19 @@ export const memoryLabel = (path: string): string =>
     return bare === "MEMORY.md" ? "핵심 메모리" : bare.replace(/\.md$/u, "");
 };
 
-/** 드라이브에 올리지 않은 까닭의 글. 알림은 까닭마다 하나다 */
+/** 드라이브에 올리지 않은 이유의 글. 알림은 이유마다 하나다 */
 const HELD_TEXT = {
     wider: "더 많은 사람이 보는 공간이라 올리지 않았어요",
     readonly: "읽기만 하는 공간이라 올리지 않았어요",
-    conflict: "다른 사람이 먼저 고쳤는데 사본도 올리지 못했어요",
-    invalid: "크기나 이름 · 형식이 맞지 않아 올리지 못했어요",
-    outside: "새 파일을 둘 수 없는 폴더라 올리지 못했어요",
+    conflict: "다른 사람이 먼저 고쳤는데 사본도 업로드하지 못했어요",
+    invalid: "크기나 이름 · 형식이 맞지 않아 업로드하지 못했어요",
+    outside: "새 파일을 둘 수 없는 폴더라 업로드하지 못했어요",
 } as const;
 
 /** 알림 한 줄에 적는 파일의 수. 넘으면 「외 N개」로 줄인다 */
 const NOTICE_FILES = 3;
 
-/** 차례 끝에 드라이브에 업로드한 것의 알림들(실행 구조 C-3). 업로드한 것 → 사본 → 올리지 않은 것을 까닭마다 차례로 세우고, 빈 묶음은 세우지 않는다 */
+/** 턴 끝에 드라이브에 업로드한 것의 알림들(실행 구조 C-3). 업로드한 것 → 사본 → 올리지 않은 것을 이유마다 차례로 세우고, 빈 묶음은 세우지 않는다 */
 export const driveNotices = (view: SessionView, event: Extract<SessionEvent, { kind: "drive.synced" }>): SessionView =>
 {
     const at = view.turns.length;

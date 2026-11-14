@@ -14,7 +14,7 @@ import { deploymentRuns, runDeployment, setDeploymentStatus, tick } from "./wake
 
 /**
  * 에이전트(정의)의 보관(2026-11-08). 보관한 정의는 읽기만 한다: 고치지 못하고, 새 배포를 고용하지 못하며, 그 정의의 배포는 새 세션을 열지 못한다.
- * 보관이 배포의 상태를 바꾸지는 않는다. 일정이 깨운 실행이 실패하면서 그 오류를 까닭으로 배포가 스스로 멈춘다.
+ * 보관이 배포의 상태를 바꾸지는 않는다. 일정이 실행한 실행이 실패하면서 그 오류를 이유로 배포가 스스로 멈춘다.
  */
 let root = "";
 let base: KernelConfig;
@@ -39,7 +39,7 @@ beforeAll(() =>
     base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
-// ⚠ 일정은 테넌트의 모든 배포를 깨우므로 테스트마다 장부를 새로 둔다
+// ⚠ 일정은 테넌트의 모든 배포를 실행하므로 테스트마다 장부를 새로 둔다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };
@@ -124,7 +124,7 @@ describe("에이전트 보관", () =>
         expect(await config.store.getInstance(config.tenantId, deploymentId)).toMatchObject({ status: "active" });
     });
 
-    it("보관한 정의의 배포를 일정이 깨우면 실패한 실행을 남기고 그 오류를 까닭으로 배포가 멈춘다", async () =>
+    it("보관한 정의의 배포를 일정이 실행하면 실패한 실행을 남기고 그 오류를 이유로 배포가 멈춘다", async () =>
     {
         const { agentId, deploymentId } = await deployed();
 

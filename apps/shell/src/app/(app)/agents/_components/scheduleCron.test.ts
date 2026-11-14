@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { cronOf, DEFAULT_PICKER, editAsCron, from24, pickerOf, scheduleSummary, timezoneChoices, timezoneLabel, to24, withFrequency } from "./scheduleCron";
 
 /**
- * 일정 고르개: 빈도 · 시각 · 요일 ↔ cron 식.
+ * 일정 선택기: 빈도 · 시각 · 요일 ↔ cron 식.
  */
-describe("고르개의 값에서 cron 식", () =>
+describe("선택기의 값에서 cron 식", () =>
 {
     it("처음 값은 평일 오전 9시다", () =>
     {
@@ -35,9 +35,9 @@ describe("고르개의 값에서 cron 식", () =>
     });
 });
 
-describe("cron 식에서 고르개의 값", () =>
+describe("cron 식에서 선택기의 값", () =>
 {
-    it("고르개가 만든 식은 모두 그 꼴로 돌아온다", () =>
+    it("선택기가 만든 식은 모두 그 꼴로 돌아온다", () =>
     {
         for (const expression of ["* * * * *", "15 * * * *", "0 9 * * *", "0 0 * * 1-5", "45 23 * * 0", "5 12 * * 6"])
         {
@@ -53,7 +53,7 @@ describe("cron 식에서 고르개의 값", () =>
         expect(pickerOf("0 9 * * 7")).toMatchObject({ frequency: "week", weekday: 0 });
     });
 
-    it("고르개의 꼴이 아닌 식은 직접 cron 이고 식을 그대로 둔다", () =>
+    it("선택기의 꼴이 아닌 식은 직접 cron 이고 식을 그대로 둔다", () =>
     {
         for (const expression of ["*/5 * * * *", "0 9,18 * * *", "0 9 1 * *", "0 9 * * 1,3", "61 * * * *", "0 24 * * *", "not a cron"])
         {
@@ -69,7 +69,7 @@ describe("빈도 바꾸기", () =>
         expect(editAsCron(DEFAULT_PICKER)).toMatchObject({ frequency: "cron", cron: "0 9 * * 1-5" });
     });
 
-    it("직접 cron 에서 돌아올 때 식이 고르개의 꼴이면 그 시각을 이어 가고, 아니면 처음 값에서 시작한다", () =>
+    it("직접 cron 에서 돌아올 때 식이 선택기의 꼴이면 그 시각을 이어 가고, 아니면 처음 값에서 시작한다", () =>
     {
         const back = withFrequency({ ...DEFAULT_PICKER, frequency: "cron", cron: "30 14 * * 3" }, "day");
 
@@ -77,7 +77,7 @@ describe("빈도 바꾸기", () =>
         expect(cronOf(withFrequency({ ...DEFAULT_PICKER, frequency: "cron", cron: "*/5 * * * *" }, "day"))).toBe("0 9 * * *");
     });
 
-    it("고르개끼리 바꾸면 시각을 그대로 둔다", () =>
+    it("선택하개끼리 바꾸면 시각을 그대로 둔다", () =>
     {
         expect(cronOf(withFrequency({ ...DEFAULT_PICKER, hour: 7, minute: 15 }, "day"))).toBe("15 7 * * *");
     });
@@ -111,7 +111,7 @@ describe("시간대", () =>
 
 describe("일정을 사용자 메시지로", () =>
 {
-    it("고르개의 꼴이면 빈도와 시각을 말하고, 아니면 식 그대로다", () =>
+    it("선택기의 꼴이면 빈도와 시각을 말하고, 아니면 식 그대로다", () =>
     {
         expect(scheduleSummary("* * * * *")).toBe("매분");
         expect(scheduleSummary("5 * * * *")).toBe("매시 05분");

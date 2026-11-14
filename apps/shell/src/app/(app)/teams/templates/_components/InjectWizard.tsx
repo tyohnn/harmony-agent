@@ -28,7 +28,7 @@ import { PlanReview } from "./PlanReview";
  * 가면 넣은 팀원이 자기를 소개한 메시지가 서 있다(넣기 창구가 올린다).
  *
  * ⚠ 걸음을 넘길 때마다 창구에 계획을 묻는다. 채울 칸의 검사는 도메인의 `renderTemplate` 이 하고, 이 화면은 그 걸음의 고칠 곳만 칸 아래에 적는다.
- * ⚠ 넣을 조직은 지금 창의 조직 하나지만 선택 칸을 그대로 세운다. 조직이 여럿이 되면 이 칸이 고른다.
+ * ⚠ 넣을 조직은 지금 창의 조직 하나지만 선택 칸을 그대로 세운다. 조직이 여럿이 되면 이 칸이 선택한다.
  * ⚠ 선택한 판의 채울 칸으로 값을 다시 채운다. 이름이 같은 칸은 적은 값을 그대로 둔다.
  */
 const valuesFor = (template: Template, kept: Readonly<Record<string, string>>): Readonly<Record<string, string>> =>
@@ -73,7 +73,7 @@ export function InjectWizard({ detail, context }: { readonly detail: Sent<Templa
         const back = <Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>;
 
         return detail.status === 404
-            ? <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={back} />
+            ? <EmptyState className="h-full" title="템플릿이 없어요" description="삭제됐거나 다른 조직의 템플릿이에요." action={back} />
             : <EmptyState className="h-full" title="템플릿을 읽지 못했어요" description={detail.error} action={back} />;
     }
 
@@ -131,7 +131,7 @@ function InjectSteps({ detail, context }: { readonly detail: TemplateDetail; rea
             const blocked = firstBlockedStep(sent.issues);
             const upcoming = WIZARD_STEPS[step + 1]?.key;
 
-            // ⚠ 다음 걸음의 고칠 곳(아직 고르지 않은 승인자)은 그 걸음에 가서 고친다. 닿기 전에 문구를 먼저 띄우지 않으려고 고칠 곳을 비운다.
+            // ⚠ 다음 걸음의 고칠 곳(아직 선택하지 않은 승인자)은 그 걸음에 가서 고친다. 닿기 전에 문구를 먼저 띄우지 않으려고 고칠 곳을 비운다.
             //    지금 걸음이나 그 앞에 고칠 곳이 있으면 거기 선다
             if (blocked !== undefined && WIZARD_STEPS.findIndex((item) => item.key === blocked) <= step)
             {

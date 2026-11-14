@@ -1,7 +1,7 @@
 import { gate, jarOf, kernelEnv, kernelOf, serializeCookie, type KernelConfig, type SetCookie } from "@os-playground/kernel";
 
 /**
- * 창의 창구가 커널을 부를 설정을 세운다. 사람이 부르는 창구는 `asPerson` 으로 감싸고, 커널의 연산마다 받은 설정(`kernel`)을 그대로 넘긴다.
+ * 창의 창구가 커널을 호출할 설정을 세운다. 사람이 호출하는 창구는 `asPerson` 으로 감싸고, 커널의 연산마다 받은 설정(`kernel`)을 그대로 넘긴다.
  *
  * ⚠ **설정은 요청마다 경계에서 만들어 인자로 넘긴다.** 모듈 스코프나 커널의 기본값에 조직을 두지 않는다. 넘기지 않으면 타입 검사가 막는다.
  * ⚠ **관문은 세션 → 조직 소속 차례다**(커널의 `gate`). 세션이 없으면 401, 어느 조직의 구성원도 아니면 403 이고, 몸에 `reason` 을 실어

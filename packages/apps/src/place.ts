@@ -14,7 +14,7 @@ export type WidgetPlace = "inline" | "panel" | "fullscreen" | "pip";
 /** 대화 밖의 자리. 무대의 층에 뜬다 */
 export type AwayPlace = Exclude<WidgetPlace, "inline">;
 
-/** 사람이 고르는 자리의 차례. 단추도 이 차례로 선다 */
+/** 사람이 선택하는 자리의 턴. 단추도 이 턴으로 선다 */
 const MOVABLE: ReadonlyArray<AwayPlace> = ["panel", "fullscreen", "pip"];
 
 export const displayModeOf = (place: WidgetPlace): DisplayMode => (place === "panel" ? "fullscreen" : place);
@@ -25,7 +25,7 @@ export interface PlaceOptions
     readonly panel?: boolean;
 }
 
-/** 사람이 누르는 단추로 옮길 수 있는 자리. 화면이 받는다고 적은 방식으로 알릴 자리만 고르고, 대화로 실행하기는 늘 따로 선다 */
+/** 사람이 누르는 단추로 옮길 수 있는 자리. 화면이 받는다고 적은 방식으로 알릴 자리만 선택하고, 대화로 실행하기는 늘 따로 선다 */
 export const switchPlaces = (accepted: ReadonlyArray<DisplayMode>, current: WidgetPlace, options: PlaceOptions = {}): ReadonlyArray<AwayPlace> =>
     MOVABLE.filter((place) => place !== current && (place !== "panel" || options.panel !== false) && accepted.includes(displayModeOf(place)));
 

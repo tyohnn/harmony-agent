@@ -15,14 +15,14 @@ import { AppAuthError, scopeChallengeOf, withAppClient, type AppSession, type Au
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
  *
  * ⚠ **설치한 앱은 장부(`config.store` 의 설치한 앱 표)에 둔다.** 12단계까지는 조직마다 파일 하나였는데, 배포한 창(Vercel)의 함수는 파일을
- *    남기지 않아 설치가 사라졌다. 테넌트 하나 · 앱 번호 하나에 한 줄이고, 목록은 처음 설치한 차례다.
+ *    남기지 않아 설치가 사라졌다. 테넌트 하나 · 앱 번호 하나에 한 줄이고, 목록은 처음 설치한 턴이다.
  * ⚠ **지난 파일은 처음 읽을 때 장부로 옮긴다**(`importLegacyApps`). 로컬 조직은 `.sessions/apps.json`, 다른 조직은 `.sessions/apps.<조직>.json`
- *    이다. 장부에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 장부에서 지운 앱이 파일에서 다시 살아나지 않는다.
+ *    이다. 장부에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 장부에서 삭제한 앱이 파일에서 다시 살아나지 않는다.
  *    메모리 장부(테스트 · 장부를 넣지 않은 서버)는 옮기지 않는다. 테스트가 저장소의 `.sessions` 를 읽거나 옮기지 않게 한다.
- * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
+ * ⚠ **MCP 클라이언트는 호출할 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
  *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
- * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
- * ⚠ 화면이 부르는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
+ * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 프레임이 있는 도구를 낸다.
+ * ⚠ 화면이 호출하는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
  * ⚠ 도구의 `securitySchemes`(ChatGPT)를 읽는다. SDK 는 도구 설명의 모르는 칸을 버리므로 `_meta.securitySchemes`(레퍼런스가 둔 거울)를 읽는다.
  *    연결하지 않은 앱의 `oauth2` 도구는 서버에 보내지 않고 연결부터 청하며, 범위가 모자라면 그 도구만 막고 「권한 더 받기」로 잇는다. 도구가 오류
  *    결과에 `mcp/www_authenticate` 를 싣거나 전송이 403 을 받으면 401 과 같은 처리기(`app-auth/challenge.ts`)로 그 도구의 이름과 함께 넘긴다.
@@ -33,7 +33,7 @@ const TIMEOUT_MS = 8_000;
 export const legacyAppsFile = (root: string, tenantId: string): string =>
     join(root, ".sessions", tenantId === LOCAL_TENANT.id ? "apps.json" : `apps.${tenantId}.json`);
 
-// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 장부마다 · 조직마다 한 번만 옮긴다. 실패하면 지워 다음 부름이 다시 옮긴다
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 장부마다 · 조직마다 한 번만 옮긴다. 실패하면 삭제해 다음 부름이 다시 옮긴다
 const holder = globalThis as typeof globalThis & { osPlaygroundLegacyApps?: WeakMap<Store, Map<string, Promise<void>>> };
 
 const imports = (store: Store): Map<string, Promise<void>> =>
@@ -60,7 +60,7 @@ const readLegacy = (file: string): unknown =>
 };
 
 /**
- * 지난 파일의 앱을 장부로 옮긴다. 파일에 적힌 차례가 설치한 차례라서 1밀리초씩 늦춘 때로 적는다. 옮긴 파일은 `.imported` 를 붙여 남긴다.
+ * 지난 파일의 앱을 장부로 옮긴다. 파일에 적힌 턴이 설치한 턴이라서 1밀리초씩 늦춘 때로 적는다. 옮긴 파일은 `.imported` 를 붙여 남긴다.
  * 다른 프로세스가 먼저 옮겨 파일이 없으면 아무것도 하지 않는다.
  */
 const moveLegacyApps = async (config: KernelConfig, now: Date): Promise<void> =>
@@ -118,7 +118,7 @@ const decoded = (manifest: unknown): AppManifest | undefined =>
     return result.ok ? result.manifest : undefined;
 };
 
-/** 설치한 앱. 처음 설치한 차례이고, 지금 규칙으로 읽지 못하는 줄은 건너뛴다 */
+/** 설치한 앱. 처음 설치한 턴이고, 지금 규칙으로 읽지 못하는 줄은 건너뛴다 */
 export const listApps = async (config: KernelConfig): Promise<ReadonlyArray<AppManifest>> =>
 {
     await importLegacyApps(config);
@@ -179,11 +179,11 @@ export interface AppToolInfo
 
 export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled" | AuthFailure;
 
-/** 앱 서버를 부르다 난 오류의 까닭. 인증에서 막혔으면 그 까닭이고, 그 밖에는 닿지 않은 것이다 */
+/** 앱 서버를 호출하다 난 오류의 이유. 인증에서 막혔으면 그 이유이고, 그 밖에는 닿지 않은 것이다 */
 export const failureOf = (error: unknown): AppFailure => (error instanceof AppAuthError ? error.reason : "unreachable");
 
 /**
- * 앱 서버의 도구 목록. 인증에서 막히면 그 까닭을 돌려준다(실물 차례는 연결하지 않은 앱을 모델에 넘기지 않는다).
+ * 앱 서버의 도구 목록. 인증에서 막히면 그 이유를 돌려준다(실물 턴은 연결하지 않은 앱을 모델에 넘기지 않는다).
  *
  * ⚠ 스토어의 목록으로 설치한 앱이면 보류한 도구를 뺀다(7c-4, `app-tool-filter.ts`).
  */
@@ -225,7 +225,7 @@ const decodeBlob = (blob: string): string => Buffer.from(blob, "base64").toStrin
 
 const withMeta = (meta: unknown): { meta?: unknown } => (meta === undefined ? {} : { meta });
 
-/** 앱 서버에서 화면 틀(`ui://` 리소스)을 읽는다 */
+/** 앱 서버에서 화면 프레임(`ui://` 리소스)을 읽는다 */
 export const appResource = async (appId: string, uri: string, config: KernelConfig): Promise<AppResult<AppResource>> =>
 {
     const app = await getApp(appId, config);
@@ -258,7 +258,7 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
 };
 
 /**
- * 화면이 부른 도구를 그 앱의 서버로 넘긴다. 모델을 지나지 않는다.
+ * 화면이 호출한 도구를 그 앱의 서버로 넘긴다. 모델을 지나지 않는다.
  *
  * ⚠ `meta` 는 도구 호출의 `_meta` 로 함께 간다. 창이 세션 번호와 범위가 좁은 토큰을 여기에 싣는다(`grants.ts`).
  * ⚠ 제한 시간 · 진행 알림 · 멈춤 · 파일 매개변수는 `options` 가 정한다(`app-catalog.ts`).

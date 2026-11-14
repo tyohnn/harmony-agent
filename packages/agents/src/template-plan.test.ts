@@ -35,7 +35,7 @@ describe("템플릿을 넣을 계획", () =>
         expect(plan.kind === "planned" ? plan.members[0]?.definition.system : "").toContain("가나 커피의 키워드 리서처");
     });
 
-    it("팀 일정은 그 팀원의 배포에 일정과 첫 말로 들어가고, 일정이 없는 팀원의 배포에는 일정이 없다", () =>
+    it("팀 일정은 그 팀원의 배포에 일정과 첫 메시지로 들어가고, 일정이 없는 팀원의 배포에는 일정이 없다", () =>
     {
         const plan = planInjection(SEO_GEO_TEAM, input);
         const deployments = plan.kind === "planned" ? plan.members.map((member) => member.deployment) : [];
@@ -45,7 +45,7 @@ describe("템플릿을 넣을 계획", () =>
         expect(plan).toMatchObject({ schedules: [{ member: "researcher" }, { member: "planner" }, { member: "analyst", message: "이번 주 https://gana.coffee 의 성과 보고서를 써 주세요." }] });
     });
 
-    it("팀 공간에는 틀 파일이 채운 값으로 서고, 승인 자리에는 고른 사람이 선다", () =>
+    it("팀 공간에는 템플릿 파일이 채운 값으로 서고, 승인 자리에는 선택한 사람이 선다", () =>
     {
         const plan = planInjection(SEO_GEO_TEAM, input);
 
@@ -141,7 +141,7 @@ describe("넣지 못하는 때", () =>
         });
     });
 
-    it("넣는 사람은 그 조직의 소유자이거나 승인자로 팀에 드는 사람이다. 새 팀 공간에 틀을 쓸 수 있어야 한다", () =>
+    it("넣는 사람은 그 조직의 소유자이거나 승인자로 팀에 드는 사람이다. 새 팀 공간에 프레임을 쓸 수 있어야 한다", () =>
     {
         expect(planInjection(SEO_GEO_TEAM, { ...input, by: MINJI })).toMatchObject({ kind: "planned" });
         expect(planInjection(SEO_GEO_TEAM, { ...input, by: SEOJUN })).toEqual({ kind: "invalid", issues: [{ kind: "injector_cannot_write", at: "by" }] });
@@ -156,7 +156,7 @@ describe("넣지 못하는 때", () =>
         });
     });
 
-    it("검사를 지나지 못한 템플릿은 값을 보기 전에 그 까닭으로 멈춘다", () =>
+    it("검사를 지나지 못한 템플릿은 값을 보기 전에 그 이유로 멈춘다", () =>
     {
         expect(planInjection({ ...SEO_GEO_TEAM, lead: "ghost" }, input)).toEqual({ kind: "invalid", issues: [{ kind: "unknown_lead", at: "lead" }] });
     });

@@ -21,7 +21,7 @@ const read: BundleRead = {
 
 const positive = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tool: "list_cards", expected: `보임 ${index}` }));
 
-const negative = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}`, expected: "" }));
+const negative = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `안 호출할 장면 ${index}`, prompt: `딴 말 ${index}`, expected: "" }));
 
 const packaged = (extra: { readonly releaseNotes?: string; readonly demoRecordingUrl?: string } = {}) => ({
     review: { positive: positive(5), negative: negative(3) },
@@ -106,7 +106,7 @@ describe("제출의 상태", () =>
         expect(move("approved", "publish", publisher)).toEqual({ ok: true, status: "published" });
     });
 
-    it("거절은 까닭이 있어야 하고, 거절한 판은 다시 승인하지 못한다(새 판으로만 다시 낸다)", () =>
+    it("거절은 이유가 있어야 하고, 거절한 판은 다시 승인하지 못한다(새 판으로만 다시 낸다)", () =>
     {
         expect(move("in_review", "reject", reviewer, " ")).toEqual({ ok: false, reason: "거절 사유을 적어 주세요." });
         expect(move("in_review", "reject", reviewer, "도구가 답하지 않아요")).toEqual({ ok: true, status: "rejected" });

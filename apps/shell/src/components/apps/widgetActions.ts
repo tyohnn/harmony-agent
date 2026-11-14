@@ -27,8 +27,8 @@ import type { WidgetHost } from "./WidgetStage";
  * ⚠ **화면이 호출한 도구는 진행을 받는다(7b).** 화면이 `_meta.progressToken` 을 주었으면 앱 서버의 진행을 `notifications/progress` 로
  *    건네고, 앱이 알리지 않는 동안에는 10초마다 진행을 보내 화면의 SDK 가 기다림을 끝내지 않게 한다(ext-apps 의 `callServerTool` 이
  *    `resetTimeoutOnProgress` 로 기다린다). 화면이 `notifications/cancelled` 를 보내면 그 요청을 끊고 답하지 않는다(MCP 의 취소).
- * ⚠ 모달 안의 화면(`variant.kind === "modal"`)이 닫기를 부르면 모달을 닫는다. 표시 방식은 바꾸지 않는다.
- * ⚠ 화면 상태는 250ms 모아 한 번 저장한다. ChatGPT 문서가 상호작용마다 부르라고 해서 자주 온다.
+ * ⚠ 모달 안의 화면(`variant.kind === "modal"`)이 닫기를 호출하면 모달을 닫는다. 표시 방식은 바꾸지 않는다.
+ * ⚠ 화면 상태는 250ms 모아 한 번 저장한다. ChatGPT 문서가 상호작용마다 호출하라고 해서 자주 온다.
  * ⚠ 화면이 호출한 도구의 답에도 화면 번호(`_meta["openai/widgetSessionId"]`)를 싣는다. 도구가 연결이나 더 넓은 범위를 청하면(securitySchemes ·
  *    `mcp/www_authenticate` · 401 · 403) 그 화면 아래에 연결하기를 세운다.
  * ⚠ 바깥 링크는 앱이 적은 되돌아올 곳(`redirect_domains`)이면 바로 열고 `redirectUrl` 을 붙이며, 그 밖은 사람에게 묻는다(`externalLink`).
@@ -56,11 +56,11 @@ export interface Live
     depth?: number;
     /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 뜨면 새로 짓는다. 자리를 옮겨도 그대로다 */
     widgetSessionId?: string;
-    /** 화면이 스스로 댓글의 고정점을 고른다고 적었는지(`os-playground/comments`) */
+    /** 화면이 스스로 댓글의 고정점을 선택한다고 적었는지(`os-playground/comments`) */
     selfAnchoring?: boolean;
     /** 댓글 스크립트가 준비됐는지(`os/comments-ready`). 준비되기 전에 보낸 모드와 핀은 연결할 수 없다 */
     commentsReady?: boolean;
-    /** 도는 도구 호출. 화면이 멈추면 끊는다 */
+    /** 실행되는 도구 호출. 화면이 멈추면 끊는다 */
     readonly calls: Map<string, AbortController>;
 }
 

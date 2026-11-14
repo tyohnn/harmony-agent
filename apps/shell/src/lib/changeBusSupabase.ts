@@ -7,7 +7,7 @@ import type { BroadcastChannel } from "./changeBus";
  *
  * ⚠ **서버 키로 여는 private 채널이다.** 브라우저의 공개 키로는 붙지 못한다. 실리는 것은 조직 번호 하나뿐이다.
  * ⚠ 보낸 쪽에 되돌려 받지 않는다(`self: false`). 이 서버의 구독자에게는 어댑터가 먼저 바로 알린다.
- * ⚠ 붙지 못하면(`CHANNEL_ERROR` · `TIMED_OUT`) 서버 기록에 남기고 이 서버 안의 알림만 돈다.
+ * ⚠ 붙지 못하면(`CHANNEL_ERROR` · `TIMED_OUT`) 서버 기록에 남기고 이 서버 안의 알림만 실행된다.
  */
 export const supabaseBroadcastChannel = (url: string, key: string, topic: string): BroadcastChannel =>
 {

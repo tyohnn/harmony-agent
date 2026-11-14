@@ -3,11 +3,11 @@ import { templateOutcome, type Store, type TeamTemplate, type Template, type Tem
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 팀 템플릿(`os.template` · `os.template_version`)과 팀이 도는 템플릿(`os.team_template`, 11단계).
+ * Postgres 장부의 팀 템플릿(`os.template` · `os.template_version`)과 팀이 실행되는 템플릿(`os.team_template`, 11단계).
  *
  * ⚠ 템플릿의 이름과 내용은 버전에 있다. 정의(`os.agent` · `os.agent_version`)와 같은 모양이고, 고침은 한 트랜잭션에서 지금 행을
  *    `for update` 로 잡는다.
- * ⚠ 팀이 도는 템플릿의 승인자와 팀원의 배포는 jsonb 다. 그 테넌트의 사람 · 배포인지는 적을 때 이 질의가 지킨다. 값은 글로 견주어,
+ * ⚠ 팀이 실행되는 템플릿의 승인자와 팀원의 배포는 jsonb 다. 그 테넌트의 사람 · 배포인지는 적을 때 이 질의가 지킨다. 값은 글로 견주어,
  *    uuid 가 아닌 번호가 와도 형 변환 오류로 던지지 않고 그냥 받지 않는다.
  */
 interface TemplateRow

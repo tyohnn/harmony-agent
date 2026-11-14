@@ -15,7 +15,7 @@ import { hireInLedger } from "./testing/fixtures";
 
 /**
  * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3). 받을 것은 그 세션의 자격으로 읽은 목록이고, 올리기는 드라이브 쓰기의 판정 그대로다. 실물 모델은
- * 부르지 않는다.
+ * 호출하지 않는다.
  *
  * 기획팀(공개)은 민지와 기획봇이고 기획봇이 팀 코디네이터다. 비공개 프로젝트 「캠페인」을 기획팀이 열고 디자인팀(비공개, 서준)이 함께 한다. 서준이 디자인팀
  * 공간의 시안 D 를 캠페인에 공유한다. 기획봇은 캠페인 채널의 스레드에서 일한다.
@@ -94,7 +94,7 @@ beforeAll(async () =>
     await writeDriveFile({ kind: "agent", instanceId: ids.planner }, { path: "노트.md", content: "일솜씨", baseVersion: 0 }, { type: "user_actor", userId: LOCAL_USER.id }, config);
 });
 
-describe("차례 앞에 받기", () =>
+describe("턴 앞에 받기", () =>
 {
     it("프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트 공간과 공유받은 파일을 그 폴더에 싣고, 공유하지 않은 파일은 싣지 않는다", async () =>
     {
@@ -111,12 +111,12 @@ describe("차례 앞에 받기", () =>
         expect(pulled.remove).toEqual([]);
     });
 
-    it("받은 판과 같으면 다시 받지 않고, 드라이브에서 사라진 파일은 지우라고 답한다", async () =>
+    it("받은 판과 같으면 다시 받지 않고, 드라이브에서 사라진 파일은 삭제하라고 답한다", async () =>
     {
         const first = await (await threadDrive()).pull([]);
-        const again = await (await threadDrive()).pull([...first.put.map((each) => ({ file: each.file, version: each.version })), { file: "project/지운.md", version: 2 }]);
+        const again = await (await threadDrive()).pull([...first.put.map((each) => ({ file: each.file, version: each.version })), { file: "project/삭제한.md", version: 2 }]);
 
-        expect(again).toEqual({ type: "drive.pull", put: [], remove: ["project/지운.md"] });
+        expect(again).toEqual({ type: "drive.pull", put: [], remove: ["project/삭제한.md"] });
     });
 
     it("안내는 맞춘 폴더와 올리는 규칙을 적는다", async () =>
@@ -131,7 +131,7 @@ describe("차례 앞에 받기", () =>
     });
 });
 
-describe("차례 끝에 올리기", () =>
+describe("턴 끝에 올리기", () =>
 {
     it("고친 파일과 새 파일은 새 판으로 쓰고, 쓴 이는 그 세션이다", async () =>
     {
@@ -166,7 +166,7 @@ describe("차례 끝에 올리기", () =>
         expect((await readDriveFile(project, "표 (기획봇 고침).md", minji, config))?.content).toBe("기획봇의 표");
     });
 
-    it("이 대화보다 넓은 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 올리지 않고 그 까닭을 알린다", async () =>
+    it("이 대화보다 넓은 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 업로드하지 않고 그 이유를 알린다", async () =>
     {
         const saved = await (await threadDrive()).save([
             { file: `team/${slugs.planning}/방식.md`, baseVersion: 1, size: 3, data: encode("고침") },
@@ -186,7 +186,7 @@ describe("차례 끝에 올리기", () =>
         ]);
     });
 
-    it("차례 하나에 한 번만 답하고, 같은 파일의 거듭은 처음 것만 올린다", async () =>
+    it("턴 하나에 한 번만 답하고, 같은 파일의 거듭은 처음 것만 올린다", async () =>
     {
         const drive = await threadDrive();
         const first = await drive.save([
@@ -225,7 +225,7 @@ describe("차례 끝에 올리기", () =>
     });
 });
 
-describe("차례 끝의 변경 사항", () =>
+describe("턴 끝의 변경 사항", () =>
 {
     const project = (): SpaceScope => ({ kind: "project", projectId: ids.campaign });
     const minji = { type: "user_actor", userId: people.minji } as const;

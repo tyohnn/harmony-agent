@@ -5,11 +5,11 @@ import { personName, type SessionStatus } from "@os-playground/session";
  *
  * ⚠ 하모니는 사람과 AI 의 조화다. 사람의 방울(구스베리, `--chart-3`)과 AI 의 방울(블루베리, `--chart-2`)이 맞닿아 있다가
  *    일을 끝내면 하나로 합쳐진다. 색은 loam 의 차트 토큰만 쓴다.
- * ⚠ 표정은 세션이 이미 아는 값에서 고른다. 감정 태그 같은 모델의 출력은 아직 읽지 않는다.
+ * ⚠ 표정은 세션이 이미 아는 값에서 선택한다. 감정 태그 같은 모델의 출력은 아직 읽지 않는다.
  */
 export type HarmonyMood = "idle" | "thinking" | "talking" | "waiting" | "done" | "failed";
 
-/** 하모니의 첫 화면의 인사. 이름을 받았으면 그 사람을 부르고, 받기 전이나 받지 못하면 이름 없이 인사한다 */
+/** 하모니의 첫 화면의 인사. 이름을 받았으면 그 사람을 호출하고, 받기 전이나 받지 못하면 이름 없이 인사한다 */
 export const harmonyGreeting = (name: string | undefined): string =>
     name === undefined || name.trim() === "" ? "반가워요" : `${personName(name)}, 반가워요`;
 
@@ -19,7 +19,7 @@ export const HARMONY_SUGGESTIONS: ReadonlyArray<string> = ["블로그 글 초안
 /** 하모니에게 보내는 입력칸의 안내 */
 export const HARMONY_PLACEHOLDER = "하모니에게 말해 보세요";
 
-/** 세션의 상태로 고르는 표정. 끝난 차례(`finished`)는 쉼이다. 「끝남」은 방금 끝난 순간에만 부르는 쪽이 넘긴다 */
+/** 세션의 상태로 선택하는 표정. 끝난 턴(`finished`)은 쉼이다. 「끝남」은 방금 끝난 순간에만 호출하는 쪽이 넘긴다 */
 export const moodOf = (status: SessionStatus | undefined, writing = false): HarmonyMood =>
 {
     switch (status)
@@ -37,7 +37,7 @@ export const moodOf = (status: SessionStatus | undefined, writing = false): Harm
     }
 };
 
-/** 사이드바 하모니 줄의 표정. 승인을 기다리면 기다리는 얼굴, 차례가 돌면 생각하는 얼굴, 아니면 쉬는 얼굴이다 */
+/** 사이드바 하모니 줄의 표정. 승인을 기다리면 기다리는 얼굴, 턴이 실행되면 생각하는 얼굴, 아니면 쉬는 얼굴이다 */
 export const sidebarMood = (direct: { readonly waiting: boolean; readonly busy: boolean }): HarmonyMood =>
     direct.waiting ? "waiting" : direct.busy ? "thinking" : "idle";
 

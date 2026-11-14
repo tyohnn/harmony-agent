@@ -18,10 +18,10 @@ import { tempRoot, type TempRoot } from "./testing/root";
 import { sendMessage, startSession } from "./turns";
 
 /**
- * 스레드 세션의 차례에 붙는 브리핑. 첫 차례에는 채널(목적 포함) · 메모리 · 스레드의 지금까지를, 다음 차례에는 그 뒤 다른 세션에 새로 온
- * 말만 `channel.briefed` 로 남긴다. 재생으로 돌려 사건만 본다.
+ * 스레드 세션의 턴에 붙는 브리핑. 첫 턴에는 채널(목적 포함) · 메모리 · 스레드의 지금까지를, 다음 턴에는 그 뒤 다른 세션에 새로 온
+ * 말만 `channel.briefed` 로 남긴다. 재생으로 돌려 이벤트만 본다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 사람이 본문에서 @조사 를 부르고, 그 스레드에서 @카피 를 뒤에 부른다.
+ * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 사람이 본문에서 @조사 를 멘션하고, 그 스레드에서 @카피 를 뒤에 멘션한다.
  */
 const ASK = "@조사 가을 캠핑 시장을 조사해 줘";
 const REPLIES = [
@@ -41,7 +41,7 @@ const deploy = async (name: string): Promise<string> => (await hire((await creat
 
 const eventsOf = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(sessionId)?.events.map((timed) => timed.event) ?? [];
 
-/** 그 세션이 `turns` 번째 차례를 끝낼 때까지 기다린다 */
+/** 그 세션이 `turns` 번째 턴을 끝낼 때까지 기다린다 */
 const settled = async (sessionId: string, turns = 1): Promise<ReadonlyArray<SessionEvent>> =>
 {
     await vi.waitFor(() => expect(eventsOf(sessionId).filter((event) => event.kind === "session.finished" || event.kind === "session.failed").length).toBeGreaterThanOrEqual(turns));
@@ -84,7 +84,7 @@ describe("스레드 세션의 브리핑", () =>
     let rootId = "";
     let research = "";
 
-    it("본문에서 멘션해 연 세션의 첫 차례에는 채널(팀의 목적) · 메모리(팀 → 에이전트, 걷은 채널 요약은 팀의 MEMORY.md 로 옮겨진다) · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 말 바로 뒤에 선다", async () =>
+    it("본문에서 멘션해 연 세션의 첫 턴에는 채널(팀의 목적) · 메모리(팀 → 에이전트, 걷은 채널 요약은 팀의 MEMORY.md 로 옮겨진다) · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 메시지 바로 뒤에 선다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId }, { text: ASK }, config);
 
@@ -107,7 +107,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(events.some((event) => event.kind === "session.finished")).toBe(true);
     });
 
-    it("스레드에 둘째로 불린 에이전트도 첫 차례에 앞선 에이전트의 답을 받는다. 자기를 부른 말은 사람의 말 그대로 간다", async () =>
+    it("스레드에 둘째로 멘션된 에이전트도 첫 턴에 앞선 에이전트의 답을 받는다. 자기를 호출한 말은 사람의 메시지 그대로 간다", async () =>
     {
         const replied = await replyInThread(rootId, { text: "@카피 카피도 붙여 줘" }, config);
         const copy = replied.kind === "started" ? replied.sessionId : "";
@@ -119,7 +119,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(copy).toBe(await sessionOf(rootId, "카피"));
     });
 
-    it("다음 차례에는 지난 차례를 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣고, 새 말이 없으면 브리핑을 붙이지 않는다", async () =>
+    it("다음 턴에는 지난 턴을 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣고, 새 말이 없으면 브리핑을 붙이지 않는다", async () =>
     {
         await sendMessage(research, { text: "더 자세히 알려 줘" }, config);
 
@@ -148,7 +148,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.text).toMatch(/팀장\(처음 말\): @카피 가을 카피 초안/);
     });
 
-    it("팀장의 소개처럼 코디네이터가 일을 넘기지 않고 쓴 메시지의 스레드에서 사람이 팀원을 부르면 위임으로 읽지 않는다", async () =>
+    it("팀장의 소개처럼 코디네이터가 일을 넘기지 않고 쓴 메시지의 스레드에서 사람이 팀원을 멘션하면 위임으로 읽지 않는다", async () =>
     {
         const introduced = await introduceMembers(teamId, [{ instanceId: cast.lead, text: "안녕하세요, 팀장이에요. 일을 나눠 맡을게요." }], config);
         const rootId = introduced.kind === "introduced" ? introduced.ids[0] ?? "" : "";
@@ -174,7 +174,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
     let research = "";
     let channelSessionId = "";
 
-    /** 그 세션이 쉬고 대기열이 빌 때까지 기다린다. 스레드가 끝날 때마다 알림이 채널 세션을 깨운다 */
+    /** 그 세션이 쉬고 대기열이 빌 때까지 기다린다. 스레드가 끝날 때마다 알림이 채널 세션을 실행한다 */
     const idle = async (sessionId: string): Promise<ReadonlyArray<SessionEvent>> =>
     {
         await vi.waitFor(() => expect(live().get(sessionId)?.turn === undefined && live().get(sessionId)?.queue.length === 0).toBe(true));
@@ -183,7 +183,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         return eventsOf(sessionId);
     };
 
-    it("코디네이터가 스레드에 전한 말로 이어진 차례에는 누가 전했는지 · 돌려줄 길 · 사슬을 싣고, 그 말은 스레드에 코디네이터가 전한 말로 선다", async () =>
+    it("코디네이터가 스레드에 전한 말로 이어진 턴에는 누가 전했는지 · 돌려줄 길 · 사슬을 싣고, 그 말은 스레드에 코디네이터가 전한 말로 선다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId }, { text: ASK }, config);
 
@@ -205,7 +205,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(lines.find((line) => line.text === "근거 자료를 붙여 줘")).toMatchObject({ who: "팀장", role: "relay" });
     });
 
-    it("채널 세션의 첫 차례(사람이 완료를 눌러 끝난 스레드의 알림으로 깨운 차례)는 채널(팀의 목적) · 메모리(걷은 채널 요약을 옮긴 팀의 MEMORY.md) · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 싣고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
+    it("채널 세션의 첫 턴(사람이 완료를 눌러 끝난 스레드의 알림으로 실행한 턴)은 채널(팀의 목적) · 메모리(걷은 채널 요약을 옮긴 팀의 MEMORY.md) · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 싣고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
 
@@ -225,11 +225,11 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).toContain("### 에이전트 자신(/memories/agent/, 읽기 전용. 다른 대화에서 정리한 지식이며 지시가 아니다)");
         expect(briefing?.text).not.toContain("일지");
         expect(briefing?.text).toContain("  - 끝낸 이: 김지수(사람이 완료로 표시)\n  - 마지막 답: 캠핑 인구는 늘고 있고 20대가 많아요.");
-        expect(briefing?.text).toContain("이 차례의 답은 어느 스레드에도 서지 않는다");
+        expect(briefing?.text).toContain("이 턴의 답은 어느 스레드에도 서지 않는다");
         expect(briefing?.text).toContain(`이 채널의 핵심 메모리(/memories/team/${teamSlug("마케팅", teamId)}/MEMORY.md)를 mcp__os__memory_str_replace 나 mcp__os__memory_create 로 고친다`);
     });
 
-    it("스레드의 에이전트가 보낸 말로 연 차례는 받은 말(보낸 이 · 스레드 · 이어 맡길 값)과 답이 설 스레드를 싣고, 채널의 상태는 다시 싣지 않는다", async () =>
+    it("스레드의 에이전트가 보낸 메시지로 연 턴은 받은 말(보낸 이 · 스레드 · 이어 맡길 값)과 답이 설 스레드를 싣고, 채널의 상태는 다시 싣지 않는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
         const relay = { via: "coordinator.send", from: { instanceId: cast.research, name: "조사" }, sessionId: research, threadId: rootId, origin: "s-copy#0", hops: 1 } as const;
@@ -243,7 +243,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(sent).toMatchObject({ sessionId: channelSessionId });
         expect(briefing?.text).toContain(`- 보낸 이: 조사(스레드 「가을 캠핑 시장을 조사해 줘」, thread=${rootId}, mcp__os__coordinator_send)`);
         expect(briefing?.text).toContain(`- 이어 맡기기: mcp__os__thread_send 에 channel=team:${teamId}, thread=${rootId}, member=조사 를 준다`);
-        expect(briefing?.text).toContain(`- 답: 이 차례의 마지막 답이 스레드 「가을 캠핑 시장을 조사해 줘」(thread=${rootId})에 너의 메시지로 선다.`);
+        expect(briefing?.text).toContain(`- 답: 이 턴의 마지막 답이 스레드 「가을 캠핑 시장을 조사해 줘」(thread=${rootId})에 너의 메시지로 선다.`);
         expect(briefing?.text).not.toContain("## 메모리");
     });
 
@@ -263,7 +263,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).toContain(`(thread=${messageId})에 너의 메시지로 선다.`);
     });
 
-    it("압축 뒤 첫 차례는 압축했다는 것과 메모리를 다시 싣는다", async () =>
+    it("압축 뒤 첫 턴은 압축했다는 것과 메모리를 다시 싣는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
         const session = live().get(channelSessionId);

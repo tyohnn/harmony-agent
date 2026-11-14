@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cronAuthorized } from "./cron";
 
 /**
- * Vercel Cron 이 부르는 창구의 문. 머리는 `Authorization: Bearer <CRON_SECRET>` 이다.
+ * Vercel Cron 이 호출하는 창구의 문. 머리는 `Authorization: Bearer <CRON_SECRET>` 이다.
  */
 const SECRET = "c3a1f0e2b4d6a8c0e2f4a6b8d0c2e4f6";
 

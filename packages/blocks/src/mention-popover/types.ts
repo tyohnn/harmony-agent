@@ -11,7 +11,7 @@ export interface MentionPopoverItem
     readonly detail?: string;
     /** 이름 앞의 작은 그림. 주지 않으면 이름의 첫 글자다 */
     readonly icon?: ReactNode;
-    /** `muted` 면 흐리게 선다(고르면 한 걸음 더 묻는 후보 등) */
+    /** `muted` 면 흐리게 선다(선택하면 한 걸음 더 묻는 후보 등) */
     readonly tone?: "default" | "muted";
 }
 
@@ -23,7 +23,7 @@ export interface MentionPopoverLabels
 
 export interface MentionPopoverProps
 {
-    /** 목록의 번호. 줄마다 `<번호>-<차례>` 이고 입력칸의 `aria-activedescendant` 가 가리킨다 */
+    /** 목록의 번호. 줄마다 `<번호>-<턴>` 이고 입력칸의 `aria-activedescendant` 가 가리킨다 */
     readonly id: string;
     readonly items: ReadonlyArray<MentionPopoverItem>;
     /** 키보드로 선택한 줄의 차례 */

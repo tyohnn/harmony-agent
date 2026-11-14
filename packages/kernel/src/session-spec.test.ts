@@ -11,8 +11,8 @@ import { flushSession, startInstanceSession, startSession } from "./sessions";
 import { tempRoot } from "./testing/root";
 
 /**
- * 세션이 어느 설정으로 돌았는지(13단계의 남은 몫). 배포의 세션은 열 때 그 컴퓨터가 뜬 설정의 지문과 뜬 때를 세션의 머리에 남기고, 세션의
- * 요약(곁칸의 환경 줄)이 그것과 그 배포의 컴퓨터가 지금도 그 설정인지를 준다. 세션은 녹취 없이 열어 곧 멈춘다.
+ * 세션이 어느 설정으로 실행됐는지(13단계의 남은 몫). 배포의 세션은 열 때 그 컴퓨터가 뜬 설정의 지문과 뜬 때를 세션의 머리에 남기고, 세션의
+ * 요약(사이드 패널의 환경 줄)이 그것과 그 배포의 컴퓨터가 지금도 그 설정인지를 준다. 세션은 녹취 없이 열어 곧 멈춘다.
  */
 const temp = tempRoot("kernel-session-spec-");
 const config = { ...temp.config, store: memoryStore() };
@@ -52,7 +52,7 @@ const open = async (deployment: string): Promise<string> =>
     return started?.id ?? "";
 };
 
-describe("세션이 돈 설정", () =>
+describe("세션이 실행된 설정", () =>
 {
     it("배포의 세션은 열 때 그 컴퓨터가 뜬 설정의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때를 머리에 남기고, 배포 없는 세션은 남기지 않는다", async () =>
     {
@@ -91,9 +91,9 @@ describe("세션이 돈 설정", () =>
         expect(after?.header.computer?.spec).not.toBe(before?.header.computer?.spec);
     });
 
-    it("컴퓨터가 뜬 환경이 지워졌으면 세션 기록의 환경은 배포가 가리키는 환경이고 곁칸은 그 환경을 보인다", async () =>
+    it("컴퓨터가 뜬 환경이 삭제됐으면 세션 기록의 환경은 배포가 가리키는 환경이고 사이드 패널은 그 환경을 보인다", async () =>
     {
-        const gone = await made("지울 환경");
+        const gone = await made("삭제할 환경");
         const kept = await made("남는 환경");
         const deployment = await deploy("뜬 환경을 잃는 배포", gone);
 

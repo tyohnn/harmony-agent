@@ -21,7 +21,7 @@ import { SlashCommand } from "./SlashMenu";
 /** 호출부가 편집기에 거는 손잡이 */
 export interface BlockEditorHandle
 {
-    /** 본문 맨 앞에 커서를 둔다. 제목 칸에서 Enter 를 누르면 부른다 */
+    /** 본문 맨 앞에 커서를 둔다. 제목 칸에서 Enter 를 누르면 호출한다 */
     readonly focusStart: () => void;
     /**
      * 지금의 본문(노션 enhanced markdown). 끝의 빈 줄은 걷는다.
@@ -39,10 +39,10 @@ export interface BlockEditorProps
     /** `read` 면 고칠 수 없고 손잡이 · 메뉴가 서지 않는다 */
     readonly mode?: "edit" | "read";
     /**
-     * 글이 바뀔 때마다 부른다. 본문을 글로 바꾸는 일이 가볍지 않아 값 대신 읽는 함수를 넘긴다. 저장할 때 한 번 부르면 된다.
+     * 글이 바뀔 때마다 호출한다. 본문을 글로 바꾸는 일이 가볍지 않아 값 대신 읽는 함수를 넘긴다. 저장할 때 한 번 호출하면 된다.
      */
     readonly onChange?: (getBody: () => string) => void;
-    /** 편집기가 선 뒤 한 번 부른다. 연 본문을 한 번 글로 바꾼 값을 저장의 기준으로 삼을 때 쓴다 */
+    /** 편집기가 선 뒤 한 번 호출한다. 연 본문을 한 번 글로 바꾼 값을 저장의 기준으로 삼을 때 쓴다 */
     readonly onReady?: (getBody: () => string) => void;
     readonly labels?: Partial<BlockEditorLabels>;
     readonly className?: string;
@@ -68,7 +68,7 @@ export function BlockEditor({ defaultValue, mode = "edit", onChange, onReady, la
     const labels = useMemo(() => blockEditorLabels(over), [over]);
     const frame = useRef<HTMLDivElement | null>(null);
     const current = useRef<Editor | null>(null);
-    // 편집기는 처음 받은 콜백을 쥐고 있으므로 늘 마지막 것을 부르도록 거쳐 부른다
+    // 편집기는 처음 받은 콜백을 쥐고 있으므로 늘 마지막 것을 호출하도록 거쳐 호출한다
     const listeners = useRef({ onChange, onReady });
     const editable = mode === "edit";
 
@@ -122,7 +122,7 @@ export function BlockEditor({ defaultValue, mode = "edit", onChange, onReady, la
     useImperativeHandle(ref, () => ({
         focusStart: () =>
         {
-            // tiptap 의 focus 는 다음 그림 차례(requestAnimationFrame)에 옮긴다. 창이 가려져 있으면 그 차례가 늦으므로 바로도 옮긴다
+            // tiptap 의 focus 는 다음 그림 턴(requestAnimationFrame)에 옮긴다. 창이 가려져 있으면 그 턴이 늦으므로 바로도 옮긴다
             editor?.commands.focus("start");
             editor?.view.focus();
         },
@@ -145,7 +145,7 @@ export function BlockEditor({ defaultValue, mode = "edit", onChange, onReady, la
 }
 
 /**
- * 글자를 고르면 뜨는 메뉴. 굵게 · 기울임 · 취소선 · 코드 · 링크. 마크다운으로 저장되는 꾸밈만 둔다(`schema.ts`).
+ * 글자를 선택하면 뜨는 메뉴. 굵게 · 기울임 · 취소선 · 코드 · 링크. 마크다운으로 저장되는 꾸밈만 둔다(`schema.ts`).
  */
 function FormatMenu({ editor, labels }: { readonly editor: Editor; readonly labels: BlockEditorLabels })
 {
@@ -189,7 +189,7 @@ function FormatMenu({ editor, labels }: { readonly editor: Editor; readonly labe
         <BubbleMenu
             editor={editor}
             options={{ placement: "top" }}
-            // 글자를 고를 때만 선다. 손잡이로 블록을 통째로 골랐을 때(NodeSelection)는 글자 꾸밈이 뜻이 없다
+            // 글자를 선택할 때만 선다. 손잡이로 블록을 통째로 선택했을 때(NodeSelection)는 글자 꾸밈이 뜻이 없다
             shouldShow={({ state, editor: current }) => current.isEditable && !state.selection.empty && state.selection instanceof TextSelection}
             className="z-50 flex items-center gap-0.5 rounded-xl border border-border bg-popover p-1 shadow-lg">
             {linking

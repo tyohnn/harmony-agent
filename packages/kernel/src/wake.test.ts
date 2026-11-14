@@ -16,7 +16,7 @@ import { flushSession, forgetSessions, subscribe } from "./sessions";
 import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
 
 /**
- * 깨우기(8단계). 일정 하나와 웹훅 하나가 배포의 세션을 연다. 시계는 넣어 주고, 차례는 녹취 재생으로 돌려 실물 모델을 부르지 않는다.
+ * 실행하기(8단계). 일정 하나와 웹훅 하나가 배포의 세션을 연다. 시계는 넣어 주고, 턴은 녹취 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
  * ⚠ 9시 KST 는 00:00Z 다. 배포는 그 전날 고용한다.
  */
@@ -68,7 +68,7 @@ beforeAll(() =>
     });
 });
 
-// ⚠ 테스트마다 장부를 새로 둔다. 일정은 테넌트의 모든 배포를 깨우므로 앞 테스트의 배포가 섞이지 않게 한다
+// ⚠ 테스트마다 장부를 새로 둔다. 일정은 테넌트의 모든 배포를 실행하므로 앞 테스트의 배포가 섞이지 않게 한다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };
@@ -104,7 +104,7 @@ const deploy = async (spec: Partial<DeploymentSpec> = {}): Promise<string> =>
     return deployment?.id ?? "";
 };
 
-/** 세션의 사건을 모아 두고, 차례가 `count` 번 끝날 때까지 기다린다 */
+/** 세션의 이벤트를 모아 두고, 턴이 `count` 번 끝날 때까지 기다린다 */
 const settle = async (sessionId: string, count = 1): Promise<ReadonlyArray<SessionEvent>> =>
 {
     const events: Array<SessionEvent> = [];
@@ -129,9 +129,9 @@ const sign = async (deploymentId: string, body: string, id = "msg_1", now = NINE
     return { id, timestamp, signature: signHook(secret, id, timestamp, body) };
 };
 
-describe("깨우기", () =>
+describe("실행하기", () =>
 {
-    it("일정이 맞는 시각에 깨우면 초기 메시지로 그 배포의 세션을 열고, 예약 시각과 세션 번호를 실행 기록에 남긴다", async () =>
+    it("일정이 맞는 시각에 실행하면 초기 메시지로 그 배포의 세션을 열고, 예약 시각과 세션 번호를 실행 기록에 남긴다", async () =>
     {
         const id = await deploy();
         const [run] = (await tick(config, NINE)).filter((item) => item.deploymentId === id);
@@ -142,7 +142,7 @@ describe("깨우기", () =>
         expect(await deploymentRuns(id, config)).toEqual([run]);
     });
 
-    it("같은 예약 시각에 다시 깨워도 세션은 하나이고, 유예가 지난 시각은 몰아서 돌리지 않는다", async () =>
+    it("같은 예약 시각에 다시 실행해도 세션은 하나이고, 유예가 지난 시각은 몰아서 실행하지 않는다", async () =>
     {
         const id = await deploy();
         const mine = async (now: Date) => (await tick(config, now)).filter((run) => run.deploymentId === id);
@@ -153,7 +153,7 @@ describe("깨우기", () =>
         expect(await deploymentRuns(id, config)).toHaveLength(1);
     });
 
-    it("멈춘 배포는 일정이 깨우지 않고, 되살리면 그다음 예약 시각부터 돈다", async () =>
+    it("멈춘 배포는 일정이 실행하지 않고, 되살리면 그다음 예약 시각부터 실행된다", async () =>
     {
         const id = await deploy();
         const mine = async (now: Date) => (await tick(config, now)).filter((run) => run.deploymentId === id);
@@ -166,7 +166,7 @@ describe("깨우기", () =>
         expect(heard.map((event) => event.data.type)).toEqual(["deployment.paused", "deployment.unpaused", "deployment_run.started", "deployment_run.succeeded"]);
     });
 
-    it("초기 메시지가 없는 배포를 일정이 깨우면 실패한 실행을 남기고, 그 오류를 까닭으로 배포를 멈춘다", async () =>
+    it("초기 메시지가 없는 배포를 일정이 실행하면 실패한 실행을 남기고, 그 오류를 이유로 배포를 멈춘다", async () =>
     {
         const agent = await createAgent(blankConfig("말 없음"), config, HIRED);
         const id = (await hire(agent.id, { name: "말 없는 일정", schedule: { type: "cron", expression: "0 9 * * *", timezone: "Asia/Seoul" } }, config, HIRED))?.id ?? "";
@@ -178,7 +178,7 @@ describe("깨우기", () =>
         expect(heard.map((event) => [event.data.type, event.data.id])).toEqual([["deployment_run.started", run?.id], ["deployment_run.failed", run?.id], ["deployment.paused", id]]);
     });
 
-    it("맞는 서명의 웹훅은 본문을 첨부한 초기 메시지로 새 세션을 열고, 같은 사건 번호로 다시 오면 실행을 다시 잡지 않는다", async () =>
+    it("맞는 서명의 웹훅은 본문을 첨부한 초기 메시지로 새 세션을 열고, 같은 이벤트 번호로 다시 오면 실행을 다시 잡지 않는다", async () =>
     {
         const id = await deploy();
         const body = JSON.stringify({ ref: "main", commits: 3 });
@@ -206,8 +206,8 @@ describe("깨우기", () =>
         expect(await deploymentRuns(id, config)).toEqual([]);
     });
 
-    // 뒤에 설치한 앱의 MCP Events 를 받는 길이 사건을 배포에 짝지은 뒤 같은 함수를 부른다
-    it("사건으로 깨우는 길은 서명 확인과 따로 불러도 같은 웹훅 실행을 남기고, 없는 배포는 없는 것으로 답한다", async () =>
+    // 뒤에 설치한 앱의 MCP Events 를 받는 길이 이벤트를 배포에 짝지은 뒤 같은 함수를 호출한다
+    it("이벤트로 실행하는 길은 서명 확인과 따로 호출해도 같은 웹훅 실행을 남기고, 없는 배포는 없는 것으로 답한다", async () =>
     {
         const id = await deploy();
         const woke = await wakeByEvent(id, { id: "evt_1", body: JSON.stringify({ type: "issue.created" }) }, config, NINE);
@@ -249,7 +249,7 @@ describe("깨우기", () =>
         expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toHaveLength(1);
     });
 
-    it("마지막 세션을 잇는 배포도 사람의 DM 은 잇지 않는다. 밖에서 온 말이 그 사람의 범위로 돌면 안 된다(12b)", async () =>
+    it("마지막 세션을 잇는 배포도 사람의 DM 은 잇지 않는다. 밖에서 온 말이 그 사람의 범위로 실행되면 안 된다(12b)", async () =>
     {
         const id = await deploy({ hookTarget: "latest_session" });
         const dm = await sendToDm(id, { text: FOLLOW_UP }, config);
@@ -298,7 +298,7 @@ describe("깨우기", () =>
         expect(events.find((event) => event.kind === "user.said")).toMatchObject({ text: TODAY, by: { userId: config.principal.kind === "person" ? config.principal.userId : "" } });
     });
 
-    it("보관한 배포는 일정 · 웹훅 · 지금 실행 어느 것으로도 깨우지 않고, 다시 되살리지 못한다", async () =>
+    it("보관한 배포는 일정 · 웹훅 · 지금 실행 어느 것으로도 실행하지 않고, 다시 되살리지 못한다", async () =>
     {
         const id = await deploy();
 
@@ -321,7 +321,7 @@ describe("깨우기", () =>
 
 describe("서버 안의 시계", () =>
 {
-    it("할 일을 차례로 부르고, 하나가 실패해도 다음 할 일을 부른다", async () =>
+    it("할 일을 차례로 호출하고, 하나가 실패해도 다음 할 일을 호출한다", async () =>
     {
         const calls: Array<string> = [];
         const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);

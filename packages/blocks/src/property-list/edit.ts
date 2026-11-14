@@ -12,7 +12,7 @@
 
 import type { PropertyEdit, PropertyEditKind, PropertyOption, TransitionEdit } from "./types";
 
-/** 고치지 못하는 둘. 잠김은 까닭을 달고 서고 셈한 값은 아예 칸이 아니다 */
+/** 고치지 못하는 둘. 잠김은 이유를 달고 서고 셈한 값은 아예 칸이 아니다 */
 const READING: ReadonlyArray<string> = ["locked", "derived"];
 
 /** `none` 은 `edit` 를 주지 않은 칸이다. 종전처럼 값만 그린다 */
@@ -50,7 +50,7 @@ export function isEditable(kind: ResolvedEditKind): boolean
  * 전이가 갈 수 있는 곳.
  *
  * 받은 목록에서 지금 상태만 뺀다. 도메인의 허용 전이표가 자기 자신을 담지 않지만, 담아 오더라도
- * 「지금 그대로」가 고를 거리로 서지는 않아야 한다.
+ * 「지금 그대로」가 선택할 거리로 서지는 않아야 한다.
  */
 export function transitionChoices(edit: TransitionEdit): ReadonlyArray<PropertyOption>
 {
@@ -71,7 +71,7 @@ export function canCommitTransition(edit: TransitionEdit, next: string, reason: 
 /**
  * 벗어날 때 저장할지.
  *
- * 값이 그대로면 부르지 않는다. 서버 액션이 여섯 단계를 지나므로, 열어만 보고 나온 칸까지
+ * 값이 그대로면 호출하지 않는다. 서버 액션이 여섯 단계를 지나므로, 열어만 보고 나온 칸까지
  * 저장하면 기록에 「고쳤다」가 쌓이고 나중에 무엇이 실제로 달라졌는지 읽히지 않는다.
  */
 export function shouldCommit(draft: string, current: string): boolean
@@ -83,7 +83,7 @@ export function shouldCommit(draft: string, current: string): boolean
  * 여럿 선택의 토글.
  *
  * 이미 선택한 것은 빼고, 없던 것은 뒤에 붙여 선택한 차례를 지킨다. 상한에 닿았으면 넣지 않는다 —
- * ⚠ 자유 입력인 `TagInput` 과 달리 여기는 정해진 목록에서 고르므로 중복도 오류 문구도 없다.
+ * ⚠ 자유 입력인 `TagInput` 과 달리 여기는 정해진 목록에서 선택하므로 중복도 오류 문구도 없다.
  */
 export function toggleChoice(
     current: ReadonlyArray<string>,

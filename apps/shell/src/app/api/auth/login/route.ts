@@ -9,7 +9,7 @@ import { withCookies } from "../../_lib/kernel";
 
 /**
  * 이메일과 비밀번호로 들어간다. 로컬 어댑터면 서명한 세션 쿠키를, Supabase 어댑터면 Supabase Auth 가 준 세션 쿠키(`sb-<ref>-auth-token`)를
- * 싣는다. 어느 쪽이든 조직 쿠키를 지운다.
+ * 싣는다. 어느 쪽이든 조직 쿠키를 삭제한다.
  *
  * | 답 | 뜻 |
  * |---|---|

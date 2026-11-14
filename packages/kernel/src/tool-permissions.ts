@@ -9,7 +9,7 @@ import { personOf, type KernelConfig } from "./config";
  * 못하는 위 한계다. 규칙은 도메인의 `tool-permission.ts` 가, 세션에 싣는 일은 `app-turn.ts` 가 한다.
  *
  * ⚠ 읽는 것은 조직의 누구나 한다(에이전트 화면이 조직 한계를 보인다). 고치는 것은 소유자만이고, 설치하지 않은 앱은 고치지 않는다.
- * ⚠ 막은 도구는 `app-tool-filter.ts` 가 도구 목록 · 화면의 도구 부르기 · 모델의 맥락에서 함께 거른다. 승인 필요는 PreToolUse 훅이 묻기로 돌려보낸다.
+ * ⚠ 막은 도구는 `app-tool-filter.ts` 가 도구 목록 · 화면의 도구 호출하기 · 모델의 맥락에서 함께 거른다. 승인 필요는 PreToolUse 훅이 묻기로 돌려보낸다.
  */
 export const TOOL_NAME_LIMIT = 200;
 
@@ -37,7 +37,7 @@ export const toolPermissionsOfTenant = async (config: KernelConfig): Promise<Rea
     return Object.fromEntries([...apps].map((appId) => [appId, recordOf(rows.filter((row) => row.appId === appId))]));
 };
 
-/** 도구마다 정책을 적거나(`policy`) 지운다. 소유자만, 설치한 앱만. 바뀐 뒤의 그 앱의 정책을 돌려준다 */
+/** 도구마다 정책을 적거나(`policy`) 삭제한다. 소유자만, 설치한 앱만. 바뀐 뒤의 그 앱의 정책을 돌려준다 */
 export const changeToolPermissions = async (appId: string, changes: ReadonlyArray<ToolPermissionChange>, config: KernelConfig, now: Date = new Date()): Promise<ToolPermissionResult> =>
 {
     if (!canManageToolPermissions(config.principal))

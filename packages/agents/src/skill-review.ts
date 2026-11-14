@@ -20,7 +20,7 @@ export interface ReviewFinding
     /** 걸린 파일. 판 전체의 것이면 없다 */
     readonly path?: string;
     readonly severity: FindingSeverity;
-    /** 사람이 읽는 까닭(해요체) */
+    /** 사람이 읽는 이유(해요체) */
     readonly reason: string;
 }
 
@@ -63,7 +63,7 @@ export const reviewPlan = (files: ReadonlyArray<SkillFile>): ReviewPlan =>
     return { text, inert, opaque, overLimit: text.reduce((sum, file) => sum + file.size, 0) > REVIEW_TEXT_LIMIT };
 };
 
-/** 모델이 내는 답의 꼴. 도구 하나를 꼭 부르게 해 받는다 */
+/** 모델이 내는 답의 꼴. 도구 하나를 꼭 호출하게 해 받는다 */
 export const ReviewAnswer = Schema.Struct({
     verdict: Schema.Literals(["passed", "flagged"]),
     summary: Schema.String,
@@ -96,7 +96,7 @@ export const settleReview = (plan: ReviewPlan, answer: ReviewAnswer, files: Read
     return { status, summary: answer.summary, findings: [...unread, ...findings], reviewer, reviewedAt: now };
 };
 
-/** 다 읽지 못해 모델을 부르지 않은 판의 결과 */
+/** 다 읽지 못해 모델을 호출하지 않은 판의 결과 */
 export const unreadableReview = (plan: ReviewPlan, files: ReadonlyArray<SkillFile>, reviewer: string, now: string): SkillReview =>
     settleReview(plan, { verdict: "flagged", summary: "다 읽지 못한 파일이 있어 사람이 봐야 해요.", findings: [] }, files, reviewer, now);
 

@@ -7,7 +7,7 @@ import type { Store } from "./store";
 import type { NewWidgetShare } from "./store-widget-shares";
 
 /**
- * 장부 계약 가운데 앱 화면의 공유(2026-11-10, 3a). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 앱 화면의 공유(2026-11-10, 3a). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 그 조직의 세션에서 만든 공유인지만 지킨다. 누가 공유하고 보고 거두는지는 커널의 `widget-shares.ts` 가 판정한다.
  */
@@ -52,7 +52,7 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.findWidgetShare(A, { sessionId, toolUseId: "toolu_list", createdBy: jisu })).toBeUndefined();
     });
 
-    it("세션을 지워도 공유는 남는다. 공유는 복사본이다. 거두면 그 공유만 지워진다", async () =>
+    it("세션을 삭제해도 공유는 남는다. 공유는 복사본이다. 거두면 그 공유만 삭제된다", async () =>
     {
         const store = await ready();
         const sessionId = await sessionIn(store, A);
@@ -66,7 +66,7 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.deleteWidgetShare(A, shared?.id ?? "")).toBe(false);
     });
 
-    it("두 조직: WidgetShareStore.saveWidgetShare · WidgetShareStore.getWidgetShare · WidgetShareStore.findWidgetShare · WidgetShareStore.deleteWidgetShare 는 다른 조직의 세션에 공유를 두지 않고, 다른 조직의 공유를 읽지도 찾지도 지우지도 않는다", async () =>
+    it("두 조직: WidgetShareStore.saveWidgetShare · WidgetShareStore.getWidgetShare · WidgetShareStore.findWidgetShare · WidgetShareStore.deleteWidgetShare 는 다른 조직의 세션에 공유를 두지 않고, 다른 조직의 공유를 읽지도 찾지도 삭제하지도 않는다", async () =>
     {
         const store = await ready();
         const sessionA = await sessionIn(store, A);

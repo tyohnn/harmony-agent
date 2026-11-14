@@ -1,7 +1,7 @@
 import { STALE_DAYS, type HealthIssue, type MemoryStatus } from "@os-playground/agents";
 
 /**
- * 메모리 탭의 말(2026-11-06). 건강도의 제안과 파일의 상태 표시를 해요체로 고른다. 점수와 제안은 도메인의 `memoryHealth` 가 낸다.
+ * 메모리 탭의 말(2026-11-06). 건강도의 제안과 파일의 상태 표시를 해요체로 선택한다. 점수와 제안은 도메인의 `memoryHealth` 가 낸다.
  */
 export const healthLabel = (issue: HealthIssue): string =>
 {

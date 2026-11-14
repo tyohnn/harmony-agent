@@ -12,7 +12,7 @@ import { appMessages, grantToken } from "./grants";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
- * 설치할 때의 동의(9단계). 앱이 가진 권한은 매니페스트가 청한 것 가운데 사람이 켠 것이고, 부를 때마다 장부의 동의로 다시 셈한다.
+ * 설치할 때의 동의(9단계). 앱이 가진 권한은 매니페스트가 청한 것 가운데 사람이 켠 것이고, 호출할 때마다 장부의 동의로 다시 셈한다.
  */
 let config: KernelConfig;
 const NOW = new Date("2026-11-05T09:00:00.000Z");
@@ -25,7 +25,7 @@ beforeEach(async () =>
     await ensureTenant(config);
 });
 
-/** 그 앱의 도구 하나가 불린 차례 하나를 세션에 적는다 */
+/** 그 앱의 도구 하나가 호출된 턴 하나를 세션에 적는다 */
 const usedIn = async (sessionId: string, appId = "sample-todo"): Promise<void> =>
 {
     const events: ReadonlyArray<SessionEvent> = [
@@ -87,7 +87,7 @@ describe("설치할 때의 동의", () =>
         expect(await setAppGrant("nobody", ["notify"], config, NOW)).toBeUndefined();
     });
 
-    it("앱을 지우면 그 앱의 동의도 지워, 같은 번호로 다시 설치하면 처음부터 동의받는다", async () =>
+    it("앱을 삭제하면 그 앱의 동의도 삭제해, 같은 번호로 다시 설치하면 처음부터 동의받는다", async () =>
     {
         await installWithConsent(manifest(["memory.write"]), ["memory.write"], config, NOW);
 
@@ -116,19 +116,19 @@ describe("이미 있던 권한도 동의를 따른다", () =>
         expect(await appMessages("sample-todo", sessionId, token, config, NOW)).toMatchObject({ ok: true, conversation: { scope: "own_calls", messages: [{ role: "tool", tool: "add_card" }] } });
     });
 
-    it("읽기 API 로 읽을 때마다 앱이 한 일(conversation.read)로 남고, 틀린 열쇠도 거절로 남는다", async () =>
+    it("읽기 API 로 읽을 때마다 앱이 한 일(conversation.read)로 남고, 틀린 키도 거절로 남는다", async () =>
     {
         await installWithConsent(manifest(["conversation.read"]), ["conversation.read"], config, NOW);
 
         const sessionId = await sessionInLedger(config);
 
         await appMessages("sample-todo", sessionId, grantToken("sample-todo", sessionId, config.tenantId, NOW), config, NOW);
-        await appMessages("sample-todo", sessionId, "틀린 열쇠", config, NOW);
+        await appMessages("sample-todo", sessionId, "틀린 키", config, NOW);
 
         expect((await config.store.listAppCalls(config.tenantId, { api: "conversation.read" })).map((call) => [call.status, call.sessionId, call.detail?.scope])).toEqual([[401, undefined, undefined], [200, sessionId, "turns"]]);
     });
 
-    it("agent.wake 를 거두면 그 앱은 배포를 깨우는 이벤트를 고를 수 없다", async () =>
+    it("agent.wake 를 거두면 그 앱은 배포를 실행하는 이벤트를 선택할 수 없다", async () =>
     {
         await installWithConsent(manifest(["agent.wake"]), [], config, NOW);
 
@@ -137,7 +137,7 @@ describe("이미 있던 권한도 동의를 따른다", () =>
         expect(await appEventChoices(deploymentId, config)).toMatchObject([{ appId: "sample-todo", events: [], unavailable: "permission" }]);
     });
 
-    it("화면이 부른 도구는 앱이 한 일(widget.tool)로 남고, 도구가 오류로 답했으면 그것도 남으며, 장부에 없는 세션 번호는 적지 않는다", async () =>
+    it("화면이 호출한 도구는 앱이 한 일(widget.tool)로 남고, 도구가 오류로 답했으면 그것도 남으며, 장부에 없는 세션 번호는 적지 않는다", async () =>
     {
         await installApp(manifest([]), config);
 

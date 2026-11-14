@@ -17,7 +17,7 @@ const listing = (id: string, sourceSkillId: string, status: SkillListingRow["sta
 
 describe("스킬 상세의 게시 상태", () =>
 {
-    it("이 스킬로 업로드한 줄 가운데 심사 중이거나 게시된 줄을 고른다", () =>
+    it("이 스킬로 업로드한 줄 가운데 심사 중이거나 게시된 줄을 선택한다", () =>
     {
         const rows = [listing("l1", "s2", "published"), listing("l2", "s1", "submitted")];
 

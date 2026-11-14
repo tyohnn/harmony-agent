@@ -45,7 +45,7 @@ import { connectedAccount } from "./account";
 
 /**
  * 설치한 원격 앱을 OAuth 2.1 로 잇는다(7b-2). 「연결하기」(`startAppConnect`) → 사람이 인가 서버에서 동의 → 콜백(`finishAppConnect`) →
- * 금고에 토큰. 「연결 끊기」(`disconnectApp`)는 인가 서버에 철회를 알리고 금고의 줄을 지운다.
+ * 금고에 토큰. 「연결 끊기」(`disconnectApp`)는 인가 서버에 철회를 알리고 금고의 줄을 삭제한다.
  *
  * ⚠ **진행 중인 흐름(state · code_verifier · 적어 둔 issuer)은 봉인해 금고의 줄(`pending`)에 둔다.** 서버리스로 배포하면 콜백을 받는 함수가
  *    시작한 함수와 다를 수 있어서 프로세스의 메모리에 두지 않는다. 흐름은 10분 뒤에 끝난다.
@@ -91,7 +91,7 @@ export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
 
 export type ConnectFailure = "missing-app" | "forbidden" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
 
-/** 부른 사람이 그 주인의 줄을 맺거나 끊을 수 있는가. 주인의 모양이 틀리면 아니다 */
+/** 호출한 사람이 그 주인의 줄을 맺거나 끊을 수 있는가. 주인의 모양이 틀리면 아니다 */
 export const mayConnect = async (holder: string, config: KernelConfig): Promise<boolean> =>
     validHolder(holder) && canConnectHolder(config.principal, holder, await rosterOf(config));
 
@@ -223,7 +223,7 @@ const withoutPending = (config: KernelConfig, credential: AppCredential, now: Da
 
 /**
  * 콜백이 이을 흐름. 그 앱의 주인마다의 진행 중인 흐름 가운데 state 가 같은 것이고, 흐름이 하나뿐이면 state 가 달라도 그것을 돌려준다(그러면
- * `readCallback` 이 state 가 어긋났다고 답하고 흐름은 지우지 않는다). 없으면 `undefined` 다.
+ * `readCallback` 이 state 가 어긋났다고 답하고 흐름은 삭제하지 않는다). 없으면 `undefined` 다.
  *
  * ⚠ 주인을 콜백 주소나 state 에 싣지 않는다. 콜백 주소는 인가 서버에 등록한 그대로여야 하고, state 에 사람의 번호를 실으면 인가 서버에 드러난다.
  */
@@ -244,7 +244,7 @@ const pendingFlowFor = async (appId: string, state: string | undefined, keys: Re
 /**
  * 콜백. state → iss → error 차례로 확인하고(도메인의 `readCallback`), 코드를 code_verifier · resource 와 함께 토큰으로 바꿔 금고에 적는다.
  *
- * ⚠ state 가 다르면 흐름을 지우지 않는다. 다른 이가 보낸 콜백 하나로 사람이 진행 중인 흐름이 끊기지 않게 한다.
+ * ⚠ state 가 다르면 흐름을 삭제하지 않는다. 다른 이가 보낸 콜백 하나로 사람이 진행 중인 흐름이 끊기지 않게 한다.
  */
 export const finishAppConnect = async (appId: string, params: CallbackParams, config: KernelConfig, now: Date = new Date()): Promise<ConnectFinish> =>
 {
@@ -321,7 +321,7 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
     return { ok: true, returnTo: flow.returnTo };
 };
 
-/** 금고의 줄 하나를 철회하고 지운다. 철회가 닿지 않아도 줄은 지운다 */
+/** 금고의 줄 하나를 철회하고 삭제한다. 철회가 닿지 않아도 줄은 삭제한다 */
 const revokeAndDelete = async (credential: AppCredential, config: KernelConfig): Promise<boolean> =>
 {
     const vault = openVault(config);
@@ -345,7 +345,7 @@ export type DisconnectResult = "disconnected" | "absent" | "forbidden";
 
 /**
  * 「연결 끊기」. 그 주인의 줄 하나를 끊는다. 인가 서버가 철회 끝점(RFC 7009)을 주었으면 갱신 토큰(없으면 접근 토큰)의 철회를 알리고, 금고의 줄을
- * 지운다. 그 줄을 맺을 수 없는 사람이면 `forbidden`, 없던 줄이면 `absent` 다.
+ * 삭제한다. 그 줄을 맺을 수 없는 사람이면 `forbidden`, 없던 줄이면 `absent` 다.
  */
 export const disconnectApp = async (appId: string, holder: CredentialHolder, config: KernelConfig): Promise<DisconnectResult> =>
 {
@@ -359,7 +359,7 @@ export const disconnectApp = async (appId: string, holder: CredentialHolder, con
     return credential === undefined ? "absent" : (await revokeAndDelete(credential, config)) ? "disconnected" : "absent";
 };
 
-/** 앱을 지울 때 그 앱의 모든 주인의 줄을 철회하고 지운다. 사람의 판정 없이 지운다(앱을 지우는 판정을 이미 지났다). 지운 줄의 수다 */
+/** 앱을 삭제할 때 그 앱의 모든 주인의 줄을 철회하고 삭제한다. 사람의 판정 없이 삭제한다(앱을 삭제하는 판정을 이미 지났다). 삭제한 줄의 수다 */
 export const forgetAppCredentials = async (appId: string, config: KernelConfig): Promise<number> =>
 {
     const rows = (await config.store.listAppCredentials(config.tenantId)).filter((credential) => credential.appId === appId);
@@ -377,11 +377,11 @@ export interface AppConnection extends ConnectionView
 {
     /** 앱 서버가 OAuth 로 지켜지는가(전송의 401 이나 도구의 `oauth2`). 지켜지지 않으면 화면이 연결하기를 세우지 않는다 */
     readonly protected: boolean;
-    /** 사람이 고를 수 있는 연결 방식(7c-1). 커넥터로 설치했으면 그 커넥터의 인증에서, 사설 앱은 OAuth 하나다 */
+    /** 사람이 선택할 수 있는 연결 방식(7c-1). 커넥터로 설치했으면 그 커넥터의 인증에서, 사설 앱은 OAuth 하나다 */
     readonly methods: ReadonlyArray<"oauth" | "api_key">;
     /** 이 연결의 주인 */
     readonly holder: CredentialHolder;
-    /** 부른 사람이 이 줄을 맺거나 끊을 수 있는가. 아니면 화면은 상태만 보인다 */
+    /** 호출한 사람이 이 줄을 맺거나 끊을 수 있는가. 아니면 화면은 상태만 보인다 */
     readonly manageable: boolean;
     /** 인가 서버가 아는 이 연결의 사용자. 사람의 줄에서 OpenID Connect 로 받았을 때만 있다 */
     readonly subject?: string;

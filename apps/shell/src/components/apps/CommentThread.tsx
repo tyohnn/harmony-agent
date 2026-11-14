@@ -20,7 +20,7 @@ export const THREAD_SIZE: Size = { width: 320, height: 360 };
  * 스레드 칸(2026-11-09, 2a): 가리키는 자리 · 댓글들 · 답글 칸. 핀을 누르거나 「댓글」 목록의 줄을 누르면 선다.
  *
  * ⚠ 첫 댓글은 스레드의 ⋯ 에서, 답글은 그 줄의 연필에서 고친다. 둘 다 쓴 사람에게만 선다.
- * ⚠ 이 대화의 에이전트를 부른 스레드는 그 세션의 차례가 도는 동안 「…가 답하는 중이에요」를, 끝났는데 답이 없으면 「…가 답하지 못했어요」를 세우고, 답은 「{에이전트} · {이름} 님이 불러서」로 선다(2b).
+ * ⚠ 이 대화의 에이전트를 멘션한 스레드는 그 세션의 턴이 실행되는 동안 「…가 답하는 중이에요」를, 끝났는데 답이 없으면 「…가 답하지 못했어요」를 세우고, 답은 「{에이전트} · {이름} 님이 호출해서」로 선다(2b).
  */
 export function ThreadPopover({ comments, thread, at, now }: { readonly comments: CommentsHost; readonly thread: WidgetThreadView; readonly at: Spot; readonly now: number })
 {

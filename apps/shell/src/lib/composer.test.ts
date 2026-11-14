@@ -7,14 +7,14 @@ const key = (over: Partial<Parameters<typeof keyAction>[0]>): Parameters<typeof 
 
 describe("입력칸", () =>
 {
-    it("쉴 때 · 도는 동안 · 도는 동안 첨부를 붙였을 때의 안내는 실물 앱의 문구다", () =>
+    it("쉴 때 · 실행되는 동안 · 실행되는 동안 첨부를 붙였을 때의 안내는 실물 앱의 문구다", () =>
     {
         expect(placeholderFor(false, false)).toBe("Claude에게 질문하거나 작업을 시작하세요...");
         expect(placeholderFor(true, false)).toBe("↵ 키로 보내기, ⌘↵ 키로 대기열에 추가하여 나중에 보내기");
         expect(placeholderFor(true, true)).toBe("⌘↵ 키를 눌러 대기열에 추가하세요");
     });
 
-    it("쉴 때 ↵ 는 보내고, 도는 동안 ↵ 와 ⌘↵ 는 대기열에 넣으며, ⇧↵ 는 줄을 바꾼다", () =>
+    it("쉴 때 ↵ 는 보내고, 실행되는 동안 ↵ 와 ⌘↵ 는 대기열에 넣으며, ⇧↵ 는 줄을 바꾼다", () =>
     {
         expect(keyAction(key({}), false)).toBe("send");
         expect(keyAction(key({}), true)).toBe("queue");

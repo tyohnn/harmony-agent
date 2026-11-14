@@ -17,8 +17,8 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 메모리의 날것과 백그라운드 정리(2026-11-06). 차례가 끝나면 날것을 쌓고, 시계의 정리기가 날것의 청중이 덮는 자리에만 정리해 쓴다. 모델은 가짜
- * 정리기(`scripted`)가 대신한다. 테스트에서 실물 모델을 부르지 않는다.
+ * 메모리의 날것과 백그라운드 정리(2026-11-06). 턴이 끝나면 날것을 쌓고, 시계의 정리기가 날것의 청중이 덮는 자리에만 정리해 쓴다. 모델은 가짜
+ * 정리기(`scripted`)가 대신한다. 테스트에서 실물 모델을 호출하지 않는다.
  *
  * 카피는 마케팅(공개) · 기밀(비공개) 팀의 팀원이고, 팀장이 두 팀의 팀 코디네이터다. 민지는 두 팀의 사람 팀원이다.
  */
@@ -52,7 +52,7 @@ const failing: Compiler = { extract: async () => Promise.reject(new Error("모�
 const threadIn = async (teamId: string): Promise<string> =>
     (await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "team", teamId }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" }))?.id ?? "";
 
-/** 그 자리에서 끝난 차례 하나를 날것으로 쌓는다 */
+/** 그 자리에서 끝난 턴 하나를 날것으로 쌓는다 */
 const turnIn = async (seat: { readonly channel?: { readonly kind: "team"; readonly teamId: string }; readonly openedBy?: string }, said: string): Promise<MemoryCapture> =>
 {
     const sessionId = randomUUID();
@@ -117,7 +117,7 @@ beforeAll(async () =>
 
 describe("날것 쌓기", () =>
 {
-    it("배포가 연 세션의 끝난 차례를 그 자리의 청중과 함께 한 번만 쌓는다", async () =>
+    it("배포가 연 세션의 끝난 턴을 그 자리의 청중과 함께 한 번만 쌓는다", async () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "보고서는 해요체로 써 주세요");
 
@@ -126,14 +126,14 @@ describe("날것 쌓기", () =>
         expect(await captureTurn({ sessionId: capture.source.type === "turn" ? capture.source.sessionId : "", seat: {}, instanceId: cast.copy, events: [{ kind: "user.said", text: "또" }, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
     });
 
-    it("코디네이터를 깨우는 말(WAKE_TEXT)로 연 차례는 쌓지 않는다. 일을 시키는 글과 진행 경과는 지식이 아니다", async () =>
+    it("코디네이터를 실행하는 말(WAKE_TEXT)로 연 턴은 쌓지 않는다. 일을 시키는 글과 진행 경과는 지식이 아니다", async () =>
     {
         const wake: ReadonlyArray<SessionEvent> = [{ kind: "user.said", text: WAKE_TEXT }, { kind: "assistant.text", messageId: "m", index: 0, text: "도움이가 답하고 스레드를 닫았습니다" }, FINISHED];
 
         expect(await captureTurn({ sessionId: randomUUID(), seat: { channel: { kind: "team", teamId: cast.marketing } }, instanceId: cast.copy, events: wake, turn: 1, closed: false }, config, NOW)).toBeUndefined();
     });
 
-    it("멈추거나 실패한 차례, 배포 없이 연 세션은 쌓지 않는다", async () =>
+    it("멈추거나 실패한 턴, 배포 없이 연 세션은 쌓지 않는다", async () =>
     {
         const said: ReadonlyArray<SessionEvent> = [{ kind: "user.said", text: "기억해" }];
 
@@ -166,7 +166,7 @@ describe("메모리는 사람마다 나눈다", () =>
     const speakerB = "00000000-0000-4000-8000-0000000000e2";
     const said = (userId: string, text: string): SessionEvent => ({ kind: "user.said", text, by: { userId, name: userId.slice(-2) } });
 
-    /** 한 차례에 두 사람이 말한 공개 팀 채널 차례를 쌓는다. 쌓은 날것들을 돌려준다 */
+    /** 한 턴에 두 사람이 말한 공개 팀 채널 턴을 쌓는다. 쌓은 날것들을 돌려준다 */
     const twoSpeakers = async (): Promise<ReadonlyArray<MemoryCapture>> =>
     {
         const sessionId = randomUUID();
@@ -191,7 +191,7 @@ describe("메모리는 사람마다 나눈다", () =>
         return (await config.store.listCaptures(config.tenantId, { limit: 1_000 })).filter((each) => !before.has(each.id));
     };
 
-    it("채널 차례는 말한 사람마다 그 사람 하나가 청중인 날것을 따로 쌓고, 다른 사람의 말은 넣지 않는다", async () =>
+    it("채널 턴은 말한 사람마다 그 사람 하나가 청중인 날것을 따로 쌓고, 다른 사람의 메시지는 넣지 않는다", async () =>
     {
         const captures = await twoSpeakers();
         const mine = (userId: string): MemoryCapture | undefined => captures.find((each) => each.audience.kind === "person" && each.audience.userId === userId);
@@ -226,11 +226,11 @@ describe("메모리는 사람마다 나눈다", () =>
         expect(await readDriveFile(agentSpace(), "memory/보고-요령.md", owner, config)).toBeUndefined();
     });
 
-    it("에이전트가 전한 말과 사람 없이 연 실행의 차례는 사람의 날것을 쌓지 않는다", async () =>
+    it("에이전트가 전한 말과 사람 없이 연 실행의 턴은 사람의 날것을 쌓지 않는다", async () =>
     {
         const relayed: SessionEvent = { kind: "user.said", text: "전할게요", by: { userId: speakerA, name: "에이" }, relay: { via: "thread.send", from: { instanceId: cast.lead, name: "팀장" }, sessionId: randomUUID(), origin: "o", hops: 1 } };
 
-        expect(await captureTurn({ sessionId: randomUUID(), seat: {}, instanceId: cast.copy, events: [{ kind: "user.said", text: "정시에 도는 일" }, { kind: "assistant.text", messageId: "m", index: 0, text: "했어요" }, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
+        expect(await captureTurn({ sessionId: randomUUID(), seat: {}, instanceId: cast.copy, events: [{ kind: "user.said", text: "정시에 실행되는 일" }, { kind: "assistant.text", messageId: "m", index: 0, text: "했어요" }, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
         await captureTurn({ sessionId: randomUUID(), seat: { channel: { kind: "team", teamId: cast.marketing } }, instanceId: cast.copy, events: [relayed, FINISHED], turn: 0, closed: false }, config, NOW);
         expect((await config.store.listCaptures(config.tenantId, { limit: 1_000 })).filter((each) => each.audience.kind === "person" && each.text?.includes("전할게요"))).toHaveLength(0);
 
@@ -249,11 +249,11 @@ describe("메모리는 사람마다 나눈다", () =>
 
 describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
 {
-    it("공개 팀 채널의 날것은 팀 자리에 정리하고, 쓴 이는 정리기이며 그 날것을 출처로 적는다. 모델이 에이전트 자리를 골라도 쓰지 않는다", async () =>
+    it("공개 팀 채널의 날것은 팀 자리에 정리하고, 쓴 이는 정리기이며 그 날것을 출처로 적는다. 모델이 에이전트 자리를 선택해도 쓰지 않는다", async () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "표 대신 목록으로 써 주세요");
         const compiler = scripted([
-            { place: `${cast.marketingRoot}`, claim: "보고서는 표 대신 목록으로 쓴다", type: "feedback", name: "보고서 형식", description: "보고서를 쓰는 틀" },
+            { place: `${cast.marketingRoot}`, claim: "보고서는 표 대신 목록으로 쓴다", type: "feedback", name: "보고서 형식", description: "보고서를 쓰는 프레임" },
             { place: "/memories/agent", claim: "목록은 다섯 줄을 넘기지 않는다", type: "feedback", name: "목록 요령", description: "목록을 쓰는 요령" },
         ]);
         const outcome = await compileCapture(capture, compiler, config, NOW);
@@ -267,7 +267,7 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         const history = await config.store.driveFileVersions(config.tenantId, team?.spaceId ?? "", "memory/보고서-형식.md");
 
         expect(team?.content).toContain("- 보고서는 표 대신 목록으로 쓴다");
-        expect(team?.meta).toMatchObject({ name: "보고서 형식", description: "보고서를 쓰는 틀", type: "feedback" });
+        expect(team?.meta).toMatchObject({ name: "보고서 형식", description: "보고서를 쓰는 프레임", type: "feedback" });
         expect(history.at(-1)?.author).toEqual({ type: "compiler_actor", captureId: capture.id, instanceId: cast.copy });
         // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 실리므로 모델이 지은 줄을 잇지 않는다
         expect(await readDriveFile(agentSpace(), "memory/MEMORY.md", owner, config)).toBeUndefined();
@@ -293,7 +293,7 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         expect(await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/시안-수.md", owner, config)).toBeUndefined();
     });
 
-    it("비공개 팀 채널의 날것은 모델이 에이전트 자리를 골라도 그 팀 자리에만 쓴다", async () =>
+    it("비공개 팀 채널의 날것은 모델이 에이전트 자리를 선택해도 그 팀 자리에만 쓴다", async () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.secret } }, "출시일은 비밀이에요");
         const compiler = scripted([
@@ -365,7 +365,7 @@ describe("충돌", () =>
         expect((await listInbox(config)).some((notice) => notice.source.type === "memory_compiler" && notice.source.path === "memory/deadline.md")).toBe(true);
     });
 
-    it("새 판을 써도 충돌은 남고, 사람이 새 주장을 고르면 제안이 새 판이 되고 충돌과 제안이 걷힌다", async () =>
+    it("새 판을 써도 충돌은 남고, 사람이 새 주장을 선택하면 제안이 새 판이 되고 충돌과 제안이 걷힌다", async () =>
     {
         const before = await readDriveFile(space, "memory/deadline.md", owner, config);
         const contest = before?.meta?.contested?.[0];
@@ -383,7 +383,7 @@ describe("충돌", () =>
         expect(await readDriveFile(space, contest?.proposal ?? "", owner, config)).toBeUndefined();
     });
 
-    it("사람이 직접 고칠 때도 메모리 파일의 규칙을 지나야 하고, 읽기만 하는 사람은 고르지 못한다", async () =>
+    it("사람이 직접 고칠 때도 메모리 파일의 규칙을 지나야 하고, 읽기만 하는 사람은 선택하지 못한다", async () =>
     {
         const file = await readDriveFile(space, "memory/deadline.md", owner, config);
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "마감이 다시 수요일이래요");

@@ -22,7 +22,7 @@ import { sendMessage } from "./turns";
 
 /**
  * 스레드를 여는 도구는 `thread.open` 하나다(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
- * 맡을 이를 비우면 부른 에이전트 자신의 스레드이고, 채우면 그 팀원에게 맡긴다. 자리가 DM 인지 채널인지는 부른 세션이 정한다. 녹취를 재생해 차례를 돌린다.
+ * 맡을 이를 비우면 호출한 에이전트 자신의 스레드이고, 채우면 그 팀원에게 맡긴다. 자리가 DM 인지 채널인지는 호출한 세션이 정한다. 녹취를 재생해 턴을 실행한다.
  *
  * 마케팅팀: 팀장(팀 코디네이터) · 카피. DM: 지수와 비서.
  */
@@ -70,7 +70,7 @@ const leadSession = async (): Promise<string> =>
     return (info === undefined ? undefined : await channelSession(info, config))?.id ?? "";
 };
 
-/** 사람이 멘션 없이 본문에 남겨 팀장의 채널 세션이 받은 차례가 끝나길 기다린다. 그 차례는 사람이 말한 차례다 */
+/** 사람이 멘션 없이 본문에 남겨 팀장의 채널 세션이 받은 턴이 끝나길 기다린다. 그 턴은 사람이 말한 턴이다 */
 const humanTurn = async (): Promise<string> =>
 {
     await postToChannel(team(), { text: "이번 주 할 일을 정리해 줘" }, config);
@@ -82,7 +82,7 @@ const humanTurn = async (): Promise<string> =>
     return id;
 };
 
-/** 테스트마다 새 배포를 고용하고 지수의 DM 을 연 뒤 첫 차례가 끝나길 기다린다 */
+/** 테스트마다 새 배포를 고용하고 지수의 DM 을 연 뒤 첫 턴이 끝나길 기다린다 */
 const openDm = async (): Promise<{ readonly dm: string; readonly deployment: string }> =>
 {
     const deployment = await deploy("비서");
@@ -123,7 +123,7 @@ afterAll(() =>
 
 describe("DM 에서 여는 스레드", () =>
 {
-    it("DM 의 에이전트가 thread.open 을 맡을 이 없이 부르면 같은 배포 · 같은 사람 · 같은 자리의 스레드가 서고 DM 은 그대로다 — dm.thread 가 하던 일이다", async () =>
+    it("DM 의 에이전트가 thread.open 을 맡을 이 없이 호출하면 같은 배포 · 같은 사람 · 같은 자리의 스레드가 서고 DM 은 그대로다 — dm.thread 가 하던 일이다", async () =>
     {
         const { dm, deployment } = await openDm();
         const outcome = await threadOpen.call({ title: "표지 손보기", brief: "조금 더 볼게" }, { sessionId: dm, instanceId: deployment }, config);
@@ -175,7 +175,7 @@ describe("DM 에서 여는 스레드", () =>
         await settle(String(data(outcome).sessionId ?? ""));
     });
 
-    it("자기 스레드는 말 전하기의 사슬을 세지 않는다. 스레드의 첫 말은 사슬의 0번째다 — 다른 에이전트에게 넘긴 것이 아니다", async () =>
+    it("자기 스레드는 말 전하기의 사슬을 세지 않는다. 스레드의 첫 메시지는 사슬의 0번째다 — 다른 에이전트에게 넘긴 것이 아니다", async () =>
     {
         const { dm, deployment } = await openDm();
         const outcome = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deployment }, config);
@@ -194,7 +194,7 @@ describe("채널에서 여는 스레드", () =>
     let ownRoot = "";
     let ownSession = "";
 
-    it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 부르면 본문에 제목이 뿌리 메시지로 서고, 그 아래 코디네이터 자신의 스레드 세션이 선다 — 채널 세션은 바로 다음 말을 받는다", async () =>
+    it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 호출하면 본문에 제목이 뿌리 메시지로 서고, 그 아래 코디네이터 자신의 스레드 세션이 선다 — 채널 세션은 바로 다음 메시지를 받는다", async () =>
     {
         const channel = await humanTurn();
         const outcome = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: channel, instanceId: cast.lead }, config);
@@ -212,7 +212,7 @@ describe("채널에서 여는 스레드", () =>
         expect(await saidIn(ownSession)).toEqual(["표지 고쳐 줘"]);
     });
 
-    it("코디네이터의 자기 스레드가 thread.done 으로 끝난 차례가 지나면 채널 세션에 결과와 마지막 답이 알림으로 간다. 채널 세션이 직접 끝낸 스레드는 지금처럼 알리지 않는다", async () =>
+    it("코디네이터의 자기 스레드가 thread.done 으로 끝난 턴이 지나면 채널 세션에 결과와 마지막 답이 알림으로 간다. 채널 세션이 직접 끝낸 스레드는 지금처럼 알리지 않는다", async () =>
     {
         const channel = await leadSession();
 
@@ -241,7 +241,7 @@ describe("채널에서 여는 스레드", () =>
         expect(await saidIn(channel)).toEqual(before);
     });
 
-    it("시스템이 깨운 차례에서는 맡을 이 없는 thread.open 을 거절한다. DM 도 채널도 같다 — 스레드 끝 → 깨우기 → 새 스레드의 고리가 사람 없이 돌지 않는다", async () =>
+    it("시스템이 실행한 턴에서는 맡을 이 없는 thread.open 을 거절한다. DM 도 채널도 같다 — 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행되지 않는다", async () =>
     {
         const channel = await leadSession();
         const { dm, deployment } = await openDm();
@@ -308,7 +308,7 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
         return { lead, scope: { kind: "team", teamId: id } };
     };
 
-    /** 사람이 그 채널 본문에 멘션 없이 남겨 코디네이터의 채널 세션이 받은 차례가 끝나길 기다린다 */
+    /** 사람이 그 채널 본문에 멘션 없이 남겨 코디네이터의 채널 세션이 받은 턴이 끝나길 기다린다 */
     const turnIn = async (scope: ChannelScope): Promise<string> =>
     {
         await postToChannel(scope, { text: "이번 주 할 일을 정리해 줘" }, config);

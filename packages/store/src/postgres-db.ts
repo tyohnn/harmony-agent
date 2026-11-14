@@ -6,7 +6,7 @@ import type { Actor } from "@os-playground/agents";
  * Postgres 장부의 질의 도구. 표의 묶음마다 나눈 파일(`postgres-*.ts`)이 같은 풀을 함께 쓴다.
  *
  * ⚠ 여러 표를 함께 바꾸는 연산은 `transaction` 안에서 하고, 지금 행을 `for update` 로 잡는다.
- * ⚠ 시각은 ISO 문자열로 받아 timestamptz 로 쓰고, 읽을 때 다시 ISO 문자열로 돌린다(`iso`).
+ * ⚠ 시각은 ISO 문자열로 받아 timestamptz 로 쓰고, 읽을 때 다시 ISO 문자열로 실행한다(`iso`).
  */
 export interface Database
 {
@@ -55,7 +55,7 @@ export interface ActorColumns
 export const toActor = (row: ActorColumns): Actor =>
     row.user_id === null ? { type: "instance", instanceId: row.instance_id ?? "" } : { type: "user", userId: row.user_id };
 
-/** 질의에 넘길 두 칸의 값. `[user_id, instance_id]` 차례다 */
+/** 질의에 넘길 두 칸의 값. `[user_id, instance_id]` 턴이다 */
 export const actorValues = (actor: Actor | null | undefined): readonly [string | null, string | null] =>
     actor === null || actor === undefined ? [null, null] : actor.type === "user" ? [actor.userId, null] : [null, actor.instanceId];
 
@@ -64,5 +64,5 @@ export const IN_TENANT = (user: string, instance: string): string =>
     `((${user}::uuid is not null and exists (select 1 from os.member where tenant_id = $1 and user_id = ${user} and removed_at is null))
       or (${instance}::uuid is not null and exists (select 1 from os.instance where tenant_id = $1 and id = ${instance})))`;
 
-/** `json_build_object` 가 낸 시각 글(`2026-11-05T01:02:00+00:00`)을 ISO 문자열로 돌린다 */
+/** `json_build_object` 가 낸 시각 글(`2026-11-05T01:02:00+00:00`)을 ISO 문자열로 실행한다 */
 export const isoText = (text: string): string => new Date(text).toISOString();

@@ -10,7 +10,7 @@ import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import type { CaseRunner } from "./eval-runners";
 
 /**
- * 콘솔의 평가(7d-4). 실물 모델은 부르지 않는다. 실행기는 이 테스트가 넘기는 가짜이고, 프로필 · 묶음 · 판 · 제출은 장부에 바로 적는다.
+ * 콘솔의 평가(7d-4). 실물 모델은 호출하지 않는다. 실행기는 이 테스트가 넘기는 가짜이고, 프로필 · 묶음 · 판 · 제출은 장부에 바로 적는다.
  */
 let root = "";
 
@@ -77,7 +77,7 @@ describe("콘솔의 평가", () =>
     {
         const dev = await developer();
 
-        // ⚠ 케이스는 만든 때로 정렬한다. 실제 시계를 쓰면 같은 밀리초에 담겨 차례가 id 로 갈린다. 때를 못 박아 차례를 고정한다
+        // ⚠ 케이스는 만든 때로 정렬한다. 실제 시계를 쓰면 같은 밀리초에 담겨 턴이 id 로 갈린다. 때를 못 박아 턴을 고정한다
         const at = new Date("2026-11-06T00:00:00.000Z");
         const later = new Date(at.getTime() + 1000);
 
@@ -96,7 +96,7 @@ describe("콘솔의 평가", () =>
         expect(await evalSet(dev.appId, person())).toBeUndefined();
     });
 
-    it("판에 돌리면 케이스마다 판정하고, 다음 실행은 지난 실행과 견줘 새로 떨어진 케이스를 알린다", async () =>
+    it("판에 실행하면 케이스마다 판정하고, 다음 실행은 지난 실행과 견줘 새로 떨어진 케이스를 알린다", async () =>
     {
         const dev = await developer();
 

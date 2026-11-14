@@ -12,7 +12,7 @@ import {
 } from "./oauth-discovery";
 
 /**
- * 원격 앱 서버의 OAuth 발견(MCP 인가 명세 2026-07-28). 401 의 도전 → 보호 자원 메타데이터 → 인가 서버 메타데이터의 차례다.
+ * 원격 앱 서버의 OAuth 발견(MCP 인가 명세 2026-07-28). 401 의 도전 → 보호 자원 메타데이터 → 인가 서버 메타데이터의 턴이다.
  */
 const AS = {
     issuer: "https://auth.example.com/tenant1",

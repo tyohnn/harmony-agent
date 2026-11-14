@@ -3,7 +3,7 @@
 //
 // | 칸 | 도구 · 자리 | 무엇 |
 // |---|---|---|
-// | `openai/visibility: "private"` | `refresh_board` | 옛 이름으로 모델에게 숨긴 도구. 화면의 「새로 고침」만 부른다 |
+// | `openai/visibility: "private"` | `refresh_board` | 옛 이름으로 모델에게 숨긴 도구. 화면의 「새로 고침」만 호출한다 |
 // | `securitySchemes` | `/mixed/mcp` 의 도구들 | `list_cards` 는 `noauth` + `oauth2 cards.read`, 만들기 · 끝내기는 `oauth2 cards.write` |
 // | `mcp/www_authenticate` | `/mixed/mcp` 의 `read_conversation` 과 쓰는 도구 | 토큰이 없거나 범위가 모자라면 오류 결과에 도전을 싣는다 |
 // | 모델 길의 `mcp/www_authenticate` | `/mixed/mcp` 의 `clear_done_cards` | `securitySchemes` 를 적지 않아 모델에게 늘 보이고, 도전은 결과로만 알린다(실물 녹취용) |
@@ -13,7 +13,7 @@
 // ⚠ **`securitySchemes` 는 `/mixed/mcp` 에만 적는다.** 열린 자리(`/mcp`)에 `oauth2` 를 적으면 지켜지는 앱이 되어 연결하라는 표시가 선다.
 // ⚠ 도구 설명의 맨 위 `securitySchemes` 와 `_meta.securitySchemes`(옛 클라이언트를 위한 거울)를 함께 적는다. SDK 클라이언트는 맨 위의 모르는 칸을
 //    버리므로 창은 `_meta` 의 것을 읽는다.
-// ⚠ 서버는 `securitySchemes` 를 적었어도 부를 때마다 토큰과 범위를 스스로 확인한다(레퍼런스의 의무). 창이 가려 주는 것에 기대지 않는다.
+// ⚠ 서버는 `securitySchemes` 를 적었어도 호출할 때마다 토큰과 범위를 스스로 확인한다(레퍼런스의 의무). 창이 가려 주는 것에 기대지 않는다.
 
 const noauth = { type: "noauth" };
 
@@ -48,7 +48,7 @@ export const REFRESH_TOOL = {
 /**
  * 끝낸 카드를 치우는 도구. 섞인 인증의 자리에만 선다.
  *
- * ⚠ 일부러 `securitySchemes` 를 적지 않는다(서버의 기본을 따른다). 창은 이 도구를 모델에게서 빼지 못하고, 모델이 부르면 앱이 오류 결과의
+ * ⚠ 일부러 `securitySchemes` 를 적지 않는다(서버의 기본을 따른다). 창은 이 도구를 모델에게서 빼지 못하고, 모델이 호출하면 앱이 오류 결과의
  *    `mcp/www_authenticate` 로만 연결 · 범위를 청한다. 모델 길에서 그 `_meta` 가 클로드 코드를 지나 커널까지 오는지 실물로 재는 자리다.
  */
 export const CLEAR_TOOL = {

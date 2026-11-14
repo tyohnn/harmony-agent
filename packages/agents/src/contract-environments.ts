@@ -6,7 +6,7 @@ import { blankEnvironmentDraft, defaultEnvironmentDraft, type EnvironmentDraft }
 import type { NewEnvironment, Store } from "./store";
 
 /**
- * 장부 계약 가운데 환경과 배포의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 환경과 배포의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 누가 환경을 만들고 고치는지, 배포 없는 세션이 어느 환경을 적는지는 커널이 정한다. 장부는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
  *    않았는지)와 기본 환경이 조직마다 하나인지만 지킨다.
@@ -81,7 +81,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.listEnvironments(A)).filter((row) => row.isDefault)).toHaveLength(1);
     });
 
-    it("환경을 고치면 받은 칸만 바뀌고 고친 때가 바뀌며, 설명을 null 로 주면 지운다. 다른 테넌트의 환경은 고치지 못한다", async () =>
+    it("환경을 고치면 받은 칸만 바뀌고 고친 때가 바뀌며, 설명을 null 로 주면 삭제한다. 다른 테넌트의 환경은 고치지 못한다", async () =>
     {
         const store = await ready();
         const made = await store.createEnvironment(A, draft("분석", { description: "판다스" }));
@@ -123,7 +123,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.getEnvironment(B, created.id)).toBeUndefined();
     });
 
-    it("환경을 고칠 때 저장소를 비우면 지운다", async () =>
+    it("환경을 고칠 때 저장소를 비우면 삭제한다", async () =>
     {
         const store = await ready();
         const repository = { type: "github" as const, owner: "tyohnn", name: "os-playground" };
@@ -195,7 +195,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.getSession(A, opened.id))?.environmentId).toBe(made.id);
     });
 
-    it("가리키는 배포나 세션이 있는 환경은 지우지 못하고(in_use), 기본 환경도 지우지 못하며(default), 아무도 가리키지 않으면 지운다", async () =>
+    it("가리키는 배포나 세션이 있는 환경은 삭제하지 못하고(in_use), 기본 환경도 삭제하지 못하며(default), 아무도 가리키지 않으면 삭제한다", async () =>
     {
         const store = await ready();
         const byDeployment = await store.createEnvironment(A, draft("배포가 씀"));

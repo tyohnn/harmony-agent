@@ -8,11 +8,11 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  * 스킬 판의 점검(2026-11-07, 사람의 결정). 시계가 점검을 기다리는 판을 꺼내 리뷰어에게 읽히고, 결과를 판에 적는다.
  *
  * ⚠ **에이전트가 낸 제안은 점검을 지나면 곧바로 선다.** 걸리거나 다 읽지 못하면 제안으로 남아 사람이 정한다. 사람이 올린 판은 경고만 받는다(`reviewOutcome`).
- * ⚠ **다 읽지 못한 판은 모델을 부르지 않는다.** 바이너리가 있거나 글이 한도를 넘거나 바이트를 찾지 못하면 곧바로 `unreadable` 로 적는다.
+ * ⚠ **다 읽지 못한 판은 모델을 호출하지 않는다.** 바이너리가 있거나 글이 한도를 넘거나 바이트를 찾지 못하면 곧바로 `unreadable` 로 적는다.
  * ⚠ **이름만 그림인 파일은 읽지 못한 파일이다.** 그림은 글로 읽지 않으므로 머리 바이트가 그 형식인지 본다(`looksLike`). 스크립트를 `.png` 로 숨기지 못하게 한다.
  * ⚠ 모델에 닿지 못하면(`ModelUnavailableError`) 적지 않고 다음 시계에 다시 한다. 모델이 꼴이 틀린 답을 내면 다시 해도 같으니 `unreadable` 로 적어
- *    사람에게 넘긴다. 같은 판을 되풀이해 부르며 차례를 막지 않게 한다. 조직마다 한 번에 `REVIEW_BATCH` 개까지만 본다.
- * ⚠ 녹취 재생 · 테스트에서는 리뷰어가 없어 돌지 않는다. 그때 에이전트의 제안은 지금처럼 사람이 정한다.
+ *    사람에게 넘긴다. 같은 판을 되풀이해 호출하며 턴을 막지 않게 한다. 조직마다 한 번에 `REVIEW_BATCH` 개까지만 본다.
+ * ⚠ 녹취 재생 · 테스트에서는 리뷰어가 없어 실행되지 않는다. 그때 에이전트의 제안은 지금처럼 사람이 정한다.
  */
 export const REVIEW_BATCH = 5;
 
@@ -76,7 +76,7 @@ const readsAsText = (bytes: Uint8Array): boolean =>
     }
 };
 
-/** 그림이라 적힌 파일 가운데 머리 바이트가 맞지 않거나, 바이트를 찾지 못했거나, 통째로 글로 읽히는 것은 형식을 모르는 파일로 돌린다 */
+/** 그림이라 적힌 파일 가운데 머리 바이트가 맞지 않거나, 바이트를 찾지 못했거나, 통째로 글로 읽히는 것은 형식을 모르는 파일로 실행한다 */
 const checkedImages = async (version: SkillVersion, files: ReadonlyArray<SkillFile>, images: ReadonlySet<string>, config: KernelConfig): Promise<ReadonlyArray<SkillFile>> =>
     Promise.all(files.map(async (file) =>
     {

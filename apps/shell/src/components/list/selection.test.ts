@@ -4,7 +4,7 @@ import { headerState, prune, toggleAll, toggleId } from "./selection";
 
 describe("줄 선택", () =>
 {
-    it("줄을 누를 때마다 골랐다 풀었다 한다", () =>
+    it("줄을 누를 때마다 선택했다 풀었다 한다", () =>
     {
         const once = toggleId(new Set(), "a");
 
@@ -19,7 +19,7 @@ describe("줄 선택", () =>
         expect(headerState(new Set(["a", "b"]), ["a", "b"])).toBe(true);
     });
 
-    it("머리 칸을 누르면 보이는 줄을 모두 고르고, 모두 골랐으면 모두 푼다", () =>
+    it("머리 칸을 누르면 보이는 줄을 모두 선택하고, 모두 선택했으면 모두 푼다", () =>
     {
         const all = toggleAll(new Set(["a"]), ["a", "b", "c"]);
 

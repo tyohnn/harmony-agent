@@ -10,12 +10,12 @@ const items: ReadonlyArray<SearchItem> = [
 
 describe("검색 창", () =>
 {
-    it("유형 탭은 실물의 차례에서 아티팩트만 뺀 여섯이다", () =>
+    it("유형 탭은 실물의 턴에서 아티팩트만 뺀 여섯이다", () =>
     {
         expect(SEARCH_TABS.map((tab) => tab.label)).toEqual(["전체", "채팅", "프로젝트", "세션", "작업", "예약됨"]);
     });
 
-    it("← · → 로 유형을 바꾸고, 끝에서는 반대쪽 끝으로 돈다", () =>
+    it("← · → 로 유형을 바꾸고, 끝에서는 반대쪽 끝으로 돌아간다", () =>
     {
         expect(nextTab("all", 1)).toBe("chat");
         expect(nextTab("all", -1)).toBe("scheduled");

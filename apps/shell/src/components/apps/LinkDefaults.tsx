@@ -15,9 +15,9 @@ import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 드라이브에서 링크나 파일을 열 때 「항상 이 앱으로 열기」로 선택한 앱의 목록(2026-11-06). 줄마다 무엇을 열 때(사이트 · 파일 형식)의 기본인지, 어느 앱인지,
- * 지금도 쓸 수 있는지를 보이고 「삭제」로 잊게 한다. 삭제하면 다음에 열 때 다시 고르게 한다.
+ * 지금도 쓸 수 있는지를 보이고 「삭제」로 잊게 한다. 삭제하면 다음에 열 때 다시 선택하게 한다.
  *
- * ⚠ 앱을 지웠거나 「드라이브 링크 열기」 동의를 거둔 줄도 선다. 열 때는 그런 줄을 쓰지 않고 다시 묻지만, 사람이 보고 삭제할 수 있어야 한다.
+ * ⚠ 앱을 삭제했거나 「드라이브 링크 열기」 동의를 거둔 줄도 선다. 열 때는 그런 줄을 쓰지 않고 다시 묻지만, 사람이 보고 삭제할 수 있어야 한다.
  * ⚠ **값은 서버가 읽어 넘기고**(`apps/_lib/loadLinkDefaults.ts`, `rows` 가 `null` 이면 기다리는 얼굴) 삭제는 Server Action 이다. 끝나면 서버가 목록을 다시 그린다(2026-11-12).
  */
 const subjectLabel = (row: LinkDefault): string => (row.subject.kind === "host" ? `${row.subject.host} 링크` : `${row.subject.mediaType} 파일`);
@@ -36,7 +36,7 @@ export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefaul
         {
             const sent = await clearLinkDefaultAction(row.key);
 
-            // ⚠ 이미 지워졌으면(404) 서버가 다시 그린 목록만 본다. 그사이 다른 창에서 지웠을 수 있다
+            // ⚠ 이미 삭제됐으면(404) 서버가 다시 그린 목록만 본다. 그사이 다른 창에서 삭제했을 수 있다
             if (!sent.ok && sent.status !== 404)
             {
                 setError(sent.error);

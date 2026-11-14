@@ -8,7 +8,7 @@ import { composeTape, DEFAULT_BUDGET_USD, mediaTypeOf, overBudget, parseRecordAr
 
 const header = (scenarioHash) => ({ kind: "tape", version: 1, scenario: "readme-typo", scenarioHash, model: "claude-haiku-5-5", recordedAt: "2026-11-09T03:00:00.000Z", costUsd: 0.003 });
 
-test("비용 상한을 넘으면 차례를 멈추고 테이프를 갈아 끼우지 않는다", () =>
+test("비용 상한을 넘으면 턴을 멈추고 테이프를 갈아 끼우지 않는다", () =>
 {
     assert.equal(parseRecordArgs(["readme-typo"]).budget, DEFAULT_BUDGET_USD);
     assert.equal(parseRecordArgs(["readme-typo", "--budget", "0.5"]).budget, 0.5);
@@ -29,7 +29,7 @@ test("뜨기가 끝나야 테이프를 갈아 끼우고, 실패하면 옛 테이
     const dir = mkdtempSync(join(tmpdir(), "record-replace-"));
 
     writeFileSync(join(dir, "tape.jsonl"), "옛 테이프\n");
-    assert.equal(replaceTape(dir, { ok: false, reason: "차례가 멈춤" }), false);
+    assert.equal(replaceTape(dir, { ok: false, reason: "턴이 멈춤" }), false);
     assert.equal(readFileSync(join(dir, "tape.jsonl"), "utf8"), "옛 테이프\n");
 
     assert.equal(replaceTape(dir, { ok: true, header: header("abc"), callsText: "{\"kind\":\"call\"}\n\n" }), true);
@@ -75,7 +75,7 @@ test("--check 는 지문이 다르거나 테이프가 없는 시나리오를 이
     rmSync(root, { recursive: true, force: true });
 });
 
-test("말에 붙일 그림의 형식은 확장자로 고르고, 모르는 확장자는 바이트 그대로 보낸다", () =>
+test("말에 붙일 그림의 형식은 확장자로 선택하고, 모르는 확장자는 바이트 그대로 보낸다", () =>
 {
     assert.equal(mediaTypeOf("picture.png"), "image/png");
     assert.equal(mediaTypeOf("PHOTO.JPG"), "image/jpeg");
@@ -83,7 +83,7 @@ test("말에 붙일 그림의 형식은 확장자로 고르고, 모르는 확장
     assert.equal(mediaTypeOf("README"), "application/octet-stream");
 });
 
-test("뜨기는 조직의 모든 세션이 도는 차례 없이 조용해졌을 때 끝난다", () =>
+test("뜨기는 조직의 모든 세션이 실행되는 턴 없이 조용해졌을 때 끝난다", () =>
 {
     const idle = [{ id: "a", status: "finished", said: 1, updatedAt: "t1" }, { id: "b", status: "finished", said: 2, updatedAt: "t2" }];
     const running = [{ ...idle[0], status: "running" }, idle[1]];

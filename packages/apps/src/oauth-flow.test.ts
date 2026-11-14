@@ -37,7 +37,7 @@ const NOW = new Date("2026-11-05T09:00:00.000Z");
 
 describe("클라이언트 등록", () =>
 {
-    it("미리 받은 번호 → CIMD → 동적 등록 차례로 고르고, 어느 것도 없으면 사람이 번호를 넣어야 한다", () =>
+    it("미리 받은 번호 → CIMD → 동적 등록 차례로 선택하고, 어느 것도 없으면 사람이 번호를 넣어야 한다", () =>
     {
         const cimd = "https://os.example.com/oauth/client-metadata.json";
 

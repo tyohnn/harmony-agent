@@ -7,7 +7,7 @@ import { serverUrlAllowed } from "./connector";
 import { PERMISSIONS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPermission, type WebhookEvent } from "./manifest";
 
 /**
- * 앱 묶음(7c-2). OpenAI 가 쓰는 Agent Plugins 포터블 형식의 폴더를 ZIP 하나로 받는다: `plugin.json` · `mcp.json` · `skills/<이름>/SKILL.md` ·
+ * 앱 패키지(7c-2). OpenAI 가 쓰는 Agent Plugins 포터블 형식의 폴더를 ZIP 하나로 받는다: `plugin.json` · `mcp.json` · `skills/<이름>/SKILL.md` ·
  * `assets/`. ChatGPT 용으로 만든 폴더가 고치지 않고 올라와야 해서 그 형식을 그대로 읽고, 우리 칸은 `extensions["os-playground"]` 에 둔다
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
@@ -382,7 +382,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
 };
 
 /**
- * 묶음으로 지은 매니페스트. 웹훅은 사건을 선택한 묶음이고 커넥터에 웹훅 주소가 있을 때만 싣는다(웹훅 주소는 서버의 일이다).
+ * 묶음으로 지은 매니페스트. 웹훅은 이벤트를 선택한 묶음이고 커넥터에 웹훅 주소가 있을 때만 싣는다(웹훅 주소는 서버의 일이다).
  */
 export const bundleManifest = (bundle: BundleRead, webhookUrl?: string): AppManifest => ({
     id: bundle.appId,
@@ -443,7 +443,7 @@ export interface AppVersion
 
 export type NewAppVersion = Omit<AppVersion, "createdAt"> & { readonly now: string };
 
-/** 앱 묶음 하나. 앱 번호 하나에 하나이고 프로필의 것이다 */
+/** 앱 패키지 하나. 앱 번호 하나에 하나이고 프로필의 것이다 */
 export interface AppBundle
 {
     readonly id: string;

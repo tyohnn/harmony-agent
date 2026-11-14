@@ -15,7 +15,7 @@ import { THREAD_SIZE, ThreadPopover } from "./CommentThread";
 import type { WidgetHost } from "./WidgetStage";
 
 /**
- * 화면 댓글의 틀 쪽(2026-11-09, 2a). 틀의 댓글 단추(`CommentsToggle`)와 화면 위의 층(`CommentLayer`: 「댓글」 목록(`CommentsList`) · 새 댓글 칸 ·
+ * 화면 댓글의 프레임 쪽(2026-11-09, 2a). 프레임의 댓글 단추(`CommentsToggle`)와 화면 위의 층(`CommentLayer`: 「댓글」 목록(`CommentsList`) · 새 댓글 칸 ·
  * 스레드 칸(`ThreadPopover`) · 「댓글 n개 더 보기」). 칸들이 함께 쓰는 조각은 `CommentParts` 에 있다.
  *
  * ⚠ 층은 화면이 선 칸(`StageFrameArea`) 위에 겹친다. 화면이 알린 사각형이 그 칸의 좌표라 칸의 자리를 그대로 쓴다(`popoverAt`).
@@ -23,7 +23,7 @@ import type { WidgetHost } from "./WidgetStage";
  */
 const DRAFT_SIZE: Size = { width: 288, height: 132 };
 
-/** 틀의 댓글 단추. 켜면 그 화면의 댓글 모드와 「댓글」 목록이 함께 열린다 */
+/** 프레임의 댓글 단추. 켜면 그 화면의 댓글 모드와 「댓글」 목록이 함께 열린다 */
 export function CommentsToggle({ host, toolUseId }: { readonly host: WidgetHost; readonly toolUseId: string })
 {
     const comments = host.comments;

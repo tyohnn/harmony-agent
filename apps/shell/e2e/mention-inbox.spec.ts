@@ -4,7 +4,7 @@ import { COLLEAGUE, ME, SEED_PASSWORD } from "./auth";
 import { composer } from "./helpers";
 
 /**
- * 채널에서 부른 사람의 「내 활동」(2026-11-09). 「나」가 팀 채널에서 동료(이서연)를 부르면, 동료의 브라우저에서 「내 활동」 배지가 서고 알림이 보이며,
+ * 채널에서 호출한 사람의 「내 활동」(2026-11-09). 「나」가 팀 채널에서 동료(이서연)를 호출하면, 동료의 브라우저에서 「내 활동」 배지가 서고 알림이 보이며,
  * 「스레드 보기」가 그 메시지의 스레드 칸을 열고 그 알림을 읽음으로 적는다.
  *
  * ⚠ 누구에게 알림이 가는지 · 읽음이 사람마다인지는 커널의 `channel-mention-notice.test.ts` 와 장부의 계약이 잰다. 여기서는 두 사람의
@@ -20,7 +20,7 @@ const signedIn = async (browser: Browser, email: string): Promise<Page> =>
     return page;
 };
 
-test("채널에서 동료를 부르면 동료의 「내 활동」에 배지와 알림이 서고, 「스레드 보기」가 그 스레드를 열며 읽음으로 적는다", async ({ page, browser }) =>
+test("채널에서 동료를 호출하면 동료의 「내 활동」에 배지와 알림이 서고, 「스레드 보기」가 그 스레드를 열며 읽음으로 적는다", async ({ page, browser }) =>
 {
     const stamp = crypto.randomUUID().slice(0, 8);
     const name = `멘션 알림 ${stamp}`;
@@ -30,10 +30,10 @@ test("채널에서 동료를 부르면 동료의 「내 활동」에 배지와 �
 
     expect((await page.request.post(`/api/teams/${team.id}/members`, { data: { member: { type: "user", userId: colleagueId } } })).ok()).toBe(true);
 
-    // 「나」가 @ 팝오버로 동료를 골라 부른다
+    // 「나」가 @ 팝오버로 동료를 선택해 멘션한다
     await page.goto(`/teams/${team.id}`);
     await composer(page).fill(`@${COLLEAGUE.name.slice(0, 2)}`);
-    // ⚠ 후보는 채널 피드와 함께 온다. 후보가 서기 전에 Enter 를 누르면 고르지 않고 「@이서」만 보낸다
+    // ⚠ 후보는 채널 피드와 함께 온다. 후보가 서기 전에 Enter 를 누르면 선택하지 않고 「@이서」만 보낸다
     await expect(page.getByRole("listbox", { name: "멘션할 이름" }).getByRole("option", { name: COLLEAGUE.name })).toHaveAttribute("aria-selected", "true");
     await composer(page).press("Enter");
     await composer(page).pressSequentially(`초안 봐 주세요 ${stamp}`);
@@ -49,7 +49,7 @@ test("채널에서 동료를 부르면 동료의 「내 활동」에 배지와 �
 
     const notice = colleague.getByRole("list", { name: "받은 알림" }).getByRole("listitem").filter({ hasText: stamp });
 
-    await expect(notice).toContainText(`${ME.name} 님이 #${name}에서 불렀어요`);
+    await expect(notice).toContainText(`${ME.name} 님이 #${name}에서 호출했어요`);
     await expect(notice).toHaveAttribute("data-unread", "true");
 
     // 「스레드 보기」가 그 메시지의 스레드 칸을 열고, 돌아오면 읽은 알림이다

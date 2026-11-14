@@ -26,7 +26,7 @@ const inner = row(15, 10, 180, 210, { contentLeft: 125 });
 const three = row(40, 10, 220, 250);
 const rows = [one, two, inner, three];
 
-describe("마우스 높이로 고르는 줄", () =>
+describe("마우스 높이로 선택하는 줄", () =>
 {
     it("줄 안의 높이면 그 줄이다. 안쪽 항목 위에서는 바깥 항목이 아니라 안쪽 항목이다", () =>
     {
@@ -68,7 +68,7 @@ describe("놓을 자리", () =>
         assert.strictEqual(dropAt(doc, [last], 130, 105)?.insertAt, 5);
     });
 
-    it("가로 위치로 깊이를 고른다. 항목의 글 시작보다 한 단계 오른쪽이면 그 항목 안쪽으로 들어간다", () =>
+    it("가로 위치로 깊이를 선택한다. 항목의 글 시작보다 한 단계 오른쪽이면 그 항목 안쪽으로 들어간다", () =>
     {
         const same = dropAt(doc, [last], 130, 125);
         const nested = dropAt(doc, [last], 125 + NEST_INDENT + 4, 125);
@@ -135,20 +135,20 @@ describe("키보드로 옮기는 블록 선택", () =>
 {
     const start = { anchor: 1, focus: 1 };
 
-    it("아래 화살표는 다음 줄 하나를 고른다. 부모 다음은 그 안쪽 첫 줄이다", () =>
+    it("아래 화살표는 다음 줄 하나를 선택한다. 부모 다음은 그 안쪽 첫 줄이다", () =>
     {
         assert.deepStrictEqual(stepSelection(rows, start, "down", false), { anchor: 10, focus: 10, selected: [10] });
         assert.deepStrictEqual(stepSelection(rows, { anchor: 10, focus: 10 }, "down", false), { anchor: 15, focus: 15, selected: [15] });
     });
 
-    it("위 화살표는 앞 줄 하나를 고른다. 맨 앞 · 맨 뒤에서는 그 자리에 머문다", () =>
+    it("위 화살표는 앞 줄 하나를 선택한다. 맨 앞 · 맨 뒤에서는 그 자리에 머문다", () =>
     {
         assert.deepStrictEqual(stepSelection(rows, { anchor: 40, focus: 40 }, "up", false).selected, [15]);
         assert.deepStrictEqual(stepSelection(rows, start, "up", false).selected, [1]);
         assert.deepStrictEqual(stepSelection(rows, { anchor: 40, focus: 40 }, "down", false).selected, [40]);
     });
 
-    it("Shift 를 누르면 처음 선택한 줄에서 지금 줄까지 여럿을 고른다. 부모가 들면 그 안쪽 줄은 부모에 묻힌다", () =>
+    it("Shift 를 누르면 처음 선택한 줄에서 지금 줄까지 여럿을 선택한다. 부모가 들면 그 안쪽 줄은 부모에 묻힌다", () =>
     {
         const first = stepSelection(rows, start, "down", true);
 

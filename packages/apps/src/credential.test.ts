@@ -31,7 +31,7 @@ describe("연결 상태", () =>
         expect(connectionView(connected, SERVER)).toEqual({ state: "connected", scope: "cards.read cards.write", expiresAt: "2026-11-05T10:00:00.000Z" });
     });
 
-    it("갱신이 거절되었으면 그 까닭과 함께 다시 연결해야 한다", () =>
+    it("갱신이 거절되었으면 그 이유와 함께 다시 연결해야 한다", () =>
     {
         expect(connectionView({ ...connected, status: "needs-reconnect", reason: "revoked" }, SERVER)).toEqual({ state: "needs-reconnect", reason: "revoked", scope: "cards.read cards.write" });
     });
@@ -74,7 +74,7 @@ describe("범위가 모자란 도구(2026-11-06 에 다시 정함)", () =>
         expect(noteShortfall({ scope: "cards.read", ...first }, { tool: "export_cards" })).toEqual({ missingScope: "cards.write", blockedTools: [{ tool: "export_cards" }] });
     });
 
-    it("다시 인가해 새 범위를 받으면 담긴 모자람과 막힌 도구를 지우고, 갱신은 받은 범위가 담은 도구만 푼다", () =>
+    it("다시 인가해 새 범위를 받으면 담긴 모자람과 막힌 도구를 삭제하고, 갱신은 받은 범위가 담은 도구만 푼다", () =>
     {
         const noted = { missingScope: "cards.write cards.admin", blockedTools: [{ tool: "export_cards", scope: "cards.write" }, { tool: "purge" }] };
 
@@ -117,7 +117,7 @@ describe("자격 증명의 주인", () =>
         expect(holderChain("org")).toEqual(["org"]);
     });
 
-    it("배포가 채널 · 조직의 자리에서 부르면 그 배포의 에이전트 계정을 먼저 보고, DM 에서는 에이전트 계정을 보지 않는다", () =>
+    it("배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정을 먼저 보고, DM 에서는 에이전트 계정을 보지 않는다", () =>
     {
         expect(callChain("team:t1", "d1")).toEqual(["agent:d1", "team:t1", "org"]);
         expect(callChain("org", "d1")).toEqual(["agent:d1", "org"]);
@@ -125,7 +125,7 @@ describe("자격 증명의 주인", () =>
         expect(callChain("team:t1")).toEqual(["team:t1", "org"]);
     });
 
-    it("에이전트 계정의 줄은 등록이 서 있으면 연결됨이고, 앱이 등록을 지웠으면 다시 등록해야 한다", () =>
+    it("에이전트 계정의 줄은 등록이 서 있으면 연결됨이고, 앱이 등록을 삭제했으면 다시 등록해야 한다", () =>
     {
         const agent: AppCredential = { tenantId: "t", appId: "cards", holder: "agent:d1", kind: "agent", status: "connected", resource: SERVER, clientId: "agent-1", sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
 

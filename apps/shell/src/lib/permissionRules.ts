@@ -4,7 +4,7 @@ import type { MyRule, RulePlace } from "./permissionRulesApi";
 
 /**
  * 「항상 허용」의 규칙을 화면에 세우는 글(2026-11-11). 승인 카드는 「항상 허용」을 누르면 무엇이 적히는지 보이고, 계정 메뉴의 「항상 허용한 것」은
- * 적힌 규칙을 줄마다 세운다(`docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
+ * 적힌 규칙을 줄마다 세운다(`docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
  */
 
 /** 셸 도구의 이름. 규칙 글이 곧 명령이라 도구 이름을 붙이지 않는다 */
@@ -74,7 +74,7 @@ const titleOf = (place: RulePlace): { readonly title: string; readonly place: st
 
 /**
  * 규칙을 자리마다 묶는다. 묶음은 그 자리에서 처음 허락한 차례로 서고, 볼 수 없는 자리(이름이 오지 않은 자리도)는 한 묶음으로 맨 끝에 선다.
- * 줄은 허락한 차례다.
+ * 줄은 허락한 턴이다.
  */
 export const ruleGroups = (rules: ReadonlyArray<MyRule>, places: Readonly<Record<string, RulePlace>>): ReadonlyArray<RuleGroup> =>
 {

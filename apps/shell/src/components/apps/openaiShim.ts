@@ -8,10 +8,10 @@ import { COMMENT_SHIM } from "./commentShim";
  *    보낸다. 호스트는 다리 하나만 듣는다(`@os-playground/apps` 의 `readAction`). MCP Apps 에 없는 화면 상태 저장과 닫기만
  *    `openai/setWidgetState` · `openai/requestClose` 로 보낸다.
  * ⚠ **흉내의 몸은 글이다.** 문서에 `<script>` 로 넣으므로 번들러가 손대지 않게 함수가 아니라 글로 둔다. 테스트는 같은 글을
- *    `new Function` 으로 가짜 창에서 돌린다.
+ *    `new Function` 으로 가짜 창에서 실행한다.
  * ⚠ MCP Apps 화면에도 심는다. ChatGPT 도 MCP Apps 화면에 `window.openai` 를 확장으로 준다. 응답의 번호는 `openai:` 로 시작해
  *    화면 자신의 MCP 클라이언트가 보낸 요청과 섞이지 않는다.
- * ⚠ 값이 바뀌면 호스트가 `openai/set_globals` 알림을 보내고, 흉내는 값을 싣고 `openai:set_globals` 사건(`detail.globals`)을 낸다.
+ * ⚠ 값이 바뀌면 호스트가 `openai/set_globals` 알림을 보내고, 흉내는 값을 싣고 `openai:set_globals` 이벤트(`detail.globals`)를 낸다.
  * ⚠ ChatGPT 의 파일과 모달(`uploadFile` · `selectFiles` · `getFileDownloadUrl` · `requestModal`)은 `openai/` 이름의 요청으로 보낸다(7b).
  *    `uploadFile` 은 파일을 base64 로 읽어 싣는다. 다리의 메시지를 늘 JSON 으로 두려는 것이다. 결제(`requestCheckout`)는 두지 않는다.
  * ⚠ `openExternal({ href, redirectUrl })` 은 `ui/open-link` 의 `_meta["openai/redirectUrl"]` 로 되돌아올 곳을 붙일지 알린다. 어디를 바로 열지는
@@ -242,11 +242,11 @@ const scriptJson = (value: unknown): string =>
 const attribute = (value: string): string => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
 /**
- * 화면의 HTML 에 CSP 와 `window.openai` 흉내를 심는다. 문서의 `<head>` 맨 앞에 넣어 화면의 스크립트보다 먼저 돈다.
+ * 화면의 HTML 에 CSP 와 `window.openai` 흉내를 심는다. 문서의 `<head>` 맨 앞에 넣어 화면의 스크립트보다 먼저 실행된다.
  */
 export const widgetDocument = (html: string, csp: string, globals: Readonly<Record<string, unknown>>): string =>
 {
-    // ⚠ 화면 댓글의 스크립트(`COMMENT_SHIM`)는 흉내와 같은 함수 안에서 돌아 흉내의 `host` · `notify` 를 함께 쓴다
+    // ⚠ 화면 댓글의 스크립트(`COMMENT_SHIM`)는 흉내와 같은 함수 안에서 실행되어 흉내의 `host` · `notify` 를 함께 쓴다
     const head = `<meta http-equiv="Content-Security-Policy" content="${attribute(csp)}"><script>(function (window, initial) {${OPENAI_SHIM}${COMMENT_SHIM}})(window, ${scriptJson(globals)});</script>`;
     const opening = /<head(\s[^>]*)?>/i.exec(html) ?? /<html(\s[^>]*)?>/i.exec(html);
 

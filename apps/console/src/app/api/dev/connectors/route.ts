@@ -5,7 +5,7 @@ import { myConnectors, registerConnector } from "@os-playground/kernel";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 부른 사람이 등록한 커넥터들과 도전 토큰(`GET`), 커넥터 등록하기(`POST`, 7c-1). 등록하면 바로 한 번 스캔한다.
+ * 호출한 사람이 등록한 커넥터들과 도전 토큰(`GET`), 커넥터 등록하기(`POST`, 7c-1). 등록하면 바로 한 번 스캔한다.
  *
  * ⚠ 같은 주소를 다른 개발자가 확인하지 않은 채 들고 있으면 409 와 `claimable`(그 커넥터의 번호)을 준다. 도메인을 확인하면 가져온다.
  */

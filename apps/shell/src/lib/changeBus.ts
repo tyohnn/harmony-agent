@@ -15,7 +15,7 @@ import { memoryChangeBus, type ChangeBus } from "@os-playground/kernel";
  * ⚠ 알림은 이 서버의 구독자에게 먼저 바로 가고(Broadcast 는 보낸 쪽에 되돌려 주지 않는다), 다른 서버에는 Broadcast 로 간다.
  * ⚠ **받은 알림은 서버끼리만 아는 서명을 확인한 뒤에만 나눠 준다**(보안 리뷰). 서명 키와 채널 이름은 서버 키에서 짓는다(`changeKeys`).
  *    Realtime 의 private 채널 규칙이 언젠가 열려도, 브라우저가 채널 이름을 알 수 없고 가짜 알림은 버려진다. 60초보다 오래된 알림도 버린다.
- * ⚠ Broadcast 에 붙지 못해도 이 서버 안의 알림은 돈다. 신호 창구가 60초마다 한 번 다시 견주므로 다른 서버의 쓰기도 늦게나마 닿는다.
+ * ⚠ Broadcast 에 붙지 못해도 이 서버 안의 알림은 실행된다. 신호 창구가 60초마다 한 번 다시 견주므로 다른 서버의 쓰기도 늦게나마 닿는다.
  */
 export type ChangeBusChoice =
     | { readonly kind: "memory" }

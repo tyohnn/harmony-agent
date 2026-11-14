@@ -5,8 +5,8 @@ import { decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, prompt
 import { idLabels, labelIds, unlabelIds } from "./tape-labels";
 
 /**
- * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
- * 스파이크에서 본 실물의 모양을 줄였다: 스트림 답(`event: …\ndata: …`), 환경 절에 적힌 작업 폴더, 나란히 오는 제목 짓기와 본 차례.
+ * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * 스파이크에서 본 실물의 모양을 줄였다: 스트림 답(`event: …\ndata: …`), 환경 절에 적힌 작업 폴더, 나란히 오는 제목 짓기와 본 턴.
  */
 const SEAT = "/root/.os-playground/seats/d1/dm-p1";
 
@@ -93,7 +93,7 @@ describe("테이프의 장부 번호", () =>
     const SALES = "1f0d9bde-c084-48d7-a3bd-ed3039262592";
     const NOW = "252d8464-08a4-46da-8a5c-dc22d032dc7e";
 
-    /** 도구 결과 하나를 마지막 말로 실은 요청 */
+    /** 도구 결과 하나를 마지막 메시지로 실은 요청 */
     const withResult = (system: string, result: unknown): string => JSON.stringify({
         model: "claude-haiku-5-5",
         system,
@@ -152,7 +152,7 @@ describe("테이프의 장부 번호", () =>
         expect(replayed).toContain("team:{{id:마케팅}}");
     });
 
-    it("짝짓기 키(마지막 말)의 장부 번호는 자리표시로 바꿔 견준다", () =>
+    it("짝짓기 키(마지막 메시지)의 장부 번호는 자리표시로 바꿔 견준다", () =>
     {
         const recorded = requestKeys("v1/messages", withResult("", spaces(MARKETING, SALES)));
         const replayed = requestKeys("v1/messages", JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: `team:${NOW} 에 써 줘` }] }));
@@ -189,7 +189,7 @@ describe("테이프의 세션", () =>
 
 describe("테이프의 짝짓기", () =>
 {
-    it("같은 길 · 같은 모델의 줄 가운데 마지막 말이 가장 길게 같은 줄을 고르고, 같으면 앞선 줄이다. 제목 짓기와 본 차례가 나란히 와서 차례가 바뀐다", () =>
+    it("같은 길 · 같은 모델의 줄 가운데 마지막 메시지가 가장 길게 같은 줄을 선택하고, 같으면 앞선 줄이다. 제목 짓기와 본 턴이 나란히 와서 차례가 바뀐다", () =>
     {
         const tape = [call("<session>\nREADME 고쳐 줘\n</session>\nWrite the title"), call("# Environment\nYou have been invoked"), call("# Environment\nYou have been invoked")];
         const main = requestKeys("v1/messages", request("# Environment\nYou have been invoked in a new place"));
@@ -201,7 +201,7 @@ describe("테이프의 짝짓기", () =>
         expect(pickCall(tape, new Set(), { ...main, model: "claude-opus-5-5" })).toBeUndefined();
     });
 
-    it("이미 쓴 줄은 다시 고르지 않고, 남은 줄이 없으면 고르지 않는다", () =>
+    it("이미 쓴 줄은 다시 선택하지 않고, 남은 줄이 없으면 선택하지 않는다", () =>
     {
         const tape = [call("# Environment"), call("# Environment")];
         const keys = requestKeys("v1/messages", request("# Environment"));
@@ -256,7 +256,7 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...project, setup: { ...project.setup, project: "" } }))).toBeUndefined();
     });
 
-    it("팀 채널 시나리오에서 세션을 여는 말은 코디네이터의 채널 세션이 받는 첫 메시지과, 팀원을 부른 말에서 멘션을 뗀 글이다", () =>
+    it("팀 채널 시나리오에서 세션을 여는 메시지는 코디네이터의 채널 세션이 받는 첫 메시지과, 팀원을 멘션한 말에서 멘션을 뗀 글이다", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { text: "@카피 카피를 한 줄 써 줘" }, { text: "다른 말도 받아 줘" }] }));
 

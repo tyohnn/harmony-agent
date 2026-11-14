@@ -156,7 +156,7 @@ describe("링크를 열 앱 선택", () =>
         expect(chooseOpener(only, "notion")).toEqual({ kind: "open", opener: only[0], remembered: true });
     });
 
-    it("열 수 있는 앱이 여럿이면 처음에는 고르게 하고, 기억한 앱이 그 가운데 있으면 고르지 않고 연다", () =>
+    it("열 수 있는 앱이 여럿이면 처음에는 선택하게 하고, 기억한 앱이 그 가운데 있으면 선택하지 않고 연다", () =>
     {
         const openers = [{ appId: "notion", name: "노션", tool: "open_page" }, { appId: "board", name: "보드", tool: "import_page" }];
 
@@ -164,7 +164,7 @@ describe("링크를 열 앱 선택", () =>
         expect(chooseOpener(openers, "board")).toEqual({ kind: "open", opener: openers[1], remembered: true });
     });
 
-    it("기억한 앱이 더는 열 수 없으면(지웠거나 권한을 거뒀으면) 다시 고르게 한다", () =>
+    it("기억한 앱이 더는 열 수 없으면(삭제했거나 권한을 거뒀으면) 다시 선택하게 한다", () =>
     {
         const openers = [{ appId: "notion", name: "노션", tool: "open_page" }, { appId: "board", name: "보드", tool: "import_page" }];
 

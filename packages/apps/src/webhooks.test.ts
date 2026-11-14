@@ -32,20 +32,20 @@ describe("앱에 보내는 웹훅", () =>
         expect(webhooksFor([todo, quiet], hook, { sessionId: "s1", firstStart: false, at })).toEqual([]);
     });
 
-    it("세션의 첫 session.started 만 session.started 가 되고, 차례마다 다시 오는 것은 보내지 않는다", () =>
+    it("세션의 첫 session.started 만 session.started 가 되고, 턴마다 다시 오는 것은 보내지 않는다", () =>
     {
         expect(webhookOf(started, "sample-todo", true)).toEqual({ type: "session.started" });
         expect(webhookOf(started, "sample-todo", false)).toBeUndefined();
     });
 
-    it("차례가 끝나거나 실패하거나 멈추면 session.turn_finished 가 된다", () =>
+    it("턴이 끝나거나 실패하거나 멈추면 session.turn_finished 가 된다", () =>
     {
         expect(webhookOf(finished, "sample-todo", false)).toEqual({ type: "session.turn_finished" });
         expect(webhookOf({ kind: "session.failed", message: "x" }, "sample-todo", false)).toEqual({ type: "session.turn_finished" });
         expect(webhookOf({ kind: "turn.interrupted" }, "sample-todo", false)).toEqual({ type: "session.turn_finished" });
     });
 
-    it("app.tool_called 는 그 앱의 도구가 불렸을 때 그 앱에만 간다", () =>
+    it("app.tool_called 는 그 앱의 도구가 호출됐을 때 그 앱에만 간다", () =>
     {
         expect(webhookOf(ownCall, "sample-todo", false)).toEqual({ type: "app.tool_called", toolUseId: "t1" });
         expect(webhookOf(otherCall, "sample-todo", false)).toBeUndefined();
@@ -67,7 +67,7 @@ describe("앱에 보내는 웹훅", () =>
         expect(JSON.stringify(delivery?.payload)).not.toContain("우유 사기");
     });
 
-    it("세션을 보관하거나 지우면 구독한 앱에 session.ended 가 간다", () =>
+    it("세션을 보관하거나 삭제하면 구독한 앱에 session.ended 가 간다", () =>
     {
         expect(endedWebhooks([todo, quiet], "s1", at).map((delivery) => delivery.payload)).toEqual([{ type: "session.ended", app_id: "sample-todo", session_id: "s1", occurred_at: at }]);
     });

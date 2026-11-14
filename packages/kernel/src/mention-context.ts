@@ -11,7 +11,7 @@ import { dmInstance, dmTurnedOff } from "./toggles";
 
 /**
  * 멘션의 문맥(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
- * 사람이 입력칸에서 `@` 로 고른 파일 · 채널 · 앱을 그 차례에 싣는다.
+ * 사람이 입력칸에서 `@` 로 선택한 파일 · 채널 · 앱을 그 턴에 싣는다.
  *
  * ⚠ **DM 과 DM 스레드에서만 싣는다.** 청중이 그 사람 하나라서 그 사람의 자격으로 읽어도 그 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 채널의
  *    세션은 청중이 넓어 사람의 자격으로 읽으면 다른 구성원에게 새므로 싣지 않는다.
@@ -20,10 +20,10 @@ import { dmInstance, dmTurnedOff } from "./toggles";
  * ⚠ 파일은 팀 · 프로젝트 · 공용 공간의 것만 싣는다(`MENTION_SPACES`, 입력칸의 후보와 같다). 에이전트 · DM 공간은 그 대화의 청중이 덮는
  *    자리가 따로 정해져 있어(`audience.ts`) 멘션으로 넓히지 않는다.
  * ⚠ 한 말에 `MENTION_LIMIT` 개까지 싣고 나머지는 버린다.
- * ⚠ **멘션은 사람의 말(`user.said`)에 실려 녹취와 재생에서 같은 말로 남고, 읽은 글은 모델 입력 앞에만 붙는다.** 사건에는 고른 것의 자리만 있다.
+ * ⚠ **멘션은 사람의 메시지(`user.said`)에 실려 녹취와 재생에서 같은 말로 남고, 읽은 글은 모델 입력 앞에만 붙는다.** 이벤트에는 선택한 것의 자리만 있다.
  * ⚠ 파일은 글 파일만 싣고 한 파일에 `FILE_LIMIT` 자까지다. 읽지 못하면(없거나 그 사람이 볼 수 없거나 글이 아니면) 싣지 않고 그 사실만 적는다.
  *    채널은 그 사람이 볼 수 있을 때만 목적과 최근 본문 `CHANNEL_LINES` 줄을 싣는다.
- * ⚠ 앱은 글을 싣지 않고, 도구 검색 뒤로 미루던 앱을 그 차례에 곧바로 싣게 한다(`app-turn.ts` 의 `alwaysLoadOf`).
+ * ⚠ 앱은 글을 싣지 않고, 도구 검색 뒤로 미루던 앱을 그 턴에 곧바로 싣게 한다(`app-turn.ts` 의 `alwaysLoadOf`).
  */
 export const FILE_LIMIT = 20_000;
 
@@ -31,7 +31,7 @@ export const CHANNEL_LINES = 20;
 
 export const MENTION_LIMIT = 10;
 
-/** 멘션으로 고를 수 있는 공간의 종류 */
+/** 멘션으로 선택할 수 있는 공간의 종류 */
 export const MENTION_SPACES: ReadonlySet<string> = new Set(["org", "team", "project"]);
 
 export interface MentionContext
@@ -40,7 +40,7 @@ export interface MentionContext
     readonly dm: boolean;
     /** 모델 입력 앞에 붙일 글. 실을 것이 없으면 없다 */
     readonly text?: string;
-    /** 그 차례에 곧바로 실을 앱 */
+    /** 그 턴에 곧바로 실을 앱 */
     readonly apps: ReadonlySet<string>;
 }
 
@@ -93,7 +93,7 @@ const channelBlock = async (mention: Extract<Mention, { kind: "channel" }>, user
     ].join("\n");
 };
 
-/** 그 차례에 실을 멘션의 문맥. DM 이 아니거나, 보낸 이가 DM 을 연 사람이 아니거나, 멘션이 없으면 글이 없다 */
+/** 그 턴에 실을 멘션의 문맥. DM 이 아니거나, 보낸 이가 DM 을 연 사람이 아니거나, 멘션이 없으면 글이 없다 */
 export const mentionContext = async (all: ReadonlyArray<Mention>, sessionId: string, sender: string | undefined, config: KernelConfig): Promise<MentionContext> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
@@ -116,25 +116,25 @@ export const mentionContext = async (all: ReadonlyArray<Mention>, sessionId: str
             case "channel":
                 return channelBlock(mention, userId, roster, config);
             case "app":
-                return Promise.resolve(`- 앱 「${mention.label}」: 이 차례에 도구를 곧바로 실었다.`);
+                return Promise.resolve(`- 앱 「${mention.label}」: 이 턴에 도구를 곧바로 실었다.`);
         }
     }));
 
     return {
         dm,
-        text: ["## 사람이 고른 것", "사람이 이 말과 함께 고른 파일 · 채널 · 앱이다. 필요한 만큼만 읽고 쓴다.", ...blocks].join("\n\n"),
+        text: ["## 사람이 선택한 것", "사람이 이 말과 함께 선택한 파일 · 채널 · 앱이다. 필요한 만큼만 읽고 쓴다.", ...blocks].join("\n\n"),
         apps: new Set(mentions.flatMap((mention) => (mention.kind === "app" ? [mention.appId] : []))),
     };
 };
 
-/** 입력칸의 `@` 목록에 서는 후보 하나. 고르면 그대로 멘션이 된다(`label` 이 칩의 이름, `detail` 이 목록의 둘째 칸) */
+/** 입력칸의 `@` 목록에 서는 후보 하나. 선택하면 그대로 멘션이 된다(`label` 이 칩의 이름, `detail` 이 목록의 둘째 칸) */
 export type MentionCandidate = Mention & { readonly detail: string };
 
 /** 목록에 싣는 파일의 상한. 넘으면 앞에서부터 자른다 */
 export const CANDIDATE_FILES = 200;
 
 /**
- * 부른 사람이 `@` 로 고를 수 있는 것: 읽을 수 있는 공간(공용 · 팀 · 프로젝트)의 파일, 볼 수 있는 채널, 설치한 앱 가운데 그 사람이 그 배포와의 DM 에서 끄지 않은 것.
+ * 호출한 사람이 `@` 로 선택할 수 있는 것: 읽을 수 있는 공간(공용 · 팀 · 프로젝트)의 파일, 볼 수 있는 채널, 설치한 앱 가운데 그 사람이 그 배포와의 DM 에서 끄지 않은 것.
  *
  * ⚠ 판정은 드라이브 API 와 채널의 보는 판정을 그대로 지난다. 사람이 아니면 빈 목록이다. 에이전트 · DM 공간의 파일은 싣지 않는다
  *    (`readableSpaces` 가 싣지 않는 자리다).
@@ -155,7 +155,7 @@ export const mentionCandidates = async (config: KernelConfig, instanceId?: strin
         listApps(config),
         dmInstance(instanceId, config).then((instance) => (instance === undefined ? turnedOffOf([]) : dmTurnedOff(userId, instance.id, config))),
     ]);
-    // ⚠ 그 사람이 그 배포(주지 않으면 하모니)와의 DM 에서 끈 앱은 고를 수 없다. DM 의 차례가 싣지 않기 때문이다(2026-11-11, `toggles.ts`)
+    // ⚠ 그 사람이 그 배포(주지 않으면 하모니)와의 DM 에서 끈 앱은 선택할 수 없다. DM 의 턴이 싣지 않기 때문이다(2026-11-11, `toggles.ts`)
     const apps = installed.filter((app) => !off.apps.has(app.id));
     const listed = await Promise.all((spaces ?? []).filter((space) => MENTION_SPACES.has(space.scope.kind)).map(async (space) => ({ space, entries: (await listSpace(space.scope, { type: "user_actor", userId }, config)) ?? [] })));
     const files = listed.flatMap(({ space, entries }) => entries.filter((entry) => entry.shared === undefined).map((entry): MentionCandidate => ({

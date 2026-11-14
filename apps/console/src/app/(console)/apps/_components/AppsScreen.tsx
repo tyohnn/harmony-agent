@@ -12,7 +12,7 @@ import { NeedProfile } from "../../_screens/ConnectorsScreen";
 import { DevApps } from "./DevApps";
 
 /**
- * 콘솔 › 내 앱. 묶음을 올리고 판마다 써 보기 · 내기 · 제출 보기를 한다. 프로필이 없으면 프로필로 보내는 안내만 선다.
+ * 콘솔 › 내 앱. 패키지를 업로드하고 판마다 써 보기 · 내기 · 제출 보기를 한다. 프로필이 없으면 프로필로 보내는 안내만 선다.
  */
 export function AppsScreen()
 {

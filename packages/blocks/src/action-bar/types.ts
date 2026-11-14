@@ -16,7 +16,7 @@ export interface ActionBarProps
     /** floating 은 화면 아래에 뜨고 inline 은 목록 위의 띠다 */
     readonly placement?: "floating" | "inline";
     readonly onClear?: () => void;
-    /** 액션이 도는 동안 버튼을 잠근다 */
+    /** 액션이 실행되는 동안 버튼을 잠근다 */
     readonly busy?: boolean;
     readonly labels?: Partial<ActionBarLabels>;
     readonly className?: string;

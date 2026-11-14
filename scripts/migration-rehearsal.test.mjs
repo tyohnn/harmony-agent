@@ -27,7 +27,7 @@ describe("pendingMigrations", () =>
 {
     const files = ["20261030000002_b.sql", "20261028000001_a.sql", "20261029000001_c.sql", "README.md"];
 
-    it("원격의 장부에 없는 파일만 고른다", () =>
+    it("원격의 장부에 없는 파일만 선택한다", () =>
     {
         const plan = pendingMigrations(files, ["20261028000001"]);
 
@@ -152,7 +152,7 @@ describe("columnAction", () =>
         assert.deepEqual(Object.keys(maskRow({ title: "홍길동 자문", search: "'홍길동':1" }, actions, SALT)), ["title"]);
     });
 
-    it("숫자 · 날짜 · 불리언 · uuid 칸은 가리지 않는다", () =>
+    it("숫자 · 날짜 · 호출되언 · uuid 칸은 가리지 않는다", () =>
     {
         for (const type of ["integer", "numeric(12,2)", "timestamp with time zone", "date", "boolean", "uuid", "bigint"])
         {
@@ -195,7 +195,7 @@ describe("driftObjects", () =>
     const table = (schema, name) => ({ kind: "table", schema, name });
     const view = (schema, name, reads) => ({ kind: "view", schema, name, reads });
 
-    it("원격에는 있고 마이그레이션을 다시 부은 DB 에는 없는 표와 뷰를 고른다", () =>
+    it("원격에는 있고 마이그레이션을 다시 부은 DB 에는 없는 표와 뷰를 선택한다", () =>
     {
         const remote = [table("billing", "hour_entry"), { kind: "schema", schema: "migration", name: "migration" }, table("migration", "id_map"), view("migration", "legacy_hour_source_key", ["billing.hour_entry"])];
         const local = [table("billing", "hour_entry"), table("billing", "gone")];
@@ -235,7 +235,7 @@ describe("parseFailure", () =>
         assert.equal(parseFailure("ALTER TABLE\n"), null);
     });
 
-    it("보고에 행의 값이 남지 않게 지운다", () =>
+    it("보고에 행의 값이 남지 않게 삭제한다", () =>
     {
         assert.equal(redactValues("Failing row contains (12, 홍길동, 010-1234-5678)."), "Failing row contains (…).");
         assert.equal(redactValues("Key (email)=(kim@example.com) already exists."), "Key (email)=(…) already exists.");
@@ -293,7 +293,7 @@ describe("destructiveChanges", () =>
         ]);
     });
 
-    it("뷰 · 함수 · 타입 · 스키마 지우기와 다른 스키마로 옮기기도 찾는다", () =>
+    it("뷰 · 함수 · 타입 · 스키마 삭제하기와 다른 스키마로 옮기기도 찾는다", () =>
     {
         const sql = [
             "drop view if exists migration.legacy_balance cascade;",

@@ -7,7 +7,7 @@ import type { Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 끄는지는 커널이 정한다.
  * ⚠ 줄은 (조직, 자리, 종류, 번호)마다 하나다. 자리는 도메인의 `toggleSeatKey` 가 지은 글이다. 다시 끄면 기본 키에 걸려 한 줄이고(`on conflict do nothing`)
- *    처음 끈 때가 남는다. 켜면 줄을 지운다.
+ *    처음 끈 때가 남는다. 켜면 줄을 삭제한다.
  */
 interface ToggleRow
 {

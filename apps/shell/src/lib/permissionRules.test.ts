@@ -20,7 +20,7 @@ describe("「항상 허용」의 규칙 글", () =>
         });
     });
 
-    it("받을 규칙이 없거나 규칙을 싣지 않은 옛 물음이면 안내가 서지 않는다", () =>
+    it("받을 규칙이 없거나 규칙을 싣지 않은 옛 질문이면 안내가 서지 않는다", () =>
     {
         expect(alwaysAllowNote([])).toBeUndefined();
         expect(alwaysAllowNote(undefined)).toBeUndefined();

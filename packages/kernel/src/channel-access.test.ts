@@ -36,7 +36,7 @@ let me: KernelConfig;
 let colleague: KernelConfig;
 const cast = { open: "", secret: "", copy: "", dm: "", agentDm: "", secretThread: "" };
 
-/** 세션의 차례가 끝날 때까지 기다린다 */
+/** 세션의 턴이 끝날 때까지 기다린다 */
 const settle = async (sessionId: string, config: KernelConfig): Promise<void> =>
 {
     let finished = false;
@@ -132,7 +132,7 @@ describe("받은편지함(12b)", () =>
 
 describe("공개 채널(12b)", () =>
 {
-    it("공개 채널은 구성원이 아니어도 보지만, 에이전트를 부르려면 들어와야 한다", async () =>
+    it("공개 채널은 구성원이 아니어도 보지만, 에이전트를 멘션하려면 들어와야 한다", async () =>
     {
         const scope = { kind: "team", teamId: cast.open } as const;
 
@@ -141,7 +141,7 @@ describe("공개 채널(12b)", () =>
         expect(await postToChannel(scope, { text: `@카피 ${TODAY}` }, colleague)).toEqual({ kind: "not-member" });
     });
 
-    it("공개 채널에 한 번에 들어오면 팀원이 되어 에이전트를 부르고, 그 스레드는 채널을 볼 수 있는 사람이 모두 본다", async () =>
+    it("공개 채널에 한 번에 들어오면 팀원이 되어 에이전트를 멘션하고, 그 스레드는 채널을 볼 수 있는 사람이 모두 본다", async () =>
     {
         const scope = { kind: "team", teamId: cast.open } as const;
         const joined = await joinChannel(scope, colleague);
@@ -202,7 +202,7 @@ describe("DM 과 최근 세션(12b)", () =>
 
 describe("채널을 만든 사람(12b)", () =>
 {
-    it("사람이 팀이나 프로젝트를 열면 그 사람이 첫 구성원이라 바로 에이전트를 부를 수 있다", async () =>
+    it("사람이 팀이나 프로젝트를 열면 그 사람이 첫 구성원이라 바로 에이전트를 멘션할 수 있다", async () =>
     {
         const team = await createTeam("동료의 팀", colleague, new Date(), { visibility: "private" });
         const loose = await projectInLedger("동료의 프로젝트", colleague, { visibility: "private" });
@@ -265,7 +265,7 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
         expect((await getProject(secret.id, me))?.name).toBe("인수 실사");
     });
 
-    it("볼 수 없는 세션의 번호로는 그 세션의 자격 증명을 쓰지 못하고, 화면의 도구 · 목록 부르기는 거절된다", async () =>
+    it("볼 수 없는 세션의 번호로는 그 세션의 자격 증명을 쓰지 못하고, 화면의 도구 · 목록 호출하기는 거절된다", async () =>
     {
         expect(await sessionVisible(cast.dm, colleague)).toBe(false);
         expect(await sessionVisible(cast.dm, me)).toBe(true);

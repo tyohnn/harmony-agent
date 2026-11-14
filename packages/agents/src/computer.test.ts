@@ -21,7 +21,7 @@ describe("컴퓨터가 뜬 설정의 글", () =>
 
 describe("환경의 금고 줄", () =>
 {
-    it("모든 앱이면 어느 앱이든 쓰고, 고른 앱이면 그 번호만 쓰며, 금고 줄을 받지 않은 부름은 조직의 자격 증명을 모두 쓴다", () =>
+    it("모든 앱이면 어느 앱이든 쓰고, 선택한 앱이면 그 번호만 쓰며, 금고 줄을 받지 않은 부름은 조직의 자격 증명을 모두 쓴다", () =>
     {
         expect(credentialAllowed({ type: "all" }, "sample-todo")).toBe(true);
         expect(credentialAllowed({ type: "listed", app_ids: ["sample-todo"] }, "sample-todo")).toBe(true);

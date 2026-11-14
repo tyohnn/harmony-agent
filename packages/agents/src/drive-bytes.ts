@@ -2,9 +2,9 @@
  * 드라이브 파일의 바이트(10단계 뒤 「바이트 저장소」). 장부는 내용 대신 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소에 둔다
  * (`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md`).
  *
- * ⚠ **열쇠는 덮어쓰지 않는다.** 판마다 객체 하나이고, 열쇠에 판의 번호(uuid)가 들어가 같은 열쇠에 두 번 쓰는 일이 없다. 저장소도 있는
- *    열쇠에 쓰기를 거절한다. 그래서 지난 판의 바이트가 그대로 남는다.
- * ⚠ **열쇠에는 경로를 넣지 않고 파일의 번호를 넣는다.** Supabase Storage 의 객체 이름은 영숫자와 몇몇 기호만 받아 한글 경로를 담지
+ * ⚠ **키는 덮어쓰지 않는다.** 판마다 객체 하나이고, 키에 판의 번호(uuid)가 들어가 같은 키에 두 번 쓰는 일이 없다. 저장소도 있는
+ *    키에 쓰기를 거절한다. 그래서 지난 판의 바이트가 그대로 남는다.
+ * ⚠ **키에는 경로를 넣지 않고 파일의 번호를 넣는다.** Supabase Storage 의 객체 이름은 영숫자와 몇몇 기호만 받아 한글 경로를 담지
  *    못하고, 경로는 이름을 바꾸면 달라진다. 파일의 번호(`fileId`)는 경로가 바뀌어도 그대로라 공유 같은 다른 표가 가리킬 수 있다.
  * ⚠ 이 파일은 순수하다. 해시는 커널이 셈해 넘긴다.
  */
@@ -14,7 +14,7 @@ import { LINK_EXTENSION, LINK_MEDIA_TYPE } from "@os-playground/apps";
 /** 바이트의 자리. 장부가 판마다 드는 것이다 */
 export interface DriveBlob
 {
-    /** 바이트 저장소의 객체 열쇠(`driveObjectKey`) */
+    /** 바이트 저장소의 객체 키(`driveObjectKey`) */
     readonly key: string;
     /** 바이트 수 */
     readonly size: number;
@@ -31,13 +31,13 @@ export interface DriveBlob
  */
 export interface ByteStore
 {
-    /** `memory` · `local` · `supabase` · `closed`(고르지 못해 닫힌 저장소) */
+    /** `memory` · `local` · `supabase` · `closed`(선택하지 못해 닫힌 저장소) */
     readonly kind: string;
-    /** 바이트를 둔다. ⚠ 이미 있는 열쇠면 던지고 있던 바이트를 그대로 둔다 */
+    /** 바이트를 둔다. ⚠ 이미 있는 키면 던지고 있던 바이트를 그대로 둔다 */
     put(key: string, bytes: Uint8Array, mediaType: string): Promise<void>;
-    /** 없는 열쇠면 `undefined` 다 */
+    /** 없는 키면 `undefined` 다 */
     get(key: string): Promise<Uint8Array | undefined>;
-    /** 지운다. 없는 열쇠도 조용히 넘긴다 */
+    /** 삭제한다. 없는 키도 조용히 넘긴다 */
     remove(key: string): Promise<void>;
     /** 짧게 사는 서명한 주소. 그런 길이 없는 저장소(로컬 · 메모리)는 `undefined` 다. `download` 를 주면 그 이름으로 받게 한다 */
     signedUrl(key: string, seconds: number, download?: string): Promise<string | undefined>;
@@ -58,22 +58,22 @@ export const SIGNED_URL_SECONDS = 60;
 const ID = /^[0-9A-Za-z-]+$/;
 
 /**
- * 판 하나의 객체 열쇠: `drive/<조직>/<공간>/<파일 번호>/<판 번호(uuid)>`. 판 번호가 들어가 덮어쓰는 일이 없고, 조직과 공간이 앞에 서서
- * 조직이나 공간 하나를 통째로 지울 때 접두사 하나로 고른다.
+ * 판 하나의 객체 키: `drive/<조직>/<공간>/<파일 번호>/<판 번호(uuid)>`. 판 번호가 들어가 덮어쓰는 일이 없고, 조직과 공간이 앞에 서서
+ * 조직이나 공간 하나를 통째로 삭제할 때 접두사 하나로 선택한다.
  *
- * ⚠ 열쇠는 자리를 찾는 이름일 뿐이다. 어느 파일 · 판의 바이트인지는 장부가 판마다 든 열쇠가 정하고, 열쇠를 풀어 읽지 않는다.
+ * ⚠ 키는 자리를 찾는 이름일 뿐이다. 어느 파일 · 판의 바이트인지는 장부가 판마다 든 키가 정하고, 키를 풀어 읽지 않는다.
  */
 export const driveObjectKey = (parts: { readonly tenantId: string; readonly spaceId: string; readonly fileId: string; readonly versionId: string }): string =>
     `drive/${parts.tenantId}/${parts.spaceId}/${parts.fileId}/${parts.versionId}`;
 
 /**
- * 스킬 판의 파일 하나의 객체 열쇠: `skills/<조직>/<sha256>`(2026-11-07). 열쇠가 바이트의 해시라 판이 바뀌어도 같은 파일은 한 번만 둔다.
+ * 스킬 판의 파일 하나의 객체 키: `skills/<조직>/<sha256>`(2026-11-07). 키가 바이트의 해시라 판이 바뀌어도 같은 파일은 한 번만 둔다.
  */
 export const skillObjectKey = (tenantId: string, sha256: string): string => `skills/${tenantId}/${sha256}`;
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
-/** 바이트 저장소가 받는 열쇠인가. 위의 두 모양만 받는다. 어댑터가 열쇠로 파일 시스템 밖이나 다른 버킷으로 나가지 못하게 한다 */
+/** 바이트 저장소가 받는 키인가. 위의 두 모양만 받는다. 어댑터가 키로 파일 시스템 밖이나 다른 버킷으로 나가지 못하게 한다 */
 export const validObjectKey = (key: string): boolean =>
 {
     const [root, ...parts] = key.split("/");
@@ -129,7 +129,7 @@ const BY_EXTENSION: Readonly<Record<string, string>> = {
     [LINK_EXTENSION]: LINK_MEDIA_TYPE,
 };
 
-/** 경로의 확장자로 고른 미디어 형식. 모르는 확장자는 `fallback`(글로 쓴 파일은 `text/plain`, 올린 파일은 `application/octet-stream`)이다 */
+/** 경로의 확장자로 선택한 미디어 형식. 모르는 확장자는 `fallback`(글로 쓴 파일은 `text/plain`, 올린 파일은 `application/octet-stream`)이다 */
 export const mediaTypeOf = (path: string, fallback: string = "text/plain"): string =>
 {
     const name = path.split("/").at(-1) ?? "";
@@ -142,7 +142,7 @@ export const mediaTypeOf = (path: string, fallback: string = "text/plain"): stri
 export const isTextMedia = (mediaType: string): boolean =>
     mediaType.startsWith("text/") || mediaType === "application/json" || mediaType === "application/yaml" || mediaType === "application/xml" || mediaType.endsWith("+json") || (mediaType.endsWith("+xml") && mediaType !== "image/svg+xml");
 
-/** 창이 같은 출처에서 그대로 보여 줘도 되는 형식. 스크립트를 품을 수 없는 그림만이다. 나머지는 내려받기로 준다 */
+/** 창이 같은 출처에서 그대로 보여 줘도 되는 형식. 스크립트를 품을 수 없는 그림만이다. 나머지는 다운로드하기로 준다 */
 export const inlineSafe = (mediaType: string): boolean => ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"].includes(mediaType);
 
 /** 테스트와 메모리 장부가 쓰는 바이트 저장소. 프로세스 안의 지도에 둔다 */
@@ -153,12 +153,12 @@ export const memoryBytes = (): ByteStore & { readonly keys: () => ReadonlyArray<
     return {
         kind: "memory",
         keys: () => [...objects.keys()],
-        // ⚠ 도메인은 던지지 않는다. 포트의 약속(있는 열쇠면 실패)은 거절한 약속으로 지킨다
+        // ⚠ 도메인은 던지지 않는다. 포트의 약속(있는 키면 실패)은 거절한 약속으로 지킨다
         put: (key, bytes, mediaType) =>
         {
             if (!validObjectKey(key) || objects.has(key))
             {
-                return Promise.reject(new Error(validObjectKey(key) ? `이미 있는 열쇠예요: ${key}` : `바이트 저장소가 받지 않는 열쇠예요: ${key}`));
+                return Promise.reject(new Error(validObjectKey(key) ? `이미 있는 키예요: ${key}` : `바이트 저장소가 받지 않는 키예요: ${key}`));
             }
 
             objects.set(key, { bytes: bytes.slice(), mediaType });

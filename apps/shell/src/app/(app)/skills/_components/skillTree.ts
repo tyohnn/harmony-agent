@@ -4,7 +4,7 @@ import { cleanPath, pathProblem, SKILL_ENTRY_PATH } from "./skillText";
  * 스킬 만들기 창의 파일 나무(2026-11-10, VS Code 처럼 폴더 만들기 · 파일 만들기를 나눠 들어간다). 장부의 스킬 판은 경로(`scripts/run.sh`)의 목록이고
  * 폴더는 경로에서 나온다. 빈 폴더를 적는 자리가 없으므로 창에서는 서지만 파일이 하나도 없으면 올리지 않는다.
  *
- * ⚠ 맨 위의 `SKILL.md` 는 늘 첫 줄이고 지우지 못한다. 폴더가 먼저, 그다음 파일이고 각각 이름 차례다.
+ * ⚠ 맨 위의 `SKILL.md` 는 늘 첫 줄이고 삭제하지 못한다. 폴더가 먼저, 그다음 파일이고 각각 이름 차례다.
  */
 export interface TreeRow
 {
@@ -74,8 +74,8 @@ export const creationProblem = (kind: "file" | "folder", parent: string, name: s
     return folders.includes(path) || files.some((file) => file === path) ? "같은 이름이 있어요." : undefined;
 };
 
-/** 폴더를 지울 때 함께 지워지는 파일들 */
+/** 폴더를 삭제할 때 함께 삭제되는 파일들 */
 export const filesUnder = (folder: string, files: ReadonlyArray<string>): ReadonlyArray<string> => files.filter((file) => file.startsWith(`${folder}/`));
 
-/** 폴더를 지우고 남는 폴더들(그 폴더와 그 아래 폴더를 뺀다) */
+/** 폴더를 삭제하고 남는 폴더들(그 폴더와 그 아래 폴더를 뺀다) */
 export const foldersWithout = (folder: string, folders: ReadonlyArray<string>): ReadonlyArray<string> => folders.filter((each) => each !== folder && !each.startsWith(`${folder}/`));

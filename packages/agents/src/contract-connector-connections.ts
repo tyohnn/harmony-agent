@@ -65,7 +65,7 @@ export const connectorConnectionContract = (ready: () => Promise<Store>): void =
         expect(await store.saveConnectorConnection({ connectorId: "conn_none", publisherId, status: "pending", now: "2026-11-09T01:00:00.000Z" })).toBeUndefined();
     });
 
-    it("커넥터의 연결을 지우면 다시 없고, 커넥터를 지우면 그 연결도 함께 지워진다", async () =>
+    it("커넥터의 연결을 삭제하면 다시 없고, 커넥터를 삭제하면 그 연결도 함께 삭제된다", async () =>
     {
         const store = await ready();
         const first = await owned(store);

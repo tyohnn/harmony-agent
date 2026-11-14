@@ -4,11 +4,11 @@ import { Schema } from "effect";
  * 조직 · 팀 · 프로젝트의 참여(10단계). 조직은 테넌트이고, 팀은 사람과 고용한 에이전트(배포)가 함께 있는 상설 단위이며,
  * 프로젝트는 여러 팀이 함께할 수 있는 일 하나다(`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 4번).
  *
- * ⚠ **팀과 프로젝트는 여럿 대 여럿이다.** 프로젝트는 연 팀(`originTeamId`)을 적지만 그것은 템플릿을 고를 출처일 뿐이고,
+ * ⚠ **팀과 프로젝트는 여럿 대 여럿이다.** 프로젝트는 연 팀(`originTeamId`)을 적지만 그것은 템플릿을 선택할 출처일 뿐이고,
  *    참여한 팀들은 같은 자격으로 참여한다.
- * ⚠ **코디네이터(`coordinator`)는 프로젝트마다 하나이고 에이전트(배포)만 맡는다.** 사람은 자동으로 돌지 못하므로 맡지 못한다. 고르지 않으면
+ * ⚠ **코디네이터(`coordinator`)는 프로젝트마다 하나이고 에이전트(배포)만 맡는다.** 사람은 자동으로 실행되지 못하므로 맡지 못한다. 선택하지 않으면
  *    연 팀의 팀장 에이전트가 맡고, 연 팀에 팀장이 없으면 프로젝트를 열지 않는다. 그래서 코디네이터가 없는 프로젝트는 없다. 바꿀 때는
- *    그 프로젝트에 참여한 에이전트 가운데서 고르고, 팀 밖의 에이전트를 맡기려면 먼저 초대한다
+ *    그 프로젝트에 참여한 에이전트 가운데서 선택하고, 팀 밖의 에이전트를 맡기려면 먼저 초대한다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 
@@ -74,7 +74,7 @@ export interface Team
  *
  * ⚠ **장부가 지킨다.** 조직을 세우면(`ensureTenant`) 장부가 이 팀을 세우고, 사람을 세우면(`ensureMember`) 그 사람을 이 팀에 넣는다.
  *    조직에서 뺀 사람은 다른 팀처럼 이 팀에서도 빠지고, 다시 들어오면 다시 팀원이 된다.
- * ⚠ 사람은 이 팀에서 빼지 못하고(`teamRemoval`), 팀은 늘 공개이며 지우지 못한다. 에이전트(배포)는 다른 팀처럼 더하고 뺀다.
+ * ⚠ 사람은 이 팀에서 빼지 못하고(`teamRemoval`), 팀은 늘 공개이며 삭제하지 못한다. 에이전트(배포)는 다른 팀처럼 더하고 뺀다.
  */
 export const EVERYONE_TEAM_NAME = "전체";
 
@@ -90,7 +90,7 @@ export type TeamRemoval =
 /**
  * 그 팀원을 팀에서 뺄 수 있는가. 「전체」 팀의 사람과 하모니는 빼지 못한다.
  *
- * ⚠ 그 배포가 운영이 관리하는 것인지(`managed`)는 부르는 쪽이 장부에서 읽어 넘긴다. 커널의 빼기와 창구의 「팀에서 빼기」 단추가 이 함수 하나로 판정한다.
+ * ⚠ 그 배포가 운영이 관리하는 것인지(`managed`)는 호출하는 쪽이 장부에서 읽어 넘긴다. 커널의 제거하기와 창구의 「팀에서 제거하기」 단추가 이 함수 하나로 판정한다.
  */
 export const teamRemoval = (team: Pick<Team, "everyone">, member: Actor, managed = false): TeamRemoval =>
 {
@@ -145,7 +145,7 @@ const joined = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: R
     project.teamIds.some((teamId) => teams.some((team) => team.id === teamId && isTeamMember(team, actor)))
     || project.invitees.some((invitee) => sameActor(invitee, actor));
 
-/** 코디네이터로 고를 수 있는가. 참여한 팀의 에이전트 팀원이거나 따로 초대받은 에이전트다. 사람은 고르지 못한다 */
+/** 코디네이터로 선택할 수 있는가. 참여한 팀의 에이전트 팀원이거나 따로 초대받은 에이전트다. 사람은 선택하지 못한다 */
 export const canCoordinate = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
     actor.type === "instance" && joined(project, teams, actor);
 
@@ -157,7 +157,7 @@ export const isParticipant = (project: ProjectStaffing, teams: ReadonlyArray<Tea
  * 채널의 코디네이터인가. 팀 채널은 그 팀의 팀장 에이전트가, 프로젝트 채널은 그 프로젝트의 코디네이터 에이전트가 맡는다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`). 코디네이터만 쓰는 시스템 도구를 줄지 이것으로 정한다.
  *
- * ⚠ 어느 채널의 코디네이터인지는 보지 않는다. 그 채널을 맡았는지는 도구가 부를 때 채널마다 다시 판정한다.
+ * ⚠ 어느 채널의 코디네이터인지는 보지 않는다. 그 채널을 맡았는지는 도구가 호출할 때 채널마다 다시 판정한다.
  */
 export const isCoordinator = (teams: ReadonlyArray<Pick<Team, "leadInstanceId">>, projects: ReadonlyArray<Pick<ProjectStaffing, "coordinator">>, actor: Actor): boolean =>
     (actor.type === "instance" && teams.some((team) => team.leadInstanceId === actor.instanceId))
@@ -165,13 +165,13 @@ export const isCoordinator = (teams: ReadonlyArray<Pick<Team, "leadInstanceId">>
 
 export type CoordinatorPick =
     | { readonly kind: "picked"; readonly coordinator: AgentActor }
-    /** 사람을 골랐다. 코디네이터는 에이전트만 맡는다 */
+    /** 사람을 선택했다. 코디네이터는 에이전트만 맡는다 */
     | { readonly kind: "human_coordinator" }
-    /** 참여한 팀의 팀원도, 초대받은 이도 아닌 에이전트를 골랐다 */
+    /** 참여한 팀의 팀원도, 초대받은 이도 아닌 에이전트를 선택했다 */
     | { readonly kind: "outsider_coordinator" };
 
 /**
- * 고른 이가 그 프로젝트의 코디네이터를 맡을 수 있는가. 프로젝트를 열 때와 코디네이터를 바꿀 때 함께 쓴다.
+ * 선택한 이가 그 프로젝트의 코디네이터를 맡을 수 있는가. 프로젝트를 열 때와 코디네이터를 바꿀 때 함께 쓴다.
  *
  * ⚠ 사람을 먼저 거절한다. 참여한 팀의 팀원이어도 사람은 맡지 못한다.
  */
@@ -185,11 +185,11 @@ export const pickCoordinator = (project: Pick<ProjectStaffing, "teamIds" | "invi
     return joined(project, teams, actor) ? { kind: "picked", coordinator: { type: "instance", instanceId: actor.instanceId } } : { kind: "outsider_coordinator" };
 };
 
-/** 프로젝트를 열 때 사람이 고르는 것 */
+/** 프로젝트를 열 때 사람이 선택하는 것 */
 export interface ProjectSpec
 {
     readonly teamIds: ReadonlyArray<string>;
-    /** 연 팀. 없으면 팀 없이 여는 프로젝트이고 코디네이터를 꼭 골라야 한다 */
+    /** 연 팀. 없으면 팀 없이 여는 프로젝트이고 코디네이터를 꼭 선택해야 한다 */
     readonly originTeamId?: string;
     readonly coordinator?: Actor;
 }
@@ -198,16 +198,16 @@ export type ProjectPlan =
     | { readonly kind: "planned"; readonly teamIds: ReadonlyArray<string>; readonly originTeamId?: string; readonly coordinator: AgentActor }
     | { readonly kind: "unknown_team"; readonly teamId: string }
     | Exclude<CoordinatorPick, { readonly kind: "picked" }>
-    /** 코디네이터를 고르지 않았고 연 팀에 팀장도 없다 */
+    /** 코디네이터를 선택하지 않았고 연 팀에 팀장도 없다 */
     | { readonly kind: "no_coordinator" };
 
 /**
  * 새 프로젝트의 팀과 코디네이터를 정한다. 연 팀은 참여한 팀의 맨 앞에 서고, 같은 팀은 한 번만 선다.
- * 코디네이터를 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 열지 않는다.
- * 연 팀 없이도 열 수 있다(2026-11-09). 그때는 코디네이터 에이전트를 꼭 골라야 하고 팀원이 아니어도 된다(조직의 배포인지는 장부가 본다).
+ * 코디네이터를 선택하지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 열지 않는다.
+ * 연 팀 없이도 열 수 있다(2026-11-09). 그때는 코디네이터 에이전트를 꼭 선택해야 하고 팀원이 아니어도 된다(조직의 배포인지는 장부가 본다).
  *
  * ⚠ `teams` 는 이 조직의 팀이다. 없는 팀이 하나라도 있으면 열지 않는다.
- * ⚠ 고른 코디네이터는 참여한 팀의 에이전트 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.
+ * ⚠ 선택한 코디네이터는 참여한 팀의 에이전트 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.
  */
 export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): ProjectPlan =>
 {

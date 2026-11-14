@@ -24,11 +24,11 @@ import type { ToggleKind } from "@/lib/toggles";
 import { readRoute } from "./route";
 
 /**
- * 세션 꼬리표의 바꾸기(Server Action, 2026-11-12). 검색 창의 「고정」 · 「고정 해제」가 `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
+ * 세션 꼬리표의 바꾸기(Server Action, 2026-11-12). 검색 창의 「고정」 · 「고정 해제」가 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 인자는 브라우저가 보낸 값이라
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라
  *    창구의 몸으로 실어 관문 · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
- * ⚠ 실패해도 `refresh()` 한다. 그사이 세션이 지워졌을 수 있어 서버가 다시 그려야 맞다.
+ * ⚠ 실패해도 `refresh()` 한다. 그사이 세션이 삭제됐을 수 있어 서버가 다시 그려야 맞다.
  */
 export async function pinSessionAction(sessionId: string, pinned: boolean): Promise<Sent<unknown>>
 {
@@ -52,16 +52,16 @@ export async function startSessionAction(text: string): Promise<Sent<typeof Star
 }
 
 /**
- * 세션 화면의 바꾸기(Server Action, 2026-11-12). 화면은 `startTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
+ * 세션 화면의 바꾸기(Server Action, 2026-11-12). 화면은 `startTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ **세션 화면은 사건(SSE)으로 그려진다.** 말 보내기 · 승인 · 대기열 · 멈추기는 사건이 화면을 맞추므로 `refresh()` 를 부르지 않는다(전체를 다시 그리지 않는다).
- *    서버가 그린 값(제목)이 바뀌는 이름 바꾸기만 `refresh()` 한다. 보관 · 삭제는 화면을 떠나므로 부르지 않는다.
- * ⚠ 실패는 창구의 답 그대로 돌려준다(403 `not-starter` · 404 · 409). 화면이 상태 번호로 갈래를 고른다.
- * ⚠ **첨부가 있는 말은 이 길이 아니다.** 첨부는 base64 로 몸에 실려 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘으므로 브라우저가 창구를 그대로 부른다(`components/session/sendDraft.ts`).
+ * ⚠ **세션 화면은 이벤트(SSE)로 그려진다.** 말 보내기 · 승인 · 대기열 · 멈추기는 이벤트가 화면을 맞추므로 `refresh()` 를 호출하지 않는다(전체를 다시 그리지 않는다).
+ *    서버가 그린 값(제목)이 바뀌는 이름 바꾸기만 `refresh()` 한다. 보관 · 삭제는 화면을 떠나므로 호출하지 않는다.
+ * ⚠ 실패는 창구의 답 그대로 돌려준다(403 `not-starter` · 404 · 409). 화면이 상태 번호로 갈래를 선택한다.
+ * ⚠ **첨부가 있는 말은 이 길이 아니다.** 첨부는 base64 로 몸에 실려 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘으므로 브라우저가 창구를 그대로 호출한다(`components/session/sendDraft.ts`).
  */
 const Said = Schema.Struct({ result: Schema.Literals(["sent", "queued"]) });
 
-/** 세션에 이어 말한다. 도는 차례가 있으면 `queued`(202)로 대기열에 선다 */
+/** 세션에 이어 말한다. 실행되는 턴이 있으면 `queued`(202)로 대기열에 선다 */
 export async function sendMessageAction(sessionId: string, draft: OutgoingDraft): Promise<Sent<typeof Said.Type>>
 {
     return readRoute(Said, messagesPost, paths.messagesApi(sessionId), { method: "POST", params: { id: sessionId }, body: draft });
@@ -73,19 +73,19 @@ export async function startSessionWithDraftAction(draft: OutgoingDraft): Promise
     return readRoute(Started, sessionsPost, paths.sessionsApi(), { method: "POST", params: {}, body: draft });
 }
 
-/** 권한 물음에 답한다 */
+/** 권한 질문에 답한다 */
 export async function answerPermissionAction(sessionId: string, requestId: string, decision: Decision): Promise<Sent<unknown>>
 {
     return readRoute(Schema.Unknown, permissionsPost, paths.permissionsApi(sessionId), { method: "POST", params: { id: sessionId }, body: { requestId, decision } });
 }
 
-/** 객관식 물음에 답한다. `answers` 를 주지 않으면 건너뛴 것이다 */
+/** 객관식 질문에 답한다. `answers` 를 주지 않으면 건너뛴 것이다 */
 export async function answerQuestionAction(sessionId: string, requestId: string, answers: Answers | undefined): Promise<Sent<unknown>>
 {
     return readRoute(Schema.Unknown, questionsPost, paths.questionsApi(sessionId), { method: "POST", params: { id: sessionId }, body: { requestId, ...(answers === undefined ? {} : { answers }) } });
 }
 
-/** 도는 차례를 멈춘다 */
+/** 실행되는 턴을 멈춘다 */
 export async function interruptAction(sessionId: string): Promise<Sent<unknown>>
 {
     return readRoute(Schema.Unknown, interruptPost, paths.interruptApi(sessionId), { method: "POST", params: { id: sessionId } });
@@ -125,7 +125,7 @@ export async function archiveSessionAction(sessionId: string): Promise<Sent<unkn
     return readRoute(Schema.Unknown, sessionPatch, paths.sessionApi(sessionId), { method: "PATCH", params: { id: sessionId }, body: { archived: true } });
 }
 
-/** 세션을 지운다. 화면이 세션 목록으로 옮겨 가므로 다시 그리지 않는다 */
+/** 세션을 삭제한다. 화면이 세션 목록으로 옮겨 가므로 다시 그리지 않는다 */
 export async function deleteSessionAction(sessionId: string): Promise<Sent<unknown>>
 {
     return readRoute(Schema.Unknown, sessionDelete, paths.sessionApi(sessionId), { method: "DELETE", params: { id: sessionId } });
@@ -137,7 +137,7 @@ export async function openDmThreadAction(sessionId: string, text: string, turn: 
     return readRoute(Started, threadsPost, paths.sessionThreadsApi(sessionId), { method: "POST", params: { id: sessionId }, body: { text, turn } });
 }
 
-/** DM 스레드의 「완료하기」. 끝남은 그 스레드의 사건(`thread.completed`)으로 화면에 닿는다 */
+/** DM 스레드의 「완료하기」. 끝남은 그 스레드의 이벤트(`thread.completed`)로 화면에 닿는다 */
 export async function completeDmThreadAction(threadId: string): Promise<Sent<unknown>>
 {
     return readRoute(Schema.Unknown, donePost, paths.sessionDoneApi(threadId), { method: "POST", params: { id: threadId } });

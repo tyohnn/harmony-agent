@@ -51,7 +51,7 @@ describe("hasPending", () =>
 
 describe("needsGroup", () =>
 {
-    it("하나만 부른 묶음은 상자를 세우지 않는다 — 하나를 묶는 상자는 테두리만 늘린다", () =>
+    it("하나만 호출한 묶음은 상자를 세우지 않는다 — 하나를 묶는 상자는 테두리만 늘린다", () =>
     {
         expect(needsGroup([call("a", "succeeded")])).toBe(false);
     });

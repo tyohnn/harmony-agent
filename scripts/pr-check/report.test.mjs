@@ -20,7 +20,7 @@ const clean = {
 const ask = {
     mark: "△",
     where: "apps/web/src/x.ts:3",
-    finding: "질의가 두 번 돈다",
+    finding: "질의가 두 번 실행된다",
     question: "질의를 하나로 합칠까요?",
     options: [{ label: "합친다", consequence: "10줄을 고쳐요" }, { label: "둔다", consequence: "그대로예요" }],
     recommended: 1,
@@ -51,7 +51,7 @@ describe("pr:check 보고서", () =>
         assert.deepEqual(title(render({ reviews })), ["bad", "고칠 것이 있어요"]);
     });
 
-    it("정하지 않은 △ 는 추천이 골라진 선택지 카드로 서고 머리에 「push 전에 정할 것」을 센다", () =>
+    it("정하지 않은 △ 는 추천이 선택된 선택지 카드로 서고 머리에 「push 전에 정할 것」을 센다", () =>
     {
         const html = render({ reviews: { ...clean, convention: parseReview("convention", { findings: [ask] }, stamp) } });
 
@@ -71,7 +71,7 @@ describe("pr:check 보고서", () =>
         assert.match(html, /기록이 없거나 깨진 리뷰어 1명/);
     });
 
-    it("「해당 없음」으로 남긴 리뷰어는 까닭과 함께 흐리게 서고 확인할 것에 들지 않는다", () =>
+    it("「해당 없음」으로 남긴 리뷰어는 이유와 함께 흐리게 서고 확인할 것에 들지 않는다", () =>
     {
         const html = render();
 
@@ -95,17 +95,17 @@ describe("pr:check 보고서", () =>
         assert.match(html, /검토한 뒤 코드가 바뀐 리뷰 1개/);
     });
 
-    it("기계 점검 뒤 코드가 바뀌었으면 다시 돌리라고 알린다", () =>
+    it("기계 점검 뒤 코드가 바뀌었으면 다시 실행하라고 알린다", () =>
     {
         assert.match(render({ result: { fingerprint: "old" } }), /pr:check를 다시 돌려 주세요/);
     });
 
-    it("못 돌린 칸은 까닭과 함께 서고 머리에 그 이름이 남는다", () =>
+    it("못 실행한 칸은 이유와 함께 서고 머리에 그 이름이 남는다", () =>
     {
         const html = render({ checks: [...passing, { name: "e2e", state: "skipped", detail: "도커가 없다" }] });
 
         assert.match(html, /못 돌림<\/span><\/td><td class="num">—<\/td><td>도커가 없다/);
-        assert.match(html, /못 돌린 점검 1개: e2e/);
+        assert.match(html, /못 실행한 점검 1개: e2e/);
     });
 
     it("「남의 빨강」은 통과로 치지 않고 「확인할 것이 있어요」로 그 이름을 머리에 세운다", () =>
@@ -141,7 +141,7 @@ describe("pr:check 보고서", () =>
         assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     });
 
-    it("e2e 스크린숏은 차례와 앞뒤 단추를 단 슬라이드로 서고 실패한 것은 표시가 붙는다", () =>
+    it("e2e 스크린숏은 턴과 앞뒤 단추를 단 슬라이드로 서고 실패한 것은 표시가 붙는다", () =>
     {
         const shots = [{ src: "data:image/png;base64,AAA", caption: "web · 쪽지-찾기", failed: true }, { src: "data:image/png;base64,BBB", caption: "web · 팀", failed: false }];
         const html = renderReport({ result: { base: "origin/main", checks: passing }, reviews: clean, shots, fingerprint });
@@ -151,7 +151,7 @@ describe("pr:check 보고서", () =>
         assert.doesNotMatch(html, /slide failed" id="shot-2"/);
     });
 
-    it("실패만 다시 돈 앱이 있으면 사진이 다시 돈 검사의 것뿐이라고 그 앱만 들어 알린다", () =>
+    it("실패만 다시 실행된 앱이 있으면 사진이 다시 실행된 검사의 것뿐이라고 그 앱만 들어 알린다", () =>
     {
         const shots = [{ src: "data:image/png;base64,AAA", caption: "agent · 대화", failed: false }];
         const plan = (name, onlyLastFailed) => ({ name, mode: "full", reason: "앱 설정이 바뀜", specs: [{ file: "apps/x/e2e/a.spec.ts", why: "앱 설정이 바뀜" }], skipped: [], total: 1, onlyLastFailed });
@@ -159,7 +159,7 @@ describe("pr:check 보고서", () =>
             .match(/data-slot="rerun-note">([^<]*)</)?.[1];
 
         assert.equal(note([plan("@os-playground/web", false), plan("@os-playground/agent", false)]), undefined);
-        assert.match(note([plan("@os-playground/web", false), plan("@os-playground/agent", true)]), /^실패만 다시 돈 앱: @os-playground\/agent\. /);
+        assert.match(note([plan("@os-playground/web", false), plan("@os-playground/agent", true)]), /^실패만 다시 실행된 앱: @os-playground\/agent\. /);
     });
 });
 

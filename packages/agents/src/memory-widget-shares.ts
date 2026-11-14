@@ -12,14 +12,14 @@ export interface StoredSharePolicy
 /**
  * 메모리 장부의 화면 공유. 공유마다 조직 번호를 함께 든다.
  *
- * ⚠ 그 조직의 세션이 아니면 두지 않는다. 세션을 지워도 공유는 지우지 않는다(복사본이다).
+ * ⚠ 그 조직의 세션이 아니면 두지 않는다. 세션을 삭제해도 공유는 삭제하지 않는다(복사본이다).
  * ⚠ 조직이 공개 링크를 막았으면 켜지 않는다. 설정과 켜기가 같은 장부 안에서 판정되어 막는 사이에 켠 링크가 남지 않는다.
  */
 export interface StoredWidgetShare
 {
     readonly tenantId: string;
     readonly share: WidgetShare;
-    /** 공개 링크의 열쇠 해시(3b). 꺼져 있으면 없다 */
+    /** 공개 링크의 키 해시(3b). 꺼져 있으면 없다 */
     readonly publicHash?: string;
 }
 

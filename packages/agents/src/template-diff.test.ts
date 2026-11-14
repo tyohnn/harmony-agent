@@ -5,8 +5,8 @@ import { diffTemplates, isEmptyDiff } from "./template-diff";
 import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 
 /**
- * 템플릿 두 버전의 차이(11단계). v1 을 넣은 조직이 올리기를 고를 때 무엇이 바뀌는지 보이는 화면의 재료다.
- * 팀원과 팀 일정은 팀원의 열쇠로, 파일은 경로로, 칸 · 자리 · 앱은 그 이름으로 견준다.
+ * 템플릿 두 버전의 차이(11단계). v1 을 넣은 조직이 올리기를 선택할 때 무엇이 바뀌는지 보이는 화면의 재료다.
+ * 팀원과 팀 일정은 팀원의 키로, 파일은 경로로, 칸 · 자리 · 앱은 그 이름으로 견준다.
  */
 const [researcher, planner, writer, , , analyst] = SEO_GEO_TEAM.members;
 
@@ -48,7 +48,7 @@ describe("템플릿 버전의 차이", () =>
         expect(isEmptyDiff(diffTemplates(SEO_GEO_TEAM, v2))).toBe(false);
     });
 
-    it("더한 팀원 · 뺀 팀원 · 바뀐 팀원을 열쇠로 나누고, 바뀐 팀원은 바뀐 칸을 함께 준다", () =>
+    it("더한 팀원 · 뺀 팀원 · 바뀐 팀원을 키로 나누고, 바뀐 팀원은 바뀐 칸을 함께 준다", () =>
     {
         expect(diffTemplates(SEO_GEO_TEAM, v2).members).toEqual({ added: ["social"], removed: ["analyst"], changed: [{ key: "writer", fields: ["agent"] }] });
         expect(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, members: [{ ...researcher!, role: "검색어 리서처", budgetUsd: 1 }, ...SEO_GEO_TEAM.members.slice(1)] }).members.changed)
@@ -67,7 +67,7 @@ describe("템플릿 버전의 차이", () =>
         expect(diffTemplates(SEO_GEO_TEAM, v2).schedules).toEqual({ added: ["social"], removed: ["analyst"], changed: ["researcher"] });
     });
 
-    it("팀 공간의 틀은 경로로 견주고, 프로젝트 템플릿은 폴더 · 파일 · 첫 말 · 일정을 따로 준다", () =>
+    it("팀 공간의 프레임은 경로로 견주고, 프로젝트 템플릿은 폴더 · 파일 · 첫 메시지 · 일정을 따로 준다", () =>
     {
         const diff = diffTemplates(SEO_GEO_TEAM, v2);
 

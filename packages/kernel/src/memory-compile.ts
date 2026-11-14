@@ -22,21 +22,21 @@ import type { CompileOutcome, CompilePlace, Compiler, ReadPlace } from "./memory
 
 /**
  * 백그라운드 정리기(compile, 2026-11-06, Living Brain 의 compile, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
- * 시계(`scheduler.ts`)가 조직마다 부르고, 기다리는 날것을 몇 개씩 잡아 정리한다.
+ * 시계(`scheduler.ts`)가 조직마다 호출하고, 기다리는 날것을 몇 개씩 잡아 정리한다.
  *
- * 1. 날것의 청중이 덮는 자리를 고른다(도메인의 `compileTargets`). 쓸 자리가 없으면 정리할 것이 없다.
+ * 1. 날것의 청중이 덮는 자리를 선택한다(도메인의 `compileTargets`). 쓸 자리가 없으면 정리할 것이 없다.
  * 2. 자리마다 PROFILE.md(늘 지킬 지시) · MEMORY.md · 메모리 파일의 목록을 읽어 모델에 사실을 뽑게 한다(`Compiler.extract`).
- * 3. 사실을 파일마다 모으고(`planFacts`: 쓸 수 없는 자리는 버리고, 가장 가까운 파일을 고르거나 새 파일을 만든다), 파일마다 모델이 기존 내용을 지키며
+ * 3. 사실을 파일마다 모으고(`planFacts`: 쓸 수 없는 자리는 버리고, 가장 가까운 파일을 선택하거나 새 파일을 만든다), 파일마다 모델이 기존 내용을 지키며
  *    고쳐 쓴다(`Compiler.rewrite`). 맞지 않는 주장이 있으면 고치지 않고 충돌로 남긴다(`memory-contest.ts`).
  * 4. 쓰기는 드라이브 API 를 지난다. 쓴 이는 정리기(`compiler_actor`)이고 그 날것의 번호를 적어 판마다 출처를 따라간다.
  *
- * ⚠ **모델은 포트(`Compiler`) 뒤에 있다.** 실물은 Haiku 5.5(`compiler-anthropic.ts`)이고 테스트는 가짜를 넣는다. 실물 모드가 아니면 시계가 부르지 않는다.
+ * ⚠ **모델은 포트(`Compiler`) 뒤에 있다.** 실물은 Haiku 5.5(`compiler-anthropic.ts`)이고 테스트는 가짜를 넣는다. 실물 모드가 아니면 시계가 호출하지 않는다.
  * ⚠ **한 날것은 한 번만 잡힌다**(장부의 `claimCaptures`). 실패하면 세 번까지 다시 기다리고 그다음은 실패로 둔다(`afterFailure`).
  * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
  * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 자리는 팀 · 프로젝트 · DM 뿐이다.
  */
 
-/** 자리 하나의 재료. 정리기의 자격으로 드라이브 API 를 부른다 */
+/** 자리 하나의 재료. 정리기의 자격으로 드라이브 API 를 호출한다 */
 const readPlace = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig): Promise<{ readonly view: CompilePlace; readonly files: ReadonlyArray<CompileFile> }> =>
 {
     const entries = ((await listSpace(place.space, by, config)) ?? []).filter((entry) => entry.shared === undefined);
@@ -82,7 +82,7 @@ const prepare = async (capture: MemoryCapture, config: KernelConfig): Promise<Pr
     return targets.length === 0 || text === undefined || text.trim() === "" ? undefined : { capture, targets, text };
 };
 
-/** 정리기의 자격. 첫 날것의 배포와 청중으로 부르고, 함께 모은 날것은 판의 출처로 덧붙인다 */
+/** 정리기의 자격. 첫 날것의 배포와 청중으로 호출하고, 함께 모은 날것은 판의 출처로 덧붙인다 */
 const compilerOf = (first: MemoryCapture, also: ReadonlyArray<string> = []): DriveCaller =>
     ({ type: "compiler_actor", captureId: first.id, ...(also.length === 0 ? {} : { alsoCaptureIds: also }), compiler: { audience: first.audience, ...(first.instanceId === undefined ? {} : { instanceId: first.instanceId }) } });
 
@@ -90,7 +90,7 @@ const compilerOf = (first: MemoryCapture, also: ReadonlyArray<string> = []): Dri
 const readPlaces = async (targets: ReadonlyArray<MemoryPlace>, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<ReadPlace>> =>
     Promise.all(targets.map(async (place) => ({ place, ...(await readPlace(place, by, config)) })));
 
-/** 날것 하나의 사실. 모델이 낸 사실은 보인 자리의 것만 받는다. 모델이 다른 자리(에이전트 공간 포함)를 골라도 버린다 */
+/** 날것 하나의 사실. 모델이 낸 사실은 보인 자리의 것만 받는다. 모델이 다른 자리(에이전트 공간 포함)를 선택해도 버린다 */
 const extractFacts = async (prepared: Prepared, read: ReadonlyArray<ReadPlace>, compiler: Compiler): Promise<ReadonlyArray<ExtractedFact>> =>
 {
     const roots = new Set(read.map((each) => each.place.root));
@@ -115,7 +115,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 };
 
 /**
- * 함께 정리할 묶음의 열쇠. 같은 배포 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
+ * 함께 정리할 묶음의 키. 같은 배포 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
  * ⚠ 뿌리(`root`)만으로 묶지 않는다. DM 의 뿌리는 사람과 상관없이 `/memories/dm` 이라 두 사람의 날것이 한 묶음이 되면 남의 DM 메모리에 쓴다(12b)
  */
 const groupKey = (prepared: Prepared): string =>
@@ -154,7 +154,7 @@ export const compileMemories = async (config: KernelConfig, compiler: Compiler, 
         await config.store.settleCapture(config.tenantId, capture.id, { claimedAt, status: afterFailure(capture.attempts), now: new Date().toISOString(), error: message.slice(0, 500) });
     };
 
-    // ⚠ `settle` 는 `try` 밖에서 부른다. 장부에 적다가 던져도 이미 끝냄으로 적은 날것을 실패로 다시 적지 않게
+    // ⚠ `settle` 는 `try` 밖에서 호출한다. 장부에 적다가 던져도 이미 끝냄으로 적은 날것을 실패로 다시 적지 않게
     for (const capture of claimed)
     {
         const prepared = await prepare(capture, config).then((value) => ({ value }), (error: unknown) => ({ error }));

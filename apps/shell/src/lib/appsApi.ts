@@ -3,7 +3,7 @@
 import { paths } from "@/lib/paths";
 
 /**
- * 창이 앱 API 를 부르는 자리. 화면의 호스트(`components/apps`)가 fetch 를 직접 쓰지 않고 이 함수들을 부른다.
+ * 창이 앱 API 를 호출하는 자리. 화면의 호스트(`components/apps`)가 fetch 를 직접 쓰지 않고 이 함수들을 호출한다.
  *
  * ⚠ 실패는 던지지 않고 `{ ok: false, error }` 로 돌려준다. `error` 는 서버가 답한 해요체 문장이다.
  */
@@ -79,7 +79,7 @@ export const sandboxOf = (value: unknown): WidgetSandbox | undefined =>
     return { url: value.url, origin: value.origin, allow: value.allow, permissions, ...(typeof value.prefersBorder === "boolean" ? { prefersBorder: value.prefersBorder } : {}) };
 };
 
-/** 앱 서버의 화면 틀과, 세션을 주면 그 세션을 읽는 키. 세션이 없으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다 */
+/** 앱 서버의 화면 프레임과, 세션을 주면 그 세션을 읽는 키. 세션이 없으면 드라이브에서 연 화면이라 호출한 사람의 연결로 읽는다 */
 export const readResource = async (appId: string, uri: string, sessionId: string | undefined): Promise<Outcome<WidgetResource>> =>
 {
     const got = await request(paths.appResourceApi(appId, uri, sessionId));
@@ -221,17 +221,17 @@ export const callTool = async (appId: string, name: string, args: Readonly<Recor
     }
 };
 
-/** 화면이 묻는 앱 서버의 목록. 그 화면이 선 세션을 함께 보내 세션이 실행되는 환경의 앱 자격 증명을 따르게 한다(세션이 없으면 부른 사람의 연결) */
+/** 화면이 묻는 앱 서버의 목록. 그 화면이 선 세션을 함께 보내 세션이 실행되는 환경의 앱 자격 증명을 따르게 한다(세션이 없으면 호출한 사람의 연결) */
 export const widgetList = async (appId: string, kind: "tools" | "resources" | "templates", sessionId: string | undefined): Promise<Outcome<unknown>> => request(paths.appListsApi(appId, kind, sessionId));
 
 /** 화면이 업로드한 파일을 그 세션의 첨부로 둔다 */
 export const uploadWidgetFile = async (sessionId: string, toolUseId: string, file: { readonly name: string; readonly mimeType: string; readonly data: string }): Promise<Outcome<unknown>> =>
     request(paths.widgetFilesApi(sessionId, toolUseId), json(file));
 
-/** 세션의 파일 하나를 내려받는 서명한 주소 */
+/** 세션의 파일 하나를 다운로드하는 서명한 주소 */
 export const fileDownloadUrl = async (sessionId: string, fileId: string): Promise<Outcome<unknown>> => request(paths.attachmentUrlApi(sessionId, fileId), { method: "POST" });
 
-/** 세션의 파일. 화면의 `selectFiles` 가 고를 목록이다 */
+/** 세션의 파일. 화면의 `selectFiles` 가 선택할 목록이다 */
 export const sessionFiles = async (sessionId: string): Promise<ReadonlyArray<SessionFile>> =>
 {
     const got = await request(paths.sessionAttachmentsApi(sessionId));
@@ -250,4 +250,4 @@ export type WidgetRequest =
 export const widgetRequest = async (sessionId: string, toolUseId: string, body: WidgetRequest): Promise<Outcome<unknown>> =>
     request(paths.widgetApi(sessionId, toolUseId), json(body));
 
-/* 설치한 앱을 지우고 연결을 끊는 것은 Server Action 이다(`(app)/_lib/appActions.ts` · `connectionActions.ts`, 2026-11-12) */
+/* 설치한 앱을 삭제하고 연결을 끊는 것은 Server Action 이다(`(app)/_lib/appActions.ts` · `connectionActions.ts`, 2026-11-12) */

@@ -33,7 +33,7 @@ describe("승인의 칸", () =>
     {
         expect(approvalItems({ file_path: "/w/README.md", old_string: "instal", new_string: "install", replace_all: false })).toEqual([
             { label: "파일", value: "README.md" },
-            { label: "지울 글", value: "instal" },
+            { label: "삭제할 글", value: "instal" },
             { label: "넣을 글", value: "install" },
         ]);
     });
@@ -48,7 +48,7 @@ describe("승인의 칸", () =>
     });
 });
 
-describe("DM 에서 더 넓은 자리에 쓰는 물음(2026-11-06)", () =>
+describe("DM 에서 더 넓은 자리에 쓰는 질문(2026-11-06)", () =>
 {
     it("DM 의 에이전트가 더 넓은 자리에 쓰려 하면 도구가 아니라 그 자리의 이름으로 묻는다", () =>
     {
@@ -60,7 +60,7 @@ describe("DM 에서 더 넓은 자리에 쓰는 물음(2026-11-06)", () =>
         expect(approvalTitle("Write", {}, { place: "channel-memory", name: "기밀", file: "MEMORY.md" })).toBe("기밀 채널의 기억에 써도 될까요?");
     });
 
-    it("더 넓은 자리에 쓰는 물음은 쓸 파일이나 남길 말을 먼저 보이고, 겹치는 파일 칸은 빼고 내용을 보인다", () =>
+    it("더 넓은 자리에 쓰는 질문은 쓸 파일이나 남길 말을 먼저 보이고, 겹치는 파일 칸은 빼고 내용을 보인다", () =>
     {
         expect(approvalItems({ space: "team:t1", path: "drafts/brief.md", content: "가을 캠페인" }, { full: true }, { place: "space", name: "마케팅", file: "drafts/brief.md" })).toEqual([
             { label: "파일", value: "drafts/brief.md" },
@@ -74,7 +74,7 @@ describe("DM 에서 더 넓은 자리에 쓰는 물음(2026-11-06)", () =>
     });
 });
 
-describe("사건 곁칸의 한 줄", () =>
+describe("이벤트 사이드 패널의 한 줄", () =>
 {
     it("훅은 그 훅의 이름을, 도구는 도구의 한 줄을 붙인다", () =>
     {
@@ -177,7 +177,7 @@ describe("접힌 도구 호출 패키지의 한 줄", () =>
         expect(callsSummary([write("/w/a.ts", 1), write("/w/a.ts", 2)]).text).toBe("생성됨 a.ts");
     });
 
-    it("편집의 줄 수는 지울 글과 넣을 글에서 같은 줄을 빼고 센다. MultiEdit 은 고친 것마다 더한다", () =>
+    it("편집의 줄 수는 삭제할 글과 넣을 글에서 같은 줄을 빼고 센다. MultiEdit 은 고친 것마다 더한다", () =>
     {
         expect(callsSummary([edit("/w/a.ts", "import a;\nfoo();\n", "import a;\nimport b;\nfoo();\n")])).toEqual({ text: "편집함 a.ts", added: 1, removed: 0 });
         expect(callsSummary([edit("/w/a.ts", "a\nb\nc\nd", "a\nB\nc\nD")])).toMatchObject({ added: 2, removed: 2 });

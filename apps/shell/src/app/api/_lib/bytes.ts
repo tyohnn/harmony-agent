@@ -1,7 +1,7 @@
 /**
  * 바이트를 내주는 창구가 함께 붙이는 머리(드라이브의 받기 · 스킬 판의 파일).
  *
- * ⚠ 모든 응답에 `nosniff` 와 샌드박스 CSP 를 붙인다. 업로드한 HTML 이 창의 쿠키로 돌지 못하게 한다.
+ * ⚠ 모든 응답에 `nosniff` 와 샌드박스 CSP 를 붙인다. 업로드한 HTML 이 창의 쿠키로 실행되지 못하게 한다.
  */
 export const SAFE_HEADERS = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", "Cache-Control": "private, no-store" };
 

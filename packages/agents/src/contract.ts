@@ -47,7 +47,7 @@ export { coordinatorIn } from "./contract-fixtures";
  * 장부의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 장부의 규칙이다.**
  *
  * ⚠ 구현마다 빈 장부를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
- * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 부른다.
+ * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 호출한다.
  */
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -118,7 +118,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(newer).toMatchObject({ agentId: agent.id, agentVersion: 1 });
         });
 
-        it("꼬리표를 고치면 바뀐 시각도 바뀌고, 다른 테넌트의 세션은 고치지도 지우지도 못한다", async () =>
+        it("꼬리표를 고치면 바뀐 시각도 바뀌고, 다른 테넌트의 세션은 고치지도 삭제하지도 못한다", async () =>
         {
             const store = await ready();
             const opened = await store.createSession(session(A, "이름", "2026-11-04T01:00:00.000Z"));
@@ -130,10 +130,10 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect((await store.getSession(A, opened.id))?.title).toBe("README 손보기");
         });
 
-        it("사건은 덧붙인 차례대로 읽히고, 차례를 주면 그 뒤만 읽히며, 덧붙이면 세션의 바뀐 시각이 함께 바뀐다", async () =>
+        it("이벤트는 덧붙인 차례대로 읽히고, 턴을 주면 그 뒤만 읽히며, 덧붙이면 세션의 바뀐 시각이 함께 바뀐다", async () =>
         {
             const store = await ready();
-            const opened = await store.createSession(session(A, "차례", "2026-11-04T01:00:00.000Z"));
+            const opened = await store.createSession(session(A, "턴", "2026-11-04T01:00:00.000Z"));
 
             await store.appendEvent(opened.id, entry(1, "하나"), "2026-11-04T01:00:01.000Z");
             await store.appendEvent(opened.id, entry(2, "둘"), "2026-11-04T01:00:02.000Z");
@@ -145,10 +145,10 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect((await store.getSession(A, opened.id))?.updatedAt).toBe("2026-11-04T01:00:03.000Z");
         });
 
-        it("세션을 지우면 그 사건도 함께 지워진다", async () =>
+        it("세션을 삭제하면 그 이벤트도 함께 삭제된다", async () =>
         {
             const store = await ready();
-            const opened = await store.createSession(session(A, "지울 것", "2026-11-04T01:00:00.000Z"));
+            const opened = await store.createSession(session(A, "삭제할 것", "2026-11-04T01:00:00.000Z"));
 
             await store.appendEvent(opened.id, entry(1, "하나"), "2026-11-04T01:00:01.000Z");
 
@@ -242,7 +242,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(Object.keys(await store.getInstance(A, bare?.id ?? "") ?? {}).filter((key) => ["agentVersion", "initialMessage", "budgetUsd", "schedule"].includes(key))).toEqual([]);
         });
 
-        it("메모리를 쓰고 고치고 지울 때마다 판이 쌓이고, 바뀐 것이 없는 쓰기는 판을 쌓지 않으며, 지운 메모리는 목록에서 빠진다", async () =>
+        it("메모리를 쓰고 고치고 삭제할 때마다 판이 쌓이고, 바뀐 것이 없는 쓰기는 판을 쌓지 않으며, 삭제한 메모리는 목록에서 빠진다", async () =>
         {
             const store = await ready();
             const memory = await store.createMemoryStore(A, { id: id(), name: "비서", createdAt: "2026-11-04T01:00:00.000Z" });

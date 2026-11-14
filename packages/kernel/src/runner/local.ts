@@ -6,19 +6,19 @@ import { messageQueue, type RunnerHost } from "./host";
 import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
 
 /**
- * 로컬 실행기 어댑터(실행 구조 C-1). 차례마다 자식 프로세스 하나를 띄워 `runner/main.ts` 를 돌리고, stdio 의 줄마다 JSON 으로 말한다.
+ * 로컬 실행기 어댑터(실행 구조 C-1). 턴마다 자식 프로세스 하나를 띄워 `runner/main.ts` 를 실행하고, stdio 의 줄마다 JSON 으로 말한다.
  *
- * ⚠ **실행기는 TS 그대로 `tsx` 로 돈다.** 커널은 빌드하지 않는 패키지이고, 창의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
- * ⚠ **자식 프로세스의 환경은 서버가 고른 것(`host.ts` 의 `runnerEnv`)과 그 차례의 대리 열쇠다**(C-5). `os` 서버는 열쇠 없이 stdio 의 연결로 잇는다(`link-mcp.ts`). 모델의 진짜 열쇠는 가지 않는다(`KERNEL_TURN_PROXY=off` 만 옛 길로 준다). 명세에는 싣지 않는다.
- * ⚠ 실행기의 stderr 는 서버의 stderr 로 흘린다. stdout 은 연결만 쓴다(`main.ts` 가 `console.log` 를 stderr 로 돌린다).
- * ⚠ 어댑터 고르기(`KERNEL_RUNNER`)는 `select.ts` 의 `runnerHost` 에 있다.
+ * ⚠ **실행기는 TS 그대로 `tsx` 로 실행된다.** 커널은 빌드하지 않는 패키지이고, 창의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
+ * ⚠ **자식 프로세스의 환경은 서버가 선택한 것(`host.ts` 의 `runnerEnv`)과 그 턴의 대리 키다**(C-5). `os` 서버는 키 없이 stdio 의 연결로 잇는다(`link-mcp.ts`). 모델의 진짜 키는 가지 않는다(`KERNEL_TURN_PROXY=off` 만 옛 길로 준다). 명세에는 싣지 않는다.
+ * ⚠ 실행기의 stderr 는 서버의 stderr 로 흘린다. stdout 은 연결만 쓴다(`main.ts` 가 `console.log` 를 stderr 로 실행한다).
+ * ⚠ 어댑터 선택하기(`KERNEL_RUNNER`)는 `select.ts` 의 `runnerHost` 에 있다.
  */
 export const RUNNER_ENTRY = join("packages", "kernel", "src", "runner", "main.ts");
 
 /** 연결을 닫은 뒤 실행기가 스스로 나가기를 기다리는 시간 */
 const CLOSE_GRACE_MS = 5000;
 
-/** 자식 프로세스로 도는 실행기. `entry` 는 테스트가 가짜 SDK 로 도는 입구를 넣을 때 쓴다 */
+/** 자식 프로세스로 실행되는 실행기. `entry` 는 테스트가 가짜 SDK 로 실행되는 입구를 넣을 때 쓴다 */
 export const processHost = (root: string, entry: string = join(root, RUNNER_ENTRY)): RunnerHost => ({
     open: (_seat, env) =>
     {
@@ -60,7 +60,7 @@ export const processHost = (root: string, entry: string = join(root, RUNNER_ENTR
                 }
             },
             received: queue.items,
-            // ⚠ 입력을 닫으면 실행기는 차례를 마치고 나간다. 멈춰 서서 나가지 않으면 잠시 뒤에 끝낸다. 서버가 그 타이머 때문에 기다리지 않게 한다
+            // ⚠ 입력을 닫으면 실행기는 턴을 마치고 나간다. 멈춰 서서 나가지 않으면 잠시 뒤에 끝낸다. 서버가 그 타이머 때문에 기다리지 않게 한다
             close: () =>
             {
                 child.stdin.end();

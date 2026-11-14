@@ -68,7 +68,7 @@ const withProfile = async (config: KernelConfig): Promise<KernelConfig> =>
     return config;
 };
 
-/** 부른 사람의 개발자 프로필 번호 */
+/** 호출한 사람의 개발자 프로필 번호 */
 const ownerOf = async (config: KernelConfig): Promise<string> => (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
 
 beforeAll(async () =>
@@ -154,7 +154,7 @@ describe("개발자가 등록하는 커넥터", () =>
         expect(await registerConnector({ url: `${base}/mcp`, name: "카드", slug: `c-${tag()}` }, person("프로필 없음"))).toMatchObject({ ok: false, status: 403 });
     });
 
-    it("등록하면 바로 스캔해 도구 · 화면 틀 · 사건을 적고, title 이나 힌트가 빠진 도구를 든다", async () =>
+    it("등록하면 바로 스캔해 도구 · 화면 프레임 · 이벤트를 적고, title 이나 힌트가 빠진 도구를 든다", async () =>
     {
         const config = await withProfile(person("개발자"));
         const slug = `c-${tag()}`;
@@ -209,7 +209,7 @@ describe("개발자가 등록하는 커넥터", () =>
         }
     });
 
-    it("도전 주소를 고르면 그 origin 에서 토큰을 찾아 남기고 보내지 않으면 잇고 빈 글이면 지우며, 받지 않는 도전 주소는 422 다", async () =>
+    it("도전 주소를 선택하면 그 origin 에서 토큰을 찾아 남기고 보내지 않으면 잇고 빈 글이면 삭제하며, 받지 않는 도전 주소는 422 다", async () =>
     {
         const config = await withProfile(person("도전 주소"));
         const slug = `b-${tag()}`;
@@ -223,7 +223,7 @@ describe("개발자가 등록하는 커넥터", () =>
         expect((await verifyConnector(id, { base: "" }, config)).ok ? (await config.store.getConnector(id))?.challengeBase : "x").toBeUndefined();
     });
 
-    it("확인한 커넥터를 다시 스캔하면 도메인도 다시 확인해, 토큰이 그대로면 확인한 때를 고치고 지금 읽지 못하면 두며 없으면 registered 로 돌린다", async () =>
+    it("확인한 커넥터를 다시 스캔하면 도메인도 다시 확인해, 토큰이 그대로면 확인한 때를 고치고 지금 읽지 못하면 두며 없으면 registered 로 실행한다", async () =>
     {
         const config = await withProfile(person("다시 확인"));
         const slug = `r-${tag()}`;
@@ -272,7 +272,7 @@ describe("개발자가 등록하는 커넥터", () =>
 
 describe("커넥터를 조직에 설치하기", () =>
 {
-    it("커넥터를 설치하면 커넥터 출처의 스킬 없는 앱이 서고, 서버에 사건이 있으면 agent.wake 만 청한다", async () =>
+    it("커넥터를 설치하면 커넥터 출처의 스킬 없는 앱이 서고, 서버에 이벤트가 있으면 agent.wake 만 청한다", async () =>
     {
         const config = await withProfile(person("개발자"));
         const slug = `i-${tag()}`;
@@ -298,7 +298,7 @@ describe("커넥터를 조직에 설치하기", () =>
         await uninstallApp(slug, config);
     });
 
-    it("주소 틀의 필수 칸을 채우지 않으면 설치하지 못하고, 채운 값은 설치 주소와 출처에 남는다", async () =>
+    it("주소 프레임의 필수 칸을 채우지 않으면 설치하지 못하고, 채운 값은 설치 주소와 출처에 남는다", async () =>
     {
         const config = person("나");
 
@@ -385,7 +385,7 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
         await uninstallApp(slug, config);
     });
 
-    it("두 연결의 키는 금고에 따로 봉인되고, 하나를 지워도 다른 하나는 남는다", async () =>
+    it("두 연결의 키는 금고에 따로 봉인되고, 하나를 삭제해도 다른 하나는 남는다", async () =>
     {
         const config = owner();
 

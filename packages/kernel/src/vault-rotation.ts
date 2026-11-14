@@ -5,24 +5,24 @@ import type { KernelEnv } from "./config";
 import { keyId, keyIdOf, seal, unseal, vaultKey } from "./vault";
 
 /**
- * 금고의 열쇠 돌리기(7b-2 의 남은 몫). 모든 조직의 자격 증명 줄에서 지금 열쇠가 아닌 열쇠로 봉인한 글(`sealed` · `pending`)을 풀어 지금 열쇠로
- * 다시 봉인한다. `scripts/reseal-vault.mjs` 가 부르고, 원격 DB 에는 사람이 돌린다.
+ * 금고의 키 교체하기(7b-2 의 남은 몫). 모든 조직의 자격 증명 줄에서 지금 키가 아닌 키로 봉인한 글(`sealed` · `pending`)을 풀어 지금 키로
+ * 다시 봉인한다. `scripts/reseal-vault.mjs` 가 호출하고, 원격 DB 에는 사람이 실행한다.
  *
  * ⚠ **줄마다 잠그고(`lockAppCredential`) 다시 읽어 고친다.** 그사이 그 앱의 토큰 갱신이 끼어들어 새 토큰을 지난 글로 덮지 않게 한다.
- * ⚠ **지금 열쇠는 `KERNEL_VAULT_KEY` 로만 받는다.** 개발용 `.sessions/vault.key` 를 만들거나 쓰지 않는다. 열쇠를 넣지 않고 돌려 아무 열쇠로나
+ * ⚠ **지금 키는 `KERNEL_VAULT_KEY` 로만 받는다.** 개발용 `.sessions/vault.key` 를 만들거나 쓰지 않는다. 키를 넣지 않고 돌려 아무 키로나
  *    모든 줄을 다시 봉인하는 일을 막는다.
- * ⚠ 풀지 못하는 글(꾸러미에 그 열쇠가 없음 · 문맥이 다름)은 건드리지 않고 센다. 그 줄은 앱을 쓸 때 「다시 연결(unreadable)」이 된다.
- * ⚠ 열쇠 · 토큰 · 봉인한 글은 어디에도 찍지 않는다. 돌려주는 것은 줄의 수와 열쇠 표지(열쇠의 SHA-256 앞 8자리)뿐이다.
+ * ⚠ 풀지 못하는 글(꾸러미에 그 키가 없음 · 문맥이 다름)은 건드리지 않고 센다. 그 줄은 앱을 쓸 때 「다시 연결(unreadable)」이 된다.
+ * ⚠ 키 · 토큰 · 봉인한 글은 어디에도 찍지 않는다. 돌려주는 것은 줄의 수와 키 표지(키의 SHA-256 앞 8자리)뿐이다.
  */
 export interface ResealReport
 {
-    /** 지금 열쇠의 표지 */
+    /** 지금 키의 표지 */
     readonly keyId: string;
     /** 살핀 자격 증명 줄 */
     readonly rows: number;
-    /** 지금 열쇠로 다시 봉인한 줄 */
+    /** 지금 키로 다시 봉인한 줄 */
     readonly resealed: number;
-    /** 이미 지금 열쇠였던 줄(봉인한 글이 없는 줄도 센다) */
+    /** 이미 지금 키였던 줄(봉인한 글이 없는 줄도 센다) */
     readonly current: number;
     /** 풀지 못한 글이 있어 그 글을 그대로 둔 줄 */
     readonly unreadable: number;
@@ -34,7 +34,7 @@ type Field = "sealed" | "pending";
 
 type Outcome = "current" | "resealed" | "unreadable";
 
-/** 봉인한 글 하나를 지금 열쇠로. 이미 지금 열쇠면 그대로, 풀지 못하면 그대로 두고 그 까닭을 준다 */
+/** 봉인한 글 하나를 지금 키로. 이미 지금 키면 그대로, 풀지 못하면 그대로 두고 그 이유를 준다 */
 const resealText = (text: string, context: string, current: Buffer, keys: ReadonlyArray<Buffer>): { readonly outcome: Outcome; readonly text: string } =>
 {
     if (keyIdOf(text) === keyId(current))
@@ -82,10 +82,10 @@ const resealRow = async (env: KernelEnv, row: AppCredential, current: Buffer, ke
         return results.some((result) => result.outcome === "unreadable") ? "unreadable" : results.some((result) => result.outcome === "resealed") ? "resealed" : "current";
     });
 
-/** 모든 조직의 자격 증명 줄을 지금 열쇠로 다시 봉인한다. 열쇠는 `KERNEL_VAULT_KEY`(지금)와 `KERNEL_VAULT_KEY_PREVIOUS`(앞선 것들)다 */
+/** 모든 조직의 자격 증명 줄을 지금 키로 다시 봉인한다. 키는 `KERNEL_VAULT_KEY`(지금)와 `KERNEL_VAULT_KEY_PREVIOUS`(앞선 것들)다 */
 export const resealVault = async (env: KernelEnv, processEnv: NodeJS.ProcessEnv = process.env, now: Date = new Date()): Promise<ResealResult> =>
 {
-    // ⚠ 프로덕션처럼 읽어 개발용 열쇠 파일로 떨어지지 않게 한다
+    // ⚠ 프로덕션처럼 읽어 개발용 키 파일로 떨어지지 않게 한다
     const key = vaultKey(env.root, { ...processEnv, NODE_ENV: "production" });
 
     if (!key.ok)

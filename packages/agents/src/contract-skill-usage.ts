@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 스킬 호출 기록(2026-11-10). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 스킬 호출 기록(2026-11-10). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 호출은 사람 · 조직 · 스킬 · 때만 적는다. 내용(말 · 인자)은 적지 않는다.
  * ⚠ 「많이 사용됨」은 모든 조직의 합이고 앱의 스킬(`app:`)만 센다. 조직별 값은 응답에 없다.
@@ -16,7 +16,7 @@ export const skillUsageContract = (ready: () => Promise<Store>, A: string, B: st
 {
     const key = (): string => `app:usage-${id().slice(0, 8)}`;
 
-    it("활동은 이 조직의 기간 안 호출 수이고 도입률은 그 기간에 부른 사람 수다", async () =>
+    it("활동은 이 조직의 기간 안 호출 수이고 도입률은 그 기간에 호출한 사람 수다", async () =>
     {
         const store = await ready();
         const skill = key();

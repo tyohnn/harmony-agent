@@ -5,13 +5,13 @@ import { toolUsage, type ToolCallFact, type ToolUsage } from "./records";
  *
  * ⚠ **집계만 낸다.** 조직마다의 줄이나 대화의 글은 싣지 않는다. 대화는 공유에 동의한 조직만 따로 본다(7d-3).
  * ⚠ 날은 UTC 의 날짜(`YYYY-MM-DD`)로 센다. 창은 `days` 날을 오늘까지 거슬러 하루도 빠짐없이 내고, 쓰임이 없는 날은 0 이다.
- * ⚠ 활성 조직은 그 기간에 그 앱의 도구를 한 번이라도 부른 조직이다(모델이든 화면이든).
+ * ⚠ 활성 조직은 그 기간에 그 앱의 도구를 한 번이라도 호출한 조직이다(모델이든 화면이든).
  */
 export interface OrgUsage
 {
     /** 처음 설치한 때(ISO) */
     readonly installedAt: string;
-    /** 지금 돌고 있는 판 */
+    /** 지금 실행되고 있는 판 */
     readonly versionId: string;
     readonly calls: ReadonlyArray<ToolCallFact>;
 }
@@ -33,7 +33,7 @@ export interface AppAnalytics
     /** 창 안의 도구 호출 */
     readonly calls: { readonly total: number; readonly failed: number; readonly sessions: number };
     readonly series: ReadonlyArray<DayUsage>;
-    /** 창 안의 도구마다의 쓰임새 */
+    /** 창 안의 도구마다의 사용량 */
     readonly tools: ReadonlyArray<ToolUsage>;
 }
 

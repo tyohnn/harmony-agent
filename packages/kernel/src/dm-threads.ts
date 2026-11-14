@@ -13,9 +13,9 @@ import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSe
  *
  * ⚠ **DM 스레드는 그 DM 과 같은 배포 · 같은 사람 · 같은 자리의 세션이다.** 머리의 `dmThread` 가 DM 세션을 가리키고, 연 사람(`openedBy`)은 늘 DM 을 연
  *    사람이다. 그래서 청중 · 디스크 · DM 공간 · 메모리가 DM 과 같고, 같은 조직의 다른 사람에게는 보이지 않는다.
- * ⚠ **여는 길은 둘이다.** 사람은 제 DM 의 답에서 연다(`openDmThread`). DM 의 에이전트는 시스템 도구 `thread.open` 을 맡을 이 없이 불러 연다(`openThreadFromDm`, 2026-11-11 전에는 `dm.thread` 였다).
- * ⚠ **끝남은 그 스레드의 사건에서 읽는다**(`@os-playground/session` 의 `threadDone`). 에이전트가 `thread.done` 으로 끝낸 차례가 지나면 DM 에 알림을
- *    붙이고 쉬던 DM 을 깨운다. 사람이 「완료하기」를 누르면 알림만 붙이고 깨우지 않는다. 사람이 이미 그 대화에 있기 때문이다.
+ * ⚠ **여는 길은 둘이다.** 사람은 제 DM 의 답에서 연다(`openDmThread`). DM 의 에이전트는 시스템 도구 `thread.open` 을 맡을 이 없이 호출해 연다(`openThreadFromDm`, 2026-11-11 전에는 `dm.thread` 였다).
+ * ⚠ **끝남은 그 스레드의 이벤트에서 읽는다**(`@os-playground/session` 의 `threadDone`). 에이전트가 `thread.done` 으로 끝낸 턴이 지나면 DM 에 알림을
+ *    붙이고 쉬던 DM 을 실행한다. 사람이 「완료하기」를 누르면 알림만 붙이고 실행하지 않는다. 사람이 이미 그 대화에 있기 때문이다.
  * ⚠ 알림은 `channel.noted` 를 그대로 쓰고 `threadId` 에 스레드 세션의 번호를 싣는다. 녹취 파일에는 적지 않는다.
  */
 export const DM_WAKE_TEXT = [
@@ -25,7 +25,7 @@ export const DM_WAKE_TEXT = [
 
 const asSystem = (config: KernelConfig): KernelConfig => ({ ...config, principal: systemPrincipal("channel") });
 
-/** DM 을 연 사람으로 부르는 설정. 스레드의 연 사람이 늘 DM 을 연 사람이 되게 한다 */
+/** DM 을 연 사람으로 호출하는 설정. 스레드의 연 사람이 늘 DM 을 연 사람이 되게 한다 */
 const asOwner = async (dm: SessionRecord, config: KernelConfig): Promise<KernelConfig | undefined> =>
 {
     const member = (await config.store.listMembers(config.tenantId)).find((each) => each.userId === dm.openedBy);
@@ -57,7 +57,7 @@ const open = async (dm: SessionRecord, title: string, message: OutgoingMessage, 
 
 /**
  * 사람이 제 DM 에서 스레드를 연다. 남의 DM · 없는 DM · 보관한 DM 은 `missing` 이다(거절과 없음을 구분하지 않는다). `turn` 은 스레드를 연 DM 의 답의
- * 차례이고, 제목은 사람의 말의 첫 줄이다.
+ * 턴이고, 제목은 사람의 메시지의 첫 줄이다.
  */
 export const openDmThread = async (dmId: string, message: OutgoingMessage & { readonly turn?: number }, config: KernelConfig): Promise<StartedSession | "missing"> =>
 {
@@ -75,9 +75,9 @@ export const openDmThread = async (dmId: string, message: OutgoingMessage & { re
 };
 
 /**
- * DM 의 에이전트가 시스템 도구로 스레드를 연다. 부른 세션이 DM 이 아니면 `missing` 이다. 스레드의 첫 말은 브리프다.
+ * DM 의 에이전트가 시스템 도구로 스레드를 연다. 호출한 세션이 DM 이 아니면 `missing` 이다. 스레드의 첫 메시지는 브리프다.
  *
- * ⚠ **브리프는 사람의 말이 아니라 DM 의 에이전트가 전한 말이다**(보안 리뷰 2026-11-08). 꼬리표(`relay`, `via: "thread.open"`)를 달아 보내 보낸 이(`by`)가
+ * ⚠ **브리프는 사람의 메시지가 아니라 DM 의 에이전트가 전한 말이다**(보안 리뷰 2026-11-08). 꼬리표(`relay`, `via: "thread.open"`)를 달아 보내 보낸 이(`by`)가
  *    서지 않는다. 연 사람(`openedBy`)만 DM 을 연 사람이다.
  */
 export const openThreadFromDm = async (dmId: string, input: { readonly title: string; readonly brief: string; readonly relay: Relay }, config: KernelConfig): Promise<StartedSession | "missing"> =>
@@ -87,7 +87,7 @@ export const openThreadFromDm = async (dmId: string, input: { readonly title: st
     return dm === undefined ? "missing" : open(dm, input.title.trim(), { text: input.brief.trim(), relay: input.relay }, config);
 };
 
-/** DM 스레드 하나의 요약. 화면의 본문 카드와 「스레드」 곁칸이 쓴다 */
+/** DM 스레드 하나의 요약. 화면의 본문 카드와 「스레드」 사이드 패널이 쓴다 */
 export interface DmThreadSummary
 {
     readonly id: string;
@@ -95,11 +95,11 @@ export interface DmThreadSummary
     readonly done: boolean;
     /** 스레드 세션의 상태. 「내 답변 대기 중 · 진행 중」을 나눈다 */
     readonly status: SessionStatus;
-    /** 답글 수: 사람의 말과 끝난 차례의 답 */
+    /** 답글 수: 사람의 메시지와 끝난 턴의 답 */
     readonly replies: number;
-    /** 마지막 답의 첫 줄이나 실패의 까닭 */
+    /** 마지막 답의 첫 줄이나 실패의 이유 */
     readonly summary: string;
-    /** 사람이 DM 의 답에서 열었으면 그 답의 차례 */
+    /** 사람이 DM 의 답에서 열었으면 그 답의 턴 */
     readonly turn?: number;
     readonly createdAt: string;
     readonly updatedAt: string;
@@ -112,7 +112,7 @@ const eventsOf = async (id: string, config: KernelConfig): Promise<ReadonlyArray
     return live === undefined ? (await config.store.readEvents(id)).map((entry) => entry.event) : live.events.map((timed) => timed.event);
 };
 
-/** 그 DM 의 스레드를 연 차례로 준다. 부르는 쪽이 그 DM 을 볼 수 없으면 `undefined` 다 */
+/** 그 DM 의 스레드를 연 차례로 준다. 호출하는 쪽이 그 DM 을 볼 수 없으면 `undefined` 다 */
 export const dmThreadsOf = async (dmId: string, config: KernelConfig): Promise<ReadonlyArray<DmThreadSummary> | undefined> =>
 {
     const dm = await dmRecord(dmId, config);
@@ -146,7 +146,7 @@ export const dmThreadsOf = async (dmId: string, config: KernelConfig): Promise<R
 
 /**
  * 그 DM 에서 에이전트가 `thread.open` 으로 연 스레드 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 견준다.
- * 에이전트가 연 스레드는 첫 말에 꼬리표(`relay`)가 달려 있어, 사람이 제 DM 의 답에서 연 스레드(`openDmThread`)와 가린다. 끝남은 사건에서 읽으므로(`threadDone`)
+ * 에이전트가 연 스레드는 첫 메시지에 꼬리표(`relay`)가 달려 있어, 사람이 제 DM 의 답에서 연 스레드(`openDmThread`)와 가린다. 끝남은 이벤트에서 읽으므로(`threadDone`)
  * 끝났다가 사람이 답해 다시 열린 스레드는 다시 센다. 없는 DM 이면 0이다.
  */
 export const openOwnDmThreads = async (dmId: string, config: KernelConfig): Promise<number> =>
@@ -170,11 +170,11 @@ export const openOwnDmThreads = async (dmId: string, config: KernelConfig): Prom
     return open.filter((each) => each).length;
 };
 
-/** DM 이 쉬고 있고 대기열이 비었고 전하지 않은 알림이 있으면 깨운다 */
+/** DM 이 쉬고 있고 대기열이 비었고 전하지 않은 알림이 있으면 실행한다 */
 const wakeIfIdle = async (dm: LiveSession, config: KernelConfig): Promise<boolean> =>
     dm.turn === undefined && dm.queue.length === 0 && dmPendingNotes(dm.events.map((timed) => timed.event)).length > 0 && (await sendMessage(dm.id, { text: DM_WAKE_TEXT }, config)) === "sent";
 
-/** DM 에 끝난 스레드의 알림을 붙인다. `wake` 면 쉬던 DM 을 깨운다 */
+/** DM 에 끝난 스레드의 알림을 붙인다. `wake` 면 쉬던 DM 을 실행한다 */
 const noteToDm = async (thread: SessionRecord, note: { readonly agent: string; readonly result?: string; readonly by?: string; readonly ending?: ReturnType<typeof noteEnding> }, wake: boolean, config: KernelConfig): Promise<boolean> =>
 {
     const parent = thread.header.dmThread?.parent;
@@ -207,7 +207,7 @@ const noteToDm = async (thread: SessionRecord, note: { readonly agent: string; r
 const agentName = async (instanceId: string | undefined, config: KernelConfig): Promise<string> =>
     (instanceId === undefined ? undefined : (await config.store.getInstance(config.tenantId, instanceId))?.name) ?? "에이전트";
 
-/** 결과 한두 줄. 그 차례에 성공한 `thread.done` 의 넣은 값이다 */
+/** 결과 한두 줄. 그 턴에 성공한 `thread.done` 의 넣은 값이다 */
 const resultOf = (turn: ReadonlyArray<SessionEvent>): string | undefined =>
 {
     const calls = new Map(turn.flatMap((event) => (event.kind === "tool.called" && event.name === THREAD_DONE_TOOL && event.parentToolUseId === undefined ? [[event.toolUseId, event.input] as const] : [])));
@@ -217,7 +217,7 @@ const resultOf = (turn: ReadonlyArray<SessionEvent>): string | undefined =>
 };
 
 /**
- * DM 스레드의 차례가 끝났을 때 부른다(`turns.ts`). 그 차례에 스레드가 끝났으면 DM 에 결과와 마지막 답을 알리고 쉬던 DM 을 깨운다. 중간 차례는 알리지
+ * DM 스레드의 턴이 끝났을 때 호출한다(`turns.ts`). 그 턴에 스레드가 끝났으면 DM 에 결과와 마지막 답을 알리고 쉬던 DM 을 실행한다. 중간 턴은 알리지
  * 않는다. 알렸으면 `true` 다.
  */
 export const recordDmThreadTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, all: ReadonlyArray<SessionEvent>, config: KernelConfig): Promise<boolean> =>
@@ -233,7 +233,7 @@ export const recordDmThreadTurn = async (sessionId: string, turn: ReadonlyArray<
     return noteToDm(thread, { agent: await agentName(thread.instanceId, config), result, ending: noteEnding(turn) }, true, config);
 };
 
-/** DM 의 차례가 끝나고 대기열이 비었을 때 부른다(`turns.ts`). 그 차례가 도는 동안 쌓인 알림이 있으면 한 차례로 넘긴다 */
+/** DM 의 턴이 끝나고 대기열이 비었을 때 호출한다(`turns.ts`). 그 턴이 실행되는 동안 쌓인 알림이 있으면 한 차례로 넘긴다 */
 export const wakeDmOnNotes = async (dmId: string, config: KernelConfig): Promise<boolean> =>
 {
     const system = asSystem(config);
@@ -246,7 +246,7 @@ export type CompletedDmThread = { readonly kind: "completed" } | { readonly kind
 
 /**
  * 사람이 DM 스레드의 「완료하기」를 누른다. DM 을 연 사람만 누르고(남의 스레드는 `missing`), 스레드에 `thread.completed` 를 덧붙이고 DM 에 알림만
- * 붙인다. 깨우지 않는다.
+ * 붙인다. 실행하지 않는다.
  */
 export const completeDmThread = async (threadId: string, config: KernelConfig): Promise<CompletedDmThread> =>
 {
@@ -265,7 +265,7 @@ export const completeDmThread = async (threadId: string, config: KernelConfig): 
     return { kind: "completed" };
 };
 
-/** DM · DM 스레드의 차례에 붙일 브리핑(`channel-briefing.ts` 의 `briefingFor` 가 먼저 부른다). DM 도 DM 스레드도 아니면 `undefined` 다 */
+/** DM · DM 스레드의 턴에 붙일 브리핑(`channel-briefing.ts` 의 `briefingFor` 가 먼저 호출한다). DM 도 DM 스레드도 아니면 `undefined` 다 */
 export const dmBriefingFor = async (session: { readonly id: string; readonly events: ReadonlyArray<{ readonly event: SessionEvent }> }, tools: ReadonlyArray<string>, config: KernelConfig): Promise<Briefing | undefined | "none"> =>
 {
     const record = await config.store.getSession(config.tenantId, session.id);
@@ -273,7 +273,7 @@ export const dmBriefingFor = async (session: { readonly id: string; readonly eve
 
     if (record?.header.dm === true)
     {
-        // ⚠ 차례를 연 말이 이미 들어온 뒤라, 그 말 앞에 쌓인 알림을 싣는다
+        // ⚠ 턴을 연 말이 이미 들어온 뒤라, 그 말 앞에 쌓인 알림을 싣는다
         const said = events.map((event) => event.kind).lastIndexOf("user.said");
 
         return composeDmBriefing({ notes: dmPendingNotes(events.slice(0, Math.max(said, 0))), tools }) ?? "none";

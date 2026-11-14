@@ -18,7 +18,7 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 공유 스레드의 승인(12b). 승인은 그 차례를 시작한 사람만 하고, 서버가 막는다. 다른 구성원에게는 기다리는 중으로만 보인다.
+ * 공유 스레드의 승인(12b). 승인은 그 턴을 시작한 사람만 하고, 서버가 막는다. 다른 구성원에게는 기다리는 중으로만 보인다.
  */
 const FIX = "README 의 오타를 고쳐 줘";
 
@@ -31,7 +31,7 @@ const cast = { team: "", led: "", relayed: "" };
 
 const event = (at: number, payload: SessionEvent): { readonly kind: "event"; readonly at: number; readonly event: SessionEvent } => ({ kind: "event", at, event: payload });
 
-/** 그 세션의 사건을 모으고, 기다리는 사건이 올 때까지 기다리는 손잡이 */
+/** 그 세션의 이벤트를 모으고, 기다리는 이벤트가 올 때까지 기다리는 손잡이 */
 const watch = async (sessionId: string, config: KernelConfig): Promise<{ readonly events: Array<SessionEvent>; readonly until: (kind: SessionEvent["kind"]) => Promise<void> }> =>
 {
     const events: Array<SessionEvent> = [];
@@ -102,7 +102,7 @@ afterAll(() => temp.cleanup());
 
 describe("공유 스레드의 승인(12b)", () =>
 {
-    it("차례를 시작하지 않은 사람의 승인은 거절하고, 시작한 사람의 승인은 받는다", async () =>
+    it("턴을 시작하지 않은 사람의 승인은 거절하고, 시작한 사람의 승인은 받는다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: `@리서처 ${FIX}`, options: { mode: "default" } }, me);
         const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
@@ -120,7 +120,7 @@ describe("공유 스레드의 승인(12b)", () =>
         expect(run.events.filter((each) => each.kind === "permission.answered")).toEqual([{ kind: "permission.answered", requestId: requestOf(run.events), decision: "allow" }]);
     });
 
-    it("같은 스레드라도 다른 사람이 시작한 다음 차례의 승인은 그 사람만 한다", async () =>
+    it("같은 스레드라도 다른 사람이 시작한 다음 턴의 승인은 그 사람만 한다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: `@리서처 ${FIX}`, options: { mode: "default" } }, colleague);
         const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
@@ -133,7 +133,7 @@ describe("공유 스레드의 승인(12b)", () =>
         await run.until("session.finished");
     });
 
-    it("팀장의 채널 세션은 시스템이 연 세션이라도, 사람이 채널에 남긴 말로 시작한 차례의 승인은 그 말을 남긴 사람만 한다", async () =>
+    it("팀장의 채널 세션은 시스템이 연 세션이라도, 사람이 채널에 남긴 말로 시작한 턴의 승인은 그 말을 남긴 사람만 한다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId: cast.led }, { text: FIX, options: { mode: "default" } }, colleague);
         const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
@@ -147,7 +147,7 @@ describe("공유 스레드의 승인(12b)", () =>
         await run.until("session.finished");
     });
 
-    it("팀장의 채널 세션에서 사람이 남기지 않은 말(에이전트가 전한 말 · 스레드 끝 알림)로 시작한 차례는 그 세션을 볼 수 있는 사람이 승인한다", async () =>
+    it("팀장의 채널 세션에서 사람이 남기지 않은 말(에이전트가 전한 말 · 스레드 끝 알림)로 시작한 턴은 그 세션을 볼 수 있는 사람이 승인한다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId: cast.relayed }, me);
         const sent = info === undefined ? undefined : await sendToChannel(info, { text: FIX, options: { mode: "default" } }, me);

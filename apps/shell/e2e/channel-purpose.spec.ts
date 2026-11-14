@@ -30,7 +30,7 @@ test.describe("채널의 목적", () =>
         await expect(purpose.getByRole("textbox", { name: "목적" })).toHaveValue("20대 캠퍼에게 가을 캠핑을 알려요");
         await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
         await purpose.getByRole("textbox", { name: "목적" }).fill("11월 첫 주까지 가을 캠핑 광고를 내요");
-        // ⚠ 저장은 Server Action 이고 도는 동안에도 단추가 꺼진다. 액션의 답을 기다린 뒤 다시 읽는다
+        // ⚠ 저장은 Server Action 이고 실행되는 동안에도 단추가 꺼진다. 액션의 답을 기다린 뒤 다시 읽는다
         const savedTeam = page.waitForResponse((response) => response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined);
 
         await purpose.getByRole("button", { name: "목적 저장" }).click();

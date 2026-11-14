@@ -11,7 +11,7 @@ interface Sent
     readonly target: string;
 }
 
-/** 프록시를 가짜 창에서 돌린다. 부모와 안쪽 창이 받은 메시지, 안쪽 문서에 쓴 글, 메시지를 넣는 손잡이를 돌려준다 */
+/** 프록시를 가짜 창에서 실행한다. 부모와 안쪽 창이 받은 메시지, 안쪽 문서에 쓴 글, 메시지를 넣는 손잡이를 돌려준다 */
 const run = (allow = "") =>
 {
     const toParent: Array<Sent> = [];

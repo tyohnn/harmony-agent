@@ -16,7 +16,7 @@ import { asPerson } from "../../_lib/kernel";
  * ⚠ 쓸 때는 기준 판(`baseVersion`, 처음 쓰는 파일은 0)을 함께 받는다. 그사이 다른 곳에서 새 판을 저장했으면 덮지 않고 409 로 답한다.
  *    여러 에이전트가 같은 공간에 쓰기 때문이다.
  * ⚠ 읽지 못하는 공간은 404, 읽기만 하는 공간은 403, 쓸 수 없는 경로나 4MB 를 넘는 내용은 400 이다. 내용이 같으면 판을 쌓지 않는다.
- * ⚠ 공유받은 파일은 주인 공간의 주소로 읽고 고친다. 읽을 때 부른 사람이 그 파일의 새 판을 쓸 수 있는지(`writable`)를 함께 준다.
+ * ⚠ 공유받은 파일은 주인 공간의 주소로 읽고 고친다. 읽을 때 호출한 사람이 그 파일의 새 판을 쓸 수 있는지(`writable`)를 함께 준다.
  */
 const Body = Schema.Struct({ path: Schema.String, content: Schema.String, baseVersion: Schema.Number });
 

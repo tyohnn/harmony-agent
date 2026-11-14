@@ -19,7 +19,7 @@ import { cacheDir, qualified, quoteLiteral, sh } from "./shell.mjs";
 const remoteQuery = (query) =>
 {
     const token = process.env.SUPABASE_ACCESS_TOKEN ?? "proxy-injected";
-    // ⚠ 토큰을 명령줄에 싣지 않는다. 같은 호스트의 `ps` 에 보인다. 머리글은 나만 읽는 파일로 넘기고 곧 지운다
+    // ⚠ 토큰을 명령줄에 싣지 않는다. 같은 호스트의 `ps` 에 보인다. 머리글은 나만 읽는 파일로 넘기고 곧 삭제한다
     const headerDir = mkdtempSync(join(tmpdir(), "rehearsal-"));
     const headerFile = join(headerDir, "headers");
 
@@ -42,7 +42,7 @@ const remoteQuery = (query) =>
 
     if (!result.ok)
     {
-        throw new Error(`원격에 물어보지 못했습니다(${result.output.slice(0, 300)}). 맥에서 돌린다면 SUPABASE_ACCESS_TOKEN 을 내보냅니다`);
+        throw new Error(`원격에 물어보지 못했습니다(${result.output.slice(0, 300)}). 맥에서 실행한다면 SUPABASE_ACCESS_TOKEN 을 내보냅니다`);
     }
 
     return JSON.parse(result.stdout);

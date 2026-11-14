@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cspOf, flavorOf, invocationTextOf, modelVisible, openAiGlobals, templateOf, widgetCallable, widgetDescriptionOf } from "./widget";
 
-describe("화면 틀", () =>
+describe("화면 프레임", () =>
 {
     it("도구 설명의 _meta.ui.resourceUri(MCP Apps)를 먼저 읽고, 없으면 openai/outputTemplate(ChatGPT)을 읽는다", () =>
     {
@@ -17,21 +17,21 @@ describe("화면 틀", () =>
         expect(templateOf({ "ui/resourceUri": "ui://todo/old.html" })).toEqual({ uri: "ui://todo/old.html", flavor: "mcp-app" });
     });
 
-    it("ui:// 가 아닌 주소나 틀이 없는 도구는 화면이 없다", () =>
+    it("ui:// 가 아닌 주소나 프레임이 없는 도구는 화면이 없다", () =>
     {
         expect(templateOf({ ui: { resourceUri: "https://evil.example/x.html" } })).toBeUndefined();
         expect(templateOf(undefined)).toBeUndefined();
         expect(templateOf({ ui: { visibility: ["model"] } })).toBeUndefined();
     });
 
-    it("리소스의 mime 이 skybridge 면 ChatGPT 의 틀, profile=mcp-app 이면 MCP Apps 의 틀이다", () =>
+    it("리소스의 mime 이 skybridge 면 ChatGPT 의 프레임, profile=mcp-app 이면 MCP Apps 의 프레임이다", () =>
     {
         expect(flavorOf("text/html+skybridge", "mcp-app")).toBe("openai");
         expect(flavorOf("text/html;profile=mcp-app", "openai")).toBe("mcp-app");
         expect(flavorOf("text/html", "openai")).toBe("openai");
     });
 
-    it("화면에서 부를 수 있는 도구는 visibility 에 app 이 있는 것이고, 적지 않았으면 부를 수 있다", () =>
+    it("화면에서 호출할 수 있는 도구는 visibility 에 app 이 있는 것이고, 적지 않았으면 호출할 수 있다", () =>
     {
         expect(widgetCallable({ ui: { visibility: ["model", "app"] } })).toBe(true);
         expect(widgetCallable({ ui: { visibility: ["model"] } })).toBe(false);
@@ -45,7 +45,7 @@ describe("화면 틀", () =>
         expect(modelVisible(undefined)).toBe(true);
     });
 
-    it("ChatGPT 의 옛 이름 openai/visibility: private 는 visibility: [app] 과 같아 모델에게 숨기고 화면에서만 부른다", () =>
+    it("ChatGPT 의 옛 이름 openai/visibility: private 는 visibility: [app] 과 같아 모델에게 숨기고 화면에서만 호출한다", () =>
     {
         expect(modelVisible({ "openai/visibility": "private" })).toBe(false);
         expect(widgetCallable({ "openai/visibility": "private" })).toBe(true);
@@ -100,7 +100,7 @@ describe("화면 틀", () =>
         expect(widgetDescriptionOf({ "openai/widgetDescription": "  " })).toBeUndefined();
     });
 
-    it("도는 동안과 끝난 뒤의 글은 도구 설명의 openai/toolInvocation 에서 읽고 64자에서 자른다", () =>
+    it("실행되는 동안과 끝난 뒤의 글은 도구 설명의 openai/toolInvocation 에서 읽고 64자에서 자른다", () =>
     {
         const meta = { "openai/toolInvocation/invoking": "카드를 만드는 중", "openai/toolInvocation/invoked": "가".repeat(80) };
 

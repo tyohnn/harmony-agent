@@ -8,7 +8,7 @@ import type { WidgetSandbox } from "./appsApi";
  * 앱 화면 공유의 창구 답을 읽는 순수한 규칙(2026-11-10, 3a). 브라우저의 읽기(`sharesApi.ts`)와 서버의 읽기 · Server Action(`(app)/_lib/shareActions.ts`)이 함께 쓴다.
  *
  * ⚠ 실패하면 창구의 해요체 글을 그대로 돌려준다. DM · 비공개 채널의 화면은 확인이 필요하다는 답(`needsConfirm`)이, 조직이 공개 링크를 막았다는 답(`publicLinksOff`)이 따로 온다.
- * ⚠ 공유한 화면의 복사본은 도메인의 Schema(`WidgetSnapshotSchema`)로 읽는다. 틀(HTML)과 결과는 앱이 정한 값이라 화면에는 샌드박스 프록시 안에서만 넘긴다.
+ * ⚠ 공유한 화면의 복사본은 도메인의 Schema(`WidgetSnapshotSchema`)로 읽는다. 프레임(HTML)과 결과는 앱이 정한 값이라 화면에는 샌드박스 프록시 안에서만 넘긴다.
  * ⚠ 클라이언트 모듈(`"use client"`)의 값을 서버가 읽을 수 없어 이 모듈에 둔다.
  */
 export const Share = Schema.Struct({

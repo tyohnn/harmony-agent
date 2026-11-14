@@ -11,7 +11,7 @@ import { withWorkflow } from "workflow/next";
  * `OS_PLAYGROUND_ENV_FILE` 로 바꾼다)의 값을 비어 있는 변수에만 채운다. 셸의 값 · 이 앱의 `.env.local` 이 먼저다.
  *
  * ⚠ 개발에서만 읽는다. 프로덕션 빌드(e2e 의 `next start` · 배포)는 이 파일을 보지 않는다.
- * ⚠ 설정 파일은 워크스페이스의 TS 를 부르지 않으므로 창(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
+ * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 창(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
  */
 const sharedEnvFile = (process.env.OS_PLAYGROUND_ENV_FILE ?? "") === "" ? join(homedir(), ".config", "os-playground", ".env") : (process.env.OS_PLAYGROUND_ENV_FILE ?? "");
 
@@ -28,7 +28,7 @@ if (process.env.NODE_ENV !== "production" && existsSync(sharedEnvFile))
 
 /**
  * 앱 화면의 출처들이 공통으로 갖는 호스트 꼬리. `WIDGET_SANDBOX_ORIGIN`(기본 `http://{label}.sandbox.localhost:{port}`)에서 읽는다.
- * `@os-playground/apps` 의 `sandboxSuffix` 와 같은 규칙이다. 설정 파일은 워크스페이스의 TS 를 부르지 않으므로 여기에 다시 적는다.
+ * `@os-playground/apps` 의 `sandboxSuffix` 와 같은 규칙이다. 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 여기에 다시 적는다.
  */
 const sandboxTemplate = (process.env.WIDGET_SANDBOX_ORIGIN ?? "") === "" ? "http://{label}.sandbox.localhost:{port}" : (process.env.WIDGET_SANDBOX_ORIGIN ?? "");
 const sandboxHost = sandboxTemplate.replace(/^[a-z]+:\/\//, "").replace(/[:/].*$/, "").replace(/^\{label\}\./, "");
@@ -49,7 +49,7 @@ const nextConfig: NextConfig =
     ],
 
     // ⚠ Agent SDK 는 묶지 않는다. 제 패키지 옆의 실행 파일(플랫폼별 패키지의 `claude`)을 찾아 띄우므로, 묶으면 그 경로를 잃는다
-    // ⚠ pg 도 묶지 않는다. 고르는 네이티브 모듈(pg-native)을 찾다가 빌드가 경고로 덮인다
+    // ⚠ pg 도 묶지 않는다. 선택하는 네이티브 모듈(pg-native)을 찾다가 빌드가 경고로 덮인다
     serverExternalPackages: ["@anthropic-ai/claude-agent-sdk", "pg"],
 
     // ⚠ 샌드박스 실행기 어댑터(C-6)는 서버 디스크의 실행기 묶음과 본보기 저장소를 읽어 자리의 샌드박스에 쓴다. 함수의 번들은 그 파일을 따라가지 못하므로 싣는다.
@@ -72,9 +72,9 @@ const nextConfig: NextConfig =
     allowedDevOrigins: ["127.0.0.1"],
 
     // ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)는 창과 같은 서버에 닿는다. 그 출처로 온 요청은 샌드박스 프록시(`/sandbox`) 말고는
-    //    토큰 없는 `/sandbox` 로 돌려 404 로 끝낸다. 막지 않으면 화면이 제 출처의 `/api/…` 를 같은 출처 요청으로 불러 창의 세션을 읽는다.
-    //    프록시(`proxy.ts`)를 쓰지 않은 까닭은 모든 요청의 몸을 10MB 까지 메모리에 담기 때문이다(첨부 업로드가 그 길을 지난다)
-    // ⚠ 드라이브 문서의 미리 보기 틀(`/drive-preview`)은 출처 없이 선다(`sandbox allow-scripts`, allow-same-origin 이 없다). iframe 의
+    //    토큰 없는 `/sandbox` 로 돌려 404 로 끝낸다. 막지 않으면 화면이 제 출처의 `/api/…` 를 같은 출처 요청으로 호출해 창의 세션을 읽는다.
+    //    프록시(`proxy.ts`)를 쓰지 않은 이유는 모든 요청의 몸을 10MB 까지 메모리에 담기 때문이다(첨부 업로드가 그 길을 지난다)
+    // ⚠ 드라이브 문서의 미리 보기 프레임(`/drive-preview`)은 출처 없이 선다(`sandbox allow-scripts`, allow-same-origin 이 없다). iframe 의
     //    sandbox 속성과 함께 두 겹이라, 주소로 바로 열어도 창의 쿠키 · 저장소 · 창구에 닿지 못한다. 나가는 요청(`connect-src`)도 막는다.
     //    인라인 스크립트는 Next 가 문서에 싣는 RSC 조각 때문에 연다. 개발 서버는 HMR 이 eval · 웹소켓을 쓰므로 sandbox 와 frame-ancestors 만 건다
     headers: async () => [{
@@ -108,6 +108,6 @@ const nextConfig: NextConfig =
     }),
 };
 
-// ⚠ 실물 차례를 Workflow 의 단계로 나눠 돌린다(`src/workflows/session-turn.ts`). 플러그인이 `src/app/.well-known/workflow` 에 단계의 창구를 지어 넣고,
-//    차례를 넘기는 포트는 `KERNEL_DURABLE=workflow` 일 때만 넣는다(`instrumentation.ts`). 넣지 않으면 차례는 지금처럼 한 서버에서 돈다
+// ⚠ 실물 턴을 Workflow 의 단계로 나눠 실행한다(`src/workflows/session-turn.ts`). 플러그인이 `src/app/.well-known/workflow` 에 단계의 창구를 지어 넣고,
+//    턴을 넘기는 포트는 `KERNEL_DURABLE=workflow` 일 때만 넣는다(`instrumentation.ts`). 넣지 않으면 턴은 지금처럼 한 서버에서 실행된다
 export default withWorkflow(nextConfig);

@@ -119,7 +119,7 @@ describe("앱 서버의 MCP 클라이언트", () =>
         expect(seen.every((request) => request.version === "2026-07-28" && request.meta)).toBe(true);
     });
 
-    it("2025-11-25 서버에는 server/discover 가 통하지 않으면 initialize 로 돌아가 같은 도구를 부른다", async () =>
+    it("2025-11-25 서버에는 server/discover 가 통하지 않으면 initialize 로 돌아가 같은 도구를 호출한다", async () =>
     {
         const tools = await withAppClient(manifest("/legacy"), config, async ({ client }) => (await client.listTools()).tools.map((tool) => tool.name), 5_000);
 

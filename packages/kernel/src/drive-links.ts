@@ -14,14 +14,14 @@ import { callWidgetTool } from "./widget-calls";
  *
  * ⚠ **링크 파일을 읽는 판정은 드라이브 그대로다.** `readDriveFile`(그 안의 `fileAccess`)을 지나 읽지 못하는 링크는 없는 것으로 답한다.
  * ⚠ **열 수 있는 앱은 열 때마다 셈한다.** 설치한 앱 가운데 지금 「드라이브 링크 열기」(`drive.open`)를 가진 앱의 `opens` 가 주소에 맞아야 한다
- *    (`withGrants` · 도메인의 `linkOpenersFor`). 동의를 거두면 다음 열기부터 그 앱은 빠지고, 기억한 앱이 빠졌으면 다시 고르게 한다.
+ *    (`withGrants` · 도메인의 `linkOpenersFor`). 동의를 거두면 다음 열기부터 그 앱은 빠지고, 기억한 앱이 빠졌으면 다시 선택하게 한다.
  * ⚠ **여는 사람의 자격으로 연다.** 드라이브에서 여는 것은 사람이라 그 사람의 금고 줄(`person:<번호>`)만 싣고, 채널 · 조직 공개 줄로 내려가지 않는다
  *    (`credentialHolderOnly`). 그 사람이 연결하지 않은 지켜지는 앱이면 `connect` 로 답한다.
- * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 장부에 한 줄이다. 기억은 사람이 고를 때만 적고, 「다른 앱으로 열기」(`ask`)가 지운다.
+ * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 장부에 한 줄이다. 기억은 사람이 선택할 때만 적고, 「다른 앱으로 열기」(`ask`)가 삭제한다.
  * ⚠ 앱이 없는 링크는 서버가 긁어 오지 않는다(`none`). 창이 샌드박스 iframe 과 「새 탭으로 열기」로 연다.
  * ⚠ **링크가 아닌 파일도 같은 길로 연다**(2026-11-06). 열 수 있는 앱은 `opens` 의 `mediaTypes` 가 파일의 형식에 맞는 앱이고, 앱의 도구에는
- *    `{ url, name, mediaType }` 을 넘긴다. `url` 은 여는 사람이 드라이브 판정을 지난 그 판 하나의 5분짜리 내려받기 주소(불투명한 토큰)다(`drive-signed.ts`).
- *    기억의 열쇠는 사람 × 형식이다(`mediaPreferenceKey`). 앱이 없으면 `none` 이고 창이 미리 보기로 둔다. 이때 `link.url` 은 파일의 경로, `link.title` 은 이름이다.
+ *    `{ url, name, mediaType }` 을 넘긴다. `url` 은 여는 사람이 드라이브 판정을 지난 그 판 하나의 5분짜리 다운로드하기 주소(불투명한 토큰)다(`drive-signed.ts`).
+ *    기억의 키는 사람 × 형식이다(`mediaPreferenceKey`). 앱이 없으면 `none` 이고 창이 미리 보기로 둔다. 이때 `link.url` 은 파일의 경로, `link.title` 은 이름이다.
  */
 export interface LinkWidget
 {
@@ -29,7 +29,7 @@ export interface LinkWidget
     readonly tool: string;
     readonly resourceUri: string;
     readonly flavor: WidgetFlavor;
-    /** 링크는 `{ url }`, 파일은 서명한 내려받기 주소와 이름 · 형식을 더한다 */
+    /** 링크는 `{ url }`, 파일은 서명한 다운로드하기 주소와 이름 · 형식을 더한다 */
     readonly input: { readonly url: string; readonly name?: string; readonly mediaType?: string };
     readonly result: unknown;
     readonly toolMeta?: unknown;
@@ -45,7 +45,7 @@ export type LinkOpening =
     | { readonly kind: "failed"; readonly link: DriveLink; readonly opener: LinkOpener; readonly reason: AppFailure | "no-widget" | "not-read-only" }
     | { readonly kind: "opened"; readonly link: DriveLink; readonly opener: LinkOpener; readonly remembered: boolean; readonly widget: LinkWidget };
 
-/** 사람이 고른 것. `appId` 로 고르고 `remember` 면 기억하며, `ask` 면 기억을 지우고 다시 고르게 한다 */
+/** 사람이 선택한 것. `appId` 로 선택하고 `remember` 면 기억하며, `ask` 면 기억을 삭제하고 다시 선택하게 한다 */
 export interface LinkChoice
 {
     readonly appId?: string;
@@ -83,7 +83,7 @@ export const readDriveLink = async (scope: SpaceScope, path: string, by: DriveCa
 
 const AUTH: ReadonlyArray<AppFailure> = ["auth-required", "needs-reconnect", "insufficient-scope"];
 
-/** 고른 앱의 도구를 `{ url }`(파일이면 `{ url, name, mediaType }`)로 불러 화면을 세운다. 그 사람의 줄로 도구 목록을 읽고 부른다 */
+/** 선택한 앱의 도구를 `{ url }`(파일이면 `{ url, name, mediaType }`)로 호출해 화면을 세운다. 그 사람의 줄로 도구 목록을 읽고 호출한다 */
 const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean, input: LinkWidget["input"], config: KernelConfig): Promise<LinkOpening> =>
 {
     const app = await getApp(opener.appId, config);
@@ -103,8 +103,8 @@ const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean
         return { kind: "failed", link, opener, reason: tool === undefined ? "not-found" : "no-widget" };
     }
 
-    // ⚠ 링크를 여는 도구는 읽기 전용이어야 부른다(보안 리뷰 2026-11-06). 링크 파일은 에이전트와 앱도 쓰므로, 누가 써 둔 링크를 누르는 순간 연 사람의
-    //    자격으로 쓰는 도구가 돌면 안 된다. 앱이 적은 힌트라 앱 서버를 믿는 범위의 막기다
+    // ⚠ 링크를 여는 도구는 읽기 전용이어야 호출한다(보안 리뷰 2026-11-06). 링크 파일은 에이전트와 앱도 쓰므로, 누가 써 둔 링크를 누르는 순간 연 사람의
+    //    자격으로 쓰는 도구가 실행되면 안 된다. 앱이 적은 힌트라 앱 서버를 믿는 범위의 막기다
     if (tool.annotations?.readOnlyHint !== true)
     {
         return { kind: "failed", link, opener, reason: "not-read-only" };
@@ -126,16 +126,16 @@ const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean
     };
 };
 
-/** 열 것 하나. 링크든 파일이든 같은 길(앱 고르기 → 기억 → 도구 부르기)을 지나도록 모양을 맞춘다 */
+/** 열 것 하나. 링크든 파일이든 같은 길(앱 선택하기 → 기억 → 도구 호출하기)을 지나도록 모양을 맞춘다 */
 interface Subject
 {
     readonly ok: true;
     readonly link: DriveLink;
-    /** 「항상 이 앱으로 열기」의 열쇠 */
+    /** 「항상 이 앱으로 열기」의 키 */
     readonly key: string;
     /** 파일의 형식. 링크면 없다 */
     readonly media?: string;
-    /** 도구에 넘길 넣은 값. 파일은 고른 뒤에야 내려받기 주소를 짓는다 */
+    /** 도구에 넘길 넣은 값. 파일은 선택한 뒤에야 다운로드하기 주소를 짓는다 */
     readonly input: (appId: string) => Promise<LinkWidget["input"]>;
 }
 

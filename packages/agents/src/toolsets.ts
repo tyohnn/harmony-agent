@@ -1,11 +1,11 @@
 import { AGENT_TOOLSET, blankConfig, type AgentConfig, type AgentToolset, type CustomTool, type McpToolset, type PermissionPolicy } from "./definition";
 
 /**
- * 도구 권한을 읽고 바꾸는 순수 함수. Console 의 도구 권한 줄(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기)이 이것을 부른다.
+ * 도구 권한을 읽고 바꾸는 순수 함수. Console 의 도구 권한 줄(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기)이 이것을 호출한다.
  *
  * ⚠ 한 도구의 권한은 `configs` 의 그 도구 → `default_config` → Managed Agents 의 기본값 차례로 정한다. 기본값은 기본 제공
  *    도구가 늘 허용, MCP 도구가 늘 묻기다(Managed Agents 와 같다). `enabled: false` 면 정책과 상관없이 끈 것이다.
- * ⚠ 권한을 바꾸면 그 도구의 `configs` 줄만 고친다. 모두 바꾸기는 `default_config` 를 바꾸고 도구마다의 줄을 지운다.
+ * ⚠ 권한을 바꾸면 그 도구의 `configs` 줄만 고친다. 모두 바꾸기는 `default_config` 를 바꾸고 도구마다의 줄을 삭제한다.
  */
 export type ToolChoice = "auto" | "always_allow" | "always_ask" | "off";
 
@@ -83,7 +83,7 @@ const isAgentToolset = (tool: AnyTool): boolean => tool.type === AGENT_TOOLSET;
 export const withToolChoice = (config: AgentConfig, name: string, choice: ToolChoice): AgentConfig =>
     replaceTool(config, isAgentToolset, withConfig(agentToolset(config) ?? { type: AGENT_TOOLSET }, name, choice));
 
-/** 기본 제공 도구를 모두 같은 권한으로. 도구마다의 줄을 지우고 기본값만 남긴다(허용 도메인을 적은 줄은 도메인만 남긴다) */
+/** 기본 제공 도구를 모두 같은 권한으로. 도구마다의 줄을 삭제하고 기본값만 남긴다(허용 도메인을 적은 줄은 도메인만 남긴다) */
 export const withAllTools = (config: AgentConfig, choice: ToolChoice): AgentConfig =>
 {
     const domains = (agentToolset(config)?.configs ?? []).filter((own) => own.allowed_domains !== undefined).map((own) => ({ name: own.name, allowed_domains: own.allowed_domains }));
@@ -96,7 +96,7 @@ export const webFetchDomains = (config: AgentConfig): ReadonlyArray<string> =>
     agentToolset(config)?.configs?.find((own) => own.name === "web_fetch")?.allowed_domains ?? [];
 
 /**
- * `web_fetch` 의 허용 도메인을 바꾼다. 앞뒤 빈칸과 `https://` · 경로를 걷고 같은 것은 한 번만 둔다. 비우면 그 줄에서 칸을 지운다.
+ * `web_fetch` 의 허용 도메인을 바꾼다. 앞뒤 빈칸과 `https://` · 경로를 걷고 같은 것은 한 번만 둔다. 비우면 그 줄에서 칸을 삭제한다.
  * ⚠ 이 창의 실행(클로드 코드)은 아직 이 칸을 넘기지 않는다.
  */
 export const withWebFetchDomains = (config: AgentConfig, domains: ReadonlyArray<string>): AgentConfig =>
@@ -152,7 +152,7 @@ export const withoutMcpServer = (config: AgentConfig, name: string): AgentConfig
 });
 
 /**
- * 설명 한 단락으로 정의의 초안을 짓는다. Console 의 「무엇을 만들고 싶으신가요?」는 모델이 초안을 짓는데, 이 창은 실물 열쇠가
+ * 설명 한 단락으로 정의의 초안을 짓는다. Console 의 「무엇을 만들고 싶으신가요?」는 모델이 초안을 짓는데, 이 창은 실물 키가
  * 생기기 전까지 설명을 이름 · 설명 · 시스템 프롬프트에 그대로 옮긴다.
  */
 export const fromDescription = (text: string, model?: string): AgentConfig =>
@@ -183,7 +183,7 @@ export const withoutSkill = (config: AgentConfig, skillId: string): AgentConfig 
  * 멀티에이전트의 세 칸. Console 의 체크박스(Workflows · Subagents · 어드바이저)와 같다.
  *
  * ⚠ 하나라도 켜면 `multiagent_20261001` 을 두고 세 칸을 모두 적는다. Managed Agents 는 적지 않은 칸을 기본값(워크플로 ·
- *    서브에이전트는 켬)으로 채우므로, 끈 것도 끔으로 적어야 Console 의 체크와 같아진다. 셋 다 끄면 칸을 지운다.
+ *    서브에이전트는 켬)으로 채우므로, 끈 것도 끔으로 적어야 Console 의 체크와 같아진다. 셋 다 끄면 칸을 삭제한다.
  * ⚠ 서브에이전트를 켜면 명단은 자기 자신 하나(`{type: "self"}`)로, 어드바이저는 가장 센 모델로 시작한다.
  */
 export interface MultiagentFlags
@@ -257,7 +257,7 @@ export const withSubagentIds = (config: AgentConfig, ids: ReadonlyArray<string>)
     return { ...config, multiagent: { ...current, subagents: { type: "enabled", predefined_agents: [...self, ...uniqueIds(ids)] } } };
 };
 
-/** 워크플로의 명단을 바꾼다. 켜져 있을 때만 바꾼다. 비우면 칸을 지운다 */
+/** 워크플로의 명단을 바꾼다. 켜져 있을 때만 바꾼다. 비우면 칸을 삭제한다 */
 export const withWorkflowAgentIds = (config: AgentConfig, ids: ReadonlyArray<string>): AgentConfig =>
 {
     const current = config.multiagent;

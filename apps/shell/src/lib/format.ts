@@ -28,7 +28,7 @@ export const tokens = (count: number): string =>
     return count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(count);
 };
 
-/** 「5턴 · 16.8초 · $0.078」. 마지막 차례의 결과다. 실물 앱은 이 줄을 보이지 않아, 세션 정보의 컨텍스트를 펼친 자리에만 둔다 */
+/** 「5턴 · 16.8초 · $0.078」. 마지막 턴의 결과다. 실물 앱은 이 줄을 보이지 않아, 세션 정보의 컨텍스트를 펼친 자리에만 둔다 */
 export const usageLine = (result: { readonly turns: number; readonly durationMs: number; readonly costUsd: number }): string =>
     `${result.turns}턴 · ${(result.durationMs / 1000).toFixed(1)}초 · $${result.costUsd.toFixed(3)}`;
 

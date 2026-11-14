@@ -97,9 +97,9 @@ describe("채널을 보기(12b)", () =>
     });
 });
 
-describe("에이전트를 부르기와 들어오기(12b)", () =>
+describe("에이전트를 멘션하기와 들어오기(12b)", () =>
 {
-    it("에이전트를 부르려면 그 채널의 구성원이어야 한다. 공개 채널을 보는 것만으로는 부르지 못하고, 소유자도 같다", () =>
+    it("에이전트를 멘션하려면 그 채널의 구성원이어야 한다. 공개 채널을 보는 것만으로는 호출하지 못하고, 소유자도 같다", () =>
     {
         expect(canCallAgents(minji, marketing, roster)).toBe(true);
         expect(canCallAgents(seojun, marketing, roster)).toBe(false);
@@ -167,14 +167,14 @@ describe("세션을 보기(12b)", () =>
 
 describe("승인할 수 있는 사람(12b)", () =>
 {
-    it("차례를 시작하지 않은 사람의 승인은 거절한다. 소유자도 같다", () =>
+    it("턴을 시작하지 않은 사람의 승인은 거절한다. 소유자도 같다", () =>
     {
         expect(canApprove(seojun, ID.minji)).toBe(false);
         expect(canApprove(owner, ID.minji)).toBe(false);
         expect(canApprove(minji, ID.minji)).toBe(true);
     });
 
-    it("사람 없이 시작한 차례(에이전트가 전한 말 · 일정 · 웹훅)는 그 세션을 볼 수 있는 사람이 답한다", () =>
+    it("사람 없이 시작한 턴(에이전트가 전한 말 · 일정 · 웹훅)은 그 세션을 볼 수 있는 사람이 답한다", () =>
     {
         expect(canApprove(seojun, undefined)).toBe(true);
     });

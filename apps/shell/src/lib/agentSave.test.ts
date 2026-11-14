@@ -26,7 +26,7 @@ describe("에이전트 고치기의 답 읽기", () =>
         expect(saveResultOf(409, null)).toEqual({ kind: "conflict" });
     });
 
-    it("그 밖의 오류 상태와 창구를 부르지 못한 것은 실패로 읽는다", () =>
+    it("그 밖의 오류 상태와 창구를 호출하지 못한 것은 실패로 읽는다", () =>
     {
         expect(saveResultOf(400, { error: "정의의 형식이 맞지 않아요." })).toEqual({ kind: "failed" });
         expect(saveResultOf(404, { error: "정의가 없어요." })).toEqual({ kind: "failed" });

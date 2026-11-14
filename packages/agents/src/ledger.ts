@@ -37,7 +37,7 @@ import type { StoredSharePolicy, StoredWidgetShare } from "./memory-widget-share
  * 메모리 장부의 상태. 계약 테스트의 기준이자 커널 테스트의 장부다.
  *
  * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
- * ⚠ 파일 장부는 이 장부에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 사건만 따로 덧붙여 둔다.
+ * ⚠ 파일 장부는 이 장부에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 이벤트만 따로 덧붙여 둔다.
  *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
  * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 장부가 빈 표로 채운다. 그래서 프로젝트의
  *    참여한 팀과 초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`projectTeams` · `invitees`). 다만 코디네이터 에이전트가 없는 옛 프로젝트 행은
@@ -62,7 +62,7 @@ export interface LedgerState
     versions: Record<string, Array<AgentVersion>>;
     instances: Record<string, Instance>;
     memoryStores: Record<string, MemoryStore>;
-    /** 저장소마다 기억. 열쇠는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
+    /** 저장소마다 기억. 키는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
     memories: Record<string, Record<string, StoredMemory>>;
     memoryLog: Record<string, Array<StoredMemoryVersion>>;
     /** 테넌트마다 사람 번호로 */
@@ -77,7 +77,7 @@ export interface LedgerState
     driveFiles: Record<string, Record<string, DriveFile>>;
     /** 공간마다 쌓인 판 */
     driveLog: Record<string, Array<FileVersion>>;
-    /** 번호마다 드라이브 파일의 공유. 지운 파일의 공유는 함께 지운다 */
+    /** 번호마다 드라이브 파일의 공유. 삭제한 파일의 공유는 함께 삭제한다 */
     driveShares: Record<string, StoredDriveShare>;
     /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
     runs: Array<DeploymentRun>;
@@ -86,9 +86,9 @@ export interface LedgerState
     /** 팀 템플릿과 그 버전들(11단계) */
     templates: Record<string, TemplateRecord>;
     templateVersions: Record<string, Array<TemplateVersion>>;
-    /** 팀 번호마다 그 팀이 도는 템플릿 */
+    /** 팀 번호마다 그 팀이 실행되는 템플릿 */
     teamTemplates: Record<string, TeamTemplate>;
-    /** 구독 번호마다 앱이 배포를 깨우는 MCP Events 구독(8b) */
+    /** 구독 번호마다 앱이 배포를 실행하는 MCP Events 구독(8b) */
     appSubscriptions: Record<string, AppSubscription>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
@@ -102,7 +102,7 @@ export interface LedgerState
     notifications: Record<string, Notification>;
     /** 사람마다의 읽음(2026-11-09). 알림 번호 → 사람 번호 → 읽은 때. 조직의 알림만 가리킨다 */
     notificationReads: Record<string, Record<string, string>>;
-    /** 번호마다 앱이 청한 다시 깨우기 */
+    /** 번호마다 앱이 청한 재실행 */
     appWakes: Record<string, AppWake>;
     /** 번호마다 채널의 계획의 작업(2026-11-06) */
     planItems: Record<string, PlanItem>;
@@ -117,7 +117,7 @@ export interface LedgerState
     linkPreferences: Record<string, LinkPreference>;
     /** 번호마다 앱 화면에 단 댓글의 스레드와 그 조직(2026-11-09) */
     widgetThreads: Record<string, StoredWidgetThread>;
-    /** 스킬을 부른 때마다 한 줄(2026-11-10) */
+    /** 스킬을 호출한 때마다 한 줄(2026-11-10) */
     skillCalls: Array<StoredSkillCall>;
     /** 번호마다 독립 스킬의 스토어 게시(전역, 2026-11-10) */
     skillListings: Record<string, SkillListing>;
@@ -129,7 +129,7 @@ export interface LedgerState
     widgetSharePolicies?: Record<string, StoredSharePolicy>;
     /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
     toolPermissions: Record<string, ToolPermission>;
-    /** 번호마다 사람의 브라우저를 잇는 열쇠(2026-11-09). 사람의 것이라 테넌트가 없다 */
+    /** 번호마다 사람의 브라우저를 잇는 키(2026-11-09). 사람의 것이라 테넌트가 없다 */
     browserLinks: Record<string, BrowserLink>;
     /** 번호마다 그 사람의 확장에 낸 명령(2026-11-09) */
     browserCommands: Record<string, BrowserCommand>;
@@ -144,7 +144,7 @@ export interface LedgerState
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
     orgSkills: Record<string, OrgSkill>;
     skillVersions: Record<string, Array<SkillVersion>>;
-    /** 토큰의 해시마다 드라이브 파일의 내려받기 주소(2026-11-06) */
+    /** 토큰의 해시마다 드라이브 파일의 다운로드하기 주소(2026-11-06) */
     driveDownloads: Record<string, DriveDownload>;
     /** 번호마다 메모리의 날것(2026-11-06) */
     memoryCaptures: Record<string, MemoryCapture>;
@@ -165,15 +165,15 @@ export interface LedgerState
     connectors: Record<string, Connector>;
     /** `<커넥터>/<프로필>` 마다 개발자가 콘솔에서 맺은 OAuth 연결(B2). 토큰은 봉인한 글로만 둔다 */
     connectorConnections: Record<string, ConnectorConnection>;
-    /** 커넥터 번호마다 스캔. 덧붙인 차례다 */
+    /** 커넥터 번호마다 스캔. 덧붙인 턴이다 */
     connectorScans: Record<string, Array<ConnectorScan>>;
-    /** 번호마다 앱 묶음 · 판 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
+    /** 번호마다 앱 패키지 · 판 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
     appBundles: Record<string, AppBundle>;
     appVersions: Record<string, AppVersion>;
     appSubmissions: Record<string, AppSubmission>;
     /** 판 번호마다 리뷰 초안 */
     appReviewDrafts: Record<string, ReviewDraft>;
-    /** 제출 번호마다 심사의 사건. 덧붙인 차례다 */
+    /** 제출 번호마다 심사의 이벤트. 덧붙인 턴이다 */
     reviewEvents: Record<string, Array<ReviewEvent>>;
     appListings: Record<string, AppListing>;
     /** 번호마다 평가 케이스와 평가 실행(7d-4). 묶음의 것이고 조직을 가리지 않는다 */
@@ -189,11 +189,11 @@ export interface LedgerHooks
     readonly appendEvent: (sessionId: string, entry: RecordingEntry) => void;
     readonly readEvents: (sessionId: string) => ReadonlyArray<RecordingEntry>;
     readonly removeEvents: (sessionId: string) => void;
-    /** SDK 의 대화 기록(`memory-transcripts.ts`). 열쇠는 `transcriptKeyOf` 이고, 적은 적 없는 열쇠면 `undefined` 다 */
+    /** SDK 의 대화 기록(`memory-transcripts.ts`). 키는 `transcriptKeyOf` 이고, 적은 적 없는 키면 `undefined` 다 */
     readonly appendTranscript: (sessionId: string, key: string, entries: ReadonlyArray<TranscriptEntry>) => void;
     readonly readTranscript: (sessionId: string, key: string) => ReadonlyArray<TranscriptEntry> | undefined;
     readonly hasTranscript: (sessionId: string) => boolean;
-    /** `os` 창구 · 대리 창구의 도는 차례를 둘 선반(`memory-system-turns.ts`). 장부를 다시 지어도 같은 선반을 넘기면 도는 차례가 남는다. 없으면 새로 만든다 */
+    /** `os` 창구 · 대리 창구의 실행되는 턴을 둘 선반(`memory-system-turns.ts`). 장부를 다시 지어도 같은 선반을 넘기면 실행되는 턴이 남는다. 없으면 새로 만든다 */
     readonly turnShelf?: TurnShelf;
 }
 

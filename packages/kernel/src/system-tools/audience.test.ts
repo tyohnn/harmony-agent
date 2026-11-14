@@ -10,7 +10,7 @@ import { writeDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
 import { addTeamMember, createTeam } from "../teams";
 import { tempRoot, type TempRoot } from "../testing/root";
-// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 차례 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 부른다
+// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 턴 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./index";
 import { NO_CHANNEL } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
@@ -135,9 +135,9 @@ describe("채널의 스레드(12b)", () =>
     });
 });
 
-describe("사람 없이 도는 세션(12b)", () =>
+describe("사람 없이 실행되는 세션(12b)", () =>
 {
-    it("일정 · 웹훅 · 앱 이벤트로 깨운 배포의 세션은 결과가 갈 자리가 없으면 공개 채널만 읽는다", async () =>
+    it("일정 · 웹훅 · 앱 이벤트로 실행한 배포의 세션은 결과가 갈 자리가 없으면 공개 채널만 읽는다", async () =>
     {
         const woken = await sessionOf({});
         const system = systemKernel(me.tenantId, "schedule", me);

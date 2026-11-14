@@ -9,11 +9,11 @@ import { PREVIEW_PATH, readFrameMessage, type PreviewKind, type ShowMessage } fr
 import { paths } from "@/lib/paths";
 
 /**
- * 문서(PDF · DOCX · PPTX · XLSX) 하나의 미리 보기. 출처 없는 틀(`/drive-preview`)을 띄우고, 창이 받은 바이트를 그 틀에 넘긴다.
+ * 문서(PDF · DOCX · PPTX · XLSX) 하나의 미리 보기. 출처 없는 프레임(`/drive-preview`)을 띄우고, 창이 받은 바이트를 그 프레임에 넘긴다.
  *
  * ⚠ **바이트는 늘 드라이브 창구(`/api/drive/raw`)에서 받는다.** 창구가 공간 · 판의 판정을 지나야 바이트를 준다. 지난 판이면 그 판의 바이트다.
- * ⚠ 틀이 보낸 메시지는 출처가 `"null"` 이라 출처로 가리지 못한다. 보낸 창이 이 틀(`contentWindow`)인지로만 듣는다.
- * ⚠ 바이트를 받지 못하거나, 틀이 읽지 못했다고 하거나, `TIMEOUT` 안에 그리지 못하면 틀을 내리고 `fallback`(받기 안내)을 세운다.
+ * ⚠ 프레임이 보낸 메시지는 출처가 `"null"` 이라 출처로 가리지 못한다. 보낸 창이 이 프레임(`contentWindow`)인지로만 듣는다.
+ * ⚠ 바이트를 받지 못하거나, 프레임이 읽지 못했다고 하거나, `TIMEOUT` 안에 그리지 못하면 프레임을 내리고 `fallback`(받기 안내)을 세운다.
  */
 const TIMEOUT = 20_000;
 
@@ -54,7 +54,7 @@ export function FilePreview({ space, path, version, kind, fallback, className }:
 
             const message: ShowMessage = { type: "drive-preview/show", kind, name, bytes };
 
-            // ⚠ 틀은 출처가 없어 대상 출처를 적을 수 없다. 보낼 곳은 이 틀의 창 하나다
+            // ⚠ 프레임은 출처가 없어 대상 출처를 적을 수 없다. 보낼 곳은 이 프레임의 창 하나다
             target.postMessage(message, "*", [bytes]);
         };
 

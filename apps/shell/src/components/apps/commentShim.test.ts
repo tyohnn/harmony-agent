@@ -4,7 +4,7 @@ import { COMMENT_SHIM } from "./commentShim";
 import { OPENAI_SHIM } from "./openaiShim";
 
 /**
- * 댓글 스크립트를 작은 가짜 DOM 에서 돌린다. 요소는 태그 · 부모 · 자식 · 사각형 · 글만 갖고, 흉내가 쓰는 만큼만 흉내 낸다.
+ * 댓글 스크립트를 작은 가짜 DOM 에서 실행한다. 요소는 태그 · 부모 · 자식 · 사각형 · 글만 갖고, 흉내가 쓰는 만큼만 흉내 낸다.
  */
 interface Rect
 {
@@ -168,7 +168,7 @@ const setup = () =>
 
 describe("화면 댓글의 심은 스크립트", () =>
 {
-    it("댓글 모드가 꺼져 있으면 누르거나 글을 골라도 아무것도 보내지 않는다 — 사람이 켜지 않은 동안 화면의 내용이 창으로 새지 않게", () =>
+    it("댓글 모드가 꺼져 있으면 누르거나 글을 선택해도 아무것도 보내지 않는다 — 사람이 켜지 않은 동안 화면의 내용이 창으로 새지 않게", () =>
     {
         const page = setup();
 
@@ -201,7 +201,7 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(page.anchors()).toHaveLength(1);
     });
 
-    it("댓글 모드에서 글을 고르면 선택한 글을 보내고, 입력칸 · 비밀번호 칸 안의 선택는 보내지 않는다", () =>
+    it("댓글 모드에서 글을 선택하면 선택한 글을 보내고, 입력칸 · 비밀번호 칸 안의 선택는 보내지 않는다", () =>
     {
         const page = setup();
 
@@ -249,7 +249,7 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(page.posted.filter((message) => message.method === "os/pins-offscreen").map((message) => message.params)).toEqual([{ count: 1 }]);
     });
 
-    it("스스로 고르는 화면이면 흉내는 고르지도 핀을 세우지도 않고 알림만 전한다", () =>
+    it("스스로 선택하는 화면이면 흉내는 선택하지도 핀을 세우지도 않고 알림만 전한다", () =>
     {
         const page = setup();
         const pins = [{ threadId: "th1", anchor: { kind: "point", x: 10, y: 10 } }];

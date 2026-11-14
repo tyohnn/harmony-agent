@@ -22,7 +22,7 @@ import { readRoute } from "./route";
  *
  * ⚠ 공유받은 파일(`&from=`)은 주인 공간에서 읽는다. 읽을 수 있는지는 창구가 판정하고, 읽지 못하면 파일이 없다(`file` 이 없다).
  * ⚠ 「공유」 단추를 보일지(`shares`)와 연 링크 파일(`.link`)의 지금 판을 열 앱(`link`)도 함께 읽는다(2026-11-12). 둘 다 지금 판을 볼 때만 읽고,
- *    공유받은 파일은 다시 공유하지 못하므로 `shares` 를 읽지 않는다. `link` 는 처음 열 때(고른 앱 없이) 저장하는 것이 없는 창구(`POST /api/drive/open`)를 그대로 부른다.
+ *    공유받은 파일은 다시 공유하지 못하므로 `shares` 를 읽지 않는다. `link` 는 처음 열 때(선택한 앱 없이) 저장하는 것이 없는 창구(`POST /api/drive/open`)를 그대로 호출한다.
  */
 export interface OpenFileView
 {
@@ -34,7 +34,7 @@ export interface OpenFileView
     /** 지금 판. 읽지 못하면 없다 */
     readonly file?: DriveFile;
     readonly history: ReadonlyArray<FileVersionRow>;
-    /** 공유 화면(공유할 수 있는지 · 지금 공유 · 고를 수 있는 공간). 읽지 못했거나 이 판에는 「공유」가 없으면 없다 */
+    /** 공유 화면(공유할 수 있는지 · 지금 공유 · 선택할 수 있는 공간). 읽지 못했거나 이 판에는 「공유」가 없으면 없다 */
     readonly shares?: ShareView;
     /** 링크 파일의 지금 판을 열 앱을 처음 정한 결과. 링크 파일이 아니거나 지난 판이면 없다 */
     readonly link?: Sent<LinkOpening>;

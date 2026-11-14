@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { nextWakeAt, planWake } from "./session-wake";
 
-describe("세션의 다시 깨우기 계획", () =>
+describe("세션의 재실행 계획", () =>
 {
     const now = new Date("2026-11-06T03:00:20.000Z");
 
@@ -21,7 +21,7 @@ describe("세션의 다시 깨우기 계획", () =>
         expect(nextWakeAt({}, now)).toBeUndefined();
     });
 
-    it("때를 하나만 받고 범위 밖은 까닭과 함께 거절한다", () =>
+    it("때를 하나만 받고 범위 밖은 이유와 함께 거절한다", () =>
     {
         expect(planWake({}, now)).toEqual({ ok: false, reason: "no_time" });
         expect(planWake({ delayMinutes: 5, cron: "* * * * *" }, now)).toEqual({ ok: false, reason: "both" });

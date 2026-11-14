@@ -9,17 +9,17 @@ import { personOf, type KernelConfig } from "./config";
 import { completeThreadPlan } from "./plans";
 
 /**
- * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 부르거나 사람이 스레드 칸에서 「완료」를 누르면 스레드가 끝난다. 그때 커널이
+ * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 호출하거나 사람이 스레드 칸에서 「완료」를 누르면 스레드가 끝난다. 그때 커널이
  * 코디네이터의 채널 세션에 곧바로 알린다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
  *
  * ⚠ **날짜별 일지(`.channel/요약/<날짜>.md`)는 걷었다**(2026-11-06). 채널의 기억은 그 채널 공간의 메모리(`memory/`)이고, 스레드가 끝났다는 것은
  *    알림으로만 코디네이터에게 가며, 남길 것은 코디네이터가 그 채널의 MEMORY.md 에 적는다. 알림의 한 줄(때 · 링크를 단 제목 · 끝낸 이 · 쓴 파일)은
  *    일지의 줄과 같은 모양이라 그 함수(`digestLine`)를 그대로 쓰고, 시각은 채널의 시간대(`.channel/설정.json`)로 센다.
- * ⚠ **중간 차례는 아무것도 하지 않는다.** 사람에게 되묻거나 아직 하는 중인 차례가 끝나도 코디네이터에게 알리지 않는다.
- * ⚠ **에이전트가 끝낸 스레드는 그 차례가 끝날 때 알린다.** 마지막 답이 `thread.done` 뒤에 오기 때문이다. 알림에는 스레드 · 팀원 · 결과 줄 · 마지막 답
- *    (길면 줄인 것)을 싣고, 그 차례가 실패로 끝났으면 실패의 까닭을 싣는다. 사람이 「완료」를 누르면 그 자리에서 알린다.
- * ⚠ 알림은 채널 세션이 쉬고 있으면 곧바로 깨우고, 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을 한 차례로 넘긴다(`channel-session.ts`). 코디네이터가 끝낸
- *    스레드(코디네이터의 옛 스레드 세션)는 알리지 않는다. 그래서 깨우기의 고리가 서지 않는다.
+ * ⚠ **중간 턴은 아무것도 하지 않는다.** 사람에게 되묻거나 아직 하는 중인 턴이 끝나도 코디네이터에게 알리지 않는다.
+ * ⚠ **에이전트가 끝낸 스레드는 그 턴이 끝날 때 알린다.** 마지막 답이 `thread.done` 뒤에 오기 때문이다. 알림에는 스레드 · 팀원 · 결과 줄 · 마지막 답
+ *    (길면 줄인 것)을 싣고, 그 턴이 실패로 끝났으면 실패의 이유를 싣는다. 사람이 「완료」를 누르면 그 자리에서 알린다.
+ * ⚠ 알림은 채널 세션이 쉬고 있으면 곧바로 실행하고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로 넘긴다(`channel-session.ts`). 코디네이터가 끝낸
+ *    스레드(코디네이터의 옛 스레드 세션)는 알리지 않는다. 그래서 실행하기의 고리가 서지 않는다.
  */
 /** 끝난 스레드를 알림으로 넘긴 기록 */
 export interface ThreadRecord
@@ -45,7 +45,7 @@ const parsed = (text: string): unknown =>
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 그 사건들에서 os 서버의 `drive_write` 가 새 판을 쓴 파일 */
+/** 그 이벤트들에서 os 서버의 `drive_write` 가 새 판을 쓴 파일 */
 export const writtenFiles = (events: ReadonlyArray<SessionEvent>): ReadonlyArray<WrittenFile> =>
     events.flatMap((event): ReadonlyArray<WrittenFile> =>
     {
@@ -62,7 +62,7 @@ export const writtenFiles = (events: ReadonlyArray<SessionEvent>): ReadonlyArray
             : [];
     });
 
-/** 세션의 마지막 차례(마지막 사람의 말부터 끝까지) */
+/** 세션의 마지막 턴(마지막 사람의 메시지부터 끝까지) */
 const lastTurn = (events: ReadonlyArray<Timed>): ReadonlyArray<Timed> =>
 {
     const starts = events.flatMap(({ event }, at) => (event.kind === "user.said" ? [at] : []));
@@ -70,7 +70,7 @@ const lastTurn = (events: ReadonlyArray<Timed>): ReadonlyArray<Timed> =>
     return events.slice(starts.at(-1) ?? 0);
 };
 
-/** 그 차례에서 `thread.done` 이 성공했는가 */
+/** 그 턴에서 `thread.done` 이 성공했는가 */
 const doneIn = (events: ReadonlyArray<SessionEvent>): boolean =>
     events.some((event) => event.kind === "tool.called" && event.name === "mcp__os__thread_done" && events.some((each) => each.kind === "tool.returned" && each.toolUseId === event.toolUseId && !each.isError));
 
@@ -93,7 +93,7 @@ const finishThread = async (
     const parts = { at: now, channel: info.key, title, agent: end.by ?? end.agent, href: threadHref(info.scope, root.id), files: latestFiles(end.files), failed: end.error !== undefined };
     // ⚠ 알림의 줄에는 결과를 싣지 않는다. 결과는 알림의 칸(`result`)이 따로 들고 브리핑이 한 줄로 적는다
     const line = digestLine(parts, rhythm.timezone);
-    // ⚠ 코디네이터의 자기 스레드(2026-11-11)가 끝나면 알린다. 채널 세션과 따로 돈 일이라 채널 세션이 결과를 알아야 한다
+    // ⚠ 코디네이터의 자기 스레드(2026-11-11)가 끝나면 알린다. 채널 세션과 따로 실행된 일이라 채널 세션이 결과를 알아야 한다
     const byCoordinator = closure.by.type === "instance" && closure.by.instanceId === info.coordinator?.instanceId && end.own !== true;
     const noted = info.coordinator === undefined || byCoordinator
         ? undefined
@@ -113,8 +113,8 @@ const finishThread = async (
 };
 
 /**
- * 스레드 세션의 차례가 끝났을 때 부른다(`turns.ts`). 그 차례에서 에이전트가 `thread.done` 으로 스레드를 끝냈으면 코디네이터에게 알린다.
- * 중간 차례(끝내지 않은 차례) · 채널 스레드의 세션이 아닌 세션 · 장부에 그 배포가 끝낸 기록이 없는 차례는 `undefined` 다.
+ * 스레드 세션의 턴이 끝났을 때 호출한다(`turns.ts`). 그 턴에서 에이전트가 `thread.done` 으로 스레드를 끝냈으면 코디네이터에게 알린다.
+ * 중간 턴(끝내지 않은 턴) · 채널 스레드의 세션이 아닌 세션 · 장부에 그 배포가 끝낸 기록이 없는 턴은 `undefined` 다.
  */
 export const recordThreadTurn = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<ThreadRecord | undefined> =>
 {
@@ -149,9 +149,9 @@ export type Completed =
     | { readonly kind: "completed"; readonly record: ThreadRecord }
     /** 없는 스레드이거나 볼 수 없는 채널이다 */
     | { readonly kind: "missing" }
-    /** 그 채널의 구성원이 아니다. 완료는 코디네이터를 깨우므로 에이전트를 부르는 것과 같이 구성원만 누른다(12b) */
+    /** 그 채널의 구성원이 아니다. 완료는 코디네이터를 실행하므로 에이전트를 멘션하는 것과 같이 구성원만 누른다(12b) */
     | { readonly kind: "not-member" }
-    /** 사람이 부르지 않았다 */
+    /** 사람이 호출하지 않았다 */
     | { readonly kind: "invalid" };
 
 /**

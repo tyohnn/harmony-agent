@@ -12,10 +12,10 @@ import type { ConnectBusy } from "./ConnectSheet";
 
 /**
  * MCP 탭의 커넥터 일(다시 스캔 · 도메인 확인 · 등록 · OAuth 연결하기와 끊기)과 그 진행 · 알림. 끝나면 커넥터 목록을 다시 읽고(`reload`) 제출의 검사도
- * 다시 부른다(`onChanged`).
+ * 다시 호출한다(`onChanged`).
  *
- * ⚠ 「연결하기」는 인가 서버로 떠났다가 콘솔의 콜백을 지나 `?tab=mcp&connector-connect=<까닭>` 으로 돌아온다. 돌아오면 까닭을 알리고(`onReturned`)
- *    주소의 표시를 지워 새로 고쳐도 다시 뜨지 않게 한다.
+ * ⚠ 「연결하기」는 인가 서버로 떠났다가 콘솔의 콜백을 지나 `?tab=mcp&connector-connect=<이유>` 으로 돌아온다. 돌아오면 이유를 알리고(`onReturned`)
+ *    주소의 표시를 삭제해 새로 고쳐도 다시 뜨지 않게 한다.
  */
 const Registered = Schema.Struct({ connector: Schema.Struct({ id: Schema.String }) });
 
@@ -36,7 +36,7 @@ export function useConnectorActions({ row, version, reload, onChanged, onReturne
     const [note, setNote] = useState<string | null>(null);
     const server = version.read.server;
 
-    // 인가 서버에서 돌아왔으면 그 까닭을 알리고 시트를 연다. 주소의 표시는 지워 새로 고쳐도 다시 뜨지 않게 한다
+    // 인가 서버에서 돌아왔으면 그 이유를 알리고 시트를 연다. 주소의 표시는 삭제해 새로 고쳐도 다시 뜨지 않게 한다
     useEffect(() =>
     {
         const url = new URL(window.location.href);

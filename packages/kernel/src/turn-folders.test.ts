@@ -19,7 +19,7 @@ import { prepareTurnFolders } from "./turn-folders";
 import { workspacePath } from "./workspace";
 
 /**
- * 실물 차례 앞의 작업 폴더(2026-11-08). 배포의 자리와 배포 없는 세션의 폴더가 처음 설 때 환경의 저장소로 서고, 받지 못하면 차례를 시작하지 않는다.
+ * 실물 턴 앞의 작업 폴더(2026-11-08). 배포의 자리와 배포 없는 세션의 폴더가 처음 설 때 환경의 저장소로 서고, 받지 못하면 턴을 시작하지 않는다.
  * 깃허브는 가짜다.
  */
 const temp = tempRoot("kernel-turn-folders-");
@@ -70,9 +70,9 @@ const dmTurn = (instanceId: string, person: string): { id: string; instanceId: s
 
 const firstCommit = (dir: string): string => execFileSync("git", ["log", "--format=%s"], { cwd: dir, encoding: "utf8" }).trim();
 
-describe("실물 차례 앞의 작업 폴더", () =>
+describe("실물 턴 앞의 작업 폴더", () =>
 {
-    it("저장소를 고른 환경의 자리는 작업 폴더가 그 저장소로 선다", async () =>
+    it("저장소를 선택한 환경의 자리는 작업 폴더가 그 저장소로 선다", async () =>
     {
         const deployment = await deploy("웹 비서", await environmentWith("웹", web));
         const turn = dmTurn(deployment, "사람-1");
@@ -85,7 +85,7 @@ describe("실물 차례 앞의 작업 폴더", () =>
         expect(firstCommit(turn.cwd)).toBe(`저장소 pax-humana/web@main (${"1".repeat(12)})`);
     });
 
-    it("저장소를 고르지 않은 환경은 지금처럼 본보기로 선다", async () =>
+    it("저장소를 선택하지 않은 환경은 지금처럼 본보기로 선다", async () =>
     {
         const deployment = await deploy("본보기 비서", await environmentWith("본보기"));
         const turn = dmTurn(deployment, "사람-1");
@@ -97,12 +97,12 @@ describe("실물 차례 앞의 작업 폴더", () =>
         expect(firstCommit(turn.cwd)).toBe("본보기 저장소");
     });
 
-    it("설치가 풀렸거나 저장소에 닿지 못하면 차례를 시작하지 않고 해요체로 까닭을 알린다", async () =>
+    it("설치가 풀렸거나 저장소에 닿지 못하면 턴을 시작하지 않고 해요체로 이유를 알린다", async () =>
     {
         const deployment = await deploy("비밀 비서", await environmentWith("비밀", { type: "github", owner: "pax-humana", name: "secret" }));
         const turn = dmTurn(deployment, "사람-1");
 
-        expect(await prepareTurnFolders(turn, config, fake.github, fake.deps)).toEqual({ kind: "unavailable", reason: "깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 사용자 지정 › 깃허브의 「저장소 고르기」에서 이 저장소를 골라 주세요." });
+        expect(await prepareTurnFolders(turn, config, fake.github, fake.deps)).toEqual({ kind: "unavailable", reason: "깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 사용자 지정 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요." });
         expect(existsSync(turn.cwd)).toBe(false);
 
         await store.clearGithubInstallation(config.tenantId);
@@ -138,7 +138,7 @@ describe("실물 차례 앞의 작업 폴더", () =>
         expect(existsSync(join(first.cwd, "api.txt"))).toBe(false);
     });
 
-    it("배포 없는 세션은 조직의 기본 환경이 고른 저장소로 세션의 폴더가 선다", async () =>
+    it("배포 없는 세션은 조직의 기본 환경이 선택한 저장소로 세션의 폴더가 선다", async () =>
     {
         const fallback = await defaultEnvironmentOf(config);
 

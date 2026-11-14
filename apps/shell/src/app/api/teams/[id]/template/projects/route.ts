@@ -5,7 +5,7 @@ import { openProjectFromTemplate, personOf } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 팀이 도는 템플릿으로 프로젝트 열기. 그 팀이 연 팀이 되고 코디네이터는 팀 코디네이터이며, 프로젝트 공간에 폴더와 템플릿 파일이 서고 첫 메시지가 있으면
+ * 팀이 실행되는 템플릿으로 프로젝트 열기. 그 팀이 연 팀이 되고 코디네이터는 팀 코디네이터이며, 프로젝트 공간에 폴더와 템플릿 파일이 서고 첫 메시지가 있으면
  * 프로젝트 채널 본문에 서서 코디네이터의 채널 세션이 받는다(`openProjectFromTemplate`). `threadId` 는 그 메시지(스레드의 뿌리)의 번호다.
  *
  * ⚠ 템플릿 파일을 쓰는 사람은 창의 사람이다. 그 프로젝트 공간에 쓸 수 없으면 403 이다.

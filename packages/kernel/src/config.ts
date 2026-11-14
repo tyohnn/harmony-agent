@@ -11,18 +11,18 @@ import { changeBus, signalingStore } from "./changes";
  *
  * | 변수 | 뜻 |
  * |---|---|
- * | `KERNEL_MODE` | `real` 이면 Agent SDK 를 실물로 돌리고 녹취를 남긴다. 그 밖에는 녹취를 재생한다 |
- * | `KERNEL_MODEL` | 실물 세션의 모델. 비우면 열쇠의 길에 맞춰 Claude Opus 5.5 를 쓴다 |
- * | `KERNEL_REPLAY_SPEED` | 재생 속도. 녹취의 사건 사이 간격을 이 값으로 나눈다. `0` 이면 기다리지 않는다 |
- * | `CLAUDE_API_KEY` | Console 에서 발급한 열쇠. 있으면 Anthropic 에 바로 간다. 사람이 이 이름으로 환경에 넣었다 |
- * | `ANTHROPIC_API_KEY` | 위 열쇠가 없을 때 쓰는 Console 열쇠. SDK 가 원래 읽는 이름이다 |
- * | `AI_GATEWAY_API_KEY` | Console 열쇠가 하나도 없을 때만 Vercel AI Gateway 를 지난다 |
+ * | `KERNEL_MODE` | `real` 이면 Agent SDK 를 실물로 실행하고 녹취를 남긴다. 그 밖에는 녹취를 재생한다 |
+ * | `KERNEL_MODEL` | 실물 세션의 모델. 비우면 키의 길에 맞춰 Claude Opus 5.5 를 쓴다 |
+ * | `KERNEL_REPLAY_SPEED` | 재생 속도. 녹취의 이벤트 사이 간격을 이 값으로 나눈다. `0` 이면 기다리지 않는다 |
+ * | `CLAUDE_API_KEY` | Console 에서 발급한 키. 있으면 Anthropic 에 바로 간다. 사람이 이 이름으로 환경에 넣었다 |
+ * | `ANTHROPIC_API_KEY` | 위 키가 없을 때 쓰는 Console 키. SDK 가 원래 읽는 이름이다 |
+ * | `AI_GATEWAY_API_KEY` | Console 키가 하나도 없을 때만 Vercel AI Gateway 를 지난다 |
  *
  * ⚠ **SDK 에 넘기는 환경 변수를 새로 짠다.** 이 서버를 클로드 코드 안에서 띄우면 바깥 세션의 `CLAUDE*` · `ANTHROPIC_*`
- *    변수가 그대로 따라와 SDK 가 띄우는 클로드 코드가 바깥 세션의 설정과 열쇠를 집는다. 그 변수들을 걷고 우리 것만 싣는다.
- * ⚠ **Console 열쇠를 게이트웨이보다 먼저 쓴다**(2026-11-04 사람의 요청). 어느 이름으로 넣었든 SDK 에는 `ANTHROPIC_API_KEY`
+ *    변수가 그대로 따라와 SDK 가 띄우는 클로드 코드가 바깥 세션의 설정과 키를 집는다. 그 변수들을 걷고 우리 것만 싣는다.
+ * ⚠ **Console 키를 게이트웨이보다 먼저 쓴다**(2026-11-04 사람의 요청). 어느 이름으로 넣었든 SDK 에는 `ANTHROPIC_API_KEY`
  *    로 넘긴다. 클라우드 환경에 넣은 변수는 새 세션부터 보이므로, 이미 떠 있는 컨테이너에서는 게이트웨이로 떨어질 수 있다.
- * ⚠ **`CLAUDE_CONFIG_DIR` 을 저장소 안으로 돌린다.** 세션의 기록(JSONL)이 사람의 `~/.claude` 에 섞이지 않고
+ * ⚠ **`CLAUDE_CONFIG_DIR` 을 저장소 안으로 실행한다.** 세션의 기록(JSONL)이 사람의 `~/.claude` 에 섞이지 않고
  *    `.sessions/.claude` 에 쌓인다. 2단계의 세션 목록이 이 자리를 읽는다.
  */
 export type KernelMode = "real" | "replay";
@@ -31,7 +31,7 @@ export type KeyRoute = "anthropic" | "gateway" | "none";
 
 export interface KernelEnv
 {
-    /** 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 장부. 창이 띄울 때 `installStore` 로 넣는다 */
+    /** 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 장부. 창이 띄울 때 `installStore` 로 넣는다 */
     readonly store: Store;
     /** 드라이브 파일의 바이트를 두는 저장소. 창이 띄울 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
     readonly bytes: ByteStore;
@@ -45,10 +45,10 @@ export interface KernelEnv
     readonly reviewEmail?: string;
 }
 
-/** 한 번 부르는 데 쓰는 설정. 장부의 읽기 · 쓰기는 모두 `tenantId` 로 좁히고, 누가 불렀는지는 `principal` 이 말한다 */
+/** 한 번 호출하는 데 쓰는 설정. 장부의 읽기 · 쓰기는 모두 `tenantId` 로 좁히고, 누가 호출했는지는 `principal` 이 말한다 */
 export interface KernelConfig extends KernelEnv
 {
-    /** 부르는 조직. 관문이나 장부의 줄이 정해 넘긴다 */
+    /** 호출하는 조직. 관문이나 장부의 줄이 정해 넘긴다 */
     readonly tenantId: string;
     readonly principal: Principal;
     /**
@@ -57,17 +57,17 @@ export interface KernelConfig extends KernelEnv
      */
     readonly appCredentials?: AppCredentialAccess;
     /**
-     * 이 부름이 실을 자격 증명의 주인. 세션 · 배포에 묶인 부름은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 부른 사람의 줄(사람 없이
-     * 도는 길은 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
+     * 이 부름이 실을 자격 증명의 주인. 세션 · 배포에 묶인 부름은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 호출한 사람의 줄(사람 없이
+     * 실행되는 길은 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
      */
     readonly credentialHolder?: CredentialHolder;
     /**
-     * 이 부름을 한 배포. 채널 · 조직의 자리에서 부르면 그 배포의 에이전트 계정을 청중의 줄보다 먼저 싣는다(`callChain`). 배포가 연 세션의 부름과 배포에
+     * 이 부름을 한 배포. 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정을 청중의 줄보다 먼저 싣는다(`callChain`). 배포가 연 세션의 부름과 배포에
      * 묶인 부름에만 있다
      */
     readonly credentialActor?: string;
     /**
-     * 주인의 줄만 싣는다(2026-11-06). 드라이브의 링크를 사람이 열 때처럼 그 사람의 연결로만 부르는 길이 켠다. 주인의 줄이 없어도 조직 공개 줄로 내려가지
+     * 주인의 줄만 싣는다(2026-11-06). 드라이브의 링크를 사람이 열 때처럼 그 사람의 연결로만 호출하는 길이 켠다. 주인의 줄이 없어도 조직 공개 줄로 내려가지
      * 않고 연결하지 않은 것으로 답한다(`activeCredential`)
      */
     readonly credentialHolderOnly?: true;
@@ -81,7 +81,7 @@ const DEFAULT_MODEL: Readonly<Record<KeyRoute, string>> = {
     none: "claude-opus-5-5",
 };
 
-// ⚠ `CLAUDE_API_KEY` 도 이 무늬에 걸려 걷힌다. 열쇠는 `keyEnv` 가 `ANTHROPIC_API_KEY` 로 다시 싣는다
+// ⚠ `CLAUDE_API_KEY` 도 이 무늬에 걸려 걷힌다. 키는 `keyEnv` 가 `ANTHROPIC_API_KEY` 로 다시 싣는다
 const INHERITED = /^(CLAUDE|ANTHROPIC_|AI_GATEWAY_)/;
 
 /** `turbo.json` 이 있는 첫 조상 폴더. 창은 `apps/shell` 에서 뜨므로 거기서부터 올라간다 */
@@ -104,7 +104,7 @@ export const findRoot = (from: string): string =>
     return dir;
 };
 
-/** Console 열쇠. `CLAUDE_API_KEY` 를 먼저 보고 없으면 `ANTHROPIC_API_KEY` 를 본다 */
+/** Console 키. `CLAUDE_API_KEY` 를 먼저 보고 없으면 `ANTHROPIC_API_KEY` 를 본다 */
 const consoleKey = (env: NodeJS.ProcessEnv): string =>
     (env.CLAUDE_API_KEY ?? "") !== "" ? (env.CLAUDE_API_KEY ?? "") : (env.ANTHROPIC_API_KEY ?? "");
 
@@ -144,16 +144,16 @@ export const LOCAL_USER: { readonly id: string; readonly name: string } = { id: 
 
 const LOCAL_MEMBER: Omit<Member, "tenantId"> = { userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 
-/** 로컬 조직의 소유자로 부르는 사람. 커널 테스트가 쓴다 */
+/** 로컬 조직의 소유자로 호출하는 사람. 커널 테스트가 쓴다 */
 export const LOCAL_OWNER: Principal = { kind: "person", userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 
 // ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 장부를 쓴다. 장부는 프로세스에 하나이고 요청마다 바뀌지 않는다
 const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; osPlaygroundBytes?: ByteStore };
 
 /**
- * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
+ * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
  *
- * ⚠ 넣지 않으면 메모리 장부로 돈다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
+ * ⚠ 넣지 않으면 메모리 장부로 실행된다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
  */
 export const installStore = async (store: Store): Promise<void> =>
 {
@@ -165,7 +165,7 @@ export const installStore = async (store: Store): Promise<void> =>
     holder.osPlaygroundLedger = signalingStore(store, notifyChange);
 };
 
-// ⚠ 채널에 닿는 쓰기마다 「바뀌었음」을 알린다(`changes.ts`). 버스는 알릴 때 고르므로 장부를 넣은 뒤에 버스를 넣어도 된다
+// ⚠ 채널에 닿는 쓰기마다 「바뀌었음」을 알린다(`changes.ts`). 버스는 알릴 때 선택하므로 장부를 넣은 뒤에 버스를 넣어도 된다
 const notifyChange = (tenantId: string): void => changeBus().publish(tenantId);
 
 const ledger = (): Store =>
@@ -176,8 +176,8 @@ const ledger = (): Store =>
 };
 
 /**
- * 커널이 쓸 바이트 저장소를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`, 고르기는 `@os-playground/store` 의
- * `chooseByteStore`). 넣지 않으면 메모리 저장소로 돈다.
+ * 커널이 쓸 바이트 저장소를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 선택하기는 `@os-playground/store` 의
+ * `chooseByteStore`). 넣지 않으면 메모리 저장소로 실행된다.
  */
 export const installByteStore = (bytes: ByteStore): void =>
 {
@@ -192,10 +192,10 @@ const byteStore = (): ByteStore =>
 };
 
 /**
- * 장부에 로컬 조직과 그 소유자가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다.
+ * 장부에 로컬 조직과 그 소유자가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 호출한다.
  *
  * ⚠ 로컬이 아닌 조직은 세운 쪽(시드 · 조직 만들기)이 이름과 함께 이미 세웠다. 여기서 다시 세우면 그 이름이 번호로 덮이므로
- *    건드리지 않는다. 템플릿을 다른 조직에 넣을 때 그 조직의 설정으로 커널을 부르는 것이 그 자리다.
+ *    건드리지 않는다. 템플릿을 다른 조직에 넣을 때 그 조직의 설정으로 커널을 호출하는 것이 그 자리다.
  */
 export const ensureTenant = async (config: KernelConfig): Promise<void> =>
 {
@@ -232,20 +232,20 @@ export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = pr
 };
 
 /**
- * 한 번 부르는 데 쓰는 설정. 프로세스의 설정에 부르는 조직과 부르는 쪽을 더한다.
+ * 한 번 호출하는 데 쓰는 설정. 프로세스의 설정에 호출하는 조직과 호출하는 쪽을 더한다.
  *
- * ⚠ **조직은 요청마다 경계에서 넘긴다.** 창의 창구는 관문이 확정한 사람으로, 사람 없이 도는 길은 장부의 줄이나 서명한 열쇠가 정한
- *    조직의 시스템으로 이 함수를 부른다. 모듈 스코프에 조직을 두지 않는다(`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
+ * ⚠ **조직은 요청마다 경계에서 넘긴다.** 창의 창구는 관문이 확정한 사람으로, 사람 없이 실행되는 길은 장부의 줄이나 서명한 키가 정한
+ *    조직의 시스템으로 이 함수를 호출한다. 모듈 스코프에 조직을 두지 않는다(`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
  */
 export const kernelFor = (tenantId: string, principal: Principal, env: KernelEnv = kernelEnv()): KernelConfig => ({ ...env, tenantId, principal });
 
-/** 사람 없이 도는 길의 설정. 조직은 부르는 쪽이 장부의 줄이나 서명한 열쇠에서 읽어 넘긴다 */
+/** 사람 없이 실행되는 길의 설정. 조직은 호출하는 쪽이 장부의 줄이나 서명한 키에서 읽어 넘긴다 */
 export const systemKernel = (tenantId: string, via: SystemPath, env: KernelEnv = kernelEnv()): KernelConfig => kernelFor(tenantId, systemPrincipal(via), env);
 
 /**
- * 사람의 쿠키 없이 들어온 길의 설정. 장부의 줄(배포 · 앱 이벤트 구독)이 정한 조직의 시스템으로 부른다. 없는 줄이면 `undefined` 다.
+ * 사람의 쿠키 없이 들어온 길의 설정. 장부의 줄(배포 · 앱 이벤트 구독)이 정한 조직의 시스템으로 호출한다. 없는 줄이면 `undefined` 다.
  *
- * ⚠ 번호가 어느 조직의 줄인지 밝히지 않도록, 부르는 쪽은 없는 줄을 틀린 서명과 같은 답으로 돌려준다.
+ * ⚠ 번호가 어느 조직의 줄인지 밝히지 않도록, 호출하는 쪽은 없는 줄을 틀린 서명과 같은 답으로 돌려준다.
  */
 export const kernelForRow = async (row: TenantRow, via: SystemPath, env: KernelEnv = kernelEnv()): Promise<KernelConfig | undefined> =>
 {
@@ -254,7 +254,7 @@ export const kernelForRow = async (row: TenantRow, via: SystemPath, env: KernelE
     return tenantId === undefined ? undefined : systemKernel(tenantId, via, env);
 };
 
-/** 조직마다 시스템으로 차례로 부른다. 일정 · 채널의 하루처럼 사람 없이 모든 조직을 도는 길이 쓴다 */
+/** 조직마다 시스템으로 차례로 호출한다. 일정 · 채널의 하루처럼 사람 없이 모든 조직을 실행하는 길이 쓴다 */
 export const eachTenant = async <T>(env: KernelEnv, via: SystemPath, work: (config: KernelConfig) => Promise<T>): Promise<ReadonlyArray<T>> =>
 {
     const results: Array<T> = [];
@@ -267,9 +267,9 @@ export const eachTenant = async <T>(env: KernelEnv, via: SystemPath, work: (conf
     return results;
 };
 
-/** 부른 사람. 시스템이 불렀으면 `undefined` 다 */
+/** 호출한 사람. 시스템이 호출했으면 `undefined` 다 */
 export const personOf = (config: Pick<KernelConfig, "principal">): { readonly userId: string; readonly name: string } | undefined =>
     config.principal.kind === "person" ? { userId: config.principal.userId, name: config.principal.name } : undefined;
 
-/** 로컬 조직의 소유자로 부르는 설정. 커널 테스트와 로컬 개발의 받침이다 */
+/** 로컬 조직의 소유자로 호출하는 설정. 커널 테스트와 로컬 개발의 받침이다 */
 export const localConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig => kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv(env, cwd));

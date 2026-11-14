@@ -18,7 +18,7 @@ const callOf = (events: ReadonlyArray<SessionEvent>) =>
 
 describe("앱 도구 호출의 화면 상태", () =>
 {
-    it("app.call 이 먼저 오면 도구 호출을 세우고, 화면 틀이 있으면 답을 기다리는 화면을 붙인다", () =>
+    it("app.call 이 먼저 오면 도구 호출을 세우고, 화면 프레임이 있으면 답을 기다리는 화면을 붙인다", () =>
     {
         expect(callOf([started, said, call])).toMatchObject({
             id: "t1",
@@ -56,19 +56,19 @@ describe("앱 도구 호출의 화면 상태", () =>
         expect(done?.widget?.pending).toBeUndefined();
     });
 
-    it("기다리던 화면의 도구가 실패하거나 거부되면 화면은 취소되고, 차례를 멈추면 멈춘 이유으로 취소된다", () =>
+    it("기다리던 화면의 도구가 실패하거나 거부되면 화면은 취소되고, 턴을 멈추면 멈춘 이유으로 취소된다", () =>
     {
         expect(callOf([started, said, call, called, { kind: "tool.returned", toolUseId: "t1", output: "오류", isError: true }])?.widget).toMatchObject({ cancelled: "tool call failed" });
         expect(callOf([started, said, call, called, { kind: "turn.interrupted" }])?.widget).toMatchObject({ cancelled: "turn interrupted" });
         expect(callOf([started, said, call, called, { kind: "permission.asked", requestId: "p1", toolUseId: "t1", toolName: "mcp__todo__add_card", input: {} }, { kind: "permission.answered", requestId: "p1", decision: "deny" }, { kind: "tool.returned", toolUseId: "t1", output: "거부", isError: true }])?.widget).toMatchObject({ cancelled: "permission denied" });
     });
 
-    it("화면 상태의 modelContent 는 다음 말까지 모델에 보낼 문맥으로 남고, imageIds 는 글에 섞지 않고 문맥의 그림 번호로 둔다. 사람이 말하면 비운다", () =>
+    it("화면 상태의 modelContent 는 다음 메시지까지 모델에 보낼 문맥으로 남고, imageIds 는 글에 섞지 않고 문맥의 그림 번호로 둔다. 사람이 말하면 비운다", () =>
     {
-        const saved: SessionEvent = { kind: "app.state", toolUseId: "t1", state: { modelContent: "「우유 사기」를 골랐어요", privateContent: { tab: 2 }, imageIds: ["file_1", 3] } };
+        const saved: SessionEvent = { kind: "app.state", toolUseId: "t1", state: { modelContent: "「우유 사기」를 선택했어요", privateContent: { tab: 2 }, imageIds: ["file_1", 3] } };
         const view = fold([started, said, call, called, widget, saved]);
 
-        expect(view.appContext).toEqual([{ appId: "todo", toolUseId: "t1", source: "state", text: "「우유 사기」를 골랐어요", images: ["file_1"] }]);
+        expect(view.appContext).toEqual([{ appId: "todo", toolUseId: "t1", source: "state", text: "「우유 사기」를 선택했어요", images: ["file_1"] }]);
         expect(fold([started, said, call, called, widget, saved, { kind: "user.said", text: "다음" }]).appContext).toEqual([]);
     });
 
@@ -94,7 +94,7 @@ describe("앱 도구 호출의 화면 상태", () =>
             called,
             widget,
             { kind: "app.context", appId: "todo", toolUseId: "t1", text: "끝낸 카드가 있어요" },
-            { kind: "app.state", toolUseId: "t1", state: { modelContent: "골랐어요" } },
+            { kind: "app.state", toolUseId: "t1", state: { modelContent: "선택했어요" } },
         ]);
 
         expect(view.appContext.map((context) => context.source ?? "context")).toEqual(["context", "state"]);

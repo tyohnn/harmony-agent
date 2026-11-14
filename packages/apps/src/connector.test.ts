@@ -44,7 +44,7 @@ describe("정준 주소", () =>
         expect(connectorKey("https://mcp.example.com")).not.toBe(connectorKey("https://mcp.example.com/mcp"));
     });
 
-    it("틀의 주소도 키가 되고, 변수 자리는 그대로 남는다", () =>
+    it("프레임의 주소도 키가 되고, 변수 자리는 그대로 남는다", () =>
     {
         expect(connectorKey("https://MCP.supabase.com/mcp/?project_ref={project_ref}")).toBe("https://mcp.supabase.com/mcp?project_ref={project_ref}");
     });
@@ -56,7 +56,7 @@ describe("정준 주소", () =>
     });
 });
 
-describe("주소 틀", () =>
+describe("주소 프레임", () =>
 {
     const supabase = catalogConnector(CONNECTOR_CATALOG.find((entry) => entry.slug === "supabase") ?? CONNECTOR_CATALOG[0]!, "2026-11-05T00:00:00.000Z");
 
@@ -75,7 +75,7 @@ describe("주소 틀", () =>
         expect(fillUrl(sentry, { org: "acme", project: "web" })).toEqual({ ok: true, url: "https://mcp.sentry.dev/mcp/acme/web" });
     });
 
-    it("채운 주소는 틀의 origin 을 벗어나지 못한다. 값은 한 마디로 들어가 경로나 호스트를 바꾸지 못한다", () =>
+    it("채운 주소는 프레임의 origin 을 벗어나지 못한다. 값은 한 마디로 들어가 경로나 호스트를 바꾸지 못한다", () =>
     {
         const tricky = { url: "https://mcp.example.com/{tenant}/mcp", variables: [{ name: "tenant", label: "테넌트", required: true }] };
         const hosted = { url: "https://{host}/mcp", variables: [{ name: "host", label: "호스트", required: true }] };
@@ -92,7 +92,7 @@ describe("주소 틀", () =>
 
 describe("커넥터로 지은 매니페스트", () =>
 {
-    it("커넥터만으로 지은 매니페스트는 권한이 비어 있고, 서버에 사건이 있으면 agent.wake 만 청한다", () =>
+    it("커넥터만으로 지은 매니페스트는 권한이 비어 있고, 서버에 이벤트가 있으면 agent.wake 만 청한다", () =>
     {
         expect(connectorManifest(base, base.url)).toEqual({ id: "todo-cards", name: "할 일 카드", server: { url: "https://todo.example.com/mcp" }, permissions: [] });
         expect(connectorManifest(base, base.url, { events: true }).permissions).toEqual(["agent.wake"]);
@@ -133,7 +133,7 @@ describe("스캔 읽기", () =>
         expect(authOfStatus(502)).toBe("unknown");
     });
 
-    it("서버의 도구 한 줄에서 제목 · 세 힌트 · 화면 틀을 읽는다", () =>
+    it("서버의 도구 한 줄에서 제목 · 세 힌트 · 화면 프레임을 읽는다", () =>
     {
         expect(scannedTool({ name: "list_cards", title: "카드 목록", annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }, _meta: { ui: { resourceUri: "ui://cards" } } }))
             .toEqual({ name: "list_cards", title: "카드 목록", annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }, widget: true });
@@ -224,7 +224,7 @@ describe("개발자가 등록하는 커넥터", () =>
         expect(readConnectorRegistration({ url: " https://todo.example.com/mcp ", name: " 할 일 카드 ", slug: "todo-cards" })).toEqual({ ok: true, value: { url: "https://todo.example.com/mcp", name: "할 일 카드", slug: "todo-cards" } });
     });
 
-    it("개발자의 주소에는 틀을 받지 않고, https 가 아니면 거절한다(루프백은 받는다)", () =>
+    it("개발자의 주소에는 프레임을 받지 않고, https 가 아니면 거절한다(루프백은 받는다)", () =>
     {
         expect(readConnectorRegistration({ url: "https://x.example.com/{a}", name: "a", slug: "aa" })).toMatchObject({ ok: false });
         expect(readConnectorRegistration({ url: "http://x.example.com/mcp", name: "a", slug: "aa" })).toEqual({ ok: false, reason: "서버 주소는 https 로 시작해야 해요." });

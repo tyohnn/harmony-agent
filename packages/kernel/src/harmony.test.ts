@@ -104,7 +104,7 @@ describe("하모니의 고용", () =>
         expect(everyone?.leadInstanceId).toBe(id);
     });
 
-    it("foundTenant 를 다시 불러도 하모니는 「전체」 팀에 한 번만 서고 코디네이터도 그대로다", async () =>
+    it("foundTenant 를 다시 호출해도 하모니는 「전체」 팀에 한 번만 서고 코디네이터도 그대로다", async () =>
     {
         const env = fresh();
         const config = await founded(env);
@@ -224,7 +224,7 @@ describe("「전체」 팀의 하모니", () =>
         expect((await everyoneOf(config))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
     });
 
-    it("팀원 화면의 「팀에서 빼기」는 빼기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 다른 배포는 뺀다", async () =>
+    it("팀원 화면의 「팀에서 제거하기」는 제거하기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 다른 배포는 뺀다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
@@ -260,7 +260,7 @@ describe("「전체」 팀의 하모니", () =>
     });
 });
 
-describe("조직은 하모니를 깨우는 길을 열지 못한다", () =>
+describe("조직은 하모니를 실행하는 길을 열지 못한다", () =>
 {
     it("하모니의 웹훅 비밀 · 앱 이벤트 구독을 거절하고, 초기 메시지가 없어 지금 실행도 서지 않는다", async () =>
     {

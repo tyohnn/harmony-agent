@@ -12,7 +12,7 @@ import { loggedAs } from "../failure";
  * 보인다. 클로드 코드의 작업 목록(`TaskCreate`)은 그 세션 안의 것이라 그대로 두고, 이 계획은 채널에 남아 여러 스레드가 함께 본다.
  *
  * - `plan.view`: 구성원이고 그 세션의 청중이 볼 수 있는 채널의 계획을 읽는다. 채널을 비우면 그런 채널 모두다. 묻지 않는다.
- * - `plan.update`: 그 채널의 코디네이터만 더하고 고치고 지운다. 맡은 이는 그 채널의 에이전트 구성원이고, 스레드를 짝지으면 그 스레드가 끝날 때 끝남이 된다.
+ * - `plan.update`: 그 채널의 코디네이터만 더하고 고치고 삭제한다. 맡은 이는 그 채널의 에이전트 구성원이고, 스레드를 짝지으면 그 스레드가 끝날 때 끝남이 된다.
  *
  * ⚠ 쓰기는 채널 도구와 같은 청중 규칙을 따른다(`widerThanAudience` · DM 에서 묻기 `widensChannel`).
  */
@@ -20,11 +20,11 @@ const status = Schema.Literals(PLAN_STATUSES).annotate({ description: "pending(�
 
 const title = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(PLAN_TITLE_LIMIT)).annotate({ description: "작업 한 줄. 명령형으로 적는다(「카피 쓰기」)" });
 
-const activeForm = Schema.String.check(Schema.isMaxLength(PLAN_TITLE_LIMIT)).annotate({ description: "하는 중일 때 보일 말(「카피를 쓰는 중」). 빈 글이면 지운다" });
+const activeForm = Schema.String.check(Schema.isMaxLength(PLAN_TITLE_LIMIT)).annotate({ description: "하는 중일 때 보일 말(「카피를 쓰는 중」). 빈 글이면 삭제한다" });
 
-const owner = Schema.String.annotate({ description: "맡은 에이전트 구성원의 이름이나 배포 번호(agent_list). 빈 글이면 지운다" });
+const owner = Schema.String.annotate({ description: "맡은 에이전트 구성원의 이름이나 배포 번호(agent_list). 빈 글이면 삭제한다" });
 
-const thread = Schema.String.annotate({ description: "짝지을 스레드의 뿌리 메시지 번호(thread_open 의 답 · channel_read). 그 스레드가 끝나면 이 작업이 끝남이 된다. 빈 글이면 지운다" });
+const thread = Schema.String.annotate({ description: "짝지을 스레드의 뿌리 메시지 번호(thread_open 의 답 · channel_read). 그 스레드가 끝나면 이 작업이 끝남이 된다. 빈 글이면 삭제한다" });
 
 const itemLine = (item: PlanItem, info: ChannelInfo): Readonly<Record<string, unknown>> => ({
     id: item.id,
@@ -60,7 +60,7 @@ export const planView = defineTool({
     },
 });
 
-/** 맡은 이를 그 채널의 에이전트 구성원으로 찾는다. 빈 글이면 지운다(`null`), 찾지 못하면 `undefined` 다 */
+/** 맡은 이를 그 채널의 에이전트 구성원으로 찾는다. 빈 글이면 삭제한다(`null`), 찾지 못하면 `undefined` 다 */
 const ownerOf = (text: string | undefined, info: ChannelInfo): string | null | undefined | "missing" =>
 {
     if (text === undefined)
@@ -102,7 +102,7 @@ const PlanUpdate = Schema.Struct({
     channel,
     add: Schema.optionalKey(Schema.Array(Add).annotate({ description: "맨 뒤에 더할 작업들. 새 작업은 pending 으로 선다" })),
     update: Schema.optionalKey(Schema.Array(Update).annotate({ description: "고칠 작업들. 준 칸만 바뀐다" })),
-    remove: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: "지울 작업의 번호들" })),
+    remove: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: "삭제할 작업의 번호들" })),
 });
 
 const apply = async (info: ChannelInfo, input: typeof PlanUpdate.Type, caller: ToolCaller, config: KernelConfig): Promise<ToolOutcome> =>
@@ -115,7 +115,7 @@ const apply = async (info: ChannelInfo, input: typeof PlanUpdate.Type, caller: T
 
     if (items.length - (input.remove ?? []).filter((id) => known.has(id)).length + adds.length > PLAN_LIMIT)
     {
-        return fail(`한 채널의 계획에는 작업을 ${PLAN_LIMIT}개까지 둘 수 있어요. 끝난 작업을 지운 뒤 더해 주세요.`);
+        return fail(`한 채널의 계획에는 작업을 ${PLAN_LIMIT}개까지 둘 수 있어요. 끝난 작업을 삭제한 뒤 더해 주세요.`);
     }
 
     const unknown = [...(input.update ?? []).map((each) => each.id), ...(input.remove ?? [])].filter((id) => !known.has(id));
@@ -189,7 +189,7 @@ const apply = async (info: ChannelInfo, input: typeof PlanUpdate.Type, caller: T
 
 export const planUpdate = defineTool({
     name: "plan.update",
-    description: `채널의 계획을 고친다. 그 채널의 코디네이터만 부른다. add 로 작업을 맨 뒤에 더하고, update 로 상태 · 제목 · 하는 중의 말 · 맡은 이 · 짝지은 스레드를 바꾸고, remove 로 지운다. 지우기 → 고치기 → 더하기 차례로 한 번에 적고 바뀐 계획을 돌려준다. 스레드를 짝지은 작업은 그 스레드가 끝나면(thread_done) 저절로 completed 가 된다. 채널마다 작업은 ${PLAN_LIMIT}개까지다.`,
+    description: `채널의 계획을 고친다. 그 채널의 코디네이터만 호출한다. add 로 작업을 맨 뒤에 더하고, update 로 상태 · 제목 · 하는 중의 말 · 맡은 이 · 짝지은 스레드를 바꾸고, remove 로 삭제한다. 삭제하기 → 고치기 → 더하기 차례로 한 번에 적고 바뀐 계획을 돌려준다. 스레드를 짝지은 작업은 그 스레드가 끝나면(thread_done) 저절로 completed 가 된다. 채널마다 작업은 ${PLAN_LIMIT}개까지다.`,
     input: PlanUpdate,
     access: "coordinator",
     readOnly: false,

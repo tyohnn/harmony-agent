@@ -1,15 +1,15 @@
 /**
- * `pr-check.mjs` 가 시작하기 전에 로컬 스택과 DB 를 고르는 자리다. 설정은 `scripts/pr-check.config.mjs` 의 `stack` 이다.
+ * `pr-check.mjs` 가 시작하기 전에 로컬 스택과 DB 를 선택하는 자리다. 설정은 `scripts/pr-check.config.mjs` 의 `stack` 이다.
  *
  *   ensureStack       도커 데몬과 로컬 스택이 꺼져 있으면 띄운다
  *   syncMigrations    로컬 DB 에 아직 붓지 않은 마이그레이션을 붓는다
  *   prepareDb         시드가 바뀌었거나 앞선 e2e 가 행을 남겼거나 기록이 없으면 DB 를 새로 올린다
- *   markDbDirty       e2e 를 돌리기 전에 「e2e 가 돎」을 DB 에 적는다. 다음 실행이 이것을 보고 DB 를 새로 올린다
+ *   markDbDirty       e2e 를 실행하기 전에 「e2e 가 돎」을 DB 에 적는다. 다음 실행이 이것을 보고 DB 를 새로 올린다
  *   changedSeedReaders 바뀐 시드 파일마다 그 변경을 읽는 앱이다(`seed-reach.mjs`)
  *   changedMigrationReaders 바뀐 마이그레이션 파일마다 그 변경을 읽는 앱이다(`migration-reach.mjs`)
  *
- * ⚠ **스택을 띄우는 것은 시간을 줄이는 장치이지 검사를 덜 돌리는 장치가 아니다.** 띄우지 못하면 `pr-check.mjs` 가 그대로 멈춘다.
- * ⚠ **행이 든 DB 는 지우지 않는다.** 마이그레이션 기록도 우리 표도 없는 빈 DB 만 `db reset` 으로 올리고, 나머지는
+ * ⚠ **스택을 띄우는 것은 시간을 줄이는 장치이지 검사를 덜 실행하는 장치가 아니다.** 띄우지 못하면 `pr-check.mjs` 가 그대로 멈춘다.
+ * ⚠ **행이 든 DB 는 삭제하지 않는다.** 마이그레이션 기록도 우리 표도 없는 빈 DB 만 `db reset` 으로 올리고, 나머지는
  *    `migration up --include-all` 로 빠진 파일만 더한다.
  * ⚠ **`stack.kind: "postgres"` 는 이 저장소의 길이다.** Supabase 스택 대신 `stack.start`(`scripts/db-local.sh`)가 도커 없이 Postgres 를
  *    띄우고 빈 DB 에 마이그레이션을 모두 붓는다. 그 DB 는 검사만 쓰는 것이라 시작할 때마다 새로 세우고, `stack.env`(`DATABASE_URL`)를
@@ -75,7 +75,7 @@ export const stackSettings = (stack) => ({
 
 const isPostgres = (settings) => settings.kind === "postgres";
 
-/** `stack.start` 로 빈 DB 를 새로 세운다. 세우지 못하면 까닭을 돌려준다 */
+/** `stack.start` 로 빈 DB 를 새로 세운다. 세우지 못하면 이유를 돌려준다 */
 const startPostgres = (settings) =>
 {
     console.log(`로컬 DB 를 새로 세움 · ${settings.start.join(" ")}`);
@@ -99,7 +99,7 @@ export const stackAlive = async (settings) =>
 
 /**
  * 도커 데몬과 로컬 스택이 없으면 띄운다. 클라우드 세션은 쉬었다 깨어날 때 새 샌드박스를 받아 dockerd 와 컨테이너가 사라지고
- * 디스크만 이어진다. 같은 명령을 다시 부르면 되게 하려는 것이다.
+ * 디스크만 이어진다. 같은 명령을 다시 호출하면 되게 하려는 것이다.
  *
  * 데몬을 띄우는 것은 리눅스에 `dockerd` 가 있고 데몬이 죽어 있을 때뿐이다. 도커 데스크톱을 쓰는 로컬은 건드리지 않는다.
  */
@@ -148,7 +148,7 @@ export const ensureStack = async (settings) =>
 
     console.log("로컬 스택이 꺼져 있어 띄움 · supabase start");
 
-    // 데몬이 막 떴으면 첫 `start` 가 DB 가 준비되기 전에 오류로 돌아온다. 이미 뜬 컨테이너는 그대로 두므로 두 번 더 부른다
+    // 데몬이 막 떴으면 첫 `start` 가 DB 가 준비되기 전에 오류로 돌아온다. 이미 뜬 컨테이너는 그대로 두므로 두 번 더 호출한다
     let started;
     let attempt = 0;
 
@@ -183,7 +183,7 @@ const withDb = async (settings, work) =>
     }
 };
 
-/** DB 를 다루는 단계는 소유자 접속과 pg 를 빌려 올 자리가 모두 있어야 돈다 */
+/** DB 를 다루는 단계는 소유자 접속과 pg 를 빌려 올 자리가 모두 있어야 실행된다 */
 const dbReady = (settings) => settings.ownerUrl !== null && settings.pgFrom !== null;
 
 /** 시드의 지문이다. `db reset` 이 붓는 파일과 그 차례를 정하는 설정이다 */
@@ -202,8 +202,8 @@ const seedFingerprint = () =>
 };
 
 /**
- * 이 DB 를 `pr:check` 가 어떤 시드로 올렸고 그 뒤에 e2e 가 돌았는지다. DB 의 주석에 적는다. `db reset` 은 DB 를 새로 만들어
- * 주석이 지워지므로, 손으로 올린 DB 는 기록이 없는 DB 로 읽힌다
+ * 이 DB 를 `pr:check` 가 어떤 시드로 올렸고 그 뒤에 e2e 가 실행됐는지다. DB 의 주석에 적는다. `db reset` 은 DB 를 새로 만들어
+ * 주석이 삭제되므로, 손으로 올린 DB 는 기록이 없는 DB 로 읽힌다
  */
 const DB_RECORD = /^pr-check (.+)$/;
 
@@ -226,7 +226,7 @@ const writeDbRecord = async (client, record) =>
 
 /**
  * 로컬 DB 에 아직 붓지 않은 마이그레이션이다. `supabase start` 는 지난번 볼륨이 남아 있으면 그 DB 를 그대로 올리고 그 뒤에
- * 들어온 마이그레이션을 붓지 않는다. 그 DB 에 대고 e2e 를 돌리면 새 칸을 읽는 화면이 서버 오류를 내고 검사가 시간 초과로 죽는다
+ * 들어온 마이그레이션을 붓지 않는다. 그 DB 에 대고 e2e 를 실행하면 새 칸을 읽는 화면이 서버 오류를 내고 검사가 시간 초과로 죽는다
  */
 const pendingMigrations = (settings) =>
     withDb(settings, async (client) =>
@@ -245,7 +245,7 @@ const pendingMigrations = (settings) =>
         return { pending, empty: applied.size === 0 && tables[0].count === 0 };
     });
 
-/** 빠진 마이그레이션을 붓는다. 붓지 못하면 까닭을 돌려준다 */
+/** 빠진 마이그레이션을 붓는다. 붓지 못하면 이유를 돌려준다 */
 export const syncMigrations = async (settings) =>
 {
     // postgres 는 prepareDb 가 늘 새로 세우며 모두 붓는다
@@ -275,8 +275,8 @@ export const syncMigrations = async (settings) =>
 /**
  * 시작하기 전에 DB 를 새로 올릴지 정한다. 셋 가운데 하나면 `db reset --local` 이다.
  *
- *   시드가 바뀜     `db reset` 만 시드를 붓는다. 시드를 고친 PR 이 옛 시드에 대고 e2e 를 돌지 않게 한다
- *   e2e 가 돈 뒤    e2e 는 만든 행을 치우지 않는다. 끊긴 실행이 남긴 행이 다음 실행의 스펙을 빨갛게 만든다
+ *   시드가 바뀜     `db reset` 만 시드를 붓는다. 시드를 고친 PR 이 옛 시드에 대고 e2e 를 실행하지 않게 한다
+ *   e2e 가 실행된 뒤    e2e 는 만든 행을 치우지 않는다. 끊긴 실행이 남긴 행이 다음 실행의 스펙을 빨갛게 만든다
  *   기록이 없음     손으로 올린 DB 라 어느 시드로 올렸는지 모른다. 컨테이너마다 첫 실행에 한 번이다
  */
 export const prepareDb = async (settings) =>
@@ -326,7 +326,7 @@ export const markDbDirty = (settings) =>
 
 const readWorkingFile = (file) => (existsSync(join(repoRoot, file)) ? readFileSync(join(repoRoot, file), "utf8") : undefined);
 
-/** 읽는 앱을 묻지 못하면 모르는 것으로 두어 모든 앱을 돌린다. 이 질의 때문에 결과 표 없이 멈추지 않는다 */
+/** 읽는 앱을 묻지 못하면 모르는 것으로 두어 모든 앱을 실행한다. 이 질의 때문에 결과 표 없이 멈추지 않는다 */
 const askReaders = (settings, files, what, ask) =>
     withDb(settings, (client) => ask((sql, params) => client.query(sql, params)))
         .catch((error) => new Map(files.map((file) => [file, { unknown: `${what}가 닿는 앱을 묻지 못함(${error instanceof Error ? error.message : String(error)})` }])));

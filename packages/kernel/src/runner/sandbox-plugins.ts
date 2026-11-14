@@ -48,7 +48,7 @@ export const pluginUpload = (path: string): { readonly target: string; readonly 
     return { target, files: files.map((file) => ({ path: `${target}/${file.rel}`, content: file.content })) };
 };
 
-/** 플러그인 폴더를 읽어 올릴 것으로. 읽지 못했거나 너무 크면 까닭을 돌려준다 */
+/** 플러그인 폴더를 읽어 올릴 것으로. 읽지 못했거나 너무 크면 이유를 돌려준다 */
 const pluginUploadOf = (path: string): { readonly kind: "ok"; readonly target: string; readonly files: ReadonlyArray<SandboxFile> } | { readonly kind: "skipped"; readonly reason: string } =>
 {
     try
@@ -78,7 +78,7 @@ export const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Pr
             continue;
         }
 
-        // ⚠ 차례마다 지우고 다시 쓴다. 샌드박스의 셸이 지난 차례에 플러그인의 지시문을 바꿔 두었어도 이 차례에는 승인한 글이 실린다(Vercel 보안 리뷰 #29)
+        // ⚠ 턴마다 삭제하고 다시 쓴다. 샌드박스의 셸이 지난 턴에 플러그인의 지시문을 바꿔 두었어도 이 턴에는 승인한 글이 실린다(Vercel 보안 리뷰 #29)
         await ensured(machine, "rm", ["-rf", upload.target], {});
         await machine.writeFiles(upload.files);
 

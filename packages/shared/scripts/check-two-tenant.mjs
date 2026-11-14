@@ -7,7 +7,7 @@ import ts from "typescript";
 /**
  * 조직(테넌트) · 범위를 받는 포트 메서드마다 두 조직 장면이 있는지 본다.
  *
- * 두 조직 장면은 A · B 두 조직의 행을 함께 심고 A 로 불렀을 때 B 의 행이 목록 · 건수 · 합계 · id 직접 조회
+ * 두 조직 장면은 A · B 두 조직의 행을 함께 심고 A 로 호출했을 때 B 의 행이 목록 · 건수 · 합계 · id 직접 조회
  * 어디에도 나오지 않는지 재는 테스트다. 한 테넌트만 심어 두면 테넌트 조건이 빠진 질의도 초록이다. 앱이 같은
  * 테이블을 읽고 접속 롤이 `bypassrls` 라, 질의의 테넌트 조건이 남의 테넌트 행을 막는 유일한 자리다.
  *
@@ -22,15 +22,15 @@ import ts from "typescript";
  * 장면은 이름으로 찾는다. 테스트 파일이나 계약(`contract-*.ts`)의 테스트 이름이 「두 조직: <포트>.<메서드>」로
  * 시작하면 그 메서드의 장면이다. 이름 머리에 메서드를 여럿 적어도 된다(「두 조직: Store.getSession · Store.listProjects 는 …」).
  *
- * ⚠ **계약이 실제로 돌려지는지는 보지 않는다.** 계약 함수를 메모리와 Postgres 의 러너에서 부르는 것은 계약을
+ * ⚠ **계약이 실제로 돌려지는지는 보지 않는다.** 계약 함수를 메모리와 Postgres 의 러너에서 호출하는 것은 계약을
  *    더하는 사람이 함께 한다.
  *
  * ⚠ **장면이 없는 메서드는 대장(`two-tenant-pending.json`)에 있어야만 지나간다.** 대장은 이 검사를 세운
  *    첫날의 빈칸이고 줄어들기만 한다. 새 메서드는 대장에 올릴 수 없고 장면부터 쓴다. 장면이 생긴
- *    메서드가 대장에 남아 있으면 실패하므로 `--write` 로 지운다. `--write` 는 대장에서 지우기만 하고 더하지 않는다.
+ *    메서드가 대장에 남아 있으면 실패하므로 `--write` 로 삭제한다. `--write` 는 대장에서 삭제하기만 하고 더하지 않는다.
  * ⚠ **대장에 있다고 장면이 없다는 뜻은 아니다.** 세울 때 이미 장면이 있었지만 이름이 이 꼴이 아니던 메서드도
  *    대장에 있다. 패키지를 손볼 때 장면을 더하거나 이름을 이 꼴로 고쳐 대장을 줄인다.
- * ⚠ **일부러 빼는 메서드는 `EXEMPT` 에 까닭과 함께 적는다.** 대장과 달리 영구다.
+ * ⚠ **일부러 빼는 메서드는 `EXEMPT` 에 이유와 함께 적는다.** 대장과 달리 영구다.
  */
 export const NAMES = new Set([
     "actor",
@@ -48,13 +48,13 @@ export const NAMES = new Set([
 /** 범위를 담는 타입 이름. `Scope` · `TenantScope` · `CustomerScope` 같은 꼴과 행위자다 */
 export const TYPES = /(?:Scope|^Actor)$/;
 
-/** 일부러 장면을 두지 않는 메서드와 그 까닭. 비어 있는 것이 기본이다 */
+/** 일부러 장면을 두지 않는 메서드와 그 이유. 비어 있는 것이 기본이다 */
 export const EXEMPT = {};
 
 /**
  * 테스트 이름. `it` · `it.effect` · `test` 의 첫 인자가 「두 조직: 」로 시작해야 한다.
  *
- * ⚠ `it.skip` · `it.todo` 와 주석 속 문장은 장면이 아니다. 돌지 않는 테스트가 빈칸을 메우면 안 된다.
+ * ⚠ `it.skip` · `it.todo` 와 주석 속 문장은 장면이 아니다. 실행되지 않는 테스트가 빈칸을 메우면 안 된다.
  */
 const SCENE = /\b(?:it|test)(?:\.(?:effect|live|scoped|only))?\(\s*["'`]두 조직: ([^"'`]*)/g;
 
@@ -284,11 +284,11 @@ export const judgeTwoTenant = ({ methods, scenes, pending, exempt = EXEMPT }) =>
     {
         if (!known.has(method))
         {
-            errors.push(`${method}: 대장에 있지만 범위를 받는 메서드가 아니다. --write 로 대장에서 지운다`);
+            errors.push(`${method}: 대장에 있지만 범위를 받는 메서드가 아니다. --write 로 대장에서 삭제한다`);
         }
         else if (scenes.has(method))
         {
-            errors.push(`${method}: 장면이 생겼다. --write 로 대장에서 지운다`);
+            errors.push(`${method}: 장면이 생겼다. --write 로 대장에서 삭제한다`);
         }
     }
 
@@ -296,14 +296,14 @@ export const judgeTwoTenant = ({ methods, scenes, pending, exempt = EXEMPT }) =>
     {
         if (!known.has(method))
         {
-            errors.push(`${method}: EXEMPT 에 있지만 범위를 받는 메서드가 아니다. 지운다`);
+            errors.push(`${method}: EXEMPT 에 있지만 범위를 받는 메서드가 아니다. 삭제한다`);
         }
     }
 
     return errors;
 };
 
-/** 대장을 줄인다. 장면이 생겼거나 사라진 메서드만 지우고 더하지 않는다 */
+/** 대장을 줄인다. 장면이 생겼거나 사라진 메서드만 삭제하고 더하지 않는다 */
 export const shrinkPending = ({ methods, scenes, pending }) =>
 {
     const known = new Set(methods);
@@ -370,7 +370,7 @@ const collect = (repoRoot) =>
                 continue;
             }
 
-            // 장면은 테스트 파일과 두 구현이 함께 도는 계약(`contract-*.ts`)에만 있다
+            // 장면은 테스트 파일과 두 구현이 함께 실행되는 계약(`contract-*.ts`)에만 있다
             for (const file of walk(src, (path) => /\.test\.tsx?$/.test(path) || /\/contract(-[^/]+)?\.ts$/.test(path)))
             {
                 for (const scene of scenesIn(readFileSync(file, "utf8")))

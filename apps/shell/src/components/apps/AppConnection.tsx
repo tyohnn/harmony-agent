@@ -21,7 +21,7 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema
  * 앱 화면이 띄우지 못한 자리에 끼워 쓴다.
  *
  * ⚠ 「연결하기」는 사람의 브라우저를 인가 서버로 보낸다. 동의하면 콜백을 지나 지금 주소로 돌아오고, 주소에 `app-connect` 가 붙는다.
- * ⚠ 토큰은 이 화면에 오지 않는다. 창구는 상태와 까닭만 돌려준다.
+ * ⚠ 토큰은 이 화면에 오지 않는다. 창구는 상태와 이유만 돌려준다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  * ⚠ **연결은 주인(`holder`) 하나의 것이다.** 앱 목록의 카드는 조직 전체 연결(`org`), 앱 › 내 연결은 내 연결(`me`), 팀 설정은 그 채널이 쓰는
  *    연결이다. 그 연결을 맺고 끊을 수 없는 사람에게는 배지만 선다.
@@ -95,7 +95,7 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
     readonly initial: ConnectionInfo | undefined;
     /** 배지 앞에 세울 누구의 연결인지(「조직 전체」) */
     readonly label?: string;
-    /** 끊거나 키를 저장해 상태가 바뀐 뒤에 부른다. 창을 연 뒤 읽는 목록이 다시 읽는다. 서버가 그린 화면은 액션이 다시 그려 필요 없다 */
+    /** 끊거나 키를 저장해 상태가 바뀐 뒤에 호출한다. 창을 연 뒤 읽는 목록이 다시 읽는다. 서버가 그린 화면은 액션이 다시 그려 필요 없다 */
     readonly onChanged?: () => void;
     /** 배지와 한 줄 없이 단추만 세운다. 상태를 제 글로 말하는 자리(상세의 상태 판)가 쓴다 */
     readonly bare?: boolean;

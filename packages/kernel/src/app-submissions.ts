@@ -32,14 +32,14 @@ import { unseal } from "./vault";
  *    않으면 묶음의 서버 주소로 다시 찾는다(올린 뒤에 등록했을 수 있다). 제출할 때 커넥터를 한 번 더 스캔한다.
  * ⚠ **심사자는 플랫폼의 역할이다.** 조직의 소유자 · 구성원과 다른 층이라 `OS_REVIEWERS`(사람 번호를 쉼표로)로 정한다. 비어 있으면 개발에서만
  *    조직의 소유자를 심사자로 본다(프로덕션에서는 아무도 아니다).
- * ⚠ **1차 검토는 에이전트의 몫이다.** v0 은 규칙으로 지은 검토(`firstReview`)를 제출과 함께 사건으로 남긴다. 사람의 결정 앞에 보인다.
- * ⚠ 리뷰 계정은 금고의 열쇠로 봉인하고(제출 번호에 묶음) 심사자에게만 풀어 준다. 개발자의 화면에도 다시 보이지 않는다.
+ * ⚠ **1차 검토는 에이전트의 몫이다.** v0 은 규칙으로 지은 검토(`firstReview`)를 제출과 함께 이벤트로 남긴다. 사람의 결정 앞에 보인다.
+ * ⚠ 리뷰 계정은 금고의 키로 봉인하고(제출 번호에 묶음) 심사자에게만 풀어 준다. 개발자의 화면에도 다시 보이지 않는다.
  */
 const accountContext = (submissionId: string): string => `os-playground/submission/${submissionId}/account`;
 
 const decodeAccount = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ account: Schema.String })));
 
-/** 부른 사람이 심사자인가 */
+/** 호출한 사람이 심사자인가 */
 export const isReviewer = (config: KernelConfig, env: NodeJS.ProcessEnv = process.env): boolean =>
     isReviewerOf(config.principal.kind === "person" ? { userId: config.principal.userId, role: config.principal.role } : undefined, reviewerList(env.OS_REVIEWERS), env.NODE_ENV === "production");
 
@@ -91,7 +91,7 @@ export const submitVersion = async (versionId: string, input: { readonly account
 
     if ((await config.store.submissionOfVersion(versionId)) !== undefined)
     {
-        return { ok: false, status: 409, reason: "이미 낸 판이에요. 고쳤으면 새 판을 올려 주세요." };
+        return { ok: false, status: 409, reason: "이미 낸 판이에요. 고쳤으면 새 판을 업로드해 주세요." };
     }
 
     const draft = await config.store.getReviewDraft(versionId);
@@ -220,7 +220,7 @@ export const startReview = async (submissionId: string, config: KernelConfig, no
 /** 심사자가 승인한다 */
 export const approveSubmission = async (submissionId: string, note: string | undefined, config: KernelConfig, now: Date = new Date()): Promise<DecideResult> => decide(submissionId, "approve", note, config, now);
 
-/** 심사자가 까닭과 함께 거절한다 */
+/** 심사자가 이유와 함께 거절한다 */
 export const rejectSubmission = async (submissionId: string, note: string, config: KernelConfig, now: Date = new Date()): Promise<DecideResult> => decide(submissionId, "reject", note, config, now);
 
 /** 심사 화면의 제출 하나. 리뷰 계정은 심사자에게만 풀어 준다 */

@@ -10,18 +10,18 @@ import { startScheduler as startClock, tick } from "./wake";
 import { errorText } from "./failure";
 
 /**
- * 시계. 배포의 일정(`tick`, 앱이 청한 다시 깨우기를 함께)을 깨우고, 에이전트가 예약한 세션의 다시 깨우기(`wakeSessions`)를 보낸다.
+ * 시계. 배포의 일정(`tick`, 앱이 청한 재실행을 함께)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
  *
- * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 부른다(`startScheduler`).
- * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 부르고, 그
- *   창구가 `tickClock` 을 부른다.
+ * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 호출한다(`startScheduler`).
+ * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 호출하고, 그
+ *   창구가 `tickClock` 을 호출한다.
  *
- * ⚠ **둘이 함께 불러도 세션은 하나다.** 깨울 때마다 장부가 같은 예약 시각 · 같은 사건 번호의 실행을 한 번만 잡는다
- *    (`docs/decisions/2026-11-05-깨우기는-실행을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
- * ⚠ 사람 없이 도는 길이라 조직마다 시스템으로 부른다(`eachTenant`). 깨울 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
- * ⚠ 채널은 시계로 깨우지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 차례가 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
- * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 열쇠가 있을 때만 돈다. 녹취 재생 · 테스트는 모델을 부르지 않는다.
- * ⚠ **스킬 판을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 열쇠가 있을 때만 돈다.
+ * ⚠ **둘이 함께 호출해도 세션은 하나다.** 실행할 때마다 장부가 같은 예약 시각 · 같은 이벤트 번호의 실행을 한 번만 잡는다
+ *    (`docs/decisions/2026-11-05-실행하기는-실행-기록을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
+ * ⚠ 사람 없이 실행되는 길이라 조직마다 시스템으로 호출한다(`eachTenant`). 실행할 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
+ * ⚠ 채널은 시계로 실행하지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 턴이 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
+ * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 키가 있을 때만 실행된다. 녹취 재생 · 테스트는 모델을 호출하지 않는다.
+ * ⚠ **스킬 판을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 키가 있을 때만 실행된다.
  */
 export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
     startClock({
@@ -34,14 +34,14 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         ],
     });
 
-/** 시계 한 번에 깨운 수. 이번 부름이 잡은 실행만 센다(다른 쪽이 먼저 잡은 것은 세지 않는다) */
+/** 시계 한 번에 실행한 수. 이번 부름이 잡은 실행만 센다(다른 쪽이 먼저 잡은 것은 세지 않는다) */
 export interface ClockTick
 {
     readonly deployments: number;
     readonly woke: number;
-    /** 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수(7c-4). 깨운 수에는 넣지 않는다 */
+    /** 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수(7c-4). 실행한 수에는 넣지 않는다 */
     readonly rescanned: number;
-    /** 예약한 말을 보낸 세션의 수(2026-11-06). 깨운 수에는 넣지 않는다. 새 실행이 아니라 이어가기다 */
+    /** 예약한 말을 보낸 세션의 수(2026-11-06). 실행한 수에는 넣지 않는다. 새 실행이 아니라 이어가기다 */
     readonly sessions: number;
     /** 정리한 메모리의 날것 수(2026-11-06). 실물 모드가 아니면 0 이다 */
     readonly compiled: number;
@@ -51,10 +51,10 @@ export interface ClockTick
     readonly queued: number;
 }
 
-/** 실물 모드의 정리기. 녹취 재생이거나 열쇠가 없으면 없다 */
+/** 실물 모드의 정리기. 녹취 재생이거나 키가 없으면 없다 */
 const compilerOf = (env: KernelEnv): Compiler | undefined => (env.mode === "real" ? anthropicCompiler(env) : undefined);
 
-/** 실물 모드의 스킬 리뷰어. 녹취 재생이거나 열쇠가 없으면 없다 */
+/** 실물 모드의 스킬 리뷰어. 녹취 재생이거나 키가 없으면 없다 */
 const reviewerOf = (env: KernelEnv): SkillReviewer | undefined => (env.mode === "real" ? anthropicSkillReviewer(env) : undefined);
 
 /** 조직마다 점검을 기다리는 스킬 판을 점검한다. 점검한 수를 돌려준다. 실패해도 시계는 그대로 간다 */
@@ -90,10 +90,10 @@ export const compileAll = async (env: KernelEnv, now: Date = new Date(), compile
 };
 
 /**
- * 시계 한 번. 조직마다 배포의 일정과 세션의 다시 깨우기를 처리한다.
+ * 시계 한 번. 조직마다 배포의 일정과 세션의 재실행을 처리한다.
  *
  * `dispatch` 를 주면(배포한 서버, `KERNEL_DISPATCH=queue`) 조직마다 처리를 맡기기만 하고 곧바로 끝난다. 맡은 쪽이 `runTenantClock` 으로 처리하고
- * 띄운 차례가 끝날 때까지 기다린다. 이 함수는 나누기만 한다.
+ * 띄운 턴이 끝날 때까지 기다린다. 이 함수는 나누기만 한다.
  */
 export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch?: (tenantId: string) => Promise<void>): Promise<ClockTick> =>
 {

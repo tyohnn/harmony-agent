@@ -24,8 +24,8 @@ const NO_TEAM = "none";
  * 만들면 그 프로젝트의 채널로 간다. 슬랙의 「채널 생성」(이름 80자)과 Claude 의 「새 프로젝트」(이름 → 하려는 일 → 닫기 · 만들기)를 따라 한 장에 둔다.
  *
  * ⚠ 선택할 수 있는 팀은 팀 코디네이터가 있는 팀뿐이다(`ProjectList` 와 같다). 창은 열 때마다 팀을 다시 읽는다.
- * ⚠ 팀 없이도 열 수 있다(2026-11-09). 「팀 없음」을 고르면 코디네이터로 맡을 에이전트를 꼭 골라야 한다.
- *    하모니(DM 에서만 일한다)와 보관한 배포는 고르지 못한다(`docs/decisions/2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
+ * ⚠ 팀 없이도 열 수 있다(2026-11-09). 「팀 없음」을 선택하면 코디네이터로 맡을 에이전트를 꼭 선택해야 한다.
+ *    하모니(DM 에서만 일한다)와 보관한 배포는 선택하지 못한다(`docs/decisions/2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
  * ⚠ 사이드바가 띄운 창은 화면을 옮겨도 남으므로 만들면 닫고 간다.
  */
 export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
@@ -57,7 +57,7 @@ export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boo
                 return;
             }
 
-            // ⚠ 「전체」 팀의 팀 코디네이터는 하모니라 프로젝트를 맡지 않는다(2026-11-10). 그 팀은 고를 팀에 세우지 않는다
+            // ⚠ 「전체」 팀의 팀 코디네이터는 하모니라 프로젝트를 맡지 않는다(2026-11-10). 그 팀은 선택할 팀에 세우지 않는다
             const led = (rows ?? []).filter((row) => row.lead !== null && row.everyone !== true);
 
             setTeams(led);

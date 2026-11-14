@@ -3,9 +3,9 @@ import { Option, Schema } from "effect";
 import { guardedFetch } from "../egress";
 
 /**
- * OAuth 흐름이 인가 서버 · 앱 서버를 부르는 자리(7b-2). 기다림은 10초까지이고, 답은 JSON 으로 읽되 읽지 못해도 던지지 않는다.
+ * OAuth 흐름이 인가 서버 · 앱 서버를 호출하는 자리(7b-2). 기다림은 10초까지이고, 답은 JSON 으로 읽되 읽지 못해도 던지지 않는다.
  *
- * ⚠ 모두 관문(`egress.ts`)을 지난다. 배포에서는 안쪽 주소(사설 · 루프백 · 링크 로컬)를 부르지 않고, 넘겨주기도 걸음마다 판정한다. 막히면 닿지 않은 것(상태 0)이다.
+ * ⚠ 모두 관문(`egress.ts`)을 지난다. 배포에서는 안쪽 주소(사설 · 루프백 · 링크 로컬)를 호출하지 않고, 넘겨주기도 걸음마다 판정한다. 막히면 닿지 않은 것(상태 0)이다.
  * ⚠ 토큰 끝점과 등록 끝점은 넘겨주기(redirect)를 따라가지 않는다. 따라가면 코드 · 갱신 토큰 · 비밀이 다른 주소로 다시 실려 나간다.
  */
 const TIMEOUT_MS = 10_000;
@@ -31,7 +31,7 @@ const readBody = async (response: Response): Promise<unknown> =>
     return Option.getOrUndefined(decodeJson(text));
 };
 
-/** 주소를 부른다. 닿지 않거나 늦으면 상태 0 이다 */
+/** 주소를 호출한다. 닿지 않거나 늦으면 상태 0 이다 */
 export const call = async (url: string, init: RequestInit = {}): Promise<HttpAnswer> =>
 {
     try

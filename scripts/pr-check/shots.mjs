@@ -1,6 +1,6 @@
 /**
- * e2e 가 남긴 스크린숏을 보고서에 실을 만큼 고른다. Playwright 는 검사마다 `test-results/<검사 이름>/` 에 사진을 남기고,
- * pr:check 가 e2e 를 돌릴 때는 `PR_CHECK_SHOTS=1` 이라 통과한 검사의 마지막 화면도 남는다(각 앱의 `playwright.config.ts`).
+ * e2e 가 남긴 스크린숏을 보고서에 실을 만큼 선택한다. Playwright 는 검사마다 `test-results/<검사 이름>/` 에 사진을 남기고,
+ * pr:check 가 e2e 를 실행할 때는 `PR_CHECK_SHOTS=1` 이라 통과한 검사의 마지막 화면도 남는다(각 앱의 `playwright.config.ts`).
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -10,7 +10,7 @@ import { join } from "node:path";
 export const SHOT_LIMIT = 24;
 
 /**
- * 실을 사진을 고른다. 실패한 검사의 사진이 먼저 오고, 그다음은 앱과 검사 이름 차례다. 한 검사에 사진이 여럿이면 마지막 것 하나다
+ * 실을 사진을 선택한다. 실패한 검사의 사진이 먼저 오고, 그다음은 앱과 검사 이름 차례다. 한 검사에 사진이 여럿이면 마지막 것 하나다
  *
  * @param {{ app: string, path: string }[]} files 앱 이름과 `test-results` 안의 상대 경로
  */

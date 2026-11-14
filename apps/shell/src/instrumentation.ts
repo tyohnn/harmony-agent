@@ -1,20 +1,20 @@
 /**
- * 서버가 뜰 때 한 번 커널에 장부를 넣고, 배포의 일정을 깨우기 시작한다.
+ * 서버가 뜰 때 한 번 커널에 장부를 넣고, 배포의 일정을 실행하기 시작한다.
  *
  * ⚠ `DATABASE_URL` 이 있으면 Postgres(Supabase) 장부를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 장부를 쓴다(`@os-playground/store` 의
  *    `chooseLedger`). 주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적은 오류로 멈춘다. 파일 장부로 물러나지 않는다.
  *    로컬 Postgres 는 `scripts/db-local.sh` 가 띄우고 그 주소를 찍는다.
- * ⚠ 드라이브 파일의 바이트는 바이트 저장소에 둔다. `DRIVE_BYTES` 와 `SUPABASE_URL` · 서버 키로 고르고(`@os-playground/store` 의
- *    `chooseByteStore`), 개발은 저장소의 `.sessions/bytes`, 프로덕션은 Supabase Storage 다. 고르지 못하면 닫힌 저장소를 넣고 이유를 찍는다.
- * ⚠ Node 실행 환경에서만 넣는다. 에지에서는 커널이 돌지 않는다.
+ * ⚠ 드라이브 파일의 바이트는 바이트 저장소에 둔다. `DRIVE_BYTES` 와 `SUPABASE_URL` · 서버 키로 선택하고(`@os-playground/store` 의
+ *    `chooseByteStore`), 개발은 저장소의 `.sessions/bytes`, 프로덕션은 Supabase Storage 다. 선택하지 못하면 닫힌 저장소를 넣고 이유를 찍는다.
+ * ⚠ Node 실행 환경에서만 넣는다. 에지에서는 커널이 실행되지 않는다.
  * ⚠ 장부를 넣은 뒤 인증을 준비한다(`prepareAuth`). 어느 어댑터인지는 `AUTH_ADAPTER` 가 정한다(커널의 `auth/gate.ts`).
  * ⚠ 그다음 조직마다 하모니를 맞춘다(커널의 `ensureHarmonies`). 하모니가 없거나 「전체」 팀에 없는 옛 조직을 고친다.
  * ⚠ 개발 서버의 로컬 어댑터면 그다음 데모 조직을 한 번 채운다(커널의 `demo/seed.ts`). 세션은 열지 않는다.
- * ⚠ **일정은 이 서버 안에서 30초마다 깨운다(`startScheduler`). 로컬 개발용이다.** 배포한 서버는 요청이 없으면 함수가 잠들어
- *    시계가 서지 않으므로, Vercel Cron 이나 Workflow 가 매분 커널의 `tick` 을 부르는 창구를 따로 둔다. `KERNEL_SCHEDULER=off` 면
- *    깨우지 않고, `next build` 중에도 깨우지 않는다.
- * ⚠ **`KERNEL_DURABLE=workflow` 이면 실물 차례를 Workflow 의 실행으로 넘긴다**(커널의 `durable.ts`). 커널은 워크플로를 모르므로 `start()` 와 `resumeHook()` 을
- *    포트로 넣는다. 맡겨 둔 물음의 훅이 아직 서지 않았으면 `false` 로 답해 커널이 잠시 뒤 다시 부른다.
+ * ⚠ **일정은 이 서버 안에서 30초마다 실행한다(`startScheduler`). 로컬 개발용이다.** 배포한 서버는 요청이 없으면 함수가 잠들어
+ *    시계가 서지 않으므로, Vercel Cron 이나 Workflow 가 매분 커널의 `tick` 을 호출하는 창구를 따로 둔다. `KERNEL_SCHEDULER=off` 면
+ *    실행하지 않고, `next build` 중에도 실행하지 않는다.
+ * ⚠ **`KERNEL_DURABLE=workflow` 이면 실물 턴을 Workflow 의 실행으로 넘긴다**(커널의 `durable.ts`). 커널은 워크플로를 모르므로 `start()` 와 `resumeHook()` 을
+ *    포트로 넣는다. 맡겨 둔 질문의 훅이 아직 서지 않았으면 `false` 로 답해 커널이 잠시 뒤 다시 호출한다.
  */
 export async function register(): Promise<void>
 {

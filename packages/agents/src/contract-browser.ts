@@ -5,10 +5,10 @@ import type { Store } from "./store";
 import type { BrowserCommand, BrowserLink } from "./store-browser";
 
 /**
- * 장부 계약 가운데 사람의 브라우저(2026-11-09). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 사람의 브라우저(2026-11-09). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 열쇠의 해시가 하나뿐인지 · 명령이 그 조직의 세션 아래에 서는지 · 명령 하나를 한 번만 꺼내고 한 번만 답하는지만 지킨다.
- *    누가 어느 브라우저를 쓰는지와 열쇠를 확인하는 일은 도메인 · 커널이 한다.
+ * ⚠ 장부는 키의 해시가 하나뿐인지 · 명령이 그 조직의 세션 아래에 서는지 · 명령 하나를 한 번만 꺼내고 한 번만 답하는지만 지킨다.
+ *    누가 어느 브라우저를 쓰는지와 키를 확인하는 일은 도메인 · 커널이 한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -30,7 +30,7 @@ const commandOf = (tenantId: string, sessionId: string, link: BrowserLink, extra
 
 export const browserContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("열쇠의 해시는 하나뿐이고 같은 해시를 두 번 적지 못한다", async () =>
+    it("키의 해시는 하나뿐이고 같은 해시를 두 번 적지 못한다", async () =>
     {
         const store = await ready();
         const person = id();
@@ -43,7 +43,7 @@ export const browserContract = (ready: () => Promise<Store>, A: string, B: strin
         expect(await store.listBrowserLinks(person)).toEqual([link]);
     });
 
-    it("열쇠는 그 사람만 거두고, 거둔 열쇠도 해시로 찾히며 다시 거두지 못한다", async () =>
+    it("키는 그 사람만 거두고, 거둔 키도 해시로 찾히며 다시 거두지 못한다", async () =>
     {
         const store = await ready();
         const person = id();
@@ -58,7 +58,7 @@ export const browserContract = (ready: () => Promise<Store>, A: string, B: strin
         expect(await store.browserLinkByHash(link.tokenHash)).toEqual({ ...link, lastSeenAt: at(5), revokedAt: at(6) });
     });
 
-    it("명령은 그 열쇠로만 꺼내고, 가장 오래된 것부터 한 번만 나가며, 때가 지난 명령은 나가지 않는다", async () =>
+    it("명령은 그 키로만 꺼내고, 가장 오래된 것부터 한 번만 나가며, 때가 지난 명령은 나가지 않는다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);
@@ -82,7 +82,7 @@ export const browserContract = (ready: () => Promise<Store>, A: string, B: strin
         expect(await store.takeBrowserCommand(mine.id, at(12))).toBeUndefined();
     });
 
-    it("답은 그 명령을 꺼낸 열쇠로 꺼낸 명령에만 한 번 적히고, 끝난 명령은 다시 끝내지 못한다", async () =>
+    it("답은 그 명령을 꺼낸 키로 꺼낸 명령에만 한 번 적히고, 끝난 명령은 다시 끝내지 못한다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);

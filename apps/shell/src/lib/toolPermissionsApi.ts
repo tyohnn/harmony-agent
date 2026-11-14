@@ -7,7 +7,7 @@ import { ToolPolicySchema } from "@os-playground/apps";
  */
 const Policies = Schema.Record(Schema.String, ToolPolicySchema);
 
-/** 앱 하나의 정책과 부른 사람이 바꿀 수 있는지. 서버의 첫 읽기(`apps/_lib/loadConnectors.ts`)가 이 모양으로 읽는다 */
+/** 앱 하나의 정책과 호출한 사람이 바꿀 수 있는지. 서버의 첫 읽기(`apps/_lib/loadConnectors.ts`)가 이 모양으로 읽는다 */
 export const ToolPermissionStateSchema = Schema.Struct({ policies: Policies, canManage: Schema.Boolean });
 
 /** 조직의 모든 설치한 앱의 정책을 담은 답. 서버의 첫 읽기(`agents/_lib/loadAgents.ts`)도 이 모양으로 읽는다 */

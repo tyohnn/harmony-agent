@@ -49,7 +49,7 @@ export const memoryChangeBus = (): ChangeBus =>
 // ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 버스를 쓴다. 버스는 프로세스에 하나다
 const holder = globalThis as typeof globalThis & { osPlaygroundChanges?: ChangeBus };
 
-/** 커널이 쓸 버스를 넣는다. 창이 서버가 뜰 때 한 번 부른다. 넣지 않으면 메모리 버스다 */
+/** 커널이 쓸 버스를 넣는다. 창이 서버가 뜰 때 한 번 호출한다. 넣지 않으면 메모리 버스다 */
 export const installChangeBus = (bus: ChangeBus): void =>
 {
     holder.osPlaygroundChanges = bus;
@@ -65,7 +65,7 @@ export const changeBus = (): ChangeBus =>
 /**
  * 화면이 지켜보는 장부의 쓰기(채널 화면 · 배포의 실행 기록 · 세션의 앱 화면 댓글). 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
  *
- * ⚠ 세션의 사건(`appendEvent`)은 넣지 않는다. 차례가 도는 동안 아주 잦고, 채널에 서는 스레드의 상태는 `updateSession` 이 바꾼다.
+ * ⚠ 세션의 이벤트(`appendEvent`)는 넣지 않는다. 턴이 실행되는 동안 아주 잦고, 채널에 서는 스레드의 상태는 `updateSession` 이 바꾼다.
  */
 export const CHANGE_WRITES = [
     "addChannelMessage",
@@ -102,7 +102,7 @@ export const CHANGE_WRITES = [
     "editWidgetComment",
     "setWidgetThreadResolved",
     "deleteWidgetThread",
-    // ⚠ 배포의 실행(배포 상세 › 실행 기록). 일정 · 웹훅이 깨운 실행이 화면이 모르는 사이에 선다
+    // ⚠ 배포의 실행(배포 상세 › 실행 기록). 일정 · 웹훅이 실행한 실행이 화면이 모르는 사이에 선다
     "startRun",
     "settleRun",
 ] as const satisfies ReadonlyArray<keyof Store>;
@@ -167,9 +167,9 @@ export const signalingStore = (store: Store, publish: (tenantId: string) => void
 };
 
 /**
- * 채널 화면에 보이는 세션의 사건(스레드의 답 · 상태 · 코디네이터의 줄 · 끝난 스레드). 커널이 사건을 장부에 덧붙인 뒤 이 사건이면 그 조직으로 알린다(`registry.ts`).
+ * 채널 화면에 보이는 세션의 이벤트(스레드의 답 · 상태 · 코디네이터의 줄 · 끝난 스레드). 커널이 이벤트를 장부에 덧붙인 뒤 이 이벤트이면 그 조직으로 알린다(`registry.ts`).
  *
- * ⚠ 흐르는 조각(`assistant.delta`)과 도구의 오감은 넣지 않는다. 차례가 도는 동안 아주 잦고, 채널에는 답의 글과 상태만 선다.
+ * ⚠ 흐르는 조각(`assistant.delta`)과 도구의 오감은 넣지 않는다. 턴이 실행되는 동안 아주 잦고, 채널에는 답의 글과 상태만 선다.
  */
 export const CHANGE_EVENTS: ReadonlySet<string> = new Set([
     "session.started",

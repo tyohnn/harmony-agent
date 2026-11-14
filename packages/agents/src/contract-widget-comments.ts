@@ -6,9 +6,9 @@ import type { Store } from "./store";
 import type { NewWidgetThread } from "./store-widget-comments";
 
 /**
- * 장부 계약 가운데 앱 화면에 단 댓글(2026-11-09, 2a). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 앱 화면에 단 댓글(2026-11-09, 2a). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 그 조직의 세션인지만 지킨다. 누가 그 세션을 보는지, 누가 고치고 지우는지는 커널의 `widget-comments.ts` 가 판정한다.
+ * ⚠ 장부는 그 조직의 세션인지만 지킨다. 누가 그 세션을 보는지, 누가 고치고 삭제하는지는 커널의 `widget-comments.ts` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -75,7 +75,7 @@ export const widgetCommentContract = (ready: () => Promise<Store>, A: string, B:
         expect((await store.listWidgetThreads(A, { sessionId, resolved: true })).map((thread) => thread.id)).toEqual([fresh?.id]);
     });
 
-    it("스레드를 지우면 그 댓글이 함께 지워지고, 세션을 지우면 그 세션의 스레드가 함께 지워진다", async () =>
+    it("스레드를 삭제하면 그 댓글이 함께 삭제되고, 세션을 삭제하면 그 세션의 스레드가 함께 삭제된다", async () =>
     {
         const store = await ready();
         const sessionId = await sessionIn(store, A);
@@ -93,7 +93,7 @@ export const widgetCommentContract = (ready: () => Promise<Store>, A: string, B:
         expect(await store.listWidgetThreads(A, { sessionId })).toEqual([]);
     });
 
-    it("두 조직: WidgetCommentStore.openWidgetThread · WidgetCommentStore.listWidgetThreads · WidgetCommentStore.getWidgetThread · WidgetCommentStore.addWidgetComment · WidgetCommentStore.editWidgetComment · WidgetCommentStore.setWidgetThreadResolved · WidgetCommentStore.deleteWidgetThread 는 다른 조직의 세션에 스레드를 열지 않고, 다른 조직의 스레드를 목록에 싣지도 읽지도 답하지도 고치지도 해결하지도 지우지도 않는다", async () =>
+    it("두 조직: WidgetCommentStore.openWidgetThread · WidgetCommentStore.listWidgetThreads · WidgetCommentStore.getWidgetThread · WidgetCommentStore.addWidgetComment · WidgetCommentStore.editWidgetComment · WidgetCommentStore.setWidgetThreadResolved · WidgetCommentStore.deleteWidgetThread 는 다른 조직의 세션에 스레드를 열지 않고, 다른 조직의 스레드를 목록에 싣지도 읽지도 답하지도 고치지도 해결하지도 삭제하지도 않는다", async () =>
     {
         const store = await ready();
         const sessionId = await sessionIn(store, A);

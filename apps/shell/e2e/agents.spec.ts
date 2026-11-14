@@ -93,7 +93,7 @@ test.describe("에이전트", () =>
         await expect(raw).toHaveValue(/multiagent_20261001/);
         await expect(raw).toHaveValue(/mcp_toolset/);
 
-        // 원본을 고친다: 틀린 글은 까닭을 보이고 초안을 바꾸지 않으며, 맞는 글은 초안으로 흘러 저장 줄이 선다
+        // 원본을 고친다: 틀린 글은 이유를 보이고 초안을 바꾸지 않으며, 맞는 글은 초안으로 흘러 저장 줄이 선다
         const valid = await raw.inputValue();
 
         await raw.fill("{ 이름: ");

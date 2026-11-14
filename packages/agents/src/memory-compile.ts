@@ -7,10 +7,10 @@ import { searchTerms } from "./memory-index";
  * 정리(compile)의 순수한 몫(2026-11-06, Living Brain 의 compile: 사실 뽑기 → 가장 가까운 페이지 찾기 → 기존 내용을 지키며 고쳐 쓰기 → 출처가 달린 새 판,
  * `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
  *
- * 모델은 커널의 포트(`Compiler`)가 부른다. 여기서는 모델이 낸 것을 믿지 않고 다시 잰다.
+ * 모델은 커널의 포트(`Compiler`)가 호출한다. 여기서는 모델이 낸 것을 믿지 않고 다시 잰다.
  *
- * - 모델이 고른 자리가 쓸 수 있는 자리(`compileTargets`)가 아니면 버린다. 청중을 넘는 자리에 쓰지 않는 것은 모델이 아니라 이 함수가 지킨다.
- * - 고칠 파일을 고르지 않았거나 없는 파일이면 그 자리에서 가장 가까운 파일(낱말이 겹치는 정도)을 고르고, 없으면 새 파일을 만든다.
+ * - 모델이 선택한 자리가 쓸 수 있는 자리(`compileTargets`)가 아니면 버린다. 청중을 넘는 자리에 쓰지 않는 것은 모델이 아니라 이 함수가 지킨다.
+ * - 고칠 파일을 선택하지 않았거나 없는 파일이면 그 자리에서 가장 가까운 파일(낱말이 겹치는 정도)을 선택하고, 없으면 새 파일을 만든다.
  * - 쓴 글은 frontmatter(name · description · type)를 채우고, 메모리 파일의 규칙(`memoryFileIssue`)을 지나야 쓴다.
  */
 
@@ -275,7 +275,7 @@ export const finishedContent = (plan: FilePlan, content: string): string | undef
 export const proposalPath = (path: string, contestId: string): string =>
     `${MEMORY_FOLDER}/.contested/${(path.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${contestId.slice(0, 8)}.md`;
 
-/** 사람이 충돌을 고르는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 글로 */
+/** 사람이 충돌을 선택하는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 글로 */
 export const CONTEST_CHOICES = ["new", "old", "manual"] as const;
 
 export type ContestChoice = (typeof CONTEST_CHOICES)[number];

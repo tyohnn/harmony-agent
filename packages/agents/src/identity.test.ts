@@ -23,7 +23,7 @@ describe("관문", () =>
         expect(admit({ userId: ME }, [], undefined)).toEqual({ kind: "no-access" });
     });
 
-    it("고른 조직의 구성원이면 그 조직에 그 조직의 역할로 들인다", () =>
+    it("선택한 조직의 구성원이면 그 조직에 그 조직의 역할로 들인다", () =>
     {
         expect(admit({ userId: ME }, memberships, B)).toEqual({
             kind: "admitted",
@@ -33,7 +33,7 @@ describe("관문", () =>
         });
     });
 
-    it("고른 조직이 없거나 소속에 없으면 첫 소속으로 들인다", () =>
+    it("선택한 조직이 없거나 소속에 없으면 첫 소속으로 들인다", () =>
     {
         expect(admit({ userId: ME }, memberships, undefined)).toMatchObject({ kind: "admitted", tenantId: A });
         expect(admit({ userId: ME }, memberships, "00000000-0000-4000-8000-0000000000ff")).toMatchObject({ kind: "admitted", tenantId: A });

@@ -39,7 +39,7 @@ const person = (userId: string, role: "owner" | "member" = "member"): Principal 
 
 describe("자격 증명의 주인", () =>
 {
-    it("DM 의 차례는 그 사람의 줄, 비공개 채널의 차례는 그 채널의 줄, 공개 채널과 사람 없는 차례는 조직 공개 줄을 쓴다", () =>
+    it("DM 의 턴은 그 사람의 줄, 비공개 채널의 턴은 그 채널의 줄, 공개 채널과 사람 없는 턴은 조직 공개 줄을 쓴다", () =>
     {
         expect(credentialHolderOf({ kind: "person", userId: ID.minji }, roster)).toBe("person:u-minji");
         expect(credentialHolderOf({ kind: "channel", channel: { kind: "team", teamId: "secret" } }, roster)).toBe("team:secret");
@@ -78,7 +78,7 @@ describe("누가 줄을 맺는가", () =>
         expect(canConnectHolder(person(ID.minji), "team:marketing", roster)).toBe(false);
     });
 
-    it("사람 없이 도는 길은 아무 줄도 맺지 못한다", () =>
+    it("사람 없이 실행되는 길은 아무 줄도 맺지 못한다", () =>
     {
         expect(canConnectHolder({ kind: "system", via: "schedule" }, "org", roster)).toBe(false);
     });
@@ -86,7 +86,7 @@ describe("누가 줄을 맺는가", () =>
 
 describe("누가 배포를 앱에 에이전트로 등록하는가", () =>
 {
-    it("조직 소유자만 배포를 앱에 등록하고 거두며, 구성원과 사람 없이 도는 길은 하지 못한다", () =>
+    it("조직 소유자만 배포를 앱에 등록하고 거두며, 구성원과 사람 없이 실행되는 길은 하지 못한다", () =>
     {
         expect(canRegisterAgent(person(ID.owner, "owner"), roster)).toBe(true);
         expect(canRegisterAgent(person(ID.minji), roster)).toBe(false);

@@ -12,7 +12,7 @@ import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { savePublisherProfile } from "./connectors";
 
 /**
- * 제출 전 판의 리뷰 초안과 최신 판 지우기(7c-3). 서버를 두드리지 않는 주소로 올려, 제출은 리뷰 정보를 지나면 검사(커넥터 등록)에서 422 로 멈춘다.
+ * 제출 전 판의 리뷰 초안과 최신 판 삭제하기(7c-3). 서버를 두드리지 않는 주소로 올려, 제출은 리뷰 정보를 지나면 검사(커넥터 등록)에서 422 로 멈춘다.
  */
 let root = "";
 let tenant = "";
@@ -25,7 +25,7 @@ const userOf = (config: KernelConfig): string => (config.principal.kind === "per
 
 const positive = Array.from({ length: 5 }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tools_triggered: ["list_cards"], expected_behavior: `보임 ${index}` }));
 
-const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}` }));
+const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 호출할 장면 ${index}`, prompt: `딴 말 ${index}` }));
 
 const zip = (appId: string, version: string, openai: Readonly<Record<string, unknown>>): Uint8Array => zipSync({
     "plugin.json": strToU8(JSON.stringify({ name: appId, version, extensions: { "com.openai": openai, "os-playground": { displayName: "할 일 카드", permissions: [] } } })),
@@ -184,33 +184,33 @@ describe("리뷰 계정", () =>
     });
 });
 
-describe("초안 지우기", () =>
+describe("초안 삭제하기", () =>
 {
-    it("최신 판만 지울 수 있고, 지우면 판과 초안이 사라져 판 목록에서 빠진다", async () =>
+    it("최신 판만 삭제할 수 있고, 삭제하면 판과 초안이 사라져 판 목록에서 빠진다", async () =>
     {
         const dev = await developer();
         const first = await dev.upload("1.0.0");
         const latest = await dev.upload("1.1.0");
         const bundleId = (await dev.config.store.bundleByAppId(dev.appId))?.id ?? "";
 
-        await saveReviewDraft(latest, { releaseNotes: "지울 초안" }, dev.config);
-        expect(await deleteDraftVersion(first, dev.config)).toEqual({ ok: false, status: 409, reason: "최신 버전만 지울 수 있어요." });
+        await saveReviewDraft(latest, { releaseNotes: "삭제할 초안" }, dev.config);
+        expect(await deleteDraftVersion(first, dev.config)).toEqual({ ok: false, status: 409, reason: "최신 버전만 삭제할 수 있어요." });
         expect(await deleteDraftVersion(latest, dev.config)).toEqual({ ok: true, uninstalled: 0 });
         expect(await dev.config.store.getReviewDraft(latest)).toBeUndefined();
         expect((await dev.config.store.listVersions(bundleId)).map((row) => row.id)).toEqual([first]);
     });
 
-    it("제출한 판은 지우지 못하고 409 다 — 심사 기록이 그 판을 가리킨다", async () =>
+    it("제출한 판은 삭제하지 못하고 409 다 — 심사 기록이 그 판을 가리킨다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
         const bundle = await dev.config.store.bundleByAppId(dev.appId);
 
         await dev.config.store.saveSubmission({ id: crypto.randomUUID(), bundleId: bundle?.id ?? "", versionId, publisherId: bundle?.publisherId ?? "", status: "submitted", review: { positive: [], negative: [], releaseNotes: "n" }, checks: [], needsReviewer: true, now: "2026-11-08T00:00:00.000Z" });
-        expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 낸 버전은 지울 수 없어요." });
+        expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 낸 버전은 삭제할 수 없어요." });
     });
 
-    it("최신 판을 지우면 그 판을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>
+    it("최신 판을 삭제하면 그 판을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
@@ -223,7 +223,7 @@ describe("초안 지우기", () =>
         expect(await dev.config.store.getAppInstallation(other, dev.appId)).toBeUndefined();
     });
 
-    it("남의 판은 지우지 못하고 404 다", async () =>
+    it("남의 판은 삭제하지 못하고 404 다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");

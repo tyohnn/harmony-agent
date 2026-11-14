@@ -6,8 +6,8 @@ import { kernelFor, listPeople, membershipsOf, personOf, type InjectionRequest, 
 /**
  * 템플릿 창구들이 함께 쓰는 것. 넣기의 본문을 읽고, 도메인의 계획을 화면이 그릴 모양으로 옮긴다.
  *
- * ⚠ 넣을 수 있는 조직은 부른 사람이 구성원인 조직들이고 지금 조직이 맨 앞이다(12단계). 구성원이 아닌 조직이면 커널이 `not_member` 로 막는다.
- * ⚠ 넣는 사람은 부른 사람이다.
+ * ⚠ 넣을 수 있는 조직은 호출한 사람이 구성원인 조직들이고 지금 조직이 맨 앞이다(12단계). 구성원이 아닌 조직이면 커널이 `not_member` 로 막는다.
+ * ⚠ 넣는 사람은 호출한 사람이다.
  */
 export const InjectBody = Schema.Struct({
     version: Schema.Number,
@@ -33,12 +33,12 @@ export const organizationsOf = async (kernel: KernelConfig): Promise<ReadonlyArr
     return Promise.all(memberships.map(async (membership) => ({
         id: membership.tenantId,
         name: membership.tenantName,
-        // ⚠ 부른 사람이 구성원인 조직만 읽는다. 위의 소속이 그것을 보장한다
+        // ⚠ 호출한 사람이 구성원인 조직만 읽는다. 위의 소속이 그것을 보장한다
         people: (await listPeople(kernelFor(membership.tenantId, kernel.principal, kernel))).map((member) => ({ userId: member.userId, name: member.name ?? "사람" })),
     })));
 };
 
-/** 한 조직의 사람의 이름. 부른 사람이 구성원이 아닌 조직이면 비어 있다 */
+/** 한 조직의 사람의 이름. 호출한 사람이 구성원이 아닌 조직이면 비어 있다 */
 export const peopleIn = async (kernel: KernelConfig, tenantId: string): Promise<ReadonlyMap<string, string>> =>
     new Map(((await organizationsOf(kernel)).find((organization) => organization.id === tenantId)?.people ?? []).map((person) => [person.userId, person.name]));
 

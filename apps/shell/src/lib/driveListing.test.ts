@@ -20,7 +20,7 @@ describe("드라이브 공간의 목록", () =>
         expect(listingOf({ ok: false, status: 404, error: "공간이 없어요." })).toEqual({ kind: "unreadable" });
     });
 
-    it("그 밖의 실패는 창구의 까닭과 함께 선다", () =>
+    it("그 밖의 실패는 창구의 이유와 함께 선다", () =>
     {
         expect(listingOf({ ok: false, status: 500, error: "잠시 뒤 다시 해 주세요." })).toEqual({ kind: "failed", error: "잠시 뒤 다시 해 주세요." });
     });

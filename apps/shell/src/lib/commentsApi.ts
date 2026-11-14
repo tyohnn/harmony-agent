@@ -65,7 +65,7 @@ export interface CommentsSnapshot
 /**
  * 댓글 신호(SSE)의 한 줄. 버전과 그 세션의 스레드 줄을 함께 싣는다(해결한 것까지). 볼 수 없게 된 세션이면 버전이 `null` 이고 스레드는 빈 줄이다.
  *
- * ⚠ 신호가 값을 싣는 까닭: 받은 쪽이 따로 창구를 부르면 차례가 끝난 직후 서버가 다시 그리는 요청들과 연결 · 서버를 두고 다퉈 에이전트의 답이 몇 초 늦게 섰다.
+ * ⚠ 신호가 값을 싣는 이유: 받은 쪽이 따로 창구를 호출하면 턴이 끝난 직후 서버가 다시 그리는 요청들과 연결 · 서버를 두고 다퉈 에이전트의 답이 몇 초 늦게 섰다.
  *    값은 서버의 첫 읽기와 같은 창구(`GET …/comments`)의 답이라 보는 판정은 한 길이다.
  */
 const Frame = Schema.Struct({ version: Schema.NullOr(Schema.String), threads: Schema.Array(Schema.Unknown) });

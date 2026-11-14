@@ -13,7 +13,7 @@
  */
 const SAFE_FETCH_SITES = new Set(["same-origin", "none"]);
 
-/** 다른 사이트에서 온 로그인 요청이면 거절할 까닭을, 받아도 되면 `undefined` 를 돌려준다 */
+/** 다른 사이트에서 온 로그인 요청이면 거절할 이유를, 받아도 되면 `undefined` 를 돌려준다 */
 export const crossSiteLogin = (request: Request): "content-type" | "origin" | undefined =>
 {
     const contentType = (request.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();

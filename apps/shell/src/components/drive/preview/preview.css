@@ -1,5 +1,5 @@
 /*
- * 미리 보기 틀 안에서만 읽히는 모양. pdf.js 의 글 층(`pdf_viewer.css` 의 `.textLayer` 에서 쓰는 몫만 옮겼다)과 docx-preview 의 바탕.
+ * 미리 보기 프레임 안에서만 읽히는 모양. pdf.js 의 글 층(`pdf_viewer.css` 의 `.textLayer` 에서 쓰는 몫만 옮겼다)과 docx-preview 의 바탕.
  */
 .pdf-page {
     position: relative;
@@ -55,7 +55,7 @@
     padding: 16px;
 }
 
-/* ⚠ 틀의 문서는 어두운 테마라, 쪽의 바탕과 글자색을 문서의 기본(흰 종이 · 검은 글)으로 다시 건다 */
+/* ⚠ 프레임의 문서는 어두운 테마라, 쪽의 바탕과 글자색을 문서의 기본(흰 종이 · 검은 글)으로 다시 건다 */
 .docx-host section.docx {
     color-scheme: light;
     background: #ffffff;

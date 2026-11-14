@@ -5,7 +5,7 @@ import { chooseLedger, databaseUrlProblem } from "./ledger-choose";
 /** ⚠ 가짜 주소다. 비밀 탐지기가 진짜 자격 증명으로 읽지 않게 비밀번호 자리를 실행할 때 붙인다 */
 const at = (password: string, rest = "pooler.example.test:6543/postgres"): string => `postgresql://postgres.abc:${password}@${rest}`;
 
-describe("장부 고르기", () =>
+describe("장부 선택하기", () =>
 {
     it("Supabase 풀러 주소는 받는다", () =>
     {

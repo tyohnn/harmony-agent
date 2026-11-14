@@ -12,11 +12,11 @@ import { inlinePlacement, SCROLL_REST, shouldRecenter, type Box } from "@/lib/wi
  *    빈 자리의 위치에 선다. 가두는 칸은 누름을 받지 않는다(`pointer-events: none`). 화면 밖의 자리를 누르면 그 아래의 대화가 받는다.
  * ⚠ **가두는 칸은 스크롤 칸이고 같은 높이(`SCROLL_REST`)까지 굴려 둔다.** 화면이 대화의 스크롤러 밖에 서므로, 화면 위의 휠이나 화면 안의
  *    `scrollIntoView`(초점 · 찾기 · Playwright 의 누름)를 브라우저는 대화가 아니라 화면의 조상에게 넘긴다. 그 조상이 가두는 칸이라, 칸이 굴러간 만큼을
- *    프레임마다 대화의 스크롤러에 넘기고, 칸이 멈추면 제자리로 돌린다(`shouldRecenter`). 대화의 스크롤러가 사람이 굴린 것으로 알게(맨 아래 따라가기를
- *    멈추게) 휠 사건도 함께 보낸다. 스크롤 막대는 숨긴다.
+ *    프레임마다 대화의 스크롤러에 넘기고, 칸이 멈추면 제자리로 되돌린다(`shouldRecenter`). 대화의 스크롤러가 사람이 굴린 것으로 알게(맨 아래 따라가기를
+ *    멈추게) 휠 이벤트도 함께 보낸다. 스크롤 막대는 숨긴다.
  * ⚠ **자리는 React 의 상태가 아니라 CSS 변수로 적는다.** 프레임마다(`requestAnimationFrame`) 재서 바뀌었을 때만 `--clip-*` · `--slot-*` 를 고친다.
- *    프레임의 콜백은 스크롤 위치가 정해진 뒤 칠하기 전에 돌므로 스크롤과 같은 프레임에 따라간다. 대화 위쪽의 줄이 펴지거나 접혀 빈 자리만
- *    움직이는 때도 있어 스크롤 사건이 아니라 프레임마다 잰다.
+ *    프레임의 콜백은 스크롤 위치가 정해진 뒤 칠하기 전에 실행되므로 스크롤과 같은 프레임에 따라간다. 대화 위쪽의 줄이 펴지거나 접혀 빈 자리만
+ *    움직이는 때도 있어 스크롤 이벤트가 아니라 프레임마다 잰다.
  * ⚠ 가두는 사각형은 빈 자리에서 무대까지의 조상 가운데 넘침을 잘라 내는 것들(대화의 스크롤러)과 층이다. 빈 자리가 보이지 않으면
  *    (`visibility` · 건너뛴 `content-visibility`) 칸의 크기를 0 으로 둔다. 무대 바깥이 굴리는 자리(드라이브)는 층도 함께 굴러가므로 가두는 칸이 층
  *    전체이고, 칸이 굴러간 만큼은 그 바깥의 스크롤러에 넘긴다.
@@ -190,7 +190,7 @@ export const useInlineSlot = (slot: RefObject<HTMLDivElement | null>, clip: RefO
         return () =>
         {
             cancelAnimationFrame(frame);
-            // ⚠ 다시 대화로 돌아올 때 옛 자리에 한 프레임 서지 않게 지운다. 지우면 재기 전까지 칸의 크기가 0 이다
+            // ⚠ 다시 대화로 돌아올 때 옛 자리에 한 프레임 서지 않게 삭제한다. 삭제하면 재기 전까지 칸의 크기가 0 이다
             CLIP_VARS.forEach((name) => outer.style.removeProperty(name));
             SLOT_VARS.forEach((name) => inner.style.removeProperty(name));
         };

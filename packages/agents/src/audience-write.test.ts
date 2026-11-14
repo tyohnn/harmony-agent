@@ -60,7 +60,7 @@ describe("쓰는 채널은 지금 청중보다 넓지 않다", () =>
         expect(audienceCoversChannel(inSecret, vault, roster)).toBe(false);
     });
 
-    it("공개 채널의 대화와 사람 없이 도는 세션은 조직의 누구나 보는 자리라 어느 채널에든 쓴다", () =>
+    it("공개 채널의 대화와 사람 없이 실행되는 세션은 조직의 누구나 보는 자리라 어느 채널에든 쓴다", () =>
     {
         expect(audienceCoversChannel(inMarketing, secret, roster)).toBe(true);
         expect(audienceCoversChannel(inMarketing, design, roster)).toBe(true);

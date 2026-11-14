@@ -5,7 +5,7 @@ import { placeholdersIn, renderTemplate } from "./template-render";
 import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 
 /**
- * 채울 칸을 템플릿에 넣는다(11단계). 넣는 조직이 채운 값이 프롬프트 · 첫 말 · 일정의 말 · 팀 공간과 프로젝트의 파일에 들어간다.
+ * 채울 칸을 템플릿에 넣는다(11단계). 넣는 조직이 채운 값이 프롬프트 · 첫 메시지 · 일정의 말 · 팀 공간과 프로젝트의 파일에 들어간다.
  */
 const filled = { company: "가나 커피", site: "https://gana.coffee", competitors: "다라 커피\n마바 커피", language: "한국어" };
 
@@ -18,7 +18,7 @@ const rendered = (template: Template, values: Readonly<Record<string, string>>):
 
 describe("채울 칸 넣기", () =>
 {
-    it("채운 값은 프롬프트 · 첫 말 · 일정의 말 · 팀 공간과 프로젝트의 파일에 들어가고, 경로와 정의의 다른 칸은 그대로다", () =>
+    it("채운 값은 프롬프트 · 첫 메시지 · 일정의 말 · 팀 공간과 프로젝트의 파일에 들어가고, 경로와 정의의 다른 칸은 그대로다", () =>
     {
         const template = rendered(SEO_GEO_TEAM, filled);
 
@@ -48,7 +48,7 @@ describe("채울 칸 넣기", () =>
         });
     });
 
-    it("주소 칸은 http · https 주소만, 고르는 칸은 고를 것 가운데서만 받는다", () =>
+    it("주소 칸은 http · https 주소만, 선택하는 칸은 선택할 것 가운데서만 받는다", () =>
     {
         expect(renderTemplate(SEO_GEO_TEAM, { ...filled, site: "gana.coffee", language: "Deutsch" })).toEqual({
             kind: "invalid_values",
@@ -66,7 +66,7 @@ describe("채울 칸 넣기", () =>
         expect(renderTemplate(SEO_GEO_TEAM, { ...filled, compnay: "가나" })).toEqual({ kind: "invalid_values", issues: [{ kind: "unknown_variable", at: "variables.compnay" }] });
     });
 
-    it("선언하지 않은 자리표시는 그대로 두고 자리와 함께 알린다. 글쓴이 에이전트가 채울 틀일 수 있다", () =>
+    it("선언하지 않은 자리표시는 그대로 두고 자리와 함께 알린다. 글쓴이 에이전트가 채울 프레임일 수 있다", () =>
     {
         const outcome = renderTemplate(SEO_GEO_TEAM, filled);
 

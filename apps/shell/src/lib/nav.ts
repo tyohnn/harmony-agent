@@ -8,8 +8,8 @@ import { paths } from "./paths";
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 잠시 볼 수 있지만, 주소가 바뀌면 다시 주소의 겹으로 돌아간다.
  * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀은 루트 메뉴가 아니다.
  * ⚠ 스킬 · 커넥터 · 팀 템플릿은 「사용자 지정」 겹(`/customize/…`)이다.
- * ⚠ 에이전트 · 사용자 지정 · 앱은 아이콘 줄만 켜고 2차 사이드바가 없다(`drillsDown`). 에이전트는 API 로 부르는 서비스가 아니라
- *    개요 · 세션 · 메모리 · 환경을 따로 볼 까닭이 없어 겹을 걷었다(2026-11-11). 앱의 하위 메뉴(기본 앱 · 개발자 콘솔)는 화면 위의
+ * ⚠ 에이전트 · 사용자 지정 · 앱은 아이콘 줄만 켜고 2차 사이드바가 없다(`drillsDown`). 에이전트는 API 로 호출하는 서비스가 아니라
+ *    개요 · 세션 · 메모리 · 환경을 따로 볼 이유가 없어 겹을 걷었다(2026-11-11). 앱의 하위 메뉴(기본 앱 · 개발자 콘솔)는 화면 위의
  *    탭(`AppsTabs`)이 맡는다(2026-11-11).
  */
 export type Root = "agents" | "customize" | "apps" | "drive";
@@ -104,7 +104,7 @@ export interface SessionLite
     readonly threadId?: string;
     /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 머리에서 연다 */
     readonly channel?: { readonly key: string; readonly day: string };
-    /** 부른 사람과 그 배포의 DM 세션이다(2026-11-08). (배포, 사람)마다 하나이고, 서버는 부른 사람이 연 DM 에만 단다 */
+    /** 호출한 사람과 그 배포의 DM 세션이다(2026-11-08). (배포, 사람)마다 하나이고, 서버는 호출한 사람이 연 DM 에만 단다 */
     readonly dm?: boolean;
     readonly status?: string;
 }
@@ -130,7 +130,7 @@ export interface DirectRow extends Named
     readonly dmSessionId?: string;
     /** 그 DM 세션이 승인을 기다린다 */
     readonly waiting: boolean;
-    /** 그 DM 세션의 차례가 돈다. 하모니 줄의 얼굴이 생각하는 얼굴이 된다 */
+    /** 그 DM 세션의 턴이 실행된다. 하모니 줄의 얼굴이 생각하는 얼굴이 된다 */
     readonly busy: boolean;
 }
 
@@ -159,7 +159,7 @@ const byName = (left: Named, right: Named): number => left.name.localeCompare(ri
  *    코디네이터의 채널 세션으로는 가지 않는다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
  * ⚠ 「최근 세션」 묶음은 2026-11-08 에 걷었다. 배포 없이 연 세션은 사이드바에 서지 않고 대화 찾기(⌘K)로 찾는다.
  * ⚠ 이름을 찾지 못한 팀(삭제한 팀)은 배지에서 뺀다.
- * ⚠ 받은 팀 · 프로젝트는 서버가 이미 부른 사람이 볼 수 있는 것만 준다(12b). 비공개 채널은 🔒 로 선다(`closed`).
+ * ⚠ 받은 팀 · 프로젝트는 서버가 이미 호출한 사람이 볼 수 있는 것만 준다(12b). 비공개 채널은 🔒 로 선다(`closed`).
  */
 export const sidebarSections = (input: {
     readonly teams: ReadonlyArray<TeamLite>;

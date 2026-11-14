@@ -22,7 +22,7 @@ export interface PromptInputProps
      */
     readonly disabled?: boolean;
 
-    /** 칸 아래 왼쪽에 함께 서는 단추들. 도구 고르개처럼 이 자리에만 있는 것을 호출부가 넣는다 */
+    /** 칸 아래 왼쪽에 함께 서는 단추들. 도구 선택기처럼 이 자리에만 있는 것을 호출부가 넣는다 */
     readonly tools?: React.ReactNode;
 
     /** 칸 아래 한 줄. 무엇이 어떻게 되는지 알리는 자리다 */

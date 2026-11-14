@@ -14,7 +14,7 @@ import { type Audience } from "./visibility";
  * - 고치기: 주인 공간에 쓸 수 있거나, 「고치기」로 공유받은 공간에 쓸 수 있으면 고친다. 판은 공유와 상관없이 그 파일 하나에 쌓인다.
  *
  * ⚠ **공간 단위의 규칙은 그대로다.** 「채널을 볼 수 있는 사람 = 그 공간을 읽는 사람」(12b)을 바꾸지 않고, 사람 하나하나에게 공유하는 길은
- *    두지 않는다. 그래서 판정은 공간의 판정(`canRead` · `canWrite`)을 공간마다 다시 부르는 것뿐이다.
+ *    두지 않는다. 그래서 판정은 공간의 판정(`canRead` · `canWrite`)을 공간마다 다시 호출하는 것뿐이다.
  * ⚠ **공유를 넓히는 것은 사람만 한다.** 에이전트는 주인 공간에 쓸 수 있어도 공유하지 못한다. 공유는 그 파일을 보는 사람을 넓히는 일이라
  *    「쓰기 쪽으로 새지 않기」(12b)를 에이전트가 우회하는 길이 되기 때문이다.
  * ⚠ **공유받은 공간은 다시 공유하지 못한다.** 공유는 주인 공간에 쓸 수 있는 사람만 하므로, 파일이 어디에 걸려 있는지는 주인 공간의 공유
@@ -80,7 +80,7 @@ const spaceExists = (roster: Roster, scope: SpaceScope): boolean =>
     }
 };
 
-/** 그 공간을 거쳐 파일을 보는가. 세션의 이름으로 부르면 그 대화를 보는 사람이 그 공간을 함께 볼 수 있어야 한다(12b) */
+/** 그 공간을 거쳐 파일을 보는가. 세션의 이름으로 호출하면 그 대화를 보는 사람이 그 공간을 함께 볼 수 있어야 한다(12b) */
 const readsVia = (roster: Roster, actor: Actor, space: SpaceScope, audience: Audience | undefined): boolean =>
     canRead(roster, actor, space) && (audience === undefined || audienceSeesSpace(audience, space, roster));
 
@@ -94,7 +94,7 @@ export const canReadFile = (roster: Roster, actor: Actor, file: FilePlacement, a
 /**
  * 그 파일을 고칠 수 있는가. 주인 공간에 쓸 수 있거나, 「고치기」로 공유받은 공간에 쓸 수 있으면 고친다.
  *
- * ⚠ 파일을 새로 만들거나 지우는 일은 주인 공간의 몫이다. 부르는 쪽은 그때 공유를 빼고(`shares: []`) 묻는다.
+ * ⚠ 파일을 새로 만들거나 삭제하는 일은 주인 공간의 몫이다. 호출하는 쪽은 그때 공유를 빼고(`shares: []`) 묻는다.
  */
 export const canEditFile = (roster: Roster, actor: Actor, file: FilePlacement, audience?: Audience): boolean =>
     spaceExists(roster, file.owner)
@@ -185,9 +185,9 @@ export interface ShareListing<T>
  * 파일 하나의 공유 목록에 무엇을 싣는가. **공유의 관리는 파일을 가진 쪽을 기준으로 한다(사람의 결정, 2026-11-06).**
  *
  * - 그 파일을 관리할 수 있는 사람(`canManageShares`: 주인 공간에 쓸 수 있는 사람)에게는 그 파일의 공유를 모두 싣는다. 공유한 사람이 나중에 대상 공간을
- *   볼 수 없게 되어도 자기가 건 공유를 거둘 수 있어야 하기 때문이다. 그 사람이 볼 수 없는 대상 공간은 `visible: false` 로 싣고, 부르는 쪽은 이름과
+ *   볼 수 없게 되어도 자기가 건 공유를 거둘 수 있어야 하기 때문이다. 그 사람이 볼 수 없는 대상 공간은 `visible: false` 로 싣고, 호출하는 쪽은 이름과
  *   번호 대신 「볼 수 없는 공간」으로 적는다. 비공개 공간의 이름이 새지 않게 하려는 것이다.
- * - 주인 공간을 읽기만 하는 사람에게는 볼 수 있는 대상 공간의 공유만 싣는다. 거두지 못하는 사람에게 숨은 공유가 있다는 것까지 알릴 까닭이 없다.
+ * - 주인 공간을 읽기만 하는 사람에게는 볼 수 있는 대상 공간의 공유만 싣는다. 거두지 못하는 사람에게 숨은 공유가 있다는 것까지 알릴 이유가 없다.
  * - 주인 공간을 읽지 못하는 사람(공유받은 공간에서 그 파일을 보는 사람)에게는 싣지 않는다.
  *
  * ⚠ 새로 공유를 거는 대상은 지금처럼 그 사람이 볼 수 있는 공간뿐이다(`shareVerdict`).

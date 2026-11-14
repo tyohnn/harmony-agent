@@ -6,9 +6,9 @@ import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
  * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 글. 공유 · 공개 링크는 `widget-shares.spec.ts` 다. 7단계와 같은 앱의 테이프
- * `recordings/app-cards` 의 첫 차례로 돈다.
+ * `recordings/app-cards` 의 첫 턴으로 실행된다.
  *
- * ⚠ 화면의 출처는 `<이름>.sandbox.localhost:<창의 포트>` 다. MCP Apps 틀은 `ui.domain` 을 적어 그 주소에서 지은 이름을, ChatGPT 틀은
+ * ⚠ 화면의 출처는 `<이름>.sandbox.localhost:<창의 포트>` 다. MCP Apps 프레임은 `ui.domain` 을 적어 그 주소에서 지은 이름을, ChatGPT 프레임은
  *    적지 않아 앱 번호로 지은 이름(`app--sample-todo`)을 받는다.
  * ⚠ 화면의 문서는 프록시(바깥 iframe) 안의 안쪽 iframe 이다.
  */
@@ -101,7 +101,7 @@ test.describe("앱 화면 7b", () =>
         await viewOf(board).getByRole("button", { name: "출처 확인" }).click();
         await expect(viewOf(board).getByRole("status")).toHaveText(`출처 · ${BOARD_ORIGIN}`);
 
-        // 다른 앱 · 다른 틀의 화면은 저장소를 나눠 쓰지 않는다
+        // 다른 앱 · 다른 프레임의 화면은 저장소를 나눠 쓰지 않는다
         expect(await (await frameOf(list)).evaluate(() => window.localStorage.getItem("e2e"))).toBeNull();
 
         // 화면의 출처로 온 요청은 창의 API 에 닿지 못하고, 창의 출처로 온 프록시 요청은 받지 않는다
@@ -115,7 +115,7 @@ test.describe("앱 화면 7b", () =>
 
         const list = viewOf(widgets(page).nth(1));
         const modal = page.locator('[data-slot="app-widget-modal"]');
-        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 도는 e2e 의 카드도 있으니, 목록의 첫 카드와 견준다
+        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 실행되는 e2e 의 카드도 있으니, 목록의 첫 카드와 견준다
         const first = (await list.getByRole("listitem").first().getByRole("button").first().textContent()) ?? "";
 
         await list.getByRole("button", { name: "자세히 보기" }).click();
@@ -207,7 +207,7 @@ test.describe("앱 화면 7b", () =>
         await composer(page).fill("사이드 패널 옆에서 써요");
         await expect(composer(page)).toHaveValue("사이드 패널 옆에서 써요");
 
-        // 사이드 패널의 머리에 틀의 도구가 서고, 작은 창으로 옮겨도 다시 뜨지 않는다
+        // 사이드 패널의 머리에 프레임의 도구가 서고, 작은 창으로 옮겨도 다시 뜨지 않는다
         await panel.getByRole("button", { name: "작은 창" }).click();
         await expect(overlay).toHaveAttribute("data-mode", "pip");
         await expect(panel).toHaveCount(0);
@@ -229,7 +229,7 @@ test.describe("앱 화면 7b", () =>
         await open(page);
 
         // 같은 세션을 연 두 번째 탭(6단계): 새로고침하지 않아도 남긴 댓글의 핀이 선다
-        // ⚠ 탭마다 셸 · 세션 사건 · 댓글의 흐름(SSE) 셋을 열어 두는데 HTTP/1.1 은 주소당 연결이 6개뿐이다. 같은 컨텍스트의 두 탭이 6개를 다 쓰면 말 남기기(POST)가 줄을 서
+        // ⚠ 탭마다 셸 · 세션 이벤트 · 댓글의 흐름(SSE) 셋을 열어 두는데 HTTP/1.1 은 주소당 연결이 6개뿐이다. 같은 컨텍스트의 두 탭이 6개를 다 쓰면 말 남기기(POST)가 줄을 서
         //    끝나지 않는다. 같은 사람의 두 번째 탭은 따로 연 컨텍스트로 세운다(운영의 HTTP/2 는 이 상한이 없다)
         const second = await (await browser.newContext({ storageState: STATE })).newPage();
 
@@ -308,13 +308,13 @@ test.describe("앱 화면 7b", () =>
         await expect(draft).toHaveCount(0);
     });
 
-    test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님이 불러서」 답이 선다 — 테이프로 재생", async ({ page }) =>
+    test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님이 호출해서」 답이 선다 — 테이프로 재생", async ({ page }) =>
     {
         // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. DM 은 설치한 앱을 모두 싣는다
         const deployment = await deploy(page.request, "하모니");
 
         await page.goto(`/sessions?instance=${deployment}`);
-        // 받는 이가 그 배포로 정해진 뒤에 고른다. 목록이 늦게 읽히면 선택한 모델이 풀리고 보낼 배포가 비어 있다
+        // 받는 이가 그 배포로 정해진 뒤에 선택한다. 목록이 늦게 읽히면 선택한 모델이 풀리고 보낼 배포가 비어 있다
         await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
         await page.getByRole("button", { name: "모델과 노력" }).click();
         await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
@@ -346,7 +346,7 @@ test.describe("앱 화면 7b", () =>
 
         const thread = overlay.getByRole("region", { name: "이 자리의 댓글" });
 
-        await expect(thread).toContainText("하모니 · 김지수 님이 불러서");
+        await expect(thread).toContainText("하모니 · 김지수 님이 호출해서");
         await expect(thread).toContainText("「우유 사기」는 아직 끝내지 않은 할 일 카드로, 우유를 사야 한다는 메모입니다.");
         await expect(transcript(page)).toContainText(TAPED_COMMENT);
         await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
@@ -355,7 +355,7 @@ test.describe("앱 화면 7b", () =>
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>
     {
         await open(page);
-        // ⚠ 묶음은 설 때 도는 호출이 있으면 펴진 채로 선다. 테이프는 도구를 진짜로 돌려 차례 가운데 서므로, 다시 읽어 끝난 묶음으로 세운다
+        // ⚠ 묶음은 설 때 실행되는 호출이 있으면 펴진 채로 선다. 테이프는 도구를 진짜로 돌려 턴 가운데 서므로, 다시 읽어 끝난 묶음으로 세운다
         await page.reload();
 
         const group = transcript(page).locator('[data-slot="tool-calls"]').first();

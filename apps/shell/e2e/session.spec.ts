@@ -4,11 +4,11 @@ import { approveUntilIdle, readmeText, README, REMOVE, REMOVE_FOLLOW_UP, say, se
 
 /**
  * 세션 하나의 큰 길. 승인 · 마크다운 · 이어 말하기 · 새로 고침. 세션은 테스트마다 새 배포와의 DM 이다(`send`).
- * ⚠ 창의 재생은 테이프만 쓴다(2026-11-11). 첫 메시지에 맞는 테이프가 없는 말은 「이 말의 테이프가 없어요」로 멈춘다. 옛 사건 녹취는 커널 시험에서만 재생한다.
+ * ⚠ 창의 재생은 테이프만 쓴다(2026-11-11). 첫 메시지에 맞는 테이프가 없는 말은 「이 말의 테이프가 없어요」로 멈춘다. 옛 이벤트 녹취는 커널 시험에서만 재생한다.
  */
 test.describe("세션", () =>
 {
-    test("테이프가 없는 말을 보내면 그 차례가 멈추고 npm run record 로 테이프를 뜨라고 알린다", async ({ page }) =>
+    test("테이프가 없는 말을 보내면 그 턴이 멈추고 npm run record 로 테이프를 뜨라고 알린다", async ({ page }) =>
     {
         await send(page, "테이프가 없을 아무 말");
 
@@ -32,7 +32,7 @@ test.describe("세션", () =>
         expect(await readmeText(page)).not.toContain("lsit");
     });
 
-    test("끝난 세션에 이어 말하면 같은 세션이 다시 돌고, 지난 차례에 더한 명령이 README 에 적혀 있다", async ({ page }) =>
+    test("끝난 세션에 이어 말하면 같은 세션이 다시 실행되고, 지난 턴에 더한 명령이 README 에 적혀 있다", async ({ page }) =>
     {
         await send(page, REMOVE);
         await approveUntilIdle(page);
@@ -43,9 +43,9 @@ test.describe("세션", () =>
         expect(await readmeText(page)).toContain("remove");
     });
 
-    test("「README 고쳐 줘」를 테이프로 재생하면 승인 카드가 서고, 허용하면 작업 폴더의 README 가 실제로 바뀐다. 재생도 도구를 진짜로 돌린다", async ({ page }) =>
+    test("「README 고쳐 줘」를 테이프로 재생하면 승인 카드가 서고, 허용하면 작업 폴더의 README 가 실제로 바뀐다. 재생도 도구를 진짜로 실행한다", async ({ page }) =>
     {
-        // ⚠ 시나리오 `recordings/readme-typo` 를 Haiku 5.5 · 승인 요청으로 떴다. 테이프로 도는 차례는 입력칸에서 무엇을 골랐든 시나리오의 모델 · 권한 방식으로 돈다
+        // ⚠ 시나리오 `recordings/readme-typo` 를 Haiku 5.5 · 승인 요청으로 떴다. 테이프로 실행되는 턴은 입력칸에서 무엇을 선택했든 시나리오의 모델 · 권한 방식으로 실행된다
         await send(page, TAPED_README);
         await expect(page.locator('[data-slot="approval"]').first()).toBeVisible();
         await approveUntilIdle(page);

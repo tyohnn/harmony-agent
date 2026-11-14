@@ -3,7 +3,7 @@ import { completeDmThread } from "@os-playground/kernel";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * DM 스레드의 「완료하기」(2026-11-08). 스레드를 끝내고 DM 에 알림만 붙인다(깨우지 않는다). DM 을 연 사람만 누르고, 남의 스레드 · DM 스레드가 아닌
+ * DM 스레드의 「완료하기」(2026-11-08). 스레드를 끝내고 DM 에 알림만 붙인다(실행하지 않는다). DM 을 연 사람만 누르고, 남의 스레드 · DM 스레드가 아닌
  * 세션은 404 다.
  */
 export const POST = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>

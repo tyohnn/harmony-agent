@@ -21,7 +21,7 @@ import { loadOpenFile, type OpenFileView } from "./loadFile";
 import { callRoute, readRoute } from "./route";
 
 /**
- * 채널 화면(팀 · 프로젝트)이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 잎에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 채널 화면(팀 · 프로젝트)이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 잎에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 본문과 파일은 「바뀌었다」 신호(`…/changes`)와 같은 길(`channelSnapshot`)로 읽고 그 지문을 함께 넘긴다. 화면은 이 지문으로 신호를 열어,
  *    그린 뒤에 바뀐 것만 알림으로 받는다.

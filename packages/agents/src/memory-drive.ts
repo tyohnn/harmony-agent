@@ -7,7 +7,7 @@ export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFil
 /**
  * 메모리 장부의 조직 드라이브(10단계). 공간 · 지금 파일 · 쌓인 판을 따로 둔다.
  *
- * ⚠ 판 번호는 그 경로에 쌓인 판의 수다. 지운 것도 판 하나라서 지운 파일을 다시 쓰면 번호가 이어진다.
+ * ⚠ 판 번호는 그 경로에 쌓인 판의 수다. 삭제한 것도 판 하나라서 삭제한 파일을 다시 쓰면 번호가 이어진다.
  * ⚠ 바이트는 들지 않고 그 자리(`stored`)만 든다. 옮기기 전의 판(`inline`)은 지난 파일 장부에서 읽어 들인 것뿐이다(`file-store.ts`).
  */
 export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =>
@@ -114,7 +114,7 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
             {
                 delete files[change.path];
 
-                // ⚠ 지운 파일의 공유도 거둔다. 같은 경로에 다시 쓰면 번호가 같아서, 남겨 두면 공유가 저절로 되살아난다
+                // ⚠ 삭제한 파일의 공유도 거둔다. 같은 경로에 다시 쓰면 번호가 같아서, 남겨 두면 공유가 저절로 되살아난다
                 for (const share of Object.values(state.driveShares).filter((row) => row.fileId === fileId))
                 {
                     delete state.driveShares[share.id];

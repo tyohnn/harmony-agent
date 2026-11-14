@@ -6,7 +6,7 @@ import { MAX_SLICES, sessionTurn } from "./session-turn";
 import { failStep, pendingStep, settleStep, sliceStep } from "./steps";
 
 /**
- * 차례 워크플로의 순서(`session-turn.ts`). Workflow 의 빌드 플러그인 없이 돌리면 지시문은 아무 일도 하지 않으므로, `workflow` 와 단계를 갈음해 순서만 잰다.
+ * 턴 워크플로의 순서(`session-turn.ts`). Workflow 의 빌드 플러그인 없이 실행하면 지시문은 아무 일도 하지 않으므로, `workflow` 와 단계를 갈음해 순서만 잰다.
  * 단계의 몸통은 커널의 `durable.test.ts` 가 잰다.
  */
 vi.mock("workflow", () => ({
@@ -42,9 +42,9 @@ beforeEach(() =>
     vi.mocked(failStep).mockReset();
 });
 
-describe("차례 워크플로", () =>
+describe("턴 워크플로", () =>
 {
-    it("끝난 차례를 정리하고, 대기열의 다음 말로 연 차례를 이어 돌린다", async () =>
+    it("끝난 턴을 정리하고, 대기열의 다음 메시지로 연 턴을 이어 실행한다", async () =>
     {
         vi.mocked(sliceStep).mockResolvedValue({ kind: "finished" });
         vi.mocked(settleStep).mockResolvedValueOnce(turn("둘")).mockResolvedValueOnce(undefined);
@@ -66,7 +66,7 @@ describe("차례 워크플로", () =>
         expect(pendingStep).not.toHaveBeenCalled();
     });
 
-    it("맡겨 둔 물음은 장부에 있는 답을 쓰고, 없는 물음은 훅을 모두 세운 뒤 그 답을 기다려 다음 조각에 넘긴다", async () =>
+    it("맡겨 둔 질문은 장부에 있는 답을 쓰고, 없는 질문은 훅을 모두 세운 뒤 그 답을 기다려 다음 조각에 넘긴다", async () =>
     {
         vi.mocked(sliceStep).mockResolvedValueOnce(sliced(["r1", "r2"])).mockResolvedValueOnce({ kind: "finished" });
         vi.mocked(pendingStep).mockResolvedValue({ answered: { r1: "deny" }, waiting: [{ requestId: "r2", token: "approval:하나:r2" }] });
@@ -89,7 +89,7 @@ describe("차례 워크플로", () =>
         expect(vi.mocked(sliceStep).mock.calls[1]?.[0]).toMatchObject({ answers: { r2: "deny" } });
     });
 
-    it("조각이 실패하면 차례를 실패로 닫고 대기열로 넘어간다", async () =>
+    it("조각이 실패하면 턴을 실패로 닫고 대기열로 넘어간다", async () =>
     {
         vi.mocked(sliceStep).mockRejectedValue(new Error("단계가 함수 한도에서 끊겼어요"));
 
@@ -99,7 +99,7 @@ describe("차례 워크플로", () =>
         expect(settleStep).toHaveBeenCalledTimes(1);
     });
 
-    it("조각을 한도만큼 이어도 끝나지 않으면 차례를 실패로 닫는다", async () =>
+    it("조각을 한도만큼 이어도 끝나지 않으면 턴을 실패로 닫는다", async () =>
     {
         vi.mocked(sliceStep).mockResolvedValue(sliced());
 

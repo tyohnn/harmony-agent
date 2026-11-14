@@ -1,5 +1,5 @@
 /**
- * 앱 하나를 Vercel 의 빌드로 짓는다. CLI 는 판을 고정해 부른다
+ * 앱 하나를 Vercel 의 빌드로 짓는다. CLI 는 판을 고정해 호출한다
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { config, repoRoot, run, VERCEL_ORG } from "./context.mjs";
 
 /**
- * Vercel CLI 는 PATH 에 기대지 않고 버전을 고정해 `npx` 로 부른다. 클라우드 세션에는 CLI 가 깔려 있지 않고,
+ * Vercel CLI 는 PATH 에 기대지 않고 버전을 고정해 `npx` 로 호출한다. 클라우드 세션에는 CLI 가 깔려 있지 않고,
  * 올려 둔 버전이 제각각이면 같은 코드가 세션마다 다르게 빌드되기 때문이다. 버전을 올릴 때는 이 값만 고친다.
  */
 export const VERCEL_CLI = config.vercel?.cli ?? ["npx", "--yes", "vercel@64.3.1"];

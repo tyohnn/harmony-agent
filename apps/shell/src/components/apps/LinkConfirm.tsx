@@ -9,7 +9,7 @@ import { WIDGET_LABELS } from "./labels";
  * 화면이 연 바깥 링크를 열지 묻는 대화 상자(`window.openai.openExternal` · `ui/open-link`). 앱이 적은 되돌아올 곳(`redirect_domains`)에 든
  * 곳은 묻지 않고 바로 연다. 그 밖의 곳만 여기서 묻는다.
  *
- * ⚠ 주소는 통째로 보인다. 사람이 어디로 가는지 보고 고르게 한다. 닫으면 열지 않는다.
+ * ⚠ 주소는 통째로 보인다. 사람이 어디로 가는지 보고 선택하게 한다. 닫으면 열지 않는다.
  */
 export function LinkConfirm({ appName, url, onDone }: { readonly appName: string; readonly url: string; readonly onDone: (open: boolean) => void })
 {

@@ -3,11 +3,11 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { BrowserCommand, BrowserLink, BrowserLinkView, Store } from "@os-playground/agents";
 
 /**
- * 사람의 브라우저(확장)를 잇는 열쇠와 그 확장에 나르는 명령(2026-11-09,
+ * 사람의 브라우저(확장)를 잇는 키와 그 확장에 나르는 명령(2026-11-09,
  * `docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
  *
- * ⚠ **열쇠의 원문은 만든 답에만 있다.** 장부에는 SHA-256 해시만 적고, 목록에는 해시도 싣지 않는다. 초대 토큰과 같은 방식이다.
- * ⚠ **확장은 열쇠로만 들어온다.** 사람의 쿠키를 보지 않는다. 거둔 열쇠는 다음 요청부터 `unauthorized` 이고, 그 열쇠가 꺼낸 명령에만 답할 수 있다.
+ * ⚠ **키의 원문은 만든 답에만 있다.** 장부에는 SHA-256 해시만 적고, 목록에는 해시도 싣지 않는다. 초대 토큰과 같은 방식이다.
+ * ⚠ **확장은 키로만 들어온다.** 사람의 쿠키를 보지 않는다. 거둔 키는 다음 요청부터 `unauthorized` 이고, 그 키가 꺼낸 명령에만 답할 수 있다.
  * ⚠ 명령은 장부의 표로 나른다. 명령을 적은 인스턴스와 확장이 묻는 인스턴스가 달라도 된다(Vercel 함수는 WebSocket 을 들고 있지 못한다).
  * ⚠ 시계와 기다림은 넣어 받는다(`clock`). 테스트가 진짜로 기다리지 않는다.
  */
@@ -40,7 +40,7 @@ export const tokenHash = (token: string): string => createHash("sha256").update(
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-/** 화면과 판정에 싣는 열쇠의 모양. 해시는 싣지 않는다 */
+/** 화면과 판정에 싣는 키의 모양. 해시는 싣지 않는다 */
 export interface BrowserLinkSummary
 {
     readonly id: string;
@@ -66,7 +66,7 @@ export const linkView = (link: BrowserLink): BrowserLinkView => ({
     revoked: link.revokedAt !== undefined,
 });
 
-/** 그 사람의 열쇠 가운데 거두지 않았고 확장이 가장 최근에 물은 것. 판정의 재료다 */
+/** 그 사람의 키 가운데 거두지 않았고 확장이 가장 최근에 물은 것. 판정의 재료다 */
 export const freshestLink = async (store: Store, userId: string): Promise<BrowserLink | undefined> =>
     (await store.listBrowserLinks(userId))
         .filter((link) => link.revokedAt === undefined && link.lastSeenAt !== undefined)
@@ -89,7 +89,7 @@ export const createBrowserLink = async (userId: string, label: string, store: St
 
     if (added === undefined)
     {
-        throw new Error("잇기 열쇠의 해시가 겹쳤다");
+        throw new Error("잇기 키의 해시가 겹쳤다");
     }
 
     return { kind: "created", link: summaryOf(added), token };
@@ -101,7 +101,7 @@ export const listBrowserLinks = async (userId: string, store: Store): Promise<Re
 export const revokeBrowserLink = async (userId: string, linkId: string, store: Store, clock: Clock = realClock): Promise<"revoked" | "missing"> =>
     (await store.revokeBrowserLink(userId, linkId, iso(clock.now()))) ? "revoked" : "missing";
 
-/** 확장이 보낸 열쇠로 그 열쇠의 줄을 찾는다. 모양이 다르거나 없거나 거둔 열쇠면 없다 */
+/** 확장이 보낸 키로 그 키의 줄을 찾는다. 모양이 다르거나 없거나 거둔 키면 없다 */
 const linkOfToken = async (token: string, store: Store): Promise<BrowserLink | undefined> =>
 {
     if (!token.startsWith(LINK_TOKEN_PREFIX) || token.length > 200)
@@ -114,7 +114,7 @@ const linkOfToken = async (token: string, store: Store): Promise<BrowserLink | u
     return link === undefined || link.revokedAt !== undefined ? undefined : link;
 };
 
-/** 확장이 보낸 열쇠가 지금 쓸 수 있는 열쇠인가. 창구가 본문을 읽기 전에 부른다 */
+/** 확장이 보낸 키가 지금 쓸 수 있는 키인가. 창구가 본문을 읽기 전에 호출한다 */
 export const browserLinkValid = async (token: string, store: Store): Promise<boolean> => (await linkOfToken(token, store)) !== undefined;
 
 /** 확장에 건네는 명령의 모양. 조직 · 세션 · 사람의 번호는 싣지 않는다 */
@@ -127,7 +127,7 @@ export interface OutgoingCommand
 
 /**
  * 확장이 다음 명령을 묻는다. 기다리는 명령이 있으면 바로, 없으면 `waitMs` 까지 장부를 다시 읽으며 기다린다.
- * ⚠ 물을 때마다 그 열쇠가 마지막으로 물은 때를 적는다. 판정(`browserTarget`)이 이 때로 확장이 이어졌는지 본다.
+ * ⚠ 물을 때마다 그 키가 마지막으로 물은 때를 적는다. 판정(`browserTarget`)이 이 때로 확장이 이어졌는지 본다.
  */
 export const nextBrowserCommand = async (token: string, waitMs: number, store: Store, clock: Clock = realClock): Promise<OutgoingCommand | undefined | "unauthorized"> =>
 {
@@ -160,7 +160,7 @@ export const nextBrowserCommand = async (token: string, waitMs: number, store: S
     }
 };
 
-/** 확장이 명령에 답한다. 그 열쇠가 꺼낸 명령에 처음 온 답만 받는다 */
+/** 확장이 명령에 답한다. 그 키가 꺼낸 명령에 처음 온 답만 받는다 */
 export const answerBrowserCommand = async (token: string, commandId: string, result: Readonly<Record<string, unknown>>, store: Store, clock: Clock = realClock): Promise<"accepted" | "ignored" | "unauthorized"> =>
 {
     const link = await linkOfToken(token, store);
@@ -181,7 +181,7 @@ export type IssuedCommand =
 export const TIMEOUT_REASON = "브라우저가 30초 안에 답하지 않았어요. 확장이 켜져 있는지 확인해 주세요.";
 
 /**
- * 세션의 이름으로 그 사람의 확장에 명령을 내고 답을 기다린다. 볼 수 있는 세션인지는 부른 쪽(시스템 도구)이 먼저 판정했다.
+ * 세션의 이름으로 그 사람의 확장에 명령을 내고 답을 기다린다. 볼 수 있는 세션인지는 호출한 쪽(시스템 도구)이 먼저 판정했다.
  * ⚠ 장부가 그 세션이 그 조직의 것인지 다시 본다(`addBrowserCommand`). 아니면 `missing` 이다.
  * ⚠ 기다리다 때가 지나면 명령을 끝난 것으로 적어 확장이 늦게 꺼내지 못하게 한다.
  */

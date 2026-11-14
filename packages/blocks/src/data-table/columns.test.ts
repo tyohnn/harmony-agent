@@ -7,7 +7,7 @@ import type { ColumnSpec } from "./types";
 
 /**
  * 「열 명세(ColumnSpec) → TanStack 열 정의」와 셀 형식.
- * 형식은 packages/shared 의 포매터 하나만 쓴다. 표마다 toLocaleString 을 따로 부르던 드리프트를 여기서 막는다.
+ * 형식은 packages/shared 의 포매터 하나만 쓴다. 표마다 toLocaleString 을 따로 호출하던 드리프트를 여기서 막는다.
  */
 describe("셀 형식", () =>
 {

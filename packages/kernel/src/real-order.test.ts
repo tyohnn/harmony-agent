@@ -14,12 +14,12 @@ import { processHost } from "./runner/local";
 import { fakeSdk, stepsOf } from "./testing/fake-sdk";
 
 /**
- * 실물 차례의 사건 차례. 녹취 하나를 가짜 SDK 로 다시 내고, 커널의 실물 길이 그 녹취와 같은 사건을 같은 차례로 내는지 잰다.
+ * 실물 턴의 이벤트 턴. 녹취 하나를 가짜 SDK 로 다시 내고, 커널의 실물 길이 그 녹취와 같은 이벤트를 같은 차례로 내는지 잰다.
  *
- * ⚠ **실행기를 나누기 전에 세운 테스트다**(실행 구조 C-1 · 2). 나눈 뒤에도 같은 녹취로 같은 차례가 나와야 한다. 사건 흐름 · 장부 ·
+ * ⚠ **실행기를 나누기 전에 세운 테스트다**(실행 구조 C-1 · 2). 나눈 뒤에도 같은 녹취로 같은 차례가 나와야 한다. 이벤트 흐름 · 장부 ·
  *    녹취의 모양이 나누기 전과 같다는 근거다.
- * ⚠ 커널의 차례(`turns.ts`) · 앱의 차례(`app-turn.ts`)가 내는 사건(사람의 말 · 바뀐 파일 · 브리핑 · 앱의 부름과 화면 · 옛 메모리)은 이 길이
- *    내지 않으므로 견주지 않는다. 승인의 번호는 차례마다 새로 짓고,
+ * ⚠ 커널의 턴(`turns.ts`) · 앱의 턴(`app-turn.ts`)이 내는 이벤트(사람의 메시지 · 바뀐 파일 · 브리핑 · 앱의 부름과 화면 · 옛 메모리)는 이 길이
+ *    내지 않으므로 견주지 않는다. 승인의 번호는 턴마다 새로 짓고,
  *    「항상 허용」을 둘지는 SDK 의 제안이 정하는데 녹취에는 그 제안이 없어 견주지 않는다. DM 의 더 넓은 쓰기는 허락 장부가 있어야 해서
  *    그 녹취(`20261106-005657.jsonl`)는 쓰지 않는다.
  */
@@ -42,7 +42,7 @@ const recorded = (name: string): ReadonlyArray<RecordingEntry> =>
 
 const KERNEL_ONLY: ReadonlySet<SessionEvent["kind"]> = new Set(["user.said", "files.changed", "channel.briefed", "app.call", "app.widget", "memory.written"]);
 
-/** 견줄 모양. 승인의 번호는 빼고 사건의 나머지는 그대로 견준다 */
+/** 견줄 모양. 승인의 번호는 빼고 이벤트의 나머지는 그대로 견준다 */
 const comparable = (event: SessionEvent): unknown =>
 {
     if (event.kind === "permission.asked")
@@ -70,7 +70,7 @@ const answerOf = (entries: ReadonlyArray<RecordingEntry>, toolUseId: string): De
     return answered?.kind === "permission.answered" ? answered.decision : "deny";
 };
 
-/** 녹취에서 그 물음 바로 뒤에 `PermissionRequest` 훅이 섰는가. 섰으면 그 훅이 돈 뒤에 답한다 */
+/** 녹취에서 그 질문 바로 뒤에 `PermissionRequest` 훅이 섰는가. 섰으면 그 훅이 실행된 뒤에 답한다 */
 const hookFollows = (entries: ReadonlyArray<RecordingEntry>, toolUseId: string): boolean =>
 {
     const at = entries.findIndex((entry) => entry.event.kind === "permission.asked" && entry.event.toolUseId === toolUseId);
@@ -79,7 +79,7 @@ const hookFollows = (entries: ReadonlyArray<RecordingEntry>, toolUseId: string):
     return next?.kind === "hook" && next.name === "PermissionRequest";
 };
 
-/** 가짜 SDK 로 실물 차례 하나를 돌린다. 승인은 녹취의 답으로 답하고, 녹취에서 `PermissionRequest` 훅이 먼저 돌았으면 그 뒤에 답한다 */
+/** 가짜 SDK 로 실물 턴 하나를 실행한다. 승인은 녹취의 답으로 답하고, 녹취에서 `PermissionRequest` 훅이 먼저 실행됐으면 그 뒤에 답한다 */
 const replayThroughReal = async (entries: ReadonlyArray<RecordingEntry>, host: RunnerHost): Promise<ReadonlyArray<SessionEvent>> =>
 {
     const emitted: Array<SessionEvent> = [];
@@ -138,7 +138,7 @@ const inlineFake = (entries: ReadonlyArray<RecordingEntry>): RunnerHost =>
     return inlineHost(fakeSdk(stepsOf(entries), usage === undefined ? undefined : JSON.parse(JSON.stringify(usage))).sdk);
 };
 
-/** 자식 프로세스의 실행기. 가짜 SDK 로 도는 입구(`testing/fake-runner.ts`)에 녹취를 환경 변수로 넘긴다 */
+/** 자식 프로세스의 실행기. 가짜 SDK 로 실행되는 입구(`testing/fake-runner.ts`)에 녹취를 환경 변수로 넘긴다 */
 const processFake = (name: string): RunnerHost =>
 {
     const host = processHost(root, fileURLToPath(new URL("./testing/fake-runner.ts", import.meta.url)));
@@ -148,9 +148,9 @@ const processFake = (name: string): RunnerHost =>
 
 const expectedOf = (entries: ReadonlyArray<RecordingEntry>): ReadonlyArray<unknown> => entries.map((entry) => entry.event).filter((event) => !KERNEL_ONLY.has(event.kind)).map(comparable);
 
-describe("실물 차례의 사건 차례", () =>
+describe("실물 턴의 이벤트 턴", () =>
 {
-    it.each(["20261105-042952.jsonl", "20261105-002634.jsonl", "20261105-002551.jsonl", "20261105-002601.jsonl", "20261105-002619.jsonl", "20261105-003021.jsonl", "20261105-013642.jsonl", "20261105-015309.jsonl", "20261105-090646.jsonl", "20261106-015200.jsonl", "20261105-213338.jsonl"])("녹취 %s 를 가짜 SDK 로 다시 내면 같은 사건이 같은 차례로 선다", async (name) =>
+    it.each(["20261105-042952.jsonl", "20261105-002634.jsonl", "20261105-002551.jsonl", "20261105-002601.jsonl", "20261105-002619.jsonl", "20261105-003021.jsonl", "20261105-013642.jsonl", "20261105-015309.jsonl", "20261105-090646.jsonl", "20261106-015200.jsonl", "20261105-213338.jsonl"])("녹취 %s 를 가짜 SDK 로 다시 내면 같은 이벤트가 같은 차례로 선다", async (name) =>
     {
         const entries = recorded(name);
         const emitted = await replayThroughReal(entries, inlineFake(entries));
@@ -158,7 +158,7 @@ describe("실물 차례의 사건 차례", () =>
         expect(emitted.map(comparable)).toEqual(expectedOf(entries));
     });
 
-    it.each(["20261105-042952.jsonl", "20261105-002634.jsonl"])("자식 프로세스의 실행기로 돌아도 녹취 %s 와 같은 사건이 같은 차례로 선다", async (name) =>
+    it.each(["20261105-042952.jsonl", "20261105-002634.jsonl"])("자식 프로세스의 실행기로 실행돼도 녹취 %s 와 같은 이벤트가 같은 차례로 선다", async (name) =>
     {
         const entries = recorded(name);
         const emitted = await replayThroughReal(entries, processFake(name));

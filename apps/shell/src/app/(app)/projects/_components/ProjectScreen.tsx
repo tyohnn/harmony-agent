@@ -132,7 +132,7 @@ export function ProjectScreen({ id, view, header, staffing, dialogs }: {
                     );
                 }}
                 system={system}
-                onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="지워졌거나 볼 수 없는 프로젝트예요." action={<Button nativeButton={false} render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
+                onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="삭제됐거나 볼 수 없는 프로젝트예요." action={<Button nativeButton={false} render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
             />
             <ChannelConnectionsDialog kind="project" id={id} values={dialogs.connections} open={open.has(CONNECTIONS_PARAM)} onOpenChange={show(CONNECTIONS_PARAM)} />
             <ProjectSettingsDialog projectId={id} values={dialogs.settings} open={open.has("settings")} onOpenChange={show("settings")} />

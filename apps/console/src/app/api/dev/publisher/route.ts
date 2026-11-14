@@ -5,7 +5,7 @@ import { myPublisher, savePublisherProfile } from "@os-playground/kernel";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 부른 사람의 개발자 프로필(7c). 없으면 `null` 이고, `PUT` 으로 만들거나 고친다. 사람 하나에 하나다.
+ * 호출한 사람의 개발자 프로필(7c). 없으면 `null` 이고, `PUT` 으로 만들거나 고친다. 사람 하나에 하나다.
  */
 export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {

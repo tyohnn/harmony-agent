@@ -21,9 +21,9 @@ import { useMentionAnchor } from "@/lib/useMentionAnchor";
  *
  * ⚠ 서식은 마크다운 표시로 적는다(`applyFormat`). 「Aa」는 서식 줄을 접고 편다. ↵ 는 보내고 ⇧↵ 는 줄을 바꾼다.
  * ⚠ 후보 목록은 적는 `@` 의 자리(커서가 선 줄) 바로 위에 선다. 입력칸의 오른쪽 끝을 넘으면 안으로 당긴다.
- * ⚠ `@` 를 적으면 후보(구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트)가 입력칸 위에 선다. ↑↓ 로 옮기고 ↵ · Tab 으로 고르며 Esc 로
- *    닫는다. 고르면 그 이름으로 채운다. 한글을 조합하는 중의 ↵ 는 고르지 않는다.
- * ⚠ 채널에 없는 에이전트를 고르면 채널에 더할지 묻고(`onAddAgent`), 더한 뒤에 이름을 채운다. 더하지 못하면 적던 글을 그대로 둔다.
+ * ⚠ `@` 를 적으면 후보(구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트)가 입력칸 위에 선다. ↑↓ 로 옮기고 ↵ · Tab 으로 선택하며 Esc 로
+ *    닫는다. 선택하면 그 이름으로 채운다. 한글을 조합하는 중의 ↵ 는 선택하지 않는다.
+ * ⚠ 채널에 없는 에이전트를 선택하면 채널에 더할지 묻고(`onAddAgent`), 더한 뒤에 이름을 채운다. 더하지 못하면 적던 글을 그대로 둔다.
  * ⚠ 첨부 · 이모지 · 더 보기는 자리만 세웠다(꺼 둠).
  * ⚠ 보내지 못하면 적던 글을 그대로 둔다.
  */
@@ -51,7 +51,7 @@ const itemOf = (candidate: ChannelCandidate): MentionPopoverItem => ({
 /** 입력칸의 `@` 에 드는 것. 본문 입력칸과 스레드의 답글 입력칸이 같은 묶음을 받는다 */
 export interface ChannelComposerMentions
 {
-    /** `@` 로 부를 수 있는 후보 */
+    /** `@` 로 멘션할 수 있는 후보 */
     readonly candidates: ReadonlyArray<ChannelCandidate>;
     /** 더할지 묻는 글에 서는 채널의 이름 */
     readonly channelName?: string;
@@ -208,7 +208,7 @@ export function ChannelComposer({ placeholder = "", label = "메시지", candida
                 {
                     const next = mentionQuery(event.target.value, event.target.selectionStart);
 
-                    // ⚠ 닫은 멘션을 벗어나면(지우거나 다른 자리에서 새로 적으면) 다음 `@` 에서 다시 선다
+                    // ⚠ 닫은 멘션을 벗어나면(삭제하거나 다른 자리에서 새로 적으면) 다음 `@` 에서 다시 선다
                     if (next === undefined || next.start !== dismissed)
                     {
                         setDismissed(null);
@@ -269,7 +269,7 @@ export function ChannelComposer({ placeholder = "", label = "메시지", candida
                 <AlertDialogContent size="sm">
                     <AlertDialogHeader>
                         <AlertDialogTitle>{pending === null ? "" : `${objectOf(pending.candidate.name)} ${place}에 추가할까요?`}</AlertDialogTitle>
-                        <AlertDialogDescription>추가하면 이 에이전트가 이 채널의 대화와 파일을 보고, 불렀을 때 답해요.</AlertDialogDescription>
+                        <AlertDialogDescription>추가하면 이 에이전트가 이 채널의 대화와 파일을 보고, 멘션했을 때 답해요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={adding}>닫기</AlertDialogCancel>

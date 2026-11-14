@@ -6,7 +6,7 @@ import { paths } from "./paths";
 import { send, type Sent } from "./request";
 
 /**
- * 정의 · 인스턴스 · 메모리 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽고, 모양이 다르면 없는 것으로 친다.
+ * 정의 · 인스턴스 · 메모리 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽고, 모양이 다르면 없는 것으로 친다.
  */
 export const AgentRow = Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, updatedAt: Schema.String, instances: Schema.Number, archived: Schema.optionalKey(Schema.Boolean) });
 
@@ -73,7 +73,7 @@ export const InstanceChoice = Schema.Struct({
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
     mode: Schema.optionalKey(Schema.String),
-    /** 하모니의 배포인가. 「새로 만들기」가 처음 고르는 받는 이다 */
+    /** 하모니의 배포인가. 「새로 만들기」가 처음 선택하는 받는 이다 */
     harmony: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -147,7 +147,7 @@ export const listInstances = async (): Promise<ReadonlyArray<InstanceChoice>> =>
 
 /* 인스턴스의 메모리는 세션 화면이 서버에서 읽는다(`(app)/sessions/_lib/loadSession.ts`) */
 
-/** 배포 카드의 「앱 이벤트」에 서는 앱 하나: 보내는 이벤트, 구독하지 못하는 까닭, 이 배포의 구독 */
+/** 배포 카드의 「앱 이벤트」에 서는 앱 하나: 보내는 이벤트, 구독하지 못하는 이유, 이 배포의 구독 */
 export const AppEventChoice = Schema.Struct({
     appId: Schema.String,
     appName: Schema.String,

@@ -15,8 +15,8 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 부르거나 사람이 「완료」를 누르면 스레드가 끝나고, 커널이 코디네이터의 채널 세션에
- * 결과와 마지막 답을 곧바로 알린다. 날짜별 일지는 걷었다(2026-11-06). 중간 차례는 아무것도 하지 않는다. 재생으로 돌린다.
+ * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 호출하거나 사람이 「완료」를 누르면 스레드가 끝나고, 커널이 코디네이터의 채널 세션에
+ * 결과와 마지막 답을 곧바로 알린다. 날짜별 일지는 걷었다(2026-11-06). 중간 턴은 아무것도 하지 않는다. 재생으로 실행한다.
  *
  * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 코디네이터가 없는 팀: 디자인팀(디자이너).
  */
@@ -96,7 +96,7 @@ describe("스레드가 끝날 때", () =>
     let rootId = "";
     let copySession = "";
 
-    it("thread.done 을 부르면 스레드가 끝남이 되고 팀장의 채널 세션이 결과와 함께 깨어난다. 알림에는 스레드 · 팀원 · 결과 줄 · 마지막 답이 실린다", async () =>
+    it("thread.done 을 호출하면 스레드가 끝남이 되고 팀장의 채널 세션이 결과와 함께 깨어난다. 알림에는 스레드 · 팀원 · 결과 줄 · 마지막 답이 실린다", async () =>
     {
         const posted = await postToChannel(team(teams.marketing), { text: "@카피 가을 카피를 세 줄로 써 줘" }, config);
 
@@ -128,7 +128,7 @@ describe("스레드가 끝날 때", () =>
         expect(copySession).not.toBe("");
     });
 
-    it("중간 차례(사람에게 되묻기)가 끝나도 팀장에게 알리지 않는다", async () =>
+    it("중간 턴(사람에게 되묻기)이 끝나도 팀장에게 알리지 않는다", async () =>
     {
         const replied = await replyInThread(rootId, { text: "@조사 근거도 찾아 줘" }, config);
         const research = replied.kind === "started" ? replied.sessionId : "";
@@ -160,7 +160,7 @@ describe("스레드가 끝날 때", () =>
         expect(await completeThread("00000000-0000-4000-8000-000000000000", config)).toEqual({ kind: "missing" });
     });
 
-    it("그 채널의 구성원이 아니면 완료를 누를 수 없다(12b). 공개 채널을 보기만 하는 사람의 완료는 코디네이터를 깨우지 않는다", async () =>
+    it("그 채널의 구성원이 아니면 완료를 누를 수 없다(12b). 공개 채널을 보기만 하는 사람의 완료는 코디네이터를 실행하지 않는다", async () =>
     {
         const colleague: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 
@@ -183,7 +183,7 @@ describe("스레드가 끝날 때", () =>
         expect(record?.noted).toBeUndefined();
     });
 
-    it("코디네이터가 끝낸 스레드는 알리지 않는다. 코디네이터의 옛 스레드 세션(10c-4)에서 끝내도 채널 세션을 깨우지 않는다", async () =>
+    it("코디네이터가 끝낸 스레드는 알리지 않는다. 코디네이터의 옛 스레드 세션(10c-4)에서 끝내도 채널 세션을 실행하지 않는다", async () =>
     {
         const lead = await deploy("옛 팀장");
         const teamId = await staffed("옛", [lead, cast.copy]);

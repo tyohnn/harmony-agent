@@ -106,7 +106,7 @@ export const judgeClaudeMd = ({ files, budget }) =>
     {
         if (!present.has(path))
         {
-            notices.push(`${path}: 파일이 없다. 대장에서 지운다`);
+            notices.push(`${path}: 파일이 없다. 대장에서 삭제한다`);
         }
     }
 
@@ -114,7 +114,7 @@ export const judgeClaudeMd = ({ files, budget }) =>
 };
 
 /**
- * 대장을 지금 길이에 맞춰 다시 쓴다. 적힌 상한을 내리거나 지우기만 하고 새 줄은 더하지 않는다.
+ * 대장을 지금 길이에 맞춰 다시 쓴다. 적힌 상한을 내리거나 삭제하기만 하고 새 줄은 더하지 않는다.
  * 새 줄을 더하게 두면 기본 상한을 넘은 파일이 `--write` 한 번으로 통과하게 된다
  */
 export const tightenBudget = ({ files, budget }) =>

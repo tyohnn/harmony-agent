@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * 녹취(테이프)를 뜬다(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
+ * 녹취(테이프)를 뜬다(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  *
- *   npm run record -- <시나리오 이름> [--budget <달러>]   창을 실물 모드로 띄워 시나리오를 돌리고, 끝나면 recordings/<이름>/tape.jsonl 을 갈아 끼운다
+ *   npm run record -- <시나리오 이름> [--budget <달러>]   창을 실물 모드로 띄워 시나리오를 실행하고, 끝나면 recordings/<이름>/tape.jsonl 을 갈아 끼운다
  *   npm run record -- --check                            시나리오가 바뀌었거나 테이프가 없는 이름을 알린다(pr:check 의 「녹취」 칸)
  *
- * ⚠ **모델을 부른다.** 열쇠(CLAUDE_API_KEY · ANTHROPIC_API_KEY · AI_GATEWAY_API_KEY)가 있어야 하고 돈이 든다. 차례가 끝날 때마다 누계를
- *   `--budget`(기본 $1)과 견주어, 넘으면 남은 차례를 보내지 않고 옛 테이프를 둔다. 테스트와 pr:check 는 이 명령으로 뜨지 않는다.
- * ⚠ 창을 `RECORD_PORT`(기본 3870)에 개발 서버로 띄운다. 같은 폴더의 개발 서버(`npm run dev`)가 떠 있으면 내리고 돌린다.
+ * ⚠ **모델을 호출한다.** 키(CLAUDE_API_KEY · ANTHROPIC_API_KEY · AI_GATEWAY_API_KEY)가 있어야 하고 돈이 든다. 턴이 끝날 때마다 누계를
+ *   `--budget`(기본 $1)과 견주어, 넘으면 남은 턴을 보내지 않고 옛 테이프를 둔다. 테스트와 pr:check 는 이 명령으로 뜨지 않는다.
+ * ⚠ 창을 `RECORD_PORT`(기본 3870)에 개발 서버로 띄운다. 같은 폴더의 개발 서버(`npm run dev`)가 떠 있으면 내리고 실행한다.
  * ⚠ 시나리오가 본보기 앱(`apps`)을 청하면 그 서버를 `RECORD_APP_PORT`(기본 3871)에 함께 띄우고 그 주소로 다시 설치한다.
  *   댓글 단계(`comment`)는 그 세션의 마지막 앱 화면에 댓글 창구로 단다(2026-11-09, 2b).
  * ⚠ 팀 채널 시나리오(`setup.kind: "team-channel"`)는 `record/channel.mjs` 가 뜬다. 비용은 세지 않는다.
@@ -71,7 +71,7 @@ const model = MODELS.find((choice) => choice.key === scenario.model);
 
 if (model === undefined)
 {
-    console.error(`모르는 모델이에요: ${scenario.model}. packages/session/src/models.ts 의 열쇠를 씁니다(예: haiku-5.5).`);
+    console.error(`모르는 모델이에요: ${scenario.model}. packages/session/src/models.ts 의 키를 씁니다(예: haiku-5.5).`);
     process.exit(2);
 }
 
@@ -201,12 +201,12 @@ const recipient = async () =>
 const widgets = [];
 
 /**
- * 차례가 끝난 뒤에도 사건이 이만큼 조용해야 끝난 것으로 본다. 하위 에이전트 · 백그라운드 작업이 남으면 SDK 는 결과를 낸 뒤에도 흐름을 닫지 않고,
+ * 턴이 끝난 뒤에도 이벤트가 이만큼 조용해야 끝난 것으로 본다. 하위 에이전트 · 백그라운드 작업이 남으면 SDK 는 결과를 낸 뒤에도 흐름을 닫지 않고,
  * 작업이 끝났다는 알림에 다시 깨어 둘째 결과를 낸다(`docs/findings.md`). 첫 결과에서 멈추면 그 뒤의 모델 호출이 테이프에 남지 않는다
  */
 const QUIET_MS = 15_000;
 
-/** 한 차례가 끝날 때까지 사건을 읽는다. 승인은 시나리오의 답으로 넘기고, 비용이 상한을 넘으면 멈춘다 */
+/** 한 턴이 끝날 때까지 이벤트를 읽는다. 승인은 시나리오의 답으로 넘기고, 비용이 상한을 넘으면 멈춘다 */
 const untilFinished = async (sessionId, from, interrupting = false) =>
 {
     const controller = new AbortController();
@@ -243,7 +243,7 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
 
             if (done)
             {
-                return finished === undefined ? { ok: false, reason: "사건의 흐름이 끊겼어요", index } : { ...finished, index };
+                return finished === undefined ? { ok: false, reason: "이벤트의 흐름이 끊겼어요", index } : { ...finished, index };
             }
 
             buffer += decoder.decode(value, { stream: true });
@@ -276,7 +276,7 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
                     await call(`/api/sessions/${sessionId}/permissions`, { method: "POST", body: JSON.stringify({ requestId: event.requestId, decision: scenario.approvals ?? "allow" }) });
                 }
 
-                // ⚠ 객관식 물음에는 물음마다 첫 보기로 답한다. 재생하는 e2e 도 첫 보기를 골라야 테이프의 다음 호출과 짝지어진다
+                // ⚠ 객관식 질문에는 질문마다 첫 보기로 답한다. 재생하는 e2e 도 첫 보기를 선택해야 테이프의 다음 호출과 짝지어진다
                 if (event.kind === "question.asked")
                 {
                     const answers = Object.fromEntries(event.questions.flatMap((question) => (question.options.length === 0 ? [] : [[question.question, question.options[0].label]])));
@@ -296,7 +296,7 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
                         return { ok: false, reason: `비용 상한($${options.budget})을 넘었어요: $${event.costUsd.toFixed(4)}`, index };
                     }
 
-                    // ⚠ 시나리오가 멈춘 차례는 오류 결과(`error_during_execution`)로 끝난다. 그 결과만 실패로 세지 않는다
+                    // ⚠ 시나리오가 멈춘 턴은 오류 결과(`error_during_execution`)로 끝난다. 그 결과만 실패로 세지 않는다
                     if (event.isError && !(interrupting && event.subtype === "error_during_execution"))
                     {
                         return { ok: false, reason: event.result ?? event.subtype, index };
@@ -455,10 +455,10 @@ const record = async () =>
 
         const stop = stopped === undefined ? undefined : await stopped;
 
-        // ⚠ 멈추라고 한 차례인데 멈추지 못했으면(이미 끝났거나 창구가 거절했으면) 뜬 장면이 시나리오와 달라 테이프를 갈지 않는다
+        // ⚠ 멈추라고 한 턴인데 멈추지 못했으면(이미 끝났거나 창구가 거절했으면) 뜬 장면이 시나리오와 달라 테이프를 갈지 않는다
         if (stopper !== undefined && (stop === undefined || stop.status !== 204))
         {
-            return { ok: false, reason: `「멈추기」를 누르지 못했어요(${stop?.status ?? "그 전에 차례가 끝남"}). interruptAfterMs 를 줄여 봅니다` };
+            return { ok: false, reason: `「멈추기」를 누르지 못했어요(${stop?.status ?? "그 전에 턴이 끝남"}). interruptAfterMs 를 줄여 봅니다` };
         }
 
         index = turn.index;
@@ -468,9 +468,9 @@ const record = async () =>
             return turn;
         }
 
-        // ⚠ 이어 간 차례의 비용은 세션 전체의 누계다(`docs/findings.md`)
+        // ⚠ 이어 간 턴의 비용은 세션 전체의 누계다(`docs/findings.md`)
         costUsd = turn.costUsd;
-        console.log(`차례 ${at + 1}/${scenario.messages.length} 끝 · 누계 $${costUsd.toFixed(4)}`);
+        console.log(`턴 ${at + 1}/${scenario.messages.length} 끝 · 누계 $${costUsd.toFixed(4)}`);
     }
 
     return finish(costUsd, sessionId);

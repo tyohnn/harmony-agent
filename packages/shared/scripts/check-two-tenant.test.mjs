@@ -140,7 +140,7 @@ describe("judgeTwoTenant", () =>
 
     it("범위 메서드가 아닌 것이 대장이나 제외 목록에 있으면 실패한다", () =>
     {
-        const errors = judgeTwoTenant({ methods: [], scenes: new Set(), pending: new Set(["A.gone"]), exempt: { "B.gone": "까닭" } });
+        const errors = judgeTwoTenant({ methods: [], scenes: new Set(), pending: new Set(["A.gone"]), exempt: { "B.gone": "이유" } });
 
         assert.equal(errors.length, 2);
     });
@@ -148,7 +148,7 @@ describe("judgeTwoTenant", () =>
 
 describe("shrinkPending", () =>
 {
-    it("장면이 생겼거나 사라진 메서드만 지우고 새 메서드는 더하지 않는다", () =>
+    it("장면이 생겼거나 사라진 메서드만 삭제하고 새 메서드는 더하지 않는다", () =>
     {
         const next = shrinkPending({
             methods: ["A.covered", "A.still", "A.new"],

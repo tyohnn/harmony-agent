@@ -9,26 +9,26 @@ export { initialView } from "./view-state";
 export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn, SessionStatus, SessionResult, QueuedMessage, BackgroundTask, ContextUsage, SessionView } from "./view-state";
 
 /**
- * 사건을 화면 상태로 접는다. 창은 받은 사건을 차례대로 이 함수에 넣고, 나온 상태만 그린다.
+ * 이벤트를 화면 상태로 접는다. 창은 받은 이벤트를 차례대로 이 함수에 넣고, 나온 상태만 그린다.
  *
- * ⚠ **순수 함수다.** 같은 사건을 같은 차례로 넣으면 늘 같은 상태가 나온다. 그래서 녹취 하나로 화면의 모든 갈래를
+ * ⚠ **순수 함수다.** 같은 이벤트를 같은 차례로 넣으면 늘 같은 상태가 나온다. 그래서 녹취 하나로 화면의 모든 갈래를
  *    브라우저 없이 잴 수 있다.
- * ⚠ 하위 에이전트의 사건(`parentToolUseId` 가 있는 것)은 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다.
- * ⚠ **`session.finished` 는 한 차례의 끝이다.** 사람이 이어 말하면(`user.said`) 세션이 다시 돌고, 지난 차례의 실패 까닭은 지운다.
- *    결과(`result`)는 마지막 차례의 것이다.
- * ⚠ 차례를 멈추면(`turn.interrupted`) 세션은 쉬는 상태로 돌아가고 대화에 「멈춤」 알림이 한 줄 선다. 기다리던 승인은 거둔다.
+ * ⚠ 하위 에이전트의 이벤트(`parentToolUseId` 가 있는 것)는 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다.
+ * ⚠ **`session.finished` 는 한 턴의 끝이다.** 사람이 이어 말하면(`user.said`) 세션이 다시 실행되고, 지난 턴의 실패 이유는 삭제한다.
+ *    결과(`result`)는 마지막 턴의 것이다.
+ * ⚠ 턴을 멈추면(`turn.interrupted`) 세션은 쉬는 상태로 돌아가고 대화에 「멈춤」 알림이 한 줄 선다. 기다리던 승인은 거둔다.
  * ⚠ **앱의 화면(`app.widget`)은 그 도구 호출에 붙는다.** 대화의 줄은 늘지 않고, 도구 호출 묶음이 제 화면을 함께 그린다.
- *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 말을 보낼 때까지 남는다.
- * ⚠ **에이전트가 전한 메시지(10c-4)은 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
+ *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 메시지를 보낼 때까지 남는다.
+ * ⚠ **에이전트가 전한 메시지(10c-4)는 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
  *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
  * ⚠ **코디네이터의 채널 세션(10c-5)에 사람이 채널에서 남긴 말은 남긴 사람의 이름을 달고 선다.** 스레드가 끝났다는 알림
- *    (`channel.noted`)은 그 자체로 차례가 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다. 스레드를 끝내는 도구(`thread_done`)가 성공하면
+ *    (`channel.noted`)은 그 자체로 턴이 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다. 스레드를 끝내는 도구(`thread_done`)가 성공하면
  *    그 스레드의 대화에 「완료했어요: 결과」 한 줄이 선다.
  */
 
 const relayedBy = (relay: Relay | undefined): { readonly relay?: RelayedBy } => (relay === undefined ? {} : { relay: { name: relay.from.name, via: relay.via } });
 
-/** 그 말을 한 사람(`speakerOf`). 승인 물음이 그 차례를 시작한 사람으로 읽는다 */
+/** 그 말을 한 사람(`speakerOf`). 승인 질문이 그 턴을 시작한 사람으로 읽는다 */
 const speaker = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): { readonly by?: SpeakerRef } =>
 {
     const by = speakerOf(message);
@@ -77,7 +77,7 @@ const answered = (view: SessionView, requestId: string, decision: Decision): Ses
 
 export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
 {
-    // ⚠ 하위 에이전트의 사건은 이 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다
+    // ⚠ 하위 에이전트의 이벤트는 이 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다
     if ("parentToolUseId" in event && event.parentToolUseId !== undefined)
     {
         return view;
@@ -233,7 +233,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
 
             return { ...view, status: "finished", background: [], turns: [...withdrawn, { kind: "notice", id: `notice:${view.turns.length}`, text: "멈췄어요" }] };
         }
-        // ⚠ 끊긴 차례는 끝나지 않았다. 사람의 답을 기다리느라 멈췄으면 기다리는 중이고, 아니면 다음 조각이 이어 간다
+        // ⚠ 끊긴 턴은 끝나지 않았다. 사람의 답을 기다리느라 멈췄으면 기다리는 중이고, 아니면 다음 조각이 이어 간다
         case "turn.sliced":
             return { ...view, status: event.reason === "approval" ? "waiting" : "running" };
         case "session.finished":
@@ -262,9 +262,9 @@ export const fold = (events: ReadonlyArray<SessionEvent>): SessionView => events
 export const pendingApproval = (view: SessionView): Extract<Turn, { kind: "approval" }> | undefined =>
     view.turns.find((turn): turn is Extract<Turn, { kind: "approval" }> => turn.kind === "approval" && turn.decision === undefined);
 
-/** 사람의 답을 기다리는 객관식 물음. 없으면 `undefined` */
+/** 사람의 답을 기다리는 객관식 질문. 없으면 `undefined` */
 export const pendingQuestion = (view: SessionView): Extract<Turn, { kind: "question" }> | undefined =>
     view.turns.find((turn): turn is Extract<Turn, { kind: "question" }> => turn.kind === "question" && turn.answers === undefined);
 
-/** 차례가 실행 중인가. 도는 동안 보낸 말은 대기열로 간다 */
+/** 턴이 실행 중인가. 실행되는 동안 보낸 메시지는 대기열로 간다 */
 export const isBusy = (view: SessionView): boolean => view.status === "starting" || view.status === "running" || view.status === "waiting";

@@ -7,9 +7,9 @@ import type { Actor } from "./team";
  *
  * ⚠ **작업마다 행 하나다.** 메모리는 사람이 읽는 산문이라 파일 하나가 어울리지만, 계획은 상태 · 맡은 이 · 짝지은 스레드가 있는 작업들이고 여러 스레드가
  *    동시에 자기 작업을 끝낸다. 파일 하나면 판이 부딪치고, 행이면 작업 하나씩 고친다.
- * ⚠ **쓰는 이는 코디네이터다.** 작업을 더하고 고치고 지우는 것은 그 채널의 코디네이터(`plan.update`)와 사람(창)이다. 스레드의 에이전트는 계획을 읽고,
+ * ⚠ **쓰는 이는 코디네이터다.** 작업을 더하고 고치고 삭제하는 것은 그 채널의 코디네이터(`plan.update`)와 사람(창)이다. 스레드의 에이전트는 계획을 읽고,
  *    자기 스레드와 짝지은 작업은 `thread.done` 이 끝남으로 바꾼다.
- * ⚠ 지운 작업은 행을 지운다. 판을 남기지 않는다. 고친 이와 때(`updatedBy` · `updatedAt`)만 남긴다.
+ * ⚠ 삭제한 작업은 행을 삭제한다. 판을 남기지 않는다. 고친 이와 때(`updatedBy` · `updatedAt`)만 남긴다.
  */
 export const PLAN_STATUSES = ["pending", "in_progress", "completed"] as const;
 
@@ -41,7 +41,7 @@ export interface PlanPatch
 {
     readonly title?: string;
     readonly status?: PlanStatus;
-    /** `null` 이면 지운다 */
+    /** `null` 이면 삭제한다 */
     readonly activeForm?: string | null;
     readonly ownerId?: string | null;
     readonly threadId?: string | null;
@@ -58,11 +58,11 @@ export const PLAN_TITLE_LIMIT = 200;
 
 export const isPlanStatus = (value: string): value is PlanStatus => PLAN_STATUSES.some((status) => status === value);
 
-/** 목록의 차례대로 놓는다. 차례가 같으면 먼저 만든 것이 앞이다 */
+/** 목록의 차례대로 놓는다. 턴이 같으면 먼저 만든 것이 앞이다 */
 export const orderedPlan = (items: ReadonlyArray<PlanItem>): ReadonlyArray<PlanItem> =>
     [...items].sort((left, right) => left.ordinal - right.ordinal || left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
 
-/** 다음 작업이 설 차례. 맨 뒤다 */
+/** 다음 작업이 설 턴. 맨 뒤다 */
 export const nextOrdinal = (items: ReadonlyArray<PlanItem>): number => items.reduce((max, item) => Math.max(max, item.ordinal), 0) + 1;
 
 /** 고침 하나를 작업에 붙인다. 장부의 두 구현이 같은 규칙을 쓴다 */

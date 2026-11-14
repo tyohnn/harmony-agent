@@ -6,7 +6,7 @@ import { fakeGithub } from "./fake-github";
  * e2e 가 띄우는 가짜 깃허브(2026-11-08). 창의 `KERNEL_GITHUB_API` · `KERNEL_GITHUB_WEB` 이 이 서버를 가리킨다.
  * API 는 `fakeGithub` 를 그대로 HTTP 로 내고, 웹은 설치 화면 하나만 둔다. 설치 화면은 묻지 않고 창의 콜백으로 바로 돌려보낸다.
  *
- * ⚠ 앱의 열쇠는 playwright 설정이 짓는다. 비밀 열쇠는 창이, 공개 열쇠는 이 서버가 받는다(`FAKE_GITHUB_PUBLIC_KEY`, PEM 을 base64 로).
+ * ⚠ 앱의 키는 playwright 설정이 짓는다. 비밀 키는 창이, 공개 키는 이 서버가 받는다(`FAKE_GITHUB_PUBLIC_KEY`, PEM 을 base64 로).
  * ⚠ 설치 하나(번호 `FAKE_GITHUB_INSTALLATION`)에 저장소 둘이 닿고, 설치 화면을 지난 사람은 누구든 그 설치에 닿는다.
  */
 const port = Number(process.env.FAKE_GITHUB_PORT ?? "3821");

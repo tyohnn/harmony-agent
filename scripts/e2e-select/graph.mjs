@@ -29,7 +29,7 @@ export const dependencySet = (workspaces, name) =>
     return seen;
 };
 
-/** `exports` 의 값은 글자이거나 조건별 표(`{ types, default }`)다. 표면 실제로 실리는 쪽을 먼저 고른다 */
+/** `exports` 의 값은 글자이거나 조건별 표(`{ types, default }`)다. 표면 실제로 실리는 쪽을 먼저 선택한다 */
 const exportTarget = (value) =>
 {
     if (typeof value === "string")
@@ -61,7 +61,7 @@ const exportsMapOf = (workspace) =>
 
 /**
  * 워크스페이스 이름으로 시작하는 import(`@scope/pkg/입구`)를 그 패키지의 `exports` 로 풀어 저장소 안의 경로로 바꾼다. Node 와 같이 똑같은 입구를 먼저 보고,
- * 없으면 `*` 하나짜리 무늬 가운데 별 앞부분이 가장 긴 것을 골라 갈아 끼운다
+ * 없으면 `*` 하나짜리 무늬 가운데 별 앞부분이 가장 긴 것을 선택해 갈아 끼운다
  */
 const resolvePackage = (workspaces, specifier) =>
 {
@@ -176,7 +176,7 @@ const importsOf = (io, file, graph) =>
         .map((match) => resolveImport(io, file, match[1], graph))
         .filter((resolved) => resolved !== undefined);
 
-/** 파일 하나에서 import 를 따라 닿는 파일 모두다. `skeleton-check.mjs` 도 바뀐 화면을 고를 때 쓴다 */
+/** 파일 하나에서 import 를 따라 닿는 파일 모두다. `skeleton-check.mjs` 도 바뀐 화면을 선택할 때 쓴다 */
 export const reachableFrom = (io, start, graph) =>
 {
     const seen = new Set([start]);
@@ -219,7 +219,7 @@ export const diskIo = (root, tracked) =>
 
             return cache.get(path);
         },
-        // git 의 목록에는 작업 폴더에서 지운 파일도 남아 있으므로 디스크도 함께 본다
+        // git 의 목록에는 작업 폴더에서 삭제한 파일도 남아 있으므로 디스크도 함께 본다
         exists: (path) => set.has(path) && existsSync(join(root, path)),
         list: (dir) => tracked.filter((path) => path.startsWith(`${dir}/`)),
     };

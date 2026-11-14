@@ -58,11 +58,11 @@ const toTeam = (row: TeamRow): Team => ({
     ...(row.lead_instance_id === null ? {} : { leadInstanceId: row.lead_instance_id }),
 });
 
-/** 동시에 만든 팀과 슬러그가 겹칠 때 다시 고르는 횟수의 상한 */
+/** 동시에 만든 팀과 슬러그가 겹칠 때 다시 선택하는 횟수의 상한 */
 const SLUG_ATTEMPTS = 5;
 
 export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose"> & {
-    /** 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 넣는다. 이미 있으면 빠진 사람만 더한다. 장부의 `ensureTenant` 가 부른다 */
+    /** 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 넣는다. 이미 있으면 빠진 사람만 더한다. 장부의 `ensureTenant` 가 호출한다 */
     readonly ensureEveryone: (tenantId: string, now?: string, userId?: string) => Promise<void>;
 };
 
@@ -71,12 +71,12 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
     /**
      * `userId` 를 주면 그 사람만 넣는다(`ensureMember`). 주지 않으면 조직의 사람을 모두 넣는다(`ensureTenant`).
      *
-     * ⚠ 사람의 행을 `for share` 로 잡는다. 조직에서 빼는 트랜잭션(`removeMember`)이 먼저 `removed_at` 을 적으므로, 함께 돌면 그 커밋을 기다려
+     * ⚠ 사람의 행을 `for share` 로 잡는다. 조직에서 빼는 트랜잭션(`removeMember`)이 먼저 `removed_at` 을 적으므로, 함께 실행되면 그 커밋을 기다려
      *    뺀 사람을 거른다. 잡지 않으면 빠진 행을 다시 넣어 조직에서 뺀 사람이 「전체」 팀에 남는다.
      */
     const ensureEveryone = async (tenantId: string, now?: string, userId?: string): Promise<void> =>
     {
-        // ⚠ 둘이 함께 세우면 한쪽은 `team_everyone_unique` 에 걸려 넣지 않는다(`do nothing`). 슬러그가 겹쳤을 때만 다시 고른다
+        // ⚠ 둘이 함께 세우면 한쪽은 `team_everyone_unique` 에 걸려 넣지 않는다(`do nothing`). 슬러그가 겹쳤을 때만 다시 선택한다
         for (let attempt = 0; ; attempt += 1)
         {
             const taken = await rows<{ slug: string; everyone: boolean }>("select slug, everyone from os.team where tenant_id = $1", [tenantId]);
@@ -88,7 +88,7 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
 
             if (attempt === SLUG_ATTEMPTS)
             {
-                throw new Error(`「전체」 팀의 슬러그를 고르지 못했어요: ${tenantId}`);
+                throw new Error(`「전체」 팀의 슬러그를 선택하지 못했어요: ${tenantId}`);
             }
 
             const id = randomUUID();
@@ -137,7 +137,7 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         {
             const visibility = team.visibility ?? "public";
 
-            // ⚠ 번호의 앞자리까지 같은 팀을 함께 만들면 같은 슬러그를 고를 수 있다. 유일 제약에 걸린 쪽은 넣지 않고(`do nothing`) 다시 고른다
+            // ⚠ 번호의 앞자리까지 같은 팀을 함께 만들면 같은 슬러그를 선택할 수 있다. 유일 제약에 걸린 쪽은 넣지 않고(`do nothing`) 다시 선택한다
             for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1)
             {
                 const taken = await rows<{ slug: string }>("select slug from os.team where tenant_id = $1", [tenantId]);
@@ -154,7 +154,7 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
                 }
             }
 
-            throw new Error(`팀의 슬러그를 고르지 못했어요: ${team.name}`);
+            throw new Error(`팀의 슬러그를 선택하지 못했어요: ${team.name}`);
         },
         getTeam: teamOf,
         listTeams: async (tenantId) => (await rows<TeamRow>(TEAM_QUERY, [tenantId, null])).map(toTeam),

@@ -6,7 +6,7 @@ import { iso, type Database } from "./postgres-db";
 /**
  * Postgres 장부의 평가 케이스와 평가 실행(7d-4, `20261106000600`). 전역 표라 tenant_id 로 좁히지 않는다. 누구의 묶음인지는 커널이 판정한다.
  *
- * ⚠ 차례는 메모리 장부와 같다. 같은 때면 번호를 바이트 차례(C)로 세운다.
+ * ⚠ 턴은 메모리 장부와 같다. 같은 때면 번호를 바이트 차례(C)로 세운다.
  */
 type Methods = "saveEvalCase" | "listEvalCases" | "deleteEvalCase" | "saveEvalRun" | "getEvalRun" | "listEvalRuns";
 

@@ -4,7 +4,7 @@ import { navigation, paths } from "./paths";
 
 describe("사이드바의 메뉴", () =>
 {
-    it("루트 메뉴는 에이전트 · 드라이브 · 앱 · 사용자 지정 차례이고 팀과 스킬은 루트가 아니다", () =>
+    it("루트 메뉴는 에이전트 · 드라이브 · 앱 · 사용자 지정 턴이고 팀과 스킬은 루트가 아니다", () =>
     {
         expect(navigation.roots.map((item) => item.label)).toEqual(["에이전트", "드라이브", "앱", "사용자 지정"]);
         expect(navigation.roots.map((item) => item.root)).toEqual(["agents", "drive", "apps", "customize"]);

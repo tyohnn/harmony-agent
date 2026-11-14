@@ -4,7 +4,7 @@ import type { ConnectorConnection, NewConnectorConnection } from "@os-playground
  * 장부의 포트 가운데 개발자가 콘솔에서 맺은 커넥터의 OAuth 연결(B2). 커넥터 · 프로필처럼 전역 표라 `tenantId` 를 받지 않는다. `Store` 가 이 포트를 함께 든다.
  *
  * ⚠ 누가 맺을 수 있는지는 커널이 판정한다(`ownsConnector`). 장부는 받은 줄을 그대로 적는다.
- * ⚠ 커넥터를 지우면 그 연결도 함께 지운다.
+ * ⚠ 커넥터를 삭제하면 그 연결도 함께 삭제한다.
  */
 export interface ConnectorConnectionStore
 {

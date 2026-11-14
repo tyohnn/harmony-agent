@@ -37,7 +37,7 @@ export const teamSlug = (name: string, teamId: string, tail: number = SLUG_TAILS
     return suffix === "" ? slugBase(name) : `${slugBase(name)}-${suffix}`;
 };
 
-/** 이미 쓴 슬러그를 피해 그 팀의 슬러그를 고른다. 꼬리를 늘려 가며 처음 비는 것이다 */
+/** 이미 쓴 슬러그를 피해 그 팀의 슬러그를 선택한다. 꼬리를 늘려 가며 처음 비는 것이다 */
 export const pickSlug = (name: string, teamId: string, taken: Iterable<string>): string =>
 {
     const used = new Set(taken);

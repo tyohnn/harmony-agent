@@ -6,10 +6,10 @@ import type { Store } from "./store";
 export type AppInstallationLedger = Pick<Store, "saveAppInstallation" | "getAppInstallation" | "listAppInstallations" | "deleteAppInstallation">;
 
 /**
- * 메모리 장부의 설치한 앱. 열쇠는 `<테넌트>/<앱>` 이라 테넌트 하나 · 앱 하나에 한 줄이다. Postgres 의 기본 키 `(tenant_id, app_id)` 와 같은
+ * 메모리 장부의 설치한 앱. 키는 `<테넌트>/<앱>` 이라 테넌트 하나 · 앱 하나에 한 줄이다. Postgres 의 기본 키 `(tenant_id, app_id)` 와 같은
  * 규칙이다.
  *
- * ⚠ 목록은 처음 설치한 차례이고, 같은 때면 앱 번호의 바이트 차례다. Postgres 는 `order by installed_at, app_id collate "C"` 로 같게 세운다.
+ * ⚠ 목록은 처음 설치한 턴이고, 같은 때면 앱 번호의 바이트 차례다. Postgres 는 `order by installed_at, app_id collate "C"` 로 같게 세운다.
  */
 const keyOf = (tenantId: string, appId: string): string => `${tenantId}/${appId}`;
 
@@ -53,7 +53,7 @@ export const memoryAppInstallations = (state: LedgerState, save: () => void): Ap
         }
 
         delete state.appInstallations[key];
-        // ⚠ 지운 앱에 붙인 줄도 함께 지운다. Postgres 의 외래 키(`on delete cascade`)와 같은 규칙이다
+        // ⚠ 삭제한 앱에 붙인 줄도 함께 삭제한다. Postgres 의 외래 키(`on delete cascade`)와 같은 규칙이다
         save();
 
         return true;

@@ -4,7 +4,7 @@ import { orgLimitOf, toolKind, type OrgLimit, type ToolHints, type ToolKind, typ
  * 커넥터 도구 권한 화면의 순수 규칙(2026-11-08). 도구를 읽기 · 쓰기 묶음으로 가르고, 패키지의 한 값(없으면 섞여 있음)과 묶음 전체를 바꾸는 줄을 짓는다.
  *
  * ⚠ **정하지 않은 도구는 어느 정책으로도 보이지 않는다.** 실제로 읽기는 묻지 않고 쓰기는 에이전트 설정과 대화의 권한 방식을 따르므로, 사람이 정한 것과 구별해 `unset` 으로 둔다.
- *    묶음 전체를 바꾸면 도구마다 정책을 직접 적고, 되돌리면 줄을 지운다.
+ *    묶음 전체를 바꾸면 도구마다 정책을 직접 적고, 되돌리면 줄을 삭제한다.
  */
 export interface PermissionTool
 {
@@ -34,11 +34,11 @@ export const groupPolicy = (tools: ReadonlyArray<PermissionTool>, policies: Poli
     return only.length === 0 ? "unset" : only.length === 1 ? (only[0] ?? "unset") : "mixed";
 };
 
-/** 묶음 전체의 바꿈. `policy` 를 비우면 줄을 지워 정하지 않은 상태로 되돌린다 */
+/** 묶음 전체의 바꿈. `policy` 를 비우면 줄을 삭제해 정하지 않은 상태로 되돌린다 */
 export const changesForGroup = (tools: ReadonlyArray<PermissionTool>, policy?: ToolPolicy): ReadonlyArray<ToolPermissionChange> =>
     tools.map((tool) => (policy === undefined ? { tool: tool.name } : { tool: tool.name, policy }));
 
-/** 정책 바꿈을 지금 정책에 겹친 새 모음. 정책이 없는 줄은 지운다 */
+/** 정책 바꿈을 지금 정책에 겹친 새 모음. 정책이 없는 줄은 삭제한다 */
 export const withPolicies = (policies: Policies, changes: ReadonlyArray<ToolPermissionChange>): Policies =>
 {
     const next = new Map(Object.entries(policies));

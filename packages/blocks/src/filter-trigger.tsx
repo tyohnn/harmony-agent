@@ -10,7 +10,7 @@ import { cn } from "@os-playground/ui/lib/utils";
  * 조건 트리거 — 테두리 버튼에 이름과 선택 요약이 붙는다.
  *
  * DataTable 의 열 필터와 FilterBar 의 패싯이 같은 모양이라 여기로 올렸다(2026-09-06).
- * 고르는 방법은 서로 다르다 — 표 쪽은 TanStack 의 Column 을, 띠 쪽은 평범한 상태를 읽는다.
+ * 선택하는 방법은 서로 다르다 — 표 쪽은 TanStack 의 Column 을, 띠 쪽은 평범한 상태를 읽는다.
  * 같은 것은 보이는 모양뿐이라 이 조각만 공유한다.
  *
  * ⚠ Popover 가 `render` 로 끼워 넣는 ref·aria·이벤트를 그대로 Button 에 흘려야 열린다.

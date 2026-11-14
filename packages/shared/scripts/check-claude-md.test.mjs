@@ -97,7 +97,7 @@ describe("judgeClaudeMd", () =>
         assert.match(result.errors[0], /empty-list\.md/);
     });
 
-    it("대장에 있는데 사라진 파일은 대장에서 지우라고 알린다", () =>
+    it("대장에 있는데 사라진 파일은 대장에서 삭제하라고 알린다", () =>
     {
         const result = judgeClaudeMd({ files: [], budget: { "apps/gone/CLAUDE.md": 100 } });
 

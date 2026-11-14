@@ -21,9 +21,9 @@ import { ErrorText } from "@/components/screen/ErrorText";
 /**
  * 프로젝트 채널의 「함께하는 이」. 채널 머리의 사람 수를 누르면 선다. 함께하는 팀(연 팀이 맨 앞) · 코디네이터 · 따로 초대한 이.
  *
- * ⚠ 코디네이터는 함께하는 팀의 에이전트와 초대한 에이전트 가운데서 고른다(`candidates`). 사람은 고르지 못하고, 비우지도 못한다.
+ * ⚠ 코디네이터는 함께하는 팀의 에이전트와 초대한 에이전트 가운데서 선택한다(`candidates`). 사람은 선택하지 못하고, 비우지도 못한다.
  *    팀 밖의 에이전트를 맡기려면 먼저 초대한다.
- * ⚠ 「초대하기」는 이미 배포된 에이전트를 고르거나 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 초대한다(2026-11-11).
+ * ⚠ 「초대하기」는 이미 배포된 에이전트를 선택하거나 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 초대한다(2026-11-11).
  * ⚠ 초대한 이는 이 프로젝트의 공간을 읽고 쓴다. 팀은 여기서 더하거나 빼지 않는다(그 연산이 아직 없다).
  */
 export const participantCount = (staffing: Staffing): number =>
@@ -42,7 +42,7 @@ export function ProjectPeopleDialog({ projectId, staffing, deployments, open, on
     const [deploying, setDeploying] = useState(false);
     const [, startChange] = useTransition();
 
-    /** 바꾸고 나면 액션이 서버에서 프로젝트를 다시 그린다. 실패의 까닭만 여기서 적는다 */
+    /** 바꾸고 나면 액션이 서버에서 프로젝트를 다시 그린다. 실패의 이유만 여기서 적는다 */
     const run = (action: () => Promise<Sent<unknown>>): void =>
     {
         startChange(async () =>

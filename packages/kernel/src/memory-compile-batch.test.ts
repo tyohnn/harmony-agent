@@ -28,7 +28,7 @@ const owner: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
 
 const drain: Compiler = { extract: async () => [], rewrite: async () => ({ content: "" }) };
 
-/** 그 자리에서 끝난 차례 하나를 날것으로 쌓는다 */
+/** 그 자리에서 끝난 턴 하나를 날것으로 쌓는다 */
 const turnIn = async (seat: { readonly channel?: { readonly kind: "team"; readonly teamId: string }; readonly openedBy?: string }, said: string): Promise<MemoryCapture> =>
 {
     const sessionId = randomUUID();
@@ -77,7 +77,7 @@ beforeAll(async () =>
 
 describe("시계 한 번의 정리", () =>
 {
-    /** 날것의 글에 든 낱말로 사실을 고르는 가짜 정리기. 고쳐 쓴 횟수를 센다 */
+    /** 날것의 글에 든 낱말로 사실을 선택하는 가짜 정리기. 고쳐 쓴 횟수를 센다 */
     const byText = (rules: ReadonlyArray<{ readonly when: string; readonly facts: ReadonlyArray<ExtractedFact> }>, rewrite?: (input: RewriteInput) => Rewritten): Compiler & { readonly rewrites: Array<RewriteInput> } =>
     {
         const rewrites: Array<RewriteInput> = [];
@@ -163,7 +163,7 @@ describe("시계 한 번의 정리", () =>
         ]);
 
         expect(await compileMemories(config, compiler, new Date(NOW.getTime() + 60_000), 1_000)).toBe(2);
-        // ⚠ 같은 때에 쌓인 날것은 장부가 잡는 차례를 정하지 않는다. 사실의 차례와 첫 출처는 보지 않는다
+        // ⚠ 같은 때에 쌓인 날것은 장부가 잡는 차례를 정하지 않는다. 사실의 턴과 첫 출처는 보지 않는다
         expect(compiler.rewrites.map((input) => [...input.claims].sort())).toEqual([["주간 회의는 화요일에 연다", "회의록은 금요일까지 올린다"].sort()]);
 
         const team = await readDriveFile({ kind: "team", teamId: cast.marketing }, `memory/회의-규칙-${tag}.md`, owner, config);

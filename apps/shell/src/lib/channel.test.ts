@@ -21,7 +21,7 @@ describe("날짜 알약", () =>
         expect(dayLabel(noon(2025, 12, 31), NOW)).toBe("2025년 12월 31일 수요일");
     });
 
-    it("코디네이터는 채널의 역할 이름으로 부른다. 팀 채널은 「팀 코디네이터」, 프로젝트 채널은 「코디네이터」이고 채널 세션으로 가는 단추도 그 이름이다", () =>
+    it("코디네이터는 채널의 역할 이름으로 호출한다. 팀 채널은 「팀 코디네이터」, 프로젝트 채널은 「코디네이터」이고 채널 세션으로 가는 단추도 그 이름이다", () =>
     {
         expect([coordinatorRole("team"), coordinatorRole("project")]).toEqual(["팀 코디네이터", "코디네이터"]);
     });
@@ -55,7 +55,7 @@ describe("서식 줄", () =>
         expect(applyFormat("ab", 1, 1, "bold")).toEqual({ value: "a****b", start: 3, end: 3 });
     });
 
-    it("링크는 선택한 글을 [글](주소) 로 만들고 주소 자리를 고른다", () =>
+    it("링크는 선택한 글을 [글](주소) 로 만들고 주소 자리를 선택한다", () =>
     {
         const edited = applyFormat("문서 보기", 0, 5, "link");
 
@@ -73,7 +73,7 @@ describe("서식 줄", () =>
 
 describe("메시지의 멘션과 반응", () =>
 {
-    it("구성원을 부른 자리만 멘션 조각이 되고, 모르는 이름은 글로 남는다", () =>
+    it("구성원을 멘션한 자리만 멘션 조각이 되고, 모르는 이름은 글로 남는다", () =>
     {
         expect(segmentsOf("@리서처 와 @모르는이 그리고 @카피 라이터", ["리서처", "카피 라이터"])).toEqual([
             { kind: "mention", name: "리서처" },
@@ -120,7 +120,7 @@ describe("메시지 아래 스레드 줄", () =>
         expect(threadFooter([])).toBeUndefined();
     });
 
-    it("본문의 메시지는 빼고, 사람의 답과 끝난 차례의 에이전트 답을 함께 센다", () =>
+    it("본문의 메시지는 빼고, 사람의 답과 끝난 턴의 에이전트 답을 함께 센다", () =>
     {
         expect(threadFooter([line("작가", "waiting", 1, "2026-11-05T01:00:00.000Z")])).toMatchObject({ replies: 0, live: true });
         expect(threadFooter([line("작가", "finished", 1, "2026-11-05T01:00:00.000Z")])).toMatchObject({ replies: 1, live: false });

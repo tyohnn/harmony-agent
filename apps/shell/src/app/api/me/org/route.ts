@@ -7,7 +7,7 @@ import { NO_SESSION, withCookies } from "../../_lib/kernel";
 /**
  * 조직을 바꾼다. 구성원인 조직이면 조직 쿠키를 싣고, 구성원이 아닌 조직이면 403 으로 거절한다.
  *
- * ⚠ 쿠키는 고를 뿐이다. 다음 요청마다 관문이 소속과 다시 견준다.
+ * ⚠ 쿠키는 선택할 뿐이다. 다음 요청마다 관문이 소속과 다시 견준다.
  */
 const Body = Schema.Struct({ tenantId: Schema.String });
 

@@ -18,9 +18,9 @@ import { readRoute } from "./route";
 
 /**
  * 앱 화면들의 바꾸기(Server Action, 2026-11-12). 설치 · 삭제 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 저장 · 기본 앱 잊기가
- * `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
+ * `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 인자는 브라우저가 보낸 값이라 창구의 몸으로 실어
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라 창구의 몸으로 실어
  *    관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
  * ⚠ 그 자리에서 바뀌는 것은 `refresh()` 로 서버가 화면을 다시 그린다. 실패해도 다시 그린다(그사이 다른 창에서 바뀌었을 수 있다).
  *    다른 화면으로 옮겨 가는 것(`leaving`)은 성공하면 다시 그리지 않고 화면이 `router.push` 한다.
@@ -37,7 +37,7 @@ export async function installAppAction(manifest: unknown, granted: ReadonlyArray
     return sent;
 }
 
-/** 설치한 앱을 지운다. 이미 지웠으면(404) 실패로 돌려준다. `leaving` 이면 성공한 뒤 화면이 옮겨 가므로 다시 그리지 않는다 */
+/** 설치한 앱을 삭제한다. 이미 삭제했으면(404) 실패로 돌려준다. `leaving` 이면 성공한 뒤 화면이 옮겨 가므로 다시 그리지 않는다 */
 export async function removeAppAction(appId: string, leaving: boolean): Promise<Sent<unknown>>
 {
     const sent = await readRoute(Schema.Unknown, appDelete, paths.appApi(appId), { method: "DELETE", params: { id: appId } });
@@ -94,7 +94,7 @@ export async function saveToolPermissionsAction(appId: string, changes: Readonly
     return sent;
 }
 
-/** 「항상 이 앱으로 열기」로 선택한 앱 하나를 잊는다. 다음에 열 때 다시 고르게 한다 */
+/** 「항상 이 앱으로 열기」로 선택한 앱 하나를 잊는다. 다음에 열 때 다시 선택하게 한다 */
 export async function clearLinkDefaultAction(key: string): Promise<Sent<{ readonly removed: boolean }>>
 {
     const sent = await readRoute(Removed, defaultsDelete, paths.linkDefaultsApi(key), { method: "DELETE", params: {} });

@@ -86,14 +86,14 @@ describe("판정", () =>
 
 describe("장부 줄이기", () =>
 {
-    it("줄어든 스펙만 낮추고 사라진 스펙을 지우며, 늘어난 스펙과 새 스펙은 그대로 둔다", () =>
+    it("줄어든 스펙만 낮추고 사라진 스펙을 삭제하며, 늘어난 스펙과 새 스펙은 그대로 둔다", () =>
     {
         const next = shrinkBudget(
             counts({ "a.spec.ts": 2, "b.spec.ts": 5, "new.spec.ts": 1 }),
-            { "a.spec.ts": { tests: 3 }, "b.spec.ts": { tests: 4, why: "까닭" }, "gone.spec.ts": { tests: 1 } },
+            { "a.spec.ts": { tests: 3 }, "b.spec.ts": { tests: 4, why: "이유" }, "gone.spec.ts": { tests: 1 } },
         );
 
-        assert.deepEqual(next, { "a.spec.ts": { tests: 2 }, "b.spec.ts": { tests: 4, why: "까닭" } });
+        assert.deepEqual(next, { "a.spec.ts": { tests: 2 }, "b.spec.ts": { tests: 4, why: "이유" } });
     });
 });
 

@@ -12,7 +12,7 @@ import { acceptInvitation, changeMember, createOrganization, invitationPreview, 
 import { addTeamMember, createTeam, getTeam } from "./teams";
 
 /**
- * 조직 만들기 · 초대 · 구성원 빼기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 여기서는 커널이 장부와 관문을 거쳐 그 판정대로 도는지 잰다.
+ * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 여기서는 커널이 장부와 관문을 거쳐 그 판정대로 실행되는지 잰다.
  */
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 const LATER = new Date("2026-11-05T10:00:00.000Z");
@@ -56,7 +56,7 @@ describe("조직 만들기", () =>
         expect(await env.store.listMemberships(OWNER.userId)).toEqual([{ tenantId, tenantName: "새 조직", userId: OWNER.userId, role: "owner", name: OWNER.name }]);
     });
 
-    it("이름이 비었거나 40자를 넘으면 만들지 않고 까닭을 해요체로 돌려준다", async () =>
+    it("이름이 비었거나 40자를 넘으면 만들지 않고 이유를 해요체로 돌려준다", async () =>
     {
         const env = fresh();
 
@@ -209,7 +209,7 @@ describe("링크에서 계정 만들기(로컬 어댑터)", () =>
     });
 });
 
-describe("구성원 빼기와 역할", () =>
+describe("구성원 제거하기와 역할", () =>
 {
     it("소유자가 구성원을 빼면 다음 요청부터 관문이 들이지 않고(다른 소속이 없으면 no-access), 팀원에서도 빠지며, 그 사람의 DM 은 남되 다른 구성원은 보지 못한다", async () =>
     {

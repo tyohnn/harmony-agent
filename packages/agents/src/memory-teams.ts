@@ -19,7 +19,7 @@ const slugsOf = (state: LedgerState, tenantId: string): ReadonlyArray<string> =>
 export const LEDGER_EPOCH = "1970-01-01T00:00:00.000Z";
 
 /**
- * 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 그 팀원으로 둔다. 이미 있으면 빠진 사람만 더한다. 조직을 세울 때와 사람을 세울 때 부른다.
+ * 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 그 팀원으로 둔다. 이미 있으면 빠진 사람만 더한다. 조직을 세울 때와 사람을 세울 때 호출한다.
  *
  * ⚠ 이 규칙 전에 쌓인 파일 장부도 조직을 세울 때(창이 뜰 때) 여기서 채운다. Postgres 는 마이그레이션이 채운다.
  */
@@ -96,7 +96,7 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
                 return undefined;
             }
 
-            // ⚠ 장부는 「전체」 팀의 사람만 지킨다. 하모니를 빼지 않는 판정(`managed`)은 커널이 장부를 부르기 전에 한다
+            // ⚠ 장부는 「전체」 팀의 사람만 지킨다. 하모니를 빼지 않는 판정(`managed`)은 커널이 장부를 호출하기 전에 한다
             if (teamRemoval(found, member).kind === "everyone")
             {
                 return read(found);

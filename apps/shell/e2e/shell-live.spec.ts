@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { COLLEAGUE, SEED_PASSWORD } from "./auth";
 
 /**
- * 셸 둘레의 신호(2026-11-12). 시계로 창구를 다시 부르지 않아도, 장부에 닿는 쓰기가 있으면 열어 둔 화면의 사이드바 목록 · 「내 활동」 배지 · 받은편지함이 새로고침 없이 맞춰진다.
+ * 셸 둘레의 신호(2026-11-12). 시계로 창구를 다시 호출하지 않아도, 장부에 닿는 쓰기가 있으면 열어 둔 화면의 사이드바 목록 · 「내 활동」 배지 · 받은편지함이 새로고침 없이 맞춰진다.
  *
  * ⚠ 신호의 지문 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 커널의 `changes.test.ts` 가 잰다. 여기서는 열어 둔 화면이 실제로 맞춰지는지만 본다.
  */
@@ -53,7 +53,7 @@ test("열어 둔 받은편지함에 알림이 오면 새로고침 없이 목록�
     await expect(colleague.getByRole("list", { name: "받은 알림" }).getByRole("listitem").filter({ hasText: stamp })).toHaveCount(0);
     await markDocument(colleague);
 
-    // 「나」가 채널에서 동료를 부른다
+    // 「나」가 채널에서 동료를 호출한다
     expect((await page.request.post(`/api/channels/team/${team.id}`, { data: { text: `@${COLLEAGUE.name} 봐 주세요 ${stamp}` } })).ok()).toBe(true);
 
     const notice = colleague.getByRole("list", { name: "받은 알림" }).getByRole("listitem").filter({ hasText: stamp });

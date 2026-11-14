@@ -14,7 +14,7 @@ import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wi
 
 /**
  * 샌드박스 실행기 어댑터(실행 구조 C-6). 자리마다의 지속 샌드박스를 켜고 그 안의 실행기와 줄을 주고받는다. 진짜 Vercel Sandbox 대신
- * 디스크와 명령을 흉내 내는 가짜 샌드박스로 잰다. 진짜로 돈 것은 `docs/findings.md` 의 「자리마다의 샌드박스」에 적었다.
+ * 디스크와 명령을 흉내 내는 가짜 샌드박스로 잰다. 진짜로 실행된 것은 `docs/findings.md` 의 「자리마다의 샌드박스」에 적었다.
  */
 const temp = mkdtempSync(join(tmpdir(), "os-playground-sandbox-"));
 
@@ -88,7 +88,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect([SANDBOX_PATHS.work, SANDBOX_PATHS.drive, SANDBOX_PATHS.manifest, SANDBOX_PATHS.claude].every((path) => path.startsWith(`${SANDBOX_PATHS.seat}/`))).toBe(true);
     });
 
-    it("차례마다 SDK 보다 먼저 root 로 에이전트 사용자와 그 사용자만 쓰는 자리를 맞추고, 실행기 · SDK · node 가 그 사용자의 것이면 멈춘다", async () =>
+    it("턴마다 SDK 보다 먼저 root 로 에이전트 사용자와 그 사용자만 쓰는 자리를 맞추고, 실행기 · SDK · node 가 그 사용자의 것이면 멈춘다", async () =>
     {
         const fake = fakeSandboxes();
         const host = hostWith(fake);
@@ -110,7 +110,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(script).not.toContain("sudoers");
     });
 
-    it("SDK 를 깔려고 정책을 넓히는 동안 지난 차례가 남긴 에이전트 사용자의 프로세스를 멈추고, 환경의 정책으로 되돌린 뒤 다시 움직인다", async () =>
+    it("SDK 를 깔려고 정책을 넓히는 동안 지난 턴이 남긴 에이전트 사용자의 프로세스를 멈추고, 환경의 정책으로 되돌린 뒤 다시 움직인다", async () =>
     {
         const fake = fakeSandboxes();
         const host = hostWith(fake);
@@ -264,7 +264,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.disks.get(sandboxName("os-test", "d1/project:p1"))?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("묶음-2");
     });
 
-    it("SDK 를 까는 동안만 npm 저장소를 더 열고, 실행기를 띄우기 전에 환경의 네트워크로 돌린다", async () =>
+    it("SDK 를 까는 동안만 npm 저장소를 더 열고, 실행기를 띄우기 전에 환경의 네트워크로 실행한다", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -289,7 +289,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.policies.at(-1)).toEqual({ allow: ["os.example.com"] });
     });
 
-    it("실행기 묶음은 차례마다 다시 써서, 지난 차례의 셸이 고친 실행기로 돌지 않는다", async () =>
+    it("실행기 묶음은 턴마다 다시 써서, 지난 턴의 셸이 고친 실행기로 실행되지 않는다", async () =>
     {
         const fake = fakeSandboxes();
         const host = hostWith(fake);
@@ -307,15 +307,15 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
     });
 
-    it("진짜 모델 열쇠가 실려 오면(KERNEL_TURN_PROXY=off) 샌드박스를 켜지 않는다", async () =>
+    it("진짜 모델 키가 실려 오면(KERNEL_TURN_PROXY=off) 샌드박스를 켜지 않는다", async () =>
     {
         const fake = fakeSandboxes();
-        const link = hostWith(fake).open({ key: "d1/project:p1" }, { ANTHROPIC_API_KEY: "진짜-열쇠" });
+        const link = hostWith(fake).open({ key: "d1/project:p1" }, { ANTHROPIC_API_KEY: "진짜-키" });
         const received = collect(link.received);
 
         link.send({ type: "start", spec: spec() });
 
-        expect(await received).toEqual([{ type: "end", error: "자리의 샌드박스를 켜지 못했어요: 샌드박스에는 진짜 모델 열쇠를 싣지 않아요. KERNEL_TURN_PROXY=off 를 걷어 주세요." }]);
+        expect(await received).toEqual([{ type: "end", error: "자리의 샌드박스를 켜지 못했어요: 샌드박스에는 진짜 모델 키를 싣지 않아요. KERNEL_TURN_PROXY=off 를 걷어 주세요." }]);
         expect(fake.opened).toEqual([]);
     });
 
@@ -341,7 +341,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.spawned[0]?.cwd).toBe(SANDBOX_PATHS.work);
     });
 
-    it("플러그인은 차례마다 지우고 다시 써서, 지난 차례의 셸이 바꾼 지시문이 실리지 않는다", async () =>
+    it("플러그인은 턴마다 삭제하고 다시 써서, 지난 턴의 셸이 바꾼 지시문이 실리지 않는다", async () =>
     {
         const plugin = join(temp, "plugin-b");
 
@@ -366,18 +366,18 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.runs.filter((run) => run.cmd === "rm" && run.args.includes(path.slice(0, path.lastIndexOf("/"))))).toHaveLength(2);
     });
 
-    it("실행기에는 대리 창구의 주소와 차례의 열쇠만 넘기고 서버의 PATH · HOME · 프록시는 넘기지 않는다", async () =>
+    it("실행기에는 대리 창구의 주소와 턴의 키만 넘기고 서버의 PATH · HOME · 프록시는 넘기지 않는다", async () =>
     {
         const fake = fakeSandboxes();
 
-        hostWith(fake).open({ key: "d1/project:p1" }, { ANTHROPIC_BASE_URL: "https://os.example.com/api/sessions/s1/proxy/model", ANTHROPIC_AUTH_TOKEN: "대리-열쇠", ANTHROPIC_API_KEY: "", OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠", PATH: "/srv/bin", HOME: "/root", HTTPS_PROXY: "http://proxy", DATABASE_URL: "postgres://비밀" }).send({ type: "start", spec: spec() });
+        hostWith(fake).open({ key: "d1/project:p1" }, { ANTHROPIC_BASE_URL: "https://os.example.com/api/sessions/s1/proxy/model", ANTHROPIC_AUTH_TOKEN: "대리-키", ANTHROPIC_API_KEY: "", OS_PLAYGROUND_PROXY_TOKEN: "대리-키", PATH: "/srv/bin", HOME: "/root", HTTPS_PROXY: "http://proxy", DATABASE_URL: "postgres://비밀" }).send({ type: "start", spec: spec() });
         await settle();
 
         expect(fake.spawned[0]?.env).toEqual({
             ANTHROPIC_BASE_URL: "https://os.example.com/api/sessions/s1/proxy/model",
-            ANTHROPIC_AUTH_TOKEN: "대리-열쇠",
+            ANTHROPIC_AUTH_TOKEN: "대리-키",
             ANTHROPIC_API_KEY: "",
-            OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠",
+            OS_PLAYGROUND_PROXY_TOKEN: "대리-키",
             HOME: SANDBOX_PATHS.home,
             CLAUDE_CONFIG_DIR: SANDBOX_PATHS.claude,
             NODE_ENV: "production",
@@ -389,20 +389,20 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
     });
 
-    it("자리의 환경 변수는 실행기의 환경에 더하되 차례의 열쇠가 이기고, 네트워크 시크릿은 환경에 싣지 않고 정책의 헤더 주입으로만 보낸다", async () =>
+    it("자리의 환경 변수는 실행기의 환경에 더하되 턴의 키가 이기고, 네트워크 시크릿은 환경에 싣지 않고 정책의 헤더 주입으로만 보낸다", async () =>
     {
         const fake = fakeSandboxes();
         const secrets = { env: { MY_API_KEY: "sk-비밀", HOME: "/덮기" }, headers: [{ host: "api.github.com", header: "Authorization", value: "Bearer ghp_비밀" }] };
 
-        hostWith(fake).open({ key: "d1/project:p1", computer: { vcpus: 2, networking: { type: "limited" } }, secrets }, { OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" }).send({ type: "start", spec: spec() });
+        hostWith(fake).open({ key: "d1/project:p1", computer: { vcpus: 2, networking: { type: "limited" } }, secrets }, { OS_PLAYGROUND_PROXY_TOKEN: "대리-키" }).send({ type: "start", spec: spec() });
         await settle();
 
-        expect(fake.spawned[0]?.env).toMatchObject({ MY_API_KEY: "sk-비밀", HOME: SANDBOX_PATHS.home, OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" });
+        expect(fake.spawned[0]?.env).toMatchObject({ MY_API_KEY: "sk-비밀", HOME: SANDBOX_PATHS.home, OS_PLAYGROUND_PROXY_TOKEN: "대리-키" });
         expect(JSON.stringify(fake.spawned[0]?.env)).not.toContain("ghp_");
         expect(fake.policies.at(-1)).toEqual({ allow: ["os.example.com", "api.github.com"], inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_비밀" } }] });
     });
 
-    it("켜는 동안 보낸 말은 켠 뒤에 보낸 차례대로 실행기의 입력에 쓴다", async () =>
+    it("켜는 동안 보낸 메시지는 켠 뒤에 보낸 차례대로 실행기의 입력에 쓴다", async () =>
     {
         const fake = fakeSandboxes();
         const link = hostWith(fake).open({ key: "d1/project:p1" }, {});
@@ -435,7 +435,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(await received).toEqual([{ type: "hook", id: "h1", name: "Stop", input: {} }, { type: "end" }]);
     });
 
-    it("샌드박스를 켜지 못하면 끝에 까닭을 실어 서버가 실패를 알리게 한다", async () =>
+    it("샌드박스를 켜지 못하면 끝에 이유를 실어 서버가 실패를 알리게 한다", async () =>
     {
         const api: SandboxApi = { open: async () => Promise.reject(new Error("동시 샌드박스 한도를 넘었어요")) };
         const link = sandboxHost({ api, bundle: () => bundle(), sample, prefix: "os-test", required: [] }).open({ key: "d1/project:p1" }, {});

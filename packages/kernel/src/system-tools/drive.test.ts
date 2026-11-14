@@ -9,7 +9,7 @@ import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 처리기는 서버의 드라이브 API 를 세션의
- * 자격으로 부르고, 판정의 결과(없음 · 거절 · 어긋남 · 쓸 수 없음)를 모델이 읽을 한국어로 옮긴다.
+ * 자격으로 호출하고, 판정의 결과(없음 · 거절 · 어긋남 · 쓸 수 없음)를 모델이 읽을 한국어로 옮긴다.
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트 · 사람 민지. 가을 캠페인은 마케팅팀이 연 프로젝트다. 조사 에이전트는 팀 밖이다.
  */
@@ -30,7 +30,7 @@ const tool = (name: string): SystemTool =>
     return found;
 };
 
-/** 그 배포가 새로 연 세션으로 부른다 */
+/** 그 배포가 새로 연 세션으로 호출한다 */
 const as = async (instanceId: string): Promise<ToolCaller> => ({ sessionId: await sessionInLedger(config, instanceId), instanceId });
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> => tool(name).call(input, caller, config);
@@ -66,7 +66,7 @@ describe("드라이브의 시스템 도구", () =>
         ]);
     });
 
-    it("공간을 주지 않고 목록을 부르면 그 배포가 읽을 수 있는 공간의 번호 · 이름 · 쓸 수 있는지를 받는다", async () =>
+    it("공간을 주지 않고 목록을 호출하면 그 배포가 읽을 수 있는 공간의 번호 · 이름 · 쓸 수 있는지를 받는다", async () =>
     {
         expect(await call("drive.list", {}, await as(cast.copy))).toEqual({
             ok: true,
@@ -122,7 +122,7 @@ describe("드라이브의 시스템 도구", () =>
         expect(await call("drive.write", { space: spaces.project, path: "끼어들기.md", content: "?" }, research)).toEqual(missing);
     });
 
-    it("읽기만 하는 공간에 쓰면 거절하고 그 까닭을 알린다. 에이전트에게 공용 공간이 그렇고, 팀원 에이전트는 자기 팀 공간에 쓴다", async () =>
+    it("읽기만 하는 공간에 쓰면 거절하고 그 이유를 알린다. 에이전트에게 공용 공간이 그렇고, 팀원 에이전트는 자기 팀 공간에 쓴다", async () =>
     {
         const copy = await as(cast.copy);
         const denied = { ok: false, message: expect.stringContaining("쓸 수 없어요") };
@@ -150,7 +150,7 @@ describe("드라이브의 시스템 도구", () =>
         expect(await call("drive.history", { space: spaces.project, path: "../escape.md" }, copy)).toEqual({ ok: true, data: { space: spaces.project, path: "../escape.md", versions: [] } });
     });
 
-    it("공간 번호의 꼴이 틀리거나 경로가 비면 처리기를 부르기 전에 막는다", async () =>
+    it("공간 번호의 꼴이 틀리거나 경로가 비면 처리기를 호출하기 전에 막는다", async () =>
     {
         const copy = await as(cast.copy);
         const rejected = { ok: false, message: expect.stringContaining("입력이 맞지 않아요") };

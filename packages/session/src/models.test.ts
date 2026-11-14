@@ -4,7 +4,7 @@ import { EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, retirementNote }
 
 describe("입력칸의 선택지", () =>
 {
-    it("맨 위 모델 넷은 실물 메뉴의 차례(Opus 5.5 · Fable 5.1 · Sonnet 5.5 · Haiku 5.5)다", () =>
+    it("맨 위 모델 넷은 실물 메뉴의 턴(Opus 5.5 · Fable 5.1 · Sonnet 5.5 · Haiku 5.5)다", () =>
     {
         expect(MODELS.filter((model) => model.primary).map((model) => model.label)).toEqual(["Opus 5.5", "Fable 5.1", "Sonnet 5.5", "Haiku 5.5"]);
     });

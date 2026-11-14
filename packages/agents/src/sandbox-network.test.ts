@@ -30,7 +30,7 @@ describe("sandboxNetworkPolicy", () =>
         expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_package_managers: true }, required })).toEqual({ allow: [...required, ...PACKAGE_MANAGER_HOSTS] });
     });
 
-    it("MCP 서버를 허용하면 차례에 실린 MCP 서버의 호스트를 더한다", () =>
+    it("MCP 서버를 허용하면 턴에 실린 MCP 서버의 호스트를 더한다", () =>
     {
         expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_mcp_servers: true }, required, mcpHosts: ["mcp.notion.com"] })).toEqual({ allow: [...required, "mcp.notion.com"] });
     });

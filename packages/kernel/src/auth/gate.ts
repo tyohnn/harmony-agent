@@ -8,16 +8,16 @@ import { seedLocalAuth } from "./seed";
 import { supabaseAuth, type SupabaseAuth } from "./supabase";
 
 /**
- * 인증 포트와 관문(12단계). 어댑터는 둘이고 환경 변수로 고른다. 관문은 창의 요청마다 세션 → 조직 소속 차례로 행위자를 확정한다.
+ * 인증 포트와 관문(12단계). 어댑터는 둘이고 환경 변수로 선택한다. 관문은 창의 요청마다 세션 → 조직 소속 차례로 행위자를 확정한다.
  *
  * | 변수 | 뜻 |
  * |---|---|
  * | `AUTH_ADAPTER` | `local` 이면 로컬 어댑터(`local.ts`), `supabase` 면 Supabase 어댑터(`supabase.ts`). 비우면 개발은 `local`, 프로덕션은 `supabase` |
  * | `VERCEL` | Vercel 이 넣는다. 있으면 로컬 어댑터를 켜지 않는다 |
  *
- * ⚠ **로컬 어댑터는 Vercel 에서 켜지지 않는다.** 시드 계정의 비밀번호가 저장소에 있기 때문이다. `next start` 로 도는 프로덕션 빌드(e2e)는
- *    `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 을 함께 넘길 때만 켠다. 고르지 못하면 관문이 닫히고 아무도 들이지 않는다.
- * ⚠ 조직 쿠키(`os-org`)는 고를 뿐이다. 관문이 그 사람의 소속과 견주고, 바꾸는 창구는 구성원이 아닌 조직을 거절한다.
+ * ⚠ **로컬 어댑터는 Vercel 에서 켜지지 않는다.** 시드 계정의 비밀번호가 저장소에 있기 때문이다. `next start` 로 실행되는 프로덕션 빌드(e2e)는
+ *    `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 을 함께 넘길 때만 켠다. 선택하지 못하면 관문이 닫히고 아무도 들이지 않는다.
+ * ⚠ 조직 쿠키(`os-org`)는 선택할 뿐이다. 관문이 그 사람의 소속과 견주고, 바꾸는 창구는 구성원이 아닌 조직을 거절한다.
  * ⚠ 어댑터는 프로세스에 하나 담아 둔다(Supabase 의 JWKS 를 담아 두려고). 요청별 상태는 담지 않는다.
  */
 export interface ClosedAuth
@@ -61,9 +61,9 @@ const choose = (kernel: KernelEnv, env: NodeJS.ProcessEnv): Authenticator =>
 const holder = globalThis as typeof globalThis & { osPlaygroundAuth?: { readonly key: string; readonly store: Store; readonly auth: Authenticator } };
 
 /**
- * 지금 쓸 인증 어댑터. 고르는 데 쓰는 값과 장부가 같으면 담아 둔 것을 쓴다.
+ * 지금 쓸 인증 어댑터. 선택하는 데 쓰는 값과 장부가 같으면 담아 둔 것을 쓴다.
  *
- * ⚠ 장부가 바뀌면(테스트가 장부를 새로 넣으면) 새로 고른다. 로컬 어댑터가 옛 장부의 계정을 읽지 않게 한다.
+ * ⚠ 장부가 바뀌면(테스트가 장부를 새로 넣으면) 새로 선택한다. 로컬 어댑터가 옛 장부의 계정을 읽지 않게 한다.
  */
 export const authenticator = (kernel: KernelEnv, env: NodeJS.ProcessEnv = process.env): Authenticator =>
 {
@@ -98,7 +98,7 @@ export const gate = async (jar: CookieJar, kernel: KernelEnv, now: Date, env: No
     return admit(identity, memberships, jar.get(ORG_COOKIE));
 };
 
-/** 관문이 들인 사람으로 부르는 설정 */
+/** 관문이 들인 사람으로 호출하는 설정 */
 export const kernelOf = (admitted: Extract<Admission, { kind: "admitted" }>, kernel: KernelEnv): KernelConfig => kernelFor(admitted.tenantId, admitted.principal, kernel);
 
 export type TenantChoice =
@@ -121,7 +121,7 @@ export const chooseTenant = async (jar: CookieJar, target: string, kernel: Kerne
     return chosen.kind === "not-member" ? chosen : { kind: "switched", tenantId: chosen.tenantId, cookie: orgCookie(chosen.tenantId, env) };
 };
 
-/** 조직을 고르는 쿠키. 조직을 바꾸거나 · 만들거나 · 초대를 받아 그 조직으로 옮길 때 싣는다 */
+/** 조직을 선택하는 쿠키. 조직을 바꾸거나 · 만들거나 · 초대를 받아 그 조직으로 옮길 때 싣는다 */
 export const orgCookie = (tenantId: string, env: NodeJS.ProcessEnv = process.env): SetCookie => ({ name: ORG_COOKIE, value: tenantId, maxAge: ORG_MAX_AGE_S, httpOnly: true, secure: secureOf(env) });
 
 /**
@@ -150,7 +150,7 @@ export type SignIn = { readonly kind: "signed-in"; readonly cookies: ReadonlyArr
 /**
  * 이메일과 비밀번호로 들어간다. 로컬 어댑터만 받는다. Supabase 의 로그인은 브라우저의 Supabase 클라이언트가 하고 쿠키를 남긴다.
  *
- * ⚠ 들어가면 조직 쿠키를 지운다. 앞 사람이 고른 조직이 남아 있어도 관문이 새 사람의 첫 소속으로 들인다.
+ * ⚠ 들어가면 조직 쿠키를 삭제한다. 앞 사람이 선택한 조직이 남아 있어도 관문이 새 사람의 첫 소속으로 들인다.
  */
 export const signIn = async (email: string, password: string, kernel: KernelEnv, now: Date, env: NodeJS.ProcessEnv = process.env): Promise<SignIn> =>
 {
@@ -166,7 +166,7 @@ export const signIn = async (email: string, password: string, kernel: KernelEnv,
     return result.ok ? { kind: "signed-in", cookies: [result.cookie, { name: ORG_COOKIE, value: "", maxAge: 0, httpOnly: true, secure: secureOf(env) }] } : { kind: "rejected" };
 };
 
-/** 나간다. 세션 쿠키와 조직 쿠키를 지운다 */
+/** 나간다. 세션 쿠키와 조직 쿠키를 삭제한다 */
 export const signOut = (jar: CookieJar, kernel: KernelEnv, env: NodeJS.ProcessEnv = process.env): ReadonlyArray<SetCookie> =>
 {
     const auth = authenticator(kernel, env);
@@ -175,7 +175,7 @@ export const signOut = (jar: CookieJar, kernel: KernelEnv, env: NodeJS.ProcessEn
     return [...session, { name: ORG_COOKIE, value: "", maxAge: 0, httpOnly: true, secure: secureOf(env) }];
 };
 
-/** 서버가 뜰 때 한 번 부른다. 로컬 어댑터면 시드의 조직 · 계정을 세운다 */
+/** 서버가 뜰 때 한 번 호출한다. 로컬 어댑터면 시드의 조직 · 계정을 세운다 */
 export const prepareAuth = async (kernel: KernelEnv, env: NodeJS.ProcessEnv = process.env): Promise<Authenticator["kind"]> =>
 {
     const auth = authenticator(kernel, env);
@@ -188,5 +188,5 @@ export const prepareAuth = async (kernel: KernelEnv, env: NodeJS.ProcessEnv = pr
     return auth.kind;
 };
 
-/** 지금 쓰는 어댑터의 종류. 로그인 화면이 시드 계정을 보일지 고른다 */
+/** 지금 쓰는 어댑터의 종류. 로그인 화면이 시드 계정을 보일지 선택한다 */
 export const authKind = (kernel: KernelEnv, env: NodeJS.ProcessEnv = process.env): Authenticator["kind"] => authenticator(kernel, env).kind;

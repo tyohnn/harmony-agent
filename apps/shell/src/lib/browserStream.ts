@@ -48,7 +48,7 @@ export interface ConsoleLine
     readonly timestamp: number;
 }
 
-/** 자리의 브라우저의 탭 하나. `id` 는 agent-browser 의 `t1` · `t2` 이고, 없는 탭(옛 판)은 고르거나 닫지 못한다 */
+/** 자리의 브라우저의 탭 하나. `id` 는 agent-browser 의 `t1` · `t2` 이고, 없는 탭(옛 판)은 선택하거나 닫지 못한다 */
 export interface BrowserTab
 {
     readonly id: string | undefined;
@@ -107,7 +107,7 @@ const levelOf = (level: string): ConsoleLevel =>
 const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(Message));
 
 /**
- * 스트림이 보낸 말. 사이드 패널이 쓰는 프레임 · 주소 · 콘솔만 읽고 나머지(`status` 등)는 `undefined` 다.
+ * 스트림이 보낸 메시지. 사이드 패널이 쓰는 프레임 · 주소 · 콘솔만 읽고 나머지(`status` 등)는 `undefined` 다.
  * ⚠ 연결하자마자 오는 것은 `url` 이 아니라 `tabs` 다(2026-11-08 실물). 탭 줄과 함께 활성 탭의 주소를 `url` 로 읽는다.
  * ⚠ 콘솔은 agent-browser 의 `console`(`level` · `text` · `timestamp`, 날 CDP 값인 `args` 는 버린다)과 `page_error` 를 한 꼴로 읽고, 글은 `CONSOLE_TEXT_LIMIT` 에서 자른다.
  */
@@ -240,7 +240,7 @@ export const keyInput = (eventType: "keyDown" | "keyUp", event: KeyLike): string
     });
 };
 
-/** 연결이 닫힌 까닭. 문지기가 선택한 코드를 사람에게 보일 말로 바꾼다 */
+/** 연결이 닫힌 이유. 문지기가 선택한 코드를 사람에게 보일 말로 바꾼다 */
 export const closedReason = (code: number): string =>
 {
     switch (code)

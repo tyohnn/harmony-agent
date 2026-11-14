@@ -35,7 +35,7 @@ describe("버스 선택", () =>
         expect(chooseChangeBus({ VERCEL: "1" })).toEqual({ kind: "memory" });
     });
 
-    it("CHANGE_BUS 로 고르되 키가 없으면 메모리로 돈다", () =>
+    it("CHANGE_BUS 로 선택하되 키가 없으면 메모리로 실행된다", () =>
     {
         expect(chooseChangeBus({ CHANGE_BUS: "memory", VERCEL: "1", SUPABASE_URL: "u", SUPABASE_SECRET_KEY: "k" })).toEqual({ kind: "memory" });
         expect(chooseChangeBus({ CHANGE_BUS: "supabase", SUPABASE_URL: "u", SUPABASE_SERVICE_ROLE_KEY: "k" })).toEqual({ kind: "supabase", url: "u", key: "k" });

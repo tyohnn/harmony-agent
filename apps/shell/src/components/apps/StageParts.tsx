@@ -14,9 +14,9 @@ import { WidgetHostContext } from "./WidgetStage";
  */
 
 /**
- * 요소의 크기가 바뀔 때마다 부른다. `also` 도 함께 지켜본다(층의 크기가 바뀌면 거리도 바뀐다).
+ * 요소의 크기가 바뀔 때마다 호출한다. `also` 도 함께 지켜본다(층의 크기가 바뀌면 거리도 바뀐다).
  *
- * ⚠ 그릴 때마다 다시 건다. 재는 함수가 지금의 무대를 읽어야 하고, 같은 값이면 무대가 다시 그리지 않으므로 돌지 않는다.
+ * ⚠ 그릴 때마다 다시 건다. 재는 함수가 지금의 무대를 읽어야 하고, 같은 값이면 무대가 다시 그리지 않으므로 실행되지 않는다.
  */
 const useResize = (ref: RefObject<HTMLElement | null>, also: HTMLElement | null, changed: () => void): void =>
 {
@@ -103,7 +103,7 @@ export function StageDock({ className, children }: { readonly className: string;
 
 /**
  * 층에 선 화면의 자리. 층에 떠 있는 동안(사이드 패널 · 크게 보기 · 작은 창) 화면이 받은 높이를 재서 무대에 알리고, 화면은 그 값을 `maxHeight` 로 받는다.
- * 대화 안이면 화면이 제 높이로 서므로 재지 않고 지운다.
+ * 대화 안이면 화면이 제 높이로 서므로 재지 않고 삭제한다.
  */
 export function StageFrameArea({ toolUseId, place, children }: { readonly toolUseId: string; readonly place: WidgetPlace; readonly children: ReactNode })
 {
@@ -134,7 +134,7 @@ export function StageFrameArea({ toolUseId, place, children }: { readonly toolUs
  * 사이드 패널 안의 빈 자리. 사이드 패널에 선 화면은 이 자리에 그려지지 않고, 이 자리가 층 안에서 차지하는 사각형을 재서 무대에 알린다. 화면은 층에서
  * 그 사각형 위에 선다(`AppWidget`). 사이드 패널의 손잡이를 끌거나 다른 사이드 패널이 열려 자리가 바뀌면 다시 잰다.
  *
- * ⚠ 화면을 사이드 패널의 DOM 으로 옮기면 iframe 이 다시 뜬다. 그래서 자리만 잰다. 대화 안의 빈 자리도 같은 까닭이다(`useInlineSlot`).
+ * ⚠ 화면을 사이드 패널의 DOM 으로 옮기면 iframe 이 다시 뜬다. 그래서 자리만 잰다. 대화 안의 빈 자리도 같은 이유이다(`useInlineSlot`).
  */
 export function StagePanelSlot()
 {

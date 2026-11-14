@@ -10,7 +10,7 @@ interface Posted
     readonly params?: unknown;
 }
 
-/** 흉내를 가짜 창에서 돌린다. 호스트가 받은 메시지와, 호스트가 화면에 메시지를 보내는 손잡이를 돌려준다 */
+/** 흉내를 가짜 창에서 실행한다. 호스트가 받은 메시지와, 호스트가 화면에 메시지를 보내는 손잡이를 돌려준다 */
 /** 가짜 창의 기록. pushState · replaceState · go 를 적는다 */
 const fakeHistory = () =>
 {
@@ -202,7 +202,7 @@ describe("window.openai 흉내", () =>
         await expect(modal).resolves.toBeUndefined();
     });
 
-    it("uploadFile 은 파일 없이 부르면 거절한다. 파일은 base64 로 읽어 openai/uploadFile 로 보낸다", async () =>
+    it("uploadFile 은 파일 없이 호출하면 거절한다. 파일은 base64 로 읽어 openai/uploadFile 로 보낸다", async () =>
     {
         const { openai } = run({});
 
@@ -212,7 +212,7 @@ describe("window.openai 흉내", () =>
 
 describe("화면의 문서", () =>
 {
-    it("CSP 와 흉내를 <head> 맨 앞에 넣어 화면의 스크립트보다 먼저 돈다", () =>
+    it("CSP 와 흉내를 <head> 맨 앞에 넣어 화면의 스크립트보다 먼저 실행된다", () =>
     {
         const html = widgetDocument("<!doctype html><html><head><script>app()</script></head><body></body></html>", "default-src 'none'", { toolInput: {} });
 

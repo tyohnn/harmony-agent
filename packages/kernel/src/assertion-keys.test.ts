@@ -8,22 +8,22 @@ import { afterAll, describe, expect, it } from "vitest";
 import { assertionKeys, signJwt } from "./assertion-keys";
 
 /**
- * 채널의 신원 증서에 서명하는 열쇠. 앱의 인가 서버는 우리 창의 JWKS 로 증서를 확인한다.
+ * 채널의 신원 증서에 서명하는 키. 앱의 인가 서버는 우리 창의 JWKS 로 증서를 확인한다.
  */
 const root = mkdtempSync(join(tmpdir(), "kernel-assertion-keys-"));
 const pemOf = (): string => generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-describe("증서의 열쇠", () =>
+describe("증서의 키", () =>
 {
-    it("서명한 증서는 JWKS 의 같은 번호의 열쇠로 확인되고, 머리는 ES256 과 열쇠 번호다", () =>
+    it("서명한 증서는 JWKS 의 같은 번호의 키로 확인되고, 머리는 ES256 과 키 번호다", () =>
     {
         const keys = assertionKeys(root, { KERNEL_ASSERTION_KEY: pemOf() });
 
         if (!keys.ok)
         {
-            throw new Error("열쇠를 읽지 못했다");
+            throw new Error("키를 읽지 못했다");
         }
 
         const jwt = signJwt(keys, { sub: "channel" });
@@ -37,7 +37,7 @@ describe("증서의 열쇠", () =>
         expect(JSON.stringify(keys.jwks)).not.toContain("\"d\"");
     });
 
-    it("base64 로 적은 PEM 도 읽고, 앞선 열쇠는 JWKS 에만 싣는다", () =>
+    it("base64 로 적은 PEM 도 읽고, 앞선 키는 JWKS 에만 싣는다", () =>
     {
         const current = pemOf();
         const previous = pemOf();
@@ -48,7 +48,7 @@ describe("증서의 열쇠", () =>
         expect(keys.ok ? keys.jwks.keys.map((key) => key.kid) : []).toHaveLength(2);
     });
 
-    it("모양이 틀린 열쇠 · P-256 이 아닌 열쇠는 받지 않고, 프로덕션에서 열쇠가 없으면 짓지 않으며, 개발에서는 0600 파일을 만들어 다시 쓴다", () =>
+    it("모양이 틀린 키 · P-256 이 아닌 키는 받지 않고, 프로덕션에서 키가 없으면 짓지 않으며, 개발에서는 0600 파일을 만들어 다시 쓴다", () =>
     {
         const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 

@@ -20,7 +20,7 @@ import { readRoute } from "../../_lib/route";
 import { loadComments } from "./loadComments";
 
 /**
- * 세션 화면이 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 세션 화면이 처음 그리는 값(2026-11-12). 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * - 세션 요약: 제목 · 연 때 · 환경 · DM 의 갈래 · 인스턴스(`GET /api/sessions/[id]`)
  * - 사이드 패널이 쓰는 값: 브라우저가 있는지 · 인스턴스의 메모리
@@ -29,7 +29,7 @@ import { loadComments } from "./loadComments";
  * - 앱 화면의 댓글 스레드와 그 버전(`loadComments.ts`, 무대가 받는다)
  *
  * ⚠ 요약을 먼저 읽고 그 답의 인스턴스 · DM 의 갈래로 나머지를 함께 읽는다. 읽지 못한 값은 조용히 비운다(사이드 패널 · 메뉴가 없는 것으로 선다).
- *    세션이 없으면(404) 요약이 비고, 사건 흐름이 404 라 화면이 「대화를 찾을 수 없어요」를 그린다.
+ *    세션이 없으면(404) 요약이 비고, 이벤트 흐름이 404 라 화면이 「대화를 찾을 수 없어요」를 그린다.
  */
 export interface SessionPage
 {

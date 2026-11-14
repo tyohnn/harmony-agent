@@ -5,15 +5,15 @@ import { Option, Schema } from "effect";
  *
  * | 차례 | 무엇 | 근거 |
  * |---|---|---|
- * | 1 | 토큰 없이 부른 요청의 401 에서 `WWW-Authenticate: Bearer resource_metadata="…", scope="…"` 를 읽는다 | RFC 6750 §3 · RFC 9728 §5.1 |
+ * | 1 | 토큰 없이 호출한 요청의 401 에서 `WWW-Authenticate: Bearer resource_metadata="…", scope="…"` 를 읽는다 | RFC 6750 §3 · RFC 9728 §5.1 |
  * | 2 | 보호 자원 메타데이터(PRM)를 머리가 준 주소에서, 없으면 경로를 끼운 주소 → 뿌리 주소 차례로 읽는다 | 명세 「Protected Resource Metadata Discovery」 |
- * | 3 | PRM 의 `resource` 가 앱 서버의 주소를 덮는지 보고, `authorization_servers` 의 첫 인가 서버를 고른다 | RFC 9728 §3.3 · §7.6 |
+ * | 3 | PRM 의 `resource` 가 앱 서버의 주소를 덮는지 보고, `authorization_servers` 의 첫 인가 서버를 선택한다 | RFC 9728 §3.3 · §7.6 |
  * | 4 | 인가 서버 메타데이터를 OAuth(경로 끼움) → OIDC(경로 끼움) → OIDC(경로 덧붙임) 차례로 읽는다 | RFC 8414 §3.1 · §5 |
  * | 5 | 메타데이터의 `issuer` 가 주소를 지은 issuer 와 글자 그대로 같은지, `S256` 을 받는지, 끝점이 https 인지 본다 | RFC 8414 §3.3 · 명세 「Authorization Code Protection」 |
  *
  * ⚠ **http 는 루프백(localhost · 127.0.0.1 · [::1])만 받는다.** 명세는 인가 서버의 끝점을 모두 https 로 두라고 한다. 본보기 앱의 시험용 인가
- *    서버가 같은 컴퓨터에서 돌기 때문에 루프백만 예외로 둔다.
- * ⚠ 이 파일은 순수 규칙만 둔다. 주소를 부르는 일은 커널이 한다(`packages/kernel/src/app-auth/`).
+ *    서버가 같은 컴퓨터에서 실행되기 때문에 루프백만 예외로 둔다.
+ * ⚠ 이 파일은 순수 규칙만 둔다. 주소를 호출하는 일은 커널이 한다(`packages/kernel/src/app-auth/`).
  */
 export interface BearerChallenge
 {
@@ -138,7 +138,7 @@ export const secureUrl = (url: string): boolean =>
     return parsed !== undefined && parsed.hash === "" && (parsed.protocol === "https:" || (parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname)));
 };
 
-/** 루프백 주소인가. 동적 등록의 `application_type`(`native` · `web`)을 고를 때 쓴다 */
+/** 루프백 주소인가. 동적 등록의 `application_type`(`native` · `web`)을 선택할 때 쓴다 */
 export const loopbackUrl = (url: string): boolean => LOOPBACK.has(parse(url)?.hostname ?? "");
 
 /**
@@ -315,7 +315,7 @@ export type AuthorizationServerFailure = "invalid" | "issuer-mismatch" | "no-pkc
 /**
  * 인가 서버 메타데이터를 읽는다.
  *
- * | 거절 | 까닭 |
+ * | 거절 | 이유 |
  * |---|---|
  * | `issuer-mismatch` | 문서의 `issuer` 가 주소를 지은 issuer 와 글자 그대로 다르다. 다른 인가 서버를 흉내 내는 문서다(RFC 8414 §3.3) |
  * | `no-pkce` | `code_challenge_methods_supported` 가 없거나 `S256` 이 없다. 명세는 PKCE 를 확인하지 못하면 멈추라고 한다 |

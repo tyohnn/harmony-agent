@@ -8,7 +8,7 @@ const sdk = (value: object): SDKMessage => value as SDKMessage;
 
 const system = (subtype: string, fields: object): SDKMessage => sdk({ type: "system", subtype, ...fields, uuid: "00000000-0000-0000-0000-000000000000", session_id: "s1" });
 
-describe("도는 차례의 작업", () =>
+describe("실행되는 턴의 작업", () =>
 {
     it("task_started 로 시작한 작업은 작업 번호로도, 그 작업을 띄운 도구 호출의 번호로도 찾는다", () =>
     {

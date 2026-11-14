@@ -30,7 +30,7 @@ describe("받은편지함", () =>
         expect(await listInbox(config)).toHaveLength(1);
     });
 
-    it("제목이 비었거나 80자를 넘으면 올리지 않고 까닭을 돌려준다", async () =>
+    it("제목이 비었거나 80자를 넘으면 올리지 않고 이유를 돌려준다", async () =>
     {
         const source = { type: "app_actor", appId: "sample-todo", appName: "할 일 카드" } as const;
 

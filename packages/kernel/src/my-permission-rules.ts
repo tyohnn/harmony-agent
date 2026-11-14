@@ -5,12 +5,12 @@ import { personOf, type KernelConfig } from "./config";
 
 /**
  * 사람이 제 「항상 허용」 규칙을 보고 거둔다(2026-11-11, 계정 메뉴의 「항상 허용한 것」,
- * `docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
+ * `docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
  *
- * ⚠ **사람 번호는 늘 부른 설정(`config.principal`)에서 온다.** 창구가 남의 번호를 실을 길이 없어, 읽기도 거두기도 제 줄만 닿는다.
- * ⚠ **지금 볼 수 없게 된 자리의 이름은 싣지 않는다.** 빠진 비공개 채널 · 보관한 배포 · 지운 팀처럼 지금 그 사람이 볼 수 없는 자리의 규칙은
+ * ⚠ **사람 번호는 늘 호출한 설정(`config.principal`)에서 온다.** 창구가 남의 번호를 실을 길이 없어, 읽기도 거두기도 제 줄만 닿는다.
+ * ⚠ **지금 볼 수 없게 된 자리의 이름은 싣지 않는다.** 빠진 비공개 채널 · 보관한 배포 · 삭제한 팀처럼 지금 그 사람이 볼 수 없는 자리의 규칙은
  *    `place: { kind: "hidden" }` 로만 서고, 그래도 거둘 수 있다. 제 줄이라 거두는 것은 막지 않는다.
- * ⚠ 거둔 규칙은 따로 할 일이 없다. 차례를 열 때마다 장부를 읽으므로(`permission-rules.ts`) 그 사람이 시작한 다음 차례가 다시 묻는다.
+ * ⚠ 거둔 규칙은 따로 할 일이 없다. 턴을 열 때마다 장부를 읽으므로(`permission-rules.ts`) 그 사람이 시작한 다음 턴이 다시 묻는다.
  */
 export type RulePlace =
     | { readonly kind: "dm"; readonly agent: string }
@@ -81,7 +81,7 @@ const placeOf = async (seat: string, userId: string, roster: FullRoster, config:
     }
 };
 
-/** 부른 사람이 이 조직에서 허락한 규칙과 자리의 이름. 사람이 아니면 빈 목록이다 */
+/** 호출한 사람이 이 조직에서 허락한 규칙과 자리의 이름. 사람이 아니면 빈 목록이다 */
 export const myPermissionRules = async (config: KernelConfig): Promise<MyRules> =>
 {
     const person = personOf(config);
@@ -102,7 +102,7 @@ export const myPermissionRules = async (config: KernelConfig): Promise<MyRules> 
     };
 };
 
-/** 부른 사람의 규칙 하나를 거둔다. 그 사람의 줄에 없으면(남의 규칙 · 없는 규칙) `missing` 이다 */
+/** 호출한 사람의 규칙 하나를 거둔다. 그 사람의 줄에 없으면(남의 규칙 · 없는 규칙) `missing` 이다 */
 export const revokeMyPermissionRule = async (config: KernelConfig, target: { readonly seat: string } & PermissionRule): Promise<"revoked" | "missing"> =>
 {
     const person = personOf(config);

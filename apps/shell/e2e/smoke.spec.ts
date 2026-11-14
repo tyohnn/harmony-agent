@@ -36,7 +36,7 @@ test.describe("창", () =>
         }
 
         await expect(page.getByRole("link", { name: "예약됨" })).toHaveCount(0);
-        // ⚠ 하모니에게 첫 메시지를 보낼 화면이면 입력칸의 안내가 하모니를 부른다(2026-11-11)
+        // ⚠ 하모니에게 첫 메시지를 보낼 화면이면 입력칸의 안내가 하모니를 멘션한다(2026-11-11)
         await expect(composer(page)).toHaveAttribute("placeholder", new RegExp(`^(${IDLE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|하모니에게 말해 보세요)$`));
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");

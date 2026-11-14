@@ -21,7 +21,7 @@ import { useConnectorActions } from "./useConnectorActions";
  * 「다시 연결」이 「MCP 서버 연결」 시트를 연다. 커넥터 등록부의 창구(목록 · 스캔 · 도메인 확인 · 등록)를 그대로 쓴다.
  *
  * ⚠ 패키지의 MCP 서버는 하나다(ChatGPT 와 같다). 선택지이 없어 서버 선택와 「MCP 키」(서버 이름) 칸은 두지 않는다.
- * ⚠ 스캔 · 도메인 확인 · 등록이 끝나면 제출의 검사도 다시 부른다(`onChanged`). 발견한 것과 머리의 MCP 설정이 함께 바뀐다.
+ * ⚠ 스캔 · 도메인 확인 · 등록이 끝나면 제출의 검사도 다시 호출한다(`onChanged`). 발견한 것과 머리의 MCP 설정이 함께 바뀐다.
  */
 interface McpTabProps
 {

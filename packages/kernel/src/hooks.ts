@@ -8,7 +8,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
  *    `v1,<base64(HMAC-SHA256(비밀의 바이트, "번호.시각.본문"))>` 이며 공백으로 여럿을 실을 수 있다.
  * ⚠ **견주기는 시간이 일정하다**(`timingSafeEqual`). 글자로 견주면 앞에서부터 맞은 길이만큼 빨리 끝나 서명을 한 글자씩 맞혀 볼 수 있다.
  * ⚠ 5분보다 오래되었거나 앞선 시각은 받지 않는다. 가로챈 요청을 나중에 다시 보내는 일을 막는다. 같은 번호를 다시 보낸 것은
- *    장부가 막는다(같은 웹훅 사건 번호는 한 번만 실행으로 잡힌다).
+ *    장부가 막는다(같은 웹훅 이벤트 번호는 한 번만 실행으로 잡힌다).
  */
 const PREFIX = "whsec_";
 const TOLERANCE_SECONDS = 5 * 60;

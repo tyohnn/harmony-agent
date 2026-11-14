@@ -7,16 +7,16 @@ import type { FetchLike } from "./egress";
 import { recordingsDir } from "./recordings";
 
 /**
- * 모델 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
+ * 모델 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  * 대리 창구의 모델 길(`turn-proxy.ts` 의 `answerProxy`)에 끼운다. 재생하는 세션은 모델 대신 테이프가 답하고, 뜨는 동안은 모델의 답을 테이프에 적는다.
  * 짝짓기 · 경로 바꾸기 · 조각 합치기의 규칙은 도메인(`@os-playground/session` 의 `tape.ts`)에 있다.
  *
- * ⚠ **재생은 세션마다 따로 짝짓는다.** 테이프는 세션의 첫 말로 고르고(`tapeForPrompt`), 차례를 열 때 그 세션에 묶는다(`bindTape`). 묶음은 이 서버의
- *    메모리에 있다. 재생은 e2e 와 로컬에서만 돌아 서버가 하나이고, 서버를 다시 띄우면 쓴 줄을 잊고 마지막 말로만 짝짓는다.
+ * ⚠ **재생은 세션마다 따로 짝짓는다.** 테이프는 세션의 첫 메시지로 선택하고(`tapeForPrompt`), 턴을 열 때 그 세션에 묶는다(`bindTape`). 묶음은 이 서버의
+ *    메모리에 있다. 재생은 e2e 와 로컬에서만 실행되어 서버가 하나이고, 서버를 다시 띄우면 쓴 줄을 잊고 마지막 메시지로만 짝짓는다.
  * ⚠ **답에 박힌 장부 번호는 이름표로 적는다**(2026-11-10). 모델은 도구 결과에서 읽은 팀 · 공간의 번호를 도구 입력에 싣는데, 재생하는 장부의 번호는 다르다.
  *    뜰 때 그 요청의 이름표(`idLabels`)로 바꿔 적고, 재생할 때 지금 요청의 같은 이름표의 번호로 되돌린다.
- * ⚠ **재생하는 세션의 모델 호출은 위로 보내지 않는다.** 테이프에 답이 없으면 400 으로 답해 클로드 코드가 다시 보내지 않고 그 차례만 멈춘다.
- * ⚠ 뜨기는 `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때 이 서버를 지나는 모든 모델 호출을 그 파일에 적는다. `npm run record` 가 한 시나리오만 돌릴 때 켠다.
+ * ⚠ **재생하는 세션의 모델 호출은 위로 보내지 않는다.** 테이프에 답이 없으면 400 으로 답해 클로드 코드가 다시 보내지 않고 그 턴만 멈춘다.
+ * ⚠ 뜨기는 `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때 이 서버를 지나는 모든 모델 호출을 그 파일에 적는다. `npm run record` 가 한 시나리오만 실행할 때 켠다.
  */
 export const SCENARIO_FILE = "scenario.json";
 
@@ -58,8 +58,8 @@ export const listScenarios = (root: string): ReadonlyArray<ScenarioEntry> =>
 };
 
 /**
- * 세션의 첫 말로 고른 테이프의 시나리오 이름. 첫 말이 시나리오의 세션을 여는 말(`sessionOpeners`)이거나, 테이프에 적힌 세션의 첫 말(에이전트가 연 세션,
- * `sessionOfPrompt`)이면 그 시나리오다. 테이프가 있는 시나리오만 고른다
+ * 세션의 첫 메시지로 선택한 테이프의 시나리오 이름. 첫 메시지가 시나리오의 세션을 여는 메시지(`sessionOpeners`)이거나, 테이프에 적힌 세션의 첫 메시지(에이전트가 연 세션,
+ * `sessionOfPrompt`)이면 그 시나리오다. 테이프가 있는 시나리오만 선택한다
  */
 export const tapeForPrompt = (prompt: string, root: string): string | undefined =>
     listScenarios(root).find((entry) => entry.tape !== undefined
@@ -75,7 +75,7 @@ interface Binding
 }
 
 // ⚠ `globalThis` 에 둔다. 묶는 쪽(`turns.ts`)과 읽는 쪽(대리 창구의 라우트)이 다른 번들이어도, `next dev` 가 모듈을 다시 읽어도 같은 묶음을 본다
-/** 이 서버의 메모리에 둘 테이프의 묶음 · 뜨는 자리 · 세션 번호 · 첫 말을 적은 세션 */
+/** 이 서버의 메모리에 둘 테이프의 묶음 · 뜨는 자리 · 세션 번호 · 첫 메시지를 적은 세션 */
 interface TapeHolder
 {
     osPlaygroundTapeBindings?: Map<string, Binding>;
@@ -88,19 +88,19 @@ const holder = globalThis as typeof globalThis & TapeHolder;
 const bindings: Map<string, Binding> = (holder.osPlaygroundTapeBindings ??= new Map());
 
 /**
- * 테이프로 도는 차례의 모델 · 노력 · 권한 방식. 시나리오를 뜬 그대로 돈다(2026-11-09). 입력칸에서 고른 것을 따르면 모델이 달라 짝지어지지 않고,
+ * 테이프로 실행되는 턴의 모델 · 노력 · 권한 방식. 시나리오를 뜬 그대로 실행된다(2026-11-09). 입력칸에서 선택한 것을 따르면 모델이 달라 짝지어지지 않고,
  * 권한 방식이 달라 뜰 때 섰던 승인 카드가 서지 않는다
  */
 export const scenarioOptions = (scenario: Scenario): TurnOptions => ({
     model: scenario.model,
     ...(scenario.effort === undefined ? {} : { effort: scenario.effort }),
-    // ⚠ 권한 방식을 적지 않은 시나리오는 묻는 쪽(「승인 요청」)으로 돈다. 자동으로 두면 테이프의 도구가 묻지 않고 작업 폴더에서 진짜로 돈다(보안 리뷰 2026-11-09)
+    // ⚠ 권한 방식을 적지 않은 시나리오는 묻는 쪽(「승인 요청」)으로 실행된다. 자동으로 두면 테이프의 도구가 묻지 않고 작업 폴더에서 진짜로 실행된다(보안 리뷰 2026-11-09)
     mode: scenario.mode ?? "default",
 });
 
 /**
- * 재생하는 세션에 테이프를 묶고 그 시나리오를 돌려준다. 이미 묶였으면 그대로 둔다(이어 말한 차례는 같은 테이프의 남은 줄로 답한다).
- * 새 DM 을 여는 시나리오는 세션의 첫 말(`prompt`)이 몇 번째 세션을 여는 말인지 보고 그 세션의 줄만 묶는다
+ * 재생하는 세션에 테이프를 묶고 그 시나리오를 돌려준다. 이미 묶였으면 그대로 둔다(이어 말한 턴은 같은 테이프의 남은 줄로 답한다).
+ * 새 DM 을 여는 시나리오는 세션의 첫 메시지(`prompt`)가 몇 번째 세션을 여는 메시지인지 보고 그 세션의 줄만 묶는다
  */
 export const bindTape = (sessionId: string, name: string, root: string, prompt?: string): Scenario | undefined =>
 {
@@ -118,7 +118,7 @@ export const bindTape = (sessionId: string, name: string, root: string, prompt?:
         return undefined;
     }
 
-    // ⚠ 테이프에 적힌 세션의 첫 말이 먼저다. 사람이 연 세션과 에이전트가 연 세션이 섞이면 여는 말의 차례가 세션의 번호와 어긋난다
+    // ⚠ 테이프에 적힌 세션의 첫 메시지가 먼저다. 사람이 연 세션과 에이전트가 연 세션이 섞이면 여는 메시지의 턴이 세션의 번호와 어긋난다
     const recorded = prompt === undefined ? undefined : sessionOfPrompt(entry.tape.sessions, prompt);
     const opened = prompt === undefined ? 0 : sessionOpeners(entry.scenario).findIndex((opener) => opener.trim() === prompt.trim());
     const session = recorded ?? Math.max(0, opened);
@@ -178,11 +178,11 @@ const recordSessionOf = (file: string, sessionId: string): number =>
     return index;
 };
 
-/** 뜨는 파일마다 첫 말을 적은 세션 */
+/** 뜨는 파일마다 첫 메시지를 적은 세션 */
 const notedSessions: Map<string, Set<string>> = (holder.osPlaygroundTapeNoted ??= new Map());
 
 /**
- * 뜨는 동안 차례를 연 세션의 첫 말을 처음 한 번 적는다(2026-11-10). 세션의 번호는 호출 줄의 번호(`recordSessionOf`)와 같다.
+ * 뜨는 동안 턴을 연 세션의 첫 메시지를 처음 한 번 적는다(2026-11-10). 세션의 번호는 호출 줄의 번호(`recordSessionOf`)와 같다.
  * 뜨는 중이 아니면 아무것도 하지 않는다
  */
 export const noteTapeSession = (sessionId: string, prompt: string, env: NodeJS.ProcessEnv = process.env): void =>
@@ -197,7 +197,7 @@ export const noteTapeSession = (sessionId: string, prompt: string, env: NodeJS.P
 
     noted.add(sessionId);
     notedSessions.set(file, noted);
-    // ⚠ 첫 말은 견줄 열쇠(`promptKey`)로 적는다. 절대 경로 · 장부 번호가 테이프에 실려 저장소에 들어가지 않게 한다(보안 리뷰 2026-11-10)
+    // ⚠ 첫 메시지는 견줄 키(`promptKey`)로 적는다. 절대 경로 · 장부 번호가 테이프에 실려 저장소에 들어가지 않게 한다(보안 리뷰 2026-11-10)
     appendFileSync(file, `${JSON.stringify({ kind: "session", session: recordSessionOf(file, sessionId), prompt: promptKey(prompt) })}\n`);
 };
 

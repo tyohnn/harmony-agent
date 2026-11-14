@@ -5,9 +5,9 @@ import { keyedLock } from "./memory-app-credentials";
 import type { ConnectorConnectionStore } from "./store-connector-connections";
 
 /**
- * 메모리 장부의 커넥터 연결(B2). 열쇠는 `<커넥터>/<프로필>` 이라 커넥터 하나 · 프로필 하나에 한 줄이다. Postgres 의 기본 키와 같은 규칙이다.
+ * 메모리 장부의 커넥터 연결(B2). 키는 `<커넥터>/<프로필>` 이라 커넥터 하나 · 프로필 하나에 한 줄이다. Postgres 의 기본 키와 같은 규칙이다.
  *
- * ⚠ 봉인한 글은 풀지 않는다. 받지 않은 칸은 비운다(흐름을 마친 뒤 `pending` 을 빼고 적으면 흐름이 지워진다).
+ * ⚠ 봉인한 글은 풀지 않는다. 받지 않은 칸은 비운다(흐름을 마친 뒤 `pending` 을 빼고 적으면 흐름이 삭제된다).
  * ⚠ 잠금은 이 장부 안에서만 지킨다(`memory-app-credentials.ts` 와 같다).
  */
 const keyOf = (connectorId: string, publisherId: string): string => `${connectorId}/${publisherId}`;

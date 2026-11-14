@@ -6,8 +6,8 @@ import type { KernelConfig } from "./config";
 /**
  * 채널의 계획(2026-11-06, 사람의 결정). 팀 채널 · 프로젝트 채널마다 작업 목록 하나이고, 장부의 `plan_item` 이 정본이다. 규칙은 도메인의 `plan.ts` 다.
  *
- * - 코디네이터는 시스템 도구(`system-tools/plan.ts`)로 더하고 고치고 지운다. 스레드의 에이전트와 다른 구성원은 읽는다.
- * - 사람은 창의 「계획」 탭에서 본다. 그 채널에 쓸 수 있는 사람(목적을 고칠 수 있는 사람과 같다)은 더하고 고치고 지운다.
+ * - 코디네이터는 시스템 도구(`system-tools/plan.ts`)로 더하고 고치고 삭제한다. 스레드의 에이전트와 다른 구성원은 읽는다.
+ * - 사람은 창의 「계획」 탭에서 본다. 그 채널에 쓸 수 있는 사람(목적을 고칠 수 있는 사람과 같다)은 더하고 고치고 삭제한다.
  * - 스레드가 끝나면(에이전트의 `thread.done` · 사람의 「완료」) 그 스레드와 짝지은 작업이 끝남이 된다(`completeThreadPlan`).
  */
 export type PlanChange =
@@ -22,7 +22,7 @@ export type PlanChangeResult =
     | { readonly kind: "bad-title" }
     | { readonly kind: "full"; readonly limit: number };
 
-/** 화면이 볼 계획과 부른 사람이 고칠 수 있는지. 없거나 볼 수 없는 채널이면 `undefined` 다(부재) */
+/** 화면이 볼 계획과 호출한 사람이 고칠 수 있는지. 없거나 볼 수 없는 채널이면 `undefined` 다(부재) */
 export const channelPlan = async (scope: ChannelScope, config: KernelConfig): Promise<{ readonly items: ReadonlyArray<PlanItem>; readonly editable: boolean } | undefined> =>
 {
     const roster = await rosterOf(config);

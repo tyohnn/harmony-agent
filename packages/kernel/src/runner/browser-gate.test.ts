@@ -8,7 +8,7 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 import { startGate, viewerExpiry, viewerHash, viewersFileWith, type Gate } from "./browser-gate";
 
 /**
- * 브라우저 스트림의 문지기(13b). 진짜 agent-browser 대신 받은 말을 적어 두고 프레임 하나를 내는 가짜 스트림을 세워, 열쇠의 확인과 이어 넘기기를 잰다.
+ * 브라우저 스트림의 문지기(13b). 진짜 agent-browser 대신 받은 말을 적어 두고 프레임 하나를 내는 가짜 스트림을 세워, 키의 확인과 이어 넘기기를 잰다.
  */
 const temp = mkdtempSync(join(tmpdir(), "os-playground-gate-"));
 const viewers = join(temp, "viewers.json");
@@ -95,16 +95,16 @@ const allow = (token: string, expiresAt: number, now = Date.now()): void => writ
 
 describe("브라우저 스트림의 문지기", () =>
 {
-    it("첫 말이 맞는 열쇠가 아니면 연결을 닫고 스트림에 아무것도 넘기지 않는다", async () =>
+    it("첫 메시지가 맞는 키가 아니면 연결을 닫고 스트림에 아무것도 넘기지 않는다", async () =>
     {
         const stream = await fakeStream();
         const gate = await gateFor(stream.url);
 
-        allow("맞는-열쇠", Date.now() + 60_000);
+        allow("맞는-키", Date.now() + 60_000);
 
         const wrong = await connect(gate.port);
 
-        wrong.socket.send(JSON.stringify({ type: "viewer", token: "틀린-열쇠" }));
+        wrong.socket.send(JSON.stringify({ type: "viewer", token: "틀린-키" }));
         expect(await wrong.closed).toBe(4401);
 
         const noHello = await connect(gate.port);
@@ -115,17 +115,17 @@ describe("브라우저 스트림의 문지기", () =>
         expect(stream.received).toEqual([]);
     });
 
-    it("맞는 열쇠는 127.0.0.1 의 스트림으로 이어지고 양쪽의 말을 바꾸지 않는다", async () =>
+    it("맞는 키는 127.0.0.1 의 스트림으로 이어지고 양쪽의 말을 바꾸지 않는다", async () =>
     {
         const stream = await fakeStream();
         const gate = await gateFor(stream.url);
 
-        allow("맞는-열쇠", Date.now() + 60_000);
+        allow("맞는-키", Date.now() + 60_000);
 
         const viewer = await connect(gate.port);
         const input = JSON.stringify({ type: "input_mouse", eventType: "mousePressed", x: 40, y: 40, button: "left", clickCount: 1 });
 
-        viewer.socket.send(JSON.stringify({ type: "viewer", token: "맞는-열쇠" }));
+        viewer.socket.send(JSON.stringify({ type: "viewer", token: "맞는-키" }));
         viewer.socket.send(input);
         await until(() => viewer.messages.length > 0 && stream.received.length > 0);
 
@@ -134,17 +134,17 @@ describe("브라우저 스트림의 문지기", () =>
         expect(stream.origins).toEqual(["http://127.0.0.1"]);
     });
 
-    it("열쇠가 만료되면 이어진 연결도 끊는다", async () =>
+    it("키가 만료되면 이어진 연결도 끊는다", async () =>
     {
         const stream = await fakeStream();
         let clock = 1_000_000;
         const gate = await gateFor(stream.url, 60_000, () => clock);
 
-        allow("짧은-열쇠", clock + 50, clock);
+        allow("짧은-키", clock + 50, clock);
 
         const viewer = await connect(gate.port);
 
-        viewer.socket.send(JSON.stringify({ type: "viewer", token: "짧은-열쇠" }));
+        viewer.socket.send(JSON.stringify({ type: "viewer", token: "짧은-키" }));
         clock += 50;
         expect(await viewer.closed).toBe(4401);
     });
@@ -154,11 +154,11 @@ describe("브라우저 스트림의 문지기", () =>
         const stream = await fakeStream();
         const gate = await gateFor(stream.url, 120);
 
-        allow("맞는-열쇠", Date.now() + 60_000);
+        allow("맞는-키", Date.now() + 60_000);
 
         const viewer = await connect(gate.port);
 
-        viewer.socket.send(JSON.stringify({ type: "viewer", token: "맞는-열쇠" }));
+        viewer.socket.send(JSON.stringify({ type: "viewer", token: "맞는-키" }));
         await until(() => viewer.messages.length > 0);
 
         for (let round = 0; round < 3; round += 1)
@@ -178,17 +178,17 @@ describe("브라우저 스트림의 문지기", () =>
         expect(await viewer.closed).toBe(4408);
     });
 
-    it("보기 목록에는 열쇠의 해시와 만료만 있고 원문은 없으며, 만료된 줄은 다음에 쓸 때 걷는다", () =>
+    it("보기 목록에는 키의 해시와 만료만 있고 원문은 없으며, 만료된 줄은 다음에 쓸 때 걷는다", () =>
     {
-        const first = viewersFileWith(undefined, { hash: viewerHash("열쇠-하나"), expiresAt: 2_000 }, 1_000);
-        const second = viewersFileWith(first, { hash: viewerHash("열쇠-둘"), expiresAt: 5_000 }, 3_000);
+        const first = viewersFileWith(undefined, { hash: viewerHash("키-하나"), expiresAt: 2_000 }, 1_000);
+        const second = viewersFileWith(first, { hash: viewerHash("키-둘"), expiresAt: 5_000 }, 3_000);
 
-        expect(first).not.toContain("열쇠-하나");
-        expect(viewerExpiry(first, "열쇠-하나", 1_500)).toBe(2_000);
-        expect(viewerExpiry(first, "열쇠-하나", 2_000)).toBeUndefined();
-        expect(viewerExpiry(second, "열쇠-하나", 3_000)).toBeUndefined();
-        expect(viewerExpiry(second, "열쇠-둘", 3_000)).toBe(5_000);
-        expect(viewerExpiry("깨진 글", "열쇠-둘", 3_000)).toBeUndefined();
-        expect(JSON.parse(second)).toEqual({ viewers: [{ hash: viewerHash("열쇠-둘"), expiresAt: 5_000 }] });
+        expect(first).not.toContain("키-하나");
+        expect(viewerExpiry(first, "키-하나", 1_500)).toBe(2_000);
+        expect(viewerExpiry(first, "키-하나", 2_000)).toBeUndefined();
+        expect(viewerExpiry(second, "키-하나", 3_000)).toBeUndefined();
+        expect(viewerExpiry(second, "키-둘", 3_000)).toBe(5_000);
+        expect(viewerExpiry("깨진 글", "키-둘", 3_000)).toBeUndefined();
+        expect(JSON.parse(second)).toEqual({ viewers: [{ hash: viewerHash("키-둘"), expiresAt: 5_000 }] });
     });
 });

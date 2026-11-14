@@ -29,7 +29,7 @@ const CHECK_STATES = new Set(["pass", "fail", "foreign", "running", "skipped", "
 
 const STAGE_CLASS = { done: "c-green", doing: "c-blue", blocked: "c-red", todo: "c-gray", na: "c-gray" };
 const CHECK_CLASS = { pass: "c-green", fail: "c-red", foreign: "c-amber", running: "c-blue", skipped: "c-amber", todo: "c-gray", na: "c-gray" };
-const CHECK_WORD = { pass: "통과", fail: "실패", foreign: "남의 빨강", running: "도는 중", skipped: "못 돌림", todo: "아직", na: "해당 없음" };
+const CHECK_WORD = { pass: "통과", fail: "실패", foreign: "남의 빨강", running: "실행되는 중", skipped: "못 돌림", todo: "아직", na: "해당 없음" };
 const DOT = { pass: "●", fail: "✕", foreign: "⚑", running: "◐", skipped: "◌", todo: "○", na: "–" };
 
 const WIDTH = 680;
@@ -61,8 +61,8 @@ export function validate(state, path)
     {
         if (typeof check.name !== "string") fail(at("checks 의 한 줄에 name 이 없습니다"));
         if (!CHECK_STATES.has(check.state)) fail(at(`checks 「${check.name}」의 state 가 ${JSON.stringify(check.state)} 입니다`));
-        // 못 돌린 것은 까닭이 그림의 알맹이다. 까닭 없이 「못 돌림」만 남으면 보는 사람이 다시 물어야 한다
-        if (check.state === "skipped" && !check.detail) fail(at(`checks 「${check.name}」는 못 돌렸는데 detail 에 까닭이 없습니다`));
+        // 못 실행한 것은 이유가 그림의 알맹이다. 이유 없이 「못 돌림」만 남으면 보는 사람이 다시 물어야 한다
+        if (check.state === "skipped" && !check.detail) fail(at(`checks 「${check.name}」는 못 실행했는데 detail 에 이유가 없습니다`));
         if (check.state === "fail" && !check.detail) fail(at(`checks 「${check.name}」는 실패했는데 detail 에 무엇이 깨졌는지가 없습니다`));
         // 이번 변경과 무관한 빨강은 왜 무관한지가 있어야 「무시해도 되는 빨강」으로 읽힌다
         if (check.state === "foreign" && !check.detail) fail(at(`checks 「${check.name}」는 남의 빨강인데 detail 에 왜 무관한지가 없습니다`));

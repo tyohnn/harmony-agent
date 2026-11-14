@@ -4,14 +4,14 @@ import { publicUrl } from "./grants";
 import { openClaims, sealClaims, serverSecret } from "./signing";
 
 /**
- * 화면의 샌드박스 프록시 주소. 창이 화면 틀을 읽을 때 서버가 주소를 지어 서명하고, 프록시 라우트(`/sandbox`)는 서명을 확인한
+ * 화면의 샌드박스 프록시 주소. 창이 화면 프레임을 읽을 때 서버가 주소를 지어 서명하고, 프록시 라우트(`/sandbox`)는 서명을 확인한
  * 값으로만 CSP 머리를 건다.
  *
  * ⚠ **CSP 는 서버가 짓는다.** 창이 주소를 지으면 화면이 제 프록시를 다른 주소로 다시 띄워 CSP 를 넓힐 수 있다. 그래서 주소에는
  *    서버가 서명한 토큰 하나만 싣고, 그 안에 이름 · CSP · 부모(창의 출처) · allow 가 든다. 다른 앱의 이름으로는 쓰지 못한다.
- * ⚠ 부모의 출처는 프록시 응답의 `frame-ancestors` 가 된다. 다른 사이트가 이 프록시를 띄워 앱의 출처에서 HTML 을 돌리지 못한다.
- * ⚠ 비밀은 `KERNEL_APP_SECRET` 에서 이 쓰임의 열쇠를 따로 뽑고, 없으면 프로세스가 뜰 때 새로 만든다. 서버가 다시 뜨면 앞서 준
- *    주소는 듣지 않고, 창은 화면 틀을 다시 읽을 때 새 주소를 받는다.
+ * ⚠ 부모의 출처는 프록시 응답의 `frame-ancestors` 가 된다. 다른 사이트가 이 프록시를 띄워 앱의 출처에서 HTML 을 실행하지 못한다.
+ * ⚠ 비밀은 `KERNEL_APP_SECRET` 에서 이 쓰임의 키를 따로 뽑고, 없으면 프로세스가 뜰 때 새로 만든다. 서버가 다시 뜨면 앞서 준
+ *    주소는 듣지 않고, 창은 화면 프레임을 다시 읽을 때 새 주소를 받는다.
  */
 export interface WidgetSandbox
 {
@@ -34,11 +34,11 @@ export interface OpenedSandbox
 
 const secret = (): Buffer => serverSecret("os-playground/widget-sandbox");
 
-/** 화면 출처의 틀. `WIDGET_SANDBOX_ORIGIN` 이 없으면 `http://{label}.sandbox.localhost:{port}` 다 */
+/** 화면 출처의 프레임. `WIDGET_SANDBOX_ORIGIN` 이 없으면 `http://{label}.sandbox.localhost:{port}` 다 */
 export const sandboxTemplate = (env: NodeJS.ProcessEnv = process.env): string =>
     (env.WIDGET_SANDBOX_ORIGIN ?? "") === "" ? DEFAULT_SANDBOX_ORIGIN : (env.WIDGET_SANDBOX_ORIGIN ?? DEFAULT_SANDBOX_ORIGIN);
 
-/** 앱의 화면 하나가 설 프록시. `parent` 는 화면 틀을 읽은 창의 출처다 */
+/** 앱의 화면 하나가 설 프록시. `parent` 는 화면 프레임을 읽은 창의 출처다 */
 export const widgetSandbox = (appId: string, resourceMeta: unknown, parent: string, env: NodeJS.ProcessEnv = process.env): WidgetSandbox =>
 {
     const template = sandboxTemplate(env);

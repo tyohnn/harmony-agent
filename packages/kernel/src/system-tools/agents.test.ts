@@ -10,7 +10,7 @@ import { tempRoot, type TempRoot } from "../testing/root";
 import { agentList } from "./agents";
 
 /**
- * 코디네이터가 부를 수 있는 에이전트 나열(`agent.list`, 2026-11-06). 마케팅팀: 팀장(코디네이터) · 카피(설명이 있는 정의).
+ * 코디네이터가 호출할 수 있는 에이전트 나열(`agent.list`, 2026-11-06). 마케팅팀: 팀장(코디네이터) · 카피(설명이 있는 정의).
  */
 let temp: TempRoot;
 let config: KernelConfig;
@@ -37,9 +37,9 @@ beforeAll(async () =>
 
 afterAll(() => temp.cleanup());
 
-describe("부를 수 있는 에이전트 나열(agent.list)", () =>
+describe("호출할 수 있는 에이전트 나열(agent.list)", () =>
 {
-    it("코디네이터가 부르면 코디네이터인 채널마다 구성원의 이름 · 번호 · 상태 · 정의의 설명을 돌려준다", async () =>
+    it("코디네이터가 호출하면 코디네이터인 채널마다 구성원의 이름 · 번호 · 상태 · 정의의 설명을 돌려준다", async () =>
     {
         const outcome = await agentList.call({}, { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead }, config);
 

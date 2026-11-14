@@ -5,7 +5,7 @@ import { approveSubmission, publishSubmission, rejectSubmission, startReview, wi
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 제출의 상태 옮기기(7c-3 · 7c-4). `withdraw`(개발자) · `start`(심사 시작) · `approve` · `reject`(까닭 `note` 가 있어야 한다) · `publish`(개발자).
+ * 제출의 상태 옮기기(7c-3 · 7c-4). `withdraw`(개발자) · `start`(심사 시작) · `approve` · `reject`(이유 `note` 가 있어야 한다) · `publish`(개발자).
  *
  * ⚠ 누가 할 수 있는지는 커널이 판정한다. 심사자가 아니면 403, 지금 상태에서 할 수 없으면 409 다.
  */

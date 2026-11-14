@@ -12,7 +12,7 @@ import { runnerKind } from "./runner/kind";
  *    읽고, git 의 뿌리를 프로젝트로 삼아 기억을 둔다. 저장소 안의 `.sessions/` 에 두었더니 에이전트가 이 저장소의 CLAUDE.md 를
  *    읽고 `git rev-parse` 가 이 저장소를 가리켰다(2026-11-04 첫 녹취). 본보기는 남의 저장소처럼 따로 서야 한다.
  * ⚠ **작업 폴더를 제 git 저장소로 만든다.** 실제 프로젝트처럼 첫 커밋을 하나 둔다. 에이전트가 `git diff` 로 고친 것을 볼 수 있다.
- * ⚠ **펼칠 원본(`Seed`)은 본보기이거나 환경이 고른 깃허브 저장소다**(2026-11-08, `repository-seed.ts`). 저장소면 첫 커밋에 저장소와 커밋을 적고,
+ * ⚠ **펼칠 원본(`Seed`)은 본보기이거나 환경이 선택한 깃허브 저장소다**(2026-11-08, `repository-seed.ts`). 저장소면 첫 커밋에 저장소와 커밋을 적고,
  *    원격(origin)은 토큰 없는 주소로 둔다.
  * ⚠ **처음 세울 때만 펼친다.** 이미 있는 폴더는 원본이 바뀌어도 건드리지 않는다. 옆 폴더에 다 펼친 뒤 이름을 바꿔 세우므로, 펼치다 실패하면
  *    폴더가 서지 않고 다음에 다시 펼친다.
@@ -25,7 +25,7 @@ export const SAMPLE_PROJECT = join("examples", "sample-project");
  * 본보기를 펼치는가(`KERNEL_SAMPLE_PROJECT`: `on` · `off`). 비우면 로컬은 펼치고 운영(Vercel)은 펼치지 않는다.
  *
  * ⚠ **본보기는 녹취 · 테스트 · 로컬 실물의 재료다.** 운영의 에이전트가 할일 메모 저장소를 들고 시작하면 안 된다(2026-11-08 사람의 결정).
- *    운영은 빈 작업 폴더로 시작하고, 일할 저장소는 환경이 고르게 된다(따로 짓는다).
+ *    운영은 빈 작업 폴더로 시작하고, 일할 저장소는 환경이 선택하게 된다(따로 짓는다).
  */
 export const seedsSample = (env: NodeJS.ProcessEnv = process.env): boolean =>
 {
@@ -50,7 +50,7 @@ export interface SeedFile
 {
     readonly path: string;
     readonly content: Uint8Array;
-    /** 실행 비트가 있는 파일인지. 스크립트가 펼친 뒤에도 돌게 한다 */
+    /** 실행 비트가 있는 파일인지. 스크립트가 펼친 뒤에도 실행되게 한다 */
     readonly executable?: boolean;
 }
 
@@ -93,9 +93,9 @@ const git = (cwd: string, args: ReadonlyArray<string>): void =>
 };
 
 /**
- * 원본을 옆 폴더에 펼친 뒤 `dir` 로 세운다. 샌드박스로 돌지 않으면 제 git 저장소로 만든다.
+ * 원본을 옆 폴더에 펼친 뒤 `dir` 로 세운다. 샌드박스로 실행되지 않으면 제 git 저장소로 만든다.
  *
- * ⚠ **샌드박스로 돌면 서버는 git 저장소를 만들지 않고 파일만 펼친다.** 에이전트는 샌드박스 디스크에서 일하고 그 저장소는
+ * ⚠ **샌드박스로 실행되면 서버는 git 저장소를 만들지 않고 파일만 펼친다.** 에이전트는 샌드박스 디스크에서 일하고 그 저장소는
  *    샌드박스 어댑터가 같은 원본으로 세운다(`runner/sandbox.ts`). 서버의 폴더는 첨부 같은 서버 쪽 자리일 뿐이라 git 이 필요 없고, Vercel 함수에는
  *    git 도 없다(2026-11-08 운영에서 `spawnSync git ENOENT` 로 세션이 열리지 않았다).
  */

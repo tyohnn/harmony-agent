@@ -4,7 +4,7 @@ import { DEFAULT_SECRET_HEADER, type EnvironmentSecretsDraft, type SecretIssueKi
  * 환경 양식의 비밀 줄(2026-11-08): 환경 변수(이름 · 값)와 네트워크 시크릿(호스트 · 헤더 · 값).
  *
  * ⚠ **창구는 값을 돌려주지 않는다.** 그래서 저장한 줄(`saved`)은 값 칸이 비어 있고, 비운 채로 저장하면 지금 값을 그대로 둔다. 새 값을 적으면 바꾼다.
- * ⚠ 줄을 빼고 저장하면 그 비밀을 지운다. 양식은 늘 비밀 전체를 보낸다(`secretsOf`).
+ * ⚠ 줄을 빼고 저장하면 그 비밀을 삭제한다. 양식은 늘 비밀 전체를 보낸다(`secretsOf`).
  */
 export interface EnvVarRow
 {

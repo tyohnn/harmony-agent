@@ -8,7 +8,7 @@ import type { Store } from "./store";
 import type { Actor } from "./team";
 
 /**
- * 장부 계약 가운데 채널의 메시지와 스레드 세션(10b). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 채널의 메시지와 스레드 세션(10b). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 채널이 그 테넌트의 팀 · 프로젝트인지와 쓴 이가 그 조직의 사람 · 배포인지만 지킨다. 누가 받는지는 도메인의
  *    `routeOf` · `replyOf` 가 정하고, 커널이 그 결과대로 세션을 연다.
@@ -32,13 +32,13 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
         const other = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(0) });
         const project = await store.createProject(a, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id, coordinator: await coordinatorIn(store, a) });
         const channel = { kind: "team", teamId: team.id } as const;
-        const first = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "첫 말", at: at(1) });
+        const first = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "첫 메시지", at: at(1) });
 
         await store.addChannelMessage(a, { id: id(), channel, author: me, text: "둘째 말", at: at(2) });
         await store.addChannelMessage(a, { id: id(), channel: { kind: "project", projectId: project?.id ?? "" }, author: me, text: "프로젝트에 한 말", at: at(3) });
 
-        expect(first).toMatchObject({ tenantId: a, channel, author: me, text: "첫 말", at: at(1) });
-        expect((await store.listChannelMessages(a, channel)).map((message) => message.text)).toEqual(["첫 말", "둘째 말"]);
+        expect(first).toMatchObject({ tenantId: a, channel, author: me, text: "첫 메시지", at: at(1) });
+        expect((await store.listChannelMessages(a, channel)).map((message) => message.text)).toEqual(["첫 메시지", "둘째 말"]);
         expect((await store.listChannelMessages(a, { kind: "project", projectId: project?.id ?? "" })).map((message) => message.text)).toEqual(["프로젝트에 한 말"]);
         expect(await store.listChannelMessages(a, { kind: "team", teamId: other.id })).toEqual([]);
         expect(await store.getChannelMessage(a, first?.id ?? "")).toEqual(first);
@@ -81,7 +81,7 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
         expect(await store.listSessions(b, { threadIds: [root?.id ?? ""] })).toEqual([]);
     });
 
-    it("스레드를 끝남으로 적으면 그 뿌리 메시지의 끝남(때 · 끝낸 이 · 결과)이 읽히고, 다시 끝내면 마지막 기록으로 바뀌며, 다시 열면 지워진다", async () =>
+    it("스레드를 끝남으로 적으면 그 뿌리 메시지의 끝남(때 · 끝낸 이 · 결과)이 읽히고, 다시 끝내면 마지막 기록으로 바뀌며, 다시 열면 삭제된다", async () =>
     {
         const store = await ready();
         const me = await person(store, a);
@@ -91,7 +91,7 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
         const instanceId = (await store.hire(a, { id: id(), agentId: agent.id, name: "리서처", home: "/homes/r", memoryStoreId: memory.id, hiredAt: at(0) }))?.id ?? "";
         const channel = { kind: "team", teamId: team.id } as const;
         const root = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "조사해 줘", at: at(1) });
-        const open = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "아직 도는 일", at: at(2) });
+        const open = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "아직 실행되는 일", at: at(2) });
         const messageId = root?.id ?? "";
         const byAgent = await store.closeThread(a, { messageId, at: at(3), by: { type: "instance", instanceId }, result: "근거 셋을 정리했어요" });
 

@@ -8,7 +8,7 @@ import { ensureTenant, LOCAL_USER, localConfig } from "../config";
 import { readDriveFile } from "../drive";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger } from "../testing/fixtures";
-// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 부른다
+// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./index";
 import { MEMORY_TOOLS } from "./memory";
 import { AGENT_MEMORY_READONLY, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory-access";
@@ -16,7 +16,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 메모리 도구 묶음(2026-11-06). Anthropic API 의 memory tool(`memory_20250818`)의 명령(view · create · str_replace · insert · delete · rename)을
- * 도구 하나씩으로 연다. 경로는 자리(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`)로 부르고, 커널이 그 자리의
+ * 도구 하나씩으로 연다. 경로는 자리(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`)로 호출하고, 커널이 그 자리의
  * 드라이브 공간 `memory/` 로 옮긴다. 판정은 드라이브 API 그대로이고 도구가 더 지키는 것은 frontmatter · MEMORY.md 의 쓰는 이 · 크기다.
  *
  * 배포 팀장은 마케팅(공개) · 기밀(비공개) 팀의 팀장이고 카피는 두 팀의 팀원이다. 민지는 두 팀의 사람 팀원이다.
@@ -110,7 +110,7 @@ describe("메모리 도구 묶음", () =>
         expect(await call("memory.view", { path: "/memories/project" }, copy)).toEqual({ ok: false, message: NO_PLACE });
     });
 
-    it("이름이 같은 팀이 둘이어도 슬러그(이름 + 팀 번호의 앞 여섯 자)로 따로 부르고, 그 경로로 쓴 것은 그 팀의 공간에 선다", async () =>
+    it("이름이 같은 팀이 둘이어도 슬러그(이름 + 팀 번호의 앞 여섯 자)로 따로 호출하고, 그 경로로 쓴 것은 그 팀의 공간에 선다", async () =>
     {
         const twin = (await createTeam("마케팅", config))?.id ?? "";
 
@@ -139,7 +139,7 @@ describe("메모리 도구 묶음", () =>
         expect((await readDriveFile({ kind: "dm", instanceId: cast.copy, userId: cast.minji }, "memory/tone.md", { type: "user_actor", userId: cast.minji }, config))?.content).toBe(NOTE);
     });
 
-    it("str_replace 는 한 번만 나오는 글을 바꾸고, insert 는 그 줄 뒤에 넣고, rename 은 옮기고, delete 는 지운다. 판은 남는다", async () =>
+    it("str_replace 는 한 번만 나오는 글을 바꾸고, insert 는 그 줄 뒤에 넣고, rename 은 옮기고, delete 는 삭제한다. 판은 남는다", async () =>
     {
         const dm = await sessionOf(cast.copy, { openedBy: cast.minji });
 

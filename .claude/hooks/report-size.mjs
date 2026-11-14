@@ -3,7 +3,7 @@
 /**
  * 클로드 코드가 파일을 고친 뒤에 그 파일의 줄 수를 알려 준다(`.claude/settings.json` 의 PostToolUse).
  *
- * 줄 수 규칙은 `packages/shared/scripts/check-size.mjs` 가 갖고 그 검사는 `turbo test` 에서 돈다. 그때 가서 알면
+ * 줄 수 규칙은 `packages/shared/scripts/check-size.mjs` 가 갖고 그 검사는 `turbo test` 에서 실행된다. 그때 가서 알면
  * 이미 기능을 한 파일에 다 붙인 뒤라 나누기가 비싸다. 고치는 그 자리에서 알리려는 것이다.
  *
  * ⚠ **막지 않고 알리기만 한다.** 편집 하나가 잠깐 길어졌다가 다음 편집에서 나뉘는 일이 흔해서다. 막는 것은 검사의 몫이다.

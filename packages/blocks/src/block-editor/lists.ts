@@ -5,7 +5,7 @@ import { canJoin, type Transform } from "@tiptap/pm/transform";
 /**
  * 목록끼리의 일. 맞닿은 같은 목록을 잇고, 다른 종류의 목록 안에 든 항목을 종류 그대로 내어 쓴다.
  *
- * ⚠ 들여쓰기(`indent.ts`)와 줄 조작(`ops.ts`)이 함께 부르므로 둘 어느 쪽도 부르지 않는다. 들여쓰기 값도 여기서 직접 읽는다.
+ * ⚠ 들여쓰기(`indent.ts`)와 줄 조작(`ops.ts`)이 함께 호출하므로 둘 어느 쪽도 호출하지 않는다. 들여쓰기 값도 여기서 직접 읽는다.
  */
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 const ITEMS = new Set(["listItem", "taskItem"]);
@@ -18,7 +18,7 @@ const depthOf = (node: PmNode): number =>
 };
 
 /**
- * 맞닿은 같은 종류 · 같은 깊이의 목록을 하나로 잇는다. 옮기거나 삭제한 뒤에 부른다.
+ * 맞닿은 같은 종류 · 같은 깊이의 목록을 하나로 잇는다. 옮기거나 삭제한 뒤에 호출한다.
  *
  * ⚠ **잇지 않으면 다시 열 때 모양이 바뀐다.** 목록 둘을 따로 두어도 글로는 빈 줄 하나를 사이에 둔 목록이라, 다시 읽으면 하나가
  *    된다(글머리 · 번호). 그사이에는 목록 사이의 넓은 틈이 보여 노션의 한 목록과도 다르다.

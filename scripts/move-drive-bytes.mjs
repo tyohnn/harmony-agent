@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * 드라이브의 지난 판(글 칸에 든 내용)을 바이트 저장소로 옮긴다. 마이그레이션 20261105970000 뒤에 한 번 돌린다.
+ * 드라이브의 지난 판(글 칸에 든 내용)을 바이트 저장소로 옮긴다. 마이그레이션 20261105970000 뒤에 한 번 실행한다.
  *
- *   DATABASE_URL=<장부> DRIVE_BYTES=supabase SUPABASE_URL=<주소> SUPABASE_SECRET_KEY=<서버 열쇠> node scripts/move-drive-bytes.mjs
+ *   DATABASE_URL=<장부> DRIVE_BYTES=supabase SUPABASE_URL=<주소> SUPABASE_SECRET_KEY=<서버 키> node scripts/move-drive-bytes.mjs
  *
- * ⚠ 원격 DB · Storage(Supabase)에는 사람이 돌린다. 에이전트는 로컬 장부와 로컬 바이트 저장소에만 돌린다. 버킷(`drive`, 비공개)은 사람이 먼저
+ * ⚠ 원격 DB · Storage(Supabase)에는 사람이 실행한다. 에이전트는 로컬 장부와 로컬 바이트 저장소에만 실행한다. 버킷(`drive`, 비공개)은 사람이 먼저
  *    만든다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md`).
- * ⚠ 돌리지 않아도 읽기는 깨지지 않는다. 커널이 판을 처음 읽을 때 같은 길로 옮긴다. 이 스크립트는 읽히지 않는 지난 판까지 한 번에 옮긴다.
- * ⚠ 다시 돌려도 안전하다. 옮긴 판은 다시 고르지 않고, 옮기다 끊긴 판은 같은 열쇠의 객체를 확인한 뒤 장부만 마저 바꾼다.
- * ⚠ 열쇠 · 내용은 찍지 않는다. 조직마다 옮긴 수와 옮기지 못한 수만 찍는다.
- * ⚠ `DATABASE_URL` 이 없으면 저장소의 `.sessions/ledger`(파일 장부)를 고친다. 파일 장부는 한 프로세스만 쓰므로 창(`npm run dev`)을 내리고 돌린다.
+ * ⚠ 실행하지 않아도 읽기는 깨지지 않는다. 커널이 판을 처음 읽을 때 같은 길로 옮긴다. 이 스크립트는 읽히지 않는 지난 판까지 한 번에 옮긴다.
+ * ⚠ 다시 실행해도 안전하다. 옮긴 판은 다시 선택하지 않고, 옮기다 끊긴 판은 같은 키의 객체를 확인한 뒤 장부만 마저 바꾼다.
+ * ⚠ 키 · 내용은 찍지 않는다. 조직마다 옮긴 수와 옮기지 못한 수만 찍는다.
+ * ⚠ `DATABASE_URL` 이 없으면 저장소의 `.sessions/ledger`(파일 장부)를 고친다. 파일 장부는 한 프로세스만 쓰므로 창(`npm run dev`)을 내리고 실행한다.
  * ⚠ 커널과 장부는 TypeScript 라서 jiti(eslint · vite 가 함께 들여온다)로 읽는다.
  */
 import { join } from "node:path";
@@ -27,7 +27,7 @@ const choice = chooseByteStore(process.env, env.root);
 
 if (!choice.ok)
 {
-    console.error(`바이트 저장소를 고르지 못했어요: ${choice.reason}`);
+    console.error(`바이트 저장소를 선택하지 못했어요: ${choice.reason}`);
     process.exit(1);
 }
 
@@ -41,7 +41,7 @@ try
     {
         let moved = 0;
 
-        // ⚠ 한 번에 500 판씩 옮기고, 더 옮길 것이 없거나 하나도 옮기지 못하면 멈춘다(실패한 판을 되풀이해 고르지 않게)
+        // ⚠ 한 번에 500 판씩 옮기고, 더 옮길 것이 없거나 하나도 옮기지 못하면 멈춘다(실패한 판을 되풀이해 선택하지 않게)
         for (;;)
         {
             const round = await moveDriveBytes(config, 500);

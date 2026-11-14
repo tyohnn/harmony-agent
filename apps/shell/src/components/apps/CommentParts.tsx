@@ -17,7 +17,7 @@ import type { CommentsHost } from "./useWidgetComments";
  * 화면 댓글의 칸들이 함께 쓰는 조각(2026-11-09, 2a): 얼굴 · 가리키는 자리 · 글 칸 · 스레드의 손(해결 · 고치기 · 삭제) · 떠 있는 칸.
  *
  * ⚠ 고치기는 그 댓글을 쓴 사람에게만, 삭제는 스레드를 연 사람에게만 세운다. 판정은 커널이 다시 한다.
- * ⚠ 삭제는 답글까지 함께 지워 되돌릴 수 없으므로 확인을 받는다.
+ * ⚠ 삭제는 답글까지 함께 삭제해 되돌릴 수 없으므로 확인을 받는다.
  */
 export const COMMENT_LABELS = WIDGET_LABELS.comments;
 
@@ -40,7 +40,7 @@ export function Face({ name, kind }: { readonly name: string; readonly kind: Wid
     );
 }
 
-/** 댓글을 쓴 이의 이름. 에이전트의 답은 「{에이전트} · {이름} 님이 불러서」다(2b) */
+/** 댓글을 쓴 이의 이름. 에이전트의 답은 「{에이전트} · {이름} 님이 호출해서」다(2b) */
 export const authorLabel = (comment: WidgetThreadView["comments"][number]): string =>
     comment.authorKind === "agent" && comment.viaName !== undefined ? viaLabel(comment.authorName, comment.viaName) : comment.authorName;
 

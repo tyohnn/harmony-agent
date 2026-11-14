@@ -3,11 +3,11 @@ import { Option, Schema } from "effect";
 import { canonical, parse } from "./json";
 
 /**
- * 테이프를 뜰 시나리오(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
- * `recordings/<이름>/scenario.json` 의 모양과 검사, 세션을 여는 말, 지문을 둔다. 테이프의 줄과 짝짓기는 `tape.ts` 가 갖는다.
+ * 테이프를 뜰 시나리오(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * `recordings/<이름>/scenario.json` 의 모양과 검사, 세션을 여는 메시지, 지문을 둔다. 테이프의 줄과 짝짓기는 `tape.ts` 가 갖는다.
  */
 
-/** 팀 채널에서 부를 배포의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
+/** 팀 채널에서 호출할 배포의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
 const AgentName = Schema.String.check(Schema.isPattern(/^\S+$/));
 
 /** 시나리오의 이름. 폴더 이름이 되므로 소문자 · 숫자 · 붙임표만 받는다 */
@@ -44,9 +44,9 @@ export const Scenario = Schema.Struct({
     /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
     apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
     /**
-     * 차례마다 보낼 메시지. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
-     * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(도는 명령을 멈추는 장면). `comment` 가 있으면 말로 보내지 않고 그 세션의 마지막 앱 화면에서
-     * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 대화의 에이전트를 부르면 그 차례가 돈다.
+     * 턴마다 보낼 메시지. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
+     * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(실행되는 명령을 멈추는 장면). `comment` 가 있으면 말로 보내지 않고 그 세션의 마지막 앱 화면에서
+     * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 대화의 에이전트를 멘션하면 그 턴이 실행된다.
      */
     messages: Schema.Array(Schema.Union([Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
@@ -56,10 +56,10 @@ export const Scenario = Schema.Struct({
         newSession: Schema.optionalKey(Schema.Literal(true)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     }),
-    /** 팀 채널에서 앞서 남긴 말(그 차례)의 스레드를 사람이 「완료하기」로 끝낸다. 말이 아니라 세션을 열지 않는다 */
+    /** 팀 채널에서 앞서 남긴 말(그 턴)의 스레드를 사람이 「완료하기」로 끝낸다. 말이 아니라 세션을 열지 않는다 */
     Schema.Struct({ complete: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) }),
     ])).check(Schema.isMinLength(1)),
-    /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
+    /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 턴에 다시 묻지 않는다 */
     approvals: Schema.optionalKey(Schema.Literals(["allow", "always", "deny"])),
 });
 
@@ -88,7 +88,7 @@ export const decodeScenario = (text: string): Scenario | undefined =>
         return undefined;
     }
 
-    // ⚠ 세션을 여는 말이 겹치면 재생이 몇 번째 세션인지 가리지 못해 뒤 세션이 앞 세션의 줄을 가져간다
+    // ⚠ 세션을 여는 메시지가 겹치면 재생이 몇 번째 세션인지 가리지 못해 뒤 세션이 앞 세션의 줄을 가져간다
     return new Set(openers).size === openers.length ? scenario : undefined;
 };
 
@@ -106,7 +106,7 @@ const fnv64 = (text: string): string =>
     return hash.toString(16).padStart(16, "0");
 };
 
-/** 세션을 여는 말들. 첫 메시지와 새 DM 에서 보내는 말이다. 재생은 세션의 첫 메시지가 이 가운데 하나면 이 시나리오의 테이프로 돈다 */
+/** 세션을 여는 메시지들. 첫 메시지와 새 DM 에서 보내는 말이다. 재생은 세션의 첫 메시지가 이 가운데 하나면 이 시나리오의 테이프로 실행된다 */
 export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
 {
     const said = scenario.messages.flatMap((message) => ("text" in message ? [message] : []));
@@ -116,7 +116,7 @@ export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
         return said.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
     }
 
-    // ⚠ 팀원을 부른 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 메시지는 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 메시지만 연다
+    // ⚠ 팀원을 멘션한 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 메시지는 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 메시지만 연다
     const members = scenario.setup.members;
     const calledOf = (text: string): string | undefined =>
     {

@@ -12,24 +12,24 @@ import type { RunContext } from "./run";
 import type { SeatPlaces } from "./seats";
 
 /**
- * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-돌고-서버가-조합하고-지킨다.md` 4번).
- * 실행기가 차례 앞에 디스크의 판을 알리면 받을 것을 답하고(`pull`), 차례 끝에 바뀐 파일을 보내면 드라이브 API 로 새 판을 쓴다(`save`).
- * 새 판으로 쓴 파일은 기준 판과 견준 변경 사항(`files.changed`)으로도 낸다. 「변경 사항」 곁칸이 그린다(`drive-changes.ts`).
+ * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 4번).
+ * 실행기가 턴 앞에 디스크의 판을 알리면 받을 것을 답하고(`pull`), 턴 끝에 바뀐 파일을 보내면 드라이브 API 로 새 판을 쓴다(`save`).
+ * 새 판으로 쓴 파일은 기준 판과 견준 변경 사항(`files.changed`)으로도 낸다. 「변경 사항」 사이드 패널이 그린다(`drive-changes.ts`).
  *
  * ⚠ **읽기와 쓰기는 모두 그 세션의 자격으로 드라이브 API 를 지난다.** 맞추는 공간은 메모리의 자리(`memoryPlaces`)이고, 그 대화의 청중이 볼 수 없는
- *    공간은 목록이 비어 디스크에서 지워진다. 바이트는 판정을 지난 서명한 주소(60초)로 실행기가 바로 받고, 서명한 주소를 주지 않는 저장소(로컬)면 연결에 싣는다.
+ *    공간은 목록이 비어 디스크에서 삭제된다. 바이트는 판정을 지난 서명한 주소(60초)로 실행기가 바로 받고, 서명한 주소를 주지 않는 저장소(로컬)면 연결에 싣는다.
  * ⚠ **어느 공간의 어느 경로에 쓰는지는 서버가 디스크의 자리로 정한다**(`targetOf`). 실행기가 보낸 것은 자리와 바이트와 기준 판뿐이다.
  * ⚠ **올리기는 자동이고 사람에게 묻지 않는다.** 그래서 DM 에서 승인 카드로만 쓰는 공간(`ask`)도 이 대화보다 넓은 공간으로 보고 올리지 않는다. 판정은
  *    드라이브 쓰기 그대로다(`wider` · 쓸 수 없는 공간 · 코디네이터가 아닌 에이전트의 MEMORY.md).
- * ⚠ **그사이 원본이 바뀌었으면 덮어쓰지 않고 `<이름> (<에이전트 이름> 고침).<확장자>` 로 새 파일을 올린다.** 그 이름도 있으면 번호를 단다.
- * ⚠ **차례 하나에 받기 · 올리기를 한 번씩만 답한다.** 실행기가 거듭 물어 서버가 목록 · 서명 · 쓰기를 되풀이하지 않게 한다. 받기는 `SEAT_PULL_LIMIT`, 올리기는 `SEAT_SYNC_LIMIT` 까지이고
- *    넘는 나머지 · 같은 파일의 거듭 · 너무 긴 경로는 답하지 않는다. 답하지 않은 파일은 실행기가 다음 차례에 다시 올리고, 받지 않은 파일은 다음 차례 앞에 받는다.
+ * ⚠ **그사이 원본이 바뀌었으면 덮어쓰지 않고 `<이름> (<에이전트 이름> 고침).<확장자>` 로 새 파일을 업로드한다.** 그 이름도 있으면 번호를 단다.
+ * ⚠ **턴 하나에 받기 · 올리기를 한 번씩만 답한다.** 실행기가 거듭 물어 서버가 목록 · 서명 · 쓰기를 되풀이하지 않게 한다. 받기는 `SEAT_PULL_LIMIT`, 올리기는 `SEAT_SYNC_LIMIT` 까지이고
+ *    넘는 나머지 · 같은 파일의 거듭 · 너무 긴 경로는 답하지 않는다. 답하지 않은 파일은 실행기가 다음 턴에 다시 올리고, 받지 않은 파일은 다음 턴 앞에 받는다.
  */
 const COPY_ATTEMPTS = 5;
 
 type HeldReason = Extract<SessionEvent, { kind: "drive.synced" }>["held"][number]["reason"];
 
-/** 차례 하나의 드라이브. 명세에 싣는 자리와 시스템 프롬프트의 안내, 실행기의 물음에 답하는 둘이다 */
+/** 턴 하나의 드라이브. 명세에 싣는 자리와 시스템 프롬프트의 안내, 실행기의 질문에 답하는 둘이다 */
 export interface SeatDrive
 {
     readonly spec: SpecDrive;
@@ -46,8 +46,8 @@ export const driveGuide = (root: string, slots: ReadonlyArray<SeatSlot>, agentNa
     `드라이브: 이 대화에서 볼 수 있는 드라이브 공간을 ${root} 에 맞춰 두었다. 셸 · 읽기 · 고치기 도구로 바로 다룬다.`,
     ...slots.map((slot) => `- ${slot.folder}/: ${FOLDER_NAMES[slot.scope.kind]}`),
     "- shared/: 다른 공간에서 공유받은 파일. 있는 파일은 고칠 수 있지만 새 파일은 만들지 못한다",
-    `차례가 끝나면 위 폴더 안에서 고친 파일과 새 파일이 드라이브에 새 판으로 올라간다. 파일 하나는 ${DRIVE_FILE_LIMIT / 1024 / 1024}MB 까지다. ${root} 바로 아래나 다른 폴더에 둔 파일은 올라가지 않는다.`,
-    `그사이 다른 사람이 고친 파일은 덮어쓰지 않고 \`보고서 (${copyLabel(agentName)}).md\` 같은 사본으로 올라간다. 더 많은 사람이 보는 공간 · 읽기만 하는 공간의 파일은 올라가지 않는다. 디스크에서 지운 파일은 드라이브에서 지워지지 않고 다음 차례에 다시 받는다.`,
+    `턴이 끝나면 위 폴더 안에서 고친 파일과 새 파일이 드라이브에 새 판으로 올라간다. 파일 하나는 ${DRIVE_FILE_LIMIT / 1024 / 1024}MB 까지다. ${root} 바로 아래나 다른 폴더에 둔 파일은 올라가지 않는다.`,
+    `그사이 다른 사람이 고친 파일은 덮어쓰지 않고 \`보고서 (${copyLabel(agentName)}).md\` 같은 사본으로 올라간다. 더 많은 사람이 보는 공간 · 읽기만 하는 공간의 파일은 올라가지 않는다. 디스크에서 삭제한 파일은 드라이브에서 삭제되지 않고 다음 턴에 다시 받는다.`,
 ].join("\n");
 
 /** 사람에게 보이는 공간의 이름. 알림의 경로 첫 마디를 이 이름으로 바꾼다(`drive.synced` 의 `spaces`) */
@@ -93,7 +93,7 @@ const writeCopy = async (scope: SpaceScope, path: string, bytes: Uint8Array, age
     return undefined;
 };
 
-/** 이번 차례에 답할 바뀐 파일들. 같은 파일은 처음 것만, 너무 긴 경로는 빼고, 파일 수 · 바이트의 상한까지다 */
+/** 이번 턴에 답할 바뀐 파일들. 같은 파일은 처음 것만, 너무 긴 경로는 빼고, 파일 수 · 바이트의 상한까지다 */
 const batchOf = (changes: ReadonlyArray<DriveChange>): ReadonlyArray<DriveChange> =>
 {
     const seen = new Set<string>();
@@ -118,7 +118,7 @@ const batchOf = (changes: ReadonlyArray<DriveChange>): ReadonlyArray<DriveChange
 };
 
 /**
- * 세션의 차례 하나에 붙는 드라이브. 배포가 없는 세션이나 자리의 공간을 정하지 못하면 `undefined` 다.
+ * 세션의 턴 하나에 붙는 드라이브. 배포가 없는 세션이나 자리의 공간을 정하지 못하면 `undefined` 다.
  */
 export const seatDrive = async (sessionId: string, agent: { readonly id: string; readonly name: string }, places: SeatPlaces, config: KernelConfig): Promise<SeatDrive | undefined> =>
 {
@@ -246,8 +246,8 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
 };
 
 /**
- * 드라이브 맞추기의 물음 하나에 답한다(`real.ts` 가 실행기의 말을 받아 부른다). 올린 것은 `drive.synced` 로 낸다. 판정이 실패하면 빈 답을 보내 실행기가 맞추기를 건너뛰게 한다
- * (받을 것 없음 · 아무것도 적히지 않음). 맞춘 목록이 그대로라 다음 차례에 다시 한다.
+ * 드라이브 맞추기의 질문 하나에 답한다(`real.ts` 가 실행기의 말을 받아 호출한다). 올린 것은 `drive.synced` 로 낸다. 판정이 실패하면 빈 답을 보내 실행기가 맞추기를 건너뛰게 한다
+ * (받을 것 없음 · 아무것도 적히지 않음). 맞춘 목록이 그대로라 다음 턴에 다시 한다.
  */
 export const driveAnswer = async (context: Pick<RunContext, "emit">, drive: SeatDrive | undefined, message: Extract<FromRunner, { type: "drive.have" | "drive.changed" }>): Promise<DrivePull | DriveSaved> =>
 {
@@ -255,7 +255,7 @@ export const driveAnswer = async (context: Pick<RunContext, "emit">, drive: Seat
 
     if (drive === undefined)
     {
-        console.error(`[kernel] 드라이브가 없는 차례에 실행기가 물었어요(${message.type})`);
+        console.error(`[kernel] 드라이브가 없는 턴에 실행기가 물었어요(${message.type})`);
 
         return empty;
     }

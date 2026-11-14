@@ -12,7 +12,7 @@ export interface GalleryItem
 {
     readonly id: string;
     readonly title: string;
-    /** 제목 아래의 보조 한 줄. 만든 사람 · 쪽수 · 기한처럼 고를 때 보는 것 하나 */
+    /** 제목 아래의 보조 한 줄. 만든 사람 · 쪽수 · 기한처럼 선택할 때 보는 것 하나 */
     readonly meta?: string;
     /** 그림 주소. 없으면 그림 칸이 옅은 면으로 비어 선다. 같은 제목을 그림 칸에 다시 적지 않는다 */
     readonly image?: string | null;

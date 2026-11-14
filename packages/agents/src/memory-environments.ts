@@ -14,7 +14,7 @@ export type EnvironmentLedger = Pick<
  * 세션 열기와 `memory-deployments.ts` 의 고침이 이 파일의 `usableEnvironment` 로 지킨다.
  *
  * ⚠ 기본 환경은 조직마다 하나다. Postgres 의 부분 유일 색인 `(tenant_id) where is_default` 와 같은 규칙이다.
- * ⚠ 컴퓨터는 배포 번호가 열쇠라 배포마다 한 줄이다. 배포를 지우는 연산은 아직 없다.
+ * ⚠ 컴퓨터는 배포 번호가 키라 배포마다 한 줄이다. 배포를 삭제하는 연산은 아직 없다.
  */
 const byCreation = (left: Environment, right: Environment): number => left.createdAt.localeCompare(right.createdAt) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
 

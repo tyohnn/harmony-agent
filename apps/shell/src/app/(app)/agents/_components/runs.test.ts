@@ -40,7 +40,7 @@ describe("실행 기록 거르기", () =>
         expect(filterRuns(runs, { ...ALL, query: "drun_1111" })).toHaveLength(0);
     });
 
-    it("앱 이벤트가 깨운 실행은 웹훅이 아니라 「앱」이다", () =>
+    it("앱 이벤트가 실행한 실행은 웹훅이 아니라 「앱」이다", () =>
     {
         expect(filterRuns(runs, { ...ALL, trigger: "webhook" })).toHaveLength(1);
         expect(filterRuns(runs, { ...ALL, trigger: "app" }).map((item) => item.status)).toEqual(["started"]);

@@ -7,10 +7,10 @@ import { canonicalResource } from "./oauth-discovery";
  * 커넥터 등록부(7c-1). 커넥터는 등록한 원격 MCP 서버 하나이고, 조직의 경계를 지나는 전역 객체다
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
- * ⚠ **주소 하나에 커넥터 하나다.** 등록부는 정준 주소(`connectorKey`)로 겹침을 막는다. 주소 틀이 있으면 틀이 키다.
+ * ⚠ **주소 하나에 커넥터 하나다.** 등록부는 정준 주소(`connectorKey`)로 겹침을 막는다. 주소 프레임이 있으면 프레임이 키다.
  * ⚠ **커넥터는 묶음 없이도 설치된다(스킬 없는 앱).** 설치는 `connectorManifest` 로 지은 매니페스트를 지금의 설치 길로 넘긴다. 그래서 동의 · 금고 ·
  *    세션 · 구독의 길을 다시 짓지 않는다.
- * ⚠ **주소 틀(`variables`)은 운영 카탈로그와 사설 앱에만 허용한다.** 개발자가 등록하는 커넥터는 주소 하나다(`readConnectorRegistration`).
+ * ⚠ **주소 프레임(`variables`)은 운영 카탈로그와 사설 앱에만 허용한다.** 개발자가 등록하는 커넥터는 주소 하나다(`readConnectorRegistration`).
  * ⚠ 비밀은 여기에 두지 않는다. 운영 커넥터의 클라이언트 비밀은 커널이 서버의 환경 변수에서 읽는다(`platformSecretEnv`).
  */
 export const ConnectorOwner = Schema.Union([
@@ -32,7 +32,7 @@ export const ConnectorAuth = Schema.Union([
 
 export type ConnectorAuth = typeof ConnectorAuth.Type;
 
-/** 주소 틀의 변수 하나. `{이름}` 으로 틀에 들어간다 */
+/** 주소 프레임의 변수 하나. `{이름}` 으로 프레임에 들어간다 */
 export const UrlVariable = Schema.Struct({
     name: Schema.String,
     label: Schema.String,
@@ -55,7 +55,7 @@ export interface Connector
     readonly slug: string;
     readonly name: string;
     readonly description?: string;
-    /** 서버 주소. 변수가 있으면 틀(`{이름}`)이다 */
+    /** 서버 주소. 변수가 있으면 프레임(`{이름}`)이다 */
     readonly url: string;
     readonly variables?: ReadonlyArray<UrlVariable>;
     readonly owner: ConnectorOwner;
@@ -85,7 +85,7 @@ export interface ScannedTool
     readonly title?: string;
     readonly description?: string;
     readonly annotations?: { readonly title?: string; readonly readOnlyHint?: boolean; readonly destructiveHint?: boolean; readonly openWorldHint?: boolean };
-    /** 도구 설명이 화면 틀을 가리키는가 */
+    /** 도구 설명이 화면 프레임을 가리키는가 */
     readonly widget: boolean;
 }
 
@@ -145,14 +145,14 @@ export const serverUrlAllowed = (url: string): boolean =>
         && (parsed.protocol === "https:" || (parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname)));
 };
 
-/** 틀의 변수 이름들. 나온 차례이고 겹치지 않는다 */
+/** 프레임의 변수 이름들. 나온 턴이고 겹치지 않는다 */
 export const templateVariables = (template: string): ReadonlyArray<string> => [...new Set([...template.matchAll(VARIABLE)].map((match) => match[1] ?? ""))];
 
-/** 틀의 변수를 가린 주소. 틀의 모양(origin · 경로)을 재는 데 쓴다 */
+/** 프레임의 변수를 가린 주소. 프레임의 모양(origin · 경로)을 재는 데 쓴다 */
 const blanked = (template: string): string => template.replace(VARIABLE, "x");
 
 /**
- * 등록부의 키. 같은 서버의 주소는 끝의 슬래시와 호스트의 대소문자가 달라도 같은 키다. 틀이면 틀을 정준 주소처럼 다듬는다.
+ * 등록부의 키. 같은 서버의 주소는 끝의 슬래시와 호스트의 대소문자가 달라도 같은 키다. 프레임이면 프레임을 정준 주소처럼 다듬는다.
  * 읽지 못하는 주소는 `undefined` 다.
  */
 export const connectorKey = (url: string): string | undefined =>
@@ -181,9 +181,9 @@ export const connectorKey = (url: string): string | undefined =>
 export type FillResult = { readonly ok: true; readonly url: string } | { readonly ok: false; readonly reason: "missing" | "invalid" | "escaped"; readonly variable?: string };
 
 /**
- * 틀의 변수를 채워 설치 주소를 짓는다. 변수가 없으면 주소 그대로다.
+ * 프레임의 변수를 채워 설치 주소를 짓는다. 변수가 없으면 주소 그대로다.
  *
- * ⚠ 값은 주소의 한 마디로만 들어간다(`encodeURIComponent`). 채운 주소는 틀의 origin 을 벗어나지 못한다. 값으로 다른 호스트를 가리키게 두면
+ * ⚠ 값은 주소의 한 마디로만 들어간다(`encodeURIComponent`). 채운 주소는 프레임의 origin 을 벗어나지 못한다. 값으로 다른 호스트를 가리키게 두면
  *    사람의 토큰이 남의 서버로 간다.
  * ⚠ 필수가 아닌 변수를 비우면 그 변수가 든 쿼리 쌍을 통째로 뺀다. 경로에 든 변수는 비울 수 없다.
  */
@@ -264,7 +264,7 @@ export const platformSecretEnv = (slug: string): string => `KERNEL_OAUTH_SECRET_
 const HINTS = ["readOnlyHint", "destructiveHint", "openWorldHint"] as const;
 
 /**
- * 도구 목록의 검사. 도구마다 제목(`title` 이나 주석의 `title`)이 있고 세 힌트가 불리언으로 적혀 있어야 한다. 이름이 겹치면 든다.
+ * 도구 목록의 검사. 도구마다 제목(`title` 이나 주석의 `title`)이 있고 세 힌트가 호출되언으로 적혀 있어야 한다. 이름이 겹치면 든다.
  * ChatGPT 와 Claude 의 제출 검사와 같은 기준이다.
  */
 export const toolIssues = (tools: ReadonlyArray<ScannedTool>): ReadonlyArray<ScanIssue> =>
@@ -305,7 +305,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 
-/** 서버가 준 도구 한 줄을 스캔의 줄로 읽는다. 화면 틀은 MCP Apps 와 ChatGPT 의 자리를 함께 본다 */
+/** 서버가 준 도구 한 줄을 스캔의 줄로 읽는다. 화면 프레임은 MCP Apps 와 ChatGPT 의 자리를 함께 본다 */
 export const scannedTool = (tool: { readonly name: string; readonly title?: string; readonly description?: string; readonly annotations?: unknown; readonly _meta?: unknown }): ScannedTool =>
 {
     const annotations = isRecord(tool.annotations) ? tool.annotations : {};
@@ -418,9 +418,9 @@ const Registration = Schema.Struct({
 const decodeRegistration = Schema.decodeUnknownOption(Registration);
 
 /**
- * 개발자가 등록하는 커넥터의 칸을 읽는다. 읽지 못하면 까닭을 해요체로 돌려준다(창구가 그대로 답한다).
+ * 개발자가 등록하는 커넥터의 칸을 읽는다. 읽지 못하면 이유를 해요체로 돌려준다(창구가 그대로 답한다).
  *
- * ⚠ 개발자의 주소에는 틀을 받지 않는다. 사람마다 다른 주소는 운영 카탈로그와 사설 앱에만 연다.
+ * ⚠ 개발자의 주소에는 프레임을 받지 않는다. 사람마다 다른 주소는 운영 카탈로그와 사설 앱에만 연다.
  */
 export const readConnectorRegistration = (input: unknown): RegistrationRead =>
 {

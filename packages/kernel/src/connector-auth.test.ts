@@ -13,9 +13,9 @@ import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 
 /**
  * 콘솔에서 개발자가 제 커넥터의 지켜지는 MCP 서버에 맺는 OAuth 연결(B2). 시험 앱 서버(`testing/oauth-app.ts`)가 MCP 서버 · 보호 자원 메타데이터 ·
- * 인가 서버를 함께 맡고, 개발자의 브라우저는 인가 주소를 넘겨주기 없이 부르고 `Location` 의 콜백을 그대로 커널에 넘기는 것으로 흉내 낸다.
+ * 인가 서버를 함께 맡고, 개발자의 브라우저는 인가 주소를 넘겨주기 없이 호출하고 `Location` 의 콜백을 그대로 커널에 넘기는 것으로 흉내 낸다.
  *
- * ⚠ 금고의 열쇠는 고정한 시험 열쇠다. 콘솔의 바깥 주소(`OS_CONSOLE_URL`)는 루프백 http 다.
+ * ⚠ 금고의 키는 고정한 시험 키다. 콘솔의 바깥 주소(`OS_CONSOLE_URL`)는 루프백 http 다.
  */
 const TEST_KEY = Buffer.alloc(32, 5).toString("base64");
 const CONSOLE = "http://127.0.0.1:3830";
@@ -151,7 +151,7 @@ describe("커넥터의 연결 맺기", () =>
         await open.close();
     });
 
-    it("콜백의 state 가 다르면 흐름을 지우지 않고 거절하며, 10분이 지난 흐름은 지운다", async () =>
+    it("콜백의 state 가 다르면 흐름을 삭제하지 않고 거절하며, 10분이 지난 흐름은 삭제한다", async () =>
     {
         const { connectorId } = await developer();
         const publisherId = await ownerOf(config);
@@ -198,7 +198,7 @@ describe("커넥터의 연결 맺기", () =>
         await other.close();
     });
 
-    it("사람 없이 도는 다시 스캔(시스템의 설정)도 커넥터 주인의 연결로 도구를 읽는다", async () =>
+    it("사람 없이 실행되는 다시 스캔(시스템의 설정)도 커넥터 주인의 연결로 도구를 읽는다", async () =>
     {
         const { connectorId } = await developer();
 
@@ -245,7 +245,7 @@ describe("커넥터의 연결 쓰기", () =>
         expect(await disconnectConnector(connectorId, stranger)).toBe("forbidden");
     });
 
-    it("연결을 끊으면 인가 서버에 철회를 알리고 줄을 지우며, 다음 스캔은 다시 토큰 없이 두드린다", async () =>
+    it("연결을 끊으면 인가 서버에 철회를 알리고 줄을 삭제하며, 다음 스캔은 다시 토큰 없이 두드린다", async () =>
     {
         const { server, connectorId } = await developer();
 

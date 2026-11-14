@@ -50,7 +50,7 @@ describe("도구 권한 묶음", () =>
         expect(storedPolicy({}, "constructor")).toBeUndefined();
     });
 
-    it("묶음을 정하지 않음으로 되돌리면 도구마다 정책 없는 줄을 보내 지운다", () =>
+    it("묶음을 정하지 않음으로 되돌리면 도구마다 정책 없는 줄을 보내 삭제한다", () =>
     {
         const { write } = groupTools(tools);
 
@@ -64,7 +64,7 @@ describe("도구 권한 묶음", () =>
         expect(changesForGroup(write, "block")).toEqual([{ tool: "create_page", policy: "block" }, { tool: "delete_page", policy: "block" }]);
     });
 
-    it("정책 바꿈을 지금 정책에 겹쳐 새 모음을 만든다. 정책이 없는 줄은 지운다", () =>
+    it("정책 바꿈을 지금 정책에 겹쳐 새 모음을 만든다. 정책이 없는 줄은 삭제한다", () =>
     {
         expect(withPolicies({ a: "ask", b: "block" }, [{ tool: "a", policy: "allow" }, { tool: "b" }, { tool: "c", policy: "ask" }])).toEqual({ a: "allow", c: "ask" });
     });

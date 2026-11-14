@@ -21,9 +21,9 @@ function defaultMarker(event: TimelineEvent)
 }
 
 /**
- * 시간순 사건 목록.
+ * 시간순 이벤트 목록.
  *
- * 사건의 제목·설명·시각은 글자 축을 그대로 읽고, 블록은 표식 열과 연결선만 맡는다.
+ * 이벤트의 제목·설명·시각은 글자 축을 그대로 읽고, 블록은 표식 열과 연결선만 맡는다.
  * 연결선은 프리미티브에 선 조각이 없어 직접 그린 사각형이고 두께는 surface/border-width 다.
  */
 export function Timeline({ events, density = "default", empty, labels, className }: TimelineProps)

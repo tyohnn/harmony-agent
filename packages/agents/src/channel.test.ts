@@ -55,7 +55,7 @@ describe("채널의 구성원과 코디네이터", () =>
 
 describe("멘션", () =>
 {
-    it("먼저 부른 구성원을 찾고, 같은 자리에서 둘이 맞으면 이름이 긴 쪽이다", () =>
+    it("먼저 호출한 구성원을 찾고, 같은 자리에서 둘이 맞으면 이름이 긴 쪽이다", () =>
     {
         expect(mentionOf("@카피 라이터 먼저, 그다음 @리서처", roster)).toBe(writer);
         expect(mentionOf("@리서처 2 에게 부탁해요", roster)).toBe(researcher2);
@@ -73,12 +73,12 @@ describe("멘션", () =>
 
 describe("채널 본문의 말을 받는 이", () =>
 {
-    it("부른 구성원이 코디네이터보다 앞서 받고, 그 에이전트에게는 멘션을 뺀 글이 간다", () =>
+    it("호출한 구성원이 코디네이터보다 앞서 받고, 그 에이전트에게는 멘션을 뺀 글이 간다", () =>
     {
         expect(routeOf("@리서처 조사해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "mentioned", agent: researcher, text: "조사해 줘" });
     });
 
-    it("아무도 부르지 않으면 팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터가 받는다", () =>
+    it("아무도 호출하지 않으면 팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터가 받는다", () =>
     {
         expect(routeOf("조사해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "조사해 줘" });
         expect(routeOf("조사해 줘", { kind: "project", roster, coordinator: researcher })).toEqual({ kind: "coordinator", agent: researcher, text: "조사해 줘" });
@@ -90,18 +90,18 @@ describe("채널 본문의 말을 받는 이", () =>
         expect(routeOf("조사해 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
     });
 
-    it("사람을 부른 말은 받는 이를 바꾸지 않는다", () =>
+    it("사람을 멘션한 말은 받는 이를 바꾸지 않는다", () =>
     {
         expect(routeOf("@felix 이것 좀 봐 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "@felix 이것 좀 봐 줘" });
         expect(routeOf("@felix 이것 좀 봐 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
     });
 
-    it("구성원이 아닌 이름을 부르면 부르지 않은 것과 같다", () =>
+    it("구성원이 아닌 이름을 호출하면 호출하지 않은 것과 같다", () =>
     {
         expect(routeOf("@모르는이 조사해 줘", { kind: "team", roster: [researcher], coordinator: researcher }).kind).toBe("coordinator");
     });
 
-    it("본문에서 코디네이터를 부르면 멘션 없는 말처럼 코디네이터가 받고(10c-5), 넘기는 글에서 멘션을 뺀다", () =>
+    it("본문에서 코디네이터를 멘션하면 멘션 없는 말처럼 코디네이터가 받고(10c-5), 넘기는 글에서 멘션을 뺀다", () =>
     {
         expect(routeOf("@카피 라이터 이번 주 일을 정리해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "이번 주 일을 정리해 줘" });
     });
@@ -111,17 +111,17 @@ describe("스레드의 답을 받는 이", () =>
 {
     const sessions = [{ sessionId: "s-1", instanceId: "d-3" }, { sessionId: "s-2", instanceId: "d-1" }];
 
-    it("스레드에 세션이 있는 에이전트를 부르면 그 세션을 잇는다. 세션은 (스레드, 에이전트)마다 하나다", () =>
+    it("스레드에 세션이 있는 에이전트를 멘션하면 그 세션을 잇는다. 세션은 (스레드, 에이전트)마다 하나다", () =>
     {
         expect(replyOf("@카피 라이터 더 짧게", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-1", text: "더 짧게" });
     });
 
-    it("스레드에 세션이 없는 에이전트를 부르면 그 에이전트의 세션을 새로 연다", () =>
+    it("스레드에 세션이 없는 에이전트를 멘션하면 그 에이전트의 세션을 새로 연다", () =>
     {
         expect(replyOf("@리서처 2 그림도 찾아 줘", roster, sessions)).toEqual({ kind: "start", agent: researcher2, text: "그림도 찾아 줘" });
     });
 
-    it("아무도 부르지 않으면 마지막으로 부른 세션을 잇고, 세션이 없으면 아무도 받지 않는다", () =>
+    it("아무도 호출하지 않으면 마지막으로 호출한 세션을 잇고, 세션이 없으면 아무도 받지 않는다", () =>
     {
         expect(replyOf("고마워요", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-2", text: "고마워요" });
         expect(replyOf("고마워요", roster, [])).toEqual({ kind: "nobody" });
@@ -130,21 +130,21 @@ describe("스레드의 답을 받는 이", () =>
 
 describe("스레드의 답을 받는 이와 코디네이터의 채널 세션(10c-5)", () =>
 {
-    // ⚠ 코디네이터(카피 라이터)는 스레드에 세션이 없고, 그 스레드에서 받은 말은 채널 세션(s-channel)에 있다. 연 차례에 그 자리가 선다
+    // ⚠ 코디네이터(카피 라이터)는 스레드에 세션이 없고, 그 스레드에서 받은 말은 채널 세션(s-channel)에 있다. 연 턴에 그 자리가 선다
     const sessions = [{ sessionId: "s-channel", instanceId: "d-3" }, { sessionId: "s-2", instanceId: "d-1" }];
 
-    it("스레드에서 코디네이터를 부르면 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 가고, 넘기는 글에서 멘션을 뺀다", () =>
+    it("스레드에서 코디네이터를 멘션하면 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 가고, 넘기는 글에서 멘션을 뺀다", () =>
     {
         expect(threadReplyOf("@카피 라이터 정리해 줘", roster, sessions, writer)).toEqual({ kind: "coordinator", agent: writer, text: "정리해 줘" });
         expect(threadReplyOf("@카피 라이터 정리해 줘", roster, [], writer)).toEqual({ kind: "coordinator", agent: writer, text: "정리해 줘" });
     });
 
-    it("아무도 부르지 않았는데 그 스레드에서 마지막으로 부른 이가 코디네이터면 코디네이터의 채널 세션으로 간다", () =>
+    it("아무도 호출하지 않았는데 그 스레드에서 마지막으로 호출한 이가 코디네이터면 코디네이터의 채널 세션으로 간다", () =>
     {
         expect(threadReplyOf("고마워요", roster, sessions.slice(0, 1), writer)).toEqual({ kind: "coordinator", agent: writer, text: "고마워요" });
     });
 
-    it("다른 구성원을 부르거나 마지막으로 부른 이가 다른 구성원이면 지금처럼 (스레드, 에이전트) 세션을 잇거나 연다", () =>
+    it("다른 구성원을 멘션하거나 마지막으로 호출한 이가 다른 구성원이면 지금처럼 (스레드, 에이전트) 세션을 잇거나 연다", () =>
     {
         expect(threadReplyOf("고마워요", roster, sessions, writer)).toEqual({ kind: "continue", sessionId: "s-2", text: "고마워요" });
         expect(threadReplyOf("@리서처 2 그림도 찾아 줘", roster, sessions, writer)).toEqual({ kind: "start", agent: researcher2, text: "그림도 찾아 줘" });
@@ -158,7 +158,7 @@ describe("스레드의 답을 받는 이와 코디네이터의 채널 세션(10c
 
     it("코디네이터의 자기 스레드에 사람이 답하면 그 스레드 세션이 받는다. 채널 세션으로 가지 않는다", () =>
     {
-        // ⚠ 코디네이터가 thread.open 을 맡을 이 없이 불러 연 스레드다. 그 세션에는 `own` 이 선다
+        // ⚠ 코디네이터가 thread.open 을 맡을 이 없이 호출해 연 스레드다. 그 세션에는 `own` 이 선다
         const own = [{ sessionId: "s-own", instanceId: "d-3", own: true }];
 
         expect(threadReplyOf("고마워요", roster, own, writer)).toEqual({ kind: "continue", sessionId: "s-own", text: "고마워요" });
@@ -169,17 +169,17 @@ describe("스레드의 답을 받는 이와 코디네이터의 채널 세션(10c
 
 describe("스레드를 여는 thread.open 의 판정(2026-11-11)", () =>
 {
-    it("DM 의 에이전트가 thread.open 을 맡을 이 없이 부르면 자기 스레드를 연다", () =>
+    it("DM 의 에이전트가 thread.open 을 맡을 이 없이 호출하면 자기 스레드를 연다", () =>
     {
         expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: true, openOwn: 0 })).toEqual({ kind: "own" });
     });
 
-    it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 부르면 자기 스레드를 연다", () =>
+    it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 호출하면 자기 스레드를 연다", () =>
     {
         expect(threadOpenPlan({ seat: "channel", member: false, channel: false, byPerson: true, openOwn: 0 })).toEqual({ kind: "own" });
     });
 
-    it("채널에서 맡을 이를 주면 지금처럼 그 팀원에게 맡긴다. 시스템이 깨운 차례에서도 맡길 수 있다", () =>
+    it("채널에서 맡을 이를 주면 지금처럼 그 팀원에게 맡긴다. 시스템이 실행한 턴에서도 맡길 수 있다", () =>
     {
         expect(threadOpenPlan({ seat: "channel", member: true, channel: false, byPerson: true, openOwn: 0 })).toEqual({ kind: "delegate" });
         expect(threadOpenPlan({ seat: "channel", member: true, channel: true, byPerson: false, openOwn: 0 })).toEqual({ kind: "delegate" });
@@ -200,7 +200,7 @@ describe("스레드를 여는 thread.open 의 판정(2026-11-11)", () =>
         expect(threadOpenPlan({ seat: "dm", member: false, channel: true, byPerson: true, openOwn: 0 })).toEqual({ kind: "refused", reason: "dm-channel" });
     });
 
-    it("시스템이 깨운 차례에서는 맡을 이 없는 thread.open 을 거절한다. DM 도 채널도 같다 — 스레드 끝 → 깨우기 → 새 스레드의 고리가 사람 없이 돌지 않는다", () =>
+    it("시스템이 실행한 턴에서는 맡을 이 없는 thread.open 을 거절한다. DM 도 채널도 같다 — 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행되지 않는다", () =>
     {
         expect(threadOpenPlan({ seat: "dm", member: false, channel: false, byPerson: false, openOwn: 0 })).toEqual({ kind: "refused", reason: "woken" });
         expect(threadOpenPlan({ seat: "channel", member: false, channel: false, byPerson: false, openOwn: 0 })).toEqual({ kind: "refused", reason: "woken" });

@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
- * Console 의 상세 화면 틀. 제목 위 한 줄의 이동 경로(「에이전트 / 이름」), 아이콘과 큰 제목, 한 줄 설명, 번호(고정폭) · 마지막 업데이트 ·
+ * Console 의 상세 화면 프레임. 제목 위 한 줄의 이동 경로(「에이전트 / 이름」), 아이콘과 큰 제목, 한 줄 설명, 번호(고정폭) · 마지막 업데이트 ·
  * 만든 사람, 오른쪽의 단추들, 그 아래 본문(탭)이 선다. 에이전트 상세와 템플릿 상세가 함께 쓴다.
  *
  * ⚠ 위쪽 머리 줄(사이드바 접기 · 이동 경로)은 두지 않는다(2026-11-11, `ScreenFrame` 과 같다). 이동 경로는 본문 안 제목 위에 선다.
@@ -32,7 +32,7 @@ export function DetailFrame({ crumbs, icon, title, description, id, updated, act
     readonly updated: ReactNode;
     readonly actions: ReactNode;
     readonly children: ReactNode;
-    /** 값이 오기 전. 바깥 틀이 기다림을 알린다(`aria-busy`) */
+    /** 값이 오기 전. 바깥 프레임이 기다림을 알린다(`aria-busy`) */
     readonly pending?: boolean;
 })
 {

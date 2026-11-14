@@ -96,7 +96,7 @@ describe("어느 권한이 어느 API 를 허용하나", () =>
         expect(permissionFor("schedule")).toBe("schedule");
     });
 
-    it("API 마다 허용하는 권한이 하나 있고, 동의 없이 부를 수 있는 API 는 없다", () =>
+    it("API 마다 허용하는 권한이 하나 있고, 동의 없이 호출할 수 있는 API 는 없다", () =>
     {
         for (const api of APP_APIS)
         {

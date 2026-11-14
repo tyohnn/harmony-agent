@@ -6,7 +6,7 @@ import { Answers } from "@os-playground/session";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 에이전트의 객관식 물음에 답한다. `answers` 를 비우면 건너뛴 것이다. 기다리는 질문이 없으면 404, 그 차례를 시작한 사람이 아니면 403 과
+ * 에이전트의 객관식 질문에 답한다. `answers` 를 비우면 건너뛴 것이다. 기다리는 질문이 없으면 404, 그 턴을 시작한 사람이 아니면 403 과
  * `reason: "not-starter"` 다. 승인(`../permissions`)과 같은 규칙이다.
  */
 const Body = Schema.Struct({ requestId: Schema.String, answers: Schema.optionalKey(Answers) });

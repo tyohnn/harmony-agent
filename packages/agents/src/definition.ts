@@ -48,7 +48,7 @@ export const McpToolset = Schema.Struct({
 
 export type McpToolset = typeof McpToolset.Type;
 
-/** 커스텀 도구. 모델이 부르면 앱이 실행하고 결과를 돌려준다(Managed Agents 의 `user.custom_tool_result`) */
+/** 커스텀 도구. 모델이 호출하면 앱이 실행하고 결과를 돌려준다(Managed Agents 의 `user.custom_tool_result`) */
 export const CustomTool = Schema.Struct({
     type: Schema.Literal("custom"),
     name: Schema.String,
@@ -91,9 +91,9 @@ export const AgentConfig = Schema.Struct({
     mcp_servers: Schema.Array(McpServer),
     skills: Schema.Array(Schema.Struct({ type: Schema.Literals(["anthropic", "custom"]), skill_id: Schema.String, version: Schema.optionalKey(Schema.String) })),
     multiagent: Schema.optionalKey(Multiagent),
-    /** Agent SDK 의 권한 방식. 비우면 입력칸에서 고른 것을 쓴다 */
+    /** Agent SDK 의 권한 방식. 비우면 입력칸에서 선택한 것을 쓴다 */
     permission_mode: Schema.optionalKey(PermissionMode),
-    /** Agent SDK 훅. 사건 이름과 부를 명령 */
+    /** Agent SDK 훅. 이벤트 이름과 호출할 명령 */
     hooks: Schema.Array(Schema.Struct({ event: Schema.String, command: Schema.String })),
     /** Managed Agents 의 `metadata`. 운영이 관리하는 정의의 표시(`harmony.ts` 의 `MANAGED_KEY`)도 여기 둔다 */
     metadata: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),

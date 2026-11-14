@@ -23,20 +23,20 @@ import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 /**
  * 실물 녹취 셋(10c-4): 마케팅팀 채널에서 사람이 「@카피 … 코디네이터에게 리서처한테서 근거를 받아 달라고 전해 줘」를 남겼다.
  *
- * - `20261105-101839` 카피의 스레드 세션. `coordinator_send` 로 팀장에게 말을 전했다(차례 1). 팀장이 `thread_send` 로 돌려보낸 답을
- *   받은 둘째 차례도 같은 녹취에 있다.
+ * - `20261105-101839` 카피의 스레드 세션. `coordinator_send` 로 팀장에게 말을 전했다(턴 1). 팀장이 `thread_send` 로 돌려보낸 답을
+ *   받은 둘째 턴도 같은 녹취에 있다.
  * - `20261105-101844` 팀장의 채널 세션(뜰 때는 그날 채널 세션이었다). 카피가 전한 말로 열렸고, 리서처에게 `thread_open` 으로 새 스레드를 열어
- *   조사를 맡긴 뒤 카피의 스레드에 `thread_send` 로 맡겼다고 돌려보냈다. 채널마다 하나가 된 뒤(10c-5)에도 재생은 같은 말로 이 차례를 찾는다.
+ *   조사를 맡긴 뒤 카피의 스레드에 `thread_send` 로 맡겼다고 돌려보냈다. 채널마다 하나가 된 뒤(10c-5)에도 재생은 같은 말로 이 턴을 찾는다.
  * - `20261105-101852` 팀장이 연 리서처의 스레드 세션. 위임장에 사슬의 꼬리표(두 번째로 전한 말)가 실렸다. 팀 공간에 결과를 쓰려던
  *   `drive_write` 는 팀원이라 거절됐다.
  *
- * Haiku 5.5 · 낮음 · 자동으로 한 번 돌려 떴다. 셋과 카피의 둘째 차례를 합쳐 $0.0202 다. 리서처의 스레드가 12턴을 돌아 셋 가운데 가장 컸다.
+ * Haiku 5.5 · 낮음 · 자동으로 한 번 돌려 떴다. 셋과 카피의 둘째 턴을 합쳐 $0.0202 다. 리서처의 스레드가 12턴을 돌아 셋 가운데 가장 컸다.
  *
- * ⚠ 녹취를 다시 뜨면 아래의 도구 호출 차례 · 비용 · 글이 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
+ * ⚠ 녹취를 다시 뜨면 아래의 도구 호출 턴 · 비용 · 글이 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
  */
 const FILES = { copy: "20261105-101839.jsonl", day: "20261105-101844.jsonl", research: "20261105-101852.jsonl" } as const;
 
-// ⚠ 옛 사건 녹취의 재생을 잰다. 테이프(`recordings/channel-relay`)가 같은 말로 세션을 가로채지 않게 테이프 길을 끈다(2026-11-10)
+// ⚠ 옛 이벤트 녹취의 재생을 잰다. 테이프(`recordings/channel-relay`)가 같은 말로 세션을 가로채지 않게 테이프 길을 끈다(2026-11-10)
 vi.stubEnv("KERNEL_TURN_PROXY", "off");
 
 const root = findRoot(process.cwd());
@@ -99,7 +99,7 @@ afterAll(() =>
 
 describe("실물 녹취 · 팀원이 코디네이터에게 전하고 코디네이터의 채널 세션이 다른 팀원에게 넘긴다", () =>
 {
-    it("카피의 첫 차례는 사람이 카피를 멘션한 말이고, 모델은 coordinator_send 를 한 번 불러 팀장에게 전했다. 답에는 받는 이와 남은 횟수가 실렸다", () =>
+    it("카피의 첫 턴은 사람이 카피를 멘션한 말이고, 모델은 coordinator_send 를 한 번 호출해 팀장에게 전했다. 답에는 받는 이와 남은 횟수가 실렸다", () =>
     {
         expect(recordings.copy.header.prompt).toContain("코디네이터에게 리서처한테서 근거를 받아 달라고 전해 줘");
         expect(eventsOf(recordings.copy)[0]).toMatchObject({ kind: "user.said", options: { model: "haiku-5.5", effort: "low" } });
@@ -134,7 +134,7 @@ describe("실물 녹취 · 팀원이 코디네이터에게 전하고 코디네�
         expect(returnedOf(researchEvents, write?.toolUseId ?? "")).toMatchObject({ isError: true, output: expect.stringContaining("쓸 수 없어요") });
     });
 
-    it("말을 전하는 도구는 쓰는 도구라 자동의 분류기가 묻지 않고 허용했고, 차례마다 1센트를 넘지 않았다", () =>
+    it("말을 전하는 도구는 쓰는 도구라 자동의 분류기가 묻지 않고 허용했고, 턴마다 1센트를 넘지 않았다", () =>
     {
         const reasons = Object.fromEntries([...recordings.copy.entries, ...recordings.day.entries].flatMap((entry) =>
             (isRecord(entry.raw) && Array.isArray(entry.raw.tool_result_meta) ? entry.raw.tool_result_meta : []).flatMap((item: unknown) =>
@@ -155,7 +155,7 @@ describe("실물 녹취 · 팀원이 코디네이터에게 전하고 코디네�
         }
     });
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 사건이 그대로 나온다", () =>
+    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
     {
         for (const recording of [recordings.copy, recordings.day])
         {
@@ -173,7 +173,7 @@ describe("실물 녹취 · 팀원이 코디네이터에게 전하고 코디네�
         }
     });
 
-    it("재생으로 같은 말을 남기면 카피의 스레드가 coordinator_send 의 처리기를 다시 불러 지금의 팀장의 채널 세션을 열고, 그 세션이 이 녹취를 찾아 thread_open · thread_send 를 다시 낸다", async () =>
+    it("재생으로 같은 말을 남기면 카피의 스레드가 coordinator_send 의 처리기를 다시 호출해 지금의 팀장의 채널 세션을 열고, 그 세션이 이 녹취를 찾아 thread_open · thread_send 를 다시 낸다", async () =>
     {
         vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
         vi.stubEnv("KERNEL_WORKSPACES", join(scratch, "workspaces"));
@@ -201,7 +201,7 @@ describe("실물 녹취 · 팀원이 코디네이터에게 전하고 코디네�
 
         const info = await channelInfo(scope, config);
         const day = info === undefined ? undefined : await channelSession(info, config);
-        // ⚠ 카피의 차례가 끝나면 그 알림으로 채널 세션이 한 번 더 돈다. 여기서는 카피가 전한 말로 연 첫 차례만 본다
+        // ⚠ 카피의 턴이 끝나면 그 알림으로 채널 세션이 한 번 더 실행된다. 여기서는 카피가 전한 말로 연 첫 턴만 본다
         const firstTurn = (): ReadonlyArray<SessionEvent> =>
         {
             const events = replayed(day?.id ?? "");

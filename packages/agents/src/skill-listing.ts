@@ -1,11 +1,11 @@
 import { isTextMedia } from "./drive-bytes";
 
 /**
- * 독립 스킬의 스토어 게시의 순수 규칙(2026-11-10). 누가 올리고 거두고 추가하는지, 어떤 파일을 올릴 수 있는지를 한곳에 둔다. 커널(`skill-store.ts`)은 이 판정을
- * 부르기만 한다.
+ * 독립 스킬의 스토어 게시의 순수 규칙(2026-11-10). 누가 올리고 거두고 추가하는지, 어떤 파일을 업로드할 수 있는지를 한곳에 둔다. 커널(`skill-store.ts`)은 이 판정을
+ * 호출하기만 한다.
  *
  * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자 명부(`isReviewerOf`)가 따로 정한다.
- * ⚠ 글 파일만 올리고, 한 줄은 합쳐 `LISTING_BYTES_LIMIT` 까지다. 판정은 파일의 형식과 크기(장부의 `SkillFile`)로 하므로 바이트를 읽기 전에 거절할 수 있다.
+ * ⚠ 글 파일만 업로드하고, 한 줄은 합쳐 `LISTING_BYTES_LIMIT` 까지다. 판정은 파일의 형식과 크기(장부의 `SkillFile`)로 하므로 바이트를 읽기 전에 거절할 수 있다.
  */
 export const LISTING_BYTES_LIMIT = 512 * 1024;
 
@@ -19,7 +19,7 @@ export const listingFilesProblem = (files: ReadonlyArray<{ readonly path: string
 
     if (binary !== undefined)
     {
-        return `글 파일만 올릴 수 있어요. 올리지 못하는 파일: ${binary.path}`;
+        return `글 파일만 업로드할 수 있어요. 올리지 못하는 파일: ${binary.path}`;
     }
 
     return files.reduce((sum, file) => sum + file.size, 0) > LISTING_BYTES_LIMIT ? `합쳐서 ${LISTING_BYTES_LIMIT / 1024}KB까지 올릴 수 있어요.` : undefined;

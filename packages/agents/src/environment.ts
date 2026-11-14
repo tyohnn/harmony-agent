@@ -5,7 +5,7 @@ import { RepositorySource, repositoryIssues, type RepositoryIssueKind } from "./
 import { EnvironmentSecretsDraft, type EnvironmentSecretsView, type SecretIssueKind } from "./environment-secrets";
 
 /**
- * 환경. Managed Agents 의 Environment(`POST /v1/environments`)와 같은 객체다. 에이전트가 도는 컴퓨터의 규격이고, 배포가 환경을
+ * 환경. Managed Agents 의 Environment(`POST /v1/environments`)와 같은 객체다. 에이전트가 실행되는 컴퓨터의 규격이고, 배포가 환경을
  * 가리킨다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
  *
  * ⚠ **Managed Agents 의 칸(`config`)은 이름과 모양을 그대로 둔다**(snake_case). `type: "cloud"` · `packages` · `networking` 이 그것이고,
@@ -18,7 +18,7 @@ import { EnvironmentSecretsDraft, type EnvironmentSecretsView, type SecretIssueK
  */
 const Names = Schema.Array(Schema.String);
 
-/** 패키지 관리자. Managed Agents 가 이 차례(알파벳 차례)로 설치한다 */
+/** 패키지 관리자. Managed Agents 가 이 턴(알파벳 차례)으로 설치한다 */
 export const PACKAGE_MANAGERS = ["apt", "cargo", "gem", "go", "npm", "pip"] as const;
 
 export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
@@ -60,7 +60,7 @@ export const CloudConfig = Schema.Struct({
 
 export type CloudConfig = typeof CloudConfig.Type;
 
-/** 컴퓨터가 쓸 수 있는 금고 줄(7b-2 의 `app_credential`). 모든 앱이거나, 고른 앱 번호만이다 */
+/** 컴퓨터가 쓸 수 있는 금고 줄(7b-2 의 `app_credential`). 모든 앱이거나, 선택한 앱 번호만이다 */
 export const AppCredentialAccess = Schema.Union([
     Schema.Struct({ type: Schema.Literal("all") }),
     Schema.Struct({ type: Schema.Literal("listed"), app_ids: Names }),
@@ -84,9 +84,9 @@ export const EnvironmentDraft = Schema.Struct({
     description: Schema.optionalKey(Schema.String),
     config: CloudConfig,
     computer: ComputerSpec,
-    /** 어디서 도는지. 만든 뒤에는 바꾸지 못한다. 비우면 클라우드다 */
+    /** 어디서 실행되는지. 만든 뒤에는 바꾸지 못한다. 비우면 클라우드다 */
     hosting: Schema.optionalKey(Hostings),
-    /** 사람의 기록용 열쇠와 값. 에이전트에게 보이지 않는다. 비우면 없다 */
+    /** 사람의 기록용 키와 값. 에이전트에게 보이지 않는다. 비우면 없다 */
     metadata: Schema.optionalKey(Metadata),
     /**
      * 환경 변수 · 네트워크 시크릿(`environment-secrets.ts`). 값은 쓰기만 하고 어떤 답에도 돌아오지 않는다. 고칠 때 빼면 지금 비밀을 그대로 둔다.
@@ -115,7 +115,7 @@ export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadat
     readonly createdBy?: string;
     readonly id: string;
     readonly tenantId: string;
-    /** 조직의 기본 환경인지. 배포 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 지우지 못한다 */
+    /** 조직의 기본 환경인지. 배포 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 삭제하지 못한다 */
     readonly isDefault: boolean;
     readonly createdAt: string;
     readonly updatedAt: string;
@@ -127,10 +127,10 @@ export const NAME_LIMIT = 256;
 
 export const DESCRIPTION_LIMIT = 1024;
 
-/** Vercel Sandbox 가 vCPU 하나에 주는 메모리(MB). 메모리는 따로 고르지 않고 vCPU 를 따라 정해진다 */
+/** Vercel Sandbox 가 vCPU 하나에 주는 메모리(MB). 메모리는 따로 선택하지 않고 vCPU 를 따라 정해진다 */
 export const MEMORY_PER_VCPU_MB = 2048;
 
-/** vCPU 의 고를 수 있는 끝. Vercel Sandbox 는 1 이나 짝수를 받는다 */
+/** vCPU 의 선택할 수 있는 끝. Vercel Sandbox 는 1 이나 짝수를 받는다 */
 export const VCPU_LIMIT = 8;
 
 export const memoryOf = (resources: ComputerSpec["resources"]): number => resources.vcpus * MEMORY_PER_VCPU_MB;
@@ -183,7 +183,7 @@ export const hostAllowed = (networking: Networking, host: string): boolean =>
 };
 
 /**
- * 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지. 모든 앱이면 쓰고, 고른 앱이면 그 번호만 쓴다.
+ * 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지. 모든 앱이면 쓰고, 선택한 앱이면 그 번호만 쓴다.
  *
  * ⚠ 금고 줄을 받지 않은 부름(`undefined`)은 조직의 자격 증명을 모두 쓴다. 세션 · 배포에 묶이지 않은 자리(앱 목록의 연결 상태 · 연결하기)다.
  * ⚠ 쓰지 못하는 앱은 지켜지는 앱을 연결하지 않았을 때와 같이 다룬다(커널의 `bearerFor`).
@@ -307,13 +307,13 @@ export const environmentIssues = (draft: EnvironmentDraft): ReadonlyArray<Enviro
 export const DEFAULT_ENVIRONMENT_NAME = "기본";
 
 /**
- * 조직을 만들 때 서는 기본 환경. 배포 없는 세션과 환경을 고르지 않은 배포가 이 환경을 기록한다.
+ * 조직을 만들 때 서는 기본 환경. 배포 없는 세션과 환경을 선택하지 않은 배포가 이 환경을 기록한다.
  *
  * ⚠ **네트워크는 Unrestricted 다.** Console 의 만들기 양식은 Limited 에 아무것도 허용하지 않은 채로 시작하지만, 지금 컴퓨터(로컬
- *    어댑터)는 네트워크를 막지 않는다. 에이전트는 npm 을 받고 앱의 MCP 서버를 부르며 웹을 읽는다. 기본 환경이 Limited 를 적으면 기록이
- *    실제와 어긋나고, 13단계에서 막기 시작하는 날 지금까지 돌던 배포가 모두 멈춘다. 그래서 기본 환경은 지금 하는 일을 그대로 적고, 좁히는
+ *    어댑터)는 네트워크를 막지 않는다. 에이전트는 npm 을 받고 앱의 MCP 서버를 호출하며 웹을 읽는다. 기본 환경이 Limited 를 적으면 기록이
+ *    실제와 어긋나고, 13단계에서 막기 시작하는 날 지금까지 실행되던 배포가 모두 멈춘다. 그래서 기본 환경은 지금 하는 일을 그대로 적고, 좁히는
  *    일은 사람이 환경을 고쳐서 한다. 새로 만드는 환경은 Console 처럼 Limited 로 시작한다(`blankEnvironmentDraft`).
- * ⚠ 같은 까닭으로 금고 줄은 모든 앱이다. 지금 실물 차례는 연결한 앱의 토큰을 모두 싣는다(`app-turn.ts`).
+ * ⚠ 같은 이유로 금고 줄은 모든 앱이다. 지금 실물 턴은 연결한 앱의 토큰을 모두 싣는다(`app-turn.ts`).
  */
 export const defaultEnvironmentDraft = (): EnvironmentDraft => ({
     name: DEFAULT_ENVIRONMENT_NAME,
@@ -321,7 +321,7 @@ export const defaultEnvironmentDraft = (): EnvironmentDraft => ({
     computer: { resources: { vcpus: 2 }, app_credentials: { type: "all" } },
 });
 
-/** 새 환경 양식의 첫 값. Console 처럼 Limited 에 아무것도 허용하지 않고, 금고 줄도 고르지 않은 채로 시작한다 */
+/** 새 환경 양식의 첫 값. Console 처럼 Limited 에 아무것도 허용하지 않고, 금고 줄도 선택하지 않은 채로 시작한다 */
 export const blankEnvironmentDraft = (): EnvironmentDraft => ({
     name: "",
     config: { type: "cloud", networking: { type: "limited", allowed_hosts: [], allow_package_managers: false, allow_mcp_servers: false } },

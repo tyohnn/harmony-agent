@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { queued } from "./queued";
 
-describe("열쇠마다 줄 세우기", () =>
+describe("키마다 줄 세우기", () =>
 {
-    it("같은 열쇠의 일은 앞선 일이 끝난 뒤에 시작하고, 앞선 일이 실패해도 다음 일은 돈다", async () =>
+    it("같은 키의 일은 앞선 일이 끝난 뒤에 시작하고, 앞선 일이 실패해도 다음 일은 실행된다", async () =>
     {
         const inTurn = queued();
         const order: Array<string> = [];
@@ -27,7 +27,7 @@ describe("열쇠마다 줄 세우기", () =>
         expect(order).toEqual(["1 시작", "1 끝", "2 시작"]);
     });
 
-    it("다른 열쇠의 일은 기다리지 않는다", async () =>
+    it("다른 키의 일은 기다리지 않는다", async () =>
     {
         const inTurn = queued();
         const order: Array<string> = [];

@@ -6,7 +6,7 @@ import type { IconComponent } from "@os-playground/ui/icons/names";
  * 사이드바 항목 하나.
  *
  * ⚠ **주소를 문자열로 받지 않고 링크 요소를 받는다.** 블록은 Next 를 모르므로(`CLAUDE.md` 「역할과 경계」)
- *    `next/link` 를 여기서 부를 수 없다. 앱이 `render={<Link href={...} />}` 로 넘기고 블록은 그 자리에
+ *    `next/link` 를 여기서 호출할 수 없다. 앱이 `render={<Link href={...} />}` 로 넘기고 블록은 그 자리에
  *    끼운다 — Base UI 의 `render` 규약과 같은 모양이다.
  */
 export interface AppShellNavItem
@@ -23,7 +23,7 @@ export interface AppShellNavItem
      *
      * ⚠ **주소의 계층이 아니라 화면의 묶음이다.** 아래 항목의 `base` 가 위 항목의 `base` 로 시작할
      *    필요가 없다 — 「실행」은 `/runs` 이지만 사람에게는 「에이전트」 안의 일이다. 주소를 굳이 맞추면
-     *    지난 링크가 깨지고, 그 값을 치를 까닭이 화면의 묶음 하나뿐이다.
+     *    지난 링크가 깨지고, 그 값을 치를 이유가 화면의 묶음 하나뿐이다.
      *
      * ⚠ **두 겹까지다.** 세 겹이 필요해지면 그것은 메뉴가 아니라 화면 안의 항해다.
      */
@@ -40,7 +40,7 @@ export interface AppShellBrand
      *    그 자리에 `PendingText` 를 세운다. 셸의 나머지는 이름을 기다리지 않는다.
      */
     readonly mark: React.ReactNode;
-    /** 접히면 사라지는 이름. `mark` 와 같은 까닭으로 조각도 받는다 */
+    /** 접히면 사라지는 이름. `mark` 와 같은 이유로 조각도 받는다 */
     readonly name: React.ReactNode;
     /** 이름을 감쌀 요소. 앱이 `<Link href={...} />` 를 넘긴다 */
     readonly render: React.ReactElement<React.AnchorHTMLAttributes<HTMLAnchorElement>>;
@@ -68,7 +68,7 @@ export interface AppShellProps
      * 지금 주소를 아는 항목 목록. 앱이 `usePathname()` 을 읽어 `<AppShellNav>` 를 넘긴다.
      *
      * ⚠ **셸이 이것을 `<Suspense>` 로 감싼다.** 주소는 요청 시점 값이라 경계가 없으면 동적 라우트의
-     *    프리렌더가 실패한다. 경계를 셸이 갖는 까닭은 기다리는 동안 그릴 모습도 셸의 것이기 때문이다.
+     *    프리렌더가 실패한다. 경계를 셸이 갖는 이유는 기다리는 동안 그릴 모습도 셸의 것이기 때문이다.
      */
     readonly nav: React.ReactNode;
     /** 상단 띠의 현재 위치. 앱이 `<AppShellTitle>` 을 넘긴다. 같은 이유로 셸이 감싼다 */
@@ -89,12 +89,12 @@ export interface AppShellProps
      * 기다리는 동안 이것으로 아무것도 켜지 않은 목록을 그린다.
      */
     readonly footerGroups?: ReadonlyArray<ReadonlyArray<AppShellNavItem>>;
-    /** 발치 메뉴 가운데 지금 주소를 아는 것. `nav` 와 같은 까닭으로 셸이 `<Suspense>` 로 감싼다 */
+    /** 발치 메뉴 가운데 지금 주소를 아는 것. `nav` 와 같은 이유로 셸이 `<Suspense>` 로 감싼다 */
     readonly footerNav?: React.ReactNode;
     readonly children: React.ReactNode;
 
     /**
-     * 본문이 셸의 틀을 쓰는가.
+     * 본문이 셸의 프레임을 쓰는가.
      *
      * - `well`(기본) — 상단 띠가 서고 본문이 가운데 우물 안에 든다. 목록과 상세처럼 **화면 하나가
      *   한 덩이인** 자리의 모양이다.

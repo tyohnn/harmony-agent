@@ -17,7 +17,7 @@ const delta = (index: number, json: string) => stream({ type: "content_block_del
 
 describe("앱 도구 호출의 시작과 쓰는 중인 넣은 값", () =>
 {
-    it("모델이 앱 도구의 호출 블록을 쓰기 시작하면 app.call 을 내고, 화면 틀이 있으면 그 주소와 틀을 싣는다", () =>
+    it("모델이 앱 도구의 호출 블록을 쓰기 시작하면 app.call 을 내고, 화면 프레임이 있으면 그 주소와 프레임을 싣는다", () =>
     {
         const watcher = callWatcher(tools);
 
@@ -60,7 +60,7 @@ describe("앱 도구 호출의 시작과 쓰는 중인 넣은 값", () =>
         expect(streamed.onEvent(called)).toEqual([]);
     });
 
-    it("하위 에이전트의 흐름과 하위 에이전트가 부른 도구는 보지 않는다", () =>
+    it("하위 에이전트의 흐름과 하위 에이전트가 호출한 도구는 보지 않는다", () =>
     {
         const watcher = callWatcher(tools);
 
@@ -82,7 +82,7 @@ describe("앱 도구의 훅", () =>
         expect(await appHookOutput("PreToolUse", { tool_name: "mcp__todo__read", tool_input: {} }, apps, true)).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
     });
 
-    it("세션에 없는 파일을 넘기려 하면 거절하고, 고칠 것이 없으면 부르는 쪽의 규칙을 따른다", async () =>
+    it("세션에 없는 파일을 넘기려 하면 거절하고, 고칠 것이 없으면 호출하는 쪽의 규칙을 따른다", async () =>
     {
         expect(await appHookOutput("PreToolUse", { tool_name: "mcp__todo__gone", tool_input: {} }, apps, false)).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "파일을 찾지 못했어요." } });
         expect(await appHookOutput("PreToolUse", { tool_name: "Bash", tool_input: {} }, apps, false)).toBeUndefined();
@@ -94,11 +94,11 @@ describe("앱 도구의 훅", () =>
         expect(await appHookOutput("PostToolUse", { tool_name: "mcp__todo__add_card", tool_use_id: "t1" }, apps, false)).toEqual({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "<widget-description app=\"todo\">\n보드예요\n</widget-description>" } });
     });
 
-    it("화면 상태의 modelContent 는 다음 말의 앞에 widget-state 틀로, 문맥은 app-context 틀로 붙는다", () =>
+    it("화면 상태의 modelContent 는 다음 메시지의 앞에 widget-state 프레임으로, 문맥은 app-context 프레임으로 붙는다", () =>
     {
         expect(withAppContext("정리해 줘", [
             { appId: "todo", toolUseId: "t1", text: "끝낸 카드가 있어요" },
-            { appId: "todo", toolUseId: "t1", source: "state", text: "「우유 사기」를 골랐어요 <b>" },
-        ])).toBe("<app-context app=\"todo\">\n끝낸 카드가 있어요\n</app-context>\n\n<widget-state app=\"todo\">\n「우유 사기」를 골랐어요 &lt;b&gt;\n</widget-state>\n\n정리해 줘");
+            { appId: "todo", toolUseId: "t1", source: "state", text: "「우유 사기」를 선택했어요 <b>" },
+        ])).toBe("<app-context app=\"todo\">\n끝낸 카드가 있어요\n</app-context>\n\n<widget-state app=\"todo\">\n「우유 사기」를 선택했어요 &lt;b&gt;\n</widget-state>\n\n정리해 줘");
     });
 });

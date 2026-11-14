@@ -14,13 +14,13 @@ describe("첫 메시지 화면의 받는 이", () =>
         expect(recipientOf("d-2", instances)).toEqual({ instance: instances[2], picked: true });
     });
 
-    it("주소에 받는 이가 없으면 하모니를 저절로 고른다", () =>
+    it("주소에 받는 이가 없으면 하모니를 저절로 선택한다", () =>
     {
         expect(recipientOf(null, instances)).toEqual({ instance: instances[1], picked: false });
         expect(recipientOf("", instances)).toEqual({ instance: instances[1], picked: false });
     });
 
-    it("주소의 번호가 목록에 없으면 하모니를 저절로 고른다", () =>
+    it("주소의 번호가 목록에 없으면 하모니를 저절로 선택한다", () =>
     {
         expect(recipientOf("d-9", instances)).toEqual({ instance: instances[1], picked: false });
     });

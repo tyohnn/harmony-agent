@@ -30,7 +30,7 @@ import { viewParamsOf } from "./view";
 
 /**
  * 스킬 · 커넥터 · 앱 세 화면의 「내 항목 / 스토어」. 페이지가 `searchParams` 의 약속을 기다리지 않고 넘기면 여기서 `use()` 로 읽는다.
- * 스킬 · 커넥터의 위 줄(`ViewSwitch`)은 사용자 지정의 공통 틀(`CustomizeFrame`)의 탭 줄 오른쪽 자리에 끼우고(`CustomizeBar`), 앱은 화면 머리의 `toolbar` 자리에 선다.
+ * 스킬 · 커넥터의 위 줄(`ViewSwitch`)은 사용자 지정의 공통 프레임(`CustomizeFrame`)의 탭 줄 오른쪽 자리에 끼우고(`CustomizeBar`), 앱은 화면 머리의 `toolbar` 자리에 선다.
  */
 type Search = Promise<{ view?: string; q?: string; sort?: string; section?: string; category?: string }>;
 

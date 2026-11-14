@@ -29,7 +29,7 @@ import type { DriveChange, FromRunner } from "./wire";
  */
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-runner-"));
-const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
+const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "키-비밀" }, cwd);
 
 afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
@@ -46,15 +46,15 @@ const baseTurn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => u
 
 const definition = { appendSystemPrompt: "지침", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: ["WebFetch"], alwaysAsk: ["Bash"], hooks: { Stop: [{ hooks: [{ type: "command" as const, command: "echo 끝" }] }] }, mcpServers: { docs: { type: "http" as const, url: "http://docs" } }, skills: [] };
 
-describe("차례 명세", () =>
+describe("턴 명세", () =>
 {
-    it("직렬화할 수 있는 값이고 TurnSpec 으로 다시 읽힌다. 모델의 열쇠 같은 비밀은 싣지 않는다", () =>
+    it("직렬화할 수 있는 값이고 TurnSpec 으로 다시 읽힌다. 모델의 키 같은 비밀은 싣지 않는다", () =>
     {
         const spec = turnSpec(contextOf([]), config, { ...baseTurn, definition, system: { linked: ["os"], allowedTools: ["mcp__os__drive_list"] }, budgetUsd: 2, resume: "sdk-1" });
         const text = JSON.stringify(spec);
 
         expect(Result.isSuccess(Schema.decodeUnknownResult(TurnSpec)(JSON.parse(text)))).toBe(true);
-        expect(text).not.toContain("열쇠-비밀");
+        expect(text).not.toContain("키-비밀");
         expect(spec).toMatchObject({
             cwd,
             prompt: { text: "안녕", images: [] },
@@ -114,7 +114,7 @@ describe("실행기", () =>
 {
     const startOf = (sdk: SdkQuery, sent: Array<FromRunner>) => executeTurn(turnSpec(contextOf([]), config, baseTurn), { PATH: "/bin" }, (message) => sent.push(message), sdk);
 
-    it("승인은 서버에 묻고 SDK 의 제안을 물음에 실어 보낸다. 서버가 「항상 허용」이면 서버가 카드에 보인 규칙만 그 차례 안에서 쓰이게(session) 돌려주고, 제안의 폴더 더하기 · 권한 방식 바꾸기는 돌려주지 않는다", async () =>
+    it("승인은 서버에 묻고 SDK 의 제안을 질문에 실어 보낸다. 서버가 「항상 허용」이면 서버가 카드에 보인 규칙만 그 턴 안에서 쓰이게(session) 돌려주고, 제안의 폴더 더하기 · 권한 방식 바꾸기는 돌려주지 않는다", async () =>
     {
         const sent: Array<FromRunner> = [];
         const suggestions: Array<PermissionUpdate> = [
@@ -149,7 +149,7 @@ describe("실행기", () =>
         expect(sent.at(-1)).toEqual({ type: "end" });
     });
 
-    it("에이전트의 객관식 물음은 질문 카드로 묻고, 사람의 답을 넣은 값의 answers 에 실어 SDK 에 돌려준다. 건너뛰면 거절한다", async () =>
+    it("에이전트의 객관식 질문은 질문 카드로 묻고, 사람의 답을 넣은 값의 answers 에 실어 SDK 에 돌려준다. 건너뛰면 거절한다", async () =>
     {
         const questions = [{ question: "어느 쪽으로 갈까요?", options: [{ label: "가" }, { label: "나" }] }];
         const sdk: SdkQuery = (params) =>
@@ -267,9 +267,9 @@ describe("서버가 받는 실행기의 끝", () =>
 
 describe("실행기에 넘기는 환경", () =>
 {
-    it("서버의 비밀은 넘기지 않고, 고른 이름과 모델의 열쇠만 넘긴다. os 서버가 있어도 그 열쇠는 환경에 없다", async () =>
+    it("서버의 비밀은 넘기지 않고, 선택한 이름과 모델의 키만 넘긴다. os 서버가 있어도 그 키는 환경에 없다", async () =>
     {
-        const serverConfig = localConfig({ PATH: "/bin", HOME: "/home/u", DATABASE_URL: "postgres://비밀", KERNEL_APP_SECRET: "서명-비밀", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
+        const serverConfig = localConfig({ PATH: "/bin", HOME: "/home/u", DATABASE_URL: "postgres://비밀", KERNEL_APP_SECRET: "서명-비밀", CLAUDE_API_KEY: "키-비밀" }, cwd);
         const given: Array<Readonly<Record<string, string | undefined>>> = [];
         const inner = inlineHost(fakeSdk([{ kind: "message", message: result }], usage).sdk);
         const host: RunnerHost = {
@@ -283,7 +283,7 @@ describe("실행기에 넘기는 환경", () =>
 
         await runReal(contextOf([]), serverConfig, { ...baseTurn, system: { linked: ["os"], allowedTools: [] } }, host);
 
-        expect(given[0]).toMatchObject({ PATH: "/bin", HOME: "/home/u", ANTHROPIC_API_KEY: "열쇠-비밀" });
+        expect(given[0]).toMatchObject({ PATH: "/bin", HOME: "/home/u", ANTHROPIC_API_KEY: "키-비밀" });
         expect(Object.keys(given[0] ?? {}).some((name) => name.startsWith("OS_PLAYGROUND_"))).toBe(false);
         expect(Object.keys(given[0] ?? {}).some((name) => name === "DATABASE_URL" || name === "KERNEL_APP_SECRET")).toBe(false);
     });
@@ -291,7 +291,7 @@ describe("실행기에 넘기는 환경", () =>
 
 describe("대리 창구 뒤의 비밀(C-5)", () =>
 {
-    // ⚠ 대리의 차례는 그 조직의 세션 아래에 장부로 선다
+    // ⚠ 대리의 턴은 그 조직의 세션 아래에 장부로 선다
     const proxySession = async (): Promise<string> =>
     {
         await ensureTenant(config);
@@ -299,14 +299,14 @@ describe("대리 창구 뒤의 비밀(C-5)", () =>
         return sessionInLedger(config);
     };
 
-    it("실행기에 넘길 환경 이름에 모델의 열쇠가 없다", () =>
+    it("실행기에 넘길 환경 이름에 모델의 키가 없다", () =>
     {
         const given = runnerEnv({ PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_AUTH_TOKEN: "t", ANTHROPIC_BASE_URL: "u", CLAUDE_CONFIG_DIR: "/c" });
 
         expect(given).toEqual({ PATH: "/bin", CLAUDE_CONFIG_DIR: "/c" });
     });
 
-    it("대리를 열면 실행기의 환경에도 명세에도 연결의 말에도 모델의 열쇠와 앱의 열쇠가 없고, 짧은 열쇠와 창구의 주소만 간다", async () =>
+    it("대리를 열면 실행기의 환경에도 명세에도 연결의 말에도 모델의 키와 앱의 키가 없고, 짧은 키와 창구의 주소만 간다", async () =>
     {
         const serverConfig = localConfig({ PATH: "/bin", CLAUDE_API_KEY: "sk-real-key" }, cwd);
         const apps = { servers: { 노트: { type: "http" as const, url: "http://app.example/mcp", headers: { "x-os-playground-token": "app-key", Authorization: "Bearer vault-token" } } }, allowedTools: [], context: [] };
@@ -357,7 +357,7 @@ describe("대리 창구 뒤의 비밀(C-5)", () =>
 
 describe("자리의 드라이브", () =>
 {
-    it("명세에 드라이브가 있으면 SDK 를 열기 전에 받고, 끝을 알리기 전에 바뀐 파일을 올려 drive.synced 를 낸다", async () =>
+    it("명세에 드라이브가 있으면 SDK 를 열기 전에 받고, 끝을 알리기 전에 바뀐 파일을 업로드해 drive.synced 를 낸다", async () =>
     {
         const seat = mkdtempSync(join(tmpdir(), "os-playground-runner-seat-"));
         const root = join(seat, "drive");
@@ -373,7 +373,7 @@ describe("자리의 드라이브", () =>
                 return { answer: { type: "drive.saved", results: [{ file: "project/a.md", outcome: "written", version: 2 }] }, event: { kind: "drive.synced", uploaded: ["project/a.md"], copied: [], held: [] } };
             },
         };
-        // ⚠ 모델이 차례 안에서 받은 파일을 고친 것처럼, SDK 가 결과를 내기 전에 디스크의 파일을 고친다
+        // ⚠ 모델이 턴 안에서 받은 파일을 고친 것처럼, SDK 가 결과를 내기 전에 디스크의 파일을 고친다
         const editing: SdkQuery = (params) =>
         {
             const inner = fakeSdk([{ kind: "message", message: result }], usage).sdk(params);

@@ -6,7 +6,7 @@ import type { KernelConfig } from "./config";
  * 그 배포가 운영이 관리하는 정의(하모니)의 배포인가. 조직이 배포를 바꾸는 연산(상태 · 웹훅 · 환경 · 팀과 프로젝트에 넣기)이 먼저 묻고,
  * 그렇다면 `managed` 로 거절한다(2026-11-08, `harmony.ts`).
  *
- * ⚠ 커널의 다른 모듈을 부르지 않는다. 상태 · 환경 · 팀 · 프로젝트가 모두 이 파일을 불러서, 여기서 부르면 고리가 선다.
+ * ⚠ 커널의 다른 모듈을 호출하지 않는다. 상태 · 환경 · 팀 · 프로젝트가 모두 이 파일을 호출해서, 여기서 호출하면 고리가 선다.
  */
 export const isManagedDeployment = async (id: string, config: KernelConfig): Promise<boolean> =>
 {

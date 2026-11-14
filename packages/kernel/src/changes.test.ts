@@ -58,7 +58,7 @@ describe("「바뀌었음」 버스", () =>
         expect(seen).toEqual([A, A, A, A]);
     });
 
-    it("앱 화면의 댓글 쓰기 다섯(열기 · 달기 · 고치기 · 해결 · 지우기)은 지켜보는 쓰기다 — 알림이 정말 나는지는 widget-comments.test.ts 가 잰다", () =>
+    it("앱 화면의 댓글 쓰기 다섯(열기 · 달기 · 고치기 · 해결 · 삭제하기)은 지켜보는 쓰기다 — 알림이 정말 나는지는 widget-comments.test.ts 가 잰다", () =>
     {
         expect(["openWidgetThread", "addWidgetComment", "editWidgetComment", "setWidgetThreadResolved", "deleteWidgetThread"].every((name) => CHANGE_WRITES.some((write) => write === name))).toBe(true);
     });
@@ -129,9 +129,9 @@ describe("「바뀌었음」 버스", () =>
     });
 });
 
-describe("채널에 보이는 세션의 사건", () =>
+describe("채널에 보이는 세션의 이벤트", () =>
 {
-    it("답의 글 · 사람의 말 · 세션 상태 · 끝난 스레드는 알리고, 흐르는 조각과 도구의 오감은 알리지 않는다", () =>
+    it("답의 글 · 사람의 메시지 · 세션 상태 · 끝난 스레드는 알리고, 흐르는 조각과 도구의 오감은 알리지 않는다", () =>
     {
         expect(["assistant.text", "user.said", "session.finished", "thread.completed", "channel.noted"].every((kind) => CHANGE_EVENTS.has(kind))).toBe(true);
         expect(["assistant.delta", "tool.called", "tool.returned", "hook", "context.usage"].some((kind) => CHANGE_EVENTS.has(kind))).toBe(false);

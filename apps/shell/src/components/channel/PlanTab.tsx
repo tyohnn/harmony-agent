@@ -16,7 +16,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * 채널의 「계획」 탭(2026-11-06, 사람의 결정). 그 채널의 작업 목록이고 장부의 `plan_item` 이 정본이다. 코디네이터가 `plan.update` 로 더하고 고치며,
  * 스레드와 짝지은 작업은 그 스레드가 끝나면 끝남이 된다. 세션의 「계획」 사이드 패널(`PlanPanel`)과 같은 모양으로 그린다.
  *
- * ⚠ 그 채널에 쓸 수 있는 사람(`editable`)만 동그라미를 눌러 상태를 바꾸고(할 일 → 하는 중 → 끝남 → 할 일), 지우고, 더한다.
+ * ⚠ 그 채널에 쓸 수 있는 사람(`editable`)만 동그라미를 눌러 상태를 바꾸고(할 일 → 하는 중 → 끝남 → 할 일), 삭제하고, 더한다.
  * ⚠ **계획은 서버가 읽어 넘긴다(`plan`, 채널의 `loadChannel`).** 더하기 · 고치기 · 삭제는 Server Action 이고 끝나면 서버가 다시 그린다.
  *    에이전트가 고친 것은 채널의 「바뀌었음」 신호(지문에 계획이 든다)로 따라온다(`.claude/rules/data-fetching.md`).
  */
@@ -42,7 +42,7 @@ export function PlanTab({ kind, id, plan, names }: { readonly kind: ChannelKind;
     const [draft, setDraft] = useState("");
     const [error, setError] = useState<string | null>(null);
 
-    /** 액션을 transition 안에서 부르고 실패의 까닭을 남긴다. 성공이면 `true` 다 */
+    /** 액션을 transition 안에서 호출하고 실패의 이유를 남긴다. 성공이면 `true` 다 */
     const act = (run: () => Promise<Sent<ChannelPlan>>): Promise<boolean> =>
         new Promise((resolve) =>
         {

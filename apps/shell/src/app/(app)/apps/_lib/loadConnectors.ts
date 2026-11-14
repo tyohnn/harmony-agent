@@ -19,7 +19,7 @@ import { readRoute } from "../../_lib/route";
 import { loadConnection } from "./loadApps";
 
 /**
- * 커넥터 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 커넥터 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 줄마다 · 연결마다 읽던 것(연결 · 도구 권한)은 서버가 한 번에 모아 읽는다(`Promise.all`). 옛 화면은 목록을 읽고 나서야 줄마다 읽는 폭포였다.
  *    앱 번호가 목록에서 나오므로 두 걸음이 남지만 각 걸음 안에서는 모두 함께 읽는다.

@@ -6,7 +6,7 @@ import { channelSessionName, compactedSince, coordinatorThreads, noteEnding, pen
 
 /**
  * 코디네이터의 채널 세션(10c-5). 채널마다 하나이고 끊지 않는다. 코디네이터에게 가는 말이 모두 이 세션으로 오고, 답은 그 말이 온 스레드에
- * 선다. 스레드의 차례가 끝나면 알림이 곧바로 이 세션에 닿는다. 쉬고 있으면 그 알림으로 깨우고, 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을
+ * 선다. 스레드의 턴이 끝나면 알림이 곧바로 이 세션에 닿는다. 쉬고 있으면 그 알림으로 실행하고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을
  * 한 차례로 넘긴다.
  *
  * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 리서처. 민지가 본문에 멘션 없이 남긴 말(m1)과 카피가 팀장에게 전한 말(m2 의 스레드).
@@ -33,12 +33,12 @@ describe("답이 설 스레드", () =>
         expect(replyThreadOf({ inbound: fromMinji })).toBe("m1");
     });
 
-    it("스레드의 에이전트가 coordinator.send 로 보낸 말이면 보낸 스레드다", () =>
+    it("스레드의 에이전트가 coordinator.send 로 보낸 메시지이면 보낸 스레드다", () =>
     {
         expect(replyThreadOf({ relay: fromCopy })).toBe("m2");
     });
 
-    it("알림으로 깨운 차례나 출처가 없는 말은 답이 어느 스레드에도 서지 않는다", () =>
+    it("알림으로 실행한 턴이나 출처가 없는 말은 답이 어느 스레드에도 서지 않는다", () =>
     {
         expect(replyThreadOf({})).toBeUndefined();
         expect(replyThreadOf(undefined)).toBeUndefined();
@@ -48,7 +48,7 @@ describe("답이 설 스레드", () =>
 
 describe("스레드가 끝났다는 알림", () =>
 {
-    it("아직 브리핑에 실리지 않은 알림은 마지막 브리핑 뒤에 쌓인 것이다. 도는 차례의 브리핑 앞에 온 알림은 그 차례가 받는다", () =>
+    it("아직 브리핑에 실리지 않은 알림은 마지막 브리핑 뒤에 쌓인 것이다. 실행되는 턴의 브리핑 앞에 온 알림은 그 턴이 받는다", () =>
     {
         const said: SessionEvent = { kind: "user.said", text: "정리해 줘", inbound: fromMinji };
 
@@ -57,24 +57,24 @@ describe("스레드가 끝났다는 알림", () =>
         expect(pendingNotes([said, note("n1", "시장 조사"), briefed])).toEqual([]);
     });
 
-    it("채널 세션이 쉬고 있으면 알림으로 곧바로 깨운다", () =>
+    it("채널 세션이 쉬고 있으면 알림으로 곧바로 실행한다", () =>
     {
         expect(wakesNow({ running: false, queued: 0, pending: 1 })).toBe(true);
     });
 
-    it("돌고 있으면 깨우지 않고, 그 차례가 끝난 뒤 대기열이 비었으면 쌓인 알림을 한 차례로 넘긴다. 쌓인 알림이 없으면 깨우지 않는다", () =>
+    it("실행되고 있으면 실행하지 않고, 그 턴이 끝난 뒤 대기열이 비었으면 쌓인 알림을 한 차례로 넘긴다. 쌓인 알림이 없으면 실행하지 않는다", () =>
     {
         expect(wakesNow({ running: true, queued: 0, pending: 2 })).toBe(false);
         expect(wakesNow({ running: false, queued: 0, pending: 2 })).toBe(true);
         expect(wakesNow({ running: false, queued: 0, pending: 0 })).toBe(false);
     });
 
-    it("대기열에 다음 말이 있으면 그 차례의 브리핑이 알림을 함께 받으므로 따로 깨우지 않는다", () =>
+    it("대기열에 다음 메시지가 있으면 그 턴의 브리핑이 알림을 함께 받으므로 따로 실행하지 않는다", () =>
     {
         expect(wakesNow({ running: false, queued: 1, pending: 2 })).toBe(false);
     });
 
-    it("알림에는 그 차례의 마지막 답을 싣고 길면 뒷부분을 줄인다. 실패로 끝났으면 답 대신 실패의 까닭을 싣는다", () =>
+    it("알림에는 그 턴의 마지막 답을 싣고 길면 뒷부분을 줄인다. 실패로 끝났으면 답 대신 실패의 이유를 싣는다", () =>
     {
         const ending = noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("가".repeat(1_000))]);
         const long = ending !== undefined && "reply" in ending ? ending.reply : "";
@@ -86,16 +86,16 @@ describe("스레드가 끝났다는 알림", () =>
         expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("턴 상한에 닿았어요", true)])).toEqual({ error: "턴 상한에 닿았어요" });
     });
 
-    it("답도 실패도 없이 끝난 차례(멈춤)는 알리지 않는다", () =>
+    it("답도 실패도 없이 끝난 턴(멈춤)은 알리지 않는다", () =>
     {
         expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, { kind: "turn.interrupted" }])).toBeUndefined();
         expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("  ")])).toBeUndefined();
     });
 });
 
-describe("압축 뒤 첫 차례", () =>
+describe("압축 뒤 첫 턴", () =>
 {
-    it("마지막 브리핑 뒤에 SDK 가 대화를 압축했으면(PreCompact · PostCompact 훅이나 compact_boundary) 압축 뒤 첫 차례다", () =>
+    it("마지막 브리핑 뒤에 SDK 가 대화를 압축했으면(PreCompact · PostCompact 훅이나 compact_boundary) 압축 뒤 첫 턴이다", () =>
     {
         expect(compactedSince([briefed, { kind: "hook", name: "PostCompact", input: {} }])).toBe(true);
         expect(compactedSince([briefed, { kind: "hook", name: "PreCompact", input: {} }])).toBe(true);
@@ -113,7 +113,7 @@ describe("스레드에 서는 코디네이터의 말", () =>
 {
     const timeline = (events: ReadonlyArray<SessionEvent>) => ({ startedAt: Date.parse("2026-11-05T05:00:00.000Z"), events: events.map((event, index) => ({ at: index * 1_000, event })) });
 
-    it("사람이 남긴 말과 그 차례의 마지막 답이 그 스레드에 코디네이터의 메시지로 선다. 전한 말은 전한 이의 말로 선다", () =>
+    it("사람이 남긴 말과 그 턴의 마지막 답이 그 스레드에 코디네이터의 메시지로 선다. 전한 말은 전한 이의 말로 선다", () =>
     {
         const threads = coordinatorThreads(timeline([
             { kind: "user.said", text: "이번 주 할 일을 정리해 줘", inbound: fromMinji },
@@ -134,14 +134,14 @@ describe("스레드에 서는 코디네이터의 말", () =>
         expect(threads.get("m2")?.lines.map((line) => [line.role, line.who])).toEqual([["relay", "카피"], ["coordinator", "팀장"]]);
     });
 
-    it("알림으로 깨운 차례의 답은 어느 스레드에도 서지 않는다", () =>
+    it("알림으로 실행한 턴의 답은 어느 스레드에도 서지 않는다", () =>
     {
         const threads = coordinatorThreads(timeline([note("n1", "시장 조사"), { kind: "user.said", text: "끝난 스레드를 확인해 줘" }, finished("요약을 고쳤어요.")]), "팀장");
 
         expect([...threads.keys()]).toEqual([]);
     });
 
-    it("그 스레드의 말로 도는 차례는 답하는 중, 대기열에 선 말은 기다리는 중이고, 실패로 끝났으면 실패다", () =>
+    it("그 스레드의 말로 실행되는 턴은 답하는 중, 대기열에 선 말은 기다리는 중이고, 실패로 끝났으면 실패다", () =>
     {
         const running = coordinatorThreads(timeline([{ kind: "user.said", text: "정리해 줘", inbound: fromMinji }, { kind: "user.queued", queueId: "q1", text: "근거를 받아 주세요", relay: fromCopy }]), "팀장");
         const failed = coordinatorThreads(timeline([{ kind: "user.said", text: "정리해 줘", inbound: fromMinji }, { kind: "session.failed", message: "멈췄어요" }]), "팀장");

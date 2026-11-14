@@ -23,7 +23,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
  * 코디네이터의 채널 세션(10c-5). 채널마다 하나이고 날마다 끊지 않는다. 코디네이터에게 가는 말이 모두 이 세션으로 오고, 스레드가 끝났다는 알림은
- * 곧바로 닿는다. 재생으로 돌린다.
+ * 곧바로 닿는다. 재생으로 실행한다.
  *
  * 마케팅팀: 팀장(코디네이터) · 카피. 디자인팀: 디자이너(코디네이터 없음). 알림팀 · 바쁜팀: 알림을 받는 팀장.
  */
@@ -32,7 +32,7 @@ const REPLIES = [
     { prompt: WAKE_TEXT, result: "끝난 스레드를 봤어요." },
 ];
 
-/** 승인을 기다리며 도는 차례의 말. 재생은 승인을 지금 사람에게 묻는다 */
+/** 승인을 기다리며 실행되는 턴의 말. 재생은 승인을 지금 사람에게 묻는다 */
 const ASKING = "파일을 고쳐 줘";
 
 const asking = [
@@ -124,7 +124,7 @@ describe("코디네이터의 채널 세션", () =>
         expect(eventsOf(sessionId)[0]).toEqual({ kind: "user.said", text: "근거 자료가 필요해요", relay: relay(1), options: { model: "opus-5.5" } });
     });
 
-    it("다시 보내면 날이 바뀌어도 그 세션을 잇고(도는 중이면 대기열), 꼬리표와 남긴 사람은 그 말에 그대로 실린다", async () =>
+    it("다시 보내면 날이 바뀌어도 그 세션을 잇고(실행되는 중이면 대기열), 꼬리표와 남긴 사람은 그 말에 그대로 실린다", async () =>
     {
         const info = infoOf(channels.marketing);
         const first = await channelSession(info, config);
@@ -226,7 +226,7 @@ describe("코디네이터의 채널 세션", () =>
 
 describe("스레드가 끝났다는 알림", () =>
 {
-    it("채널 세션이 없으면 차례 없이 열어 알림을 덧붙이고, 쉬고 있으니 곧바로 늘 같은 말(WAKE_TEXT)로 깨운다. 그 차례의 브리핑이 알림을 싣는다", async () =>
+    it("채널 세션이 없으면 턴 없이 열어 알림을 덧붙이고, 쉬고 있으니 곧바로 늘 같은 말(WAKE_TEXT)로 실행한다. 그 턴의 브리핑이 알림을 싣는다", async () =>
     {
         const info = infoOf(await staffed("알림", [cast.lead], cast.lead));
         const noted = await noteToChannel(info, note("가을 카피 초안"), config);
@@ -244,13 +244,13 @@ describe("스레드가 끝났다는 알림", () =>
         expect(briefed?.kind === "channel.briefed" ? briefed.text : "").toContain("- 14:00 [가을 카피 초안](/teams/t?thread=m3) · 카피\n  - 마지막 답: 썼어요.");
     });
 
-    it("채널 세션이 돌고 있으면 깨우지 않고, 그 차례가 끝난 뒤 그동안 쌓인 알림 둘을 한 차례로 함께 넘긴다", async () =>
+    it("채널 세션이 실행되고 있으면 실행하지 않고, 그 턴이 끝난 뒤 그동안 쌓인 알림 둘을 한 차례로 함께 넘긴다", async () =>
     {
         const info = infoOf(await staffed("바쁜", [cast.lead], cast.lead));
         const busy = await sendToChannel(info, { text: ASKING }, config);
         const sessionId = busy.kind === "missing" ? "" : busy.sessionId;
 
-        // ⚠ 첫 차례는 승인을 기다리며 돈다. 그 차례의 브리핑이 선 뒤에 온 알림은 다음 차례가 받는다
+        // ⚠ 첫 턴은 승인을 기다리며 실행된다. 그 턴의 브리핑이 선 뒤에 온 알림은 다음 턴이 받는다
         await vi.waitFor(() => expect(eventsOf(sessionId).some((event) => event.kind === "permission.asked")).toBe(true));
 
         const first = await noteToChannel(info, note("시장 조사"), config);
@@ -269,7 +269,7 @@ describe("스레드가 끝났다는 알림", () =>
         expect(briefings[0]).not.toContain("## 끝난 스레드");
     });
 
-    it("깨운 차례는 그 세션의 지난 차례와 같은 모델 · 노력 · 권한 방식으로 돈다. 사람이 채널에 남긴 말의 고를 것을 알림으로 깨운 차례가 잇는다", async () =>
+    it("실행한 턴은 그 세션의 지난 턴과 같은 모델 · 노력 · 권한 방식으로 실행된다. 사람이 채널에 남긴 말의 선택할 것을 알림으로 실행한 턴이 잇는다", async () =>
     {
         const info = infoOf(await staffed("이어 쓰기", [cast.lead], cast.lead));
         const chosen = { model: "sonnet-5", effort: "high", mode: "default" };
@@ -283,9 +283,9 @@ describe("스레드가 끝났다는 알림", () =>
         expect(eventsOf(sessionId).filter((event) => event.kind === "user.said").map((event) => (event.kind === "user.said" ? event.options : undefined))).toEqual([chosen, chosen]);
     });
 
-    it("처음 여는 채널 세션은 코디네이터 배포의 기본값으로 돈다", async () =>
+    it("처음 여는 채널 세션은 코디네이터 배포의 기본값으로 실행된다", async () =>
     {
-        const noted = await noteToChannel(infoOf(await staffed("처음 깨우기", [cast.lead], cast.lead)), note("근거 정리"), config);
+        const noted = await noteToChannel(infoOf(await staffed("처음 실행하기", [cast.lead], cast.lead)), note("근거 정리"), config);
         const sessionId = noted.kind === "noted" ? noted.sessionId : "";
 
         await settled(sessionId, 1);
@@ -293,7 +293,7 @@ describe("스레드가 끝났다는 알림", () =>
         expect(eventsOf(sessionId).find((event) => event.kind === "user.said")).toMatchObject({ options: { model: "opus-5.5" } });
     });
 
-    it("스레드 끝으로 깨운 차례는 사슬을 새로 센다. 연 말에 꼬리표가 없어 그 차례에서 처음 선 사슬이고, 팀장이 그 차례에서 세 번까지 전할 수 있다", async () =>
+    it("스레드 끝으로 실행한 턴은 사슬을 새로 센다. 연 말에 꼬리표가 없어 그 턴에서 처음 선 사슬이고, 팀장이 그 턴에서 세 번까지 전할 수 있다", async () =>
     {
         const info = infoOf(await staffed("사슬", [cast.lead], cast.lead));
         const noted = await noteToChannel(info, { ...note("시장 조사"), reply: "세 번째로 전한 말에 답했어요." }, config);

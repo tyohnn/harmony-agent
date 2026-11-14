@@ -4,10 +4,10 @@ import type { MarketplaceStore } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 앱 묶음 · 판 · 제출 · 심사의 사건 · 스토어의 목록(7c-2 ~ 7c-4). `postgres-store.ts` 가 같은 풀을 넘겨 펼친다.
+ * Postgres 장부의 앱 패키지 · 판 · 제출 · 심사의 이벤트 · 스토어의 목록(7c-2 ~ 7c-4). `postgres-store.ts` 가 같은 풀을 넘겨 펼친다.
  *
  * ⚠ 전역 표라 tenant_id 로 좁히지 않는다. 누가 무엇을 할 수 있는지는 커널이 판정한다.
- * ⚠ 차례는 메모리 장부와 같다. 같은 때면 번호를 바이트 차례(C)로 세운다.
+ * ⚠ 턴은 메모리 장부와 같다. 같은 때면 번호를 바이트 차례(C)로 세운다.
  */
 type Methods =
     | "saveBundle" | "getBundle" | "bundleByAppId" | "listBundles"
@@ -149,7 +149,7 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
 
             if (row === undefined)
             {
-                throw new Error("앱 묶음을 적지 못했어요.");
+                throw new Error("앱 패키지를 적지 못했어요.");
             }
 
             return { ok: true, bundle: toBundle(row) };
@@ -317,7 +317,7 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
 
         if (row === undefined)
         {
-            throw new Error("심사의 사건을 적지 못했어요.");
+            throw new Error("심사의 이벤트를 적지 못했어요.");
         }
 
         return toEvent(row);

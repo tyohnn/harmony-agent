@@ -67,7 +67,7 @@ describe("환경의 검사", () =>
         expect(memoryOf({ vcpus: 4 })).toBe(8192);
     });
 
-    it("금고 줄은 모든 앱이거나 고른 앱 번호의 목록이고, 같은 번호를 두 번 적거나 빈 번호를 적으면 고칠 곳이다", () =>
+    it("금고 줄은 모든 앱이거나 선택한 앱 번호의 목록이고, 같은 번호를 두 번 적거나 빈 번호를 적으면 고칠 곳이다", () =>
     {
         const listed = (appIds: Array<string>): EnvironmentDraft => ({ ...limited(), computer: { ...limited().computer, app_credentials: { type: "listed", app_ids: appIds } } });
 
@@ -123,7 +123,7 @@ describe("기본 환경과 새 환경", () =>
         expect(environmentIssues(draft)).toEqual([]);
     });
 
-    it("새 환경 양식은 Console 처럼 Limited 에 아무것도 허용하지 않은 채로 시작하고, 금고 줄도 고르지 않은 채로 시작한다", () =>
+    it("새 환경 양식은 Console 처럼 Limited 에 아무것도 허용하지 않은 채로 시작하고, 금고 줄도 선택하지 않은 채로 시작한다", () =>
     {
         const draft = blankEnvironmentDraft();
 
@@ -183,7 +183,7 @@ describe("환경의 호스팅과 메타데이터", () =>
         expect(decodeEnvironmentDraft({ ...limited(), hosting: "edge" })).toBeUndefined();
     });
 
-    it("메타데이터 열쇠는 영문 · 숫자로 시작하고 영문 · 숫자 · _ . : - 만 쓰며 64자까지다", () =>
+    it("메타데이터 키는 영문 · 숫자로 시작하고 영문 · 숫자 · _ . : - 만 쓰며 64자까지다", () =>
     {
         expect(kinds(withMetadata({ team: "ops", "cost-center.v2": "42", "a:b_c": "" }))).toEqual([]);
         expect(environmentIssues(withMetadata({ "팀": "ops" }))).toEqual([{ kind: "invalid_metadata_key", at: "metadata.0" }]);
@@ -194,7 +194,7 @@ describe("환경의 호스팅과 메타데이터", () =>
         expect(kinds(withMetadata({ " ": "x" }))).toEqual(["empty_metadata_key"]);
     });
 
-    it("열쇠는 대소문자만 달라도 겹친 것이다. 겹친 줄은 뒤의 것에 건다", () =>
+    it("키는 대소문자만 달라도 겹친 것이다. 겹친 줄은 뒤의 것에 건다", () =>
     {
         expect(metadataEntryIssues([["team", "a"], ["Team", "b"], ["owner", "c"]])).toEqual([{ kind: "duplicate_metadata_key", index: 1 }]);
         expect(environmentIssues(withMetadata({ team: "a", TEAM: "b" }))).toEqual([{ kind: "duplicate_metadata_key", at: "metadata.1" }]);

@@ -10,7 +10,7 @@ import { PERIODS, type ActivityFilter, type Period, ACTIVITY_OPTIONS } from "./f
 /**
  * 목록 위의 조건 줄. 왼쪽에 검색칸(이름 또는 정확한 번호), 오른쪽으로 「라벨 값 ▾」 꼴 알약이 늘어선다. 라벨은 흐리고 값은 밝다.
  *
- * ⚠ 알약은 값을 하나만 고른다(`FilterBar` 블록의 다중 선택과 다르다). Console 의 목록이 이 모양이라 따로 둔다.
+ * ⚠ 알약은 값을 하나만 선택한다(`FilterBar` 블록의 다중 선택과 다르다). Console 의 목록이 이 모양이라 따로 둔다.
  */
 export interface PillChoice<V extends string>
 {

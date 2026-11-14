@@ -40,7 +40,7 @@ describe("앱이 읽는 대화", () =>
         expect(read.messages).toEqual([{ role: "tool", tool_use_id: "t1", tool: "add_card", input: { title: "우유 사기" }, output: "카드를 만들었어요.", is_error: false, at: 90 }]);
     });
 
-    it("conversation.read 가 있으면 그 앱의 도구가 불린 차례의 사람 말과 답을 함께 돌려준다", () =>
+    it("conversation.read 가 있으면 그 앱의 도구가 호출된 턴의 사람 말과 답을 함께 돌려준다", () =>
     {
         const read = conversationFor(app(["conversation.read"]), events);
 
@@ -49,7 +49,7 @@ describe("앱이 읽는 대화", () =>
         expect(read.messages[0]).toEqual({ role: "user", text: "할 일 카드에 「우유 사기」를 만들어 줘", at: 50 });
     });
 
-    it("앱의 도구가 불리지 않은 차례는 conversation.read 가 있어도 돌려주지 않는다", () =>
+    it("앱의 도구가 호출되지 않은 턴은 conversation.read 가 있어도 돌려주지 않는다", () =>
     {
         const read = conversationFor(app(["conversation.read"]), events);
 

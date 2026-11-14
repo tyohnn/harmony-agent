@@ -8,13 +8,13 @@ import { join } from "node:path";
 import { config, COPY_PATTERN, repoRoot, run, SCREEN_DIRS, SCREEN_PATTERN } from "./context.mjs";
 import { raisedWithoutWhy } from "../../packages/shared/scripts/check-e2e.mjs";
 
-/** 아이콘을 직접 고르는 라이브러리다(config.icons.libraries). 화면은 디자인 시스템의 아이콘 이름만 쓴다 */
+/** 아이콘을 직접 선택하는 라이브러리다(config.icons.libraries). 화면은 디자인 시스템의 아이콘 이름만 쓴다 */
 export const ICON_LIBRARY = config.icons == null
     ? undefined
     : new RegExp(`from\\s+["'](${config.icons.libraries.join("|")})["']`);
 
 /**
- * 이번에 **더한 줄**에서 아이콘 라이브러리를 직접 부르는 자리를 찾는다. 이미 있던 import 는 세지 않는다.
+ * 이번에 **더한 줄**에서 아이콘 라이브러리를 직접 호출하는 자리를 찾는다. 이미 있던 import 는 세지 않는다.
  * 그것까지 막으면 그 파일을 고치는 PR 마다 남의 빚을 갚아야 한다. 추적하지 않는 새 파일은 통째로 더한 줄이다.
  */
 export const iconScan = (base, files) =>
@@ -103,7 +103,7 @@ const parseBudget = (text) =>
 const budgetTotal = (budget) => (budget === undefined ? undefined : Object.values(budget).reduce((sum, entry) => sum + entry.tests, 0));
 
 /**
- * e2e 테스트 수가 장부를 넘지 않는가(config.e2eBudget). 바뀐 파일과 상관없이 늘 돈다. 늘어난 스펙은 장부를 손으로 고쳐야 지나가므로
+ * e2e 테스트 수가 장부를 넘지 않는가(config.e2eBudget). 바뀐 파일과 상관없이 늘 실행된다. 늘어난 스펙은 장부를 손으로 고쳐야 지나가므로
  * 그 고침이 PR 의 차이에 드러난다. 기준 브랜치의 장부와 견준 합계를 함께 적어, 이 PR 이 e2e 를 몇 개 더하거나 걷었는지 표에서 보인다.
  * 기준 브랜치보다 늘린 줄에 `why` 가 없으면 실패한다(`raisedWithoutWhy`).
  */

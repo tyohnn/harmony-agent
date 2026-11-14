@@ -38,7 +38,7 @@ export const formatInput = (input: Readonly<Record<string, unknown>>): string =>
 
 const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 
-/** 더 넓은 자리에 쓰는 물음의 제목. 어디에 쓰려는지를 그 자리의 이름으로 묻는다 */
+/** 더 넓은 자리에 쓰는 질문의 제목. 어디에 쓰려는지를 그 자리의 이름으로 묻는다 */
 const wideningTitle = (widening: Widening): string =>
 {
     switch (widening.place)
@@ -57,7 +57,7 @@ const wideningTitle = (widening: Widening): string =>
 };
 
 /**
- * 더 넓은 자리에 쓰는 물음에 함께 보이는 한 줄. DM 은 그 사람만 보는 대화라서, 허락하면 무엇이 달라지는지(다른 사람도 본다)를 알린다.
+ * 더 넓은 자리에 쓰는 질문에 함께 보이는 한 줄. DM 은 그 사람만 보는 대화라서, 허락하면 무엇이 달라지는지(다른 사람도 본다)를 알린다.
  * 화면의 글이라 해요체다.
  */
 export const WIDENING_NOTE = "다른 사람도 볼 수 있는 자리예요.";
@@ -103,7 +103,7 @@ export const approvalTitle = (toolName: string, input: Readonly<Record<string, u
 const APPROVAL_FIELDS: ReadonlyArray<readonly [string, string]> = [
     ["file_path", "파일"],
     ["command", "명령"],
-    ["old_string", "지울 글"],
+    ["old_string", "삭제할 글"],
     ["new_string", "넣을 글"],
     ["content", "내용"],
     ["url", "주소"],
@@ -115,7 +115,7 @@ export interface ApprovalItem
     readonly value: string;
 }
 
-/** 더 넓은 자리에 쓰는 물음이 먼저 보이는 칸: 쓰려는 파일, 남기려는 말의 앞부분 */
+/** 더 넓은 자리에 쓰는 질문이 먼저 보이는 칸: 쓰려는 파일, 남기려는 말의 앞부분 */
 const wideningItems = (widening: Widening | undefined): ReadonlyArray<ApprovalItem> =>
     widening === undefined
         ? []
@@ -125,7 +125,7 @@ const wideningItems = (widening: Widening | undefined): ReadonlyArray<ApprovalIt
         ];
 
 /**
- * ⚠ 더 넓은 자리에 쓰는 물음(`widening`)이면 쓰려는 파일이나 말을 먼저 보이고, 도구 입력의 파일 칸은 겹치므로 빼고 나머지(내용 등)를 보인다.
+ * ⚠ 더 넓은 자리에 쓰는 질문(`widening`)이면 쓰려는 파일이나 말을 먼저 보이고, 도구 입력의 파일 칸은 겹치므로 빼고 나머지(내용 등)를 보인다.
  */
 export const approvalItems = (input: Readonly<Record<string, unknown>>, options: { readonly full?: boolean } = {}, widening?: Widening): ReadonlyArray<ApprovalItem> =>
     [...wideningItems(widening), ...APPROVAL_FIELDS.filter(([key]) => !(key === "file_path" && widening?.file !== undefined)).flatMap(([key, label]) =>
@@ -148,7 +148,7 @@ export const approvalItems = (input: Readonly<Record<string, unknown>>, options:
 const flat = (text: string): string => text.replace(/\s+/g, " ");
 
 /**
- * 사건 사이드 패널의 한 줄. 개발 도구라 사건의 이름(`kind`)을 그대로 보이고, 옆에 무엇에 대한 사건인지 짧게 붙인다.
+ * 이벤트 사이드 패널의 한 줄. 개발 도구라 이벤트의 이름(`kind`)을 그대로 보이고, 옆에 무엇에 대한 이벤트인지 짧게 붙인다.
  */
 export const eventDetail = (event: SessionEvent): string =>
 {
@@ -184,7 +184,7 @@ export const eventDetail = (event: SessionEvent): string =>
         case "turn.interrupted":
             return "멈춤";
         case "turn.sliced":
-            return event.reason === "approval" ? "사람의 답을 기다리며 멈춤" : `조각 끝 · 다시 부를 호출 ${event.retry.length}개`;
+            return event.reason === "approval" ? "사람의 답을 기다리며 멈춤" : `조각 끝 · 다시 보낼 호출 ${event.retry.length}개`;
         case "app.widget":
             return `${event.appId} · ${event.tool}`;
         case "app.state":
@@ -258,7 +258,7 @@ const commonLines = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): number
 /**
  * 고치기 전과 뒤의 글에서 넣은 줄과 삭제한 줄을 센다. git 의 numstat 처럼 같은 줄은 세지 않는다.
  *
- * ⚠ **지울 글을 통째로 삭제한 줄로 세지 않는다.** 모델은 고칠 자리를 하나로 집으려고 앞뒤의 줄을 지울 글에 함께 넣는다. 그 줄까지
+ * ⚠ **삭제할 글을 통째로 삭제한 줄로 세지 않는다.** 모델은 고칠 자리를 하나로 집으려고 앞뒤의 줄을 삭제할 글에 함께 넣는다. 그 줄까지
  *    세면 한 줄을 더한 편집이 「+3 −2」가 된다. 앞뒤의 같은 줄을 떼고, 남은 가운데에서 공통 부분열을 뺀다.
  */
 const lineDiff = (before: string, after: string): { readonly added: number; readonly removed: number } =>
@@ -287,7 +287,7 @@ const lineDiff = (before: string, after: string): { readonly added: number; read
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** 호출 하나가 바꾼 줄 수. 만들기는 모두 넣은 줄이고, 편집은 지울 글과 넣을 글을 견준다 */
+/** 호출 하나가 바꾼 줄 수. 만들기는 모두 넣은 줄이고, 편집은 삭제할 글과 넣을 글을 견준다 */
 const changedLines = (call: SummaryCall): { readonly added: number; readonly removed: number } =>
 {
     const { input } = call;

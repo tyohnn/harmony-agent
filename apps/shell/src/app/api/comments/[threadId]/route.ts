@@ -4,7 +4,7 @@ import { bodyOf, commentResponse } from "../../_lib/comments";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 스레드 하나(2026-11-09, 2a). `PATCH { resolved }` 는 해결하거나 다시 열고(그 세션을 보는 누구나), `DELETE` 는 스레드를 지운다(연 사람만, 남이면 403).
+ * 스레드 하나(2026-11-09, 2a). `PATCH { resolved }` 는 해결하거나 다시 열고(그 세션을 보는 누구나), `DELETE` 는 스레드를 삭제한다(연 사람만, 남이면 403).
  */
 export const PATCH = asPerson(async (request, { params }: { params: Promise<{ threadId: string }> }, kernel): Promise<Response> =>
 {

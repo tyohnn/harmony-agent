@@ -28,10 +28,10 @@ import { realTurn } from "./turn-real";
 import { openInstanceSession } from "./turns";
 
 /**
- * 「항상 허용」의 규칙은 장부에 (조직, 자리, 허락한 사람)마다 두고, 차례는 작업 폴더의 설정을 읽지 않는다
- * (2026-11-11, `docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
+ * 「항상 허용」의 규칙은 장부에 (조직, 자리, 허락한 사람)마다 두고, 턴은 작업 폴더의 설정을 읽지 않는다
+ * (2026-11-11, `docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
  *
- * 실물 차례의 몸통(`realTurn`)을 가짜 SDK 로 돌린다. 승인은 창이 부르는 `answer` 로 답하고, 실행기에 넘어간 차례 명세와 SDK 가 받은 옵션 · 승인의 답을 본다.
+ * 실물 턴의 몸통(`realTurn`)을 가짜 SDK 로 실행한다. 승인은 창이 호출하는 `answer` 로 답하고, 실행기에 넘어간 턴 명세와 SDK 가 받은 옵션 · 승인의 답을 본다.
  * 나는 조직의 소유자이고 동료는 구성원이다. 둘 다 콘텐츠 팀의 채널을 본다. 팀장은 그 팀의 코디네이터, 조사는 팀원이다.
  */
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -52,7 +52,7 @@ const cast = { writer: "", lead: "", researcher: "", clerk: "", team: "" };
 
 const usage: SDKControlGetContextUsageResponse = JSON.parse("{\"categories\":[],\"totalTokens\":10,\"maxTokens\":100,\"rawMaxTokens\":100,\"percentage\":10,\"gridRows\":[],\"model\":\"m\",\"memoryFiles\":[],\"mcpTools\":[],\"agents\":[],\"isAutoCompactEnabled\":false,\"apiUsage\":null}");
 
-/** 녹취에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 차례를 끝낸다 */
+/** 녹취에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 턴을 끝낸다 */
 const recordedResult = (): SDKMessage =>
 {
     const decoded = decodeRecording(readFileSync(join(repo, "recordings", "20261105-042952.jsonl"), "utf8"), { cwd: temp.root, root: repo });
@@ -66,16 +66,16 @@ const recordedResult = (): SDKMessage =>
     return JSON.parse(JSON.stringify(raw));
 };
 
-/** 명령 하나를 묻고 끝나는 차례. SDK 가 그 명령의 허용 규칙을 「항상 허용」으로 제안한다 */
+/** 명령 하나를 묻고 끝나는 턴. SDK 가 그 명령의 허용 규칙을 「항상 허용」으로 제안한다 */
 const asking = (suggestion: PermissionUpdate = NODE_RULE): ReadonlyArray<FakeStep> => [
     { kind: "permission", toolName: "Bash", toolUseId: randomUUID(), input: { command: "node src/index.js" }, suggestions: [suggestion] },
     { kind: "message", message: result },
 ];
 
-/** 묻지 않고 끝나는 차례 */
+/** 묻지 않고 끝나는 턴 */
 const quiet = (): ReadonlyArray<FakeStep> => [{ kind: "message", message: result }];
 
-/** 실행기에 넘어간 차례 명세를 모은다 */
+/** 실행기에 넘어간 턴 명세를 모은다 */
 const capturing = (host: RunnerHost, specs: Array<TurnSpec>): RunnerHost => ({
     ...host,
     open: (seat, env) =>
@@ -105,7 +105,7 @@ interface Ran
     readonly events: ReadonlyArray<SessionEvent>;
 }
 
-/** 그 차례의 `nth` 번째 승인 물음이 설 때까지 기다린다 */
+/** 그 턴의 `nth` 번째 승인 질문이 설 때까지 기다린다 */
 const askedIn = async (events: () => ReadonlyArray<SessionEvent>, nth: number): Promise<string> =>
 {
     for (let tries = 0; tries < 500; tries += 1)
@@ -120,12 +120,12 @@ const askedIn = async (events: () => ReadonlyArray<SessionEvent>, nth: number): 
         await new Promise((resolve) => setTimeout(resolve, 10));
     }
 
-    throw new Error("승인 물음이 서지 않았어요.");
+    throw new Error("승인 질문이 서지 않았어요.");
 };
 
 /**
- * 실물 차례 하나를 돌린다. `starter` 는 그 말을 한 사람이고(창에서 보낸 이 `by`, 채널에 남긴 사람 `inbound`), 없으면 시스템이 깨운 차례다.
- * `decide` 를 주면 승인 물음이 설 때마다 그 사람의 이름으로 차례대로 답한다.
+ * 실물 턴 하나를 실행한다. `starter` 는 그 말을 한 사람이고(창에서 보낸 이 `by`, 채널에 남긴 사람 `inbound`), 없으면 시스템이 실행한 턴이다.
+ * `decide` 를 주면 승인 질문이 설 때마다 그 사람의 이름으로 차례대로 답한다.
  */
 const run = async (
     sessionId: string,
@@ -171,12 +171,12 @@ const dmWith = async (instanceId: string): Promise<string> => (await openInstanc
 
 beforeAll(async () =>
 {
-    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹취는 이 장면이 재는 것이 아니라 끈다. 모델도 부르지 않는다(가짜 SDK)
+    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹취는 이 장면이 재는 것이 아니라 끈다. 모델도 호출하지 않는다(가짜 SDK)
     vi.stubEnv("KERNEL_TURN_PROXY", "off");
     vi.stubEnv("KERNEL_SEAT_DRIVE", "off");
     vi.stubEnv("KERNEL_RECORD", "off");
     temp = tempRoot("kernel-permission-rules-");
-    me = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "real", CLAUDE_API_KEY: "열쇠" }, temp.root);
+    me = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "real", CLAUDE_API_KEY: "키" }, temp.root);
     colleague = kernelFor(me.tenantId, COLLEAGUE_PRINCIPAL, me);
     system = { ...me, principal: systemPrincipal("channel") };
     result = recordedResult();
@@ -201,7 +201,7 @@ afterAll(() =>
 
 describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔다", () =>
 {
-    it("「항상 허용」으로 답하면 그 규칙이 장부에 적히고, 같은 사람이 같은 자리에서 연 다음 차례의 명세에 실린다", async () =>
+    it("「항상 허용」으로 답하면 그 규칙이 장부에 적히고, 같은 사람이 같은 자리에서 연 다음 턴의 명세에 실린다", async () =>
     {
         const dm = await dmWith(cast.writer);
         const seat = `${cast.writer}/dm:${LOCAL_USER.id}`;
@@ -209,7 +209,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
 
         expect(first.events.find((event) => event.kind === "permission.asked")).toMatchObject({ toolName: "Bash", canAlwaysAllow: true, rules: [{ toolName: "Bash", ruleContent: "node src/index.js" }] });
         expect(first.spec?.settings.permissions).toBeUndefined();
-        // ⚠ SDK 에는 그 차례 안에서만 쓰이게 돌려준다. 작업 폴더의 설정 파일에 적지 않는다
+        // ⚠ SDK 에는 그 턴 안에서만 쓰이게 돌려준다. 작업 폴더의 설정 파일에 적지 않는다
         expect(first.permissions).toEqual([{ behavior: "allow", updatedInput: { command: "node src/index.js" }, updatedPermissions: [{ ...NODE_RULE, destination: "session" }] }]);
         expect(await rulesOf(seat, ME)).toEqual([{ toolName: "Bash", ruleContent: "node src/index.js" }]);
 
@@ -219,7 +219,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect(second.options?.settings).toMatchObject({ permissions: { allow: ["Bash(node src/index.js)"] } });
     });
 
-    it("「허용」으로만 답하면 장부에 적지 않고 다음 차례에 실리지 않는다", async () =>
+    it("「허용」으로만 답하면 장부에 적지 않고 다음 턴에 실리지 않는다", async () =>
     {
         const dm = await dmWith(cast.clerk);
         const once = await run(dm, { by: ME }, asking(), { decision: "allow", as: me });
@@ -229,7 +229,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toBeUndefined();
     });
 
-    it("같은 자리라도 다른 사람이 시작한 차례에는 실리지 않는다 — 승인은 그 차례를 시작한 사람의 것이다", async () =>
+    it("같은 자리라도 다른 사람이 시작한 턴에는 실리지 않는다 — 승인은 그 턴을 시작한 사람의 것이다", async () =>
     {
         const channel = (await openInstanceSession(cast.lead, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
         const seat = `${cast.lead}/team:${cast.team}`;
@@ -241,14 +241,14 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect((await run(channel, { inbound: { person: COLLEAGUE } }, quiet())).spec?.settings.permissions).toBeUndefined();
         expect((await run(channel, { inbound: { person: ME } }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
 
-        // 동료가 제 차례에서 허락한 규칙은 동료의 줄에만 쌓인다
+        // 동료가 제 턴에서 허락한 규칙은 동료의 줄에만 쌓인다
         await run(channel, { inbound: { person: COLLEAGUE } }, asking(TEST_RULE), { decision: "always", as: colleague });
 
         expect((await run(channel, { inbound: { person: COLLEAGUE } }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(npm test)"] });
         expect((await run(channel, { inbound: { person: ME } }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
     });
 
-    it("시스템이 깨운 차례에는 실리지 않는다", async () =>
+    it("시스템이 실행한 턴에는 실리지 않는다", async () =>
     {
         const channel = (await openInstanceSession(cast.researcher, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
         const seat = `${cast.researcher}/team:${cast.team}`;
@@ -258,12 +258,12 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect((await run(channel, {}, quiet())).spec?.settings.permissions).toBeUndefined();
     });
 
-    it("차례를 시작한 사람이 없는 차례의 물음은 항상 허용할 수 없다", async () =>
+    it("턴을 시작한 사람이 없는 턴의 질문은 항상 허용할 수 없다", async () =>
     {
         const channel = (await openInstanceSession(cast.researcher, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
         const seat = `${cast.researcher}/team:${cast.team}`;
         const before = await rulesOf(seat, ME);
-        // 시작한 사람이 없는 차례의 물음은 그 세션을 보는 사람이 답하지만, 적을 사람이 없어 「항상 허용」을 두지 않는다
+        // 시작한 사람이 없는 턴의 질문은 그 세션을 보는 사람이 답하지만, 적을 사람이 없어 「항상 허용」을 두지 않는다
         const woken = await run(channel, {}, asking(TEST_RULE), { decision: "always", as: me });
         const asked = woken.events.find((event) => event.kind === "permission.asked");
 
@@ -274,7 +274,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect(await rulesOf(seat, ME)).toEqual(before);
     });
 
-    it("받을 규칙은 물음(permission.asked)에 실리고, 항상 허용으로 답하면 그 규칙만 장부에 적힌다 — 실행기가 답 뒤에 다른 제안을 보내도", async () =>
+    it("받을 규칙은 질문(permission.asked)에 실리고, 항상 허용으로 답하면 그 규칙만 장부에 적힌다 — 실행기가 답 뒤에 다른 제안을 보내도", async () =>
     {
         const dm = await dmWith(cast.writer);
         const seat = `${cast.writer}/dm:${LOCAL_USER.id}`;
@@ -293,7 +293,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect(await rulesOf(seat, ME)).toEqual([...before, { toolName: "Bash", ruleContent: "npm run build" }]);
     });
 
-    it("받을 규칙이 없으면 항상 허용할 수 없는 물음으로 선다", async () =>
+    it("받을 규칙이 없으면 항상 허용할 수 없는 질문으로 선다", async () =>
     {
         const dm = await dmWith(cast.clerk);
         const input = { file_path: "notes.txt", old_string: "hello", new_string: "bye" };
@@ -311,7 +311,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect(await rulesOf(`${cast.clerk}/dm:${LOCAL_USER.id}`, ME)).toEqual([]);
     });
 
-    it("더 넓은 자리에 쓰는 물음에는 지금처럼 「항상 허용」이 없다", async () =>
+    it("더 넓은 자리에 쓰는 질문에는 지금처럼 「항상 허용」이 없다", async () =>
     {
         const dm = await dmWith(cast.researcher);
         const seat = `${cast.researcher}/dm:${LOCAL_USER.id}`;
@@ -331,7 +331,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toBeUndefined();
     });
 
-    it("시스템 도구(os)를 가리키는 규칙은 다른 물음에 실려 와도 장부에 적지 않는다", async () =>
+    it("시스템 도구(os)를 가리키는 규칙은 다른 질문에 실려 와도 장부에 적지 않는다", async () =>
     {
         const dm = await dmWith(cast.lead);
         const smuggled: PermissionUpdate = { type: "addRules", rules: [{ toolName: "mcp__os__drive_write" }, { toolName: "mcp__os" }, { toolName: "Bash", ruleContent: "ls" }], behavior: "allow", destination: "localSettings" };
@@ -341,14 +341,14 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect(await rulesOf(`${cast.lead}/dm:${LOCAL_USER.id}`, ME)).toEqual([{ toolName: "Bash", ruleContent: "ls" }]);
     });
 
-    it("조직이 승인 필요로 정한 도구의 규칙은 장부에 있어도 차례에 싣지 않는다", async () =>
+    it("조직이 승인 필요로 정한 도구의 규칙은 장부에 있어도 턴에 싣지 않는다", async () =>
     {
         const id = randomUUID();
         const seat = `session/${id}`;
         const page = { toolName: "mcp__notion__create_page" };
         const suggestion: PermissionUpdate = { type: "addRules", rules: [page], behavior: "allow", destination: "localSettings" };
 
-        // ⚠ 앱 서버에는 닿지 않는다. 조직이 정한 「승인 필요」는 도구 목록을 읽지 못한 차례에도 걸린다(`app-turn.ts`)
+        // ⚠ 앱 서버에는 닿지 않는다. 조직이 정한 「승인 필요」는 도구 목록을 읽지 못한 턴에도 걸린다(`app-turn.ts`)
         await installApp({ id: "notion", name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, me);
         await me.store.createSession({ id, tenantId: me.tenantId, header: { kind: "header", version: 1, prompt: "node 를 실행해 줘", model: "m", recordedAt: new Date().toISOString(), sdkVersion: "0", mode: "real" }, createdAt: new Date().toISOString(), openedBy: LOCAL_USER.id });
         await me.store.rememberPermissionRules(me.tenantId, seat, LOCAL_USER.id, [page, { toolName: "Bash", ruleContent: "node src/index.js" }], new Date().toISOString());
@@ -357,7 +357,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }], me);
 
         expect((await run(id, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
-        // 그 도구의 물음에도 「항상 허용」을 두지 않는다
+        // 그 도구의 질문에도 「항상 허용」을 두지 않는다
         const asked = await run(id, { by: ME }, [
             { kind: "permission", toolName: page.toolName, toolUseId: randomUUID(), input: { title: "t" }, suggestions: [suggestion] },
             { kind: "message", message: result },
@@ -368,7 +368,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect(await deleteSession(id, me)).toBe(true);
     });
 
-    it("정의가 늘 묻기로 정한 도구의 규칙은 장부에 있어도 차례에 싣지 않는다", async () =>
+    it("정의가 늘 묻기로 정한 도구의 규칙은 장부에 있어도 턴에 싣지 않는다", async () =>
     {
         const careful = (await hire((await createAgent(withToolChoice(blankConfig("신중"), "bash", "always_ask"), me)).id, { name: "신중" }, me))?.id ?? "";
         const dm = await dmWith(careful);
@@ -378,7 +378,7 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["WebFetch(domain:example.com)"] });
     });
 
-    it("규칙 하나를 거두면 그 줄만 사라지고, 그 사람이 시작한 다음 차례가 다시 묻는다", async () =>
+    it("규칙 하나를 거두면 그 줄만 사라지고, 그 사람이 시작한 다음 턴이 다시 묻는다", async () =>
     {
         const scribe = await hired("필경사");
         const dm = await dmWith(scribe);
@@ -390,12 +390,12 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
 
         expect(await revokeMyPermissionRule(me, { seat, toolName: "Bash", ruleContent: "node src/index.js" })).toBe("revoked");
 
-        // ⚠ 차례를 열 때마다 장부를 읽으므로 거둔 다음 차례의 설정에는 그 규칙이 없다. SDK 는 그 명령을 다시 묻는다
+        // ⚠ 턴을 열 때마다 장부를 읽으므로 거둔 다음 턴의 설정에는 그 규칙이 없다. SDK 는 그 명령을 다시 묻는다
         expect(await rulesOf(seat, ME)).toEqual([{ toolName: "Bash", ruleContent: "npm test" }]);
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(npm test)"] });
     });
 
-    it("배포 없는 세션을 지우면 그 세션의 자리에 적은 규칙도 지운다", async () =>
+    it("배포 없는 세션을 삭제하면 그 세션의 자리에 적은 규칙도 삭제한다", async () =>
     {
         const id = randomUUID();
 
@@ -409,9 +409,9 @@ describe("「항상 허용」의 규칙은 장부에 자리와 사람마다 둔�
     });
 });
 
-describe("차례가 읽는 설정", () =>
+describe("턴이 읽는 설정", () =>
 {
-    it("차례는 작업 폴더의 설정을 읽지 않는다. 작업 폴더에 CLAUDE.md 나 .claude/settings.json 이 있어도 명세의 설정만 쓴다", async () =>
+    it("턴은 작업 폴더의 설정을 읽지 않는다. 작업 폴더에 CLAUDE.md 나 .claude/settings.json 이 있어도 명세의 설정만 쓴다", async () =>
     {
         const dm = await dmWith(cast.clerk);
         const cwd = (await loadSession(dm, me))?.places.cwd ?? "";

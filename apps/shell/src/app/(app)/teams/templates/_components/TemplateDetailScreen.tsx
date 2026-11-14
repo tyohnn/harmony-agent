@@ -33,9 +33,9 @@ import { TemplateScheduleTab, TemplateSpaceTab } from "./TemplateScheduleTab";
  * 「넣기」와 「…」(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 템플릿 · 판 내력).
  *
  * ⚠ 구성 · 팀원 · 일정 · 공간 템플릿은 한 초안을 함께 고친다. 고친 것이 있으면 아래에 저장 줄이 서고, 저장하면 새 판이 선다.
- * ⚠ 「버전」에서 지난 판을 고르면 네 탭이 모두 그 판을 읽기만 한다. 「원본」은 그 판의 템플릿 JSON 전체다.
+ * ⚠ 「버전」에서 지난 판을 선택하면 네 탭이 모두 그 판을 읽기만 한다. 「원본」은 그 판의 템플릿 JSON 전체다.
  * ⚠ 「넣기」는 저장한 판을 넣는다. 저장하지 않은 고침은 넣지 않는다.
- * ⚠ 템플릿을 지우는 연산은 장부에 없어 메뉴에 세우지 않는다.
+ * ⚠ 템플릿을 삭제하는 연산은 장부에 없어 메뉴에 세우지 않는다.
  */
 type Tab = TemplateTab | "history";
 
@@ -73,7 +73,7 @@ function Notice({ notice, issues, template, onGo }: { readonly notice: string | 
     );
 }
 
-/** 템플릿이 오기 전의 상세. 같은 틀에 「넣기」와 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
+/** 템플릿이 오기 전의 상세. 같은 프레임에 「넣기」와 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
 export function TemplateDetailPending()
 {
     return (
@@ -102,7 +102,7 @@ export function TemplateDetailScreen({ detail }: { readonly detail: Sent<Templat
     if (!detail.ok)
     {
         return detail.status === 404
-            ? <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />
+            ? <EmptyState className="h-full" title="템플릿이 없어요" description="삭제됐거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />
             : <EmptyState className="h-full" title="템플릿을 읽지 못했어요" description={detail.error} action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
     }
 

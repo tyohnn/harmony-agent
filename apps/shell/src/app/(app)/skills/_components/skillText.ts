@@ -73,7 +73,7 @@ export const setSkillField = (text: string, key: string, value: string): string 
     return `---\n${lines.join("\n")}\n---\n${text.slice(found[0].length)}`;
 };
 
-/** 새 스킬의 `SKILL.md` 틀. 앞머리는 이름과 설명이고 본문은 예시 글이다 */
+/** 새 스킬의 `SKILL.md` 프레임. 앞머리는 이름과 설명이고 본문은 예시 글이다 */
 export const skillTemplate = (name: string, description: string): string =>
     `---\nname: ${name === "" ? "my-skill" : name}\ndescription: ${description === "" ? DEFAULT_DESCRIPTION : description}\n---\n\n${DEFAULT_BODY}`;
 

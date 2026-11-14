@@ -13,7 +13,7 @@ import { validTimezone } from "./cron";
  * ⚠ 스레드 하나의 상세 파일(`.channel/스레드/`)은 두지 않는다(10c-4). 스레드의 상세는 장부의 메시지가 원본이고 `channel.read` 로 읽는다.
  *
  * ⚠ **토큰은 어림으로 센다.** 도메인은 모델의 토크나이저를 모르므로 글자 수로 어림한다(`roughTokens`). 상한은 모두 이 어림으로 잰다.
- * ⚠ 날짜는 그 채널의 시간대로 센다. 서버가 UTC 로 돌아도 서울의 밤 11시에 끝난 스레드는 그날 일지에 선다.
+ * ⚠ 날짜는 그 채널의 시간대로 센다. 서버가 UTC 로 실행돼도 서울의 밤 11시에 끝난 스레드는 그날 일지에 선다.
  */
 export const CHANNEL_DIR = ".channel";
 
@@ -172,7 +172,7 @@ export const ChannelSettings = Schema.Struct({
 
 export type ChannelSettings = typeof ChannelSettings.Type;
 
-/** 채널의 하루: 일지의 날짜를 셀 시간대. 설정을 읽지 못했으면 기본값으로 돌고 `issue` 에 까닭을 싣는다 */
+/** 채널의 하루: 일지의 날짜를 셀 시간대. 설정을 읽지 못했으면 기본값으로 실행되고 `issue` 에 이유를 싣는다 */
 export interface ChannelRhythm
 {
     readonly timezone: string;
@@ -198,7 +198,7 @@ const parsed = (raw: string): unknown =>
 /**
  * 설정 파일의 글로 채널의 하루를 정한다. 파일이 없으면 기본값(서울)이다.
  *
- * ⚠ 틀린 설정은 기본값으로 돈다. 사람이 파일을 잘못 고쳤다고 일지가 멈추면 그날 일이 사라진다.
+ * ⚠ 틀린 설정은 기본값으로 실행된다. 사람이 파일을 잘못 고쳤다고 일지가 멈추면 그날 일이 사라진다.
  */
 export const rhythmOf = (raw: string | undefined): ChannelRhythm =>
 {

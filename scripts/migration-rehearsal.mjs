@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
 /**
- * 데이터가 든 DB 에 이번 PR 의 마이그레이션을 미리 부어 보는 리허설이다. `pr:check` 의 「리허설」 칸이 이것을 부르고,
- * 혼자 부를 수도 있다.
+ * 데이터가 든 DB 에 이번 PR 의 마이그레이션을 미리 부어 보는 리허설이다. `pr:check` 의 「리허설」 칸이 이것을 호출하고,
+ * 혼자 호출할 수도 있다.
  *
- *   node scripts/migration-rehearsal.mjs                 # 스냅샷이 낡았으면 새로 뜨고 리허설을 돈다
+ *   node scripts/migration-rehearsal.mjs                 # 스냅샷이 낡았으면 새로 뜨고 리허설을 실행한다
  *   node scripts/migration-rehearsal.mjs --refresh       # 스냅샷을 새로 뜬다
- *   node scripts/migration-rehearsal.mjs --keep          # 끝난 뒤 리허설 DB 를 지우지 않는다(손으로 들여다볼 때)
+ *   node scripts/migration-rehearsal.mjs --keep          # 끝난 뒤 리허설 DB 를 삭제하지 않는다(손으로 들여다볼 때)
  *
  * 왜 있나. 마이그레이션을 `supabase start` 의 빈 DB 에서만 재면, 마이그레이션 밖에서 생긴 뷰 · 행이 칸 삭제나 제약을 막는 일을
  * 반영 날에야 만난다. Supabase 브랜치는 데이터를 복사하지 않으므로 그 길로도 잡히지 않는다.
@@ -22,11 +22,11 @@
  *              auth · storage 는 시드 DB 에서 모양만 떠 오고, 원격의 장부에 있는 마이그레이션을 차례로 붓고, 마이그레이션
  *              밖에서 원격에 생긴 표 · 뷰 · 함수(drift)를 모양만 세운 다음 가린 행을 붓는다
  *   3. 리허설   원격의 장부에 없는 마이그레이션만 파일마다 한 트랜잭션으로 붓는다. 막히면 파일 · 줄 · 그 SQL 문 · 원인을 적는다
- *   4. 두 단계 삭제 규칙  이번 PR 의 마이그레이션이 칸을 지우거나 이름을 바꾸는데 직전 코드(base 브랜치)가 그 칸을 읽고
+ *   4. 두 단계 삭제 규칙  이번 PR 의 마이그레이션이 칸을 삭제하거나 이름을 바꾸는데 직전 코드(base 브랜치)가 그 칸을 읽고
  *              있었으면 경고한다. 칸을 빨갛게 만들지 않는다
  *
  * ⚠ **가린 값이라도 스냅샷을 저장소 · PR · 아티팩트에 올리지 않는다.** 가리기는 받아 오는 프로세스 안에서 디스크에 쓰기 전에
- *    하고, 가린 값을 만드는 열쇠(salt)는 스냅샷마다 새로 뽑아 어디에도 남기지 않는다. 원래 값은 디스크에 닿지 않는다.
+ *    하고, 가린 값을 만드는 키(salt)는 스냅샷마다 새로 뽑아 어디에도 남기지 않는다. 원래 값은 디스크에 닿지 않는다.
  * ⚠ **`rehearsal.structureOnlySchemas` 의 스키마는 행을 받지 않고 모양만 세운다.** 너무 크거나 가리지 않은 원본을 담은
  *    스키마를 적는다. 뷰가 칸 삭제를 막는 데는 모양만 있으면 된다.
  * ⚠ **역할(role)은 클러스터에 하나다.** 시드 DB 가 이미 만든 역할을 마이그레이션이 가드 없이 `create role` 하면 둘째 DB 에서
@@ -69,7 +69,7 @@ export * from "./migration-rehearsal/sql.mjs";
  *
  *   until        이 판부터는 원격이 아직 붓지 않은 것으로 본다
  *   skip         붓지 않고 건너뛸 파일
- *   beforeApply  행을 부은 뒤, 붓지 않은 마이그레이션을 붓기 전에 돌릴 SQL. 그날의 drift 를 되살릴 때 쓴다
+ *   beforeApply  행을 부은 뒤, 붓지 않은 마이그레이션을 붓기 전에 실행할 SQL. 그날의 drift 를 되살릴 때 쓴다
  */
 export const rehearse = async ({ base = (config.baseBranch ?? "origin/main"), ownFiles = [], refresh = false, keep = false, log = console.log,
     until = null, skip = [], beforeApply = null } = {}) =>
@@ -181,7 +181,7 @@ const rehearseOnBase = async ({ container, files, ledger, plan, meta, until, bef
 
     if (until === null && drift.extra.length > 0)
     {
-        warnings.push(`마이그레이션에는 있는데 원격에는 없는 것 ${drift.extra.length}개(손으로 지운 것으로 보임): ${drift.extra.slice(0, 5).map((object) => `${object.schema}.${object.name}`).join(", ")}`);
+        warnings.push(`마이그레이션에는 있는데 원격에는 없는 것 ${drift.extra.length}개(손으로 삭제한 것으로 보임): ${drift.extra.slice(0, 5).map((object) => `${object.schema}.${object.name}`).join(", ")}`);
     }
 
     for (const problem of [...driftFailed, ...data.rejected].slice(0, 10))
@@ -195,7 +195,7 @@ const rehearseOnBase = async ({ container, files, ledger, plan, meta, until, bef
 
         if (!prepared.ok)
         {
-            throw new Error(`beforeApply 를 돌리지 못함: ${prepared.output.slice(0, 500)}`);
+            throw new Error(`beforeApply 를 실행하지 못함: ${prepared.output.slice(0, 500)}`);
         }
     }
 

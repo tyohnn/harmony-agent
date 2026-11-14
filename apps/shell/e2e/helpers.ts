@@ -9,7 +9,7 @@ export const README = "README 의 오타를 고쳐 줘";
 export const REMOVE = "할 일을 지우는 remove 명령을 더해 줘";
 export const REMOVE_FOLLOW_UP = "README 에도 그 명령을 적어 줘";
 
-/** 테이프 시나리오 `recordings/readme-typo` 의 첫 메시지. 재생하면 모델만 테이프가 답하고 도구는 진짜로 돈다(2026-11-09) */
+/** 테이프 시나리오 `recordings/readme-typo` 의 첫 메시지. 재생하면 모델만 테이프가 답하고 도구는 진짜로 실행된다(2026-11-09) */
 export const TAPED_README = "README 의 오타를 찾아서 고쳐 줘";
 
 export const IDLE = "Claude에게 질문하거나 작업을 시작하세요...";
@@ -21,7 +21,7 @@ export const transcript = (page: Page) => page.getByRole("region", { name: "대�
 
 /**
  * 대화 안에 선 앱 화면들. 화면(iframe)은 대화의 DOM 이 아니라 무대의 층에 서고 대화에는 빈 자리만 남으므로(2026-11-11) 층에서 찾는다.
- * 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 창)은 `app-widget-overlay` 라 여기에 들지 않는다. 차례는 화면이 처음 선 차례다.
+ * 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 창)은 `app-widget-overlay` 라 여기에 들지 않는다. 턴은 화면이 처음 선 차례다.
  */
 export const appWidgets = (page: Page) => page.locator('[data-slot="widget-overlay"] [data-slot="app-widget"]');
 
@@ -63,7 +63,7 @@ export const switchOrg = async (page: Page, name: string): Promise<void> =>
 
 /**
  * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 단추는 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 업로드하면 아무 일도 없다.
- * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 업로드 전에 부른다.
+ * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 업로드 전에 호출한다.
  */
 export const driveReady = async (page: Page): Promise<void> =>
 {
@@ -106,7 +106,7 @@ export const sendWithApp = async (page: Page, text: string, _appId: string): Pro
 };
 
 /**
- * 테이프로 도는 팀 채널의 배포 정의. 녹취 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
+ * 테이프로 실행되는 팀 채널의 배포 정의. 녹취 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
  */
 export const CHANNEL_AGENT = {
     model: { id: "claude-haiku-5-5" },
@@ -120,7 +120,7 @@ export const CHANNEL_AGENT = {
     hooks: [],
 };
 
-/** 테이프로 도는 팀 채널의 배포 하나. 이름은 시나리오의 이름 그대로다 */
+/** 테이프로 실행되는 팀 채널의 배포 하나. 이름은 시나리오의 이름 그대로다 */
 export const deployChannelAgent = async (request: APIRequestContext, name: string): Promise<string> =>
 {
     const agent = await (await request.post("/api/agents", { data: { name, ...CHANNEL_AGENT } })).json() as { id: string };
@@ -135,7 +135,7 @@ export const say = async (page: Page, text: string): Promise<void> =>
     await composer(page).press("Enter");
 };
 
-/** 지금 화면의 세션이 일하는 작업 폴더의 README. 테이프로 돈 차례는 도구가 진짜로 돌아서 파일로 잰다 */
+/** 지금 화면의 세션이 일하는 작업 폴더의 README. 테이프로 실행된 턴은 도구가 진짜로 돌아서 파일로 잰다 */
 export const readmeText = async (page: Page): Promise<string> =>
 {
     const id = page.url().split("/").at(-1) ?? "";
@@ -146,7 +146,7 @@ export const readmeText = async (page: Page): Promise<string> =>
 
 /**
  * 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다.
- * ⚠ 주소가 막 바뀐 화면은 사건을 받기 전이라 입력칸이 쉬는 것처럼 보인다. 차례가 도는 표시나 카드가 먼저 서기를 기다리고, 쉬는 것도 두 번 이어 볼 때만 믿는다
+ * ⚠ 주소가 막 바뀐 화면은 이벤트를 받기 전이라 입력칸이 쉬는 것처럼 보인다. 턴이 실행되는 표시나 카드가 먼저 서기를 기다리고, 쉬는 것도 두 번 이어 볼 때만 믿는다
  */
 export const approveUntilIdle = async (page: Page): Promise<void> =>
 {

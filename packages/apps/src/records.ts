@@ -133,7 +133,7 @@ export const developerSession = (facts: SessionFacts, table: ReadonlyArray<Pseud
     };
 };
 
-/** 앱의 도구를 호출한 한 번. 모델이 불렀으면 세션의 사건에서, 화면이 불렀으면 앱이 한 일의 기록에서 온다. `at` 은 epoch ms 다 */
+/** 앱의 도구를 호출한 한 번. 모델이 호출했으면 세션의 이벤트에서, 화면이 호출했으면 앱이 한 일의 기록에서 온다. `at` 은 epoch ms 다 */
 export interface ToolCallFact
 {
     readonly sessionId: string;
@@ -144,7 +144,7 @@ export interface ToolCallFact
 }
 
 /**
- * 세션 하나의 사건에서 그 앱의 도구를 모델이 부른 것을 모은다. 실패는 그 호출의 `tool.returned` 가 오류인 것이다.
+ * 세션 하나의 이벤트에서 그 앱의 도구를 모델이 호출한 것을 모은다. 실패는 그 호출의 `tool.returned` 가 오류인 것이다.
  * 개발자 기록(9단계)과 콘솔의 애널리틱스(7d-2)가 함께 쓴다.
  */
 export const modelToolFacts = (appId: string, sessionId: string, startedAt: number, events: ReadonlyArray<{ readonly at: number; readonly event: SessionEvent }>): ReadonlyArray<ToolCallFact> =>
@@ -164,7 +164,7 @@ export interface ToolUsage
     readonly tool: string;
     readonly calls: number;
     readonly failures: number;
-    /** 같은 세션에서 같은 도구가 실패한 바로 뒤에 다시 부른 수 */
+    /** 같은 세션에서 같은 도구가 실패한 바로 뒤에 다시 호출한 수 */
     readonly retries: number;
     readonly by_model: number;
     readonly by_widget: number;
@@ -173,7 +173,7 @@ export interface ToolUsage
 const byName = <T extends { readonly tool: string } | { readonly api: string }>(left: T, right: T): number =>
     ("tool" in left ? left.tool : left.api).localeCompare("tool" in right ? right.tool : right.api);
 
-/** 도구마다의 쓰임새. 도구 이름 차례다 */
+/** 도구마다의 사용량. 도구 이름 차례다 */
 export const toolUsage = (calls: ReadonlyArray<ToolCallFact>): ReadonlyArray<ToolUsage> =>
 {
     const ordered = [...calls].sort((left, right) => left.at - right.at);
@@ -205,7 +205,7 @@ export interface ApiUsage
     readonly failed: number;
 }
 
-/** 서버 API 마다의 쓰임새. API 이름 차례다 */
+/** 서버 API 마다의 사용량. API 이름 차례다 */
 export const apiUsage = (calls: ReadonlyArray<{ readonly api: AuditedApi; readonly status: number }>): ReadonlyArray<ApiUsage> =>
 {
     const rows = new Map<AuditedApi, { calls: number; denied: number; failed: number }>();

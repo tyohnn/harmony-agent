@@ -38,7 +38,7 @@ describe("본보기 저장소 펼치기", () =>
         }
     });
 
-    it("샌드박스로 돌면(Vercel 의 기본 · KERNEL_RUNNER=sandbox) 서버는 본보기만 펼치고 git 저장소를 만들지 않는다", () =>
+    it("샌드박스로 실행되면(Vercel 의 기본 · KERNEL_RUNNER=sandbox) 서버는 본보기만 펼치고 git 저장소를 만들지 않는다", () =>
     {
         const vercel = seedFolder(root, fresh(), [], { VERCEL: "1", KERNEL_SAMPLE_PROJECT: "on" });
         const chosen = seedFolder(root, fresh(), [], { KERNEL_RUNNER: "sandbox" });

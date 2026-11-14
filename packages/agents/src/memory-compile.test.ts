@@ -4,24 +4,24 @@ import { closeness, dropDuplicateFacts, finishedContent, namedPlan, planFacts, p
 import { frontmatterOf, isMemoryFile, type MemoryPlace } from "./memory-folder";
 
 /**
- * 정리(compile)의 순수한 몫(2026-11-06). 모델이 뽑은 사실을 믿지 않고 다시 잰다: 쓸 수 있는 자리만 남기고, 고칠 파일을 고르거나 새 파일을 만들며,
+ * 정리(compile)의 순수한 몫(2026-11-06). 모델이 뽑은 사실을 믿지 않고 다시 잰다: 쓸 수 있는 자리만 남기고, 고칠 파일을 선택하거나 새 파일을 만들며,
  * 쓴 글의 frontmatter 를 채운다.
  */
 const project: MemoryPlace = { kind: "project", root: "/memories/project", space: { kind: "project", projectId: "p" } };
 const agent: MemoryPlace = { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: "카피" } };
 
 const files = new Map<string, ReadonlyArray<CompileFile>>([
-    ["/memories/project", [{ path: "memory/MEMORY.md" }, { path: "memory/deadline.md", meta: { name: "캠페인 마감", description: "캠페인 마감 날짜와 까닭", type: "decision" } }]],
+    ["/memories/project", [{ path: "memory/MEMORY.md" }, { path: "memory/deadline.md", meta: { name: "캠페인 마감", description: "캠페인 마감 날짜와 이유", type: "decision" } }]],
     ["/memories/agent", [{ path: "memory/tone.md", meta: { name: "보고서 말투", description: "보고서를 쓰는 말투" } }]],
 ]);
 
 describe("뽑은 사실을 파일마다 모은다", () =>
 {
-    it("고칠 파일을 고르면 그 파일에, 고르지 않으면 낱말이 가장 많이 겹치는 파일에, 겹치는 것이 없으면 새 파일에 모은다", () =>
+    it("고칠 파일을 선택하면 그 파일에, 선택하지 않으면 낱말이 가장 많이 겹치는 파일에, 겹치는 것이 없으면 새 파일에 모은다", () =>
     {
         const plans = planFacts([
             { place: "/memories/project", claim: "캠페인 마감은 금요일로 미뤘다", type: "decision" },
-            { place: "/memories/project", claim: "로고는 파란색", type: "entity", name: "로고 색", description: "로고의 색과 까닭" },
+            { place: "/memories/project", claim: "로고는 파란색", type: "entity", name: "로고 색", description: "로고의 색과 이유" },
             { place: "/memories/agent", claim: "표 대신 목록을 쓴다", type: "feedback", file: "/memories/agent/tone.md" },
         ], [project, agent], files);
 
@@ -30,11 +30,11 @@ describe("뽑은 사실을 파일마다 모은다", () =>
             ["/memories/project", "memory/로고-색.md", false, ["로고는 파란색"]],
             ["/memories/agent", "memory/tone.md", true, ["표 대신 목록을 쓴다"]],
         ]);
-        expect(plans[0]).toMatchObject({ name: "캠페인 마감", description: "캠페인 마감 날짜와 까닭", type: "decision" });
-        expect(plans[1]).toMatchObject({ name: "로고 색", description: "로고의 색과 까닭", type: "entity" });
+        expect(plans[0]).toMatchObject({ name: "캠페인 마감", description: "캠페인 마감 날짜와 이유", type: "decision" });
+        expect(plans[1]).toMatchObject({ name: "로고 색", description: "로고의 색과 이유", type: "entity" });
     });
 
-    it("쓸 수 있는 자리가 아닌 사실과 빈 사실은 버린다. 청중을 넘는 자리는 모델이 골라도 쓰지 않는다", () =>
+    it("쓸 수 있는 자리가 아닌 사실과 빈 사실은 버린다. 청중을 넘는 자리는 모델이 선택해도 쓰지 않는다", () =>
     {
         expect(planFacts([
             { place: "/memories/agent", claim: "비공개 채널에서 들은 것", type: "entity" },
@@ -183,11 +183,11 @@ describe("겹치는 사실을 버린다", () =>
     it("짧은 사실이나 긴 사실에 묻히는 일솜씨는 버리지 않는다", () =>
     {
         const facts = dropDuplicateFacts([
-            { place: "/memories/project", claim: "테스트를 먼저 돌린 뒤 올린다는 약속은 이 프로젝트의 배포 규칙이다", type: "decision" },
-            { place: "/memories/agent", claim: "테스트를 먼저 돌린다", type: "feedback" },
+            { place: "/memories/project", claim: "테스트를 먼저 실행한 뒤 올린다는 약속은 이 프로젝트의 배포 규칙이다", type: "decision" },
+            { place: "/memories/agent", claim: "테스트를 먼저 실행한다", type: "feedback" },
             { place: "/memories/project", claim: "금요일", type: "decision" },
         ], new Map([["/memories/project", "# 핵심\n- 매주 금요일 오후에 모인다"]]));
 
-        expect(facts.map((fact) => fact.claim)).toEqual(["테스트를 먼저 돌린 뒤 올린다는 약속은 이 프로젝트의 배포 규칙이다", "테스트를 먼저 돌린다", "금요일"]);
+        expect(facts.map((fact) => fact.claim)).toEqual(["테스트를 먼저 실행한 뒤 올린다는 약속은 이 프로젝트의 배포 규칙이다", "테스트를 먼저 실행한다", "금요일"]);
     });
 });

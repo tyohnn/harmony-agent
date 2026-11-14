@@ -11,12 +11,12 @@ import { defineTool, mcpToolName, type SystemTool } from "./registry";
 import { openSystemTurn, type OpenedSystemTurn } from "./remote";
 
 /**
- * 시스템 도구의 `os` 서버(실행 구조 C-2). 실물 클로드 코드처럼 MCP 클라이언트를 실행기의 연결 자리에 붙여(`link.ts`), 받는 도구 목록과 도구를 부른 답,
- * 훅으로 알린 호출만 받는 판정을 잰다. 연결은 줄마다 JSON 이라 말을 JSON 으로 옮겼다 다시 읽어 넘긴다. 모델은 부르지 않는다.
+ * 시스템 도구의 `os` 서버(실행 구조 C-2). 실물 클로드 코드처럼 MCP 클라이언트를 실행기의 연결 자리에 붙여(`link.ts`), 받는 도구 목록과 도구를 호출한 답,
+ * 훅으로 알린 호출만 받는 판정을 잰다. 연결은 줄마다 JSON 이라 말을 JSON 으로 옮겼다 다시 읽어 넘긴다. 모델은 호출하지 않는다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const opened: Array<OpenedSystemTurn> = [];
-// ⚠ 차례는 장부의 세션 아래에 선다
+// ⚠ 턴은 장부의 세션 아래에 선다
 const sessions = { s1: randomUUID(), s2: randomUUID() };
 
 beforeAll(async () =>
@@ -41,7 +41,7 @@ const open = async (tools: ReadonlyArray<SystemTool>, sessionId: string = sessio
 
     if (turn === undefined)
     {
-        throw new Error("차례를 열지 못했다");
+        throw new Error("턴을 열지 못했다");
     }
 
     opened.push(turn);
@@ -51,7 +51,7 @@ const open = async (tools: ReadonlyArray<SystemTool>, sessionId: string = sessio
 
 const json = (message: unknown): unknown => JSON.parse(JSON.stringify(message));
 
-/** 실행기의 연결 자리에 MCP 클라이언트를 붙인다. 클라이언트가 보낸 말은 연결의 `mcp` 말처럼 서버에 넘기고, 서버의 답은 클라이언트에 돌려준다 */
+/** 실행기의 연결 자리에 MCP 클라이언트를 붙인다. 클라이언트가 보낸 메시지는 연결의 `mcp` 말처럼 서버에 넘기고, 서버의 답은 클라이언트에 돌려준다 */
 const connect = async (turn: OpenedSystemTurn): Promise<Client> =>
 {
     const client = new Client({ name: "test", version: "0" });
@@ -81,7 +81,7 @@ const echo = defineTool({
     run: async (input, by) => (input.word === "실패" ? { ok: false, message: "실패라고 했어요." } : { ok: true, data: { word: input.word, sessionId: by.sessionId, approved: by.approved === true } }),
 });
 
-/** 클로드 코드처럼 도구 호출 번호를 `_meta` 에 실어 `test.echo` 를 부른다 */
+/** 클로드 코드처럼 도구 호출 번호를 `_meta` 에 실어 `test.echo` 를 호출한다 */
 const echoed = async (client: Client, word: string, toolUseId: string | undefined) =>
     client.callTool({ name: "test_echo", arguments: { word }, ...(toolUseId === undefined ? {} : { _meta: { "claudecode/toolUseId": toolUseId } }) });
 
@@ -108,7 +108,7 @@ describe("os 서버", () =>
         }
     });
 
-    it("부른 도구의 답은 JSON 글과 structuredContent 로, 처리기의 실패는 isError 와 한국어 글로 돌려준다. 처리기는 그 차례의 세션 자격으로 불린다", async () =>
+    it("호출한 도구의 답은 JSON 글과 structuredContent 로, 처리기의 실패는 isError 와 한국어 글로 돌려준다. 처리기는 그 턴의 세션 자격으로 호출된다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);
@@ -149,7 +149,7 @@ describe("os 서버", () =>
         expect(await echoed(client, "첫째", "tu3")).toMatchObject({ structuredContent: { approved: false } });
     });
 
-    it("훅으로 알리지 않은 호출은 처리하지 않는다. 실행기 안의 무엇이 연결에 말을 끼워 넣어도 권한의 물음을 건너뛰지 못한다", async () =>
+    it("훅으로 알리지 않은 호출은 처리하지 않는다. 실행기 안의 무엇이 연결에 말을 끼워 넣어도 권한의 질문을 건너뛰지 못한다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);
@@ -180,7 +180,7 @@ describe("os 서버", () =>
         expect(await echoed(client, "가을", "tu1")).toMatchObject({ structuredContent: { word: "가을" } });
     });
 
-    it("거절되거나 끝난 호출은 지워 그 뒤로 받지 않는다", async () =>
+    it("거절되거나 끝난 호출은 삭제해 그 뒤로 받지 않는다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);
@@ -199,7 +199,7 @@ describe("os 서버", () =>
 
 describe("실행기의 연결로 잇기", () =>
 {
-    it("차례의 os 서버에는 열쇠도 주소도 없다. 실행기의 환경에 실을 것이 없어 모델이 셸로 읽을 것도 없다", async () =>
+    it("턴의 os 서버에는 키도 주소도 없다. 실행기의 환경에 실을 것이 없어 모델이 셸로 읽을 것도 없다", async () =>
     {
         const turn = await open([echo]);
 
@@ -223,7 +223,7 @@ describe("실행기의 연결로 잇기", () =>
         await link.close();
     });
 
-    it("장부에서 지운 차례의 호출은 연결이 살아 있어도 처리하지 않는다", async () =>
+    it("장부에서 삭제한 턴의 호출은 연결이 살아 있어도 처리하지 않는다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);

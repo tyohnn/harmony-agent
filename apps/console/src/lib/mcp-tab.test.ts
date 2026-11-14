@@ -59,7 +59,7 @@ describe("MCP 탭", () =>
         expect(toolRows(undefined)).toEqual([]);
     });
 
-    it("내려받는 mcp.json 은 서버 하나의 streamable-http 다", () =>
+    it("다운로드하는 mcp.json 은 서버 하나의 streamable-http 다", () =>
     {
         expect(JSON.parse(mcpJsonFile("todo", "https://cards.example.com/mcp"))).toEqual({ mcpServers: { todo: { type: "streamable-http", url: "https://cards.example.com/mcp" } } });
     });
@@ -92,7 +92,7 @@ describe("도전 주소", () =>
         expect(challengePreview("https://api.cards.example.com/mcp", " https://cards.example.com/docs ", current)).toEqual({ url: "https://cards.example.com/.well-known/os-playground-challenge" });
     });
 
-    it("받지 않는 도전 주소는 지금 주소를 두고 까닭을 든다", () =>
+    it("받지 않는 도전 주소는 지금 주소를 두고 이유를 든다", () =>
     {
         expect(challengePreview("https://api.cards.example.com/mcp", "https://other.example.com", current)).toMatchObject({ url: current, problem: expect.any(String) });
     });
@@ -114,7 +114,7 @@ describe("OAuth 연결", () =>
         expect(connectionLine({ ...oauth, connection: { status: "needs-reconnect", redirectUri } })).toMatchObject({ text: "연결이 끊겼어요. 다시 연결해 주세요.", ok: false });
     });
 
-    it("콜백에서 돌아온 까닭을 한 줄로 알린다", () =>
+    it("콜백에서 돌아온 이유를 한 줄로 알린다", () =>
     {
         expect(connectNote(null)).toBeUndefined();
         expect(connectNote("connected")).toBe("연결하고 다시 스캔했어요.");

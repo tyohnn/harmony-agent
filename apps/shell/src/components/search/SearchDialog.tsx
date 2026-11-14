@@ -39,7 +39,7 @@ export function SearchDialog({ open, onOpenChange, items, onCreateProject }: {
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly items: ReadonlyArray<SearchItem>;
-    /** 「새 프로젝트」를 고르면 검색 창을 닫고 「새 프로젝트」 창을 연다. 비우면 프로젝트 화면으로 간다 */
+    /** 「새 프로젝트」를 선택하면 검색 창을 닫고 「새 프로젝트」 창을 연다. 비우면 프로젝트 화면으로 간다 */
     readonly onCreateProject?: () => void;
 })
 {

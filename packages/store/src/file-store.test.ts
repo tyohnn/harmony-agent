@@ -17,7 +17,7 @@ storeContract("파일", async () => fileStore(mkdtempSync(join(scratch, "ledger-
 
 describe("파일 장부", () =>
 {
-    it("다시 열어도 세션 · 사건 · 정의가 그대로 돌아온다", async () =>
+    it("다시 열어도 세션 · 이벤트 · 정의가 그대로 돌아온다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "reopen-"));
         const tenantId = "00000000-0000-4000-8000-0000000000aa";
@@ -52,7 +52,7 @@ describe("파일 장부", () =>
         expect(shell.kind).toBe("file");
     });
 
-    it("다른 서버가 장부 파일을 바꿔 장부를 다시 지어도 도는 os 창구의 차례와 그 호출은 남는다", async () =>
+    it("다른 서버가 장부 파일을 바꿔 장부를 다시 지어도 실행되는 os 창구의 턴과 그 호출은 남는다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "system-turn-"));
         const tenantId = "00000000-0000-4000-8000-0000000000cc";
@@ -64,14 +64,14 @@ describe("파일 장부", () =>
         await shell.ensureTenant({ id: tenantId, name: "가" });
         await shell.createSession({ id: sessionId, tenantId, header: { kind: "header", version: 1, prompt: "하나", model: "m", recordedAt: "2026-11-06T00:00:00.000Z", sdkVersion: "0" }, createdAt: "2026-11-06T00:00:00.000Z" });
         await shell.openSystemTurn(tenantId, { turnId, sessionId, instanceId: "i1", tools: ["drive.write"], principal: { kind: "system", via: "channel" }, expiresAt: "2026-11-06T06:00:00.000Z" });
-        await shell.expectSystemCall(tenantId, turnId, "tu1", "열쇠", false);
+        await shell.expectSystemCall(tenantId, turnId, "tu1", "키", false);
 
         await new Promise((resolve) => setTimeout(resolve, 20));
         await fileStore(dir).savePublisher({ id: "22222222-2222-4222-8222-222222222222", userId: "33333333-3333-4333-8333-333333333333", displayName: "콘솔", now: "2026-11-06T00:00:00.000Z" });
 
         expect(await shell.publisherOfUser("33333333-3333-4333-8333-333333333333")).toMatchObject({ displayName: "콘솔" });
         expect(await shell.getSystemTurn(tenantId, sessionId, turnId, now)).toMatchObject({ turnId });
-        expect(await shell.takeSystemCall(tenantId, turnId, "tu1", "열쇠")).toBe(true);
+        expect(await shell.takeSystemCall(tenantId, turnId, "tu1", "키")).toBe(true);
     });
 
     it("코디네이터가 없거나 사람인 옛 프로젝트가 장부 파일에 있으면 채우지 않고 그 프로젝트의 번호를 알리며 던진다", () =>

@@ -9,14 +9,14 @@ import { BROWSER_STREAM_PORT, BROWSER_STREAM_URL, E2E_PORT, FAKE_GITHUB_INSTALLA
 import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
 
 /**
- * e2e 는 프로덕션 빌드 하나를 3801 에 띄우고 그 위에서 돈다.
+ * e2e 는 프로덕션 빌드 하나를 3801 에 띄우고 그 위에서 실행된다.
  *
  * ⚠ chromium 단독이다. 클라우드 개발 환경에는 chromium 만 있다. 설치된 판이 Playwright 가 찾는 판과 다르면
  *    `PLAYWRIGHT_CHROMIUM_PATH` 로 실행 파일을 가리킨다.
  * ⚠ e2e 전에 같은 포트의 개발 서버를 내린다. `reuseExistingServer` 가 개발 서버를 재면 빌드와 다른 것을 잰다.
- * ⚠ 같은 컴퓨터의 다른 작업 트리가 3801 에서 e2e 를 돌리고 있으면 `E2E_PORT` 로 다른 포트를 고른다. 고르지 않으면 그 서버를
+ * ⚠ 같은 컴퓨터의 다른 작업 트리가 3801 에서 e2e 를 실행하고 있으면 `E2E_PORT` 로 다른 포트를 선택한다. 선택하지 않으면 그 서버를
  *    다시 써서 이 작업 트리의 빌드가 아닌 것을 잰다. 본보기 앱의 포트도 따라 바뀐다(`e2e/ports.ts`).
- * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 앱이 읽기 API 를 부를 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다. 설치한 앱은 세션 · 배포와
+ * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 앱이 읽기 API 를 호출할 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다. 설치한 앱은 세션 · 배포와
  *    같이 이 작업 트리의 장부(`.sessions/ledger`)에 쌓인다. 앱을 쓰는 e2e 는 그 앱을 먼저 다시 설치한다.
  * ⚠ 프로덕션 빌드는 금고의 키가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 키를 `KERNEL_VAULT_KEY` 로 넘긴다.
  * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
@@ -24,10 +24,10 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  *    저장소에 비밀 키를 두지 않으려고 고정값으로 두지 않는다. 본보기 앱은 그 공개 키를 창의 `/oauth/jwks.json` 에서 가져간다.
  * ⚠ 가짜 브라우저 스트림(`e2e/browser-stream.mjs`)을 함께 띄우고 커널이 그 주소를 자리의 브라우저로 돌려주게 한다(13b).
  * ⚠ 깃허브 앱은 가짜 깃허브(`packages/kernel/src/testing/fake-github-server.ts`)를 가리킨다(2026-11-08). 앱의 키 쌍을 띄울 때마다 지어 비밀 키는 창에,
- *    공개 키는 가짜 깃허브에 넘긴다. 진짜 깃허브는 부르지 않는다.
+ *    공개 키는 가짜 깃허브에 넘긴다. 진짜 깃허브는 호출하지 않는다.
  * ⚠ 앱 스토어의 심사자(`OS_REVIEWERS`)는 시드 계정 「나」다(7c-3). 프로덕션 빌드는 심사자를 정하지 않으면 아무도 심사하지 못한다.
- * ⚠ **로그인한 상태로 돈다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
- *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 돈다.
+ * ⚠ **로그인한 상태로 실행된다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
+ *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 실행된다.
  */
 const PORT = E2E_PORT;
 /** e2e 만 쓰는 금고의 키(32바이트). 실제 키가 아니다 */
@@ -65,9 +65,9 @@ export default defineConfig({
         screenshot: "only-on-failure",
     },
 
-    // ⚠ 공유 앱(`sample-todo`)의 동의를 바꿨다 되돌리는 e2e(`app-permissions.spec.ts`)는 나머지가 끝난 뒤 혼자 돈다. 다른 테스트와
-    //    함께 돌면 그 사이의 설치 · 되실행하기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
-    // ⚠ OAuth e2e(`app-oauth.spec.ts`)는 같은 번호를 지켜지는 자리로 다시 설치한다. 그 번호를 쓰는 다른 e2e 와 겹치지 않게 맨 끝에 혼자 돈다
+    // ⚠ 공유 앱(`sample-todo`)의 동의를 바꿨다 되돌리는 e2e(`app-permissions.spec.ts`)는 나머지가 끝난 뒤 혼자 실행된다. 다른 테스트와
+    //    함께 실행되면 그 사이의 설치 · 되실행하기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
+    // ⚠ OAuth e2e(`app-oauth.spec.ts`)는 같은 번호를 지켜지는 자리로 다시 설치한다. 그 번호를 쓰는 다른 e2e 와 겹치지 않게 맨 끝에 혼자 실행된다
     projects: [
         { name: "setup", testMatch: /auth\.setup\.ts/ },
         { name: "chromium", use: { ...chromium, storageState: STATE }, testIgnore: /app-(permissions|oauth)\.spec\.ts/, dependencies: ["setup"] },
@@ -75,7 +75,7 @@ export default defineConfig({
         { name: "oauth", use: { ...chromium, storageState: STATE }, testMatch: /app-oauth\.spec\.ts/, dependencies: ["app-grants"] },
     ],
 
-    // ⚠ 커널은 녹취를 재생한다. 사건 사이를 기다리지 않게 속도를 0 으로 둔다. 실물 모델을 부르는 e2e 는 두지 않는다
+    // ⚠ 커널은 녹취를 재생한다. 이벤트 사이를 기다리지 않게 속도를 0 으로 둔다. 실물 모델을 호출하는 e2e 는 두지 않는다
     webServer: [
         {
             command: "node ../../examples/sample-app/server.mjs",

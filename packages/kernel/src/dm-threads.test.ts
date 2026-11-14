@@ -18,7 +18,7 @@ import { systemToolNames } from "./system-tools/turn";
 
 /**
  * DM 의 스레드(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
- * 녹취를 재생해 스레드의 차례를 돌린다. `표지 고쳐 줘` 녹취는 그 차례에 thread.done 을 부른다.
+ * 녹취를 재생해 스레드의 턴을 실행한다. `표지 고쳐 줘` 녹취는 그 턴에 thread.done 을 호출한다.
  */
 let root = "";
 let jisu: KernelConfig;
@@ -89,7 +89,7 @@ afterAll(() =>
     }
 });
 
-/** 테스트마다 새 배포를 고용하고 지수의 DM 을 연 뒤 첫 차례가 끝나길 기다린다. DM 은 (배포, 사람)마다 하나라 테스트끼리 섞이지 않게 한다 */
+/** 테스트마다 새 배포를 고용하고 지수의 DM 을 연 뒤 첫 턴이 끝나길 기다린다. DM 은 (배포, 사람)마다 하나라 테스트끼리 섞이지 않게 한다 */
 const openDm = async (): Promise<string> =>
 {
     const agent = await createAgent(blankConfig("하모니"), jisu, NOW);
@@ -117,7 +117,7 @@ const eventsOf = async (id: string): Promise<ReadonlyArray<SessionEvent>> => (aw
 
 describe("DM 스레드 열기", () =>
 {
-    it("사람이 제 DM 의 답에서 스레드를 열면 같은 배포 · 같은 사람 · 같은 자리의 세션이 서고 첫 말은 사람의 말이다", async () =>
+    it("사람이 제 DM 의 답에서 스레드를 열면 같은 배포 · 같은 사람 · 같은 자리의 세션이 서고 첫 메시지는 사람의 메시지이다", async () =>
     {
         const dm = await openDm();
         const opened = await openDmThread(dm, { text: "조금 더 볼게", turn: 0 }, jisu);
@@ -134,7 +134,7 @@ describe("DM 스레드 열기", () =>
         expect((await eventsOf(id)).find((event) => event.kind === "user.said")).toMatchObject({ text: "조금 더 볼게" });
     });
 
-    it("에이전트가 연 스레드의 첫 말은 사람의 말이 아니라 DM 의 에이전트가 전한 말이다. 보낸 사람이 서지 않는다", async () =>
+    it("에이전트가 연 스레드의 첫 메시지는 사람의 메시지가 아니라 DM 의 에이전트가 전한 말이다. 보낸 사람이 서지 않는다", async () =>
     {
         const dm = await openDm();
 
@@ -205,7 +205,7 @@ describe("DM 스레드의 범위", () =>
 
 describe("DM 스레드의 끝", () =>
 {
-    it("스레드가 thread.done 으로 끝난 차례가 지나면 DM 에 결과와 마지막 답이 알림으로 가고, 쉬던 DM 이 깨어난다", async () =>
+    it("스레드가 thread.done 으로 끝난 턴이 지나면 DM 에 결과와 마지막 답이 알림으로 가고, 쉬던 DM 이 깨어난다", async () =>
     {
         const dm = await openDm();
         const opened = await openDmThread(dm, { text: "표지 고쳐 줘" }, jisu);
@@ -220,7 +220,7 @@ describe("DM 스레드의 끝", () =>
         expect((await dmThreadsOf(dm, jisu))?.find((thread) => thread.id === id)?.done).toBe(true);
     });
 
-    it("중간 차례는 알리지 않는다", async () =>
+    it("중간 턴은 알리지 않는다", async () =>
     {
         const dm = await openDm();
         const opened = await openDmThread(dm, { text: "조금 더 볼게" }, jisu);
@@ -232,7 +232,7 @@ describe("DM 스레드의 끝", () =>
         expect((await dmThreadsOf(dm, jisu))?.find((thread) => thread.id === id)?.done).toBe(false);
     });
 
-    it("사람이 「완료하기」를 누르면 DM 에 알림만 서고 깨우지 않는다. 사람이 이미 그 대화에 있다", async () =>
+    it("사람이 「완료하기」를 누르면 DM 에 알림만 서고 실행하지 않는다. 사람이 이미 그 대화에 있다", async () =>
     {
         const dm = await openDm();
         const opened = await openDmThread(dm, { text: "조금 더 볼게" }, jisu);

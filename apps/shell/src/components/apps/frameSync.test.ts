@@ -8,7 +8,7 @@ const pending: FrameSnapshot = { ...shown, input: { title: "우" }, inputPartial
 
 describe("떠 있는 화면에 바뀐 값 알리기", () =>
 {
-    it("새 사건으로 화면 상태가 새 객체가 되어도 값이 같으면 아무것도 보내지 않는다. 화면을 다시 띄우지 않는다", () =>
+    it("새 이벤트로 화면 상태가 새 객체가 되어도 값이 같으면 아무것도 보내지 않는다. 화면을 다시 띄우지 않는다", () =>
     {
         expect(frameUpdates(shown, { ...shown, state: { cards: [{ id: "c1", done: false }] }, result: { ...result } }, true)).toEqual([]);
     });

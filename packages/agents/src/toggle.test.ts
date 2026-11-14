@@ -17,7 +17,7 @@ describe("사람이 끈 앱과 스킬", () =>
         expect(off.apps.has("todo")).toBe(false);
     });
 
-    it("끈 스킬은 그 차례의 스킬 필터에서 뺀다 — 정의에 스킬 필터가 없으면 실린 스킬에서 끈 것만 뺀 필터를 둔다", () =>
+    it("끈 스킬은 그 턴의 스킬 필터에서 뺀다 — 정의에 스킬 필터가 없으면 실린 스킬에서 끈 것만 뺀 필터를 둔다", () =>
     {
         expect(narrowSkills(undefined, ["todo:triage", "todo:report", "org:회의록"], new Set(["todo:triage"]))).toEqual(["todo:report", "org:회의록"]);
     });
@@ -27,14 +27,14 @@ describe("사람이 끈 앱과 스킬", () =>
         expect(narrowSkills(["todo:triage", "org:회의록"], ["todo:triage", "org:회의록"], new Set(["todo:triage"]))).toEqual(["todo:triage", "org:회의록"]);
     });
 
-    it("자리의 열쇠는 DM 이면 배포와 사람, 채널이면 채널 하나다", () =>
+    it("자리의 키는 DM 이면 배포와 사람, 채널이면 채널 하나다", () =>
     {
         expect(toggleSeatKey({ kind: "dm", instanceId: "i1", userId: "u1" })).toBe("dm:i1:u1");
         expect(toggleSeatKey({ kind: "team", teamId: "t1" })).toBe("team:t1");
         expect(toggleSeatKey({ kind: "project", projectId: "p1" })).toBe("project:p1");
     });
 
-    it("실린 스킬 가운데 끈 것이 없으면 필터를 그대로 둔다 — 필터가 없던 차례에 필터를 새로 두지 않는다", () =>
+    it("실린 스킬 가운데 끈 것이 없으면 필터를 그대로 둔다 — 필터가 없던 턴에 필터를 새로 두지 않는다", () =>
     {
         expect(narrowSkills(undefined, ["todo:report"], new Set(["org:없는-스킬"]))).toBeUndefined();
         expect(narrowSkills(["todo:report"], ["todo:report"], new Set())).toEqual(["todo:report"]);

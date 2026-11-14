@@ -8,8 +8,8 @@ import { changeToolPermissions, getApp, toolPermissionsOf } from "@os-playground
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 커넥터(설치한 앱)의 도구 권한(2026-11-08). `GET` 은 조직이 정한 도구별 정책(정하지 않은 도구는 싣지 않는다)과 부른 사람이 고칠 수 있는지,
- * `PUT { changes: [{ tool, policy? }] }` 는 도구마다 정책을 적는다(`policy` 를 비우면 정하지 않은 상태로 돌린다).
+ * 커넥터(설치한 앱)의 도구 권한(2026-11-08). `GET` 은 조직이 정한 도구별 정책(정하지 않은 도구는 싣지 않는다)과 호출한 사람이 고칠 수 있는지,
+ * `PUT { changes: [{ tool, policy? }] }` 는 도구마다 정책을 적는다(`policy` 를 비우면 정하지 않은 상태로 실행한다).
  *
  * ⚠ 읽기는 조직의 누구나 한다. 고치는 것은 조직 소유자만이고 아니면 403 이다. 설치하지 않은 앱은 404, 도구 이름이나 줄 수가 틀리면 400 이다.
  */

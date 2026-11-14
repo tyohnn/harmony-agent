@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, validSchedule } from "./deployment";
 
 /**
- * 배포의 깨우기(8단계). 상태(활성 · 일시 중지 · 보관) · 예약 실행 시각 · 웹훅의 말 · 밖으로 내는 사건의 이름을 순수 함수로 잰다.
- * 모양은 Managed Agents 의 예약 배포와 그 웹훅 사건을 따른다.
+ * 배포의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 예약 실행 시각 · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 잰다.
+ * 모양은 Managed Agents 의 예약 배포와 그 웹훅 이벤트를 따른다.
  */
 const GRACE = 90_000;
 
@@ -15,9 +15,9 @@ const deployment = (extra: Partial<Parameters<typeof dueAt>[0]> = {}): Parameter
     ...extra,
 });
 
-describe("배포의 깨우기", () =>
+describe("배포의 실행하기", () =>
 {
-    it("멈추면 까닭이 남고 되살리면 지워지며, 보관한 배포는 더 바꾸지 못한다", () =>
+    it("멈추면 이유가 남고 되살리면 삭제되며, 보관한 배포는 더 바꾸지 못한다", () =>
     {
         const error = { type: "initial_message_missing_error", message: "초기 메시지가 없어요." };
 
@@ -29,7 +29,7 @@ describe("배포의 깨우기", () =>
         expect(statusAfter("archived", "archive")).toBeUndefined();
     });
 
-    it("수동 실행은 보관하기 전까지 늘 되고, 일정과 웹훅은 활성일 때만 깨운다", () =>
+    it("수동 실행은 보관하기 전까지 늘 되고, 일정과 웹훅은 활성일 때만 실행한다", () =>
     {
         expect((["active", "paused", "archived"] as const).map((status) => acceptsTrigger(status, "manual"))).toEqual([true, true, false]);
         expect(acceptsTrigger("active", "schedule")).toBe(true);
@@ -45,7 +45,7 @@ describe("배포의 깨우기", () =>
         expect(validSchedule({ expression: "0 9 * * *", timezone: "서울" })).toBe(false);
     });
 
-    it("예약 실행은 고용한 뒤 · 상태를 바꾼 뒤 · 유예 안의 마지막 시각 하나만 고르고, 멈췄거나 일정이 없으면 고르지 않는다", () =>
+    it("예약 실행은 고용한 뒤 · 상태를 바꾼 뒤 · 유예 안의 마지막 시각 하나만 선택하고, 멈췄거나 일정이 없으면 선택하지 않는다", () =>
     {
         // 09:00 KST 는 00:00Z 다
         const now = new Date("2026-11-05T00:00:20.000Z");
@@ -77,7 +77,7 @@ describe("배포의 깨우기", () =>
         expect(pausesOn("schedule", { type: "session_create_error", message: "세션을 열지 못했어요." })).toBe(false);
     });
 
-    it("밖으로 내는 사건은 Managed Agents 의 이름이고 번호와 종류만 싣으며, 수동 실행은 알리지 않는다", () =>
+    it("밖으로 내는 이벤트는 Managed Agents 의 이름이고 번호와 종류만 싣으며, 수동 실행은 알리지 않는다", () =>
     {
         expect(runEventType("started")).toBe("deployment_run.started");
         expect(runEventType("succeeded")).toBe("deployment_run.succeeded");

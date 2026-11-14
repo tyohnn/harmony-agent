@@ -3,11 +3,11 @@ import { Option, Schema } from "effect";
 import { OpenRule, validMediaPattern, validOpenPattern } from "./link";
 
 /**
- * 앱 매니페스트. 앱은 MCP 서버 하나(도구와 화면 틀)와 웹훅 구독과 권한으로 선다(7단계 App SDK v0).
+ * 앱 매니페스트. 앱은 MCP 서버 하나(도구와 화면 프레임)와 웹훅 구독과 권한으로 선다(7단계 App SDK v0).
  *
  * ⚠ **MCP 서버는 ChatGPT 와 Claude 에 붙이던 것을 그대로 쓴다.** 도구의 `_meta.ui.resourceUri`(MCP Apps)나
- *    `openai/outputTemplate`(ChatGPT)이 화면 틀을 가리키면 그 화면이 대화 안에 선다. 여기서 더 적는 것은 우리가 주는 둘이다.
- *    - 웹훅(`webhook`): 장부에 사건이 덧붙을 때 종류와 번호만 실어 보낸다. 내용은 앱이 읽기 API 로 가져간다(`webhooks.ts`).
+ *    `openai/outputTemplate`(ChatGPT)이 화면 프레임을 가리키면 그 화면이 대화 안에 선다. 여기서 더 적는 것은 우리가 주는 둘이다.
+ *    - 웹훅(`webhook`): 장부에 이벤트가 덧붙을 때 종류와 번호만 실어 보낸다. 내용은 앱이 읽기 API 로 가져간다(`webhooks.ts`).
  *    - 권한(`permissions`): 읽기 API 가 돌려주는 범위와 화면이 할 수 있는 일을 정한다.
  * ⚠ **훅은 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어(승인 · 녹취)에만 쓴다. 앱이 필요한 것은 장부에 쌓인 대화다.
  * ⚠ 앱 번호는 클로드 코드의 도구 이름(`mcp__<번호>__<도구>`)에 그대로 들어간다. 그래서 소문자 · 숫자 · 하이픈만 받는다.
@@ -23,22 +23,22 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  *
  * | 권한 | 허용하는 것 |
  * |---|---|
- * | `conversation.read` | 읽기 API 가 그 앱의 도구가 불린 차례의 사람 말과 답까지 돌려준다. 없으면 그 앱의 도구 호출과 답만 돌려준다 |
- * | `memory.read` | 앱을 부른 배포의 메모리를 읽는다(9단계) |
- * | `memory.write` | 앱을 부른 배포의 메모리 가운데 그 앱의 폴더(`apps/<앱>/`)에 쓴다. 판의 쓴 이는 앱이다(9단계) |
- * | `drive.read` | 앱을 부른 배포가 읽을 수 있는 드라이브 공간을 읽는다(9단계) |
- * | `drive.write` | 앱을 부른 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다(9단계) |
+ * | `conversation.read` | 읽기 API 가 그 앱의 도구가 호출된 턴의 사람 말과 답까지 돌려준다. 없으면 그 앱의 도구 호출과 답만 돌려준다 |
+ * | `memory.read` | 앱을 호출한 배포의 메모리를 읽는다(9단계) |
+ * | `memory.write` | 앱을 호출한 배포의 메모리 가운데 그 앱의 폴더(`apps/<앱>/`)에 쓴다. 판의 쓴 이는 앱이다(9단계) |
+ * | `drive.read` | 앱을 호출한 배포가 읽을 수 있는 드라이브 공간을 읽는다(9단계) |
+ * | `drive.write` | 앱을 호출한 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다(9단계) |
  * | `notify` | 조직 사람들의 받은편지함에 알림을 올린다(9단계) |
- * | `schedule` | 앱을 부른 배포를 정한 때에 한 번 깨운다(9단계) |
- * | `agent.wake` | 앱의 MCP Events 로 배포를 깨운다(8b). 사람이 배포마다 받을 사건을 골라 구독해야 깨우고, 없으면 구독하지 못한다 |
+ * | `schedule` | 앱을 호출한 배포를 정한 때에 한 번 실행한다(9단계) |
+ * | `agent.wake` | 앱의 MCP Events 로 배포를 실행한다(8b). 사람이 배포마다 받을 이벤트를 선택해 구독해야 실행하고, 없으면 구독하지 못한다 |
  * | `drive.open` | 드라이브의 링크 가운데 매니페스트의 `opens` 에 맞는 것을 그 앱의 화면으로 연다(2026-11-06). 앱 API 가 아니라 창이 여는 일이다 |
  *
  * ⚠ **매니페스트의 권한은 청하는 것이고, 앱이 갖는 것은 사람이 설치할 때 동의한 것이다**(`consent.ts`). 어느 권한이 어느 API 를
  *    허용하는지도 그 파일이 정한다.
  *
- * ⚠ **화면이 말을 보내는 일(`ui/message` · `sendFollowUpMessage`)과 다음 차례의 문맥을 붙이는 일(`ui/update-model-context`)은
+ * ⚠ **화면이 말을 보내는 일(`ui/message` · `sendFollowUpMessage`)과 다음 턴의 문맥을 붙이는 일(`ui/update-model-context`)은
  *    권한이 아니다.** Claude 와 ChatGPT 가 모든 화면에 허용하므로 여기서도 묻지 않는다. 사람이 동의해야 하는 것은 쌓인 대화를
- *    읽는 일, 배포의 메모리와 드라이브를 읽고 쓰는 일, 사람에게 알리는 일, 그리고 사람이 부르지 않았는데 배포의 세션을 여는 일이다.
+ *    읽는 일, 배포의 메모리와 드라이브를 읽고 쓰는 일, 사람에게 알리는 일, 그리고 사람이 호출하지 않았는데 배포의 세션을 여는 일이다.
  * ⚠ 예전 권한 이름(`message.send` · `context.add`)을 적은 매니페스트도 읽는다. 그 이름은 걸러 버린다(`RETIRED`).
  */
 export const PERMISSIONS = ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule", "agent.wake", "drive.open"] as const;
@@ -69,7 +69,7 @@ export const AppManifest = Schema.Struct({
      */
     agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),
     /**
-     * 열 수 있는 링크(2026-11-06). 드라이브의 링크 주소가 패턴에 맞으면 그 도구를 `{ url }` 로 불러 화면을 세운다. 패턴의 문법은 `link.ts` 이고,
+     * 열 수 있는 링크(2026-11-06). 드라이브의 링크 주소가 패턴에 맞으면 그 도구를 `{ url }` 로 호출해 화면을 세운다. 패턴의 문법은 `link.ts` 이고,
      * 여는 일은 사람이 `drive.open` 에 동의해야 한다.
      */
     opens: Schema.optionalKey(Schema.Array(OpenRule)),
@@ -90,7 +90,7 @@ const WEB = /^https?:\/\/[^\s/]+/;
 
 const decode = Schema.decodeUnknownOption(AppManifest);
 
-/** 매니페스트를 읽는다. 읽지 못하면 까닭을 해요체로 돌려준다(설치 API 가 그대로 답한다) */
+/** 매니페스트를 읽는다. 읽지 못하면 이유를 해요체로 돌려준다(설치 API 가 그대로 답한다) */
 const withoutRetired = (input: unknown): unknown =>
     typeof input === "object" && input !== null && "permissions" in input && Array.isArray(input.permissions)
         ? { ...input, permissions: input.permissions.filter((permission: unknown) => typeof permission !== "string" || !RETIRED.includes(permission)) }

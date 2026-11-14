@@ -37,7 +37,7 @@ import { useRefresh } from "./useRefresh";
 /**
  * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
  *
- * ⚠ **본문에 말을 남기면 받는 이는 서버가 고른다.** 부른 에이전트는 그 메시지 아래 스레드의 세션으로, 아무도 부르지 않으면 코디네이터(팀 코디네이터 ·
+ * ⚠ **본문에 말을 남기면 받는 이는 서버가 선택한다.** 호출한 에이전트는 그 메시지 아래 스레드의 세션으로, 아무도 호출하지 않으면 코디네이터(팀 코디네이터 ·
  *    코디네이터)가 채널 세션으로 받는다(10c-5). 받는 이의 답은 본문이 아니라 그 메시지의 스레드에 선다.
  * ⚠ **값은 서버가 읽어 넘긴다(`view`, `(app)/_lib/loadChannel.ts`).** 바꾸기는 Server Action(`channelActions.ts`)이고 끝나면 서버가 다시 그린다.
  *    스레드의 상태(반응 · 답글 수)와 그 채널 공간의 파일 카드는 「바뀌었다」 신호(`useChannelLive`)가 오면 서버가 다시 그려 따라온다.
@@ -49,7 +49,7 @@ import { useRefresh } from "./useRefresh";
  *    덮인다. 「메모리」 탭과 「파일 및 링크」에서 본다.
  * ⚠ 코디네이터의 채널 세션(10c-5, 채널마다 하나)이 서 있으면 머리에 그 세션으로 가는 「팀 코디네이터」 · 「코디네이터」가 선다(`ChannelSessionLink`).
  * ⚠ **채널은 공개이거나 비공개다(12b).** 머리의 #/🔒 는 서버가 준 공개 여부를 따른다. 들어온 사람이 구성원이 아니면 본문과 스레드의 입력칸
- *    대신 「채널에 참여」 막대가 선다(`JoinBar`). 에이전트를 부르려면 구성원이어야 해서다.
+ *    대신 「채널에 참여」 막대가 선다(`JoinBar`). 에이전트를 멘션하려면 구성원이어야 해서다.
  */
 /** ☆ 를 세우는 채널. 프로젝트 채널만 고정한다. 로딩 얼굴(`ChannelScreenPending`)과 채운 얼굴이 함께 읽어 ☆ 의 유무가 어긋나지 않는다 */
 const pinnable = (kind: ChannelKind): boolean => kind === "project";
@@ -99,7 +99,7 @@ export function ChannelScreen(props: ChannelScreenProps)
 const tabFor = (opened: { readonly path: string; readonly from?: string } | undefined): string =>
     opened === undefined ? "messages" : isMemoryEntryPath(opened.path) && opened.from === undefined ? "memory" : "files";
 
-/** 액션을 transition 안에서 부르고 실패의 까닭을 넘긴다 */
+/** 액션을 transition 안에서 호출하고 실패의 이유를 넘긴다 */
 const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | null) => void): Promise<Sent<A>> =>
     new Promise((resolve) =>
     {
@@ -137,7 +137,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
     const act = <A,>(run: () => Promise<Sent<A>>): Promise<Sent<A>> => inTransition(run, setError);
 
     const candidates = feed.mentionable;
-    // ⚠ 본문에서 강조하는 이름은 구성원(에이전트 · 사람)이다. 채널에 없는 에이전트를 부른 글은 강조하지 않는다
+    // ⚠ 본문에서 강조하는 이름은 구성원(에이전트 · 사람)이다. 채널에 없는 에이전트를 멘션한 글은 강조하지 않는다
     const names = [...new Set([...feed.roster.map((member) => member.name), ...candidates.filter((candidate) => candidate.inChannel).map((candidate) => candidate.name)])];
     const agentNames = new Map(feed.roster.map((member) => [member.instanceId, member.name]));
     const items: ReadonlyArray<ChannelItem> = [

@@ -48,7 +48,7 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
 
 const data = (outcome: ToolOutcome): Readonly<Record<string, unknown>> => (outcome.ok ? outcome.data : {});
 
-/** 스레드 세션 하나를 장부에 바로 적는다. 사람의 말과 차례의 답이 번갈아 서고, 연 사람은 창의 사람이다 */
+/** 스레드 세션 하나를 장부에 바로 적는다. 사람의 메시지와 턴의 답이 번갈아 서고, 연 사람은 창의 사람이다 */
 const threadSession = async (threadId: string, instanceId: string, turns: ReadonlyArray<{ readonly said: string; readonly result: string }>): Promise<string> =>
 {
     const id = randomUUID();
@@ -108,7 +108,7 @@ afterAll(() => temp.cleanup());
 
 describe("거절 글의 역할 이름", () =>
 {
-    it("팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터로 부르고 받침에 맞는 조사를 붙인다", () =>
+    it("팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터로 호출하고 받침에 맞는 조사를 붙인다", () =>
     {
         const team = { kind: "team", teamId: "t" } as const;
         const project = { kind: "project", projectId: "p" } as const;
@@ -133,7 +133,7 @@ describe("채널 읽기", () =>
         expect(data(await call("channel.read", {}, await as(cast.outsider)))).toEqual({ channels: [] });
     });
 
-    it("본문은 오래된 것부터 한 쪽씩 읽고, 쪽을 고르지 않으면 가장 최근 쪽이며 earlier 로 앞쪽을 읽는다. 스레드에서 답한 에이전트가 함께 선다", async () =>
+    it("본문은 오래된 것부터 한 쪽씩 읽고, 쪽을 선택하지 않으면 가장 최근 쪽이며 earlier 로 앞쪽을 읽는다. 스레드에서 답한 에이전트가 함께 선다", async () =>
     {
         for (const text of ["첫째 말", "둘째 말", "셋째 말", "@조사 넷째 말"])
         {
@@ -152,7 +152,7 @@ describe("채널 읽기", () =>
         expect(earlier).toMatchObject({ from: 0, later: 2, messages: [{ text: "첫째 말" }, { text: "둘째 말" }] });
     });
 
-    it("thread 를 주면 처음 말 다음에 그 스레드의 사람의 말과 에이전트의 답을 시각 차례로 읽는다. 본문에서 연 세션의 첫 말은 처음 말과 겹치지 않는다", async () =>
+    it("thread 를 주면 처음 말 다음에 그 스레드의 사람의 메시지와 에이전트의 답을 시각 차례로 읽는다. 본문에서 연 세션의 첫 메시지는 처음 말과 겹치지 않는다", async () =>
     {
         const feed = await channelFeed({ kind: "project", projectId: ids.project }, config);
         const root = feed?.posts.find((post) => post.text === "@조사 넷째 말");
@@ -182,7 +182,7 @@ describe("채널 읽기", () =>
         expect(await call("channel.search", { query: "말", channel: channels.sales }, await as(cast.copy))).toEqual(missing);
     });
 
-    it("채널 번호의 꼴이 틀리면 처리기를 부르기 전에 막는다", async () =>
+    it("채널 번호의 꼴이 틀리면 처리기를 호출하기 전에 막는다", async () =>
     {
         expect(await call("channel.read", { channel: "org" }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("입력이 맞지 않아요") });
     });
@@ -212,7 +212,7 @@ describe("채널 찾기", () =>
 
 describe("스레드 열기(코디네이터)", () =>
 {
-    it("코디네이터가 부르면 본문에 코디네이터 이름의 `@구성원 제목` 메시지가 서고, 그 아래 스레드에서 그 구성원의 세션이 위임장을 첫 말로 연다", async () =>
+    it("코디네이터가 호출하면 본문에 코디네이터 이름의 `@구성원 제목` 메시지가 서고, 그 아래 스레드에서 그 구성원의 세션이 위임장을 첫 메시지로 연다", async () =>
     {
         const opened = await call("thread.open", { channel: channels.team, member: "카피", title: "가을 카피 초안", brief: "가을 캠페인 카피를 세 줄로 써 줘" }, await as(cast.lead));
         const feed = await channelFeed({ kind: "team", teamId: ids.team }, config);
@@ -224,7 +224,7 @@ describe("스레드 열기(코디네이터)", () =>
         expect((await config.store.getSession(config.tenantId, String(data(opened).sessionId)))?.header.prompt).toBe("가을 캠페인 카피를 세 줄로 써 줘");
     });
 
-    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀 코디네이터)으로 부른다", async () =>
+    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀 코디네이터)으로 호출한다", async () =>
     {
         const brief = { title: "일", brief: "해 줘" };
 

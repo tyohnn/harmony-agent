@@ -21,10 +21,10 @@ import { ErrorText } from "@/components/screen/ErrorText";
 /**
  * 팀 › 팀원 탭. 사람과 배포가 한 목록에 들어온 차례로 선다.
  *
- * ⚠ 에이전트 팀원은 이미 배포된 에이전트에서 고르거나, 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 더한다(2026-11-11).
+ * ⚠ 에이전트 팀원은 이미 배포된 에이전트에서 선택하거나, 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 더한다(2026-11-11).
  * ⚠ 팀 코디네이터는 배포 팀원 가운데 하나다. 팀 코디네이터를 팀에서 빼면 팀 코디네이터 자리가 빈다.
  * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 그 팀에는 팀 코디네이터를 바꾸는 단추를 두지 않는다.
- * ⚠ 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 고른다.
+ * ⚠ 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 선택한다.
  */
 type Member = TeamDetail["members"][number];
 
@@ -45,7 +45,7 @@ export function MembersTab({ detail, deployments }: {
     const me: Actor = { type: "user", userId: detail.me.userId };
     const joined = new Set(detail.members.map((member) => actorKey(actorOfMember(member))));
     const free = deployments.filter((deployment) => !joined.has(actorKey({ type: "instance", instanceId: deployment.id })));
-    /** 바꾸고 나면 액션이 서버에서 팀을 다시 그린다. 실패의 까닭만 여기서 적는다 */
+    /** 바꾸고 나면 액션이 서버에서 팀을 다시 그린다. 실패의 이유만 여기서 적는다 */
     const run = (action: () => Promise<Sent<unknown>>): void =>
     {
         startChange(async () =>

@@ -50,7 +50,7 @@ const APPEARANCE_CLASS = {
  * 3층 `table.css` 가 `var(--table-head-height, var(--table-head-height-default))` 로 읽으므로,
  * 블록은 compact 값을 그 자리에 얹기만 하면 된다.
  *
- * ⚠ 종전의 `text-sm` 은 함께 지웠다. 값이 표의 기본 글자 크기(`--ui-text-md` 14px)와 같아
+ * ⚠ 종전의 `text-sm` 은 함께 삭제했다. 값이 표의 기본 글자 크기(`--ui-text-md` 14px)와 같아
  * 하는 일이 없었고, 밀도 축은 여백을 바꾸는 것이지 글자 크기를 바꾸는 축이 아니다(Figma 도 같다).
  *
  * 객체 리터럴에 사용자 정의 속성을 담을 방법이 타입에 없어 여기 한 곳만 단언한다.
@@ -274,7 +274,7 @@ export function Content({ className }: ContentProps)
             style={height !== undefined ? { height } : undefined}
             className={cn(
                 "relative rounded-md border border-border",
-                // 둥근 틀 안쪽을 잘라야 고정 열(선택·동작)의 네모난 바탕이 모서리의 곡선 테두리를
+                // 둥근 프레임 안쪽을 잘라야 고정 열(선택·동작)의 네모난 바탕이 모서리의 곡선 테두리를
                 // 덮지 않는다. 가상화는 스스로 스크롤하므로 overflow-auto 가 같은 일을 한다.
                 virtual ? "overflow-auto [&_[data-slot=table-container]]:overflow-visible" : "overflow-hidden",
                 className,

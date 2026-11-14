@@ -38,7 +38,7 @@ describe("점검 결과 굳히기", () =>
 
     it("모델이 통과라 해도 high 로 걸린 것이 있으면 걸린 판이다", () =>
     {
-        expect(settleReview(reviewPlan(files), { verdict: "passed", summary: "대체로 괜찮아요.", findings: [{ path: "run.sh", severity: "high", reason: "열쇠를 밖으로 보내요." }] }, files, "리뷰어", NOW).status).toBe("flagged");
+        expect(settleReview(reviewPlan(files), { verdict: "passed", summary: "대체로 괜찮아요.", findings: [{ path: "run.sh", severity: "high", reason: "키를 밖으로 보내요." }] }, files, "리뷰어", NOW).status).toBe("flagged");
         expect(settleReview(reviewPlan(files), { verdict: "passed", summary: "괜찮아요.", findings: [{ severity: "low", reason: "설명이 짧아요." }] }, files, "리뷰어", NOW).status).toBe("passed");
     });
 

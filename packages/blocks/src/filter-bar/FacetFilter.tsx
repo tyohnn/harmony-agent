@@ -10,9 +10,9 @@ import { cn } from "@os-playground/ui/lib/utils";
 import type { FacetSpec, FilterBarLabels } from "./types";
 
 /**
- * 패싯 하나를 고르는 면.
+ * 패싯 하나를 선택하는 면.
  *
- * 트리거를 props 로 받는다 — 배치에 따라 누르는 자리의 모양만 다르고 고르는 목록은 같기
+ * 트리거를 props 로 받는다 — 배치에 따라 누르는 자리의 모양만 다르고 선택하는 목록은 같기
  * 때문이다. 띠 배치는 조건 트리거(DataTable 과 공용)를, 격자 배치는 라벨이 위에 따로
  * 서므로 이름을 되풀이하지 않는 선택 요약 버튼을 넘긴다.
  */

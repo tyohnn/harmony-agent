@@ -35,7 +35,7 @@ import { SharePolicySection } from "./SharePolicy";
  * 조직의 구성원(12c). 소유자는 이메일로 초대 링크를 만들고, 구성원의 역할을 바꾸거나 빼고, 기다리는 초대를 취소한다. 구성원은 목록만 본다.
  *
  * ⚠ 초대 링크는 만든 직후 한 번만 보인다. 장부에는 링크의 해시만 남아 다시 보여 줄 수 없다.
- * ⚠ 마지막 소유자를 빼거나 내리는 것은 창구가 막고 그 까닭을 돌려준다. 화면은 그 글을 그대로 보인다.
+ * ⚠ 마지막 소유자를 빼거나 내리는 것은 창구가 막고 그 이유를 돌려준다. 화면은 그 글을 그대로 보인다.
  * ⚠ 자기 자신을 빼면 이 조직에 더 들 수 없으므로 처음 화면으로 문서를 다시 읽는다(관문이 다른 조직이나 온보딩(`/welcome`)으로 보낸다).
  * ⚠ **값은 서버가 읽어 넘긴다**(`loadMembers`). 바꾸기는 Server Action 이고 끝나면 서버가 다시 그린다. 역할 · 제거 · 초대 취소는 먼저 그린다(`useOptimistic`).
  *    만든 초대 링크는 액션의 답으로 받아 이 화면의 상태에만 둔다(서버가 다시 그려도 사라지지 않는다). 머리(`ScreenFrame`)는 페이지가 세운다.
@@ -164,7 +164,7 @@ export function MembersScreen({ view }: { readonly view: MembersView | null })
     const [page, change] = useOptimistic(view?.members.ok === true ? view.members.value : undefined, (current: MembersPage | undefined, next: MemberChange) => (current === undefined ? current : changedMembers(current, next)));
     const [error, setError] = useState<string | null>(null);
 
-    // ⚠ 먼저 그리고, 액션이 끝나면 서버가 다시 그린 값으로 맞춘다(`refresh()`). 실패하면 처음 값으로 돌아오고 까닭을 한 줄로 보인다
+    // ⚠ 먼저 그리고, 액션이 끝나면 서버가 다시 그린 값으로 맞춘다(`refresh()`). 실패하면 처음 값으로 돌아오고 이유를 한 줄로 보인다
     const run = (next: MemberChange | undefined, action: () => Promise<Sent<unknown>>): void =>
     {
         setError(null);

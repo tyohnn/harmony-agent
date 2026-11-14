@@ -42,7 +42,7 @@ describe("환경 프리셋 카탈로그", () =>
         expect(withFonts).toEqual(["docs", "graphics", "video"]);
     });
 
-    it("영상 프리셋만 차례가 끝나면 곧바로 멈춘다", () =>
+    it("영상 프리셋만 턴이 끝나면 곧바로 멈춘다", () =>
     {
         expect(ENVIRONMENT_PRESETS.filter((preset) => preset.stopAfterTurn).map((preset) => preset.id)).toEqual(["video"]);
     });

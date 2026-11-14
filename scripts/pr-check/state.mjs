@@ -1,5 +1,5 @@
 /**
- * 이어 돌기의 지문과 앞선 실행의 결과다. 같은 코드로 다시 부르면 통과한 칸을 건너뛴다
+ * 이어 실행되기의 지문과 앞선 실행의 결과다. 같은 코드로 다시 호출하면 통과한 칸을 건너뛴다
  */
 
 import { createHash } from "node:crypto";
@@ -41,7 +41,7 @@ export const codeFingerprint = (base) =>
 export const STATE_PATH = join(repoRoot, ".pr-check/state.json");
 export const LAST_RUN_DIR = join(repoRoot, ".pr-check/last-run");
 
-/** 앱마다 남겨 두는 Playwright 의 `.last-run.json` 사본이다. 이어 돌 때 `--last-failed` 가 이것을 읽는다 */
+/** 앱마다 남겨 두는 Playwright 의 `.last-run.json` 사본이다. 이어 실행될 때 `--last-failed` 가 이것을 읽는다 */
 export const lastRunCopy = (name) => join(LAST_RUN_DIR, `${name.replace(/\W+/g, "_")}.json`);
 
 export const emptyState = (fingerprint) => ({ fingerprint, e2e: {}, vercel: {} });
@@ -60,7 +60,7 @@ export const readState = (fingerprint) =>
     }
     catch
     {
-        // 처음 돌리거나 파일이 깨졌으면 처음부터 돈다
+        // 처음 실행하거나 파일이 깨졌으면 처음부터 실행된다
     }
 
     return emptyState(fingerprint);

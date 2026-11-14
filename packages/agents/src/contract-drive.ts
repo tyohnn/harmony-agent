@@ -6,7 +6,7 @@ import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 조직 드라이브(10단계). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 조직 드라이브(10단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 공간이 그 테넌트의 것인지와 판이 차례대로 쌓이는지만 지킨다. 누가 어느 공간을 읽고 쓰는지는 도메인의
  *    `canRead` · `canWrite` 가 판정하고, 커널의 드라이브 API 가 그 판정을 지난 것만 장부에 적는다.
@@ -23,7 +23,7 @@ const person: FileAuthor = { type: "user_actor", userId: "00000000-0000-4000-800
 /** 글 하나의 흉내 해시. 같은 글이면 같고 앞 32바이트가 다르면 다르다 */
 const fakeSha = (text: string): string => [...new TextEncoder().encode(`${text}\u0000`)].map((byte) => byte.toString(16).padStart(2, "0")).join("").padEnd(64, "0").slice(0, 64);
 
-/** 글 하나를 판 하나의 바이트 자리로. 열쇠에는 판마다 다른 번호가 들어간다 */
+/** 글 하나를 판 하나의 바이트 자리로. 키에는 판마다 다른 번호가 들어간다 */
 const blob = (text: string, mediaType: string = "text/markdown"): DriveBlob => ({
     key: driveObjectKey({ tenantId: "00000000-0000-4000-8000-0000000000aa", spaceId: "00000000-0000-4000-8000-0000000000bb", fileId: id(), versionId: id() }),
     size: new TextEncoder().encode(text).length,
@@ -68,7 +68,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.getSpace(b, { kind: "team", teamId: team.id })).toBeUndefined();
     });
 
-    it("파일을 쓰고 고치고 지울 때마다 판 번호가 하나씩 오르고, 지운 파일을 다시 쓰면 번호가 이어지며, 누가 썼는지가 판에 남는다", async () =>
+    it("파일을 쓰고 고치고 삭제할 때마다 판 번호가 하나씩 오르고, 삭제한 파일을 다시 쓰면 번호가 이어지며, 누가 썼는지가 판에 남는다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -84,7 +84,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(holds((await store.readDriveFile(a, spaceId, "briefs/가을.md"))?.body, "다시 쓴 안")).toBe(true);
     });
 
-    it("파일의 번호는 처음 쓸 때 받은 번호로 서고, 고치고 지우고 다시 써도 같은 경로에서는 그대로다. 다른 경로는 다른 번호다", async () =>
+    it("파일의 번호는 처음 쓸 때 받은 번호로 서고, 고치고 삭제하고 다시 써도 같은 경로에서는 그대로다. 다른 경로는 다른 번호다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -102,7 +102,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect((await store.listDriveFiles(a, spaceId)).map((entry) => entry.fileId === first)).toEqual([true, false]);
     });
 
-    it("판마다 바이트의 자리(열쇠 · 크기 · 해시 · 형식)를 받은 그대로 들고, 지난 판의 자리도 내력에 그대로 남는다. 글이 아닌 파일도 같다", async () =>
+    it("판마다 바이트의 자리(키 · 크기 · 해시 · 형식)를 받은 그대로 들고, 지난 판의 자리도 내력에 그대로 남는다. 글이 아닌 파일도 같다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -131,7 +131,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(holds((await store.readDriveFile(a, spaceId, "a.md"))?.body, "판")).toBe(true);
     });
 
-    it("바뀐 것이 없는 쓰기(같은 해시와 형식, 열쇠는 달라도)는 판을 쌓지 않고, 기준 판이 지금 판과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 고침을 덮지 않는다", async () =>
+    it("바뀐 것이 없는 쓰기(같은 해시와 형식, 키는 달라도)는 판을 쌓지 않고, 기준 판이 지금 판과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 고침을 덮지 않는다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -148,7 +148,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "guide.md", blob: blob("고친 지침", "text/plain"), author: person, now: at(6) })).toMatchObject({ version: 3, operation: "modified" });
     });
 
-    it("공간의 목록은 경로 차례이고 내용 없이 판 번호 · 바이트 수 · 형식 · 마지막에 쓴 이를 주며, 지운 파일은 목록에서 빠진다", async () =>
+    it("공간의 목록은 경로 차례이고 내용 없이 판 번호 · 바이트 수 · 형식 · 마지막에 쓴 이를 주며, 삭제한 파일은 목록에서 빠진다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -157,7 +157,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         await write("b.md", "둘", 1);
         await write("a/c.md", "셋", 2);
         await write("a/c.md", "셋 고침", 3);
-        await write("gone.md", "지울 것", 4);
+        await write("gone.md", "삭제할 것", 4);
         await write("gone.md", null, 5);
 
         expect(await store.listDriveFiles(a, spaceId)).toEqual([

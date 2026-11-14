@@ -6,7 +6,7 @@ import { paths } from "./paths";
 import { read } from "./request";
 
 /**
- * 환경과 배포의 컴퓨터 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다.
+ * 환경과 배포의 컴퓨터 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽는다.
  *
  * ⚠ 만들기와 고치기는 검사에 걸리면 400 과 `issues` 를 받는다. 화면은 `issues` 를 칸마다 문구로 옮긴다(`environments.ts`).
  */
@@ -33,7 +33,7 @@ export type EnvironmentRow = typeof EnvironmentRow.Type;
 
 const DeploymentLine = Schema.Struct({ id: Schema.String, name: Schema.String, agentId: Schema.String, status: Schema.Literals(["active", "paused", "archived"]) });
 
-/** 상세. `secretsEditable` 은 부른 사람이 비밀을 바꿀 수 있는지(조직 소유자와 만든 사람)다 */
+/** 상세. `secretsEditable` 은 호출한 사람이 비밀을 바꿀 수 있는지(조직 소유자와 만든 사람)다 */
 export const EnvironmentDetail = Schema.Struct({ environment: EnvironmentRow, deployments: Schema.Array(DeploymentLine), secretsEditable: Schema.Boolean });
 
 export type EnvironmentDetail = typeof EnvironmentDetail.Type;
@@ -59,7 +59,7 @@ export type EnvironmentSave =
 
 /**
  * 환경을 만들거나 고친 창구의 답(상태 · 몸)을 화면의 갈래로 읽는다. 400 에 고칠 곳(`issues`)이 실렸으면 `invalid`, 환경이 오면 `saved`,
- * 그 밖에는 창구가 적은 까닭(없으면 기본 글)으로 `failed` 다. Server Action(`(app)/_lib/environmentActions.ts`)이 쓴다.
+ * 그 밖에는 창구가 적은 이유(없으면 기본 글)로 `failed` 다. Server Action(`(app)/_lib/environmentActions.ts`)이 쓴다.
  */
 export const environmentSaveOf = (status: number, body: unknown): EnvironmentSave =>
 {

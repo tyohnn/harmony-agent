@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { digestLine, threadHref, type DigestLine } from "./channel-digest";
 
 /**
- * 그날 일지의 한 줄(10c-4). 스레드의 차례가 끝나면 커널이 모델을 부르지 않고 때 · 스레드로 가는 링크를 단 제목 · 에이전트 · 쓴 파일 한 줄만
+ * 그날 일지의 한 줄(10c-4). 스레드의 턴이 끝나면 커널이 모델을 호출하지 않고 때 · 스레드로 가는 링크를 단 제목 · 에이전트 · 쓴 파일 한 줄만
  * 덧붙인다. 스레드의 상세는 장부의 메시지가 원본이라 따로 쓰지 않는다.
  */
 describe("그날 일지의 한 줄(10c-4)", () =>
@@ -19,12 +19,12 @@ describe("그날 일지의 한 줄(10c-4)", () =>
         ...extra,
     });
 
-    it("한 줄은 때 · 스레드로 가는 링크를 단 제목 · 에이전트 · 그 차례에 드라이브에 쓴 파일이다", () =>
+    it("한 줄은 때 · 스레드로 가는 링크를 단 제목 · 에이전트 · 그 턴에 드라이브에 쓴 파일이다", () =>
     {
         expect(digestLine(line(), "Asia/Seoul")).toBe("- 14:32 [가을 카피 초안](/teams/t1?thread=m1) · 카피 · 파일: drafts/카피.md(판 2)");
     });
 
-    it("파일이 없으면 파일 칸을 적지 않고, 다른 공간에 쓴 파일은 그 공간을 함께 적으며, 실패한 차례는 실패라고 적는다", () =>
+    it("파일이 없으면 파일 칸을 적지 않고, 다른 공간에 쓴 파일은 그 공간을 함께 적으며, 실패한 턴은 실패라고 적는다", () =>
     {
         expect(digestLine(line({ files: [] }), "Asia/Seoul")).toBe("- 14:32 [가을 카피 초안](/teams/t1?thread=m1) · 카피");
         expect(digestLine(line({ files: [{ space: "project:p1", path: "brief.md", version: 1 }] }), "Asia/Seoul")).toContain("파일: brief.md(project:p1, 판 1)");

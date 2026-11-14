@@ -1,23 +1,23 @@
 /**
  * 시드 파일의 변경이 어느 표에 닿고, 그 표를 어느 앱이 읽는지 잰다. `pr:check` 의 e2e 칸이 시드만 바뀐 PR 에서 앱마다
- * 스펙을 모두 돌리지 않고 그 표를 읽는 앱만 돌리려고 쓴다. 시드 한 줄을 고친 PR 이 모든 앱의
- * e2e 를 돌지 않게 하려는 것이다.
+ * 스펙을 모두 실행하지 않고 그 표를 읽는 앱만 실행하려고 쓴다. 시드 한 줄을 고친 PR 이 모든 앱의
+ * e2e 를 실행하지 않게 하려는 것이다.
  *
  *   1. `seedTargets` 는 diff 가 닿은 줄을 품은 SQL 문을 찾고, 그 문이 쓰는 표를 모은다. 순수 함수라 `seed-reach.test.mjs` 가 잰다.
  *   2. `seedReaders` 는 그 표를 로컬 DB 에 물어 앱마다 읽을 수 있는지 본다. 앱의 롤이 모두 `bypassrls` 라 GRANT 가 유일한
  *      경계이므로, 롤이 그 표를(또는 그 표를 읽는 뷰나 SECURITY DEFINER 함수를) 읽을 수 없으면 그 앱의 화면은 그 행을 보지 못한다.
  *
- * ⚠ **모르면 모든 앱을 돌린다.** 표를 쓰지 않는 문(함수 호출 같은 것)을 고쳤거나, DB 에 없는 표거나, `auth` · `storage` 처럼
+ * ⚠ **모르면 모든 앱을 실행한다.** 표를 쓰지 않는 문(함수 호출 같은 것)을 고쳤거나, DB 에 없는 표거나, `auth` · `storage` 처럼
  *    앱의 롤이 직접 읽지 않아도 모든 화면에 닿는 스키마면 닿는 앱을 알 수 없다고 돌려준다.
  * ⚠ **임시 표와 임시 함수는 따라간다.** 시드는 `create temp table fk_task` 에 값을 만들고 다음 문에서 그 표를 읽어 진짜 표에
- *    붓는다. 임시 이름을 쓰거나 정의하는 문을 고치면 그 이름을 부르는 문도 고친 것으로 센다.
+ *    붓는다. 임시 이름을 쓰거나 정의하는 문을 고치면 그 이름을 호출하는 문도 고친 것으로 센다.
  * ⚠ **트리거가 다른 표에 쓰면 그 표도 센다.** 트리거 함수의 본문에서 쓰는 표를 같은 방법으로 읽는다. 외래 키의
- *    cascade · set null · set default 로 행이 함께 바뀌는 자식 표도 센다. 행을 고치거나 지운 표에서만 따라간다.
+ *    cascade · set null · set default 로 행이 함께 바뀌는 자식 표도 센다. 행을 고치거나 삭제한 표에서만 따라간다.
  */
 
 const NAME = String.raw`((?:"[^"]+"|[A-Za-z_][\w$]*)(?:\.(?:"[^"]+"|[A-Za-z_][\w$]*))?)`;
 /**
- * 표에 쓰는 문이다. `mutates` 는 이미 있는 행을 고치거나(`updated`) 지우는(`deleted`) 문이다. 외래 키의 on update · on delete 규칙에
+ * 표에 쓰는 문이다. `mutates` 는 이미 있는 행을 고치거나(`updated`) 삭제하는(`deleted`) 문이다. 외래 키의 on update · on delete 규칙에
  * 따라 자식 표의 행도 함께 바뀔 수 있다
  */
 const WRITES = [
@@ -31,12 +31,12 @@ const WRITES = [
     { pattern: new RegExp(String.raw`\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}`, "gi"), mutates: "updated" },
 ];
 const TEMP_TABLE = new RegExp(String.raw`\bcreate\s+(?:global\s+|local\s+)?(?:temp|temporary)\s+table\s+(?:if\s+not\s+exists\s+)?${NAME}`, "gi");
-/** 임시 표나 임시 함수를 지우는 문만 표 없이 지나간다. 진짜 표를 지우는 문은 무엇에 닿는지 알 수 없다 */
+/** 임시 표나 임시 함수를 삭제하는 문만 표 없이 지나간다. 진짜 표를 삭제하는 문은 무엇에 닿는지 알 수 없다 */
 const DROP = new RegExp(String.raw`^\s*drop\s+(?:table|function)\s+(?:if\s+exists\s+)?${NAME}`, "i");
 const TEMP_FUNCTION = /\bcreate\s+(?:or\s+replace\s+)?function\s+pg_temp\.([A-Za-z_][\w$]*)/gi;
 /** 표를 쓰지 않아도 데이터를 바꾸지 않는 문이다. `setval` 은 행이 아니라 다음 번호만 바꾼다 */
 export const NEUTRAL = /^\s*(begin|commit|rollback|start\s+transaction|savepoint|release|set|reset|analyze|vacuum|select\s+(set_config|setval)\s*\()/i;
-/** 본문이 코드인 달러 인용이다. 나머지 달러 인용(스킬 본문 같은 것)은 값이라 지운다 */
+/** 본문이 코드인 달러 인용이다. 나머지 달러 인용(스킬 본문 같은 것)은 값이라 삭제한다 */
 const CODE_BODY = /^\s*(do\b|create\s+(or\s+replace\s+)?(function|procedure)\b)/i;
 
 export const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -47,7 +47,7 @@ const unquote = (part) => (part.startsWith("\"") ? part.slice(1, -1) : part.toLo
 export const splitName = (name) => name.match(/"[^"]+"|[^.]+/g).map(unquote);
 
 /**
- * SQL 을 문으로 자른다. `code` 는 주석과 문자열을 지운 글이고 `start` · `end` 는 문의 첫 글자와 끝(`;`)이 놓인 줄이다
+ * SQL 을 문으로 자른다. `code` 는 주석과 문자열을 삭제한 글이고 `start` · `end` 는 문의 첫 글자와 끝(`;`)이 놓인 줄이다
  */
 export const splitStatements = (text) =>
 {
@@ -107,7 +107,7 @@ export const splitStatements = (text) =>
             const literal = text.slice(index, end === -1 ? text.length : end + close.length);
             const body = literal.slice(close.length, literal.length - close.length);
 
-            // 코드 본문 안의 문자열(`do $$` 안의 `$md$ … $md$` 같은 것)도 지운다
+            // 코드 본문 안의 문자열(`do $$` 안의 `$md$ … $md$` 같은 것)도 삭제한다
             take(dollar !== null && CODE_BODY.test(code) ? ` ${splitStatements(body).map((inner) => inner.code).join(";")} ` : " '' ");
             line += literal.split("\n").length - 1;
             index += literal.length;
@@ -222,7 +222,7 @@ const targetsIn = (text, changed) =>
         }
     }
 
-    // 고친 임시 이름을 부르는 문도 고친 것으로 센다. 그 문이 다른 임시 이름을 쓰면 그것도 따라간다
+    // 고친 임시 이름을 호출하는 문도 고친 것으로 센다. 그 문이 다른 임시 이름을 쓰면 그것도 따라간다
     let size = -1;
 
     while (dirty.size !== size)
@@ -249,7 +249,7 @@ const writtenTables = (text) =>
     return [...new Set(names.filter((parts) => parts.length === 2 && parts[0] !== "pg_temp").map((parts) => parts.join(".")))];
 };
 
-/** `git diff -U0` 의 묶음 머리에서 옛 파일의 지운 줄과 새 파일의 더한 줄 번호를 읽는다 */
+/** `git diff -U0` 의 묶음 머리에서 옛 파일의 삭제한 줄과 새 파일의 더한 줄 번호를 읽는다 */
 export const changedLines = (diff) =>
 {
     const removed = new Set();
@@ -272,8 +272,8 @@ export const changedLines = (diff) =>
 };
 
 /**
- * 시드 파일 하나의 변경이 쓰는 표다. 지운 줄은 옛 파일(`before`)에서, 더한 줄은 새 파일(`after`)에서 찾는다.
- * `updated` · `deleted` 는 그 가운데 이미 있는 행을 고치거나 지우는 표다. 닿는 표를 알 수 없으면 `{ unknown: 까닭 }` 이다
+ * 시드 파일 하나의 변경이 쓰는 표다. 삭제한 줄은 옛 파일(`before`)에서, 더한 줄은 새 파일(`after`)에서 찾는다.
+ * `updated` · `deleted` 는 그 가운데 이미 있는 행을 고치거나 삭제하는 표다. 닿는 표를 알 수 없으면 `{ unknown: 이유 }` 이다
  */
 export const seedTargets = ({ before, after, removed, added }) =>
 {
@@ -295,7 +295,7 @@ export const EVERY_APP_SCHEMAS = new Set(["auth", "storage"]);
 
 /**
  * 표를 읽을 수 있는 롤이다. 표를 직접 읽거나, 표에 기대는 뷰(겹친 뷰까지)를 읽거나, 본문에 표의 이름이 적힌 SECURITY DEFINER
- * 함수를 부를 수 있으면 읽는 것으로 센다. 함수는 이름 글자로만 고르므로 넓게 잡힌다
+ * 함수를 호출할 수 있으면 읽는 것으로 센다. 함수는 이름 글자로만 선택하므로 넓게 잡힌다
  */
 export const READERS_SQL = `
     with recursive dependents(rel) as (
@@ -319,7 +319,7 @@ export const READERS_SQL = `
                and has_function_privilege(role, p.oid, 'EXECUTE')
                and p.prosrc ~* ('\\m' || $3 || '\\M'))`;
 
-/** 부모 행의 키를 바꾸거나(`$2`) 행을 지울 때(`$3`) 행이 함께 바뀌는 자식 표다(cascade · set null · set default) */
+/** 부모 행의 키를 바꾸거나(`$2`) 행을 삭제할 때(`$3`) 행이 함께 바뀌는 자식 표다(cascade · set null · set default) */
 const CASCADE_SQL = `
     select n.nspname || '.' || r.relname as child
       from pg_constraint c
@@ -353,7 +353,7 @@ export const seedReaders = async ({ files, roles: appRoles, query, diffOf, befor
         const { removed, added } = changedLines(diffOf(file));
         const before = beforeOf(file);
         const after = afterOf(file);
-        // 새 파일과 지운 파일은 diff 의 줄 번호 대신 파일 전체를 센다
+        // 새 파일과 삭제한 파일은 diff 의 줄 번호 대신 파일 전체를 센다
         const whole = (text) => new Set(text === undefined ? [] : text.split("\n").map((_, index) => index + 1));
         const targets = seedTargets({
             before,

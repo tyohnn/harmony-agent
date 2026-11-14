@@ -10,12 +10,12 @@ import type { SandboxApi, SandboxMachine } from "./sandbox-port";
  *
  * ⚠ **자격은 서버에만 있다.** Vercel 에서는 함수의 OIDC 토큰을 SDK 가 스스로 읽고, 로컬에서는 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` 를
  *    넘긴다. 샌드박스 안의 실행기에는 어느 것도 가지 않는다.
- * ⚠ 샌드박스는 일하지 않으면 `timeout` 뒤에 멈춘다(스냅숏이 남는다). 차례 하나가 그보다 길면 명령이 끊기므로 Workflow 의 조각 마감보다 넉넉히 둔다.
- * ⚠ `user` 를 준 명령은 기본 사용자가 `sudo -u` 로 그 사용자로 바꿔 돌리고, `sudo` 를 준 명령은 root 로 돈다. 둘 다 없으면 기본 사용자다.
- * ⚠ **다른 사용자로 돌릴 때 환경을 argv 에 싣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 실어, 차례의 대리 열쇠가
+ * ⚠ 샌드박스는 일하지 않으면 `timeout` 뒤에 멈춘다(스냅숏이 남는다). 턴 하나가 그보다 길면 명령이 끊기므로 Workflow 의 조각 마감보다 넉넉히 둔다.
+ * ⚠ `user` 를 준 명령은 기본 사용자가 `sudo -u` 로 그 사용자로 바꿔 실행하고, `sudo` 를 준 명령은 root 로 실행된다. 둘 다 없으면 기본 사용자다.
+ * ⚠ **다른 사용자로 실행할 때 환경을 argv 에 싣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 실어, 턴의 대리 키가
  *    Vercel 의 명령 기록과 샌드박스의 `/proc/<pid>/cmdline` 에 남는다. 명령의 `env` 칸으로 넘기고 `sudo --preserve-env` 가 그 이름들만 잇는다.
- * ⚠ 이미지는 `node24` 다. 실행기는 그 Node 로 돌고 SDK 는 그 npm 으로 깐다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
- * ⚠ 포트는 처음 세울 때만 정해진다(`ports`). 브라우저 문지기의 포트(13b) 없이 세운 자리는 `domain()` 이 없어 브라우저를 열지 못하고, 그 자리의 샌드박스를 지우고 다시 세워야 한다.
+ * ⚠ 이미지는 `node24` 다. 실행기는 그 Node 로 실행되고 SDK 는 그 npm 으로 깐다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
+ * ⚠ 포트는 처음 세울 때만 정해진다(`ports`). 브라우저 문지기의 포트(13b) 없이 세운 자리는 `domain()` 이 없어 브라우저를 열지 못하고, 그 자리의 샌드박스를 삭제하고 다시 세워야 한다.
  */
 const IDLE_TIMEOUT_MS = 45 * 60 * 1000;
 
@@ -27,7 +27,7 @@ export interface VercelSandboxOptions
     readonly credentials?: { readonly token: string; readonly teamId: string; readonly projectId: string };
     /** 새로 세울 샌드박스의 지역(`select.ts` 의 `sandboxRegion`). 이미 있는 이름은 만든 지역 그대로 켠다 */
     readonly region?: string;
-    /** SDK 가 부를 `fetch`. 프록시 뒤에서 시험할 때만 넣는다 */
+    /** SDK 가 호출할 `fetch`. 프록시 뒤에서 시험할 때만 넣는다 */
     readonly fetch?: typeof fetch;
 }
 
@@ -47,9 +47,9 @@ const decoder = new TextDecoder();
 const AWAIT_INSTALL = `i=0; while [ -e ${INSTALL_LOCK} ]; do i=$((i+1)); if [ "$i" -gt 900 ]; then exit 75; fi; sleep 1; done; exec "$@"`;
 
 /**
- * `user` 로 돌리는 명령. 환경은 명령의 `env` 칸으로 넘기고 sudo 가 그 이름들만 잇는다.
+ * `user` 로 실행하는 명령. 환경은 명령의 `env` 칸으로 넘기고 sudo 가 그 이름들만 잇는다.
  *
- * ⚠ 설치하느라 정책을 넓힌 동안(`sandbox-install.ts` 의 `frozenWhileWidened`)에는 에이전트가 돌면 안 된다. 그 동안 새로 띄운 명령은 잠금이 풀릴 때까지
+ * ⚠ 설치하느라 정책을 넓힌 동안(`sandbox-install.ts` 의 `frozenWhileWidened`)에는 에이전트가 실행되면 안 된다. 그 동안 새로 띄운 명령은 잠금이 풀릴 때까지
  *    기다리고, 기다리기 전에 뜬 것은 설치하는 쪽이 멈춘다.
  */
 export const asUser = (user: string, cmd: string, args: ReadonlyArray<string>, env: Readonly<Record<string, string>> = {}): { readonly cmd: string; readonly args: Array<string> } =>
@@ -157,7 +157,7 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             {
                 await sandbox.update({ networkPolicy: vercelPolicy(policy) });
             },
-            // ⚠ `domain()` 은 그 포트가 라우트에 없으면 던진다. 포트 없이 세운 옛 샌드박스는 `undefined` 로 답해 부르는 쪽이 까닭을 알린다
+            // ⚠ `domain()` 은 그 포트가 라우트에 없으면 던진다. 포트 없이 세운 옛 샌드박스는 `undefined` 로 답해 호출하는 쪽이 이유를 알린다
             domain: (port) =>
             {
                 try

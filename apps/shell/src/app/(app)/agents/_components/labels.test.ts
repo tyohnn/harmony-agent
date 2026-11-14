@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { nextRunsAt, triggerLabel } from "./labels";
 
 /**
- * 실행 기록의 배지. 무엇이 배포를 깨웠는지를 한두 마디로 적는다.
+ * 실행 기록의 배지. 무엇이 배포를 실행했는지를 한두 마디로 적는다.
  */
 describe("실행을 실행 계기", () =>
 {
-    it("일정 · 웹훅 · 수동은 그 이름이고, 앱 이벤트와 앱이 요청한 실행는 앱을 붙이며 사건의 이름은 붙이지 않는다", () =>
+    it("일정 · 웹훅 · 수동은 그 이름이고, 앱 이벤트와 앱이 요청한 실행는 앱을 붙이며 이벤트의 이름은 붙이지 않는다", () =>
     {
         expect(triggerLabel("schedule")).toBe("일정");
         expect(triggerLabel("webhook", undefined, "push_1")).toBe("웹훅");
@@ -16,7 +16,7 @@ describe("실행을 실행 계기", () =>
         expect(triggerLabel("webhook", { type: "app_schedule", appName: "할 일 카드" }, "app-schedule/1")).toBe("앱이 요청한 실행 · 할 일 카드");
     });
 
-    it("걷힌 하루 끝 정리(10c-4)와 스레드 깨우기(10c-2)의 옛 실행은 웹훅으로 읽는다", () =>
+    it("걷힌 하루 끝 정리(10c-4)와 스레드 실행하기(10c-2)의 옛 실행은 웹훅으로 읽는다", () =>
     {
         expect(triggerLabel("webhook", undefined, "channel/team:t1/daily/2026-11-05")).toBe("웹훅");
         expect(triggerLabel("webhook", undefined, "channel/project:p1/daily/2026-11-05")).toBe("웹훅");

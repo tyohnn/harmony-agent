@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { memoryShown } from "./memoryShown";
 
 /**
- * 채널의 「메모리」 탭에 서는 파일. 서버가 미리 읽을 파일을 고른다.
+ * 채널의 「메모리」 탭에 서는 파일. 서버가 미리 읽을 파일을 선택한다.
  */
 const index = { path: "memory/MEMORY.md" };
 const note = { path: "memory/고객.md" };

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bundleIssueText, bundleManifest, frontmatter, normalizePaths, readBundle } from "./bundle";
 
 /**
- * 앱 묶음(7c-2)의 읽기와 검사. 묶음은 Agent Plugins 포터블 형식이고 우리 칸은 `extensions["os-playground"]` 다.
+ * 앱 패키지(7c-2)의 읽기와 검사. 묶음은 Agent Plugins 포터블 형식이고 우리 칸은 `extensions["os-playground"]` 다.
  */
 const plugin = (extra: Record<string, unknown> = {}): string => JSON.stringify({
     name: "todo-cards",
@@ -11,7 +11,7 @@ const plugin = (extra: Record<string, unknown> = {}): string => JSON.stringify({
     description: "뿌리 설명",
     author: { name: "임팩터스" },
     extensions: {
-        "com.openai": { interface: { displayName: "Todo Cards", shortDescription: "OpenAI 설명", privacyPolicyURL: "https://example.com/privacy", defaultPrompt: ["카드 만들어 줘", "목록 보여 줘", "끝낸 것 지워 줘", "넷째"], logo: "./assets/logo.png" } },
+        "com.openai": { interface: { displayName: "Todo Cards", shortDescription: "OpenAI 설명", privacyPolicyURL: "https://example.com/privacy", defaultPrompt: ["카드 만들어 줘", "목록 보여 줘", "끝낸 것 삭제해 줘", "넷째"], logo: "./assets/logo.png" } },
         "os-playground": { displayName: "할 일 카드", permissions: ["conversation.read", "agent.wake"], webhook: { events: ["session.turn_finished"] }, supportEmail: "help@example.com" },
     },
     ...extra,
@@ -39,7 +39,7 @@ describe("묶음 읽기", () =>
                 developerName: "임팩터스",
                 privacyPolicyUrl: "https://example.com/privacy",
                 supportEmail: "help@example.com",
-                prompts: ["카드 만들어 줘", "목록 보여 줘", "끝낸 것 지워 줘"],
+                prompts: ["카드 만들어 줘", "목록 보여 줘", "끝낸 것 삭제해 줘"],
                 server: { name: "todo", url: "https://todo.example.com/mcp" },
                 permissions: ["conversation.read", "agent.wake"],
                 webhookEvents: ["session.turn_finished"],
@@ -93,7 +93,7 @@ describe("묶음 검사", () =>
         expect(readBundle(files({ "plugin.json": plugin({ extensions: { "com.openai": { hooks: "./hooks/hooks.json" } } }), "mcp.json": mcp() }))).toMatchObject({ ok: false, issues: [{ kind: "hooks" }] });
     });
 
-    it("로컬 서버 · 틀 주소 · API 키 인증은 받지 않는다", () =>
+    it("로컬 서버 · 프레임 주소 · API 키 인증은 받지 않는다", () =>
     {
         expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp({ local: { type: "stdio", command: "node" } }) }))).toMatchObject({ ok: false, issues: [{ kind: "server-transport" }] });
         expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp({ t: { type: "streamable-http", url: "https://x.example.com/{org}/mcp" } }) }))).toMatchObject({ ok: false, issues: [{ kind: "server-url" }] });
@@ -130,7 +130,7 @@ describe("묶음 검사", () =>
 
 describe("묶음으로 지은 매니페스트", () =>
 {
-    it("권한 · 클라이언트 번호를 옮기고, 웹훅은 주소가 있고 사건을 골랐을 때만 싣는다", () =>
+    it("권한 · 클라이언트 번호를 옮기고, 웹훅은 주소가 있고 이벤트를 선택했을 때만 싣는다", () =>
     {
         const read = readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp() }));
 

@@ -6,7 +6,7 @@ import { iso, type Database } from "./postgres-db";
  * Postgres 장부의 조직 드라이브(`os.drive_space` · `os.drive_file` · `os.drive_file_version`, 10단계).
  *
  * ⚠ 쓰기는 한 트랜잭션이고 공간 행을 `for update` 로 잡는다. 같은 공간에 동시에 쓰는 둘이 같은 판 번호를 받지 않는다.
- * ⚠ 판 번호는 그 경로에 쌓인 판의 가장 큰 번호 다음이다. 지운 것도 판 하나라서 다시 쓰면 번호가 이어진다.
+ * ⚠ 판 번호는 그 경로에 쌓인 판의 가장 큰 번호 다음이다. 삭제한 것도 판 하나라서 다시 쓰면 번호가 이어진다.
  * ⚠ 줄은 바이트 대신 그 자리(`blob_key` · `size` · `sha256` · `media_type`)를 든다. 옮기기 전의 줄은 글(`content`)을 들고 있고, 그 글로 읽힌다
  *    (`20261105970000_drive_bytes.sql`). 같은 내용인지는 해시와 형식으로 잰다.
  */
@@ -22,7 +22,7 @@ interface SpaceRow
     created_at: Date;
 }
 
-/** 몸의 칸. 옮긴 줄은 자리의 넷을, 옮기기 전의 줄은 글을, 지운 판은 아무것도 들지 않는다 */
+/** 몸의 칸. 옮긴 줄은 자리의 넷을, 옮기기 전의 줄은 글을, 삭제한 판은 아무것도 들지 않는다 */
 interface BodyRow
 {
     content: string | null;
@@ -70,7 +70,7 @@ const toBody = (row: BodyRow): DriveBody | null =>
     return row.content === null ? null : { kind: "inline", text: row.content };
 };
 
-/** 자리를 질의의 칸 넷으로. 지울 때는 모두 비운다 */
+/** 자리를 질의의 칸 넷으로. 삭제할 때는 모두 비운다 */
 const blobValues = (blob: DriveBlob | null): readonly [string | null, number | null, string | null, string | null] =>
     blob === null ? [null, null, null, null] : [blob.key, blob.size, blob.sha256, blob.mediaType];
 
@@ -260,7 +260,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             (await rows<VersionRow>("select * from os.drive_file_version where tenant_id = $1 and space_id = $2 and path = $3 order by version", [tenantId, spaceId, path])).map(toVersion),
         moveDriveVersion: async (tenantId, spaceId, versionId, blob) => transaction(async (client) =>
         {
-            // ⚠ 판의 줄을 바꾸는 것은 트리거(os.drive_version_move_only)가 받는 「글 → 자리」 하나뿐이다. 이미 옮긴 줄은 고르지 않는다
+            // ⚠ 판의 줄을 바꾸는 것은 트리거(os.drive_version_move_only)가 받는 「글 → 자리」 하나뿐이다. 이미 옮긴 줄은 선택하지 않는다
             const moved = (await client.query<{ path: string; version: number }>(
                 `update os.drive_file_version set content = null, blob_key = $4, size = $5, sha256 = $6, media_type = $7
                  where tenant_id = $1 and space_id = $2 and id = $3 and content is not null and blob_key is null returning path, version`,

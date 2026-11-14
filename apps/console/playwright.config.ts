@@ -11,9 +11,9 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  * 콘솔 e2e. 콘솔(3831)과 창(3832)과 본보기 앱(3850)을 함께 띄운다. 개발자가 콘솔에서 앱을 내면 사람이 창의 스토어에서 설치하는 길을 한 번에 잰다.
  *
  * ⚠ 둘 다 프로덕션 빌드다. 콘솔은 창의 주소를, 창은 콘솔의 주소를 빌드할 때 읽는다(`NEXT_PUBLIC_SHELL_URL` · `NEXT_PUBLIC_CONSOLE_URL`).
- * ⚠ 창의 e2e 도 창을 빌드한다. 두 e2e 를 함께 돌리면 같은 `.next` 를 서로 덮으므로 하나씩 돌린다.
+ * ⚠ 창의 e2e 도 창을 빌드한다. 두 e2e 를 함께 실행하면 같은 `.next` 를 서로 덮으므로 하나씩 실행한다.
  * ⚠ 두 서버는 같은 장부(`.sessions/ledger`)와 같은 `AUTH_SECRET` 을 쓴다. 그래야 콘솔에서 들어간 쿠키가 창에서도 통하고 콘솔에서 낸 앱이 창에 선다.
- * ⚠ 심사자는 시드 계정 「나」다(`OS_REVIEWERS`). 커널은 녹취를 재생하고 실물 모델은 부르지 않는다.
+ * ⚠ 심사자는 시드 계정 「나」다(`OS_REVIEWERS`). 커널은 녹취를 재생하고 실물 모델은 호출하지 않는다.
  */
 const E2E_VAULT_KEY = "ZTJlLW9ubHktdmF1bHQta2V5LW5vdC1hLXNlY3JldCE=";
 const E2E_REVIEWER = "00000000-0000-4000-8000-000000000101";
@@ -33,7 +33,7 @@ const SERVER_ENV = {
     AUTH_ADAPTER: "local",
     AUTH_SECRET: E2E_AUTH_SECRET,
     OS_REVIEWERS: E2E_REVIEWER,
-    // ⚠ 평가는 모델을 부르지 않는 시험 실행기로 돈다(7d-4). 기대한 도구를 본보기 앱에 빈 입력으로 직접 부른다
+    // ⚠ 평가는 모델을 호출하지 않는 시험 실행기로 실행된다(7d-4). 기대한 도구를 본보기 앱에 빈 입력으로 직접 호출한다
     KERNEL_EVAL_RUNNER: "scripted",
     NEXT_PUBLIC_SHELL_URL: SHELL_URL,
     NEXT_PUBLIC_CONSOLE_URL: CONSOLE_URL,

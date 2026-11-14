@@ -4,7 +4,7 @@ import { BODIES, closedCurve, droplet, dropletRadius, harmonyGreeting, moodOf, s
 
 describe("하모니의 표정", () =>
 {
-    it("도는 세션은 생각하는 얼굴이고, 답을 쓰는 동안에는 말하는 얼굴이다", () =>
+    it("실행되는 세션은 생각하는 얼굴이고, 답을 쓰는 동안에는 말하는 얼굴이다", () =>
     {
         expect(moodOf("running")).toBe("thinking");
         expect(moodOf("starting")).toBe("thinking");
@@ -17,7 +17,7 @@ describe("하모니의 표정", () =>
         expect(moodOf("failed")).toBe("failed");
     });
 
-    it("끝난 차례와 세션이 없는 자리는 쉬는 얼굴이다 — 「끝남」은 방금 끝난 순간에만 부르는 쪽이 넘긴다", () =>
+    it("끝난 턴과 세션이 없는 자리는 쉬는 얼굴이다 — 「끝남」은 방금 끝난 순간에만 호출하는 쪽이 넘긴다", () =>
     {
         expect(moodOf("finished")).toBe("idle");
         expect(moodOf(undefined)).toBe("idle");
@@ -26,7 +26,7 @@ describe("하모니의 표정", () =>
 
 describe("하모니의 첫 화면", () =>
 {
-    it("이름을 받았으면 그 사람을 「{이름} 님」으로 부르고, 받기 전이나 빈 이름이면 이름 없이 인사한다", () =>
+    it("이름을 받았으면 그 사람을 「{이름} 님」으로 호출하고, 받기 전이나 빈 이름이면 이름 없이 인사한다", () =>
     {
         expect(harmonyGreeting("김지수")).toBe("김지수 님, 반가워요");
         expect(harmonyGreeting(undefined)).toBe("반가워요");
@@ -36,7 +36,7 @@ describe("하모니의 첫 화면", () =>
 
 describe("사이드바 하모니 줄의 표정", () =>
 {
-    it("하모니와의 DM 이 승인을 기다리면 기다리는 얼굴이 먼저이고, 차례가 돌면 생각하는 얼굴, 아니면 쉬는 얼굴이다", () =>
+    it("하모니와의 DM 이 승인을 기다리면 기다리는 얼굴이 먼저이고, 턴이 실행되면 생각하는 얼굴, 아니면 쉬는 얼굴이다", () =>
     {
         expect(sidebarMood({ waiting: true, busy: true })).toBe("waiting");
         expect(sidebarMood({ waiting: false, busy: true })).toBe("thinking");

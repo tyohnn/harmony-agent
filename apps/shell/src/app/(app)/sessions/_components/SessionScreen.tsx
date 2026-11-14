@@ -51,9 +51,9 @@ import { EventLog } from "./EventLog";
  * ⚠ 레일과 사이드 패널은 `ChatSplit` 의 같은 칸에 번갈아 선다. 칸이 그대로 남아 있어 둘이 바뀌어도 대화와 입력칸이 다시 서지 않는다.
  * ⚠ 앱 화면의 무대(`WidgetStage`)는 `ChatSplit` 전체를 감싼다. 크게 본 앱 화면이 머리 · 대화 · 사이드 패널을 함께 덮고, 입력칸(`StageDock`)만
  *    그 위로 떠오른다. 작은 창은 대화 칸(`StagePane`)의 오른쪽 아래에 선다.
- * ⚠ 사건을 받아 `fold` 로 접고 그 상태만 그린다. 세션의 규칙은 `packages/session` 에 있다.
- * ⚠ 도는 동안 보낸 말은 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 제거할 수 있다.
- * ⚠ 답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙는다. 보낼 때 그 발췌가 함께 간다.
+ * ⚠ 이벤트를 받아 `fold` 로 접고 그 상태만 그린다. 세션의 규칙은 `packages/session` 에 있다.
+ * ⚠ 실행되는 동안 보낸 메시지는 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 제거할 수 있다.
+ * ⚠ 답의 글을 선택해 「답글」을 누르면 입력칸에 발췌로 붙는다. 보낼 때 그 발췌가 함께 간다.
  * ⚠ 백그라운드 작업 사이드 패널에서 하위 에이전트 줄을 누르면 사이드 패널 안에서 그 에이전트의 페이지로 한 겹 들어간다. 어느 에이전트인지는
  *    세션 번호와 함께 들고 있어서 다른 세션을 열면 목록으로 돌아가고, 사이드 패널을 닫아도 목록으로 돌아간다.
  */
@@ -80,7 +80,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
     // ⚠ 제목은 서버가 그린다. 이름을 바꾸면 먼저 그리고(`useOptimistic`), 액션이 `refresh()` 로 서버가 새 제목을 그릴 때까지 선다
     const [title, setTitle] = useOptimistic(summary.title);
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
-    // 사이드 패널에 선 앱 화면. 무대가 알리고, 사이드 패널의 닫기는 그 화면을 대화로 돌린다
+    // 사이드 패널에 선 앱 화면. 무대가 알리고, 사이드 패널의 닫기는 그 화면을 대화로 실행한다
     const [appPanel, setAppPanel] = useState<StagePanel | null>(null);
     // ⚠ 인스턴스의 메모리 · DM 의 스레드 목록 · 멘션 · 「+」 메뉴는 서버가 읽어 넘긴다(`page`). 멘션과 「+」 메뉴는 DM 과 DM 스레드에서만 선다(2026-11-11)
     const { threads, mentions: mentionCandidates } = page;
@@ -97,14 +97,14 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
         }
     }, [touched, view.lastOptions]);
 
-    // ⚠ 서버가 그린 값(메모리 · 스레드 목록)은 차례가 끝나거나 스레드가 바뀔 때 서버가 다시 읽는다. 대화는 사건이 그린다(`lib/sessionRefresh.ts`)
+    // ⚠ 서버가 그린 값(메모리 · 스레드 목록)은 턴이 끝나거나 스레드가 바뀔 때 서버가 다시 읽는다. 대화는 이벤트가 그린다(`lib/sessionRefresh.ts`)
     useServerRefresh(serverDrawnSignal(events.map((timed) => timed.event)), instance !== null || dmKind.kind === "dm");
 
     const lastSaidAt = [...events].reverse().find((timed) => timed.event.kind === "user.said")?.at;
     const lastAt = events.at(-1)?.at;
     const [runningSince, setRunningSince] = useState<number | undefined>(undefined);
 
-    // ⚠ 실행 중 표시의 시작 시각은 이 브라우저의 시계로 고친다. 사건의 `at` 은 서버가 세션을 연 때부터 잰 ms 다
+    // ⚠ 실행 중 표시의 시작 시각은 이 브라우저의 시계로 고친다. 이벤트의 `at` 은 서버가 세션을 연 때부터 잰 ms 다
     useEffect(() =>
     {
         setRunningSince(lastSaidAt === undefined ? undefined : Date.now() - ((lastAt ?? lastSaidAt) - lastSaidAt));
@@ -125,7 +125,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
             setLayer(null);
         }
 
-        // 머리의 단추로 연 변경 사항은 마지막 차례를 보인다
+        // 머리의 단추로 연 변경 사항은 마지막 턴을 보인다
         if (panel === "changes")
         {
             setChangesTurn(null);
@@ -150,7 +150,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 
     const show = (panel: PanelKey): void => setOpen((current) => new Set([...current, panel]));
 
-    // ⚠ 답을 넘긴 카드는 사건이 거둘 때까지 잠가 둔다. 응답이 사건보다 먼저 와도 같은 카드에 두 번 답하지 않는다(`answers.ts`)
+    // ⚠ 답을 넘긴 카드는 이벤트가 거둘 때까지 잠가 둔다. 응답이 이벤트보다 먼저 와도 같은 카드에 두 번 답하지 않는다(`answers.ts`)
     const rename = (name: string): Promise<boolean> =>
         inTransition(async () =>
         {
@@ -367,7 +367,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 }
 
 /**
- * 사건이 오기 전의 대화 자리. `Transcript` 와 같은 폭 · 여백에 말풍선 막대가 서서, 사건이 오면 그 자리에 말이 들어선다.
+ * 이벤트가 오기 전의 대화 자리. `Transcript` 와 같은 폭 · 여백에 말풍선 막대가 서서, 이벤트가 오면 그 자리에 말이 들어선다.
  */
 function TranscriptPending()
 {
@@ -385,7 +385,7 @@ function TranscriptPending()
 /**
  * 세션 화면이 서기 전(라우트의 `Suspense` 가 받는 얼굴). 머리 · 대화 · 입력칸이 실제 화면과 같은 자리에 서고 내용만 막대다.
  *
- * ⚠ 머리와 입력칸은 실제 조각을 그대로 세우고 `fieldset disabled` 로 막는다. 아직 어느 세션인지 모르는 동안 보낸 말은 갈 곳이 없다.
+ * ⚠ 머리와 입력칸은 실제 조각을 그대로 세우고 `fieldset disabled` 로 막는다. 아직 어느 세션인지 모르는 동안 보낸 메시지는 갈 곳이 없다.
  */
 export function SessionScreenPending()
 {

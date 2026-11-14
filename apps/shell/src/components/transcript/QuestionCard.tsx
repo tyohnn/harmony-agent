@@ -9,11 +9,11 @@ import { Check, MessageCircleQuestion } from "@os-playground/ui/icons";
 import { joinAnswer, personName, type Answers, type Question } from "@os-playground/session";
 
 /**
- * 에이전트의 객관식 물음 카드(`AskUserQuestion`, 2026-11-06). 물음마다 보기를 고르고(여럿 선택면 여럿), 보기에 없으면 「직접 적기」에 적는다.
+ * 에이전트의 객관식 질문 카드(`AskUserQuestion`, 2026-11-06). 질문마다 보기를 선택하고(여럿 선택면 여럿), 보기에 없으면 「직접 적기」에 적는다.
  *
- * ⚠ **답하지 않은 물음은 답에서 뺀다.** 하나도 답하지 않고 「답하기」를 누를 수는 없고, 그만두려면 「건너뛰기」를 누른다. 건너뛰면 모델은
+ * ⚠ **답하지 않은 질문은 답에서 뺀다.** 하나도 답하지 않고 「답하기」를 누를 수는 없고, 그만두려면 「건너뛰기」를 누른다. 건너뛰면 모델은
  *    사람이 답하지 않고 넘어갔다고 읽는다(커널의 `askQuestion`).
- * ⚠ 승인 카드처럼 그 차례를 시작한 사람만 답한다. 남이 시작한 차례면 단추 대신 기다리는 중으로 선다.
+ * ⚠ 승인 카드처럼 그 턴을 시작한 사람만 답한다. 남이 시작한 턴이면 단추 대신 기다리는 중으로 선다.
  */
 export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
     readonly questions: ReadonlyArray<Question>;
@@ -116,7 +116,7 @@ export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
     );
 }
 
-/** 답한 뒤의 줄. 물음마다 선택한 답을 적고, 건너뛰었으면 그렇게 적는다 */
+/** 답한 뒤의 줄. 질문마다 선택한 답을 적고, 건너뛰었으면 그렇게 적는다 */
 export function AnsweredQuestion({ questions, answers, skipped }: { readonly questions: ReadonlyArray<Question>; readonly answers: Answers; readonly skipped: boolean })
 {
     return (

@@ -56,7 +56,7 @@ describe("에이전트 탐색", () =>
         ]);
     });
 
-    it("갈래를 고르면 그 갈래 한 패키지에 줄을 모두 보이고, 줄이 없어도 묶음은 선다", () =>
+    it("갈래를 선택하면 그 갈래 한 패키지에 줄을 모두 보이고, 줄이 없어도 묶음은 선다", () =>
     {
         expect(exploreSections(exploreItems(agents, templates), "org", 2).map((section) => [section.label, section.items.length, section.more])).toEqual([["우리 조직", 3, false]]);
         expect(exploreSections(exploreItems([], templates), "org").map((section) => section.items.length)).toEqual([0]);

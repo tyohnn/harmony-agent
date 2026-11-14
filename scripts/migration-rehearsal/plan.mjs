@@ -1,5 +1,5 @@
 /**
- * 리허설의 상수와 판정. 어느 스키마를 받고 어느 것을 모양만 세우나, 마이그레이션 밖에서 생긴 것(drift)을 무엇으로 고르나,
+ * 리허설의 상수와 판정. 어느 스키마를 받고 어느 것을 모양만 세우나, 마이그레이션 밖에서 생긴 것(drift)을 무엇으로 선택하나,
  * 스냅샷을 언제 다시 뜨나
  */
 
@@ -38,9 +38,9 @@ export const SUPABASE_DATA_TABLES = new Set(["auth.users", "auth.identities", "s
 const objectKey = (object) => `${object.kind}:${object.schema}.${object.name}${object.args === undefined ? "" : `(${object.args})`}`;
 
 /**
- * 원격에는 있고 리허설 바탕(장부의 마이그레이션을 다시 부은 DB)에는 없는 것을 고른다. 세울 차례로 늘어놓는데, 스키마 ·
+ * 원격에는 있고 리허설 바탕(장부의 마이그레이션을 다시 부은 DB)에는 없는 것을 선택한다. 세울 차례로 늘어놓는데, 스키마 ·
  * 함수 · 표가 먼저이고 뷰는 다른 뷰를 읽으면 읽히는 쪽이 먼저다. `remote` 의 뷰는 `reads`(읽는 관계의 `schema.name` 목록)를 갖는다.
- * `extra` 는 반대로 바탕에만 있는 것이다. 누가 원격에서 손으로 지운 것이라 경고로만 쓴다
+ * `extra` 는 반대로 바탕에만 있는 것이다. 누가 원격에서 손으로 삭제한 것이라 경고로만 쓴다
  */
 export const driftObjects = (remote, local) =>
 {
@@ -59,7 +59,7 @@ export const driftObjects = (remote, local) =>
             !placed.has(`${view.schema}.${view.name}`)
             && (view.reads ?? []).every((name) => !pendingViews.has(name) || placed.has(name) || name === `${view.schema}.${view.name}`));
 
-        // 서로를 읽는 뷰처럼 풀 수 없는 차례는 남은 것을 그대로 뒤에 붙인다. 세울 때 실패하면 보고에 남는다
+        // 서로를 읽는 뷰처럼 풀 수 없는 턴은 남은 것을 그대로 뒤에 붙인다. 세울 때 실패하면 보고에 남는다
         const batch = ready.length > 0 ? ready : views.filter((view) => !placed.has(`${view.schema}.${view.name}`));
 
         for (const view of batch)

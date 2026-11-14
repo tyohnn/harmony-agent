@@ -16,8 +16,8 @@ import { Fold } from "./Fold";
  * 창 밖의 항목, 그리고 MCP 도구 · 메모리 파일 · 커스텀 에이전트를 펴는 줄과 마지막으로 잰 때.
  *
  * ⚠ 항목별 크기(`contextUsage`)가 아직 없으면 마지막 모델 호출이 읽은 문맥(`contextTokens`)을 모델의 창에 견준 막대 하나만 세운다.
- * ⚠ 「모델 · 창」과 「마지막 차례」 줄은 실물에 없는 이 창의 덧붙임이다. e2e(`panels.spec.ts` · `recorded.spec.ts`)가 이 글을 읽는다.
- * ⚠ 색은 디자인 시스템의 차트 색에서 고른다. 주황과 청록은 차트 색에 없어 가까운 둘을 섞는다.
+ * ⚠ 「모델 · 창」과 「마지막 턴」 줄은 실물에 없는 이 창의 덧붙임이다. e2e(`panels.spec.ts` · `recorded.spec.ts`)가 이 글을 읽는다.
+ * ⚠ 색은 디자인 시스템의 차트 색에서 선택한다. 주황과 청록은 차트 색에 없어 가까운 둘을 섞는다.
  */
 const TONE_CLASS: Readonly<Record<ContextTone, string>> = {
     messages: "bg-chart-2",
@@ -94,7 +94,7 @@ export function ContextSection({ view, updatedAt }: { readonly view: SessionView
     const extra = (
         <div className="flex flex-col gap-0.5 text-[length:var(--ui-text-xs)] text-muted-foreground">
             <p>{model?.label ?? view.model ?? "모델 모름"} · 창 {tokens(window)}</p>
-            {view.result === undefined ? null : <p>마지막 차례 · {usageLine(view.result)}</p>}
+            {view.result === undefined ? null : <p>마지막 턴 · {usageLine(view.result)}</p>}
         </div>
     );
 

@@ -1,6 +1,6 @@
 /**
- * 마이그레이션 SQL 을 읽는 순수 함수. 무엇을 부을지 고르고, 문 단위로 나누고, 막혔을 때의 보고를 만들고, 직전 코드와 함께
- * 돌지 못하는 바꿈(두 단계 삭제 규칙)을 찾는다. 바깥에 닿지 않아 `migration-rehearsal.test.mjs` 가 잰다
+ * 마이그레이션 SQL 을 읽는 순수 함수. 무엇을 부을지 선택하고, 문 단위로 나누고, 막혔을 때의 보고를 만들고, 직전 코드와 함께
+ * 실행되지 못하는 바꿈(두 단계 삭제 규칙)을 찾는다. 바깥에 닿지 않아 `migration-rehearsal.test.mjs` 가 잰다
  */
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -11,7 +11,7 @@ export const migrationVersion = (file) => file.split("_")[0];
 
 /**
  * 저장소의 마이그레이션 파일과 원격의 장부(`schema_migrations.version`)를 견준다. `pending` 은 장부에 없는 파일이고
- * 판 번호 순이다. `missingInRepo` 는 장부에만 있는 판이다. 저장소에서 지웠거나 이름을 바꾼 마이그레이션이라 따로 알린다
+ * 판 번호 순이다. `missingInRepo` 는 장부에만 있는 판이다. 저장소에서 삭제했거나 이름을 바꾼 마이그레이션이라 따로 알린다
  */
 export const pendingMigrations = (files, applied) =>
 {
@@ -45,7 +45,7 @@ export const guardRoleCreation = (sql) =>
 
 /**
  * SQL 을 문 단위로 나눈다. 주석 · 문자열 · 달러 인용 안의 `;` 은 문을 끝내지 않는다. 각 문은 원문(`text`)과 주석과 문자열
- * 내용을 공백으로 지운 꼴(`code`)과 시작 · 끝 줄(1부터)을 갖는다. `code` 는 원문과 길이가 같아 위치를 그대로 옮길 수 있다
+ * 내용을 공백으로 삭제한 꼴(`code`)과 시작 · 끝 줄(1부터)을 갖는다. `code` 는 원문과 길이가 같아 위치를 그대로 옮길 수 있다
  */
 export const splitStatements = (sql) =>
 {
@@ -62,7 +62,7 @@ export const splitStatements = (sql) =>
 
         if (code.trim() !== "")
         {
-            // 앞에 붙은 주석은 그 문에 들지 않는다. 주석을 지운 꼴의 앞 공백만큼 건너뛴다
+            // 앞에 붙은 주석은 그 문에 들지 않는다. 주석을 삭제한 꼴의 앞 공백만큼 건너뛴다
             const lead = code.length - code.trimStart().length;
             statements.push({ text: text.slice(lead).trim(), code: code.slice(lead), startLine: lineAt(start + lead), endLine: lineAt(end) });
         }
@@ -132,7 +132,7 @@ export const splitStatements = (sql) =>
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * 오류 문장에서 행의 값을 지운다. 보고가 PR 본문에 붙으므로, Postgres 가 되풀이해 보여 주는 값(`Failing row contains (...)` ·
+ * 오류 문장에서 행의 값을 삭제한다. 보고가 PR 본문에 붙으므로, Postgres 가 되풀이해 보여 주는 값(`Failing row contains (...)` ·
  * `Key (칸)=(값)` · `invalid input syntax ...: "값"`)이 거기 남으면 안 된다. 칸 이름과 원인은 남긴다
  */
 export const redactValues = (text) =>
@@ -188,8 +188,8 @@ const unquote = (name) => name.replace(/\s+/g, "").replace(/"/g, "");
 const bareName = (name) => unquote(name).split(".").pop();
 
 /**
- * 마이그레이션 하나에서 직전 코드와 함께 돌지 못하는 바꿈을 찾는다. 칸을 지우기 · 칸 이름 바꾸기 · 표 지우기 · 표 이름 바꾸기 ·
- * not null 걸기 · 칸 타입 바꾸기 · 뷰 · 함수 · 타입 · 스키마 지우기 · 다른 스키마로 옮기기다. 주석과 문자열 안의 글은 세지 않는다. 돌려주는 것은 `{ kind, table, column?, to?, line }` 의 목록이다
+ * 마이그레이션 하나에서 직전 코드와 함께 실행되지 못하는 바꿈을 찾는다. 칸을 삭제하기 · 칸 이름 바꾸기 · 표 삭제하기 · 표 이름 바꾸기 ·
+ * not null 걸기 · 칸 타입 바꾸기 · 뷰 · 함수 · 타입 · 스키마 삭제하기 · 다른 스키마로 옮기기다. 주석과 문자열 안의 글은 세지 않는다. 돌려주는 것은 `{ kind, table, column?, to?, line }` 의 목록이다
  */
 export const destructiveChanges = (sql) =>
 {
@@ -209,7 +209,7 @@ export const destructiveChanges = (sql) =>
             }
         }
 
-        // 뷰 · 함수 · 타입 · 스키마를 지우는 것도 직전 코드가 부르고 있으면 같은 사고다. 함수는 인자 목록을 떼고 이름만 본다
+        // 뷰 · 함수 · 타입 · 스키마를 삭제하는 것도 직전 코드가 호출하고 있으면 같은 사고다. 함수는 인자 목록을 떼고 이름만 본다
         const dropOther = code.match(/^drop (materialized view|view|function|procedure|type|domain|schema) (?:if exists )?(.+?)(?: cascade| restrict)?$/is);
 
         if (dropOther)

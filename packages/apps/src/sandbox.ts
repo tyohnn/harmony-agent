@@ -7,7 +7,7 @@ import { notification } from "./bridge";
  *    출처의 localStorage · 쿠키를 쓰고, 밖으로 보내는 요청에 `Origin: null` 이 아니라 제 출처가 실리게 하려는 것이다.
  * ⚠ **출처는 포트가 아니라 호스트 이름으로 나눈다.** 쿠키는 포트를 가리지 않아서, 같은 호스트의 다른 포트에 화면을 띄우면 창의
  *    쿠키가 화면에 보인다. 그래서 `<이름>.sandbox.localhost` 처럼 하위 도메인 하나를 앱마다 준다(Chromium 은 `*.localhost` 를
- *    제 컴퓨터로 푼다). 배포할 때는 와일드카드 도메인을 같은 서버에 물리고 틀(`WIDGET_SANDBOX_ORIGIN`)만 바꾼다.
+ *    제 컴퓨터로 푼다). 배포할 때는 와일드카드 도메인을 같은 서버에 물리고 프레임(`WIDGET_SANDBOX_ORIGIN`)만 바꾼다.
  * ⚠ 이름은 앱이 적은 출처(`ui.domain` · ChatGPT 의 `openai/widgetDomain`)가 있으면 그 주소의 점을 하이픈으로 바꿔 짓고(ChatGPT 의
  *    `www-example-com.oaiusercontent.com` 과 같은 방식) 뒤에 `--<앱 번호>` 를 붙이고, 없으면 `app--<앱 번호>` 다. 앱 번호에는 하이픈
  *    둘이 들지 않으므로 앱이 적은 출처에서 하이픈 둘이 나오면 버린다. 그래야 한 앱이 다른 앱의 기본 출처를 빌리지 못한다.
@@ -23,7 +23,7 @@ export const SANDBOX_RESOURCE_READY = "ui/notifications/sandbox-resource-ready";
 /** 프록시 iframe 과 화면 iframe 의 sandbox. 폼 제출을 함께 연다 */
 export const VIEW_SANDBOX = "allow-scripts allow-same-origin allow-forms";
 
-/** 화면 출처의 기본 틀. `{label}` 에 이름, `{port}` 에 창의 포트가 들어간다 */
+/** 화면 출처의 기본 프레임. `{label}` 에 이름, `{port}` 에 창의 포트가 들어간다 */
 export const DEFAULT_SANDBOX_ORIGIN = "http://{label}.sandbox.localhost:{port}";
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -61,11 +61,11 @@ export const sandboxLabel = (appId: string, resourceMeta: unknown): string =>
     return owned !== undefined && LABEL.test(owned) ? owned : `app--${appId}`;
 };
 
-/** 출처의 틀에 이름과 포트를 넣는다. 포트가 비었으면(기본 포트) `:{port}` 를 지운다 */
+/** 출처의 프레임에 이름과 포트를 넣는다. 포트가 비었으면(기본 포트) `:{port}` 를 삭제한다 */
 export const sandboxOrigin = (template: string, label: string, port: string): string =>
     template.replace("{label}", label).replace(":{port}", port === "" ? "" : `:${port}`);
 
-/** 틀에서 화면 출처들의 공통 꼬리(호스트 이름)를 읽는다. `http://{label}.sandbox.localhost:{port}` 면 `sandbox.localhost` */
+/** 프레임에서 화면 출처들의 공통 꼬리(호스트 이름)를 읽는다. `http://{label}.sandbox.localhost:{port}` 면 `sandbox.localhost` */
 export const sandboxSuffix = (template: string): string =>
     template.replace(/^[a-z]+:\/\//, "").replace(/[:/].*$/, "").replace(/^\{label\}\./, "");
 
@@ -90,7 +90,7 @@ const FEATURES = [["camera", "camera"], ["microphone", "microphone"], ["geolocat
 
 export type WidgetPermission = typeof FEATURES[number][0];
 
-/** 리소스의 `ui.permissions` 에서 아는 권한만 고른다 */
+/** 리소스의 `ui.permissions` 에서 아는 권한만 선택한다 */
 export const permissionsOf = (resourceMeta: unknown): Readonly<Partial<Record<WidgetPermission, Record<string, never>>>> =>
 {
     const asked = field(field(resourceMeta, "ui"), "permissions");
@@ -118,7 +118,7 @@ export const prefersBorderOf = (resourceMeta: unknown): boolean | undefined =>
 /**
  * 리소스 목록(`resources/list`)의 `_meta` 와 리소스를 읽은 답의 `_meta` 를 합친다.
  *
- * ⚠ `ui` 는 통째로 고른다. 읽은 답에 있으면 그것을, 없으면 목록의 것을 쓴다(명세의 예시 코드가 `content.ui ?? listing.ui` 다).
+ * ⚠ `ui` 는 통째로 선택한다. 읽은 답에 있으면 그것을, 없으면 목록의 것을 쓴다(명세의 예시 코드가 `content.ui ?? listing.ui` 다).
  *    나머지 키는 읽은 답이 앞선다.
  */
 export const mergeResourceMeta = (listing: unknown, content: unknown): unknown =>

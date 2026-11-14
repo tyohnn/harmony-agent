@@ -9,14 +9,14 @@ import type { DriveChange, DrivePull, DriveSaved } from "./wire";
 import { errorText } from "../failure";
 
 /**
- * 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 실행기가 차례 앞에 받고(`pullDrive`) 차례 끝에 바뀐 파일을 올린다(`pushDrive`).
+ * 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 실행기가 턴 앞에 받고(`pullDrive`) 턴 끝에 바뀐 파일을 업로드한다(`pushDrive`).
  *
  * ⚠ **판정하지 않는다.** 받을 것 · 어느 공간의 어느 경로인지 · 올려도 되는지는 서버가 정하고, 여기는 바이트를 디스크에 두고 해시로 바뀐 것을 찾는다.
  * ⚠ **어디까지 받았는지는 맞춘 목록(`manifest`)에 적는다.** 파일마다 받은 판 · 그때의 해시 · 크기 · 고친 때다. 크기와 고친 때가 같으면 해시를 다시 재지 않는다.
- *    올리지 못한 파일은 그 해시(`held`)를 적어 같은 내용을 차례마다 다시 올리지 않는다.
+ *    올리지 못한 파일은 그 해시(`held`)를 적어 같은 내용을 턴마다 다시 올리지 않는다.
  * ⚠ **같은 자리의 차례는 맞추기를 하나씩 한다.** 코디네이터의 채널 세션과 그 채널 스레드의 세션이 같은 디스크를 쓰므로 맞춘 목록 옆의 잠금 폴더로 막는다.
- * ⚠ **심볼릭 링크는 따라가지 않는다.** 올릴 때는 건너뛰고, 받을 때는 그 자리의 링크를 지우고 쓴다. 쓸 폴더가 드라이브 밖으로 풀리면 쓰지 않는다.
- * ⚠ 디스크에서 지운 파일은 드라이브에서 지우지 않는다. 다음 차례 앞에 다시 받는다. `rm -rf` 한 번이 공간을 비우지 않게 한다.
+ * ⚠ **심볼릭 링크는 따라가지 않는다.** 올릴 때는 건너뛰고, 받을 때는 그 자리의 링크를 삭제하고 쓴다. 쓸 폴더가 드라이브 밖으로 풀리면 쓰지 않는다.
+ * ⚠ 디스크에서 삭제한 파일은 드라이브에서 삭제하지 않는다. 다음 턴 앞에 다시 받는다. `rm -rf` 한 번이 공간을 비우지 않게 한다.
  */
 const ManifestEntry = Schema.Struct({
     version: Schema.Number,
@@ -57,7 +57,7 @@ const hashOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes)
 
 /**
  * 드라이브 뿌리 아래의 자리를 디스크 경로로 옮긴다. 밖으로 나가는 자리는 `undefined` 다.
- * ⚠ 조각 검사는 `@os-playground/agents` 의 `seatFolder` 와 같다. 실행기는 샌드박스 안에서 도는 작은 프로그램이라 도메인 패키지를 싣지 않고 따로 둔다.
+ * ⚠ 조각 검사는 `@os-playground/agents` 의 `seatFolder` 와 같다. 실행기는 샌드박스 안에서 실행되는 작은 프로그램이라 도메인 패키지를 싣지 않고 따로 둔다.
  */
 const diskPath = (root: string, file: string): string | undefined =>
 {
@@ -86,7 +86,7 @@ const insideRoot = (root: string, folder: string): boolean =>
     return real === base || real.startsWith(`${base}${sep}`);
 };
 
-/** 차례 앞에 함께 받는 파일 수 */
+/** 턴 앞에 함께 받는 파일 수 */
 const PULL_WORKERS = 4;
 
 const LOCK_STALE_MS = 120_000;
@@ -109,10 +109,10 @@ const lockOwner = (lock: string): string | undefined =>
 };
 
 /**
- * 오래된 잠금(앞 실행기가 죽었다)을 걷는다. 걷기 전에 제 이름으로 옮겨 하나만 이기게 한다. 둘이 함께 오래됐다고 보고 지우면, 먼저 이긴 쪽이 새로 세운 잠금을
- * 나중 쪽이 지워 둘이 함께 쥐게 된다. 옮긴 뒤에 다시 재서 오래되지 않았으면(그사이 살아났다) 돌려놓는다.
+ * 오래된 잠금(앞 실행기가 죽었다)을 걷는다. 걷기 전에 제 이름으로 옮겨 하나만 이기게 한다. 둘이 함께 오래됐다고 보고 삭제하면, 먼저 이긴 쪽이 새로 세운 잠금을
+ * 나중 쪽이 삭제해 둘이 함께 쥐게 된다. 옮긴 뒤에 다시 재서 오래되지 않았으면(그사이 살아났다) 돌려놓는다.
  *
- * ⚠ 옮긴 이름은 실행할 때 정해지므로 Turbopack 이 경로를 좁히지 못하고 저장소 전체를 함수에 실으려 한다. 이 코드는 샌드박스 안의 실행기에서 돌고
+ * ⚠ 옮긴 이름은 실행할 때 정해지므로 Turbopack 이 경로를 좁히지 못하고 저장소 전체를 함수에 실으려 한다. 이 코드는 샌드박스 안의 실행기에서 실행되고
  *    서버의 파일을 읽지 않으므로 `turbopackIgnore` 로 추적에서 뺀다.
  */
 const takeOver = (lock: string, owner: string): boolean =>
@@ -147,7 +147,7 @@ const takeOver = (lock: string, owner: string): boolean =>
 
 /**
  * 잠금 폴더를 세워 맞추기를 하나씩 한다. 오래된 잠금(앞 실행기가 죽었다)은 걷는다. 기다려도 못 잡으면 `undefined` 다.
- * ⚠ 쥔 동안 잠금의 시각을 고쳐 살아 있음을 알리고, 끝에는 제 표(`owner`)가 그대로일 때만 잠금을 지운다. 남이 걷고 다시 세운 잠금을 지우지 않는다.
+ * ⚠ 쥔 동안 잠금의 시각을 고쳐 살아 있음을 알리고, 끝에는 제 표(`owner`)가 그대로일 때만 잠금을 삭제한다. 남이 걷고 다시 세운 잠금을 삭제하지 않는다.
  */
 const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A | undefined> =>
 {
@@ -245,7 +245,7 @@ const isFileAt = (path: string): boolean | undefined =>
     }
 };
 
-/** 받은 바이트를 디스크에 둔다. 그 자리의 링크는 지우고 쓰고, 폴더가 드라이브 밖으로 풀리면 쓰지 않는다 */
+/** 받은 바이트를 디스크에 둔다. 그 자리의 링크는 삭제하고 쓰고, 폴더가 드라이브 밖으로 풀리면 쓰지 않는다 */
 const place = (root: string, path: string, bytes: Uint8Array): boolean =>
 {
     if (!insideRoot(root, dirname(path)))
@@ -255,7 +255,7 @@ const place = (root: string, path: string, bytes: Uint8Array): boolean =>
 
     mkdirSync(dirname(path), { recursive: true });
 
-    // ⚠ 그 자리에 링크가 있으면 따라가지 않고 링크를 지운다(끊긴 링크는 existsSync 가 못 본다)
+    // ⚠ 그 자리에 링크가 있으면 따라가지 않고 링크를 삭제한다(끊긴 링크는 existsSync 가 못 본다)
     if (isFileAt(path) !== undefined)
     {
         rmSync(path, { recursive: true, force: true });
@@ -267,7 +267,7 @@ const place = (root: string, path: string, bytes: Uint8Array): boolean =>
 };
 
 /**
- * 차례 앞에 받는다. 디스크에 있는 판을 서버에 알리고(`ask`), 받은 답대로 지우고 받는다. 받지 못한 파일은 맞춘 목록을 고치지 않아 다음 차례에 다시 받는다.
+ * 턴 앞에 받는다. 디스크에 있는 판을 서버에 알리고(`ask`), 받은 답대로 삭제하고 받는다. 받지 못한 파일은 맞춘 목록을 고치지 않아 다음 턴에 다시 받는다.
  */
 export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ readonly file: string; readonly version: number }>) => Promise<DrivePull | undefined>, fetcher: FetchBytes = fetchBytes): Promise<void> =>
 {
@@ -293,7 +293,7 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
         {
             const path = diskPath(drive.root, file);
 
-            // ⚠ 지울 자리가 폴더로 바뀌었어도 이 한 파일에서 멈추고 나머지 맞추기는 이어 간다
+            // ⚠ 삭제할 자리가 폴더로 바뀌었어도 이 한 파일에서 멈추고 나머지 맞추기는 이어 간다
             try
             {
                 if (path !== undefined && insideRoot(drive.root, dirname(path)))
@@ -303,7 +303,7 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
             }
             catch (error)
             {
-                console.error(`[runner] 드라이브의 파일을 지우지 못했어요(${file}): ${errorText(error)}`);
+                console.error(`[runner] 드라이브의 파일을 삭제하지 못했어요(${file}): ${errorText(error)}`);
             }
 
             delete files[file];
@@ -362,8 +362,8 @@ const walk = (root: string, folder: string = root): ReadonlyArray<string> =>
     });
 
 /**
- * 차례 끝에 올린다. 받은 때와 해시가 다른 파일과 새 파일을 서버에 보내고(`ask`), 새 판으로 적힌 파일만 맞춘 목록의 판을 올린다. 사본으로 올렸으면 그대로 두어
- * 다음 차례 앞에 원본의 새 판을 받고, 올리지 않았으면 그 해시를 적어 같은 내용을 다시 보내지 않는다.
+ * 턴 끝에 올린다. 받은 때와 해시가 다른 파일과 새 파일을 서버에 보내고(`ask`), 새 판으로 적힌 파일만 맞춘 목록의 판을 올린다. 사본으로 올렸으면 그대로 두어
+ * 다음 턴 앞에 원본의 새 판을 받고, 올리지 않았으면 그 해시를 적어 같은 내용을 다시 보내지 않는다.
  */
 export const pushDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<DriveChange>) => Promise<DriveSaved | undefined>): Promise<void> =>
 {
@@ -398,7 +398,7 @@ export const pushDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<Dri
                 continue;
             }
 
-            // ⚠ 차례 하나에 싣는 상한(`batch`)을 넘는 파일은 맞춘 목록을 고치지 않고 두어 다음 차례에 올린다
+            // ⚠ 턴 하나에 싣는 상한(`batch`)을 넘는 파일은 맞춘 목록을 고치지 않고 두어 다음 턴에 올린다
             const carried = bytes.length > drive.limit ? 0 : bytes.length;
 
             if (changes.length >= drive.batch.files || load + carried > drive.batch.bytes)

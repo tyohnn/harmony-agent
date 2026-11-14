@@ -84,7 +84,7 @@ describe("로컬 어댑터", () =>
         expect(await auth.signIn("nobody@playground.local", "playground", NOW)).toEqual({ ok: false });
     });
 
-    it("세션 쿠키가 없으면 아무도 아니고, 나가기는 세션 쿠키를 지운다", async () =>
+    it("세션 쿠키가 없으면 아무도 아니고, 나가기는 세션 쿠키를 삭제한다", async () =>
     {
         const auth = await make();
 

@@ -7,7 +7,7 @@ const stamp = { fingerprint: "abc", recordedAt: "2026-10-31T10:00:00.000Z" };
 const ask = {
     mark: "△",
     where: "apps/web/src/x.ts:3",
-    finding: "질의가 두 번 돈다",
+    finding: "질의가 두 번 실행된다",
     question: "질의를 하나로 합칠까요?",
     options: [{ label: "합친다", consequence: "10줄을 고쳐요" }, { label: "둔다", consequence: "그대로예요" }],
     recommended: 0,
@@ -23,21 +23,21 @@ describe("리뷰 기록", () =>
         assert.throws(() => parseReview("convention", { findings: [{ mark: "?", where: "a.ts:1", finding: "x" }] }, stamp), /mark 는/);
     });
 
-    it("정하지 않은 △ 는 물음과 선택지 둘 이상과 선택지 안의 추천이 있어야 받는다", () =>
+    it("정하지 않은 △ 는 질문과 선택지 둘 이상과 선택지 안의 추천이 있어야 받는다", () =>
     {
         assert.throws(() => parseReview("convention", { findings: [{ ...ask, options: [ask.options[0]] }] }, stamp), /options 는 둘에서 넷/);
         assert.throws(() => parseReview("convention", { findings: [{ ...ask, recommended: 2 }] }, stamp), /recommended/);
         assert.throws(() => parseReview("convention", { findings: [{ ...ask, question: "" }] }, stamp), /question/);
     });
 
-    it("이미 처리한 △ 는 물음 없이 받는다", () =>
+    it("이미 처리한 △ 는 질문 없이 받는다", () =>
     {
         const review = parseReview("convention", { findings: [{ mark: "△", where: "a.ts:1", finding: "x", resolution: "고침(1a2b3c)" }] }, stamp);
 
         assert.equal(openFindings(review).length, 0);
     });
 
-    it("「해당 없음」은 까닭이 있어야 받는다", () =>
+    it("「해당 없음」은 이유가 있어야 받는다", () =>
     {
         assert.equal(parseReview("ux-writing", { notApplicable: "바뀐 화면 글이 없다" }, stamp).notApplicable, "바뀐 화면 글이 없다");
         assert.throws(() => parseReview("ux-writing", { notApplicable: " " }, stamp), /notApplicable/);

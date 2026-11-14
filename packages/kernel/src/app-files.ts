@@ -12,14 +12,14 @@ import { contextOf, loadSession } from "./registry";
 import { serverSecret, signature, signatureMatches } from "./signing";
 
 /**
- * 세션의 파일과 그 내려받기 주소(7b). ChatGPT 의 `uploadFile` · `selectFiles` · `getFileDownloadUrl` · `openai/fileParams` 를 이 창의
+ * 세션의 파일과 그 다운로드하기 주소(7b). ChatGPT 의 `uploadFile` · `selectFiles` · `getFileDownloadUrl` · `openai/fileParams` 를 이 창의
  * 첨부(작업 폴더의 `.attachments/`)에 잇는다.
  *
- * ⚠ **화면이 올린 파일은 그 세션의 첨부가 된다.** 바이트는 사람이 말에 붙인 파일과 같은 `.attachments/` 에 두고, 사건 `app.file` 에
+ * ⚠ **화면이 올린 파일은 그 세션의 첨부가 된다.** 바이트는 사람이 말에 붙인 파일과 같은 `.attachments/` 에 두고, 이벤트 `app.file` 에
  *    서버가 지은 번호(`file_…`)를 남긴다. 사람이 말에 붙인 파일도 같은 목록에 서고, 번호는 세션과 자리로 짓는다.
- * ⚠ **내려받기 주소는 서버만 짓고 5분 뒤에 끝난다.** 파일 번호 · 세션 · 끝나는 때를 서버의 비밀로 서명한다. 모델이 지어낸 주소나
+ * ⚠ **다운로드하기 주소는 서버만 짓고 5분 뒤에 끝난다.** 파일 번호 · 세션 · 끝나는 때를 서버의 비밀로 서명한다. 모델이 지어낸 주소나
  *    다른 세션의 번호로는 받지 못한다. 앱 서버가 읽을 수 있게 창의 바깥 주소(`OS_PUBLIC_URL`)로 짓는다.
- * ⚠ 비밀은 `KERNEL_APP_SECRET` 에서 이 쓰임의 열쇠를 따로 뽑고, 없으면 프로세스가 뜰 때 새로 만든다.
+ * ⚠ 비밀은 `KERNEL_APP_SECRET` 에서 이 쓰임의 키를 따로 뽑고, 없으면 프로세스가 뜰 때 새로 만든다.
  */
 export const FILE_LIMIT = 20 * 1024 * 1024;
 
@@ -55,7 +55,7 @@ export const filesOf = (sessionId: string, events: ReadonlyArray<SessionEvent>):
 const eventsOf = async (sessionId: string, config: KernelConfig): Promise<ReadonlyArray<SessionEvent> | undefined> =>
     (await loadSession(sessionId, config))?.events.map((timed) => timed.event);
 
-/** 세션의 파일 목록. 화면의 `selectFiles` 가 고를 목록이다 */
+/** 세션의 파일 목록. 화면의 `selectFiles` 가 선택할 목록이다 */
 export const sessionFileList = async (sessionId: string, config: KernelConfig): Promise<ReadonlyArray<SessionFile> | undefined> =>
 {
     const events = await eventsOf(sessionId, config);
@@ -97,9 +97,9 @@ export const saveWidgetFile = async (sessionId: string, toolUseId: string, uploa
 };
 
 /**
- * 서명한 내려받기 주소. 창의 라우트 `GET /api/files/[fileId]` 와 같아야 한다.
+ * 서명한 다운로드하기 주소. 창의 라우트 `GET /api/files/[fileId]` 와 같아야 한다.
  *
- * ⚠ 조직(`tenant`)도 서명한다. 사람의 쿠키 없이 받는 주소라서 창구가 주소의 조직으로 커널을 부르고, 조직을 바꿔 적으면 서명이 맞지 않는다.
+ * ⚠ 조직(`tenant`)도 서명한다. 사람의 쿠키 없이 받는 주소라서 창구가 주소의 조직으로 커널을 호출하고, 조직을 바꿔 적으면 서명이 맞지 않는다.
  */
 export const signedFileUrl = (sessionId: string, fileId: string, tenantId: string, now: number, env: NodeJS.ProcessEnv = process.env): string =>
 {
@@ -109,7 +109,7 @@ export const signedFileUrl = (sessionId: string, fileId: string, tenantId: strin
     return `${publicUrl(env)}/api/files/${encodeURIComponent(fileId)}?${query.toString()}`;
 };
 
-/** 그 세션의 파일이면 새 내려받기 주소를 짓는다 */
+/** 그 세션의 파일이면 새 다운로드하기 주소를 짓는다 */
 export const fileDownloadUrl = async (sessionId: string, fileId: string, config: KernelConfig, now: number = Date.now()): Promise<string | undefined> =>
 {
     const files = await sessionFileList(sessionId, config);
@@ -121,7 +121,7 @@ export type DownloadResult =
     | { readonly ok: true; readonly path: string; readonly name: string; readonly mediaType: string }
     | { readonly ok: false; readonly reason: "expired" | "forbidden" | "missing" };
 
-/** 내려받기 주소를 확인하고 파일의 자리를 돌려준다. 서명이 틀리면 거절, 때가 지났으면 끝남이다 */
+/** 다운로드하기 주소를 확인하고 파일의 자리를 돌려준다. 서명이 틀리면 거절, 때가 지났으면 끝남이다 */
 export const openDownload = async (fileId: string, query: { readonly session: string; readonly expires: string; readonly signature: string }, config: KernelConfig, now: number = Date.now()): Promise<DownloadResult> =>
 {
     if (!signatureMatches(secret(), `${fileId}.${query.session}.${query.expires}.${config.tenantId}`, query.signature))
@@ -144,7 +144,7 @@ export const openDownload = async (fileId: string, query: { readonly session: st
 /**
  * 도구 설명의 `openai/fileParams` 칸을 그 세션의 파일로 채운다. 파일 칸이 없으면 넣은 값 그대로다.
  *
- * ⚠ 그 세션에 없는 파일이 하나라도 있으면 `undefined` 다. 부르는 쪽은 도구를 부르지 않는다.
+ * ⚠ 그 세션에 없는 파일이 하나라도 있으면 `undefined` 다. 호출하는 쪽은 도구를 호출하지 않는다.
  */
 export const resolveToolFiles = async (sessionId: string, toolMeta: unknown, args: Readonly<Record<string, unknown>>, config: KernelConfig, now: number = Date.now()): Promise<Readonly<Record<string, unknown>> | undefined> =>
 {

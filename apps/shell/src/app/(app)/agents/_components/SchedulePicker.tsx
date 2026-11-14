@@ -16,10 +16,10 @@ import { nextRunsAt, wallTime } from "./labels";
 import { cronOf, editAsCron, FREQUENCIES, timezoneChoices, WEEKDAYS, withFrequency, type Frequency, type Meridiem, type PickerState } from "./scheduleCron";
 
 /**
- * 일정 고르개. Console 의 일정 칸을 따른다: 빈도(매분 · 매시간 · 매일 · 평일 · 매주 · 직접 cron) · 시간대 · 시각(오전 | 오후) · 매주면 요일,
+ * 일정 선택기. Console 의 일정 칸을 따른다: 빈도(매분 · 매시간 · 매일 · 평일 · 매주 · 직접 cron) · 시간대 · 시각(오전 | 오후) · 매주면 요일,
  * 만들어진 cron 식과 「cron 고치기」, 「다음 5회」.
  *
- * ⚠ 「cron 고치기」는 빈도를 「직접 cron」으로 바꾸고 지금 식을 가져가 고치게 한다. 직접 적은 식이 고르개의 꼴이면 빈도로 돌아올 때 시각을 이어 간다.
+ * ⚠ 「cron 고치기」는 빈도를 「직접 cron」으로 바꾸고 지금 식을 가져가 고치게 한다. 직접 적은 식이 선택기의 꼴이면 빈도로 돌아올 때 시각을 이어 간다.
  * ⚠ 다음 5회는 그린 뒤에 셈한다(`now`). 읽지 못하는 식 · 시간대면 목록 대신 오류를 보인다.
  * ⚠ 실행 시각은 목표다. 늦게 시작할 수 있다는 것을 ⓘ 로 알린다.
  */

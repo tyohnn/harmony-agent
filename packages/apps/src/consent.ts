@@ -5,11 +5,11 @@ import { PERMISSIONS, type AppManifest, type AppPermission } from "./manifest";
  *
  * ⚠ **매니페스트의 `permissions` 는 앱이 청하는 것이다.** 앱이 실제로 갖는 것은 사람이 설치할 때 켠 것이고, 동의 기록은 조직과 앱
  *    하나에 하나다(`AppGrant`). 앱이 가진 권한은 「청한 것 ∩ 동의한 것」이라 매니페스트가 새 권한을 청해도 다시 동의받기 전에는 갖지 않는다.
- * ⚠ **판정은 부를 때마다 지금의 동의 기록으로 다시 한다.** 키(7단계의 세션 토큰)에는 권한을 싣지 않는다. 그래서 사람이 동의를
- *    거두면 이미 나간 키로 부른 다음 요청부터 거절된다.
+ * ⚠ **판정은 호출할 때마다 지금의 동의 기록으로 다시 한다.** 키(7단계의 세션 토큰)에는 권한을 싣지 않는다. 그래서 사람이 동의를
+ *    거두면 이미 나간 키로 호출한 다음 요청부터 거절된다.
  * ⚠ **동의 기록이 없는 앱은 7 · 8단계에 이미 허용하던 `conversation.read` · `agent.wake` 만 갖는다.** 그 단계의 설치는 매니페스트의
- *    권한에 동의한 것으로 보았고, 그 앱들이 고치지 않고 돌게 하려는 것이다. 9단계에 생긴 권한(메모리 쓰기 · 드라이브 · 알림 · 다시
- *    깨우기)과 이제야 무언가를 허용하는 `memory.read` 는 동의해야 갖는다.
+ *    권한에 동의한 것으로 보았고, 그 앱들이 고치지 않고 실행되게 하려는 것이다. 9단계에 생긴 권한(메모리 쓰기 · 드라이브 · 알림 · 다시
+ *    실행하기)과 이제야 무언가를 허용하는 `memory.read` 는 동의해야 갖는다.
  * ⚠ 권한의 이름과 설명은 사람이 동의 화면에서 읽는 글이라 해요체다. 거절의 글도 여기서 지어 서버의 API 가 그대로 답한다.
  */
 export interface AppGrant
@@ -43,11 +43,11 @@ const LEGACY: ReadonlyArray<AppPermission> = ["conversation.read", "agent.wake"]
 
 const unique = <T>(items: ReadonlyArray<T>): ReadonlyArray<T> => items.filter((item, index) => items.indexOf(item) === index);
 
-/** 앱이 지금 가진 권한. 청한 차례를 따른다. 동의 기록이 없으면 7 · 8단계에 허용하던 것만 남긴다 */
+/** 앱이 지금 가진 권한. 청한 턴을 따른다. 동의 기록이 없으면 7 · 8단계에 허용하던 것만 남긴다 */
 export const effectivePermissions = (requested: ReadonlyArray<AppPermission>, grant: Pick<AppGrant, "permissions"> | undefined): ReadonlyArray<AppPermission> =>
     unique(requested).filter((permission) => (grant === undefined ? LEGACY : grant.permissions).includes(permission));
 
-/** 매니페스트의 권한을 지금 가진 권한으로 바꾼 앱. 읽기 범위(`conversationFor`)와 깨우기 판정이 이 값을 받는다 */
+/** 매니페스트의 권한을 지금 가진 권한으로 바꾼 앱. 읽기 범위(`conversationFor`)와 실행하기 판정이 이 값을 받는다 */
 export const grantedApp = <T extends Pick<AppManifest, "permissions">>(app: T, grant: Pick<AppGrant, "permissions"> | undefined): T =>
     ({ ...app, permissions: effectivePermissions(app.permissions, grant) });
 
@@ -109,16 +109,16 @@ export const consentItems = (manifest: Pick<AppManifest, "permissions" | "opens"
 };
 
 /**
- * 앱이 부르는 서버의 API(`/api/apps/<앱>/sessions/<세션>/…`). 모두 7단계의 키로 부르고 그 앱의 동의로 판정한다.
+ * 앱이 호출하는 서버의 API(`/api/apps/<앱>/sessions/<세션>/…`). 모두 7단계의 키로 호출하고 그 앱의 동의로 판정한다.
  *
  * | API | 허용하는 권한 | 무엇 |
  * |---|---|---|
- * | `memory.list` · `memory.read` | `memory.read` | 앱을 부른 배포의 메모리 목록과 파일 하나 |
- * | `memory.write` | `memory.write` | 그 메모리의 앱 폴더(`apps/<앱>/`)에 쓰거나 지운다 |
+ * | `memory.list` · `memory.read` | `memory.read` | 앱을 호출한 배포의 메모리 목록과 파일 하나 |
+ * | `memory.write` | `memory.write` | 그 메모리의 앱 폴더(`apps/<앱>/`)에 쓰거나 삭제한다 |
  * | `drive.spaces` · `drive.list` · `drive.read` | `drive.read` | 그 배포가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
  * | `drive.write` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 판을 쓴다 |
  * | `notify` | `notify` | 조직 사람들의 받은편지함에 알림 하나 |
- * | `schedule` | `schedule` | 그 배포를 정한 때에 한 번 깨운다 |
+ * | `schedule` | `schedule` | 그 배포를 정한 때에 한 번 실행한다 |
  */
 export const APP_APIS = ["memory.list", "memory.read", "memory.write", "drive.spaces", "drive.list", "drive.read", "drive.write", "notify", "schedule"] as const;
 
@@ -145,7 +145,7 @@ export type ApiVerdict =
     | { readonly ok: true; readonly permission: AppPermission }
     | { readonly ok: false; readonly permission: AppPermission; readonly reason: string };
 
-/** 앱이 지금 가진 권한으로 API 하나를 부를 수 있는가 */
+/** 앱이 지금 가진 권한으로 API 하나를 호출할 수 있는가 */
 export const judgeApi = (granted: ReadonlyArray<AppPermission>, api: AppApi): ApiVerdict =>
 {
     const permission = permissionFor(api);

@@ -5,7 +5,7 @@
  * e2e 스크린숏(`shots.mjs`). 보고서는 머리에 한 줄 판정과 확인할 것을 세우고, 그 아래에 기계 점검 표 · 리뷰어 표 · 리뷰 지적 ·
  * e2e 를 차례로 둔다.
  *
- * 정하지 않은 △ 는 추천이 골라진 선택지 카드로 서고, 아티팩트로 띄우면 「Claude에게 보내기」 단추가 고른 것을 댓글로 보낸다
+ * 정하지 않은 △ 는 추천이 선택된 선택지 카드로 서고, 아티팩트로 띄우면 「Claude에게 보내기」 단추가 선택한 것을 댓글로 보낸다
  * (`comments` 능력). 띄우지 못한 자리에서는 단추 대신 「대화에 적어 달라」는 안내가 선다.
  */
 
@@ -38,7 +38,7 @@ const badge = (tone, label) => `<span class="badge ${tone}">${escapeHtml(label)}
 
 const clock = (seconds) => (seconds === undefined ? "—" : seconds < 60 ? `${seconds}초` : `${Math.floor(seconds / 60)}분 ${seconds % 60}초`);
 
-/** 클라우드 스레드는 UTC 로 돌므로 보고서의 시각은 한국 시각으로 고정한다 */
+/** 클라우드 스레드는 UTC 로 실행되므로 보고서의 시각은 한국 시각으로 고정한다 */
 const SEOUL = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const when = (iso) =>
@@ -108,7 +108,7 @@ export const reviewerStatus = (review, fingerprint) =>
 };
 
 /**
- * 머리의 한 줄 판정과 확인할 것이다. 실패한 칸이나 남은 ✗ 가 있으면 「고칠 것」, 정할 △ · 못 돌린 칸 · 기록 없는 리뷰어 ·
+ * 머리의 한 줄 판정과 확인할 것이다. 실패한 칸이나 남은 ✗ 가 있으면 「고칠 것」, 정할 △ · 못 실행한 칸 · 기록 없는 리뷰어 ·
  * 낡은 리뷰가 있으면 「확인할 것」, 아니면 「모두 통과」다
  */
 export const verdict = (checks, statuses) =>
@@ -125,7 +125,7 @@ export const verdict = (checks, statuses) =>
         ...(failed.length > 0 ? [["bad", `실패한 점검 ${failed.length}개: ${failed.join(", ")}`]] : []),
         ...(fixes > 0 ? [["bad", `고칠 리뷰 지적 ${fixes}개`]] : []),
         ...(asks > 0 ? [["warn", `push 전에 정할 것 ${asks}개`]] : []),
-        ...(skipped.length > 0 ? [["warn", `못 돌린 점검 ${skipped.length}개: ${skipped.join(", ")}`]] : []),
+        ...(skipped.length > 0 ? [["warn", `못 실행한 점검 ${skipped.length}개: ${skipped.join(", ")}`]] : []),
         ...(foreign.length > 0 ? [["warn", `남의 빨강 ${foreign.length}개: ${foreign.join(", ")}`]] : []),
         ...(missing > 0 ? [["warn", `기록이 없거나 깨진 리뷰어 ${missing}명`]] : []),
         ...(stale > 0 ? [["warn", `검토한 뒤 코드가 바뀐 리뷰 ${stale}개`]] : []),
@@ -182,7 +182,7 @@ const askCard = (key, finding) =>
         + `${finding.why ? `<p class="why"><strong>추천 이유</strong> ${escapeHtml(finding.why)}</p>` : ""}</article>`;
 };
 
-/** 고른 것을 댓글로 Claude 에게 보낸다. `comments` 능력이 없는 자리에서는 단추를 숨기고 대화에 적어 달라고 한다 */
+/** 선택한 것을 댓글로 Claude 에게 보낸다. `comments` 능력이 없는 자리에서는 단추를 숨기고 대화에 적어 달라고 한다 */
 const SEND_SCRIPT = `<script>
 (async () =>
 {
@@ -197,7 +197,7 @@ const SEND_SCRIPT = `<script>
 
     if (can !== "available")
     {
-        say(can === "writers_only" ? "편집 권한이 있는 사람만 보낼 수 있어요. 고른 것을 대화에 적어 주세요." : "이 화면에서는 보낼 수 없어요. 고른 것을 대화에 적어 주세요.");
+        say(can === "writers_only" ? "편집 권한이 있는 사람만 보낼 수 있어요. 선택한 것을 대화에 적어 주세요." : "이 화면에서는 보낼 수 없어요. 선택한 것을 대화에 적어 주세요.");
         return;
     }
 
@@ -211,7 +211,7 @@ const SEND_SCRIPT = `<script>
             return picked ? ["- " + card.dataset.reviewer + " " + card.dataset.no + " (" + card.dataset.where + "): " + picked.dataset.label] : [];
         });
         const note = document.getElementById("send-note").value.trim();
-        const text = ["pr:check 보고서에서 고른 것", ...picks, ...(note ? ["", "덧붙일 말: " + note] : [])].join("\\n");
+        const text = ["pr:check 보고서에서 선택한 것", ...picks, ...(note ? ["", "덧붙일 말: " + note] : [])].join("\\n");
 
         if (new TextEncoder().encode(text).length > 4000)
         {
@@ -230,7 +230,7 @@ const SEND_SCRIPT = `<script>
         catch (error)
         {
             button.disabled = false;
-            say(error && error.code === "rate_limited" ? "잠시 뒤에 다시 보내 주세요." : "보내지 못했어요. 고른 것을 대화에 적어 주세요.");
+            say(error && error.code === "rate_limited" ? "잠시 뒤에 다시 보내 주세요." : "보내지 못했어요. 선택한 것을 대화에 적어 주세요.");
         }
     });
 })();
@@ -276,7 +276,7 @@ const e2eSection = (plans, shots) =>
     {
         const skipped = plan.skipped?.length > 0 ? `<li class="dim">건너뜀 ${plan.skipped.length}: ${escapeHtml(plan.skipped.map(short).join(", "))}</li>` : "";
 
-        // 스펙의 까닭이 앱의 까닭과 같으면(앱 설정이 바뀌어 전부 돌았다 등) 스펙 이름만 묶어 같은 말을 되풀이하지 않는다
+        // 스펙의 이유가 앱의 이유와 같으면(앱 설정이 바뀌어 전부 실행됐다 등) 스펙 이름만 묶어 같은 말을 되풀이하지 않는다
         const same = plan.specs.filter((spec) => spec.why === plan.reason);
         const own = plan.specs.filter((spec) => spec.why !== plan.reason);
         const sameLine = same.length === 0 ? "" : `<li class="dim">${escapeHtml(same.map((spec) => short(spec.file)).join(", "))}</li>`;
@@ -294,10 +294,10 @@ const e2eSection = (plans, shots) =>
             + `<figcaption><span>${shot.failed ? `${badge("bad", "실패")} ` : ""}${escapeHtml(shot.caption)}</span><span class="pager">${previous} ${index + 1} / ${shots.length} ${next}</span></figcaption></figure>`;
     });
     const carousel = slides.length === 0 ? "" : `<div class="carousel" role="region" aria-label="e2e 스크린숏">${slides.join("")}</div>`;
-    // 실패만 다시 돈 앱은 Playwright 가 test-results 를 비우고 다시 돈 검사만 찍으므로 앞서 통과한 검사의 사진이 없다
+    // 실패만 다시 실행된 앱은 Playwright 가 test-results 를 비우고 다시 실행된 검사만 찍으므로 앞서 통과한 검사의 사진이 없다
     const rerun = plans.filter((plan) => plan.onlyLastFailed === true).map((plan) => plan.name);
     const rerunNote = rerun.length === 0 ? ""
-        : `<p class="dim" data-slot="rerun-note">실패만 다시 돈 앱: ${escapeHtml(rerun.join(" · "))}. 통과한 검사를 건너뛰고 실패만 다시 돌아서, 사진도 다시 돈 검사 것만 있어요. 모든 화면을 보려면 npm run pr:check -- --fresh 로 처음부터 돌려 주세요.</p>`;
+        : `<p class="dim" data-slot="rerun-note">실패만 다시 실행된 앱: ${escapeHtml(rerun.join(" · "))}. 통과한 검사를 건너뛰고 실패만 다시 돌아서, 사진도 다시 실행된 검사 것만 있어요. 모든 화면을 보려면 npm run pr:check -- --fresh 로 처음부터 돌려 주세요.</p>`;
 
     return `<section><h2>e2e</h2>${planList.length === 0 ? "" : `<ul>${planList.join("")}</ul>`}${rerunNote}${carousel}</section>`;
 };

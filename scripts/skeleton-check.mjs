@@ -1,9 +1,9 @@
 /**
- * 바뀐 화면의 기다리는 얼굴이 채운 화면과 같은 틀인지 잰다. 규약 점검의 `convention-reviewer` 가 화면이 바뀌었을 때 부른다.
+ * 바뀐 화면의 기다리는 얼굴이 채운 화면과 같은 프레임인지 잰다. 규약 점검의 `convention-reviewer` 가 화면이 바뀌었을 때 호출한다.
  *
- *   node scripts/skeleton-check.mjs                       기준(`pr-check.config.mjs` 의 baseBranch)과 견줘 바뀐 화면을 앱마다 고른다
+ *   node scripts/skeleton-check.mjs                       기준(`pr-check.config.mjs` 의 baseBranch)과 견줘 바뀐 화면을 앱마다 선택한다
  *   node scripts/skeleton-check.mjs --app web --path /notes/123 --path "/notes/123?tab=history"
- *                                                         고른 주소만 잰다. 탭처럼 주소 글자가 다른 상태는 이렇게 넘긴다
+ *                                                         선택한 주소만 잰다. 탭처럼 주소 글자가 다른 상태는 이렇게 넘긴다
  *
  * 하는 일은 넷이다.
  *
@@ -18,7 +18,7 @@
  *    나온다. 그래서 상자의 자리를 직접 견준다.
  * ⚠ **앱 코드에 지연을 심지 않는다.** 늦추는 일은 DB 앞의 중계가 맡아서, 배포되는 코드에 검사용 분기가 생기지 않는다.
  * ⚠ **`pr:check` 에는 넣지 않았다.** 화면 하나에 몇 초가 들고, 보는 눈이 필요한 판정이다.
- * ⚠ **스택이 떠 있어야 한다.** `pr:check` 를 돈 뒤라면 스택과 앱의 빌드가 이미 있다. 빌드가 없으면 여기서 짓는다.
+ * ⚠ **스택이 떠 있어야 한다.** `pr:check` 를 실행한 뒤라면 스택과 앱의 빌드가 이미 있다. 빌드가 없으면 여기서 짓는다.
  */
 
 import { spawnSync } from "node:child_process";
@@ -37,7 +37,7 @@ const APPS = config.skeleton?.apps ?? {};
 const DB_PORT = config.stack?.ports?.[0] ?? 54402;
 /** 어긋남으로 셀 차이(px). 테두리 하나 · 반올림의 흔들림은 넘긴다 */
 const TOLERANCE = 4;
-/** 바뀐 화면이 이보다 많으면 앞의 것만 잰다. 앱 전체에 닿는 변경이면 화면 전부가 고르기에 들어온다 */
+/** 바뀐 화면이 이보다 많으면 앞의 것만 잰다. 앱 전체에 닿는 변경이면 화면 전부가 선택하기에 들어온다 */
 const MAX_PAGES = 20;
 /** 재는 상자. 카드 안의 카드는 빼고 바깥 것만 센다 */
 const BOXES = "[data-slot=card],[data-slot=section-card],[data-slot=stat-card-skeleton],table,[data-slot=empty]";
@@ -182,7 +182,7 @@ const compare = (pending, done) =>
     return diffs;
 };
 
-/** `/notes/[noteId]` 처럼 동적 마디가 있으면 그 앞의 정적 주소를 열어 꼴에 맞는 첫 링크를 고른다 */
+/** `/notes/[noteId]` 처럼 동적 마디가 있으면 그 앞의 정적 주소를 열어 꼴에 맞는 첫 링크를 선택한다 */
 const resolvePattern = async (context, base, pattern, fixed) =>
 {
     if (!pattern.includes("["))
@@ -216,7 +216,7 @@ const resolvePattern = async (context, base, pattern, fixed) =>
     }
 };
 
-/** 그 앱의 동적 마디가 없는 화면 주소. 동적 주소를 고를 때 같은 꼴의 정적 화면을 빼려고 쓴다 */
+/** 그 앱의 동적 마디가 없는 화면 주소. 동적 주소를 선택할 때 같은 꼴의 정적 화면을 빼려고 쓴다 */
 const fixedPatternsOf = (app) =>
 {
     const appRoot = `${app.dir}/src/app`;

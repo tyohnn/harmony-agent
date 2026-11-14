@@ -67,7 +67,7 @@ describe("청중이 함께 볼 수 있는 채널(12b)", () =>
         expect(audienceSeesChannel(dmSeojun, design, roster)).toBe(true);
     });
 
-    it("사람 없이 도는 세션(일정 · 웹훅 · 앱 이벤트)은 결과가 갈 자리가 없으면 공개 채널만 읽는다", () =>
+    it("사람 없이 실행되는 세션(일정 · 웹훅 · 앱 이벤트)은 결과가 갈 자리가 없으면 공개 채널만 읽는다", () =>
     {
         expect(audienceSeesChannel(nobody, marketing, roster)).toBe(true);
         expect(audienceSeesChannel(nobody, secret, roster)).toBe(false);

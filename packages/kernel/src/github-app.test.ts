@@ -11,7 +11,7 @@ import { fakeGithub, type FakeRepository } from "./testing/fake-github";
 import { tempRoot } from "./testing/root";
 
 /**
- * 조직의 깃허브 앱(2026-11-08). 조직이 설치한 깃허브 앱이 닿는 저장소에서만 환경의 저장소를 고르고, 설치를 붙이는 콜백은 남의 설치를 붙이지 못한다.
+ * 조직의 깃허브 앱(2026-11-08). 조직이 설치한 깃허브 앱이 닿는 저장소에서만 환경의 저장소를 선택하고, 설치를 붙이는 콜백은 남의 설치를 붙이지 못한다.
  * 깃허브는 가짜(`testing/fake-github.ts`)다.
  */
 const temp = tempRoot("kernel-github-");
@@ -229,7 +229,7 @@ describe("깃허브의 웹훅", () =>
         expect(await store.getGithubInstallation(B)).toMatchObject({ installationId: 7202 });
     });
 
-    it("서명이 틀리거나 다른 사건이면 아무것도 바꾸지 않는다", async () =>
+    it("서명이 틀리거나 다른 이벤트이면 아무것도 바꾸지 않는다", async () =>
     {
         const fake = fakeGithub();
         const body = JSON.stringify({ action: "deleted", installation: { id: 7203 } });

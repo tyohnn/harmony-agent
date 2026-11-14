@@ -7,7 +7,7 @@ import type { ChannelCandidate, ChannelKind } from "./channelApi";
  * 채널 화면의 순수 규칙. Slack 의 채널을 따른다(화면 사진): 날마다 가운데에 날짜 알약(「10월 23일 금요일」 · 「오늘」)이 서고,
  * 입력칸 위의 서식 줄이 선택한 글을 마크다운 표시로 감싼다.
  *
- * ⚠ 날짜는 이 창의 시간대로 나눈다. 같은 사건도 보는 사람의 시간대에 따라 다른 날에 설 수 있다.
+ * ⚠ 날짜는 이 창의 시간대로 나눈다. 같은 이벤트도 보는 사람의 시간대에 따라 다른 날에 설 수 있다.
  * ⚠ 서식은 마크다운으로 적는다. 대화의 글은 마크다운으로 그려지므로(`Markdown`) 따로 서식 모델을 두지 않는다. 밑줄은 마크다운에
  *    없어서 두지 않는다.
  */
@@ -38,7 +38,7 @@ export const dayLabel = (iso: string, now: number): string =>
     return date.getFullYear() === today.getFullYear() ? day : `${date.getFullYear()}년 ${day}`;
 };
 
-/** 화면이 코디네이터를 부르는 이름. 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다) */
+/** 화면이 코디네이터를 멘션하는 이름. 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다) */
 /** 채널의 드라이브 공간(팀 공간 · 프로젝트 공간). 채널 화면 · 서버의 첫 읽기 · 바뀌었다는 신호가 함께 쓴다 */
 export const channelSpace = (kind: ChannelKind, id: string): SpaceScope => (kind === "team" ? { kind, teamId: id } : { kind, projectId: id });
 
@@ -90,7 +90,7 @@ const PREFIX: Readonly<Partial<Record<Format, (index: number) => string>>> = { b
 
 /**
  * 서식 단추 하나를 입력칸의 글에 입힌다. 선택한 글이 있으면 감싸고, 없으면 표시만 넣고 그 사이에 커서를 둔다.
- * 목록과 인용은 선택한 줄마다 앞에 붙인다. 링크는 선택한 글을 `[글](주소)` 로 만들고 주소 자리를 고른다.
+ * 목록과 인용은 선택한 줄마다 앞에 붙인다. 링크는 선택한 글을 `[글](주소)` 로 만들고 주소 자리를 선택한다.
  */
 export const applyFormat = (value: string, start: number, end: number, format: Format): Edited =>
 {
@@ -122,7 +122,7 @@ export const applyFormat = (value: string, start: number, end: number, format: F
 
 export type Segment = { readonly kind: "text"; readonly text: string } | { readonly kind: "mention"; readonly name: string };
 
-/** 메시지의 글을 그릴 조각으로 나눈다. 구성원의 이름을 부른 `@이름` 만 멘션으로 칠한다 */
+/** 메시지의 글을 그릴 조각으로 나눈다. 구성원의 이름을 호출한 `@이름` 만 멘션으로 칠한다 */
 export const segmentsOf = (text: string, names: ReadonlyArray<string>): ReadonlyArray<Segment> =>
 {
     const out: Array<Segment> = [];
@@ -243,7 +243,7 @@ export interface ThreadFooter
 {
     /** 답글 수. 사람의 답과 에이전트의 답을 함께 세고, 본문의 메시지는 세지 않는다 */
     readonly replies: number;
-    /** 스레드에서 답하는 에이전트의 이름. 처음 부른 차례다 */
+    /** 스레드에서 답하는 에이전트의 이름. 처음 호출한 턴이다 */
     readonly names: ReadonlyArray<string>;
     /** 답하고 있는 세션이 있다 */
     readonly live: boolean;
@@ -251,7 +251,7 @@ export interface ThreadFooter
 }
 
 /**
- * 메시지 아래 스레드 줄(얼굴들 · 「답글 2개」 · 마지막 답글의 때). 세션마다 사람이 한 말은 그대로 세고, 에이전트의 답은 끝난 차례만 센다.
+ * 메시지 아래 스레드 줄(얼굴들 · 「답글 2개」 · 마지막 답글의 때). 세션마다 사람이 한 말은 그대로 세고, 에이전트의 답은 끝난 턴만 센다.
  * 첫 세션의 첫 메시지는 본문의 메시지라 빼고 센다. 세션이 없으면 `undefined` 다.
  */
 export const threadFooter = (threads: ReadonlyArray<ThreadLine>): ThreadFooter | undefined =>

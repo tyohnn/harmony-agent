@@ -25,11 +25,11 @@ import { seal, unseal } from "./vault";
 
 /**
  * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포가 환경을 가리킨다. 세션은 그
- * 세션이 돈 환경을 적는다: 배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을(`session-spec.ts`), 배포 없는 세션은 조직의 기본 환경을 적는다.
+ * 세션이 실행된 환경을 적는다: 배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을(`session-spec.ts`), 배포 없는 세션은 조직의 기본 환경을 적는다.
  *
- * ⚠ 조직은 부른 쪽이 경계에서 넘긴 설정(`config.tenantId`)이다(12단계). 사람이면 관문이, 시스템이면 장부의 줄이 정했다.
- * ⚠ **기본 환경은 처음 부를 때 선다**(`defaultEnvironmentOf`). 조직을 세우는 자리(로컬 테넌트 · 템플릿을 넣는 조직)가 여럿이라 그 자리마다
- *    부르지 않고, 기본 환경이 필요한 곳(배포 없는 세션 · 환경을 고르지 않은 고용 · 목록)에서 세운다. 장부가 조직마다 하나로 지킨다.
+ * ⚠ 조직은 호출한 쪽이 경계에서 넘긴 설정(`config.tenantId`)이다(12단계). 사람이면 관문이, 시스템이면 장부의 줄이 정했다.
+ * ⚠ **기본 환경은 처음 호출할 때 선다**(`defaultEnvironmentOf`). 조직을 세우는 자리(로컬 테넌트 · 템플릿을 넣는 조직)가 여럿이라 그 자리마다
+ *    호출하지 않고, 기본 환경이 필요한 곳(배포 없는 세션 · 환경을 선택하지 않은 고용 · 목록)에서 세운다. 장부가 조직마다 하나로 지킨다.
  * ⚠ 검사(`environmentIssues`)에 걸리면 만들지도 고치지도 않고 고칠 곳을 돌려준다. Managed Agents 가 400 으로 막는 자리다.
  * ⚠ 환경을 고쳐도 이미 떠 있는 컴퓨터는 그대로다. 옛 설정인지는 `computers.ts` 가 알린다.
  */
@@ -61,7 +61,7 @@ export const environmentForSession = async (config: KernelConfig, instanceId?: s
     return deployment?.environmentId ?? (await defaultEnvironmentOf(config)).id;
 };
 
-/** 새 배포가 가리킬 수 있는 환경인지. 없거나 보관했으면 그 까닭이다 */
+/** 새 배포가 가리킬 수 있는 환경인지. 없거나 보관했으면 그 이유이다 */
 export type EnvironmentChoice = { readonly kind: "usable"; readonly environment: Environment } | { readonly kind: "missing" } | { readonly kind: "archived" };
 
 export const chooseEnvironment = async (id: string | undefined, config: KernelConfig): Promise<EnvironmentChoice> =>
@@ -82,7 +82,7 @@ export type EnvironmentWrite =
     | { readonly kind: "sealed_unavailable" }
     | { readonly kind: "secrets_forbidden" };
 
-/** 부른 사람이 이 환경의 비밀을 바꿀 수 있는지. 조직의 소유자와 만든 사람이다(`canEditSecrets`) */
+/** 호출한 사람이 이 환경의 비밀을 바꿀 수 있는지. 조직의 소유자와 만든 사람이다(`canEditSecrets`) */
 export const secretsEditable = (environment: Pick<Environment, "createdBy">, config: KernelConfig): boolean =>
     canEditSecrets(config.principal.kind === "person" ? config.principal : undefined, environment.createdBy);
 
@@ -94,7 +94,7 @@ export const secretContextOf = (tenantId: string, environmentId: string, slot: s
 type Sealing = { readonly kind: "sealed"; readonly secrets: StoredEnvironmentSecrets | undefined } | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> } | { readonly kind: "sealed_unavailable" };
 
 /**
- * 초안의 비밀을 검사하고 봉인한다(2026-11-08). 초안에 비밀이 없으면 `undefined`(지금 것을 둔다)다. 새 값이 있는데 열쇠(`KERNEL_VAULT_KEY`)가
+ * 초안의 비밀을 검사하고 봉인한다(2026-11-08). 초안에 비밀이 없으면 `undefined`(지금 것을 둔다)다. 새 값이 있는데 키(`KERNEL_VAULT_KEY`)가
  * 없으면 봉인하지 못해 `sealed_unavailable` 이다. ⚠ 값은 이 함수 밖으로 나가지 않는다. 로그 · 오류 · 답에 싣지 않는다.
  */
 const sealDraft = (draft: EnvironmentDraft, environmentId: string, existing: StoredEnvironmentSecrets, config: KernelConfig): Sealing =>
@@ -171,11 +171,11 @@ export const createEnvironment = async (draft: EnvironmentDraft, config: KernelC
 };
 
 /**
- * 환경을 고친다. 받은 초안 전체로 바꾸고, 설명을 비우면 지운다. 검사에 걸리면 고치지 않고 고칠 곳을, 보관한 환경이면 `archived` 를,
+ * 환경을 고친다. 받은 초안 전체로 바꾸고, 설명을 비우면 삭제한다. 검사에 걸리면 고치지 않고 고칠 곳을, 보관한 환경이면 `archived` 를,
  * 없는 환경이면 `undefined` 를 돌려준다.
  *
  * ⚠ 버전이 없어서 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 화면이 알린다.
- * ⚠ 호스팅을 다른 값으로 보내면 `hosting_locked` 로 거절한다. 메타데이터는 받은 것으로 통째로 바꾼다(비우면 지운다).
+ * ⚠ 호스팅을 다른 값으로 보내면 `hosting_locked` 로 거절한다. 메타데이터는 받은 것으로 통째로 바꾼다(비우면 삭제한다).
  */
 export const updateEnvironment = async (id: string, draft: EnvironmentDraft, config: KernelConfig, now: Date = new Date()): Promise<EnvironmentWrite | "archived" | undefined> =>
 {
@@ -231,7 +231,7 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
 export const archiveEnvironment = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Environment | "default" | undefined> =>
     config.store.archiveEnvironment(config.tenantId, id, now.toISOString());
 
-/** 지운다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다 */
+/** 삭제한다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다 */
 export const deleteEnvironment = async (id: string, config: KernelConfig): Promise<"deleted" | "in_use" | "default" | undefined> =>
     config.store.deleteEnvironment(config.tenantId, id);
 
@@ -242,7 +242,7 @@ export const environmentDeployments = async (environment: Pick<Environment, "id"
 export type DeploymentEnvironmentResult = Instance | "archived" | "managed" | "environment_missing" | "environment_archived" | undefined;
 
 /**
- * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 하모니의 배포는 `managed`, 없거나 보관한 환경은 그 까닭이다.
+ * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 하모니의 배포는 `managed`, 없거나 보관한 환경은 그 이유이다.
  *
  * ⚠ 떠 있는 컴퓨터는 바뀌지 않는다. 다시 띄우기 전까지 옛 환경으로 떠 있고, 화면이 알린다.
  */
@@ -271,8 +271,8 @@ export interface OpenedEnvironmentSecrets
 }
 
 /**
- * 환경의 비밀을 푼다. ⚠ **창구에 싣지 않는다.** 세션의 셸과 그 호스트로 가는 요청의 헤더에 싣는 실행 쪽만 부른다. 풀리지 않는 줄
- * (열쇠가 바뀌었거나 다른 줄에서 옮겨 적은 글)은 뺀다. 없는 환경이면 `undefined` 다.
+ * 환경의 비밀을 푼다. ⚠ **창구에 싣지 않는다.** 세션의 셸과 그 호스트로 가는 요청의 헤더에 싣는 실행 쪽만 호출한다. 풀리지 않는 줄
+ * (키가 바뀌었거나 다른 줄에서 옮겨 적은 글)은 뺀다. 없는 환경이면 `undefined` 다.
  */
 export const openEnvironmentSecrets = async (id: string, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
 {
@@ -306,7 +306,7 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
  * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포가 가리키는 환경, 배포 없는 세션은 조직의 기본 환경.
  * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
  *
- * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 사건에 싣지 않는다.
+ * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
 export const seatSecrets = async (deployment: Instance | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
 {

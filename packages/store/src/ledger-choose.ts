@@ -6,7 +6,7 @@ import { fileStore } from "./file-store";
 import { postgresStore } from "./postgres-store";
 
 /**
- * 장부 고르기. 창과 콘솔이 서버가 뜰 때 한 번 부른다(`apps/*\/src/instrumentation.ts`).
+ * 장부 선택하기. 창과 콘솔이 서버가 뜰 때 한 번 호출한다(`apps/*\/src/instrumentation.ts`).
  *
  * | 변수 | 뜻 |
  * |---|---|
@@ -29,7 +29,7 @@ export const databaseUrlProblem = (url: string): string | undefined =>
 {
     if (/[\u200b-\u200d\u2060\ufeff\u00a0]/.test(url))
     {
-        return "DATABASE_URL 에 보이지 않는 문자(제로폭 공백 · nbsp)가 섞여 있어요. 값을 지우고 다시 쳐 넣어 주세요.";
+        return "DATABASE_URL 에 보이지 않는 문자(제로폭 공백 · nbsp)가 섞여 있어요. 값을 삭제하고 다시 쳐 넣어 주세요.";
     }
 
     if (/^["']/.test(url))

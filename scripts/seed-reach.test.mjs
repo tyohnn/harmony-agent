@@ -8,7 +8,7 @@ const NONE = new Set();
 
 describe("changedLines", () =>
 {
-    it("diff 의 묶음 머리에서 지운 줄과 더한 줄의 번호를 읽는다", () =>
+    it("diff 의 묶음 머리에서 삭제한 줄과 더한 줄의 번호를 읽는다", () =>
     {
         const diff = [
             "diff --git a/supabase/seeds/a.sql b/supabase/seeds/a.sql",
@@ -49,14 +49,14 @@ describe("seedTargets", () =>
         assert.deepEqual(seedTargets({ before: deals, after: deals, removed: lines(1), added: lines(1) }).tables, []);
     });
 
-    it("지운 줄은 옛 파일의 문에서 찾는다", () =>
+    it("삭제한 줄은 옛 파일의 문에서 찾는다", () =>
     {
         const after = deals.split("\n").slice(0, 5).join("\n");
 
         assert.deepEqual(seedTargets({ before: deals, after, removed: lines(6), added: NONE }).tables, ["ops.activity"]);
     });
 
-    it("행을 고치거나 지우는 표는 따로 돌려준다. 그 표의 자식 표가 외래 키로 함께 바뀔 수 있다", () =>
+    it("행을 고치거나 삭제하는 표는 따로 돌려준다. 그 표의 자식 표가 외래 키로 함께 바뀔 수 있다", () =>
     {
         const mixed = "insert into crm.deal (id) values (1);\nupdate crm.contract set x = 1;\ndelete from ops.activity;";
 
@@ -118,7 +118,7 @@ describe("seedTargets", () =>
         assert.deepEqual(seedTargets({ before: staged, after: staged, removed: lines(2), added: lines(2) }).tables, ["legal.task"]);
     });
 
-    it("임시 함수를 고치면 그 함수를 부르는 문의 표까지 따라간다", () =>
+    it("임시 함수를 고치면 그 함수를 호출하는 문의 표까지 따라간다", () =>
     {
         const helper = [
             "create function pg_temp.fk_n(seed text) returns int language sql as $$ select 1 $$;",
@@ -155,14 +155,14 @@ describe("seedTargets", () =>
         assert.deepEqual(seedTargets({ before: quoted, after: quoted, removed: lines(1), added: lines(1) }).tables, ["legal.grant"]);
     });
 
-    it("진짜 표를 지우는 문을 고치면 닿는 표를 알 수 없다고 돌려준다", () =>
+    it("진짜 표를 삭제하는 문을 고치면 닿는 표를 알 수 없다고 돌려준다", () =>
     {
         const drop = "drop table if exists crm.deal_line;";
 
         assert.ok(seedTargets({ before: drop, after: drop, removed: lines(1), added: lines(1) }).unknown !== undefined);
     });
 
-    it("정규식의 특수 문자가 든 임시 이름도 그 이름을 부르는 문만 따라간다", () =>
+    it("정규식의 특수 문자가 든 임시 이름도 그 이름을 호출하는 문만 따라간다", () =>
     {
         const staged = [
             "create temp table fk_$x (i int);",
@@ -183,7 +183,7 @@ describe("seedTargets", () =>
         assert.match(result.unknown, /agent\.publish_definition/);
     });
 
-    it("임시 표를 지우거나 트랜잭션을 여닫는 문은 표 없이 지나간다", () =>
+    it("임시 표를 삭제하거나 트랜잭션을 여닫는 문은 표 없이 지나간다", () =>
     {
         const glue = "begin;\ndrop table if exists fk_task;\nset local search_path = public;\ncommit;\ncreate temp table fk_task (i int);";
 

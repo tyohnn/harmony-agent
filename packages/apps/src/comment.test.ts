@@ -59,7 +59,7 @@ describe("화면 댓글의 고정점", () =>
         expect(readAnchor({ kind: "element", label: "카드", ref: "#card", point: { x: 101, y: 1 } })).toEqual({ kind: "element", label: "카드", ref: "#card" });
     });
 
-    it("화면이 ui/initialize 에서 os-playground/comments 를 적었으면 스스로 고르는 화면이다", () =>
+    it("화면이 ui/initialize 에서 os-playground/comments 를 적었으면 스스로 선택하는 화면이다", () =>
     {
         const initialize = (capabilities: unknown) => readAction({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { appCapabilities: capabilities } });
 
@@ -112,7 +112,7 @@ describe("화면 댓글의 스레드", () =>
     });
 });
 
-describe("댓글로 에이전트 부르기(2b)", () =>
+describe("댓글로 에이전트 멘션하기(2b)", () =>
 {
     const call = (comments: ReadonlyArray<{ readonly name: string; readonly body: string }>, anchor: WidgetThreadView["anchor"] = { kind: "element", label: "우유 사기", ref: "li" }): WidgetThreadView =>
         thread("th", "2026-11-09T01:00:00Z", {
@@ -120,7 +120,7 @@ describe("댓글로 에이전트 부르기(2b)", () =>
             comments: comments.map((comment, index) => ({ id: `c${index}`, threadId: "th", authorKind: "person", authorId: `u${index}`, authorName: comment.name, body: comment.body, createdAt: "2026-11-09T01:00:00Z" })),
         });
 
-    it("댓글에 이 대화의 에이전트를 @이름 으로 적으면 에이전트를 부르는 댓글이다. 다른 이름 · 메일 꼴의 @ 는 부르지 않는다", () =>
+    it("댓글에 이 대화의 에이전트를 @이름 으로 적으면 에이전트를 멘션하는 댓글이다. 다른 이름 · 메일 꼴의 @ 는 멘션하지 않는다", () =>
     {
         expect(mentionsAgent("@하모니 이 카드 이름을 바꿔 줘", "하모니")).toBe(true);
         expect(mentionsAgent("이 카드는 @하모니, 바꿔 줘", "하모니")).toBe(true);
@@ -132,7 +132,7 @@ describe("댓글로 에이전트 부르기(2b)", () =>
         expect(mentionsAgent("@ 봐 줘", "")).toBe(false);
     });
 
-    it("에이전트에게 가는 말은 부른 댓글의 글이고, 발췌에 화면 · 고정점 · 스레드의 지금까지(쓴 이와 글)를 싣는다 — 무엇을 가리키는지 모르면 답할 수 없다", () =>
+    it("에이전트에게 가는 말은 멘션한 댓글의 글이고, 발췌에 화면 · 고정점 · 스레드의 지금까지(쓴 이와 글)를 싣는다 — 무엇을 가리키는지 모르면 답할 수 없다", () =>
     {
         const asked = commentCall(call([{ name: "김지수", body: "이 카드 이름을 바꿔 주세요" }, { name: "이서연", body: "@하모니 「우유 두 통」으로 바꿔 줘" }]), "할 일 카드");
 
@@ -193,7 +193,7 @@ describe("댓글로 에이전트 부르기(2b)", () =>
         expect(completeMention("@", "")).toBeUndefined();
     });
 
-    it("스레드의 마지막 댓글이 사람이 에이전트를 부른 것이면 답을 기다리는 스레드다. 에이전트가 답했으면 기다리지 않는다", () =>
+    it("스레드의 마지막 댓글이 사람이 에이전트를 멘션한 것이면 답을 기다리는 스레드다. 에이전트가 답했으면 기다리지 않는다", () =>
     {
         const asked = call([{ name: "김지수", body: "@하모니 바꿔 줘" }]);
         const answered: WidgetThreadView = { ...asked, comments: [...asked.comments, { id: "a", threadId: "th", authorKind: "agent", authorId: "d1", authorName: "하모니", body: "바꿨어요", createdAt: "2026-11-09T01:01:00Z" }] };
@@ -203,8 +203,8 @@ describe("댓글로 에이전트 부르기(2b)", () =>
         expect(awaitingAgent(call([{ name: "김지수", body: "바꿔 줘" }]), "하모니")).toBe(false);
     });
 
-    it("에이전트의 답은 「{에이전트} · {이름} 님이 불러서」로 선다", () =>
+    it("에이전트의 답은 「{에이전트} · {이름} 님이 호출해서」로 선다", () =>
     {
-        expect(viaLabel("하모니", "김지수")).toBe("하모니 · 김지수 님이 불러서");
+        expect(viaLabel("하모니", "김지수")).toBe("하모니 · 김지수 님이 호출해서");
     });
 });

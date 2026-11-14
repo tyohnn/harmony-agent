@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import { allowRulesOf, RULE_LIMITS, ruleText } from "./permission-rule";
 
 /**
- * 「항상 허용」의 규칙(`docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
- * 실행기가 보낸 SDK 의 제안에서 장부에 적을 규칙을 고르고, 다음 차례의 설정에 실을 글로 옮긴다.
+ * 「항상 허용」의 규칙(`docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
+ * 실행기가 보낸 SDK 의 제안에서 장부에 적을 규칙을 선택하고, 다음 턴의 설정에 실을 글로 옮긴다.
  */
 const allow = (...rules: ReadonlyArray<unknown>): unknown => ({ type: "addRules", behavior: "allow", destination: "localSettings", rules });
 
 describe("「항상 허용」의 규칙", () =>
 {
-    it("SDK 의 제안 가운데 규칙을 더하는 허용만 고른다. 거부 · 묻기의 규칙, 권한 방식 바꾸기, 폴더 더하기는 받지 않는다", () =>
+    it("SDK 의 제안 가운데 규칙을 더하는 허용만 선택한다. 거부 · 묻기의 규칙, 권한 방식 바꾸기, 폴더 더하기는 받지 않는다", () =>
     {
         const suggestions = [
             allow({ toolName: "Bash", ruleContent: "node src/index.js" }),
@@ -45,7 +45,7 @@ describe("「항상 허용」의 규칙", () =>
         expect(allowRulesOf("Bash", suggestions)).toEqual([{ toolName: "Bash", ruleContent: "가".repeat(RULE_LIMITS.ruleContent) }]);
     });
 
-    it("같은 규칙은 한 번만 고르고, 답 하나에 받는 규칙은 스무 개까지다", () =>
+    it("같은 규칙은 한 번만 선택하고, 답 하나에 받는 규칙은 스무 개까지다", () =>
     {
         const many = Array.from({ length: RULE_LIMITS.perAnswer + 5 }, (_, index) => ({ toolName: "Bash", ruleContent: `echo ${index}` }));
 

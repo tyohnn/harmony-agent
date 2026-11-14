@@ -11,9 +11,9 @@ import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
  * 시계 한 번(`tickClock`). 로컬은 창의 `instrumentation.ts` 가 30초마다, 배포한 서버는 Vercel Cron 이 매분 창구(`/api/cron/tick`)로
- * 부른다. 둘이 함께 불러도 장부가 실행을 먼저 잡아 같은 예약 시각은 한 번만 깨운다.
+ * 호출한다. 둘이 함께 호출해도 장부가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다.
  *
- * 아침 정리: 서울 아침 9시에 도는 배포. 저녁 팀: 팀장이 코디네이터인 팀(10c-5 부터 채널은 시계로 깨우지 않는다).
+ * 아침 정리: 서울 아침 9시에 실행되는 배포. 저녁 팀: 팀장이 코디네이터인 팀(10c-5 부터 채널은 시계로 실행하지 않는다).
  */
 const TODAY = "오늘 할 일을 정리해 줘";
 const HIRED = new Date("2026-11-04T00:00:00.000Z");
@@ -45,19 +45,19 @@ afterAll(() => temp.cleanup());
 
 describe("시계 한 번", () =>
 {
-    it("배포의 일정을 깨우고 깨운 수를 돌려준다. 깨울 것이 없으면 0 이다", async () =>
+    it("배포의 일정을 실행하고 실행한 수를 돌려준다. 실행할 것이 없으면 0 이다", async () =>
     {
         expect(await tickClock(config, NINE)).toEqual({ deployments: 1, woke: 1, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
         expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
     });
 
-    it("하루 끝 정리를 걷어 채널은 시계로 깨우지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
+    it("하루 끝 정리를 걷어 채널은 시계로 실행하지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
     {
         expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
         expect(await config.store.listRuns(config.tenantId, cast.lead)).toEqual([]);
     });
 
-    it("로컬 시계와 배포한 서버의 창구가 같은 때 함께 불러도 장부가 실행을 먼저 잡아 같은 예약 시각은 한 번만 깨운다", async () =>
+    it("로컬 시계와 배포한 서버의 창구가 같은 때 함께 호출해도 장부가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다", async () =>
     {
         const nextMorning = new Date("2026-11-06T00:00:10.000Z");
         const mornings = await Promise.all([tickClock(config, nextMorning), tickClock(config, nextMorning)]);
@@ -66,7 +66,7 @@ describe("시계 한 번", () =>
         expect((await config.store.listRuns(config.tenantId, cast.morning)).filter((run) => run.scheduledAt === "2026-11-06T00:00:00.000Z")).toHaveLength(1);
     });
 
-    it("큐로 나누는 시계는 일을 하지 않고 조직마다 한 건만 낸다. 맡은 쪽(runTenantClock)이 처리하고 차례가 끝날 때까지 기다린다", async () =>
+    it("큐로 나누는 시계는 일을 하지 않고 조직마다 한 건만 낸다. 맡은 쪽(runTenantClock)이 처리하고 턴이 끝날 때까지 기다린다", async () =>
     {
         const day = new Date("2026-11-07T00:00:10.000Z");
         const sent: Array<string> = [];

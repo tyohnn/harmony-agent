@@ -25,10 +25,10 @@ import { MemoryHealthCard } from "./MemoryHealthCard";
  * ⚠ 메모리는 사람이 만들지 않는다. 없으면 빈 화면만 서고, 있으면 다른 파일처럼 고칠 수 있다.
  * ⚠ 다른 메모리 파일은 목록에 이름과 설명으로 서고, 누르면 그 파일을 같은 칸에서 연다. 파일 이름은 frontmatter 의 이름이 없을 때만 쓴다.
  * ⚠ 파일마다 상태(충돌 · 낡음 · 폐기 · 보관)와 고정을 표시하고, 맨 위에 그 공간의 건강도와 제안을 둔다. 충돌이 있는 파일을 열면 두 주장과 선택가
- *   파일 위에 선다(`MemoryContest`). 고르고 나면 목록을 다시 읽는다.
+ *   파일 위에 선다(`MemoryContest`). 선택하고 나면 목록을 다시 읽는다.
  * ⚠ 선택한 메모리 파일은 주소에 둔다(`?file=memory/…`). 서버가 그 파일(없으면 핵심 메모리)을 읽어 `shown` 으로 넘긴다(`lib/memoryShown.ts`).
- * ⚠ **목록과 핵심 메모리의 글은 서버가 읽어 넘긴다**(`entries` · `index`, 채널의 `loadChannel`). 고치거나 충돌을 고르면 서버가 다시 그린다.
- * ⚠ `space` 는 부르는 쪽이 같은 공간이면 같은 객체를 넘긴다(`useMemo`). 새 객체를 넘기면 보던 판과 고치던 글이 처음으로 돌아간다.
+ * ⚠ **목록과 핵심 메모리의 글은 서버가 읽어 넘긴다**(`entries` · `index`, 채널의 `loadChannel`). 고치거나 충돌을 선택하면 서버가 다시 그린다.
+ * ⚠ `space` 는 호출하는 쪽이 같은 공간이면 같은 객체를 넘긴다(`useMemo`). 새 객체를 넘기면 보던 판과 고치던 글이 처음으로 돌아간다.
  */
 /** 목록의 이름. 핵심 메모리는 「핵심 메모리」, 나머지는 frontmatter 의 이름이고 없으면 `memory/` 와 확장자를 뗀 파일 이름이다 */
 const labelOf = (entry: DriveEntry): string =>
@@ -49,7 +49,7 @@ export function MemoryTab({ space, entries, index, shown: view }: {
     const nowMs = useNowOnce();
     const [settled, setSettled] = useState(0);
     const openFile = useOpenFile();
-    // ⚠ 충돌을 고르면 파일의 글이 바뀌므로 보던 칸을 새로 연다. 목록은 고르는 액션이 서버에서 다시 그린다
+    // ⚠ 충돌을 선택하면 파일의 글이 바뀌므로 보던 칸을 새로 연다. 목록은 선택하는 액션이 서버에서 다시 그린다
     const settle = (): void => setSettled((value) => value + 1);
 
     if (nowMs === 0)

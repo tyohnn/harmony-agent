@@ -6,7 +6,7 @@ import type { MarketplaceStore } from "./store-marketplace";
 /**
  * 메모리 장부의 평가 케이스와 평가 실행(7d-4). 묶음의 것이고 조직을 가리지 않는 전역 표다. Postgres 의 `app_eval_case` · `app_eval_run` 과 같은 규칙이다.
  *
- * ⚠ 차례는 Postgres 와 같게 세운다. 같은 때면 번호의 바이트 차례다.
+ * ⚠ 턴은 Postgres 와 같게 세운다. 같은 때면 번호의 바이트 차례다.
  */
 export type AppEvalMethods = "saveEvalCase" | "listEvalCases" | "deleteEvalCase" | "saveEvalRun" | "getEvalRun" | "listEvalRuns";
 

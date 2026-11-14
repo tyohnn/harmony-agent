@@ -4,7 +4,7 @@ import { grantTenant, systemKernel, type AppApiResult, type AppCaller, type Kern
  * 앱 API(9단계)의 창구들이 함께 쓰는 것. 머리 `Authorization: Bearer <토큰>` 에서 7단계의 키를 읽고, 커널의 답을 HTTP 로 옮긴다.
  *
  * ⚠ **판정은 커널이 한다**(`packages/kernel/src/app-api.ts`). 창구는 키와 주소의 앱 · 세션을 넘기고 답을 그대로 옮긴다.
- * ⚠ 거절(403)에는 어느 권한이 없는지(`permission`)를 함께 싣는다. 앱이 그 이름으로 사람에게 무엇을 허용해 달라고 할지 고른다.
+ * ⚠ 거절(403)에는 어느 권한이 없는지(`permission`)를 함께 싣는다. 앱이 그 이름으로 사람에게 무엇을 허용해 달라고 할지 선택한다.
  */
 export type SessionParams = { params: Promise<{ id: string; sessionId: string }> };
 
@@ -16,8 +16,8 @@ export const callerOf = async (request: Request, { params }: SessionParams): Pro
 };
 
 /**
- * 앱의 키로 들어온 부름을 커널에 넘길 설정. 사람의 쿠키 없이 들어오는 길이라 키가 서명한 조직의 시스템으로 부른다(`grantTenant`).
- * 서명이 틀리거나 끝난 키면 `undefined` 이고, 창구는 커널을 부르지 않고 401 이다(`UNKNOWN_KEY`).
+ * 앱의 키로 들어온 부름을 커널에 넘길 설정. 사람의 쿠키 없이 들어오는 길이라 키가 서명한 조직의 시스템으로 호출한다(`grantTenant`).
+ * 서명이 틀리거나 끝난 키면 `undefined` 이고, 창구는 커널을 호출하지 않고 401 이다(`UNKNOWN_KEY`).
  */
 export const appKernel = (caller: AppCaller): KernelConfig | undefined =>
 {
@@ -28,7 +28,7 @@ export const appKernel = (caller: AppCaller): KernelConfig | undefined =>
 
 export const UNKNOWN_KEY: AppApiResult = { ok: false, status: 401, error: "이 대화의 키가 아니에요. 앱이 받은 키로 다시 호출해 주세요." };
 
-/** 키가 정한 조직으로 앱 API 를 부른다 */
+/** 키가 정한 조직으로 앱 API 를 호출한다 */
 export const asApp = async (caller: AppCaller, work: (kernel: KernelConfig) => Promise<AppApiResult>): Promise<Response> =>
 {
     const kernel = appKernel(caller);

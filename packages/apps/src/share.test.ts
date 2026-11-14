@@ -19,7 +19,7 @@ const resource = { html: "<html><body>보드</body></html>", mimeType: "text/htm
 
 describe("화면 공유의 복사본", () =>
 {
-    it("공유는 그때의 화면(도구 입력 · 결과 · 화면 상태 · 틀의 HTML)을 복사해 둔다 — 원래 세션이 바뀌거나 지워져도 공유한 모습 그대로다", () =>
+    it("공유는 그때의 화면(도구 입력 · 결과 · 화면 상태 · 프레임의 HTML)을 복사해 둔다 — 원래 세션이 바뀌거나 삭제돼도 공유한 모습 그대로다", () =>
     {
         const made = snapshotOf(widget, { selected: "milk" }, resource, "할 일 카드");
 
@@ -44,7 +44,7 @@ describe("화면 공유의 복사본", () =>
         });
     });
 
-    it("공유한 화면은 바깥과 주고받지 못한다 — 복사본의 틀은 연결 · 프레임 도메인과 권한(카메라 등)을 걷어 fetch · iframe 을 막는다. 화면이 그려지도록 자산 도메인(스크립트 · 이미지)은 남긴다", () =>
+    it("공유한 화면은 바깥과 주고받지 못한다 — 복사본의 프레임은 연결 · 프레임 도메인과 권한(카메라 등)을 걷어 fetch · iframe 을 막는다. 화면이 그려지도록 자산 도메인(스크립트 · 이미지)은 남긴다", () =>
     {
         const meta = {
             ui: { domain: "https://sample-todo.example.com", csp: { connectDomains: ["https://api.example.com"], resourceDomains: ["https://cdn.example.com"], frameDomains: ["https://embed.example.com"] }, permissions: { camera: {} } },

@@ -2,8 +2,8 @@ import type { LedgerState } from "./ledger";
 import type { BrowserCommand, BrowserStore } from "./store-browser";
 
 /**
- * 메모리 장부의 사람의 브라우저(2026-11-09). 열쇠의 해시는 하나뿐이고(Postgres 의 `unique (token_hash)`), 호스트의 열쇠는 `<사람>/<호스트>` 다.
- * ⚠ 꺼내기는 같은 프로세스 안에서 한 번에 돌아 명령 하나가 두 번 나가지 않는다. Postgres 구현은 `for update skip locked` 로 같은 것을 지킨다.
+ * 메모리 장부의 사람의 브라우저(2026-11-09). 키의 해시는 하나뿐이고(Postgres 의 `unique (token_hash)`), 호스트의 키는 `<사람>/<호스트>` 다.
+ * ⚠ 꺼내기는 같은 프로세스 안에서 한 번에 실행되어 명령 하나가 두 번 나가지 않는다. Postgres 구현은 `for update skip locked` 로 같은 것을 지킨다.
  */
 const copy = <A extends object>(row: A): A => ({ ...row });
 

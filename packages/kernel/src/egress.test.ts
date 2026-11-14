@@ -73,7 +73,7 @@ describe("밖으로 나가는 요청", () =>
         await expect(guarded("https://app.example.com/old", { redirect: "error" })).rejects.toBeInstanceOf(TypeError);
     });
 
-    it("다른 출처로 넘겨주면 Authorization 과 앱이 정한 열쇠 머리를 버리고, 같은 출처면 그대로 싣는다", async () =>
+    it("다른 출처로 넘겨주면 Authorization 과 앱이 정한 키 머리를 버리고, 같은 출처면 그대로 싣는다", async () =>
     {
         const seen: Array<readonly [string, string | null, string | null]> = [];
         const send: FetchLike = async (url, init) =>

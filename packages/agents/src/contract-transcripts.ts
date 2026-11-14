@@ -5,7 +5,7 @@ import type { Store } from "./store";
 import type { TranscriptEntry } from "./store-transcripts";
 
 /**
- * 장부 계약 가운데 SDK 의 대화 기록(2026-11-06). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 SDK 의 대화 기록(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 장부는 기록이 그 조직의 세션 아래에 서는지 · 같은 `uuid` 를 한 번만 쌓는지 · 쌓은 차례대로 돌려주는지만 지킨다. 어느 SDK 세션을 이어 갈지는 커널이 정한다.
  */
@@ -38,7 +38,7 @@ export const transcriptContract = (ready: () => Promise<Store>, A: string, B: st
         ]);
     });
 
-    it("기록은 SDK 세션과 하위 경로마다 따로이고, 적은 적 없는 열쇠는 없는 것으로 답한다", async () =>
+    it("기록은 SDK 세션과 하위 경로마다 따로이고, 적은 적 없는 키는 없는 것으로 답한다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);
@@ -54,7 +54,7 @@ export const transcriptContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.loadTranscript(A, await opened(store, A), { sdkSessionId })).toBeUndefined();
     });
 
-    it("두 조직: TranscriptStore.appendTranscript · TranscriptStore.loadTranscript · TranscriptStore.hasTranscript 는 남의 조직의 세션 · 없는 세션에는 쓰지도 읽지도 못하고, 기록이 있는지도 그 조직의 세션에만 답하며, 세션을 지우면 기록도 지워진다", async () =>
+    it("두 조직: TranscriptStore.appendTranscript · TranscriptStore.loadTranscript · TranscriptStore.hasTranscript 는 남의 조직의 세션 · 없는 세션에는 쓰지도 읽지도 못하고, 기록이 있는지도 그 조직의 세션에만 답하며, 세션을 삭제하면 기록도 삭제된다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);

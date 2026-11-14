@@ -24,7 +24,7 @@ import { myPublisher } from "./connectors";
 import type { KernelConfig } from "./config";
 
 /**
- * 앱 묶음과 판(7c-2). 개발자가 올린 ZIP 을 풀어 읽고 검사하고(`readBundle`), 판으로 덧붙인다. 판의 스킬은 그 앱을 설치한 조직의 세션에 플러그인
+ * 앱 패키지와 판(7c-2). 개발자가 올린 ZIP 을 풀어 읽고 검사하고(`readBundle`), 판으로 덧붙인다. 판의 스킬은 그 앱을 설치한 조직의 세션에 플러그인
  * 폴더로 싣는다(`skillPlugins`).
  *
  * ⚠ **저장소를 묻지 않는다.** ZIP 하나가 판 하나이고 바이트의 sha256 이 판이다. 같은 ZIP 을 다시 올리면 같은 판이다.
@@ -63,7 +63,7 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 {
     if (bytes.byteLength > ZIP_LIMIT)
     {
-        return { ok: false, reason: "ZIP이 너무 커요. 5MB 이하로 올려 주세요." };
+        return { ok: false, reason: "ZIP이 너무 커요. 5MB 이하로 업로드해 주세요." };
     }
 
     // ⚠ 흐름으로 푸는 쪽은 ZIP 이 아닌 바이트를 빈 묶음으로 읽는다. 머리(`PK`)부터 본다
@@ -293,7 +293,7 @@ export const installOwnVersion = async (versionId: string, granted: ReadonlyArra
 
     if (existing !== undefined && existing.source?.kind !== "version" && existing.source?.kind !== "listing")
     {
-        return { ok: false, status: 409, reason: `이미 같은 번호(${bundle.appId})의 앱이 설치되어 있어요. 그 앱을 지운 뒤 설치해 주세요.` };
+        return { ok: false, status: 409, reason: `이미 같은 번호(${bundle.appId})의 앱이 설치되어 있어요. 그 앱을 삭제한 뒤 설치해 주세요.` };
     }
 
     const manifest = versionManifest(version);
@@ -325,7 +325,7 @@ const writePlugin = (root: string, tenantId: string, version: AppVersion): strin
     return ensurePlugin(dir, files) ? dir : undefined;
 };
 
-/** 차례에 실을 설치한 앱의 스킬. 플러그인 폴더와, 그 폴더가 실은 스킬의 SDK 이름(`<앱 번호>:<스킬 이름>`)이다 */
+/** 턴에 실을 설치한 앱의 스킬. 플러그인 폴더와, 그 폴더가 실은 스킬의 SDK 이름(`<앱 번호>:<스킬 이름>`)이다 */
 export interface AppSkills
 {
     readonly plugins: ReadonlyArray<SkillPlugin>;
@@ -335,7 +335,7 @@ export interface AppSkills
 /**
  * 설치한 앱 가운데 스토어의 판이나 써 보는 판으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 판은 싣지 않는다.
  *
- * ⚠ 플러그인의 이름이 앱 번호라서 SDK 는 판의 스킬을 `<앱 번호>:<스킬 이름>` 으로 부른다. 정의의 `custom` 스킬이 이 이름을 가리킨다(`skillFilter`).
+ * ⚠ 플러그인의 이름이 앱 번호라서 SDK 는 판의 스킬을 `<앱 번호>:<스킬 이름>` 으로 호출한다. 정의의 `custom` 스킬이 이 이름을 가리킨다(`skillFilter`).
  */
 export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<AppSkills> =>
 {
@@ -368,7 +368,7 @@ export interface DevBundle
     readonly listing?: { readonly slug: string; readonly versionId: string; readonly approvedTools?: ReadonlyArray<string> };
 }
 
-/** 부른 사람의 묶음들. 판은 최근 것이 앞이고 스킬의 본문은 싣지 않는다 */
+/** 호출한 사람의 묶음들. 판은 최근 것이 앞이고 스킬의 본문은 싣지 않는다 */
 export const myBundles = async (config: KernelConfig): Promise<ReadonlyArray<DevBundle>> =>
 {
     const publisher = await myPublisher(config);

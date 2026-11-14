@@ -7,7 +7,7 @@ import { canSeeChannel } from "./visibility";
 /**
  * 드라이브 공간의 읽기 · 쓰기 판정. 조직 드라이브 하나가 공용 공간 · 팀 공간 · 프로젝트 공간으로 나뉜다.
  *
- * ⚠ 이 판정이 드라이브의 문 하나다. 서버의 드라이브 API 와 샌드박스에 붙일 공간을 고르는 일이 모두 여기를 지난다.
+ * ⚠ 이 판정이 드라이브의 문 하나다. 서버의 드라이브 API 와 샌드박스에 붙일 공간을 선택하는 일이 모두 여기를 지난다.
  */
 const at = "2026-11-05T00:00:00.000Z";
 
@@ -229,9 +229,9 @@ describe("판의 몸", () =>
         expect(bodyMediaType({ kind: "inline", text: "가" }, "a.csv")).toBe("text/csv");
     });
 
-    it("같은 몸은 해시와 형식이 같은 것이고, 열쇠가 달라도 같다. 옮긴 몸과 옮기기 전의 몸은 같다고 하지 않는다", () =>
+    it("같은 몸은 해시와 형식이 같은 것이고, 키가 달라도 같다. 옮긴 몸과 옮기기 전의 몸은 같다고 하지 않는다", () =>
     {
-        expect(sameBody(stored("a"), { kind: "stored", blob: { key: "다른 열쇠", size: 3, sha256: "a", mediaType: "text/markdown" } })).toBe(true);
+        expect(sameBody(stored("a"), { kind: "stored", blob: { key: "다른 키", size: 3, sha256: "a", mediaType: "text/markdown" } })).toBe(true);
         expect(sameBody(stored("a"), stored("a", "text/plain"))).toBe(false);
         expect(sameBody(stored("a"), { kind: "inline", text: "a" })).toBe(false);
         expect(sameBody({ kind: "inline", text: "a" }, { kind: "inline", text: "a" })).toBe(true);

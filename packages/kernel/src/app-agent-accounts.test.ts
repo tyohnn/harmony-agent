@@ -23,9 +23,9 @@ import { callWidgetTool } from "./widget-calls";
 
 /**
  * 배포의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 조직 소유자가 「내 연결」로 맺은 자기 토큰으로
- * 배포를 앱에 등록하고, 배포는 사람 없이 우리 열쇠로 서명한 증서로 토큰을 받는다. 권한은 앱이 정한다.
+ * 배포를 앱에 등록하고, 배포는 사람 없이 우리 키로 서명한 증서로 토큰을 받는다. 권한은 앱이 정한다.
  *
- * 법무법인의 예: 김 변호사(나, 조직 소유자)는 사건 기록 앱의 공간을 가졌다. 앱의 관리자는 코디네이터에게 「메디웨이 자문」만 배정한다.
+ * 법무법인의 예: 김 변호사(나, 조직 소유자)는 이벤트 기록 앱의 공간을 가졌다. 앱의 관리자는 코디네이터에게 「메디웨이 자문」만 배정한다.
  */
 const TEST_KEY = Buffer.alloc(32, 7).toString("base64");
 const ISSUER = "http://127.0.0.1:3800";
@@ -65,7 +65,7 @@ const linkAs = async (config: KernelConfig, userId: string, subject: string): Pr
     await finishAppConnect("case-records", Object.fromEntries(new URL((await fetch(started.authorizationUrl, { redirect: "manual" })).headers.get("location") ?? "").searchParams), config);
 };
 
-/** 그 세션의 화면이 `list_cards` 를 불러 받은 카드. 앱을 쓰지 못하면 그 까닭이다 */
+/** 그 세션의 화면이 `list_cards` 를 호출해 받은 카드. 앱을 쓰지 못하면 그 이유이다 */
 const cardsIn = async (sessionId: string): Promise<ReadonlyArray<string> | string> =>
 {
     const called = await callWidgetTool("case-records", "list_cards", {}, { sessionId }, me);
@@ -86,11 +86,11 @@ const serve = async (overrides: Partial<OAuthAppOptions> = {}): Promise<void> =>
 
     if (!keys.ok)
     {
-        throw new Error("열쇠를 읽지 못했다");
+        throw new Error("키를 읽지 못했다");
     }
 
     server = await startOAuthApp({ openid: true, agents: { scope: "agents.write", jwks: (uri) => (uri === JWKS ? keys.jwks : undefined) }, cards: CARDS, ...overrides });
-    await installApp({ id: "case-records", name: "사건 기록", server: { url: server.url }, permissions: [], agents: { scope: "agents.write", manageUrl: `${server.base}/agents` } }, me);
+    await installApp({ id: "case-records", name: "이벤트 기록", server: { url: server.url }, permissions: [], agents: { scope: "agents.write", manageUrl: `${server.base}/agents` } }, me);
 };
 
 /** 소유자가 연결하고 코디네이터를 등록한 뒤, 앱의 관리자가 「메디웨이 자문」을 배정한다. 그 에이전트의 클라이언트 번호다 */
@@ -164,7 +164,7 @@ describe("에이전트 계정의 등록", () =>
         expect(member).not.toContain("agents.write");
     });
 
-    it("소유자의 토큰을 처음 접근 토큰으로 실어 배포의 이름과 우리 창의 공개 열쇠 주소만 건네고, 앱은 그 배포를 소유자의 에이전트로 세우며 비밀은 오가지 않는다", async () =>
+    it("소유자의 토큰을 처음 접근 토큰으로 실어 배포의 이름과 우리 창의 공개 키 주소만 건네고, 앱은 그 배포를 소유자의 에이전트로 세우며 비밀은 오가지 않는다", async () =>
     {
         await serve();
         await linkAs(me, LOCAL_USER.id, "lawyer-kim");
@@ -210,9 +210,9 @@ describe("에이전트 계정의 등록", () =>
     });
 });
 
-describe("에이전트 계정으로 부르기", () =>
+describe("에이전트 계정으로 호출하기", () =>
 {
-    it("채널의 차례는 사람의 연결 없이 그 배포의 서명으로 토큰을 받아 앱이 그 에이전트에게 배정한 카드만 받고, 증서의 발급자와 주체는 클라이언트 번호이며 받는 이는 인가 서버다", async () =>
+    it("채널의 턴은 사람의 연결 없이 그 배포의 서명으로 토큰을 받아 앱이 그 에이전트에게 배정한 카드만 받고, 증서의 발급자와 주체는 클라이언트 번호이며 받는 이는 인가 서버다", async () =>
     {
         const clientId = await seated();
 
@@ -226,7 +226,7 @@ describe("에이전트 계정으로 부르기", () =>
         expect(form?.get("resource")).toBe(app().url);
     });
 
-    it("DM 의 차례는 그 배포와 나눠도 에이전트 계정이 아니라 그 사람의 연결을 쓴다", async () =>
+    it("DM 의 턴은 그 배포와 나눠도 에이전트 계정이 아니라 그 사람의 연결을 쓴다", async () =>
     {
         await seated();
 
@@ -267,7 +267,7 @@ describe("에이전트 계정으로 부르기", () =>
 
 describe("에이전트 계정 거두기", () =>
 {
-    it("소유자가 등록을 거두면 관리 토큰으로 앱의 등록을 지우고(RFC 7592), 다음 차례는 그 채널의 줄로 돌아간다", async () =>
+    it("소유자가 등록을 거두면 관리 토큰으로 앱의 등록을 삭제하고(RFC 7592), 다음 턴은 그 채널의 줄로 돌아간다", async () =>
     {
         await seated();
 
@@ -279,7 +279,7 @@ describe("에이전트 계정 거두기", () =>
         expect(await unregisterAgent("case-records", cast.deployment, me)).toBe("absent");
     });
 
-    it("배포를 보관하거나 앱을 지우면 그 배포의 에이전트 계정을 앱에서도 지운다", async () =>
+    it("배포를 보관하거나 앱을 삭제하면 그 배포의 에이전트 계정을 앱에서도 삭제한다", async () =>
     {
         await seated();
         await setDeploymentStatus(cast.deployment, "archive", me);
@@ -297,7 +297,7 @@ describe("에이전트 계정 거두기", () =>
         expect(await getApp("case-records", me)).toBeUndefined();
     });
 
-    it("앱이 등록을 지웠으면 그 줄은 다시 등록해야 하고 그 차례는 채널의 줄로 내려가지 않으며, 다시 등록하면 새 클라이언트로 선다", async () =>
+    it("앱이 등록을 삭제했으면 그 줄은 다시 등록해야 하고 그 턴은 채널의 줄로 내려가지 않으며, 다시 등록하면 새 클라이언트로 선다", async () =>
     {
         const first = await seated();
         const [client] = app().agentClients();

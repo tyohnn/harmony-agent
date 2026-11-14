@@ -13,14 +13,14 @@ export interface ToolCall
 {
     readonly id: string;
 
-    /** 부른 이름 그대로. 기계가 아는 이름이라 줄에서 눈에 먼저 띄어야 한다 */
+    /** 호출한 이름 그대로. 기계가 아는 이름이라 줄에서 눈에 먼저 띄어야 한다 */
     readonly name: string;
 
     /** 사람이 읽는 이름. 비우면 `name` 만 선다 */
     readonly label?: string;
 
     /**
-     * 모델이 부르면서 적은 「무엇을 하려는가」 한 줄.
+     * 모델이 호출하면서 적은 「무엇을 하려는가」 한 줄.
      *
      * ⚠ **줄의 제목이 이것이다.** 기계의 값(`readTask {"taskId":"1"}`)은 무엇을 한 줄인지 말해
      *    주지 않는다. 비우면 이름이 그 자리를 채우는데, 지난 실행에는 모델이 적은 값이 없다.
@@ -30,17 +30,17 @@ export interface ToolCall
     readonly status: ToolCallStatus;
 
     /**
-     * 넣어 부른 값.
+     * 넣어 호출한 값.
      *
      * ⚠ **펴야 보인다.** 접힌 줄에 넣으면 한 줄에 값 둘이 겹쳐 무엇도 읽히지 않는다. 사람이
-     *    「무엇을 넣고 불렀나」를 물을 때만 펴므로 그때 나오면 된다.
+     *    「무엇을 넣고 호출했나」를 물을 때만 펴므로 그때 나오면 된다.
      */
     readonly input?: string;
 
     /**
      * 받은 값.
      *
-     * ⚠ **펴야 보인다.** 접힌 줄이 드는 것은 무엇을 넣어 불렀나이고, 무엇이 돌아왔나는 편 사람만
+     * ⚠ **펴야 보인다.** 접힌 줄이 드는 것은 무엇을 넣어 호출했나이고, 무엇이 돌아왔나는 편 사람만
      *    본다. 둘을 한 줄에 놓으면 긴 답이 넣은 값을 밀어내서 같은 줄이 호출마다 다른 것을 말한다.
      */
     readonly output?: string;
@@ -59,7 +59,7 @@ export interface ToolCall
     readonly note?: React.ReactNode;
 
     /**
-     * 부를 때마다 사람이 답해야 하는 도구인가.
+     * 호출할 때마다 사람이 답해야 하는 도구인가.
      *
      * 지나간 호출에 표가 붙어 「이것은 사람이 한 번 봤다」를 말한다. 지금 기다리는 중인지는
      * `status` 가 말하므로 이 칸은 그 축과 겹치지 않는다.
@@ -118,7 +118,7 @@ export interface ToolCallsLabels
     readonly succeeded: string;
     readonly rejected: string;
     readonly failed: string;
-    /** 접힌 줄의 머리. 몇 번 불렀는지를 적는다 */
+    /** 접힌 줄의 머리. 몇 번 호출했는지를 적는다 */
     readonly count: (count: number) => string;
     /** 사람이 답해야 하는 도구라는 표 */
     readonly gated: string;

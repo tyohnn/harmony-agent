@@ -18,8 +18,8 @@ import { flushSession, forgetSessions, sessionFilePath, startSession, subscribe 
 import { callWidgetTool, widgetList } from "./widget-calls";
 
 /**
- * 7b 의 화면 일: 여러 쪽의 도구 목록, 리소스 목록의 `_meta`, 화면이 부른 도구의 진행 · 멈춤 · 힌트 · 파일 칸, 화면이 올린 파일과
- * 서명한 내려받기 주소. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고 진행 알림을 흘리려고 SSE 로 답한다.
+ * 7b 의 화면 일: 여러 쪽의 도구 목록, 리소스 목록의 `_meta`, 화면이 호출한 도구의 진행 · 멈춤 · 힌트 · 파일 칸, 화면이 올린 파일과
+ * 서명한 다운로드하기 주소. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고 진행 알림을 흘리려고 SSE 로 답한다.
  */
 let root = "";
 let config: KernelConfig;
@@ -38,7 +38,7 @@ const mcp = (): Server =>
 {
     const app = new Server({ name: "widget-app", version: "0" }, { capabilities: { tools: {}, resources: {} } });
 
-    // ⚠ 도구 목록은 두 쪽이다. 둘째 쪽의 도구도 화면이 부를 수 있어야 한다
+    // ⚠ 도구 목록은 두 쪽이다. 둘째 쪽의 도구도 화면이 호출할 수 있어야 한다
     app.setRequestHandler(ListToolsRequestSchema, async (request) => (request.params?.cursor === "2"
         ? { tools: [{ name: "read_file", inputSchema: { type: "object", properties: { file: FILE_SCHEMA } }, _meta: { "openai/fileParams": ["file"] } }, { name: "model_only", inputSchema: { type: "object" }, _meta: { ui: { visibility: ["model"] } } }] }
         : { tools: [{ name: "show_board", inputSchema: { type: "object" }, _meta: { ui: { resourceUri: "ui://widget-app/board.html" } } }, { name: "slow", inputSchema: { type: "object" } }], nextCursor: "2" }));
@@ -187,14 +187,14 @@ describe("화면이 앱 서버에 묻는 일", () =>
         expect(app === undefined ? [] : (await appTools(app, config)).map((tool) => tool.name)).toEqual(["show_board", "slow", "read_file", "model_only"]);
     });
 
-    it("화면 틀의 _meta.ui 가 읽은 답에 없으면 리소스 목록(resources/list)의 것을 쓰고, 나머지 열쇠는 읽은 답의 것을 쓴다", async () =>
+    it("화면 프레임의 _meta.ui 가 읽은 답에 없으면 리소스 목록(resources/list)의 것을 쓰고, 나머지 키는 읽은 답의 것을 쓴다", async () =>
     {
         const read = await appResource("widget-app", "ui://widget-app/board.html", config);
 
         expect(read.ok ? read.value.meta : undefined).toEqual({ ui: { prefersBorder: false, domain: "https://board.example.com" }, "openai/widgetDescription": "보드예요" });
     });
 
-    it("화면의 tools/list 에는 화면이 부를 수 있는 도구만 서고, resources/list · resources/templates/list 는 서버의 목록 그대로다", async () =>
+    it("화면의 tools/list 에는 화면이 호출할 수 있는 도구만 서고, resources/list · resources/templates/list 는 서버의 목록 그대로다", async () =>
     {
         const tools = await widgetList("widget-app", "tools", config);
         const templates = await widgetList("widget-app", "templates", config);
@@ -204,7 +204,7 @@ describe("화면이 앱 서버에 묻는 일", () =>
         expect(templates.ok ? templates.value : undefined).toMatchObject({ resourceTemplates: [{ uriTemplate: "ui://widget-app/{name}.html" }] });
     });
 
-    it("화면이 부른 도구에는 세션의 열쇠와 openai/locale · openai/userAgent 힌트가 _meta 로 실린다", async () =>
+    it("화면이 호출한 도구에는 세션의 키와 openai/locale · openai/userAgent 힌트가 _meta 로 실린다", async () =>
     {
         calls.length = 0;
 
@@ -214,7 +214,7 @@ describe("화면이 앱 서버에 묻는 일", () =>
         expect(calls[0]?.meta).toMatchObject({ "openai/locale": "ko-KR", "openai/userAgent": "os-playground/0.1", [SESSION_META]: { id: sessionId } });
     });
 
-    it("화면이 부른 도구가 진행을 알리면 그 진행을 넘겨받는다", async () =>
+    it("화면이 호출한 도구가 진행을 알리면 그 진행을 넘겨받는다", async () =>
     {
         const seen: Array<unknown> = [];
         const result = await callWidgetTool("widget-app", "slow", {}, { sessionId, onProgress: (progress) => seen.push(progress) }, config);
@@ -236,7 +236,7 @@ describe("화면이 앱 서버에 묻는 일", () =>
 
 describe("화면이 올린 파일", () =>
 {
-    it("화면이 올린 파일은 그 세션의 .attachments/ 에 남고 app.file 사건과 서버가 지은 번호가 남는다. 그 세션에 없는 화면은 올리지 못한다", async () =>
+    it("화면이 올린 파일은 그 세션의 .attachments/ 에 남고 app.file 이벤트와 서버가 지은 번호가 남는다. 그 세션에 없는 화면은 올리지 못한다", async () =>
     {
         const saved = await saveWidgetFile(sessionId, "t1", { name: "memo.txt", mediaType: "text/plain", data: Buffer.from("우유 사기").toString("base64") }, config);
 
@@ -253,7 +253,7 @@ describe("화면이 올린 파일", () =>
         expect(await saveWidgetFile(sessionId, "t9", { name: "x.txt", mediaType: "text/plain", data: "" }, config)).toEqual({ ok: false, reason: "missing" });
     });
 
-    it("내려받기 주소는 그 세션의 파일에만 지어지고 5분 동안 듣는다. 서명이 틀리거나 때가 지나면 받지 못한다", async () =>
+    it("다운로드하기 주소는 그 세션의 파일에만 지어지고 5분 동안 듣는다. 서명이 틀리거나 때가 지나면 받지 못한다", async () =>
     {
         const saved = await saveWidgetFile(sessionId, "t1", { name: "list.txt", mediaType: "text/plain", data: Buffer.from("빵").toString("base64") }, config);
         const fileId = saved.ok ? saved.file.fileId : "";
@@ -270,7 +270,7 @@ describe("화면이 올린 파일", () =>
         expect(await fileDownloadUrl(sessionId, "file_000000000000000000000000", config, now)).toBeUndefined();
     });
 
-    it("파일 칸(openai/fileParams)이 있는 도구는 세션의 파일로 download_url 을 다시 채우고, 화면이 지어 넣은 주소는 버리며, 모르는 파일이면 부르지 않는다", async () =>
+    it("파일 칸(openai/fileParams)이 있는 도구는 세션의 파일로 download_url 을 다시 채우고, 화면이 지어 넣은 주소는 버리며, 모르는 파일이면 호출하지 않는다", async () =>
     {
         const saved = await saveWidgetFile(sessionId, "t1", { name: "photo.txt", mediaType: "text/plain", data: Buffer.from("사진").toString("base64") }, config);
         const fileId = saved.ok ? saved.file.fileId : "";

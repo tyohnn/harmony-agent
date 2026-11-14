@@ -46,7 +46,7 @@ afterEach(() =>
 
 describe("설치한 앱의 자리", () =>
 {
-    it("설치한 앱은 장부에 남고, 같은 번호로 다시 설치하면 매니페스트만 바뀌며 차례는 처음 설치한 때를 따르고, 지우면 빠진다", async () =>
+    it("설치한 앱은 장부에 남고, 같은 번호로 다시 설치하면 매니페스트만 바뀌며 턴은 처음 설치한 때를 따르고, 삭제하면 빠진다", async () =>
     {
         const config = configOf(memoryStore());
 
@@ -61,7 +61,7 @@ describe("설치한 앱의 자리", () =>
         expect(await getApp("alpha", config)).toBeUndefined();
     });
 
-    it("지난 파일의 앱은 처음 읽을 때 적힌 차례대로 장부로 옮기고, 파일은 .imported 를 붙여 남겨 지운 앱이 다시 살아나지 않는다", async () =>
+    it("지난 파일의 앱은 처음 읽을 때 적힌 차례대로 장부로 옮기고, 파일은 .imported 를 붙여 남겨 삭제한 앱이 다시 살아나지 않는다", async () =>
     {
         const file = writeLegacy(LOCAL_TENANT.id, [app("zeta"), app("alpha"), { id: "Broken" }]);
         const config = configOf(persistent());

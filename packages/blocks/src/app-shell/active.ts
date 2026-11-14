@@ -1,6 +1,6 @@
 import type { AppShellNavItem } from "./types";
 
-/** 위 항목과 그 아래 항목을 한 줄로 편다. 켜진 것을 고르는 일은 겹을 가리지 않는다 */
+/** 위 항목과 그 아래 항목을 한 줄로 편다. 켜진 것을 선택하는 일은 겹을 가리지 않는다 */
 const flattened = (
     groups: ReadonlyArray<ReadonlyArray<AppShellNavItem>>,
 ): ReadonlyArray<AppShellNavItem> =>
@@ -42,7 +42,7 @@ export const activeNavItem = (
  * 그대로 적어서, 「실행」에 서 있는 사람이 그것이 「에이전트」 안의 일임을 화면에서 읽는다.
  *
  * ⚠ **주소로 품은 관계를 재지 않는다.** 아래 항목의 주소가 위 항목의 주소로 시작하지 않을 수 있고
- *    (`types.ts` 참조), 그것이 이 묶음이 화면의 것이지 주소의 것이 아닌 까닭이다. 품은 관계는 오직
+ *    (`types.ts` 참조), 그것이 이 묶음이 화면의 것이지 주소의 것이 아닌 이유이다. 품은 관계는 오직
  *    `children` 이 말한다.
  */
 export const activeTrail = (

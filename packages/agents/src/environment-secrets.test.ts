@@ -71,7 +71,7 @@ describe("환경의 비밀", () =>
         expect(slots).toEqual(["env:REGION", "host:api.example.com"]);
     });
 
-    it("값을 적은 줄이 없고 줄의 이름 · 호스트 · 헤더가 차례까지 같으면 비밀을 바꾸지 않은 것이다", () =>
+    it("값을 적은 줄이 없고 줄의 이름 · 호스트 · 헤더가 턴까지 같으면 비밀을 바꾸지 않은 것이다", () =>
     {
         const same = { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "API.github.com" }] };
 
@@ -90,7 +90,7 @@ describe("환경의 비밀", () =>
         expect(secretHostUsable("*.vercel.app", validHost)).toBe(false);
     });
 
-    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 만든 사람이 없는 환경은 소유자만, 사람 없이 도는 길은 아무도 바꾸지 못한다", () =>
+    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 만든 사람이 없는 환경은 소유자만, 사람 없이 실행되는 길은 아무도 바꾸지 못한다", () =>
     {
         expect(canEditSecrets({ userId: "u1", role: "owner" }, "u2")).toBe(true);
         expect(canEditSecrets({ userId: "u2", role: "member" }, "u2")).toBe(true);

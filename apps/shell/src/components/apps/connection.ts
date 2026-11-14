@@ -1,5 +1,5 @@
 /**
- * 앱의 OAuth 연결을 화면에 어떻게 세울지(7b-2). 연결 상태 · 다시 연결해야 하는 까닭 · 콜백에서 돌아온 결과를 배지 · 한 줄 · 단추로 옮긴다.
+ * 앱의 OAuth 연결을 화면에 어떻게 세울지(7b-2). 연결 상태 · 다시 연결해야 하는 이유 · 콜백에서 돌아온 결과를 배지 · 한 줄 · 단추로 옮긴다.
  *
  * ⚠ 지켜지지 않는 앱(`protected: false`)에는 아무것도 세우지 않는다. 연결할 것이 없다.
  * ⚠ 콜백의 결과는 주소의 `app-connect=<앱>:<결과>` 로 돌아온다. 그 앱의 것일 때만 읽는다.
@@ -21,7 +21,7 @@ export interface ConnectionInfo
     readonly method?: "api_key";
     /** 사람이 선택할 수 있는 연결 방식. 없으면 로그인(OAuth) 하나다 */
     readonly methods?: ReadonlyArray<"oauth" | "api_key">;
-    /** 부른 사람이 이 연결을 맺고 끊을 수 있는가. 없으면 그럴 수 있다고 본다 */
+    /** 호출한 사람이 이 연결을 맺고 끊을 수 있는가. 없으면 그럴 수 있다고 본다 */
     readonly manageable?: boolean;
     /** 연결한 계정(앱의 `openai/profile` 도구가 알려 준 것). 연결됨일 때만 쓴다 */
     readonly account?: { readonly label: string };
@@ -48,7 +48,7 @@ export interface ConnectionCopy
 {
     readonly badge: string;
     readonly tone: "outline" | "secondary" | "destructive";
-    /** 다시 연결해야 하는 까닭이나 콜백에서 실패한 까닭. 없으면 서지 않는다 */
+    /** 다시 연결해야 하는 이유이나 콜백에서 실패한 이유. 없으면 서지 않는다 */
     readonly note?: string;
     /** 누를 단추. 맺고 끊을 수 없는 사람에게는 없다 */
     readonly action?: "connect" | "reconnect" | "disconnect";

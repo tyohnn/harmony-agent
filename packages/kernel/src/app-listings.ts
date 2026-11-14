@@ -24,10 +24,10 @@ import { postToInbox } from "./inbox";
  * 스토어의 앱 탭과 게시 · 설치 · 판 따라가기 · 하루 한 번의 다시 스캔(7c-4).
  *
  * ⚠ **게시는 승인된 제출을 낸 개발자가 한다.** 묶음 하나에 목록 하나이고 슬러그는 앱 번호다. 게시하면 그 목록으로 설치한 조직들이 새 판을 따라간다.
- * ⚠ **권한이 같으면 조용히 따라가고, 권한이 늘면 다시 동의할 때까지 옛 판이 돈다.** 늘어난 권한은 그 조직의 받은편지함에 알리고, 사람이 스토어의
+ * ⚠ **권한이 같으면 조용히 따라가고, 권한이 늘면 다시 동의할 때까지 옛 판이 실행된다.** 늘어난 권한은 그 조직의 받은편지함에 알리고, 사람이 스토어의
  *    앱에서 「업데이트」를 누르면 동의를 지나 새 판으로 바뀐다(`installListing`).
  * ⚠ **보일 도구(`approvedTools`)는 게시할 때의 스캔에서 정한다.** 하루 한 번 다시 스캔해 검사를 지난 새 도구만 더하고 걸린 새 도구는 보류한다.
- *    보류한 도구는 모델 길(`disallowedTools`)과 화면 길(도구 목록 · 화면의 도구 부르기)에서 막는다(`heldToolsOf`).
+ *    보류한 도구는 모델 길(`disallowedTools`)과 화면 길(도구 목록 · 화면의 도구 호출하기)에서 막는다(`heldToolsOf`).
  * ⚠ 다시 스캔은 게시된 목록이 잇는 개발자의 커넥터만 한다. 운영 카탈로그는 바깥 서버라 시계가 두드리지 않는다.
  */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -153,7 +153,7 @@ const storeRow = async (listing: AppListing, config: KernelConfig): Promise<Stor
     };
 };
 
-/** 스토어의 앱 탭. 게시된 목록이고 처음 게시한 차례다 */
+/** 스토어의 앱 탭. 게시된 목록이고 처음 게시한 턴이다 */
 export const storeApps = async (config: KernelConfig): Promise<ReadonlyArray<StoreApp>> =>
 {
     const rows = await Promise.all((await config.store.listListings()).map((listing) => storeRow(listing, config)));
@@ -201,7 +201,7 @@ export const listingFiles = async (slug: string, config: Pick<KernelConfig, "sto
 };
 
 /**
- * 스토어 앱마다 사용 현황(스킬 상세의 「도입률」 · 「활동」과 탐색의 「많이 사용됨」). 열쇠는 앱 번호(slug)다.
+ * 스토어 앱마다 사용 현황(스킬 상세의 「도입률」 · 「활동」과 탐색의 「많이 사용됨」). 키는 앱 번호(slug)다.
  *
  * ⚠ `usage` 는 이 조직의 최근 30일이고, `popularity` 는 모든 조직의 최근 30일 호출 수 합이다. 조직별 값은 내지 않는다.
  * ⚠ 호출 기록이 없는 앱은 두 칸 모두 없다. 화면은 없음을 0 이 아닌 「—」로 그린다.
@@ -227,7 +227,7 @@ export const storeSkillUsage = async (config: Pick<KernelConfig, "store" | "tena
 export type ListingInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
 /**
- * 스토어의 앱을 이 조직에 설치하거나 새 판으로 올린다. 동의는 사람이 고른 권한이다. 같은 번호의 다른 앱(사설 앱 · 커넥터)이 있으면 덮지 않는다.
+ * 스토어의 앱을 이 조직에 설치하거나 새 판으로 올린다. 동의는 사람이 선택한 권한이다. 같은 번호의 다른 앱(사설 앱 · 커넥터)이 있으면 덮지 않는다.
  */
 export const installListing = async (slug: string, granted: ReadonlyArray<string> | undefined, config: KernelConfig, now: Date = new Date(), shareConversations?: boolean): Promise<ListingInstall> =>
 {
@@ -243,7 +243,7 @@ export const installListing = async (slug: string, granted: ReadonlyArray<string
 
     if (existing !== undefined && existing.source?.kind !== "listing" && existing.source?.kind !== "version")
     {
-        return { ok: false, status: 409, reason: `이미 같은 번호(${slug})의 앱이 설치되어 있어요. 그 앱을 지운 뒤 설치해 주세요.` };
+        return { ok: false, status: 409, reason: `이미 같은 번호(${slug})의 앱이 설치되어 있어요. 그 앱을 삭제한 뒤 설치해 주세요.` };
     }
 
     const manifest = versionManifest(version);

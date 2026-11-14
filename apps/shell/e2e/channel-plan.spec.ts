@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * 채널의 계획(2026-11-06). 팀 채널의 「계획」 탭에서 팀원이 작업을 더하고, 동그라미를 눌러 상태를 바꾸고, 지운다. 코디네이터가 `plan.update` 로 고친
+ * 채널의 계획(2026-11-06). 팀 채널의 「계획」 탭에서 팀원이 작업을 더하고, 동그라미를 눌러 상태를 바꾸고, 삭제한다. 코디네이터가 `plan.update` 로 고친
  * 계획도 같은 탭에 선다(커널의 `system-tools/plan.test.ts`).
  */
 test.describe("채널의 계획", () =>
 {
-    test("팀원이 계획에 작업을 더하고 하는 중 → 끝남으로 바꾼 뒤 지운다", async ({ page }) =>
+    test("팀원이 계획에 작업을 더하고 하는 중 → 끝남으로 바꾼 뒤 삭제한다", async ({ page }) =>
     {
         const team = `계획 팀 ${Date.now()}`;
 

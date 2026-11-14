@@ -17,7 +17,7 @@ type Listed = Extract<SessionEvent, { kind: "tasks.background" }>["tasks"][numbe
 
 const tasks = (...list: ReadonlyArray<Listed>): SessionEvent => ({ kind: "tasks.background", tasks: list });
 
-/** 하위 에이전트가 부른 셸 명령. 그 에이전트를 호출한 도구 호출의 번호가 `parentToolUseId` 다 */
+/** 하위 에이전트가 호출한 셸 명령. 그 에이전트를 호출한 도구 호출의 번호가 `parentToolUseId` 다 */
 const subBash = (parent: string, toolUseId: string, input: Readonly<Record<string, unknown>>): SessionEvent => ({ kind: "tool.called", toolUseId, name: "Bash", input, parentToolUseId: parent });
 
 const subReturned = (parent: string, toolUseId: string, output: string, isError = false): SessionEvent => ({ kind: "tool.returned", toolUseId, output, isError, parentToolUseId: parent });
@@ -26,7 +26,7 @@ const agent = (toolUseId: string, description: string, extra: Readonly<Record<st
 
 describe("백그라운드 작업 사이드 패널 · 셸 명령", () =>
 {
-    it("앞에서 돈 셸 명령도 줄이 되고, 설명이 있으면 설명을, 없으면 명령을 줄의 글로 쓴다", () =>
+    it("앞에서 실행된 셸 명령도 줄이 되고, 설명이 있으면 설명을, 없으면 명령을 줄의 글로 쓴다", () =>
     {
         const rows = backgroundRows([
             at(100, bash("t1", { command: "npm test", description: "Run all checks" })),
@@ -97,7 +97,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         });
     });
 
-    it("작업 목록은 받을 때마다 통째로 바뀐다. 다음 목록에 남은 작업은 계속 돌고 빠진 작업만 끝난다", () =>
+    it("작업 목록은 받을 때마다 통째로 바뀐다. 다음 목록에 남은 작업은 계속 실행되고 빠진 작업만 끝난다", () =>
     {
         const rows = backgroundRows([
             at(100, tasks({ id: "b1", type: "local_bash", description: "Watch logs" })),
@@ -130,7 +130,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         expect(rows.done).toEqual([{ id: "g1", label: "Find callers", kind: "agent", status: "done", startedAt: 100, endedAt: 5000, subagentType: "Explore" }]);
     });
 
-    it("백그라운드로 부른 하위 에이전트는 호출에서 줄을 만들지 않고 작업 목록의 줄 하나로만 보이며, 같은 설명으로 띄운 호출의 번호(toolUseId)를 든다", () =>
+    it("백그라운드로 호출한 하위 에이전트는 호출에서 줄을 만들지 않고 작업 목록의 줄 하나로만 보이며, 같은 설명으로 띄운 호출의 번호(toolUseId)를 든다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "Review", prompt: "…", run_in_background: true } }),
@@ -141,7 +141,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         expect(rows.running).toEqual([{ id: "a1", label: "Review", kind: "agent", status: "running", startedAt: 150, subagentType: "general-purpose", toolUseId: "g1" }]);
         expect(rows.done).toEqual([]);
     });
-    it("백그라운드라고 적지 않고 부른 하위 에이전트도 작업 목록에 오면 줄은 작업 목록의 줄 하나이고 부른 호출의 번호를 든다. 번호가 없으면 같은 설명의 호출로 잇는다. 지금의 Agent 도구는 적지 않아도 백그라운드로 돌아 같은 일이 두 줄로 서지 않게 한다", () =>
+    it("백그라운드라고 적지 않고 호출한 하위 에이전트도 작업 목록에 오면 줄은 작업 목록의 줄 하나이고 호출한 호출의 번호를 든다. 번호가 없으면 같은 설명의 호출로 잇는다. 지금의 Agent 도구는 적지 않아도 백그라운드로 실행되어 같은 일이 두 줄로 서지 않게 한다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "src/index.js 실행 요약", prompt: "…" } }),
@@ -158,7 +158,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         expect(rows.done[0]?.children?.done).toHaveLength(1);
     });
 
-    it("같은 설명으로 부른 하위 에이전트 둘은 먼저 부른 호출부터 차례로 작업 목록의 줄과 이어, 줄 둘이 각자 제 호출의 번호를 든다", () =>
+    it("같은 설명으로 호출한 하위 에이전트 둘은 먼저 호출한 호출부터 차례로 작업 목록의 줄과 이어, 줄 둘이 각자 제 호출의 번호를 든다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "읽기", prompt: "…" } }),
@@ -169,7 +169,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         expect(rows.running.map((row) => [row.id, row.toolUseId])).toEqual([["a1", "g1"], ["a2", "g2"]]);
     });
 
-    it("작업 목록이 그 하위 에이전트를 부른 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다. 번호가 없으면 같은 설명으로 잇는다", () =>
+    it("작업 목록이 그 하위 에이전트를 호출한 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다. 번호가 없으면 같은 설명으로 잇는다", () =>
     {
         const rows = backgroundRows([
             at(90, tasks({ id: "a1", type: "local_agent", description: "src/index.js 실행 요약" })),
@@ -179,7 +179,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         expect(rows.running).toEqual([expect.objectContaining({ id: "a1", kind: "agent", toolUseId: "g1" })]);
     });
 
-    it("작업 목록이 그 하위 에이전트를 부른 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다. 번호가 있으면 그 번호로 잇는다", () =>
+    it("작업 목록이 그 하위 에이전트를 호출한 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다. 번호가 있으면 그 번호로 잇는다", () =>
     {
         const rows = backgroundRows([
             at(90, tasks({ id: "a1", type: "local_agent", description: "src/index.js 실행 요약", toolUseId: "g1" })),
@@ -194,7 +194,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
 
 describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄", () =>
 {
-    it("하위 에이전트가 부른 셸 명령은 맨 위에 서지 않고 그 에이전트 줄의 children 에 선다. children 이 없는 줄에는 그 칸이 없다", () =>
+    it("하위 에이전트가 호출한 셸 명령은 맨 위에 서지 않고 그 에이전트 줄의 children 에 선다. children 이 없는 줄에는 그 칸이 없다", () =>
     {
         const rows = backgroundRows([
             at(100, agent("g1", "Stage 7 App SDK")),
@@ -218,7 +218,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         expect(rows.done).toEqual([]);
     });
 
-    it("children 도 도는 것과 끝난 것으로 나누고, 도는 것은 먼저 시작한 것이, 끝난 것은 늦게 끝난 것이 위다. 실패도 그대로 든다", () =>
+    it("children 도 실행되는 것과 끝난 것으로 나누고, 실행되는 것은 먼저 시작한 것이, 끝난 것은 늦게 끝난 것이 위다. 실패도 그대로 든다", () =>
     {
         const rows = backgroundRows([
             at(100, agent("g1", "Build")),
@@ -235,7 +235,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         expect(children?.done.map((row) => [row.id, row.status])).toEqual([["s1", "done"], ["s3", "failed"]]);
     });
 
-    it("앞에서 부른 하위 에이전트가 백그라운드로 띄운 작업은 작업 목록의 parentToolUseId 로 그 에이전트 줄에 붙는다", () =>
+    it("앞에서 호출한 하위 에이전트가 백그라운드로 띄운 작업은 작업 목록의 parentToolUseId 로 그 에이전트 줄에 붙는다", () =>
     {
         const rows = backgroundRows([
             at(100, agent("g1", "Watch")),
@@ -289,7 +289,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         expect(rows.running[0]?.children?.running.map((row) => row.id)).toEqual(["s1"]);
     });
 
-    it("하위 에이전트가 부른 하위 에이전트는 그 에이전트 줄 아래에 서고, 그 아래의 셸 명령도 따라간다", () =>
+    it("하위 에이전트가 호출한 하위 에이전트는 그 에이전트 줄 아래에 서고, 그 아래의 셸 명령도 따라간다", () =>
     {
         const rows = backgroundRows([
             at(100, agent("g1", "Outer")),
@@ -302,14 +302,14 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         expect(rows.running[0]?.children?.running[0]?.children?.running.map((row) => row.id)).toEqual(["s1"]);
     });
 
-    it("부른 에이전트의 줄을 찾지 못하면 그 줄은 맨 위에 남는다", () =>
+    it("호출한 에이전트의 줄을 찾지 못하면 그 줄은 맨 위에 남는다", () =>
     {
         const rows = backgroundRows([at(200, subBash("gone", "s1", { command: "ls" }))]);
 
         expect(rows.running.map((row) => row.id)).toEqual(["s1"]);
     });
 
-    it("차례를 멈추면 하위 에이전트 아래의 도는 줄도 그때 멈춤으로 끝난다", () =>
+    it("턴을 멈추면 하위 에이전트 아래의 실행되는 줄도 그때 멈춤으로 끝난다", () =>
     {
         const rows = backgroundRows([
             at(100, agent("g1", "Build")),
@@ -324,7 +324,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
 
 describe("백그라운드 작업 사이드 패널 · 끝나는 때", () =>
 {
-    it("답이 끝나도(session.finished) 백그라운드 작업은 계속 돈다", () =>
+    it("답이 끝나도(session.finished) 백그라운드 작업은 계속 실행된다", () =>
     {
         const rows = backgroundRows([
             at(100, tasks({ id: "b1", type: "local_bash", description: "Sleep" })),
@@ -334,7 +334,7 @@ describe("백그라운드 작업 사이드 패널 · 끝나는 때", () =>
         expect(rows.running.map((row) => row.id)).toEqual(["b1"]);
     });
 
-    it("차례를 멈추면 도는 줄이 모두 그때 멈춤으로 끝나고, 끝난 줄은 그대로 둔다", () =>
+    it("턴을 멈추면 실행되는 줄이 모두 그때 멈춤으로 끝나고, 끝난 줄은 그대로 둔다", () =>
     {
         const rows = backgroundRows([
             at(100, bash("t1", { command: "npm test" })),
@@ -348,7 +348,7 @@ describe("백그라운드 작업 사이드 패널 · 끝나는 때", () =>
         expect(rows.done.map((row) => [row.id, row.status, row.endedAt])).toEqual([["b1", "stopped", 400], ["t2", "stopped", 400], ["t1", "done", 150]]);
     });
 
-    it("세션이 실패해도 도는 줄이 모두 멈춤으로 끝난다", () =>
+    it("세션이 실패해도 실행되는 줄이 모두 멈춤으로 끝난다", () =>
     {
         const rows = backgroundRows([
             at(100, bash("t1", { command: "npm test" })),
@@ -370,9 +370,9 @@ describe("백그라운드 작업 사이드 패널 · 끝나는 때", () =>
     });
 });
 
-describe("백그라운드 작업 사이드 패널 · 차례", () =>
+describe("백그라운드 작업 사이드 패널 · 턴", () =>
 {
-    it("도는 줄은 먼저 시작한 것이 위이고, 끝난 줄은 늦게 끝난 것이 위다", () =>
+    it("실행되는 줄은 먼저 시작한 것이 위이고, 끝난 줄은 늦게 끝난 것이 위다", () =>
     {
         const rows = backgroundRows([
             at(100, bash("t1", { command: "a" })),
@@ -395,7 +395,7 @@ describe("백그라운드 작업 사이드 패널 · 실물 녹취(sleep 20 을 
     const read = decodeRecording(text, { cwd: "/tmp/os-playground/sessions/test", root });
     const events = read.ok ? read.recording.entries.map((entry) => ({ at: entry.at, event: entry.event })) : [];
 
-    it("앞에서 돈 셸 명령과 20초쯤 돈 백그라운드 작업이 모두 끝난 줄이 되고, 도는 줄은 없다", () =>
+    it("앞에서 실행된 셸 명령과 20초쯤 실행된 백그라운드 작업이 모두 끝난 줄이 되고, 실행되는 줄은 없다", () =>
     {
         expect(read.ok).toBe(true);
 

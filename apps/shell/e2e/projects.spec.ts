@@ -5,7 +5,7 @@ import { composer, deploy, deployChannelAgent, ledTeam } from "./helpers";
 
 /**
  * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 아무도 멘션하지 않은 메시지는 코디네이터의
- * 채널 세션이 받아 그 메시지의 스레드에 답한다. 첫 테스트는 테이프 `recordings/project-coordinator` 로 돈다.
+ * 채널 세션이 받아 그 메시지의 스레드에 답한다. 첫 테스트는 테이프 `recordings/project-coordinator` 로 실행된다.
  *
  * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
  * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「마케팅」 팀 · 「팀장」 · 프로젝트 「가을 캠페인」)을 세운다. 모델이 도구에 실은 번호는
@@ -15,7 +15,7 @@ const ASK = "이 프로젝트에서 이번 주에 할 일을 한 줄로 정리�
 
 test.describe("프로젝트 채널", () =>
 {
-    test("프로젝트 화면에서 팀장이 있는 팀을 골라 열면 공개 채널로 서고 연 사람이 구성원이며, 팀장이 코디네이터라 멘션 없이 남긴 말을 그 스레드에서 받아 답한다", async ({ page }) =>
+    test("프로젝트 화면에서 팀장이 있는 팀을 선택해 열면 공개 채널로 서고 연 사람이 구성원이며, 팀장이 코디네이터라 멘션 없이 남긴 말을 그 스레드에서 받아 답한다", async ({ page }) =>
     {
         const request = page.request;
 
@@ -55,7 +55,7 @@ test.describe("프로젝트 채널", () =>
         await expect(lines.locator('li[data-role="coordinator"]')).toContainText("이번 주에 할 일을 한 줄로 정리할 근거가 아직 없다");
     });
 
-    test("사이드바의 「+」로 연 창에서 팀 없음을 고르고 코디네이터 에이전트를 골라 열면 공개 채널로 서고 그 에이전트가 코디네이터다", async ({ page, request }) =>
+    test("사이드바의 「+」로 연 창에서 팀 없음을 선택하고 코디네이터 에이전트를 선택해 열면 공개 채널로 서고 그 에이전트가 코디네이터다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `팀 없는 프로젝트 ${stamp}`;
@@ -76,7 +76,7 @@ test.describe("프로젝트 채널", () =>
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${coordinator})`);
     });
 
-    test("팀 없이 코디네이터를 고르지 않으면 열지 않고, 코디네이터로 사람을 고르면 열지 않는다", async ({ request }) =>
+    test("팀 없이 코디네이터를 선택하지 않으면 열지 않고, 코디네이터로 사람을 선택하면 열지 않는다", async ({ request }) =>
     {
         const stamp = Date.now();
         const { teamId } = await ledTeam(request, `거절 ${stamp}`);

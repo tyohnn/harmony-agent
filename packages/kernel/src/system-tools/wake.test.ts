@@ -11,7 +11,7 @@ import { setDeploymentStatus } from "../wake";
 import { wakeCancel, wakeList, wakeSchedule } from "./wake";
 
 /**
- * 이 세션의 다시 깨우기(`wake.*`, 2026-11-06)와 시계가 보내기(`wakeSessions`). 클로드 코드의 ScheduleWakeup · Cron 을 끈 자리다.
+ * 이 세션의 재실행(`wake.*`, 2026-11-06)과 시계가 보내기(`wakeSessions`). 클로드 코드의 ScheduleWakeup · Cron 을 끈 자리다.
  */
 let temp: TempRoot;
 let config: KernelConfig;
@@ -35,7 +35,7 @@ const wakeIdOf = (outcome: Awaited<ReturnType<typeof wakeSchedule.call>>): strin
     return typeof wake === "object" && wake !== null && "id" in wake && typeof wake.id === "string" ? wake.id : "";
 };
 
-describe("이 세션의 다시 깨우기(wake.*)", () =>
+describe("이 세션의 재실행(wake.*)", () =>
 {
     it("몇 분 뒤로 예약하면 이 세션의 목록에만 서고, 거두면 빠진다. 다른 세션은 거두지 못한다", async () =>
     {

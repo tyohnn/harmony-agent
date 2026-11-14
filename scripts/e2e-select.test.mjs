@@ -55,7 +55,7 @@ const names = (selection) => selection.specs.map((spec) => spec.file.replace("ap
 
 describe("selectSpecs", () =>
 {
-    it("화면 하나에만 닿는 파일을 고치면 그 화면을 여는 스펙만 고른다", () =>
+    it("화면 하나에만 닿는 파일을 고치면 그 화면을 여는 스펙만 선택한다", () =>
     {
         const selection = select(["apps/admin/src/app/(app)/contracts/Panel.tsx"]);
 
@@ -63,7 +63,7 @@ describe("selectSpecs", () =>
         assert.deepEqual(names(selection).sort(), ["companies.spec.ts", "contracts.spec.ts", "opaque.spec.ts"]);
     });
 
-    it("두 화면이 함께 쓰는 파일을 고치면 두 화면의 스펙을 모두 고른다", () =>
+    it("두 화면이 함께 쓰는 파일을 고치면 두 화면의 스펙을 모두 선택한다", () =>
     {
         const selection = select(["apps/admin/src/lib/money.ts"]);
 
@@ -77,14 +77,14 @@ describe("selectSpecs", () =>
         assert.ok(names(selection).includes("companies.spec.ts"));
     });
 
-    it("화면을 알 수 없는 스펙은 늘 돈다", () =>
+    it("화면을 알 수 없는 스펙은 늘 실행된다", () =>
     {
         const selection = select(["apps/admin/src/app/(app)/billing/page.tsx"]);
 
         assert.ok(names(selection).includes("opaque.spec.ts"));
     });
 
-    it("도우미 파일이 여는 화면은 그것을 부르는 스펙의 화면으로 센다", () =>
+    it("도우미 파일이 여는 화면은 그것을 호출하는 스펙의 화면으로 센다", () =>
     {
         const selection = select(["apps/admin/src/app/(app)/billing/page.tsx"]);
 
@@ -92,7 +92,7 @@ describe("selectSpecs", () =>
         assert.ok(!names(selection).includes("companies.spec.ts"));
     });
 
-    it("레이아웃이나 레이아웃이 부르는 파일을 고치면 앱 전체를 돌린다", () =>
+    it("레이아웃이나 레이아웃이 호출하는 파일을 고치면 앱 전체를 실행한다", () =>
     {
         for (const file of ["apps/admin/src/app/layout.tsx", "apps/admin/src/app/_components/Shell.tsx"])
         {
@@ -103,7 +103,7 @@ describe("selectSpecs", () =>
         }
     });
 
-    it("앱의 설정 파일을 고치면 앱 전체를 돌린다", () =>
+    it("앱의 설정 파일을 고치면 앱 전체를 실행한다", () =>
     {
         for (const file of ["apps/admin/next.config.ts", "apps/admin/package.json", "apps/admin/playwright.config.ts"])
         {
@@ -111,7 +111,7 @@ describe("selectSpecs", () =>
         }
     });
 
-    it("패키지의 파일을 고치면 그 파일을 부르는 화면의 스펙만 고른다", () =>
+    it("패키지의 파일을 고치면 그 파일을 호출하는 화면의 스펙만 선택한다", () =>
     {
         const selection = select(["packages/ui/src/components/badge.tsx"]);
 
@@ -145,7 +145,7 @@ describe("selectSpecs", () =>
         assert.ok(names(selection).includes("contracts.spec.ts"));
     });
 
-    it("앱이 부르지 않는 패키지 파일만 고치면 e2e 를 돌리지 않는다", () =>
+    it("앱이 호출하지 않는 패키지 파일만 고치면 e2e 를 실행하지 않는다", () =>
     {
         const selection = select(["packages/ui/src/components/dial.tsx"]);
 
@@ -153,12 +153,12 @@ describe("selectSpecs", () =>
         assert.deepEqual(selection.specs, []);
     });
 
-    it("레이아웃이 부르는 패키지 파일을 고치면 앱 전체를 돌린다", () =>
+    it("레이아웃이 호출하는 패키지 파일을 고치면 앱 전체를 실행한다", () =>
     {
         assert.equal(select(["packages/ui/src/product.css"]).mode, "full");
     });
 
-    it("패키지의 입구(exports)에서 닿지 않는 파일을 고치면 앱 전체를 돌린다", () =>
+    it("패키지의 입구(exports)에서 닿지 않는 파일을 고치면 앱 전체를 실행한다", () =>
     {
         for (const file of ["packages/ui/scripts/pull.mjs", "packages/ui/package.json", "packages/ui/src/Removed.tsx"])
         {
@@ -166,7 +166,7 @@ describe("selectSpecs", () =>
         }
     });
 
-    it("스펙이 부르는 패키지 파일을 고치면 그 스펙을 고른다", () =>
+    it("스펙이 호출하는 패키지 파일을 고치면 그 스펙을 선택한다", () =>
     {
         const selection = selectSpecs({
             app: APP,
@@ -186,20 +186,20 @@ describe("selectSpecs", () =>
         assert.equal(selection.mode, "narrow");
     });
 
-    it("마이그레이션과 시드를 고치면 앱 전체를 돌린다", () =>
+    it("마이그레이션과 시드를 고치면 앱 전체를 실행한다", () =>
     {
         assert.equal(select(["supabase/migrations/20261016000000_x.sql"]).mode, "full");
         assert.equal(select(["supabase/seeds/zz-fake-x.sql"]).mode, "full");
     });
 
-    it("스펙 파일을 고치면 그 스펙을 고른다", () =>
+    it("스펙 파일을 고치면 그 스펙을 선택한다", () =>
     {
         const selection = select(["apps/admin/e2e/companies.spec.ts"]);
 
         assert.deepEqual(names(selection).sort(), ["companies.spec.ts"]);
     });
 
-    it("스펙의 도우미 파일을 고치면 그것을 부르는 스펙을 모두 고른다", () =>
+    it("스펙의 도우미 파일을 고치면 그것을 호출하는 스펙을 모두 선택한다", () =>
     {
         const selection = select(["apps/admin/e2e/controls.ts"]);
 
@@ -207,28 +207,28 @@ describe("selectSpecs", () =>
         assert.ok(!names(selection).includes("contracts.spec.ts"));
     });
 
-    it("어느 화면도 부르지 않는 파일만 바뀌면 화면을 알 수 없는 스펙도 돌지 않는다", () =>
+    it("어느 화면도 호출하지 않는 파일만 바뀌면 화면을 알 수 없는 스펙도 실행되지 않는다", () =>
     {
         const selection = select(["apps/admin/src/lib/unused.ts"]);
 
         assert.deepEqual(selection.specs, []);
     });
 
-    it("단위 테스트와 문서만 바뀌면 e2e 를 돌리지 않는다", () =>
+    it("단위 테스트와 문서만 바뀌면 e2e 를 실행하지 않는다", () =>
     {
         const selection = select(["apps/admin/src/lib/money.test.ts", "apps/admin/CLAUDE.md", "docs/dev/x.md"]);
 
         assert.deepEqual(selection.specs, []);
     });
 
-    it("지운 소스 파일이 있으면 어느 화면이 불렀는지 알 수 없어 앱 전체를 돌린다", () =>
+    it("삭제한 소스 파일이 있으면 어느 화면이 호출했는지 알 수 없어 앱 전체를 실행한다", () =>
     {
         const selection = select(["apps/admin/src/app/(app)/billing/Removed.tsx"]);
 
         assert.equal(selection.mode, "full");
     });
 
-    it("full 을 요청하면 바뀐 파일과 상관없이 스펙 전체를 고른다", () =>
+    it("full 을 요청하면 바뀐 파일과 상관없이 스펙 전체를 선택한다", () =>
     {
         const selection = selectSpecs({ app: APP, changed: [], workspaces: WORKSPACES, io, full: true });
 
@@ -236,7 +236,7 @@ describe("selectSpecs", () =>
         assert.equal(selection.specs.length, 4);
     });
 
-    it("고른 스펙마다 까닭을 남긴다", () =>
+    it("선택한 스펙마다 이유를 남긴다", () =>
     {
         const selection = select(["apps/admin/src/app/(app)/billing/page.tsx"]);
         const billing = selection.specs.find((spec) => spec.file.endsWith("billing.spec.ts"));

@@ -119,7 +119,7 @@
 }
 
 /* 블록 왼쪽의 손잡이. 끌어서 블록을 옮긴다 */
-/* 손잡이 칸은 편집기 왼쪽 가장자리까지 빈틈 없이 닿는다(너비 2rem, 왼쪽 -2rem). 빈틈이 있으면 손잡이로 가는 길에 마우스가 틀을 벗어난다.
+/* 손잡이 칸은 편집기 왼쪽 가장자리까지 빈틈 없이 닿는다(너비 2rem, 왼쪽 -2rem). 빈틈이 있으면 손잡이로 가는 길에 마우스가 프레임을 벗어난다.
    높이는 본문 한 줄과 같아 점이 첫 줄 가운데에 선다 */
 .block-editor-drag-handle {
     display: flex;
@@ -136,7 +136,7 @@
 
 .block-editor .ProseMirror-selectednode { outline: 2px solid color-mix(in oklab, var(--primary) 50%, transparent); border-radius: 0.375rem; }
 
-/* 고른 블록 · 범위 선택의 네모 · 놓을 자리의 선(BlockLayer). 노션처럼 옅은 판과 굵은 선이다 */
+/* 선택한 블록 · 범위 선택의 네모 · 놓을 자리의 선(BlockLayer). 노션처럼 옅은 판과 굵은 선이다 */
 .block-editor-block-selected {
     border-radius: 0.375rem;
     background: color-mix(in oklab, var(--primary) 14%, transparent);
@@ -153,7 +153,7 @@
     opacity: 0.8;
 }
 
-/* 블록을 끄는 동안. 글자가 골라지지 않고 손 모양 그대로다 */
+/* 블록을 끄는 동안. 글자가 선택되지 않고 손 모양 그대로다 */
 body.block-editor-dragging,
 body.block-editor-dragging * {
     cursor: grabbing !important;
@@ -184,7 +184,7 @@ body.block-editor-dragging * {
 .block-editor .ProseMirror > [data-indent="7"] { margin-left: 10.5em; }
 .block-editor .ProseMirror > [data-indent="8"] { margin-left: 12em; }
 
-/* 글 안에서 여러 블록에 걸쳐 끄는 동안은 글자 고르기 대신 블록 선택(판)만 보인다 */
+/* 글 안에서 여러 블록에 걸쳐 끄는 동안은 글자 선택하기 대신 블록 선택(판)만 보인다 */
 .block-editor .ProseMirror.block-editor-block-mode *::selection { background: transparent; }
 
 /* 손잡이 옆 「+」. 손잡이와 같은 칸이지만 오른쪽 여백 없이 붙는다 */

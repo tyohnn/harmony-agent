@@ -20,10 +20,10 @@ import { TRANSCRIPT_BATCH_LIMIT, TRANSCRIPT_BYTES_LIMIT, transcriptAnswer, turnT
 
 /**
  * 대화 기록 옮겨 적기(2026-11-06). 실행기가 SDK 의 `sessionStore` 로 기록을 서버의 장부에 적고, `resume` 할 때 장부에서 받는지를 모델 없이 잰다.
- * 차례가 다른 기계에서 이어져도 같은 대화를 잇기 위한 길이다.
+ * 턴이 다른 기계에서 이어져도 같은 대화를 잇기 위한 길이다.
  */
 const root = mkdtempSync(join(tmpdir(), "os-playground-transcripts-"));
-const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "열쇠" }, root);
+const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "키" }, root);
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
 
@@ -71,7 +71,7 @@ const key = (sessionId: string, subpath?: string): SessionKey => ({ projectKey: 
 
 describe("대화 기록 옮겨 적기", () =>
 {
-    it("실행기가 SDK 의 sessionStore 로 적은 기록은 그 세션의 장부에 서고, 다음 차례의 resume 은 장부의 기록을 받는다", async () =>
+    it("실행기가 SDK 의 sessionStore 로 적은 기록은 그 세션의 장부에 서고, 다음 턴의 resume 은 장부의 기록을 받는다", async () =>
     {
         const { store, sessionId } = await opened();
         const turn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => undefined, transcripts: turnTranscripts(sessionId, { store, tenantId: A }) };
@@ -102,7 +102,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(loaded[1]).toEqual([{ type: "user", uuid: "u-1", message: { role: "user", content: "이어서 해 줘" } }, { type: "assistant", uuid: "a-1" }]);
     });
 
-    it("차례에 장부를 주지 않으면 명세가 기록 옮겨 적기를 켜지 않고, SDK 에 sessionStore 를 넘기지 않는다", async () =>
+    it("턴에 장부를 주지 않으면 명세가 기록 옮겨 적기를 켜지 않고, SDK 에 sessionStore 를 넘기지 않는다", async () =>
     {
         const fake = fakeSdk([{ kind: "message", message: result }]);
 
@@ -111,7 +111,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(fake.options[0]?.sessionStore).toBeUndefined();
     });
 
-    it("서버는 실행기가 보낸 열쇠를 그 차례의 세션 아래에서만 읽고 쓴다. 남의 조직의 세션은 열쇠가 같아도 닿지 않는다", async () =>
+    it("서버는 실행기가 보낸 키를 그 턴의 세션 아래에서만 읽고 쓴다. 남의 조직의 세션은 키가 같아도 닿지 않는다", async () =>
     {
         const { store, sessionId } = await opened();
         const mine = turnTranscripts(sessionId, { store, tenantId: A });
@@ -124,7 +124,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(await transcriptAnswer(mine, { type: "transcript.load", id: "2", key: { sdkSessionId: "sdk-1" } })).toEqual({ type: "transcript.loaded", id: "2", entries: [{ type: "user", uuid: "u-1" }] });
     });
 
-    it("장부에 없는 열쇠를 물으면 그 세션 아래 기록이 한 줄도 없을 때만 「이 길 전에 연 세션」이라고 함께 답한다", async () =>
+    it("장부에 없는 키를 물으면 그 세션 아래 기록이 한 줄도 없을 때만 「이 길 전에 연 세션」이라고 함께 답한다", async () =>
     {
         const { store, sessionId } = await opened();
         const mine = turnTranscripts(sessionId, { store, tenantId: A });
@@ -146,7 +146,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(await store.loadTranscript(A, sessionId, { sdkSessionId: "sdk-1" })).toEqual([{ type: "user", uuid: "u-1", content: ["바이너리\uFFFD끝"] }]);
     });
 
-    it("모양이 틀린 줄 · 줄 수나 바이트가 상한을 넘는 묶음 · 빈 열쇠는 적지 않고 거절로 답한다", async () =>
+    it("모양이 틀린 줄 · 줄 수나 바이트가 상한을 넘는 묶음 · 빈 키는 적지 않고 거절로 답한다", async () =>
     {
         const { store, sessionId } = await opened();
         const mine = turnTranscripts(sessionId, { store, tenantId: A });
@@ -188,7 +188,7 @@ describe("실행기 쪽 기록", () =>
         rmSync(claudeDir, { recursive: true, force: true });
     });
 
-    it("장부에 기록이 있는 세션이면 그 열쇠가 장부에 없어도 디스크를 읽지 않는다. 꾸며 낸 세션 번호로 남의 기록을 옮기지 못한다", async () =>
+    it("장부에 기록이 있는 세션이면 그 키가 장부에 없어도 디스크를 읽지 않는다. 꾸며 낸 세션 번호로 남의 기록을 옮기지 못한다", async () =>
     {
         const claudeDir = mkdtempSync(join(tmpdir(), "os-playground-claude-"));
         const sent: Array<FromRunner> = [];
@@ -226,7 +226,7 @@ describe("실행기 쪽 기록", () =>
         await expect(link.store.append(key("sdk-new"), [{ type: "user" }])).rejects.toThrow("서버가 대화 기록을 적지 못했어요");
     });
 
-    it("디스크를 읽을 때 열쇠가 기록 폴더 밖을 가리키면 읽지 않는다", () =>
+    it("디스크를 읽을 때 키가 기록 폴더 밖을 가리키면 읽지 않는다", () =>
     {
         const env = { CLAUDE_CONFIG_DIR: "/claude" };
 

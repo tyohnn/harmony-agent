@@ -8,7 +8,7 @@ import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
- * Postgres 장부의 계약과 RLS(모두 거절). `DATABASE_URL` 이 있을 때만 돈다(`scripts/db-local.sh` 가 로컬 클러스터를 띄우고 주소를 찍는다).
+ * Postgres 장부의 계약과 RLS(모두 거절). `DATABASE_URL` 이 있을 때만 실행된다(`scripts/db-local.sh` 가 로컬 클러스터를 띄우고 주소를 찍는다).
  *
  * ⚠ 테스트마다 테넌트를 통째로 비운다. 다른 일에 쓰는 DB 를 가리키지 않는다.
  */
@@ -184,7 +184,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
     });
 
-    it("덧붙이기만 하는 표(세션의 사건 · 드라이브 파일의 판 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>
+    it("덧붙이기만 하는 표(세션의 이벤트 · 드라이브 파일의 판 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e1";
@@ -217,7 +217,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(forged).toMatch(/덧붙이기만 하는 표/);
     });
 
-    it("「전체」 팀은 표가 지킨다: 지우거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼거나 다른 팀으로 옮기지 못하며, 조직을 지우면 함께 지워진다", async () =>
+    it("「전체」 팀은 표가 지킨다: 삭제하거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼거나 다른 팀으로 옮기지 못하며, 조직을 삭제하면 함께 삭제된다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e5";
@@ -243,6 +243,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
+        // 마이그레이션의 거절 글이라 옛 말 그대로다(적용한 마이그레이션은 고치지 않는다)
         expect(removed).toMatch(/지우지 못해요/);
         expect(hidden).toMatch(/team_everyone_public/);
         expect(promoted).toMatch(/바꾸지 못해요/);
@@ -252,7 +253,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(rows).toEqual([{ count: 0 }]);
     });
 
-    it("주인 공간의 팀을 지우면 그 팀이 공유한 파일의 공유도 함께 지워지고, 공유받은 프로젝트를 지우면 그 공유가 지워진다", async () =>
+    it("주인 공간의 팀을 삭제하면 그 팀이 공유한 파일의 공유도 함께 삭제되고, 공유받은 프로젝트를 삭제하면 그 공유가 삭제된다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e2";

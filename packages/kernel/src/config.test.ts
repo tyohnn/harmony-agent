@@ -29,7 +29,7 @@ describe("커널 설정", () =>
         expect(localConfig({ ...base }, "/repo").sdkEnv.CLAUDE_CONFIG_DIR).toMatch(/\.sessions\/\.claude$/);
     });
 
-    it("Console 열쇠가 있으면 Anthropic 에 바로 가고 Opus 5.5 를 쓴다", () =>
+    it("Console 키가 있으면 Anthropic 에 바로 가고 Opus 5.5 를 쓴다", () =>
     {
         const config = localConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant", AI_GATEWAY_API_KEY: "gw" }, "/");
 
@@ -49,7 +49,7 @@ describe("커널 설정", () =>
         expect(config.sdkEnv).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
     });
 
-    it("Console 열쇠가 없고 게이트웨이 열쇠가 있으면 게이트웨이를 지나고, 빈 ANTHROPIC_API_KEY 를 함께 넘긴다", () =>
+    it("Console 키가 없고 게이트웨이 키가 있으면 게이트웨이를 지나고, 빈 ANTHROPIC_API_KEY 를 함께 넘긴다", () =>
     {
         const config = localConfig({ ...base, AI_GATEWAY_API_KEY: "gw" }, "/");
 
@@ -58,7 +58,7 @@ describe("커널 설정", () =>
         expect(config.sdkEnv).toMatchObject({ ANTHROPIC_BASE_URL: "https://ai-gateway.vercel.sh/claude-code", ANTHROPIC_AUTH_TOKEN: "gw", ANTHROPIC_API_KEY: "" });
     });
 
-    it("모델을 주면 열쇠의 길과 관계없이 그 모델을 쓴다", () =>
+    it("모델을 주면 키의 길과 관계없이 그 모델을 쓴다", () =>
     {
         expect(localConfig({ ...base, AI_GATEWAY_API_KEY: "gw", KERNEL_MODEL: "anthropic/claude-haiku-5.5" }, "/").model).toBe("anthropic/claude-haiku-5.5");
     });

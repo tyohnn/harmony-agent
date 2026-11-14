@@ -1,8 +1,8 @@
 import { blankConfig, withMcpChoice, withMcpServer, withToolChoice, type AgentConfig, type ToolChoice } from "@os-playground/agents";
 
 /**
- * 만들기 화면의 템플릿. Console 의 만들기 화면의 카드를 따르되, 이 창의 본보기 저장소에서 바로 돌 만한
- * 코드 일로 골랐다. 카드의 꼬리표는 그 정의의 도구 권한과 MCP 서버에서 짓는다.
+ * 만들기 화면의 템플릿. Console 의 만들기 화면의 카드를 따르되, 이 창의 본보기 저장소에서 바로 실행될 만한
+ * 코드 일로 선택했다. 카드의 꼬리표는 그 정의의 도구 권한과 MCP 서버에서 짓는다.
  */
 export interface Template
 {
@@ -27,7 +27,7 @@ export const TEMPLATES: ReadonlyArray<Template> = [
         title: "코드 리뷰어",
         description: "바뀐 코드를 읽고 위험한 곳과 고칠 곳을 근거와 함께 짚어요. 파일은 고치지 않아요.",
         tags: ["읽기 전용"],
-        config: tools(base("코드 리뷰어", "바뀐 코드를 읽고 위험한 곳과 고칠 곳을 짚어요.", "당신은 꼼꼼한 코드 리뷰어입니다. `git diff` 로 바뀐 곳을 읽고, 버그 · 보안 · 읽기 어려운 곳을 줄 번호와 까닭을 들어 짚습니다. 파일은 고치지 않습니다."), { // ux-writing: 시스템 프롬프트는 모델이 읽는 글이다
+        config: tools(base("코드 리뷰어", "바뀐 코드를 읽고 위험한 곳과 고칠 곳을 짚어요.", "당신은 꼼꼼한 코드 리뷰어입니다. `git diff` 로 바뀐 곳을 읽고, 버그 · 보안 · 읽기 어려운 곳을 줄 번호와 이유를 들어 짚습니다. 파일은 고치지 않습니다."), { // ux-writing: 시스템 프롬프트는 모델이 읽는 글이다
             read: "always_allow", glob: "always_allow", grep: "always_allow", bash: "always_ask", write: "off", edit: "off",
         }),
     },

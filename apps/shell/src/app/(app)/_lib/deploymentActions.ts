@@ -21,9 +21,9 @@ import { readRoute } from "./route";
 
 /**
  * 배포의 바꾸기(Server Action, 2026-11-12). 배포 만들기 · 배포의 환경 바꾸기 · 컴퓨터 재시작와 상태 바꾸기 · 지금 실행 · 웹훅 · 앱 이벤트 구독을
- * 화면이 `useTransition` 안에서 부른다(`.claude/rules/data-fetching.md`).
+ * 화면이 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 부르지 않고 창구의 처리기를 그대로 부른다(`readRoute`). 인자는 브라우저가 보낸 값이라
+ * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라
  *    창구의 몸으로 실어 관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
  * ⚠ 그 자리에서 바꾸는 것(환경 · 재시작 · 상태 · 웹훅이 오면 · 앱 이벤트)은 실패해도 `refresh()` 한다. 그사이 배포가 바뀌었을 수 있어 서버가 다시 그려야 맞는다.
  *    배포 만들기는 끝나면 화면이 에이전트로 옮겨 가므로 다시 그리지 않는다.
@@ -59,7 +59,7 @@ const STATUS_HANDLERS = { pause: pausePost, unpause: unpausePost, archive: archi
 
 const StatusAction = Schema.Literals(["pause", "unpause", "archive"]);
 
-/** 배포를 일시 중지하거나 다시 시작하거나 보관한다. 바꾸지 못했으면 까닭이 `error` 로 온다(코디네이터인 배포의 보관 등) */
+/** 배포를 일시 중지하거나 다시 시작하거나 보관한다. 바꾸지 못했으면 이유가 `error` 로 온다(코디네이터인 배포의 보관 등) */
 export async function setDeploymentStatusAction(deploymentId: string, action: string): Promise<Sent<DeploymentRow>>
 {
     const decoded = Schema.decodeUnknownOption(StatusAction)(action);
@@ -92,7 +92,7 @@ export async function deploymentSecretAction(deploymentId: string, rotate: boole
     return readRoute(Secret, secretPost, paths.deploymentSecretApi(deploymentId), { method: "POST", params: { id: deploymentId }, body: { rotate } });
 }
 
-/** 앱의 이벤트를 골라 이 배포가 구독하거나 구독을 바꾼다 */
+/** 앱의 이벤트를 선택해 이 배포가 구독하거나 구독을 바꾼다 */
 export async function subscribeAppEventsAction(deploymentId: string, appId: string, events: ReadonlyArray<string>): Promise<Sent<unknown>>
 {
     return done(await readRoute(Schema.Unknown, subscribePut, paths.deploymentAppEventApi(deploymentId, appId), { method: "PUT", params: { id: deploymentId, appId }, body: { events } }));

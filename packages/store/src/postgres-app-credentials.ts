@@ -9,9 +9,9 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 봉인한 글(sealed · pending)은 풀지 않고 받은 그대로 적고 돌려준다. 받지 않은 칸은 null 로 덮는다.
- * ⚠ **잠금은 트랜잭션 하나의 advisory lock 이다**(`lockAppCredential`). 열쇠는 `(테넌트, 앱, 주인)` 글의 64비트 해시이고, 함수가 여럿이어도 DB 가
- *    하나씩 들인다. 행 잠금(`for update`)을 쓰지 않는 까닭은 잠근 일이 풀의 다른 연결로 그 행을 고쳐 적기 때문이다(행을 잡으면 제 쓰기를
- *    기다리며 멈춘다). 기다림은 15초까지이고 넘으면 던진다. 줄이 아직 없어도 잠근다(처음 연결하는 흐름도 같은 열쇠다).
+ * ⚠ **잠금은 트랜잭션 하나의 advisory lock 이다**(`lockAppCredential`). 키는 `(테넌트, 앱, 주인)` 글의 64비트 해시이고, 함수가 여럿이어도 DB 가
+ *    하나씩 들인다. 행 잠금(`for update`)을 쓰지 않는 이유는 잠근 일이 풀의 다른 연결로 그 행을 고쳐 적기 때문이다(행을 잡으면 제 쓰기를
+ *    기다리며 멈춘다). 기다림은 15초까지이고 넘으면 던진다. 줄이 아직 없어도 잠근다(처음 연결하는 흐름도 같은 키다).
  * ⚠ 막힌 도구(`blocked_tools`)는 jsonb 배열이다. 읽을 때 모양을 확인하고, 틀리거나 비었으면 칸을 두지 않는다.
  */
 const LOCK_TIMEOUT = "15s";
@@ -75,7 +75,7 @@ const toCredential = (row: CredentialRow): AppCredential =>
     };
 };
 
-/** 잠금의 열쇠. 조직 공개 줄은 주인을 싣기 전의 글 그대로라, 옛 서버와 새 서버가 함께 도는 동안에도 같은 잠금을 쓴다 */
+/** 잠금의 키. 조직 공개 줄은 주인을 싣기 전의 글 그대로라, 옛 서버와 새 서버가 함께 실행되는 동안에도 같은 잠금을 쓴다 */
 const lockKey = (tenantId: string, appId: string, holder: CredentialHolder): string =>
     holder === "org" ? `os.app_credential/${tenantId}/${appId}` : `os.app_credential/${tenantId}/${appId}/${holder}`;
 

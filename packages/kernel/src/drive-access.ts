@@ -24,15 +24,15 @@ import { seatOf } from "./access";
 import { type KernelConfig } from "./config";
 
 /**
- * 드라이브 API 의 문(`drive.ts` 가 쓴다). 부른 이를 판정받는 쪽(사람 · 배포)과 판에 적을 쓴 이로 옮기고, 판정에 쓸 명부를 장부에서 읽어
+ * 드라이브 API 의 문(`drive.ts` 가 쓴다). 호출한 이를 판정받는 쪽(사람 · 배포)과 판에 적을 쓴 이로 옮기고, 판정에 쓸 명부를 장부에서 읽어
  * 공간 하나(`access`) · 파일 하나(`fileAccess`)를 판정한다. 판정 자체는 도메인의 `canRead` · `canWrite` · `canReadFile` · `canEditFile` 이다.
  *
  * ⚠ 파일 하나를 읽고 쓰는 길은 `fileAccess` 를 지난다. 공유받은 공간 · 그 대화의 청중 · 주인 공간인지가 여기서 함께 걸린다.
  */
 /**
- * 드라이브를 부른 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 불린 앱이다.
+ * 드라이브를 호출한 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 호출된 앱이다.
  *
- * ⚠ 앱(`app_actor`)은 앱을 부른 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 판의 쓴
+ * ⚠ 앱(`app_actor`)은 앱을 호출한 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 판의 쓴
  *    이는 앱이다. `drive.read` · `drive.write` 의 동의는 그 앞에서 앱 API(`app-api.ts`)가 판정한다.
  */
 export type DriveCaller =
@@ -40,7 +40,7 @@ export type DriveCaller =
     | { readonly type: "session_actor"; readonly sessionId: string; readonly approved?: true }
     | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string }
     /**
-     * 백그라운드 정리기(2026-11-06). 날것 하나를 정리하는 동안만 그 날것의 배포와 청중으로 부른다. 메모리 폴더만 읽고 쓰고, 판정은 도메인의
+     * 백그라운드 정리기(2026-11-06). 날것 하나를 정리하는 동안만 그 날것의 배포와 청중으로 호출한다. 메모리 폴더만 읽고 쓰고, 판정은 도메인의
      * `compilerReads` · `compilerWrites` 하나다. 공유받은 파일은 보지 않는다
      */
     | { readonly type: "compiler_actor"; readonly captureId: string; readonly alsoCaptureIds?: ReadonlyArray<string>; readonly compiler: CompilerScope };
@@ -50,13 +50,13 @@ export interface Caller
     /** 판정받는 쪽. 정리기는 명부의 사람 · 배포가 아니라 날것의 배포와 청중(`compiler`)으로 판정받는다 */
     readonly actor: Actor | { readonly type: "compiler"; readonly compiler: CompilerScope };
     readonly author: FileAuthor;
-    /** 세션의 이름으로 불렀으면 그 세션의 청중. 사람이 창에서 부르면 없다 */
+    /** 세션의 이름으로 호출했으면 그 세션의 청중. 사람이 창에서 호출하면 없다 */
     readonly audience?: Audience;
     /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 장부에서 꺼내 싣는다. 앱의 쓰기에는 서지 않는다 */
     readonly approved?: true;
 }
 
-/** 부른 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 불린 앱)은 `undefined` 다 */
+/** 호출한 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 호출된 앱)은 `undefined` 다 */
 export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | undefined> =>
 {
     if (by.type === "user_actor")
@@ -84,13 +84,13 @@ export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Ca
     };
 };
 
-/** 부른 이가 그 공간을 읽는가. 세션이면 그 세션의 청중이 함께 볼 수 있어야 한다 */
+/** 호출한 이가 그 공간을 읽는가. 세션이면 그 세션의 청중이 함께 볼 수 있어야 한다 */
 export const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolean =>
     caller.actor.type === "compiler"
         ? compilerReads(roster, caller.actor.compiler, scope, "memory/MEMORY.md")
         : canRead(roster, caller.actor, scope) && (caller.audience === undefined || audienceSeesSpace(caller.audience, scope, roster));
 
-/** 세션이 부르면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 부르면 늘 그렇다 */
+/** 세션이 호출하면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 호출하면 늘 그렇다 */
 export const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
 
 /** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
@@ -125,7 +125,7 @@ interface Access
     readonly writable: boolean;
 }
 
-/** 읽을 수 있으면 부른 이와 쓸 수 있는지를, 읽지 못하면 `undefined` 를 돌려준다 */
+/** 읽을 수 있으면 호출한 이와 쓸 수 있는지를, 읽지 못하면 `undefined` 를 돌려준다 */
 export const access = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<Access | undefined> =>
 {
     const [caller, roster] = await Promise.all([resolve(by, config), rosterFor(scope, config)]);
@@ -139,7 +139,7 @@ export const access = async (scope: SpaceScope, by: DriveCaller, config: KernelC
     return { caller, writable: caller.actor.type === "compiler" ? false : canWrite(roster, caller.actor, scope) };
 };
 
-/** 판정에 쓸 파일 하나의 자리. 주인 공간이 아직 서지 않았거나 지금 파일이 없으면(새 파일 · 지운 파일) 공유가 없다 */
+/** 판정에 쓸 파일 하나의 자리. 주인 공간이 아직 서지 않았거나 지금 파일이 없으면(새 파일 · 삭제한 파일) 공유가 없다 */
 interface Placed
 {
     readonly spaceId: string | undefined;
@@ -163,11 +163,11 @@ export interface FileAccess
     readonly file: FilePlacement;
     /** 그 파일의 새 판을 쓸 수 있는가. 주인 공간이나 「고치기」로 공유받은 공간에 쓸 수 있다 */
     readonly writable: boolean;
-    /** 주인 공간에 쓸 수 있는가. 새 파일을 만들고 지우는 것은 주인 공간의 몫이다 */
+    /** 주인 공간에 쓸 수 있는가. 새 파일을 만들고 삭제하는 것은 주인 공간의 몫이다 */
     readonly owned: boolean;
 }
 
-/** 그 파일을 읽을 수 있으면 부른 이와 판정의 재료를, 읽지 못하면 `undefined` 를 돌려준다 */
+/** 그 파일을 읽을 수 있으면 호출한 이와 판정의 재료를, 읽지 못하면 `undefined` 를 돌려준다 */
 export const fileAccess = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<FileAccess | undefined> =>
 {
     const [caller, roster, placed] = await Promise.all([resolve(by, config), fullRoster(config), placementOf(scope, path, config)]);

@@ -11,7 +11,7 @@ import { withParams } from "@/lib/urlState";
  * ⚠ 이동은 transition 이라 지금 화면이 다음 값이 올 때까지 그대로 선다. 스크롤은 옮기지 않는다.
  * ⚠ 닫기처럼 서버가 더 읽을 것이 없으면(`load: false`) 이동하지 않고 `history.replaceState` 로 주소만 바꾼다. Next 가 바뀐 주소를 따라간다.
  *    서버에 묻는 이동이 적을수록 바뀌었다는 신호의 `refresh()` 와 겹칠 일도 적다.
- * ⚠ 이 화면의 경로를 이미 떠났으면(다른 화면으로 옮긴 뒤 늦게 부른 바꾸기) 무시한다. 그러지 않으면 떠난 화면으로 되돌아간다.
+ * ⚠ 이 화면의 경로를 이미 떠났으면(다른 화면으로 옮긴 뒤 늦게 호출한 바꾸기) 무시한다. 그러지 않으면 떠난 화면으로 되돌아간다.
  */
 export const useUrlParams = (): ((changes: Readonly<Record<string, string | undefined>>, options?: { readonly load?: boolean }) => void) =>
 {

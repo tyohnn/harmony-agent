@@ -10,7 +10,7 @@ import { SAMPLE_APP_URL, SHELL_URL } from "./ports";
  * ⚠ 장부는 실행마다 쌓인다. 앱 번호와 커넥터의 주소는 실행마다 새로 짓는다. 세션은 열지 않는다(재생 모드는 녹취에 없는 말로 세션을 열지 못한다).
  * ⚠ 패키지의 서버 주소는 등록한 커넥터의 주소와 같아야 제출의 검사(커넥터 · 도메인 · 서버 · 도구 주석)를 지난다.
  * ⚠ 본보기 앱은 `PUT /challenge` 로 넣은 토큰을 `/.well-known/os-playground-challenge` 로 돌려준다(시험용 자리).
- * ⚠ 본보기 앱의 도전 토큰은 서버 하나에 하나뿐이다. 토큰은 커넥터 주소마다 다르므로 도메인 확인이 있는 시험끼리 나란히 돌면 서로의 토큰을 덮는다. 그래서 이 파일은 차례로 돌린다.
+ * ⚠ 본보기 앱의 도전 토큰은 서버 하나에 하나뿐이다. 토큰은 커넥터 주소마다 다르므로 도메인 확인이 있는 시험끼리 나란히 실행되면 서로의 토큰을 덮는다. 그래서 이 파일은 차례로 실행한다.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -36,7 +36,7 @@ const bundle = (appId: string, url: string): Buffer => Buffer.from(zipSync({
     })),
     [`${appId}/mcp.json`]: strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url } } })),
     [`${appId}/assets/logo.svg`]: strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#16a34a"/><path d="M8 12l3 3 5-6" stroke="#fff" stroke-width="2" fill="none"/></svg>'),
-    [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 끝낸 카드를 정리해요.\n---\n\n끝낸 카드를 목록에서 지워요.\n"),
+    [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 끝낸 카드를 정리해요.\n---\n\n끝낸 카드를 목록에서 삭제해요.\n"),
 }));
 
 /** 개발자 프로필을 세운다. 이미 있으면 저장만 한다 */
@@ -249,7 +249,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
 });
 
-test("검사에 걸린 묶음은 판이 서지 않고 고칠 곳을 모두 보인다", async ({ page }) =>
+test("검사에 걸린 패키지는 판이 서지 않고 고칠 곳을 모두 보인다", async ({ page }) =>
 {
     const tag = Math.random().toString(36).slice(2, 8);
 

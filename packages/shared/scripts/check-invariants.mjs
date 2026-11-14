@@ -78,7 +78,7 @@ const RETIRED = [
 
 /**
  * 시험 파일인가. 포트의 계약(`packages/agents/src/contract-*.ts`)도 센다. 계약의 `it(...)` 은 메모리 구현과 Postgres 구현의 시험
- * 파일이 함께 불러 돌리므로, 이름은 계약 파일에 있어도 실제로 재는 시험이다.
+ * 파일이 함께 호출해 실행하므로, 이름은 계약 파일에 있어도 실제로 재는 시험이다.
  */
 const isTestFile = (path) => /\.(test|spec)\.tsx?$/.test(path) || /(^|\/)contract(-[^/]+)?\.tsx?$/.test(path);
 
@@ -120,7 +120,7 @@ const walk = (root) =>
 };
 
 // ── 카탈로그를 읽는다 ─────────────────────────────────────────────────────────
-// .mjs 는 TypeScript 를 그대로 부르지 못하므로 원본에서 id 와 status 만 긁는다.
+// .mjs 는 TypeScript 를 그대로 호출하지 못하므로 원본에서 id 와 status 만 긁는다.
 // 필드 순서(id … status)는 `Invariant` 인터페이스가 고정한다.
 
 /** id → { status, catalog } */

@@ -4,7 +4,7 @@ import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 앱 접근(9단계): 동의 · 앱이 한 일 · 다시 깨우기 · 받은편지함. `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행 · 받은편지함. `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -49,7 +49,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.getAppGrant(A, "share-app")).toMatchObject({ shareConversations: false });
     });
 
-    it("앱의 동의를 지우면 다시 읽히지 않고, 다른 조직의 동의는 읽거나 지우지 못한다", async () =>
+    it("앱의 동의를 삭제하면 다시 읽히지 않고, 다른 조직의 동의는 읽거나 삭제하지 못한다", async () =>
     {
         const store = await ready();
 
@@ -63,7 +63,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.getAppGrant(A, "sample-todo")).toBeUndefined();
     });
 
-    it("앱이 쓴 메모리와 드라이브의 판은 앱을 쓴 이로 남기고, 메모리에는 앱을 부른 세션도 함께 남긴다", async () =>
+    it("앱이 쓴 메모리와 드라이브의 판은 앱을 쓴 이로 남기고, 메모리에는 앱을 호출한 세션도 함께 남긴다", async () =>
     {
         const store = await ready();
         const sessionId = id();
@@ -95,10 +95,10 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.listAppCalls(B)).toEqual([]);
     });
 
-    it("앱이 청한 다시 깨우기는 기다리는 채로 서고, 때가 온 것만 이른 차례로 나오며, 다른 조직의 배포에는 서지 않는다", async () =>
+    it("앱이 청한 재실행은 기다리는 채로 서고, 때가 온 것만 이른 차례로 나오며, 다른 조직의 배포에는 서지 않는다", async () =>
     {
         const store = await ready();
-        const deploymentId = await hireOne(store, A, "깨우기");
+        const deploymentId = await hireOne(store, A, "실행하기");
         const later = await store.scheduleAppWake(A, { id: id(), appId: "sample-todo", appName: "할 일 카드", deploymentId, sessionId: id(), at: at(30), note: "다시 봐 줘", createdAt: at(1) });
         const sooner = await store.scheduleAppWake(A, { id: id(), appId: "sample-todo", appName: "할 일 카드", deploymentId, at: at(10), createdAt: at(1) });
 
@@ -112,7 +112,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.dueAppWakes(B, at(40))).toEqual([]);
     });
 
-    it("다시 깨우기는 한 번만 끝나고, 끝난 것은 때가 와도 다시 나오지 않으며, 깨운 실행이 남는다", async () =>
+    it("재실행은 한 번만 끝나고, 끝난 것은 때가 와도 다시 나오지 않으며, 실행한 실행이 남는다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "한 번");
@@ -126,7 +126,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.listAppWakes(A, { appId: "sample-todo" })).toMatchObject([{ status: "fired", runId }]);
     });
 
-    it("앱이 청한 다시 깨우기가 깨운 실행은 웹훅 실행으로 잡히며 어느 앱의 어느 다시 깨우기인지 남고, 같은 사건 번호는 한 번만 잡힌다", async () =>
+    it("앱이 청한 재실행이 실행한 실행은 웹훅 실행으로 잡히며 어느 앱의 어느 재실행인지 남고, 같은 이벤트 번호는 한 번만 잡힌다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "앱 일정");
@@ -138,7 +138,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect((await store.listRuns(A, deploymentId))[0]).toMatchObject({ source });
     });
 
-    it("받은편지함은 최근 것이 앞이고, 읽음은 한 번만 적히며, 읽지 않은 것만 골라 읽을 수 있다", async () =>
+    it("받은편지함은 최근 것이 앞이고, 읽음은 한 번만 적히며, 읽지 않은 것만 선택해 읽을 수 있다", async () =>
     {
         const store = await ready();
         const reader = id();
@@ -193,7 +193,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         const [minji, seojun] = [id(), id()];
         const source = { type: "channel_mention", channel: { kind: "team", teamId: id() }, messageId: id(), by: { userId: minji, name: "민지" } } as const;
         const everyone = await store.addNotification(A, { id: id(), title: "보고", source: { type: "app_actor", appId: "sample-todo", appName: "할 일 카드" }, createdAt: at(1) });
-        const mention = await store.addNotification(A, { id: id(), title: "민지 님이 #마케팅에서 불렀어요", source, recipient: seojun, createdAt: at(2) });
+        const mention = await store.addNotification(A, { id: id(), title: "민지 님이 #마케팅에서 호출했어요", source, recipient: seojun, createdAt: at(2) });
 
         expect(mention).toMatchObject({ recipient: seojun, source });
         expect((await store.listNotifications(A, { reader: seojun })).map((row) => row.id)).toEqual([mention.id, everyone.id]);
@@ -218,7 +218,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
     {
         const store = await ready();
         const reader = id();
-        const mention = await store.addNotification(A, { id: id(), title: "불렀어요", source: { type: "channel_mention", channel: { kind: "team", teamId: id() }, messageId: id(), by: { userId: id(), name: "민지" } }, recipient: reader, createdAt: at(1) });
+        const mention = await store.addNotification(A, { id: id(), title: "호출했어요", source: { type: "channel_mention", channel: { kind: "team", teamId: id() }, messageId: id(), by: { userId: id(), name: "민지" } }, recipient: reader, createdAt: at(1) });
 
         expect(await store.listNotifications(B, { reader })).toEqual([]);
         expect(await store.markNotificationRead(B, mention.id, at(2), reader)).toBeUndefined();

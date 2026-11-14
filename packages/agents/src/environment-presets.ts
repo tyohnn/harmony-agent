@@ -4,16 +4,16 @@ import { type AgentConfig } from "./definition";
 /**
  * 환경 프리셋 카탈로그(실행 구조 C-4). 작업 종류별로 운영이 미리 만든 환경의 원본이다. 커넥터의 기본 카탈로그처럼 운영이 코드로 관리하고,
  * 조직은 프리셋을 복사한 환경(`presetDraft`)에 자기 글꼴 · 패키지를 더해 고친다. 배포는 지금처럼 환경 하나를 가리킨다
- * (`docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-돌고-서버가-조합하고-지킨다.md` 6번).
+ * (`docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 6번).
  *
  * ⚠ **프리셋은 환경이 아니라 환경의 초안이다.** 장부에 서지 않고 조직의 환경 목록에도 끼지 않는다. 복사한 환경은 프리셋과 이어지지 않으므로
  *    운영이 프리셋을 고쳐도 조직의 환경은 그대로다.
  * ⚠ 네트워크는 Limited 에 패키지 관리자와 MCP 서버만 허용한다. 미리 까는 것을 기준 스냅숏에 설치하는 데 패키지 관리자가 필요하고, 앱의 MCP 서버는
- *    에이전트가 늘 부른다. 그 밖의 호스트는 조직이 복사해 고치며 더한다.
- * ⚠ 디스크는 프리셋과 상관없이 샌드박스마다 64GB 이고 메모리는 vCPU 하나에 2GB 라서(`MEMORY_PER_VCPU_MB`) 프리셋은 vCPU 만 고른다. GPU 는 없다.
+ *    에이전트가 늘 호출한다. 그 밖의 호스트는 조직이 복사해 고치며 더한다.
+ * ⚠ 디스크는 프리셋과 상관없이 샌드박스마다 64GB 이고 메모리는 vCPU 하나에 2GB 라서(`MEMORY_PER_VCPU_MB`) 프리셋은 vCPU 만 선택한다. GPU 는 없다.
  *    GPU 가 필요한 일(AI 영상 생성 등)은 앱이나 커넥터로 붙인다.
  * ⚠ 패키지 이름은 기준 스냅숏을 짓는 샌드박스 어댑터(C-6)가 읽는다. Node · Python 은 샌드박스 기본 이미지에 있으므로 적지 않는다.
- * ⚠ `stopAfterTurn` 은 샌드박스 어댑터(C-6)가 읽는 성질이다. 켜져 있는 동안 메모리 값이 계속 붙는 프리셋은 차례가 끝나면 곧바로 멈춘다.
+ * ⚠ `stopAfterTurn` 은 샌드박스 어댑터(C-6)가 읽는 성질이다. 켜져 있는 동안 메모리 값이 계속 붙는 프리셋은 턴이 끝나면 곧바로 멈춘다.
  */
 export type PresetId = "docs" | "dev" | "graphics" | "video";
 
@@ -31,7 +31,7 @@ export interface EnvironmentPreset
     readonly skills: ReadonlyArray<AgentSkill>;
     /** 이 프리셋과 짝인 앱 스킬의 이름. 설치한 앱의 스킬 가운데 이 이름을 찾아 권한다 */
     readonly appSkillNames: ReadonlyArray<string>;
-    /** 차례가 끝나면 컴퓨터를 곧바로 멈추는지 */
+    /** 턴이 끝나면 컴퓨터를 곧바로 멈추는지 */
     readonly stopAfterTurn: boolean;
     readonly draft: Omit<EnvironmentDraft, "name">;
 }
@@ -80,7 +80,7 @@ export const ENVIRONMENT_PRESETS: ReadonlyArray<EnvironmentPreset> = [
     {
         id: "video",
         name: "영상",
-        description: "ffmpeg 로 합치고 Remotion 으로 렌더할 때 써요. 차례가 끝나면 컴퓨터를 곧바로 멈춰 비용을 아껴요.",
+        description: "ffmpeg 로 합치고 Remotion 으로 렌더할 때 써요. 턴이 끝나면 컴퓨터를 곧바로 멈춰 비용을 아껴요.",
         installs: ["ffmpeg", "Remotion", "자막 도구", "한글 글꼴"],
         skills: [],
         appSkillNames: ["remotion"],

@@ -23,11 +23,11 @@ describe("듣는 훅", () =>
     });
 });
 
-describe("차례에 넘기는 MCP 서버", () =>
+describe("턴에 넘기는 MCP 서버", () =>
 {
     const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: { os: { type: "http" as const, url: "http://예전-os" }, docs: { type: "http" as const, url: "http://docs" } } };
 
-    it("배포가 연 세션의 차례는 정의 · 앱의 서버를 그대로 모으고 시스템 도구의 허용을 더한다. os 라는 이름의 서버를 빼는 일은 명세(turnSpec)가 한다", () =>
+    it("배포가 연 세션의 턴은 정의 · 앱의 서버를 그대로 모으고 시스템 도구의 허용을 더한다. os 라는 이름의 서버를 빼는 일은 명세(turnSpec)가 한다", () =>
     {
         const options = toolOptions({
             definition,
@@ -40,7 +40,7 @@ describe("차례에 넘기는 MCP 서버", () =>
         expect(options.allowedTools).toEqual(["Read", "mcp__sample-todo__list_cards", "mcp__os__drive_list", ...TASK_TOOLS]);
     });
 
-    it("모든 차례에 작업 목록 도구를 켜고, 세션 밖에서 살 수 없는 내장 도구(예약 · 알림 · 말 보내기 · 작업 트리 · Workflow)를 뺀다", () =>
+    it("모든 턴에 작업 목록 도구를 켜고, 세션 밖에서 살 수 없는 내장 도구(예약 · 알림 · 말 보내기 · 작업 트리 · Workflow)를 뺀다", () =>
     {
         const options = toolOptions({});
 
@@ -50,7 +50,7 @@ describe("차례에 넘기는 MCP 서버", () =>
         expect(options.disallowedTools).not.toContain("AskUserQuestion");
     });
 
-    it("배포 없이 연 세션의 차례에는 os 서버도 시스템 도구의 허용도 없다", () =>
+    it("배포 없이 연 세션의 턴에는 os 서버도 시스템 도구의 허용도 없다", () =>
     {
         const options = toolOptions({ apps: { servers: { "sample-todo": { type: "http", url: "http://todo" } }, allowedTools: [], context: [] } });
 
@@ -59,7 +59,7 @@ describe("차례에 넘기는 MCP 서버", () =>
     });
 });
 
-describe("차례에 넘기는 스킬 필터", () =>
+describe("턴에 넘기는 스킬 필터", () =>
 {
     const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: [], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: {} };
 
@@ -78,7 +78,7 @@ describe("차례에 넘기는 스킬 필터", () =>
 
 describe("모델 입력의 글", () =>
 {
-    it("채널의 브리핑 · 앱의 연결 목록 · 사람의 말 차례로 붙이고, 없는 것은 건너뛴다", () =>
+    it("채널의 브리핑 · 앱의 연결 목록 · 사람의 메시지 차례로 붙이고, 없는 것은 건너뛴다", () =>
     {
         expect(modelText("말", "브리핑", "<app-connections>…</app-connections>")).toBe("브리핑\n\n<app-connections>…</app-connections>\n\n말");
         expect(modelText("말", undefined, "목록")).toBe("목록\n\n말");
@@ -88,7 +88,7 @@ describe("모델 입력의 글", () =>
 
 describe("덧붙일 시스템 프롬프트", () =>
 {
-    it("브라우저의 안내는 브라우저가 있는 어댑터의 차례에만 붙고, 정의 · 드라이브의 안내 뒤에 선다", () =>
+    it("브라우저의 안내는 브라우저가 있는 어댑터의 턴에만 붙고, 정의 · 드라이브의 안내 뒤에 선다", () =>
     {
         expect(appendedPrompt("정의의 말", "드라이브 안내", false)).toBe("정의의 말\n\n드라이브 안내");
         expect(appendedPrompt("정의의 말", undefined, true)).toBe(`정의의 말\n\n${BROWSER_GUIDE}`);

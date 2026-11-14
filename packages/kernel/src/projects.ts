@@ -17,15 +17,15 @@ import { type OutgoingMessage } from "./turns";
  *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 장부에만 남고,
  *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
  * ⚠ **프로젝트는 늘 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
- *    고를 출처로만 적는다. 코디네이터는 고르지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
- *    바꿀 때는 참여한 에이전트 가운데서 고른다. 팀 없이도 열 수 있고(2026-11-09) 그때는 조직의 에이전트(배포)를 코디네이터로 꼭 골라야 한다
+ *    선택할 출처로만 적는다. 코디네이터는 선택하지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
+ *    바꿀 때는 참여한 에이전트 가운데서 선택한다. 팀 없이도 열 수 있고(2026-11-09) 그때는 조직의 에이전트(배포)를 코디네이터로 꼭 선택해야 한다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` · `2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
- * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 부르는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
- *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 부르려면 구성원이어야 하기 때문이다.
+ * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 호출하는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
+ *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 멘션하려면 구성원이어야 하기 때문이다.
  */
 export type { Project, ProjectMessage } from "@os-playground/agents";
 
-/** 부르는 쪽이 볼 수 있는 프로젝트. 최근에 연 것이 앞이다 */
+/** 호출하는 쪽이 볼 수 있는 프로젝트. 최근에 연 것이 앞이다 */
 export const listProjects = async (config: KernelConfig): Promise<ReadonlyArray<Project>> =>
 {
     const roster = await rosterOf(config);
@@ -33,7 +33,7 @@ export const listProjects = async (config: KernelConfig): Promise<ReadonlyArray<
     return roster.projects.filter((project) => canSeeChannel(config.principal, { kind: "project", projectId: project.id }, roster));
 };
 
-/** 프로젝트 하나. 없거나 부르는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재) */
+/** 프로젝트 하나. 없거나 호출하는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재) */
 export const getProject = async (id: string, config: KernelConfig): Promise<Project | undefined> => (await listProjects(config)).find((project) => project.id === id);
 
 /** 연 사람이 참여한 이가 아니면 초대해 구성원으로 세운다. 사람 없이 열었으면 그대로다 */
@@ -53,7 +53,7 @@ const withOpener = async (project: Project, config: KernelConfig, now: Date): Pr
 export interface ProjectOpening extends ProjectSpec
 {
     readonly name: string;
-    /** 프로젝트 채널의 공개 여부. 고르지 않으면 공개다 */
+    /** 프로젝트 채널의 공개 여부. 선택하지 않으면 공개다 */
     readonly visibility?: ChannelVisibility;
     /** 프로젝트 채널의 목적(200자). 비우거나 주지 않으면 빈 목적이다 */
     readonly purpose?: string;
@@ -61,7 +61,7 @@ export interface ProjectOpening extends ProjectSpec
 
 export type OpenedProject =
     | { readonly kind: "opened"; readonly project: Project }
-    /** 없는 팀이 섞였거나, 고른 코디네이터가 맡을 수 없거나(사람 · 팀 밖의 에이전트), 연 팀에 팀장이 없다 */
+    /** 없는 팀이 섞였거나, 선택한 코디네이터가 맡을 수 없거나(사람 · 팀 밖의 에이전트), 연 팀에 팀장이 없다 */
     | Exclude<ProjectPlan, { readonly kind: "planned" }>
     | { readonly kind: "long_purpose"; readonly limit: number };
 
@@ -88,8 +88,8 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return plan;
     }
 
-    // ⚠ 하모니는 프로젝트의 코디네이터로 고르지 못한다(`inviteToProject` 와 같다). 하모니는 「전체」 팀의 팀 코디네이터라(2026-11-10) 그 팀으로 열면
-    //    고르지 않아도 하모니가 맡게 되므로, 그때는 팀 코디네이터가 없는 팀처럼 `no_coordinator` 로 답한다
+    // ⚠ 하모니는 프로젝트의 코디네이터로 선택하지 못한다(`inviteToProject` 와 같다). 하모니는 「전체」 팀의 팀 코디네이터라(2026-11-10) 그 팀으로 열면
+    //    선택하지 않아도 하모니가 맡게 되므로, 그때는 팀 코디네이터가 없는 팀처럼 `no_coordinator` 로 답한다
     if (await isManagedDeployment(plan.coordinator.instanceId, config))
     {
         return spec.coordinator === undefined ? { kind: "no_coordinator" } : { kind: "outsider_coordinator" };
@@ -109,7 +109,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
     if (project === undefined)
     {
-        // ⚠ 판정과 쓰기 사이에 팀이 사라진 때다. 팀이 없는 것과 같게 답한다. 팀 없이 열었다면 조직의 배포가 아닌 에이전트를 골랐다
+        // ⚠ 판정과 쓰기 사이에 팀이 사라진 때다. 팀이 없는 것과 같게 답한다. 팀 없이 열었다면 조직의 배포가 아닌 에이전트를 선택했다
         return plan.originTeamId === undefined ? { kind: "outsider_coordinator" } : { kind: "unknown_team", teamId: plan.originTeamId };
     }
 
@@ -119,7 +119,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 };
 
 /**
- * 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 에이전트면 코디네이터로 고를 수 있다.
+ * 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 에이전트면 코디네이터로 선택할 수 있다.
  * 하모니는 DM 에서만 일하므로 초대하지 않는다(`managed`, 2026-11-08).
  */
 export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | undefined> =>
@@ -131,7 +131,7 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
  */
 /**
  * 프로젝트의 코디네이터를 바꾼다. 그 프로젝트 공간에 쓸 수 있는 사람만 바꾼다(`canEditPurpose` 와 같은 판정, 보안 리뷰 2026-11-06). 코디네이터만
- * 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 실릴 글을 고를 수 있게 된다.
+ * 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 실릴 글을 선택할 수 있게 된다.
  */
 export const setProjectCoordinator = async (id: string, coordinator: Actor, config: KernelConfig): Promise<Project | "human" | "outsider" | "not-member" | undefined> =>
 {
@@ -161,16 +161,16 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor, conf
 };
 
 /**
- * 프로젝트의 이름 · 고정을 고친다. 없거나 부르는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재).
+ * 프로젝트의 이름 · 고정을 고친다. 없거나 호출하는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재).
  *
- * ⚠ **부르는 쪽이 그 프로젝트를 보는지 먼저 판정한다**(12b). 비공개 프로젝트의 번호만 알면 이름을 바꾸고, 답으로 목적 · 초대한 이 · 코디네이터의
+ * ⚠ **호출하는 쪽이 그 프로젝트를 보는지 먼저 판정한다**(12b). 비공개 프로젝트의 번호만 알면 이름을 바꾸고, 답으로 목적 · 초대한 이 · 코디네이터의
  *    말까지 읽게 된다.
  */
 export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | undefined> =>
     (await getProject(id, config)) === undefined ? undefined : config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
 
 /**
- * 코디네이터에게 말한다. 부른 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다
+ * 코디네이터에게 말한다. 호출한 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다
  * (`postToCoordinator`). 답은 그 메시지의 스레드에 선다. 남긴 메시지의 번호(스레드의 뿌리)를 돌려주고, 남기지 못했으면 `undefined` 다.
  *
  * ⚠ 2026-11-06 까지는 배포 없는 세션을 열고 말을 프로젝트(`project.messages`)에 적었다. 지난 장부의 그 말은 본문에 옛 메시지로 남는다.
@@ -208,7 +208,7 @@ const reportText = (thread: SessionSummary): string | undefined =>
 /**
  * 코디네이터의 대화. 사람이 한 말과 스레드마다의 마지막 소식을 시각 차례로 늘어놓는다.
  *
- * ⚠ 스레드마다 지금 상태의 소식 하나만 선다. 도는 중인 스레드는 소식이 없다.
+ * ⚠ 스레드마다 지금 상태의 소식 하나만 선다. 실행되는 중인 스레드는 소식이 없다.
  * ⚠ 소식의 글은 스레드 이름 뒤에 붙는다. 이름이 어떤 글자로 끝나도 조사가 맞도록 「스레드가」로 잇는다(화면은 이름을 「」로 감싼다).
  */
 export const coordinatorLines = (project: Project, threads: ReadonlyArray<SessionSummary>): ReadonlyArray<CoordinatorLine> =>

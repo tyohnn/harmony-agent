@@ -8,7 +8,7 @@ import { ensured, SANDBOX_AGENT, SANDBOX_PATHS, utf8, type RunnerBundle, type Sa
 /**
  * 자리의 샌드박스에 무엇을 까는 일(C-6). 에이전트 사용자와 그 자리 · 실행기 묶음과 SDK · 작업 폴더를 맞추고, 까는 동안만 정책을 넓힌다.
  *
- * ⚠ 넓힌 정책은 샌드박스 전체에 걸린다. 넓히는 쪽은 `frozenWhileWidened` 가 돌려준 `machine` 을 쓰고, 환경의 정책으로 되돌린 뒤 `thaw` 를 부른다.
+ * ⚠ 넓힌 정책은 샌드박스 전체에 걸린다. 넓히는 쪽은 `frozenWhileWidened` 가 돌려준 `machine` 을 쓰고, 환경의 정책으로 되돌린 뒤 `thaw` 를 호출한다.
  */
 export const NPM_REGISTRY = "registry.npmjs.org";
 
@@ -20,7 +20,7 @@ export const withHosts = (policy: SandboxNetworkPolicy, hosts: ReadonlyArray<str
 const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy => withHosts(policy, [NPM_REGISTRY]);
 
 /**
- * 에이전트 사용자와 그 사용자가 쓰는 자리(`seat`)를 root 로 맞춘다. 차례마다 부르고 이미 있으면 그대로 둔다.
+ * 에이전트 사용자와 그 사용자가 쓰는 자리(`seat`)를 root 로 맞춘다. 턴마다 호출하고 이미 있으면 그대로 둔다.
  *
  * ⚠ `seat` 는 에이전트 사용자의 것이고 무리는 기본 사용자다(setgid). 서버(기본 사용자)가 파일 API 로 작업 폴더를 펼치고 `.git/HEAD` 를 읽을 수 있게 한다.
  * ⚠ 실행기 · SDK · 플러그인 · node 가운데 하나라도 에이전트 사용자의 것이면 켜지 않는다. 이미지가 바뀌어 uid 가 겹치면 에이전트가 그것을 고칠 수 있다.
@@ -85,10 +85,10 @@ const acquireInstallLock = async (machine: SandboxMachine, token: string): Promi
 /**
  * 무엇을 깔려고 정책을 넓히는 동안 에이전트 사용자의 프로세스를 멈춰 둔다(보안 리뷰 #36).
  *
- * ⚠ 정책은 샌드박스 전체에 걸린다. 넓힌 사이에 도는 차례나 지난 차례가 남긴 프로세스가 열린 호스트(누구나 버킷을 만드는 `*.amazonaws.com` 등)로
+ * ⚠ 정책은 샌드박스 전체에 걸린다. 넓힌 사이에 실행되는 턴이나 지난 턴이 남긴 프로세스가 열린 호스트(누구나 버킷을 만드는 `*.amazonaws.com` 등)로
  *    파일을 내보낼 수 있다. 그래서 돌려받은 `machine` 으로 정책을 처음 넓히기 직전에 설치의 잠금을 쥐고 멈추며, 넓힐 때마다 다시 멈춘다.
- *    부른 쪽은 환경의 정책으로 되돌린 뒤에 `thaw` 를 부르고, 그때 다시 움직이고 잠금을 놓는다. 넓히지 않으면 잠그지도 멈추지도 않는다.
- * ⚠ 잠금이 있는 동안 에이전트 사용자로 새로 띄운 명령은 기다리고, 그 전에 뜬 것은 멈춘다. 그래서 넓힌 정책 아래에서는 에이전트의 프로세스가 돌지 않는다.
+ *    호출한 쪽은 환경의 정책으로 되돌린 뒤에 `thaw` 를 호출하고, 그때 다시 움직이고 잠금을 놓는다. 넓히지 않으면 잠그지도 멈추지도 않는다.
+ * ⚠ 잠금이 있는 동안 에이전트 사용자로 새로 띄운 명령은 기다리고, 그 전에 뜬 것은 멈춘다. 그래서 넓힌 정책 아래에서는 에이전트의 프로세스가 실행되지 않는다.
  */
 export const frozenWhileWidened = (machine: SandboxMachine): { readonly machine: SandboxMachine; readonly thaw: () => Promise<void> } =>
 {
@@ -120,7 +120,7 @@ export const frozenWhileWidened = (machine: SandboxMachine): { readonly machine:
                 return;
             }
 
-            // ⚠ 잠금이 아직 내 것일 때만 다시 움직인다. 오래 걸려 남이 가져갔으면 그쪽이 넓힌 정책 아래에서 에이전트를 깨우게 되므로 멈춘 채 두고 실패한다.
+            // ⚠ 잠금이 아직 내 것일 때만 다시 움직인다. 오래 걸려 남이 가져갔으면 그쪽이 넓힌 정책 아래에서 에이전트를 실행하게 되므로 멈춘 채 두고 실패한다.
             //    pkill 은 아무 프로세스도 없으면 1 로 끝난다
             locked = false;
             await ensured(machine, "bash", ["-c", [
@@ -134,7 +134,7 @@ export const frozenWhileWidened = (machine: SandboxMachine): { readonly machine:
 
 /**
  * 실행기 묶음과 SDK 를 기본 사용자로 깐다. 에이전트 사용자는 이 자리를 고치지 못하므로 표시(`version`)가 맞으면 SDK 를 다시 깔지 않는다.
- * 묶음은 차례마다 다시 쓴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 부른 쪽이다.
+ * 묶음은 턴마다 다시 쓴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 호출한 쪽이다.
  */
 export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<boolean> =>
 {
@@ -161,7 +161,7 @@ export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle
  * 작업 폴더를 펼친다. 이미 git 저장소면 원본을 읽지 않고 그대로 둔다. 원본은 자리의 것(환경의 저장소)이 있으면 그것이고, 없으면 본보기다.
  *
  * ⚠ 원본은 기본 사용자가 에이전트의 자리 밖(`sample`)에 쓰고, 에이전트 사용자가 그것을 작업 폴더로 옮겨 git 을 연다. 기본 사용자나 root 는 `seat` 밑에
- *    쓰지 않는다. 에이전트가 `.git` 을 지우고 작업 폴더에 남의 파일을 가리키는 링크 · 하드 링크를 심어 두면, 그 사용자의 쓰기나 `chown -R` 이 링크 너머를 고친다.
+ *    쓰지 않는다. 에이전트가 `.git` 을 삭제하고 작업 폴더에 남의 파일을 가리키는 링크 · 하드 링크를 심어 두면, 그 사용자의 쓰기나 `chown -R` 이 링크 너머를 고친다.
  * ⚠ 원본은 서버가 받은 파일 · 첫 커밋 메시지 · 토큰 없는 원격 주소만 든다(`../repository-seed.ts`). 샌드박스의 환경에는 깃허브 토큰이 가지 않는다.
  */
 export const ensureWork = async (machine: SandboxMachine, seed: () => Promise<Seed>): Promise<void> =>

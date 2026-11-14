@@ -7,7 +7,7 @@ import { cleanTemplate, fieldIssue, firstBlockedStep, hasFinal, introductionText
 
 describe("고칠 곳의 문구와 자리", () =>
 {
-    it("채울 칸 · 승인 자리 · 팀원 · 일정은 템플릿에서 찾은 이름으로 자리를 적고, 고칠 곳이 있는 탭을 고른다", () =>
+    it("채울 칸 · 승인 자리 · 팀원 · 일정은 템플릿에서 찾은 이름으로 자리를 적고, 고칠 곳이 있는 탭을 선택한다", () =>
     {
         expect(issueView({ kind: "missing_value", at: "variables.company" }, SEO_GEO_TEAM)).toEqual({ tab: "config", where: "채울 칸 · 회사 이름", message: "채워 주세요." });
         expect(issueView({ kind: "unassigned_approval", at: "approvals.marketer" }, SEO_GEO_TEAM)).toMatchObject({ where: "승인 자리 · 승인 마케터" });
@@ -112,7 +112,7 @@ describe("저장 전의 다듬기", () =>
 
 describe("넣은 팀원의 소개", () =>
 {
-    it("이름 뒤의 조사는 받침으로 고른다. 한글은 글자로, 숫자는 소리로, 로마자는 l · m · n 으로 본다", () =>
+    it("이름 뒤의 조사는 받침으로 선택한다. 한글은 글자로, 숫자는 소리로, 로마자는 l · m · n 으로 본다", () =>
     {
         expect([hasFinal("기획자"), hasFinal("발행 담당"), hasFinal("GEO 검수자"), hasFinal("에이전트 3"), hasFinal("에이전트 2"), hasFinal("Sam"), hasFinal("Bob")]).toEqual([false, true, false, true, false, true, false]);
     });

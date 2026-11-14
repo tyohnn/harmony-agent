@@ -21,9 +21,9 @@ import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, IN
  * ⚠ **모양은 Anthropic API 의 memory tool(`memory_20250818`)의 명령을 따른다.** view · create · str_replace · insert · delete · rename 이고 칸 이름도
  *    같다(`path` · `view_range` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` · `old_path` · `new_path`). 모델이 익숙한 모양이라서다.
  *    다만 명령 하나가 도구 하나다. 묻지 않는 것을 view 하나로 두려면 도구가 갈라져야 한다.
- * ⚠ **경로는 자리로 부른다**(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`). 도메인의 `memoryPlaces` 가 그 세션의
- *    청중으로 자리를 고르고, `resolveMemoryPath` 가 그 자리의 공간 안 `memory/…` 로 옮긴다. 이 세션에 없는 자리는 없는 것으로 답한다.
- * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 부르므로 청중 판정 · DM 에서 묻기(`widens` → `spaceToWiden`) · 비공개 채널에서 에이전트 메모리를
+ * ⚠ **경로는 자리로 호출한다**(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`). 도메인의 `memoryPlaces` 가 그 세션의
+ *    청중으로 자리를 선택하고, `resolveMemoryPath` 가 그 자리의 공간 안 `memory/…` 로 옮긴다. 이 세션에 없는 자리는 없는 것으로 답한다.
+ * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 호출하므로 청중 판정 · DM 에서 묻기(`widens` → `spaceToWiden`) · 비공개 채널에서 에이전트 메모리를
  *    거절하는 일이 드라이브의 문 하나에서 일어난다. 이 파일이 더 지키는 것은 셋이다: MEMORY.md 밖의 파일은 frontmatter 의 name · description 이 있어야
  *    하고(`memoryFileIssue`), 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고치며(드라이브 API 도 막는다), 크기의 상한이다.
  * ⚠ 쓰기는 모두 읽은 판을 기준 판으로 준다. 그 사이 사람이 드라이브 화면에서 고쳤으면 덮지 않는다.
@@ -98,7 +98,7 @@ export const memoryView = defineTool({
 
 export const memoryCreate = defineTool({
     name: "memory.create",
-    description: "메모리 파일 하나를 만들거나 통째로 고쳐 쓴다. 지난 판은 지우지 않고 드라이브의 내력에 남는다. MEMORY.md 가 아니면 frontmatter 의 name · description 이 있어야 한다. 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고친다.",
+    description: "메모리 파일 하나를 만들거나 통째로 고쳐 쓴다. 지난 판은 삭제하지 않고 드라이브의 내력에 남는다. MEMORY.md 가 아니면 frontmatter 의 name · description 이 있어야 한다. 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고친다.",
     input: Schema.Struct({ path: memoryPath, file_text: fileText }),
     access: "deployment",
     readOnly: false,
@@ -155,7 +155,7 @@ export const memoryInsert = defineTool({
 
             if (input.insert_line > lines.length)
             {
-                return { fail: `파일에 없는 줄이에요. 파일 안의 줄 번호를 골라 주세요. (insert_line, 0 부터 ${lines.length} 까지)` };
+                return { fail: `파일에 없는 줄이에요. 파일 안의 줄 번호를 선택해 주세요. (insert_line, 0 부터 ${lines.length} 까지)` };
             }
 
             return [...lines.slice(0, input.insert_line), input.insert_text.replace(/\n$/, ""), ...lines.slice(input.insert_line)].join("\n");
@@ -164,7 +164,7 @@ export const memoryInsert = defineTool({
 
 export const memoryDelete = defineTool({
     name: "memory.delete",
-    description: "메모리 파일 하나를 지운다. 지운 것도 드라이브의 내력에 판으로 남는다. 폴더는 지우지 않는다.",
+    description: "메모리 파일 하나를 삭제한다. 삭제한 것도 드라이브의 내력에 판으로 남는다. 폴더는 삭제하지 않는다.",
     input: Schema.Struct({ path: memoryPath }),
     access: "deployment",
     readOnly: false,

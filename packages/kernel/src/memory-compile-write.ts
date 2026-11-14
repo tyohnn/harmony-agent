@@ -67,7 +67,7 @@ export interface SourcedFact
 /**
  * 충돌을 낸 날것(2026-11-12). 모델이 돌려준 주장 글이 사실 하나와 같으면 그 사실의 날것이고, 아니면 그 파일의 주장을 낸 날것이 하나뿐일 때 그 날것이다.
  * ⚠ 둘 다 아니면(글이 다르고 그 파일에 날것이 여럿) 어느 날것의 주장인지 알 수 없어 묶음의 첫 날것으로 적는다. 그 판의 출처(`alsoCaptureIds`)에는 모두 남는다.
- * `sourced` 는 비지 않는다(사실이 없는 묶음은 `writeFacts` 를 부르지 않는다)
+ * `sourced` 는 비지 않는다(사실이 없는 묶음은 `writeFacts` 를 호출하지 않는다)
  */
 const originOf = (sourced: ReadonlyArray<SourcedFact>, claim: string, claims: ReadonlyArray<string>): string =>
 {

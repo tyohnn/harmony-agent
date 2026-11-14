@@ -5,8 +5,8 @@ import type { HostAction } from "./bridge";
 /**
  * 앱 화면의 공유(2026-11-10, 3a). 사람이 대화 안의 화면 하나를 조직에 공유하면 그때의 화면을 복사해 두고, 링크를 연 사람은 그 복사본을 보기만 한다.
  *
- * ⚠ **공유는 복사본이다.** 도구의 입력 · 결과 · 화면 상태 · 틀의 HTML 을 공유한 때 그대로 둔다. 원래 세션이 이어지거나 지워져도, 앱을 지워도 공유한 모습은
- *    그대로이고, 공유한 화면을 열 때 앱 서버를 부르지 않는다.
+ * ⚠ **공유는 복사본이다.** 도구의 입력 · 결과 · 화면 상태 · 프레임의 HTML 을 공유한 때 그대로 둔다. 원래 세션이 이어지거나 삭제돼도, 앱을 삭제해도 공유한 모습은
+ *    그대로이고, 공유한 화면을 열 때 앱 서버를 호출하지 않는다.
  * ⚠ **공유한 화면은 보기만 한다**(`sharedViewAllows`). 도구 호출 · 상태 저장 · 말 보내기 · 파일 업로드 · 표시 방식 바꾸기는 거절하고 바깥 링크만 묻고 연다.
  * ⚠ 세션의 청중이 조직보다 좁으면(DM · 비공개 채널) 그 대화를 볼 수 없는 사람도 화면을 보게 되므로 사람에게 확인을 받는다(`shareNeedsConfirm`).
  */
@@ -22,7 +22,7 @@ export interface SharedWidget
     readonly toolMeta?: unknown;
 }
 
-/** 화면의 틀. 앱 서버의 `resources/read` 가 준 HTML 과 그 `_meta` 다 */
+/** 화면의 프레임. 앱 서버의 `resources/read` 가 준 HTML 과 그 `_meta` 다 */
 export interface SnapshotResource
 {
     readonly html: string;
@@ -60,7 +60,7 @@ const without = (value: Readonly<Record<string, unknown>>, keys: ReadonlyArray<s
     Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
 
 /**
- * 공유할 틀의 `_meta`. 연결 · 프레임 도메인(`ui.csp.connectDomains` · `frameDomains`, `openai/widgetCSP` 의 `connect_domains` · `frame_domains`)과
+ * 공유할 프레임의 `_meta`. 연결 · 프레임 도메인(`ui.csp.connectDomains` · `frameDomains`, `openai/widgetCSP` 의 `connect_domains` · `frame_domains`)과
  * 권한(`ui.permissions`, 카메라 등)을 걷고 자산 도메인과 나머지는 그대로 둔다.
  *
  * ⚠ 공유한 화면은 보기만 하므로 바깥으로 요청할 일이 없다. 열어 두면 앱의 스크립트가 누가 언제 공유를 열었는지 앱 서버로 보낼 수 있고, 앱을 삭제한 뒤에도 그렇다
@@ -90,7 +90,7 @@ const sharedMeta = (meta: unknown): unknown =>
  */
 export const SHARED_VIEW_SANDBOX = "allow-scripts allow-same-origin";
 
-/** 공유할 복사본을 짓는다. 틀의 `_meta` 는 바깥 요청을 걷은 것으로 둔다(`sharedMeta`). 상한을 넘으면 짓지 않는다 */
+/** 공유할 복사본을 짓는다. 프레임의 `_meta` 는 바깥 요청을 걷은 것으로 둔다(`sharedMeta`). 상한을 넘으면 짓지 않는다 */
 export const snapshotOf = (widget: SharedWidget, state: unknown, resource: SnapshotResource, appName: string): SnapshotOutcome =>
 {
     const snapshot: WidgetSnapshot = {
@@ -185,6 +185,6 @@ const SHARED_VIEW: Readonly<Record<HostAction["kind"], "allow" | "ask" | "deny">
 };
 
 /**
- * 공유한 화면이 청한 일을 받는가. `allow` 는 그대로 하고, `ask` 는 사람에게 묻고 열며, `deny` 는 오류로 답한다. 앱 서버를 부르거나 무언가를 남기는 일은 모두 거절한다
+ * 공유한 화면이 청한 일을 받는가. `allow` 는 그대로 하고, `ask` 는 사람에게 묻고 열며, `deny` 는 오류로 답한다. 앱 서버를 호출하거나 무언가를 남기는 일은 모두 거절한다
  */
 export const sharedViewAllows = (kind: HostAction["kind"]): "allow" | "ask" | "deny" => SHARED_VIEW[kind];

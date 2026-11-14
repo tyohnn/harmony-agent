@@ -17,7 +17,7 @@ const finished = (overrides: Partial<Extract<SessionEvent, { kind: "session.fini
 
 describe("세션 수치", () =>
 {
-    it("차례가 끝날 때마다 비용 · 토큰 · 시간 · 턴을 더한다", () =>
+    it("턴이 끝날 때마다 비용 · 토큰 · 시간 · 턴을 더한다", () =>
     {
         const stat = statOf([finished(), finished({ costUsd: 0.2 })]);
 
@@ -44,7 +44,7 @@ describe("세션 수치", () =>
         expect(statOf([{ kind: "session.failed", message: "x" }]).stops).toEqual({ 실패: 1 });
     });
 
-    it("사람이 멈춘 차례와 마감에 닿은 차례를 멈춘 까닭으로 센다", () =>
+    it("사람이 멈춘 턴과 마감에 닿은 턴을 멈춘 이유로 센다", () =>
     {
         const stat = statOf([{ kind: "turn.interrupted" }, { kind: "turn.sliced", reason: "deadline", retry: [], cut: [], costUsd: 0.05 }]);
 

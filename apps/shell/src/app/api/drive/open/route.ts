@@ -8,9 +8,9 @@ import { asPerson } from "../../_lib/kernel";
 /**
  * 드라이브의 링크 파일 하나를 연다(2026-11-06). `POST ?space=&path=` 의 본문은 `{ appId?, remember?, ask? }` 다.
  *
- * ⚠ 판정은 커널의 `openDriveLink` 가 한다. 파일을 읽는 판정은 드라이브 그대로이고, 열 앱은 지금 「드라이브 링크 열기」를 가진 앱 가운데 고르며,
- *    지켜지는 앱은 부른 사람의 연결로만 부른다. 답은 그 결과를 그대로 싣는다(`none` · `choose` · `connect` · `failed` · `opened`).
- * ⚠ 링크가 아닌 파일도 연다(2026-11-06). 파일은 형식으로 열 앱을 고르고 없으면 `none`(200)이다. 읽지 못하는 파일은 404, 내용을 읽지 못하는 링크 파일은 400 이다. 앱이 열지 못한 것(`failed`)은 200 에 까닭의 글(`error`)을 싣는다.
+ * ⚠ 판정은 커널의 `openDriveLink` 가 한다. 파일을 읽는 판정은 드라이브 그대로이고, 열 앱은 지금 「드라이브 링크 열기」를 가진 앱 가운데 선택하며,
+ *    지켜지는 앱은 호출한 사람의 연결로만 호출한다. 답은 그 결과를 그대로 싣는다(`none` · `choose` · `connect` · `failed` · `opened`).
+ * ⚠ 링크가 아닌 파일도 연다(2026-11-06). 파일은 형식으로 열 앱을 선택하고 없으면 `none`(200)이다. 읽지 못하는 파일은 404, 내용을 읽지 못하는 링크 파일은 400 이다. 앱이 열지 못한 것(`failed`)은 200 에 이유의 글(`error`)을 싣는다.
  */
 const Body = Schema.Struct({ appId: Schema.optionalKey(Schema.String), remember: Schema.optionalKey(Schema.Boolean), ask: Schema.optionalKey(Schema.Boolean) });
 

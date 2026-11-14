@@ -2,9 +2,9 @@ import { decodeManifest, type AppManifest } from "./manifest";
 
 /**
  * 설치의 출처(7c). 없으면 매니페스트를 붙여 넣은 사설 앱이다. 커넥터로 설치했으면 커넥터와 채운 주소를, 스토어의 앱이면 목록과 판을,
- * 개발자가 게시 전에 써 보는 판이면 묶음과 판을 든다.
+ * 개발자가 게시 전에 써 보는 판이면 패키지와 판을 든다.
  *
- * ⚠ 매니페스트는 출처에서 지어 낸 것을 그대로 둔다. 커널은 매니페스트만 읽어 지금의 길(동의 · 금고 · 세션)로 돈다.
+ * ⚠ 매니페스트는 출처에서 지어 낸 것을 그대로 둔다. 커널은 매니페스트만 읽어 지금의 길(동의 · 금고 · 세션)로 실행된다.
  */
 export type InstallationSource =
     /** `label` 은 같은 커넥터를 여러 계정으로 설치했을 때 사람이 붙인 연결 이름이다(`connection.ts`) */
@@ -25,7 +25,7 @@ export interface AppInstallation
     readonly tenantId: string;
     readonly manifest: AppManifest;
     readonly source?: InstallationSource;
-    /** 처음 설치한 때. 목록은 이 차례다 */
+    /** 처음 설치한 때. 목록은 이 턴이다 */
     readonly installedAt: string;
     readonly updatedAt: string;
 }
@@ -43,7 +43,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 /**
  * 지난 파일(`{ apps: [...] }`)의 앱. 읽지 못하는 줄은 버린다. 같은 번호가 여럿이면 뒤의 것(나중에 다시 설치한 것)을 그 자리에 둔다.
- * 지난 파일은 다시 설치하면 줄을 맨 뒤로 옮겼으므로, 적힌 차례가 곧 설치한 차례다.
+ * 지난 파일은 다시 설치하면 줄을 맨 뒤로 옮겼으므로, 적힌 턴이 곧 설치한 턴이다.
  */
 export const legacyAppsOf = (body: unknown): ReadonlyArray<AppManifest> =>
 {

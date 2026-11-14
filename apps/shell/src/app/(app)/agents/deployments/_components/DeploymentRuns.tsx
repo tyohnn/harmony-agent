@@ -21,10 +21,10 @@ import { filterRuns, RESULT, RESULT_CHOICES, runDisplayId, TRIGGER_CHOICES, type
 const SESSION_TONE: Readonly<Record<string, Tone>> = { starting: "info", running: "info", waiting: "warning", finished: "success", failed: "danger" };
 
 /**
- * 배포 상세 › 실행 기록. 깨울 때마다 선 실행 한 줄: 번호 · 시작 시각 · 실행 계기 · 결과 · 에이전트 버전 · 세션 · 세션 상태(Console 의 Runs).
+ * 배포 상세 › 실행 기록. 실행할 때마다 선 실행 한 줄: 번호 · 시작 시각 · 실행 계기 · 결과 · 에이전트 버전 · 세션 · 세션 상태(Console 의 Runs).
  * 번호로 찾고, 실행 계기과 결과로 좁힌다.
  *
- * ⚠ 실행 기록은 서버가 읽어 넘긴다(실행 기록 탭의 `agents/_lib/loadTabs.ts`). 일정이나 웹훅이 깨운 실행은 이 화면이 모르는 사이에 서므로,
+ * ⚠ 실행 기록은 서버가 읽어 넘긴다(실행 기록 탭의 `agents/_lib/loadTabs.ts`). 일정이나 웹훅이 실행한 실행은 이 화면이 모르는 사이에 서므로,
  *    「바뀌었다」 신호(`…/runs/changes`)를 받으면 서버가 다시 그린다. 시계로 묻지 않는다.
  * ⚠ 「결과」는 실행이 세션을 열었는지다. 열린 세션이 그 뒤 어떻게 됐는지는 「세션 상태」가 보인다.
  */
@@ -91,7 +91,7 @@ export function DeploymentRuns({ deploymentId, runs, digest }: { readonly deploy
                 displayId={(run) => runDisplayId(run.id)}
                 columns={columns}
                 empty={runs?.length === 0
-                    ? <EmptyState className="py-12" title="아직 실행한 적이 없어요" description="일정이 돌거나 「지금 실행」을 누르면 실행이 여기에 쌓여요." />
+                    ? <EmptyState className="py-12" title="아직 실행한 적이 없어요" description="「지금 실행」을 누르거나 일정이 되면 실행 기록이 여기에 쌓여요." />
                     : <EmptyState className="py-12" title="맞는 실행이 없어요" description="검색어나 조건을 바꿔 보세요." />}
             />
         </div>

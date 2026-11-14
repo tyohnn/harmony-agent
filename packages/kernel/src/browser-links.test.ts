@@ -6,7 +6,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
 import { startSession } from "./turns";
 
 /**
- * 사람의 브라우저를 잇는 열쇠와 확장에 나르는 명령(2026-11-09). 시계는 넣어 받아 진짜로 기다리지 않는다.
+ * 사람의 브라우저를 잇는 키와 확장에 나르는 명령(2026-11-09). 시계는 넣어 받아 진짜로 기다리지 않는다.
  */
 let temp: TempRoot;
 let me: KernelConfig;
@@ -14,7 +14,7 @@ let me: KernelConfig;
 const ME = "00000000-0000-4000-8000-000000000101";
 const OTHER = "00000000-0000-4000-8000-000000000102";
 
-/** 잠들면 그만큼 시계가 가는 시험 시계. 잠들 때 `onSleep` 을 부른다 */
+/** 잠들면 그만큼 시계가 가는 시험 시계. 잠들 때 `onSleep` 을 호출한다 */
 const testClock = (start: number, onSleep: () => Promise<void> = async () => undefined): Clock & { at: number } =>
 {
     const clock = {
@@ -52,9 +52,9 @@ const linked = async (userId: string): Promise<{ readonly token: string; readonl
     return { token: created.token, id: created.link.id };
 };
 
-describe("사람의 브라우저를 잇는 열쇠", () =>
+describe("사람의 브라우저를 잇는 키", () =>
 {
-    it("잇기 열쇠의 원문은 만든 답에만 있고 장부에는 해시만 남는다", async () =>
+    it("잇기 키의 원문은 만든 답에만 있고 장부에는 해시만 남는다", async () =>
     {
         const { token, id } = await linked(ME);
         const stored = await me.store.browserLinkByHash(tokenHash(token));
@@ -67,7 +67,7 @@ describe("사람의 브라우저를 잇는 열쇠", () =>
         expect((await createBrowserLink(ME, "가".repeat(61), me.store)).kind).toBe("invalid");
     });
 
-    it("거둔 열쇠로 온 확장의 요청은 다음 요청부터 401 이다", async () =>
+    it("거둔 키로 온 확장의 요청은 다음 요청부터 401 이다", async () =>
     {
         const { token, id } = await linked(ME);
 
@@ -80,7 +80,7 @@ describe("사람의 브라우저를 잇는 열쇠", () =>
         expect(await nextBrowserCommand("다른꼴", 0, me.store)).toBe("unauthorized");
     });
 
-    it("도구가 낸 명령은 그 사람의 확장만 꺼낸다 — 다른 사람의 열쇠로는 기다리는 명령이 비어 보인다", async () =>
+    it("도구가 낸 명령은 그 사람의 확장만 꺼낸다 — 다른 사람의 키로는 기다리는 명령이 비어 보인다", async () =>
     {
         const mine = await linked(ME);
         const theirs = await linked(OTHER);
@@ -89,13 +89,13 @@ describe("사람의 브라우저를 잇는 열쇠", () =>
 
         if (link === undefined)
         {
-            throw new Error("열쇠가 없다");
+            throw new Error("키가 없다");
         }
 
         let handed: unknown;
         const extension = testClock(START, async () =>
         {
-            // 도구가 기다리는 동안 확장이 꺼내 답한다. 남의 열쇠로는 비어 보인다
+            // 도구가 기다리는 동안 확장이 꺼내 답한다. 남의 키로는 비어 보인다
             if (handed === undefined)
             {
                 expect(await nextBrowserCommand(theirs.token, 0, me.store, testClock(START))).toBeUndefined();
@@ -119,7 +119,7 @@ describe("사람의 브라우저를 잇는 열쇠", () =>
         expect(issued).toEqual({ kind: "done", result: { ok: true, title: "받은편지함" } });
     });
 
-    it("확장의 답은 그 명령을 꺼낸 열쇠로 그 명령의 번호에만 받고, 두 번째 답은 버린다", async () =>
+    it("확장의 답은 그 명령을 꺼낸 키로 그 명령의 번호에만 받고, 두 번째 답은 버린다", async () =>
     {
         const mine = await linked(ME);
         const sessionId = (await startSession({ text: "할 일" }, me)).id;
@@ -127,7 +127,7 @@ describe("사람의 브라우저를 잇는 열쇠", () =>
 
         if (link === undefined)
         {
-            throw new Error("열쇠가 없다");
+            throw new Error("키가 없다");
         }
 
         const answers: Array<string> = [];
@@ -154,7 +154,7 @@ describe("사람의 브라우저를 잇는 열쇠", () =>
 
         if (link === undefined)
         {
-            throw new Error("열쇠가 없다");
+            throw new Error("키가 없다");
         }
 
         const clock = testClock(START);
@@ -172,7 +172,7 @@ describe("사람의 브라우저를 잇는 열쇠", () =>
 
         if (link === undefined)
         {
-            throw new Error("열쇠가 없다");
+            throw new Error("키가 없다");
         }
 
         expect(await issueBrowserCommand({ tenantId: "00000000-0000-4000-8000-00000000ffff", sessionId, link, kind: "open", input: {} }, me.store, { clock: testClock(START) })).toEqual({ kind: "missing" });

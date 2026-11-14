@@ -5,7 +5,7 @@ import { crossSiteLogin, kernelEnv, signIn } from "@os-playground/kernel";
 import { withCookies } from "../../_lib/kernel";
 
 /**
- * 이메일과 비밀번호로 들어간다(로컬 어댑터). 들어가면 서명한 세션 쿠키를 싣고 조직 쿠키를 지운다.
+ * 이메일과 비밀번호로 들어간다(로컬 어댑터). 들어가면 서명한 세션 쿠키를 싣고 조직 쿠키를 삭제한다.
  *
  * | 답 | 뜻 |
  * |---|---|

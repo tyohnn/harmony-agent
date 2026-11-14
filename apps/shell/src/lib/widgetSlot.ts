@@ -4,7 +4,7 @@
  *
  * ⚠ 층의 화면은 두 겹이다. 바깥(가두는 칸)은 대화의 스크롤러가 보이는 사각형에 서서 넘친 부분을 잘라 내는 스크롤 칸이고, 안(화면)은 그 칸
  *    안에서 빈 자리의 위치에 선다. 가두는 칸은 같은 높이(`SCROLL_REST`)까지 굴려 둔다. 휠 · `scrollIntoView` 가 그 칸을 굴리면 굴러간 만큼을 프레임마다
- *    대화의 스크롤러에 넘기고, 칸이 멈추면 제자리로 돌린다(`shouldRecenter`). 굴러가는 도중에 돌리면 브라우저의 부드러운 스크롤이 끊긴다.
+ *    대화의 스크롤러에 넘기고, 칸이 멈추면 제자리로 되돌린다(`shouldRecenter`). 굴러가는 도중에 실행하면 브라우저의 부드러운 스크롤이 끊긴다.
  * ⚠ 사각형은 모두 창(viewport)의 좌표로 받는다. 가두는 칸은 층의 왼쪽 위에서, 화면은 가두는 칸의 왼쪽 위에서 잰 값으로 돌려준다.
  */
 export interface Box
@@ -66,9 +66,9 @@ export const inlinePlacement = (slot: Box, clips: ReadonlyArray<Box>, origin: Bo
 export const IDLE_FRAMES = 8;
 
 /**
- * 가두는 칸을 제자리(`SCROLL_REST`)로 돌릴 때인가. 칸이 멈췄거나(`idleFrames`), 끝에 가까워 더 굴리지 못할 때다.
+ * 가두는 칸을 제자리(`SCROLL_REST`)로 실행할 때인가. 칸이 멈췄거나(`idleFrames`), 끝에 가까워 더 굴리지 못할 때다.
  *
- * ⚠ 굴러가는 도중에는 돌리지 않는다. 스크롤 위치를 고치면 브라우저가 휠의 부드러운 스크롤을 멈춰 대화가 덜 굴러간다.
+ * ⚠ 굴러가는 도중에는 실행하지 않는다. 스크롤 위치를 고치면 브라우저가 휠의 부드러운 스크롤을 멈춰 대화가 덜 굴러간다.
  */
 export const shouldRecenter = (scrollTop: number, idleFrames: number): boolean =>
     scrollTop !== SCROLL_REST && (idleFrames >= IDLE_FRAMES || Math.abs(scrollTop - SCROLL_REST) > SCROLL_REST / 2);
