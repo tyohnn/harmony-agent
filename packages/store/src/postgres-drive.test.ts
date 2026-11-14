@@ -49,12 +49,12 @@ const seeded = async (): Promise<Seeded> =>
     await client.query("insert into os.drive_space (id, tenant_id, kind, created_at) values ($1, $2, 'org', now())", [spaceId, TENANT]);
     await client.query(
         `insert into os.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, author, created_at) values
-         ($1, $3, $4, $5, '가이드.md', 1, 'created', '첫 버전', $6, '2026-11-05T00:01:00Z'),
-         ($2, $3, $4, $5, '가이드.md', 2, 'modified', '둘째 버전', $6, '2026-11-05T00:02:00Z')`,
+         ($1, $3, $4, $5, '가이드.md', 1, 'created', '첫 판', $6, '2026-11-05T00:01:00Z'),
+         ($2, $3, $4, $5, '가이드.md', 2, 'modified', '둘째 판', $6, '2026-11-05T00:02:00Z')`,
         [versions[0], versions[1], spaceId, TENANT, fileId, JSON.stringify(author)],
     );
     await client.query(
-        "insert into os.drive_file (space_id, tenant_id, file_id, path, content, version, author, updated_at) values ($1, $2, $3, '가이드.md', '둘째 버전', 2, $4, '2026-11-05T00:02:00Z')",
+        "insert into os.drive_file (space_id, tenant_id, file_id, path, content, version, author, updated_at) values ($1, $2, $3, '가이드.md', '둘째 판', 2, $4, '2026-11-05T00:02:00Z')",
         [spaceId, TENANT, fileId, JSON.stringify(author)],
     );
     await client.end();
@@ -85,7 +85,7 @@ describe.skipIf(url === undefined)("Postgres DB 의 옮기기", () =>
         const { store, spaceId, fileId, versions } = await seeded();
         const second = blob(spaceId, fileId, "2");
 
-        expect(await store.readDriveFile(TENANT, spaceId, "가이드.md")).toMatchObject({ fileId, size: 10, mediaType: "text/markdown", body: { kind: "inline", text: "둘째 버전" } });
+        expect(await store.readDriveFile(TENANT, spaceId, "가이드.md")).toMatchObject({ fileId, size: 10, mediaType: "text/markdown", body: { kind: "inline", text: "둘째 판" } });
         expect(await store.moveDriveVersion(TENANT, spaceId, versions[0], blob(spaceId, fileId, "1"))).toBe(true);
         expect((await store.readDriveFile(TENANT, spaceId, "가이드.md"))?.body.kind).toBe("inline");
         expect(await store.moveDriveVersion(TENANT, spaceId, versions[1], second)).toBe(true);
@@ -100,7 +100,7 @@ describe.skipIf(url === undefined)("Postgres DB 의 옮기기", () =>
     {
         const { store, spaceId, fileId, versions } = await seeded();
 
-        expect((await store.listInlineDriveVersions(TENANT, 10)).map((version) => [version.id, version.fileId, version.text])).toEqual([[versions[0], fileId, "첫 버전"], [versions[1], fileId, "둘째 버전"]]);
+        expect((await store.listInlineDriveVersions(TENANT, 10)).map((version) => [version.id, version.fileId, version.text])).toEqual([[versions[0], fileId, "첫 판"], [versions[1], fileId, "둘째 판"]]);
         expect((await store.listInlineDriveVersions(TENANT, 1)).map((version) => version.id)).toEqual([versions[0]]);
         expect(await store.listInlineDriveVersions(OTHER, 10)).toEqual([]);
         expect(await store.moveDriveVersion(OTHER, spaceId, versions[0], blob(spaceId, fileId, "4"))).toBe(false);
