@@ -5,7 +5,7 @@ import { openTeamDetails } from "./helpers";
 
 /**
  * 11b 의 완료 조건. 배포 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
- * 폴더를 고쳐 v2 로 저장한 뒤, 판을 선택하고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 선택해 넣으면 새 팀의 채널에
+ * 폴더를 고쳐 v2 로 저장한 뒤, 버전을 선택하고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 선택해 넣으면 새 팀의 채널에
  * 팀원의 소개가 서고, 그 팀의 템플릿으로 프로젝트를 연다. 넣은 팀과 연 프로젝트의 목적은 칸을 채운 글이다(2026-11-06).
  *
  * ⚠ 팀과 배포는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 잰다.
@@ -115,7 +115,7 @@ test.describe("팀 템플릿", () =>
         await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: "폴더" }).fill("원고");
         await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: "폴더" }).press("Enter");
 
-        // 새 판으로 저장하면 v2 가 최신이고, v1 을 선택하면 읽기만 한다
+        // 새 버전으로 저장하면 v2 가 최신이고, v1 을 선택하면 읽기만 한다
         await page.locator('[data-slot="save-bar"]').getByRole("button", { name: "새 버전으로 저장" }).click();
         await expect(page.getByText("새 버전으로 저장했어요 · v2")).toBeVisible();
         await page.getByRole("tab", { name: "구성" }).click();
@@ -136,7 +136,7 @@ test.describe("팀 템플릿", () =>
             await page.screenshot({ path: `${SHOTS}/template-config.png`, fullPage: true });
         }
 
-        // 판 내력: v1 → v2 의 차이
+        // 버전 내력: v1 → v2 의 차이
         await page.getByRole("tab", { name: "버전 기록" }).click();
 
         const diff = page.getByRole("region", { name: "두 버전의 차이" });

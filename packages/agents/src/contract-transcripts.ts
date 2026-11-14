@@ -5,9 +5,9 @@ import type { Store } from "./store";
 import type { TranscriptEntry } from "./store-transcripts";
 
 /**
- * 장부 계약 가운데 SDK 의 대화 기록(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 SDK 의 대화 기록(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 기록이 그 조직의 세션 아래에 서는지 · 같은 `uuid` 를 한 번만 쌓는지 · 쌓은 차례대로 돌려주는지만 지킨다. 어느 SDK 세션을 이어 갈지는 커널이 정한다.
+ * ⚠ DB 는 기록이 그 조직의 세션 아래에 서는지 · 같은 `uuid` 를 한 번만 쌓는지 · 쌓은 차례대로 돌려주는지만 지킨다. 어느 SDK 세션을 이어 갈지는 커널이 정한다.
  */
 const id = (): string => crypto.randomUUID();
 

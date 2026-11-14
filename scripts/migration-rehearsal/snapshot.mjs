@@ -50,7 +50,7 @@ const remoteQuery = (query) =>
 
 const CATALOG_SCHEMAS_SQL = (list) => [...list].map(quoteLiteral).join(", ");
 
-/** 원격의 장부 */
+/** 원격의 DB */
 export const remoteLedger = () => remoteQuery("select version from supabase_migrations.schema_migrations order by 1").map((row) => row.version);
 
 /** 행을 받을 표와 칸, 칸에 걸린 목록 CHECK, 문자 칸 사이의 외래 키 */
@@ -118,7 +118,7 @@ export const OBJECTS_SQL = (excluded) => `
      where p.prokind in ('f', 'p') and n.nspname not in (${excluded}) and n.nspname not like 'pg\\_%'
        and not exists (select 1 from pg_depend e where e.objid = p.oid and e.deptype = 'e')`;
 
-/** auth · storage 의 Supabase 표는 drift 에서 뺀다. 판이 로컬과 호스팅에서 다를 뿐 우리가 만든 것이 아니다 */
+/** auth · storage 의 Supabase 표는 drift 에서 뺀다. 버전이 로컬과 호스팅에서 다를 뿐 우리가 만든 것이 아니다 */
 export const DRIFT_EXCLUDED = CATALOG_SCHEMAS_SQL(new Set([...SYSTEM_SCHEMAS, "auth", "storage"]));
 
 const PAGE_ROWS = 1000;

@@ -11,7 +11,7 @@ export interface OrgUsage
 {
     /** 처음 설치한 때(ISO) */
     readonly installedAt: string;
-    /** 지금 실행되고 있는 판 */
+    /** 지금 실행되고 있는 버전 */
     readonly versionId: string;
     readonly calls: ReadonlyArray<ToolCallFact>;
 }

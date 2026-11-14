@@ -14,11 +14,11 @@ import { AppAuthError, scopeChallengeOf, withAppClient, type AppSession, type Au
 /**
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
  *
- * ⚠ **설치한 앱은 장부(`config.store` 의 설치한 앱 표)에 둔다.** 12단계까지는 조직마다 파일 하나였는데, 배포한 창(Vercel)의 함수는 파일을
+ * ⚠ **설치한 앱은 DB(`config.store` 의 설치한 앱 표)에 둔다.** 12단계까지는 조직마다 파일 하나였는데, 배포한 창(Vercel)의 함수는 파일을
  *    남기지 않아 설치가 사라졌다. 테넌트 하나 · 앱 번호 하나에 한 줄이고, 목록은 처음 설치한 턴이다.
- * ⚠ **지난 파일은 처음 읽을 때 장부로 옮긴다**(`importLegacyApps`). 로컬 조직은 `.sessions/apps.json`, 다른 조직은 `.sessions/apps.<조직>.json`
- *    이다. 장부에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 장부에서 삭제한 앱이 파일에서 다시 살아나지 않는다.
- *    메모리 장부(테스트 · 장부를 넣지 않은 서버)는 옮기지 않는다. 테스트가 저장소의 `.sessions` 를 읽거나 옮기지 않게 한다.
+ * ⚠ **지난 파일은 처음 읽을 때 DB 로 옮긴다**(`importLegacyApps`). 로컬 조직은 `.sessions/apps.json`, 다른 조직은 `.sessions/apps.<조직>.json`
+ *    이다. DB 에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 DB 에서 삭제한 앱이 파일에서 다시 살아나지 않는다.
+ *    메모리 DB(테스트 · DB 를 넣지 않은 서버)는 옮기지 않는다. 테스트가 저장소의 `.sessions` 를 읽거나 옮기지 않게 한다.
  * ⚠ **MCP 클라이언트는 호출할 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
  *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 프레임이 있는 도구를 낸다.
@@ -29,11 +29,11 @@ import { AppAuthError, scopeChallengeOf, withAppClient, type AppSession, type Au
  */
 const TIMEOUT_MS = 8_000;
 
-/** 12단계까지 설치한 앱을 두던 파일. 장부로 옮긴 뒤에는 `.imported` 가 붙는다 */
+/** 12단계까지 설치한 앱을 두던 파일. DB 로 옮긴 뒤에는 `.imported` 가 붙는다 */
 export const legacyAppsFile = (root: string, tenantId: string): string =>
     join(root, ".sessions", tenantId === LOCAL_TENANT.id ? "apps.json" : `apps.${tenantId}.json`);
 
-// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 장부마다 · 조직마다 한 번만 옮긴다. 실패하면 삭제해 다음 부름이 다시 옮긴다
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 DB 마다 · 조직마다 한 번만 옮긴다. 실패하면 삭제해 다음 부름이 다시 옮긴다
 const holder = globalThis as typeof globalThis & { osPlaygroundLegacyApps?: WeakMap<Store, Map<string, Promise<void>>> };
 
 const imports = (store: Store): Map<string, Promise<void>> =>
@@ -60,7 +60,7 @@ const readLegacy = (file: string): unknown =>
 };
 
 /**
- * 지난 파일의 앱을 장부로 옮긴다. 파일에 적힌 턴이 설치한 턴이라서 1밀리초씩 늦춘 때로 적는다. 옮긴 파일은 `.imported` 를 붙여 남긴다.
+ * 지난 파일의 앱을 DB 로 옮긴다. 파일에 적힌 턴이 설치한 턴이라서 1밀리초씩 늦춘 때로 적는다. 옮긴 파일은 `.imported` 를 붙여 남긴다.
  * 다른 프로세스가 먼저 옮겨 파일이 없으면 아무것도 하지 않는다.
  */
 const moveLegacyApps = async (config: KernelConfig, now: Date): Promise<void> =>
@@ -92,7 +92,7 @@ const moveLegacyApps = async (config: KernelConfig, now: Date): Promise<void> =>
     }
 };
 
-/** 그 조직의 지난 파일을 아직 옮기지 않았으면 옮긴다. 메모리 장부는 옮기지 않는다 */
+/** 그 조직의 지난 파일을 아직 옮기지 않았으면 옮긴다. 메모리 DB 는 옮기지 않는다 */
 export const importLegacyApps = async (config: KernelConfig, now: Date = new Date()): Promise<void> =>
 {
     if (config.store.kind === "memory")

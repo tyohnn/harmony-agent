@@ -45,7 +45,7 @@ const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app
 
 const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String), holder: Schema.optionalKey(Schema.String) });
 
-/** 주는 주인을 장부의 키로. `me` 는 호출한 사람의 줄이고, 비우면 조직 공개 줄이다 */
+/** 주는 주인을 DB 의 키로. `me` 는 호출한 사람의 줄이고, 비우면 조직 공개 줄이다 */
 const holderOf = (given: string | null | undefined, kernel: KernelConfig): string =>
 {
     if (given === "me")

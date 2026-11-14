@@ -27,9 +27,9 @@ import { seal, unseal } from "./vault";
  * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포가 환경을 가리킨다. 세션은 그
  * 세션이 실행된 환경을 적는다: 배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을(`session-spec.ts`), 배포 없는 세션은 조직의 기본 환경을 적는다.
  *
- * ⚠ 조직은 호출한 쪽이 경계에서 넘긴 설정(`config.tenantId`)이다(12단계). 사람이면 관문이, 시스템이면 장부의 줄이 정했다.
+ * ⚠ 조직은 호출한 쪽이 경계에서 넘긴 설정(`config.tenantId`)이다(12단계). 사람이면 관문이, 시스템이면 DB 의 줄이 정했다.
  * ⚠ **기본 환경은 처음 호출할 때 선다**(`defaultEnvironmentOf`). 조직을 세우는 자리(로컬 테넌트 · 템플릿을 넣는 조직)가 여럿이라 그 자리마다
- *    호출하지 않고, 기본 환경이 필요한 곳(배포 없는 세션 · 환경을 선택하지 않은 고용 · 목록)에서 세운다. 장부가 조직마다 하나로 지킨다.
+ *    호출하지 않고, 기본 환경이 필요한 곳(배포 없는 세션 · 환경을 선택하지 않은 고용 · 목록)에서 세운다. DB 가 조직마다 하나로 지킨다.
  * ⚠ 검사(`environmentIssues`)에 걸리면 만들지도 고치지도 않고 고칠 곳을 돌려준다. Managed Agents 가 400 으로 막는 자리다.
  * ⚠ 환경을 고쳐도 이미 떠 있는 컴퓨터는 그대로다. 옛 설정인지는 `computers.ts` 가 알린다.
  */
@@ -49,7 +49,7 @@ export const listEnvironments = async (config: KernelConfig): Promise<ReadonlyAr
 
 export const getEnvironment = async (id: string, config: KernelConfig): Promise<Environment | undefined> => config.store.getEnvironment(config.tenantId, id);
 
-/** 배포가 가리키는 환경. 비었으면(파일 장부의 옛 줄) 조직의 기본 환경이다 */
+/** 배포가 가리키는 환경. 비었으면(파일 DB 의 옛 줄) 조직의 기본 환경이다 */
 export const environmentOfDeployment = async (deployment: Pick<Instance, "environmentId">, config: KernelConfig): Promise<Environment> =>
     (deployment.environmentId === undefined ? undefined : await config.store.getEnvironment(config.tenantId, deployment.environmentId)) ?? defaultEnvironmentOf(config);
 
@@ -153,7 +153,7 @@ export const createEnvironment = async (draft: EnvironmentDraft, config: KernelC
         return sealed;
     }
 
-    // ⚠ 값이 든 초안의 비밀은 장부로 넘기지 않는다. 봉인한 모양만 넘긴다
+    // ⚠ 값이 든 초안의 비밀은 DB 로 넘기지 않는다. 봉인한 모양만 넘긴다
     const { secrets: _plain, ...fields } = clean;
 
     const createdBy = config.principal.kind === "person" ? config.principal.userId : undefined;
@@ -285,7 +285,7 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
     }
 
     const open = (sealed: string, slot: string): string | undefined => (vault.ok ? unseal(vault.keys, sealed, secretContextOf(config.tenantId, id, slot)) : undefined);
-    // ⚠ 저장할 때의 이름 · 호스트 규칙을 실을 때 한 번 더 건다(규칙이 생기기 전의 줄 · 장부에 바로 적힌 줄)
+    // ⚠ 저장할 때의 이름 · 호스트 규칙을 실을 때 한 번 더 건다(규칙이 생기기 전의 줄 · DB 에 바로 적힌 줄)
     const env = stored.env_vars.flatMap(({ name, sealed }): Array<[string, string]> =>
     {
         const value = envNameUsable(name) ? open(sealed, `env:${name}`) : undefined;

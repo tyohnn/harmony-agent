@@ -7,9 +7,9 @@ import { OpenRule, validMediaPattern, validOpenPattern } from "./link";
  *
  * ⚠ **MCP 서버는 ChatGPT 와 Claude 에 붙이던 것을 그대로 쓴다.** 도구의 `_meta.ui.resourceUri`(MCP Apps)나
  *    `openai/outputTemplate`(ChatGPT)이 화면 프레임을 가리키면 그 화면이 대화 안에 선다. 여기서 더 적는 것은 우리가 주는 둘이다.
- *    - 웹훅(`webhook`): 장부에 이벤트가 덧붙을 때 종류와 번호만 실어 보낸다. 내용은 앱이 읽기 API 로 가져간다(`webhooks.ts`).
+ *    - 웹훅(`webhook`): DB 에 이벤트가 덧붙을 때 종류와 번호만 실어 보낸다. 내용은 앱이 읽기 API 로 가져간다(`webhooks.ts`).
  *    - 권한(`permissions`): 읽기 API 가 돌려주는 범위와 화면이 할 수 있는 일을 정한다.
- * ⚠ **훅은 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어(승인 · 녹취)에만 쓴다. 앱이 필요한 것은 장부에 쌓인 대화다.
+ * ⚠ **훅은 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어(승인 · 녹화)에만 쓴다. 앱이 필요한 것은 DB 에 쌓인 대화다.
  * ⚠ 앱 번호는 클로드 코드의 도구 이름(`mcp__<번호>__<도구>`)에 그대로 들어간다. 그래서 소문자 · 숫자 · 하이픈만 받는다.
  */
 export const WEBHOOK_EVENTS = ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] as const;
@@ -25,9 +25,9 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  * |---|---|
  * | `conversation.read` | 읽기 API 가 그 앱의 도구가 호출된 턴의 사람 말과 답까지 돌려준다. 없으면 그 앱의 도구 호출과 답만 돌려준다 |
  * | `memory.read` | 앱을 호출한 배포의 메모리를 읽는다(9단계) |
- * | `memory.write` | 앱을 호출한 배포의 메모리 가운데 그 앱의 폴더(`apps/<앱>/`)에 쓴다. 판의 쓴 이는 앱이다(9단계) |
+ * | `memory.write` | 앱을 호출한 배포의 메모리 가운데 그 앱의 폴더(`apps/<앱>/`)에 쓴다. 버전의 쓴 이는 앱이다(9단계) |
  * | `drive.read` | 앱을 호출한 배포가 읽을 수 있는 드라이브 공간을 읽는다(9단계) |
- * | `drive.write` | 앱을 호출한 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다(9단계) |
+ * | `drive.write` | 앱을 호출한 배포가 쓸 수 있는 공간에 새 버전을 쓴다. 버전의 쓴 이는 앱이다(9단계) |
  * | `notify` | 조직 사람들의 받은편지함에 알림을 올린다(9단계) |
  * | `schedule` | 앱을 호출한 배포를 정한 때에 한 번 실행한다(9단계) |
  * | `agent.wake` | 앱의 MCP Events 로 배포를 실행한다(8b). 사람이 배포마다 받을 이벤트를 선택해 구독해야 실행하고, 없으면 구독하지 못한다 |

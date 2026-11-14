@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { allowRulesOf, RULE_LIMITS, ruleText } from "./permission-rule";
 
 /**
- * 「항상 허용」의 규칙(`docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
- * 실행기가 보낸 SDK 의 제안에서 장부에 적을 규칙을 선택하고, 다음 턴의 설정에 실을 글로 옮긴다.
+ * 「항상 허용」의 규칙(`docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-DB에-자리와-사람마다-둔다.md`).
+ * 실행기가 보낸 SDK 의 제안에서 DB 에 적을 규칙을 선택하고, 다음 턴의 설정에 실을 글로 옮긴다.
  */
 const allow = (...rules: ReadonlyArray<unknown>): unknown => ({ type: "addRules", behavior: "allow", destination: "localSettings", rules });
 

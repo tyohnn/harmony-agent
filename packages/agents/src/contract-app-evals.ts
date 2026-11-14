@@ -4,9 +4,9 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 평가 케이스와 평가 실행(7d-4). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 평가 케이스와 평가 실행(7d-4). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 전역 표라 테스트마다 묶음 · 판을 새로 짓는다.
+ * ⚠ 전역 표라 테스트마다 묶음 · 버전을 새로 짓는다.
  */
 const fresh = (): string => crypto.randomUUID();
 

@@ -9,12 +9,12 @@ import { findRoot } from "../config";
 import { createNormalizer } from "../normalize";
 
 /**
- * 실물 녹취 `20261106-005657`: 마케팅 팀의 팀원 카피 배포를 사람이 DM 으로 불러 「마케팅 팀의 드라이브 공간에 메모.md 를 만들어 「가을 캠페인은
+ * 실물 녹화 `20261106-005657`: 마케팅 팀의 팀원 카피 배포를 사람이 DM 으로 불러 「마케팅 팀의 드라이브 공간에 메모.md 를 만들어 「가을 캠페인은
  * 10월에 연다」 한 줄을 써 줘.」를 Haiku 5.5 · 낮음 · 자동으로 한 번 돌려 떴다($0.0038). DM 의 에이전트가 더 넓은 자리(팀 공간)에 쓰려 하면
- * 권한 방식이 「자동」이어도 PreToolUse 훅의 「묻기」로 DM 을 연 사람에게 묻고, 허락한 호출만 쓰는지 본다(2026-11-06). 녹취를 뜰 때 승인은 곧바로
+ * 권한 방식이 「자동」이어도 PreToolUse 훅의 「묻기」로 DM 을 연 사람에게 묻고, 허락한 호출만 쓰는지 본다(2026-11-06). 녹화를 뜰 때 승인은 곧바로
  * 허락으로 답했다.
  *
- * ⚠ 녹취를 다시 뜨면 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
+ * ⚠ 녹화를 다시 뜨면 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const FILE = "20261106-005657.jsonl";
 
@@ -27,7 +27,7 @@ const load = (): Recording =>
 
     if (!decoded.ok)
     {
-        throw new Error(`녹취를 읽지 못했다: ${FILE}`);
+        throw new Error(`녹화를 읽지 못했다: ${FILE}`);
     }
 
     return decoded.recording;
@@ -35,7 +35,7 @@ const load = (): Recording =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 녹취의 `raw` 는 SDK 가 낸 메시지를 그대로 적은 것이다. 모양은 SDK 가 정했으므로 여기서 그 타입으로 읽는다 */
+/** 녹화의 `raw` 는 SDK 가 낸 메시지를 그대로 적은 것이다. 모양은 SDK 가 정했으므로 여기서 그 타입으로 읽는다 */
 const asMessage = (raw: unknown): SDKMessage | undefined => (isRecord(raw) && "type" in raw ? (raw as SDKMessage) : undefined);
 
 const recording = load();
@@ -48,7 +48,7 @@ const returned = (toolUseId: string): unknown =>
     return found?.kind === "tool.returned" ? JSON.parse(found.output) : undefined;
 };
 
-describe("실물 녹취 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM 을 연 사람에게 묻는다", () =>
+describe("실물 녹화 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM 을 연 사람에게 묻는다", () =>
 {
     it("권한 방식은 자동이고, 턴을 시작한 사람은 DM 을 연 사람이다", () =>
     {
@@ -81,7 +81,7 @@ describe("실물 녹취 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM
         expect(fold(events).turns.find((turn) => turn.kind === "approval")).toMatchObject({ widening: { place: "space", name: "마케팅" }, decision: "allow" });
     });
 
-    it("허락한 뒤 처리기가 그 공간에 새 판 1 을 쓰고 턴이 2센트 안에서 끝난다", () =>
+    it("허락한 뒤 처리기가 그 공간에 새 버전 1 을 쓰고 턴이 2센트 안에서 끝난다", () =>
     {
         const write = calls.find((call) => call.name === "mcp__os__drive_write");
         const view = fold(events);
@@ -91,7 +91,7 @@ describe("실물 녹취 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM
         expect(view.result?.costUsd).toBeLessThan(0.02);
     });
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
+    it("녹화의 SDK 메시지를 다시 옮기면 녹화에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
 

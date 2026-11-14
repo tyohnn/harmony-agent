@@ -71,16 +71,16 @@ export interface RealTurn
      * 주지 않으면(테스트 · `KERNEL_TURN_PROXY=off`) 모델의 키를 실행기의 환경으로, 앱의 키를 MCP 머리로 준다
      */
     readonly proxy?: OpenedProxy;
-    /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
+    /** DM 에서 더 넓은 자리에 쓰기의 허락 DB(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
     readonly widening?: WideningGate;
     /**
-     * 이 턴을 시작한 사람이 이 자리에서 「항상 허용」으로 허락해 둔 규칙과, 이 턴에서 허락한 규칙을 장부에 적는 길(`permission-rules.ts`).
+     * 이 턴을 시작한 사람이 이 자리에서 「항상 허용」으로 허락해 둔 규칙과, 이 턴에서 허락한 규칙을 DB 에 적는 길(`permission-rules.ts`).
      * 시작한 사람이 없는 턴(시스템이 실행한 턴)에는 주지 않는다
      */
     readonly rules?: TurnRules;
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 턴 앞에 받고 턴 끝에 올린다 */
     readonly drive?: SeatDrive;
-    /** 대화 기록을 옮겨 적을 그 세션의 장부(`transcripts.ts`). 주면 실행기가 SDK 의 `sessionStore` 로 기록을 장부에 적고 `resume` 도 장부에서 한다 */
+    /** 대화 기록을 옮겨 적을 그 세션의 DB(`transcripts.ts`). 주면 실행기가 SDK 의 `sessionStore` 로 기록을 DB 에 적고 `resume` 도 DB 에서 한다 */
     readonly transcripts?: TurnTranscripts;
     /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
@@ -143,7 +143,7 @@ export const skillOptions = (turn: Pick<RealTurn, "definition">): { skills?: Arr
 /**
  * 모델 입력의 글. 채널의 브리핑 → 같은 커넥터의 연결 목록(`app-turn.ts` 의 `note`) → 사람의 메시지 턴이다.
  *
- * ⚠ 둘 다 사람의 메시지 쪽에 붙어 캐시한 앞머리(시스템 · 도구)를 흔들지 않는다. `user.said` 에는 적지 않아 재생이 같은 말로 녹취를 찾는다.
+ * ⚠ 둘 다 사람의 메시지 쪽에 붙어 캐시한 앞머리(시스템 · 도구)를 흔들지 않는다. `user.said` 에는 적지 않아 재생이 같은 말로 녹화를 찾는다.
  */
 export const modelText = (said: string, briefing: string | undefined, note: string | undefined): string =>
     [briefing, note, said].filter((part): part is string => part !== undefined).join("\n\n");
@@ -323,7 +323,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                         break;
                     }
 
-                    // ⚠ 훅의 답은 창구의 장부에 호출을 적은 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 호출한다
+                    // ⚠ 훅의 답은 창구의 DB 에 호출을 적은 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 호출한다
                     void hookAnswer(context, turn, message.name, message.input)
                         .catch((error: unknown) =>
                         {

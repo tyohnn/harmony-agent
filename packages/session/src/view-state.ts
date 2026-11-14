@@ -92,7 +92,7 @@ export type Turn =
         readonly toolName: string;
         readonly input: Readonly<Record<string, unknown>>;
         readonly canAlwaysAllow: boolean;
-        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 질문에는 없다 */
+        /** 「항상 허용」으로 답하면 DB 에 적힐 규칙(2026-11-11). 그 전의 질문에는 없다 */
         readonly rules?: ReadonlyArray<AllowRule>;
         readonly decision?: Decision;
         /** 그 턴을 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 턴이면 없다 */

@@ -4,7 +4,7 @@ import type { KernelConfig } from "./config";
 
 /**
  * 채널 입력칸의 `@` 후보(2026-11-09). 호출하는 사람의 자리에서 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트를 선택한다. 규칙은 도메인의
- * `mentionCandidatesOf` 가 갖고, 여기서는 장부를 읽어 넘기기만 한다.
+ * `mentionCandidatesOf` 가 갖고, 여기서는 DB 를 읽어 넘기기만 한다.
  *
  * ⚠ 볼 수 없는 채널인지는 호출하는 쪽(`channelFeed`)이 먼저 가린다.
  */

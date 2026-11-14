@@ -67,7 +67,7 @@ describe("실물 턴의 시스템 도구", () =>
         expect(await systemTurn(await sessionInLedger(config), undefined, config)).toBeUndefined();
     });
 
-    it("재생에서는 replays 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 호출하고, 그 도구를 받지 않는 배포 · 배포 없는 세션에는 호출하지 않는다", async () =>
+    it("재생에서는 replays 를 켠 도구만 녹화의 입력으로 지금의 세션의 자격으로 처리기를 다시 호출하고, 그 도구를 받지 않는 배포 · 배포 없는 세션에는 호출하지 않는다", async () =>
     {
         const calls: Array<[string, unknown, string]> = [];
         const tool = (name: string, access: "deployment" | "coordinator", replays: boolean): SystemTool => defineTool({
@@ -85,14 +85,14 @@ describe("실물 턴의 시스템 도구", () =>
             },
         });
         const tools = [tool("note.write", "deployment", false), tool("note.report", "coordinator", true)];
-        const called = (name: string): ToolCalled => ({ kind: "tool.called", toolUseId: name, name: sdkToolName(name), input: { title: "녹취의 입력" } });
+        const called = (name: string): ToolCalled => ({ kind: "tool.called", toolUseId: name, name: sdkToolName(name), input: { title: "녹화의 입력" } });
         const leadSession = await sessionInLedger(config, cast.lead);
         const lead = await replayedTools(leadSession, cast.lead, config, tools);
 
         await lead?.(called("note.write"));
         await lead?.(called("note.report"));
 
-        expect(calls).toEqual([["note.report", { title: "녹취의 입력" }, leadSession]]);
+        expect(calls).toEqual([["note.report", { title: "녹화의 입력" }, leadSession]]);
         expect(await replayedTools(await sessionInLedger(config, cast.copy), cast.copy, config, tools)).toBeUndefined();
         expect(await replayedTools(await sessionInLedger(config), undefined, config, tools)).toBeUndefined();
     });

@@ -31,7 +31,7 @@ export const harmonyOf = async (config: KernelConfig): Promise<Instance | undefi
 /**
  * 하모니를 「전체」 팀의 팀원이자 팀 코디네이터로 세운다(2026-11-10). 이미 그렇다면 아무것도 바꾸지 않는다.
  *
- * ⚠ 장부를 바로 써서 커널의 `managed` 판정(`addTeamMember` · `setTeamLead`)을 지나지 않는 길은 여기 하나다.
+ * ⚠ DB 를 바로 써서 커널의 `managed` 판정(`addTeamMember` · `setTeamLead`)을 지나지 않는 길은 여기 하나다.
  */
 const seatInEveryone = async (harmony: Instance, config: KernelConfig, now: Date): Promise<void> =>
 {

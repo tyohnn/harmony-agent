@@ -13,11 +13,11 @@ import { sdkToolName } from "./registry";
 import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 
 /**
- * 실물 녹취 `20261105-042952`: 마케팅팀의 카피 배포가 연 세션에 「가을 캠페인 프로젝트의 드라이브 공간에 brief.md 를 만들어 캠페인
+ * 실물 녹화 `20261105-042952`: 마케팅팀의 카피 배포가 연 세션에 「가을 캠페인 프로젝트의 드라이브 공간에 brief.md 를 만들어 캠페인
  * 브리프를 세 줄로 써 줘.」를 Haiku 5.5 · 낮음 · 승인 요청으로 한 번 돌려 떴다($0.0026). 팀원 에이전트라 팀 공간과 공용 공간은
  * 읽기만 하고 프로젝트 공간에 쓴다.
  *
- * ⚠ 녹취를 다시 뜨면 아래의 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
+ * ⚠ 녹화를 다시 뜨면 아래의 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const FILE = "20261105-042952.jsonl";
 
@@ -30,7 +30,7 @@ const load = (): Recording =>
 
     if (!decoded.ok)
     {
-        throw new Error(`녹취를 읽지 못했다: ${FILE}`);
+        throw new Error(`녹화를 읽지 못했다: ${FILE}`);
     }
 
     return decoded.recording;
@@ -38,7 +38,7 @@ const load = (): Recording =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 녹취의 `raw` 는 SDK 가 낸 메시지를 그대로 적은 것이다. 모양은 SDK 가 정했으므로 여기서 그 타입으로 읽는다 */
+/** 녹화의 `raw` 는 SDK 가 낸 메시지를 그대로 적은 것이다. 모양은 SDK 가 정했으므로 여기서 그 타입으로 읽는다 */
 const asMessage = (raw: unknown): SDKMessage | undefined => (isRecord(raw) && "type" in raw ? (raw as SDKMessage) : undefined);
 
 const recording = load();
@@ -51,7 +51,7 @@ const returned = (toolUseId: string): unknown =>
     return found?.kind === "tool.returned" ? JSON.parse(found.output) : undefined;
 };
 
-describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴다", () =>
+describe("실물 녹화 · 배포의 세션이 드라이브에 브리프를 쓴다", () =>
 {
     it("os 서버가 프로세스 안 서버(sdk)로 붙어 연결되고, 모델의 도구 목록에 드라이브 도구 넷이 선다", () =>
     {
@@ -66,7 +66,7 @@ describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴�
         ]);
     });
 
-    it("모델은 공간 없이 drive_list 를 호출해 공간의 번호를 알아내고, 쓸 수 있다고 답한 프로젝트 공간에 drive_write 로 새 판 1 을 쓴다", () =>
+    it("모델은 공간 없이 drive_list 를 호출해 공간의 번호를 알아내고, 쓸 수 있다고 답한 프로젝트 공간에 drive_write 로 새 버전 1 을 쓴다", () =>
     {
         const os = calls.filter((call) => call.name.startsWith("mcp__os__"));
         const [first] = os;
@@ -95,7 +95,7 @@ describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴�
         expect(view.result?.costUsd).toBeLessThan(0.01);
     });
 
-    it("녹취에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
+    it("녹화에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
     {
         for (const call of calls.filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {
@@ -105,7 +105,7 @@ describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴�
         }
     });
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
+    it("녹화의 SDK 메시지를 다시 옮기면 녹화에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
 

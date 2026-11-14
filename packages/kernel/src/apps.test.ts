@@ -17,7 +17,7 @@ import { flushSession, forgetSessions, setSessionFlags, startSession, subscribe 
 import { widgetAction } from "./widgets";
 
 /**
- * 앱을 설치하고, 녹취를 재생한 세션에서 웹훅 · 읽기 API · 화면의 도구 호출 · 화면의 동작을 끝까지 잰다.
+ * 앱을 설치하고, 녹화를 재생한 세션에서 웹훅 · 읽기 API · 화면의 도구 호출 · 화면의 동작을 끝까지 잰다.
  * 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고, 같은 서버가 웹훅도 받는다.
  */
 let root = "";
@@ -168,7 +168,7 @@ afterAll(async () =>
 
 describe("앱", () =>
 {
-    it("설치한 앱은 장부에 남고, 같은 번호로 다시 설치하면 바뀌며, 삭제하면 빠진다", async () =>
+    it("설치한 앱은 DB 에 남고, 같은 번호로 다시 설치하면 바뀌며, 삭제하면 빠진다", async () =>
     {
         expect((await installApp(manifest([]), config)).ok).toBe(true);
         expect((await installApp(manifest(["conversation.read"]), config)).ok).toBe(true);
@@ -183,7 +183,7 @@ describe("앱", () =>
         expect(await listApps(config)).toEqual([]);
     });
 
-    it("녹취를 재생한 세션도 장부에 덧붙은 이벤트가 구독한 앱에 웹훅으로 간다. 훅은 가지 않고 본문에는 종류와 번호만 있다", async () =>
+    it("녹화를 재생한 세션도 DB 에 덧붙은 이벤트가 구독한 앱에 웹훅으로 간다. 훅은 가지 않고 본문에는 종류와 번호만 있다", async () =>
     {
         await installApp(manifest([]), config);
         hooks.length = 0;

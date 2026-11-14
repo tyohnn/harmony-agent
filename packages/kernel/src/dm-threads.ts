@@ -16,7 +16,7 @@ import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSe
  * ⚠ **여는 길은 둘이다.** 사람은 제 DM 의 답에서 연다(`openDmThread`). DM 의 에이전트는 시스템 도구 `thread.open` 을 맡을 이 없이 호출해 연다(`openThreadFromDm`, 2026-11-11 전에는 `dm.thread` 였다).
  * ⚠ **끝남은 그 스레드의 이벤트에서 읽는다**(`@os-playground/session` 의 `threadDone`). 에이전트가 `thread.done` 으로 끝낸 턴이 지나면 DM 에 알림을
  *    붙이고 쉬던 DM 을 실행한다. 사람이 「완료하기」를 누르면 알림만 붙이고 실행하지 않는다. 사람이 이미 그 대화에 있기 때문이다.
- * ⚠ 알림은 `channel.noted` 를 그대로 쓰고 `threadId` 에 스레드 세션의 번호를 싣는다. 녹취 파일에는 적지 않는다.
+ * ⚠ 알림은 `channel.noted` 를 그대로 쓰고 `threadId` 에 스레드 세션의 번호를 싣는다. 녹화 파일에는 적지 않는다.
  */
 export const DM_WAKE_TEXT = [
     "DM 에서 연 스레드가 끝났다는 알림이 왔다. 브리핑의 「끝난 스레드」에서 어느 스레드가 무엇을 마쳤는지 읽는다.",

@@ -6,7 +6,7 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
 /**
  * 조직 안의 채널 접근(12b). 채널 화면이 보일 호출하는 쪽의 처지(공개 여부 · 구성원인지 · 들어올 수 있는지)와 공개 채널에 들어오기.
  *
- * ⚠ **판정은 도메인의 `canSeeChannel` · `canCallAgents` · `canJoinChannel` 이다.** 이 파일은 명부를 읽어 넘기고, 들어오기를 장부의 팀원 ·
+ * ⚠ **판정은 도메인의 `canSeeChannel` · `canCallAgents` · `canJoinChannel` 이다.** 이 파일은 명부를 읽어 넘기고, 들어오기를 DB 의 팀원 ·
  *    초대로 옮긴다. 팀 채널에 들어오면 팀원이 되고, 프로젝트 채널에 들어오면 그 프로젝트에 따로 초대받은 이가 된다.
  * ⚠ 비공개 채널은 들어오는 길이 없다. 구성원이 팀 설정이나 프로젝트의 사람에서 더해 준다.
  * ⚠ 볼 수 없는 채널은 없는 채널이다(`undefined` · `missing`).

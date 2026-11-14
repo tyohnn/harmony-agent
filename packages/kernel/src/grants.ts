@@ -15,7 +15,7 @@ import { openClaims, sealClaims, serverSecret } from "./signing";
  *    `_meta["os-playground/session"]` 으로, 모델이 호출한 도구에는 MCP 요청의 머리(`x-os-playground-*`)로 준다. 웹훅에는 머리
  *    `x-os-playground-token` 으로 준다. 모양은 `{ id, token, messagesUrl, apiUrl }` 이다. `apiUrl` 은 9단계의 앱 API(메모리 · 드라이브 ·
  *    알림 · 재실행)가 서는 자리다(`app-api.ts`).
- * ⚠ 읽는 범위는 앱이 지금 가진 권한이 정한다(`@os-playground/apps` 의 `conversationFor`, 동의는 `app-consent.ts`). 대화는 장부의 이벤트에서 읽는다.
+ * ⚠ 읽는 범위는 앱이 지금 가진 권한이 정한다(`@os-playground/apps` 의 `conversationFor`, 동의는 `app-consent.ts`). 대화는 DB 의 이벤트에서 읽는다.
  *    읽을 때마다 앱이 한 일(`conversation.read`)로 남긴다.
  */
 export { SESSION_META };

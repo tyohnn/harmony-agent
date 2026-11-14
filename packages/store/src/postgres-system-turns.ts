@@ -3,8 +3,8 @@ import { principalOf, type SystemTurnRecord, type SystemTurnStore } from "@os-pl
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 `os` 창구 턴 장부(`os.system_turn` · `system_turn_call` · `system_turn_approval`, `20261106009000`). `postgres-store.ts` 가 같은 풀을
- * 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 `os` 창구 턴 DB(`os.system_turn` · `system_turn_call` · `system_turn_approval`, `20261106009000`). `postgres-store.ts` 가 같은 풀을
+ * 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 호출과 허락은 그 조직의 턴을 선택하는 `select` 에서 넣으므로, 다른 조직의 턴 번호로는 넣는 줄이 없다.
  * ⚠ 꺼내기(`takeSystemCall` · `takeSystemApproval`)는 `delete … returning` 한 문장이다. 두 요청이 같은 줄을 함께 꺼내도 하나만 삭제한다.

@@ -50,7 +50,7 @@ describe("본보기 저장소 펼치기", () =>
         }
     });
 
-    it("본보기는 로컬(녹취 · 테스트 · 실물 한 번)에서만 펼치고 운영(Vercel)에서는 펼치지 않는다. KERNEL_SAMPLE_PROJECT 가 on · off 로 바꾼다", () =>
+    it("본보기는 로컬(녹화 · 테스트 · 실물 한 번)에서만 펼치고 운영(Vercel)에서는 펼치지 않는다. KERNEL_SAMPLE_PROJECT 가 on · off 로 바꾼다", () =>
     {
         expect(seedsSample({})).toBe(true);
         expect(seedsSample({ VERCEL: "1" })).toBe(false);

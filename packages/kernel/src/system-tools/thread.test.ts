@@ -13,7 +13,7 @@ import { systemTurn } from "./turn";
 import { THREAD_TOOLS, threadDone } from "./thread";
 
 /**
- * 스레드를 끝내는 시스템 도구(10c-5). 채널 스레드의 에이전트가 맡은 일을 마쳤다고 판단하면 결과 한두 줄로 `thread.done` 을 호출하고, 장부에 그 스레드가
+ * 스레드를 끝내는 시스템 도구(10c-5). 채널 스레드의 에이전트가 맡은 일을 마쳤다고 판단하면 결과 한두 줄로 `thread.done` 을 호출하고, DB 에 그 스레드가
  * 끝남으로 선다. 코디네이터에게 알리는 일은 그 턴이 끝날 때 커널이 한다(`channel-wake.test.ts`).
  *
  * 마케팅팀: 팀장(코디네이터) · 카피.
@@ -25,7 +25,7 @@ let channel: ChannelScope = { kind: "team", teamId: "" };
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
 
-/** 채널 본문의 메시지 하나와 그 아래 스레드에서 그 배포가 답한 세션 하나를 장부에 적는다 */
+/** 채널 본문의 메시지 하나와 그 아래 스레드에서 그 배포가 답한 세션 하나를 DB 에 적는다 */
 const threadSession = async (instanceId: string): Promise<{ readonly messageId: string; readonly sessionId: string }> =>
 {
     const messageId = randomUUID();

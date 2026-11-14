@@ -4,7 +4,7 @@ export interface SessionRecord
 {
     readonly id: string;
     readonly tenantId: string;
-    /** 녹취와 같은 머리. 첫 메시지 · 모델 · 연 시각 · SDK 판 · 실물인지 재생인지 */
+    /** 녹화와 같은 머리. 첫 메시지 · 모델 · 연 시각 · SDK 버전 · 실물인지 재생인지 */
     readonly header: RecordingHeader;
     readonly title?: string;
     readonly archived: boolean;
@@ -17,7 +17,7 @@ export interface SessionRecord
     readonly threadId?: string;
     /**
      * 세션이 실행된 환경(Managed Agents 의 `environment_id`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적는다.
-     * 13단계 전에 연 세션은 마이그레이션이 기본 환경으로 채웠고, 파일 장부의 옛 줄에는 없다
+     * 13단계 전에 연 세션은 마이그레이션이 기본 환경으로 채웠고, 파일 DB 의 옛 줄에는 없다
      */
     readonly environmentId?: string;
     /** 세션을 연 사람(12단계). 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트)과 12단계 전의 세션에는 없다 */
@@ -36,7 +36,7 @@ export interface SessionPatch
 }
 
 /**
- * 장부의 포트 가운데 세션과 그 이벤트. 이벤트는 덧붙이기만 하고, 턴은 덧붙인 순서다. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 세션과 그 이벤트. 이벤트는 덧붙이기만 하고, 턴은 덧붙인 순서다. `Store` 가 이 포트를 함께 든다.
  */
 export interface SessionRecordStore
 {

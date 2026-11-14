@@ -6,10 +6,10 @@ import { postgresAppStore } from "./postgres-app-store";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 앱 스토어 표(7c). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 앱 스토어 표(7c). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 전역 표라 tenant_id 로 좁히지 않는다. 누가 고칠 수 있는지는 커널이 판정한다.
- * ⚠ 유일 제약(사람 하나에 프로필 하나 · url_key · slug)에 걸리면 던지지 않고 메모리 장부와 같은 이유로 답한다. 제약의 이름으로 이유를 선택한다.
+ * ⚠ 유일 제약(사람 하나에 프로필 하나 · url_key · slug)에 걸리면 던지지 않고 메모리 DB 와 같은 이유로 답한다. 제약의 이름으로 이유를 선택한다.
  */
 interface PublisherRow
 {

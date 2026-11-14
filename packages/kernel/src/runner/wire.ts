@@ -10,7 +10,7 @@ import { TurnSpec } from "./spec";
  * ⚠ **실행기는 판정하지 않고 묻는다.** 훅(`hook`)과 승인(`permission`)은 번호를 달아 묻고, 서버의 답(`hook.answer` · `permission.answer`)을
  *    기다려 SDK 에 돌려준다. 무엇을 누가 정하는지는 `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md`
  *    의 「만들며 더 정한 것」 표에 있다.
- * ⚠ SDK 메시지 · 훅의 입력은 SDK 의 모양 그대로 싣는다(`Unknown`). 서버의 정규화(`normalize.ts`)가 읽고, 녹취에도 그대로 남는다.
+ * ⚠ SDK 메시지 · 훅의 입력은 SDK 의 모양 그대로 싣는다(`Unknown`). 서버의 정규화(`normalize.ts`)가 읽고, 녹화에도 그대로 남는다.
  */
 export const PreToolUseOutput = Schema.Struct({
     hookEventName: Schema.Literal("PreToolUse"),
@@ -29,7 +29,7 @@ export type HookOutput = typeof HookOutput.Type;
 /**
  * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려준다. `keepRules` 면 서버가 승인 카드에 보인 규칙(`rules`)만 그 턴 안에서 쓰이게(`session`) 돌려준다.
  * ⚠ 실행기가 들고 있던 SDK 의 제안(폴더 더하기 · 권한 방식 바꾸기 · 다른 도구의 규칙)은 돌려주지 않는다. 사람은 카드에 보인 것만 허락했다(2026-11-11).
- * 다음 턴에도 쓰일 규칙은 서버가 질문에 실려 온 제안(`suggestions`)에서 선택해 장부에 적고, 다음 턴의 명세에 싣는다(`../permission-rules.ts`).
+ * 다음 턴에도 쓰일 규칙은 서버가 질문에 실려 온 제안(`suggestions`)에서 선택해 DB 에 적고, 다음 턴의 명세에 싣는다(`../permission-rules.ts`).
  * ⚠ 에이전트의 객관식 질문(`AskUserQuestion`)을 허락할 때만 사람의 답(`answers`, 질문 → 답)을 싣는다. 실행기가 넣은 값에 붙인다.
  */
 export const PermissionAnswer = Schema.Union([
@@ -47,7 +47,7 @@ export type PermissionAnswer = typeof PermissionAnswer.Type;
 const DriveSource = Schema.Union([Schema.Struct({ url: Schema.String }), Schema.Struct({ data: Schema.String })]);
 
 /**
- * 드라이브 맞추기의 말(실행 구조 C-3). 실행기는 턴 앞에 디스크에 있는 판(`drive.have`)을 알리고 서버가 받을 것(`drive.pull`)을 답한다. 바이트는
+ * 드라이브 맞추기의 말(실행 구조 C-3). 실행기는 턴 앞에 디스크에 있는 버전(`drive.have`)을 알리고 서버가 받을 것(`drive.pull`)을 답한다. 바이트는
  * 서명한 주소(`url`, 실행기가 Storage 에서 바로 받는다)로 오고, 서명한 주소를 주지 않는 바이트 저장소(로컬)면 base64(`data`)로 실려 온다.
  * 턴 끝에는 바뀐 파일(`drive.changed`)을 올리고 서버가 파일마다의 결과(`drive.saved`)를 답한다.
  */
@@ -59,7 +59,7 @@ export const DrivePull = Schema.Struct({
 
 export type DrivePull = typeof DrivePull.Type;
 
-/** 올린 결과. `written` 은 새 판, `copied` 는 그사이 원본이 바뀌어 사본으로 올렸다, `held` 는 올리지 않았다 */
+/** 올린 결과. `written` 은 새 버전, `copied` 는 그사이 원본이 바뀌어 사본으로 올렸다, `held` 는 올리지 않았다 */
 export const DriveSaved = Schema.Struct({
     type: Schema.Literal("drive.saved"),
     results: Schema.Array(Schema.Union([
@@ -88,10 +88,10 @@ export const ToRunner = Schema.Union([
     Schema.Struct({ type: Schema.Literal("stop-task"), id: Schema.String, taskId: Schema.String }),
     DrivePull,
     DriveSaved,
-    /** 대화 기록을 장부에 적었는지(`transcript.append` 의 답). 적지 못했으면 SDK 가 다시 보낸다 */
+    /** 대화 기록을 DB 에 적었는지(`transcript.append` 의 답). 적지 못했으면 SDK 가 다시 보낸다 */
     Schema.Struct({ type: Schema.Literal("transcript.saved"), id: Schema.String, ok: Schema.Boolean }),
     /**
-     * 장부의 대화 기록(`transcript.load` 의 답). 적은 적이 없으면 `null` 이다. `legacy` 는 그 세션 아래 기록이 한 줄도 없다는 뜻이다(이 길 전에 연 세션).
+     * DB 의 대화 기록(`transcript.load` 의 답). 적은 적이 없으면 `null` 이다. `legacy` 는 그 세션 아래 기록이 한 줄도 없다는 뜻이다(이 길 전에 연 세션).
      * 그때만 실행기가 디스크의 기록으로 이어 간다
      */
     Schema.Struct({ type: Schema.Literal("transcript.loaded"), id: Schema.String, entries: Schema.NullOr(Schema.Array(Schema.Unknown)), legacy: Schema.optionalKey(Schema.Boolean) }),
@@ -120,7 +120,7 @@ export const FromRunner = Schema.Union([
     }),
     /**
      * 턴 끝에 잰 문맥. 결과 메시지 바로 뒤에 온다. 재지 못했으면 오지 않는다. `event` 는 실행기가 옮긴 `context.usage` 이벤트이고(서버가
-     * `SessionEvent` 로 다시 확인한다), `usage` 는 SDK 의 `getContextUsage()` 답 그대로다(녹취의 날것)
+     * `SessionEvent` 로 다시 확인한다), `usage` 는 SDK 의 `getContextUsage()` 답 그대로다(녹화의 날것)
      */
     Schema.Struct({ type: Schema.Literal("context"), event: Schema.Unknown, usage: Schema.Unknown }),
     Schema.Struct({ type: Schema.Literal("task.stopped"), id: Schema.String }),

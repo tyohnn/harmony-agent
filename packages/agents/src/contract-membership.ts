@@ -6,10 +6,10 @@ import type { NewInvitation } from "./organization";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 구성원 제거하기 · 역할과 초대(12c). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 구성원 제거하기 · 역할과 초대(12c). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 받은 것을 적고 참조를 지킨다. 누가 초대하고 빼는지, 마지막 소유자인지, 초대가 만료됐는지는 도메인(`organization.ts`)이 판정한다.
- * ⚠ 초대 받기와 취소는 한 번만 된다. 둘이 함께 받아도 하나만 받는 것이 장부의 몫이다.
+ * ⚠ DB 는 받은 것을 적고 참조를 지킨다. 누가 초대하고 빼는지, 마지막 소유자인지, 초대가 만료됐는지는 도메인(`organization.ts`)이 판정한다.
+ * ⚠ 초대 받기와 취소는 한 번만 된다. 둘이 함께 받아도 하나만 받는 것이 DB 의 몫이다.
  */
 const id = (): string => crypto.randomUUID();
 

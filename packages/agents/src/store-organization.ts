@@ -16,7 +16,7 @@ export interface TenantRow
 }
 
 /**
- * 장부의 포트 가운데 조직 · 사람 · 초대(12단계 · 12c). 조직을 가리지 않는 읽기는 관문과 사람 없이 실행되는 길만 쓴다. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 조직 · 사람 · 초대(12단계 · 12c). 조직을 가리지 않는 읽기는 관문과 사람 없이 실행되는 길만 쓴다. `Store` 가 이 포트를 함께 든다.
  */
 export interface OrganizationStore
 {
@@ -40,7 +40,7 @@ export interface OrganizationStore
 
     /**
      * 조직을 세운다. 조직의 「전체」 팀이 없으면 함께 세우고 조직의 사람을 모두 넣는다(`team.ts` 의 `EVERYONE_TEAM_NAME`).
-     * `now` 는 그 팀을 세운 때와 팀원이 된 때다. 주지 않으면 메모리 장부는 `LEDGER_EPOCH` 를, Postgres 는 DB 의 시각을 적는다
+     * `now` 는 그 팀을 세운 때와 팀원이 된 때다. 주지 않으면 메모리 DB 는 `LEDGER_EPOCH` 를, Postgres 는 DB 의 시각을 적는다
      */
     ensureTenant(tenant: Tenant, now?: string): Promise<void>;
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""녹취(recordings/*.jsonl)의 result 메시지에서 비용 · 토큰 · 시간을 모은다.
+"""녹화(recordings/*.jsonl)의 result 메시지에서 비용 · 토큰 · 시간을 모은다.
 같은 세션의 둘째 result 는 누계일 수 있어(findings 18줄), 앞 result 와의 차이(delta)도 함께 낸다.
 사용: python3 -I extract_recordings.py /home/user/os-playground/recordings > recordings.json
 """
@@ -49,7 +49,7 @@ def q(xs, p):
 def main_model(r):
     # 비용이 가장 큰 모델을 그 차례의 모델로 본다(자동 분류기의 Haiku 를 빼려고)
     m = max(r["models"].items(), key=lambda kv: kv[1]["cost"] or 0)[0] if r["models"] else "?"
-    # AI Gateway 를 지난 녹취는 "anthropic/claude-opus-5.5" 로 적힌다. 같은 모델로 묶는다
+    # AI Gateway 를 지난 녹화는 "anthropic/claude-opus-5.5" 로 적힌다. 같은 모델로 묶는다
     return m.replace("anthropic/", "").replace(".", "-")
 
 groups = {}

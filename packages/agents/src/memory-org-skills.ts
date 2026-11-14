@@ -3,7 +3,7 @@ import { statusOfNew, type OrgSkill, type SkillVersion } from "./skill";
 import type { OrgSkillStore } from "./store-org-skills";
 
 /**
- * 메모리 장부의 독립 스킬(2026-11-06). 붙이기는 2026-11-11 에 걷었다.
+ * 메모리 DB 의 독립 스킬(2026-11-06). 붙이기는 2026-11-11 에 걷었다.
  */
 const byteOrder = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
@@ -11,7 +11,7 @@ export const memoryOrgSkills = (state: LedgerState, save: () => void): OrgSkillS
 {
     const skillOf = (tenantId: string, id: string): OrgSkill | undefined => ofTenant(state.orgSkills, tenantId, id);
 
-    // ⚠ 폴더를 받기 전(2026-11-07)에 적은 판에는 `files` 가 없다. 빈 목록으로 읽는다
+    // ⚠ 폴더를 받기 전(2026-11-07)에 적은 버전에는 `files` 가 없다. 빈 목록으로 읽는다
     const versionsOf = (skillId: string): Array<SkillVersion> => (state.skillVersions[skillId] ?? []).map((row) => ({ ...row, files: row.files ?? [] }));
 
     return {
@@ -83,7 +83,7 @@ export const memoryOrgSkills = (state: LedgerState, save: () => void): OrgSkillS
                 status,
                 authoredBy: structuredClone(draft.authoredBy),
                 authoredAt: draft.now,
-                // ⚠ 사람이 올린 판은 올린 사람이 곧 승인한 사람이다
+                // ⚠ 사람이 올린 버전은 올린 사람이 곧 승인한 사람이다
                 ...(draft.authoredBy.type === "user" ? { decidedBy: draft.authoredBy.userId, decidedAt: draft.now } : {}),
             };
 

@@ -5,8 +5,8 @@ import { localConfig } from "../config";
 import { autoAllowed, catalogIssues, defineTool, mcpToolName, sdkToolName, toolsFor, type ToolCaller } from "./registry";
 
 /**
- * 시스템 도구의 장부. 도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.
- * 채널 도구(`channel.read` · `summary.update` 등)는 다음 단계가 같은 모양으로 장부에 더한다.
+ * 시스템 도구의 DB. 도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.
+ * 채널 도구(`channel.read` · `summary.update` 등)는 다음 단계가 같은 모양으로 DB 에 더한다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const caller: ToolCaller = { sessionId: "s1", instanceId: "i1" };
@@ -39,7 +39,7 @@ describe("시스템 도구의 이름", () =>
         expect(sdkToolName("thread.open")).toBe("mcp__os__thread_open");
     });
 
-    it("장부의 이름은 소문자 묶음.동작 꼴이고, MCP 이름으로 바꿔도 겹치지 않으며, 모델이 보는 이름은 64자를 넘지 않는다", () =>
+    it("DB 의 이름은 소문자 묶음.동작 꼴이고, MCP 이름으로 바꿔도 겹치지 않으며, 모델이 보는 이름은 64자를 넘지 않는다", () =>
     {
         expect(catalogIssues([echo, summary])).toEqual([]);
         expect(catalogIssues([echo, { ...echo, description: "다른 것" }])).toEqual(["이름이 겹친다: drive_read"]);
@@ -89,8 +89,8 @@ describe("도구를 호출하기", () =>
 
     it("처리기가 던지면 세션을 멈추지 않고 도구의 실패로 돌려준다", async () =>
     {
-        const broken = defineTool({ ...reading, run: async () => Promise.reject(new Error("장부가 닫혔다")) });
+        const broken = defineTool({ ...reading, run: async () => Promise.reject(new Error("DB 가 닫혔다")) });
 
-        expect(await broken.call({ path: "a.md" }, caller, config)).toEqual({ ok: false, message: "도구가 실패했어요: 장부가 닫혔다" });
+        expect(await broken.call({ path: "a.md" }, caller, config)).toEqual({ ok: false, message: "도구가 실패했어요: DB 가 닫혔다" });
     });
 });

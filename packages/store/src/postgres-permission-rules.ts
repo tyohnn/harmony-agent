@@ -3,7 +3,7 @@ import type { PermissionRule, PermissionRuleStore, StoredPermissionRule } from "
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 「항상 허용」 규칙(`os.permission_rule`, `20261111001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 「항상 허용」 규칙(`os.permission_rule`, `20261111001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
  * ⚠ 규칙 글이 없는 규칙은 빈 글로 적는다(`rule_content` 의 기본값). 읽을 때 빈 글은 규칙 글이 없는 것으로 실행한다.

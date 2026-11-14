@@ -4,9 +4,9 @@ import type { ToggleStore } from "./store-toggles";
 import { toggleSeatKey } from "./toggle";
 
 /**
- * 장부 계약 가운데 자리마다 끈 커넥터 · 스킬(2026-11-11). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 자리마다 끈 커넥터 · 스킬(2026-11-11). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 자리마다 끈 것만 적고 읽는다. 무엇을 끌 수 있는지, 누가 바꾸는지와 어느 턴에 거는지는 커널이 정한다.
+ * ⚠ DB 는 자리마다 끈 것만 적고 읽는다. 무엇을 끌 수 있는지, 누가 바꾸는지와 어느 턴에 거는지는 커널이 정한다.
  */
 const id = (): string => crypto.randomUUID();
 

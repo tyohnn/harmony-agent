@@ -19,7 +19,7 @@ import { fakeSdk } from "./testing/fake-sdk";
 import { TRANSCRIPT_BATCH_LIMIT, TRANSCRIPT_BYTES_LIMIT, transcriptAnswer, turnTranscripts } from "./transcripts";
 
 /**
- * 대화 기록 옮겨 적기(2026-11-06). 실행기가 SDK 의 `sessionStore` 로 기록을 서버의 장부에 적고, `resume` 할 때 장부에서 받는지를 모델 없이 잰다.
+ * 대화 기록 옮겨 적기(2026-11-06). 실행기가 SDK 의 `sessionStore` 로 기록을 서버의 DB 에 적고, `resume` 할 때 DB 에서 받는지를 모델 없이 잰다.
  * 턴이 다른 기계에서 이어져도 같은 대화를 잇기 위한 길이다.
  */
 const root = mkdtempSync(join(tmpdir(), "os-playground-transcripts-"));
@@ -41,7 +41,7 @@ const opened = async (): Promise<{ readonly store: ReturnType<typeof memoryStore
     return { store, sessionId };
 };
 
-/** 녹취에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 `session.finished` 를 낸다 */
+/** 녹화에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 `session.finished` 를 낸다 */
 const recordedResult = (): SDKMessage =>
 {
     const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -50,7 +50,7 @@ const recordedResult = (): SDKMessage =>
 
     if (typeof raw !== "object" || raw === null || !("type" in raw) || raw.type !== "result")
     {
-        throw new Error("녹취에 결과가 없어요.");
+        throw new Error("녹화에 결과가 없어요.");
     }
 
     return JSON.parse(JSON.stringify(raw));
@@ -71,7 +71,7 @@ const key = (sessionId: string, subpath?: string): SessionKey => ({ projectKey: 
 
 describe("대화 기록 옮겨 적기", () =>
 {
-    it("실행기가 SDK 의 sessionStore 로 적은 기록은 그 세션의 장부에 서고, 다음 턴의 resume 은 장부의 기록을 받는다", async () =>
+    it("실행기가 SDK 의 sessionStore 로 적은 기록은 그 세션의 DB 에 서고, 다음 턴의 resume 은 DB 의 기록을 받는다", async () =>
     {
         const { store, sessionId } = await opened();
         const turn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => undefined, transcripts: turnTranscripts(sessionId, { store, tenantId: A }) };
@@ -102,7 +102,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(loaded[1]).toEqual([{ type: "user", uuid: "u-1", message: { role: "user", content: "이어서 해 줘" } }, { type: "assistant", uuid: "a-1" }]);
     });
 
-    it("턴에 장부를 주지 않으면 명세가 기록 옮겨 적기를 켜지 않고, SDK 에 sessionStore 를 넘기지 않는다", async () =>
+    it("턴에 DB 를 주지 않으면 명세가 기록 옮겨 적기를 켜지 않고, SDK 에 sessionStore 를 넘기지 않는다", async () =>
     {
         const fake = fakeSdk([{ kind: "message", message: result }]);
 
@@ -124,7 +124,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(await transcriptAnswer(mine, { type: "transcript.load", id: "2", key: { sdkSessionId: "sdk-1" } })).toEqual({ type: "transcript.loaded", id: "2", entries: [{ type: "user", uuid: "u-1" }] });
     });
 
-    it("장부에 없는 키를 물으면 그 세션 아래 기록이 한 줄도 없을 때만 「이 길 전에 연 세션」이라고 함께 답한다", async () =>
+    it("DB 에 없는 키를 물으면 그 세션 아래 기록이 한 줄도 없을 때만 「이 길 전에 연 세션」이라고 함께 답한다", async () =>
     {
         const { store, sessionId } = await opened();
         const mine = turnTranscripts(sessionId, { store, tenantId: A });
@@ -166,7 +166,7 @@ describe("대화 기록 옮겨 적기", () =>
 
 describe("실행기 쪽 기록", () =>
 {
-    it("이 길 전에 연 세션(장부에 기록이 한 줄도 없다)이면 디스크의 기록을 장부에 올린 뒤 그것으로 이어 간다", async () =>
+    it("이 길 전에 연 세션(DB 에 기록이 한 줄도 없다)이면 디스크의 기록을 DB 에 올린 뒤 그것으로 이어 간다", async () =>
     {
         const claudeDir = mkdtempSync(join(tmpdir(), "os-playground-claude-"));
         const path = localTranscriptPath(key("sdk-old"), { CLAUDE_CONFIG_DIR: claudeDir }) ?? "";
@@ -188,7 +188,7 @@ describe("실행기 쪽 기록", () =>
         rmSync(claudeDir, { recursive: true, force: true });
     });
 
-    it("장부에 기록이 있는 세션이면 그 키가 장부에 없어도 디스크를 읽지 않는다. 꾸며 낸 세션 번호로 남의 기록을 옮기지 못한다", async () =>
+    it("DB 에 기록이 있는 세션이면 그 키가 DB 에 없어도 디스크를 읽지 않는다. 꾸며 낸 세션 번호로 남의 기록을 옮기지 못한다", async () =>
     {
         const claudeDir = mkdtempSync(join(tmpdir(), "os-playground-claude-"));
         const sent: Array<FromRunner> = [];
@@ -217,7 +217,7 @@ describe("실행기 쪽 기록", () =>
         expect(chunkEntries([])).toEqual([]);
     });
 
-    it("장부에도 디스크에도 없으면 null 이고, 서버가 쓰기를 거절하면 던져 SDK 가 다시 보내게 한다", async () =>
+    it("DB 에도 디스크에도 없으면 null 이고, 서버가 쓰기를 거절하면 던져 SDK 가 다시 보내게 한다", async () =>
     {
         let next = 0;
         const link = transcriptLink((message) => queueMicrotask(() => link.settle(`${next - 1}`, message.type === "transcript.load" ? "legacy" : false)), { CLAUDE_CONFIG_DIR: join(root, "없는-폴더") }, () => `${next++}`);

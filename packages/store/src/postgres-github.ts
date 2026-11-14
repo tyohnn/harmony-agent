@@ -3,7 +3,7 @@ import type { GithubAccountType, GithubInstallation, GithubInstallationStore } f
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 깃허브 앱 설치(`os.github_installation`, `20261109007000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 깃허브 앱 설치(`os.github_installation`, `20261109007000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 설치 번호는 bigint 라 pg 가 글로 돌려준다. 읽을 때 수로 바꾼다(깃허브의 번호는 안전한 정수 안이다).
  * ⚠ 같은 번호가 다른 조직에 붙어 있으면 적지 않는다. 먼저 찾고, 그 사이에 남이 적어 유일 제약에 걸려도(23505) `taken` 이다.

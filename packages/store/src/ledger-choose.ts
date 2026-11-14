@@ -6,16 +6,16 @@ import { fileStore } from "./file-store";
 import { postgresStore } from "./postgres-store";
 
 /**
- * 장부 선택하기. 창과 콘솔이 서버가 뜰 때 한 번 호출한다(`apps/*\/src/instrumentation.ts`).
+ * DB 선택하기. 창과 콘솔이 서버가 뜰 때 한 번 호출한다(`apps/*\/src/instrumentation.ts`).
  *
  * | 변수 | 뜻 |
  * |---|---|
- * | `DATABASE_URL` | 있으면 Postgres 장부. `postgres://` · `postgresql://` 로 시작해야 한다 |
- * | `VERCEL` | Vercel 이 넣는다. 있으면 파일 장부로 물러나지 않는다 |
+ * | `DATABASE_URL` | 있으면 Postgres DB. `postgres://` · `postgresql://` 로 시작해야 한다 |
+ * | `VERCEL` | Vercel 이 넣는다. 있으면 파일 DB 로 물러나지 않는다 |
  *
  * ⚠ **주소의 모양을 먼저 본다.** `pg` 는 `postgres://` 로 시작하지 않는 글을 `postgres://base` 에 붙인 상대 주소로 읽어 `getaddrinfo ENOTFOUND base`
  *    로 터진다(따옴표 · 앞뒤 공백 · `DATABASE_URL=` 까지 붙여 넣은 값, 2026-11-06 배포에서 봤다). 무엇이 틀렸는지만 적고 주소는 찍지 않는다(비밀번호가 들어 있다).
- * ⚠ **Vercel 에서는 파일 장부를 켜지 않는다.** 함수의 디스크는 읽기 전용이라 `.sessions/ledger` 를 만들지 못해 `ENOENT mkdir` 로 터지고,
+ * ⚠ **Vercel 에서는 파일 DB 를 켜지 않는다.** 함수의 디스크는 읽기 전용이라 `.sessions/ledger` 를 만들지 못해 `ENOENT mkdir` 로 터지고,
  *    만든다 해도 요청 사이에 남지 않는다. 빌드 중(`NEXT_PHASE=phase-production-build`)에는 물러난다.
  */
 export type LedgerChoice =
@@ -64,7 +64,7 @@ export const chooseLedger = (env: NodeJS.ProcessEnv, root: string): LedgerChoice
 
     if (url === "")
     {
-        // ⚠ 빌드(`next build`) 중에는 디스크에 쓸 수 있고 요청도 없어서 예전처럼 파일 장부를 둔다
+        // ⚠ 빌드(`next build`) 중에는 디스크에 쓸 수 있고 요청도 없어서 예전처럼 파일 DB 를 둔다
         return (env.VERCEL ?? "") === "" || env.NEXT_PHASE === "phase-production-build"
             ? { ok: true, store: fileStore(join(root, ".sessions", "ledger")) }
             : { ok: false, reason: "Vercel 에서는 DATABASE_URL 이 있어야 해요. 이 배포의 환경(Production · Preview)에 넣었는지 확인해 주세요." };

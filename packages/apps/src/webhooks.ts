@@ -4,7 +4,7 @@ import type { AppManifest, WebhookEvent } from "./manifest";
 import { appToolOf } from "./tools";
 
 /**
- * 앱에 보내는 웹훅. 장부에 이벤트가 덧붙을 때 서버가 구독한 앱에 보낸다(Managed Agents 의 웹훅처럼).
+ * 앱에 보내는 웹훅. DB 에 이벤트가 덧붙을 때 서버가 구독한 앱에 보낸다(Managed Agents 의 웹훅처럼).
  *
  * ⚠ **종류와 번호만 싣는다.** 대화의 내용은 싣지 않고, 앱이 읽기 API(`conversation.ts`)로 가져간다. 그래야 권한이 한 곳에서
  *    걸리고, 웹훅이 새거나 늦어도 내용이 따라 나가지 않는다.
@@ -73,6 +73,6 @@ export const webhooksFor = (apps: ReadonlyArray<AppManifest>, event: SessionEven
             }];
     });
 
-/** 세션을 보관하거나 삭제했다. 이벤트가 아니라 장부의 꼬리표가 바뀐 것이라 따로 만든다 */
+/** 세션을 보관하거나 삭제했다. 이벤트가 아니라 DB 의 꼬리표가 바뀐 것이라 따로 만든다 */
 export const endedWebhooks = (apps: ReadonlyArray<AppManifest>, sessionId: string, at: string): ReadonlyArray<WebhookDelivery> =>
     apps.filter((app) => subscribed(app, "session.ended")).map((app) => ({ app, payload: { type: "session.ended", app_id: app.id, session_id: sessionId, occurred_at: at } }));

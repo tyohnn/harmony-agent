@@ -95,7 +95,7 @@
 .block-editor .ProseMirror [data-type="detailsContent"] { margin-top: 0.25em; }
 .block-editor .ProseMirror [data-type="detailsContent"][hidden] { display: none; }
 
-/* 콜아웃: 아이콘과 안쪽 블록이 옅은 판 위에 선다 */
+/* 콜아웃: 아이콘과 안쪽 블록이 옅은 버전 위에 선다 */
 .block-editor .ProseMirror .block-editor-callout {
     display: flex;
     gap: 0.75em;
@@ -136,7 +136,7 @@
 
 .block-editor .ProseMirror-selectednode { outline: 2px solid color-mix(in oklab, var(--primary) 50%, transparent); border-radius: 0.375rem; }
 
-/* 선택한 블록 · 범위 선택의 네모 · 놓을 자리의 선(BlockLayer). 노션처럼 옅은 판과 굵은 선이다 */
+/* 선택한 블록 · 범위 선택의 네모 · 놓을 자리의 선(BlockLayer). 노션처럼 옅은 버전과 굵은 선이다 */
 .block-editor-block-selected {
     border-radius: 0.375rem;
     background: color-mix(in oklab, var(--primary) 14%, transparent);
@@ -184,7 +184,7 @@ body.block-editor-dragging * {
 .block-editor .ProseMirror > [data-indent="7"] { margin-left: 10.5em; }
 .block-editor .ProseMirror > [data-indent="8"] { margin-left: 12em; }
 
-/* 글 안에서 여러 블록에 걸쳐 끄는 동안은 글자 선택하기 대신 블록 선택(판)만 보인다 */
+/* 글 안에서 여러 블록에 걸쳐 끄는 동안은 글자 선택하기 대신 블록 선택(버전)만 보인다 */
 .block-editor .ProseMirror.block-editor-block-mode *::selection { background: transparent; }
 
 /* 손잡이 옆 「+」. 손잡이와 같은 칸이지만 오른쪽 여백 없이 붙는다 */

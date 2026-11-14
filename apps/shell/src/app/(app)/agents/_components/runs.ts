@@ -32,7 +32,7 @@ export const RESULT: Readonly<Record<DeploymentRunRow["status"], { readonly labe
     failed: { label: "실패", tone: "danger" },
 };
 
-/** 화면에 보이는 실행 번호. 장부의 번호(UUID)에서 하이픈을 걷고 24자만 남겨 `drun_` 을 붙인다 */
+/** 화면에 보이는 실행 번호. DB 의 번호(UUID)에서 하이픈을 걷고 24자만 남겨 `drun_` 을 붙인다 */
 export const runDisplayId = (id: string): string => `drun_${id.replace(/-/g, "").slice(0, 24)}`;
 
 export interface RunFilters
@@ -45,7 +45,7 @@ export interface RunFilters
 /** 앱 이벤트나 앱이 요청한 실행가 실행한 실행은 「앱」이다. 그 밖은 실행한 길(`trigger`) 그대로다 */
 const triggerOf = (run: DeploymentRunRow): Exclude<TriggerFilter, "all"> => (run.source === undefined ? run.trigger : "app");
 
-/** 번호(보이는 번호나 장부의 번호)가 정확히 같은 실행만 찾고, 실행 계기과 결과로 좁힌다. 빈 검색어는 모두 맞는다 */
+/** 번호(보이는 번호나 DB 의 번호)가 정확히 같은 실행만 찾고, 실행 계기과 결과로 좁힌다. 빈 검색어는 모두 맞는다 */
 export const filterRuns = <T extends DeploymentRunRow>(runs: ReadonlyArray<T>, filters: RunFilters): ReadonlyArray<T> =>
 {
     const needle = filters.query.trim();

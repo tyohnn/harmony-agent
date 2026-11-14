@@ -67,7 +67,7 @@ describe("화면 공유의 복사본", () =>
         expect(VIEW_SANDBOX.split(" ").filter((flag) => flag !== "allow-forms")).toEqual(SHARED_VIEW_SANDBOX.split(" "));
     });
 
-    it("장부에서 읽은 복사본은 Effect Schema 로 다시 읽고, 모양이 틀리면 없는 것으로 본다", () =>
+    it("DB 에서 읽은 복사본은 Effect Schema 로 다시 읽고, 모양이 틀리면 없는 것으로 본다", () =>
     {
         const made = snapshotOf(widget, { selected: "milk" }, resource, "할 일 카드");
         const snapshot = made.ok ? made.snapshot : undefined;

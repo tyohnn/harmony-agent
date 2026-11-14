@@ -160,7 +160,7 @@ export interface Reaction
 
 /**
  * 스레드에서 답하는 에이전트가 그 메시지에 다는 반응. Slack 의 봇이 이모지로 처리 상태를 알리는 것을 따라, 스레드 세션의 상태를
- * 반응 하나로 옮긴다. 반응은 장부에 따로 두지 않는다. 사람이 다는 반응은 아직 없다.
+ * 반응 하나로 옮긴다. 반응은 DB 에 따로 두지 않는다. 사람이 다는 반응은 아직 없다.
  */
 export const reactionOf = (status: "starting" | "running" | "waiting" | "finished" | "failed"): Reaction =>
 {

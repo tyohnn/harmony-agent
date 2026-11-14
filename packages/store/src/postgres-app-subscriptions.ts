@@ -4,7 +4,7 @@ import type { Store } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 앱 이벤트 구독(8b). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 앱 이벤트 구독(8b). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 구독은 (tenant_id, app_id, deployment_id) 하나에 하나다. 다시 세우면 유일 제약에 걸려 번호와 만든 때를 두고 칸만 바꾼다.

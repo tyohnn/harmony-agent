@@ -4,10 +4,10 @@ import type { KernelConfig } from "./config";
 import { sha256Hex } from "./drive-bytes";
 
 /**
- * 스킬 폴더(2026-11-07, 사람의 결정). 올린 폴더를 판의 파일 목록과 바이트로 나누고, 판의 파일을 읽는다.
+ * 스킬 폴더(2026-11-07, 사람의 결정). 올린 폴더를 버전의 파일 목록과 바이트로 나누고, 버전의 파일을 읽는다.
  *
- * ⚠ **파일 목록은 장부에, 바이트는 바이트 저장소에 둔다.** 키는 `skills/<조직>/<sha256>` 이라 판이 바뀌어도 같은 파일은 한 번만 둔다.
- * ⚠ 루트의 `SKILL.md` 는 판의 `content` 가 정본이다. 바이트 저장소에 두지 않고, 읽을 때도 `content` 에서 읽는다.
+ * ⚠ **파일 목록은 DB 에, 바이트는 바이트 저장소에 둔다.** 키는 `skills/<조직>/<sha256>` 이라 버전이 바뀌어도 같은 파일은 한 번만 둔다.
+ * ⚠ 루트의 `SKILL.md` 는 버전의 `content` 가 정본이다. 바이트 저장소에 두지 않고, 읽을 때도 `content` 에서 읽는다.
  * ⚠ 글 하나(`string`)를 받으면 `SKILL.md` 하나뿐인 폴더로 본다. 폴더를 받기 전의 창구와 시스템 도구가 그 길을 쓴다.
  * ⚠ 확장자로 형식을 모르는 파일(`run.sh` · `Makefile`)은 바이트가 UTF-8 글이고 NUL 이 없으면 `text/plain` 으로 적는다. 화면이 글로 미리 보게 한다.
  */
@@ -55,7 +55,7 @@ const entryFile = (content: string): SkillFile =>
     return { path: SKILL_ENTRY, size: bytes.length, sha256: sha256Hex(bytes), mediaType: "text/markdown" };
 };
 
-/** 올린 폴더를 판의 파일 목록과 둘 바이트로 나눈다. 서지 않으면 해요체의 이유이다 */
+/** 올린 폴더를 버전의 파일 목록과 둘 바이트로 나눈다. 서지 않으면 해요체의 이유이다 */
 export const prepareFolder = (name: string, upload: SkillUpload, tenantId: string): PreparedFolder =>
 {
     const uploaded: ReadonlyArray<UploadedFile> = typeof upload === "string" ? [{ path: SKILL_ENTRY, bytes: encoder.encode(upload) }] : upload;
@@ -115,10 +115,10 @@ export const storeBlobs = async (blobs: Extract<PreparedFolder, { ok: true }>["b
     return true;
 };
 
-/** 판의 파일들. 폴더를 받기 전에 올린 판은 `SKILL.md` 하나다 */
+/** 버전의 파일들. 폴더를 받기 전에 올린 버전은 `SKILL.md` 하나다 */
 export const skillFilesOf = (version: Pick<SkillVersion, "files" | "content">): ReadonlyArray<SkillFile> => filesOfVersion(version, () => entryFile(version.content));
 
-/** 판의 파일 하나의 바이트. 판에 없는 경로이거나 바이트를 찾지 못하면 `undefined` 다 */
+/** 버전의 파일 하나의 바이트. 버전에 없는 경로이거나 바이트를 찾지 못하면 `undefined` 다 */
 export const skillFileBytes = async (version: Pick<SkillVersion, "files" | "content">, path: string, config: KernelConfig): Promise<{ readonly file: SkillFile; readonly bytes: Uint8Array } | undefined> =>
 {
     const file = skillFilesOf(version).find((each) => each.path === path);

@@ -3,10 +3,10 @@ import type { ProxyTurnRecord, ProxyTurnStore } from "./store-proxy-turns";
 import type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
 
 /**
- * 메모리 장부의 턴 장부(`os` 창구 · 대리 창구). 상태(`LedgerState`)에 두지 않아 파일 장부도 디스크에 적지 않는다. 턴은 짧게 살고, 서버가 다시 뜨면 실행되는 턴도
+ * 메모리 DB 의 턴 DB(`os` 창구 · 대리 창구). 상태(`LedgerState`)에 두지 않아 파일 DB 도 디스크에 적지 않는다. 턴은 짧게 살고, 서버가 다시 뜨면 실행되는 턴도
  * 함께 사라지기 때문이다. 창구와 턴이 한 프로세스에서 실행되는 로컬에서는 이것으로 충분하다.
  *
- * ⚠ 파일 장부는 다른 프로세스(콘솔)가 파일을 바꾸면 메모리 장부를 다시 짓는다. 그때 실행되는 턴을 잃지 않게 턴의 선반(`TurnShelf`)을 갈고리로
+ * ⚠ 파일 DB 는 다른 프로세스(콘솔)가 파일을 바꾸면 메모리 DB 를 다시 짓는다. 그때 실행되는 턴을 잃지 않게 턴의 선반(`TurnShelf`)을 갈고리로
  *    받아 다시 지어도 같은 선반을 쓴다.
  */
 export interface ShelvedTurn

@@ -24,12 +24,12 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { PlanReview } from "./PlanReview";
 
 /**
- * 템플릿 넣기. 네 걸음이다: 조직(넣을 조직 · 판 · 팀 이름) → 채울 칸 → 승인자 → 계획 보기. 「넣기」를 누르면 팀이 서고, 그 팀의 채널로
+ * 템플릿 넣기. 네 걸음이다: 조직(넣을 조직 · 버전 · 팀 이름) → 채울 칸 → 승인자 → 계획 보기. 「넣기」를 누르면 팀이 서고, 그 팀의 채널로
  * 가면 넣은 팀원이 자기를 소개한 메시지가 서 있다(넣기 창구가 올린다).
  *
  * ⚠ 걸음을 넘길 때마다 창구에 계획을 묻는다. 채울 칸의 검사는 도메인의 `renderTemplate` 이 하고, 이 화면은 그 걸음의 고칠 곳만 칸 아래에 적는다.
  * ⚠ 넣을 조직은 지금 창의 조직 하나지만 선택 칸을 그대로 세운다. 조직이 여럿이 되면 이 칸이 선택한다.
- * ⚠ 선택한 판의 채울 칸으로 값을 다시 채운다. 이름이 같은 칸은 적은 값을 그대로 둔다.
+ * ⚠ 선택한 버전의 채울 칸으로 값을 다시 채운다. 이름이 같은 칸은 적은 값을 그대로 둔다.
  */
 const valuesFor = (template: Template, kept: Readonly<Record<string, string>>): Readonly<Record<string, string>> =>
     Object.fromEntries(template.variables.map((variable) => [variable.name, kept[variable.name] ?? variable.default ?? ""]));

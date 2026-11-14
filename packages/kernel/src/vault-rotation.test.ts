@@ -88,7 +88,7 @@ describe("금고의 키 교체하기", () =>
         expect((await store.getAppCredential(A, "alpha", "org"))?.sealed).toBe(sealed);
     });
 
-    it("줄마다 장부의 잠금 안에서 다시 읽어 고친다(그사이의 토큰 갱신을 지난 글로 덮지 않는다)", async () =>
+    it("줄마다 DB 의 잠금 안에서 다시 읽어 고친다(그사이의 토큰 갱신을 지난 글로 덮지 않는다)", async () =>
     {
         const locked: Array<string> = [];
         const watched: Store = {

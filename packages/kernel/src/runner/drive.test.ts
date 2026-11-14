@@ -52,7 +52,7 @@ describe("턴 앞에 받기", () =>
         expect(readFileSync(join(drive.root, "project", "보고서.md"), "utf8")).toBe("# 보고");
     });
 
-    it("다음 턴에는 받은 판을 알리고, 디스크에서 삭제한 파일은 없다고 알려 다시 받는다", async () =>
+    it("다음 턴에는 받은 버전을 알리고, 디스크에서 삭제한 파일은 없다고 알려 다시 받는다", async () =>
     {
         const drive = seat();
 
@@ -71,7 +71,7 @@ describe("턴 앞에 받기", () =>
         expect(asked).toEqual([{ file: "project/a.md", version: 1 }]);
     });
 
-    it("서명한 주소면 그 주소에서 받고, 받지 못한 파일은 판을 적지 않아 다음에 다시 받는다", async () =>
+    it("서명한 주소면 그 주소에서 받고, 받지 못한 파일은 버전을 적지 않아 다음에 다시 받는다", async () =>
     {
         const drive = seat();
         const fetched: Array<string> = [];
@@ -153,7 +153,7 @@ describe("턴 끝에 올리기", () =>
         expect(asked).toBe(false);
     });
 
-    it("고친 파일은 받은 판을 기준으로, 새 파일은 판 0 으로 올리고, 새 판이 적히면 다음에는 그 판을 알린다", async () =>
+    it("고친 파일은 받은 버전을 기준으로, 새 파일은 버전 0 으로 올리고, 새 버전이 적히면 다음에는 그 버전을 알린다", async () =>
     {
         const drive = seat();
         let sent: ReadonlyArray<DriveChange> = [];

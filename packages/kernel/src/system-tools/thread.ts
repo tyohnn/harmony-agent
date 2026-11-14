@@ -10,15 +10,15 @@ import { defineTool, type SystemTool } from "./registry";
  * 스레드의 시스템 도구(10c-5). 채널 스레드의 에이전트가 맡은 일을 마쳤다고 판단하면 `thread.done` 으로 결과 한두 줄을 남겨 스레드를 끝낸다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
  *
- * - 장부에 그 스레드를 끝남으로 적는다(`closeThread`). 스레드의 대화에는 「완료했어요: 결과」 한 줄이 선다(화면이 도구의 결과로 세운다).
+ * - DB 에 그 스레드를 끝남으로 적는다(`closeThread`). 스레드의 대화에는 「완료했어요: 결과」 한 줄이 선다(화면이 도구의 결과로 세운다).
  * - 그 스레드와 짝지은 채널 계획의 작업은 끝남이 된다(`../plans.ts` 의 `completeThreadPlan`).
  * - 그 턴이 끝나면 커널이 코디네이터의 채널 세션에 결과와 그 턴의 마지막 답을 알린다(`channel-wake.ts`). 도구를
  *   호출하는 때에 알리지 않는 이유는 마지막 답이 도구 뒤에 오기 때문이다.
  * - 사람에게 되묻거나 아직 하는 중인 턴(중간 턴)은 이 도구를 호출하지 않고, 코디네이터에게도 아무것도 가지 않는다.
  * - 끝난 스레드에 사람이 새 말을 남기면 다시 열린다(`channels.ts` 의 `replyInThread`).
  *
- * ⚠ 채널 스레드의 세션에만 준다(`access: "thread"`). 입력에 녹취를 뜬 날의 장부 번호가 없어 재생에서도 처리기를 다시 호출한다(`replays`). 그래서
- *    녹취를 재생해도 지금의 스레드가 끝남이 되고 코디네이터가 깨어난다.
+ * ⚠ 채널 스레드의 세션에만 준다(`access: "thread"`). 입력에 녹화를 뜬 날의 DB 번호가 없어 재생에서도 처리기를 다시 호출한다(`replays`). 그래서
+ *    녹화를 재생해도 지금의 스레드가 끝남이 되고 코디네이터가 깨어난다.
  */
 export const threadDone = defineTool({
     name: "thread.done",
@@ -35,7 +35,7 @@ export const threadDone = defineTool({
 
         if (thread === undefined)
         {
-            // ⚠ DM 스레드는 끝남을 장부의 표가 아니라 이 호출의 결과로 읽는다(`@os-playground/session` 의 `threadDone`). 알림은 그 턴이 끝날 때 커널이 보낸다
+            // ⚠ DM 스레드는 끝남을 DB 의 표가 아니라 이 호출의 결과로 읽는다(`@os-playground/session` 의 `threadDone`). 알림은 그 턴이 끝날 때 커널이 보낸다
             const record = await config.store.getSession(config.tenantId, caller.sessionId);
 
             return record?.header.dmThread === undefined

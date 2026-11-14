@@ -4,9 +4,9 @@ import type { NoticeSource, Notification, Store } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 앱 접근(9단계): 동의(`app_grant`) · 앱이 한 일(`app_call`) · 재실행(`app_wake`) · 받은편지함(`notification` ·
+ * Postgres DB 의 앱 접근(9단계): 동의(`app_grant`) · 앱이 한 일(`app_call`) · 재실행(`app_wake`) · 받은편지함(`notification` ·
  * 사람마다의 읽음 `notification_read`).
- * `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 재실행을 끝내는 질의는 `status = 'pending'` 인 행만 고친다. 실행하는 쪽이 둘이어도 먼저 고친 쪽만 행을 받는다.

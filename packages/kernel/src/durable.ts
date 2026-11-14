@@ -18,11 +18,11 @@ import { turnOptionsFor } from "./turn-options";
  *
  * ⚠ **턴을 연 인스턴스는 턴을 실행하지 않는다.** `user.said` 를 내고 실행을 연 뒤 돌아온다(`handOff`). 그 세션의 메모리에는 실행되는 턴이 없으므로
  *    `whenIdle` 이 곧바로 돌아오고, 큐 소비 함수가 턴을 기다리지 않는다.
- * ⚠ **실행되는 턴은 장부가 말한다(`turnOpen`).** 마지막 `user.said` 뒤에 끝(`session.finished` · `session.failed` · `turn.interrupted`)이 없으면 실행된다.
- *    그동안 온 말과 승인의 답은 턴을 실행하는 인스턴스가 아니면 장부에 바로 덧붙이고(`appendRemote`) 이어 읽는다. 메모리에 먼저 넣으면 장부와 턴이 어긋난다.
- * ⚠ **조각은 끝날 때 그 세션을 어긋난 것으로 적는다.** 조각이 실행되는 동안 다른 인스턴스가 덧붙인 이벤트가 메모리에 없으므로, 다음 이어 읽기가 장부에서 통째로 다시 맞춘다.
- * ⚠ 조각이 실행되는 동안 승인의 답이나 멈춤이 다른 인스턴스로 오면 그 인스턴스가 장부에 적고, 조각은 `TAIL_MS` 마다 장부를 읽어 기다리던 질문을 풀거나 멈춘다(`watchLedger`).
- *    그 답은 이미 장부에 있으므로 조각이 다시 적지 않는다.
+ * ⚠ **실행되는 턴은 DB 가 말한다(`turnOpen`).** 마지막 `user.said` 뒤에 끝(`session.finished` · `session.failed` · `turn.interrupted`)이 없으면 실행된다.
+ *    그동안 온 말과 승인의 답은 턴을 실행하는 인스턴스가 아니면 DB 에 바로 덧붙이고(`appendRemote`) 이어 읽는다. 메모리에 먼저 넣으면 DB 와 턴이 어긋난다.
+ * ⚠ **조각은 끝날 때 그 세션을 어긋난 것으로 적는다.** 조각이 실행되는 동안 다른 인스턴스가 덧붙인 이벤트가 메모리에 없으므로, 다음 이어 읽기가 DB 에서 통째로 다시 맞춘다.
+ * ⚠ 조각이 실행되는 동안 승인의 답이나 멈춤이 다른 인스턴스로 오면 그 인스턴스가 DB 에 적고, 조각은 `TAIL_MS` 마다 DB 를 읽어 기다리던 질문을 풀거나 멈춘다(`watchLedger`).
+ *    그 답은 이미 DB 에 있으므로 조각이 다시 적지 않는다.
  */
 export interface SliceInput extends DurableTurn
 {
@@ -56,7 +56,7 @@ const configOf = (turn: Pick<DurableTurn, "tenantId" | "principal">): KernelConf
 
 const eventsOf = (session: LiveSession): ReadonlyArray<SessionEvent> => session.events.map((timed) => timed.event);
 
-/** 장부에서 그 세션의 턴이 아직 실행되는지. 마지막 사람의 메시지 뒤에 끝이 없으면 실행된다 */
+/** DB 에서 그 세션의 턴이 아직 실행되는지. 마지막 사람의 메시지 뒤에 끝이 없으면 실행된다 */
 export const turnOpen = (events: ReadonlyArray<SessionEvent>): boolean =>
 {
     const said = events.map((event) => event.kind).lastIndexOf("user.said");
@@ -79,14 +79,14 @@ export const saidOf = (message: PreparedMessage, queueId?: string): Extract<Sess
     ...(message.comment === undefined ? {} : { comment: message.comment }),
 });
 
-/** 턴을 실행하지 않는 인스턴스가 이벤트 하나를 장부에 바로 덧붙이고 이어 읽는다 */
+/** 턴을 실행하지 않는 인스턴스가 이벤트 하나를 DB 에 바로 덧붙이고 이어 읽는다 */
 const appendRemote = async (session: LiveSession, config: KernelConfig, event: SessionEvent): Promise<void> =>
 {
     await config.store.appendEvent(session.id, { kind: "event", at: Date.now() - session.startedAt, event }, new Date().toISOString());
     await catchUp(session, config);
 };
 
-/** 실물 턴을 워크플로에 넘긴다. 턴을 연 쪽이 낸 `user.said` 가 장부에 닿은 뒤에 연다 */
+/** 실물 턴을 워크플로에 넘긴다. 턴을 연 쪽이 낸 `user.said` 가 DB 에 닿은 뒤에 연다 */
 export const handOff = async (session: LiveSession, port: DurablePort, turn: DurableTurn): Promise<void> =>
 {
     await session.persisted;
@@ -94,7 +94,7 @@ export const handOff = async (session: LiveSession, port: DurablePort, turn: Dur
 };
 
 /**
- * 워크플로가 실행되는 동안 온 말을 대기열에 세운다. 이 인스턴스가 그 턴을 실행하고 있으면 메모리로, 아니면 장부로 바로 낸다.
+ * 워크플로가 실행되는 동안 온 말을 대기열에 세운다. 이 인스턴스가 그 턴을 실행하고 있으면 메모리로, 아니면 DB 로 바로 낸다.
  *
  * ⚠ 세운 뒤 턴이 이미 끝났고 그 말을 아무도 꺼내지 않았으면 이 인스턴스가 꺼내 새 턴으로 연다. 끝난 턴의 정리(`settleTurn`)가 대기열을 읽은 뒤에 세운 말이
  *    남지 않게 한다.
@@ -159,8 +159,8 @@ const begin = (session: LiveSession, config: KernelConfig, item: QueuedItem): Du
 };
 
 /**
- * 조각이 실행되는 동안 다른 인스턴스가 장부에 적은 것을 듣는다. 승인의 답이면 기다리던 질문을 풀고(`echoed` 에 넣어 조각이 다시 적지 않게 한다), 멈춤
- * (`turn.interrupted`)이면 이 턴을 멈춘다. 조각은 멈춤을 내지 않으므로 장부의 멈춤은 모두 다른 인스턴스가 적은 것이다.
+ * 조각이 실행되는 동안 다른 인스턴스가 DB 에 적은 것을 듣는다. 승인의 답이면 기다리던 질문을 풀고(`echoed` 에 넣어 조각이 다시 적지 않게 한다), 멈춤
+ * (`turn.interrupted`)이면 이 턴을 멈춘다. 조각은 멈춤을 내지 않으므로 DB 의 멈춤은 모두 다른 인스턴스가 적은 것이다.
  */
 const watchLedger = (session: LiveSession, config: KernelConfig, handle: TurnHandle, echoed: Set<string>): (() => void) =>
 {
@@ -196,7 +196,7 @@ const watchLedger = (session: LiveSession, config: KernelConfig, handle: TurnHan
                     }
                 }
             })
-            .catch((error: unknown) => console.error(`[kernel] 조각이 장부를 읽지 못했어요(${session.id})`, error))
+            .catch((error: unknown) => console.error(`[kernel] 조각이 DB 를 읽지 못했어요(${session.id})`, error))
             .finally(() =>
             {
                 reading = false;
@@ -209,7 +209,7 @@ const watchLedger = (session: LiveSession, config: KernelConfig, handle: TurnHan
 };
 
 /**
- * 워크플로가 실행하는 턴을 멈춘다(`turn-controls.ts` 의 `interruptSession`). 이 인스턴스가 그 턴을 실행하지 않으면 장부에 멈춤을 적어 턴을 닫고,
+ * 워크플로가 실행하는 턴을 멈춘다(`turn-controls.ts` 의 `interruptSession`). 이 인스턴스가 그 턴을 실행하지 않으면 DB 에 멈춤을 적어 턴을 닫고,
  * 조각을 실행하는 인스턴스가 그것을 읽어 멈춘다. 워크플로가 끝을 적지 못하고 죽은 턴도 이것으로 닫는다. 실행되는 턴이 없으면 `false`
  */
 export const interruptRemote = async (id: string, config: KernelConfig): Promise<boolean> =>
@@ -248,7 +248,7 @@ const approvedOf = (parked: ReadonlyArray<ParkedAsk>, answers: Readonly<Record<s
 };
 
 /**
- * 단계 하나: 턴의 조각 하나를 실행한다. 장부에서 세션을 세우고, 첫 조각이면 브리핑을 짓고, 이어 가는 조각이면 앞 조각의 결과와 답으로 이어 가기 글을 짓는다.
+ * 단계 하나: 턴의 조각 하나를 실행한다. DB 에서 세션을 세우고, 첫 조각이면 브리핑을 짓고, 이어 가는 조각이면 앞 조각의 결과와 답으로 이어 가기 글을 짓는다.
  * 마감은 단계를 시작한 때부터 잰다(`KERNEL_SLICE_SOFT_MS` · `KERNEL_SLICE_HARD_MS`, 기본 10분 · 13분).
  */
 export const runSlice = async (input: SliceInput, env: NodeJS.ProcessEnv = process.env): Promise<SliceOutcome> =>
@@ -310,7 +310,7 @@ export const runSlice = async (input: SliceInput, env: NodeJS.ProcessEnv = proce
     }
 };
 
-/** 단계 하나: 맡겨 둔 질문 가운데 이미 장부에 답이 있는 것과 아직 기다릴 것을 나눈다 */
+/** 단계 하나: 맡겨 둔 질문 가운데 이미 DB 에 답이 있는 것과 아직 기다릴 것을 나눈다 */
 export const pendingAnswers = async (turn: DurableTurn, parked: ReadonlyArray<ParkedAsk>): Promise<PendingAnswers> =>
 {
     const session = await loadSession(turn.sessionId, configOf(turn));
@@ -327,7 +327,7 @@ export const pendingAnswers = async (turn: DurableTurn, parked: ReadonlyArray<Pa
 /**
  * 단계 하나: 워크플로가 턴을 끝내지 못했을 때 그 턴을 실패로 닫는다. 이미 닫혔으면 아무것도 하지 않는다.
  *
- * ⚠ **보는 판정을 지나지 않고 조직으로만 좁혀 장부에 바로 적는다.** 턴을 시작한 사람이 그 뒤 채널에서 빠졌어도 턴은 닫혀야 한다. 닫지 못하면 그 세션의 말이
+ * ⚠ **보는 판정을 지나지 않고 조직으로만 좁혀 DB 에 바로 적는다.** 턴을 시작한 사람이 그 뒤 채널에서 빠졌어도 턴은 닫혀야 한다. 닫지 못하면 그 세션의 말이
  *    모두 대기열에 서고 아무도 꺼내지 않는다.
  */
 export const failTurn = async (turn: DurableTurn, message: string): Promise<void> =>
@@ -417,12 +417,12 @@ const resumeSoon = async (port: DurablePort, token: string, decision: Decision):
         }
     }
 
-    console.warn(`[kernel] 맡겨 둔 질문의 훅을 찾지 못했어요(${token}). 워크플로가 장부의 답을 읽는다`);
+    console.warn(`[kernel] 맡겨 둔 질문의 훅을 찾지 못했어요(${token}). 워크플로가 DB 의 답을 읽는다`);
 };
 
 /**
- * 승인의 답(`registry.ts` 의 `answer` 를 감싼다). 이 인스턴스가 그 질문을 기다리지 않고 워크플로가 턴을 실행하면, 그 턴을 시작한 사람인지 장부로 판정한 뒤
- * 답을 장부에 적고, 질문이 맡겨졌으면 그 훅에 넘긴다.
+ * 승인의 답(`registry.ts` 의 `answer` 를 감싼다). 이 인스턴스가 그 질문을 기다리지 않고 워크플로가 턴을 실행하면, 그 턴을 시작한 사람인지 DB 로 판정한 뒤
+ * 답을 DB 에 적고, 질문이 맡겨졌으면 그 훅에 넘긴다.
  */
 export const answer = async (id: string, requestId: string, decision: Decision, config: KernelConfig): Promise<Answered> =>
 {

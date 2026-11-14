@@ -21,11 +21,11 @@ import { eachTenant, personOf, systemKernel, type KernelConfig, type KernelEnv }
 import { postToInbox } from "./inbox";
 
 /**
- * 스토어의 앱 탭과 게시 · 설치 · 판 따라가기 · 하루 한 번의 다시 스캔(7c-4).
+ * 스토어의 앱 탭과 게시 · 설치 · 버전 따라가기 · 하루 한 번의 다시 스캔(7c-4).
  *
- * ⚠ **게시는 승인된 제출을 낸 개발자가 한다.** 묶음 하나에 목록 하나이고 슬러그는 앱 번호다. 게시하면 그 목록으로 설치한 조직들이 새 판을 따라간다.
- * ⚠ **권한이 같으면 조용히 따라가고, 권한이 늘면 다시 동의할 때까지 옛 판이 실행된다.** 늘어난 권한은 그 조직의 받은편지함에 알리고, 사람이 스토어의
- *    앱에서 「업데이트」를 누르면 동의를 지나 새 판으로 바뀐다(`installListing`).
+ * ⚠ **게시는 승인된 제출을 낸 개발자가 한다.** 묶음 하나에 목록 하나이고 슬러그는 앱 번호다. 게시하면 그 목록으로 설치한 조직들이 새 버전을 따라간다.
+ * ⚠ **권한이 같으면 조용히 따라가고, 권한이 늘면 다시 동의할 때까지 옛 버전이 실행된다.** 늘어난 권한은 그 조직의 받은편지함에 알리고, 사람이 스토어의
+ *    앱에서 「업데이트」를 누르면 동의를 지나 새 버전으로 바뀐다(`installListing`).
  * ⚠ **보일 도구(`approvedTools`)는 게시할 때의 스캔에서 정한다.** 하루 한 번 다시 스캔해 검사를 지난 새 도구만 더하고 걸린 새 도구는 보류한다.
  *    보류한 도구는 모델 길(`disallowedTools`)과 화면 길(도구 목록 · 화면의 도구 호출하기)에서 막는다(`heldToolsOf`).
  * ⚠ 다시 스캔은 게시된 목록이 잇는 개발자의 커넥터만 한다. 운영 카탈로그는 바깥 서버라 시계가 두드리지 않는다.
@@ -37,7 +37,7 @@ const listingSource = (listing: AppListing) => ({ kind: "listing" as const, list
 export type PublishResult = { readonly ok: true; readonly listing: AppListing; readonly followed: number; readonly asked: number } | { readonly ok: false; readonly status: 404 | 409; readonly reason: string };
 
 /**
- * 승인된 제출을 게시한다. 목록을 적고(보일 도구와 함께), 그 목록으로 설치한 조직들이 새 판을 따라가게 한다.
+ * 승인된 제출을 게시한다. 목록을 적고(보일 도구와 함께), 그 목록으로 설치한 조직들이 새 버전을 따라가게 한다.
  */
 export const publishSubmission = async (submissionId: string, config: KernelConfig, now: Date = new Date()): Promise<PublishResult> =>
 {
@@ -54,7 +54,7 @@ export const publishSubmission = async (submissionId: string, config: KernelConf
 
     if (!moved.ok || version === undefined || bundle === undefined)
     {
-        return { ok: false, status: 409, reason: moved.ok ? "판을 찾지 못했어요." : moved.reason };
+        return { ok: false, status: 409, reason: moved.ok ? "버전을 찾지 못했어요." : moved.reason };
     }
 
     const { createdAt: _created, updatedAt: _updated, ...fields } = submission;
@@ -79,8 +79,8 @@ export const publishSubmission = async (submissionId: string, config: KernelConf
 };
 
 /**
- * 그 목록으로 설치한 조직마다 새 판을 따라가게 한다. 권한이 같거나 줄었으면 매니페스트를 바꾸고(동의는 그대로 두어 줄어든 권한은 저절로 빠진다),
- * 권한이 늘었으면 받은편지함에 알리고 옛 판을 둔다.
+ * 그 목록으로 설치한 조직마다 새 버전을 따라가게 한다. 권한이 같거나 줄었으면 매니페스트를 바꾸고(동의는 그대로 두어 줄어든 권한은 저절로 빠진다),
+ * 권한이 늘었으면 받은편지함에 알리고 옛 버전을 둔다.
  */
 export const followListing = async (listing: AppListing, version: AppVersion, config: KernelConfig, now: Date = new Date()): Promise<{ readonly followed: number; readonly asked: number }> =>
 {
@@ -98,7 +98,7 @@ export const followListing = async (listing: AppListing, version: AppVersion, co
 
         if (added.length > 0)
         {
-            await postToInbox({ title: `${version.read.displayName} 새 판이 권한을 더 청해요`, body: `스토어에서 ${version.read.displayName}을 열어 업데이트하면 새 판으로 바뀌어요.` }, { type: "app_actor", appId: listing.slug, appName: version.read.displayName }, tenant, now);
+            await postToInbox({ title: `${version.read.displayName} 새 버전이 권한을 더 청해요`, body: `스토어에서 ${version.read.displayName}을 열어 업데이트하면 새 버전으로 바뀌어요.` }, { type: "app_actor", appId: listing.slug, appName: version.read.displayName }, tenant, now);
 
             return "asked";
         }
@@ -120,7 +120,7 @@ export interface StoreApp
     readonly installs: number;
     /** 로고의 자리(`listingLogo`). 없으면 화면이 이름의 첫 글자로 그린다 */
     readonly logo?: AppLogo;
-    /** 이 조직이 설치했는가와 그 판. 새 판이 있으면 `outdated` 다 */
+    /** 이 조직이 설치했는가와 그 버전. 새 버전이 있으면 `outdated` 다 */
     readonly installed?: { readonly versionId: string; readonly outdated: boolean; readonly addedPermissions: ReadonlyArray<string> };
 }
 
@@ -169,7 +169,7 @@ export const storeApp = async (slug: string, config: KernelConfig): Promise<Stor
     return listing === undefined ? undefined : storeRow(listing, config);
 };
 
-/** 스토어 앱의 지금 판에 담긴 파일(스킬마다의 `SKILL.md`). 읽는 사람의 조직과 상관없이 게시된 목록은 모두에게 열려 있다 */
+/** 스토어 앱의 지금 버전에 담긴 파일(스킬마다의 `SKILL.md`). 읽는 사람의 조직과 상관없이 게시된 목록은 모두에게 열려 있다 */
 export interface ListingFiles
 {
     readonly versionId: string;
@@ -179,11 +179,11 @@ export interface ListingFiles
 }
 
 /**
- * 스토어 앱의 파일. 게시되지 않은 앱 · 판이 없는 앱은 없다.
+ * 스토어 앱의 파일. 게시되지 않은 앱 · 버전이 없는 앱은 없다.
  *
- * ⚠ 판에는 올릴 때 담은 공개 글 파일(`contentFiles`: README · LICENSE · skills)이 있고, 설정 파일(`plugin.json` · `mcp.json`)은 담지 않는다.
- *    그 칸이 생기기 전에 올린 판은 스킬의 `SKILL.md` 들(`skillFiles`)만 보인다.
- * ⚠ 게시해 가리키는 판(`listing.versionId`)만 준다. 올렸지만 게시하지 않은 판의 글은 내지 않는다.
+ * ⚠ 버전에는 올릴 때 담은 공개 글 파일(`contentFiles`: README · LICENSE · skills)이 있고, 설정 파일(`plugin.json` · `mcp.json`)은 담지 않는다.
+ *    그 칸이 생기기 전에 올린 버전은 스킬의 `SKILL.md` 들(`skillFiles`)만 보인다.
+ * ⚠ 게시해 가리키는 버전(`listing.versionId`)만 준다. 올렸지만 게시하지 않은 버전의 글은 내지 않는다.
  */
 export const listingFiles = async (slug: string, config: Pick<KernelConfig, "store">): Promise<ListingFiles | undefined> =>
 {
@@ -195,7 +195,7 @@ export const listingFiles = async (slug: string, config: Pick<KernelConfig, "sto
         : {
             versionId: version.id,
             version: version.read.version,
-            // 내용 탭은 공개 글 파일(README · skills …)을 보이고, 그 칸이 생기기 전의 판은 스킬의 글만 있다
+            // 내용 탭은 공개 글 파일(README · skills …)을 보이고, 그 칸이 생기기 전의 버전은 스킬의 글만 있다
             files: Object.entries(version.contentFiles ?? version.skillFiles).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([path, content]) => ({ path, content })),
         };
 };
@@ -227,7 +227,7 @@ export const storeSkillUsage = async (config: Pick<KernelConfig, "store" | "tena
 export type ListingInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
 /**
- * 스토어의 앱을 이 조직에 설치하거나 새 판으로 올린다. 동의는 사람이 선택한 권한이다. 같은 번호의 다른 앱(사설 앱 · 커넥터)이 있으면 덮지 않는다.
+ * 스토어의 앱을 이 조직에 설치하거나 새 버전으로 올린다. 동의는 사람이 선택한 권한이다. 같은 번호의 다른 앱(사설 앱 · 커넥터)이 있으면 덮지 않는다.
  */
 export const installListing = async (slug: string, granted: ReadonlyArray<string> | undefined, config: KernelConfig, now: Date = new Date(), shareConversations?: boolean): Promise<ListingInstall> =>
 {

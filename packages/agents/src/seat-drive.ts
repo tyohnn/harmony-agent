@@ -71,7 +71,7 @@ export const sharedFolder = (owner: SpaceScope, teams: ReadonlyArray<{ readonly 
     }
 };
 
-/** 디스크에 맞출 파일 하나: 드라이브 뿌리 아래의 자리(`file`)와 드라이브의 주소(공간 · 경로)와 판 */
+/** 디스크에 맞출 파일 하나: 드라이브 뿌리 아래의 자리(`file`)와 드라이브의 주소(공간 · 경로)와 버전 */
 export interface MirrorFile
 {
     readonly file: string;
@@ -119,7 +119,7 @@ export const mirrorFiles = (slots: ReadonlyArray<SeatSlot>, listings: ReadonlyAr
     return mirrored;
 };
 
-/** 디스크에 있다고 실행기가 알린 파일 하나. 판 0 은 아직 올리지 않은 새 파일이다 */
+/** 디스크에 있다고 실행기가 알린 파일 하나. 버전 0 은 아직 올리지 않은 새 파일이다 */
 export interface HaveFile
 {
     readonly file: string;
@@ -127,8 +127,8 @@ export interface HaveFile
 }
 
 /**
- * 턴 앞에 받을 것과 삭제할 것. 판이 다르거나 디스크에 없는 파일만 받는다. 드라이브에서 사라진 파일(삭제했거나 이 자리에서 더 보이지 않는다)은 삭제한다.
- * 아직 올리지 않은 새 파일(판 0)은 그대로 둔다. 받을 것은 `limit` 의 파일 수와 바이트까지이고, 나머지는 다음 턴 앞에 받는다.
+ * 턴 앞에 받을 것과 삭제할 것. 버전이 다르거나 디스크에 없는 파일만 받는다. 드라이브에서 사라진 파일(삭제했거나 이 자리에서 더 보이지 않는다)은 삭제한다.
+ * 아직 올리지 않은 새 파일(버전 0)은 그대로 둔다. 받을 것은 `limit` 의 파일 수와 바이트까지이고, 나머지는 다음 턴 앞에 받는다.
  */
 export const pullPlan = (remote: ReadonlyArray<MirrorFile>, disk: ReadonlyArray<HaveFile>, limit: { readonly files: number; readonly bytes: number } = SEAT_PULL_LIMIT): { readonly put: ReadonlyArray<MirrorFile>; readonly remove: ReadonlyArray<string> } =>
 {

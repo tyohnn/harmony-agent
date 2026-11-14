@@ -22,7 +22,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *    로그인 · 행동 · 자바스크립트로 그리는 쪽에서만 쓰라고 모델에게 알린다(2026-11-09, `docs/findings.md` 「긴 쪽 나눠 읽기」).
  * ⚠ 쪽의 글은 사람의 메시지가 아니라 자료다. 쪽 하나가 컨텍스트를 채우지 않게 확장이 `SNAPSHOT_LIMIT` 글자씩 나눠 보내고(`offset` · `find`),
  *    서버는 그보다 큰 `PAGE_TEXT_LIMIT` 에서 한 번 더 자른다.
- * ⚠ 재생에서는 처리기를 다시 호출하지 않는다. 녹취를 뜬 날의 사람의 브라우저가 지금 움직이면 안 된다.
+ * ⚠ 재생에서는 처리기를 다시 호출하지 않는다. 녹화를 뜬 날의 사람의 브라우저가 지금 움직이면 안 된다.
  */
 /** snapshot 한 번에 싣는 글자 수. 영어로 대략 3천 토큰이다(추측) */
 export const SNAPSHOT_LIMIT = 12_000;
@@ -36,7 +36,7 @@ const REFUSED_SITE = "사람이 이 사이트를 내 브라우저로 열지 않�
 
 const ASK_FIRST = "처음 가는 사이트는 사람의 허락이 있어야 열 수 있어요.";
 
-/** 이 턴을 시작한 사람. 실행되는 턴의 이벤트는 아직 장부에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다 */
+/** 이 턴을 시작한 사람. 실행되는 턴의 이벤트는 아직 DB 에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다 */
 const turnStarterOf = async (caller: ToolCaller, config: KernelConfig): Promise<string | undefined> =>
 {
     const live = await liveIn(config, caller.sessionId);

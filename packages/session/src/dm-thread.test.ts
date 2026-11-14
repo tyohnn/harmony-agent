@@ -4,7 +4,7 @@ import { THREAD_DONE_TOOL, threadDone } from "./dm-thread";
 import type { SessionEvent } from "./events";
 
 /**
- * DM 스레드가 끝났는지(2026-11-08). 끝남은 장부의 표가 아니라 그 스레드의 이벤트에서 읽는다
+ * DM 스레드가 끝났는지(2026-11-08). 끝남은 DB 의 표가 아니라 그 스레드의 이벤트에서 읽는다
  * (`docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  */
 const said = (text: string): SessionEvent => ({ kind: "user.said", text });

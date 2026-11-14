@@ -11,7 +11,7 @@ const PUBLIC = join(import.meta.dirname, "..", "..", "..", "public");
 
 describe("로고", () =>
 {
-    it("로고의 자리는 정적 파일이면 그 경로, 스토어 목록이면 판 번호를 붙인 창구 주소, 없으면 없다", () =>
+    it("로고의 자리는 정적 파일이면 그 경로, 스토어 목록이면 버전 번호를 붙인 창구 주소, 없으면 없다", () =>
     {
         expect(logoSrc({ kind: "file", path: "/connector-logos/notion.svg" })).toBe("/connector-logos/notion.svg");
         expect(logoSrc({ kind: "listing", slug: "cards", versionId: "v 1" })).toBe("/api/store/apps/cards/logo?v=v%201");

@@ -16,7 +16,7 @@ import { Row, SkillTile } from "./SkillsScreen";
 /**
  * 심사 대기(2026-11-10). 조직이 스토어에 업로드한 독립 스킬을 심사자가 보고 게시하거나 거절한다. 심사자가 아니면 창구가 403 이라 아무것도 서지 않는다.
  *
- * ⚠ 줄마다 업로드한 판의 글(`SKILL.md` 등)을 펴서 읽을 수 있다. 거절에는 이유를 적어야 하고, 업로드한 조직은 그 이유를 본다.
+ * ⚠ 줄마다 업로드한 버전의 글(`SKILL.md` 등)을 펴서 읽을 수 있다. 거절에는 이유를 적어야 하고, 업로드한 조직은 그 이유를 본다.
  * ⚠ 줄은 서버가 읽어 넘기고(`skills/_lib/loadSkills.ts`), 게시 · 거절은 Server Action 이다. 끝나면 서버가 다시 그려 줄이 빠진다(2026-11-12).
  */
 export function SkillReviewQueue({ rows }: { readonly rows: ReviewQueue | undefined })

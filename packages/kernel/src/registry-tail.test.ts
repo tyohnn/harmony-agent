@@ -8,8 +8,8 @@ import { TAIL_MS } from "./session-tail";
 import { sessionInLedger } from "./testing/fixtures";
 
 /**
- * 다른 인스턴스가 장부에 덧붙인 이벤트를 이어 읽기(2026-11-07). 턴을 실행한 인스턴스와 창의 흐름을 받는 인스턴스가 다를 수 있다.
- * 다른 인스턴스는 장부에 이벤트를 바로 덧붙이는 것으로 갈음한다.
+ * 다른 인스턴스가 DB 에 덧붙인 이벤트를 이어 읽기(2026-11-07). 턴을 실행한 인스턴스와 창의 흐름을 받는 인스턴스가 다를 수 있다.
+ * 다른 인스턴스는 DB 에 이벤트를 바로 덧붙이는 것으로 갈음한다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" });
 const said = (text: string): SessionEvent => ({ kind: "assistant.text", text, messageId: "m1", index: 0 });
@@ -20,7 +20,7 @@ beforeAll(async () =>
     await ensureTenant(config);
 });
 
-describe("장부의 이벤트 이어 읽기", () =>
+describe("DB 의 이벤트 이어 읽기", () =>
 {
     it("메모리에 선 세션을 다시 찾으면 다른 인스턴스가 덧붙인 이벤트가 이어 붙고, 같은 이벤트를 두 번 붙이지 않는다", async () =>
     {
@@ -50,7 +50,7 @@ describe("장부의 이벤트 이어 읽기", () =>
         expect(seen).toHaveLength(1);
     });
 
-    it("장부에 쓰지 못한 이벤트가 있으면 다음에 다시 찾을 때 장부의 이벤트로 다시 맞추고, 그 뒤로는 다른 인스턴스의 이벤트가 이어 붙는다", async () =>
+    it("DB 에 쓰지 못한 이벤트가 있으면 다음에 다시 찾을 때 DB 의 이벤트로 다시 맞추고, 그 뒤로는 다른 인스턴스의 이벤트가 이어 붙는다", async () =>
     {
         vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -62,7 +62,7 @@ describe("장부의 이벤트 이어 읽기", () =>
             throw new Error("세션이 없어요");
         }
 
-        vi.spyOn(config.store, "appendEvent").mockRejectedValueOnce(new Error("장부에 닿지 못했어요"));
+        vi.spyOn(config.store, "appendEvent").mockRejectedValueOnce(new Error("DB 에 닿지 못했어요"));
         emitter(session)(said("잃은 것"));
         await flushSession(id);
         await elsewhere(id, 10, "하나");

@@ -12,7 +12,7 @@ import { reviewSkills, type ReviewInput, type SkillReviewer } from "./skill-revi
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 스킬 판의 점검(2026-11-07). 시계가 점검을 기다리는 판을 리뷰어에게 읽히고, 에이전트의 제안은 지나면 서고 걸리면 사람이 정한다.
+ * 스킬 버전의 점검(2026-11-07). 시계가 점검을 기다리는 버전을 리뷰어에게 읽히고, 에이전트의 제안은 지나면 서고 걸리면 사람이 정한다.
  */
 const body = (name: string, text = "본문"): string => `---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n${text}`;
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -78,7 +78,7 @@ const propose = async (id: string, name: string, files: ReadonlyArray<{ readonly
 
 describe("에이전트의 제안", () =>
 {
-    it("점검을 지나면 곧바로 지금 판이 되고, 정한 사람 없이 점검한 때에 선다", async () =>
+    it("점검을 지나면 곧바로 지금 버전이 되고, 정한 사람 없이 점검한 때에 선다", async () =>
     {
         const id = await skill("passing");
         const version = await propose(id, "passing");
@@ -99,7 +99,7 @@ describe("에이전트의 제안", () =>
         expect(await decideOrgSkillVersion(id, version, "rejected", me)).toMatchObject({ ok: true, value: { status: "rejected" } });
     });
 
-    it("글이 아닌 파일이 든 제안은 모델을 호출하지 않고 다 읽지 못한 판으로 남긴다", async () =>
+    it("글이 아닌 파일이 든 제안은 모델을 호출하지 않고 다 읽지 못한 버전으로 남긴다", async () =>
     {
         const id = await skill("binary");
         const reviewer = fake(() => PASS);
@@ -114,7 +114,7 @@ describe("에이전트의 제안", () =>
         expect(await me.store.getSkillVersion(me.tenantId, id, version)).toMatchObject({ status: "proposed", review: { status: "unreadable", findings: [{ path: "tool.bin" }] } });
     });
 
-    it("바이트를 찾지 못한 파일이 있으면 다 읽지 못한 판이다", async () =>
+    it("바이트를 찾지 못한 파일이 있으면 다 읽지 못한 버전이다", async () =>
     {
         const id = await skill("lost");
         const version = await propose(id, "lost", [{ path: "notes.md", bytes: encode("메모") }]);
@@ -127,9 +127,9 @@ describe("에이전트의 제안", () =>
     });
 });
 
-describe("사람이 올린 판", () =>
+describe("사람이 올린 버전", () =>
 {
-    it("걸려도 지금 판으로 남고 걸린 것은 경고로만 적힌다", async () =>
+    it("걸려도 지금 버전으로 남고 걸린 것은 경고로만 적힌다", async () =>
     {
         const id = await skill("human");
 
@@ -141,7 +141,7 @@ describe("사람이 올린 판", () =>
 
 describe("시계", () =>
 {
-    it("리뷰어에게 판의 글을 모두 넘기고, 한 번 점검한 판은 다시 보지 않는다", async () =>
+    it("리뷰어에게 버전의 글을 모두 넘기고, 한 번 점검한 버전은 다시 보지 않는다", async () =>
     {
         await skill("once");
 
@@ -154,7 +154,7 @@ describe("시계", () =>
         expect(reviewer.seen[0]).toEqual({ skill: "once", files: [{ path: "SKILL.md", text: body("once") }, { path: "scripts/run.sh", text: "echo 안녕" }], images: [] });
     });
 
-    it("모델에 닿지 못한 판은 적지 않고 다음 시계에 다시 본다", async () =>
+    it("모델에 닿지 못한 버전은 적지 않고 다음 시계에 다시 본다", async () =>
     {
         const id = await skill("retry");
 
@@ -163,7 +163,7 @@ describe("시계", () =>
         expect(await reviewSkills(me, fake(() => PASS), NOW)).toBe(1);
     });
 
-    it("모델이 꼴이 틀린 답을 내면 다시 호출하지 않고 다 읽지 못한 판으로 적어 사람에게 넘긴다", async () =>
+    it("모델이 꼴이 틀린 답을 내면 다시 호출하지 않고 다 읽지 못한 버전으로 적어 사람에게 넘긴다", async () =>
     {
         const id = await skill("garbled");
         const version = await propose(id, "garbled");

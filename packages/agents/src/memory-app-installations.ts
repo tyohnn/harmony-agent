@@ -6,7 +6,7 @@ import type { Store } from "./store";
 export type AppInstallationLedger = Pick<Store, "saveAppInstallation" | "getAppInstallation" | "listAppInstallations" | "deleteAppInstallation">;
 
 /**
- * 메모리 장부의 설치한 앱. 키는 `<테넌트>/<앱>` 이라 테넌트 하나 · 앱 하나에 한 줄이다. Postgres 의 기본 키 `(tenant_id, app_id)` 와 같은
+ * 메모리 DB 의 설치한 앱. 키는 `<테넌트>/<앱>` 이라 테넌트 하나 · 앱 하나에 한 줄이다. Postgres 의 기본 키 `(tenant_id, app_id)` 와 같은
  * 규칙이다.
  *
  * ⚠ 목록은 처음 설치한 턴이고, 같은 때면 앱 번호의 바이트 차례다. Postgres 는 `order by installed_at, app_id collate "C"` 로 같게 세운다.

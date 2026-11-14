@@ -290,13 +290,13 @@ describe("모델이 호출한 앱 도구의 도전과 화면 상태의 그림", 
 });
 
 /**
- * 실물 녹취로 잰 모델 길의 도전. 녹취는 본보기 앱의 섞인 인증 자리(`/mixed/mcp`)를 `cards.read` 만으로 연결하고, `securitySchemes` 를 적지 않은
+ * 실물 녹화로 잰 모델 길의 도전. 녹화는 본보기 앱의 섞인 인증 자리(`/mixed/mcp`)를 `cards.read` 만으로 연결하고, `securitySchemes` 를 적지 않은
  * `clear_done_cards` 를 Haiku 가 호출하게 해 떴다. 앱은 오류 결과의 `_meta["mcp/www_authenticate"]` 에 `insufficient_scope` 도전을 실었다.
  *
- * ⚠ 녹취의 도구 이름(`mcp__todo-mixed__clear_done_cards`)은 시험 앱 서버에서 같은 성격의 도구(`export_cards`: 적지 않음 · `cards.write` 가 없으면
- *    도전)로 옮겨 낸다. SDK 메시지(`raw`)는 녹취 그대로다.
+ * ⚠ 녹화의 도구 이름(`mcp__todo-mixed__clear_done_cards`)은 시험 앱 서버에서 같은 성격의 도구(`export_cards`: 적지 않음 · `cards.write` 가 없으면
+ *    도전)로 옮겨 낸다. SDK 메시지(`raw`)는 녹화 그대로다.
  */
-describe("실물 녹취 · 모델이 호출한 앱 도구의 오류 결과에 실린 도전", () =>
+describe("실물 녹화 · 모델이 호출한 앱 도구의 오류 결과에 실린 도전", () =>
 {
     const recordingRoot = findRoot(process.cwd());
     const recorded = decodeRecording(readFileSync(join(recordingRoot, "recordings", "20261106-015200.jsonl"), "utf8"), { cwd: "/tmp/os-playground/sessions/test", root: recordingRoot });
@@ -317,7 +317,7 @@ describe("실물 녹취 · 모델이 호출한 앱 도구의 오류 결과에 �
         expect(JSON.stringify((returned?.raw as { message?: unknown } | undefined)?.message)).not.toContain("mcp/www_authenticate");
     });
 
-    it("녹취의 SDK 메시지를 실물 턴의 앱에 넣으면 그 도전이 연결은 그대로 두고 그 도구만 막으며, 다음 턴은 그 도구만 모델에게서 뺀다", async () =>
+    it("녹화의 SDK 메시지를 실물 턴의 앱에 넣으면 그 도전이 연결은 그대로 두고 그 도구만 막으며, 다음 턴은 그 도구만 모델에게서 뺀다", async () =>
     {
         const app = await start({ grantScope: "cards.read" });
 

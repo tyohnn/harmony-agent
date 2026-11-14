@@ -72,7 +72,7 @@ export const signUpForInvitation = async (
     const userId = randomUUID();
     const account = await kernel.store.ensureLocalAccount({ userId, email: preview.email, name, passwordHash: await hashPassword(request.password), createdAt: now.toISOString() });
 
-    // ⚠ 그사이 같은 이메일의 계정이 섰으면 장부가 처음 것을 돌려준다. 그 계정으로 들이지 않는다
+    // ⚠ 그사이 같은 이메일의 계정이 섰으면 DB 가 처음 것을 돌려준다. 그 계정으로 들이지 않는다
     if (account.userId !== userId)
     {
         return { kind: "exists" };

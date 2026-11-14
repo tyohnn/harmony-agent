@@ -5,7 +5,7 @@ import type { SessionWake } from "./session-wake";
 import type { AgendaStore } from "./store-agenda";
 
 /**
- * 메모리 장부의 계획과 세션 예약(2026-11-06). Postgres 의 `plan_item` · `session_wake` 와 같은 규칙이다(`store-agenda.ts`).
+ * 메모리 DB 의 계획과 세션 예약(2026-11-06). Postgres 의 `plan_item` · `session_wake` 와 같은 규칙이다(`store-agenda.ts`).
  */
 export const memoryAgenda = (state: LedgerState, save: () => void): AgendaStore =>
 {

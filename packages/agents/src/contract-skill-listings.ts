@@ -4,7 +4,7 @@ import type { Store } from "./store";
 import type { NewSkillListing } from "./store-skill-listings";
 
 /**
- * 장부 계약 가운데 독립 스킬의 스토어 게시(2026-11-10). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 독립 스킬의 스토어 게시(2026-11-10). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
  * ⚠ 표는 전역이다. 올리고 거두는 일만 올린 조직으로 좁히고, 심사와 읽기는 조직을 가리지 않는다.
  */

@@ -9,7 +9,7 @@ paths:
 
 # 데이터베이스
 
-마이그레이션과 장부의 Postgres 구현을 고칠 때 읽힙니다. 표의 모양은 Managed Agents 를 따릅니다
+마이그레이션과 DB 의 Postgres 구현을 고칠 때 읽힙니다. 표의 모양은 Managed Agents 를 따릅니다
 (`docs/decisions/2026-11-04-DB-는-Managed-Agents-모양을-따른다.md`).
 
 - 정본은 `supabase/migrations/` 이고 **손으로 씁니다.** `db pull` · `db diff` 로 파일을 만들지 않습니다. 머지된 마이그레이션은
@@ -30,4 +30,4 @@ paths:
   「DB 의 무엇과 짝인지」(마이그레이션 파일과 제약 이름)를 주석으로 적습니다. 한쪽을 고치는 PR 은 다른 쪽도 함께 고칩니다.
 - **로컬 스택의 포트.** 리눅스에서는 도커 없이 `scripts/db-local.sh` 가 Postgres 16 을 `.sessions/pg` 에 띄우고, 맥 · 윈도는 `scripts/db-docker.sh` 가 같은 일을 합니다.
   포트는 이 저장소의 대역 **5442x** 의 DB 자리(54422)이고, 이웃 저장소와 겹치지 않습니다(resolv-ai 5432x · genwood 5434x · hathway 5436x · agent-campus 5438x · scaffold 5440x).
-  `DATABASE_URL` 이 없으면 창은 파일 장부(`.sessions/ledger`)로 실행됩니다.
+  `DATABASE_URL` 이 없으면 창은 파일 DB(`.sessions/ledger`)로 실행됩니다.

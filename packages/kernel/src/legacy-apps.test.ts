@@ -9,9 +9,9 @@ import { getApp, installApp, legacyAppsFile, listApps, uninstallApp } from "./ap
 import { LOCAL_TENANT, localConfig, systemKernel, type KernelConfig } from "./config";
 
 /**
- * 설치한 앱의 자리(12단계까지는 조직마다 파일, 지금은 장부). 지난 파일은 처음 읽을 때 장부로 옮긴다.
+ * 설치한 앱의 자리(12단계까지는 조직마다 파일, 지금은 DB). 지난 파일은 처음 읽을 때 DB 로 옮긴다.
  *
- * ⚠ 옮기는 일은 파일 · Postgres 장부에서만 한다. 메모리 장부를 `kind: "file"` 로 바꿔 끼워 파일 장부를 흉내 낸다.
+ * ⚠ 옮기는 일은 파일 · Postgres DB 에서만 한다. 메모리 DB 를 `kind: "file"` 로 바꿔 끼워 파일 DB 를 흉내 낸다.
  */
 const NEIGHBOR = "00000000-0000-4000-8000-000000000002";
 let root = "";
@@ -46,7 +46,7 @@ afterEach(() =>
 
 describe("설치한 앱의 자리", () =>
 {
-    it("설치한 앱은 장부에 남고, 같은 번호로 다시 설치하면 매니페스트만 바뀌며 턴은 처음 설치한 때를 따르고, 삭제하면 빠진다", async () =>
+    it("설치한 앱은 DB 에 남고, 같은 번호로 다시 설치하면 매니페스트만 바뀌며 턴은 처음 설치한 때를 따르고, 삭제하면 빠진다", async () =>
     {
         const config = configOf(memoryStore());
 
@@ -61,7 +61,7 @@ describe("설치한 앱의 자리", () =>
         expect(await getApp("alpha", config)).toBeUndefined();
     });
 
-    it("지난 파일의 앱은 처음 읽을 때 적힌 차례대로 장부로 옮기고, 파일은 .imported 를 붙여 남겨 삭제한 앱이 다시 살아나지 않는다", async () =>
+    it("지난 파일의 앱은 처음 읽을 때 적힌 차례대로 DB 로 옮기고, 파일은 .imported 를 붙여 남겨 삭제한 앱이 다시 살아나지 않는다", async () =>
     {
         const file = writeLegacy(LOCAL_TENANT.id, [app("zeta"), app("alpha"), { id: "Broken" }]);
         const config = configOf(persistent());
@@ -76,24 +76,24 @@ describe("설치한 앱의 자리", () =>
         expect((await listApps(config)).map((manifest) => manifest.id)).toEqual(["alpha"]);
     });
 
-    it("장부에 이미 있는 앱은 지난 파일이 덮지 않고, 다른 조직의 파일(apps.<조직>.json)은 그 조직의 장부로만 옮긴다", async () =>
+    it("DB 에 이미 있는 앱은 지난 파일이 덮지 않고, 다른 조직의 파일(apps.<조직>.json)은 그 조직의 DB 로만 옮긴다", async () =>
     {
         const store = persistent();
         const mine = configOf(store);
         const theirs = configOf(store, NEIGHBOR);
 
         await store.ensureTenant({ id: NEIGHBOR, name: "이웃 조직" });
-        await store.saveAppInstallation(LOCAL_TENANT.id, { manifest: { id: "alpha", name: "장부의 알파", server: { url: "http://127.0.0.1:1/alpha/mcp" }, permissions: [] }, now: "2026-11-05T00:00:00.000Z" });
+        await store.saveAppInstallation(LOCAL_TENANT.id, { manifest: { id: "alpha", name: "DB 의 알파", server: { url: "http://127.0.0.1:1/alpha/mcp" }, permissions: [] }, now: "2026-11-05T00:00:00.000Z" });
         writeLegacy(LOCAL_TENANT.id, [app("alpha", "파일의 알파"), app("beta")]);
         writeLegacy(NEIGHBOR, [app("gamma")]);
 
-        expect((await getApp("alpha", mine))?.name).toBe("장부의 알파");
+        expect((await getApp("alpha", mine))?.name).toBe("DB 의 알파");
         expect((await listApps(mine)).map((manifest) => manifest.id)).toEqual(["alpha", "beta"]);
         expect((await listApps(theirs)).map((manifest) => manifest.id)).toEqual(["gamma"]);
         expect(existsSync(join(root, ".sessions", `apps.${NEIGHBOR}.json.imported`))).toBe(true);
     });
 
-    it("메모리 장부는 지난 파일을 옮기지 않는다(테스트가 저장소의 .sessions 를 읽거나 옮기지 않는다)", async () =>
+    it("메모리 DB 는 지난 파일을 옮기지 않는다(테스트가 저장소의 .sessions 를 읽거나 옮기지 않는다)", async () =>
     {
         const file = writeLegacy(LOCAL_TENANT.id, [app("alpha")]);
         const config = configOf(memoryStore());

@@ -6,11 +6,11 @@ import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 조직 드라이브(10단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 조직 드라이브(10단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 공간이 그 테넌트의 것인지와 판이 차례대로 쌓이는지만 지킨다. 누가 어느 공간을 읽고 쓰는지는 도메인의
- *    `canRead` · `canWrite` 가 판정하고, 커널의 드라이브 API 가 그 판정을 지난 것만 장부에 적는다.
- * ⚠ 장부는 바이트를 들지 않고 바이트의 자리(`DriveBlob`)만 든다. 여기서는 자리를 지어 넘기고, 해시는 글을 16진수로 늘인 흉내다.
+ * ⚠ DB 는 공간이 그 테넌트의 것인지와 버전이 차례대로 쌓이는지만 지킨다. 누가 어느 공간을 읽고 쓰는지는 도메인의
+ *    `canRead` · `canWrite` 가 판정하고, 커널의 드라이브 API 가 그 판정을 지난 것만 DB 에 적는다.
+ * ⚠ DB 는 바이트를 들지 않고 바이트의 자리(`DriveBlob`)만 든다. 여기서는 자리를 지어 넘기고, 해시는 글을 16진수로 늘인 흉내다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -23,7 +23,7 @@ const person: FileAuthor = { type: "user_actor", userId: "00000000-0000-4000-800
 /** 글 하나의 흉내 해시. 같은 글이면 같고 앞 32바이트가 다르면 다르다 */
 const fakeSha = (text: string): string => [...new TextEncoder().encode(`${text}\u0000`)].map((byte) => byte.toString(16).padStart(2, "0")).join("").padEnd(64, "0").slice(0, 64);
 
-/** 글 하나를 판 하나의 바이트 자리로. 키에는 판마다 다른 번호가 들어간다 */
+/** 글 하나를 버전 하나의 바이트 자리로. 키에는 버전마다 다른 번호가 들어간다 */
 const blob = (text: string, mediaType: string = "text/markdown"): DriveBlob => ({
     key: driveObjectKey({ tenantId: "00000000-0000-4000-8000-0000000000aa", spaceId: "00000000-0000-4000-8000-0000000000bb", fileId: id(), versionId: id() }),
     size: new TextEncoder().encode(text).length,
@@ -31,7 +31,7 @@ const blob = (text: string, mediaType: string = "text/markdown"): DriveBlob => (
     mediaType,
 });
 
-/** 판의 몸이 그 글의 자리인가 */
+/** 버전의 몸이 그 글의 자리인가 */
 const holds = (body: DriveBody | null | undefined, text: string): boolean => body?.kind === "stored" && body.blob.sha256 === fakeSha(text);
 
 export const driveContract = (ready: () => Promise<Store>, a: string, b: string): void =>
@@ -68,7 +68,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.getSpace(b, { kind: "team", teamId: team.id })).toBeUndefined();
     });
 
-    it("파일을 쓰고 고치고 삭제할 때마다 판 번호가 하나씩 오르고, 삭제한 파일을 다시 쓰면 번호가 이어지며, 누가 썼는지가 판에 남는다", async () =>
+    it("파일을 쓰고 고치고 삭제할 때마다 버전 번호가 하나씩 오르고, 삭제한 파일을 다시 쓰면 번호가 이어지며, 누가 썼는지가 버전에 남는다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -102,12 +102,12 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect((await store.listDriveFiles(a, spaceId)).map((entry) => entry.fileId === first)).toEqual([true, false]);
     });
 
-    it("판마다 바이트의 자리(키 · 크기 · 해시 · 형식)를 받은 그대로 들고, 지난 판의 자리도 내력에 그대로 남는다. 글이 아닌 파일도 같다", async () =>
+    it("버전마다 바이트의 자리(키 · 크기 · 해시 · 형식)를 받은 그대로 들고, 지난 버전의 자리도 내력에 그대로 남는다. 글이 아닌 파일도 같다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
-        const first = blob("PNG 첫 판", "image/png");
-        const second = blob("PNG 둘째 판", "image/png");
+        const first = blob("PNG 첫 버전", "image/png");
+        const second = blob("PNG 둘째 버전", "image/png");
 
         await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "그림/표지.png", blob: first, author: person, now: at(1) });
         await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "그림/표지.png", blob: second, author: person, now: at(2) });
@@ -117,21 +117,21 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.listDriveFiles(a, spaceId)).toEqual([{ spaceId, fileId: expect.any(String), path: "그림/표지.png", version: 2, size: second.size, mediaType: "image/png", author: person, updatedAt: at(2) }]);
     });
 
-    it("새로 쓴 판은 옮길 것이 없다. 옮기기 전의 판의 목록은 비어 있고, 옮긴 판이나 없는 판이나 다른 테넌트의 판을 옮기라 해도 바꾸지 않는다", async () =>
+    it("새로 쓴 버전은 옮길 것이 없다. 옮기기 전의 버전의 목록은 비어 있고, 옮긴 버전이나 없는 버전이나 다른 테넌트의 버전을 옮기라 해도 바꾸지 않는다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
-        const written = await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "a.md", blob: blob("판"), author: person, now: at(1) });
+        const written = await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "a.md", blob: blob("버전"), author: person, now: at(1) });
         const versionId = typeof written === "object" ? written.id : "";
 
         expect(await store.listInlineDriveVersions(a, 10)).toEqual([]);
-        expect(await store.moveDriveVersion(a, spaceId, versionId, blob("다른 판"))).toBe(false);
-        expect(await store.moveDriveVersion(a, spaceId, id(), blob("없는 판"))).toBe(false);
-        expect(await store.moveDriveVersion(b, spaceId, versionId, blob("남의 판"))).toBe(false);
-        expect(holds((await store.readDriveFile(a, spaceId, "a.md"))?.body, "판")).toBe(true);
+        expect(await store.moveDriveVersion(a, spaceId, versionId, blob("다른 버전"))).toBe(false);
+        expect(await store.moveDriveVersion(a, spaceId, id(), blob("없는 버전"))).toBe(false);
+        expect(await store.moveDriveVersion(b, spaceId, versionId, blob("남의 버전"))).toBe(false);
+        expect(holds((await store.readDriveFile(a, spaceId, "a.md"))?.body, "버전")).toBe(true);
     });
 
-    it("바뀐 것이 없는 쓰기(같은 해시와 형식, 키는 달라도)는 판을 쌓지 않고, 기준 판이 지금 판과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 고침을 덮지 않는다", async () =>
+    it("바뀐 것이 없는 쓰기(같은 해시와 형식, 키는 달라도)는 버전을 쌓지 않고, 기준 버전이 지금 버전과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 고침을 덮지 않는다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -148,7 +148,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "guide.md", blob: blob("고친 지침", "text/plain"), author: person, now: at(6) })).toMatchObject({ version: 3, operation: "modified" });
     });
 
-    it("공간의 목록은 경로 차례이고 내용 없이 판 번호 · 바이트 수 · 형식 · 마지막에 쓴 이를 주며, 삭제한 파일은 목록에서 빠진다", async () =>
+    it("공간의 목록은 경로 차례이고 내용 없이 버전 번호 · 바이트 수 · 형식 · 마지막에 쓴 이를 주며, 삭제한 파일은 목록에서 빠진다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);

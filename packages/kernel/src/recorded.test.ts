@@ -11,9 +11,9 @@ import { createNormalizer } from "./normalize";
 import { runningTasks } from "./running-tasks";
 
 /**
- * 실물 녹취로 잰다. 녹취는 `KERNEL_MODE=real` 로 창을 띄워 「README 의 오타를 고쳐 줘」를 한 번 돌려 떴다.
+ * 실물 녹화로 잰다. 녹화는 `KERNEL_MODE=real` 로 창을 띄워 「README 의 오타를 고쳐 줘」를 한 번 돌려 떴다.
  *
- * ⚠ 녹취를 다시 뜨면 아래 수치(도구 넷 · 5턴)가 바뀔 수 있다. 그때는 새 녹취를 보고 고친다.
+ * ⚠ 녹화를 다시 뜨면 아래 수치(도구 넷 · 5턴)가 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const root = findRoot(process.cwd());
 const places = { cwd: "/tmp/os-playground/sessions/test", root };
@@ -27,17 +27,17 @@ const load = (prompt: string): Recording =>
 
     if (found === undefined || !found.ok)
     {
-        throw new Error(`녹취가 없다: ${prompt}`);
+        throw new Error(`녹화가 없다: ${prompt}`);
     }
 
     return found.recording;
 };
 
-/** 녹취의 `raw` 는 SDK 가 낸 메시지를 그대로 적은 것이다. 모양은 SDK 가 정했으므로 여기서 그 타입으로 읽는다 */
+/** 녹화의 `raw` 는 SDK 가 낸 메시지를 그대로 적은 것이다. 모양은 SDK 가 정했으므로 여기서 그 타입으로 읽는다 */
 const asMessage = (raw: unknown): SDKMessage | undefined =>
     typeof raw === "object" && raw !== null && "type" in raw ? (raw as SDKMessage) : undefined;
 
-describe("실물 녹취 · README 의 오타를 고쳐 줘", () =>
+describe("실물 녹화 · README 의 오타를 고쳐 줘", () =>
 {
     const recording = load("README 의 오타를 고쳐 줘");
 
@@ -49,7 +49,7 @@ describe("실물 녹취 · README 의 오타를 고쳐 줘", () =>
         expect(paths).not.toContain("{{cwd}}");
     });
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
+    it("녹화의 SDK 메시지를 다시 옮기면 녹화에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
         const replayed = recording.entries.flatMap((entry) =>
@@ -88,7 +88,7 @@ describe("실물 녹취 · README 의 오타를 고쳐 줘", () =>
     });
 });
 
-describe("실물 녹취 · 이어 말하기", () =>
+describe("실물 녹화 · 이어 말하기", () =>
 {
     const recording = load("할 일을 지우는 remove 명령을 더해 줘");
 
@@ -113,14 +113,14 @@ describe("실물 녹취 · 이어 말하기", () =>
     });
 });
 
-describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 한 번 실행하게 시키기", () =>
+describe("실물 녹화 · 하위 에이전트에게 파일을 읽고 명령을 한 번 실행하게 시키기", () =>
 {
     const recording = load("하위 에이전트(Task)에게 src/index.js 를 읽고 `node src/index.js` 를 한 번 실행해 결과를 요약하게 시켜 줘. 너는 그 요약만 전해 줘");
     const events = recording.entries.map((entry) => entry.event);
     const agent = events.find((event) => event.kind === "tool.called" && event.name === "Agent");
     const agentId = agent?.kind === "tool.called" ? agent.toolUseId : "";
 
-    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 이벤트가 그대로 나온다", () =>
+    it("녹화의 SDK 메시지를 다시 옮기면 녹화에 적힌 이벤트가 그대로 나온다", () =>
     {
         const normalize = createNormalizer();
         const replayed = recording.entries.flatMap((entry) =>
@@ -172,7 +172,7 @@ describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 
 });
 
 
-describe("실물 녹취 · 워크플로의 단계로 실행된 턴(KERNEL_DURABLE=workflow)", () =>
+describe("실물 녹화 · 워크플로의 단계로 실행된 턴(KERNEL_DURABLE=workflow)", () =>
 {
     const recording = load("README 고쳐 줘");
     const events = recording.entries.map((entry) => entry.event);
@@ -186,7 +186,7 @@ describe("실물 녹취 · 워크플로의 단계로 실행된 턴(KERNEL_DURABL
     });
 });
 
-describe("실물 녹취 · 부드러운 마감에 끊기고 다음 조각이 이어 간 턴", () =>
+describe("실물 녹화 · 부드러운 마감에 끊기고 다음 조각이 이어 간 턴", () =>
 {
     const recording = load("README 의 오타를 고치고 src/index.js 의 함수마다 한 줄 주석을 달아 줘");
     const events = recording.entries.map((entry) => entry.event);

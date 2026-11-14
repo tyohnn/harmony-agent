@@ -127,7 +127,7 @@ describe("세션 화면 상태", () =>
 
     it("실패한 턴 뒤에 이어 말하면 지난 실패의 이유를 삭제한다", () =>
     {
-        const view = fold([said, { kind: "session.failed", message: "녹취와 다른 말이에요" }, { kind: "user.said", text: "다시" }]);
+        const view = fold([said, { kind: "session.failed", message: "녹화와 다른 말이에요" }, { kind: "user.said", text: "다시" }]);
 
         expect(view.status).toBe("running");
         expect(view.error).toBeUndefined();
@@ -135,10 +135,10 @@ describe("세션 화면 상태", () =>
 
     it("결과 없이 끝나면 실패이고 이유를 남긴다", () =>
     {
-        const view = fold([said, { kind: "session.failed", message: "녹취가 없어요" }]);
+        const view = fold([said, { kind: "session.failed", message: "녹화가 없어요" }]);
 
         expect(view.status).toBe("failed");
-        expect(view.error).toBe("녹취가 없어요");
+        expect(view.error).toBe("녹화가 없어요");
     });
 
     it("훅은 화면의 대화에 서지 않고 호출된 턴만 남긴다", () =>
@@ -241,7 +241,7 @@ describe("세션 화면 상태", () =>
         expect(running.background).toEqual([agent]);
     });
 
-    // 2026-11-05 녹취: 백그라운드 작업이 남으면 SDK 는 답을 끝낸 뒤에도 흐름을 닫지 않고, 작업이 끝나면 빈 목록을 보내고 다시 깨어 답한다
+    // 2026-11-05 녹화: 백그라운드 작업이 남으면 SDK 는 답을 끝낸 뒤에도 흐름을 닫지 않고, 작업이 끝나면 빈 목록을 보내고 다시 깨어 답한다
     it("답이 끝나도 백그라운드 작업은 남고, 멈추거나 실패하면 비운다", () =>
     {
         const shell = { id: "b1", type: "local_bash", description: "Sleep 20 seconds" };
@@ -349,7 +349,7 @@ describe("세션 화면 상태", () =>
         expect(delta.turns.at(-1)).toMatchObject({ text: "스레드에 새로 온 말을 함께 보냈어요" });
     });
 
-    it("코디네이터의 채널 세션에 커널이 브리핑을 붙여도 사용자 메시지 뒤에 채널 브리핑 알림이 선다. 지난 녹취의 하루 브리핑(day)도 같다", () =>
+    it("코디네이터의 채널 세션에 커널이 브리핑을 붙여도 사용자 메시지 뒤에 채널 브리핑 알림이 선다. 지난 녹화의 하루 브리핑(day)도 같다", () =>
     {
         const now = fold([started, said, { kind: "channel.briefed", mode: "channel", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
         const past = fold([started, said, { kind: "channel.briefed", mode: "day", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
@@ -378,7 +378,7 @@ describe("세션 화면 상태", () =>
             said,
             finished,
             note("n1", "카피", "가을 카피 초안", { reply: "세 줄 썼어요" }),
-            note("n2", "리서처", "시장 조사", { error: "녹취가 없어요" }),
+            note("n2", "리서처", "시장 조사", { error: "녹화가 없어요" }),
             note("n3", "리서처", "근거", { by: "주환", reply: "근거 셋이에요" }),
         ]);
 

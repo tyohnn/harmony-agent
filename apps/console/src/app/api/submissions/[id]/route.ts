@@ -5,7 +5,7 @@ import { isReviewer, myPublisher, submissionView } from "@os-playground/kernel";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 제출 하나(7c-3). 심사자와 그 판을 낸 개발자만 보고, 리뷰 계정은 심사자에게만 풀어 준다. 호출한 사람이 무엇을 할 수 있는지(`role`)를 함께 준다.
+ * 제출 하나(7c-3). 심사자와 그 버전을 낸 개발자만 보고, 리뷰 계정은 심사자에게만 풀어 준다. 호출한 사람이 무엇을 할 수 있는지(`role`)를 함께 준다.
  */
 type Params = { params: Promise<{ id: string }> };
 

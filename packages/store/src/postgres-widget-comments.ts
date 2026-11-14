@@ -4,12 +4,12 @@ import type { WidgetCommentStore } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 화면 댓글(`os.widget_comment_thread` · `os.widget_comment`, `20261109004000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을
- * 장부에 펼친다.
+ * Postgres DB 의 화면 댓글(`os.widget_comment_thread` · `os.widget_comment`, `20261109004000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을
+ * DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 댓글 표에는 tenant_id 가 없어서 스레드를 거쳐 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
  * ⚠ 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 묻기 전에 걸러 없는 것으로 답한다.
- * ⚠ 장부에 둔 고정점이 지금의 규칙(`readAnchor`)에 맞지 않으면 그 스레드는 돌려주지 않는다. 손으로 고친 행이 화면을 깨지 않게 한다.
+ * ⚠ DB 에 둔 고정점이 지금의 규칙(`readAnchor`)에 맞지 않으면 그 스레드는 돌려주지 않는다. 손으로 고친 행이 화면을 깨지 않게 한다.
  */
 interface ThreadRow
 {

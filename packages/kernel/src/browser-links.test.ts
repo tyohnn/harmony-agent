@@ -54,7 +54,7 @@ const linked = async (userId: string): Promise<{ readonly token: string; readonl
 
 describe("사람의 브라우저를 잇는 키", () =>
 {
-    it("잇기 키의 원문은 만든 답에만 있고 장부에는 해시만 남는다", async () =>
+    it("잇기 키의 원문은 만든 답에만 있고 DB 에는 해시만 남는다", async () =>
     {
         const { token, id } = await linked(ME);
         const stored = await me.store.browserLinkByHash(tokenHash(token));

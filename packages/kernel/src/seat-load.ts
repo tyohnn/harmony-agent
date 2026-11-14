@@ -16,7 +16,7 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  * ⚠ **배포의 세션은 조직이 설치한 앱과 보관하지 않은 독립 스킬을 모두 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다.** 붙이기는 걷었다.
  *    자리는 DM · DM 스레드면 (배포, DM 을 연 사람), 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(일정 · 웹훅 · 지금 실행)은
  *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
- * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. 장부가 실패하면 끈 것이 없는 것으로 보고 턴을 실행한다.
+ * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. DB 가 실패하면 끈 것이 없는 것으로 보고 턴을 실행한다.
  * ⚠ 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
  * ⚠ 독립 스킬은 폴더째(2026-11-07) SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 호출하므로 세션이 보는 이름은 `org:<이름>` 이다.
  */
@@ -119,7 +119,7 @@ export const seatLoad = async (
     };
 };
 
-/** 판의 파일을 모두 읽는다. 경로가 서지 않거나 바이트를 찾지 못한 파일이 하나라도 있으면 `undefined` 다 */
+/** 버전의 파일을 모두 읽는다. 경로가 서지 않거나 바이트를 찾지 못한 파일이 하나라도 있으면 `undefined` 다 */
 const readAll = async (version: SkillVersion, config: KernelConfig): Promise<ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> | undefined> =>
 {
     const files: Array<{ readonly path: string; readonly bytes: Uint8Array }> = [];
@@ -140,7 +140,7 @@ const readAll = async (version: SkillVersion, config: KernelConfig): Promise<Rea
     return files;
 };
 
-/** 승인한 지금 판의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 판들이면 같은 폴더이고, 싣기 전마다 승인한 글과 견준다 */
+/** 승인한 지금 버전의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 버전들이면 같은 폴더이고, 싣기 전마다 승인한 글과 견준다 */
 export const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
 {
     const picked: Array<{ readonly name: string; readonly version: SkillVersion; readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> }> = [];
@@ -164,12 +164,12 @@ export const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: Ke
             continue;
         }
 
-        // ⚠ 판의 파일을 모두 읽은 스킬만 싣는다. 하나라도 읽지 못하면 그 스킬을 빼고, 빠진 채로 폴더를 굳혀 두지 않는다(바이트가 돌아오면 다음 턴에 다시 짓는다)
+        // ⚠ 버전의 파일을 모두 읽은 스킬만 싣는다. 하나라도 읽지 못하면 그 스킬을 빼고, 빠진 채로 폴더를 굳혀 두지 않는다(바이트가 돌아오면 다음 턴에 다시 짓는다)
         const files = await readAll(found, config);
 
         if (files === undefined)
         {
-            console.warn(`[kernel] 스킬을 싣지 못했어요(${skill.name}). 판의 파일을 읽지 못했어요`);
+            console.warn(`[kernel] 스킬을 싣지 못했어요(${skill.name}). 버전의 파일을 읽지 못했어요`);
 
             continue;
         }

@@ -9,7 +9,7 @@ export type AppAccessLedger = Pick<
 >;
 
 /**
- * 메모리 장부의 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행. Postgres 의 `app_grant` · `app_call` · `app_wake` 와 같은 규칙이다.
+ * 메모리 DB 의 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행. Postgres 의 `app_grant` · `app_call` · `app_wake` 와 같은 규칙이다.
  *
  * ⚠ 동의는 조직과 앱 하나에 하나다(`<테넌트>/<앱>` 키). 다시 적으면 처음 동의한 때를 둔다.
  * ⚠ 앱이 한 일은 덧붙이기만 한다. 최근 것을 앞에 주려고 덧붙인 턴을 거꾸로 읽는다.

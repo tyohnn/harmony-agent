@@ -58,9 +58,9 @@ function Preview({ skillId, version, file, rendered }: { readonly skillId: strin
 }
 
 /**
- * 판 하나의 폴더(2026-11-07). 왼쪽은 파일 나무(크기와 앞 판과 견준 바뀜), 오른쪽은 선택한 파일의 미리보기다.
+ * 버전 하나의 폴더(2026-11-07). 왼쪽은 파일 나무(크기와 앞 버전과 견준 바뀜), 오른쪽은 선택한 파일의 미리보기다.
  *
- * ⚠ 바뀜은 앞 판과 경로별 해시를 견준다(`compareSkillFiles`). 첫 판에는 달지 않는다. 삭제한 파일은 나무에 없으니 아래에 따로 적는다.
+ * ⚠ 바뀜은 앞 버전과 경로별 해시를 견준다(`compareSkillFiles`). 첫 버전에는 달지 않는다. 삭제한 파일은 나무에 없으니 아래에 따로 적는다.
  * ⚠ 글은 창구가 `text/plain` 으로 주는 것을 그대로 `<pre>` 에 그린다. 그림은 `<img>` 로, 나머지는 받기 단추만 둔다.
  */
 export function SkillFolderView({ skillId, version, files, before }: {
@@ -102,7 +102,7 @@ export function SkillFolderView({ skillId, version, files, before }: {
                         );
                     }}
                 />
-                {removed.length === 0 ? null : <p className="pl-1.5 text-muted-foreground">{`앞 판에서 삭제한 파일: ${removed.join(", ")}`}</p>}
+                {removed.length === 0 ? null : <p className="pl-1.5 text-muted-foreground">{`이전 버전에서 삭제한 파일: ${removed.join(", ")}`}</p>}
             </nav>
             {chosen === undefined
                 ? null

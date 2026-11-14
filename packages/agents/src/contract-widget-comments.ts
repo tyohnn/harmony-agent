@@ -6,9 +6,9 @@ import type { Store } from "./store";
 import type { NewWidgetThread } from "./store-widget-comments";
 
 /**
- * 장부 계약 가운데 앱 화면에 단 댓글(2026-11-09, 2a). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 화면에 단 댓글(2026-11-09, 2a). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 그 조직의 세션인지만 지킨다. 누가 그 세션을 보는지, 누가 고치고 삭제하는지는 커널의 `widget-comments.ts` 가 판정한다.
+ * ⚠ DB 는 그 조직의 세션인지만 지킨다. 누가 그 세션을 보는지, 누가 고치고 삭제하는지는 커널의 `widget-comments.ts` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 

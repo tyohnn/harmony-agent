@@ -5,9 +5,9 @@ import { sameActor, visibilityOf } from "./team";
 export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator">;
 
 /**
- * 메모리 장부의 프로젝트와 코디네이터에게 한 말, 그리고 참여한 팀 · 연 팀 · 코디네이터 · 초대(10단계).
+ * 메모리 DB 의 프로젝트와 코디네이터에게 한 말, 그리고 참여한 팀 · 연 팀 · 코디네이터 · 초대(10단계).
  *
- * ⚠ 참여한 팀과 초대는 프로젝트 행 밖의 표에 두고 읽을 때 붙인다. 옛 장부의 프로젝트 행이 그대로 읽히게 하려는 것이다(`ledger.ts`).
+ * ⚠ 참여한 팀과 초대는 프로젝트 행 밖의 표에 두고 읽을 때 붙인다. 옛 DB 의 프로젝트 행이 그대로 읽히게 하려는 것이다(`ledger.ts`).
  */
 export const memoryProjects = (state: LedgerState, save: () => void): ProjectLedger =>
 {

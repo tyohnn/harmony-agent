@@ -14,11 +14,11 @@ import { callFromComment } from "./widget-comment-calls";
  *
  * ⚠ **스레드는 그 세션을 볼 수 있는 사람이 함께 본다.** 세션을 읽는 길(`loadSession`)이 판정을 맡으므로, 볼 수 없는 세션(남의 DM · 비공개 채널 ·
  *    다른 조직)은 목록에도 없고 모든 일이 `missing` 이다. 거부와 부재를 구분하지 않는다.
- * ⚠ **어느 앱의 화면인지는 장부가 정한다.** 그 세션의 `app.widget` 이벤트에서 앱을 찾고, 그 세션에 없는 화면에는 스레드를 열지 않는다.
+ * ⚠ **어느 앱의 화면인지는 DB 가 정한다.** 그 세션의 `app.widget` 이벤트에서 앱을 찾고, 그 세션에 없는 화면에는 스레드를 열지 않는다.
  * ⚠ **쓰기는 채널의 구성원만 한다.** 채널에 선 세션이면 스레드를 열고 답하고 해결하는 일은 그 채널의 구성원만 한다(`forbidden`, 도메인의 `canCallAgents`).
  *    채널 본문에 말을 남기는 것과 같은 규칙이다. 읽기는 그 세션을 보는 누구나 한다(보안 리뷰 2026-11-09).
  * ⚠ 댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 삭제한다(`forbidden`). 해결과 다시 열기는 그 세션을 보는 구성원 누구나 한다.
- * ⚠ **댓글은 장부에만 남는다.** 세션의 이벤트로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 다만 이 대화의 에이전트를 `@이름` 으로 멘션한 댓글은
+ * ⚠ **댓글은 DB 에만 남는다.** 세션의 이벤트로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 다만 이 대화의 에이전트를 `@이름` 으로 멘션한 댓글은
  *    그 세션에 말로 들어간다(2b, `widget-comment-calls.ts`).
  * ⚠ 사람만 댓글을 단다. 시스템이나 에이전트의 부름은 `missing` 이다.
  */
@@ -119,7 +119,7 @@ export const widgetThreads = async (sessionId: string, query: ThreadListQuery, c
     return threadsInView(await viewsOf(threads, config), query);
 };
 
-/** 스레드 줄의 지문. 번호 차례로 세워 장부가 돌려준 턴과 상관없이 같은 줄이면 같은 값이다 */
+/** 스레드 줄의 지문. 번호 차례로 세워 DB 가 돌려준 턴과 상관없이 같은 줄이면 같은 값이다 */
 const fingerprint = (threads: ReadonlyArray<WidgetCommentThread>): string =>
     createHash("sha256")
         .update(JSON.stringify([...threads].sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))))
@@ -134,7 +134,7 @@ export const EMPTY_COMMENTS_VERSION = fingerprint([]);
  * 바뀌었을 때만 스레드 목록을 다시 읽는다. 볼 수 없는 세션이면 `undefined` 다.
  *
  * ⚠ 보기 판정은 스레드 목록(`widgetThreads`)과 같은 길(`loadSession`)을 지난다. 버전으로 남의 대화에 댓글이 늘었는지 엿보지 못한다.
- * ⚠ 값은 해결한 것까지 그 세션의 스레드 줄 모두(댓글 · 글 · 고친 때 · 해결)의 지문이다. 장부의 포트를 더하지 않고 같은 목록 읽기로 센다.
+ * ⚠ 값은 해결한 것까지 그 세션의 스레드 줄 모두(댓글 · 글 · 고친 때 · 해결)의 지문이다. Store 포트를 더하지 않고 같은 목록 읽기로 센다.
  *    이름을 붙이지 않아(`viewsOf`) 구성원 · 배포 목록은 읽지 않는다. 그래서 구성원의 이름만 바뀌면 버전은 그대로다.
  */
 export const widgetCommentsVersion = async (sessionId: string, config: KernelConfig): Promise<string | undefined> =>

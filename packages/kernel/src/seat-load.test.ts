@@ -71,7 +71,7 @@ describe("세션이 싣는 독립 스킬", () =>
         return result.ok ? result.value.skill.id : "";
     };
 
-    it("보관하지 않은 독립 스킬의 지금 판을 붙이지 않아도 플러그인으로 싣고 이름은 org:<이름> 이다", async () =>
+    it("보관하지 않은 독립 스킬의 지금 버전을 붙이지 않아도 플러그인으로 싣고 이름은 org:<이름> 이다", async () =>
     {
         await created();
 
@@ -82,7 +82,7 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).toBe(SKILL("korean-commit"));
     });
 
-    it("판의 폴더를 하위 폴더까지 그대로 싣는다", async () =>
+    it("버전의 폴더를 하위 폴더까지 그대로 싣는다", async () =>
     {
         const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
         const result = await createOrgSkill("folder-skill", [{ path: "SKILL.md", bytes: encode(SKILL("folder-skill")) }, { path: "scripts/deep/run.sh", bytes: encode("echo 안녕") }], me);
@@ -94,10 +94,10 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "folder-skill", "scripts", "deep", "run.sh"), "utf8")).toBe("echo 안녕");
     });
 
-    it("판의 파일을 읽지 못하면 그 스킬만 빼고 싣고, 바이트가 돌아오면 다음 턴에 싣는다", async () =>
+    it("버전의 파일을 읽지 못하면 그 스킬만 빼고 싣고, 바이트가 돌아오면 다음 턴에 싣는다", async () =>
     {
         const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
-        const result = await createOrgSkill("lost-skill", [{ path: "SKILL.md", bytes: encode(SKILL("lost-skill")) }, { path: "run.sh", bytes: encode("echo 잃은 판") }], me);
+        const result = await createOrgSkill("lost-skill", [{ path: "SKILL.md", bytes: encode(SKILL("lost-skill")) }, { path: "run.sh", bytes: encode("echo 잃은 버전") }], me);
         const id = result.ok ? result.value.skill.id : "";
         const script = result.ok ? result.value.versions[0]?.files.find((file) => file.path === "run.sh") : undefined;
         const key = skillObjectKey(me.tenantId, script?.sha256 ?? "");
@@ -106,12 +106,12 @@ describe("세션이 싣는 독립 스킬", () =>
 
         expect((await seatLoad("s4c", agent(), await listApps(me), me)).skills).toEqual({ plugins: [], names: [] });
 
-        await me.bytes.put(key, encode("echo 잃은 판"), "text/plain");
+        await me.bytes.put(key, encode("echo 잃은 버전"), "text/plain");
 
         expect((await seatLoad("s4d", agent(), await listApps(me), me)).skills.names).toEqual(["org:lost-skill"]);
     });
 
-    it("제안만 있는 새 판은 싣지 않고 승인한 판을 싣는다", async () =>
+    it("제안만 있는 새 버전은 싣지 않고 승인한 버전을 싣는다", async () =>
     {
         const id = await created();
 

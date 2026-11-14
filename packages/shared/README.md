@@ -13,5 +13,5 @@
 | 스크립트 | 무엇을 막나 |
 |---|---|
 | `check-dependencies.mjs` | 선언하지 않은 `@os-playground/*` import · 층을 거스르는 의존 · 도메인의 effect 밖 런타임 의존 |
-| `check-size.mjs` | 줄 수가 한도를 넘는 새 파일, 장부보다 늘어난 파일(`size-baseline.json`) |
-| `check-claude-md.mjs` | 루트 `CLAUDE.md` 의 줄 수 한도, 폴더 `CLAUDE.md` 가 장부보다 늘어난 것(`claude-md-budget.json`) |
+| `check-size.mjs` | 줄 수가 한도를 넘는 새 파일, 예외 목록보다 늘어난 파일(`size-baseline.json`) |
+| `check-claude-md.mjs` | 루트 `CLAUDE.md` 의 줄 수 한도, 폴더 `CLAUDE.md` 가 예외 목록보다 늘어난 것(`claude-md-budget.json`) |

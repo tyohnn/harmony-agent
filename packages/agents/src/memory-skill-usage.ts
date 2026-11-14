@@ -1,7 +1,7 @@
 import type { LedgerState } from "./ledger";
 import type { SkillUsage, SkillUsageStore } from "./store-skill-usage";
 
-/** 메모리 장부의 스킬 호출 한 줄. Postgres 의 `os.skill_call` 과 같은 칸이다 */
+/** 메모리 DB 의 스킬 호출 한 줄. Postgres 의 `os.skill_call` 과 같은 칸이다 */
 export interface StoredSkillCall
 {
     readonly id: string;
@@ -11,7 +11,7 @@ export interface StoredSkillCall
     readonly at: string;
 }
 
-/** 메모리 장부의 스킬 호출 기록. 번호가 겹치면 두 번 적지 않는다(Postgres 의 기본 키와 같다) */
+/** 메모리 DB 의 스킬 호출 기록. 번호가 겹치면 두 번 적지 않는다(Postgres 의 기본 키와 같다) */
 export const memorySkillUsage = (state: LedgerState, save: () => void): SkillUsageStore => ({
     recordSkillCall: async (tenantId, call) =>
     {

@@ -1,7 +1,7 @@
 import type { Actor, ChannelVisibility, Team } from "./team";
 
 /**
- * 장부의 포트 가운데 팀과 팀원 · 팀장. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 팀과 팀원 · 팀장. `Store` 가 이 포트를 함께 든다.
  */
 export interface TeamStore
 {

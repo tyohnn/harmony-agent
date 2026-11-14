@@ -5,7 +5,7 @@ import { submitVersion } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 판 하나를 낸다(7c-3). 리뷰 정보는 커널이 판(ZIP)의 케이스와 리뷰 초안으로 짓고, 본문은 리뷰 계정(`account`, 선택)뿐이다.
+ * 버전 하나를 낸다(7c-3). 리뷰 정보는 커널이 버전(ZIP)의 케이스와 리뷰 초안으로 짓고, 본문은 리뷰 계정(`account`, 선택)뿐이다.
  *
  * ⚠ 검사에 걸리면 422 와 검사마다의 결과(`checks`)를 준다. 리뷰 계정은 답에 싣지 않는다.
  */

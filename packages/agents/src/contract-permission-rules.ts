@@ -3,9 +3,9 @@ import { expect, it } from "vitest";
 import type { PermissionRuleStore } from "./store-permission-rules";
 
 /**
- * 장부 계약 가운데 「항상 허용」의 규칙(2026-11-11). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 「항상 허용」의 규칙(2026-11-11). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 (조직, 자리, 허락한 사람)마다 규칙을 적고 읽기만 한다. 규칙의 모양(`permission-rule.ts`)과 어느 턴에 싣는지(그 사람이 시작한 턴만)는
+ * ⚠ DB 는 (조직, 자리, 허락한 사람)마다 규칙을 적고 읽기만 한다. 규칙의 모양(`permission-rule.ts`)과 어느 턴에 싣는지(그 사람이 시작한 턴만)는
  *    도메인과 커널이 정한다.
  */
 const id = (): string => crypto.randomUUID();

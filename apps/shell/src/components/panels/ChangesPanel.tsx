@@ -8,7 +8,7 @@ import type { ChangedFile } from "@os-playground/session";
 import { parsePatch } from "@/lib/diff";
 
 /**
- * 변경 사항. 에이전트가 턴 끝에 드라이브에 새 판으로 업로드한 파일을 기준 판과 견준 패치로 파일마다 그린다.
+ * 변경 사항. 에이전트가 턴 끝에 드라이브에 새 버전으로 업로드한 파일을 기준 버전과 견준 패치로 파일마다 그린다.
  *
  * ⚠ 바뀐 파일 카드의 줄을 누르면 그 파일로 굴러간다.
  */

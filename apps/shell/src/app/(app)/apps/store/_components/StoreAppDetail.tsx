@@ -34,8 +34,8 @@ import type { StoreAppPage } from "../../_lib/loadApps";
 
 /**
  * 스토어의 앱 하나(7c-4). 머리(아이콘 · 이름 · 「만든 곳 · 버전 · 스킬 N」)와 밑줄 탭 넷(개요 · 내용 · 스킬 · 커넥터)이다. 개요에는 설명 · 예시 프롬프트 ·
- * 동의가 서고, 오른쪽 판에 「커넥터와 도구」가 선다. 설치 전이면 머리 오른쪽에 「조직에 설치하기」, 설치 뒤면 `···`(앱 열기 · 권한 · 삭제)가 선다.
- * 새 판이 권한을 더 청하면 「업데이트하기」가 그 권한의 동의를 다시 묻는다.
+ * 동의가 서고, 오른쪽 버전에 「커넥터와 도구」가 선다. 설치 전이면 머리 오른쪽에 「조직에 설치하기」, 설치 뒤면 `···`(앱 열기 · 권한 · 삭제)가 선다.
+ * 새 버전이 권한을 더 청하면 「업데이트하기」가 그 권한의 동의를 다시 묻는다.
  *
  * ⚠ 주소의 `?then=open` 이 있으면(딥링크로 왔으면) 설치한 뒤 「앱 열기」로 이어 간다.
  * ⚠ 동의 스위치는 개요 탭에 서고 설치 단추는 머리에 선다. 둘이 같은 상태(`useInstall`)를 쓰므로 다른 탭에 가 있어도 켠 것만 허용해 설치한다.
@@ -115,7 +115,7 @@ function PermissionList({ row }: { readonly row: StoreAppView })
         : <ul className="flex flex-col gap-1">{permissions.map((permission) => <li key={permission}>{PERMISSION_COPY[permission].title}</li>)}</ul>;
 }
 
-/** 개요 탭 오른쪽 판. 앱이 데이터를 보내는 서비스를 로고 줄로 보인다 */
+/** 개요 탭 오른쪽 버전. 앱이 데이터를 보내는 서비스를 로고 줄로 보인다 */
 function ConnectorsAside({ row }: { readonly row: StoreAppView })
 {
     const { read: app } = row;

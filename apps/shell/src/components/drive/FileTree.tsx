@@ -11,7 +11,7 @@ import { ancestors, isMemoryFolder, nodeKey, nodeLabel, type DriveNode } from ".
  *
  * ⚠ 공간 맨 위의 `memory/` 는 「메모리」로 책 아이콘과 함께 선다(`nodeLabel`).
  * ⚠ 파일을 열면 그 파일을 담은 폴더를 편다. 새 파일을 깊은 경로에 만들어도 그 파일이 바로 보여야 한다. 편 뒤에는 사람이 다시 접을 수 있다.
- * ⚠ 공간이 아닌 폴더(스킬의 판)는 `memory={false}` 로 `memory/` 를 여느 폴더로 그리고, `trailing` 으로 줄 끝에 크기 · 바뀜 표시를 단다.
+ * ⚠ 공간이 아닌 폴더(스킬의 버전)는 `memory={false}` 로 `memory/` 를 여느 폴더로 그리고, `trailing` 으로 줄 끝에 크기 · 바뀜 표시를 단다.
  */
 interface TreeOptions
 {

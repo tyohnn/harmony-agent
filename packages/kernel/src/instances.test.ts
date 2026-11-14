@@ -14,10 +14,10 @@ import { commandHooksAllowed, createAgent, definitionOptions, hire, instanceMemo
 import { answer, flushSession, forgetSessions, runDeployment, startInstanceSession, subscribe } from "./sessions";
 
 /**
- * 정의와 인스턴스(5단계). 녹취 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
+ * 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
  *
  * ⚠ 5단계의 완료 조건 「같은 정의로 둘을 고용하면 기억이 따로 쌓인다」는 셋째 테스트가 잰다. 실물 모델이 스스로 적는지는
- *    실물 녹취로 다시 잰다(`docs/findings.md`).
+ *    실물 녹화로 다시 잰다(`docs/findings.md`).
  */
 let root = "";
 let config: KernelConfig;
@@ -161,7 +161,7 @@ describe("정의와 인스턴스", () =>
         expect(await runDeployment((await hire(agent.id, { name: "말 없음" }, config))?.id ?? "", config)).toBeUndefined();
     });
 
-    it("배포의 메모리는 그 배포의 에이전트 공간 memory/ 이고, 들여다보는 사람은 그 파일과 판, 그리고 자기와의 DM 공간의 메모리만 본다", async () =>
+    it("배포의 메모리는 그 배포의 에이전트 공간 memory/ 이고, 들여다보는 사람은 그 파일과 버전, 그리고 자기와의 DM 공간의 메모리만 본다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
         const first = await hire(agent.id, { name: "비서 셋" }, config);
@@ -204,7 +204,7 @@ describe("정의와 인스턴스", () =>
         expect(definitionOptions(definition, undefined, [], false).hooks).toEqual({});
     });
 
-    // 2026-11-05 녹취: 클로드 코드에는 제 자동 메모리(작업 폴더마다 `MEMORY.md` 와 파일들)가 따로 있어서, 끄지 않으면 세션이 메모리를 두 곳에서 찾는다
+    // 2026-11-05 녹화: 클로드 코드에는 제 자동 메모리(작업 폴더마다 `MEMORY.md` 와 파일들)가 따로 있어서, 끄지 않으면 세션이 메모리를 두 곳에서 찾는다
     it("배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06)", () =>
     {
         expect(definitionOptions(blankConfig("가")).autoMemory).toBe(false);

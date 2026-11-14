@@ -4,7 +4,7 @@ import type { LedgerState } from "./ledger";
 import type { ToolPermissionStore } from "./store-tool-permissions";
 
 /**
- * 메모리 장부의 커넥터 도구 권한. 키는 `<테넌트>/<앱>/<도구>` 라 Postgres 의 기본 키 `(tenant_id, app_id, tool)` 과 같은 규칙이다.
+ * 메모리 DB 의 커넥터 도구 권한. 키는 `<테넌트>/<앱>/<도구>` 라 Postgres 의 기본 키 `(tenant_id, app_id, tool)` 과 같은 규칙이다.
  */
 const keyOf = (tenantId: string, appId: string, tool: string): string => `${tenantId}/${appId}/${tool}`;
 

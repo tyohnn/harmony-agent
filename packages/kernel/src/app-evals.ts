@@ -5,7 +5,7 @@ import type { CaseRunner } from "./eval-runners";
 import { ownBundle } from "./own-bundle";
 
 /**
- * 콘솔의 평가(7d-4). 앱마다 평가 세트(케이스)를 두고, 판 하나에 돌려 지난 실행과 견준다.
+ * 콘솔의 평가(7d-4). 앱마다 평가 세트(케이스)를 두고, 버전 하나에 돌려 지난 실행과 견준다.
  *
  * ⚠ 모두 제 묶음에서만 한다(`ownBundle`). 남의 앱 번호는 없는 것이다.
  * ⚠ 실행은 요청 하나 안에서 케이스를 차례로 실행한다. 실행되는 중으로 먼저 적고 끝나면 결과와 함께 다시 적는다. 실물 실행기는 케이스마다 모델을
@@ -117,7 +117,7 @@ export const removeEvalCase = async (appId: string, caseId: string, config: Kern
 
 export type RunStart = { readonly ok: true; readonly run: EvalRun } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
-/** 평가 세트를 판 하나에 실행한다. 실행기가 없으면(재생 모드) 409 다 */
+/** 평가 세트를 버전 하나에 실행한다. 실행기가 없으면(재생 모드) 409 다 */
 export const runEval = async (appId: string, versionId: string, runner: CaseRunner | undefined, config: KernelConfig, now: () => Date = () => new Date()): Promise<RunStart> =>
 {
     const bundle = await ownBundle(appId, config);
@@ -125,12 +125,12 @@ export const runEval = async (appId: string, versionId: string, runner: CaseRunn
 
     if (bundle === undefined || version === undefined || version.bundleId !== bundle.id)
     {
-        return { ok: false, status: 404, reason: "내 앱의 판에서 찾지 못했어요." };
+        return { ok: false, status: 404, reason: "내 앱의 버전에서 찾지 못했어요." };
     }
 
     if (runner === undefined)
     {
-        return { ok: false, status: 409, reason: "평가는 실물 모드(KERNEL_MODE=real)에서 돌려요. 지금은 녹취를 재생하는 중이에요." };
+        return { ok: false, status: 409, reason: "평가는 실물 모드(KERNEL_MODE=real)에서 돌려요. 지금은 녹화를 재생하는 중이에요." };
     }
 
     const cases = await config.store.listEvalCases(bundle.id);

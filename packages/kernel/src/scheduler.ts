@@ -16,12 +16,12 @@ import { errorText } from "./failure";
  * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 호출하고, 그
  *   창구가 `tickClock` 을 호출한다.
  *
- * ⚠ **둘이 함께 호출해도 세션은 하나다.** 실행할 때마다 장부가 같은 예약 시각 · 같은 이벤트 번호의 실행을 한 번만 잡는다
+ * ⚠ **둘이 함께 호출해도 세션은 하나다.** 실행할 때마다 DB 가 같은 예약 시각 · 같은 이벤트 번호의 실행을 한 번만 잡는다
  *    (`docs/decisions/2026-11-05-실행하기는-실행-기록을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
  * ⚠ 사람 없이 실행되는 길이라 조직마다 시스템으로 호출한다(`eachTenant`). 실행할 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
  * ⚠ 채널은 시계로 실행하지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 턴이 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
- * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 키가 있을 때만 실행된다. 녹취 재생 · 테스트는 모델을 호출하지 않는다.
- * ⚠ **스킬 판을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 키가 있을 때만 실행된다.
+ * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 키가 있을 때만 실행된다. 녹화 재생 · 테스트는 모델을 호출하지 않는다.
+ * ⚠ **스킬 버전을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 키가 있을 때만 실행된다.
  */
 export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
     startClock({
@@ -45,19 +45,19 @@ export interface ClockTick
     readonly sessions: number;
     /** 정리한 메모리의 날것 수(2026-11-06). 실물 모드가 아니면 0 이다 */
     readonly compiled: number;
-    /** 점검한 스킬 판의 수(2026-11-07). 실물 모드가 아니면 0 이다 */
+    /** 점검한 스킬 버전의 수(2026-11-07). 실물 모드가 아니면 0 이다 */
     readonly reviewed: number;
     /** 큐에 낸 조직의 수(`dispatch` 를 주었을 때). 이때 `deployments` · `sessions` 는 큐 소비 함수가 처리하므로 0 이다 */
     readonly queued: number;
 }
 
-/** 실물 모드의 정리기. 녹취 재생이거나 키가 없으면 없다 */
+/** 실물 모드의 정리기. 녹화 재생이거나 키가 없으면 없다 */
 const compilerOf = (env: KernelEnv): Compiler | undefined => (env.mode === "real" ? anthropicCompiler(env) : undefined);
 
-/** 실물 모드의 스킬 리뷰어. 녹취 재생이거나 키가 없으면 없다 */
+/** 실물 모드의 스킬 리뷰어. 녹화 재생이거나 키가 없으면 없다 */
 const reviewerOf = (env: KernelEnv): SkillReviewer | undefined => (env.mode === "real" ? anthropicSkillReviewer(env) : undefined);
 
-/** 조직마다 점검을 기다리는 스킬 판을 점검한다. 점검한 수를 돌려준다. 실패해도 시계는 그대로 간다 */
+/** 조직마다 점검을 기다리는 스킬 버전을 점검한다. 점검한 수를 돌려준다. 실패해도 시계는 그대로 간다 */
 export const reviewAll = async (env: KernelEnv, now: Date = new Date(), reviewer: SkillReviewer | undefined = reviewerOf(env)): Promise<number> =>
 {
     if (reviewer === undefined)
@@ -67,7 +67,7 @@ export const reviewAll = async (env: KernelEnv, now: Date = new Date(), reviewer
 
     return (await eachTenant(env, "schedule", async (config) => reviewSkills(config, reviewer, now).catch((error: unknown) =>
     {
-        console.error("[kernel] 스킬 판을 점검하지 못했어요", error instanceof Error ? error.message : error);
+        console.error("[kernel] 스킬 버전을 점검하지 못했어요", error instanceof Error ? error.message : error);
 
         return 0;
     }))).reduce((sum, count) => sum + count, 0);

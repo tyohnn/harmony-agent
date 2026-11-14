@@ -3,7 +3,7 @@ import { deleteDraftVersion } from "@os-playground/kernel";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 초안(아직 내지 않은 최신 판)을 삭제한다(7c-3). 그 판을 써 보기로 설치한 조직의 설치도 함께 걷는다. 남의 판이면 404, 최신이 아니거나 낸 판이면 409 다.
+ * 초안(아직 내지 않은 최신 버전)을 삭제한다(7c-3). 그 버전을 써 보기로 설치한 조직의 설치도 함께 걷는다. 남의 버전이면 404, 최신이 아니거나 낸 버전이면 409 다.
  */
 type Params = { params: Promise<{ id: string }> };
 

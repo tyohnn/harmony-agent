@@ -4,9 +4,9 @@ import type { Tone } from "@os-playground/blocks/tone";
 import { issueText, type DevConnectorRow, type ScanView } from "./store";
 
 /**
- * 제출 화면 MCP 탭(7c-3)의 순수 규칙. ChatGPT 의 MCP 탭처럼 판의 MCP 서버를 커넥터 등록부의 줄과 잇고, 인증 · 도구 · 도메인 확인의 상태를 짓는다.
+ * 제출 화면 MCP 탭(7c-3)의 순수 규칙. ChatGPT 의 MCP 탭처럼 버전의 MCP 서버를 커넥터 등록부의 줄과 잇고, 인증 · 도구 · 도메인 확인의 상태를 짓는다.
  *
- * ⚠ 판과 커넥터는 판이 이은 커넥터 번호가 먼저이고, 없으면 정준 주소(끝의 슬래시 · 호스트의 대소문자를 견주지 않는다)로 찾는다. 커널의 `connectorByUrl` 과 같다.
+ * ⚠ 버전과 커넥터는 버전이 이은 커넥터 번호가 먼저이고, 없으면 정준 주소(끝의 슬래시 · 호스트의 대소문자를 견주지 않는다)로 찾는다. 커널의 `connectorByUrl` 과 같다.
  */
 const canonical = (url: string): string =>
 {
@@ -22,7 +22,7 @@ const canonical = (url: string): string =>
     }
 };
 
-/** 판의 MCP 서버를 등록한 커넥터 */
+/** 버전의 MCP 서버를 등록한 커넥터 */
 export const connectorFor = (rows: ReadonlyArray<DevConnectorRow>, version: { readonly connectorId?: string; readonly read: { readonly server: { readonly url: string } } }): DevConnectorRow | undefined =>
     rows.find((row) => row.connector.id === version.connectorId) ?? rows.find((row) => canonical(row.connector.url) === canonical(version.read.server.url));
 
@@ -123,20 +123,20 @@ export const toolRows = (scan: ScanView | undefined): ReadonlyArray<ToolRow> =>
 /** 도구에 매이지 않은 스캔의 발견(연결할 수 없음 · 로그인 정보를 읽지 못함) */
 export const serverFindings = (scan: ScanView | undefined): ReadonlyArray<string> => (scan?.issues ?? []).filter((issue) => issue.tool === undefined).map(issueText);
 
-/** 스토어의 목록이 이 판을 가리키는가와 보일 도구. 보일 도구가 없으면 거르지 않는다(모두 보인다) */
+/** 스토어의 목록이 이 버전을 가리키는가와 보일 도구. 보일 도구가 없으면 거르지 않는다(모두 보인다) */
 export interface Availability
 {
     readonly published: boolean;
     readonly approvedTools?: ReadonlyArray<string>;
 }
 
-/** 내 앱 목록의 스토어 목록으로 이 판의 게시 여부를 짓는다 */
+/** 내 앱 목록의 스토어 목록으로 이 버전의 게시 여부를 짓는다 */
 export const availabilityOf = (versionId: string, listing: { readonly versionId: string; readonly approvedTools?: ReadonlyArray<string> } | undefined): Availability =>
     listing?.versionId === versionId
         ? { published: true, ...(listing.approvedTools === undefined ? {} : { approvedTools: listing.approvedTools }) }
         : { published: false };
 
-/** 도구 하나가 스토어에서 보이는가. 게시하지 않은 판이면 모두 게시 전이고, 게시한 판에서 보일 도구에 없으면 스토어에 안 보인다 */
+/** 도구 하나가 스토어에서 보이는가. 게시하지 않은 버전이면 모두 게시 전이고, 게시한 버전에서 보일 도구에 없으면 스토어에 안 보인다 */
 export const toolAvailability = (name: string, availability: Availability): Badge =>
     !availability.published
         ? { label: "게시 전", tone: "neutral" }

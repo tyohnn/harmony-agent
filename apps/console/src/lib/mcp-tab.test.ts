@@ -15,7 +15,7 @@ const scan = (extra: Partial<ScanView> = {}): ScanView => ({ at: "2026-11-08T00:
 
 describe("MCP 탭", () =>
 {
-    it("판이 이은 커넥터 번호가 먼저이고, 없으면 끝의 슬래시 · 호스트의 대소문자를 견주지 않은 주소로 찾는다", () =>
+    it("버전이 이은 커넥터 번호가 먼저이고, 없으면 끝의 슬래시 · 호스트의 대소문자를 견주지 않은 주소로 찾는다", () =>
     {
         const rows = [row("a", "https://Cards.example.com/mcp/"), row("b", "https://other.example.com/mcp")];
 
@@ -64,7 +64,7 @@ describe("MCP 탭", () =>
         expect(JSON.parse(mcpJsonFile("todo", "https://cards.example.com/mcp"))).toEqual({ mcpServers: { todo: { type: "streamable-http", url: "https://cards.example.com/mcp" } } });
     });
 
-    it("게시하지 않은 판의 도구는 모두 게시 전이고, 게시한 판에서는 보일 도구만 게시됨이며 나머지는 스토어에 안 보인다", () =>
+    it("게시하지 않은 버전의 도구는 모두 게시 전이고, 게시한 버전에서는 보일 도구만 게시됨이며 나머지는 스토어에 안 보인다", () =>
     {
         expect(toolAvailability("list_cards", { published: false, approvedTools: ["list_cards"] }).label).toBe("게시 전");
         expect(toolAvailability("list_cards", { published: true, approvedTools: ["list_cards"] }).label).toBe("게시됨");

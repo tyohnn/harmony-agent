@@ -20,11 +20,11 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { since } from "../../../agents/_components/labels";
 
 /**
- * 템플릿 › 판 내력. 왼쪽에 판의 목록(새것이 위), 오른쪽에 선택한 두 판의 차이다. 렌더링됨은 도메인의 차이(`diffTemplates`, 창구가
- * 셈한다)를 단락마다 「더함 · 뺌 · 바뀜」 줄로, 원본은 두 판의 JSON 을 줄 단위로 견준 통합 차이로 그린다.
+ * 템플릿 › 버전 내력. 왼쪽에 버전의 목록(새것이 위), 오른쪽에 선택한 두 버전의 차이다. 렌더링됨은 도메인의 차이(`diffTemplates`, 창구가
+ * 셈한다)를 단락마다 「더함 · 뺌 · 바뀜」 줄로, 원본은 두 버전의 JSON 을 줄 단위로 견준 통합 차이로 그린다.
  *
- * ⚠ 처음에는 지금 판과 그 바로 앞 판을 견준다. 판이 하나면 비교할 것이 없다.
- * ⚠ 지난 판은 고치지 않는다. 판의 줄을 누르면 위의 「버전」이 그 판을 보이게 한다(구성 탭).
+ * ⚠ 처음에는 지금 버전과 그 바로 앞 버전을 견준다. 버전이 하나면 비교할 것이 없다.
+ * ⚠ 지난 버전은 고치지 않는다. 버전의 줄을 누르면 위의 「버전」이 그 버전을 보이게 한다(구성 탭).
  */
 const CHANGES: Readonly<Record<ChangeKind, { readonly label: string; readonly tone: Tone }>> = {
     added: { label: "더함", tone: "success" },

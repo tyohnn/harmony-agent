@@ -1,9 +1,9 @@
 /**
- * 드라이브 파일의 바이트(10단계 뒤 「바이트 저장소」). 장부는 내용 대신 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소에 둔다
- * (`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md`).
+ * 드라이브 파일의 바이트(10단계 뒤 「바이트 저장소」). DB 는 내용 대신 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소에 둔다
+ * (`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-DB는-자리만-든다.md`).
  *
- * ⚠ **키는 덮어쓰지 않는다.** 판마다 객체 하나이고, 키에 판의 번호(uuid)가 들어가 같은 키에 두 번 쓰는 일이 없다. 저장소도 있는
- *    키에 쓰기를 거절한다. 그래서 지난 판의 바이트가 그대로 남는다.
+ * ⚠ **키는 덮어쓰지 않는다.** 버전마다 객체 하나이고, 키에 버전의 번호(uuid)가 들어가 같은 키에 두 번 쓰는 일이 없다. 저장소도 있는
+ *    키에 쓰기를 거절한다. 그래서 지난 버전의 바이트가 그대로 남는다.
  * ⚠ **키에는 경로를 넣지 않고 파일의 번호를 넣는다.** Supabase Storage 의 객체 이름은 영숫자와 몇몇 기호만 받아 한글 경로를 담지
  *    못하고, 경로는 이름을 바꾸면 달라진다. 파일의 번호(`fileId`)는 경로가 바뀌어도 그대로라 공유 같은 다른 표가 가리킬 수 있다.
  * ⚠ 이 파일은 순수하다. 해시는 커널이 셈해 넘긴다.
@@ -11,7 +11,7 @@
 
 import { LINK_EXTENSION, LINK_MEDIA_TYPE } from "@os-playground/apps";
 
-/** 바이트의 자리. 장부가 판마다 드는 것이다 */
+/** 바이트의 자리. DB 가 버전마다 드는 것이다 */
 export interface DriveBlob
 {
     /** 바이트 저장소의 객체 키(`driveObjectKey`) */
@@ -58,16 +58,16 @@ export const SIGNED_URL_SECONDS = 60;
 const ID = /^[0-9A-Za-z-]+$/;
 
 /**
- * 판 하나의 객체 키: `drive/<조직>/<공간>/<파일 번호>/<판 번호(uuid)>`. 판 번호가 들어가 덮어쓰는 일이 없고, 조직과 공간이 앞에 서서
+ * 버전 하나의 객체 키: `drive/<조직>/<공간>/<파일 번호>/<버전 번호(uuid)>`. 버전 번호가 들어가 덮어쓰는 일이 없고, 조직과 공간이 앞에 서서
  * 조직이나 공간 하나를 통째로 삭제할 때 접두사 하나로 선택한다.
  *
- * ⚠ 키는 자리를 찾는 이름일 뿐이다. 어느 파일 · 판의 바이트인지는 장부가 판마다 든 키가 정하고, 키를 풀어 읽지 않는다.
+ * ⚠ 키는 자리를 찾는 이름일 뿐이다. 어느 파일 · 버전의 바이트인지는 DB 가 버전마다 든 키가 정하고, 키를 풀어 읽지 않는다.
  */
 export const driveObjectKey = (parts: { readonly tenantId: string; readonly spaceId: string; readonly fileId: string; readonly versionId: string }): string =>
     `drive/${parts.tenantId}/${parts.spaceId}/${parts.fileId}/${parts.versionId}`;
 
 /**
- * 스킬 판의 파일 하나의 객체 키: `skills/<조직>/<sha256>`(2026-11-07). 키가 바이트의 해시라 판이 바뀌어도 같은 파일은 한 번만 둔다.
+ * 스킬 버전의 파일 하나의 객체 키: `skills/<조직>/<sha256>`(2026-11-07). 키가 바이트의 해시라 버전이 바뀌어도 같은 파일은 한 번만 둔다.
  */
 export const skillObjectKey = (tenantId: string, sha256: string): string => `skills/${tenantId}/${sha256}`;
 
@@ -145,7 +145,7 @@ export const isTextMedia = (mediaType: string): boolean =>
 /** 창이 같은 출처에서 그대로 보여 줘도 되는 형식. 스크립트를 품을 수 없는 그림만이다. 나머지는 다운로드하기로 준다 */
 export const inlineSafe = (mediaType: string): boolean => ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"].includes(mediaType);
 
-/** 테스트와 메모리 장부가 쓰는 바이트 저장소. 프로세스 안의 지도에 둔다 */
+/** 테스트와 메모리 DB 가 쓰는 바이트 저장소. 프로세스 안의 지도에 둔다 */
 export const memoryBytes = (): ByteStore & { readonly keys: () => ReadonlyArray<string> } =>
 {
     const objects = new Map<string, { readonly bytes: Uint8Array; readonly mediaType: string }>();

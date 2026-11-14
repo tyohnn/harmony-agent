@@ -8,7 +8,7 @@ import { cn } from "@os-playground/ui/lib/utils";
  *    칸이라 그 여백이 오면 줄 사이가 벌어진다. 생김새만 그대로 가져오고 여백은 여기서 정한다.
  *
  * ⚠ **높이를 막는다.** 에이전트가 쓴 문서가 통째로 인자로 오는 자리가 있어서(`write_document`),
- *    막지 않으면 대화 한 판이 그 본문으로 덮인다.
+ *    막지 않으면 대화 한 버전이 그 본문으로 덮인다.
  */
 export function CodeBlock({ children, className }: {
     readonly children: string;

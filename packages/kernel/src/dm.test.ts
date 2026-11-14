@@ -24,7 +24,7 @@ const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env
 
 const NOW = new Date("2026-11-08T09:00:00.000Z");
 
-/** 말 하나와 답 하나로 끝나는 녹취. DM 의 턴마다 따로 뜬 녹취를 흉내 낸다 */
+/** 말 하나와 답 하나로 끝나는 녹화. DM 의 턴마다 따로 뜬 녹화를 흉내 낸다 */
 const recording = (name: string, text: string, answer: string): void =>
 {
     const lines = [
@@ -148,7 +148,7 @@ describe("DM 은 대화 하나다", () =>
         expect((await dmSessionOf(deploymentId, jisu))?.id).toBe(afterId);
     });
 
-    it("DM 의 재생은 턴마다 그 말의 녹취를 찾는다. 첫 메시지의 녹취가 거기서 끝나도 다음 메시지를 재생한다", async () =>
+    it("DM 의 재생은 턴마다 그 말의 녹화를 찾는다. 첫 메시지의 녹화가 거기서 끝나도 다음 메시지를 재생한다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), jisu, NOW);
         const secretary = (await hire(agent.id, { name: "비서" }, jisu, NOW))?.id ?? "";

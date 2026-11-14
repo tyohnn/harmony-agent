@@ -34,7 +34,7 @@ export type WebhookOutcome = { readonly kind: "off" } | { readonly kind: "bad_si
 /**
  * 깃허브 앱의 웹훅. 서명이 맞는 `installation` 이벤트 가운데 풀었거나 막은 것만 본다. 설치 번호로 조직을 찾아 그 조직의 설치를 삭제한다.
  *
- * ⚠ 장부(`store`)는 조직을 모른 채 받는다. 사람 없는 길이라 번호가 조직을 정한다.
+ * ⚠ DB(`store`)는 조직을 모른 채 받는다. 사람 없는 길이라 번호가 조직을 정한다.
  */
 export const githubWebhook = async (
     request: { readonly event: string | null; readonly signature: string | null; readonly body: string },

@@ -14,7 +14,7 @@
 
 - `memory/MEMORY.md` 는 핵심 메모리 그 자체다. 목록이 아니고 세션마다 늘 들어간다. 다른 파일을 `[[이름]]` 처럼 가리킬 수 있다.
 - 나머지 `memory/*.md` 는 frontmatter 에 `name` 과 `description` 을 든다. 세션에는 경로 · name · description 목록만 들어가고, 본문은 에이전트가 필요할 때 연다.
-- 판 · 쓴 이 · 공유 · 사람이 드라이브 화면에서 보고 고치는 일은 다른 드라이브 파일과 같다.
+- 버전 · 쓴 이 · 공유 · 사람이 드라이브 화면에서 보고 고치는 일은 다른 드라이브 파일과 같다.
 
 ### 2. 공간 둘을 더한다
 
@@ -62,7 +62,7 @@
 ### 7. 진행 중에 다시 정한 것 둘
 
 - **자동 메모리 대신 서버가 조합한다.** 에이전트 메모리도 클로드 코드의 자동 메모리(`autoMemoryDirectory`)를 쓰지 않는다. 턴 앞에 커널이 자리마다의 `MEMORY.md`
-  와 목록을 장부에서 읽어 시스템 프롬프트나 브리핑에 넣고, 홈에 펼치지 않는다. 자동 메모리는 SDK 설정으로 끈다. 이유는 둘이다. 실행이 샌드박스 안이든 서버든 같게
+  와 목록을 DB 에서 읽어 시스템 프롬프트나 브리핑에 넣고, 홈에 펼치지 않는다. 자동 메모리는 SDK 설정으로 끈다. 이유는 둘이다. 실행이 샌드박스 안이든 서버든 같게
   실행되고, 쓰기를 호출할 때 바로 판정할 수 있다. 그래서 턴 끝에 메모리를 올리는 일과 「올리지 못한 메모리」를 따로 다루는 일이 없어졌다.
 - **메모리 쓰기는 메모리 전용 시스템 도구 묶음으로 한다.** 모양은 Anthropic API 의 memory tool(`memory_20250818`)의 명령(view · create · str_replace · insert · delete ·
   rename)을 따르고, 경로는 자리로 호출한다(`/memories/project/…` · `/memories/team/<팀 슬러그>/…` · `/memories/agent/…` · `/memories/dm/…`). 이유는 셋이다. 메모리는
@@ -71,7 +71,7 @@
 ## 만들며 더 정한 것
 
 테스트 이름이 정본이다: 도메인은 `packages/agents/src/drive-agent-spaces.test.ts` · `memory-folder.test.ts` · `channel-briefing.test.ts` · `channel-session-briefing.test.ts`,
-장부는 `packages/agents/src/contract-memory-spaces.ts`, 커널은 `packages/kernel/src/drive-memory.test.ts` · `system-tools/memory.test.ts` · `memory-context.test.ts` ·
+DB 는 `packages/agents/src/contract-memory-spaces.ts`, 커널은 `packages/kernel/src/drive-memory.test.ts` · `system-tools/memory.test.ts` · `memory-context.test.ts` ·
 `app-api.test.ts` · `widening.test.ts`, 창은 `apps/shell/e2e/teams.spec.ts` · `channel-session.spec.ts` · `app-permissions.spec.ts` 다.
 
 ### 1. 공간의 판정
@@ -91,7 +91,7 @@
 
 | 도구 | 묻는가 | 하는 일 |
 |---|---|---|
-| `memory.view` | 묻지 않는다 | `/memories` 면 이 대화의 자리, 자리 · 폴더면 그 아래 메모리 파일(경로 · name · description), 파일이면 내용과 판. `view_range` 로 줄을 선택한다 |
+| `memory.view` | 묻지 않는다 | `/memories` 면 이 대화의 자리, 자리 · 폴더면 그 아래 메모리 파일(경로 · name · description), 파일이면 내용과 버전. `view_range` 로 줄을 선택한다 |
 | `memory.create` | 권한 방식을 따른다 | 만들거나 통째로 고쳐 쓴다 |
 | `memory.str_replace` · `memory.insert` | 같다 | 한 번만 나오는 글을 바꾸고, 그 줄 뒤에 넣는다 |
 | `memory.delete` · `memory.rename` | 같다 | 파일 하나를 삭제하고, 옮긴다. 폴더는 삭제하지 않는다 |
@@ -121,12 +121,12 @@
 
 ### 4. 옮기기
 
-- **채널 요약**: 팀 · 프로젝트의 `memory/MEMORY.md` 에 판이 하나도 없으면 처음 읽을 때 `.channel/요약.md` 를 옮긴다. 쓴 이는 요약을 쓴 이 그대로이고, 요약 파일은 삭제하지
+- **채널 요약**: 팀 · 프로젝트의 `memory/MEMORY.md` 에 버전이 하나도 없으면 처음 읽을 때 `.channel/요약.md` 를 옮긴다. 쓴 이는 요약을 쓴 이 그대로이고, 요약 파일은 삭제하지
   않는다(캔버스를 목적으로 옮길 때와 같다).
 - **옛 기억**: `org`(범위 없이 적은 지난 기억도) → 에이전트 공간 `memory/<경로>`, `person:<사람>` → 그 사람과의 DM 공간 `memory/<경로>`, `team:` · `project:` → 그 공간의
-  `memory/<배포 번호>/<경로>`(같은 채널의 다른 배포와 겹치지 않게). 옮길 자리에 판이 하나라도 있으면 옮기지 않아, 삭제한 메모리가 되살아나지 않고 다시 호출해도 안전하다.
+  `memory/<배포 번호>/<경로>`(같은 채널의 다른 배포와 겹치지 않게). 옮길 자리에 버전이 하나라도 있으면 옮기지 않아, 삭제한 메모리가 되살아나지 않고 다시 호출해도 안전하다.
   커널이 배포의 메모리를 처음 읽을 때 옮기고, 한 번도 읽히지 않은 배포까지 옮기려면 `scripts/move-memory.mjs` 를 실행한다. 원격 DB 에는 사람이 실행한다.
-- **frontmatter**: `meta` 칸이 빈 메모리 파일은 목록을 짓는 김에 읽어 채운다. 그 판이 지금 판일 때만 적는다(`setDriveFileMeta`). frontmatter 가 없는 메모리 파일은 빈 것(`{}`)으로
+- **frontmatter**: `meta` 칸이 빈 메모리 파일은 목록을 짓는 김에 읽어 채운다. 그 버전이 지금 버전일 때만 적는다(`setDriveFileMeta`). frontmatter 가 없는 메모리 파일은 빈 것(`{}`)으로
   적어 「읽었는데 없다」와 「아직 읽지 않았다」를 나눈다.
 
 ### 5. 일지 · 설정 · 화면
@@ -135,14 +135,14 @@
   두었다(`digestLine`).
 - `.channel/설정.json` 의 시간대는 남겼다. 일지에만 쓰이던 것이 아니라 브리핑의 말과 알림 한 줄의 시각을 적는 데도 쓰이기 때문이다.
 - 채널 화면의 「요약」 탭은 「메모리」 탭이 됐다. 그 채널 공간의 `memory/` 를 보고, 다른 메모리 파일은 이름과 설명으로 서며 누르면 같은 칸에서 열린다. 메모리 파일은
-  본문의 파일 카드로 세우지 않는다. 에이전트가 고칠 때마다 판이 올라 본문이 덮이기 때문이다.
+  본문의 파일 카드로 세우지 않는다. 에이전트가 고칠 때마다 버전이 올라 본문이 덮이기 때문이다.
 - 배포 화면의 메모리는 그 배포의 에이전트 공간과, 호출한 사람과의 DM 공간의 `memory/` 를 드라이브의 판정으로 읽는다. 조직 소유자도 남의 DM 공간은 보지 못한다.
 - 앱 API 의 `memory.*` 는 에이전트 공간 `memory/` 의 상대 경로로 주고받고, 앱의 폴더는 `memory/apps/<앱>/` 이다. 앱은 승인 카드를 세우지 못해 DM 에서는 묻지 않고 거절된다.
 
-### 6. 녹취와 재생
+### 6. 녹화와 재생
 
-녹취는 실물 기록이라 고치지 않았다. 지난 녹취에는 걷은 `summary_update` 의 호출과 도구 목록이 남아 있어서, 녹취의 호출을 지금의 도구 장부와 견주는 테스트가 걷은
-이름(`packages/kernel/src/testing/withdrawn.ts`)을 건너뛴다. 재생은 녹취의 호출을 그대로 낼 뿐 처리기를 호출하지 않으므로 화면은 그대로 선다. 브리핑은 지금의 장부로 다시 지어
+녹화는 실물 기록이라 고치지 않았다. 지난 녹화에는 걷은 `summary_update` 의 호출과 도구 목록이 남아 있어서, 녹화의 호출을 지금의 도구 DB 와 견주는 테스트가 걷은
+이름(`packages/kernel/src/testing/withdrawn.ts`)을 건너뛴다. 재생은 녹화의 호출을 그대로 낼 뿐 처리기를 호출하지 않으므로 화면은 그대로 선다. 브리핑은 지금의 DB 로 다시 지어
 메모리 단락이 서고, `user.said` 는 그대로라 재생이 같은 말로 턴을 찾는다.
 
 ## 아직 열린 것
@@ -173,7 +173,7 @@
 ### 팀 슬러그
 
 - **팀 경로는 이름이 아니라 슬러그로 호출한다**(`/memories/team/<슬러그>/…`). 이름이 같은 팀이 한 조직에 둘이면 경로가 겹치고, 이름을 바꾸면 에이전트가 적어 둔 경로가 깨지기
-  때문이다. 슬러그는 팀을 만들 때 장부가 한 번 짓고(`packages/agents/src/team-slug.ts` 의 `pickSlug`), 이름을 바꿔도 그대로 둔다. 템플릿으로 넣는 팀도 같은 장부 연산을 지나므로
+  때문이다. 슬러그는 팀을 만들 때 DB 가 한 번 짓고(`packages/agents/src/team-slug.ts` 의 `pickSlug`), 이름을 바꿔도 그대로 둔다. 템플릿으로 넣는 팀도 같은 DB 연산을 지나므로
   같은 규칙으로 슬러그를 받는다.
 - **한글은 로마자로 바꾸지 않고 그대로 쓴다.** 메모리 경로를 읽고 쓰는 것은 모델이고, 모델은 한글 경로를 그대로 다룬다. 로마자 표기는 한 이름에 여러 꼴이 있어(기획 → gihoek ·
   gihweok) 에이전트가 경로를 짐작하지 못하고, 브리핑에 적힌 팀 이름과 경로가 서로 달라 보인다. 로마자는 소문자로 바꾸고, 띄어쓰기는 하이픈으로, 경로에 쓰지 못할 기호(빗금 ·
@@ -183,7 +183,7 @@
   조금 길어지지만 에이전트는 브리핑과 `/memories` 목록에서 경로를 받으므로 짐작할 일이 없다. 앞 여섯 자까지 같은 슬러그가 있으면(드물다) 8 · 12 · 32 자로 늘리고,
   Postgres 는 `(tenant_id, slug)` 유일 제약이 지킨다.
 - 지난 팀은 마이그레이션 `20261106004000_team_slug.sql` 이 같은 규칙으로 채운다. 마이그레이션은 ASCII 기호만 삭제하므로 ASCII 밖의 기호(· 「 」 …)가 든 지난 팀의 슬러그는
-  서버가 지었을 것과 한 글자 다를 수 있다. 슬러그는 유일하고 바뀌지 않기만 하면 되므로 그대로 둔다. 파일 장부의 옛 줄은 열 때 `withSlugs` 가 팀 번호로 채워 열 때마다 같다.
+  서버가 지었을 것과 한 글자 다를 수 있다. 슬러그는 유일하고 바뀌지 않기만 하면 되므로 그대로 둔다. 파일 DB 의 옛 줄은 열 때 `withSlugs` 가 팀 번호로 채워 열 때마다 같다.
 
 ### 드라이브 화면
 
@@ -205,7 +205,7 @@
 
 - **쓰는 이가 하나 늘었다.** 5번의 쓰는 이에 정리기(`compiler_actor`)를 더한다. 정리기는 그 날것의 청중이 덮는 공간의 `memory/` 에만 쓰고, 에이전트 공간에 쓰는 유일한 대화 밖의 길이다.
   팀 · 프로젝트의 `MEMORY.md` 와 `PROFILE.md` 는 쓰지 않는다.
-- **4번의 frontmatter 칸이 넓어졌다.** name · description 에 `type` · `status` · `pinned` 를 더하고, 장부가 `lastReferencedAt` 과 충돌을 함께 적는다.
+- **4번의 frontmatter 칸이 넓어졌다.** name · description 에 `type` · `status` · `pinned` 를 더하고, DB 가 `lastReferencedAt` 과 충돌을 함께 적는다.
 - **3번의 목록이 턴과 상한을 갖는다.** 메모리 파일의 목록은 고정한 것이 먼저이고 40개까지이며, 폐기 · 보관한 것은 싣지 않는다. 낡은 것과 충돌한 것은 목록에 그 표시를 단다.
 - **메모리 도구에 `memory.search` 가 더해졌다.** `memory.view` 로 파일을 열면 읽은 때를 적는다.
 - **`memory/PROFILE.md` 와 `memory/.contested/` 는 메모리 파일이 아니다.** 목록에 서지 않고 frontmatter 를 요구하지 않는다.

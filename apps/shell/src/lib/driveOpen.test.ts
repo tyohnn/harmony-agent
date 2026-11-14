@@ -14,12 +14,12 @@ describe("연 파일의 주소", () =>
         expect(openedFrom(new URLSearchParams("file="))).toBeUndefined();
     });
 
-    it("경로 · 주인 공간 · 판 번호를 읽는다", () =>
+    it("경로 · 주인 공간 · 버전 번호를 읽는다", () =>
     {
         expect(openedFrom(new URLSearchParams("file=docs%2Fa.md&from=team%3At1&version=3"))).toEqual({ path: "docs/a.md", from: "team:t1", version: 3 });
     });
 
-    it("판 번호가 1 이상의 정수가 아니면 지금 판이다", () =>
+    it("버전 번호가 1 이상의 정수가 아니면 지금 버전이다", () =>
     {
         expect(openedFrom(new URLSearchParams("file=a.md&version=0"))).toEqual({ path: "a.md" });
         expect(openedFrom(new URLSearchParams("file=a.md&version=1.5"))).toEqual({ path: "a.md" });

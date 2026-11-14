@@ -23,7 +23,7 @@ export const sandboxPrefix = (env: NodeJS.ProcessEnv): string =>
     (env.KERNEL_SANDBOX_PREFIX ?? "") === "" ? `os-${env.VERCEL_ENV ?? "local"}` : (env.KERNEL_SANDBOX_PREFIX ?? "");
 
 /**
- * 샌드박스를 세울 지역. 기본은 서울(`icn1`)이고 `KERNEL_SANDBOX_REGION` 으로 바꾼다. 함수(`apps/shell/vercel.json` 의 `regions`)와 장부(Supabase,
+ * 샌드박스를 세울 지역. 기본은 서울(`icn1`)이고 `KERNEL_SANDBOX_REGION` 으로 바꾼다. 함수(`apps/shell/vercel.json` 의 `regions`)와 DB(Supabase,
  * ap-northeast-2)가 서울이라, 실행기와 서버가 턴 내내 주고받는 말과 사람이 보는 브라우저 스트림이 바다를 건너지 않게 한다.
  * ⚠ 이미 세운 자리의 샌드박스는 만든 지역에 남는다. 스냅숏은 지역을 넘지 못해, 지역을 바꾸면 새로 세우는 자리부터 옮겨 간다.
  */

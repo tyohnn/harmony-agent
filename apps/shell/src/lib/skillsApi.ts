@@ -68,7 +68,7 @@ export const InstalledSkills = Schema.Struct({ id: Schema.String, name: Schema.S
 
 export type InstalledSkills = typeof InstalledSkills.Type;
 
-/** 심사 대기의 줄. 업로드한 판의 글을 함께 싣는다 */
+/** 심사 대기의 줄. 업로드한 버전의 글을 함께 싣는다 */
 export const ReviewQueue = Schema.Array(Schema.Struct({
     id: Schema.String,
     name: Schema.String,
@@ -91,7 +91,7 @@ export type StandaloneFiles = typeof StandaloneFiles.Type;
 export const activeListing = (rows: ReadonlyArray<SkillListingRow>, skillId: string): SkillListingRow | undefined =>
     rows.find((each) => each.sourceSkillId === skillId && (each.status === "submitted" || each.status === "published"));
 
-/** 판으로 올릴 것. `SKILL.md` 글 하나이거나 폴더(폴더 안의 경로와 파일)다 */
+/** 버전으로 올릴 것. `SKILL.md` 글 하나이거나 폴더(폴더 안의 경로와 파일)다 */
 export type SkillSource =
     | { readonly kind: "text"; readonly content: string }
     | { readonly kind: "folder"; readonly files: ReadonlyArray<{ readonly path: string; readonly file: Blob }> };

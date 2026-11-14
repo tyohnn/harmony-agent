@@ -16,7 +16,7 @@ import { SUBMISSION_STATUS, SubmissionScreenView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 앱 › 심사(7c-3). 심사자만 본다. 사람이 볼 판(첫 판 · 권한이 는 판 · 서버 주소가 바뀐 판) 가운데 낸 것과 심사 중인 것이고 오래된 것이 앞이다.
+ * 앱 › 심사(7c-3). 심사자만 본다. 사람이 볼 버전(첫 버전 · 권한이 는 버전 · 서버 주소가 바뀐 버전) 가운데 낸 것과 심사 중인 것이고 오래된 것이 앞이다.
  * 누르면 제출 화면에서 1차 검토를 읽고 승인 · 거절한다.
  */
 export function ReviewScreen()

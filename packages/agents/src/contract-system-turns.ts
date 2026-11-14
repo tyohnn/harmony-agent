@@ -6,9 +6,9 @@ import type { Store } from "./store";
 import type { SystemTurnRecord } from "./store-system-turns";
 
 /**
- * 장부 계약 가운데 턴 장부(`os` 창구 2026-11-06 · 대리 창구 2026-11-07). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 턴 DB(`os` 창구 2026-11-06 · 대리 창구 2026-11-07). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 턴이 그 조직의 세션 아래에 서는지 · 만료가 지나면 없는지 · 호출과 허락을 한 번만 꺼내는지만 지킨다. 어느 호출을 적고 붙들지는 커널이 정한다.
+ * ⚠ DB 는 턴이 그 조직의 세션 아래에 서는지 · 만료가 지나면 없는지 · 호출과 허락을 한 번만 꺼내는지만 지킨다. 어느 호출을 적고 붙들지는 커널이 정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -16,7 +16,7 @@ const header: RecordingHeader = { kind: "header", version: 1, prompt: "메모 �
 
 const NOW = new Date("2026-11-06T23:00:00.000Z");
 
-/** 턴의 만료. Postgres 장부는 열 때 실제 시계(`now()`)로 지난 턴을 삭제하므로 오늘보다 먼 날로 둔다 */
+/** 턴의 만료. Postgres DB 는 열 때 실제 시계(`now()`)로 지난 턴을 삭제하므로 오늘보다 먼 날로 둔다 */
 const EXPIRES_AT = "2099-01-01T00:00:00.000Z";
 
 const person: Principal = { kind: "person", userId: "00000000-0000-4000-8000-000000000101", role: "owner", name: "김지수" };

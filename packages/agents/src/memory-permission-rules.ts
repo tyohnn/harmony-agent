@@ -3,7 +3,7 @@ import type { PermissionRule } from "./permission-rule";
 import type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";
 
 /**
- * 메모리 장부의 「항상 허용」 규칙(2026-11-11). 키는 (조직, 자리, 사람, 도구 이름, 규칙 글)이라 Postgres 의 유일 색인
+ * 메모리 DB 의 「항상 허용」 규칙(2026-11-11). 키는 (조직, 자리, 사람, 도구 이름, 규칙 글)이라 Postgres 의 유일 색인
  * `permission_rule_once_idx` 와 같은 규칙이다. 규칙 글이 없는 줄은 빈 글로 견준다.
  */
 const keyOf = (tenantId: string, seat: string, userId: string, rule: PermissionRule): string => JSON.stringify([tenantId, seat, userId, rule.toolName, rule.ruleContent ?? ""]);

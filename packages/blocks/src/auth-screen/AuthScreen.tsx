@@ -8,7 +8,7 @@ import type { AuthScreenProps } from "./types";
  *
  * ⚠ **셸(사이드바·상단 바)이 없는 자리다.** 로그인하지 않은 사람에게 내비게이션을 보이면 갈 수 없는 곳의
  *    이름을 먼저 읽게 된다.
- * ⚠ **오른쪽 판은 앱이 넘긴다.** 그림이 앱마다 다르고, 값이 진짜처럼 보이지 않게 하는 책임도 앱에 있다 —
+ * ⚠ **오른쪽 버전은 앱이 넘긴다.** 그림이 앱마다 다르고, 값이 진짜처럼 보이지 않게 하는 책임도 앱에 있다 —
  *    로그인 화면은 아무나 보는 자리이므로 고객사 이름이나 금액을 닮은 문장을 두지 않는다.
  */
 export function AuthScreen({ brand, description, showcase, children }: AuthScreenProps)

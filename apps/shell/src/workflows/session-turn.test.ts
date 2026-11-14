@@ -66,7 +66,7 @@ describe("턴 워크플로", () =>
         expect(pendingStep).not.toHaveBeenCalled();
     });
 
-    it("맡겨 둔 질문은 장부에 있는 답을 쓰고, 없는 질문은 훅을 모두 세운 뒤 그 답을 기다려 다음 조각에 넘긴다", async () =>
+    it("맡겨 둔 질문은 DB 에 있는 답을 쓰고, 없는 질문은 훅을 모두 세운 뒤 그 답을 기다려 다음 조각에 넘긴다", async () =>
     {
         vi.mocked(sliceStep).mockResolvedValueOnce(sliced(["r1", "r2"])).mockResolvedValueOnce({ kind: "finished" });
         vi.mocked(pendingStep).mockResolvedValue({ answered: { r1: "deny" }, waiting: [{ requestId: "r2", token: "approval:하나:r2" }] });
@@ -76,7 +76,7 @@ describe("턴 워크플로", () =>
         expect(vi.mocked(sliceStep).mock.calls[1]?.[0]).toMatchObject({ slice: 1, answers: { r1: "deny", r2: "allow" } });
     });
 
-    it("훅을 세운 뒤 장부를 다시 읽어, 훅이 서기 전에 적힌 답을 훅 대신 쓴다", async () =>
+    it("훅을 세운 뒤 DB 를 다시 읽어, 훅이 서기 전에 적힌 답을 훅 대신 쓴다", async () =>
     {
         vi.mocked(sliceStep).mockResolvedValueOnce(sliced(["r2"])).mockResolvedValueOnce({ kind: "finished" });
         vi.mocked(pendingStep)

@@ -6,7 +6,7 @@
 // | `openai/visibility: "private"` | `refresh_board` | 옛 이름으로 모델에게 숨긴 도구. 화면의 「새로 고침」만 호출한다 |
 // | `securitySchemes` | `/mixed/mcp` 의 도구들 | `list_cards` 는 `noauth` + `oauth2 cards.read`, 만들기 · 끝내기는 `oauth2 cards.write` |
 // | `mcp/www_authenticate` | `/mixed/mcp` 의 `read_conversation` 과 쓰는 도구 | 토큰이 없거나 범위가 모자라면 오류 결과에 도전을 싣는다 |
-// | 모델 길의 `mcp/www_authenticate` | `/mixed/mcp` 의 `clear_done_cards` | `securitySchemes` 를 적지 않아 모델에게 늘 보이고, 도전은 결과로만 알린다(실물 녹취용) |
+// | 모델 길의 `mcp/www_authenticate` | `/mixed/mcp` 의 `clear_done_cards` | `securitySchemes` 를 적지 않아 모델에게 늘 보이고, 도전은 결과로만 알린다(실물 녹화용) |
 // | `openai/profile` | `whoami`(`/secure/mcp` · `/mixed/mcp`) | 연결한 계정. 읽기 전용이고 `outputSchema` 를 적는다 |
 // | `openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation` | 호출의 `_meta` | 받은 힌트를 `/hints` 에 남긴다. 판정에 쓰지 않는다 |
 //

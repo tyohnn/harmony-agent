@@ -6,9 +6,9 @@ import { blankEnvironmentDraft, defaultEnvironmentDraft, type EnvironmentDraft }
 import type { NewEnvironment, Store } from "./store";
 
 /**
- * 장부 계약 가운데 환경과 배포의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 환경과 배포의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 누가 환경을 만들고 고치는지, 배포 없는 세션이 어느 환경을 적는지는 커널이 정한다. 장부는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
+ * ⚠ 누가 환경을 만들고 고치는지, 배포 없는 세션이 어느 환경을 적는지는 커널이 정한다. DB 는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
  *    않았는지)와 기본 환경이 조직마다 하나인지만 지킨다.
  */
 const id = (): string => crypto.randomUUID();

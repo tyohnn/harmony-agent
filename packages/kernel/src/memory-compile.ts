@@ -28,10 +28,10 @@ import type { CompileOutcome, CompilePlace, Compiler, ReadPlace } from "./memory
  * 2. 자리마다 PROFILE.md(늘 지킬 지시) · MEMORY.md · 메모리 파일의 목록을 읽어 모델에 사실을 뽑게 한다(`Compiler.extract`).
  * 3. 사실을 파일마다 모으고(`planFacts`: 쓸 수 없는 자리는 버리고, 가장 가까운 파일을 선택하거나 새 파일을 만든다), 파일마다 모델이 기존 내용을 지키며
  *    고쳐 쓴다(`Compiler.rewrite`). 맞지 않는 주장이 있으면 고치지 않고 충돌로 남긴다(`memory-contest.ts`).
- * 4. 쓰기는 드라이브 API 를 지난다. 쓴 이는 정리기(`compiler_actor`)이고 그 날것의 번호를 적어 판마다 출처를 따라간다.
+ * 4. 쓰기는 드라이브 API 를 지난다. 쓴 이는 정리기(`compiler_actor`)이고 그 날것의 번호를 적어 버전마다 출처를 따라간다.
  *
  * ⚠ **모델은 포트(`Compiler`) 뒤에 있다.** 실물은 Haiku 5.5(`compiler-anthropic.ts`)이고 테스트는 가짜를 넣는다. 실물 모드가 아니면 시계가 호출하지 않는다.
- * ⚠ **한 날것은 한 번만 잡힌다**(장부의 `claimCaptures`). 실패하면 세 번까지 다시 기다리고 그다음은 실패로 둔다(`afterFailure`).
+ * ⚠ **한 날것은 한 번만 잡힌다**(DB 의 `claimCaptures`). 실패하면 세 번까지 다시 기다리고 그다음은 실패로 둔다(`afterFailure`).
  * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
  * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 자리는 팀 · 프로젝트 · DM 뿐이다.
  */
@@ -50,7 +50,7 @@ const readPlace = async (place: MemoryPlace, by: DriveCaller, config: KernelConf
     };
 };
 
-/** 파일의 날것이면 그 판의 글. 글이 아니거나 없으면 `undefined` 다 */
+/** 파일의 날것이면 그 버전의 글. 글이 아니거나 없으면 `undefined` 다 */
 const uploadText = async (capture: MemoryCapture, config: KernelConfig): Promise<string | undefined> =>
 {
     if (capture.source.type !== "file")
@@ -62,7 +62,7 @@ const uploadText = async (capture: MemoryCapture, config: KernelConfig): Promise
     const read = space === undefined ? undefined : await readSpaceFile(space.id, capture.source.path, config, capture.source.version);
     const text = read === undefined ? null : textOf(read);
 
-    return text === null ? undefined : `파일 ${capture.source.path}(판 ${capture.source.version}):\n\n${text.slice(0, 12_000)}`;
+    return text === null ? undefined : `파일 ${capture.source.path}(버전 ${capture.source.version}):\n\n${text.slice(0, 12_000)}`;
 };
 
 /** 정리할 날것 하나: 쓸 자리와 정리할 글. 쓸 자리나 글이 없으면 `undefined` 다 */
@@ -82,7 +82,7 @@ const prepare = async (capture: MemoryCapture, config: KernelConfig): Promise<Pr
     return targets.length === 0 || text === undefined || text.trim() === "" ? undefined : { capture, targets, text };
 };
 
-/** 정리기의 자격. 첫 날것의 배포와 청중으로 호출하고, 함께 모은 날것은 판의 출처로 덧붙인다 */
+/** 정리기의 자격. 첫 날것의 배포와 청중으로 호출하고, 함께 모은 날것은 버전의 출처로 덧붙인다 */
 const compilerOf = (first: MemoryCapture, also: ReadonlyArray<string> = []): DriveCaller =>
     ({ type: "compiler_actor", captureId: first.id, ...(also.length === 0 ? {} : { alsoCaptureIds: also }), compiler: { audience: first.audience, ...(first.instanceId === undefined ? {} : { instanceId: first.instanceId }) } });
 
@@ -154,7 +154,7 @@ export const compileMemories = async (config: KernelConfig, compiler: Compiler, 
         await config.store.settleCapture(config.tenantId, capture.id, { claimedAt, status: afterFailure(capture.attempts), now: new Date().toISOString(), error: message.slice(0, 500) });
     };
 
-    // ⚠ `settle` 는 `try` 밖에서 호출한다. 장부에 적다가 던져도 이미 끝냄으로 적은 날것을 실패로 다시 적지 않게
+    // ⚠ `settle` 는 `try` 밖에서 호출한다. DB 에 적다가 던져도 이미 끝냄으로 적은 날것을 실패로 다시 적지 않게
     for (const capture of claimed)
     {
         const prepared = await prepare(capture, config).then((value) => ({ value }), (error: unknown) => ({ error }));

@@ -1,5 +1,5 @@
 /**
- * 앱 하나를 Vercel 의 빌드로 짓는다. CLI 는 판을 고정해 호출한다
+ * 앱 하나를 Vercel 의 빌드로 짓는다. CLI 는 버전을 고정해 호출한다
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";

@@ -10,7 +10,7 @@ import { tempRoot } from "./testing/root";
 import { setDeploymentStatus } from "./wake";
 
 /**
- * 환경과 배포의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). 장부는 메모리 장부이고, 세션은 녹취 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
+ * 환경과 배포의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). DB 는 메모리 DB 이고, 세션은 녹화 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
  * 세션의 턴이 아니라 세션과 배포가 적는 환경이다.
  */
 const temp = tempRoot("kernel-environments-");
@@ -103,7 +103,7 @@ describe("환경", () =>
     {
         const environmentId = await made("세션의 환경");
         const deployment = await deploy("세션을 여는 배포", environmentId);
-        const byDeployment = await startInstanceSession(deployment, { text: "녹취 없는 말" }, config);
+        const byDeployment = await startInstanceSession(deployment, { text: "녹화 없는 말" }, config);
         const bare = await startSession({ text: "배포 없는 말" }, config);
 
         await flushSession(byDeployment?.id ?? "");
@@ -116,12 +116,12 @@ describe("환경", () =>
 
         await setDeploymentEnvironment(deployment, next, config);
 
-        const stale = await startInstanceSession(deployment, { text: "녹취 없는 말" }, config);
+        const stale = await startInstanceSession(deployment, { text: "녹화 없는 말" }, config);
 
         await flushSession(stale?.id ?? "");
         await startComputer(deployment, config, { fresh: true });
 
-        const fresh = await startInstanceSession(deployment, { text: "녹취 없는 말" }, config);
+        const fresh = await startInstanceSession(deployment, { text: "녹화 없는 말" }, config);
 
         await flushSession(fresh?.id ?? "");
 

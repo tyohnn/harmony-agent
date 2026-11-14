@@ -26,7 +26,7 @@ import { useConnectorActions } from "./useConnectorActions";
 interface McpTabProps
 {
     readonly version: VersionView;
-    /** 스토어의 목록이 이 판을 가리키는가와 보일 도구. 도구 표의 「게시 여부」가 읽는다 */
+    /** 스토어의 목록이 이 버전을 가리키는가와 보일 도구. 도구 표의 「게시 여부」가 읽는다 */
     readonly availability: Availability;
     readonly onChanged: () => void;
 }

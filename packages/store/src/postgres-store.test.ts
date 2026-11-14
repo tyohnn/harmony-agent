@@ -8,7 +8,7 @@ import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
- * Postgres 장부의 계약과 RLS(모두 거절). `DATABASE_URL` 이 있을 때만 실행된다(`scripts/db-local.sh` 가 로컬 클러스터를 띄우고 주소를 찍는다).
+ * Postgres DB 의 계약과 RLS(모두 거절). `DATABASE_URL` 이 있을 때만 실행된다(`scripts/db-local.sh` 가 로컬 클러스터를 띄우고 주소를 찍는다).
  *
  * ⚠ 테스트마다 테넌트를 통째로 비운다. 다른 일에 쓰는 DB 를 가리키지 않는다.
  */
@@ -184,7 +184,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
     });
 
-    it("덧붙이기만 하는 표(세션의 이벤트 · 드라이브 파일의 판 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>
+    it("덧붙이기만 하는 표(세션의 이벤트 · 드라이브 파일의 버전 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e1";
@@ -203,7 +203,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await store.writeDriveFile(tenantId, space?.id ?? "", { id: crypto.randomUUID(), fileId: crypto.randomUUID(), path: "a.md", blob: { key: `drive/${tenantId}/${space?.id ?? ""}/f/${crypto.randomUUID()}`, size: 3, sha256: "a".repeat(64), mediaType: "text/markdown" }, author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:00:01.000Z" });
 
-        const rewrite = await client.query("update os.drive_file_version set content = '고친 판' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
+        const rewrite = await client.query("update os.drive_file_version set content = '고친 버전' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
         const template = await store.createTemplate(tenantId, { id: crypto.randomUUID(), content: SEO_GEO_TEAM, now: "2026-11-05T00:00:02.000Z" });
         const republish = await client.query("update os.template_version set content = '{}' where template_id = $1", [template.id]).then(() => "updated", (error: Error) => error.message);
         const call = await store.recordAppCall(tenantId, { id: crypto.randomUUID(), appId: "sample-todo", api: "notify", status: 200, at: "2026-11-05T00:00:03.000Z" });

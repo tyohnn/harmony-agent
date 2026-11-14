@@ -78,7 +78,7 @@ export interface SliceWatch
     dispose(): void;
 }
 
-/** 칸의 차례를 가지런히 한 JSON. 장부(`jsonb`)를 다녀오며 칸의 차례가 바뀌어도 같은 넣은 값이면 같다 */
+/** 칸의 차례를 가지런히 한 JSON. DB(`jsonb`)를 다녀오며 칸의 차례가 바뀌어도 같은 넣은 값이면 같다 */
 const canonical = (value: unknown): string =>
     JSON.stringify(value, (_key, inner: unknown) =>
         (typeof inner === "object" && inner !== null && !Array.isArray(inner) ? Object.fromEntries(Object.entries(inner).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))) : inner));

@@ -82,7 +82,7 @@ describe("스레드가 끝났다는 알림", () =>
         expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("근거 셋을 찾았어요")])).toEqual({ reply: "근거 셋을 찾았어요" });
         expect(long.endsWith("…(뒷부분 줄임)")).toBe(true);
         expect(long.length).toBeLessThan(400);
-        expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, { kind: "session.failed", message: "이 말의 녹취가 없어요." }])).toEqual({ error: "이 말의 녹취가 없어요." });
+        expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, { kind: "session.failed", message: "이 말의 녹화가 없어요." }])).toEqual({ error: "이 말의 녹화가 없어요." });
         expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("턴 상한에 닿았어요", true)])).toEqual({ error: "턴 상한에 닿았어요" });
     });
 

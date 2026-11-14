@@ -15,7 +15,7 @@ import { kernelForRow, receiveHook } from "@os-playground/kernel";
  * | 422 | 보낼 메시지가 없다(본문의 `message` 도 초기 메시지도 없다). 실패한 실행으로 남는다 |
  *
  * ⚠ 서명은 받은 바이트 그대로 잰다. JSON 으로 읽었다가 다시 쓰면 서명이 맞지 않는다.
- * ⚠ 사람의 쿠키 없이 들어오는 길이라 조직은 장부의 배포가 정한다(`kernelForRow`). 없는 배포는 틀린 서명과 같은 401 이다.
+ * ⚠ 사람의 쿠키 없이 들어오는 길이라 조직은 DB 의 배포가 정한다(`kernelForRow`). 없는 배포는 틀린 서명과 같은 401 이다.
  */
 const MAX_BYTES = 1024 * 1024;
 

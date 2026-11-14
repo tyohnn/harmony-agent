@@ -7,13 +7,13 @@ export { AllowRule, Attachment, ChannelInbound, CommentOrigin, Decision, Mention
 export type { ChangedFile } from "./events-parts";
 
 /**
- * 세션에서 일어난 일 하나. 실물 세션과 녹취 재생이 같은 모양의 이벤트를 내고, 창은 이 이벤트만 보고 화면을 그린다.
+ * 세션에서 일어난 일 하나. 실물 세션과 녹화 재생이 같은 모양의 이벤트를 내고, 창은 이 이벤트만 보고 화면을 그린다.
  *
- * ⚠ **SDK 의 메시지를 그대로 쓰지 않는다.** SDK 의 메시지는 판이 오를 때마다 칸이 늘고 이름이 바뀐다. 창과 녹취가
- *    그 모양에 기대면 판을 올릴 때마다 녹취를 다시 떠야 한다. 커널이 SDK 의 메시지를 이 이벤트로 옮기고, 원래의 메시지는
- *    녹취의 `raw` 칸에 함께 적어 둔다.
- * ⚠ 칸을 고치면 녹취를 읽지 못하게 된다. 칸을 더할 때는 `optionalKey` 로 더해 지난 녹취도 읽히게 한다. 이벤트의 종류를 더하는
- *    것은 괜찮다. 지난 녹취에 그 종류가 없을 뿐이다.
+ * ⚠ **SDK 의 메시지를 그대로 쓰지 않는다.** SDK 의 메시지는 버전이 오를 때마다 칸이 늘고 이름이 바뀐다. 창과 녹화가
+ *    그 모양에 기대면 버전을 올릴 때마다 녹화를 다시 떠야 한다. 커널이 SDK 의 메시지를 이 이벤트로 옮기고, 원래의 메시지는
+ *    녹화의 `raw` 칸에 함께 적어 둔다.
+ * ⚠ 칸을 고치면 녹화를 읽지 못하게 된다. 칸을 더할 때는 `optionalKey` 로 더해 지난 녹화도 읽히게 한다. 이벤트의 종류를 더하는
+ *    것은 괜찮다. 지난 녹화에 그 종류가 없을 뿐이다.
  */
 export const SessionEvent = Schema.Union([
     /** SDK 가 세션을 열었다. 모델과 도구 목록은 SDK 가 알려 준 그대로다 */
@@ -147,9 +147,9 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         toolName: Schema.String,
         input: ToolInput,
-        /** 「항상 허용」으로 답할 수 있다. 받을 규칙(`rules`)이 있고 장부에 적을 사람(턴을 시작한 사람)이 있을 때만이다 */
+        /** 「항상 허용」으로 답할 수 있다. 받을 규칙(`rules`)이 있고 DB 에 적을 사람(턴을 시작한 사람)이 있을 때만이다 */
         canAlwaysAllow: Schema.optionalKey(Schema.Boolean),
-        /** 「항상 허용」으로 답하면 장부에 적힐 규칙(2026-11-11). 그 전의 이벤트와 녹취에는 없다 */
+        /** 「항상 허용」으로 답하면 DB 에 적힐 규칙(2026-11-11). 그 전의 이벤트와 녹화에는 없다 */
         rules: Schema.optionalKey(Schema.Array(AllowRule)),
         /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리. 이 질문은 DM 을 연 사람만 답한다 */
         widening: Schema.optionalKey(Widening),
@@ -180,7 +180,7 @@ export const SessionEvent = Schema.Union([
         input: Schema.Unknown,
     }),
     /**
-     * 화면이 쓰지 않는 SDK 메시지(상태 · 재시도 · 작업의 시작과 끝 등). 녹취의 `raw` 에 원래 메시지가 남는다.
+     * 화면이 쓰지 않는 SDK 메시지(상태 · 재시도 · 작업의 시작과 끝 등). 녹화의 `raw` 에 원래 메시지가 남는다.
      * 흘러나오는 조각 중 글이 아닌 것은 너무 많아 이것으로도 적지 않는다.
      */
     Schema.Struct({
@@ -189,8 +189,8 @@ export const SessionEvent = Schema.Union([
         subtype: Schema.optionalKey(Schema.String),
     }),
     /**
-     * 턴 끝에 드라이브에 새 판으로 업로드한 파일. 기준 판과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
-     * 그 전의 녹취는 작업 폴더를 처음 복사한 본보기와 견준 것이다.
+     * 턴 끝에 드라이브에 새 버전으로 업로드한 파일. 기준 버전과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
+     * 그 전의 녹화는 작업 폴더를 처음 복사한 본보기와 견준 것이다.
      */
     Schema.Struct({
         kind: Schema.Literal("files.changed"),
@@ -198,7 +198,7 @@ export const SessionEvent = Schema.Union([
         patch: Schema.String,
     }),
     /**
-     * 앱의 도구가 화면 프레임을 가진 채 답했다(7단계). 커널이 실물 턴에서 내고 녹취에 남으므로 재생도 같은 화면을 세운다.
+     * 앱의 도구가 화면 프레임을 가진 채 답했다(7단계). 커널이 실물 턴에서 내고 녹화에 남으므로 재생도 같은 화면을 세운다.
      * `result` 는 MCP 의 CallToolResult 모양(`content` · `structuredContent` · `_meta`)이고, 클로드 코드가 넘기지 않은 칸은 비어 있다.
      * `toolMeta` 는 도구 설명의 `_meta`(`ui.resourceUri` · `openai/outputTemplate` 등)이고, `flavor` 는 프레임을 어느 키에서 찾았는지다.
      */
@@ -229,7 +229,7 @@ export const SessionEvent = Schema.Union([
     /**
      * 채널 스레드의 세션이면 커널이 그 턴의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 턴(`first`)은 채널(목적 포함) · 요약 · 스레드의
      * 지금까지이고, 다음 턴(`delta`)은 지난 턴 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 턴마다
-     * `day` 였고(지난 녹취), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. DM 세션은 끝난 DM 스레드를 `dm` 으로 싣는다(2026-11-08). `tokens` 는 어림이고 `cut` 은 상한
+     * `day` 였고(지난 녹화), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. DM 세션은 끝난 DM 스레드를 `dm` 으로 싣는다(2026-11-08). `tokens` 는 어림이고 `cut` 은 상한
      * 때문에 뺀 것이다. 사용자 메시지(`user.said`)는 그대로라 재생도 같은 말로 차례를 맞춘다.
      */
     Schema.Struct({
@@ -248,7 +248,7 @@ export const SessionEvent = Schema.Union([
      * - `result`: 끝내며 남긴 결과 한두 줄. `by`: 사람이 「완료」를 눌러 끝냈으면 그 사람의 이름.
      * - `reply`: 그 스레드의 마지막 답(길면 자른 것). `error`: 끝낸 턴이 실패로 끝났으면 그 이유.
      *
-     * ⚠ 녹취 파일에는 적지 않는다. 재생하는 커널이 지금의 장부로 다시 낸다.
+     * ⚠ 녹화 파일에는 적지 않는다. 재생하는 커널이 지금의 DB 로 다시 낸다.
      */
     Schema.Struct({
         kind: Schema.Literal("channel.noted"),
@@ -330,7 +330,7 @@ export const SessionEvent = Schema.Union([
         usage: Usage,
         result: Schema.optionalKey(Schema.String),
     }),
-    /** 턴이 결과 없이 끝났다. SDK 를 띄우지 못했거나 녹취가 없을 때 온다 */
+    /** 턴이 결과 없이 끝났다. SDK 를 띄우지 못했거나 녹화가 없을 때 온다 */
     Schema.Struct({
         kind: Schema.Literal("session.failed"),
         message: Schema.String,
@@ -339,7 +339,7 @@ export const SessionEvent = Schema.Union([
 
 export type SessionEvent = typeof SessionEvent.Type;
 
-/** 세션이 시작된 뒤 몇 ms 에 일어났는지를 붙인 이벤트. 창으로 가는 흐름과 녹취가 이 모양이다 */
+/** 세션이 시작된 뒤 몇 ms 에 일어났는지를 붙인 이벤트. 창으로 가는 흐름과 녹화가 이 모양이다 */
 export const TimedEvent = Schema.Struct({
     at: Schema.Number,
     event: SessionEvent,

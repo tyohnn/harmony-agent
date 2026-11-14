@@ -24,13 +24,13 @@ import { ReviewSheet } from "./submit/ReviewSheet";
 import { AppHeading, SubmitToolbar } from "./submit/SubmitHeader";
 
 /**
- * 판 하나를 내는 화면(7c-3). ChatGPT 의 플러그인 제출 화면처럼 머리(앱 · MCP 설정 · 심사 상태 · 게시)와 도구 줄 아래에 왼쪽은
+ * 버전 하나를 내는 화면(7c-3). ChatGPT 의 플러그인 제출 화면처럼 머리(앱 · MCP 설정 · 심사 상태 · 게시)와 도구 줄 아래에 왼쪽은
  * 「메타데이터와 스킬」 · 「MCP」 탭, 오른쪽은 「발견한 것」이 서고, 리뷰 정보(나라와 번역 · 성공 5 · 실패 3 · 보조 자료)는 시트에서 본다.
  *
  * ⚠ 검사에 걸린 것이 있으면 심사 요청하기가 막힌다. 리뷰 정보가 덜 됐으면 누를 때 빠진 단계로 시트를 연다.
  * ⚠ 케이스 · 나라 · 번역은 패키지 ZIP 이 정한다. ZIP 이 비운 릴리스 노트 · 데모 영상만 리뷰 초안으로 서버에 저장하고, 낼 때 먼저 저장한다.
  * ⚠ 리뷰 계정은 저장하지 않고 낼 때만 보낸다. 봉인해 두고 심사자에게만 보인다.
- * ⚠ 초안 삭제는 그 앱의 최신 판이고 아직 내지 않았을 때만 선다. 써 보기로 설치한 조직의 설치도 함께 걷힌다.
+ * ⚠ 초안 삭제는 그 앱의 최신 버전이고 아직 내지 않았을 때만 선다. 써 보기로 설치한 조직의 설치도 함께 걷힌다.
  */
 const Checks = Schema.Struct({ version: VersionView, checks: Schema.Array(CheckView) });
 
@@ -43,7 +43,7 @@ interface Loaded
     readonly version: VersionView;
     readonly checks: ReadonlyArray<CheckView>;
     readonly versions: ReadonlyArray<VersionView>;
-    /** 스토어의 목록이 이 판을 가리키는가와 보일 도구 */
+    /** 스토어의 목록이 이 버전을 가리키는가와 보일 도구 */
     readonly availability: Availability;
 }
 

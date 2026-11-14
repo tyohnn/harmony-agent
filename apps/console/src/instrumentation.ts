@@ -1,7 +1,7 @@
 /**
- * 서버가 뜰 때 한 번 커널에 장부를 넣고 인증을 준비한다. 창(`apps/shell`)과 같은 장부를 선택한다.
+ * 서버가 뜰 때 한 번 커널에 DB 를 넣고 인증을 준비한다. 창(`apps/shell`)과 같은 DB 를 선택한다.
  *
- * ⚠ `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger` 파일 장부다(`chooseLedger`). 주소가 틀렸거나 Vercel 에서 없으면 이유를 적고 멈춘다. 창과 콘솔이 같은 장부를 읽어야 콘솔에서 낸 앱이 스토어에 선다.
+ * ⚠ `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger` 파일 DB 다(`chooseLedger`). 주소가 틀렸거나 Vercel 에서 없으면 이유를 적고 멈춘다. 창과 콘솔이 같은 DB 를 읽어야 콘솔에서 낸 앱이 스토어에 선다.
  * ⚠ 배포의 일정은 실행하지 않는다. 시계는 창의 몫이다.
  */
 export async function register(): Promise<void>
@@ -17,7 +17,7 @@ export async function register(): Promise<void>
 
     if (!ledger.ok)
     {
-        throw new Error(`[console] 장부를 열지 못했어요: ${ledger.reason}`);
+        throw new Error(`[console] DB 를 열지 못했어요: ${ledger.reason}`);
     }
 
     await installStore(ledger.store);

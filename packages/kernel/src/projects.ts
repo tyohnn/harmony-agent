@@ -14,7 +14,7 @@ import { type OutgoingMessage } from "./turns";
  * 프로젝트. 세션(스레드) 여럿을 묶고, 코디네이터가 스레드를 열고 그 소식을 모아 보고한다(설계 노트 항목 7).
  *
  * ⚠ **코디네이터에게 한 말은 프로젝트 채널의 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다(`tellCoordinator`, 2026-11-06).**
- *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 장부에만 남고,
+ *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 DB 에만 남고,
  *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
  * ⚠ **프로젝트는 늘 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
  *    선택할 출처로만 적는다. 코디네이터는 선택하지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
@@ -173,7 +173,7 @@ export const updateProject = async (id: string, change: { readonly name?: string
  * 코디네이터에게 말한다. 호출한 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다
  * (`postToCoordinator`). 답은 그 메시지의 스레드에 선다. 남긴 메시지의 번호(스레드의 뿌리)를 돌려주고, 남기지 못했으면 `undefined` 다.
  *
- * ⚠ 2026-11-06 까지는 배포 없는 세션을 열고 말을 프로젝트(`project.messages`)에 적었다. 지난 장부의 그 말은 본문에 옛 메시지로 남는다.
+ * ⚠ 2026-11-06 까지는 배포 없는 세션을 열고 말을 프로젝트(`project.messages`)에 적었다. 지난 DB 의 그 말은 본문에 옛 메시지로 남는다.
  */
 export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
 {

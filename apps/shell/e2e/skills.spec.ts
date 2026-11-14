@@ -9,9 +9,9 @@ import { ledTeam, openTeamDetails } from "./helpers";
 /**
  * 켜기(2026-11-11). 독립 스킬을 만들면 붙이지 않아도 팀 채널의 「커넥터와 스킬」에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다. 세션이 싣는 것은
  * 커널 시험(`seat-load.test.ts` · `toggles.test.ts`)이 잰다.
- * 스킬 폴더(2026-11-07). 폴더를 선택해 스킬을 만들고, 판의 파일 나무 · 미리보기 · 앞 판과 견준 바뀜을 본다.
- * 스킬 메뉴(2026-11-08). 조직의 스킬은 앱 메뉴 밖의 제 루트 메뉴에 서고 옛 주소는 그리로 간다. 앱에 든 스킬을 어느 판에서 읽는지는 커널 시험이 잰다.
- * 판의 점검(2026-11-07). e2e 의 커널은 녹취를 재생해 리뷰어가 실행되지 않는다. 점검 결과는 창구의 답에 얹어 화면이 그리는 것만 잰다(리뷰어는 커널 시험이 잰다).
+ * 스킬 폴더(2026-11-07). 폴더를 선택해 스킬을 만들고, 버전의 파일 나무 · 미리보기 · 앞 버전과 견준 바뀜을 본다.
+ * 스킬 메뉴(2026-11-08). 조직의 스킬은 앱 메뉴 밖의 제 루트 메뉴에 서고 옛 주소는 그리로 간다. 앱에 든 스킬을 어느 버전에서 읽는지는 커널 시험이 잰다.
+ * 버전의 점검(2026-11-07). e2e 의 커널은 녹화를 재생해 리뷰어가 실행되지 않는다. 점검 결과는 창구의 답에 얹어 화면이 그리는 것만 잰다(리뷰어는 커널 시험이 잰다).
  */
 const skillFolder = (name: string, script: string): string =>
 {
@@ -94,7 +94,7 @@ test.describe("스킬", () =>
         await page.getByRole("button", { name: "새 파일", exact: true }).click();
         await page.getByLabel("새 파일 이름").fill("run.sh");
         await page.getByLabel("새 파일 이름").press("Enter");
-        await page.getByLabel("scripts/run.sh 내용").fill("echo 첫 판");
+        await page.getByLabel("scripts/run.sh 내용").fill("echo 첫 버전");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page.getByRole("heading", { name })).toBeVisible();
 
@@ -103,10 +103,10 @@ test.describe("스킬", () =>
         const first = page.getByRole("navigation", { name: "v1 파일" });
 
         await first.getByRole("button", { name: /run\.sh/ }).click();
-        await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 첫 판");
+        await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 첫 버전");
 
         await page.getByRole("tab", { name: "버전" }).click();
-        await page.getByLabel("새 버전 폴더").setInputFiles(skillFolder(name, "echo 둘째 판"));
+        await page.getByLabel("새 버전 폴더").setInputFiles(skillFolder(name, "echo 둘째 버전"));
         await page.getByRole("button", { name: "버전 업로드" }).click();
 
         const second = page.getByRole("navigation", { name: "v2 파일" });
@@ -115,11 +115,11 @@ test.describe("스킬", () =>
         // 만들기 창의 본보기 SKILL.md 와 업로드한 폴더의 SKILL.md 가 달라 둘 다 바뀐 것으로 선다
         await expect(second.locator("[data-change=changed]")).toHaveCount(2);
         await second.getByRole("button", { name: /run\.sh/ }).click();
-        await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 둘째 판");
+        await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 둘째 버전");
         await page.screenshot({ path: test.info().outputPath("skill-folder.png"), fullPage: true });
 
         // 점검 결과의 배지 · 이유 · 승인과 거절 단추는 이제 서버가 상세를 읽어 그리므로 브라우저의 창구 호출을 바꿔치는 이 자리에서 잴 수 없다.
-        // 같은 그림을 `SkillVersionsTab.test.tsx` 가 처음 그린 모습으로 잰다. 이 시험은 사람이 업로드한 판에 점검 배지가 달리지 않는 것까지 본다.
+        // 같은 그림을 `SkillVersionsTab.test.tsx` 가 처음 그린 모습으로 잰다. 이 시험은 사람이 업로드한 버전에 점검 배지가 달리지 않는 것까지 본다.
         await expect(page.locator("[data-version='1'] [data-review]")).toHaveCount(0);
         await expect(page.locator("[data-version='2'] [data-review]")).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("skill-review.png"), fullPage: true });

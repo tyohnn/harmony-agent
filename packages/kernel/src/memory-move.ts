@@ -14,9 +14,9 @@ import { textBytes, writeSpaceFile } from "./drive-bytes";
  * | `person:<사람>` | 그 사람과 그 배포의 DM 공간 `memory/<경로>` |
  * | `team:<번호>` · `project:<번호>` | 그 공간의 `memory/<배포 번호>/<경로>`. 같은 채널의 다른 배포와 겹치지 않는다 |
  *
- * ⚠ **옮긴 자리에 판이 하나라도 있으면 옮기지 않는다.** 삭제한 파일도 판이 남으므로, 사람이나 에이전트가 삭제한 메모리가 되살아나지 않는다. 그래서 다시
+ * ⚠ **옮긴 자리에 버전이 하나라도 있으면 옮기지 않는다.** 삭제한 파일도 버전이 남으므로, 사람이나 에이전트가 삭제한 메모리가 되살아나지 않는다. 그래서 다시
  *    호출해도 안전하고, 처음 읽을 때(`memory-context.ts`)와 스크립트(`scripts/move-memory.mjs`)가 같은 길을 쓴다.
- * ⚠ 쓴 이는 그 기억의 마지막 판을 쓴 이다(세션이면 그 배포를 함께 적는다). 판정은 지나지 않는다. 옮기는 자리는 그 기억이 이미 보이던 범위 그대로다.
+ * ⚠ 쓴 이는 그 기억의 마지막 버전을 쓴 이다(세션이면 그 배포를 함께 적는다). 판정은 지나지 않는다. 옮기는 자리는 그 기억이 이미 보이던 범위 그대로다.
  * ⚠ 비공개 채널의 범위는 그 채널의 공간으로 가서 그 채널을 보는 사람이 그대로 본다. 공개 채널의 범위는 12b 에 없었다(공개는 조직 공개로 적혔다).
  */
 const done = new Set<string>();
@@ -64,7 +64,7 @@ const authorOf = (actor: MemoryActor | undefined, instanceId: string): FileAutho
     }
 };
 
-/** 그 배포의 옛 기억을 옮긴다. 옮긴 수를 돌려준다. 한 프로세스에서 배포마다 한 번만 장부를 훑는다 */
+/** 그 배포의 옛 기억을 옮긴다. 옮긴 수를 돌려준다. 한 프로세스에서 배포마다 한 번만 DB 를 훑는다 */
 export const moveOldMemory = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<number> =>
 {
     const key = `${config.tenantId}:${instanceId}`;

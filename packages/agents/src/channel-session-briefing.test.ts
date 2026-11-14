@@ -17,9 +17,9 @@ const memoryOf = (index: string, own: string = "- 보고는 짧게"): ReadonlyAr
     { place: { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: "팀장" } }, index: own, files: [] },
 ];
 const notes = [
-    { line: "- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(판 1)", result: "근거 셋을 정리했어요", reply: "근거 셋을 drafts/근거.md 에 정리했어요." },
+    { line: "- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(버전 1)", result: "근거 셋을 정리했어요", reply: "근거 셋을 drafts/근거.md 에 정리했어요." },
     { line: "- 15:11 [가을 카피 초안](/teams/t1?thread=m1) · 카피", by: "민지", reply: "카피 세 줄이에요." },
-    { line: "- 15:12 [로고](/teams/t1?thread=m4) · 디자이너", result: "시안을 올렸어요", error: "이 말의 녹취가 없어요." },
+    { line: "- 15:12 [로고](/teams/t1?thread=m4) · 디자이너", result: "시안을 올렸어요", error: "이 말의 녹화가 없어요." },
 ];
 
 const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput => ({
@@ -105,9 +105,9 @@ describe("끝난 스레드의 알림", () =>
 
         expect(text).toContain("## 끝난 스레드");
         expect(text).toContain("이 턴의 답은 어느 스레드에도 서지 않는다");
-        expect(text).toContain("- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(판 1)\n  - 결과: 근거 셋을 정리했어요\n  - 마지막 답: 근거 셋을 drafts/근거.md 에 정리했어요.");
+        expect(text).toContain("- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(버전 1)\n  - 결과: 근거 셋을 정리했어요\n  - 마지막 답: 근거 셋을 drafts/근거.md 에 정리했어요.");
         expect(text).toContain("- 15:11 [가을 카피 초안](/teams/t1?thread=m1) · 카피\n  - 끝낸 이: 민지(사람이 완료로 표시)\n  - 마지막 답: 카피 세 줄이에요.");
-        expect(text).toContain("- 15:12 [로고](/teams/t1?thread=m4) · 디자이너\n  - 결과: 시안을 올렸어요\n  - 실패: 이 말의 녹취가 없어요.");
+        expect(text).toContain("- 15:12 [로고](/teams/t1?thread=m4) · 디자이너\n  - 결과: 시안을 올렸어요\n  - 실패: 이 말의 녹화가 없어요.");
     });
 
     it("받은 말과 알림이 함께 오면 둘 다 싣고, 답은 받은 말의 스레드에 선다", () =>

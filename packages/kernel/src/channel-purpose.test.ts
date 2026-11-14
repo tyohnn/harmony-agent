@@ -25,7 +25,7 @@ let temp: TempRoot;
 let me: KernelConfig;
 let colleague: KernelConfig;
 
-/** 목적의 칸이 생기기 전에 만든 팀처럼, 장부에 목적 없이 팀과 그 공간을 세운다 */
+/** 목적의 칸이 생기기 전에 만든 팀처럼, DB 에 목적 없이 팀과 그 공간을 세운다 */
 const legacyTeam = async (name: string, canvas?: string): Promise<string> =>
 {
     const team = await me.store.createTeam(me.tenantId, { id: randomUUID(), name, createdAt: "2026-11-05T00:00:00.000Z" });

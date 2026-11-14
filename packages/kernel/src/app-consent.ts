@@ -8,8 +8,8 @@ import { ensureTenant, type KernelConfig } from "./config";
 /**
  * 설치할 때의 동의와 앱이 한 일의 기록(9단계). 동의의 규칙은 `@os-playground/apps` 의 `consent.ts` 가, 기록의 모양은 `audit.ts` 가 정한다.
  *
- * ⚠ **앱이 가진 권한은 호출할 때마다 장부의 동의로 다시 셈한다**(`withGrants`). 키에는 권한을 싣지 않으므로 동의를 거두면 다음 부름부터 막힌다.
- * ⚠ **설치한 앱은 아직 파일이고 동의는 장부에 있다.** 앱을 삭제하면 그 앱의 동의도 삭제한다(`removeApp`). 같은 번호로 다시 설치하면 처음부터 동의받는다.
+ * ⚠ **앱이 가진 권한은 호출할 때마다 DB 의 동의로 다시 셈한다**(`withGrants`). 키에는 권한을 싣지 않으므로 동의를 거두면 다음 부름부터 막힌다.
+ * ⚠ **설치한 앱은 아직 파일이고 동의는 DB 에 있다.** 앱을 삭제하면 그 앱의 동의도 삭제한다(`removeApp`). 같은 번호로 다시 설치하면 처음부터 동의받는다.
  * ⚠ 매니페스트만 보낸 설치(7 · 8단계의 API)는 동의를 적지 않는다. 그 앱은 7 · 8단계에 허용하던 권한만 갖는다.
  */
 export const appGrantOf = async (appId: string, config: KernelConfig): Promise<AppGrant | undefined> => config.store.getAppGrant(config.tenantId, appId);
@@ -119,7 +119,7 @@ export const appConsent = async (appId: string, config: KernelConfig): Promise<A
 /** 앱을 삭제할 때 그 앱의 동의를 삭제한다 */
 export const forgetAppGrant = async (appId: string, config: KernelConfig): Promise<boolean> => config.store.deleteAppGrant(config.tenantId, appId);
 
-/** 앱이 한 일을 한 줄 남긴다. 기록이 실패해도 앱의 부름은 막지 않는다. 테넌트는 장부를 넣을 때(`installStore`) 이미 섰다 */
+/** 앱이 한 일을 한 줄 남긴다. 기록이 실패해도 앱의 부름은 막지 않는다. 테넌트는 DB 를 넣을 때(`installStore`) 이미 섰다 */
 export const auditAppCall = async (call: Omit<NewAppCall, "id" | "at">, config: KernelConfig, now: Date = new Date()): Promise<void> =>
 {
     try
@@ -140,7 +140,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 /**
  * 화면이 호출한 앱의 도구를 앱이 한 일(`widget.tool`)로 남긴다. 도구가 오류로 답했으면 `outcome: error` 를 함께 남긴다.
- * 모델이 호출한 도구는 세션의 이벤트에 이미 있어서 남기지 않는다. 화면이 보낸 세션 번호는 장부에 있을 때만 적는다.
+ * 모델이 호출한 도구는 세션의 이벤트에 이미 있어서 남기지 않는다. 화면이 보낸 세션 번호는 DB 에 있을 때만 적는다.
  */
 export const auditWidgetTool = async (appId: string, sessionId: string | undefined, tool: string, result: AppResult<unknown>, config: KernelConfig, now: Date = new Date()): Promise<void> =>
 {

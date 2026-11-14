@@ -4,7 +4,7 @@ import { getInstance, instanceMemory } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
 
-/** 인스턴스의 메모리. 저장소 · 지금의 파일들 · 쌓인 판, 그리고 인스턴스의 이름과 홈 폴더 */
+/** 인스턴스의 메모리. 저장소 · 지금의 파일들 · 쌓인 버전, 그리고 인스턴스의 이름과 홈 폴더 */
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     await connection();

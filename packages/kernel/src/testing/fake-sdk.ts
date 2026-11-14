@@ -4,11 +4,11 @@ import type { RecordingEntry } from "@os-playground/session";
 import type { SdkQuery, SdkSession } from "../runner/sdk";
 
 /**
- * 모델 없이 실행되는 가짜 SDK. 녹취의 SDK 메시지 · 훅 · 승인을 그 차례대로 `query()` 의 흐름과 콜백으로 다시 낸다.
+ * 모델 없이 실행되는 가짜 SDK. 녹화의 SDK 메시지 · 훅 · 승인을 그 차례대로 `query()` 의 흐름과 콜백으로 다시 낸다.
  *
- * ⚠ **실물 턴의 길(조합 · 실행기 · 이벤트)을 잰다.** 녹취 재생(`replay.ts`)은 이벤트를 그대로 내고, 이것은 SDK 자리에 앉아
- *    커널의 실물 길이 그 녹취와 같은 이벤트를 같은 차례로 내는지 잰다(실행기를 나누기 전후가 같아야 한다).
- * ⚠ 승인은 기다리지 않고 연다. 녹취에서 SDK 가 승인을 묻는 사이에 `PermissionRequest` 훅이 실행됐으므로, 승인의 답은 그 밖의 다음
+ * ⚠ **실물 턴의 길(조합 · 실행기 · 이벤트)을 잰다.** 녹화 재생(`replay.ts`)은 이벤트를 그대로 내고, 이것은 SDK 자리에 앉아
+ *    커널의 실물 길이 그 녹화와 같은 이벤트를 같은 차례로 내는지 잰다(실행기를 나누기 전후가 같아야 한다).
+ * ⚠ 승인은 기다리지 않고 연다. 녹화에서 SDK 가 승인을 묻는 사이에 `PermissionRequest` 훅이 실행됐으므로, 승인의 답은 그 밖의 다음
  *    훅이나 메시지 앞에서 받는다.
  */
 export type FakeStep =
@@ -36,7 +36,7 @@ const isSdkMessage = (value: unknown): value is SDKMessage => isRecord(value) &&
 
 const isHookInput = (value: unknown): value is HookInput => isRecord(value) && typeof value.hook_event_name === "string";
 
-/** 녹취의 줄을 가짜 SDK 의 차례로 옮긴다. 이벤트를 낸 SDK 메시지 · 훅의 입력 · 승인의 질문만 옮기고 커널이 낸 이벤트는 버린다 */
+/** 녹화의 줄을 가짜 SDK 의 차례로 옮긴다. 이벤트를 낸 SDK 메시지 · 훅의 입력 · 승인의 질문만 옮기고 커널이 낸 이벤트는 버린다 */
 export const stepsOf = (entries: ReadonlyArray<RecordingEntry>): ReadonlyArray<FakeStep> =>
     entries.flatMap((entry): ReadonlyArray<FakeStep> =>
     {
@@ -57,7 +57,7 @@ export const stepsOf = (entries: ReadonlyArray<RecordingEntry>): ReadonlyArray<F
 
 const toolUseIdOf = (input: HookInput): string | undefined => ("tool_use_id" in input && typeof input.tool_use_id === "string" ? input.tool_use_id : undefined);
 
-/** 턴마다 같은 녹취를 다시 낸다. `usage` 를 주면 턴 끝에 문맥을 물을 때 그것을 돌려준다 */
+/** 턴마다 같은 녹화를 다시 낸다. `usage` 를 주면 턴 끝에 문맥을 물을 때 그것을 돌려준다 */
 export const fakeSdk = (steps: ReadonlyArray<FakeStep>, usage?: SDKControlGetContextUsageResponse): FakeSdk =>
 {
     const options: Array<Options> = [];

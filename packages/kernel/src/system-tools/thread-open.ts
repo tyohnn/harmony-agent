@@ -25,7 +25,7 @@ import { relayMark, relayOrStop, turnChain } from "./relay-chain";
 /** 호출한 세션이 사람이 말한 턴에 있는가. 지금 턴을 연 말이 전한 말이 아니고 말한 사람(창의 보낸 이 · 채널에 남긴 사람)이 있으면 그렇다 */
 const byPerson = async (sessionId: string, config: KernelConfig): Promise<boolean> =>
 {
-    // ⚠ 실행되는 턴의 이벤트는 아직 장부에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다
+    // ⚠ 실행되는 턴의 이벤트는 아직 DB 에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다
     const live = await liveIn(config, sessionId);
     const events = live === undefined ? (await config.store.readEvents(sessionId)).map((entry) => entry.event) : live.events.map((timed) => timed.event);
     const said = [...events].reverse().find((event) => event.kind === "user.said");

@@ -5,7 +5,7 @@ import { EVERYONE_TEAM_NAME, pickSlug, type ChannelVisibility, type Member, type
 import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 조직의 사람(`os.member`)과 팀(`os.team` · `os.team_member`, 10단계).
+ * Postgres DB 의 조직의 사람(`os.member`)과 팀(`os.team` · `os.team_member`, 10단계).
  *
  * ⚠ 슬러그는 만들 때 이름과 팀 번호로 한 번 짓는다(`pickSlug`). 번호의 앞자리까지 같은 슬러그가 있을 때만 꼬리를 늘린다. `(tenant_id, slug)` 의 유일 제약이 겹침을 막는다.
  * ⚠ 팀장 칸은 그 팀의 에이전트 팀원 행을 가리키는 외래 키다. 팀원에서 빠지면 표가 팀장 칸을 비운다(`on delete set null`).
@@ -62,7 +62,7 @@ const toTeam = (row: TeamRow): Team => ({
 const SLUG_ATTEMPTS = 5;
 
 export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose"> & {
-    /** 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 넣는다. 이미 있으면 빠진 사람만 더한다. 장부의 `ensureTenant` 가 호출한다 */
+    /** 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 넣는다. 이미 있으면 빠진 사람만 더한다. DB 의 `ensureTenant` 가 호출한다 */
     readonly ensureEveryone: (tenantId: string, now?: string, userId?: string) => Promise<void>;
 };
 

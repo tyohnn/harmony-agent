@@ -141,7 +141,7 @@ describe("날것 쌓기", () =>
         expect(await captureTurn({ sessionId: randomUUID(), seat: {}, events: [...said, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
     });
 
-    it("사람이 팀 공간에 올린 글 파일은 그 판을 가리키는 날것이 되고, 메모리 폴더 · 그림 · 정리기의 판은 쌓지 않는다", async () =>
+    it("사람이 팀 공간에 올린 글 파일은 그 버전을 가리키는 날것이 되고, 메모리 폴더 · 그림 · 정리기의 버전은 쌓지 않는다", async () =>
     {
         const space = { kind: "team", teamId: cast.marketing } as const;
         const written = await writeDriveFile(space, { path: "briefs/가을.md", content: "가을 캠페인의 마감은 11월 20일이다." }, owner, config, NOW);
@@ -365,7 +365,7 @@ describe("충돌", () =>
         expect((await listInbox(config)).some((notice) => notice.source.type === "memory_compiler" && notice.source.path === "memory/deadline.md")).toBe(true);
     });
 
-    it("새 판을 써도 충돌은 남고, 사람이 새 주장을 선택하면 제안이 새 판이 되고 충돌과 제안이 걷힌다", async () =>
+    it("새 버전을 써도 충돌은 남고, 사람이 새 주장을 선택하면 제안이 새 버전이 되고 충돌과 제안이 걷힌다", async () =>
     {
         const before = await readDriveFile(space, "memory/deadline.md", owner, config);
         const contest = before?.meta?.contested?.[0];

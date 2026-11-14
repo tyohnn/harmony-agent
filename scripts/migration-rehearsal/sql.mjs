@@ -10,8 +10,8 @@
 export const migrationVersion = (file) => file.split("_")[0];
 
 /**
- * 저장소의 마이그레이션 파일과 원격의 장부(`schema_migrations.version`)를 견준다. `pending` 은 장부에 없는 파일이고
- * 판 번호 순이다. `missingInRepo` 는 장부에만 있는 판이다. 저장소에서 삭제했거나 이름을 바꾼 마이그레이션이라 따로 알린다
+ * 저장소의 마이그레이션 파일과 원격의 DB(`schema_migrations.version`)를 견준다. `pending` 은 DB 에 없는 파일이고
+ * 버전 번호 순이다. `missingInRepo` 는 DB 에만 있는 버전이다. 저장소에서 삭제했거나 이름을 바꾼 마이그레이션이라 따로 알린다
  */
 export const pendingMigrations = (files, applied) =>
 {

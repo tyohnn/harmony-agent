@@ -45,7 +45,7 @@ const parsed = (text: string): unknown =>
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 그 이벤트들에서 os 서버의 `drive_write` 가 새 판을 쓴 파일 */
+/** 그 이벤트들에서 os 서버의 `drive_write` 가 새 버전을 쓴 파일 */
 export const writtenFiles = (events: ReadonlyArray<SessionEvent>): ReadonlyArray<WrittenFile> =>
     events.flatMap((event): ReadonlyArray<WrittenFile> =>
     {
@@ -74,7 +74,7 @@ const lastTurn = (events: ReadonlyArray<Timed>): ReadonlyArray<Timed> =>
 const doneIn = (events: ReadonlyArray<SessionEvent>): boolean =>
     events.some((event) => event.kind === "tool.called" && event.name === "mcp__os__thread_done" && events.some((each) => each.kind === "tool.returned" && each.toolUseId === event.toolUseId && !each.isError));
 
-/** 같은 파일의 여러 판은 마지막 판 하나로 적는다 */
+/** 같은 파일의 여러 버전은 마지막 버전 하나로 적는다 */
 const latestFiles = (files: ReadonlyArray<WrittenFile>): ReadonlyArray<WrittenFile> =>
     [...new Map(files.map((file) => [`${file.space}/${file.path}`, file] as const)).values()];
 
@@ -114,7 +114,7 @@ const finishThread = async (
 
 /**
  * 스레드 세션의 턴이 끝났을 때 호출한다(`turns.ts`). 그 턴에서 에이전트가 `thread.done` 으로 스레드를 끝냈으면 코디네이터에게 알린다.
- * 중간 턴(끝내지 않은 턴) · 채널 스레드의 세션이 아닌 세션 · 장부에 그 배포가 끝낸 기록이 없는 턴은 `undefined` 다.
+ * 중간 턴(끝내지 않은 턴) · 채널 스레드의 세션이 아닌 세션 · DB 에 그 배포가 끝낸 기록이 없는 턴은 `undefined` 다.
  */
 export const recordThreadTurn = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<ThreadRecord | undefined> =>
 {
@@ -155,7 +155,7 @@ export type Completed =
     | { readonly kind: "invalid" };
 
 /**
- * 사람이 스레드 칸에서 「완료」를 눌러 스레드를 끝낸다. 장부에 끝남을 적고, 그 자리에서 코디네이터에게 알린다. 알림의 마지막 답은 그 스레드에
+ * 사람이 스레드 칸에서 「완료」를 눌러 스레드를 끝낸다. DB 에 끝남을 적고, 그 자리에서 코디네이터에게 알린다. 알림의 마지막 답은 그 스레드에
  * 마지막으로 선 에이전트의 답이다. 이미 끝난 스레드면 이번 기록으로 바꾸고 다시 알린다.
  */
 export const completeThread = async (messageId: string, config: KernelConfig, now: Date = new Date()): Promise<Completed> =>

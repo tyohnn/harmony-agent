@@ -14,7 +14,7 @@
 | `audit.ts` | 앱이 한 일 한 줄(`AppCall`)과 그 결과(허용 · 거절 · 실패) |
 | `records.ts` | 개발자 기록: 가명표(`pseudonymTable`)와 글 속 이름 바꾸기(`scrub`), 세션 하나의 기록(`developerSession`), 세션의 이벤트에서 그 앱의 도구 호출 모으기(`modelToolFacts`), 도구 · API 의 사용량(`toolUsage` · `apiUsage`) |
 | `tools.ts` | 클로드 코드의 도구 이름(`mcp__<앱>__<도구>`)과 그 앱 |
-| `webhooks.ts` | 장부의 이벤트를 번호와 종류만 실은 앱 웹훅으로 옮긴다 |
+| `webhooks.ts` | DB 의 이벤트를 번호와 종류만 실은 앱 웹훅으로 옮긴다 |
 | `conversation.ts` | 읽기 API 가 돌려주는 범위. 앱의 권한이 정한다 |
 | `widget.ts` · `bridge.ts` | 화면 프레임 선택하기(MCP Apps · ChatGPT), CSP(창과 화면 출처는 열지 않는 `CspGuard`), 화면의 설명 · 실행되는 동안의 글, 화면과 호스트 사이 다리의 메시지(파일 · 모달 · 목록 · 진행 · 취소 · `tool-input-partial` · `tool-cancelled` 까지, ChatGPT 의 앱에서 열기 · 화면 안의 이동 · `openExternal` 의 되돌아올 곳). 옛 이름 `openai/visibility: "private"` 도 모델에게 숨긴다 |
 | `place.ts` | 앱 화면이 서는 자리(2026-11-09): 사람이 보는 자리(`WidgetPlace`: 대화 · 사이드 패널 · 크게 보기 · 작은 창)와 앱에게 알리는 표시 방식의 대응(`displayModeOf`, 사이드 패널은 `fullscreen`) · 사람이 옮길 수 있는 자리(`switchPlaces`) · 화면이 요청한 방식으로 옮길 자리(`nextPlace`) · 칸의 크기(`containerDimensionsOf`) · 자리마다 화면 하나(`withPlace`) |
@@ -31,23 +31,23 @@
 | `agent-client.ts` | 에이전트의 계정(2026-11-06): 인가 서버가 받는지(`acceptsAgentClients`: 등록 끝점 · `private_key_jwt`), 소유자의 토큰으로 보낼 등록 본문(`agentRegistrationRequest`: 이름 · `jwks_uri` 만, RFC 7591) · 답 읽기(`readAgentRegistration`: 비밀은 버리고 https 가 아닌 관리 주소는 관리 토큰과 함께 버린다) · 증서의 칸(`clientAssertionClaims`: iss = sub = 클라이언트 번호, aud = issuer, 5분) · 토큰 요청 본문(`clientCredentialsBody`) |
 | `openai-tools.ts` | ChatGPT 의 도구 칸: 도구의 `securitySchemes`(`securitySchemesOf` · `toolAccess`: 열림 · 연결부터 · 단계 올리기, 도구 이름을 주면 막힌 도구도 단계 올리기) · 오류 결과의 `mcp/www_authenticate`(`resultChallenge`) · 화면 번호(`withWidgetSession`) · 연결한 계정(`profileToolOf` · `readProfile`) · 호출의 힌트(`callHints` · `userLocationOf`, 좌표 없이 시간대와 나라만) |
 | `external-link.ts` | 화면이 여는 바깥 링크(`externalLink`): `openai/widgetCSP.redirect_domains` 에 든 곳만 바로 열고 `redirectUrl` 을 붙인다. 그 밖은 사람에게 묻는다 |
-| `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) · 설치의 출처(`InstallationSource`: 커넥터 · 스토어의 목록 · 써 보는 판, 없으면 사설 앱, 7c) |
+| `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, DB 의 표)과 DB 로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) · 설치의 출처(`InstallationSource`: 커넥터 · 스토어의 목록 · 써 보는 버전, 없으면 사설 앱, 7c) |
 | `link.ts` | 드라이브의 링크(2026-11-06): 링크 파일의 모양과 읽기(`readLink` · `checkLink`: `{ url, title? }`, http · https 만, 아이디 · 비밀번호 거절) · 형식(`LINK_MEDIA_TYPE`) · 새 파일 이름(`linkFileName`) · 「항상 이 앱으로 열기」의 키(`linkPreferenceKey`: 호스트) · `opens` 의 패턴(`validOpenPattern` · `matchesOpenPattern`: 호스트 맨 앞 `*.` 과 경로의 `*` 만) · 열 수 있는 앱(`linkOpenersFor`: `drive.open` 을 가진 앱의 첫 맞는 줄)과 선택하기(`chooseOpener`) |
 | `tool-permission.ts` | 커넥터의 도구 권한(2026-11-08): 조직이 앱의 도구마다 정하는 정책(`ToolPolicy`: 허용 · 승인 필요 · 막기)이 에이전트 정의의 도구 칸이 넘지 못하는 위 한계다. 읽기 · 쓰기 가르기(`toolKind`, `readOnlyHint`) · 정하지 않은 도구는 화면에서도 정책 없이 보이고 지금 동작 그대로다 · 한계와 에이전트 선택의 더 좁은 쪽(`narrowToolPolicy`) · 세션에 싣는 갈래(`gateOfTools`) |
 | `connector.ts` | 커넥터 등록부(7c-1): 정준 주소(`connectorKey`) · 주소 프레임 채우기(`fillUrl`, origin 을 벗어나지 못한다) · 스캔 읽기(`scannedTool` · `authOfStatus`) · 도구 검사(`toolIssues`: 제목과 세 힌트) · 도메인 도전(`challengeUrl` · `challengeMatches`) · 커넥터 → 매니페스트(`connectorManifest`, 스킬 없는 앱) · 연결 방식(`connectMethods`) · 운영 커넥터의 비밀 환경 변수 이름 · 개발자의 등록 읽기 |
 | `connection.ts` | 커넥터의 연결(2026-11-06): 같은 커넥터를 여러 계정으로 설치할 때의 연결 이름 읽기(`readConnectionLabel`, 40자) · 앱 이름(「커넥터 이름 · 연결 이름」) · 둘째 연결부터의 앱 번호(`newConnectionId`: `<슬러그>-<무작위 4자>`, 그 조직의 번호와 겹치면 다시 뽑는다) · 커넥터의 연결들(`connectionsOf`) · 턴 앞에 붙일 연결 목록(`connectionNote`) |
 | `connector-catalog.ts` | 운영이 미리 넣는 기본 커넥터 카탈로그(`CONNECTOR_CATALOG`, 문서로 확인한 공개 MCP 서버, 로고는 svgl 에서 받은 창의 `/connector-logos/` 경로)와 그 줄을 커넥터로 옮기기(`catalogConnector`) |
 | `publisher.ts` | 개발자 프로필(사람 하나에 하나)의 모양과 칸 읽기(`readPublisher`) |
-| `bundle.ts` | 앱 패키지(7c-2): Agent Plugins 포터블 형식의 ZIP 을 풀어 둔 글을 읽고 검사(`readBundle`: 서버 하나 · 훅 없음 · 스킬 머리 · 우리 칸 `extensions["os-playground"]`), 묶음 → 매니페스트, 판의 모양(`AppVersion`) |
+| `bundle.ts` | 앱 패키지(7c-2): Agent Plugins 포터블 형식의 ZIP 을 풀어 둔 글을 읽고 검사(`readBundle`: 서버 하나 · 훅 없음 · 스킬 머리 · 우리 칸 `extensions["os-playground"]`), 묶음 → 매니페스트, 버전의 모양(`AppVersion`) |
 | `bundle-review.ts` | 묶음이 정하는 리뷰와 게시의 칸(ChatGPT 의 제출과 같다): `com.openai.review.test_cases` 의 성공 · 실패 케이스 · 데모 영상과 `publication` 의 나라 · 번역 · 릴리스 노트(`readReviewPackage`). 모자란 케이스는 ZIP 을 막지 않고 제출이 막으며, 리뷰 계정(`test_credentials` · `reviewer_instructions`)은 거절한다 |
 | `review-account.ts` | 리뷰 계정(ChatGPT 의 Reviewer credentials): 아이디 · 비밀번호(로그인 URL https · 아이디 · 비밀번호, 테넌트 · 순서 2000자는 선택할 수 있다)와 심사용 메일(`OS_REVIEW_EMAIL`)을 초대해 두는 메일 방식(`readReviewAccount`) · 비워 저장한 비밀번호는 앞서 봉인한 것을 잇기(`mergeAccount`) · 빠진 것(`accountMissing`) · 비밀번호 없는 화면용 모양(`accountView`) · 심사자가 읽는 글(`accountText`). 봉인은 커널이 한다 |
-| `bundle-logo.ts` | 묶음의 로고: 판에 담는 모양(`BundleLogo`) · 바이트 검사(`checkLogo`: 머리로 PNG · JPEG · WebP · SVG, 256KB, 안전하지 않은 SVG 거절) · 화면이 그릴 로고의 자리(`AppLogo`: 정적 파일 · 스토어 목록의 판) |
-| `analytics.ts` | 콘솔의 애널리틱스(7d-2): 설치한 조직들의 사용량을 UTC 의 날마다 · 도구마다 · 판마다 모은다(`appAnalytics`). 조직을 가리는 칸은 받지 않는다 |
+| `bundle-logo.ts` | 묶음의 로고: 버전에 담는 모양(`BundleLogo`) · 바이트 검사(`checkLogo`: 머리로 PNG · JPEG · WebP · SVG, 256KB, 안전하지 않은 SVG 거절) · 화면이 그릴 로고의 자리(`AppLogo`: 정적 파일 · 스토어 목록의 버전) |
+| `analytics.ts` | 콘솔의 애널리틱스(7d-2): 설치한 조직들의 사용량을 UTC 의 날마다 · 도구마다 · 버전마다 모은다(`appAnalytics`). 조직을 가리는 칸은 받지 않는다 |
 | `shared-conversations.ts` | 콘솔의 공유된 대화(7d-3): 세션 거르기(`filterSessions`: 도구 · 실패 · 글)와 요약(`conversationInsights`) |
 | `evals.ts` | 콘솔의 평가(7d-4): 케이스와 실행의 모양, 케이스 읽기(`readEvalCase`) · 제출의 테스트 케이스 옮기기(`reviewCases`), 도구로만 하는 판정(`gradeCase`), 요약(`runSummary`)과 지난 실행과 견주기(`compareRuns`) |
-| `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 판(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
+| `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 버전(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
 
-- ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
+- ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 Store 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
 - ⚠ 화면의 출처 이름은 앱 번호에 없는 하이픈 둘(`app--`)로 기본값을 나눈다. 앱이 적은 출처에서 하이픈 둘이 나오면 버린다
   (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
 - ⚠ 파일 칸의 `download_url` 은 늘 서버가 다시 짓는다. 넣은 값에서 믿는 것은 `file_id` 하나다.
@@ -55,7 +55,7 @@
   (`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).
 - ⚠ 앱 이벤트의 data 는 말에 넣지 않는다. 실행한 세션의 말은 배포의 초기 메시지이고 data 는 파일로 붙는다
   (`docs/decisions/2026-11-05-앱이-배포를-실행하는-길은-MCP-Events-의-웹훅-하나다.md`). 재실행의 메모도 같다.
-- ⚠ 커넥터 · 묶음 · 판 · 제출 · 목록은 조직의 경계를 지나는 전역 객체다. 누가 고칠 수 있는지(`ownsConnector` · `move`)는 여기서 정하고 커널이 호출한다
+- ⚠ 커넥터 · 묶음 · 버전 · 제출 · 목록은 조직의 경계를 지나는 전역 객체다. 누가 고칠 수 있는지(`ownsConnector` · `move`)는 여기서 정하고 커널이 호출한다
   (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
 - ⚠ 묶음은 훅 · 로컬 서버 · API 키 인증 · 프레임 주소를 받지 않는다. 비밀은 묶음에 두지 않는다.
 - ⚠ 앱의 자격 증명은 대화가 열린 자리(청중)의 것이다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).

@@ -25,10 +25,10 @@ import { personOf, type KernelConfig } from "./config";
 import { unseal } from "./vault";
 
 /**
- * 제출과 심사(7c-3). 개발자가 판 하나를 리뷰 정보와 함께 내면 검사를 짓고(`submissionChecks`), 사람이 볼 판이면 심사자가 승인 · 거절한다.
+ * 제출과 심사(7c-3). 개발자가 버전 하나를 리뷰 정보와 함께 내면 검사를 짓고(`submissionChecks`), 사람이 볼 버전이면 심사자가 승인 · 거절한다.
  * 게시는 `app-listings.ts` 가 한다.
  *
- * ⚠ **검사를 모두 지나야 제출한다.** 도메인 소유 확인은 ChatGPT 와 같이 제출의 조건이다(운영 카탈로그의 커넥터는 예외). 커넥터가 판에 이어져 있지
+ * ⚠ **검사를 모두 지나야 제출한다.** 도메인 소유 확인은 ChatGPT 와 같이 제출의 조건이다(운영 카탈로그의 커넥터는 예외). 커넥터가 버전에 이어져 있지
  *    않으면 묶음의 서버 주소로 다시 찾는다(올린 뒤에 등록했을 수 있다). 제출할 때 커넥터를 한 번 더 스캔한다.
  * ⚠ **심사자는 플랫폼의 역할이다.** 조직의 소유자 · 구성원과 다른 층이라 `OS_REVIEWERS`(사람 번호를 쉼표로)로 정한다. 비어 있으면 개발에서만
  *    조직의 소유자를 심사자로 본다(프로덕션에서는 아무도 아니다).
@@ -50,7 +50,7 @@ const reviewerOf = (config: KernelConfig): ReviewActor | undefined =>
     return person === undefined || !isReviewer(config) ? undefined : { kind: "reviewer", userId: person.userId };
 };
 
-/** 판의 커넥터. 판에 잇지 않았으면 묶음의 서버 주소로 찾는다 */
+/** 버전의 커넥터. 버전에 잇지 않았으면 묶음의 서버 주소로 찾는다 */
 const connectorOf = async (version: AppVersion, config: KernelConfig) =>
     (version.connectorId === undefined ? undefined : await config.store.getConnector(version.connectorId)) ?? (await config.store.connectorByUrl(version.read.server.url));
 
@@ -75,8 +75,8 @@ export type SubmitResult =
     | { readonly ok: false; readonly status: 400 | 403 | 404 | 409 | 422; readonly reason: string; readonly checks?: ReadonlyArray<CheckResult> };
 
 /**
- * 판 하나를 낸다. 리뷰 정보는 판(ZIP)의 케이스와 리뷰 초안(ZIP 이 비운 릴리스 노트 · 데모 영상)으로 짓고(`reviewInfoOf`), 리뷰 계정(선택)만 받는다.
- * 사람이 볼 판이 아니면 곧바로 승인된다.
+ * 버전 하나를 낸다. 리뷰 정보는 버전(ZIP)의 케이스와 리뷰 초안(ZIP 이 비운 릴리스 노트 · 데모 영상)으로 짓고(`reviewInfoOf`), 리뷰 계정(선택)만 받는다.
+ * 사람이 볼 버전이 아니면 곧바로 승인된다.
  */
 export const submitVersion = async (versionId: string, input: { readonly account?: string }, config: KernelConfig, now: Date = new Date()): Promise<SubmitResult> =>
 {
@@ -86,12 +86,12 @@ export const submitVersion = async (versionId: string, input: { readonly account
 
     if (person === undefined || publisher === undefined || version === undefined || bundle === undefined || bundle.publisherId !== publisher.id)
     {
-        return { ok: false, status: 404, reason: "판을 찾지 못했어요." };
+        return { ok: false, status: 404, reason: "버전을 찾지 못했어요." };
     }
 
     if ((await config.store.submissionOfVersion(versionId)) !== undefined)
     {
-        return { ok: false, status: 409, reason: "이미 낸 판이에요. 고쳤으면 새 판을 업로드해 주세요." };
+        return { ok: false, status: 409, reason: "이미 낸 버전이에요. 고쳤으면 새 버전을 업로드해 주세요." };
     }
 
     const draft = await config.store.getReviewDraft(versionId);
@@ -262,7 +262,7 @@ const viewOf = async (submission: AppSubmission, reviewer: boolean, config: Kern
     };
 };
 
-/** 심사 대기열. 심사자만 본다. 사람이 볼 판 가운데 낸 것 · 심사 중인 것이고, 오래된 것이 앞이다 */
+/** 심사 대기열. 심사자만 본다. 사람이 볼 버전 가운데 낸 것 · 심사 중인 것이고, 오래된 것이 앞이다 */
 export const reviewQueue = async (config: KernelConfig): Promise<ReadonlyArray<SubmissionView> | undefined> =>
 {
     if (!isReviewer(config))
@@ -276,7 +276,7 @@ export const reviewQueue = async (config: KernelConfig): Promise<ReadonlyArray<S
     return views.filter((view): view is SubmissionView => view !== undefined);
 };
 
-/** 제출 하나. 심사자와 그 판을 낸 개발자만 보고, 리뷰 계정은 심사자에게만 풀어 준다 */
+/** 제출 하나. 심사자와 그 버전을 낸 개발자만 보고, 리뷰 계정은 심사자에게만 풀어 준다 */
 export const submissionView = async (submissionId: string, config: KernelConfig): Promise<SubmissionView | undefined> =>
 {
     const submission = await config.store.getSubmission(submissionId);

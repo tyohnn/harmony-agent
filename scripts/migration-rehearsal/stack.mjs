@@ -1,6 +1,6 @@
 /**
  * 로컬 스택 안의 리허설 DB. 시드 DB(`postgres`)와 다른 데이터베이스를 세우고, 바탕을 깔고, 가린 행을 붓고, 마이그레이션을
- * 파일마다 붓는다. psql 은 DB 컨테이너 안의 것을 써서 호스트의 판과 무관하다
+ * 파일마다 붓는다. psql 은 DB 컨테이너 안의 것을 써서 호스트의 버전과 무관하다
  */
 
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ export const dbContainer = () =>
     return `supabase_db_${config.match(/^project_id\s*=\s*"([^"]+)"/m)[1]}`;
 };
 
-/** 컨테이너 안의 psql. 서버와 같은 판이라 호스트에 psql 이 없거나 판이 달라도 된다 */
+/** 컨테이너 안의 psql. 서버와 같은 버전이라 호스트에 psql 이 없거나 버전이 달라도 된다 */
 export const psql = (container, args, options = {}) => sh("docker", ["exec", "-i", "-e", "PGPASSWORD=postgres", container, "psql", "-X", ...args], options);
 
 export const adminArgs = (db) => ["-U", "supabase_admin", "-h", "127.0.0.1", "-d", db, "-v", "ON_ERROR_STOP=1", "-q"];
@@ -94,7 +94,7 @@ export const stageMigrations = (container, files) =>
     }
 };
 
-/** 원격의 장부에 있는 마이그레이션을 한 세션으로 차례로 붓는다. 원격이 이미 지난 길이라 막히면 바탕이 어긋난 것이다 */
+/** 원격의 DB 에 있는 마이그레이션을 한 세션으로 차례로 붓는다. 원격이 이미 지난 길이라 막히면 바탕이 어긋난 것이다 */
 export const replayLedger = (container, files) =>
 {
     const script = ["\\set ON_ERROR_STOP 1", ...files.map((file) => `\\i /tmp/rehearsal-mig/${file}`)].join("\n");

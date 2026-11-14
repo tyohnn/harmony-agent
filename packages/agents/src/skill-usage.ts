@@ -3,7 +3,7 @@ import type { SkillUsage } from "./store-skill-usage";
 /**
  * 스킬 사용의 순수 규칙(2026-11-10). 스킬을 가리키는 키 글과 세는 기간이다.
  *
- * ⚠ 키 글은 장부의 값이다(`os.skill_call.skill`): 앱의 스킬은 `app:<앱 번호>`, 독립 스킬은 `skill:<번호>`.
+ * ⚠ 키 글은 DB 의 값이다(`os.skill_call.skill`): 앱의 스킬은 `app:<앱 번호>`, 독립 스킬은 `skill:<번호>`.
  */
 export type SkillRef = { readonly kind: "app"; readonly appId: string } | { readonly kind: "skill"; readonly skillId: string };
 

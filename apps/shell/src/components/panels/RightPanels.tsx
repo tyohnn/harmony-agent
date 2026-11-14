@@ -13,7 +13,7 @@ import { columnsOf } from "@/lib/panelColumns";
  *
  * ⚠ 사이드 패널마다 머리를 갖는다. 왼쪽에 이름, 오른쪽에 그 사이드 패널만의 단추(`tools`, 백그라운드 작업의 「완료한 작업 삭제」 등) · 크게 보기 · 닫기가 선다.
  * ⚠ 크게 보기를 누르면 그 사이드 패널만 오른쪽 칸을 다 쓰고, 다시 누르면 돌아온다. 크게 본 사이드 패널을 닫으면 남은 사이드 패널이 다시 나뉘어 선다.
- * ⚠ 칸 사이의 손잡이로 높이와 열의 너비를 나눈다. `react-resizable-panels` 4 판은 문자열을 백분율로 읽는다(`packages/blocks/CLAUDE.md`).
+ * ⚠ 칸 사이의 손잡이로 높이와 열의 너비를 나눈다. `react-resizable-panels` 4 버전은 문자열을 백분율로 읽는다(`packages/blocks/CLAUDE.md`).
  * ⚠ 크게 보기의 글리프는 디자인 시스템에 「최대화」가 없어 바깥으로 여는 화살표를 빌려 쓴다.
  */
 export interface PanelSpec

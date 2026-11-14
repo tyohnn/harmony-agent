@@ -10,7 +10,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * 드라이브의 시스템 도구 넷. 서버의 드라이브 API(`../drive.ts`)를 그대로 에이전트에게 연다.
  *
  * ⚠ **처리기는 세션의 자격(`session_actor`)으로 드라이브 API 를 호출한다.** 드라이브 API 가 그 세션을 연 배포를 찾아 도메인의
- *    `canRead` · `canWrite` 로 판정하고, 판에 세션과 배포를 함께 적는다. 이 파일은 판정하지 않고 결과를 모델이 읽을 말로 옮긴다.
+ *    `canRead` · `canWrite` 로 판정하고, 버전에 세션과 배포를 함께 적는다. 이 파일은 판정하지 않고 결과를 모델이 읽을 말로 옮긴다.
  * ⚠ **읽지 못하는 공간은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 팀 공간이 있다는 것도 알리지 않는다. 읽을 수 있지만 쓰지
  *    못하는 공간에만 쓰기를 거절한다.
  * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 호출해
@@ -32,7 +32,7 @@ const space = Schema.String.check(Schema.isPattern(SPACE)).annotate({
 
 const path = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "공간 안의 상대 경로. 예: `drafts/brief.md`" });
 
-/** 공간의 글. 장부의 범위를 모델이 주고받는 글로 옮긴다 */
+/** 공간의 글. DB 의 범위를 모델이 주고받는 글로 옮긴다 */
 export const spaceId = (scope: SpaceScope): string =>
 {
     switch (scope.kind)
@@ -50,7 +50,7 @@ export const spaceId = (scope: SpaceScope): string =>
     }
 };
 
-/** 공간의 글을 장부의 범위로 옮긴다. 입력은 이미 `SPACE` 의 꼴을 지났으므로 콜론은 DM 이 둘, 나머지가 많아야 하나다 */
+/** 공간의 글을 DB 의 범위로 옮긴다. 입력은 이미 `SPACE` 의 꼴을 지났으므로 콜론은 DM 이 둘, 나머지가 많아야 하나다 */
 export const scopeOf = (id: string): SpaceScope =>
 {
     const [kind = "", ref = "", user = ""] = id.split(":");
@@ -80,7 +80,7 @@ const NO_SPACE = "그 공간을 찾지 못했어요. 없는 공간이거나 이 
 const NO_FILE = "그 파일을 찾지 못했어요. 없는 파일이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 로 공간의 파일을 보세요.";
 const DENIED = "이 공간에는 쓸 수 없어요. 읽기만 할 수 있는 공간이에요. drive_list 를 공간 없이 호출해 writable 이 true 인 공간을 선택하세요.";
 export const WIDER_SPACE = "이 공간은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 채널 공간에 쓰거나, 그 공간의 채널에서 다시 부탁해 주세요.";
-const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 쓰세요.";
+const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 버전을 읽고, 그 버전 번호를 baseVersion 으로 주어 다시 쓰세요.";
 const INVALID = "쓸 수 없는 경로이거나 4MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
 
 /** 글로 넘기지 못하는 파일의 안내. 받을 길은 사람의 드라이브 화면이다 */
@@ -89,7 +89,7 @@ const notText = (mediaType: string, size: number): string =>
 
 export const driveList = defineTool({
     name: "drive.list",
-    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 대화를 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙어 뒤에 서고, 그 파일은 drive_read · drive_write 의 space 에 shared.space 를 주어 읽고 고친다. 내용은 싣지 않는다.",
+    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 대화를 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 버전 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙어 뒤에 서고, 그 파일은 drive_read · drive_write 의 space 에 shared.space 를 주어 읽고 고친다. 내용은 싣지 않는다.",
     input: Schema.Struct({ space: Schema.optionalKey(space) }),
     access: "deployment",
     readOnly: true,
@@ -122,7 +122,7 @@ export const driveList = defineTool({
 
 export const driveRead = defineTool({
     name: "drive.read",
-    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 판 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 판 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 링크 파일(.link)이면 주소(link.url · link.title)와 그 주소를 열 수 있는 설치한 앱(openers: app · name · tool)을 함께 돌려주고, 그 링크를 앱으로 열려면 openers 의 tool 을 { url } 로 호출한다. 공유받은 파일은 space 에 주인 공간의 번호(drive_list 의 shared.space)를 준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
+    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 버전 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 버전 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 링크 파일(.link)이면 주소(link.url · link.title)와 그 주소를 열 수 있는 설치한 앱(openers: app · name · tool)을 함께 돌려주고, 그 링크를 앱으로 열려면 openers 의 tool 을 { url } 로 호출한다. 공유받은 파일은 space 에 주인 공간의 번호(drive_list 의 shared.space)를 준다. 고쳐 쓸 때는 이 버전 번호를 drive_write 의 baseVersion 으로 준다.",
     input: Schema.Struct({ space, path }),
     access: "deployment",
     readOnly: true,
@@ -150,12 +150,12 @@ export const driveRead = defineTool({
 
 export const driveWrite = defineTool({
     name: "drive.write",
-    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 삭제하지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 대화를 연 사람에게 묻고, 허락받으면 쓴다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 판으로 쌓인다.",
+    description: "드라이브에 파일 하나를 새 버전으로 쓴다. 지난 버전은 삭제하지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 대화를 연 사람에게 묻고, 허락받으면 쓴다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 버전으로 쌓인다.",
     input: Schema.Struct({
         space,
         path,
         content: Schema.String.annotate({ description: "파일의 새 내용 전체(글). 4MB 까지다" }),
-        baseVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "읽은 판 번호. 새 파일은 0" })),
+        baseVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "읽은 버전 번호. 새 파일은 0" })),
     }),
     access: "deployment",
     readOnly: false,
@@ -194,7 +194,7 @@ export const driveWrite = defineTool({
 
 export const driveHistory = defineTool({
     name: "drive.history",
-    description: "드라이브의 파일 하나가 거친 판을 차례대로 돌려준다(판 번호 · 만들기 · 고치기 · 삭제하기 · 쓴 이 · 시각). 내용은 싣지 않는다.",
+    description: "드라이브의 파일 하나가 거친 버전을 차례대로 돌려준다(버전 번호 · 만들기 · 고치기 · 삭제하기 · 쓴 이 · 시각). 내용은 싣지 않는다.",
     input: Schema.Struct({ space, path }),
     access: "deployment",
     readOnly: true,

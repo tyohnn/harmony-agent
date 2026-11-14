@@ -44,13 +44,13 @@ import { captureUpload } from "./memory-capture";
 import { type DriveCaller } from "./drive-access";
 
 /**
- * 서버의 드라이브 API(10단계). 조직 드라이브의 공간(공용 · 팀 · 프로젝트)을 나열하고, 파일을 읽고, 새 판을 쓰고, 내력을 본다
+ * 서버의 드라이브 API(10단계). 조직 드라이브의 공간(공용 · 팀 · 프로젝트)을 나열하고, 파일을 읽고, 새 버전을 쓰고, 내력을 본다
  * (`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 3 · 4번).
  *
  * ⚠ **쓰기는 모두 여기를 지난다.** 에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 결과는 이 API 로 쓴다. 그래서 누가 무엇을
- *    썼는지가 판에 남는다.
+ *    썼는지가 버전에 남는다.
  * ⚠ **판정은 도메인의 `canRead` · `canWrite` 하나다.** 이 파일은 호출한 이를 판정받는 쪽(사람 · 배포)으로 옮기고, 판정에 쓸 명부를
- *    장부에서 읽어 넘길 뿐이다. 세션은 그 세션을 연 배포의 자격으로 호출하고, 배포 없이 연 세션은 아무 공간도 읽지 못한다.
+ *    DB 에서 읽어 넘길 뿐이다. 세션은 그 세션을 연 배포의 자격으로 호출하고, 배포 없이 연 세션은 아무 공간도 읽지 못한다.
  * ⚠ **읽지 못하는 공간은 없는 것으로 답한다(`undefined`).** 읽을 수 있지만 쓰지 못하는 공간에만 쓰기를 거절한다(`denied`).
  * ⚠ 공간은 처음 쓸 때 선다. 아직 아무도 쓰지 않은 공간은 빈 목록이다.
  * ⚠ **세션(과 그 세션에서 호출된 앱)은 그 대화를 보는 사람이 볼 수 없는 공간을 꺼내지 않는다(12b).** 배포가 읽을 수 있는 공간 가운데 그
@@ -58,7 +58,7 @@ import { type DriveCaller } from "./drive-access";
  * ⚠ **세션은 지금 대화의 청중보다 넓은 공간에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 대화는 제 채널의 공간에만, DM 은 어느 공간에도
  *    쓰지 않는다(`audienceCoversSpace`). 읽을 수 있는 공간이라 없는 것이 아니라 쓰기의 거절(`denied` · `wider`)로 답하고, 목록은 쓸 수 없다고 싣는다.
  *    다만 DM 의 세션은 DM 을 연 사람이 쓸 수 있는 공간이면 그 사람이 승인 카드로 허락한 호출(`approved`)만 쓴다(2026-11-06, `spaceWriteVerdict`).
- * ⚠ **바이트는 바이트 저장소에 있고 장부는 그 자리만 든다**(`drive-bytes.ts`). 바이트를 읽는 길(내용 · 바이트 · 서명한 주소)도 모두 이 파일의
+ * ⚠ **바이트는 바이트 저장소에 있고 DB 는 그 자리만 든다**(`drive-bytes.ts`). 바이트를 읽는 길(내용 · 바이트 · 서명한 주소)도 모두 이 파일의
  *    판정을 먼저 지난다. 버킷은 비공개이고 서명한 주소는 판정을 지난 바로 그 부름에 60초만 산다.
  * ⚠ **파일 하나를 읽고 쓰는 판정은 파일 단위다**(공유, `docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
  *    주인 공간을 읽지 못해도 그 파일을 공유받은 공간 하나를 읽으면 읽고, 「고치기」로 공유받은 공간에 쓸 수 있으면 고친다(도메인의
@@ -194,7 +194,7 @@ export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: Kern
 };
 
 /**
- * 파일 하나를 읽은 것. 글 파일이면 그 글(`content`)을, 글이 아니거나 글로 주고받는 상한(1MB)을 넘으면 `null` 을 싣는다. 호출한 이가 그 파일의 새 판을
+ * 파일 하나를 읽은 것. 글 파일이면 그 글(`content`)을, 글이 아니거나 글로 주고받는 상한(1MB)을 넘으면 `null` 을 싣는다. 호출한 이가 그 파일의 새 버전을
  * 쓸 수 있는지(`writable`)도 싣는다.
  */
 export interface DriveRead extends DriveEntry
@@ -203,11 +203,11 @@ export interface DriveRead extends DriveEntry
     readonly writable: boolean;
 }
 
-/** 판정을 지난 파일 하나의 바이트. 판을 주지 않으면 지금 판이다 */
+/** 판정을 지난 파일 하나의 바이트. 버전을 주지 않으면 지금 버전이다 */
 const readGranted = async (granted: FileAccess | undefined, path: string, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
     granted?.spaceId === undefined ? undefined : readSpaceFile(granted.spaceId, path, config, version);
 
-/** 파일 하나를 읽는다. 판을 주면 그 판이다. 없는 파일 · 삭제한 판 · 읽지 못하는 파일은 `undefined` 다 */
+/** 파일 하나를 읽는다. 버전을 주면 그 버전이다. 없는 파일 · 삭제한 버전 · 읽지 못하는 파일은 `undefined` 다 */
 export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveRead | undefined> =>
 {
     const granted = await fileAccess(scope, path, by, config);
@@ -256,7 +256,7 @@ export const driveDownload = async (scope: SpaceScope, path: string, by: DriveCa
     return read === undefined ? undefined : { kind: "bytes", bytes: read.bytes, entry: read.entry, inline: inlineSafe(read.entry.mediaType) };
 };
 
-/** 내력의 판 하나. 내용은 싣지 않고 크기와 형식을 싣는다. 삭제한 판은 크기가 0 이고 형식이 없다 */
+/** 내력의 버전 하나. 내용은 싣지 않고 크기와 형식을 싣는다. 삭제한 버전은 크기가 0 이고 형식이 없다 */
 export interface DriveVersion
 {
     readonly id: string;
@@ -287,7 +287,7 @@ export const driveFileHistory = async (scope: SpaceScope, path: string, by: Driv
 
 /**
  * 쓸 것. 내용이 `null` 이면 삭제한다. 글(`string`)이면 UTF-8 로, 바이트(`Uint8Array`)면 그대로 둔다. 형식을 주지 않으면 경로의 확장자로 선택한다.
- * 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않는다(처음 쓰는 파일은 0).
+ * 기준 버전을 주면 그 사이 남이 고친 파일은 덮지 않는다(처음 쓰는 파일은 0).
  */
 export interface DriveChange
 {
@@ -325,12 +325,12 @@ const linkChange = (change: DriveChange): ReturnType<typeof readLink> | undefine
 };
 
 /**
- * 파일 하나를 새 판으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
+ * 파일 하나를 새 버전으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
  * 공간이 있으면 `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다.
  *
  * ⚠ **링크 파일(`.link` 이거나 링크의 형식)은 내용이 `{ url, title? }` 이고 http · https 주소일 때만 쓴다**(2026-11-06). 사람 · 세션 · 앱이 모두 이 함수를
  *    지나므로 세 길이 같은 검사를 받는다. 형식은 늘 링크의 형식이고, 내용은 정준 꼴(`linkText`)로 다시 써 둔다.
- * ⚠ 「고치기」로 공유받은 이는 있는 파일의 새 판만 쓴다. 삭제하기는 주인 공간에 쓸 수 있는 이만 하고, 공유받은 이가 주인 공간에 새 파일을 만들려 하면
+ * ⚠ 「고치기」로 공유받은 이는 있는 파일의 새 버전만 쓴다. 삭제하기는 주인 공간에 쓸 수 있는 이만 하고, 공유받은 이가 주인 공간에 새 파일을 만들려 하면
  *    그 경로에 지금 파일이 없어 공유가 없으므로 읽지 못하는 파일(`undefined`)이 된다.
  */
 export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>

@@ -2,11 +2,11 @@ import type { NewOrgSkill, NewSkillVersion, OrgSkill, SkillVersion, VersionStatu
 import type { SkillReview } from "./skill-review";
 
 /**
- * 장부의 포트 가운데 독립 스킬(2026-11-06). `Store` 가 이 포트를 함께 든다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `store-toggles.ts` 로 갈음).
+ * Store 포트 가운데 독립 스킬(2026-11-06). `Store` 가 이 포트를 함께 든다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `store-toggles.ts` 로 갈음).
  *
- * ⚠ 장부는 참조가 맞는지만 지킨다. 스킬의 글이 서는지는 도메인의 `skillIssue` 가 판정하고 커널이 그 판정을 지난 것만 적는다.
- * ⚠ 새 판의 상태는 장부가 정한다. 사람이 올린 판은 곧바로 승인한 판이고 에이전트가 올린 판은 제안이다(`statusOfNew`). 에이전트가 승인한 판을 세우는 길을 두지 않는다.
- * ⚠ 제안이 승인한 판이 되는 길은 둘이다. 사람이 정하거나(`decideSkillVersion`), 리뷰어의 점검이 지나는 것이다(`recordSkillReview` 의 `approve`).
+ * ⚠ DB 는 참조가 맞는지만 지킨다. 스킬의 글이 서는지는 도메인의 `skillIssue` 가 판정하고 커널이 그 판정을 지난 것만 적는다.
+ * ⚠ 새 버전의 상태는 DB 가 정한다. 사람이 올린 버전은 곧바로 승인한 버전이고 에이전트가 올린 버전은 제안이다(`statusOfNew`). 에이전트가 승인한 버전을 세우는 길을 두지 않는다.
+ * ⚠ 제안이 승인한 버전이 되는 길은 둘이다. 사람이 정하거나(`decideSkillVersion`), 리뷰어의 점검이 지나는 것이다(`recordSkillReview` 의 `approve`).
  */
 export interface OrgSkillStore
 {
@@ -17,17 +17,17 @@ export interface OrgSkillStore
     listSkills(tenantId: string, filter?: { readonly archived?: boolean }): Promise<ReadonlyArray<OrgSkill>>;
     /** 보관한다. 이미 보관했으면 그대로 돌려준다 */
     archiveSkill(tenantId: string, id: string): Promise<OrgSkill | undefined>;
-    /** 새 판. 번호는 1 부터 차례로 붙는다(제안도 받는다). 없거나 보관한 스킬이거나 올린 이가 이 조직 사람 · 배포가 아니면 `undefined` 다 */
+    /** 새 버전. 번호는 1 부터 차례로 붙는다(제안도 받는다). 없거나 보관한 스킬이거나 올린 이가 이 조직 사람 · 배포가 아니면 `undefined` 다 */
     addSkillVersion(tenantId: string, skillId: string, version: NewSkillVersion): Promise<SkillVersion | undefined>;
     getSkillVersion(tenantId: string, skillId: string, version: number): Promise<SkillVersion | undefined>;
     /** 번호 차례다 */
     listSkillVersions(tenantId: string, skillId: string): Promise<ReadonlyArray<SkillVersion>>;
     /** 제안을 정한다. 제안이 아니면 `not-proposed` 이고, 없으면 `undefined` 다. 두 사람이 겹쳐 정해도 한 번만 들어간다 */
     decideSkillVersion(tenantId: string, skillId: string, version: number, decision: { readonly status: Exclude<VersionStatus, "proposed">; readonly decidedBy: string; readonly now: string }): Promise<SkillVersion | "not-proposed" | undefined>;
-    /** 아직 점검하지 않은 판. 보관하지 않은 스킬의 것이고 거절한 판은 뺀다(점검해도 쓸 데가 없다). 올린 때의 차례로 `limit` 개까지다 */
+    /** 아직 점검하지 않은 버전. 보관하지 않은 스킬의 것이고 거절한 버전은 뺀다(점검해도 쓸 데가 없다). 올린 때의 차례로 `limit` 개까지다 */
     listUnreviewedSkillVersions(tenantId: string, limit: number): Promise<ReadonlyArray<SkillVersion>>;
     /**
-     * 점검을 적는다. 이미 점검한 판이면 `reviewed` 이고, 없으면 `undefined` 다. `approve` 이고 그 판이 아직 제안이면 승인한 판으로 세운다
+     * 점검을 적는다. 이미 점검한 버전이면 `reviewed` 이고, 없으면 `undefined` 다. `approve` 이고 그 버전이 아직 제안이면 승인한 버전으로 세운다
      * (정한 사람은 없고 정한 때는 점검한 때다). 사람이 먼저 정한 제안은 상태를 바꾸지 않고 점검만 적는다
      */
     recordSkillReview(tenantId: string, skillId: string, version: number, review: SkillReview, approve: boolean): Promise<SkillVersion | "reviewed" | undefined>;

@@ -10,7 +10,7 @@ import { tempRoot, type TempRoot } from "../testing/root";
 import { skillPropose } from "./skill";
 
 /**
- * 독립 스킬의 새 판 제안(`skill.propose`, 2026-11-06). 에이전트는 제안만 하고 사람이 승인해야 지금 판이 된다.
+ * 독립 스킬의 새 버전 제안(`skill.propose`, 2026-11-06). 에이전트는 제안만 하고 사람이 승인해야 지금 버전이 된다.
  */
 const body = (name: string, text = "본문"): string => `---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n${text}`;
 let temp: TempRoot;
@@ -37,7 +37,7 @@ const created = async (name: string): Promise<string> =>
 
 describe("skill.propose", () =>
 {
-    it("이미 있는 스킬의 새 판을 제안으로 세우고, 승인 전에는 지금 판이 바뀌지 않는다", async () =>
+    it("이미 있는 스킬의 새 버전을 제안으로 세우고, 승인 전에는 지금 버전이 바뀌지 않는다", async () =>
     {
         const id = await created("korean-commit");
         const outcome = await skillPropose.call({ name: "korean-commit", content: body("korean-commit", "에이전트가 고친 본문") }, caller, config);
@@ -46,7 +46,7 @@ describe("skill.propose", () =>
         expect((await listOrgSkills(config)).find((row) => row.skill.id === id)).toMatchObject({ current: 1, pending: 1 });
     });
 
-    it("사람이 승인하면 지금 판이 된다. 에이전트가 승인하는 길은 없다", async () =>
+    it("사람이 승인하면 지금 버전이 된다. 에이전트가 승인하는 길은 없다", async () =>
     {
         const id = await created("review-notes");
 

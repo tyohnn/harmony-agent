@@ -5,7 +5,7 @@ import { decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, prompt
 import { idLabels, labelIds, unlabelIds } from "./tape-labels";
 
 /**
- * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  * 스파이크에서 본 실물의 모양을 줄였다: 스트림 답(`event: …\ndata: …`), 환경 절에 적힌 작업 폴더, 나란히 오는 제목 짓기와 본 턴.
  */
 const SEAT = "/root/.os-playground/seats/d1/dm-p1";
@@ -58,7 +58,7 @@ const call = (lastUser: string, body = "{}"): TapeCall => ({ kind: "call", route
 
 describe("테이프의 경로", () =>
 {
-    it("적을 때 자리의 절대 경로를 {{cwd}} 로 바꾸고 재생할 때 지금 자리로 되돌린다. 모델의 도구 입력에는 녹취를 뜬 자리의 경로가 박혀 있다", () =>
+    it("적을 때 자리의 절대 경로를 {{cwd}} 로 바꾸고 재생할 때 지금 자리로 되돌린다. 모델의 도구 입력에는 녹화를 뜬 자리의 경로가 박혀 있다", () =>
     {
         const place = placeOf(request("고쳐 줘"));
 
@@ -87,7 +87,7 @@ describe("테이프의 경로", () =>
     });
 });
 
-describe("테이프의 장부 번호", () =>
+describe("테이프의 DB 번호", () =>
 {
     const MARKETING = "970c6282-2de5-401a-a850-a3beffc1d4b4";
     const SALES = "1f0d9bde-c084-48d7-a3bd-ed3039262592";
@@ -106,7 +106,7 @@ describe("테이프의 장부 번호", () =>
     const spaces = (marketing: string, sales: string): unknown => ({ spaces: [{ space: "org", name: "공용" }, { space: `team:${marketing}`, name: "마케팅" }, { space: `team:${sales}`, name: "영업" }] });
     const write = (id: string): string => sse({ type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: `{"space":"team:${id}","path":"메모.md"}` } });
 
-    it("응답의 장부 번호를 같은 요청의 도구 결과에서 그 번호와 짝지은 이름으로 바꿔 적는다(team:{{id:마케팅}})", () =>
+    it("응답의 DB 번호를 같은 요청의 도구 결과에서 그 번호와 짝지은 이름으로 바꿔 적는다(team:{{id:마케팅}})", () =>
     {
         const labels = idLabels(withResult("", spaces(MARKETING, SALES)));
 
@@ -152,7 +152,7 @@ describe("테이프의 장부 번호", () =>
         expect(replayed).toContain("team:{{id:마케팅}}");
     });
 
-    it("짝짓기 키(마지막 메시지)의 장부 번호는 자리표시로 바꿔 견준다", () =>
+    it("짝짓기 키(마지막 메시지)의 DB 번호는 자리표시로 바꿔 견준다", () =>
     {
         const recorded = requestKeys("v1/messages", withResult("", spaces(MARKETING, SALES)));
         const replayed = requestKeys("v1/messages", JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: `team:${NOW} 에 써 줘` }] }));
@@ -176,7 +176,7 @@ describe("테이프의 세션", () =>
         expect(decodeTape([head, call].join("\n"))?.sessions).toEqual([]);
     });
 
-    it("세션의 첫 메시지가 시나리오에 없어도 테이프에 적힌 세션의 첫 메시지와 같으면 그 세션의 줄로 짝짓는다. 장부 번호 · 절대 경로 · 앞뒤 빈칸은 견주지 않는다", () =>
+    it("세션의 첫 메시지가 시나리오에 없어도 테이프에 적힌 세션의 첫 메시지와 같으면 그 세션의 줄로 짝짓는다. DB 번호 · 절대 경로 · 앞뒤 빈칸은 견주지 않는다", () =>
     {
         const sessions = [{ kind: "session" as const, session: 2, prompt: "스레드 970c6282-2de5-401a-a850-a3beffc1d4b4 에서 근거를 찾아 주세요." }];
 

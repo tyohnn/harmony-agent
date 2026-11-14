@@ -25,7 +25,7 @@ import { deploymentRuns, setDeploymentStatus } from "./wake";
  *
  * 앱 서버는 이 테스트가 띄우는 작은 HTTP 서버다. `initialize` · 도구는 SDK 서버가 답하고, SDK 에 없는 `events/*` 는 JSON-RPC 를 그대로
  * 읽어 답한다. 같은 서버가 창의 콜백(`/api/apps/<앱>/events/<구독>`)도 맡아 받은 바이트를 `receiveAppEvent` 에 넘긴다.
- * 턴은 녹취 재생으로 돌려 실물 모델을 호출하지 않는다.
+ * 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
  * ⚠ 앱이 보내는 서명의 시각은 벽시계다. 시계를 넣어 재는 것(오래된 시각 · 같은 번호)은 `receiveAppEvent` 를 바로 호출해 잰다.
  */
@@ -224,7 +224,7 @@ beforeAll(async () =>
     baseConfig = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
-// ⚠ 설치한 앱은 장부에 있어서 테스트마다 새 장부에 다시 설치한다
+// ⚠ 설치한 앱은 DB 에 있어서 테스트마다 새 DB 에 다시 설치한다
 beforeEach(async () =>
 {
     config = { ...baseConfig, store: memoryStore() };
@@ -337,7 +337,7 @@ describe("앱 이벤트 구독", () =>
         expect(await config.store.listAppSubscriptions(config.tenantId)).toEqual([]);
     });
 
-    it("구독을 바꾸면 더한 이름은 구독하고 뺀 이름은 앱에 끊으며, 끊으면 앱에 알리고 장부에서 삭제한다", async () =>
+    it("구독을 바꾸면 더한 이름은 구독하고 뺀 이름은 앱에 끊으며, 끊으면 앱에 알리고 DB 에서 삭제한다", async () =>
     {
         const deploymentId = await deploy();
         const first = await subscribeAppEvents("test-app", deploymentId, ["card.added"], config, NINE);
@@ -353,7 +353,7 @@ describe("앱 이벤트 구독", () =>
         expect(await unsubscribeAppEvents("test-app", deploymentId, config)).toBeUndefined();
     });
 
-    it("배포를 보관하거나 앱을 삭제하면 그 구독을 앱에 끊는다고 알리고 장부에서 삭제한다", async () =>
+    it("배포를 보관하거나 앱을 삭제하면 그 구독을 앱에 끊는다고 알리고 DB 에서 삭제한다", async () =>
     {
         const kept = await deploy();
         const archived = await deploy();

@@ -116,7 +116,7 @@ export const consentItems = (manifest: Pick<AppManifest, "permissions" | "opens"
  * | `memory.list` · `memory.read` | `memory.read` | 앱을 호출한 배포의 메모리 목록과 파일 하나 |
  * | `memory.write` | `memory.write` | 그 메모리의 앱 폴더(`apps/<앱>/`)에 쓰거나 삭제한다 |
  * | `drive.spaces` · `drive.list` · `drive.read` | `drive.read` | 그 배포가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
- * | `drive.write` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 판을 쓴다 |
+ * | `drive.write` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 버전을 쓴다 |
  * | `notify` | `notify` | 조직 사람들의 받은편지함에 알림 하나 |
  * | `schedule` | `schedule` | 그 배포를 정한 때에 한 번 실행한다 |
  */

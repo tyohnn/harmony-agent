@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import { canonical, parse } from "./json";
 
 /**
- * 테이프를 뜰 시나리오(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * 테이프를 뜰 시나리오(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  * `recordings/<이름>/scenario.json` 의 모양과 검사, 세션을 여는 메시지, 지문을 둔다. 테이프의 줄과 짝짓기는 `tape.ts` 가 갖는다.
  */
 

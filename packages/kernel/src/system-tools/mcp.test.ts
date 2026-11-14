@@ -16,7 +16,7 @@ import { openSystemTurn, type OpenedSystemTurn } from "./remote";
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const opened: Array<OpenedSystemTurn> = [];
-// ⚠ 턴은 장부의 세션 아래에 선다
+// ⚠ 턴은 DB 의 세션 아래에 선다
 const sessions = { s1: randomUUID(), s2: randomUUID() };
 
 beforeAll(async () =>
@@ -132,7 +132,7 @@ describe("os 서버", () =>
         expect(await echoed(await connect(turn), "금지", "tu1")).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("입력이 맞지 않아요") }] });
     });
 
-    it("사람이 허락한 호출이면 장부에서 그 허락을 꺼내 approved 로 싣고, 허락 하나는 같은 입력의 호출 하나에만 쓰인다", async () =>
+    it("사람이 허락한 호출이면 DB 에서 그 허락을 꺼내 approved 로 싣고, 허락 하나는 같은 입력의 호출 하나에만 쓰인다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);
@@ -223,7 +223,7 @@ describe("실행기의 연결로 잇기", () =>
         await link.close();
     });
 
-    it("장부에서 삭제한 턴의 호출은 연결이 살아 있어도 처리하지 않는다", async () =>
+    it("DB 에서 삭제한 턴의 호출은 연결이 살아 있어도 처리하지 않는다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);

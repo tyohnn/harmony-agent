@@ -63,7 +63,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxName("os-preview", "d1/project:p1")).not.toBe(sandboxName("os-production", "d1/project:p1"));
     });
 
-    it("샌드박스 이름에 디스크 배치의 판을 섞어, 에이전트가 root 를 쥐던 옛 자리의 디스크를 다시 켜지 않는다", () =>
+    it("샌드박스 이름에 디스크 배치의 버전을 섞어, 에이전트가 root 를 쥐던 옛 자리의 디스크를 다시 켜지 않는다", () =>
     {
         const before = `os-production-${createHash("sha256").update("d1/project:p1").digest("hex").slice(0, 32)}`;
 

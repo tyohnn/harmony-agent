@@ -11,7 +11,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
  * 시계 한 번(`tickClock`). 로컬은 창의 `instrumentation.ts` 가 30초마다, 배포한 서버는 Vercel Cron 이 매분 창구(`/api/cron/tick`)로
- * 호출한다. 둘이 함께 호출해도 장부가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다.
+ * 호출한다. 둘이 함께 호출해도 DB 가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다.
  *
  * 아침 정리: 서울 아침 9시에 실행되는 배포. 저녁 팀: 팀장이 코디네이터인 팀(10c-5 부터 채널은 시계로 실행하지 않는다).
  */
@@ -57,7 +57,7 @@ describe("시계 한 번", () =>
         expect(await config.store.listRuns(config.tenantId, cast.lead)).toEqual([]);
     });
 
-    it("로컬 시계와 배포한 서버의 창구가 같은 때 함께 호출해도 장부가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다", async () =>
+    it("로컬 시계와 배포한 서버의 창구가 같은 때 함께 호출해도 DB 가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다", async () =>
     {
         const nextMorning = new Date("2026-11-06T00:00:10.000Z");
         const mornings = await Promise.all([tickClock(config, nextMorning), tickClock(config, nextMorning)]);

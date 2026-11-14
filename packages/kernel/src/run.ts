@@ -1,7 +1,7 @@
 import type { Answers, Decision, SessionEvent } from "@os-playground/session";
 
 /**
- * 실물 세션과 녹취 재생이 함께 따르는 모양. 둘 다 이벤트를 `emit` 으로 내고, 승인이 필요하면 `ask` 로 사람의 답을 기다린다.
+ * 실물 세션과 녹화 재생이 함께 따르는 모양. 둘 다 이벤트를 `emit` 으로 내고, 승인이 필요하면 `ask` 로 사람의 답을 기다린다.
  *
  * ⚠ 사람의 첫 메시지(`user.said`)는 여기서 내지 않는다. 세션을 여는 쪽(`sessions.ts`)이 어느 길이든 같은 자리에서 낸다.
  */

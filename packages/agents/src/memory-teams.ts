@@ -6,7 +6,7 @@ import { pickSlug } from "./team-slug";
 export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose">;
 
 /**
- * 메모리 장부의 조직의 사람과 팀(10단계).
+ * 메모리 DB 의 조직의 사람과 팀(10단계).
  *
  * ⚠ 슬러그는 만들 때 조직 안의 팀을 보고 한 번 짓는다(`pickSlug`, 이름 + 팀 번호의 앞 여섯 자). 그 뒤로는 바꾸지 않는다.
  * ⚠ 팀장은 그 팀의 에이전트 팀원 가운데 하나다. 팀장을 팀에서 빼면 팀장 자리가 빈다. Postgres 에서는 팀장 칸이 팀원 행을
@@ -21,7 +21,7 @@ export const LEDGER_EPOCH = "1970-01-01T00:00:00.000Z";
 /**
  * 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 그 팀원으로 둔다. 이미 있으면 빠진 사람만 더한다. 조직을 세울 때와 사람을 세울 때 호출한다.
  *
- * ⚠ 이 규칙 전에 쌓인 파일 장부도 조직을 세울 때(창이 뜰 때) 여기서 채운다. Postgres 는 마이그레이션이 채운다.
+ * ⚠ 이 규칙 전에 쌓인 파일 DB 도 조직을 세울 때(창이 뜰 때) 여기서 채운다. Postgres 는 마이그레이션이 채운다.
  */
 export const ensureEveryoneTeam = (state: LedgerState, tenantId: string, now: string = LEDGER_EPOCH): Team =>
 {
@@ -96,7 +96,7 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
                 return undefined;
             }
 
-            // ⚠ 장부는 「전체」 팀의 사람만 지킨다. 하모니를 빼지 않는 판정(`managed`)은 커널이 장부를 호출하기 전에 한다
+            // ⚠ DB 는 「전체」 팀의 사람만 지킨다. 하모니를 빼지 않는 판정(`managed`)은 커널이 DB 를 호출하기 전에 한다
             if (teamRemoval(found, member).kind === "everyone")
             {
                 return read(found);

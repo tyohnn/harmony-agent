@@ -4,7 +4,7 @@ import { memoryHealth, memoryLinks, promptIndex, PROMPT_INDEX_LIMIT, searchMemor
 import { effectiveStatus, nextMeta, settleContest, STALE_DAYS, touchedMeta, type ContestedClaim } from "./memory-meta";
 
 /**
- * 메모리 파일의 상태 · 프롬프트 인덱스 · 건강도 · 키워드 검색(2026-11-06, Living Brain 에서 빌린 장치). 모두 장부의 목록을 받아 셈하는 순수 함수다.
+ * 메모리 파일의 상태 · 프롬프트 인덱스 · 건강도 · 키워드 검색(2026-11-06, Living Brain 에서 빌린 장치). 모두 DB 의 목록을 받아 셈하는 순수 함수다.
  */
 const now = new Date("2026-11-06T00:00:00.000Z");
 const daysAgo = (days: number): string => new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -25,7 +25,7 @@ describe("메모리 파일의 상태", () =>
         expect(effectiveStatus(undefined, daysAgo(1), now)).toBe("active");
     });
 
-    it("새 판을 써도 장부의 두 칸(읽은 때 · 충돌)은 이어지고, frontmatter 의 칸은 새 판의 것이다", () =>
+    it("새 버전을 써도 DB 의 두 칸(읽은 때 · 충돌)은 이어지고, frontmatter 의 칸은 새 버전의 것이다", () =>
     {
         const previous = { name: "옛 이름", lastReferencedAt: daysAgo(3), contested: [contest] };
 

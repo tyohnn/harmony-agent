@@ -14,14 +14,14 @@ import { hashPassword } from "./password";
  * | 박민준(이웃) | `neighbor@playground.local` | 이웃 조직(소유자) |
  *
  * ⚠ 이름은 사람 이름처럼 짓는다(2026-11-06). 화면은 사람을 「{이름} 님」으로 호출하는데, 「나 님」 · 「동료 님」은 어색했다.
- *    이메일 · 사람 번호는 그대로라 이미 쌓인 장부와 녹취는 번호로 같은 사람을 가리킨다.
+ *    이메일 · 사람 번호는 그대로라 이미 쌓인 DB 와 녹화는 번호로 같은 사람을 가리킨다.
  * ⚠ 동료는 12b 에 더했다. 같은 조직의 사람 둘이 있어야 비공개 채널 · 남의 DM · 남이 시작한 턴의 승인을 잴 수 있다. 소유자가 아니라서
  *    소유자가 모두 보는 규칙에 가리지 않는다.
  *
  * ⚠ **비밀번호는 로컬 개발용이고 모두 같다(`SEED_PASSWORD`).** 로컬 어댑터는 Vercel 에서 켜지지 않으므로(`auth.ts`) 이 계정으로 배포한
  *    창에 들어가는 길은 없다. 로그인 화면이 시드 계정을 단추로 보이는 것도 로컬 어댑터일 때뿐이다.
  * ⚠ 다시 세워도 있던 계정과 구성원을 덮지 않는다. 다만 조직의 이름, 시드 구성원의 역할과 이름, 시드 계정의 이름은 시드대로 맞춘다.
- *    옛 이름(「나」 · 「동료」 · 「이웃」)으로 시드된 로컬 장부도 다음에 서버가 뜰 때 새 이름이 된다. 비밀번호는 덮지 않는다.
+ *    옛 이름(「나」 · 「동료」 · 「이웃」)으로 시드된 로컬 DB 도 다음에 서버가 뜰 때 새 이름이 된다. 비밀번호는 덮지 않는다.
  * ⚠ 조직은 소유자의 턴에 「조직 만들기」와 같은 함수(`foundTenant`: 조직 · 소유자 · 기본 환경)로 세운다(12c).
  */
 export const NEIGHBOR_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000002", name: "이웃 조직" };
@@ -46,7 +46,7 @@ export const SEED_ACCOUNTS: ReadonlyArray<SeedAccount> = [
     { userId: NEIGHBOR_USER.id, email: "neighbor@playground.local", name: NEIGHBOR_USER.name, memberships: [{ tenant: NEIGHBOR_TENANT, role: "owner" }] },
 ];
 
-/** 시드의 조직 · 구성원 · 계정을 장부에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다 */
+/** 시드의 조직 · 구성원 · 계정을 DB 에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다 */
 export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date()): Promise<void> =>
 {
     const store = kernel.store;

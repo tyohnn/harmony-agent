@@ -12,7 +12,7 @@ import { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVers
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 독립 스킬의 커널 쪽(2026-11-06). 사람이 올린 판은 곧바로 서고 에이전트가 올린 판은 제안이며, 제안은 스킬을 만든 사람이나 소유자가 정한다.
+ * 독립 스킬의 커널 쪽(2026-11-06). 사람이 올린 버전은 곧바로 서고 에이전트가 올린 버전은 제안이며, 제안은 스킬을 만든 사람이나 소유자가 정한다.
  */
 const COLLEAGUE = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name } as const;
 const body = (name: string, description = "한국어 커밋 메시지를 쓴다"): string => `---\nname: ${name}\ndescription: ${description}\n---\n본문`;
@@ -52,7 +52,7 @@ const created = async (config: KernelConfig = me, name = "korean-commit"): Promi
 
 describe("스킬 만들기", () =>
 {
-    it("첫 판이 곧바로 서고, 만든 사람이 기록된다", async () =>
+    it("첫 버전이 곧바로 서고, 만든 사람이 기록된다", async () =>
     {
         const made = await createOrgSkill("korean-commit", body("korean-commit"), me);
 
@@ -87,9 +87,9 @@ describe("스킬 만들기", () =>
     });
 });
 
-describe("판", () =>
+describe("버전", () =>
 {
-    it("에이전트가 올린 판은 제안이라 지금 판이 되지 않고, 목록에 기다리는 제안의 수로 보인다", async () =>
+    it("에이전트가 올린 버전은 제안이라 지금 버전이 되지 않고, 목록에 기다리는 제안의 수로 보인다", async () =>
     {
         const id = await created();
         const proposed = await addOrgSkillVersion(id, body("korean-commit", "고친 설명"), me, { type: "instance", instanceId: agentId });
@@ -98,7 +98,7 @@ describe("판", () =>
         expect((await listOrgSkills(me))[0]).toMatchObject({ current: 1, description: "한국어 커밋 메시지를 쓴다", pending: 1 });
     });
 
-    it("사람이 올린 판은 곧바로 지금 판이 된다", async () =>
+    it("사람이 올린 버전은 곧바로 지금 버전이 된다", async () =>
     {
         const id = await created();
 
@@ -107,7 +107,7 @@ describe("판", () =>
         expect((await listOrgSkills(me))[0]).toMatchObject({ current: 2, description: "새 설명", pending: 0 });
     });
 
-    it("스킬을 만든 사람도 조직 소유자도 아닌 사람은 판을 올리지 못한다. 승인을 건너뛰는 길을 두지 않는다", async () =>
+    it("스킬을 만든 사람도 조직 소유자도 아닌 사람은 버전을 올리지 못한다. 승인을 건너뛰는 길을 두지 않는다", async () =>
     {
         const id = await created();
 
@@ -115,14 +115,14 @@ describe("판", () =>
         expect((await listOrgSkills(me))[0]).toMatchObject({ current: 1 });
     });
 
-    it("스킬의 name 과 다른 글은 판으로 받지 않는다", async () =>
+    it("스킬의 name 과 다른 글은 버전으로 받지 않는다", async () =>
     {
         const id = await created();
 
         expect(await addOrgSkillVersion(id, body("other"), me)).toMatchObject({ ok: false, status: 400 });
     });
 
-    it("보관한 스킬에는 판을 올리지 못한다", async () =>
+    it("보관한 스킬에는 버전을 올리지 못한다", async () =>
     {
         const id = await created();
 
@@ -134,7 +134,7 @@ describe("판", () =>
 
 describe("제안 정하기", () =>
 {
-    it("스킬을 만든 사람이 승인하면 지금 판이 되고, 한 번 정한 제안은 다시 정하지 못한다", async () =>
+    it("스킬을 만든 사람이 승인하면 지금 버전이 되고, 한 번 정한 제안은 다시 정하지 못한다", async () =>
     {
         const id = await created(colleague);
 
@@ -147,7 +147,7 @@ describe("제안 정하기", () =>
         expect(await decideOrgSkillVersion(id, 2, "rejected", colleague)).toMatchObject({ ok: false, status: 409 });
     });
 
-    it("조직 소유자는 남이 만든 스킬의 제안도 거절한다. 거절한 제안은 지금 판이 되지 않는다", async () =>
+    it("조직 소유자는 남이 만든 스킬의 제안도 거절한다. 거절한 제안은 지금 버전이 되지 않는다", async () =>
     {
         const id = await created(colleague);
 
@@ -203,7 +203,7 @@ describe("폴더", () =>
         { path: "assets/logo.png", bytes: new Uint8Array([137, 80, 78, 71]) },
     ];
 
-    it("폴더를 올리면 판이 파일 목록을 들고, 파일마다 바이트를 다시 읽는다", async () =>
+    it("폴더를 올리면 버전이 파일 목록을 들고, 파일마다 바이트를 다시 읽는다", async () =>
     {
         const made = await createOrgSkill("folder-skill", folder("folder-skill"), me);
 
@@ -218,7 +218,7 @@ describe("폴더", () =>
         expect(await orgSkillFile(id, 1, "missing.txt", me)).toBeUndefined();
     });
 
-    it("판이 바뀌어도 같은 바이트는 한 번만 두고, 바뀐 파일만 새 키로 둔다", async () =>
+    it("버전이 바뀌어도 같은 바이트는 한 번만 두고, 바뀐 파일만 새 키로 둔다", async () =>
     {
         const made = await createOrgSkill("dedupe-skill", folder("dedupe-skill"), me);
         const id = made.ok ? made.value.skill.id : "";
@@ -253,11 +253,11 @@ describe("폴더", () =>
         expect(await createOrgSkill("bad-utf8", [{ path: "SKILL.md", bytes: new Uint8Array([0xff, 0xfe]) }], me)).toMatchObject({ ok: false, status: 400 });
     });
 
-    it("폴더를 받기 전의 판(파일 목록이 빈 판)은 SKILL.md 하나뿐인 폴더로 보인다", async () =>
+    it("폴더를 받기 전의 버전(파일 목록이 빈 버전)은 SKILL.md 하나뿐인 폴더로 보인다", async () =>
     {
         const id = await created(me, "legacy-skill");
 
-        await me.store.addSkillVersion(me.tenantId, id, { files: [], content: body("legacy-skill"), description: "옛 판", authoredBy: { type: "user", userId: personOf(me)?.userId ?? "" }, now: "2026-11-06T00:00:00.000Z" });
+        await me.store.addSkillVersion(me.tenantId, id, { files: [], content: body("legacy-skill"), description: "옛 버전", authoredBy: { type: "user", userId: personOf(me)?.userId ?? "" }, now: "2026-11-06T00:00:00.000Z" });
 
         const detail = await orgSkillDetail(id, me);
 

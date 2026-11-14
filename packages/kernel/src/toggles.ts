@@ -90,7 +90,7 @@ interface SkillName
     readonly name: string;
 }
 
-/** 조직의 독립 스킬(`org:<이름>`). 보관하지 않았고 승인한 지금 판이 있는 것만이다(`seat-load.ts` 의 `orgSkillPlugin` 과 같은 거름) */
+/** 조직의 독립 스킬(`org:<이름>`). 보관하지 않았고 승인한 지금 버전이 있는 것만이다(`seat-load.ts` 의 `orgSkillPlugin` 과 같은 거름) */
 const orgSkillNames = async (config: KernelConfig): Promise<ReadonlyArray<SkillName>> =>
     (await Promise.all((await config.store.listSkills(config.tenantId)).map(async (skill) =>
     {
@@ -102,7 +102,7 @@ const orgSkillNames = async (config: KernelConfig): Promise<ReadonlyArray<SkillN
         return currentVersionOf(await config.store.listSkillVersions(config.tenantId, skill.id)) === undefined ? [] : [{ id: `org:${skill.name}`, name: skill.name }];
     }))).flat();
 
-/** 설치한 앱들의 스킬 이름(`<앱 번호>:<스킬 이름>`). 설치한 판의 묶음에서 읽고 플러그인 폴더는 짓지 않는다 */
+/** 설치한 앱들의 스킬 이름(`<앱 번호>:<스킬 이름>`). 설치한 버전의 묶음에서 읽고 플러그인 폴더는 짓지 않는다 */
 const appSkillNames = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<ReadonlyArray<SkillName>> =>
     (await Promise.all(apps.map(async (app) =>
     {

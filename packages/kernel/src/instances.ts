@@ -117,7 +117,7 @@ export interface DeploymentSpec
 }
 
 /**
- * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적은 뒤 그 배포의 컴퓨터를 세운다.
+ * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 DB 에 적은 뒤 그 배포의 컴퓨터를 세운다.
  * 없거나 보관한 정의 · 운영이 관리하는 정의나 없는 버전을 선택하거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 선택하면 `undefined` 다.
  */
 export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<Instance | undefined> =>
@@ -177,7 +177,7 @@ export interface InstanceMemory
     readonly versions: ReadonlyArray<{ readonly scope: string; readonly path: string; readonly operation: string; readonly actor: string; readonly createdAt: string }>;
 }
 
-/** 판을 쓴 이의 글. 세션은 세션 번호, 사람은 사람 번호, 앱은 `app:<앱 번호>` 다 */
+/** 버전을 쓴 이의 글. 세션은 세션 번호, 사람은 사람 번호, 앱은 `app:<앱 번호>` 다 */
 const actorLabel = (author: FileAuthor): string =>
 {
     switch (author.type)
@@ -193,7 +193,7 @@ const actorLabel = (author: FileAuthor): string =>
     }
 };
 
-/** 자리 하나의 메모리 파일과 그 판. 읽을 수 없는 자리는 비어 있다 */
+/** 자리 하나의 메모리 파일과 그 버전. 읽을 수 없는 자리는 비어 있다 */
 const memoryAt = async (scope: string, space: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<Pick<InstanceMemory, "memories" | "versions">> =>
 {
     const entries = ((await listSpace(space, by, config)) ?? []).filter((entry) => entry.shared === undefined && isMemoryPath(entry.path));
@@ -211,7 +211,7 @@ const memoryAt = async (scope: string, space: SpaceScope, by: DriveCaller, confi
 };
 
 /**
- * 인스턴스의 메모리와 그 판. 사이드 패널이 보인다. 그 배포의 에이전트 공간 `memory/` 와, 사람이 호출하면 그 사람과의 DM 공간 `memory/` 를 싣는다.
+ * 인스턴스의 메모리와 그 버전. 사이드 패널이 보인다. 그 배포의 에이전트 공간 `memory/` 와, 사람이 호출하면 그 사람과의 DM 공간 `memory/` 를 싣는다.
  *
  * ⚠ 읽기는 호출한 이의 자격으로 드라이브 API 를 지난다. 그래서 조직 소유자도 남의 DM 공간은 보지 못한다.
  */
@@ -258,7 +258,7 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
  * ⚠ 모델 · 노력 · 권한 방식은 정의가 기본값을 주고, 사람이 입력칸에서 선택한 것이 이긴다(`NewSession` 이 정의의 값으로 채운다).
  * ⚠ **정의에 스킬이 없으면 필터를 두지 않는다.** 설치한 앱의 스킬이 모두 실리던 지금의 동작을 그대로 둔다. 하나라도 적었으면 적은 것만 모델에
  *    보이고, 작업 폴더의 스킬과 클로드 코드가 스스로 찾은 스킬도 가려진다. 필터는 가리기만 하므로 파일은 셸로 읽을 수 있다.
- * ⚠ 실물 녹취로는 아직 재지 않았다. SDK 의 타입 설명(`Options.skills`)을 근거로 지었다.
+ * ⚠ 실물 녹화로는 아직 재지 않았다. SDK 의 타입 설명(`Options.skills`)을 근거로 지었다.
  */
 export interface DefinitionOptions
 {
@@ -305,7 +305,7 @@ const place = (into: Placed, name: string, choice: ToolChoice): void =>
 /**
  * 정의의 명령 훅을 창의 서버에서 실행해도 되는가. 기본은 끈다.
  *
- * ⚠ **명령 훅은 창의 서버 프로세스에서 서버의 권한과 환경 변수(장부 · 키)로 실행된다.** 정의는 조직의 구성원 누구나 쓰므로, 켜 두면
+ * ⚠ **명령 훅은 창의 서버 프로세스에서 서버의 권한과 환경 변수(DB · 키)로 실행된다.** 정의는 조직의 구성원 누구나 쓰므로, 켜 두면
  *    구성원 한 사람이 서버와 다른 조직을 함께 뚫는다. 조직마다 격리한 컴퓨터가 서기 전에는 혼자 쓰는 로컬에서만 `KERNEL_COMMAND_HOOKS=on` 으로 켠다.
  */
 export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boolean => env.KERNEL_COMMAND_HOOKS === "on";

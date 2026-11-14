@@ -17,7 +17,7 @@ import { nextRunAt, wallTime } from "../../../agents/_components/labels";
 /**
  * 템플릿 상세의 탭들이 함께 쓰는 조각. 줄 하나를 담는 상자, 경로 목록과 글 편집기가 나란한 파일 편집기, 일정 줄.
  *
- * ⚠ 지난 판을 볼 때는 `readOnly` 로 칸을 모두 끈다. 상자 밖의 `fieldset disabled` 가 입력칸을 끄지만 더하기 · 제거 단추도 함께 숨긴다.
+ * ⚠ 지난 버전을 볼 때는 `readOnly` 로 칸을 모두 끈다. 상자 밖의 `fieldset disabled` 가 입력칸을 끄지만 더하기 · 제거 단추도 함께 숨긴다.
  */
 export function RowCard({ title, onRemove, removeLabel, readOnly, children }: {
     readonly title: ReactNode;

@@ -11,7 +11,7 @@ import ts from "typescript";
  * 어디에도 나오지 않는지 재는 테스트다. 한 테넌트만 심어 두면 테넌트 조건이 빠진 질의도 초록이다. 앱이 같은
  * 테이블을 읽고 접속 롤이 `bypassrls` 라, 질의의 테넌트 조건이 남의 테넌트 행을 막는 유일한 자리다.
  *
- * 무엇을 범위로 보나: 포트(`packages/<패키지>/src/ports/*.ts` 의 `Context.Service`, 그리고 이 저장소의 장부 포트인
+ * 무엇을 범위로 보나: 포트(`packages/<패키지>/src/ports/*.ts` 의 `Context.Service`, 그리고 이 저장소의 Store 포트인
  * `packages/<패키지>/src/store*.ts` 의 `…Store` 인터페이스)의 메서드 가운데, 매개변수의
  * 이름이나 매개변수 객체의 칸 이름이 `NAMES` 이거나 매개변수의 타입 이름이 `TYPES` 에 맞는 것이다. 같은 파일에 선언한
  * 타입은 펼쳐 본다. 모양을 같은 파일에서 읽지 못한 포트는 건너뛰지 않고 실패로 알린다.
@@ -209,7 +209,7 @@ export const scopedMethods = (fileName, text) =>
         }
     };
 
-    // 이 저장소의 장부 포트는 `…Store` 인터페이스다. 물려받은 포트는 제 이름으로 따로 센다
+    // 이 저장소의 Store 포트는 `…Store` 인터페이스다. 물려받은 포트는 제 이름으로 따로 센다
     for (const statement of source.statements)
     {
         if (ts.isInterfaceDeclaration(statement) && /Store$/.test(statement.name.text))

@@ -117,7 +117,7 @@ describe("채널 멘션의 알림", () =>
 
     it("알림을 올리지 못해도 메시지는 남고 보내기는 성공이다", async () =>
     {
-        const broken: KernelConfig = { ...me, store: { ...me.store, addNotification: () => Promise.reject(new Error("장부가 받지 않아요")) } };
+        const broken: KernelConfig = { ...me, store: { ...me.store, addNotification: () => Promise.reject(new Error("DB 가 받지 않아요")) } };
         const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: `@${COLLEAGUE_USER.name} 알림이 막혀도 남아요` }, broken);
         const id = posted.kind === "posted" ? posted.id : "";
 

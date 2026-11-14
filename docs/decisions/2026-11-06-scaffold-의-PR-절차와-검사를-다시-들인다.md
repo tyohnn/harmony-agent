@@ -15,15 +15,15 @@ CLAUDE.md 가 말하는 절차와 실제 절차가 어긋난 채로 두면 새 �
 | 들인 것 | 이 저장소에 맞춘 것 |
 |---|---|
 | 개발 과정(루트 `CLAUDE.md`) | scaffold 의 0~6단계에서 0단계(이슈부터)와 6단계의 이슈 옮기기를 걷어 여섯 단계로 둔다. 구현 단계는 「짧은 사이클」을 그대로 쓴다 |
-| 리뷰어 셋(`.claude/agents/`) | 보안은 관문(`asPerson`) · RLS 모두 거절 · 조직과 채널 범위 · 앱의 동의와 금고로, 규약은 창구와 커널 · 녹취 재생 · `LAYER` 의존으로 다시 적었다 |
+| 리뷰어 셋(`.claude/agents/`) | 보안은 관문(`asPerson`) · RLS 모두 거절 · 조직과 채널 범위 · 앱의 동의와 금고로, 규약은 창구와 커널 · 녹화 재생 · `LAYER` 의존으로 다시 적었다 |
 | 절차 스킬 다섯(`pr-check` · `security-check` · `spec-by-test` · `schema` · `progress-board`) | `progress-board` 는 이슈 단계를 빼 여섯 단계로 그리고, 이슈 키 대신 일의 이름표(`key`)를 받는다 |
-| 일반 스킬 열아홉 | 받은 판 그대로 두고 `skills-lock.json` 에 출처를 더했다. 단 `deploy-to-vercel` 의 묶음 스크립트는 `.sessions`(금고 키 · 장부) · `.pr-check` 를 빼고 묶게 고쳤다 |
+| 일반 스킬 열아홉 | 받은 버전 그대로 두고 `skills-lock.json` 에 출처를 더했다. 단 `deploy-to-vercel` 의 묶음 스크립트는 `.sessions`(금고 키 · DB) · `.pr-check` 를 빼고 묶게 고쳤다 |
 | 규칙 넷(`database` · `invariants` · `screens` · `testing`) | 앱 롤 · `appRead` · `appAction` 처럼 이 저장소에 없는 것은 이 저장소의 경계로 바꿔 적었다 |
-| 저장소 검사 다섯(불변식 · 주석 · 마이그레이션 · 두 조직 · e2e 장부) | 두 조직 검사는 `store*.ts` 의 `…Store` 인터페이스와 `contract-*.ts` 를 읽는다. 첫날의 빈칸 142개와 e2e 35개 스펙의 수를 장부로 둔다 |
+| 저장소 검사 다섯(불변식 · 주석 · 마이그레이션 · 두 조직 · e2e 예외 목록) | 두 조직 검사는 `store*.ts` 의 `…Store` 인터페이스와 `contract-*.ts` 를 읽는다. 첫날의 빈칸 142개와 e2e 35개 스펙의 수를 예외 목록으로 둔다 |
 | `pr:check` · `pr:review` · `test:scripts` · `check:skeleton` | 스택에 `kind: "postgres"` 를 더해 Supabase 대신 `scripts/db-local.sh` 가 빈 DB 를 세우고 `DATABASE_URL` 을 싣는다 |
 | CI 의 게이트 여섯 · PR 템플릿 · turbo 의 `affectedUsingTaskInputs` | CI 는 러너의 Postgres 16 을 같은 스크립트로 띄운다. 템플릿의 Linear 줄은 걷었다 |
 
-마이그레이션 판 번호 검사를 들이자마자 겹친 번호 하나(`20261106006000`)가 드러나 뒤의 것을 `20261106006100` 으로 옮겼다.
+마이그레이션 버전 번호 검사를 들이자마자 겹친 번호 하나(`20261106006000`)가 드러나 뒤의 것을 `20261106006100` 으로 옮겼다.
 
 ## 들이지 않은 것
 

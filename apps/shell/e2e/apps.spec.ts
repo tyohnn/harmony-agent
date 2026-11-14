@@ -59,7 +59,7 @@ const mark = async (frame: Frame, value: string): Promise<void> =>
 
 const markOf = async (frame: Frame): Promise<string | undefined> => frame.evaluate(() => (window as Marked).e2eMark);
 
-/** 본보기 앱이 MCP 요청마다 센 시대(`modern` 은 2026-07-28, `legacy` 는 그 전)와 `MCP-Protocol-Version` 머리의 판 */
+/** 본보기 앱이 MCP 요청마다 센 시대(`modern` 은 2026-07-28, `legacy` 는 그 전)와 `MCP-Protocol-Version` 머리의 버전 */
 const protocols = async (request: APIRequestContext): Promise<{ readonly modern: number; readonly legacy: number; readonly versions: Readonly<Record<string, number>> }> =>
     (await request.get(`${SAMPLE_APP_URL}/protocols`)).json();
 
@@ -133,7 +133,7 @@ test.describe("앱", () =>
         await boardView.getByRole("button", { name: "대화 읽기" }).click();
         await expect(boardView.getByRole("status")).toContainText(`· ${PROMPT}`);
 
-        // 저장한 상태가 장부를 지나 이벤트(app.state)로 돌아와 대화를 다시 접어도 화면은 다시 뜨지 않는다
+        // 저장한 상태가 DB 를 지나 이벤트(app.state)로 돌아와 대화를 다시 접어도 화면은 다시 뜨지 않는다
         const log = await openEventLog(page);
 
         await expect(log.locator('li[data-kind="app.state"]')).toHaveCount(1);
@@ -161,7 +161,7 @@ test.describe("앱", () =>
         await overlay.getByRole("button", { name: "닫기" }).click();
         await expect(overlay).toHaveCount(0);
 
-        // 앱은 장부에 이벤트가 적힐 때 번호와 종류만 실은 웹훅을 받고, 턴이 끝나면 읽기 API 로 대화를 읽는다
+        // 앱은 DB 에 이벤트가 적힐 때 번호와 종류만 실은 웹훅을 받고, 턴이 끝나면 읽기 API 로 대화를 읽는다
         const counted = async (): Promise<{ counts: Record<string, number>; reads: number; scope: string | null; lastUser: string | null }> =>
             (await request.get(`${SAMPLE_APP_URL}/events?session=${sessionId}`)).json();
 

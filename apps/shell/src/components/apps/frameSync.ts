@@ -30,7 +30,7 @@ export interface FrameSnapshot
     readonly cancelled?: string;
 }
 
-/** 두 값이 JSON 으로 같은가. 화면 상태는 장부를 지나 JSON 으로 돌아오므로 이 비교로 충분하다 */
+/** 두 값이 JSON 으로 같은가. 화면 상태는 DB 를 지나 JSON 으로 돌아오므로 이 비교로 충분하다 */
 export const sameJson = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
 
 /** 화면이 초기화를 마쳤을 때 보내는 도구 알림. 넣은 값(쓰는 중이면 partial) · 답 · 취소의 턴이다 */

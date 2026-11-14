@@ -56,7 +56,7 @@ beforeAll(async () =>
 
 describe("드라이브의 시스템 도구", () =>
 {
-    it("장부에는 목록 · 읽기 · 쓰기 · 내력의 넷이 서고, 쓰기만 세션의 권한 방식을 따른다", () =>
+    it("DB 에는 목록 · 읽기 · 쓰기 · 내력의 넷이 서고, 쓰기만 세션의 권한 방식을 따른다", () =>
     {
         expect(DRIVE_TOOLS.map((each) => [each.name, each.readOnly, each.access])).toEqual([
             ["drive.list", true, "deployment"],
@@ -80,7 +80,7 @@ describe("드라이브의 시스템 도구", () =>
         });
     });
 
-    it("쓰면 새 판이 서고 같은 경로에 다시 쓰면 판이 오르며, 읽기 · 내력 · 목록이 그 판을 본다. 판에는 쓴 세션과 배포가 남는다", async () =>
+    it("쓰면 새 버전이 서고 같은 경로에 다시 쓰면 버전이 오르며, 읽기 · 내력 · 목록이 그 버전을 본다. 버전에는 쓴 세션과 배포가 남는다", async () =>
     {
         const copy = await as(cast.copy);
 
@@ -102,7 +102,7 @@ describe("드라이브의 시스템 도구", () =>
         expect(await call("drive.list", { space: spaces.project }, copy)).toMatchObject({ ok: true, data: { files: [{ path: "drafts/카피.md", version: 2 }] } });
     });
 
-    it("같은 내용을 다시 쓰면 판을 쌓지 않고 바뀐 것이 없다고 답한다", async () =>
+    it("같은 내용을 다시 쓰면 버전을 쌓지 않고 바뀐 것이 없다고 답한다", async () =>
     {
         const copy = await as(cast.copy);
 
@@ -132,17 +132,17 @@ describe("드라이브의 시스템 도구", () =>
         expect(await call("drive.write", { space: spaces.team, path: "guide.md", content: "톤은 다정하게" }, await as(cast.lead))).toMatchObject({ ok: true, data: { version: 1 } });
     });
 
-    it("기준 판이 어긋나면 남이 고친 파일을 덮지 않고, 다시 읽고 그 판으로 쓰라고 알린다", async () =>
+    it("기준 버전이 어긋나면 남이 고친 파일을 덮지 않고, 다시 읽고 그 버전으로 쓰라고 알린다", async () =>
     {
         const lead = await as(cast.lead);
 
-        await call("drive.write", { space: spaces.project, path: "brief.md", content: "첫 판", baseVersion: 0 }, lead);
+        await call("drive.write", { space: spaces.project, path: "brief.md", content: "첫 버전", baseVersion: 0 }, lead);
 
-        expect(await call("drive.write", { space: spaces.project, path: "brief.md", content: "남의 판", baseVersion: 0 }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("baseVersion") });
-        expect(await call("drive.read", { space: spaces.project, path: "brief.md" }, lead)).toMatchObject({ ok: true, data: { content: "첫 판", version: 1 } });
+        expect(await call("drive.write", { space: spaces.project, path: "brief.md", content: "남의 버전", baseVersion: 0 }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("baseVersion") });
+        expect(await call("drive.read", { space: spaces.project, path: "brief.md" }, lead)).toMatchObject({ ok: true, data: { content: "첫 버전", version: 1 } });
     });
 
-    it("공간 밖으로 나가는 경로는 판을 쌓지 않고 거절한다", async () =>
+    it("공간 밖으로 나가는 경로는 버전을 쌓지 않고 거절한다", async () =>
     {
         const copy = await as(cast.copy);
 

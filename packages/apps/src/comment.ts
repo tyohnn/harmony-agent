@@ -18,7 +18,7 @@ export interface AnchorPoint
     readonly y: number;
 }
 
-/** 고정점이 화면 안에서 차지하는 사각형(px). 창이 댓글 칸을 그 곁에 세우는 데만 쓰고 장부에 두지 않는다 */
+/** 고정점이 화면 안에서 차지하는 사각형(px). 창이 댓글 칸을 그 곁에 세우는 데만 쓰고 DB 에 두지 않는다 */
 export interface AnchorRect
 {
     readonly left: number;

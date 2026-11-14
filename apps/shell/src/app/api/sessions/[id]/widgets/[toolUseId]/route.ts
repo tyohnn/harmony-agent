@@ -14,7 +14,7 @@ import { asPerson } from "../../../../_lib/kernel";
  * | `state` | `window.openai.setWidgetState` |
  *
  * ⚠ 셋 다 권한을 묻지 않는다. Claude 와 ChatGPT 가 모든 화면에 허용하는 일이다.
- * ⚠ 어느 앱의 화면인지는 장부의 `app.widget` 이벤트가 정한다. 몸에 앱 번호를 받지 않는다.
+ * ⚠ 어느 앱의 화면인지는 DB 의 `app.widget` 이벤트가 정한다. 몸에 앱 번호를 받지 않는다.
  */
 const Body = Schema.Union([
     Schema.Struct({ action: Schema.Literal("message"), text: Schema.String }),

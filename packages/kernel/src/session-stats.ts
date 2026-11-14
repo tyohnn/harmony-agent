@@ -5,7 +5,7 @@ import { type KernelConfig } from "./config";
 import { live } from "./registry";
 
 /**
- * 세션 하나의 사용량 수치(에이전트 개요 · 세션 목록 · 관찰 가능성이 읽는다). 이벤트 장부에서 접어 낸다.
+ * 세션 하나의 사용량 수치(에이전트 개요 · 세션 목록 · 관찰 가능성이 읽는다). 이벤트 DB 에서 접어 낸다.
  *
  * ⚠ 읽기만 한다. 비용과 토큰은 턴이 끝날 때마다 오는 `session.finished` 를 모두 더한 것이다(마지막 턴의 값이 아니다).
  * ⚠ 오류는 상태가 실패이거나 끝난 턴 가운데 오류가 있을 때다.
@@ -87,7 +87,7 @@ export const statOf = (events: ReadonlyArray<SessionEvent>): Pick<SessionStat, "
     return { status, costUsd, inputTokens, outputTokens, activeMs, turns, errored: status === "failed" || anyError, tools, stops };
 };
 
-/** 실행되는 세션은 메모리의 이벤트를, 아니면 장부의 이벤트를 읽는다 */
+/** 실행되는 세션은 메모리의 이벤트를, 아니면 DB 의 이벤트를 읽는다 */
 const eventsOf = async (config: KernelConfig, id: string): Promise<ReadonlyArray<SessionEvent>> =>
 {
     const found = live().get(id);

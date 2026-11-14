@@ -4,7 +4,7 @@ import { MEMORY_TYPES, type MemoryMeta, type MemoryType } from "./memory-meta";
 import { searchTerms } from "./memory-index";
 
 /**
- * 정리(compile)의 순수한 몫(2026-11-06, Living Brain 의 compile: 사실 뽑기 → 가장 가까운 페이지 찾기 → 기존 내용을 지키며 고쳐 쓰기 → 출처가 달린 새 판,
+ * 정리(compile)의 순수한 몫(2026-11-06, Living Brain 의 compile: 사실 뽑기 → 가장 가까운 페이지 찾기 → 기존 내용을 지키며 고쳐 쓰기 → 출처가 달린 새 버전,
  * `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
  *
  * 모델은 커널의 포트(`Compiler`)가 호출한다. 여기서는 모델이 낸 것을 믿지 않고 다시 잰다.

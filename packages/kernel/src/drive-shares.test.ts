@@ -75,7 +75,7 @@ describe("드라이브 파일의 공유", () =>
         expect(await readDriveFile(spaces.design, DRAFT, harin, config)).toBeUndefined();
     });
 
-    it("고치기로 바꾸면 공유받은 프로젝트의 사람이 고친 판이 그 파일 하나에 쌓여 주인 공간에서도 보이고, 공유받은 쪽은 그 파일을 삭제하거나 주인 공간에 새 파일을 만들지 못한다", async () =>
+    it("고치기로 바꾸면 공유받은 프로젝트의 사람이 고친 버전이 그 파일 하나에 쌓여 주인 공간에서도 보이고, 공유받은 쪽은 그 파일을 삭제하거나 주인 공간에 새 파일을 만들지 못한다", async () =>
     {
         await shareDriveFile(spaces.design, DRAFT, spaces.campaign, "edit", seojun, config);
 

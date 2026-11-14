@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { runningTasks } from "./running-tasks";
 
-/** SDK 의 메시지 타입은 칸이 많아 손으로 다 채우지 않는다. 녹취를 읽을 때처럼 여기서 그 타입으로 읽는다 */
+/** SDK 의 메시지 타입은 칸이 많아 손으로 다 채우지 않는다. 녹화를 읽을 때처럼 여기서 그 타입으로 읽는다 */
 const sdk = (value: object): SDKMessage => value as SDKMessage;
 
 const system = (subtype: string, fields: object): SDKMessage => sdk({ type: "system", subtype, ...fields, uuid: "00000000-0000-0000-0000-000000000000", session_id: "s1" });

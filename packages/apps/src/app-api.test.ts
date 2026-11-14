@@ -24,7 +24,7 @@ describe("앱의 메모리 쓰기", () =>
 
 describe("앱의 드라이브 쓰기", () =>
 {
-    it("공간은 org · team:<번호> · project:<번호> 가운데 하나이고, 기준 판은 0 이상의 정수다", () =>
+    it("공간은 org · team:<번호> · project:<번호> 가운데 하나이고, 기준 버전은 0 이상의 정수다", () =>
     {
         expect(readDriveWrite({ space: "project:p1", path: "cards.md", content: "글", baseVersion: 0 })).toEqual({ ok: true, value: { space: "project:p1", path: "cards.md", content: "글", baseVersion: 0 } });
         expect(readDriveWrite({ space: "everything", path: "cards.md", content: "글" }).ok).toBe(false);

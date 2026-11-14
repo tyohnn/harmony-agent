@@ -24,7 +24,7 @@ import { wideningGate, type WideningGate } from "./widening";
 
 /**
  * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 턴의 PreToolUse 훅 · `canUseTool` · SDK 어댑터가
- * 허락의 장부를 호출하는 턴을 그대로 밟는다: `check`(묻는가) → `allow`(사람이 허락해 `os` 창구의 장부에 적는다) → `take`(창구가 장부에서 허락을 꺼낸다).
+ * 허락의 DB 를 호출하는 턴을 그대로 밟는다: `check`(묻는가) → `allow`(사람이 허락해 `os` 창구의 DB 에 적는다) → `take`(창구가 DB 에서 허락을 꺼낸다).
  *
  * 나는 조직의 소유자이고 마케팅(공개) · 기밀(비공개) 팀을 만들어 두 팀의 구성원이다. 동료는 어느 팀에도 들지 않았다. 배포 팀장은 두 팀의 팀장이고,
  * 배포 조사는 두 팀의 팀원이다.
@@ -67,7 +67,7 @@ const sessionOf = async (instanceId: string, seat: { readonly threadId?: string;
 
 const dmOf = (userId: string): Audience => ({ kind: "person", userId });
 
-/** 그 턴의 `os` 창구를 장부에 열고 허락 장부를 세운다. `take` 는 그 턴으로 장부에서 허락을 꺼낸다 */
+/** 그 턴의 `os` 창구를 DB 에 열고 허락 DB 를 세운다. `take` 는 그 턴으로 DB 에서 허락을 꺼낸다 */
 const gateOf = async (caller: ToolCaller, audience: Audience): Promise<WideningGate & { readonly take: (toolName: string, input: unknown) => Promise<boolean> }> =>
 {
     const opened = await openSystemTurn({ caller, tools: SYSTEM_TOOLS, config: me });

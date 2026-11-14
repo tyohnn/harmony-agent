@@ -56,7 +56,7 @@ const cast = { writer: "", lead: "", clerk: "", team: "" };
 
 const usage: SDKControlGetContextUsageResponse = JSON.parse("{\"categories\":[],\"totalTokens\":10,\"maxTokens\":100,\"rawMaxTokens\":100,\"percentage\":10,\"gridRows\":[],\"model\":\"m\",\"memoryFiles\":[],\"mcpTools\":[],\"agents\":[],\"isAutoCompactEnabled\":false,\"apiUsage\":null}");
 
-/** 녹취에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 턴을 끝낸다 */
+/** 녹화에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 턴을 끝낸다 */
 const recordedResult = (): SDKMessage =>
 {
     const decoded = decodeRecording(readFileSync(join(repo, "recordings", "20261105-042952.jsonl"), "utf8"), { cwd: temp.root, root: repo });
@@ -64,7 +64,7 @@ const recordedResult = (): SDKMessage =>
 
     if (typeof raw !== "object" || raw === null || !("type" in raw) || raw.type !== "result")
     {
-        throw new Error("녹취에 결과가 없어요.");
+        throw new Error("녹화에 결과가 없어요.");
     }
 
     return JSON.parse(JSON.stringify(raw));
@@ -136,7 +136,7 @@ const dmOf = async (instanceId: string, as: KernelConfig = me): Promise<string> 
 
 beforeAll(async () =>
 {
-    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹취는 이 장면이 재는 것이 아니라 끈다. 모델도 호출하지 않는다(가짜 SDK)
+    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹화는 이 장면이 재는 것이 아니라 끈다. 모델도 호출하지 않는다(가짜 SDK)
     vi.stubEnv("KERNEL_TURN_PROXY", "off");
     vi.stubEnv("KERNEL_SEAT_DRIVE", "off");
     vi.stubEnv("KERNEL_RECORD", "off");

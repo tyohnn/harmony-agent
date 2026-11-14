@@ -17,8 +17,8 @@ import { createTeam } from "./teams";
 import { openThread, replyThread, widgetThreads } from "./widget-comments";
 
 /**
- * 댓글로 에이전트 멘션하기(2026-11-09, 2b). 녹취를 재생해 턴을 실행한다. 「할 일 카드를 보여 줘」 녹취가 화면(toolu_board)을 세우고,
- * 「@하모니 …」 녹취가 답한다.
+ * 댓글로 에이전트 멘션하기(2026-11-09, 2b). 녹화를 재생해 턴을 실행한다. 「할 일 카드를 보여 줘」 녹화가 화면(toolu_board)을 세우고,
+ * 「@하모니 …」 녹화가 답한다.
  */
 let root = "";
 let jisu: KernelConfig;
@@ -160,7 +160,7 @@ describe("댓글로 에이전트 멘션하기", () =>
 
         await settle(dm);
 
-        const missing = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: "@하모니 녹취 없는 말" }, jisu);
+        const missing = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: "@하모니 녹화 없는 말" }, jisu);
 
         await settle(dm);
 
@@ -179,7 +179,7 @@ describe("댓글로 에이전트 멘션하기", () =>
     it("실행되는 턴이 있으면 호출한 말은 대기열에 서고, 그 말의 턴이 끝난 뒤에 답이 선다", async () =>
     {
         const dm = await dmWithWidget();
-        // 녹취의 이벤트 사이(250ms 씩)를 그대로 기다려 첫 턴이 실행되는 동안 둘째 댓글이 닿게 한다
+        // 녹화의 이벤트 사이(250ms 씩)를 그대로 기다려 첫 턴이 실행되는 동안 둘째 댓글이 닿게 한다
         const opened = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: "@하모니 천천히 봐 줘" }, { ...jisu, replaySpeed: 0.001 });
         const queued = await openThread(dm, "toolu_board", { anchor: ANCHOR, body: ASK }, jisu);
 

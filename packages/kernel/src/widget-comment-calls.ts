@@ -66,7 +66,7 @@ const clip = (text: string): string => (text.length <= COMMENT_MAX ? text : `${t
 /**
  * 끝난 턴이 댓글에서 호출한 말로 시작했으면 마지막 답을 그 스레드에 에이전트의 댓글로 단다. 단 답이 있으면 `true` 다.
  *
- * ⚠ 스레드가 그사이 삭제됐으면 달지 않는다(장부가 없는 스레드에는 적지 않는다).
+ * ⚠ 스레드가 그사이 삭제됐으면 달지 않는다(DB 가 없는 스레드에는 적지 않는다).
  */
 export const recordCommentTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, instanceId: string | undefined, config: KernelConfig, now: Date = new Date()): Promise<boolean> =>
 {

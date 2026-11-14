@@ -4,14 +4,14 @@ import type { BundleRead } from "./bundle";
 import type { ConnectorScan } from "./connector";
 
 /**
- * 제출 · 심사 · 게시(7c-3 · 7c-4). 판 하나에 제출 하나이고, 제출은 상태 기계를 지난다
+ * 제출 · 심사 · 게시(7c-3 · 7c-4). 버전 하나에 제출 하나이고, 제출은 상태 기계를 지난다
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
- * ⚠ **검사를 모두 지나야 제출한다.** 검사는 커널이 판 · 커넥터 · 마지막 스캔으로 짓고(`submissionChecks`), 하나라도 걸리면 제출하지 못한다.
+ * ⚠ **검사를 모두 지나야 제출한다.** 검사는 커널이 버전 · 커넥터 · 마지막 스캔으로 짓고(`submissionChecks`), 하나라도 걸리면 제출하지 못한다.
  *    도메인 소유 확인은 ChatGPT 와 같이 제출의 조건이다.
- * ⚠ **사람이 볼 판은 첫 판 · 권한이 는 판 · 서버 주소가 바뀐 판이다**(`needsReviewer`). 그 밖의 판은 검사만 지나면 곧바로 승인되고 개발자가 게시한다.
+ * ⚠ **사람이 볼 버전은 첫 버전 · 권한이 는 버전 · 서버 주소가 바뀐 버전이다**(`needsReviewer`). 그 밖의 버전은 검사만 지나면 곧바로 승인되고 개발자가 게시한다.
  * ⚠ **심사의 1차 검토는 에이전트의 몫이다.** v0 은 규칙으로 짓는 검토(`firstReview`)이고, 심사 화면이 사람의 결정 앞에 보인다. 모델이 읽는 검토는 뒤에 붙인다.
- * ⚠ 심사의 이벤트는 덧붙이기만 한다(`ReviewEvent`). 거절은 이유와 함께이고, 다시 내려면 새 판으로 낸다.
+ * ⚠ 심사의 이벤트는 덧붙이기만 한다(`ReviewEvent`). 거절은 이유와 함께이고, 다시 내려면 새 버전으로 낸다.
  */
 export type SubmissionStatus = "submitted" | "in_review" | "approved" | "rejected" | "published" | "withdrawn";
 
@@ -64,7 +64,7 @@ export interface AppSubmission
     /** 리뷰 계정(아이디 · 비밀번호 · 순서). 커널이 봉인한 글이고 심사자의 화면에서만 푼다 */
     readonly sealedAccount?: string;
     readonly checks: ReadonlyArray<CheckResult>;
-    /** 사람이 봐야 하는 판인가. 아니면 제출과 함께 승인된다 */
+    /** 사람이 봐야 하는 버전인가. 아니면 제출과 함께 승인된다 */
     readonly needsReviewer: boolean;
     readonly createdAt: string;
     readonly updatedAt: string;
@@ -85,7 +85,7 @@ export interface ReviewEvent
     readonly note?: string;
 }
 
-/** 스토어에 보이는 한 줄(7c-4). 묶음 하나에 하나이고 게시한 판이 바뀌어도 슬러그는 그대로다 */
+/** 스토어에 보이는 한 줄(7c-4). 묶음 하나에 하나이고 게시한 버전이 바뀌어도 슬러그는 그대로다 */
 export interface AppListing
 {
     readonly id: string;
@@ -107,7 +107,7 @@ export type NewAppListing = Omit<AppListing, "updatedAt" | "publishedAt"> & { re
 
 /**
  * 다시 스캔한 도구로 보일 도구를 고친다. 검사(제목 · 세 힌트)를 지난 새 도구는 더하고, 걸린 새 도구는 보류하며, 서버에서 빠진 도구는 뺀다.
- * 이미 보이던 도구는 이번에 걸려도 그대로 둔다(게시한 판의 약속을 깨지 않는다).
+ * 이미 보이던 도구는 이번에 걸려도 그대로 둔다(게시한 버전의 약속을 깨지 않는다).
  */
 export const approveTools = (approved: ReadonlyArray<string>, scanned: ReadonlyArray<{ readonly name: string }>, flagged: ReadonlySet<string>): { readonly approved: ReadonlyArray<string>; readonly held: ReadonlyArray<string> } =>
 {
@@ -120,13 +120,13 @@ export const approveTools = (approved: ReadonlyArray<string>, scanned: ReadonlyA
 
 export type ReviewRead = { readonly ok: true; readonly value: ReviewInfo } | { readonly ok: false; readonly reason: string };
 
-/** 제출 전 판에 저장해 둔 리뷰 초안. 묶음(ZIP)이 비워 둔 릴리스 노트 · 데모 영상만 여기서 채운다 */
+/** 제출 전 버전에 저장해 둔 리뷰 초안. 묶음(ZIP)이 비워 둔 릴리스 노트 · 데모 영상만 여기서 채운다 */
 export interface ReviewDraft
 {
     readonly versionId: string;
     readonly videoUrl?: string;
     readonly releaseNotes?: string;
-    /** 리뷰 계정(`review-account.ts`). 커널이 봉인한 글이고 장부는 풀지 않는다 */
+    /** 리뷰 계정(`review-account.ts`). 커널이 봉인한 글이고 DB 는 풀지 않는다 */
     readonly sealedAccount?: string;
     readonly updatedAt: string;
 }
@@ -179,7 +179,7 @@ const missingField = (entry: TestCase, kind: "positive" | "negative"): string | 
 };
 
 /**
- * 제출할 리뷰 정보를 판과 초안으로 짓는다. 케이스는 판(ZIP)의 것이다. 릴리스 노트와 데모 영상은 ZIP 에 적혀 있으면 그 값이 이기고(ChatGPT 와 같다),
+ * 제출할 리뷰 정보를 버전과 초안으로 짓는다. 케이스는 버전(ZIP)의 것이다. 릴리스 노트와 데모 영상은 ZIP 에 적혀 있으면 그 값이 이기고(ChatGPT 와 같다),
  * 없으면 초안의 값이다. 성공 5 · 실패 3 이 아니거나 빈 칸이 있으면, 또는 릴리스 노트나 https 데모 영상이 없으면 제출하지 못한다.
  */
 export const reviewInfoOf = (read: Pick<BundleRead, "review" | "publication">, draft: Pick<ReviewDraft, "videoUrl" | "releaseNotes"> | undefined): ReviewRead =>
@@ -227,12 +227,12 @@ export const reviewInfoOf = (read: Pick<BundleRead, "review" | "publication">, d
 };
 
 /**
- * 사람이 봐야 하는 판인가. 게시한 판이 없으면(첫 판), 권한이 늘었으면, 서버 주소가 바뀌었으면 본다.
+ * 사람이 봐야 하는 버전인가. 게시한 버전이 없으면(첫 버전), 권한이 늘었으면, 서버 주소가 바뀌었으면 본다.
  */
 export const needsReviewer = (next: Pick<BundleRead, "permissions" | "server">, published: Pick<BundleRead, "permissions" | "server"> | undefined): boolean =>
     published === undefined || next.server.url !== published.server.url || next.permissions.some((permission) => !published.permissions.includes(permission));
 
-/** 이 판으로 권한이 는가(설치한 조직이 다시 동의해야 하는가) */
+/** 이 버전으로 권한이 는가(설치한 조직이 다시 동의해야 하는가) */
 export const addedPermissions = (next: Pick<BundleRead, "permissions">, installed: ReadonlyArray<string>): ReadonlyArray<string> =>
     next.permissions.filter((permission) => !installed.includes(permission));
 

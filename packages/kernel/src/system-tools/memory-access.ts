@@ -131,7 +131,7 @@ export const writtenOutcome = (written: DriveWrite | undefined, place: MemoryPla
     }
 };
 
-/** 고칠 내용을 정해 쓴다. 지금 파일을 읽어 `edit` 에 넘기고, 돌려준 글이 맞으면 읽은 판을 기준 판으로 쓴다 */
+/** 고칠 내용을 정해 쓴다. 지금 파일을 읽어 `edit` 에 넘기고, 돌려준 글이 맞으면 읽은 버전을 기준 버전으로 쓴다 */
 export const rewrite = async (raw: string, caller: ToolCaller, config: KernelConfig, edit: (current: string) => string | { readonly fail: string }): Promise<ToolOutcome> =>
 {
     const target = await fileTarget(raw, caller, config);

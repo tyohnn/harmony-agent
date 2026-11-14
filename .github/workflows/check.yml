@@ -7,8 +7,8 @@
 #   - 타입체크            turbo typecheck
 #   - lint               turbo lint. 이미 있던 위반은 워크스페이스의 `eslint-suppressions.json` 이 들고 새 위반만 빨강이다
 #   - 저장소 스크립트 시험  npm run test:scripts(pr:check · e2e 고르기 · 리허설의 순수 판정)
-#   - 단위·계약 테스트     turbo test. `DATABASE_URL` 을 실어 Postgres 장부의 계약까지 잰다
-#   - 저장소 검사          @os-playground/shared 의 test 스크립트가 함께 돌린다(불변식 · 주석 · 마이그레이션 · 두 조직 · e2e 장부)
+#   - 단위·계약 테스트     turbo test. `DATABASE_URL` 을 실어 Postgres DB 의 계약까지 잰다
+#   - 저장소 검사          @os-playground/shared 의 test 스크립트가 함께 돌린다(불변식 · 주석 · 마이그레이션 · 두 조직 · e2e 예외 목록)
 #   - build              turbo build. Next 의 빌드에서만 드러나는 실패(막힌 라우트 등)를 잡는다
 #
 # turbo 캐시를 실행 사이에 이어 쓴다. 입력 해시가 같은 작업은 다시 돌지 않고 앞선 결과를 받아 오므로,

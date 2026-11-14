@@ -104,11 +104,11 @@ describe("모델 테이프", () =>
         expect(never).not.toHaveBeenCalled();
     });
 
-    it("세션의 첫 메시지로 테이프를 선택하고, 맞는 테이프가 없으면 선택하지 않는다. 그 턴은 옛 이벤트 녹취의 재생으로 간다. 새 DM 에서 보낸 메시지도 세션의 첫 메시지이라 그 테이프를 선택하지만, 이어서 한 말은 선택하지 않는다", () =>
+    it("세션의 첫 메시지로 테이프를 선택하고, 맞는 테이프가 없으면 선택하지 않는다. 그 턴은 옛 이벤트 녹화의 재생으로 간다. 새 DM 에서 보낸 메시지도 세션의 첫 메시지이라 그 테이프를 선택하지만, 이어서 한 말은 선택하지 않는다", () =>
     {
         expect(tapeForPrompt(PROMPT, root)).toBe("readme-typo");
         expect(tapeForPrompt(`  ${PROMPT}\n`, root)).toBe("readme-typo");
-        expect(tapeForPrompt("녹취가 없을 아무 말", root)).toBeUndefined();
+        expect(tapeForPrompt("녹화가 없을 아무 말", root)).toBeUndefined();
         expect(tapeForPrompt("뭐였는지 말해 줘", root)).toBe("remember");
         expect(tapeForPrompt("이어서 하는 말", root)).toBeUndefined();
         expect(bindTape("s-none", "없는-시나리오", root)).toBeUndefined();
@@ -144,7 +144,7 @@ describe("모델 테이프", () =>
         expect(readFileSync(file, "utf8").trim().split("\n").map((line) => (JSON.parse(line) as TapeCall).session)).toEqual([undefined, 1, undefined]);
     });
 
-    it("뜰 때 응답의 장부 번호를 이름표로 적고, 재생은 번호가 다른 같은 이름으로 되돌려 도구가 지금의 자리에 쓴다", async () =>
+    it("뜰 때 응답의 DB 번호를 이름표로 적고, 재생은 번호가 다른 같은 이름으로 되돌려 도구가 지금의 자리에 쓴다", async () =>
     {
         const file = join(root, "labels.jsonl");
         const listed = (id: string): string => JSON.stringify({
@@ -169,7 +169,7 @@ describe("모델 테이프", () =>
         expect(await answered.text()).toBe(`{"space":"team:${nowId}"}`);
     });
 
-    it("뜨는 동안 턴을 연 세션의 첫 메시지를 처음 한 번만 견줄 키(절대 경로 · 장부 번호를 걷은 글)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
+    it("뜨는 동안 턴을 연 세션의 첫 메시지를 처음 한 번만 견줄 키(절대 경로 · DB 번호를 걷은 글)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
     {
         const file = join(root, "session-lines.jsonl");
         const env = { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` };

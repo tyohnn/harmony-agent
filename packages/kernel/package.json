@@ -2,7 +2,7 @@
     "name": "@os-playground/kernel",
     "version": "0.0.1",
     "private": true,
-    "//": "Agent SDK 어댑터. 실물 세션과 녹취 재생을 같은 모양의 사건 흐름으로 내준다. 규약은 CLAUDE.md.",
+    "//": "Agent SDK 어댑터. 실물 세션과 녹화 재생을 같은 모양의 사건 흐름으로 내준다. 규약은 CLAUDE.md.",
     "type": "module",
     "exports": {
         ".": "./src/index.ts",

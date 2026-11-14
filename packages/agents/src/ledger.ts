@@ -34,23 +34,23 @@ import type { StoredWidgetThread } from "./memory-widget-comments";
 import type { StoredSharePolicy, StoredWidgetShare } from "./memory-widget-shares";
 
 /**
- * 메모리 장부의 상태. 계약 테스트의 기준이자 커널 테스트의 장부다.
+ * 메모리 DB 의 상태. 계약 테스트의 기준이자 커널 테스트의 DB 다.
  *
- * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
- * ⚠ 파일 장부는 이 장부에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 이벤트만 따로 덧붙여 둔다.
+ * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 DB 가 바뀌지 않는다.
+ * ⚠ 파일 DB 는 이 DB 에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 이벤트만 따로 덧붙여 둔다.
  *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
- * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 장부가 빈 표로 채운다. 그래서 프로젝트의
+ * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 DB 가 빈 표로 채운다. 그래서 프로젝트의
  *    참여한 팀과 초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`projectTeams` · `invitees`). 다만 코디네이터 에이전트가 없는 옛 프로젝트 행은
- *    채워 넣지 않는다. 파일 장부가 읽을 때 던진다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
+ *    채워 넣지 않는다. 파일 DB 가 읽을 때 던진다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 export type StoredProject = Omit<Project, "teamIds" | "invitees">;
 
-/** 장부에 둔 기억과 판. 12b 전에 적은 줄은 범위가 없고 조직 공개로 읽는다 */
+/** DB 에 둔 기억과 버전. 12b 전에 적은 줄은 범위가 없고 조직 공개로 읽는다 */
 export type StoredMemory = Omit<Memory, "scope"> & { readonly scope?: string };
 
 export type StoredMemoryVersion = Omit<MemoryVersion, "scope"> & { readonly scope?: string };
 
-/** 장부에 둔 공유 한 줄. 경로와 두 공간의 범위는 읽을 때 지금 파일과 공간에서 채운다 */
+/** DB 에 둔 공유 한 줄. 경로와 두 공간의 범위는 읽을 때 지금 파일과 공간에서 채운다 */
 export type StoredDriveShare = Omit<FileShare, "owner" | "path" | "target"> & { readonly tenantId: string };
 
 export interface LedgerState
@@ -75,7 +75,7 @@ export interface LedgerState
     spaces: Record<string, DriveSpace>;
     /** 공간마다 경로로. 지금 파일만 둔다 */
     driveFiles: Record<string, Record<string, DriveFile>>;
-    /** 공간마다 쌓인 판 */
+    /** 공간마다 쌓인 버전 */
     driveLog: Record<string, Array<FileVersion>>;
     /** 번호마다 드라이브 파일의 공유. 삭제한 파일의 공유는 함께 삭제한다 */
     driveShares: Record<string, StoredDriveShare>;
@@ -125,7 +125,7 @@ export interface LedgerState
     skillListingAdds: Array<StoredSkillAdd>;
     /** 번호마다 앱 화면의 공유와 그 조직(2026-11-10) */
     widgetShares: Record<string, StoredWidgetShare>;
-    /** 조직마다의 공유 설정(7단계). 이 칸이 생기기 전에 쓴 파일 장부(`.sessions/ledger`)에는 없어서 선택 칸이다 */
+    /** 조직마다의 공유 설정(7단계). 이 칸이 생기기 전에 쓴 파일 DB(`.sessions/ledger`)에는 없어서 선택 칸이다 */
     widgetSharePolicies?: Record<string, StoredSharePolicy>;
     /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
     toolPermissions: Record<string, ToolPermission>;
@@ -141,7 +141,7 @@ export interface LedgerState
     turnedOff: Record<string, StoredToggle>;
     /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
     githubInstallations: Record<string, GithubInstallation>;
-    /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
+    /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 버전(2026-11-06) */
     orgSkills: Record<string, OrgSkill>;
     skillVersions: Record<string, Array<SkillVersion>>;
     /** 토큰의 해시마다 드라이브 파일의 다운로드하기 주소(2026-11-06) */
@@ -167,11 +167,11 @@ export interface LedgerState
     connectorConnections: Record<string, ConnectorConnection>;
     /** 커넥터 번호마다 스캔. 덧붙인 턴이다 */
     connectorScans: Record<string, Array<ConnectorScan>>;
-    /** 번호마다 앱 패키지 · 판 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
+    /** 번호마다 앱 패키지 · 버전 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
     appBundles: Record<string, AppBundle>;
     appVersions: Record<string, AppVersion>;
     appSubmissions: Record<string, AppSubmission>;
-    /** 판 번호마다 리뷰 초안 */
+    /** 버전 번호마다 리뷰 초안 */
     appReviewDrafts: Record<string, ReviewDraft>;
     /** 제출 번호마다 심사의 이벤트. 덧붙인 턴이다 */
     reviewEvents: Record<string, Array<ReviewEvent>>;
@@ -193,7 +193,7 @@ export interface LedgerHooks
     readonly appendTranscript: (sessionId: string, key: string, entries: ReadonlyArray<TranscriptEntry>) => void;
     readonly readTranscript: (sessionId: string, key: string) => ReadonlyArray<TranscriptEntry> | undefined;
     readonly hasTranscript: (sessionId: string) => boolean;
-    /** `os` 창구 · 대리 창구의 실행되는 턴을 둘 선반(`memory-system-turns.ts`). 장부를 다시 지어도 같은 선반을 넘기면 실행되는 턴이 남는다. 없으면 새로 만든다 */
+    /** `os` 창구 · 대리 창구의 실행되는 턴을 둘 선반(`memory-system-turns.ts`). DB 를 다시 지어도 같은 선반을 넘기면 실행되는 턴이 남는다. 없으면 새로 만든다 */
     readonly turnShelf?: TurnShelf;
 }
 

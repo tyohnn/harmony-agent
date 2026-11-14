@@ -3,7 +3,7 @@ import type { CaptureKind, CaptureSource, CaptureStatus, CaptureStore, MemoryCap
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 메모리 날것(`os.memory_capture`, `20261106004100`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 메모리 날것(`os.memory_capture`, `20261106004100`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 잡기는 질의 하나다. 선택할 줄을 `for update skip locked` 로 잡고 바로 바꾸므로, 서버 여럿이 함께 호출해도 한 날것을 한 번만 내준다.

@@ -3,9 +3,9 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 그 조직의 사람인지만 지킨다. 어느 앱이 그 주소를 열 수 있는지는 도메인의 `linkOpenersFor` · `chooseOpener` 가 열 때마다 판정한다.
+ * ⚠ DB 는 그 조직의 사람인지만 지킨다. 어느 앱이 그 주소를 열 수 있는지는 도메인의 `linkOpenersFor` · `chooseOpener` 가 열 때마다 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 

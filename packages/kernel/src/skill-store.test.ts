@@ -72,7 +72,7 @@ const skillOf = async (config: KernelConfig, name = "weekly-report"): Promise<st
 
 describe("독립 스킬의 스토어 게시", () =>
 {
-    it("조직 소유자만 올리고, 지금 판의 글 파일을 그대로 담으며 표 밖의 카테고리는 버린다", async () =>
+    it("조직 소유자만 올리고, 지금 버전의 글 파일을 그대로 담으며 표 밖의 카테고리는 버린다", async () =>
     {
         const id = await skillOf(me);
 
@@ -103,7 +103,7 @@ describe("독립 스킬의 스토어 게시", () =>
         expect(typeof (await standaloneSkills(neighbor))[0]?.publisherName).toBe("string");
     });
 
-    it("다른 조직의 소유자가 추가하면 그 판이 그 조직의 독립 스킬로 복사되고, 이름이 겹치면 거절하며, 추가한 조직의 수가 선다", async () =>
+    it("다른 조직의 소유자가 추가하면 그 버전이 그 조직의 독립 스킬로 복사되고, 이름이 겹치면 거절하며, 추가한 조직의 수가 선다", async () =>
     {
         const made = await submitSkillToStore(await skillOf(me), ["글쓰기"], me);
         const listing = made.ok ? made.value.id : "";

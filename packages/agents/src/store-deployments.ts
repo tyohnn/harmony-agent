@@ -27,7 +27,7 @@ export interface Instance
     readonly name: string;
     /**
      * 배포가 가리키는 환경. 컴퓨터의 규격이다. 같은 정의라도 배포마다 다른 환경을 줄 수 있다(에이전트는 환경을 가리키지 않는다).
-     * 비었으면 조직의 기본 환경이다(파일 장부의 옛 줄 · 환경 없이 고용한 줄)
+     * 비었으면 조직의 기본 환경이다(파일 DB 의 옛 줄 · 환경 없이 고용한 줄)
      */
     readonly environmentId?: string;
     /** 인스턴스의 홈 폴더. 세션마다 새로 펼치지 않고 같은 폴더에서 일한다 */
@@ -50,7 +50,7 @@ export interface InstancePatch
 }
 
 /**
- * 장부의 포트 가운데 배포(인스턴스)와 그 실행 · 들어오는 웹훅의 비밀. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 배포(인스턴스)와 그 실행 · 들어오는 웹훅의 비밀. `Store` 가 이 포트를 함께 든다.
  */
 export interface DeploymentStore
 {

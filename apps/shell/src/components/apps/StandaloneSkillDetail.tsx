@@ -17,7 +17,7 @@ import { SkillTile } from "@/app/(app)/skills/_components/SkillsScreen";
 import type { StandalonePage } from "@/app/(app)/skills/_lib/loadSkills";
 
 /**
- * 스토어에 게시된 독립 스킬 하나(2026-11-10). 앱의 스킬 상세와 같은 모양에서 개요 · 내용 두 탭이다. 「추가」는 그 판을 이 조직의 독립 스킬로 복사한다
+ * 스토어에 게시된 독립 스킬 하나(2026-11-10). 앱의 스킬 상세와 같은 모양에서 개요 · 내용 두 탭이다. 「추가」는 그 버전을 이 조직의 독립 스킬로 복사한다
  * (조직 소유자만, 같은 이름이 있으면 거절).
  *
  * ⚠ **스킬 줄과 파일은 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 읽지 못한 줄은 「찾을 수 없어요」, 읽지 못한 파일은 내용 탭에서 한 줄로 알린다.

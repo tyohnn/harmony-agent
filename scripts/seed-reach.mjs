@@ -152,7 +152,7 @@ const analyze = (code) => ({
     defines: [...matchesOf([TEMP_TABLE], code), ...matchesOf([TEMP_FUNCTION], code)].map((name) => splitName(name).pop()),
 });
 
-/** 판 하나(옛 파일 또는 새 파일)에서 바뀐 줄이 닿는 표다 */
+/** 버전 하나(옛 파일 또는 새 파일)에서 바뀐 줄이 닿는 표다 */
 const targetsIn = (text, changed) =>
 {
     if (text === undefined || changed.size === 0)

@@ -5,7 +5,7 @@ import { templateOutcome, type TeamTemplate, type TemplateRecord } from "./templ
 export type TemplateLedger = Pick<Store, "createTemplate" | "updateTemplate" | "getTemplate" | "getTemplateVersion" | "listTemplates" | "listTemplateVersions" | "setTeamTemplate" | "getTeamTemplate">;
 
 /**
- * 메모리 장부의 팀 템플릿과 그 버전, 팀이 실행되는 템플릿(11단계).
+ * 메모리 DB 의 팀 템플릿과 그 버전, 팀이 실행되는 템플릿(11단계).
  *
  * ⚠ 버전은 정의처럼 쌓기만 하고 지난 버전은 고치지 않는다.
  * ⚠ 팀이 실행되는 템플릿의 출처는 번호만 적는다. 그 템플릿이 다른 테넌트에 있어도, 없어도 적는다. 지키는 것은 팀 · 승인자 · 배포가

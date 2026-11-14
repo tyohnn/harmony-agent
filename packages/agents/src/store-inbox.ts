@@ -1,7 +1,7 @@
 import type { NewNotification, Notification } from "./inbox";
 
 /**
- * 장부의 포트 가운데 받은편지함. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 받은편지함. `Store` 가 이 포트를 함께 든다.
  */
 export interface InboxStore
 {

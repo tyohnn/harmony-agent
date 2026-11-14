@@ -89,7 +89,7 @@ describe("자리", () =>
     });
 });
 
-/** 녹취에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 `session.finished` 를 낸다 */
+/** 녹화에서 꺼낸 SDK 의 결과 메시지. 서버는 이것을 받아 `session.finished` 를 낸다 */
 const recordedResult = (): SDKMessage =>
 {
     const decoded = decodeRecording(readFileSync(join(root, "recordings", "20261105-042952.jsonl"), "utf8"), { cwd, root });
@@ -97,7 +97,7 @@ const recordedResult = (): SDKMessage =>
 
     if (typeof raw !== "object" || raw === null || !("type" in raw) || raw.type !== "result")
     {
-        throw new Error("녹취에 결과가 없어요.");
+        throw new Error("녹화에 결과가 없어요.");
     }
 
     return JSON.parse(JSON.stringify(raw));
@@ -291,7 +291,7 @@ describe("실행기에 넘기는 환경", () =>
 
 describe("대리 창구 뒤의 비밀(C-5)", () =>
 {
-    // ⚠ 대리의 턴은 그 조직의 세션 아래에 장부로 선다
+    // ⚠ 대리의 턴은 그 조직의 세션 아래에 DB 로 선다
     const proxySession = async (): Promise<string> =>
     {
         await ensureTenant(config);

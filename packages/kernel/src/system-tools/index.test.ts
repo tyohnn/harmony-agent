@@ -5,7 +5,7 @@ import { catalogIssues, sdkToolName } from "./registry";
 
 describe("시스템 도구 모두", () =>
 {
-    it("장부의 도구는 이름의 규칙을 지키고 MCP 이름이 겹치지 않는다", () =>
+    it("DB 의 도구는 이름의 규칙을 지키고 MCP 이름이 겹치지 않는다", () =>
     {
         expect(catalogIssues(SYSTEM_TOOLS)).toEqual([]);
     });

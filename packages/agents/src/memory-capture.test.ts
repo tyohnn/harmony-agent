@@ -59,7 +59,7 @@ const roots = (audience: Audience, extra: Partial<MemoryCapture> = {}): Readonly
 
 describe("메모리의 날것", () =>
 {
-    it("같은 차례 · 같은 파일의 판은 같은 키라 두 번 쌓이지 않는다", () =>
+    it("같은 차례 · 같은 파일의 버전은 같은 키라 두 번 쌓이지 않는다", () =>
     {
         expect(turnOriginRef("s1", 2)).toBe("turn:s1:2");
         expect(fileOriginRef("f1", 3)).toBe("file:f1:3");

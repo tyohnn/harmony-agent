@@ -5,9 +5,9 @@ import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { changeSections, lineDiff } from "./templateDiff";
 
-describe("판 내력의 차이(렌더링됨)", () =>
+describe("버전 내력의 차이(렌더링됨)", () =>
 {
-    it("설명만 바꾼 판은 일반 단락에 전과 후를 적은 바뀜 줄 하나다", () =>
+    it("설명만 바꾼 버전은 일반 단락에 전과 후를 적은 바뀜 줄 하나다", () =>
     {
         const after: Template = { ...SEO_GEO_TEAM, description: "매주 글 세 편을 내는 팀" };
 
@@ -27,7 +27,7 @@ describe("판 내력의 차이(렌더링됨)", () =>
         ]);
     });
 
-    it("팀원은 역할로 적고, 뺀 팀원은 앞 판에서 찾으며, 바뀐 팀원은 바뀐 칸을 · 팀 코디네이터는 전과 후를 적는다", () =>
+    it("팀원은 역할로 적고, 뺀 팀원은 앞 버전에서 찾으며, 바뀐 팀원은 바뀐 칸을 · 팀 코디네이터는 전과 후를 적는다", () =>
     {
         const [researcher, planner, writer] = SEO_GEO_TEAM.members;
         const after: Template = {
@@ -50,7 +50,7 @@ describe("판 내력의 차이(렌더링됨)", () =>
     });
 });
 
-describe("판 내력의 차이(원본)", () =>
+describe("버전 내력의 차이(원본)", () =>
 {
     it("바뀐 줄은 뺀 줄 다음에 더한 줄이 서고, 앞뒤 줄 번호를 단다", () =>
     {

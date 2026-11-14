@@ -8,22 +8,22 @@ import { myPublisher } from "./connectors";
 import { unseal } from "./vault";
 
 /**
- * 제출 전 판의 리뷰 초안과 초안(판) 삭제하기(7c-3, ChatGPT 의 제출과 같게).
+ * 제출 전 버전의 리뷰 초안과 초안(버전) 삭제하기(7c-3, ChatGPT 의 제출과 같게).
  *
  * ⚠ **초안에는 묶음(ZIP)이 비워 둔 릴리스 노트 · 데모 영상만 적는다.** 케이스 · 나라 · 번역은 묶음이 정하고, ZIP 에 적힌 릴리스 노트 · 영상은 제출할 때
  *    초안보다 이긴다(`reviewInfoOf`).
- * ⚠ **리뷰 계정은 봉인해 초안에 둔다**(문맥은 판 번호, `KERNEL_VAULT_KEY`). 화면에는 비밀번호 없이 저장됐는지만 돌려주고, 비밀번호를 비워 저장하면
+ * ⚠ **리뷰 계정은 봉인해 초안에 둔다**(문맥은 버전 번호, `KERNEL_VAULT_KEY`). 화면에는 비밀번호 없이 저장됐는지만 돌려주고, 비밀번호를 비워 저장하면
  *    앞서 봉인한 것을 둔다. 계정을 싣지 않은 저장은 봉인한 계정을 그대로 둔다. 낼 때 제출 번호에 묶어 다시 봉인한다(`app-submissions.ts`).
  * ⚠ 메일 방식은 심사용 메일(설정의 `reviewEmail`, `OS_REVIEW_EMAIL`)이 있을 때만 받는다.
  * ⚠ 봉인을 풀지 못한 계정(키가 바뀌었거나 없다)은 없는 계정과 가른다. 화면은 「다시 적어 주세요」로 알리고, 제출은 막는다.
- * ⚠ **삭제할 수 있는 판은 그 앱의 맨 최신 판이고 아직 내지 않은 것뿐이다.** 그 판을 써 보기로 설치한 조직이 있으면 그 설치도 함께 걷는다
- *    (`listVersionInstallations`, 조직을 가리지 않는 읽기를 이 길만 쓴다). 제출 · 게시된 판은 심사 기록과 스토어가 가리켜 삭제하지 않는다.
- * ⚠ **판을 먼저 삭제하고, 삭제했을 때만 설치를 걷는다.** 그사이 제출이 끼면 장부가 삭제하기를 거절해 설치는 그대로 남는다. 남의 조직의 설치는 호출한 사람이
- *    아니라 그 조직의 시스템(`app-store`)으로 걷는다. 조직은 장부의 설치 줄이 정한다.
+ * ⚠ **삭제할 수 있는 버전은 그 앱의 맨 최신 버전이고 아직 내지 않은 것뿐이다.** 그 버전을 써 보기로 설치한 조직이 있으면 그 설치도 함께 걷는다
+ *    (`listVersionInstallations`, 조직을 가리지 않는 읽기를 이 길만 쓴다). 제출 · 게시된 버전은 심사 기록과 스토어가 가리켜 삭제하지 않는다.
+ * ⚠ **버전을 먼저 삭제하고, 삭제했을 때만 설치를 걷는다.** 그사이 제출이 끼면 DB 가 삭제하기를 거절해 설치는 그대로 남는다. 남의 조직의 설치는 호출한 사람이
+ *    아니라 그 조직의 시스템(`app-store`)으로 걷는다. 조직은 DB 의 설치 줄이 정한다.
  */
 type Owned = { readonly ok: true; readonly version: AppVersion; readonly bundle: AppBundle } | { readonly ok: false };
 
-/** 호출한 사람의 프로필이 그 판의 묶음을 가졌는가. 아니면 없는 판으로 답한다 */
+/** 호출한 사람의 프로필이 그 버전의 묶음을 가졌는가. 아니면 없는 버전으로 답한다 */
 const ownVersion = async (versionId: string, config: KernelConfig): Promise<Owned> =>
 {
     const [publisher, version] = await Promise.all([myPublisher(config), config.store.getVersion(versionId)]);
@@ -72,13 +72,13 @@ export interface DraftView
     readonly draft?: DraftOut;
     /** 심사용 메일. 없으면 메일 방식을 선택할 수 없다 */
     readonly reviewEmail?: string;
-    /** 묶음이 정한 게시의 칸(나라 · 번역 · 릴리스 노트 · 데모 영상). 이 칸이 생기기 전에 올린 판이면 비어 있다 */
+    /** 묶음이 정한 게시의 칸(나라 · 번역 · 릴리스 노트 · 데모 영상). 이 칸이 생기기 전에 올린 버전이면 비어 있다 */
     readonly publication: BundlePublication;
 }
 
 const EMPTY: BundlePublication = { countries: [], translations: {} };
 
-/** 판의 리뷰 초안과 묶음이 정한 칸. 남의 판이면 `undefined` 다 */
+/** 버전의 리뷰 초안과 묶음이 정한 칸. 남의 버전이면 `undefined` 다 */
 export const reviewDraftView = async (versionId: string, config: KernelConfig): Promise<DraftView | undefined> =>
 {
     const owned = await ownVersion(versionId, config);
@@ -95,7 +95,7 @@ export const reviewDraftView = async (versionId: string, config: KernelConfig): 
 
 export type DraftSave = { readonly ok: true; readonly draft: DraftOut } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
-/** 리뷰 초안을 저장한다. 남의 판이면 404, 이미 낸 판이면 409 다 */
+/** 리뷰 초안을 저장한다. 남의 버전이면 404, 이미 낸 버전이면 409 다 */
 export const saveReviewDraft = async (versionId: string, input: unknown, config: KernelConfig, now: Date = new Date()): Promise<DraftSave> =>
 {
     const owned = await ownVersion(versionId, config);
@@ -148,7 +148,7 @@ export const saveReviewDraft = async (versionId: string, input: unknown, config:
 
 export type DraftDelete = { readonly ok: true; readonly uninstalled: number } | { readonly ok: false; readonly status: 404 | 409; readonly reason: string };
 
-/** 최신 판(아직 내지 않은 것)을 삭제한다. 그 판의 써 보기 설치도 걷는다 */
+/** 최신 버전(아직 내지 않은 것)을 삭제한다. 그 버전의 써 보기 설치도 걷는다 */
 export const deleteDraftVersion = async (versionId: string, config: KernelConfig): Promise<DraftDelete> =>
 {
     const owned = await ownVersion(versionId, config);

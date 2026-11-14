@@ -15,7 +15,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 storeContract("파일", async () => fileStore(mkdtempSync(join(scratch, "ledger-"))));
 
-describe("파일 장부", () =>
+describe("파일 DB", () =>
 {
     it("다시 열어도 세션 · 이벤트 · 정의가 그대로 돌아온다", async () =>
     {
@@ -52,7 +52,7 @@ describe("파일 장부", () =>
         expect(shell.kind).toBe("file");
     });
 
-    it("다른 서버가 장부 파일을 바꿔 장부를 다시 지어도 실행되는 os 창구의 턴과 그 호출은 남는다", async () =>
+    it("다른 서버가 DB 파일을 바꿔 DB 를 다시 지어도 실행되는 os 창구의 턴과 그 호출은 남는다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "system-turn-"));
         const tenantId = "00000000-0000-4000-8000-0000000000cc";
@@ -74,7 +74,7 @@ describe("파일 장부", () =>
         expect(await shell.takeSystemCall(tenantId, turnId, "tu1", "키")).toBe(true);
     });
 
-    it("코디네이터가 없거나 사람인 옛 프로젝트가 장부 파일에 있으면 채우지 않고 그 프로젝트의 번호를 알리며 던진다", () =>
+    it("코디네이터가 없거나 사람인 옛 프로젝트가 DB 파일에 있으면 채우지 않고 그 프로젝트의 번호를 알리며 던진다", () =>
     {
         const tenantId = "00000000-0000-4000-8000-0000000000aa";
         const bare = "22222222-2222-4222-8222-222222222222";
@@ -94,7 +94,7 @@ describe("파일 장부", () =>
         expect(() => open({ [human]: { id: human, tenantId, name: "캠페인", createdAt: at, pinned: true, messages: [], coordinator: { type: "user", userId: "u" } } })).toThrow(human);
     });
 
-    it("12b 전에 쓴 장부를 열면 팀과 프로젝트는 공개이고, 범위 없이 적은 기억은 조직 공개로 읽히며 그 범위에 이어 쓴다", async () =>
+    it("12b 전에 쓴 DB 를 열면 팀과 프로젝트는 공개이고, 범위 없이 적은 기억은 조직 공개로 읽히며 그 범위에 이어 쓴다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "before-12b-"));
         const tenantId = "00000000-0000-4000-8000-0000000000aa";
@@ -126,7 +126,7 @@ describe("파일 장부", () =>
         expect((await store.memoryVersions(tenantId, storeId, "MEMORY.md", "org")).map((version) => version.id)).toEqual(["v1"]);
     });
 
-    it("자격 증명에 주인을 싣기 전에 쓴 장부를 열면 앱의 줄은 조직 공개 줄로 읽히고, 사람의 줄을 더해도 그 줄은 그대로다", async () =>
+    it("자격 증명에 주인을 싣기 전에 쓴 DB 를 열면 앱의 줄은 조직 공개 줄로 읽히고, 사람의 줄을 더해도 그 줄은 그대로다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "before-holder-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
@@ -165,7 +165,7 @@ describe("파일 장부", () =>
         expect(read).toEqual({ tenantId, appId: "sample-todo", holder: "org", status: "connected", scope: "cards.read", missingScope: "cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" });
     });
 
-    it("11단계 전에 쓴 장부를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
+    it("11단계 전에 쓴 DB 를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "templates-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ac";
@@ -179,7 +179,7 @@ describe("파일 장부", () =>
         expect(await fileStore(dir).getTemplateVersion(tenantId, saved.id, 1)).toMatchObject({ content: SEO_GEO_TEAM });
     });
 
-    it("슬러그 전에 쓴 장부의 팀은 팀 번호로 슬러그를 받고, 다시 열어도 같다", async () =>
+    it("슬러그 전에 쓴 DB 의 팀은 팀 번호로 슬러그를 받고, 다시 열어도 같다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "slugs-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ad";
@@ -196,7 +196,7 @@ describe("파일 장부", () =>
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
     });
 
-    it("8단계 전에 쓴 장부의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>
+    it("8단계 전에 쓴 DB 의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "upgrade-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
@@ -207,16 +207,16 @@ describe("파일 장부", () =>
         expect(await fileStore(dir).getInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
         expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
     });
-    it("바이트 저장소 전에 쓴 장부의 드라이브 파일과 판은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
+    it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "drive-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ad";
         const spaceId = "55555555-5555-4555-8555-555555555555";
         const author = { type: "user_actor", userId: "u" };
-        const v1 = { id: "66666666-6666-4666-8666-666666666661", spaceId, path: "가이드.md", version: 1, operation: "created", content: "첫 판", author, createdAt: "2026-11-05T00:01:00.000Z" };
+        const v1 = { id: "66666666-6666-4666-8666-666666666661", spaceId, path: "가이드.md", version: 1, operation: "created", content: "첫 버전", author, createdAt: "2026-11-05T00:01:00.000Z" };
         const v2 = { id: "66666666-6666-4666-8666-666666666662", spaceId, path: "가이드.md", version: 2, operation: "deleted", content: null, author, createdAt: "2026-11-05T00:02:00.000Z" };
-        const v3 = { id: "66666666-6666-4666-8666-666666666663", spaceId, path: "가이드.md", version: 3, operation: "created", content: "다시 쓴 판", author, createdAt: "2026-11-05T00:03:00.000Z" };
-        const file = { spaceId, path: "가이드.md", content: "다시 쓴 판", version: 3, size: 14, author, updatedAt: "2026-11-05T00:03:00.000Z" };
+        const v3 = { id: "66666666-6666-4666-8666-666666666663", spaceId, path: "가이드.md", version: 3, operation: "created", content: "다시 쓴 버전", author, createdAt: "2026-11-05T00:03:00.000Z" };
+        const file = { spaceId, path: "가이드.md", content: "다시 쓴 버전", version: 3, size: 14, author, updatedAt: "2026-11-05T00:03:00.000Z" };
         const blob = { key: `drive/${tenantId}/${spaceId}/${"a".repeat(64)}/${v3.id}`, size: 14, sha256: "b".repeat(64), mediaType: "text/markdown" };
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({
@@ -226,8 +226,8 @@ describe("파일 장부", () =>
             driveLog: { [spaceId]: [v1, v2, v3] },
         }));
 
-        expect(await fileStore(dir).readDriveFile(tenantId, spaceId, "가이드.md")).toMatchObject({ version: 3, size: 14, mediaType: "text/markdown", body: { kind: "inline", text: "다시 쓴 판" } });
-        expect((await fileStore(dir).driveFileVersions(tenantId, spaceId, "가이드.md")).map((version) => version.body)).toEqual([{ kind: "inline", text: "첫 판" }, null, { kind: "inline", text: "다시 쓴 판" }]);
+        expect(await fileStore(dir).readDriveFile(tenantId, spaceId, "가이드.md")).toMatchObject({ version: 3, size: 14, mediaType: "text/markdown", body: { kind: "inline", text: "다시 쓴 버전" } });
+        expect((await fileStore(dir).driveFileVersions(tenantId, spaceId, "가이드.md")).map((version) => version.body)).toEqual([{ kind: "inline", text: "첫 버전" }, null, { kind: "inline", text: "다시 쓴 버전" }]);
         expect((await fileStore(dir).listInlineDriveVersions(tenantId, 10)).map((version) => version.id)).toEqual([v1.id, v3.id]);
         expect(new Set([(await fileStore(dir).readDriveFile(tenantId, spaceId, "가이드.md"))?.fileId, ...(await fileStore(dir).driveFileVersions(tenantId, spaceId, "가이드.md")).map((version) => version.fileId)]).size).toBe(1);
         expect(await fileStore(dir).moveDriveVersion(tenantId, spaceId, v3.id, blob)).toBe(true);

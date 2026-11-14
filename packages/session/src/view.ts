@@ -11,7 +11,7 @@ export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn
 /**
  * 이벤트를 화면 상태로 접는다. 창은 받은 이벤트를 차례대로 이 함수에 넣고, 나온 상태만 그린다.
  *
- * ⚠ **순수 함수다.** 같은 이벤트를 같은 차례로 넣으면 늘 같은 상태가 나온다. 그래서 녹취 하나로 화면의 모든 갈래를
+ * ⚠ **순수 함수다.** 같은 이벤트를 같은 차례로 넣으면 늘 같은 상태가 나온다. 그래서 녹화 하나로 화면의 모든 갈래를
  *    브라우저 없이 잴 수 있다.
  * ⚠ 하위 에이전트의 이벤트(`parentToolUseId` 가 있는 것)는 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다.
  * ⚠ **`session.finished` 는 한 턴의 끝이다.** 사람이 이어 말하면(`user.said`) 세션이 다시 실행되고, 지난 턴의 실패 이유는 삭제한다.
@@ -20,7 +20,7 @@ export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn
  * ⚠ **앱의 화면(`app.widget`)은 그 도구 호출에 붙는다.** 대화의 줄은 늘지 않고, 도구 호출 묶음이 제 화면을 함께 그린다.
  *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 메시지를 보낼 때까지 남는다.
  * ⚠ **에이전트가 전한 메시지(10c-4)는 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
- *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
+ *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹화를 재생해도 같은 줄이 선다.
  * ⚠ **코디네이터의 채널 세션(10c-5)에 사람이 채널에서 남긴 말은 남긴 사람의 이름을 달고 선다.** 스레드가 끝났다는 알림
  *    (`channel.noted`)은 그 자체로 턴이 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다. 스레드를 끝내는 도구(`thread_done`)가 성공하면
  *    그 스레드의 대화에 「완료했어요: 결과」 한 줄이 선다.
@@ -238,7 +238,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, status: event.reason === "approval" ? "waiting" : "running" };
         case "session.finished":
             // ⚠ 백그라운드 작업은 비우지 않는다. SDK 는 작업이 남으면 답을 끝낸 뒤에도 흐름을 열어 두고, 작업이 끝나면 빈 목록을
-            //    보낸 뒤 다시 깨어 답한다(2026-11-05 녹취). 그 다음 `session.finished` 의 비용은 같은 흐름의 누계다
+            //    보낸 뒤 다시 깨어 답한다(2026-11-05 녹화). 그 다음 `session.finished` 의 비용은 같은 흐름의 누계다
             return {
                 ...view,
                 status: event.isError ? "failed" : "finished",

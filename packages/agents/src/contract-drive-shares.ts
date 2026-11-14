@@ -6,12 +6,12 @@ import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
- * 장부 계약 가운데 드라이브 파일의 공유(`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
+ * DB 계약 가운데 드라이브 파일의 공유(`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
  * `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 장부는 참조가 맞는지만 지킨다. 그 공간의 지금 파일인지, 공유받는 공간이 그 테넌트의 다른 공간인지, 공유한 사람이 그 테넌트의 사람인지다.
+ * ⚠ DB 는 참조가 맞는지만 지킨다. 그 공간의 지금 파일인지, 공유받는 공간이 그 테넌트의 다른 공간인지, 공유한 사람이 그 테넌트의 사람인지다.
  *    누가 공유할 수 있고 누가 공유받은 파일을 읽는지는 도메인의 `shareVerdict` · `canReadFile` 이 판정한다.
- * ⚠ 파일은 변하지 않는 번호(`fileId`)로 가리킨다. 경로는 장부가 그 파일의 지금 줄에서 읽어 싣는다.
+ * ⚠ 파일은 변하지 않는 번호(`fileId`)로 가리킨다. 경로는 DB 가 그 파일의 지금 줄에서 읽어 싣는다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -119,7 +119,7 @@ export const driveShareContract = (ready: () => Promise<Store>, a: string, b: st
         expect(await store.listSharedInto(a, target)).toEqual([]);
     });
 
-    it("공유받은 공간의 목록은 주인 공간의 지금 판을 따른다. 주인 공간에서 고치면 판 번호와 크기가 함께 바뀐다", async () =>
+    it("공유받은 공간의 목록은 주인 공간의 지금 버전을 따른다. 주인 공간에서 고치면 버전 번호와 크기가 함께 바뀐다", async () =>
     {
         const store = await ready();
         const { person, author, owner, target, fileId } = await stage(store);

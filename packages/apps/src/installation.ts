@@ -1,8 +1,8 @@
 import { decodeManifest, type AppManifest } from "./manifest";
 
 /**
- * 설치의 출처(7c). 없으면 매니페스트를 붙여 넣은 사설 앱이다. 커넥터로 설치했으면 커넥터와 채운 주소를, 스토어의 앱이면 목록과 판을,
- * 개발자가 게시 전에 써 보는 판이면 패키지와 판을 든다.
+ * 설치의 출처(7c). 없으면 매니페스트를 붙여 넣은 사설 앱이다. 커넥터로 설치했으면 커넥터와 채운 주소를, 스토어의 앱이면 목록과 버전을,
+ * 개발자가 게시 전에 써 보는 버전이면 패키지와 버전을 든다.
  *
  * ⚠ 매니페스트는 출처에서 지어 낸 것을 그대로 둔다. 커널은 매니페스트만 읽어 지금의 길(동의 · 금고 · 세션)로 실행된다.
  */
@@ -10,14 +10,14 @@ export type InstallationSource =
     /** `label` 은 같은 커넥터를 여러 계정으로 설치했을 때 사람이 붙인 연결 이름이다(`connection.ts`) */
     | { readonly kind: "connector"; readonly connectorId: string; readonly values?: Readonly<Record<string, string>>; readonly label?: string }
     | { readonly kind: "listing"; readonly listingId: string; readonly versionId: string }
-    /** 개발자가 제 조직에 판 하나를 설치해 써 보는 것(게시 전). 스토어의 목록과 따로 센다 */
+    /** 개발자가 제 조직에 버전 하나를 설치해 써 보는 것(게시 전). 스토어의 목록과 따로 센다 */
     | { readonly kind: "version"; readonly bundleId: string; readonly versionId: string };
 
 /**
- * 조직이 설치한 앱 한 줄. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
+ * 조직이 설치한 앱 한 줄. Store 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
  *
  * ⚠ 7 · 12단계에는 조직마다 파일 하나(`.sessions/apps.json` · `apps.<조직>.json`)였다. 배포한 창(Vercel)의 함수는 파일을 남기지 않아서
- *    장부로 옮겼다. 지난 파일은 커널이 처음 읽을 때 장부로 옮긴다(`legacyAppsOf` 가 그 파일을 읽는다).
+ *    DB 로 옮겼다. 지난 파일은 커널이 처음 읽을 때 DB 로 옮긴다(`legacyAppsOf` 가 그 파일을 읽는다).
  * ⚠ 매니페스트는 설치할 때 검사를 지난 그대로 둔다. 다시 설치하면 매니페스트와 고친 때만 바뀌고 처음 설치한 때는 남는다.
  */
 export interface AppInstallation

@@ -6,22 +6,22 @@ import type { Store } from "./store";
 export type AppCredentialLedger = Pick<Store, "saveAppCredential" | "getAppCredential" | "listAppCredentials" | "deleteAppCredential" | "lockAppCredential">;
 
 /**
- * 메모리 장부의 앱 자격 증명 금고(7b-2). 키는 `<테넌트>/<앱>/<주인>` 이라 테넌트 하나 · 앱 하나 · 주인 하나에 한 줄이다. Postgres 의 기본 키
+ * 메모리 DB 의 앱 자격 증명 금고(7b-2). 키는 `<테넌트>/<앱>/<주인>` 이라 테넌트 하나 · 앱 하나 · 주인 하나에 한 줄이다. Postgres 의 기본 키
  * `(tenant_id, app_id, holder)` 와 같은 규칙이다.
  *
- * ⚠ 조직 공개 줄의 키는 주인을 싣기 전의 `<테넌트>/<앱>` 그대로다. 파일 장부에 적힌 지난 줄이 같은 키로 읽히고, 그 줄에 없는 주인은
+ * ⚠ 조직 공개 줄의 키는 주인을 싣기 전의 `<테넌트>/<앱>` 그대로다. 파일 DB 에 적힌 지난 줄이 같은 키로 읽히고, 그 줄에 없는 주인은
  *    조직 공개로 채워 돌려준다.
  *
- * ⚠ 봉인한 글은 풀지 않는다. 장부는 그 글이 무엇인지 모른다.
+ * ⚠ 봉인한 글은 풀지 않는다. DB 는 그 글이 무엇인지 모른다.
  * ⚠ 받지 않은 칸은 비운다. 흐름을 마친 뒤 `pending` 을 빼고 적으면 진행 중인 흐름이 삭제된다. 막힌 도구가 하나도 없으면 칸을 두지 않는다.
- * ⚠ 잠금은 이 장부 안에서만 지킨다. 메모리 장부는 테스트의 것이고, 파일 장부는 한 프로세스만 쓴다고 본다(`file-store.ts`). 잠금마다 앞선 잠금이
+ * ⚠ 잠금은 이 DB 안에서만 지킨다. 메모리 DB 는 테스트의 것이고, 파일 DB 는 한 프로세스만 쓴다고 본다(`file-store.ts`). 잠금마다 앞선 잠금이
  *    풀리기를 기다리는 사슬을 둔다.
  */
 const keyOf = (tenantId: string, appId: string, holder: CredentialHolder): string => (holder === ORG_HOLDER ? `${tenantId}/${appId}` : `${tenantId}/${appId}/${holder}`);
 
 /**
  * 지난 줄은 지금 모양으로 읽는다. 주인이 없으면 조직 공개이고, 범위를 다시 정하기(2026-11-06) 전의 「다시 연결(scope)」은 연결됨과 모자란 범위다
- * (`fromLegacyScope`, 파일 장부에 남은 줄)
+ * (`fromLegacyScope`, 파일 DB 에 남은 줄)
  */
 const withHolder = (row: LegacyScopeRow): AppCredential => structuredClone(fromLegacyScope({ ...row, holder: (row as Partial<AppCredential>).holder ?? ORG_HOLDER }));
 
@@ -78,7 +78,7 @@ export const memoryAppCredentials = (state: LedgerState, save: () => void): AppC
     saveAppCredential: async (tenantId, credential) =>
     {
         const key = keyOf(tenantId, credential.appId, credential.holder);
-        // ⚠ 값이 `undefined` 인 칸은 없는 칸으로 둔다. Postgres 장부가 null 을 없는 칸으로 돌려주는 것과 맞춘다
+        // ⚠ 값이 `undefined` 인 칸은 없는 칸으로 둔다. Postgres DB 가 null 을 없는 칸으로 돌려주는 것과 맞춘다
         const record: AppCredential = {
             tenantId,
             appId: credential.appId,

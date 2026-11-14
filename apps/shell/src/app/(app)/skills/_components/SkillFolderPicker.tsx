@@ -9,10 +9,10 @@ import type { SkillSource } from "@/lib/skillsApi";
 import { pickFolder, sizeLabel, type PickedFile } from "@/lib/skillFolder";
 
 /**
- * 스킬 폴더 선택(2026-11-07). 선택하면 `SKILL.md` 글 대신 폴더가 판이 된다.
+ * 스킬 폴더 선택(2026-11-07). 선택하면 `SKILL.md` 글 대신 폴더가 버전이 된다.
  *
  * ⚠ 폴더를 선택하는 입력은 `webkitdirectory` 다. 표준 속성이 아니라 React 가 타입을 모르므로 ref 로 단다.
- * ⚠ `zone` 이면 끌어 놓는 판이 선다(2026-11-08). 끌어 놓은 폴더는 `webkitGetAsEntry` 로 내려가며 읽고, 선택한 폴더와 같은 모양(`webkitRelativePath`)으로 맞춰 같은 검사를 지난다.
+ * ⚠ `zone` 이면 끌어 놓는 버전이 선다(2026-11-08). 끌어 놓은 폴더는 `webkitGetAsEntry` 로 내려가며 읽고, 선택한 폴더와 같은 모양(`webkitRelativePath`)으로 맞춰 같은 검사를 지난다.
  */
 type FolderSource = Extract<SkillSource, { kind: "folder" }>;
 

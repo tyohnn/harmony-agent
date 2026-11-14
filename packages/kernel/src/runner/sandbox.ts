@@ -32,7 +32,7 @@ import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./
  * ⚠ 네트워크는 배포가 가리키는 환경의 `networking` 을 따른다(`sandboxNetworkPolicy`). 대리 창구(서버)와 드라이브 바이트의 호스트는 늘 연다.
  */
 /**
- * 디스크 배치의 판. 샌드박스 이름에 섞는다. 판 1 의 자리는 에이전트가 sudo 로 root 를 쥐던 디스크라 무엇이 고쳐져 있을지 몰라 다시 쓰지 않는다.
+ * 디스크 배치의 버전. 샌드박스 이름에 섞는다. 버전 1 의 자리는 에이전트가 sudo 로 root 를 쥐던 디스크라 무엇이 고쳐져 있을지 몰라 다시 쓰지 않는다.
  * 배치를 바꾸면 올린다.
  */
 const SANDBOX_LAYOUT = "2";
@@ -53,12 +53,12 @@ export interface SandboxHostOptions
     readonly required: ReadonlyArray<string>;
 }
 
-/** 자리의 샌드박스 이름. 디스크 배치의 판과 자리의 이름(`<배포>/<자리>`)을 해시해 Vercel 의 이름 규칙에 맞춘다 */
+/** 자리의 샌드박스 이름. 디스크 배치의 버전과 자리의 이름(`<배포>/<자리>`)을 해시해 Vercel 의 이름 규칙에 맞춘다 */
 export const sandboxName = (prefix: string, seat: string): string =>
     `${prefix}-${createHash("sha256").update(`layout-${SANDBOX_LAYOUT}\0${seat}`).digest("hex").slice(0, 32)}`;
 
 /** agent-browser 의 데몬이 처음 뜰 때 읽는 환경(13b). 실행기(에이전트)와 서버(사람의 사이드 패널)가 같은 값으로 호출해야 같은 데몬 · 프로필이다 */
-/** agent-browser 가 Chromium 을 받는 기본 사용자의 자리와, 데몬이 띄울 실행 파일(받은 판을 가리키는 링크) */
+/** agent-browser 가 Chromium 을 받는 기본 사용자의 자리와, 데몬이 띄울 실행 파일(받은 버전을 가리키는 링크) */
 export const BROWSER_INSTALL_HOME = `${SANDBOX_PATHS.browser}/home`;
 
 export const BROWSER_EXECUTABLE = `${SANDBOX_PATHS.browser}/chrome`;

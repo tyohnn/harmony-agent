@@ -3,9 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * 마이그레이션의 판 번호가 겹치지 않는지 본다.
+ * 마이그레이션의 버전 번호가 겹치지 않는지 본다.
  *
- * ⚠ **판 번호는 파일 이름의 앞자리 하나다.** 같은 번호를 단 파일이 둘이면 두 번째 파일이
+ * ⚠ **버전 번호는 파일 이름의 앞자리 하나다.** 같은 번호를 단 파일이 둘이면 두 번째 파일이
  *    `supabase_migrations.schema_migrations` 에 같은 줄을 넣으려다 멈춘다. 그 자리에서 마이그레이션이
  *    통째로 서므로, 앞에서 이미 적용된 것들까지 되돌려야 하는 상태가 된다.
  *
@@ -34,17 +34,17 @@ for (const name of readdirSync(migrations))
 
 const collided = [...byVersion.entries()].filter(([, names]) => names.length > 1);
 
-console.log(`마이그레이션 ${byVersion.size}개의 판 번호를 대조했다 (${join(migrations)}).`);
+console.log(`마이그레이션 ${byVersion.size}개의 버전 번호를 대조했다 (${join(migrations)}).`);
 
 if (collided.length === 0)
 {
-    console.log("겹치는 판 번호 없음.");
+    console.log("겹치는 버전 번호 없음.");
 }
 else
 {
     for (const [version, names] of collided)
     {
-        console.error(`\n판 번호 ${version} 이(가) 겹친다:`);
+        console.error(`\n버전 번호 ${version} 이(가) 겹친다:`);
 
         for (const name of names)
         {

@@ -23,7 +23,7 @@ export interface GalleryItem
 }
 
 /**
- * 둘러보기의 판 하나. 갈래 하나로 들어가는 큰 타일이고, 그 갈래의 그림 몇 장이 부채처럼 겹쳐 선다.
+ * 둘러보기의 버전 하나. 갈래 하나로 들어가는 큰 타일이고, 그 갈래의 그림 몇 장이 부채처럼 겹쳐 선다.
  */
 export interface GalleryTile
 {

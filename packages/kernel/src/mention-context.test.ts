@@ -156,7 +156,7 @@ describe("멘션의 문맥", () =>
         expect(found).toEqual({ dm: false, apps: new Set() });
     });
 
-    it("멘션은 사람의 메시지에 실려 녹취와 재생에서 같은 말로 남는다. 읽은 글은 이벤트에 적지 않는다", async () =>
+    it("멘션은 사람의 메시지에 실려 녹화와 재생에서 같은 말로 남는다. 읽은 글은 이벤트에 적지 않는다", async () =>
     {
         const dm = await seoyeonDm();
         const mention = { kind: "file" as const, space: open.key, path: "brief.md", label: "brief.md" };

@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { createNormalizer } from "./normalize";
 
 /**
- * SDK 메시지를 이벤트로 옮기는 것을 잰다. 메시지의 모양은 2026-11-05 녹취(`20261105-*.jsonl`)의 `raw` 에서 왔다.
+ * SDK 메시지를 이벤트로 옮기는 것을 잰다. 메시지의 모양은 2026-11-05 녹화(`20261105-*.jsonl`)의 `raw` 에서 왔다.
  *
- * ⚠ SDK 의 메시지 타입은 칸이 많아 손으로 다 채우지 않는다. 녹취를 읽을 때처럼 여기서 그 타입으로 읽는다.
+ * ⚠ SDK 의 메시지 타입은 칸이 많아 손으로 다 채우지 않는다. 녹화를 읽을 때처럼 여기서 그 타입으로 읽는다.
  */
 const sdk = (value: object): SDKMessage => value as SDKMessage;
 

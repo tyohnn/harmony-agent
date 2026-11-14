@@ -53,7 +53,7 @@ beforeAll(async () =>
 
 describe("드라이브 API", () =>
 {
-    it("팀원 에이전트의 세션이 프로젝트 공간에 쓴 파일은 새 판이 되고, 판에 그 세션과 배포가 남으며, 팀의 사람과 소유자가 읽는다", async () =>
+    it("팀원 에이전트의 세션이 프로젝트 공간에 쓴 파일은 새 버전이 되고, 버전에 그 세션과 배포가 남으며, 팀의 사람과 소유자가 읽는다", async () =>
     {
         const copy = await sessionOf(cast.copy);
         const written = await writeDriveFile(spaces.project, { path: "drafts/카피.md", content: "가을엔 산책" }, copy, config);
@@ -129,7 +129,7 @@ describe("드라이브 API", () =>
         expect(await listSpace(org, { type: "session_actor", sessionId: "00000000-0000-4000-8000-00000000beef" }, config)).toBeUndefined();
     });
 
-    it("쓸 수 없는 경로나 1MB 를 넘는 내용은 판을 쌓지 않고 거절한다", async () =>
+    it("쓸 수 없는 경로나 1MB 를 넘는 내용은 버전을 쌓지 않고 거절한다", async () =>
     {
         expect(await writeDriveFile(org, { path: "../escape.md", content: "밖으로" }, owner, config)).toEqual({ kind: "invalid" });
         expect(await writeDriveFile(org, { path: "big.txt", content: "a".repeat(DRIVE_FILE_LIMIT + 1) }, owner, config)).toEqual({ kind: "invalid" });
@@ -149,11 +149,11 @@ describe("드라이브 API", () =>
         expect(await driveFileHistory(spaces.project, "자료/나쁜.link", owner, config)).toEqual([]);
     });
 
-    it("기준 판을 주고 쓰면 그 사이 남이 고친 파일은 덮지 않고 거절한다", async () =>
+    it("기준 버전을 주고 쓰면 그 사이 남이 고친 파일은 덮지 않고 거절한다", async () =>
     {
-        expect(await writeDriveFile(org, { path: "handbook.md", content: "첫 판", baseVersion: 0 }, owner, config)).toMatchObject({ kind: "written" });
-        expect(await writeDriveFile(org, { path: "handbook.md", content: "남의 판", baseVersion: 0 }, { type: "user_actor", userId: cast.minji }, config)).toEqual({ kind: "conflict" });
-        expect(await writeDriveFile(org, { path: "handbook.md", content: "첫 판" }, owner, config)).toEqual({ kind: "unchanged" });
+        expect(await writeDriveFile(org, { path: "handbook.md", content: "첫 버전", baseVersion: 0 }, owner, config)).toMatchObject({ kind: "written" });
+        expect(await writeDriveFile(org, { path: "handbook.md", content: "남의 버전", baseVersion: 0 }, { type: "user_actor", userId: cast.minji }, config)).toEqual({ kind: "conflict" });
+        expect(await writeDriveFile(org, { path: "handbook.md", content: "첫 버전" }, owner, config)).toEqual({ kind: "unchanged" });
     });
 
     it("아직 아무도 쓰지 않은 공간은 빈 목록이고, 없는 팀의 공간은 없는 것으로 답한다", async () =>

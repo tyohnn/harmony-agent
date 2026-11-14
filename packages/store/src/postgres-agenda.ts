@@ -4,8 +4,8 @@ import { channelValues } from "./postgres-channels";
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 채널 계획(`os.plan_item`)과 세션을 잇는 예약(`os.session_wake`, `20261106005000`). `postgres-store.ts` 가 같은 풀을 넘겨
- * 이 메서드들을 장부에 펼친다. 규칙은 메모리 장부(`memory-agenda.ts`)와 같고 계약 테스트 한 벌로 잰다.
+ * Postgres DB 의 채널 계획(`os.plan_item`)과 세션을 잇는 예약(`os.session_wake`, `20261106005000`). `postgres-store.ts` 가 같은 풀을 넘겨
+ * 이 메서드들을 DB 에 펼친다. 규칙은 메모리 DB(`memory-agenda.ts`)와 같고 계약 테스트 한 벌로 잰다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 다른 테넌트의 채널 · 조직 밖의 고친 이 · 맡은 이는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.

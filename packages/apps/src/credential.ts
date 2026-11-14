@@ -2,13 +2,13 @@ import { canonicalResource, resourceCovers } from "./oauth-discovery";
 import { coversScope, scopeShortfall, scopeUnion } from "./oauth-flow";
 
 /**
- * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
+ * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, Store 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
  *
  * ⚠ **자격 증명은 대화가 열린 자리(청중)의 것이다.** 주인은 기억의 범위와 같은 키(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)이고,
  *    DM 의 턴은 그 사람의 줄을, 비공개 채널의 턴은 그 채널의 줄을, 공개 채널과 사람 없는 턴은 조직 공개 줄을 싣는다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  *
- * ⚠ **토큰과 비밀은 봉인한 글(`sealed` · `pending`)로만 둔다.** 장부는 그 글을 풀지 않고 받은 그대로 돌려준다. 봉인과 풀기는 커널이
+ * ⚠ **토큰과 비밀은 봉인한 글(`sealed` · `pending`)로만 둔다.** DB 는 그 글을 풀지 않고 받은 그대로 돌려준다. 봉인과 풀기는 커널이
  *    `KERNEL_VAULT_KEY` 로 한다(`packages/kernel/src/vault.ts`). 화면 · 모델 · 앱의 화면에는 봉인한 글도 토큰도 나가지 않는다.
  * ⚠ 봉인하지 않은 칸(상태 · issuer · 클라이언트 번호 · 자원 · 범위 · 끝나는 때)은 비밀이 아니다. 화면이 연결 상태를 그리고, 커널이 토큰을
  *    어느 서버에 보내도 되는지 선택하는 데 쓴다.
@@ -218,7 +218,7 @@ export type LegacyScopeRow = Omit<AppCredential, "reason"> & { readonly reason?:
 
 /**
  * 지난 줄을 지금 모양으로 읽는다. 「다시 연결(scope)」은 연결됨으로, 더 필요하던 범위는 받은 범위와의 차이(모자란 범위)로 옮긴다. Postgres 는
- * 마이그레이션(20261106000900)이 같은 규칙으로 옮기고, 파일 장부는 읽을 때 이 함수를 지난다.
+ * 마이그레이션(20261106000900)이 같은 규칙으로 옮기고, 파일 DB 는 읽을 때 이 함수를 지난다.
  */
 export const fromLegacyScope = (row: LegacyScopeRow): AppCredential =>
 {

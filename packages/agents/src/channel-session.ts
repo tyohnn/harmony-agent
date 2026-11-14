@@ -62,7 +62,7 @@ const COMPACT_HOOKS: ReadonlySet<string> = new Set(["PreCompact", "PostCompact"]
 
 /**
  * 마지막 브리핑 뒤에 SDK 가 대화를 압축했는가. 압축하면 SDK 가 `PreCompact` · `PostCompact` 훅을 호출하고 `compact_boundary` 시스템 메시지를 낸다
- * (SDK 0.3.318 의 타입). 실물 녹취로는 아직 보지 못해 셋 가운데 하나만 와도 압축으로 본다.
+ * (SDK 0.3.318 의 타입). 실물 녹화로는 아직 보지 못해 셋 가운데 하나만 와도 압축으로 본다.
  */
 export const compactedSince = (events: ReadonlyArray<SessionEvent>): boolean =>
     sinceBriefing(events).some((event) => (event.kind === "hook" && COMPACT_HOOKS.has(event.name)) || (event.kind === "sdk.other" && event.subtype === "compact_boundary"));

@@ -6,7 +6,7 @@ import type { ReconnectReason } from "./credential";
  * 조직의 앱 금고(`AppCredential`)와 따로 둔다. 커넥터와 프로필은 조직의 경계를 지나는 전역의 것이고, 하루 한 번의 다시 스캔은 사람 없이 실행되기
  * 때문이다. 쓰임은 스캔 하나뿐이다: 콘솔의 「다시 스캔」 · 제출 전 검사 · 하루 한 번의 다시 스캔이 지켜지는 서버의 도구를 이 토큰으로 읽는다.
  *
- * ⚠ 토큰 · 흐름은 봉인한 글로만 둔다(`sealed` · `pending`). 장부는 그 글을 풀지 않는다.
+ * ⚠ 토큰 · 흐름은 봉인한 글로만 둔다(`sealed` · `pending`). DB 는 그 글을 풀지 않는다.
  */
 export interface ConnectorConnection
 {

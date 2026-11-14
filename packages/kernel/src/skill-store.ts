@@ -7,10 +7,10 @@ import { createOrgSkill } from "./org-skills";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
 /**
- * 독립 스킬의 스토어 게시(2026-11-10). 조직 소유자가 독립 스킬의 지금 판을 올리고, 심사자가 게시하면 모든 조직의 탐색에 선다. 다른 조직의 소유자가
- * 「추가」하면 그 판이 그 조직의 독립 스킬로 복사된다(승인한 첫 판).
+ * 독립 스킬의 스토어 게시(2026-11-10). 조직 소유자가 독립 스킬의 지금 버전을 올리고, 심사자가 게시하면 모든 조직의 탐색에 선다. 다른 조직의 소유자가
+ * 「추가」하면 그 버전이 그 조직의 독립 스킬로 복사된다(승인한 첫 버전).
  *
- * ⚠ 올릴 때의 판의 글을 줄에 그대로 담는다. 글 파일만 · 크기 한도는 도메인의 `listingFilesProblem` 이 정한다.
+ * ⚠ 올릴 때의 버전의 글을 줄에 그대로 담는다. 글 파일만 · 크기 한도는 도메인의 `listingFilesProblem` 이 정한다.
  * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자(`isReviewer`)만 하고 거절에는 이유가 있어야 한다.
  * ⚠ 추가는 복사다. 이름이 이 조직에 이미 있으면 거절하고(`409`), 복사한 스킬은 원본과 이어지지 않는다.
  */
@@ -27,7 +27,7 @@ const ownerOf = (config: KernelConfig): { readonly userId: string } | undefined 
     return person !== undefined && config.principal.kind === "person" && canManageListing(config.principal.role) ? { userId: person.userId } : undefined;
 };
 
-/** 올린다. 조직 소유자가 이 조직의 독립 스킬의 지금 판을 올린다 */
+/** 올린다. 조직 소유자가 이 조직의 독립 스킬의 지금 버전을 올린다 */
 export const submitSkillToStore = async (skillId: string, categories: unknown, config: KernelConfig, now: Date = new Date()): Promise<ListingOutcome<SkillListing>> =>
 {
     const owner = ownerOf(config);

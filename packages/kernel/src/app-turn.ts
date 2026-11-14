@@ -20,7 +20,7 @@ import { loggedAs } from "./failure";
 /**
  * 실물 턴 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 프레임을 가진 채 답하면 `app.widget` 을 낸다.
  *
- * ⚠ **훅을 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어와 녹취에만 쓴다. 앱은 웹훅과 읽기 API 로 장부의 대화를 읽는다.
+ * ⚠ **훅을 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어와 녹화에만 쓴다. 앱은 웹훅과 읽기 API 로 DB 의 대화를 읽는다.
  * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 호출한다. 붙여 넣은 사설 앱 · 스토어의 앱은 도구 검색
  *    뒤로 미루지 않게 `alwaysLoad` 를 켜고, **커넥터에서 온 앱은 미룬다**(2026-11-06). 같은 커넥터를 여러 계정으로 이으면 도구가 연결마다 한 벌씩
  *    늘고, 미룬 서버는 턴 사이에 더해도 캐시한 앞머리를 흔들지 않는다(`docs/findings.md`). 같은 커넥터의 연결이 여럿이면 턴 앞에
@@ -40,7 +40,7 @@ import { loggedAs } from "./failure";
  *    `openai/visibility: "private"`)와, `securitySchemes` 로 보아 지금 호출할 수 없는 도구(연결하지 않은 앱의 `oauth2` 도구 · 범위가 모자란 도구)다.
  * ⚠ 모델이 호출한 앱 도구가 오류 결과에 `mcp/www_authenticate` 를 실으면 401 과 같은 처리기로 금고에 적는다(`app-auth/challenge.ts`). 화면에는
  *    앱 목록과 다음 화면의 「연결하기」로 선다.
- * ⚠ 재생은 이 일을 하지 않는다. 녹취에 남은 `app.widget` 을 그대로 낸다.
+ * ⚠ 재생은 이 일을 하지 않는다. 녹화에 남은 `app.widget` 을 그대로 낸다.
  * ⚠ 앱 도구의 호출은 시작할 때 `app.call`, 넣은 값이 흐를 때 `app.input` 으로 알린다(`app-calls.ts`). 창이 답을 기다리지 않고 화면을
  *    띄우고 실행되는 동안의 글(`openai/toolInvocation/invoking`)을 보인다(7b).
  * ⚠ 파일 칸(`openai/fileParams`)이 있는 도구는 PreToolUse 에서 넣은 값을 세션의 파일로 다시 채운다(`prepareInput`). 모델이 지어 넣은
@@ -224,7 +224,7 @@ export const hiddenTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, co
 /**
  * 모델이 호출한 앱 도구의 오류 결과에 실린 도전. 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 `_meta["mcp/www_authenticate"]` 를 읽는다.
  *
- * ⚠ 클로드 코드는 오류 결과의 `_meta` 를 `tool_use_result` 에만 남긴다(녹취 `20261106-015200`). 그때 `content` 는 블록이 아니라 「Error: 」를 붙인
+ * ⚠ 클로드 코드는 오류 결과의 `_meta` 를 `tool_use_result` 에만 남긴다(녹화 `20261106-015200`). 그때 `content` 는 블록이 아니라 「Error: 」를 붙인
  *    글 하나다. user 메시지의 `tool_result` 블록과 훅에는 `_meta` 가 없고, 오류면 PostToolUse 대신 글(`error`)만 실은 PostToolUseFailure 가 온다.
  *    그래서 도전은 이 메시지에서만 읽는다.
  */

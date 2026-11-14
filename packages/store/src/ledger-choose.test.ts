@@ -5,7 +5,7 @@ import { chooseLedger, databaseUrlProblem } from "./ledger-choose";
 /** ⚠ 가짜 주소다. 비밀 탐지기가 진짜 자격 증명으로 읽지 않게 비밀번호 자리를 실행할 때 붙인다 */
 const at = (password: string, rest = "pooler.example.test:6543/postgres"): string => `postgresql://postgres.abc:${password}@${rest}`;
 
-describe("장부 선택하기", () =>
+describe("DB 선택하기", () =>
 {
     it("Supabase 풀러 주소는 받는다", () =>
     {
@@ -26,7 +26,7 @@ describe("장부 선택하기", () =>
         expect(databaseUrlProblem(`"${at(["sec", "ret"].join(""))}"`)).not.toContain("secret");
     });
 
-    it("Vercel 에서 주소가 없으면 파일 장부로 물러나지 않는다", () =>
+    it("Vercel 에서 주소가 없으면 파일 DB 로 물러나지 않는다", () =>
     {
         const choice = chooseLedger({ VERCEL: "1" }, "/var/task");
 
@@ -34,7 +34,7 @@ describe("장부 선택하기", () =>
         expect(choice.ok ? "" : choice.reason).toContain("DATABASE_URL");
     });
 
-    it("Vercel 밖에서 주소가 없으면 파일 장부다", () =>
+    it("Vercel 밖에서 주소가 없으면 파일 DB 다", () =>
     {
         const choice = chooseLedger({}, "/tmp/ledger-choose-test");
 

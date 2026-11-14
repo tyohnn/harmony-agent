@@ -3,7 +3,7 @@ import { freshEntries, type TranscriptEntry, type TranscriptStore } from "@os-pl
 import type { Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 SDK 대화 기록(`os.sdk_transcript`, `20261106008100`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres DB 의 SDK 대화 기록(`os.sdk_transcript`, `20261106008100`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 와 세션으로 좁힌다. 그 조직의 세션이 아니면 넣는 줄이 없고 쓰기는 `false` 다.
  * ⚠ 같은 `uuid` 는 유일 색인(`sdk_transcript_uuid`)이 막고 `on conflict do nothing` 으로 건너뛴다. 묶음 안의 겹친 줄은 넣기 전에 하나로 줄인다.

@@ -12,7 +12,7 @@ import { seedFolder, seedFolderFrom, type Seed } from "./workspace";
  *
  * | 자리 | 무엇 |
  * |---|---|
- * | `work/` | 작업 폴더. 처음 열 때 본보기 저장소를 펼친 제 git 저장소다. SDK 의 대화 기록이 이 경로마다 쌓인다. 이 폴더의 `CLAUDE.md` · `.claude/` 설정은 읽지 않고, 「항상 허용」의 규칙은 장부에 둔다(`permission-rules.ts`) |
+ * | `work/` | 작업 폴더. 처음 열 때 본보기 저장소를 펼친 제 git 저장소다. SDK 의 대화 기록이 이 경로마다 쌓인다. 이 폴더의 `CLAUDE.md` · `.claude/` 설정은 읽지 않고, 「항상 허용」의 규칙은 DB 에 둔다(`permission-rules.ts`) |
  * | `drive/` | 그 자리의 공간을 통째로 맞춘 드라이브(`seat-drive.ts`). 작업 폴더 밖이라 git 이 보지 않는다 |
  * | `drive-sync.json` | 어디까지 받았는지(맞춘 목록). 드라이브 밖에 둬 드라이브에 올라가지 않는다 |
  *
@@ -21,7 +21,7 @@ import { seedFolder, seedFolderFrom, type Seed } from "./workspace";
  *    뜻이 사라진다.
  * ⚠ **배포의 세션은 모두 그 자리에서 일한다.** 자리를 나누기 전의 세션 · 배포된 데이터가 없어 옛 홈에서 이어 가는 길은 두지 않았다. 머리에 자리가
  *    없는 세션도 그 세션의 자리를 다시 정해 그 자리에서 일한다(`registry.ts` 의 `placesOf`).
- * ⚠ **로컬 어댑터는 자리 사이를 막지 않는다.** 그래서 여러 사람이 쓰는 배포에서는 드라이브를 맞추지 않는다(`seatDriveMirrors`). 모든 자리가 같은 호스트 사용자의 폴더라 셸로 다른 자리의 `drive/` 를 읽을 수 있다. 파일 장부 · 로컬
+ * ⚠ **로컬 어댑터는 자리 사이를 막지 않는다.** 그래서 여러 사람이 쓰는 배포에서는 드라이브를 맞추지 않는다(`seatDriveMirrors`). 모든 자리가 같은 호스트 사용자의 폴더라 셸로 다른 자리의 `drive/` 를 읽을 수 있다. 파일 DB · 로컬
  *    바이트 저장소도 같은 호스트에 있어 새로 열리는 것은 아니다. 자리 사이를 막는 것은 샌드박스 어댑터(C-6)의 몫이다.
  */
 export const seatsDir = (env: NodeJS.ProcessEnv = process.env): string =>
