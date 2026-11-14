@@ -105,7 +105,7 @@ test.describe("앱", () =>
         await expect(listView.locator("html")).toHaveAttribute("data-active", "openai");
         await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
         await expect(listView.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
-        // 단계의 끝에 남기는 화면 사진이다. `test-results/` 의 이 테스트 자리에 남는다
+        // 기능을 마칠 때 남기는 화면 사진이다. `test-results/` 의 이 테스트 자리에 남는다
         await page.screenshot({ path: test.info().outputPath("apps.png") });
 
         const boardFrame = await frameOf(board);

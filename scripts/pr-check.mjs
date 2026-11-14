@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * PR 을 열기 전에 실행하는 로컬 점검이다. CLAUDE.md 「개발 과정」 3단계가 이 명령이다.
+ * PR 을 열기 전에 실행하는 로컬 점검이다. CLAUDE.md 「개발 과정」 3단계(`pr-check` 스킬)의 첫 걸음이 이 명령이다.
  *
  *   npm run pr:check                       # 기준 브랜치와 견줘 바뀐 것만
  *   npm run pr:check -- --base origin/main
