@@ -102,7 +102,7 @@ export function SkillFolderView({ skillId, version, files, before }: {
                         );
                     }}
                 />
-                {removed.length === 0 ? null : <p className="pl-1.5 text-muted-foreground">{`앞 버전에서 삭제한 파일: ${removed.join(", ")}`}</p>}
+                {removed.length === 0 ? null : <p className="pl-1.5 text-muted-foreground">{`이전 버전에서 삭제한 파일: ${removed.join(", ")}`}</p>}
             </nav>
             {chosen === undefined
                 ? null
