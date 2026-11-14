@@ -11,7 +11,7 @@ import { sdkToolName } from "./system-tools/registry";
 import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
 
 /**
- * 메모리 실물 시험(2026-11-06, `docs/인계-2026-11-06.md` 의 E). 자동 메모리를 끈 채 Sonnet 5.5 · 낮음으로 실물 모드를 돌려 뜬 녹취 넷이다.
+ * 메모리 실물 시험(2026-11-06, `docs/archive/인계-2026-11-06.md` 의 E). 자동 메모리를 끈 채 Sonnet 5.5 · 낮음으로 실물 모드를 돌려 뜬 녹취 넷이다.
  * 한 프로젝트(코디네이터 「조율이」, 팀원 「도움이」)와 조율이의 DM 에서 실행했다.
  *
  * - `20261106-141543` 조율이의 채널 세션. 「이 고객은 계약서를 PDF 로만 받아. 기억해 둬」에 `memory_create` 로 프로젝트의 MEMORY.md 를 썼다.
