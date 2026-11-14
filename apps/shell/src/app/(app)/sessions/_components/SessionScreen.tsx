@@ -274,7 +274,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
             : {};
 
     const first = view.turns.find((turn) => turn.kind === "said");
-    const problem = lost ? "대화를 찾을 수 없어요. 하모니에게 메시지를 보내 주세요." : (view.error ?? failure);
+    const problem = lost ? "세션을 찾을 수 없어요. 하모니에게 메시지를 보내 주세요." : (view.error ?? failure);
 
     const pane = (
         <div className="flex h-full min-h-0 flex-col">

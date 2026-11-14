@@ -59,7 +59,7 @@ export const anchorText = (anchor: WidgetAnchor): string =>
 };
 
 /**
- * Enter 로 보내고 Shift+Enter 로 줄을 바꾸는 글 칸. 이 대화의 에이전트(`agentName`)가 있으면 끝에 `@` 와 이름의 앞부분을 적었을 때
+ * Enter 로 보내고 Shift+Enter 로 줄을 바꾸는 글 칸. 이 세션의 에이전트(`agentName`)가 있으면 끝에 `@` 와 이름의 앞부분을 적었을 때
  * 그 이름을 채우는 단추가 서고, Tab 으로도 채운다(2b).
  */
 export function CommentInput({ label, sendLabel, placeholder, initial = "", agentName, onSubmit, onCancel, autoFocus = false }: {

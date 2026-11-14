@@ -26,7 +26,7 @@ export const appKernel = (caller: AppCaller): KernelConfig | undefined =>
     return tenantId === undefined ? undefined : systemKernel(tenantId, "app-key");
 };
 
-export const UNKNOWN_KEY: AppApiResult = { ok: false, status: 401, error: "이 대화의 키가 아니에요. 앱이 받은 키로 다시 호출해 주세요." };
+export const UNKNOWN_KEY: AppApiResult = { ok: false, status: 401, error: "이 세션의 키가 아니에요. 앱이 받은 키로 다시 호출해 주세요." };
 
 /** 키가 정한 조직으로 앱 API 를 호출한다 */
 export const asApp = async (caller: AppCaller, work: (kernel: KernelConfig) => Promise<AppApiResult>): Promise<Response> =>

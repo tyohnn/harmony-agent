@@ -95,7 +95,7 @@ export const reviewDraftView = async (versionId: string, config: KernelConfig): 
 
 export type DraftSave = { readonly ok: true; readonly draft: DraftOut } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
-/** 리뷰 초안을 저장한다. 남의 버전이면 404, 이미 낸 버전이면 409 다 */
+/** 리뷰 초안을 저장한다. 남의 버전이면 404, 이미 제출한 버전이면 409 다 */
 export const saveReviewDraft = async (versionId: string, input: unknown, config: KernelConfig, now: Date = new Date()): Promise<DraftSave> =>
 {
     const owned = await ownVersion(versionId, config);
@@ -107,7 +107,7 @@ export const saveReviewDraft = async (versionId: string, input: unknown, config:
 
     if ((await config.store.submissionOfVersion(versionId)) !== undefined)
     {
-        return { ok: false, status: 409, reason: "이미 낸 버전은 고칠 수 없어요. 새 버전으로 올려 주세요." };
+        return { ok: false, status: 409, reason: "이미 제출한 버전은 고칠 수 없어요. 새 버전으로 올려 주세요." };
     }
 
     const read = readReviewDraft(input);
@@ -166,7 +166,7 @@ export const deleteDraftVersion = async (versionId: string, config: KernelConfig
 
     if (submission !== undefined || listing?.versionId === versionId)
     {
-        return { ok: false, status: 409, reason: "이미 낸 버전은 삭제할 수 없어요." };
+        return { ok: false, status: 409, reason: "이미 제출한 버전은 삭제할 수 없어요." };
     }
 
     if (versions[0]?.id !== versionId)
@@ -176,7 +176,7 @@ export const deleteDraftVersion = async (versionId: string, config: KernelConfig
 
     if (!(await config.store.deleteVersion(versionId)))
     {
-        return { ok: false, status: 409, reason: "이미 낸 버전은 삭제할 수 없어요." };
+        return { ok: false, status: 409, reason: "이미 제출한 버전은 삭제할 수 없어요." };
     }
 
     const installed = await config.store.listVersionInstallations(versionId);

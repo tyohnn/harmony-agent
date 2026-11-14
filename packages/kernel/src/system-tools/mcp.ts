@@ -71,7 +71,7 @@ export const serverFor = (turn: LiveSystemTurn): Server =>
 
         if (tool === undefined)
         {
-            return { content: [{ type: "text" as const, text: `이 대화에서 쓸 수 없는 도구예요(${request.params.name}).` }], isError: true };
+            return { content: [{ type: "text" as const, text: `이 세션에서 쓸 수 없는 도구예요(${request.params.name}).` }], isError: true };
         }
 
         const args = request.params.arguments ?? {};

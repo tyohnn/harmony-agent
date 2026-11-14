@@ -46,7 +46,7 @@ export const Scenario = Schema.Struct({
     /**
      * 턴마다 보낼 메시지. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
      * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(실행되는 명령을 멈추는 장면). `comment` 가 있으면 말로 보내지 않고 그 세션의 마지막 앱 화면에서
-     * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 대화의 에이전트를 멘션하면 그 턴이 실행된다.
+     * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 세션의 에이전트를 멘션하면 그 턴이 실행된다.
      */
     messages: Schema.Array(Schema.Union([Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),

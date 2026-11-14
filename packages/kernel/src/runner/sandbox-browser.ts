@@ -201,7 +201,7 @@ export const navigationReason = (url: string, output: string): string =>
 /** `https://…` 의 공개 주소를 WebSocket 의 주소로 */
 const streamUrlOf = (domain: string): string => domain.replace(/^http/u, "ws");
 
-export const OLD_SANDBOX_REASON = "이 대화의 컴퓨터에서는 브라우저를 켤 수 없어요. 브라우저가 생기기 전에 세운 컴퓨터예요.";
+export const OLD_SANDBOX_REASON = "이 세션의 컴퓨터에서는 브라우저를 켤 수 없어요. 브라우저가 생기기 전에 세운 컴퓨터예요.";
 
 export const ACTION_FAILED_REASON = "브라우저에서 그 일을 하지 못했어요. 잠시 뒤 다시 해 주세요.";
 

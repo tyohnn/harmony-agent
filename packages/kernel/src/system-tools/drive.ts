@@ -15,7 +15,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *    못하는 공간에만 쓰기를 거절한다.
  * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 호출해
  *    번호를 알아낸다.
- * ⚠ 지금 대화의 청중보다 넓은 공간(비공개 채널에서 공개 채널의 공간 · DM 에서 채널의 공간)에 쓰면 드라이브 API 가 막고, 그 이유를 따로 알린다(`WIDER_SPACE`).
+ * ⚠ 지금 세션의 청중보다 넓은 공간(비공개 채널에서 공개 채널의 공간 · DM 에서 채널의 공간)에 쓰면 드라이브 API 가 막고, 그 이유를 따로 알린다(`WIDER_SPACE`).
  * ⚠ DM 에서는 DM 을 연 사람이 쓸 수 있는 공간이면 쓰기 전에 그 사람에게 묻는다(`widens`, 2026-11-06). 허락받은 호출(`approved`)만 쓰고,
  *    거절하면 같은 글(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙인다.
  * ⚠ 쓰기는 삭제하지 않는다. 삭제하는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
@@ -79,7 +79,7 @@ const fail = (message: string): ToolOutcome => ({ ok: false, message });
 const NO_SPACE = "그 공간을 찾지 못했어요. 없는 공간이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 를 공간 없이 호출해 읽을 수 있는 공간을 보세요.";
 const NO_FILE = "그 파일을 찾지 못했어요. 없는 파일이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 로 공간의 파일을 보세요.";
 const DENIED = "이 공간에는 쓸 수 없어요. 읽기만 할 수 있는 공간이에요. drive_list 를 공간 없이 호출해 writable 이 true 인 공간을 선택하세요.";
-export const WIDER_SPACE = "이 공간은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 채널 공간에 쓰거나, 그 공간의 채널에서 다시 부탁해 주세요.";
+export const WIDER_SPACE = "이 공간은 지금 세션보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 세션의 채널 공간에 쓰거나, 그 공간의 채널에서 다시 부탁해 주세요.";
 const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 버전을 읽고, 그 버전 번호를 baseVersion 으로 주어 다시 쓰세요.";
 const INVALID = "쓸 수 없는 경로이거나 4MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
 
@@ -89,7 +89,7 @@ const notText = (mediaType: string, size: number): string =>
 
 export const driveList = defineTool({
     name: "drive.list",
-    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 대화를 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 버전 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙어 뒤에 서고, 그 파일은 drive_read · drive_write 의 space 에 shared.space 를 주어 읽고 고친다. 내용은 싣지 않는다.",
+    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 세션을 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 버전 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙어 뒤에 서고, 그 파일은 drive_read · drive_write 의 space 에 shared.space 를 주어 읽고 고친다. 내용은 싣지 않는다.",
     input: Schema.Struct({ space: Schema.optionalKey(space) }),
     access: "deployment",
     readOnly: true,
@@ -150,7 +150,7 @@ export const driveRead = defineTool({
 
 export const driveWrite = defineTool({
     name: "drive.write",
-    description: "드라이브에 파일 하나를 새 버전으로 쓴다. 지난 버전은 삭제하지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 대화를 연 사람에게 묻고, 허락받으면 쓴다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 버전으로 쌓인다.",
+    description: "드라이브에 파일 하나를 새 버전으로 쓴다. 지난 버전은 삭제하지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 세션을 연 사람에게 묻고, 허락받으면 쓴다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 버전으로 쌓인다.",
     input: Schema.Struct({
         space,
         path,

@@ -89,7 +89,7 @@ export interface ActionContext
 
 /** 세션에 하는 일. 드라이브의 링크로 연 화면은 세션이 없어 하지 않는다 */
 const inSession = async <T>(sessionId: string | undefined, work: (sessionId: string) => Promise<Outcome<T>>): Promise<Outcome<T>> =>
-    (sessionId === undefined ? { ok: false, error: "대화 밖에서 연 화면이라 대화에 보낼 수 없어요." } : work(sessionId));
+    (sessionId === undefined ? { ok: false, error: "세션 밖에서 연 화면이라 세션에 보낼 수 없어요." } : work(sessionId));
 
 const answer = async <T>(context: ActionContext, id: RequestId, work: Promise<Outcome<T>>, shape: (value: T) => unknown): Promise<void> =>
 {

@@ -17,7 +17,7 @@ import type { Audience } from "./visibility";
  *    팀 → 에이전트, 팀 채널은 팀 → 에이전트, DM 은 에이전트 → 그 DM, 채널에 서지 않은 대화는 에이전트뿐이다.
  * ⚠ **에이전트는 공간 번호가 아니라 자리의 경로로 호출한다.** `/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm` 이고
  *    커널의 메모리 도구가 그 자리의 공간 `memory/` 로 옮긴다(`resolveMemoryPath`). 이 세션에 없는 자리는 없는 것이다.
- * ⚠ 누가 그 공간에 쓰는지 · 지금 대화보다 넓은지는 드라이브의 판정 그대로다. 여기에 더한 규칙은 둘이다. 팀 · 프로젝트의 `MEMORY.md` 는 그 채널의
+ * ⚠ 누가 그 공간에 쓰는지 · 지금 세션보다 넓은지는 드라이브의 판정 그대로다. 여기에 더한 규칙은 둘이다. 팀 · 프로젝트의 `MEMORY.md` 는 그 채널의
  *    코디네이터만 고친다(`indexWriter`). 다른 메모리 파일은 frontmatter 의 `name` · `description` 이 있어야 쓴다(`memoryFileIssue`).
  */
 export const MEMORY_FOLDER = "memory";

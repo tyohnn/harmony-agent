@@ -308,7 +308,7 @@ describe("새 버전 따라가기", () =>
         expect(await publishSubmission(id, dev.config)).toMatchObject({ ok: true, followed: 0, asked: 1 });
         expect((await customer.store.getAppInstallation(other, dev.appId))?.source).toMatchObject({ versionId: first });
         expect((await storeApp(dev.appId, customer))?.installed).toEqual({ versionId: first, outdated: true, addedPermissions: ["notify"] });
-        expect((await customer.store.listNotifications(other)).map((row) => row.title)).toContain("할 일 카드 새 버전이 권한을 더 청해요");
+        expect((await customer.store.listNotifications(other)).map((row) => row.title)).toContain("할 일 카드 새 버전이 권한을 더 요청해요");
 
         await installListing(dev.appId, ["notify"], customer);
         expect((await getApp(dev.appId, customer))?.permissions).toEqual(["notify"]);
@@ -457,7 +457,7 @@ describe("콘솔의 애널리틱스", () =>
     });
 });
 
-describe("콘솔의 공유된 대화", () =>
+describe("콘솔의 공유된 세션", () =>
 {
     it("「개발자에게 대화 공유」를 켠 조직의 대화만 조직의 가명과 함께 읽고, 끄면 다음 부름부터 빠진다", async () =>
     {

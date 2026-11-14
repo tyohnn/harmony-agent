@@ -103,7 +103,7 @@ export const canEditFile = (roster: Roster, actor: Actor, file: FilePlacement, a
 
 /**
  * 그 파일을 보는 사람이 모두 지금 대화를 보는가(12b 의 쓰기 쪽). 파일을 보는 자리는 주인 공간과 공유받은 공간 모두라서, 그 가운데 하나라도
- * 지금 대화보다 넓으면 이 대화의 것을 그 파일에 옮겨 적지 않는다.
+ * 지금 세션보다 넓으면 이 세션의 것을 그 파일에 옮겨 적지 않는다.
  */
 export const audienceCoversFile = (audience: Audience, file: FilePlacement, roster: Roster): boolean =>
     [file.owner, ...file.shares.map((share) => share.target)].every((space) => audienceCoversSpace(audience, space, roster));

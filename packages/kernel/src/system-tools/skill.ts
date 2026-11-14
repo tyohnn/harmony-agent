@@ -8,7 +8,7 @@ import { defineTool, type SystemTool } from "./registry";
 /**
  * 독립 스킬의 새 버전을 제안하는 시스템 도구(2026-11-06, 사람의 결정, `docs/decisions/2026-11-06-앱과-독립-스킬은-팀-프로젝트-에이전트에-붙인다.md`).
  *
- * ⚠ **제안만 한다.** 에이전트가 올린 버전은 `proposed` 로 서고, 사람(스킬을 만든 사람이나 조직 소유자)이 승인해야 지금 버전이 된다. 승인 전에는 어느 세션도
+ * ⚠ **제안만 한다.** 에이전트가 올린 버전은 `proposed` 로 서고, 사람(스킬을 만든 사람이나 조직 소유자)이 승인해야 쓰이기 시작한다. 승인 전에는 어느 세션도
  *    싣지 않는다. 승인하거나 거절하는 도구는 두지 않는다.
  * ⚠ **이미 있는 스킬의 새 버전만 낸다.** 스킬을 만드는 일(이름을 정하는 일)은 사람만 한다.
  * ⚠ 호출한 배포의 이름으로 올린다. 모델이 넘긴 값으로 올린 이를 정하지 않는다.
@@ -49,7 +49,7 @@ export const skillPropose = defineTool({
         const outcome = await addOrgSkillVersion(skill.id, upload, config, { type: "instance", instanceId: caller.instanceId });
 
         return outcome.ok
-            ? ok({ skill: skill.name, version: outcome.value.version, status: outcome.value.status, note: "사람이 승인하면 지금 버전이 돼요. 그 전에는 어느 세션도 싣지 않아요." })
+            ? ok({ skill: skill.name, version: outcome.value.version, status: outcome.value.status, note: "사람이 승인하면 쓰이기 시작해요. 그 전에는 쓰이지 않아요." })
             : fail(outcome.reason);
     },
 });

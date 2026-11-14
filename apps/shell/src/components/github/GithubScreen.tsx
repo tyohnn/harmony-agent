@@ -85,7 +85,7 @@ export function GithubScreen({ view, result }: { readonly view: GithubView | nul
                                                 <AlertDialogContent>
                                                     <AlertDialogHeader>
                                                         <AlertDialogTitle>깃허브 연결을 끊을까요?</AlertDialogTitle>
-                                                        <AlertDialogDescription>저장소를 선택한 환경에서는 대화를 시작하지 못해요. 깃허브의 앱은 깃허브에서 따로 삭제해 주세요.</AlertDialogDescription>
+                                                        <AlertDialogDescription>저장소를 선택한 환경에서는 세션을 시작하지 못해요. 깃허브의 앱은 깃허브에서 따로 삭제해 주세요.</AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>
                                                         <AlertDialogCancel>닫기</AlertDialogCancel>

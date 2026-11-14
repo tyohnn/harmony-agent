@@ -65,7 +65,7 @@ test.describe("앱 화면의 공유", () =>
         const dialog = page.locator('[data-slot="widget-share"]');
 
         await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
-        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.");
+        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 세션을 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.");
         await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
 
         const link = dialog.getByRole("textbox", { name: "공유 링크" });
@@ -124,7 +124,7 @@ test.describe("앱 화면의 공유", () =>
         await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
         await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
         await section.getByRole("button", { name: "공개 링크 만들기" }).click();
-        await expect(section.locator('[data-slot="public-widen"]')).toHaveText("이 대화를 볼 수 없는 사람도 이 화면을 볼 수 있어요.");
+        await expect(section.locator('[data-slot="public-widen"]')).toHaveText("이 세션을 볼 수 없는 사람도 이 화면을 볼 수 있어요.");
         await section.getByRole("button", { name: "그래도 공개하기" }).click();
 
         const link = section.getByRole("textbox", { name: "공개 링크" });
@@ -184,13 +184,13 @@ test.describe("앱 화면의 공유", () =>
         await settings.close();
         await page.keyboard.press("Escape");
 
-        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「대화 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
+        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「세션 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
 
         await page.goto("/drive/shares");
 
         const row = page.getByRole("list", { name: "공유한 화면 목록" }).locator(`[data-share="${shareId}"]`);
 
-        await expect(row.getByRole("button", { name: "할 일 카드 대화 보기" })).toBeVisible();
+        await expect(row.getByRole("button", { name: "할 일 카드 세션 보기" })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("drive-shares.png") });
         await row.getByRole("button", { name: "할 일 카드 공유 끝내기" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "공유 끝내기" }).click();

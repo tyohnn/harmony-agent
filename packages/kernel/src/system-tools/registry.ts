@@ -28,7 +28,7 @@ export interface ToolCaller
     readonly sessionId: string;
     readonly instanceId: string;
     /**
-     * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 대화보다 넓은 자리에
+     * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 세션보다 넓은 자리에
      * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. `os` 창구가 DB 의 허락(`remote.ts` 의 `takeApproval`)에서
      * 꺼내 싣고, 모델이 넘긴 값으로는 서지 않는다.
      */
@@ -92,7 +92,7 @@ export interface ToolSpec<Input extends ToolInput>
      */
     readonly replays?: boolean;
     /**
-     * 쓰는 도구가 이 호출에서 DM 을 연 사람에게 물어야 하는가. 에이전트가 쓸 수 있고, 지금 대화보다 넓으며, DM 을 연 사람이 쓸 수 있는 자리일
+     * 쓰는 도구가 이 호출에서 DM 을 연 사람에게 물어야 하는가. 에이전트가 쓸 수 있고, 지금 세션보다 넓으며, DM 을 연 사람이 쓸 수 있는 자리일
      * 때만 물을 것을 돌려준다. 실물 턴의 PreToolUse 훅이 호출하고, 돌려주면 권한 방식이 「자동」이어도 사람에게 묻는다
      */
     readonly widens?: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<WideningAsk | undefined>;

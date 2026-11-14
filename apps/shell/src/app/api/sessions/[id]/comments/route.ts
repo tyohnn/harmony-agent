@@ -16,7 +16,7 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
     const widget = query.get("widget");
     const threads = await widgetThreads(id, { scope: widget === null || widget === "" ? { kind: "session" } : { kind: "widget", toolUseId: widget }, showResolved: query.get("resolved") === "1" }, kernel);
 
-    return threads === undefined ? Response.json({ error: "이 대화의 댓글을 볼 수 없어요." }, { status: 404 }) : Response.json({ threads });
+    return threads === undefined ? Response.json({ error: "이 세션의 댓글을 볼 수 없어요." }, { status: 404 }) : Response.json({ threads });
 });
 
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>

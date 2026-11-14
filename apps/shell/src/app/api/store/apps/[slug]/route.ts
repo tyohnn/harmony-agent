@@ -7,7 +7,7 @@ import { asPerson } from "../../../_lib/kernel";
 
 /**
  * 스토어의 앱 하나(`GET`)와 이 조직에 설치하거나 새 버전으로 업로드(`POST`, 7c-4). `granted` 는 동의한 권한, `shareConversations` 는
- * 「개발자에게 대화 보여 주기」다(7d-3, 주지 않으면 지난 값 · 처음이면 꺼짐).
+ * 「개발자에게 세션 보여 주기」다(7d-3, 주지 않으면 지난 값 · 처음이면 꺼짐).
  */
 type Params = { params: Promise<{ slug: string }> };
 

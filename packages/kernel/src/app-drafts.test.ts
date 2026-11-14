@@ -207,7 +207,7 @@ describe("초안 삭제하기", () =>
         const bundle = await dev.config.store.bundleByAppId(dev.appId);
 
         await dev.config.store.saveSubmission({ id: crypto.randomUUID(), bundleId: bundle?.id ?? "", versionId, publisherId: bundle?.publisherId ?? "", status: "submitted", review: { positive: [], negative: [], releaseNotes: "n" }, checks: [], needsReviewer: true, now: "2026-11-08T00:00:00.000Z" });
-        expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 낸 버전은 삭제할 수 없어요." });
+        expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 제출한 버전은 삭제할 수 없어요." });
     });
 
     it("최신 버전을 삭제하면 그 버전을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>

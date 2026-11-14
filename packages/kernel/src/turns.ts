@@ -125,14 +125,14 @@ const replayTurn = async (session: LiveSession, config: KernelConfig, context: R
 
     if (turn === "missing")
     {
-        context.emit({ kind: "session.failed", message: "이 말의 녹화가 없어요. 실물 모드(KERNEL_MODE=real)로 한 번 돌려 녹화를 남겨 주세요." });
+        context.emit({ kind: "session.failed", message: "이 말은 아직 녹화에 없어요. 실물 모드로 한 번 실행해 녹화를 남겨 주세요." });
 
         return;
     }
 
     if (turn === undefined || !sameSaid(turn.said, context.prompt))
     {
-        context.emit({ kind: "session.failed", message: turn === undefined ? "녹화가 여기서 끝나요. 이어 말한 턴은 실물 모드로 녹화를 남겨 주세요." : `녹화와 다른 말이에요. 녹화의 이번 턴은 「${turn.said}」예요.` });
+        context.emit({ kind: "session.failed", message: turn === undefined ? "녹화가 여기서 끝나요. 이어 말한 턴은 실물 모드로 녹화를 남겨 주세요." : `녹화와 다른 말이에요. 녹화에 있는 말은 「${turn.said}」예요.` });
 
         return;
     }

@@ -22,7 +22,7 @@ import { useCommentsLive } from "./useCommentsLive";
  *    시계로 창구를 다시 호출하지 않는다. 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
  * ⚠ 댓글 모드는 화면 하나에만 켠다. 다른 화면에서 켜면 앞의 화면은 꺼지고, 끄면 새 댓글 칸과 연 스레드도 닫는다.
  * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 싣지 않는다).
- * ⚠ 이 대화의 에이전트(`agent`)를 `@이름` 으로 멘션한 스레드는 그 세션의 턴이 실행되는 동안 답을 기다린다(2b, `awaitingAgent`). 턴이 끝나면(`busy` 가 바뀌면)
+ * ⚠ 이 세션의 에이전트(`agent`)를 `@이름` 으로 멘션한 스레드는 그 세션의 턴이 실행되는 동안 답을 기다린다(2b, `awaitingAgent`). 턴이 끝나면(`busy` 가 바뀌면)
  *    답이 달리면 신호가 알려 답을 세우고, 기한(`ANSWER_WAIT_MS`) 안에 답이 없으면 답하지 못한 스레드다(`useAnswerWait` · `answerState`).
  */
 export interface CommentAgent
@@ -54,7 +54,7 @@ export interface CommentFilter
 export interface CommentsHost
 {
     readonly viewer: string | undefined;
-    /** 이 대화의 에이전트 이름. 댓글 칸이 `@` 뒤에 채워 준다 */
+    /** 이 세션의 에이전트 이름. 댓글 칸이 `@` 뒤에 채워 준다 */
     readonly agentName: string | undefined;
     /** 에이전트의 답을 기다리는 스레드인가 */
     readonly waiting: (thread: WidgetThreadView) => boolean;

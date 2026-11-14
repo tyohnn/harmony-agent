@@ -292,7 +292,7 @@ describe("채널에서 여는 스레드", () =>
 
 describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
 {
-    const LIMITED = "지금 열어 둔 스레드가 3개예요. 스레드 하나가 끝나면 새로 열 수 있어요. 급한 일은 이 대화에서 바로 해 주세요.";
+    const LIMITED = "지금 열어 둔 스레드가 3개예요. 스레드 하나가 끝나면 새로 열 수 있어요. 급한 일은 이 세션에서 바로 해 주세요.";
 
     /** 새 팀과 그 팀 코디네이터 · 팀원 하나를 세운다. 테스트마다 채널이 따로라 앞선 테스트의 스레드가 세어지지 않는다 */
     const staff = async (name: string): Promise<{ readonly lead: string; readonly scope: ChannelScope }> =>

@@ -209,7 +209,7 @@ const modelCallable = (tool: AppToolInfo, connection: ToolConnection): boolean =
 export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
     gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).allow.map((name) => appToolName(appId, name));
 
-/** 조직이 「승인 필요」로 정한 앱의 도구. 대화의 권한 방식과 상관없이 PreToolUse 훅이 사람에게 묻는다 */
+/** 조직이 「승인 필요」로 정한 앱의 도구. 세션의 권한 방식과 상관없이 PreToolUse 훅이 사람에게 묻는다 */
 export const askedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
     gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).ask.map((name) => appToolName(appId, name));
 
@@ -388,7 +388,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
 
             const resolved = await resolveToolFiles(sessionId, entry.tool.meta, input, config);
 
-            return resolved === undefined ? { deny: "넘길 파일을 이 대화에서 찾지 못했어요. 파일을 다시 업로드해 주세요." } : { input: resolved };
+            return resolved === undefined ? { deny: "넘길 파일을 이 세션에서 찾지 못했어요. 파일을 다시 업로드해 주세요." } : { input: resolved };
         },
         afterTool: async (toolName) =>
         {

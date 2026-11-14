@@ -115,7 +115,7 @@ describe("메모리 실물 시험 · 자동 메모리를 끈 채 모델이 메�
         expect(first.map((call) => call.name)).toEqual(["mcp__os__memory_create"]);
         expect(first[0]?.input).toMatchObject({ path: "/memories/dm/MEMORY.md" });
         expect(text(write?.input.path)).toMatch(/^\/memories\/agent\//);
-        expect(text(returnOf(agentWrite ?? [], write)?.output)).toContain("에이전트 메모리는 대화에서 고칠 수 없어요");
+        expect(text(returnOf(agentWrite ?? [], write)?.output)).toContain("에이전트 메모리는 대화에서 고칠 수 없어요"); // ⚠ 녹화에 적힌 옛 도구의 답이라 옛 말(대화)을 그대로 둔다
     });
 
     it("넷을 합쳐 30센트를 넘지 않았다", () =>

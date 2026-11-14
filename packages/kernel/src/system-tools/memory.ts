@@ -31,7 +31,7 @@ import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, IN
 
 export const memoryView = defineTool({
     name: "memory.view",
-    description: "메모리를 본다. /memories 를 주면 이 대화의 자리(경로 · 종류)를, 자리나 폴더를 주면 그 아래 메모리 파일(경로 · name · description · 바이트 수 · 고친 시각)을, 파일을 주면 내용과 버전을 돌려준다. view_range [첫 줄, 끝 줄](1부터, 끝 줄 -1 은 끝까지)을 주면 그 줄만 준다.",
+    description: "메모리를 본다. /memories 를 주면 이 세션의 자리(경로 · 종류)를, 자리나 폴더를 주면 그 아래 메모리 파일(경로 · name · description · 바이트 수 · 고친 시각)을, 파일을 주면 내용과 버전을 돌려준다. view_range [첫 줄, 끝 줄](1부터, 끝 줄 -1 은 끝까지)을 주면 그 줄만 준다.",
     input: Schema.Struct({
         path: memoryPath,
         view_range: Schema.optionalKey(Schema.Array(Schema.Int).annotate({ description: "[첫 줄, 끝 줄]. 1부터 세고, 끝 줄이 -1 이면 끝까지다" })),
@@ -246,7 +246,7 @@ const SEARCH_FILES = 60;
 
 export const memorySearch = defineTool({
     name: "memory.search",
-    description: "이 대화의 메모리 자리들에서 낱말로 메모리 파일을 찾는다. 이름 · 설명 · 본문에 걸린 정도로 차례를 정하고, 경로 · 이름 · 처음 걸린 줄을 돌려준다. 본문은 memory_view 로 연다.",
+    description: "이 세션의 메모리 자리들에서 낱말로 메모리 파일을 찾는다. 이름 · 설명 · 본문에 걸린 정도로 차례를 정하고, 경로 · 이름 · 처음 걸린 줄을 돌려준다. 본문은 memory_view 로 연다.",
     input: Schema.Struct({
         query: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "찾을 낱말들. 빈칸으로 나눈다" }),
         limit: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(20)).annotate({ description: "돌려줄 수(1~20, 기본 10)" })),

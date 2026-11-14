@@ -27,7 +27,7 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if ((await widgetCommentsVersion(id, kernel)) === undefined)
     {
-        return Response.json({ error: "이 대화의 댓글을 볼 수 없어요." }, { status: 404 });
+        return Response.json({ error: "이 세션의 댓글을 볼 수 없어요." }, { status: 404 });
     }
 
     const caller = callerFor(request);

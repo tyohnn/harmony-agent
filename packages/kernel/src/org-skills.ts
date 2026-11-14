@@ -121,7 +121,7 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
     {
         await config.store.archiveSkill(config.tenantId, created.id);
 
-        return refused("첫 버전을 업로드하지 못했어요. 다시 시도해 주세요.", 409);
+        return refused("첫 버전을 올리지 못했어요. 다시 올려 주세요.", 409);
     }
 
     const detail = await orgSkillDetail(created.id, config);
@@ -153,7 +153,7 @@ export const addOrgSkillVersion = async (skillId: string, upload: SkillUpload, c
 
     if (author.type === "user" && !canManageSkill(await rosterOf(config), author, skill))
     {
-        return refused("스킬을 만든 사람이나 조직 소유자만 새 버전을 올릴 수 있어요. 다른 분은 에이전트에게 제안을 맡겨 주세요.", 403);
+        return refused("스킬을 만든 사람이나 조직 소유자만 새 버전을 올릴 수 있어요. 다른 멤버는 에이전트에게 제안을 맡겨 주세요.", 403);
     }
 
     const folder = prepareFolder(skill.name, upload, config.tenantId);
@@ -175,7 +175,7 @@ export const addOrgSkillVersion = async (skillId: string, upload: SkillUpload, c
 
     const version = await config.store.addSkillVersion(config.tenantId, skillId, { content: folder.entry, files: folder.files, description: frontmatterOf(folder.entry)?.description ?? "", authoredBy: author, now: now.toISOString() });
 
-    return version === undefined ? refused("버전을 업로드하지 못했어요. 이 조직의 사람이나 에이전트인지 확인해 주세요.", 403) : { ok: true, value: version };
+    return version === undefined ? refused("버전을 올리지 못했어요. 이 조직의 멤버나 에이전트로 올려 주세요.", 403) : { ok: true, value: version };
 };
 
 /** 제안을 승인하거나 거절한다. 스킬을 만든 사람이나 조직 소유자만 한다 */

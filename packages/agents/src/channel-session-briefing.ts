@@ -37,7 +37,7 @@ export interface ChannelBriefingInput
     readonly agent: string;
     /** 채널의 상태를 다시 싣는 턴. 세션의 첫 턴이거나 압축 뒤 첫 턴이다 */
     readonly refresh?: "first" | "compacted";
-    /** 이 대화에 넣는 메모리의 자리들. 채널의 상태를 다시 싣는 턴에만 싣는다 */
+    /** 이 세션에 넣는 메모리의 자리들. 채널의 상태를 다시 싣는 턴에만 싣는다 */
     readonly memory?: ReadonlyArray<PlacedMemory>;
     /** 이 채널 공간에 공유받은 파일. 커널이 그 대화의 청중이 읽을 수 있는 것만 넘긴다. 채널의 상태를 다시 싣는 턴에만 싣는다 */
     readonly sharedFiles?: ReadonlyArray<BriefingSharedFile>;

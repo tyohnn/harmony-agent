@@ -18,7 +18,7 @@ import { callFromComment } from "./widget-comment-calls";
  * ⚠ **쓰기는 채널의 구성원만 한다.** 채널에 선 세션이면 스레드를 열고 답하고 해결하는 일은 그 채널의 구성원만 한다(`forbidden`, 도메인의 `canCallAgents`).
  *    채널 본문에 말을 남기는 것과 같은 규칙이다. 읽기는 그 세션을 보는 누구나 한다(보안 리뷰 2026-11-09).
  * ⚠ 댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 삭제한다(`forbidden`). 해결과 다시 열기는 그 세션을 보는 구성원 누구나 한다.
- * ⚠ **댓글은 DB 에만 남는다.** 세션의 이벤트로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 다만 이 대화의 에이전트를 `@이름` 으로 멘션한 댓글은
+ * ⚠ **댓글은 DB 에만 남는다.** 세션의 이벤트로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 다만 이 세션의 에이전트를 `@이름` 으로 멘션한 댓글은
  *    그 세션에 말로 들어간다(2b, `widget-comment-calls.ts`).
  * ⚠ 사람만 댓글을 단다. 시스템이나 에이전트의 부름은 `missing` 이다.
  */
@@ -84,7 +84,7 @@ const single = async (thread: WidgetCommentThread | undefined, config: KernelCon
 };
 
 /**
- * 남긴 댓글이 이 대화의 에이전트를 멘션하면 그 세션에 말로 보낸다(2b). 호출하지 못해도 댓글은 남는다. 보내지 못한 이유는 서버의 기록에만 적는다.
+ * 남긴 댓글이 이 세션의 에이전트를 멘션하면 그 세션에 말로 보낸다(2b). 호출하지 못해도 댓글은 남는다. 보내지 못한 이유는 서버의 기록에만 적는다.
  */
 const calledAfter = async (outcome: CommentOutcome<WidgetThreadView>, config: KernelConfig): Promise<CommentOutcome<WidgetThreadView>> =>
 {

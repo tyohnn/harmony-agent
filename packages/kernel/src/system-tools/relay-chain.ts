@@ -12,7 +12,7 @@ import type { ToolCaller } from "./registry";
  * ⚠ **지금 턴이 선 사슬은 그 턴을 연 말에서 읽는다.** 연 말에 꼬리표가 있으면 그 사슬을 잇고, 없으면(사람의 메시지 · 시계 · 웹훅) 그
  *    턴에서 새로 선다. 실행되는 턴은 메모리의 세션에, 아니면 DB 에 있다.
  * ⚠ **넘으면 보내지 않고 해요체로 거절만 한다(10c-5, 사람의 결정).** 10c-4 에는 받은편지함에도 한 번 알렸지만 걷었다. 거절 글을 읽은 모델이
- *    지금까지의 결과를 그 대화의 답으로 남긴다.
+ *    지금까지의 결과를 그 세션의 답으로 남긴다.
  * ⚠ 전한 말은 보낸 턴의 선택한 것(모델 · 노력 · 권한 방식)을 그대로 싣는다. 사람이 선택한 값이 사슬을 따라 간다.
  */
 export interface TurnChain
@@ -55,7 +55,7 @@ export const relayMark = (via: Relay["via"], from: { readonly instanceId: string
 
 /** 사슬이 상한을 넘었을 때 모델에게 돌려줄 글. 모델이 거의 그대로 사람에게 옮기므로 해요체다 */
 export const tooManyMessage = (verdict: Extract<RelayVerdict, { kind: "too_many" }>): string =>
-    `에이전트끼리는 사람의 메시지 하나 뒤에 ${verdict.limit}번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 대화의 답으로 남겨 주세요.`;
+    `에이전트끼리는 사람의 메시지 하나 뒤에 ${verdict.limit}번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 세션의 답으로 남겨 주세요.`;
 
 /** 한 번 더 전해도 되는지 잰다. 넘으면 보내지 않고 모델에게 줄 거절 글을 돌려준다 */
 export const relayOrStop = async (caller: ToolCaller, config: KernelConfig): Promise<{ readonly ok: true; readonly chain: RelayChain; readonly options?: TurnOptions } | { readonly ok: false; readonly message: string }> =>

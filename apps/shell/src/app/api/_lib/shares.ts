@@ -21,7 +21,7 @@ export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): 
         case "forbidden":
             return Response.json({ error: "공유한 사람이나 조직 소유자만 공유를 끝낼 수 있어요." }, { status: 403 });
         case "needs-confirm":
-            return Response.json({ error: "이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.", reason: "needs-confirm" }, { status: 409 });
+            return Response.json({ error: "이 세션을 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.", reason: "needs-confirm" }, { status: 409 });
         case "public-links-off":
             return Response.json({ error: "이 조직에서는 공개 링크를 쓸 수 없어요.", reason: "public-links-off" }, { status: 409 });
         case "too-large":

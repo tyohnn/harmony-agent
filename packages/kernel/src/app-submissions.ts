@@ -91,7 +91,7 @@ export const submitVersion = async (versionId: string, input: { readonly account
 
     if ((await config.store.submissionOfVersion(versionId)) !== undefined)
     {
-        return { ok: false, status: 409, reason: "이미 낸 버전이에요. 고쳤으면 새 버전을 업로드해 주세요." };
+        return { ok: false, status: 409, reason: "이미 제출한 버전이에요. 고쳤으면 새 버전을 올려 주세요." };
     }
 
     const draft = await config.store.getReviewDraft(versionId);

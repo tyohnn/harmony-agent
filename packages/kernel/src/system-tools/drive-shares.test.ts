@@ -13,7 +13,7 @@ import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 에이전트의 드라이브 도구와 공유받은 파일. `drive.list` 는 공간의 파일 뒤에 공유받은 파일을 그 표시와 함께 보이고, `drive.read` · `drive.write` 는
- * 그 파일을 주인 공간의 번호로 읽고 고친다. 꺼내는 범위와 쓰는 범위는 그 대화의 청중을 따른다(12b).
+ * 그 파일을 주인 공간의 번호로 읽고 고친다. 꺼내는 범위와 쓰는 범위는 그 세션의 청중을 따른다(12b).
  *
  * 디자인팀(비공개)은 서준과 그림, 기획팀(비공개)은 민지와 기획봇이다. 비공개 프로젝트 「캠페인」을 두 팀이 함께 하고, 공개 프로젝트 「마당」에는
  * 기획봇이 초대받았다. 하린은 어느 팀에도 들지 않았다. 서준이 디자인팀 공간의 시안 D 를 캠페인에 고치기로 공유하고, 쓰기를 잴 때 마당에도 공유한다.
@@ -101,14 +101,14 @@ describe("드라이브 도구와 공유받은 파일", () =>
         expect((await call("drive.list", { space: `team:${ids.design}` }, inCampaign)).ok).toBe(false);
     });
 
-    it("대화를 보는 사람이 공유받은 공간을 볼 수 없으면 그 파일도 꺼내지 않는다", async () =>
+    it("세션을 보는 사람이 공유받은 공간을 볼 수 없으면 그 파일도 꺼내지 않는다", async () =>
     {
         const dm = await session({ openedBy: people.harin });
 
         expect(await call("drive.read", { space: `team:${ids.design}`, path: DRAFT }, dm)).toMatchObject({ ok: false });
     });
 
-    it("고치기로 공유받은 파일도 그 파일을 보는 공간 모두가 지금 대화보다 넓지 않을 때만 고친다. 비공개 프로젝트의 대화는 비공개 팀의 파일을 고치지 못하고, 공개 프로젝트의 대화는 고친다", async () =>
+    it("고치기로 공유받은 파일도 그 파일을 보는 공간 모두가 지금 세션보다 넓지 않을 때만 고친다. 비공개 프로젝트의 세션은 비공개 팀의 파일을 고치지 못하고, 공개 프로젝트의 세션은 고친다", async () =>
     {
         const inCampaign = await session({ projectId: ids.campaign });
         const inSquare = await session({ projectId: ids.square });

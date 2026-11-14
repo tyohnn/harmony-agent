@@ -70,7 +70,7 @@ export function Playground({ params }: { readonly params: Promise<{ appId: strin
 
     return (
         <Card className="gap-4 px-4 py-4" data-slot="playground">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">선택한 버전을 이 조직에 설치하고, 창에서 새 대화를 열어요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">선택한 버전을 이 조직에 설치하고, 창에서 새 세션을 열어요.</p>
             <Field>
                 <FieldLabel htmlFor="playground-version">버전</FieldLabel>
                 <NativeSelect id="playground-version" value={versionId} onChange={(event) => setVersionId(event.target.value)}>

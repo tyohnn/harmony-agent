@@ -2,7 +2,7 @@ import type { AppMessage } from "./conversation";
 import type { DeveloperSession } from "./records";
 
 /**
- * 콘솔의 공유된 대화(7d-3). 「개발자에게 대화 공유」를 켠 조직의 대화를 개발자가 읽고 거른다. 대화는 개발자 기록(9단계)과 같은 모양이고,
+ * 콘솔의 공유된 세션(7d-3). 「개발자에게 대화 공유」를 켠 조직의 대화를 개발자가 읽고 거른다. 대화는 개발자 기록(9단계)과 같은 모양이고,
  * 사람과 에이전트는 가명이며 범위는 앱의 `conversation.read` 동의가 정한다.
  *
  * ⚠ 조직은 이름이 아니라 앱마다 다른 가명(`org`)으로만 선다. 같은 앱의 대화끼리는 같은 조직을 묶어 볼 수 있지만 다른 앱과는 잇지 못한다.
@@ -29,7 +29,7 @@ export interface ConversationInsights
     readonly userTurns: number;
     readonly toolCalls: number;
     readonly failedCalls: number;
-    /** 공유된 대화에서 도구마다 호출된 수와 실패한 수. 많이 호출된 턴이다 */
+    /** 공유된 세션에서 도구마다 호출된 수와 실패한 수. 많이 호출된 턴이다 */
     readonly tools: ReadonlyArray<{ readonly tool: string; readonly calls: number; readonly failures: number }>;
     /** 세션마다 사람의 첫 메시지. 최근 세션이 앞이다 */
     readonly firstPrompts: ReadonlyArray<{ readonly sessionId: string; readonly org: string; readonly text: string }>;

@@ -39,7 +39,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
     switch (opened.kind)
     {
         case "missing":
-            return Response.json({ error: "이 대화를 찾지 못했어요." }, { status: 404 });
+            return Response.json({ error: "이 세션을 찾지 못했어요." }, { status: 404 });
         case "invalid":
             return Response.json({ error: opened.reason }, { status: 400 });
         case "failed":

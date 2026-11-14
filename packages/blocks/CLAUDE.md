@@ -153,7 +153,7 @@ loam 의 읽는 문서 조판(`--typeset-doc-*`)을 읽고 새 토큰을 만들�
 - `src/tone.ts` — `Tone` 과 tone→클래스 표. 값과 tone 의 대응은 온톨로지가 갖습니다.
 - `src/interaction.ts` — 안쪽 컨트롤을 누른 것을 바깥 누르기로 치지 않는 술어. `DataTable` 의 셀과 `ItemList` 의 항목이 같은 것을 읽습니다.
 - `src/editing.ts` — 그 자리에서 고치는 칸의 키 규칙(Esc 는 되돌리고 Enter 는 저장하며 여러 줄에서는 ⌘·Ctrl 을 함께 누릅니다). `DataTable` 의 셀 편집기와 `PropertyList` 의 칸이 같은 것을 읽습니다 — 각자 적어 두면 한쪽만 고치는 날 같은 화면에서 Esc 가 두 가지로 동작합니다.
-- `src/tool-calls/` — 도구 호출. `Conversation` 이 대화 안에서 `ToolCalls` 로 접어 두고, 오른쪽 레일은 `ToolCallList` 로 줄만 세웁니다. `detail` 이 세 눈금(`hidden` · `shown` · `foldable`)인데, 바깥이 이미 접히는 레일에서는 `foldable` 을 쓰지 않습니다 — 사람이 두 번 펴야 한 줄을 봅니다.
+- `src/tool-calls/` — 도구 호출. `Conversation` 이 세션 안에서 `ToolCalls` 로 접어 두고, 오른쪽 레일은 `ToolCallList` 로 줄만 세웁니다. `detail` 이 세 눈금(`hidden` · `shown` · `foldable`)인데, 바깥이 이미 접히는 레일에서는 `foldable` 을 쓰지 않습니다 — 사람이 두 번 펴야 한 줄을 봅니다.
 - `src/filter-trigger.tsx` — 조건 트리거. 선택하는 방법은 블록마다 다르고 보이는 모양만 공유합니다. 선택한 값의 요약은 개수로 갈립니다 — 0개는 요약이 없고, 1~2개는 이름을 배지로 적고, 3개부터 「N개 선택」으로 접습니다. 이 규칙은 `DataTable` 의 패싯 열 필터와 `FilterBar` 의 패싯이 각각 갖고 있으므로 한쪽만 고치지 마십시오.
 
 ## DataTable

@@ -73,7 +73,7 @@ test.describe("조직 안의 채널 접근", () =>
         await expect(colleague.getByText("삭제됐거나 볼 수 없는 팀이에요.")).toBeVisible();
 
         await colleague.goto(`/sessions/${dm.id}`);
-        await expect(colleague.getByText("대화를 찾을 수 없어요", { exact: false })).toBeVisible();
+        await expect(colleague.getByText("세션을 찾을 수 없어요", { exact: false })).toBeVisible();
 
         // 공개 채널은 구성원이 아니어도 보고, 에이전트를 멘션하려면 들어온다
         await colleague.goto(`/teams/${open.id}`);
