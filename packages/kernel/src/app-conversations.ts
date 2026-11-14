@@ -7,7 +7,7 @@ import { developerRecords } from "./developer";
 import { ownBundle } from "./own-bundle";
 
 /**
- * 콘솔의 공유된 대화(7d-3). 개발자가 제 앱을 설치한 조직 가운데 「개발자에게 대화 공유」를 켠 조직의 대화만 읽는다.
+ * 콘솔의 공유된 세션(7d-3). 개발자가 제 앱을 설치한 조직 가운데 「개발자에게 대화 공유」를 켠 조직의 대화만 읽는다.
  *
  * ⚠ **세 겹으로 좁힌다.** 제 묶음인가(아니면 `undefined`) → 스토어의 목록으로 설치했고 공유를 켰는가 → 그 조직에서 앱이 지금 가진
  *    `conversation.read` 범위(`developerRecords`)인가. 공유를 끄면 다음 부름부터 그 조직의 대화가 빠진다.

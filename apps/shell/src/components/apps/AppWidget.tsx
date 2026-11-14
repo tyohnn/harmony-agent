@@ -16,7 +16,7 @@ import { CommentLayer, CommentsToggle } from "./WidgetComments";
 import { WidgetFrame } from "./WidgetFrame";
 import { WidgetHostContext, type WidgetHost } from "./WidgetStage";
 
-/** 작은 창이 대화 칸의 오른쪽 · 아래 끝에서 떨어지는 거리(px). 예전의 `right-4 bottom-4` 와 같다 */
+/** 작은 창이 세션 칸의 오른쪽 · 아래 끝에서 떨어지는 거리(px). 예전의 `right-4 bottom-4` 와 같다 */
 const PIP_GAP = 16;
 
 const TO_PLACE: Readonly<Record<Exclude<WidgetPlace, "inline">, string>> = { panel: WIDGET_LABELS.toPanel, fullscreen: WIDGET_LABELS.toFullscreen, pip: WIDGET_LABELS.toPip };

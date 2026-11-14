@@ -120,7 +120,7 @@ describe("댓글로 에이전트 멘션하기(2b)", () =>
             comments: comments.map((comment, index) => ({ id: `c${index}`, threadId: "th", authorKind: "person", authorId: `u${index}`, authorName: comment.name, body: comment.body, createdAt: "2026-11-09T01:00:00Z" })),
         });
 
-    it("댓글에 이 대화의 에이전트를 @이름 으로 적으면 에이전트를 멘션하는 댓글이다. 다른 이름 · 메일 꼴의 @ 는 멘션하지 않는다", () =>
+    it("댓글에 이 세션의 에이전트를 @이름 으로 적으면 에이전트를 멘션하는 댓글이다. 다른 이름 · 메일 꼴의 @ 는 멘션하지 않는다", () =>
     {
         expect(mentionsAgent("@하모니 이 카드 이름을 바꿔 줘", "하모니")).toBe(true);
         expect(mentionsAgent("이 카드는 @하모니, 바꿔 줘", "하모니")).toBe(true);

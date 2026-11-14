@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { messageBody, messageHead } from "./conversations";
 
-describe("공유된 대화의 줄", () =>
+describe("공유된 세션의 줄", () =>
 {
     it("머리는 사람 · 답 · 도구 이름이고 실패한 도구에는 실패를 붙인다", () =>
     {

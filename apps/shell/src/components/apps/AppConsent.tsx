@@ -37,18 +37,18 @@ export function AppConsent({ items, chosen, onToggle, disabled = false }: {
 }
 
 /**
- * 「개발자에게 대화 보여 주기」(7d-3). 스토어의 앱에만 서고 기본은 꺼짐이다. 켜면 그 앱을 만든 개발자가 콘솔에서 이 조직의 대화를 가명으로,
- * 앱이 대화를 읽도록 허용한 범위(`conversation.read`) 안에서 본다. 권한과 따로 묻는다.
+ * 「개발자에게 세션 보여 주기」(7d-3). 스토어의 앱에만 서고 기본은 꺼짐이다. 켜면 그 앱을 만든 개발자가 콘솔에서 이 조직의 대화를 가명으로,
+ * 앱이 세션을 읽도록 허용한 범위(`conversation.read`) 안에서 본다. 권한과 따로 묻는다.
  */
 export function ShareConversations({ checked, onChange, disabled = false }: { readonly checked: boolean; readonly onChange: (on: boolean) => void; readonly disabled?: boolean })
 {
     return (
         <div data-slot="share-conversations" className="flex items-center gap-3 rounded-lg border px-4 py-3">
             <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium">개발자에게 대화 보여 주기</span>
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">켜면 이 앱의 개발자가 이 조직에서 앱과 나눈 대화를 볼 수 있어요. 이름은 가리고, 이 앱에 허용한 대화만 보여요.</span>
+                <span className="font-medium">개발자에게 세션 보여 주기</span>
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">켜면 이 앱의 개발자가 이 조직에서 앱을 쓴 세션을 볼 수 있어요. 이름은 가리고, 이 앱에 허용한 세션만 보여요.</span>
             </span>
-            <Switch aria-label="개발자에게 대화 보여 주기" checked={checked} disabled={disabled} onCheckedChange={onChange} />
+            <Switch aria-label="개발자에게 세션 보여 주기" checked={checked} disabled={disabled} onCheckedChange={onChange} />
         </div>
     );
 }

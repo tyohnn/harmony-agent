@@ -17,14 +17,14 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *
  * - `channel.read` · `channel.search`: 배포가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다. `channel.search` 는 그 채널
  *   드라이브 공간의 파일 경로도 찾고, 그 공간에 공유받은 파일은 주인 공간의 번호 · 이름 · 권한(`shared`)과 함께 돌려준다. 파일은 드라이브 API 를 그
- *   세션의 자격으로 호출해 받으므로 그 대화의 청중이 읽지 못하는 파일은 서지 않는다(공유 판정 그대로, 2026-11-06).
+ *   세션의 자격으로 호출해 받으므로 그 세션의 청중이 읽지 못하는 파일은 서지 않는다(공유 판정 그대로, 2026-11-06).
  * - 채널 요약을 고치던 `summary.update` 는 걷었다(2026-11-06). 채널의 핵심 메모리(`memory/MEMORY.md`)는 코디네이터가 메모리 도구로 고친다(`./memory.ts`).
  *
  * ⚠ **구성원이 아닌 채널은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 채널이 있다는 것도 알리지 않는다. 드라이브 도구와 같다.
- * ⚠ **에이전트는 그 대화를 보는 사람이 볼 수 없는 채널을 꺼내지 않는다(12b).** 구성원인 채널 가운데서도 그 세션의 청중이 함께 볼 수 있는
+ * ⚠ **에이전트는 그 세션을 보는 사람이 볼 수 없는 채널을 꺼내지 않는다(12b).** 구성원인 채널 가운데서도 그 세션의 청중이 함께 볼 수 있는
  *    채널만 읽고 찾는다(`audienceSeesChannel`): 채널의 스레드와 채널 세션은 그 채널과 공개 채널, DM 은 그 사람이 볼 수 있는 채널, 사람 없이
  *    실행되는 세션은 공개 채널이다. 범위 밖의 채널도 「찾지 못했다」로 답한다.
- * ⚠ **지금 대화의 청중보다 넓은 채널에는 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 턴은 공개 채널을 읽을 수는 있어도 거기에 스레드를 열거나
+ * ⚠ **지금 세션의 청중보다 넓은 채널에는 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 턴은 공개 채널을 읽을 수는 있어도 거기에 스레드를 열거나
  *    말을 전하지 못한다(`widerThanAudience`, 도메인의 `channelWriteVerdict`). 읽을 수 있는 채널이라 「찾지 못했다」가 아니라 그 이유를 알린다.
  *    DM 의 턴은 DM 을 연 사람이 구성원인 채널이면 쓰기 전에 그 사람에게 묻고(`widensChannel`, 2026-11-06) 허락받은 호출(`approved`)만 쓴다.
  * ⚠ 스레드를 여는 `thread.open` 은 제 파일(`./thread-open.ts`)에 있고, 이 파일의 채널 찾기와 쓰기 판정을 함께 쓴다.
@@ -41,7 +41,7 @@ export const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ o
 
 export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
-export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나, 이 에이전트가 구성원이 아니거나, 이 대화를 보는 사람이 볼 수 없는 채널이에요. channel_read 를 채널 없이 호출해 읽을 수 있는 채널을 보세요.";
+export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나, 이 에이전트가 구성원이 아니거나, 이 세션을 보는 사람이 볼 수 없는 채널이에요. channel_read 를 채널 없이 호출해 읽을 수 있는 채널을 보세요.";
 export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
 /**
  * 거절 글이 코디네이터를 멘션하는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름을 쓴다.
@@ -64,7 +64,7 @@ export const roleWith = (scope: ChannelScope, particle: "이" | "은"): string =
 
 /** 그 채널의 코디네이터가 아닌 배포가 코디네이터의 도구를 호출하면 */
 export const notCoordinator = (scope: ChannelScope): string => `이 채널의 ${roleOf(scope)}만 쓸 수 있는 도구예요.`;
-export const WIDER_CHANNEL = "이 채널은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 그 채널에서 다시 부탁해 주세요.";
+export const WIDER_CHANNEL = "이 채널은 지금 세션보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 그 채널에서 다시 부탁해 주세요.";
 
 const TEXT_LIMIT = 2_000;
 
@@ -101,7 +101,7 @@ export const coordinated = async (key: string, caller: ToolCaller, config: Kerne
     return info?.coordinator?.instanceId === caller.instanceId ? info : undefined;
 };
 
-/** 그 채널에 쓰는 것이 지금 대화의 청중 안인지, DM 을 연 사람에게 물을 자리인지, 거절할 자리인지. 세션을 찾지 못하면 거절한다 */
+/** 그 채널에 쓰는 것이 지금 세션의 청중 안인지, DM 을 연 사람에게 물을 자리인지, 거절할 자리인지. 세션을 찾지 못하면 거절한다 */
 const verdictOf = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<WriteVerdict> =>
 {
     const range = await rangeOfSession(caller.sessionId, config);
@@ -148,7 +148,7 @@ const slice = <T>(items: ReadonlyArray<T>, start: number | undefined, limit: num
 
 export const channelRead = defineTool({
     name: "channel.read",
-    description: "채널을 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원이고 이 대화를 보는 사람이 볼 수 있는 채널(번호 · 이름 · 코디네이터 · 내 역할)을 돌려준다. channel 을 주면 본문 메시지(번호 · 시각 · 쓴 이 · 글 · 스레드에서 답한 에이전트)를 오래된 것부터 한 쪽씩 돌려주고, thread 에 메시지 번호를 주면 그 스레드의 말(처음 말 · 사람의 메시지 · 에이전트의 답)을 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
+    description: "채널을 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원이고 이 세션을 보는 사람이 볼 수 있는 채널(번호 · 이름 · 코디네이터 · 내 역할)을 돌려준다. channel 을 주면 본문 메시지(번호 · 시각 · 쓴 이 · 글 · 스레드에서 답한 에이전트)를 오래된 것부터 한 쪽씩 돌려주고, thread 에 메시지 번호를 주면 그 스레드의 말(처음 말 · 사람의 메시지 · 에이전트의 답)을 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
     input: Schema.Struct({
         channel: Schema.optionalKey(channel),
         thread: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드의 뿌리 메시지 번호" })),

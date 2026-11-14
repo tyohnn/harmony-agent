@@ -12,5 +12,5 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ id
     const { id, fileId } = await params;
     const downloadUrl = await fileDownloadUrl(id, fileId, kernel);
 
-    return downloadUrl === undefined ? Response.json({ error: "이 대화에 그 파일이 없어요." }, { status: 404 }) : Response.json({ downloadUrl });
+    return downloadUrl === undefined ? Response.json({ error: "이 세션에 그 파일이 없어요." }, { status: 404 }) : Response.json({ downloadUrl });
 });

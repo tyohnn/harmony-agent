@@ -109,7 +109,7 @@ test.describe("앱 화면 7b", () =>
         expect((await request.get("/sandbox")).status()).toBe(404);
     });
 
-    test("window.openai.requestModal 이 대화 위에 같은 앱의 화면을 모달로 띄우고, 화면의 requestClose 와 창의 닫기 단추가 모달을 닫는다", async ({ page }) =>
+    test("window.openai.requestModal 이 세션 위에 같은 앱의 화면을 모달로 띄우고, 화면의 requestClose 와 창의 닫기 단추가 모달을 닫는다", async ({ page }) =>
     {
         await open(page);
 
@@ -335,7 +335,7 @@ test.describe("앱 화면 7b", () =>
         await overlay.getByRole("button", { name: "댓글", exact: true }).click();
         await card.click({ position: { x: 20, y: 10 } });
 
-        // 「@하」까지 적으면 이 대화의 에이전트를 채우는 단추가 선다
+        // 「@하」까지 적으면 이 세션의 에이전트를 채우는 단추가 선다
         const draft = overlay.getByRole("region", { name: "새 댓글", exact: true });
 
         await draft.getByRole("textbox").fill("@하");

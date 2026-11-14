@@ -98,7 +98,7 @@ export const followListing = async (listing: AppListing, version: AppVersion, co
 
         if (added.length > 0)
         {
-            await postToInbox({ title: `${version.read.displayName} 새 버전이 권한을 더 청해요`, body: `스토어에서 ${version.read.displayName}을 열어 업데이트하면 새 버전으로 바뀌어요.` }, { type: "app_actor", appId: listing.slug, appName: version.read.displayName }, tenant, now);
+            await postToInbox({ title: `${version.read.displayName} 새 버전이 권한을 더 요청해요`, body: `스토어에서 업데이트하면 새 버전으로 바뀌어요.` }, { type: "app_actor", appId: listing.slug, appName: version.read.displayName }, tenant, now);
 
             return "asked";
         }

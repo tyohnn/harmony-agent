@@ -6,7 +6,7 @@ import { type KernelConfig } from "./config";
 import { openClaims, sealClaims, serverSecret } from "./signing";
 
 /**
- * 앱이 대화를 읽는 키와 읽기 API.
+ * 앱이 세션을 읽는 키와 읽기 API.
  *
  * ⚠ **키는 한 조직의 앱 하나 · 세션 하나에만 듣는다.** 서버의 비밀로 서명한 토큰이고 한 시간 뒤에 끝난다. 조직은 서명한 본문에 들어
  *    있어서 사람의 쿠키 없이 들어온 앱의 부름이 어느 조직인지 이 키가 정한다(`grantTenant`, 12단계). 비밀은 `KERNEL_APP_SECRET`

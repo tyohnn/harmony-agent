@@ -45,7 +45,7 @@ export const composeDmBriefing = (input: DmBriefingInput): Briefing | undefined 
     const thread = input.thread?.first === true
         ? [
             `## 스레드`,
-            `이 대화는 ${input.thread.agent}와 사람의 DM 에서 연 스레드 「${input.thread.title}」다. 이 스레드의 일만 한다.`,
+            `이 세션은 ${input.thread.agent}와 사람의 DM 에서 연 스레드 「${input.thread.title}」다. 이 스레드의 일만 한다.`,
             "맡은 일을 마치면 mcp__os__thread_done 으로 결과 한두 줄을 남겨 끝낸다. 결과는 DM 에 알림으로 간다. 사람에게 되묻거나 아직 하는 중이면 호출하지 않는다.",
         ]
         : [];

@@ -19,7 +19,7 @@ import { NavPendingRows, NavSection } from "./NavSection";
 /**
  * 맨 위 겹. 조직의 사이드바다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
  *
- * 위에서부터 대화 찾기…, 「다이렉트 메시지」(맨 위가 하모니, 그다음 배포마다 한 줄), 「팀」(팀마다 채널 하나) · 「프로젝트」(채널의 한 갈래,
+ * 위에서부터 세션 찾기…, 「다이렉트 메시지」(맨 위가 하모니, 그다음 배포마다 한 줄), 「팀」(팀마다 채널 하나) · 「프로젝트」(채널의 한 갈래,
  * 참여한 팀을 배지로)가 선다(2026-11-11).
  *
  * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
@@ -104,7 +104,7 @@ export function HomeLayer({ current, activeSession, sections, onSearch, onCreate
                 <SidebarMenuItem>
                     <SidebarMenuButton onClick={onSearch} disabled={onSearch === undefined} className="text-muted-foreground">
                         <Search aria-hidden />
-                        <span>대화 찾기…</span>
+                        <span>세션 찾기…</span>
                         <kbd className="ml-auto text-[length:var(--ui-text-xs)]">⌘K</kbd>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

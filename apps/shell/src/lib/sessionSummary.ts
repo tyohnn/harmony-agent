@@ -6,7 +6,7 @@ import { sessionEnvironmentOf, type SessionEnvironment } from "./environments";
 /**
  * 세션 화면이 서버에서 읽은 세션 요약(`GET /api/sessions/[id]`)에서 꺼내 쓰는 것. 페이지가 읽어 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ 읽지 못했거나 모양이 틀리면 모든 칸이 비어 있다(`EMPTY_SUMMARY`). 화면은 제목을 「세션」으로 두고, 이벤트 흐름이 404 면 「대화를 찾을 수 없어요」를 그린다.
+ * ⚠ 읽지 못했거나 모양이 틀리면 모든 칸이 비어 있다(`EMPTY_SUMMARY`). 화면은 제목을 「세션」으로 두고, 이벤트 흐름이 404 면 「세션을 찾을 수 없어요」를 그린다.
  */
 export interface SessionSummaryView
 {

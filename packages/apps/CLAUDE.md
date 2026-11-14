@@ -43,7 +43,7 @@
 | `review-account.ts` | 리뷰 계정(ChatGPT 의 Reviewer credentials): 아이디 · 비밀번호(로그인 URL https · 아이디 · 비밀번호, 테넌트 · 순서 2000자는 선택할 수 있다)와 심사용 메일(`OS_REVIEW_EMAIL`)을 초대해 두는 메일 방식(`readReviewAccount`) · 비워 저장한 비밀번호는 앞서 봉인한 것을 잇기(`mergeAccount`) · 빠진 것(`accountMissing`) · 비밀번호 없는 화면용 모양(`accountView`) · 심사자가 읽는 글(`accountText`). 봉인은 커널이 한다 |
 | `bundle-logo.ts` | 묶음의 로고: 버전에 담는 모양(`BundleLogo`) · 바이트 검사(`checkLogo`: 머리로 PNG · JPEG · WebP · SVG, 256KB, 안전하지 않은 SVG 거절) · 화면이 그릴 로고의 자리(`AppLogo`: 정적 파일 · 스토어 목록의 버전) |
 | `analytics.ts` | 콘솔의 애널리틱스(7d-2): 설치한 조직들의 사용량을 UTC 의 날마다 · 도구마다 · 버전마다 모은다(`appAnalytics`). 조직을 가리는 칸은 받지 않는다 |
-| `shared-conversations.ts` | 콘솔의 공유된 대화(7d-3): 세션 거르기(`filterSessions`: 도구 · 실패 · 글)와 요약(`conversationInsights`) |
+| `shared-conversations.ts` | 콘솔의 공유된 세션(7d-3): 세션 거르기(`filterSessions`: 도구 · 실패 · 글)와 요약(`conversationInsights`) |
 | `evals.ts` | 콘솔의 평가(7d-4): 케이스와 실행의 모양, 케이스 읽기(`readEvalCase`) · 제출의 테스트 케이스 옮기기(`reviewCases`), 도구로만 하는 판정(`gradeCase`), 요약(`runSummary`)과 지난 실행과 견주기(`compareRuns`) |
 | `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 버전(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
 

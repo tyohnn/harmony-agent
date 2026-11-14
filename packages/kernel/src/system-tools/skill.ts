@@ -49,7 +49,7 @@ export const skillPropose = defineTool({
         const outcome = await addOrgSkillVersion(skill.id, upload, config, { type: "instance", instanceId: caller.instanceId });
 
         return outcome.ok
-            ? ok({ skill: skill.name, version: outcome.value.version, status: outcome.value.status, note: "사람이 승인하면 지금 버전이 돼요. 그 전에는 어느 세션도 싣지 않아요." })
+            ? ok({ skill: skill.name, version: outcome.value.version, status: outcome.value.status, note: "사람이 승인하면 쓰이기 시작해요. 그 전에는 쓰이지 않아요." })
             : fail(outcome.reason);
     },
 });

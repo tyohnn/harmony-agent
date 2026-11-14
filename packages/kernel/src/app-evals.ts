@@ -52,7 +52,7 @@ export const evalSet = async (appId: string, config: KernelConfig): Promise<Eval
 
 export type CaseAdd = { readonly ok: true; readonly evalCase: EvalCase } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
-/** 손으로 적거나 공유된 대화에서 선택한 케이스를 담는다 */
+/** 손으로 적거나 공유된 세션에서 선택한 케이스를 담는다 */
 export const addEvalCase = async (appId: string, input: unknown, source: Exclude<EvalSource, "review">, config: KernelConfig, now: Date = new Date()): Promise<CaseAdd> =>
 {
     const bundle = await ownBundle(appId, config);
@@ -125,12 +125,12 @@ export const runEval = async (appId: string, versionId: string, runner: CaseRunn
 
     if (bundle === undefined || version === undefined || version.bundleId !== bundle.id)
     {
-        return { ok: false, status: 404, reason: "내 앱의 버전에서 찾지 못했어요." };
+        return { ok: false, status: 404, reason: "내 앱에서 그 버전을 찾지 못했어요." };
     }
 
     if (runner === undefined)
     {
-        return { ok: false, status: 409, reason: "평가는 실물 모드(KERNEL_MODE=real)에서 돌려요. 지금은 녹화를 재생하는 중이에요." };
+        return { ok: false, status: 409, reason: "평가는 실물 모드에서만 실행할 수 있어요. 지금은 녹화를 재생하는 중이에요." };
     }
 
     const cases = await config.store.listEvalCases(bundle.id);

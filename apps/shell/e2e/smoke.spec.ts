@@ -27,7 +27,7 @@ test.describe("창", () =>
         await expect(harmony).toHaveAccessibleName("하모니");
         await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
         await expect(page.getByRole("list", { name: "다이렉트 메시지", exact: true }).locator('li:first-child [data-slot="harmony-face"]')).toHaveCount(1);
-        await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: /세션 찾기/ })).toBeVisible();
         await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "드라이브", "앱", "사용자 지정"]);
 
         for (const label of ["팀", "프로젝트", "다이렉트 메시지"])
@@ -137,7 +137,7 @@ test.describe("창", () =>
     test("검색 창은 유형 탭 · 최근 항목 · 작업 · 키 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 하모니에게 첫 메시지를 보낼 화면으로 간다", async ({ page }) =>
     {
         await page.goto("/sessions");
-        await page.getByRole("button", { name: /대화 찾기/ }).click();
+        await page.getByRole("button", { name: /세션 찾기/ }).click();
 
         const dialog = page.getByRole("dialog");
         const tabs = dialog.getByRole("tablist", { name: "유형" });

@@ -38,7 +38,7 @@ describe("도구 권한: 조직 한계 × 에이전트 선택", () =>
         ["allow", "write", "always_allow", "allow"],
         ["allow", "write", "auto", "allow"],
         ["allow", "read", "auto", "allow"],
-        // 정하지 않은 도구는 지금 동작 그대로다: 읽기는 묻지 않고, 쓰기는 에이전트의 선택과 대화의 권한 방식을 따른다
+        // 정하지 않은 도구는 지금 동작 그대로다: 읽기는 묻지 않고, 쓰기는 에이전트의 선택과 세션의 권한 방식을 따른다
         [undefined, "read", "auto", "allow"],
         [undefined, "read", "always_allow", "allow"],
         [undefined, "read", "always_ask", "ask"],
@@ -62,7 +62,7 @@ describe("도구 권한: 세션에 싣는 갈래", () =>
         { name: "list", annotations: { readOnlyHint: true } },
     ];
 
-    it("정한 것이 없으면 읽기만 묻지 않고 나머지는 대화의 권한 방식을 따른다(지금 동작)", () =>
+    it("정한 것이 없으면 읽기만 묻지 않고 나머지는 세션의 권한 방식을 따른다(지금 동작)", () =>
     {
         expect(gateOfTools(tools, {})).toEqual({ allow: ["search", "list"], ask: [], block: [] });
     });

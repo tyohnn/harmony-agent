@@ -6,7 +6,7 @@ import { OpenRule, validMediaPattern, validOpenPattern } from "./link";
  * 앱 매니페스트. 앱은 MCP 서버 하나(도구와 화면 프레임)와 웹훅 구독과 권한으로 선다(7단계 App SDK v0).
  *
  * ⚠ **MCP 서버는 ChatGPT 와 Claude 에 붙이던 것을 그대로 쓴다.** 도구의 `_meta.ui.resourceUri`(MCP Apps)나
- *    `openai/outputTemplate`(ChatGPT)이 화면 프레임을 가리키면 그 화면이 대화 안에 선다. 여기서 더 적는 것은 우리가 주는 둘이다.
+ *    `openai/outputTemplate`(ChatGPT)이 화면 프레임을 가리키면 그 화면이 세션 안에 선다. 여기서 더 적는 것은 우리가 주는 둘이다.
  *    - 웹훅(`webhook`): DB 에 이벤트가 덧붙을 때 종류와 번호만 실어 보낸다. 내용은 앱이 읽기 API 로 가져간다(`webhooks.ts`).
  *    - 권한(`permissions`): 읽기 API 가 돌려주는 범위와 화면이 할 수 있는 일을 정한다.
  * ⚠ **훅은 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어(승인 · 녹화)에만 쓴다. 앱이 필요한 것은 DB 에 쌓인 대화다.

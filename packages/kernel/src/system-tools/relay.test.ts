@@ -215,7 +215,7 @@ describe("사람이 끼지 않은 전하기의 상한", () =>
         const again = await call("coordinator.send", { text: "다시 보내 볼게요" }, { sessionId: fourth.sessionId, instanceId: cast.copy });
         const inbox = await listInbox(config);
 
-        expect(stopped).toEqual({ ok: false, message: "에이전트끼리는 사람의 메시지 하나 뒤에 3번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 대화의 답으로 남겨 주세요." });
+        expect(stopped).toEqual({ ok: false, message: "에이전트끼리는 사람의 메시지 하나 뒤에 3번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 세션의 답으로 남겨 주세요." });
         expect(again.ok).toBe(false);
         expect(inbox).toHaveLength(before);
     });

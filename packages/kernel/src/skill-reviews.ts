@@ -135,7 +135,7 @@ export const reviewVersion = async (skill: string, version: SkillVersion, review
 
     if (texts === undefined)
     {
-        return unread("버전의 파일을 다 찾지 못했어요.");
+        return unread("파일을 모두 찾지 못해 점검하지 못했어요.");
     }
 
     try

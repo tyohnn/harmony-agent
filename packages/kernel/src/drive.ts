@@ -63,7 +63,7 @@ import { type DriveCaller } from "./drive-access";
  * ⚠ **파일 하나를 읽고 쓰는 판정은 파일 단위다**(공유, `docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
  *    주인 공간을 읽지 못해도 그 파일을 공유받은 공간 하나를 읽으면 읽고, 「고치기」로 공유받은 공간에 쓸 수 있으면 고친다(도메인의
  *    `canReadFile` · `canEditFile`). 파일의 주소는 늘 (주인 공간, 경로)이고, 공간의 목록에는 공유받은 파일이 그 표시(`shared`)와 함께 선다.
- *    새 파일을 만들거나 삭제하는 것은 주인 공간에 쓸 수 있는 이만 한다. 세션이 고칠 때는 그 파일을 보는 공간 모두가 지금 대화보다 넓지 않아야 한다.
+ *    새 파일을 만들거나 삭제하는 것은 주인 공간에 쓸 수 있는 이만 한다. 세션이 고칠 때는 그 파일을 보는 공간 모두가 지금 세션보다 넓지 않아야 한다.
  */
 export type { DriveEntry, SpaceScope } from "@os-playground/agents";
 export { spaceName } from "./access";
@@ -128,7 +128,7 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
 
 /**
  * 그 세션이 그 파일을 쓰려면 DM 을 연 사람에게 물어야 하는가(2026-11-06). 세션의 배포가 그 파일을 쓸 수 있고, 그 파일을 보는 공간(주인 공간과 공유받은
- * 공간) 가운데 지금 대화보다 넓은 것이 있으며, DM 을 연 사람이 그 파일을 고칠 수 있으면 주인 공간의 이름을, 아니면 `undefined` 를 돌려준다
+ * 공간) 가운데 지금 세션보다 넓은 것이 있으며, DM 을 연 사람이 그 파일을 고칠 수 있으면 주인 공간의 이름을, 아니면 `undefined` 를 돌려준다
  * (`fileWriteVerdict`). 시스템 도구 `drive.write` 가 승인 카드를 세우기 전에 호출한다. 공유하지 않은 파일이면 공간의 판정과 같다.
  */
 export const spaceToWiden = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>

@@ -171,7 +171,7 @@ export const pinsOf = (threads: ReadonlyArray<Pick<WidgetCommentThread, "id" | "
     threads.filter((thread) => thread.resolvedAt === undefined).map((thread) => ({ threadId: thread.id, anchor: thread.anchor }));
 
 /**
- * 댓글로 에이전트 멘션하기(2026-11-09, 2b). 댓글이나 답글에 이 대화의 에이전트를 `@이름` 으로 적으면 그 댓글이 그 세션에 사용자 메시지로 들어가고,
+ * 댓글로 에이전트 멘션하기(2026-11-09, 2b). 댓글이나 답글에 이 세션의 에이전트를 `@이름` 으로 적으면 그 댓글이 그 세션에 사용자 메시지로 들어가고,
  * 그 턴의 마지막 답이 스레드에 에이전트의 댓글(「{에이전트} · {이름} 님이 호출해서」)로 선다.
  *
  * ⚠ 멘션할 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다. 이름 앞은 글의 처음이나 빈칸이어야 하고(메일 꼴의 @ 는 멘션하지 않는다),

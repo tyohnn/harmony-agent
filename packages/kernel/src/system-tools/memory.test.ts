@@ -99,7 +99,7 @@ describe("메모리 도구 묶음", () =>
         ]);
     });
 
-    it("/memories 를 보면 이 대화의 자리를 받는다. 팀 채널의 스레드는 그 팀과 에이전트 자신이다", async () =>
+    it("/memories 를 보면 이 세션의 자리를 받는다. 팀 채널의 스레드는 그 팀과 에이전트 자신이다", async () =>
     {
         const copy = await sessionOf(cast.copy, { threadId: await threadIn(cast.marketing) });
 

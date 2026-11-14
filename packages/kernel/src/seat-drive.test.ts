@@ -166,7 +166,7 @@ describe("턴 끝에 올리기", () =>
         expect((await readDriveFile(project, "표 (기획봇 고침).md", minji, config))?.content).toBe("기획봇의 표");
     });
 
-    it("이 대화보다 넓은 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 업로드하지 않고 그 이유를 알린다", async () =>
+    it("이 세션보다 넓은 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 업로드하지 않고 그 이유를 알린다", async () =>
     {
         const saved = await (await threadDrive()).save([
             { file: `team/${slugs.planning}/방식.md`, baseVersion: 1, size: 3, data: encode("고침") },

@@ -122,7 +122,7 @@ describe("공유한 파일의 읽기와 고치기", () =>
         expect(canEditFile(roster, agent("기획봇"), editable, inCampaign)).toBe(true);
     });
 
-    it("파일을 고치는 쓰기는 그 파일을 보는 공간(주인 공간과 공유받은 공간) 모두가 지금 대화보다 넓지 않을 때만 지금 대화의 것을 옮겨 적는다", () =>
+    it("파일을 고치는 쓰기는 그 파일을 보는 공간(주인 공간과 공유받은 공간) 모두가 지금 세션보다 넓지 않을 때만 지금 대화의 것을 옮겨 적는다", () =>
     {
         const inDesign: Audience = { kind: "channel", channel: { kind: "team", teamId: "design" } };
         const inSquare: Audience = { kind: "channel", channel: { kind: "project", projectId: "square" } };

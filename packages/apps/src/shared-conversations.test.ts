@@ -16,7 +16,7 @@ const B = session("b", "조직 9z8y", "2026-11-06T00:00:00.000Z", [
     { role: "tool", tool_use_id: "t3", tool: "list_cards", input: {}, output: "[]", at: 3 },
 ]);
 
-describe("공유된 대화", () =>
+describe("공유된 세션", () =>
 {
     it("도구 · 실패 · 글로 세션을 거르고, 글은 사용자 메시지 · 답 · 도구의 입출력에서 대소문자 없이 찾는다", () =>
     {

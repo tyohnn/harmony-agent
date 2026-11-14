@@ -108,7 +108,7 @@ describe("드라이브 도구와 공유받은 파일", () =>
         expect(await call("drive.read", { space: `team:${ids.design}`, path: DRAFT }, dm)).toMatchObject({ ok: false });
     });
 
-    it("고치기로 공유받은 파일도 그 파일을 보는 공간 모두가 지금 대화보다 넓지 않을 때만 고친다. 비공개 프로젝트의 대화는 비공개 팀의 파일을 고치지 못하고, 공개 프로젝트의 대화는 고친다", async () =>
+    it("고치기로 공유받은 파일도 그 파일을 보는 공간 모두가 지금 세션보다 넓지 않을 때만 고친다. 비공개 프로젝트의 대화는 비공개 팀의 파일을 고치지 못하고, 공개 프로젝트의 대화는 고친다", async () =>
     {
         const inCampaign = await session({ projectId: ids.campaign });
         const inSquare = await session({ projectId: ids.square });

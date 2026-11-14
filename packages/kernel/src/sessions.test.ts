@@ -228,7 +228,7 @@ describe("세션 DB · 녹화 재생", () =>
 
         await sendMessage(id, { text: "다른 말" }, config);
         await run.until((event) => event.kind === "session.failed");
-        expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "녹화와 다른 말이에요. 녹화의 이번 턴은 「커밋해 줘」예요." });
+        expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "녹화와 다른 말이에요. 녹화에 있는 말은 「커밋해 줘」예요." });
     });
 
     it("옛 이벤트 녹화의 재생은 커널 시험(KERNEL_EVENT_REPLAY=on)에서만 실행된다. 꺼져 있으면 첫 메시지에 맞는 테이프가 없는 턴을 멈추고 npm run record 로 테이프를 뜨라고 알린다", async () =>

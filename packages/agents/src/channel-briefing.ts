@@ -69,7 +69,7 @@ export interface BriefingInput
     readonly root: ThreadLine;
     /** 다른 세션에 선 스레드의 말. 차례대로다 */
     readonly lines: ReadonlyArray<ThreadLine>;
-    /** 이 대화에 넣는 메모리의 자리들(앞선 자리가 먼저). 커널이 그 세션의 자격으로 읽은 것만 넘긴다 */
+    /** 이 세션에 넣는 메모리의 자리들(앞선 자리가 먼저). 커널이 그 세션의 자격으로 읽은 것만 넘긴다 */
     readonly memory?: ReadonlyArray<PlacedMemory>;
     /** 코디네이터가 `thread.open` 으로 연 스레드면 그 코디네이터의 이름 */
     readonly delegatedBy?: string;

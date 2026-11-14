@@ -65,7 +65,7 @@ test.describe("앱 화면의 공유", () =>
         const dialog = page.locator('[data-slot="widget-share"]');
 
         await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
-        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.");
+        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 세션을 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.");
         await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
 
         const link = dialog.getByRole("textbox", { name: "공유 링크" });
@@ -124,7 +124,7 @@ test.describe("앱 화면의 공유", () =>
         await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
         await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
         await section.getByRole("button", { name: "공개 링크 만들기" }).click();
-        await expect(section.locator('[data-slot="public-widen"]')).toHaveText("이 대화를 볼 수 없는 사람도 이 화면을 볼 수 있어요.");
+        await expect(section.locator('[data-slot="public-widen"]')).toHaveText("이 세션을 볼 수 없는 사람도 이 화면을 볼 수 있어요.");
         await section.getByRole("button", { name: "그래도 공개하기" }).click();
 
         const link = section.getByRole("textbox", { name: "공개 링크" });

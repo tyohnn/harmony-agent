@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 /**
- * 콘솔의 공유된 대화 답(7d-3). 커널의 `SharedConversations` 를 화면에 필요한 칸만 읽는다.
+ * 콘솔의 공유된 세션 답(7d-3). 커널의 `SharedConversations` 를 화면에 필요한 칸만 읽는다.
  */
 export const MessageView = Schema.Union([
     Schema.Struct({ role: Schema.Literal("user"), text: Schema.String, at: Schema.Number }),

@@ -183,7 +183,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.getByRole("tab", { name: /^스킬/ }).click();
     await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
     await page.getByRole("tab", { name: "개요" }).click();
-    await page.getByRole("switch", { name: "개발자에게 대화 보여 주기" }).click();
+    await page.getByRole("switch", { name: "개발자에게 세션 보여 주기" }).click();
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
     await page.getByRole("tab", { name: /^커넥터/ }).click();
     await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
@@ -198,7 +198,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.screenshot({ path: test.info().outputPath("console-dashboard.png"), fullPage: true });
 
     await page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "메시지" }).click();
-    await expect(page.locator('[data-slot="messages"]')).toContainText("설치한 조직 1곳 가운데 1곳이 대화를 보여 주고 있어요.");
+    await expect(page.locator('[data-slot="messages"]')).toContainText("설치한 조직 1곳 가운데 1곳이 세션을 보여 주고 있어요.");
 
     await page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "평가" }).click();
     await page.getByRole("button", { name: "제출의 테스트 케이스 가져오기" }).click();

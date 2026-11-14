@@ -29,7 +29,7 @@ import { scopeOf, spaceId } from "./system-tools/drive";
  * ⚠ **부름마다 앱이 한 일로 남긴다**(`auditAppCall`). 거절과 실패도 남긴다. 설치하지 않은 앱의 부름만 남기지 않는다(앱이 없다).
  * ⚠ 드라이브는 앱을 호출한 세션의 배포 자격으로 판정받는다(`drive.ts` 의 `app_actor`). 동의가 있어도 그 배포가 쓰지 못하는 공간에는 쓰지 못한다.
  * ⚠ **메모리도 드라이브다(2026-11-06).** 메모리는 그 배포의 에이전트 공간 `memory/` 이고 경로는 그 폴더 안의 상대 경로로 주고받는다(권한 이름은 그대로).
- *    읽고 쓰는 것은 드라이브 API 를 같은 앱의 자격으로 지나므로, 에이전트 공간이 지금 대화보다 넓은 대화(비공개 채널 · DM)에서는 쓰지 못한다. 앱은 승인
+ *    읽고 쓰는 것은 드라이브 API 를 같은 앱의 자격으로 지나므로, 에이전트 공간이 지금 세션보다 넓은 대화(비공개 채널 · DM)에서는 쓰지 못한다. 앱은 승인
  *    카드를 세우지 못해 DM 에서도 묻지 않고 거절된다.
  * ⚠ 칸 이름은 밖의 개발자가 읽으므로 읽기 API 와 같이 snake_case 다.
  */
@@ -94,7 +94,7 @@ const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<stri
 
     if (!verifyGrant(caller.token, app.id, caller.sessionId, config.tenantId, now))
     {
-        return record(fail(401, "이 대화의 키가 아니에요. 앱이 받은 키로 다시 호출해 주세요."));
+        return record(fail(401, "이 세션의 키가 아니에요. 앱이 받은 키로 다시 호출해 주세요."));
     }
 
     const session = await config.store.getSession(config.tenantId, caller.sessionId);
