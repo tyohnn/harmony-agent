@@ -18,7 +18,7 @@ export function ViewSwitch({ params, label, storeLabel = "스토어", inBar = fa
     readonly label: string;
     /** 두 번째 보기의 이름. 사용자 지정은 「탐색」이다 */
     readonly storeLabel?: string;
-    /** 사용자 지정의 탭 줄 오른쪽 자리(`CustomizeBar`)에 끼우는 모양이다. 줄은 만들지 않고 구분선 · 보기 · 오른쪽 끝의 검색과 단추만 낸다 */
+    /** 사용자 지정의 탭 줄 오른쪽 자리(`CustomizeFrame`)에 서는 모양이다. 줄은 만들지 않고 구분선 · 보기 · 오른쪽 끝의 검색과 단추만 낸다 */
     readonly inBar?: boolean;
     /** 보기 세그먼트를 두지 않고 검색과 단추만 오른쪽에 둔다(한 묶음만 펼친 목록) */
     readonly hideView?: boolean;
