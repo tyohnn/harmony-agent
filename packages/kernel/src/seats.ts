@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { seatFolder } from "@os-playground/agents";
 
 import { homesDir } from "./instances";
-import { seedFolder, seedFolderFrom, type Seed } from "./workspace";
+import { plantsOnServer, seedFolder, seedFolderFrom, type Seed } from "./workspace";
 
 /**
  * 배포 × 자리의 디스크(실행 구조 C-3). 자리 하나(프로젝트 채널 · 팀 채널 · DM)마다 작업 폴더와 드라이브를 따로 둔다. 로컬 어댑터는 옛 홈 폴더 옆의
@@ -75,12 +75,15 @@ export const seatPlaces = (seat: string): SeatPlaces | undefined =>
     return { work: join(base, "work"), drive: join(base, "drive"), manifest: join(base, "drive-sync.json") };
 };
 
-/** 자리의 작업 폴더를 마련한다. 없으면 본보기 저장소를 펼친다. 자리의 이름이 밖으로 나가면 `undefined` 다 */
+/**
+ * 자리의 작업 폴더를 마련한다. 없으면 본보기 저장소를 펼친다. 자리의 이름이 밖으로 나가면 `undefined` 다.
+ * 샌드박스 실행기면 서버의 디스크에는 펼치지 않고 자리의 경로만 돌려준다(`plantsOnServer`)
+ */
 export const prepareSeat = (root: string, seat: string): SeatPlaces | undefined =>
 {
     const places = seatPlaces(seat);
 
-    if (places !== undefined)
+    if (places !== undefined && plantsOnServer())
     {
         seedFolder(root, places.work);
     }
@@ -90,7 +93,7 @@ export const prepareSeat = (root: string, seat: string): SeatPlaces | undefined 
 
 /**
  * 자리의 작업 폴더를 원본으로 마련한다(2026-11-08). 원본이 없으면 본보기다. 이미 있으면 원본을 읽지 않고 그대로 쓴다. 원본을 받지 못하면 던지고
- * 폴더는 서지 않는다. 자리의 이름이 밖으로 나가면 `undefined` 다
+ * 폴더는 서지 않는다. 자리의 이름이 밖으로 나가면 `undefined` 다. 샌드박스 실행기면 원본을 읽지 않고 자리의 경로만 돌려준다(원본은 샌드박스가 받는다)
  */
 export const prepareSeatFrom = async (root: string, seat: string, seed: (() => Promise<Seed>) | undefined): Promise<SeatPlaces | undefined> =>
 {
@@ -101,7 +104,7 @@ export const prepareSeatFrom = async (root: string, seat: string, seed: (() => P
 
     const places = seatPlaces(seat);
 
-    if (places !== undefined)
+    if (places !== undefined && plantsOnServer())
     {
         await seedFolderFrom(places.work, seed);
     }
