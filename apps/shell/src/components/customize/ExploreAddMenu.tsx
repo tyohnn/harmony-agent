@@ -6,7 +6,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { ChevronDown, Plus, Search } from "@os-playground/ui/icons";
 
-import { viewQuery, type ViewParams } from "./view";
+import { viewHref, type ViewParams } from "./view";
 
 /**
  * 커넥터 · 팀 템플릿 위 줄 오른쪽 끝의 「+ 추가」 메뉴. 스킬의 같은 단추와 같은 자리 · 같은 모양이다.
@@ -23,7 +23,7 @@ export function ExploreAddMenu({ params, what }: { readonly params: ViewParams; 
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => router.replace(`${pathname}${viewQuery({ ...params, view: "store" })}`, { scroll: false })}><Search aria-hidden />{`탐색에서 ${what} 찾기`}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.replace(viewHref(pathname, { ...params, view: "store" }), { scroll: false })}><Search aria-hidden />{`탐색에서 ${what} 찾기`}</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     );

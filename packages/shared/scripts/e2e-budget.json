@@ -55,8 +55,8 @@
         "tests": 1
     },
     "apps/shell/e2e/customize.spec.ts": {
-        "tests": 1,
-        "why": "사용자 지정의 탭 줄(「내 항목 / 탐색」 · 검색 · 「추가」)이 탭을 오가며 본문이 기다리는 동안에도 사라지거나 밀리지 않는지는 틀마다의 레이아웃이라 브라우저에서만 보인다. 주소를 보기와 검색으로 읽는 규칙은 `components/customize/view.test.ts` 가 잰다"
+        "tests": 2,
+        "why": "사용자 지정의 탭 줄(「내 항목 / 탐색」 · 검색 · 「추가」)이 탭을 오가며 본문이 기다리는 동안에도 사라지거나 밀리지 않는지, 탐색 주소로 처음 열 때 첫 틀부터 「탐색」이 서고 옛 `?view=store` 가 리디렉션되는지는 틀마다의 레이아웃과 리디렉션이라 브라우저에서만 보인다. 경로와 질의를 보기 · 검색으로 읽고 짓는 규칙은 `components/customize/view.test.ts` 의 「탐색은 경로 끝의 /explore 이고, …」가 잰다"
     },
     "apps/shell/e2e/dm-threads.spec.ts": {
         "tests": 1,

@@ -24,7 +24,7 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
     // 심사 대기에 서고, 게시하기 전에는 탐색에 서지 않는다
     await page.goto("/customize/skills");
     await expect(page.getByRole("list", { name: "심사 대기 목록" }).locator(`[data-review-skill="${name}"]`)).toBeVisible();
-    await page.goto("/customize/skills?view=store");
+    await page.goto("/customize/skills/explore");
     await expect(page.getByRole("list", { name: "새 스킬 목록" }).locator(`[data-store-skill="${name}"]`)).toHaveCount(0);
 
     await page.goto("/customize/skills");
@@ -36,7 +36,7 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
     expect((await neighbor.request.post("/api/auth/login", { data: { email: NEIGHBOR.email, password: SEED_PASSWORD } })).status()).toBe(200);
 
     // 이웃 조직의 탐색에 카드로 서고, 카드를 열어 「추가」하면 그 조직의 스킬 상세로 간다
-    await neighbor.goto("/customize/skills?view=store");
+    await neighbor.goto("/customize/skills/explore");
     await neighbor.getByRole("link", { name, exact: true }).first().click();
     await expect(neighbor).toHaveURL(/\/customize\/skills\/store\//);
     await expect(neighbor.getByRole("heading", { name })).toBeVisible();
@@ -45,7 +45,7 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
     await expect(neighbor.getByRole("heading", { name })).toBeVisible();
 
     // 추가한 뒤의 상세는 「추가됨」이다
-    await neighbor.goto("/customize/skills?view=store");
+    await neighbor.goto("/customize/skills/explore");
     await neighbor.getByRole("link", { name, exact: true }).first().click();
     await expect(neighbor.getByText("추가됨")).toBeVisible();
 });

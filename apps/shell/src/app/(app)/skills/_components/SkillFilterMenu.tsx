@@ -7,7 +7,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Filter } from "@os-playground/ui/icons";
 
-import { viewQuery, type ViewParams } from "@/components/customize/view";
+import { viewHref, type ViewParams } from "@/components/customize/view";
 
 const ALL = "";
 
@@ -20,7 +20,7 @@ export function SkillFilterMenu({ params }: { readonly params: ViewParams })
     {
         const { category: _category, ...rest } = params;
 
-        router.replace(`${pathname}${viewQuery(next === ALL ? rest : { ...rest, category: next })}`, { scroll: false });
+        router.replace(viewHref(pathname, next === ALL ? rest : { ...rest, category: next }), { scroll: false });
     };
 
     return (

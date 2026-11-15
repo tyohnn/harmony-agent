@@ -29,9 +29,9 @@ describe("사용자 지정 · 앱의 주소", () =>
             .toEqual(["/customize/skills", "/customize/skills/sk%201", "/customize/connectors", "/customize/connectors/notion", "/customize/templates", "/customize/templates/tp%201", "/customize/templates/tp-1/inject"]);
     });
 
-    it("스토어는 주소의 view 에 둔다", () =>
+    it("스토어(탐색)는 경로 끝의 /explore 에 둔다", () =>
     {
-        expect([paths.skills("store"), paths.connectors("store"), paths.apps("store")]).toEqual(["/customize/skills?view=store", "/customize/connectors?view=store", "/apps?view=store"]);
+        expect([paths.skills("store"), paths.connectors("store"), paths.apps("store")]).toEqual(["/customize/skills/explore", "/customize/connectors/explore", "/apps/explore"]);
     });
 
     it("앱 하나는 앱 아래에 선다", () =>

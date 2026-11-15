@@ -97,6 +97,15 @@ const nextConfig: NextConfig =
         ],
     }],
 
+    // 「탐색」(스토어) 보기는 경로 끝의 `/explore` 다(2026-11-15, `components/customize/view.ts`). 옛 질의 주소(`?view=store`)는 그리로 보내고,
+    // 함께 온 질의(`?q=` · `?sort=` …)는 Next 가 그대로 넘긴다
+    redirects: async () => ["/customize/skills", "/customize/connectors", "/customize/templates", "/apps"].map((source) => ({
+        source,
+        has: [{ type: "query" as const, key: "view", value: "store" }],
+        destination: `${source}/explore`,
+        permanent: false,
+    })),
+
     rewrites: async () => ({
         beforeFiles: [{
             source: "/:path((?!sandbox$).*)",
