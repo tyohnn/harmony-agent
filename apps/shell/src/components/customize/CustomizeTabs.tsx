@@ -12,10 +12,17 @@ import { paths } from "@/lib/paths";
  * 탭은 주소가 정한다. 탭을 바꾸면 보기(`?view=`)와 검색(`?q=`)은 새 탭의 처음으로 돌아간다.
  */
 const TABS = [
-    { label: "스킬", href: paths.skills(), base: "/customize/skills" },
-    { label: "커넥터", href: paths.connectors(), base: "/customize/connectors" },
-    { label: "팀 템플릿", href: paths.templates(), base: "/customize/templates" },
+    { tab: "skills", label: "스킬", href: paths.skills(), base: "/customize/skills" },
+    { tab: "connectors", label: "커넥터", href: paths.connectors(), base: "/customize/connectors" },
+    { tab: "templates", label: "팀 템플릿", href: paths.templates(), base: "/customize/templates" },
 ] as const;
+
+export type Tab = (typeof TABS)[number]["tab"];
+
+const isIn = (pathname: string, base: string): boolean => pathname === base || pathname.startsWith(`${base}/`);
+
+/** 주소가 가리키는 탭. 세 탭 밖이면 `undefined` 다 */
+export const tabOf = (pathname: string): Tab | undefined => TABS.find((entry) => isIn(pathname, entry.base))?.tab;
 
 export function CustomizeTabs()
 {
@@ -27,7 +34,7 @@ export function CustomizeTabs()
                 <Link
                     key={tab.base}
                     href={tab.href}
-                    aria-current={pathname === tab.base || pathname.startsWith(`${tab.base}/`) ? "page" : undefined}
+                    aria-current={isIn(pathname, tab.base) ? "page" : undefined}
                     className={cn(
                         "rounded-lg px-3 py-1.5 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground",
                     )}
