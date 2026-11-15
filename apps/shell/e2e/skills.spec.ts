@@ -62,7 +62,7 @@ test.describe("스킬", () =>
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
         // 「탐색」 보기: 게시된 앱에 든 스킬이 묶음마다 카드로 서고(없으면 빈 화면), 내가 만든 스킬 목록은 서지 않는다
-        await page.goto("/customize/skills?view=store");
+        await page.goto("/customize/skills/explore");
         await expect(page.getByRole("group", { name: "보기" }).getByRole("radio", { name: "탐색" }).or(page.getByRole("button", { name: "탐색" }))).toBeVisible();
         await expect(page.getByRole("list", { name: "직접 만든 스킬", exact: true })).toHaveCount(0);
 

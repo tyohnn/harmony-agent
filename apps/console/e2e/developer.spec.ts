@@ -163,7 +163,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("게시됨");
     await expect(page.getByRole("link", { name: "스토어에서 보기" })).toHaveAttribute("href", `${SHELL_URL}/apps/${appId}`);
 
-    await page.goto(`${SHELL_URL}/apps?view=store`);
+    await page.goto(`${SHELL_URL}/apps/explore`);
 
     const listed = page.getByRole("list", { name: "앱" }).locator(`[data-store-app="${appId}"]`);
 

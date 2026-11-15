@@ -11,10 +11,10 @@ import { spaceParam } from "./drive";
  */
 const enc = encodeURIComponent;
 
-/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
+/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 스토어(탐색)는 경로 끝의 `/explore` 이고, 없으면 내 항목이다 */
 export type CustomizeView = "store";
 
-const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
+const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}/explore`);
 
 /** 로그인 뒤 돌아갈 곳. 이 창 안의 경로만 받고 아니면 처음으로 간다(열린 넘겨주기를 막는다) */
 export const safeNext = (given: string | null | undefined): string =>

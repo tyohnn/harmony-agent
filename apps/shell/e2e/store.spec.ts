@@ -14,7 +14,7 @@ test.describe.configure({ mode: "serial" });
 test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
-    await page.goto("/customize/connectors?view=store");
+    await page.goto("/customize/connectors/explore");
 
     const notion = page.getByRole("list", { name: "커넥터" }).locator('[data-connector="notion"]');
 
