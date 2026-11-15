@@ -71,3 +71,6 @@ supabase/.env
 
 # 샌드박스에 싣는 실행기 묶음(scripts/build-runner.mjs 가 짓는다)
 packages/kernel/dist/
+
+# Next 의 SWC 플러그인 캐시
+.swc/
