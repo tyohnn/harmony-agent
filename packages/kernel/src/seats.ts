@@ -75,15 +75,23 @@ export const seatPlaces = (seat: string): SeatPlaces | undefined =>
     return { work: join(base, "work"), drive: join(base, "drive"), manifest: join(base, "drive-sync.json") };
 };
 
-/**
- * 자리의 작업 폴더를 마련한다. 없으면 본보기 저장소를 펼친다. 자리의 이름이 밖으로 나가면 `undefined` 다.
- * 샌드박스 실행기면 서버의 디스크에는 펼치지 않고 자리의 경로만 돌려준다(`plantsOnServer`)
- */
-export const prepareSeat = (root: string, seat: string): SeatPlaces | undefined =>
+/** 자리의 폴더와 서버가 그 작업 폴더를 펼칠지. 자리의 이름이 밖으로 나가거나 샌드박스 실행기면 펼치지 않는다(`plantsOnServer`) */
+const plantedSeat = (seat: string): { readonly places: SeatPlaces | undefined; readonly plant: boolean } =>
 {
     const places = seatPlaces(seat);
 
-    if (places !== undefined && plantsOnServer())
+    return { places, plant: places !== undefined && plantsOnServer() };
+};
+
+/**
+ * 자리의 작업 폴더를 마련한다. 없으면 본보기 저장소를 펼친다. 자리의 이름이 밖으로 나가면 `undefined` 다.
+ * 샌드박스 실행기면 서버의 디스크에는 펼치지 않고 자리의 경로만 돌려준다(`plantedSeat`)
+ */
+export const prepareSeat = (root: string, seat: string): SeatPlaces | undefined =>
+{
+    const { places, plant } = plantedSeat(seat);
+
+    if (places !== undefined && plant)
     {
         seedFolder(root, places.work);
     }
@@ -97,14 +105,18 @@ export const prepareSeat = (root: string, seat: string): SeatPlaces | undefined 
  */
 export const prepareSeatFrom = async (root: string, seat: string, seed: (() => Promise<Seed>) | undefined): Promise<SeatPlaces | undefined> =>
 {
-    if (seed === undefined)
+    const { places, plant } = plantedSeat(seat);
+
+    if (places === undefined || !plant)
     {
-        return prepareSeat(root, seat);
+        return places;
     }
 
-    const places = seatPlaces(seat);
-
-    if (places !== undefined && plantsOnServer())
+    if (seed === undefined)
+    {
+        seedFolder(root, places.work);
+    }
+    else
     {
         await seedFolderFrom(places.work, seed);
     }

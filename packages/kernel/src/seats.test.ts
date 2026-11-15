@@ -75,7 +75,9 @@ describe("자리의 폴더", () =>
         }
         finally
         {
-            vi.stubEnv("KERNEL_RUNNER", "");
+            vi.unstubAllEnvs();
+            vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
+            vi.stubEnv("KERNEL_SEATS", "");
         }
     });
 });
