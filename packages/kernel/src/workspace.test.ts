@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { seedFolder, seedsSample } from "./workspace";
+import { plantsOnServer, seedFolder, seedsSample } from "./workspace";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -36,6 +36,15 @@ describe("본보기 저장소 펼치기", () =>
             expect(existsSync(join(dir, "README.md"))).toBe(true);
             expect(execFileSync("git", ["rev-list", "--count", "HEAD"], { cwd: dir, encoding: "utf8" }).trim()).toBe("1");
         }
+    });
+
+    it("서버는 샌드박스 실행기(Vercel 의 기본)에서만 에이전트의 폴더를 제 디스크에 펼치지 않는다", () =>
+    {
+        expect(plantsOnServer({ KERNEL_RUNNER: "sandbox" })).toBe(false);
+        expect(plantsOnServer({ VERCEL: "1" })).toBe(false);
+        expect(plantsOnServer({ VERCEL: "1", KERNEL_RUNNER: "inline" })).toBe(true);
+        expect(plantsOnServer({ KERNEL_RUNNER: "process" })).toBe(true);
+        expect(plantsOnServer({})).toBe(true);
     });
 
     it("샌드박스로 실행되면(Vercel 의 기본 · KERNEL_RUNNER=sandbox) 서버는 본보기만 펼치고 git 저장소를 만들지 않는다", () =>

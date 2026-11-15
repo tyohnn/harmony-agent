@@ -9,7 +9,7 @@ import { ensureTenant, type KernelConfig } from "./config";
 import { driveFileHistory, listSpace, readDriveFile, type DriveCaller } from "./drive";
 import { chooseEnvironment } from "./environments";
 import { moveOldMemory } from "./memory-move";
-import { seedFolder } from "./workspace";
+import { plantsOnServer, seedFolder } from "./workspace";
 import { loggedAs } from "./failure";
 
 /**
@@ -136,7 +136,11 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     const home = join(homesDir(), id);
     const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name: storeName(spec.name), description: `「${spec.name.trim()}」(${agent.config.name})의 기억`, createdAt: now.toISOString() });
 
-    seedFolder(config.root, home, [`${MEMORY_DIR}/`]);
+    // ⚠ 샌드박스 실행기면 서버의 디스크에 홈을 펼치지 않는다(`plantsOnServer`). 옛 홈은 경로로만 남는다
+    if (plantsOnServer())
+    {
+        seedFolder(config.root, home, [`${MEMORY_DIR}/`]);
+    }
 
     const hired = await config.store.hire(config.tenantId, {
         id,

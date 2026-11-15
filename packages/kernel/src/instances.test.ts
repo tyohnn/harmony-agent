@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { blankConfig, withMcpChoice, withMcpServer, withoutAgentToolset, withSkill, withToolChoice } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
@@ -126,6 +126,25 @@ describe("정의와 인스턴스", () =>
         expect(readFileSync(join(first?.home ?? "", "README.md"), "utf8")).toBe("# 본보기\n");
         expect(existsSync(join(first?.home ?? "", ".memory"))).toBe(false);
         expect(await hire("00000000-0000-4000-8000-000000000000", { name: "없는 정의" }, config)).toBeUndefined();
+    });
+
+    it("샌드박스 실행기면 고용해도 서버의 디스크에 홈을 펼치지 않고 배포는 홈의 경로와 함께 선다", async () =>
+    {
+        const agent = await createAgent(blankConfig("샌드박스 비서"), config);
+
+        vi.stubEnv("KERNEL_RUNNER", "sandbox");
+
+        try
+        {
+            const hired = await hire(agent.id, { name: "샌드박스 비서" }, config);
+
+            expect(hired?.home).toBe(join(root, "homes", hired?.id ?? ""));
+            expect(existsSync(hired?.home ?? "")).toBe(false);
+        }
+        finally
+        {
+            vi.unstubAllEnvs();
+        }
     });
 
     it("인스턴스로 연 세션은 그 자리(배포 × DM)의 작업 폴더에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>

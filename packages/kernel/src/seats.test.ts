@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { localConfig } from "./config";
 import { placesOf } from "./registry";
-import { prepareSeat, seatDriveMirrors, seatPlaces, seatsDir } from "./seats";
+import { prepareSeat, prepareSeatFrom, seatDriveMirrors, seatPlaces, seatsDir } from "./seats";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
@@ -56,6 +56,29 @@ describe("자리의 폴더", () =>
         expect(readFileSync(join(seat?.work ?? "", "README.md"), "utf8")).toBe(readFileSync(join(root, "examples", "sample-project", "README.md"), "utf8"));
         expect(existsSync(join(seat?.work ?? "", ".git"))).toBe(true);
         expect(existsSync(seat?.drive ?? "")).toBe(false);
+    });
+
+    it("샌드박스 실행기면 서버의 디스크에는 작업 폴더를 펼치지 않고 자리의 경로만 돌려준다. 원본도 읽지 않는다", async () =>
+    {
+        vi.stubEnv("KERNEL_RUNNER", "sandbox");
+
+        try
+        {
+            const seed = vi.fn(async () => ({ files: [], message: "원본" }));
+            const seat = prepareSeat(root, "i3/dm:u1");
+            const fromSeed = await prepareSeatFrom(root, "i3/team:t1", seed);
+
+            expect(seat).toEqual(seatPlaces("i3/dm:u1"));
+            expect(fromSeed).toEqual(seatPlaces("i3/team:t1"));
+            expect(existsSync(join(scratch, "seats", "i3"))).toBe(false);
+            expect(seed).not.toHaveBeenCalled();
+        }
+        finally
+        {
+            vi.unstubAllEnvs();
+            vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
+            vi.stubEnv("KERNEL_SEATS", "");
+        }
     });
 });
 
