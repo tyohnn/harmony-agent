@@ -21,7 +21,7 @@ export function ExploreAddMenu({ params, what }: { readonly params: ViewParams; 
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => router.replace(`${pathname}${viewQuery({ ...params, view: "store" })}`, { scroll: false })}><Search aria-hidden />{`탐색에서 ${what} 찾기`}</DropdownMenuItem>
             </DropdownMenuContent>

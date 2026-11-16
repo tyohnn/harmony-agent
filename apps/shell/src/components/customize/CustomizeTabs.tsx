@@ -36,7 +36,7 @@ export function CustomizeTabs()
                     href={tab.href}
                     aria-current={isIn(pathname, tab.base) ? "page" : undefined}
                     className={cn(
-                        "rounded-lg px-3 py-1.5 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground",
+                        "inline-flex h-[var(--control-height-sm)] items-center rounded-lg px-3 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground",
                     )}
                 >
                     {tab.label}
