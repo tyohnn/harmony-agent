@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { SegmentedControl } from "@os-playground/ui/blocks/segmented-control";
 import { TableSearch } from "@os-playground/ui/blocks/table-search";
+import { cn } from "@os-playground/ui/lib/utils";
 
 import { viewQuery, type ViewParams } from "./view";
 
@@ -53,7 +54,7 @@ export function ViewSwitch({ params, label, storeLabel = "스토어", defaultVie
                 setText(next);
                 go({ ...params, query: next });
             }}
-            className={bar ? "w-72" : "w-64"}
+            className={cn("h-[var(--control-height-sm)]", bar ? "w-72" : "w-64")}
         />
     );
 

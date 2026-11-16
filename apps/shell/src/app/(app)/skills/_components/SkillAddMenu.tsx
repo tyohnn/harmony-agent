@@ -24,7 +24,7 @@ export function SkillAddMenu()
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
+                <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => router.push(paths.skillUpload())}><Upload aria-hidden />스킬 업로드</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setCreating(true)}><Pencil aria-hidden />스킬 만들기</DropdownMenuItem>
