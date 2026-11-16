@@ -15,6 +15,19 @@ const at = (minute: number): string => `2026-11-06T01:${String(minute).padStart(
 
 const content = (name: string): string => `---\nname: ${name}\ndescription: 설명\n---\n본문`;
 
+/** 조직 앱 하나를 세우고 그 번호를 돌려준다. 스킬은 조직 앱 하나에 든다(2026-11-16) */
+export const appIn = async (store: Store, tenantId: string, createdBy: string): Promise<string> =>
+{
+    const made = await store.createOrgApp(tenantId, { id: `a-${id().slice(0, 8)}`, name: "조직 앱", createdBy, createdAt: at(0) });
+
+    if (typeof made !== "object")
+    {
+        throw new Error(`조직 앱을 세우지 못했어요: ${String(made)}`);
+    }
+
+    return made.manifest.id;
+};
+
 /** 조직에 사람 하나를 세우고 그 번호를 돌려준다 */
 const person = async (store: Store, tenantId: string): Promise<string> => (await store.ensureMember(tenantId, { userId: id(), role: "member", name: "지수" })).userId;
 
@@ -34,28 +47,28 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         const store = await ready();
         const userId = await person(store, A);
         const name = `s-${id().slice(0, 8)}`;
-        const first = await store.createSkill(A, { id: id(), name, createdBy: userId, createdAt: at(1) });
+        const first = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name, createdBy: userId, createdAt: at(1) });
 
-        expect(first).toEqual({ id: typeof first === "object" ? first.id : "", tenantId: A, name, createdBy: userId, createdAt: at(1), archived: false });
-        expect(await store.createSkill(A, { id: id(), name, createdBy: userId, createdAt: at(2) })).toBe("name-taken");
+        expect(first).toEqual({ id: typeof first === "object" ? first.id : "", tenantId: A, appId: typeof first === "object" ? first.appId : "", name, createdBy: userId, createdAt: at(1), archived: false });
+        expect(await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name, createdBy: userId, createdAt: at(2) })).toBe("name-taken");
 
         if (typeof first === "object")
         {
             await store.archiveSkill(A, first.id);
         }
 
-        expect(await store.createSkill(A, { id: id(), name, createdBy: userId, createdAt: at(3) })).toBe("name-taken");
-        expect(typeof (await store.createSkill(B, { id: id(), name, createdBy: await person(store, B), createdAt: at(4) }))).toBe("object");
+        expect(await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name, createdBy: userId, createdAt: at(3) })).toBe("name-taken");
+        expect(typeof (await store.createSkill(B, { id: id(), appId: await appIn(store, B, await person(store, B)), name, createdBy: await person(store, B), createdAt: at(4) }))).toBe("object");
     });
 
     it("스킬을 만든 사람은 이 조직의 사람이어야 하고, 다른 조직의 스킬은 없는 것으로 답한다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
 
-        expect(await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: id(), createdAt: at(1) })).toBeUndefined();
+        expect(await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: id(), createdAt: at(1) })).toBeUndefined();
         expect(await store.getSkill(A, skillId)).toEqual(created);
         expect(await store.getSkill(B, skillId)).toBeUndefined();
         expect((await store.listSkills(B)).map((row) => row.id)).not.toContain(skillId);
@@ -68,7 +81,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         const store = await ready();
         const userId = await person(store, A);
         const coordinator = await coordinatorIn(store, A);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
         const human = await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "첫 설명", authoredBy: { type: "user", userId }, now: at(2) });
         const proposed = await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "고친 설명", authoredBy: coordinator, now: at(3) });
@@ -84,7 +97,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
     {
         const store = await ready();
         const userId = await person(store, A);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
         const file = (path: string, digit: string) => ({ path, size: 3, sha256: digit.repeat(64), mediaType: "text/markdown" });
         const first = await store.addSkillVersion(A, skillId, { files: [file("scripts/run.sh", "b"), file("SKILL.md", "a"), file("Z.md", "c")], content: content("a"), description: "설명", authoredBy: { type: "user", userId }, now: at(2) });
@@ -102,12 +115,12 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         const store = await ready();
         const userId = await person(store, A);
         const agent = await coordinatorIn(store, A);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
         const review = (status: SkillReview["status"], minute: number): SkillReview => ({ status, summary: "요약이에요.", findings: status === "passed" ? [] : [{ path: "SKILL.md", severity: "high", reason: "이유이에요." }], reviewer: "리뷰어", reviewedAt: at(minute) });
         const ofSkill = async (): Promise<ReadonlyArray<number>> => (await store.listUnreviewedSkillVersions(A, 1000)).filter((row) => row.skillId === skillId).map((row) => row.version);
         const otherUser = await person(store, B);
-        const other = await store.createSkill(B, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: otherUser, createdAt: at(1) });
+        const other = await store.createSkill(B, { id: id(), appId: await appIn(store, B, otherUser), name: `s-${id().slice(0, 8)}`, createdBy: otherUser, createdAt: at(1) });
         const otherId = typeof other === "object" ? other.id : "";
 
         await store.addSkillVersion(B, otherId, { files: [], content: content("a"), description: "설명", authoredBy: { type: "user", userId: otherUser }, now: at(2) });
@@ -139,7 +152,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
     {
         const store = await ready();
         const userId = await person(store, A);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
 
         await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: { type: "user", userId }, now: at(2) });
@@ -153,7 +166,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         const store = await ready();
         const userId = await person(store, A);
         const outsider = await coordinatorIn(store, B);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
 
         expect(await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: outsider, now: at(2) })).toBeUndefined();
@@ -166,7 +179,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         const store = await ready();
         const userId = await person(store, A);
         const coordinator = await coordinatorIn(store, A);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, userId), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
 
         await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: coordinator, now: at(2) });
@@ -187,7 +200,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
     {
         const store = await ready();
         const set = await setting(store, A);
-        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: set.userId, createdAt: at(1) });
+        const created = await store.createSkill(A, { id: id(), appId: await appIn(store, A, set.userId), name: `s-${id().slice(0, 8)}`, createdBy: set.userId, createdAt: at(1) });
         const skillId = typeof created === "object" ? created.id : "";
 
         await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: { type: "user", userId: set.userId }, now: at(2) });

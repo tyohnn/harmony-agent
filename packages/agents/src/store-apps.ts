@@ -62,5 +62,6 @@ export interface AppLedgerStore
     getAppInstallation(tenantId: string, appId: string): Promise<AppInstallation | undefined>;
     /** 그 테넌트가 설치한 앱. 처음 설치한 턴이고, 같은 때면 앱 번호 차례다 */
     listAppInstallations(tenantId: string): Promise<ReadonlyArray<AppInstallation>>;
+    /** 설치를 삭제한다. 없거나 조직 앱(출처 `org`)이면 `false` 다. 조직 앱은 삭제하지 않고 보관한다(`archiveOrgApp`, 2026-11-16) */
     deleteAppInstallation(tenantId: string, appId: string): Promise<boolean>;
 }

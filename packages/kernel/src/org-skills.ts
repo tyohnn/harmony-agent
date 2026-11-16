@@ -1,6 +1,9 @@
 import {
+    canEditAppSkills,
     canManageSkill,
     frontmatterOf,
+    orgAppIdFor,
+    orgAppOf,
     currentVersionOf,
     decideRefusal,
     decideVerdict,
@@ -78,8 +81,38 @@ export const orgSkillDetail = async (id: string, config: KernelConfig): Promise<
     return { ...(await summarize(skill, config)), versions: (await config.store.listSkillVersions(config.tenantId, id)).map((version) => ({ ...version, files: skillFilesOf(version) })) };
 };
 
-/** 스킬을 세우고 첫 버전을 올린다. 사람만 한다. 글이 서지 않으면 스킬도 세우지 않는다 */
-export const createOrgSkill = async (name: string, upload: SkillUpload, config: KernelConfig, now: Date = new Date()): Promise<SkillOutcome<SkillDetail>> =>
+/**
+ * 스킬이 들 조직 앱(2026-11-16). `into` 를 주면 그 조직 앱이어야 하고 호출한 사람이 그 앱의 스킬을 고칠 수 있어야 한다(`canEditAppSkills`).
+ * 주지 않으면 스킬 이름으로 조직 앱 하나를 새로 세운다(지난 「독립 스킬 만들기」와 스킬 스토어에서 추가하기의 길).
+ */
+const appFor = async (name: string, skillId: string, into: string | undefined, config: KernelConfig, author: string, now: Date): Promise<SkillOutcome<string>> =>
+{
+    if (into !== undefined)
+    {
+        const installed = await config.store.getAppInstallation(config.tenantId, into);
+        const app = installed === undefined ? undefined : orgAppOf(installed);
+
+        if (app === undefined)
+        {
+            return refused("스킬을 넣을 앱을 찾지 못했어요.", 404);
+        }
+
+        return canEditAppSkills({ kind: "org", app }, config.principal) ? { ok: true, value: app.id } : refused("이 앱에는 스킬을 더할 수 없어요.", 403);
+    }
+
+    const taken = (await config.store.listAppInstallations(config.tenantId)).map((row) => row.manifest.id);
+    const made = await config.store.createOrgApp(config.tenantId, { id: orgAppIdFor(name, skillId, taken), name, createdBy: author, createdAt: now.toISOString() });
+
+    if (made === "id-taken")
+    {
+        return refused("같은 번호의 앱이 막 생겼어요. 다시 만들어 주세요.", 409);
+    }
+
+    return made === undefined ? refused("이 조직의 사람만 스킬을 만들 수 있어요.", 403) : { ok: true, value: made.manifest.id };
+};
+
+/** 스킬을 세우고 첫 버전을 올린다. 사람만 한다. 글이 서지 않으면 스킬도 세우지 않는다. `into` 는 스킬이 들 조직 앱이다(`appFor`) */
+export const createOrgSkill = async (name: string, upload: SkillUpload, config: KernelConfig, now: Date = new Date(), into?: string): Promise<SkillOutcome<SkillDetail>> =>
 {
     await ensureTenant(config);
 
@@ -103,7 +136,21 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
         return refused("파일을 두지 못했어요. 다시 업로드해 주세요.", 409);
     }
 
-    const created = await config.store.createSkill(config.tenantId, { id: crypto.randomUUID(), name, createdBy: author.userId, createdAt: now.toISOString() });
+    // ⚠ 이름이 쓰였으면 앱을 세우기 전에 거절한다. 빈 조직 앱이 남지 않게 한다
+    if ((await config.store.listSkills(config.tenantId, { archived: true })).some((skill) => skill.name === name))
+    {
+        return refused(`「${name}」 이름의 스킬이 이미 있어요. 보관한 스킬의 이름도 쓸 수 없어요.`, 409);
+    }
+
+    const skillId = crypto.randomUUID();
+    const app = await appFor(name, skillId, into, config, author.userId, now);
+
+    if (!app.ok)
+    {
+        return app;
+    }
+
+    const created = await config.store.createSkill(config.tenantId, { id: skillId, appId: app.value, name, createdBy: author.userId, createdAt: now.toISOString() });
 
     if (created === "name-taken")
     {

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
 import type { AppGrant } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -129,7 +129,10 @@ export const fileStore = (dir: string): Store =>
         const teams = withSlugs(loaded.teams ?? {});
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
 
-        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants }, {
+        // ⚠ 조직 앱 전(2026-11-16)에 적은 독립 스킬은 앱이 없다. 스킬마다 조직 앱 하나로 옮기고 끈 줄의 옛 이름을 바꾼다. 열 때마다 같고, 다음 쓰기에서 파일에 남는다
+        const moved = withOrgApps({ appInstallations: loaded.appInstallations ?? {}, orgSkills: loaded.orgSkills ?? {}, turnedOff: loaded.turnedOff ?? {} });
+
+        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, ...moved }, {
             turnShelf: shelf,
             save: (state) =>
             {

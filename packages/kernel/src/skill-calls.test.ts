@@ -24,7 +24,7 @@ describe("스킬 호출 기록", () =>
     {
         const ledger = memoryStore();
         const tenantId = crypto.randomUUID();
-        const skill = { id: crypto.randomUUID(), tenantId, name: "korean-commit", createdBy: person.kind === "person" ? person.userId : "", createdAt: new Date().toISOString(), archived: false };
+        const skill = { id: crypto.randomUUID(), tenantId, appId: "korean-commit", name: "korean-commit", createdBy: person.kind === "person" ? person.userId : "", createdAt: new Date().toISOString(), archived: false };
         const store = { listSkills: async () => [skill], recordSkillCall: ledger.recordSkillCall, getAppInstallation: async (_tenantId: string, appId: string) => (appId === "todo" ? ({ id: "todo" } as never) : undefined) };
         const config = { tenantId, principal: person, store };
         const at = new Date().toISOString();

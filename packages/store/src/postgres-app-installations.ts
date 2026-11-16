@@ -1,4 +1,4 @@
-import type { AppInstallation, AppManifest, InstallationSource } from "@os-playground/apps";
+import type { AppInstallation, InstallationSource, StoredManifest } from "@os-playground/apps";
 import type { Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
@@ -13,7 +13,7 @@ interface InstallationRow
 {
     tenant_id: string;
     app_id: string;
-    manifest: AppManifest;
+    manifest: StoredManifest;
     source: InstallationSource | null;
     installed_at: Date;
     updated_at: Date;
@@ -57,5 +57,6 @@ export const postgresAppInstallations = ({ rows }: Database): Pick<Store, Instal
     listAppInstallations: async (tenantId) =>
         (await rows<InstallationRow>("select * from os.app_installation where tenant_id = $1 order by installed_at, app_id collate \"C\"", [tenantId])).map(toInstallation),
     deleteAppInstallation: async (tenantId, appId) =>
-        (await rows<{ app_id: string }>("delete from os.app_installation where tenant_id = $1 and app_id = $2 returning app_id", [tenantId, appId])).length > 0,
+        // ⚠ 조직 앱은 지우지 않는다(2026-11-16). 스킬의 외래 키(`on delete restrict`)가 던지기 전에 조건으로 거른다
+        (await rows<{ app_id: string }>("delete from os.app_installation where tenant_id = $1 and app_id = $2 and coalesce(source ->> 'kind', '') <> 'org' returning app_id", [tenantId, appId])).length > 0,
 });
