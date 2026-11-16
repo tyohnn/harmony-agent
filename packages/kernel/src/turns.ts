@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TurnOptions } from "@os-playground/session";
+import type { SessionRecord } from "@os-playground/agents";
+import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Places, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
 import { saveAttachments, type Upload } from "./attachments";
@@ -15,7 +16,7 @@ import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
 import { recordDmThreadTurn, wakeDmOnNotes } from "./dm-threads";
 import { recordCommentTurn } from "./widget-comment-calls";
-import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
+import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type InstanceBinding, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import { sessionSetting } from "./session-spec";
 import type { RunContext } from "./run";
@@ -299,6 +300,27 @@ export interface StartOptions
     readonly run?: true;
 }
 
+/** 적은 세션의 작업 자리와 배포를 마련한다. 실물 모드에서 환경이 저장소를 선택했으면 펼치지 않는다 */
+const prepareOpened = async (config: KernelConfig, record: SessionRecord, id: string, seatName: string | undefined): Promise<{ readonly places: Places; readonly instance: InstanceBinding | undefined }> =>
+{
+    const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
+
+    // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
+    //    재생은 실물 턴이 오지 않으니 지금처럼 편다
+    const fromRepository = config.mode === "real" && await seedForSession({ id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }) }, config) !== undefined;
+
+    if (!fromRepository && record.instanceId === undefined)
+    {
+        prepareWorkspace(config.root, id);
+    }
+    else if (!fromRepository && seatName !== undefined)
+    {
+        prepareSeat(config.root, seatName);
+    }
+
+    return { places, instance };
+};
+
 /** 세션을 연다. 턴은 실행하지 않는다. 머리의 첫 메시지는 `prompt` 다 */
 const openSession = async (prompt: string, config: KernelConfig, options: StartOptions): Promise<LiveSession> =>
 {
@@ -317,20 +339,14 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(dm === true ? { dm } : {}), ...(dmThread === undefined ? {} : { dmThread }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
-    const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
-
-    // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
-    //    재생은 실물 턴이 오지 않으니 지금처럼 편다
-    const fromRepository = config.mode === "real" && await seedForSession({ id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }) }, config) !== undefined;
-
-    if (!fromRepository && record.instanceId === undefined)
+    // ⚠ 적은 뒤 자리 · 작업 폴더를 마련하다 실패하면 적은 세션을 삭제하고 다시 던진다. 이벤트 없는 세션이 남으면 DM 이 그 세션으로 이어져 화면이 빈 대화만 기다린다(2026-11-16)
+    const prepared = await prepareOpened(config, record, id, seatName).catch(async (error: unknown) =>
     {
-        prepareWorkspace(config.root, id);
-    }
-    else if (!fromRepository && seatName !== undefined)
-    {
-        prepareSeat(config.root, seatName);
-    }
+        await config.store.deleteSession(config.tenantId, id).catch((cleanup: unknown) => console.error(`[kernel] 열다가 멈춘 세션을 삭제하지 못했어요(${id})`, cleanup));
+
+        throw error;
+    });
+    const { places, instance } = prepared;
 
     const session: LiveSession = {
         id,

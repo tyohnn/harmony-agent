@@ -165,6 +165,29 @@ describe("DM 은 대화 하나다", () =>
         expect(answers).toEqual(["맑아요", "천만에요"]);
     });
 
+    it("자리의 작업 폴더를 마련하지 못해 DM 을 열지 못하면 적은 세션을 남기지 않는다. 다음 메시지가 빈 세션으로 이어지지 않는다", async () =>
+    {
+        const agent = await createAgent(blankConfig("기록원"), jisu, NOW);
+        const keeper = (await hire(agent.id, { name: "기록원" }, jisu, NOW))?.id ?? "";
+        const blocked = join(root, "seats-blocked");
+        const seats = process.env.KERNEL_SEATS;
+
+        // ⚠ 자리의 뿌리를 파일로 두어 그 아래에 폴더를 만들지 못하게 한다. 운영의 쓸 수 없는 홈 폴더(ENOENT)를 흉내 낸다
+        writeFileSync(blocked, "");
+        process.env.KERNEL_SEATS = blocked;
+
+        try
+        {
+            await expect(sendToDm(keeper, said("이번 주 할 일 정리해 줘"), jisu)).rejects.toThrow();
+        }
+        finally
+        {
+            process.env.KERNEL_SEATS = seats;
+        }
+
+        expect(await dmSessionOf(keeper, jisu)).toBeUndefined();
+    });
+
     it("없는 배포에게는 DM 을 열지 않는다", async () =>
     {
         expect(await sendToDm("없는-배포", said("안녕"), jisu)).toBe("missing");
