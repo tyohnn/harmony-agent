@@ -144,6 +144,12 @@ export const installApp = async (input: unknown, config: KernelConfig, now: Date
 {
     const result = decodeManifest(input);
 
+    // ⚠ 조직 앱(2026-11-16)은 매니페스트로 덮지 않는다. 같은 번호로 붙여 넣으면 조직 앱의 스킬이 엉뚱한 서버의 앱에 든다
+    if (result.ok && source?.kind !== "org" && (await config.store.getAppInstallation(config.tenantId, result.manifest.id))?.source?.kind === "org")
+    {
+        return { ok: false, reason: `이미 같은 번호(${result.manifest.id})의 조직 앱이 있어요. 다른 번호로 설치해 주세요.` };
+    }
+
     if (result.ok)
     {
         await importLegacyApps(config);

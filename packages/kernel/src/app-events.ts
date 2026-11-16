@@ -315,7 +315,8 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
  */
 export const removeApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
 {
-    if ((await getApp(appId, config)) === undefined)
+    // ⚠ 조직 앱(2026-11-16)은 삭제하지 않고 보관한다(`archiveOrgApp`). 커넥터를 이은 조직 앱의 연결도 여기서 걷지 않는다
+    if ((await getApp(appId, config)) === undefined || (await config.store.getAppInstallation(config.tenantId, appId))?.source?.kind === "org")
     {
         return false;
     }

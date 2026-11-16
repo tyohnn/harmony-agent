@@ -180,6 +180,8 @@ export type { CaseAdd, EvalRunView, EvalSet, RunStart } from "./app-evals";
 export { evalRunnerFor, realRunner, scriptedRunner } from "./eval-runners";
 export type { CaseRunner } from "./eval-runners";
 export { answerProxy } from "./turn-proxy";
+export { archiveOrgApp, attachAppConnector, createOrgApp, ORG_APP_NAME_LIMIT, orgAppIn } from "./org-apps";
+export type { AttachInput, OrgAppOutcome } from "./org-apps";
 export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail, orgSkillFile } from "./org-skills";
 export type { SkillUpload, UploadedFile } from "./skill-folders";
 export type { SkillDetail, SkillOutcome, SkillSummary } from "./org-skills";
