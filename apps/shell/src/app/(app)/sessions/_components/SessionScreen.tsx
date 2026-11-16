@@ -62,7 +62,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
     const { id, summary, memory, browser } = page;
     const { startedAt, environment, dmKind } = summary;
     const router = useRouter();
-    const { events, lost } = useSessionEvents(id);
+    const { events, lost, ready } = useSessionEvents(id);
     const viewer = useViewer();
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
@@ -280,7 +280,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
         <div className="flex h-full min-h-0 flex-col">
             <SessionHeader
                 title={title ?? first?.text ?? "세션"}
-                pending={title === null && events.length === 0 && !lost}
+                pending={title === null && events.length === 0 && !lost && !ready}
                 {...(instance === null ? {} : { note: instance.note })}
                 open={open}
                 rail={railShown}
@@ -294,7 +294,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 extra={<DmHeaderExtra kind={dmKind} threadId={id} threadCount={threads.length} threadsOpen={open.has("threads")} done={threadDone(events.map((timed) => timed.event))} onToggleThreads={() => toggle("threads")} />}
             />
             <StagePane>
-                {events.length === 0 && !lost
+                {events.length === 0 && !lost && !ready
                     ? <TranscriptPending />
                     : (
                     <Transcript

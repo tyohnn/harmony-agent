@@ -21,12 +21,15 @@ export interface SessionEvents
     readonly events: ReadonlyArray<TimedEvent>;
     /** 흐름이 닫혀 다시 붙지 못한다. 세션이 없을 때(404) 그렇다 */
     readonly lost: boolean;
+    /** 서버가 지난 이벤트를 다 보냈다(`event: ready`). 이벤트가 없는 세션도 이때부터 빈 대화로 선다 */
+    readonly ready: boolean;
 }
 
 export const useSessionEvents = (id: string): SessionEvents =>
 {
     const [events, setEvents] = useState<ReadonlyArray<TimedEvent>>([]);
     const [lost, setLost] = useState(false);
+    const [ready, setReady] = useState(false);
 
     useEffect(() =>
     {
@@ -43,6 +46,8 @@ export const useSessionEvents = (id: string): SessionEvents =>
             }
         };
 
+        source.addEventListener("ready", () => setReady(true));
+
         source.onerror = () =>
         {
             if (source.readyState === EventSource.CLOSED)
@@ -54,5 +59,5 @@ export const useSessionEvents = (id: string): SessionEvents =>
         return () => source.close();
     }, [id]);
 
-    return { events, lost };
+    return { events, lost, ready };
 };
