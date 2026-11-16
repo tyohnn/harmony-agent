@@ -280,8 +280,9 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await page.locator(`[data-connector="${slug}"]`).getByRole("link", { name: "할 일 카드" }).click();
     await expect(page).toHaveURL(`${SHELL_URL}/customize/connectors/${slug}`);
     await expect(page.getByRole("region", { name: "도구" })).toContainText("할 일 카드 보기");
+    await page.getByRole("button", { name: "설치하기" }).click();
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "연결 상태" })).toBeVisible();
 
     await page.goto(`${SHELL_URL}/apps`);
     await expect(page.locator(`[data-app="${slug}"]`)).toContainText("할 일 카드");
