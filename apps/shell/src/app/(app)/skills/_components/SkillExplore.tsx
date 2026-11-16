@@ -13,7 +13,7 @@ import { LogoTile } from "@/components/apps/LogoTile";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
 import { logoSrc } from "@/lib/store";
-import { viewQuery, type ViewParams } from "@/components/customize/view";
+import { CUSTOMIZE_VIEW, viewQuery, type ViewParams } from "@/components/customize/view";
 
 import type { StoreSkills } from "../_lib/loadSkills";
 
@@ -166,7 +166,7 @@ export function SkillExplore({ params, pathname, data }: { readonly params: View
                         <h2 className="text-[length:var(--ui-text-base)] font-medium">{section.title}</h2>
                         {section.all.length <= EXPLORE_LIMIT
                             ? null
-                            : <Link href={`${pathname}${viewQuery({ ...params, section: section.key })}`} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] hover:underline">모두 보기<ArrowRight className="size-4" aria-hidden /></Link>}
+                            : <Link href={`${pathname}${viewQuery({ ...params, section: section.key }, CUSTOMIZE_VIEW)}`} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] hover:underline">모두 보기<ArrowRight className="size-4" aria-hidden /></Link>}
                     </div>
                     <CardGrid label={`${section.title} 목록`} skills={section.all.slice(0, EXPLORE_LIMIT)} />
                 </section>

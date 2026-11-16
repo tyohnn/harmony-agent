@@ -292,7 +292,7 @@ function Detail({ page }: { readonly page: StoreAppPage })
     return (
         <ScreenFrame
             title={app.displayName}
-            {...(skillsMode ? { back: { label: "스킬", href: paths.skills("store") } } : {})}
+            {...(skillsMode ? { back: { label: "스킬", href: paths.skills() } } : {})}
             actions={skillsMode ? <>{copyLink}{main}</> : main}
         >
             <div className="-mt-3 flex items-center gap-3">

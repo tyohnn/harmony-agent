@@ -53,7 +53,7 @@ function Frame({ name, subtitle, actions, children, pending = false }: { readonl
                 <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-8 pb-8">
                     <nav aria-label="이동 경로" className="mb-3 flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
                         <MobileSidebarTrigger />
-                        <Link href={paths.skills()} className="shrink-0 text-muted-foreground hover:text-foreground">스킬</Link>
+                        <Link href={paths.skills("mine")} className="shrink-0 text-muted-foreground hover:text-foreground">스킬</Link>
                         <span className="text-muted-foreground">/</span>
                         <span className="truncate">{name}</span>
                     </nav>
@@ -92,7 +92,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
 
     if (page.kind === "missing")
     {
-        return <EmptyState className="h-full" title="스킬이 없어요" description="삭제됐거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.skills()} />}>조직 스킬 보기</Button>} />;
+        return <EmptyState className="h-full" title="스킬이 없어요" description="삭제됐거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.skills("mine")} />}>조직 스킬 보기</Button>} />;
     }
 
     if (page.kind === "failed")
@@ -154,7 +154,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
 
                                     if (sent.ok)
                                     {
-                                        router.push(paths.skills());
+                                        router.push(paths.skills("mine"));
                                     }
                                     else
                                     {

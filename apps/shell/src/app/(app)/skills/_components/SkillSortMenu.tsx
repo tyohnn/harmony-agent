@@ -6,7 +6,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { ArrowUpDown } from "@os-playground/ui/icons";
 
-import { viewQuery, type ViewParams } from "@/components/customize/view";
+import { CUSTOMIZE_VIEW, viewQuery, type ViewParams } from "@/components/customize/view";
 
 import { STORE_SORTS, type StoreSort } from "./storeSkills";
 
@@ -20,7 +20,7 @@ export function SkillSortMenu({ params }: { readonly params: ViewParams })
     {
         const { sort: _sort, ...rest } = params;
 
-        router.replace(`${pathname}${viewQuery(next === "installs" ? rest : { ...rest, sort: next })}`, { scroll: false });
+        router.replace(`${pathname}${viewQuery(next === "installs" ? rest : { ...rest, sort: next }, CUSTOMIZE_VIEW)}`, { scroll: false });
     };
 
     return (

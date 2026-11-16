@@ -1,9 +1,18 @@
 import { STORE_CATEGORIES } from "@os-playground/apps";
 
-/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색을 주소(`?view=store&q=`)에서 읽는다. 알 수 없는 값은 내 항목 · 빈 검색이다 */
+/** 「내 항목 / 스토어」 가운데 하나 */
+export type View = "mine" | "store";
+
+/**
+ * 사용자 지정(스킬 · 커넥터 · 팀 템플릿)은 탐색이 처음 보기이고 앱 화면은 내 항목이 처음 보기다. 주소에 `?view=` 가 없으면 그 화면의 처음 보기이고,
+ * 처음이 아닌 쪽을 고르면 주소에 적힌다(`?view=mine` · `?view=store`).
+ */
+export const CUSTOMIZE_VIEW: View = "store";
+
+/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색을 주소(`?view=&q=`)에서 읽는다. 알 수 없는 값은 그 화면의 처음 보기 · 빈 검색이다 */
 export interface ViewParams
 {
-    readonly view: "mine" | "store";
+    readonly view: View;
     readonly query: string;
     /** 탐색의 정렬(`?sort=`). 설치 많은 순이 처음이라 적지 않으면 그것이다 */
     readonly sort?: "popular" | "recent" | "name";
@@ -13,22 +22,22 @@ export interface ViewParams
     readonly category?: string;
 }
 
-export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined; readonly sort?: string | undefined; readonly section?: string | undefined; readonly category?: string | undefined }): ViewParams => ({
-    view: search.view === "store" ? "store" : "mine",
+export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined; readonly sort?: string | undefined; readonly section?: string | undefined; readonly category?: string | undefined }, fallback: View = "mine"): ViewParams => ({
+    view: search.view === "store" || search.view === "mine" ? search.view : fallback,
     query: search.q ?? "",
     ...(search.sort === "popular" || search.sort === "recent" || search.sort === "name" ? { sort: search.sort } : {}),
     ...(search.section === "new" || search.section === "popular" ? { section: search.section } : {}),
     ...(search.category !== undefined && (STORE_CATEGORIES as ReadonlyArray<string>).includes(search.category) ? { category: search.category } : {}),
 });
 
-/** 보기와 검색을 주소 뒤의 질의로 접는다. 내 항목 · 빈 검색은 적지 않는다 */
-export const viewQuery = (params: ViewParams): string =>
+/** 보기와 검색을 주소 뒤의 질의로 접는다. 그 화면의 처음 보기(`fallback`) · 빈 검색은 적지 않는다 */
+export const viewQuery = (params: ViewParams, fallback: View = "mine"): string =>
 {
     const query = new URLSearchParams();
 
-    if (params.view === "store")
+    if (params.view !== fallback)
     {
-        query.set("view", "store");
+        query.set("view", params.view);
     }
 
     if (params.query !== "")

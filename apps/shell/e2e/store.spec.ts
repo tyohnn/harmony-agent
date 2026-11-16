@@ -14,7 +14,7 @@ test.describe.configure({ mode: "serial" });
 test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
-    await page.goto("/customize/connectors?view=store");
+    await page.goto("/customize/connectors");
 
     const notion = page.getByRole("list", { name: "커넥터" }).locator('[data-connector="notion"]');
 
@@ -95,7 +95,7 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
     expect(renamed).toMatchObject({ id: second?.id, name: "리니어 · 개인 계정" });
 });
 
-const TABLE = "/customize/connectors";
+const TABLE = "/customize/connectors?view=mine";
 const DETAIL = /\/customize\/connectors\/notion$/;
 
 test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르면 상세의 안 붙은 버전이 서며, 칸의 단추는 상세로 보내지 않는다", async ({ page }) =>

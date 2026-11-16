@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { ConnectorsView } from "@/components/customize/CustomizeViews";
-import { viewParamsOf } from "@/components/customize/view";
+import { CUSTOMIZE_VIEW, viewParamsOf } from "@/components/customize/view";
 import { PageTransition } from "@/components/screen/PageTransition";
 import { StoreCardsPending } from "@/app/(app)/apps/store/_components/StoreCardsPending";
 import { loadConnectorsData } from "@/app/(app)/apps/_lib/loadConnectors";
@@ -17,7 +17,7 @@ export default function ConnectorsPage({ searchParams }: { readonly searchParams
 
 async function Connectors({ searchParams }: { readonly searchParams: Promise<{ view?: string; q?: string }> })
 {
-    const { view } = viewParamsOf(await searchParams);
+    const { view } = viewParamsOf(await searchParams, CUSTOMIZE_VIEW);
 
     return <ConnectorsView searchParams={searchParams} data={await loadConnectorsData(view)} />;
 }

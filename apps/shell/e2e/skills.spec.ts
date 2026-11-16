@@ -57,12 +57,12 @@ test.describe("스킬", () =>
         await expect(page.getByText("지금 버전", { exact: true })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skill.png") });
 
-        await page.goto("/customize/skills");
+        await page.goto("/customize/skills?view=mine");
         await expect(page.getByRole("list", { name: "직접 만든 스킬", exact: true }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
         // 「탐색」 보기: 게시된 앱에 든 스킬이 묶음마다 카드로 서고(없으면 빈 화면), 내가 만든 스킬 목록은 서지 않는다
-        await page.goto("/customize/skills?view=store");
+        await page.goto("/customize/skills");
         await expect(page.getByRole("group", { name: "보기" }).getByRole("radio", { name: "탐색" }).or(page.getByRole("button", { name: "탐색" }))).toBeVisible();
         await expect(page.getByRole("list", { name: "직접 만든 스킬", exact: true })).toHaveCount(0);
 
@@ -83,7 +83,7 @@ test.describe("스킬", () =>
     {
         const name = `e2e-folder-${Date.now()}`;
 
-        await page.goto("/customize/skills");
+        await page.goto("/customize/skills?view=mine");
         await page.getByRole("button", { name: "추가" }).click();
         await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);

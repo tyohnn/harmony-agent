@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { viewParamsOf, viewQuery } from "./view";
+import { CUSTOMIZE_VIEW, viewParamsOf, viewQuery } from "./view";
 
 describe("내 항목 / 스토어의 주소", () =>
 {
@@ -16,6 +16,22 @@ describe("내 항목 / 스토어의 주소", () =>
         expect(viewQuery({ view: "mine", query: "" })).toBe("");
         expect(viewQuery({ view: "store", query: "" })).toBe("?view=store");
         expect(viewQuery({ view: "mine", query: "a b" })).toBe("?q=a+b");
+    });
+
+    it("사용자 지정은 view 가 없거나 알 수 없으면 탐색이고 내 항목은 ?view=mine 으로 적는다", () =>
+    {
+        expect(viewParamsOf({}, CUSTOMIZE_VIEW)).toEqual({ view: "store", query: "" });
+        expect(viewParamsOf({ view: "other" }, CUSTOMIZE_VIEW)).toEqual({ view: "store", query: "" });
+        expect(viewParamsOf({ view: "mine" }, CUSTOMIZE_VIEW)).toEqual({ view: "mine", query: "" });
+        expect(viewQuery({ view: "store", query: "" }, CUSTOMIZE_VIEW)).toBe("");
+        expect(viewQuery({ view: "mine", query: "" }, CUSTOMIZE_VIEW)).toBe("?view=mine");
+        expect(viewQuery({ view: "store", query: "a b", sort: "name" }, CUSTOMIZE_VIEW)).toBe("?q=a+b&sort=name");
+    });
+
+    it("앱 화면은 view 가 없으면 내 항목이다", () =>
+    {
+        expect(viewParamsOf({ view: "store" })).toEqual({ view: "store", query: "" });
+        expect(viewParamsOf({ view: "mine" })).toEqual({ view: "mine", query: "" });
     });
 
     it("정렬과 펼친 묶음은 알려진 값만 읽고 처음 값은 적지 않는다", () =>
