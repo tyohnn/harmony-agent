@@ -23,7 +23,7 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
-    const body = await readUpload(request, "스킬 이름과 SKILL.md 를 적어 주세요.");
+    const body = await readUpload(request, "스킬 이름과 SKILL.md를 적어 주세요.");
 
     if (!body.ok || body.name === undefined)
     {
