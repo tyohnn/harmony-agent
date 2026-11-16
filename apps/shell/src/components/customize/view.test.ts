@@ -31,4 +31,12 @@ describe("내 항목 / 스토어의 주소", () =>
         expect(viewParamsOf({ category: "아무거나" })).toEqual({ view: "mine", query: "" });
         expect(viewQuery({ view: "store", query: "", category: "디자인" })).toBe("?view=store&category=%EB%94%94%EC%9E%90%EC%9D%B8");
     });
+
+    it("화면의 기본 보기가 탐색이면 주소에 보기가 없을 때 탐색이고, 내 항목은 ?view=mine 으로 적는다", () =>
+    {
+        expect(viewParamsOf({}, "store")).toEqual({ view: "store", query: "" });
+        expect(viewParamsOf({ view: "mine" }, "store")).toEqual({ view: "mine", query: "" });
+        expect(viewQuery({ view: "store", query: "" }, "store")).toBe("");
+        expect(viewQuery({ view: "mine", query: "" }, "store")).toBe("?view=mine");
+    });
 });

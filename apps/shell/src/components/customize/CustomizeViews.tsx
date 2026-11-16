@@ -1,7 +1,7 @@
 "use client";
 
 import { use } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Layers } from "@os-playground/ui/icons";
@@ -22,7 +22,7 @@ import type { TemplateRow } from "@/lib/templatesApi";
 
 import { SkillTools } from "./SkillTools";
 import { ViewSwitch } from "./ViewSwitch";
-import { viewParamsOf } from "./view";
+import { viewParamsOf, viewQuery } from "./view";
 
 /**
  * 스킬 · 커넥터 · 앱 세 화면의 「내 항목 / 스토어」. 페이지가 `searchParams` 의 약속을 기다리지 않고 넘기면 여기서 `use()` 로 읽는다.
@@ -52,7 +52,9 @@ export function TemplatesView({ searchParams, templates }: { readonly searchPara
 export function AppsView({ searchParams, data }: { readonly searchParams: Search; readonly data: AppsData })
 {
     const params = viewParamsOf(use(searchParams), "store");
-    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" storeLabel="탐색" defaultView="store"><InstallAppButton /></ViewSwitch></AppsBar>;
+    const router = useRouter();
+    const pathname = usePathname();
+    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" storeLabel="탐색" defaultView="store"><InstallAppButton {...(params.view === "mine" ? { onExplore: () => router.replace(`${pathname}${viewQuery({ ...params, view: "store" }, "store")}`, { scroll: false }) } : {})} /></ViewSwitch></AppsBar>;
 
     return data.kind === "mine"
         ? <AppsScreen toolbar={toolbar} apps={data.apps} />

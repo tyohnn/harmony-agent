@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Blocks, MoreActions, Plus, Trash } from "@os-playground/ui/icons";
+import { Blocks, ChevronDown, MoreActions, Plus, Search, Trash } from "@os-playground/ui/icons";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import type { ConnectionInfo } from "@/components/apps/connection";
@@ -190,14 +190,23 @@ function AppRow({ app, connection, onManage, onRemove }: { readonly app: Install
     );
 }
 
-/** 「앱 설치」 단추와 그 창. 내 항목과 탐색의 머리가 같은 단추를 세워 두 보기 사이에서 줄이 밀리지 않는다 */
-export function InstallAppButton()
+/**
+ * 검색 오른쪽 끝의 「+ 추가」 메뉴(스킬 · 커넥터와 같은 자리 · 같은 모양)와 매니페스트로 앱을 설치하는 창.
+ * 내 항목과 탐색의 머리가 같은 메뉴를 세워 두 보기 사이에서 줄이 밀리지 않는다. `onExplore` 는 탐색 밖에서만 준다.
+ */
+export function InstallAppButton({ onExplore }: { readonly onExplore?: () => void })
 {
     const [installing, setInstalling] = useState(false);
 
     return (
         <>
-            <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="outline" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    {onExplore === undefined ? null : <DropdownMenuItem onClick={onExplore}><Search aria-hidden />탐색에서 앱 찾기</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={() => setInstalling(true)}><Plus aria-hidden />매니페스트로 앱 설치</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
             <InstallDialog open={installing} onOpenChange={setInstalling} />
         </>
     );
