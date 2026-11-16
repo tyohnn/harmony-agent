@@ -20,12 +20,9 @@ export const appIn = async (store: Store, tenantId: string, createdBy: string): 
 {
     const made = await store.createOrgApp(tenantId, { id: `a-${id().slice(0, 8)}`, name: "조직 앱", createdBy, createdAt: at(0) });
 
-    if (typeof made !== "object")
-    {
-        throw new Error(`조직 앱을 세우지 못했어요: ${String(made)}`);
-    }
+    expect(typeof made).toBe("object");
 
-    return made.manifest.id;
+    return typeof made === "object" ? made.manifest.id : "";
 };
 
 /** 조직에 사람 하나를 세우고 그 번호를 돌려준다 */
