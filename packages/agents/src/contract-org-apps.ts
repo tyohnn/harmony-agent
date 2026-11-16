@@ -18,7 +18,7 @@ const person = async (store: Store, tenantId: string): Promise<string> => (await
 
 export const orgAppContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("두 조직: OrgSkillStore.createOrgApp 는 출처가 org 이고 서버 없는 설치 한 줄을 세우며, 다른 조직의 목록 · 번호 조회 · 보관에는 나오지 않는다", async () =>
+    it("두 조직: OrgSkillStore.createOrgApp · OrgSkillStore.archiveOrgApp 는 출처가 org 이고 서버 없는 설치 한 줄을 세우고 보관하며, 다른 조직의 목록 · 번호 조회 · 보관에는 나오지 않는다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
