@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { CustomizeTabs, tabOf, type Tab } from "./CustomizeTabs";
+import { ConnectorFilterMenu } from "./ConnectorFilterMenu";
 import { ExploreAddMenu } from "./ExploreAddMenu";
 import { SkillTools } from "./SkillTools";
 import { ViewSwitch } from "./ViewSwitch";
@@ -30,7 +31,12 @@ function TabTools({ tab, params }: { readonly tab: Tab; readonly params: ViewPar
 
     const what = tab === "connectors" ? "커넥터" : "템플릿";
 
-    return <ViewSwitch inBar params={params} fallback={CUSTOMIZE_VIEW} label={what} storeLabel="탐색"><ExploreAddMenu params={params} what={what} /></ViewSwitch>;
+    return (
+        <ViewSwitch inBar params={params} fallback={CUSTOMIZE_VIEW} label={what} storeLabel="탐색">
+            {tab === "connectors" && params.view === "store" ? <ConnectorFilterMenu params={params} /> : null}
+            <ExploreAddMenu params={params} what={what} />
+        </ViewSwitch>
+    );
 }
 
 function TabsRow({ params }: { readonly params: ViewParams })

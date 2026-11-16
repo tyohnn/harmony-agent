@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { matchesConnectorFilter, type ConnectorFilter } from "@os-playground/apps";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Link as LinkIcon } from "@os-playground/ui/icons";
 
@@ -53,17 +54,22 @@ function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
     );
 }
 
-function StoreConnectors({ rows, query }: { readonly rows: ReadonlyArray<StoreConnectorRow> | undefined; readonly query: string })
+function StoreConnectors({ rows, query, filter }: { readonly rows: ReadonlyArray<StoreConnectorRow> | undefined; readonly query: string; readonly filter: ConnectorFilter })
 {
     if (rows === undefined)
     {
         return <ErrorText>커넥터를 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
-    const found = rows.filter((row) => row.connector.name.toLowerCase().includes(query.trim().toLowerCase()));
+    const found = rows.filter((row) => row.connector.name.toLowerCase().includes(query.trim().toLowerCase()) && matchesConnectorFilter(row.connector, filter));
 
     if (found.length === 0)
     {
+        if (filter.tag !== undefined || (filter.type !== undefined && filter.type !== "all"))
+        {
+            return <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="찾는 커넥터가 없어요" description="필터를 바꿔 보세요." />;
+        }
+
         return query.trim() === ""
             ? <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="아직 게시된 커넥터가 없어요" />
             : <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title={`「${query.trim()}」에 맞는 커넥터가 없어요`} description="다른 이름으로 찾아보세요." />;
@@ -87,9 +93,9 @@ export function StoreScreenPending({ kind, toolbar }: { readonly kind: StoreKind
 }
 
 /** 프레임 없이 스토어 한 종류의 카드만. 사용자 지정의 커넥터 탭이 공통 프레임 안에 끼운다 */
-export function StoreBody({ data, query = "" }: { readonly data: StoreData; readonly query?: string })
+export function StoreBody({ data, query = "", filter = {} }: { readonly data: StoreData; readonly query?: string; /** 커넥터 탐색의 필터. 앱에는 걸리지 않는다 */ readonly filter?: ConnectorFilter })
 {
-    return data.kind === "connectors" ? <StoreConnectors rows={data.rows} query={query} /> : <StoreApps rows={data.rows} query={query} />;
+    return data.kind === "connectors" ? <StoreConnectors rows={data.rows} query={query} filter={filter} /> : <StoreApps rows={data.rows} query={query} />;
 }
 
 /**

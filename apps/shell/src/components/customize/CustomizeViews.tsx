@@ -35,7 +35,7 @@ export function ConnectorsView({ searchParams, data }: { readonly searchParams: 
 {
     const params = viewParamsOf(use(searchParams), CUSTOMIZE_VIEW);
 
-    return data.kind === "mine" ? <MyConnectors view={data.view} query={params.query} /> : <StoreBody data={{ kind: "connectors", rows: data.rows }} query={params.query} />;
+    return data.kind === "mine" ? <MyConnectors view={data.view} query={params.query} /> : <StoreBody data={{ kind: "connectors", rows: data.rows }} query={params.query} filter={params.connector ?? {}} />;
 }
 
 /** `templates` 는 서버가 읽은 목록이다(「내 항목」일 때만 읽는다). 읽지 못했으면 `undefined` 다 */
