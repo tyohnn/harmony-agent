@@ -11,7 +11,7 @@ import { spaceParam } from "./drive";
  */
 const enc = encodeURIComponent;
 
-/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
+/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=` 에 두고, 없으면 화면의 기본 보기다(앱은 탐색, 나머지는 내 항목) */
 export type CustomizeView = "store" | "mine";
 
 const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
@@ -87,7 +87,7 @@ export const paths = {
     template: (id: string): string => `/customize/templates/${enc(id)}`,
     /** 템플릿을 조직에 넣는 마법사 */
     injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
-    /** 앱 › 앱. 「내 항목」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
+    /** 앱 › 앱. 주소에 보기가 없으면 「탐색」(옛 스토어의 앱 탭)이고, `mine` 이면 설치한 앱이다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
     /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
     /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
