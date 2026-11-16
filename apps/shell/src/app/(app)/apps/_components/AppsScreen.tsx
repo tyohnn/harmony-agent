@@ -202,7 +202,7 @@ export function InstallAppButton({ onExplore }: { readonly onExplore?: () => voi
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="outline" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" className="min-w-52">
                     {onExplore === undefined ? null : <DropdownMenuItem onClick={onExplore}><Search aria-hidden />탐색에서 앱 찾기</DropdownMenuItem>}
                     <DropdownMenuItem onClick={() => setInstalling(true)}><Plus aria-hidden />매니페스트로 앱 설치</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -214,7 +214,6 @@ export function InstallAppButton({ onExplore }: { readonly onExplore?: () => voi
 
 export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; readonly apps: ReadonlyArray<InstalledAppRow> | undefined })
 {
-    const [installing, setInstalling] = useState(false);
     const [managing, setManaging] = useState<string | null>(null);
     const [removing, setRemoving] = useState<InstalledApp | null>(null);
     const [, startTransition] = useTransition();
@@ -227,20 +226,17 @@ export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; re
         });
     };
 
-    const install = <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>;
-
     return (
         <ScreenFrame title="앱" toolbar={toolbar}>
             {apps === undefined
                 ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                 : apps?.length === 0
-                    ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
+                    ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" description="오른쪽 위 「추가」에서 앱을 설치해 보세요." />
                     : (
                         <ul aria-label="설치한 앱" data-reveal="" className="flex flex-col">
                             {apps.map(({ app, connection }) => <AppRow key={app.id} app={app} connection={connection} onManage={() => setManaging(app.id)} onRemove={() => setRemoving(app)} />)}
                         </ul>
                     )}
-        <InstallDialog open={installing} onOpenChange={setInstalling} />
         {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} />}
         <AlertDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
             <AlertDialogContent>
