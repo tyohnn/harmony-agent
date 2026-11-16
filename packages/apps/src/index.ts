@@ -54,7 +54,7 @@ export { connectionAppName, connectionNote, connectionsOf, newConnectionId, rand
 export { CONNECTOR_GROUPS, CONNECTOR_TYPES, categoryAliases, connectorCounts, matchesConnectorFilter, readConnectorFilter, tagsOfGroup } from "./connector-filter";
 export type { ConnectorCounts, ConnectorFilter, ConnectorGroupKey, ConnectorTypeKey, FilterableConnector } from "./connector-filter";
 export type { Connection, LabelResult } from "./connection";
-export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
+export { catalogConnector, catalogDetails, CONNECTOR_CATALOG, type ConnectorDetails } from "./connector-catalog";
 export type { CatalogEntry } from "./connector-catalog";
 export { readPublisher } from "./publisher";
 export type { NewPublisher, Publisher, PublisherInput } from "./publisher";
