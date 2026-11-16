@@ -14,6 +14,8 @@ import { AppLogoView, AppSkillView, type SkillListingRow } from "./store";
 export const SkillRow = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
+    /** 스킬이 든 조직 앱 */
+    appId: Schema.optionalKey(Schema.String),
     archived: Schema.Boolean,
     createdAt: Schema.String,
     current: Schema.optionalKey(Schema.Number),
@@ -97,11 +99,11 @@ export type SkillSource =
     | { readonly kind: "folder"; readonly files: ReadonlyArray<{ readonly path: string; readonly file: Blob }> };
 
 /** 폴더는 `path` 와 `file` 을 같은 차례로 거듭 싣는다. 파일 이름의 `/` 는 떼어질 수 있어 경로를 따로 싣는다 */
-const sourceBody = (source: SkillSource, name?: string): RequestInit =>
+const sourceBody = (source: SkillSource, name?: string, appId?: string): RequestInit =>
 {
     if (source.kind === "text")
     {
-        return json("POST", name === undefined ? { content: source.content } : { name, content: source.content });
+        return json("POST", { ...(name === undefined ? {} : { name }), ...(appId === undefined ? {} : { appId }), content: source.content });
     }
 
     const form = new FormData();
@@ -109,6 +111,11 @@ const sourceBody = (source: SkillSource, name?: string): RequestInit =>
     if (name !== undefined)
     {
         form.append("name", name);
+    }
+
+    if (appId !== undefined)
+    {
+        form.append("appId", appId);
     }
 
     for (const each of source.files)
@@ -120,6 +127,7 @@ const sourceBody = (source: SkillSource, name?: string): RequestInit =>
     return { method: "POST", body: form };
 };
 
-export const createSkill = (name: string, source: SkillSource): Promise<Sent<SkillRow>> => send(SkillRow, paths.skillsApi(), sourceBody(source, name));
+/** 스킬을 만든다. `appId` 는 스킬이 들 조직 앱이고, 비우면 스킬 이름으로 조직 앱을 새로 세운다 */
+export const createSkill = (name: string, source: SkillSource, appId?: string): Promise<Sent<SkillRow>> => send(SkillRow, paths.skillsApi(), sourceBody(source, name, appId));
 
 export const addSkillVersion = (id: string, source: SkillSource): Promise<Sent<unknown>> => send(Schema.Unknown, paths.skillApi(id), sourceBody(source));

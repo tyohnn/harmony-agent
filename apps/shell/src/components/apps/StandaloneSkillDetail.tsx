@@ -13,7 +13,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { addStoreSkillAction } from "@/app/(app)/_lib/skillActions";
 import { paths } from "@/lib/paths";
-import { SkillTile } from "@/app/(app)/skills/_components/SkillsScreen";
+import { SkillTile } from "@/app/(app)/skills/_components/SkillRows";
 import type { StandalonePage } from "@/app/(app)/skills/_lib/loadSkills";
 
 /**

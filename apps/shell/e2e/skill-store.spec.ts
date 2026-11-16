@@ -21,13 +21,13 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
     expect(published.status()).toBe(201);
     expect((await page.request.post(`/api/skills/${skill.id}/publish`, { data: {} })).status()).toBe(409);
 
-    // 심사 대기에 서고, 게시하기 전에는 탐색에 서지 않는다
-    await page.goto("/customize/skills");
+    // 「앱」의 심사 대기에 서고, 게시하기 전에는 스토어의 스킬 갈래에 서지 않는다
+    await page.goto("/apps");
     await expect(page.getByRole("list", { name: "심사 대기 목록" }).locator(`[data-review-skill="${name}"]`)).toBeVisible();
-    await page.goto("/customize/skills?view=store");
+    await page.goto("/apps?view=store&kind=skills");
     await expect(page.getByRole("list", { name: "새 스킬 목록" }).locator(`[data-store-skill="${name}"]`)).toHaveCount(0);
 
-    await page.goto("/customize/skills");
+    await page.goto("/apps");
     await page.locator(`[data-review-skill="${name}"]`).getByRole("button", { name: "게시" }).click();
     await expect(page.locator(`[data-review-skill="${name}"]`)).toHaveCount(0);
 
@@ -36,16 +36,16 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
     expect((await neighbor.request.post("/api/auth/login", { data: { email: NEIGHBOR.email, password: SEED_PASSWORD } })).status()).toBe(200);
 
     // 이웃 조직의 탐색에 카드로 서고, 카드를 열어 「추가」하면 그 조직의 스킬 상세로 간다
-    await neighbor.goto("/customize/skills?view=store");
+    await neighbor.goto("/apps?view=store&kind=skills");
     await neighbor.getByRole("link", { name, exact: true }).first().click();
-    await expect(neighbor).toHaveURL(/\/customize\/skills\/store\//);
+    await expect(neighbor).toHaveURL(/\/apps\/skills\/store\//);
     await expect(neighbor.getByRole("heading", { name })).toBeVisible();
     await neighbor.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(neighbor).toHaveURL(/\/customize\/skills\/(?!store)[0-9a-f-]{36}$/);
+    await expect(neighbor).toHaveURL(/\/apps\/skills\/(?!store)[0-9a-f-]{36}$/);
     await expect(neighbor.getByRole("heading", { name })).toBeVisible();
 
     // 추가한 뒤의 상세는 「추가됨」이다
-    await neighbor.goto("/customize/skills?view=store");
+    await neighbor.goto("/apps?view=store&kind=skills");
     await neighbor.getByRole("link", { name, exact: true }).first().click();
     await expect(neighbor.getByText("추가됨")).toBeVisible();
 });

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { appLogos, appSkills, grantedPermissions, grantedPermissionsOf, installApp, installWithConsent, listApps } from "@os-playground/kernel";
+import { appLogos, appSkills, grantedPermissions, grantedPermissionsOf, installApp, installKinds, installWithConsent, listApps } from "@os-playground/kernel";
 
 import { asPerson } from "../_lib/kernel";
 
@@ -13,6 +13,7 @@ import { asPerson } from "../_lib/kernel";
  * ⚠ 목록과 설치의 답에는 앱이 지금 가진 권한(`granted`)을 함께 싣는다. 매니페스트의 `permissions` 는 앱이 청한 것이다.
  * ⚠ 목록의 답에는 로고의 자리(`logo`: 카탈로그 커넥터의 정적 파일이거나 스토어 목록의 버전에 담긴 로고)를 싣는다. 없으면 화면이 이름의 첫 글자로 그린다.
  * ⚠ 목록의 답에는 앱에 든 스킬(`skills`: 스토어의 목록으로 설치한 버전의 패키지에 든 것)을 싣는다. 앱 개발자의 것이라 화면은 읽기 전용으로 보인다. 없으면 칸이 없다.
+ * ⚠ 목록의 답에는 설치의 출처(`kind`: `org` · `connector` · `listing` · `version` · `pasted`)를 싣는다. 「앱」 화면이 줄마다 조직 앱 · 커넥터 · 스토어 앱을 가른다(2026-11-16).
  * ⚠ 같은 번호로 다시 설치하면 매니페스트를 바꾼다. 로그인이 없는 창이라 누구나 설치한다(`apps/shell/CLAUDE.md`).
  */
 const Consented = Schema.Struct({ manifest: Schema.Unknown, granted: Schema.Array(Schema.String) });
@@ -21,12 +22,13 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 {
     await connection();
 
-    const [apps, logos, skills] = await Promise.all([listApps(kernel), appLogos(kernel), appSkills(kernel)]);
+    const [apps, logos, skills, kinds] = await Promise.all([listApps(kernel), appLogos(kernel), appSkills(kernel), installKinds(kernel)]);
     const granted = await grantedPermissionsOf(apps, kernel);
 
     return Response.json(apps.map((app) => ({
         ...app,
         granted: granted[app.id] ?? [],
+        kind: kinds[app.id] ?? "pasted",
         ...(logos[app.id] === undefined ? {} : { logo: logos[app.id] }),
         ...(skills[app.id] === undefined ? {} : { skills: skills[app.id] }),
     })));

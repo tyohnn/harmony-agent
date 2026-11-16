@@ -42,10 +42,11 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  * ⚠ 개요는 설명과 작은 버전, 내용은 버전을 선택해 파일을 보는 곳, 버전은 새 버전 업로드와 승인 · 제안 · 거절이 서는 곳이다.
  * ⚠ 보관하면 붙인 곳에서 모두 떨어지고 새 버전도 받지 않는다. 이름은 다시 쓸 수 없다. 보관은 `···` 메뉴에 있다.
  * ⚠ 「고친 때」는 가장 새 버전을 업로드한 때다.
+ * ⚠ 이동 경로의 「앱」은 스킬이 든 조직 앱의 페이지로 간다(2026-11-16). 보관한 뒤에도 그리로 돌아간다.
  * ⚠ **스킬과 스토어의 게시 상태는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`, 게시 줄은 서버가 이 스킬의 것만 걸러 준다). 보관 · 스토어에서 게시 취소 · 업로드 · 버전 바꾸기는
  *    Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12). 어느 탭을 보는지와 열린 창은 화면의 상태로 남는다.
  */
-function Frame({ name, subtitle, actions, children, pending = false }: { readonly name: ReactNode; readonly subtitle: ReactNode; readonly actions: ReactNode; readonly children: ReactNode; readonly pending?: boolean })
+function Frame({ name, subtitle, actions, children, pending = false, home = paths.apps() }: { readonly name: ReactNode; readonly subtitle: ReactNode; readonly actions: ReactNode; readonly children: ReactNode; readonly pending?: boolean; /** 이동 경로의 「앱」이 가는 곳. 스킬이 든 조직 앱이다 */ readonly home?: string })
 {
     return (
         <div className="flex h-full min-h-0 flex-col" aria-busy={pending || undefined}>
@@ -53,7 +54,7 @@ function Frame({ name, subtitle, actions, children, pending = false }: { readonl
                 <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-8 pb-8">
                     <nav aria-label="이동 경로" className="mb-3 flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
                         <MobileSidebarTrigger />
-                        <Link href={paths.skills()} className="shrink-0 text-muted-foreground hover:text-foreground">스킬</Link>
+                        <Link href={home} className="shrink-0 text-muted-foreground hover:text-foreground">앱</Link>
                         <span className="text-muted-foreground">/</span>
                         <span className="truncate">{name}</span>
                     </nav>
@@ -92,7 +93,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
 
     if (page.kind === "missing")
     {
-        return <EmptyState className="h-full" title="스킬이 없어요" description="삭제됐거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.skills()} />}>조직 스킬 보기</Button>} />;
+        return <EmptyState className="h-full" title="스킬이 없어요" description="삭제됐거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.apps()} />}>앱 보기</Button>} />;
     }
 
     if (page.kind === "failed")
@@ -102,6 +103,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
 
     const { detail, listing } = page;
     const id = detail.id;
+    const home = detail.appId === undefined ? paths.apps() : paths.orgApp(detail.appId);
 
     const latest = detail.versions.at(-1);
     const subtitle = [detail.createdBy, detail.current === undefined ? undefined : `v${detail.current}`, latest === undefined ? undefined : since(latest.authoredAt, now)].filter((part) => part !== undefined && part !== "").join(" · ");
@@ -110,6 +112,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
         <Frame
             name={detail.name}
             subtitle={subtitle}
+            home={home}
             actions={detail.archived
                 ? <Badge variant="secondary">보관됨</Badge>
                 : (
@@ -154,7 +157,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
 
                                     if (sent.ok)
                                     {
-                                        router.push(paths.skills());
+                                        router.push(home);
                                     }
                                     else
                                     {

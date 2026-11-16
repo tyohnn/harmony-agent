@@ -19,7 +19,7 @@ import { cleanPath, descriptionOf, draftBlob, SKILL_ENTRY_PATH, skillTemplate, w
 import { foldersWithout } from "./skillTree";
 
 /**
- * 스킬 만들기(2026-11-08). 이름 · 설명 · 파일 여럿을 한 창에서 고친다.
+ * 스킬 만들기(2026-11-08). 이름 · 설명 · 파일 여럿을 한 창에서 고친다. 조직 앱의 페이지가 열고 그 앱에 더한다(2026-11-16, `appId`).
  *
  * ⚠ 설명 칸은 `SKILL.md` 앞머리의 `description` 이고, 이름 칸은 앞머리의 `name` 이다. 칸을 고치면 앞머리가 따라 바뀌고,
  *    편집기에서 앞머리를 직접 고쳐도 설명 칸이 따라온다(글이 정본이다). 앞머리 프레임은 삭제하지 않는다.
@@ -33,7 +33,7 @@ interface Extra extends DraftFile
     readonly key: number;
 }
 
-export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onCreated: (id: string) => void })
+export function SkillCreateDialog({ open, onOpenChange, onCreated, appId }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onCreated: (id: string) => void; /** 스킬이 들 조직 앱. 비우면 스킬 이름으로 조직 앱을 새로 세운다 */ readonly appId?: string })
 {
     const [name, setName] = useState("");
     const [entry, setEntry] = useState<string | null>(null);
@@ -84,8 +84,8 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
     {
         // 폴더에 파일이 없으면 올리지 않는다(`folders` 는 나무에만 선다)
         const made = extras.length === 0
-            ? () => createSkillAction(name.trim(), text)
-            : () => createSkill(name.trim(), { kind: "folder", files: [{ path: SKILL_ENTRY_PATH, file: draftBlob(text) }, ...extras.map((extra) => ({ path: cleanPath(extra.path), file: draftBlob(extra.content) }))] });
+            ? () => createSkillAction(name.trim(), text, appId)
+            : () => createSkill(name.trim(), { kind: "folder", files: [{ path: SKILL_ENTRY_PATH, file: draftBlob(text) }, ...extras.map((extra) => ({ path: cleanPath(extra.path), file: draftBlob(extra.content) }))] }, appId);
 
         setError(null);
         startTransition(async () =>

@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Folder, GitBranch, Layers, Link, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Folder, GitBranch, Layers, Share, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -13,6 +13,9 @@ const enc = encodeURIComponent;
 
 /** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
 export type CustomizeView = "store";
+
+/** 스토어의 갈래(2026-11-16). 주소의 `?kind=` 이고 없으면 앱이다 */
+export type StoreKind = "apps" | "connectors" | "skills";
 
 const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
 
@@ -87,12 +90,16 @@ export const paths = {
     template: (id: string): string => `/customize/templates/${enc(id)}`,
     /** 템플릿을 조직에 넣는 마법사 */
     injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
-    /** 앱 › 앱. 「내 항목」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
+    /** 앱 › 앱. 「내 항목」은 설치한 앱 · 커넥터 · 조직 앱의 한 목록이고 `store` 면 「스토어」다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
+    /** 앱 › 스토어의 한 갈래(2026-11-16). 앱 · 커넥터 · 스킬을 칩으로 가르고 `?kind=` 에 둔다. 앱이 처음이라 적지 않는다 */
+    store: (kind?: StoreKind): string => (kind === undefined || kind === "apps" ? "/apps?view=store" : `/apps?view=store&kind=${kind}`),
+    /** 조직 앱 하나(2026-11-16). 이름 · 스킬 · 커넥터 · 보관 */
+    orgApp: (id: string): string => `/apps/org/${enc(id)}`,
     /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
     /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
     /** 스토어에 게시된 독립 스킬의 상세 */
-    storeStandalone: (id: string): string => `/customize/skills/store/${enc(id)}`,
+    storeStandalone: (id: string): string => `/apps/skills/store/${enc(id)}`,
     storeSkillAddApi: (id: string): string => `/api/store/skills/${enc(id)}/add`,
     storeSkillFilesApi: (id: string): string => `/api/store/skills/${enc(id)}/files`,
     storeStandaloneListApi: (): string => "/api/store/skills",
@@ -109,15 +116,18 @@ export const paths = {
     linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 삭제한다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
-    /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(버전이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
-    skills: (view?: CustomizeView): string => withView("/customize/skills", view),
-    skill: (id: string): string => `/customize/skills/${enc(id)}`,
-    /** 사용자 지정 › 스킬 › 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다) */
-    skillUpload: (): string => "/customize/skills/upload",
-    /** 사용자 지정 › 커넥터. 「내 항목」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
-    connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
+    /**
+     * 스킬. 설치하는 단위가 앱 하나라(2026-11-16) 스킬의 목록은 따로 없다. 내 항목은 「앱」(조직 앱이 스킬을 담는다)이고 `store` 면 스토어의 스킬 갈래다.
+     * 옛 주소(`/customize/skills`)는 `next.config.ts` 의 `redirects` 가 이리로 보낸다.
+     */
+    skills: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=skills` : "/apps"),
+    skill: (id: string): string => `/apps/skills/${enc(id)}`,
+    /** 스킬 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다). 조직 앱을 주면 그 앱에 더한다 */
+    skillUpload: (appId?: string): string => (appId === undefined ? "/apps/skills/upload" : `/apps/skills/upload?app=${enc(appId)}`),
+    /** 커넥터. 내 항목은 「앱」(연결도 그 화면의 「내 연결」에 선다)이고 `store` 면 스토어의 커넥터 갈래다 */
+    connectors: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=connectors` : "/apps"),
     /** 커넥터 하나(스토어에서 선택한 카탈로그 커넥터의 상세) */
-    connector: (slug: string): string => `/customize/connectors/${enc(slug)}`,
+    connector: (slug: string): string => `/apps/connectors/${enc(slug)}`,
     /** 사용자 지정 › 깃허브: 조직의 깃허브 앱 설치(2026-11-08) */
     github: (): string => "/customize/github",
     githubApi: (): string => "/api/github",
@@ -218,6 +228,12 @@ export const paths = {
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
+    /** 조직 앱의 목록(`GET`) · 만들기(`POST { name }`) */
+    orgAppsApi: (): string => "/api/org-apps",
+    /** 조직 앱 하나(`GET`) · 보관(`DELETE`) */
+    orgAppApi: (id: string): string => `/api/org-apps/${enc(id)}`,
+    /** 조직 앱에 커넥터 잇기(`POST { connector, values? }`) */
+    orgAppConnectorApi: (id: string): string => `/api/org-apps/${enc(id)}/connector`,
     /** 조직의 모든 설치한 앱의 도구 권한 정책 */
     toolPermissionsApi: (): string => "/api/tool-permissions",
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
@@ -359,7 +375,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「세션 찾기…」는 사이드바가 따로 그린다.
- * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트 · 앱은 메뉴 없이 한 화면이고 앱의 기본 앱 · 개발자 콘솔은 화면 위의 탭(`AppsTabs`)이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다).
+ * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이고 앱의 기본 앱 · 개발자 콘솔은 화면 위의 탭(`AppsTabs`)이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다).
  *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 패키지에만 선다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
@@ -370,11 +386,9 @@ export const navigation = {
         { root: "agents", label: "에이전트", href: paths.agents(), icon: Bot },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
         { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
-        { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
+        { root: "customize", label: "사용자 지정", href: paths.github(), icon: SlidersHorizontal },
     ],
     customize: [
-        { label: "스킬", href: paths.skills(), icon: Sparkles },
-        { label: "커넥터", href: paths.connectors(), icon: Link },
         { label: "깃허브", href: paths.github(), icon: GitBranch },
         { label: "팀 템플릿", href: paths.templates(), icon: Layers },
     ],

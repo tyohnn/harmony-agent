@@ -92,9 +92,9 @@ export async function withdrawListingAction(id: string): Promise<Sent<unknown>>
 }
 
 /** 글(`SKILL.md`) 하나로 스킬을 만든다. 만든 뒤 화면이 그 스킬로 옮겨 간다 */
-export async function createSkillAction(name: string, content: string): Promise<Sent<SkillRow>>
+export async function createSkillAction(name: string, content: string, appId?: string): Promise<Sent<SkillRow>>
 {
-    return readRoute(SkillRow, skillsPost, paths.skillsApi(), { method: "POST", params: {}, body: { name, content } });
+    return readRoute(SkillRow, skillsPost, paths.skillsApi(), { method: "POST", params: {}, body: appId === undefined ? { name, content } : { name, content, appId } });
 }
 
 /** 스토어의 독립 스킬을 이 조직의 스킬로 복사한다. 성공하면 화면이 그 스킬로 옮겨 간다 */

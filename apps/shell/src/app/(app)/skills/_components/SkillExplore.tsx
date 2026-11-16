@@ -17,7 +17,7 @@ import { viewQuery, type ViewParams } from "@/components/customize/view";
 
 import type { StoreSkills } from "../_lib/loadSkills";
 
-import { Row, SkillTile } from "./SkillsScreen";
+import { Row, SkillTile } from "./SkillRows";
 import { EXPLORE_LIMIT, exploreSections, expandSkills, expandStandalone, featured, filterByCategory, filterSkills, sortSkills, withPopularity, type StoreSkill, type StoreSort } from "./storeSkills";
 
 /**

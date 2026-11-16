@@ -96,11 +96,3 @@ export const loadOpenTarget = async (id: string, prompt: string | undefined): Pr
 
     return sent.ok ? sent.value : undefined;
 };
-
-/** 「앱」 화면의 「내 항목 / 스토어」 가운데 지금 보는 쪽이 처음 그릴 값. 보지 않는 쪽은 읽지 않는다 */
-export type AppsData =
-    | { readonly kind: "mine"; readonly apps: ReadonlyArray<InstalledAppRow> | undefined }
-    | { readonly kind: "store"; readonly rows: ReadonlyArray<StoreAppView> | undefined };
-
-export const loadAppsData = async (view: "mine" | "store"): Promise<AppsData> =>
-    (view === "mine" ? { kind: "mine", apps: await loadInstalledApps() } : { kind: "store", rows: await loadStoreApps() });

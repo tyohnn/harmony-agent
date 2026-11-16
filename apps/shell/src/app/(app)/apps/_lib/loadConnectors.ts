@@ -32,7 +32,7 @@ export const loadStoreConnectors = async (): Promise<ReadonlyArray<StoreConnecto
     return sent.ok ? sent.value : undefined;
 };
 
-/** 사용자 지정 › 커넥터 › 내 항목: 설치한 커넥터의 표와 내 연결 목록(「앱 연결」). 표를 읽지 못하면 `rows` 가 `undefined` 다 */
+/** 「앱」의 「내 연결」: 설치한 커넥터의 표와 내 연결 목록(「앱 연결」). 표를 읽지 못하면 `rows` 가 `undefined` 다 */
 export interface MyConnectorsView
 {
     readonly rows: ReadonlyArray<ConnectorRow> | undefined;
@@ -125,11 +125,3 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
         users,
     };
 };
-
-/** 사용자 지정 › 커넥터의 「내 항목 / 스토어」 가운데 지금 보는 쪽이 처음 그릴 값. 보지 않는 쪽은 읽지 않는다 */
-export type ConnectorsData =
-    | { readonly kind: "mine"; readonly view: MyConnectorsView }
-    | { readonly kind: "store"; readonly rows: ReadonlyArray<StoreConnectorRow> | undefined };
-
-export const loadConnectorsData = async (view: "mine" | "store"): Promise<ConnectorsData> =>
-    (view === "mine" ? { kind: "mine", view: await loadMyConnectors() } : { kind: "store", rows: await loadStoreConnectors() });

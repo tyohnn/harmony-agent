@@ -1,0 +1,144 @@
+"use client";
+
+import { useState, useTransition } from "react";
+
+import { Button } from "@os-playground/ui/components/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
+import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
+import { Input } from "@os-playground/ui/components/input";
+import { cn } from "@os-playground/ui/lib/utils";
+
+import { AppConnection } from "@/components/apps/AppConnection";
+import type { ConnectionInfo } from "@/components/apps/connection";
+import { LogoTile } from "@/components/apps/LogoTile";
+import { ErrorText } from "@/components/screen/ErrorText";
+import { attachConnectorAction } from "@/app/(app)/_lib/orgAppActions";
+import type { OrgAppDetail } from "@/lib/orgAppsApi";
+import type { StoreConnectorRow } from "@/lib/store";
+
+/**
+ * 조직 앱 페이지의 커넥터 칸(2026-11-16). 앱 하나에 커넥터는 하나까지이고 조직 소유자만 잇는다(`attachConnectorVerdict`).
+ *
+ * ⚠ 이었으면 그 커넥터와 조직 전체 연결이 서고(다른 앱의 줄과 같은 `AppConnection`), 잇지 않았으면 소유자에게만 「커넥터 잇기」가 선다.
+ * ⚠ 잇기는 Server Action 이고 끝나면 서버가 페이지를 다시 그린다. 커넥터가 바라는 권한은 모두 허용한다(커널의 기본값).
+ */
+function AttachDialog({ appId, connectors, open, onOpenChange }: { readonly appId: string; readonly connectors: ReadonlyArray<StoreConnectorRow>; readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
+{
+    const [chosen, setChosen] = useState<StoreConnectorRow | null>(null);
+    const [values, setValues] = useState<Readonly<Record<string, string>>>({});
+    const [error, setError] = useState<string | null>(null);
+    const [saving, startTransition] = useTransition();
+
+    const close = (next: boolean): void =>
+    {
+        if (!next)
+        {
+            setChosen(null);
+            setValues({});
+            setError(null);
+        }
+
+        onOpenChange(next);
+    };
+
+    const attach = (): void =>
+    {
+        if (chosen === null)
+        {
+            return;
+        }
+
+        setError(null);
+        startTransition(async () =>
+        {
+            const sent = await attachConnectorAction(appId, chosen.connector.slug, values);
+
+            if (!sent.ok)
+            {
+                setError(sent.error);
+
+                return;
+            }
+
+            close(false);
+        });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={close}>
+            <DialogContent className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-lg">
+                <DialogHeader><DialogTitle>커넥터 잇기</DialogTitle></DialogHeader>
+                <ul aria-label="커넥터" className="flex flex-col gap-1">
+                    {connectors.map((row) => (
+                        <li key={row.connector.id}>
+                            <button
+                                type="button"
+                                aria-pressed={chosen?.connector.id === row.connector.id}
+                                className={cn("flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/50 aria-pressed:bg-muted")}
+                                onClick={() =>
+                                {
+                                    setChosen(row);
+                                    setValues({});
+                                }}
+                            >
+                                <LogoTile name={row.connector.name} src={row.connector.logo} />
+                                <span className="flex min-w-0 flex-col">
+                                    <span className="font-medium">{row.connector.name}</span>
+                                    {row.connector.description === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{row.connector.description}</span>}
+                                </span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+                {(chosen?.connector.variables ?? []).map((variable) => (
+                    <Field key={variable.name}>
+                        <FieldLabel htmlFor={`attach-${variable.name}`}>{variable.label}{variable.required ? "" : " (선택)"}</FieldLabel>
+                        <Input id={`attach-${variable.name}`} value={values[variable.name] ?? ""} onChange={(event) => setValues({ ...values, [variable.name]: event.target.value })} />
+                        {variable.description === undefined ? null : <FieldDescription>{variable.description}</FieldDescription>}
+                    </Field>
+                ))}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
+                <DialogFooter>
+                    <Button variant="ghost" onClick={() => close(false)}>닫기</Button>
+                    <Button disabled={saving || chosen === null} onClick={attach}>잇기</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export function OrgConnector({ detail, connection, connectors }: { readonly detail: OrgAppDetail; readonly connection: ConnectionInfo | undefined; readonly connectors: ReadonlyArray<StoreConnectorRow> | undefined })
+{
+    const [attaching, setAttaching] = useState(false);
+    const attached = connectors?.find((row) => row.connector.id === detail.connectorId);
+
+    if (detail.connected)
+    {
+        return (
+            <div data-app={detail.id} className="flex items-center gap-3">
+                <LogoTile name={attached?.connector.name ?? detail.name} src={attached?.connector.logo} />
+                <span className="font-medium">{attached?.connector.name ?? "커넥터"}</span>
+                <span className="ml-auto"><AppConnection appId={detail.id} appName={detail.name} initial={connection} label="조직 전체" /></span>
+            </div>
+        );
+    }
+
+    if (detail.archived)
+    {
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이은 커넥터가 없어요.</p>;
+    }
+
+    if (!detail.canAttach)
+    {
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">커넥터는 조직 소유자만 이을 수 있어요.</p>;
+    }
+
+    return (
+        <div className="flex flex-col items-start gap-2">
+            {connectors === undefined
+                ? <ErrorText size="sm">커넥터 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
+                : <Button variant="outline" onClick={() => setAttaching(true)}>커넥터 잇기</Button>}
+            {connectors === undefined ? null : <AttachDialog appId={detail.id} connectors={connectors} open={attaching} onOpenChange={setAttaching} />}
+        </div>
+    );
+}

@@ -19,7 +19,7 @@ import { findSkillRoot, readSkillMd, uploadKind } from "./skillUpload";
  * 스킬 업로드(실물 Claude 의 같은 화면). 파일을 끌어 놓거나 선택해 한 번에 여럿을 올린다. 파일 하나가 스킬 하나이고, 파일마다 결과가 따로 선다.
  *
  * ⚠ 바이트 업로드라 브라우저가 창구를 그대로 호출한다(큰 몸 예외 — 서명한 업로드 주소로 옮길 몫). 액션의 몸 한도와 Vercel 의 4.5MB 에 걸린다.
- * ⚠ 하나라도 실패하면 화면에 남아 이유를 보이고, 올라간 파일은 목록에서 빠진다. 모두 올라가면 스킬 목록으로 간다.
+ * ⚠ 하나라도 실패하면 화면에 남아 이유를 보이고, 올라간 파일은 목록에서 빠진다. 모두 올라가면 조직 앱의 페이지(주지 않았으면 「앱」)로 간다.
  */
 interface Picked
 {
@@ -30,7 +30,7 @@ interface Picked
 
 type Outcome = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
-const upload = async (file: File): Promise<Outcome> =>
+const upload = async (file: File, appId: string | undefined): Promise<Outcome> =>
 {
     const kind = uploadKind(file.name);
 
@@ -87,14 +87,16 @@ const upload = async (file: File): Promise<Outcome> =>
         return read;
     }
 
-    const sent = await createSkill(read.name, source);
+    const sent = await createSkill(read.name, source, appId);
 
     return sent.ok ? { ok: true } : { ok: false, reason: sent.error };
 };
 
-export function SkillUploadScreen()
+/** `appId` 는 스킬이 들 조직 앱이다(`?app=`). 비우면 스킬마다 이름으로 조직 앱을 새로 세운다 */
+export function SkillUploadScreen({ appId }: { readonly appId?: string | undefined })
 {
     const router = useRouter();
+    const back = appId === undefined ? paths.apps() : paths.orgApp(appId);
     const input = useRef<HTMLInputElement | null>(null);
     const serial = useRef(0);
     const [picked, setPicked] = useState<ReadonlyArray<Picked>>([]);
@@ -116,7 +118,7 @@ export function SkillUploadScreen()
     const send = (): void =>
     {
         setBusy(true);
-        void Promise.all(picked.map(async (each) => ({ each, outcome: await upload(each.file) }))).then((results) =>
+        void Promise.all(picked.map(async (each) => ({ each, outcome: await upload(each.file, appId) }))).then((results) =>
         {
             const failed = results.flatMap(({ each, outcome }) => (outcome.ok ? [] : [{ ...each, problem: outcome.reason }]));
 
@@ -124,7 +126,7 @@ export function SkillUploadScreen()
 
             if (failed.length === 0)
             {
-                router.push(paths.skills());
+                router.push(back);
 
                 return;
             }
@@ -134,7 +136,7 @@ export function SkillUploadScreen()
     };
 
     return (
-        <ScreenFrame title="스킬 업로드" back={{ label: "스킬", href: paths.skills() }}>
+        <ScreenFrame title="스킬 업로드" back={{ label: "앱", href: back }}>
             <section aria-label="스킬 파일" className="flex flex-col gap-2">
                 <h2 className="text-[length:var(--ui-text-sm)] font-medium">스킬 파일</h2>
                 <div
@@ -203,7 +205,7 @@ export function SkillUploadScreen()
                 )}
             <div className="flex items-center gap-2">
                 <Button disabled={picked.length === 0 || busy} onClick={send}>업로드하기</Button>
-                <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills()} />}>닫기</Button>
+                <Button variant="ghost" nativeButton={false} render={<Link href={back} />}>닫기</Button>
                 {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">파일을 선택해 주세요.</span> : null}
             </div>
         </ScreenFrame>

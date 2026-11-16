@@ -58,12 +58,12 @@ paths:
   채널의 창(팀 정보 · 참여자 · 프로젝트 설정 · 연결)의 값(목적 · 켜기 · 배포 목록 · 템플릿 출처 · 연결)은 창을 연 주소로 서버가 읽습니다(위 「탭과 창」). 「새 프로젝트」 창의 팀 목록은 열 때 읽습니다. 「팀 둘러보기」는 `GET /api/teams` 가 내가 팀원인지를 싣지 않아 팀마다 상세를 읽는 길이 남아 있습니다.
   공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다.
 - 앱 · 커넥터 · 스토어 · 깃허브 · 공유 목록(2026-11-12): 설치한 앱(줄마다의 연결을 `Promise.all` 로 함께) · 앱 열기(설치하지 않은 앱이면 서버가 스토어로 `redirect`) · 스토어의 앱 · 커넥터 목록과 상세(연결 · 도구 권한 · 쓰는 에이전트) ·
-  사용자 지정 › 커넥터의 내 항목(표와 「앱 연결」 목록이 「내 연결」 읽기를 나눠 쓴다) · 기본 앱 · 깃허브(상태와 저장소를 함께) · 「공유한 화면」을 서버가 읽어 넘기고(`apps/_lib/loadApps.ts` · `loadConnectors.ts` · `loadLinkDefaults.ts`, `customize/github/_lib/loadGithub.ts`, `drive/_lib/loadShares.ts`),
+  앱 › 내 앱의 「내 연결」(표와 「앱 연결」 목록이 「내 연결」 읽기를 나눠 쓴다) · 기본 앱 · 깃허브(상태와 저장소를 함께) · 「공유한 화면」을 서버가 읽어 넘기고(`apps/_lib/loadApps.ts` · `loadConnectors.ts` · `loadLinkDefaults.ts`, `customize/github/_lib/loadGithub.ts`, `drive/_lib/loadShares.ts`),
   바꾸기는 Server Action 이다: 설치 · 삭제하기 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 · 기본 앱 잊기(`appActions.ts`), API 키 · 연결 끊기 · 에이전트 계정 · 커넥터 설치 · 이름 바꾸기(`connectionActions.ts`), 새 세션 열기(`sessionActions.ts`),
   공유 · 공개 링크 · 거두기(`shareActions.ts`), 연결 삭제하기(`githubActions.ts`), 채널의 스위치(`toggleActions.ts`). 도구 권한 칸과 채널 스위치는 먼저 그린다(`useOptimistic`).
   연결 단추(`AppConnection`)는 상태를 읽지 않고 받은 값을 그리며(`initial`), 채널의 「연결」 창 · 팀 정보의 연결도 창을 연 주소로 서버가 읽은 목록을 받는다. 공유 · 공개 링크는 대화 상자의 상태를 액션의 답으로 맞추고 다시 그리지 않는다.
   DM 의 확인(`needsConfirm`)과 공개 링크 막힘(`publicLinksOff`)은 순수 함수(`lib/shareResult.ts`)로 읽어 화면에 돌려준다. OAuth 로 옮겨 가는 길(「연결하기」)과 깃허브의 설치 링크는 사람이 정하기 전까지 브라우저에서 호출한다.
-- 스킬(2026-11-12): 사용자 지정 › 스킬의 내 항목(직접 만든 스킬 · 앱의 스킬 · 심사 대기)과 탐색(게시된 앱 · 독립 스킬 · 설치 수) · 스킬 상세(스킬과 스토어의 게시 상태, 게시 줄은 서버가 이 스킬의 것만 걸러 넘긴다) ·
+- 스킬(2026-11-12, 2026-11-16 에 앱 › 내 앱 · 조직 앱 화면으로 옮겼다): 조직 앱의 스킬 · 심사 대기와 스토어의 스킬 탐색(게시된 앱 · 독립 스킬 · 설치 수) · 스킬 상세(스킬과 스토어의 게시 상태, 게시 줄은 서버가 이 스킬의 것만 걸러 넘긴다) ·
   스토어의 독립 스킬 상세(줄과 파일)를 서버가 읽어 넘기고(`skills/_lib/loadSkills.ts`, 스키마는 서버도 읽는 `lib/skillsApi.ts` 에 둔다), 바꾸기는 Server Action 이다(`(app)/_lib/skillActions.ts`):
   보관 · 심사 게시와 거절 · 스토어에 올리기와 거두기 · 글로 만들기 · 글로 버전 올리기 · 버전 승인과 거절 · 스토어의 스킬 추가. 만들고 옮겨 가는 것(만들기 · 스토어의 추가 · 상세에서의 보관)은 `refresh()` 없이 `router.push` 한다.
   ⚠ **바이트 업로드하기는 큰 몸 예외로 브라우저가 창구를 그대로 호출한다**(액션의 몸 한도 · Vercel 4.5MB. 서명한 올리기 주소로 옮길 몫): 스킬 업로드 화면(ZIP · 폴더)과, 만들기 · 버전 올리기에서 파일을 multipart 로 싣는 갈래(`createSkill` · `addSkillVersion`).
