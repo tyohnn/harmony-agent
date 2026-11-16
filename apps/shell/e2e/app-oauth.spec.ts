@@ -132,7 +132,7 @@ test.describe("앱 연결", () =>
             const sessionPath = new URL(page.url()).pathname;
             const card = page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
 
-            await page.goto("/apps");
+            await page.goto("/apps?view=mine");
             await expect(card.locator('[data-slot="app-connection"]')).toContainText("조직 전체");
             await expect(card.locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
 

@@ -9,7 +9,7 @@ import { Layers } from "@os-playground/ui/icons";
 import { AppsBar } from "@/components/apps/AppsTabs";
 import { MyConnectors } from "@/components/apps/MyConnectors";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
+import { AppsScreen, InstallAppButton } from "@/app/(app)/apps/_components/AppsScreen";
 import type { AppsData } from "@/app/(app)/apps/_lib/loadApps";
 import type { ConnectorsData } from "@/app/(app)/apps/_lib/loadConnectors";
 import { StoreBody, StoreScreen } from "@/app/(app)/apps/store/_components/StoreScreen";
@@ -51,10 +51,12 @@ export function TemplatesView({ searchParams, templates }: { readonly searchPara
 /** `data` 는 서버가 읽은 값이다(`apps/_lib/loadApps.ts`). 보는 쪽(내 항목 · 스토어)의 것만 온다 */
 export function AppsView({ searchParams, data }: { readonly searchParams: Search; readonly data: AppsData })
 {
-    const params = viewParamsOf(use(searchParams));
-    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" /></AppsBar>;
+    const params = viewParamsOf(use(searchParams), "store");
+    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" storeLabel="탐색" defaultView="store"><InstallAppButton /></ViewSwitch></AppsBar>;
 
-    return data.kind === "mine" ? <AppsScreen toolbar={toolbar} apps={data.apps} /> : <StoreScreen data={{ kind: "apps", rows: data.rows }} query={params.query} toolbar={toolbar} />;
+    return data.kind === "mine"
+        ? <AppsScreen toolbar={toolbar} apps={data.apps} />
+        : <StoreScreen data={{ kind: "apps", rows: data.rows }} query={params.query} toolbar={toolbar} />;
 }
 
 /** `data` 는 서버가 읽은 값이다(`skills/_lib/loadSkills.ts`). 보는 쪽(내 항목 · 탐색)의 것만 온다 */

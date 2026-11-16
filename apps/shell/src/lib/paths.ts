@@ -12,7 +12,7 @@ import { spaceParam } from "./drive";
 const enc = encodeURIComponent;
 
 /** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
-export type CustomizeView = "store";
+export type CustomizeView = "store" | "mine";
 
 const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
 

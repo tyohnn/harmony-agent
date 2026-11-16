@@ -206,7 +206,7 @@ function Connections({ row, infos, taken }: { readonly row: StoreConnectorRow; r
             {adding
                 ? <Installer row={row} another onInstalled={() => setAdding(false)} onClose={() => setAdding(false)} />
                 : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
-            <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
+            <Link href={paths.apps("mine")} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
     );
 }

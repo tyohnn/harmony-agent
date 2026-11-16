@@ -1,6 +1,6 @@
 import { STORE_CATEGORIES } from "@os-playground/apps";
 
-/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색을 주소(`?view=store&q=`)에서 읽는다. 알 수 없는 값은 내 항목 · 빈 검색이다 */
+/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색을 주소(`?view=store&q=`)에서 읽는다. 알 수 없는 값은 화면의 기본 보기(`fallback`, 처음은 내 항목) · 빈 검색이다 */
 export interface ViewParams
 {
     readonly view: "mine" | "store";
@@ -13,22 +13,22 @@ export interface ViewParams
     readonly category?: string;
 }
 
-export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined; readonly sort?: string | undefined; readonly section?: string | undefined; readonly category?: string | undefined }): ViewParams => ({
-    view: search.view === "store" ? "store" : "mine",
+export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined; readonly sort?: string | undefined; readonly section?: string | undefined; readonly category?: string | undefined }, fallback: ViewParams["view"] = "mine"): ViewParams => ({
+    view: search.view === "store" || search.view === "mine" ? search.view : fallback,
     query: search.q ?? "",
     ...(search.sort === "popular" || search.sort === "recent" || search.sort === "name" ? { sort: search.sort } : {}),
     ...(search.section === "new" || search.section === "popular" ? { section: search.section } : {}),
     ...(search.category !== undefined && (STORE_CATEGORIES as ReadonlyArray<string>).includes(search.category) ? { category: search.category } : {}),
 });
 
-/** 보기와 검색을 주소 뒤의 질의로 접는다. 내 항목 · 빈 검색은 적지 않는다 */
-export const viewQuery = (params: ViewParams): string =>
+/** 보기와 검색을 주소 뒤의 질의로 접는다. 화면의 기본 보기(`fallback`) · 빈 검색은 적지 않는다 */
+export const viewQuery = (params: ViewParams, fallback: ViewParams["view"] = "mine"): string =>
 {
     const query = new URLSearchParams();
 
-    if (params.view === "store")
+    if (params.view !== fallback)
     {
-        query.set("view", "store");
+        query.set("view", params.view);
     }
 
     if (params.query !== "")

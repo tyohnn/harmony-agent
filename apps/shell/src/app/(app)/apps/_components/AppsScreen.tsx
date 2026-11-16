@@ -190,6 +190,19 @@ function AppRow({ app, connection, onManage, onRemove }: { readonly app: Install
     );
 }
 
+/** 「앱 설치」 단추와 그 창. 내 항목과 탐색의 머리가 같은 단추를 세워 두 보기 사이에서 줄이 밀리지 않는다 */
+export function InstallAppButton()
+{
+    const [installing, setInstalling] = useState(false);
+
+    return (
+        <>
+            <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>
+            <InstallDialog open={installing} onOpenChange={setInstalling} />
+        </>
+    );
+}
+
 export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; readonly apps: ReadonlyArray<InstalledAppRow> | undefined })
 {
     const [installing, setInstalling] = useState(false);
@@ -208,7 +221,7 @@ export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; re
     const install = <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>;
 
     return (
-        <ScreenFrame title="설치한 앱" toolbar={toolbar} {...(apps?.length === 0 ? {} : { actions: install })}>
+        <ScreenFrame title="앱" toolbar={toolbar}>
             {apps === undefined
                 ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                 : apps?.length === 0

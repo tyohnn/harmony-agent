@@ -36,7 +36,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await expect(page.getByRole("button", { name: "노션 API 키 바꾸기" })).toBeVisible();
     expect(await page.content()).not.toContain("ntn_e2e_key");
 
-    await page.goto("/apps");
+    await page.goto("/apps?view=mine");
     await expect(page.locator('[data-app="notion"]')).toContainText("연결됨");
     await expect(page.locator('[data-app="notion"] [data-slot="logo-tile"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
     await page.screenshot({ path: test.info().outputPath("installed-apps.png") });

@@ -41,7 +41,7 @@ test.describe("앱에게 더 주기", () =>
         const deploymentName = `카드 정리 비서 ${stamp}`;
 
         // 1. 매니페스트를 읽으면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 설치한다
-        await page.goto("/apps");
+        await page.goto("/apps?view=mine");
         await page.getByRole("button", { name: "앱 설치" }).first().click();
         await page.getByRole("textbox", { name: "매니페스트" }).fill(JSON.stringify(MANIFEST));
         await page.getByRole("button", { name: "다음" }).click();
@@ -121,7 +121,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(notice).toHaveAttribute("data-unread", "false");
 
         // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 키로 호출한 다음 요청부터 거절된다
-        await page.goto("/apps");
+        await page.goto("/apps?view=mine");
         await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
         await page.getByRole("menuitem", { name: "권한" }).click();
 

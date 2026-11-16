@@ -42,7 +42,7 @@ const placeOf = (manageAt: string): { readonly href: string; readonly label: str
 
     if (manageAt === "org")
     {
-        return { href: paths.apps(), label: "설치한 앱 열기" };
+        return { href: paths.apps("mine"), label: "설치한 앱 열기" };
     }
 
     const team = /^team:(.+)$/.exec(manageAt)?.[1];
