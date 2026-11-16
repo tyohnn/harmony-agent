@@ -54,12 +54,12 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         docsUrl: "https://developers.notion.com/guides/mcp/get-started-with-mcp",
         logo: logo("notion"),
         details: {
-            intro: "Notion 을 에이전트에 연결하면 에이전트가 팀과 같은 맥락에서 일해요. 워크스페이스를 검색하고, 페이지를 만들고 고치고, 작업한 결과를 다시 Notion 에 저장해요.",
+            intro: "Notion을 에이전트에 연결하면 에이전트가 팀과 같은 맥락에서 일해요. 워크스페이스를 검색하고, 페이지를 만들고 고치고, 작업한 결과를 다시 Notion에 저장해요.",
             features: [
                 { title: "워크스페이스에서 답 찾기", text: "페이지와 데이터베이스를 검색해 팀의 지식에 근거한 답을 찾아요." },
                 { title: "대화를 문서로 바꾸기", text: "조사 · 계획 · 명세 · 메모를 팀이 검토하고 고칠 수 있는 페이지로 저장해요." },
                 { title: "프로젝트 계속 굴리기", text: "대화에서 바로 작업을 만들고, 상태를 바꾸고, 데이터베이스에 메모를 더해요." },
-                { title: "에이전트끼리 하나의 두뇌 쓰기", text: "메모리와 스킬을 Notion 에 저장해 에이전트가 내 선호와 일하는 방식을 따르게 해요." },
+                { title: "에이전트끼리 하나의 두뇌 쓰기", text: "메모리와 스킬을 Notion에 저장해 에이전트가 내 선호와 일하는 방식을 따르게 해요." },
             ],
         },
     },
@@ -73,7 +73,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         docsUrl: "https://vercel.com/docs/agent-resources/vercel-mcp",
         logo: logo("vercel"),
         details: {
-            intro: "Vercel MCP 는 Vercel 의 공식 MCP 서버예요. OAuth 로 연결하는 원격 서버로, AI 도구가 내 Vercel 프로젝트에 안전하게 닿게 해요.",
+            intro: "Vercel MCP는 Vercel의 공식 MCP 서버예요. OAuth로 연결하는 원격 서버로, AI 도구가 내 Vercel 프로젝트에 안전하게 닿게 해요.",
             features: [
                 { title: "문서 찾기", text: "Vercel 문서를 검색하고 찾아가요." },
                 { title: "프로젝트와 배포 관리", text: "프로젝트와 배포를 관리해요." },
@@ -98,7 +98,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         details: {
             intro: "연결하면 AI 어시스턴트가 내 Supabase 프로젝트를 대신 조회하고 다룰 수 있어요.",
             features: [
-                { title: "데이터베이스", text: "표와 확장을 보고, 마이그레이션을 관리하고, SQL 을 실행해요." },
+                { title: "데이터베이스", text: "표와 확장을 보고, 마이그레이션을 관리하고, SQL을 실행해요." },
                 { title: "디버깅", text: "프로젝트 로그를 조회하고 보안 · 성능 어드바이저를 확인해요." },
                 { title: "엣지 함수", text: "함수의 목록을 보고, 코드를 읽고, 배포해요." },
                 { title: "문서 검색", text: "Supabase 문서를 검색해요." },
@@ -117,9 +117,9 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         details: {
             intro: "Linear MCP 서버는 호환되는 AI 모델이나 에이전트가 Linear 데이터에 닿는 표준 인터페이스를 줘요.",
             features: [
-                { title: "이슈 · 프로젝트 · 댓글 다루기", text: "Linear 의 이슈, 프로젝트, 댓글을 찾고, 만들고, 고쳐요." },
+                { title: "이슈 · 프로젝트 · 댓글 다루기", text: "Linear의 이슈, 프로젝트, 댓글을 찾고, 만들고, 고쳐요." },
                 { title: "읽기 전용 연결", text: "읽기 전용 주소로 연결하거나 읽기 범위만 요청할 수 있어요." },
-                { title: "연결 방식 고르기", text: "OAuth 2.1 로 연결하거나 Bearer 토큰 또는 Linear API 키를 넘겨요." },
+                { title: "연결 방식 고르기", text: "OAuth 2.1로 연결하거나 Bearer 토큰 또는 Linear API 키를 넘겨요." },
             ],
         },
     },
@@ -133,7 +133,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         docsUrl: "https://docs.stripe.com/mcp",
         logo: logo("stripe"),
         details: {
-            intro: "Stripe MCP 서버는 AI 에이전트가 Stripe API 를 쓰고 문서와 지원 글 같은 Stripe 지식 베이스를 검색하는 도구를 줘요.",
+            intro: "Stripe MCP 서버는 AI 에이전트가 Stripe API를 쓰고 문서와 지원 글 같은 Stripe 지식 베이스를 검색하는 도구를 줘요.",
             features: [
                 { title: "API 검색과 호출", text: "Stripe API 메서드를 검색하고, 읽는 메서드와 쓰는 메서드를 호출해요." },
                 { title: "계정 정보", text: "내 Stripe 계정 정보를 가져와요." },
@@ -152,7 +152,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         docsUrl: "https://mcp.sentry.dev/",
         logo: logo("sentry"),
         details: {
-            intro: "Sentry MCP 서버는 AI 어시스턴트를 Sentry 에 연결해요.",
+            intro: "Sentry MCP 서버는 AI 어시스턴트를 Sentry에 연결해요.",
             features: [
                 { title: "오류 찾기", text: "오류 이벤트를 검색해요." },
                 { title: "성능 분석", text: "애플리케이션의 성능을 살펴봐요." },
@@ -171,7 +171,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         docsUrl: "https://developers.cloudflare.com/agents/model-context-protocol/mcp-servers-for-cloudflare/",
         logo: logo("cloudflare"),
         details: {
-            intro: "Cloudflare 는 OAuth 로 연결하는 관리형 원격 MCP 서버를 여러 개 운영해요.",
+            intro: "Cloudflare는 OAuth로 연결하는 관리형 원격 MCP 서버를 여러 개 운영해요.",
             features: [
                 { title: "설정 읽기", text: "내 계정의 설정을 읽어요." },
                 { title: "정보 처리", text: "읽은 정보를 처리해요." },
@@ -194,7 +194,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
             features: [
                 { title: "저장소 관리", text: "접근할 수 있는 저장소의 코드 · 파일 · 커밋 · 구조를 살펴봐요." },
                 { title: "이슈와 풀 리퀘스트 자동화", text: "이슈와 풀 리퀘스트를 다루고, 버그 분류 · 변경 검토 · 보드 정리를 도와요." },
-                { title: "CI/CD 와 워크플로우", text: "GitHub Actions 실행을 추적하고, 빌드 실패를 진단하고, 릴리스를 관리해요." },
+                { title: "CI/CD와 워크플로우", text: "GitHub Actions 실행을 추적하고, 빌드 실패를 진단하고, 릴리스를 관리해요." },
                 { title: "코드 분석", text: "보안 결과와 Dependabot 경고를 검토하고 코드 패턴을 살펴봐요." },
             ],
         },
