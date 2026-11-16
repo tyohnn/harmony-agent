@@ -1,4 +1,4 @@
-import { connectorManifest, fillUrl } from "@os-playground/apps";
+import { connectorManifest, fillUrl, type AppInstallation } from "@os-playground/apps";
 import { attachConnectorVerdict, canManageSkill, orgAppIdFor, orgAppOf, type OrgApp } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
@@ -143,3 +143,68 @@ export const attachAppConnector = async (appId: string, input: AttachInput, conf
 
     return after === undefined ? refused("앱을 찾지 못했어요.", 404) : { ok: true, value: after };
 };
+
+/** 조직 앱 한 줄과 그것을 보는 사람이 할 수 있는 일. 화면의 목록과 앱 페이지가 읽는다 */
+export interface OrgAppRow
+{
+    readonly app: OrgApp;
+    /** 이은 커넥터의 번호. 잇지 않았으면 없다 */
+    readonly connectorId?: string;
+    /** 매니페스트에 서버가 섰는가(커넥터를 이었는가) */
+    readonly connected: boolean;
+    /** 보는 사람이 보관할 수 있는가(만든 사람과 조직 소유자) */
+    readonly canArchive: boolean;
+    /** 보는 사람이 커넥터를 이을 수 있는가(`attachConnectorVerdict`) */
+    readonly canAttach: boolean;
+}
+
+const rowsOf = async (rows: ReadonlyArray<AppInstallation>, config: KernelConfig): Promise<ReadonlyArray<OrgAppRow>> =>
+{
+    const person = personOf(config);
+    const roster = rows.length === 0 || person === undefined ? undefined : await rosterOf(config);
+
+    return rows.flatMap((row) =>
+    {
+        const app = orgAppOf(row);
+
+        if (app === undefined || row.source?.kind !== "org")
+        {
+            return [];
+        }
+
+        const connected = row.manifest.server !== undefined;
+
+        return [{
+            app,
+            ...(row.source.connectorId === undefined ? {} : { connectorId: row.source.connectorId }),
+            connected,
+            canArchive: !app.archived && person !== undefined && roster !== undefined && canManageSkill(roster, { type: "user", userId: person.userId }, app),
+            canAttach: attachConnectorVerdict(app, row.source.connectorId !== undefined || connected, config.principal) === "ok",
+        }];
+    });
+};
+
+/**
+ * 그 조직의 조직 앱. 서버가 없는 앱도 싣는다(`listApps` 는 서버가 선 앱만 싣는다). 보관한 앱은 `archived` 일 때만 싣는다.
+ */
+export const listOrgApps = async (config: KernelConfig, options: { readonly archived?: boolean } = {}): Promise<ReadonlyArray<OrgAppRow>> =>
+{
+    const rows = (await config.store.listAppInstallations(config.tenantId)).filter((row) => row.source?.kind === "org" && (row.source.archived === true) === (options.archived === true));
+
+    return rowsOf(rows, config);
+};
+
+/** 조직 앱 하나의 줄. 조직 앱이 아니면 `undefined` 다 */
+export const orgAppRow = async (appId: string, config: KernelConfig): Promise<OrgAppRow | undefined> =>
+{
+    const row = await config.store.getAppInstallation(config.tenantId, appId);
+
+    return row === undefined ? undefined : (await rowsOf([row], config))[0];
+};
+
+/** 설치한 줄이 어디서 왔는가. 출처가 없으면 매니페스트를 붙여 넣은 앱이다 */
+export type InstallKind = "org" | "connector" | "listing" | "version" | "pasted";
+
+/** 앱 번호마다의 출처. 화면의 한 목록이 줄마다 「조직 앱」 · 「커넥터」 · 「스토어 앱」을 가른다 */
+export const installKinds = async (config: KernelConfig): Promise<Readonly<Record<string, InstallKind>>> =>
+    Object.fromEntries((await config.store.listAppInstallations(config.tenantId)).map((row) => [row.manifest.id, row.source?.kind ?? "pasted"]));

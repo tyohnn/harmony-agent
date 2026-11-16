@@ -10,7 +10,7 @@ import { installApp, listApps } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, localConfig, type KernelConfig } from "./config";
 import { installConnector } from "./connector-installs";
-import { archiveOrgApp, attachAppConnector, createOrgApp } from "./org-apps";
+import { archiveOrgApp, attachAppConnector, createOrgApp, installKinds, listOrgApps, orgAppRow } from "./org-apps";
 import { createOrgSkill, listOrgSkills } from "./org-skills";
 import { seatLoad } from "./seat-load";
 
@@ -131,5 +131,35 @@ describe("조직 앱", () =>
         expect(await archiveOrgApp(appId, colleague)).toMatchObject({ ok: true, value: { archived: true } });
         expect(await listOrgSkills(me)).toEqual([]);
         expect(await createOrgSkill("brief-weekly", SKILL("brief-weekly"), colleague, new Date(), appId)).toMatchObject({ ok: false, status: 403 });
+    });
+
+    it("조직 앱의 목록은 커넥터 없는 앱도 싣고 보관한 앱은 빼며, 줄마다 보는 사람이 보관하고 커넥터를 이을 수 있는지를 싣는다", async () =>
+    {
+        const kept = await createOrgApp("Kept", colleague);
+        const gone = await createOrgApp("Gone", colleague);
+        const keptId = kept.ok ? kept.value.id : "";
+
+        await archiveOrgApp(gone.ok ? gone.value.id : "", colleague);
+        await installApp({ id: "todo", name: "할 일", server: { url: "https://example.com/mcp" }, permissions: [] }, me);
+
+        expect((await listOrgApps(me)).map((row) => ({ id: row.app.id, connected: row.connected, canArchive: row.canArchive, canAttach: row.canAttach })))
+            .toEqual([{ id: keptId, connected: false, canArchive: true, canAttach: true }]);
+        expect((await listOrgApps(colleague)).map((row) => ({ canArchive: row.canArchive, canAttach: row.canAttach }))).toEqual([{ canArchive: true, canAttach: false }]);
+        expect((await listOrgApps(me, { archived: true })).map((row) => row.app.name)).toEqual(["Gone"]);
+        expect(await orgAppRow("todo", me)).toBeUndefined();
+
+        await attachAppConnector(keptId, { connector: "notion" }, me);
+
+        expect(await orgAppRow(keptId, me)).toMatchObject({ connected: true, connectorId: expect.any(String), canAttach: false });
+    });
+
+    it("설치한 줄마다 출처를 조직 앱 · 커넥터 · 붙여 넣은 앱으로 가른다", async () =>
+    {
+        const made = await createOrgApp("Brief", colleague);
+
+        await installApp({ id: "todo", name: "할 일", server: { url: "https://example.com/mcp" }, permissions: [] }, me);
+        await installConnector("linear", {}, me);
+
+        expect(await installKinds(me)).toMatchObject({ [made.ok ? made.value.id : ""]: "org", todo: "pasted", linear: "connector" });
     });
 });
