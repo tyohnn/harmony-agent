@@ -1,8 +1,8 @@
-import { decodeManifest, type AppManifest } from "./manifest";
+import { decodeManifest, type AppManifest, type StoredManifest } from "./manifest";
 
 /**
  * 설치의 출처(7c). 없으면 매니페스트를 붙여 넣은 사설 앱이다. 커넥터로 설치했으면 커넥터와 채운 주소를, 스토어의 앱이면 목록과 버전을,
- * 개발자가 게시 전에 써 보는 버전이면 패키지와 버전을 든다.
+ * 개발자가 게시 전에 써 보는 버전이면 패키지와 버전을, 조직 앱이면 만든 사람과 보관 여부를 든다.
  *
  * ⚠ 매니페스트는 출처에서 지어 낸 것을 그대로 둔다. 커널은 매니페스트만 읽어 지금의 길(동의 · 금고 · 세션)로 실행된다.
  */
@@ -11,7 +11,12 @@ export type InstallationSource =
     | { readonly kind: "connector"; readonly connectorId: string; readonly values?: Readonly<Record<string, string>>; readonly label?: string }
     | { readonly kind: "listing"; readonly listingId: string; readonly versionId: string }
     /** 개발자가 제 조직에 버전 하나를 설치해 써 보는 것(게시 전). 스토어의 목록과 따로 센다 */
-    | { readonly kind: "version"; readonly bundleId: string; readonly versionId: string };
+    | { readonly kind: "version"; readonly bundleId: string; readonly versionId: string }
+    /**
+     * 조직 앱(2026-11-16, `@os-playground/agents` 의 `org-app.ts`). 조직이 만들고 구성원이 스킬을 고친다. 커넥터를 이으면 `connectorId` 와 채운 주소를 들고
+     * 매니페스트에 서버가 선다. 보관하면 `archived` 이고 줄은 남는다(번호를 다시 쓰지 않는다).
+     */
+    | { readonly kind: "org"; readonly createdBy: string; readonly archived?: boolean; readonly connectorId?: string; readonly values?: Readonly<Record<string, string>> };
 
 /**
  * 조직이 설치한 앱 한 줄. Store 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
@@ -23,7 +28,8 @@ export type InstallationSource =
 export interface AppInstallation
 {
     readonly tenantId: string;
-    readonly manifest: AppManifest;
+    /** 서버가 없을 수 있다(조직 앱). MCP 의 길은 `decodeManifest` 를 지난 `AppManifest` 만 받는다 */
+    readonly manifest: StoredManifest;
     readonly source?: InstallationSource;
     /** 처음 설치한 때. 목록은 이 턴이다 */
     readonly installedAt: string;
@@ -33,7 +39,7 @@ export interface AppInstallation
 /** 설치할 때 받는 칸 */
 export interface NewAppInstallation
 {
-    readonly manifest: AppManifest;
+    readonly manifest: StoredManifest;
     /** 주지 않으면 사설 앱이다. 다시 설치하면 받은 것으로 바꾼다 */
     readonly source?: InstallationSource;
     readonly now: string;

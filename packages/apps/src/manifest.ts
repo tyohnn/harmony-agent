@@ -77,6 +77,16 @@ export const AppManifest = Schema.Struct({
 
 export type AppManifest = typeof AppManifest.Type;
 
+/**
+ * 설치 표에 두는 매니페스트(2026-11-16). 서버가 없어도 된다. 조직 앱(`@os-playground/agents` 의 `org-app.ts`)은 커넥터를 잇기 전에는 MCP 서버가 없다.
+ *
+ * ⚠ **MCP 의 길(연결 · 금고 · 도구 · 화면)은 `AppManifest` 만 받는다.** 설치한 줄을 읽을 때 `decodeManifest` 를 지나야 `AppManifest` 가 되고,
+ *    서버가 없는 줄은 그 길에 서지 않는다. 붙여 넣은 매니페스트와 스토어의 버전도 늘 서버가 있어야 한다.
+ */
+export const StoredManifest = Schema.Struct({ ...AppManifest.fields, server: Schema.optionalKey(AppManifest.fields.server) });
+
+export type StoredManifest = typeof StoredManifest.Type;
+
 export type ManifestResult =
     | { readonly ok: true; readonly manifest: AppManifest }
     | { readonly ok: false; readonly reason: string };
