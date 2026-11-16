@@ -25,7 +25,7 @@ export function SkillFilterMenu({ params }: { readonly params: ViewParams })
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant={params.category === undefined ? "ghost" : "secondary"} size="icon" aria-label={params.category === undefined ? "카테고리 필터" : `카테고리 필터: ${params.category}`} />}><Filter aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant={params.category === undefined ? "ghost" : "secondary"} size="icon-sm"aria-label={params.category === undefined ? "카테고리 필터" : `카테고리 필터: ${params.category}`} />}><Filter aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>카테고리</DropdownMenuLabel>

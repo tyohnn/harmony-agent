@@ -25,7 +25,7 @@ export function SkillSortMenu({ params }: { readonly params: ViewParams })
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="정렬" />}><ArrowUpDown aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm"aria-label="정렬" />}><ArrowUpDown aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>정렬 기준</DropdownMenuLabel>

@@ -13,8 +13,7 @@ export function SkillTools({ params }: { readonly params: ViewParams })
 
     return (
         <>
-            {store ? <SkillFilterMenu params={params} /> : null}
-            {store ? <SkillSortMenu params={params} /> : null}
+            {store ? <div className="flex items-center"><SkillFilterMenu params={params} /><SkillSortMenu params={params} /></div> : null}
             <SkillAddMenu />
         </>
     );
