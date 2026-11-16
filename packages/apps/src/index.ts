@@ -51,6 +51,8 @@ export type { InstallationSource } from "./installation";
 export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readChallengeBase, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId, validLogoPath } from "./connector";
 export type { ChallengeBaseRead, Connector, ConnectorScan, ConnectorStatus, FillResult, NewConnector, RegistrationInput, ScanIssue, ScannedTool } from "./connector";
 export { connectionAppName, connectionNote, connectionsOf, newConnectionId, randomSuffix, readConnectionLabel } from "./connection";
+export { CONNECTOR_GROUPS, CONNECTOR_TYPES, categoryAliases, connectorCounts, matchesConnectorFilter, readConnectorFilter, tagsOfGroup } from "./connector-filter";
+export type { ConnectorCounts, ConnectorFilter, ConnectorGroupKey, ConnectorTypeKey, FilterableConnector } from "./connector-filter";
 export type { Connection, LabelResult } from "./connection";
 export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
 export type { CatalogEntry } from "./connector-catalog";
