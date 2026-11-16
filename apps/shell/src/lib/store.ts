@@ -38,6 +38,8 @@ export const ConnectorView = Schema.Struct({
     logo: Schema.optionalKey(Schema.String),
     status: Schema.Literals(["registered", "verified", "broken"]),
     verifiedAt: Schema.optionalKey(Schema.String),
+    /** 등록부에 오른 때. 상세의 「추가한 날」이 읽는다(도메인 `Connector.createdAt` 과 DB 의 칸이 이미 있어 마이그레이션은 없다) */
+    createdAt: Schema.optionalKey(Schema.String),
 });
 
 export type ConnectorView = typeof ConnectorView.Type;
