@@ -49,7 +49,7 @@ function TabsRow({ params }: { readonly params: ViewParams })
 function Inner({ children }: { readonly children: ReactNode })
 {
     const search = useSearchParams();
-    const params = viewParamsOf({ view: search.get("view") ?? undefined, q: search.get("q") ?? undefined, sort: search.get("sort") ?? undefined, category: search.get("category") ?? undefined }, CUSTOMIZE_VIEW);
+    const params = viewParamsOf({ view: search.get("view") ?? undefined, q: search.get("q") ?? undefined, sort: search.get("sort") ?? undefined, category: search.get("category") ?? undefined, cgroup: search.get("cgroup") ?? undefined, ctag: search.get("ctag") ?? undefined, ctype: search.get("ctype") ?? undefined }, CUSTOMIZE_VIEW);
 
     return search.get("section") === null ? <ScreenFrame title="사용자 지정" toolbar={<TabsRow params={params} />}>{children}</ScreenFrame> : <>{children}</>;
 }

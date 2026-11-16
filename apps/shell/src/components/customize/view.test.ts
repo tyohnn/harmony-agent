@@ -47,4 +47,20 @@ describe("내 항목 / 스토어의 주소", () =>
         expect(viewParamsOf({ category: "아무거나" })).toEqual({ view: "mine", query: "" });
         expect(viewQuery({ view: "store", query: "", category: "디자인" })).toBe("?view=store&category=%EB%94%94%EC%9E%90%EC%9D%B8");
     });
+
+    it("커넥터 필터는 cgroup · ctag · ctype 에서 표 안의 값만 읽는다", () =>
+    {
+        expect(viewParamsOf({ cgroup: "topic", ctag: "코드", ctype: "verified" }, CUSTOMIZE_VIEW)).toEqual({ view: "store", query: "", connector: { group: "topic", tag: "코드", type: "verified" } });
+        expect(viewParamsOf({ cgroup: "topic", ctag: "엔지니어링" }, CUSTOMIZE_VIEW)).toEqual({ view: "store", query: "" });
+        expect(viewParamsOf({ ctype: "nope", cgroup: "x" }, CUSTOMIZE_VIEW)).toEqual({ view: "store", query: "" });
+    });
+
+    it("커넥터 필터는 탐색의 주소에만 적고 내 항목으로 가면 적지 않는다", () =>
+    {
+        const connector = { group: "department", tag: "엔지니어링", type: "custom" } as const;
+
+        expect(viewQuery({ view: "store", query: "", connector }, CUSTOMIZE_VIEW)).toBe("?cgroup=department&ctag=%EC%97%94%EC%A7%80%EB%8B%88%EC%96%B4%EB%A7%81&ctype=custom");
+        expect(viewQuery({ view: "mine", query: "", connector }, CUSTOMIZE_VIEW)).toBe("?view=mine");
+        expect(viewQuery({ view: "store", query: "노션", connector: { type: "verified" } }, CUSTOMIZE_VIEW)).toBe("?q=%EB%85%B8%EC%85%98&ctype=verified");
+    });
 });
