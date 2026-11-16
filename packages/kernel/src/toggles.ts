@@ -5,10 +5,12 @@ import {
     channelHolderOf,
     currentVersionOf,
     narrowSkills,
+    orgAppOf,
     TOGGLE_ID_LIMIT,
     toggleSeatKey,
     validSkillName,
     type ChannelScope,
+    type OrgApp,
     type ToggleItem,
     type ToggleKind,
     type ToggleSeat,
@@ -29,7 +31,7 @@ import { turnedOffAt } from "./seat-load";
  * 턴이 무엇을 싣는지는 `seat-load.ts` 가 정한다.
  *
  * ⚠ **세 층이다.** 설치(조직 소유자) · 연결(누구의 계정으로, `app-auth/`) · 켜기(이 세션에서 쓰나, 이 파일). 정의가 적은 MCP 서버와 스킬은 켜기의 대상이 아니다.
- * ⚠ **후보는 조직이 설치한 것 모두이고 기본은 켜짐이다.** 설치한 앱(커넥터 포함), 보관하지 않은 독립 스킬, 켜진 앱에 든 스킬이다.
+ * ⚠ **후보는 조직이 설치한 것 모두이고 기본은 켜짐이다.** 설치한 앱(커넥터 · 보관하지 않은 조직 앱 포함)과 켜진 앱에 든 스킬이다(2026-11-16).
  * ⚠ **누가 바꾸나.** DM 은 그 DM 을 연 사람이 (배포, 사람)마다 바꾼다. 채널은 채널 하나에 설정 하나이고 채널의 목적을 고칠 수 있는 사람(`canEditPurpose`)이 바꾼다.
  *    사람마다의 채널 설정은 두지 않는다. 같은 스레드를 여러 사람이 이어 쓰기 때문이다.
  * ⚠ 연결이 필요한지는 그 자리의 연결 규칙대로 본다. DM 은 그 사람의 줄 → 조직 공개 줄, 공개 채널은 조직 공개 줄, 비공개 채널은 그 채널의 줄 → 조직 공개 줄이다.
@@ -37,9 +39,11 @@ import { turnedOffAt } from "./seat-load";
 export interface ToggleRow
 {
     readonly kind: ToggleKind;
-    /** 앱 번호이거나 SDK 가 호출하는 스킬의 이름(`<앱 번호>:<스킬 이름>` · `org:<이름>`) */
+    /** 앱 번호이거나 SDK 가 호출하는 스킬의 이름(`<앱 번호>:<스킬 이름>`, 조직 앱의 스킬도 같다) */
     readonly id: string;
     readonly name: string;
+    /** 스킬이 든 앱의 번호. 메뉴가 앱 아래에 스킬을 펼친다(2026-11-16). 앱의 줄에는 없다 */
+    readonly appId?: string;
     readonly on: boolean;
     /** 지켜지는 앱인데 그 자리의 연결이 없으면 `true`. 그런 앱은 턴에 실리지 못한다 */
     readonly needsConnect?: boolean;
@@ -88,9 +92,19 @@ interface SkillName
     /** SDK 가 호출하는 이름 */
     readonly id: string;
     readonly name: string;
+    readonly appId: string;
 }
 
-/** 조직의 독립 스킬(`org:<이름>`). 보관하지 않았고 승인한 지금 버전이 있는 것만이다(`seat-load.ts` 의 `orgSkillPlugin` 과 같은 거름) */
+/** 보관하지 않은 조직 앱(2026-11-16). 커넥터를 이은 조직 앱은 `listApps` 에도 선다 */
+const liveOrgApps = async (config: KernelConfig): Promise<ReadonlyArray<OrgApp>> =>
+    (await config.store.listAppInstallations(config.tenantId)).flatMap((row) =>
+    {
+        const app = orgAppOf(row);
+
+        return app === undefined || app.archived ? [] : [app];
+    });
+
+/** 조직 앱의 스킬(`<앱 번호>:<이름>`). 보관하지 않았고 승인한 지금 버전이 있는 것만이다(`seat-load.ts` 의 `orgSkillPlugin` 과 같은 거름) */
 const orgSkillNames = async (config: KernelConfig): Promise<ReadonlyArray<SkillName>> =>
     (await Promise.all((await config.store.listSkills(config.tenantId)).map(async (skill) =>
     {
@@ -99,7 +113,7 @@ const orgSkillNames = async (config: KernelConfig): Promise<ReadonlyArray<SkillN
             return [];
         }
 
-        return currentVersionOf(await config.store.listSkillVersions(config.tenantId, skill.id)) === undefined ? [] : [{ id: `org:${skill.name}`, name: skill.name }];
+        return currentVersionOf(await config.store.listSkillVersions(config.tenantId, skill.id)) === undefined ? [] : [{ id: `${skill.appId}:${skill.name}`, name: skill.name, appId: skill.appId }];
     }))).flat();
 
 /** 설치한 앱들의 스킬 이름(`<앱 번호>:<스킬 이름>`). 설치한 버전의 묶음에서 읽고 플러그인 폴더는 짓지 않는다 */
@@ -109,7 +123,7 @@ const appSkillNames = async (apps: ReadonlyArray<AppManifest>, config: KernelCon
         const versionId = installedVersionId((await config.store.getAppInstallation(config.tenantId, app.id))?.source);
         const version = versionId === undefined ? undefined : await config.store.getVersion(versionId);
 
-        return (version?.read.skills ?? []).map((skill): SkillName => ({ id: `${version?.read.appId ?? app.id}:${skill.name}`, name: skill.name }));
+        return (version?.read.skills ?? []).map((skill): SkillName => ({ id: `${version?.read.appId ?? app.id}:${skill.name}`, name: skill.name, appId: app.id }));
     }))).flat();
 
 /** 앱 하나가 그 자리에서 연결이 필요한지. 그 자리의 주인 줄 → 조직 공개 줄 차례로 보고, 둘 다 없을 때만 지켜지는 서버인지 두드린다 */
@@ -129,21 +143,30 @@ const needsConnect = async (app: AppManifest, holder: CredentialHolder, config: 
 
 const byName = (left: ToggleRow, right: ToggleRow): number => left.name.localeCompare(right.name, "ko") || left.id.localeCompare(right.id);
 
-/** 그 자리의 후보와 켜짐. 스킬은 켜진 앱의 스킬과 조직의 독립 스킬이다. 꺼진 앱의 스킬은 턴에 실리지 않으므로 후보에도 서지 않는다 */
+/**
+ * 그 자리의 후보와 켜짐. 앱은 설치한 앱과 커넥터 없는 조직 앱이고, 스킬은 켜진 앱의 스킬이다(조직 앱의 스킬도 같다).
+ * 꺼진 앱의 스킬은 턴에 실리지 않으므로 후보에도 서지 않는다
+ */
 const seatToggles = async (seat: ToggleSeat, holder: CredentialHolder, config: KernelConfig): Promise<SeatToggles> =>
 {
-    const [installed, off, orgSkills] = await Promise.all([listApps(config), turnedOffAt(seat, config), orgSkillNames(config)]);
+    const [installed, off, orgApps, orgSkills] = await Promise.all([listApps(config), turnedOffAt(seat, config), liveOrgApps(config), orgSkillNames(config)]);
+    const served = new Set(installed.map((app) => app.id));
     const appRows = await Promise.all(installed.map(async (app): Promise<ToggleRow> =>
         ({ kind: "app", id: app.id, name: app.name, on: !off.apps.has(app.id), ...((await needsConnect(app, holder, config)) ? { needsConnect: true } : {}) })));
-    const skills = [...await appSkillNames(installed.filter((app) => !off.apps.has(app.id)), config), ...orgSkills];
+    const bareRows = orgApps.filter((app) => !served.has(app.id)).map((app): ToggleRow => ({ kind: "app", id: app.id, name: app.name, on: !off.apps.has(app.id) }));
+    const live = new Set(orgApps.map((app) => app.id));
+    const skills = [
+        ...await appSkillNames(installed.filter((app) => !off.apps.has(app.id) && !live.has(app.id)), config),
+        ...orgSkills.filter((skill) => live.has(skill.appId) && !off.apps.has(skill.appId)),
+    ];
 
     return {
-        apps: [...appRows].sort(byName),
-        skills: skills.map((skill): ToggleRow => ({ kind: "skill", id: skill.id, name: skill.name, on: !off.skills.has(skill.id) })).sort(byName),
+        apps: [...appRows, ...bareRows].sort(byName),
+        skills: skills.map((skill): ToggleRow => ({ kind: "skill", id: skill.id, name: skill.name, appId: skill.appId, on: !off.skills.has(skill.id) })).sort(byName),
     };
 };
 
-/** 이 조직에 설치한 앱 · 있는 스킬(설치한 앱의 스킬과 보관하지 않은 독립 스킬)인지 */
+/** 이 조직에 설치한 앱(보관하지 않은 조직 앱 포함) · 있는 스킬(설치한 앱의 스킬과 조직 앱의 스킬)인지 */
 const knownItem = async (item: ToggleItem, config: KernelConfig): Promise<boolean> =>
 {
     if (item.id === "" || item.id.length > TOGGLE_ID_LIMIT)
@@ -154,7 +177,7 @@ const knownItem = async (item: ToggleItem, config: KernelConfig): Promise<boolea
     const installed = await listApps(config);
 
     return item.kind === "app"
-        ? installed.some((app) => app.id === item.id)
+        ? installed.some((app) => app.id === item.id) || (await liveOrgApps(config)).some((app) => app.id === item.id)
         : [...await appSkillNames(installed, config), ...await orgSkillNames(config)].some((skill) => skill.id === item.id);
 };
 

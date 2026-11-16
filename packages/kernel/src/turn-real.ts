@@ -5,7 +5,7 @@ import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
 import { listApps } from "./apps";
-import { seatLoad } from "./seat-load";
+import { seatLoad, withMovedSkills } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import { mentionContext } from "./mention-context";
 import type { KernelConfig } from "./config";
@@ -141,7 +141,9 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     });
     // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 싣고 그 세션의 자리(DM · 채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
     //   배포 없는 세션은 설치한 앱을 모두 싣는다
-    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [] }, await listApps(config), config);
+    // ⚠ 정의에 남은 옛 이름 `org:<이름>` 은 옮긴 조직 앱의 이름으로 읽는다(2026-11-16)
+    const definitionSkills = await withMovedSkills(instance?.definition?.skills ?? [], config);
+    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills }, await listApps(config), config);
     const apps = loadedSeat.apps;
     // ⚠ 사람이 `@` 로 선택한 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 선택한 앱은 그 턴에 곧바로 싣는다(2026-11-08)
     const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
@@ -157,7 +159,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
         return undefined;
     });
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
-    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, loadedSeat.off);
+    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions({ ...instance.definition, skills: [...definitionSkills] }, memory, names), names, loadedSeat.off);
 
     // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 이벤트 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
     //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)

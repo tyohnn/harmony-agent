@@ -124,6 +124,20 @@ describe("독립 스킬의 스토어 게시", () =>
         expect(await addStandaloneSkill(listing, colleague)).toMatchObject({ ok: false, status: 403 });
     });
 
+    it("스킬 스토어에서 추가한 스킬은 그 조직의 새 조직 앱 하나로 들어온다 — 설치하는 단위는 앱 하나다", async () =>
+    {
+        const made = await submitSkillToStore(await skillOf(me), [], me);
+        const listing = made.ok ? made.value.id : "";
+
+        await decideListing(listing, { status: "published" }, me);
+        await addStandaloneSkill(listing, neighbor);
+
+        const skill = (await listOrgSkills(neighbor))[0]?.skill;
+
+        expect(skill?.appId).toBe("weekly-report");
+        expect((await neighbor.store.getAppInstallation(neighbor.tenantId, skill?.appId ?? ""))?.source).toMatchObject({ kind: "org" });
+    });
+
     it("올린 조직의 소유자가 거두면 탐색에서 빠지고 파일도 내지 않는다", async () =>
     {
         const made = await submitSkillToStore(await skillOf(me), [], me);
