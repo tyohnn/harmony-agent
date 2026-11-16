@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { PendingText } from "@os-playground/blocks/pending";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 import { Link as LinkIcon } from "@os-playground/ui/icons";
@@ -15,7 +16,7 @@ import { paths } from "@/lib/paths";
 import { AppConnection } from "./AppConnection";
 import type { ConnectionInfo } from "./connection";
 import { COLUMN_LABELS, KIND_LABELS, sortRows, type ConnectorRow } from "./connectorRows";
-import { LogoTile } from "./LogoTile";
+import { LogoTile, LogoTilePending } from "./LogoTile";
 
 /**
  * 커넥터 「내 항목」 표. 조직에 설치한 커넥터마다 연결 하나가 한 줄이고, 열은 커넥터 · 종류 · 조직 연결 · 내 연결이다. 다시 연결할 것이 맨 위다(`sortRows`).
@@ -111,6 +112,41 @@ export function ConnectorsTable({ rows, href = paths.connector, query = "" }: {
                         <TableCell>{row.kind === "own" ? <Badge variant="outline">{KIND_LABELS.own}</Badge> : <span className="text-muted-foreground">{KIND_LABELS.builtin}</span>}</TableCell>
                         <TableCell><Cell info={row.org} appId={row.appId} name={`${row.name} 조직 연결`} /></TableCell>
                         <TableCell><Cell info={row.mine} appId={row.appId} name={`${row.name} 내 연결`} holder="me" /></TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    );
+}
+
+/**
+ * 커넥터 표가 오기 전의 얼굴. 채운 표(`ConnectorsTable`)와 같은 표 · 같은 머리 · 같은 첫 칸(로고 타일 + 이름)이고, 값 자리만 막대로 선다.
+ * ⚠ 위 줄(`내 항목 / 탐색`)은 프레임이 그리므로 여기에는 없다. 보는 쪽을 모르는 동안에는 「내 항목」의 표가 선다.
+ */
+export function ConnectorsTablePending()
+{
+    return (
+        <Table aria-label="커넥터" aria-busy data-slot="connectors-table">
+            <TableHeader>
+                <TableRow>
+                    <TableHead>{COLUMN_LABELS.connector}</TableHead>
+                    <TableHead>{COLUMN_LABELS.kind}</TableHead>
+                    <TableHead>{COLUMN_LABELS.org}</TableHead>
+                    <TableHead>{COLUMN_LABELS.mine}</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {[7, 5].map((length) => (
+                    <TableRow key={length} aria-hidden data-pending="">
+                        <TableCell>
+                            <span className="flex items-center gap-3">
+                                <LogoTilePending />
+                                <span className="font-medium"><PendingText length={length} /></span>
+                            </span>
+                        </TableCell>
+                        <TableCell><PendingText length={6} /></TableCell>
+                        <TableCell><PendingText length={14} /></TableCell>
+                        <TableCell><PendingText length={14} /></TableCell>
                     </TableRow>
                 ))}
             </TableBody>
