@@ -23,7 +23,7 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
     expect((await me.request.post("/api/auth/login", { data: { email: ME.email, password: SEED_PASSWORD } })).status()).toBe(200);
 
     // 나: 조직 선택의 「조직 만들기」로 조직을 만들면 그 조직으로 옮겨 간다
-    await me.goto("/sessions");
+    await me.goto("/projects");
     await openOrgMenu(me);
     await me.getByRole("menuitem", { name: "조직 만들기" }).click();
     await me.getByRole("textbox", { name: "조직 이름" }).fill(org);
@@ -73,7 +73,7 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
     await expect(me.getByRole("list", { name: "멤버" })).not.toContainText("새 동료");
 
     // 동료: 다음 요청부터 그 조직에 들지 못하고 온보딩(/welcome)으로 간다
-    await peer.goto("/sessions");
+    await peer.goto("/projects");
     await expect(peer).toHaveURL(/\/welcome$/);
     await expect(peer.getByRole("heading", { name: "반가워요" })).toBeVisible();
     expect((await peer.request.get("/api/me")).status()).toBe(403);

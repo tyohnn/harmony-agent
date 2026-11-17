@@ -137,10 +137,9 @@ test.describe("에이전트", () =>
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);
         await approveUntilIdle(page);
 
+        // ⚠ 상세 머리의 「세션 시작」(배포와의 DM)은 DM 과 함께 걷었다(2026-11-17). 세션은 프로젝트 안에서 연다
         await page.goto(path);
-        await page.getByRole("button", { name: "세션 시작" }).click();
-        await expect(page.getByRole("menuitem", { name: `둘 ${stamp}` })).toBeVisible();
-        await page.keyboard.press("Escape");
+        await expect(page.getByRole("button", { name: "세션 시작" })).toHaveCount(0);
         await page.getByRole("tab", { name: "세션" }).click();
         const sessionRows = page.getByRole("table", { name: "세션" });
 

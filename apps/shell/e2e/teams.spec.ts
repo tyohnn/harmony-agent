@@ -78,7 +78,7 @@ test.describe("팀 · 채널", () =>
         const channel = page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(project) });
 
         await expect(channel).toContainText(team);
-        await page.goto("/sessions");
+        await page.goto("/projects");
         await channel.click();
         // 프로젝트는 가운데 코디네이터 · 오른쪽 「세션」 탭으로 열린다(2026-11-17)
         await expect(page.locator('[data-slot="project-header"]').getByRole("heading", { name: project })).toBeVisible();

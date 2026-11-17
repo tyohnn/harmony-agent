@@ -81,7 +81,7 @@ test.describe("프로젝트", () =>
     {
         const name = `팀 없는 프로젝트 ${Date.now()}`;
 
-        await page.goto("/sessions");
+        await page.goto("/projects");
         await page.getByRole("button", { name: "프로젝트 만들기" }).click();
 
         const dialog = page.getByRole("dialog", { name: "새 프로젝트" });

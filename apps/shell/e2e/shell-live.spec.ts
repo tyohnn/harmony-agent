@@ -27,7 +27,7 @@ test("열어 둔 화면에서 다른 길로 프로젝트가 생기면 새로고�
 {
     const name = `신호 프로젝트 ${crypto.randomUUID().slice(0, 8)}`;
 
-    await page.goto("/sessions");
+    await page.goto("/projects");
     await expect(page.getByRole("navigation", { name: "메뉴" })).toBeVisible();
     await markDocument(page);
 

@@ -64,7 +64,7 @@ test.describe("두 조직", () =>
         const stamp = Date.now();
         const request = page.request;
 
-        await page.goto("/sessions");
+        await page.goto("/projects");
         await switchOrg(page, NEIGHBORHOOD.name);
         await expectCurrentOrg(page, NEIGHBORHOOD.name);
 
@@ -82,7 +82,7 @@ test.describe("두 조직", () =>
         expect((await request.post("/api/apps", { data: { id: appId, name: `이웃의 앱 ${stamp}`, server: { url: `${SAMPLE_APP_URL}/mcp` }, permissions: [] } })).status()).toBe(201);
 
         // 이웃 조직에서는 모두 보인다
-        await page.goto("/sessions");
+        await page.goto("/projects");
         expect(await ids(request, "/api/teams")).toContain(team.id);
         expect(await ids(request, "/api/apps")).toContain(appId);
 
@@ -105,7 +105,7 @@ test.describe("두 조직", () =>
 
         await page.goto(`/teams/${team.id}`);
         await expect(page.getByText("팀이 없어요")).toBeVisible();
-        await page.goto("/sessions");
+        await page.goto("/projects");
 
         // 다시 이웃 조직으로 오면 그대로 있다
         await switchOrg(page, NEIGHBORHOOD.name);
@@ -127,7 +127,7 @@ test.describe("두 조직", () =>
         expect((await page.request.get(`/api/teams/${team.id}`)).status()).toBe(404);
         expect((await page.request.put("/api/me/org", { data: { tenantId: PLAYGROUND.id } })).status()).toBe(403);
 
-        await page.goto("/sessions");
+        await page.goto("/projects");
         await expectCurrentOrg(page, NEIGHBORHOOD.name);
         await openOrgMenu(page);
         await expect(page.getByRole("menuitem", { name: PLAYGROUND.name, exact: true })).toHaveCount(0);
