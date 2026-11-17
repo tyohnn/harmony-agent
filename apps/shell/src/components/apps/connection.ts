@@ -63,7 +63,7 @@ export const CONNECTION_LABELS = {
     disconnect: "연결 끊기",
     stepUp: "권한 더 받기",
     connected: "연결됨",
-    notConnected: "연결 안 됨",
+    notConnected: "미연결",
     needsReconnect: "로그인 만료",
     loadFailed: "연결 상태를 읽지 못했어요.",
     key: "API 키 넣기",

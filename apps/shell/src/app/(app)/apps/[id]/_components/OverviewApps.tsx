@@ -12,7 +12,7 @@ import { logoSrc } from "@/lib/store";
 import { useViewer } from "@/lib/useViewer";
 
 import { authMeta, dateLabel, hostOf } from "../../_components/appMeta";
-import { meta, MetaList, OverviewColumns } from "../../_components/detail/AppDetail";
+import { CategoryChips, DeveloperValue, meta, MetaList, MoreLinks, OverviewColumns, safetyLine } from "../../_components/detail/AppDetail";
 import { MyConnection } from "../../_components/detail/Connections";
 import { ConnectorSection, SkillSection, type ConnectorRowItem } from "../../_components/detail/DetailSections";
 import { orgSource } from "../../_components/myApps";
@@ -79,7 +79,7 @@ function connectionRows(detail: Extract<AppDetail, { readonly kind: "connector" 
             ),
             url: connector.url,
             signIn: signInLabel(info, connector.auth.type),
-            tools: toolsOf(row, paths.appPermissions(detail.id)),
+            tools: toolsOf(row, paths.appPermissions(detail.id), page.liveTools[appId]),
             mine: mine === undefined ? undefined : <MyConnection appId={appId} appName={name} mine={mine} />,
             extra: renaming === appId ? <RenameConnection appId={appId} name={name} onDone={() => setRenaming(null)} /> : undefined,
             defaultOpen: true,
@@ -110,11 +110,11 @@ export function ConnectorOverview({ detail }: { readonly detail: Extract<AppDeta
                 aside={(
                     <MetaList
                         entries={[
-                            meta("만든 곳", connector.owner.kind === "platform" ? "기본 제공" : "내 커넥터"),
-                            meta("안전과 접근", hostOf(connector.url)),
+                            meta("개발사", <DeveloperValue name={connector.owner.kind === "platform" ? "기본 제공" : "내 커넥터"} verified={connector.owner.kind === "platform" || connector.status === "verified"} />),
+                            meta("안전과 접근", safetyLine(hostOf(connector.url))),
                             meta("인증", (only === undefined ? undefined : authMeta(page.connections[only.appId])) ?? authMeta({ protected: row.methods.length > 0, methods: row.methods })),
-                            meta("분류", connector.category),
-                            connector.docsUrl === undefined ? undefined : meta("문서", <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>),
+                            connector.category === undefined ? undefined : meta("분류", <CategoryChips items={[connector.category]} />),
+                            meta("더 알아보기", <MoreLinks links={[{ label: "문서", href: connector.docsUrl }]} />),
                         ]}
                     />
                 )}
@@ -157,8 +157,8 @@ export function OrgOverview({ detail }: { readonly detail: Extract<AppDetail, { 
             aside={(
                 <MetaList
                     entries={[
-                        meta("만든 곳", source),
-                        meta("안전과 접근", attached === undefined ? "없음" : hostOf(attached.connector.url)),
+                        meta("개발사", <DeveloperValue name={source} verified={false} />),
+                        meta("안전과 접근", safetyLine(attached === undefined ? undefined : hostOf(attached.connector.url))),
                         meta("인증", app.connected ? authMeta(connection) : "필요 없음"),
                         meta("만든 날", dateLabel(app.createdAt)),
                     ]}
@@ -194,7 +194,7 @@ export function InstalledOverview({ detail }: { readonly detail: Extract<AppDeta
                         <SkillSection rows={(app.skills ?? []).map((skill) => ({ key: skill.name, name: skill.name, description: skill.description }))} />
                     </>
                 )}
-                aside={<MetaList entries={[meta("안전과 접근", host), meta("인증", authMeta(connection))]} />}
+                aside={<MetaList entries={[meta("안전과 접근", safetyLine(host)), meta("인증", authMeta(connection))]} />}
             />
         </>
     );

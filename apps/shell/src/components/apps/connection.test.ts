@@ -9,9 +9,9 @@ describe("앱의 연결 상태", () =>
         expect(connectionCopy({ state: "not-connected", protected: false })).toBeUndefined();
     });
 
-    it("연결하지 않은 앱은 「연결 안 됨」과 「연결하기」, 연결한 앱은 「연결됨」과 「연결 끊기」다", () =>
+    it("연결하지 않은 앱은 「미연결」과 「연결하기」, 연결한 앱은 「연결됨」과 「연결 끊기」다", () =>
     {
-        expect(connectionCopy({ state: "not-connected", protected: true })).toEqual({ badge: "연결 안 됨", tone: "outline", action: "connect", actionLabel: "연결하기" });
+        expect(connectionCopy({ state: "not-connected", protected: true })).toEqual({ badge: "미연결", tone: "outline", action: "connect", actionLabel: "연결하기" });
         expect(connectionCopy({ state: "connected", protected: true })).toEqual({ badge: "연결됨", tone: "secondary", action: "disconnect", actionLabel: "연결 끊기" });
     });
 
@@ -58,7 +58,7 @@ describe("앱의 연결 상태", () =>
     it("맺고 끊을 수 없는 사람에게는 상태만 세우고 단추를 두지 않는다", () =>
     {
         expect(connectionCopy({ state: "connected", protected: true, manageable: false })).toEqual({ badge: "연결됨", tone: "secondary" });
-        expect(connectionCopy({ state: "not-connected", protected: true, manageable: false })).toEqual({ badge: "연결 안 됨", tone: "outline" });
+        expect(connectionCopy({ state: "not-connected", protected: true, manageable: false })).toEqual({ badge: "미연결", tone: "outline" });
         expect(connectionCopy({ state: "not-connected", protected: true }, "forbidden")).toMatchObject({ note: "이 연결은 맺을 수 없어요." });
     });
 });

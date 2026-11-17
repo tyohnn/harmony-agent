@@ -7,7 +7,7 @@ import { logoSrc } from "@/lib/store";
 
 import { authMeta, dateLabel, hostOf } from "../../_components/appMeta";
 import { EntryGrid } from "../../_components/AppsIndex";
-import { DetailSection, meta, MetaList, OverviewColumns } from "../../_components/detail/AppDetail";
+import { CategoryChips, DetailSection, DeveloperValue, meta, MetaList, MoreLinks, OverviewColumns, safetyLine } from "../../_components/detail/AppDetail";
 import { MyConnection } from "../../_components/detail/Connections";
 import { ConnectorSection, SkillSection } from "../../_components/detail/DetailSections";
 import { storeEntries } from "../../_components/storeEntries";
@@ -36,6 +36,7 @@ export function StoreOverview({ detail, usage, fromSkills }: { readonly detail: 
     const { read: app } = row;
     const host = hostOf(app.server.url);
     const categories = readCategories(app);
+    const shownCategories = categories.length === 0 && app.category !== undefined ? [app.category] : categories;
     const connectable = row.installed !== undefined && !row.installed.outdated;
     const hasFiles = filesOf(detail) !== undefined;
     const others = storeEntries({ apps: related, connectors: [], logoOf: (entry) => logoSrc(entry.logo), hrefOf: paths.app }).slice(0, 4);
@@ -72,16 +73,24 @@ export function StoreOverview({ detail, usage, fromSkills }: { readonly detail: 
                 aside={(
                     <MetaList
                         entries={[
-                            meta("만든 곳", row.publisherName),
-                            meta("안전과 접근", host),
+                            meta("개발사", <DeveloperValue name={row.publisherName} verified />),
+                            meta("안전과 접근", safetyLine(host)),
                             meta("인증", connectable ? authMeta(connection) : undefined),
-                            meta("분류", (categories.length === 0 && app.category !== undefined ? [app.category] : categories).join(" · ")),
+                            shownCategories.length === 0 ? undefined : meta("분류", <CategoryChips items={shownCategories} />),
                             meta("버전", app.version),
                             meta("게시일", dateLabel(row.listing.publishedAt)),
                             fromSkills ? meta("사용한 사람", <UsageMeta value={usage?.adopters} />) : undefined,
                             fromSkills ? meta("실행 횟수", <UsageMeta value={usage?.runs} />) : undefined,
-                            app.privacyPolicyUrl === undefined ? undefined : meta("개인정보", <a href={app.privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">개인정보 처리방침</a>),
-                            meta("문의", app.supportEmail),
+                            meta("더 알아보기", (
+                                <MoreLinks
+                                    links={[
+                                        { label: "개발사 웹사이트", href: app.websiteUrl },
+                                        { label: "지원", href: app.supportEmail === undefined ? undefined : `mailto:${app.supportEmail}` },
+                                        { label: "개인정보 처리방침", href: app.privacyPolicyUrl },
+                                        { label: "이용약관", href: app.termsUrl },
+                                    ]}
+                                />
+                            )),
                         ]}
                     />
                 )}
@@ -108,9 +117,9 @@ export function StandaloneOverview({ detail }: { readonly detail: Extract<AppDet
                 aside={(
                     <MetaList
                         entries={[
-                            meta("만든 곳", row.publisherName),
-                            meta("안전과 접근", "없음"),
-                            meta("분류", row.categories.join(" · ")),
+                            meta("개발사", <DeveloperValue name={row.publisherName} verified />),
+                            meta("안전과 접근", safetyLine(undefined)),
+                            row.categories.length === 0 ? undefined : meta("분류", <CategoryChips items={row.categories} />),
                             meta("버전", `v${row.version}`),
                             meta("게시일", dateLabel(row.publishedAt)),
                             row.adds === 0 ? undefined : meta("추가한 곳", `${row.adds}곳`),

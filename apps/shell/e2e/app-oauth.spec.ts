@@ -140,7 +140,7 @@ test.describe("앱 연결", () =>
 
             await openTeamDetails(page, team.id, "설정");
             await expect(page.getByText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.")).toBeVisible();
-            await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
+            await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("미연결");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
 
             // 비공개 프로젝트 채널의 ⋮ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 창이 다시 열리고 연결됨이 선다
@@ -152,7 +152,7 @@ test.describe("앱 연결", () =>
             await page.getByRole("menuitem", { name: "연결" }).click();
             await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?connections=1$`));
             await expect(page.getByRole("dialog", { name: "연결" })).toContainText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.");
-            await expect(projectRow).toContainText("연결 안 됨");
+            await expect(projectRow).toContainText("미연결");
             await projectRow.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
             await page.getByRole("button", { name: "허용" }).click();
@@ -160,7 +160,7 @@ test.describe("앱 연결", () =>
             await expect(projectRow).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-project.png") });
             await projectRow.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();
-            await expect(projectRow).toContainText("연결 안 됨");
+            await expect(projectRow).toContainText("미연결");
 
             // 앱 상세의 「내 연결」에서 연결을 끊으면 인가 서버에 철회를 알리고, 세션의 화면은 다시 막힌다
             const revokedBefore = (await stats(request)).revoked;
@@ -171,7 +171,7 @@ test.describe("앱 연결", () =>
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
             await mine.getByRole("button", { name: "할 일 카드 내 연결 연결 끊기" }).click();
-            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
+            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("미연결");
             expect((await stats(request)).revoked).toBe(revokedBefore + 1);
 
             await page.goto(sessionPath);
@@ -210,7 +210,7 @@ test.describe("앱 연결", () =>
             // 도전을 실은 도구(대화 읽기)는 401 과 같은 처리기를 지나 그 화면 아래에 연결을 맺는 길이 선다
             await boardView.getByRole("button", { name: "대화 읽기" }).click();
             await expect(boardView.getByRole("status")).toHaveText("대화를 읽지 못했어요.");
-            await expect(connect).toContainText("연결 안 됨");
+            await expect(connect).toContainText("미연결");
             await expect(connect.getByRole("button", { name: "커넥터 열기" })).toBeVisible();
 
             // oauth2 만 적은 도구(끝내기)는 연결하지 않았으면 앱 서버에 보내지 않는다

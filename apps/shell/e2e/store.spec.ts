@@ -108,7 +108,7 @@ test("설치한 커넥터에 줄의 `···` 로 다른 계정을 연결하면 �
 const MINE = "/apps/mine";
 const DETAIL = /\/apps\/notion$/;
 
-test("설치만 한 커넥터는 내 앱의 비활성화에 「연결하기」와 함께 서고, `···` 의 API 키 넣기는 상세로 보내지 않으며, 이름을 누르면 상세의 커넥터 줄에 「연결 안 됨」과 연결 단추가 한 번만 선다", async ({ page }) =>
+test("설치만 한 커넥터는 내 앱의 비활성화에 「연결하기」와 함께 서고, `···` 의 API 키 넣기는 상세로 보내지 않으며, 이름을 누르면 상세의 커넥터 줄에 「미연결」과 연결 단추가 한 번만 선다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
     await page.goto("/apps/notion");
@@ -130,6 +130,6 @@ test("설치만 한 커넥터는 내 앱의 비활성화에 「연결하기」�
 
     await row.getByRole("link", { name: "노션" }).click();
     await expect(page).toHaveURL(DETAIL);
-    await expect(page.locator("main").getByText("연결 안 됨", { exact: true }).first()).toBeVisible();
+    await expect(page.locator("main").getByText("미연결", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "노션 연결하기" })).toHaveCount(1);
 });
