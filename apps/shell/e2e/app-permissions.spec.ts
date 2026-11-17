@@ -120,7 +120,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(view.getByRole("status")).toHaveText("사람들에게 알렸어요.");
 
         // 6. 설치할 때 끈 권한은 해요체 거절로 돌아온다
-        await view.getByRole("button", { name: "내일 재실행" }).click();
+        await view.getByRole("button", { name: "내일 다시 깨우기" }).click();
         await expect(view.getByRole("status")).toHaveText(SCHEDULE_DENIED);
 
         await page.goto("/inbox");
