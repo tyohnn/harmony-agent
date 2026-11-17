@@ -15,6 +15,7 @@ import {
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
+import { takenAppIds } from "./org-apps";
 import { prepareFolder, skillFileBytes, skillFilesOf, storeBlobs, type SkillUpload } from "./skill-folders";
 
 /**
@@ -97,10 +98,10 @@ const appFor = async (name: string, skillId: string, into: string | undefined, c
             return refused("스킬을 넣을 앱을 찾지 못했어요.", 404);
         }
 
-        return canEditAppSkills({ kind: "org", app }, config.principal) ? { ok: true, value: app.id } : refused("이 앱에는 스킬을 더할 수 없어요.", 403);
+        return canEditAppSkills({ kind: "org", app, connected: installed?.manifest.server !== undefined }, config.principal) ? { ok: true, value: app.id } : refused("이 앱에는 스킬을 더할 수 없어요.", 403);
     }
 
-    const taken = (await config.store.listAppInstallations(config.tenantId)).map((row) => row.manifest.id);
+    const taken = await takenAppIds(config, now);
     const made = await config.store.createOrgApp(config.tenantId, { id: orgAppIdFor(name, skillId, taken), name, createdBy: author, createdAt: now.toISOString() });
 
     if (made === "id-taken")

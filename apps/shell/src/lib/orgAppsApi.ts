@@ -18,6 +18,7 @@ export const OrgAppView = Schema.Struct({
     connected: Schema.Boolean,
     canArchive: Schema.Boolean,
     canAttach: Schema.Boolean,
+    canAddSkills: Schema.Boolean,
     /** 든 스킬의 수 */
     skills: Schema.Number,
 });

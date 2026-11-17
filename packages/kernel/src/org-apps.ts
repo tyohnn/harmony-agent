@@ -1,5 +1,5 @@
 import { connectorManifest, fillUrl, type AppInstallation } from "@os-playground/apps";
-import { attachConnectorVerdict, canManageSkill, ORG_APP_NAME_LIMIT, orgAppIdFor, orgAppName, orgAppOf, type OrgApp } from "@os-playground/agents";
+import { attachConnectorVerdict, canEditAppSkills, canManageSkill, ORG_APP_NAME_LIMIT, orgAppIdFor, orgAppName, orgAppOf, type OrgApp } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { installWithConsent } from "./app-consent";
@@ -7,6 +7,7 @@ import { forgetAppAccess } from "./app-events";
 import { getApp } from "./apps";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { storeConnector } from "./connector-installs";
+import { ensureCatalog } from "./connectors";
 
 /**
  * 조직 앱(2026-11-16, `docs/decisions/2026-11-16-설치하는-단위는-앱-하나이고-조직이-만든-스킬은-조직-앱에-든다.md`). 만들기 · 보관 · 커넥터 잇기다.
@@ -30,6 +31,24 @@ export const orgAppIn = async (appId: string, config: KernelConfig): Promise<Org
     return row === undefined ? undefined : orgAppOf(row);
 };
 
+/**
+ * 조직 앱의 번호로 쓰지 않을 것: 그 조직의 설치 줄과 카탈로그 커넥터 · 스토어 앱의 슬러그.
+ *
+ * ⚠ 조직 앱은 지우지 못한다. 구성원이 슬러그와 같은 번호를 차지하면 소유자가 그 앱을 설치할 길이 없어 꼬리를 붙여 비킨다(보안 리뷰 2026-11-17).
+ */
+export const takenAppIds = async (config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<string>> =>
+{
+    await ensureCatalog(config, now);
+
+    const [installed, connectors, listings] = await Promise.all([
+        config.store.listAppInstallations(config.tenantId),
+        config.store.listConnectors(),
+        config.store.listListings(),
+    ]);
+
+    return [...installed.map((row) => row.manifest.id), ...connectors.map((connector) => connector.slug), ...listings.map((listing) => listing.slug)];
+};
+
 /** 조직 앱을 만든다. 사람만 하고, 번호는 이름에서 짓는다(`orgAppIdFor`) */
 export const createOrgApp = async (rawName: string, config: KernelConfig, now: Date = new Date()): Promise<OrgAppOutcome<OrgApp>> =>
 {
@@ -48,7 +67,7 @@ export const createOrgApp = async (rawName: string, config: KernelConfig, now: D
 
     await ensureTenant(config);
 
-    const taken = (await config.store.listAppInstallations(config.tenantId)).map((row) => row.manifest.id);
+    const taken = await takenAppIds(config, now);
     const made = await config.store.createOrgApp(config.tenantId, { id: orgAppIdFor(name, crypto.randomUUID(), taken), name, createdBy: person.userId, createdAt: now.toISOString() });
 
     if (made === "id-taken")
@@ -167,6 +186,8 @@ export interface OrgAppRow
     readonly canArchive: boolean;
     /** 보는 사람이 커넥터를 이을 수 있는가(`attachConnectorVerdict`) */
     readonly canAttach: boolean;
+    /** 보는 사람이 스킬을 더할 수 있는가(`canEditAppSkills`: 커넥터를 이은 앱은 소유자만) */
+    readonly canAddSkills: boolean;
 }
 
 const rowsOf = async (rows: ReadonlyArray<AppInstallation>, config: KernelConfig): Promise<ReadonlyArray<OrgAppRow>> =>
@@ -191,6 +212,7 @@ const rowsOf = async (rows: ReadonlyArray<AppInstallation>, config: KernelConfig
             connected,
             canArchive: !app.archived && person !== undefined && roster !== undefined && canManageSkill(roster, { type: "user", userId: person.userId }, app),
             canAttach: attachConnectorVerdict(app, row.source.connectorId !== undefined || connected, config.principal) === "ok",
+            canAddSkills: canEditAppSkills({ kind: "org", app, connected }, config.principal),
         }];
     });
 };

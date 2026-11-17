@@ -41,7 +41,7 @@ async function Files({ params }: { readonly params: Params })
             id={id}
             set={set}
             path={pathOfSegments(path)}
-            {...(detail.kind === "org" ? { org: { skills: detail.skills, canAdd: !detail.page.detail.archived } } : {})}
+            {...(detail.kind === "org" ? { org: { skills: detail.skills, canAdd: detail.page.detail.canAddSkills } } : {})}
         />
     );
 }

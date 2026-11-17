@@ -138,7 +138,7 @@ export function OrgOverview({ detail }: { readonly detail: Extract<AppDetail, { 
                     <OrgConnector detail={app} connection={connection} connectors={connectors} mine={mine} />
                     <SkillSection
                         label="앱의 스킬"
-                        action={app.archived ? undefined : <SkillAddMenu appId={app.id} />}
+                        action={app.canAddSkills ? <SkillAddMenu appId={app.id} /> : undefined}
                         rows={app.skillRows.map((skill) => ({
                             key: skill.id,
                             name: skill.name,

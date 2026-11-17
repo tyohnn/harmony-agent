@@ -23,7 +23,7 @@ const installed = (id: string, kind: InstalledApp["kind"], options: { readonly s
     connection: options.connection,
 });
 
-const org = (id: string, skills: number, createdBy = "u-1", connected = false): OrgAppView => ({ id, name: id, createdBy, createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected, canArchive: true, canAttach: true, skills });
+const org = (id: string, skills: number, createdBy = "u-1", connected = false): OrgAppView => ({ id, name: id, createdBy, createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected, canArchive: true, canAttach: true, canAddSkills: true, skills });
 
 describe("앱이 무엇을 담았나", () =>
 {

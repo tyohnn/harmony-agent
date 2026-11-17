@@ -98,8 +98,14 @@ describe("조직 앱의 스킬을 고치는 사람", () =>
 {
     it("조직 앱의 스킬은 그 조직의 구성원이 고친다 — 지금 누구나 독립 스킬을 만들던 것을 잇는다", () =>
     {
-        expect(canEditAppSkills({ kind: "org", app: app() }, member)).toBe(true);
-        expect(canEditAppSkills({ kind: "org", app: app() }, owner)).toBe(true);
+        expect(canEditAppSkills({ kind: "org", app: app(), connected: false }, member)).toBe(true);
+        expect(canEditAppSkills({ kind: "org", app: app(), connected: false }, owner)).toBe(true);
+    });
+
+    it("커넥터를 이은 조직 앱의 스킬은 조직 소유자만 더한다 — 소유자가 이은 커넥터의 도구와 구성원의 지시문이 같은 앱 이름으로 실리지 않게(보안 리뷰 2026-11-17)", () =>
+    {
+        expect(canEditAppSkills({ kind: "org", app: app(), connected: true }, owner)).toBe(true);
+        expect(canEditAppSkills({ kind: "org", app: app(), connected: true }, member)).toBe(false);
     });
 
     it("스토어 · 커넥터 · 붙여 넣은 앱의 스킬은 소유자도 고치지 못한다 — 편집 권한은 종류가 아니라 소유로 가르고, 그 스킬은 앱 개발자의 것이다", () =>
@@ -110,8 +116,8 @@ describe("조직 앱의 스킬을 고치는 사람", () =>
 
     it("보관한 조직 앱의 스킬과 사람 없이 들어온 길은 고치지 못한다 — 에이전트는 skill.propose 로 제안만 한다", () =>
     {
-        expect(canEditAppSkills({ kind: "org", app: app({ archived: true }) }, member)).toBe(false);
-        expect(canEditAppSkills({ kind: "org", app: app() }, system)).toBe(false);
+        expect(canEditAppSkills({ kind: "org", app: app({ archived: true }), connected: false }, member)).toBe(false);
+        expect(canEditAppSkills({ kind: "org", app: app(), connected: false }, system)).toBe(false);
     });
 });
 

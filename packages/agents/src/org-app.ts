@@ -86,12 +86,16 @@ export const orgAppIdFor = (name: string, seed: string, taken: Iterable<string>)
 
 /** 스킬을 고치려는 앱. 조직 앱이거나, 그 밖에 설치한 앱(스토어 · 커넥터 · 붙여 넣은 앱)이다 */
 export type SkillOwner =
-    | { readonly kind: "org"; readonly app: OrgApp }
+    | { readonly kind: "org"; readonly app: OrgApp; readonly connected: boolean }
     | { readonly kind: "installed" };
 
-/** 그 앱의 스킬을 사람이 고칠 수 있는가. 조직 앱이고 보관하지 않았으며 사람이 들어온 길일 때만이다 */
+/**
+ * 그 앱의 스킬을 사람이 고칠 수 있는가. 조직 앱이고 보관하지 않았으며 사람이 들어온 길일 때만이다.
+ *
+ * ⚠ 커넥터를 이은 조직 앱(`connected`)은 조직 소유자만 고친다. 소유자가 이은 커넥터의 도구와 구성원의 지시문이 같은 앱 이름으로 실리지 않게 한다(보안 리뷰 2026-11-17).
+ */
 export const canEditAppSkills = (owner: SkillOwner, principal: Principal): boolean =>
-    owner.kind === "org" && !owner.app.archived && principal.kind === "person";
+    owner.kind === "org" && !owner.app.archived && principal.kind === "person" && (!owner.connected || principal.role === "owner");
 
 export type AttachVerdict = "ok" | "not-owner" | "archived" | "already-attached";
 
