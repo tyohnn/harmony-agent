@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { repoRoot, run } from "./context.mjs";
 
 /**
- * 이번 코드의 지문이다. 앞선 실행의 결과를 이어 쓸 수 있는지를 이것으로 가른다. HEAD 와 기준의 갈림점과 커밋하지 않은
+ * 이번 코드의 지문이다. 앞선 실행의 결과를 이어 쓸 수 있는지를 이것으로 구분한다. HEAD 와 기준의 갈림점과 커밋하지 않은
  * 변경(추적하지 않는 파일의 내용까지)이 모두 같아야 같은 지문이다.
  */
 export const codeFingerprint = (base) =>

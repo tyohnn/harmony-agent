@@ -6,7 +6,7 @@
 - **지금 무엇이 되는지는 [`docs/기능-맵.md`](docs/기능-맵.md) 가 기능 영역마다 적습니다.** 처음의 숫자 단계 표는 초기 기획이라 `docs/archive/` 로 옮겼고, 진행 상황을 그 번호로 말하지 않습니다.
 - **용어는 [`docs/용어.md`](docs/용어.md) 를, 일반 어휘는 [`docs/한국어-표현.md`](docs/한국어-표현.md) 를 따릅니다**(턴 · 키 · 패키지 · 호출 · 실행 · 이벤트).
   화면 · 문서 · 주석이 같은 말을 쓰고, 표의 왼쪽 말(자리 · 글 · 띄우다 · 싣다 · 재다 · 묶음 · 까닭 …)은 쓰지 않습니다.
-- ⚠ **이 파일에는 모든 작업에 걸리는 것만 둡니다.** 몇몇 파일에만 걸리는 문장은 `.claude/rules/*.md`(머리에 `paths`)로, 앱 · 패키지 하나에만 걸리는 문장은
+- ⚠ **이 파일에는 모든 작업에 걸리는 것만 둡니다.** 몇몇 파일에만 걸리는 문장은 `.claude/rules/*.md`(헤더에 `paths`)로, 앱 · 패키지 하나에만 걸리는 문장은
   그 폴더의 `CLAUDE.md` 로, 왜 그렇게 정했는지는 `docs/decisions/` 로 보냅니다. 120줄을 넘으면 `check:claude-md` 가 막습니다.
 
 ## 짧은 사이클
@@ -60,7 +60,7 @@ KERNEL_MODE=real npm run dev                  # 실물 세션. 키는 CLAUDE_API
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
 scripts/db-local.sh                           # 로컬 Postgres 를 실행하고 DATABASE_URL 을 찍는다(리눅스, 맥 · 윈도는 scripts/db-docker.sh)
-DATABASE_URL=… npx turbo test                 # Postgres DB 의 계약과 RLS 까지 잰다
+DATABASE_URL=… npx turbo test                 # Postgres DB 의 계약과 RLS 까지 테스트한다
 npm run pr:check                              # PR 전의 게이트. npm run test:scripts 는 그 스크립트의 시험
 ```
 
@@ -76,7 +76,7 @@ npm run pr:check                              # PR 전의 게이트. npm run tes
 - Allman brace(여는 중괄호는 다음 줄), 4-space indent, 세미콜론을 씁니다. ❌ `any`, `unknown` 과 타입 가드를 씁니다.
 - 검증은 Effect `Schema` 이고 zod 가 아닙니다.
 - 아이콘은 `@os-playground/ui/icons` 의 의미 이름만 씁니다.
-- 주석과 커밋 메시지는 한국어입니다. 사람이 읽는 한국어 산문(문서 · 주석)은 `fluent-korean` 을, 화면의 글은 `ux-writing` 을 따릅니다.
+- 주석과 커밋 메시지는 한국어입니다. 사람이 읽는 한국어 산문(문서 · 주석)은 `fluent-korean` 을, 화면 문구는 `ux-writing` 을 따릅니다.
 
 ## 커밋
 

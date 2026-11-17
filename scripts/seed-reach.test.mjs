@@ -8,7 +8,7 @@ const NONE = new Set();
 
 describe("changedLines", () =>
 {
-    it("diff 의 묶음 머리에서 삭제한 줄과 더한 줄의 번호를 읽는다", () =>
+    it("diff 의 hunk 헤더에서 삭제한 줄과 더한 줄의 번호를 읽는다", () =>
     {
         const diff = [
             "diff --git a/supabase/seeds/a.sql b/supabase/seeds/a.sql",

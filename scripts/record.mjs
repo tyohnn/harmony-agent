@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * 녹화(테이프)를 뜬다(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * 녹화(테이프)를 만든다(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  *
- *   npm run record -- <시나리오 이름> [--budget <달러>]   창을 실물 모드로 띄워 시나리오를 실행하고, 끝나면 recordings/<이름>/tape.jsonl 을 갈아 끼운다
+ *   npm run record -- <시나리오 이름> [--budget <달러>]   셸을 실물 모드로 실행해 시나리오를 실행하고, 끝나면 recordings/<이름>/tape.jsonl 을 갈아 끼운다
  *   npm run record -- --check                            시나리오가 바뀌었거나 테이프가 없는 이름을 알린다(pr:check 의 「녹화」 칸)
  *
  * ⚠ **모델을 호출한다.** 키(CLAUDE_API_KEY · ANTHROPIC_API_KEY · AI_GATEWAY_API_KEY)가 있어야 하고 돈이 든다. 턴이 끝날 때마다 누계를
- *   `--budget`(기본 $1)과 견주어, 넘으면 남은 턴을 보내지 않고 옛 테이프를 둔다. 테스트와 pr:check 는 이 명령으로 뜨지 않는다.
- * ⚠ 창을 `RECORD_PORT`(기본 3870)에 개발 서버로 띄운다. 같은 폴더의 개발 서버(`npm run dev`)가 떠 있으면 내리고 실행한다.
- * ⚠ 시나리오가 본보기 앱(`apps`)을 청하면 그 서버를 `RECORD_APP_PORT`(기본 3871)에 함께 띄우고 그 주소로 다시 설치한다.
+ *   `--budget`(기본 $1)과 비교해, 넘으면 남은 턴을 보내지 않고 옛 테이프를 둔다. 테스트와 pr:check 는 이 명령으로 녹화하지 않는다.
+ * ⚠ 셸을 `RECORD_PORT`(기본 3870)에 개발 서버로 실행한다. 같은 폴더의 개발 서버(`npm run dev`)가 실행 중이면 내리고 실행한다.
+ * ⚠ 시나리오가 본보기 앱(`apps`)을 청하면 그 서버를 `RECORD_APP_PORT`(기본 3871)에 함께 실행하고 그 주소로 다시 설치한다.
  *   댓글 단계(`comment`)는 그 세션의 마지막 앱 화면에 댓글 창구로 단다(2026-11-09, 2b).
- * ⚠ 팀 채널 시나리오(`setup.kind: "team-channel"`)는 `record/channel.mjs` 가 뜬다. 비용은 세지 않는다.
+ * ⚠ 팀 채널 시나리오(`setup.kind: "team-channel"`)는 `record/channel.mjs` 가 녹화한다. 비용은 세지 않는다.
  * ⚠ 시나리오의 모양과 지문은 도메인이 정한다. 커널과 도메인은 TypeScript 라서 jiti 로 읽는다.
  */
 import { spawn } from "node:child_process";
@@ -53,7 +53,7 @@ if (options.check)
         console.log(`- ${entry.name}: ${entry.reason}`);
     }
 
-    console.log(`다시 뜰 테이프 ${stale.length}개. npm run record -- <이름> 으로 뜹니다.`);
+    console.log(`다시 녹화할 테이프 ${stale.length}개. npm run record -- <이름> 으로 녹화합니다.`);
     process.exit(1);
 }
 
@@ -124,7 +124,7 @@ const SAMPLE_TODO = {
     permissions: ["conversation.read"],
 };
 
-// ⚠ 도중에 끊겨도(Ctrl+C · 시간 초과) 띄운 창을 내린다. 남으면 다음 뜨기가 같은 포트를 쓰지 못한다
+// ⚠ 도중에 끊겨도(Ctrl+C · 시간 초과) 실행한 셸을 내린다. 남으면 다음 녹화가 같은 포트를 쓰지 못한다
 for (const signal of ["SIGINT", "SIGTERM"])
 {
     process.on(signal, () =>
@@ -171,7 +171,7 @@ const ready = async () =>
         }
         catch
         {
-            // 아직 뜨지 않았다
+            // 아직 실행되지 않았다
         }
 
         await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -315,7 +315,7 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
     }
 };
 
-/** 적힌 호출로 테이프의 머리를 짓는다 */
+/** 적힌 호출로 테이프의 헤더를 만든다 */
 const finish = (costUsd, sessionId) =>
 {
     const callsText = existsSync(callsFile) ? readFileSync(callsFile, "utf8") : "";
@@ -334,7 +334,7 @@ const record = async () =>
 {
     if (!(await ready()))
     {
-        return { ok: false, reason: `창이 ${base} 에 뜨지 않았어요` };
+        return { ok: false, reason: `셸이 ${base} 에서 실행되지 않았어요` };
     }
 
     const login = await call("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "me@playground.local", password: "playground" }) });
@@ -344,7 +344,7 @@ const record = async () =>
         return { ok: false, reason: `시드 계정으로 들어가지 못했어요(${login.status})` };
     }
 
-    // ⚠ 새 조직에서 뜨면 그 조직으로 옮긴다(조직 쿠키). 팀 · 공간의 이름이 그 조직에서 하나뿐이라 테이프의 이름표가 재생에서도 맞는다
+    // ⚠ 새 조직에서 시작하면 그 조직으로 옮긴다(조직 쿠키). 팀 · 공간의 이름이 그 조직에서 하나뿐이라 테이프의 이름표가 재생에서도 맞는다
     if (scenario.org === "fresh")
     {
         const org = await call("/api/orgs", { method: "POST", body: JSON.stringify({ name: `녹화 ${randomUUID().slice(0, 8)}` }) });
@@ -391,7 +391,7 @@ const record = async () =>
         return teamed;
     }
 
-    // ⚠ 배포의 세션은 그 배포에 붙인 앱만 싣는다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
+    // ⚠ 배포의 세션은 그 배포에 붙인 앱만 포함한다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
     for (const app of scenario.apps ?? [])
     {
         const attached = await call("/api/attachments", { method: "POST", body: JSON.stringify({ target: { kind: "agent", instanceId }, item: { kind: "app", appId: app } }) });
@@ -402,7 +402,7 @@ const record = async () =>
         }
     }
 
-    // ⚠ 권한 방식이 없으면 묻는 쪽으로 뜬다. 재생(커널의 `scenarioOptions`)과 같아야 테이프와 짝지어진다
+    // ⚠ 권한 방식이 없으면 묻는 쪽이 기본이다. 재생(커널의 `scenarioOptions`)과 같아야 테이프와 짝지어진다
     const turnOptions = { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
     let sessionId;
     let index = 0;
@@ -455,7 +455,7 @@ const record = async () =>
 
         const stop = stopped === undefined ? undefined : await stopped;
 
-        // ⚠ 멈추라고 한 턴인데 멈추지 못했으면(이미 끝났거나 창구가 거절했으면) 뜬 장면이 시나리오와 달라 테이프를 갈지 않는다
+        // ⚠ 멈추라고 한 턴인데 멈추지 못했으면(이미 끝났거나 창구가 거절했으면) 녹화한 장면이 시나리오와 달라 테이프를 갈지 않는다
         if (stopper !== undefined && (stop === undefined || stop.status !== 204))
         {
             return { ok: false, reason: `「멈추기」를 누르지 못했어요(${stop?.status ?? "그 전에 턴이 끝남"}). interruptAfterMs 를 줄여 봅니다` };
@@ -485,7 +485,7 @@ rmSync(callsFile, { force: true });
 
 if (!result.ok)
 {
-    console.error(`뜨지 못했어요: ${result.reason}. 옛 테이프는 그대로예요.`);
+    console.error(`녹화하지 못했어요: ${result.reason}. 옛 테이프는 그대로예요.`);
     console.error(log.join("").split("\n").filter((line) => /error|오류|못했/i.test(line)).slice(-10).join("\n"));
     process.exit(1);
 }

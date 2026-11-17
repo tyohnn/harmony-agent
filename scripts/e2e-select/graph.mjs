@@ -29,7 +29,7 @@ export const dependencySet = (workspaces, name) =>
     return seen;
 };
 
-/** `exports` 의 값은 글자이거나 조건별 표(`{ types, default }`)다. 표면 실제로 실리는 쪽을 먼저 선택한다 */
+/** `exports` 의 값은 글자이거나 조건별 표(`{ types, default }`)다. 표면 실제로 로드되는 쪽을 먼저 선택한다 */
 const exportTarget = (value) =>
 {
     if (typeof value === "string")

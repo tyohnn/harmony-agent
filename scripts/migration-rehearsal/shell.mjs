@@ -1,5 +1,5 @@
 /**
- * 리허설이 바깥에 닿는 데 함께 쓰는 것. 명령 실행 · SQL 이름과 값의 따옴표 · 스냅샷을 두는 자리다
+ * 리허설이 바깥에 닿는 데 함께 쓰는 것. 명령 실행 · SQL 이름과 값의 따옴표 · 스냅샷을 두는 위치다
  */
 
 import { spawnSync } from "node:child_process";
@@ -11,7 +11,7 @@ import { REMOTE_REF } from "./plan.mjs";
 
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** 스냅샷을 두는 자리. 저장소 밖이다 */
+/** 스냅샷을 두는 위치. 저장소 밖이다 */
 export const cacheDir = () => join(process.env.REHEARSAL_CACHE ?? join(homedir(), ".cache/os-playground-rehearsal"), REMOTE_REF);
 
 export const sh = (command, args, options = {}) =>

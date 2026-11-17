@@ -1,6 +1,6 @@
 /**
  * 마이그레이션 SQL 을 읽는 순수 함수. 무엇을 부을지 선택하고, 문 단위로 나누고, 막혔을 때의 보고를 만들고, 직전 코드와 함께
- * 실행되지 못하는 바꿈(두 단계 삭제 규칙)을 찾는다. 바깥에 닿지 않아 `migration-rehearsal.test.mjs` 가 잰다
+ * 실행되지 못하는 바꿈(두 단계 삭제 규칙)을 찾는다. 바깥에 닿지 않아 `migration-rehearsal.test.mjs` 가 테스트한다
  */
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -10,7 +10,7 @@
 export const migrationVersion = (file) => file.split("_")[0];
 
 /**
- * 저장소의 마이그레이션 파일과 원격의 DB(`schema_migrations.version`)를 견준다. `pending` 은 DB 에 없는 파일이고
+ * 저장소의 마이그레이션 파일과 원격의 DB(`schema_migrations.version`)를 비교한다. `pending` 은 DB 에 없는 파일이고
  * 버전 번호 순이다. `missingInRepo` 는 DB 에만 있는 버전이다. 저장소에서 삭제했거나 이름을 바꾼 마이그레이션이라 따로 알린다
  */
 export const pendingMigrations = (files, applied) =>
@@ -189,7 +189,7 @@ const bareName = (name) => unquote(name).split(".").pop();
 
 /**
  * 마이그레이션 하나에서 직전 코드와 함께 실행되지 못하는 바꿈을 찾는다. 칸을 삭제하기 · 칸 이름 바꾸기 · 표 삭제하기 · 표 이름 바꾸기 ·
- * not null 걸기 · 칸 타입 바꾸기 · 뷰 · 함수 · 타입 · 스키마 삭제하기 · 다른 스키마로 옮기기다. 주석과 문자열 안의 글은 세지 않는다. 돌려주는 것은 `{ kind, table, column?, to?, line }` 의 목록이다
+ * not null 걸기 · 칸 타입 바꾸기 · 뷰 · 함수 · 타입 · 스키마 삭제하기 · 다른 스키마로 옮기기다. 주석과 문자열 안의 텍스트는 세지 않는다. 돌려주는 것은 `{ kind, table, column?, to?, line }` 의 목록이다
  */
 export const destructiveChanges = (sql) =>
 {
@@ -272,8 +272,8 @@ export const destructiveChanges = (sql) =>
 
 /**
  * 바꿈 하나를 직전 코드에 대 본다. `search(word)` 는 그 낱말을 품은 코드 파일과 그 파일의 본문을 돌려준다. 칸은 그 칸 이름과
- * 표 이름이 한 파일에 함께 나오는 자리만 센다. 칸 이름만으로 세면 `source` 같은 흔한 이름이 저장소 전체에 걸린다.
- * 돌려주는 것은 그 자리의 파일 목록이다. 비었으면 직전 코드가 이미 그것을 읽지 않는다는 뜻이라 경고하지 않는다
+ * 표 이름이 한 파일에 함께 나오는 곳만 센다. 칸 이름만으로 세면 `source` 같은 흔한 이름이 저장소 전체에 걸린다.
+ * 돌려주는 것은 그곳의 파일 목록이다. 비었으면 직전 코드가 이미 그것을 읽지 않는다는 뜻이라 경고하지 않는다
  */
 export const readersOf = (change, search) =>
 {
@@ -286,5 +286,5 @@ export const readersOf = (change, search) =>
         .map((hit) => hit.file);
 };
 
-/** set not null 과 타입 바꾸기는 읽는 코드보다 쓰는 코드가 문제라 낱말 대조로는 가리지 못한다. 그래서 늘 알리되 약하게 적는다 */
+/** set not null 과 타입 바꾸기는 읽는 코드보다 쓰는 코드가 문제라 낱말 대조로는 가리지 못한다. 그래서 항상 알리되 약하게 적는다 */
 export const ALWAYS_NOTE = new Set(["set not null", "alter type"]);

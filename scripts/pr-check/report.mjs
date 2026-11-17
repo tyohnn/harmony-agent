@@ -2,11 +2,11 @@
  * pr:check 를 마친 뒤 사람이 한 장으로 읽는 보고서(`.pr-check/report.html`)를 그린다. 순수 함수 하나이고 파일을 읽지 않는다.
  *
  * 들어오는 것은 셋이다. 기계 점검의 결과(`.pr-check/result.json`), 리뷰어의 기록(`.pr-check/reviews/*.json`, `review.mjs`),
- * e2e 스크린숏(`shots.mjs`). 보고서는 머리에 한 줄 판정과 확인할 것을 세우고, 그 아래에 기계 점검 표 · 리뷰어 표 · 리뷰 지적 ·
+ * e2e 스크린숏(`shots.mjs`). 보고서는 맨 위에 한 줄 판정과 확인할 것을 세우고, 그 아래에 기계 점검 표 · 리뷰어 표 · 리뷰 지적 ·
  * e2e 를 차례로 둔다.
  *
- * 정하지 않은 △ 는 추천이 선택된 선택지 카드로 서고, 아티팩트로 띄우면 「Claude에게 보내기」 단추가 선택한 것을 댓글로 보낸다
- * (`comments` 능력). 띄우지 못한 자리에서는 단추 대신 「대화에 적어 달라」는 안내가 선다.
+ * 정하지 않은 △ 는 추천이 선택된 선택지 카드로 서고, 아티팩트로 열면 「Claude에게 보내기」 버튼이 선택한 것을 댓글로 보낸다
+ * (`comments` 능력). 열지 못한 경우에는 버튼 대신 「대화에 적어 달라」는 안내가 선다.
  */
 
 import { openFindings, REVIEWERS } from "./review.mjs";
@@ -19,14 +19,14 @@ const CHECK_LABEL = {
     e2e: "e2e",
     "e2e 예외 목록": "e2e 예외 목록",
     "vercel build": "vercel build",
-    "화면 글": "화면 글 스캔",
+    "화면 문구": "화면 문구 스캔",
     아이콘: "아이콘",
     리허설: "마이그레이션 리허설",
 };
 const CHECK_ORDER = Object.keys(CHECK_LABEL);
 const NOT_USED = /쓰지 않음/;
 
-/** 결과 문자열을 HTML 의 글자로 바꾼다. 리뷰 글과 파일 이름은 사람이 쓴 것이라 그대로 넣지 않는다 */
+/** 결과 문자열을 HTML 의 글자로 바꾼다. 리뷰 내용과 파일 이름은 사람이 쓴 것이라 그대로 넣지 않는다 */
 export const escapeHtml = (value) => String(value ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -75,7 +75,7 @@ export const reviewerStatus = (review, fingerprint) =>
 {
     if (review === undefined)
     {
-        return { tone: "warn", label: "기록 없음", note: "리뷰어를 띄우고 npm run pr:review -- record 로 남겨 주세요.", missing: true, stale: false, fixes: 0, asks: 0 };
+        return { tone: "warn", label: "기록 없음", note: "리뷰어를 실행하고 npm run pr:review -- record 로 남겨 주세요.", missing: true, stale: false, fixes: 0, asks: 0 };
     }
 
     if (review.broken !== undefined)
@@ -108,7 +108,7 @@ export const reviewerStatus = (review, fingerprint) =>
 };
 
 /**
- * 머리의 한 줄 판정과 확인할 것이다. 실패한 칸이나 남은 ✗ 가 있으면 「고칠 것」, 정할 △ · 못 실행한 칸 · 기록 없는 리뷰어 ·
+ * 맨 위의 한 줄 판정과 확인할 것이다. 실패한 칸이나 남은 ✗ 가 있으면 「고칠 것」, 정할 △ · 못 실행한 칸 · 기록 없는 리뷰어 ·
  * 낡은 리뷰가 있으면 「확인할 것」, 아니면 「모두 통과」다
  */
 export const verdict = (checks, statuses) =>
@@ -160,7 +160,7 @@ const reviewerSection = (rows) => `<section><h2>리뷰어 점검</h2><table><the
 const findingHead = (key, finding, done) =>
 {
     // 처리한 지적은 다 된 말로 흐리게 세운다. 빨간 「고칠 것」이 처리한 목록에 남으면 아직 안 고친 것으로 읽힌다
-    const [tone, label] = done ? ["muted", finding.mark === "✗" ? "고침" : "정함"] : finding.mark === "✗" ? ["bad", "고칠 것"] : ["warn", "정할 것"];
+    const [tone, label] = done ? ["muted", finding.mark === "✗" ? "수정" : "정함"] : finding.mark === "✗" ? ["bad", "고칠 것"] : ["warn", "정할 것"];
 
     return `<div class="item-head">${badge(tone, label)} <span class="dim">${escapeHtml(REVIEWERS[key].label)} ${finding.no}번</span> <code>${escapeHtml(finding.where)}</code></div>`
         + `<dl><dt>지적</dt><dd>${escapeHtml(finding.finding)}</dd>${finding.fix ? `<dt>고칠 방향</dt><dd>${escapeHtml(finding.fix)}</dd>` : ""}</dl>`;
@@ -182,7 +182,7 @@ const askCard = (key, finding) =>
         + `${finding.why ? `<p class="why"><strong>추천 이유</strong> ${escapeHtml(finding.why)}</p>` : ""}</article>`;
 };
 
-/** 선택한 것을 댓글로 Claude 에게 보낸다. `comments` 능력이 없는 자리에서는 단추를 숨기고 대화에 적어 달라고 한다 */
+/** 선택한 것을 댓글로 Claude 에게 보낸다. `comments` 능력이 없는 환경에서는 버튼을 숨기고 대화에 적어 달라고 한다 */
 const SEND_SCRIPT = `<script>
 (async () =>
 {
@@ -215,7 +215,7 @@ const SEND_SCRIPT = `<script>
 
         if (new TextEncoder().encode(text).length > 4000)
         {
-            say("글이 너무 길어요. 덧붙일 말을 줄여 주세요.");
+            say("내용이 너무 길어요. 덧붙인 말을 줄여 주세요.");
             return;
         }
 
@@ -225,7 +225,7 @@ const SEND_SCRIPT = `<script>
         try
         {
             await comments.sendToClaude({ anchor: await comments.anchorFor(button), text });
-            say("보냈어요. Claude가 이 자리에 댓글로 답해요.");
+            say("보냈어요. Claude가 여기에 댓글로 답해요.");
         }
         catch (error)
         {

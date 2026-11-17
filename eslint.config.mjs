@@ -1,5 +1,5 @@
 /**
- * 리뷰에서 사람이 거듭 짚던 규칙을 기계가 막는 자리다. 일부러 좁게 둔다. 문체나 취향은 넣지 않고,
+ * 리뷰에서 사람이 거듭 짚던 규칙을 기계가 막는 곳이다. 일부러 좁게 둔다. 문체나 취향은 넣지 않고,
  * 어기면 사고가 나거나 규약이 무너지는 것만 넣는다.
  *
  *   npm run lint                                        # 저장소 전체(turbo lint)
@@ -7,7 +7,7 @@
  *   npx turbo lint --force -- --prune-suppressions      # 고쳐서 줄어든 DB 를 깎는다
  *
  * ⚠ **이미 있던 위반은 워크스페이스마다 `eslint-suppressions.json` 이 들고 있다.** 규칙은 모두 오류이고, 그 DB 에
- *    적힌 자리만 통과한다. 경고로 두지 않은 것은 노란 줄이 쌓여도 아무도 읽지 않아서다. 새 위반은 그 자리에서 빨강이 되고,
+ *    적힌 위치만 통과한다. 경고로 두지 않은 것은 노란 줄이 쌓여도 아무도 읽지 않아서다. 새 위반은 그 위치에서 바로 빨강이 되고,
  *    고쳐서 줄어든 DB 는 위의 `--prune-suppressions` 로 깎는다. DB 를 늘리는 `--suppress-all` 은 규칙을 처음 들일
  *    때만 쓴다.
  * ⚠ **떠 있는 Promise 검사는 타입 정보를 읽는다.** 저장소를 한 프로세스로 실행하면 메모리가 넘쳐서 워크스페이스마다
@@ -23,7 +23,7 @@ const SOURCE = ["{apps,packages}/*/src/**/*.{ts,tsx}"];
 const TESTS = ["**/*.test.{ts,tsx}", "**/e2e/**", "**/testing/**", "**/test/**"];
 
 /**
- * 도메인 패키지는 순수 규칙이 사는 자리다(루트 CLAUDE.md 「작업 순서」 4번). 실패는 값으로 돌려주고 시각은
+ * 도메인 패키지는 순수 규칙이 사는 곳이다(루트 CLAUDE.md 「작업 순서」 4번). 실패는 값으로 돌려주고 시각은
  * 포트에서 받으므로 `throw` · `Date.now()` · 인자 없는 `new Date()` 를 쓰지 않는다. 층 표에서 읽는다.
  */
 const DOMAIN_SOURCE = Object.entries(LAYER)
@@ -33,7 +33,7 @@ const DOMAIN_SOURCE = Object.entries(LAYER)
 /**
  * 막는 import. 메시지가 곧 고치는 법이다.
  *
- * ⚠ 아이콘은 `@os-playground/ui/icons` 와 `packages/blocks/src/icons` 가 라이브러리를 감싸는 자리라 그 둘은 뺀다.
+ * ⚠ 아이콘은 `@os-playground/ui/icons` 와 `packages/blocks/src/icons` 가 라이브러리를 감싸는 곳이라 그 둘은 뺀다.
  */
 const ZOD_MESSAGE = "검증은 Effect Schema 로 합니다(루트 CLAUDE.md 「코드 스타일」).";
 const ZOD = { name: "zod", message: ZOD_MESSAGE };
@@ -49,7 +49,7 @@ const ICONS = {
         "@radix-ui/react-icons",
         "@phosphor-icons/*",
     ],
-    message: "아이콘은 `@os-playground/ui/icons` 의 의미 이름으로 부릅니다. 맞는 이름이 없으면 디자인 시스템에 이름을 더합니다.",
+    message: "아이콘은 `@os-playground/ui/icons` 의 의미 이름으로 씁니다. 맞는 이름이 없으면 디자인 시스템에 이름을 더합니다.",
 };
 const UNSTABLE_CACHE = {
     name: "next/cache",
@@ -73,7 +73,7 @@ export default tseslint.config(
             "**/next-env.d.ts",
             // Workflow 의 플러그인이 빌드마다 짓는 단계의 창구다
             "**/.well-known/workflow/**",
-                // tyohnn 이 내려준 원본이다. 손으로 고치지 않는 자리라 잴 것도 없다
+                // tyohnn 이 내려준 원본이다. 손으로 고치지 않는 파일이라 검사할 것도 없다
             "packages/ui/src/components/**",
             "packages/ui/src/blocks/**",
         ],
@@ -87,7 +87,7 @@ export default tseslint.config(
         plugins: { "@typescript-eslint": tseslint.plugin },
         linterOptions: { reportUnusedDisableDirectives: "error" },
         rules: {
-            // Promise 를 await 없이 두면 실패가 아무 데도 닿지 않는다. 일부러 띄우는 자리는 `void` 를 붙인다
+            // Promise 를 await 없이 두면 실패가 아무 데도 닿지 않는다. 일부러 기다리지 않는 곳은 `void` 를 붙인다
             "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: true }],
             "no-restricted-imports": ["error", { paths: [ZOD, UNSTABLE_CACHE], patterns: [ICONS, ZOD_SUBPATHS] }],
         },
@@ -101,7 +101,7 @@ export default tseslint.config(
         },
     },
     {
-        // 아이콘 라이브러리를 감싸 의미 이름을 내주는 자리다. ui 는 tyohnn 이 내려준 것이고, blocks 의 `icons/` 는 ui 에
+        // 아이콘 라이브러리를 감싸 의미 이름을 내주는 곳이다. ui 는 tyohnn 이 내려준 것이고, blocks 의 `icons/` 는 ui 에
         // 이름이 없는 글리프를 같은 규격으로 그린다
         files: ["packages/ui/src/**", "packages/blocks/src/icons/**"],
         rules: {

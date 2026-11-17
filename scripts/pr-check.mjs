@@ -3,7 +3,7 @@
 /**
  * PR 을 열기 전에 실행하는 로컬 점검이다. CLAUDE.md 「개발 과정」 3단계(`pr-check` 스킬)의 첫 걸음이 이 명령이다.
  *
- *   npm run pr:check                       # 기준 브랜치와 견줘 바뀐 것만
+ *   npm run pr:check                       # 기준 브랜치와 비교해 바뀐 것만
  *   npm run pr:check -- --base origin/main
  *   npm run pr:check -- --e2e full         # 바뀐 앱의 스펙을 모두 실행한다(통합 브랜치를 릴리스 브랜치에 올리기 전에 한 번)
  *   npm run pr:check -- --skip e2e="이유"   # 못 실행한 칸은 이유와 함께 표에 남는다
@@ -22,21 +22,21 @@
  *                             위반을 `eslint-suppressions.json` 이 들고 있어 새 위반만 빨강이다. build 는 e2e 가 이미 지은 앱을 뺀다
  *   e2e                       바뀐 앱의 Playwright 중 바뀐 코드에 닿는 스펙만(`e2e-select.mjs`). 공용 패키지 · 마이그레이션 ·
  *                             앱 설정 · 레이아웃이 바뀌면 그 앱의 스펙 전체. 실행된 스펙과 이유는 표 아래에 적힌다
- *   e2e 예외 목록             e2e 테스트 수가 예외 목록(`e2e-budget.json`)을 넘지 않는가. 늘 실행된다(config.e2eBudget)
+ *   e2e 예외 목록             e2e 테스트 수가 예외 목록(`e2e-budget.json`)을 넘지 않는가. 항상 실행된다(config.e2eBudget)
  *   vercel build              바뀐 앱마다 `vercel pull` 로 프리뷰 env 를 받아 Vercel 과 같은 빌드를 로컬에서 실행한다(config.vercel)
- *   화면 글                    바뀐 파일에 걸린 화면 글 검사기의 지적(config.copy)
+ *   화면 문구                    바뀐 파일에 걸린 화면 문구 검사기의 지적(config.copy)
  *   아이콘                     더한 줄이 디자인 시스템의 아이콘 대신 아이콘 라이브러리를 직접 호출하는가(config.icons)
  *   리허설                     마이그레이션을 고친 PR 에서 원격의 가린 데이터에 미리 붓는다(`migration-rehearsal.mjs`, config.rehearsal)
  *
  * 켜지 않은 칸(config 에 값이 없는 칸)은 「통과」로 적되 이유에 「이 저장소는 쓰지 않음」이 남는다. 빈칸으로 두지 않는다.
  *
- * ⚠ **로컬 스택이 떠 있어야 한다**(config.stack). 계약 테스트와 e2e 가 거기 붙는다. 꺼져 있으면 도커 데몬과 스택을 먼저
- *    띄우고(`pr-check-stack.mjs`), 그래도 없으면 시작하지 않고 멈춘다. 스택 없이 돌려 「계약 테스트를 건너뛰었다」는 초록을
+ * ⚠ **로컬 스택이 실행 중이어야 한다**(config.stack). 계약 테스트와 e2e 가 거기 붙는다. 꺼져 있으면 도커 데몬과 스택을 먼저
+ *    실행하고(`pr-check-stack.mjs`), 그래도 없으면 시작하지 않고 멈춘다. 스택 없이 돌려 「계약 테스트를 건너뛰었다」는 초록을
  *    만드는 것이 이 명령이 막으려는 일이다. 시작하기 전에 빠진 마이그레이션을 붓고, 시드가 바뀌었거나 앞선 e2e 가 행을
  *    남겼으면 DB 를 새로 올린다. 시드나 마이그레이션만 바뀐 PR 은 그 표를 읽는 앱의 스펙만 전체를 실행한다(`seed-reach.mjs` ·
  *    `migration-reach.mjs`).
- * ⚠ **e2e 는 앱 포트가 비어 있어야 한다.** Playwright 설정이 로컬에서는 떠 있는 서버를 다시 쓰므로, 지난 빌드의
- *    서버가 남아 있으면 이번 코드가 아니라 그 서버를 잰다. 포트가 차 있으면 그 앱의 e2e 를 실패로 적는다.
+ * ⚠ **e2e 는 앱 포트가 비어 있어야 한다.** Playwright 설정이 로컬에서는 실행 중인 서버를 다시 쓰므로, 지난 빌드의
+ *    서버가 남아 있으면 이번 코드가 아니라 그 서버를 테스트한다. 포트가 차 있으면 그 앱의 e2e 를 실패로 적는다.
  * ⚠ **Vercel 은 config.vercel.nodeMajor 로 빌드한다.** 로컬 Node 가 다르면 표에 그 차이를 적는다. 빌드가 같아지는 것은
  *    파이프라인과 env 와 `vercel.json` 까지이고 Node 버전은 로컬의 것이다.
  *
@@ -44,16 +44,16 @@
  *
  *   이어 실행하기   e2e 와 vercel build 의 결과를 코드의 지문과 함께 `.pr-check/state.json` 에 남긴다. 같은 코드로 다시 호출하면
  *                앞에서 통과한 앱은 그 결과를 그대로 적고, 실패한 앱은 앞에서 실패한 검사만(`--last-failed`) 다시 실행된다.
- *                도커가 e2e 도중에 죽어도 스택을 다시 올리고 같은 명령을 호출하면 멈춘 자리부터 이어진다. 코드가 한 줄이라도
+ *                도커가 e2e 도중에 죽어도 스택을 다시 올리고 같은 명령을 호출하면 멈춘 지점부터 이어진다. 코드가 한 줄이라도
  *                바뀌면 지문이 달라져 처음부터 실행된다
  *   스택 확인     앱마다 e2e 를 실행하기 전에 스택이 살아 있는지 본다. 죽었으면 남은 앱을 실행하지 않고 그 사실을 적는다.
  *                죽은 스택에 대고 수십 개가 시간 초과로 실패하기를 기다리지 않는다
  *   원격 캐시     `PR_CHECK_REMOTE_CACHE=1` 이면 클라우드 세션이 turbo 의 결과를 Vercel 원격 캐시로 나눠 쓴다. 세션마다 새
- *                컨테이너라 로컬 캐시가 늘 비어 있어, 바뀌지 않은 패키지의 typecheck 를 세션마다 다시 실행한다. 입력 해시가 같은
+ *                컨테이너라 로컬 캐시가 항상 비어 있어, 바뀌지 않은 패키지의 typecheck 를 세션마다 다시 실행한다. 입력 해시가 같은
  *                작업만 받아 오므로 캐시가 검사를 바꾸지 않는다. ⚠ 기본은 꺼짐이다. Vercel 의 사용량과 비용에 닿는지 사람이
  *                정하기 전까지 켜지 않는다
  *
- * ⚠ **e2e 의 일꾼 수와 turbo 작업을 한데 실행하는 것은 재 보고 버렸다.** 4코어 컨테이너에서 e2e 를 일꾼 넷으로 실행하면
+ * ⚠ **e2e 의 일꾼 수와 turbo 작업을 한데 실행하는 것은 측정해 보고 버렸다.** 4코어 컨테이너에서 e2e 를 일꾼 넷으로 실행하면
  *    5.6분이 6.4분이 되고 실패가 1에서 5로 늘었다. typecheck · test · build 를 turbo 한 번에 몰면 53초를 벌지만
  *    PDF 렌더 테스트가 부하에 시간 초과로 빨개졌다. turbo 칸을 차례로 실행되는 이유이다.
  * ⚠ **typecheck 를 바뀐 패키지에만 거는 것(`--only`)은 하지 않는다.** 빨라지지만 바뀐 타입에 기대는 위쪽 패키지가 깨진 것을
@@ -73,7 +73,7 @@ import { writeReport } from "./pr-check/report-file.mjs";
 import { codeFingerprint, emptyState, lastRunCopy, readState, writeState } from "./pr-check/state.mjs";
 import { vercelBuild } from "./pr-check/vercel.mjs";
 
-const CHECK_NAMES = ["typecheck", "test", "build", "e2e", "e2e 예외 목록", "vercel build", "화면 글", "아이콘"];
+const CHECK_NAMES = ["typecheck", "test", "build", "e2e", "e2e 예외 목록", "vercel build", "화면 문구", "아이콘"];
 
 const parseArgs = (argv) =>
 {
@@ -148,7 +148,7 @@ const changedFiles = (base) =>
 /** 바뀐 파일이 닿는 패키지와 그것에 의존하는 패키지다. `turbo ls --affected` 는 기준 커밋을 받지 않아서 `query` 를 쓴다 */
 const affectedPackages = (base) =>
 {
-    // 패키지 하나짜리 저장소는 늘 전부가 바뀐 것으로 본다
+    // 패키지 하나짜리 저장소는 항상 전부가 바뀐 것으로 본다
     if (RUNNER === "npm")
     {
         return new Set([...Object.keys(E2E_APPS), ...Object.keys(VERCEL_PROJECTS)]);
@@ -223,7 +223,7 @@ const remoteCacheEnv = () =>
 const STATE_MARK = { pass: "✓ 통과", fail: "✗ 실패", foreign: "⚑ 남의 빨강", skipped: "◌ 못 돌림" };
 
 /** 표에 서는 칸의 차례다. build 는 e2e 뒤에 실행되지만 표에서는 앞에 둔다 */
-const ORDER = ["typecheck", "lint", "test", "build", "e2e", "e2e 예외 목록", "녹화", "vercel build", "화면 글", "아이콘", "리허설"];
+const ORDER = ["typecheck", "lint", "test", "build", "e2e", "e2e 예외 목록", "녹화", "vercel build", "화면 문구", "아이콘", "리허설"];
 
 const main = async () =>
 {
@@ -254,7 +254,7 @@ const main = async () =>
 
     if (!(await stackAlive()))
     {
-        console.error(`로컬 스택이 없습니다. ${config.stack?.startHint ?? "스택을 띄운 뒤"} 다시 실행합니다.`);
+        console.error(`로컬 스택이 없습니다. ${config.stack?.startHint ?? "스택을 실행한 뒤"} 다시 실행합니다.`);
         process.exit(2);
     }
 
@@ -301,9 +301,9 @@ const main = async () =>
 
         for (const [name, app] of targets)
         {
-            // select: false 인 앱은 스펙을 선택하지 않고 늘 전체를 실행한다(monorepo 가 아니거나 Next 앱 라우터가 아닐 때)
+            // select: false 인 앱은 스펙을 선택하지 않고 항상 전체를 실행한다(monorepo 가 아니거나 Next 앱 라우터가 아닐 때)
             const plan = app.select === false
-                ? { mode: "full", specs: [{ file: "(전체)", why: "스펙 선택을 끈 앱" }], skipped: [], reason: "스펙 선택을 끈 앱이라 늘 전체를 돎" }
+                ? { mode: "full", specs: [{ file: "(전체)", why: "스펙 선택을 끈 앱" }], skipped: [], reason: "스펙 선택을 끈 앱이라 항상 전체를 돎" }
                 : selectSpecs({ app: { name, dir: app.dir }, changed: files, workspaces, io, full: options.e2e === "full", tableReaders });
             const total = plan.specs.length + plan.skipped.length;
             const specs = plan.mode === "full" ? undefined : plan.specs.map((spec) => spec.file);
@@ -340,7 +340,7 @@ const main = async () =>
             const onlyLastFailed = previous !== undefined && existsSync(lastRunCopy(name));
             const entry = e2ePlans.find((planned) => planned.name === name);
 
-            // 보고서가 이 값으로 「다시 실행된 검사의 사진만 있다」를 알린다. 요약 글을 다시 쪼개 읽지 않게 값으로 싣는다
+            // 보고서가 이 값으로 「다시 실행된 검사의 사진만 있다」를 알린다. 요약 문장을 다시 쪼개 읽지 않게 값으로 넣는다
             if (entry !== undefined)
             {
                 entry.onlyLastFailed = onlyLastFailed;
@@ -394,8 +394,8 @@ const main = async () =>
 
     await record("vercel build", () =>
     {
-        // Vercel 은 ignoreCommand 가 256자를 넘으면 빌드 전에 배포를 실패로 적는다. `vercel build` 는 그것을 재지 않고,
-        // 컨테이너인 pdf-converter 는 로컬에서 빌드하지 않으므로 여기서 모든 앱의 vercel.json 을 직접 잰다
+        // Vercel 은 ignoreCommand 가 256자를 넘으면 빌드 전에 배포를 실패로 적는다. `vercel build` 는 그것을 확인하지 않고,
+        // 컨테이너인 pdf-converter 는 로컬에서 빌드하지 않으므로 여기서 모든 앱의 vercel.json 을 직접 확인한다
         if (config.vercel == null)
         {
             return { state: "pass", detail: "이 저장소는 Vercel 을 쓰지 않음(config.vercel 이 없음)" };
@@ -444,7 +444,7 @@ const main = async () =>
 
     await record("e2e 예외 목록", () => e2eBudgetScan(options.base));
     await record("녹화", () => tapeScan());
-    await record("화면 글", () => copyScan(files));
+    await record("화면 문구", () => copyScan(files));
     await record("아이콘", () => iconScan(options.base, files));
     await record("리허설", () => rehearsalCheck(options.base, files));
 

@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { portOpen, repoRoot, run, RUNNER, STACK_PORTS } from "./context.mjs";
 import { LAST_RUN_DIR, lastRunCopy } from "./state.mjs";
 
-/** 계약 테스트와 e2e 가 붙는 자리(config.stack.ports)다. 하나도 적지 않았으면 스택이 필요 없는 저장소다 */
+/** 계약 테스트와 e2e 가 붙는 포트(config.stack.ports)다. 하나도 적지 않았으면 스택이 필요 없는 저장소다 */
 export const stackAlive = async () =>
 {
     for (const port of STACK_PORTS)
@@ -51,7 +51,7 @@ export const e2eApp = async (name, app, specs, onlyLastFailed) =>
 
     if (busy.length > 0)
     {
-        return { ok: false, summary: `${name}: 포트 ${busy.join(", ")} 에 지난 서버가 떠 있어 실행하지 않음` };
+        return { ok: false, summary: `${name}: 포트 ${busy.join(", ")} 에 지난 서버가 실행 중이어서 실행하지 않음` };
     }
 
     console.log(`\n── e2e ${name}${onlyLastFailed ? " (앞선 실행의 실패만)" : ""} ──`);
@@ -59,7 +59,7 @@ export const e2eApp = async (name, app, specs, onlyLastFailed) =>
     // 스펙 경로는 앱 폴더 기준이다. Playwright 는 위치 인자를 파일 이름의 부분 일치로 거른다
     const filters = specs === undefined ? [] : specs.map((spec) => spec.slice(`${app.dir}/`.length));
     // Playwright 는 실패한 검사를 `test-results/.last-run.json` 에 적는다. 지난 코드의 것이 남아 있으면 `--last-failed` 가
-    // 엉뚱한 검사를 선택하므로 실행되기 전에 삭제하고, 이어 실행될 때만 이번 지문으로 남겨 둔 것을 되돌려 놓는다
+    // 엉뚱한 검사를 선택하므로 실행되기 전에 삭제하고, 이어 실행될 때만 이번 지문으로 남겨 둔 것을 되돌려 둔다
     const lastRun = join(repoRoot, app.dir, "test-results/.last-run.json");
     const saved = lastRunCopy(name);
 
@@ -74,7 +74,7 @@ export const e2eApp = async (name, app, specs, onlyLastFailed) =>
     // 모노레포는 워크스페이스 이름으로, 패키지 하나짜리 저장소는 앱 폴더에서 호출한다
     const { ok, output } = run("npm", ["run", "e2e", ...(RUNNER === "npm" ? [] : ["-w", name]), "--", ...filters, ...(onlyLastFailed ? ["--last-failed"] : [])], {
         cwd: RUNNER === "npm" ? join(repoRoot, app.dir) : undefined,
-        // 보고서에 실을 사진을 남기게 한다. 통과한 검사도 마지막 화면을 찍는다(각 앱의 playwright.config.ts)
+        // 보고서에 넣을 사진을 남기게 한다. 통과한 검사도 마지막 화면을 찍는다(각 앱의 playwright.config.ts)
         env: { PR_CHECK_SHOTS: "1", ...(browser === undefined ? {} : { PLAYWRIGHT_CHROMIUM_PATH: browser }) },
     });
 

@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 
 import { pickShots } from "./shots.mjs";
 
-describe("보고서에 싣는 스크린숏", () =>
+describe("보고서에 넣는 스크린숏", () =>
 {
-    it("실패한 검사의 사진이 먼저 오고 한 검사에서는 마지막 사진 하나이며 한도까지만 싣는다", () =>
+    it("실패한 검사의 사진이 먼저 오고 한 검사에서는 마지막 사진 하나이며 한도까지만 넣는다", () =>
     {
         const files = [
             { app: "web", path: "notes-찾기/test-finished-1.png" },

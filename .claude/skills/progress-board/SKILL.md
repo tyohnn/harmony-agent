@@ -5,10 +5,10 @@ description: 스레드가 어디까지 했는지와 테스트 현황을 한 장�
 
 # 진행 도식
 
-> **이식 메모.** `.pr-check/progress` 는 상태 파일을 두는 자리다. 여러 스레드가 한 폴더를 함께 읽는 환경(Claude Projects 의
+> **이식 메모.** `.pr-check/progress` 는 상태 파일을 두는 폴더다. 여러 스레드가 한 폴더를 함께 읽는 환경(Claude Projects 의
 > `/mnt/project-files/progress`)이면 그 폴더를, 혼자 쓰는 저장소면 `.pr-check/progress` 를 쓴다. 「위젯으로 올린다」는 Claude
 > Projects 의 `post_widget` 을 전제한 말이다. 위젯이 없는 환경이면 SVG 를 파일로 두고 PR 본문이나 코멘트에 링크하거나,
-> 도식을 빼고 `pr:check` 의 표만 붙인다. 단계 여섯과 검사 일곱 상태가 이 스킬의 알맹이이고 붙이는 길은 환경의 몫이다.
+> 도식을 빼고 `pr:check` 의 표만 붙인다. 단계 여섯과 검사 일곱 상태가 이 스킬의 핵심이고 붙이는 방법은 환경의 몫이다.
 
 여러 스레드가 함께 실행되면 사람은 스레드에 들어가서야 그 세션이 어디까지 했는지 안다. 체크리스트는 한 줄씩
 읽어야 하고, 테스트를 무엇까지 실행했는지는 답글 사이에 흩어져 있다. 이 스킬은 그 둘을 한 장에 모은다.
@@ -20,7 +20,7 @@ description: 스레드가 어디까지 했는지와 테스트 현황을 한 장�
 - **아래**는 이번에 더한 테스트 이름과 그 색, 그리고 사람에게 지금 필요한 것 한 줄이다.
 
 ⚠ **체크리스트를 대신하지 않는다.** `update_status` 는 지금처럼 단계마다 고친다. 도식은 메시지라서 붙일 때마다
-알림이 가므로, 아래 「언제 붙이나」의 자리에서만 붙인다.
+알림이 가므로, 아래 「언제 붙이나」의 시점에만 붙인다.
 
 ## 언제 붙이나
 
@@ -52,7 +52,7 @@ description: 스레드가 어디까지 했는지와 테스트 현황을 한 장�
     "checks": [
         { "name": "감사 조회 계약", "state": "pass", "passed": 7, "total": 7, "detail": "메모리와 Postgres 가 같은 7건을 지남" },
         { "name": "적재 대조", "state": "foreign", "passed": 0, "total": 3, "detail": "새 DB 에 적재 뷰가 없어서이고 이번 변경과 무관" },
-        { "name": "CI", "state": "skipped", "detail": "GitHub Actions 결제가 막혀 러너가 뜨지 않음" }
+        { "name": "CI", "state": "skipped", "detail": "GitHub Actions 결제가 막혀 러너가 실행되지 않음" }
     ],
     "newTests": [
         { "name": "볼 수 없는 자문의 감사를 물으면 빈 목록으로 답한다", "state": "pass" }
@@ -79,7 +79,7 @@ description: 스레드가 어디까지 했는지와 테스트 현황을 한 장�
 | `spec` | 테스트 이름 | `it(...)` 목록을 사용자에게 보였다 |
 | `redGreen` | 빨강→초록 | 이번에 더한 테스트가 모두 초록이다 |
 | `local` | 로컬 테스트 | `npm run pr:check` 에 이번 변경 때문인 빨강이 없다. 남의 빨강과 못 실행한 칸은 이유가 적혔다 |
-| `review` | 규약 점검 | 보안 · 코드 규약 · 화면 글 점검을 지나고 지적을 고쳤다 |
+| `review` | 규약 점검 | 보안 · 코드 규약 · 화면 문구 점검을 지나고 지적을 고쳤다 |
 | `pr` | PR | 초안 PR 을 열었다 |
 | `merge` | 머지 | PR 이 머지됐다 |
 
@@ -99,13 +99,13 @@ description: 스레드가 어디까지 했는지와 테스트 현황을 한 장�
 | `todo` | ○ 회색 | 아직 실행하지 않았다 |
 | `na` | – 흐린 회색 | 이번 일에는 실행할 것이 없다 |
 
-스크립트는 `fail` · `foreign` · `skipped` 에 `detail` 이 없으면 그리지 않는다. 그 셋은 이유가 그림의 알맹이다.
+스크립트는 `fail` · `foreign` · `skipped` 에 `detail` 이 없으면 그리지 않는다. 그 셋은 이유가 그림의 핵심이다.
 
 - **실행하지 않은 것도 적는다.** typecheck · 단위 · 계약 · build · e2e · Vercel 빌드 · 규약 점검 가운데 이번 일에 걸리는
   것은 모두 한 줄씩 둔다. 줄이 빠지면 보는 사람은 그것을 실행했는지 알 수 없다.
 - **수는 실제 출력에서 옮긴다.** vitest 와 Playwright 가 찍은 통과 수와 전체 수를 `passed` · `total` 에 적는다.
   출력을 보지 않은 수는 적지 않고, 그때는 두 칸을 빼고 상태만 둔다.
-- **CI 는 GitHub Actions 결제가 풀리기 전까지 `skipped` 다.** 이유는 「GitHub Actions 결제가 막혀 러너가 뜨지
+- **CI 는 GitHub Actions 결제가 풀리기 전까지 `skipped` 다.** 이유는 「GitHub Actions 결제가 막혀 러너가 실행되지
   않음」으로 적는다. 로컬에서 같은 것을 실행했으면 그 줄들이 초록으로 따로 선다.
 - **키나 스택이 없어 못 실행한 것**도 `skipped` 다. 계약 테스트를 로컬 Supabase 없이 건너뛰었거나, 외부 API 키가
   없어 어댑터 검사를 못 실행했으면 그 이유를 그대로 적는다(「MODUSIGN_API_KEY 가 없어 실 API 검사 건너뜀」).
@@ -123,9 +123,9 @@ node .claude/skills/progress-board/scripts/render.mjs .pr-check/progress/drive-s
 - `family` 는 `visualize`, `widget` 은 `show_widget` 이다.
 - `input.title` 은 `<이름표>-progress` 로 둔다(예: `drive-share-progress`). 위젯 제목은 영문 · 숫자 · `-` · `_` 만 받는다.
 - `input.widget_code` 에 SVG 를 그대로 넣는다. 색은 위젯이 밝은 화면과 어두운 화면에 맞춰 입히므로 손대지 않는다.
-- `text` 에는 그림을 못 보는 자리에서 읽힐 한 줄을 적는다(「drive-share 진행: PR 열림, 계약 7/7 통과, CI 못 돌림」).
+- `text` 에는 그림을 못 보는 곳에서 읽힐 한 줄을 적는다(「drive-share 진행: PR 열림, 계약 7/7 통과, CI 못 돌림」).
 
-체크리스트 머리에는 테스트 현황을 한 줄로 넣어 둔다. 그림을 다시 붙이지 않는 사이에도 스레드 카드에서 보인다.
+체크리스트 맨 위에는 테스트 현황을 한 줄로 넣어 둔다. 그림을 다시 붙이지 않는 사이에도 스레드 카드에서 보인다.
 
 ```
 node .claude/skills/progress-board/scripts/render.mjs --summary .pr-check/progress/drive-share.json

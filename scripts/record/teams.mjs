@@ -2,7 +2,7 @@
  * DM 시나리오가 뜨기 전에 세울 팀(`teams`, 2026-11-10). 새 조직에서만 세운다(도메인의 `decodeScenario`). 팀 채널 시나리오는 `channel.mjs` 가 따로 세운다.
  */
 
-/** DM 시나리오의 팀(`teams`). 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 배포도 팀원으로 더한다 */
+/** DM 시나리오의 팀(`teams`). 만든 사람(나)은 항상 팀원이고, `agent` 면 받는 배포도 팀원으로 더한다 */
 export const addTeams = async ({ call, teams, instanceId }) =>
 {
     for (const team of teams)

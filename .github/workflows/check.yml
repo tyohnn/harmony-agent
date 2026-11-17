@@ -7,14 +7,14 @@
 #   - 타입체크            turbo typecheck
 #   - lint               turbo lint. 이미 있던 위반은 워크스페이스의 `eslint-suppressions.json` 이 들고 새 위반만 빨강이다
 #   - 저장소 스크립트 시험  npm run test:scripts(pr:check · e2e 고르기 · 리허설의 순수 판정)
-#   - 단위·계약 테스트     turbo test. `DATABASE_URL` 을 실어 Postgres DB 의 계약까지 잰다
+#   - 단위·계약 테스트     turbo test. `DATABASE_URL` 을 넘겨 Postgres DB 의 계약까지 테스트한다
 #   - 저장소 검사          @os-playground/shared 의 test 스크립트가 함께 돌린다(불변식 · 주석 · 마이그레이션 · 두 조직 · e2e 예외 목록)
 #   - build              turbo build. Next 의 빌드에서만 드러나는 실패(막힌 라우트 등)를 잡는다
 #
 # turbo 캐시를 실행 사이에 이어 쓴다. 입력 해시가 같은 작업은 다시 돌지 않고 앞선 결과를 받아 오므로,
 # 고친 패키지와 그 패키지에 의존하는 쪽만 실제로 돈다.
 #
-# ⚠ e2e(Playwright)는 여기 없다. 앱을 띄워야 해서 시간이 배로 들고, 이 워크플로가
+# ⚠ e2e(Playwright)는 여기 없다. 앱을 실행해야 해서 시간이 배로 들고, 이 워크플로가
 #    맡은 것은 「빠르고 믿을 만한 게이트」다. e2e 는 PR 전에 `npm run pr:check` 가 돌린다.
 name: check
 
@@ -59,7 +59,7 @@ jobs:
           restore-keys: |
             turbo-v1-${{ runner.os }}-
 
-      # 러너에 깔린 Postgres 16 으로 도커 없이 띄우고 마이그레이션을 붓는다(로컬과 같은 스크립트).
+      # 러너에 깔린 Postgres 16 으로 도커 없이 실행하고 마이그레이션을 붓는다(로컬과 같은 스크립트).
       # ⚠ plain Postgres 컨테이너로 바꾸지 말 것. 스크립트가 Supabase 의 롤과 스키마를 흉내 내는 stub 을 먼저 붓는다
       # ⚠ 클러스터는 /home/runner 밖(/tmp)에 둔다. 러너의 홈은 750 이라 postgres 사용자가 작업 폴더와 $RUNNER_TEMP 에 닿지 못한다
       - name: 로컬 Postgres
@@ -76,5 +76,5 @@ jobs:
 
       - run: npx turbo build --summarize --cache-dir=.turbo/cache
 
-      # 저장하기 전에 이번 실행이 쓰지 않은 해시를 지운다. 까닭은 스크립트 머리말에 있다
+      # 저장하기 전에 이번 실행이 쓰지 않은 해시를 지운다. 이유는 스크립트의 헤더 주석에 있다
       - run: node .github/scripts/prune-turbo-cache.mjs

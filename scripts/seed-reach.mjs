@@ -1,9 +1,9 @@
 /**
- * 시드 파일의 변경이 어느 표에 닿고, 그 표를 어느 앱이 읽는지 잰다. `pr:check` 의 e2e 칸이 시드만 바뀐 PR 에서 앱마다
+ * 시드 파일의 변경이 어느 표에 닿고, 그 표를 어느 앱이 읽는지 찾는다. `pr:check` 의 e2e 칸이 시드만 바뀐 PR 에서 앱마다
  * 스펙을 모두 실행하지 않고 그 표를 읽는 앱만 실행하려고 쓴다. 시드 한 줄을 고친 PR 이 모든 앱의
  * e2e 를 실행하지 않게 하려는 것이다.
  *
- *   1. `seedTargets` 는 diff 가 닿은 줄을 품은 SQL 문을 찾고, 그 문이 쓰는 표를 모은다. 순수 함수라 `seed-reach.test.mjs` 가 잰다.
+ *   1. `seedTargets` 는 diff 가 닿은 줄을 품은 SQL 문을 찾고, 그 문이 쓰는 표를 모은다. 순수 함수라 `seed-reach.test.mjs` 가 테스트한다.
  *   2. `seedReaders` 는 그 표를 로컬 DB 에 물어 앱마다 읽을 수 있는지 본다. 앱의 롤이 모두 `bypassrls` 라 GRANT 가 유일한
  *      경계이므로, 롤이 그 표를(또는 그 표를 읽는 뷰나 SECURITY DEFINER 함수를) 읽을 수 없으면 그 앱의 화면은 그 행을 보지 못한다.
  *
@@ -40,14 +40,14 @@ export const NEUTRAL = /^\s*(begin|commit|rollback|start\s+transaction|savepoint
 const CODE_BODY = /^\s*(do\b|create\s+(or\s+replace\s+)?(function|procedure)\b)/i;
 
 export const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** 이름이 글자 그대로 놓인 자리다. `$` 가 이름에 들 수 있어 `\b` 대신 앞뒤가 이름의 글자가 아닌 것을 본다 */
+/** 이름이 글자 그대로 있는 위치다. `$` 가 이름에 들 수 있어 `\b` 대신 앞뒤가 이름의 글자가 아닌 것을 본다 */
 const mentions = (name, code) => new RegExp(`(?<![\\w$])${escapeRegExp(name)}(?![\\w$])`, "i").test(code);
 
 const unquote = (part) => (part.startsWith("\"") ? part.slice(1, -1) : part.toLowerCase());
 export const splitName = (name) => name.match(/"[^"]+"|[^.]+/g).map(unquote);
 
 /**
- * SQL 을 문으로 자른다. `code` 는 주석과 문자열을 삭제한 글이고 `start` · `end` 는 문의 첫 글자와 끝(`;`)이 놓인 줄이다
+ * SQL 을 문으로 자른다. `code` 는 주석과 문자열을 삭제한 텍스트이고 `start` · `end` 는 문의 첫 글자와 끝(`;`)이 있는 줄이다
  */
 export const splitStatements = (text) =>
 {
@@ -210,7 +210,7 @@ const targetsIn = (text, changed) =>
 
         if (writes.length === 0 && defines.length === 0 && !droppedLocal && !NEUTRAL.test(statement.code))
         {
-            unknown ??= `표를 쓰지 않는 문을 고침: ${statement.code.trim().replace(/\s+/g, " ").slice(0, 80)}`;
+            unknown ??= `표를 쓰지 않는 문을 수정함: ${statement.code.trim().replace(/\s+/g, " ").slice(0, 80)}`;
         }
     };
 
@@ -241,7 +241,7 @@ const targetsIn = (text, changed) =>
     return unknown === undefined ? { tables: [...tables], updated: [...mutated.updated], deleted: [...mutated.deleted] } : { unknown };
 };
 
-/** 함수 본문 같은 글 전체가 쓰는 진짜 표다. 트리거 함수는 `return new` 같은 문을 함께 가지므로 문을 가리지 않고 쓰는 표만 모은다 */
+/** 함수 본문 같은 텍스트 전체가 쓰는 진짜 표다. 트리거 함수는 `return new` 같은 문을 함께 가지므로 문을 가리지 않고 쓰는 표만 모은다 */
 const writtenTables = (text) =>
 {
     const names = splitStatements(text).flatMap((statement) => analyze(statement.code).writes).map(({ name }) => splitName(name));
@@ -249,7 +249,7 @@ const writtenTables = (text) =>
     return [...new Set(names.filter((parts) => parts.length === 2 && parts[0] !== "pg_temp").map((parts) => parts.join(".")))];
 };
 
-/** `git diff -U0` 의 묶음 머리에서 옛 파일의 삭제한 줄과 새 파일의 더한 줄 번호를 읽는다 */
+/** `git diff -U0` 의 hunk 헤더에서 옛 파일의 삭제한 줄과 새 파일의 더한 줄 번호를 읽는다 */
 export const changedLines = (diff) =>
 {
     const removed = new Set();
@@ -342,7 +342,7 @@ export const quoteName = (table) => table.split(".").map((part) => `"${part.repl
  * 바뀐 시드 파일마다 그 변경을 읽는 앱이다. 파일 → `{ apps, tables }` 이고, 닿는 앱을 알 수 없으면 `{ unknown }` 이다.
  * `roles` 는 앱 이름 → 접속 롤이다(`scripts/pr-check.config.mjs` 의 `stack.roles`).
  * `query(sql, params)` 는 로컬 DB 에 소유자로 붙은 질의이고 `diffOf(file)` · `beforeOf(file)` · `afterOf(file)` 는
- * 기준과 견준 diff 와 옛 내용과 새 내용이다
+ * 기준과 비교한 diff 와 옛 내용과 새 내용이다
  */
 export const seedReaders = async ({ files, roles: appRoles, query, diffOf, beforeOf, afterOf }) =>
 {

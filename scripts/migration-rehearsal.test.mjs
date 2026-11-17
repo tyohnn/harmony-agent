@@ -70,13 +70,13 @@ describe("guardRoleCreation", () =>
 
 describe("maskString", () =>
 {
-    it("같은 값은 늘 같은 가린 값이 된다", () =>
+    it("같은 값은 항상 같은 마스킹 값이 된다", () =>
     {
         assert.equal(maskString("kim@example.com", SALT), maskString("kim@example.com", SALT));
         assert.notEqual(maskString("kim@example.com", SALT), maskString("lee@example.com", SALT));
     });
 
-    it("길이와 숫자 · 영문 · 한글 · 기호의 자리를 그대로 둔다", () =>
+    it("길이와 숫자 · 영문 · 한글 · 기호의 위치를 그대로 둔다", () =>
     {
         const phone = maskString("010-1234-5678", SALT);
         const email = maskString("Kim.J@withresolv.ai", SALT);
@@ -206,7 +206,7 @@ describe("driftObjects", () =>
         assert.deepEqual(drift.extra.map((object) => object.name), ["gone"]);
     });
 
-    it("뷰가 다른 뷰를 읽으면 읽히는 쪽을 먼저 세운다", () =>
+    it("뷰가 다른 뷰를 읽으면 읽히는 뷰를 먼저 세운다", () =>
     {
         const remote = [view("migration", "outer", ["migration.inner"]), view("migration", "inner", ["billing.hour_entry"])];
         const drift = driftObjects(remote, []);
@@ -244,7 +244,7 @@ describe("parseFailure", () =>
 
     it("그 줄을 품은 SQL 문 한 개를 찾아 보인다", () =>
     {
-        const sql = "-- 머리말; 세미콜론\ndelete from a\n where b = 'x;y';\n\nalter table c\n    drop column d;\n";
+        const sql = "-- 헤더 주석; 세미콜론\ndelete from a\n where b = 'x;y';\n\nalter table c\n    drop column d;\n";
 
         assert.equal(statementAt(sql, 6).text, "alter table c\n    drop column d");
         assert.equal(statementAt(sql, 3).text, "delete from a\n where b = 'x;y'");
@@ -256,14 +256,14 @@ describe("snapshotFresh", () =>
     const now = Date.parse("2026-10-30T12:00:00Z");
     const hash = ledgerHash(["20261028000001"]);
 
-    it("뜬 지 24시간 안이면 다시 뜨지 않는다", () =>
+    it("받은 지 24시간 안이면 다시 받지 않는다", () =>
     {
         assert.equal(snapshotFresh({ takenAt: "2026-10-30T01:00:00Z", ledgerHash: hash }, now, hash), true);
         assert.equal(snapshotFresh({ takenAt: "2026-10-29T11:00:00Z", ledgerHash: hash }, now, hash), false);
         assert.equal(snapshotFresh(null, now, hash), false);
     });
 
-    it("원격의 마이그레이션 DB 가 바뀌었으면 24시간 안이어도 다시 뜬다", () =>
+    it("원격의 마이그레이션 DB 가 바뀌었으면 24시간 안이어도 다시 받는다", () =>
     {
         assert.equal(snapshotFresh({ takenAt: "2026-10-30T11:00:00Z", ledgerHash: hash }, now, ledgerHash(["20261028000001", "20261030000000"])), false);
     });
@@ -321,7 +321,7 @@ describe("destructiveChanges", () =>
 
     const search = (hits) => (word) => hits.filter((hit) => new RegExp(String.raw`\b${word}\b`).test(hit.content));
 
-    it("직전 코드(base 브랜치)가 그 칸 이름을 읽던 자리가 있으면 경고에 파일을 붙인다", () =>
+    it("직전 코드(base 브랜치)가 그 칸 이름을 읽던 곳이 있으면 경고에 파일을 붙인다", () =>
     {
         const hits = [
             { file: "packages/operations/src/hourEntry.ts", content: "select source from billing.hour_entry" },

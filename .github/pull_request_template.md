@@ -3,7 +3,7 @@
   Vercel AI SDK · Notion SDK · Anthropic Cookbook 템플릿에서 가져왔다.
 
   한국어 산문 지침: .claude/skills/fluent-korean/SKILL.md
-  해당 사항이 없는 절은 삭제하지 말고 "없음" 이라고 적는다.
+  해당 사항이 없는 섹션은 삭제하지 말고 "없음" 이라고 적는다.
 -->
 
 ## What?
@@ -51,7 +51,7 @@
 
 <!--
   `npm run pr:check` 가 남긴 `.pr-check/result.md` 의 표를 그대로 붙인다. 기준 브랜치와 마지막으로 실행한 커밋도 적는다.
-  e2e 를 더했으면(「e2e 예외 목록」 칸의 수가 늘었으면) 그 e2e 가 아래층이 못 보는 무엇을 재는지와, 같은 규칙을 재는 아래층 테스트의 이름을 적는다.
+  e2e 를 더했으면(「e2e 예외 목록」 칸의 수가 늘었으면) 그 e2e 가 아래층이 못 보는 무엇을 테스트하는지와, 같은 규칙을 테스트하는 아래층 테스트의 이름을 적는다.
 -->
 
 ### 규약 점검
@@ -60,7 +60,7 @@
 |---|---|
 | 보안(`security-reviewer` · `/security-review`) | |
 | 코드 규약(`convention-reviewer`) | |
-| 화면 글(`ux-writing` · `ux-writing-reviewer`) | |
+| 화면 문구(`ux-writing` · `ux-writing-reviewer`) | |
 
 ### 손으로 확인한 것
 

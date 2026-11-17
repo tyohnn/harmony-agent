@@ -1,5 +1,5 @@
 /**
- * 화면 글과 아이콘 직접 import 를 바뀐 파일에서만 찾고, e2e 테스트 수를 예외 목록과 견준다
+ * 화면 문구와 아이콘 직접 import 를 바뀐 파일에서만 찾고, e2e 테스트 수를 예외 목록과 비교한다
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -14,7 +14,7 @@ export const ICON_LIBRARY = config.icons == null
     : new RegExp(`from\\s+["'](${config.icons.libraries.join("|")})["']`);
 
 /**
- * 이번에 **더한 줄**에서 아이콘 라이브러리를 직접 호출하는 자리를 찾는다. 이미 있던 import 는 세지 않는다.
+ * 이번에 **더한 줄**에서 아이콘 라이브러리를 직접 호출하는 곳을 찾는다. 이미 있던 import 는 세지 않는다.
  * 그것까지 막으면 그 파일을 고치는 PR 마다 남의 빚을 갚아야 한다. 추적하지 않는 새 파일은 통째로 더한 줄이다.
  */
 export const iconScan = (base, files) =>
@@ -63,7 +63,7 @@ export const copyScan = (files) =>
 {
     if (config.copy == null)
     {
-        return { state: "pass", detail: "이 저장소는 화면 글 검사기를 쓰지 않음(config.copy 가 없음)" };
+        return { state: "pass", detail: "이 저장소는 화면 문구 검사기를 쓰지 않음(config.copy 가 없음)" };
     }
 
     const screenFiles = files.filter((file) => COPY_PATTERN.test(file) && existsSync(join(repoRoot, file)));
@@ -82,7 +82,7 @@ export const copyScan = (files) =>
         return { state: "pass", detail: `바뀐 화면 파일 ${screenFiles.length}개에 지적 없음` };
     }
 
-    console.log(`\n── 화면 글 ──\n${hits.join("\n")}`);
+    console.log(`\n── 화면 문구 ──\n${hits.join("\n")}`);
 
     return { state: "fail", detail: `바뀐 화면 파일에 ${hits.length}곳. \`scan-copy.mjs\` 출력을 봅니다` };
 };
@@ -103,8 +103,8 @@ const parseBudget = (text) =>
 const budgetTotal = (budget) => (budget === undefined ? undefined : Object.values(budget).reduce((sum, entry) => sum + entry.tests, 0));
 
 /**
- * e2e 테스트 수가 예외 목록을 넘지 않는가(config.e2eBudget). 바뀐 파일과 상관없이 늘 실행된다. 늘어난 스펙은 예외 목록을 손으로 고쳐야 지나가므로
- * 그 고침이 PR 의 차이에 드러난다. 기준 브랜치의 예외 목록과 견준 합계를 함께 적어, 이 PR 이 e2e 를 몇 개 더하거나 걷었는지 표에서 보인다.
+ * e2e 테스트 수가 예외 목록을 넘지 않는가(config.e2eBudget). 바뀐 파일과 상관없이 항상 실행된다. 늘어난 스펙은 예외 목록을 손으로 수정해야 지나가므로
+ * 그 수정이 PR 의 차이에 드러난다. 기준 브랜치의 예외 목록과 비교한 합계를 함께 적어, 이 PR 이 e2e 를 몇 개 더하거나 뺐는지 표에서 보인다.
  * 기준 브랜치보다 늘린 줄에 `why` 가 없으면 실패한다(`raisedWithoutWhy`).
  */
 export const e2eBudgetScan = (base) =>
@@ -130,7 +130,7 @@ export const e2eBudgetScan = (base) =>
 
     if (ok)
     {
-        return { state: "fail", detail: `늘린 줄에 why 가 없다: ${missingWhy.join(", ")}${delta}. 아래층이 볼 수 없는 무엇을 재는지 적는다` };
+        return { state: "fail", detail: `늘린 줄에 why 가 없다: ${missingWhy.join(", ")}${delta}. 아래층이 볼 수 없는 무엇을 테스트하는지 적는다` };
     }
 
     console.log(`\n── e2e 예외 목록 ──\n${output.trim()}`);
@@ -139,7 +139,7 @@ export const e2eBudgetScan = (base) =>
 };
 
 /**
- * 「녹화」 칸(2026-11-09). 시나리오가 바뀌었거나 테이프가 없는 이름이 있으면 실패다. 고치는 길은 에이전트가 `npm run record -- <이름>` 으로 다시 뜨는 것이다
+ * 「녹화」 칸(2026-11-09). 시나리오가 바뀌었거나 테이프가 없는 이름이 있으면 실패다. 고치는 방법은 에이전트가 `npm run record -- <이름>` 으로 다시 녹화하는 것이다
  */
 export const tapeScan = () =>
 {
@@ -159,5 +159,5 @@ export const tapeScan = () =>
 
     console.log(`\n── 녹화 ──\n${output.trim()}`);
 
-    return { state: "fail", detail: `${lines.filter((line) => line.startsWith("- ")).map((line) => line.slice(2)).join(" · ")}. npm run record -- <이름> 으로 다시 뜹니다` };
+    return { state: "fail", detail: `${lines.filter((line) => line.startsWith("- ")).map((line) => line.slice(2)).join(" · ")}. npm run record -- <이름> 으로 다시 녹화합니다` };
 };

@@ -1,19 +1,19 @@
 /**
- * `pr-check.mjs` 가 시작하기 전에 로컬 스택과 DB 를 선택하는 자리다. 설정은 `scripts/pr-check.config.mjs` 의 `stack` 이다.
+ * `pr-check.mjs` 가 시작하기 전에 로컬 스택과 DB 를 선택하는 모듈이다. 설정은 `scripts/pr-check.config.mjs` 의 `stack` 이다.
  *
- *   ensureStack       도커 데몬과 로컬 스택이 꺼져 있으면 띄운다
+ *   ensureStack       도커 데몬과 로컬 스택이 꺼져 있으면 실행한다
  *   syncMigrations    로컬 DB 에 아직 붓지 않은 마이그레이션을 붓는다
  *   prepareDb         시드가 바뀌었거나 앞선 e2e 가 행을 남겼거나 기록이 없으면 DB 를 새로 올린다
  *   markDbDirty       e2e 를 실행하기 전에 「e2e 가 돎」을 DB 에 적는다. 다음 실행이 이것을 보고 DB 를 새로 올린다
  *   changedSeedReaders 바뀐 시드 파일마다 그 변경을 읽는 앱이다(`seed-reach.mjs`)
  *   changedMigrationReaders 바뀐 마이그레이션 파일마다 그 변경을 읽는 앱이다(`migration-reach.mjs`)
  *
- * ⚠ **스택을 띄우는 것은 시간을 줄이는 장치이지 검사를 덜 실행하는 장치가 아니다.** 띄우지 못하면 `pr-check.mjs` 가 그대로 멈춘다.
+ * ⚠ **스택을 실행하는 것은 시간을 줄이는 장치이지 검사를 덜 실행하는 장치가 아니다.** 실행하지 못하면 `pr-check.mjs` 가 그대로 멈춘다.
  * ⚠ **행이 든 DB 는 삭제하지 않는다.** 마이그레이션 기록도 우리 표도 없는 빈 DB 만 `db reset` 으로 올리고, 나머지는
  *    `migration up --include-all` 로 빠진 파일만 더한다.
- * ⚠ **`stack.kind: "postgres"` 는 이 저장소의 길이다.** Supabase 스택 대신 `stack.start`(`scripts/db-local.sh`)가 도커 없이 Postgres 를
- *    띄우고 빈 DB 에 마이그레이션을 모두 붓는다. 그 DB 는 검사만 쓰는 것이라 시작할 때마다 새로 세우고, `stack.env`(`DATABASE_URL`)를
- *    이 프로세스의 env 에 실어 계약 테스트와 e2e 가 그 DB 에 붙게 한다. 마이그레이션이 닿는 앱은 묻지 않고 모든 앱으로 둔다.
+ * ⚠ **`stack.kind: "postgres"` 는 이 저장소의 방식이다.** Supabase 스택 대신 `stack.start`(`scripts/db-local.sh`)가 도커 없이 Postgres 를
+ *    실행하고 빈 DB 에 마이그레이션을 모두 붓는다. 그 DB 는 검사만 쓰는 것이라 시작할 때마다 새로 세우고, `stack.env`(`DATABASE_URL`)를
+ *    이 프로세스의 env 에 넣어 계약 테스트와 e2e 가 그 DB 에 붙게 한다. 마이그레이션이 닿는 앱은 묻지 않고 모든 앱으로 둔다.
  */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -98,10 +98,10 @@ export const stackAlive = async (settings) =>
 };
 
 /**
- * 도커 데몬과 로컬 스택이 없으면 띄운다. 클라우드 세션은 쉬었다 깨어날 때 새 샌드박스를 받아 dockerd 와 컨테이너가 사라지고
+ * 도커 데몬과 로컬 스택이 없으면 실행한다. 클라우드 세션은 쉬었다 깨어날 때 새 샌드박스를 받아 dockerd 와 컨테이너가 사라지고
  * 디스크만 이어진다. 같은 명령을 다시 호출하면 되게 하려는 것이다.
  *
- * 데몬을 띄우는 것은 리눅스에 `dockerd` 가 있고 데몬이 죽어 있을 때뿐이다. 도커 데스크톱을 쓰는 로컬은 건드리지 않는다.
+ * 데몬을 실행하는 것은 리눅스에 `dockerd` 가 있고 데몬이 죽어 있을 때뿐이다. 도커 데스크톱을 쓰는 로컬은 건드리지 않는다.
  */
 export const ensureStack = async (settings) =>
 {
@@ -132,11 +132,11 @@ export const ensureStack = async (settings) =>
         // 로그는 저장소 안에 둔다. 깨어난 뒤에도 디스크에 남아 데몬이 왜 못 떴는지 볼 수 있다
         const logPath = join(repoRoot, ".pr-check", "dockerd.log");
         mkdirSync(dirname(logPath), { recursive: true });
-        console.log(`도커 데몬이 꺼져 있어 띄움 · dockerd (로그 ${logPath})`);
+        console.log(`도커 데몬이 꺼져 있어 실행함 · dockerd (로그 ${logPath})`);
         const log = openSync(logPath, "a", 0o600);
         // 이 명령이 끝나도 데몬이 남도록 떼어 낸다
         const daemon = spawn("dockerd", [], { detached: true, stdio: ["ignore", log, log] });
-        daemon.on("error", (error) => console.error(`dockerd 를 띄우지 못했습니다: ${error.message}`));
+        daemon.on("error", (error) => console.error(`dockerd 를 실행하지 못했습니다: ${error.message}`));
         daemon.unref();
         closeSync(log);
 
@@ -146,9 +146,9 @@ export const ensureStack = async (settings) =>
         }
     }
 
-    console.log("로컬 스택이 꺼져 있어 띄움 · supabase start");
+    console.log("로컬 스택이 꺼져 있어 실행함 · supabase start");
 
-    // 데몬이 막 떴으면 첫 `start` 가 DB 가 준비되기 전에 오류로 돌아온다. 이미 뜬 컨테이너는 그대로 두므로 두 번 더 호출한다
+    // 데몬이 막 시작됐으면 첫 `start` 가 DB 가 준비되기 전에 오류로 돌아온다. 이미 실행 중인 컨테이너는 그대로 두므로 두 번 더 호출한다
     let started;
     let attempt = 0;
 
@@ -161,13 +161,13 @@ export const ensureStack = async (settings) =>
 
     if (!started.ok)
     {
-        console.error(`로컬 스택을 띄우지 못했습니다\n${started.output.slice(-2000)}`);
+        console.error(`로컬 스택을 실행하지 못했습니다\n${started.output.slice(-2000)}`);
     }
 };
 
 const withDb = async (settings, work) =>
 {
-    // 루트는 pg 를 선언하지 않는다. 전송을 맡은 패키지가 선언한 것을 그 자리에서 빌려 온다
+    // 루트는 pg 를 선언하지 않는다. 전송을 맡은 패키지가 선언한 것을 그 위치에서 빌려 온다
     const pg = createRequire(join(repoRoot, settings.pgFrom, "package.json"))("pg");
     const client = new pg.Client({ connectionString: settings.ownerUrl });
 
@@ -183,7 +183,7 @@ const withDb = async (settings, work) =>
     }
 };
 
-/** DB 를 다루는 단계는 소유자 접속과 pg 를 빌려 올 자리가 모두 있어야 실행된다 */
+/** DB 를 다루는 단계는 소유자 접속과 pg 를 빌려 올 경로가 모두 있어야 실행된다 */
 const dbReady = (settings) => settings.ownerUrl !== null && settings.pgFrom !== null;
 
 /** 시드의 지문이다. `db reset` 이 붓는 파일과 그 차례를 정하는 설정이다 */
@@ -248,7 +248,7 @@ const pendingMigrations = (settings) =>
 /** 빠진 마이그레이션을 붓는다. 붓지 못하면 이유를 돌려준다 */
 export const syncMigrations = async (settings) =>
 {
-    // postgres 는 prepareDb 가 늘 새로 세우며 모두 붓는다
+    // postgres 는 prepareDb 가 항상 새로 세우며 모두 붓는다
     if (isPostgres(settings) || !dbReady(settings))
     {
         return null;
@@ -331,7 +331,7 @@ const askReaders = (settings, files, what, ask) =>
     withDb(settings, (client) => ask((sql, params) => client.query(sql, params)))
         .catch((error) => new Map(files.map((file) => [file, { unknown: `${what}가 닿는 앱을 묻지 못함(${error instanceof Error ? error.message : String(error)})` }])));
 
-/** 바뀐 시드 파일마다 그 변경을 읽는 앱이다. 기준과 갈라진 자리에서 작업 폴더까지 견준다 */
+/** 바뀐 시드 파일마다 그 변경을 읽는 앱이다. 기준과 갈라진 지점에서 작업 폴더까지 비교한다 */
 export const changedSeedReaders = async (settings, base, files) =>
 {
     const seedFiles = files.filter((file) => /^supabase\/(seed\.sql|seeds\/[^/]+\.sql)$/.test(file));

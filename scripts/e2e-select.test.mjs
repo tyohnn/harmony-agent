@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { selectSpecs } from "./e2e-select.mjs";
 
-/** 파일 이름 → 내용. 디스크 대신 이 표를 읽게 해서 선택 규칙만 잰다 */
+/** 파일 이름 → 내용. 디스크 대신 이 표를 읽게 해서 선택 규칙만 테스트한다 */
 const repo = (files) => ({
     read: (path) => files[path],
     exists: (path) => path in files,
@@ -70,14 +70,14 @@ describe("selectSpecs", () =>
         assert.deepEqual(names(selection).sort(), ["billing.spec.ts", "companies.spec.ts", "contracts.spec.ts", "opaque.spec.ts"]);
     });
 
-    it("다른 화면으로 가는 링크를 가진 화면의 스펙은 그 링크 너머의 변경도 잰다", () =>
+    it("다른 화면으로 가는 링크를 가진 화면의 스펙은 그 링크 너머의 변경도 따라간다", () =>
     {
         const selection = select(["apps/admin/src/app/(app)/contracts/Panel.tsx"]);
 
         assert.ok(names(selection).includes("companies.spec.ts"));
     });
 
-    it("화면을 알 수 없는 스펙은 늘 실행된다", () =>
+    it("화면을 알 수 없는 스펙은 항상 실행된다", () =>
     {
         const selection = select(["apps/admin/src/app/(app)/billing/page.tsx"]);
 

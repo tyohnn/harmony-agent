@@ -1,8 +1,8 @@
 /**
- * 마이그레이션의 변경이 어느 표에 닿고, 그 표를 어느 앱이 읽는지 잰다. `pr:check` 의 e2e 칸이 칸 하나를 더한 마이그레이션에서
+ * 마이그레이션의 변경이 어느 표에 닿고, 그 표를 어느 앱이 읽는지 찾는다. `pr:check` 의 e2e 칸이 칸 하나를 더한 마이그레이션에서
  * 모든 앱의 스펙을 다 실행되지 않고 그 표를 읽는 앱의 스펙만 전체를 실행하게 하려는 것이다. 시드의 짝은 `seed-reach.mjs` 다.
  *
- *   1. `migrationTargets` 는 파일의 문마다 닿는 표와 권한을 받는 롤을 모은다. 순수 함수라 `migration-reach.test.mjs` 가 잰다.
+ *   1. `migrationTargets` 는 파일의 문마다 닿는 표와 권한을 받는 롤을 모은다. 순수 함수라 `migration-reach.test.mjs` 가 테스트한다.
  *   2. `migrationReaders` 는 그 표를 로컬 DB 에 물어 앱마다 읽을 수 있는지 본다. `pr:check` 가 시작하기 전에 빠진 마이그레이션을
  *      부으므로 DB 는 이번 PR 의 모양이다. 롤이 그 표(또는 그 표에 기대는 뷰나 SECURITY DEFINER 함수)를 읽지 못하면 그 앱의
  *      화면은 그 변경을 보지 못한다.
@@ -18,7 +18,7 @@ import { EVERY_APP_SCHEMAS, NEUTRAL, READERS_SQL, escapeRegExp, quoteName, split
 const NAME = String.raw`((?:"[^"]+"|[A-Za-z_][\w$]*)(?:\.(?:"[^"]+"|[A-Za-z_][\w$]*))?)`;
 const NAMES = String.raw`(${NAME.slice(1, -1)}(?:\s*,\s*${NAME.slice(1, -1)})*)`;
 
-/** 표 하나에 닿는 문이다. 첫 묶음이 그 표의 이름이다 */
+/** 표 하나에 닿는 문이다. 첫 그룹이 그 표의 이름이다 */
 const TABLE_STATEMENTS = [
     new RegExp(String.raw`^\s*create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?${NAME}`, "i"),
     new RegExp(String.raw`^\s*alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}(?![\s\S]*\brename\s+to\b)`, "i"),
@@ -47,7 +47,7 @@ const short = (code) => code.trim().replace(/\s+/g, " ").slice(0, 80);
  */
 export const migrationTargets = (text) =>
 {
-    // 문을 자르면 문자열이 삭제돼 `set_config('search_path', …)` 를 알아볼 수 없으므로 파일 글에서 찾는다.
+    // 문을 자르면 문자열이 삭제돼 `set_config('search_path', …)` 를 알아볼 수 없으므로 파일 텍스트에서 찾는다.
     // 주석에 적힌 이름도 걸리지만 모르는 쪽으로 넓게 잡는 것이라 괜찮다
     if (/\bsearch_path\b/i.test(text))
     {

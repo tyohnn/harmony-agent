@@ -32,14 +32,14 @@ describe("리뷰 기록", () =>
 
     it("이미 처리한 △ 는 질문 없이 받는다", () =>
     {
-        const review = parseReview("convention", { findings: [{ mark: "△", where: "a.ts:1", finding: "x", resolution: "고침(1a2b3c)" }] }, stamp);
+        const review = parseReview("convention", { findings: [{ mark: "△", where: "a.ts:1", finding: "x", resolution: "수정(1a2b3c)" }] }, stamp);
 
         assert.equal(openFindings(review).length, 0);
     });
 
     it("「해당 없음」은 이유가 있어야 받는다", () =>
     {
-        assert.equal(parseReview("ux-writing", { notApplicable: "바뀐 화면 글이 없다" }, stamp).notApplicable, "바뀐 화면 글이 없다");
+        assert.equal(parseReview("ux-writing", { notApplicable: "바뀐 화면 문구가 없다" }, stamp).notApplicable, "바뀐 화면 문구가 없다");
         assert.throws(() => parseReview("ux-writing", { notApplicable: " " }, stamp), /notApplicable/);
     });
 
@@ -51,9 +51,9 @@ describe("리뷰 기록", () =>
     it("처리하면 그 지적에만 처리 내용이 붙고 없는 번호는 거절한다", () =>
     {
         const review = parseReview("convention", { findings: [{ mark: "✗", where: "a.ts:1", finding: "x" }, ask] }, stamp);
-        const resolved = resolveFinding(review, 1, "고침(1a2b3c)");
+        const resolved = resolveFinding(review, 1, "수정(1a2b3c)");
 
         assert.deepEqual(openFindings(resolved).map((finding) => finding.no), [2]);
-        assert.throws(() => resolveFinding(review, 9, "고침"), /9번 지적이 없어요/);
+        assert.throws(() => resolveFinding(review, 9, "수정"), /9번 지적이 없어요/);
     });
 });

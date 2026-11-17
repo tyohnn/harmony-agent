@@ -8,11 +8,11 @@ npx -y npm@11.6.2 install
 npm run dev
 ```
 
-창은 <http://127.0.0.1:3800> 에 뜹니다. Postgres 위에서 실행하려면 맥 · 윈도는 `scripts/db-docker.sh`,
+셸은 <http://127.0.0.1:3800> 에서 열립니다. Postgres 위에서 실행하려면 맥 · 윈도는 `scripts/db-docker.sh`,
 리눅스는 `scripts/db-local.sh` 가 찍어 주는 `DATABASE_URL` 을 붙입니다.
 
 키(`CLAUDE_API_KEY` 등)는 저장소 밖 `~/.config/os-playground/.env` 에 한 번 두면 어느 워크트리의 개발 서버도 읽습니다.
-셸의 값과 앱의 `.env.local` 이 먼저이고, 프로덕션 빌드는 이 파일을 읽지 않습니다. 다른 자리는 `OS_PLAYGROUND_ENV_FILE` 로 가리킵니다.
+셸의 값과 앱의 `.env.local` 이 먼저이고, 프로덕션 빌드는 이 파일을 읽지 않습니다. 다른 위치는 `OS_PLAYGROUND_ENV_FILE` 로 가리킵니다.
 
 ```
 npx turbo typecheck lint test

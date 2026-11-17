@@ -1,11 +1,11 @@
 /**
- * 스냅샷의 개인정보 가리기. 순수 함수이고 salt 는 호출하는 쪽이 스냅샷마다 새로 뽑는다
+ * 스냅샷의 개인정보 마스킹. 순수 함수이고 salt 는 호출하는 쪽이 스냅샷마다 새로 뽑는다
  */
 
 import { createHash } from "node:crypto";
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 개인정보 가리기
+// 개인정보 마스킹
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 const CLASSES = [
@@ -22,9 +22,9 @@ const CLASSES = [
 const CALENDAR = /^\d{4}-\d{2}(-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?([+-]\d{2}(:?\d{2})?|Z)?)?)?$/;
 
 /**
- * 문자열 하나를 같은 꼴의 다른 값으로 바꾼다. 같은 값은 같은 salt 에서 늘 같은 값이 되어 이메일로 잇는 관계와 유일 제약이
- * 살아남는다. 길이를 지키고 숫자는 숫자로, 영문은 같은 대소문자로, 한글 음절은 한글 음절로 바꾸며 기호와 공백은 그 자리에 둔다.
- * 바뀐 글자는 원래 글자와 늘 다르다. 그 밖의 글자(한자 · 가나 등)는 `x` 가 된다
+ * 문자열 하나를 같은 꼴의 다른 값으로 바꾼다. 같은 값은 같은 salt 에서 항상 같은 값이 되어 이메일로 잇는 관계와 유일 제약이
+ * 살아남는다. 길이를 지키고 숫자는 숫자로, 영문은 같은 대소문자로, 한글 음절은 한글 음절로 바꾸며 기호와 공백은 그 위치에 둔다.
+ * 바뀐 글자는 원래 글자와 항상 다르다. 그 밖의 글자(한자 · 가나 등)는 `x` 가 된다
  */
 export const maskString = (value, salt) =>
 {
@@ -68,13 +68,13 @@ export const maskString = (value, salt) =>
 /**
  * 가리지 않는 코드 칸. 값이 정해진 목록에서 나오는 칸이라 사람의 정보가 들지 않고, 가리면 CHECK 와 앱의 분기가 깨진다.
  * 이름만으로 판단하기 어려운 칸은 가린다. 가린 값도 꼴은 같으므로 대개는 해가 없다. `source` · `domain` · `result` 처럼
- * 코드일 때도 자유 글일 때도 있는 이름은 넣지 않는다. 코드라면 목록 CHECK 가 걸려 있어 그쪽으로 남는다
+ * 코드일 때도 자유 텍스트일 때도 있는 이름은 넣지 않는다. 코드라면 목록 CHECK 가 걸려 있어 그쪽으로 남는다
  */
 export const KEEP_NAME = /^(status|state|kind|type|role|stage|category|channel|provider|method|mode|scope|plan|tier|currency|locale|timezone|tz|mime_type|content_type|bucket_id|aal|aud|factor_type|unit|level|priority|visibility|jurisdiction|lang|language|country|format|event_type|operation|grade|direction|phase|step|reason_code|service_code|package_code|product|billing_type|deal_type|codes)$|_(status|kind|type|role|stage|mode|scope|unit|codes)$/;
 
 const TEXT_TYPES = new Set(["text", "character varying", "character", "citext", "name"]);
 
-/** 사람의 글이 들 수 없는 타입. 여기 없는 타입은 문자열로 보고 가린다 */
+/** 사람이 쓴 텍스트가 들 수 없는 타입. 여기 없는 타입은 문자열로 보고 가린다 */
 const SAFE_TYPES = new Set(["smallint", "integer", "bigint", "numeric", "real", "double precision", "boolean", "date", "interval", "uuid",
     "time without time zone", "time with time zone", "timestamp without time zone", "timestamp with time zone", "money", "oid", "bit", "bit varying",
     "int4range", "int8range", "numrange", "daterange", "tsrange", "tstzrange"]);
@@ -89,7 +89,7 @@ const SAFE_TYPES = new Set(["smallint", "integer", "bigint", "numeric", "real", 
  *
  * `column` 은 `{ name, type, base?, isEnum?, enumCheck }` 다. `type` 은 `format_type` 의 꼴이고 `base` 는 도메인의 바탕 타입이다.
  * `enumCheck` 는 이 칸 하나만 보는 `= ANY (ARRAY[...])` 꼴의 CHECK 가 걸렸는가다. 칸 여럿을 묶은 CHECK 는 세지 않는다.
- * 그런 CHECK 가 자유 글 칸을 함께 묶으면 그 칸까지 남게 되기 때문이다
+ * 그런 CHECK 가 자유 텍스트 칸을 함께 묶으면 그 칸까지 남게 되기 때문이다
  */
 export const columnAction = (column) =>
 {
@@ -168,7 +168,7 @@ const blankValue = (value, type) =>
 
 /**
  * 행 하나를 칸마다의 처리로 가린다. `actions` 는 칸 이름에서 `{ action, type }` 로 가는 Map 이다. `actions` 에 없는 칸은
- * 버린다. 생성 칸(`to_tsvector(title)` 같은 것)이 원래 글을 담고 오기 때문이고, 붓는 쪽은 생성 칸을 다시 계산한다
+ * 버린다. 생성 칸(`to_tsvector(title)` 같은 것)이 원래 텍스트를 담고 오기 때문이고, 붓는 쪽은 생성 칸을 다시 계산한다
  */
 export const maskRow = (row, actions, salt) =>
     Object.fromEntries(Object.entries(row).filter(([name]) => actions.has(name)).map(([name, value]) =>
