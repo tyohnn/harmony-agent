@@ -35,16 +35,17 @@ describe("프로젝트의 세션 묶음", () =>
     ];
     const groups = projectSessionGroups(posts);
 
-    it("세션은 답을 기다리는 것 · 실행 중인 것(시작하는 중 포함) · 끝난 것으로 묶이고, 묶음 안은 최근에 움직인 차례다", () =>
+    it("세션은 답을 기다리는 것 · 실행 중인 것(시작하는 중 포함) · 쉬는 것(턴이 끝났거나 실패) · 사람이 완료한 것으로 묶이고, 묶음 안은 최근에 움직인 차례다", () =>
     {
         expect(groups.waiting.map((row) => row.sessionId)).toEqual(["s-wait"]);
         expect(groups.running.map((row) => row.sessionId)).toEqual(["s-start", "s-run"]);
-        expect(groups.done.map((row) => row.sessionId)).toEqual(["s-fail", "s-fin", "s-closed"]);
+        expect(groups.idle.map((row) => row.sessionId)).toEqual(["s-fail", "s-fin"]);
+        expect(groups.done.map((row) => row.sessionId)).toEqual(["s-closed"]);
     });
 
     it("코디네이터의 채널 세션(코디네이터의 줄)은 가운데에 서므로 세션 묶음에 들지 않는다", () =>
     {
-        expect([...groups.waiting, ...groups.running, ...groups.done].map((row) => row.sessionId)).not.toContain("s-channel");
+        expect([...groups.waiting, ...groups.running, ...groups.idle, ...groups.done].map((row) => row.sessionId)).not.toContain("s-channel");
     });
 
     it("사람이 끝낸 스레드의 세션은 상태와 상관없이 끝난 묶음이다", () =>
@@ -63,9 +64,9 @@ describe("프로젝트의 세션 묶음", () =>
         });
     });
 
-    it("세션의 상태는 기다림 · 실행 · 끝남 셋으로 접힌다", () =>
+    it("세션의 상태는 기다림 · 실행 · 유휴 · 해결됨 넷으로 접힌다", () =>
     {
-        expect((["starting", "running", "waiting", "finished", "failed"] as const).map((status) => sessionStateOf(status, false))).toEqual(["running", "running", "waiting", "done", "done"]);
+        expect((["starting", "running", "waiting", "finished", "failed"] as const).map((status) => sessionStateOf(status, false))).toEqual(["running", "running", "waiting", "idle", "idle"]);
         expect(sessionStateOf("running", true)).toBe("done");
     });
 });

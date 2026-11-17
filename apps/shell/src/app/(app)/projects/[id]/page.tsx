@@ -8,7 +8,7 @@ import { PageTransition } from "@/components/screen/PageTransition";
 import { ChannelScreenPending } from "@/components/channel/ChannelScreen";
 
 import { loadChannel, loadProject } from "../../_lib/loadChannel";
-import { loadProjectDialogs } from "../../_lib/loadChannelDialogs";
+import { deployments, loadProjectDialogs } from "../../_lib/loadChannelDialogs";
 import { ProjectScreen } from "../_components/ProjectScreen";
 import { ProjectWorkspace } from "../_components/ProjectWorkspace";
 
@@ -38,11 +38,12 @@ async function ProjectChannel({ params, searchParams }: { readonly params: Promi
 {
     const [{ id }, search] = await Promise.all([params, searchParams]);
     const query = paramsOf(search);
-    const [view, project, dialogs] = await Promise.all([loadChannel("project", id, openedFrom(query)), loadProject(id), loadProjectDialogs(id, query)]);
+    const channel = query.get("view") === "channel";
+    const [view, project, dialogs, choices] = await Promise.all([loadChannel("project", id, openedFrom(query)), loadProject(id), loadProjectDialogs(id, query), channel ? [] : deployments()]);
 
     const session = query.get("session") ?? undefined;
 
-    return query.get("view") === "channel"
+    return channel
         ? <ProjectScreen key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} />
-        : <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} session={session} />;
+        : <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} choices={choices} session={session} />;
 }

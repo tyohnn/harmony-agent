@@ -3,12 +3,12 @@
 import type { ReactNode } from "react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
-import { ChevronDown, CircleCheck, Loader, MessageSquare, TriangleAlert } from "@os-playground/ui/icons";
+import { ChevronDown, CircleCheck, CircleDashed, Loader, MessageSquare, TriangleAlert } from "@os-playground/ui/icons";
 
 import type { ProjectSessionGroups, ProjectSessionRow, SessionState } from "@/lib/projectSessions";
 
 /**
- * 프로젝트 화면 오른쪽 「세션」 탭(2026-11-17). 프로젝트의 스레드 세션을 「내 답변 대기 중」 · 「진행 중」 · 「해결됨」으로 묶어 세운다(`projectSessionGroups`).
+ * 프로젝트 화면 오른쪽 「세션」 탭(2026-11-17). 프로젝트의 스레드 세션을 「내 답변 대기 중」 · 「진행 중」 · 「유휴」 · 「해결됨」으로 묶어 세운다(`projectSessionGroups`).
  * 줄을 누르면 오른쪽 칸이 그 세션의 대화가 된다(`onOpen`).
  *
  * ⚠ 줄은 상태 아이콘 · 제목(뿌리 메시지의 첫 줄) · 마지막 말 · 맡은 에이전트와 메시지 수다. 「해결됨」은 처음에 접어 둔다.
@@ -17,10 +17,11 @@ import type { ProjectSessionGroups, ProjectSessionRow, SessionState } from "@/li
 const ICONS: Record<SessionState, ReactNode> = {
     waiting: <TriangleAlert aria-hidden className="size-4 text-[var(--chart-3)]" />,
     running: <Loader aria-hidden className="size-4 animate-spin text-[var(--chart-1)] motion-reduce:animate-none" />,
+    idle: <CircleDashed aria-hidden className="size-4 text-muted-foreground" />,
     done: <CircleCheck aria-hidden className="size-4 text-muted-foreground" />,
 };
 
-const STATE_LABEL: Record<SessionState, string> = { waiting: "답을 기다려요", running: "실행 중", done: "끝남" };
+const STATE_LABEL: Record<SessionState, string> = { waiting: "답을 기다려요", running: "실행 중", idle: "쉬는 중", done: "해결됨" };
 
 function Row({ row, onOpen }: { readonly row: ProjectSessionRow; readonly onOpen: (sessionId: string) => void })
 {
@@ -72,7 +73,7 @@ function Group({ label, rows, folded, onOpen }: { readonly label: string; readon
 
 export function ProjectSessionsPanel({ groups, onOpen }: { readonly groups: ProjectSessionGroups; readonly onOpen: (sessionId: string) => void })
 {
-    const empty = groups.waiting.length + groups.running.length + groups.done.length === 0;
+    const empty = groups.waiting.length + groups.running.length + groups.idle.length + groups.done.length === 0;
 
     return empty
         ? <p className="px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 세션이 없어요. 코디네이터에게 일을 맡기면 팀원의 세션이 여기에 서요.</p>
@@ -80,6 +81,7 @@ export function ProjectSessionsPanel({ groups, onOpen }: { readonly groups: Proj
             <div className="flex flex-col gap-5 px-3 py-3">
                 <Group label="내 답변 대기 중" rows={groups.waiting} onOpen={onOpen} />
                 <Group label="진행 중" rows={groups.running} onOpen={onOpen} />
+                <Group label="유휴" rows={groups.idle} onOpen={onOpen} />
                 <Group label="해결됨" rows={groups.done} folded onOpen={onOpen} />
             </div>
         );

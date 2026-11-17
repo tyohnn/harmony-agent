@@ -7,7 +7,7 @@ import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { MoreHorizontal, Users } from "@os-playground/ui/icons";
+import { MoreHorizontal } from "@os-playground/ui/icons";
 
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { ChannelMark } from "@/components/channel/ChannelMark";
@@ -15,10 +15,13 @@ import { useChannelLive } from "@/components/channel/useChannelLive";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { CoordinatorIdle, CoordinatorSession } from "@/components/project/CoordinatorPane";
 import { ProjectSessionOpen, ProjectSessionTitle, ProjectSessionView } from "@/components/project/ProjectSessionView";
+import { ProjectAgentsPanel } from "@/components/project/ProjectAgentsPanel";
 import { ProjectSessionsPanel } from "@/components/project/ProjectSessionsPanel";
 import { useUrlParams } from "@/components/screen/useUrlParams";
+import type { InstanceChoice } from "@/lib/agentsApi";
 import type { ChannelFeed } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
+import { projectAgents } from "@/lib/projectAgents";
 import { projectSessionGroups } from "@/lib/projectSessions";
 import type { Staffing } from "@/lib/teamsApi";
 
@@ -27,25 +30,30 @@ import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
 import type { ProjectDialogs as DialogValues } from "../../_lib/loadChannelDialogs";
 
 import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs, type DialogHandle } from "./ProjectDialogs";
-import { participantCount } from "./ProjectPeople";
 
 /**
  * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 「세션」 탭이다. 디자인 캔버스 「우리 조합」의
- * A 프레임 모양이고, 드라이브 · 앱 · 에이전트 · 설정 탭은 다음 차례다. 그동안 계획 · 메모리 · 「파일 및 링크」는 ⋯ 메뉴의 「채널로 보기」(`?view=channel`)가 연다.
+ * A 프레임 모양이다. 오른쪽 탭은 「세션」과 「에이전트」이고, 드라이브 · 앱 · 설정 탭은 다음 차례다. 그동안 계획 · 메모리 · 「파일 및 링크」는 ⋯ 메뉴의
+ * 「채널로 보기」(`?view=channel`)가 연다.
+ * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
+ *   프로젝트에 사람이 들어오는 길은 걷을 것이라 머리에 참여자 배지를 두지 않는다.
  *
  * ⚠ 「세션」 탭은 채널 본문의 스레드를 상태별로 묶는다(`projectSessionGroups`). 줄을 누르면 오른쪽 칸이 그 세션의 대화가 되고 주소에 `?session=` 이 선다.
  *   열고 닫힘은 화면의 상태가 정하고, 주소는 서버를 다시 부르지 않고 따라 바꾼다(`useUrlParams` 의 `load: false`).
  * ⚠ 바뀌었다는 신호는 채널 화면과 같은 길(`useChannelLive`)이다. 스레드가 서거나 상태가 바뀌면 서버가 다시 그려 묶음이 따라온다.
  */
-function Header({ id, feed, header, staffing, panelOpen, waiting, total, onTogglePanel, dialogs }: {
+type Tab = "sessions" | "agents";
+
+function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dialogs }: {
     readonly id: string;
     readonly feed: ChannelFeed;
     readonly header: ProjectHeader | undefined;
-    readonly staffing: Staffing | undefined;
-    readonly panelOpen: boolean;
+    /** 오른쪽에 연 탭. 닫았으면 없다 */
+    readonly tab: Tab | undefined;
     readonly waiting: number;
     readonly total: number;
-    readonly onTogglePanel: () => void;
+    readonly agentCount: number;
+    readonly onTab: (tab: Tab) => void;
     readonly dialogs: DialogHandle;
 })
 {
@@ -60,17 +68,16 @@ function Header({ id, feed, header, staffing, panelOpen, waiting, total, onToggl
             </h1>
             {feed.coordinator === undefined ? null : <span className="shrink-0 text-[length:var(--ui-text-xs)] text-muted-foreground">{feed.coordinator.name} · 코디네이터</span>}
             <div role="toolbar" aria-label="사이드 패널" className="ml-auto flex shrink-0 items-center gap-1">
-                <Button variant="ghost" size="sm" aria-pressed={panelOpen} className="aria-pressed:bg-secondary" onClick={onTogglePanel}>
+                <Button variant="ghost" size="sm" aria-pressed={tab === "sessions"} className="aria-pressed:bg-secondary" onClick={() => onTab("sessions")}>
                     세션 <span className="font-semibold tabular-nums">{total}</span>
                     {waiting > 0 ? <span role="img" aria-label={`내 답변을 기다리는 세션 ${waiting}개`} className="size-1.5 rounded-full bg-[var(--chart-3)]" /> : null}
                 </Button>
-                <Button variant="ghost" size="sm" aria-label={`참여자 ${staffing === undefined ? 0 : participantCount(staffing)}명`} disabled={staffing === undefined} onClick={() => show("people")(true)}>
-                    <Users data-icon="inline-start" aria-hidden />{staffing === undefined ? 0 : participantCount(staffing)}
+                <Button variant="ghost" size="sm" aria-pressed={tab === "agents"} className="aria-pressed:bg-secondary" onClick={() => onTab("agents")}>
+                    에이전트 <span className="font-semibold tabular-nums">{agentCount}</span>
                 </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="프로젝트 메뉴" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-56">
-                        <DropdownMenuItem onClick={() => show("people")(true)}>참여자 보기</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => show("settings")(true)}>프로젝트 설정</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => show(CONNECTIONS_PARAM)(true)}>연결</DropdownMenuItem>
                         {header === undefined ? null : <DropdownMenuItem onClick={() => pin(!header.pinned)}>{header.pinned ? "고정 풀기" : "고정하기"}</DropdownMenuItem>}
@@ -98,11 +105,13 @@ function Intro({ feed }: { readonly feed: ChannelFeed })
     );
 }
 
-export function ProjectWorkspace({ id, view, header, staffing, dialogs, session }: {
+export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs, session }: {
     readonly id: string;
     readonly view: ChannelView;
     readonly header: ProjectHeader | undefined;
     readonly staffing: Staffing | undefined;
+    /** 「에이전트 추가」가 고를 조직의 배포. 서버가 읽어 넘긴다 */
+    readonly choices: ReadonlyArray<InstanceChoice>;
     readonly dialogs: DialogValues;
     /** 주소(`?session=`)가 가리키는 오른쪽에 연 세션 */
     readonly session: string | undefined;
@@ -112,7 +121,7 @@ export function ProjectWorkspace({ id, view, header, staffing, dialogs, session 
 
     const setParams = useUrlParams();
     const handle = useProjectDialogs(dialogs);
-    const [panelOpen, setPanelOpen] = useState(true);
+    const [tab, setTab] = useState<Tab | undefined>("sessions");
     const [opened, setOpened] = useState<string | undefined>(session);
 
     if (!view.feed.ok)
@@ -124,8 +133,8 @@ export function ProjectWorkspace({ id, view, header, staffing, dialogs, session 
 
     const feed = view.feed.value;
     const groups = projectSessionGroups(feed.posts);
-    const total = groups.waiting.length + groups.running.length + groups.done.length;
-    const all = [...groups.waiting, ...groups.running, ...groups.done];
+    const all = [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done];
+    const total = all.length;
     const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션" };
     const open = (sessionId: string | undefined): void =>
     {
@@ -133,20 +142,22 @@ export function ProjectWorkspace({ id, view, header, staffing, dialogs, session 
         setParams({ session: sessionId }, { load: false });
     };
 
-    const panel: PanelSpec = shown === undefined
+    const agents = staffing === undefined ? { coordinator: undefined, members: [], addable: [] } : projectAgents(staffing, choices);
+    const sessionsPanel: PanelSpec = shown === undefined
         ? { key: "sessions", title: "세션", body: <ProjectSessionsPanel groups={groups} onOpen={open} /> }
         : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} /> };
+    const panel: PanelSpec = tab === "agents" ? { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> } : sessionsPanel;
 
     const head = (
         <Header
             id={id}
             feed={feed}
             header={header}
-            staffing={staffing}
-            panelOpen={panelOpen}
+            tab={tab}
             waiting={groups.waiting.length}
             total={total}
-            onTogglePanel={() => setPanelOpen((current) => !current)}
+            agentCount={agents.members.length + (agents.coordinator === undefined ? 0 : 1)}
+            onTab={(next) => setTab((current) => (current === next ? undefined : next))}
             dialogs={handle}
         />
     );
@@ -159,7 +170,7 @@ export function ProjectWorkspace({ id, view, header, staffing, dialogs, session 
     return (
         <>
             <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>
-                <ChatSplit pane={pane} {...(panelOpen ? { side: <RightPanels panels={[panel]} onClose={() => setPanelOpen(false)} />, defaultWidth: 520 } : {})} />
+                <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panel]} onClose={() => setTab(undefined)} />, defaultWidth: 520 })} />
             </WidgetStage>
             <ProjectDialogs id={id} dialogs={dialogs} staffing={staffing} handle={handle} />
         </>

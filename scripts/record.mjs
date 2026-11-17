@@ -372,7 +372,7 @@ const record = async () =>
     // ⚠ 팀 채널은 받는 이 하나가 아니라 팀을 세우고 채널에 말을 남긴다(`record/channel.mjs`)
     if (scenario.setup.kind === "team-channel")
     {
-        const channel = await recordTeamChannel({ call, scenario, modelId: model.id });
+        const channel = await recordTeamChannel({ call, scenario, modelId: model.id, options: { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) } });
 
         return channel.ok ? finish(channel.costUsd) : channel;
     }

@@ -1,13 +1,13 @@
 import type { Post, ThreadStatus } from "./channelApi";
 
 /**
- * 프로젝트 화면 오른쪽 「세션」 탭의 묶음(2026-11-17). 프로젝트의 스레드 세션을 답을 기다리는 것 · 실행 중인 것 · 끝난 것으로 나눈다.
+ * 프로젝트 화면 오른쪽 「세션」 탭의 묶음(2026-11-17). 프로젝트의 스레드 세션을 답을 기다리는 것 · 실행 중인 것 · 쉬는 것 · 끝낸 것으로 나눈다.
  *
  * ⚠ 코디네이터의 채널 세션(스레드에 코디네이터의 줄 `lines` 가 있는 것)은 가운데에 서므로 묶음에 넣지 않는다.
- * ⚠ 사람이 「완료하기」로 끝낸 스레드(`post.done`)의 세션은 상태와 상관없이 끝난 묶음이다.
+ * ⚠ 턴이 끝났거나 실패한 세션은 「유휴」다. 이어 말할 수 있다. 사람이 「완료하기」로 끝낸 스레드(`post.done`)의 세션만 상태와 상관없이 「해결됨」이다.
  * ⚠ 묶음 안은 최근에 움직인 차례다. 값은 채널 본문(`ChannelFeed.posts`)에서 읽어 새로 창구를 부르지 않는다.
  */
-export type SessionState = "waiting" | "running" | "done";
+export type SessionState = "waiting" | "running" | "idle" | "done";
 
 export interface ProjectSessionRow
 {
@@ -27,14 +27,20 @@ export interface ProjectSessionGroups
 {
     readonly waiting: ReadonlyArray<ProjectSessionRow>;
     readonly running: ReadonlyArray<ProjectSessionRow>;
+    readonly idle: ReadonlyArray<ProjectSessionRow>;
     readonly done: ReadonlyArray<ProjectSessionRow>;
 }
 
 export const sessionStateOf = (status: ThreadStatus, closed: boolean): SessionState =>
 {
-    if (closed || status === "finished" || status === "failed")
+    if (closed)
     {
         return "done";
+    }
+
+    if (status === "finished" || status === "failed")
+    {
+        return "idle";
     }
 
     return status === "waiting" ? "waiting" : "running";
@@ -60,5 +66,5 @@ export const projectSessionGroups = (posts: ReadonlyArray<Pick<Post, "text" | "t
             })));
     const of = (state: SessionState): ReadonlyArray<ProjectSessionRow> => rows.filter((row) => row.state === state).sort(recentFirst);
 
-    return { waiting: of("waiting"), running: of("running"), done: of("done") };
+    return { waiting: of("waiting"), running: of("running"), idle: of("idle"), done: of("done") };
 };
