@@ -27,4 +27,10 @@ describe("커넥터 줄의 도구", () =>
         expect(toolsOf({ installed: false, scan: scan(false) }, undefined)).toEqual({ note: "추가하면 볼 수 있어요." });
         expect(toolsOf({ installed: true }, undefined)).toBeUndefined();
     });
+
+    it("연결된 연결은 스캔이 아니라 앱 서버가 지금 내는 도구 이름 모두다 — 실물 Claude 의 펼친 줄처럼 연결한 뒤 실제로 쓰는 도구를 보인다", () =>
+    {
+        expect(toolsOf({ installed: true }, "/apps/linear/permissions", ["list_issues", "create_issue"])).toEqual({ names: ["list_issues", "create_issue"], href: "/apps/linear/permissions" });
+        expect(toolsOf({ installed: true, scan: scan(false, "oauth") }, undefined, [])).toEqual({ names: [] });
+    });
 });

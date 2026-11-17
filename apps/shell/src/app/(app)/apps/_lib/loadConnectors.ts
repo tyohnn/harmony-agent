@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { GET as toolPermissionsGet } from "@/app/api/apps/[id]/tool-permissions/route";
+import { GET as appToolsGet } from "@/app/api/apps/[id]/tools/route";
 import { GET as storeConnectorGet } from "@/app/api/store/connectors/[slug]/route";
 import { GET as storeConnectorsGet } from "@/app/api/store/connectors/route";
 import type { ConnectionInfo } from "@/components/apps/connection";
@@ -38,7 +39,19 @@ export interface ConnectorPage
     readonly permissions: Readonly<Record<string, ToolPermissionState | undefined>>;
     /** 연결마다의 내 연결과 에이전트 계정(2026-11-17, 커넥터 줄을 펼친 자리와 권한 탭). 지켜지지 않는 연결은 없다 */
     readonly mine: Readonly<Record<string, ConnectionRow>>;
+    /** 연결된 연결마다 앱 서버가 지금 내는 도구 이름 모두(실물 Claude 의 펼친 줄 「도구」). 연결하지 않았거나 읽지 못했으면 없다 */
+    readonly liveTools: Readonly<Record<string, ReadonlyArray<string>>>;
 }
+
+const ToolNames = Schema.Struct({ names: Schema.Array(Schema.String) });
+
+/** 연결된 앱의 도구 이름. 서버에 닿지 않으면 `undefined` 이고 줄은 스캔한 도구로 돌아간다 */
+const loadToolNames = async (appId: string): Promise<ReadonlyArray<string> | undefined> =>
+{
+    const sent = await readRoute(ToolNames, appToolsGet, paths.appToolsApi(appId), { params: { id: appId } });
+
+    return sent.ok ? sent.value.names : undefined;
+};
 
 export const loadToolPermissions = async (appId: string): Promise<ToolPermissionState | undefined> =>
 {
@@ -67,8 +80,14 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
         appIds.length === 0 ? NO_CONNECTIONS : loadMyConnections(),
     ]);
 
+    // ⚠ 도구 이름은 연결된 연결만 앱 서버에 묻는다. 연결하기 전에는 두드릴 까닭이 없다
+    const connected = appIds.filter((_, index) => connections[index]?.state === "connected");
+    const names = await Promise.all(connected.map((appId) => loadToolNames(appId)));
+    const liveTools = Object.fromEntries(connected.flatMap((appId, index) => (names[index] === undefined ? [] : [[appId, names[index]] as const])));
+
     return {
         row,
+        liveTools,
         connections: Object.fromEntries(appIds.map((appId, index) => [appId, connections[index]])),
         permissions: Object.fromEntries(appIds.map((appId, index) => [appId, permissions[index]])),
         mine,
