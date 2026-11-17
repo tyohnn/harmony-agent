@@ -264,8 +264,8 @@ export const SessionEvent = Schema.Union([
         error: Schema.optionalKey(Schema.String),
     }),
     /**
-     * 사람이 DM 스레드의 「완료하기」를 눌렀다(2026-11-08). 스레드의 에이전트가 `thread.done` 으로 끝낸 것과 같이 끝남으로 읽고(`dm-thread.ts`),
-     * 그 뒤에 사람이 말하면 다시 열린다. `by` 는 누른 사람의 이름이다. 턴을 실행하지 않는다
+     * 사람이 DM 스레드의 「완료하기」를 눌렀다(2026-11-08). `by` 는 누른 사람의 이름이다. 턴을 실행하지 않는다.
+     * DM 은 걷었고(2026-11-17) 새로 내지 않지만, 지난 녹화를 읽으려고 모양을 남긴다
      */
     Schema.Struct({
         kind: Schema.Literal("thread.completed"),

@@ -288,12 +288,12 @@ const heldTools = async (app: AppManifest, config: KernelConfig, policies: ToolP
 /**
  * 앱 서버를 그 턴에 곧바로 실을지(`alwaysLoad`). 아니면 도구 검색 뒤로 미룬다.
  *
- * - 사람이 `@` 로 선택한 앱만 곧바로 싣는다(2026-11-08).
- * - 그 밖은 자리와 상관없이 모두 미룬다. DM 과 채널이 조직이 설치한 것을 모두 싣기 때문이다(2026-11-11, `toggles.ts`).
+ * - 부른 쪽이 `eager` 로 준 앱만 곧바로 싣는다. 사람이 `@` 로 선택한 앱을 싣던 DM 의 길은 걷었다(2026-11-17).
+ * - 그 밖은 자리와 상관없이 모두 미룬다. 채널이 조직이 설치한 것을 모두 싣기 때문이다(2026-11-11, `toggles.ts`).
  */
 export const alwaysLoadOf = (appId: string, where: { readonly eager: ReadonlySet<string> }): boolean => where.eager.has(appId);
 
-export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig, loading: { readonly dm: boolean; readonly eager: ReadonlySet<string> } = { dm: false, eager: new Set() }): Promise<AppTurn> =>
+export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig, loading: { readonly eager: ReadonlySet<string> } = { eager: new Set() }): Promise<AppTurn> =>
 {
     const catalogs = await Promise.all(apps.map(async (app) =>
     {

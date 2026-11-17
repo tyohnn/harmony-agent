@@ -11,7 +11,6 @@ export { idLabels, labelIds, unlabelIds } from "./tape-labels";
 export type { RequestKeys } from "./tape";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
 export { objectOf, personName, subjectOf } from "./names";
-export { THREAD_DONE_TOOL, threadDone } from "./dm-thread";
 export { fold, initialView, isBusy, pendingApproval, pendingQuestion, reduce } from "./view";
 export { Answers, joinAnswer, Question, QuestionOption, QUESTION_TOOL, questionsOf, withAnswers } from "./questions";
 export type { AppContext, BackgroundTask, Call, CallApp, CallStatus, CallWidget, ContextUsage, QueuedMessage, RelayedBy, SessionResult, SessionStatus, SessionView, Turn } from "./view";

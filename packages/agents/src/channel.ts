@@ -251,47 +251,36 @@ export const threadReplyOf = <T extends Callable>(text: string, roster: Readonly
     return replyOf(text, roster, sessions);
 };
 
-/** `thread.open` 을 호출한 세션의 자리. DM 세션이거나 코디네이터의 채널 세션이다 */
-export type ThreadOpenSeat = "dm" | "channel";
-
 export type ThreadOpenPlan =
     /** 호출한 에이전트 자신의 스레드를 연다 */
     | { readonly kind: "own" }
     /** 맡을 이(그 채널의 다른 에이전트 구성원)에게 스레드를 맡긴다 */
     | { readonly kind: "delegate" }
     /**
-     * `dm-member`: DM 에서 채널 없이 맡을 이만 주었다. `dm-channel`: DM 에서 맡을 이 없이 채널만 주었다. `woken`: 사람이 말하지 않은 턴에서 자기 스레드를 열려 했다.
-     * `limit`: 그 대화에 끝나지 않은 자기 스레드가 이미 상한(`OWN_THREAD_LIMIT`)만큼 있다
+     * `woken`: 사람이 말하지 않은 턴에서 자기 스레드를 열려 했다. `limit`: 그 채널에 끝나지 않은 자기 스레드가 이미 상한(`OWN_THREAD_LIMIT`)만큼 있다
      */
-    | { readonly kind: "refused"; readonly reason: "dm-member" | "dm-channel" | "woken" | "limit" };
+    | { readonly kind: "refused"; readonly reason: "woken" | "limit" };
 
 /**
- * 한 대화(DM 하나 · 코디네이터의 채널 하나)에 에이전트가 열어 둘 수 있는 끝나지 않은 자기 스레드의 수(2026-11-11, 보안 리뷰).
+ * 한 대화(코디네이터의 채널 하나)에 에이전트가 열어 둘 수 있는 끝나지 않은 자기 스레드의 수(2026-11-11, 보안 리뷰).
  * 프롬프트 주입을 받은 턴이 자기 스레드를 끝없이 열어 토큰을 쓰지 못하게 막는다. 3은 추천값이라 사람이 바꿀 수 있다.
  */
 export const OWN_THREAD_LIMIT = 3;
 
 /**
  * `thread.open` 이 무엇을 할지(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
- * 맡을 이를 비우면 자기 스레드이고, 채우면 맡기기다.
+ * 맡을 이를 비우면 자기 스레드이고, 채우면 맡기기다. 코디네이터의 채널 세션에서만 연다(DM 에서 여는 길은 DM 과 함께 걷었다, 2026-11-17).
  *
- * ⚠ **DM 의 스레드는 그 에이전트 자신의 것이다.** DM 에서 맡기려면 채널을 함께 적어 그 채널에 스레드를 연다(DM 에서 받은 일을 팀에 넘기는 길).
- *    그 채널의 코디네이터인지와 DM 을 연 사람의 허락은 커널이 잰다.
  * ⚠ **자기 스레드는 사람이 말한 턴에서만 연다**(`byPerson`). 스레드 끝 알림 · 시계가 실행한 턴에서 열 수 있으면 스레드 끝 → 실행하기 → 새 스레드의
  *    고리가 사람 없이 끝없이 실행된다. 맡기기는 지금처럼 말 전하기의 사슬(`nextRelay`)이 막는다.
  * ⚠ **끝나지 않은 자기 스레드는 대화마다 `OWN_THREAD_LIMIT` 개까지다**(`openOwn`). 사람이 말한 턴 하나에서도 자기 스레드를 여러 번 열 수 있어서다.
  *    수는 커널이 센다. 사람이 연 스레드 · 맡긴 스레드 · 끝난 스레드는 세지 않고, 끝났다가 사람이 답해 다시 열린 스레드는 센다.
  */
-export const threadOpenPlan = (input: { readonly seat: ThreadOpenSeat; readonly member: boolean; readonly channel: boolean; readonly byPerson: boolean; readonly openOwn: number }): ThreadOpenPlan =>
+export const threadOpenPlan = (input: { readonly member: boolean; readonly byPerson: boolean; readonly openOwn: number }): ThreadOpenPlan =>
 {
     if (input.member)
     {
-        return input.seat === "dm" && !input.channel ? { kind: "refused", reason: "dm-member" } : { kind: "delegate" };
-    }
-
-    if (input.seat === "dm" && input.channel)
-    {
-        return { kind: "refused", reason: "dm-channel" };
+        return { kind: "delegate" };
     }
 
     if (!input.byPerson)

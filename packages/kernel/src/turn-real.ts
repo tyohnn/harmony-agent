@@ -7,7 +7,6 @@ import { filesOf } from "./app-files";
 import { listApps } from "./apps";
 import { seatLoad } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
-import { mentionContext } from "./mention-context";
 import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
@@ -139,13 +138,12 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 싣고 그 세션의 자리(DM · 채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
+    // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
     //   배포 없는 세션은 설치한 앱을 모두 싣는다
     const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [] }, await listApps(config), config);
     const apps = loadedSeat.apps;
-    // ⚠ 사람이 `@` 로 선택한 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 선택한 앱은 그 턴에 곧바로 싣는다(2026-11-08)
-    const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
-    const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
+    // ⚠ 사람이 `@` 로 선택한 것을 싣는 길은 DM 과 함께 걷었다(2026-11-17). 말의 `mentions` 는 이벤트에만 남는다
+    const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
     const appSkills = await skillPlugins(loadedSeat.skillApps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
@@ -193,7 +191,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(system === undefined ? {} : { system }),
             ...(proxy === undefined ? {} : { proxy }),
             ...(plugins.length === 0 ? {} : { plugins }),
-            ...(briefing === undefined && mentions.text === undefined ? {} : { briefing: [briefing?.text, mentions.text].filter((part): part is string => part !== undefined).join("\n\n") }),
+            ...(briefing === undefined ? {} : { briefing: briefing.text }),
             ...(gate === undefined ? {} : { widening: gate }),
             ...(rules === undefined ? {} : { rules }),
             ...(drive === undefined ? {} : { drive }),

@@ -1,4 +1,4 @@
-import { ORG_HOLDER, connectionView, type AppManifest, type CredentialHolder, personHolder } from "@os-playground/apps";
+import { ORG_HOLDER, connectionView, type AppManifest, type CredentialHolder } from "@os-playground/apps";
 import {
     canEditPurpose,
     canSeeChannel,
@@ -19,8 +19,7 @@ import { rosterOf } from "./access";
 import { appConnection } from "./app-auth/connect";
 import { installedVersionId } from "./app-skills";
 import { listApps } from "./apps";
-import { personOf, type KernelConfig } from "./config";
-import { harmonyOf } from "./harmony";
+import type { KernelConfig } from "./config";
 import type { DefinitionOptions } from "./instances";
 import { turnedOffAt } from "./seat-load";
 
@@ -30,9 +29,9 @@ import { turnedOffAt } from "./seat-load";
  *
  * ⚠ **세 층이다.** 설치(조직 소유자) · 연결(누구의 계정으로, `app-auth/`) · 켜기(이 세션에서 쓰나, 이 파일). 정의가 적은 MCP 서버와 스킬은 켜기의 대상이 아니다.
  * ⚠ **후보는 조직이 설치한 것 모두이고 기본은 켜짐이다.** 설치한 앱(커넥터 포함), 보관하지 않은 독립 스킬, 켜진 앱에 든 스킬이다.
- * ⚠ **누가 바꾸나.** DM 은 그 DM 을 연 사람이 (배포, 사람)마다 바꾼다. 채널은 채널 하나에 설정 하나이고 채널의 목적을 고칠 수 있는 사람(`canEditPurpose`)이 바꾼다.
- *    사람마다의 채널 설정은 두지 않는다. 같은 스레드를 여러 사람이 이어 쓰기 때문이다.
- * ⚠ 연결이 필요한지는 그 자리의 연결 규칙대로 본다. DM 은 그 사람의 줄 → 조직 공개 줄, 공개 채널은 조직 공개 줄, 비공개 채널은 그 채널의 줄 → 조직 공개 줄이다.
+ * ⚠ **누가 바꾸나.** 채널 하나에 설정 하나이고 채널의 목적을 고칠 수 있는 사람(`canEditPurpose`)이 바꾼다. 사람마다의 채널 설정은 두지 않는다.
+ *    같은 스레드를 여러 사람이 이어 쓰기 때문이다. DM 의 켜기는 DM 과 함께 걷었다(2026-11-17). 저장소의 DM 자리 줄은 남아도 읽지 않는다.
+ * ⚠ 연결이 필요한지는 그 자리의 연결 규칙대로 본다. 공개 채널은 조직 공개 줄, 비공개 채널은 그 채널의 줄 → 조직 공개 줄이다.
  */
 export interface ToggleRow
 {
@@ -49,12 +48,6 @@ export interface SeatToggles
 {
     readonly apps: ReadonlyArray<ToggleRow>;
     readonly skills: ReadonlyArray<ToggleRow>;
-}
-
-export interface DmToggles extends SeatToggles
-{
-    /** 후보를 선택한 배포 */
-    readonly instanceId: string;
 }
 
 export interface ChannelToggles extends SeatToggles
@@ -156,47 +149,6 @@ const knownItem = async (item: ToggleItem, config: KernelConfig): Promise<boolea
     return item.kind === "app"
         ? installed.some((app) => app.id === item.id)
         : [...await appSkillNames(installed, config), ...await orgSkillNames(config)].some((skill) => skill.id === item.id);
-};
-
-/** 그 사람이 DM 을 열 수 있는 배포. 주지 않으면 하모니다. 없거나 보관했으면 `undefined` 다 */
-export const dmInstance = async (instanceId: string | undefined, config: KernelConfig): Promise<{ readonly id: string } | undefined> =>
-{
-    const instance = instanceId === undefined ? await harmonyOf(config) : await config.store.getInstance(config.tenantId, instanceId);
-
-    return instance === undefined || instance.status === "archived" ? undefined : instance;
-};
-
-/** 그 사람이 그 배포와의 DM 에서 끈 것. `@` 후보가 쓴다 */
-export const dmTurnedOff = (userId: string, instanceId: string, config: KernelConfig): Promise<TurnedOff> => turnedOffAt({ kind: "dm", instanceId, userId }, config);
-
-/** DM 의 「+」 메뉴의 후보와 켜짐. `instanceId` 를 주지 않으면 하모니와의 DM 이다. 사람이 아니거나 DM 을 열 수 없는 배포면 `undefined` 다 */
-export const dmToggles = async (instanceId: string | undefined, config: KernelConfig): Promise<DmToggles | undefined> =>
-{
-    const person = personOf(config);
-    const instance = person === undefined ? undefined : await dmInstance(instanceId, config);
-
-    if (person === undefined || instance === undefined)
-    {
-        return undefined;
-    }
-
-    return { instanceId: instance.id, ...await seatToggles({ kind: "dm", instanceId: instance.id, userId: person.userId }, personHolder(person.userId), config) };
-};
-
-/** 그 사람이 그 배포와의 DM 에서 하나를 켜거나 끈다. 사람이 아니거나, DM 을 열 수 없는 배포이거나, 설치하지 않은 앱 · 없는 스킬이면 `missing` 이다 */
-export const setDmToggle = async (instanceId: string, item: ToggleItem, on: boolean, config: KernelConfig, now: Date = new Date()): Promise<"saved" | "missing"> =>
-{
-    const person = personOf(config);
-    const instance = person === undefined ? undefined : await dmInstance(instanceId, config);
-
-    if (person === undefined || instance === undefined || !(await knownItem(item, config)))
-    {
-        return "missing";
-    }
-
-    await config.store.setToggle(config.tenantId, toggleSeatKey({ kind: "dm", instanceId: instance.id, userId: person.userId }), item, on, now.toISOString());
-
-    return "saved";
 };
 
 /** 채널의 켜기 설정과 호출한 사람이 바꿀 수 있는지. 볼 수 없는 채널이면 `undefined` 다 */

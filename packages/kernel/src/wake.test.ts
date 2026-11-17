@@ -9,10 +9,10 @@ import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playgrou
 
 import { localConfig, type KernelConfig } from "./config";
 import { signHook } from "./hooks";
-import { sendToDm } from "./dm";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
+import { startInstanceSession } from "./turns";
 import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
 
 /**
@@ -249,11 +249,10 @@ describe("실행하기", () =>
         expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toHaveLength(1);
     });
 
-    it("마지막 세션을 잇는 배포도 사람의 DM 은 잇지 않는다. 밖에서 온 말이 그 사람의 범위로 실행되면 안 된다(12b)", async () =>
+    it("마지막 세션을 잇는 배포도 사람이 연 세션은 잇지 않는다. 밖에서 온 말이 그 사람의 범위로 실행되면 안 된다(12b)", async () =>
     {
         const id = await deploy({ hookTarget: "latest_session" });
-        const dm = await sendToDm(id, { text: FOLLOW_UP }, config);
-        const dmId = typeof dm === "object" ? dm.id : "";
+        const dmId = (await startInstanceSession(id, { text: FOLLOW_UP }, config))?.id ?? "";
 
         await settle(dmId);
 
