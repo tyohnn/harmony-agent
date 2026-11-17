@@ -42,7 +42,7 @@ const leftBy = (inbound: ChannelInbound | undefined): { readonly person?: string
 const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said" }>): SessionView =>
 {
     const { error: _error, ...rest } = view;
-    const turn: Turn = {
+    const turn: Turn = event.wake === true ? { kind: "notice", id: `wake:${view.turns.length}`, text: "끝난 스레드를 보고 다시 실행했어요" } : {
         kind: "said",
         id: `said:${view.turns.length}`,
         text: event.text,
