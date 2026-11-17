@@ -18,7 +18,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * - `channel.read` · `channel.search`: 배포가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다. `channel.search` 는 그 채널
  *   드라이브 공간의 파일 경로도 찾고, 그 공간에 공유받은 파일은 주인 공간의 번호 · 이름 · 권한(`shared`)과 함께 돌려준다. 파일은 드라이브 API 를 그
  *   세션의 자격으로 호출해 받으므로 그 세션의 청중이 읽지 못하는 파일은 서지 않는다(공유 판정 그대로, 2026-11-06).
- * - 채널 요약을 고치던 `summary.update` 는 걷었다(2026-11-06). 채널의 핵심 메모리(`memory/MEMORY.md`)는 코디네이터가 메모리 도구로 고친다(`./memory.ts`).
+ * - 채널 요약을 고치던 `summary.update` 는 제거했다(2026-11-06). 채널의 핵심 메모리(`memory/MEMORY.md`)는 코디네이터가 메모리 도구로 고친다(`./memory.ts`).
  *
  * ⚠ **구성원이 아닌 채널은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 채널이 있다는 것도 알리지 않는다. 드라이브 도구와 같다.
  * ⚠ **에이전트는 그 세션을 보는 사람이 볼 수 없는 채널을 꺼내지 않는다(12b).** 구성원인 채널 가운데서도 그 세션의 청중이 함께 볼 수 있는
@@ -28,8 +28,8 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *    말을 전하지 못한다(`widerThanAudience`, 도메인의 `channelWriteVerdict`). 읽을 수 있는 채널이라 「찾지 못했다」가 아니라 그 이유를 알린다.
  *    DM 의 턴은 DM 을 연 사람이 구성원인 채널이면 쓰기 전에 그 사람에게 묻고(`widensChannel`, 2026-11-06) 허락받은 호출(`approved`)만 쓴다.
  * ⚠ 스레드를 여는 `thread.open` 은 제 파일(`./thread-open.ts`)에 있고, 이 파일의 채널 찾기와 쓰기 판정을 함께 쓴다.
- * ⚠ 이미 있는 스레드와 코디네이터 사이에서 말을 전하는 `thread.send` · `coordinator.send` 는 전하기 묶음(`./relay.ts`)에 있다.
- * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다. 설명은 모델이 읽는 글이라 평서체다.
+ * ⚠ 이미 있는 스레드와 코디네이터 사이에서 말을 전하는 `thread.send` · `coordinator.send` 는 전하기 그룹(`./relay.ts`)에 있다.
+ * ⚠ 도구의 답은 모델이 사람에게 옮기는 문구라 해요체로 쓴다. 설명은 모델이 읽는 문구라 평서체다.
  */
 const CHANNEL = /^(team|project):[^\s:]+$/;
 
@@ -44,13 +44,13 @@ export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나, 이 에이전트가 구성원이 아니거나, 이 세션을 보는 사람이 볼 수 없는 채널이에요. channel_read 를 채널 없이 호출해 읽을 수 있는 채널을 보세요.";
 export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
 /**
- * 거절 글이 코디네이터를 멘션하는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름을 쓴다.
+ * 거절 문구가 코디네이터를 멘션하는 이름. 거절 문구는 모델이 거의 그대로 사람에게 옮기는 화면 문구라 채널의 역할 이름을 쓴다.
  * 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다, 도메인의 `channelRole`).
  */
 export const roleOf = (scope: ChannelScope): string => channelRole(scope.kind);
 
 /**
- * 역할 이름에 받침에 맞는 조사를 붙인다. 「이」 자리에는 「이 · 가」, 「은」 자리에는 「은 · 는」 가운데 맞는 것이 선다.
+ * 역할 이름에 받침에 맞는 조사를 붙인다. 「이」 부분에는 「이 · 가」, 「은」 부분에는 「은 · 는」 가운데 맞는 것이 선다.
  * 지금의 두 이름(팀 코디네이터 · 코디네이터)은 받침이 없어 「가」 · 「는」이다.
  */
 export const roleWith = (scope: ChannelScope, particle: "이" | "은"): string =>
@@ -110,7 +110,7 @@ const verdictOf = async (info: ChannelInfo, caller: ToolCaller, config: KernelCo
 };
 
 /**
- * 그 채널에 쓰는 것을 막는가(12b 의 쓰기 쪽). 스레드를 열고 말을 전하는 도구가 쓰기 전에 잰다. 비공개 채널의 턴이 공개 채널에
+ * 그 채널에 쓰는 것을 막는가(12b 의 쓰기 쪽). 스레드를 열고 말을 전하는 도구가 쓰기 전에 확인한다. 비공개 채널의 턴이 공개 채널에
  * 쓰면 그 채널에서 들은 것이 더 많은 사람에게 옮겨진다. DM 의 턴은 DM 을 연 사람이 허락한 호출(`approved`)이면 막지 않는다(2026-11-06)
  */
 export const widerThanAudience = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<boolean> =>
@@ -132,7 +132,7 @@ const PAGE_LIMIT = 50;
 const page = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT })).annotate({ description: `한 번에 읽을 수. 기본 ${PAGE}, 많아야 ${PAGE_LIMIT}` });
 const from = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "읽기 시작할 차례(0 부터). 비우면 가장 최근 것들을 읽는다" });
 
-/** 차례대로 놓인 목록의 한 쪽. `from` 을 비우면 마지막 쪽이다 */
+/** 차례대로 놓인 목록의 한 페이지. `from` 을 비우면 마지막 페이지다 */
 const slice = <T>(items: ReadonlyArray<T>, start: number | undefined, limit: number): { readonly from: number; readonly items: ReadonlyArray<T>; readonly earlier?: number; readonly later?: number } =>
 {
     const begin = Math.min(start ?? Math.max(items.length - limit, 0), items.length);
@@ -272,7 +272,7 @@ export const channelSearch = defineTool({
             });
 
             const files = await listSpace(info.scope, { type: "session_actor", sessionId: caller.sessionId }, config) ?? [];
-            // ⚠ 공유받은 파일의 주소는 늘 (주인 공간, 경로)라서 space 에 주인 공간을 싣는다. 이 채널 공간에 같은 경로의 파일이 있어도 둘이 따로 선다
+            // ⚠ 공유받은 파일의 주소는 항상 (주인 공간, 경로)라서 space 에 주인 공간을 담는다. 이 채널 공간에 같은 경로의 파일이 있어도 둘이 따로 선다
             const byFile = files.filter((file) => file.path.toLowerCase().includes(needle)).map((file) => ({
                 match: "file" as const,
                 channel: info.key,

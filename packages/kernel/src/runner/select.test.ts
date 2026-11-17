@@ -53,7 +53,7 @@ describe("실행기 어댑터 선택하기", () =>
         expect(requiredHosts({})).toEqual(["127.0.0.1"]);
     });
 
-    it("샌드박스 이름의 머리는 Vercel 의 환경마다 다르고 KERNEL_SANDBOX_PREFIX 로 바꾼다", () =>
+    it("샌드박스 이름의 접두사는 Vercel 의 환경마다 다르고 KERNEL_SANDBOX_PREFIX 로 바꾼다", () =>
     {
         expect(sandboxPrefix({ VERCEL_ENV: "production" })).toBe("os-production");
         expect(sandboxPrefix({})).toBe("os-local");

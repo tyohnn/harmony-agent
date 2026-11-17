@@ -6,9 +6,9 @@ import { ensured, SANDBOX_PATHS, type SandboxFile, type SandboxMachine } from ".
 import type { TurnSpec } from "./spec";
 
 /**
- * 명세의 플러그인 폴더를 샌드박스의 `.plugins/<해시>` 로 올린다. 기본 사용자가 쓰는 자리라 에이전트 사용자가 고치지 못한다.
+ * 명세의 플러그인 폴더를 샌드박스의 `.plugins/<해시>` 로 올린다. 기본 사용자가 쓰는 폴더라 에이전트 사용자가 고치지 못한다.
  */
-/** 플러그인 폴더 하나로 올리는 바이트의 상한. 넘으면 그 플러그인을 싣지 않는다 */
+/** 플러그인 폴더 하나로 올리는 바이트의 상한. 넘으면 그 플러그인을 올리지 않는다 */
 const PLUGIN_BYTES_LIMIT = 32 * 1024 * 1024;
 
 /** 플러그인 폴더의 파일들. 링크는 따라가지 않는다 */
@@ -31,7 +31,7 @@ const folderFiles = (root: string): Array<{ readonly rel: string; readonly conte
     return walk(root);
 };
 
-/** 플러그인 폴더 하나를 샌드박스의 자리로. 올릴 파일과 그 폴더의 해시다. 너무 크면 `undefined` 다 */
+/** 플러그인 폴더 하나를 샌드박스의 경로로. 올릴 파일과 그 폴더의 해시다. 너무 크면 `undefined` 다 */
 export const pluginUpload = (path: string): { readonly target: string; readonly files: ReadonlyArray<SandboxFile> } | undefined =>
 {
     const files = folderFiles(path).sort((a, b) => a.rel.localeCompare(b.rel));
@@ -74,11 +74,11 @@ export const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Pr
 
         if (upload.kind !== "ok")
         {
-            console.warn(`[kernel] 플러그인을 샌드박스에 싣지 못했어요(${plugin.path}): ${upload.reason}`);
+            console.warn(`[kernel] 플러그인을 샌드박스에 올리지 못했어요(${plugin.path}): ${upload.reason}`);
             continue;
         }
 
-        // ⚠ 턴마다 삭제하고 다시 쓴다. 샌드박스의 셸이 지난 턴에 플러그인의 지시문을 바꿔 두었어도 이 턴에는 승인한 글이 실린다(Vercel 보안 리뷰 #29)
+        // ⚠ 턴마다 삭제하고 다시 쓴다. 샌드박스의 셸이 지난 턴에 플러그인의 지시문을 바꿔 두었어도 이 턴에는 승인한 내용이 올라간다(Vercel 보안 리뷰 #29)
         await ensured(machine, "rm", ["-rf", upload.target], {});
         await machine.writeFiles(upload.files);
 

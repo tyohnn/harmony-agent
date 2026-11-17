@@ -44,7 +44,7 @@ export const pkcePair = (): { readonly verifier: string; readonly challenge: str
 
 export const challengeOf = (verifier: string): string => createHash("sha256").update(verifier, "ascii").digest("base64url");
 
-/** 콜백 뒤에 돌아갈 곳. 이 창 안의 경로만 받는다(열린 넘겨주기를 막는다) */
+/** 콜백 뒤에 돌아갈 곳. 이 셸 안의 경로만 받는다(열린 넘겨주기를 막는다) */
 export const safeReturnTo = (given: string | undefined, fallback = "/apps"): string =>
     given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") ? given : fallback;
 
@@ -52,7 +52,7 @@ export const safeReturnTo = (given: string | undefined, fallback = "/apps"): str
  * 동적 등록(RFC 7591). 연결을 시작할 때마다 새로 등록한다.
  *
  * ⚠ 지난번에 받은 번호를 다시 쓰지 않는다. 인가 서버가 그 번호를 잊으면(삭제했거나 다시 떴거나) 인가 화면이 `invalid_request` 로 멈추는데, 그 화면은
- *    우리 콜백으로 돌아오지 않아 커널이 알아챌 길이 없다. 새로 등록하면 다시 연결하기 한 번으로 풀린다. 등록이 쌓이는 값은 치른다.
+ *    우리 콜백으로 돌아오지 않아 커널이 알아챌 방법이 없다. 새로 등록하면 다시 연결하기 한 번으로 풀린다. 등록이 쌓이는 값은 치른다.
  */
 export const registerClient = async (endpoint: string, input: { readonly clientUri: string; readonly redirectUri: string; readonly scope?: string }): Promise<RegisteredClient | undefined> =>
 {

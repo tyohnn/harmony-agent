@@ -12,17 +12,17 @@ import { relayMark, relayOrStop, turnChain } from "./relay-chain";
 
 /**
  * 스레드를 여는 시스템 도구 `thread.open`(`docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
- * 채널을 찾고 쓰기를 재는 판정은 채널 도구(`./channel.ts`)의 것을 함께 쓴다.
+ * 채널을 찾고 쓰기를 확인하는 판정은 채널 도구(`./channel.ts`)의 것을 함께 쓴다.
  *
  * - `thread.open`: 스레드를 여는 도구는 이것 하나다(2026-11-11, `dm.thread` 를 합쳤다). DM 세션과 코디네이터의 채널 세션에만 준다(`access: "opener"`).
  *   맡을 이(`member`)를 비우면 호출한 에이전트 자신의 스레드이고(DM 은 `dm-threads.ts`, 채널은 본문에 제목을 남기고 그 아래 코디네이터의 스레드 세션),
  *   채우면 그 채널의 팀원에게 맡긴다. 판정은 도메인의 `threadOpenPlan` 이다. 맡길 때 어느 채널을 맡았는지는 호출할 때마다 그 채널의 코디네이터인지로 다시 판정한다.
  * - 자기 스레드는 사람이 말한 턴에서만 연다. 스레드 끝 알림 · 시계가 실행한 턴에서 열면 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행된다.
- * - `thread.open` 이 팀원에게 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 자기 스레드는 세지 않고 연 턴의 사슬을 그대로 싣는다.
+ * - `thread.open` 이 팀원에게 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 자기 스레드는 세지 않고 연 턴의 사슬을 그대로 담는다.
  *   다른 에이전트에게 넘긴 것이 아니기 때문이다. 자기 스레드의 고리는 사슬이 아니라 「사람이 말한 턴에서만 연다」가 막는다. 전한 말 · 알림으로 실행한 턴은 열지 못한다.
  */
 
-/** 호출한 세션이 사람이 말한 턴에 있는가. 지금 턴을 연 말이 전한 말이 아니고 말한 사람(창의 보낸 이 · 채널에 남긴 사람)이 있으면 그렇다 */
+/** 호출한 세션이 사람이 말한 턴에 있는가. 지금 턴을 연 말이 전한 말이 아니고 말한 사람(셸의 보낸 이 · 채널에 남긴 사람)이 있으면 그렇다 */
 const byPerson = async (sessionId: string, config: KernelConfig): Promise<boolean> =>
 {
     // ⚠ 실행되는 턴의 이벤트는 아직 DB 에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다
@@ -56,7 +56,7 @@ const NO_CHANNEL_GIVEN = "스레드를 열 채널을 channel 에 적어 주세�
 /**
  * DM 에서 자기 스레드를 연다. 브리프는 DM 의 에이전트가 전한 말이라 사람의 메시지로 적히지 않는다.
  *
- * ⚠ **자기 스레드는 사슬을 세지 않는다.** 다른 에이전트에게 넘긴 것이 아니라 같은 에이전트의 자리가 하나 더 선 것이라, 지금 턴의 사슬을 그대로 싣는다.
+ * ⚠ **자기 스레드는 사슬을 세지 않는다.** 다른 에이전트에게 넘긴 것이 아니라 같은 에이전트의 세션이 하나 더 선 것이라, 지금 턴의 사슬을 그대로 담는다.
  *    고리는 사람이 말한 턴에서만 여는 것(`threadOpenPlan` 의 `byPerson`)이 막는다. 전한 말로 열린 스레드는 자기 스레드를 다시 열지 못한다.
  */
 const openOwnInDm = async (input: { readonly title: string; readonly brief: string }, caller: ToolCaller, config: KernelConfig): Promise<ToolOutcome> =>
@@ -71,7 +71,7 @@ const openOwnInDm = async (input: { readonly title: string; readonly brief: stri
 
 /**
  * 이 세션에서 이 에이전트가 연 자기 스레드 가운데 끝나지 않은 것의 수. 세션은 DM 하나이거나 코디네이터의 채널 세션의 채널 하나다.
- * 상한과 견주는 일은 도메인의 `threadOpenPlan` 이 한다(2026-11-11, 보안 리뷰: 주입받은 턴이 자기 스레드를 끝없이 열어 토큰을 쓰지 못하게).
+ * 상한과 비교하는 일은 도메인의 `threadOpenPlan` 이 한다(2026-11-11, 보안 리뷰: 주입받은 턴이 자기 스레드를 끝없이 열어 토큰을 쓰지 못하게).
  */
 const openOwn = async (seat: { readonly seat: ThreadOpenSeat; readonly channel?: string }, caller: ToolCaller, config: KernelConfig): Promise<number> =>
 {
@@ -99,7 +99,7 @@ export const threadOpen = defineTool({
     widens: async (input, caller, config) =>
     {
         const seat = await seatOfCaller(caller, config);
-        // DM 의 자기 스레드는 그 DM 에 서서 묻지 않는다. DM 에서 맡길 때만 적은 채널이 쓰는 자리다
+        // DM 의 자기 스레드는 그 DM 에 서서 묻지 않는다. DM 에서 맡길 때만 적은 채널을 쓰는 경우다
         const key = seat?.seat === "dm" ? (input.member === undefined ? undefined : input.channel) : input.channel ?? seat?.channel;
         const info = key === undefined ? undefined : await coordinated(key, caller, config);
 
@@ -175,7 +175,7 @@ export const threadOpen = defineTool({
             return fail("자기에게는 일을 넘길 수 없어요. 자기 스레드를 열려면 member 를 비워 주세요.");
         }
 
-        // 자기 스레드는 사슬을 세지 않고 지금 턴의 사슬을 그대로 싣는다(`openOwnInDm` 과 같다). 맡기기만 한 번을 센다
+        // 자기 스레드는 사슬을 세지 않고 지금 턴의 사슬을 그대로 담는다(`openOwnInDm` 과 같다). 맡기기만 한 번을 센다
         const relay = plan.kind === "own" ? { ok: true as const, ...await turnChain(caller.sessionId, config) } : await relayOrStop(caller, config);
 
         if (!relay.ok)

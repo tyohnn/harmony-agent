@@ -73,7 +73,7 @@ export const readServerMetadata = async (issuer: string): Promise<{ readonly ok:
 };
 
 /**
- * 발견 한 번. `challenge` 를 주면 두드리지 않고 그 도전으로 시작한다(앱 서버를 호출하다 401 을 받은 자리에서).
+ * 발견 한 번. `challenge` 를 주면 두드리지 않고 그 도전으로 시작한다(앱 서버를 호출하다 401 을 받은 경우에).
  *
  * ⚠ PRM 의 `authorization_servers` 가 여럿이면 첫 인가 서버를 쓴다(RFC 9728 §7.6 은 선택하는 일을 클라이언트에 맡긴다).
  */

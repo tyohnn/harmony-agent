@@ -8,8 +8,8 @@ import { createMcpHandler, Server } from "@modelcontextprotocol/server";
  * | `list_cards` | `noauth` + `oauth2 cards.read` | 누구나 호출한다 |
  * | `add_card` | `oauth2 cards.write` | 토큰과 범위가 있어야 한다 |
  * | `whoami` | `oauth2 cards.read` · `openai/profile` | 연결한 계정 |
- * | `read_conversation` | 적지 않음 | 토큰이 없으면 오류 결과에 `mcp/www_authenticate` 를 싣는다 |
- * | `export_cards` | 적지 않음 | `cards.write` 가 없으면 `insufficient_scope` 도전을 싣는다 |
+ * | `read_conversation` | 적지 않음 | 토큰이 없으면 오류 결과에 `mcp/www_authenticate` 를 담는다 |
+ * | `export_cards` | 적지 않음 | `cards.write` 가 없으면 `insufficient_scope` 도전을 담는다 |
  * | `secret_tool` | 적지 않음 · `openai/visibility: private` | 화면만 호출한다 |
  */
 export interface MixedGrant

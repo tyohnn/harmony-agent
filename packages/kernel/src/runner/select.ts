@@ -18,7 +18,7 @@ import { vercelCredentials, vercelSandboxes } from "./vercel-sandbox";
 export const requiredHosts = (env: NodeJS.ProcessEnv): ReadonlyArray<string> =>
     [hostOfUrl(publicUrl(env)), hostOfUrl(env.SUPABASE_URL ?? "")].filter((host): host is string => host !== undefined);
 
-/** 샌드박스 이름의 머리. 같은 Vercel 프로젝트를 쓰는 로컬 · 미리 보기 · 프로덕션이 서로의 자리를 켜지 않게 나눈다 */
+/** 샌드박스 이름의 접두사. 같은 Vercel 프로젝트를 쓰는 로컬 · 미리 보기 · 프로덕션이 서로의 자리를 켜지 않게 나눈다 */
 export const sandboxPrefix = (env: NodeJS.ProcessEnv): string =>
     (env.KERNEL_SANDBOX_PREFIX ?? "") === "" ? `os-${env.VERCEL_ENV ?? "local"}` : (env.KERNEL_SANDBOX_PREFIX ?? "");
 
@@ -31,12 +31,12 @@ export const sandboxRegion = (env: NodeJS.ProcessEnv): string =>
     (env.KERNEL_SANDBOX_REGION ?? "") === "" ? "icn1" : (env.KERNEL_SANDBOX_REGION ?? "");
 
 /**
- * 고정 주소의 브라우저(13b). `KERNEL_BROWSER_STREAM_URL` 이 있으면 어느 자리든 그 스트림을 돌려준다. e2e 가 가짜 스트림을 세워 창의 사이드 패널을 재고,
+ * 고정 주소의 브라우저(13b). `KERNEL_BROWSER_STREAM_URL` 이 있으면 어느 자리든 그 스트림을 돌려준다. e2e 가 가짜 스트림을 세워 셸의 사이드 패널을 확인하고,
  * 로컬 개발이 제 기계의 agent-browser 스트림(`ws://127.0.0.1:9223`)을 볼 때 쓴다. 키는 확인하지 않으므로 샌드박스 밖에서만 쓴다.
  */
 const fixedBrowserHost = (url: string): BrowserHost => ({ open: async () => ({ kind: "ready", url }) });
 
-/** 이 서버의 브라우저 어댑터(13b). 샌드박스 어댑터는 자리의 샌드박스에 띄우고, 그 밖에는 Vercel 이 아닌 곳에서 고정 주소가 있을 때만 있다 */
+/** 이 서버의 브라우저 어댑터(13b). 샌드박스 어댑터는 자리의 샌드박스에서 열고, 그 밖에는 Vercel 이 아닌 곳에서 고정 주소가 있을 때만 있다 */
 const browserHostOf = (sandbox: SandboxHostOptions | undefined, env: NodeJS.ProcessEnv): BrowserHost | undefined =>
 {
     if (sandbox !== undefined)

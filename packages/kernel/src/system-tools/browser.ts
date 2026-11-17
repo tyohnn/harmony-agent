@@ -17,14 +17,14 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ **청중이 사람 하나인 세션(DM · 그 DM 의 스레드)에만 준다**(`access: "personal"`). 그 안에서도 그 사람이 시작한 턴이고 확장이 이어져 있을 때만
  *    그 사람의 브라우저를 쓴다(`browserTarget`). 아니면 실패를 알리고 자리의 브라우저(agent-browser)로 가라고 안내한다.
  * ⚠ **처음 가는 호스트는 그 사람에게 묻는다**(`widens`, 승인 카드의 `browser-site`). 허락한 호출(`caller.approved`)이면 그 호스트를 기억해 다음부터 묻지 않는다.
- *    허락 없이 온 호출은 처리기가 거절하는 쪽으로 닫힌다. 지금 탭에서 하는 명령은 하기 전과 한 뒤에 그 탭의 호스트를 다시 잰다(`guarded`).
- * ⚠ **마지막 수단이다.** 공개된 쪽을 읽는 일은 WebSearch · WebFetch 가 싸고 빠르다(실물: WebFetch 563 글자 · 브라우저 약 2만 6천 글자). `browser.open` 의 설명이
+ *    허락 없이 온 호출은 처리기가 거절하는 쪽으로 닫힌다. 지금 탭에서 하는 명령은 하기 전과 한 뒤에 그 탭의 호스트를 다시 확인한다(`guarded`).
+ * ⚠ **마지막 수단이다.** 공개된 페이지를 읽는 일은 WebSearch · WebFetch 가 싸고 빠르다(실물: WebFetch 563 글자 · 브라우저 약 2만 6천 글자). `browser.open` 의 설명이
  *    로그인 · 행동 · 자바스크립트로 그리는 쪽에서만 쓰라고 모델에게 알린다(2026-11-09, `docs/findings.md` 「긴 쪽 나눠 읽기」).
- * ⚠ 쪽의 글은 사람의 메시지가 아니라 자료다. 쪽 하나가 컨텍스트를 채우지 않게 확장이 `SNAPSHOT_LIMIT` 글자씩 나눠 보내고(`offset` · `find`),
+ * ⚠ 페이지의 내용은 사람의 메시지가 아니라 자료다. 페이지 하나가 컨텍스트를 채우지 않게 확장이 `SNAPSHOT_LIMIT` 글자씩 나눠 보내고(`offset` · `find`),
  *    서버는 그보다 큰 `PAGE_TEXT_LIMIT` 에서 한 번 더 자른다.
  * ⚠ 재생에서는 처리기를 다시 호출하지 않는다. 녹화를 뜬 날의 사람의 브라우저가 지금 움직이면 안 된다.
  */
-/** snapshot 한 번에 싣는 글자 수. 영어로 대략 3천 토큰이다(추측) */
+/** snapshot 한 번에 담는 글자 수. 영어로 대략 3천 토큰이다(추측) */
 export const SNAPSHOT_LIMIT = 12_000;
 
 /** 확장이 한도를 지키지 않아도 서버가 넘기지 않는 글자 수 */
@@ -61,7 +61,7 @@ const targetOf = async (caller: ToolCaller, config: KernelConfig, clock: Clock):
 
 const clip = (text: string): string => (text.length > PAGE_TEXT_LIMIT ? `${text.slice(0, PAGE_TEXT_LIMIT)}\n…(잘렸어요)` : text);
 
-/** 확장의 답을 모델에 줄 결과로. 글 칸은 자르고, 확장이 실패를 적었으면 그 글을 실패로 돌려준다 */
+/** 확장의 답을 모델에 줄 결과로. 텍스트 칸은 자르고, 확장이 실패를 적었으면 그 메시지를 실패로 돌려준다 */
 const outcomeOf = (result: Readonly<Record<string, unknown>>): ToolOutcome =>
 {
     if (typeof result.error === "string")
@@ -95,7 +95,7 @@ const send = async (kind: string, input: Readonly<Record<string, unknown>>, call
     }
 };
 
-/** 확장이 답에 실은 지금 탭의 주소. 탭 목록이면 지금 탭의 주소다 */
+/** 확장이 답에 담은 지금 탭의 주소. 탭 목록이면 지금 탭의 주소다 */
 const urlOfResult = (data: Readonly<Record<string, unknown>>): string | undefined =>
 {
     if (typeof data.url === "string")
@@ -137,8 +137,8 @@ export const browserTools = (clock: Clock = realClock): ReadonlyArray<SystemTool
     };
 
     /**
-     * 지금 탭에서 하는 명령(읽기 · 누르기 · 넣기 · 탭 옮기기). 하기 전에 지금 탭의 호스트를, 한 뒤에 넘어간 탭의 호스트를 다시 잰다(보안 리뷰 2026-11-09).
-     * ⚠ 허락은 `browser.open` 에서만 묻는다. 누른 링크 · 리다이렉트로 허락하지 않은 사이트에 넘어가면 그 쪽의 글을 버리고 실패로 알린다.
+     * 지금 탭에서 하는 명령(읽기 · 누르기 · 넣기 · 탭 옮기기). 하기 전에 지금 탭의 호스트를, 한 뒤에 넘어간 탭의 호스트를 다시 확인한다(보안 리뷰 2026-11-09).
+     * ⚠ 허락은 `browser.open` 에서만 묻는다. 누른 링크 · 리다이렉트로 허락하지 않은 사이트에 넘어가면 그 페이지의 내용을 버리고 실패로 알린다.
      */
     const guarded = async (kind: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller, config: KernelConfig): Promise<ToolOutcome> =>
     {

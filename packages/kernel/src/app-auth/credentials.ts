@@ -21,31 +21,31 @@ import { agentBearer } from "./agent-tokens";
 import { bearerOfLine, type TokenLedger } from "./token-refresh";
 
 /**
- * 금고의 토큰을 쓰는 자리(7b-2). 봉인한 글을 풀어 접근 토큰을 꺼내고, 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로 적는다.
+ * 금고의 토큰을 쓰는 곳(7b-2). 봉인한 값을 풀어 접근 토큰을 꺼내고, 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로 적는다.
  *
- * ⚠ **토큰은 이 파일과 `connect.ts` 밖으로 나가지 않는다.** 밖에 주는 것은 `Authorization` 머리의 값(`bearerFor`) 하나이고, 받는 쪽은
- *    커널의 MCP 클라이언트와 실물 턴의 `mcpServers` 머리뿐이다. 화면 · 모델 · 앱의 화면에는 주지 않는다.
+ * ⚠ **토큰은 이 파일과 `connect.ts` 밖으로 나가지 않는다.** 밖에 주는 것은 `Authorization` 헤더의 값(`bearerFor`) 하나이고, 받는 쪽은
+ *    커널의 MCP 클라이언트와 실물 턴의 `mcpServers` 헤더뿐이다. 화면 · 모델 · 앱의 화면에는 주지 않는다.
  * ⚠ **앱 서버의 주소가 토큰의 자원 밖으로 바뀌면 토큰을 보내지 않는다.** 그 앱을 다른 서버로 다시 설치했다면 그 서버는 토큰의 주인이 아니다.
  * ⚠ **부름의 금고 줄(`config.appCredentials`, 세션이 실행되는 환경의 「앱 자격 증명」)에 없는 앱은 연결하지 않은 것으로 답한다.** 금고의 줄은
- *    읽지도 고치지도 않는다. 그 앱은 지켜지는 앱을 연결하지 않았을 때와 같은 길로 간다(`session-spec.ts`).
+ *    읽지도 고치지도 않는다. 그 앱은 지켜지는 앱을 연결하지 않았을 때와 같은 경로로 간다(`session-spec.ts`).
  * ⚠ **갱신은 앱 하나에 하나씩만 실행된다.** 공개 클라이언트의 갱신 토큰은 쓸 때마다 바뀌어서, 두 갱신이 겹치면 늦은 쪽이 지난 토큰을 내밀어
  *    `invalid_grant` 를 받고 멀쩡한 연결을 「철회됨」으로 적는다. 그래서 갱신은 DB 의 잠금(`lockAppCredential`) 안에서 한다. Postgres 는 DB 가
  *    잠가 서버리스의 함수가 여럿이어도 하나씩이고, 메모리 · 파일 DB 는 프로세스 안에서 잠근다. 잠금을 기다린 쪽은 줄을 다시 읽어, 봉인한
- *    글이 그사이 바뀌었으면(다른 쪽이 갱신했으면) 그 토큰을 쓰고 갱신하지 않는다.
+ *    봉인한 값이 그사이 바뀌었으면(다른 쪽이 갱신했으면) 그 토큰을 쓰고 갱신하지 않는다.
  * ⚠ 잠금을 얻지 못하면(DB 의 기다림 15초를 넘김) 갱신하지 않는다. 끝나지 않은 토큰은 그대로 쓰고, 끝났으면 잠시 쓸 수 없는 것으로 답한다.
- * ⚠ **부름이 실을 줄은 그 대화의 청중이 정한다**(`callHolder`). DM 은 그 사람의 줄, 비공개 채널은 그 채널의 줄이고, 그 줄이 없으면 조직 공개 줄로
- *    간다. 조직 공개 청중은 조직 공개 줄만 싣는다. 사람의 토큰은 채널의 턴에 실리지 않는다
+ * ⚠ **부름이 쓸 줄은 그 대화의 청중이 정한다**(`callHolder`). DM 은 그 사람의 줄, 비공개 채널은 그 채널의 줄이고, 그 줄이 없으면 조직 공개 줄로
+ *    간다. 조직 공개 청중은 조직 공개 줄만 쓴다. 사람의 토큰은 채널의 턴에 쓰이지 않는다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * ⚠ **배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정이 먼저다**(`callChain`, `agents.ts`). 소유자가 앱에 등록한 그 배포의 클라이언트로,
+ * ⚠ **배포가 채널 · 조직에서 호출하면 그 배포의 에이전트 계정이 먼저다**(`callChain`, `agents.ts`). 소유자가 앱에 등록한 그 배포의 클라이언트로,
  *    사람 없이 우리 키로 서명한 증서로 토큰을 받는다. DM 에서는 보지 않는다
  *    (`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`).
  */
 const ClientAuthSchema = Schema.Literals(["none", "client_secret_basic", "client_secret_post"]);
 
 /**
- * 봉인한 토큰 묶음. 토큰과 함께 갱신 · 철회에 필요한 끝점과 클라이언트의 밝힘을 둔다.
+ * 봉인한 토큰 그룹. 토큰과 함께 갱신 · 철회에 필요한 끝점과 클라이언트의 밝힘을 둔다.
  *
- * ⚠ 등록 방식과 콜백은 싣지 않는다. 동적 등록을 연결마다 새로 해 읽는 쪽이 없다. 그 둘을 싣던 지난 줄은 모르는 칸을 버리고 그대로 풀린다
+ * ⚠ 등록 방식과 콜백은 담지 않는다. 동적 등록을 연결마다 새로 해 읽는 쪽이 없다. 그 둘을 담던 지난 줄은 모르는 칸을 버리고 그대로 풀린다
  *    (Effect Schema 의 기본).
  */
 export const TokenSecrets = Schema.Struct({
@@ -71,7 +71,7 @@ export const openVault = (config: Pick<KernelConfig, "root">): Vault =>
 
 const decodeSecrets = Schema.decodeUnknownOption(Schema.fromJsonString(TokenSecrets));
 
-/** 사람이 붙여 넣은 API 키를 봉인한 글(7c-1, 자격 증명의 종류 `token`). 갱신 · 철회의 끝점이 없다 */
+/** 사람이 붙여 넣은 API 키를 봉인한 값(7c-1, 자격 증명의 종류 `token`). 갱신 · 철회의 끝점이 없다 */
 export const TokenKey = Schema.Struct({ token: Schema.String });
 
 const decodeKey = Schema.decodeUnknownOption(Schema.fromJsonString(TokenKey));
@@ -85,7 +85,7 @@ export const openKey = (keys: ReadonlyArray<Buffer>, sealed: string | undefined,
     return Option.isSome(decoded) ? decoded.value.token : undefined;
 };
 
-/** 이 부름의 주인. 세션 · 배포에 묶인 부름은 설정이 싣고, 아니면 호출한 사람의 줄이다. 사람 없이 실행되는 길은 조직 공개 줄이다 */
+/** 이 부름의 주인. 세션 · 배포에 묶인 부름은 설정이 담고, 아니면 호출한 사람의 줄이다. 사람 없이 실행되는 경로는 조직 공개 줄이다 */
 export const callHolder = (config: Pick<KernelConfig, "credentialHolder" | "principal">): CredentialHolder =>
     config.credentialHolder ?? (config.principal.kind === "person" ? personHolder(config.principal.userId) : ORG_HOLDER);
 
@@ -94,14 +94,14 @@ const holdsTokens = (credential: AppCredential | undefined): credential is AppCr
     credential !== undefined && credential.sealed !== undefined && credential.status !== "pending";
 
 /**
- * 이 부름이 쓸 금고의 줄. 배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정, 그다음 주인의 줄, 그다음 조직 공개 줄 가운데 토큰이 든 첫
+ * 이 부름이 쓸 금고의 줄. 배포가 채널 · 조직에서 호출하면 그 배포의 에이전트 계정, 그다음 주인의 줄, 그다음 조직 공개 줄 가운데 토큰이 든 첫
  * 줄이다(다시 연결해야 해도 그 줄이다). 모두 없으면 `undefined` 다.
  *
  * ⚠ 앞 줄이 「다시 연결」이어도 다음 줄로 넘어가지 않는다. 사람이 연결한 자격이 조용히 조직의 자격으로 바뀌면 왜 결과가 줄었는지 알 수 없다.
  */
 export const activeCredential = async (appId: string, config: KernelConfig): Promise<AppCredential | undefined> =>
 {
-    // ⚠ 주인의 줄만 싣는 부름(드라이브의 링크를 사람이 열 때)은 조직 공개 줄로 내려가지 않는다
+    // ⚠ 주인의 줄만 쓰는 부름(드라이브의 링크를 사람이 열 때)은 조직 공개 줄로 내려가지 않는다
     const chain = config.credentialHolderOnly === true ? [callHolder(config)] : callChain(callHolder(config), config.credentialActor);
 
     for (const holder of chain)
@@ -117,7 +117,7 @@ export const activeCredential = async (appId: string, config: KernelConfig): Pro
     return undefined;
 };
 
-/** 봉인한 토큰 묶음을 푼다. 꾸러미에 맞는 키가 없거나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
+/** 봉인한 토큰 그룹을 푼다. 꾸러미에 맞는 키가 없거나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
 export const openSecrets = (keys: ReadonlyArray<Buffer>, sealed: string | undefined, context: string): TokenSecrets | undefined =>
 {
     const text = sealed === undefined ? undefined : unseal(keys, sealed, context);
@@ -202,7 +202,7 @@ export interface BearerOptions
 }
 
 /**
- * 앱 서버에 실을 접근 토큰. 금고에 없으면 `absent`, 다시 연결해야 하면 `reconnect` 다. 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로
+ * 앱 서버에 보낼 접근 토큰. 금고에 없으면 `absent`, 다시 연결해야 하면 `reconnect` 다. 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로
  * 적는다.
  */
 export const bearerFor = async (app: AppManifest, config: KernelConfig, options: BearerOptions = {}): Promise<Bearer> =>
@@ -276,7 +276,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
 };
 
 /**
- * 범위가 모자랐다(403 `insufficient_scope` · 도구 결과의 같은 도전 · 도구가 적은 범위를 받은 범위가 담지 못함). 이 부름이 실은 줄에 모자란 범위를
+ * 범위가 모자랐다(403 `insufficient_scope` · 도구 결과의 같은 도전 · 도구가 적은 범위를 받은 범위가 담지 못함). 이 부름이 쓴 줄에 모자란 범위를
  * 더하고, 도구 이름을 주면 그 도구를 막는다.
  *
  * ⚠ **연결 상태와 이유는 그대로 둔다.** 같은 연결의 다른 도구는 계속 호출한다. 범위는 사람이 「권한 더 받기」로 다시 동의해야 늘어서, 여기서 인가 흐름을

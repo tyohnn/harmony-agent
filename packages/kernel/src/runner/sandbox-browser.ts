@@ -8,20 +8,20 @@ import { ensureAgent, ensureRunner, frozenWhileWidened, NPM_REGISTRY, withHosts 
 import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, utf8, type SandboxMachine } from "./sandbox-port";
 
 /**
- * 자리의 브라우저(13b)의 샌드박스 쪽. 자리의 지속 샌드박스에 agent-browser 를 깔고(처음 한 번), 스트림을 고정 포트에 열고, 문지기를 띄운 뒤
+ * 자리의 브라우저(13b)의 샌드박스 쪽. 자리의 지속 샌드박스에 agent-browser 를 깔고(처음 한 번), 스트림을 고정 포트에 열고, 문지기를 실행한 뒤
  * 보기 목록에 키의 해시를 적고 문지기 포트의 공개 주소를 돌려준다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
  * ⚠ **실행기와 같은 샌드박스를 켠다**(`openRequest`). 에이전트의 agent-browser 와 사람이 보는 스트림이 같은 데몬이어야 한다.
  * ⚠ **설치는 자리의 지속 디스크에 한 번이다.** 까는 동안만 npm 저장소와 Chrome 을 받을 호스트를 더 열고, 설치가 실패해도 환경의 정책으로 돌아간다
- *    (`finally`). 실행기 묶음을 다시 싣느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에는 설치의 잠금을 쥐고 에이전트 사용자의 프로세스를 멈춰 둔다(`frozenWhileWidened`, 보안 리뷰 #36).
+ *    (`finally`). 실행기 번들을 다시 올리느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에는 설치의 잠금을 쥐고 에이전트 사용자의 프로세스를 멈춰 둔다(`frozenWhileWidened`, 보안 리뷰 #36).
  *    환경마다의 기준 스냅숏이 서면 이 설치는 그리로 옮긴다.
  * ⚠ **같은 자리는 한 번에 하나만 연다.** 서버 프로세스 안에서는 자리마다 줄을 세우고(`seatTurns`), 다른 서버 인스턴스와는 샌드박스 안의 잠금(`BROWSER_INSTALL_LOCK`)으로
  *    설치를 하나로 만든다. 두 dnf 가 같은 캐시를 삭제하다 하나가 실패한 일이 있었다(2026-11-08 운영).
  * ⚠ **데몬(과 Chromium)은 에이전트 사용자(`SANDBOX_AGENT`)로 실행된다**(보안 리뷰 #32). 에이전트의 셸이 호출하는 agent-browser 와 같은 데몬 · 소켓 · 프로필이어야 해서다.
- *    agent-browser 의 실행 파일과 Chromium 은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못하고, 데몬은 그 Chromium 을 실행 파일 경로로 띄운다.
+ *    agent-browser 의 실행 파일과 Chromium 은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못하고, 데몬은 그 Chromium 을 실행 파일 경로로 실행한다.
  *    문지기와 보기 목록은 기본 사용자의 것이라 에이전트가 사람의 보기 키를 더하거나 문지기를 바꾸지 못한다.
- * ⚠ 문지기는 `runner.mjs browser-gate` 다. 실행기 묶음을 먼저 싣는다(`ensureRunner`). 포트가 이미 듣고 있으면 다시 띄우지 않는다.
+ * ⚠ 문지기는 `runner.mjs browser-gate` 다. 실행기 번들을 먼저 올린다(`ensureRunner`). 포트가 이미 듣고 있으면 다시 실행하지 않는다.
  * ⚠ 샌드박스의 네트워크 정책은 브라우저에도 그대로 걸린다. Limited 환경에서 허용하지 않은 호스트는 브라우저로도 열리지 않는다(사람의 결정).
  */
 export const AGENT_BROWSER_VERSION = "0.41.2";
@@ -40,13 +40,13 @@ const BIN = `${NPM_PREFIX}/bin/agent-browser`;
 
 export const VIEWERS_FILE = `${SANDBOX_PATHS.browser}/viewers.json`;
 
-/** 설치의 잠금. `mkdir` 이 원자적이라 폴더 하나로 쥔다. 기본 사용자의 자리라 에이전트가 쥐거나 풀지 못한다 */
+/** 설치의 잠금. `mkdir` 이 원자적이라 폴더 하나로 쥔다. 기본 사용자의 폴더라 에이전트가 쥐거나 풀지 못한다 */
 export const BROWSER_INSTALL_LOCK = `${SANDBOX_PATHS.browser}/install.lock`;
 
 /** 잠금을 기다리는 초. 처음 설치가 1분쯤이라 넉넉히 둔다 */
 const LOCK_WAIT_SECONDS = 300;
 
-/** 이보다 오래된 잠금은 쥔 쪽이 죽은 것으로 보고 걷는다(분) */
+/** 이보다 오래된 잠금은 쥔 쪽이 죽은 것으로 보고 없앤다(분) */
 const LOCK_STALE_MINUTES = 15;
 
 /** 잠금 스크립트가 「남이 이미 깔았다」고 끝나는 코드 */
@@ -57,7 +57,7 @@ const browserEnv = (): Record<string, string> => ({ HOME: SANDBOX_PATHS.home, LA
 
 /**
  * 기본 사용자로 까는 동안의 환경. Chromium 은 이 HOME 밑에 받고 에이전트는 읽고 실행하기만 한다(`BROWSER_DAEMON_ENV` 의 실행 파일 경로).
- * ⚠ 에이전트의 HOME 에 받으면 지난 턴이 그 자리에 심어 둔 것을 넓힌 정책 아래에서 쓰거나 실행한다(보안 리뷰 #36)
+ * ⚠ 에이전트의 HOME 에 받으면 지난 턴이 그곳에 심어 둔 것을 넓힌 정책 아래에서 쓰거나 실행한다(보안 리뷰 #36)
  */
 const installEnv = (): Record<string, string> => ({ HOME: BROWSER_INSTALL_HOME, LANG: "C.UTF-8" });
 
@@ -136,12 +136,12 @@ const installBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof
     await ensured(machine, "ln", ["-sf", BIN, "/usr/local/bin/agent-browser"], { sudo: true });
     // ⚠ `--with-deps` 는 Chromium 의 시스템 라이브러리를 패키지 관리자(dnf)로 깐다. root 가 아니면 CLI 가 스스로 sudo 를 호출한다(agent-browser 문서)
     await ensured(machine, BIN, ["install", "--with-deps"], { env: installEnv() });
-    // 버전이 붙은 Chromium 의 자리를 고정 경로로 잇는다. 데몬은 이 경로로 띄운다
+    // 버전이 붙은 Chromium 의 위치를 고정 경로로 잇는다. 데몬은 이 경로로 실행한다
     await ensured(machine, "bash", ["-c", `ln -sfn "$(ls -d ${BROWSER_INSTALL_HOME}/.agent-browser/browsers/chrome-*/chrome | sort -V | tail -1)" ${BROWSER_EXECUTABLE}`], { env: installEnv() });
     await machine.writeFiles([{ path: marker, content: utf8(AGENT_BROWSER_VERSION) }]);
 };
 
-/** 스트림을 고정 포트에 연다. 데몬이 없으면 빈 쪽을 열어 띄운다 */
+/** 스트림을 고정 포트에 연다. 데몬이 없으면 빈 페이지를 열어 실행한다 */
 const ensureStream = async (machine: SandboxMachine): Promise<void> =>
 {
     const status = await machine.run(BIN, ["stream", "status", "--json"], asAgent);
@@ -158,7 +158,7 @@ const ensureStream = async (machine: SandboxMachine): Promise<void> =>
     }
 };
 
-/** 문지기가 포트를 듣고 있지 않으면 띄운다 */
+/** 문지기가 포트를 듣고 있지 않으면 실행한다 */
 const ensureGate = async (machine: SandboxMachine): Promise<void> =>
 {
     const listening = await machine.run("bash", ["-c", `exec 3<>/dev/tcp/127.0.0.1/${GATE_PORT}`], {});
@@ -174,7 +174,7 @@ const ensureGate = async (machine: SandboxMachine): Promise<void> =>
     });
 };
 
-/** 보기 목록에 이 사람의 키(해시)를 더한다. 만료된 줄은 걷는다 */
+/** 보기 목록에 이 사람의 키(해시)를 더한다. 만료된 줄은 뺀다 */
 const allowViewer = async (machine: SandboxMachine, request: BrowserOpenRequest): Promise<void> =>
 {
     const existing = await machine.readFile(VIEWERS_FILE);
@@ -184,7 +184,7 @@ const allowViewer = async (machine: SandboxMachine, request: BrowserOpenRequest)
 
 /**
  * 주소를 열지 못한 이유(2026-11-08 실물). Limited 환경이 막은 호스트는 Chromium 이 이름을 풀지 못한다(`net::ERR_NAME_NOT_RESOLVED`).
- * 없는 주소도 같은 오류라 둘을 가르지 못한다. 스트림은 그대로 살아 있어 사이드 패널은 연결을 끊지 않고 이유만 보인다.
+ * 없는 주소도 같은 오류라 둘을 구분하지 못한다. 스트림은 그대로 살아 있어 사이드 패널은 연결을 끊지 않고 이유만 보인다.
  */
 export const navigationReason = (url: string, output: string): string =>
 {
@@ -280,7 +280,7 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
         }
         catch (error)
         {
-            // 깔다가 멈춘 자리는 어디까지 넓혔는지 모르니 늘 되돌린다
+            // 깔다가 멈춘 자리는 어디까지 넓혔는지 모르니 항상 되돌린다
             widened = true;
             throw error;
         }
@@ -319,7 +319,7 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
             {
                 const url = request.action.kind === "tab-new" ? request.action.url : undefined;
 
-                // ⚠ 오류의 글은 싣지 않는다. 새 탭의 주소가 막혔을 때만 주소 열기와 같은 이유를 준다
+                // ⚠ 오류 문구는 담지 않는다. 새 탭의 주소가 막혔을 때만 주소 열기와 같은 이유를 준다
                 return { kind: "failed", reason: url === undefined ? ACTION_FAILED_REASON : navigationReason(url, `${done.stderr}\n${done.stdout}`) };
             }
         }
@@ -330,7 +330,7 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
     {
         console.error(`[kernel] 자리의 브라우저를 켜지 못했어요(${name})`, error);
 
-        // ⚠ 오류의 글은 창에 싣지 않는다. 명령의 stderr 는 샌드박스 안(모델이 고칠 수 있는 곳)에서 오고 안쪽 사정도 담는다
+        // ⚠ 오류 문구는 셸에 보내지 않는다. 명령의 stderr 는 샌드박스 안(모델이 고칠 수 있는 곳)에서 오고 안쪽 사정도 담는다
         return { kind: "failed", reason: OPEN_FAILED_REASON };
     }
 };

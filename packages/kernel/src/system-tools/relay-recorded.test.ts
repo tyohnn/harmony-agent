@@ -25,18 +25,18 @@ import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
  *
  * - `20261105-101839` 카피의 스레드 세션. `coordinator_send` 로 팀장에게 말을 전했다(턴 1). 팀장이 `thread_send` 로 돌려보낸 답을
  *   받은 둘째 턴도 같은 녹화에 있다.
- * - `20261105-101844` 팀장의 채널 세션(뜰 때는 그날 채널 세션이었다). 카피가 전한 말로 열렸고, 리서처에게 `thread_open` 으로 새 스레드를 열어
+ * - `20261105-101844` 팀장의 채널 세션(녹화할 때는 그날 채널 세션이었다). 카피가 전한 말로 열렸고, 리서처에게 `thread_open` 으로 새 스레드를 열어
  *   조사를 맡긴 뒤 카피의 스레드에 `thread_send` 로 맡겼다고 돌려보냈다. 채널마다 하나가 된 뒤(10c-5)에도 재생은 같은 말로 이 턴을 찾는다.
- * - `20261105-101852` 팀장이 연 리서처의 스레드 세션. 위임장에 사슬의 꼬리표(두 번째로 전한 말)가 실렸다. 팀 공간에 결과를 쓰려던
+ * - `20261105-101852` 팀장이 연 리서처의 스레드 세션. 위임장에 사슬의 태그(두 번째로 전한 말)가 담겼다. 팀 공간에 결과를 쓰려던
  *   `drive_write` 는 팀원이라 거절됐다.
  *
  * Haiku 5.5 · 낮음 · 자동으로 한 번 돌려 떴다. 셋과 카피의 둘째 턴을 합쳐 $0.0202 다. 리서처의 스레드가 12턴을 돌아 셋 가운데 가장 컸다.
  *
- * ⚠ 녹화를 다시 뜨면 아래의 도구 호출 턴 · 비용 · 글이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
+ * ⚠ 녹화를 다시 만들면 아래의 도구 호출 턴 · 비용 · 내용이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const FILES = { copy: "20261105-101839.jsonl", day: "20261105-101844.jsonl", research: "20261105-101852.jsonl" } as const;
 
-// ⚠ 옛 이벤트 녹화의 재생을 잰다. 테이프(`recordings/channel-relay`)가 같은 말로 세션을 가로채지 않게 테이프 길을 끈다(2026-11-10)
+// ⚠ 옛 이벤트 녹화의 재생을 확인한다. 테이프(`recordings/channel-relay`)가 같은 말로 세션을 가로채지 않게 테이프 경로를 끈다(2026-11-10)
 vi.stubEnv("KERNEL_TURN_PROXY", "off");
 
 const root = findRoot(process.cwd());
@@ -108,7 +108,7 @@ describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네�
         expect(parsed(returnedOf(copyEvents, send?.toolUseId ?? "")?.output)).toMatchObject({ to: "팀장", queued: false, left: 2 });
     });
 
-    it("팀장의 채널 세션은 카피가 전한 말 그대로로 열렸고, 꼬리표는 카피 · 카피의 스레드 · 첫 번째로 전한 말이다. 그래서 재생이 같은 말로 이 녹화를 찾는다", () =>
+    it("팀장의 채널 세션은 카피가 전한 말 그대로로 열렸고, 태그는 카피 · 카피의 스레드 · 첫 번째로 전한 말이다. 그래서 재생이 같은 말로 이 녹화를 찾는다", () =>
     {
         expect(recordings.day.header.prompt).toBe(send?.input.text);
         expect(dayEvents[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { name: "카피" }, hops: 1 }, options: { model: "haiku-5.5", effort: "low" } });

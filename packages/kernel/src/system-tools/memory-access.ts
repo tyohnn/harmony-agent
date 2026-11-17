@@ -18,7 +18,7 @@ import { readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller, type Dri
 import type { ToolCaller, ToolOutcome, WideningAsk } from "./registry";
 
 /**
- * 메모리 도구 묶음(`./memory`)이 함께 쓰는 거절 글과 판정: 경로를 그 세션의 자리로 옮기기 · 내용의 frontmatter 와 크기 · 쓴 결과의 답 · 고쳐 쓰기.
+ * 메모리 도구 그룹(`./memory`)이 함께 쓰는 거절 문구와 판정: 경로를 그 세션의 자리로 옮기기 · 내용의 frontmatter 와 크기 · 쓴 결과의 답 · 고쳐 쓰기.
  */
 export const memoryPath = Schema.String.check(Schema.isMinLength(1)).annotate({
     description: "메모리의 경로. /memories/project/… · /memories/team/<팀 슬러그>/… · /memories/agent/… · /memories/dm/… 가운데 이 세션에 있는 자리다. /memories 를 보면 자리의 목록이 나온다",
@@ -35,7 +35,7 @@ export const TOO_LARGE = "메모리 파일이 너무 커요. 여러 파일로 �
 export const NOT_COORDINATOR = "팀 · 프로젝트의 핵심 메모리는 그 채널의 코디네이터만 고쳐요. 이 자리의 다른 메모리 파일에 쓰거나 코디네이터에게 전해 주세요. (MEMORY.md, mcp__os__coordinator_send)";
 const WIDER_MEMORY = "이 메모리는 지금 세션보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 세션의 자리에 써 주세요. (채널이면 그 채널, DM 이면 /memories/dm)";
 /**
- * 에이전트 메모리는 세션에서 쓰지 않는다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서 쓴 것이 다른 사람의 DM 턴에 실려 지시를
+ * 에이전트 메모리는 세션에서 쓰지 않는다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서 쓴 것이 다른 사람의 DM 턴에 로드되어 지시를
  * 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기가 세션에서 선택해 적고, 조직 소유자는 드라이브 화면에서 고친다.
  */
 export const AGENT_MEMORY_READONLY = "에이전트 메모리는 세션에서 고칠 수 없어요. 이 자리의 메모리(프로젝트 · 팀 · DM)에 적어 주세요. (/memories/agent 는 읽기 전용)";
@@ -77,7 +77,7 @@ export const placesOf = async (caller: ToolCaller, config: KernelConfig): Promis
 type Target = { readonly place: MemoryPlace; readonly path: string } | { readonly fail: string };
 
 /**
- * 쓰는 도구의 파일 하나를 자리와 공간 안의 경로로. 파일이 아니거나 이 세션에 없는 자리면 모델이 읽을 거절 글이다. 에이전트 메모리는 쓰는 도구가
+ * 쓰는 도구의 파일 하나를 자리와 공간 안의 경로로. 파일이 아니거나 이 세션에 없는 자리면 모델이 읽을 거절 문구다. 에이전트 메모리는 쓰는 도구가
  * 받지 않는다(`AGENT_MEMORY_READONLY`). 읽기(`memory.view`)는 이 함수를 지나지 않는다.
  */
 export const fileTarget = async (raw: string, caller: ToolCaller, config: KernelConfig): Promise<Target> =>
@@ -131,7 +131,7 @@ export const writtenOutcome = (written: DriveWrite | undefined, place: MemoryPla
     }
 };
 
-/** 고칠 내용을 정해 쓴다. 지금 파일을 읽어 `edit` 에 넘기고, 돌려준 글이 맞으면 읽은 버전을 기준 버전으로 쓴다 */
+/** 고칠 내용을 정해 쓴다. 지금 파일을 읽어 `edit` 에 넘기고, 돌려준 내용이 맞으면 읽은 버전을 기준 버전으로 쓴다 */
 export const rewrite = async (raw: string, caller: ToolCaller, config: KernelConfig, edit: (current: string) => string | { readonly fail: string }): Promise<ToolOutcome> =>
 {
     const target = await fileTarget(raw, caller, config);

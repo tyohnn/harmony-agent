@@ -56,7 +56,7 @@ export const openAgentSecrets = (keys: ReadonlyArray<Buffer>, credential: AppCre
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
 
-/** 앱이 받아 갈 우리 창의 공개 키 주소. 창의 `/oauth/jwks.json` 이다 */
+/** 앱이 받아 갈 우리 셸의 공개 키 주소. 셸의 `/oauth/jwks.json` 이다 */
 export const agentJwksUrl = (): string => `${publicUrl()}/oauth/jwks.json`;
 
 export const ownerOf = async (config: KernelConfig): Promise<string | undefined> =>
@@ -102,7 +102,7 @@ const dropRegistration = async (credential: AppCredential, config: KernelConfig)
 };
 
 /**
- * 배포를 앱에 에이전트로 등록한다. 소유자의 토큰을 처음 접근 토큰으로 싣고, 이름과 공개 키 주소를 건넨다. 이미 등록이 서 있으면 다시 하지 않고,
+ * 배포를 앱에 에이전트로 등록한다. 소유자의 토큰을 처음 접근 토큰으로 보내고, 이름과 공개 키 주소를 건넨다. 이미 등록이 서 있으면 다시 하지 않고,
  * 앱이 등록을 삭제해 「다시 등록」이 된 줄이면 지난 등록을 삭제하고 새로 한다.
  */
 export const registerAgent = async (appId: string, deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<AgentRegisterResult> =>
@@ -269,7 +269,7 @@ export interface AgentAccounts
 }
 
 /**
- * 「내 연결」이 보일 그 앱의 에이전트 계정. 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 있다. 보관하지 않은 배포마다 등록의 상태를 싣는다.
+ * 「내 연결」이 보일 그 앱의 에이전트 계정. 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 있다. 보관하지 않은 배포마다 등록의 상태를 담는다.
  */
 export const agentAccounts = async (app: AppManifest, config: KernelConfig): Promise<AgentAccounts | undefined> =>
 {

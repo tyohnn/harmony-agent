@@ -16,7 +16,7 @@ import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
  * 그 파일을 주인 공간의 번호로 읽고 고친다. 꺼내는 범위와 쓰는 범위는 그 세션의 청중을 따른다(12b).
  *
  * 디자인팀(비공개)은 서준과 그림, 기획팀(비공개)은 민지와 기획봇이다. 비공개 프로젝트 「캠페인」을 두 팀이 함께 하고, 공개 프로젝트 「마당」에는
- * 기획봇이 초대받았다. 하린은 어느 팀에도 들지 않았다. 서준이 디자인팀 공간의 시안 D 를 캠페인에 고치기로 공유하고, 쓰기를 잴 때 마당에도 공유한다.
+ * 기획봇이 초대받았다. 하린은 어느 팀에도 들지 않았다. 서준이 디자인팀 공간의 시안 D 를 캠페인에 고치기로 공유하고, 쓰기를 확인할 때 마당에도 공유한다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 

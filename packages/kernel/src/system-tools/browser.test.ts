@@ -10,7 +10,7 @@ import type { SystemTool, ToolCaller } from "./registry";
 import { toolsFor } from "./registry";
 
 /**
- * 사람의 브라우저를 쓰는 시스템 도구(2026-11-09). 확장 자리에는 시험 시계가 잠들 때마다 명령을 꺼내 답하는 가짜 확장을 둔다.
+ * 사람의 브라우저를 쓰는 시스템 도구(2026-11-09). 확장 대신 시험 시계가 잠들 때마다 명령을 꺼내 답하는 가짜 확장을 둔다.
  */
 let temp: TempRoot;
 let me: KernelConfig;
@@ -31,7 +31,7 @@ afterAll(() =>
     temp.cleanup();
 });
 
-/** 세션 하나를 DB 에 세우고 첫 메시지를 적는다. 채널 세션이면 그 채널을 머리에 적는다 */
+/** 세션 하나를 DB 에 세우고 첫 메시지를 적는다. 채널 세션이면 그 채널을 세션 정보에 적는다 */
 const sessionWith = async (person: string, options: { readonly dm: boolean; readonly said: SessionEvent }): Promise<string> =>
 {
     const id = crypto.randomUUID();
@@ -138,7 +138,7 @@ describe("사람의 브라우저 도구", () =>
         expect(toolsFor(browserTools(), { coordinator: false, thread: true, personal: true })).toHaveLength(5);
     });
 
-    it("browser.snapshot 의 쪽 글은 64KB 에서 잘리고, 확장이 적은 실패는 실패로 돌아간다", async () =>
+    it("browser.snapshot 의 페이지 텍스트는 64KB 에서 잘리고, 확장이 적은 실패는 실패로 돌아간다", async () =>
     {
         const person = crypto.randomUUID();
         const token = await linkedExtension(person);
@@ -186,7 +186,7 @@ describe("사람의 브라우저 도구", () =>
         expect(seen.some((each) => each.kind === "type")).toBe(false);
     });
 
-    it("browser.snapshot 은 한 번에 실을 글자 수를 확장에 넘기고, offset · find 를 그대로 넘긴다 — 긴 쪽 하나가 컨텍스트를 채우지 않게 한다", async () =>
+    it("browser.snapshot 은 한 번에 담을 글자 수를 확장에 넘기고, offset · find 를 그대로 넘긴다 — 긴 페이지 하나가 컨텍스트를 채우지 않게 한다", async () =>
     {
         const person = crypto.randomUUID();
         const token = await linkedExtension(person);

@@ -8,14 +8,14 @@ import { ensureTenant, LOCAL_USER, localConfig } from "../config";
 import { readDriveFile } from "../drive";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger } from "../testing/fixtures";
-// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 호출한다
+// ⚠ 그룹 모두(`./index`)를 먼저 읽는다. 채널 그룹을 먼저 읽으면 덜 읽힌 그룹을 호출한다
 import { SYSTEM_TOOLS } from "./index";
 import { MEMORY_TOOLS } from "./memory";
 import { AGENT_MEMORY_READONLY, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory-access";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
- * 메모리 도구 묶음(2026-11-06). Anthropic API 의 memory tool(`memory_20250818`)의 명령(view · create · str_replace · insert · delete · rename)을
+ * 메모리 도구 그룹(2026-11-06). Anthropic API 의 memory tool(`memory_20250818`)의 명령(view · create · str_replace · insert · delete · rename)을
  * 도구 하나씩으로 연다. 경로는 자리(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`)로 호출하고, 커널이 그 자리의
  * 드라이브 공간 `memory/` 로 옮긴다. 판정은 드라이브 API 그대로이고 도구가 더 지키는 것은 frontmatter · MEMORY.md 의 쓰는 이 · 크기다.
  *
@@ -84,7 +84,7 @@ beforeAll(async () =>
     }
 });
 
-describe("메모리 도구 묶음", () =>
+describe("메모리 도구 그룹", () =>
 {
     it("명령마다 도구가 하나이고 묻지 않는 것은 view 와 search 뿐이다", () =>
     {
@@ -139,7 +139,7 @@ describe("메모리 도구 묶음", () =>
         expect((await readDriveFile({ kind: "dm", instanceId: cast.copy, userId: cast.minji }, "memory/tone.md", { type: "user_actor", userId: cast.minji }, config))?.content).toBe(NOTE);
     });
 
-    it("str_replace 는 한 번만 나오는 글을 바꾸고, insert 는 그 줄 뒤에 넣고, rename 은 옮기고, delete 는 삭제한다. 버전은 남는다", async () =>
+    it("str_replace 는 한 번만 나오는 텍스트를 바꾸고, insert 는 그 줄 뒤에 넣고, rename 은 옮기고, delete 는 삭제한다. 버전은 남는다", async () =>
     {
         const dm = await sessionOf(cast.copy, { openedBy: cast.minji });
 
@@ -155,7 +155,7 @@ describe("메모리 도구 묶음", () =>
         expect(await call("memory.view", { path: "/memories/dm/week.md" }, dm)).toMatchObject({ ok: false });
     });
 
-    it("팀의 MEMORY.md 는 그 팀의 코디네이터(팀장)만 고치고, 어림 2천 토큰을 넘으면 거절한다. 다른 팀원은 그 팀의 다른 메모리 파일에 쓴다", async () =>
+    it("팀의 MEMORY.md 는 그 팀의 코디네이터(팀장)만 고치고, 약 2천 토큰을 넘으면 거절한다. 다른 팀원은 그 팀의 다른 메모리 파일에 쓴다", async () =>
     {
         const thread = await threadIn(cast.marketing);
         const copy = await sessionOf(cast.copy, { threadId: thread });

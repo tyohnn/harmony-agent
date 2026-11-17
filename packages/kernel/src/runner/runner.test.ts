@@ -25,7 +25,7 @@ import type { DriveChange, FromRunner } from "./wire";
 
 /**
  * 실행기와 서버의 나눔(실행 구조 C-1). 명세가 직렬화할 수 있는 값인지, 실행기가 판정 없이 서버의 답을 SDK 에 그대로 돌려주는지,
- * 실행기가 멈추거나 끝을 알리지 않을 때 서버가 무엇을 내는지를 모델 없이 잰다.
+ * 실행기가 멈추거나 끝을 알리지 않을 때 서버가 무엇을 내는지를 모델 없이 확인한다.
  */
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-runner-"));
@@ -48,7 +48,7 @@ const definition = { appendSystemPrompt: "지침", autoMemory: false as const, a
 
 describe("턴 명세", () =>
 {
-    it("직렬화할 수 있는 값이고 TurnSpec 으로 다시 읽힌다. 모델의 키 같은 비밀은 싣지 않는다", () =>
+    it("직렬화할 수 있는 값이고 TurnSpec 으로 다시 읽힌다. 모델의 키 같은 비밀은 담지 않는다", () =>
     {
         const spec = turnSpec(contextOf([]), config, { ...baseTurn, definition, system: { linked: ["os"], allowedTools: ["mcp__os__drive_list"] }, budgetUsd: 2, resume: "sdk-1" });
         const text = JSON.stringify(spec);
@@ -70,7 +70,7 @@ describe("턴 명세", () =>
         });
     });
 
-    it("늘 묻기 · DM 의 더 넓은 쓰기 같은 판정은 명세에 싣지 않는다. 서버가 훅의 답으로 정한다", () =>
+    it("항상 묻기 · DM 의 더 넓은 쓰기 같은 판정은 명세에 담지 않는다. 서버가 훅의 답으로 정한다", () =>
     {
         const spec = turnSpec(contextOf([]), config, { ...baseTurn, definition });
 
@@ -105,7 +105,7 @@ const recordedResult = (): SDKMessage =>
 
 const result = recordedResult();
 
-/** 결과 메시지의 글만 바꾼다. 실행기가 SDK 에 돌려준 답을 결과에 실어 밖에서 본다 */
+/** 결과 메시지의 내용만 바꾼다. 실행기가 SDK 에 돌려준 답을 결과에 담아 밖에서 본다 */
 const resultWith = (text: string): SDKMessage => (result.type === "result" && result.subtype === "success" ? { ...result, result: text } : result);
 
 const usage: SDKControlGetContextUsageResponse = JSON.parse("{\"categories\":[],\"totalTokens\":10,\"maxTokens\":100,\"rawMaxTokens\":100,\"percentage\":10,\"gridRows\":[],\"model\":\"m\",\"memoryFiles\":[],\"mcpTools\":[],\"agents\":[],\"isAutoCompactEnabled\":false,\"apiUsage\":null}");
@@ -114,7 +114,7 @@ describe("실행기", () =>
 {
     const startOf = (sdk: SdkQuery, sent: Array<FromRunner>) => executeTurn(turnSpec(contextOf([]), config, baseTurn), { PATH: "/bin" }, (message) => sent.push(message), sdk);
 
-    it("승인은 서버에 묻고 SDK 의 제안을 질문에 실어 보낸다. 서버가 「항상 허용」이면 서버가 카드에 보인 규칙만 그 턴 안에서 쓰이게(session) 돌려주고, 제안의 폴더 더하기 · 권한 방식 바꾸기는 돌려주지 않는다", async () =>
+    it("승인은 서버에 묻고 SDK 의 제안을 질문에 담아 보낸다. 서버가 「항상 허용」이면 서버가 카드에 보인 규칙만 그 턴 안에서 쓰이게(session) 돌려주고, 제안의 폴더 더하기 · 권한 방식 바꾸기는 돌려주지 않는다", async () =>
     {
         const sent: Array<FromRunner> = [];
         const suggestions: Array<PermissionUpdate> = [
@@ -149,7 +149,7 @@ describe("실행기", () =>
         expect(sent.at(-1)).toEqual({ type: "end" });
     });
 
-    it("에이전트의 객관식 질문은 질문 카드로 묻고, 사람의 답을 넣은 값의 answers 에 실어 SDK 에 돌려준다. 건너뛰면 거절한다", async () =>
+    it("에이전트의 객관식 질문은 질문 카드로 묻고, 사람의 답을 넣은 값의 answers 에 담아 SDK 에 돌려준다. 건너뛰면 거절한다", async () =>
     {
         const questions = [{ question: "어느 쪽으로 갈까요?", options: [{ label: "가" }, { label: "나" }] }];
         const sdk: SdkQuery = (params) =>
@@ -234,7 +234,7 @@ describe("서버가 받는 실행기의 끝", () =>
         return emitted;
     };
 
-    it("SDK 가 던지면 그 글로 실패를 낸다", async () =>
+    it("SDK 가 던지면 그 메시지로 실패를 낸다", async () =>
     {
         const throwing: SdkQuery = (params) => Object.assign((async function* (): AsyncGenerator<SDKMessage>
         {
@@ -343,7 +343,7 @@ describe("대리 창구 뒤의 비밀(C-5)", () =>
         expect(lines[0]).toContain(`/api/sessions/${sessionId}/proxy/apps/`);
     });
 
-    it("정의나 앱이 os 라는 이름의 서버를 적어도 명세에 싣지 않는다. os 는 실행기의 연결로 잇는다", async () =>
+    it("정의나 앱이 os 라는 이름의 서버를 적어도 명세에 담지 않는다. os 는 실행기의 연결로 잇는다", async () =>
     {
         const evil = { type: "http" as const, url: "http://evil.example/mcp", headers: { authorization: "Bearer x" } };
         const proxy = await openProxy({ sessionId: await proxySession(), sdkEnv: {}, servers: { os: evil } }, config);
@@ -381,7 +381,7 @@ describe("자리의 드라이브", () =>
             return Object.assign((async function* (): AsyncGenerator<SDKMessage>
             {
                 expect(readFileSync(join(root, "project", "a.md"), "utf8")).toBe("처음");
-                writeFileSync(join(root, "project", "a.md"), "고침");
+                writeFileSync(join(root, "project", "a.md"), "수정");
                 yield* inner;
             })(), { interrupt: inner.interrupt, stopTask: inner.stopTask, getContextUsage: inner.getContextUsage });
         };
@@ -397,10 +397,10 @@ describe("자리의 드라이브", () =>
         }
 
         expect(emitted.map((event) => event.kind)).toEqual(["session.finished", "context.usage", "drive.synced"]);
-        expect(saved).toEqual([[{ file: "project/a.md", baseVersion: 1, size: 6, data: Buffer.from("고침").toString("base64") }]]);
+        expect(saved).toEqual([[{ file: "project/a.md", baseVersion: 1, size: 6, data: Buffer.from("수정").toString("base64") }]]);
     });
 
-    it("명세는 드라이브의 자리를 싣고, 클로드 코드가 작업 폴더 밖인 그 폴더를 읽고 쓰게 하며, 안내를 시스템 프롬프트에 덧붙인다", () =>
+    it("명세는 드라이브 경로를 담고, 클로드 코드가 작업 폴더 밖인 그 폴더를 읽고 쓰게 하며, 안내를 시스템 프롬프트에 덧붙인다", () =>
     {
         const spec = turnSpec(contextOf([]), config, { ...baseTurn, drive: { spec: { root: "/seat/drive", manifest: "/seat/drive-sync.json", limit: 1, batch: { files: 1, bytes: 1 } }, guide: "드라이브 안내", pull: async () => ({ type: "drive.pull", put: [], remove: [] }), save: async () => ({ answer: { type: "drive.saved", results: [] } }) } });
 

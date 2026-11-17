@@ -6,10 +6,10 @@ import { messageQueue, type RunnerHost } from "./host";
 import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
 
 /**
- * 로컬 실행기 어댑터(실행 구조 C-1). 턴마다 자식 프로세스 하나를 띄워 `runner/main.ts` 를 실행하고, stdio 의 줄마다 JSON 으로 말한다.
+ * 로컬 실행기 어댑터(실행 구조 C-1). 턴마다 자식 프로세스 하나로 `runner/main.ts` 를 실행하고, stdio 의 줄마다 JSON 으로 말한다.
  *
- * ⚠ **실행기는 TS 그대로 `tsx` 로 실행된다.** 커널은 빌드하지 않는 패키지이고, 창의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
- * ⚠ **자식 프로세스의 환경은 서버가 선택한 것(`host.ts` 의 `runnerEnv`)과 그 턴의 대리 키다**(C-5). `os` 서버는 키 없이 stdio 의 연결로 잇는다(`link-mcp.ts`). 모델의 진짜 키는 가지 않는다(`KERNEL_TURN_PROXY=off` 만 옛 길로 준다). 명세에는 싣지 않는다.
+ * ⚠ **실행기는 TS 그대로 `tsx` 로 실행된다.** 커널은 빌드하지 않는 패키지이고, 셸의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
+ * ⚠ **자식 프로세스의 환경은 서버가 선택한 것(`host.ts` 의 `runnerEnv`)과 그 턴의 대리 키다**(C-5). `os` 서버는 키 없이 stdio 의 연결로 잇는다(`link-mcp.ts`). 모델의 진짜 키는 가지 않는다(`KERNEL_TURN_PROXY=off` 만 옛 경로로 준다). 명세에는 담지 않는다.
  * ⚠ 실행기의 stderr 는 서버의 stderr 로 흘린다. stdout 은 연결만 쓴다(`main.ts` 가 `console.log` 를 stderr 로 실행한다).
  * ⚠ 어댑터 선택하기(`KERNEL_RUNNER`)는 `select.ts` 의 `runnerHost` 에 있다.
  */
@@ -23,7 +23,7 @@ export const processHost = (root: string, entry: string = join(root, RUNNER_ENTR
     open: (_seat, env) =>
     {
         const queue = messageQueue<FromRunner>();
-        // ⚠ 환경은 받은 것만 준다. 창(Next)의 타입은 `NODE_ENV` 를 늘 있는 칸으로 두므로 지금 프로세스의 값을 함께 싣는다
+        // ⚠ 환경은 받은 것만 준다. 창(Next)의 타입은 `NODE_ENV` 를 항상 있는 칸으로 두므로 지금 프로세스의 값을 함께 넘긴다
         const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: process.env.NODE_ENV };
         const child = spawn(process.execPath, ["--import", "tsx", entry], { cwd: root, env: childEnv });
         const lines = createInterface({ input: child.stdout });
@@ -45,7 +45,7 @@ export const processHost = (root: string, entry: string = join(root, RUNNER_ENTR
         lines.on("close", queue.end);
         child.on("error", (error: Error) =>
         {
-            console.error("[kernel] 실행기를 띄우지 못했어요", error);
+            console.error("[kernel] 실행기를 실행하지 못했어요", error);
             queue.end();
         });
         // ⚠ 서버가 실행기의 입력을 닫은 뒤에 쓰면 EPIPE 가 난다. 끝난 실행기에 보내는 말은 버린다

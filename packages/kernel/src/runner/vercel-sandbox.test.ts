@@ -37,7 +37,7 @@ describe("Vercel Sandbox 의 정책", () =>
  */
 describe("다른 사용자로 실행하는 샌드박스 명령", () =>
 {
-    it("환경의 값은 명령줄에 싣지 않고 이름만 sudo 에 넘겨, 턴의 키가 명령 기록과 cmdline 에 남지 않는다", () =>
+    it("환경의 값은 명령줄에 넣지 않고 이름만 sudo 에 넘겨, 턴의 키가 명령 기록과 cmdline 에 남지 않는다", () =>
     {
         const command = asUser("os-agent", "node", ["/vercel/sandbox/.runner/runner.mjs"], { ANTHROPIC_AUTH_TOKEN: "대리-키", HOME: "/home/os-agent" });
 
@@ -55,7 +55,7 @@ describe("다른 사용자로 실행하는 샌드박스 명령", () =>
         expect(command.args.slice(-3)).toEqual(["bash", "-c", "id"]);
     });
 
-    it("에이전트 사용자로 띄우는 명령은 설치의 잠금이 있는 동안 기다렸다가 그 명령으로 바뀐다", () =>
+    it("에이전트 사용자로 실행하는 명령은 설치의 잠금이 있는 동안 기다렸다가 그 명령으로 바뀐다", () =>
     {
         const command = asUser("os-agent", "node", ["runner.mjs"]);
         const shell = command.args.slice(command.args.indexOf("--") + 1);

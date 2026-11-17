@@ -10,13 +10,13 @@ import { writeDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
 import { addTeamMember, createTeam } from "../teams";
 import { tempRoot, type TempRoot } from "../testing/root";
-// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 턴 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 호출한다
+// ⚠ 그룹 모두(`./index`)를 먼저 읽는다. 채널 그룹을 먼저 읽으면 채널 → 커널의 턴 → 도구 그룹 모두 → 말 전하기 그룹이 덜 읽힌 채널 그룹을 호출한다
 import { SYSTEM_TOOLS } from "./index";
 import { NO_CHANNEL } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
- * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 시스템 도구 `channel.read` · `channel.search` · `drive.*` 의 범위를 잰다.
+ * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 시스템 도구 `channel.read` · `channel.search` · `drive.*` 의 범위를 확인한다.
  *
  * 배포 카피는 마케팅(공개) · 기밀(비공개) · 금고(비공개) 팀의 팀원이다. 나(소유자)는 세 팀의 팀원이고, 동료는 마케팅 팀만의 팀원이다.
  */
@@ -137,7 +137,7 @@ describe("채널의 스레드(12b)", () =>
 
 describe("사람 없이 실행되는 세션(12b)", () =>
 {
-    it("일정 · 웹훅 · 앱 이벤트로 실행한 배포의 세션은 결과가 갈 자리가 없으면 공개 채널만 읽는다", async () =>
+    it("일정 · 웹훅 · 앱 이벤트로 실행한 배포의 세션은 결과가 갈 곳이 없으면 공개 채널만 읽는다", async () =>
     {
         const woken = await sessionOf({});
         const system = systemKernel(me.tenantId, "schedule", me);

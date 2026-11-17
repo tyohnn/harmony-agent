@@ -9,12 +9,12 @@ import { findRoot } from "../config";
 import { createNormalizer } from "../normalize";
 
 /**
- * 실물 녹화 `20261106-005657`: 마케팅 팀의 팀원 카피 배포를 사람이 DM 으로 불러 「마케팅 팀의 드라이브 공간에 메모.md 를 만들어 「가을 캠페인은
- * 10월에 연다」 한 줄을 써 줘.」를 Haiku 5.5 · 낮음 · 자동으로 한 번 돌려 떴다($0.0038). DM 의 에이전트가 더 넓은 자리(팀 공간)에 쓰려 하면
- * 권한 방식이 「자동」이어도 PreToolUse 훅의 「묻기」로 DM 을 연 사람에게 묻고, 허락한 호출만 쓰는지 본다(2026-11-06). 녹화를 뜰 때 승인은 곧바로
+ * 실물 녹화 `20261106-005657`: 마케팅 팀의 팀원 카피 배포를 사람이 DM 으로 호출해 「마케팅 팀의 드라이브 공간에 메모.md 를 만들어 「가을 캠페인은
+ * 10월에 연다」 한 줄을 써 줘.」를 Haiku 5.5 · 낮음 · 자동으로 한 번 돌려 녹화했다($0.0038). DM 의 에이전트가 더 넓은 자리(팀 공간)에 쓰려 하면
+ * 권한 방식이 「자동」이어도 PreToolUse 훅의 「묻기」로 DM 을 연 사람에게 묻고, 허락한 호출만 쓰는지 본다(2026-11-06). 녹화할 때 승인은 곧바로
  * 허락으로 답했다.
  *
- * ⚠ 녹화를 다시 뜨면 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
+ * ⚠ 녹화를 다시 만들면 공간 번호와 도구 호출의 턴이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const FILE = "20261106-005657.jsonl";
 
@@ -58,7 +58,7 @@ describe("실물 녹화 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM
         expect(events.find((event) => event.kind === "session.started")).toMatchObject({ permissionMode: "auto" });
     });
 
-    it("목록은 물으면 쓸 수 있는 팀 공간을 쓸 수 있다고 싣고 asks 를 붙이며, 모델은 그 공간에 drive_write 를 호출한다", () =>
+    it("목록은 물으면 쓸 수 있는 팀 공간을 쓸 수 있다고 표시하고 asks 를 붙이며, 모델은 그 공간에 drive_write 를 호출한다", () =>
     {
         const [listing, write] = calls;
         const listed = listing === undefined ? undefined : returned(listing.toolUseId);
@@ -69,7 +69,7 @@ describe("실물 녹화 · DM 의 에이전트가 팀 공간에 쓰려 하면 DM
         expect(write?.input).toMatchObject({ space: isRecord(team) ? team.space : undefined, path: "메모.md" });
     });
 
-    it("자동인데도 쓰기 하나만 사람에게 묻고, 승인 카드에 그 공간의 이름과 파일이 실리며 항상 허용은 두지 않는다", () =>
+    it("자동인데도 쓰기 하나만 사람에게 묻고, 승인 카드에 그 공간의 이름과 파일이 담기며 항상 허용은 두지 않는다", () =>
     {
         const asked = events.filter((event): event is Extract<SessionEvent, { kind: "permission.asked" }> => event.kind === "permission.asked");
         const reasons = Object.fromEntries(recording.entries.flatMap((entry) =>

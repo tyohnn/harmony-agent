@@ -6,13 +6,13 @@ import { errorText, loggedAs } from "../failure";
 
 /**
  * 시스템 도구의 DB(10c). 에이전트가 세션 안에서 호출하는 OS 의 도구다. 커널 프로세스 안의 MCP 서버(`os`)로 붙고, 모델에게는
- * `mcp__os__<묶음>_<동작>` 으로 보인다(`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
+ * `mcp__os__<그룹>_<동작>` 으로 보인다(`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
  *
  * ⚠ **도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.** 이 파일은 그 모양과
  *    선택하는 규칙만 들고 SDK 와 zod 를 모른다. SDK 에 넘기는 일은 `sdk.ts` 한 곳이 한다.
- * ⚠ **새 도구 묶음은 이 파일을 고치지 않고 더한다.** 묶음의 파일에서 `defineTool` 로 도구를 만들고 `index.ts` 의 `SYSTEM_TOOLS`
+ * ⚠ **새 도구 그룹은 이 파일을 고치지 않고 더한다.** 그룹의 파일에서 `defineTool` 로 도구를 만들고 `index.ts` 의 `SYSTEM_TOOLS`
  *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`),
- *    말 전하기 도구(`thread.send` · `coordinator.send`)가 그 자리다.
+ *    말 전하기 도구(`thread.send` · `coordinator.send`)가 그 경우다.
  * ⚠ **처리기는 세션을 연 배포의 자격으로 호출한다.** 호출한 이(`ToolCaller`)는 세션과 그 세션을 연 배포이고, 판정은 처리기가 호출하는
  *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. DB 의 `access` 는 도구를 보여 줄지만 정하는 문이다.
  * ⚠ 들어온 값은 SDK 의 zod 검사를 지났어도 `call` 이 Effect Schema 로 다시 확인한다. zod 의 모양은 Effect Schema 에서 옮겨 만들
@@ -29,15 +29,15 @@ export interface ToolCaller
     readonly instanceId: string;
     /**
      * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 세션보다 넓은 자리에
-     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. `os` 창구가 DB 의 허락(`remote.ts` 의 `takeApproval`)에서
-     * 꺼내 싣고, 모델이 넘긴 값으로는 서지 않는다.
+     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 확인한다. `os` 창구가 DB 의 허락(`remote.ts` 의 `takeApproval`)에서
+     * 꺼내 담고, 모델이 넘긴 값으로는 서지 않는다.
      */
     readonly approved?: true;
 }
 
 /**
- * DM 의 에이전트가 더 넓은 자리에 쓰려 할 때 사람에게 물을 것(2026-11-06). 승인 카드에 실을 자리(`widening`)와, 사람이 거절했을 때 모델에
- * 돌려줄 해요체 글(`refusal`, 지금의 거절 글)이다.
+ * DM 의 에이전트가 더 넓은 자리에 쓰려 할 때 사람에게 물을 것(2026-11-06). 승인 카드에 담을 자리(`widening`)와, 사람이 거절했을 때 모델에
+ * 돌려줄 해요체 문구(`refusal`, 지금의 거절 문구)다.
  */
 export interface WideningAsk
 {
@@ -47,7 +47,7 @@ export interface WideningAsk
 
 /**
  * 도구를 누구에게 주나. `deployment` 는 배포가 연 세션 모두이고, `coordinator` 는 팀장이나 프로젝트의 코디네이터인 배포의 세션뿐이며, `thread` 는 채널
- * 스레드의 세션뿐이다(10c-5). `opener` 는 스레드를 여는 자리로, DM 세션과 코디네이터의 채널 세션뿐이다(2026-11-11). 스레드 안에서는 스레드를 열지 않는다. 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 호출할 때마다 다시 판정한다.
+ * 스레드의 세션뿐이다(10c-5). `opener` 는 스레드를 여는 세션으로, DM 세션과 코디네이터의 채널 세션뿐이다(2026-11-11). 스레드 안에서는 스레드를 열지 않는다. 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 호출할 때마다 다시 판정한다.
  */
 export type ToolAccess = "deployment" | "coordinator" | "thread" | "opener" | "personal";
 
@@ -59,13 +59,13 @@ export interface ToolStanding
     readonly thread: boolean;
     /** 배포와 사람 사이의 DM 세션인가(2026-11-08) */
     readonly dm?: boolean;
-    /** 코디네이터의 채널 세션인가(머리의 `channel`, 2026-11-11) */
+    /** 코디네이터의 채널 세션인가(세션 정보의 `channel`, 2026-11-11) */
     readonly channelSession?: boolean;
     /** 청중이 사람 하나인 세션인가(DM 과 그 DM 의 스레드). 사람의 브라우저 도구(`personal`)를 준다(2026-11-09) */
     readonly personal?: boolean;
 }
 
-/** 처리기의 답. 성공이면 모델에 줄 JSON 객체를, 실패면 모델이 읽고 고칠 수 있는 한국어 글을 싣는다 */
+/** 처리기의 답. 성공이면 모델에 줄 JSON 객체를, 실패면 모델이 읽고 고칠 수 있는 한국어 메시지를 담는다 */
 export type ToolOutcome =
     | { readonly ok: true; readonly data: Readonly<Record<string, unknown>> }
     | { readonly ok: false; readonly message: string };
@@ -76,7 +76,7 @@ export type ToolInput = Schema.Struct<Schema.Struct.Fields> & Schema.ConstraintD
 /** 도구 하나를 정할 때 적는 것 */
 export interface ToolSpec<Input extends ToolInput>
 {
-    /** 소문자 `묶음.동작` 꼴(`drive.write`). MCP 에는 점을 밑줄로 바꿔 넘긴다 */
+    /** 소문자 `그룹.동작` 꼴(`drive.write`). MCP 에는 점을 밑줄로 바꿔 넘긴다 */
     readonly name: string;
     /** 모델이 읽는 설명. 무엇을 하고, 무엇을 돌려주고, 언제 실패하는지 적는다 */
     readonly description: string;
@@ -113,7 +113,7 @@ export interface SystemTool
     readonly call: (raw: unknown, caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
     /** 물어야 하면 물을 것. 입력이 맞지 않거나 묻지 않는 도구면 `undefined` 다 */
     readonly widens: (raw: unknown, caller: ToolCaller, config: KernelConfig) => Promise<WideningAsk | undefined>;
-    /** 같은 호출인지 견줄 키. 입력을 Effect Schema 로 확인한 값을 칸 이름 차례로 적은 글이다. 입력이 맞지 않으면 `undefined` 다 */
+    /** 같은 호출인지 비교할 키. 입력을 Effect Schema 로 확인한 값을 칸 이름 차례로 적은 문자열이다. 입력이 맞지 않으면 `undefined` 다 */
     readonly keyOf: (raw: unknown) => string | undefined;
 }
 
@@ -168,7 +168,7 @@ export const defineTool = <Input extends ToolInput>(spec: ToolSpec<Input>): Syst
                 return { ok: false, message: `입력이 맞지 않아요. ${decoded.failure.message}` };
             }
 
-            // ⚠ 처리기가 던져도 세션은 멈추지 않는다. 모델이 실패를 읽고 다른 길을 선택한다
+            // ⚠ 처리기가 던져도 세션은 멈추지 않는다. 모델이 실패를 읽고 다른 방법을 선택한다
             return spec.run(decoded.success, caller, config).catch((error: unknown): ToolOutcome => ({ ok: false, message: `도구가 실패했어요: ${messageOf(error)}` }));
         },
     };

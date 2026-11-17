@@ -13,16 +13,16 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *    `canRead` · `canWrite` 로 판정하고, 버전에 세션과 배포를 함께 적는다. 이 파일은 판정하지 않고 결과를 모델이 읽을 말로 옮긴다.
  * ⚠ **읽지 못하는 공간은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 팀 공간이 있다는 것도 알리지 않는다. 읽을 수 있지만 쓰지
  *    못하는 공간에만 쓰기를 거절한다.
- * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 호출해
+ * ⚠ 공간은 문자열 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 호출해
  *    번호를 알아낸다.
  * ⚠ 지금 세션의 청중보다 넓은 공간(비공개 채널에서 공개 채널의 공간 · DM 에서 채널의 공간)에 쓰면 드라이브 API 가 막고, 그 이유를 따로 알린다(`WIDER_SPACE`).
  * ⚠ DM 에서는 DM 을 연 사람이 쓸 수 있는 공간이면 쓰기 전에 그 사람에게 묻는다(`widens`, 2026-11-06). 허락받은 호출(`approved`)만 쓰고,
- *    거절하면 같은 글(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙인다.
+ *    거절하면 같은 문구(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 표시하고 `asks` 를 붙인다.
  * ⚠ 쓰기는 삭제하지 않는다. 삭제하는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
  * ⚠ **링크 파일(`.link`)을 읽으면 주소(`link`)와 그 주소를 열 수 있는 설치한 앱(`openers`: 앱 · 이름 · 모델이 호출할 도구 이름)을 함께 준다**(2026-11-06).
  *    에이전트는 그 도구를 `{ url }` 로 바로 호출한다. 열 수 있는 앱은 지금 「드라이브 링크 열기」를 가진 앱뿐이고, 그 도구를 호출하는 자격은 여느 앱 도구처럼 그 세션의 것이다.
  * ⚠ **공유받은 파일은 공간의 목록에 `shared`(주인 공간 · 그 이름 · 권한)를 달고 선다.** 그 파일을 읽고 고칠 때는 주인 공간의 번호(`shared.space`)를
- *    준다. 파일의 주소는 늘 (주인 공간, 경로)라서 공유받은 공간에 같은 경로의 파일이 있어도 헷갈리지 않는다. 공유하는 도구는 두지 않는다(사람만 공유한다).
+ *    준다. 파일의 주소는 항상 (주인 공간, 경로)라서 공유받은 공간에 같은 경로의 파일이 있어도 헷갈리지 않는다. 공유하는 도구는 두지 않는다(사람만 공유한다).
  */
 const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+|agent:[^\s:]+|dm:[^\s:]+:[^\s:]+)$/;
 
@@ -32,7 +32,7 @@ const space = Schema.String.check(Schema.isPattern(SPACE)).annotate({
 
 const path = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "공간 안의 상대 경로. 예: `drafts/brief.md`" });
 
-/** 공간의 글. DB 의 범위를 모델이 주고받는 글로 옮긴다 */
+/** 공간 문자열. DB 의 범위를 모델이 주고받는 문자열로 옮긴다 */
 export const spaceId = (scope: SpaceScope): string =>
 {
     switch (scope.kind)
@@ -50,7 +50,7 @@ export const spaceId = (scope: SpaceScope): string =>
     }
 };
 
-/** 공간의 글을 DB 의 범위로 옮긴다. 입력은 이미 `SPACE` 의 꼴을 지났으므로 콜론은 DM 이 둘, 나머지가 많아야 하나다 */
+/** 공간 문자열을 DB 의 범위로 옮긴다. 입력은 이미 `SPACE` 의 꼴을 지났으므로 콜론은 DM 이 둘, 나머지가 많아야 하나다 */
 export const scopeOf = (id: string): SpaceScope =>
 {
     const [kind = "", ref = "", user = ""] = id.split(":");
@@ -83,7 +83,7 @@ export const WIDER_SPACE = "이 공간은 지금 세션보다 보는 사람이 �
 const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 버전을 읽고, 그 버전 번호를 baseVersion 으로 주어 다시 쓰세요.";
 const INVALID = "쓸 수 없는 경로이거나 4MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
 
-/** 글로 넘기지 못하는 파일의 안내. 받을 길은 사람의 드라이브 화면이다 */
+/** 텍스트로 넘기지 못하는 파일의 안내. 받을 경로는 사람의 드라이브 화면이다 */
 const notText = (mediaType: string, size: number): string =>
     `글로 읽을 수 없는 파일이에요(${mediaType}, ${size}바이트). 그림 · PDF 같은 파일이거나 1MB 를 넘는 글이에요. 사람은 드라이브 화면에서 이 파일을 열거나 받을 수 있어요.`;
 

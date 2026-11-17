@@ -6,7 +6,7 @@ import { localConfig, type KernelConfig } from "../config";
 import { forgetSessions } from "../registry";
 
 /**
- * 세션을 실제로 여는 커널 테스트의 받침. 임시 저장소(본보기 저장소 · SDK 버전 · 녹화)를 세우고 작업 폴더와 홈을 그 안에 둔다.
+ * 세션을 실제로 여는 커널 테스트의 기반. 임시 저장소(본보기 저장소 · SDK 버전 · 녹화)를 세우고 작업 폴더와 홈을 그 안에 둔다.
  *
  * ⚠ 녹화는 재생할 것만 넣는다. 넣지 않은 말로 연 세션은 곧 「녹화가 없어요」로 멈춘다.
  * ⚠ 환경 변수(`KERNEL_WORKSPACES` · `KERNEL_HOMES`)를 바꾸므로 `cleanup` 에서 되돌린다. vitest 는 파일마다 따로 실행되어 섞이지 않는다.

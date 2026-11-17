@@ -118,7 +118,7 @@ export const agentBearer = async (app: AppManifest, seen: AppCredential, config:
             return { kind: "reconnect", reason: "unreadable" };
         }
 
-        // 다른 쪽이 잠금을 기다리는 동안 이미 새로 받았으면(봉인한 글이 바뀜) 그 토큰을 쓴다
+        // 다른 쪽이 잠금을 기다리는 동안 이미 새로 받았으면(봉인한 값이 바뀜) 그 토큰을 쓴다
         const renewed = options.force && credential.sealed !== seen.sealed;
         const fresh = credential.expiresAt === undefined || Date.parse(credential.expiresAt) - options.now.getTime() > options.marginMs;
 

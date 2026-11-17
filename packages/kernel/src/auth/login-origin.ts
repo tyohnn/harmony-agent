@@ -47,6 +47,6 @@ export const crossSiteLogin = (request: Request): "content-type" | "origin" | un
     }
 };
 
-/** 요청이 닿은 호스트. 브라우저가 붙인 `Host`, 프록시가 붙인 `X-Forwarded-Host`, 요청의 주소다. 다른 사이트의 폼은 이 머리를 고치지 못한다 */
+/** 요청이 닿은 호스트. 브라우저가 붙인 `Host`, 프록시가 붙인 `X-Forwarded-Host`, 요청의 주소다. 다른 사이트의 폼은 이 헤더를 고치지 못한다 */
 const hostsOf = (request: Request): ReadonlySet<string> =>
     new Set([request.headers.get("host"), request.headers.get("x-forwarded-host"), new URL(request.url).host].filter((host): host is string => host !== null && host !== ""));

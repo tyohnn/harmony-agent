@@ -11,13 +11,13 @@ import { activeCredential } from "./credentials";
 import { appConnection, type AppConnection } from "./connect";
 
 /**
- * 연결을 모아 보는 자리(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md` 「화면」). 앱 › 내 연결은 호출한
+ * 연결을 모아 보는 곳(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md` 「화면」). 앱 › 내 연결은 호출한
  * 사람의 줄을, 채널 설정의 연결은 그 채널의 턴이 쓰는 줄(비공개 채널은 그 채널, 공개 채널은 조직 공개)을 앱마다 보인다.
  *
- * ⚠ 지켜지지 않는 앱은 싣지 않는다. 연결할 것이 없다.
- * ⚠ 개인의 연결은 DM 안이 아니라 이 자리에서 맺는다(사람의 결정). 연결은 조직 · 앱 · 주인에 걸친 상태라 대화 하나의 자리가 아니다.
+ * ⚠ 지켜지지 않는 앱은 포함하지 않는다. 연결할 것이 없다.
+ * ⚠ 개인의 연결은 DM 안이 아니라 이 화면에서 맺는다(사람의 결정). 연결은 조직 · 앱 · 주인에 걸친 상태라 대화 하나의 범위가 아니다.
  * ⚠ 볼 수 없는 채널은 없는 것으로 답한다(부재).
- * ⚠ 「내 연결」의 앱 줄에는 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 배포마다의 등록(`agents`)을 싣는다(2026-11-06).
+ * ⚠ 「내 연결」의 앱 줄에는 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 배포마다의 등록(`agents`)을 포함한다(2026-11-06).
  */
 export interface ConnectionRow extends AppConnection
 {
@@ -33,10 +33,10 @@ export interface Connections
     readonly rows: ReadonlyArray<ConnectionRow>;
 }
 
-/** 보는 자리: `me`(호출한 사람) 이거나 채널의 키(`team:<번호>` · `project:<번호>`) */
+/** 보는 대상: `me`(호출한 사람) 이거나 채널의 키(`team:<번호>` · `project:<번호>`) */
 export type ConnectionsTarget = string;
 
-/** 그 자리의 주인. 사람 없이 호출하거나 볼 수 없는 채널 · 모양이 틀린 자리면 `undefined` 다 */
+/** 그 대상의 주인. 사람 없이 호출하거나 볼 수 없는 채널 · 모양이 틀린 대상이면 `undefined` 다 */
 const holderFor = async (target: ConnectionsTarget, config: KernelConfig): Promise<CredentialHolder | undefined> =>
 {
     if (config.principal.kind !== "person")
@@ -75,17 +75,17 @@ export const connectionsFor = async (target: ConnectionsTarget, config: KernelCo
 };
 
 /**
- * 대화 안의 앱 화면이 보일 연결. 그 세션의 턴이 실제로 싣는 줄(주인의 줄, 없으면 조직 전체)의 상태와, 그 연결을 맺는 자리(`manageAt`: `me` ·
+ * 대화 안의 앱 화면이 보일 연결. 그 세션의 턴이 실제로 쓰는 줄(주인의 줄, 없으면 조직 전체)의 상태와, 그 연결을 맺는 곳(`manageAt`: `me` ·
  * `team:<번호>` · `project:<번호>` · `org`)다. 세션이 없거나 볼 수 없으면 `undefined` 다.
  *
- * ⚠ 화면 안에서는 연결하지 않는다(사람의 결정). 화면은 상태와 맺는 자리로 가는 길만 세운다. 연결은 조직 · 앱 · 주인에 걸친 상태다.
- * ⚠ 남의 DM 을 보는 소유자에게도 맺는 자리는 그 DM 을 연 사람의 「내 연결」이다. 그 줄은 그 사람만 맺는다.
+ * ⚠ 화면 안에서는 연결하지 않는다(사람의 결정). 화면은 상태와 맺는 곳으로 가는 경로만 세운다. 연결은 조직 · 앱 · 주인에 걸친 상태다.
+ * ⚠ 남의 DM 을 보는 소유자에게도 맺는 곳은 그 DM 을 연 사람의 「내 연결」이다. 그 줄은 그 사람만 맺는다.
  */
 export interface SessionConnection extends ConnectionView
 {
     readonly protected: boolean;
     readonly manageAt: string;
-    /** 맺는 자리가 호출한 사람의 것인가. 아니면 화면은 길을 세우지 않는다 */
+    /** 맺는 곳이 호출한 사람의 것인가. 아니면 화면은 경로를 세우지 않는다 */
     readonly mine: boolean;
 }
 

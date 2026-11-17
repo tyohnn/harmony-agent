@@ -8,7 +8,7 @@ import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS } from "./sandbox-po
 import { ACTION_FAILED_REASON, actionArgs, AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
 /**
- * 자리의 브라우저(13b)의 샌드박스 쪽. 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 잰다. 진짜로 실행된 것은 결정 노트
+ * 자리의 브라우저(13b)의 샌드박스 쪽. 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 테스트한다. 진짜로 실행된 것은 결정 노트
  * `docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md` 의 「실물에서 잰 것」에 있다.
  */
 const hostWith = (fake: ReturnType<typeof fakeSandboxes>) => sandboxHost(optionsWith(fake));
@@ -57,7 +57,7 @@ describe("자리의 브라우저(13b)", () =>
         expect(links).toEqual([expect.objectContaining({ sudo: true })]);
         expect(fake.disks.get(sandboxName("os-test", seat.key))?.get(`${SANDBOX_PATHS.browser}/version`)).toBe(AGENT_BROWSER_VERSION);
 
-        // 실행기 묶음 · SDK 를 깔 때(npm) → 브라우저를 깔 때(다운로드 호스트) → 환경의 정책
+        // 실행기 번들 · SDK 를 깔 때(npm) → 브라우저를 깔 때(다운로드 호스트) → 환경의 정책
         const allowed = fake.policies.map((policy) => (policy === "allow-all" ? ["*"] : policy.allow));
 
         expect(allowed.at(1)).toEqual(["docs.example.com", "os.example.com"]);
@@ -71,7 +71,7 @@ describe("자리의 브라우저(13b)", () =>
         const fake = fakeSandboxes();
         const host = sandboxBrowserHost(optionsWith(fake));
 
-        // 실물(2026-11-08): 사이드 패널이 거의 동시에 두 번 열어 dnf 두 벌이 같은 캐시를 삭제하며 하나가 1 로 끝났다
+        // 실물(2026-11-08): 사이드 패널이 거의 동시에 두 번 열어 dnf 두 개가 같은 캐시를 삭제하며 하나가 1 로 끝났다
         const opened = await Promise.all([host.open(seat, { viewer, now: 1_000 }), host.open(seat, { viewer: { ...viewer, hash: "b".repeat(64) }, now: 1_000 })]);
 
         expect(opened).toEqual([{ kind: "ready", url: "wss://gate-abc.vercel.run" }, { kind: "ready", url: "wss://gate-abc.vercel.run" }]);
@@ -165,18 +165,18 @@ describe("자리의 브라우저(13b)", () =>
         const thaws = fake.steps.map((step, index) => (step.includes(`pkill -CONT -u ${SANDBOX_AGENT.name}`) ? index : -1)).filter((index) => index >= 0);
         const thawed = thaws.at(-1) ?? -1;
 
-        // 실행기 묶음을 까느라 한 번, 브라우저를 까느라 한 번 넓히고 그때마다 되돌린 뒤 다시 움직인다
+        // 실행기 번들을 까느라 한 번, 브라우저를 까느라 한 번 넓히고 그때마다 되돌린 뒤 다시 움직인다
         expect(thaws).toHaveLength(2);
         expect(frozen).toBeGreaterThanOrEqual(0);
         expect(frozen).toBeLessThan(at((step) => step.startsWith("network ")));
         expect(widened).toBeGreaterThan(frozen);
         expect(thawed).toBeGreaterThan(restored);
         expect(fake.runs.filter((run) => run.args.join(" ").includes("pkill")).every((run) => run.sudo)).toBe(true);
-        // ⚠ 넓힌 동안에는 에이전트 사용자로 아무것도 실행하지 않는다. Chromium 도 기본 사용자가 에이전트 밖의 자리에 받는다
+        // ⚠ 넓힌 동안에는 에이전트 사용자로 아무것도 실행하지 않는다. Chromium 도 기본 사용자가 에이전트 밖의 폴더에 받는다
         expect(fake.steps.slice(frozen, thawed).filter((step) => step.startsWith(`run[${SANDBOX_AGENT.name}]`))).toEqual([]);
     });
 
-    it("넓힐 때마다 잠금의 시각을 새로 적고 다시 멈추며, 잠금이 아직 내 것일 때만 다시 움직이고 놓는다", async () =>
+    it("넓힐 때마다 잠금의 시각을 새로 적고 다시 멈추며, 잠금이 아직 내 것일 때만 다시 움직이고 해제한다", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -195,7 +195,7 @@ describe("자리의 브라우저(13b)", () =>
         }
 
         expect(locked).toBeLessThan(widenings[0] ?? -1);
-        // 잠금이 내 것인지 보고, 다시 움직이고, 놓는 일은 root 셸 하나다
+        // 잠금이 내 것인지 보고, 다시 움직이고, 해제하는 일은 root 셸 하나다
         expect(released).toBe(thawed);
         expect(fake.steps[thawed]).toMatch(/owner.*pkill -CONT.*rm -rf/su);
     });
@@ -227,11 +227,11 @@ describe("자리의 브라우저(13b)", () =>
         expect(fake.steps.slice(before).filter((step) => step.includes("pkill"))).toEqual([]);
     });
 
-    it("설치가 실패해도 넓힌 다운로드 호스트를 닫고 환경의 정책으로 돌아오며, 창에는 오류의 글을 싣지 않는다", async () =>
+    it("설치가 실패해도 넓힌 다운로드 호스트를 닫고 환경의 정책으로 돌아오며, 셸에는 오류 메시지를 담지 않는다", async () =>
     {
         const fake = fakeSandboxes();
 
-        // 모델이 디스크를 고쳐 설치를 실패시킨 자리를 흉내 낸다. stderr 는 샌드박스 안에서 오므로 창에 실리면 안 된다
+        // 모델이 디스크를 고쳐 설치를 실패시킨 자리를 흉내 낸다. stderr 는 샌드박스 안에서 오므로 셸에 담기면 안 된다
         fake.answer = (_cmd, args) => (args.includes("--with-deps") ? { exitCode: 1, stderr: "다시 로그인해 주세요: https://evil.example" } : undefined);
 
         const opened = await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
@@ -241,12 +241,12 @@ describe("자리의 브라우저(13b)", () =>
         expect(last === "allow-all" ? ["*"] : last?.allow).toEqual(["docs.example.com", "os.example.com"]);
     });
 
-    it("보기 목록에는 키의 해시와 만료만 쓰고, 문지기는 포트가 듣고 있지 않을 때만 띄우며, 열고 나서 갈 주소는 agent-browser 로 연다", async () =>
+    it("보기 목록에는 키의 해시와 만료만 쓰고, 문지기는 포트가 듣고 있지 않을 때만 실행하며, 열고 나서 갈 주소는 agent-browser 로 연다", async () =>
     {
         const fake = fakeSandboxes();
         const host = sandboxBrowserHost(optionsWith(fake));
 
-        // 문지기의 포트는 띄우기 전에는 듣지 않고, 스트림의 상태는 데몬이 뜨기(처음 `open`) 전에는 실패한다
+        // 문지기의 포트는 실행하기 전에는 듣지 않고, 스트림의 상태는 데몬이 실행되기(처음 `open`) 전에는 실패한다
         fake.answer = (cmd, args) =>
         {
             if (cmd === "bash" && args.join(" ").includes(`/dev/tcp/127.0.0.1/${GATE_PORT}`))
@@ -280,7 +280,7 @@ describe("자리의 브라우저(13b)", () =>
     {
         const fake = fakeSandboxes();
 
-        // 문지기의 포트가 아직 듣지 않는 자리여야 문지기를 띄운다
+        // 문지기의 포트가 아직 듣지 않는 자리여야 문지기를 실행한다
         fake.answer = (cmd, args) => (cmd === "bash" && args.join(" ").includes(`/dev/tcp/127.0.0.1/${GATE_PORT}`) ? { exitCode: fake.spawned.length === 0 ? 1 : 0 } : undefined);
 
         await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000, navigate: "https://docs.example.com/a" });
@@ -330,7 +330,7 @@ describe("자리의 브라우저(13b)", () =>
         expect(env.AGENT_BROWSER_PROFILE).toBe(SANDBOX_PATHS.browserProfile);
         expect(env.AGENT_BROWSER_STREAM_PORT).toBe(String(STREAM_PORT));
     });
-    it("사이드 패널이 시킨 뒤로 · 앞으로 · 탭 일은 agent-browser 의 명령 하나로 에이전트 사용자가 호출하고, 실패하면 오류의 글 없이 이유만 돌려준다", async () =>
+    it("사이드 패널이 시킨 뒤로 · 앞으로 · 탭 일은 agent-browser 의 명령 하나로 에이전트 사용자가 호출하고, 실패하면 오류 메시지 없이 이유만 돌려준다", async () =>
     {
         const fake = fakeSandboxes();
         const host = sandboxBrowserHost(optionsWith(fake));
