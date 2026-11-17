@@ -353,16 +353,10 @@ export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string):
 };
 
 /**
- * 그 승인 질문에 답할 사람. DM 에서 더 넓은 자리에 쓰는 질문(`widening`)은 DM 을 연 사람이고(2026-11-06), 나머지는 그 턴을 시작한 사람이다.
- *
- * ⚠ 넓히는 질문은 DM 을 연 사람의 자격으로 셈한 것이라 그 사람만 허락한다. 사람 없이 시작한 턴이어도, 남의 DM 을 보는 소유자여도 답하지 못한다.
+ * 그 승인 질문에 답할 사람. 그 턴을 시작한 사람이다. DM 에서 더 넓은 자리에 쓰는 질문(`widening`)을 DM 을 연 사람이 답하던 길은 DM 과 함께
+ * 걷었다(2026-11-17).
  */
-export const approverOf = (events: ReadonlyArray<TimedEvent>, requestId: string, openedBy: string | undefined): string | undefined =>
-{
-    const asked = events.find((timed) => timed.event.kind === "permission.asked" && timed.event.requestId === requestId)?.event;
-
-    return asked?.kind === "permission.asked" && asked.widening !== undefined && openedBy !== undefined ? openedBy : starterOf(events, requestId);
-};
+export const approverOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined => starterOf(events, requestId);
 
 /**
  * 승인의 답. 넘겼으면 `answered`, 기다리는 질문이 없거나 호출하는 쪽이 볼 수 없는 세션이면 `missing`, 그 턴을 시작한 사람이 아니면
@@ -380,7 +374,7 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
         return "missing";
     }
 
-    if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
+    if (!canApprove(config.principal, approverOf(session.events, requestId)))
     {
         return "not-starter";
     }

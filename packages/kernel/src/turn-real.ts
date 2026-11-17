@@ -1,4 +1,4 @@
-import { audienceOf, specOf, type Briefing, type Instance } from "@os-playground/agents";
+import { specOf, type Briefing, type Instance } from "@os-playground/agents";
 import { speakerOf, type AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
@@ -25,7 +25,6 @@ import { SYSTEM_TOOLS } from "./system-tools/index";
 import { systemToolNames, systemTurn } from "./system-tools/turn";
 import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
-import { wideningGate } from "./widening";
 import { prepareTurnFolders } from "./turn-folders";
 import { withoutOffSkills } from "./toggles";
 
@@ -165,8 +164,6 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     }
 
     const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
-    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 DB 는 실물 턴마다 하나다(2026-11-06). 허락은 그 턴의 `os` 창구 DB 에 적고, 시스템 도구가 없는 턴에는 넓힐 쓰기도 없다
-    const gate = instance === undefined || system === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audienceOf(session.seat), config, system.approve);
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
     // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
@@ -192,7 +189,6 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(proxy === undefined ? {} : { proxy }),
             ...(plugins.length === 0 ? {} : { plugins }),
             ...(briefing === undefined ? {} : { briefing: briefing.text }),
-            ...(gate === undefined ? {} : { widening: gate }),
             ...(rules === undefined ? {} : { rules }),
             ...(drive === undefined ? {} : { drive }),
             ...(input.slice === undefined ? {} : { slice: input.slice }),

@@ -445,7 +445,7 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
         return "missing";
     }
 
-    if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
+    if (!canApprove(config.principal, approverOf(session.events, requestId)))
     {
         return "not-starter";
     }

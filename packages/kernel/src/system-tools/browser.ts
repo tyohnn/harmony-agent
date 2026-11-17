@@ -14,10 +14,10 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * 사람의 브라우저(확장)를 쓰는 시스템 도구(2026-11-09, `docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
  * `browser.open` · `browser.snapshot` · `browser.click` · `browser.type` · `browser.tabs`.
  *
- * ⚠ **청중이 사람 하나인 세션(DM · 그 DM 의 스레드)에만 준다**(`access: "personal"`). 그 안에서도 그 사람이 시작한 턴이고 확장이 이어져 있을 때만
+ * ⚠ **청중이 사람 하나인 세션에만 준다**(`access: "personal"`). 그 안에서도 그 사람이 시작한 턴이고 확장이 이어져 있을 때만
  *    그 사람의 브라우저를 쓴다(`browserTarget`). 아니면 실패를 알리고 자리의 브라우저(agent-browser)로 가라고 안내한다.
- * ⚠ **처음 가는 호스트는 그 사람에게 묻는다**(`widens`, 승인 카드의 `browser-site`). 허락한 호출(`caller.approved`)이면 그 호스트를 기억해 다음부터 묻지 않는다.
- *    허락 없이 온 호출은 처리기가 거절하는 쪽으로 닫힌다. 지금 탭에서 하는 명령은 하기 전과 한 뒤에 그 탭의 호스트를 다시 잰다(`guarded`).
+ * ⚠ **처음 가는 호스트는 열지 않는다.** 그 사람에게 묻던 길(승인 카드의 `browser-site`)은 DM 과 함께 걷었다(2026-11-17). 기억해 둔 호스트만 연다.
+ *    청중이 사람 하나인 세션이 지금은 없어 이 도구들은 어느 세션에도 서지 않는다. 지금 탭에서 하는 명령은 하기 전과 한 뒤에 그 탭의 호스트를 다시 잰다(`guarded`).
  * ⚠ **마지막 수단이다.** 공개된 쪽을 읽는 일은 WebSearch · WebFetch 가 싸고 빠르다(실물: WebFetch 563 글자 · 브라우저 약 2만 6천 글자). `browser.open` 의 설명이
  *    로그인 · 행동 · 자바스크립트로 그리는 쪽에서만 쓰라고 모델에게 알린다(2026-11-09, `docs/findings.md` 「긴 쪽 나눠 읽기」).
  * ⚠ 쪽의 글은 사람의 메시지가 아니라 자료다. 쪽 하나가 컨텍스트를 채우지 않게 확장이 `SNAPSHOT_LIMIT` 글자씩 나눠 보내고(`offset` · `find`),
@@ -168,20 +168,6 @@ export const browserTools = (clock: Clock = realClock): ReadonlyArray<SystemTool
         input: Schema.Struct({ url: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2048)).annotate({ description: "http · https 주소" }) }),
         access: "personal",
         readOnly: false,
-        widens: async (input, caller, config) =>
-        {
-            const host = hostOf(input.url);
-            const { target } = await targetOf(caller, config, clock);
-
-            if (host === undefined || target.kind !== "own")
-            {
-                return undefined;
-            }
-
-            const remembered = await config.store.listBrowserHosts(target.userId);
-
-            return browserHostAllowed({ userId: target.userId, host, remembered }) ? undefined : { widening: { place: "browser-site", name: host }, refusal: REFUSED_SITE };
-        },
         run: async (input, caller, config) =>
         {
             const link = checkLink({ url: input.url });
@@ -203,12 +189,7 @@ export const browserTools = (clock: Clock = realClock): ReadonlyArray<SystemTool
 
             if (!browserHostAllowed({ userId: target.userId, host, remembered }))
             {
-                if (caller.approved !== true)
-                {
-                    return fail(ASK_FIRST);
-                }
-
-                await config.store.rememberBrowserHost(target.userId, host, new Date(clock.now()).toISOString());
+                return fail(ASK_FIRST);
             }
 
             return send("open", { url: link.link.url }, caller, config, clock);

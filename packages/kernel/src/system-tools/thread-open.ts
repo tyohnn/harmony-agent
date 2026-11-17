@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import { openOwnThreads, openThreadFor } from "../channel-context";
 import type { KernelConfig } from "../config";
 import { liveIn } from "../registry";
-import { channel, coordinated, fail, NO_CHANNEL, notCoordinator, ok, preview, reach, WIDER_CHANNEL, widensChannel, widerThanAudience } from "./channel";
+import { channel, fail, NO_CHANNEL, notCoordinator, ok, reach, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type ToolCaller } from "./registry";
 import { relayMark, relayOrStop, turnChain } from "./relay-chain";
 
@@ -67,15 +67,6 @@ export const threadOpen = defineTool({
     }),
     access: "opener",
     readOnly: false,
-    widens: async (input, caller, config) =>
-    {
-        const key = input.channel ?? (await seatOfCaller(caller, config))?.channel;
-        const info = key === undefined ? undefined : await coordinated(key, caller, config);
-
-        return info === undefined || !await widensChannel(info, caller, config)
-            ? undefined
-            : { widening: { place: "channel", name: info.name, message: preview(`${input.member === undefined ? "" : `@${input.member} `}${input.title}\n${input.brief}`) }, refusal: WIDER_CHANNEL };
-    },
     run: async (input, caller, config) =>
     {
         const seat = await seatOfCaller(caller, config);

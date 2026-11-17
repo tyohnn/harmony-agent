@@ -20,7 +20,6 @@ import {
     readableSpaces,
     SIGNED_URL_SECONDS,
     spaceIndexWriter,
-    spaceWriteVerdict,
     validDrivePath,
     validMediaType,
     type Actor,
@@ -57,7 +56,6 @@ import { type DriveCaller } from "./drive-access";
  *    세션의 청중이 함께 볼 수 있는 공간만 읽고 쓴다(`audienceSeesSpace`). 범위 밖의 공간은 없는 것으로 답한다.
  * ⚠ **세션은 지금 대화의 청중보다 넓은 공간에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 대화는 제 채널의 공간에만, DM 은 어느 공간에도
  *    쓰지 않는다(`audienceCoversSpace`). 읽을 수 있는 공간이라 없는 것이 아니라 쓰기의 거절(`denied` · `wider`)로 답하고, 목록은 쓸 수 없다고 싣는다.
- *    다만 DM 의 세션은 DM 을 연 사람이 쓸 수 있는 공간이면 그 사람이 승인 카드로 허락한 호출(`approved`)만 쓴다(2026-11-06, `spaceWriteVerdict`).
  * ⚠ **바이트는 바이트 저장소에 있고 DB 는 그 자리만 든다**(`drive-bytes.ts`). 바이트를 읽는 길(내용 · 바이트 · 서명한 주소)도 모두 이 파일의
  *    판정을 먼저 지난다. 버킷은 비공개이고 서명한 주소는 판정을 지난 바로 그 부름에 60초만 산다.
  * ⚠ **파일 하나를 읽고 쓰는 판정은 파일 단위다**(공유, `docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
@@ -87,15 +85,12 @@ export interface SpaceSummary
     readonly scope: SpaceScope;
     readonly name: string;
     readonly writable: boolean;
-    /** DM 의 세션이 쓰려면 DM 을 연 사람에게 먼저 묻는 공간이다(2026-11-06). 쓸 수 있는 공간으로 싣고 이 표시를 단다 */
-    readonly asks?: true;
 }
 
 /**
  * 호출한 이가 읽을 수 있는 공간을 공용 · 팀 · 프로젝트 차례로 돌려준다. 배포 없이 연 세션과 없는 세션은 `undefined` 다.
  *
  * ⚠ 에이전트가 드라이브 도구로 공간의 번호를 알아내는 자리다. 목록에 서는 공간과 문의 판정은 도메인의 `readableSpaces` 하나로 같다.
- * ⚠ DM 의 세션이 물으면 쓸 수 있는 공간(`asks`)도 쓸 수 있다고 싣는다. 그 세션에서 호출된 앱은 승인 카드를 세우지 못하므로 쓸 수 없다고 싣는다.
  */
 export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<SpaceSummary> | undefined> =>
 {
@@ -105,8 +100,6 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
     {
         return undefined;
     }
-
-    const asks = (scope: SpaceScope): boolean => by.type === "session_actor" && caller.audience !== undefined && spaceWriteVerdict(caller.audience, scope, roster) === "ask";
 
     // ⚠ 정리기는 공간의 목록을 보지 않는다. 날것이 정한 자리만 연다
     if (caller.actor.type === "compiler")
@@ -118,29 +111,7 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
 
     return readableSpaces(roster, actor)
         .filter(({ scope }) => reads(roster, caller, scope))
-        .map(({ scope, writable }) =>
-        {
-            const asked = writable && asks(scope);
-
-            return { scope, name: spaceName({ teams: roster.teams, projects: roster.rows }, scope), writable: writable && (covers(roster, caller, scope) || asked), ...(asked ? { asks: true as const } : {}) };
-        });
-};
-
-/**
- * 그 세션이 그 파일을 쓰려면 DM 을 연 사람에게 물어야 하는가(2026-11-06). 세션의 배포가 그 파일을 쓸 수 있고, 그 파일을 보는 공간(주인 공간과 공유받은
- * 공간) 가운데 지금 세션보다 넓은 것이 있으며, DM 을 연 사람이 그 파일을 고칠 수 있으면 주인 공간의 이름을, 아니면 `undefined` 를 돌려준다
- * (`fileWriteVerdict`). 시스템 도구 `drive.write` 가 승인 카드를 세우기 전에 호출한다. 공유하지 않은 파일이면 공간의 판정과 같다.
- */
-export const spaceToWiden = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>
-{
-    const granted = await fileAccess(scope, path, by, config);
-
-    if (granted?.writable !== true || granted.caller.audience === undefined)
-    {
-        return undefined;
-    }
-
-    return fileWriteVerdict(granted.caller.audience, granted.file, granted.roster) === "ask" ? spaceName({ teams: granted.roster.teams, projects: granted.roster.rows }, scope) : undefined;
+        .map(({ scope, writable }) => ({ scope, name: spaceName({ teams: roster.teams, projects: roster.rows }, scope), writable: writable && covers(roster, caller, scope) }));
 };
 
 /** 공유받은 파일의 표시. 주인 공간과 그 이름, 공유받은 권한이다. 그 파일의 주소는 (주인 공간, 경로)다 */
@@ -354,10 +325,10 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
     }
 
     // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. 파일을 보는 공간은 주인 공간과 공유받은
-    //    공간 모두다. DM 은 묻는 자리에서 허락받은 호출만 쓴다
+    //    공간 모두다. 도메인의 「묻기」(`ask`)는 물을 길이 없어 거절과 같다(DM 과 함께 걷었다, 2026-11-17)
     const verdict = granted.caller.audience === undefined ? "covered" : fileWriteVerdict(granted.caller.audience, granted.file, granted.roster);
 
-    if (verdict === "wider" || (verdict === "ask" && granted.caller.approved !== true))
+    if (verdict !== "covered")
     {
         return { kind: "denied", wider: true };
     }

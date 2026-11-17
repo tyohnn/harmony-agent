@@ -38,23 +38,13 @@ const ASK_ORG: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse",
 
 export const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "이 도구를 써도 되는지 확인하지 못했어요." } };
 
-const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 세션보다 보는 사람이 많은 자리에 써요." } };
-
 /**
- * 훅 하나의 답(서버가 판정한다). DM 의 더 넓은 쓰기 → 앱의 넣은 값 고치기 → 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
- * 턴 끝의 Stop 훅이면 실행기에게 문맥을 재라고 한다.
- *
- * ⚠ DM 에서 더 넓은 자리에 쓰는 호출은 정의의 「늘 묻기」와 같은 길로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다.
+ * 훅 하나의 답(서버가 판정한다). 앱의 넣은 값 고치기 → 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
+ * 턴 끝의 Stop 훅이면 실행기에게 문맥을 재라고 한다. DM 의 더 넓은 쓰기를 묻던 길은 DM 과 함께 걷었다(2026-11-17).
  */
 export const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, input: unknown): Promise<{ readonly output: HookOutput; readonly measure: boolean }> =>
 {
     const call = name === "PreToolUse" ? toolCallOf(input) : undefined;
-    const widened = call === undefined || turn.widening === undefined ? undefined : await turn.widening.check(call.toolUseId, call.toolName, call.toolInput);
-
-    if (widened !== undefined)
-    {
-        return { output: ASK_WIDENING, measure: false };
-    }
 
     const orgAsks = call !== undefined && mustAsk(turn.apps?.alwaysAsk ?? [], call.toolName);
     const ask = orgAsks || (call !== undefined && mustAsk(turn.definition?.alwaysAsk ?? [], call.toolName));
@@ -77,9 +67,8 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
 /**
  * 승인 하나의 답(서버가 판정한다). 사람에게 묻고(`permission.asked` → `ask` → `permission.answered`) 그 답을 실행기의 말로 옮긴다.
  *
- * ⚠ 더 넓은 자리에 쓰는 질문은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
  * ⚠ 「항상 허용」으로 받을 규칙은 물을 때 미리 선택해 질문(`permission.asked` 의 `rules`)에 싣고, 사람이 「항상 허용」으로 답하면 그 규칙만 DB 에 적은 뒤에
- *    답을 보낸다(`permission-rules.ts`). 받을 규칙이 없으면(시작한 사람이 없는 턴 · 붙든 호출(`holdsUntilAnswered`) · 더 넓은 자리의 질문 · 물은 도구의
+ *    답을 보낸다(`permission-rules.ts`). 받을 규칙이 없으면(시작한 사람이 없는 턴 · 붙든 호출(`holdsUntilAnswered`) · 물은 도구의
  *    규칙이 없는 제안) 「항상 허용」을 두지 않고, 그 답이 와도 이 호출 하나만 허락한다.
  */
 export const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>, watch?: SliceWatch): Promise<PermissionAnswer> =>
@@ -92,26 +81,19 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
         return questionAnswer(context, requestId, asked);
     }
 
-    const widened = turn.widening?.asked(asked.toolUseId);
-
     // ⚠ 앞 조각에서 사람이 허락하고 멈춘 호출이면 다시 묻지 않는다. 허락 하나는 같은 도구 · 같은 넣은 값의 호출 한 번에만 쓰인다(`slice.ts`).
-    //    질문과 답은 이벤트로 남기고, 더 넓은 자리의 쓰기면 그 허락을 창구의 DB 에 다시 적는다
+    //    질문과 답은 이벤트로 남긴다
     if (watch?.takeApproved(asked.toolName, asked.input) === true)
     {
-        context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: false, ...(widened === undefined ? {} : { widening: widened.widening }) });
+        context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: false });
         context.emit({ kind: "permission.answered", requestId, decision: "allow" });
-
-        if (widened !== undefined)
-        {
-            await turn.widening?.allow(asked.toolUseId);
-        }
 
         return { behavior: "allow", keepRules: false };
     }
 
-    const offered = widened !== undefined || holdsUntilAnswered(turn, asked.toolName) ? [] : turn.rules?.offer(asked.toolName, asked.suggestions ?? []) ?? [];
+    const offered = holdsUntilAnswered(turn, asked.toolName) ? [] : turn.rules?.offer(asked.toolName, asked.suggestions ?? []) ?? [];
 
-    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: offered.length > 0, ...(offered.length === 0 ? {} : { rules: offered }), ...(widened === undefined ? {} : { widening: widened.widening }) });
+    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: offered.length > 0, ...(offered.length === 0 ? {} : { rules: offered }) });
 
     // ⚠ 조각으로 실행되는 턴은 사람의 답을 부드러운 마감까지만 기다린다. 그 뒤로는 거절로 풀고 조각을 멈춘다(`slice.ts`)
     const decision = watch === undefined ? await context.ask(requestId) : await watch.wait(context.ask(requestId), { requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input });
@@ -129,18 +111,6 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
     }
 
     context.emit({ kind: "permission.answered", requestId, decision });
-
-    if (widened !== undefined)
-    {
-        if (decision === "deny")
-        {
-            return { behavior: "deny", message: widened.refusal };
-        }
-
-        await turn.widening?.allow(asked.toolUseId);
-
-        return { behavior: "allow", keepRules: false };
-    }
 
     switch (decision)
     {
