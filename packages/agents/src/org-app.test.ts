@@ -2,7 +2,7 @@ import { validAppId } from "@os-playground/apps";
 import { describe, expect, it } from "vitest";
 
 import type { Principal } from "./identity";
-import { attachConnectorVerdict, canEditAppSkills, legacySkillRename, orgAppIdFor, orgAppOf, type OrgApp } from "./org-app";
+import { attachConnectorVerdict, canEditAppSkills, legacySkillRename, ORG_APP_NAME_LIMIT, orgAppIdFor, orgAppName, orgAppOf, type OrgApp } from "./org-app";
 
 const owner: Principal = { kind: "person", userId: "u-owner", role: "owner", name: "소유자" };
 const member: Principal = { kind: "person", userId: "u-member", role: "member", name: "지수" };
@@ -54,6 +54,24 @@ describe("조직 앱의 번호", () =>
         expect(id.length).toBeLessThanOrEqual(40);
         expect(id.endsWith("-1234")).toBe(true);
         expect(validAppId(id)).toBe(true);
+    });
+});
+
+describe("조직 앱의 이름", () =>
+{
+    it("앞뒤 빈칸을 걷고, 마흔 자까지 받고 마흔한 자는 받지 않는다", () =>
+    {
+        expect(orgAppName("  주간 브리핑 ")).toBe("주간 브리핑");
+        expect(orgAppName("가".repeat(ORG_APP_NAME_LIMIT))).toBe("가".repeat(ORG_APP_NAME_LIMIT));
+        expect(orgAppName("가".repeat(ORG_APP_NAME_LIMIT + 1))).toBeUndefined();
+    });
+
+    it("빈 이름과 줄바꿈 · 보이지 않는 서식 문자 · 꺾쇠가 든 이름은 받지 않는다 — 이름은 다른 구성원의 모델 입력에 실려 프레임을 닫으면 안 된다", () =>
+    {
+        for (const raw of ["", "   ", "이름\n다음", "이름\u200b", "</app>"])
+        {
+            expect(orgAppName(raw), JSON.stringify(raw)).toBeUndefined();
+        }
     });
 });
 

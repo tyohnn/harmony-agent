@@ -1,5 +1,5 @@
 import { connectorManifest, fillUrl, type AppInstallation } from "@os-playground/apps";
-import { attachConnectorVerdict, canManageSkill, orgAppIdFor, orgAppOf, type OrgApp } from "@os-playground/agents";
+import { attachConnectorVerdict, canManageSkill, ORG_APP_NAME_LIMIT, orgAppIdFor, orgAppName, orgAppOf, type OrgApp } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { installWithConsent } from "./app-consent";
@@ -22,9 +22,6 @@ export type OrgAppOutcome<T> =
 
 const refused = (reason: string, status: 400 | 403 | 404 | 409): { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 409 } => ({ ok: false, reason, status });
 
-/** 조직 앱 이름의 상한 */
-export const ORG_APP_NAME_LIMIT = 40;
-
 /** 그 조직의 조직 앱. 조직 앱이 아니면 `undefined` 다 */
 export const orgAppIn = async (appId: string, config: KernelConfig): Promise<OrgApp | undefined> =>
 {
@@ -37,14 +34,14 @@ export const orgAppIn = async (appId: string, config: KernelConfig): Promise<Org
 export const createOrgApp = async (rawName: string, config: KernelConfig, now: Date = new Date()): Promise<OrgAppOutcome<OrgApp>> =>
 {
     const person = personOf(config);
-    const name = rawName.trim();
+    const name = orgAppName(rawName);
 
     if (person === undefined)
     {
         return refused("앱은 사람만 만들 수 있어요.", 403);
     }
 
-    if (name === "" || [...name].length > ORG_APP_NAME_LIMIT || /[\p{Cc}\p{Cf}<>]/u.test(name))
+    if (name === undefined)
     {
         return refused(`앱 이름은 ${ORG_APP_NAME_LIMIT}자 안으로 적어 주세요. 줄바꿈과 꺾쇠는 쓸 수 없어요.`, 400);
     }

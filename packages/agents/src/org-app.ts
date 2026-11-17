@@ -39,6 +39,21 @@ export const orgAppOf = (installation: AppInstallation): OrgApp | undefined =>
             archived: installation.source.archived === true,
         };
 
+/** 조직 앱 이름의 상한(글자 수) */
+export const ORG_APP_NAME_LIMIT = 40;
+
+/**
+ * 조직 앱의 이름. 앞뒤 빈칸을 걷고, 비었거나 상한을 넘거나 제어 · 서식 문자나 꺾쇠가 들면 `undefined` 다.
+ *
+ * ⚠ 이름은 다른 구성원의 화면과 모델 입력(켜기 목록)에 실린다. 줄바꿈과 꺾쇠로 프레임을 닫지 못하게 받을 때 거른다(연결 이름의 `readConnectionLabel` 과 같은 까닭).
+ */
+export const orgAppName = (raw: string): string | undefined =>
+{
+    const name = raw.trim();
+
+    return name === "" || [...name].length > ORG_APP_NAME_LIMIT || /[\p{Cc}\p{Cf}<>]/u.test(name) ? undefined : name;
+};
+
 /** 앱 번호의 상한. `validAppId` 와 짝이다 */
 const APP_ID_LIMIT = 40;
 
