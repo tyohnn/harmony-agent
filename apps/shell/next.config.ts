@@ -97,21 +97,6 @@ const nextConfig: NextConfig =
         ],
     }],
 
-    // ⚠ 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16, `docs/decisions/2026-11-16-설치하는-단위는-앱-하나이고-조직이-만든-스킬은-조직-앱에-든다.md`).
-    //    옛 주소의 북마크 · 지난 메시지의 링크가 깨지지 않게 영구히 보낸다. 들어온 질의(`?view=store` · `?q=`)는 Next 가 그대로 얹는다
-    redirects: async () => [
-        { source: "/customize/skills", has: [{ type: "query", key: "view", value: "store" }], destination: "/apps?kind=skills", permanent: true },
-        { source: "/customize/skills", destination: "/apps", permanent: true },
-        { source: "/customize/skills/upload", destination: "/apps/skills/upload", permanent: true },
-        { source: "/customize/skills/store/:id", destination: "/apps/skills/store/:id", permanent: true },
-        { source: "/customize/skills/:id", destination: "/apps/skills/:id", permanent: true },
-        { source: "/customize/connectors", has: [{ type: "query", key: "view", value: "store" }], destination: "/apps?kind=connectors", permanent: true },
-        { source: "/customize/connectors", destination: "/apps/mine", permanent: true },
-        { source: "/apps/connections", destination: "/apps/mine", permanent: true },
-        { source: "/apps/defaults", destination: "/customize/defaults", permanent: true },
-        { source: "/customize/connectors/:slug", destination: "/apps/connectors/:slug", permanent: true },
-    ],
-
     rewrites: async () => ({
         beforeFiles: [{
             source: "/:path((?!sandbox$).*)",
