@@ -201,6 +201,15 @@ describe("테이프의 짝짓기", () =>
         expect(pickCall(tape, new Set(), { ...main, model: "claude-opus-5-5" })).toBeUndefined();
     });
 
+    it("AI 게이트웨이로 뜬 모델 이름(anthropic/claude-haiku-5.5)은 Console 의 이름(claude-haiku-5-5)과 같은 모델로 짝짓는다", () =>
+    {
+        const gateway = requestKeys("v1/messages", JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [{ role: "user", content: "안녕" }] }));
+        const console = requestKeys("v1/messages", JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: "안녕" }] }));
+
+        expect(gateway.model).toBe("claude-haiku-5-5");
+        expect(pickCall([{ ...call("안녕"), model: "anthropic/claude-haiku-5.5" }], new Set(), console)).toBe(0);
+    });
+
     it("이미 쓴 줄은 다시 선택하지 않고, 남은 줄이 없으면 선택하지 않는다", () =>
     {
         const tape = [call("# Environment"), call("# Environment")];
