@@ -17,7 +17,7 @@ export interface DetailPanelProps
     readonly tabs?: ReadonlyArray<PanelTab>;
     readonly activeTab?: string;
     readonly onTabChange?: (id: string) => void;
-    /** 머리 오른쪽 버튼들 */
+    /** 헤더 오른쪽 버튼들 */
     readonly actions?: React.ReactNode;
     readonly footer?: React.ReactNode;
     /** 비우면 surface/panel-width(400). 넓은 변형은 숫자로 주고, `fill` 은 제 칸을 가득 채운다 */

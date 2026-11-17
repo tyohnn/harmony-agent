@@ -16,10 +16,10 @@ import type { DevConnectorRow } from "@/lib/store";
 
 /**
  * 「MCP 서버 연결」 시트. ChatGPT 의 MCP 탭처럼 서버 주소 · 인증 · `mcp.json` 의 서버 줄을 보이고, 다시 스캔과 도메인 확인을 한다.
- * 커넥터가 아직 없으면 이 서버 주소로 등록하는 단추가 선다. 지켜지는 서버면 「OAuth 연결」로 개발자가 제 서버에 로그인해(B2) 스캔이 그 토큰으로 도구를 읽는다.
+ * 커넥터가 아직 없으면 이 서버 주소로 등록하는 버튼이 선다. 지켜지는 서버면 「OAuth 연결」로 개발자가 제 서버에 로그인해(B2) 스캔이 그 토큰으로 도구를 읽는다.
  *
  * ⚠ 주소 · 인증 · 고급 인증 설정(CIMD · OAuth 클라이언트)은 패키지의 `mcp.json` 이 정해 여기서 고치지 않는다.
- * ⚠ 도메인 확인은 도전 주소(비우면 MCP 서버의 origin, ChatGPT 의 Challenge Base URL 과 같다)의 잘 알려진 주소에 토큰을 글 그대로 두는 것이다.
+ * ⚠ 도메인 확인은 도전 주소(비우면 MCP 서버의 origin, ChatGPT 의 Challenge Base URL 과 같다)의 잘 알려진 주소에 토큰을 텍스트 그대로 두는 것이다.
  *    도전 주소는 확인하기 전에만 선택하고, 확인한 뒤에는 다시 스캔 · 제출이 같은 주소로 다시 확인한다. 화면에서는 「토큰을 둘 주소」라 호출한다.
  * ⚠ 저장한 도전 주소를 입력칸의 처음 값으로 쓰므로, 호출하는 쪽은 커넥터가 바뀌면 `key` 로 시트를 새로 세운다.
  */
@@ -51,7 +51,7 @@ function CopyButton({ text, label }: { readonly text: string; readonly label: st
     );
 }
 
-/** 도메인 증명의 한 줄(주소 · 토큰). 값과 복사 단추 */
+/** 도메인 증명의 한 줄(주소 · 토큰). 값과 복사 버튼 */
 function ProofRow({ label, value, slot }: { readonly label: string; readonly value: string; readonly slot?: string })
 {
     return (

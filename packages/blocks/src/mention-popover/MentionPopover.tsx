@@ -8,11 +8,11 @@ import { startsGroup } from "./groups";
 import { MENTION_POPOVER_LABELS } from "./labels";
 import type { MentionPopoverProps } from "./types";
 
-/** 목록의 폭(px). 앱이 입력칸의 오른쪽 끝을 넘지 않게 자리를 당길 때 읽는다 */
+/** 목록의 폭(px). 앱이 입력칸의 오른쪽 끝을 넘지 않게 위치를 당길 때 읽는다 */
 export const MENTION_POPOVER_WIDTH = 288;
 
 /**
- * 입력칸 위의 `@` 후보 목록. 묶음마다 머리를 세우고, 적는 `@` 의 자리(`anchor`) 바로 위에 뜬다. 감싼 상자가 `relative` 여야 한다.
+ * 입력칸 위의 `@` 후보 목록. 그룹마다 헤더를 세우고, 적는 `@` 의 위치(`anchor`) 바로 위에 표시된다. 감싼 상자가 `relative` 여야 한다.
  *
  * ⚠ 입력칸이 포커스를 쥔 채로 선택하게 한다. 줄을 누르기 전에 `mousedown` 을 막고, 키보드로 선택한 줄은 `highlight` 로 받는다.
  */

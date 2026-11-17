@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { driveReady } from "./helpers";
 
 /**
- * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 글 파일을 쓰고 고치면 지난 버전도 그 내용으로 읽히고, 그림 · PDF 를 업로드하면 바이트
+ * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 텍스트 파일을 쓰고 고치면 지난 버전도 그 내용으로 읽히고, 그림 · PDF 를 업로드하면 바이트
  * 그대로 서며 그림은 미리 보이고 PDF 는 다운로드로만 받는다. e2e 의 서버는 로컬 바이트 저장소(`.sessions/bytes`)로 실행된다.
  * PDF · DOCX · PPTX · XLSX 는 출처 없는 미리 보기 프레임(`/drive-preview`) 안에서 그려지고, 그리지 못하면 「받기」 안내로 넘어간다.
  */
@@ -39,7 +39,7 @@ const raw = (path: string, version?: number): string => `/api/drive/raw?space=or
 
 test.describe("드라이브의 바이트", () =>
 {
-    test("글 파일을 고치면 지난 버전을 눌러 그 버전의 내용을 읽고, 그림을 업로드하면 미리 보이며 PDF 는 다운로드로만 받는다", async ({ page, request }) =>
+    test("텍스트 파일을 고치면 지난 버전을 눌러 그 버전의 내용을 읽고, 그림을 업로드하면 미리 보이며 PDF 는 다운로드로만 받는다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const note = `메모-${stamp}.md`;
@@ -48,7 +48,7 @@ test.describe("드라이브의 바이트", () =>
 
         await page.goto("/drive");
 
-        // 1. 글 파일: 쓰고 고친 뒤 버전 1 을 누르면 첫 버전의 글이 선다
+        // 1. 텍스트 파일: 쓰고 고친 뒤 버전 1 을 누르면 첫 버전의 내용이 선다
         await driveReady(page);
         await page.getByRole("button", { name: "새 파일" }).first().click();
         await page.getByRole("textbox", { name: "경로" }).fill(note);
@@ -116,13 +116,13 @@ test.describe("드라이브의 바이트", () =>
 
         await page.goto("/drive");
 
-        // 1. PDF: 쪽이 캔버스로 서고 글 층에 글이 있다. 프레임은 sandbox="allow-scripts" 이고 출처가 없다
+        // 1. PDF: 페이지가 캔버스로 서고 텍스트 층에 텍스트가 있다. 프레임은 sandbox="allow-scripts" 이고 출처가 없다
         const pdfName = `분기-${stamp}.pdf`;
         const pdf = await uploadAndPreview(page, pdfName, "application/pdf", fixture("preview.pdf"));
         const pdfFrame = pdf.frame.contentFrame();
 
         await expect(pdf.frame).toHaveAttribute("sandbox", "allow-scripts");
-        await expect(pdfFrame.getByRole("img", { name: "1쪽" })).toBeVisible();
+        await expect(pdfFrame.getByRole("img", { name: "1페이지" })).toBeVisible();
         await expect(pdfFrame.getByText("Quarterly report")).toBeAttached();
         expect(await (await pdf.frame.elementHandle())?.contentFrame().then((frame) => frame?.evaluate(() => window.origin))).toBe("null");
 
@@ -132,7 +132,7 @@ test.describe("드라이브의 바이트", () =>
         await expect(docx.frame.contentFrame().getByText("가을 캠페인 기획")).toBeVisible();
         await expect(docx.frame.contentFrame().getByText("목표는 신규 가입 20% 늘리기예요.")).toBeVisible();
 
-        // 3. PPTX: 슬라이드마다 자리 표시자와 글 상자의 글이 선다
+        // 3. PPTX: 슬라이드마다 자리 표시자와 텍스트 상자의 텍스트가 선다
         const pptx = await uploadAndPreview(page, `발표-${stamp}.pptx`, OFFICE.pptx, fixture("preview.pptx"));
 
         await expect(pptx.frame.contentFrame().getByRole("region", { name: "슬라이드 1" })).toContainText("분기 발표");
@@ -160,7 +160,7 @@ test.describe("드라이브의 바이트", () =>
         await expect(report.getByLabel("파일 내용")).toContainText("미리 볼 수 없는 파일이에요");
         await report.getByRole("button", { name: /^버전 1/ }).click();
         await expect(report.locator(`iframe[title="${pdfName} 미리 보기"]`)).toHaveAttribute("data-state", "shown");
-        await expect(report.locator("iframe").contentFrame().getByRole("img", { name: "1쪽" })).toBeVisible();
+        await expect(report.locator("iframe").contentFrame().getByRole("img", { name: "1페이지" })).toBeVisible();
     });
 
     test("미리 보기 프레임은 주소로 바로 열어도 출처 없이 서고, 나가는 요청을 막는 CSP 를 단다", async ({ request }) =>

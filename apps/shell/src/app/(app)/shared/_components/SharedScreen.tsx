@@ -38,7 +38,7 @@ export function SharedScreen({ opened }: { readonly opened: Sent<SharedOpening> 
 }
 
 /**
- * 기다리는 얼굴. 채운 화면과 같은 줄(설명 한 줄 · 처음 높이 240px 의 화면 상자)이 서고 값 자리만 막대다. 화면이 밀리지 않게 한다
+ * 기다리는 얼굴. 채운 화면과 같은 줄(설명 한 줄 · 처음 높이 240px 의 화면 상자)이 서고 값 영역만 막대다. 화면이 밀리지 않게 한다
  */
 export function SharedScreenPending()
 {

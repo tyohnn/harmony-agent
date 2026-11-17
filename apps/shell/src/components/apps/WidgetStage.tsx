@@ -14,27 +14,27 @@ import { useWidgetComments, type CommentAgent, type CommentsHost } from "./useWi
 import { WidgetModal } from "./WidgetModal";
 
 /**
- * 앱 화면이 서는 무대. 세션의 콘텐츠 칸(왼쪽 사이드바를 뺀 머리 · 대화 · 입력칸 · 오른쪽 사이드 패널)을 감싸고, 크게 본 화면과 작은 창이
- * 그 위에 뜨는 층을 갖는다.
+ * 앱 화면이 서는 무대. 세션의 콘텐츠 칸(왼쪽 사이드바를 뺀 헤더 · 대화 · 입력칸 · 오른쪽 사이드 패널)을 감싸고, 크게 본 화면과 작은 패널이
+ * 그 위에 열리는 층을 갖는다.
  *
  * ⚠ **크게 본 화면은 콘텐츠 칸 전체를 덮는다.** 대화 칸에서 시작해 오른쪽 사이드 패널(세션 정보 · 파일 등)까지 가린다. ChatGPT 의 fullscreen 처럼
- *    입력칸은 그 위에 떠서 늘 보이고(`StageDock`), 화면은 입력칸의 높이만큼 비워 둔 위쪽을 쓴다. 닫으면 층이 비고 칸이 그대로 드러난다.
- * ⚠ **작은 창은 대화 칸의 오른쪽 아래에 선다.** 층은 콘텐츠 칸 하나라서, 대화 칸이 층의 오른쪽 · 아래에서 얼마나 떨어졌는지
- *    (`StagePane` 이 잰 `paneInsets`)만큼 비켜 둔다. 사이드 패널을 가리지 않는다.
- * ⚠ 크게 본 화면과 작은 창이 화면에 주는 높이(`maxHeight`)는 층에서 화면이 실제로 받은 높이다(`frameHeightOf`).
- * ⚠ **화면은 어느 자리에서나 층에 선다(2026-11-11).** 대화의 스크롤러는 제 안에 고정 위치를 가두므로(`contain`) 대화 안의 화면도 층에 두고,
- *    대화에는 높이를 잡은 빈 자리만 남겨 화면을 매 프레임 그 사각형 위로 옮긴다(`useInlineSlot`). 그래서 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를
- *    오가도, 새 이벤트가 와서 대화를 다시 접어도 iframe 이 다시 뜨지 않는다(`AppWidget.tsx`). 화면이 다시 뜨는 것은 세션을 떠났다 올 때뿐이고,
+ *    입력칸은 그 위에 떠서 항상 보이고(`StageDock`), 화면은 입력칸의 높이만큼 비워 둔 위쪽을 쓴다. 닫으면 층이 비고 칸이 그대로 드러난다.
+ * ⚠ **작은 패널은 대화 칸의 오른쪽 아래에 선다.** 층은 콘텐츠 칸 하나라서, 대화 칸이 층의 오른쪽 · 아래에서 얼마나 떨어졌는지
+ *    (`StagePane` 이 측정한 `paneInsets`)만큼 비켜 둔다. 사이드 패널을 가리지 않는다.
+ * ⚠ 크게 본 화면과 작은 패널이 화면에 주는 높이(`maxHeight`)는 층에서 화면이 실제로 받은 높이다(`frameHeightOf`).
+ * ⚠ **화면은 어느 위치에서나 층에 선다(2026-11-11).** 대화의 스크롤러는 제 안에 고정 위치를 가두므로(`contain`) 대화 안의 화면도 층에 두고,
+ *    대화에는 높이를 잡은 빈 영역만 남겨 화면을 매 프레임 그 사각형 위로 옮긴다(`useInlineSlot`). 그래서 대화 · 사이드 패널 · 크게 보기 · 작은 패널 사이를
+ *    오가도, 새 이벤트가 와서 대화를 다시 접어도 iframe 이 다시 로드되지 않는다(`AppWidget.tsx`). 화면이 다시 로드되는 것은 세션을 떠났다 올 때뿐이고,
  *    그때는 저장한 상태(`states`)와 도구의 답으로 다시 선다.
- * ⚠ **사이드 패널도 화면이 서는 자리다.** 화면은 사이드 패널의 DOM 으로 옮기지 않고 층에 띄워, 사이드 패널에 둔 빈 자리(`StagePanelSlot`)가 잰 사각형 위에 세운다.
- *    그래서 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는다. 앱에게는 `fullscreen` 으로 알린다(`@os-playground/apps` 의 `place.ts`).
+ * ⚠ **사이드 패널도 화면이 서는 위치다.** 화면은 사이드 패널의 DOM 으로 옮기지 않고 층에 열어, 사이드 패널에 둔 빈 영역(`StagePanelSlot`)이 측정한 사각형 위에 세운다.
+ *    그래서 대화 · 사이드 패널 · 크게 보기 · 작은 패널 사이를 오가도 iframe 이 다시 로드되지 않는다. 앱에게는 `fullscreen` 으로 알린다(`@os-playground/apps` 의 `place.ts`).
  *    사이드 패널을 열고 닫는 일은 세션 화면이 하므로, 사이드 패널에 선 화면이 바뀌면 `onPanelChange` 로 알린다. 그 함수가 없는 무대(드라이브)는 사이드 패널을 세우지 않는다.
- * ⚠ 사이드 패널 · 크게 보기 · 작은 창에는 각각 화면 하나만 둔다. 새 화면이 그 자리를 달라고 하면 앞의 것은 대화로 돌아간다(`withPlace`).
- * ⚠ 화면이 받는다고 적은 표시 방식(`acceptedOf`)은 화면이 다시 떠도 남는다. 사람이 누르는 단추가 그 방식만 세운다.
- * ⚠ 화면이 연 모달(`window.openai.requestModal`)과 파일 선택(`selectFiles`)는 창이 갖는 대화 상자다. 하나씩만 뜬다(7b).
- * ⚠ 화면이 연 바깥 링크가 앱이 적은 되돌아올 곳(`redirect_domains`) 밖이면 창이 사람에게 묻는다(`confirmLink`). 화면마다의 「앱에서 열기」
+ * ⚠ 사이드 패널 · 크게 보기 · 작은 패널에는 각각 화면 하나만 둔다. 새 화면이 그 위치를 달라고 하면 앞의 것은 대화로 돌아간다(`withPlace`).
+ * ⚠ 화면이 받는다고 적은 표시 방식(`acceptedOf`)은 화면이 다시 떠도 남는다. 사람이 누르는 버튼이 그 방식만 세운다.
+ * ⚠ 화면이 연 모달(`window.openai.requestModal`)과 파일 선택(`selectFiles`)은 셸이 갖는 대화 상자다. 하나씩만 열린다(7b).
+ * ⚠ 화면이 연 바깥 링크가 앱이 적은 되돌아올 곳(`redirect_domains`) 밖이면 셸이 사람에게 묻는다(`confirmLink`). 화면마다의 「앱에서 열기」
  *    주소(`setOpenInAppUrl`) · 화면 안의 깊이(`openai/navigation`) · 연결하라는 표시(도구가 연결이나 범위를 청했다)도 무대가 든다. 화면이 다른
- *    자리로 옮겨 다시 떠도 남는다.
+ *    위치로 옮겨 다시 열어도 남는다.
  * ⚠ 세션 없는 무대(`sessionId` 가 없음)는 드라이브의 링크를 연 화면이다(2026-11-06). 화면이 호출하는 도구 · 목록 · 프레임은 호출한 사람의 연결로 가고,
  *    세션에 하는 일(말 보내기 · 문맥 · 상태 저장 · 세션 파일)은 없다.
  */
@@ -42,7 +42,7 @@ export interface ModalRequest
 {
     readonly toolUseId: string;
     readonly widget: CallWidget;
-    /** 모달에 띄울 화면 프레임. 화면이 주지 않았으면 그 화면의 프레임이다 */
+    /** 모달에 열 화면 프레임. 화면이 주지 않았으면 그 화면의 프레임이다 */
     readonly uri: string;
     readonly params?: unknown;
 }
@@ -82,7 +82,7 @@ const withEntry = <T,>(current: ReadonlyMap<string, T>, key: string, value: T | 
     return next;
 };
 
-/** 대화 칸이 층의 오른쪽 · 아래 끝에서 떨어진 거리(px). 작은 창을 대화 칸 안에 두려고 잰다 */
+/** 대화 칸이 층의 오른쪽 · 아래 끝에서 떨어진 거리(px). 작은 패널을 대화 칸 안에 두려고 측정한다 */
 export interface PaneInsets
 {
     readonly right: number;
@@ -91,7 +91,7 @@ export interface PaneInsets
 
 const NO_INSETS: PaneInsets = { right: 0, bottom: 0 };
 
-/** 사이드 패널의 빈 자리가 층 안에서 차지하는 사각형(px) */
+/** 사이드 패널의 빈 영역이 층 안에서 차지하는 사각형(px) */
 export interface PanelRect
 {
     readonly left: number;
@@ -111,19 +111,19 @@ export interface WidgetHost
 {
     /** 화면이 선 세션. 드라이브의 링크로 연 화면이면 없다 */
     readonly sessionId: string | undefined;
-    /** 화면이 선 자리. 앱에게는 그 자리의 표시 방식(`displayModeOf`)으로 알린다 */
+    /** 화면이 선 위치. 앱에게는 그 위치의 표시 방식(`displayModeOf`)으로 알린다 */
     readonly placeOf: (toolUseId: string) => WidgetPlace;
     readonly setPlace: (toolUseId: string, place: WidgetPlace) => void;
     /** 이 무대에 사이드 패널이 있는가 */
     readonly panelAvailable: boolean;
     /** 사이드 패널에 선 화면 */
     readonly panelWidget: string | undefined;
-    /** 사이드 패널의 빈 자리가 잰 사각형. 사이드 패널이 아직 서지 않았으면 없다 */
+    /** 사이드 패널의 빈 영역이 측정한 사각형. 사이드 패널이 아직 서지 않았으면 없다 */
     readonly panelRect: PanelRect | undefined;
     readonly setPanelRect: (rect: PanelRect | undefined) => void;
-    /** 화면이 마지막으로 저장한 상태. DB 에 닿기 전에 다시 띄운 화면도 이 값으로 연다 */
+    /** 화면이 마지막으로 저장한 상태. DB 에 닿기 전에 다시 연 화면도 이 값으로 연다 */
     readonly states: Map<string, unknown>;
-    /** 읽어 둔 화면 프레임. 화면을 다른 자리로 옮겨 다시 띄울 때 다시 읽지 않는다 */
+    /** 읽어 둔 화면 프레임. 화면을 다른 위치로 옮겨 다시 열 때 다시 읽지 않는다 */
     readonly resources: Map<string, Outcome<WidgetResource>>;
     /** 화면이 받는다고 적은 표시 방식. 비었으면 적지 않은 것이다 */
     readonly acceptedOf: (toolUseId: string) => ReadonlyArray<DisplayMode>;
@@ -135,7 +135,7 @@ export interface WidgetHost
     readonly pickFiles: () => Promise<ReadonlyArray<SessionFile>>;
     /** 바깥 링크를 열지 사람에게 묻는다. 열기를 누르면 `true` */
     readonly confirmLink: (appName: string, url: string) => Promise<boolean>;
-    /** 화면이 정한 「앱에서 열기」 주소. 없으면 단추를 세우지 않는다 */
+    /** 화면이 정한 「앱에서 열기」 주소. 없으면 버튼을 세우지 않는다 */
     readonly openInAppOf: (toolUseId: string) => string | undefined;
     readonly setOpenInApp: (toolUseId: string, href: string | undefined) => void;
     /** 화면 안의 깊이(`history.pushState` 를 몇 번 했는지). 0 보다 크면 「뒤로」를 세운다 */
@@ -146,10 +146,10 @@ export interface WidgetHost
     readonly needConnect: (toolUseId: string) => void;
     /** 크게 보는 화면이 있는가. 입력칸이 그 위로 떠오른다 */
     readonly fullscreen: boolean;
-    /** 층에서 화면이 받은 높이(px). 대화 안에 있거나 아직 재지 않았으면 없다. 바꾸는 함수는 늘 같은 함수다 */
+    /** 층에서 화면이 받은 높이(px). 대화 안에 있거나 아직 측정하지 않았으면 없다. 바꾸는 함수는 항상 같은 함수다 */
     readonly frameHeightOf: (toolUseId: string) => number | undefined;
     readonly setFrameHeight: (toolUseId: string, height: number | undefined) => void;
-    /** 입력칸 자리의 높이(px). 크게 본 화면이 그만큼 아래를 비운다 */
+    /** 입력칸 영역의 높이(px). 크게 본 화면이 그만큼 아래를 비운다 */
     readonly dockHeight: number;
     readonly setDockHeight: (height: number) => void;
     readonly paneInsets: PaneInsets;

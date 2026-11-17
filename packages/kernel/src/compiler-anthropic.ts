@@ -11,7 +11,7 @@ import type { CompilePlace, Compiler, ExtractInput, RewriteInput } from "./memor
  *
  * ⚠ **키는 세션과 같은 길이다**(`config.ts` 의 `sdkEnv`): Console 키면 Anthropic API, 없고 게이트웨이 키가 있으면 Vercel AI Gateway 를 지난다.
  * ⚠ 테스트는 이 파일을 호출하지 않고 가짜 `Compiler` 를 넣는다. 실물 모드의 시계만 이것을 쓴다.
- * ⚠ 모델이 낸 것은 다시 잰다(`planFacts` · `finishedContent`). 여기서는 꼴만 맞춘다.
+ * ⚠ 모델이 낸 것은 다시 검증한다(`planFacts` · `finishedContent`). 여기서는 꼴만 맞춘다.
  * ⚠ 배치 API 는 열린 것으로 둔다. 날것이 많아지면 정리를 모아 배치로 보낸다.
  */
 const DEFAULT_MODEL = { anthropic: "claude-haiku-5-5", gateway: "anthropic/claude-haiku-5.5" } as const;
@@ -49,7 +49,7 @@ const RewriteOutput = Schema.Struct({
 });
 
 /**
- * 사실을 적는 도구. 자리(`place`)는 이번에 보인 자리의 뿌리 가운데서만 선택하게 열거로 묶는다(2026-11-12 실물 확인: 팀 채널의 날것인데 모델이 「프로젝트의 사실」이라며
+ * 사실을 적는 도구. 범위(`place`)는 이번에 보인 범위의 뿌리 가운데서만 선택하게 열거로 묶는다(2026-11-12 실물 확인: 팀 채널의 날것인데 모델이 「프로젝트의 사실」이라며
  * 보이지 않은 `/memories/project` 를 선택해 사실이 모두 버려졌다)
  */
 const extractTool = (roots: ReadonlyArray<string>) => ({
@@ -95,7 +95,7 @@ const REWRITE_TOOL = {
     },
 } as const;
 
-/** 날것의 글이 울타리를 닫지 못하게 한다 */
+/** 날것의 텍스트가 울타리를 닫지 못하게 한다 */
 const fenced = (text: string, tag: "capture" | "profile" = "capture"): string => fence(text, tag);
 
 const placeText = (place: CompilePlace): string =>

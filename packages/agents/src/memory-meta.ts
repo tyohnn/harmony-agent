@@ -1,17 +1,17 @@
 /**
- * 메모리 파일의 머리(2026-11-06, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`). 드라이브 파일 줄의 `meta` 칸에 담는다.
+ * 메모리 파일의 헤더(2026-11-06, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`). 드라이브 파일 줄의 `meta` 칸에 담는다.
  *
  * | 칸 | 어디서 오는가 | 무엇 |
  * |---|---|---|
  * | `name` · `description` | 파일의 frontmatter | 목록에 서는 이름과 언제 읽을지 한 줄 |
- * | `type` | frontmatter | `entity` · `decision` · `project` · `reference` · `feedback`. Living Brain 의 버킷 대신 위계와 이 칸이 갈래를 맡는다 |
+ * | `type` | frontmatter | `entity` · `decision` · `project` · `reference` · `feedback`. Living Brain 의 버킷 대신 위계와 이 칸이 종류를 맡는다 |
  * | `status` | frontmatter | `active` · `contested` · `stale` · `deprecated` · `archived`. 사람이나 정리기가 적는다 |
  * | `pinned` | frontmatter | 고정한 것. 프롬프트 인덱스의 맨 앞에 서고 낡음 처리하지 않는다 |
- * | `lastReferencedAt` | 커널(DB 에만) | 에이전트가 그 파일을 실제로 연 때. 목록에 실리거나 검색에 걸린 것으로는 오르지 않는다 |
- * | `contested` | 정리기(DB 에만) | 새로 배운 것과 적힌 것이 맞지 않은 자리. 사람이 선택할 때까지 남는다 |
+ * | `lastReferencedAt` | 커널(DB 에만) | 에이전트가 그 파일을 실제로 연 때. 목록에 담기거나 검색에 걸린 것으로는 오르지 않는다 |
+ * | `contested` | 정리기(DB 에만) | 새로 배운 것과 적힌 것이 맞지 않은 부분. 사람이 선택할 때까지 남는다 |
  *
  * ⚠ **DB 에만 있는 두 칸은 새 버전을 써도 이어진다**(`nextMeta`). frontmatter 를 읽어 meta 를 새로 적을 때 지난 줄의 두 칸을 옮긴다. 버전이 오를 때마다
- *    읽은 때나 충돌이 사라지면 낡음 판정과 사람의 선택하기가 흔들린다. 충돌을 걷는 길은 사람이 선택하는 것(`settleContest`) 하나다.
+ *    읽은 때나 충돌이 사라지면 낡음 판정과 사람의 선택하기가 흔들린다. 충돌을 없애는 방법은 사람이 선택하는 것(`settleContest`) 하나다.
  */
 export const MEMORY_TYPES = ["entity", "decision", "project", "reference", "feedback"] as const;
 
@@ -21,7 +21,7 @@ export const MEMORY_STATUSES = ["active", "contested", "stale", "deprecated", "a
 
 export type MemoryStatus = (typeof MEMORY_STATUSES)[number];
 
-/** 새로 배운 것과 적힌 것이 맞지 않은 자리 하나. 두 주장과 출처를 다 남긴다 */
+/** 새로 배운 것과 적힌 것이 맞지 않은 부분 하나. 두 주장과 출처를 다 남긴다 */
 export interface ContestedClaim
 {
     readonly id: string;
@@ -79,7 +79,7 @@ export const nextMeta = (previous: MemoryMeta | undefined, written: MemoryMeta):
 /** 에이전트가 그 파일을 실제로 열었다. 읽은 때만 바꾼다 */
 export const touchedMeta = (meta: MemoryMeta | undefined, at: string): MemoryMeta => ({ ...meta, lastReferencedAt: at });
 
-/** 충돌 하나를 걷은 meta. 남은 충돌이 없으면 칸을 비운다 */
+/** 충돌 하나를 없앤 meta. 남은 충돌이 없으면 칸을 비운다 */
 export const settleContest = (meta: MemoryMeta | undefined, contestId: string): MemoryMeta =>
 {
     const { contested, ...rest } = meta ?? {};
@@ -88,7 +88,7 @@ export const settleContest = (meta: MemoryMeta | undefined, contestId: string): 
     return left.length === 0 ? rest : { ...rest, contested: left };
 };
 
-/** 오래 읽히지 않으면 낡은 것이다. 읽은 때가 없으면 고친 때로 잰다 */
+/** 오래 읽히지 않으면 낡은 것이다. 읽은 때가 없으면 고친 때로 계산한다 */
 export const STALE_DAYS = 90;
 
 const DAY_MS = 24 * 60 * 60 * 1000;

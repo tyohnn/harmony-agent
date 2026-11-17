@@ -8,7 +8,7 @@ export interface PropertyListSkeletonProps
     readonly className?: string;
 }
 
-/** 속성 목록이 오기 전의 자리. context 없이 선다 */
+/** 속성 목록이 오기 전의 영역. context 없이 선다 */
 export function PropertyListSkeleton({ rows = 4, labelWidth = 160, className }: PropertyListSkeletonProps)
 {
     return (

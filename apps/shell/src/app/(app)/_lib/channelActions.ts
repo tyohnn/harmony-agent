@@ -26,7 +26,7 @@ import { readRoute } from "./route";
  * (`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 그래서 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라
- *    믿지 않고 창구의 몸으로 실어, 관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
+ *    믿지 않고 창구의 몸에 담아, 관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 같은 경로를 지나게 한다.
  * ⚠ 실패해도 `refresh()` 를 호출한다. 403(구성원이 아님) · 404(없어짐)는 그사이 채널이 바뀌었다는 뜻이라 다시 그려야 맞는다.
  */
 const done = <A>(sent: Sent<A>): Sent<A> =>
@@ -38,7 +38,7 @@ const done = <A>(sent: Sent<A>): Sent<A> =>
 
 const Ok = Schema.Unknown;
 
-/** 브라우저가 보낸 채널의 갈래. 타입이 아니라 값으로 거른다. 모르는 갈래는 창구와 같은 404 다 */
+/** 브라우저가 보낸 채널의 종류. 타입이 아니라 값으로 거른다. 모르는 종류는 창구와 같은 404 다 */
 const Kind = Schema.Literals(["team", "project"]);
 
 const MISSING: Sent<never> = { ok: false, status: 404, error: "채널이 없어요." };
@@ -75,13 +75,13 @@ export async function joinChannelAction(kind: ChannelKind, id: string): Promise<
     return channel === undefined ? MISSING : done(await readRoute(Standing, joinPost, paths.channelJoinApi(channel, id), { method: "POST", params: { kind: channel, id }, body: {} }));
 }
 
-/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(배포)와 팀 정보 창의 「팀원 추가」(나 · 배포)가 호출한다 */
+/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(배포)와 팀 정보 다이얼로그의 「팀원 추가」(나 · 배포)가 호출한다 */
 export async function addTeamMemberAction(teamId: string, member: Actor): Promise<Sent<unknown>>
 {
     return done(await readRoute(Ok, membersPost, paths.teamMembersApi(teamId), { method: "POST", params: { id: teamId }, body: { member } }));
 }
 
-/** 프로젝트를 고정하거나 푼다(머리의 ☆) */
+/** 프로젝트를 고정하거나 푼다(헤더의 ☆) */
 export async function pinProjectAction(projectId: string, pinned: boolean): Promise<Sent<unknown>>
 {
     return done(await readRoute(Ok, projectPatch, paths.projectApi(projectId), { method: "PATCH", params: { id: projectId }, body: { pinned } }));
@@ -114,7 +114,7 @@ export async function removePlanItemAction(kind: ChannelKind, id: string, itemId
 /**
  * 채널의 목적을 저장한다. 그 채널의 구성원(과 조직의 소유자)만 고치고, 200자를 넘으면 400 이다. 답은 저장한 뒤의 목적이다.
  *
- * ⚠ 목적 칸이 답으로 제 상태를 맞추므로 다시 그리지 않는다(채널 본문은 목적을 싣지 않는다).
+ * ⚠ 목적 칸이 답으로 제 상태를 맞추므로 다시 그리지 않는다(채널 본문은 목적을 담지 않는다).
  */
 export async function saveChannelPurposeAction(kind: ChannelKind, id: string, purpose: string): Promise<Sent<ChannelPurpose>>
 {

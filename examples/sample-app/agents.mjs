@@ -1,7 +1,7 @@
 // 본보기 앱의 에이전트 계정(docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md, 개발자 문서
-// docs/developers/에이전트-계정.md). MCP 클라이언트(우리 창)에 일을 시키는 사람이 자기 앱 공간에 그 사람의 에이전트를 구성원으로 들이는 자리다.
+// docs/developers/에이전트-계정.md). MCP 클라이언트(우리 셸)에 일을 시키는 사람이 자기 앱 공간에 그 사람의 에이전트를 구성원으로 들이는 곳이다.
 //
-// | 자리 | 무엇 |
+// | 경로 | 무엇 |
 // |---|---|
 // | `POST /oauth/register` + `Authorization: Bearer <소유자의 토큰>` | 에이전트 등록(RFC 7591 의 처음 접근 토큰). 그 토큰이 `agents.write` 를 담아야 한다. 비밀을 주지 않고 공개 키 주소(`jwks_uri`)를 받는다 |
 // | `DELETE /oauth/register/<번호>` + `Authorization: Bearer <관리 토큰>` | 등록 삭제하기(RFC 7592) |
@@ -17,7 +17,7 @@ export const AGENT_SCOPE = "agents.write";
 
 const CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
-/** 권한마다 토큰에 실을 범위 */
+/** 권한마다 토큰에 담을 범위 */
 const PERMISSIONS = {
     none: { label: "권한 없음", scope: "" },
     read: { label: "카드 보기", scope: "cards.read" },

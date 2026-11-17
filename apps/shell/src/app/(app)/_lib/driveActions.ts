@@ -18,7 +18,7 @@ import type { Sent } from "@/lib/request";
 import { readRoute } from "./route";
 
 /**
- * 드라이브의 바꾸기(Server Action). 파일 칸이 글 파일 · 링크 파일을 쓸 때 호출하고, 끝나면 `refresh()` 로 서버가 목록을 다시 그린다
+ * 드라이브의 바꾸기(Server Action). 파일 칸이 텍스트 파일 · 링크 파일을 쓸 때 호출하고, 끝나면 `refresh()` 로 서버가 목록을 다시 그린다
  * (`.claude/rules/data-fetching.md`).
  *
  * ⚠ 창구의 처리기를 그대로 호출한다(`readRoute`). 공간은 브라우저가 보낸 값이라 먼저 모양을 거르고, 쓸 수 있는지 · 경로 · 크기 · 기준 버전은
@@ -44,9 +44,9 @@ export async function writeDriveFileAction(space: SpaceScope, change: { readonly
 }
 
 /**
- * 메모리 파일의 충돌 하나를 선택한다. `manual` 이면 `text` 가 새 버전의 글이다. 읽기만 하는 사람이 선택하면 403, 이미 선택한 충돌이면 404 다.
+ * 메모리 파일의 충돌 하나를 선택한다. `manual` 이면 `text` 가 새 버전의 내용이다. 읽기만 하는 사람이 선택하면 403, 이미 선택한 충돌이면 404 다.
  *
- * ⚠ 파일의 글이 바뀌므로 끝나면(실패해도) 서버가 메모리 목록과 열린 파일을 다시 그린다.
+ * ⚠ 파일의 내용이 바뀌므로 끝나면(실패해도) 서버가 메모리 목록과 열린 파일을 다시 그린다.
  */
 export async function resolveContestAction(space: SpaceScope, change: { readonly path: string; readonly contest: string; readonly choice: ContestChoice; readonly text?: string }): Promise<Sent<unknown>>
 {

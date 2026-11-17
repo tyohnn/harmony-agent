@@ -8,7 +8,7 @@ import type { GithubApp, GithubDeps, GithubFetch } from "../github-app";
 
 /**
  * 시험용 가짜 깃허브. 앱 JWT 로 설치 토큰을 내고, 설치 토큰으로 저장소 목록 · 저장소 · 커밋 · tar.gz 를 준다. 사람의 `code` 를 사람 토큰으로 바꾸고,
- * 사람 토큰으로 그 사람이 닿는 설치를 준다. 호출한 주소와 머리를 모두 적어 시험이 토큰이 어디로 갔는지 본다.
+ * 사람 토큰으로 그 사람이 닿는 설치를 준다. 호출한 주소와 헤더를 모두 적어 시험이 토큰이 어디로 갔는지 본다.
  *
  * ⚠ JWT 는 앱의 공개 키로 서명을 확인한다. 진짜 깃허브처럼 서명이 틀리면 401 이다.
  */
@@ -66,7 +66,7 @@ const tarballOf = (repository: FakeRepository, sha: string): Uint8Array =>
     }
 };
 
-/** 앱의 키 한 쌍(PEM). e2e 는 창과 가짜 깃허브가 같은 쌍을 나눠 갖도록 밖에서 짓는다 */
+/** 앱의 키 한 쌍(PEM). e2e 는 셸과 가짜 깃허브가 같은 쌍을 나눠 갖도록 밖에서 짓는다 */
 export interface FakeGithubKeys
 {
     readonly privateKey: string;

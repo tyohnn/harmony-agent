@@ -1,7 +1,7 @@
 /**
  * `git diff` 꼴의 패치(드라이브의 변경 사항, `files.changed`)를 파일마다 줄로 나눈다. 「변경 사항」 칸이 tyohnn 의 DiffView 로 그린다.
  *
- * ⚠ 줄 번호는 덩어리 머리(`@@ -a,b +c,d @@`)에서 세기 시작한다. 바이너리 파일은 줄 없이 선다.
+ * ⚠ 줄 번호는 덩어리 헤더(`@@ -a,b +c,d @@`)에서 세기 시작한다. 바이너리 파일은 줄 없이 선다.
  */
 export type PatchLine =
     | { readonly kind: "hunk"; readonly text: string }

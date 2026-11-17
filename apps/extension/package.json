@@ -2,7 +2,7 @@
     "name": "@os-playground/extension",
     "version": "0.0.1",
     "private": true,
-    "//": "사람의 브라우저를 에이전트에게 잇는 Chrome 확장(2026-11-09). 창이 낸 잇기 열쇠로 명령을 꺼내 「OS Playground」 탭 묶음에서 한다. 규약은 CLAUDE.md.",
+    "//": "사람의 브라우저를 에이전트에게 잇는 Chrome 확장(2026-11-09). 셸이 낸 잇기 열쇠로 명령을 꺼내 「OS Playground」 탭 그룹에서 한다. 규약은 CLAUDE.md.",
     "scripts": {
         "build": "node build.mjs",
         "typecheck": "tsc --noEmit",

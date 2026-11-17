@@ -3,8 +3,8 @@ import type { WidgetShareOutcome } from "@os-playground/kernel";
 /**
  * 앱 화면 공유의 창구들이 함께 쓰는 답(2026-11-10, 3a). 커널의 결과를 HTTP 로 옮긴다.
  *
- * ⚠ 볼 수 없는 세션 · 남의 조직의 공유는 늘 404 다(`missing`). 거부와 부재를 구분하지 않는다. 남이 만든 공유를 끝내면 403 이다.
- * ⚠ DM · 비공개 채널의 화면을 확인 없이 공유하면 409 와 `reason: "needs-confirm"` 이다. 창이 확인을 받고 `confirm: true` 로 다시 보낸다.
+ * ⚠ 볼 수 없는 세션 · 남의 조직의 공유는 항상 404 다(`missing`). 거부와 부재를 구분하지 않는다. 남이 만든 공유를 끝내면 403 이다.
+ * ⚠ DM · 비공개 채널의 화면을 확인 없이 공유하면 409 와 `reason: "needs-confirm"` 이다. 셸이 확인을 받고 `confirm: true` 로 다시 보낸다.
  * ⚠ 조직 소유자가 공개 링크를 막았으면 켜기는 409 와 `reason: "public-links-off"` 다(7단계).
  */
 export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): Response =>
@@ -32,7 +32,7 @@ export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): 
 };
 
 /**
- * 공개 링크의 답과 쪽에 거는 머리(3b). 저장하지 않고, 검색에 싣지 않으며, 다른 출처로 가는 요청에 주소(키)를 싣지 않는다.
+ * 공개 링크의 답과 페이지에 거는 헤더(3b). 저장하지 않고, 검색에 노출하지 않으며, 다른 출처로 가는 요청에 주소(키)를 담지 않는다.
  * 쪽(`/p/[token]`)에는 `next.config.ts` 가 같은 값을 건다
  */
 export const PUBLIC_HEADERS: Readonly<Record<string, string>> = {

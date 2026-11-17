@@ -7,7 +7,7 @@ import { OpenRule, validMediaPattern, validOpenPattern } from "./link";
  *
  * ⚠ **MCP 서버는 ChatGPT 와 Claude 에 붙이던 것을 그대로 쓴다.** 도구의 `_meta.ui.resourceUri`(MCP Apps)나
  *    `openai/outputTemplate`(ChatGPT)이 화면 프레임을 가리키면 그 화면이 세션 안에 선다. 여기서 더 적는 것은 우리가 주는 둘이다.
- *    - 웹훅(`webhook`): DB 에 이벤트가 덧붙을 때 종류와 번호만 실어 보낸다. 내용은 앱이 읽기 API 로 가져간다(`webhooks.ts`).
+ *    - 웹훅(`webhook`): DB 에 이벤트가 덧붙을 때 종류와 번호만 담아 보낸다. 내용은 앱이 읽기 API 로 가져간다(`webhooks.ts`).
  *    - 권한(`permissions`): 읽기 API 가 돌려주는 범위와 화면이 할 수 있는 일을 정한다.
  * ⚠ **훅은 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어(승인 · 녹화)에만 쓴다. 앱이 필요한 것은 DB 에 쌓인 대화다.
  * ⚠ 앱 번호는 클로드 코드의 도구 이름(`mcp__<번호>__<도구>`)에 그대로 들어간다. 그래서 소문자 · 숫자 · 하이픈만 받는다.
@@ -31,7 +31,7 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  * | `notify` | 조직 사람들의 받은편지함에 알림을 올린다(9단계) |
  * | `schedule` | 앱을 호출한 배포를 정한 때에 한 번 실행한다(9단계) |
  * | `agent.wake` | 앱의 MCP Events 로 배포를 실행한다(8b). 사람이 배포마다 받을 이벤트를 선택해 구독해야 실행하고, 없으면 구독하지 못한다 |
- * | `drive.open` | 드라이브의 링크 가운데 매니페스트의 `opens` 에 맞는 것을 그 앱의 화면으로 연다(2026-11-06). 앱 API 가 아니라 창이 여는 일이다 |
+ * | `drive.open` | 드라이브의 링크 가운데 매니페스트의 `opens` 에 맞는 것을 그 앱의 화면으로 연다(2026-11-06). 앱 API 가 아니라 셸이 여는 일이다 |
  *
  * ⚠ **매니페스트의 권한은 청하는 것이고, 앱이 갖는 것은 사람이 설치할 때 동의한 것이다**(`consent.ts`). 어느 권한이 어느 API 를
  *    허용하는지도 그 파일이 정한다.
@@ -59,13 +59,13 @@ export const AppManifest = Schema.Struct({
     permissions: Schema.Array(AppPermission),
     /**
      * 서버가 OAuth 로 지켜질 때 인가 서버에 미리 등록해 받은 클라이언트 번호(7b-2). 없으면 CIMD 나 동적 등록으로 번호를 얻는다.
-     * 비밀은 받지 않는다. 우리 창은 공개 클라이언트다.
+     * 비밀은 받지 않는다. 우리 셸은 공개 클라이언트다.
      */
     oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String })),
     /**
      * 에이전트의 계정을 받는다(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 적으면 조직 소유자가 「내 연결」로 맺은
-     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 키로 서명한
-     * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(창이 링크로 건다).
+     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 담아 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 키로 서명한
+     * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(셸이 링크로 건다).
      */
     agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),
     /**

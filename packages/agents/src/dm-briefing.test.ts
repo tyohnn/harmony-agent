@@ -19,7 +19,7 @@ describe("DM 의 끝난 스레드 알림", () =>
         expect(dmPendingNotes([...events, { kind: "user.said", text: "다음" }])).toEqual([]);
     });
 
-    it("DM 세션의 브리핑은 끝난 스레드마다 제목 · 결과 · 마지막 답을 싣고, 알림이 없으면 서지 않는다", () =>
+    it("DM 세션의 브리핑은 끝난 스레드마다 제목 · 결과 · 마지막 답을 담고, 알림이 없으면 서지 않는다", () =>
     {
         const briefing = composeDmBriefing({ notes: [note("a", "표지 고치기")], tools: ["mcp__os__thread_open"] });
 

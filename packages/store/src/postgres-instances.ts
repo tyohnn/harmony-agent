@@ -7,7 +7,7 @@ import { iso, type Database } from "./postgres-db";
  * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b) · 들어오는 웹훅의 비밀이 여기 있다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
- * ⚠ 배포가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
+ * ⚠ 배포가 새로 가리키는 환경(고용 · 수정)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
  * ⚠ 같은 예약 시각 · 같은 웹훅 이벤트 번호의 실행은 부분 유일 색인이 한 번만 받는다(`on conflict do nothing`). 실행하는 쪽이 둘이어도
  *    한쪽만 실행을 잡고 세션을 연다.
  */
@@ -57,7 +57,7 @@ const toInstance = (row: InstanceRow): Instance => ({
     hiredAt: iso(row.hired_at),
     ...(row.agent_version === null ? {} : { agentVersion: row.agent_version }),
     ...(row.initial_message === null ? {} : { initialMessage: row.initial_message }),
-    // ⚠ numeric 은 글로 온다. 돈은 소수 넷째 자리까지 둔다
+    // ⚠ numeric 은 문자열로 온다. 돈은 소수 넷째 자리까지 둔다
     ...(row.budget_usd === null ? {} : { budgetUsd: Number(row.budget_usd) }),
     ...(row.schedule === null ? {} : { schedule: row.schedule }),
     status: row.status,

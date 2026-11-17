@@ -25,22 +25,22 @@ import { BrowserTabs } from "./BrowserTabs";
 import { useBrowserStream, type StreamPhase } from "./useBrowserStream";
 
 /**
- * 「브라우저」 사이드 패널(13b). 세션의 자리(배포 × 자리)의 샌드박스에 뜬 브라우저를 비춘다. 사람과 에이전트, 그리고 이 세션을 보는 사람이 같은 브라우저를 본다
+ * 「브라우저」 사이드 패널(13b). 세션의 자리(배포 × 자리)의 샌드박스에서 실행되는 브라우저를 비춘다. 사람과 에이전트, 그리고 이 세션을 보는 사람이 같은 브라우저를 본다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
- * ⚠ 띠는 늘 선다. 여기서 로그인한 계정은 에이전트와 이 세션을 보는 사람도 쓴다는 것을 사람이 알고 써야 한다.
- * ⚠ 주소 줄 · 띠 · 화면의 프레임은 열리는 중에도, 켤 수 없을 때도 같다. 이유는 화면 자리에 선다.
+ * ⚠ 띠는 항상 선다. 여기서 로그인한 계정은 에이전트와 이 세션을 보는 사람도 쓴다는 것을 사람이 알고 써야 한다.
+ * ⚠ 주소 줄 · 띠 · 화면의 프레임은 열리는 중에도, 켤 수 없을 때도 같다. 이유는 화면 영역에 선다.
  * ⚠ 「새 탭으로 열기」는 사람의 브라우저로 여는 것이라 자리의 브라우저의 로그인을 잇지 않는다.
- * ⚠ 스트림 잇기와 입력의 좌표는 `useBrowserStream` 이 한다. 프레임은 AI Elements 의 Web Preview 이고 화면 자리에 iframe 대신 캔버스를 둔다.
+ * ⚠ 스트림 잇기와 입력의 좌표는 `useBrowserStream` 이 한다. 프레임은 AI Elements 의 Web Preview 이고 화면 영역에 iframe 대신 캔버스를 둔다.
  * ⚠ 생김새는 클로드 데스크톱 앱의 브라우저 사이드 패널을 따른다(2026-11-09 화면 사진): 탭 줄 · 뒤로 · 앞으로 · 새로고침 · 「URL 입력」 · 빈 탭의 안내. 콘솔은 ⋯ 메뉴가 연다.
- * ⚠ 뒤로 · 앞으로 · 탭은 스트림에 그런 말이 없어 창구로 커널에 시킨다(agent-browser 의 `back` · `forward` · `tab`). 하는 동안 새로고침 단추가 스피너가 된다.
+ * ⚠ 뒤로 · 앞으로 · 탭은 스트림에 그런 말이 없어 창구로 커널에 시킨다(agent-browser 의 `back` · `forward` · `tab`). 하는 동안 새로고침 버튼이 스피너가 된다.
  * ⚠ 「새로고침」은 지금 주소를 다시 연다.
  */
 const NOTICE = "에이전트와 이 세션을 보는 사람이 함께 쓰는 브라우저예요. 여기서 로그인하면 그 계정을 모두 함께 써요.";
 
 const CONSOLE_LABELS = { title: "콘솔", empty: "아직 기록이 없어요." };
 
-/** 빈 탭의 안내. 스트림이 이어졌고 빈 쪽일 때만 화면 자리에 선다 */
+/** 빈 탭의 안내. 스트림이 이어졌고 빈 페이지일 때만 화면 영역에 선다 */
 function BlankPage()
 {
     return (
@@ -62,7 +62,7 @@ function BrowserConsole({ logs }: { readonly logs: ReadonlyArray<WebPreviewLog> 
     return consoleOpen ? <WebPreviewConsole logs={logs} labels={CONSOLE_LABELS} formatTime={consoleClock} /> : null;
 }
 
-/** 화면 자리에 겹쳐 서는 것. 열리는 중 · 첫 프레임을 기다리는 중 · 닫혔거나 켤 수 없는 이유 */
+/** 화면 영역에 겹쳐 서는 것. 열리는 중 · 첫 프레임을 기다리는 중 · 닫혔거나 켤 수 없는 이유 */
 function Overlay({ phase, frames, onReconnect }: { readonly phase: StreamPhase; readonly frames: number; readonly onReconnect: () => void })
 {
     if (phase.kind === "opening" || (phase.kind === "live" && frames === 0))
@@ -136,7 +136,7 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
 
     const onKey = (eventType: "keyDown" | "keyUp") => (event: KeyboardEvent<HTMLCanvasElement>): void =>
     {
-        // Tab 과 화살표 · 글자 키가 창이 아니라 자리의 브라우저로 가게 막는다. Escape 는 사이드 패널을 빠져나가게 둔다
+        // Tab 과 화살표 · 글자 키가 셸이 아니라 자리의 브라우저로 가게 막는다. Escape 는 사이드 패널을 빠져나가게 둔다
         if (event.key === "Escape")
         {
             return;
@@ -155,7 +155,7 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
 
         setNotice(null);
 
-        // ⚠ 아직 이어지지 않았으면(열리는 중 · 끊김 · 실패) 따로 보내지 않고 주소를 다시 잇기에 싣는다. 열리는 중이면 앞선 열기는 답만 버리고,
+        // ⚠ 아직 이어지지 않았으면(열리는 중 · 끊김 · 실패) 따로 보내지 않고 주소를 다시 잇기에 담는다. 열리는 중이면 앞선 열기는 답만 버리고,
         //    두 열기는 커널이 자리마다 줄 세워 설치는 한 번만 실행된다
         if (stream.phase.kind !== "live")
         {

@@ -12,7 +12,7 @@ import { versionOption } from "./skillText";
 /**
  * 스킬의 「내용」 탭(2026-11-08). 위에 버전 선택(「v3 · 지금」, 새것이 위), 아래에 왼쪽 파일 나무와 오른쪽 파일 보기.
  *
- * ⚠ 처음에는 지금 버전을 편다(승인한 버전이 없으면 가장 새 버전). 선택한 버전을 앞 버전과 견준 바뀜이 나무에 달린다.
+ * ⚠ 처음에는 지금 버전을 편다(승인한 버전이 없으면 가장 새 버전). 선택한 버전을 앞 버전과 비교한 바뀜이 나무에 달린다.
  */
 export function SkillContentTab({ detail }: { readonly detail: SkillDetail })
 {

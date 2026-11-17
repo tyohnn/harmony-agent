@@ -13,7 +13,7 @@ const existing: StoredEnvironmentSecrets = {
 
 describe("환경의 비밀", () =>
 {
-    it("밖으로 내는 모양에는 값도 봉인한 글도 없다", () =>
+    it("밖으로 내는 모양에는 값도 봉인한 텍스트도 없다", () =>
     {
         expect(secretsView(existing)).toEqual({ env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] });
         expect(secretsView(undefined)).toEqual({ env_vars: [], network: [] });
@@ -28,7 +28,7 @@ describe("환경의 비밀", () =>
         ]);
     });
 
-    it("셸의 이름 모양 · 실행기가 쓰는 이름 · 겹친 이름과 호스트(와일드카드는 받지 않는다) · 헤더 모양 · 값 길이 · 줄 수를 잰다", () =>
+    it("셸의 이름 모양 · 실행기가 쓰는 이름 · 겹친 이름과 호스트(와일드카드는 받지 않는다) · 헤더 모양 · 값 길이 · 줄 수를 검사한다", () =>
     {
         const issues = secretIssues({
             env_vars: [{ name: "1BAD", value: "x" }, { name: "PATH", value: "x" }, { name: "OS_PLAYGROUND_TOKEN", value: "x" }, { name: "A", value: "x" }, { name: "A", value: "x" }, { name: "LONG", value: "가".repeat(8193) }],
@@ -50,7 +50,7 @@ describe("환경의 비밀", () =>
         expect(secretIssues({ env_vars: Array.from({ length: SECRETS_LIMIT + 1 }, (_, index) => ({ name: `V${index}`, value: "x" })), network: [] }, validHost)).toEqual([{ kind: "too_many_secrets", at: "secrets.env_vars" }]);
     });
 
-    it("봉인은 값이 있는 줄만 줄의 자리로 봉인하고, 비운 줄은 지금 글을 옮기며, 초안에 없는 줄은 빠진다. 헤더는 비우면 Authorization 이고 호스트는 소문자다", () =>
+    it("봉인은 값이 있는 줄만 줄의 위치로 봉인하고, 비운 줄은 지금 텍스트를 옮기며, 초안에 없는 줄은 빠진다. 헤더는 비우면 Authorization 이고 호스트는 소문자다", () =>
     {
         const slots: Array<string> = [];
         const sealed = sealSecrets(
@@ -82,7 +82,7 @@ describe("환경의 비밀", () =>
         expect(secretsChanged({ ...same, network: [{ host: "api.github.com", header: "X-Token" }] }, existing)).toBe(true);
     });
 
-    it("세션에 실을 때도 같은 규칙이다: 실행기 · 클로드 코드가 쓰는 이름(CLAUDE_ 포함)과 와일드카드 호스트는 싣지 않는다", () =>
+    it("세션에 담을 때도 같은 규칙이다: 실행기 · 클로드 코드가 쓰는 이름(CLAUDE_ 포함)과 와일드카드 호스트는 담지 않는다", () =>
     {
         expect(envNameUsable("MY_API_KEY")).toBe(true);
         expect(["CLAUDE_CONFIG_DIR", "ANTHROPIC_CUSTOM_HEADERS", "OS_PLAYGROUND_X", "NODE_OPTIONS", "1BAD"].some(envNameUsable)).toBe(false);
@@ -90,7 +90,7 @@ describe("환경의 비밀", () =>
         expect(secretHostUsable("*.vercel.app", validHost)).toBe(false);
     });
 
-    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 만든 사람이 없는 환경은 소유자만, 사람 없이 실행되는 길은 아무도 바꾸지 못한다", () =>
+    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 만든 사람이 없는 환경은 소유자만, 사람 없이 실행되는 경로는 아무도 바꾸지 못한다", () =>
     {
         expect(canEditSecrets({ userId: "u1", role: "owner" }, "u2")).toBe(true);
         expect(canEditSecrets({ userId: "u2", role: "member" }, "u2")).toBe(true);

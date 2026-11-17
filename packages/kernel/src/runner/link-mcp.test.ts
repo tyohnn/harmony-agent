@@ -24,8 +24,8 @@ import type { SdkQuery, SdkSession } from "./sdk";
 import type { FromRunner } from "./wire";
 
 /**
- * 연결로 잇는 MCP 서버(`link-mcp.ts` · `../system-tools/link.ts`). 클로드 코드 자리에 SDK 처럼 서버의 `connect(전송)` 을 호출하는 가짜를 두고, 클로드 코드의
- * MCP 말이 실행기 → 연결 → 서버의 `os` 서버로 가서 답이 같은 길로 돌아오는지, 그 길 어디에도 키가 없는지를 잰다. 모델은 호출하지 않는다.
+ * 연결로 잇는 MCP 서버(`link-mcp.ts` · `../system-tools/link.ts`). 클로드 코드 대신 SDK 처럼 서버의 `connect(전송)` 을 호출하는 가짜를 두고, 클로드 코드의
+ * MCP 메시지가 실행기 → 연결 → 서버의 `os` 서버로 가서 답이 같은 경로로 돌아오는지, 그 경로 어디에도 키가 없는지를 확인한다. 모델은 호출하지 않는다.
  */
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-link-"));
@@ -91,7 +91,7 @@ class CliSide implements Transport
 
 const isSdkServer = (server: McpServerConfig | undefined): server is Extract<McpServerConfig, { type: "sdk" }> => server?.type === "sdk";
 
-/** 클로드 코드 자리. `os` 서버에 붙어 처음 말과 도구 호출 하나를 보내고 답을 기다린 뒤 결과로 끝난다. 받은 옵션과 답을 밖에 남긴다 */
+/** 클로드 코드 대역. `os` 서버에 붙어 처음 말과 도구 호출 하나를 보내고 답을 기다린 뒤 결과로 끝난다. 받은 옵션과 답을 밖에 남긴다 */
 const cliCalling = (call: JSONRPCMessage, seen: { options?: Parameters<SdkQuery>[0]["options"]; answers?: ReadonlyArray<JSONRPCMessage> }): SdkQuery => (params): SdkSession =>
 {
     seen.options = params.options;
@@ -115,14 +115,14 @@ const cliCalling = (call: JSONRPCMessage, seen: { options?: Parameters<SdkQuery>
         yield result;
     };
 
-    return Object.assign(run(), { interrupt: async () => undefined, stopTask: async () => undefined, getContextUsage: async () => { throw new Error("재지 않는다"); } });
+    return Object.assign(run(), { interrupt: async () => undefined, stopTask: async () => undefined, getContextUsage: async () => { throw new Error("측정하지 않는다"); } });
 };
 
 const callEcho = (toolUseId: string, word: string): JSONRPCMessage => ({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "test_echo", arguments: { word }, _meta: { "claudecode/toolUseId": toolUseId } } });
 
 describe("연결로 잇는 os 서버", () =>
 {
-    it("클로드 코드의 MCP 말은 실행기의 연결을 지나 서버의 os 서버에 닿고 답이 같은 길로 돌아온다. 실행기의 환경에도 명세에도 os 키가 없다", async () =>
+    it("클로드 코드의 MCP 메시지는 실행기의 연결을 지나 서버의 os 서버에 닿고 답이 같은 경로로 돌아온다. 실행기의 환경에도 명세에도 os 키가 없다", async () =>
     {
         const sessionId = await sessionInLedger(config, "i1");
         const opened = await openSystemTurn({ caller: { sessionId, instanceId: "i1" }, tools: [echo], config });

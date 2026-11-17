@@ -4,7 +4,7 @@ import { createPublicKey, randomBytes, verify } from "node:crypto";
  * 시험 인가 서버의 에이전트 창구(2026-11-06). `oauth-app.ts` 가 쓴다. 앱의 소유자가 자기 토큰(등록 범위를 담은)으로 에이전트를 등록하고(RFC 7591 의
  * 처음 접근 토큰), 에이전트는 등록한 공개 키로 서명한 증서로 토큰을 받으며(`client_credentials` + `private_key_jwt`), 관리 토큰으로 등록을 삭제한다(RFC 7592).
  *
- * ⚠ 등록은 비밀을 주지 않고 공개 키 주소만 받는다. 키는 테스트가 넘긴 `jwks` 로 그 주소에서 찾는다(커널 테스트에는 창이 떠 있지 않다).
+ * ⚠ 등록은 비밀을 주지 않고 공개 키 주소만 받는다. 키는 테스트가 넘긴 `jwks` 로 그 주소에서 찾는다(커널 테스트에는 셸이 실행되고 있지 않다).
  */
 type Jwks = { readonly keys: ReadonlyArray<Readonly<Record<string, string>>> };
 

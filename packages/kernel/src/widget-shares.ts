@@ -17,7 +17,7 @@ import { withSessionCredentials } from "./session-spec";
  *    화면은 `missing` 이다. 쓰기 권한(채널의 구성원)은 묻지 않는다. 공유는 그 대화에 무언가를 남기지 않는다.
  * ⚠ **공유는 복사본이다.** 만들 때 화면의 프레임(HTML)을 앱 서버에서 한 번 읽고 도구 입력 · 결과 · 화면 상태와 함께 둔다. 공유를 볼 때는 DB 만 읽고 앱 서버를
  *    호출하지 않는다. 원래 세션이 이어지거나 삭제돼도, 앱을 삭제해도 공유한 모습 그대로다.
- * ⚠ **조직보다 좁은 자리(DM · 비공개 채널)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
+ * ⚠ **조직보다 좁은 범위(DM · 비공개 채널)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
  *    화면의 내용을 보게 되기 때문이다.
  * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 만든 사람이 조직에서 빠지면 `missing` 이다.
  *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canManageShare`).
@@ -177,7 +177,7 @@ export const revokeShare = async (shareId: string, config: KernelConfig): Promis
 };
 
 /**
- * 조직의 공유 목록의 한 줄(5단계). 원래 대화의 번호(`sessionId`)는 호출한 사람이 그 세션을 볼 수 있을 때만 싣는다
+ * 조직의 공유 목록의 한 줄(5단계). 원래 대화의 번호(`sessionId`)는 호출한 사람이 그 세션을 볼 수 있을 때만 담는다
  */
 export interface SharedWidgetRow
 {
@@ -195,9 +195,9 @@ export interface SharedWidgetRow
 /**
  * 조직의 공유 목록(5단계). 같은 조직의 구성원이면 누구나 본다. 공유는 같은 조직 누구나 링크로 보므로 목록도 같다(사람이 고름).
  *
- * ⚠ 만든 사람이 조직에서 빠진 공유는 싣지 않는다(`creatorIn`, 링크와 같은 수명이다). 볼 수 없는 대화(남의 DM · 들어가지 않은 비공개 채널)의
- *    공유도 싣지 않는다(만든 사람 자신의 것과 세션을 삭제한 공유는 싣는다).
- * ⚠ 원래 대화의 번호는 그 세션을 볼 수 있을 때만 싣는다(`visibleRecords`). 남의 DM · 들어가지 않은 비공개 채널 · 삭제한 세션은 번호도 싣지 않는다.
+ * ⚠ 만든 사람이 조직에서 빠진 공유는 담지 않는다(`creatorIn`, 링크와 같은 수명이다). 볼 수 없는 대화(남의 DM · 들어가지 않은 비공개 채널)의
+ *    공유도 담지 않는다(만든 사람 자신의 것과 세션을 삭제한 공유는 담는다).
+ * ⚠ 원래 대화의 번호는 그 세션을 볼 수 있을 때만 담는다(`visibleRecords`). 남의 DM · 들어가지 않은 비공개 채널 · 삭제한 세션은 번호도 담지 않는다.
  *    세션은 줄마다 나란히 읽고, 줄은 `WIDGET_SHARE_LIST_MAX` 까지다.
  */
 export const sharedWidgets = async (config: KernelConfig): Promise<ReadonlyArray<SharedWidgetRow>> =>
@@ -220,8 +220,8 @@ export const sharedWidgets = async (config: KernelConfig): Promise<ReadonlyArray
     const standing = new Set(records.flatMap((record) => (record === undefined ? [] : [record.id])));
     const visible = new Set((await visibleRecords(records.filter((record) => record !== undefined), config)).map((record) => record.id));
     const owner = config.principal.kind === "person" && config.principal.role === "owner";
-    // ⚠ 볼 수 없는 대화(남의 DM · 들어가지 않은 비공개 채널)의 공유는 싣지 않는다. 링크로는 열리지만, 목록이 링크를 모르는 사람에게
-    //    숨은 대화의 화면을 드러내지 않게 한다(보안 리뷰, 사람이 고름). 만든 사람 자신과 세션을 삭제한 공유는 싣는다
+    // ⚠ 볼 수 없는 대화(남의 DM · 들어가지 않은 비공개 채널)의 공유는 담지 않는다. 링크로는 열리지만, 목록이 링크를 모르는 사람에게
+    //    숨은 대화의 화면을 드러내지 않게 한다(보안 리뷰, 사람이 고름). 만든 사람 자신과 세션을 삭제한 공유는 담는다
     const listed = live.filter(({ share }) => share.createdBy === person.userId || !standing.has(share.sessionId) || visible.has(share.sessionId));
 
     return listed.map(({ share, name }) => ({

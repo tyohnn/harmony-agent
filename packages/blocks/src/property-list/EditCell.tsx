@@ -41,20 +41,20 @@ import type {
 } from "./types";
 
 /**
- * 그 자리에서 고치는 칸들.
+ * 그 위치에서 고치는 칸들.
  *
  * ⚠ **읽는 모양과 고치는 모양의 높이가 같다.** 다르면 누를 때마다 아래가 밀려서, 칸 셋을
- * 잇따라 고치는 동안 눈이 따라가야 할 자리가 계속 움직인다. 그래서 읽는 자리도 고치는 자리도
+ * 잇따라 고치는 동안 눈이 따라가야 할 위치가 계속 움직인다. 그래서 읽는 위치도 고치는 위치도
  * 같은 높이(`--control-height-sm`)를 쓴다.
  *
- * ⚠ **저장 단추가 없다.** 벗어나면 저장하고 Esc 로 되돌린다. 단추를 두면 「고치기」 모드가
+ * ⚠ **저장 버튼이 없다.** 벗어나면 저장하고 Esc 로 되돌린다. 버튼을 두면 「고치기」 모드가
  * 다시 생기고, 칸 하나를 고치려고 모드를 여닫는 일이 남는다.
  */
 
-/** 읽는 자리와 고치는 자리가 나눠 쓰는 높이. 3층의 컨트롤 높이를 그대로 읽는다 */
+/** 읽는 칸과 고치는 칸이 나눠 쓰는 높이. 3층의 컨트롤 높이를 그대로 읽는다 */
 const CELL_HEIGHT = "min-h-(--control-height-sm)";
 
-/** 누르면 고쳐지는 자리. 배경만으로 「여기는 누른다」를 말한다 */
+/** 누르면 고쳐지는 칸. 배경만으로 「여기는 누른다」를 말한다 */
 function ReadTrigger(
     { label, children, ...props }: Readonly<{ label: string }> & React.ComponentProps<"button">,
 )
@@ -95,7 +95,7 @@ function OptionLabel({ option }: Readonly<{ option: PropertyOption }>)
     );
 }
 
-/** ① 글 · 수 — 누르면 테두리 없는 칸이 그 자리에 선다 */
+/** ① 텍스트 · 수 — 누르면 테두리 없는 칸이 그 위치에 선다 */
 export function TextCell(
     { edit, label, text, children }: Readonly<{
         edit: TextEdit;
@@ -288,8 +288,8 @@ export function SelectCell(
 /**
  * ④ 여럿 선택 — 칩과 더하기.
  *
- * ⚠ **값을 칩으로 그리는 것은 이 칸뿐이다.** 나머지 갈래는 `Property.value` 가 그려 둔 것을
- * 그대로 들고 서는데, 여기는 하나씩 빼는 자리가 칩마다 있어야 해서 블록이 직접 그린다.
+ * ⚠ **값을 칩으로 그리는 것은 이 칸뿐이다.** 나머지 종류는 `Property.value` 가 그려 둔 것을
+ * 그대로 들고 서는데, 여기는 하나씩 빼는 부분이 칩마다 있어야 해서 블록이 직접 그린다.
  */
 export function MultiCell(
     { edit, label, text }: Readonly<{ edit: MultiEdit; label: string; text: PropertyListLabels }>,
@@ -351,8 +351,8 @@ export function MultiCell(
 /**
  * ⑤ 전이 — 허용된 곳만 서고 사유를 받는다.
  *
- * ⚠ **선택하는 것이 곧 확정이다.** 확인 단추를 두면 그것이 저장 단추가 되고, 규칙 하나가 이 칸에서만
- * 깨진다. 사유를 반드시 받는 전이는 사유를 적기 전까지 갈 곳이 눌리지 않는다 — 단추를 잠그는
+ * ⚠ **선택하는 것이 곧 확정이다.** 확인 버튼을 두면 그것이 저장 버튼이 되고, 규칙 하나가 이 칸에서만
+ * 깨진다. 사유를 반드시 받는 전이는 사유를 적기 전까지 갈 곳이 눌리지 않는다 — 버튼을 잠그는
  * 대신 갈 곳을 잠근다.
  */
 export function TransitionCell(

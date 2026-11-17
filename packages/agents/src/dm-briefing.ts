@@ -6,11 +6,11 @@ import { roughTokens } from "./channel-memory";
 /**
  * DM 과 DM 스레드의 브리핑(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
- * - DM 세션: 아직 전하지 않은 끝난 스레드의 알림(`channel.noted`)을 싣는다.
- * - DM 스레드의 첫 턴: 어느 DM 에서 맡은 일인지와, 마치면 `thread.done` 으로 끝낸다는 것을 싣는다.
+ * - DM 세션: 아직 전하지 않은 끝난 스레드의 알림(`channel.noted`)을 담는다.
+ * - DM 스레드의 첫 턴: 어느 DM 에서 맡은 일인지와, 마치면 `thread.done` 으로 끝낸다는 것을 담는다.
  *
  * ⚠ **아직 전하지 않은 알림은 마지막 사람의 메시지 뒤에 쌓인 것이다.** 채널 세션은 마지막 브리핑 뒤로 세지만, 브리핑은 실물 턴에만 서서 재생에서는
- *    알림이 늘 남고 실행하기가 되풀이된다. 사람의 메시지(실행하는 말 포함)가 든 턴은 그 앞의 알림을 브리핑으로 받는다.
+ *    알림이 항상 남고 실행하기가 되풀이된다. 사람의 메시지(실행하는 말 포함)가 든 턴은 그 앞의 알림을 브리핑으로 받는다.
  */
 type Note = Extract<SessionEvent, { kind: "channel.noted" }>;
 
@@ -39,7 +39,7 @@ const noteLines = (note: SessionEvent): ReadonlyArray<string> =>
             ...(note.error === undefined ? [] : [`  실패: ${note.error}`]),
         ];
 
-/** 그 턴에 붙일 브리핑. 실을 것이 없으면 `undefined` 다 */
+/** 그 턴에 붙일 브리핑. 담을 것이 없으면 `undefined` 다 */
 export const composeDmBriefing = (input: DmBriefingInput): Briefing | undefined =>
 {
     const thread = input.thread?.first === true

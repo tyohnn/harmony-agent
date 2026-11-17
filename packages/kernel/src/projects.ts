@@ -16,7 +16,7 @@ import { type OutgoingMessage } from "./turns";
  * ⚠ **코디네이터에게 한 말은 프로젝트 채널의 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다(`tellCoordinator`, 2026-11-06).**
  *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 DB 에만 남고,
  *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
- * ⚠ **프로젝트는 늘 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
+ * ⚠ **프로젝트는 항상 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
  *    선택할 출처로만 적는다. 코디네이터는 선택하지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
  *    바꿀 때는 참여한 에이전트 가운데서 선택한다. 팀 없이도 열 수 있고(2026-11-09) 그때는 조직의 에이전트(배포)를 코디네이터로 꼭 선택해야 한다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` · `2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
@@ -131,7 +131,7 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
  */
 /**
  * 프로젝트의 코디네이터를 바꾼다. 그 프로젝트 공간에 쓸 수 있는 사람만 바꾼다(`canEditPurpose` 와 같은 판정, 보안 리뷰 2026-11-06). 코디네이터만
- * 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 실릴 글을 선택할 수 있게 된다.
+ * 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 담길 텍스트를 선택할 수 있게 된다.
  */
 export const setProjectCoordinator = async (id: string, coordinator: Actor, config: KernelConfig): Promise<Project | "human" | "outsider" | "not-member" | undefined> =>
 {
@@ -209,7 +209,7 @@ const reportText = (thread: SessionSummary): string | undefined =>
  * 코디네이터의 대화. 사람이 한 말과 스레드마다의 마지막 소식을 시각 차례로 늘어놓는다.
  *
  * ⚠ 스레드마다 지금 상태의 소식 하나만 선다. 실행되는 중인 스레드는 소식이 없다.
- * ⚠ 소식의 글은 스레드 이름 뒤에 붙는다. 이름이 어떤 글자로 끝나도 조사가 맞도록 「스레드가」로 잇는다(화면은 이름을 「」로 감싼다).
+ * ⚠ 소식의 텍스트는 스레드 이름 뒤에 붙는다. 이름이 어떤 글자로 끝나도 조사가 맞도록 「스레드가」로 잇는다(화면은 이름을 「」로 감싼다).
  */
 export const coordinatorLines = (project: Project, threads: ReadonlyArray<SessionSummary>): ReadonlyArray<CoordinatorLine> =>
 {

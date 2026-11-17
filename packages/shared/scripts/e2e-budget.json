@@ -1,7 +1,7 @@
 {
     "apps/console/e2e/developer.spec.ts": {
         "tests": 5,
-        "why": "B2: 콘솔의 「연결하기」가 개발자의 인가 서버(본보기 앱)를 지나 콘솔의 콜백으로 돌아와 도구 표가 차는 여러 단계의 브라우저 흐름(넘겨주기 · 쿠키 · 주소 상태). 규칙과 커널은 connector-auth.test.ts 의 「콜백이 맞으면 코드를 토큰으로 바꿔 봉인하고, 다시 스캔하면 그 토큰으로 도구를 읽는다」와 mcp-tab.test.ts 의 「OAuth 연결」이 잰다"
+        "why": "B2: 콘솔의 「연결하기」가 개발자의 인가 서버(본보기 앱)를 지나 콘솔의 콜백으로 돌아와 도구 표가 차는 여러 단계의 브라우저 흐름(넘겨주기 · 쿠키 · 주소 상태). 규칙과 커널은 connector-auth.test.ts 의 「콜백이 맞으면 코드를 토큰으로 바꿔 봉인하고, 다시 스캔하면 그 토큰으로 도구를 읽는다」와 mcp-tab.test.ts 의 「OAuth 연결」이 테스트한다"
     },
     "apps/shell/e2e/agents.spec.ts": {
         "tests": 3
@@ -20,14 +20,14 @@
     },
     "apps/shell/e2e/browser.spec.ts": {
         "tests": 1,
-        "why": "13b 의 곁칸. 브라우저가 WebSocket 으로 받은 JPEG 를 캔버스에 그리고, 실제 배치에서 누른 점을 페이지의 좌표로 되돌려 보내는지는 아래층이 보지 못한다. 좌표와 입력의 꼴은 창의 `browserStream.test.ts`, 열쇠와 판정은 커널의 `browser.test.ts` · `runner/browser-gate.test.ts` 가 잰다"
+        "why": "13b 의 옆 패널. 브라우저가 WebSocket 으로 받은 JPEG 를 캔버스에 그리고, 실제 배치에서 누른 점을 페이지의 좌표로 되돌려 보내는지는 아래층이 보지 못한다. 좌표와 입력의 꼴은 창의 `browserStream.test.ts`, 열쇠와 판정은 커널의 `browser.test.ts` · `runner/browser-gate.test.ts` 가 테스트한다"
     },
     "apps/shell/e2e/channel-access.spec.ts": {
         "tests": 1
     },
     "apps/shell/e2e/channel-mention.spec.ts": {
         "tests": 1,
-        "why": "채널 입력칸의 @ 팝오버. 팝오버가 서고 닫히는지 · 키보드의 고른 줄 · 추가를 묻는 대화 상자 · 채운 뒤의 글은 브라우저에서만 보인다. 후보와 차례는 도메인의 `팀 채널의 후보는 구성원 에이전트 · 구성원 사람 · 채널에 없는 조직의 에이전트 차례로 선다` 와 창의 `@ 만 치면 후보를 모두 세운다` 가 잰다"
+        "why": "채널 입력칸의 @ 팝오버. 팝오버가 서고 닫히는지 · 키보드의 고른 줄 · 추가를 묻는 대화 상자 · 채운 뒤의 글은 브라우저에서만 보인다. 후보와 차례는 도메인의 `팀 채널의 후보는 구성원 에이전트 · 구성원 사람 · 채널에 없는 조직의 에이전트 차례로 선다` 와 창의 `@ 만 치면 후보를 모두 세운다` 가 테스트한다"
     },
     "apps/shell/e2e/channel-plan.spec.ts": {
         "tests": 1
@@ -46,7 +46,7 @@
     },
     "apps/shell/e2e/composer.spec.ts": {
         "tests": 6,
-        "why": "세션 입력칸의 @ 목록이 상자 밖 · 적는 @ 의 줄 위에 서고 입력칸이 커지지 않는지는 레이아웃이라 브라우저에서만 보인다. 후보를 거르는 규칙은 `lib/mentions.test.ts` 가 잰다"
+        "why": "세션 입력칸의 @ 목록이 상자 밖 · 적는 @ 의 줄 위에 서고 입력칸이 커지지 않는지는 레이아웃이라 브라우저에서만 보인다. 후보를 거르는 규칙은 `lib/mentions.test.ts` 가 테스트한다"
     },
     "apps/shell/e2e/coordinator-archive.spec.ts": {
         "tests": 1
@@ -56,11 +56,11 @@
     },
     "apps/shell/e2e/customize.spec.ts": {
         "tests": 1,
-        "why": "사용자 지정의 탭 줄(「내 항목 / 탐색」 · 검색 · 「추가」)이 탭을 오가며 본문이 기다리는 동안에도 사라지거나 밀리지 않는지는 틀마다의 레이아웃이라 브라우저에서만 보인다. 주소를 보기와 검색으로 읽는 규칙은 `components/customize/view.test.ts` 가 잰다"
+        "why": "사용자 지정의 탭 줄(「내 항목 / 탐색」 · 검색 · 「추가」)이 탭을 오가며 본문이 기다리는 동안에도 사라지거나 밀리지 않는지는 틀마다의 레이아웃이라 브라우저에서만 보인다. 주소를 보기와 검색으로 읽는 규칙은 `components/customize/view.test.ts` 가 테스트한다"
     },
     "apps/shell/e2e/dm-threads.spec.ts": {
         "tests": 1,
-        "why": "DM 스레드(2026-11-08). 답 아래 「스레드에서 답하기」 대화 상자 → 스레드 화면 → 「완료하기」 → DM 의 알림 · 「n 답글」 · 곁칸의 해결됨으로 이어지는 화면 사이의 흐름은 아래층이 보지 못한다. 묶음 · 답글 수 · 카드의 규칙은 창의 `lib/dmThreads.test.ts`, 범위 · 끝남 · 알림은 커널의 `dm-threads.test.ts` 가 잰다"
+        "why": "DM 스레드(2026-11-08). 답 아래 「스레드에서 답하기」 대화 상자 → 스레드 화면 → 「완료하기」 → DM 의 알림 · 「n 답글」 · 옆 패널의 해결됨으로 이어지는 화면 사이의 흐름은 아래층이 보지 못한다. 그룹 · 답글 수 · 카드의 규칙은 셸의 `lib/dmThreads.test.ts`, 범위 · 끝남 · 알림은 커널의 `dm-threads.test.ts` 가 테스트한다"
     },
     "apps/shell/e2e/drive-links.spec.ts": {
         "tests": 6
@@ -79,14 +79,14 @@
     },
     "apps/shell/e2e/github.spec.ts": {
         "tests": 1,
-        "why": "환경의 저장소(2026-11-08). 깃허브의 설치 화면을 지나 콜백으로 돌아와 로그인 쿠키를 지킨 채 조직에 설치가 붙고, 환경 양식의 저장소 칸이 그 설치의 목록으로 서는 것은 창 · 가짜 깃허브 · 브라우저의 이동을 함께 띄워야 보인다. 설치를 붙이는 판정은 커널의 github-app.test.ts, 양식의 왕복은 environments.test.ts 가 잰다"
+        "why": "환경의 저장소(2026-11-08). 깃허브의 설치 화면을 지나 콜백으로 돌아와 로그인 쿠키를 지킨 채 조직에 설치가 붙고, 환경 양식의 저장소 칸이 그 설치의 목록으로 서는 것은 셸 · 가짜 깃허브 · 브라우저의 이동을 함께 실행해야 보인다. 설치를 붙이는 판정은 커널의 github-app.test.ts, 양식의 왕복은 environments.test.ts 가 테스트한다"
     },
     "apps/shell/e2e/memory-tab.spec.ts": {
         "tests": 1
     },
     "apps/shell/e2e/mention-inbox.spec.ts": {
         "tests": 1,
-        "why": "채널에서 부른 동료의 「내 활동」. 두 사람의 브라우저를 잇는 흐름(부르기 → 배지 → 알림 → 「스레드 보기」로 그 스레드 칸 열기와 읽음)은 아래층이 보지 못한다. 받는 사람 · 사람마다의 읽음은 커널의 `채널 본문에서 사람을 부르면 그 사람의 받은편지함에만 알림이 서고 스레드로 가는 자리를 싣는다` 와 DB 의 `읽음은 사람마다 따로 적히고, 한 사람이 다시 읽어도 처음 읽은 때가 남는다` 가 잰다"
+        "why": "채널에서 멘션한 동료의 「내 활동」. 두 사람의 브라우저를 잇는 흐름(멘션 → 배지 → 알림 → 「스레드 보기」로 그 스레드 칸 열기와 읽음)은 아래층이 보지 못한다. 받는 사람 · 사람마다의 읽음은 커널의 `채널 본문에서 사람을 멘션하면 그 사람의 받은편지함에만 알림이 서고 스레드로 가는 위치를 담는다` 와 DB 의 `읽음은 사람마다 따로 적히고, 한 사람이 다시 읽어도 처음 읽은 때가 남는다` 가 테스트한다"
     },
     "apps/shell/e2e/org-membership.spec.ts": {
         "tests": 1
@@ -99,49 +99,49 @@
     },
     "apps/shell/e2e/personal-screens.spec.ts": {
         "tests": 1,
-        "why": "서버가 읽어 넘기는 화면에서 액션이 끝나 서버가 다시 그려도 만든 직후의 연결 코드가 남는 것과 먼저 그린 바꾸기가 서버의 값으로 맞춰지는 것은 브라우저의 React 상태와 refresh 가 만나야 보인다. 규칙은 orgMembers.test.ts 의 「역할을 바꾸면 그 사람의 역할만 바뀌고 나머지 줄과 초대는 그대로다」와 permissionRules.test.ts 의 「자리 · 도구 이름 · 규칙 글이 모두 같은 규칙 하나만 빠진다」가 잰다"
+        "why": "서버가 읽어 넘기는 화면에서 액션이 끝나 서버가 다시 그려도 만든 직후의 연결 코드가 남는 것과 먼저 그린 바꾸기가 서버의 값으로 맞춰지는 것은 브라우저의 React 상태와 refresh 가 만나야 보인다. 규칙은 orgMembers.test.ts 의 「역할을 바꾸면 그 사람의 역할만 바뀌고 나머지 줄과 초대는 그대로다」와 permissionRules.test.ts 의 「자리 · 도구 이름 · 규칙 텍스트가 모두 같은 규칙 하나만 빠진다」가 테스트한다"
     },
     "apps/shell/e2e/projects.spec.ts": {
         "tests": 3,
-        "why": "사이드바의 「+」가 연 창에서 팀 없음 · 코디네이터 고르기를 거쳐 채널로 가는 브라우저 흐름(창 · 선택 상자 · 주소 상태)은 아래층이 보지 못한다. 규칙은 agents 의 team.test.ts 「팀 없이 코디네이터 에이전트를 골라 프로젝트를 열면…」과 커널의 projects.test.ts 「팀 없이 코디네이터 에이전트를 골라 열면…」이 잰다"
+        "why": "사이드바의 「+」가 연 다이얼로그에서 팀 없음 · 코디네이터 고르기를 거쳐 채널로 가는 브라우저 흐름(다이얼로그 · 선택 상자 · 주소 상태)은 아래층이 보지 못한다. 규칙은 agents 의 team.test.ts 「팀 없이 코디네이터 에이전트를 골라 프로젝트를 열면…」과 커널의 projects.test.ts 「팀 없이 코디네이터 에이전트를 골라 열면…」이 테스트한다"
     },
     "apps/shell/e2e/recorded.spec.ts": {
         "tests": 8,
-        "why": "질문 카드(AskUserQuestion)를 실물 테이프로 끝까지 잰다: 카드가 서고 보기를 눌러 답하면 접히며 모델이 그 답대로 고친다. 답을 싣는 규칙은 runner.test.ts 「에이전트의 객관식 물음은 질문 카드로 묻고 …」가 잰다"
+        "why": "질문 카드(AskUserQuestion)를 실물 테이프로 끝까지 테스트한다: 카드가 서고 보기를 눌러 답하면 접히며 모델이 그 답대로 고친다. 답을 담는 규칙은 runner.test.ts 「에이전트의 객관식 물음은 질문 카드로 묻고 …」가 테스트한다"
     },
     "apps/shell/e2e/shell-live.spec.ts": {
         "tests": 2,
-        "why": "열어 둔 화면이 SSE 신호를 받아 새로고침 없이 사이드바 · 배지 · 받은편지함을 맞추는지는 브라우저의 EventSource 와 router.refresh() 가 이어져야 보인다. 지문의 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 `changes.test.ts` 가 잰다"
+        "why": "열어 둔 화면이 SSE 신호를 받아 새로고침 없이 사이드바 · 배지 · 받은편지함을 맞추는지는 브라우저의 EventSource 와 router.refresh() 가 이어져야 보인다. 지문의 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 `changes.test.ts` 가 테스트한다"
     },
     "apps/shell/e2e/session.spec.ts": {
         "tests": 5
     },
     "apps/shell/e2e/skill-store.spec.ts": {
         "tests": 1,
-        "why": "독립 스킬의 스토어 게시 흐름. 올리기 → 심사 대기 → 게시 → 다른 조직의 탐색 카드 → 상세 → 「추가」가 두 브라우저 문맥(조직 쿠키)과 라우트(`/customize/skills/store/<번호>`)를 지나 이어지는지는 아래층이 보지 못한다. 심사자 판정 · 복사 · 이름 겹침 · 거둠은 커널의 `skill-store.test.ts`, 표의 계약은 `contract-skill-listings.ts` 가 잰다"
+        "why": "독립 스킬의 스토어 게시 흐름. 올리기 → 심사 대기 → 게시 → 다른 조직의 탐색 카드 → 상세 → 「추가」가 두 브라우저 문맥(조직 쿠키)과 라우트(`/customize/skills/store/<번호>`)를 지나 이어지는지는 아래층이 보지 못한다. 심사자 판정 · 복사 · 이름 겹침 · 거둠은 커널의 `skill-store.test.ts`, 표의 계약은 `contract-skill-listings.ts` 가 테스트한다"
     },
     "apps/shell/e2e/skills.spec.ts": {
         "tests": 2,
-        "why": "독립 스킬을 만들고 팀 채널의 「커넥터와 스킬」에서 끄는 장면(2026-11-11, 붙이기를 갈음했다)과 스킬 폴더 장면. 브라우저의 폴더 고르기 · 버전마다의 파일 나무 · 설정 창의 스위치는 아래층이 보지 못한다. 싣는 규칙은 커널의 `seat-load.test.ts` · `toggles.test.ts` 가 잰다"
+        "why": "독립 스킬을 만들고 팀 채널의 「커넥터와 스킬」에서 끄는 장면(2026-11-11, 붙이기를 갈음했다)과 스킬 폴더 장면. 브라우저의 폴더 고르기 · 버전마다의 파일 나무 · 설정 패널의 스위치는 아래층이 보지 못한다. 로드하는 규칙은 커널의 `seat-load.test.ts` · `toggles.test.ts` 가 테스트한다"
     },
     "apps/shell/e2e/smoke.spec.ts": {
         "tests": 6,
-        "why": "Slack 의 배치(2026-11-08). 셸의 틀이 서고 메뉴 · 검색 창이 열리며 늦게 선 칸이 입력칸을 밀지 않는 것, 「+」 메뉴의 스위치를 눌러도 메뉴가 열려 있는 것(2026-11-11)은 DOM 러너가 없는 아래층이 보지 못한다. 켜고 끄기의 규칙은 커널의 `toggles.test.ts` 와 창의 `lib/toggles.test.ts` 가 잰다"
+        "why": "Slack 의 배치(2026-11-08). 셸의 틀이 서고 메뉴 · 검색 창이 열리며 늦게 선 칸이 입력칸을 밀지 않는 것, 「+」 메뉴의 스위치를 눌러도 메뉴가 열려 있는 것(2026-11-11)은 DOM 러너가 없는 아래층이 보지 못한다. 켜고 끄기의 규칙은 커널의 `toggles.test.ts` 와 창의 `lib/toggles.test.ts` 가 테스트한다"
     },
     "apps/shell/e2e/store.spec.ts": {
         "tests": 6,
-        "why": "커넥터 「내 항목」 표에서 줄을 눌러 상세로 가고 칸의 단추는 상세로 보내지 않으며 안 붙은 버전이 서는 것은 브라우저에서만 보인다(2026-11-08, 노션을 함께 쓰는 테스트와 차례로 돌려고 connectors-table 스펙을 이 파일로 옮겼다). 줄 차례와 칸 상태는 규칙 층의 connectorRows.test.ts 가 잰다 커넥터 상세 새 화면(2026-11-16): 머리 · 옆 정보의 자리, 뒤로 가기(내 항목에서 왔어도 탐색으로 간다)는 브라우저에서만 보인다. 상태 단추 고르기 · 옆 정보 칸 · 도구 칩 자르기는 규칙 층의 connector-detail.test.ts 가 잰다"
+        "why": "커넥터 「내 항목」 표에서 줄을 눌러 상세로 가고 칸의 버튼은 상세로 보내지 않으며 안 붙은 버전이 서는 것은 브라우저에서만 보인다(2026-11-08, 노션을 함께 쓰는 테스트와 차례로 돌려고 connectors-table 스펙을 이 파일로 옮겼다). 줄 차례와 칸 상태는 규칙 층의 connectorRows.test.ts 가 테스트한다. 커넥터 상세 새 화면(2026-11-16): 헤더 · 옆 정보의 위치, 뒤로 가기(내 항목에서 왔어도 탐색으로 간다)는 브라우저에서만 보인다. 상태 버튼 고르기 · 옆 정보 칸 · 도구 칩 자르기는 규칙 층의 connector-detail.test.ts 가 테스트한다"
     },
     "apps/shell/e2e/teams.spec.ts": {
         "tests": 3,
-        "why": "main 이 이 예외 목록 뒤에 더한 「전체」 팀 장면(5f0aa01). 사이드바에 서고 사람에게 「팀에서 빼기」가 없는 화면은 아래층이 보지 못한다. 빼기를 거절하는 규칙은 커널의 teams 테스트가 잰다. 팀 설정이 페이지에서 채널 머리의 창(정보 · 멤버 · 설정)으로 바뀌고 홈 겹에 「팀 둘러보기」 창이 선 것(2026-11-08)은 창을 여닫고 탭을 오가는 흐름이라 아래층이 보지 못한다"
+        "why": "main 이 이 예외 목록 뒤에 더한 「전체」 팀 장면(5f0aa01). 사이드바에 서고 사람에게 「팀에서 빼기」가 없는 화면은 아래층이 보지 못한다. 빼기를 거절하는 규칙은 커널의 teams 테스트가 테스트한다. 팀 설정이 페이지에서 채널 헤더의 패널(정보 · 멤버 · 설정)으로 바뀌고 홈 겹에 「팀 둘러보기」 창이 선 것(2026-11-08)은 창을 여닫고 탭을 오가는 흐름이라 아래층이 보지 못한다"
     },
     "apps/shell/e2e/templates.spec.ts": {
         "tests": 1
     },
     "apps/shell/e2e/tool-permissions.spec.ts": {
         "tests": 1,
-        "why": "조직의 도구 권한이 에이전트 화면의 MCP 줄에 한계로 서고 늘 허용 칸이 꺼지는지는 브라우저에서만 보인다. 좁히기 표는 packages/apps 의 tool-permission.test.ts 가, 소유자 판정과 걸러내기는 kernel 의 tool-permissions.test.ts 가 잰다"
+        "why": "조직의 도구 권한이 에이전트 화면의 MCP 줄에 한계로 서고 항상 허용 칸이 꺼지는지는 브라우저에서만 보인다. 좁히기 표는 packages/apps 의 tool-permission.test.ts 가, 소유자 판정과 걸러내기는 kernel 의 tool-permissions.test.ts 가 테스트한다"
     },
     "apps/shell/e2e/wake.spec.ts": {
         "tests": 1
@@ -151,10 +151,10 @@
     },
     "apps/shell/e2e/widget-shares.spec.ts": {
         "tests": 2,
-        "why": "화면 공유(3a)의 e2e 는 다른 사람의 브라우저 문맥에서 셸 밖 출처의 iframe 안에 복사본이 서는지와 공유를 끝낸 뒤의 빈 화면을 잰다. 복사본 · 확인 · 보기만 하는 다리는 packages/apps 의 share.test.ts, 공유 · 보기 · 끝내기의 판정은 kernel 의 widget-shares.test.ts 가 잰다. 공개 링크(3b)의 e2e 는 로그인하지 않은 브라우저 문맥이 로그인 관문을 지나지 않고 /p/<열쇠> 를 여는지, 그 쪽의 noindex · Referrer-Policy 머리, 다른 출처 iframe 안의 복사본, 끈 뒤의 빈 화면을 잰다. 켜고 끌 사람 · 보일 모양은 share.test.ts, 열쇠 · 끄기 · 수명 · 확인은 widget-shares.test.ts 의 「앱 화면 공유의 공개 링크」가 잰다. 공개 링크를 막는 조직 설정(7단계)은 같은 공개 링크 테스트 안에서 막은 뒤 켠 링크가 로그인하지 않은 브라우저에서 닫히는지와 대화 상자의 안내를 잰다. 막기 · 걷기 · 다시 허용은 widget-shares.test.ts 의 「공개 링크의 조직 설정」과 계약 contract-widget-shares.ts 가 잰다"
+        "why": "화면 공유(3a)의 e2e 는 다른 사람의 브라우저 문맥에서 셸 밖 출처의 iframe 안에 복사본이 서는지와 공유를 끝낸 뒤의 빈 화면을 테스트한다. 복사본 · 확인 · 보기만 하는 다리는 packages/apps 의 share.test.ts, 공유 · 보기 · 끝내기의 판정은 kernel 의 widget-shares.test.ts 가 테스트한다. 공개 링크(3b)의 e2e 는 로그인하지 않은 브라우저 문맥이 로그인 관문을 지나지 않고 /p/<열쇠> 를 여는지, 그 쪽의 noindex · Referrer-Policy 헤더, 다른 출처 iframe 안의 복사본, 끈 뒤의 빈 화면을 테스트한다. 켜고 끌 사람 · 보일 모양은 share.test.ts, 열쇠 · 끄기 · 수명 · 확인은 widget-shares.test.ts 의 「앱 화면 공유의 공개 링크」가 테스트한다. 공개 링크를 막는 조직 설정(7단계)은 같은 공개 링크 테스트 안에서 막은 뒤 켠 링크가 로그인하지 않은 브라우저에서 닫히는지와 대화 상자의 안내를 테스트한다. 막기 · 없애기 · 다시 허용은 widget-shares.test.ts 의 「공개 링크의 조직 설정」과 계약 contract-widget-shares.ts 가 테스트한다"
     },
     "apps/shell/e2e/widgets.spec.ts": {
         "tests": 7,
-        "why": "곁칸 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는지, 층의 화면이 곁칸의 빈 자리 위에 서는지는 브라우저에서만 보인다. 자리와 표시 방식의 대응은 packages/apps 의 place.test.ts 가, 칸의 크기 알림은 frameSync.test.ts 가 잰다. 화면 댓글(2a)의 다른 출처 iframe 안 누름과 핀, 댓글 칸의 자리도 브라우저에서만 보인다. 고정점 · 거르기는 packages/apps 의 comment.test.ts, 판정은 kernel 의 widget-comments.test.ts, 심은 스크립트는 commentShim.test.ts 가 잰다. 댓글로 에이전트 부르기(2b)의 e2e 는 다른 출처 화면 안의 누름에서 단 댓글 · 칸의 @ 이름 채우기 · 차례가 끝난 뒤 스레드 칸에 다시 읽혀 서는 답처럼 브라우저에서만 보이는 것을 잰다. 부르기 · 발췌 · 이름표는 comment.test.ts, 보내기와 답 달기 · 대기열 · 거절은 kernel 의 widget-comment-calls.test.ts 가 잰다."
+        "why": "옆 패널 · 크게 보기 · 작은 패널 사이를 오가도 iframe 이 다시 로드되지 않는지, 층의 화면이 옆 패널의 빈 영역 위에 서는지는 브라우저에서만 보인다. 자리와 표시 방식의 대응은 packages/apps 의 place.test.ts 가, 칸의 크기 알림은 frameSync.test.ts 가 테스트한다. 화면 댓글(2a)의 다른 출처 iframe 안 누름과 핀, 댓글 칸의 자리도 브라우저에서만 보인다. 고정점 · 거르기는 packages/apps 의 comment.test.ts, 판정은 kernel 의 widget-comments.test.ts, 심은 스크립트는 commentShim.test.ts 가 테스트한다. 댓글로 에이전트 부르기(2b)의 e2e 는 다른 출처 화면 안의 누름에서 단 댓글 · 칸의 @ 이름 채우기 · 차례가 끝난 뒤 스레드 칸에 다시 읽혀 서는 답처럼 브라우저에서만 보이는 것을 테스트한다. 부르기 · 발췌 · 이름표는 comment.test.ts, 보내기와 답 달기 · 대기열 · 거절은 kernel 의 widget-comment-calls.test.ts 가 테스트한다."
     }
 }

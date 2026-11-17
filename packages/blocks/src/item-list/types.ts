@@ -28,7 +28,7 @@ export interface ItemListProps
     readonly empty?: React.ReactNode;
     readonly labels?: Partial<ItemListLabels>;
     /**
-     * 항목이 오기 전. 같은 묶음 · 같은 줄 · 같은 구분선에 제목 · 설명 자리만 막대로 선다. `items` 는 보지 않는다.
+     * 항목이 오기 전. 같은 그룹 · 같은 줄 · 같은 구분선에 제목 · 설명 위치만 막대로 선다. `items` 는 보지 않는다.
      * 화면의 `<Suspense fallback>` 은 따로 그린 뼈대가 아니라 이것이다
      */
     readonly loading?: boolean;

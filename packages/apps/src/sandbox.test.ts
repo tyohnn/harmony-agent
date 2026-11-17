@@ -76,7 +76,7 @@ describe("화면의 출처", () =>
         expect(mergeResourceMeta(undefined, { ui: { domain: "x" } })).toEqual({ ui: { domain: "x" } });
     });
 
-    it("샌드박스 프록시에 보내는 리소스 알림은 HTML 과 안쪽 iframe 의 sandbox · 권한을 싣는다", () =>
+    it("샌드박스 프록시에 보내는 리소스 알림은 HTML 과 안쪽 iframe 의 sandbox · 권한을 담는다", () =>
     {
         expect(resourceReady("<p>hi</p>", { camera: {} })).toEqual({
             jsonrpc: "2.0",

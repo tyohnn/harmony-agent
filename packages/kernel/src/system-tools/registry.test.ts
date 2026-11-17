@@ -39,7 +39,7 @@ describe("시스템 도구의 이름", () =>
         expect(sdkToolName("thread.open")).toBe("mcp__os__thread_open");
     });
 
-    it("DB 의 이름은 소문자 묶음.동작 꼴이고, MCP 이름으로 바꿔도 겹치지 않으며, 모델이 보는 이름은 64자를 넘지 않는다", () =>
+    it("DB 의 이름은 소문자 그룹.동작 꼴이고, MCP 이름으로 바꿔도 겹치지 않으며, 모델이 보는 이름은 64자를 넘지 않는다", () =>
     {
         expect(catalogIssues([echo, summary])).toEqual([]);
         expect(catalogIssues([echo, { ...echo, description: "다른 것" }])).toEqual(["이름이 겹친다: drive_read"]);

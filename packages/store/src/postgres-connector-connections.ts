@@ -6,7 +6,7 @@ import { iso, type Database } from "./postgres-db";
 /**
  * Postgres DB 의 커넥터 연결(B2). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
- * ⚠ 봉인한 글(sealed · pending)은 풀지 않고 받은 그대로 적고 돌려준다. 받지 않은 칸은 null 로 덮는다.
+ * ⚠ 봉인한 텍스트(sealed · pending)은 풀지 않고 받은 그대로 적고 돌려준다. 받지 않은 칸은 null 로 덮는다.
  * ⚠ 잠금은 트랜잭션 하나의 advisory lock 이다(`postgres-app-credentials.ts` 와 같은 이유). 기다림은 15초까지다.
  * ⚠ 프로필 번호는 uuid 칸이다. uuid 가 아닌 번호로 찾으면 없는 것으로 답한다.
  */

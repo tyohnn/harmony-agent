@@ -19,12 +19,12 @@ import { SkillFolderView } from "./SkillFolderView";
 import { SkillReviewBadge, SkillReviewNote } from "./SkillReviewNote";
 
 /**
- * 스킬의 「버전」 탭. 맨 위에 새 버전 업로드, 그 아래 지금의 버전 목록(승인 · 제안 · 거절 · 점검 결과 · 파일과 앞 버전과 견준 바뀜).
+ * 스킬의 「버전」 탭. 맨 위에 새 버전 업로드, 그 아래 지금의 버전 목록(승인 · 제안 · 거절 · 점검 결과 · 파일과 앞 버전과 비교한 바뀜).
  *
- * ⚠ 버전은 폴더다(2026-11-07). 버전을 펴면 파일 나무와 미리보기가 서고, 앞 버전과 견줘 바뀐 파일에 표시를 단다. 지금 버전과 기다리는 제안은 처음부터 펴 둔다.
- * ⚠ 새 버전은 폴더를 선택하거나 `SKILL.md` 글만 고쳐 올린다. 글만 고치면 `SKILL.md` 하나뿐인 폴더가 된다(앞 버전의 다른 파일은 따라오지 않는다).
- * ⚠ 사람이 업로드한 버전은 곧바로 서고 에이전트가 업로드한 버전은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 이유가 뜬다.
- * ⚠ 글 하나로 업로드와 승인 · 거절은 Server Action 이고 끝나면 서버가 상세를 다시 그린다(2026-11-12). 폴더로 올리는 갈래는 바이트 몸이 액션의 몸 한도를 넘을 수 있어
+ * ⚠ 버전은 폴더다(2026-11-07). 버전을 펴면 파일 나무와 미리보기가 서고, 앞 버전과 비교해 바뀐 파일에 표시를 단다. 지금 버전과 기다리는 제안은 처음부터 펴 둔다.
+ * ⚠ 새 버전은 폴더를 선택하거나 `SKILL.md` 텍스트만 고쳐 올린다. 텍스트만 고치면 `SKILL.md` 하나뿐인 폴더가 된다(앞 버전의 다른 파일은 따라오지 않는다).
+ * ⚠ 사람이 업로드한 버전은 곧바로 서고 에이전트가 업로드한 버전은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 이유가 표시된다.
+ * ⚠ 텍스트 하나로 업로드와 승인 · 거절은 Server Action 이고 끝나면 서버가 상세를 다시 그린다(2026-11-12). 폴더로 올리는 경우는 바이트 몸이 액션의 몸 한도를 넘을 수 있어
  *    브라우저가 창구를 그대로 호출하고 끝나면 `router.refresh()` 한다(큰 몸 예외 — 서명한 업로드 주소로 옮길 몫).
  * ⚠ 버전마다 리뷰어의 점검 결과를 단다(2026-11-07). 에이전트의 제안은 점검을 지나면 리뷰어가 승인한 버전이 되고, 걸리면 이유와 함께 사람이 정하기를 기다린다.
  */
@@ -72,7 +72,7 @@ export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
     const text = draft ?? current?.content ?? "";
     const open = (version: SkillVersionRow): boolean => shown.has(version.version) !== (version.version === detail.current || version.status === "proposed");
     const toggle = (version: number): void => setShown((now) => (now.has(version) ? new Set([...now].filter((each) => each !== version)) : new Set([...now, version])));
-    /** 견줄 앞 버전. 번호가 바로 앞인 버전이다(제안 · 거절도 버전이라 그대로 견준다) */
+    /** 비교할 앞 버전. 번호가 바로 앞인 버전이다(제안 · 거절도 버전이라 그대로 비교한다) */
     const before = (version: number): SkillVersionRow | undefined => detail.versions.find((each) => each.version === version - 1);
     const onlyEntry = (current?.files.length ?? 1) <= 1;
 
@@ -91,7 +91,7 @@ export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
                                 ? "선택한 폴더가 새 버전이 돼요. 업로드하면 곧바로 지금 버전이 돼요."
                                 : onlyEntry
                                     ? "업로드하면 곧바로 지금 버전이 돼요. SKILL.md 맨 앞 이름은 스킬 이름과 같아야 해요."
-                                    : "글만 고쳐 업로드하면 SKILL.md 하나뿐인 버전이 돼요. 다른 파일까지 두려면 폴더를 선택해 주세요."}
+                                    : "텍스트만 고쳐 업로드하면 SKILL.md 하나뿐인 버전이 돼요. 다른 파일까지 두려면 폴더를 선택해 주세요."}
                         </FieldDescription>
                         <div className="flex gap-2">
                             <Button

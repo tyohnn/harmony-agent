@@ -28,7 +28,7 @@ export const tokens = (count: number): string =>
     return count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(count);
 };
 
-/** 「5턴 · 16.8초 · $0.078」. 마지막 턴의 결과다. 실물 앱은 이 줄을 보이지 않아, 세션 정보의 컨텍스트를 펼친 자리에만 둔다 */
+/** 「5턴 · 16.8초 · $0.078」. 마지막 턴의 결과다. 실물 앱은 이 줄을 보이지 않아, 세션 정보의 컨텍스트를 펼친 영역에만 둔다 */
 export const usageLine = (result: { readonly turns: number; readonly durationMs: number; readonly costUsd: number }): string =>
     `${result.turns}턴 · ${(result.durationMs / 1000).toFixed(1)}초 · $${result.costUsd.toFixed(3)}`;
 
@@ -65,7 +65,7 @@ export const ago = (iso: string, now: number): string =>
 
 const STATUS_WORDS: Readonly<Record<string, string>> = { starting: "실행 중", running: "실행 중", waiting: "승인 대기", finished: "끝남", failed: "멈춤" };
 
-/** 세션 상태의 우리말. 목록의 상태 칸이다. 모르는 상태는 빈 글이다 */
+/** 세션 상태의 우리말. 목록의 상태 칸이다. 모르는 상태는 빈 문자열이다 */
 export const statusWord = (status: string): string => STATUS_WORDS[status] ?? "";
 
 /** 이름 뒤의 「로」 · 「으로」. 받침이 없거나 ㄹ 받침이면 「로」다(「나로」 · 「이웃으로」 · 「서울로」). 한글이 아니면 「로」다 */

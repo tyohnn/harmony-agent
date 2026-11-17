@@ -1,10 +1,10 @@
 /**
  * `pr:check` 의 e2e 칸이 앱 안에서 어느 스펙을 실행할지 선택하는 순수 규칙이다. 디스크는 `io` 로 받아서
- * `e2e-select.test.mjs` 가 파일 표만으로 규칙을 잰다.
+ * `e2e-select.test.mjs` 가 파일 표만으로 규칙을 테스트한다.
  *
  * 선택하는 방법은 세 단계다.
  *
- *   1. 바뀐 파일을 가른다. 앱 전체에 닿는 것(앱 설정 · 레이아웃과 그것이 호출하는 파일, 그리고 패키지에서 화면까지
+ *   1. 바뀐 파일을 구분한다. 앱 전체에 닿는 것(앱 설정 · 레이아웃과 그것이 호출하는 파일, 그리고 패키지에서 화면까지
  *      따라갈 수 없는 파일)이 하나라도 있으면 앱의 스펙을 모두 실행한다. 시드와 마이그레이션은 그 변경이 닿는 표를
  *      이 앱이 읽을 때만 앱 전체에 닿는다(`tableReaders`).
  *   2. 나머지 소스는 import 를 거슬러 올라 어느 화면(page · route)이 호출하는지 찾는다. 그 화면의 주소가 「바뀐 주소」다.
@@ -20,7 +20,7 @@
  * ⚠ **패키지 파일은 입구에서 닿아야 따라간다.** 패키지의 `exports` 어느 입구에서도 import 로 닿지 않는 파일(스크립트 · 설정 ·
  *    `package.json` · 삭제한 파일)은 앱이 어떻게 쓰는지 알 수 없어 앱 전체를 실행한다. 입구에서는 닿는데 앱의 어느 파일도 그 입구를
  *    호출하지 않으면 그 앱은 그 파일을 쓰지 않는 것이라 실행되지 않는다. 패키지 하나를 고쳤다고 그 패키지를 쓰는 앱의 스펙을 모두
- *    실행하던 것을(2026-10-16 까지) 이렇게 좁혔다. 블록 하나를 고친 PR 이 네 앱의 e2e 전체를 실행하던 자리다.
+ *    실행하던 것을(2026-10-16 까지) 이렇게 좁혔다. 블록 하나를 수정한 PR 이 네 앱의 e2e 전체를 실행하던 경우다.
  * ⚠ **Tailwind 의 `@source` 는 따라가지 않는다.** 패키지의 컴포넌트에 클래스를 더하면 앱의 CSS 에도 그 유틸리티가 생기지만,
  *    그 클래스를 쓰는 것은 그 컴포넌트뿐이고 그 컴포넌트는 import 로 따라간다.
  */
@@ -92,7 +92,7 @@ const routeOf = (appRoot, file) =>
     return fixed.length === 0 ? "/" : `/${fixed.join("/")}`;
 };
 
-/** 이 파일이 앱 전체에 닿는 껍데기인가. 루트와 그룹 레벨의 레이아웃 계열이다(정적 마디가 없는 자리) */
+/** 이 파일이 앱 전체에 닿는 껍데기인가. 루트와 그룹 레벨의 레이아웃 계열이다(정적 마디가 없는 경우) */
 const isShellEntry = (appRoot, file) =>
 {
     const name = posix.basename(file);
@@ -130,7 +130,7 @@ export const selectSpecs = ({ app, changed, workspaces, io, full = false, tableR
     const depNames = [...dependencySet(workspaces, app.name)];
     const deps = depNames.map((name) => workspaces[name].dir);
     const inApp = (file) => file.startsWith(`${app.dir}/`);
-    /** 화면까지 따라갈 패키지 파일이다. 입구에서 닿는지는 2단계에서 잰다 */
+    /** 화면까지 따라갈 패키지 파일이다. 입구에서 닿는지는 2단계에서 확인한다 */
     const packageFiles = [];
 
     for (const file of changed)
@@ -267,7 +267,7 @@ export const selectSpecs = ({ app, changed, workspaces, io, full = false, tableR
             }
         }
 
-        // 화면이 아닌 곳에 놓인 파일(app 폴더의 아이콘 · manifest 같은 것)은 어느 화면이 호출하는지 알 수 없다
+        // 화면이 아닌 곳에 있는 파일(app 폴더의 아이콘 · manifest 같은 것)은 어느 화면이 호출하는지 알 수 없다
         if (!reached && file.startsWith(`${appRoot}/`) && !CODE.test(file))
         {
             return everything(`${file} 가 바뀜(app 폴더의 정적 파일)`);
@@ -374,7 +374,7 @@ export const selectSpecs = ({ app, changed, workspaces, io, full = false, tableR
 
         if (own.size === 0)
         {
-            specs.push({ file: spec, why: "닿는 주소를 알 수 없어 늘 실행된다" });
+            specs.push({ file: spec, why: "닿는 주소를 알 수 없어 항상 실행된다" });
         }
         else if (hit !== undefined)
         {

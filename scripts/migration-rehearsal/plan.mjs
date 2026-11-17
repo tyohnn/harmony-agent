@@ -78,7 +78,7 @@ export const driftObjects = (remote, local) =>
 
 export const ledgerHash = (versions) => createHash("sha256").update([...versions].sort().join("\n")).digest("hex").slice(0, 16);
 
-/** 뜬 지 24시간 안이고 원격의 DB 가 그대로면 다시 뜨지 않는다 */
+/** 받은 지 24시간 안이고 원격의 DB 가 그대로면 다시 받지 않는다 */
 export const snapshotFresh = (meta, now, currentLedgerHash) =>
     meta !== null
     && meta.ledgerHash === currentLedgerHash

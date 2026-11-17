@@ -20,8 +20,8 @@ export const PERSON = "사람";
  * ⚠ **스레드의 말은 그 스레드 세션들의 이벤트에서 모은다.** 스레드에 따로 쌓이는 메시지 표는 없다(`2026-11-05-채널-메시지와-스레드-세션의-표.md`).
  *    사람의 메시지는 `user.said`, 에이전트의 답은 턴 끝의 `session.finished.result` 다. 본문에서 연 세션의 첫 메시지는 뿌리 메시지에서 멘션만
  *    뺀 것이라 한 번만 적는다.
- * ⚠ 채널 공간의 파일은 커널의 자격으로 바로 읽고 쓴다(`readChannelFile` · `writeChannelFile`). 에이전트의 자격으로 쓰는 길은 드라이브
- *    API 이고, 이 둘은 그날 일지처럼 커널이 이벤트에서 옮겨 쓰는 것과 브리핑에 넣을 글을 읽는 데만 쓴다.
+ * ⚠ 채널 공간의 파일은 커널의 자격으로 바로 읽고 쓴다(`readChannelFile` · `writeChannelFile`). 에이전트의 자격으로 쓰는 경로는 드라이브
+ *    API 이고, 이 둘은 그날 일지처럼 커널이 이벤트에서 옮겨 쓰는 것과 브리핑에 넣을 텍스트를 읽는 데만 쓴다.
  */
 export interface ChannelInfo
 {
@@ -132,7 +132,7 @@ const iso = (timeline: Timeline, at: number): string => new Date(timeline.starte
 
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/** 본문에서 연 세션의 첫 메시지인가. 받는 이에게는 멘션을 뺀 뿌리 메시지가 가므로 멘션을 빼고 견준다 */
+/** 본문에서 연 세션의 첫 메시지인가. 받는 이에게는 멘션을 뺀 뿌리 메시지가 가므로 멘션을 빼고 비교한다 */
 const echoesRoot = (text: string, root: ChannelMessage, names: ReadonlyArray<string>): boolean =>
     flat(stripMentions(text, names)) === flat(stripMentions(root.text, names));
 
@@ -221,7 +221,7 @@ export const coordinatorThreadsOf = async (info: ChannelInfo, config: KernelConf
 
 /**
  * 스레드의 말 모두(뿌리 메시지 다음, 시각 차례). `exclude` 의 세션에 선 말은 뺀다. 코디네이터의 채널 세션에서 그 스레드로 온 사람의 메시지와 코디네이터의
- * 답도 스레드의 말로 선다(10c-5). 스레드의 에이전트가 코디네이터에게 보낸 메시지는 그 에이전트의 세션에 이미 있어 싣지 않는다.
+ * 답도 스레드의 말로 선다(10c-5). 스레드의 에이전트가 코디네이터에게 보낸 메시지는 그 에이전트의 세션에 이미 있어 담지 않는다.
  */
 export const threadLines = async (root: ChannelMessage, info: ChannelInfo, config: KernelConfig, exclude?: string): Promise<ReadonlyArray<ThreadLine>> =>
 {
@@ -250,10 +250,10 @@ export const threadOfSession = async (sessionId: string, config: KernelConfig): 
     return record === undefined || root === undefined || info === undefined ? undefined : { record, root, info };
 };
 
-/** 채널 공간의 글 파일 하나와 그 글 */
+/** 채널 공간의 텍스트 파일 하나와 그 텍스트 */
 export type ChannelFile = DriveEntry & { readonly content: string };
 
-/** 채널 공간의 글 파일 하나. 공간이 아직 서지 않았거나 파일이 없거나 글로 읽을 수 없는 파일이면 `undefined` 다 */
+/** 채널 공간의 텍스트 파일 하나. 공간이 아직 서지 않았거나 파일이 없거나 텍스트로 읽을 수 없는 파일이면 `undefined` 다 */
 export const readChannelFile = async (scope: ChannelScope, path: string, config: KernelConfig): Promise<ChannelFile | undefined> =>
 {
     const space = await config.store.getSpace(config.tenantId, scope);
@@ -294,7 +294,7 @@ export const writeChannelFile = async (
 /**
  * 채널의 시간대. 브리핑의 말과 끝난 스레드의 알림 한 줄에 시각을 적을 때 쓴다. `.channel/설정.json` 이 없으면 기본값(Asia/Seoul)이다.
  *
- * ⚠ 날짜별 일지는 걷었지만(2026-11-06) 이 설정은 시각을 적는 데 쓰여서 남긴다.
+ * ⚠ 날짜별 일지는 없앴지만(2026-11-06) 이 설정은 시각을 적는 데 쓰여서 남긴다.
  */
 export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelRhythm> => rhythmOf((await readChannelFile(scope, SETTINGS_PATH, config))?.content);
 
@@ -306,7 +306,7 @@ export const ownThread = (root: Pick<ChannelMessage, "author">, session: { reado
     root.author.type === "instance" && session.instanceId !== undefined && root.author.instanceId === session.instanceId;
 
 /**
- * 그 채널에서 그 배포가 연 자기 스레드(`ownThread`) 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 견준다.
+ * 그 채널에서 그 배포가 연 자기 스레드(`ownThread`) 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 비교한다.
  * 맡긴 스레드는 세션의 배포가 팀원이라, 사람이 멘션해 연 스레드는 뿌리를 사람이 써서 세지 않는다. 끝남은 DB 의 끝남 기록으로 읽으므로
  * 끝났다가 사람이 답해 다시 열린 스레드(`reopenThread`)는 다시 센다.
  */
@@ -328,7 +328,7 @@ export const openOwnThreads = async (scope: ChannelScope, instanceId: string, co
 
 /**
  * 코디네이터가 팀원에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@팀원 제목`)를 남기고, 그 아래 스레드에 팀원을
- * 위임장과 함께 호출한다(`callIntoThread`). 위임장에는 사슬의 꼬리표와 코디네이터가 선택한 것을 싣는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
+ * 위임장과 함께 호출한다(`callIntoThread`). 위임장에는 사슬의 태그와 코디네이터가 선택한 것을 담는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
  * 맡을 이가 코디네이터 자신이면(2026-11-11) 본문에 제목만 남기고 그 아래 코디네이터의 스레드 세션을 연다.
  */
 export const openThreadFor = async (

@@ -4,7 +4,7 @@ import { createTableView, parseTableView, serializeTableView, splitTableView } f
 
 /**
  * 「표의 상태(TableView)」. 사용자가 바꾸는 값의 단위이자 spec 에 적는 초기값의 단위다.
- * URL 로 가는 축(정렬·필터·검색·페이지)과 사용자 설정으로 가는 축(열 표시·순서·고정·너비·밀도)을 가른다.
+ * URL 로 가는 축(정렬·필터·검색·페이지)과 사용자 설정으로 가는 축(열 표시·순서·고정·너비·밀도)을 나눈다.
  */
 describe("TableView", () =>
 {
@@ -28,7 +28,7 @@ describe("TableView", () =>
         expect(view.pagination).toEqual({ pageIndex: 0, pageSize: 25 });
     });
 
-    it("URL 축과 사용자 설정 축으로 가른다. 선택·확장은 어느 쪽에도 없다", () =>
+    it("URL 축과 사용자 설정 축으로 나눈다. 선택·확장은 어느 쪽에도 없다", () =>
     {
         const { url, prefs } = splitTableView(createTableView({ rowSelection: { a: true }, expanded: { a: true } }));
 

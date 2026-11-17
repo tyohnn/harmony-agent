@@ -2,7 +2,7 @@
     "name": "@os-playground/session",
     "version": "0.0.1",
     "private": true,
-    "//": "세션의 사건과 화면 상태. 사건의 모양(Effect Schema)과 사건을 화면 상태로 접는 순수 함수만 둔다. 규약은 CLAUDE.md.",
+    "//": "세션의 이벤트와 화면 상태. 이벤트의 모양(Effect Schema)과 이벤트를 화면 상태로 접는 순수 함수만 둔다. 규약은 CLAUDE.md.",
     "type": "module",
     "exports": {
         ".": "./src/index.ts"

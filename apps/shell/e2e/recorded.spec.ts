@@ -7,9 +7,9 @@ import { approveUntilIdle, composer, idle, newDm, readmeText, say, send, transcr
 /**
  * 실물 녹화를 재생한다. 녹화마다 테스트 하나다.
  *
- * ⚠ 테이프(`recordings/<이름>/`)로 실행되는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 실행된다(2026-11-09). 모델이 지은 글(명령의 설명 · 답)은 그 테이프에서 왔다.
- *   다시 뜨면(`npm run record -- <이름>`) 바뀌므로 그 글을 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 사이드 패널의 묶음)은 그대로다.
- * ⚠ 재생은 녹화를 첫 메시지로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 실행되고, 옛 녹화는 뜰 때 선택한 것이 이벤트에 남아 있다.
+ * ⚠ 테이프(`recordings/<이름>/`)로 실행되는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 실행된다(2026-11-09). 모델이 지은 문구(명령의 설명 · 답)은 그 테이프에서 왔다.
+ *   다시 녹화하면(`npm run record -- <이름>`) 바뀌므로 그 문구를 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 사이드 패널의 그룹)은 그대로다.
+ * ⚠ 재생은 녹화를 첫 메시지로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 실행되고, 옛 녹화는 녹화할 때 선택한 것이 이벤트에 남아 있다.
  */
 const ALWAYS = "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마";
 const ALWAYS_AGAIN = "같은 명령을 한 번 더 실행해 줘. 다른 명령은 실행하지 마";
@@ -27,7 +27,7 @@ const SUBAGENT = "하위 에이전트(Agent)에게 src/index.js 를 읽고 `node
 
 const approvals = (page: Page) => page.locator('[data-slot="approval"]');
 
-/** 세션 정보 레일. 연 사이드 패널이 없으면 기본으로 서고 컨텍스트는 늘 펴져 있다. 레일이 꺼져 있을 때만 머리의 단추로 켠다 */
+/** 세션 정보 레일. 연 사이드 패널이 없으면 기본으로 서고 컨텍스트는 항상 펴져 있다. 레일이 꺼져 있을 때만 헤더의 버튼으로 켠다 */
 const contextOf = async (page: Page) =>
 {
     const info = page.getByRole("region", { name: "세션 정보" });
@@ -40,7 +40,7 @@ const contextOf = async (page: Page) =>
     return info;
 };
 
-/** 머리의 「더 보기」 메뉴에서 사이드 패널 하나를 켠다 */
+/** 헤더의 「더 보기」 메뉴에서 사이드 패널 하나를 켠다 */
 const openFromMenu = async (page: Page, name: RegExp): Promise<void> =>
 {
     await page.locator('[data-slot="session-header"]').getByRole("button", { name: "더 보기" }).click();
@@ -136,7 +136,7 @@ test.describe("실물 녹화", () =>
         await expect(answers.filter({ hasText: "은 끝났습니다" })).toHaveCount(1, { timeout: 45_000 });
         await idle(page);
 
-        // 백그라운드로 띄운 것은 `sleep 20` 하나다. 앞에서 실행된 `wc -l` 은 칩이 세지 않는다
+        // 백그라운드로 실행한 것은 `sleep 20` 하나다. 앞에서 실행된 `wc -l` 은 칩이 세지 않는다
         const chip = transcript(page).locator('[data-slot="background-chip"]');
 
         await expect(chip).toHaveCount(1);
@@ -160,7 +160,7 @@ test.describe("실물 녹화", () =>
 
     test("에이전트가 객관식으로 물으면 질문 카드가 서고, 보기를 선택해 답하면 카드가 답한 줄로 접히며 모델이 그 답대로 README 를 고친다", async ({ page }) =>
     {
-        // ⚠ 테이프 `recordings/ask-question` 은 첫 보기로 답하고 떴다. 다른 보기를 선택하면 다음 호출이 테이프와 짝지어지지 않는다
+        // ⚠ 테이프 `recordings/ask-question` 은 첫 보기로 답하고 저장됐다. 다른 보기를 선택하면 다음 호출이 테이프와 짝지어지지 않는다
         await send(page, ASK);
 
         const card = transcript(page).locator('[data-slot="question"]');
@@ -184,11 +184,11 @@ test.describe("실물 녹화", () =>
         expect(await readmeText(page)).toContain("npm install");
     });
 
-    test("하위 에이전트를 호출하면 사이드 패널에 그 에이전트가 한 줄로 서고 띄운 명령이 「작업」 아래 접히며, 줄을 누르면 사이드 패널 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>
+    test("하위 에이전트를 호출하면 사이드 패널에 그 에이전트가 한 줄로 서고 실행한 명령이 「작업」 아래 접히며, 줄을 누르면 사이드 패널 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>
     {
         await send(page, SUBAGENT);
         await approveUntilIdle(page);
-        // ⚠ Agent 도구는 하위 에이전트를 띄우고 먼저 답한 뒤, 보고가 오면 다시 깨어 그 요약을 전한다
+        // ⚠ Agent 도구는 하위 에이전트를 실행하고 먼저 답한 뒤, 보고가 오면 다시 깨어 그 요약을 전한다
         await expect(transcript(page).getByText("한 번 실행한 결과입니다", { exact: false })).toBeVisible({ timeout: 45_000 });
         await idle(page);
 
@@ -274,7 +274,7 @@ test.describe("실물 녹화", () =>
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`관리인 가 ${stamp} · v1`);
         await expect(transcript(page).getByText(/^메모리에 적었어요 · /)).toBeVisible();
 
-        // ⚠ DM 은 (배포, 사람)마다 대화 하나라 이어 물으면 대화 맥락으로 기억한다. 보관하고 새 DM 을 열어 메모리로만 기억하는지 잰다(테이프 `recordings/deployment-memory`)
+        // ⚠ DM 은 (배포, 사람)마다 대화 하나라 이어 물으면 대화 맥락으로 기억한다. 보관하고 새 DM 을 열어 메모리로만 기억하는지 확인한다(테이프 `recordings/deployment-memory`)
         const remembered = page.url();
 
         expect((await page.request.patch(`/api/sessions/${remembered.split("/").at(-1) ?? ""}`, { data: { archived: true } })).ok()).toBe(true);

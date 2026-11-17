@@ -5,7 +5,7 @@ import { crossSiteLogin, kernelEnv, signIn } from "@os-playground/kernel";
 import { withCookies } from "../../_lib/kernel";
 
 /**
- * 이메일과 비밀번호로 들어간다(로컬 어댑터). 들어가면 서명한 세션 쿠키를 싣고 조직 쿠키를 삭제한다.
+ * 이메일과 비밀번호로 들어간다(로컬 어댑터). 들어가면 서명한 세션 쿠키를 담고 조직 쿠키를 삭제한다.
  *
  * | 답 | 뜻 |
  * |---|---|
@@ -19,7 +19,7 @@ const Body = Schema.Struct({ email: Schema.String, password: Schema.String });
 
 export async function POST(request: Request): Promise<Response>
 {
-    // ⚠ 다른 사이트의 폼이 공격자의 계정을 피해자의 창에 심지 못하게 한다(로그인 CSRF, `crossSiteLogin`)
+    // ⚠ 다른 사이트의 폼이 공격자의 계정을 피해자의 셸에 심지 못하게 한다(로그인 CSRF, `crossSiteLogin`)
     if (crossSiteLogin(request) !== undefined)
     {
         return Response.json({ error: "로그인 페이지를 다시 열고 로그인해 주세요." }, { status: 403 });
@@ -41,6 +41,6 @@ export async function POST(request: Request): Promise<Response>
         case "rejected":
             return Response.json({ error: "이메일이나 비밀번호가 맞지 않아요." }, { status: 401 });
         case "unsupported":
-            return Response.json({ error: "이 창은 이메일과 비밀번호로 들어가지 않아요." }, { status: 501 });
+            return Response.json({ error: "이 앱은 이메일과 비밀번호로 들어가지 않아요." }, { status: 501 });
     }
 }

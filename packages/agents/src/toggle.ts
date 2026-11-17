@@ -51,11 +51,11 @@ export const turnedOffOf = (items: ReadonlyArray<ToggleItem>): TurnedOff => ({
 });
 
 /**
- * 끈 스킬을 뺀 그 턴의 SDK 스킬 필터. `filter` 는 정의가 정한 필터(없으면 필터 없음), `loaded` 는 그 턴에 플러그인으로 실린 스킬의 이름이다.
+ * 끈 스킬을 뺀 그 턴의 SDK 스킬 필터. `filter` 는 정의가 정한 필터(없으면 필터 없음), `loaded` 는 그 턴에 플러그인으로 로드된 스킬의 이름이다.
  *
  * ⚠ **정의가 필터를 적었으면 그대로 둔다.** 정의는 그 에이전트의 일부라 켜기의 대상이 아니다.
- * ⚠ 필터가 없던 턴(하모니처럼 정의에 스킬이 없는 배포)은 실린 스킬 가운데 끈 것이 있을 때만 끈 것을 뺀 필터를 둔다. 끈 것이 없는데 필터를 새로 두면
- *    실린 것 밖의 스킬(기본 제공)까지 가려진다.
+ * ⚠ 필터가 없던 턴(하모니처럼 정의에 스킬이 없는 배포)은 로드된 스킬 가운데 끈 것이 있을 때만 끈 것을 뺀 필터를 둔다. 끈 것이 없는데 필터를 새로 두면
+ *    로드된 것 밖의 스킬(기본 제공)까지 가려진다.
  */
 export const narrowSkills = (filter: ReadonlyArray<string> | undefined, loaded: ReadonlyArray<string>, off: ReadonlySet<string>): ReadonlyArray<string> | undefined =>
 {

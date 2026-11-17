@@ -4,10 +4,10 @@ import type { EditorView } from "@tiptap/pm/view";
 import { blockRange, indentOf } from "./indent";
 
 /**
- * 노션처럼 블록을 줄 단위로 다루기 위한 줄 목록. 손잡이 · 끌어 놓기 · 범위 선택이 모두 이 목록 하나로 판정한다.
+ * 노션처럼 블록을 줄 단위로 다루기 위한 줄 목록. 핸들 · 끌어 놓기 · 범위 선택이 모두 이 목록 하나로 판정한다.
  *
- * 줄(row)은 손잡이가 잡는 블록 하나다. 편집기 바로 아래 블록, 목록 항목(글머리 · 번호 · 할 일), 토글 안쪽의 블록이 줄이다.
- * 목록 항목과 콜아웃은 첫 문단이 제 글이고 그 뒤의 블록은 저마다 안쪽 줄이다. 인용 · 코드는 안쪽까지 한 줄이다.
+ * 줄(row)은 핸들이 잡는 블록 하나다. 편집기 바로 아래 블록, 목록 항목(글머리 · 번호 · 할 일), 토글 안쪽의 블록이 줄이다.
+ * 목록 항목과 콜아웃은 첫 문단이 제 텍스트이고 그 뒤의 블록은 저마다 안쪽 줄이다. 인용 · 코드는 안쪽까지 한 줄이다.
  *
  * ⚠ **부모 줄을 잡으면 안쪽 줄이 함께 오고, 안쪽 줄은 따로 잡힌다**(2026-10-09 사용자). 처음에는 콜아웃 안의 둘째 문단을 잡으면
  *    콜아웃 전체가 잡혔다.
@@ -21,9 +21,9 @@ import { blockRange, indentOf } from "./indent";
  */
 export interface BlockRow
 {
-    /** 블록 바로 앞의 문서 자리 */
+    /** 블록 바로 앞의 문서 위치 */
     readonly pos: number;
-    /** 이 줄과 그 안쪽 줄 전체의 끝 자리. 맨 바깥 블록은 들여 쓴 안쪽 블록까지다 */
+    /** 이 줄과 그 안쪽 줄 전체의 끝 위치. 맨 바깥 블록은 들여 쓴 안쪽 블록까지다 */
     readonly end: number;
     /** 어디에 선 줄인가. 맨 바깥(`doc`) · 목록 항목(`item`) · 토글 안쪽(`toggle`) */
     readonly level: "doc" | "item" | "toggle";
@@ -31,23 +31,23 @@ export interface BlockRow
     readonly indent: number;
     readonly node: PmNode;
     readonly element: HTMLElement;
-    /** 자기 몫의 위아래(화면 좌표). 안쪽 줄은 빼고 잰다 */
+    /** 자기 몫의 위아래(화면 좌표). 안쪽 줄은 빼고 측정한다 */
     readonly top: number;
     readonly bottom: number;
     /** 블록 전체(안쪽 줄까지)의 아래 */
     readonly fullBottom: number;
-    /** 글이 시작하는 왼쪽 */
+    /** 텍스트가 시작하는 왼쪽 */
     readonly contentLeft: number;
-    /** 손잡이가 붙는 왼쪽. 목록 항목은 글머리 기호 앞(목록의 왼쪽 끝)이다 */
+    /** 핸들이 붙는 왼쪽. 목록 항목은 글머리 기호 앞(목록의 왼쪽 끝)이다 */
     readonly gripLeft: number;
-    /** 안쪽 첫 줄의 자리. 없으면 `null` 이다 */
+    /** 안쪽 첫 줄의 위치. 없으면 `null` 이다 */
     readonly firstChildPos: number | null;
 }
 
 const LIST_ITEMS = new Set(["listItem", "taskItem"]);
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 const CONTAINERS = new Set(["doc", "detailsContent"]);
-/** 첫 자식이 제 글이고 둘째 자식부터 안쪽 줄인 블록 */
+/** 첫 자식이 제 텍스트이고 둘째 자식부터 안쪽 줄인 블록 */
 const HEADED = new Set([...LIST_ITEMS, "callout"]);
 /** 줄을 찾으러 안쪽까지 내려가는 블록 */
 const DESCEND = new Set([...LISTS, ...LIST_ITEMS, "details", "detailsContent", "callout"]);
@@ -140,7 +140,7 @@ export const isInside = (row: BlockRow, ancestor: BlockRow): boolean =>
 export const outermost = (rows: ReadonlyArray<BlockRow>): ReadonlyArray<BlockRow> =>
     rows.filter((row) => !rows.some((other) => other !== row && isInside(row, other)));
 
-/** 키보드로 선택한 블록. 처음 선택한 줄(`anchor`)과 지금 줄(`focus`)의 자리다 */
+/** 키보드로 선택한 블록. 처음 선택한 줄(`anchor`)과 지금 줄(`focus`)의 위치다 */
 export interface KeySelection
 {
     readonly anchor: number;
@@ -174,10 +174,10 @@ export const stepSelection = (
 };
 
 /**
- * 놓을 자리. 놓는 틈(어느 두 줄 사이)은 마우스의 높이로, 들어갈 깊이는 마우스의 가로 위치로 정한다(노션처럼).
+ * 드롭 위치. 드롭 틈(어느 두 줄 사이)은 마우스의 높이로, 들어갈 깊이는 마우스의 가로 위치로 정한다(노션처럼).
  *
  * - `plain`: `insertAt` 에 블록을 그대로 넣는다. 목록 항목을 목록 밖에 넣으면 ProseMirror 가 목록으로 감싼다.
- * - `doc`: 맨 바깥 자리 `insertAt` 에 `indent` 깊이로 넣는다. 옮기는 블록의 안쪽 블록은 깊이 차이를 지킨 채 따라온다.
+ * - `doc`: 맨 바깥 위치 `insertAt` 에 `indent` 깊이로 넣는다. 옮기는 블록의 안쪽 블록은 깊이 차이를 지킨 채 따라온다.
  * - `nest`: 목록 항목(`insertAt` 은 그 항목 안의 끝) 안에 안쪽 블록으로 넣는다. 목록 항목은 원래 목록 꼴(글머리 · 번호 · 할 일)로 감싼다.
  *   그래서 글머리 항목 밑에 번호 항목을 넣을 수 있다(2026-10-09 사용자: 「불렛 밑에 1을 넣고 싶은 거지」).
  */
@@ -186,11 +186,11 @@ export interface DropTarget
     readonly mode: "plain" | "nest" | "doc";
     /** `doc` 일 때 넣을 깊이 */
     readonly indent?: number;
-    /** 넣을 문서 자리 */
+    /** 넣을 문서 위치 */
     readonly insertAt: number;
-    /** 놓는 선의 높이(화면 좌표) */
+    /** 드롭 선의 높이(화면 좌표) */
     readonly lineY: number;
-    /** 놓는 선이 시작하는 왼쪽. 들어갈 깊이를 보인다 */
+    /** 드롭 선이 시작하는 왼쪽. 들어갈 깊이를 보인다 */
     readonly lineLeft: number;
 }
 
@@ -215,10 +215,10 @@ const parentOf = (rows: ReadonlyArray<BlockRow>, row: BlockRow): BlockRow | null
     return parent;
 };
 
-/** 깊이를 선택할 수 있는 놓을 자리 하나. 마우스의 가로 위치와 `lineLeft` 를 견준다 */
+/** 깊이를 선택할 수 있는 드롭 위치 하나. 마우스의 가로 위치와 `lineLeft` 를 비교한다 */
 const choose = (options: ReadonlyArray<DropTarget>, x: number): DropTarget | null =>
 {
-    // 마우스가 그 깊이의 글 시작선을 넘어야 그 깊이다. 조금만 오른쪽으로 가도 안쪽으로 빨려 들지 않게 한다
+    // 마우스가 그 깊이의 텍스트 시작선을 넘어야 그 깊이다. 조금만 오른쪽으로 가도 안쪽으로 빨려 들지 않게 한다
     const reachable = options.filter((option) => option.lineLeft <= x);
 
     if (reachable.length === 0)
@@ -230,11 +230,11 @@ const choose = (options: ReadonlyArray<DropTarget>, x: number): DropTarget | nul
 };
 
 /**
- * 끄는 블록들(`dragged`, 바깥 줄만)을 놓을 자리.
+ * 끄는 블록들(`dragged`, 바깥 줄만)을 드롭 위치.
  *
  * ⚠ **끄는 블록과 그 안쪽 줄에는 놓지 않는다.**
- * ⚠ **안쪽 줄이 있는 줄 바로 아래 틈은 그 첫 안쪽 줄 앞 하나뿐이다.** 그 틈에서 「바깥 줄 뒤」를 선택하면 안쪽 줄 전체를 건너뛰어 놓여서
- *    선이 선 자리와 놓인 자리가 다르다.
+ * ⚠ **안쪽 줄이 있는 줄 바로 아래 틈은 그 첫 안쪽 줄 앞 하나뿐이다.** 그 틈에서 「바깥 줄 뒤」를 선택하면 안쪽 줄 전체를 건너뛰어 드롭되어서
+ *    선이 선 위치와 드롭된 위치가 다르다.
  */
 export const dropAt = (rows: ReadonlyArray<BlockRow>, dragged: ReadonlyArray<BlockRow>, x: number, y: number): DropTarget | null =>
 {
@@ -252,13 +252,13 @@ export const dropAt = (rows: ReadonlyArray<BlockRow>, dragged: ReadonlyArray<Blo
     const above = below ? hit : (candidates[index - 1] ?? null);
     const next = below ? (candidates[index + 1] ?? null) : hit;
 
-    /** 이 줄 앞에 넣는 자리 */
+    /** 이 줄 앞에 넣는 위치 */
     const before = (row: BlockRow, lineY: number): DropTarget =>
         (row.level === "doc"
             ? { mode: "doc", insertAt: row.pos, indent: row.indent, lineY, lineLeft: row.contentLeft }
             : { mode: "plain", insertAt: row.pos, lineY, lineLeft: row.contentLeft });
 
-    /** 이 줄(과 그 안쪽 줄) 뒤에 같은 깊이로 넣는 자리 */
+    /** 이 줄(과 그 안쪽 줄) 뒤에 같은 깊이로 넣는 위치 */
     const after = (row: BlockRow, lineY: number): DropTarget =>
         (row.level === "doc"
             ? { mode: "doc", insertAt: row.end, indent: row.indent, lineY, lineLeft: row.contentLeft }
@@ -292,7 +292,7 @@ export const dropAt = (rows: ReadonlyArray<BlockRow>, dragged: ReadonlyArray<Blo
     // 같은 깊이: 위 줄 바로 뒤
     options.push(after(above, lineY));
 
-    // 바깥으로: 위 줄이 바깥 줄의 마지막 안쪽 줄이면 그 바깥 줄 뒤에도 놓을 수 있다
+    // 바깥으로: 위 줄이 바깥 줄의 마지막 안쪽 줄이면 그 바깥 줄 뒤에도 드롭할 수 있다
     let current = above;
     let parent = parentOf(candidates, current);
 

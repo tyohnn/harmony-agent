@@ -10,7 +10,7 @@ import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
  * 서버의 드라이브 API(10단계). 에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 쓰기는 모두 이 API 를 지난다.
- * 누가 어느 공간을 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 정하고, 이 테스트는 그 판정이 API 의 문에 서는지를 잰다.
+ * 누가 어느 공간을 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 정하고, 이 테스트는 그 판정이 API 의 문에 서는지를 확인한다.
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트 · 사람 민지. 가을 캠페인은 마케팅팀이 연 프로젝트다. 조사 에이전트는 팀 밖이다.
  */
@@ -88,7 +88,7 @@ describe("드라이브 API", () =>
         expect(await listSpaces(await sessionOf(), config)).toBeUndefined();
     });
 
-    it("창에서 여는 DM 공간은 그 사람만 읽고 쓴다. 조직 소유자와 다른 사람에게는 없는 공간이고, 목록에도 서지 않는다(2026-11-06)", async () =>
+    it("셸에서 여는 DM 공간은 그 사람만 읽고 쓴다. 조직 소유자와 다른 사람에게는 없는 공간이고, 목록에도 서지 않는다(2026-11-06)", async () =>
     {
         const dm: SpaceScope = { kind: "dm", instanceId: cast.copy, userId: cast.minji };
         const minji: DriveCaller = { type: "user_actor", userId: cast.minji };
@@ -109,7 +109,7 @@ describe("드라이브 API", () =>
         expect((await listSpaces(minji, config))?.map((space) => space.scope.kind)).not.toContain("dm");
     });
 
-    it("창에서 여는 에이전트 공간은 조직의 사람 누구나 읽고, 쓰는 것은 조직 소유자뿐이다", async () =>
+    it("셸에서 여는 에이전트 공간은 조직의 사람 누구나 읽고, 쓰는 것은 조직 소유자뿐이다", async () =>
     {
         const space: SpaceScope = { kind: "agent", instanceId: cast.lead };
         const minji: DriveCaller = { type: "user_actor", userId: cast.minji };
@@ -136,7 +136,7 @@ describe("드라이브 API", () =>
         expect(await driveFileHistory(org, "big.txt", owner, config)).toEqual([]);
     });
 
-    it("링크 파일(.link)은 http · https 주소의 { url, title? } 일 때만 쓰고, 형식은 늘 링크의 형식이며 내용은 정준 꼴로 둔다. 세션과 사람의 쓰기가 같은 검사를 받는다", async () =>
+    it("링크 파일(.link)은 http · https 주소의 { url, title? } 일 때만 쓰고, 형식은 항상 링크의 형식이며 내용은 정준 꼴로 둔다. 세션과 사람의 쓰기가 같은 검사를 받는다", async () =>
     {
         const copy = await sessionOf(cast.copy);
         const written = await writeDriveFile(spaces.project, { path: "자료/노션.link", content: '{"url":"HTTPS://www.Notion.so/plan","title":" 분기 계획 "}' }, copy, config);

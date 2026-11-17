@@ -15,7 +15,7 @@ import { paths } from "@/lib/paths";
 export async function Gate(): Promise<null>
 {
     const jar = await cookies();
-    // ⚠ 쿠키를 기다린 뒤라 요청 시점에 그리는 조각이다. 지금 시각은 세션 쿠키가 끝났는지 재는 데만 쓴다
+    // ⚠ 쿠키를 기다린 뒤라 요청 시점에 그리는 조각이다. 지금 시각은 세션 쿠키가 끝났는지 확인하는 데만 쓴다
     const admitted = await gate({ get: (name) => jar.get(name)?.value, names: () => jar.getAll().map((cookie) => cookie.name) }, kernelEnv(), new Date());
 
     if (admitted.kind === "no-session")

@@ -7,7 +7,7 @@ export interface StatCardSkeletonProps
     readonly className?: string;
 }
 
-/** 지표가 오기 전의 자리. context 없이 선다 */
+/** 지표가 오기 전의 영역. context 없이 선다 */
 export function StatCardSkeleton({ size = "sm", className }: StatCardSkeletonProps)
 {
     return (

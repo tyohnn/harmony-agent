@@ -15,9 +15,9 @@ import { DevBundleView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 앱 하나의 플레이그라운드(7d-5). 버전을 선택해 지금 조직에 써 보는 버전으로 설치하고, 창의 「앱 열기」로 첫 메시지를 채운 새 세션 열기 화면을 연다.
+ * 앱 하나의 플레이그라운드(7d-5). 버전을 선택해 지금 조직에 써 보는 버전으로 설치하고, 셸의 「앱 열기」로 첫 메시지를 채운 새 세션 열기 화면을 연다.
  *
- * ⚠ **대화는 창에서 한다.** 세션 화면(도구 호출 · 승인 · 앱 화면)은 창의 것이고 콘솔에 다시 짓지 않는다.
+ * ⚠ **대화는 셸에서 한다.** 세션 화면(도구 호출 · 승인 · 앱 화면)은 셸의 것이고 콘솔에 다시 짓지 않는다.
  * ⚠ 써 보는 버전은 지금 조직의 같은 번호 앱(스토어로 설치한 버전 포함)을 바꾼다. 다른 사람이 만든 같은 번호의 앱이 있으면 409 다.
  * ⚠ 세션에는 조직에 설치한 다른 앱도 함께 붙는다. 그 버전 하나만 붙인 세션은 아직 없다.
  */
@@ -70,7 +70,7 @@ export function Playground({ params }: { readonly params: Promise<{ appId: strin
 
     return (
         <Card className="gap-4 px-4 py-4" data-slot="playground">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">선택한 버전을 이 조직에 설치하고, 창에서 새 세션을 열어요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">선택한 버전을 이 조직에 설치하고, OS Playground에서 새 세션을 열어요.</p>
             <Field>
                 <FieldLabel htmlFor="playground-version">버전</FieldLabel>
                 <NativeSelect id="playground-version" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
@@ -83,7 +83,7 @@ export function Playground({ params }: { readonly params: Promise<{ appId: strin
                 <FieldDescription>패키지의 예시 프롬프트가 처음에 채워져 있어요.</FieldDescription>
             </Field>
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-            <div><Button disabled={busy || versionId === "" || prompt.trim() === ""} onClick={open}>창에서 써 보기</Button></div>
+            <div><Button disabled={busy || versionId === "" || prompt.trim() === ""} onClick={open}>OS Playground에서 써 보기</Button></div>
         </Card>
     );
 }

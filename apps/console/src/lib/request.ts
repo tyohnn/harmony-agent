@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 /**
  * 창구를 호출하고 답을 Schema 로 읽는다. 실패하면 상태 번호와 창구가 적은 이유(`error`)를 함께 돌려준다.
  *
- * ⚠ 화면은 상태 번호로 갈래를 선택한다(404 는 없는 것, 409 는 그사이 바뀐 것). 이유의 글은 창구가 사람에게 보일 말로 적어 보낸다.
+ * ⚠ 화면은 상태 번호로 종류를 선택한다(404 는 없는 것, 409 는 그사이 바뀐 것). 이유 문구는 창구가 사람에게 보일 말로 적어 보낸다.
  * ⚠ 연결이 끊긴 것은 상태 번호 0 이다.
  */
 export type Sent<A> = { readonly ok: true; readonly value: A } | { readonly ok: false; readonly status: number; readonly error: string };
@@ -36,7 +36,7 @@ export const send = async <A, I>(schema: Schema.Codec<A, I>, url: string, init?:
     }
 };
 
-/** 읽기만 하는 자리. 실패하면 `undefined` 다 */
+/** 읽기만 하는 호출. 실패하면 `undefined` 다 */
 export const read = async <A, I>(schema: Schema.Codec<A, I>, url: string): Promise<A | undefined> =>
 {
     const sent = await send(schema, url);

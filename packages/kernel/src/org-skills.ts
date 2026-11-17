@@ -15,11 +15,11 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { prepareFolder, skillFileBytes, skillFilesOf, storeBlobs, type SkillUpload } from "./skill-folders";
 
 /**
- * 독립 스킬(2026-11-06). 앱에 속하지 않은 스킬이고 버전이 쌓이는 조직의 객체다. 글이 서는지는 도메인(`skillIssue`)이, 누가 정하는지는 `decideVerdict` 가 판정한다.
+ * 독립 스킬(2026-11-06). 앱에 속하지 않은 스킬이고 버전이 쌓이는 조직의 객체다. 내용이 유효한지는 도메인(`skillIssue`)이, 누가 정하는지는 `decideVerdict` 가 판정한다.
  *
  * ⚠ **사람이 올린 버전은 곧바로 서고, 에이전트가 올린 버전은 제안이다.** 상태는 DB 가 올린 이를 보고 정한다. 이 파일은 에이전트가 제안하는 길
- *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받고, 에이전트가 호출하는 길은 시스템 도구 `skill.propose` 다.
- * ⚠ **버전은 폴더다**(2026-11-07). 글 하나를 받으면 `SKILL.md` 하나뿐인 폴더로 보고, 폴더의 바이트는 버전을 적기 전에 바이트 저장소에 둔다(`skill-folders.ts`).
+ *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받고, 에이전트가 호출하는 경로는 시스템 도구 `skill.propose` 다.
+ * ⚠ **버전은 폴더다**(2026-11-07). 텍스트 하나를 받으면 `SKILL.md` 하나뿐인 폴더로 보고, 폴더의 바이트는 버전을 적기 전에 바이트 저장소에 둔다(`skill-folders.ts`).
  * ⚠ 한 스킬에 기다리는 제안은 `PENDING_PROPOSAL_LIMIT` 개까지다. 사람이 정하지 않은 제안이 쌓여 승인하는 사람을 덮지 않게 한다.
  */
 /** 한 스킬에 사람이 정하기를 기다리는 제안을 둘 수 있는 수 */
@@ -78,7 +78,7 @@ export const orgSkillDetail = async (id: string, config: KernelConfig): Promise<
     return { ...(await summarize(skill, config)), versions: (await config.store.listSkillVersions(config.tenantId, id)).map((version) => ({ ...version, files: skillFilesOf(version) })) };
 };
 
-/** 스킬을 세우고 첫 버전을 올린다. 사람만 한다. 글이 서지 않으면 스킬도 세우지 않는다 */
+/** 스킬을 세우고 첫 버전을 올린다. 사람만 한다. 내용이 유효하지 않으면 스킬도 세우지 않는다 */
 export const createOrgSkill = async (name: string, upload: SkillUpload, config: KernelConfig, now: Date = new Date()): Promise<SkillOutcome<SkillDetail>> =>
 {
     await ensureTenant(config);
@@ -130,7 +130,7 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
 };
 
 /**
- * 새 버전. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 길은 호출한 사람을 올린 이로 쓰고, 스킬을 만든 사람이나 조직 소유자만 올린다.
+ * 새 버전. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 경로는 호출한 사람을 올린 이로 쓰고, 스킬을 만든 사람이나 조직 소유자만 올린다.
  */
 export const addOrgSkillVersion = async (skillId: string, upload: SkillUpload, config: KernelConfig, author: Actor | undefined = humanOf(config), now: Date = new Date()): Promise<SkillOutcome<SkillVersion>> =>
 {

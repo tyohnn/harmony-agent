@@ -34,7 +34,7 @@ import { unseal } from "./vault";
  *    연결을 쓴다. 조직의 앱 금고(`app_credential`)와 섞지 않는다.
  * ⚠ **등록은 동적 등록(DCR)뿐이고 연결을 시작할 때마다 새로 한다**(`registerClient`). 콜백은 콘솔의 주소(`connectorCallbackUrl`, `OS_CONSOLE_URL`)이고
  *    시트에 보여 개발자가 제 인가 서버에 미리 적을 수 있다.
- * ⚠ 흐름과 토큰은 `KERNEL_VAULT_KEY` 로 봉인한다. 문맥은 (커넥터, 프로필, 쓰임)이라 다른 줄의 봉인한 글을 옮겨 붙여도 풀리지 않는다.
+ * ⚠ 흐름과 토큰은 `KERNEL_VAULT_KEY` 로 봉인한다. 문맥은 (커넥터, 프로필, 쓰임)이라 다른 줄의 봉인한 문자열을 옮겨 붙여도 풀리지 않는다.
  * ⚠ 흐름은 10분 뒤에 끝나고, state 가 다른 콜백은 흐름을 삭제하지 않는다(`connect.ts` 와 같다).
  * ⚠ **프로덕션에서 `OS_CONSOLE_URL` 이 없으면 연결을 열지 않는다**(`unconfigured`). 로컬 주소가 개발자의 인가 서버에 등록되지 않게 한다.
  */
@@ -308,7 +308,7 @@ export const disconnectConnector = async (connectorId: string, config: KernelCon
     return "disconnected";
 };
 
-/** 콘솔에 보일 연결. 봉인한 글은 싣지 않는다 */
+/** 콘솔에 보일 연결. 봉인한 문자열은 담지 않는다 */
 export interface ConnectorConnectionView
 {
     readonly status: "none" | "connected" | "needs-reconnect";
@@ -319,7 +319,7 @@ export interface ConnectorConnectionView
     readonly redirectUri?: string;
 }
 
-/** 커넥터 주인 프로필의 연결 상태. 남의 커넥터면 늘 `none` 이다(DB 를 읽지 않는다) */
+/** 커넥터 주인 프로필의 연결 상태. 남의 커넥터면 항상 `none` 이다(DB 를 읽지 않는다) */
 export const connectorConnectionView = async (connector: Connector, publisherId: string | undefined, config: KernelConfig): Promise<ConnectorConnectionView> =>
 {
     const callback = connectorCallbackUrl(connector.id);
@@ -361,7 +361,7 @@ const connectionLedger = (connection: ConnectorConnection, vault: Extract<Vault,
 });
 
 /**
- * 스캔이 실을 커넥터 주인의 접근 토큰. 맺지 않았으면 `absent`, 다시 맺어야 하면 `reconnect` 다. 끝나 가거나(1분) 서버가 거절했으면(`force`) 잠금 안에서
+ * 스캔이 넣을 커넥터 주인의 접근 토큰. 맺지 않았으면 `absent`, 다시 맺어야 하면 `reconnect` 다. 끝나 가거나(1분) 서버가 거절했으면(`force`) 잠금 안에서
  * 갱신하고, 갱신이 거절되면 「다시 연결」로 적는다. 커넥터 주소가 토큰의 자원 밖으로 바뀌었으면 보내지 않는다.
  */
 export const connectorBearer = async (connector: Connector, config: KernelConfig, options: { readonly force?: boolean; readonly now?: Date } = {}): Promise<Bearer> =>

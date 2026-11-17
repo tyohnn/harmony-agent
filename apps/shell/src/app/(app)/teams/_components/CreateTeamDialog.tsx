@@ -48,7 +48,7 @@ export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolea
                                 return;
                             }
 
-                            // ⚠ 사이드바가 띄운 창은 화면을 옮겨도 남으므로 닫고 간다
+                            // ⚠ 사이드바가 연 다이얼로그는 화면을 옮겨도 남으므로 닫고 간다
                             setName("");
                             setVisibility("public");
                             setPurpose("");

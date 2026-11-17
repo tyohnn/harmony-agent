@@ -1,7 +1,7 @@
 import { parseCron, upcomingRuns, validTimezone, type Schedule } from "./cron";
 
 /**
- * 이 세션을 이어가기로 실행하는 예약(2026-11-06, 사람의 결정). 클로드 코드의 `ScheduleWakeup` · `CronCreate` 를 끈 자리다. 그 둘은 실행되는 클로드 코드
+ * 이 세션을 이어가기로 실행하는 예약(2026-11-06, 사람의 결정). 클로드 코드의 `ScheduleWakeup` · `CronCreate` 를 끈 것을 대신한다. 그 둘은 실행되는 클로드 코드
  * 프로세스 안의 예약인데, 커널은 턴마다 `query()` 를 새로 열어 `resume` 으로 이으므로 턴 사이에 프로세스가 없다. 그래서 DB 에 적고 시계(`tick`)가
  * 때가 되면 그 세션에 프롬프트를 보낸다.
  *

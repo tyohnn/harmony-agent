@@ -41,13 +41,13 @@ import { withAppClient, type BearerSource } from "./mcp-client";
  * ⚠ **커넥터 · 프로필 · 스캔은 전역 표다.** 설치 · 동의 · 금고는 지금처럼 호출한 조직(`config.tenantId`)의 표에 둔다.
  * ⚠ **기본 카탈로그는 처음 읽을 때 한 번 넣는다**(`ensureCatalog`). DB 마다 한 번이고, 같은 주소나 슬러그를 이미 개발자가 들고 있으면 덮지 않는다.
  * ⚠ **스캔은 사람이 누를 때만 실행된다.** 카탈로그를 넣을 때 바깥 서버를 두드리지 않는다(테스트와 오프라인 개발이 바깥에 닿지 않는다).
- * ⚠ **도메인 소유 확인의 토큰은 (프로필, 정준 주소)로 늘 같다.** 비밀이 아니어도 된다. 다른 프로필의 토큰과 다르기만 하면 그 도메인에 파일을 둘 수
+ * ⚠ **도메인 소유 확인의 토큰은 (프로필, 정준 주소)로 항상 같다.** 비밀이 아니어도 된다. 다른 프로필의 토큰과 다르기만 하면 그 도메인에 파일을 둘 수
  *    있는 쪽이 누구인지 가린다. 확인을 지나면 주인이 그 프로필로 바뀐다(같은 주소를 둘이 등록하면 확인한 쪽이 가져간다).
  * ⚠ 운영 커넥터의 클라이언트 번호는 `KERNEL_OAUTH_CLIENT_<슬러그>`, 비밀은 `KERNEL_OAUTH_SECRET_<슬러그>` 에서 읽는다. 개발자의 커넥터는 비밀을 쓰지 못한다.
  */
 const SCAN_TIMEOUT_MS = 8_000;
 
-// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 DB 마다 한 번만 넣는다. 실패하면 삭제해 다음 부름이 다시 넣는다
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 DB 마다 한 번만 넣는다. 실패하면 삭제해 다음 호출이 다시 넣는다
 const holder = globalThis as typeof globalThis & { osPlaygroundCatalog?: WeakMap<Store, Promise<void>> };
 
 /** 운영의 클라이언트 번호들. 환경 변수 `KERNEL_OAUTH_CLIENT_<슬러그>` 에서 읽는다 */
@@ -131,13 +131,13 @@ export const savePublisherProfile = async (input: unknown, config: KernelConfig,
     return saved.ok ? { ok: true, publisher: saved.publisher } : { ok: false, reason: "이 사람은 이미 개발자 프로필이 있어요.", status: 400 };
 };
 
-/** 도메인 소유 확인의 토큰. (프로필, 정준 주소)로 늘 같다 */
+/** 도메인 소유 확인의 토큰. (프로필, 정준 주소)로 항상 같다 */
 export const challengeToken = (publisherId: string, url: string): string =>
     `osp-${createHash("sha256").update(`os-playground/connector-challenge\u0000${publisherId}\u0000${connectorKey(url) ?? url}`).digest("hex").slice(0, 40)}`;
 
 const hasWidget = (tools: ReadonlyArray<ScannedTool>): boolean => tools.some((tool) => tool.widget);
 
-/** 커넥터 주인이 맺은 연결이 있으면 그 토큰을 대 주는 자리. 맺지 않았으면 `undefined` 라 지금처럼 조직의 금고로 간다 */
+/** 커넥터 주인이 맺은 연결이 있으면 그 토큰을 대 주는 곳. 맺지 않았으면 `undefined` 라 지금처럼 조직의 금고로 간다 */
 const developerSource = async (connector: Connector, config: KernelConfig, now: Date): Promise<BearerSource | undefined> =>
 {
     if (connector.owner.kind !== "publisher" || (await config.store.getConnectorConnection(connector.id, connector.owner.publisherId))?.sealed === undefined)
@@ -153,7 +153,7 @@ const developerSource = async (connector: Connector, config: KernelConfig, now: 
  * (`connector-auth.ts`) 그 토큰으로, 아니고 그 조직이 이 커넥터를 설치해 연결했으면 금고의 토큰으로 도구까지 읽는다.
  *
  * ⚠ **개발자의 토큰은 커넥터에 등록한 주소로만 나간다.** 개발자의 연결이 있으면 호출한 조직의 설치 줄을 보지 않는다. 조직이 같은 번호로 다른 주소의
- *    앱을 설치해 두었어도 그 주소로 개발자의 토큰을 싣지 않기 위해서다(조직을 넘는 자격이 조직이 정한 곳으로 새지 않게).
+ *    앱을 설치해 두었어도 그 주소로 개발자의 토큰을 담지 않기 위해서다(조직을 넘는 자격이 조직이 정한 곳으로 새지 않게).
  *
  * ⚠ 주소 프레임이면 변수를 비운 주소로 두드린다. 필수 변수가 있으면 두드리지 못해 닿지 않음으로 적는다.
  */
@@ -196,7 +196,7 @@ export const scanConnector = async (connector: Connector, config: KernelConfig, 
 
 type ChallengeCheck = { readonly result: "held" | "missing" | "unreadable"; readonly where: string | undefined };
 
-/** 커넥터의 도전 주소에 그 주인의 토큰이 있는가. 토큰이 다른 글이면 없는 것이고, 지금 읽지 못했으면 그대로 알린다 */
+/** 커넥터의 도전 주소에 그 주인의 토큰이 있는가. 토큰이 다른 문자열이면 없는 것이고, 지금 읽지 못했으면 그대로 알린다 */
 const checkChallenge = async (connector: Connector, publisherId: string, base: string | undefined): Promise<ChallengeCheck> =>
 {
     const where = challengeUrl(connector.url, base);
@@ -214,7 +214,7 @@ const checkChallenge = async (connector: Connector, publisherId: string, base: s
  * 스캔하고 DB 에 덧붙인다. 두드릴 수 없었으면 커넥터를 `broken` 으로, 다시 닿으면 원래 상태로 실행한다.
  *
  * ⚠ 한 번 확인한 개발자의 커넥터는 닿을 때마다 도메인도 다시 확인한다(제출할 때 · 하루 한 번의 다시 스캔 · 「다시 스캔」). 토큰이 그대로면 확인한 때를
- *    지금으로 고치고, 없으면(넘겨주기 · 4xx · 다른 글) `registered` 로 실행한다. 지금 읽지 못했으면(5xx · 늦음) 확인을 그대로 둔다.
+ *    지금으로 고치고, 없으면(넘겨주기 · 4xx · 다른 문자열) `registered` 로 실행한다. 지금 읽지 못했으면(5xx · 늦음) 확인을 그대로 둔다.
  * ⚠ 확인이 풀려도 `verifiedAt` 은 남긴다. 한 번 확인한 프로필의 커넥터를 같은 호스트를 쥔 남이 가져가지 못하게 하는 표지다(`verifyConnector`).
  */
 export const rescanConnector = async (connectorId: string, config: KernelConfig, now: Date = new Date()): Promise<ConnectorScan | undefined> =>
@@ -314,7 +314,7 @@ export const registerConnector = async (input: unknown, config: KernelConfig, no
 export type VerifyResult = { readonly ok: true; readonly connector: Connector } | { readonly ok: false; readonly reason: string; readonly status: 403 | 404 | 422 };
 
 /**
- * 도메인 소유를 확인한다. 도전 주소(선택하지 않았으면 MCP 서버의 origin)의 `/.well-known/os-playground-challenge` 가 이 프로필의 토큰을 글 그대로
+ * 도메인 소유를 확인한다. 도전 주소(선택하지 않았으면 MCP 서버의 origin)의 `/.well-known/os-playground-challenge` 가 이 프로필의 토큰을 문자열 그대로
  * 돌려주면 확인됨이다. 도전 주소는 MCP 호스트이거나 그 상위 호스트의 https origin 이어야 한다(`readChallengeBase`). 확인을 지난 도전 주소는 커넥터에
  * 남아 다시 확인할 때도 쓴다.
  *
@@ -336,7 +336,7 @@ export const verifyConnector = async (connectorId: string, input: { readonly bas
         return { ok: false, reason: "이 커넥터의 도메인을 확인할 수 없어요.", status: 403 };
     }
 
-    // 도전 주소를 보내지 않으면 저장한 것을 잇고, 빈 글이면 서버 주소로 돌아간다
+    // 도전 주소를 보내지 않으면 저장한 것을 잇고, 빈 문자열이면 서버 주소로 돌아간다
     const given = (input.base ?? connector.challengeBase ?? "").trim();
     const base = given === "" ? undefined : readChallengeBase(connector.url, given);
 

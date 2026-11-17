@@ -10,11 +10,11 @@ import { Markdown } from "@/components/Markdown";
 import { isMarkdownPath, splitSkillText } from "./skillText";
 
 /**
- * 줄 번호가 붙은 글 편집기(2026-11-10, 실물 Claude 의 스킬 만들기 편집 칸). 상자의 높이는 늘 같고(`h-80`, 파일을 바꿔도 창이 흔들리지 않게) 길어지면 안에서 스크롤한다.
+ * 줄 번호가 붙은 텍스트 편집기(2026-11-10, 실물 Claude 의 스킬 만들기 편집 칸). 상자의 높이는 항상 같고(`h-80`, 파일을 바꿔도 다이얼로그가 흔들리지 않게) 길어지면 안에서 스크롤한다.
  * 마크다운 파일이면 위 오른쪽에 「미리 보기 / 코드」 토글이, 모든 파일에 「복사」가 선다.
  *
- * ⚠ 줄이 넘치지 않게 줄바꿈을 끄고(`wrap="off"`) 가로로 스크롤한다. 줄바꿈하면 줄 번호와 글줄이 어긋난다.
- * ⚠ 글칸의 이름(`label`)은 호출한 쪽이 정한다. 화면 읽기가 파일마다 구별해 읽는다.
+ * ⚠ 줄이 넘치지 않게 줄바꿈을 끄고(`wrap="off"`) 가로로 스크롤한다. 줄바꿈하면 줄 번호와 텍스트 줄이 어긋난다.
+ * ⚠ 텍스트 칸의 이름(`label`)은 호출한 쪽이 정한다. 화면 읽기가 파일마다 구별해 읽는다.
  */
 export function LineEditor({ path, value, onChange, label, id, minRows = 10 }: {
     readonly path: string;

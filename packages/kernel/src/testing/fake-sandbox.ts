@@ -5,10 +5,10 @@ import { SANDBOX_PATHS, type RunnerBundle, type SandboxApi, type SandboxFile, ty
 import type { TurnSpec } from "../runner/spec";
 
 /**
- * 가짜 Vercel Sandbox(C-6 · 13b). 디스크와 명령을 흉내 내고, 띄운 실행기는 받은 줄을 적어 두며 시험이 줄을 내보낸다.
+ * 가짜 Vercel Sandbox(C-6 · 13b). 디스크와 명령을 흉내 내고, 실행한 실행기는 받은 줄을 적어 두며 시험이 줄을 내보낸다.
  * 실행기 어댑터(`runner/sandbox.test.ts`)와 자리의 브라우저(`runner/sandbox-browser.test.ts`)가 함께 쓴다.
  */
-export const bundle = (hash = "묶음-1"): RunnerBundle => ({ code: new TextEncoder().encode("// runner"), hash, sdk: "0.3.318" });
+export const bundle = (hash = "번들-1"): RunnerBundle => ({ code: new TextEncoder().encode("// runner"), hash, sdk: "0.3.318" });
 
 export const spec = (overrides: Partial<TurnSpec> = {}): TurnSpec => ({
     cwd: "/srv/seats/d1/project-p1/work",
@@ -25,7 +25,7 @@ export const spec = (overrides: Partial<TurnSpec> = {}): TurnSpec => ({
     ...overrides,
 });
 
-/** 가짜 샌드박스. 이름마다 디스크 하나이고, 띄운 실행기는 받은 줄을 적어 두며 시험이 줄을 내보낸다 */
+/** 가짜 샌드박스. 이름마다 디스크 하나이고, 실행한 실행기는 받은 줄을 적어 두며 시험이 줄을 내보낸다 */
 export const fakeSandboxes = (): {
     readonly api: SandboxApi;
     readonly opened: Array<SandboxOpenRequest>;

@@ -53,7 +53,7 @@ afterAll(() => temp.cleanup());
 
 describe("만들 때 적는 목적", () =>
 {
-    it("팀을 만들 때 적은 목적은 앞뒤 빈칸을 걷어 적고, 비우면 빈 목적이다. 200자를 넘으면 팀을 만들지 않는다", async () =>
+    it("팀을 만들 때 적은 목적은 앞뒤 빈칸을 제거해 적고, 비우면 빈 목적이다. 200자를 넘으면 팀을 만들지 않는다", async () =>
     {
         const team = await createTeam("마케팅", me, new Date(), { purpose: "  20대 캠퍼에게 가을 캠핑을 알린다 " });
         const bare = await createTeam("디자인", me);
@@ -96,7 +96,7 @@ describe("고치는 목적", () =>
         expect(await setChannelPurpose(scope, "엿본 목적", colleague)).toEqual({ kind: "missing" });
     });
 
-    it("프로젝트의 목적도 같은 판정으로 고치고, 빈 글로 비울 수 있다", async () =>
+    it("프로젝트의 목적도 같은 판정으로 고치고, 빈 문자열로 비울 수 있다", async () =>
     {
         const project = await projectInLedger("가을 행사", me, { purpose: "행사를 연다" });
         const scope = { kind: "project", projectId: project.id } as const;

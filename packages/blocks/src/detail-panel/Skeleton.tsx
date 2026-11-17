@@ -7,7 +7,7 @@ export interface DetailPanelSkeletonProps
     readonly className?: string;
 }
 
-/** 패널이 오기 전의 자리. context 없이 선다 */
+/** 패널이 오기 전의 영역. context 없이 선다 */
 export function DetailPanelSkeleton({ width, className }: DetailPanelSkeletonProps)
 {
     return (

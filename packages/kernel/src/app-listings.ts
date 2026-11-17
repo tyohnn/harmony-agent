@@ -23,7 +23,7 @@ import { postToInbox } from "./inbox";
 /**
  * 스토어의 앱 탭과 게시 · 설치 · 버전 따라가기 · 하루 한 번의 다시 스캔(7c-4).
  *
- * ⚠ **게시는 승인된 제출을 낸 개발자가 한다.** 묶음 하나에 목록 하나이고 슬러그는 앱 번호다. 게시하면 그 목록으로 설치한 조직들이 새 버전을 따라간다.
+ * ⚠ **게시는 승인된 제출을 낸 개발자가 한다.** 패키지 하나에 목록 하나이고 슬러그는 앱 번호다. 게시하면 그 목록으로 설치한 조직들이 새 버전을 따라간다.
  * ⚠ **권한이 같으면 조용히 따라가고, 권한이 늘면 다시 동의할 때까지 옛 버전이 실행된다.** 늘어난 권한은 그 조직의 받은편지함에 알리고, 사람이 스토어의
  *    앱에서 「업데이트」를 누르면 동의를 지나 새 버전으로 바뀐다(`installListing`).
  * ⚠ **보일 도구(`approvedTools`)는 게시할 때의 스캔에서 정한다.** 하루 한 번 다시 스캔해 검사를 지난 새 도구만 더하고 걸린 새 도구는 보류한다.
@@ -118,7 +118,7 @@ export interface StoreApp
     readonly read: BundleRead;
     readonly publisherName: string;
     readonly installs: number;
-    /** 로고의 자리(`listingLogo`). 없으면 화면이 이름의 첫 글자로 그린다 */
+    /** 로고의 위치(`listingLogo`). 없으면 화면이 이름의 첫 글자로 그린다 */
     readonly logo?: AppLogo;
     /** 이 조직이 설치했는가와 그 버전. 새 버전이 있으면 `outdated` 다 */
     readonly installed?: { readonly versionId: string; readonly outdated: boolean; readonly addedPermissions: ReadonlyArray<string> };
@@ -174,16 +174,16 @@ export interface ListingFiles
 {
     readonly versionId: string;
     readonly version: string;
-    /** 경로 차례. 글 파일이고 바이트가 아니다 */
+    /** 경로 차례. 텍스트 파일이고 바이트가 아니다 */
     readonly files: ReadonlyArray<{ readonly path: string; readonly content: string }>;
 }
 
 /**
  * 스토어 앱의 파일. 게시되지 않은 앱 · 버전이 없는 앱은 없다.
  *
- * ⚠ 버전에는 올릴 때 담은 공개 글 파일(`contentFiles`: README · LICENSE · skills)이 있고, 설정 파일(`plugin.json` · `mcp.json`)은 담지 않는다.
+ * ⚠ 버전에는 올릴 때 담은 공개 텍스트 파일(`contentFiles`: README · LICENSE · skills)이 있고, 설정 파일(`plugin.json` · `mcp.json`)은 담지 않는다.
  *    그 칸이 생기기 전에 올린 버전은 스킬의 `SKILL.md` 들(`skillFiles`)만 보인다.
- * ⚠ 게시해 가리키는 버전(`listing.versionId`)만 준다. 올렸지만 게시하지 않은 버전의 글은 내지 않는다.
+ * ⚠ 게시해 가리키는 버전(`listing.versionId`)만 준다. 올렸지만 게시하지 않은 버전의 텍스트는 내지 않는다.
  */
 export const listingFiles = async (slug: string, config: Pick<KernelConfig, "store">): Promise<ListingFiles | undefined> =>
 {
@@ -195,7 +195,7 @@ export const listingFiles = async (slug: string, config: Pick<KernelConfig, "sto
         : {
             versionId: version.id,
             version: version.read.version,
-            // 내용 탭은 공개 글 파일(README · skills …)을 보이고, 그 칸이 생기기 전의 버전은 스킬의 글만 있다
+            // 내용 탭은 공개 텍스트 파일(README · skills …)을 보이고, 그 칸이 생기기 전의 버전은 스킬의 텍스트만 있다
             files: Object.entries(version.contentFiles ?? version.skillFiles).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([path, content]) => ({ path, content })),
         };
 };

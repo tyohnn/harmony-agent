@@ -13,10 +13,10 @@ import { Fold } from "./Fold";
 
 /**
  * 세션 레일의 컨텍스트. 실물 앱의 레일을 따른다(화면 사진, 2026-11-05): 「26% 사용됨 · 261.9k / 1M」, 항목별 막대, 범례,
- * 창 밖의 항목, 그리고 MCP 도구 · 메모리 파일 · 커스텀 에이전트를 펴는 줄과 마지막으로 잰 때.
+ * 창 밖의 항목, 그리고 MCP 도구 · 메모리 파일 · 커스텀 에이전트를 펴는 줄과 마지막으로 측정한 때.
  *
- * ⚠ 항목별 크기(`contextUsage`)가 아직 없으면 마지막 모델 호출이 읽은 문맥(`contextTokens`)을 모델의 창에 견준 막대 하나만 세운다.
- * ⚠ 「모델 · 창」과 「마지막 턴」 줄은 실물에 없는 이 창의 덧붙임이다. e2e(`panels.spec.ts` · `recorded.spec.ts`)가 이 글을 읽는다.
+ * ⚠ 항목별 크기(`contextUsage`)가 아직 없으면 마지막 모델 호출이 읽은 문맥(`contextTokens`)을 모델의 창에 비교한 막대 하나만 세운다.
+ * ⚠ 「모델 · 창」과 「마지막 턴」 줄은 실물에 없는 이 셸의 부가 정보다. e2e(`panels.spec.ts` · `recorded.spec.ts`)가 이 문구를 읽는다.
  * ⚠ 색은 디자인 시스템의 차트 색에서 선택한다. 주황과 청록은 차트 색에 없어 가까운 둘을 섞는다.
  */
 const TONE_CLASS: Readonly<Record<ContextTone, string>> = {
@@ -83,7 +83,7 @@ function Headline({ used, amount }: { readonly used: string; readonly amount: st
     );
 }
 
-/** 컨텍스트 칸의 몸통. `updatedAt` 은 항목별 크기를 잰 때(이 브라우저의 시계, ms)다 */
+/** 컨텍스트 칸의 몸통. `updatedAt` 은 항목별 크기를 측정한 때(이 브라우저의 시계, ms)다 */
 export function ContextSection({ view, updatedAt }: { readonly view: SessionView; readonly updatedAt?: number })
 {
     const now = useNow(30_000, updatedAt !== undefined);

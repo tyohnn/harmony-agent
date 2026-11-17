@@ -3,8 +3,8 @@
 /**
  * 리뷰어의 보고를 남기고 pr:check 보고서(`.pr-check/report.html`)를 다시 그린다. `pr-check` 스킬 2단계가 호출한다.
  *
- *   npm run pr:review -- record convention .pr-check/convention.json   # 옮긴 보고를 남긴다. 꼴은 scripts/pr-check/review.mjs 머리말
- *   npm run pr:review -- resolve convention 2 "고침(1a2b3c)"            # 지적 하나를 처리했다고 적는다
+ *   npm run pr:review -- record convention .pr-check/convention.json   # 옮긴 보고를 남긴다. 형식은 scripts/pr-check/review.mjs 헤더 주석
+ *   npm run pr:review -- resolve convention 2 "수정(1a2b3c)"            # 지적 하나를 처리했다고 적는다
  *   npm run pr:review -- clear                                         # 지난 PR 의 기록을 삭제한다
  *   npm run pr:review -- report                                        # 보고서만 다시 그린다
  *

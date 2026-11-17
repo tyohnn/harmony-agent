@@ -12,7 +12,7 @@ const usage = { input: 10, output: 5, cacheRead: 100, cacheWrite: 20 };
 
 describe("세션 화면 상태", () =>
 {
-    it("흘러나온 글 조각은 같은 메시지의 답 하나에 이어 붙고, 완성된 글이 오면 그것으로 바뀐다", () =>
+    it("흘러나온 텍스트 조각은 같은 메시지의 답 하나에 이어 붙고, 완성된 텍스트가 오면 그것으로 바뀐다", () =>
     {
         const view = fold([
             started,
@@ -40,7 +40,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.filter((turn) => turn.kind === "replied")).toEqual([{ kind: "replied", id: "m1:1", text: "고칠게요.", streaming: false }]);
     });
 
-    it("이어서 호출한 도구는 한 패키지에 들어가고, 말이 끼면 새 묶음이 선다", () =>
+    it("이어서 호출한 도구는 한 패키지에 들어가고, 말이 끼면 새 그룹이 선다", () =>
     {
         const view = fold([started, said, read, edit]);
 
@@ -184,7 +184,7 @@ describe("세션 화면 상태", () =>
         expect(sliced("approval").status).toBe("waiting");
     });
 
-    it("DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리를 승인 카드에 싣는다", () =>
+    it("DM 의 에이전트가 더 넓은 공간에 쓰려 해서 묻는 것이면 그 공간을 승인 카드에 담는다", () =>
     {
         const widening = { place: "space", name: "마케팅", file: "brief.md" } as const;
         const view = fold([started, said, edit, { ...asked, widening }]);
@@ -201,7 +201,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.find((turn) => turn.kind === "approval")).toMatchObject({ canAlwaysAllow: true, decision: "always" });
     });
 
-    it("질문에 실린 받을 규칙은 승인 카드로 옮기고, 규칙이 없는 옛 질문은 규칙 없이 선다", () =>
+    it("질문에 담긴 받을 규칙은 승인 카드로 옮기고, 규칙이 없는 옛 질문은 규칙 없이 선다", () =>
     {
         const rules = [{ toolName: "Bash", ruleContent: "node src/index.js" }];
 
@@ -311,14 +311,14 @@ describe("세션 화면 상태", () =>
         const view = fold([started, said, {
             kind: "drive.synced",
             uploaded: ["project/보고서.md", "dm/메모.txt"],
-            copied: [{ file: "project/표.xlsx", copy: "project/표 (리서처 고침).xlsx" }],
+            copied: [{ file: "project/표.xlsx", copy: "project/표 (리서처 수정).xlsx" }],
             held: [{ file: "agent/노트.md", reason: "readonly" }, { file: "team/마케팅-333333/a.md", reason: "wider" }, { file: "shared/org/새.md", reason: "outside" }, { file: "project/큰.mov", reason: "invalid" }, { file: "project/표2.md", reason: "conflict" }],
             spaces: [{ folder: "project", name: "캠페인 공간" }, { folder: "team/마케팅-333333", name: "마케팅 공간" }, { folder: "dm", name: "DM 공간" }, { folder: "shared/org", name: "공용 공간(공유)" }],
         }]);
 
         expect(view.turns.slice(1)).toEqual([
             { kind: "notice", id: "drive:1:uploaded", text: "드라이브에 업로드했어요 · 캠페인 공간/보고서.md, DM 공간/메모.txt" },
-            { kind: "notice", id: "drive:1:copied", text: "다른 사람이 먼저 고쳐서 사본으로 업로드했어요 · 캠페인 공간/표 (리서처 고침).xlsx" },
+            { kind: "notice", id: "drive:1:copied", text: "다른 사람이 먼저 고쳐서 사본으로 업로드했어요 · 캠페인 공간/표 (리서처 수정).xlsx" },
             { kind: "notice", id: "drive:1:wider", text: "더 많은 사람이 보는 공간이라 올리지 않았어요 · 마케팅 공간/a.md" },
             { kind: "notice", id: "drive:1:readonly", text: "읽기만 하는 공간이라 올리지 않았어요 · agent/노트.md" },
             { kind: "notice", id: "drive:1:conflict", text: "다른 사람이 먼저 고쳤는데 사본도 업로드하지 못했어요 · 캠페인 공간/표2.md" },
@@ -390,7 +390,7 @@ describe("세션 화면 상태", () =>
         ]);
     });
 
-    it("스레드를 끝내는 도구(thread_done)가 성공하면 그 묶음 뒤에 「완료했어요: 결과」 한 줄이 서고, 실패하면 서지 않는다", () =>
+    it("스레드를 끝내는 도구(thread_done)가 성공하면 그 그룹 뒤에 「완료했어요: 결과」 한 줄이 서고, 실패하면 서지 않는다", () =>
     {
         const done = (toolUseId: string): SessionEvent => ({ kind: "tool.called", toolUseId, name: "mcp__os__thread_done", input: { result: "카피 세 줄을\n정리했어요" } });
         const view = fold([
@@ -421,7 +421,7 @@ describe("세션 화면 상태", () =>
         expect(view.queue).toEqual([expect.objectContaining({ queueId: "q1", relay: { name: "팀장", via: "thread.send" } })]);
     });
 
-    it("말을 전하는 도구(coordinator_send · thread_send)가 성공하면 그 묶음 뒤에 받는 이에게 전했다는 한 줄이 서고, 실패하거나 다른 도구면 서지 않는다", () =>
+    it("말을 전하는 도구(coordinator_send · thread_send)가 성공하면 그 그룹 뒤에 받는 이에게 전했다는 한 줄이 서고, 실패하거나 다른 도구면 서지 않는다", () =>
     {
         const send = (toolUseId: string, name: string): SessionEvent => ({ kind: "tool.called", toolUseId, name, input: { text: "근거가 필요해요" } });
         const view = fold([
@@ -481,7 +481,7 @@ describe("앱의 화면", () =>
         expect(callOf([started, said, call, { kind: "app.state", toolUseId: "t9", state: { done: [] } }])?.widget).toBeUndefined();
     });
 
-    it("화면이 붙인 문맥은 화면마다 마지막 것만 남고, 빈 글이면 삭제하고, 사람이 다음 메시지를 보내면 비운다", () =>
+    it("화면이 붙인 문맥은 화면마다 마지막 것만 남고, 빈 텍스트면 삭제하고, 사람이 다음 메시지를 보내면 비운다", () =>
     {
         const context = (text: string): SessionEvent => ({ kind: "app.context", appId: "sample-todo", toolUseId: "t9", text });
 

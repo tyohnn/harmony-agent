@@ -64,7 +64,7 @@ const eventsOf = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 배포가 답한 세션 하나를 DB 에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
+/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 배포가 답한 세션 하나를 DB 에 적는다. 첫 메시지에 태그를 주면 전한 말로 시작한 턴이다 */
 const threadSession = async (channel: ChannelScope, instanceId: string, opening: { readonly text: string; readonly relay?: Relay; readonly options?: { readonly model: string } } = { text: "가을 카피 정리해 줘" }, messageId: string = randomUUID()): Promise<{ readonly messageId: string; readonly sessionId: string }> =>
 {
     const sessionId = randomUUID();
@@ -110,7 +110,7 @@ afterAll(() => temp.cleanup());
 
 describe("코디네이터에게 전하기(coordinator.send)", () =>
 {
-    it("스레드의 에이전트가 보내면 코디네이터의 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 · 사슬의 꼬리표와 보낸 턴의 선택한 것을 달고 선다", async () =>
+    it("스레드의 에이전트가 보내면 코디네이터의 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 · 사슬의 태그와 보낸 턴의 선택한 것을 달고 선다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const thread = await threadSession(marketing, cast.copy, { text: "가을 카피 정리해 줘", options: { model: "haiku-5.5" } });
@@ -143,7 +143,7 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
         expect(relayed).toContain(thread.messageId);
     });
 
-    it("채널 스레드가 아닌 세션 · 코디네이터가 없는 채널 · 코디네이터 자신은 보내지 못하고 고칠 길을 알린다", async () =>
+    it("채널 스레드가 아닌 세션 · 코디네이터가 없는 채널 · 코디네이터 자신은 보내지 못하고 고칠 방법을 알린다", async () =>
     {
         const design = await threadSession(scope(scopes.design), cast.designer);
         const own = await threadSession(scope(scopes.marketing), cast.lead);

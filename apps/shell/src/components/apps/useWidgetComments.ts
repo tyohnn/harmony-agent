@@ -21,7 +21,7 @@ import { useCommentsLive } from "./useCommentsLive";
  *    세션 단위 신호(`useCommentsLive`, SSE)가 스레드 줄째 알린다(받은 쪽이 따로 창구를 호출하거나 세션 화면 전체를 `router.refresh()` 하면 턴이 끝난 직후의 요청들과 다퉈 답이 몇 초 늦게 선다).
  *    시계로 창구를 다시 호출하지 않는다. 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
  * ⚠ 댓글 모드는 화면 하나에만 켠다. 다른 화면에서 켜면 앞의 화면은 꺼지고, 끄면 새 댓글 칸과 연 스레드도 닫는다.
- * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 싣지 않는다).
+ * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 넘기지 않는다).
  * ⚠ 이 세션의 에이전트(`agent`)를 `@이름` 으로 멘션한 스레드는 그 세션의 턴이 실행되는 동안 답을 기다린다(2b, `awaitingAgent`). 턴이 끝나면(`busy` 가 바뀌면)
  *    답이 달리면 신호가 알려 답을 세우고, 기한(`ANSWER_WAIT_MS`) 안에 답이 없으면 답하지 못한 스레드다(`useAnswerWait` · `answerState`).
  */
@@ -76,7 +76,7 @@ export interface CommentsHost
     readonly offscreenOf: (toolUseId: string) => number;
     readonly setOffscreen: (toolUseId: string, count: number) => void;
     readonly error: string | null;
-    /** 새 댓글 칸의 글로 스레드를 연다. 열리면 그 스레드를 연 채로 둔다 */
+    /** 새 댓글 칸의 텍스트로 스레드를 연다. 열리면 그 스레드를 연 채로 둔다 */
     readonly submit: (body: string) => Promise<boolean>;
     readonly reply: (threadId: string, body: string) => Promise<boolean>;
     readonly edit: (threadId: string, commentId: string, body: string) => Promise<boolean>;
@@ -107,9 +107,9 @@ const useVisible = (): boolean =>
 const WIDGET_FILTER: CommentFilter = { scope: "widget", showResolved: false };
 
 /**
- * 화면이 쥔 댓글의 지금 값. 처음은 서버가 읽어 넘긴 값(`server`)이고, 신호가 실어 온 값은 `setSnapshot` 으로 둔다.
+ * 화면이 쥔 댓글의 지금 값. 처음은 서버가 읽어 넘긴 값(`server`)이고, 신호가 담아 온 값은 `setSnapshot` 으로 둔다.
  *
- * ⚠ 렌더 중에 상태를 맞춘다(React 의 「이전 prop 과 견주기」, effect 를 쓰지 않는다). 둘을 맞춘다:
+ * ⚠ 렌더 중에 상태를 맞춘다(React 의 「이전 prop 과 비교하기」, effect 를 쓰지 않는다). 둘을 맞춘다:
  *    `server` 가 바뀌면(액션 뒤 · 턴이 끝난 뒤 서버가 다시 그리면) 서버 값이 이기고,
  *    스레드 줄이 글자 그대로 같으면 앞의 배열을 그대로 써서 서버가 다른 값 때문에 다시 그려도 무대 전체를 다시 그리지 않는다.
  */
@@ -149,7 +149,7 @@ export const useWidgetComments = (sessionId: string | undefined, agent: CommentA
 
     const { snapshot, setSnapshot, threads } = useCommentsSnapshot(server);
 
-    // 보는 동안 그 세션 댓글의 바뀐 신호를 받는다. 신호가 스레드 줄을 싣고 와서 그대로 둔다
+    // 보는 동안 그 세션 댓글의 바뀐 신호를 받는다. 신호가 스레드 줄을 담고 와서 그대로 둔다
     useCommentsLive(sessionId, snapshot?.version, liveWanted({ visible, widgets: watchCount(watched), commenting: active !== null, version: snapshot?.version }), setSnapshot);
 
     const watch = useCallback((toolUseId: string) =>
@@ -162,10 +162,10 @@ export const useWidgetComments = (sessionId: string | undefined, agent: CommentA
     const agentName = agent?.name;
     const busy = agent?.busy === true;
 
-    // 턴이 끝났는데 답을 기다리는 스레드가 있으면 기한을 잰다. 답이 달리면 신호가 알려 기한이 거둬지고, 기한이 지나도 없으면 답하지 못한 것이다
+    // 턴이 끝났는데 답을 기다리는 스레드가 있으면 기한을 측정한다. 답이 달리면 신호가 알려 기한이 거둬지고, 기한이 지나도 없으면 답하지 못한 것이다
     const { waited } = useAnswerWait(agentName !== undefined && threads.some((thread) => awaitingAgent(thread, agentName)), busy);
 
-    /** 바꾼 결과를 받는다. 실패하면 창구의 글을 남긴다. 스레드 목록은 액션이 서버가 다시 그리게 해서 온다 */
+    /** 바꾼 결과를 받는다. 실패하면 창구의 문구를 남긴다. 스레드 목록은 액션이 서버가 다시 그리게 해서 온다 */
     const settle = useCallback(async <T,>(work: Promise<Sent<T>>): Promise<Sent<T>> =>
     {
         const got = await work;

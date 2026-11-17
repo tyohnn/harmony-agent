@@ -161,7 +161,7 @@ export interface TeamTemplate
 
 export const sameTemplate = (left: Template, right: Template): boolean => sameJson(left, right);
 
-/** 저장의 결과. 정의의 고침(`updateOutcome`)과 같은 규칙이다 */
+/** 저장의 결과. 정의의 수정(`updateOutcome`)과 같은 규칙이다 */
 export const templateOutcome = (current: TemplateVersion, next: Template, expected?: number): UpdateOutcome =>
 {
     if (expected !== undefined && expected !== current.version)
@@ -177,7 +177,7 @@ export const validVariableName = (name: string): boolean => /^[\p{L}_][\p{L}\p{N
 
 const URL_PATTERN = /^https?:\/\/[^\s/?#]+\.[^\s/?#]+([/?#]\S*)?$/i;
 
-/** 그 칸의 종류로 받을 수 있는 값인가. 목록과 글은 무엇이든 받는다 */
+/** 그 칸의 종류로 받을 수 있는 값인가. 목록과 텍스트는 무엇이든 받는다 */
 export const fitsKind = (variable: Pick<TemplateVariable, "kind" | "options">, value: string): boolean =>
 {
     switch (variable.kind)
@@ -231,7 +231,7 @@ export type TemplateIssueKind =
     | "injector_cannot_write";
 
 /**
- * 고칠 곳 하나. `at` 은 사람이 읽는 자리다(`members.writer` · `schedules.analyst` · `space/브랜드-톤-가이드.md` · `variables.site`).
+ * 고칠 곳 하나. `at` 은 사람이 읽는 위치다(`members.writer` · `schedules.analyst` · `space/브랜드-톤-가이드.md` · `variables.site`).
  * 검사 · 채울 값 · 넣을 계획이 같은 모양으로 돌려준다. 화면은 `kind` 마다 문구 하나를 둔다.
  */
 export interface TemplateIssue
@@ -364,7 +364,7 @@ const duplicates = (values: ReadonlyArray<string>, kind: TemplateIssueKind, pref
 /**
  * 템플릿을 검사한다. 고칠 곳을 모두 돌려주고, 비어 있으면 저장하고 넣을 수 있다.
  *
- * ⚠ 선언하지 않은 자리표시는 고칠 곳이 아니다. 팀 공간의 프레임에는 글쓴이 에이전트가 채울 `{{제목}}` 같은 자리가 있을 수 있어서,
+ * ⚠ 선언하지 않은 자리표시는 고칠 곳이 아니다. 팀 공간의 프레임에는 글쓴이 에이전트가 채울 `{{제목}}` 같은 곳이 있을 수 있어서,
  *    채울 때 그대로 두고 알리기만 한다(`renderTemplate`).
  */
 export const validateTemplate = (template: Template): ReadonlyArray<TemplateIssue> =>

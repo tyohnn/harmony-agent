@@ -52,13 +52,13 @@ export const metadataRowIssues = (rows: ReadonlyArray<MetadataRow>): MetadataFor
 
 export const hasMetadataIssues = (issues: MetadataFormIssues): boolean => issues.rows.size > 0 || issues.total !== undefined;
 
-/** 키 앞뒤의 빈칸은 걷는다. 값은 사람이 적은 그대로 둔다 */
+/** 키 앞뒤의 빈칸은 뺀다. 값은 사람이 적은 그대로 둔다 */
 export const metadataOf = (rows: ReadonlyArray<MetadataRow>): Readonly<Record<string, string>> =>
     Object.fromEntries(rows.map((row) => [row.key.trim(), row.value]));
 
 /** 「클라우드」 · 「직접 호스팅」 */
 export const hostingLabel = (hosting: Hosting): string => (hosting === "cloud" ? "클라우드" : "직접 호스팅");
 
-/** 상세 머리와 목록 칸이 쓰는 한 줄 설명 */
+/** 상세 헤더와 목록 칸이 쓰는 한 줄 설명 */
 export const hostingHint = (hosting: Hosting): string =>
-    hosting === "cloud" ? "지금 컴퓨터가 이 환경을 띄워요." : "직접 호스팅은 기록만 하고, 지금 컴퓨터는 클라우드와 같은 방식으로 떠요.";
+    hosting === "cloud" ? "지금 컴퓨터가 이 환경을 실행해요." : "직접 호스팅은 기록만 하고, 지금 컴퓨터는 클라우드와 같은 방식으로 실행돼요.";

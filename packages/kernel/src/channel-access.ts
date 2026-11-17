@@ -8,7 +8,7 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
  *
  * ⚠ **판정은 도메인의 `canSeeChannel` · `canCallAgents` · `canJoinChannel` 이다.** 이 파일은 명부를 읽어 넘기고, 들어오기를 DB 의 팀원 ·
  *    초대로 옮긴다. 팀 채널에 들어오면 팀원이 되고, 프로젝트 채널에 들어오면 그 프로젝트에 따로 초대받은 이가 된다.
- * ⚠ 비공개 채널은 들어오는 길이 없다. 구성원이 팀 설정이나 프로젝트의 사람에서 더해 준다.
+ * ⚠ 비공개 채널은 들어오는 경로가 없다. 구성원이 팀 설정이나 프로젝트의 사람에서 더해 준다.
  * ⚠ 볼 수 없는 채널은 없는 채널이다(`undefined` · `missing`).
  */
 export interface ChannelStanding
@@ -35,7 +35,7 @@ export const channelStanding = async (channel: ChannelScope, config: KernelConfi
 
 export type Joined =
     | { readonly kind: "joined"; readonly standing: ChannelStanding }
-    /** 비공개 채널이라 들어오는 길이 없다 */
+    /** 비공개 채널이라 들어오는 경로가 없다 */
     | { readonly kind: "closed" }
     | { readonly kind: "missing" };
 

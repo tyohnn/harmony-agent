@@ -15,13 +15,13 @@ import { paths } from "@/lib/paths";
 import { nextTab, recentItems, screenItems, SEARCH_TABS, showsActions, type SearchItem, type SearchTab } from "@/lib/search";
 
 /**
- * 검색 창(⌘K). 실물 앱의 검색 창을 따른다(화면 사진, 2026-11-04): 맨 위의 검색칸과 ×, 유형 탭, 「최근 항목」과 「작업」,
+ * 검색 다이얼로그(⌘K). 실물 앱의 검색 다이얼로그를 따른다(화면 사진, 2026-11-04): 맨 위의 검색칸과 ×, 유형 탭, 「최근 항목」과 「작업」,
  * 맨 아래의 키 안내(닫기 Esc · 유형 변경 ← → · 필터 / · 작업 ⌥↵ · 작성 Tab).
  *
  * ⚠ 키: ← · → 는 검색칸이 비었을 때 유형을 바꾼다. / 는 검색칸이 비었을 때 유형 탭으로 옮겨 간다. ⌥↵ 는 선택한 줄의 「…」
- *    메뉴를 연다. Tab 은 적던 글을 들고 하모니와의 DM 입력칸으로 간다(작성).
- * ⚠ 「화면」 묶음(「전체」 유형)은 에이전트 겹의 화면으로 바로 간다(`screenItems`).
- * ⚠ 「작업」 묶음은 실물에서 새 채팅 · 새 작업 · 새 문서 · 새 프레젠테이션이다. 이 창에는 그것이 없어 「하모니에게 말하기」 · 새 프로젝트를 둔다(2026-11-10).
+ *    메뉴를 연다. Tab 은 적던 텍스트를 들고 하모니와의 DM 입력칸으로 간다(작성).
+ * ⚠ 「화면」 그룹(「전체」 유형)은 에이전트 겹의 화면으로 바로 간다(`screenItems`).
+ * ⚠ 「작업」 그룹은 실물에서 새 채팅 · 새 작업 · 새 문서 · 새 프레젠테이션이다. 이 다이얼로그에는 그것이 없어 「하모니에게 말하기」 · 새 프로젝트를 둔다(2026-11-10).
  */
 const ICON: Readonly<Record<SearchItem["kind"], ReactNode>> = {
     session: <Code aria-hidden />,
@@ -39,7 +39,7 @@ export function SearchDialog({ open, onOpenChange, items, onCreateProject }: {
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly items: ReadonlyArray<SearchItem>;
-    /** 「새 프로젝트」를 선택하면 검색 창을 닫고 「새 프로젝트」 창을 연다. 비우면 프로젝트 화면으로 간다 */
+    /** 「새 프로젝트」를 선택하면 검색 다이얼로그를 닫고 「새 프로젝트」 다이얼로그를 연다. 비우면 프로젝트 화면으로 간다 */
     readonly onCreateProject?: () => void;
 })
 {
@@ -66,7 +66,7 @@ export function SearchDialog({ open, onOpenChange, items, onCreateProject }: {
 
     const pin = (item: SearchItem): void =>
     {
-        // ⚠ 액션이 끝나면 `refresh()` 로 서버가 셸을 다시 그려 사이드바의 고정 묶음이 맞춰진다
+        // ⚠ 액션이 끝나면 `refresh()` 로 서버가 셸을 다시 그려 사이드바의 고정 그룹이 맞춰진다
         startTransition(async () =>
         {
             await (item.kind === "session" ? pinSessionAction(item.id, !item.pinned) : pinProjectAction(item.id, !item.pinned));

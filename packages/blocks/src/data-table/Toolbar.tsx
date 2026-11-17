@@ -126,7 +126,7 @@ function TextFilter({ column }: Readonly<{ column: DataColumn }>)
  *
  * ⚠ **고유값은 거르기 전의 행에서 뽑는다.** `getFacetedUniqueValues()` 는 다른 열의 조건을 반영하므로,
  *    제목 검색이 한 줄도 남기지 않으면 회사와 담당의 선택지가 통째로 비어 선택지도 되돌릴 것도
- *    없는 막다른 골목이 된다(2026-09-21 실측). 선택지는 조건과 무관하게 같은 자리에 있어야 한다.
+ *    없는 막다른 골목이 된다(2026-09-21 실측). 선택지는 조건과 무관하게 같은 위치에 있어야 한다.
  */
 function FacetFilter({ column }: Readonly<{ column: DataColumn }>)
 {
@@ -229,7 +229,7 @@ function FacetFilter({ column }: Readonly<{ column: DataColumn }>)
     );
 }
 
-/** 정렬 규칙 한 줄(32). 손잡이로 순서를 바꾸고, 방향 버튼과 제거 버튼이 붙는다 */
+/** 정렬 규칙 한 줄(32). 핸들로 순서를 바꾸고, 방향 버튼과 제거 버튼이 붙는다 */
 function SortRuleRow(
     { rule, label, onToggle, onRemove }: Readonly<{ rule: SortRule; label: string; onToggle: () => void; onRemove: () => void }>,
 )
@@ -425,7 +425,7 @@ function ColumnsMenu()
 export interface ToolbarProps
 {
     readonly className?: string;
-    /** 필터 옆 자리. 호출부가 자기 컨트롤(내보내기 버튼 등)을 끼운다 */
+    /** 필터 옆 영역. 호출부가 자기 컨트롤(내보내기 버튼 등)을 끼운다 */
     readonly children?: React.ReactNode;
 }
 

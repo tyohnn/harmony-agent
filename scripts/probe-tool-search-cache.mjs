@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 턴 사이에 MCP 서버를 더해도 프롬프트 캐시가 남는지 실물로 잰다(토큰을 쓴다).
+// 턴 사이에 MCP 서버를 더해도 프롬프트 캐시가 남는지 실물로 측정한다(토큰을 쓴다).
 //
 // 같은 커넥터를 두 계정(acme · beta)으로 붙인 것처럼 프로세스 안 MCP 서버 둘을 세우고, 커널처럼 턴마다 query() 를 새로 열어 resume 으로 잇는다.
 //   T1  acme 만 붙인다
@@ -9,7 +9,7 @@
 //
 // 사용: CLAUDE_API_KEY=… node scripts/probe-tool-search-cache.mjs <deferred|always|deferred-same|always-same> [모델]
 //   deferred  서버의 도구를 도구 검색 뒤로 미룬다(alwaysLoad: false)
-//   always    지금 커널처럼 처음부터 싣는다(alwaysLoad: true)
+//   always    지금 커널처럼 처음부터 로드한다(alwaysLoad: true)
 // 이벤트는 .sessions/probe-tool-search/<방식>/events.jsonl 에 남는다.
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -54,7 +54,7 @@ const server = (account) => createSdkMcpServer({
     )),
 });
 
-// 커널처럼 바깥 세션의 CLAUDE* · ANTHROPIC_* 를 걷고 설정 자리를 따로 둔다
+// 커널처럼 바깥 세션의 CLAUDE* · ANTHROPIC_* 를 제거하고 설정 폴더를 따로 둔다
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("CLAUDE") && !name.startsWith("ANTHROPIC")));
 env.ANTHROPIC_API_KEY = key;
 env.CLAUDE_CONFIG_DIR = join(root, "config");

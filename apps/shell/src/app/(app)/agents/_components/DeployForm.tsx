@@ -38,12 +38,12 @@ import { cronOf, DEFAULT_PICKER } from "./scheduleCron";
  * ⚠ 환경은 보관하지 않은 것 가운데 선택기(`EnvironmentPicker`)로 선택하고, 처음에는 조직의 기본 환경이 선택해져 있다. 선택기의 「편집」 · 「새 환경 추가」가
  *    환경 대화 상자를 연다(2026-11-11, 환경을 모아 보는 표는 두지 않는다). 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
  *    자격 증명 보관소는 서면 리소스에 칸을 더한다. 쓸 수 없는 칸은 세우지 않는다.
- * ⚠ 칸의 문제는 그 칸 아래에 붉은 글로 알린다(`FieldError`). 이름은 만들기를 눌러 본 뒤부터, 예산 · 일정은 적는 대로 알린다.
- * ⚠ 바꾼 것이 있는 채로 이 화면을 떠나면 확인 창이 묻는다(`useUnsavedGuard`). 만들기가 끝나면 묻지 않고 에이전트로 간다.
+ * ⚠ 칸의 문제는 그 칸 아래에 붉은 문구로 알린다(`FieldError`). 이름은 만들기를 눌러 본 뒤부터, 예산 · 일정은 적는 대로 알린다.
+ * ⚠ 바꾼 것이 있는 채로 이 화면을 떠나면 확인 다이얼로그가 묻는다(`useUnsavedGuard`). 만들기가 끝나면 묻지 않고 에이전트로 간다.
  * ⚠ 일정은 서버가 실행해 실행한다(8단계). 선택기(`SchedulePicker`)가 빈도 · 시각 · 시간대에서 cron 식을 만들고 다음 5회를 그 시간대의 벽시계로 보이며,
  *    읽지 못하는 일정은 만들지 않는다.
  * ⚠ 버전은 만들 때 선택한 번호로 고정한다(「바꾸기 전까지 이 버전으로 실행돼요」). 선택하지 않으면 지금의 최신 버전이다.
- *    웹훅은 트리거를 선택하지 않아도 늘 열려 있고, 주소와 비밀은 배포를 만든 뒤 배포 탭의 「웹훅」에서 받는다.
+ *    웹훅은 트리거를 선택하지 않아도 항상 열려 있고, 주소와 비밀은 배포를 만든 뒤 배포 탭의 「웹훅」에서 받는다.
  */
 function Section({ title, description, children }: { readonly title: string; readonly description?: string; readonly children: ReactNode })
 {
@@ -73,7 +73,7 @@ function Field({ label, optional, aside, hint, error, errorId, children }: { rea
     );
 }
 
-/** 에이전트를 읽는 동안의 배포 만들기. 경로의 에이전트 이름과 양식 자리가 막대로 선다 */
+/** 에이전트를 읽는 동안의 배포 만들기. 경로의 에이전트 이름과 양식 영역이 막대로 선다 */
 export function DeployFormPending()
 {
     return <FormScreenPending crumbs={[undefined, "새 배포"]} title="배포 만들기" />;

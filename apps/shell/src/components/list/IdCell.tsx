@@ -10,7 +10,7 @@ import { middleEllipsis } from "./filters";
 /**
  * 번호 칸. 고정폭 글꼴이고 길면 가운데를 줄인다. 누르면 전체 번호를 복사하고 토스트로 알린다.
  *
- * ⚠ 줄 전체가 링크라서 복사 단추의 누름이 줄 이동으로 번지지 않게 막는다.
+ * ⚠ 줄 전체가 링크라서 복사 버튼의 누름이 줄 이동으로 번지지 않게 막는다.
  */
 export function IdCell({ id, max }: { readonly id: string; readonly max?: number })
 {

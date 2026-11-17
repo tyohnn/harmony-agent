@@ -25,18 +25,18 @@ import type { TeamDetail } from "@/lib/teamsApi";
 import type { TeamTemplateView } from "@/lib/templatesApi";
 
 /**
- * 팀 정보 창. Slack 의 채널 정보 창처럼 팀 채널 머리의 이름(⌄)을 누르면 열린다. 옛 팀 설정 화면을 이 창으로 옮겼다.
+ * 팀 정보 다이얼로그. Slack 의 채널 정보 다이얼로그처럼 팀 채널 헤더의 이름(⌄)을 누르면 열린다. 옛 팀 설정 화면을 이 다이얼로그로 옮겼다.
  *
  * - 정보: 목적(설명) · 공개 범위 · 만든 날 · 팀 코디네이터 · 함께하는 프로젝트 · 템플릿 출처. 있는 것만 선다.
  * - 멤버: 팀원 목록, 팀원 더하기와 제거, 팀 코디네이터 정하기(`MembersTab`).
  * - 설정: 이 팀으로 템플릿 만들기 · 프로젝트 만들기, 이 채널의 커넥터 · 스킬 켜기(`ChannelTogglePanel`), 연결.
  *
- * ⚠ 창과 처음 선택할 탭은 주소(`?details=`)에 있고, 목적 · 켜기 · 템플릿 출처 · 배포 · 연결은 서버가 창을 열 때 함께 읽어 넘긴다(`values`).
- *    주소가 바뀌어 서버가 읽는 동안은 `values` 가 없어 기다리는 얼굴로 선다. 창 안의 탭은 다시 읽지 않아 주소에 두지 않는다.
+ * ⚠ 다이얼로그와 처음 선택할 탭은 주소(`?details=`)에 있고, 목적 · 켜기 · 템플릿 출처 · 배포 · 연결은 서버가 다이얼로그를 열 때 함께 읽어 넘긴다(`values`).
+ *    주소가 바뀌어 서버가 읽는 동안은 `values` 가 없어 기다리는 얼굴로 선다. 다이얼로그 안의 탭은 다시 읽지 않아 주소에 두지 않는다.
  * ⚠ 팀의 이름 · 공개 범위 · 보관을 바꾸는 창구는 아직 없다. 공개 범위는 읽기만 하고 이름 고치기와 보관은 서지 않는다.
  * ⚠ 만든 사람은 팀에 남지 않아 서지 않는다(`TeamDetail` 에 없다).
- * ⚠ 팀의 파일은 팀 채널의 「파일 및 링크」 탭에 있어 이 창에 두지 않는다.
- * ⚠ 「프로젝트 만들기」와 「템플릿으로 프로젝트 만들기」는 이 창을 닫고 연다. 후자의 창은 이 창이 닫혀도 남도록 이 창 밖에 둔다.
+ * ⚠ 팀의 파일은 팀 채널의 「파일 및 링크」 탭에 있어 이 다이얼로그에 두지 않는다.
+ * ⚠ 「프로젝트 만들기」와 「템플릿으로 프로젝트 만들기」는 이 다이얼로그를 닫고 연다. 후자의 다이얼로그는 이 다이얼로그가 닫혀도 남도록 이 다이얼로그 밖에 둔다.
  */
 export type { TeamDetailsTab };
 
@@ -54,12 +54,12 @@ function Row({ label, children }: { readonly label: string; readonly children: R
 
 export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialTab = "info", onOpenProject }: {
     readonly detail: TeamDetail;
-    /** 서버가 읽은 창의 값. 창을 막 열어 서버가 읽는 동안은 없다 */
+    /** 서버가 읽은 다이얼로그의 값. 다이얼로그를 막 열어 서버가 읽는 동안은 없다 */
     readonly values: TeamDialogValues | undefined;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly initialTab?: TeamDetailsTab;
-    /** 「프로젝트 만들기」. 호출하는 쪽이 그 창을 연다 */
+    /** 「프로젝트 만들기」. 호출하는 쪽이 그 다이얼로그를 연다 */
     readonly onOpenProject: () => void;
 })
 {
@@ -67,12 +67,12 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
     const id = detail.team.id;
     const [tab, setTab] = useState<TeamDetailsTab>(initialTab);
     const [fromTemplate, setFromTemplate] = useState(false);
-    // ⚠ 「템플릿으로 프로젝트 만들기」는 이 창을 닫고 연다. 닫으면 주소의 `?details=` 가 빠져 서버가 템플릿을 더 읽지 않으므로, 누를 때의 템플릿을 든다
+    // ⚠ 「템플릿으로 프로젝트 만들기」는 이 다이얼로그를 닫고 연다. 닫으면 주소의 `?details=` 가 빠져 서버가 템플릿을 더 읽지 않으므로, 누를 때의 템플릿을 든다
     const [heldTemplate, setHeldTemplate] = useState<NonNullable<TeamTemplateView> | null>(null);
     const [exporting, startExport] = useTransition();
     const [failed, setFailed] = useState(false);
 
-    // ⚠ 창을 열 때마다 호출한 쪽이 선택한 탭으로 연다(머리의 사람 수는 멤버, ⋮ 의 「팀 설정」은 설정). 효과 대신 그리는 동안 (열림, 선택한 탭)이 바뀐 것을 보고 맞춘다
+    // ⚠ 다이얼로그를 열 때마다 호출한 쪽이 선택한 탭으로 연다(헤더의 사람 수는 멤버, ⋮ 의 「팀 설정」은 설정). 효과 대신 그리는 동안 (열림, 선택한 탭)이 바뀐 것을 보고 맞춘다
     const opening = open ? initialTab : undefined;
     const [seen, setSeen] = useState(opening);
 

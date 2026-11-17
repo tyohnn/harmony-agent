@@ -18,12 +18,12 @@ import { OS_SERVER } from "./system-tools/registry";
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * 턴이 끝날 때 문맥의 항목별 크기를 재는 훅이다. 잰 것은 결과(`session.finished`) 바로 뒤에 `context.usage` 로 낸다.
+ * 턴이 끝날 때 문맥의 항목별 크기를 측정하는 훅이다. 측정한 것은 결과(`session.finished`) 바로 뒤에 `context.usage` 로 낸다.
  *
- * ⚠ **결과를 받은 뒤에 물으면 늦을 때가 있다.** 프롬프트를 글 하나로 넘긴 `query()` 는 결과가 오고 CLI 가 쉬는 상태가 되면 SDK 가
+ * ⚠ **결과를 받은 뒤에 물으면 늦을 때가 있다.** 프롬프트를 텍스트 하나로 넘긴 `query()` 는 결과가 오고 CLI 가 쉬는 상태가 되면 SDK 가
  *    CLI 의 입력을 닫는다(훅도 승인 함수도 없으면 결과가 오자마자 닫는다). 닫힌 뒤에 물으면 「Query closed before response
  *    received」로 실패하고, 2026-11-05 에 훅 없이 실물로 호출했을 때 실제로 그렇게 실패했다. Stop 훅이 실행되는 동안에는 CLI 가 훅의
- *    답을 기다리므로 세션이 반드시 살아 있다. 그동안 턴의 끝이 잰 시간만큼 늦어진다(짧은 대화에서 0.4초쯤).
+ *    답을 기다리므로 세션이 반드시 살아 있다. 그동안 턴의 끝이 측정한 시간만큼 늦어진다(짧은 대화에서 0.4초쯤).
  * ⚠ 결과 앞에 Stop 훅이 오지 않는 턴이 있다. 백그라운드 작업이 끝나고 SDK 가 다시 낸 두 번째 결과와 멈춘 턴의 결과가
  *    그렇다(녹화 `20261105-002634.jsonl` · `20261105-002531.jsonl`). 그때는 결과를 받은 뒤에 한 번 묻고, 실패하면 이벤트 없이 넘어간다.
  */
@@ -32,19 +32,19 @@ export const MEASURED_AT: HookEvent = "Stop";
 export const toolCallOf = (input: unknown): { readonly toolUseId: string; readonly toolName: string; readonly toolInput: unknown } | undefined =>
     isRecord(input) && typeof input.tool_use_id === "string" && typeof input.tool_name === "string" ? { toolUseId: input.tool_use_id, toolName: input.tool_name, toolInput: input.tool_input } : undefined;
 
-const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
+const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 항상 묻기예요." } };
 
 const ASK_ORG: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: ORG_ASK_REASON } };
 
 export const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "이 도구를 써도 되는지 확인하지 못했어요." } };
 
-const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 세션보다 보는 사람이 많은 자리에 써요." } };
+const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 세션보다 보는 사람이 많은 곳에 써요." } };
 
 /**
- * 훅 하나의 답(서버가 판정한다). DM 의 더 넓은 쓰기 → 앱의 넣은 값 고치기 → 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
+ * 훅 하나의 답(서버가 판정한다). DM 의 더 넓은 쓰기 → 앱의 넣은 값 고치기 → 정의의 항상 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
  * 턴 끝의 Stop 훅이면 실행기에게 문맥을 재라고 한다.
  *
- * ⚠ DM 에서 더 넓은 자리에 쓰는 호출은 정의의 「늘 묻기」와 같은 길로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다.
+ * ⚠ DM 에서 더 넓은 곳에 쓰는 호출은 정의의 「항상 묻기」와 같은 경로로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다.
  */
 export const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, input: unknown): Promise<{ readonly output: HookOutput; readonly measure: boolean }> =>
 {
@@ -77,16 +77,16 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
 /**
  * 승인 하나의 답(서버가 판정한다). 사람에게 묻고(`permission.asked` → `ask` → `permission.answered`) 그 답을 실행기의 말로 옮긴다.
  *
- * ⚠ 더 넓은 자리에 쓰는 질문은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
- * ⚠ 「항상 허용」으로 받을 규칙은 물을 때 미리 선택해 질문(`permission.asked` 의 `rules`)에 싣고, 사람이 「항상 허용」으로 답하면 그 규칙만 DB 에 적은 뒤에
- *    답을 보낸다(`permission-rules.ts`). 받을 규칙이 없으면(시작한 사람이 없는 턴 · 붙든 호출(`holdsUntilAnswered`) · 더 넓은 자리의 질문 · 물은 도구의
+ * ⚠ 더 넓은 곳에 쓰는 질문은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
+ * ⚠ 「항상 허용」으로 받을 규칙은 물을 때 미리 선택해 질문(`permission.asked` 의 `rules`)에 담고, 사람이 「항상 허용」으로 답하면 그 규칙만 DB 에 적은 뒤에
+ *    답을 보낸다(`permission-rules.ts`). 받을 규칙이 없으면(시작한 사람이 없는 턴 · 붙든 호출(`holdsUntilAnswered`) · 더 넓은 곳의 질문 · 물은 도구의
  *    규칙이 없는 제안) 「항상 허용」을 두지 않고, 그 답이 와도 이 호출 하나만 허락한다.
  */
 export const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>, watch?: SliceWatch): Promise<PermissionAnswer> =>
 {
     const requestId = randomUUID();
 
-    // ⚠ 에이전트의 객관식 질문은 승인이 아니라 질문 카드로 묻고, 답을 도구 입력의 `answers` 에 실어 허락한다(2026-11-06)
+    // ⚠ 에이전트의 객관식 질문은 승인이 아니라 질문 카드로 묻고, 답을 도구 입력의 `answers` 에 담아 허락한다(2026-11-06)
     if (asked.toolName === QUESTION_TOOL)
     {
         return questionAnswer(context, requestId, asked);
@@ -95,7 +95,7 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
     const widened = turn.widening?.asked(asked.toolUseId);
 
     // ⚠ 앞 조각에서 사람이 허락하고 멈춘 호출이면 다시 묻지 않는다. 허락 하나는 같은 도구 · 같은 넣은 값의 호출 한 번에만 쓰인다(`slice.ts`).
-    //    질문과 답은 이벤트로 남기고, 더 넓은 자리의 쓰기면 그 허락을 창구의 DB 에 다시 적는다
+    //    질문과 답은 이벤트로 남기고, 더 넓은 곳의 쓰기면 그 허락을 창구의 DB 에 다시 적는다
     if (watch?.takeApproved(asked.toolName, asked.input) === true)
     {
         context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: false, ...(widened === undefined ? {} : { widening: widened.widening }) });
@@ -148,7 +148,7 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
             return { behavior: "allow", keepRules: false };
         case "always":
         {
-            // ⚠ 질문에 실은 규칙만 적는다. 실행기가 그 뒤에 보낸 메시지는 보지 않는다
+            // ⚠ 질문에 담은 규칙만 적는다. 실행기가 그 뒤에 보낸 메시지는 보지 않는다
             if (offered.length === 0)
             {
                 return { behavior: "allow", keepRules: false };
@@ -203,7 +203,7 @@ const SDK_DECIDES = new Set(["auto", "bypassPermissions"]);
  * ⚠ 훅이 빈 답을 보낸 뒤 SDK 가 승인 질문(`canUseTool`)을 보내기까지의 틈에, 모델이 셸에서 키와 도구 호출 번호로 창구를 먼저 호출하면 사람이 거절해도
  *    쓰기가 남았다. 그 틈을 막으려고 처음부터 붙들고, 사람이 허락하면 승인의 답 앞에 푼다(`clear`).
  * ⚠ 그래서 이 호출에는 「항상 허용」을 두지 않는다. 규칙이 생기면 SDK 가 묻지 않고 호출하는데 창구는 붙든 채라 거절한다.
- * ⚠ 「자동」 · 「모든 권한 허용」은 사람의 허락이 없어 붙들면 풀 신호가 없다. 그 방식에서 셸로 분류기를 앞지르는 틈은 `os` 키를 걷어 좁혔다(2026-11-08, 연결로 잇는다). 관에 끼워 넣는 남은 길은 C-6 의 격리가 닫는다.
+ * ⚠ 「자동」 · 「모든 권한 허용」은 사람의 허락이 없어 붙들면 풀 신호가 없다. 그 방식에서 셸로 분류기를 앞지르는 틈은 `os` 키를 제거해 좁혔다(2026-11-08, 연결로 잇는다). 관에 끼워 넣는 남은 경로는 C-6 의 격리가 닫는다.
  */
 export const holdsUntilAnswered = (turn: Pick<RealTurn, "options" | "system">, toolName: string): boolean =>
     toolName.startsWith(`mcp__${OS_SERVER}__`) && !(turn.system?.allowedTools ?? []).includes(toolName) && !SDK_DECIDES.has(modeOf(turn.options?.mode).key);

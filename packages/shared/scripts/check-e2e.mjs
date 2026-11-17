@@ -3,22 +3,22 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * e2e 테스트 수를 예외 목록(`e2e-budget.json`)과 견준다.
+ * e2e 테스트 수를 예외 목록(`e2e-budget.json`)과 비교한다.
  *
  * e2e 는 도커와 브라우저가 필요해 가장 비싸고, 실패해도 어느 규칙이 깨졌는지 말해 주지 않는다. 그래서 「같은 사실을 두
- * 층에서 재지 않는다」와 「e2e 는 아래층이 볼 수 없는 것만」을 글로만 두면 화면을 만들 때마다 기본 화면 확인이 하나씩
- * 쌓인다(`.claude/rules/testing.md`). 이 검사는 그 쌓임을 PR 에 드러낸다.
+ * 층에서 검증하지 않는다」와 「e2e 는 아래층이 볼 수 없는 것만」을 문서로만 두면 화면을 만들 때마다 기본 화면 확인이 하나씩
+ * 쌓인다(`.claude/rules/testing.md`). 이 검사는 그렇게 쌓이는 것을 PR 에 드러낸다.
  *
  * - 스펙의 테스트가 예외 목록보다 많거나 예외 목록에 없는 스펙이 생기면 실패한다.
  * - 예외 목록보다 적어졌으면 실패하고 `--write` 로 예외 목록을 줄이라고 알린다. 줄인 것이 다시 늘어나지 않게 하려는 것이다.
  *   `--write` 는 줄이거나 사라진 스펙을 삭제하기만 하고 늘리지 않는다.
  *
- * ⚠ **예외 목록을 늘리는 길은 손으로 고치는 것 하나다.** 그 스펙의 줄에 `why` 를 적는다. 아래층이 볼 수 없는 무엇을 재는지와,
- *    같은 규칙을 이미 재는 아래층 테스트의 이름을 쓴다. 검사는 `why` 가 비었는지만 보고, 맞는 말인지는 PR 에서 사람과
- *    `convention-reviewer` 가 본다. `why` 칸을 빠뜨린 채 수만 늘린 것은 기준 브랜치와 견주는 `pr:check` 가 잡는다
- *    (`raisedWithoutWhy`). 다른 예외 목록(크기 · 두 테넌트)과 달리 늘 수 있는 이유는 새 기능에 정말 필요한 e2e 가 있어서다.
+ * ⚠ **예외 목록을 늘리는 방법은 손으로 고치는 것 하나다.** 그 스펙의 줄에 `why` 를 적는다. 아래층이 볼 수 없는 무엇을 검증하는지와,
+ *    같은 규칙을 이미 검증하는 아래층 테스트의 이름을 쓴다. 검사는 `why` 가 비었는지만 보고, 맞는 말인지는 PR 에서 사람과
+ *    `convention-reviewer` 가 본다. `why` 칸을 빠뜨린 채 수만 늘린 것은 기준 브랜치와 비교하는 `pr:check` 가 잡는다
+ *    (`raisedWithoutWhy`). 다른 예외 목록(크기 · 두 테넌트)과 달리 늘어날 수 있는 이유는 새 기능에 정말 필요한 e2e 가 있어서다.
  * ⚠ **테스트는 이름이 아니라 호출하는 꼴로 센다.** `test(` · `test.only(` · `test.skip(` · `test.fixme(` 가 하나씩이고
- *    `test.describe` · `test.beforeEach` · `test.step` 같은 묶음과 준비는 세지 않는다. 표를 실행하며 `test(` 을 호출하면 한 줄로 세므로
+ *    `test.describe` · `test.beforeEach` · `test.step` 같은 그룹과 준비는 세지 않는다. 표를 실행하며 `test(` 을 호출하면 한 줄로 세므로
  *    표의 줄을 늘리는 것은 잡지 못한다. 그것도 PR 에서 본다.
  */
 
@@ -67,7 +67,7 @@ export const judgeE2e = (counts, budget) =>
         }
         else if (entry.why !== undefined && entry.why.trim() === "")
         {
-            errors.push(`${spec}: why 가 비었다. 아래층이 볼 수 없는 무엇을 재는지 적는다`);
+            errors.push(`${spec}: why 가 비었다. 아래층이 볼 수 없는 무엇을 검증하는지 적는다`);
         }
     }
 
@@ -75,10 +75,10 @@ export const judgeE2e = (counts, budget) =>
 };
 
 /**
- * 기준 브랜치의 예외 목록(`before`)과 견줘 수를 늘렸거나 새로 더했는데 `why` 가 없는 줄. `pr:check` 의 「e2e 예외 목록」 칸이 호출한다.
+ * 기준 브랜치의 예외 목록(`before`)과 비교해 수를 늘렸거나 새로 더했는데 `why` 가 없는 줄. `pr:check` 의 「e2e 예외 목록」 칸이 호출한다.
  *
- * ⚠ `judgeE2e` 는 디스크만 보므로 `why` 칸이 아예 없는 줄과 처음부터 있던 줄을 가르지 못한다. 늘렸는지는 기준 브랜치만 안다.
- *    기준 브랜치에 예외 목록이 없으면(`undefined`) 견주지 않는다.
+ * ⚠ `judgeE2e` 는 디스크만 보므로 `why` 칸이 아예 없는 줄과 처음부터 있던 줄을 구분하지 못한다. 늘렸는지는 기준 브랜치만 안다.
+ *    기준 브랜치에 예외 목록이 없으면(`undefined`) 비교하지 않는다.
  */
 export const raisedWithoutWhy = (before, now) =>
     before === undefined

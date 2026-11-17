@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { ledTeam } from "./helpers";
 
 /**
- * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이다. 팀을 만들 때 적고 팀 설정에서 고치며, 프로젝트는 채널 ⋮ 메뉴의
+ * 채널의 목적(2026-11-06). 없앤 캔버스의 역할을 맡는 짧은 문구다. 팀을 만들 때 적고 팀 설정에서 고치며, 프로젝트는 채널 ⋮ 메뉴의
  * 「프로젝트 설정」에서 고친다.
  */
 test.describe("채널의 목적", () =>
 {
-    test("팀을 만들 때 적은 목적이 팀 정보 창의 「정보」 탭에 서고 고쳐 저장하면 남으며, 프로젝트의 목적은 「프로젝트 설정」에서 고친다", async ({ page, request }) =>
+    test("팀을 만들 때 적은 목적이 팀 정보 다이얼로그의 「정보」 탭에 서고 고쳐 저장하면 남으며, 프로젝트의 목적은 「프로젝트 설정」에서 고친다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const team = `목적 팀 ${stamp}`;
@@ -22,7 +22,7 @@ test.describe("채널의 목적", () =>
         await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("tab")).toHaveText(["메시지", "계획", "메모리", "파일 및 링크"]);
 
-        // 팀 정보 창의 목적: 적은 그대로 서고, 고쳐 저장하면 다시 열어도 남는다
+        // 팀 정보 다이얼로그의 목적: 적은 그대로 서고, 고쳐 저장하면 다시 열어도 남는다
         await page.locator('[data-slot="channel-header"] [aria-haspopup="dialog"]').click();
 
         const purpose = page.getByRole("form", { name: "목적" });
@@ -30,13 +30,13 @@ test.describe("채널의 목적", () =>
         await expect(purpose.getByRole("textbox", { name: "목적" })).toHaveValue("20대 캠퍼에게 가을 캠핑을 알려요");
         await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
         await purpose.getByRole("textbox", { name: "목적" }).fill("11월 첫 주까지 가을 캠핑 광고를 내요");
-        // ⚠ 저장은 Server Action 이고 실행되는 동안에도 단추가 꺼진다. 액션의 답을 기다린 뒤 다시 읽는다
+        // ⚠ 저장은 Server Action 이고 실행되는 동안에도 버튼이 꺼진다. 액션의 답을 기다린 뒤 다시 읽는다
         const savedTeam = page.waitForResponse((response) => response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined);
 
         await purpose.getByRole("button", { name: "목적 저장" }).click();
         await savedTeam;
         await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
-        // 창은 주소(`?details=info`)에 있어 새로고침해도 열린 채로 서고, 서버가 저장한 목적을 읽어 넘긴다
+        // 다이얼로그는 주소(`?details=info`)에 있어 새로고침해도 열린 채로 서고, 서버가 저장한 목적을 읽어 넘긴다
         await expect(page).toHaveURL(/\?details=info$/);
         await page.reload();
         await expect(page.getByRole("form", { name: "목적" }).getByRole("textbox", { name: "목적" })).toHaveValue("11월 첫 주까지 가을 캠핑 광고를 내요");

@@ -4,7 +4,7 @@
  *
  * ⚠ **전역 표다.** 게시된 줄은 모든 조직이 읽는다. 올리고 거두는 일은 올린 조직의 것이라 그 조직으로 좁히고(`submitSkillListing` · `withdrawSkillListing`),
  *    심사(`decideSkillListing`)는 심사자 판정을 지난 커널만 호출한다.
- * ⚠ 버전의 글은 올릴 때의 것을 줄에 그대로 담는다(글 파일만). 올린 뒤에 원본 스킬이 바뀌어도 게시된 버전은 그대로다.
+ * ⚠ 버전의 텍스트는 올릴 때의 것을 줄에 그대로 담는다(텍스트 파일만). 올린 뒤에 원본 스킬이 바뀌어도 게시된 버전은 그대로다.
  * ⚠ 한 스킬은 심사 중이거나 게시된 줄이 하나뿐이다. 거절 · 거둔 뒤에는 다시 올릴 수 있다.
  * ⚠ 상태 이름은 마이그레이션의 검사 제약(`skill_listing_status_check`)과 짝이다.
  */
@@ -71,6 +71,6 @@ export interface SkillListingStore
     removeSkillListingAdd(tenantId: string, listingId: string): Promise<boolean>;
     /** 이 조직이 추가한 줄의 번호들 */
     listTenantSkillAdds(tenantId: string): Promise<ReadonlyArray<string>>;
-    /** 줄마다 추가한 조직의 수. 없으면 싣지 않는다 */
+    /** 줄마다 추가한 조직의 수. 없으면 담지 않는다 */
     countSkillListingAdds(listingIds: ReadonlyArray<string>): Promise<Readonly<Record<string, number>>>;
 }

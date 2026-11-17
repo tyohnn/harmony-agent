@@ -6,8 +6,8 @@ import type { SdkQuery, SdkSession } from "../runner/sdk";
 /**
  * 모델 없이 실행되는 가짜 SDK. 녹화의 SDK 메시지 · 훅 · 승인을 그 차례대로 `query()` 의 흐름과 콜백으로 다시 낸다.
  *
- * ⚠ **실물 턴의 길(조합 · 실행기 · 이벤트)을 잰다.** 녹화 재생(`replay.ts`)은 이벤트를 그대로 내고, 이것은 SDK 자리에 앉아
- *    커널의 실물 길이 그 녹화와 같은 이벤트를 같은 차례로 내는지 잰다(실행기를 나누기 전후가 같아야 한다).
+ * ⚠ **실물 턴의 경로(조합 · 실행기 · 이벤트)를 테스트한다.** 녹화 재생(`replay.ts`)은 이벤트를 그대로 내고, 이것은 SDK 대신 앉아
+ *    커널의 실물 경로가 그 녹화와 같은 이벤트를 같은 차례로 내는지 확인한다(실행기를 나누기 전과 후가 같아야 한다).
  * ⚠ 승인은 기다리지 않고 연다. 녹화에서 SDK 가 승인을 묻는 사이에 `PermissionRequest` 훅이 실행됐으므로, 승인의 답은 그 밖의 다음
  *    훅이나 메시지 앞에서 받는다.
  */
@@ -142,7 +142,7 @@ export const fakeSdk = (steps: ReadonlyArray<FakeStep>, usage?: SDKControlGetCon
             {
                 if (usage === undefined)
                 {
-                    throw new Error("문맥을 재지 않는 가짜 SDK 예요.");
+                    throw new Error("문맥을 측정하지 않는 가짜 SDK 예요.");
                 }
 
                 return usage;

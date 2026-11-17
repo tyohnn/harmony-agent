@@ -17,7 +17,7 @@ const delta = (index: number, json: string) => stream({ type: "content_block_del
 
 describe("앱 도구 호출의 시작과 쓰는 중인 넣은 값", () =>
 {
-    it("모델이 앱 도구의 호출 블록을 쓰기 시작하면 app.call 을 내고, 화면 프레임이 있으면 그 주소와 프레임을 싣는다", () =>
+    it("모델이 앱 도구의 호출 블록을 쓰기 시작하면 app.call 을 내고, 화면 프레임이 있으면 그 주소와 프레임을 담는다", () =>
     {
         const watcher = callWatcher(tools);
 
@@ -76,7 +76,7 @@ describe("앱 도구의 훅", () =>
         afterTool: async (toolName: string) => (toolName === "mcp__todo__add_card" ? "<widget-description app=\"todo\">\n보드예요\n</widget-description>" : undefined),
     };
 
-    it("PreToolUse 에서 파일 칸을 채운 넣은 값을 돌려주고, 정의가 늘 묻기로 둔 도구면 묻기를 지킨다", async () =>
+    it("PreToolUse 에서 파일 칸을 채운 넣은 값을 돌려주고, 정의가 항상 묻기로 둔 도구면 묻기를 지킨다", async () =>
     {
         expect(await appHookOutput("PreToolUse", { tool_name: "mcp__todo__read", tool_input: {} }, apps, false)).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { file: { file_id: "file_1", download_url: "https://os/api/files/file_1" } } } });
         expect(await appHookOutput("PreToolUse", { tool_name: "mcp__todo__read", tool_input: {} }, apps, true)).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });

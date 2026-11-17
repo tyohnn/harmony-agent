@@ -10,7 +10,7 @@ import { CUSTOMIZE_VIEW, viewQuery, type ViewParams } from "@/components/customi
 
 import { STORE_SORTS, type StoreSort } from "./storeSkills";
 
-/** 탐색의 정렬 단추. 아이콘만 서므로 이름은 `aria-label` 이 읽는다. 선택한 값은 주소의 `?sort=` 가 들고 있고 설치 많은 순은 처음 값이라 적지 않는다 */
+/** 탐색의 정렬 버튼. 아이콘만 서므로 이름은 `aria-label` 이 읽는다. 선택한 값은 주소의 `?sort=` 가 들고 있고 설치 많은 순은 처음 값이라 적지 않는다 */
 export function SkillSortMenu({ params }: { readonly params: ViewParams })
 {
     const router = useRouter();

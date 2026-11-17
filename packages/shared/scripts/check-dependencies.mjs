@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
  *    검사가 캐시로 끝나 거짓 초록이 된다(resolv-ai 에서 도메인이 core 를 선언 없이 호출하던 것을 이 검사가 찾았다).
  *
  * 순환은 여기서 보지 않는다. turbo 가 선언된 그래프의 순환을 실행 전에 막고, 1번이 모든 import 를 선언으로
- * 끌어올리므로 선언되지 않은 순환이 남을 자리가 없다.
+ * 끌어올리므로 선언되지 않은 순환이 남을 곳이 없다.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../..");
@@ -62,7 +62,7 @@ const PURE_RUNTIME = new Set(["effect"]);
 /** shared 가 dependencies 에 두면 안 되는 것. 정본의 「React/DB/Next 의존 금지」 다 */
 const SHARED_FORBIDDEN = /^(react|react-dom|next|pg|@supabase\/.+)$/;
 
-/** import 를 찾는 자리. 패키지 뿌리의 설정 파일도 함께 본다 */
+/** import 를 찾는 위치. 패키지 뿌리의 설정 파일도 함께 본다 */
 const SOURCE_DIRS = ["src", "e2e", "scripts", "test"];
 const ROOT_CONFIG = /\.config\.(ts|mts|mjs|js)$/;
 const SOURCE_EXT = /\.(ts|tsx|mts|mjs|js|cjs)$/;

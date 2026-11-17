@@ -19,7 +19,7 @@ import { fakeSdk } from "./testing/fake-sdk";
 import { TRANSCRIPT_BATCH_LIMIT, TRANSCRIPT_BYTES_LIMIT, transcriptAnswer, turnTranscripts } from "./transcripts";
 
 /**
- * 대화 기록 옮겨 적기(2026-11-06). 실행기가 SDK 의 `sessionStore` 로 기록을 서버의 DB 에 적고, `resume` 할 때 DB 에서 받는지를 모델 없이 잰다.
+ * 대화 기록 옮겨 적기(2026-11-06). 실행기가 SDK 의 `sessionStore` 로 기록을 서버의 DB 에 적고, `resume` 할 때 DB 에서 받는지를 모델 없이 확인한다.
  * 턴이 다른 기계에서 이어져도 같은 대화를 잇기 위한 길이다.
  */
 const root = mkdtempSync(join(tmpdir(), "os-playground-transcripts-"));
@@ -124,7 +124,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(await transcriptAnswer(mine, { type: "transcript.load", id: "2", key: { sdkSessionId: "sdk-1" } })).toEqual({ type: "transcript.loaded", id: "2", entries: [{ type: "user", uuid: "u-1" }] });
     });
 
-    it("DB 에 없는 키를 물으면 그 세션 아래 기록이 한 줄도 없을 때만 「이 길 전에 연 세션」이라고 함께 답한다", async () =>
+    it("DB 에 없는 키를 물으면 그 세션 아래 기록이 한 줄도 없을 때만 「이 경로 전에 연 세션」이라고 함께 답한다", async () =>
     {
         const { store, sessionId } = await opened();
         const mine = turnTranscripts(sessionId, { store, tenantId: A });
@@ -137,7 +137,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(await transcriptAnswer(mine, load)).toEqual({ type: "transcript.loaded", id: "3", entries: null });
     });
 
-    it("글 속의 NUL 은 대체 문자로 바꿔 적는다. Postgres 가 묶음 전체를 거절해 기록에 구멍이 나지 않게 한다", async () =>
+    it("텍스트 속의 NUL 은 대체 문자로 바꿔 적는다. Postgres 가 배치 전체를 거절해 기록에 구멍이 나지 않게 한다", async () =>
     {
         const { store, sessionId } = await opened();
         const mine = turnTranscripts(sessionId, { store, tenantId: A });
@@ -146,7 +146,7 @@ describe("대화 기록 옮겨 적기", () =>
         expect(await store.loadTranscript(A, sessionId, { sdkSessionId: "sdk-1" })).toEqual([{ type: "user", uuid: "u-1", content: ["바이너리\uFFFD끝"] }]);
     });
 
-    it("모양이 틀린 줄 · 줄 수나 바이트가 상한을 넘는 묶음 · 빈 키는 적지 않고 거절로 답한다", async () =>
+    it("모양이 틀린 줄 · 줄 수나 바이트가 상한을 넘는 배치 · 빈 키는 적지 않고 거절로 답한다", async () =>
     {
         const { store, sessionId } = await opened();
         const mine = turnTranscripts(sessionId, { store, tenantId: A });
@@ -166,7 +166,7 @@ describe("대화 기록 옮겨 적기", () =>
 
 describe("실행기 쪽 기록", () =>
 {
-    it("이 길 전에 연 세션(DB 에 기록이 한 줄도 없다)이면 디스크의 기록을 DB 에 올린 뒤 그것으로 이어 간다", async () =>
+    it("이 경로 전에 연 세션(DB 에 기록이 한 줄도 없다)이면 디스크의 기록을 DB 에 올린 뒤 그것으로 이어 간다", async () =>
     {
         const claudeDir = mkdtempSync(join(tmpdir(), "os-playground-claude-"));
         const path = localTranscriptPath(key("sdk-old"), { CLAUDE_CONFIG_DIR: claudeDir }) ?? "";
@@ -208,7 +208,7 @@ describe("실행기 쪽 기록", () =>
         rmSync(claudeDir, { recursive: true, force: true });
     });
 
-    it("디스크의 기록은 바이트 상한 안의 묶음으로 나눠 올린다. 상한보다 큰 줄 하나는 그 줄만으로 한 묶음이다", () =>
+    it("디스크의 기록은 바이트 상한 안의 배치로 나눠 올린다. 상한보다 큰 줄 하나는 그 줄만으로 한 배치다", () =>
     {
         const small = { type: "user", text: "가".repeat(10) };
         const big = { type: "user", text: "나".repeat(100) };

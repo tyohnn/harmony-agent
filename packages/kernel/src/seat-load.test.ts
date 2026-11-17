@@ -12,8 +12,8 @@ import { addOrgSkillVersion, createOrgSkill } from "./org-skills";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 세션이 싣는 앱과 독립 스킬(2026-11-11, 세 층 가운데 켜기). 배포의 세션은 붙이기와 상관없이 조직이 설치한 것을 모두 싣고, 배포 없는 세션은 설치한 앱을 모두 싣는다.
- * 자리(DM · 채널)에서 끈 것을 빼는 길은 `toggles.test.ts` 가 잰다.
+ * 세션이 로드하는 앱과 독립 스킬(2026-11-11, 세 층 가운데 켜기). 배포의 세션은 붙이기와 상관없이 조직이 설치한 것을 모두 로드하고, 배포 없는 세션은 설치한 앱을 모두 로드한다.
+ * 자리(DM · 채널)에서 끈 것을 빼는 경로는 `toggles.test.ts` 가 확인한다.
  */
 const SKILL = (name: string, body = "본문"): string => `---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n${body}`;
 let root = "";
@@ -43,9 +43,9 @@ beforeEach(async () =>
     await install("slack");
 });
 
-describe("세션이 싣는 앱", () =>
+describe("세션이 로드하는 앱", () =>
 {
-    it("배포의 세션은 붙이지 않아도 조직이 설치한 앱을 모두 싣는다. 자리가 없는 세션은 끈 목록이 없다", async () =>
+    it("배포의 세션은 붙이지 않아도 조직이 설치한 앱을 모두 로드한다. 자리가 없는 세션은 끈 목록이 없다", async () =>
     {
         const load = await seatLoad("s1", agent(), await listApps(me), me);
 
@@ -53,7 +53,7 @@ describe("세션이 싣는 앱", () =>
         expect(load.off).toBeUndefined();
     });
 
-    it("배포 없는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다", async () =>
+    it("배포 없는 세션은 설치한 앱을 모두 로드하고 독립 스킬은 로드하지 않는다", async () =>
     {
         const load = await seatLoad("s3", undefined, await listApps(me), me);
 
@@ -62,7 +62,7 @@ describe("세션이 싣는 앱", () =>
     });
 });
 
-describe("세션이 싣는 독립 스킬", () =>
+describe("세션이 로드하는 독립 스킬", () =>
 {
     const created = async (): Promise<string> =>
     {
@@ -71,7 +71,7 @@ describe("세션이 싣는 독립 스킬", () =>
         return result.ok ? result.value.skill.id : "";
     };
 
-    it("보관하지 않은 독립 스킬의 지금 버전을 붙이지 않아도 플러그인으로 싣고 이름은 org:<이름> 이다", async () =>
+    it("보관하지 않은 독립 스킬의 지금 버전을 붙이지 않아도 플러그인으로 로드하고 이름은 org:<이름> 이다", async () =>
     {
         await created();
 
@@ -82,7 +82,7 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).toBe(SKILL("korean-commit"));
     });
 
-    it("버전의 폴더를 하위 폴더까지 그대로 싣는다", async () =>
+    it("버전의 폴더를 하위 폴더까지 그대로 로드한다", async () =>
     {
         const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
         const result = await createOrgSkill("folder-skill", [{ path: "SKILL.md", bytes: encode(SKILL("folder-skill")) }, { path: "scripts/deep/run.sh", bytes: encode("echo 안녕") }], me);
@@ -94,7 +94,7 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "folder-skill", "scripts", "deep", "run.sh"), "utf8")).toBe("echo 안녕");
     });
 
-    it("버전의 파일을 읽지 못하면 그 스킬만 빼고 싣고, 바이트가 돌아오면 다음 턴에 싣는다", async () =>
+    it("버전의 파일을 읽지 못하면 그 스킬만 빼고 로드하고, 바이트가 돌아오면 다음 턴에 로드한다", async () =>
     {
         const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
         const result = await createOrgSkill("lost-skill", [{ path: "SKILL.md", bytes: encode(SKILL("lost-skill")) }, { path: "run.sh", bytes: encode("echo 잃은 버전") }], me);
@@ -111,7 +111,7 @@ describe("세션이 싣는 독립 스킬", () =>
         expect((await seatLoad("s4d", agent(), await listApps(me), me)).skills.names).toEqual(["org:lost-skill"]);
     });
 
-    it("제안만 있는 새 버전은 싣지 않고 승인한 버전을 싣는다", async () =>
+    it("제안만 있는 새 버전은 로드하지 않고 승인한 버전을 로드한다", async () =>
     {
         const id = await created();
 
@@ -123,7 +123,7 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).not.toContain("제안한");
     });
 
-    it("보관한 스킬은 싣지 않는다", async () =>
+    it("보관한 스킬은 로드하지 않는다", async () =>
     {
         const id = await created();
 

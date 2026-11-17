@@ -14,7 +14,7 @@ const BODY_LIMIT = 1000;
 
 const atWordStart = (text: string, at: number): boolean => at === 0 || /\s/.test(text[at - 1] ?? "");
 
-/** 글에서 호출한 사람들(번호). 먼저 호출한 턴이고 한 번씩이며, 같은 자리에서 둘이 맞으면 이름이 긴 쪽이다. 호출한 사람 자신은 뺀다 */
+/** 본문에서 호출한 사람들(번호). 먼저 호출한 턴이고 한 번씩이며, 같은 위치에서 둘이 맞으면 이름이 긴 쪽이다. 호출한 사람 자신은 뺀다 */
 export const mentionedPeople = (text: string, people: ReadonlyArray<{ readonly userId: string; readonly name: string }>, senderId: string): ReadonlyArray<string> =>
 {
     const longestFirst = [...people].filter((person) => person.name !== "").sort((left, right) => right.name.length - left.name.length);

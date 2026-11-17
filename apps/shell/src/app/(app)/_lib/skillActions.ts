@@ -21,9 +21,9 @@ import { readRoute } from "./route";
  * 스토어의 스킬 추가가 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 관문 · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길이다.
- * ⚠ 그 자리에서 바뀌는 것은 `refresh()` 로 서버가 화면을 다시 그린다. 실패해도 다시 그린다(그사이 다른 창에서 바뀌었을 수 있다).
+ * ⚠ 바로 바뀌는 것은 `refresh()` 로 서버가 화면을 다시 그린다. 실패해도 다시 그린다(그사이 다른 창에서 바뀌었을 수 있다).
  *    다른 화면으로 옮겨 가는 것(만들기 · 스토어의 추가, 상세에서의 보관)은 성공하면 다시 그리지 않고 화면이 `router.push` 한다.
- * ⚠ 글 하나(JSON)만 액션으로 보낸다. 폴더(multipart)는 바이트 몸이 액션의 몸 한도를 넘을 수 있어 브라우저가 창구를 그대로 호출한다(`lib/skillsApi.ts`).
+ * ⚠ 텍스트 하나(JSON)만 액션으로 보낸다. 폴더(multipart)는 바이트 몸이 액션의 몸 한도를 넘을 수 있어 브라우저가 창구를 그대로 호출한다(`lib/skillsApi.ts`).
  */
 const Added = Schema.Struct({ skillId: Schema.String });
 const Made = Schema.Struct({ id: Schema.String, status: Schema.String });
@@ -41,7 +41,7 @@ export async function archiveSkillAction(id: string, leaving: boolean): Promise<
     return sent;
 }
 
-/** 심사 대기의 줄을 게시하거나 거절한다. 거절에는 이유를 싣는다 */
+/** 심사 대기의 줄을 게시하거나 거절한다. 거절에는 이유를 담는다 */
 export async function decideListingAction(id: string, status: "published" | "rejected", reason: string | undefined): Promise<Sent<unknown>>
 {
     const sent = await readRoute(Schema.Unknown, reviewPost, paths.skillReviewDecisionApi(id), { method: "POST", params: { id }, body: { status, ...(reason === undefined ? {} : { reason }) } });
@@ -51,7 +51,7 @@ export async function decideListingAction(id: string, status: "published" | "rej
     return sent;
 }
 
-/** 글 하나로 새 버전을 올린다 */
+/** 텍스트 하나로 새 버전을 올린다 */
 export async function addSkillVersionAction(id: string, content: string): Promise<Sent<unknown>>
 {
     const sent = await readRoute(Schema.Unknown, versionPost, paths.skillApi(id), { method: "POST", params: { id }, body: { content } });
@@ -91,7 +91,7 @@ export async function withdrawListingAction(id: string): Promise<Sent<unknown>>
     return sent;
 }
 
-/** 글(`SKILL.md`) 하나로 스킬을 만든다. 만든 뒤 화면이 그 스킬로 옮겨 간다 */
+/** 문서(`SKILL.md`) 하나로 스킬을 만든다. 만든 뒤 화면이 그 스킬로 옮겨 간다 */
 export async function createSkillAction(name: string, content: string): Promise<Sent<SkillRow>>
 {
     return readRoute(SkillRow, skillsPost, paths.skillsApi(), { method: "POST", params: {}, body: { name, content } });

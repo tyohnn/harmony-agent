@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, validSchedule } from "./deployment";
 
 /**
- * 배포의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 예약 실행 시각 · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 잰다.
+ * 배포의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 예약 실행 시각 · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 테스트한다.
  * 모양은 Managed Agents 의 예약 배포와 그 웹훅 이벤트를 따른다.
  */
 const GRACE = 90_000;
@@ -29,7 +29,7 @@ describe("배포의 실행하기", () =>
         expect(statusAfter("archived", "archive")).toBeUndefined();
     });
 
-    it("수동 실행은 보관하기 전까지 늘 되고, 일정과 웹훅은 활성일 때만 실행한다", () =>
+    it("수동 실행은 보관하기 전까지 항상 되고, 일정과 웹훅은 활성일 때만 실행한다", () =>
     {
         expect((["active", "paused", "archived"] as const).map((status) => acceptsTrigger(status, "manual"))).toEqual([true, true, false]);
         expect(acceptsTrigger("active", "schedule")).toBe(true);
@@ -77,7 +77,7 @@ describe("배포의 실행하기", () =>
         expect(pausesOn("schedule", { type: "session_create_error", message: "세션을 열지 못했어요." })).toBe(false);
     });
 
-    it("밖으로 내는 이벤트는 Managed Agents 의 이름이고 번호와 종류만 싣으며, 수동 실행은 알리지 않는다", () =>
+    it("밖으로 내는 이벤트는 Managed Agents 의 이름이고 번호와 종류만 담으며, 수동 실행은 알리지 않는다", () =>
     {
         expect(runEventType("started")).toBe("deployment_run.started");
         expect(runEventType("succeeded")).toBe("deployment_run.succeeded");

@@ -2,10 +2,10 @@ import type { GeneralField, KeyedChanges, MemberField, Template, TemplateDiff } 
 
 /**
  * 버전 내력의 차이를 화면의 줄로 옮긴다. 렌더링됨은 도메인의 차이(`diffTemplates`)를 단락마다 「더함 · 뺌 · 바뀜」 줄로 펴고,
- * 원본은 두 버전의 JSON 을 줄 단위로 견준 통합 차이(tyohnn 의 DiffView 가 그린다)다.
+ * 원본은 두 버전의 JSON 을 줄 단위로 비교한 통합 차이(tyohnn 의 DiffView 가 그린다)다.
  *
- * ⚠ 팀원 · 일정은 키로 견주므로 줄의 이름은 키가 아니라 역할로 적는다. 뺀 팀원은 앞 버전에서, 나머지는 뒤 버전에서 역할을 찾는다.
- * ⚠ 원본의 차이는 바뀐 줄 앞뒤로 세 줄만 남기고 나머지는 덩어리 머리(`@@ -a,b +c,d @@`)로 접는다.
+ * ⚠ 팀원 · 일정은 키로 비교하므로 줄의 이름은 키가 아니라 역할로 적는다. 뺀 팀원은 앞 버전에서, 나머지는 뒤 버전에서 역할을 찾는다.
+ * ⚠ 원본의 차이는 바뀐 줄 앞뒤로 세 줄만 남기고 나머지는 덩어리 헤더(`@@ -a,b +c,d @@`)로 접는다.
  */
 export type ChangeKind = "added" | "removed" | "changed";
 
@@ -87,7 +87,7 @@ export type RawLine =
 
 type Op = { readonly kind: "context" | "add" | "del"; readonly text: string };
 
-/** 가장 긴 공통 줄(LCS)로 두 글의 줄을 맞춘다. 템플릿 JSON 은 수백 줄이라 표 하나로 충분하다 */
+/** 가장 긴 공통 줄(LCS)로 두 텍스트의 줄을 맞춘다. 템플릿 JSON 은 수백 줄이라 표 하나로 충분하다 */
 const align = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): ReadonlyArray<Op> =>
 {
     const rows = before.length + 1;
@@ -130,8 +130,8 @@ const align = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): Rea
 };
 
 /**
- * 두 글의 통합 차이. 줄마다 앞 · 뒤 줄 번호를 달고, 바뀐 줄에서 `context` 줄 넘게 떨어진 같은 줄은 덩어리 머리로 접는다.
- * 같은 글이면 빈 목록이다.
+ * 두 텍스트의 통합 차이. 줄마다 앞 · 뒤 줄 번호를 달고, 바뀐 줄에서 `context` 줄 넘게 떨어진 같은 줄은 덩어리 헤더로 접는다.
+ * 같은 텍스트면 빈 목록이다.
  */
 export const lineDiff = (before: string, after: string, context = 3): ReadonlyArray<RawLine> =>
 {

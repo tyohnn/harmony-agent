@@ -11,7 +11,7 @@ import { setDeploymentStatus } from "../wake";
 import { wakeCancel, wakeList, wakeSchedule } from "./wake";
 
 /**
- * 이 세션의 재실행(`wake.*`, 2026-11-06)과 시계가 보내기(`wakeSessions`). 클로드 코드의 ScheduleWakeup · Cron 을 끈 자리다.
+ * 이 세션의 재실행(`wake.*`, 2026-11-06)과 시계가 보내기(`wakeSessions`). 클로드 코드의 ScheduleWakeup · Cron 을 끄고 대신 둔 도구다.
  */
 let temp: TempRoot;
 let config: KernelConfig;

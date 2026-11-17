@@ -4,7 +4,7 @@ import { Option, Schema } from "effect";
  * 앱이 호출하는 서버 API 의 요청과 그 규칙(9단계). 판정은 `consent.ts`, 서버의 일은 커널(`packages/kernel/src/app-api.ts`)이 한다.
  *
  * ⚠ **앱은 배포의 메모리 가운데 제 폴더(`apps/<앱>/`)에만 쓴다.** 읽기는 저장소 전체다. 클로드 코드는 세션을 열 때 메모리 뿌리의
- *    `MEMORY.md` 를 스스로 읽으므로, 앱이 그 파일을 고칠 수 있으면 앱이 쓴 글이 에이전트의 지시로 읽힌다.
+ *    `MEMORY.md` 를 스스로 읽으므로, 앱이 그 파일을 고칠 수 있으면 앱이 쓴 텍스트가 에이전트의 지시로 읽힌다.
  * ⚠ **다시 실행할 때 앱이 남긴 메모는 말이 아니라 파일이다.** 8b 의 앱 이벤트와 같은 이유이다. 앱의 메모는 자료이지 사람의 지시가
  *    아니라서, 실행한 세션의 말은 배포의 초기 메시지가 정한다.
  * ⚠ 재실행는 30일 안의 한 번이다. 반복은 배포의 일정(8단계)이 맡는다.
@@ -30,7 +30,7 @@ export const readMemoryWrite = (input: unknown): Read<MemoryWrite> =>
 
 const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
 
-/** 드라이브 공간의 글(`org` · `team:<번호>` · `project:<번호>`)인가. 시스템 도구와 같은 꼴이다 */
+/** 드라이브 공간의 텍스트(`org` · `team:<번호>` · `project:<번호>`)인가. 시스템 도구와 같은 꼴이다 */
 export const validSpaceId = (space: string): boolean => SPACE.test(space);
 
 const DriveWrite = Schema.Struct({

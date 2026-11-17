@@ -14,7 +14,7 @@ import { openPublicShare, type PublicShareView } from "@/lib/sharesApi";
 /**
  * 공개 링크로 연 공유한 화면(3b): 앱 이름 · 「11월 10일에 공유한 모습이에요. 보기만 할 수 있어요.」 · 화면.
  *
- * ⚠ 조직 · 사람 이름을 싣지 않는다(사람이 「앱 이름과 날짜만」을 선택했다). 셸의 사이드바 없이 선다.
+ * ⚠ 조직 · 사람 이름을 담지 않는다(사람이 「앱 이름과 날짜만」을 선택했다). 셸의 사이드바 없이 선다.
  * ⚠ 화면 하나의 번호(`frameId`)는 고정한 값이다. 조직 안의 화면 번호를 조직 밖에 흘리지 않는다.
  */
 const LABELS = WIDGET_LABELS.share;
@@ -79,7 +79,7 @@ export function PublicScreen({ params }: { readonly params: Promise<{ token: str
     );
 }
 
-/** 기다리는 얼굴. 채운 화면과 같은 줄(제목 · 설명 한 줄 · 처음 높이의 화면 상자)이 서고 값 자리만 막대다 */
+/** 기다리는 얼굴. 채운 화면과 같은 줄(제목 · 설명 한 줄 · 처음 높이의 화면 상자)이 서고 값 영역만 막대다 */
 export function PublicScreenPending()
 {
     return (

@@ -21,10 +21,10 @@ import { ErrorText } from "@/components/screen/ErrorText";
 /**
  * 팀 › 팀원 탭. 사람과 배포가 한 목록에 들어온 차례로 선다.
  *
- * ⚠ 에이전트 팀원은 이미 배포된 에이전트에서 선택하거나, 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 더한다(2026-11-11).
- * ⚠ 팀 코디네이터는 배포 팀원 가운데 하나다. 팀 코디네이터를 팀에서 빼면 팀 코디네이터 자리가 빈다.
- * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 그 팀에는 팀 코디네이터를 바꾸는 단추를 두지 않는다.
- * ⚠ 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 선택한다.
+ * ⚠ 에이전트 팀원은 이미 배포된 에이전트에서 선택하거나, 「새 에이전트 배포하기」로 바로 배포해 곧바로 더한다(2026-11-11).
+ * ⚠ 팀 코디네이터는 배포 팀원 가운데 하나다. 팀 코디네이터를 팀에서 빼면 팀 코디네이터가 비게 된다.
+ * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 그 팀에는 팀 코디네이터를 바꾸는 버튼을 두지 않는다.
+ * ⚠ 사람은 지금 셸의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 선택한다.
  */
 type Member = TeamDetail["members"][number];
 
@@ -32,7 +32,7 @@ const actorOfMember = (member: Member): Actor => (member.type === "user" ? { typ
 
 export function MembersTab({ detail, deployments }: {
     readonly detail: TeamDetail;
-    /** 더할 수 있는 배포. 팀 정보 창을 열 때 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`) */
+    /** 더할 수 있는 배포. 팀 정보 다이얼로그를 열 때 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`) */
     readonly deployments: ReadonlyArray<InstanceChoice>;
 })
 {

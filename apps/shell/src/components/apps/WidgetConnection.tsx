@@ -14,14 +14,14 @@ import { CONNECTIONS_PARAM } from "./ChannelConnectionsDialog";
 import { CONNECTION_LABELS, connectionCopy } from "./connection";
 
 /**
- * 대화 안의 앱 화면이 프레임을 읽지 못한 자리. 그 세션의 턴이 실제로 싣는 연결의 상태와, 그 연결을 맺는 자리로 가는 길을 세운다.
+ * 대화 안의 앱 화면이 프레임을 읽지 못한 경우. 그 세션의 턴이 실제로 로드하는 연결의 상태와, 그 연결을 맺는 화면으로 가는 링크를 세운다.
  *
  * ⚠ **화면 안에서는 연결하지 않는다**(사람의 결정). DM 의 화면은 「내 연결」로, 비공개 팀 채널은 팀 설정으로, 공개 채널과 사람 없는 세션은
  *    설치한 앱(조직 전체 연결)으로 보낸다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * ⚠ 맺는 자리가 다른 사람의 것(남의 DM 을 보는 소유자)이면 길을 세우지 않는다. 프로젝트 채널은 그 채널의 「연결」 창(`?connections=1`)으로 보낸다.
+ * ⚠ 맺는 화면이 다른 사람의 것(남의 DM 을 보는 소유자)이면 링크를 세우지 않는다. 프로젝트 채널은 그 채널의 「연결」 다이얼로그(`?connections=1`)으로 보낸다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  * ⚠ 세션이 없으면 드라이브의 링크로 연 화면이다. 여는 사람의 연결로만 열므로 「내 연결」로 보낸다(2026-11-06).
- * ⚠ 범위가 모자란 도구가 있으면 연결됨 그대로 그 한 줄을 세우고, 길의 이름을 「권한 더 받기」로 둔다. 권한은 맺는 자리의 같은 단추로 받는다.
+ * ⚠ 범위가 모자란 도구가 있으면 연결됨 그대로 그 한 줄을 세우고, 링크의 이름을 「권한 더 받기」로 둔다. 권한은 맺는 화면의 같은 버튼으로 받는다.
  */
 const Seen = Schema.Struct({
     state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
@@ -32,7 +32,7 @@ const Seen = Schema.Struct({
     mine: Schema.Boolean,
 });
 
-/** 맺는 자리로 가는 길. 세울 수 없으면 `undefined` 다 */
+/** 맺는 화면으로 가는 링크. 세울 수 없으면 `undefined` 다 */
 const placeOf = (manageAt: string): { readonly href: string; readonly label: string } | undefined =>
 {
     if (manageAt === "me")

@@ -7,21 +7,21 @@ import { COMMENT_SHIM } from "./commentShim";
  *    `ui/request-display-mode`, `openExternal` 은 `ui/open-link`, `notifyIntrinsicHeight` 는 `ui/notifications/size-changed` 로
  *    보낸다. 호스트는 다리 하나만 듣는다(`@os-playground/apps` 의 `readAction`). MCP Apps 에 없는 화면 상태 저장과 닫기만
  *    `openai/setWidgetState` · `openai/requestClose` 로 보낸다.
- * ⚠ **흉내의 몸은 글이다.** 문서에 `<script>` 로 넣으므로 번들러가 손대지 않게 함수가 아니라 글로 둔다. 테스트는 같은 글을
- *    `new Function` 으로 가짜 창에서 실행한다.
+ * ⚠ **흉내의 몸은 문자열이다.** 문서에 `<script>` 로 넣으므로 번들러가 손대지 않게 함수가 아니라 문자열로 둔다. 테스트는 같은 문자열을
+ *    `new Function` 으로 가짜 window 에서 실행한다.
  * ⚠ MCP Apps 화면에도 심는다. ChatGPT 도 MCP Apps 화면에 `window.openai` 를 확장으로 준다. 응답의 번호는 `openai:` 로 시작해
  *    화면 자신의 MCP 클라이언트가 보낸 요청과 섞이지 않는다.
- * ⚠ 값이 바뀌면 호스트가 `openai/set_globals` 알림을 보내고, 흉내는 값을 싣고 `openai:set_globals` 이벤트(`detail.globals`)를 낸다.
+ * ⚠ 값이 바뀌면 호스트가 `openai/set_globals` 알림을 보내고, 흉내는 값을 담고 `openai:set_globals` 이벤트(`detail.globals`)를 낸다.
  * ⚠ ChatGPT 의 파일과 모달(`uploadFile` · `selectFiles` · `getFileDownloadUrl` · `requestModal`)은 `openai/` 이름의 요청으로 보낸다(7b).
- *    `uploadFile` 은 파일을 base64 로 읽어 싣는다. 다리의 메시지를 늘 JSON 으로 두려는 것이다. 결제(`requestCheckout`)는 두지 않는다.
+ *    `uploadFile` 은 파일을 base64 로 읽어 담는다. 다리의 메시지를 항상 JSON 으로 두려는 것이다. 결제(`requestCheckout`)는 두지 않는다.
  * ⚠ `openExternal({ href, redirectUrl })` 은 `ui/open-link` 의 `_meta["openai/redirectUrl"]` 로 되돌아올 곳을 붙일지 알린다. 어디를 바로 열지는
  *    호스트가 리소스의 `redirect_domains` 로 정한다. `setOpenInAppUrl` 은 `openai/setOpenInAppUrl` 알림이다.
- * ⚠ **화면 안의 주소 이동은 흉내가 기록을 들고, 창이 그 기록을 제 기록에 비춘다.** 프록시가 `document.write` 로 넣은 문서는 브라우저의 기록을
+ * ⚠ **화면 안의 주소 이동은 흉내가 기록을 들고, 셸이 그 기록을 제 기록에 비춘다.** 프록시가 `document.write` 로 넣은 문서는 브라우저의 기록을
  *    거슬러 돌아오면 같은 문서 안의 이동이 아니라 빈 문서(`about:blank`)나 프록시를 다시 연다(`docs/findings.md`). 그래서 `pushState` 는 진짜
  *    `replaceState` 로 주소만 바꾸고 기록은 흉내의 목록에 둔다. `back` · `forward` · `go` 도 그 목록 안에서 옮기고 `popstate` 를 낸다. 깊이가
- *    바뀌면 `openai/navigation` 을 보내고, 창은 앞으로 간 만큼 제 기록에 항목을 더해 브라우저의 뒤로 · 앞으로가 화면을 옮기게 한다. 창이 보내는
+ *    바뀌면 `openai/navigation` 을 보내고, 셸은 앞으로 간 만큼 제 기록에 항목을 더해 브라우저의 뒤로 · 앞으로가 화면을 옮기게 한다. 셸이 보내는
  *    `openai/navigate` 는 옮길 깊이(절대값)이고, 그 이동은 다시 알리지 않는다.
- * ⚠ `callTool` 의 답 모양은 문서에 없다. CallToolResult 에 글을 모은 `result` 를 더해 돌려준다(`docs/findings.md`).
+ * ⚠ `callTool` 의 답 모양은 문서에 없다. CallToolResult 에 텍스트를 모은 `result` 를 더해 돌려준다(`docs/findings.md`).
  */
 export const OPENAI_SHIM = String.raw`
 "use strict";
@@ -235,7 +235,7 @@ if (typeof window.ResizeObserver === "function")
 }
 `;
 
-/** `<script>` 안에 넣을 JSON. 글 안의 `</script>` 와 줄 구분 문자가 문서를 깨지 않게 한다 */
+/** `<script>` 안에 넣을 JSON. 텍스트 안의 `</script>` 와 줄 구분 문자가 문서를 깨지 않게 한다 */
 const scriptJson = (value: unknown): string =>
     JSON.stringify(value).replace(/</g, "\\u003c").split(String.fromCharCode(0x2028)).join("\\u2028").split(String.fromCharCode(0x2029)).join("\\u2029");
 

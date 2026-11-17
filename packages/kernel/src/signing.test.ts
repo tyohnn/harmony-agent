@@ -35,7 +35,7 @@ describe("서명", () =>
         expect(openClaims(secret, `${body}.${signature(secret, body)}`)).toBeUndefined();
     });
 
-    it("길이가 다른 서명은 견주지 않고 거절한다", () =>
+    it("길이가 다른 서명은 비교하지 않고 거절한다", () =>
     {
         expect(signatureMatches(secret, "body", "short")).toBe(false);
         expect(signatureMatches(secret, "body", signature(secret, "body"))).toBe(true);

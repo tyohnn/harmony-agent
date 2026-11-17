@@ -1,5 +1,5 @@
 /**
- * `skeleton-check.mjs` 가 앱을 띄우는 자리다. DB 앞의 늦추는 중계와 `next start` 와 브라우저 경로를 맡는다.
+ * `skeleton-check.mjs` 가 앱을 실행하는 모듈이다. DB 앞의 늦추는 중계와 `next start` 와 브라우저 경로를 맡는다.
  */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -121,7 +121,7 @@ export const startApp = async (repoRoot, app, dbPort, proxyPort) =>
 
     if (dbKey === undefined)
     {
-        throw new Error(`${app.dir} 의 e2e env 에 DATABASE_URL 이 없습니다. scripts/db-local.sh 가 찍은 값을 실어 부릅니다`);
+        throw new Error(`${app.dir} 의 e2e env 에 DATABASE_URL 이 없습니다. scripts/db-local.sh 가 찍은 값을 넣어 호출합니다`);
     }
 
     const serverEnv = {

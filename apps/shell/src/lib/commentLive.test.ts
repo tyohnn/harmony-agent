@@ -29,7 +29,7 @@ describe("화면 댓글의 신호를 받을 때", () =>
 
 describe("댓글 층이 선 화면의 수", () =>
 {
-    it("같은 화면을 여러 자리가 등록해도 한 화면으로 세고, 모두 거두면 삭제한다", () =>
+    it("같은 화면을 여러 위치가 등록해도 한 화면으로 세고, 모두 거두면 삭제한다", () =>
     {
         const once = withWatch(new Map(), "t1", 1);
         const twice = withWatch(once, "t1", 1);

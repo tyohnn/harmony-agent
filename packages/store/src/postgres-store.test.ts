@@ -8,7 +8,7 @@ import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
- * Postgres DB 의 계약과 RLS(모두 거절). `DATABASE_URL` 이 있을 때만 실행된다(`scripts/db-local.sh` 가 로컬 클러스터를 띄우고 주소를 찍는다).
+ * Postgres DB 의 계약과 RLS(모두 거절). `DATABASE_URL` 이 있을 때만 실행된다(`scripts/db-local.sh` 가 로컬 클러스터를 실행하고 주소를 찍는다).
  *
  * ⚠ 테스트마다 테넌트를 통째로 비운다. 다른 일에 쓰는 DB 를 가리키지 않는다.
  */
@@ -37,7 +37,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 {
     storeContract("Postgres", fresh);
 
-    it("서버 둘이 같은 로컬 계정을 동시에 세워도 하나만 남고 둘 다 같은 계정을 돌려준다(첫 기동 때 창과 콘솔이 함께 시드를 세운다)", async () =>
+    it("서버 둘이 같은 로컬 계정을 동시에 세워도 하나만 남고 둘 다 같은 계정을 돌려준다(첫 기동 때 셸과 콘솔이 함께 시드를 세운다)", async () =>
     {
         const client = new pg.Client({ connectionString: url });
         const account = { userId: "00000000-0000-4000-8000-0000000001a1", email: "race@playground.local", name: "경합", passwordHash: "scrypt$test", createdAt: "2026-11-06T00:00:00.000Z" };
@@ -243,7 +243,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        // 마이그레이션의 거절 글이라 옛 말 그대로다(적용한 마이그레이션은 고치지 않는다)
+        // 마이그레이션의 거절 문구라 옛 말 그대로다(적용한 마이그레이션은 고치지 않는다)
         expect(removed).toMatch(/지우지 못해요/);
         expect(hidden).toMatch(/team_everyone_public/);
         expect(promoted).toMatch(/바꾸지 못해요/);

@@ -4,7 +4,7 @@ import { appEventWake, callbackPath, challengeReply, chooseEvents, hasEventsCapa
 
 /**
  * 앱이 배포를 실행하는 MCP Events 구독(8b). 모양은 MCP Events 초안(SEP-3415)과 ChatGPT 의 「MCP Events」 문서를 따르고,
- * 받는 길은 웹훅 하나다.
+ * 받는 경로는 웹훅 하나다.
  */
 
 const SECRET = `whsec_${"A".repeat(43)}=`;
@@ -64,7 +64,7 @@ describe("MCP Events 구독", () =>
         expect(chooseEvents([], listed)).toEqual({ ok: false, reason: "empty", unknown: [] });
     });
 
-    it("구독의 매개변수는 콜백 주소와 우리가 만든 whsec_ 비밀을 싣고, 지난 이벤트는 받지 않으며(cursor: null) 끝나는 때를 두지 않는다(ttlMs: null)", () =>
+    it("구독의 매개변수는 콜백 주소와 우리가 만든 whsec_ 비밀을 담고, 지난 이벤트는 받지 않으며(cursor: null) 끝나는 때를 두지 않는다(ttlMs: null)", () =>
     {
         expect(subscribeParams("card.added", "https://os.example/api/apps/sample-todo/events/aes_1", SECRET)).toEqual({
             name: "card.added",
@@ -75,12 +75,12 @@ describe("MCP Events 구독", () =>
         });
     });
 
-    it("구독을 끊는 매개변수는 같은 이름 · 인자 · 콜백 주소로 구독을 가리키고 비밀은 싣지 않는다", () =>
+    it("구독을 끊는 매개변수는 같은 이름 · 인자 · 콜백 주소로 구독을 가리키고 비밀은 담지 않는다", () =>
     {
         expect(unsubscribeParams("card.added", "https://os.example/cb")).toEqual({ name: "card.added", arguments: {}, delivery: { mode: "webhook", url: "https://os.example/cb" } });
     });
 
-    it("콜백 주소의 자리는 앱 번호와 구독 번호로 서고, 번호의 글자는 주소에 맞게 바꿔 적는다", () =>
+    it("콜백 주소의 경로는 앱 번호와 구독 번호로 서고, 번호의 글자는 주소에 맞게 바꿔 적는다", () =>
     {
         expect(callbackPath("sample-todo", "aes_1")).toBe("/api/apps/sample-todo/events/aes_1");
         expect(callbackPath("sample-todo", "a/b?c")).toBe("/api/apps/sample-todo/events/a%2Fb%3Fc");

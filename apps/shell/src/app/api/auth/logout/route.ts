@@ -17,7 +17,7 @@ export async function POST(request: NextRequest): Promise<Response>
 
     if (config !== undefined && authKind(kernelEnv()) === "supabase")
     {
-        // ⚠ 끊는 동안 클라이언트가 적으려는 쿠키는 버린다. 삭제하는 쿠키는 아래의 `signOut` 이 싣는다
+        // ⚠ 끊는 동안 클라이언트가 적으려는 쿠키는 버린다. 삭제하는 쿠키는 아래의 `signOut` 이 담는다
         await supabaseOn(config, () => request.cookies.getAll(), () => undefined).auth.signOut({ scope: "local" }).catch((error: unknown) =>
         {
             console.error("[shell] Supabase 의 세션을 끊지 못했어요", error);

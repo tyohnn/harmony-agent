@@ -33,7 +33,7 @@ describe("드라이브의 링크 파일", () =>
         expect(readLink('{"url":"https://me:secret@www.notion.so/plan"}')).toEqual({ ok: false, reason: "아이디와 비밀번호를 뺀 주소를 넣어 주세요." });
     });
 
-    it("제목은 앞뒤 빈칸을 걷고, 비었으면 없는 것으로 읽으며, 200자를 넘으면 받지 않는다", () =>
+    it("제목은 앞뒤 빈칸을 제거하고, 비었으면 없는 것으로 읽으며, 200자를 넘으면 받지 않는다", () =>
     {
         expect(readLink('{"url":"https://a.example/","title":"  계획  "}')).toEqual({ ok: true, link: { url: "https://a.example/", title: "계획" } });
         expect(readLink('{"url":"https://a.example/","title":"   "}')).toEqual({ ok: true, link: { url: "https://a.example/" } });
@@ -45,7 +45,7 @@ describe("드라이브의 링크 파일", () =>
         expect(readLink('{"url":"HTTPS://WWW.Notion.SO"}')).toEqual({ ok: true, link: { url: "https://www.notion.so/" } });
     });
 
-    it("링크를 쓴 글은 다시 읽으면 같은 링크다", () =>
+    it("링크를 쓴 텍스트는 다시 읽으면 같은 링크다", () =>
     {
         const link = { url: "https://www.notion.so/plan", title: "계획" };
 
@@ -62,7 +62,7 @@ describe("드라이브의 링크 파일", () =>
         expect(isLinkFile("자료/계획.md", "text/markdown")).toBe(false);
     });
 
-    it("링크 파일의 이름은 제목, 없으면 주소의 호스트로 짓고 경로에 쓰지 못하는 글자를 걷는다", () =>
+    it("링크 파일의 이름은 제목, 없으면 주소의 호스트로 짓고 경로에 쓰지 못하는 글자를 제거한다", () =>
     {
         expect(linkFileName({ url: "https://www.notion.so/plan", title: "분기 계획" })).toBe("분기 계획.link");
         expect(linkFileName({ url: "https://www.notion.so/plan" })).toBe("www.notion.so.link");
@@ -113,7 +113,7 @@ describe("앱이 열 수 있는 주소의 패턴", () =>
         expect(matchesOpenPattern("https://*.notion.site/*", "https://evilnotion.site/plan")).toBe(false);
     });
 
-    it("경로의 * 는 / 를 넘어 무엇이든 덮고, 쿼리와 조각은 견주지 않는다", () =>
+    it("경로의 * 는 / 를 넘어 무엇이든 덮고, 쿼리와 조각은 비교하지 않는다", () =>
     {
         expect(matchesOpenPattern("https://www.notion.so/*", "https://www.notion.so/")).toBe(true);
         expect(matchesOpenPattern("https://www.notion.so/team/*", "https://www.notion.so/team/a/b?x=1#c")).toBe(true);
@@ -189,7 +189,7 @@ describe("파일 형식으로 여는 opens", () =>
         expect(["*/*", "*/pdf", "pdf", "image/", "image/*/x", "application pdf"].map(validMediaPattern)).toEqual([false, false, false, false, false, false]);
     });
 
-    it("형식은 대소문자와 `;charset` 덧붙임을 가리지 않고 맞추며, 종류가 다르면 맞지 않는다", () =>
+    it("형식은 대소문자와 `;charset` 같은 부가 정보를 가리지 않고 맞추며, 종류가 다르면 맞지 않는다", () =>
     {
         expect(matchesMediaPattern("application/pdf", "Application/PDF; charset=binary")).toBe(true);
         expect(matchesMediaPattern("image/*", "image/png")).toBe(true);

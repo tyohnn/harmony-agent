@@ -65,11 +65,11 @@ describe("judgeClaudeMd", () =>
         assert.match(result.notices[0], /apps\/agent\/CLAUDE\.md.*752.*700/);
     });
 
-    it("머리에 paths 가 없는 규칙 파일은 실패한다", () =>
+    it("헤더에 paths 가 없는 규칙 파일은 실패한다", () =>
     {
         const result = judgeClaudeMd({
             files: [
-                { path: ".claude/rules/always.md", text: "# 늘 읽히는 규칙\n" },
+                { path: ".claude/rules/always.md", text: "# 항상 읽히는 규칙\n" },
                 { path: ".claude/rules/empty.md", text: "---\npaths:\n---\n\n# 비어 있는 paths\n" },
                 { path: ".claude/rules/scoped.md", text: rule("# 경로가 있는 규칙\n") },
             ],

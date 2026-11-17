@@ -84,7 +84,7 @@ describe("스레드 세션의 브리핑", () =>
     let rootId = "";
     let research = "";
 
-    it("본문에서 멘션해 연 세션의 첫 턴에는 채널(팀의 목적) · 메모리(팀 → 에이전트, 걷은 채널 요약은 팀의 MEMORY.md 로 옮겨진다) · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 메시지 바로 뒤에 선다", async () =>
+    it("본문에서 멘션해 연 세션의 첫 턴에는 채널(팀의 목적) · 메모리(팀 → 에이전트, 없앤 채널 요약은 팀의 MEMORY.md 로 옮겨진다) · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 메시지 바로 뒤에 선다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId }, { text: ASK }, config);
 
@@ -119,7 +119,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(copy).toBe(await sessionOf(rootId, "카피"));
     });
 
-    it("다음 턴에는 지난 턴을 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣고, 새 말이 없으면 브리핑을 붙이지 않는다", async () =>
+    it("다음 턴에는 지난 턴을 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 담고, 새 말이 없으면 브리핑을 붙이지 않는다", async () =>
     {
         await sendMessage(research, { text: "더 자세히 알려 줘" }, config);
 
@@ -183,7 +183,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         return eventsOf(sessionId);
     };
 
-    it("코디네이터가 스레드에 전한 말로 이어진 턴에는 누가 전했는지 · 돌려줄 길 · 사슬을 싣고, 그 말은 스레드에 코디네이터가 전한 말로 선다", async () =>
+    it("코디네이터가 스레드에 전한 말로 이어진 턴에는 누가 전했는지 · 돌려줄 경로 · 사슬을 담고, 그 말은 스레드에 코디네이터가 전한 말로 선다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId }, { text: ASK }, config);
 
@@ -205,7 +205,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(lines.find((line) => line.text === "근거 자료를 붙여 줘")).toMatchObject({ who: "팀장", role: "relay" });
     });
 
-    it("채널 세션의 첫 턴(사람이 완료를 눌러 끝난 스레드의 알림으로 실행한 턴)은 채널(팀의 목적) · 메모리(걷은 채널 요약을 옮긴 팀의 MEMORY.md) · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 싣고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
+    it("채널 세션의 첫 턴(사람이 완료를 눌러 끝난 스레드의 알림으로 실행한 턴)은 채널(팀의 목적) · 메모리(없앤 채널 요약을 옮긴 팀의 MEMORY.md) · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 담고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
 
@@ -229,7 +229,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).toContain(`이 채널의 핵심 메모리(/memories/team/${teamSlug("마케팅", teamId)}/MEMORY.md)를 mcp__os__memory_str_replace 나 mcp__os__memory_create 로 고친다`);
     });
 
-    it("스레드의 에이전트가 보낸 메시지로 연 턴은 받은 말(보낸 이 · 스레드 · 이어 맡길 값)과 답이 설 스레드를 싣고, 채널의 상태는 다시 싣지 않는다", async () =>
+    it("스레드의 에이전트가 보낸 메시지로 연 턴은 받은 말(보낸 이 · 스레드 · 이어 맡길 값)과 답이 설 스레드를 담고, 채널의 상태는 다시 담지 않는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
         const relay = { via: "coordinator.send", from: { instanceId: cast.research, name: "조사" }, sessionId: research, threadId: rootId, origin: "s-copy#0", hops: 1 } as const;
@@ -247,7 +247,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).not.toContain("## 메모리");
     });
 
-    it("사람이 본문에 멘션 없이 남긴 말은 그 메시지 아래 스레드 세션을 열지 않고 채널 세션으로 가서, 남긴 사람과 답이 설 그 메시지의 스레드를 싣는다", async () =>
+    it("사람이 본문에 멘션 없이 남긴 말은 그 메시지 아래 스레드 세션을 열지 않고 채널 세션으로 가서, 남긴 사람과 답이 설 그 메시지의 스레드를 담는다", async () =>
     {
         await idle(channelSessionId);
 
@@ -263,7 +263,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).toContain(`(thread=${messageId})에 너의 메시지로 선다.`);
     });
 
-    it("압축 뒤 첫 턴은 압축했다는 것과 메모리를 다시 싣는다", async () =>
+    it("압축 뒤 첫 턴은 압축했다는 것과 메모리를 다시 담는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
         const session = live().get(channelSessionId);

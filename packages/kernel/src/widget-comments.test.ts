@@ -143,7 +143,7 @@ describe("앱 화면 댓글", () =>
         expect(await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "남의 조직" }, outsider)).toEqual({ ok: false, reason: "missing" });
     });
 
-    it("그 세션에 없는 화면(도구 호출 번호)에는 스레드를 열지 못하고, 고정점이나 글이 틀리면 열지 않는다", async () =>
+    it("그 세션에 없는 화면(도구 호출 번호)에는 스레드를 열지 못하고, 고정점이나 본문이 틀리면 열지 않는다", async () =>
     {
         await ready();
 
@@ -201,7 +201,7 @@ describe("앱 화면 댓글", () =>
         expect(await widgetCommentsVersion(sessionId, jisu)).not.toBe(EMPTY_COMMENTS_VERSION);
     });
 
-    it("댓글의 버전은 열기 · 답 · 고치기 · 해결 · 다시 열기 · 삭제하기마다 바뀌고, 아무것도 바뀌지 않으면 같다 — 창이 바뀐 때만 스레드를 다시 읽는다", async () =>
+    it("댓글의 버전은 열기 · 답 · 고치기 · 해결 · 다시 열기 · 삭제하기마다 바뀌고, 아무것도 바뀌지 않으면 같다 — 셸이 바뀐 때만 스레드를 다시 읽는다", async () =>
     {
         await ready();
 

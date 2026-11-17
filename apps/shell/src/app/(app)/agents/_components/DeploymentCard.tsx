@@ -19,7 +19,7 @@ import { scheduleSummary } from "./scheduleCron";
  * 웹훅 · 앱 이벤트 · 컴퓨터 · 메모리 · 실행 기록은 상세에 있다(`/agents/deployments/[id]`).
  *
  * ⚠ 다음 실행은 그린 뒤에 셈한다. 렌더 중에 시각을 읽지 않는다.
- * ⚠ 「새 세션」은 줄 밖의 따로 선 단추다(고리 안에 고리를 두지 않는다). 보관한 배포에는 서지 않는다.
+ * ⚠ 「새 세션」은 줄 밖의 따로 선 버튼이다(고리 안에 고리를 두지 않는다). 보관한 배포에는 서지 않는다.
  */
 export function DeploymentCard({ deployment }: { readonly deployment: DeploymentRow })
 {

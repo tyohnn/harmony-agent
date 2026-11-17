@@ -12,12 +12,12 @@ import { completeThreadPlan } from "./plans";
  * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 호출하거나 사람이 스레드 칸에서 「완료」를 누르면 스레드가 끝난다. 그때 커널이
  * 코디네이터의 채널 세션에 곧바로 알린다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
  *
- * ⚠ **날짜별 일지(`.channel/요약/<날짜>.md`)는 걷었다**(2026-11-06). 채널의 기억은 그 채널 공간의 메모리(`memory/`)이고, 스레드가 끝났다는 것은
+ * ⚠ **날짜별 일지(`.channel/요약/<날짜>.md`)는 없앴다**(2026-11-06). 채널의 기억은 그 채널 공간의 메모리(`memory/`)이고, 스레드가 끝났다는 것은
  *    알림으로만 코디네이터에게 가며, 남길 것은 코디네이터가 그 채널의 MEMORY.md 에 적는다. 알림의 한 줄(때 · 링크를 단 제목 · 끝낸 이 · 쓴 파일)은
  *    일지의 줄과 같은 모양이라 그 함수(`digestLine`)를 그대로 쓰고, 시각은 채널의 시간대(`.channel/설정.json`)로 센다.
  * ⚠ **중간 턴은 아무것도 하지 않는다.** 사람에게 되묻거나 아직 하는 중인 턴이 끝나도 코디네이터에게 알리지 않는다.
  * ⚠ **에이전트가 끝낸 스레드는 그 턴이 끝날 때 알린다.** 마지막 답이 `thread.done` 뒤에 오기 때문이다. 알림에는 스레드 · 팀원 · 결과 줄 · 마지막 답
- *    (길면 줄인 것)을 싣고, 그 턴이 실패로 끝났으면 실패의 이유를 싣는다. 사람이 「완료」를 누르면 그 자리에서 알린다.
+ *    (길면 줄인 것)을 담고, 그 턴이 실패로 끝났으면 실패의 이유를 담는다. 사람이 「완료」를 누르면 바로 알린다.
  * ⚠ 알림은 채널 세션이 쉬고 있으면 곧바로 실행하고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로 넘긴다(`channel-session.ts`). 코디네이터가 끝낸
  *    스레드(코디네이터의 옛 스레드 세션)는 알리지 않는다. 그래서 실행하기의 고리가 서지 않는다.
  */
@@ -91,7 +91,7 @@ const finishThread = async (
     const rhythm = await channelRhythm(info.scope, config);
     const title = threadTitle(root.text, info.roster.map((member) => member.name));
     const parts = { at: now, channel: info.key, title, agent: end.by ?? end.agent, href: threadHref(info.scope, root.id), files: latestFiles(end.files), failed: end.error !== undefined };
-    // ⚠ 알림의 줄에는 결과를 싣지 않는다. 결과는 알림의 칸(`result`)이 따로 들고 브리핑이 한 줄로 적는다
+    // ⚠ 알림의 줄에는 결과를 담지 않는다. 결과는 알림의 칸(`result`)이 따로 들고 브리핑이 한 줄로 적는다
     const line = digestLine(parts, rhythm.timezone);
     // ⚠ 코디네이터의 자기 스레드(2026-11-11)가 끝나면 알린다. 채널 세션과 따로 실행된 일이라 채널 세션이 결과를 알아야 한다
     const byCoordinator = closure.by.type === "instance" && closure.by.instanceId === info.coordinator?.instanceId && end.own !== true;
@@ -155,7 +155,7 @@ export type Completed =
     | { readonly kind: "invalid" };
 
 /**
- * 사람이 스레드 칸에서 「완료」를 눌러 스레드를 끝낸다. DB 에 끝남을 적고, 그 자리에서 코디네이터에게 알린다. 알림의 마지막 답은 그 스레드에
+ * 사람이 스레드 칸에서 「완료」를 눌러 스레드를 끝낸다. DB 에 끝남을 적고, 바로 코디네이터에게 알린다. 알림의 마지막 답은 그 스레드에
  * 마지막으로 선 에이전트의 답이다. 이미 끝난 스레드면 이번 기록으로 바꾸고 다시 알린다.
  */
 export const completeThread = async (messageId: string, config: KernelConfig, now: Date = new Date()): Promise<Completed> =>

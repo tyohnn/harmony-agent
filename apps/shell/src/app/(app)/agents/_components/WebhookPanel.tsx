@@ -25,9 +25,9 @@ import { deploymentSecretAction, setHookTargetAction } from "../../_lib/deployme
 /**
  * 배포 카드의 「웹훅」. 이 배포를 실행하는 주소, 서명 비밀(보기 · 다시 만들기), 웹훅이 오면 할 일(새 세션 · 마지막 세션 잇기).
  *
- * ⚠ 비밀은 「비밀 보기」를 누를 때만 읽는다. 없으면 그때 만든다. 다시 만들면 앞의 비밀로 서명한 요청을 받지 않으므로 확인 창을 띄운다.
+ * ⚠ 비밀은 「비밀 보기」를 누를 때만 읽는다. 없으면 그때 만든다. 다시 만들면 앞의 비밀로 서명한 요청을 받지 않으므로 확인 다이얼로그를 연다.
  * ⚠ 비밀 읽기와 「웹훅이 오면」은 Server Action 이다. 「웹훅이 오면」은 끝나면 서버가 다시 그린다.
- * ⚠ 주소의 origin 은 그린 뒤에 읽는다. 서버가 그린 글과 어긋나지 않게 하려는 것이다.
+ * ⚠ 주소의 origin 은 그린 뒤에 읽는다. 서버가 그린 문구와 어긋나지 않게 하려는 것이다.
  */
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode })
 {

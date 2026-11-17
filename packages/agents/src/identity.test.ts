@@ -71,7 +71,7 @@ describe("조직 바꾸기", () =>
 
 describe("이메일", () =>
 {
-    it("앞뒤 빈칸을 걷고 소문자로 맞춘다", () =>
+    it("앞뒤 빈칸을 없애고 소문자로 맞춘다", () =>
     {
         expect(normalizeEmail("  Me@Playground.Local ")).toBe("me@playground.local");
     });

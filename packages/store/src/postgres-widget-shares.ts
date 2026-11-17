@@ -10,7 +10,7 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 공개 링크의 해시로 찾는 길(`findWidgetShareByPublicHash`)만 조직을 묻지 않고, 찾은 행의 조직을 함께 돌려준다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
  * ⚠ 세션에 외래 키가 없어서 두기 전에 그 조직의 세션인지 묻는다. 세션을 삭제해도 공유는 남는다.
- * ⚠ 조직의 공유 설정(`os.widget_share_policy`, `20261111002000`)은 줄이 없으면 공개 링크를 허용한다. 막을 때는 같은 묶음에서 그 조직의 공개 해시를 모두 걷는다.
+ * ⚠ 조직의 공유 설정(`os.widget_share_policy`, `20261111002000`)은 줄이 없으면 공개 링크를 허용한다. 막을 때는 같은 트랜잭션에서 그 조직의 공개 해시를 모두 없앤다.
  *    켜기와 막기는 조직마다의 트랜잭션 자문 잠금(`lockPolicy`)으로 줄을 세운다. 켜기는 잠금을 잡은 뒤 설정을 다시 읽어 막는 사이에 켠 링크가 남지 않는다.
  * ⚠ 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 묻기 전에 걸러 없는 것으로 답한다. 복사본의 모양이 틀린 행은 돌려주지 않는다.
  */
@@ -40,7 +40,7 @@ interface PolicyRow
 
 const toPolicy = (row: PolicyRow) => ({ publicLinks: row.public_links, updatedBy: row.updated_by, updatedAt: iso(row.updated_at) });
 
-/** 조직 하나의 공개 링크 켜기 · 막기를 줄 세우는 트랜잭션 자문 잠금. 묶음이 끝나면 풀린다 */
+/** 조직 하나의 공개 링크 켜기 · 막기를 줄 세우는 트랜잭션 자문 잠금. 트랜잭션이 끝나면 풀린다 */
 const lockPolicy = async (client: pg.PoolClient, tenantId: string): Promise<void> =>
 {
     await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`widget_share_policy:${tenantId}`]);

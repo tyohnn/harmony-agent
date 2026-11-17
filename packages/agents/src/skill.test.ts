@@ -39,14 +39,14 @@ describe("스킬의 이름", () =>
 
 describe("SKILL.md", () =>
 {
-    it("name 과 description 을 가진 글이면 선다", () =>
+    it("name 과 description 을 가진 텍스트면 선다", () =>
     {
         expect(skillIssue("commit", body("commit"))).toBeUndefined();
     });
 
     it("frontmatter 가 없으면 받지 않는다", () =>
     {
-        expect(skillIssue("commit", "그냥 글")).toEqual({ kind: "no_frontmatter" });
+        expect(skillIssue("commit", "그냥 텍스트")).toEqual({ kind: "no_frontmatter" });
     });
 
     it("frontmatter 의 name 이 스킬 이름과 다르면 받지 않고 적힌 이름을 알려 준다", () =>
@@ -72,7 +72,7 @@ describe("SKILL.md", () =>
         expect(skillIssue("Bad Name", body("Bad Name"))).toEqual({ kind: "bad_name" });
     });
 
-    it("받지 않는 이유는 해요체의 글로 답한다", () =>
+    it("받지 않는 이유는 해요체 문구로 답한다", () =>
     {
         expect(skillIssueText({ kind: "name_mismatch", found: "other" })).toBe("SKILL.md 의 name(other)이 스킬 이름과 달라요.");
         expect(skillIssueText({ kind: "no_frontmatter" })).toContain("맨 앞");
@@ -83,7 +83,7 @@ describe("스킬 폴더", () =>
 {
     const entry = (size = 10) => ({ path: "SKILL.md", size });
 
-    it("루트에 SKILL.md 가 있고 그 글이 서면 받는다. 하위 폴더의 파일도 받는다", () =>
+    it("루트에 SKILL.md 가 있고 그 텍스트가 서면 받는다. 하위 폴더의 파일도 받는다", () =>
     {
         expect(skillFolderIssue("commit", [entry(), { path: "scripts/run.sh", size: 20 }, { path: "reference/a b.md", size: 5 }], body("commit"))).toBeUndefined();
     });
@@ -119,7 +119,7 @@ describe("스킬 폴더", () =>
         expect(skillFolderIssue("commit", [entry(SKILL_FOLDER_LIMIT), { path: "a", size: 1 }], body("commit"))).toEqual({ kind: "folder_too_large", limit: SKILL_FOLDER_LIMIT });
     });
 
-    it("SKILL.md 의 글은 한 파일일 때와 같은 규칙으로 잰다", () =>
+    it("SKILL.md 의 텍스트는 한 파일일 때와 같은 규칙으로 검사한다", () =>
     {
         expect(skillFolderIssue("commit", [entry()], body("other"))).toEqual({ kind: "name_mismatch", found: "other" });
         expect(skillIssueText({ kind: "no_entry" })).toContain("SKILL.md");
@@ -133,7 +133,7 @@ describe("스킬 폴더", () =>
         expect(filesOfVersion({ files: [single, { ...single, path: "b" }], content: "본문" }, () => single)).toHaveLength(2);
     });
 
-    it("두 버전의 파일을 경로마다 더함 · 바뀜 · 지움 · 같음으로 견준다", () =>
+    it("두 버전의 파일을 경로마다 더함 · 바뀜 · 지움 · 같음으로 비교한다", () =>
     {
         expect(compareSkillFiles([{ path: "SKILL.md", sha256: "1" }, { path: "a", sha256: "2" }, { path: "b", sha256: "3" }], [{ path: "SKILL.md", sha256: "1" }, { path: "a", sha256: "9" }, { path: "c", sha256: "4" }])).toEqual([
             { path: "SKILL.md", change: "same" },
@@ -196,7 +196,7 @@ describe("제안을 정하는 사람", () =>
         expect(decideVerdict(roster, user("민지"), { createdBy: "민지", archived: true }, proposal)).toEqual({ kind: "archived" });
     });
 
-    it("거절은 해요체의 글로 답한다", () =>
+    it("거절은 해요체 문구로 답한다", () =>
     {
         expect(decideRefusal({ kind: "allowed" })).toBeUndefined();
         expect(decideRefusal({ kind: "agent_actor" })).toBe("제안은 사람만 승인하거나 거절할 수 있어요.");

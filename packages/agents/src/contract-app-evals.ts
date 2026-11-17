@@ -4,9 +4,9 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 평가 케이스와 평가 실행(7d-4). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 평가 케이스와 평가 실행(7d-4). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
- * ⚠ 전역 표라 테스트마다 묶음 · 버전을 새로 짓는다.
+ * ⚠ 전역 표라 테스트마다 패키지 · 버전을 새로 짓는다.
  */
 const fresh = (): string => crypto.randomUUID();
 
@@ -46,7 +46,7 @@ const evalCase = (bundleId: string, now: string, extra: Partial<NewEvalCase> = {
 
 export const appEvalContract = (make: () => Promise<Store>): void =>
 {
-    it("평가 케이스는 묶음의 것이고 만든 차례로 읽히며, 다시 적으면 만든 때를 두고, 다른 묶음의 번호로는 삭제하지 못한다", async () =>
+    it("평가 케이스는 패키지의 것이고 만든 차례로 읽히며, 다시 적으면 만든 때를 두고, 다른 패키지의 번호로는 삭제하지 못한다", async () =>
     {
         const { store, bundleId } = await ready(make);
         const first = evalCase(bundleId, "2026-11-06T01:00:00.000Z");

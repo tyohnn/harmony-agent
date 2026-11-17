@@ -4,7 +4,7 @@ import { CHECK_NAMES, type AccountView, type BundleReadView, type CheckView, typ
  * 제출 화면(7c-3)의 순수 규칙. ChatGPT 의 제출처럼 리뷰 정보 시트의 다섯 단계(나라와 번역 · 리뷰 계정 · 성공 케이스 · 실패 케이스 · 보조 자료)가
  * 채워졌는지, 검사와 리뷰 정보에서 「발견한 것」을 짓는 법을 둔다.
  *
- * ⚠ 케이스 · 나라 · 번역은 묶음(ZIP)이 정하고 화면에서 고치지 않는다. 릴리스 노트 · 데모 영상도 ZIP 에 적혀 있으면 그 값이 이기고, 비었을 때만 화면에서 적어
+ * ⚠ 케이스 · 나라 · 번역은 패키지(ZIP)가 정하고 화면에서 고치지 않는다. 릴리스 노트 · 데모 영상도 ZIP 에 적혀 있으면 그 값이 이기고, 비었을 때만 화면에서 적어
  *    리뷰 초안으로 저장한다. 판정의 기준은 커널의 `reviewInfoOf` 와 같고, 여기서 통과해도 커널이 다시 판정한다.
  * ⚠ 리뷰 계정은 커널이 봉인해 초안에 둔다. 비밀번호는 화면에 다시 오지 않고 저장됐는지(`hasPassword`)만 오며, 비워 저장하면 앞서 봉인한 것을 둔다.
  */
@@ -59,7 +59,7 @@ export const accountProblem = (account: AccountForm): string | undefined =>
     return missing.length === 0 ? undefined : `빈 칸이 있어요: ${missing.join(" · ")}`;
 };
 
-/** 묶음이 정한 리뷰 · 게시의 칸. 이 칸이 생기기 전에 업로드한 버전이면 비어 있다 */
+/** 패키지가 정한 리뷰 · 게시의 칸. 이 칸이 생기기 전에 업로드한 버전이면 비어 있다 */
 export interface Packaged
 {
     readonly positive: ReadonlyArray<ReviewCase>;
@@ -114,7 +114,7 @@ export const supportingOf = (packaged: Packaged, form: ReviewForm) => ({
 export const videoProblem = (url: string): string | undefined =>
     url.trim() === "" ? "데모 영상 주소를 적어 주세요." : url.trim().startsWith("https://") ? undefined : "영상 주소는 https:// 로 시작해야 해요.";
 
-/** 단계에 빠진 것이 있는가. 나라와 번역은 묶음이 정하고 비어도 된다(나라 제한 없음) */
+/** 단계에 빠진 것이 있는가. 나라와 번역은 패키지가 정하고 비어도 된다(나라 제한 없음) */
 export const stepMissing = (packaged: Packaged, form: ReviewForm, step: StepId): boolean =>
 {
     switch (step)
@@ -139,7 +139,7 @@ export const stepMissing = (packaged: Packaged, form: ReviewForm, step: StepId):
 /** 처음으로 빠진 것이 있는 단계. 다 채웠으면 없다 */
 export const firstMissingStep = (packaged: Packaged, form: ReviewForm): StepId | undefined => REVIEW_STEPS.find((step) => stepMissing(packaged, form, step.id))?.id;
 
-/** 리뷰 초안 창구(`PUT …/review-draft`)에 실을 본문. ZIP 이 정한 칸은 싣지 않는다 */
+/** 리뷰 초안 창구(`PUT …/review-draft`)에 담을 본문. ZIP 이 정한 칸은 담지 않는다 */
 export const draftBody = (packaged: Packaged, form: ReviewForm) =>
 {
     const supporting = supportingOf(packaged, form);
@@ -209,7 +209,7 @@ export const findingsOf = (checks: ReadonlyArray<CheckView>, packaged: Packaged,
     return [...failed, ...review];
 };
 
-/** 「발견한 것 복사」의 글. 무리마다 한 줄씩 */
+/** 「발견한 것 복사」의 텍스트. 무리마다 한 줄씩 */
 export const findingsText = (findings: ReadonlyArray<Finding>): string =>
     FINDING_GROUPS
         .map((group) => ({ group, rows: findings.filter((entry) => entry.group === group.id) }))

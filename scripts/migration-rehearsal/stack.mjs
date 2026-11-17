@@ -29,7 +29,7 @@ export const adminArgs = (db) => ["-U", "supabase_admin", "-h", "127.0.0.1", "-d
 export const ownerArgs = (db) => ["-U", "postgres", "-h", "127.0.0.1", "-d", db, "-v", "ON_ERROR_STOP=1", "-q"];
 
 /**
- * 리허설 DB 를 새로 세우고 Supabase 의 바탕을 깐다. auth · storage · realtime 은 시드 DB 에서 모양만 떠 오는데, 정책(POLICY)은
+ * 리허설 DB 를 새로 세우고 Supabase 의 바탕을 깐다. auth · storage · realtime 은 시드 DB 에서 모양만 가져오는데, 정책(POLICY)은
  * 우리 마이그레이션이 만드는 것이라 빼고 마이그레이션이 다시 만들게 한다
  */
 export const createBase = (container) =>
@@ -48,7 +48,7 @@ export const createBase = (container) =>
 
     if (!dump.ok)
     {
-        throw new Error(`시드 DB 의 바탕을 뜨지 못함: ${dump.output}`);
+        throw new Error(`시드 DB 의 바탕을 덤프하지 못함: ${dump.output}`);
     }
 
     const extensions = psql(container, adminArgs(REHEARSAL_DB), { input: [

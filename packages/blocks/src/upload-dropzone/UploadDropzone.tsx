@@ -12,7 +12,7 @@ import type { UploadDropzoneProps } from "./types";
 import { partitionFiles } from "./upload";
 
 /**
- * 파일을 끌어다 놓는 자리.
+ * 파일을 끌어다 놓는 영역.
  *
  * 점선 면은 프리미티브에 드롭존이 없어 직접 그렸다. 색·모서리·테두리 폭과 위아래 여백까지
  * 전부 토큰이다(위아래는 surface/padding-lg).
@@ -149,7 +149,7 @@ export function UploadDropzone({
                 ? (
                     // ⚠ 트랙과 인디케이터를 자식으로 넣지 않는다. 프리미티브 `Progress` 가
                     // 자식 뒤에 자기 트랙을 이미 그리므로, 넣으면 막대가 두 겹이 된다.
-                    // 자식 자리는 `ProgressLabel`·`ProgressValue` 를 위한 것이다.
+                    // 자식 영역은 `ProgressLabel`·`ProgressValue` 를 위한 것이다.
                     <Progress
                         value={Math.round((progress.current / progress.total) * 100)}
                         className="mt-[var(--surface-gap)] w-full max-w-80"

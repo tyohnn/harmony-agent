@@ -16,7 +16,7 @@ import { ConnectorInstallSheet } from "./ConnectorInstallSheet";
 import { ConnectorMenu } from "./ConnectorMenu";
 import { headerStatus, type HeaderStatus } from "./connector-detail";
 
-/** 머리 오른쪽의 상태. 설치하기만 누르는 단추이고 연결됨은 상태를 보이는 알약이다(눌러도 동작이 없다) */
+/** 헤더 오른쪽의 상태. 설치하기만 누르는 버튼이고 연결됨은 상태를 보이는 알약이다(눌러도 동작이 없다) */
 function StatusControl({ page, status, onInstall }: { readonly page: ConnectorPage; readonly status: HeaderStatus; readonly onInstall: () => void })
 {
     const { row } = page;
@@ -38,9 +38,9 @@ function StatusControl({ page, status, onInstall }: { readonly page: ConnectorPa
 }
 
 /**
- * 커넥터 상세의 머리: 큰 로고 타일 · 이름과 검증 표시 · 한 줄 설명, 오른쪽 끝에 상태와 `···`. 설치 전이면 「설치하기」가 오른쪽 시트를 연다.
+ * 커넥터 상세의 헤더: 큰 로고 타일 · 이름과 검증 표시 · 한 줄 설명, 오른쪽 끝에 상태와 `···`. 설치 전이면 「설치하기」가 오른쪽 시트를 연다.
  *
- * ⚠ 끊긴 연결(`다시 연결하기`)은 머리 밑에 이유 한 줄이 선다. 안 붙은 채로 본문 가운데 큰 패널이 서는 일은 없다.
+ * ⚠ 끊긴 연결(`다시 연결하기`)은 헤더 밑에 이유 한 줄이 선다. 안 붙은 채로 본문 가운데 큰 패널이 서는 일은 없다.
  * ⚠ 검증 표시는 운영이 도메인 소유를 확인한 커넥터(`status === "verified"`)에만 선다.
  */
 export function ConnectorHeader({ page }: { readonly page: ConnectorPage })

@@ -17,10 +17,10 @@ import { RepositoryFields } from "./RepositoryFields";
 import { Choice, ComputerFields, Field, NetworkFields, PackageFields, Section, type FormChange, type Issues } from "./EnvironmentFields";
 
 /**
- * 환경 양식의 단락 전부. 만들기와 상세(그 자리에서 고치기)가 같은 단락을 쓴다: 일반(호스팅 · 이름 · 설명) · 네트워크 · 패키지 · 환경 변수 ·
+ * 환경 양식의 단락 전부. 만들기와 상세(그 화면에서 고치기)가 같은 단락을 쓴다: 일반(호스팅 · 이름 · 설명) · 네트워크 · 패키지 · 환경 변수 ·
  * 네트워크 시크릿 · 메타데이터 · 저장소 · 컴퓨터.
  *
- * ⚠ **호스팅은 만들 때만 선택한다.** 상세(`hostingLocked`)에서는 글로만 보이고 「만든 뒤에는 바꿀 수 없어요」가 붙는다.
+ * ⚠ **호스팅은 만들 때만 선택한다.** 상세(`hostingLocked`)에서는 텍스트로만 보이고 「만든 뒤에는 바꿀 수 없어요」가 붙는다.
  * ⚠ 직접 호스팅이면 네트워크와 패키지 단락이 사라진다(Console 과 같다). 그 칸은 직접 호스팅에서는 쓰지 않는다.
  * ⚠ **지금 컴퓨터(로컬 어댑터)는 호스팅 · 네트워크 · 패키지 · 사양 · 앱 자격 증명 · 비밀을 지키지 않고 기록만 한다.** 양식 맨 위 한 곳에서만 알린다.
  */
@@ -50,7 +50,7 @@ export const SECRETS_LOCKED = "조직 소유자와 이 환경을 만든 사람�
 export function EnvironmentSections({ form, issues, metadataIssues, apps, hostingLocked, secretsLocked = false, onChange }: {
     readonly form: EnvironmentForm;
     readonly issues: Issues;
-    /** 보내기 전에 잰 메타데이터 줄의 고칠 곳. 서버가 돌려준 것은 `issues` 로 합쳐 보인다 */
+    /** 보내기 전에 확인한 메타데이터 줄의 고칠 곳. 서버가 돌려준 것은 `issues` 로 합쳐 보인다 */
     readonly metadataIssues: MetadataFormIssues;
     readonly apps: ReadonlyArray<{ readonly id: string; readonly name: string }>;
     readonly hostingLocked: boolean;
@@ -62,7 +62,7 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
     const nameIssues = issuesAt(issues, "name");
     const descriptionIssues = issuesAt(issues, "description");
     const cloud = form.hosting === "cloud";
-    // 서버가 줄 차례(`metadata.2`)로 돌려준 고칠 곳도 줄 아래에 보인다. 보내기 전에 잰 것이 먼저다
+    // 서버가 줄 차례(`metadata.2`)로 돌려준 고칠 곳도 줄 아래에 보인다. 보내기 전에 확인한 것이 먼저다
     const rowIssues = new Map(metadataIssues.rows);
 
     for (const issue of issues)
@@ -110,7 +110,7 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
                         <Section title="네트워크" source="Managed Agents" description="컴퓨터가 요청을 보낼 수 있는 곳이에요.">
                             <NetworkFields form={form} issues={issues} onChange={onChange} />
                         </Section>
-                        <Section title="패키지" source="Managed Agents" description="컴퓨터를 띄울 때 미리 설치해요. 여럿이면 쉼표로 나눠요.">
+                        <Section title="패키지" source="Managed Agents" description="컴퓨터를 실행할 때 미리 설치해요. 여럿이면 쉼표로 나눠요.">
                             <PackageFields form={form} issues={issues} onChange={onChange} />
                         </Section>
                     </>

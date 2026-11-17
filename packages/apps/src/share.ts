@@ -61,7 +61,7 @@ const without = (value: Readonly<Record<string, unknown>>, keys: ReadonlyArray<s
 
 /**
  * 공유할 프레임의 `_meta`. 연결 · 프레임 도메인(`ui.csp.connectDomains` · `frameDomains`, `openai/widgetCSP` 의 `connect_domains` · `frame_domains`)과
- * 권한(`ui.permissions`, 카메라 등)을 걷고 자산 도메인과 나머지는 그대로 둔다.
+ * 권한(`ui.permissions`, 카메라 등)을 제거하고 자산 도메인과 나머지는 그대로 둔다.
  *
  * ⚠ 공유한 화면은 보기만 하므로 바깥으로 요청할 일이 없다. 열어 두면 앱의 스크립트가 누가 언제 공유를 열었는지 앱 서버로 보낼 수 있고, 앱을 삭제한 뒤에도 그렇다
  *    (보안 리뷰 2026-11-10). 서버가 서명하는 CSP · allow 와 화면 문서의 CSP 가 모두 이 값에서 나와 한 곳에서 함께 좁아진다.
@@ -90,7 +90,7 @@ const sharedMeta = (meta: unknown): unknown =>
  */
 export const SHARED_VIEW_SANDBOX = "allow-scripts allow-same-origin";
 
-/** 공유할 복사본을 짓는다. 프레임의 `_meta` 는 바깥 요청을 걷은 것으로 둔다(`sharedMeta`). 상한을 넘으면 짓지 않는다 */
+/** 공유할 복사본을 짓는다. 프레임의 `_meta` 는 바깥 요청을 제거한 것으로 둔다(`sharedMeta`). 상한을 넘으면 짓지 않는다 */
 export const snapshotOf = (widget: SharedWidget, state: unknown, resource: SnapshotResource, appName: string): SnapshotOutcome =>
 {
     const snapshot: WidgetSnapshot = {
@@ -142,9 +142,9 @@ export interface PublicWidgetShare
 }
 
 /**
- * 공유를 공개 링크로 보일 모양으로 옮긴다. 앱 이름 · 공유한 때 · 복사본만 싣는다.
+ * 공유를 공개 링크로 보일 모양으로 옮긴다. 앱 이름 · 공유한 때 · 복사본만 담는다.
  *
- * ⚠ 공유 번호 · 만든 사람 · 세션 · 화면 번호는 싣지 않는다. 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다(사람이 「앱 이름과 날짜만」을 선택했다).
+ * ⚠ 공유 번호 · 만든 사람 · 세션 · 화면 번호는 담지 않는다. 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다(사람이 「앱 이름과 날짜만」을 선택했다).
  */
 export const publicShareView = (share: { readonly updatedAt: string; readonly snapshot: WidgetSnapshot }): PublicWidgetShare =>
     ({ appName: share.snapshot.appName, sharedAt: share.updatedAt, snapshot: share.snapshot });

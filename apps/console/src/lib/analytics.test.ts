@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { failureRate, shortDay } from "./analytics";
 
-describe("애널리틱스의 글", () =>
+describe("애널리틱스의 텍스트", () =>
 {
     it("실패율은 소수 한 자리 퍼센트이고, 호출이 없으면 대시다", () =>
     {

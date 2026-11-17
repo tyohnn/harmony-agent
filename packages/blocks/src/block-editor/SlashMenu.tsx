@@ -11,10 +11,10 @@ import { applyKind, kindHint, kindsMatching, type BlockKindItem } from "./kinds"
 import { BLOCK_EDITOR_LABELS, type BlockEditorLabels } from "./labels";
 
 /**
- * `/` 블록 메뉴. 노션처럼 빈 자리에서 `/` 를 누르면 블록을 선택하는 목록이 뜨고, 이어 친 글자로 거른다.
+ * `/` 블록 메뉴. 노션처럼 빈 줄에서 `/` 를 누르면 블록을 선택하는 목록이 열리고, 이어 친 글자로 거른다.
  *
  * ⚠ **선택하면 친 `/…` 를 삭제하고 블록을 바꾼다.** 삭제하지 않으면 본문에 `/제목` 같은 글자가 남는다.
- * ⚠ 블록의 종류와 바꾸는 명령은 손잡이의 「바꾸기」 메뉴와 같은 것을 쓴다(`kinds.ts`).
+ * ⚠ 블록의 종류와 바꾸는 명령은 핸들의 「바꾸기」 메뉴와 같은 것을 쓴다(`kinds.ts`).
  */
 type SlashItem = BlockKindItem;
 
@@ -29,7 +29,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
 {
     const [active, setActive] = useState(0);
     const latest = useRef({ items, active, command });
-    // 목록이 새 배열로 와도 선택할 거리가 같으면 선택한 자리를 지킨다. 한글을 조합하다 끝낼 때마다 목록이 다시 와서 첫 줄로 돌아갔다
+    // 목록이 새 배열로 와도 선택할 거리가 같으면 선택한 위치를 지킨다. 한글을 조합하다 끝낼 때마다 목록이 다시 와서 첫 줄로 돌아갔다
     const kinds = items.map((item) => item.kind).join(" ");
 
     useEffect(() => setActive(0), [kinds]);
@@ -39,7 +39,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
         latest.current = { items, active, command };
     });
 
-    // 키는 아래의 문서 잡기 단계가 모두 받는다. 편집기 쪽 손잡이는 Esc 만 넘긴다
+    // 키는 아래의 문서 잡기 단계가 모두 받는다. 편집기 쪽 핸들은 Esc 만 넘긴다
     useImperativeHandle(ref, () => ({ onKeyDown: () => false }), []);
 
     /**
@@ -47,7 +47,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
      *
      * ⚠ **한글을 조합하는 중과 그 직후에는 편집기(ProseMirror)가 키를 받지 않는다.** `/텍스` 의 「스」를 조합하는 동안, 그리고
      *    조합이 끝나고 20ms 동안 편집기는 아직 조합 중으로 치고 키를 흘려보낸다. 그래서 화살표가 목록 대신 커서를 옮겼고 Enter 는
-     *    조합을 끝내는 데 쓰였다(2026-10-09 사용자, 조합 중의 키만 받았던 첫 고침으로는 그 직후의 키를 놓쳤다).
+     *    조합을 끝내는 데 쓰였다(2026-10-09 사용자, 조합 중의 키만 받았던 첫 수정으로는 그 직후의 키를 놓쳤다).
      * ⚠ Enter 는 조합이 끝나고 편집기가 마지막 글자를 받은 뒤에 선택한다. 먼저 선택하면 삭제하는 범위(`/텍스`)가 마지막 글자를 빠뜨린다.
      */
     useEffect(() =>
@@ -69,7 +69,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
         const key = (event: KeyboardEvent): void =>
         {
             const count = latest.current.items.length;
-            // 입력기가 받은 키는 이름이 「Process」로 오는 때가 있어 자판의 자리(code)로도 읽는다
+            // 입력기가 받은 키는 이름이 「Process」로 오는 때가 있어 자판의 위치(code)로도 읽는다
             const name = event.key === "Process" ? event.code.replace("NumpadEnter", "Enter") : event.key;
 
             // 맞는 블록이 없으면 Enter 는 편집기의 줄바꿈이다
@@ -129,7 +129,7 @@ function SlashList({ items, command, labels, ref }: SlashListProps)
 
     const list = useRef<HTMLDivElement | null>(null);
 
-    // 키로 옮긴 줄이 목록의 보이는 자리 밖이면 그 줄까지 굴린다
+    // 키로 옮긴 줄이 목록의 보이는 영역 밖이면 그 줄까지 굴린다
     useEffect(() =>
     {
         list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });

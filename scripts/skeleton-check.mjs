@@ -1,24 +1,24 @@
 /**
- * 바뀐 화면의 기다리는 얼굴이 채운 화면과 같은 프레임인지 잰다. 규약 점검의 `convention-reviewer` 가 화면이 바뀌었을 때 호출한다.
+ * 바뀐 화면의 기다리는 얼굴이 채운 화면과 같은 프레임인지 측정한다. 규약 점검의 `convention-reviewer` 가 화면이 바뀌었을 때 호출한다.
  *
- *   node scripts/skeleton-check.mjs                       기준(`pr-check.config.mjs` 의 baseBranch)과 견줘 바뀐 화면을 앱마다 선택한다
+ *   node scripts/skeleton-check.mjs                       기준(`pr-check.config.mjs` 의 baseBranch)과 비교해 바뀐 화면을 앱마다 선택한다
  *   node scripts/skeleton-check.mjs --app web --path /notes/123 --path "/notes/123?tab=history"
- *                                                         선택한 주소만 잰다. 탭처럼 주소 글자가 다른 상태는 이렇게 넘긴다
+ *                                                         선택한 주소만 측정한다. 탭처럼 주소 글자가 다른 상태는 이렇게 넘긴다
  *
  * 하는 일은 넷이다.
  *
  *   1. 로컬 DB 앞에 응답을 늦추는 TCP 중계를 세운다. 조회가 늦어야 Suspense 의 fallback 이 화면에 선다.
- *   2. 앱을 그 중계에 붙여 `next start` 로 띄운다. env 는 그 앱의 `playwright.config.ts` 가 e2e 에 주는 값을 그대로 쓴다.
- *   3. 바뀐 화면을 연다. 로딩 중(`main [aria-busy]`)에 카드 · 표 · 빈 화면의 자리를 재고, 다 채운 뒤에 한 번 더 잰다.
- *   4. 같은 칸(가로 자리가 비슷한 것)의 k 번째 상자끼리 위쪽 가장자리와 폭을 견준다. 4px 넘게 어긋나면 알린다.
+ *   2. 앱을 그 중계에 붙여 `next start` 로 실행한다. env 는 그 앱의 `playwright.config.ts` 가 e2e 에 주는 값을 그대로 쓴다.
+ *   3. 바뀐 화면을 연다. 로딩 중(`main [aria-busy]`)에 카드 · 표 · 빈 화면의 위치를 측정하고, 다 채운 뒤에 한 번 더 측정한다.
+ *   4. 같은 칸(가로 위치가 비슷한 것)의 k 번째 상자끼리 위쪽 가장자리와 폭을 비교한다. 4px 넘게 어긋나면 알린다.
  *
- * 앱 · 계정 · DB 포트는 `pr-check.config.mjs` 의 `skeleton` 과 `stack` 에서 읽는다. `skeleton` 이 null 이면 잴 것이 없다고 알리고 끝난다.
+ * 앱 · 계정 · DB 포트는 `pr-check.config.mjs` 의 `skeleton` 과 `stack` 에서 읽는다. `skeleton` 이 null 이면 측정할 것이 없다고 알리고 끝난다.
  *
  * ⚠ **CLS 로는 잡지 못한다.** Suspense 의 fallback 이 내용으로 바뀌는 것은 layout-shift 항목을 남기지 않아 어긋난 화면도 0 이
- *    나온다. 그래서 상자의 자리를 직접 견준다.
+ *    나온다. 그래서 상자의 위치를 직접 비교한다.
  * ⚠ **앱 코드에 지연을 심지 않는다.** 늦추는 일은 DB 앞의 중계가 맡아서, 배포되는 코드에 검사용 분기가 생기지 않는다.
  * ⚠ **`pr:check` 에는 넣지 않았다.** 화면 하나에 몇 초가 들고, 보는 눈이 필요한 판정이다.
- * ⚠ **스택이 떠 있어야 한다.** `pr:check` 를 실행한 뒤라면 스택과 앱의 빌드가 이미 있다. 빌드가 없으면 여기서 짓는다.
+ * ⚠ **스택이 실행 중이어야 한다.** `pr:check` 를 실행한 뒤라면 스택과 앱의 빌드가 이미 있다. 빌드가 없으면 여기서 짓는다.
  */
 
 import { spawnSync } from "node:child_process";
@@ -37,9 +37,9 @@ const APPS = config.skeleton?.apps ?? {};
 const DB_PORT = config.stack?.ports?.[0] ?? 54402;
 /** 어긋남으로 셀 차이(px). 테두리 하나 · 반올림의 흔들림은 넘긴다 */
 const TOLERANCE = 4;
-/** 바뀐 화면이 이보다 많으면 앞의 것만 잰다. 앱 전체에 닿는 변경이면 화면 전부가 선택하기에 들어온다 */
+/** 바뀐 화면이 이보다 많으면 앞의 것만 측정한다. 앱 전체에 닿는 변경이면 화면 전부가 선택하기에 들어온다 */
 const MAX_PAGES = 20;
-/** 재는 상자. 카드 안의 카드는 빼고 바깥 것만 센다 */
+/** 측정하는 상자. 카드 안의 카드는 빼고 바깥 것만 센다 */
 const BOXES = "[data-slot=card],[data-slot=section-card],[data-slot=stat-card-skeleton],table,[data-slot=empty]";
 
 const parseArgs = (argv) =>
@@ -88,7 +88,7 @@ const patternOf = (appRoot, page) =>
 
 /**
  * 바뀐 파일이 닿는 화면의 주소 꼴. 화면(page)이나 그 화면 위의 `loading` · `layout` 에서 import 로 닿으면 바뀐 화면이다.
- * 루트 레이아웃처럼 모든 화면에 닿는 파일이 바뀌면 화면 전부가 들어오고, 그때는 앞의 `MAX_PAGES` 개만 잰다
+ * 루트 레이아웃처럼 모든 화면에 닿는 파일이 바뀌면 화면 전부가 들어오고, 그때는 앞의 `MAX_PAGES` 개만 측정한다
  */
 const changedPatterns = (app, changed, io, workspaces) =>
 {
@@ -121,7 +121,7 @@ const changedPatterns = (app, changed, io, workspaces) =>
     return [...patterns].sort();
 };
 
-/** 첫 화면 안의 상자 자리 */
+/** 첫 화면 안의 상자 위치 */
 const snap = (page) => page.evaluate((selector) =>
 {
     const main = document.querySelector("main") ?? document.body;
@@ -138,7 +138,7 @@ const snap = (page) => page.evaluate((selector) =>
         .filter((box) => box.y < window.innerHeight && box.w > 0);
 }, BOXES);
 
-/** 같은 칸(x 가 40px 안)의 k 번째 상자끼리 견준다 */
+/** 같은 칸(x 가 40px 안)의 k 번째 상자끼리 비교한다 */
 const compare = (pending, done) =>
 {
     const columns = (list) =>
@@ -238,7 +238,7 @@ const measureApp = async (key, app, paths, delay) =>
         const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
         const login = await context.newPage();
 
-        // ⚠ 갓 띄운 서버의 첫 요청은 시드와 DB 준비가 늦춘 DB 를 지나 수십 초가 걸린다(지연 1200ms 면 30초를 넘는다). 첫 쪽만 넉넉히 기다린다
+        // ⚠ 갓 실행한 서버의 첫 요청은 시드와 DB 준비가 늦춘 DB 를 지나 수십 초가 걸린다(지연 1200ms 면 30초를 넘는다). 첫 페이지만 넉넉히 기다린다
         await login.goto(`${server.base}/login`, { timeout: 180_000 });
         await login.getByLabel("이메일").fill(app.email);
         await login.getByLabel("비밀번호").fill(app.password);
@@ -306,13 +306,13 @@ const main = async () =>
 
     if (Object.keys(APPS).length === 0)
     {
-        console.log("pr-check.config.mjs 에 skeleton.apps 가 없어 잴 것이 없습니다.");
+        console.log("pr-check.config.mjs 에 skeleton.apps 가 없어 측정할 것이 없습니다.");
         return;
     }
 
     if (!(await portOpen(DB_PORT)))
     {
-        console.error(`로컬 DB(${DB_PORT})가 떠 있지 않습니다. supabase start 로 스택을 올린 뒤 다시 부릅니다.`);
+        console.error(`로컬 DB(${DB_PORT})가 실행 중이 아닙니다. supabase start 로 스택을 올린 뒤 다시 호출합니다.`);
         process.exit(2);
     }
 
@@ -344,7 +344,7 @@ const main = async () =>
 
     if (targets.length === 0)
     {
-        console.log("바뀐 화면이 없어 잴 것이 없습니다.");
+        console.log("바뀐 화면이 없어 측정할 것이 없습니다.");
         return;
     }
 
@@ -354,7 +354,7 @@ const main = async () =>
     {
         if (paths.length > MAX_PAGES)
         {
-            console.log(`${app.name}: 바뀐 화면 ${paths.length}개 가운데 앞의 ${MAX_PAGES}개만 잽니다`);
+            console.log(`${app.name}: 바뀐 화면 ${paths.length}개 가운데 앞의 ${MAX_PAGES}개만 측정합니다`);
         }
 
         console.log(`${app.name}: ${paths.slice(0, MAX_PAGES).join(", ")}`);

@@ -14,8 +14,8 @@ import { registerConnector, savePublisherProfile } from "./connectors";
 import type { RunContext } from "./run";
 
 /**
- * 실물 턴이 커넥터의 연결을 싣는 법(2026-11-06). 커넥터에서 온 앱 서버는 도구 검색 뒤로 미루고, 같은 커넥터의 연결이 여럿이면
- * 턴 앞에 연결 목록을 붙인다. 커넥터는 닿지 않는 로컬 주소에 등록해 바깥에 닿지 않고, 인증이 없어 연결하지 않아도 턴에 실린다.
+ * 실물 턴이 커넥터의 연결을 로드하는 법(2026-11-06). 커넥터에서 온 앱 서버는 도구 검색 뒤로 미루고, 같은 커넥터의 연결이 여럿이면
+ * 턴 앞에 연결 목록을 붙인다. 커넥터는 닿지 않는 로컬 주소에 등록해 바깥에 닿지 않고, 인증이 없어 연결하지 않아도 턴에 로드된다.
  */
 let root = "";
 let config: KernelConfig;
@@ -40,7 +40,7 @@ afterAll(() =>
     rmSync(root, { recursive: true, force: true });
 });
 
-describe("턴에 싣는 커넥터의 연결", () =>
+describe("턴에 로드하는 커넥터의 연결", () =>
 {
     it("커넥터에서 온 앱 서버도 붙여 넣은 사설 앱도 도구 검색 뒤로 미룬다", async () =>
     {
@@ -76,7 +76,7 @@ describe("턴에 싣는 커넥터의 연결", () =>
         expect(await renameConnection("board", forged, config)).toMatchObject({ ok: false, status: 400 });
     });
 
-    it("DB 에 이미 프레임을 닫는 이름이 있어도, 다른 구성원의 턴에는 따옴표 안의 이름으로만 실린다", async () =>
+    it("DB 에 이미 프레임을 닫는 이름이 있어도, 다른 구성원의 턴에는 따옴표 안의 이름으로만 로드된다", async () =>
     {
         await installConnector("board", {}, config);
 

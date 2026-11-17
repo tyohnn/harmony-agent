@@ -34,7 +34,7 @@ describe("내 항목 / 스토어의 주소", () =>
         expect(viewParamsOf({ view: "mine" })).toEqual({ view: "mine", query: "" });
     });
 
-    it("정렬과 펼친 묶음은 알려진 값만 읽고 처음 값은 적지 않는다", () =>
+    it("정렬과 펼친 그룹은 알려진 값만 읽고 처음 값은 적지 않는다", () =>
     {
         expect(viewParamsOf({ view: "store", sort: "recent", section: "new" })).toEqual({ view: "store", query: "", sort: "recent", section: "new" });
         expect(viewParamsOf({ sort: "installs", section: "x" })).toEqual({ view: "mine", query: "" });

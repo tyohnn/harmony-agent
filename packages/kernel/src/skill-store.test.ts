@@ -72,7 +72,7 @@ const skillOf = async (config: KernelConfig, name = "weekly-report"): Promise<st
 
 describe("독립 스킬의 스토어 게시", () =>
 {
-    it("조직 소유자만 올리고, 지금 버전의 글 파일을 그대로 담으며 표 밖의 카테고리는 버린다", async () =>
+    it("조직 소유자만 올리고, 지금 버전의 텍스트 파일을 그대로 담으며 표 밖의 카테고리는 버린다", async () =>
     {
         const id = await skillOf(me);
 

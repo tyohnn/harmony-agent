@@ -3,7 +3,7 @@ import type { Store } from "./store";
 import type { AgentActor } from "./team";
 
 /**
- * DB 계약들이 함께 쓰는 받침. 프로젝트는 늘 코디네이터 에이전트를 두므로, 프로젝트를 만드는 계약은 먼저 그 조직에 에이전트 하나를 고용한다
+ * DB 계약들이 함께 쓰는 공용 헬퍼. 프로젝트는 항상 코디네이터 에이전트를 두므로, 프로젝트를 만드는 계약은 먼저 그 조직에 에이전트 하나를 고용한다
  * (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 export const coordinatorIn = async (store: Store, tenantId: string, name = "코디네이터"): Promise<AgentActor> =>

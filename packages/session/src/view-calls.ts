@@ -2,7 +2,7 @@ import type { SessionEvent } from "./events";
 import type { AppContext, Call, CallApp, CallWidget, SessionView, Turn } from "./view-state";
 
 /**
- * 화면 상태를 접는 일 가운데 답의 글과 도구 호출 · 앱의 화면을 그 호출에 붙이는 조각. `reduce`(`./view`)만 쓴다.
+ * 화면 상태를 접는 일 가운데 답의 텍스트와 도구 호출 · 앱의 화면을 그 호출에 붙이는 조각. `reduce`(`./view`)만 쓴다.
  */
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
@@ -28,7 +28,7 @@ export const streamed = (view: SessionView, delta: { messageId: string; index: n
 };
 
 /**
- * 완성된 글을 그 메시지의 흘러나오던 답에 맞춘다.
+ * 완성된 텍스트를 그 메시지의 흘러나오던 답에 맞춘다.
  *
  * ⚠ **번호로만 맞추지 않는다.** 흘러나오는 조각의 번호는 API 메시지 안의 블록 턴이고, SDK 가 내는 완성된 메시지는
  *    블록 하나씩 끊어 올 때가 있어 번호가 0 부터 다시 센다. 같은 메시지에서 아직 흐르는 중인 답이 있으면 그 첫째에 맞춘다.
@@ -78,7 +78,7 @@ export const returned = (call: Call, output: string, isError: boolean): Call =>
 /**
  * 화면 상태에서 모델에 보낼 것. ChatGPT 의 구조화한 모양(`modelContent` · `privateContent` · `imageIds`)일 때만 있다.
  *
- * ⚠ `privateContent` 는 화면에만 남고 모델에 보내지 않는다. `imageIds` 는 글에 섞지 않고 그림 번호로 둔다. 실물 턴이 그 번호를 이 세션의
+ * ⚠ `privateContent` 는 화면에만 남고 모델에 보내지 않는다. `imageIds` 는 텍스트에 섞지 않고 그림 번호로 둔다. 실물 턴이 그 번호를 이 세션의
  *    파일에서 찾아 그림으로 모델에 보낸다(`packages/kernel` 의 `widgetImages`).
  */
 export const modelContentOf = (state: unknown): { readonly text: string; readonly images: ReadonlyArray<string> } =>
@@ -98,7 +98,7 @@ export const modelContentOf = (state: unknown): { readonly text: string; readonl
 export const callOf = (view: SessionView, toolUseId: string): Call | undefined =>
     view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((call) => call.id === toolUseId);
 
-/** 문맥 하나를 그 화면 · 출처의 자리에 바꿔 넣는다. 글도 그림도 비면 삭제한다 */
+/** 문맥 하나를 그 화면 · 출처의 위치에 바꿔 넣는다. 텍스트도 그림도 비면 삭제한다 */
 export const withContext = (view: SessionView, context: AppContext): SessionView =>
 {
     const others = view.appContext.filter((kept) => kept.toolUseId !== context.toolUseId || kept.source !== context.source);

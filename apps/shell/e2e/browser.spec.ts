@@ -4,8 +4,8 @@ import { README, send } from "./helpers";
 import { BROWSER_STREAM_URL } from "./ports";
 
 /**
- * 자리의 브라우저(13b). 창의 커널은 가짜 스트림(`e2e/browser-stream.mjs`)을 자리의 브라우저로 돌려준다. 사이드 패널이 첫 메시지로 보기 키를 보내고,
- * 프레임을 그리고, 클릭을 페이지의 좌표로 되돌려 `input_mouse` 로 보내며, 브라우저의 콘솔을 Web Preview 의 콘솔에 싣는지 잰다.
+ * 자리의 브라우저(13b). 셸의 커널은 가짜 스트림(`e2e/browser-stream.mjs`)을 자리의 브라우저로 돌려준다. 사이드 패널이 첫 메시지로 보기 키를 보내고,
+ * 프레임을 그리고, 클릭을 페이지의 좌표로 되돌려 `input_mouse` 로 보내며, 브라우저의 콘솔을 Web Preview 의 콘솔에 넣는지 확인한다.
  */
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -19,7 +19,7 @@ const received = async (): Promise<ReadonlyArray<Record<string, unknown>>> =>
 
 test.describe("자리의 브라우저", () =>
 {
-    test("브라우저 패널은 탭 줄과 프레임을 그리고 클릭을 input_mouse 로 보내며, 메뉴로 콘솔을 펼쳐 보이고 띠가 늘 선다", async ({ page }) =>
+    test("브라우저 패널은 탭 줄과 프레임을 그리고 클릭을 input_mouse 로 보내며, 메뉴로 콘솔을 펼쳐 보이고 띠가 항상 선다", async ({ page }) =>
     {
         await send(page, README);
         await page.getByRole("button", { name: "브라우저", exact: true }).click();

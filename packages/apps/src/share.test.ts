@@ -44,7 +44,7 @@ describe("화면 공유의 복사본", () =>
         });
     });
 
-    it("공유한 화면은 바깥과 주고받지 못한다 — 복사본의 프레임은 연결 · 프레임 도메인과 권한(카메라 등)을 걷어 fetch · iframe 을 막는다. 화면이 그려지도록 자산 도메인(스크립트 · 이미지)은 남긴다", () =>
+    it("공유한 화면은 바깥과 주고받지 못한다 — 복사본의 프레임은 연결 · 프레임 도메인과 권한(카메라 등)을 제거해 fetch · iframe 을 막는다. 화면이 그려지도록 자산 도메인(스크립트 · 이미지)은 남긴다", () =>
     {
         const meta = {
             ui: { domain: "https://sample-todo.example.com", csp: { connectDomains: ["https://api.example.com"], resourceDomains: ["https://cdn.example.com"], frameDomains: ["https://embed.example.com"] }, permissions: { camera: {} } },
@@ -106,7 +106,7 @@ describe("화면 공유의 판정", () =>
         expect(canManageShare({ createdBy: "u1" }, { userId: "u2", owner: false })).toBe(false);
     });
 
-    it("공개 링크로 보는 화면에는 앱 이름 · 공유한 때 · 복사본만 실리고 공유 번호 · 만든 사람 · 세션 · 화면 번호는 실리지 않는다 — 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다", () =>
+    it("공개 링크로 보는 화면에는 앱 이름 · 공유한 때 · 복사본만 담기고 공유 번호 · 만든 사람 · 세션 · 화면 번호는 담기지 않는다 — 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다", () =>
     {
         const made = snapshotOf(widget, { done: [] }, resource, "할 일 카드");
 

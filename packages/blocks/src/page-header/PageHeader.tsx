@@ -16,7 +16,7 @@ import { PendingText } from "../pending";
 import type { PageHeaderProps } from "./types";
 
 /**
- * 라우트의 머리. 브레드크럼 · 제목 · 설명 · 액션을 한 규격으로 놓는다.
+ * 라우트의 헤더. 브레드크럼 · 제목 · 설명 · 액션을 한 규격으로 배치한다.
  *
  * 제목 크기는 2층 heading 축의 lg 다. Tailwind 의 `font-[…]` 는 굵기와 글꼴을 구분하지 못해
  * 굵기만 style 로 준다 — 나머지 값은 className 이라 호출부가 덮어쓸 수 있다.

@@ -4,10 +4,10 @@ import type { ConfirmCopy } from "@/components/list/ResourceTable";
 import { archiveAgentAction } from "@/app/(app)/_lib/agentActions";
 
 /**
- * 에이전트 보관의 확인 글과 실행. 목록의 줄 메뉴 · 일괄 띠와 상세의 `···` 가 함께 쓴다.
+ * 에이전트 보관의 확인 문구와 실행. 목록의 줄 메뉴 · 일괄 띠와 상세의 `···` 가 함께 쓴다.
  *
- * ⚠ 보관은 끝이라 되돌리는 길이 없다. 보관한 에이전트로는 새 세션을 열 수 없고 고칠 수도 없다. 그 에이전트의 배포는 상태를 그대로 두고,
- *    일정이 실행할 때 세션을 열지 못해 스스로 멈춘다(`packages/kernel/src/instances.ts` 머리).
+ * ⚠ 보관은 끝이라 되돌릴 방법이 없다. 보관한 에이전트로는 새 세션을 열 수 없고 고칠 수도 없다. 그 에이전트의 배포는 상태를 그대로 두고,
+ *    일정이 실행할 때 세션을 열지 못해 스스로 멈춘다(`packages/kernel/src/instances.ts` 헤더 주석).
  */
 export const archiveCopy = (names: ReadonlyArray<string>): ConfirmCopy => ({
     title: names.length === 1 ? "에이전트 보관" : `에이전트 ${names.length}개 보관`,

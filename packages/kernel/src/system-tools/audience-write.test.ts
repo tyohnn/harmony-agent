@@ -12,7 +12,7 @@ import { runDeployment } from "../wake";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { projectInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
-// ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 턴 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 호출한다
+// ⚠ 그룹 모두(`./index`)를 먼저 읽는다. 채널 그룹을 먼저 읽으면 채널 → 커널의 턴 → 도구 그룹 모두 → 말 전하기 그룹이 덜 읽힌 채널 그룹을 호출한다
 import { SYSTEM_TOOLS } from "./index";
 import { WIDER_CHANNEL } from "./channel";
 import { WIDER_SPACE } from "./drive";

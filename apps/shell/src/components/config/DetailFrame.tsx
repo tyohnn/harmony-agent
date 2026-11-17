@@ -9,11 +9,11 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
  * Console 의 상세 화면 프레임. 제목 위 한 줄의 이동 경로(「에이전트 / 이름」), 아이콘과 큰 제목, 한 줄 설명, 번호(고정폭) · 마지막 업데이트 ·
- * 만든 사람, 오른쪽의 단추들, 그 아래 본문(탭)이 선다. 에이전트 상세와 템플릿 상세가 함께 쓴다.
+ * 만든 사람, 오른쪽의 버튼들, 그 아래 본문(탭)이 선다. 에이전트 상세와 템플릿 상세가 함께 쓴다.
  *
- * ⚠ 위쪽 머리 줄(사이드바 접기 · 이동 경로)은 두지 않는다(2026-11-11, `ScreenFrame` 과 같다). 이동 경로는 본문 안 제목 위에 선다.
+ * ⚠ 위쪽 헤더 줄(사이드바 접기 · 이동 경로)은 두지 않는다(2026-11-11, `ScreenFrame` 과 같다). 이동 경로는 본문 안 제목 위에 선다.
  * ⚠ 이동 경로의 마지막 마디는 지금 화면이라 고리가 없다.
- * ⚠ 만든 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 정의 · 템플릿을 만든 사람이 된다.
+ * ⚠ 만든 사람은 지금 셸의 사람(「나」) 하나다. 로그인이 들어오면 정의 · 템플릿을 만든 사람이 된다.
  */
 export interface Crumb
 {
@@ -28,7 +28,7 @@ export function DetailFrame({ crumbs, icon, title, description, id, updated, act
     readonly description?: ReactNode;
     /** 고정폭으로 적는 번호(`agent_…` · `template_…`) */
     readonly id: ReactNode;
-    /** 「마지막 업데이트:」 뒤에 적는 때. 그리기 전에는 빈 글이다 */
+    /** 「마지막 업데이트:」 뒤에 적는 때. 그리기 전에는 빈 문자열이다 */
     readonly updated: ReactNode;
     readonly actions: ReactNode;
     readonly children: ReactNode;
@@ -71,8 +71,8 @@ export function DetailFrame({ crumbs, icon, title, description, id, updated, act
 }
 
 /**
- * 값이 오기 전의 `DetailFrame`. 이동 경로의 앞 마디 · 아이콘 · 단추 · 탭처럼 값을 기다리지 않는 것은 그대로 서고, 제목 · 설명 · 번호 ·
- * 마지막 업데이트 자리만 막대로 선다. 주소의 번호를 기다리는 `<Suspense>` 의 fallback 과 화면이 첫 값을 읽는 동안이 같은 얼굴이다.
+ * 값이 오기 전의 `DetailFrame`. 이동 경로의 앞 마디 · 아이콘 · 버튼 · 탭처럼 값을 기다리지 않는 것은 그대로 서고, 제목 · 설명 · 번호 ·
+ * 마지막 업데이트 영역만 막대로 선다. 주소의 번호를 기다리는 `<Suspense>` 의 fallback 과 화면이 첫 값을 읽는 동안이 같은 얼굴이다.
  *
  * ⚠ 설명은 있는 경우가 많아 한 줄을 세운다. 설명이 없는 것이면 값이 올 때 그 줄만큼 올라간다.
  */

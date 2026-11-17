@@ -9,7 +9,7 @@ import { shareResponse } from "../../_lib/shares";
 /**
  * 조직의 공유 설정(2026-11-11, 7단계). 구성원 누구나 읽고(`canChange` 는 소유자에게만 참), 바꾸기는 소유자만 한다(403).
  *
- * ⚠ 공개 링크를 막으면 커널이 그 조직의 모든 공개 링크를 걷는다. 다시 허용해도 옛 링크는 살아나지 않는다.
+ * ⚠ 공개 링크를 막으면 커널이 그 조직의 모든 공개 링크를 없앤다. 다시 허용해도 옛 링크는 살아나지 않는다.
  */
 const Body = Schema.Struct({ publicLinks: Schema.Boolean });
 

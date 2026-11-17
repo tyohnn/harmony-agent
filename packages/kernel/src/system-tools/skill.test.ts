@@ -46,7 +46,7 @@ describe("skill.propose", () =>
         expect((await listOrgSkills(config)).find((row) => row.skill.id === id)).toMatchObject({ current: 1, pending: 1 });
     });
 
-    it("사람이 승인하면 지금 버전이 된다. 에이전트가 승인하는 길은 없다", async () =>
+    it("사람이 승인하면 지금 버전이 된다. 에이전트가 승인하는 방법은 없다", async () =>
     {
         const id = await created("review-notes");
 
@@ -61,7 +61,7 @@ describe("skill.propose", () =>
         expect(await skillPropose.call({ name: "no-such-skill", content: body("no-such-skill") }, caller, config)).toMatchObject({ ok: false });
     });
 
-    it("보관한 스킬에는 제안하지 못하고 SKILL.md 모양이 아닌 글은 받지 않는다", async () =>
+    it("보관한 스킬에는 제안하지 못하고 SKILL.md 모양이 아닌 텍스트는 받지 않는다", async () =>
     {
         const archivedId = await created("old-skill");
 
@@ -99,7 +99,7 @@ describe("skill.propose", () =>
         expect(await skillPropose.call({ name: "authored", content: body("authored") }, caller, { ...config, tenantId: "other-tenant" })).toMatchObject({ ok: false });
     });
 
-    it("곁의 글 파일을 함께 내면 폴더로 서고, 경로가 서지 않거나 SKILL.md 를 files 에 넣으면 받지 않는다", async () =>
+    it("곁의 텍스트 파일을 함께 내면 폴더로 서고, 경로가 서지 않거나 SKILL.md 를 files 에 넣으면 받지 않는다", async () =>
     {
         const id = await created("with-files");
         const outcome = await skillPropose.call({ name: "with-files", content: body("with-files"), files: [{ path: "scripts/run.sh", content: "echo 안녕" }] }, caller, config);

@@ -21,7 +21,7 @@ import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 
 /**
  * 앱의 자격 증명은 대화가 열린 자리(청중)의 것이다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * 법무법인의 예: 변호사마다 볼 수 있는 이벤트가 달라서, 한 사람이 맺은 연결이 다른 사람이 보는 대화에 실리면 안 된다.
+ * 법무법인의 예: 변호사마다 볼 수 있는 이벤트가 달라서, 한 사람이 맺은 연결이 다른 사람이 보는 대화에 담기면 안 된다.
  *
  * 명부: 나(소유자)와 동료(구성원). 「인수 준비」는 나와 동료가 든 비공개 팀이고, 「마케팅」은 공개 팀이다. 시험 앱 서버는 OpenID Connect 를 받는다.
  */
@@ -65,7 +65,7 @@ const dmOf = async (userId: string): Promise<string> =>
 const inChannel = async (key: string): Promise<string> =>
     (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(key), createdAt: "2026-11-05T00:00:00.000Z" })).id;
 
-/** 그 세션의 턴이 앱 서버에 실을 토큰을 동의한 사람 */
+/** 그 세션의 턴이 앱 서버에 담을 토큰을 동의한 사람 */
 const subjectInTurn = async (sessionId: string): Promise<string | undefined> =>
 {
     const turn = await appTurn([manifest(server as OAuthApp)], sessionId, context(), await withSessionCredentials(sessionId, me));
@@ -117,9 +117,9 @@ afterAll(() =>
     }
 });
 
-describe("부름이 싣는 줄", () =>
+describe("호출이 담는 줄", () =>
 {
-    it("DM 의 턴은 그 사람이 맺은 줄을 싣고, 다른 사람의 DM 에는 싣지 않는다", async () =>
+    it("DM 의 턴은 그 사람이 맺은 줄을 담고, 다른 사람의 DM 에는 담지 않는다", async () =>
     {
         await connectAs(me, `person:${LOCAL_USER.id}`, "lawyer-kim");
 
@@ -127,7 +127,7 @@ describe("부름이 싣는 줄", () =>
         expect(await subjectInTurn(await dmOf(COLLEAGUE_USER.id))).toBeUndefined();
     });
 
-    it("사람의 줄은 채널의 턴에 실리지 않는다. 그 사람이 든 비공개 채널에도, 공개 채널에도", async () =>
+    it("사람의 줄은 채널의 턴에 담기지 않는다. 그 사람이 든 비공개 채널에도, 공개 채널에도", async () =>
     {
         await connectAs(colleague, `person:${COLLEAGUE_USER.id}`, "lawyer-lee");
 
@@ -135,7 +135,7 @@ describe("부름이 싣는 줄", () =>
         expect(await subjectInTurn(await inChannel(`team:${cast.open}`))).toBeUndefined();
     });
 
-    it("비공개 채널의 턴은 그 채널의 줄을 싣고, 채널의 줄이 없으면 조직 공개 줄을 싣는다", async () =>
+    it("비공개 채널의 턴은 그 채널의 줄을 담고, 채널의 줄이 없으면 조직 공개 줄을 담는다", async () =>
     {
         await connectAs(me, "org", "firm-admin");
 
@@ -228,7 +228,7 @@ describe("누가 줄을 맺는가", () =>
     });
 });
 
-describe("연결을 모아 보는 자리", () =>
+describe("연결을 모아 보는 곳", () =>
 {
     it("내 연결은 호출한 사람의 줄을 앱마다 보이고, 비공개 채널은 그 채널의 줄, 공개 채널은 조직 공개 줄을 보이며 볼 수 없는 채널은 없다", async () =>
     {
@@ -248,7 +248,7 @@ describe("연결을 모아 보는 자리", () =>
 
 describe("대화 안의 앱 화면이 보일 연결", () =>
 {
-    it("DM 의 화면은 그 사람의 연결을, 없으면 조직 전체 연결의 상태를 보이고 맺는 자리는 내 연결이다", async () =>
+    it("DM 의 화면은 그 사람의 연결을, 없으면 조직 전체 연결의 상태를 보이고 맺는 곳은 내 연결이다", async () =>
     {
         const dm = await dmOf(LOCAL_USER.id);
 
@@ -258,7 +258,7 @@ describe("대화 안의 앱 화면이 보일 연결", () =>
         expect(await sessionConnection(manifest(server as OAuthApp), dm, me)).toMatchObject({ state: "connected", manageAt: "me" });
     });
 
-    it("비공개 채널의 화면은 그 채널의 설정에서 맺고, 남의 DM 을 보는 소유자에게는 맺는 길이 그 사람의 것이며, 볼 수 없는 세션은 없다", async () =>
+    it("비공개 채널의 화면은 그 채널의 설정에서 맺고, 남의 DM 을 보는 소유자에게는 맺는 경로가 그 사람의 것이며, 볼 수 없는 세션은 없다", async () =>
     {
         expect(await sessionConnection(manifest(server as OAuthApp), await inChannel(`team:${cast.secret}`), colleague)).toMatchObject({ manageAt: `team:${cast.secret}`, mine: true });
         expect(await sessionConnection(manifest(server as OAuthApp), await inChannel(`team:${cast.open}`), colleague)).toMatchObject({ manageAt: "org" });

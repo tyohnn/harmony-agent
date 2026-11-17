@@ -28,24 +28,24 @@ import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, Runnin
  * 대화. 사용자 메시지가 오른쪽에, 답과 도구 호출과 카드가 왼쪽에 차례대로 서고, 실행되는 턴의 끝에 작업 카드와 실행 중 표시가,
  * 맨 아래에 대기열의 말이 선다.
  *
- * ⚠ **답의 글을 선택하면 「답글」 단추가 뜬다.** 누르면 선택한 글이 입력칸에 「발췌」로 붙는다(실물 앱의 답글 달기).
+ * ⚠ **답의 텍스트를 선택하면 「답글」 버튼이 나타난다.** 누르면 선택한 텍스트가 입력칸에 「발췌」로 붙는다(실물 앱의 답글 달기).
  * ⚠ 대화는 제 안에서 구르고, 사람이 한 말이 한 턴의 닻이다(`Conversation` 블록과 같은 스크롤러).
- * ⚠ 이번 턴에 백그라운드로 띄운 명령이 있으면 턴의 끝에 「백그라운드 명령어 1개 완료, 2개 실행 중 ›」 칩이 서고, 누르면
+ * ⚠ 이번 턴에 백그라운드로 실행한 명령이 있으면 턴의 끝에 「백그라운드 명령어 1개 완료, 2개 실행 중 ›」 칩이 서고, 누르면
  *    백그라운드 작업 사이드 패널이 열린다(화면 사진, 2026-11-05).
- * ⚠ 접힌 도구 호출 묶음은 종류별 요약과 더하고 뺀 줄 수를 적는다(`CallsGroup`).
+ * ⚠ 접힌 도구 호출 그룹은 종류별 요약과 더하고 뺀 줄 수를 적는다(`CallsGroup`).
  * ⚠ 실행되는 동안 작업 목록이 있으면 실행 중 표시 바로 위에 「마지막 메시지 이전의 플랜」 카드가 선다(화면 사진). 마지막으로 끝낸
  *    작업과 진행 중인 작업만 보이고(`planSnapshot`), 목록 전체와 끝난 뒤의 목록은 「계획」 사이드 패널에서 본다.
  * ⚠ 실행 중 표시는 실행되는 도구의 설명과 걸린 시간, 또는 걸린 시간 · 토큰 · 생각 중이다(`currentActivity` · `turnTokens`).
  * ⚠ 대기열의 말은 실행되는 턴 뒤에 보낼 메시지이라 실행 중 표시 아래에 선다.
- * ⚠ **승인 카드는 그 턴을 시작한 사람만 누른다(12b).** 남이 시작한 턴이면 단추 없이 「… 님의 승인을 기다리고 있어요」로 선다
- *    (`approvalSide`). 들어온 사람(`viewer`)을 모르는 동안은 단추를 잠근다.
+ * ⚠ **승인 카드는 그 턴을 시작한 사람만 누른다(12b).** 남이 시작한 턴이면 버튼 없이 「… 님의 승인을 기다리고 있어요」로 선다
+ *    (`approvalSide`). 들어온 사람(`viewer`)을 모르는 동안은 버튼을 잠근다.
  */
 export interface TranscriptActions
 {
     readonly answer: (requestId: string, decision: Decision) => void;
     /** 객관식 질문에 답한다. `undefined` 면 건너뛴 것이다. 잠금은 승인과 같은 `answering` 을 쓴다 */
     readonly answerQuestion: (requestId: string, answers: Answers | undefined) => void;
-    /** 답을 넘기는 중이거나 넘긴 질문의 번호. 그 카드의 단추는 이벤트가 카드를 거둘 때까지 잠긴다 */
+    /** 답을 넘기는 중이거나 넘긴 질문의 번호. 그 카드의 버튼은 이벤트가 카드를 거둘 때까지 잠긴다 */
     readonly answering: ReadonlySet<string>;
     /** 「바뀐 파일」 카드의 턴과 누른 파일. 「모두 보기」면 파일이 없다 */
     readonly openChanges: (turnId: string, path?: string) => void;
@@ -69,10 +69,10 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
     readonly runningSince?: number;
     /** 들어온 사람의 번호. 승인 카드가 내가 시작한 턴인지 가린다 */
     readonly viewer?: string;
-    /** 이번 턴에 띄운 백그라운드 명령의 칩 글(`backgroundChip`). 비우면 칩이 서지 않는다 */
+    /** 이번 턴에 실행한 백그라운드 명령의 칩 문구(`backgroundChip`). 비우면 칩이 서지 않는다 */
     readonly background?: string;
     readonly actions: TranscriptActions;
-    /** DM 이면 그 DM 의 스레드(2026-11-08). 답 아래에 「n 답글」과 「스레드에서 답하기」가, `thread.open` 호출 자리에 스레드 카드가 선다 */
+    /** DM 이면 그 DM 의 스레드(2026-11-08). 답 아래에 「n 답글」과 「스레드에서 답하기」가, `thread.open` 호출 위치에 스레드 카드가 선다 */
     readonly dm?: { readonly threads: ReadonlyArray<DmThreadRow>; readonly startThread: (turn: number) => void };
 })
 {

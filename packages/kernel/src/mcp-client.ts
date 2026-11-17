@@ -10,9 +10,9 @@ import { guardedFetch } from "./egress";
  * 커널이 설치한 앱의 MCP 서버를 호출하는 클라이언트(7b-2). 화면 프레임 읽기 · 화면이 호출한 도구 · 앱 이벤트 구독이 모두 여기를 지난다.
  *
  * ⚠ **프로토콜은 2026-07-28 을 먼저 묻고, 모르는 서버에는 2025-11-25 로 돌아간다.** `@modelcontextprotocol/client` 2.x 의
- *    `versionNegotiation: "auto"` 가 `server/discover` 로 두드리고, 새 서버면 요청마다 `_meta` 를 실어 상태 없이 호출하고, 옛 서버면
+ *    `versionNegotiation: "auto"` 가 `server/discover` 로 두드리고, 새 서버면 요청마다 `_meta` 를 담아 상태 없이 호출하고, 옛 서버면
  *    `initialize` 로 붙는다(`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).
- * ⚠ **금고의 토큰을 `Authorization: Bearer` 로 모든 요청에 싣는다.** 401 이면 한 번 갱신해 다시 호출하고, 그래도 401 이면 「다시 연결」로 적는다.
+ * ⚠ **금고의 토큰을 `Authorization: Bearer` 로 모든 요청에 담는다.** 401 이면 한 번 갱신해 다시 호출하고, 그래도 401 이면 「다시 연결」로 적는다.
  *    403 `insufficient_scope` 면 연결은 그대로 두고 모자란 범위를 적는다. 도구 호출의 403 은 호출한 쪽이 도구 이름과 함께 적는다(`scopeChallengeOf`).
  *    사람이 「권한 더 받기」로 동의해야 범위가 늘어나서, 여기서 인가 흐름을 열지 않는다.
  * ⚠ **호출할 때마다 붙고 끊는다.** 새 서버는 상태가 없고, 화면 프레임과 화면의 도구 호출은 드물다.
@@ -48,7 +48,7 @@ export interface AppSession
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * 앱 금고 대신 토큰을 대 주는 자리. 콘솔의 커넥터 스캔이 개발자가 맺은 연결(`connector-auth.ts`)로 두드릴 때 쓴다. 이 길은 조직의 금고 줄을
+ * 앱 금고 대신 토큰을 대 주는 곳. 콘솔의 커넥터 스캔이 개발자가 맺은 연결(`connector-auth.ts`)로 두드릴 때 쓴다. 이 경로는 조직의 금고 줄을
  * 읽지도 적지도 않는다: 서버가 거절하면 `rejected` 를 호출하고, 모자란 범위는 적지 않는다.
  */
 export interface BearerSource
@@ -62,7 +62,7 @@ const vaultSource = (app: AppManifest, config: KernelConfig): BearerSource => ({
     rejected: async () => undefined,
 });
 
-/** 대 주는 자리의 토큰을 싣고, 401 이면 한 번 갱신하는 인증. 줄이 없던 앱이 401 을 받으면 연결부터 해야 한다 */
+/** 대 주는 곳의 토큰을 담고, 401 이면 한 번 갱신하는 인증. 줄이 없던 앱이 401 을 받으면 연결부터 해야 한다 */
 const authFor = (source: BearerSource, first: string | undefined, connected: boolean): AuthProvider =>
 {
     let token = first;

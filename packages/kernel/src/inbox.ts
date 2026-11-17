@@ -7,7 +7,7 @@ import { rosterOf, seatOf } from "./access";
 import { ensureTenant, type KernelConfig } from "./config";
 
 /**
- * 조직의 받은편지함(9단계). 앱의 `notify`(`app-api.ts`)가 `postToInbox` 로 올린다. 에이전트가 보고하던 시스템 도구 `inbox.report` 는 2026-11-06 에 걷었다.
+ * 조직의 받은편지함(9단계). 앱의 `notify`(`app-api.ts`)가 `postToInbox` 로 올린다. 에이전트가 보고하던 시스템 도구 `inbox.report` 는 2026-11-06 에 없앴다.
  *
  * ⚠ **올리는 쪽은 보낸 이를 적는다.** 앱이면 `app_actor` 에 앱과 앱을 호출한 세션 · 배포를, 에이전트면 `session_actor` 에 세션과 배포를
  *    적는다. 에이전트의 보고에는 그 세션이 선 채널 · 스레드도 적는다. 판정(그 앱에 `notify` 권한이 있는지, 그 에이전트가 보고해도 되는지)은
@@ -67,12 +67,12 @@ const seesSource = async (source: NoticeSource, roster: Roster, config: KernelCo
     return source.type !== "session_actor" || source.channel === undefined || canSeeChannel(config.principal, source.channel, roster);
 };
 
-/** 받은편지함을 읽는 사람. 사람이 호출하면 그 사람이고, 시스템이면 없다(받는 사람이 정해지지 않은 알림만 보고 읽음은 싣지 않는다) */
+/** 받은편지함을 읽는 사람. 사람이 호출하면 그 사람이고, 시스템이면 없다(받는 사람이 정해지지 않은 알림만 보고 읽음은 담지 않는다) */
 const readerOf = (config: KernelConfig): { readonly reader?: string } => (config.principal.kind === "person" ? { reader: config.principal.userId } : {});
 
 const visible = async (notifications: ReadonlyArray<Notification>, config: KernelConfig): Promise<ReadonlyArray<Notification>> =>
 {
-    // ⚠ 받는 사람이 정해진 알림은 그 사람에게만 선다. 시스템으로 읽어도 빼서, 앱 · 에이전트가 남의 멘션 글을 꺼내는 길이 생기지 않게 한다(보안 리뷰 2026-11-09)
+    // ⚠ 받는 사람이 정해진 알림은 그 사람에게만 선다. 시스템으로 읽어도 빼서, 앱 · 에이전트가 남의 멘션 텍스트를 꺼내는 경로가 생기지 않게 한다(보안 리뷰 2026-11-09)
     if (config.principal.kind === "system")
     {
         return notifications.filter((notification) => notification.recipient === undefined);

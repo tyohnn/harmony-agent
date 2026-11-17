@@ -10,7 +10,7 @@ import { actorNames } from "../../_lib/people";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 공간의 파일 하나. `GET ?space=&path=` 는 지금 버전을(`&version=` 을 주면 그 버전을) 읽고, `PUT ?space=` 는 새 버전을 글로 쓴다. 글이 아닌
+ * 공간의 파일 하나. `GET ?space=&path=` 는 지금 버전을(`&version=` 을 주면 그 버전을) 읽고, `PUT ?space=` 는 새 버전을 텍스트로 쓴다. 텍스트가 아닌
  * 파일은 내용 없이(`content: null`) 크기와 형식을 주고, 바이트는 `/api/drive/raw` 가 준다.
  *
  * ⚠ 쓸 때는 기준 버전(`baseVersion`, 처음 쓰는 파일은 0)을 함께 받는다. 그사이 다른 곳에서 새 버전을 저장했으면 덮지 않고 409 로 답한다.

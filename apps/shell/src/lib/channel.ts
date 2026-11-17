@@ -5,10 +5,10 @@ import type { ChannelCandidate, ChannelKind } from "./channelApi";
 
 /**
  * 채널 화면의 순수 규칙. Slack 의 채널을 따른다(화면 사진): 날마다 가운데에 날짜 알약(「10월 23일 금요일」 · 「오늘」)이 서고,
- * 입력칸 위의 서식 줄이 선택한 글을 마크다운 표시로 감싼다.
+ * 입력칸 위의 서식 줄이 선택한 텍스트를 마크다운 표시로 감싼다.
  *
- * ⚠ 날짜는 이 창의 시간대로 나눈다. 같은 이벤트도 보는 사람의 시간대에 따라 다른 날에 설 수 있다.
- * ⚠ 서식은 마크다운으로 적는다. 대화의 글은 마크다운으로 그려지므로(`Markdown`) 따로 서식 모델을 두지 않는다. 밑줄은 마크다운에
+ * ⚠ 날짜는 이 셸의 시간대로 나눈다. 같은 이벤트도 보는 사람의 시간대에 따라 다른 날에 설 수 있다.
+ * ⚠ 서식은 마크다운으로 적는다. 대화의 텍스트는 마크다운으로 그려지므로(`Markdown`) 따로 서식 모델을 두지 않는다. 밑줄은 마크다운에
  *    없어서 두지 않는다.
  */
 const WEEKDAYS = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"] as const;
@@ -16,7 +16,7 @@ const WEEKDAYS = ["일요일", "월요일", "화요일", "수요일", "목요일
 const sameDay = (left: Date, right: Date): boolean =>
     left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth() && left.getDate() === right.getDate();
 
-/** 날짜 알약의 글. 오늘 · 어제 · 「10월 23일 금요일」, 해가 다르면 해를 앞에 붙인다 */
+/** 날짜 알약의 텍스트. 오늘 · 어제 · 「10월 23일 금요일」, 해가 다르면 해를 앞에 붙인다 */
 export const dayLabel = (iso: string, now: number): string =>
 {
     const date = new Date(iso);
@@ -53,7 +53,7 @@ export const clockLabel = (iso: string): string => new Intl.DateTimeFormat("ko-K
 
 export type Dated<T> = { readonly kind: "day"; readonly key: string; readonly label: string } | { readonly kind: "item"; readonly item: T };
 
-/** 시각 차례의 항목 사이에, 날이 바뀌는 자리마다 날짜 알약을 넣는다 */
+/** 시각 차례의 항목 사이에, 날이 바뀌는 곳마다 날짜 알약을 넣는다 */
 export const withDays = <T extends { readonly at: string }>(items: ReadonlyArray<T>, now: number): ReadonlyArray<Dated<T>> =>
 {
     const out: Array<Dated<T>> = [];
@@ -89,8 +89,8 @@ const WRAP: Readonly<Partial<Record<Format, readonly [string, string]>>> = { bol
 const PREFIX: Readonly<Partial<Record<Format, (index: number) => string>>> = { bullet: () => "- ", number: (index) => `${index + 1}. `, quote: () => "> " };
 
 /**
- * 서식 단추 하나를 입력칸의 글에 입힌다. 선택한 글이 있으면 감싸고, 없으면 표시만 넣고 그 사이에 커서를 둔다.
- * 목록과 인용은 선택한 줄마다 앞에 붙인다. 링크는 선택한 글을 `[글](주소)` 로 만들고 주소 자리를 선택한다.
+ * 서식 버튼 하나를 입력칸의 텍스트에 입힌다. 선택한 텍스트가 있으면 감싸고, 없으면 표시만 넣고 그 사이에 커서를 둔다.
+ * 목록과 인용은 선택한 줄마다 앞에 붙인다. 링크는 선택한 텍스트를 `[글](주소)` 로 만들고 주소 부분을 선택한다.
  */
 export const applyFormat = (value: string, start: number, end: number, format: Format): Edited =>
 {
@@ -122,7 +122,7 @@ export const applyFormat = (value: string, start: number, end: number, format: F
 
 export type Segment = { readonly kind: "text"; readonly text: string } | { readonly kind: "mention"; readonly name: string };
 
-/** 메시지의 글을 그릴 조각으로 나눈다. 구성원의 이름을 호출한 `@이름` 만 멘션으로 칠한다 */
+/** 메시지의 텍스트를 그릴 조각으로 나눈다. 구성원의 이름을 적은 `@이름` 만 멘션으로 칠한다 */
 export const segmentsOf = (text: string, names: ReadonlyArray<string>): ReadonlyArray<Segment> =>
 {
     const out: Array<Segment> = [];
@@ -185,9 +185,9 @@ export type Inline =
 const INLINE = /\*\*([^*]+)\*\*|~~([^~]+)~~|`([^`]+)`|(?<![\p{L}\p{N}])_([^_\s][^_]*)_(?![\p{L}\p{N}])|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/u;
 
 /**
- * 메시지 글의 줄 안 서식. 서식 줄이 적은 마크다운 표시(굵게 · 기울임 · 취소선 · 코드 · 링크)만 읽는다. 목록과 인용은 줄의 글 그대로 둔다.
+ * 메시지 텍스트의 줄 안 서식. 서식 줄이 적은 마크다운 표시(굵게 · 기울임 · 취소선 · 코드 · 링크)만 읽는다. 목록과 인용은 줄의 텍스트 그대로 둔다.
  *
- * ⚠ 링크는 http · https 주소만 링크가 된다. 그 밖의 주소는 글로 남는다.
+ * ⚠ 링크는 http · https 주소만 링크가 된다. 그 밖의 주소는 텍스트로 남는다.
  */
 export const inlineOf = (text: string): ReadonlyArray<Inline> =>
 {
@@ -296,7 +296,7 @@ export const reactionsOf = (threads: ReadonlyArray<Pick<ThreadLine, "status">>):
 };
 
 /**
- * 입력칸에서 지금 적는 멘션. 커서 바로 앞이 `@` 로 시작하는 글이면 그 `@` 의 자리와 적은 글을 돌려준다. 이름에 띄어쓰기가 있을 수
+ * 입력칸에서 지금 적는 멘션. 커서 바로 앞이 `@` 로 시작하는 텍스트면 그 `@` 의 위치와 적은 텍스트를 돌려준다. 이름에 띄어쓰기가 있을 수
  * 있어 빈칸에서 끊지 않고, 줄이 바뀌거나 20자를 넘으면 멘션이 아니다.
  */
 export const mentionQuery = (text: string, cursor: number): { readonly start: number; readonly query: string } | undefined =>
@@ -317,7 +317,7 @@ export const applyMention = (text: string, start: number, cursor: number, name: 
     return { value: `${text.slice(0, start)}${inserted}${text.slice(cursor)}`, start: at, end: at };
 };
 
-/** 후보가 서는 묶음. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트다 */
+/** 후보가 서는 그룹. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트다 */
 export type CandidateGroup = "agent" | "person" | "outside";
 
 export const groupOf = (candidate: ChannelCandidate): CandidateGroup => (!candidate.inChannel ? "outside" : candidate.kind);
@@ -325,7 +325,7 @@ export const groupOf = (candidate: ChannelCandidate): CandidateGroup => (!candid
 const GROUPS: ReadonlyArray<CandidateGroup> = ["agent", "person", "outside"];
 
 /**
- * 적는 멘션에 맞는 후보. 이름에 적은 글이 든 것만 남기고, 묶음(에이전트 → 사람 → 채널에 없는 에이전트)의 차례는 지키며, 묶음 안에서는 적은 글로
+ * 적는 멘션에 맞는 후보. 이름에 적은 텍스트가 든 것만 남기고, 그룹(에이전트 → 사람 → 채널에 없는 에이전트)의 차례는 지키며, 그룹 안에서는 적은 텍스트로
  * 시작하는 이름을 앞에 둔다. `@` 만 적었으면 모두다.
  */
 export const mentionSuggestions = (query: string, candidates: ReadonlyArray<ChannelCandidate>): ReadonlyArray<ChannelCandidate> =>

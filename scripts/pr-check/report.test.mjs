@@ -15,7 +15,7 @@ const clean = {
     convention: parseReview("convention", { findings: [] }, stamp),
     security: parseReview("security", { findings: [] }, stamp),
     "security-review": parseReview("security-review", { findings: [] }, stamp),
-    "ux-writing": parseReview("ux-writing", { notApplicable: "바뀐 화면 글이 없다" }, stamp),
+    "ux-writing": parseReview("ux-writing", { notApplicable: "바뀐 화면 문구가 없다" }, stamp),
 };
 const ask = {
     mark: "△",
@@ -36,7 +36,7 @@ describe("pr:check 보고서", () =>
         assert.deepEqual(title(render()), ["ok", "모두 통과했어요"]);
     });
 
-    it("실패한 칸이 하나라도 있으면 「고칠 것이 있어요」이고 머리에 그 칸의 이름이 선다", () =>
+    it("실패한 칸이 하나라도 있으면 「고칠 것이 있어요」이고 맨 위에 그 칸의 이름이 선다", () =>
     {
         const html = render({ checks: [...passing, { name: "e2e", state: "fail", seconds: 90, detail: "1 실패" }] });
 
@@ -51,7 +51,7 @@ describe("pr:check 보고서", () =>
         assert.deepEqual(title(render({ reviews })), ["bad", "고칠 것이 있어요"]);
     });
 
-    it("정하지 않은 △ 는 추천이 선택된 선택지 카드로 서고 머리에 「push 전에 정할 것」을 센다", () =>
+    it("정하지 않은 △ 는 추천이 선택된 선택지 카드로 서고 맨 위에 「push 전에 정할 것」을 센다", () =>
     {
         const html = render({ reviews: { ...clean, convention: parseReview("convention", { findings: [ask] }, stamp) } });
 
@@ -75,7 +75,7 @@ describe("pr:check 보고서", () =>
     {
         const html = render();
 
-        assert.match(html, /badge muted">해당 없음<\/span><\/td><td>바뀐 화면 글이 없다/);
+        assert.match(html, /badge muted">해당 없음<\/span><\/td><td>바뀐 화면 문구가 없다/);
         assert.doesNotMatch(html, /class="alerts"/);
     });
 
@@ -87,7 +87,7 @@ describe("pr:check 보고서", () =>
         assert.match(html, /기록이 없거나 깨진 리뷰어 1명/);
     });
 
-    it("검토한 뒤 코드가 바뀐 리뷰는 메모와 머리에 알린다", () =>
+    it("검토한 뒤 코드가 바뀐 리뷰는 메모와 맨 위에 알린다", () =>
     {
         const html = render({ reviews: { ...clean, convention: parseReview("convention", { findings: [] }, { ...stamp, fingerprint: "old" }) } });
 
@@ -100,7 +100,7 @@ describe("pr:check 보고서", () =>
         assert.match(render({ result: { fingerprint: "old" } }), /pr:check를 다시 돌려 주세요/);
     });
 
-    it("못 실행한 칸은 이유와 함께 서고 머리에 그 이름이 남는다", () =>
+    it("못 실행한 칸은 이유와 함께 서고 맨 위에 그 이름이 남는다", () =>
     {
         const html = render({ checks: [...passing, { name: "e2e", state: "skipped", detail: "도커가 없다" }] });
 
@@ -108,7 +108,7 @@ describe("pr:check 보고서", () =>
         assert.match(html, /못 실행한 점검 1개: e2e/);
     });
 
-    it("「남의 빨강」은 통과로 치지 않고 「확인할 것이 있어요」로 그 이름을 머리에 세운다", () =>
+    it("「남의 빨강」은 통과로 치지 않고 「확인할 것이 있어요」로 그 이름을 맨 위에 세운다", () =>
     {
         const html = render({ checks: [...passing.filter((check) => check.name !== "e2e"), { name: "e2e", state: "foreign", detail: "main 에서도 빨갛다" }] });
 
@@ -123,13 +123,13 @@ describe("pr:check 보고서", () =>
 
     it("처리한 지적은 처리 내용과 함께 접힌 목록으로 간다", () =>
     {
-        const html = render({ reviews: { ...clean, convention: parseReview("convention", { findings: [{ mark: "✗", where: "a.ts:1", finding: "x", resolution: "고침(1a2b3c)" }] }, stamp) } });
+        const html = render({ reviews: { ...clean, convention: parseReview("convention", { findings: [{ mark: "✗", where: "a.ts:1", finding: "x", resolution: "수정(1a2b3c)" }] }, stamp) } });
 
         assert.deepEqual(title(html), ["ok", "모두 통과했어요"]);
-        assert.match(html, /<summary>처리한 것 1<\/summary>.*badge muted">고침<.*고침\(1a2b3c\)/s);
+        assert.match(html, /<summary>처리한 것 1<\/summary>.*badge muted">수정<.*수정\(1a2b3c\)/s);
     });
 
-    it("리뷰 글과 점검 내용의 HTML 은 글자로 바꿔 넣는다", () =>
+    it("리뷰 내용과 점검 내용의 HTML 은 글자로 바꿔 넣는다", () =>
     {
         const html = render({
             checks: [{ name: "test", state: "fail", detail: "<img src=x onerror=alert(1)>" }],
@@ -141,7 +141,7 @@ describe("pr:check 보고서", () =>
         assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     });
 
-    it("e2e 스크린숏은 턴과 앞뒤 단추를 단 슬라이드로 서고 실패한 것은 표시가 붙는다", () =>
+    it("e2e 스크린숏은 턴과 앞뒤 버튼을 단 슬라이드로 서고 실패한 것은 표시가 붙는다", () =>
     {
         const shots = [{ src: "data:image/png;base64,AAA", caption: "web · 쪽지-찾기", failed: true }, { src: "data:image/png;base64,BBB", caption: "web · 팀", failed: false }];
         const html = renderReport({ result: { base: "origin/main", checks: passing }, reviews: clean, shots, fingerprint });

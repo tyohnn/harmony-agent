@@ -97,7 +97,7 @@ afterAll(() =>
 
 describe("커넥터의 연결 맺기", () =>
 {
-    it("연결을 시작하면 콘솔의 콜백으로 동적 등록하고 PKCE · state · resource 를 실은 인가 주소를 돌려주며, 흐름은 봉인해 둔다", async () =>
+    it("연결을 시작하면 콘솔의 콜백으로 동적 등록하고 PKCE · state · resource 를 담은 인가 주소를 돌려주며, 흐름은 봉인해 둔다", async () =>
     {
         const { server, connectorId } = await developer();
         const started = await startConnectorConnect(connectorId, {}, config);

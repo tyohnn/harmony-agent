@@ -1,5 +1,5 @@
 /**
- * 원격의 스냅샷. Management API 의 읽기 전용 SQL 창구로 표마다 행을 받아, 받는 자리에서 가린 뒤 저장소 밖에 둔다.
+ * 원격의 스냅샷. Management API 의 읽기 전용 SQL 창구로 표마다 행을 받아, 받는 즉시 마스킹한 뒤 저장소 밖에 둔다.
  * 원래 값은 디스크에 닿지 않고, 가린 값을 만드는 salt 는 `takeSnapshot` 안에서만 산다
  */
 
@@ -19,7 +19,7 @@ import { cacheDir, qualified, quoteLiteral, sh } from "./shell.mjs";
 const remoteQuery = (query) =>
 {
     const token = process.env.SUPABASE_ACCESS_TOKEN ?? "proxy-injected";
-    // ⚠ 토큰을 명령줄에 싣지 않는다. 같은 호스트의 `ps` 에 보인다. 머리글은 나만 읽는 파일로 넘기고 곧 삭제한다
+    // ⚠ 토큰을 명령줄에 넣지 않는다. 같은 호스트의 `ps` 에 보인다. 헤더는 나만 읽는 파일로 넘기고 곧 삭제한다
     const headerDir = mkdtempSync(join(tmpdir(), "rehearsal-"));
     const headerFile = join(headerDir, "headers");
 
@@ -162,7 +162,7 @@ const fetchTable = (schema, table, onRows) =>
 };
 
 /**
- * 스냅샷을 뜬다. 칸마다의 처리를 먼저 정하고, 행을 받는 대로 가린 뒤에 디스크에 쓴다. salt 는 이 함수 안에서만 산다
+ * 스냅샷을 받는다. 칸마다의 처리를 먼저 정하고, 행을 받는 대로 마스킹한 뒤에 디스크에 쓴다. salt 는 이 함수 안에서만 산다
  */
 export const takeSnapshot = (ledger, log) =>
 {

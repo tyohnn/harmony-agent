@@ -8,8 +8,8 @@ import ts from "typescript";
  * 조직(테넌트) · 범위를 받는 포트 메서드마다 두 조직 장면이 있는지 본다.
  *
  * 두 조직 장면은 A · B 두 조직의 행을 함께 심고 A 로 호출했을 때 B 의 행이 목록 · 건수 · 합계 · id 직접 조회
- * 어디에도 나오지 않는지 재는 테스트다. 한 테넌트만 심어 두면 테넌트 조건이 빠진 질의도 초록이다. 앱이 같은
- * 테이블을 읽고 접속 롤이 `bypassrls` 라, 질의의 테넌트 조건이 남의 테넌트 행을 막는 유일한 자리다.
+ * 어디에도 나오지 않는지 확인하는 테스트다. 한 테넌트만 심어 두면 테넌트 조건이 빠진 질의도 초록이다. 앱이 같은
+ * 테이블을 읽고 접속 롤이 `bypassrls` 라, 질의의 테넌트 조건이 남의 테넌트 행을 막는 유일한 장치다.
  *
  * 무엇을 범위로 보나: 포트(`packages/<패키지>/src/ports/*.ts` 의 `Context.Service`, 그리고 이 저장소의 Store 포트인
  * `packages/<패키지>/src/store*.ts` 의 `…Store` 인터페이스)의 메서드 가운데, 매개변수의
@@ -20,7 +20,7 @@ import ts from "typescript";
  *    다르다(두 사람 장면). 넣을 때는 이름을 따로 세운다.
  *
  * 장면은 이름으로 찾는다. 테스트 파일이나 계약(`contract-*.ts`)의 테스트 이름이 「두 조직: <포트>.<메서드>」로
- * 시작하면 그 메서드의 장면이다. 이름 머리에 메서드를 여럿 적어도 된다(「두 조직: Store.getSession · Store.listProjects 는 …」).
+ * 시작하면 그 메서드의 장면이다. 이름 헤더에 메서드를 여럿 적어도 된다(「두 조직: Store.getSession · Store.listProjects 는 …」).
  *
  * ⚠ **계약이 실제로 돌려지는지는 보지 않는다.** 계약 함수를 메모리와 Postgres 의 러너에서 호출하는 것은 계약을
  *    더하는 사람이 함께 한다.
@@ -58,7 +58,7 @@ export const EXEMPT = {};
  */
 const SCENE = /\b(?:it|test)(?:\.(?:effect|live|scoped|only))?\(\s*["'`]두 조직: ([^"'`]*)/g;
 
-/** 이름 머리의 `포트.메서드` 목록. 「A.x · A.y 는 …」의 A.x 와 A.y 만 장면이고 뒤에 나오는 것은 아니다 */
+/** 이름 헤더의 `포트.메서드` 목록. 「A.x · A.y 는 …」의 A.x 와 A.y 만 장면이고 뒤에 나오는 것은 아니다 */
 const LEAD = /^\s*([A-Z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*(?:\s*[·,]\s*[A-Z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*)*)/;
 
 /**
@@ -243,7 +243,7 @@ export const scopedMethods = (fileName, text) =>
     return { methods, unread };
 };
 
-/** 파일 하나에서 「두 조직: …」 테스트 이름의 머리에 적힌 `포트.메서드` 를 모은다 */
+/** 파일 하나에서 「두 조직: …」 테스트 이름의 헤더에 적힌 `포트.메서드` 를 모은다 */
 export const scenesIn = (text) =>
 {
     const scenes = new Set();

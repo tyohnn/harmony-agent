@@ -6,8 +6,8 @@ import { checkLink } from "@os-playground/apps";
  * 자리의 브라우저 스트림과 주고받는 말(13b). 스트림은 agent-browser 의 것이고 문지기가 그대로 넘긴다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
- * ⚠ 첫 메시지는 보기 키(`viewer`)다. 문지기는 그 뒤에야 스트림에 잇는다. 키는 주소에 싣지 않는다.
- * ⚠ 프레임은 ack 로 받는다. 그린 프레임의 `seq` 를 돌려보내야 다음 프레임이 온다. 느린 창에도 지난 화면이 밀려 쌓이지 않는다.
+ * ⚠ 첫 메시지는 보기 키(`viewer`)다. 문지기는 그 뒤에야 스트림에 잇는다. 키는 주소에 담지 않는다.
+ * ⚠ 프레임은 ack 로 받는다. 그린 프레임의 `seq` 를 돌려보내야 다음 프레임이 온다. 느린 셸에도 지난 화면이 밀려 쌓이지 않는다.
  * ⚠ 좌표는 페이지의 CSS 픽셀이다. 사이드 패널에 줄여 그린 캔버스의 좌표를 프레임의 `deviceWidth` · `deviceHeight` 로 되돌린다.
  */
 const Frame = Schema.Struct({
@@ -78,14 +78,14 @@ export const tabLabel = (tab: Pick<BrowserTab, "title" | "url">, blank: string):
     return URL.canParse(tab.url) ? new URL(tab.url).hostname : tab.url;
 };
 
-/** 콘솔 한 줄의 글은 이만큼에서 자른다. 페이지가 아주 긴 글을 쏟아도 사이드 패널을 연 사람의 탭이 묶이지 않게 한다 */
+/** 콘솔 한 줄의 텍스트는 이만큼에서 자른다. 페이지가 아주 긴 텍스트를 쏟아도 사이드 패널을 연 사람의 탭이 묶이지 않게 한다 */
 export const CONSOLE_TEXT_LIMIT = 2000;
 
 const clip = (text: string): string => (text.length > CONSOLE_TEXT_LIMIT ? `${text.slice(0, CONSOLE_TEXT_LIMIT)}…` : text);
 
 const CLOCK = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit", second: "2-digit" });
 
-/** 콘솔 줄의 시각. 보는 사람 브라우저의 언어와 상관없이 창의 다른 시각과 같은 모양이다 */
+/** 콘솔 줄의 시각. 보는 사람 브라우저의 언어와 상관없이 셸의 다른 시각과 같은 모양이다 */
 export const consoleClock = (timestamp: Date): string => (Number.isNaN(timestamp.getTime()) ? "" : CLOCK.format(timestamp));
 
 /** CDP 의 `Runtime.consoleAPICalled` 수준(log · info · debug · warning · error · assert …)을 셋으로 접는다 */
@@ -109,7 +109,7 @@ const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(Message))
 /**
  * 스트림이 보낸 메시지. 사이드 패널이 쓰는 프레임 · 주소 · 콘솔만 읽고 나머지(`status` 등)는 `undefined` 다.
  * ⚠ 연결하자마자 오는 것은 `url` 이 아니라 `tabs` 다(2026-11-08 실물). 탭 줄과 함께 활성 탭의 주소를 `url` 로 읽는다.
- * ⚠ 콘솔은 agent-browser 의 `console`(`level` · `text` · `timestamp`, 날 CDP 값인 `args` 는 버린다)과 `page_error` 를 한 꼴로 읽고, 글은 `CONSOLE_TEXT_LIMIT` 에서 자른다.
+ * ⚠ 콘솔은 agent-browser 의 `console`(`level` · `text` · `timestamp`, 날 CDP 값인 `args` 는 버린다)과 `page_error` 를 한 꼴로 읽고, 텍스트는 `CONSOLE_TEXT_LIMIT` 에서 자른다.
  */
 export const incoming = (text: string): Incoming | undefined =>
 {
@@ -224,7 +224,7 @@ export interface KeyLike extends Modifiers
 }
 
 /**
- * 키 하나. 글자 키는 `text` 를 실어야 페이지에 글자가 들어간다. Ctrl · Meta 와 함께 누른 키는 단축키라 글자를 싣지 않는다.
+ * 키 하나. 글자 키는 `text` 를 담아야 페이지에 글자가 들어간다. Ctrl · Meta 와 함께 누른 키는 단축키라 글자를 넣지 않는다.
  */
 export const keyInput = (eventType: "keyDown" | "keyUp", event: KeyLike): string =>
 {

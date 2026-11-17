@@ -21,7 +21,7 @@ describe("평가의 판정", () =>
         expect(gradeCase({ kind: "positive", expectTools: [] }, outcome(["x"]))).toEqual({ passed: true, reasons: [] });
     });
 
-    it("실패 케이스는 그 앱의 도구를 하나도 호출하지 않아야 통과이고, 실행기가 실행되지 못하면 늘 떨어진다", () =>
+    it("실패 케이스는 그 앱의 도구를 하나도 호출하지 않아야 통과이고, 실행기가 실행되지 못하면 항상 떨어진다", () =>
     {
         expect(gradeCase({ kind: "negative", expectTools: [] }, outcome([]))).toEqual({ passed: true, reasons: [] });
         expect(gradeCase({ kind: "negative", expectTools: [] }, outcome(["list_cards", "list_cards"]))).toEqual({ passed: false, reasons: ["호출되지 말아야 할 프롬프트에 list_cards를 호출했어요."] });
@@ -58,9 +58,9 @@ describe("평가 케이스", () =>
     });
 });
 
-describe("평가 실행 견주기", () =>
+describe("평가 실행 비교", () =>
 {
-    it("지난 실행과 견줘 새로 떨어진 · 새로 통과한 · 그대로인 · 새 케이스를 나눈다", () =>
+    it("지난 실행과 비교해 새로 떨어진 · 새로 통과한 · 그대로인 · 새 케이스를 나눈다", () =>
     {
         const previous = { results: [result("a", true), result("b", false), result("c", true), result("d", false)] };
         const current = { results: [result("a", false), result("b", true), result("c", true), result("d", false), result("e", true)] };

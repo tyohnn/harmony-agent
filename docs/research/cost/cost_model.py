@@ -34,7 +34,7 @@ SB_EGRESS_GB, SB_EGRESS_CACHED_GB, SB_STORAGE_GBM = 0.09, 0.03, 0.0213
 REGION_MULT = 1.0  # ⚑ 함수의 서울(icn1) 단가는 iad1 의 약 1.32배. 샌드박스의 서울 단가는 찾지 못했다
 
 # ===========================================================================
-# 2. 차례 유형 ⚑ (실무 가정. 녹화는 Haiku 시연이라 그대로 쓰지 않는다)
+# 2. 턴 유형 ⚑ (실무 가정. 녹화는 Haiku 시연이라 그대로 쓰지 않는다)
 # ===========================================================================
 TURN_TYPES = {
     "A": dict(name="짧은 후속(기한 · 메일 초안 · 상태 정리)", share=0.55, calls=5,  ctx0=30_000, ctx1=45_000,  out_per_call=600, active_min=0.5, upload_mb=0.05),
@@ -42,7 +42,7 @@ TURN_TYPES = {
     "C": dict(name="긴 문서 · 계약서 작성",                 share=0.10, calls=50, ctx0=40_000, ctx1=280_000, out_per_call=800, active_min=15,  upload_mb=2),
 }
 DEMO = dict(name="녹화 시연(Haiku 중앙값)", share=1, calls=3, ctx0=15_000, ctx1=18_000, out_per_call=160, active_min=0.1, upload_mb=0)
-COLD_FIRST = 0.5            # ⚑ 증분 캐시: 차례 첫 호출에서 캐시에 없는 몫
+COLD_FIRST = 0.5            # ⚑ 증분 캐시: 턴 첫 호출에서 캐시에 없는 몫
 CLASSIFIER_IN, CLASSIFIER_OUT = 3_000, 50   # ⚑ 자동 권한 분류기(Haiku), 호출마다 한 번
 ROUTER_IN, ROUTER_OUT = 3_000, 100          # ⚑ Haiku 라우터
 
@@ -71,7 +71,7 @@ SPACE_SIZES = {
     "높음": dict(project=1024, team=2048, agent=500, dm=200, shared=200, base=1500),
 }
 # base = 기본 이미지(OS · Claude Code · 문서 도구)가 스냅숏에 드는 몫. Vercel 이 이미지 층을 스냅숏 크기에 넣는지 · 압축 · 중복 제거는 찾지 못함
-NEW_SEAT_SHARE = 0.25   # ⚑ 한 달에 새로 뜨는 샌드박스 비율(새 사건 · 새 DM · 30일 만료 뒤 다시 받기)
+NEW_SEAT_SHARE = 0.25   # ⚑ 한 달에 새로 실행되는 샌드박스 비율(새 이벤트 · 새 DM · 30일 만료 뒤 다시 받기)
 GROWTH = 0.10           # ⚑ 공간마다 한 달에 바뀌거나 새로 붙는 몫(모든 사본이 다시 받는다)
 
 PLATFORM_FIXED = {
@@ -143,7 +143,7 @@ def cost_share_by_type(mix_name, hit):
     return {k: v / tot for k, v in parts.items()}
 
 # ===========================================================================
-# 인프라 값(차례당)
+# 인프라 값(턴당)
 # ===========================================================================
 def sandbox_cost_per_turn(tail_min=SBX_TAIL_MIN):
     c = 0.0
@@ -313,7 +313,7 @@ def main():
         out = {"scenarios": [scenario(sn, mn, h) for sn in SCENARIOS for mn in MIXES for h in CACHE_HITS]}
         json.dump(out, sys.stdout, ensure_ascii=False, indent=1, default=str)
         return
-    print("## 차례 유형별 모델 값($/차례)\n")
+    print("## 턴 유형별 모델 값($/턴)\n")
     print("| 유형 | 비율 | 호출 | 입력 합 | 출력 | 증분 적중 | Opus 80% | Opus 증분 | Sonnet 80% | Sonnet 증분 | Haiku 증분 | Fable 증분 | Opus 50% |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for k, t in TURN_TYPES.items():
@@ -323,7 +323,7 @@ def main():
               f"{turn_model_cost(t,'sonnet','inc'):.3f} | {turn_model_cost(t,'haiku','inc'):.4f} | {turn_model_cost(t,'fable','inc'):.3f} | {turn_model_cost(t,'opus',0.5):.3f} |")
     i, o = turn_tokens(DEMO)
     print(f"\n시연(녹화 맞춤): 입력 {f(i)} · 출력 {f(o)} → Haiku 증분 ${turn_model_cost(DEMO,'haiku','inc'):.4f} · Opus 증분 ${turn_model_cost(DEMO,'opus','inc'):.4f}")
-    print(f"차례당 인프라: 샌드박스 ${sandbox_cost_per_turn():.4f} · 함수 ${function_cost_per_turn():.5f} · 서버 읽기 ${server_read_per_turn():.5f}")
+    print(f"턴당 인프라: 샌드박스 ${sandbox_cost_per_turn():.4f} · 함수 ${function_cost_per_turn():.5f} · 서버 읽기 ${server_read_per_turn():.5f}")
     for mn in MIXES:
         cs = cost_share_by_type(mn, 0.8)
         print(f"- 모델 값의 유형별 몫({mn}, 80%): " + " · ".join(f"{k} {v:.0%}" for k, v in cs.items()))
@@ -338,7 +338,7 @@ def main():
                   f"{f(sp['snapshot_gb'])} | {f(sp['egress_gb'])} | {f(sp['originals_gb'])} |")
 
     print("\n## 시나리오별 월 원가(플랫폼 고정비 제외, 공간 중간)\n")
-    print("| 시나리오 | 섞음 | 캐시 | 차례/월 | 모델 | 샌드박스 실행 | 함수 | 공간(스냅숏+egress+원본) | 조직 월 원가 | 차례당 | 에이전트당 | 변호사당 | 모델 몫 |")
+    print("| 시나리오 | 섞음 | 캐시 | 턴/월 | 모델 | 샌드박스 실행 | 함수 | 공간(스냅숏+egress+원본) | 조직 월 원가 | 턴당 | 에이전트당 | 변호사당 | 모델 몫 |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for sn in SCENARIOS:
         for mn in MIXES:
@@ -379,7 +379,7 @@ def main():
         for mn in MIXES:
             print(f"- {name} 원가({mn}): 80% ${outcome_unit_cost(name, mn, 0.8):.2f} · 증분 ${outcome_unit_cost(name, mn, 'inc'):.2f}")
 
-    print("\n## 손잡이(중간 · Sonnet 위주 · 캐시 80% · 공간 중간, 월 원가 $)\n")
+    print("\n## 민감도(중간 · Sonnet 위주 · 캐시 80% · 공간 중간, 월 원가 $)\n")
     base = scenario("중간", SONNET, 0.8)["total"]
     knobs = [
         ("전부 Opus 였다면", scenario("중간", "전부 Opus 5.5", 0.8)["total"]),
@@ -387,7 +387,7 @@ def main():
         ("캐시 50%", scenario("중간", SONNET, 0.5)["total"]),
         ("캐시 90%", scenario("중간", SONNET, 0.9)["total"]),
         ("캐시 증분(실측 모양)", scenario("중간", SONNET, "inc")["total"]),
-        ("배치: 차례의 20% 를 배치로", scenario("중간", SONNET, 0.8, batch_share=0.2)["total"]),
+        ("배치: 턴의 20% 를 배치로", scenario("중간", SONNET, 0.8, batch_share=0.2)["total"]),
         ("샌드박스 꼬리 2분 → 0.5분", scenario("중간", SONNET, 0.8, tail_min=0.5)["total"]),
         ("샌드박스 꼬리 2분 → 10분", scenario("중간", SONNET, 0.8, tail_min=10)["total"]),
         ("서버 조합으로 문맥 −20%", scenario("중간", SONNET, 0.8, ctx_scale=0.8)["total"]),
@@ -395,7 +395,7 @@ def main():
         ("공간 높음 + 프로젝트 · 팀 공간을 Drive 마운트", scenario("중간", SONNET, 0.8, "높음", drive_mode=True)["total"]),
         ("공간 높음 + Storage 캐시 egress($0.03)", scenario("중간", SONNET, 0.8, "높음", cached_egress=True)["total"]),
     ]
-    print("| 손잡이 | 월 원가 $ | 기준과 차이 | % |\n|---|---|---|---|")
+    print("| 바꾼 값 | 월 원가 $ | 기준과 차이 | % |\n|---|---|---|---|")
     print(f"| 기준 | {f(base)} | 0 | 0% |")
     for k, v in knobs:
         print(f"| {k} | {f(v)} | {v-base:+,.0f} | {(v-base)/base:+.1%} |")

@@ -39,7 +39,7 @@ describe("검색 창", () =>
         expect(recentItems(many, "all", "세션")).toHaveLength(8);
     });
 
-    it("「화면」 묶음은 에이전트 탐색과 만들기 둘을 내고 「전체」에서만 보인다", () =>
+    it("「화면」 그룹은 에이전트 탐색과 만들기 둘을 내고 「전체」에서만 보인다", () =>
     {
         expect(screenItems("all")).toEqual([{ label: "에이전트", href: "/agents" }, { label: "에이전트 만들기", href: "/agents/new" }]);
         expect(screenItems("session")).toEqual([]);

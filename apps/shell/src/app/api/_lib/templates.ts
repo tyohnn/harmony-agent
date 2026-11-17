@@ -65,7 +65,7 @@ export const NO_TEMPLATE = { error: "템플릿이 없어요." };
 
 export const NOT_MEMBER = { error: "그 조직의 멤버가 아니라서 넣을 수 없어요." };
 
-/** 세운 계획을 화면이 그릴 모양으로 옮긴다. 정의의 설정 전체는 싣지 않고 이름 · 모델 · 일정만 싣는다. 팀과 프로젝트의 목적은 칸을 채운 글이다. 승인자의 이름은 넣는 조직의 사람에서 찾는다 */
+/** 세운 계획을 화면이 그릴 모양으로 옮긴다. 정의의 설정 전체는 담지 않고 이름 · 모델 · 일정만 담는다. 팀과 프로젝트의 목적은 칸을 채운 텍스트다. 승인자의 이름은 넣는 조직의 사람에서 찾는다 */
 export const planView = (plan: Extract<InjectionPlan, { kind: "planned" }>, names: ReadonlyMap<string, string>) => ({
     kind: "planned" as const,
     team: plan.team,

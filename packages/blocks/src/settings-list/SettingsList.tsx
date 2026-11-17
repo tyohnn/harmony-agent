@@ -41,7 +41,7 @@ function Control({ control, disabled }: Readonly<{ control: SettingControl; disa
 /**
  * 제목·설명과 컨트롤이 한 행을 이루는 설정 목록.
  *
- * 컨트롤은 프리미티브 그대로이고 블록은 행·구분선·설명 자리만 맡는다.
+ * 컨트롤은 프리미티브 그대로이고 블록은 행·구분선·설명 위치만 맡는다.
  * 저장은 행 단위다 — 토글 하나가 곧 mutation 이고, 실패하면 그 행만 되돌린다.
  */
 export function SettingsList({ rows, divider = "line", density = "default", className }: SettingsListProps)

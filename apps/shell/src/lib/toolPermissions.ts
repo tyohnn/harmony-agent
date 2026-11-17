@@ -1,10 +1,10 @@
 import { orgLimitOf, toolKind, type OrgLimit, type ToolHints, type ToolKind, type ToolPermissionChange, type ToolPolicy } from "@os-playground/apps";
 
 /**
- * 커넥터 도구 권한 화면의 순수 규칙(2026-11-08). 도구를 읽기 · 쓰기 묶음으로 가르고, 패키지의 한 값(없으면 섞여 있음)과 묶음 전체를 바꾸는 줄을 짓는다.
+ * 커넥터 도구 권한 화면의 순수 규칙(2026-11-08). 도구를 읽기 · 쓰기 그룹으로 나누고, 그룹의 한 값(없으면 섞여 있음)과 그룹 전체를 바꾸는 줄을 짓는다.
  *
  * ⚠ **정하지 않은 도구는 어느 정책으로도 보이지 않는다.** 실제로 읽기는 묻지 않고 쓰기는 에이전트 설정과 세션의 권한 방식을 따르므로, 사람이 정한 것과 구별해 `unset` 으로 둔다.
- *    묶음 전체를 바꾸면 도구마다 정책을 직접 적고, 되돌리면 줄을 삭제한다.
+ *    그룹 전체를 바꾸면 도구마다 정책을 직접 적고, 되돌리면 줄을 삭제한다.
  */
 export interface PermissionTool
 {
@@ -25,7 +25,7 @@ export const groupLabel = (kind: ToolKind, count: number): string => `${kind ===
 /** 도구 하나가 정한 정책. 정하지 않았으면 `undefined` 다 */
 export const storedPolicy = (policies: Policies, tool: string): ToolPolicy | undefined => (Object.hasOwn(policies, tool) ? policies[tool] : undefined);
 
-/** 패키지의 값. 모두 정하지 않았으면 `unset`, 정한 값이 모두 같으면 그 값, 아니면 `mixed`(정한 것과 정하지 않은 것이 섞여도 `mixed`) */
+/** 그룹의 값. 모두 정하지 않았으면 `unset`, 정한 값이 모두 같으면 그 값, 아니면 `mixed`(정한 것과 정하지 않은 것이 섞여도 `mixed`) */
 export const groupPolicy = (tools: ReadonlyArray<PermissionTool>, policies: Policies): ToolPolicy | "unset" | "mixed" =>
 {
     const values = new Set(tools.map((tool) => storedPolicy(policies, tool.name)));
@@ -34,7 +34,7 @@ export const groupPolicy = (tools: ReadonlyArray<PermissionTool>, policies: Poli
     return only.length === 0 ? "unset" : only.length === 1 ? (only[0] ?? "unset") : "mixed";
 };
 
-/** 묶음 전체의 바꿈. `policy` 를 비우면 줄을 삭제해 정하지 않은 상태로 되돌린다 */
+/** 그룹 전체를 바꾸는 요청. `policy` 를 비우면 줄을 삭제해 정하지 않은 상태로 되돌린다 */
 export const changesForGroup = (tools: ReadonlyArray<PermissionTool>, policy?: ToolPolicy): ReadonlyArray<ToolPermissionChange> =>
     tools.map((tool) => (policy === undefined ? { tool: tool.name } : { tool: tool.name, policy }));
 

@@ -5,7 +5,7 @@ import { Schema } from "effect";
  *
  * ⚠ **환경에는 좌표만 적는다**(owner · name · branch). 연결 · 토큰 · 사람은 적지 않는다. 저장소는 조직이 깃허브 앱을 설치하며 선택한 것이고,
  *    받는 토큰은 그 설치의 것이라 사람에 매이지 않는다. 사람의 깃허브 연결로 선택하면 환경 → 배포 → 프로젝트 → 들어온 사람마다 「봐도 되나」를
- *    따지게 되어 그 길을 막았다(`docs/decisions/2026-11-08-환경의-저장소는-조직이-설치한-깃허브-앱에서-선택하고-좌표만-적는다.md`).
+ *    따지게 되어 그 경로를 막았다(`docs/decisions/2026-11-08-환경의-저장소는-조직이-설치한-깃허브-앱에서-선택하고-좌표만-적는다.md`).
  * ⚠ **Managed Agents 의 `config` 에 섞지 않는다.** 우리 칸 `computer` 안에 둔다.
  * ⚠ 브랜치를 비우면 저장소의 기본 브랜치다. 이름 규칙은 깃허브와 git(`git check-ref-format`)의 것을 좁게 옮겼다.
  */
@@ -58,7 +58,7 @@ export interface RepositoryIssue
     readonly at: string;
 }
 
-/** 저장소 좌표의 고칠 곳. `at` 은 환경 안의 자리다 */
+/** 저장소 좌표의 고칠 곳. `at` 은 환경 안의 위치다 */
 export const repositoryIssues = (repository: RepositorySource | undefined): ReadonlyArray<RepositoryIssue> =>
 {
     if (repository === undefined)

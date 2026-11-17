@@ -8,13 +8,13 @@ import { inOrg, isOrgOwner, isParticipant, isTeamMember, visibilityOf, type Acto
  *
  * ⚠ **조직 사이의 격리는 여기서 하지 않는다.** DB 가 모든 읽기를 조직으로 좁히고, 다른 조직의 행은 없는 것으로 답한다. 이 함수들은
  *    이미 같은 조직의 행과 그 조직의 명부(`Roster`)만 받는다.
- * ⚠ **대화의 주인은 대화가 열린 자리가 정한다.** 채널의 스레드와 코디네이터의 채널 세션은 그 채널 것이라 그 채널을 볼 수 있는 사람이 모두
+ * ⚠ **대화의 주인은 대화가 열린 곳이 정한다.** 채널의 스레드와 코디네이터의 채널 세션은 그 채널 것이라 그 채널을 볼 수 있는 사람이 모두
  *    보고(Slack), DM 과 배포 없는 「최근 세션」은 연 사람 것이라 그 사람만 본다(ChatGPT). 사람 없이 열렸고 채널에도 서지 않은 세션(일정 ·
  *    웹훅 · 앱 이벤트로 실행한 배포의 세션)은 조직의 누구나 본다.
  * ⚠ **채널은 공개와 비공개다.** 공개 채널은 조직의 사람 누구나 보고, 비공개 채널은 구성원만 본다. 채널을 볼 수 있는 사람이 곧 그 채널의
  *    드라이브 공간을 읽을 수 있는 사람이라 드라이브의 `canRead` 도 `seesChannel` 을 호출한다.
  * ⚠ **조직의 소유자는 비공개 채널과 남의 DM 도 본다.** 10a 의 드라이브 규칙(소유자는 모든 공간을 읽는다)을 12b 는 바꾸지 않았다. 정해지면
- *    `isOrgOwner` 를 호출하는 두 자리만 고친다.
+ *    `isOrgOwner` 를 호출하는 두 곳만 고친다.
  * ⚠ 스레드는 채널의 메시지 하나라서 채널을 볼 수 있으면 스레드도 본다.
  */
 export type { ChannelVisibility } from "./team";
@@ -55,7 +55,7 @@ export const isChannelMember = (roster: Roster, channel: ChannelScope, actor: Ac
  * - 조직 밖의 이와 명부에 없는 채널은 보지 못한다.
  * - 조직의 소유자는 모든 채널을 본다.
  * - 사람은 공개 채널을 모두 보고, 비공개 채널은 구성원일 때만 본다.
- * - 에이전트는 공개 여부와 상관없이 구성원인 채널만 본다. 에이전트가 채널에 드는 길은 팀원이 되거나 초대받는 것이다.
+ * - 에이전트는 공개 여부와 상관없이 구성원인 채널만 본다. 에이전트가 채널에 드는 방법은 팀원이 되거나 초대받는 것이다.
  */
 export const seesChannel = (roster: Roster, actor: Actor, channel: ChannelScope): boolean =>
 {
@@ -94,12 +94,12 @@ export const canJoinChannel = (principal: Principal, channel: ChannelScope, rost
     && channelVisibility(roster, channel) === "public"
     && !isChannelMember(roster, channel, personActor(principal));
 
-/** 세션이 선 자리. 커널이 세션의 기록에서 찾아 넘긴다 */
+/** 세션이 선 곳. 커널이 세션의 기록에서 찾아 넘긴다 */
 export interface SessionSeat
 {
     /** 세션을 연 사람. 사람 없이 연 세션에는 없다 */
     readonly openedBy?: string;
-    /** 세션이 선 채널: 스레드의 채널 · 코디네이터의 채널 세션이 머리에 적은 채널 · 옛 프로젝트 스레드의 프로젝트 */
+    /** 세션이 선 채널: 스레드의 채널 · 코디네이터의 채널 세션이 헤더에 적은 채널 · 옛 프로젝트 스레드의 프로젝트 */
     readonly channel?: ChannelScope;
 }
 
@@ -138,7 +138,7 @@ export const sameAudience = (left: Audience, right: Audience): boolean =>
     }
 };
 
-/** 호출하는 쪽이 그 청중에 드는가. 시스템은 늘 든다 */
+/** 호출하는 쪽이 그 청중에 드는가. 시스템은 항상 든다 */
 export const inAudience = (principal: Principal, audience: Audience, roster: Roster): boolean =>
 {
     if (principal.kind === "system")

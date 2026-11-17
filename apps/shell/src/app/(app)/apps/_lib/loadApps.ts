@@ -16,7 +16,7 @@ import { readRoute } from "../../_lib/route";
 /**
  * 앱 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ 줄마다 읽던 연결(`GET /api/apps/:id/oauth`)은 서버가 한 번에 모아 읽는다(`Promise.all`). 연결을 읽지 못한 줄은 `connection` 이 `undefined` 이고 그 줄의 단추만 한 줄로 알린다.
+ * ⚠ 줄마다 읽던 연결(`GET /api/apps/:id/oauth`)은 서버가 한 번에 모아 읽는다(`Promise.all`). 연결을 읽지 못한 줄은 `connection` 이 `undefined` 이고 그 줄의 버튼만 한 줄로 알린다.
  * ⚠ 앱 목록 · 스토어 앱 · 앱 하나를 읽지 못하면 `undefined` 다. 화면이 한 줄로 알린다.
  */
 export interface InstalledAppRow

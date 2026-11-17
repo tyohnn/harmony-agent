@@ -19,7 +19,7 @@ const item = (
     label,
     base,
     icon: Building,
-    // 링크 요소는 앱이 넘기는 값이라 여기서는 자리만 채운다
+    // 링크 요소는 앱이 넘기는 값이라 여기서는 위치만 채운다
     render: { type: "a", props: {}, key: null } as unknown as AppShellNavItem["render"],
     ...(children === undefined ? {} : { children }),
 });
@@ -59,16 +59,16 @@ describe("켜진 항목", () =>
 });
 
 /**
- * 묶음 안의 항목.
+ * 그룹 안의 항목.
  *
  * ⚠ 아래 항목의 주소가 위 항목의 주소로 시작하지 않는다. 「실행」은 `/runs` 이지만 사람에게는 「에이전트」
- *    안의 일이고, 그 묶음은 주소가 아니라 `children` 이 말한다.
+ *    안의 일이고, 그 그룹은 주소가 아니라 `children` 이 말한다.
  */
 const NESTED = [
     [item("에이전트", "/agents", [item("실행", "/runs")]), item("스킬", "/skills")],
 ];
 
-describe("묶음 안의 항목", () =>
+describe("그룹 안의 항목", () =>
 {
     it("아래 항목도 켜진다 — 아래에 있다고 덜 켜지는 것이 아니다", () =>
     {
@@ -103,7 +103,7 @@ describe("묶음 안의 항목", () =>
         assert.deepStrictEqual(activeTrail(NESTED, "/login"), []);
     });
 
-    it("품지 않은 항목은 길에 끼지 않는다", () =>
+    it("품지 않은 항목은 경로에 끼지 않는다", () =>
     {
         assert.deepStrictEqual(activeTrail(NESTED, "/skills").map((each) => each.label), ["스킬"]);
     });

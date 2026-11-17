@@ -4,7 +4,7 @@ import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 앱이 배포를 실행하는 MCP Events 구독(8b). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱이 배포를 실행하는 MCP Events 구독(8b). `storeContract` 가 같은 그룹 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 

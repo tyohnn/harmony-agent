@@ -36,7 +36,7 @@ export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefaul
         {
             const sent = await clearLinkDefaultAction(row.key);
 
-            // ⚠ 이미 삭제됐으면(404) 서버가 다시 그린 목록만 본다. 그사이 다른 창에서 삭제했을 수 있다
+            // ⚠ 이미 삭제됐으면(404) 서버가 다시 그린 목록만 본다. 그사이 다른 탭에서 삭제했을 수 있다
             if (!sent.ok && sent.status !== 404)
             {
                 setError(sent.error);

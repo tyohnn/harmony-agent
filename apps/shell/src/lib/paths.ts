@@ -19,7 +19,7 @@ export type CustomizeView = "mine" | "store";
 
 const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
 
-/** 로그인 뒤 돌아갈 곳. 이 창 안의 경로만 받고 아니면 처음으로 간다(열린 넘겨주기를 막는다) */
+/** 로그인 뒤 돌아갈 곳. 이 셸 안의 경로만 받고 아니면 처음으로 간다(열린 넘겨주기를 막는다) */
 export const safeNext = (given: string | null | undefined): string =>
     given !== null && given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") && !given.startsWith("/login") ? given : "/sessions";
 
@@ -33,7 +33,7 @@ export const paths = {
     /** 개발자 콘솔. 사이드바의 「개발자 콘솔」이 간다 */
     console: (): string => CONSOLE,
     home: (): string => "/sessions",
-    /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
+    /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 셸 안의 경로만 받는다(`safeNext`) */
     login: (next?: string): string => (next === undefined ? "/login" : `/login?next=${enc(next)}`),
     /** 온보딩. 들어왔지만 어느 조직의 구성원도 아닐 때 이름과 첫 조직을 받는다 */
     welcome: (): string => "/welcome",
@@ -55,7 +55,7 @@ export const paths = {
     /** 계정 메뉴의 「항상 허용한 것」(2026-11-11)과 그 창구 */
     permissions: (): string => "/permissions",
     permissionRulesApi: (): string => "/api/me/permission-rules",
-    /** 초대 링크를 연 자리. 셸 밖이고 로그인하지 않아도 열린다 */
+    /** 초대 링크가 열리는 곳. 셸 밖이고 로그인하지 않아도 열린다 */
     invite: (token: string): string => `/invite/${enc(token)}`,
     /** 조직 만들기 */
     orgsApi: (): string => "/api/orgs",
@@ -126,7 +126,7 @@ export const paths = {
     githubApi: (): string => "/api/github",
     githubInstallApi: (): string => "/api/github/install",
     githubRepositoriesApi: (): string => "/api/github/repositories",
-    /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
+    /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 항목이 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
     drive: (): string => "/drive",
@@ -147,7 +147,7 @@ export const paths = {
                 return paths.driveDm(space.instanceId);
         }
     },
-    /** 들어온 사람과 그 배포의 DM 공간. 사람 번호는 주소에 싣지 않고 화면이 들어온 사람으로 채운다. 그래서 남의 DM 은 주소로 가리키지 못한다 */
+    /** 들어온 사람과 그 배포의 DM 공간. 사람 번호는 주소에 담지 않고 화면이 들어온 사람으로 채운다. 그래서 남의 DM 은 주소로 가리키지 못한다 */
     driveDm: (instanceId: string): string => `/drive/agents/${enc(instanceId)}/dm`,
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
@@ -157,7 +157,7 @@ export const paths = {
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
-    /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
+    /** 세션 하나의 태그(이름 · 보관 · 고정 · 삭제) */
     sessionApi: (id: string): string => `/api/sessions/${enc(id)}`,
     sessionThreadsApi: (id: string): string => `/api/sessions/${enc(id)}/threads`,
     sessionDoneApi: (id: string): string => `/api/sessions/${enc(id)}/done`,
@@ -169,7 +169,7 @@ export const paths = {
     /** 세션에 이어 말하는 창구 */
     messagesApi: (id: string): string => `/api/sessions/${enc(id)}/messages`,
     interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
-    /** 세션의 자리에 뜬 브라우저를 여는 창구(13b). 스트림 주소와 보기 키를 받는다 */
+    /** 세션의 자리에서 실행되는 브라우저를 여는 창구(13b). 스트림 주소와 보기 키를 받는다 */
     browserApi: (id: string): string => `/api/sessions/${enc(id)}/browser`,
     queueApi: (id: string, queueId: string): string => `/api/sessions/${enc(id)}/queue/${enc(queueId)}`,
     /** 백그라운드 작업 하나를 멈추는 창구 */
@@ -177,7 +177,7 @@ export const paths = {
     filesApi: (id: string): string => `/api/sessions/${enc(id)}/files`,
     fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
-    /** 입력칸의 `@` 후보. 배포를 주면 그 배포와의 DM 에서 끄지 않은 앱만 싣는다(주지 않으면 하모니) */
+    /** 입력칸의 `@` 후보. 배포를 주면 그 배포와의 DM 에서 끄지 않은 앱만 담는다(주지 않으면 하모니) */
     mentionsApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/mentions" : `/api/mentions?instance=${enc(instanceId)}`),
     /** 입력칸 「+」 메뉴의 커넥터 · 스킬(`GET`, 배포를 주지 않으면 하모니와의 DM)과 켜고 끄기(`PUT`) */
     togglesApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/me/toggles" : `/api/me/toggles?instance=${enc(instanceId)}`),
@@ -211,7 +211,7 @@ export const paths = {
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
     instanceApi: (id: string): string => `/api/instances/${enc(id)}`,
     instanceRunsApi: (id: string): string => `/api/instances/${enc(id)}/runs`,
-    /** 배포의 실행 기록이 바뀌었다는 신호(SSE). 화면이 그린 지문을 `since` 로 싣는다 */
+    /** 배포의 실행 기록이 바뀌었다는 신호(SSE). 화면이 그린 지문을 `since` 로 담아 보낸다 */
     instanceRunsChangesApi: (id: string, since: string): string => `/api/instances/${enc(id)}/runs/changes?since=${enc(since)}`,
     /** 환경의 목록과 만들기, 하나와 고치기 · 삭제, 보관하기 */
     environmentsApi: (): string => "/api/environments",
@@ -226,7 +226,7 @@ export const paths = {
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
     skillApi: (id: string): string => `/api/skills/${enc(id)}`,
     skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,
-    /** 스킬 버전의 파일 하나의 바이트. 글은 `text/plain` 으로 온다 */
+    /** 스킬 버전의 파일 하나의 바이트. 텍스트는 `text/plain` 으로 온다 */
     skillFileApi: (id: string, version: number, path: string): string => `/api/skills/${enc(id)}/versions/${version}/file?path=${enc(path)}`,
     /** 설치한 앱 하나와 삭제 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
@@ -249,7 +249,7 @@ export const paths = {
     appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
     /** 호출한 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
-    /** 내 묶음(`GET`)과 ZIP 업로드(`POST`), 버전 써 보기 · 검사 · 내기 */
+    /** 내 패키지(`GET`)와 ZIP 업로드(`POST`), 버전 써 보기 · 검사 · 내기 */
     /** 제출 하나와 상태 옮기기 */
     /** 스토어의 앱 탭과 앱 하나(`GET`) · 설치하기(`POST`) */
     storeAppsApi: (): string => "/api/store/apps",
@@ -271,7 +271,7 @@ export const paths = {
     appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,
     /** 연결을 모아 본다. `me` 는 호출한 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 턴이 쓰는 연결이다 */
     connectionsApi: (target: string): string => `/api/connections?for=${enc(target)}`,
-    /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 싣는 연결과 맺는 자리) */
+    /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 로드하는 연결과 맺는 화면) */
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
@@ -363,7 +363,7 @@ export interface NavItem
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「세션 찾기…」는 사이드바가 따로 그린다.
  * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트 · 앱은 메뉴 없이 한 화면이고 앱의 기본 앱 · 개발자 콘솔은 화면 위의 탭(`AppsTabs`)이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다).
- *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 패키지에만 선다.
+ *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 그룹에만 선다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
  *    서버에서 요소로 만들어 넘기면 직렬화되지 않는다.

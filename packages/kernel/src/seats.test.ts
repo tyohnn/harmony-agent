@@ -84,7 +84,7 @@ describe("자리의 폴더", () =>
 
 describe("세션의 작업 폴더", () =>
 {
-    it("배포의 세션은 머리의 자리에서 일하고, 머리에 자리가 없으면 그 세션의 자리를 다시 정한다", async () =>
+    it("배포의 세션은 헤더의 자리에서 일하고, 헤더에 자리가 없으면 그 세션의 자리를 다시 정한다", async () =>
     {
         const instanceId = await hireInLedger(config, "비서");
 
@@ -92,7 +92,7 @@ describe("세션의 작업 폴더", () =>
         expect((await placesOf(config, { id: "s2", instanceId, openedBy: "u2", header })).cwd).toBe(seatPlaces(`${instanceId}/dm:u2`)?.work);
     });
 
-    it("배포 없는 세션은 머리에 자리가 있어도 세션의 임시 폴더다", async () =>
+    it("배포 없는 세션은 헤더에 자리가 있어도 세션의 임시 폴더다", async () =>
     {
         expect((await placesOf(config, { id: "s3", header: { ...header, seat: "session/s3" } })).cwd).toMatch(/s3$/u);
     });

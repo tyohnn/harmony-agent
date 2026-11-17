@@ -4,7 +4,7 @@ export interface SessionRecord
 {
     readonly id: string;
     readonly tenantId: string;
-    /** 녹화와 같은 머리. 첫 메시지 · 모델 · 연 시각 · SDK 버전 · 실물인지 재생인지 */
+    /** 녹화와 같은 헤더. 첫 메시지 · 모델 · 연 시각 · SDK 버전 · 실물인지 재생인지 */
     readonly header: RecordingHeader;
     readonly title?: string;
     readonly archived: boolean;

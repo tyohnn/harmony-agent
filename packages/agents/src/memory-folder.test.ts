@@ -21,7 +21,7 @@ import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
 /**
- * 메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06, 사람의 결정). `memory/MEMORY.md` 는 핵심 메모리 그 자체이고 세션마다 늘 들어가며,
+ * 메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06, 사람의 결정). `memory/MEMORY.md` 는 핵심 메모리 그 자체이고 세션마다 항상 들어가며,
  * 다른 `memory/*.md` 는 frontmatter 의 `name` · `description` 만 목록으로 들어가고 본문은 에이전트가 필요할 때 연다.
  *
  * 명부: 배포 카피는 마케팅 팀 · 디자인 팀의 팀원이고 법무 팀에는 들지 않았다. 캠페인 프로젝트에는 세 팀이 참여하고 코디네이터는 마케팅팀장이다.
@@ -59,7 +59,7 @@ const nobody: Audience = { kind: "org" };
 
 const roots = (places: ReadonlyArray<MemoryPlace>): ReadonlyArray<string> => places.map((place) => place.root);
 
-describe("메모리 파일의 자리와 모양", () =>
+describe("메모리 파일의 위치와 모양", () =>
 {
     it("핵심 메모리는 `memory/MEMORY.md` 이고, 그 밖의 `memory/` 아래 .md 파일이 목록에 서는 메모리 파일이다", () =>
     {
@@ -71,7 +71,7 @@ describe("메모리 파일의 자리와 모양", () =>
         expect(isMemoryFile("drafts/memory/tone.md")).toBe(false);
     });
 
-    it("frontmatter 의 name · description 을 읽는다. 따옴표를 걷고, frontmatter 가 없으면 아무것도 읽지 않는다", () =>
+    it("frontmatter 의 name · description 을 읽는다. 따옴표를 없애고, frontmatter 가 없으면 아무것도 읽지 않는다", () =>
     {
         expect(frontmatterOf("---\nname: 말투\ndescription: \"보고서는 해요체\"\n---\n본문")).toEqual({ name: "말투", description: "보고서는 해요체" });
         expect(frontmatterOf("---\r\nname: 'tone'\r\ntype: feedback\r\n---\r\n")).toEqual({ name: "tone", type: "feedback" });
@@ -79,7 +79,7 @@ describe("메모리 파일의 자리와 모양", () =>
         expect(frontmatterOf("---\nname: 닫지 않음\n")).toBeUndefined();
     });
 
-    it("MEMORY.md 는 클로드 코드의 자동 메모리처럼 앞의 200줄 · 25,000바이트까지만 싣는다", () =>
+    it("MEMORY.md 는 클로드 코드의 자동 메모리처럼 앞의 200줄 · 25,000바이트까지만 담는다", () =>
     {
         const long = Array.from({ length: 250 }, (_, index) => `- ${index}`).join("\n");
 
@@ -101,7 +101,7 @@ describe("메모리 파일의 자리와 모양", () =>
     });
 });
 
-describe("세션에 넣는 메모리의 자리", () =>
+describe("세션에 넣는 메모리의 위치", () =>
 {
     it("프로젝트 채널의 대화는 프로젝트 → 그 프로젝트에 참여한 팀 가운데 이 에이전트가 속한 팀 → 에이전트 턴이다", () =>
     {
@@ -116,7 +116,7 @@ describe("세션에 넣는 메모리의 자리", () =>
         ]);
     });
 
-    it("공개 프로젝트에 참여한 비공개 팀은 그 프로젝트의 대화에 자리를 싣지 않아, 팀의 이름이 브리핑에 새지 않는다", () =>
+    it("공개 프로젝트에 참여한 비공개 팀은 그 프로젝트의 대화에 위치를 담지 않아, 팀의 이름이 브리핑에 새지 않는다", () =>
     {
         const hidden: Roster = { ...roster, teams: roster.teams.map((each) => (each.id === "design" ? { ...each, visibility: "private" as const } : each)) };
 
@@ -131,7 +131,7 @@ describe("세션에 넣는 메모리의 자리", () =>
         expect(roots(memoryPlaces(nobody, roster, "카피"))).toEqual(["/memories/agent"]);
     });
 
-    it("팀 자리는 이름이 아니라 슬러그로 호출한다. 이름이 같은 두 팀도 경로가 겹치지 않는다", () =>
+    it("팀 위치는 이름이 아니라 슬러그로 호출한다. 이름이 같은 두 팀도 경로가 겹치지 않는다", () =>
     {
         const twins: Roster = {
             ...roster,
@@ -147,7 +147,7 @@ describe("세션에 넣는 메모리의 자리", () =>
         expect(resolveMemoryPath(places, "/memories/team/마케팅-7d0e44/tone.md")).toMatchObject({ kind: "file", place: { space: { kind: "team", teamId: "busan" } } });
     });
 
-    it("메모리 도구의 경로를 그 자리의 공간과 `memory/` 아래 경로로 옮긴다. 이 세션에 없는 자리와 밖으로 나가는 경로는 받지 않는다", () =>
+    it("메모리 도구의 경로를 그 위치의 공간과 `memory/` 아래 경로로 옮긴다. 이 세션에 없는 위치와 밖으로 나가는 경로는 받지 않는다", () =>
     {
         const places = memoryPlaces(inCampaign, roster, "카피");
 
@@ -175,12 +175,12 @@ describe("세션에 넣는 메모리의 자리", () =>
     });
 });
 
-describe("세션에 넣는 메모리의 글", () =>
+describe("세션에 넣는 메모리의 텍스트", () =>
 {
     const places = memoryPlaces(inCampaign, roster, "카피");
     const [project, marketing, design, self] = places;
 
-    it("자리마다 MEMORY.md 본문과 다른 메모리 파일의 목록(경로 · name · description)을 차례대로 싣는다", () =>
+    it("위치마다 MEMORY.md 본문과 다른 메모리 파일의 목록(경로 · name · description)을 차례대로 담는다", () =>
     {
         const composed = composeMemory([
             { place: project as MemoryPlace, index: "- 마감은 11월 20일이다", files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 이유" }] },
@@ -197,7 +197,7 @@ describe("세션에 넣는 메모리의 글", () =>
         expect(composed.cut).toEqual([]);
     });
 
-    it("자리를 합쳐 몫을 넘지 않는다. 남은 자리에 몫을 고루 나누고, 줄인 것은 자리마다 적는다", () =>
+    it("위치를 합쳐 몫을 넘지 않는다. 남은 위치에 몫을 고루 나누고, 줄인 것은 위치마다 적는다", () =>
     {
         const big = "가나다라마바사 ".repeat(400);
         const composed = composeMemory([
@@ -212,13 +212,13 @@ describe("세션에 넣는 메모리의 글", () =>
         expect(composed.cut.some((each) => each.includes("/memories/team/디자인"))).toBe(true);
     });
 
-    it("자리가 없으면 아무것도 싣지 않는다", () =>
+    it("위치가 없으면 아무것도 담지 않는다", () =>
     {
         expect(composeMemory([], 2_000)).toEqual({ text: "", cut: [], tokens: 0 });
         expect(memoryGuide([])).toBe("");
     });
 
-    it("시스템 프롬프트의 안내는 자동 메모리 안내를 대신해 자리마다 무엇을 적는지와 MEMORY.md · frontmatter 의 규칙을 적는다", () =>
+    it("시스템 프롬프트의 안내는 자동 메모리 안내를 대신해 위치마다 무엇을 적는지와 MEMORY.md · frontmatter 의 규칙을 적는다", () =>
     {
         const guide = memoryGuide(places);
 

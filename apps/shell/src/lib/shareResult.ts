@@ -7,7 +7,7 @@ import type { WidgetSandbox } from "./appsApi";
 /**
  * 앱 화면 공유의 창구 답을 읽는 순수한 규칙(2026-11-10, 3a). 브라우저의 읽기(`sharesApi.ts`)와 서버의 읽기 · Server Action(`(app)/_lib/shareActions.ts`)이 함께 쓴다.
  *
- * ⚠ 실패하면 창구의 해요체 글을 그대로 돌려준다. DM · 비공개 채널의 화면은 확인이 필요하다는 답(`needsConfirm`)이, 조직이 공개 링크를 막았다는 답(`publicLinksOff`)이 따로 온다.
+ * ⚠ 실패하면 창구의 해요체 문구를 그대로 돌려준다. DM · 비공개 채널의 화면은 확인이 필요하다는 답(`needsConfirm`)이, 조직이 공개 링크를 막았다는 답(`publicLinksOff`)이 따로 온다.
  * ⚠ 공유한 화면의 복사본은 도메인의 Schema(`WidgetSnapshotSchema`)로 읽는다. 프레임(HTML)과 결과는 앱이 정한 값이라 화면에는 샌드박스 프록시 안에서만 넘긴다.
  * ⚠ 클라이언트 모듈(`"use client"`)의 값을 서버가 읽을 수 없어 이 모듈에 둔다.
  */
@@ -45,7 +45,7 @@ export type ShareResult<T> = { readonly ok: true; readonly value: T } | { readon
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 창구의 답을 읽지 못했을 때 자리마다 세우는 글 */
+/** 창구의 답을 읽지 못했을 때 위치마다 세우는 문구 */
 export const UNREAD = {
     state: "공유 정보를 불러오지 못했어요. 새로고침해 주세요.",
     share: "공유했는지 확인하지 못했어요. 새로고침해 주세요.",
@@ -57,7 +57,7 @@ export const UNREAD = {
 
 export const decodeShare = (value: unknown): WidgetShareView | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Share)(value));
 
-/** 창구의 답(상태 · 몸)을 값이 아직 읽히지 않은 갈래로 읽는다. 실패의 `reason` 이 확인 · 공개 링크 막힘을 가른다 */
+/** 창구의 답(상태 · 몸)을 값이 아직 읽히지 않은 종류로 읽는다. 실패의 `reason` 이 확인 · 공개 링크 막힘을 구분한다 */
 export const outcomeOf = (status: number, body: unknown): ShareResult<unknown> =>
 {
     if (status >= 200 && status < 300)
@@ -71,7 +71,7 @@ export const outcomeOf = (status: number, body: unknown): ShareResult<unknown> =
     return { ok: false, error, ...(reason === "needs-confirm" ? { needsConfirm: true as const } : reason === "public-links-off" ? { publicLinksOff: true as const } : {}) };
 };
 
-/** 성공한 답의 값을 읽는다. 모양이 다르면 `unread` 의 글로 실패한다 */
+/** 성공한 답의 값을 읽는다. 모양이 다르면 `unread` 의 문구로 실패한다 */
 export const shaped = <T>(got: ShareResult<unknown>, read: (value: unknown) => T | undefined, unread: string): ShareResult<T> =>
 {
     if (!got.ok)
@@ -89,7 +89,7 @@ export const sharedRowsOf = (value: unknown): ReadonlyArray<SharedRowView> | und
 
 export const publishedOf = (value: unknown): PublishedShare | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Published)(value));
 
-/** 공유한 화면 하나를 열 때 창구가 싣는 샌드박스 프록시. `sandboxOf`(`appsApi.ts`, 클라이언트 모듈)와 같은 모양으로 읽는다 */
+/** 공유한 화면 하나를 열 때 창구가 담는 샌드박스 프록시. `sandboxOf`(`appsApi.ts`, 클라이언트 모듈)와 같은 모양으로 읽는다 */
 const Sandbox = Schema.Struct({
     url: Schema.String,
     origin: Schema.String,

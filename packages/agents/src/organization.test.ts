@@ -30,7 +30,7 @@ const invitation = (patch: Partial<Invitation> = {}): Invitation => ({
 
 describe("조직 만들기", () =>
 {
-    it("조직 이름은 앞뒤 빈칸을 걷고 1자에서 40자까지 받는다", () =>
+    it("조직 이름은 앞뒤 빈칸을 없애고 1자에서 40자까지 받는다", () =>
     {
         expect(organizationName("  새 조직 ")).toEqual({ kind: "ok", name: "새 조직" });
         expect(organizationName("   ")).toEqual({ kind: "empty" });

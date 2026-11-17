@@ -14,7 +14,7 @@ const returned = (toolUseId: string): SessionEvent => ({ kind: "tool.returned", 
 
 describe("서버가 그린 값을 다시 읽을 때", () =>
 {
-    it("말 · 글 · 보통 도구 호출은 세지 않는다", () =>
+    it("말 · 텍스트 · 보통 도구 호출은 세지 않는다", () =>
     {
         expect(serverDrawnSignal([said, { kind: "assistant.text", text: "네", messageId: "m-1", index: 0 }, called("t-1", "Read"), returned("t-1")])).toBe(0);
     });

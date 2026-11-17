@@ -61,7 +61,7 @@ describe("에이전트 수치", () =>
         expect(sumCounts([{ Read: 1, Bash: 3 }, { Read: 4 }])).toEqual([["Read", 5], ["Bash", 3]]);
     });
 
-    it("그림의 재료는 상위 묶음 밖을 기타로 합치고 작은 묶음을 앞에 둔다", () =>
+    it("그림의 재료는 상위 그룹 밖을 기타로 합치고 작은 그룹을 앞에 둔다", () =>
     {
         const sessions = ["a", "a", "a", "b", "b", "c", "d"].map((agentId) => row({ agentId }));
         const data = chartData(dailySeries(sessions, (session) => session.agentId ?? "", NOW, 3), (key) => key.toUpperCase(), 2);

@@ -11,7 +11,7 @@ import { flushSession, startInstanceSession, startSession } from "./sessions";
 import { tempRoot } from "./testing/root";
 
 /**
- * 세션이 어느 설정으로 실행됐는지(13단계의 남은 몫). 배포의 세션은 열 때 그 컴퓨터가 뜬 설정의 지문과 뜬 때를 세션의 머리에 남기고, 세션의
+ * 세션이 어느 설정으로 실행됐는지(13단계의 남은 몫). 배포의 세션은 열 때 그 컴퓨터가 실행된 설정의 지문과 실행한 때를 세션의 헤더에 남기고, 세션의
  * 요약(사이드 패널의 환경 줄)이 그것과 그 배포의 컴퓨터가 지금도 그 설정인지를 준다. 세션은 녹화 없이 열어 곧 멈춘다.
  */
 const temp = tempRoot("kernel-session-spec-");
@@ -54,7 +54,7 @@ const open = async (deployment: string): Promise<string> =>
 
 describe("세션이 실행된 설정", () =>
 {
-    it("배포의 세션은 열 때 그 컴퓨터가 뜬 설정의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때를 머리에 남기고, 배포 없는 세션은 남기지 않는다", async () =>
+    it("배포의 세션은 열 때 그 컴퓨터가 실행된 설정의 지문(설정 텍스트의 SHA-256 앞 12자리)과 실행한 때를 헤더에 남기고, 배포 없는 세션은 남기지 않는다", async () =>
     {
         const deployment = await deploy("지문", await made("지문의 환경"));
         const computer = await config.store.getComputer(config.tenantId, deployment);
@@ -68,7 +68,7 @@ describe("세션이 실행된 설정", () =>
         expect((await config.store.getSession(config.tenantId, bare.id))?.header.computer).toBeUndefined();
     });
 
-    it("배포가 다른 환경을 가리켜도 다시 띄우기 전에 연 세션은 기록의 환경과 머리에 컴퓨터가 뜬 옛 환경과 그 지문을 적고, 다시 띄운 뒤에 연 세션은 새 환경과 새 지문을 적는다", async () =>
+    it("배포가 다른 환경을 가리켜도 다시 시작하기 전에 연 세션은 기록의 환경과 헤더에 컴퓨터가 실행된 옛 환경과 그 지문을 적고, 다시 시작한 뒤에 연 세션은 새 환경과 새 지문을 적는다", async () =>
     {
         const first = await made("처음 환경");
         const next = await made("옮겨 갈 환경");
@@ -91,11 +91,11 @@ describe("세션이 실행된 설정", () =>
         expect(after?.header.computer?.spec).not.toBe(before?.header.computer?.spec);
     });
 
-    it("컴퓨터가 뜬 환경이 삭제됐으면 세션 기록의 환경은 배포가 가리키는 환경이고 사이드 패널은 그 환경을 보인다", async () =>
+    it("컴퓨터가 실행된 환경이 삭제됐으면 세션 기록의 환경은 배포가 가리키는 환경이고 사이드 패널은 그 환경을 보인다", async () =>
     {
         const gone = await made("삭제할 환경");
         const kept = await made("남는 환경");
-        const deployment = await deploy("뜬 환경을 잃는 배포", gone);
+        const deployment = await deploy("실행된 환경을 잃는 배포", gone);
 
         await setDeploymentEnvironment(deployment, kept, config);
 
@@ -108,7 +108,7 @@ describe("세션이 실행된 설정", () =>
         expect((await sessionSummary(sessionId, config))?.environment).toMatchObject({ id: kept, name: "남는 환경" });
     });
 
-    it("세션의 요약은 환경의 이름과, 배포의 세션이면 연 때의 지문 · 뜬 때와 그 배포의 컴퓨터가 지금도 그 설정인지 준다(새 설정으로 다시 띄우면 지난 세션은 지난 설정이다)", async () =>
+    it("세션의 요약은 환경의 이름과, 배포의 세션이면 연 때의 지문 · 실행한 때와 그 배포의 컴퓨터가 지금도 그 설정인지 준다(새 설정으로 다시 시작하면 지난 세션은 지난 설정이다)", async () =>
     {
         const environmentId = await made("요약의 환경");
         const deployment = await deploy("요약", environmentId);

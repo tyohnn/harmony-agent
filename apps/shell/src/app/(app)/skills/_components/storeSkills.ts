@@ -60,11 +60,11 @@ export const STORE_SORTS: ReadonlyArray<{ readonly value: StoreSort; readonly la
     { value: "name", label: "이름" },
 ];
 
-/** 탐색의 첫 화면에서 묶음마다 보이는 줄 수. 「모두 보기」는 그 묶음 전체다 */
+/** 탐색의 첫 화면에서 그룹마다 보이는 줄 수. 「모두 보기」는 그 그룹 전체다 */
 export const EXPLORE_LIMIT = 6;
 
 /**
- * 스킬이 든 앱마다 한 줄이다(실물 Claude 의 카드도 스킬 묶음 하나다). 줄의 이름은 앱 이름이고, 설명은 앱의 설명(없으면 첫 스킬의 설명)이다.
+ * 스킬이 든 앱마다 한 줄이다(실물 Claude 의 카드도 스킬 그룹 하나다). 줄의 이름은 앱 이름이고, 설명은 앱의 설명(없으면 첫 스킬의 설명)이다.
  * 스킬이 없는 앱은 줄이 없다. 앱의 차례를 지킨다.
  */
 export const expandSkills = (apps: ReadonlyArray<StoreAppSource>): ReadonlyArray<StoreSkill> =>
@@ -101,7 +101,7 @@ export const expandStandalone = (rows: ReadonlyArray<{ readonly id: string; read
         publishedAt: row.publishedAt,
     }));
 
-/** 정렬은 새 목록을 준다. 같은 값이면 이름 차례를 따라 늘 같은 순서로 선다 */
+/** 정렬은 새 목록을 준다. 같은 값이면 이름 차례를 따라 항상 같은 순서로 선다 */
 export const sortSkills = (skills: ReadonlyArray<StoreSkill>, sort: StoreSort): ReadonlyArray<StoreSkill> =>
     [...skills].sort((left, right) =>
     {
@@ -117,7 +117,7 @@ export const sortSkills = (skills: ReadonlyArray<StoreSkill>, sort: StoreSort): 
         return gap === 0 ? byName : gap;
     });
 
-/** 탐색의 첫 화면의 두 묶음: 「새 Skills」(최근 게시 턴)와 「가장 많이 설치된 Skills」(설치 턴). `more` 는 줄이 한도를 넘어 「모두 보기」가 서는지다 */
+/** 탐색의 첫 화면의 두 그룹: 「새 Skills」(최근 게시 턴)와 「가장 많이 설치된 Skills」(설치 턴). `more` 는 줄이 한도를 넘어 「모두 보기」가 서는지다 */
 export const exploreSections = (skills: ReadonlyArray<StoreSkill>): ReadonlyArray<{ readonly key: "new" | "popular"; readonly title: string; readonly all: ReadonlyArray<StoreSkill> }> => [
     { key: "new", title: "새 스킬", all: sortSkills(skills, "recent") },
     { key: "popular", title: "가장 많이 설치된 스킬", all: sortSkills(skills, "installs") },

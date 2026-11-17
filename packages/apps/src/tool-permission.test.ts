@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { agentChoiceWidens, gateOfTools, narrowToolPolicy, orgLimitOf, orgLimitText, toolKind, type AgentChoice, type ToolKind, type ToolPolicy } from "./tool-permission";
 
-describe("도구 권한: 읽기와 쓰기 가르기", () =>
+describe("도구 권한: 읽기와 쓰기 구분", () =>
 {
     it("readOnlyHint 가 참인 도구만 읽기이고, 힌트가 없거나 거짓이면 쓰기다", () =>
     {
@@ -53,7 +53,7 @@ describe("도구 권한: 조직 한계 × 에이전트 선택", () =>
     });
 });
 
-describe("도구 권한: 세션에 싣는 갈래", () =>
+describe("도구 권한: 세션에 담는 종류", () =>
 {
     const tools = [
         { name: "search", annotations: { readOnlyHint: true } },
@@ -67,12 +67,12 @@ describe("도구 권한: 세션에 싣는 갈래", () =>
         expect(gateOfTools(tools, {})).toEqual({ allow: ["search", "list"], ask: [], block: [] });
     });
 
-    it("조직이 정한 도구는 갈래대로 놓인다: 쓰기도 허용하면 묻지 않고, 읽기도 막거나 묻게 할 수 있다", () =>
+    it("조직이 정한 도구는 종류대로 배치된다: 쓰기도 허용하면 묻지 않고, 읽기도 막거나 묻게 할 수 있다", () =>
     {
         expect(gateOfTools(tools, { create: "allow", search: "ask", list: "block", delete: "block" })).toEqual({ allow: ["create"], ask: ["search"], block: ["delete", "list"] });
     });
 
-    it("정하지 않은 쓰기를 승인 필요로 정하면 묻기로 놓인다", () =>
+    it("정하지 않은 쓰기를 승인 필요로 정하면 묻기로 배치된다", () =>
     {
         expect(gateOfTools(tools, { delete: "ask" }).ask).toEqual(["delete"]);
     });
@@ -91,15 +91,15 @@ describe("도구 권한: 에이전트 화면에 보일 조직 한계", () =>
         expect(orgLimitOf({ a: "allow", b: "ask", c: "block", d: "ask" })).toEqual({ ask: 2, block: 1 });
     });
 
-    it("조직 한계 문구는 늘 묻기와 끄기가 있을 때만 선다", () =>
+    it("조직 한계 문구는 항상 묻기와 끄기가 있을 때만 선다", () =>
     {
         expect(orgLimitText({ ask: 0, block: 0 })).toBeUndefined();
-        expect(orgLimitText({ ask: 2, block: 0 })).toBe("조직: 늘 묻기 2");
+        expect(orgLimitText({ ask: 2, block: 0 })).toBe("조직: 항상 묻기 2");
         expect(orgLimitText({ ask: 0, block: 1 })).toBe("조직: 끄기 1");
-        expect(orgLimitText({ ask: 1, block: 3 })).toBe("조직: 늘 묻기 1 · 끄기 3");
+        expect(orgLimitText({ ask: 1, block: 3 })).toBe("조직: 항상 묻기 1 · 끄기 3");
     });
 
-    it("한계에 승인 필요나 막기가 하나라도 있으면 에이전트는 늘 허용으로 넓히지 못하고, 나머지 선택은 늘 열려 있다", () =>
+    it("한계에 승인 필요나 막기가 하나라도 있으면 에이전트는 항상 허용으로 넓히지 못하고, 나머지 선택은 항상 열려 있다", () =>
     {
         expect(agentChoiceWidens("always_allow", { ask: 1, block: 0 })).toBe(true);
         expect(agentChoiceWidens("always_allow", { ask: 0, block: 2 })).toBe(true);

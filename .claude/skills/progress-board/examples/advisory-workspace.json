@@ -28,7 +28,7 @@
     {
       "name": "CI",
       "state": "skipped",
-      "detail": "GitHub Actions 결제가 막혀 러너가 뜨지 않음"
+      "detail": "GitHub Actions 결제가 막혀 러너가 실행되지 않음"
     },
     {
       "name": "규약 점검",

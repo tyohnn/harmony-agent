@@ -17,13 +17,13 @@ import { paths } from "@/lib/paths";
 /**
  * DM 스레드의 화면 조각(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
- * - 본문: 에이전트가 `thread.open` 으로 연 자리의 스레드 카드(`ThreadCards`), 사람이 답에서 연 스레드의 「답글 n개」와 「스레드에서 답하기」(`ReplyThreads`, 대화 상자는 `useStartThread` 하나).
+ * - 본문: 에이전트가 `thread.open` 으로 연 위치의 스레드 카드(`ThreadCards`), 사람이 답에서 연 스레드의 「답글 n개」와 「스레드에서 답하기」(`ReplyThreads`, 대화 상자는 `useStartThread` 하나).
  * - 오른쪽 「스레드」 사이드 패널: 내 답변 대기 중 · 진행 중 · 해결됨(`ThreadPanel`). 해결됨은 접혀 선다.
- * - 세션 머리: DM 의 「스레드 n」, 스레드 화면의 DM 으로 돌아가기와 「완료하기」(`DmHeaderExtra` · `ThreadBar`).
+ * - 세션 헤더: DM 의 「스레드 n」, 스레드 화면의 DM 으로 돌아가기와 「완료하기」(`DmHeaderExtra` · `ThreadBar`).
  *
  * ⚠ 스레드 목록은 서버가 읽어 넘기고(`sessions/_lib/loadSession.ts`), 스레드를 열고 · 보내고 · 끝내는 이벤트가 올 때 세션 화면이 `router.refresh()` 로 서버가 다시 읽게 한다
  *    (`lib/sessionRefresh.ts`). 이벤트마다 읽지 않는다.
- * ⚠ 묶음 · 카드 · 답글 수를 가리는 규칙은 `lib/dmThreads.ts` 에 있다. 여기서는 그 결과를 그리기만 한다.
+ * ⚠ 그룹 · 카드 · 답글 수를 가리는 규칙은 `lib/dmThreads.ts` 에 있다. 여기서는 그 결과를 그리기만 한다.
  */
 function StatusIcon({ thread }: { readonly thread: Pick<DmThreadRow, "done" | "status"> | undefined })
 {
@@ -148,7 +148,7 @@ function ThreadRow({ thread }: { readonly thread: DmThreadRow })
         <li>
             <Link href={paths.session(thread.id)} className="flex flex-col gap-0.5 rounded-md px-3 py-2 hover:bg-muted">
                 <span className="flex min-w-0 items-center gap-2">
-                    {/* ⚠ 상태는 묶음 제목이 이미 말해서 줄의 아이콘은 읽지 않는다 */}
+                    {/* ⚠ 상태는 그룹 제목이 이미 말해서 줄의 아이콘은 읽지 않는다 */}
                     <span aria-hidden className="flex"><StatusIcon thread={thread} /></span>
                     <span className="min-w-0 truncate">{thread.title}</span>
                     {thread.replies === 0 ? null : <span className="ml-auto shrink-0 text-[length:var(--ui-text-xs)] tabular-nums text-muted-foreground">{`답글 ${thread.replies}개`}</span>}
@@ -194,7 +194,7 @@ export function ThreadPanel({ threads }: { readonly threads: ReadonlyArray<DmThr
         );
 }
 
-/** 스레드 화면의 머리에 서는 DM 으로 돌아가기와 「완료하기」. 끝내지 못하면 그 자리에 알린다 */
+/** 스레드 화면의 헤더에 서는 DM 으로 돌아가기와 「완료하기」. 끝내지 못하면 그 위치에 알린다 */
 export function ThreadBar({ threadId, parent, done }: { readonly threadId: string; readonly parent: string; readonly done: boolean })
 {
     const [completing, setCompleting] = useState(false);
@@ -231,7 +231,7 @@ export function ThreadBar({ threadId, parent, done }: { readonly threadId: strin
     );
 }
 
-/** 세션 머리에 서는 DM 의 조각. DM 이면 「스레드 n」, DM 스레드면 돌아가기와 「완료하기」, 그 밖이면 아무것도 없다 */
+/** 세션 헤더에 서는 DM 의 조각. DM 이면 「스레드 n」, DM 스레드면 돌아가기와 「완료하기」, 그 밖이면 아무것도 없다 */
 export function DmHeaderExtra({ kind, threadId, threadCount, threadsOpen, done, onToggleThreads }: {
     readonly kind: DmKind;
     readonly threadId: string;

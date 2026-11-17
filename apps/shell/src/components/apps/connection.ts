@@ -1,9 +1,9 @@
 /**
- * 앱의 OAuth 연결을 화면에 어떻게 세울지(7b-2). 연결 상태 · 다시 연결해야 하는 이유 · 콜백에서 돌아온 결과를 배지 · 한 줄 · 단추로 옮긴다.
+ * 앱의 OAuth 연결을 화면에 어떻게 세울지(7b-2). 연결 상태 · 다시 연결해야 하는 이유 · 콜백에서 돌아온 결과를 배지 · 한 줄 · 버튼으로 옮긴다.
  *
  * ⚠ 지켜지지 않는 앱(`protected: false`)에는 아무것도 세우지 않는다. 연결할 것이 없다.
  * ⚠ 콜백의 결과는 주소의 `app-connect=<앱>:<결과>` 로 돌아온다. 그 앱의 것일 때만 읽는다.
- * ⚠ 그 연결을 맺고 끊을 수 없는 사람(`manageable: false`, 조직 전체 연결을 보는 구성원 등)에게는 상태만 보이고 단추를 세우지 않는다.
+ * ⚠ 그 연결을 맺고 끊을 수 없는 사람(`manageable: false`, 조직 전체 연결을 보는 구성원 등)에게는 상태만 보이고 버튼을 세우지 않는다.
  * ⚠ 앱이 `openai/profile` 도구를 두었으면 연결됨 옆에 그 계정의 이름을 한 줄로 세운다(「김하나 계정」). 계정이 여럿인 사람이 어느 계정인지 안다.
  * ⚠ 범위가 모자란 도구가 있어도 연결됨이다(2026-11-06 에 다시 정함). 모자란 범위가 있으면 「권한 더 받기」를 함께 세운다. 누르면 받은 범위와
  *    모자란 범위를 합쳐 다시 인가하고, 그 도구만 다시 쓸 수 있게 된다.
@@ -31,7 +31,7 @@ export interface ConnectionInfo
     readonly blockedTools?: ReadonlyArray<string>;
 }
 
-/** 연결 하나를 읽는 창구(`GET /api/apps/[id]/oauth`)의 답. 표 · 상세의 버전 · 연결 단추가 이 하나를 나눠 쓴다 */
+/** 연결 하나를 읽는 창구(`GET /api/apps/[id]/oauth`)의 답. 표 · 상세의 버전 · 연결 버튼이 이 하나를 나눠 쓴다 */
 export const ConnectionInfoSchema = Schema.Struct({
     state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
     protected: Schema.Boolean,
@@ -50,7 +50,7 @@ export interface ConnectionCopy
     readonly tone: "outline" | "secondary" | "destructive";
     /** 다시 연결해야 하는 이유이나 콜백에서 실패한 이유. 없으면 서지 않는다 */
     readonly note?: string;
-    /** 누를 단추. 맺고 끊을 수 없는 사람에게는 없다 */
+    /** 누를 버튼. 맺고 끊을 수 없는 사람에게는 없다 */
     readonly action?: "connect" | "reconnect" | "disconnect";
     readonly actionLabel?: string;
     /** 범위가 모자랄 때 함께 세우는 「권한 더 받기」. 맺고 끊을 수 없는 사람에게는 없다 */
@@ -112,7 +112,7 @@ export const callbackResult = (search: string, appId: string): string | undefine
     return value?.startsWith(prefix) === true ? value.slice(prefix.length) : undefined;
 };
 
-/** 화면에 세울 배지 · 한 줄 · 단추. 지켜지지 않는 앱이면 `undefined` 다 */
+/** 화면에 세울 배지 · 한 줄 · 버튼. 지켜지지 않는 앱이면 `undefined` 다 */
 export const connectionCopy = (info: ConnectionInfo, callback?: string): ConnectionCopy | undefined =>
 {
     if (!info.protected)
@@ -157,9 +157,9 @@ export const returnPath = (pathname: string, search: string): string =>
     return rest === "" ? pathname : `${pathname}?${rest}`;
 };
 
-/** 로그인(OAuth) 단추를 세울지. 키만 받는 앱이면 세우지 않는다. 이미 연결했으면 「연결 끊기」라 늘 선다 */
+/** 로그인(OAuth) 버튼을 세울지. 키만 받는 앱이면 세우지 않는다. 이미 연결했으면 「연결 끊기」라 항상 선다 */
 export const showsLogin = (info: ConnectionInfo): boolean => info.state === "connected" || (info.methods ?? ["oauth"]).includes("oauth");
 
-/** 키 단추의 글. 키를 받지 않는 앱이면 `undefined` 다. 키로 연결했으면 바꾸기다 */
+/** 키 버튼의 문구. 키를 받지 않는 앱이면 `undefined` 다. 키로 연결했으면 바꾸기다 */
 export const keyAction = (info: ConnectionInfo): string | undefined =>
     !(info.methods ?? []).includes("api_key") ? undefined : info.state === "connected" && info.method === "api_key" ? CONNECTION_LABELS.changeKey : info.state === "connected" ? undefined : CONNECTION_LABELS.key;

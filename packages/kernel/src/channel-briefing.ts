@@ -11,24 +11,24 @@ import { placedMemory, sessionPlaces } from "./memory-context";
 import { spaceId } from "./system-tools/drive";
 
 /**
- * 채널 세션들의 턴에 붙일 브리핑을 모은다(10c). 글을 짜는 규칙은 도메인의 `composeBriefing` · `composeChannelBriefing` 이 갖고, 여기서는
+ * 채널 세션들의 턴에 붙일 브리핑을 모은다(10c). 텍스트를 짜는 규칙은 도메인의 `composeBriefing` · `composeChannelBriefing` 이 갖고, 여기서는
  * DB 와 채널 공간에서 재료를 읽어 넘긴다.
  *
  * - **스레드 세션**: 채널(목적 포함) · 메모리 · 스레드의 말 · 위임. 코디네이터가 전한 말(`thread.send` · `thread.open`)로 시작한 턴이면
  *   누가 전했는지와 사슬을 더한다(10c-4).
- * - **코디네이터의 채널 세션(10c-5)**: 첫 턴과 압축 뒤 첫 턴은 채널(목적 포함) · 메모리를 싣고, 턴마다 받은 말(사람이 채널에
- *   남긴 말이면 그 사람, `coordinator.send` 면 보낸 이)과 답이 설 스레드, 아직 실리지 않은 스레드 끝 알림을 싣는다.
- * - **메모리(2026-11-06)**: 채널 요약과 날짜별 일지를 걷은 자리다. 프로젝트 채널은 프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트, 팀 채널은 팀 →
- *   에이전트의 `MEMORY.md` 와 다른 메모리 파일의 목록을 그 세션의 자격으로 읽어 싣는다(`memory-context.ts`).
+ * - **코디네이터의 채널 세션(10c-5)**: 첫 턴과 압축 뒤 첫 턴은 채널(목적 포함) · 메모리를 담고, 턴마다 받은 말(사람이 채널에
+ *   남긴 말이면 그 사람, `coordinator.send` 면 보낸 이)과 답이 설 스레드, 아직 담기지 않은 스레드 끝 알림을 담는다.
+ * - **메모리(2026-11-06)**: 채널 요약과 날짜별 일지를 없앤 곳이다. 프로젝트 채널은 프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트, 팀 채널은 팀 →
+ *   에이전트의 `MEMORY.md` 와 다른 메모리 파일의 목록을 그 세션의 자격으로 읽어 담는다(`memory-context.ts`).
  *
- * ⚠ **채널의 상태를 싣는 턴(스레드의 첫 턴 · 채널 세션의 첫 턴과 압축 뒤 첫 턴)에는 이 채널 공간에 공유받은 파일도 싣는다.** 드라이브 API 의
- *    목록을 그 세션의 자격으로 호출해 받으므로, 그 대화의 청중이 읽지 못하는 파일은 싣지 않는다(공유 판정 그대로, 2026-11-06). 몫과 넘칠 때 먼저 빼는
+ * ⚠ **채널의 상태를 담는 턴(스레드의 첫 턴 · 채널 세션의 첫 턴과 압축 뒤 첫 턴)에는 이 채널 공간에 공유받은 파일도 담는다.** 드라이브 API 의
+ *    목록을 그 세션의 자격으로 호출해 받으므로, 그 대화의 청중이 읽지 못하는 파일은 담지 않는다(공유 판정 그대로, 2026-11-06). 몫과 넘칠 때 먼저 빼는
  *    것은 도메인이 정한다.
  * ⚠ **첫 차례인지는 그 세션의 사람의 메시지(`user.said`) 수로 정한다.** 지금 턴의 말은 이미 이벤트에 있으므로, 둘 이상이면 바로 앞 말의
- *    시각 뒤에 다른 세션에 새로 온 말만 싣는다. 그래서 스레드에 둘째로 멘션된 에이전트도 첫 턴에 앞선 말을 모두 받는다.
+ *    시각 뒤에 다른 세션에 새로 온 말만 담는다. 그래서 스레드에 둘째로 멘션된 에이전트도 첫 턴에 앞선 말을 모두 받는다.
  * ⚠ 배포가 연 세션에만 붙인다. 배포 없는 코디네이터 v0 은 더 꺼내 볼 도구가 없다.
  * ⚠ 브리핑은 모델 입력 앞에 붙고 사람의 메시지는 그대로다. 재생은 같은 말로 차례를 맞추고 브리핑은 지금의 DB 로 다시 짓는다. 전한 말의
- *    글에도 이름 · 번호를 넣지 않고 꼬리표와 브리핑에만 실어서 재생이 같은 말로 녹화를 찾는다.
+ *    본문에도 이름 · 번호를 넣지 않고 태그와 브리핑에만 담아서 재생이 같은 말로 녹화를 찾는다.
  */
 export interface BriefingSession
 {
@@ -37,7 +37,7 @@ export interface BriefingSession
     readonly events: ReadonlyArray<{ readonly at: number; readonly event: SessionEvent }>;
 }
 
-/** 브리핑의 「채널」. 목적은 채널의 상태를 싣는 턴에만 읽어 넘긴다(적은 적 없는 지난 채널은 그때 캔버스에서 옮긴다) */
+/** 브리핑의 「채널」. 목적은 채널의 상태를 담는 턴에만 읽어 넘긴다(적은 적 없는 지난 채널은 그때 캔버스에서 옮긴다) */
 const briefingChannel = (info: ChannelInfo, purpose?: string): BriefingChannel => ({
     key: info.key,
     name: info.name,
@@ -65,7 +65,7 @@ const memoryOf = async (sessionId: string, instanceId: string, config: KernelCon
 const openingOf = (session: BriefingSession): Extract<SessionEvent, { kind: "user.said" }> | undefined =>
     [...session.events].reverse().map(({ event }) => event).find((event): event is Extract<SessionEvent, { kind: "user.said" }> => event.kind === "user.said");
 
-/** 꼬리표를 브리핑의 받은 말로 옮긴다. 보낸 스레드가 있으면 그 제목을 찾아 싣는다 */
+/** 태그를 브리핑의 받은 말로 옮긴다. 보낸 스레드가 있으면 그 제목을 찾아 담는다 */
 const receivedOf = async (relay: Relay, info: ChannelInfo, config: KernelConfig): Promise<ReceivedRelay> =>
 {
     const root = relay.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, relay.threadId);

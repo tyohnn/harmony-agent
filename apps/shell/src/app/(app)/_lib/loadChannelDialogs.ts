@@ -17,12 +17,12 @@ import { choiceFrom, type Params } from "@/lib/urlState";
 import { readRoute } from "./route";
 
 /**
- * 채널의 창(팀 정보 · 참여자 · 프로젝트 설정 · 연결)은 주소에 두고, 서버가 연 창의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
+ * 채널의 다이얼로그(팀 정보 · 참여자 · 프로젝트 설정 · 연결)은 주소에 두고, 서버가 연 다이얼로그의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
  *
- * - 팀: `?details=info|members|settings` 가 팀 정보 창과 처음 선택할 탭이다. 창 안에서 탭을 옮겨도 다시 읽지 않게 창을 열 때 탭 셋의 값을 함께 읽는다.
+ * - 팀: `?details=info|members|settings` 가 팀 정보 다이얼로그와 처음 선택할 탭이다. 다이얼로그 안에서 탭을 옮겨도 다시 읽지 않게 다이얼로그를 열 때 탭 셋의 값을 함께 읽는다.
  * - 프로젝트: `?people=1`(참여자) · `?settings=1`(프로젝트 설정) · `?connections=1`(연결: 켜기와 연결). 마지막은 인가 서버에 다녀와 돌아오는 주소이기도 하다.
  *
- * ⚠ 읽지 못한 값은 `undefined` 이고 창은 그 조각에 「읽지 못했어요」를 세운다. 배포 목록은 읽지 못하면 비어 있다.
+ * ⚠ 읽지 못한 값은 `undefined` 이고 다이얼로그는 그 조각에 「읽지 못했어요」를 세운다. 배포 목록은 읽지 못하면 비어 있다.
  */
 export const TEAM_DETAILS_TABS = ["info", "members", "settings"] as const;
 
@@ -39,12 +39,12 @@ export interface TeamDialogValues
     readonly connections: Sent<ConnectionListing>;
 }
 
-/** 팀 정보 창. 닫혀 있으면 아무것도 읽지 않는다 */
+/** 팀 정보 다이얼로그. 닫혀 있으면 아무것도 읽지 않는다 */
 export type TeamDialogs = { readonly details: undefined } | ({ readonly details: TeamDetailsTab } & TeamDialogValues);
 
 export interface ProjectDialogs
 {
-    /** 참여자 창이 열렸으면 초대할 수 있는 배포 */
+    /** 참여자 다이얼로그가 열렸으면 초대할 수 있는 배포 */
     readonly people?: ReadonlyArray<InstanceChoice>;
     readonly settings?: { readonly purpose: ChannelPurpose | undefined };
     readonly connections?: { readonly toggles: ChannelToggles | undefined; readonly listed: Sent<ConnectionListing> };

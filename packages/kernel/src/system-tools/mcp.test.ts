@@ -11,8 +11,8 @@ import { defineTool, mcpToolName, type SystemTool } from "./registry";
 import { openSystemTurn, type OpenedSystemTurn } from "./remote";
 
 /**
- * 시스템 도구의 `os` 서버(실행 구조 C-2). 실물 클로드 코드처럼 MCP 클라이언트를 실행기의 연결 자리에 붙여(`link.ts`), 받는 도구 목록과 도구를 호출한 답,
- * 훅으로 알린 호출만 받는 판정을 잰다. 연결은 줄마다 JSON 이라 말을 JSON 으로 옮겼다 다시 읽어 넘긴다. 모델은 호출하지 않는다.
+ * 시스템 도구의 `os` 서버(실행 구조 C-2). 실물 클로드 코드처럼 MCP 클라이언트를 실행기의 연결 지점에 붙여(`link.ts`), 받는 도구 목록과 도구를 호출한 답,
+ * 훅으로 알린 호출만 받는 판정을 테스트한다. 연결은 줄마다 JSON 이라 메시지를 JSON 으로 옮겼다 다시 읽어 넘긴다. 모델은 호출하지 않는다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const opened: Array<OpenedSystemTurn> = [];
@@ -51,7 +51,7 @@ const open = async (tools: ReadonlyArray<SystemTool>, sessionId: string = sessio
 
 const json = (message: unknown): unknown => JSON.parse(JSON.stringify(message));
 
-/** 실행기의 연결 자리에 MCP 클라이언트를 붙인다. 클라이언트가 보낸 메시지는 연결의 `mcp` 말처럼 서버에 넘기고, 서버의 답은 클라이언트에 돌려준다 */
+/** 실행기의 연결 지점에 MCP 클라이언트를 붙인다. 클라이언트가 보낸 메시지는 연결의 `mcp` 메시지처럼 서버에 넘기고, 서버의 답은 클라이언트에 돌려준다 */
 const connect = async (turn: OpenedSystemTurn): Promise<Client> =>
 {
     const client = new Client({ name: "test", version: "0" });
@@ -81,7 +81,7 @@ const echo = defineTool({
     run: async (input, by) => (input.word === "실패" ? { ok: false, message: "실패라고 했어요." } : { ok: true, data: { word: input.word, sessionId: by.sessionId, approved: by.approved === true } }),
 });
 
-/** 클로드 코드처럼 도구 호출 번호를 `_meta` 에 실어 `test.echo` 를 호출한다 */
+/** 클로드 코드처럼 도구 호출 번호를 `_meta` 에 담아 `test.echo` 를 호출한다 */
 const echoed = async (client: Client, word: string, toolUseId: string | undefined) =>
     client.callTool({ name: "test_echo", arguments: { word }, ...(toolUseId === undefined ? {} : { _meta: { "claudecode/toolUseId": toolUseId } }) });
 
@@ -108,7 +108,7 @@ describe("os 서버", () =>
         }
     });
 
-    it("호출한 도구의 답은 JSON 글과 structuredContent 로, 처리기의 실패는 isError 와 한국어 글로 돌려준다. 처리기는 그 턴의 세션 자격으로 호출된다", async () =>
+    it("호출한 도구의 답은 JSON 텍스트와 structuredContent 로, 처리기의 실패는 isError 와 한국어 메시지로 돌려준다. 처리기는 그 턴의 세션 자격으로 호출된다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);
@@ -132,7 +132,7 @@ describe("os 서버", () =>
         expect(await echoed(await connect(turn), "금지", "tu1")).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("입력이 맞지 않아요") }] });
     });
 
-    it("사람이 허락한 호출이면 DB 에서 그 허락을 꺼내 approved 로 싣고, 허락 하나는 같은 입력의 호출 하나에만 쓰인다", async () =>
+    it("사람이 허락한 호출이면 DB 에서 그 허락을 꺼내 approved 로 넘기고, 허락 하나는 같은 입력의 호출 하나에만 쓰인다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);
@@ -199,7 +199,7 @@ describe("os 서버", () =>
 
 describe("실행기의 연결로 잇기", () =>
 {
-    it("턴의 os 서버에는 키도 주소도 없다. 실행기의 환경에 실을 것이 없어 모델이 셸로 읽을 것도 없다", async () =>
+    it("턴의 os 서버에는 키도 주소도 없다. 실행기의 환경에 담을 것이 없어 모델이 셸로 읽을 것도 없다", async () =>
     {
         const turn = await open([echo]);
 

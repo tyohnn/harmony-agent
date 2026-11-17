@@ -5,7 +5,7 @@ import { safeNext } from "./paths";
 
 describe("로그인 뒤 돌아갈 곳", () =>
 {
-    it("이 창 안의 경로면 그대로 돌아가고, 쿼리도 함께 간다", () =>
+    it("이 셸 안의 경로면 그대로 돌아가고, 쿼리도 함께 간다", () =>
     {
         expect(safeNext("/teams")).toBe("/teams");
         expect(safeNext("/sessions/1?thread=2")).toBe("/sessions/1?thread=2");

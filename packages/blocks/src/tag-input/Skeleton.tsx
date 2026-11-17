@@ -6,7 +6,7 @@ export interface TagInputSkeletonProps
     readonly className?: string;
 }
 
-/** 칩 입력이 오기 전의 자리. context 없이 선다 */
+/** 칩 입력이 오기 전의 영역. context 없이 선다 */
 export function TagInputSkeleton({ className }: TagInputSkeletonProps)
 {
     return (

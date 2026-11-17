@@ -8,9 +8,9 @@ import { asPerson } from "../../_lib/kernel";
 
 /**
  * 메모리 파일의 충돌 하나를 선택한다(`POST ?space=`, 2026-11-06). 본문은 `{ path, contest, choice, text? }` 이고, `choice` 는 새 내용으로 바꾸기(`new`) ·
- * 지금대로 두기(`old`) · 직접 고치기(`manual`, `text` 가 새 버전의 글)다.
+ * 지금대로 두기(`old`) · 직접 고치기(`manual`, `text` 가 새 버전의 텍스트)다.
  *
- * ⚠ 사람만 선택한다. 창의 사람의 자격으로 호출하고, 판정은 커널(`resolveContest`)이 한다. 읽지 못하는 파일이나 없는 충돌은 404, 읽기만 하면 403 이다.
+ * ⚠ 사람만 선택한다. 셸의 사람의 자격으로 호출하고, 판정은 커널(`resolveContest`)이 한다. 읽지 못하는 파일이나 없는 충돌은 404, 읽기만 하면 403 이다.
  */
 const Body = Schema.Struct({ path: Schema.String, contest: Schema.String, choice: Schema.Literals(CONTEST_CHOICES), text: Schema.optionalKey(Schema.String) });
 

@@ -20,10 +20,10 @@ import { wallTime } from "./labels";
  * 배포 카드의 컴퓨터 줄. 배포가 가리키는 환경(선택기로 바꾸고 「편집」으로 고친다, 2026-11-11), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
  * 「새 설정으로 재시작」를 보인다.
  *
- * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 배포가 다른 환경을 가리키게 되면 떠 있는 컴퓨터는 옛 설정이다. 다시 띄워야 지금 설정이 된다.
+ * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 배포가 다른 환경을 가리키게 되면 실행 중인 컴퓨터는 옛 설정이다. 다시 실행해야 지금 설정이 된다.
  * ⚠ 지금 컴퓨터는 로컬이라 설정을 적어 두기만 하고 지키지 않는다. 그 사실은 환경 양식 맨 위 한 곳에서만 알리고 여기서는 되풀이하지 않는다.
  */
-const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 떠요."; // ux-writing: 세션은 이 창의 메뉴 이름이다
+const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 실행돼요."; // ux-writing: 세션은 이 셸의 메뉴 이름이다
 
 export function DeploymentComputer({ deployment, view, environments, onChange }: {
     readonly deployment: DeploymentRow;
@@ -90,7 +90,7 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
                     <>
                         <p>
                             <span className="text-muted-foreground">컴퓨터 · </span>
-                            {computer.status === "running" ? "실행 중" : "멈춤"} · {wallTime(computer.bootedAt)}에 띄운 설정
+                            {computer.status === "running" ? "실행 중" : "멈춤"} · {wallTime(computer.bootedAt)}에 실행한 설정
                         </p>
                         <p aria-label="실행된 설정" className="text-muted-foreground">
                             {networkLabel(computer.spec.config)} · 패키지 {packagesLabel(computer.spec.config.packages)} · {computerLabel(computer.spec.computer)}

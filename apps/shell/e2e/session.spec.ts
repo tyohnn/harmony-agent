@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 import { approveUntilIdle, readmeText, README, REMOVE, REMOVE_FOLLOW_UP, say, send, TAPED_README, transcript } from "./helpers";
 
 /**
- * 세션 하나의 큰 길. 승인 · 마크다운 · 이어 말하기 · 새로 고침. 세션은 테스트마다 새 배포와의 DM 이다(`send`).
- * ⚠ 창의 재생은 테이프만 쓴다(2026-11-11). 첫 메시지에 맞는 테이프가 없는 말은 「이 말의 테이프가 없어요」로 멈춘다. 옛 이벤트 녹화는 커널 시험에서만 재생한다.
+ * 세션 하나의 큰 흐름. 승인 · 마크다운 · 이어 말하기 · 새로 고침. 세션은 테스트마다 새 배포와의 DM 이다(`send`).
+ * ⚠ 셸의 재생은 테이프만 쓴다(2026-11-11). 첫 메시지에 맞는 테이프가 없는 말은 「이 말의 테이프가 없어요」로 멈춘다. 옛 이벤트 녹화는 커널 시험에서만 재생한다.
  */
 test.describe("세션", () =>
 {

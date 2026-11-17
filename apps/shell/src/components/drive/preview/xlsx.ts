@@ -1,7 +1,7 @@
 import { attr, descendants, relAttr, kid, kids, mainPart, openZip, readXml, relsOf, walk } from "./ooxml";
 
 /**
- * XLSX 를 시트마다 글자의 표로 읽는다. 셀의 값(공유 문자열 · 바로 적은 글 · 수 · 참거짓 · 오류)만 옮기고 서식 · 수식 · 병합 · 그림은 옮기지 않는다.
+ * XLSX 를 시트마다 글자의 표로 읽는다. 셀의 값(공유 문자열 · 바로 적은 텍스트 · 수 · 참거짓 · 오류)만 옮기고 서식 · 수식 · 병합 · 그림은 옮기지 않는다.
  *
  * ⚠ 수는 날짜 서식(내장 14~22 · 45~47, 또는 y · m · d 가 든 사용자 서식)이 걸렸을 때만 날짜로 적는다. 그 밖의 수는 서식 없이 적는다.
  * ⚠ 시트마다 앞의 `MAX_ROWS` 줄 · `MAX_COLS` 칸만 읽고 넘친 것은 `truncated` 로 알린다. 미리 보기가 큰 파일에 멈추지 않게 한다.
@@ -29,7 +29,7 @@ export const columnIndex = (reference: string): number | undefined =>
     return Array.from(letters).reduce((sum, letter) => sum * 26 + (letter.charCodeAt(0) - 64), 0) - 1;
 };
 
-/** 칸 번호를 머리 글자(`A` · `Z` · `AA`)로 옮긴다 */
+/** 칸 번호를 헤더 글자(`A` · `Z` · `AA`)로 옮긴다 */
 export const columnName = (index: number): string =>
 {
     let rest = index + 1;
@@ -48,7 +48,7 @@ export const columnName = (index: number): string =>
 
 const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
 
-/** 서식이 날짜 · 시각인가. 따옴표 안의 글과 `[색]` · `[$-ko]` 같은 꾸밈은 빼고 본다 */
+/** 서식이 날짜 · 시각인가. 따옴표 안의 텍스트와 `[색]` · `[$-ko]` 같은 꾸밈은 빼고 본다 */
 export const isDateFormat = (id: number, code: string | undefined): boolean =>
 {
     if (BUILTIN_DATE_FORMATS.has(id))

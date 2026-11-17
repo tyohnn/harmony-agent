@@ -11,7 +11,7 @@ import type { AppPermission } from "./manifest";
  * | `conversation.read` | 앱이 읽기 API(7단계)로 대화를 읽을 때 |
  * | `widget.tool` | 화면이 앱의 도구를 호출할 때. 모델이 호출한 도구는 세션의 이벤트에 이미 남으므로 따로 적지 않는다 |
  *
- * ⚠ 기록에는 내용을 싣지 않는다. 경로 · 공간 · 도구 이름 같은 자리만 `detail` 에 남긴다. 내용은 메모리와 드라이브의 버전에 있다.
+ * ⚠ 기록에는 내용을 담지 않는다. 경로 · 공간 · 도구 이름 같은 것만 `detail` 에 남긴다. 내용은 메모리와 드라이브의 버전에 있다.
  * ⚠ DB 는 덧붙이기만 한다. 앱이나 세션을 삭제해도 기록은 남는다.
  */
 export type AuditedApi = AppApi | "conversation.read" | "widget.tool";

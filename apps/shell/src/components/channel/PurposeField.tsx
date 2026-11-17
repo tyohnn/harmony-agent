@@ -12,10 +12,10 @@ import type { ChannelPurpose } from "@/lib/teamsApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이고, 에이전트가 채널의 브리핑에서 읽는다.
+ * 채널의 목적(2026-11-06). 없앤 캔버스의 역할을 맡는 짧은 문구이고, 에이전트가 채널의 브리핑에서 읽는다.
  *
  * - `PurposeInput`: 팀 · 프로젝트를 만들 때 함께 적는 칸. 비워도 된다.
- * - `PurposeField`: 팀 정보 · 프로젝트 설정에서 고치는 칸. 목적은 서버가 읽어 넘기고 저장은 Server Action 이다. 그 채널의 구성원(과 조직의 소유자)만 고치고, 나머지에게는 글만 선다.
+ * - `PurposeField`: 팀 정보 · 프로젝트 설정에서 고치는 칸. 목적은 서버가 읽어 넘기고 저장은 Server Action 이다. 그 채널의 구성원(과 조직의 소유자)만 고치고, 나머지에게는 텍스트만 선다.
  *
  * ⚠ 200자를 넘겨 적지 못하게 칸이 막는다. 서버도 같은 상한으로 거절한다.
  */
@@ -36,7 +36,7 @@ export function PurposeInput({ value, onChange }: { readonly value: string; read
 export function PurposeField({ kind, id, purpose }: {
     readonly kind: "team" | "project";
     readonly id: string;
-    /** 서버가 읽은 목적. 창을 연 주소를 보고 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`). 읽지 못했으면 칸을 세우지 않는다 */
+    /** 서버가 읽은 목적. 다이얼로그를 연 주소를 보고 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`). 읽지 못했으면 칸을 세우지 않는다 */
     readonly purpose: ChannelPurpose | undefined;
 })
 {

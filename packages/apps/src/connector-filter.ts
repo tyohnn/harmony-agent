@@ -75,7 +75,7 @@ export const tagsOfGroup = (group: ConnectorGroupKey): ReadonlyArray<string> => 
 const isGroupKey = (value: string | undefined): value is ConnectorGroupKey => CONNECTOR_GROUPS.some((group) => group.key === value);
 
 /**
- * 카탈로그의 자유 글 `category`(「문서」 「개발」 …)를 표의 항목에 잇는 별칭 표. 카탈로그는 운영이 쓴 한 단어라 실물의 분류 체계와 이름이 다르다.
+ * 카탈로그의 자유 텍스트 `category`(「문서」 「개발」 …)를 표의 항목에 잇는 별칭 표. 카탈로그는 운영이 쓴 한 단어라 실물의 분류 체계와 이름이 다르다.
  * 그룹마다 이어지는 항목이 없으면 적지 않는다. 표 밖의 `category` 는 어느 항목에도 이어지지 않는다.
  */
 const ALIASES: Readonly<Record<string, Readonly<Partial<Record<ConnectorGroupKey, ReadonlyArray<string>>>>>> = {
@@ -91,7 +91,7 @@ export const categoryAliases = (category: string | undefined, group: ConnectorGr
 
 /**
  * 유형에 맞는지.
- * - 검증됨 = 운영이 등록한 커넥터(`owner.kind === "platform"`). 운영 카탈로그는 줄마다 문서에서 확인한 것만 싣기 때문이다.
+ * - 검증됨 = 운영이 등록한 커넥터(`owner.kind === "platform"`). 운영 카탈로그는 줄마다 문서에서 확인한 것만 담기 때문이다.
  * - 사용자 지정 = 내 조직이 등록한 커넥터(`owner.kind === "publisher"`).
  * - 인기 급상승 · 신규 · 커뮤니티 · 채팅 내 UI · 데스크톱 확장 프로그램은 우리 데이터에 근거가 없다(사용량 추이 · 등록일 · 공개 심사 · 위젯 · 확장 표식이 없다).
  *   근거 없이 짐작해 채우지 않고 개수 0, 고르면 빈 결과로 둔다.

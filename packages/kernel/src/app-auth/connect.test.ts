@@ -19,7 +19,7 @@ import { bearerFor } from "./credentials";
  * 원격 앱 서버의 OAuth 2.1(7b-2). 시험 앱 서버(`testing/oauth-app.ts`)가 MCP 서버 · 보호 자원 메타데이터 · 인가 서버를 함께 맡는다.
  * 사람의 브라우저는 인가 주소를 넘겨주기 없이 호출하고 `Location` 의 콜백을 그대로 커널에 넘기는 것으로 흉내 낸다.
  *
- * ⚠ 금고의 키는 고정한 시험 키다(`KERNEL_VAULT_KEY`). 창의 바깥 주소는 루프백 http 라서 등록은 동적 등록으로 떨어진다.
+ * ⚠ 금고의 키는 고정한 시험 키다(`KERNEL_VAULT_KEY`). 셸의 바깥 주소는 루프백 http 라서 등록은 동적 등록으로 떨어진다.
  */
 const TEST_KEY = Buffer.alloc(32, 7).toString("base64");
 const saved = { key: process.env.KERNEL_VAULT_KEY, publicUrl: process.env.OS_PUBLIC_URL };
@@ -98,7 +98,7 @@ afterAll(() =>
 
 describe("연결하기", () =>
 {
-    it("401 의 도전에서 보호 자원과 인가 서버를 찾아 동적 등록하고, PKCE S256 · state · resource · 범위를 실은 인가 주소를 준다", async () =>
+    it("401 의 도전에서 보호 자원과 인가 서버를 찾아 동적 등록하고, PKCE S256 · state · resource · 범위를 담은 인가 주소를 준다", async () =>
     {
         const server = await serve();
         const started = await startAppConnect("secure-app", { returnTo: "/apps", holder: "org" }, config);
@@ -142,7 +142,7 @@ describe("연결하기", () =>
         expect(exchange?.get("code_verifier")).toMatch(/^[A-Za-z0-9_-]{43}$/);
         expect(credential).toMatchObject({ status: "connected", issuer: server.issuer, resource: server.url, scope: "cards.read cards.write offline_access", sealed: expect.stringMatching(/^v1\./) });
         expect(credential?.pending).toBeUndefined();
-        // ⚠ 봉인한 글(base64url)에도 `at_` · `rt_` 가 우연히 들어갈 수 있다. 시험 서버가 내주는 토큰의 모양(접두어와 hex 24자)이 앞뒤에 다른
+        // ⚠ 봉인한 값(base64url)에도 `at_` · `rt_` 가 우연히 들어갈 수 있다. 시험 서버가 내주는 토큰의 모양(접두어와 hex 24자)이 앞뒤에 다른
         //    base64url 글자 없이 선 것만 찾는다
         expect(JSON.stringify(credential)).not.toMatch(/(?<![A-Za-z0-9_-])(?:at|rt)_[0-9a-f]{24}(?![0-9a-f])/);
         expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, "org", config)).toMatchObject({ state: "connected", protected: true });
@@ -158,7 +158,7 @@ describe("연결하기", () =>
         expect(await appConnection({ id: "open-app", name: "x", server: { url: `${server.base}/plain` }, permissions: [] }, "org", config)).toEqual({ state: "not-connected", protected: false, holder: "org", manageable: true, methods: ["oauth"] });
     });
 
-    it("CIMD 를 받는 인가 서버에 창이 https 로 서 있으면 CIMD 주소를 client_id 로 쓰고 등록하지 않는다", async () =>
+    it("CIMD 를 받는 인가 서버에 셸이 https 로 서 있으면 CIMD 주소를 client_id 로 쓰고 등록하지 않는다", async () =>
     {
         process.env.OS_PUBLIC_URL = "https://os.example.test";
 
@@ -180,7 +180,7 @@ describe("연결하기", () =>
         expect(server.records.authorize[0]?.get("client_id")).toBe("given-client");
     });
 
-    it("콜백의 iss 가 적어 둔 issuer 와 다르면 코드를 토큰 끝점에 보내지 않고, 인가 서버가 iss 를 싣는다고 했는데 없어도 버린다", async () =>
+    it("콜백의 iss 가 적어 둔 issuer 와 다르면 코드를 토큰 끝점에 보내지 않고, 인가 서버가 iss 를 담는다고 했는데 없어도 버린다", async () =>
     {
         const server = await serve({ iss: "wrong" });
 
@@ -208,7 +208,7 @@ describe("토큰을 쓰는 두 길", () =>
 {
     for (const era of ["legacy", "modern"] as const)
     {
-        it(`화면 길(커널의 MCP 클라이언트)과 모델 길(SDK 의 mcpServers 머리)이 같은 토큰을 Bearer 로 싣는다: ${era === "legacy" ? "2025-11-25 서버는 initialize 로" : "2026-07-28 서버는 요청마다 _meta 로"}`, async () =>
+        it(`화면 경로(커널의 MCP 클라이언트)와 모델 경로(SDK 의 mcpServers 헤더)가 같은 토큰을 Bearer 로 보낸다: ${era === "legacy" ? "2025-11-25 서버는 initialize 로" : "2026-07-28 서버는 요청마다 _meta 로"}`, async () =>
         {
             const server = await serve({ era });
 
@@ -263,7 +263,7 @@ describe("갱신과 다시 연결", () =>
         expect(second?.status).toBe("connected");
     });
 
-    it("실물 턴은 토큰이 10분보다 적게 남았으면 턴 앞에 갱신해, 모델 길의 머리와 화면 길이 새 토큰을 싣는다", async () =>
+    it("실물 턴은 토큰이 10분보다 적게 남았으면 턴 앞에 갱신해, 모델 경로의 헤더와 화면 경로가 새 토큰을 쓴다", async () =>
     {
         const server = await serve({ tokenTtlSec: 300 });
 
@@ -299,7 +299,7 @@ describe("갱신과 다시 연결", () =>
         const before = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
         const locks: Array<string> = [];
         const shared = config.store;
-        // ⚠ 서버 둘이 한 DB 를 함께 쓰는 것을 흉내 낸다. 프로세스 안의 상태는 없고 둘을 가르는 것은 DB 의 잠금뿐이다
+        // ⚠ 서버 둘이 한 DB 를 함께 쓰는 것을 흉내 낸다. 프로세스 안의 상태는 없고 둘을 나누는 것은 DB 의 잠금뿐이다
         const serverOf = (name: string): KernelConfig => ({
             ...config,
             store: {
@@ -353,7 +353,7 @@ describe("갱신과 다시 연결", () =>
         expect(server.records.calls).toEqual(["list_cards"]);
     });
 
-    it("인가 서버가 갱신을 거절하면(철회) 다시 연결해야 한다로 적고, 그 앱은 모델 길에 넘기지 않는다", async () =>
+    it("인가 서버가 갱신을 거절하면(철회) 다시 연결해야 한다로 적고, 그 앱은 모델 경로에 넘기지 않는다", async () =>
     {
         const server = await serve({ tokenTtlSec: 30 });
 

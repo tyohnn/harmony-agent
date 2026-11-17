@@ -74,7 +74,7 @@ describe("화면 프레임", () =>
         expect(cspOf({ "openai/widgetCSP": { connect_domains: ["https://legacy.example.com"] } })).toContain("connect-src https://legacy.example.com");
     });
 
-    it("도메인 자리에 지시문을 끼워 넣으면 버린다", () =>
+    it("도메인 위치에 지시문을 끼워 넣으면 버린다", () =>
     {
         expect(cspOf({ ui: { csp: { connectDomains: ["https://a.example.com; script-src *"] } } })).toContain("connect-src 'none'");
     });
@@ -85,7 +85,7 @@ describe("화면 프레임", () =>
         expect(cspOf({ ui: { csp: { connectDomains: ["http://*", "https://a.*.example.com"] } } })).toContain("connect-src 'none'");
     });
 
-    it("앱이 적어도 창의 출처(같은 포트)와 화면 출처들의 꼬리 아래는 열지 않는다. 같은 호스트의 다른 포트는 연다", () =>
+    it("앱이 적어도 셸의 출처(같은 포트)와 화면 출처들의 꼬리 아래는 열지 않는다. 같은 호스트의 다른 포트는 연다", () =>
     {
         const guard = { origins: ["http://127.0.0.1:3871"], hostSuffix: "sandbox.localhost" };
         const csp = cspOf({ ui: { csp: { connectDomains: ["http://127.0.0.1:3871", "ws://127.0.0.1:3871", "http://127.0.0.1:3820", "http://app--other.sandbox.localhost:3871", "http://*.localhost:3871"] } } }, guard);
@@ -100,7 +100,7 @@ describe("화면 프레임", () =>
         expect(widgetDescriptionOf({ "openai/widgetDescription": "  " })).toBeUndefined();
     });
 
-    it("실행되는 동안과 끝난 뒤의 글은 도구 설명의 openai/toolInvocation 에서 읽고 64자에서 자른다", () =>
+    it("실행되는 동안과 끝난 뒤의 텍스트는 도구 설명의 openai/toolInvocation 에서 읽고 64자에서 자른다", () =>
     {
         const meta = { "openai/toolInvocation/invoking": "카드를 만드는 중", "openai/toolInvocation/invoked": "가".repeat(80) };
 
@@ -125,7 +125,7 @@ describe("화면 프레임", () =>
         expect(openAiGlobals({ input: {}, result: {}, state: undefined, theme: "light", displayMode: "pip", maxHeight: 400, locale: "ko-KR" })).toMatchObject({ toolOutput: null, toolResponseMetadata: null, widgetState: null });
     });
 
-    it("크게 보기 · 작은 창도 window.openai.view 는 inline 이다. 모달(view.mode: modal)은 requestModal 로 띄운 화면뿐이다", () =>
+    it("크게 보기 · 작은 패널도 window.openai.view 는 inline 이다. 모달(view.mode: modal)은 requestModal 로 연 화면뿐이다", () =>
     {
         expect(openAiGlobals({ input: {}, result: {}, state: null, theme: "dark", displayMode: "fullscreen", maxHeight: 560, locale: "ko-KR" }).view).toEqual({ mode: "inline" });
     });

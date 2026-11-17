@@ -6,9 +6,9 @@ import { Option, Schema } from "effect";
  * | 차례 | 무엇 | 근거 |
  * |---|---|---|
  * | 1 | 토큰 없이 호출한 요청의 401 에서 `WWW-Authenticate: Bearer resource_metadata="…", scope="…"` 를 읽는다 | RFC 6750 §3 · RFC 9728 §5.1 |
- * | 2 | 보호 자원 메타데이터(PRM)를 머리가 준 주소에서, 없으면 경로를 끼운 주소 → 뿌리 주소 차례로 읽는다 | 명세 「Protected Resource Metadata Discovery」 |
+ * | 2 | 보호 자원 메타데이터(PRM)를 헤더가 준 주소에서, 없으면 경로를 끼운 주소 → 뿌리 주소 차례로 읽는다 | 명세 「Protected Resource Metadata Discovery」 |
  * | 3 | PRM 의 `resource` 가 앱 서버의 주소를 덮는지 보고, `authorization_servers` 의 첫 인가 서버를 선택한다 | RFC 9728 §3.3 · §7.6 |
- * | 4 | 인가 서버 메타데이터를 OAuth(경로 끼움) → OIDC(경로 끼움) → OIDC(경로 덧붙임) 차례로 읽는다 | RFC 8414 §3.1 · §5 |
+ * | 4 | 인가 서버 메타데이터를 OAuth(경로 끼움) → OIDC(경로 끼움) → OIDC(경로 추가) 차례로 읽는다 | RFC 8414 §3.1 · §5 |
  * | 5 | 메타데이터의 `issuer` 가 주소를 지은 issuer 와 글자 그대로 같은지, `S256` 을 받는지, 끝점이 https 인지 본다 | RFC 8414 §3.3 · 명세 「Authorization Code Protection」 |
  *
  * ⚠ **http 는 루프백(localhost · 127.0.0.1 · [::1])만 받는다.** 명세는 인가 서버의 끝점을 모두 https 로 두라고 한다. 본보기 앱의 시험용 인가
@@ -178,7 +178,7 @@ export const resourceCovers = (resource: string, serverUrl: string): boolean =>
 };
 
 /**
- * 보호 자원 메타데이터를 찾을 주소. 머리가 준 주소가 있으면 그것 하나이고, 없으면 경로를 끼운 주소와 뿌리 주소다.
+ * 보호 자원 메타데이터를 찾을 주소. 헤더가 준 주소가 있으면 그것 하나이고, 없으면 경로를 끼운 주소와 뿌리 주소다.
  *
  * `https://example.com/public/mcp` → `https://example.com/.well-known/oauth-protected-resource/public/mcp`, 그다음
  * `https://example.com/.well-known/oauth-protected-resource`.
@@ -247,7 +247,7 @@ export interface ProtectedResource
 /**
  * 보호 자원 메타데이터를 읽는다. `resource` 가 앱 서버의 주소를 덮어야 하고(RFC 9728 §3.3), 인가 서버가 하나는 있어야 한다.
  *
- * ⚠ `resource` 를 견주지 않으면 다른 자원의 메타데이터를 들고 와 그 자원의 토큰을 받게 할 수 있다.
+ * ⚠ `resource` 를 비교하지 않으면 다른 자원의 메타데이터를 들고 와 그 자원의 토큰을 받게 할 수 있다.
  */
 export const readProtectedResource = (body: unknown, serverUrl: string): OAuthRead<ProtectedResource, "invalid" | "resource-mismatch" | "no-authorization-server"> =>
 {
@@ -306,7 +306,7 @@ export interface AuthorizationServer
     readonly tokenEndpointAuthMethods?: ReadonlyArray<string>;
     /** Client ID Metadata Document 를 받는가 */
     readonly clientIdMetadataDocument: boolean;
-    /** 인가 응답에 `iss` 를 싣는가(RFC 9207). 참이면 `iss` 가 없는 응답을 버린다 */
+    /** 인가 응답에 `iss` 를 담는가(RFC 9207). 참이면 `iss` 가 없는 응답을 버린다 */
     readonly issParameter: boolean;
 }
 

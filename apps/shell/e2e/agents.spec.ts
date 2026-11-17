@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveUntilIdle, README } from "./helpers";
 
 /**
- * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 잰다.
+ * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 테스트한다.
  *
- * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹화 재생은 파일을 쓰지 않는다.
+ * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 확인한다. 녹화 재생은 파일을 쓰지 않는다.
  */
 const fromBlank = async (page: Page): Promise<string> =>
 {
@@ -57,9 +57,9 @@ test.describe("에이전트", () =>
 
         await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "배포", "관찰 가능성"]);
-        await expect(page.getByRole("radiogroup", { name: "read 권한" }).getByRole("radio", { name: "늘 허용" })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByRole("radiogroup", { name: "read 권한" }).getByRole("radio", { name: "항상 허용" })).toHaveAttribute("aria-checked", "true");
         await expect(page.getByRole("radiogroup", { name: "write 권한" }).getByRole("radio", { name: "끄기" })).toHaveAttribute("aria-checked", "true");
-        await expect(page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "항상 묻기" })).toHaveAttribute("aria-checked", "true");
     });
 
     test("구성을 고치면 저장 줄이 서고 저장하면 새 버전이 쌓이며, 지난 버전은 읽기만 하고 원본은 Managed Agents 의 모양이다", async ({ page }) =>
@@ -72,13 +72,13 @@ test.describe("에이전트", () =>
             await expect(page.getByRole("radiogroup", { name: `${tool} 권한` }).getByRole("radio", { name: "자동" })).toHaveAttribute("aria-checked", "true");
         }
 
-        await page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" }).click();
+        await page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "항상 묻기" }).click();
         await page.getByRole("button", { name: "MCP 서버 추가" }).click();
         await page.getByRole("option", { name: /주소 직접 넣기/ }).click();
         await page.getByRole("textbox", { name: "MCP 서버 이름" }).fill("linear");
         await page.getByRole("textbox", { name: "MCP 서버 주소" }).fill("https://mcp.linear.app/mcp");
         await page.getByRole("button", { name: "추가", exact: true }).click();
-        await expect(page.getByRole("button", { name: "linear 도구 권한" })).toHaveText(/늘 묻기/);
+        await expect(page.getByRole("button", { name: "linear 도구 권한" })).toHaveText(/항상 묻기/);
         await page.getByRole("region", { name: "멀티에이전트" }).getByText("Workflows").click();
 
         await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
@@ -93,13 +93,13 @@ test.describe("에이전트", () =>
         await expect(raw).toHaveValue(/multiagent_20261001/);
         await expect(raw).toHaveValue(/mcp_toolset/);
 
-        // 원본을 고친다: 틀린 글은 이유를 보이고 초안을 바꾸지 않으며, 맞는 글은 초안으로 흘러 저장 줄이 선다
+        // 원본을 고친다: 틀린 내용은 이유를 보이고 초안을 바꾸지 않으며, 맞는 내용은 초안으로 흘러 저장 줄이 선다
         const valid = await raw.inputValue();
 
         await raw.fill("{ 이름: ");
         await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toBeVisible();
         await expect(page.locator('[data-slot="save-bar"]')).toHaveCount(0);
-        await raw.fill(valid.replace(/"name": "[^"]*"/, '"name": "원본에서 고침"'));
+        await raw.fill(valid.replace(/"name": "[^"]*"/, '"name": "원본에서 수정"'));
         await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toHaveCount(0);
         await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
         await page.getByRole("button", { name: "되실행하기" }).click();

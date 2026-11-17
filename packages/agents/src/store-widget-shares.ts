@@ -69,6 +69,6 @@ export interface WidgetShareStore
     findWidgetShareByPublicHash(tokenHash: string): Promise<{ readonly tenantId: string; readonly share: WidgetShare } | undefined>;
     /** 조직의 공유 설정(7단계). 정한 적이 없으면 공개 링크를 허용한다 */
     getSharePolicy(tenantId: string): Promise<SharePolicyRow>;
-    /** 조직의 공유 설정을 둔다. 공개 링크를 막으면 그 조직의 모든 공개 링크의 해시를 함께 걷는다(같은 묶음 안에서) */
+    /** 조직의 공유 설정을 둔다. 공개 링크를 막으면 그 조직의 모든 공개 링크의 해시를 함께 없앤다(같은 트랜잭션 안에서) */
     setSharePolicy(tenantId: string, input: { readonly publicLinks: boolean; readonly updatedBy: string; readonly now: string }): Promise<SharePolicyRow>;
 }

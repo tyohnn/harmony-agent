@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import type { BlockEditorLabels } from "./labels";
 
 /**
- * 블록의 종류. `/` 메뉴와 손잡이의 「바꾸기」 메뉴가 같은 목록을 쓴다. 이름은 `labels.kinds` 가 갖는다.
+ * 블록의 종류. `/` 메뉴와 핸들의 「바꾸기」 메뉴가 같은 목록을 쓴다. 이름은 `labels.kinds` 가 갖는다.
  *
  * ⚠ 찾는 말에는 이름과 영어 · 마크다운 기호를 함께 둔다. 노션에 익은 사람은 `/h1` 이나 `/todo` 를 친다.
  */
@@ -24,7 +24,7 @@ export type BlockKind =
 export interface BlockKindItem
 {
     readonly kind: BlockKind;
-    /** 오른쪽에 흐리게 서는 마크다운 기호. 없으면 빈 글이다 */
+    /** 오른쪽에 흐리게 서는 마크다운 기호. 없으면 빈 텍스트다 */
     readonly symbol: string;
     /** 이름 말고도 찾히는 말 */
     readonly keywords: string;
@@ -49,7 +49,7 @@ export const BLOCK_KINDS: ReadonlyArray<BlockKindItem> = [
 export const kindHint = (item: BlockKindItem, labels: BlockEditorLabels): string =>
     item.kind === "toggle" ? labels.toggleHint : item.symbol;
 
-/** 「바꾸기」에 서는 종류. 구분선은 글이 없는 블록이라 다른 블록을 구분선으로 바꾸지 않는다 */
+/** 「바꾸기」에 서는 종류. 구분선은 텍스트가 없는 블록이라 다른 블록을 구분선으로 바꾸지 않는다 */
 export const TURN_INTO_KINDS = BLOCK_KINDS.filter((item) => item.kind !== "divider");
 
 export const kindsMatching = (query: string, labels: BlockEditorLabels): ReadonlyArray<BlockKindItem> =>
@@ -75,7 +75,7 @@ const leaveLists = (editor: Editor): void =>
     }
 };
 
-/** 새로 세운 토글을 펼친다. 펼침은 문서의 값이 아니라 화면의 상태라서(`schema.ts` 의 persist) 그 토글의 펼침 단추를 누른다 */
+/** 새로 세운 토글을 펼친다. 펼침은 문서의 값이 아니라 화면의 상태라서(`schema.ts` 의 persist) 그 토글의 펼침 버튼을 누른다 */
 const openToggleAtCursor = (editor: Editor): void =>
 {
     const { $from } = editor.state.selection;
@@ -97,7 +97,7 @@ const openToggleAtCursor = (editor: Editor): void =>
 };
 
 /**
- * 지금 선택한 자리(커서나 선택한 범위)의 블록을 이 종류로 바꾼다. `/` 메뉴는 친 `/…` 를 삭제한 뒤에, 「바꾸기」는 블록을 선택한 뒤에 호출한다.
+ * 지금 선택한 위치(커서나 선택한 범위)의 블록을 이 종류로 바꾼다. `/` 메뉴는 친 `/…` 를 삭제한 뒤에, 「바꾸기」는 블록을 선택한 뒤에 호출한다.
  *
  * ⚠ **목록이 아닌 종류로 바꿀 때는 먼저 목록에서 꺼낸다.** 꺼내지 않으면 목록 항목 안의 문단만 제목이 되어 글머리가 남는다.
  */

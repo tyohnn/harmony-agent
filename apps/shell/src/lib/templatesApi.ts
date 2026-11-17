@@ -9,7 +9,7 @@ import { isIssueKind } from "./templates";
 /**
  * 템플릿 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽는다.
  *
- * ⚠ 저장 · 계획 · 넣기가 422 로 답하면 고칠 곳(`issues`)을 함께 읽어 돌려준다. 화면은 그 자리 아래에 문구를 적는다.
+ * ⚠ 저장 · 계획 · 넣기가 422 로 답하면 고칠 곳(`issues`)을 함께 읽어 돌려준다. 화면은 그 위치 아래에 문구를 적는다.
  */
 export const TemplateRow = Schema.Struct({
     id: Schema.String,
@@ -60,7 +60,7 @@ const MissingApp = Schema.Struct({ appId: Schema.String, installed: Schema.Boole
 export const PlanView = Schema.Struct({
     kind: Schema.Literal("planned"),
     team: Schema.Struct({ name: Schema.String, purpose: Schema.String }),
-    /** 이 팀이 템플릿으로 여는 프로젝트의 목적. 칸을 채운 글이고, 없으면 빈 글이다 */
+    /** 이 팀이 템플릿으로 여는 프로젝트의 목적. 칸을 채운 텍스트이고, 없으면 빈 문자열이다 */
     projectPurpose: Schema.String,
     members: Schema.Array(Schema.Struct({
         key: Schema.String,
@@ -112,10 +112,10 @@ const asIssues = (rows: ReadonlyArray<{ readonly kind: string; readonly at: stri
     rows.flatMap((row): ReadonlyArray<TemplateIssue> => (isIssueKind(row.kind) ? [{ kind: row.kind, at: row.at }] : []));
 
 /**
- * 창구의 답(상태 · 몸)을 고칠 곳이 함께 올 수 있는 갈래로 읽는다. 422 의 몸에 `issues` 가 실렸으면 알려진 종류만 고칠 곳으로 받고,
- * 그 밖의 실패는 창구가 적은 이유(없으면 기본 글)를 싣는다. Server Action(`(app)/_lib/templateActions.ts`)이 쓴다.
+ * 창구의 답(상태 · 몸)을 고칠 곳이 함께 올 수 있는 종류로 읽는다. 422 의 몸에 `issues` 가 실렸으면 알려진 종류만 고칠 곳으로 받고,
+ * 그 밖의 실패는 창구가 적은 이유(없으면 기본 문구)를 담는다. Server Action(`(app)/_lib/templateActions.ts`)이 쓴다.
  *
- * ⚠ 409(그사이 바뀜)는 이유의 글과 상태 번호를 그대로 싣는다. 화면이 상태 번호로 갈래를 선택한다.
+ * ⚠ 409(그사이 바뀜)는 이유의 문구와 상태 번호를 그대로 담는다. 화면이 상태 번호로 종류를 선택한다.
  */
 export const checkedOf = <A, I>(schema: Schema.Codec<A, I>, status: number, body: unknown): Checked<A> =>
 {

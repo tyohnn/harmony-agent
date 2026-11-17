@@ -30,15 +30,15 @@ import { ToolsSection } from "./ToolsSection";
  * ⚠ 지난 버전을 선택하면 읽기만 한다. 「이 버전으로 되실행하기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
  * ⚠ 보관한 에이전트는 지난 버전처럼 칸이 모두 꺼지고 저장 줄이 서지 않는다.
- * ⚠ 바꾼 것이 있는 채로 다른 화면으로 가면 확인 창이 묻는다(`useUnsavedGuard`). 저장 결과는 상세 화면이 토스트로 알린다.
- * ⚠ 멀티에이전트 · 커스텀 도구 · 허용 도메인 · 모델의 속도는 정의에 적지만 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다. 스킬은 넘긴다(`skillFilter`).
- * ⚠ 「원본」은 JSON 으로 고친다. 맞는 글만 초안으로 흐르고 틀린 글은 이유만 보인다(`RawConfigEditor`).
+ * ⚠ 바꾼 것이 있는 채로 다른 화면으로 가면 확인 다이얼로그가 묻는다(`useUnsavedGuard`). 저장 결과는 상세 화면이 토스트로 알린다.
+ * ⚠ 멀티에이전트 · 커스텀 도구 · 허용 도메인 · 모델의 속도는 정의에 적지만 이 셸의 실행(클로드 코드)에는 아직 넘기지 않는다. 스킬은 넘긴다(`skillFilter`).
+ * ⚠ 「원본」은 JSON 으로 고친다. 맞는 내용만 초안에 반영하고 틀린 내용은 이유만 보인다(`RawConfigEditor`).
  */
 const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart", "Notification"] as const;
 
 const isMode = (value: string): value is NonNullable<AgentConfig["permission_mode"]> => MODES.some((mode) => mode.key === value);
 
-/** ⚠ 저장의 알림(토스트)은 위(상세 화면)가 띄운다. 저장하면 새 버전으로 이 탭이 다시 서서, 여기서 띄우면 흐름이 끊긴다 */
+/** ⚠ 저장의 알림(토스트)은 위(상세 화면)가 표시한다. 저장하면 새 버전으로 이 탭이 다시 서서, 여기서 표시하면 흐름이 끊긴다 */
 export function ConfigTab({ detail, agents, org, onSave }: {
     readonly detail: AgentDetail;
     /** 멀티에이전트 칸이 선택하는 조직의 에이전트. 서버가 읽어 넘긴다 */

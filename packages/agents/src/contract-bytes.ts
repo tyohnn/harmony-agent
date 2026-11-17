@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { driveObjectKey, type ByteStore } from "./drive-bytes";
 
 /**
- * 바이트 저장소의 계약 한 벌(`@os-playground/agents/contract-bytes`). 메모리 구현 · 로컬(파일 시스템) 어댑터 · Supabase Storage 어댑터(흉내 낸
+ * 바이트 저장소의 계약 세트(`@os-playground/agents/contract-bytes`). 메모리 구현 · 로컬(파일 시스템) 어댑터 · Supabase Storage 어댑터(흉내 낸
  * `fetch`)가 함께 지난다. **테스트 이름이 바이트 저장소의 규칙이다.**
  */
 const keyOf = (version: string, file: string = "a"): string =>
@@ -13,7 +13,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00
 
 export const byteStoreContract = (ready: () => Promise<ByteStore>): void =>
 {
-    it("둔 바이트를 같은 키로 그대로 돌려준다. 글이 아닌 바이트(그림)도 한 바이트도 바뀌지 않는다", async () =>
+    it("둔 바이트를 같은 키로 그대로 돌려준다. 텍스트가 아닌 바이트(그림)도 한 바이트도 바뀌지 않는다", async () =>
     {
         const store = await ready();
         const text = new TextEncoder().encode("# 가을 브리프");

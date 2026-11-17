@@ -17,7 +17,7 @@ import type { PlanView } from "@/lib/templatesApi";
  * 그대로 남는 자리표시 · 팀 채널에 올라갈 소개.
  *
  * ⚠ 빠진 앱은 넣기를 막지 않는다. 앱 화면으로 가는 「설치하기」를 함께 둔다.
- * ⚠ 선언하지 않은 자리표시는 틀린 것이 아닐 수 있다(에이전트가 채울 자리). 그대로 남는다고만 알린다.
+ * ⚠ 선언하지 않은 자리표시는 틀린 것이 아닐 수 있다(에이전트가 채울 자리표시). 그대로 남는다고만 알린다.
  */
 function Block({ title, children }: { readonly title: string; readonly children: ReactNode })
 {
@@ -121,8 +121,8 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
             {plan.unknownPlaceholders.length === 0
                 ? null
                 : (
-                    <Block title="그대로 남는 자리">
-                        <p className="text-muted-foreground">채울 칸에 없는 자리예요. 에이전트가 채울 자리가 아니면 템플릿을 고쳐 주세요.</p>
+                    <Block title="그대로 남는 자리표시">
+                        <p className="text-muted-foreground">채울 칸에 없는 자리표시예요. 에이전트가 채울 자리표시가 아니면 템플릿을 고쳐 주세요.</p>
                         <ul className="flex flex-col gap-1">
                             {plan.unknownPlaceholders.map((placeholder, index) => (
                                 <li key={`${placeholder.at}-${index}`} className="text-[length:var(--ui-text-sm)]"><span className="font-mono">{`{{${placeholder.name}}}`}</span> · <span className="text-muted-foreground">{placeholder.at}</span></li>

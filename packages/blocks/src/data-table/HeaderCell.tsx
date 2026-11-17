@@ -138,7 +138,7 @@ export interface HeaderCellProps
     readonly dragRef?: (element: HTMLTableCellElement | null) => void;
 }
 
-/** 머리 셀 하나 — 정렬 버튼, 열 메뉴, 너비 조절 손잡이. 메타 열은 자기 컨트롤만 그린다 */
+/** 헤더 셀 하나 — 정렬 버튼, 열 메뉴, 너비 조절 핸들. 메타 열은 자기 컨트롤만 그린다 */
 export function HeaderCell({ header, dragProps, dragRef }: HeaderCellProps)
 {
     const { state, meta } = useDataTable();

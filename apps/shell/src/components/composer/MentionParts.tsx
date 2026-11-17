@@ -9,7 +9,7 @@ import { mentionDetail, mentionKey, type Mention, type MentionCandidate } from "
 /** 종류마다 줄 왼쪽에 서는 아이콘 */
 const KIND_ICON = { file: FileText, channel: Hash, app: Blocks } as const;
 
-/** 입력칸 위의 멘션 칩. 선택한 파일 · 채널 · 앱이 하나씩 서고 각각 빼는 단추가 있다 */
+/** 입력칸 위의 멘션 칩. 선택한 파일 · 채널 · 앱이 하나씩 서고 각각 빼는 버튼이 있다 */
 export function MentionChips({ mentions, onRemove }: { readonly mentions: ReadonlyArray<Mention>; readonly onRemove: (mention: Mention) => void })
 {
     return mentions.map((mention) => (

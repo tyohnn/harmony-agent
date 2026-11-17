@@ -30,12 +30,12 @@ describe("sandboxNetworkPolicy", () =>
         expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_package_managers: true }, required })).toEqual({ allow: [...required, ...PACKAGE_MANAGER_HOSTS] });
     });
 
-    it("MCP 서버를 허용하면 턴에 실린 MCP 서버의 호스트를 더한다", () =>
+    it("MCP 서버를 허용하면 턴에 담긴 MCP 서버의 호스트를 더한다", () =>
     {
         expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_mcp_servers: true }, required, mcpHosts: ["mcp.notion.com"] })).toEqual({ allow: [...required, "mcp.notion.com"] });
     });
 
-    it("같은 호스트는 소문자로 맞춰 한 번만 싣는다", () =>
+    it("같은 호스트는 소문자로 맞춰 한 번만 담는다", () =>
     {
         expect(sandboxNetworkPolicy({ networking: { type: "limited", allowed_hosts: ["OS.example.com"], allow_mcp_servers: true }, required, mcpHosts: ["os.example.com"] }))
             .toEqual({ allow: ["os.example.com", "abc.supabase.co"] });
@@ -47,7 +47,7 @@ describe("네트워크 시크릿", () =>
     const required = ["os.example.com"];
     const secrets = [{ host: "API.github.com", header: "Authorization", value: "Bearer ghp_x" }, { host: "api.github.com", header: "X-Org", value: "acme" }];
 
-    it("시크릿의 호스트는 Limited 에서도 열고, 같은 호스트의 헤더는 한 줄로 모아 프록시가 붙일 것으로 싣는다", () =>
+    it("시크릿의 호스트는 Limited 에서도 열고, 같은 호스트의 헤더는 한 줄로 모아 프록시가 붙일 것으로 담는다", () =>
     {
         expect(sandboxNetworkPolicy({ networking: { type: "limited" }, required, secrets })).toEqual({
             allow: [...required, "api.github.com"],

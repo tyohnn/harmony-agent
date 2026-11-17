@@ -3,15 +3,15 @@ import { paths } from "@/lib/paths";
 import type { ConnectionInfo } from "./connection";
 
 /**
- * 커넥터 「내 항목」 표의 줄을 선택하고 늘어놓는 일. 화면(`ConnectorsTable`)과 상세의 머리(`ConnectorHeader`)가 함께 쓴다.
+ * 커넥터 「내 항목」 표의 줄을 선택하고 늘어놓는 일. 화면(`ConnectorsTable`)과 상세의 헤더(`ConnectorHeader`)가 함께 쓴다.
  *
  * ⚠ 줄은 연결 하나다. 한 커넥터에 연결이 여럿(「다른 계정 연결하기」)이면 연결마다 줄이 선다. 앱 번호는 연결의 것이다.
- * ⚠ 칸 하나는 조직 연결이거나 내 연결이다. 연결할 것이 없는 커넥터(`protected: false`)는 두 칸 모두 「없음」이고, 붙은 것과 같은 패키지에 든다.
- * ⚠ 정렬은 손볼 것(다시 연결해야 하는 줄) → 붙은 것(이름순) → 안 붙은 것(이름순)이다. 이름이 같으면 앱 번호로 가른다.
+ * ⚠ 칸 하나는 조직 연결이거나 내 연결이다. 연결할 것이 없는 커넥터(`protected: false`)는 두 칸 모두 「없음」이고, 붙은 것과 같은 그룹에 든다.
+ * ⚠ 정렬은 손볼 것(다시 연결해야 하는 줄) → 붙은 것(이름순) → 안 붙은 것(이름순)이다. 이름이 같으면 앱 번호로 구분한다.
  */
 export type CellState = "pending" | "none" | "connected" | "needs-reconnect" | "not-connected";
 
-/** 줄이 든 묶음. 작은 쪽이 위다 */
+/** 줄이 든 그룹. 작은 쪽이 위다 */
 export type RowGroup = "attention" | "connected" | "idle";
 
 export type ConnectorKind = "builtin" | "own";
@@ -38,7 +38,7 @@ export const kindOf = (owner: "platform" | "publisher"): ConnectorKind => (owner
 export const cellState = (info: ConnectionInfo | undefined): CellState =>
     info === undefined ? "pending" : !info.protected ? "none" : info.state;
 
-/** 줄이 든 묶음. 두 칸 가운데 하나라도 다시 연결해야 하면 손볼 것이고, 하나라도 붙었거나 연결할 것이 없으면 붙은 것이다 */
+/** 줄이 든 그룹. 두 칸 가운데 하나라도 다시 연결해야 하면 손볼 것이고, 하나라도 붙었거나 연결할 것이 없으면 붙은 것이다 */
 export const groupOf = (row: Pick<ConnectorRow, "org" | "mine">): RowGroup =>
 {
     const cells = [cellState(row.org), cellState(row.mine)];
@@ -53,14 +53,14 @@ export const groupOf = (row: Pick<ConnectorRow, "org" | "mine">): RowGroup =>
 
 const ORDER: Readonly<Record<RowGroup, number>> = { attention: 0, connected: 1, idle: 2 };
 
-/** 묶음 → 이름(가나다순) → 앱 번호. 읽기 전의 칸은 안 붙은 것으로 센다 */
+/** 그룹 → 이름(가나다순) → 앱 번호. 읽기 전의 칸은 안 붙은 것으로 센다 */
 export const sortRows = <Row extends Pick<ConnectorRow, "org" | "mine" | "name" | "appId">>(rows: ReadonlyArray<Row>): ReadonlyArray<Row> =>
     [...rows].sort((left, right) =>
         ORDER[groupOf(left)] - ORDER[groupOf(right)]
         || left.name.localeCompare(right.name, "ko")
         || left.appId.localeCompare(right.appId));
 
-/** 상세의 머리에서 연결 단추를 세울 상태. 붙었거나 연결할 것이 없으면 단추 없이 연결됨이다 */
+/** 상세의 헤더에서 연결 버튼을 세울 상태. 붙었거나 연결할 것이 없으면 버튼 없이 연결됨이다 */
 export type PanelState = "not-connected" | "needs-reconnect";
 
 export const panelStateOf = (info: ConnectionInfo | undefined): PanelState | undefined =>

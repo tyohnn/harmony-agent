@@ -11,7 +11,7 @@ const NOW = "2026-11-07T00:00:00.000Z";
 
 describe("읽을 것 나누기", () =>
 {
-    it("글은 읽고, 그림은 이름만 넘기고, 그 밖의 바이너리는 읽지 못한 파일로 둔다", () =>
+    it("텍스트는 읽고, 그림은 이름만 넘기고, 그 밖의 바이너리는 읽지 못한 파일로 둔다", () =>
     {
         const plan = reviewPlan([file("SKILL.md"), file("run.sh", "text/plain"), file("logo.png", "image/png"), file("tool.bin", "application/octet-stream"), file("icon.svg", "image/svg+xml")]);
 
@@ -21,7 +21,7 @@ describe("읽을 것 나누기", () =>
         expect(plan.overLimit).toBe(false);
     });
 
-    it("글이 모두 한도를 넘으면 다 읽지 못한 버전이다", () =>
+    it("텍스트가 모두 한도를 넘으면 다 읽지 못한 버전이다", () =>
     {
         expect(reviewPlan([file("SKILL.md", "text/markdown", REVIEW_TEXT_LIMIT), file("more.md", "text/markdown", 1)]).overLimit).toBe(true);
     });
@@ -48,7 +48,7 @@ describe("점검 결과 굳히기", () =>
         const review = settleReview(reviewPlan(withBinary), { verdict: "passed", summary: "안전해요.", findings: [] }, withBinary, "리뷰어", NOW);
 
         expect(review.status).toBe("unreadable");
-        expect(review.findings).toEqual([{ path: "tool.bin", severity: "medium", reason: "글이 아닌 파일이라 읽지 못했어요." }]);
+        expect(review.findings).toEqual([{ path: "tool.bin", severity: "medium", reason: "텍스트가 아닌 파일이라 읽지 못했어요." }]);
         expect(unreadableReview(reviewPlan(withBinary), withBinary, "리뷰어", NOW).status).toBe("unreadable");
     });
 

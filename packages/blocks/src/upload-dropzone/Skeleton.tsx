@@ -6,7 +6,7 @@ export interface UploadDropzoneSkeletonProps
     readonly className?: string;
 }
 
-/** 드롭존이 오기 전의 자리. context 없이 선다 */
+/** 드롭존이 오기 전의 영역. context 없이 선다 */
 export function UploadDropzoneSkeleton({ className }: UploadDropzoneSkeletonProps)
 {
     return (

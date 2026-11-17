@@ -21,9 +21,9 @@ export interface FieldSpec
     readonly disabled?: boolean;
     /** select 종류의 선택지 */
     readonly options?: ReadonlyArray<FieldOption>;
-    /** 한 필드가 두 열을 다 쓰게 한다. 긴 입력(요청 사항 등)이 쓰는 자리다 */
+    /** 한 필드가 두 열을 다 쓰게 한다. 긴 입력(요청 사항 등)이 쓰는 위치다 */
     readonly full?: boolean;
-    /** kind 가 custom 일 때 그릴 것. 블록은 값을 모르고 자리만 준다 */
+    /** kind 가 custom 일 때 그릴 것. 블록은 값을 모르고 위치만 준다 */
     readonly render?: React.ReactNode;
     /**
      * 보임 조건. 다른 필드의 값에 따라 이 필드를 감춘다. 온톨로지의 `$cond` 가 여기로 내려온다.

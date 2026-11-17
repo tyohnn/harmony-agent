@@ -35,7 +35,7 @@ import { useChannelLive } from "./useChannelLive";
 import { useRefresh } from "./useRefresh";
 
 /**
- * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
+ * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 헤더와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
  *
  * ⚠ **본문에 말을 남기면 받는 이는 서버가 선택한다.** 호출한 에이전트는 그 메시지 아래 스레드의 세션으로, 아무도 호출하지 않으면 코디네이터(팀 코디네이터 ·
  *    코디네이터)가 채널 세션으로 받는다(10c-5). 받는 이의 답은 본문이 아니라 그 메시지의 스레드에 선다.
@@ -44,11 +44,11 @@ import { useRefresh } from "./useRefresh";
  * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다. 주소에 `?thread=<메시지 번호>` 가 있으면 그 스레드 칸을 연 채로 연다
  *    (받은편지함의 「스레드 보기」, `paths.channel`). `useSearchParams` 를 읽으므로 이 화면은 `<Suspense>` 안에 선다.
  * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고 그 공간이 공유받은 파일도 함께 선다. 「메모리」는 그 공간의 `memory/` 폴더다
- *   (2026-11-06, 걷은 「요약」 탭의 자리).
+ *   (2026-11-06, 없앤 「요약」 탭을 대신한다).
  * ⚠ 메모리(`memory/`)와 지난 채널 요약의 층(`.channel/`)은 본문에 파일 카드로 세우지 않는다. 에이전트가 고칠 때마다 버전이 올라 본문이 그 카드로
  *    덮인다. 「메모리」 탭과 「파일 및 링크」에서 본다.
- * ⚠ 코디네이터의 채널 세션(10c-5, 채널마다 하나)이 서 있으면 머리에 그 세션으로 가는 「팀 코디네이터」 · 「코디네이터」가 선다(`ChannelSessionLink`).
- * ⚠ **채널은 공개이거나 비공개다(12b).** 머리의 #/🔒 는 서버가 준 공개 여부를 따른다. 들어온 사람이 구성원이 아니면 본문과 스레드의 입력칸
+ * ⚠ 코디네이터의 채널 세션(10c-5, 채널마다 하나)이 서 있으면 헤더에 그 세션으로 가는 「팀 코디네이터」 · 「코디네이터」가 선다(`ChannelSessionLink`).
+ * ⚠ **채널은 공개이거나 비공개다(12b).** 헤더의 #/🔒 는 서버가 준 공개 여부를 따른다. 들어온 사람이 구성원이 아니면 본문과 스레드의 입력칸
  *    대신 「채널에 참여」 막대가 선다(`JoinBar`). 에이전트를 멘션하려면 구성원이어야 해서다.
  */
 /** ☆ 를 세우는 채널. 프로젝트 채널만 고정한다. 로딩 얼굴(`ChannelScreenPending`)과 채운 얼굴이 함께 읽어 ☆ 의 유무가 어긋나지 않는다 */
@@ -60,7 +60,7 @@ interface ChannelScreenProps
     readonly id: string;
     /** 서버가 읽은 본문 · 파일과 그 지문 */
     readonly view: ChannelView;
-    /** 머리의 채널 이름을 누르면 하는 일(채널 정보 창 열기) */
+    /** 헤더의 채널 이름을 누르면 하는 일(채널 정보 다이얼로그 열기) */
     readonly onTitle?: () => void;
     readonly starred?: boolean;
     readonly onStar?: () => void;
@@ -115,7 +115,7 @@ const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | 
 function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, menu, intro, system, feed }: ChannelScreenProps & { readonly feed: ChannelFeed })
 {
     // ⚠ 주소가 파일을 가리키면(`?file=`) 그 파일이 선 탭으로 연다. 메모리 파일이면 「메모리」, 아니면 「파일 및 링크」다.
-    //    뒤로 가기로 주소의 파일이 바뀌면 탭도 따라간다(그릴 때 지난 주소와 견줘 맞춘다)
+    //    뒤로 가기로 주소의 파일이 바뀌면 탭도 따라간다(그릴 때 지난 주소와 비교해 맞춘다)
     const openedKey = view.opened === undefined ? "" : `${view.opened.from ?? ""}:${view.opened.path}`;
     const [tab, setTab] = useState(tabFor(view.opened));
     const [seenOpened, setSeenOpened] = useState(openedKey);
@@ -137,7 +137,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
     const act = <A,>(run: () => Promise<Sent<A>>): Promise<Sent<A>> => inTransition(run, setError);
 
     const candidates = feed.mentionable;
-    // ⚠ 본문에서 강조하는 이름은 구성원(에이전트 · 사람)이다. 채널에 없는 에이전트를 멘션한 글은 강조하지 않는다
+    // ⚠ 본문에서 강조하는 이름은 구성원(에이전트 · 사람)이다. 채널에 없는 에이전트를 멘션한 문구는 강조하지 않는다
     const names = [...new Set([...feed.roster.map((member) => member.name), ...candidates.filter((candidate) => candidate.inChannel).map((candidate) => candidate.name)])];
     const agentNames = new Map(feed.roster.map((member) => [member.instanceId, member.name]));
     const items: ReadonlyArray<ChannelItem> = [
@@ -149,7 +149,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
     const open = feed.posts.find((post) => post.id === thread);
     const name = feed.name;
     const join = async (): Promise<boolean> => (await act(() => joinChannelAction(kind, id))).ok;
-    // ⚠ 채널에 없는 에이전트는 팀 채널에서만 후보로 서므로(`mentionCandidatesOf`) 더하는 길도 팀원 더하기 하나다
+    // ⚠ 채널에 없는 에이전트는 팀 채널에서만 후보로 서므로(`mentionCandidatesOf`) 더하는 경로도 팀원 더하기 하나다
     const addAgent = async (candidate: ChannelCandidate): Promise<boolean> => (await act(() => addTeamMemberAction(id, { type: "instance", instanceId: candidate.id }))).ok;
     const composer: ChannelComposerMentions = { candidates, channelName: name, addHref: paths.newAgent(), ...(kind === "team" ? { onAddAgent: addAgent } : {}) };
     const blocked = feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
@@ -259,7 +259,7 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
 }
 
 /**
- * 주소의 번호를 기다리는 동안의 채널(팀 · 프로젝트). 같은 머리 · 탭 · 입력칸이 서고, 이름과 본문 자리만 막대로 선다.
+ * 주소의 번호를 기다리는 동안의 채널(팀 · 프로젝트). 같은 헤더 · 탭 · 입력칸이 서고, 이름과 본문 영역만 막대로 선다.
  *
  * ⚠ 입력칸은 서 있되 쓸 수 없다(`fieldset disabled`). 채널을 아직 몰라 보낼 곳이 없고, 쓴 말이 채운 화면으로 넘어가지 않는다.
  */
@@ -302,7 +302,7 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
     );
 }
 
-/** 팀 채널의 시작 칸에 서는 단추(「팀원 추가」 · 「프로젝트 만들기」)의 자리. `TeamScreen` 의 시작 칸과 짝이다 */
+/** 팀 채널의 시작 칸에 서는 버튼(「팀원 추가」 · 「프로젝트 만들기」)의 위치. `TeamScreen` 의 시작 칸과 짝이다 */
 const TEAM_INTRO_ACTIONS = [6, 8];
 
 const ignore = (): void => undefined;

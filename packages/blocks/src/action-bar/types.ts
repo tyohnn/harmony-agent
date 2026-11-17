@@ -13,7 +13,7 @@ export interface ActionBarProps
     /** 0 이면 아무것도 그리지 않는다 */
     readonly count: number;
     readonly actions: ReadonlyArray<BarAction>;
-    /** floating 은 화면 아래에 뜨고 inline 은 목록 위의 띠다 */
+    /** floating 은 화면 아래에 떠 있고 inline 은 목록 위의 띠다 */
     readonly placement?: "floating" | "inline";
     readonly onClear?: () => void;
     /** 액션이 실행되는 동안 버튼을 잠근다 */

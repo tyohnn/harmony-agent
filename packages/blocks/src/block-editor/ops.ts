@@ -10,7 +10,7 @@ import { applyKind, type BlockKind } from "./kinds";
 import type { BlockRow, DropTarget } from "./rows";
 
 /**
- * 줄(블록) 단위의 조작 다섯. 옮기기 · 삭제 · 복제 · 복사 · 아래에 넣기 · 바꾸기. 손잡이 · 블록 메뉴 · 범위 선택이 같은 함수를 호출한다.
+ * 줄(블록) 단위의 조작 다섯. 옮기기 · 삭제 · 복제 · 복사 · 아래에 넣기 · 바꾸기. 핸들 · 블록 메뉴 · 범위 선택이 같은 함수를 호출한다.
  *
  * ⚠ **줄은 범위다.** 맨 바깥 블록은 들여 쓴 안쪽 블록까지(`row.end`), 목록 항목 · 토글 안쪽 블록은 제 노드 하나다.
  * ⚠ **조작마다 거래(transaction) 하나다.** ⌘Z 한 번에 돌아간다.
@@ -59,7 +59,7 @@ const pick = (doc: PmNode, rows: ReadonlyArray<BlockRow>): ReadonlyArray<Picked>
 const withIndent = (node: PmNode, indent: number): PmNode =>
     ("indent" in node.attrs ? node.type.create({ ...node.attrs, indent: Math.max(0, Math.min(MAX_INDENT, indent)) }, node.content, node.marks) : node);
 
-/** 맨 바깥에 놓을 블록들. 목록 항목은 같은 목록에서 잇달아 온 것끼리 그 목록 꼴로 감싸고, 맨 바깥 블록은 깊이 차이를 지킨다 */
+/** 맨 바깥에 배치할 블록들. 목록 항목은 같은 목록에서 잇달아 온 것끼리 그 목록 꼴로 감싸고, 맨 바깥 블록은 깊이 차이를 지킨다 */
 const blocksFor = (picked: ReadonlyArray<Picked>, indent: number | null): Array<PmNode> =>
 {
     const out: Array<PmNode> = [];
@@ -108,7 +108,7 @@ const blocksFor = (picked: ReadonlyArray<Picked>, indent: number | null): Array<
 
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 
-/** 블록들을 놓을 자리로 옮긴다. 먼저 삭제하고, 삭제한 만큼 옮겨 잰 자리에 넣는다 */
+/** 블록들을 드롭 위치로 옮긴다. 먼저 삭제하고, 삭제한 만큼 옮겨 계산한 위치에 넣는다 */
 export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target: DropTarget): void =>
 {
     const { state } = editor.view;
@@ -152,7 +152,7 @@ export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target
 
         if (LISTS.has(host.type.name) && picked.some((entry) => entry.isItem && entry.list !== host.type))
         {
-            // 다른 종류의 목록 항목(글머리 사이의 번호 항목)은 그 종류 그대로 선다. 놓는 자리에서 목록을 둘로 가르고 그 사이에 넣는다(노션처럼)
+            // 다른 종류의 목록 항목(글머리 사이의 번호 항목)은 그 종류 그대로 선다. 드롭 위치에서 목록을 둘로 나누고 그 사이에 넣는다(노션처럼)
             const lists = blocksFor(picked, "indent" in host.attrs ? indentOf(host) : null);
             const index = $at.index();
 
@@ -166,7 +166,7 @@ export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target
             }
             else
             {
-                // 가른 두 목록 사이(닫는 자리 하나 뒤)에 넣는다
+                // 나눈 두 목록 사이(닫는 위치 하나 뒤)에 넣는다
                 tr.split(at);
                 tr.insert(at + 1, Fragment.from(lists));
             }
@@ -183,7 +183,7 @@ export const moveBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>, target
     editor.view.dispatch(tr.scrollIntoView());
 };
 
-/** 블록들을 삭제한다. 뒤에서부터 삭제해 앞의 자리가 어긋나지 않게 한다 */
+/** 블록들을 삭제한다. 뒤에서부터 삭제해 앞의 위치가 어긋나지 않게 한다 */
 export const deleteBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>): void =>
 {
     const tr = editor.view.state.tr;
@@ -210,7 +210,7 @@ export const duplicateBlocks = (editor: Editor, rows: ReadonlyArray<BlockRow>): 
     editor.view.dispatch(tr);
 };
 
-/** 블록들을 노션 꼴 글로 복사한다. 가장 얕은 블록이 맨 바깥이 되도록 깊이를 맞춘다 */
+/** 블록들을 노션 꼴 텍스트로 복사한다. 가장 얕은 블록이 맨 바깥이 되도록 깊이를 맞춘다 */
 export const copyBlocks = async (editor: Editor, rows: ReadonlyArray<BlockRow>): Promise<void> =>
 {
     const content = blocksFor(pick(editor.view.state.doc, rows), 0).map((node) => node.toJSON() as JSONContent);
@@ -226,7 +226,7 @@ export const copyBlocks = async (editor: Editor, rows: ReadonlyArray<BlockRow>):
 };
 
 /**
- * 줄 바로 아래에 빈 블록을 넣고 `/` 메뉴를 연다(손잡이 옆 「+」). 목록 항목이면 같은 목록의 새 항목, 맨 바깥 블록이면 같은 깊이의
+ * 줄 바로 아래에 빈 블록을 넣고 `/` 메뉴를 연다(핸들 옆 「+」). 목록 항목이면 같은 목록의 새 항목, 맨 바깥 블록이면 같은 깊이의
  * 새 문단이 그 줄과 안쪽 블록 뒤에 선다.
  */
 export const insertBelow = (editor: Editor, row: BlockRow): void =>
@@ -269,7 +269,7 @@ export const insertBelow = (editor: Editor, row: BlockRow): void =>
     editor.chain().focus().insertContent("/").run();
 };
 
-/** 선택한 블록들을 이 종류로 바꾼다. 첫 블록의 글 처음부터 마지막 블록의 글 끝까지 선택한 뒤 `/` 메뉴와 같은 명령을 호출한다 */
+/** 선택한 블록들을 이 종류로 바꾼다. 첫 블록의 텍스트 처음부터 마지막 블록의 텍스트 끝까지 선택한 뒤 `/` 메뉴와 같은 명령을 호출한다 */
 export const turnInto = (editor: Editor, rows: ReadonlyArray<BlockRow>, kind: BlockKind): void =>
 {
     const sorted = [...rows].sort((a, b) => a.pos - b.pos);

@@ -5,9 +5,9 @@ import type { SkillReview } from "./skill-review";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 독립 스킬(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다. 붙이기는 2026-11-11 에 걷었다.
+ * DB 계약 가운데 독립 스킬(2026-11-06). `storeContract` 가 같은 그룹 안에서 호출한다. 붙이기는 2026-11-11 에 없앴다.
  *
- * ⚠ DB 는 참조가 맞는지만 지킨다. 스킬의 글이 서는지(`skillIssue`)는 도메인이 판정한다.
+ * ⚠ DB 는 참조가 맞는지만 지킨다. 스킬의 텍스트가 서는지(`skillIssue`)는 도메인이 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 

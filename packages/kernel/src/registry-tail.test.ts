@@ -8,7 +8,7 @@ import { TAIL_MS } from "./session-tail";
 import { sessionInLedger } from "./testing/fixtures";
 
 /**
- * 다른 인스턴스가 DB 에 덧붙인 이벤트를 이어 읽기(2026-11-07). 턴을 실행한 인스턴스와 창의 흐름을 받는 인스턴스가 다를 수 있다.
+ * 다른 인스턴스가 DB 에 덧붙인 이벤트를 이어 읽기(2026-11-07). 턴을 실행한 인스턴스와 셸의 흐름을 받는 인스턴스가 다를 수 있다.
  * 다른 인스턴스는 DB 에 이벤트를 바로 덧붙이는 것으로 갈음한다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" });

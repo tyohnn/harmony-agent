@@ -20,13 +20,13 @@ import { headerState, prune, toggleAll, toggleId } from "./selection";
 /**
  * 목록 표의 공통 프레임. 에이전트 · 배포 · 세션 · 환경 목록이 모두 이 프레임 위에 선다(Console 의 목록 무늬).
  *
- * - 번호 칸(고정폭 · 가운데 줄임 · 누르면 복사), 줄 끝의 늘 보이는 `···` 메뉴, 줄에 마우스를 업로드하면 나오는 「빠른 보기」.
- * - 줄 선택: 머리 칸과 줄 칸, 선택하면 아래 가운데에 일괄 작업 띠가 뜬다. 띠에는 `bulk` 를 켠 작업만 선다.
+ * - 번호 칸(고정폭 · 가운데 줄임 · 누르면 복사), 줄 끝의 항상 보이는 `···` 메뉴, 줄에 마우스를 업로드하면 나오는 「빠른 보기」.
+ * - 줄 선택: 헤더 칸과 줄 칸, 선택하면 아래 가운데에 일괄 작업 띠가 열린다. 띠에는 `bulk` 를 켠 작업만 선다.
  * - 값이 오기 전(`rows === null`)에는 같은 표 프레임에 막대 줄이 선다.
  *
- * ⚠ 작업(`RowAction`) 하나가 줄 메뉴와 일괄 띠를 함께 먹인다. `show` 는 줄마다 그 작업이 맞는지 가르고, 띠에서는 맞는 줄만 넘긴다.
- * ⚠ `confirm` 이 있으면 실행 전에 확인 창을 연다. 끝나면 목록에 다시 읽으라고 알린다(`onChanged`).
- * ⚠ 줄 전체가 눌리는 표라서 안쪽 단추(번호 · 칸 · 메뉴)는 누름이 줄로 번지지 않게 막는다.
+ * ⚠ 작업(`RowAction`) 하나가 줄 메뉴와 일괄 띠를 함께 먹인다. `show` 는 줄마다 그 작업이 맞는지 구분하고, 띠에서는 맞는 줄만 넘긴다.
+ * ⚠ `confirm` 이 있으면 실행 전에 확인 다이얼로그를 연다. 끝나면 목록에 다시 읽으라고 알린다(`onChanged`).
+ * ⚠ 줄 전체가 눌리는 표라서 안쪽 버튼(번호 · 칸 · 메뉴)는 누름이 줄로 번지지 않게 막는다.
  */
 export interface Column<T>
 {
@@ -245,7 +245,7 @@ export function ResourceTable<T>({ label, rows, getId, rowName, displayId, colum
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>
-                        {/* ⚠ 오른쪽 단추는 닫는 단추가 아니라서 실행하면서 스스로 닫는다 */}
+                        {/* ⚠ 오른쪽 버튼은 닫는 버튼이 아니라서 실행하면서 스스로 닫는다 */}
                         <AlertDialogAction variant={pending?.action.tone === "danger" ? "destructive" : "default"} onClick={() => { if (pending !== null) { void execute(pending.action, pending.rows); } }}>{copy?.action}</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

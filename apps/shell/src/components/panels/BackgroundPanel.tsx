@@ -12,17 +12,17 @@ import { taskDuration } from "@/lib/duration";
 import { useNow } from "@/lib/useNow";
 
 /**
- * 백그라운드 작업 사이드 패널. 실물 앱을 따른다(화면 사진, 2026-11-05): 「실행 중 N」 · 「완료 N」 묶음 아래 옅은 카드 줄이 서고,
+ * 백그라운드 작업 사이드 패널. 실물 앱을 따른다(화면 사진, 2026-11-05): 「실행 중 N」 · 「완료 N」 그룹 아래 옅은 카드 줄이 서고,
  * 줄마다 이름과 걸린 시간을 적는다. 명령 · 작업의 줄을 펴면 명령과 출력이 고정폭 글씨로 선다.
  *
- * ⚠ **하위 에이전트는 한 줄이다.** 셰브런 · 이름 · 작은 › · 걸린 시간 · 멈추기(■)가 서고, 그 아래에 그 에이전트가 띄운 작업이
+ * ⚠ **하위 에이전트는 한 줄이다.** 셰브런 · 이름 · 작은 › · 걸린 시간 · 멈추기(■)가 서고, 그 아래에 그 에이전트가 실행한 작업이
  *    「작업 24개 1개 실패」 아코디언으로 접힌다. 아코디언 안에는 실행되는 작업(저마다 ■) · 실패한 작업 · 「종료됨 21개」 아코디언이 선다.
  *    이름이나 › 를 누르면 사이드 패널 안에서 그 에이전트의 페이지로 한 겹 들어간다(`onOpenAgent`, `SubagentPage`).
  * ⚠ 줄은 `backgroundRows`(`packages/session`)가 이벤트에서 짓는다. 시각은 이벤트의 `at`(세션을 연 때부터 지난 ms)이다.
- * ⚠ 실행되는 줄의 걸린 시간은 1초마다 다시 잰다. 지금 시각은 효과 안에서 읽고(`useNow`), 세션을 연 시각(`origin`)을 빼 이벤트의 시계로 옮긴다.
- * ⚠ 「완료한 작업 삭제」는 이 화면에서만 줄을 숨긴다. 머리의 단추는 `ClearDoneButton` 이고, 숨긴 줄은 세션 화면이 들고 있다.
+ * ⚠ 실행되는 줄의 걸린 시간은 1초마다 다시 계산한다. 지금 시각은 효과 안에서 읽고(`useNow`), 세션을 연 시각(`origin`)을 빼 이벤트의 시계로 옮긴다.
+ * ⚠ 「완료한 작업 삭제」는 이 화면에서만 줄을 숨긴다. 헤더의 버튼은 `ClearDoneButton` 이고, 숨긴 줄은 세션 화면이 들고 있다.
  * ⚠ 멈추기는 커널에 맡긴다(`onStop`). 멈춘 작업은 이벤트로 끝나 「완료」로 옮겨 가므로 여기서 줄을 고치지 않는다.
- *    커널은 SDK 의 작업 번호나 그 작업을 띄운 도구 호출의 번호로 멈추므로 백그라운드 작업과 하위 에이전트의 줄은 `id` 를 그대로 넘긴다.
+ *    커널은 SDK 의 작업 번호나 그 작업을 실행한 도구 호출의 번호로 멈추므로 백그라운드 작업과 하위 에이전트의 줄은 `id` 를 그대로 넘긴다.
  *    앞에서 실행되는 셸 명령(`command`)은 SDK 의 작업이 아니라 멈출 수 없으므로 ■ 를 세우지 않는다. 그 명령은 입력칸의 멈추기가 차례째 멈춘다.
  */
 interface PanelEnv
@@ -114,7 +114,7 @@ function TaskRow({ row, env, nested = false }: { readonly row: BackgroundRow; re
         </>
     );
     const running = row.status === "running" && row.kind !== "command";
-    // ⚠ 멈출 수 있는 실행되는 줄은 멈추기 단추가 오른쪽에 붙으므로 걸린 시간과 단추 사이를 하위 에이전트 줄과 같은 8px 로 맞춘다
+    // ⚠ 멈출 수 있는 실행되는 줄은 멈추기 버튼이 오른쪽에 붙으므로 걸린 시간과 버튼 사이를 하위 에이전트 줄과 같은 8px 로 맞춘다
     const lineClass = cn("flex min-w-0 flex-1 items-center gap-2 rounded-md pl-2.5", running ? "pr-1" : "pr-2.5", nested ? "py-1.5" : "py-2");
 
     return (
@@ -173,8 +173,8 @@ function ChildTaskList({ tasks, env }: { readonly tasks: ChildTasks; readonly en
 /**
  * 하위 에이전트의 줄. 셰브런은 작업 아코디언을 여닫고, 이름과 › 는 그 에이전트의 페이지로 들어간다.
  *
- * ⚠ 셰브런과 이름은 다른 단추다. 한 단추에 두 일을 맡기면 「펴려고 눌렀는데 페이지가 바뀌는」 일이 생긴다.
- * ⚠ 띄운 작업이 없으면 셰브런 자리만 비워 두어 이름이 다른 줄과 같은 자리에서 시작한다.
+ * ⚠ 셰브런과 이름은 다른 버튼이다. 한 버튼에 두 일을 맡기면 「펴려고 눌렀는데 페이지가 바뀌는」 일이 생긴다.
+ * ⚠ 실행한 작업이 없으면 셰브런 영역만 비워 두어 이름이 다른 줄과 같은 위치에서 시작한다.
  */
 function AgentRow({ row, env }: { readonly row: BackgroundRow; readonly env: PanelEnv })
 {
@@ -222,7 +222,7 @@ function Group({ title, rows, env }: { readonly title: string; readonly rows: Re
     );
 }
 
-/** 머리의 「완료한 작업 삭제」. 숨길 줄이 없으면 잠근다 */
+/** 헤더의 「완료한 작업 삭제」. 숨길 줄이 없으면 잠근다 */
 export function ClearDoneButton({ disabled, onClear }: { readonly disabled: boolean; readonly onClear: () => void })
 {
     return (
@@ -241,7 +241,7 @@ export function BackgroundPanel({ running, done, origin, onStop, onOpenAgent }: 
     readonly onOpenAgent: (id: string) => void;
 })
 {
-    // ⚠ 끝난 하위 에이전트가 띄운 작업이 아직 실행될 수 있어 그 줄도 센다
+    // ⚠ 끝난 하위 에이전트가 실행한 작업이 아직 실행될 수 있어 그 줄도 센다
     const ticking = running.length > 0 || done.some((row) => (row.children?.running.length ?? 0) > 0);
     const now = useNow(1000, ticking);
     const env: PanelEnv = { ...(now === undefined ? {} : { now }), ...(origin === undefined ? {} : { origin }), onStop, onOpenAgent };

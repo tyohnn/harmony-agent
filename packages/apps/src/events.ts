@@ -1,17 +1,17 @@
 /**
- * 앱이 배포를 실행하는 MCP Events 구독(8b). 앱의 MCP 서버가 이벤트를 내면 우리 창이 그 이벤트로 배포를 실행한다.
+ * 앱이 배포를 실행하는 MCP Events 구독(8b). 앱의 MCP 서버가 이벤트를 내면 우리 셸이 그 이벤트로 배포를 실행한다.
  *
  * 모양은 MCP Events 초안(SEP-3415, 프로토콜 2026-07-28)과 ChatGPT 의 「MCP Events」 문서를 따른다.
  *
  * | 차례 | 누가 | 무엇 |
  * |---|---|---|
- * | 1 | 창 → 앱 | `initialize` 의 능력에서 `events`(ChatGPT) 나 `extensions["io.modelcontextprotocol/events"]`(SEP) 를 본다 |
- * | 2 | 창 → 앱 | `events/list` 로 이벤트의 이름을 읽는다. 웹훅으로 받을 수 있는 것만 선택한다 |
- * | 3 | 창 → 앱 | 이름마다 `events/subscribe` 를 보낸다. 콜백 주소와 우리가 만든 `whsec_` 비밀을 싣는다 |
- * | 4 | 앱 → 창 | 구독을 받기 전에 콜백으로 확인 요청(`type: "verification"`)을 서명해 보내고, 창은 `challenge` 를 그대로 돌려준다 |
- * | 5 | 앱 → 창 | 이벤트마다 Standard Webhooks 로 서명한 POST 를 보낸다. 창은 서명을 확인하고 배포를 실행한다 |
+ * | 1 | 셸 → 앱 | `initialize` 의 능력에서 `events`(ChatGPT) 나 `extensions["io.modelcontextprotocol/events"]`(SEP) 를 본다 |
+ * | 2 | 셸 → 앱 | `events/list` 로 이벤트의 이름을 읽는다. 웹훅으로 받을 수 있는 것만 선택한다 |
+ * | 3 | 셸 → 앱 | 이름마다 `events/subscribe` 를 보낸다. 콜백 주소와 우리가 만든 `whsec_` 비밀을 담는다 |
+ * | 4 | 앱 → 셸 | 구독을 받기 전에 콜백으로 확인 요청(`type: "verification"`)을 서명해 보내고, 셸은 `challenge` 를 그대로 돌려준다 |
+ * | 5 | 앱 → 셸 | 이벤트마다 Standard Webhooks 로 서명한 POST 를 보낸다. 셸은 서명을 확인하고 배포를 실행한다 |
  *
- * ⚠ **받는 길은 웹훅 하나다.** 초안의 poll(`events/poll`) · push(`events/stream`) 는 짓지 않았다. 창은 서버라서 콜백을 열 수 있고,
+ * ⚠ **받는 경로는 웹훅 하나다.** 초안의 poll(`events/poll`) · push(`events/stream`) 는 짓지 않았다. 셸은 서버라서 콜백을 열 수 있고,
  *    ChatGPT 도 웹훅만 받는다. 그래서 ChatGPT 에 붙이던 앱 서버가 고치지 않고 여기서도 실행된다.
  * ⚠ **이벤트의 data 는 말에 넣지 않는다.** 앱이 보낸 자료이지 사람의 지시가 아니다. 말은 배포의 초기 메시지이고 data 는 파일로 붙인다.
  * ⚠ 이 파일은 순수 규칙만 둔다. 앱 서버를 호출하고 서명을 확인하는 일은 커널이 한다(`packages/kernel/src/app-events.ts` · `app-event-inbox.ts`).
@@ -24,7 +24,7 @@ export type SubscriptionStatus = "pending" | "active";
 /**
  * 앱 하나가 배포 하나를 실행하는 구독. 받을 이벤트의 이름 여럿을 갖는다. Store 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
  *
- * ⚠ 콜백 주소는 저장하지 않는다. 앱 번호와 구독 번호로 늘 같은 자리가 서므로(`callbackPath`) 창의 바깥 주소가 바뀌어도 구독을 고치지 않는다.
+ * ⚠ 콜백 주소는 저장하지 않는다. 앱 번호와 구독 번호로 항상 같은 경로가 서므로(`callbackPath`) 셸의 바깥 주소가 바뀌어도 구독을 고치지 않는다.
  */
 export interface AppSubscription
 {
@@ -99,10 +99,10 @@ export const subscribeParams = (name: string, url: string, secret: string) => ({
     ttlMs: null,
 });
 
-/** `events/unsubscribe` 의 매개변수. 구독 번호가 아니라 같은 이름 · 인자 · 콜백 주소로 구독을 가리키고, 비밀은 싣지 않는다 */
+/** `events/unsubscribe` 의 매개변수. 구독 번호가 아니라 같은 이름 · 인자 · 콜백 주소로 구독을 가리키고, 비밀은 담지 않는다 */
 export const unsubscribeParams = (name: string, url: string) => ({ name, arguments: {}, delivery: { mode: "webhook" as const, url } });
 
-/** 콜백의 자리. 창의 바깥 주소 뒤에 붙인다 */
+/** 콜백의 경로. 셸의 바깥 주소 뒤에 붙인다 */
 export const callbackPath = (appId: string, subscriptionId: string): string => `/api/apps/${encodeURIComponent(appId)}/events/${encodeURIComponent(subscriptionId)}`;
 
 export type SubscribeFailure = "callback" | "invalid" | "unknown-event" | "forbidden" | "unsupported" | "rejected";

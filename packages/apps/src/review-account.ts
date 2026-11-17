@@ -6,7 +6,7 @@ import { Option, Schema } from "effect";
  * ⚠ **두 방식이다.** 아이디 · 비밀번호(로그인 주소 · 아이디 · 비밀번호, 워크스페이스 · 순서는 선택할 수 있다)와, 우리 심사용 메일(`OS_REVIEW_EMAIL`)을 개발자의
  *    데모 워크스페이스에 초대해 두는 메일 방식이다. 메일 방식은 심사용 메일이 정해져 있을 때만 선택할 수 있다.
  * ⚠ **봉인은 커널이 한다.** 여기는 읽고 판정만 한다. 비밀번호는 화면에 다시 내보내지 않으므로, 비운 채 저장하면 앞서 봉인한 비밀번호를 둔다(`mergeAccount`).
- * ⚠ 심사자가 읽는 글은 `accountText` 하나다. 봉인 전의 옛 리뷰 계정(글 한 줄)과 같은 자리에 선다.
+ * ⚠ 심사자가 읽는 텍스트는 `accountText` 하나다. 봉인 전의 옛 리뷰 계정(텍스트 한 줄)과 같은 위치에 선다.
  */
 export const ReviewAccount = Schema.Struct({
     method: Schema.Literals(["password", "email"]),
@@ -21,7 +21,7 @@ export const ReviewAccount = Schema.Struct({
 
 export type ReviewAccount = typeof ReviewAccount.Type;
 
-/** 화면에 다시 내보내는 리뷰 계정. 비밀번호는 싣지 않고 저장됐는지만 적는다 */
+/** 화면에 다시 내보내는 리뷰 계정. 비밀번호는 담지 않고 저장됐는지만 적는다 */
 export type ReviewAccountView = Omit<ReviewAccount, "password"> & { readonly hasPassword: boolean };
 
 export const ACCOUNT_STEPS_LIMIT = 2000;
@@ -34,7 +34,7 @@ export type AccountRead = { readonly ok: true; readonly value: ReviewAccount } |
 
 const trimmed = (value: string | undefined): string | undefined => (value === undefined || value.trim() === "" ? undefined : value.trim());
 
-/** 화면이 보낸 리뷰 계정을 읽는다. 빈칸은 걷는다. 비밀번호를 비우면 `password` 가 없다(앞서 봉인한 것을 둘지는 `mergeAccount` 가 정한다) */
+/** 화면이 보낸 리뷰 계정을 읽는다. 빈칸은 제거한다. 비밀번호를 비우면 `password` 가 없다(앞서 봉인한 것을 둘지는 `mergeAccount` 가 정한다) */
 export const readReviewAccount = (input: unknown, reviewEmail: string | undefined): AccountRead =>
 {
     const decoded = Schema.decodeUnknownOption(ReviewAccount)(input);
@@ -119,7 +119,7 @@ export const accountView = (account: ReviewAccount): ReviewAccountView =>
     return { ...rest, hasPassword: password !== undefined };
 };
 
-/** 심사자가 읽는 글. 옛 리뷰 계정(글 한 줄)과 같은 자리에 선다 */
+/** 심사자가 읽는 텍스트. 옛 리뷰 계정(텍스트 한 줄)과 같은 위치에 선다 */
 export const accountText = (account: ReviewAccount, reviewEmail: string | undefined): string =>
     account.method === "email"
         ? `메일 로그인: ${reviewEmail ?? "심사용 메일"}을 워크스페이스에 초대해 뒀어요. 메일로 받은 링크나 코드로 들어가요.`

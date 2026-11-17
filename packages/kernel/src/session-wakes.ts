@@ -108,7 +108,7 @@ export const fireScheduledWake = async (
 
     const fired = await fire(wake, config, now, clock);
 
-    // ⚠ 턴은 띄워 두고 돌아오므로, 큐 소비 함수는 끝날 때까지 기다려야 함수가 턴 도중에 멈추지 않는다
+    // ⚠ 턴은 실행해 두고 돌아오므로, 큐 소비 함수는 끝날 때까지 기다려야 함수가 턴 도중에 멈추지 않는다
     if (fired !== undefined)
     {
         await whenIdle(fired.sessionId);

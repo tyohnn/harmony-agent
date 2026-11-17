@@ -6,12 +6,12 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 
 /**
  * 브라우저 스트림의 문지기(13b). 자리의 샌드박스에서 agent-browser 의 스트림(`127.0.0.1:9223`, localhost 출처만 받는다) 앞에 서서,
- * 바깥(창)에서 들어온 WebSocket 의 첫 메시지에 실린 보기 키를 확인한 뒤 스트림으로 잇는다. 샌드박스의 포트 하나(`9224`)가 이 문지기로 열린다
+ * 바깥(셸)에서 들어온 WebSocket 의 첫 메시지에 담긴 보기 키를 확인한 뒤 스트림으로 잇는다. 샌드박스의 포트 하나(`9224`)가 이 문지기로 열린다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
  * ⚠ **판정하지 않는다.** 누가 이 자리의 브라우저를 볼 수 있는지는 서버가 정하고, 서버는 허락한 키의 **해시**와 만료만 보기 목록(`viewers.json`)에 적는다.
  *    문지기는 그 목록에 있는 열쇠인지만 본다. 샌드박스의 셸이 목록을 읽어도 키 원문은 나오지 않는다.
- * ⚠ 키는 첫 메시지(`{"type":"viewer","token":…}`)로만 받고 주소에 싣지 않는다. 주소는 Vercel 의 라우트 로그에 남는다.
+ * ⚠ 키는 첫 메시지(`{"type":"viewer","token":…}`)로만 받고 주소에 담지 않는다. 주소는 Vercel 의 라우트 로그에 남는다.
  * ⚠ 이어진 뒤에는 양쪽의 말을 바꾸지 않고 그대로 넘긴다. 사람이 보내는 입력(`input_*`)이 없는 채로 `idleMs` 가 지나면 끊고, 키가 만료되어도 끊는다.
  *    끊어야 샌드박스의 유휴 시간이 실행되어 멈춘다.
  * ⚠ 스트림에 이을 때 `Origin` 을 `http://127.0.0.1` 로 보낸다. agent-browser 의 스트림은 그 출처만 받는다.
@@ -31,10 +31,10 @@ const decodeViewers = Schema.decodeUnknownOption(Schema.fromJsonString(Viewers))
 
 const decodeHello = Schema.decodeUnknownOption(Schema.fromJsonString(Hello));
 
-/** 보기 키의 해시. 서버가 목록에 적는 것과 문지기가 견주는 것이 같다 */
+/** 보기 키의 해시. 서버가 목록에 적는 것과 문지기가 비교하는 것이 같다 */
 export const viewerHash = (token: string): string => createHash("sha256").update(token).digest("hex");
 
-/** 보기 목록의 글. 만료된 줄은 걷고 새 줄을 더한다. 읽지 못하는 글이면 새 줄만 둔다 */
+/** 보기 목록의 내용. 만료된 줄은 제거하고 새 줄을 더한다. 읽지 못하는 내용이면 새 줄만 둔다 */
 export const viewersFileWith = (existing: string | undefined, viewer: { readonly hash: string; readonly expiresAt: number }, now: number): string =>
 {
     const current = existing === undefined ? undefined : Option.getOrUndefined(decodeViewers(existing));
@@ -81,7 +81,7 @@ export interface Gate
     readonly close: () => Promise<void>;
 }
 
-/** 문지기를 띄운다. 돌려주는 포트는 `0` 을 주었을 때 OS 가 선택한 것이다(테스트) */
+/** 문지기를 실행한다. 돌려주는 포트는 `0` 을 주었을 때 OS 가 선택한 것이다(테스트) */
 export const startGate = (options: GateOptions): Promise<Gate> =>
     new Promise((resolve, reject) =>
     {
@@ -222,7 +222,7 @@ const bridge = (client: WebSocket, upstreamUrl: string, expiresAt: number, idleM
     client.on("error", () => closeBoth(1011, ""));
 };
 
-/** 문지기 프로세스의 입구. `runner.mjs browser-gate` 로 띄운다(`main.ts`). 환경에서 포트와 목록의 경로를 읽는다 */
+/** 문지기 프로세스의 입구. `runner.mjs browser-gate` 로 실행한다(`main.ts`). 환경에서 포트와 목록의 경로를 읽는다 */
 export const runGate = async (env: Readonly<Record<string, string | undefined>>): Promise<Gate> =>
     startGate({
         port: Number(env.OS_BROWSER_GATE_PORT ?? String(GATE_PORT)),

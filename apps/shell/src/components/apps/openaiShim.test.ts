@@ -10,8 +10,8 @@ interface Posted
     readonly params?: unknown;
 }
 
-/** 흉내를 가짜 창에서 실행한다. 호스트가 받은 메시지와, 호스트가 화면에 메시지를 보내는 손잡이를 돌려준다 */
-/** 가짜 창의 기록. pushState · replaceState · go 를 적는다 */
+/** 흉내를 가짜 window 에서 실행한다. 호스트가 받은 메시지와, 호스트가 화면에 메시지를 보내는 핸들을 돌려준다 */
+/** 가짜 window 의 기록. pushState · replaceState · go 를 적는다 */
 const fakeHistory = () =>
 {
     const calls: Array<readonly [string, unknown, string | undefined]> = [];
@@ -75,7 +75,7 @@ const run = (initial: Record<string, unknown>, history?: ReturnType<typeof fakeH
 
 describe("window.openai 흉내", () =>
 {
-    it("처음 값(toolInput · toolOutput · widgetState · displayMode)을 그대로 싣는다", () =>
+    it("처음 값(toolInput · toolOutput · widgetState · displayMode)을 그대로 담는다", () =>
     {
         const { openai } = run({ toolInput: { title: "우유 사기" }, toolOutput: { cards: [] }, widgetState: null, displayMode: "inline" });
 
@@ -84,7 +84,7 @@ describe("window.openai 흉내", () =>
         expect(openai.displayMode).toBe("inline");
     });
 
-    it("callTool 은 MCP Apps 의 tools/call 로 나가고, 답에 글을 모은 result 를 더해 돌려준다", async () =>
+    it("callTool 은 MCP Apps 의 tools/call 로 나가고, 답에 텍스트를 모은 result 를 더해 돌려준다", async () =>
     {
         const { posted, openai, send } = run({});
         const answer = openai.callTool("complete_card", { id: "c1" });
@@ -168,7 +168,7 @@ describe("window.openai 흉내", () =>
         expect(announced).toEqual([{ globals: { widgetState: { cards: ["c1"] } } }]);
     });
 
-    it("호스트가 바꾼 값은 openai/set_globals 로 와서 실리고, 오류로 답한 요청은 거절된다", async () =>
+    it("호스트가 바꾼 값은 openai/set_globals 로 와서 반영되고, 오류로 답한 요청은 거절된다", async () =>
     {
         const { openai, send, announced } = run({ displayMode: "inline" });
 

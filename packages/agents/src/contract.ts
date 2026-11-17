@@ -44,10 +44,10 @@ import type { NewSession, Store } from "./store";
 export { coordinatorIn } from "./contract-fixtures";
 
 /**
- * DB 의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 DB 의 규칙이다.**
+ * DB 의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 세트를 지난다. **테스트 이름이 DB 의 규칙이다.**
  *
  * ⚠ 구현마다 빈 DB 를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
- * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 호출한다.
+ * ⚠ 표의 그룹이 늘면 그룹마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts`). 이 함수가 그 그룹을 같은 이름 아래에서 호출한다.
  */
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -85,7 +85,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect((await store.listSessions(B)).map((row) => row.id)).not.toContain(opened.id);
         });
 
-        it("세션의 머리는 받은 그대로 돌려준다. 코디네이터의 채널 세션이면 머리의 채널과 날짜가 읽기와 목록에 함께 실린다", async () =>
+        it("세션의 헤더는 받은 그대로 돌려준다. 코디네이터의 채널 세션이면 헤더의 채널과 날짜가 읽기와 목록에 함께 담긴다", async () =>
         {
             const store = await ready();
             const marked = { ...header("근거 자료가 필요해요"), channel: { key: "team:t1", day: "2026-11-05" } };
@@ -118,7 +118,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(newer).toMatchObject({ agentId: agent.id, agentVersion: 1 });
         });
 
-        it("꼬리표를 고치면 바뀐 시각도 바뀌고, 다른 테넌트의 세션은 고치지도 삭제하지도 못한다", async () =>
+        it("라벨을 고치면 바뀐 시각도 바뀌고, 다른 테넌트의 세션은 고치지도 삭제하지도 못한다", async () =>
         {
             const store = await ready();
             const opened = await store.createSession(session(A, "이름", "2026-11-04T01:00:00.000Z"));
@@ -188,7 +188,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await store.getAgent(B, created.id)).toBeUndefined();
         });
 
-        it("바뀐 것이 없는 고침은 지금 버전을 그대로 돌려주고, 버전이 어긋난 고침은 같은 설정이어도 거절한다", async () =>
+        it("바뀐 것이 없는 수정은 지금 버전을 그대로 돌려주고, 버전이 어긋난 수정은 같은 설정이어도 거절한다", async () =>
         {
             const store = await ready();
             const created = await store.createAgent(A, { id: id(), config: blankConfig("작성자"), now: "2026-11-04T01:00:00.000Z" });

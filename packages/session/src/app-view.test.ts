@@ -63,7 +63,7 @@ describe("앱 도구 호출의 화면 상태", () =>
         expect(callOf([started, said, call, called, { kind: "permission.asked", requestId: "p1", toolUseId: "t1", toolName: "mcp__todo__add_card", input: {} }, { kind: "permission.answered", requestId: "p1", decision: "deny" }, { kind: "tool.returned", toolUseId: "t1", output: "거부", isError: true }])?.widget).toMatchObject({ cancelled: "permission denied" });
     });
 
-    it("화면 상태의 modelContent 는 다음 메시지까지 모델에 보낼 문맥으로 남고, imageIds 는 글에 섞지 않고 문맥의 그림 번호로 둔다. 사람이 말하면 비운다", () =>
+    it("화면 상태의 modelContent 는 다음 메시지까지 모델에 보낼 문맥으로 남고, imageIds 는 텍스트에 섞지 않고 문맥의 그림 번호로 둔다. 사람이 말하면 비운다", () =>
     {
         const saved: SessionEvent = { kind: "app.state", toolUseId: "t1", state: { modelContent: "「우유 사기」를 선택했어요", privateContent: { tab: 2 }, imageIds: ["file_1", 3] } };
         const view = fold([started, said, call, called, widget, saved]);
@@ -80,7 +80,7 @@ describe("앱 도구 호출의 화면 상태", () =>
         expect(JSON.stringify(view.appContext)).not.toContain("화면만");
     });
 
-    it("modelContent 가 글이 아니면 JSON 으로 적고, modelContent 가 없는 화면 상태는 모델에 보내지 않는다", () =>
+    it("modelContent 가 문자열이 아니면 JSON 으로 적고, modelContent 가 없는 화면 상태는 모델에 보내지 않는다", () =>
     {
         expect(fold([started, said, called, widget, { kind: "app.state", toolUseId: "t1", state: { modelContent: { selected: "c1" } } }]).appContext).toEqual([{ appId: "todo", toolUseId: "t1", source: "state", text: "{\"selected\":\"c1\"}" }]);
         expect(fold([started, said, called, widget, { kind: "app.state", toolUseId: "t1", state: { cards: [] } }]).appContext).toEqual([]);

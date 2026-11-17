@@ -7,7 +7,7 @@ import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type 
  * 따로 초대한 이(`os.project_invitee`) · 연 팀 · 코디네이터(10단계).
  *
  * ⚠ 코디네이터는 배포 하나이고 칸은 비지 않는다(`coordinator_instance_id`, 20261106001000). 사람은 맡지 못한다.
- * ⚠ 프로젝트 하나를 질의 하나로 읽는다. 팀 · 초대 · 말은 `json_agg` 로 함께 싣는다.
+ * ⚠ 프로젝트 하나를 질의 하나로 읽는다. 팀 · 초대 · 말은 `json_agg` 로 함께 담는다.
  * ⚠ 조직 밖의 이(다른 테넌트의 팀 · 사람 · 에이전트)는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
 interface ProjectRow

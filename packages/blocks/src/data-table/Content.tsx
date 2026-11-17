@@ -48,7 +48,7 @@ const APPEARANCE_CLASS = {
 /**
  * 밀도는 표 전용 토큰의 간접 변수를 덮어 바꾼다(2026-09-06 이전엔 `[&_th]:h-8 [&_td]:py-1` 리터럴).
  * 3층 `table.css` 가 `var(--table-head-height, var(--table-head-height-default))` 로 읽으므로,
- * 블록은 compact 값을 그 자리에 얹기만 하면 된다.
+ * 블록은 compact 값을 그 위치에 얹기만 하면 된다.
  *
  * ⚠ 종전의 `text-sm` 은 함께 삭제했다. 값이 표의 기본 글자 크기(`--ui-text-md` 14px)와 같아
  * 하는 일이 없었고, 밀도 축은 여백을 바꾸는 것이지 글자 크기를 바꾸는 축이 아니다(Figma 도 같다).
@@ -72,7 +72,7 @@ function useDragSensors()
 }
 
 /**
- * 열 드래그가 켜진 표의 머리 셀. 고정 열과 메타 열은 끌 수 없다.
+ * 열 드래그가 켜진 표의 헤더 셀. 고정 열과 메타 열은 끌 수 없다.
  *
  * 포인터 리스너만 th 에 얹는다. dnd-kit 의 attributes(role=button·tabIndex)까지 얹으면 columnheader 의미와
  * aria-sort 가 깨진다. 키보드 사용자는 열 메뉴의 왼쪽·오른쪽 이동으로 같은 상태를 바꾼다.

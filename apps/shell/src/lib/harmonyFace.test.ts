@@ -17,7 +17,7 @@ describe("하모니의 표정", () =>
         expect(moodOf("failed")).toBe("failed");
     });
 
-    it("끝난 턴과 세션이 없는 자리는 쉬는 얼굴이다 — 「끝남」은 방금 끝난 순간에만 호출하는 쪽이 넘긴다", () =>
+    it("끝난 턴과 세션이 없는 경우는 쉬는 얼굴이다 — 「끝남」은 방금 끝난 순간에만 호출하는 쪽이 넘긴다", () =>
     {
         expect(moodOf("finished")).toBe("idle");
         expect(moodOf(undefined)).toBe("idle");
@@ -26,7 +26,7 @@ describe("하모니의 표정", () =>
 
 describe("하모니의 첫 화면", () =>
 {
-    it("이름을 받았으면 그 사람을 「{이름} 님」으로 호출하고, 받기 전이나 빈 이름이면 이름 없이 인사한다", () =>
+    it("이름을 받았으면 그 사람을 「{이름} 님」으로 부르고, 받기 전이나 빈 이름이면 이름 없이 인사한다", () =>
     {
         expect(harmonyGreeting("김지수")).toBe("김지수 님, 반가워요");
         expect(harmonyGreeting(undefined)).toBe("반가워요");

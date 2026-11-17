@@ -99,7 +99,7 @@ describe("에이전트의 제안", () =>
         expect(await decideOrgSkillVersion(id, version, "rejected", me)).toMatchObject({ ok: true, value: { status: "rejected" } });
     });
 
-    it("글이 아닌 파일이 든 제안은 모델을 호출하지 않고 다 읽지 못한 버전으로 남긴다", async () =>
+    it("텍스트가 아닌 파일이 든 제안은 모델을 호출하지 않고 다 읽지 못한 버전으로 남긴다", async () =>
     {
         const id = await skill("binary");
         const reviewer = fake(() => PASS);
@@ -141,7 +141,7 @@ describe("사람이 올린 버전", () =>
 
 describe("시계", () =>
 {
-    it("리뷰어에게 버전의 글을 모두 넘기고, 한 번 점검한 버전은 다시 보지 않는다", async () =>
+    it("리뷰어에게 버전의 텍스트를 모두 넘기고, 한 번 점검한 버전은 다시 보지 않는다", async () =>
     {
         await skill("once");
 
@@ -176,7 +176,7 @@ describe("시계", () =>
         expect(await me.store.getSkillVersion(me.tenantId, id, version)).toMatchObject({ status: "proposed", review: { status: "unreadable", findings: [{ reason: "리뷰어가 답하지 못했어요." }] } });
     });
 
-    it("이름만 그림인 파일은 읽지 못한 파일로 보고, 머리 바이트가 맞는 그림은 이름만 넘긴다", async () =>
+    it("이름만 그림인 파일은 읽지 못한 파일로 보고, 헤더 바이트가 맞는 그림은 이름만 넘긴다", async () =>
     {
         const id = await skill("images");
         const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
@@ -197,7 +197,7 @@ describe("시계", () =>
         expect(await me.store.getSkillVersion(me.tenantId, id, fakeImage)).toMatchObject({ status: "proposed", review: { status: "unreadable", findings: [{ path: "logo.png" }] } });
     });
 
-    it("머리 바이트만 그림이고 나머지가 UTF-8 글인 파일은 그림으로 보지 않고 사람의 승인으로 남긴다", async () =>
+    it("헤더 바이트만 그림이고 나머지가 UTF-8 텍스트인 파일은 그림으로 보지 않고 사람의 승인으로 남긴다", async () =>
     {
         const id = await skill("disguised");
         const reviewer = fake(() => PASS);

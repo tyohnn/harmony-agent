@@ -5,7 +5,7 @@ export type View = "mine" | "store";
 
 /**
  * 사용자 지정(스킬 · 커넥터 · 팀 템플릿)은 탐색이 처음 보기이고 앱 화면은 내 항목이 처음 보기다. 주소에 `?view=` 가 없으면 그 화면의 처음 보기이고,
- * 처음이 아닌 쪽을 고르면 주소에 적힌다(`?view=mine` · `?view=store`).
+ * 처음이 아닌 보기를 고르면 주소에 적힌다(`?view=mine` · `?view=store`).
  */
 export const CUSTOMIZE_VIEW: View = "store";
 
@@ -16,7 +16,7 @@ export interface ViewParams
     readonly query: string;
     /** 탐색의 정렬(`?sort=`). 설치 많은 순이 처음이라 적지 않으면 그것이다 */
     readonly sort?: "popular" | "recent" | "name";
-    /** 탐색에서 「모두 보기」로 한 묶음만 펼친 것(`?section=`) */
+    /** 탐색에서 「모두 보기」로 한 그룹만 펼친 것(`?section=`) */
     readonly section?: "new" | "popular";
     /** 탐색의 카테고리 필터(`?category=`). 표 안의 값만 읽고 없으면 「모든 카테고리」다 */
     readonly category?: string;

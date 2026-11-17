@@ -42,7 +42,7 @@ export interface NewAppInstallation
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * 지난 파일(`{ apps: [...] }`)의 앱. 읽지 못하는 줄은 버린다. 같은 번호가 여럿이면 뒤의 것(나중에 다시 설치한 것)을 그 자리에 둔다.
+ * 지난 파일(`{ apps: [...] }`)의 앱. 읽지 못하는 줄은 버린다. 같은 번호가 여럿이면 뒤의 것(나중에 다시 설치한 것)을 그 위치에 둔다.
  * 지난 파일은 다시 설치하면 줄을 맨 뒤로 옮겼으므로, 적힌 턴이 곧 설치한 턴이다.
  */
 export const legacyAppsOf = (body: unknown): ReadonlyArray<AppManifest> =>

@@ -12,7 +12,7 @@ const NAMED = [
 
 describe("개발자 기록의 가명", () =>
 {
-    it("같은 사람과 같은 에이전트는 늘 같은 가명이고, 사람과 에이전트는 다른 가명을 받는다", () =>
+    it("같은 사람과 같은 에이전트는 항상 같은 가명이고, 사람과 에이전트는 다른 가명을 받는다", () =>
     {
         const first = pseudonymTable(NAMED, digest);
         const again = pseudonymTable(NAMED, digest);
@@ -22,7 +22,7 @@ describe("개발자 기록의 가명", () =>
         expect(first.find((row) => row.id === "d1")?.pseudonym).toMatch(/^에이전트-[0-9a-f]{6}$/);
     });
 
-    it("글 속의 이름은 긴 이름부터 가명으로 바꿔, 한 이름이 다른 이름의 앞부분이어도 섞이지 않는다", () =>
+    it("텍스트 속의 이름은 긴 이름부터 가명으로 바꿔, 한 이름이 다른 이름의 앞부분이어도 섞이지 않는다", () =>
     {
         const table = pseudonymTable(NAMED, digest);
         const of = (id: string): string => table.find((row) => row.id === id)?.pseudonym ?? "";
@@ -30,7 +30,7 @@ describe("개발자 기록의 가명", () =>
         expect(scrub("주환 님, 카드 정리 비서가 카드 셋을 만들었어요", table)).toBe(`${of("u1")} 님, ${of("d1")}가 ${of("a1")} 셋을 만들었어요`);
     });
 
-    it("한 글자 이름은 다른 낱말을 망가뜨리므로 글 속에서 바꾸지 않는다", () =>
+    it("한 글자 이름은 다른 낱말을 망가뜨리므로 텍스트 속에서 바꾸지 않는다", () =>
     {
         expect(scrub("우유 사기", pseudonymTable([{ kind: "person", id: "u2", name: "우" }], digest))).toBe("우유 사기");
     });

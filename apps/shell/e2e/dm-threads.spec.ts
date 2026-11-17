@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test";
 import { approveUntilIdle, composer, deploy, README, transcript } from "./helpers";
 
 /**
- * DM 의 스레드(2026-11-08). 브라우저에서만 보이는 흐름 하나를 잰다: DM 의 답에서 「스레드에서 답하기」로 스레드를 열고, 스레드 화면의 「완료하기」를
+ * DM 의 스레드(2026-11-08). 브라우저에서만 보이는 흐름 하나를 테스트한다: DM 의 답에서 「스레드에서 답하기」로 스레드를 열고, 스레드 화면의 「완료하기」를
  * 누르면 DM 에 알림이 서고 그 답 아래 「답글 n개」와 「스레드」 사이드 패널의 해결됨이 선다.
  *
- * ⚠ 묶음 · 답글 수 · 카드의 규칙은 창의 `lib/dmThreads.test.ts`, 스레드의 범위 · 끝남 · 알림은 커널의 `dm-threads.test.ts` 가 잰다.
+ * ⚠ 그룹 · 답글 수 · 카드의 규칙은 셸의 `lib/dmThreads.test.ts`, 스레드의 범위 · 끝남 · 알림은 커널의 `dm-threads.test.ts` 가 확인한다.
  * ⚠ 테스트마다 새 배포를 세운다. DM 은 (배포, 사람)마다 하나라 다른 실행의 DM 과 섞이지 않게 한다.
  */
 test.describe("DM 의 스레드", () =>

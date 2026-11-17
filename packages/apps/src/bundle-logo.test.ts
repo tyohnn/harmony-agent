@@ -8,7 +8,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 
 describe("패키지의 로고", () =>
 {
-    it("PNG · JPEG · WebP · SVG 는 이름이 아니라 바이트의 머리로 가린다", () =>
+    it("PNG · JPEG · WebP · SVG 는 이름이 아니라 바이트의 헤더로 구분한다", () =>
     {
         expect(checkLogo(PNG)).toEqual({ ok: true, contentType: "image/png" });
         expect(checkLogo(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toEqual({ ok: true, contentType: "image/jpeg" });

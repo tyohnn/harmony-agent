@@ -8,7 +8,7 @@ import type { Store } from "./store";
 import type { Actor } from "./team";
 
 /**
- * DB 계약 가운데 채널의 메시지와 스레드 세션(10b). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 채널의 메시지와 스레드 세션(10b). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ DB 는 채널이 그 테넌트의 팀 · 프로젝트인지와 쓴 이가 그 조직의 사람 · 배포인지만 지킨다. 누가 받는지는 도메인의
  *    `routeOf` · `replyOf` 가 정하고, 커널이 그 결과대로 세션을 연다.

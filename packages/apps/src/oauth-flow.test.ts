@@ -21,7 +21,7 @@ import {
 } from "./oauth-flow";
 
 /**
- * 원격 앱 서버의 OAuth 2.1 흐름. 우리 창은 공개 클라이언트이고, PKCE(S256)와 `resource` 를 늘 싣는다.
+ * 원격 앱 서버의 OAuth 2.1 흐름. 우리 셸은 공개 클라이언트이고, PKCE(S256)와 `resource` 를 항상 담는다.
  */
 const server: AuthorizationServer = {
     issuer: "https://auth.example.com",
@@ -47,7 +47,7 @@ describe("클라이언트 등록", () =>
         expect(chooseRegistration({ ...server, clientIdMetadataDocument: false, registrationEndpoint: undefined }, {})).toEqual({ kind: "none" });
     });
 
-    it("CIMD 의 client_id 는 경로가 있는 https 주소라서, 창이 http 로 뜨면 동적 등록으로 떨어진다", () =>
+    it("CIMD 의 client_id 는 경로가 있는 https 주소라서, 셸이 http 로 실행되면 동적 등록으로 떨어진다", () =>
     {
         expect(validClientMetadataUrl("https://os.example.com/oauth/client-metadata.json")).toBe(true);
         expect(validClientMetadataUrl("https://os.example.com/")).toBe(false);
@@ -80,7 +80,7 @@ describe("클라이언트 등록", () =>
 
 describe("범위", () =>
 {
-    it("처음에는 401 도전의 scope 를, 없으면 PRM 의 scopes_supported 를, 그것도 없으면 범위를 싣지 않고, 인가 서버가 받으면 offline_access 를 더한다", () =>
+    it("처음에는 401 도전의 scope 를, 없으면 PRM 의 scopes_supported 를, 그것도 없으면 범위를 담지 않고, 인가 서버가 받으면 offline_access 를 더한다", () =>
     {
         expect(requestedScope({ challenge: "cards.read", scopesSupported: ["cards.read", "cards.write"], serverScopes: server.scopesSupported })).toBe("cards.read offline_access");
         expect(requestedScope({ scopesSupported: ["cards.read", "cards.write"] })).toBe("cards.read cards.write");
@@ -108,7 +108,7 @@ describe("범위", () =>
 
 describe("인가 요청과 콜백", () =>
 {
-    it("인가 요청은 PKCE S256 · state · resource 를 싣는다", () =>
+    it("인가 요청은 PKCE S256 · state · resource 를 담는다", () =>
     {
         const url = new URL(authorizationUrl(server, { clientId: "c1", redirectUri: "http://127.0.0.1:3800/cb", codeChallenge: "ch", state: "st", resource: "https://mcp.example.com/mcp", scope: "cards.read" }));
 
@@ -124,7 +124,7 @@ describe("인가 요청과 콜백", () =>
         });
     });
 
-    it("콜백은 state 가 다르면 버리고, 인가 서버가 iss 를 싣는다고 했는데 없거나 다르면 버린다", () =>
+    it("콜백은 state 가 다르면 버리고, 인가 서버가 iss 를 담는다고 했는데 없거나 다르면 버린다", () =>
     {
         const expected = { state: "st", issuer: "https://auth.example.com", issParameter: true };
 
@@ -136,7 +136,7 @@ describe("인가 요청과 콜백", () =>
         expect(readCallback({ code: "c", state: "st", iss: "https://AUTH.example.com" }, expected)).toEqual({ ok: false, reason: "issuer" });
     });
 
-    it("인가 서버가 iss 를 싣는다고 하지 않았으면 없어도 받고, 있으면 그래도 견준다", () =>
+    it("인가 서버가 iss 를 담는다고 하지 않았으면 없어도 받고, 있으면 그래도 비교한다", () =>
     {
         const expected = { state: "st", issuer: "https://auth.example.com", issParameter: false };
 
@@ -153,7 +153,7 @@ describe("인가 요청과 콜백", () =>
         expect(readCallback({ state: "st", iss: "https://auth.example.com" }, expected)).toEqual({ ok: false, reason: "invalid" });
     });
 
-    it("코드 교환과 갱신의 요청은 resource 를 싣고, 갱신은 범위를 싣지 않는다", () =>
+    it("코드 교환과 갱신의 요청은 resource 를 담고, 갱신은 범위를 담지 않는다", () =>
     {
         expect(codeExchangeBody({ code: "c", codeVerifier: "v", redirectUri: "r", clientId: "c1", resource: "https://mcp.example.com/mcp" })).toEqual({ grant_type: "authorization_code", code: "c", code_verifier: "v", redirect_uri: "r", client_id: "c1", resource: "https://mcp.example.com/mcp" });
         expect(refreshBody({ refreshToken: "rt", clientId: "c1", resource: "https://mcp.example.com/mcp" })).toEqual({ grant_type: "refresh_token", refresh_token: "rt", client_id: "c1", resource: "https://mcp.example.com/mcp" });

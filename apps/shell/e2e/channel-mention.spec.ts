@@ -3,14 +3,14 @@ import { expect, test } from "@playwright/test";
 import { composer, deploy, ledTeam } from "./helpers";
 
 /**
- * 채널 입력칸의 `@` 팝오버(2026-11-09). 후보를 묶음마다 세우고, 키보드로 선택하며, 채널에 없는 에이전트는 더할지 물은 뒤 이름을 채운다.
+ * 채널 입력칸의 `@` 팝오버(2026-11-09). 후보를 그룹마다 세우고, 키보드로 선택하며, 채널에 없는 에이전트는 더할지 물은 뒤 이름을 채운다.
  *
- * ⚠ 어떤 후보가 어느 차례로 서는지는 도메인의 `mention-candidates.test.ts` 와 창의 `channel.test.ts` 가 잰다. 여기서는 팝오버 · 키보드 ·
- *    대화 상자 · 커서처럼 브라우저에서만 보이는 것을 잰다.
+ * ⚠ 어떤 후보가 어느 차례로 서는지는 도메인의 `mention-candidates.test.ts` 와 셸의 `channel.test.ts` 가 확인한다. 여기서는 팝오버 · 키보드 ·
+ *    대화 상자 · 커서처럼 브라우저에서만 보이는 것을 확인한다.
  */
 test.describe("채널 입력칸의 멘션", () =>
 {
-    test("@ 를 치면 구성원과 채널에 없는 에이전트가 묶음마다 서고, ↑↓ · Enter 로 선택하며 Esc 로 닫고, 채널에 없는 에이전트는 추가를 물은 뒤 멘션으로 채운다", async ({ page, request }) =>
+    test("@ 를 치면 구성원과 채널에 없는 에이전트가 그룹마다 서고, ↑↓ · Enter 로 선택하며 Esc 로 닫고, 채널에 없는 에이전트는 추가를 물은 뒤 멘션으로 채운다", async ({ page, request }) =>
     {
         const stamp = crypto.randomUUID().slice(0, 8);
         const { teamId, lead } = await ledTeam(request, `멘션 ${stamp}`);
@@ -22,17 +22,17 @@ test.describe("채널 입력칸의 멘션", () =>
         const field = composer(page);
         const list = page.getByRole("listbox", { name: "멘션할 이름" });
 
-        // @ 만 쳐도 팝오버가 서고, 구성원 에이전트와 채널에 없는 에이전트가 서로 다른 패키지에 선다
+        // @ 만 쳐도 팝오버가 서고, 구성원 에이전트와 채널에 없는 에이전트가 서로 다른 그룹에 선다
         await field.fill("@");
         await expect(list).toBeVisible();
         await expect(list.getByRole("option", { name: lead })).toBeVisible();
         await expect(list.getByRole("option", { name: outsider })).toBeVisible();
 
-        // 목록은 적는 @ 의 자리 위에 선다. 앞에 글이 길면 목록도 그만큼 오른쪽에 선다
+        // 목록은 적는 @ 의 위치 위에 선다. 앞의 텍스트가 길면 목록도 그만큼 오른쪽에 선다
         const leftOf = async (): Promise<number> => (await list.boundingBox())?.x ?? 0;
         const start = await leftOf();
 
-        await field.fill("앞에 적은 글이 조금 길어요 @");
+        await field.fill("앞에 적은 텍스트가 조금 길어요 @");
         await expect.poll(leftOf).toBeGreaterThan(start + 100);
 
         // Esc 로 닫는다

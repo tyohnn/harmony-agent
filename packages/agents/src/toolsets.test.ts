@@ -15,7 +15,7 @@ describe("도구 권한", () =>
         expect(toolChoice(config, "web_search")).toBe("auto");
     });
 
-    it("한 도구의 권한은 그 도구의 줄 → 기본값 → Managed Agents 의 기본값(늘 허용) 차례로 정한다", () =>
+    it("한 도구의 권한은 그 도구의 줄 → 기본값 → Managed Agents 의 기본값(항상 허용) 순서로 정한다", () =>
     {
         const bare = { ...blankConfig("가"), tools: [{ type: "agent_toolset_20260401" as const }] };
 
@@ -37,7 +37,7 @@ describe("도구 권한", () =>
         expect(toolChoice(withAllTools(one, "off"), "bash")).toBe("off");
     });
 
-    it("기본 제공 도구 묶음을 빼면 모두 끈 것이고, 다시 더하면 빈 정의의 시작점으로 돌아간다", () =>
+    it("기본 제공 도구 그룹을 빼면 모두 끈 것이고, 다시 더하면 빈 정의의 시작점으로 돌아간다", () =>
     {
         const without = withoutAgentToolset(blankConfig("가"));
 
@@ -48,7 +48,7 @@ describe("도구 권한", () =>
 
 describe("MCP 서버", () =>
 {
-    it("MCP 서버를 더하면 그 서버의 도구 묶음이 늘 묻기로 서고, 권한을 바꾸면 그 서버의 기본값이 바뀐다", () =>
+    it("MCP 서버를 더하면 그 서버의 도구 그룹이 항상 묻기로 서고, 권한을 바꾸면 그 서버의 기본값이 바뀐다", () =>
     {
         const added = withMcpServer(blankConfig("가"), { name: "sentry", url: "https://mcp.sentry.dev/mcp" });
 
@@ -57,7 +57,7 @@ describe("MCP 서버", () =>
         expect(mcpChoice(withMcpChoice(added, "sentry", "auto"), "sentry")).toBe("auto");
     });
 
-    it("같은 이름으로 다시 더하면 주소만 바뀌고, 빼면 서버와 그 도구 묶음이 함께 빠진다", () =>
+    it("같은 이름으로 다시 더하면 주소만 바뀌고, 빼면 서버와 그 도구 그룹이 함께 빠진다", () =>
     {
         const once = withMcpServer(blankConfig("가"), { name: "linear", url: "https://a" });
         const twice = withMcpServer(withMcpChoice(once, "linear", "always_allow"), { name: "linear", url: "https://b" });
@@ -72,9 +72,9 @@ describe("설명으로 짓는 초안", () =>
 {
     it("첫 문장이 이름이 되고, 설명 전체가 설명과 시스템 프롬프트로 간다", () =>
     {
-        const draft = fromDescription("코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다");
+        const draft = fromDescription("코드를 리뷰하는 에이전트. 바꾼 이유를 항상 묻는다");
 
-        expect(draft).toMatchObject({ name: "코드를 리뷰하는 에이전트", description: "코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다", system: "코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다" });
+        expect(draft).toMatchObject({ name: "코드를 리뷰하는 에이전트", description: "코드를 리뷰하는 에이전트. 바꾼 이유를 항상 묻는다", system: "코드를 리뷰하는 에이전트. 바꾼 이유를 항상 묻는다" });
         expect(fromDescription("가".repeat(40)).name).toHaveLength(30);
     });
 });
@@ -113,7 +113,7 @@ describe("커스텀 도구 · 스킬 · 멀티에이전트", () =>
 
 describe("web_fetch 의 허용 도메인", () =>
 {
-    it("도메인을 적으면 web_fetch 줄에 들고, 주소의 겉은 걷고 같은 것은 한 번만 둔다", () =>
+    it("도메인을 적으면 web_fetch 줄에 들고, 주소의 겉은 없애고 같은 것은 한 번만 둔다", () =>
     {
         const config = withWebFetchDomains(blankConfig("가"), [" https://Docs.Example.com/guide ", "docs.example.com", "", "github.com"]);
 

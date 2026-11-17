@@ -23,7 +23,7 @@ import { paths } from "@/lib/paths";
  * ⚠ 키는 일정 · 팀 코디네이터가 팀원을 가리키는 이름이라 여기서 바꾸지 않는다.
  * ⚠ 일정이 있는 팀원은 일정 메시지가 첫 메시지이다. 그 팀원에게는 첫 메시지 칸을 세우지 않는다.
  * ⚠ 도구 · Skills · MCP 서버는 수만 적고 정의 원본에서 본다. 그 칸을 고치는 화면은 에이전트 상세다.
- * ⚠ 예산은 적는 동안의 글(「1.」)을 따로 들고, 수로 읽히면 팀원에 넣는다. 버전을 바꾸면 위가 탭을 다시 세워 글도 새로 읽는다.
+ * ⚠ 예산은 적는 동안의 텍스트(「1.」)를 따로 들고, 수로 읽히면 팀원에 넣는다. 버전을 바꾸면 위가 탭을 다시 세워 텍스트도 새로 읽는다.
  */
 const modelChoices = (current: string): ReadonlyArray<string> => (MODELS.some((model) => model.id === current) ? MODELS.map((model) => model.id) : [current, ...MODELS.map((model) => model.id)]);
 

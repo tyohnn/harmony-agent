@@ -7,7 +7,7 @@ import type { BlockKind } from "./kinds";
  */
 export interface BlockEditorLabels
 {
-    /** 글을 쓰는 칸의 이름(보조 기술이 읽는다) */
+    /** 텍스트를 쓰는 칸의 이름(보조 기술이 읽는다) */
     readonly content: string;
     /** 빈 줄에 흐리게 서는 안내 */
     readonly placeholder: string;
@@ -21,7 +21,7 @@ export interface BlockEditorLabels
     readonly delete: string;
     readonly duplicate: string;
     readonly turnInto: string;
-    /** 끄는 동안 마우스 옆에 서는 이름. 블록 하나면 그 글이고, 글이 없으면 이 말이다 */
+    /** 끄는 동안 마우스 옆에 서는 이름. 블록 하나면 그 텍스트이고, 텍스트가 없으면 이 말이다 */
     readonly dragFallback: string;
     readonly dragCount: (count: number) => string;
     readonly bold: string;

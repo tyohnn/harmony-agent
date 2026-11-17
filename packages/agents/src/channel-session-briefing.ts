@@ -6,16 +6,16 @@ import { channelMemoryRoot, type PlacedMemory } from "./memory-folder";
  * 코디네이터의 채널 세션(10c-5)의 턴마다 붙는 브리핑. 채널마다 하나인 세션이라 SDK 의 이어 가기로 앞선 턴을 이미 안다.
  *
  * - **첫 턴 · 압축 뒤 첫 턴(`refresh`)**: 이 세션이 무엇인지와 채널(목적 포함) · 메모리(그 채널 → 코디네이터 자신, 2026-11-06) · 이 채널 공간에
- *   공유받은 파일 · 더 꺼내 볼 도구를 싣는다. 압축하면 앞선 턴의 상세가 줄어드므로 채널의 상태를 다시 받아 되찾는다.
+ *   공유받은 파일 · 더 꺼내 볼 도구를 담는다. 압축하면 앞선 턴의 상세가 줄어드므로 채널의 상태를 다시 받아 되찾는다.
  * - **받은 말**: 사람이 채널에 남긴 말이면 남긴 사람과 스레드, `coordinator.send` 로 온 말이면 보낸 이 · 스레드 · 이어 맡길 값 · 사슬이다.
  *   이 턴의 마지막 답이 설 스레드는 커널이 정하고 여기에 적는다. 모델이 선택하지 않는다.
  * - **끝난 스레드**: 스레드가 끝났다는 알림(에이전트의 `thread.done` · 사람의 「완료」)마다 그 스레드로 가는 한 줄 · 결과 · 마지막 답(또는 실패의
- *   이유)을 싣는다. 알림으로 실행한 턴의 답은 어느 스레드에도 서지 않는다.
- * - **할 일**: 턴마다 「채널의 상태가 바뀌었으면 그 채널의 MEMORY.md 를 고친다」 한 줄을 싣는다. 하루 끝 정리가 없어서, 정보가 문맥에 있을 때 고치게 한다.
+ *   이유)을 담는다. 알림으로 실행한 턴의 답은 어느 스레드에도 서지 않는다.
+ * - **할 일**: 턴마다 「채널의 상태가 바뀌었으면 그 채널의 MEMORY.md 를 고친다」 한 줄을 담는다. 하루 끝 정리가 없어서, 정보가 문맥에 있을 때 고치게 한다.
  *
- * ⚠ 크기는 어림 4천 토큰 안이다. 알림이 많으면 최근 것부터 몫을 채우고 앞선 알림의 수를 적는다. 공유받은 파일 목록은 알림이 어림 800 토큰을
+ * ⚠ 크기는 추정 4천 토큰 안이다. 알림이 많으면 최근 것부터 몫을 채우고 앞선 알림의 수를 적는다. 공유받은 파일 목록은 알림이 추정 800 토큰을
  *    먼저 지킨 뒤 남은 몫에서 많아야 400 토큰을 쓰고, 넘치면 가장 먼저 줄인다(`sharedFilesWithin`).
- * ⚠ 모델이 읽는 글이라 평서체로 쓰고 도구 이름은 모델이 보는 이름 그대로 적는다.
+ * ⚠ 모델이 읽는 텍스트라 평서체로 쓰고 도구 이름은 모델이 보는 이름 그대로 적는다.
  */
 export interface ChannelNoteLine
 {
@@ -35,17 +35,17 @@ export interface ChannelBriefingInput
     readonly channel: BriefingChannel;
     /** 코디네이터의 이름 */
     readonly agent: string;
-    /** 채널의 상태를 다시 싣는 턴. 세션의 첫 턴이거나 압축 뒤 첫 턴이다 */
+    /** 채널의 상태를 다시 담는 턴. 세션의 첫 턴이거나 압축 뒤 첫 턴이다 */
     readonly refresh?: "first" | "compacted";
-    /** 이 세션에 넣는 메모리의 자리들. 채널의 상태를 다시 싣는 턴에만 싣는다 */
+    /** 이 세션에 넣는 메모리의 위치들. 채널의 상태를 다시 담는 턴에만 담는다 */
     readonly memory?: ReadonlyArray<PlacedMemory>;
-    /** 이 채널 공간에 공유받은 파일. 커널이 그 대화의 청중이 읽을 수 있는 것만 넘긴다. 채널의 상태를 다시 싣는 턴에만 싣는다 */
+    /** 이 채널 공간에 공유받은 파일. 커널이 그 대화의 청중이 읽을 수 있는 것만 넘긴다. 채널의 상태를 다시 담는 턴에만 담는다 */
     readonly sharedFiles?: ReadonlyArray<BriefingSharedFile>;
     /** 이번 턴을 연 말: 사람이 채널에 남긴 말이거나 스레드의 에이전트가 보낸 메시지 */
     readonly from?: { readonly kind: "person"; readonly name: string } | { readonly kind: "relay"; readonly relay: ReceivedRelay };
     /** 이 턴의 답이 설 스레드 */
     readonly replyThread?: { readonly messageId: string; readonly title: string };
-    /** 아직 실리지 않은 끝난 스레드의 알림. 차례대로다 */
+    /** 아직 담기지 않은 끝난 스레드의 알림. 차례대로다 */
     readonly notes: ReadonlyArray<ChannelNoteLine>;
     readonly tools: ReadonlyArray<string>;
 }

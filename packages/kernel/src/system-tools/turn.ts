@@ -7,12 +7,12 @@ import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type SystemTool } from "
 import { openSystemTurn, type OpenedSystemTurn } from "./remote";
 
 /**
- * 실물 턴 하나에 붙일 시스템 도구. `turns.ts` 가 턴마다 호출하고 `real.ts` 가 SDK 의 `mcpServers` · `allowedTools` 에 싣는다.
+ * 실물 턴 하나에 붙일 시스템 도구. `turns.ts` 가 턴마다 호출하고 `real.ts` 가 SDK 의 `mcpServers` · `allowedTools` 에 넣는다.
  *
  * ⚠ **배포가 연 세션(인스턴스 세션)에만 붙인다.** 배포 없이 연 세션은 드라이브의 어느 공간도 읽지 못하므로 도구를 보여 주지 않는다.
  * ⚠ **묻지 않는 도구는 읽기만 하는 것뿐이다.** 쓰는 도구(`drive.write`)는 세션의 권한 방식을 따른다. 「자동」이면 클로드 코드의
  *    분류기가, 「승인 요청」이면 사람이 정한다.
- * ⚠ **서버는 커널에서 실행되고 실행기의 연결로 잇는다(실행 구조 C-2, `remote.ts` · `link.ts`).** 명세에는 서버의 이름만 싣고 키는 없다.
+ * ⚠ **서버는 커널에서 실행되고 실행기의 연결로 잇는다(실행 구조 C-2, `remote.ts` · `link.ts`).** 명세에는 서버의 이름만 담고 키는 없다.
  *    턴 · 호출 · 허락은 DB 의 표에 적는다. 처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 턴부터 코디네이터의
  *    도구가 바뀐다. 턴이 끝나면 호출하는 쪽이 `release` 로 DB 에서 삭제한다.
  * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드 · DM 스레드의 세션에만 준다. 코디네이터의 채널 세션 · DM 세션에는 서지 않는다.
@@ -33,7 +33,7 @@ export interface SystemTurn
     readonly hold: OpenedSystemTurn["hold"];
     readonly clear: OpenedSystemTurn["clear"];
     readonly settle: OpenedSystemTurn["settle"];
-    /** 사람이 허락한 호출을 적는다(DM 에서 더 넓은 자리에 쓰기, `widening.ts`) */
+    /** 사람이 허락한 호출을 적는다(DM 에서 더 넓은 범위에 쓰기, `widening.ts`) */
     readonly approve: OpenedSystemTurn["approve"];
     /** 턴을 창구의 DB 에서 삭제한다. 턴이 끝나면 호출한다 */
     readonly release: OpenedSystemTurn["release"];

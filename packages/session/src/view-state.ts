@@ -3,9 +3,9 @@ import type { Todo } from "./tasks";
 import type { Answers, Question } from "./questions";
 
 /**
- * 세션의 화면 상태의 모양. 이벤트를 접는 함수(`view.ts` 의 `reduce` · `fold`)가 이 모양을 만들고, 창은 이 모양만 그린다.
+ * 세션의 화면 상태의 모양. 이벤트를 접는 함수(`view.ts` 의 `reduce` · `fold`)가 이 모양을 만들고, 셸은 이 모양만 그린다.
  *
- * ⚠ 칸을 더하면 `view.ts` 의 접는 규칙과 함께 고친다. 모양과 규칙을 나눈 것은 파일의 길이 때문이다(500줄).
+ * ⚠ 칸을 더하면 `view.ts` 의 접는 규칙과 함께 고친다. 모양과 규칙을 나눈 것은 파일의 크기 때문이다(500줄).
  */
 
 export type CallStatus = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
@@ -77,7 +77,7 @@ export type Turn =
         readonly attachments: ReadonlyArray<Attachment>;
         readonly excerpts: ReadonlyArray<string>;
         readonly relay?: RelayedBy;
-        /** 그 말을 한 사람(12b). 창에서 보낸 이이거나, 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람이다(`speakerOf`) */
+        /** 그 말을 한 사람(12b). 셸에서 보낸 이이거나, 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람이다(`speakerOf`) */
         readonly by?: SpeakerRef;
         /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람의 이름(10c-5) */
         readonly person?: string;
@@ -97,7 +97,7 @@ export type Turn =
         readonly decision?: Decision;
         /** 그 턴을 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 턴이면 없다 */
         readonly startedBy?: SpeakerRef;
-        /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리(2026-11-06) */
+        /** DM 의 에이전트가 더 넓은 공간에 쓰려 해서 묻는 것이면 그 공간(2026-11-06) */
         readonly widening?: Widening;
     }
     | {
@@ -160,7 +160,7 @@ export interface SessionView
     readonly lastOptions?: TurnOptions;
     /** 마지막 모델 호출이 읽은 문맥의 크기 */
     readonly contextTokens?: number;
-    /** 마지막으로 잰 문맥의 항목별 크기. 턴이 끝날 때마다 새로 온다 */
+    /** 마지막으로 측정한 문맥의 항목별 크기. 턴이 끝날 때마다 새로 온다 */
     readonly contextUsage?: ContextUsage;
     /** 앱의 화면이 붙여 두고 아직 보내지 않은 문맥. 사람이 다음 메시지를 보내면 비운다 */
     readonly appContext: ReadonlyArray<AppContext>;

@@ -4,7 +4,7 @@ import type { Params } from "./urlState";
  * 파일 칸에서 연 파일은 주소에 둔다(`?file=<경로>`, 공유받은 파일이면 `&from=<주인 공간>`, 지난 버전이면 `&version=<번호>`).
  * 서버가 그 주소로 파일과 내력을 읽어 넘기고(`.claude/rules/data-fetching.md`), 뒤로 가기 · 링크 공유가 연 파일을 그대로 되살린다.
  *
- * ⚠ 주소의 다른 값(`?thread=` 등)은 건드리지 않는다. 파일을 닫으면 이 셋만 걷는다.
+ * ⚠ 주소의 다른 값(`?thread=` 등)은 건드리지 않는다. 파일을 닫으면 이 셋만 뺀다.
  */
 export interface OpenedFile
 {
@@ -38,7 +38,7 @@ export const openedFrom = (params: Params): OpenedFile | undefined =>
     };
 };
 
-/** 지금 주소의 쿼리에 연 파일을 적은 새 쿼리(`?` 포함, 비면 빈 글). `undefined` 면 연 파일을 걷는다 */
+/** 지금 주소의 쿼리에 연 파일을 적은 새 쿼리(`?` 포함, 비면 빈 문자열). `undefined` 면 연 파일을 뺀다 */
 export const withOpened = (current: string, opened: OpenedFile | undefined): string =>
 {
     const next = new URLSearchParams(current);

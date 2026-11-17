@@ -20,7 +20,7 @@ import { callFromComment } from "./widget-comment-calls";
  * ⚠ 댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 삭제한다(`forbidden`). 해결과 다시 열기는 그 세션을 보는 구성원 누구나 한다.
  * ⚠ **댓글은 DB 에만 남는다.** 세션의 이벤트로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 다만 이 세션의 에이전트를 `@이름` 으로 멘션한 댓글은
  *    그 세션에 말로 들어간다(2b, `widget-comment-calls.ts`).
- * ⚠ 사람만 댓글을 단다. 시스템이나 에이전트의 부름은 `missing` 이다.
+ * ⚠ 사람만 댓글을 단다. 시스템이나 에이전트의 호출은 `missing` 이다.
  */
 export type CommentFailure = "missing" | "forbidden" | "invalid";
 
@@ -130,11 +130,11 @@ const fingerprint = (threads: ReadonlyArray<WidgetCommentThread>): string =>
 export const EMPTY_COMMENTS_VERSION = fingerprint([]);
 
 /**
- * 그 세션 댓글의 버전(2026-11-11, `docs/decisions/2026-11-11-화면-댓글은-버전을-먼저-묻고-바뀌었을-때만-다시-읽는다.md`). 창은 보는 동안 이 값만 묻고
+ * 그 세션 댓글의 버전(2026-11-11, `docs/decisions/2026-11-11-화면-댓글은-버전을-먼저-묻고-바뀌었을-때만-다시-읽는다.md`). 셸은 보는 동안 이 값만 묻고
  * 바뀌었을 때만 스레드 목록을 다시 읽는다. 볼 수 없는 세션이면 `undefined` 다.
  *
  * ⚠ 보기 판정은 스레드 목록(`widgetThreads`)과 같은 길(`loadSession`)을 지난다. 버전으로 남의 대화에 댓글이 늘었는지 엿보지 못한다.
- * ⚠ 값은 해결한 것까지 그 세션의 스레드 줄 모두(댓글 · 글 · 고친 때 · 해결)의 지문이다. Store 포트를 더하지 않고 같은 목록 읽기로 센다.
+ * ⚠ 값은 해결한 것까지 그 세션의 스레드 줄 모두(댓글 · 본문 · 고친 때 · 해결)의 지문이다. Store 포트를 더하지 않고 같은 목록 읽기로 센다.
  *    이름을 붙이지 않아(`viewsOf`) 구성원 · 배포 목록은 읽지 않는다. 그래서 구성원의 이름만 바뀌면 버전은 그대로다.
  */
 export const widgetCommentsVersion = async (sessionId: string, config: KernelConfig): Promise<string | undefined> =>
@@ -147,7 +147,7 @@ export const widgetCommentsVersion = async (sessionId: string, config: KernelCon
     return fingerprint(await config.store.listWidgetThreads(config.tenantId, { sessionId }));
 };
 
-/** 그 세션의 화면 한 자리에 스레드를 연다 */
+/** 그 세션의 화면 한 위치에 스레드를 연다 */
 export const openThread = async (sessionId: string, toolUseId: string, input: { readonly anchor: unknown; readonly body: unknown }, config: KernelConfig, now: Date = new Date()): Promise<CommentOutcome<WidgetThreadView>> =>
 {
     const person = personOf(config);
@@ -169,7 +169,7 @@ export const openThread = async (sessionId: string, toolUseId: string, input: { 
 
     if (anchor === undefined)
     {
-        return fail("invalid", "댓글을 달 자리를 다시 선택해 주세요.");
+        return fail("invalid", "댓글을 달 위치를 다시 선택해 주세요.");
     }
 
     if (!body.ok)

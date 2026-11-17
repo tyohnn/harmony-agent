@@ -8,8 +8,8 @@ import { sha256Hex } from "./drive-bytes";
  *
  * ⚠ **파일 목록은 DB 에, 바이트는 바이트 저장소에 둔다.** 키는 `skills/<조직>/<sha256>` 이라 버전이 바뀌어도 같은 파일은 한 번만 둔다.
  * ⚠ 루트의 `SKILL.md` 는 버전의 `content` 가 정본이다. 바이트 저장소에 두지 않고, 읽을 때도 `content` 에서 읽는다.
- * ⚠ 글 하나(`string`)를 받으면 `SKILL.md` 하나뿐인 폴더로 본다. 폴더를 받기 전의 창구와 시스템 도구가 그 길을 쓴다.
- * ⚠ 확장자로 형식을 모르는 파일(`run.sh` · `Makefile`)은 바이트가 UTF-8 글이고 NUL 이 없으면 `text/plain` 으로 적는다. 화면이 글로 미리 보게 한다.
+ * ⚠ 텍스트 하나(`string`)를 받으면 `SKILL.md` 하나뿐인 폴더로 본다. 폴더를 받기 전의 창구와 시스템 도구가 그 경로를 쓴다.
+ * ⚠ 확장자로 형식을 모르는 파일(`run.sh` · `Makefile`)은 바이트가 UTF-8 텍스트이고 NUL 이 없으면 `text/plain` 으로 적는다. 화면이 텍스트로 미리 보게 한다.
  */
 export interface UploadedFile
 {
@@ -68,7 +68,7 @@ export const prepareFolder = (name: string, upload: SkillUpload, tenantId: strin
     }
     catch
     {
-        return { ok: false, reason: "SKILL.md를 UTF-8 글로 저장해 주세요." };
+        return { ok: false, reason: "SKILL.md를 UTF-8 텍스트로 저장해 주세요." };
     }
 
     const issue = skillFolderIssue(name, uploaded.map((file) => ({ path: file.path, size: file.bytes.length })), entry);
@@ -100,7 +100,7 @@ export const storeBlobs = async (blobs: Extract<PreparedFolder, { ok: true }>["b
         }
         catch (error)
         {
-            // ⚠ 저장소는 있는 키면 던진다. 키가 해시라 이미 있으면 같은 바이트여야 하므로 해시를 다시 잰다. 쓰다 만 바이트를 받아 두지 않는다
+            // ⚠ 저장소는 있는 키면 던진다. 키가 해시라 이미 있으면 같은 바이트여야 하므로 해시를 다시 계산한다. 쓰다 만 바이트를 받아 두지 않는다
             const existing = await config.bytes.get(blob.key);
 
             if (existing === undefined || skillObjectKey(config.tenantId, sha256Hex(existing)) !== blob.key)

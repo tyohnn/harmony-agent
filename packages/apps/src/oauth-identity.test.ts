@@ -21,7 +21,7 @@ describe("ID 토큰의 사용자", () =>
         expect(idTokenSubject(jwt({ ...claims, aud: ["other", "client-1"] }), { issuer: ISSUER, clientId: "client-1", now: NOW })).toBe("lawyer-17");
     });
 
-    it("다른 발급자 · 다른 받는 이 · 끝난 토큰 · 빈 sub · 모양이 틀린 글은 받지 않는다", () =>
+    it("다른 발급자 · 다른 받는 이 · 끝난 토큰 · 빈 sub · 모양이 틀린 텍스트는 받지 않는다", () =>
     {
         const expected = { issuer: ISSUER, clientId: "client-1", now: NOW };
 

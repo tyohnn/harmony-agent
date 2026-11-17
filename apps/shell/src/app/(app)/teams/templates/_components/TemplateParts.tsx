@@ -15,9 +15,9 @@ import { ConfigField } from "@/components/config/ConfigSection";
 import { nextRunAt, wallTime } from "../../../agents/_components/labels";
 
 /**
- * 템플릿 상세의 탭들이 함께 쓰는 조각. 줄 하나를 담는 상자, 경로 목록과 글 편집기가 나란한 파일 편집기, 일정 줄.
+ * 템플릿 상세의 탭들이 함께 쓰는 조각. 줄 하나를 담는 상자, 경로 목록과 텍스트 편집기가 나란한 파일 편집기, 일정 줄.
  *
- * ⚠ 지난 버전을 볼 때는 `readOnly` 로 칸을 모두 끈다. 상자 밖의 `fieldset disabled` 가 입력칸을 끄지만 더하기 · 제거 단추도 함께 숨긴다.
+ * ⚠ 지난 버전을 볼 때는 `readOnly` 로 칸을 모두 끈다. 상자 밖의 `fieldset disabled` 가 입력칸을 끄지만 더하기 · 제거 버튼도 함께 숨긴다.
  */
 export function RowCard({ title, onRemove, removeLabel, readOnly, children }: {
     readonly title: ReactNode;
@@ -43,7 +43,7 @@ export function AddButton({ label, readOnly, onClick }: { readonly label: string
     return readOnly ? null : <Button type="button" variant="ghost" className="w-fit" onClick={onClick}><Plus data-icon="inline-start" aria-hidden />{label}</Button>;
 }
 
-/** 경로 목록(왼쪽)과 선택한 파일의 경로 · 글(오른쪽). 팀 공간 템플릿과 프로젝트 템플릿의 파일이 쓴다 */
+/** 경로 목록(왼쪽)과 선택한 파일의 경로 · 내용(오른쪽). 팀 공간 템플릿과 프로젝트 템플릿의 파일이 쓴다 */
 export function FileListEditor({ label, files, readOnly, onChange }: {
     readonly label: string;
     readonly files: ReadonlyArray<SkeletonFile>;

@@ -1,6 +1,6 @@
 /**
- * 확장의 순수한 조각(2026-11-09). 쪽을 에이전트가 읽을 글로 옮기고(`snapshotText`), 탭에 번호를 짓고(`TabRefs`), 창의 주소를 확인한다(`connectionIssue`).
- * chrome API 를 호출하지 않아 vitest 로 잰다. chrome 과 잇는 일은 `background.ts` 가 한다.
+ * 확장의 순수한 조각(2026-11-09). 페이지를 에이전트가 읽을 텍스트로 옮기고(`snapshotText`), 탭에 번호를 짓고(`TabRefs`), 셸의 주소를 확인한다(`connectionIssue`).
+ * chrome API 를 호출하지 않아 vitest 로 테스트한다. chrome 과 잇는 일은 `background.ts` 가 한다.
  */
 
 /** CDP `Accessibility.getFullAXTree` 의 노드 가운데 쓰는 칸 */
@@ -51,12 +51,12 @@ const INTERACTIVE = new Set([
     "switch", "tab", "slider", "spinbutton", "treeitem",
 ]);
 
-/** 이름이 없으면 싣지 않는 묶음 역할 */
+/** 이름이 없으면 담지 않는 그룹 역할 */
 const GROUPING = new Set(["generic", "none", "presentation", "group", "LineBreak", "InlineTextBox", "StaticText"]);
 
 const text = (value: { readonly value?: unknown } | undefined): string => (typeof value?.value === "string" ? value.value.trim() : "");
 
-/** 한 줄에 실을 이름의 길이 */
+/** 한 줄에 담을 이름의 길이 */
 const NAME_LIMIT = 200;
 
 export interface Snapshot
@@ -156,7 +156,7 @@ export class TabRefs
     }
 }
 
-/** 창의 주소가 맞지 않으면 그 이유. https 와 내 컴퓨터의 http 만 받는다(키가 평문으로 바깥에 나가지 않게) */
+/** 셸의 주소가 맞지 않으면 그 이유. https 와 내 컴퓨터의 http 만 받는다(키가 평문으로 바깥에 나가지 않게) */
 export const connectionIssue = (server: string): string | undefined =>
 {
     if (!URL.canParse(server))
@@ -167,10 +167,10 @@ export const connectionIssue = (server: string): string | undefined =>
     const url = new URL(server);
     const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
 
-    return url.protocol === "https:" || (url.protocol === "http:" && local) ? undefined : "https 주소를 적어 주세요. 내 컴퓨터에서 연 창은 http://localhost도 돼요.";
+    return url.protocol === "https:" || (url.protocol === "http:" && local) ? undefined : "https 주소를 적어 주세요. 내 컴퓨터라면 http://localhost도 돼요.";
 };
 
-/** 나눠 읽은 쪽. `from` · `to` 는 0부터 센 줄의 범위(끝은 넣지 않음)이고, `text` 끝에 다음에 할 일을 적는다 */
+/** 나눠 읽은 페이지. `from` · `to` 는 0부터 센 줄의 범위(끝은 넣지 않음)이고, `text` 끝에 다음에 할 일을 적는다 */
 export interface SnapshotPage
 {
     readonly text: string;
@@ -179,18 +179,18 @@ export interface SnapshotPage
     readonly to: number;
 }
 
-/** find 로 찾을 때 그 줄의 앞뒤로 함께 싣는 줄 수 */
+/** find 로 찾을 때 그 줄의 앞뒤로 함께 담는 줄 수 */
 const AROUND = 2;
 
 const clipLine = (line: string, room: number): string => (line.length > room ? `${line.slice(0, Math.max(0, room - 1))}…` : line);
 
 /**
- * 긴 쪽을 한도(`limit` 글자) 안에서 나눠 싣는다(2026-11-09). 모델의 컨텍스트에 쪽 하나가 통째로 들어가지 않게 한다.
+ * 긴 페이지를 한도(`limit` 글자) 안에서 나눠 담는다(2026-11-09). 모델의 컨텍스트에 페이지 하나가 통째로 들어가지 않게 한다.
  *
  * - 기본: `offset` 줄부터 한도까지. 잘렸으면 끝에 전체 줄 수와 이어 읽을 `offset` 을 적는다.
- * - `find`: 그 글이 든 줄(대소문자를 가리지 않는다)과 앞뒤 두 줄을 줄 번호와 함께 싣는다. 번호는 `offset` 과 같이 0부터 세어, 그대로 `offset` 으로 주면 그 줄부터 읽는다.
+ * - `find`: 그 텍스트가 든 줄(대소문자를 가리지 않는다)과 앞뒤 두 줄을 줄 번호와 함께 담는다. 번호는 `offset` 과 같이 0부터 세어, 그대로 `offset` 으로 주면 그 줄부터 읽는다.
  *
- * ⚠ 한 줄이 한도보다 길어도 그 줄을 잘라 싣는다. 빈 답을 주면 모델이 같은 `offset` 을 되풀이한다.
+ * ⚠ 한 줄이 한도보다 길어도 그 줄을 잘라 담는다. 빈 답을 주면 모델이 같은 `offset` 을 되풀이한다.
  */
 export const pageOfSnapshot = (text: string, options: { readonly offset?: number; readonly find?: string; readonly limit: number }): SnapshotPage =>
 {

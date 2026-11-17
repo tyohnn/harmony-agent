@@ -2,7 +2,7 @@
     "name": "@os-playground/console",
     "version": "0.0.1",
     "private": true,
-    "//": "앱 개발자의 콘솔(7d). 묶음을 올리고 내고, 심사를 보고, 설치한 조직들의 쓰임새와 공유된 세션을 읽고, 평가를 돌린다. 규약은 CLAUDE.md.",
+    "//": "앱 개발자의 콘솔(7d). 패키지를 올리고 내고, 심사를 보고, 설치한 조직들의 쓰임새와 공유된 세션을 읽고, 평가를 돌린다. 규약은 CLAUDE.md.",
     "scripts": {
         "dev": "next dev -p 3830",
         "build": "next build",

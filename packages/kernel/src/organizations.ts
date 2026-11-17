@@ -56,7 +56,7 @@ export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Pe
 
 export type CreatedOrganization = { readonly kind: "created"; readonly tenant: Tenant } | { readonly kind: "invalid"; readonly error: string };
 
-/** 새 조직을 세운다. 만든 사람이 소유자다. 조직으로 옮기는 쿠키는 창구가 싣는다 */
+/** 새 조직을 세운다. 만든 사람이 소유자다. 조직으로 옮기는 쿠키는 창구가 담는다 */
 export const createOrganization = async (env: KernelEnv, person: Person, name: string, now: Date = new Date()): Promise<CreatedOrganization> =>
 {
     const verdict = organizationName(name);
@@ -210,7 +210,7 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
         ? await config.store.removeMember(config.tenantId, userId, now.toISOString())
         : (await config.store.setMemberRole(config.tenantId, userId, change.role)) !== undefined;
 
-    // ⚠ 뺀 사람이 「항상 허용」한 규칙은 이 조직에서 모두 삭제한다. 다시 초대받아 들어와도 예전 규칙이 턴에 실리지 않게 한다(2026-11-11)
+    // ⚠ 뺀 사람이 「항상 허용」한 규칙은 이 조직에서 모두 삭제한다. 다시 초대받아 들어와도 예전 규칙이 턴에 담기지 않게 한다(2026-11-11)
     if (done && change.kind === "remove")
     {
         await config.store.forgetPersonPermissionRules(config.tenantId, userId);
@@ -273,7 +273,7 @@ export const acceptInvitation = async (env: KernelEnv, person: Person, token: st
     return { kind: verdict.kind === "join" ? "joined" : "already-member", tenantId: invitation.tenantId };
 };
 
-/** 초대를 받지 못한 이유의 글 */
+/** 초대를 받지 못한 이유의 문구 */
 export const acceptRefusal = (verdict: Extract<AcceptResult, { kind: "refused" }>["verdict"]): string =>
 {
     switch (verdict)

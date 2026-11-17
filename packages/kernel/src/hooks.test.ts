@@ -53,7 +53,7 @@ describe("들어오는 웹훅의 서명", () =>
         expect(verifyHook(secret, signed(secret, BODY, "msg_1", at(301)), BODY, NOW)).toBe("stale");
     });
 
-    it("서명 머리에 여럿이 있으면 하나만 맞아도 받고, 머리가 빠졌거나 모양이 틀리면 받지 않는다", () =>
+    it("서명 헤더에 여럿이 있으면 하나만 맞아도 받고, 헤더가 빠졌거나 모양이 틀리면 받지 않는다", () =>
     {
         const secret = newHookSecret();
         const good = signed(secret);

@@ -28,7 +28,7 @@ describe("실행한 턴의 선택할 것", () =>
         expect(turnOptionsFor([said(chosen)], { options: { model: "haiku-5.5" } }, lead)).toEqual(chosen);
     });
 
-    it("처음 여는 채널 세션은 코디네이터 배포의 기본값으로 실행된다. 전한 말로 처음 열면 실려 온 선택할 것이 먼저다", () =>
+    it("처음 여는 채널 세션은 코디네이터 배포의 기본값으로 실행된다. 전한 말로 처음 열면 담겨 온 선택할 것이 먼저다", () =>
     {
         expect(turnOptionsFor([], {}, lead)).toEqual({ model: "sonnet-5", effort: "low" });
         expect(turnOptionsFor([], { options: { model: "haiku-5.5" } }, lead)).toEqual({ model: "haiku-5.5" });

@@ -38,7 +38,7 @@ const answer = (changed: PlanChangeResult): Response =>
         case "not-member":
             return Response.json({ error: "채널의 멤버만 계획을 고칠 수 있어요.", reason: "not-member" }, { status: 403 });
         case "bad-title":
-            return Response.json({ error: "작업은 200자 안의 글로 적어 주세요." }, { status: 400 });
+            return Response.json({ error: "작업은 200자 안의 텍스트로 적어 주세요." }, { status: 400 });
         case "full":
             return Response.json({ error: `한 채널의 계획에는 작업을 ${changed.limit}개까지 둘 수 있어요.` }, { status: 400 });
     }

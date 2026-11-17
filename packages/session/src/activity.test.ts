@@ -68,7 +68,7 @@ describe("실행 중 표시", () =>
         expect(currentActivity(view)).toEqual({ kind: "status", label: "승인을 기다리는 중" });
     });
 
-    it("이번 턴의 토큰은 모델이 쓴 답의 글과 도구 호출의 입력을 네 글자에 한 토큰으로 어림하고, 지난 턴은 세지 않는다", () =>
+    it("이번 턴의 토큰은 모델이 쓴 답의 텍스트와 도구 호출의 입력을 네 글자에 한 토큰으로 추정하고, 지난 턴은 세지 않는다", () =>
     {
         const view = fold([
             started,

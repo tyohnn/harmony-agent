@@ -8,7 +8,7 @@ import type { SessionWake } from "@os-playground/agents";
  *
  * - `tick`(기본): 아무것도 걸지 않는다. 시계 한 번(`scheduler.ts`)이 때가 온 예약을 DB 에서 훑는다. 로컬은 30초, 배포한 서버는 매분 Vercel Cron 이다.
  * - `vercel`: 예약마다 Vercel Schedules 의 동적 예약을 건다(한 번이면 `single`, 되풀이면 `cron` · 시간대). 때가 되면 Vercel 이 큐 토픽
- *   (`SESSION_WAKE_TOPIC`)에 내고, 큐가 창의 소비 함수(`/api/queues/session-wake`)를 호출해 그 예약 하나만 처리한다(`fireScheduledWake`). DB 를
+ *   (`SESSION_WAKE_TOPIC`)에 내고, 큐가 셸의 소비 함수(`/api/queues/session-wake`)를 호출해 그 예약 하나만 처리한다(`fireScheduledWake`). DB 를
  *   훑지 않는다. `KERNEL_WAKE_CLOCK=vercel` 이면 선택한다.
  *
  * ⚠ **이름은 예약 번호이고 이름공간은 조직이다**(`wake-<번호>` · `tenant-<번호>`). 다시 걸면 `schedule_already_exists` 라 한 번만 선다.
@@ -24,7 +24,7 @@ export interface WakeClock
 
 export const SESSION_WAKE_TOPIC = "session-wake";
 
-/** Vercel 의 예약이 실어 보내는 값. 소비 함수가 이것으로 예약 하나를 찾는다 */
+/** Vercel 의 예약이 담아 보내는 값. 소비 함수가 이것으로 예약 하나를 찾는다 */
 export interface WakePayload
 {
     readonly tenantId: string;

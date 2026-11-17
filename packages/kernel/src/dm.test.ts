@@ -24,7 +24,7 @@ const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env
 
 const NOW = new Date("2026-11-08T09:00:00.000Z");
 
-/** 말 하나와 답 하나로 끝나는 녹화. DM 의 턴마다 따로 뜬 녹화를 흉내 낸다 */
+/** 말 하나와 답 하나로 끝나는 녹화. DM 의 턴마다 따로 녹화한 것을 흉내 낸다 */
 const recording = (name: string, text: string, answer: string): void =>
 {
     const lines = [

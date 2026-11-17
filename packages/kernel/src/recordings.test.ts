@@ -8,7 +8,7 @@ import { findTurn, recordingsDir, recordsTurns } from "./recordings";
 import { EARLIER_WAKE_TEXTS, sameSaid, WAKE_TEXT } from "./wake-text";
 
 /**
- * 코디네이터의 채널 세션은 턴마다 그 말로 녹화를 찾는다(`findTurn`). 실행한 턴은 늘 같은 말이라, 뒤에 뜬 다른 채널의 녹화가 앞 녹화의 그 턴을
+ * 코디네이터의 채널 세션은 턴마다 그 말로 녹화를 찾는다(`findTurn`). 실행한 턴은 항상 같은 말이라, 뒤에 녹화한 다른 채널의 녹화가 앞 녹화의 그 턴을
  * 가로채지 않게 이 세션이 앞서 받은 말이 든 녹화를 먼저 선택한다.
  */
 const root = mkdtempSync(join(tmpdir(), "kernel-recordings-"));

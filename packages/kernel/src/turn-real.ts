@@ -34,8 +34,8 @@ import { withoutOffSkills } from "./toggles";
  * 실물 턴의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 턴을 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 실행한다.
  * 한 서버에서 끝까지 실행되는 턴과 Workflow 의 단계로 나눠 실행되는 조각(`durable.ts`)이 함께 쓴다.
  *
- * ⚠ **이어 가는 조각(`carry`)은 사람의 메시지를 다시 싣지 않는다.** 모델 입력은 문맥(`context.prompt`)의 이어 가기 글이고, 첨부 · 발췌 · 화면이 붙여 둔
- *    문맥 · 브리핑은 첫 조각에만 싣는다. SDK 의 대화는 `resume` 으로 잇는다.
+ * ⚠ **이어 가는 조각(`carry`)은 사람의 메시지를 다시 넣지 않는다.** 모델 입력은 문맥(`context.prompt`)의 이어 가기 텍스트이고, 첨부 · 발췌 · 화면이 붙여 둔
+ *    문맥 · 브리핑은 첫 조각에만 넣는다. SDK 의 대화는 `resume` 으로 잇는다.
  */
 export interface RealTurnInput
 {
@@ -56,7 +56,7 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
     session.events.map((timed) => timed.event).reduce<string | undefined>((found, event) => (event.kind === "session.started" ? event.sessionId : found), undefined);
 
 /**
- * 자리의 컴퓨터 규격. 배포의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포가 가리키는 환경이다.
+ * 자리의 컴퓨터 규격. 배포의 컴퓨터가 실행된 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 시작하기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포가 가리키는 환경이다.
  * 배포 없는 세션은 조직의 기본 환경이다(세션에 적는 환경과 같다, `environments.ts` 의 `environmentForSession`).
  *
  * ⚠ 읽지 못하면 호출하는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
@@ -131,7 +131,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 싣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 턴 · 다른 조직의
+    // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 넣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 턴 · 다른 조직의
     //   셸이 같은 기계의 프로세스 환경을 읽을 수 있다(보안 리뷰 2026-11-08, 드라이브의 #28 과 같은 이유). 읽지 못하면 비밀 없이 실행된다. 이유에는 값이 없다
     const secrets = host.isolatesSeats !== true ? undefined : await seatSecrets(instance?.record, config).catch((error: unknown) =>
     {
@@ -139,11 +139,11 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 싣고 그 세션의 자리(DM · 채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
-    //   배포 없는 세션은 설치한 앱을 모두 싣는다
+    // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 로드하고 그 세션의 자리(DM · 채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
+    //   배포 없는 세션은 설치한 앱을 모두 로드한다
     const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [] }, await listApps(config), config);
     const apps = loadedSeat.apps;
-    // ⚠ 사람이 `@` 로 선택한 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 선택한 앱은 그 턴에 곧바로 싣는다(2026-11-08)
+    // ⚠ 사람이 `@` 로 선택한 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 선택한 앱은 그 턴에 곧바로 로드한다(2026-11-08)
     const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
     const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
     const appSkills = await skillPlugins(loadedSeat.skillApps, config);
@@ -159,20 +159,20 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, loadedSeat.off);
 
-    // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 이벤트 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
+    // ⚠ 정의가 적었지만 로드하지 못한 스킬은 알릴 이벤트 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
     //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
     if (definition?.droppedSkills !== undefined)
     {
-        console.warn(`[kernel] 정의의 스킬을 싣지 않았어요(${session.id}): ${definition.droppedSkills.map((dropped) => `${dropped.skill.skill_id}(${dropped.reason})`).join(", ")}`);
+        console.warn(`[kernel] 정의의 스킬을 로드하지 않았어요(${session.id}): ${definition.droppedSkills.map((dropped) => `${dropped.skill.skill_id}(${dropped.reason})`).join(", ")}`);
     }
 
     const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
-    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 DB 는 실물 턴마다 하나다(2026-11-06). 허락은 그 턴의 `os` 창구 DB 에 적고, 시스템 도구가 없는 턴에는 넓힐 쓰기도 없다
+    // ⚠ DM 에서 더 넓은 곳에 쓰기의 허락 DB 는 실물 턴마다 하나다(2026-11-06). 허락은 그 턴의 `os` 창구 DB 에 적고, 시스템 도구가 없는 턴에는 넓힐 쓰기도 없다
     const gate = instance === undefined || system === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audienceOf(session.seat), config, system.approve);
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
-    // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
-    //   조직 · 정의가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록)
+    // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 넣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
+    //   조직 · 정의가 「항상 묻기」로 정한 도구의 규칙은 DB 에 있어도 넣지 않는다(훅이 묻는 것과 같은 목록)
     const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? [])], config);
     let outcome: SliceOutcome;
 
@@ -182,7 +182,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
         outcome = await runReal(turnApps.context, config, {
             ...(resume === undefined ? {} : { resume }),
             ...(message.options === undefined ? {} : { options: message.options }),
-            // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 이벤트(`user.said`)에는 적지 않는다
+            // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 경로로 모델에 그림으로 간다. 이벤트(`user.said`)에는 적지 않는다
             attachments: input.carry === true ? [] : [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
             excerpts: input.carry === true ? [] : message.excerpts,
             ...(definition === undefined ? {} : { definition }),

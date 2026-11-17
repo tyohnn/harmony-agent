@@ -7,17 +7,17 @@ import { searchTerms } from "./memory-index";
  * 정리(compile)의 순수한 몫(2026-11-06, Living Brain 의 compile: 사실 뽑기 → 가장 가까운 페이지 찾기 → 기존 내용을 지키며 고쳐 쓰기 → 출처가 달린 새 버전,
  * `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
  *
- * 모델은 커널의 포트(`Compiler`)가 호출한다. 여기서는 모델이 낸 것을 믿지 않고 다시 잰다.
+ * 모델은 커널의 포트(`Compiler`)가 호출한다. 여기서는 모델이 낸 것을 믿지 않고 다시 확인한다.
  *
- * - 모델이 선택한 자리가 쓸 수 있는 자리(`compileTargets`)가 아니면 버린다. 청중을 넘는 자리에 쓰지 않는 것은 모델이 아니라 이 함수가 지킨다.
- * - 고칠 파일을 선택하지 않았거나 없는 파일이면 그 자리에서 가장 가까운 파일(낱말이 겹치는 정도)을 선택하고, 없으면 새 파일을 만든다.
- * - 쓴 글은 frontmatter(name · description · type)를 채우고, 메모리 파일의 규칙(`memoryFileIssue`)을 지나야 쓴다.
+ * - 모델이 선택한 위치가 쓸 수 있는 위치(`compileTargets`)가 아니면 버린다. 청중을 넘는 위치에 쓰지 않는 것은 모델이 아니라 이 함수가 지킨다.
+ * - 고칠 파일을 선택하지 않았거나 없는 파일이면 그 위치에서 가장 가까운 파일(낱말이 겹치는 정도)을 선택하고, 없으면 새 파일을 만든다.
+ * - 쓴 내용은 frontmatter(name · description · type)를 채우고, 메모리 파일의 규칙(`memoryFileIssue`)을 지나야 쓴다.
  */
 
 /** 모델이 뽑은 사실 하나 */
 export interface ExtractedFact
 {
-    /** 쓸 자리의 뿌리(`/memories/project` · `/memories/team/<팀>` · `/memories/agent` · `/memories/dm`) */
+    /** 쓸 위치의 뿌리(`/memories/project` · `/memories/team/<팀>` · `/memories/agent` · `/memories/dm`) */
     readonly place: string;
     readonly claim: string;
     readonly type: MemoryType;
@@ -28,7 +28,7 @@ export interface ExtractedFact
     readonly description?: string;
 }
 
-/** 자리 하나의 메모리 파일 한 줄(정리기가 모델에 보이는 것) */
+/** 위치 하나의 메모리 파일 한 줄(정리기가 모델에 보이는 것) */
 export interface CompileFile
 {
     /** 공간 안의 `memory/…` */
@@ -68,7 +68,7 @@ export const closeness = (claim: string, file: CompileFile): number =>
     }
 
     const hay = `${file.meta?.name ?? ""} ${file.meta?.description ?? ""} ${file.path}`.toLowerCase();
-    // ⚠ 한국어는 낱말 끝에 조사가 붙는다(「마감은」 · 「금요일로」). 셋 이상인 낱말은 끝 한 글자를 떼고도 견준다
+    // ⚠ 한국어는 낱말 끝에 조사가 붙는다(「마감은」 · 「금요일로」). 셋 이상인 낱말은 끝 한 글자를 떼고도 비교한다
     const hits = (term: string): boolean => hay.includes(term) || (term.length >= 3 && hay.includes(term.slice(0, -1)));
 
     return terms.filter(hits).length / terms.length;
@@ -78,7 +78,7 @@ export const closeness = (claim: string, file: CompileFile): number =>
 export const slugOf = (name: string): string =>
     name.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "note";
 
-/** 그 자리에 새로 만들 경로. 겹치면 뒤에 수를 붙인다 */
+/** 그 위치에 새로 만들 경로. 겹치면 뒤에 수를 붙인다 */
 const freshPath = (name: string, taken: ReadonlySet<string>): string =>
 {
     const base = `${MEMORY_FOLDER}/${slugOf(name)}`;
@@ -98,8 +98,8 @@ const firstWords = (claim: string): string => claim.trim().split(/\s+/).slice(0,
 const claimSummary = (claim: string): string => (claim.length <= 80 ? claim : `${claim.slice(0, 79)}…`);
 
 /**
- * 뽑은 사실을 파일마다 모은다. 쓸 수 없는 자리의 사실과 빈 사실은 버린다. 팀 · 프로젝트의 MEMORY.md 를 가리킨 사실은 그 자리의 다른 파일로 보낸다
- * (코디네이터가 고치는 자리다). 에이전트 · DM 의 MEMORY.md 를 가리킨 사실은 MEMORY.md 를 고친다.
+ * 뽑은 사실을 파일마다 모은다. 쓸 수 없는 위치의 사실과 빈 사실은 버린다. 팀 · 프로젝트의 MEMORY.md 를 가리킨 사실은 그 위치의 다른 파일로 보낸다
+ * (코디네이터가 고치는 위치다). 에이전트 · DM 의 MEMORY.md 를 가리킨 사실은 MEMORY.md 를 고친다.
  */
 export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: ReadonlyArray<MemoryPlace>, files: ReadonlyMap<string, ReadonlyArray<CompileFile>>): ReadonlyArray<FilePlan> =>
 {
@@ -120,7 +120,7 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
         const used = taken.get(place.root) ?? new Set(own.map((file) => file.path));
         const named = fact.file === undefined ? undefined : resolveMemoryPath([place], fact.file);
         const chosen = named?.kind === "file" && validDrivePath(named.path) ? named.path : undefined;
-        // ⚠ 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 사실로 고쳐 쓰지 않는다. DM 의 MEMORY.md 만 다듬는다
+        // ⚠ 팀 · 프로젝트의 MEMORY.md 는 코디네이터가 고치는 곳이라 사실로 고쳐 쓰지 않는다. DM 의 MEMORY.md 만 다듬는다
         const indexOk = place.kind === "dm";
         const nearest = own
             .filter((file) => isMemoryFile(file.path))
@@ -170,8 +170,8 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
 };
 
 /**
- * 고쳐 쓴 글로 이름 없는 새 파일의 이름 · 설명 · 경로를 정한다(2026-11-12, ④). 모델이 frontmatter 에 이름을 지었으면 그 이름의 경로로 옮기고(`taken` 은 그
- * 자리에서 이미 쓴 경로, 이 계획의 임시 경로는 빼고 견준다), 짓지 않았으면 계획 그대로다. 이름이 있던 계획과 이미 있는 파일은 건드리지 않는다.
+ * 고쳐 쓴 내용으로 이름 없는 새 파일의 이름 · 설명 · 경로를 정한다(2026-11-12, ④). 모델이 frontmatter 에 이름을 지었으면 그 이름의 경로로 옮기고(`taken` 은 그
+ * 위치에서 이미 쓴 경로, 이 계획의 임시 경로는 빼고 비교한다), 짓지 않았으면 계획 그대로다. 이름이 있던 계획과 이미 있는 파일은 건드리지 않는다.
  */
 export const namedPlan = (plan: FilePlan, content: string, taken: ReadonlySet<string>): FilePlan =>
 {
@@ -194,19 +194,19 @@ export const namedPlan = (plan: FilePlan, content: string, taken: ReadonlySet<st
     return { ...plan, name, description: description === "" ? plan.description : description, path: freshPath(name, others), named: true };
 };
 
-/** 사실을 견주려고 글자 · 숫자만 남긴다. 띄어쓰기 · 문장부호 · 대소문자가 달라도 같은 사실로 본다 */
+/** 사실을 비교하려고 글자 · 숫자만 남긴다. 띄어쓰기 · 문장부호 · 대소문자가 달라도 같은 사실로 본다 */
 const flat = (text: string): string => text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** 이보다 짧은 사실은 낱말 경계를 넘어 우연히 겹치므로 견주지 않는다(한글 열두 자쯤, 두세 낱말) */
+/** 이보다 짧은 사실은 낱말 경계를 넘어 우연히 겹치므로 비교하지 않는다(한글 열두 자쯤, 두세 낱말) */
 const MIN_COMPARABLE = 12;
 
-/** 새 사실(`claim`)이 이미 있는 글(`existing`)에 들어 있는가. 반대 방향은 보지 않는다. 짧은 일솜씨가 긴 사실에 묻혀 버려지지 않게 */
+/** 새 사실(`claim`)이 이미 있는 내용(`existing`)에 들어 있는가. 반대 방향은 보지 않는다. 짧은 일솜씨가 긴 사실에 묻혀 버려지지 않게 */
 const containedIn = (claim: string, existing: string): boolean => claim.length >= MIN_COMPARABLE && existing.includes(claim);
 
 /**
  * 겹치는 사실을 버린다(2026-11-06 실물 시험). 모델이 뽑은 사실 가운데
- * - 그 자리의 MEMORY.md(`indexes`, 자리의 뿌리 → 글)에 이미 적힌 것은 새 파일로 또 만들지 않고,
- * - 같은 자리의 같은 사실은 하나만 남긴다.
+ * - 그 위치의 MEMORY.md(`indexes`, 위치의 뿌리 → 내용)에 이미 적힌 것은 새 파일로 또 만들지 않고,
+ * - 같은 위치의 같은 사실은 하나만 남긴다.
  * 순서는 지킨다.
  */
 export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes: ReadonlyMap<string, string>): ReadonlyArray<ExtractedFact> =>
@@ -230,7 +230,7 @@ export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes:
     return kept;
 };
 
-/** 모델이 다시 쓴 것. 맞지 않는 주장이 있으면 `contested` 에 두 주장을 싣는다 */
+/** 모델이 다시 쓴 것. 맞지 않는 주장이 있으면 `contested` 에 두 주장을 담는다 */
 export interface Rewritten
 {
     /** 새 주장을 받아들인 파일 전체 */
@@ -256,7 +256,7 @@ export const withFrontmatter = (content: string, fields: Readonly<Record<string,
 };
 
 /**
- * 쓸 글. 모델이 쓴 글에 계획의 name · description · type 을 채운다(이미 적었으면 둔다). MEMORY.md 는 frontmatter 없이 그대로다. 쓸 수 없는 글(규칙에
+ * 쓸 내용. 모델이 쓴 내용에 계획의 name · description · type 을 채운다(이미 적었으면 둔다). MEMORY.md 는 frontmatter 없이 그대로다. 쓸 수 없는 내용(규칙에
  * 어긋남 · 비었음)이면 `undefined` 다.
  */
 export const finishedContent = (plan: FilePlan, content: string): string | undefined =>
@@ -271,11 +271,11 @@ export const finishedContent = (plan: FilePlan, content: string): string | undef
     return memoryFileIssue(plan.path, text) === undefined ? text : undefined;
 };
 
-/** 충돌의 제안을 두는 자리. 같은 공간의 숨은 폴더이고 목록에 서지 않는다 */
+/** 충돌의 제안을 두는 위치. 같은 공간의 숨은 폴더이고 목록에 서지 않는다 */
 export const proposalPath = (path: string, contestId: string): string =>
     `${MEMORY_FOLDER}/.contested/${(path.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${contestId.slice(0, 8)}.md`;
 
-/** 사람이 충돌을 선택하는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 글로 */
+/** 사람이 충돌을 선택하는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 내용으로 */
 export const CONTEST_CHOICES = ["new", "old", "manual"] as const;
 
 export type ContestChoice = (typeof CONTEST_CHOICES)[number];

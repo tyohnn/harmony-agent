@@ -15,7 +15,7 @@ import { paths } from "@/lib/paths";
 import { SUBMISSION_STATUS, type VersionView } from "@/lib/store";
 
 /**
- * 제출 화면의 머리. 앱의 얼굴(이름 · 한 줄 소개)과 세 상태(MCP 설정 · 심사 상태 · 게시), 그리고 도구 줄(버전 선택 · 더 보기 ·
+ * 제출 화면의 헤더. 앱의 얼굴(이름 · 한 줄 소개)과 세 상태(MCP 설정 · 심사 상태 · 게시), 그리고 도구 줄(버전 선택 · 더 보기 ·
  * 새 버전 업로드 · 리뷰 정보 적기 · 심사 요청하기)을 둔다.
  */
 interface Status

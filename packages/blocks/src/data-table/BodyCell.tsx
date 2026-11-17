@@ -196,7 +196,7 @@ export interface BodyCellProps
     readonly rowIndex: number;
     /** 데이터 열 중 몇 번째인지(범위 선택 좌표). 메타 열은 -1 */
     readonly colIndex: number;
-    /** 행 드래그 손잡이의 속성. 드래그가 켜진 표에서 BodyRow 가 넘긴다 */
+    /** 행 드래그 핸들의 속성. 드래그가 켜진 표에서 BodyRow 가 넘긴다 */
     readonly dragHandle?: React.ButtonHTMLAttributes<HTMLButtonElement> & { readonly ref?: (element: HTMLButtonElement | null) => void };
 }
 

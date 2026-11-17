@@ -11,7 +11,7 @@ import { CUSTOMIZE_VIEW, viewQuery, type ViewParams } from "@/components/customi
 
 const ALL = "";
 
-/** 탐색의 카테고리 필터 단추. 선택하면 단추가 눌린 모양이 되고 주소의 `?category=` 가 값을 든다. 목록이 길어 메뉴 안에서 스크롤한다 */
+/** 탐색의 카테고리 필터 버튼. 선택하면 버튼이 눌린 모양이 되고 주소의 `?category=` 가 값을 든다. 목록이 길어 메뉴 안에서 스크롤한다 */
 export function SkillFilterMenu({ params }: { readonly params: ViewParams })
 {
     const router = useRouter();

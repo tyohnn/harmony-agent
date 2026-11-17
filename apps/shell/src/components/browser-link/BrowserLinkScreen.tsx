@@ -33,7 +33,7 @@ import { useNow } from "@/lib/useNow";
  * ⚠ 키는 사람의 것이라 조직을 바꿔도 같은 목록이다.
  * ⚠ 상태(이어짐 · 꺼짐)는 확장이 마지막으로 물은 때로 정한다(`linkState`). 30초마다 다시 셈한다.
  * ⚠ **목록은 서버가 읽어 넘긴다**(`loadBrowserLinks`). 만들기 · 끊기는 Server Action 이고 끝나면 서버가 다시 그린다. 연결 코드는 액션의 답으로 받아
- *    이 화면의 상태에만 두므로 서버가 다시 그려도 사라지지 않는다. 끊기는 먼저 「연결 끊김」으로 그린다(`useOptimistic`). 머리(`ScreenFrame`)는 페이지가 세운다.
+ *    이 화면의 상태에만 두므로 서버가 다시 그려도 사라지지 않는다. 끊기는 먼저 「연결 끊김」으로 그린다(`useOptimistic`). 헤더(`ScreenFrame`)는 페이지가 세운다.
  */
 function CopyRow({ label, value }: { readonly label: string; readonly value: string })
 {
@@ -62,7 +62,7 @@ function CreateForm()
             <ol className="flex list-decimal flex-col gap-1 pl-5 text-[length:var(--ui-text-sm)] text-muted-foreground">
                 <li>Chrome에 확장 「OS Playground 브라우저 연결」을 설치해요.</li>
                 <li>이 브라우저의 이름을 적고 연결 코드를 만들어요.</li>
-                <li>확장의 설정에 창 주소와 연결 코드를 붙여 넣어요.</li>
+                <li>확장의 설정에 셸 주소와 연결 코드를 붙여 넣어요.</li>
             </ol>
             <form
                 className="flex flex-wrap items-center gap-2"
@@ -94,7 +94,7 @@ function CreateForm()
                 ? null
                 : (
                     <div className="flex flex-col gap-1.5">
-                        <CopyRow key={`origin-${token}`} label="창 주소" value={window.location.origin} />
+                        <CopyRow key={`origin-${token}`} label="셸 주소" value={window.location.origin} />
                         <CopyRow key={token} label="연결 코드" value={token} />
                         <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결 코드는 지금만 보여요. 잃어버리면 새로 만들어야 해요.</p>
                     </div>

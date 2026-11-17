@@ -6,7 +6,7 @@ import { ensureTenant, type KernelConfig } from "../config";
 import { openProject } from "../projects";
 
 /**
- * 커널 테스트가 함께 쓰는 받침. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
+ * 커널 테스트가 함께 쓰는 기반. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
  *
  * ⚠ 커널의 `hire` 는 홈 폴더에 본보기 저장소를 펼친다. 팀과 드라이브의 판정에는 홈이 필요 없어서 DB 에만 적는다.
  */
@@ -53,7 +53,7 @@ export const ledTeamInLedger = async (config: KernelConfig, name: string, visibi
 
 /**
  * 팀장이 코디네이터인 팀 하나와 함께 프로젝트를 연다. 연 사람은 그 팀의 팀원이 아니므로 `openProject` 가 초대해 구성원으로 세운다.
- * 프로젝트는 늘 팀과 코디네이터 에이전트를 두므로(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`) 팀 없이 열던 자리를 이것으로 대신한다.
+ * 프로젝트는 항상 팀과 코디네이터 에이전트를 두므로(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`) 팀 없이 열던 경우를 이것으로 대신한다.
  */
 export const projectInLedger = async (
     name: string,

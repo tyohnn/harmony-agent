@@ -21,13 +21,13 @@ import { type KernelConfig } from "./config";
 import { errorText } from "./failure";
 
 /**
- * 드라이브 파일의 바이트. DB 는 버전마다 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소(`config.bytes`)에 있다. 이 파일은 그 둘을
- * 잇기만 하고 판정하지 않는다. 판정은 드라이브 API(`drive.ts`)가 먼저 하고, 커널의 자격으로 채널 공간을 읽고 쓰는 자리(`channel-context.ts`)와
+ * 드라이브 파일의 바이트. DB 는 버전마다 바이트의 위치(`DriveBlob`)를 들고, 바이트는 바이트 저장소(`config.bytes`)에 있다. 이 파일은 그 둘을
+ * 잇기만 하고 판정하지 않는다. 판정은 드라이브 API(`drive.ts`)가 먼저 하고, 커널의 자격으로 채널 공간을 읽고 쓰는 곳(`channel-context.ts`)와
  * 팀 템플릿(`templates.ts`)이 그 뒤에 이 함수들을 호출한다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-DB는-자리만-든다.md`).
  *
- * ⚠ **쓰기는 바이트를 먼저 두고 DB 에 자리를 적는다.** DB 가 받지 않으면(같은 내용 · 어긋난 기준 버전 · 없는 공간) 둔 바이트를 삭제한다. DB 에
+ * ⚠ **쓰기는 바이트를 먼저 두고 DB 에 위치를 적는다.** DB 가 받지 않으면(같은 내용 · 어긋난 기준 버전 · 없는 공간) 둔 바이트를 삭제한다. DB 에
  *    적힌 버전이 가리키는 바이트가 없는 일은 없고, 남는 것은 삭제하다 실패한 고아 객체뿐이다.
- * ⚠ **옮기기 전의 버전(`inline`)은 읽을 때 옮긴다.** 그 글을 바이트 저장소에 두고 DB 의 자리로 바꾼다. 옮기다 실패해도 읽기는 그 글로 돌려준다.
+ * ⚠ **옮기기 전의 버전(`inline`)은 읽을 때 옮긴다.** 그 텍스트를 바이트 저장소에 두고 DB 의 위치로 바꾼다. 옮기다 실패해도 읽기는 그 텍스트로 돌려준다.
  *    옮기는 스크립트(`moveDriveBytes`)도 같은 길이다.
  * ⚠ 고칠 때 지금 버전이 옮기기 전의 버전이면 먼저 옮긴다. 그래야 DB 가 해시로 「바뀐 것이 없음」을 가린다.
  */
@@ -35,7 +35,7 @@ export const sha256Hex = (bytes: Uint8Array): string => createHash("sha256").upd
 
 const encoder = new TextEncoder();
 
-/** 바이트를 버전 하나의 객체로 두고 그 자리를 돌려준다 */
+/** 바이트를 버전 하나의 객체로 두고 그 위치를 돌려준다 */
 export const storeBytes = async (spaceId: string, fileId: string, versionId: string, bytes: Uint8Array, mediaType: string, config: KernelConfig): Promise<DriveBlob> =>
 {
     const key = driveObjectKey({ tenantId: config.tenantId, spaceId, fileId, versionId });
@@ -45,7 +45,7 @@ export const storeBytes = async (spaceId: string, fileId: string, versionId: str
     return { key, size: bytes.length, sha256: sha256Hex(bytes), mediaType };
 };
 
-/** 옮기기 전의 버전 하나를 바이트 저장소로 옮긴다. 옮겼으면 자리를, 실패하면(닫힌 저장소 · 이미 옮김) `undefined` 를 돌려주고 경고를 남긴다 */
+/** 옮기기 전의 버전 하나를 바이트 저장소로 옮긴다. 옮겼으면 위치를, 실패하면(닫힌 저장소 · 이미 옮김) `undefined` 를 돌려주고 경고를 남긴다 */
 export const moveInline = async (version: InlineVersion, mediaType: string, config: KernelConfig): Promise<DriveBlob | undefined> =>
 {
     // ⚠ 옮기는 버전의 객체는 그 버전의 번호로 짓는다. 둘이 함께 옮겨도 같은 키라 하나는 저장소가 거절하고, DB 도 한 번만 바꾼다
@@ -76,7 +76,7 @@ export const moveInline = async (version: InlineVersion, mediaType: string, conf
     }
 };
 
-/** 버전 하나의 바이트. 옮긴 버전은 바이트 저장소에서 받고, 옮기기 전의 버전은 그 글을 바이트로 돌려주며 옮겨 둔다. 저장소에 없으면 `undefined` 다 */
+/** 버전 하나의 바이트. 옮긴 버전은 바이트 저장소에서 받고, 옮기기 전의 버전은 그 텍스트를 바이트로 돌려주며 옮겨 둔다. 저장소에 없으면 `undefined` 다 */
 const bytesOf = async (version: { readonly id: string; readonly spaceId: string; readonly fileId: string; readonly path: string; readonly version: number }, body: DriveBody, config: KernelConfig): Promise<Uint8Array | undefined> =>
 {
     if (body.kind === "inline")
@@ -112,7 +112,7 @@ const entryOfVersion = (version: FileVersion): DriveEntry | undefined =>
 /**
  * 공간의 파일 하나의 바이트. 버전을 주지 않으면 지금 버전이다. 없는 파일 · 삭제한 버전 · 바이트를 잃은 버전은 `undefined` 다.
  *
- * ⚠ 판정하지 않는다. 드라이브 API 와 커널의 자격으로 읽는 자리만 호출한다.
+ * ⚠ 판정하지 않는다. 드라이브 API 와 커널의 자격으로 읽는 곳만 호출한다.
  */
 export const readSpaceFile = async (spaceId: string, path: string, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
 {
@@ -140,7 +140,7 @@ export const readSpaceFile = async (spaceId: string, path: string, config: Kerne
     return entry === undefined || bytes === undefined ? undefined : { entry, bytes };
 };
 
-/** 글로 넘길 수 있으면 그 글. 글의 형식이 아니거나 글로 주고받는 상한(1MB)을 넘으면 `null` 이다 */
+/** 텍스트로 넘길 수 있으면 그 텍스트. 텍스트의 형식이 아니거나 텍스트로 주고받는 상한(1MB)을 넘으면 `null` 이다 */
 export const textOf = (read: SpaceFileRead): string | null =>
     isTextMedia(read.entry.mediaType) && read.bytes.length <= DRIVE_TEXT_LIMIT ? new TextDecoder().decode(read.bytes) : null;
 
@@ -164,7 +164,7 @@ export interface SpaceFileChange
 /**
  * 공간에 파일 하나를 새 버전으로 쓴다. DB 의 답을 그대로 돌려준다(새 버전 · `unchanged` · `conflict` · 없는 공간은 `undefined`).
  *
- * ⚠ 판정하지 않는다. 경로와 크기도 호출하는 쪽이 이미 쟀다.
+ * ⚠ 판정하지 않는다. 경로와 크기도 호출하는 쪽이 이미 확인했다.
  */
 export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, author: FileAuthor, config: KernelConfig, now: Date): Promise<FileVersion | "unchanged" | "conflict" | undefined> =>
 {
@@ -209,7 +209,7 @@ export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, a
     return outcome;
 };
 
-/** 글 하나를 쓸 바이트로 */
+/** 텍스트 하나를 쓸 바이트로 */
 export const textBytes = (text: string): Uint8Array => encoder.encode(text);
 
 /**

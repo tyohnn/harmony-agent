@@ -20,10 +20,10 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
  * ⚠ 넣는 동안 하나라도 실패하면 거기서 던진다. 계획이 판정을 미리 지났으므로 일어나지 않아야 하는 일이고, 여러 커널 함수를 한
  *    트랜잭션으로 묶지 못해 앞에서 만든 것은 남는다.
  * ⚠ **넣는 조직은 호출한 사람이 구성원인 조직이어야 한다(12단계).** 넣는 조직의 설정은 그 조직에서의 역할로 다시 세우고, 넣는 사람(`by`)은
- *    호출한 사람이다. 구성원이 아닌 조직이면 아무것도 만들지 않고 `not_member` 다. 설치한 앱은 넣는 조직의 것으로 견준다.
- * ⚠ **만든 팀의 목적은 계획이 채운 글이다.** 칸을 채워 200자를 넘으면 계획이 서지 않아 아무것도 만들지 않는다. 템플릿으로 연 프로젝트의
+ *    호출한 사람이다. 구성원이 아닌 조직이면 아무것도 만들지 않고 `not_member` 다. 설치한 앱은 넣는 조직의 것으로 비교한다.
+ * ⚠ **만든 팀의 목적은 계획이 채운 문구다.** 칸을 채워 200자를 넘으면 계획이 서지 않아 아무것도 만들지 않는다. 템플릿으로 연 프로젝트의
  *    목적도 넣을 때 채운 프로젝트 템플릿의 목적이다(`openProjectFromTemplate`).
- * ⚠ **넣는 동안 세션을 열지 않는다.** 배포는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 싣기만 하고 팀 채널에 올리는
+ * ⚠ **넣는 동안 세션을 열지 않는다.** 배포는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 담기만 하고 팀 채널에 올리는
  *    일은 뒤의 화면이 한다.
  */
 export interface InjectionRequest
@@ -33,7 +33,7 @@ export interface InjectionRequest
     /** 넣는 조직 */
     readonly tenantId: string;
     readonly values: TemplateValues;
-    /** 승인 자리의 키마다 넣는 조직의 사람 */
+    /** 승인 지점의 키마다 넣는 조직의 사람 */
     readonly approvers: Readonly<Record<string, string>>;
     /** 넣는 사람. 넣는 조직의 소유자이거나 승인자로 팀에 드는 사람이다 */
     readonly by: string;
@@ -248,8 +248,8 @@ export type OpenedFromTemplate =
         /** 첫 메시지를 남긴 프로젝트 채널의 메시지(스레드의 뿌리). 프로젝트 템플릿에 첫 메시지가 없으면 없다 */
         readonly threadId?: string;
         /**
-         * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포 하나가 일정 하나를 들고 그 자리는 팀 일정이 쓰므로, 프로젝트의 일정을 둘
-         * 자리가 DB 에 생길 때까지 무엇을 걸어야 하는지만 돌려준다.
+         * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포 하나가 일정 하나를 들고 그 슬롯은 팀 일정이 쓰므로, 프로젝트의 일정을 둘
+         * 슬롯이 DB 에 생길 때까지 무엇을 걸어야 하는지만 돌려준다.
          */
         readonly schedules: ReadonlyArray<ProjectSchedule>;
     }
@@ -271,11 +271,11 @@ const canFill = async (team: Team, lead: string, by: string, config: KernelConfi
 
 /**
  * 팀이 실행되는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 코디네이터는 그 팀의 팀장이며, 목적은 넣을 때 채운
- * 프로젝트 템플릿의 목적이다(없으면 빈 글). 프로젝트 공간에
+ * 프로젝트 템플릿의 목적이다(없으면 빈 문자열). 프로젝트 공간에
  * 폴더와 템플릿 파일을 쓰고, 첫 메시지가 있으면 프로젝트 채널 본문에 남겨 코디네이터의 채널 세션에 보낸다(`tellCoordinator`). `threadId` 는 그 메시지의 번호다.
  *
  * ⚠ 템플릿 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
- * ⚠ 팀장이 없는 팀은 열지 않는다(`no_lead`). 프로젝트는 늘 코디네이터 에이전트를 둔다.
+ * ⚠ 팀장이 없는 팀은 열지 않는다(`no_lead`). 프로젝트는 항상 코디네이터 에이전트를 둔다.
  */
 export const openProjectFromTemplate = async (teamId: string, name: string, by: string, config: KernelConfig, now: Date = new Date()): Promise<OpenedFromTemplate> =>
 {

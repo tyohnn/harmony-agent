@@ -7,12 +7,12 @@ import type { SdkQuery } from "./sdk";
 import { decodeFromRunner, decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
- * 「배포 × 자리의 실행기를 띄운다」 포트(실행 구조 C-1). 서버(`real.ts`)는 이 포트로 실행기와 연결 하나를 맺고 턴 하나를 넘긴다.
+ * 「배포 × 자리의 실행기를 시작한다」 포트(실행 구조 C-1). 서버(`real.ts`)는 이 포트로 실행기와 연결 하나를 맺고 턴 하나를 넘긴다.
  *
  * ⚠ **자리(`RunnerSeat`)는 배포 × 자리(프로젝트 채널 | 팀 채널 | DM)다.** 배포 없이 연 세션은 세션 하나가 자리다. 샌드박스 어댑터는
- *    자리마다 지속 샌드박스 하나를 켠다. 로컬 어댑터는 자리를 이름으로만 쓰고 턴마다 자식 프로세스를 띄운다(`local.ts`).
- * ⚠ **환경(`env`)은 어댑터가 실행기 프로세스에 준다.** 명세에는 모델의 키를 싣지 않는다. 서버는 `runnerEnv` 로 선택한 이름만 넘긴다.
- *    그 턴의 대리 키(모델의 길 · 앱 서버의 대리)가 여기로 간다. 모델의 진짜 키는 가지 않는다(C-5, `../turn-proxy.ts`). `os` 서버는 키 없이
+ *    자리마다 지속 샌드박스 하나를 켠다. 로컬 어댑터는 자리를 이름으로만 쓰고 턴마다 자식 프로세스를 실행한다(`local.ts`).
+ * ⚠ **환경(`env`)은 어댑터가 실행기 프로세스에 준다.** 명세에는 모델의 키를 넣지 않는다. 서버는 `runnerEnv` 로 선택한 이름만 넘긴다.
+ *    그 턴의 대리 키(모델의 경로 · 앱 서버의 대리)가 여기로 간다. 모델의 진짜 키는 가지 않는다(C-5, `../turn-proxy.ts`). `os` 서버는 키 없이
  *    연결로 잇는다(`link-mcp.ts`). 샌드박스 어댑터도 연결의 말(`mcp` 포함)을 그대로 옮기기만 하면 된다.
  * ⚠ 어댑터는 셋이다. 자식 프로세스(`local.ts`, 기본) · 같은 프로세스(`inlineHost`, Vercel 처럼 자식 프로세스로 TS 를 실행하지 못하는 곳과
  *    테스트) · 샌드박스(`sandbox.ts`, C-6). 샌드박스만 자리마다 기계를 나눈다(`isolatesSeats`).
@@ -24,11 +24,11 @@ export interface RunnerSeat
     /** 자리의 컴퓨터 규격. 배포가 가리키는 환경의 vCPU 와 네트워크다. 샌드박스 어댑터만 읽고, 없으면 기본값으로 켠다 */
     readonly computer?: SeatComputer;
     /**
-     * 자리의 환경이 든 비밀(푼 값, 2026-11-08). 서버는 자리마다 기계를 나누는 어댑터(`isolatesSeats`, 샌드박스)에만 싣는다. 환경 변수(`env`)는 실행기의
+     * 자리의 환경이 든 비밀(푼 값, 2026-11-08). 서버는 자리마다 기계를 나누는 어댑터(`isolatesSeats`, 샌드박스)에만 넣는다. 환경 변수(`env`)는 실행기의
      * 환경에 더해 모델의 셸에 들어가고, 네트워크 시크릿(`headers`)은 바깥 프록시가 그 호스트로 가는 요청에 붙인다(실행기 안에는 가지 않는다).
      * 자식 프로세스 · 같은 프로세스 어댑터는 같은 기계의 다른 턴이 프로세스 환경을 읽을 수 있어 받지 않는다.
      *
-     * ⚠ 값이 든 모양이다. 로그 · 오류 · 이벤트 · 명세에 싣지 않는다. 실행기의 키(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)는 늘 이것보다 먼저다.
+     * ⚠ 값이 든 모양이다. 로그 · 오류 · 이벤트 · 명세에 넣지 않는다. 실행기의 키(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)는 항상 이것보다 먼저다.
      */
     readonly secrets?: SeatSecrets;
     /**
@@ -44,7 +44,7 @@ export interface SeatSecrets
     readonly headers: ReadonlyArray<{ readonly host: string; readonly header: string; readonly value: string }>;
 }
 
-/** 실행기의 환경에 자리의 환경 변수를 더한다. 받은 환경(실행기의 키 · 선택한 이름)이 늘 이긴다. 샌드박스 어댑터가 쓴다 */
+/** 실행기의 환경에 자리의 환경 변수를 더한다. 받은 환경(실행기의 키 · 선택한 이름)이 항상 이긴다. 샌드박스 어댑터가 쓴다 */
 export const withSeatEnv = <T extends string | undefined>(seat: RunnerSeat, env: Readonly<Record<string, T>>): Record<string, string | T> => ({ ...(seat.secrets?.env ?? {}), ...env });
 
 export interface SeatComputer
@@ -75,7 +75,7 @@ export const seatKey = (sessionId: string, instanceId: string | undefined, seat:
  * 실행기에 넘기는 서버의 환경 이름. 실행기 안에서는 모델이 셸로 환경을 읽을 수 있으므로, 서버의 비밀(DB · 서명 · 금고의 키)이 따라가지
  * 않게 선택한 이름만 넘긴다. 셸 · 언어 · 임시 폴더 · 프록시 · 인증서와 클로드 코드가 읽는 설정 폴더다.
  *
- * ⚠ **모델의 키(`ANTHROPIC_*`)는 여기에 없다**(C-5). 서버가 짧은 대리 키와 대리 창구의 주소를 따로 싣는다(`../turn-proxy.ts`).
+ * ⚠ **모델의 키(`ANTHROPIC_*`)는 여기에 없다**(C-5). 서버가 짧은 대리 키와 대리 창구의 주소를 따로 넣는다(`../turn-proxy.ts`).
  */
 const RUNNER_ENV = /^(PATH|PATHEXT|HOME|USER|USERNAME|LOGNAME|SHELL|COMSPEC|SYSTEMROOT|APPDATA|LOCALAPPDATA|USERPROFILE|LANG|LANGUAGE|LC_[A-Z]+|TZ|TERM|TMPDIR|TEMP|TMP|XDG_[A-Z_]+|NODE_ENV|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|HTTPS?_PROXY|NO_PROXY|CLAUDE_CONFIG_DIR)$/i;
 
@@ -103,7 +103,7 @@ export interface BrowserOpenRequest
     readonly viewer: BrowserViewer;
     /** 열고 나서 바로 갈 주소. 드라이브의 링크 · 패널의 주소 줄이 준다 */
     readonly navigate?: string;
-    /** 열고 나서 할 일(뒤로 · 앞으로 · 탭). 사이드 패널의 단추와 탭 줄이 준다 */
+    /** 열고 나서 할 일(뒤로 · 앞으로 · 탭). 사이드 패널의 버튼과 탭 줄이 준다 */
     readonly action?: BrowserAction;
     readonly now: number;
 }
@@ -130,7 +130,7 @@ export type BrowserEndpoint =
     | { readonly kind: "failed"; readonly reason: string };
 
 /**
- * 자리의 브라우저를 켜고 스트림의 주소를 돌려주는 포트(13b). 샌드박스 어댑터는 그 자리의 샌드박스에 agent-browser 를 깔고 문지기를 띄운다
+ * 자리의 브라우저를 켜고 스트림의 주소를 돌려주는 포트(13b). 샌드박스 어댑터는 그 자리의 샌드박스에 agent-browser 를 깔고 문지기를 실행한다
  * (`sandbox-browser.ts`). 로컬 어댑터에는 없다(`KERNEL_BROWSER_STREAM_URL` 로 고정 주소를 줄 수 있다, e2e).
  */
 export interface BrowserHost
@@ -157,7 +157,7 @@ export interface RunnerHost
      * 샌드박스 어댑터만 `true` 다
      */
     readonly isolatesSeats?: boolean;
-    /** 자리의 브라우저(13b). 있으면 시스템 프롬프트에 브라우저의 안내가 붙고 창의 「브라우저」 사이드 패널이 선다 */
+    /** 자리의 브라우저(13b). 있으면 시스템 프롬프트에 브라우저의 안내가 붙고 셸의 「브라우저」 사이드 패널이 선다 */
     readonly browser?: BrowserHost;
     readonly open: (seat: RunnerSeat, env: Readonly<Record<string, string | undefined>>) => RunnerLink;
 }

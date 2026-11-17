@@ -16,13 +16,13 @@ import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
 /**
- * 실행되는 세션의 자리. 실행되는 세션은 프로세스의 메모리에, 세션과 지난 이벤트는 DB(`config.store`)에 둔다.
+ * 실행되는 세션을 두는 곳. 실행되는 세션은 프로세스의 메모리에, 세션과 지난 이벤트는 DB(`config.store`)에 둔다.
  *
- * ⚠ 서버가 다시 뜨면 메모리는 비고, 세션을 처음 찾을 때 DB 에서 다시 세운다. 그래서 지난 세션도 열어 보고 이어 말할 수 있다.
+ * ⚠ 서버가 다시 시작하면 메모리는 비고, 세션을 처음 찾을 때 DB 에서 다시 세운다. 그래서 지난 세션도 열어 보고 이어 말할 수 있다.
  * ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 실행되는 세션을 잃지 않는다.
  * ⚠ **이벤트는 낸 차례대로 DB 에 덧붙인다.** 덧붙이기는 세션마다 한 줄로 이어 기다리므로(`persisted`) 차례가 섞이지 않는다.
  *    DB 에 쓰지 못하면 화면은 그대로 흐르고 실패는 로그로만 남는다.
- * ⚠ 실물 세션의 녹화(`recordings/`)는 이 프로세스에서 연 세션만 적는다. 서버가 다시 뜬 뒤 이어 간 턴은 DB 에만 남는다.
+ * ⚠ 실물 세션의 녹화(`recordings/`)는 이 프로세스에서 연 세션만 적는다. 서버가 다시 시작한 뒤 이어 간 턴은 DB 에만 남는다.
  * ⚠ DB 에 덧붙인 이벤트가 앱의 웹훅이 될 만하면 구독한 앱에 알린다(`webhooks.ts`). 훅은 웹훅이 되지 않는다.
  */
 export type Listener = (timed: TimedEvent, index: number) => void;
@@ -36,9 +36,9 @@ export interface PreparedMessage
     readonly excerpts: ReadonlyArray<string>;
     /** 사람이 `@` 로 선택한 파일 · 채널 · 앱(2026-11-08) */
     readonly mentions?: ReadonlyArray<Mention>;
-    /** 에이전트가 전한 말이면 그 꼬리표(10c-4) */
+    /** 에이전트가 전한 말이면 그 태그(10c-4) */
     readonly relay?: Relay;
-    /** 창의 사람이 보낸 메시지이면 그 사람(12b). 그 말로 시작한 턴의 승인은 이 사람만 한다 */
+    /** 셸의 사람이 보낸 메시지이면 그 사람(12b). 그 말로 시작한 턴의 승인은 이 사람만 한다 */
     readonly by?: SpeakerRef;
     /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말이면 그 스레드와 사람(10c-5) */
     readonly inbound?: ChannelInbound;
@@ -51,13 +51,13 @@ export interface QueuedItem extends PreparedMessage
     readonly queueId: string;
 }
 
-/** 실행되는 턴의 손잡이. 멈춤 단추가 `interrupt` 를 호출한다 */
+/** 실행되는 턴의 핸들. 멈춤 버튼이 `interrupt` 를 호출한다 */
 export interface TurnHandle
 {
     readonly abort: AbortController;
     interrupt: () => Promise<void>;
     /**
-     * 백그라운드 작업 하나를 멈춘다. 실물 턴이 SDK 의 흐름을 연 뒤에만 있다. 받은 번호(작업 번호 · 띄운 도구 호출의 번호)를
+     * 백그라운드 작업 하나를 멈춘다. 실물 턴이 SDK 의 흐름을 연 뒤에만 있다. 받은 번호(작업 번호 · 실행한 도구 호출의 번호)를
      * 이 턴이 모르면 `false` 이고, SDK 가 거절하면 던진다.
      */
     stopTask?: (id: string) => Promise<boolean>;
@@ -87,7 +87,7 @@ export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord
 export interface LiveSession
 {
     readonly id: string;
-    /** 세션이 선 조직. 메모리의 세션을 번호로 찾을 때 호출하는 조직과 견준다(`liveIn`) */
+    /** 세션이 선 조직. 메모리의 세션을 번호로 찾을 때 호출하는 조직과 비교한다(`liveIn`) */
     readonly tenantId: string;
     /** 세션이 선 자리(연 사람 · 선 채널). 누가 이 세션을 볼 수 있는지 판정할 칸이다(`canSeeSession`). 한 번 정해지면 바뀌지 않는다 */
     readonly seat: SessionSeat;
@@ -170,7 +170,7 @@ export const sdkVersion = (root: string): string =>
 
 /**
  * 세션의 작업 폴더. 배포의 세션은 그 자리의 작업 폴더에서(`seats.ts`), 배포 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
- * 자리는 세션을 열 때 머리에 적은 `seat` 이고, 없으면 그 세션의 자리에서 다시 정한다.
+ * 자리는 세션을 열 때 헤더에 적은 `seat` 이고, 없으면 그 세션의 자리에서 다시 정한다.
  */
 export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId"> & SeatSource): Promise<Places> =>
 {
@@ -250,7 +250,7 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
 /**
  * 메모리에서 실행되는 세션을 번호로 찾는다. 호출하는 조직의 세션이 아니거나 호출하는 쪽이 볼 수 없는 세션이면 없는 것으로 답한다.
  *
- * ⚠ **메모리의 세션은 조직을 가리지 않고 번호 하나로 모여 있다.** 번호로 메모리를 찾는 자리는 모두 이 함수를 지난다. `live().get` 을
+ * ⚠ **메모리의 세션은 조직을 가리지 않고 번호 하나로 모여 있다.** 번호로 메모리를 찾는 곳은 모두 이 함수를 지난다. `live().get` 을
  *    바로 호출하면 다른 조직의 세션이나 남의 DM 을 멈추거나 승인할 수 있다.
  * ⚠ 보는 판정은 조직의 명부가 있어야 해서 기다린다(12b). 명부는 호출할 때마다 DB 에서 읽는다.
  */
@@ -285,7 +285,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
     }
 
     const [entries, places, instance] = await Promise.all([config.store.readEvents(id), placesOf(config, record), bindingOf(config, record)]);
-    // ⚠ 기다리는 동안 다른 요청이 먼저 세웠으면 그것을 쓴다. 둘을 세우면 이벤트가 두 갈래로 흐른다
+    // ⚠ 기다리는 동안 다른 요청이 먼저 세웠으면 그것을 쓴다. 둘을 세우면 이벤트가 두 경로로 흐른다
     if (live().has(id))
     {
         return liveIn(config, id);
@@ -324,7 +324,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
  *
  * ⚠ 턴이 끝나도(`session.finished`) 구독은 이어진다. 사람이 이어 말하면 그 턴의 이벤트가 같은 구독으로 온다.
  * ⚠ 구독하는 동안 `TAIL_MS` 마다 DB 를 이어 읽는다(`catchUp`). 다른 인스턴스가 실행한 턴의 이벤트도 같은 구독으로 온다. 같은 세션의 다른 구독이
- *    방금 읽었으면 건너뛴다. `RECHECK_TICKS` 마다 보는 판정을 다시 견주고, 볼 수 없게 되었으면 구독을 끊는다.
+ *    방금 읽었으면 건너뛴다. `RECHECK_TICKS` 마다 보는 판정을 다시 비교하고, 볼 수 없게 되었으면 구독을 끊는다.
  */
 export const subscribe = async (id: string, from: number, listener: Listener, config: KernelConfig): Promise<(() => void) | undefined> =>
 {
@@ -342,7 +342,7 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
 };
 
 /**
- * 그 승인 질문이 선 차례를 시작한 사람. 질문 앞의 마지막 사람의 메시지를 한 사람(`speakerOf`)이다: 창에서 보낸 이, 코디네이터의 채널 세션이면
+ * 그 승인 질문이 선 차례를 시작한 사람. 질문 앞의 마지막 사람의 메시지를 한 사람(`speakerOf`)이다: 셸에서 보낸 이, 코디네이터의 채널 세션이면
  * 채널에 그 말을 남긴 사람(`inbound.person`). 사람 없이 시작한 턴(전한 말 · 스레드 끝 알림 · 일정 · 웹훅)면 `undefined` 다
  */
 export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined =>
@@ -354,7 +354,7 @@ export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string):
 };
 
 /**
- * 그 승인 질문에 답할 사람. DM 에서 더 넓은 자리에 쓰는 질문(`widening`)은 DM 을 연 사람이고(2026-11-06), 나머지는 그 턴을 시작한 사람이다.
+ * 그 승인 질문에 답할 사람. DM 에서 더 넓은 곳에 쓰는 질문(`widening`)은 DM 을 연 사람이고(2026-11-06), 나머지는 그 턴을 시작한 사람이다.
  *
  * ⚠ 넓히는 질문은 DM 을 연 사람의 자격으로 셈한 것이라 그 사람만 허락한다. 사람 없이 시작한 턴이어도, 남의 DM 을 보는 소유자여도 답하지 못한다.
  */

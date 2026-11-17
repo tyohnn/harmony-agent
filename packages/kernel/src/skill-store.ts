@@ -10,7 +10,7 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  * 독립 스킬의 스토어 게시(2026-11-10). 조직 소유자가 독립 스킬의 지금 버전을 올리고, 심사자가 게시하면 모든 조직의 탐색에 선다. 다른 조직의 소유자가
  * 「추가」하면 그 버전이 그 조직의 독립 스킬로 복사된다(승인한 첫 버전).
  *
- * ⚠ 올릴 때의 버전의 글을 줄에 그대로 담는다. 글 파일만 · 크기 한도는 도메인의 `listingFilesProblem` 이 정한다.
+ * ⚠ 올릴 때의 버전의 텍스트를 줄에 그대로 담는다. 텍스트 파일만 · 크기 한도는 도메인의 `listingFilesProblem` 이 정한다.
  * ⚠ 올리기 · 거두기 · 추가는 조직 소유자만 한다. 심사는 심사자(`isReviewer`)만 하고 거절에는 이유가 있어야 한다.
  * ⚠ 추가는 복사다. 이름이 이 조직에 이미 있으면 거절하고(`409`), 복사한 스킬은 원본과 이어지지 않는다.
  */
@@ -137,7 +137,7 @@ export const decideListing = async (id: string, decision: { readonly status: "pu
     return decided === "not-submitted" ? refused("이미 게시했거나 거절한 스킬이에요.", 409) : { ok: true, value: decided };
 };
 
-/** 탐색에 서는 독립 스킬 한 줄. 게시된 줄과 추가한 조직의 수, 이 조직이 추가했는지다. 파일은 싣지 않는다 */
+/** 탐색에 서는 독립 스킬 한 줄. 게시된 줄과 추가한 조직의 수, 이 조직이 추가했는지다. 파일은 담지 않는다 */
 export interface StandaloneSkill
 {
     readonly id: string;

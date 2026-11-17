@@ -1,7 +1,7 @@
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 /**
- * 샌드박스 어댑터(`sandbox.ts`)의 자리와 포트. 샌드박스 디스크의 배치, 테스트가 가짜를 넣는 포트(`SandboxApi` · `SandboxMachine`),
+ * 샌드박스 어댑터(`sandbox.ts`)의 경로와 포트. 샌드박스 디스크의 배치, 테스트가 가짜를 넣는 포트(`SandboxApi` · `SandboxMachine`),
  * 명령 하나를 돌려 실패를 오류로 바꾸는 `ensured` 를 둔다. 실행기(`sandbox.ts`) · 플러그인(`sandbox-plugins.ts`) · 브라우저(`sandbox-browser.ts`)가 함께 쓴다.
  */
 export const SANDBOX_ROOT = "/vercel/sandbox";
@@ -12,7 +12,7 @@ export const SANDBOX_DEFAULT_HOME = "/home/vercel-sandbox";
 /** 실행기 · SDK · 도구가 실행되는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
 export const SANDBOX_AGENT = { name: "os-agent", uid: 4242 } as const;
 
-/** 에이전트 사용자가 쓸 수 있는 자리는 `seat` 밑뿐이다. `runner` · `plugins` 는 기본 사용자의 것이라 에이전트가 고치지 못한다 */
+/** 에이전트 사용자가 쓸 수 있는 곳은 `seat` 밑뿐이다. `runner` · `plugins` 는 기본 사용자의 것이라 에이전트가 고치지 못한다 */
 export const SANDBOX_PATHS = {
     seat: `${SANDBOX_ROOT}/seat`,
     work: `${SANDBOX_ROOT}/seat/work`,
@@ -21,16 +21,16 @@ export const SANDBOX_PATHS = {
     claude: `${SANDBOX_ROOT}/seat/.claude`,
     runner: `${SANDBOX_ROOT}/.runner`,
     plugins: `${SANDBOX_ROOT}/.plugins`,
-    /** 본보기 저장소를 잠시 펼쳐 두는 자리. 기본 사용자의 것이라 에이전트가 링크로 바꿔 놓을 수 없다 */
+    /** 본보기 저장소를 잠시 펼쳐 두는 폴더. 기본 사용자의 것이라 에이전트가 링크로 바꿔 놓을 수 없다 */
     sample: `${SANDBOX_ROOT}/.sample`,
     /** 브라우저(13b): agent-browser 의 설치와 보기 목록. 기본 사용자의 것이다 */
     browser: `${SANDBOX_ROOT}/.browser`,
-    /** 브라우저(13b)의 프로필. 데몬이 에이전트 사용자로 실행되어 그 사용자의 자리에 둔다 */
+    /** 브라우저(13b)의 프로필. 데몬이 에이전트 사용자로 실행되어 그 사용자의 폴더에 둔다 */
     browserProfile: `${SANDBOX_ROOT}/seat/.browser-profile`,
     home: `/home/${SANDBOX_AGENT.name}`,
 } as const;
 
-/** 실행기 묶음(`scripts/build-runner.mjs`). `hash` 가 바뀌면 다시 싣는다 */
+/** 실행기 번들(`scripts/build-runner.mjs`). `hash` 가 바뀌면 다시 올린다 */
 export interface RunnerBundle
 {
     readonly code: Uint8Array;

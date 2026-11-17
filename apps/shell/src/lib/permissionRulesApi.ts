@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 /**
- * 계정 메뉴의 「항상 허용한 것」이 읽는 창구의 답(2026-11-11). 규칙은 들어온 사람의 것만 오고, 거둘 때도 사람 번호를 싣지 않는다.
+ * 계정 메뉴의 「항상 허용한 것」이 읽는 창구의 답(2026-11-11). 규칙은 들어온 사람의 것만 오고, 거둘 때도 사람 번호를 담지 않는다.
  * 읽기는 서버가(`permissions/_lib/loadPermissionRules.ts`), 거두기는 Server Action 이(`(app)/_lib/permissionActions.ts`) 한다.
  */
 export const RulePlace = Schema.Union([

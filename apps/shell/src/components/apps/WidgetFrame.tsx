@@ -16,25 +16,25 @@ import { INLINE_MAX, runAction, type FrameVariant, type Live } from "./widgetAct
 import type { WidgetHost } from "./WidgetStage";
 
 /**
- * 앱의 화면 하나. 서버가 지은 샌드박스 프록시(다른 출처)를 iframe 으로 띄우고, 프록시가 준비되면 화면의 HTML 을 한 번 넘긴다.
+ * 앱의 화면 하나. 서버가 지은 샌드박스 프록시(다른 출처)를 iframe 으로 열고, 프록시가 준비되면 화면의 HTML 을 한 번 넘긴다.
  *
- * ⚠ **창과 화면은 출처가 다르다(7b).** 프록시는 `<이름>.sandbox.localhost` 에서 서버가 CSP 머리와 함께 내고, 화면은 그 안쪽 iframe 에서
- *    `allow-same-origin` 으로 제 출처의 저장소를 쓴다. 창은 그 출처에서 온 메시지만 듣고 그 출처로만 보낸다
+ * ⚠ **셸과 화면은 출처가 다르다(7b).** 프록시는 `<이름>.sandbox.localhost` 에서 서버가 CSP 헤더와 함께 내고, 화면은 그 안쪽 iframe 에서
+ *    `allow-same-origin` 으로 제 출처의 저장소를 쓴다. 셸은 그 출처에서 온 메시지만 듣고 그 출처로만 보낸다
  *    (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
  * ⚠ **문서는 iframe 하나에 한 번만 짓고 한 번만 넘긴다.** 새 이벤트가 오면 대화를 다시 접어 `widget` 이 새 객체가 되는데, 그때마다
  *    문서를 다시 지으면 화면이 다시 떠서 포커스와 화면 안의 상태를 잃는다. 바뀐 값은 `frameSync.ts` 의 메시지로 보낸다.
  * ⚠ **다리는 하나다.** MCP Apps 화면의 메시지와 `window.openai` 흉내의 메시지를 같은 `readAction` 이 읽고 `runAction` 이 처리한다.
  *    다리의 일은 `useEffectEvent` 로 지금의 값을 읽어서, 이벤트가 와도 듣는 함수를 다시 걸지 않는다.
  * ⚠ 도구 답의 `_meta["os-playground/session"]` 에 그 세션을 읽는 키를 더해 화면에 준다(MCP Apps 의 tool-result 와
- *    `window.openai.toolResponseMetadata` 둘 다). 화면이 호출한 도구에는 서버가 같은 키를 싣는다.
+ *    `window.openai.toolResponseMetadata` 둘 다). 화면이 호출한 도구에는 서버가 같은 키를 담는다.
  * ⚠ 호스트는 화면이 `ui/notifications/initialized` 를 보내기 전에는 MCP Apps 알림을 보내지 않는다(명세). `window.openai` 흉내는
- *    문서에 처음 값을 싣고 시작하므로 그 알림을 기다리지 않는다.
- * ⚠ 화면을 내릴 때(세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다. 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 옮겨도
+ *    문서에 처음 값을 담고 시작하므로 그 알림을 기다리지 않는다.
+ * ⚠ 화면을 내릴 때(세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다. 대화 · 사이드 패널 · 크게 보기 · 작은 패널 사이를 옮겨도
  *    같은 iframe 이라 내리지 않는다(2026-11-11, `AppWidget.tsx`).
- * ⚠ **화면 하나(마운트)마다 번호를 짓는다(`openai/widgetSessionId`).** 문서를 지을 때 한 번 짓고, 그 화면에 가는 도구 결과의 `_meta` 에만 싣는다.
- *    모델에는 가지 않는다. 다른 자리로 옮겨도 같은 화면이라 같은 번호다.
- * ⚠ 도구가 연결이나 더 넓은 범위를 청했으면(securitySchemes · `mcp/www_authenticate` · 401 · 403) 화면 아래에 그 세션이 싣는 연결의 상태와 맺는
- *    자리로 가는 길(`WidgetConnection`)을 세운다. 화면 안에서는 연결하지 않는다. 지켜지지 않는 앱이면 아무것도 그리지 않는다.
+ * ⚠ **화면 하나(마운트)마다 번호를 짓는다(`openai/widgetSessionId`).** 문서를 지을 때 한 번 짓고, 그 화면에 가는 도구 결과의 `_meta` 에만 담는다.
+ *    모델에는 가지 않는다. 다른 위치로 옮겨도 같은 화면이라 같은 번호다.
+ * ⚠ 도구가 연결이나 더 넓은 범위를 청했으면(securitySchemes · `mcp/www_authenticate` · 401 · 403) 화면 아래에 그 세션이 로드하는 연결의 상태와 맺는
+ *    화면으로 가는 링크(`WidgetConnection`)를 세운다. 화면 안에서는 연결하지 않는다. 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  */
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -49,10 +49,10 @@ const watchTheme = (changed: () => void): (() => void) =>
     return () => observer.disconnect();
 };
 
-/** 창의 테마. `<html>` 의 `dark` 가 바뀌면 다시 그린다. 서버에서는 창의 기본값(어둡게)이다 */
+/** 셸의 테마. `<html>` 의 `dark` 가 바뀌면 다시 그린다. 서버에서는 셸의 기본값(어둡게)이다 */
 const useTheme = (): "light" | "dark" => useSyncExternalStore(watchTheme, themeNow, () => "dark");
 
-/** 화면에 알릴 말과 글의 지역. 브라우저의 것을 쓴다 */
+/** 화면에 알릴 말과 텍스트의 지역. 브라우저의 것을 쓴다 */
 const localeNow = (): string => navigator.language === "" ? "ko-KR" : navigator.language;
 
 /** 도구의 답에 그 세션을 읽는 키와 화면 번호를 더한다. 답을 기다리는 화면이면 `undefined` 다 */
@@ -78,7 +78,7 @@ export interface FrameProps
     readonly host: WidgetHost;
     readonly toolUseId: string;
     readonly widget: CallWidget;
-    /** 화면이 선 자리. 앱에게는 그 자리의 표시 방식으로 알린다 */
+    /** 화면이 선 위치. 앱에게는 그 위치의 표시 방식으로 알린다 */
     readonly place: WidgetPlace;
     /** 모델이 아직 넣은 값을 쓰는 중이다 */
     readonly inputPartial: boolean;
@@ -97,7 +97,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
     const theme = useTheme();
     const state = host.states.has(toolUseId) ? host.states.get(toolUseId) : widget.state;
     const { resources, sessionId, declare } = host;
-    // ⚠ 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 창)은 층에서 받은 높이를, 대화 안과 모달의 화면은 대화 안의 끝 높이를 `maxHeight` 로 받는다.
+    // ⚠ 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 패널)은 층에서 받은 높이를, 대화 안과 모달의 화면은 대화 안의 끝 높이를 `maxHeight` 로 받는다.
     //    사이드 패널의 화면은 사이드 패널의 너비도 받는다
     const mode = displayModeOf(place);
     const maxHeight = variant.kind === "main" && place !== "inline" ? host.frameHeightOf(toolUseId) ?? INLINE_MAX : INLINE_MAX;
@@ -163,12 +163,12 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
 
         live.current.shown = snapshot;
 
-        // ⚠ CSP 는 프록시 문서의 HTTP 머리가 이미 걸었다. 문서 안의 meta CSP 는 같은 규칙을 한 번 더 건다
+        // ⚠ CSP 는 프록시 문서의 HTTP 헤더가 이미 걸었다. 문서 안의 meta CSP 는 같은 규칙을 한 번 더 건다
         return widgetDocument(got.html, cspOf(got.meta), { ...globals, ...view });
     });
 
     // ⚠ 화면 프레임이 오면 문서를 한 번 짓는다. 그 뒤로는 `resource` 가 바뀌지 않으므로 다시 짓지 않는다.
-    //    층에 뜬 화면은 층이 높이를 잰 뒤에 짓는다. 먼저 지으면 처음 값의 `maxHeight` 가 틀리고, 고친 값은 흉내가 서기 전에 보내져 사라진다
+    //    층에 뜬 화면은 층이 높이를 측정한 뒤에 짓는다. 먼저 지으면 처음 값의 `maxHeight` 가 틀리고, 고친 값은 흉내가 서기 전에 보내져 사라진다
     const measured = variant.kind !== "main" || place === "inline" || host.frameHeightOf(toolUseId) !== undefined;
 
     useEffect(() =>
@@ -201,7 +201,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
     useEffect(() => sync(), [theme, place, maxHeight, width, state, widget, inputPartial]);
 
     // ⚠ 화면 댓글(2a)의 모드와 핀은 모달에 보내지 않는다. 댓글 스크립트가 준비된 뒤에만 보내고, 준비되면 그때 다시 보낸다
-    // ⚠ 핀은 앱의 스크립트도 읽으므로 사람이 댓글 모드를 켠 동안만 보낸다(보안 리뷰 2026-11-09). 끄면 빈 목록을 보내 핀을 걷는다
+    // ⚠ 핀은 앱의 스크립트도 읽으므로 사람이 댓글 모드를 켠 동안만 보낸다(보안 리뷰 2026-11-09). 끄면 빈 목록을 보내 핀을 없앤다
     const comments = variant.kind === "main" ? host.comments : undefined;
     const commenting = comments?.modeOf(toolUseId) === true;
     const pins = commenting ? comments?.pinsFor(toolUseId) ?? [] : [];
@@ -223,7 +223,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
     {
         if (isRecord(data) && data.method === SANDBOX_PROXY_READY)
         {
-            // ⚠ 프록시가 다시 준비됐다고 해도 HTML 은 한 번만 넘긴다. 화면이 제 프록시를 다시 띄워 문서를 바꿔 넣지 못한다
+            // ⚠ 프록시가 다시 준비됐다고 해도 HTML 은 한 번만 넘긴다. 화면이 제 프록시를 다시 열어 문서를 바꿔 넣지 못한다
             if (!live.current.delivered && doc !== null)
             {
                 live.current.delivered = true;
@@ -282,7 +282,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
         return () => window.removeEventListener("message", listener);
     }, [resource]);
 
-    // ⚠ 창의 기록이 움직이면(「뒤로」 단추 · 브라우저의 뒤로 · 앞으로) 그 항목의 깊이로 화면을 옮긴다(`frameHistory.ts`)
+    // ⚠ 셸의 기록이 움직이면(「뒤로」 버튼 · 브라우저의 뒤로 · 앞으로) 그 항목의 깊이로 화면을 옮긴다(`frameHistory.ts`)
     const followHistory = useEffectEvent((state: unknown): void =>
     {
         const target = targetDepth(state, toolUseId);
@@ -328,7 +328,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
 
     if (resource !== null && !resource.ok)
     {
-        // ⚠ OAuth 로 지켜지는 앱이면 그 자리에 연결 상태와 연결을 맺는 자리로 가는 길을 세운다. 화면 안에서는 연결하지 않는다.
+        // ⚠ OAuth 로 지켜지는 앱이면 그 위치에 연결 상태와 연결을 맺는 화면으로 가는 링크를 세운다. 화면 안에서는 연결하지 않는다.
         //    지켜지지 않는 앱이면 `WidgetConnection` 이 아무것도 그리지 않는다
         return (
             <div className="flex flex-col gap-2">
@@ -344,7 +344,7 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
     }
 
     const sandbox = resource.value.sandbox;
-    // ⚠ 화면이 테두리를 마다하면(`prefersBorder: false`) 테두리와 바탕을 두지 않는다. 적지 않았으면 창이 테두리를 둔다
+    // ⚠ 화면이 테두리를 마다하면(`prefersBorder: false`) 테두리와 바탕을 두지 않는다. 적지 않았으면 셸이 테두리를 둔다
     const framed = sandbox.prefersBorder !== false;
 
     const frameElement = (

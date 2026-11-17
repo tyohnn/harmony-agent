@@ -14,7 +14,7 @@ export interface BodyRowProps
 {
     readonly row: Row<DataRow>;
     readonly rowIndex: number;
-    /** 가상 스크롤이 행 높이를 재는 ref */
+    /** 가상 스크롤이 행 높이를 측정하는 ref */
     readonly measureRef?: (element: HTMLTableRowElement | null) => void;
     /** 행 드래그가 켜진 표에서 행에 붙일 속성·스타일 */
     readonly dragProps?: React.HTMLAttributes<HTMLTableRowElement> & { readonly style?: React.CSSProperties };

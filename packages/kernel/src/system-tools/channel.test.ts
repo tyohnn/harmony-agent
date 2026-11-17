@@ -48,7 +48,7 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
 
 const data = (outcome: ToolOutcome): Readonly<Record<string, unknown>> => (outcome.ok ? outcome.data : {});
 
-/** 스레드 세션 하나를 DB 에 바로 적는다. 사람의 메시지와 턴의 답이 번갈아 서고, 연 사람은 창의 사람이다 */
+/** 스레드 세션 하나를 DB 에 바로 적는다. 사람의 메시지와 턴의 답이 번갈아 서고, 연 사람은 셸의 사람이다 */
 const threadSession = async (threadId: string, instanceId: string, turns: ReadonlyArray<{ readonly said: string; readonly result: string }>): Promise<string> =>
 {
     const id = randomUUID();
@@ -106,7 +106,7 @@ beforeAll(async () =>
 
 afterAll(() => temp.cleanup());
 
-describe("거절 글의 역할 이름", () =>
+describe("거절 문구의 역할 이름", () =>
 {
     it("팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터로 호출하고 받침에 맞는 조사를 붙인다", () =>
     {
@@ -133,7 +133,7 @@ describe("채널 읽기", () =>
         expect(data(await call("channel.read", {}, await as(cast.outsider)))).toEqual({ channels: [] });
     });
 
-    it("본문은 오래된 것부터 한 쪽씩 읽고, 쪽을 선택하지 않으면 가장 최근 쪽이며 earlier 로 앞쪽을 읽는다. 스레드에서 답한 에이전트가 함께 선다", async () =>
+    it("본문은 오래된 것부터 한 페이지씩 읽고, 페이지를 선택하지 않으면 가장 최근 페이지이며 earlier 로 앞 페이지를 읽는다. 스레드에서 답한 에이전트가 함께 선다", async () =>
     {
         for (const text of ["첫째 말", "둘째 말", "셋째 말", "@조사 넷째 말"])
         {
@@ -190,7 +190,7 @@ describe("채널 읽기", () =>
 
 describe("채널 찾기", () =>
 {
-    it("구성원인 채널에서 본문의 글과 스레드 제목을 대소문자 없이 찾아 최근 것부터 돌려주고, 남의 채널은 찾지 않는다. 코디네이터가 채널 세션에서 받은 말은 스레드 세션이 없어 본문의 글로만 찾는다", async () =>
+    it("구성원인 채널에서 본문 텍스트와 스레드 제목을 대소문자 없이 찾아 최근 것부터 돌려주고, 남의 채널은 찾지 않는다. 코디네이터가 채널 세션에서 받은 말은 스레드 세션이 없어 본문 텍스트로만 찾는다", async () =>
     {
         await postToChannel({ kind: "team", teamId: ids.salesTeam }, { text: "영업도 Autumn 캠페인" }, config);
         await postToChannel({ kind: "team", teamId: ids.team }, { text: "AUTUMN 카피 회의" }, config);
@@ -224,7 +224,7 @@ describe("스레드 열기(코디네이터)", () =>
         expect((await config.store.getSession(config.tenantId, String(data(opened).sessionId)))?.header.prompt).toBe("가을 캠페인 카피를 세 줄로 써 줘");
     });
 
-    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀 코디네이터)으로 호출한다", async () =>
+    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 방법을 알린다. 거절 문구는 「코디네이터」 대신 역할 이름(팀 코디네이터)으로 호출한다", async () =>
     {
         const brief = { title: "일", brief: "해 줘" };
 
@@ -235,7 +235,7 @@ describe("스레드 열기(코디네이터)", () =>
     });
 });
 
-describe("채널 요약의 도구(걷었다)", () =>
+describe("채널 요약의 도구(제거했다)", () =>
 {
     it("채널 요약을 고치던 summary.update 는 없다. 채널의 핵심 메모리(memory/MEMORY.md)는 코디네이터가 메모리 도구로 고친다(2026-11-06)", () =>
     {

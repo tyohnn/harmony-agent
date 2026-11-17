@@ -3,9 +3,10 @@
 에이전틱 OS 플레이그라운드입니다. 클로드 코드의 세션 화면을 Agent SDK 위에 따라 만든 복제본 위에서, 설계 노트의 아이디어(정의와 인스턴스 · App SDK ·
 앱이 먼저 실행하기)를 하나씩 시험합니다. 설계 노트는 <https://claude.ai/artifact/8zXhUchAWNmQ11sSAffxYe> 입니다.
 
-- **지금 무엇이 되는지는 [`docs/지도.md`](docs/지도.md) 가 기능 영역마다 적습니다.** 처음의 숫자 단계 표는 초기 기획이라 `docs/archive/` 로 옮겼고, 진행 상황을 그 번호로 말하지 않습니다.
-- **용어는 [`docs/용어.md`](docs/용어.md) 를 따릅니다**(턴 · 키 · 패키지 · 호출 · 실행 · 이벤트). 화면 · 문서 · 주석이 같은 말을 씁니다.
-- ⚠ **이 파일에는 모든 작업에 걸리는 것만 둡니다.** 몇몇 파일에만 걸리는 문장은 `.claude/rules/*.md`(머리에 `paths`)로, 앱 · 패키지 하나에만 걸리는 문장은
+- **지금 무엇이 되는지는 [`docs/기능-맵.md`](docs/기능-맵.md) 가 기능 영역마다 적습니다.** 처음의 숫자 단계 표는 초기 기획이라 `docs/archive/` 로 옮겼고, 진행 상황을 그 번호로 말하지 않습니다.
+- **용어는 [`docs/용어.md`](docs/용어.md) 를, 일반 어휘는 [`docs/한국어-표현.md`](docs/한국어-표현.md) 를 따릅니다**(턴 · 키 · 패키지 · 호출 · 실행 · 이벤트).
+  화면 · 문서 · 주석이 같은 말을 쓰고, 표의 왼쪽 말(자리 · 글 · 띄우다 · 싣다 · 재다 · 묶음 · 까닭 …)은 쓰지 않습니다.
+- ⚠ **이 파일에는 모든 작업에 걸리는 것만 둡니다.** 몇몇 파일에만 걸리는 문장은 `.claude/rules/*.md`(헤더에 `paths`)로, 앱 · 패키지 하나에만 걸리는 문장은
   그 폴더의 `CLAUDE.md` 로, 왜 그렇게 정했는지는 `docs/decisions/` 로 보냅니다. 120줄을 넘으면 `check:claude-md` 가 막습니다.
 
 ## 짧은 사이클
@@ -13,7 +14,7 @@
 고치기 → 녹화 재생 테스트(초 단위) → 실물 한 번 → 녹화 저장 → 그 녹화로 테스트 하나 → 커밋.
 
 - **녹화**는 실물 세션이 모델과 주고받은 호출을 적은 테이프(`recordings/<이름>/`)입니다. 재생은 테이프가 모델 대신 답하고 도구는 진짜로 실행되어 토큰을 쓰지 않습니다.
-  시나리오가 바뀌면 **에이전트가 `npm run record -- <이름>` 으로 다시 뜹니다**.
+  시나리오가 바뀌면 **에이전트가 `npm run record -- <이름>` 으로 다시 녹화합니다**.
 - **실물에서 본 것**은 `docs/findings.md` 에 근거(녹화 · 문서 · 추측)와 함께 적습니다. 추측이 줄어드는 것이 진척입니다.
 
 ## 개발 과정
@@ -32,10 +33,10 @@
 
 앱과 패키지마다 그 폴더의 `CLAUDE.md` 가 맡는 것과 규약을 적습니다.
 
-| 자리 | 무엇 |
+| 위치 | 무엇 |
 |---|---|
-| `apps/shell` | 사람이 보는 창(Next 16 · React 19 · tyohnn loam). 포트 3800, e2e 3801 |
-| `apps/console` | 앱 개발자의 콘솔. 창과 같은 커널 · DB · 로그인. 포트 3830, e2e 3831 |
+| `apps/shell` | 사람이 보는 셸 화면(Next 16 · React 19 · tyohnn loam). 포트 3800, e2e 3801 |
+| `apps/console` | 앱 개발자의 콘솔. 셸과 같은 커널 · DB · 로그인. 포트 3830, e2e 3831 |
 | `apps/extension` | 사람의 브라우저를 잇는 확장 |
 | `packages/session` · `agents` · `apps` | 도메인. 순수 함수와 Effect Schema 만 둔다 |
 | `packages/kernel` · `store` | 어댑터. Agent SDK · 녹화 재생 · DB(파일 · Postgres) · 바이트 저장소 |
@@ -54,12 +55,12 @@
 
 ```
 npx -y npm@11.6.2 install
-npm run dev                                   # 창(3800). 커널은 녹화를 재생한다
+npm run dev                                   # 셸(3800). 커널은 녹화를 재생한다
 KERNEL_MODE=real npm run dev                  # 실물 세션. 키는 CLAUDE_API_KEY → ANTHROPIC_API_KEY → AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
-scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 DATABASE_URL 을 찍는다(리눅스, 맥 · 윈도는 scripts/db-docker.sh)
-DATABASE_URL=… npx turbo test                 # Postgres DB 의 계약과 RLS 까지 잰다
+scripts/db-local.sh                           # 로컬 Postgres 를 실행하고 DATABASE_URL 을 찍는다(리눅스, 맥 · 윈도는 scripts/db-docker.sh)
+DATABASE_URL=… npx turbo test                 # Postgres DB 의 계약과 RLS 까지 테스트한다
 npm run pr:check                              # PR 전의 게이트. npm run test:scripts 는 그 스크립트의 시험
 ```
 
@@ -67,7 +68,7 @@ npm run pr:check                              # PR 전의 게이트. npm run tes
 
 - ❌ 원격 DB 에 직접 쓰기. 원격 마이그레이션은 Supabase 의 GitHub 연동이 `main` 머지에 맞춰 알아서 적용하니 사람에게 손으로 적용해 달라고 묻지 않습니다. 적용이 실패하면 사람이 준 로그로 고칩니다.
 - ❌ 검사를 끄거나 예외 목록(크기 · CLAUDE.md · ESLint 억제)을 늘려 초록을 만들기. 예외 목록은 줄어들기만 합니다.
-- ❌ 테스트에서 실물 모델 호출하기. 테스트는 녹화를 재생하고, 실물은 사람이 켜거나 에이전트가 `npm run record` 로 뜰 때만 실행됩니다.
+- ❌ 테스트에서 실물 모델 호출하기. 테스트는 녹화를 재생하고, 실물은 사람이 켜거나 에이전트가 `npm run record` 로 녹화할 때만 실행됩니다.
 - ❌ 작업 중의 push, 그리고 `pr:check` 를 백그라운드로 실행해 놓고 턴을 끝내기. 클라우드 스레드는 깨어날 때 실행되던 검사와 Postgres 를 잃습니다.
 
 ## 코드 스타일
@@ -75,7 +76,7 @@ npm run pr:check                              # PR 전의 게이트. npm run tes
 - Allman brace(여는 중괄호는 다음 줄), 4-space indent, 세미콜론을 씁니다. ❌ `any`, `unknown` 과 타입 가드를 씁니다.
 - 검증은 Effect `Schema` 이고 zod 가 아닙니다.
 - 아이콘은 `@os-playground/ui/icons` 의 의미 이름만 씁니다.
-- 주석과 커밋 메시지는 한국어입니다. 사람이 읽는 한국어 산문(문서 · 주석)은 `fluent-korean` 을, 화면의 글은 `ux-writing` 을 따릅니다.
+- 주석과 커밋 메시지는 한국어입니다. 사람이 읽는 한국어 산문(문서 · 주석)은 `fluent-korean` 을, 화면 문구는 `ux-writing` 을 따릅니다.
 
 ## 커밋
 

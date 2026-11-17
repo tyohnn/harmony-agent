@@ -11,11 +11,11 @@ import { LOGIN_PANEL_LABELS } from "./labels";
 import type { FormAction, LoginPanelLabels } from "./types";
 
 /**
- * 로그인 단추 둘. **클라이언트 경계는 「보내는 중」을 그리기 위한 것뿐이다.**
+ * 로그인 버튼 둘. **클라이언트 경계는 「보내는 중」을 그리기 위한 것뿐이다.**
  *
  * ⚠ 액션은 앱의 서버에 있고 이 블록은 그것을 form 의 action 으로 건넨다. 비밀번호가 클라이언트 상태로
  *    올라가지 않게 하려는 것이다 — `useState` 로 들고 있으면 그 값이 리액트 트리에 남는다.
- * ⚠ **블록은 그 액션이 무엇을 하는지 모른다.** 돌아갈 주소만 숨은 칸으로 실어 준다.
+ * ⚠ **블록은 그 액션이 무엇을 하는지 모른다.** 돌아갈 주소만 숨은 칸에 담아 준다.
  */
 function SubmitButton(
     { children, pending, variant }: {

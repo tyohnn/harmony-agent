@@ -33,7 +33,7 @@ describe("채울 칸 넣기", () =>
         expect(JSON.stringify(template)).not.toMatch(/\{\{\s*(company|site|competitors|language)\s*\}\}/);
     });
 
-    it("비운 칸은 기본값으로 채우고, 기본값이 없는 선택 칸은 빈 글로 채운다", () =>
+    it("비운 칸은 기본값으로 채우고, 기본값이 없는 선택 칸은 빈 텍스트로 채운다", () =>
     {
         const outcome = renderTemplate(SEO_GEO_TEAM, { company: "가나 커피", site: "https://gana.coffee", language: " " });
 
@@ -66,7 +66,7 @@ describe("채울 칸 넣기", () =>
         expect(renderTemplate(SEO_GEO_TEAM, { ...filled, compnay: "가나" })).toEqual({ kind: "invalid_values", issues: [{ kind: "unknown_variable", at: "variables.compnay" }] });
     });
 
-    it("선언하지 않은 자리표시는 그대로 두고 자리와 함께 알린다. 글쓴이 에이전트가 채울 프레임일 수 있다", () =>
+    it("선언하지 않은 자리표시는 그대로 두고 위치와 함께 알린다. 글쓴이 에이전트가 채울 프레임일 수 있다", () =>
     {
         const outcome = renderTemplate(SEO_GEO_TEAM, filled);
 
@@ -82,7 +82,7 @@ describe("채울 칸 넣기", () =>
         expect(template.project.purpose).toBe("https://gana.coffee 에 이번 달 올릴 글을 기획하고 발행해요.");
     });
 
-    it("값 안의 자리표시는 다시 채우지 않는다. 넣는 조직이 적은 글이 다른 칸을 끌어오지 못한다", () =>
+    it("값 안의 자리표시는 다시 채우지 않는다. 넣는 조직이 적은 텍스트가 다른 칸을 끌어오지 못한다", () =>
     {
         const outcome = renderTemplate(SEO_GEO_TEAM, { ...filled, company: "{{site}}" });
 

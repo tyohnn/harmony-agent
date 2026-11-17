@@ -11,9 +11,9 @@ import { createNormalizer } from "./normalize";
 import { runningTasks } from "./running-tasks";
 
 /**
- * 실물 녹화로 잰다. 녹화는 `KERNEL_MODE=real` 로 창을 띄워 「README 의 오타를 고쳐 줘」를 한 번 돌려 떴다.
+ * 실물 녹화로 확인한다. 녹화는 `KERNEL_MODE=real` 로 셸을 실행해 「README 의 오타를 고쳐 줘」를 한 번 돌려 녹화했다.
  *
- * ⚠ 녹화를 다시 뜨면 아래 수치(도구 넷 · 5턴)가 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
+ * ⚠ 녹화를 다시 녹화하면 아래 수치(도구 넷 · 5턴)가 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const root = findRoot(process.cwd());
 const places = { cwd: "/tmp/os-playground/sessions/test", root };
@@ -147,7 +147,7 @@ describe("실물 녹화 · 하위 에이전트에게 파일을 읽고 명령을 
         expect(nested.every((event) => "parentToolUseId" in event && event.parentToolUseId === agentId)).toBe(true);
     });
 
-    it("세션을 접으면 대화에는 Agent 호출 하나만 서고, 그 에이전트의 이벤트만 접으면 그 호출 셋이 모두 성공한 한 묶음이다", () =>
+    it("세션을 접으면 대화에는 Agent 호출 하나만 서고, 그 에이전트의 이벤트만 접으면 그 호출 셋이 모두 성공한 한 그룹이다", () =>
     {
         const calls = (view: ReturnType<typeof fold>): ReadonlyArray<string> => view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls.map((call) => `${call.name}:${call.status}`) : []));
 

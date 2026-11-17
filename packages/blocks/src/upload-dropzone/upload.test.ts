@@ -31,7 +31,7 @@ describe("isAcceptedType", () =>
 
 describe("partitionFiles", () =>
 {
-    it("형식과 크기를 사유로 갈라 준다", () =>
+    it("형식과 크기를 사유로 나눠 준다", () =>
     {
         const result = partitionFiles(
             [file("a.pdf", "application/pdf", 10), file("b.exe", "application/x-msdownload", 10), file("c.pdf", "application/pdf", 999)],

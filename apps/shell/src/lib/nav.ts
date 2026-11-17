@@ -9,7 +9,7 @@ import { paths } from "./paths";
  * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀은 루트 메뉴가 아니다.
  * ⚠ 스킬 · 커넥터 · 팀 템플릿은 「사용자 지정」 겹(`/customize/…`)이다.
  * ⚠ 에이전트 · 사용자 지정 · 앱은 아이콘 줄만 켜고 2차 사이드바가 없다(`drillsDown`). 에이전트는 API 로 호출하는 서비스가 아니라
- *    개요 · 세션 · 메모리 · 환경을 따로 볼 이유가 없어 겹을 걷었다(2026-11-11). 앱의 하위 메뉴(기본 앱 · 개발자 콘솔)는 화면 위의
+ *    개요 · 세션 · 메모리 · 환경을 따로 볼 이유가 없어 겹을 없앴다(2026-11-11). 앱의 하위 메뉴(기본 앱 · 개발자 콘솔)는 화면 위의
  *    탭(`AppsTabs`)이 맡는다(2026-11-11).
  */
 export type Root = "agents" | "customize" | "apps" | "drive";
@@ -102,7 +102,7 @@ export interface SessionLite
     readonly instanceId?: string;
     /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
     readonly threadId?: string;
-    /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 머리에서 연다 */
+    /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 헤더에서 연다 */
     readonly channel?: { readonly key: string; readonly day: string };
     /** 호출한 사람과 그 배포의 DM 세션이다(2026-11-08). (배포, 사람)마다 하나이고, 서버는 호출한 사람이 연 DM 에만 단다 */
     readonly dm?: boolean;
@@ -115,7 +115,7 @@ export interface DeploymentLite extends Named
     readonly harmony?: boolean;
 }
 
-/** 「채널」 패키지의 한 줄. 프로젝트 하나이고, 참여한 팀을 배지로 보인다 */
+/** 「채널」 그룹의 한 줄. 프로젝트 하나이고, 참여한 팀을 배지로 보인다 */
 export interface ChannelRow extends Named
 {
     readonly pinned: boolean;
@@ -134,7 +134,7 @@ export interface DirectRow extends Named
     readonly busy: boolean;
 }
 
-/** 「팀」 패키지의 한 줄. 비공개 팀은 🔒 를 단다 */
+/** 「팀」 그룹의 한 줄. 비공개 팀은 🔒 를 단다 */
 export interface TeamRow extends Named
 {
     readonly closed: boolean;
@@ -152,12 +152,12 @@ export interface SidebarSections
 const byName = (left: Named, right: Named): number => left.name.localeCompare(right.name, "ko");
 
 /**
- * 맨 위 겹의 세 묶음과 맨 위 한 줄. 「팀」은 팀마다 채널 하나, 「채널」은 프로젝트(고정한 것이 먼저, 그다음 이름 차례), 「다이렉트 메시지」는
- * 하모니를 뺀 배포마다 한 줄이다(2026-11-08). 하모니와의 DM 은 묶음 밖의 사이드바 맨 위 한 줄(`harmony`)이다(2026-11-10).
+ * 맨 위 겹의 세 그룹과 맨 위 한 줄. 「팀」은 팀마다 채널 하나, 「채널」은 프로젝트(고정한 것이 먼저, 그다음 이름 차례), 「다이렉트 메시지」는
+ * 하모니를 뺀 배포마다 한 줄이다(2026-11-08). 하모니와의 DM 은 그룹 밖의 사이드바 맨 위 한 줄(`harmony`)이다(2026-11-10).
  *
  * ⚠ **DM 은 (배포, 사람)마다 대화 하나다.** 줄은 그 배포와 나의 DM 세션(`dm`)으로만 간다. DM 전에 그 배포와 연 세션 · 채널의 스레드 ·
  *    코디네이터의 채널 세션으로는 가지 않는다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
- * ⚠ 「최근 세션」 묶음은 2026-11-08 에 걷었다. 배포 없이 연 세션은 사이드바에 서지 않고 세션 찾기(⌘K)로 찾는다.
+ * ⚠ 「최근 세션」 그룹은 2026-11-08 에 없앴다. 배포 없이 연 세션은 사이드바에 서지 않고 세션 찾기(⌘K)로 찾는다.
  * ⚠ 이름을 찾지 못한 팀(삭제한 팀)은 배지에서 뺀다.
  * ⚠ 받은 팀 · 프로젝트는 서버가 이미 호출한 사람이 볼 수 있는 것만 준다(12b). 비공개 채널은 🔒 로 선다(`closed`).
  */
@@ -201,7 +201,7 @@ export const sidebarSections = (input: {
 /**
  * 받는 이 없이 연 `/sessions` 가 갈 주소(2026-11-10). 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 메시지를 보낼 화면(`?instance=`)이다.
  * 주소가 이미 받는 이(`?instance=`)를 가리키거나 하모니가 목록에 없으면 `undefined` 로, 그 화면에 그대로 둔다.
- * 검색 창의 「작성」이 적던 글을 들고 왔으면(`drafting`) DM 세션이 있어도 첫 메시지 화면으로 보낸다. 그 글은 첫 메시지 화면의 입력칸만 받는다(`lib/draft.ts`).
+ * 검색 다이얼로그의 「작성」이 적던 텍스트를 들고 왔으면(`drafting`) DM 세션이 있어도 첫 메시지 화면으로 보낸다. 그 텍스트는 첫 메시지 화면의 입력칸만 받는다(`lib/draft.ts`).
  *
  * ⚠ DM 은 사이드바 줄과 같은 규칙으로 찾는다(`sidebarSections` 의 `harmony`). DM 전에 하모니와 연 세션 · 채널 세션으로는 가지 않는다.
  */
@@ -231,7 +231,7 @@ export const waitingCount = (sessions: ReadonlyArray<{ readonly status?: string 
 
 /**
  * 「내 활동」의 배지와 읽어 주는 이름. 배지는 승인을 기다리는 요청과 읽지 않은 알림(멘션 · 앱의 알림 · 보고)을 더한 수이고(2026-11-09),
- * 이름은 둘을 나눠 적는다. 둘 다 없으면 배지도 이름의 덧말도 없다.
+ * 이름은 둘을 나눠 적는다. 둘 다 없으면 배지도 이름의 보조 설명도 없다.
  */
 export const activityBadge = (label: string, waiting: number, unread: number): { readonly count: number; readonly label: string } =>
 {

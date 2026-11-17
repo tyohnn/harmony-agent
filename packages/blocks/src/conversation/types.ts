@@ -24,7 +24,7 @@ export type ConversationTurn =
         readonly kind: "replied";
         readonly id: string;
         readonly body: React.ReactNode;
-        /** 말풍선 아래 한 줄. 왜 그렇게 답했는지를 밝히는 자리다 */
+        /** 말풍선 아래 한 줄. 왜 그렇게 답했는지를 밝히는 위치다 */
         readonly note?: React.ReactNode;
     }
     | {
@@ -38,9 +38,9 @@ export type ConversationTurn =
         /**
          * 사람의 답을 기다리며 멈춰 선 도구.
          *
-         * ⚠ **대화 안에 선다.** 답을 다른 자리에서 받으면 대화를 읽던 눈이 그 자리를 찾아
-         *    헤매고, 답한 뒤에 그 답이 어느 줄에 붙은 것인지도 남지 않는다. 멈춘 자리가 곧
-         *    답하는 자리다.
+         * ⚠ **대화 안에 선다.** 답을 다른 위치에서 받으면 대화를 읽던 눈이 그 위치를 찾아
+         *    헤매고, 답한 뒤에 그 답이 어느 줄에 붙은 것인지도 남지 않는다. 멈춘 위치가 곧
+         *    답하는 위치다.
          */
         readonly kind: "approval";
         readonly id: string;
@@ -51,7 +51,7 @@ export type ConversationTurn =
         readonly items?: ReadonlyArray<Property>;
         readonly onApprove?: () => void;
         readonly onReject?: () => void;
-        /** 답을 보내는 중. 두 단추가 함께 잠긴다 */
+        /** 답을 보내는 중. 두 버튼이 함께 잠긴다 */
         readonly pending?: boolean;
     };
 
@@ -61,12 +61,12 @@ export interface ConversationProps
 
     readonly labels?: Partial<ConversationLabels>;
 
-    /** 스크롤러 자체. 높이가 정해진 칸 안에서 남은 자리를 채운다 */
+    /** 스크롤러 자체. 높이가 정해진 칸 안에서 남은 공간을 채운다 */
     readonly className?: string;
     /**
      * 말이 서는 기둥. 너비와 여백을 여기 준다.
      *
-     * ⚠ **너비를 스크롤러에 주지 않는다.** 스크롤러를 좁히면 스크롤바가 글 옆에 붙어 떠 있고, 그 바깥
+     * ⚠ **너비를 스크롤러에 주지 않는다.** 스크롤러를 좁히면 스크롤바가 텍스트 옆에 붙어 떠 있고, 그 바깥
      *    여백에서는 휠이 먹지 않는다. 스크롤러는 칸 전부를 쓰고 기둥만 좁힌다.
      */
     readonly contentClassName?: string;

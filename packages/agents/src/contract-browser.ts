@@ -5,7 +5,7 @@ import type { Store } from "./store";
 import type { BrowserCommand, BrowserLink } from "./store-browser";
 
 /**
- * DB 계약 가운데 사람의 브라우저(2026-11-09). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 사람의 브라우저(2026-11-09). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ DB 는 키의 해시가 하나뿐인지 · 명령이 그 조직의 세션 아래에 서는지 · 명령 하나를 한 번만 꺼내고 한 번만 답하는지만 지킨다.
  *    누가 어느 브라우저를 쓰는지와 키를 확인하는 일은 도메인 · 커널이 한다.
@@ -16,7 +16,7 @@ const header: RecordingHeader = { kind: "header", version: 1, prompt: "메일 �
 
 const at = (second: number): string => new Date(Date.UTC(2026, 10, 9, 9, 0, second)).toISOString();
 
-/** 명령의 때. Postgres DB 도 실제 시계를 보지 않고 넘긴 때로만 견주지만, 멀리 둔다 */
+/** 명령의 때. Postgres DB 도 실제 시계를 보지 않고 넘긴 때로만 비교하지만, 멀리 둔다 */
 const LATER = "2099-01-01T00:00:00.000Z";
 
 const opened = async (store: Store, tenantId: string): Promise<string> =>

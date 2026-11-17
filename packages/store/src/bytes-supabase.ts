@@ -5,17 +5,17 @@ import { validObjectKey, type ByteStore } from "@os-playground/agents";
  *
  * | 연산 | 호출하는 것 |
  * |---|---|
- * | 두기 | `POST /object/<버킷>/<키>` · `x-upsert: false`(있는 자리면 Storage 가 400 「Asset Already Exists」로 거절한다) |
+ * | 두기 | `POST /object/<버킷>/<키>` · `x-upsert: false`(이미 있는 키면 Storage 가 400 「Asset Already Exists」로 거절한다) |
  * | 받기 | `GET /object/authenticated/<버킷>/<키>`(비공개 버킷) |
- * | 삭제하기 | `DELETE /object/<버킷>/<키>`. 표(`storage.objects`)를 SQL 로 삭제하면 바이트가 남으므로 늘 API 로 삭제한다 |
+ * | 삭제하기 | `DELETE /object/<버킷>/<키>`. 표(`storage.objects`)를 SQL 로 삭제하면 바이트가 남으므로 항상 API 로 삭제한다 |
  * | 서명한 주소 | `POST /object/sign/<버킷>/<키>` · `{ expiresIn }` → `{ signedURL }`. `download` 를 붙이면 그 이름으로 받게 한다 |
  *
  * ⚠ **버킷은 비공개이고 서버만 호출한다.** 서버 키는 Storage 의 RLS 를 지나치므로 `storage.objects` 에 정책을 두지 않는다(모두 거절과 같다).
  *    누가 무엇을 읽는지는 커널의 드라이브 API 가 판정한 뒤에 이 어댑터를 호출한다.
- * ⚠ **새 키(`sb_secret_…`)는 `apikey` 머리에만 싣는다.** JWT 가 아니라서 `Authorization: Bearer` 로 보내면 JWT 로 읽으려다 실패한다. 옛
- *    `service_role` 키(JWT)는 두 머리에 함께 싣는다.
- * ⚠ 키 · 응답 본문은 오류 글에 넣지 않는다. 상태 번호만 적는다.
- * ⚠ 원격에는 붙지 않고 `fetch` 를 흉내 낸 단위 테스트로만 잰다. 버킷은 사람이 만든다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-DB는-자리만-든다.md`).
+ * ⚠ **새 키(`sb_secret_…`)는 `apikey` 헤더에만 담는다.** JWT 가 아니라서 `Authorization: Bearer` 로 보내면 JWT 로 읽으려다 실패한다. 옛
+ *    `service_role` 키(JWT)는 두 헤더에 함께 담는다.
+ * ⚠ 키 · 응답 본문은 오류 문구에 넣지 않는다. 상태 번호만 적는다.
+ * ⚠ 원격에는 붙지 않고 `fetch` 를 흉내 낸 단위 테스트로만 확인한다. 버킷은 사람이 만든다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-DB는-자리만-든다.md`).
  */
 export interface SupabaseBytesOptions
 {

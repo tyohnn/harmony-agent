@@ -49,7 +49,7 @@ export const Networking = Schema.Union([LimitedNetworking, UnrestrictedNetworkin
 export type Networking = typeof Networking.Type;
 
 /**
- * Managed Agents 의 `config`(`type: "cloud"`). API 는 `networking` 을 빼면 Unrestricted 로 만들지만, 문서가 늘 적으라고 권해서 우리는
+ * Managed Agents 의 `config`(`type: "cloud"`). API 는 `networking` 을 빼면 Unrestricted 로 만들지만, 문서가 항상 적으라고 권해서 우리는
  * 받을 때부터 꼭 적게 한다.
  */
 export const CloudConfig = Schema.Struct({
@@ -109,7 +109,7 @@ export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadat
 {
     readonly hosting: Hosting;
     readonly metadata: Metadata;
-    /** 비밀의 이름 · 호스트 · 헤더만. 값도 봉인한 글도 싣지 않는다 */
+    /** 비밀의 이름 · 호스트 · 헤더만. 값도 봉인한 텍스트도 담지 않는다 */
     readonly secrets: EnvironmentSecretsView;
     /** 만든 사람의 번호. 비밀을 바꿀 수 있는지(`canEditSecrets`)에 쓴다. 기본 환경과 이 칸이 생기기 전의 환경은 없다 */
     readonly createdBy?: string;
@@ -185,7 +185,7 @@ export const hostAllowed = (networking: Networking, host: string): boolean =>
 /**
  * 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지. 모든 앱이면 쓰고, 선택한 앱이면 그 번호만 쓴다.
  *
- * ⚠ 금고 줄을 받지 않은 부름(`undefined`)은 조직의 자격 증명을 모두 쓴다. 세션 · 배포에 묶이지 않은 자리(앱 목록의 연결 상태 · 연결하기)다.
+ * ⚠ 금고 줄을 받지 않은 부름(`undefined`)은 조직의 자격 증명을 모두 쓴다. 세션 · 배포에 묶이지 않은 경우(앱 목록의 연결 상태 · 연결하기)다.
  * ⚠ 쓰지 못하는 앱은 지켜지는 앱을 연결하지 않았을 때와 같이 다룬다(커널의 `bearerFor`).
  */
 export const credentialAllowed = (access: AppCredentialAccess | undefined, appId: string): boolean =>
@@ -210,7 +210,7 @@ export type EnvironmentIssueKind =
     | MetadataIssueKind
     | SecretIssueKind;
 
-/** 고칠 곳 하나. `at` 은 그 칸의 자리다(`config.networking.allowed_hosts.1`). 화면은 `kind` 마다 문구 하나를 둔다 */
+/** 고칠 곳 하나. `at` 은 그 칸의 위치다(`config.networking.allowed_hosts.1`). 화면은 `kind` 마다 문구 하나를 둔다 */
 export interface EnvironmentIssue
 {
     readonly kind: EnvironmentIssueKind;
@@ -313,7 +313,7 @@ export const DEFAULT_ENVIRONMENT_NAME = "기본";
  *    어댑터)는 네트워크를 막지 않는다. 에이전트는 npm 을 받고 앱의 MCP 서버를 호출하며 웹을 읽는다. 기본 환경이 Limited 를 적으면 기록이
  *    실제와 어긋나고, 13단계에서 막기 시작하는 날 지금까지 실행되던 배포가 모두 멈춘다. 그래서 기본 환경은 지금 하는 일을 그대로 적고, 좁히는
  *    일은 사람이 환경을 고쳐서 한다. 새로 만드는 환경은 Console 처럼 Limited 로 시작한다(`blankEnvironmentDraft`).
- * ⚠ 같은 이유로 금고 줄은 모든 앱이다. 지금 실물 턴은 연결한 앱의 토큰을 모두 싣는다(`app-turn.ts`).
+ * ⚠ 같은 이유로 금고 줄은 모든 앱이다. 지금 실물 턴은 연결한 앱의 토큰을 모두 담는다(`app-turn.ts`).
  */
 export const defaultEnvironmentDraft = (): EnvironmentDraft => ({
     name: DEFAULT_ENVIRONMENT_NAME,

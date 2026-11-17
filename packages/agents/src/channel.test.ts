@@ -55,14 +55,14 @@ describe("채널의 구성원과 코디네이터", () =>
 
 describe("멘션", () =>
 {
-    it("먼저 호출한 구성원을 찾고, 같은 자리에서 둘이 맞으면 이름이 긴 쪽이다", () =>
+    it("먼저 호출한 구성원을 찾고, 같은 위치에서 둘이 맞으면 이름이 긴 쪽이다", () =>
     {
         expect(mentionOf("@카피 라이터 먼저, 그다음 @리서처", roster)).toBe(writer);
         expect(mentionOf("@리서처 2 에게 부탁해요", roster)).toBe(researcher2);
         expect(mentionOf("리서처 에게 부탁해요", roster)).toBeUndefined();
     });
 
-    it("받는 이에게 넘기는 글에서는 멘션 하나와 그 둘레의 빈칸을 빼고, 멘션만 적었으면 적은 그대로 넘긴다", () =>
+    it("받는 이에게 넘기는 본문에서는 멘션 하나와 그 둘레의 빈칸을 빼고, 멘션만 적었으면 적은 그대로 넘긴다", () =>
     {
         expect(withoutMention("@리서처 README 의 오타를 고쳐 줘", "리서처")).toBe("README 의 오타를 고쳐 줘");
         expect(withoutMention("이것 좀 @리서처 봐 줘", "리서처")).toBe("이것 좀 봐 줘");
@@ -73,7 +73,7 @@ describe("멘션", () =>
 
 describe("채널 본문의 말을 받는 이", () =>
 {
-    it("호출한 구성원이 코디네이터보다 앞서 받고, 그 에이전트에게는 멘션을 뺀 글이 간다", () =>
+    it("호출한 구성원이 코디네이터보다 앞서 받고, 그 에이전트에게는 멘션을 뺀 본문이 간다", () =>
     {
         expect(routeOf("@리서처 조사해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "mentioned", agent: researcher, text: "조사해 줘" });
     });
@@ -96,12 +96,12 @@ describe("채널 본문의 말을 받는 이", () =>
         expect(routeOf("@felix 이것 좀 봐 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
     });
 
-    it("구성원이 아닌 이름을 호출하면 호출하지 않은 것과 같다", () =>
+    it("구성원이 아닌 이름을 멘션하면 멘션하지 않은 것과 같다", () =>
     {
         expect(routeOf("@모르는이 조사해 줘", { kind: "team", roster: [researcher], coordinator: researcher }).kind).toBe("coordinator");
     });
 
-    it("본문에서 코디네이터를 멘션하면 멘션 없는 말처럼 코디네이터가 받고(10c-5), 넘기는 글에서 멘션을 뺀다", () =>
+    it("본문에서 코디네이터를 멘션하면 멘션 없는 말처럼 코디네이터가 받고(10c-5), 넘기는 본문에서 멘션을 뺀다", () =>
     {
         expect(routeOf("@카피 라이터 이번 주 일을 정리해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "이번 주 일을 정리해 줘" });
     });
@@ -130,10 +130,10 @@ describe("스레드의 답을 받는 이", () =>
 
 describe("스레드의 답을 받는 이와 코디네이터의 채널 세션(10c-5)", () =>
 {
-    // ⚠ 코디네이터(카피 라이터)는 스레드에 세션이 없고, 그 스레드에서 받은 말은 채널 세션(s-channel)에 있다. 연 턴에 그 자리가 선다
+    // ⚠ 코디네이터(카피 라이터)는 스레드에 세션이 없고, 그 스레드에서 받은 말은 채널 세션(s-channel)에 있다. 연 턴에 그 세션이 선다
     const sessions = [{ sessionId: "s-channel", instanceId: "d-3" }, { sessionId: "s-2", instanceId: "d-1" }];
 
-    it("스레드에서 코디네이터를 멘션하면 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 가고, 넘기는 글에서 멘션을 뺀다", () =>
+    it("스레드에서 코디네이터를 멘션하면 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 가고, 넘기는 본문에서 멘션을 뺀다", () =>
     {
         expect(threadReplyOf("@카피 라이터 정리해 줘", roster, sessions, writer)).toEqual({ kind: "coordinator", agent: writer, text: "정리해 줘" });
         expect(threadReplyOf("@카피 라이터 정리해 줘", roster, [], writer)).toEqual({ kind: "coordinator", agent: writer, text: "정리해 줘" });

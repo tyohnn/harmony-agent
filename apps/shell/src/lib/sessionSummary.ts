@@ -11,7 +11,7 @@ import { sessionEnvironmentOf, type SessionEnvironment } from "./environments";
 export interface SessionSummaryView
 {
     readonly title: string | null;
-    /** 세션을 연 때(ms). 이벤트의 시각(`at`)은 이 때부터 잰 ms 다 */
+    /** 세션을 연 때(ms). 이벤트의 시각(`at`)은 이 때부터 측정한 ms 다 */
     readonly startedAt: number | undefined;
     readonly environment: SessionEnvironment | undefined;
     readonly dmKind: DmKind;
@@ -46,5 +46,5 @@ export const sessionSummaryOf = (body: unknown): SessionSummaryView =>
     };
 };
 
-/** 머리의 둘째 글. 「카피라이터 · v2」처럼 그 배포의 이름과 고정한 정의의 버전이다. 이름을 읽지 못했으면 「에이전트」다 */
+/** 헤더의 둘째 줄. 「카피라이터 · v2」처럼 그 배포의 이름과 고정한 정의의 버전이다. 이름을 읽지 못했으면 「에이전트」다 */
 export const instanceNote = (name: string | undefined, agentVersion: number | undefined): string => `${name ?? "에이전트"}${agentVersion === undefined ? "" : ` · v${agentVersion}`}`;

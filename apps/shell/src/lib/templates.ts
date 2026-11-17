@@ -2,11 +2,11 @@ import type { Introduction, Template, TemplateIssue, TemplateIssueKind } from "@
 import { PERMISSION_COPY, PERMISSIONS } from "@os-playground/apps";
 
 /**
- * 템플릿 화면의 순수 규칙. 고칠 곳(`TemplateIssue`)을 사람이 읽는 말과 자리로 옮기고, 저장 전에 초안을 다듬고, 넣기 마법사의 걸음마다
- * 보일 고칠 곳을 선택하고, 넣은 팀원의 소개 글을 짓는다.
+ * 템플릿 화면의 순수 규칙. 고칠 곳(`TemplateIssue`)을 사람이 읽는 말과 위치로 옮기고, 저장 전에 초안을 다듬고, 넣기 마법사의 걸음마다
+ * 보일 고칠 곳을 선택하고, 넣은 팀원의 소개 문구를 짓는다.
  *
- * ⚠ 고칠 곳은 도메인이 `kind` 와 자리(`at`)로만 준다. 문구는 여기 `kind` 마다 하나이고, 칸 · 승인 자리의 이름은 템플릿에서 찾는다.
- * ⚠ 소개 글은 그 배포가 팀 채널에 쓰는 말이라 해요체 화면 글이다. 이름 뒤의 조사(이에요 · 예요)는 받침으로 선택한다.
+ * ⚠ 고칠 곳은 도메인이 `kind` 와 위치(`at`)로만 준다. 문구는 여기 `kind` 마다 하나이고, 칸 · 승인 자리의 이름은 템플릿에서 찾는다.
+ * ⚠ 소개 문구는 그 배포가 팀 채널에 쓰는 말이라 해요체 화면 문구다. 이름 뒤의 조사(이에요 · 예요)는 받침으로 선택한다.
  */
 export type TemplateTab = "config" | "members" | "schedules" | "space";
 
@@ -14,7 +14,7 @@ export interface IssueView
 {
     /** 고칠 곳이 있는 탭 */
     readonly tab: TemplateTab;
-    /** 사람이 읽는 자리(「채울 칸 · 회사 이름」) */
+    /** 사람이 읽는 위치(「채울 칸 · 회사 이름」) */
     readonly where: string;
     readonly message: string;
 }
@@ -73,7 +73,7 @@ const invalidValue = (template: Template | undefined, name: string): string =>
     }
 };
 
-/** 자리(`at`)를 탭과 사람이 읽는 자리로 옮긴다. 칸 · 승인 자리 · 팀원은 템플릿에서 이름을 찾는다 */
+/** 위치(`at`)를 탭과 사람이 읽는 위치로 옮긴다. 칸 · 승인 자리 · 팀원은 템플릿에서 이름을 찾는다 */
 const placeOf = (at: string, template: Template | undefined): { readonly tab: TemplateTab; readonly where: string; readonly name: string } =>
 {
     const [head = "", ...rest] = at.split(".");
@@ -130,7 +130,7 @@ const placeOf = (at: string, template: Template | undefined): { readonly tab: Te
         : { tab: "config", where: at, name: "" };
 };
 
-/** 고칠 곳 하나를 사람이 읽는 자리와 문구로 옮긴다 */
+/** 고칠 곳 하나를 사람이 읽는 위치와 문구로 옮긴다 */
 export const issueView = (issue: TemplateIssue, template?: Template): IssueView =>
 {
     const place = placeOf(issue.at, template);
@@ -183,8 +183,8 @@ export const fieldIssue = (issues: ReadonlyArray<TemplateIssue>, at: string, tem
 const optionalText = (value: string | undefined): string | undefined => (value === undefined || value.trim() === "" ? undefined : value.trim());
 
 /**
- * 저장 전에 초안을 다듬는다. 이름 · 키 · 경로의 앞뒤 빈칸을 걷고, 비운 선택 칸(설명 · 목적 · 기본값 · 첫 메시지 · 이유)은 칸째 뺀다.
- * 선택 칸이 아닌 칸의 선택지도 뺀다. 화면이 빈 글을 남기면 기본값 · 첫 메시지의 규칙에 걸리기 때문이다.
+ * 저장 전에 초안을 다듬는다. 이름 · 키 · 경로의 앞뒤 빈칸을 빼고, 비운 선택 칸(설명 · 목적 · 기본값 · 첫 메시지 · 이유)은 칸째 뺀다.
+ * 선택 칸이 아닌 칸의 선택지도 뺀다. 화면이 빈 문자열을 남기면 기본값 · 첫 메시지의 규칙에 걸리기 때문이다.
  */
 export const cleanTemplate = (draft: Template): Template =>
 {
@@ -301,7 +301,7 @@ export const permissionLabel = (permission: string): string =>
 
 /** 칸의 종류. 선택 칸은 선택지을 함께 받는다 */
 export const VARIABLE_KINDS: ReadonlyArray<{ readonly key: Template["variables"][number]["kind"]; readonly label: string }> = [
-    { key: "text", label: "글" },
+    { key: "text", label: "텍스트" },
     { key: "url", label: "주소" },
     { key: "list", label: "목록" },
     { key: "choice", label: "선택" },

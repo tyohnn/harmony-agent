@@ -4,10 +4,10 @@ import { contextOf, liveIn } from "./registry";
 import { loggedAs } from "./failure";
 
 /**
- * 실행되는 턴을 다루는 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 제거하기(`unqueue`) · 지금 보내기
+ * 실행되는 턴을 다루는 핸들: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 제거하기(`unqueue`) · 지금 보내기
  * (`sendNow`). 턴을 열고 잇는 일은 `turns.ts` 가 한다.
  *
- * ⚠ 메모리의 세션은 번호로 찾을 때 늘 `liveIn` 을 지난다. 호출하는 조직의 세션이 아니면 없는 것으로 답한다.
+ * ⚠ 메모리의 세션은 번호로 찾을 때 항상 `liveIn` 을 지난다. 호출하는 조직의 세션이 아니면 없는 것으로 답한다.
  */
 /** 실행되는 턴을 멈춘다. 실행되는 턴이 없으면 `false` */
 export const interruptSession = async (id: string, config: KernelConfig): Promise<boolean> =>
@@ -29,7 +29,7 @@ export const interruptSession = async (id: string, config: KernelConfig): Promis
 const STOP_TIMEOUT_MS = 5000;
 
 /**
- * 실행되는 턴의 백그라운드 작업 하나를 멈춘다. `taskId` 는 사이드 패널 줄의 번호(SDK 의 작업 번호, 또는 그 작업을 띄운 도구 호출의 번호)다.
+ * 실행되는 턴의 백그라운드 작업 하나를 멈춘다. `taskId` 는 사이드 패널 줄의 번호(SDK 의 작업 번호, 또는 그 작업을 실행한 도구 호출의 번호)다.
  * 멈추라는 요청을 SDK 가 받아들이면 `true` 이고, 작업은 SDK 가 목록에서 빼면 사이드 패널에서 끝난다.
  *
  * ⚠ **`false` 인 때는 넷이다.** 세션이 없거나 실행되는 턴이 없을 때, 턴이 재생이라 SDK 의 흐름이 없을 때, 그 턴이 모르는(이미

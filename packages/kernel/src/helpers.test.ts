@@ -17,7 +17,7 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
 
 describe("말에 붙인 것", () =>
 {
-    it("발췌는 인용으로 앞에 서고, 그림이 아닌 첨부는 자리를 뒤에 알린다. 사람이 적은 글은 그대로다", () =>
+    it("발췌는 인용으로 앞에 서고, 그림이 아닌 첨부는 위치를 뒤에 알린다. 사람이 적은 텍스트는 그대로다", () =>
     {
         const prompt = composePrompt("이 부분 고쳐 줘", ["첫 줄\n둘째 줄"], [
             { kind: "image", name: "a.png", mediaType: "image/png", size: 1, path: ".attachments/1-a.png" },
@@ -54,7 +54,7 @@ describe("입력칸에서 선택한 것", () =>
     const direct = localConfig({ PATH: "", CLAUDE_API_KEY: "k" }, "/");
     const gateway = localConfig({ PATH: "", AI_GATEWAY_API_KEY: "g" }, "/");
 
-    it("선택한 모델은 키의 길에 맞는 이름으로 넘기고, 선택하지 않으면 설정의 모델을 쓴다", () =>
+    it("선택한 모델은 키의 경로에 맞는 이름으로 넘기고, 선택하지 않으면 설정의 모델을 쓴다", () =>
     {
         expect(sdkOptions(direct, { model: "haiku-5.5" }).model).toBe("claude-haiku-5-5");
         expect(sdkOptions(gateway, { model: "haiku-5.5" }).model).toBe("anthropic/claude-haiku-5.5");

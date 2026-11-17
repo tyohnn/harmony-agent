@@ -1,10 +1,10 @@
 import { grantTenant, systemKernel, type AppApiResult, type AppCaller, type KernelConfig } from "@os-playground/kernel";
 
 /**
- * 앱 API(9단계)의 창구들이 함께 쓰는 것. 머리 `Authorization: Bearer <토큰>` 에서 7단계의 키를 읽고, 커널의 답을 HTTP 로 옮긴다.
+ * 앱 API(9단계)의 창구들이 함께 쓰는 것. 헤더 `Authorization: Bearer <토큰>` 에서 7단계의 키를 읽고, 커널의 답을 HTTP 로 옮긴다.
  *
  * ⚠ **판정은 커널이 한다**(`packages/kernel/src/app-api.ts`). 창구는 키와 주소의 앱 · 세션을 넘기고 답을 그대로 옮긴다.
- * ⚠ 거절(403)에는 어느 권한이 없는지(`permission`)를 함께 싣는다. 앱이 그 이름으로 사람에게 무엇을 허용해 달라고 할지 선택한다.
+ * ⚠ 거절(403)에는 어느 권한이 없는지(`permission`)를 함께 담는다. 앱이 그 이름으로 사람에게 무엇을 허용해 달라고 할지 선택한다.
  */
 export type SessionParams = { params: Promise<{ id: string; sessionId: string }> };
 

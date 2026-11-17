@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { withParams } from "@/lib/urlState";
 
 /**
- * 주소의 탭 · 창 값을 바꾼다(`lib/urlState.ts`). 새 값을 서버가 읽어야 하면(`load`, 기본) 바뀐 주소로 옮겨 서버가 연 탭 · 창의 값을 읽는다.
+ * 주소의 탭 · 다이얼로그 값을 바꾼다(`lib/urlState.ts`). 새 값을 서버가 읽어야 하면(`load`, 기본) 바뀐 주소로 옮겨 서버가 연 탭 · 다이얼로그의 값을 읽는다.
  *
  * ⚠ 이동은 transition 이라 지금 화면이 다음 값이 올 때까지 그대로 선다. 스크롤은 옮기지 않는다.
  * ⚠ 닫기처럼 서버가 더 읽을 것이 없으면(`load: false`) 이동하지 않고 `history.replaceState` 로 주소만 바꾼다. Next 가 바뀐 주소를 따라간다.

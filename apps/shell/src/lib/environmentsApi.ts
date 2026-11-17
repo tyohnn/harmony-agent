@@ -58,8 +58,8 @@ export type EnvironmentSave =
     | { readonly kind: "failed"; readonly error: string };
 
 /**
- * 환경을 만들거나 고친 창구의 답(상태 · 몸)을 화면의 갈래로 읽는다. 400 에 고칠 곳(`issues`)이 실렸으면 `invalid`, 환경이 오면 `saved`,
- * 그 밖에는 창구가 적은 이유(없으면 기본 글)로 `failed` 다. Server Action(`(app)/_lib/environmentActions.ts`)이 쓴다.
+ * 환경을 만들거나 고친 창구의 답(상태 · 몸)을 화면의 종류로 읽는다. 400 에 고칠 곳(`issues`)이 실렸으면 `invalid`, 환경이 오면 `saved`,
+ * 그 밖에는 창구가 적은 이유(없으면 기본 문구)로 `failed` 다. Server Action(`(app)/_lib/environmentActions.ts`)이 쓴다.
  */
 export const environmentSaveOf = (status: number, body: unknown): EnvironmentSave =>
 {

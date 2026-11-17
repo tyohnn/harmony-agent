@@ -54,7 +54,7 @@ describe("환경의 저장소 칸", () =>
         expect(blankEnvironmentDraft().computer.repository).toBeUndefined();
     });
 
-    it("Managed Agents 로 넘기는 본문에 저장소를 싣지 않는다", () =>
+    it("Managed Agents 로 넘기는 본문에 저장소를 담지 않는다", () =>
     {
         const body = managedAgentsBody(draft({ type: "github", owner: "tyohnn", name: "os-playground" }));
 
@@ -68,7 +68,7 @@ describe("저장소와 컴퓨터가 뜬 설정", () =>
     const repository: RepositorySource = { type: "github", owner: "tyohnn", name: "os-playground" };
     const environment = { id: "env-1", ...draft(repository) };
 
-    it("저장소만 바꿔도 컴퓨터는 옛 설정이 되고 바뀐 자리는 repository 다", () =>
+    it("저장소만 바꿔도 컴퓨터는 옛 설정이 되고 바뀐 부분은 repository 다", () =>
     {
         const before = specOf(environment);
         const moved = { ...environment, computer: { ...environment.computer, repository: { ...repository, branch: "next" } } };

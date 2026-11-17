@@ -33,12 +33,12 @@ export const describeCall = (name: string, input: Readonly<Record<string, unknow
     return target === undefined ? name : `${name}(${target})`;
 };
 
-/** 도구 입력을 사람에게 보일 글로 바꾼다. 줄바꿈과 들여쓰기를 살린 JSON 이다 */
+/** 도구 입력을 사람에게 보일 텍스트로 바꾼다. 줄바꿈과 들여쓰기를 살린 JSON 이다 */
 export const formatInput = (input: Readonly<Record<string, unknown>>): string => JSON.stringify(input, null, 2);
 
 const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 
-/** 더 넓은 자리에 쓰는 질문의 제목. 어디에 쓰려는지를 그 자리의 이름으로 묻는다 */
+/** 더 넓은 공간에 쓰는 질문의 제목. 어디에 쓰려는지를 그 공간의 이름으로 묻는다 */
 const wideningTitle = (widening: Widening): string =>
 {
     switch (widening.place)
@@ -57,10 +57,10 @@ const wideningTitle = (widening: Widening): string =>
 };
 
 /**
- * 더 넓은 자리에 쓰는 질문에 함께 보이는 한 줄. DM 은 그 사람만 보는 대화라서, 허락하면 무엇이 달라지는지(다른 사람도 본다)를 알린다.
- * 화면의 글이라 해요체다.
+ * 더 넓은 공간에 쓰는 질문에 함께 보이는 한 줄. DM 은 그 사람만 보는 대화라서, 허락하면 무엇이 달라지는지(다른 사람도 본다)를 알린다.
+ * 화면 문구라 해요체다.
  */
-export const WIDENING_NOTE = "다른 사람도 볼 수 있는 자리예요.";
+export const WIDENING_NOTE = "다른 사람도 볼 수 있는 곳이에요.";
 
 /** 사람의 브라우저로 처음 가는 사이트를 물을 때의 한 줄(2026-11-09). 허락하면 그 사이트는 다음부터 묻지 않는다 */
 export const BROWSER_SITE_NOTE = "허락하면 모든 조직에서 이 사이트는 다음부터 묻지 않아요.";
@@ -69,9 +69,9 @@ export const BROWSER_SITE_NOTE = "허락하면 모든 조직에서 이 사이트
 export const wideningNote = (widening: Widening): string => (widening.place === "browser-site" ? BROWSER_SITE_NOTE : WIDENING_NOTE);
 
 /**
- * 승인을 물을 때의 제목. 화면의 글이라 해요체다.
+ * 승인을 물을 때의 제목. 화면 문구라 해요체다.
  *
- * ⚠ DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 도구가 아니라 그 자리의 이름으로 묻는다(2026-11-06).
+ * ⚠ DM 의 에이전트가 더 넓은 공간에 쓰려 해서 묻는 것(`widening`)이면 도구가 아니라 그 공간의 이름으로 묻는다(2026-11-06).
  */
 export const approvalTitle = (toolName: string, input: Readonly<Record<string, unknown>>, widening?: Widening): string =>
 {
@@ -98,13 +98,13 @@ export const approvalTitle = (toolName: string, input: Readonly<Record<string, u
 /**
  * 승인을 물을 때 함께 보일 칸. 무엇을 바꾸려는지 사람이 판단할 만큼만 보인다.
  *
- * ⚠ 긴 글은 앞의 200자만 보인다. `full` 이면 자르지 않는다. 승인 카드는 자르지 않고 줄을 바꿔 다 보인다(사람의 요청, 2026-11-04).
+ * ⚠ 긴 텍스트는 앞의 200자만 보인다. `full` 이면 자르지 않는다. 승인 카드는 자르지 않고 줄을 바꿔 다 보인다(사람의 요청, 2026-11-04).
  */
 const APPROVAL_FIELDS: ReadonlyArray<readonly [string, string]> = [
     ["file_path", "파일"],
     ["command", "명령"],
-    ["old_string", "삭제할 글"],
-    ["new_string", "넣을 글"],
+    ["old_string", "삭제할 텍스트"],
+    ["new_string", "넣을 텍스트"],
     ["content", "내용"],
     ["url", "주소"],
 ];
@@ -115,7 +115,7 @@ export interface ApprovalItem
     readonly value: string;
 }
 
-/** 더 넓은 자리에 쓰는 질문이 먼저 보이는 칸: 쓰려는 파일, 남기려는 말의 앞부분 */
+/** 더 넓은 공간에 쓰는 질문이 먼저 보이는 칸: 쓰려는 파일, 남기려는 말의 앞부분 */
 const wideningItems = (widening: Widening | undefined): ReadonlyArray<ApprovalItem> =>
     widening === undefined
         ? []
@@ -125,7 +125,7 @@ const wideningItems = (widening: Widening | undefined): ReadonlyArray<ApprovalIt
         ];
 
 /**
- * ⚠ 더 넓은 자리에 쓰는 질문(`widening`)이면 쓰려는 파일이나 말을 먼저 보이고, 도구 입력의 파일 칸은 겹치므로 빼고 나머지(내용 등)를 보인다.
+ * ⚠ 더 넓은 공간에 쓰는 질문(`widening`)이면 쓰려는 파일이나 말을 먼저 보이고, 도구 입력의 파일 칸은 겹치므로 빼고 나머지(내용 등)를 보인다.
  */
 export const approvalItems = (input: Readonly<Record<string, unknown>>, options: { readonly full?: boolean } = {}, widening?: Widening): ReadonlyArray<ApprovalItem> =>
     [...wideningItems(widening), ...APPROVAL_FIELDS.filter(([key]) => !(key === "file_path" && widening?.file !== undefined)).flatMap(([key, label]) =>
@@ -230,10 +230,10 @@ export interface CallsSummary
 
 type SummaryCall = { readonly name: string; readonly input: Readonly<Record<string, unknown>>; readonly status: string; readonly output?: string };
 
-/** 끝의 줄바꿈 하나는 줄로 세지 않는다. 빈 글은 0 줄이다 */
+/** 끝의 줄바꿈 하나는 줄로 세지 않는다. 빈 텍스트는 0 줄이다 */
 const linesOf = (text: string): ReadonlyArray<string> => (text === "" ? [] : text.replace(/\n$/, "").split("\n"));
 
-/** 가운데 칸이 이보다 많으면 공통 부분열을 찾지 않는다. 편집 하나의 글은 대개 수십 줄이라 이 한도에 연결할 수 없는다 */
+/** 가운데 칸이 이보다 많으면 공통 부분열을 찾지 않는다. 편집 하나의 텍스트는 대개 수십 줄이라 이 한도에 연결할 수 없는다 */
 const LCS_LIMIT = 1_000_000;
 
 /** 두 줄 목록의 가장 긴 공통 부분열의 길이. 한 줄씩만 들고 센다 */
@@ -256,9 +256,9 @@ const commonLines = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): number
 };
 
 /**
- * 고치기 전과 뒤의 글에서 넣은 줄과 삭제한 줄을 센다. git 의 numstat 처럼 같은 줄은 세지 않는다.
+ * 고치기 전과 뒤의 텍스트에서 넣은 줄과 삭제한 줄을 센다. git 의 numstat 처럼 같은 줄은 세지 않는다.
  *
- * ⚠ **삭제할 글을 통째로 삭제한 줄로 세지 않는다.** 모델은 고칠 자리를 하나로 집으려고 앞뒤의 줄을 삭제할 글에 함께 넣는다. 그 줄까지
+ * ⚠ **삭제할 텍스트를 통째로 삭제한 줄로 세지 않는다.** 모델은 고칠 위치를 하나로 집으려고 앞뒤의 줄을 삭제할 텍스트에 함께 넣는다. 그 줄까지
  *    세면 한 줄을 더한 편집이 「+3 −2」가 된다. 앞뒤의 같은 줄을 떼고, 남은 가운데에서 공통 부분열을 뺀다.
  */
 const lineDiff = (before: string, after: string): { readonly added: number; readonly removed: number } =>
@@ -287,7 +287,7 @@ const lineDiff = (before: string, after: string): { readonly added: number; read
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** 호출 하나가 바꾼 줄 수. 만들기는 모두 넣은 줄이고, 편집은 삭제할 글과 넣을 글을 견준다 */
+/** 호출 하나가 바꾼 줄 수. 만들기는 모두 넣은 줄이고, 편집은 삭제할 텍스트와 넣을 텍스트를 비교한다 */
 const changedLines = (call: SummaryCall): { readonly added: number; readonly removed: number } =>
 {
     const { input } = call;

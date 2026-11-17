@@ -56,7 +56,7 @@ export function TemplateSpaceTab({ shown, readOnly, onChange }: { readonly shown
 
     return (
         <>
-            <ConfigSection title="팀 공간 템플릿" optional description="넣으면 새 팀 공간에 이 파일들이 첫 버전으로 들어가요. {{이름}} 자리에는 채운 값이 들어가요.">
+            <ConfigSection title="팀 공간 템플릿" optional description="넣으면 새 팀 공간에 이 파일들이 첫 버전으로 들어가요. {{이름}} 부분에는 채운 값이 들어가요.">
                 <FileListEditor label="팀 공간 템플릿" files={shown.space} readOnly={readOnly} onChange={(space) => onChange({ ...shown, space })} />
             </ConfigSection>
             <ConfigSection title="프로젝트 템플릿" optional description="이 템플릿으로 만든 팀이 새 프로젝트를 열 때 생길 목적 · 폴더 · 파일 · 첫 메시지이에요.">

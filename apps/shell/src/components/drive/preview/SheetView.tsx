@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { columnName, MAX_COLS, MAX_ROWS, type Sheet } from "./xlsx";
 
 /**
- * XLSX 의 시트를 표로 그린다. 시트가 둘 이상이면 위에 시트 탭이 선다. 머리 줄은 칸 글자(A · B …), 왼쪽은 줄 번호다.
+ * XLSX 의 시트를 표로 그린다. 시트가 둘 이상이면 위에 시트 탭이 선다. 헤더 줄은 칸 글자(A · B …), 왼쪽은 줄 번호다.
  */
 export function SheetView({ sheets }: { readonly sheets: ReadonlyArray<Sheet> })
 {

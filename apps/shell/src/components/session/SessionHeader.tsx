@@ -32,31 +32,31 @@ import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, More
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
- * 세션의 머리. 왼쪽에 제목과 메뉴, 오른쪽에 사이드 패널 단추 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
+ * 세션의 헤더. 왼쪽에 제목과 메뉴, 오른쪽에 사이드 패널 버튼 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
  *
  * 제목 메뉴: 다음에서 열기 ▸ · 이름 변경 R · 링크 복사 C · 트랜스크립트 보기 ▸ · 클라우드 환경 편집 · 보관 A · 삭제 D.
  *
- * 「…」 메뉴: 백그라운드 작업(실행되는 수) · 계획. 켜 둔 사이드 패널에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
+ * 「…」 메뉴: 백그라운드 작업(실행되는 수) · 계획. 켜 둔 사이드 패널에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 셸에서 뺐다(사람의 요청).
  *
- * ⚠ 첫 단추 「세션 정보」는 사이드 패널이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다.
+ * ⚠ 첫 버튼 「세션 정보」는 사이드 패널이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다.
  *
  * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 키를 적어 둔다.
- * ⚠ 이벤트 사이드 패널은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
- * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
+ * ⚠ 이벤트 사이드 패널은 이 셸의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
+ * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 셸에 아직 갈 곳이 없어 잠가 둔다.
  */
 export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" | "events" | "threads";
 
 export interface SessionHeaderProps
 {
     readonly title: string;
-    /** 이름이 오기 전. 이름 자리만 막대가 되고 머리의 프레임과 단추는 그대로 선다 */
+    /** 이름이 오기 전. 이름 영역만 막대가 되고 헤더의 프레임과 버튼은 그대로 선다 */
     readonly pending?: boolean;
     readonly note?: string;
     readonly open: ReadonlySet<PanelKey>;
     /** 세션 레일이 지금 보이는가 */
     readonly rail: boolean;
     readonly backgroundCount: number;
-    /** 이 컴퓨터에 브라우저가 있는가(13b). 없으면 「브라우저」 단추를 세우지 않는다 */
+    /** 이 컴퓨터에 브라우저가 있는가(13b). 없으면 「브라우저」 버튼을 세우지 않는다 */
     readonly browser?: boolean;
     readonly onToggle: (panel: PanelKey) => void;
     readonly onToggleRail: () => void;

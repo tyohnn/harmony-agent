@@ -15,7 +15,7 @@ describe("원본 고치기", () =>
         expect(result.ok && result.config.model.speed).toBe("fast");
     });
 
-    it("JSON 이 아닌 글은 이유와 함께 거절한다", () =>
+    it("JSON 이 아닌 텍스트는 이유와 함께 거절한다", () =>
     {
         const result = parseRawConfig("{ name: ");
 

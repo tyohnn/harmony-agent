@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** 한 번 뜨는 데 쓰는 비용의 기본 상한(달러) */
+/** 한 번 녹화하는 데 쓰는 비용의 기본 상한(달러) */
 export const DEFAULT_BUDGET_USD = 1;
 
 /** 명령줄을 읽는다. `--check` 거나 시나리오 이름 하나, 그리고 `--budget <달러>` */
@@ -42,11 +42,11 @@ export const mediaTypeOf = (name) => ({ png: "image/png", jpg: "image/jpeg", jpe
 /** 지금까지 쓴 비용이 상한을 넘었는가 */
 export const overBudget = (costUsd, budget) => costUsd > budget;
 
-/** 테이프 파일의 글: 머리 한 줄과 뜬 호출들 */
+/** 테이프 파일의 내용: 헤더 한 줄과 녹화한 호출들 */
 export const composeTape = (header, callsText) => [JSON.stringify(header), ...callsText.split("\n").filter((line) => line.trim() !== "")].join("\n") + "\n";
 
 /**
- * 뜬 결과로 테이프를 갈아 끼운다. 끝나지 않았으면(`ok: false`) 아무것도 바꾸지 않는다. 새 글을 옆 파일에 먼저 쓰고 이름을 바꿔 반쯤 쓴 테이프가 남지 않게 한다
+ * 녹화한 결과로 테이프를 갈아 끼운다. 끝나지 않았으면(`ok: false`) 아무것도 바꾸지 않는다. 새 내용을 옆 파일에 먼저 쓰고 이름을 바꿔 반쯤 쓴 테이프가 남지 않게 한다
  */
 export const replaceTape = (dir, result) =>
 {
@@ -64,7 +64,7 @@ export const replaceTape = (dir, result) =>
 };
 
 /**
- * 낡은 테이프. 시나리오마다 `hashOf(시나리오 글)` 과 테이프 머리의 지문을 견준다. 시나리오를 읽지 못하면(`hashOf` 가 `undefined`) 그 이름을 「읽지 못함」으로 알린다
+ * 낡은 테이프. 시나리오마다 `hashOf(시나리오 내용)` 과 테이프 헤더의 지문을 비교한다. 시나리오를 읽지 못하면(`hashOf` 가 `undefined`) 그 이름을 「읽지 못함」으로 알린다
  */
 export const staleTapes = (recordingsDir, hashOf) =>
 {
@@ -112,7 +112,7 @@ export const staleTapes = (recordingsDir, hashOf) =>
 export const sessionsSignature = (sessions) => sessions.map((session) => `${session.id}:${session.status}:${session.said}:${session.updatedAt}`).sort().join("|");
 
 /**
- * 팀 채널을 뜰 때 다음 단계로 넘어가도 되는가(2026-11-10). 조직의 세션 가운데 실행되는 턴(`running`)나 승인을 기다리는 턴(`waiting`)이 없고,
+ * 팀 채널을 녹화할 때 다음 단계로 넘어가도 되는가(2026-11-10). 조직의 세션 가운데 실행되는 턴(`running`)나 승인을 기다리는 턴(`waiting`)이 없고,
  * 세션들의 모양이 `quietMs` 동안 그대로여야 한다. 스레드가 끝나면 코디네이터의 채널 세션이 뒤늦게 깨어나기 때문이다
  */
 export const settled = ({ sessions, quietSince, now, quietMs }) =>

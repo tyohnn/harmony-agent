@@ -72,7 +72,7 @@ export const middleEllipsis = (text: string, max = 18): string =>
     return `${text.slice(0, head)}…${text.slice(text.length - (keep - head))}`;
 };
 
-/** 화면에 보이는 번호. DB 의 번호(UUID)에서 하이픈을 걷고 24자만 남겨 종류 접두어를 붙인다(Console 의 `agent_…` 꼴) */
+/** 화면에 보이는 번호. DB 의 번호(UUID)에서 하이픈을 빼고 24자만 남겨 종류 접두어를 붙인다(Console 의 `agent_…` 꼴) */
 export const displayId = (kind: "agent" | "depl" | "env" | "sesn", id: string): string => `${kind}_${id.replace(/-/g, "").slice(0, 24)}`;
 
 /** 줄 목록에서 보관한 것을 가리는 「상태」 조건. 기본은 「활성」이다 */

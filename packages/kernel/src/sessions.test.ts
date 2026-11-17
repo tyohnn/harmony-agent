@@ -11,7 +11,7 @@ import { live } from "./registry";
 import { answer, deleteSession, flushSession, forgetSessions, interruptSession, listSessions, renameSession, sendMessage, sendNow, setSessionFlags, startSession, stopTask, subscribe, unqueue } from "./sessions";
 
 /**
- * DB 를 녹화 재생으로 끝까지 잰다. 임시 폴더에 저장소의 모양(turbo.json · 본보기 · 녹화)을 세우고 그 위에서 실행된다.
+ * DB 를 녹화 재생으로 끝까지 확인한다. 임시 폴더에 저장소의 모양(turbo.json · 본보기 · 녹화)을 세우고 그 위에서 실행된다.
  */
 let root = "";
 let config: KernelConfig;
@@ -231,7 +231,7 @@ describe("세션 DB · 녹화 재생", () =>
         expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "녹화와 다른 말이에요. 녹화에 있는 말은 「커밋해 줘」예요." });
     });
 
-    it("옛 이벤트 녹화의 재생은 커널 시험(KERNEL_EVENT_REPLAY=on)에서만 실행된다. 꺼져 있으면 첫 메시지에 맞는 테이프가 없는 턴을 멈추고 npm run record 로 테이프를 뜨라고 알린다", async () =>
+    it("옛 이벤트 녹화의 재생은 커널 시험(KERNEL_EVENT_REPLAY=on)에서만 실행된다. 꺼져 있으면 첫 메시지에 맞는 테이프가 없는 턴을 멈추고 npm run record 로 테이프를 녹화하라고 알린다", async () =>
     {
         vi.stubEnv("KERNEL_EVENT_REPLAY", "off");
 
@@ -241,7 +241,7 @@ describe("세션 DB · 녹화 재생", () =>
             const run = await watch(id);
 
             await run.until((event) => event.kind === "session.failed");
-            expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "이 말의 테이프가 없어요. 시나리오를 만들고 npm run record 로 떠 주세요." });
+            expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "이 말의 테이프가 없어요. 시나리오를 만들고 npm run record 로 녹화해 주세요." });
             expect(run.events.some((event) => event.kind === "permission.asked")).toBe(false);
         }
         finally
@@ -300,7 +300,7 @@ describe("세션 DB · 녹화 재생", () =>
 
 describe("세션 DB · 백그라운드 작업 멈추기", () =>
 {
-    /** 실물 턴의 손잡이를 흉내 낸다. 재생 턴에는 SDK 의 흐름이 없어서 손잡이에 작업을 멈추는 함수가 없다 */
+    /** 실물 턴의 핸들을 흉내 낸다. 재생 턴에는 SDK 의 흐름이 없어서 핸들에 작업을 멈추는 함수가 없다 */
     const withStopper = async (stop: (taskId: string) => Promise<boolean>): Promise<string> =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);

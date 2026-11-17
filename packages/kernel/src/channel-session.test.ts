@@ -107,7 +107,7 @@ afterAll(() => temp.cleanup());
 
 describe("코디네이터의 채널 세션", () =>
 {
-    it("채널 세션이 없으면 코디네이터의 배포로 새로 열고, 머리에 날짜 없이 채널을, 제목에 「채널 이름 · 팀 코디네이터」를 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 배포의 세션이라 머리에 그 컴퓨터가 뜬 환경과 설정의 지문도 적는다", async () =>
+    it("채널 세션이 없으면 코디네이터의 배포로 새로 열고, 헤더에 날짜 없이 채널을, 제목에 「채널 이름 · 팀 코디네이터」를 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 배포의 세션이라 헤더에 그 컴퓨터가 실행된 환경과 설정의 지문도 적는다", async () =>
     {
         const info = infoOf(channels.marketing);
         const sent = await sendToChannel(info, { text: "근거 자료가 필요해요", relay: relay(1) }, config);
@@ -124,7 +124,7 @@ describe("코디네이터의 채널 세션", () =>
         expect(eventsOf(sessionId)[0]).toEqual({ kind: "user.said", text: "근거 자료가 필요해요", relay: relay(1), options: { model: "opus-5.5" } });
     });
 
-    it("다시 보내면 날이 바뀌어도 그 세션을 잇고(실행되는 중이면 대기열), 꼬리표와 남긴 사람은 그 말에 그대로 실린다", async () =>
+    it("다시 보내면 날이 바뀌어도 그 세션을 잇고(실행되는 중이면 대기열), 태그와 남긴 사람은 그 말에 그대로 담긴다", async () =>
     {
         const info = infoOf(channels.marketing);
         const first = await channelSession(info, config);
@@ -146,7 +146,7 @@ describe("코디네이터의 채널 세션", () =>
         expect(results.filter((result) => result.kind === "started")).toHaveLength(1);
     });
 
-    it("하루치 채널 세션(10c-4, 머리에 날짜가 있다)은 찾지 않고 그대로 읽힌다. 채널 세션은 날짜 없는 표시로 새로 선다", async () =>
+    it("하루치 채널 세션(10c-4, 헤더에 날짜가 있다)은 찾지 않고 그대로 읽힌다. 채널 세션은 날짜 없는 표시로 새로 선다", async () =>
     {
         const info = infoOf(await staffed("지난 하루", [cast.lead], cast.lead));
         const old = randomUUID();
@@ -177,7 +177,7 @@ describe("코디네이터의 채널 세션", () =>
         expect(await audienceOfSession(old, config)).toEqual(audience);
     });
 
-    it("세션 목록의 줄에는 채널 세션의 표시가 실리고, 채널 본문은 그 채널의 채널 세션을 가리킨다. 다른 세션에는 표시가 없다", async () =>
+    it("세션 목록의 줄에는 채널 세션의 표시가 담기고, 채널 본문은 그 채널의 채널 세션을 가리킨다. 다른 세션에는 표시가 없다", async () =>
     {
         const info = infoOf(channels.marketing);
         const listed = await listSessions(config, { instanceId: cast.lead });
@@ -190,7 +190,7 @@ describe("코디네이터의 채널 세션", () =>
         expect((await listSessions(config, { instanceId: cast.copy })).every((session) => session.channel === undefined)).toBe(true);
     });
 
-    it("채널 세션도 배포의 세션이라 코디네이터의 컴퓨터가 실제로 뜬 환경을 적는다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 새로 띄운 뒤에는 새 환경을 적는다", async () =>
+    it("채널 세션도 배포의 세션이라 코디네이터의 컴퓨터가 실제로 실행된 환경을 적는다. 배포의 환경을 바꿔도 다시 시작하기 전에는 옛 환경을, 새로 시작한 뒤에는 새 환경을 적는다", async () =>
     {
         const before = await channelSession(infoOf(channels.marketing), config);
         const created = await createEnvironment({ ...blankEnvironmentDraft(), name: "마케팅 환경" }, config);
@@ -226,7 +226,7 @@ describe("코디네이터의 채널 세션", () =>
 
 describe("스레드가 끝났다는 알림", () =>
 {
-    it("채널 세션이 없으면 턴 없이 열어 알림을 덧붙이고, 쉬고 있으니 곧바로 늘 같은 말(WAKE_TEXT)로 실행한다. 그 턴의 브리핑이 알림을 싣는다", async () =>
+    it("채널 세션이 없으면 턴 없이 열어 알림을 덧붙이고, 쉬고 있으니 곧바로 항상 같은 말(WAKE_TEXT)로 실행한다. 그 턴의 브리핑이 알림을 담는다", async () =>
     {
         const info = infoOf(await staffed("알림", [cast.lead], cast.lead));
         const noted = await noteToChannel(info, note("가을 카피 초안"), config);
@@ -293,7 +293,7 @@ describe("스레드가 끝났다는 알림", () =>
         expect(eventsOf(sessionId).find((event) => event.kind === "user.said")).toMatchObject({ options: { model: "opus-5.5" } });
     });
 
-    it("스레드 끝으로 실행한 턴은 사슬을 새로 센다. 연 말에 꼬리표가 없어 그 턴에서 처음 선 사슬이고, 팀장이 그 턴에서 세 번까지 전할 수 있다", async () =>
+    it("스레드 끝으로 실행한 턴은 사슬을 새로 센다. 연 말에 태그가 없어 그 턴에서 처음 선 사슬이고, 팀장이 그 턴에서 세 번까지 전할 수 있다", async () =>
     {
         const info = infoOf(await staffed("사슬", [cast.lead], cast.lead));
         const noted = await noteToChannel(info, { ...note("시장 조사"), reply: "세 번째로 전한 말에 답했어요." }, config);

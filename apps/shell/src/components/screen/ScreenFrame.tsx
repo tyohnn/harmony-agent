@@ -11,9 +11,9 @@ import { PendingSection } from "./Pending";
 import { MobileSidebarTrigger } from "./MobileSidebarTrigger";
 
 /**
- * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 프레임. 위쪽 머리 줄 없이 화면 제목(`PageHeader`)과 본문만 선다(2026-11-09).
+ * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 프레임. 위쪽 헤더 줄 없이 화면 제목(`PageHeader`)과 본문만 선다(2026-11-09).
  *
- * ⚠ 두 모양이다. `ScreenFrame` 은 본문을 가운데로 모으고 머리를 `PageHeader`(제목 · 단추)로 세운다.
+ * ⚠ 두 모양이다. `ScreenFrame` 은 본문을 가운데로 모으고 헤더를 `PageHeader`(제목 · 버튼)로 세운다.
  *    `FillScreenFrame` 은 본문을 모으지 않고 여백 없이 버전을 다 쓴다(드라이브처럼 칸이 둘로 나뉘는 화면).
  */
 function CenteredBody({ children }: { readonly children: ReactNode })
@@ -27,7 +27,7 @@ function CenteredBody({ children }: { readonly children: ReactNode })
 
 /**
  * `toolbar` 는 제목 밑의 한 줄이다(사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색, `ViewSwitch`).
- * `back` 이 있으면 제목 위에 「← 이름」 링크가 선다(한 묶음만 펼친 목록처럼 한 겹 들어간 화면).
+ * `back` 이 있으면 제목 위에 「← 이름」 링크가 선다(한 그룹만 펼친 목록처럼 한 겹 들어간 화면).
  */
 export function ScreenFrame({ title, description, actions, toolbar, back, children }: { readonly title: string; readonly description?: string; readonly actions?: ReactNode; readonly toolbar?: ReactNode; readonly back?: { readonly label: string; readonly href: string }; readonly children: ReactNode })
 {
@@ -44,9 +44,9 @@ export function ScreenFrame({ title, description, actions, toolbar, back, childr
 }
 
 /**
- * 화면의 값이 오기 전의 `ScreenFrame`. 같은 머리 줄과 본문에 `PageHeader` 의 `loading` 이 선다.
+ * 화면의 값이 오기 전의 `ScreenFrame`. 같은 헤더 줄과 본문에 `PageHeader` 의 `loading` 이 선다.
  *
- * ⚠ 제목을 알면(`title`) 제목이, 모르면 막대가 선다. 단추(`actions`)와 본문의 기다리는 얼굴(`children`)은 화면이 채운 모양에 맞춰 넘긴다.
+ * ⚠ 제목을 알면(`title`) 제목이, 모르면 막대가 선다. 버튼(`actions`)와 본문의 기다리는 얼굴(`children`)은 화면이 채운 모양에 맞춰 넘긴다.
  * ⚠ 주소의 번호(`params`)를 기다리는 `<Suspense>` 의 fallback 과, 화면이 첫 값을 읽는 동안의 얼굴로 함께 쓴다. 두 때가 같은 얼굴이라
  *    번호가 풀리고 값이 오는 사이에 화면이 비었다가 다시 서지 않는다(`.claude/rules/screens.md` 「정적 껍데기」).
  */
@@ -76,14 +76,14 @@ export function FillScreenFrame({ title, actions, children }: { readonly title: 
 }
 
 /**
- * 이동 경로 · 큰 제목 · 양식으로 서는 화면(환경 만들기 · 배포 만들기 · 템플릿 넣기)의 기다리는 얼굴. 머리 줄의 경로와 제목은 알면 그대로,
- * 모르면 막대로 서고, 양식 자리에는 칸 몇 개의 막대가 선다.
+ * 이동 경로 · 큰 제목 · 양식으로 서는 화면(환경 만들기 · 배포 만들기 · 템플릿 넣기)의 기다리는 얼굴. 헤더 줄의 경로와 제목은 알면 그대로,
+ * 모르면 막대로 서고, 양식 영역에는 칸 몇 개의 막대가 선다.
  *
  * ⚠ 경로의 마디가 `undefined` 면 그 마디가 막대다. 값으로 서는 이름(에이전트 · 템플릿)이 그렇다.
  */
 /**
- * 양식 화면의 이동 경로. 위쪽 머리 줄 없이 본문 안 제목 위 한 줄로 선다(2026-11-11). 마지막 마디는 지금 화면이라 고리가 없고,
- * `href` 가 없는 앞 마디와 아직 모르는 마디(`undefined`, 막대)는 글로만 선다.
+ * 양식 화면의 이동 경로. 위쪽 헤더 줄 없이 본문 안 제목 위 한 줄로 선다(2026-11-11). 마지막 마디는 지금 화면이라 고리가 없고,
+ * `href` 가 없는 앞 마디와 아직 모르는 마디(`undefined`, 막대)는 텍스트로만 선다.
  */
 export function FormCrumbs({ crumbs }: { readonly crumbs: ReadonlyArray<string | { readonly label: string; readonly href: string } | undefined> })
 {

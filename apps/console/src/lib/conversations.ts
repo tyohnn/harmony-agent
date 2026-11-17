@@ -48,10 +48,10 @@ export const ConversationsView = Schema.Struct({
 
 export type ConversationsView = typeof ConversationsView.Type;
 
-/** 메시지 한 줄의 머리. 사람 · 답 · 도구 이름과 실패 */
+/** 메시지 한 줄의 헤더. 사람 · 답 · 도구 이름과 실패 */
 export const messageHead = (message: MessageView): string =>
     message.role === "user" ? "사람" : message.role === "assistant" ? "답" : `도구 · ${message.tool}${message.is_error === true ? " · 실패" : ""}`;
 
-/** 메시지 한 줄의 글. 도구는 넣은 값과 결과를 한 줄씩 */
+/** 메시지 한 줄의 텍스트. 도구는 넣은 값과 결과를 한 줄씩 */
 export const messageBody = (message: MessageView): string =>
     message.role === "tool" ? `입력 ${JSON.stringify(message.input)}${message.output === undefined ? "" : `\n결과 ${message.output}`}` : message.text; // ux-writing: 개발자 콘솔이 도구 호출의 원문을 그대로 보인다

@@ -11,9 +11,9 @@ export interface WrittenFile
 
 /**
  * 끝난 스레드의 한 줄(10c-4 의 일지의 줄). 스레드가 끝나면(10c-5: 에이전트의 `thread.done` 이나 사람의 「완료」) 코디네이터의 채널 세션에 가는 알림이
- * 이 한 줄을 싣는다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
+ * 이 한 줄을 담는다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
  *
- * ⚠ **날짜별 일지 파일은 걷었다**(2026-11-06). 채널의 기억은 그 채널 공간의 `memory/` 이고 코디네이터가 MEMORY.md 를 고친다. 줄의 모양과 이름은
+ * ⚠ **날짜별 일지 파일은 없앴다**(2026-11-06). 채널의 기억은 그 채널 공간의 `memory/` 이고 코디네이터가 MEMORY.md 를 고친다. 줄의 모양과 이름은
  *    지난 녹화의 브리핑과 맞추려고 그대로 둔다.
  * ⚠ **스레드의 상세는 DB 의 메시지가 원본이다.** 코디네이터는 더 필요하면 링크의 `thread=<뿌리 메시지>` 로 `channel.read` 를 호출한다.
  */
@@ -33,7 +33,7 @@ export interface DigestLine
     readonly failed: boolean;
 }
 
-/** 스레드로 가는 링크. 채널 화면의 주소에 스레드의 뿌리 메시지를 붙인다. 창의 `paths.channel` 과 같은 모양이다 */
+/** 스레드로 가는 링크. 채널 화면의 주소에 스레드의 뿌리 메시지를 붙인다. 셸의 `paths.channel` 과 같은 모양이다 */
 export const threadHref = (channel: ChannelScope, messageId: string): string =>
     `${channel.kind === "team" ? `/teams/${encodeURIComponent(channel.teamId)}` : `/projects/${encodeURIComponent(channel.projectId)}`}?thread=${encodeURIComponent(messageId)}`;
 

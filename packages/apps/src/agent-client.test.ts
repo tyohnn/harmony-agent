@@ -17,7 +17,7 @@ describe("에이전트의 계정", () =>
         expect(acceptsAgentClients({ registrationEndpoint: "https://as.example/register" })).toBe(false);
     });
 
-    it("등록은 이름 · client_credentials · private_key_jwt · 공개 키 주소만 싣고, 콜백 · 범위 · 비밀은 싣지 않는다", () =>
+    it("등록은 이름 · client_credentials · private_key_jwt · 공개 키 주소만 담고, 콜백 · 범위 · 비밀은 담지 않는다", () =>
     {
         const body = agentRegistrationRequest({ clientName: "메디웨이 자문 코디네이터", jwksUri: "https://os.example/oauth/jwks.json" });
 
@@ -32,7 +32,7 @@ describe("에이전트의 계정", () =>
         expect(Object.keys(body)).not.toContain("scope");
     });
 
-    it("등록의 답에서 클라이언트 번호와 관리 토큰 · 관리 주소를 읽고, 실려 온 비밀은 버린다", () =>
+    it("등록의 답에서 클라이언트 번호와 관리 토큰 · 관리 주소를 읽고, 담겨 온 비밀은 버린다", () =>
     {
         expect(readAgentRegistration({ client_id: "agent-1", client_secret: "s3cr3t", registration_access_token: "rat", registration_client_uri: "https://as.example/register/agent-1" })).toEqual({
             ok: true,
@@ -61,7 +61,7 @@ describe("에이전트의 계정", () =>
         });
     });
 
-    it("토큰 요청은 client_credentials 에 서명한 증서와 자원을 싣고, 클라이언트 번호와 비밀은 따로 싣지 않는다", () =>
+    it("토큰 요청은 client_credentials 에 서명한 증서와 자원을 담고, 클라이언트 번호와 비밀은 따로 담지 않는다", () =>
     {
         const body = clientCredentialsBody({ assertion: "a.b.c", resource: "https://app.example/mcp" });
 

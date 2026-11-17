@@ -24,9 +24,9 @@ import { scopeOf, spaceId } from "./system-tools/drive";
  * | `appSchedule` | `schedule` | 그 배포를 정한 때에 한 번 실행한다. 때가 오면 시계(`tick`)가 웹훅 실행으로 실행한다 |
  *
  * ⚠ **판정의 턴은 앱 → 키 → 세션 → 동의 → 배포다.** 설치하지 않은 앱은 404, 그 앱 · 그 세션의 키가 아니면 401, 동의하지 않은
- *    권한은 403(그 권한의 이름을 든 해요체 글), 배포가 연 세션이 아니라 메모리 · 드라이브 · 재실행이 없으면 409 다.
+ *    권한은 403(그 권한의 이름을 든 해요체 문구), 배포가 연 세션이 아니라 메모리 · 드라이브 · 재실행이 없으면 409 다.
  * ⚠ **동의는 호출할 때마다 DB 에서 다시 읽는다.** 사람이 거두면 이미 나간 키로 호출한 다음 요청부터 403 이다.
- * ⚠ **부름마다 앱이 한 일로 남긴다**(`auditAppCall`). 거절과 실패도 남긴다. 설치하지 않은 앱의 부름만 남기지 않는다(앱이 없다).
+ * ⚠ **호출마다 앱이 한 일로 남긴다**(`auditAppCall`). 거절과 실패도 남긴다. 설치하지 않은 앱의 호출만 남기지 않는다(앱이 없다).
  * ⚠ 드라이브는 앱을 호출한 세션의 배포 자격으로 판정받는다(`drive.ts` 의 `app_actor`). 동의가 있어도 그 배포가 쓰지 못하는 공간에는 쓰지 못한다.
  * ⚠ **메모리도 드라이브다(2026-11-06).** 메모리는 그 배포의 에이전트 공간 `memory/` 이고 경로는 그 폴더 안의 상대 경로로 주고받는다(권한 이름은 그대로).
  *    읽고 쓰는 것은 드라이브 API 를 같은 앱의 자격으로 지나므로, 에이전트 공간이 지금 세션보다 넓은 대화(비공개 채널 · DM)에서는 쓰지 못한다. 앱은 승인
@@ -60,13 +60,13 @@ const NO_DEPLOYMENT = "에이전트 배포에서 연 세션에서만 쓸 수 있
 
 /**
  * 에이전트 메모리는 정리기와 조직 소유자만 고친다(보안 리뷰 2026-11-06, 사람의 결정). 앱 폴더(`memory/apps/<앱>/`)도 메모리 파일이라 그 배포의 모든
- * 턴에 실리므로, 아무 채널에서 호출된 앱이 쓰면 다른 사람의 DM 턴에 지시를 심는 통로가 된다. 앱은 읽기만 한다(`memory.read`).
+ * 턴에 담기므로, 아무 채널에서 호출된 앱이 쓰면 다른 사람의 DM 턴에 지시를 심는 통로가 된다. 앱은 읽기만 한다(`memory.read`).
  */
 export const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소유자만 고쳐요. 앱은 읽기만 할 수 있어요.";
 
 /**
- * 앱의 부름 하나. 앱 · 키 · 세션 · 동의를 차례로 판정하고, 지나면 `work` 를 호출한 뒤, 결과를 앱이 한 일로 남긴다.
- * `detail` 은 기록에 남길 자리(경로 · 공간)이고 내용은 싣지 않는다.
+ * 앱의 호출 하나. 앱 · 키 · 세션 · 동의를 차례로 판정하고, 지나면 `work` 를 호출한 뒤, 결과를 앱이 한 일로 남긴다.
+ * `detail` 은 기록에 남길 위치(경로 · 공간)이고 내용은 담지 않는다.
  */
 const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<string, string>>, work: (granted: Granted) => Promise<AppApiResult>, config: KernelConfig, now: Date): Promise<AppApiResult> =>
 {
@@ -204,7 +204,7 @@ export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: K
 };
 
 
-/** 앱을 호출한 배포가 읽을 수 있는 공간. 공간마다 글 번호 · 이름 · 쓸 수 있는지를 준다 */
+/** 앱을 호출한 배포가 읽을 수 있는 공간. 공간마다 번호 · 이름 · 쓸 수 있는지를 준다 */
 export const appDriveSpaces = async (caller: AppCaller, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, "drive.spaces", {}, async () =>
     {
@@ -213,7 +213,7 @@ export const appDriveSpaces = async (caller: AppCaller, config: KernelConfig, no
         return spaces === undefined ? fail(409, NO_DEPLOYMENT) : ok({ spaces: spaces.map((space) => ({ space: spaceId(space.scope), name: space.name, writable: space.writable })) });
     }, config, now);
 
-/** 공간의 지금 파일. 내용은 싣지 않는다 */
+/** 공간의 지금 파일. 내용은 담지 않는다 */
 export const appDriveList = async (caller: AppCaller, space: string, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, "drive.list", { space }, async () =>
     {
@@ -228,7 +228,7 @@ export const appDriveList = async (caller: AppCaller, space: string, config: Ker
             ? fail(404, "그 공간을 찾지 못했어요.")
             : ok({
                 space,
-                // ⚠ 공유받은 파일은 주인 공간의 번호(`shared.space`)로 읽는다. 앱에는 공유하는 길을 두지 않는다(사람만 공유한다)
+                // ⚠ 공유받은 파일은 주인 공간의 번호(`shared.space`)로 읽는다. 앱에는 공유하는 경로를 두지 않는다(사람만 공유한다)
                 files: files.map((file) => ({
                     path: file.path,
                     version: file.version,
@@ -250,7 +250,7 @@ export const appDriveRead = async (caller: AppCaller, space: string, path: strin
 
         const file = await readDriveFile(scopeOf(space), path, byApp(caller), config);
 
-        // ⚠ 글이 아닌 파일(그림 · PDF)과 1MB 를 넘는 글은 내용 없이(`content: null`) 형식과 크기만 준다
+        // ⚠ 텍스트가 아닌 파일(그림 · PDF)과 1MB 를 넘는 텍스트는 내용 없이(`content: null`) 형식과 크기만 준다
         return file === undefined
             ? fail(404, "그 파일을 찾지 못했어요.")
             : ok({ space, path: file.path, version: file.version, content: file.content, media_type: file.mediaType, size: file.size, updated_at: file.updatedAt });

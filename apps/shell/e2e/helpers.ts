@@ -1,9 +1,9 @@
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 /**
- * e2e 가 함께 쓰는 걸음. 창은 녹화를 재생하는 커널(`KERNEL_MODE=replay`)과 함께 뜬다(`playwright.config.ts`).
+ * e2e 가 함께 쓰는 걸음. 셸은 녹화를 재생하는 커널(`KERNEL_MODE=replay`)과 함께 실행된다(`playwright.config.ts`).
  *
- * ⚠ 단언한 글과 수치는 `recordings/` 의 실물 녹화에서 왔다. 녹화를 다시 뜨면 새 녹화에 맞춰 고친다.
+ * ⚠ 단언한 문구와 수치는 `recordings/` 의 실물 녹화에서 왔다. 녹화를 다시 저장하면 새 녹화에 맞춰 고친다.
  */
 export const README = "README 의 오타를 고쳐 줘";
 export const REMOVE = "할 일을 지우는 remove 명령을 더해 줘";
@@ -20,22 +20,22 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
 /**
- * 대화 안에 선 앱 화면들. 화면(iframe)은 대화의 DOM 이 아니라 무대의 층에 서고 대화에는 빈 자리만 남으므로(2026-11-11) 층에서 찾는다.
- * 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 창)은 `app-widget-overlay` 라 여기에 들지 않는다. 턴은 화면이 처음 선 차례다.
+ * 대화 안에 선 앱 화면들. 화면(iframe)은 대화의 DOM 이 아니라 무대의 층에 서고 대화에는 빈 영역만 남으므로(2026-11-11) 층에서 찾는다.
+ * 층에 열린 화면(사이드 패널 · 크게 보기 · 작은 패널)은 `app-widget-overlay` 라 여기에 들지 않는다. 턴은 화면이 처음 선 차례다.
  */
 export const appWidgets = (page: Page) => page.locator('[data-slot="widget-overlay"] [data-slot="app-widget"]');
 
-/** 사이드바 머리의 조직 이름. 「조직 선택, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
+/** 사이드바 헤더의 조직 이름. 「조직 선택, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
 export const orgMenuTrigger = (page: Page) => page.getByRole("button", { name: /^조직 선택, 지금 / });
 
-/** 지금 조직이 `name` 인지 잰다 */
+/** 지금 조직이 `name` 인지 확인한다 */
 export const expectCurrentOrg = async (page: Page, name: string): Promise<void> =>
 {
     await expect(orgMenuTrigger(page)).toHaveAccessibleName(`조직 선택, 지금 ${name}`);
 };
 
 /**
- * 조직 이름을 눌러 조직 선택를 펼친다. 서버가 그린 단추는 하이드레이션 전에도 보여서, 그때 누르면 아무 일도 없다.
+ * 조직 이름을 눌러 조직 선택를 펼친다. 서버가 그린 버튼은 하이드레이션 전에도 보여서, 그때 누르면 아무 일도 없다.
  * 펼쳐질 때까지 다시 누른다.
  */
 export const openOrgMenu = async (page: Page): Promise<void> =>
@@ -62,8 +62,8 @@ export const switchOrg = async (page: Page, name: string): Promise<void> =>
 };
 
 /**
- * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 단추는 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 업로드하면 아무 일도 없다.
- * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 업로드 전에 호출한다.
+ * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 버튼은 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 업로드하면 아무 일도 없다.
+ * 드라이브의 버튼(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 업로드 전에 호출한다.
  */
 export const driveReady = async (page: Page): Promise<void> =>
 {
@@ -93,7 +93,7 @@ export const send = async (page: Page, text: string): Promise<void> =>
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 };
 
-/** 새 배포와의 DM 에 첫 메시지를 보내고 그 DM 의 화면으로 간다. DM 은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
+/** 새 배포와의 DM 에 첫 메시지를 보내고 그 DM 의 화면으로 간다. DM 은 설치한 앱을 모두 로드한다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
 export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<void> =>
 {
     const deployment = await deploy(page.request, `비서 ${crypto.randomUUID().slice(0, 8)}`);
@@ -106,7 +106,7 @@ export const sendWithApp = async (page: Page, text: string, _appId: string): Pro
 };
 
 /**
- * 테이프로 실행되는 팀 채널의 배포 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
+ * 테이프로 실행되는 팀 채널의 배포 정의. 녹화 스크립트(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
  */
 export const CHANNEL_AGENT = {
     model: { id: "claude-haiku-5-5" },
@@ -135,7 +135,7 @@ export const say = async (page: Page, text: string): Promise<void> =>
     await composer(page).press("Enter");
 };
 
-/** 지금 화면의 세션이 일하는 작업 폴더의 README. 테이프로 실행된 턴은 도구가 진짜로 돌아서 파일로 잰다 */
+/** 지금 화면의 세션이 일하는 작업 폴더의 README. 테이프로 실행된 턴은 도구가 진짜로 돌아서 파일로 확인한다 */
 export const readmeText = async (page: Page): Promise<string> =>
 {
     const id = page.url().split("/").at(-1) ?? "";
@@ -145,7 +145,7 @@ export const readmeText = async (page: Page): Promise<string> =>
 };
 
 /**
- * 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다.
+ * 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 버튼은 꺼진 채 남는다.
  * ⚠ 주소가 막 바뀐 화면은 이벤트를 받기 전이라 입력칸이 쉬는 것처럼 보인다. 턴이 실행되는 표시나 카드가 먼저 서기를 기다리고, 쉬는 것도 두 번 이어 볼 때만 믿는다
  */
 export const approveUntilIdle = async (page: Page): Promise<void> =>
@@ -175,7 +175,7 @@ export const approveUntilIdle = async (page: Page): Promise<void> =>
     await idle(page);
 };
 
-/** 채널 스레드 칸처럼 입력칸이 따로 없는 자리에서, 서는 카드마다 「허용」을 누르고 답(마크다운)이 서면 멈춘다 */
+/** 채널 스레드 칸처럼 입력칸이 따로 없는 곳에서, 서는 카드마다 「허용」을 누르고 답(마크다운)이 서면 멈춘다 */
 export const approveIn = async (scope: Locator): Promise<void> =>
 {
     const allow = scope.getByRole("button", { name: "허용", exact: true, disabled: false });
@@ -251,8 +251,8 @@ export const openProjectWithTeam = async (request: APIRequestContext, project: {
 };
 
 /**
- * 팀 채널의 머리 이름(⌄)을 눌러 팀 정보 창을 열고 그 창을 돌려준다. `tab` 을 주면 그 탭(정보 · 멤버 · 설정)으로 간다.
- * 팀 설정은 페이지가 아니라 이 창의 「설정」 탭이다.
+ * 팀 채널의 헤더 이름(⌄)을 눌러 팀 정보 다이얼로그를 열고 그 다이얼로그를 돌려준다. `tab` 을 주면 그 탭(정보 · 멤버 · 설정)으로 간다.
+ * 팀 설정은 페이지가 아니라 이 다이얼로그의 「설정」 탭이다.
  */
 export const openTeamDetails = async (page: Page, teamId: string, tab?: "멤버" | "설정"): Promise<Locator> =>
 {

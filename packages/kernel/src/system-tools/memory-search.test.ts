@@ -11,7 +11,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 메모리 찾기와 읽은 때(2026-11-06). `memory.search` 는 이 세션의 자리들에서 낱말로 메모리 파일을 찾고, 실제로 연 파일(`memory.view`)만 읽은 때가
- * 오른다. 세션에 싣는 목록은 프롬프트 인덱스의 차례이고 폐기한 것은 빠지며, 충돌 · 낡음이 붙는다.
+ * 오른다. 세션에 로드하는 목록은 프롬프트 인덱스의 차례이고 폐기한 것은 빠지며, 충돌 · 낡음이 붙는다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
@@ -82,7 +82,7 @@ describe("메모리 찾기", () =>
         expect((await readDriveFile(space, "memory/lunch.md", by, config))?.meta?.lastReferencedAt).toEqual(expect.any(String));
     });
 
-    it("세션에 싣는 목록은 고정한 것이 맨 앞이고 폐기한 것은 빠진다", async () =>
+    it("세션에 로드하는 목록은 고정한 것이 맨 앞이고 폐기한 것은 빠진다", async () =>
     {
         const dm = await dmOf();
         const prompt = await memoryPrompt(dm.sessionId, cast.copy, config) ?? "";

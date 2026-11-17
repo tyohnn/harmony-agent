@@ -40,7 +40,7 @@ test.describe("앱에게 더 주기", () =>
         const stamp = Date.now();
         const deploymentName = `카드 정리 비서 ${stamp}`;
 
-        // 1. 매니페스트를 읽으면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 설치한다
+        // 1. 매니페스트를 읽으면 청한 권한마다 켜진 버튼이 서고, 끈 권한은 허용하지 않고 설치한다
         await page.goto("/apps");
         await page.getByRole("button", { name: "추가" }).click();
         await page.getByRole("menuitem", { name: "매니페스트로 앱 설치" }).click();
@@ -142,7 +142,7 @@ test.describe("앱에게 더 주기", () =>
         await viewOf(board(page)).getByRole("button", { name: "취향 기억하기" }).click();
         await expect(viewOf(board(page)).getByRole("status")).toHaveText(MEMORY_DENIED);
 
-        // 8. 개발자 기록은 이 세션을 싣되 사람과 에이전트를 가명으로 적고, 화면이 호출한 도구와 거절된 API 를 센다
+        // 8. 개발자 기록은 이 세션을 담되 사람과 에이전트를 가명으로 적고, 화면이 호출한 도구와 거절된 API 를 센다
         const records = (await (await request.get("/api/developer/apps/sample-todo/records")).json()) as {
             readonly pseudonymized: boolean;
             readonly sessions: ReadonlyArray<{ readonly session_id: string; readonly agent?: string }>;

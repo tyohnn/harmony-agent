@@ -27,7 +27,7 @@ describe("대화의 백그라운드 칩", () =>
         expect(backgroundChip({ running: [], done: [] })).toBeUndefined();
     });
 
-    it("이번 턴이 시작하기 전에 띄운 작업은 세지 않는다", () =>
+    it("이번 턴이 시작하기 전에 실행한 작업은 세지 않는다", () =>
     {
         expect(backgroundChip({ running: [row("old", "task", "running", 100)], done: [row("new", "task", "done", 900)] }, 500)).toBe("백그라운드 명령어 1개 완료");
     });
@@ -61,7 +61,7 @@ describe("하위 에이전트의 작업 아코디언", () =>
     });
 });
 
-describe("도구 호출 패키지의 줄 수", () =>
+describe("도구 호출 그룹의 줄 수", () =>
 {
     it("더한 줄이 있으면 뺀 줄이 0 이어도 「+1230 −0」으로 함께 적는다", () =>
     {

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { countLines, judge, NEW_FILE_LIMIT, prune } from "./check-size.mjs";
 
-/** 파일 이름 → 줄 수. 디스크 대신 이 표를 넘겨 판정 규칙만 잰다 */
+/** 파일 이름 → 줄 수. 디스크 대신 이 표를 넘겨 판정 규칙만 확인한다 */
 const lines = (entries) => new Map(Object.entries(entries));
 
 describe("판정", () =>
@@ -78,7 +78,7 @@ describe("예외 목록 깎기", () =>
 
 describe("줄 세기", () =>
 {
-    it("마지막 줄바꿈 뒤의 빈 자리는 세지 않는다", () =>
+    it("마지막 줄바꿈 뒤의 빈 줄은 세지 않는다", () =>
     {
         assert.equal(countLines("a\nb\n"), 2);
         assert.equal(countLines("a\nb"), 2);

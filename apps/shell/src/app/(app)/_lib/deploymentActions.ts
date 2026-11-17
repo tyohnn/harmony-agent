@@ -24,8 +24,8 @@ import { readRoute } from "./route";
  * 화면이 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라
- *    창구의 몸으로 실어 관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
- * ⚠ 그 자리에서 바꾸는 것(환경 · 재시작 · 상태 · 웹훅이 오면 · 앱 이벤트)은 실패해도 `refresh()` 한다. 그사이 배포가 바뀌었을 수 있어 서버가 다시 그려야 맞는다.
+ *    창구의 몸에 담아 관문(`asPerson`) · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 같은 경로를 지나게 한다.
+ * ⚠ 바로 바꾸는 것(환경 · 재시작 · 상태 · 웹훅이 오면 · 앱 이벤트)은 실패해도 `refresh()` 한다. 그사이 배포가 바뀌었을 수 있어 서버가 다시 그려야 맞는다.
  *    배포 만들기는 끝나면 화면이 에이전트로 옮겨 가므로 다시 그리지 않는다.
  */
 const Created = Schema.Struct({ id: Schema.String });
@@ -49,7 +49,7 @@ export async function setDeploymentEnvironmentAction(deploymentId: string, envir
     return done(await readRoute(Created, deploymentPatch, paths.deploymentApi(deploymentId), { method: "PATCH", params: { id: deploymentId }, body: { environmentId } }));
 }
 
-/** 지금 환경의 설정으로 컴퓨터를 다시 띄운다 */
+/** 지금 환경의 설정으로 컴퓨터를 다시 실행한다 */
 export async function restartComputerAction(deploymentId: string): Promise<Sent<typeof ComputerView.Type>>
 {
     return done(await readRoute(ComputerView, computerPost, paths.deploymentComputerApi(deploymentId), { method: "POST", params: { id: deploymentId }, body: { action: "restart" } }));

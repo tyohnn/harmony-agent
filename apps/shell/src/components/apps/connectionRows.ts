@@ -20,7 +20,7 @@ export const Accounts = Schema.Struct({
 
 export type Accounts = typeof Accounts.Type;
 
-/** 연결 하나의 상태(`ConnectionInfoSchema`)에 앱의 번호 · 이름과, 「내 연결」에서 조직 소유자에게만 서는 에이전트 계정이 붙는다. 키를 받는 앱의 방식(`methods`)도 상태에 실려 온다 */
+/** 연결 하나의 상태(`ConnectionInfoSchema`)에 앱의 번호 · 이름과, 「내 연결」에서 조직 소유자에게만 서는 에이전트 계정이 붙는다. 키를 받는 앱의 방식(`methods`)도 상태에 담겨 온다 */
 export const ConnectionRow = Schema.Struct({
     ...ConnectionInfoSchema.fields,
     appId: Schema.String,

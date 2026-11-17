@@ -10,7 +10,7 @@ import { asPerson } from "../../_lib/kernel";
  * `POST /v1/deployments/{id}/pause` · `unpause` · `archive` 를 따른다.
  *
  * ⚠ 보관한 배포와 하모니의 배포는 바꾸지 못해 409 다(하모니는 운영이 관리한다, 2026-11-08). 일시 중지해도 「지금 실행」은 되고, 일정과 웹훅만 실행하지 않는다.
- * ⚠ 팀 코디네이터 · 프로젝트의 코디네이터인 배포를 보관하면 409 와 맡은 채널(`channels`)을 돌려준다. 글은 먼저 코디네이터를 바꾸라고 안내한다(2026-11-06).
+ * ⚠ 팀 코디네이터 · 프로젝트의 코디네이터인 배포를 보관하면 409 와 맡은 채널(`channels`)을 돌려준다. 문구는 먼저 코디네이터를 바꾸라고 안내한다(2026-11-06).
  */
 export const statusRoute = (action: StatusAction) => asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {

@@ -14,7 +14,7 @@ import type { ProjectRow } from "../_lib/loadProjects";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 
 /**
- * 프로젝트 목록. 위쪽 머리 줄 없이 `ScreenFrame` 의 제목과 단추로 선다(2026-11-11). 머리의 「새 프로젝트」는 사이드바의 「+」와 같은 만들기 창을 연다(`CreateProjectDialog`). 목록에는
+ * 프로젝트 목록. 위쪽 헤더 줄 없이 `ScreenFrame` 의 제목과 버튼으로 선다(2026-11-11). 헤더의 「새 프로젝트」는 사이드바의 「+」와 같은 만들기 다이얼로그를 연다(`CreateProjectDialog`). 목록에는
  * 들어온 사람이 볼 수 있는 프로젝트만 선다. 함께할 팀과 코디네이터를 따로 선택하려면 팀 화면의 「프로젝트 열기」를 쓴다.
  */
 /** 프로젝트 목록이 오기 전에 서는 줄의 글자 수 */
@@ -23,7 +23,7 @@ const PENDING = [8, 6, 10] as const;
 /**
  * 화면의 프레임과 「새 프로젝트」. 목록(`ProjectRows`)은 페이지의 `<Suspense>` 안에서 서고, 이 프레임은 그 밖에 선다.
  *
- * ⚠ 만들기 창의 상태를 `<Suspense>` 밖에 둔다. 기다리는 얼굴과 채운 목록이 같은 단추를 따로 들면, 목록이 오기 전에 누른 창이 목록이 오며 닫혔다.
+ * ⚠ 만들기 다이얼로그의 상태를 `<Suspense>` 밖에 둔다. 기다리는 얼굴과 채운 목록이 같은 버튼을 따로 들면, 목록이 오기 전에 누른 다이얼로그가 목록이 오며 닫혔다.
  */
 export function ProjectsFrame({ children }: { readonly children: ReactNode })
 {
@@ -37,7 +37,7 @@ export function ProjectsFrame({ children }: { readonly children: ReactNode })
     );
 }
 
-/** ⚠ 목록은 서버가 읽어 넘긴다. 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 같은 자리에 줄 자리만 막대로 선다 */
+/** ⚠ 목록은 서버가 읽어 넘긴다. 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 같은 위치에 줄 영역만 막대로 선다 */
 export function ProjectRows({ projects }: { readonly projects: ReadonlyArray<ProjectRow> | null })
 {
     return projects?.length === 0

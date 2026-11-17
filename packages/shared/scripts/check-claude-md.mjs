@@ -3,16 +3,16 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * CLAUDE.md 와 경로별 규칙 파일의 줄 수를 잰다.
+ * CLAUDE.md 와 경로별 규칙 파일의 줄 수를 확인한다.
  *
- * 뿌리 `CLAUDE.md` 는 모든 대화의 맨 앞에 통째로 실린다. 길수록 문맥을 더 쓰고 정작 그 작업에 걸리는 문장이
+ * 뿌리 `CLAUDE.md` 는 모든 대화의 맨 앞에 통째로 로드된다. 길수록 문맥을 더 쓰고 정작 그 작업에 걸리는 문장이
  * 묻힌다. 그래서 뿌리에는 모든 작업에 걸리는 문장만 두고, 나머지는 앱의 `CLAUDE.md` 나 `.claude/rules/` 나
  * 스킬로 보낸다.
  *
  * ⚠ **뿌리의 상한은 대장으로 늘릴 수 없다.** 대장으로 늘리게 두면 줄을 더할 때마다 상한도 함께 올라가고,
- *    「이 문장이 모든 작업에 걸리는가」를 묻는 자리가 사라진다.
+ *    「이 문장이 모든 작업에 걸리는가」를 묻는 단계가 사라진다.
  *
- * ⚠ **규칙 파일은 머리에 `paths` 가 있어야 한다.** `paths` 가 없는 규칙은 모든 작업에 실리므로 뿌리의
+ * ⚠ **규칙 파일은 헤더에 `paths` 가 있어야 한다.** `paths` 가 없는 규칙은 모든 작업에 로드되므로 뿌리의
  *    상한을 피해 가는 뒷문이 된다.
  *
  * 다른 파일은 대장(`claude-md-budget.json`)의 상한을 넘지 못한다. 상한보다 짧아지면 상한을 내리라고 알리고,
@@ -87,7 +87,7 @@ export const judgeClaudeMd = ({ files, budget }) =>
 
         if (isRule(path) && !hasPaths(text))
         {
-            errors.push(`${path}: 머리에 paths 가 없다. paths 가 없는 규칙은 모든 작업에 실린다`);
+            errors.push(`${path}: 헤더에 paths 가 없다. paths 가 없는 규칙은 모든 작업에 로드된다`);
         }
 
         if (count > cap)
@@ -188,7 +188,7 @@ const main = () =>
 
     const { errors, notices } = judgeClaudeMd({ files, budget });
 
-    console.log(`CLAUDE.md 와 규칙 파일 ${files.length}개의 줄 수를 쟀다. 뿌리 상한 ${ROOT_CAP}줄, 나머지 기본 ${DEFAULT_CAP}줄.`);
+    console.log(`CLAUDE.md 와 규칙 파일 ${files.length}개의 줄 수를 확인했다. 뿌리 상한 ${ROOT_CAP}줄, 나머지 기본 ${DEFAULT_CAP}줄.`);
 
     for (const notice of notices)
     {

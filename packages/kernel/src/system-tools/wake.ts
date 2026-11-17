@@ -9,7 +9,7 @@ import { errorText } from "../failure";
 
 /**
  * 이 세션을 이어가기로 실행하는 예약의 시스템 도구(2026-11-06, 사람의 결정). 클로드 코드의 `ScheduleWakeup` · `CronCreate` · `CronList` · `CronDelete`
- * 를 끈 자리다. 그 넷은 실행되는 클로드 코드 프로세스 안의 예약이라 턴이 끝나면 사라진다. 이 도구는 DB(`session_wake`)에 적고, 시계가 때가 되면 이
+ * 를 끄고 대신 두는 도구다. 그 넷은 실행되는 클로드 코드 프로세스 안의 예약이라 턴이 끝나면 사라진다. 이 도구는 DB(`session_wake`)에 적고, 시계가 때가 되면 이
  * 세션에 그 말을 보낸다(`../session-wakes.ts`). 바깥 시계(Vercel Schedules)를 쓰면 예약마다 그 시계에도 건다(`../wake-clock.ts`).
  *
  * ⚠ **이 세션만 실행한다.** 배포의 일정(새 세션을 연다)과 다르다. 호출한 세션의 예약만 보고 거둔다.

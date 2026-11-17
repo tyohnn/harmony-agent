@@ -1,5 +1,5 @@
 /**
- * 에이전트 탐색 화면(`/agents`, 2026-11-11)의 순수 규칙. Grok 의 봇 마켓플레이스를 따른다: 갈래 칩 · 검색 · 추천 넷 · 갈래마다의 줄 묶음.
+ * 에이전트 탐색 화면(`/agents`, 2026-11-11)의 순수 규칙. Grok 의 봇 마켓플레이스를 따른다: 종류 칩 · 검색 · 추천 넷 · 종류마다의 줄 그룹.
  *
  * ⚠ 줄은 둘이다. 조직이 만든 에이전트(정의)는 「배포」로 그 정의의 배포 만들기에 가고, 템플릿은 「추가」로 조직의 에이전트가 된 뒤 배포 만들기에 간다.
  * ⚠ 보관한 에이전트는 탐색에 서지 않는다. 보관한 정의는 새로 배포하지 못한다.
@@ -70,13 +70,13 @@ export interface ExploreSection
     readonly category: ExploreCategory;
     readonly label: string;
     readonly items: ReadonlyArray<ExploreItem>;
-    /** 묶음이 줄을 덜 보이고 있다. 「모두 보기」가 그 갈래 칩으로 간다 */
+    /** 그룹이 줄을 덜 보이고 있다. 「모두 보기」가 그 종류 칩으로 간다 */
     readonly more: boolean;
 }
 
 /**
- * 선택한 칩의 묶음들. 「전체」는 갈래마다 한 묶음(줄이 없는 템플릿 갈래는 빠지지만 「우리 조직」은 비어도 선다. 읽는 동안 그 자리가
- * 막대로 서고, 다 읽은 뒤에 묶음이 끼어들어 화면이 밀리지 않는다. 묶음마다 `limit` 줄까지)이고, 갈래를 선택하면 그 갈래 한 패키지에 줄을 모두 보인다.
+ * 선택한 칩의 그룹들. 「전체」는 종류마다 한 그룹(줄이 없는 템플릿 종류는 빠지지만 「우리 조직」은 비어도 선다. 읽는 동안 그 영역이
+ * 막대로 서고, 다 읽은 뒤에 그룹이 끼어들어 화면이 밀리지 않는다. 그룹마다 `limit` 줄까지)이고, 종류를 선택하면 그 종류 한 그룹에 줄을 모두 보인다.
  */
 export const exploreSections = (items: ReadonlyArray<ExploreItem>, tab: ExploreTab, limit = 6): ReadonlyArray<ExploreSection> =>
     EXPLORE_TABS
@@ -90,5 +90,5 @@ export const exploreSections = (items: ReadonlyArray<ExploreItem>, tab: ExploreT
         })
         .filter((section) => section.items.length > 0 || tab !== "all" || section.category === "org");
 
-/** 얼굴의 색과 모양을 선택하는 수. 이름이 같으면 늘 같다 */
+/** 얼굴의 색과 모양을 선택하는 수. 이름이 같으면 항상 같다 */
 export const avatarSeed = (name: string): number => [...name].reduce((hash, char) => (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0, 7);

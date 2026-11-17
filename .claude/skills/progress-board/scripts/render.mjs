@@ -4,9 +4,9 @@
  *
  *   node .claude/skills/progress-board/scripts/render.mjs <상태.json>             한 스레드
  *   node .claude/skills/progress-board/scripts/render.mjs <상태.json> <상태.json>…  여러 스레드를 한 장에
- *   node .claude/skills/progress-board/scripts/render.mjs --summary <상태.json>    체크리스트 머리에 넣을 한 줄
+ *   node .claude/skills/progress-board/scripts/render.mjs --summary <상태.json>    체크리스트 맨 위에 넣을 한 줄
  *
- * 파일 모양은 SKILL.md 의 「상태 파일」 절이 정본이다. 여기서는 그 모양을 지키는지 재고, 어긋나면 그리지 않고
+ * 파일 모양은 SKILL.md 의 「상태 파일」 섹션이 정본이다. 여기서는 그 모양을 지키는지 검사하고, 어긋나면 그리지 않고
  * 무엇이 틀렸는지 찍고 끝낸다. 틀린 그림을 내보내는 것보다 그리지 않는 편이 낫다.
  *
  * ⚠ 색은 hex 로 적지 않는다. 스레드 위젯이 밝은 화면과 어두운 화면을 따라가도록 `c-green` 같은 클래스와
@@ -40,7 +40,7 @@ function fail(message)
     process.exit(1);
 }
 
-/** 상태 파일 하나를 재고 그대로 돌려준다. 어긋나면 끝낸다 */
+/** 상태 파일 하나를 검사하고 그대로 돌려준다. 어긋나면 끝낸다 */
 export function validate(state, path)
 {
     const at = (field) => `${path} 의 ${field}`;
@@ -61,7 +61,7 @@ export function validate(state, path)
     {
         if (typeof check.name !== "string") fail(at("checks 의 한 줄에 name 이 없습니다"));
         if (!CHECK_STATES.has(check.state)) fail(at(`checks 「${check.name}」의 state 가 ${JSON.stringify(check.state)} 입니다`));
-        // 못 실행한 것은 이유가 그림의 알맹이다. 이유 없이 「못 돌림」만 남으면 보는 사람이 다시 물어야 한다
+        // 못 실행한 것은 이유가 그림의 핵심이다. 이유 없이 「못 돌림」만 남으면 보는 사람이 다시 물어야 한다
         if (check.state === "skipped" && !check.detail) fail(at(`checks 「${check.name}」는 못 실행했는데 detail 에 이유가 없습니다`));
         if (check.state === "fail" && !check.detail) fail(at(`checks 「${check.name}」는 실패했는데 detail 에 무엇이 깨졌는지가 없습니다`));
         // 이번 변경과 무관한 빨강은 왜 무관한지가 있어야 「무시해도 되는 빨강」으로 읽힌다
@@ -84,7 +84,7 @@ function escape(text)
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** 글자 폭을 어림한다. 한글과 넓은 기호는 글자 크기만큼, 나머지는 그 절반 남짓으로 본다 */
+/** 글자 폭을 추정한다. 한글과 넓은 기호는 글자 크기만큼, 나머지는 그 절반 남짓으로 본다 */
 function measure(text, size)
 {
     let width = 0;
@@ -137,7 +137,7 @@ function stageStrip(state, y)
     {
         const x = 10 + index * (box + gap);
         const value = state.stages[key];
-        // 색을 못 보는 사람도 읽게 모양으로도 가른다. 끝난 것은 실선, 남은 것은 점선, 해당 없는 것은 흐리게,
+        // 색을 못 보는 사람도 읽게 모양으로도 구분한다. 끝난 것은 실선, 남은 것은 점선, 해당 없는 것은 흐리게,
         // 하는 중은 굵은 글자, 막힌 것은 앞에 느낌표다
         const dash = value === "na" || value === "todo" ? ` stroke-dasharray="4 3"` : "";
         const faded = value === "na" ? ` opacity="0.45"` : "";
@@ -267,7 +267,7 @@ export function renderMany(states)
     return svg(parts, y + 16);
 }
 
-/** 체크리스트 머리에 붙이는 한 줄. 그림을 다시 붙이지 않는 사이에도 테스트 현황이 보이게 한다 */
+/** 체크리스트 맨 위에 붙이는 한 줄. 그림을 다시 붙이지 않는 사이에도 테스트 현황이 보이게 한다 */
 export function summaryLine(state)
 {
     const parts = state.checks

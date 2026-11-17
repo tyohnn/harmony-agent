@@ -94,7 +94,7 @@ export function FilesPanel({ sessionId, openPath, onOpen }: { readonly sessionId
 
                 setContent(response.ok && typeof body === "object" && body !== null && "text" in body && typeof body.text === "string"
                     ? { path: openPath, text: body.text }
-                    : { path: openPath, error: response.status === 415 ? "글로 읽을 수 없는 파일이에요." : "파일을 읽지 못했어요." });
+                    : { path: openPath, error: response.status === 415 ? "텍스트로 읽을 수 없는 파일이에요." : "파일을 읽지 못했어요." });
             })
             .catch(() => setContent({ path: openPath, error: "파일을 읽지 못했어요." }));
     }, [sessionId, openPath]);

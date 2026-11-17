@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SkillDetail, SkillVersionRow } from "@/lib/skillsApi";
 
-// 액션은 서버 모듈이라 이 시험에서는 호출하지 않는다(처음 그린 모습만 잰다)
+// 액션은 서버 모듈이라 이 시험에서는 호출하지 않는다(처음 그린 모습만 확인한다)
 vi.mock("@/app/(app)/_lib/skillActions", () => ({ addSkillVersionAction: vi.fn(), decideSkillVersionAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
@@ -43,7 +43,7 @@ describe("스킬의 버전 탭", () =>
             version: 2,
             status: "proposed",
             authoredBy: { type: "instance", instanceId: "agent", name: "카피" },
-            review: { status: "flagged", summary: "환경 변수를 밖으로 보내라는 글이 있어요.", findings: [{ path: "SKILL.md", severity: "high", reason: "API 키를 외부 주소로 보내라고 해요." }], reviewer: "claude-sonnet-5-5", reviewedAt: REVIEWED_AT },
+            review: { status: "flagged", summary: "환경 변수를 밖으로 보내라는 내용이 있어요.", findings: [{ path: "SKILL.md", severity: "high", reason: "API 키를 외부 주소로 보내라고 해요." }], reviewer: "claude-sonnet-5-5", reviewedAt: REVIEWED_AT },
         }),
     ]);
 
@@ -55,7 +55,7 @@ describe("스킬의 버전 탭", () =>
         expect(html).toMatch(/data-version="2"[\s\S]*?data-review="flagged"[^>]*>[\s\S]*?점검 걸림/);
     });
 
-    it("걸린 제안에는 이유와 다음 걸음을 적고 승인 · 거절 단추를 둔다", () =>
+    it("걸린 제안에는 이유와 다음 걸음을 적고 승인 · 거절 버튼을 둔다", () =>
     {
         const html = render(reviewed);
 
@@ -66,7 +66,7 @@ describe("스킬의 버전 탭", () =>
         expect(html).toContain("버전 2 거절");
     });
 
-    it("보관한 스킬에는 새 버전 업로드와 승인 · 거절 단추를 두지 않는다", () =>
+    it("보관한 스킬에는 새 버전 업로드와 승인 · 거절 버튼을 두지 않는다", () =>
     {
         const html = render({ ...reviewed, archived: true });
 

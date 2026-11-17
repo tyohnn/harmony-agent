@@ -6,7 +6,7 @@ import type { BrowserCommand, BrowserLink, BrowserLinkView, Store } from "@os-pl
  * 사람의 브라우저(확장)를 잇는 키와 그 확장에 나르는 명령(2026-11-09,
  * `docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
  *
- * ⚠ **키의 원문은 만든 답에만 있다.** DB 에는 SHA-256 해시만 적고, 목록에는 해시도 싣지 않는다. 초대 토큰과 같은 방식이다.
+ * ⚠ **키의 원문은 만든 답에만 있다.** DB 에는 SHA-256 해시만 적고, 목록에는 해시도 담지 않는다. 초대 토큰과 같은 방식이다.
  * ⚠ **확장은 키로만 들어온다.** 사람의 쿠키를 보지 않는다. 거둔 키는 다음 요청부터 `unauthorized` 이고, 그 키가 꺼낸 명령에만 답할 수 있다.
  * ⚠ 명령은 DB 의 표로 나른다. 명령을 적은 인스턴스와 확장이 묻는 인스턴스가 달라도 된다(Vercel 함수는 WebSocket 을 들고 있지 못한다).
  * ⚠ 시계와 기다림은 넣어 받는다(`clock`). 테스트가 진짜로 기다리지 않는다.
@@ -40,7 +40,7 @@ export const tokenHash = (token: string): string => createHash("sha256").update(
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-/** 화면과 판정에 싣는 키의 모양. 해시는 싣지 않는다 */
+/** 화면과 판정에 담는 키의 모양. 해시는 담지 않는다 */
 export interface BrowserLinkSummary
 {
     readonly id: string;
@@ -117,7 +117,7 @@ const linkOfToken = async (token: string, store: Store): Promise<BrowserLink | u
 /** 확장이 보낸 키가 지금 쓸 수 있는 키인가. 창구가 본문을 읽기 전에 호출한다 */
 export const browserLinkValid = async (token: string, store: Store): Promise<boolean> => (await linkOfToken(token, store)) !== undefined;
 
-/** 확장에 건네는 명령의 모양. 조직 · 세션 · 사람의 번호는 싣지 않는다 */
+/** 확장에 건네는 명령의 모양. 조직 · 세션 · 사람의 번호는 담지 않는다 */
 export interface OutgoingCommand
 {
     readonly id: string;

@@ -14,13 +14,13 @@ import { processHost } from "./runner/local";
 import { fakeSdk, stepsOf } from "./testing/fake-sdk";
 
 /**
- * 실물 턴의 이벤트 턴. 녹화 하나를 가짜 SDK 로 다시 내고, 커널의 실물 길이 그 녹화와 같은 이벤트를 같은 차례로 내는지 잰다.
+ * 실물 턴의 이벤트 턴. 녹화 하나를 가짜 SDK 로 다시 내고, 커널의 실물 경로가 그 녹화와 같은 이벤트를 같은 차례로 내는지 확인한다.
  *
  * ⚠ **실행기를 나누기 전에 세운 테스트다**(실행 구조 C-1 · 2). 나눈 뒤에도 같은 녹화로 같은 차례가 나와야 한다. 이벤트 흐름 · DB ·
  *    녹화의 모양이 나누기 전과 같다는 근거다.
- * ⚠ 커널의 턴(`turns.ts`) · 앱의 턴(`app-turn.ts`)이 내는 이벤트(사람의 메시지 · 바뀐 파일 · 브리핑 · 앱의 부름과 화면 · 옛 메모리)는 이 길이
- *    내지 않으므로 견주지 않는다. 승인의 번호는 턴마다 새로 짓고,
- *    「항상 허용」을 둘지는 SDK 의 제안이 정하는데 녹화에는 그 제안이 없어 견주지 않는다. DM 의 더 넓은 쓰기는 허락 DB 가 있어야 해서
+ * ⚠ 커널의 턴(`turns.ts`) · 앱의 턴(`app-turn.ts`)이 내는 이벤트(사람의 메시지 · 바뀐 파일 · 브리핑 · 앱의 호출과 화면 · 옛 메모리)는 이 길이
+ *    내지 않으므로 비교하지 않는다. 승인의 번호는 턴마다 새로 짓고,
+ *    「항상 허용」을 둘지는 SDK 의 제안이 정하는데 녹화에는 그 제안이 없어 비교하지 않는다. DM 의 더 넓은 쓰기는 허락 DB 가 있어야 해서
  *    그 녹화(`20261106-005657.jsonl`)는 쓰지 않는다.
  */
 const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -42,7 +42,7 @@ const recorded = (name: string): ReadonlyArray<RecordingEntry> =>
 
 const KERNEL_ONLY: ReadonlySet<SessionEvent["kind"]> = new Set(["user.said", "files.changed", "channel.briefed", "app.call", "app.widget", "memory.written"]);
 
-/** 견줄 모양. 승인의 번호는 빼고 이벤트의 나머지는 그대로 견준다 */
+/** 견줄 모양. 승인의 번호는 빼고 이벤트의 나머지는 그대로 비교한다 */
 const comparable = (event: SessionEvent): unknown =>
 {
     if (event.kind === "permission.asked")

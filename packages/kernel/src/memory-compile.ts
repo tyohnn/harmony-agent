@@ -24,19 +24,19 @@ import type { CompileOutcome, CompilePlace, Compiler, ReadPlace } from "./memory
  * 백그라운드 정리기(compile, 2026-11-06, Living Brain 의 compile, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
  * 시계(`scheduler.ts`)가 조직마다 호출하고, 기다리는 날것을 몇 개씩 잡아 정리한다.
  *
- * 1. 날것의 청중이 덮는 자리를 선택한다(도메인의 `compileTargets`). 쓸 자리가 없으면 정리할 것이 없다.
- * 2. 자리마다 PROFILE.md(늘 지킬 지시) · MEMORY.md · 메모리 파일의 목록을 읽어 모델에 사실을 뽑게 한다(`Compiler.extract`).
- * 3. 사실을 파일마다 모으고(`planFacts`: 쓸 수 없는 자리는 버리고, 가장 가까운 파일을 선택하거나 새 파일을 만든다), 파일마다 모델이 기존 내용을 지키며
+ * 1. 날것의 청중이 덮는 범위를 선택한다(도메인의 `compileTargets`). 쓸 범위가 없으면 정리할 것이 없다.
+ * 2. 범위마다 PROFILE.md(항상 지킬 지시) · MEMORY.md · 메모리 파일의 목록을 읽어 모델에 사실을 뽑게 한다(`Compiler.extract`).
+ * 3. 사실을 파일마다 모으고(`planFacts`: 쓸 수 없는 범위는 버리고, 가장 가까운 파일을 선택하거나 새 파일을 만든다), 파일마다 모델이 기존 내용을 지키며
  *    고쳐 쓴다(`Compiler.rewrite`). 맞지 않는 주장이 있으면 고치지 않고 충돌로 남긴다(`memory-contest.ts`).
  * 4. 쓰기는 드라이브 API 를 지난다. 쓴 이는 정리기(`compiler_actor`)이고 그 날것의 번호를 적어 버전마다 출처를 따라간다.
  *
  * ⚠ **모델은 포트(`Compiler`) 뒤에 있다.** 실물은 Haiku 5.5(`compiler-anthropic.ts`)이고 테스트는 가짜를 넣는다. 실물 모드가 아니면 시계가 호출하지 않는다.
  * ⚠ **한 날것은 한 번만 잡힌다**(DB 의 `claimCaptures`). 실패하면 세 번까지 다시 기다리고 그다음은 실패로 둔다(`afterFailure`).
- * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
- * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 자리는 팀 · 프로젝트 · DM 뿐이다.
+ * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 몫이라 손대지 않는다.
+ * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 범위는 팀 · 프로젝트 · DM 뿐이다.
  */
 
-/** 자리 하나의 재료. 정리기의 자격으로 드라이브 API 를 호출한다 */
+/** 범위 하나의 재료. 정리기의 자격으로 드라이브 API 를 호출한다 */
 const readPlace = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig): Promise<{ readonly view: CompilePlace; readonly files: ReadonlyArray<CompileFile> }> =>
 {
     const entries = ((await listSpace(place.space, by, config)) ?? []).filter((entry) => entry.shared === undefined);
@@ -50,7 +50,7 @@ const readPlace = async (place: MemoryPlace, by: DriveCaller, config: KernelConf
     };
 };
 
-/** 파일의 날것이면 그 버전의 글. 글이 아니거나 없으면 `undefined` 다 */
+/** 파일의 날것이면 그 버전의 텍스트. 텍스트가 아니거나 없으면 `undefined` 다 */
 const uploadText = async (capture: MemoryCapture, config: KernelConfig): Promise<string | undefined> =>
 {
     if (capture.source.type !== "file")
@@ -65,7 +65,7 @@ const uploadText = async (capture: MemoryCapture, config: KernelConfig): Promise
     return text === null ? undefined : `파일 ${capture.source.path}(버전 ${capture.source.version}):\n\n${text.slice(0, 12_000)}`;
 };
 
-/** 정리할 날것 하나: 쓸 자리와 정리할 글. 쓸 자리나 글이 없으면 `undefined` 다 */
+/** 정리할 날것 하나: 쓸 범위와 정리할 텍스트. 쓸 범위나 텍스트가 없으면 `undefined` 다 */
 interface Prepared
 {
     readonly capture: MemoryCapture;
@@ -90,7 +90,7 @@ const compilerOf = (first: MemoryCapture, also: ReadonlyArray<string> = []): Dri
 const readPlaces = async (targets: ReadonlyArray<MemoryPlace>, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<ReadPlace>> =>
     Promise.all(targets.map(async (place) => ({ place, ...(await readPlace(place, by, config)) })));
 
-/** 날것 하나의 사실. 모델이 낸 사실은 보인 자리의 것만 받는다. 모델이 다른 자리(에이전트 공간 포함)를 선택해도 버린다 */
+/** 날것 하나의 사실. 모델이 낸 사실은 보인 범위의 것만 받는다. 모델이 다른 범위(에이전트 공간 포함)를 선택해도 버린다 */
 const extractFacts = async (prepared: Prepared, read: ReadonlyArray<ReadPlace>, compiler: Compiler): Promise<ReadonlyArray<ExtractedFact>> =>
 {
     const roots = new Set(read.map((each) => each.place.root));
@@ -115,8 +115,8 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 };
 
 /**
- * 함께 정리할 묶음의 키. 같은 배포 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
- * ⚠ 뿌리(`root`)만으로 묶지 않는다. DM 의 뿌리는 사람과 상관없이 `/memories/dm` 이라 두 사람의 날것이 한 묶음이 되면 남의 DM 메모리에 쓴다(12b)
+ * 함께 정리할 그룹의 키. 같은 배포 · 같은 청중이고 쓸 공간이 같은 날것은 한 그룹이다.
+ * ⚠ 뿌리(`root`)만으로 묶지 않는다. DM 의 뿌리는 사람과 상관없이 `/memories/dm` 이라 두 사람의 날것이 한 그룹이 되면 남의 DM 메모리에 쓴다(12b)
  */
 const groupKey = (prepared: Prepared): string =>
     JSON.stringify([prepared.capture.instanceId ?? "", prepared.capture.audience, prepared.targets.map((place) => JSON.stringify([place.root, place.space])).sort()]);
@@ -127,7 +127,7 @@ export const COMPILE_BATCH = 4;
 /**
  * 기다리는 날것을 잡아 정리한다. 정리한 수를 돌려준다. 실패한 날것은 다시 기다리게 하거나 실패로 둔다.
  *
- * ⚠ 같은 묶음(`groupKey`)의 날것은 사실을 날것마다 뽑되 파일마다 한 번에 쓴다(2026-11-12). 뽑기가 실패한 날것만 실패로 두고, 쓰기가 실패하면 그 묶음에서
+ * ⚠ 같은 그룹(`groupKey`)의 날것은 사실을 날것마다 뽑되 파일마다 한 번에 쓴다(2026-11-12). 뽑기가 실패한 날것만 실패로 두고, 쓰기가 실패하면 그 그룹에서
  *    사실을 낸 날것이 모두 실패로 간다(다시 잡히면 함께 다시 쓴다).
  */
 export const compileMemories = async (config: KernelConfig, compiler: Compiler, now: Date = new Date(), limit: number = COMPILE_BATCH): Promise<number> =>

@@ -86,7 +86,7 @@ describe("넣은 팀원의 소개", () =>
         expect(await config.store.listSessions(config.tenantId, { threadIds: introduced.kind === "introduced" ? introduced.ids : [] })).toEqual([]);
     });
 
-    it("팀원이 아닌 배포가 하나라도 있거나 글이 비면 아무것도 올리지 않고, 없는 팀이면 없다고 답한다", async () =>
+    it("팀원이 아닌 배포가 하나라도 있거나 텍스트가 비면 아무것도 올리지 않고, 없는 팀이면 없다고 답한다", async () =>
     {
         const team = await createTeam("빈 소개 팀", config);
         const teamId = team?.id ?? "";

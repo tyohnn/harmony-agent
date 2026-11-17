@@ -1,7 +1,7 @@
 /**
  * 리뷰어의 보고를 `.pr-check/reviews/<리뷰어>.json` 에 남기는 꼴과 그 판정이다. 보고서(`report.mjs`)가 읽는다.
  *
- * 리뷰어는 글로 보고하고, 호출한 쪽이 그 글을 아래 꼴의 JSON 으로 옮겨 `npm run pr:review -- record` 로 남긴다.
+ * 리뷰어는 텍스트로 보고하고, 호출한 쪽이 그 텍스트를 아래 형식의 JSON 으로 옮겨 `npm run pr:review -- record` 로 남긴다.
  *
  *   { "summary": "구조 ✗1 · … · 클린 코드 △1",
  *     "findings": [
@@ -10,7 +10,7 @@
  *         "question": "…할까요?", "options": [{ "label": "고친다", "consequence": "…" }, { "label": "둔다", "consequence": "…" }],
  *         "recommended": 0, "why": "…" } ] }
  *
- * 리뷰어가 볼 것이 없었으면(화면 글이 바뀌지 않았다 등) `{ "notApplicable": "이유" }` 하나만 남긴다. 빈칸으로 두지 않는다.
+ * 리뷰어가 볼 것이 없었으면(화면 문구가 바뀌지 않았다 등) `{ "notApplicable": "이유" }` 하나만 남긴다. 빈칸으로 두지 않는다.
  */
 
 /** 보고서가 아는 리뷰어다. 턴이 보고서의 줄 차례다 */
@@ -18,7 +18,7 @@ export const REVIEWERS = {
     convention: { label: "규약 리뷰어", source: ".claude/agents/convention-reviewer.md" },
     security: { label: "보안 리뷰어", source: ".claude/agents/security-reviewer.md" },
     "security-review": { label: "내장 /security-review", source: "내장 스킬 security-review" },
-    "ux-writing": { label: "화면 글 리뷰어", source: ".claude/agents/ux-writing-reviewer.md" },
+    "ux-writing": { label: "화면 문구 리뷰어", source: ".claude/agents/ux-writing-reviewer.md" },
 };
 
 export const MARKS = ["✗", "△"];

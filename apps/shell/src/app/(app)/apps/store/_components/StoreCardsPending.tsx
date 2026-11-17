@@ -11,7 +11,7 @@ import { ScreenPending } from "@/components/screen/ScreenFrame";
 import { ConnectorTopBar } from "./ConnectorTopBar";
 
 /**
- * 스토어의 카드가 오기 전의 칸. 실제 카드(`StoreCard`)와 같은 틀(2열 · 가로 배치)에 로고 · 이름 · 설명 두 줄 · 만든 곳 · 오른쪽 단추 자리만 막대로 선다. 커넥터 탭과 앱 탭이 함께 쓴다.
+ * 스토어의 카드가 오기 전의 칸. 실제 카드(`StoreCard`)와 같은 프레임(2열 · 가로 배치)에 로고 · 이름 · 설명 두 줄 · 만든 곳 · 오른쪽 버튼 영역만 막대로 선다. 커넥터 탭과 앱 탭이 함께 쓴다.
  */
 export function StoreCardsPending({ label }: { readonly label: string })
 {
@@ -35,7 +35,7 @@ export function StoreCardsPending({ label }: { readonly label: string })
 }
 
 /**
- * 스토어 상세(앱)가 오기 전. 같은 머리에 이름 자리가 막대로, 로고 · 한 줄 정보 · 설명과 본문 칸 자리가 막대로 선다.
+ * 스토어 상세(앱)가 오기 전. 같은 헤더에 이름 영역이 막대로, 로고 · 한 줄 정보 · 설명과 본문 칸 영역이 막대로 선다.
  */
 export function StoreDetailPending()
 {
@@ -54,8 +54,8 @@ export function StoreDetailPending()
 const FIELD_LENGTHS = [8, 12, 6, 7, 20, 9] as const;
 
 /**
- * 커넥터 상세가 오기 전. `ConnectorDetail` 과 같은 틀(위 줄 · 머리 · 구분선 · 본문과 옆 정보 두 칸)에 값 자리만 막대로 선다. 위 줄의 「← 커넥터」 · 「링크 복사」는
- * 값이 필요 없어 그대로 서고, 머리의 이름은 `h1` 의 글꼴 그대로 막대가 된다. 본문의 도구 칩도 같은 3열이라 값이 와도 밀리지 않는다.
+ * 커넥터 상세가 오기 전. `ConnectorDetail` 과 같은 프레임(위 줄 · 헤더 · 구분선 · 본문과 옆 정보 두 칸)에 값 영역만 막대로 선다. 위 줄의 「← 커넥터」 · 「링크 복사」는
+ * 값이 필요 없어 그대로 서고, 헤더의 이름은 `h1` 의 글꼴 그대로 막대가 된다. 본문의 도구 칩도 같은 3열이라 값이 와도 밀리지 않는다.
  */
 export function ConnectorDetailPending()
 {

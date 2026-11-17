@@ -7,7 +7,7 @@ import { verifyHook, type HookHeaders } from "./hooks";
 import { wakeByEvent, type EventResult } from "./wake";
 
 /**
- * 설치한 앱의 MCP Events 를 받는 콜백(8b). 창의 `POST /api/apps/<앱>/events/<구독>` 이 받은 바이트 그대로 넘긴다.
+ * 설치한 앱의 MCP Events 를 받는 콜백(8b). 셸의 `POST /api/apps/<앱>/events/<구독>` 이 받은 바이트 그대로 넘긴다.
  *
  * 턴은 「구독 찾기 → 서명 확인 → 본문 읽기 → 실행하기」다.
  *

@@ -17,11 +17,11 @@ import { publish } from "./outbound";
 import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
 
 /**
- * 실행하기(8단계). 사람이 호출하지 않아도 배포가 세션을 연다. 일정(cron)과 들어오는 웹훅 둘이 실행하고, 「지금 실행」도 같은 길을 지난다.
- * 9단계부터는 앱이 청한 재실행도 시계(`tick`)가 웹훅의 길로 실행한다.
+ * 실행하기(8단계). 사람이 호출하지 않아도 배포가 세션을 연다. 일정(cron)과 들어오는 웹훅 둘이 실행하고, 「지금 실행」도 같은 경로를 지난다.
+ * 9단계부터는 앱이 청한 재실행도 시계(`tick`)가 웹훅 경로로 실행한다.
  *
  * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** DB 가 같은 배포의 같은 예약 시각 · 같은 웹훅 이벤트 번호를 한 번만 받으므로, 실행하는
- *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 번 온 웹훅) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
+ *    쪽이 둘이어도(다시 시작한 개발 서버 · 두 번 온 웹훅) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
  * ⚠ **실행은 세션을 열었는지로 끝난다**(Managed Agents 의 `deployment_run`). 세션이 끝났는지는 그 세션의 이벤트가 말한다.
  * ⚠ 일정과 웹훅이 실행한 실행은 `deployment_run.*` 이벤트를 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
  *    상태를 바꾸면 `deployment.paused` · `unpaused` · `archived` 를 알린다.
@@ -49,7 +49,7 @@ const opened = (started: StartedSession | undefined): RunOutcome => (started ===
  */
 const openWith = async (deployment: Instance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
 {
-    // ⚠ 보관한 에이전트의 배포는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 이유를 바로 말한다
+    // ⚠ 보관한 에이전트의 배포는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 구분해 둬야 화면이 이유를 바로 말한다
     if ((await config.store.getAgent(config.tenantId, deployment.agentId))?.archived === true)
     {
         return { error: ARCHIVED_AGENT };
@@ -197,7 +197,7 @@ const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<Dep
  * 돌려준다.
  *
  * ⚠ 실행하는 쪽이 늦어도 유예(90초) 안의 마지막 시각 하나만 실행된다. 지난 실행은 몰아서 실행하지 않는다.
- * ⚠ 로그인이 들어오기 전이라 이 창의 테넌트 하나만 본다. 여러 테넌트를 실행할 때는 테넌트마다 호출한다.
+ * ⚠ 로그인이 들어오기 전이라 이 셸의 테넌트 하나만 본다. 여러 테넌트를 실행할 때는 테넌트마다 호출한다.
  */
 export const tick = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DeploymentRun>> =>
 {
@@ -396,7 +396,7 @@ export const receiveHook = async (deploymentId: string, request: { readonly head
 /**
  * 배포의 웹훅 비밀. 없으면 만들고, `rotate` 면 새로 만들어 앞의 것을 덮는다. 없는 배포면 `undefined` 다.
  *
- * ⚠ 비밀은 배포의 칸에 싣지 않는다. 배포 목록을 읽는 화면에 비밀이 흘러가지 않게, 사람이 「보기」를 누를 때만 이 함수로 읽는다.
+ * ⚠ 비밀은 배포의 칸에 넣지 않는다. 배포 목록을 읽는 화면에 비밀이 흘러가지 않게, 사람이 「보기」를 누를 때만 이 함수로 읽는다.
  */
 export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | "managed" | undefined> =>
 {
@@ -405,7 +405,7 @@ export const hookSecret = async (id: string, options: { readonly rotate: boolean
         return undefined;
     }
 
-    // ⚠ 하모니는 조직이 실행하는 길을 열지 못한다(2026-11-08). 비밀이 없으면 들어오는 웹훅은 서명을 확인하지 못해 받지 않는다
+    // ⚠ 하모니는 조직이 실행하는 경로를 열지 못한다(2026-11-08). 비밀이 없으면 들어오는 웹훅은 서명을 확인하지 못해 받지 않는다
     if (await isManagedDeployment(id, config))
     {
         return "managed";

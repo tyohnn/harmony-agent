@@ -2,7 +2,7 @@ import { mergeAttributes, Node, type JSONContent, type MarkdownToken, type Markd
 import { Details } from "@tiptap/extension-details";
 
 /**
- * 노션 enhanced markdown 의 블록 둘(토글 · 콜아웃)을 편집기와 글 사이에서 오가게 한다.
+ * 노션 enhanced markdown 의 블록 둘(토글 · 콜아웃)을 편집기와 텍스트 사이에서 오가게 한다.
  *
  * 본문의 꼴은 노션 MCP 가 쓰는 것과 같다(https://developers.notion.com/guides/data-apis/enhanced-markdown).
  *
@@ -18,14 +18,14 @@ import { Details } from "@tiptap/extension-details";
  *
  * ⚠ **안쪽 블록은 탭 하나로 들여 쓴다.** 닫는 태그는 들여 쓰지 않은 줄에서만 찾는다. 그래서 안쪽에 같은 블록이 겹쳐도
  *    (탭이 붙은 `</details>`) 바깥 블록이 일찍 닫히지 않는다.
- * ⚠ **tiptap 의 기본 꼴(`:::details`)은 쓰지 않는다.** Claude 와 노션이 읽는 글이 이 꼴이라 저장도 이 꼴로 한다.
+ * ⚠ **tiptap 의 기본 꼴(`:::details`)은 쓰지 않는다.** Claude 와 노션이 읽는 텍스트가 이 꼴이라 저장도 이 꼴로 한다.
  */
 
 /** 한 줄에서 여는 태그의 속성을 읽는다. `icon="💡" color="gray_bg"` 꼴이다 */
 const attributesOf = (source: string): Record<string, string> =>
     Object.fromEntries([...source.matchAll(/([\w-]+)="([^"]*)"/g)].map((match) => [match[1] ?? "", match[2] ?? ""]));
 
-/** 들여 쓴 안쪽에서 탭 하나(또는 공백 넷까지)를 걷는다 */
+/** 들여 쓴 안쪽에서 탭 하나(또는 공백 넷까지)를 제거한다 */
 const dedent = (lines: ReadonlyArray<string>): string =>
     lines.map((line) => line.replace(/^(\t| {1,4})/, "")).join("\n");
 
@@ -37,7 +37,7 @@ interface Enclosed
 {
     /** 이 블록이 차지한 원문(닫는 줄까지) */
     readonly raw: string;
-    /** 여는 줄에서 여는 태그 뒤에 남은 글 */
+    /** 여는 줄에서 여는 태그 뒤에 남은 텍스트 */
     readonly rest: string;
     readonly attributes: Record<string, string>;
     /** 안쪽 줄. 들여쓰기를 걷기 전이다 */
@@ -46,7 +46,7 @@ interface Enclosed
 
 /**
  * `<tag …>` 로 시작해 들여 쓰지 않은 `</tag>` 줄에서 끝나는 블록을 떼어 낸다. 맞지 않으면 `null` 이다.
- * 여는 줄 안에서 닫히는 꼴(`<callout icon="💡">글</callout>`)도 받는다.
+ * 여는 줄 안에서 닫히는 꼴(`<callout icon="💡">텍스트</callout>`)도 받는다.
  */
 const enclosed = (src: string, tag: string): Enclosed | null =>
 {
@@ -120,7 +120,7 @@ const detailsTokenizer: MarkdownTokenizer = {
 const paragraph = (content: Array<JSONContent> = []): JSONContent => ({ type: "paragraph", content });
 
 /**
- * 토글. tiptap 의 `Details` 에 노션의 꼴만 입힌다. 열고 닫는 단추와 안쪽 자리는 그 확장의 것을 그대로 쓴다.
+ * 토글. tiptap 의 `Details` 에 노션의 꼴만 입힌다. 열고 닫는 버튼과 안쪽 위치는 그 확장의 것을 그대로 쓴다.
  */
 export const NotionDetails = Details.extend({
     markdownTokenizer: detailsTokenizer,

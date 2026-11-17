@@ -23,7 +23,7 @@ describe("splitTags", () =>
 
 describe("mergeTags", () =>
 {
-    it("이미 있는 것은 중복으로 가른다", () =>
+    it("이미 있는 것은 중복으로 구분한다", () =>
     {
         const result = mergeTags(["a"], ["a", "b"]);
 

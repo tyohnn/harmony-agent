@@ -49,10 +49,10 @@ import { connectedAccount } from "./account";
  *
  * ⚠ **진행 중인 흐름(state · code_verifier · 적어 둔 issuer)은 봉인해 금고의 줄(`pending`)에 둔다.** 서버리스로 배포하면 콜백을 받는 함수가
  *    시작한 함수와 다를 수 있어서 프로세스의 메모리에 두지 않는다. 흐름은 10분 뒤에 끝난다.
- * ⚠ **issuer 는 발견에서 검사를 지난 메타데이터의 것을 적는다.** 콜백의 `iss` 를 그것과 견주어 다른 인가 서버가 끼어든 응답(mix-up)을 버린다.
+ * ⚠ **issuer 는 발견에서 검사를 지난 메타데이터의 것을 적는다.** 콜백의 `iss` 를 그것과 비교해 다른 인가 서버가 끼어든 응답(mix-up)을 버린다.
  * ⚠ **연결은 주인(`holder`) 하나의 줄을 맺는다.** 사람의 줄은 그 사람만, 조직 공개 줄은 소유자만, 비공개 채널의 줄은 그 채널의 사람 구성원만
  *    맺고 끊는다(도메인의 `canConnectHolder`). 콜백은 주인을 모르므로 그 앱의 진행 중인 흐름 가운데 state 가 맞는 줄을 찾고, 그 줄의 주인을 다시 판정한다.
- * ⚠ 사람의 줄을 맺을 때 인가 서버가 `openid` 를 알리면 함께 청해 ID 토큰의 `sub` 를 줄에 적는다(`subject`). 채널의 증서가 구성원을 이 값으로 싣는다.
+ * ⚠ 사람의 줄을 맺을 때 인가 서버가 `openid` 를 알리면 함께 청해 ID 토큰의 `sub` 를 줄에 적는다(`subject`). 채널의 증서가 구성원을 이 값으로 나타낸다.
  * ⚠ **전송은 열려 있어도 도구가 `securitySchemes` 로 `oauth2` 를 적었으면 연결할 것이 있는 앱이다(ChatGPT 의 섞인 인증).** 두드림이 401 이
  *    아니면 도구 목록을 읽어 보고, `oauth2` 도구가 있으면 도전 없이 보호 자원 메타데이터의 잘 알려진 주소로 발견을 잇는다. 처음 청할 범위는
  *    도구들이 적은 범위다.
@@ -71,10 +71,10 @@ const openPending = (keys: ReadonlyArray<Buffer>, credential: AppCredential, ten
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
 
-/** 앱의 콜백 주소. 창의 라우트 `GET /api/apps/[id]/oauth/callback` 과 같아야 한다 */
+/** 앱의 콜백 주소. 셸의 라우트 `GET /api/apps/[id]/oauth/callback` 과 같아야 한다 */
 export const oauthCallbackUrl = (appId: string): string => `${publicUrl()}/api/apps/${encodeURIComponent(appId)}/oauth/callback`;
 
-/** 우리 창의 CIMD 문서가 서는 주소. 창의 라우트 `GET /oauth/client-metadata.json` 과 같아야 한다 */
+/** 우리 셸의 CIMD 문서가 서는 주소. 셸의 라우트 `GET /oauth/client-metadata.json` 과 같아야 한다 */
 export const clientMetadataUrl = (): string => `${publicUrl()}/oauth/client-metadata.json`;
 
 /**
@@ -225,7 +225,7 @@ const withoutPending = (config: KernelConfig, credential: AppCredential, now: Da
  * 콜백이 이을 흐름. 그 앱의 주인마다의 진행 중인 흐름 가운데 state 가 같은 것이고, 흐름이 하나뿐이면 state 가 달라도 그것을 돌려준다(그러면
  * `readCallback` 이 state 가 어긋났다고 답하고 흐름은 삭제하지 않는다). 없으면 `undefined` 다.
  *
- * ⚠ 주인을 콜백 주소나 state 에 싣지 않는다. 콜백 주소는 인가 서버에 등록한 그대로여야 하고, state 에 사람의 번호를 실으면 인가 서버에 드러난다.
+ * ⚠ 주인을 콜백 주소나 state 에 담지 않는다. 콜백 주소는 인가 서버에 등록한 그대로여야 하고, state 에 사람의 번호를 담으면 인가 서버에 드러난다.
  */
 const pendingFlowFor = async (appId: string, state: string | undefined, keys: ReadonlyArray<Buffer>, config: KernelConfig): Promise<{ readonly credential: AppCredential; readonly flow: PendingFlow } | undefined> =>
 {
@@ -413,7 +413,7 @@ export const appConnection = async (app: AppManifest, holder: CredentialHolder, 
         return { ...view, ...about, protected: true, methods };
     }
 
-    // ⚠ 키를 받는 커넥터는 두드리지 않고 지켜지는 것으로 본다. 서버에 닿지 않아도 사람이 키를 넣을 자리가 서야 한다
+    // ⚠ 키를 받는 커넥터는 두드리지 않고 지켜지는 것으로 본다. 서버에 닿지 않아도 사람이 키를 넣을 곳이 서야 한다
     const probed = methods.includes("api_key") ? undefined : await probe(app.server.url);
 
     return { ...view, ...about, protected: probed === undefined || probed.status === 401 || (probed.status !== 0 && protectedByTools(await appTools(app, config))), methods };

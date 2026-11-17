@@ -29,7 +29,7 @@ export type AnalyticsView = typeof AnalyticsView.Type;
 export const failureRate = (failed: number, total: number): string =>
     total === 0 ? "—" : `${Math.round((failed / total) * 1000) / 10}%`;
 
-/** 날짜(`YYYY-MM-DD`)를 축의 짧은 글(`11.6`)로 */
+/** 날짜(`YYYY-MM-DD`)를 축의 짧은 텍스트(`11.6`)로 */
 export const shortDay = (day: string): string =>
 {
     const [, month, date] = day.split("-");

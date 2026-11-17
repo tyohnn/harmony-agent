@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { channelKey, channelOfKey, clipTokens, localDay, localTime, rhythmOf, roughTokens, threadTitle } from "./channel-memory";
 
 /**
- * 채널의 글과 시각. 어림 토큰, 채널의 글, 스레드의 제목, 시각을 적는 시간대.
+ * 채널 표기와 시각. 추정 토큰, 채널 표기, 스레드의 제목, 시각을 적는 시간대.
  */
-describe("어림 토큰", () =>
+describe("추정 토큰", () =>
 {
     it("한글은 한 글자에 1.5, 영문과 숫자는 0.3, 빈칸 · 부호 · 줄바꿈은 0.6 으로 넉넉히 세고 올림한다", () =>
     {
@@ -15,14 +15,14 @@ describe("어림 토큰", () =>
         expect(roughTokens("a b\n")).toBe(2);
     });
 
-    it("자르면 상한을 넘지 않는 가장 긴 앞부분이 남고, 상한 안의 글은 그대로다", () =>
+    it("자르면 상한을 넘지 않는 가장 긴 앞부분이 남고, 상한 안의 텍스트는 그대로다", () =>
     {
         expect(clipTokens("가나다라마", 5)).toBe("가나다");
         expect(clipTokens("짧은 글", 100)).toBe("짧은 글");
     });
 });
 
-describe("채널의 글과 경로", () =>
+describe("채널 표기와 경로", () =>
 {
     it("채널은 드라이브의 공간 번호와 같은 꼴(team:<번호> · project:<번호>)로 주고받고, 꼴이 틀리면 채널이 아니다", () =>
     {
@@ -64,7 +64,7 @@ describe("날짜와 채널의 설정", () =>
         expect(rhythmOf(JSON.stringify({ daily: null }))).toEqual({ timezone: "Asia/Seoul" });
     });
 
-    it("읽지 못하는 설정이나 틀린 시간대는 기본값으로 실행되고 그 이유를 싣는다. 사람이 파일을 잘못 고쳐도 일지가 멈추지 않는다", () =>
+    it("읽지 못하는 설정이나 틀린 시간대는 기본값으로 실행되고 그 이유를 담는다. 사람이 파일을 잘못 고쳐도 일지가 멈추지 않는다", () =>
     {
         expect(rhythmOf("{")).toMatchObject({ timezone: "Asia/Seoul", issue: expect.stringContaining("기본값") });
         expect(rhythmOf(JSON.stringify({ timezone: "Mars/Olympus" }))).toMatchObject({ timezone: "Asia/Seoul", issue: expect.stringContaining("시간대") });

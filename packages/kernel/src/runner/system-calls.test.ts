@@ -16,7 +16,7 @@ import { inlineHost } from "./host";
 
 /**
  * 서버가 `os` 창구의 DB 에 알리는 시스템 도구의 호출(`system-tools/remote.ts`). 훅 · 승인의 질문을 받았을 때 무엇을 적고 붙들고 삭제하는지,
- * 그 쓰기가 끝난 뒤에 답을 보내는지를 가짜 SDK 로 모델 없이 잰다.
+ * 그 쓰기가 끝난 뒤에 답을 보내는지를 가짜 SDK 로 모델 없이 확인한다.
  */
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-system-calls-"));
@@ -99,7 +99,7 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
         expect(log).toEqual(["expect tu2 mcp__os__drive_write {\"path\":\"tu2\"}", "hold tu2", "clear tu2"]);
     });
 
-    it("늘 묻기로 답한 호출은 처음부터 붙든 채로 적는다. 적고 나서 붙드는 사이의 틈이 없다", async () =>
+    it("항상 묻기로 답한 호출은 처음부터 붙든 채로 적는다. 적고 나서 붙드는 사이의 틈이 없다", async () =>
     {
         const log: Array<string> = [];
         const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: [], disallowedTools: [], alwaysAsk: ["mcp__os__drive_write"], hooks: {}, mcpServers: {} };

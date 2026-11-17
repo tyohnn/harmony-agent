@@ -5,7 +5,7 @@ import type { Identity } from "@os-playground/agents";
 import type { CookieJar, SetCookie } from "./cookies";
 
 /**
- * Supabase 어댑터(12단계). 배포한 창이 쓴다. 브라우저의 `@supabase/ssr` 이 남긴 세션 쿠키에서 접근 토큰(JWT)을 꺼내 프로젝트의 JWKS 로
+ * Supabase 어댑터(12단계). 배포한 셸이 쓴다. 브라우저의 `@supabase/ssr` 이 남긴 세션 쿠키에서 접근 토큰(JWT)을 꺼내 프로젝트의 JWKS 로
  * 확인한다. GoTrue 를 호출하지 않는다.
  *
  * | 변수 | 뜻 |
@@ -107,7 +107,7 @@ interface Keys
 /**
  * JWT 하나를 확인한다. 맞으면 사람이고, 무엇이든 어긋나면 `undefined` 다.
  *
- * ⚠ 키는 `kid` 로 선택하고, 키에 `alg` 가 적혀 있으면 머리의 `alg` 와 같아야 한다.
+ * ⚠ 키는 `kid` 로 선택하고, 키에 `alg` 가 적혀 있으면 헤더의 `alg` 와 같아야 한다.
  */
 export const verifyAccessToken = (token: string, keys: ReadonlyArray<Record<string, unknown>>, issuer: string, now: Date): Identity | undefined =>
 {

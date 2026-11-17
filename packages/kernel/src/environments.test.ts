@@ -10,7 +10,7 @@ import { tempRoot } from "./testing/root";
 import { setDeploymentStatus } from "./wake";
 
 /**
- * 환경과 배포의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). DB 는 메모리 DB 이고, 세션은 녹화 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
+ * 환경과 배포의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). DB 는 메모리 DB 이고, 세션은 녹화 없이 열어 곧 멈춘다. 이 테스트가 확인하는 것은
  * 세션의 턴이 아니라 세션과 배포가 적는 환경이다.
  */
 const temp = tempRoot("kernel-environments-");
@@ -61,7 +61,7 @@ describe("환경", () =>
         expect((await listEnvironments(config))[0]?.id).toBe(first.id);
     });
 
-    it("검사에 걸리는 환경은 만들지도 고치지도 않고 고칠 곳을 돌려주며, 이름과 설명의 앞뒤 빈칸은 걷는다", async () =>
+    it("검사에 걸리는 환경은 만들지도 고치지도 않고 고칠 곳을 돌려주며, 이름과 설명의 앞뒤 빈칸은 제거한다", async () =>
     {
         const invalid = await createEnvironment({ ...draft("패키지"), config: { type: "cloud", packages: { pip: ["pandas"] }, networking: { type: "limited" } } }, config);
         const saved = await createEnvironment({ ...draft("  분석  "), description: "  " }, config);
@@ -99,7 +99,7 @@ describe("환경", () =>
         expect(await updateEnvironment(environmentId, draft("되살리기"), config)).toBe("archived");
     });
 
-    it("배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을, 배포 없는 세션은 조직의 기본 환경을 기록한다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
+    it("배포가 연 세션은 그 배포의 컴퓨터가 실행된 환경을, 배포 없는 세션은 조직의 기본 환경을 기록한다. 배포의 환경을 바꿔도 다시 시작하기 전에는 옛 환경을, 다시 시작한 뒤에는 새 환경을 기록한다", async () =>
     {
         const environmentId = await made("세션의 환경");
         const deployment = await deploy("세션을 여는 배포", environmentId);
@@ -156,7 +156,7 @@ describe("배포의 컴퓨터", () =>
         expect(view?.drift).toBe("current");
     });
 
-    it("환경을 고치면 배포의 컴퓨터는 옛 설정이 되어 바뀐 자리를 알리고, 새 설정으로 다시 띄우면 지금 설정이 된다", async () =>
+    it("환경을 고치면 배포의 컴퓨터는 옛 설정이 되어 바뀐 부분을 알리고, 새 설정으로 다시 시작하면 지금 설정이 된다", async () =>
     {
         const environmentId = await made("고칠 환경");
         const deployment = await deploy("옛 설정", environmentId);
@@ -172,7 +172,7 @@ describe("배포의 컴퓨터", () =>
         expect(await computerView(deployment, config)).toMatchObject({ drift: "current", changed: [] });
     });
 
-    it("배포가 가리키는 환경을 바꾸면 컴퓨터는 다시 뜨기 전까지 옛 환경이고, 보관한 환경으로는 바꾸지 않는다", async () =>
+    it("배포가 가리키는 환경을 바꾸면 컴퓨터는 다시 시작하기 전까지 옛 환경이고, 보관한 환경으로는 바꾸지 않는다", async () =>
     {
         const first = await made("처음 환경");
         const next = await made("다음 환경");
@@ -187,7 +187,7 @@ describe("배포의 컴퓨터", () =>
         expect(await computerView(deployment, config)).toMatchObject({ drift: "moved", environment: { id: next }, computer: { environmentId: first } });
     });
 
-    it("배포를 보관하면 그 컴퓨터를 멈추고, 멈춘 컴퓨터를 다시 세우면 뜬 설정 그대로 이어 쓴다", async () =>
+    it("배포를 보관하면 그 컴퓨터를 멈추고, 멈춘 컴퓨터를 다시 세우면 실행된 설정 그대로 이어 쓴다", async () =>
     {
         const calls: Array<string> = [];
         const host: ComputerHost = {

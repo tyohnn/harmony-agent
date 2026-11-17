@@ -32,7 +32,7 @@ export const RESULT: Readonly<Record<DeploymentRunRow["status"], { readonly labe
     failed: { label: "실패", tone: "danger" },
 };
 
-/** 화면에 보이는 실행 번호. DB 의 번호(UUID)에서 하이픈을 걷고 24자만 남겨 `drun_` 을 붙인다 */
+/** 화면에 보이는 실행 번호. DB 의 번호(UUID)에서 하이픈을 제거하고 24자만 남겨 `drun_` 을 붙인다 */
 export const runDisplayId = (id: string): string => `drun_${id.replace(/-/g, "").slice(0, 24)}`;
 
 export interface RunFilters

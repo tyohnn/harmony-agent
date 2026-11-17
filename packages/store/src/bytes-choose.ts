@@ -6,7 +6,7 @@ import { localBytes } from "./bytes-local";
 import { supabaseBytes } from "./bytes-supabase";
 
 /**
- * 바이트 저장소 선택하기. 창이 서버가 뜰 때 한 번 호출하고(`apps/shell/src/instrumentation.ts`), 옮기는 스크립트도 같은 것을 호출한다.
+ * 바이트 저장소 선택하기. 셸이 서버가 실행될 때 한 번 호출하고(`apps/shell/src/instrumentation.ts`), 옮기는 스크립트도 같은 것을 호출한다.
  *
  * | 변수 | 뜻 |
  * |---|---|

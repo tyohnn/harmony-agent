@@ -11,7 +11,7 @@ export type EnvironmentLedger = Pick<
 
 /**
  * 메모리 DB 의 환경과 배포의 컴퓨터(13단계). 배포 · 세션이 환경을 가리키는 규칙(그 테넌트의 보관하지 않은 환경)은 `memory-store.ts` 의 고용 ·
- * 세션 열기와 `memory-deployments.ts` 의 고침이 이 파일의 `usableEnvironment` 로 지킨다.
+ * 세션 열기와 `memory-deployments.ts` 의 수정이 이 파일의 `usableEnvironment` 로 지킨다.
  *
  * ⚠ 기본 환경은 조직마다 하나다. Postgres 의 부분 유일 색인 `(tenant_id) where is_default` 와 같은 규칙이다.
  * ⚠ 컴퓨터는 배포 번호가 키라 배포마다 한 줄이다. 배포를 삭제하는 연산은 아직 없다.
@@ -52,7 +52,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
 {
     const defaultOf = (tenantId: string): Environment | undefined => Object.values(state.environments).find((row) => row.tenantId === tenantId && row.isDefault);
 
-    /** 봉인한 비밀은 환경의 줄과 따로 둔다. 환경을 읽는 길은 이름만 든 모양(`secretsView`)을 싣는다 */
+    /** 봉인한 비밀은 환경의 줄과 따로 둔다. 환경을 읽는 경로는 이름만 든 모양(`secretsView`)을 담는다 */
     const keepSecrets = (id: string, secrets: NewEnvironment["sealedSecrets"]): Environment["secrets"] =>
     {
         if (secrets !== undefined)

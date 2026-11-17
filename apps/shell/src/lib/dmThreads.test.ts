@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dmKindOf, repliesByTurn, threadGroups, threadOfCall, type DmThreadRow } from "./dmThreads";
 
 /**
- * DM 스레드의 화면 규칙(2026-11-08). 오른쪽 「스레드」 사이드 패널의 묶음, 본문에 끼우는 스레드 카드와 「n 답글」.
+ * DM 스레드의 화면 규칙(2026-11-08). 오른쪽 「스레드」 사이드 패널의 그룹, 본문에 끼우는 스레드 카드와 「n 답글」.
  */
 const row = (id: string, change: Partial<DmThreadRow>): DmThreadRow => ({
     id,
@@ -17,7 +17,7 @@ const row = (id: string, change: Partial<DmThreadRow>): DmThreadRow => ({
     ...change,
 });
 
-describe("「스레드」 사이드 패널의 묶음", () =>
+describe("「스레드」 사이드 패널의 그룹", () =>
 {
     it("스레드는 내 답변 대기 중 · 진행 중 · 해결됨으로 나뉜다. 승인을 기다리는 스레드와 답을 마친 스레드는 내 답변 대기 중이다", () =>
     {
@@ -33,7 +33,7 @@ describe("「스레드」 사이드 패널의 묶음", () =>
         expect(threadGroups([row("a", { done: true, status: "running" })]).done.map((thread) => thread.id)).toEqual(["a"]);
     });
 
-    it("묶음 안에서는 마지막으로 움직인 것이 먼저다", () =>
+    it("그룹 안에서는 마지막으로 움직인 것이 먼저다", () =>
     {
         const groups = threadGroups([row("old", { updatedAt: "2026-11-08T08:00:00.000Z" }), row("new", { updatedAt: "2026-11-08T10:00:00.000Z" })]);
 
@@ -61,7 +61,7 @@ describe("본문에 끼우는 스레드", () =>
     });
 });
 
-describe("세션 화면이 가리는 DM 의 갈래", () =>
+describe("세션 화면이 가리는 DM 의 종류", () =>
 {
     it("세션 요약의 dm 이면 DM, dmThread 면 그 DM 의 스레드, 그 밖은 아니다", () =>
     {

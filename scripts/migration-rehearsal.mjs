@@ -4,12 +4,12 @@
  * 데이터가 든 DB 에 이번 PR 의 마이그레이션을 미리 부어 보는 리허설이다. `pr:check` 의 「리허설」 칸이 이것을 호출하고,
  * 혼자 호출할 수도 있다.
  *
- *   node scripts/migration-rehearsal.mjs                 # 스냅샷이 낡았으면 새로 뜨고 리허설을 실행한다
- *   node scripts/migration-rehearsal.mjs --refresh       # 스냅샷을 새로 뜬다
+ *   node scripts/migration-rehearsal.mjs                 # 스냅샷이 낡았으면 새로 받고 리허설을 실행한다
+ *   node scripts/migration-rehearsal.mjs --refresh       # 스냅샷을 새로 받는다
  *   node scripts/migration-rehearsal.mjs --keep          # 끝난 뒤 리허설 DB 를 삭제하지 않는다(손으로 들여다볼 때)
  *
- * 왜 있나. 마이그레이션을 `supabase start` 의 빈 DB 에서만 재면, 마이그레이션 밖에서 생긴 뷰 · 행이 칸 삭제나 제약을 막는 일을
- * 반영 날에야 만난다. Supabase 브랜치는 데이터를 복사하지 않으므로 그 길로도 잡히지 않는다.
+ * 왜 있나. 마이그레이션을 `supabase start` 의 빈 DB 에서만 테스트하면, 마이그레이션 밖에서 생긴 뷰 · 행이 칸 삭제나 제약을 막는 일을
+ * 반영 날에야 만난다. Supabase 브랜치는 데이터를 복사하지 않으므로 그 방법으로도 잡히지 않는다.
  *
  * 쓰려면 `pr-check.config.mjs` 의 `rehearsal` 에 원격 ref 를 적는다. 비어 있으면 pr:check 의 칸은 「이 저장소는 쓰지 않음」이다.
  *
@@ -17,16 +17,16 @@
  *
  *   1. 스냅샷   원격 DB(`rehearsal.projectRef`)의 행을 표마다 받아 개인정보를 가린 뒤 저장소 밖(`~/.cache/os-playground-rehearsal`)에
  *              둔다. 클라우드 컨테이너는 5432 로 나가지 못하므로 pg_dump 대신 Management API 의 읽기 전용 SQL 창구로 받는다.
- *              뜬 지 24시간이 지났거나 원격의 마이그레이션 DB 가 바뀌었으면 다시 뜬다
+ *              받은 지 24시간이 지났거나 원격의 마이그레이션 DB 가 바뀌었으면 다시 받는다
  *   2. 바탕     로컬 스택의 Postgres 안에 시드 DB(`postgres`)와 다른 데이터베이스 `rehearsal` 을 세운다. Supabase 가 깔아 두는
- *              auth · storage 는 시드 DB 에서 모양만 떠 오고, 원격의 DB 에 있는 마이그레이션을 차례로 붓고, 마이그레이션
+ *              auth · storage 는 시드 DB 에서 모양만 가져오고, 원격의 DB 에 있는 마이그레이션을 차례로 붓고, 마이그레이션
  *              밖에서 원격에 생긴 표 · 뷰 · 함수(drift)를 모양만 세운 다음 가린 행을 붓는다
  *   3. 리허설   원격의 DB 에 없는 마이그레이션만 파일마다 한 트랜잭션으로 붓는다. 막히면 파일 · 줄 · 그 SQL 문 · 원인을 적는다
  *   4. 두 단계 삭제 규칙  이번 PR 의 마이그레이션이 칸을 삭제하거나 이름을 바꾸는데 직전 코드(base 브랜치)가 그 칸을 읽고
  *              있었으면 경고한다. 칸을 빨갛게 만들지 않는다
  *
- * ⚠ **가린 값이라도 스냅샷을 저장소 · PR · 아티팩트에 올리지 않는다.** 가리기는 받아 오는 프로세스 안에서 디스크에 쓰기 전에
- *    하고, 가린 값을 만드는 키(salt)는 스냅샷마다 새로 뽑아 어디에도 남기지 않는다. 원래 값은 디스크에 닿지 않는다.
+ * ⚠ **마스킹한 값이라도 스냅샷을 저장소 · PR · 아티팩트에 올리지 않는다.** 마스킹은 받아 오는 프로세스 안에서 디스크에 쓰기 전에
+ *    하고, 마스킹한 값을 만드는 키(salt)는 스냅샷마다 새로 뽑아 어디에도 남기지 않는다. 원래 값은 디스크에 닿지 않는다.
  * ⚠ **`rehearsal.structureOnlySchemas` 의 스키마는 행을 받지 않고 모양만 세운다.** 너무 크거나 가리지 않은 원본을 담은
  *    스키마를 적는다. 뷰가 칸 삭제를 막는 데는 모양만 있으면 된다.
  * ⚠ **역할(role)은 클러스터에 하나다.** 시드 DB 가 이미 만든 역할을 마이그레이션이 가드 없이 `create role` 하면 둘째 DB 에서
@@ -65,7 +65,7 @@ export * from "./migration-rehearsal/sql.mjs";
  * 리허설 전체. `ownFiles` 는 이번 PR 이 더하거나 고친 마이그레이션 파일 이름이다. 두 단계 삭제 경고는 그 파일만 본다.
  * 돌려주는 것은 `{ state, detail, report }` 이고 `report` 는 표 아래에 붙일 마크다운이다.
  *
- * 지난 일을 다시 재 볼 때 쓰는 손잡이가 셋 있다. pr:check 는 쓰지 않는다.
+ * 지난 일을 다시 확인해 볼 때 쓰는 핸들이 셋 있다. pr:check 는 쓰지 않는다.
  *
  *   until        이 버전부터는 원격이 아직 붓지 않은 것으로 본다
  *   skip         붓지 않고 건너뛸 파일
@@ -86,11 +86,11 @@ export const rehearse = async ({ base = (config.baseBranch ?? "origin/main"), ow
 
     if (refresh || !snapshotFresh(meta, Date.now(), ledgerHash(ledger)))
     {
-        log("리허설: 원격의 스냅샷을 새로 뜹니다");
+        log("리허설: 원격의 스냅샷을 새로 받습니다");
         meta = takeSnapshot(ledger, log);
     }
 
-    // 두 단계 삭제 규칙은 DB 없이 잴 수 있어 먼저 본다
+    // 두 단계 삭제 규칙은 DB 없이 확인할 수 있어 먼저 본다
     const search = gitSearch(base);
 
     for (const file of ownFiles.filter((name) => plan.pending.includes(name)))
@@ -110,7 +110,7 @@ export const rehearse = async ({ base = (config.baseBranch ?? "origin/main"), ow
             if (readers.length > 0)
             {
                 const shown = readers.slice(0, 5).map((reader) => `\`${reader}\``).join(", ");
-                warnings.push(`${file}:${change.line} \`${change.kind}\` ${target}. 직전 코드(${base})가 읽는 자리 ${readers.length}곳: ${shown}${readers.length > 5 ? " 외" : ""}. 두 단계 삭제 규칙(코드가 안 읽게 바꿔 배포 → 다음 반영에서 지움)`);
+                warnings.push(`${file}:${change.line} \`${change.kind}\` ${target}. 직전 코드(${base})가 읽는 곳 ${readers.length}곳: ${shown}${readers.length > 5 ? " 외" : ""}. 두 단계 삭제 규칙(코드가 안 읽게 바꿔 배포 → 다음 반영에서 지움)`);
             }
         }
     }
@@ -165,7 +165,7 @@ const rehearseOnBase = async ({ container, files, ledger, plan, meta, until, bef
     replayLedger(container, plan.replay);
 
     const objects = JSON.parse(readFileSync(join(cacheDir(), "objects.json"), "utf8"));
-    // 지난 일을 다시 잴 때는 그 뒤의 마이그레이션이 만든 것까지 원격에 이미 있으므로, 마이그레이션이 손대지 않는 스키마의 것만 세운다
+    // 지난 일을 다시 확인할 때는 그 뒤의 마이그레이션이 만든 것까지 원격에 이미 있으므로, 마이그레이션이 손대지 않는 스키마의 것만 세운다
     const drift = driftObjects(until === null ? objects : objects.filter((object) => STRUCTURE_ONLY_SCHEMAS.has(object.schema)),
         localObjects(container));
     const driftFailed = buildDrift(container, drift.missing);
@@ -199,8 +199,8 @@ const rehearseOnBase = async ({ container, files, ledger, plan, meta, until, bef
         }
     }
 
-    // 이미 머지된 남의 파일이 막히면 그 파일을 건너뛰고 이번 PR 의 파일까지 마저 잰다. 거기서 멈추면 이 PR 의 마이그레이션을
-    // 하나도 재지 않은 채 칸이 「남의 빨강」으로 끝나 초록과 다르지 않게 읽힌다
+    // 이미 머지된 남의 파일이 막히면 그 파일을 건너뛰고 이번 PR 의 파일까지 마저 확인한다. 거기서 멈추면 이 PR 의 마이그레이션을
+    // 하나도 확인하지 않은 채 칸이 「남의 빨강」으로 끝나 초록과 다르지 않게 읽힌다
     const foreign = [];
     const applied = [];
     let own = null;
@@ -261,8 +261,8 @@ const warningReport = (warnings) =>
     (warnings.length === 0 ? "" : `\n경고 ${warnings.length}개(칸을 빨갛게 만들지 않음)\n${warnings.map((warning) => `- ${warning}`).join("\n")}`);
 
 /**
- * pr:check 의 「리허설」 칸. 마이그레이션을 고치지 않은 PR 은 원격에 붓는 것이 없어 잴 것이 없다. 이미 머지된 남의
- * 마이그레이션만 막혔으면 이 PR 의 빨강이 아니므로 「남의 빨강」으로 적는다. 리허설은 그 파일을 건너뛰고 이 PR 의 파일까지 잰다
+ * pr:check 의 「리허설」 칸. 마이그레이션을 고치지 않은 PR 은 원격에 붓는 것이 없어 확인할 것이 없다. 이미 머지된 남의
+ * 마이그레이션만 막혔으면 이 PR 의 빨강이 아니므로 「남의 빨강」으로 적는다. 리허설은 그 파일을 건너뛰고 이 PR 의 파일까지 확인한다
  */
 export const rehearsalCheck = async (base, changed) =>
 {

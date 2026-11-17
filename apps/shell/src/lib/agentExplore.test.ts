@@ -36,7 +36,7 @@ describe("에이전트 탐색", () =>
         expect(items.filter((item) => matchesExplore(item, "  ")).length).toBe(items.length);
     });
 
-    it("「전체」는 줄이 있는 갈래마다 한 묶음이고 묶음마다 정한 줄까지만 보이며, 넘치면 더 있다고 알린다", () =>
+    it("「전체」는 줄이 있는 종류마다 한 그룹이고 그룹마다 정한 줄까지만 보이며, 넘치면 더 있다고 알린다", () =>
     {
         const sections = exploreSections(exploreItems(agents, templates), "all", 2);
 
@@ -49,14 +49,14 @@ describe("에이전트 탐색", () =>
         ]);
     });
 
-    it("「전체」의 「우리 조직」은 에이전트가 없어도 선다 — 읽는 동안의 자리가 다 읽은 뒤에도 같다", () =>
+    it("「전체」의 「우리 조직」은 에이전트가 없어도 선다 — 읽는 동안의 위치가 다 읽은 뒤에도 같다", () =>
     {
         expect(exploreSections(exploreItems([], templates), "all").map((section) => [section.label, section.items.length])).toEqual([
             ["우리 조직", 0], ["개발", 2], ["문서", 1], ["운영", 1], ["리서치", 1],
         ]);
     });
 
-    it("갈래를 선택하면 그 갈래 한 패키지에 줄을 모두 보이고, 줄이 없어도 묶음은 선다", () =>
+    it("종류를 선택하면 그 종류 한 그룹에 줄을 모두 보이고, 줄이 없어도 그룹은 선다", () =>
     {
         expect(exploreSections(exploreItems(agents, templates), "org", 2).map((section) => [section.label, section.items.length, section.more])).toEqual([["우리 조직", 3, false]]);
         expect(exploreSections(exploreItems([], templates), "org").map((section) => section.items.length)).toEqual([0]);

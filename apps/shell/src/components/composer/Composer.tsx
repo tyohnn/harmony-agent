@@ -23,14 +23,14 @@ import type { TogglesHandle } from "./useToggles";
 /**
  * 입력칸. 실물 클로드 코드 앱의 입력칸을 따른다(화면 사진, 2026-11-04).
  *
- * - 위: 붙인 그림 · 파일 · 발췌. 각각 빼는 단추가 있다
- * - 가운데 줄: 「+」 메뉴 · 글 · (실행되는 동안) 멈춤 ■ 또는 보내기 ↵ · 받아쓰기. 보낼 것이 없으면 ↵ 는 서지 않는다
+ * - 위: 붙인 그림 · 파일 · 발췌. 각각 빼는 버튼이 있다
+ * - 가운데 줄: 「+」 메뉴 · 텍스트 · (실행되는 동안) 멈춤 ■ 또는 보내기 ↵ · 받아쓰기. 보낼 것이 없으면 ↵ 는 서지 않는다
  * - 아래: 모델과 노력 · 권한 방식 · 문맥 고리
  *
  * ⚠ ⌘U 는 파일을 선택하고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
- * ⚠ 슬래시 명령 찾기는 걷었다(2026-11-09). 「/」 는 그냥 글자다.
- * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다. 선택한 것은 위의 칩으로 서고 말과 함께 보낸다.
- * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 글과 첨부가 그대로 남는다.
+ * ⚠ 슬래시 명령 찾기는 없앴다(2026-11-09). 「/」 는 그냥 글자다.
+ * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 열린다. 선택한 것은 위의 칩으로 서고 말과 함께 보낸다.
+ * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 텍스트와 첨부가 그대로 남는다.
  */
 export interface ComposerProps
 {
@@ -48,7 +48,7 @@ export interface ComposerProps
     readonly onSubmit: (draft: { readonly text: string; readonly uploads: ReadonlyArray<Upload>; readonly mentions: ReadonlyArray<Mention> }, how: "send" | "queue") => Promise<boolean>;
     readonly onInterrupt?: () => void;
     readonly autoFocus?: boolean;
-    /** 처음 입력칸에 담아 둘 글. 검색 창의 「작성」(Tab)이 찾던 글을 넘긴다 */
+    /** 처음 입력칸에 담아 둘 텍스트. 검색 다이얼로그의 「작성」(Tab)이 찾던 텍스트를 넘긴다 */
     readonly initialText?: string;
     /** 쉬는 입력칸의 안내를 바꾼다. 실행되는 동안과 첨부 · 발췌를 붙였을 때의 안내는 그대로다 */
     readonly idlePlaceholder?: string;
@@ -78,7 +78,7 @@ export function Composer(props: ComposerProps)
     const found = props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
     const hasExtras = attached.length + excerpts.length + mentions.length > 0;
 
-    // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다(채널 입력칸과 같다)
+    // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 열린다(채널 입력칸과 같다)
     const query = found === undefined ? undefined : mentionQuery(text);
     const at = query === undefined ? undefined : text.length - query.length - 1;
     const anchor = useMentionAnchor(box, frame, at, text, MENTION_POPOVER_WIDTH);

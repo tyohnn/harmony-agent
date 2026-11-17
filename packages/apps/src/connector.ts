@@ -8,8 +8,8 @@ import { canonicalResource } from "./oauth-discovery";
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
  * ⚠ **주소 하나에 커넥터 하나다.** 등록부는 정준 주소(`connectorKey`)로 겹침을 막는다. 주소 프레임이 있으면 프레임이 키다.
- * ⚠ **커넥터는 묶음 없이도 설치된다(스킬 없는 앱).** 설치는 `connectorManifest` 로 지은 매니페스트를 지금의 설치 길로 넘긴다. 그래서 동의 · 금고 ·
- *    세션 · 구독의 길을 다시 짓지 않는다.
+ * ⚠ **커넥터는 패키지 없이도 설치된다(스킬 없는 앱).** 설치는 `connectorManifest` 로 지은 매니페스트를 지금의 설치 경로로 넘긴다. 그래서 동의 · 금고 ·
+ *    세션 · 구독의 경로를 다시 짓지 않는다.
  * ⚠ **주소 프레임(`variables`)은 운영 카탈로그와 사설 앱에만 허용한다.** 개발자가 등록하는 커넥터는 주소 하나다(`readConnectorRegistration`).
  * ⚠ 비밀은 여기에 두지 않는다. 운영 커넥터의 클라이언트 비밀은 커널이 서버의 환경 변수에서 읽는다(`platformSecretEnv`).
  */
@@ -22,7 +22,7 @@ export type ConnectorOwner = typeof ConnectorOwner.Type;
 
 /**
  * 사람이 연결하는 방식. `oauth` 는 7b-2 의 길(미리 받은 번호 → CIMD → 동적 등록)이고, `api_key` 는 사람이 붙여 넣은 키를 `Authorization: Bearer`
- * 로 싣는다. 둘 다 받는 서비스(수파베이스 · 리니어 · 스트라이프 등)는 `oauth` 에 `apiKey: true` 를 더한다.
+ * 로 담는다. 둘 다 받는 서비스(수파베이스 · 리니어 · 스트라이프 등)는 `oauth` 에 `apiKey: true` 를 더한다.
  */
 export const ConnectorAuth = Schema.Union([
     Schema.Struct({ type: Schema.Literal("none") }),
@@ -44,12 +44,12 @@ export type UrlVariable = typeof UrlVariable.Type;
 
 export type ConnectorStatus = "registered" | "verified" | "broken";
 
-/** 로고 경로의 모양. 창의 `/connector-logos/` 아래 svg 하나다(바깥 주소를 받지 않는다) */
+/** 로고 경로의 모양. 셸의 `/connector-logos/` 아래 svg 하나다(바깥 주소를 받지 않는다) */
 export const validLogoPath = (path: string): boolean => /^\/connector-logos\/[a-z0-9-]+\.svg$/.test(path);
 
 export interface Connector
 {
-    /** `conn_` 로 시작한다. 카탈로그는 `conn_<슬러그>` 로 늘 같다 */
+    /** `conn_` 로 시작한다. 카탈로그는 `conn_<슬러그>` 로 항상 같다 */
     readonly id: string;
     /** 스토어 주소와 설치한 앱 번호. 앱 번호 규칙(`validAppId`)을 지난다. 게시 뒤에는 바꾸지 않는다 */
     readonly slug: string;
@@ -62,7 +62,7 @@ export interface Connector
     readonly auth: ConnectorAuth;
     readonly category?: string;
     readonly docsUrl?: string;
-    /** 로고. 창의 정적 파일 경로(`/connector-logos/<이름>.svg`)이고 운영 카탈로그만 둔다. 없으면 화면은 이름의 첫 글자로 선다 */
+    /** 로고. 셸의 정적 파일 경로(`/connector-logos/<이름>.svg`)이고 운영 카탈로그만 둔다. 없으면 화면은 이름의 첫 글자로 선다 */
     readonly logo?: string;
     readonly status: ConnectorStatus;
     /**
@@ -119,7 +119,7 @@ export const validConnectorId = (id: string): boolean => ID.test(id);
 
 const VARIABLE = /\{([a-zA-Z][a-zA-Z0-9_]*)\}/g;
 
-/** 비운 선택 변수의 자리표. 채운 뒤 그 쿼리 쌍을 통째로 뺀다 */
+/** 비운 선택 변수의 플레이스홀더. 채운 뒤 그 쿼리 쌍을 통째로 뺀다 */
 const EMPTY = "__os_playground_empty__";
 
 const parse = (url: string): URL | undefined =>
@@ -148,7 +148,7 @@ export const serverUrlAllowed = (url: string): boolean =>
 /** 프레임의 변수 이름들. 나온 턴이고 겹치지 않는다 */
 export const templateVariables = (template: string): ReadonlyArray<string> => [...new Set([...template.matchAll(VARIABLE)].map((match) => match[1] ?? ""))];
 
-/** 프레임의 변수를 가린 주소. 프레임의 모양(origin · 경로)을 재는 데 쓴다 */
+/** 프레임의 변수를 가린 주소. 프레임의 모양(origin · 경로)을 확인하는 데 쓴다 */
 const blanked = (template: string): string => template.replace(VARIABLE, "x");
 
 /**
@@ -236,8 +236,8 @@ export const fillUrl = (connector: Pick<Connector, "url" | "variables">, values:
 /**
  * 커넥터로 지은 매니페스트(스킬 없는 앱). 앱 번호는 커넥터의 슬러그다.
  *
- * ⚠ 권한은 비어 있고, 서버가 MCP Events 를 알렸으면 `agent.wake` 만 청한다. 대화 읽기 · 메모리 · 드라이브는 우리 확장을 아는 묶음만 청한다.
- * ⚠ 미리 받은 클라이언트 번호는 `oauth.clientId` 로 간다. 비밀은 싣지 않는다.
+ * ⚠ 권한은 비어 있고, 서버가 MCP Events 를 알렸으면 `agent.wake` 만 청한다. 대화 읽기 · 메모리 · 드라이브는 우리 확장을 아는 패키지만 청한다.
+ * ⚠ 미리 받은 클라이언트 번호는 `oauth.clientId` 로 간다. 비밀은 담지 않는다.
  */
 export const connectorManifest = (connector: Connector, url: string, scan?: Pick<ConnectorScan, "events">): AppManifest =>
 {
@@ -254,7 +254,7 @@ export const connectorManifest = (connector: Connector, url: string, scan?: Pick
     };
 };
 
-/** 사람이 선택할 수 있는 연결 방식. 화면의 단추가 이것으로 선다 */
+/** 사람이 선택할 수 있는 연결 방식. 화면의 버튼이 이것으로 선다 */
 export const connectMethods = (auth: ConnectorAuth): ReadonlyArray<"oauth" | "api_key"> =>
     auth.type === "none" ? [] : auth.type === "api_key" ? ["api_key"] : auth.apiKey === true ? ["oauth", "api_key"] : ["oauth"];
 
@@ -305,7 +305,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 
-/** 서버가 준 도구 한 줄을 스캔의 줄로 읽는다. 화면 프레임은 MCP Apps 와 ChatGPT 의 자리를 함께 본다 */
+/** 서버가 준 도구 한 줄을 스캔의 줄로 읽는다. 화면 프레임은 MCP Apps 와 ChatGPT 의 위치를 함께 본다 */
 export const scannedTool = (tool: { readonly name: string; readonly title?: string; readonly description?: string; readonly annotations?: unknown; readonly _meta?: unknown }): ScannedTool =>
 {
     const annotations = isRecord(tool.annotations) ? tool.annotations : {};
@@ -389,7 +389,7 @@ export const readChallengeBase = (serverUrl: string, base: string): ChallengeBas
     return given.port === "" || given.port === server.port ? { ok: true, origin: given.origin } : { ok: false, reason: "토큰을 둘 주소의 포트는 서버 주소와 같아야 해요." };
 };
 
-/** 도전 토큰을 둘 자리. 선택한 도전 주소나 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
+/** 도전 토큰을 둘 위치. 선택한 도전 주소나 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
 export const challengeUrl = (url: string, base?: string): string | undefined =>
 {
     const chosen = base === undefined ? undefined : readChallengeBase(url, base);
@@ -399,7 +399,7 @@ export const challengeUrl = (url: string, base?: string): string | undefined =>
     return origin === undefined ? undefined : `${origin}/.well-known/os-playground-challenge`;
 };
 
-/** 받은 글이 발급한 토큰과 같은가. 앞뒤 공백과 끝의 줄바꿈은 견주지 않는다 */
+/** 받은 텍스트가 발급한 토큰과 같은가. 앞뒤 공백과 끝의 줄바꿈은 비교하지 않는다 */
 export const challengeMatches = (body: string, token: string): boolean => token !== "" && body.trim() === token;
 
 export type RegistrationInput = { readonly url: string; readonly name: string; readonly slug: string; readonly description?: string; readonly category?: string; readonly docsUrl?: string };

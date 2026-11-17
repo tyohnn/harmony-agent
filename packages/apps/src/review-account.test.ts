@@ -6,7 +6,7 @@ const EMAIL = "review@os-playground.example";
 
 describe("리뷰 계정", () =>
 {
-    it("아이디 · 비밀번호 방식은 빈칸을 걷어 읽고, 로그인 주소는 https 이고 2000자까지다", () =>
+    it("아이디 · 비밀번호 방식은 빈칸을 제거해 읽고, 로그인 주소는 https 이고 2000자까지다", () =>
     {
         expect(readReviewAccount({ method: "password", loginUrl: " https://app.example.com/review-login ", tenant: "", username: " reviewer@example.com ", password: " 비밀 1 " }, EMAIL)).toEqual({
             ok: true,
@@ -47,12 +47,12 @@ describe("리뷰 계정", () =>
         expect(mergeAccount({ method: "email", invited: true }, previous)).toEqual({ method: "email", invited: true });
     });
 
-    it("화면에 다시 내보낼 때는 비밀번호를 빼고 저장됐는지만 싣는다", () =>
+    it("화면에 다시 내보낼 때는 비밀번호를 빼고 저장됐는지만 담는다", () =>
     {
         expect(accountView({ method: "password", username: "a", password: "비밀" })).toEqual({ method: "password", username: "a", hasPassword: true });
     });
 
-    it("심사자가 읽는 글은 방식마다 한 덩어리다", () =>
+    it("심사자가 읽는 텍스트는 방식마다 한 덩어리다", () =>
     {
         expect(accountText({ method: "password", loginUrl: "https://x", username: "a", password: "b", steps: "1. 들어가기" }, EMAIL)).toBe("로그인 주소: https://x\n아이디: a\n비밀번호: b\n로그인 순서:\n1. 들어가기");
         expect(accountText({ method: "email", invited: true }, EMAIL)).toContain(EMAIL);

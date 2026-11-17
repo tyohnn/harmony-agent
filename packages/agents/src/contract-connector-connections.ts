@@ -6,7 +6,7 @@ import type { Store } from "./store";
 /**
  * DB 계약 가운데 개발자가 콘솔에서 맺은 커넥터의 OAuth 연결(B2). 전역 표라 테스트마다 커넥터 · 프로필을 새로 짓는다.
  *
- * ⚠ 잠금은 Postgres 에서 풀의 다른 연결로 걸리므로, 한 DB 로 두 잠금을 함께 걸어도 서버 둘이 거는 것과 같이 DB 의 잠금을 잰다.
+ * ⚠ 잠금은 Postgres 에서 풀의 다른 연결로 걸리므로, 한 DB 로 두 잠금을 함께 걸어도 서버 둘이 거는 것과 같이 DB 의 잠금을 확인한다.
  */
 const SEALED = "v1.1a2b3c4d.aXY.Y2lwaGVy";
 
@@ -37,7 +37,7 @@ const owned = async (store: Store): Promise<{ readonly connectorId: string; read
 
 export const connectorConnectionContract = (ready: () => Promise<Store>): void =>
 {
-    it("커넥터의 연결은 커넥터 하나 · 프로필 하나에 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 봉인한 글은 받은 그대로 돌려준다", async () =>
+    it("커넥터의 연결은 커넥터 하나 · 프로필 하나에 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 봉인한 텍스트는 받은 그대로 돌려준다", async () =>
     {
         const store = await ready();
         const { connectorId, publisherId } = await owned(store);

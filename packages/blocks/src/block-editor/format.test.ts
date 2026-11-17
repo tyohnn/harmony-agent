@@ -5,7 +5,7 @@ import { parseBody, readsAsMarkdown, roundTrip } from "./format";
 /**
  * 본문의 꼴(노션 enhanced markdown)과 편집기의 문서를 오가는 검사. 편집기가 쓰는 확장 목록을 그대로 쓴다.
  *
- * ⚠ 같은 글이 한 번 오가도 바뀌지 않아야 한다. 바뀌면 열기만 해도 자동 저장이 버전을 올리고, 다른 탭에서 연 사람이
+ * ⚠ 같은 텍스트가 한 번 오가도 바뀌지 않아야 한다. 바뀌면 열기만 해도 자동 저장이 버전을 올리고, 다른 탭에서 연 사람이
  *    「다른 곳에서 먼저 고쳤어요」를 받는다.
  */
 const types = (body: string): ReadonlyArray<string> =>
@@ -13,7 +13,7 @@ const types = (body: string): ReadonlyArray<string> =>
 
 describe("블록 편집기 본문의 꼴", () =>
 {
-    it("마크다운 블록(제목 · 목록 · 할 일 · 인용 · 코드 · 구분선)과 글자 꾸밈은 저장과 열기를 오가도 글이 바뀌지 않는다", () =>
+    it("마크다운 블록(제목 · 목록 · 할 일 · 인용 · 코드 · 구분선)과 글자 꾸밈은 저장과 열기를 오가도 텍스트가 바뀌지 않는다", () =>
     {
         const body = [
             "# 제목",
@@ -30,7 +30,7 @@ describe("블록 편집기 본문의 꼴", () =>
         assert.strictEqual(roundTrip(body), body);
     });
 
-    it("토글은 <details><summary> 로 읽고 같은 글로 다시 쓴다", () =>
+    it("토글은 <details><summary> 로 읽고 같은 텍스트로 다시 쓴다", () =>
     {
         const body = "<details>\n<summary>왜 자유인가</summary>\n\t안쪽 문단\n\n\t- 안쪽 목록\n</details>\n\n다음";
 
@@ -55,7 +55,7 @@ describe("블록 편집기 본문의 꼴", () =>
 
     it("탭으로 들여 쓴 줄은 바로 위 토글 · 콜아웃의 자식이다. 안쪽의 닫는 태그가 바깥 블록을 일찍 닫지 않는다", () =>
     {
-        const body = "<details>\n<summary>바깥</summary>\n\t<details>\n\t<summary>안</summary>\n\t\t깊은 글\n\t</details>\n</details>";
+        const body = "<details>\n<summary>바깥</summary>\n\t<details>\n\t<summary>안</summary>\n\t\t깊은 텍스트\n\t</details>\n</details>";
         const outer = parseBody(body).content?.[0];
         const inner = outer?.content?.[1]?.content?.[0];
 
@@ -64,22 +64,22 @@ describe("블록 편집기 본문의 꼴", () =>
         assert.strictEqual(roundTrip(body), body);
     });
 
-    it("닫는 태그가 없는 <details> 는 블록으로 읽지 않는다. 글이 사라지지 않는다", () =>
+    it("닫는 태그가 없는 <details> 는 블록으로 읽지 않는다. 텍스트가 사라지지 않는다", () =>
     {
-        const out = roundTrip("<details>\n<summary>열기만</summary>\n\t글");
+        const out = roundTrip("<details>\n<summary>열기만</summary>\n\t텍스트");
 
         assert.include(out, "열기만");
-        assert.include(out, "글");
+        assert.include(out, "텍스트");
     });
 
-    it("블록 기호나 노션 태그가 있는 글을 붙이면 마크다운으로 읽는다. Claude 가 준 글이 블록으로 선다", () =>
+    it("블록 기호나 노션 태그가 있는 텍스트를 붙이면 마크다운으로 읽는다. Claude 가 준 텍스트가 블록으로 선다", () =>
     {
         assert.isTrue(readsAsMarkdown("## 제목\n\n- 목록", ""));
-        assert.isTrue(readsAsMarkdown("<callout icon=\"💡\">글</callout>", ""));
+        assert.isTrue(readsAsMarkdown("<callout icon=\"💡\">텍스트</callout>", ""));
         assert.isTrue(readsAsMarkdown("그냥 글에 **굵게**", "<span>그냥 글에 **굵게**</span>"));
     });
 
-    it("기호 없는 글과, 블록이 HTML 로 갖춰진 붙여넣기는 마크다운으로 읽지 않는다", () =>
+    it("기호 없는 텍스트와, 블록이 HTML 로 갖춰진 붙여넣기는 마크다운으로 읽지 않는다", () =>
     {
         assert.isFalse(readsAsMarkdown("그냥 한 줄", ""));
         assert.isFalse(readsAsMarkdown("# 제목", "<h1>제목</h1>"));

@@ -15,8 +15,8 @@ import { errorText } from "../failure";
  * 실행기의 몸통(실행 구조 C-1). 턴 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
  *
  * ⚠ **판정하지 않는다.** 훅과 승인은 서버에 묻고 받은 답을 SDK 에 돌려준다. 실행기가 스스로 하는 것은 디스크 위의 일(SDK 가 도구를
- *    실행한다)과 문맥 재기(SDK 의 손잡이가 실행기에만 있다)뿐이다. 「항상 허용」의 제안도 질문에 실어 서버로 보내고, 무엇을 DB 에 적을지는 서버가 정한다.
- * ⚠ 턴 하나가 끝나면 `end` 를 보내고 끝난다. 실행기 프로세스는 턴마다 새로 뜬다(`local.ts`).
+ *    실행한다)과 문맥 측정(SDK 의 핸들이 실행기에만 있다)뿐이다. 「항상 허용」의 제안도 질문에 담아 서버로 보내고, 무엇을 DB 에 적을지는 서버가 정한다.
+ * ⚠ 턴 하나가 끝나면 `end` 를 보내고 끝난다. 실행기 프로세스는 턴마다 새로 실행된다(`local.ts`).
  * ⚠ **명세에 드라이브가 있으면 SDK 를 열기 전에 받고, `end` 를 보내기 전에 올린다**(실행 구조 C-3, `drive.ts`). 멈춘 턴도 올린다. 맞추기가 실패해도
  *    턴은 실행된다(드라이브 없이).
  */
@@ -34,12 +34,12 @@ export const REPLACING: ReadonlySet<HookEvent> = new Set(["WorktreeCreate", "Wor
 export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !REPLACING.has(name));
 
 /**
- * SDK 가 디스크에서 읽는 설정의 자리. 하나도 읽지 않는다(2026-11-11,
+ * SDK 가 디스크에서 읽는 설정의 위치. 하나도 읽지 않는다(2026-11-11,
  * `docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-DB에-자리와-사람마다-둔다.md`).
  *
- * ⚠ **작업 폴더의 `CLAUDE.md` · `.claude/settings.json` · `.claude/settings.local.json` 을 읽지 않는다.** 작업 폴더는 에이전트가 쓰는 자리라서, 읽으면
- *    에이전트나 받아 온 저장소가 적은 글이 다음 턴의 지침과 허용 규칙이 된다. 설정은 서버가 조합한 명세의 것(`optionsOf` 의 `settings`)만 쓴다.
- * ⚠ 「항상 허용」의 규칙도 그 파일에 두지 않는다. 서버가 DB 에 적고 명세의 `settings.permissions.allow` 로 싣는다(`../permission-rules.ts`).
+ * ⚠ **작업 폴더의 `CLAUDE.md` · `.claude/settings.json` · `.claude/settings.local.json` 을 읽지 않는다.** 작업 폴더는 에이전트가 쓰는 곳이라서, 읽으면
+ *    에이전트나 받아 온 저장소가 적은 내용이 다음 턴의 지침과 허용 규칙이 된다. 설정은 서버가 조합한 명세의 것(`optionsOf` 의 `settings`)만 쓴다.
+ * ⚠ 「항상 허용」의 규칙도 그 파일에 두지 않는다. 서버가 DB 에 적고 명세의 `settings.permissions.allow` 로 담는다(`../permission-rules.ts`).
  * ⚠ 사람의 `~/.claude` 설정(`user`)도 읽지 않는다.
  */
 export const SETTING_SOURCES: NonNullable<Options["settingSources"]> = [];
@@ -47,14 +47,14 @@ export const SETTING_SOURCES: NonNullable<Options["settingSources"]> = [];
 /** 드라이브 맞추기의 답을 기다리는 상한 */
 const DRIVE_WAIT_MS = 120_000;
 
-/** 실행기가 서버와 주고받는 손잡이. 서버의 말은 `deliver` 로 넣는다 */
+/** 실행기가 서버와 주고받는 핸들. 서버의 말은 `deliver` 로 넣는다 */
 export interface RunnerTurn
 {
     readonly deliver: (message: ToRunner) => void;
     readonly done: Promise<void>;
 }
 
-/** 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다 */
+/** 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 텍스트 그대로 넘긴다 */
 const promptOf = (spec: TurnSpec): string | AsyncIterable<SDKUserMessage> =>
 {
     if (spec.prompt.images.length === 0)
@@ -102,7 +102,7 @@ export const optionsOf = (spec: TurnSpec): Options =>
         ...(spec.maxBudgetUsd === undefined ? {} : { maxBudgetUsd: spec.maxBudgetUsd }),
         settingSources: [...SETTING_SOURCES],
         includePartialMessages: true,
-        // 하위 에이전트의 글도 받는다. 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보내 그 에이전트의 페이지에 답이 서지 않는다
+        // 하위 에이전트의 텍스트도 받는다. 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보내 그 에이전트의 페이지에 답이 서지 않는다
         forwardSubagentText: true,
         ...(spec.resume === undefined ? {} : { resume: spec.resume }),
         ...(spec.drive === undefined ? {} : { additionalDirectories: [spec.drive.root] }),
@@ -110,10 +110,10 @@ export const optionsOf = (spec: TurnSpec): Options =>
 };
 
 /**
- * 「항상 허용」으로 그 턴 안에 더할 허용. 서버가 승인 카드에 보인 규칙만 그 턴 안에서만 쓰이는 자리(`session`)로 더한다.
+ * 「항상 허용」으로 그 턴 안에 더할 허용. 서버가 승인 카드에 보인 규칙만 그 턴 안에서만 쓰이는 위치(`session`)로 더한다.
  *
  * ⚠ **SDK 의 제안을 그대로 돌려주지 않는다.** 제안에는 카드에 보이지 않은 폴더 더하기 · 권한 방식 바꾸기 · 다른 도구의 규칙이 섞여 올 수 있다(2026-11-11).
- * ⚠ **작업 폴더의 설정 파일에 적게 두지 않는다.** 다음 턴은 그 파일을 읽지 않고, 다음 턴에도 쓰일 규칙은 서버가 DB 에 적어 명세로 싣는다
+ * ⚠ **작업 폴더의 설정 파일에 적게 두지 않는다.** 다음 턴은 그 파일을 읽지 않고, 다음 턴에도 쓰일 규칙은 서버가 DB 에 적어 명세에 담는다
  *    (`../permission-rules.ts`).
  */
 export const inTurnOnly = (rules: ReadonlyArray<{ readonly toolName: string; readonly ruleContent?: string }>): Array<PermissionUpdate> =>
@@ -128,7 +128,7 @@ const permissionResult = (answer: PermissionAnswer, input: Record<string, unknow
 /**
  * 턴 하나를 실행한다. `send` 로 서버에 말하고, 서버의 말은 돌려준 `deliver` 로 받는다.
  *
- * ⚠ 환경(`env`)은 띄운 쪽이 준다. 자식 프로세스면 그 프로세스의 환경이고, 비밀은 명세에 싣지 않는다.
+ * ⚠ 환경(`env`)은 실행한 쪽이 준다. 자식 프로세스면 그 프로세스의 환경이고, 비밀은 명세에 담지 않는다.
  */
 export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string | undefined>>, send: (message: FromRunner) => void, sdk: SdkQuery): RunnerTurn =>
 {
@@ -250,7 +250,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
                 send({ type: "hook", id, name, input });
             });
 
-            // ⚠ 턴 끝의 문맥은 Stop 훅이 실행되는 동안 잰다. 결과를 받은 뒤에 물으면 SDK 가 입력을 닫아 실패할 때가 있다(`context-usage.ts`)
+            // ⚠ 턴 끝의 문맥은 Stop 훅이 실행되는 동안 측정한다. 결과를 받은 뒤에 물으면 SDK 가 입력을 닫아 실패할 때가 있다(`context-usage.ts`)
             if (answer.measure && !interrupted && session !== undefined)
             {
                 measured = await measureContext(session);
@@ -262,7 +262,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
 
     const run = async (): Promise<void> =>
     {
-        // ⚠ 드라이브가 없으면 기다리지 않는다. SDK 를 연 손잡이가 바로 서야 곧바로 온 멈춤을 받는다
+        // ⚠ 드라이브가 없으면 기다리지 않는다. SDK 를 연 핸들이 바로 서야 곧바로 온 멈춤을 받는다
         if (spec.drive !== undefined)
         {
             await syncDrive("pull");

@@ -22,10 +22,10 @@ import { HomeLayer } from "./HomeLayer";
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 보이면 그 주소에 있는 동안만 그렇고, 다른 화면으로 가면 다시 주소의 겹이다.
  * ⚠ **목록은 서버가 읽어 오고 브라우저가 다시 읽지 않는다.** 새 세션 · 새 팀 · 새 프로젝트 · 고정 · 이름 바꾸기가 DB 에 닿으면 바뀌었다는 신호(`ShellLive`)가 오고,
  *    서버가 셸을 다시 그려 목록이 맞춰진다. 주소가 바뀌어도 다시 읽지 않는다.
- * ⚠ 검색(⌘K)은 세션과 프로젝트의 이름에서 찾는다. 창의 모양과 키는 `SearchDialog` 가 갖는다.
- * ⚠ **목록은 서버가 읽어 온다**(`loadShell`). 오기 전에는 같은 겹이 묶음마다 막대 줄로 서고, 신호가 와서 다시 읽는 동안에도 선 목록은 그대로다(transition).
+ * ⚠ 검색(⌘K)은 세션과 프로젝트의 이름에서 찾는다. 다이얼로그의 모양과 키는 `SearchDialog` 가 갖는다.
+ * ⚠ **목록은 서버가 읽어 온다**(`loadShell`). 오기 전에는 같은 겹이 그룹마다 막대 줄로 서고, 신호가 와서 다시 읽는 동안에도 선 목록은 그대로다(transition).
  * ⚠ **겹을 바꿀 때 미끄러진다.** 루트 메뉴로 들어가면 새 겹이 오른쪽에서, 「←」로 나오면 왼쪽에서 들어온다(`layer-in` · `layer-out`).
- *    루트 메뉴의 링크가 `layer-in` 을 싣고, 「←」는 같은 갈래를 `startTransition` 안에서 싣는다. 다른 길로 겹이 바뀌면 엷게 바뀐다.
+ *    루트 메뉴의 링크가 `layer-in` 을 붙이고, 「←」는 같은 종류를 `startTransition` 안에서 붙인다. 다른 경로로 겹이 바뀌면 엷게 바뀐다.
  *    모양은 `transitions.css` 가 갖는다.
  */
 const LAYER_ENTER = { "layer-in": "layer-from-right", "layer-out": "layer-from-left", default: "layer-fade-in" } as const;
@@ -62,7 +62,7 @@ function Layers({ layer, pathname, lists, onSearch, onCreateDm, onCreateTeam, on
     );
 }
 
-/** 첫 목록이 오기 전의 사이드바. 겹은 주소가 정하고, 목록 자리만 막대로 선다. 검색 · 팀 만들기 · 뒤로는 받을 곳이 없어 막힌 채로 선다 */
+/** 첫 목록이 오기 전의 사이드바. 겹은 주소가 정하고, 목록 영역만 막대로 선다. 검색 · 팀 만들기 · 뒤로는 받을 곳이 없어 막힌 채로 선다 */
 function PendingNav()
 {
     const pathname = usePathname();

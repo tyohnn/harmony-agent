@@ -29,12 +29,12 @@ describe("도구 호출의 한 줄", () =>
 
 describe("승인의 칸", () =>
 {
-    it("고칠 파일과 바꿀 글을 보이고, 모르는 칸은 보이지 않는다", () =>
+    it("고칠 파일과 바꿀 텍스트를 보이고, 모르는 칸은 보이지 않는다", () =>
     {
         expect(approvalItems({ file_path: "/w/README.md", old_string: "instal", new_string: "install", replace_all: false })).toEqual([
             { label: "파일", value: "README.md" },
-            { label: "삭제할 글", value: "instal" },
-            { label: "넣을 글", value: "install" },
+            { label: "삭제할 텍스트", value: "instal" },
+            { label: "넣을 텍스트", value: "install" },
         ]);
     });
 
@@ -48,9 +48,9 @@ describe("승인의 칸", () =>
     });
 });
 
-describe("DM 에서 더 넓은 자리에 쓰는 질문(2026-11-06)", () =>
+describe("DM 에서 더 넓은 공간에 쓰는 질문(2026-11-06)", () =>
 {
-    it("DM 의 에이전트가 더 넓은 자리에 쓰려 하면 도구가 아니라 그 자리의 이름으로 묻는다", () =>
+    it("DM 의 에이전트가 더 넓은 공간에 쓰려 하면 도구가 아니라 그 공간의 이름으로 묻는다", () =>
     {
         const input = { space: "team:t1", path: "drafts/brief.md", content: "가을 캠페인" };
 
@@ -60,7 +60,7 @@ describe("DM 에서 더 넓은 자리에 쓰는 질문(2026-11-06)", () =>
         expect(approvalTitle("Write", {}, { place: "channel-memory", name: "기밀", file: "MEMORY.md" })).toBe("기밀 채널의 기억에 써도 될까요?");
     });
 
-    it("더 넓은 자리에 쓰는 질문은 쓸 파일이나 남길 말을 먼저 보이고, 겹치는 파일 칸은 빼고 내용을 보인다", () =>
+    it("더 넓은 공간에 쓰는 질문은 쓸 파일이나 남길 말을 먼저 보이고, 겹치는 파일 칸은 빼고 내용을 보인다", () =>
     {
         expect(approvalItems({ space: "team:t1", path: "drafts/brief.md", content: "가을 캠페인" }, { full: true }, { place: "space", name: "마케팅", file: "drafts/brief.md" })).toEqual([
             { label: "파일", value: "drafts/brief.md" },
@@ -82,13 +82,13 @@ describe("이벤트 사이드 패널의 한 줄", () =>
         expect(eventDetail({ kind: "tool.called", toolUseId: "t", name: "Read", input: { file_path: "/w/README.md" } })).toBe("Read(README.md)");
     });
 
-    it("긴 글은 줄바꿈을 접고 줄인다", () =>
+    it("긴 텍스트는 줄바꿈을 접고 줄인다", () =>
     {
         expect(eventDetail({ kind: "assistant.text", messageId: "m", index: 0, text: "가\n나" })).toBe("가 나");
         expect(eventDetail({ kind: "user.said", text: "가".repeat(60) })).toHaveLength(48);
     });
 
-    it("채널 브리핑은 첫 턴인지 새 메시지인지 채널 세션인지와 어림 크기, 줄인 것의 수를 붙인다", () =>
+    it("채널 브리핑은 첫 턴인지 새 메시지인지 채널 세션인지와 추정 크기, 줄인 것의 수를 붙인다", () =>
     {
         expect(eventDetail({ kind: "channel.briefed", mode: "first", text: "…", tokens: 1234, cut: [] })).toBe("첫 턴 · 약 1,234 토큰");
         expect(eventDetail({ kind: "channel.briefed", mode: "delta", text: "…", tokens: 80, cut: ["스레드의 앞선 말 2개"] })).toBe("새 메시지 · 약 80 토큰 · 줄임 1");
@@ -133,7 +133,7 @@ describe("접힌 도구 호출 패키지의 한 줄", () =>
         expect(callsSummary(calls)).toEqual({ text: "실행됨 명령 3개, 생성됨 app-turn.test.ts", added: 67, removed: 0 });
     });
 
-    it("만든 파일과 고친 파일이 같으면 「생성됨 및 편집함」 하나로 묶고 먼저 나온 자리에 둔다(「생성됨 및 편집함 apps.test.ts, 실행됨 명령 3개 +284 −9」)", () =>
+    it("만든 파일과 고친 파일이 같으면 「생성됨 및 편집함」 하나로 묶고 먼저 나온 위치에 둔다(「생성됨 및 편집함 apps.test.ts, 실행됨 명령 3개 +284 −9」)", () =>
     {
         const context = "describe(\"apps\", () =>\n{\n";
         const calls = [
@@ -177,7 +177,7 @@ describe("접힌 도구 호출 패키지의 한 줄", () =>
         expect(callsSummary([write("/w/a.ts", 1), write("/w/a.ts", 2)]).text).toBe("생성됨 a.ts");
     });
 
-    it("편집의 줄 수는 삭제할 글과 넣을 글에서 같은 줄을 빼고 센다. MultiEdit 은 고친 것마다 더한다", () =>
+    it("편집의 줄 수는 삭제할 텍스트와 넣을 텍스트에서 같은 줄을 빼고 센다. MultiEdit 은 고친 것마다 더한다", () =>
     {
         expect(callsSummary([edit("/w/a.ts", "import a;\nfoo();\n", "import a;\nimport b;\nfoo();\n")])).toEqual({ text: "편집함 a.ts", added: 1, removed: 0 });
         expect(callsSummary([edit("/w/a.ts", "a\nb\nc\nd", "a\nB\nc\nD")])).toMatchObject({ added: 2, removed: 2 });

@@ -14,7 +14,7 @@ import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/component
 import { Input } from "@os-playground/ui/components/input";
 
 /**
- * 콘솔 › 개발자 프로필(7c). 사람 하나에 하나이고, 커넥터 · 묶음은 이 프로필의 것이다. 스토어에서 앱 옆에 표시 이름이 선다.
+ * 콘솔 › 개발자 프로필(7c). 사람 하나에 하나이고, 커넥터 · 패키지는 이 프로필의 것이다. 스토어에서 앱 옆에 표시 이름이 선다.
  */
 function ProfileForm({ profile, onSaved }: { readonly profile: PublisherView | null; readonly onSaved: () => void })
 {

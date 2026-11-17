@@ -37,7 +37,7 @@ import type { ItemListProps, ListItem } from "./types";
  * 들어가는 날이 온다. 눌러서 무엇이 열리는가는 화면의 몫이고 「눌린다」는 사실은 블록의 몫이다.
  *
  * ⚠ **기다리는 얼굴은 이 블록의 `loading` 이다.** 따로 그린 뼈대는 줄 높이 · 구분선 · 여백이 달라 값이 오는 순간
- * 화면이 움직인다. 같은 `Item` 에 값 자리만 막대(`PendingText`)로 바꿔 세운다.
+ * 화면이 움직인다. 같은 `Item` 에 값 위치만 막대(`PendingText`)로 바꿔 세운다.
  */
 export function ItemList({
     items,
@@ -124,7 +124,7 @@ export function ItemList({
                 appearance === "card" ? "gap-[var(--surface-gap)]" : "",
                 // ⚠ **divided 는 사이 간격을 갖지 않는다.** 나누는 일은 구분선이 맡는다. 간격까지 두면 한 번
                 //    나눌 것을 두 번 나누게 되어 줄 사이가 벌어지고, 훑으라고 만든 목록이 훑어지지 않는다.
-                //    항목 사이를 띄우는 것은 card 의 성질이다.
+                //    항목 사이에 간격을 두는 것은 card 의 성질이다.
                 appearance === "divided" ? "gap-0" : "",
                 className,
             )}
@@ -145,7 +145,7 @@ export function ItemList({
                         onKeyDown={onItemPress === undefined ? undefined : press(item)}
                         className={cn(
                             // ⚠ **tone 은 왼쪽 띠로 선다.** 줄 전체를 물들이면 목록을 훑는 눈이 글자보다 바탕을
-                            //    먼저 읽고, 배지가 이미 그 자리에 있으면 같은 말이 두 번 선다. 띠는 곁눈으로만
+                            //    먼저 읽고, 배지가 이미 그 위치에 있으면 같은 말이 두 번 선다. 띠는 곁눈으로만
                             //    걸린다. neutral 은 띠를 두르지 않는다. 모두가 두르면 아무 말도 하지 않는다.
                             item.tone === undefined || item.tone === "neutral" ? "" : cn("border-l-2", TONE_BORDER[item.tone]),
                             item.id === selectedId ? "bg-accent" : "",
@@ -178,8 +178,8 @@ export function ItemList({
                                             </span>
                                         )}
                                     {/*
-                                      * ⚠ 서버 컴포넌트가 만든 요소가 `items` 에 실려 오면 React 가 그것을 목록의 자식으로 보고 key 를
-                                      *    찾는다(「Each child in a list should have a unique key」). 블록이 제 자리에서 감싸면
+                                      * ⚠ 서버 컴포넌트가 만든 요소가 `items` 에 담겨 오면 React 가 그것을 목록의 자식으로 보고 key 를
+                                      *    찾는다(「Each child in a list should have a unique key」). 블록이 제 위치에서 감싸면
                                       *    호출부마다 key 를 달지 않아도 된다
                                       */}
                                     {item.actions === undefined ? null : <Fragment key="actions">{item.actions}</Fragment>}

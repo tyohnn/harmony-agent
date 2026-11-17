@@ -39,7 +39,7 @@ export { DataTableSkeleton } from "./Skeleton";
 export type { DataTableSkeletonProps } from "./Skeleton";
 
 /**
- * 복합 컴포넌트 묶음. `<DataTable.Root>` 안에 나머지를 원하는 순서로 놓는다.
+ * 복합 컴포넌트 그룹. `<DataTable.Root>` 안에 나머지를 원하는 순서로 배치한다.
  *
  * 이 객체는 지시문 없는 모듈에 둔다. "use client" 모듈의 객체 export 는 서버 컴포넌트에서 점(.)으로 들어갈 수 없다.
  */

@@ -126,7 +126,7 @@ describe("파일 DB", () =>
         expect((await store.memoryVersions(tenantId, storeId, "MEMORY.md", "org")).map((version) => version.id)).toEqual(["v1"]);
     });
 
-    it("자격 증명에 주인을 싣기 전에 쓴 DB 를 열면 앱의 줄은 조직 공개 줄로 읽히고, 사람의 줄을 더해도 그 줄은 그대로다", async () =>
+    it("자격 증명에 주인을 담기 전에 쓴 DB 를 열면 앱의 줄은 조직 공개 줄로 읽히고, 사람의 줄을 더해도 그 줄은 그대로다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "before-holder-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
@@ -207,7 +207,7 @@ describe("파일 DB", () =>
         expect(await fileStore(dir).getInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
         expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
     });
-    it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
+    it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 텍스트로 읽히고 경로마다 항상 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 위치로 읽힌다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "drive-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ad";

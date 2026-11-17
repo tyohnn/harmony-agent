@@ -1,7 +1,7 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 /**
- * 실행되는 턴에서 SDK 가 알려 준 작업(셸 명령 · 하위 에이전트 · 모니터)을 기억한다. 사이드 패널의 멈춤 단추가 줄의 번호로 작업을 찾는다.
+ * 실행되는 턴에서 SDK 가 알려 준 작업(셸 명령 · 하위 에이전트 · 모니터)을 기억한다. 사이드 패널의 멈춤 버튼이 줄의 번호로 작업을 찾는다.
  *
  * ⚠ **줄의 번호는 작업 번호이거나 도구 호출의 번호다.** 백그라운드 작업의 줄은 SDK 의 작업 번호를, 앞에서 호출한 하위 에이전트와
  *    셸 명령의 줄은 그 도구 호출의 번호를 쓴다(`@os-playground/session` 의 `backgroundRows`). 둘을 잇는 것은 `task_started` 다.
@@ -11,7 +11,7 @@ import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 export interface RunningTasks
 {
     readonly observe: (message: SDKMessage) => void;
-    /** 작업 번호나 그 작업을 띄운 도구 호출의 번호로 실행되는 작업의 번호를 찾는다. 모르거나 끝난 작업이면 `undefined` */
+    /** 작업 번호나 그 작업을 실행한 도구 호출의 번호로 실행되는 작업의 번호를 찾는다. 모르거나 끝난 작업이면 `undefined` */
     readonly resolve: (id: string) => string | undefined;
 }
 

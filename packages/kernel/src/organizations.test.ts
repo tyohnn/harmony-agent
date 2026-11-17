@@ -12,7 +12,7 @@ import { acceptInvitation, changeMember, createOrganization, invitationPreview, 
 import { addTeamMember, createTeam, getTeam } from "./teams";
 
 /**
- * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 여기서는 커널이 DB 와 관문을 거쳐 그 판정대로 실행되는지 잰다.
+ * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 여기서는 커널이 DB 와 관문을 거쳐 그 판정대로 실행되는지 확인한다.
  */
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 const LATER = new Date("2026-11-05T10:00:00.000Z");
@@ -39,7 +39,7 @@ const founded = async (env: KernelEnv): Promise<KernelConfig> =>
     return as(env, created.kind === "created" ? created.tenant.id : "", OWNER, "owner");
 };
 
-/** 받은 쿠키로 요청의 쿠키 글을 짓는다 */
+/** 받은 쿠키로 요청의 쿠키 문자열을 짓는다 */
 const cookieOf = (cookies: ReadonlyArray<SetCookie>): string => cookies.map((cookie) => `${cookie.name}=${encodeURIComponent(cookie.value)}`).join("; ");
 
 describe("조직 만들기", () =>

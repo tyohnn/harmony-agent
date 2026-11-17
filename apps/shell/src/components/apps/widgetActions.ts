@@ -29,7 +29,7 @@ import type { WidgetHost } from "./WidgetStage";
  *    `resetTimeoutOnProgress` 로 기다린다). 화면이 `notifications/cancelled` 를 보내면 그 요청을 끊고 답하지 않는다(MCP 의 취소).
  * ⚠ 모달 안의 화면(`variant.kind === "modal"`)이 닫기를 호출하면 모달을 닫는다. 표시 방식은 바꾸지 않는다.
  * ⚠ 화면 상태는 250ms 모아 한 번 저장한다. ChatGPT 문서가 상호작용마다 호출하라고 해서 자주 온다.
- * ⚠ 화면이 호출한 도구의 답에도 화면 번호(`_meta["openai/widgetSessionId"]`)를 싣는다. 도구가 연결이나 더 넓은 범위를 청하면(securitySchemes ·
+ * ⚠ 화면이 호출한 도구의 답에도 화면 번호(`_meta["openai/widgetSessionId"]`)를 담는다. 도구가 연결이나 더 넓은 범위를 청하면(securitySchemes ·
  *    `mcp/www_authenticate` · 401 · 403) 그 화면 아래에 연결하기를 세운다.
  * ⚠ 바깥 링크는 앱이 적은 되돌아올 곳(`redirect_domains`)이면 바로 열고 `redirectUrl` 을 붙이며, 그 밖은 사람에게 묻는다(`externalLink`).
  */
@@ -41,7 +41,7 @@ const HEARTBEAT_MS = 10_000;
 
 export type FrameVariant = { readonly kind: "main" } | { readonly kind: "modal"; readonly uri: string; readonly params?: unknown };
 
-/** iframe 하나의 값. 화면을 다시 띄우면 새로 선다. 대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 옮겨도 같은 iframe 이라 그대로다 */
+/** iframe 하나의 값. 화면을 다시 로드하면 새로 선다. 대화 · 사이드 패널 · 크게 보기 · 작은 패널 사이를 옮겨도 같은 iframe 이라 그대로다 */
 export interface Live
 {
     /** 화면이 `ui/initialize` 에서 받는다고 적은 표시 방식 */
@@ -52,9 +52,9 @@ export interface Live
     /** 화면이 지금 아는 값. 문서를 지을 때 처음 정하고, 바뀐 값을 보낼 때마다 고친다 */
     shown?: FrameSnapshot;
     timer?: ReturnType<typeof setTimeout>;
-    /** 화면 안의 기록에서 지금 깊이. 창의 기록과 맞춘다(`frameHistory.ts`) */
+    /** 화면 안의 기록에서 지금 깊이. 셸의 기록과 맞춘다(`frameHistory.ts`) */
     depth?: number;
-    /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 뜨면 새로 짓는다. 자리를 옮겨도 그대로다 */
+    /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 로드되면 새로 짓는다. 위치를 옮겨도 그대로다 */
     widgetSessionId?: string;
     /** 화면이 스스로 댓글의 고정점을 선택한다고 적었는지(`os-playground/comments`) */
     selfAnchoring?: boolean;
@@ -72,7 +72,7 @@ export interface ActionContext
     readonly toolUseId: string;
     readonly widget: CallWidget;
     readonly got: WidgetResource;
-    /** 화면이 선 자리. 앱에게는 그 자리의 표시 방식으로 알린다 */
+    /** 화면이 선 위치. 앱에게는 그 위치의 표시 방식으로 알린다 */
     readonly place: WidgetPlace;
     /** 화면이 받는 높이. 층에 떴으면 층에서 받은 높이다 */
     readonly maxHeight: number;
@@ -271,7 +271,7 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
                 return;
             }
 
-            // ⚠ 화면이 앞으로 갔으면 창의 기록에 항목을 더하고, 스스로 뒤로 갔으면 창의 기록도 그만큼 거스른다
+            // ⚠ 화면이 앞으로 갔으면 셸의 기록에 항목을 더하고, 스스로 뒤로 갔으면 셸의 기록도 그만큼 거스른다
             const step = historyStep(live.depth ?? 0, action.depth);
 
             live.depth = action.depth;

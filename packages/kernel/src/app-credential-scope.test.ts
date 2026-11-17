@@ -19,7 +19,7 @@ import { callWidgetTool } from "./widget-calls";
 
 /**
  * 환경의 「앱 자격 증명」(`computer.app_credentials`)을 지킨다. 세션이 실행되는 설정이 선택한 앱만 쓰면, 그 앱들의 토큰만 모델 길(실물 턴의
- * `mcpServers` 머리)과 화면 길(커널의 MCP 클라이언트)에 싣고, 빠진 지켜지는 앱은 연결하지 않은 앱과 같은 길로 다룬다.
+ * `mcpServers` 헤더)과 화면 경로(커널의 MCP 클라이언트)에 담고, 빠진 지켜지는 앱은 연결하지 않은 앱과 같은 경로로 다룬다.
  *
  * ⚠ 지켜지는 앱은 시험 앱 서버(`testing/oauth-app.ts`)이고, 지켜지지 않는 앱은 같은 서버의 열린 길(`/plain`)이다.
  */
@@ -112,7 +112,7 @@ afterAll(() =>
 
 describe("환경의 앱 자격 증명", () =>
 {
-    it("세션이 실행되는 환경이 선택한 앱만 쓰면 그 앱의 토큰만 모델 길에 싣고, 빠진 지켜지는 앱은 연결하지 않은 앱처럼 넘기지 않으며, 지켜지지 않는 앱은 그대로 넘긴다", async () =>
+    it("세션이 실행되는 환경이 선택한 앱만 쓰면 그 앱의 토큰만 모델 경로에 담고, 빠진 지켜지는 앱은 연결하지 않은 앱처럼 넘기지 않으며, 지켜지지 않는 앱은 그대로 넘긴다", async () =>
     {
         const app = server as OAuthApp;
         const listed = await withSessionCredentials(await sessionIn({ type: "listed", app_ids: ["secure-app"] }), config);
@@ -126,7 +126,7 @@ describe("환경의 앱 자격 증명", () =>
         expect(withheld.servers["open-app"]?.headers?.Authorization).toBeUndefined();
     });
 
-    it("화면 길도 세션이 실행되는 환경을 따른다: 빠진 지켜지는 앱의 화면 도구는 연결부터 하라는 답을 받고, 토큰을 앱 서버에 보내지 않는다", async () =>
+    it("화면 경로도 세션이 실행되는 환경을 따른다: 빠진 지켜지는 앱의 화면 도구는 연결부터 하라는 답을 받고, 토큰을 앱 서버에 보내지 않는다", async () =>
     {
         const app = server as OAuthApp;
         const sent = app.records.mcp.length;
@@ -138,7 +138,7 @@ describe("환경의 앱 자격 증명", () =>
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
     });
 
-    it("배포의 세션은 그 배포의 컴퓨터가 뜬 설정의 금고 줄을 따르고, 배포 없는 세션은 조직의 기본 환경(모든 앱)을 따르며, 없는 세션은 어느 토큰도 쓰지 않는다", async () =>
+    it("배포의 세션은 그 배포의 컴퓨터가 실행된 설정의 금고 줄을 따르고, 배포 없는 세션은 조직의 기본 환경(모든 앱)을 따르며, 없는 세션은 어느 토큰도 쓰지 않는다", async () =>
     {
         const deployment = await hireInLedger(config, "비서");
         const environment = await defaultEnvironmentOf(config);

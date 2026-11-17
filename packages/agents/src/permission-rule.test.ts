@@ -4,7 +4,7 @@ import { allowRulesOf, RULE_LIMITS, ruleText } from "./permission-rule";
 
 /**
  * 「항상 허용」의 규칙(`docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-DB에-자리와-사람마다-둔다.md`).
- * 실행기가 보낸 SDK 의 제안에서 DB 에 적을 규칙을 선택하고, 다음 턴의 설정에 실을 글로 옮긴다.
+ * 실행기가 보낸 SDK 의 제안에서 DB 에 적을 규칙을 선택하고, 다음 턴의 설정에 담을 텍스트로 옮긴다.
  */
 const allow = (...rules: ReadonlyArray<unknown>): unknown => ({ type: "addRules", behavior: "allow", destination: "localSettings", rules });
 
@@ -53,7 +53,7 @@ describe("「항상 허용」의 규칙", () =>
         expect(allowRulesOf("Bash", [allow(...many)])).toEqual(many.slice(0, RULE_LIMITS.perAnswer));
     });
 
-    it("물은 도구와 다른 도구의 규칙은 제안에 실려 와도 받지 않는다", () =>
+    it("물은 도구와 다른 도구의 규칙은 제안에 담겨 와도 받지 않는다", () =>
     {
         // ⚠ 실물(SDK 0.3.318)은 물은 도구의 이름으로만 규칙을 제안했다. 다른 도구의 규칙은 실행기 안에서 끼워 넣은 것으로 본다
         const smuggled = [allow({ toolName: "WebFetch" }, { toolName: "Read", ruleContent: "//tmp/**" }), allow({ toolName: "mcp__docs__search" })];
@@ -66,15 +66,15 @@ describe("「항상 허용」의 규칙", () =>
         expect(allowRulesOf("Bash", [allow(...many, { toolName: "Bash", ruleContent: "ls" })])).toEqual([{ toolName: "Bash", ruleContent: "ls" }]);
     });
 
-    it("규칙 글 없는 Bash 는 받지 않는다. 글이 있는 Bash 규칙은 받는다", () =>
+    it("규칙 텍스트 없는 Bash 는 받지 않는다. 텍스트가 있는 Bash 규칙은 받는다", () =>
     {
         expect(allowRulesOf("Bash", [allow({ toolName: "Bash" }, { toolName: "Bash", ruleContent: "npm test" })])).toEqual([{ toolName: "Bash", ruleContent: "npm test" }]);
         expect(allowRulesOf("Bash", [allow({ toolName: "Bash" })])).toEqual([]);
-        // 다른 도구는 물은 도구와 같으면 글이 없어도 받는다
+        // 다른 도구는 물은 도구와 같으면 텍스트가 없어도 받는다
         expect(allowRulesOf("mcp__probe__add_card", [allow({ toolName: "mcp__probe__add_card" })])).toEqual([{ toolName: "mcp__probe__add_card" }]);
     });
 
-    it("설정에 싣는 글은 「도구(내용)」 꼴이고 내용이 없으면 도구 이름뿐이다. 내용의 역슬래시와 괄호는 역슬래시로 감싼다", () =>
+    it("설정에 담는 텍스트는 「도구(내용)」 꼴이고 내용이 없으면 도구 이름뿐이다. 내용의 역슬래시와 괄호는 역슬래시로 감싼다", () =>
     {
         expect(ruleText({ toolName: "Bash", ruleContent: "node src/index.js" })).toBe("Bash(node src/index.js)");
         expect(ruleText({ toolName: "mcp__docs__search" })).toBe("mcp__docs__search");

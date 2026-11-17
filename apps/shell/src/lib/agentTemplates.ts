@@ -1,8 +1,8 @@
 import { blankConfig, withMcpChoice, withMcpServer, withToolChoice, type AgentConfig, type ToolChoice } from "@os-playground/agents";
 
 /**
- * 만들기 화면의 템플릿. Console 의 만들기 화면의 카드를 따르되, 이 창의 본보기 저장소에서 바로 실행될 만한
- * 코드 일로 선택했다. 카드의 꼬리표는 그 정의의 도구 권한과 MCP 서버에서 짓는다.
+ * 만들기 화면의 템플릿. Console 의 만들기 화면의 카드를 따르되, 이 셸의 본보기 저장소에서 바로 실행될 만한
+ * 코드 일로 선택했다. 카드의 태그는 그 정의의 도구 권한과 MCP 서버에서 짓는다.
  */
 export interface Template
 {
@@ -10,7 +10,7 @@ export interface Template
     readonly title: string;
     readonly description: string;
     readonly tags: ReadonlyArray<string>;
-    /** 탐색 화면의 갈래(`lib/agentExplore.ts` 의 `TEMPLATE_CATEGORIES`) */
+    /** 탐색 화면의 종류(`lib/agentExplore.ts` 의 `TEMPLATE_CATEGORIES`) */
     readonly category: "engineering" | "docs" | "operations" | "research";
     readonly config: AgentConfig;
 }

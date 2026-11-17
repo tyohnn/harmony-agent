@@ -21,8 +21,8 @@ import { paths } from "@/lib/paths";
 /**
  * 환경 양식의 단락. Console 의 환경 만들기를 따른다: 일반(이름 · 설명) · 네트워크 · 패키지, 그리고 우리가 더한 컴퓨터(사양 · 앱 자격 증명).
  *
- * ⚠ **양식에서는 어느 칸이 Managed Agents 의 것이고 어느 칸이 우리 것인지 단락 머리의 꼬리표로 보인다.** 네트워크 · 패키지는
- *    「Managed Agents」, 컴퓨터는 「harmonybot」이다. 원본에서도 `config` 와 `computer` 로 나뉜다. 상세는 꼬리표를 달지 않는다.
+ * ⚠ **양식에서는 어느 칸이 Managed Agents 의 것이고 어느 칸이 우리 것인지 단락 헤더의 태그로 보인다.** 네트워크 · 패키지는
+ *    「Managed Agents」, 컴퓨터는 「harmonybot」이다. 원본에서도 `config` 와 `computer` 로 나뉜다. 상세는 태그를 달지 않는다.
  * ⚠ 단락은 `aria-label` 로 제목을 이름 삼는다. e2e 가 단락을 이름으로 찾는다.
  */
 export type FormChange = (patch: Partial<EnvironmentForm>) => void;
@@ -117,7 +117,7 @@ export function NetworkFields({ form, issues, onChange }: { readonly form: Envir
                     <Alert variant="destructive">
                         <TriangleAlert aria-hidden />
                         <AlertTitle>어디로든 요청을 보낼 수 있어요</AlertTitle>
-                        <AlertDescription>읽은 글에 숨은 지시가 있으면 파일과 키가 새어 나갈 수 있어요.</AlertDescription>
+                        <AlertDescription>읽은 텍스트에 숨은 지시가 있으면 파일과 키가 새어 나갈 수 있어요.</AlertDescription>
                     </Alert>
                 )
                 : (

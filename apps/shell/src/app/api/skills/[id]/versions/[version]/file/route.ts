@@ -9,7 +9,7 @@ import { asPerson } from "../../../../../_lib/kernel";
 /**
  * 버전의 파일 하나의 바이트(2026-11-07). `GET ?path=` 이다. 스킬 목록을 보는 사람(조직의 사람)이면 본다.
  *
- * ⚠ **글 파일은 `text/plain` 으로 준다.** 화면은 미리보기로 글을 그대로 그린다. HTML · SVG 를 업로드한 형식대로 내주면 창의 출처에서 실행될 수 있어서다.
+ * ⚠ **텍스트 파일은 `text/plain` 으로 준다.** 화면은 미리보기로 텍스트를 그대로 그린다. HTML · SVG 를 업로드한 형식대로 내주면 셸의 출처에서 실행될 수 있어서다.
  * ⚠ 같은 출처에서 그대로 보이는 것은 그림(`inlineSafe`)뿐이고 나머지는 다운로드다. 모든 응답에 `nosniff` 와 샌드박스 CSP 를 붙인다(드라이브의 받기와 같다).
  */
 export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string; version: string }> }, kernel): Promise<Response> =>

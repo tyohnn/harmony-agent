@@ -10,11 +10,11 @@ import { clipTokens } from "./channel-memory";
  * - **코디네이터에게 가는 말은 모두 이 세션으로 온다.** 사람이 채널에 남긴 말(`inbound`)과 스레드의 에이전트가 보낸 메시지(`coordinator.send`)이다.
  *   답은 그 말이 온 스레드에 코디네이터의 메시지로 서고, 어느 스레드인지는 모델이 아니라 그 턴을 연 말이 정한다(`replyThreadOf`).
  * - **스레드의 턴이 끝나면 알림(`channel.noted`)이 곧바로 이 세션에 닿는다.** Claude Code 의 agent teams 처럼 팀원이 끝나면 팀 코디네이터에게
- *   알림이 가고 그 알림에 팀원의 마지막 답이 실린다. 쉬고 있으면 그 알림으로 실행하고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로
+ *   알림이 가고 그 알림에 팀원의 마지막 답이 담긴다. 쉬고 있으면 그 알림으로 실행하고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로
  *   넘긴다(`wakesNow`). 시간으로 모으지 않는다.
  * - 압축 뒤 첫 턴은 요약과 최근 일지 줄을 다시 받아 채널의 상태를 되찾는다(`compactedSince`).
  *
- * ⚠ 아직 어느 턴에도 실리지 않은 알림은 마지막 브리핑(`channel.briefed`) 뒤에 쌓인 것이다. 브리핑을 지은 턴이 그 앞의 알림을 모두 받는다.
+ * ⚠ 아직 어느 턴에도 담기지 않은 알림은 마지막 브리핑(`channel.briefed`) 뒤에 쌓인 것이다. 브리핑을 지은 턴이 그 앞의 알림을 모두 받는다.
  */
 type Note = Extract<SessionEvent, { kind: "channel.noted" }>;
 
@@ -54,7 +54,7 @@ const sinceBriefing = (events: ReadonlyArray<SessionEvent>): ReadonlyArray<Sessi
     return events.slice(last + 1);
 };
 
-/** 아직 어느 턴의 브리핑에도 실리지 않은 알림 */
+/** 아직 어느 턴의 브리핑에도 담기지 않은 알림 */
 export const pendingNotes = (events: ReadonlyArray<SessionEvent>): ReadonlyArray<Note> =>
     sinceBriefing(events).filter((event): event is Note => event.kind === "channel.noted");
 
@@ -71,13 +71,13 @@ export const compactedSince = (events: ReadonlyArray<SessionEvent>): boolean =>
 export const wakesNow = (state: { readonly running: boolean; readonly queued: number; readonly pending: number }): boolean =>
     !state.running && state.queued === 0 && state.pending > 0;
 
-/** 알림에 싣는 마지막 답의 상한(어림 토큰) */
+/** 알림에 담는 마지막 답의 상한(추정 토큰) */
 export const NOTE_REPLY_LIMIT = 200;
 
 const CLIPPED = "…(뒷부분 줄임)";
 
 /**
- * 끝난 턴(마지막 사람의 메시지부터 끝까지의 이벤트)이 알림에 실을 것. 답으로 끝났으면 마지막 답(길면 줄인다), 실패했으면 그 이유이다. 답도 실패도
+ * 끝난 턴(마지막 사람의 메시지부터 끝까지의 이벤트)이 알림에 담을 것. 답으로 끝났으면 마지막 답(길면 줄인다), 실패했으면 그 이유이다. 답도 실패도
  * 없이 끝났으면(멈춤 · 빈 답) `undefined` 라 알리지 않는다.
  */
 export const noteEnding = (turn: ReadonlyArray<SessionEvent>): { readonly reply: string } | { readonly error: string } | undefined =>

@@ -1,11 +1,11 @@
 import { attr, descendants, relAttr, imageUrl, kid, kids, mainPart, openZip, readXml, relsOf, walk, type Zip } from "./ooxml";
 
 /**
- * PPTX 를 슬라이드마다 상자의 목록으로 읽는다. 상자는 글 상자 · 그림 · 표이고, 자리와 크기는 슬라이드에 대한 비율이다.
+ * PPTX 를 슬라이드마다 상자의 목록으로 읽는다. 상자는 텍스트 상자 · 그림 · 표이고, 위치와 크기는 슬라이드에 대한 비율이다.
  *
- * ⚠ 옮기는 것은 자리 · 글(크기 · 굵게 · 기울임 · 색 · 맞춤) · 단색 채우기 · 그림 · 표의 글이다. 테마 색 · 그러데이션 · 도형의 모양 ·
+ * ⚠ 옮기는 것은 위치 · 텍스트(크기 · 굵게 · 기울임 · 색 · 맞춤) · 단색 채우기 · 그림 · 표의 텍스트다. 테마 색 · 그러데이션 · 도형의 모양 ·
  *    차트 · SmartArt · 애니메이션은 옮기지 않는다. 미리 보기는 무엇이 들었는지 알아보는 데까지다.
- * ⚠ 자리 표시자(제목 · 본문)는 슬라이드에 자리가 없으면 레이아웃, 그다음 마스터의 같은 자리 표시자에서 자리를 빌린다.
+ * ⚠ 자리 표시자(제목 · 본문)는 슬라이드에 위치가 없으면 레이아웃, 그다음 마스터의 같은 자리 표시자에서 위치를 빌린다.
  * ⚠ 슬라이드는 앞의 `MAX_SLIDES` 장만 읽는다.
  */
 export const MAX_SLIDES = 100;
@@ -101,7 +101,7 @@ const placeholderOf = (shape: Element): PlaceholderKey | undefined =>
 
 const isTitle = (key: PlaceholderKey | undefined): boolean => key?.type === "title" || key?.type === "ctrTitle";
 
-/** 레이아웃 · 마스터에 선 자리 표시자들의 자리 */
+/** 레이아웃 · 마스터에 선 자리 표시자들의 위치 */
 const placeholderFrames = (doc: Document | undefined): ReadonlyArray<{ readonly key: PlaceholderKey; readonly frame: Frame }> =>
     descendants(doc, "sp").flatMap((shape) =>
     {
@@ -147,7 +147,7 @@ const paragraphsOf = (body: Element | undefined): ReadonlyArray<Paragraph> =>
         return { runs, align: algn === "ctr" ? "center" : algn === "r" ? "right" : algn === "just" ? "justify" : "left" };
     });
 
-/** 마스터의 글 크기(pt): 제목 · 본문 · 그 밖 */
+/** 마스터의 글자 크기(pt): 제목 · 본문 · 그 밖 */
 interface Sizes
 {
     readonly title: number;

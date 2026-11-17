@@ -5,7 +5,7 @@ import { widgetAction, type WidgetAction } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 화면이 세션에 하는 일. 창의 호스트가 화면의 요청을 받아 넘긴다.
+ * 화면이 세션에 하는 일. 셸의 호스트가 화면의 요청을 받아 넘긴다.
  *
  * | `action` | 화면의 요청 |
  * |---|---|

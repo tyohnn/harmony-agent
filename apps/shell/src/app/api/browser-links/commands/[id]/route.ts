@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const token = bearerOf(request);
     const store = kernelEnv().store;
 
-    // ⚠ 키를 먼저 본다. 키 없는 요청의 본문은 읽지 않는다(보안 리뷰 2026-11-09). 크기는 글자 수가 아니라 바이트로 잰다
+    // ⚠ 키를 먼저 본다. 키 없는 요청의 본문은 읽지 않는다(보안 리뷰 2026-11-09). 크기는 글자 수가 아니라 바이트로 측정한다
     if (!await browserLinkValid(token, store))
     {
         return Response.json(UNAUTHORIZED, { status: 401 });

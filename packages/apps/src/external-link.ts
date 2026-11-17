@@ -2,7 +2,7 @@
  * 화면이 여는 바깥 링크(ChatGPT 의 `window.openai.openExternal({ href, redirectUrl })`, MCP Apps 의 `ui/open-link`).
  *
  * ⚠ **바로 여는 곳은 앱이 적은 되돌아올 곳의 목록뿐이다.** ChatGPT 는 그 목록을 옛 이름 `openai/widgetCSP.redirect_domains` 로만 받는다.
- *    레퍼런스가 "`ui.csp` doesn't support it" 이라고 밝혀서 표준 `ui.csp` 에는 해당하는 칸이 없다. 목록 밖의 곳은 창이 사람에게 확인을 받는다.
+ *    레퍼런스가 "`ui.csp` doesn't support it" 이라고 밝혀서 표준 `ui.csp` 에는 해당하는 칸이 없다. 목록 밖의 곳은 셸이 사람에게 확인을 받는다.
  * ⚠ 목록에 든 곳이면 `?redirectUrl=<되돌아올 곳>` 을 붙인다. 화면이 `redirectUrl: false` 를 주었거나 MCP Apps 의 `ui/open-link` 면 붙이지 않는다.
  *    되돌아올 곳은 그 화면이 선 대화의 주소다. 결제 · 로그인을 마친 바깥 페이지가 사람을 대화로 돌려보낸다.
  */

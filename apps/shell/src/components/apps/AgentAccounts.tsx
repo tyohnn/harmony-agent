@@ -33,7 +33,7 @@ const STATE = {
     "needs-reregister": { label: "다시 등록해야 해요", tone: "warning" },
 } as const;
 
-/** 앱이 준 범위를 사람에게 보일 글 */
+/** 앱이 준 범위를 사람에게 보일 문구 */
 const scopeText = (scope: string | undefined): string | undefined =>
     scope === undefined ? undefined : scope.trim() === "" ? "앱에서 아직 권한을 받지 않았어요" : `앱이 준 권한: ${scope}`;
 

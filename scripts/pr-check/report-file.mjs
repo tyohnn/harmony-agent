@@ -51,7 +51,7 @@ export const writeReview = (review) =>
 /**
  * 보고서를 다시 그린다. 기계 점검의 결과가 아직 없으면 그리지 않고 null 을 돌려준다
  *
- * @param {string} fingerprint 지금 코드의 지문. 리뷰와 기계 점검이 이 코드를 보았는지 가른다
+ * @param {string} fingerprint 지금 코드의 지문. 리뷰와 기계 점검이 이 코드를 보았는지 구분한다
  */
 export const writeReport = (fingerprint) =>
 {

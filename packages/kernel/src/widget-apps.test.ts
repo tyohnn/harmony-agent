@@ -19,7 +19,7 @@ import { callWidgetTool, widgetList } from "./widget-calls";
 
 /**
  * 7b 의 화면 일: 여러 쪽의 도구 목록, 리소스 목록의 `_meta`, 화면이 호출한 도구의 진행 · 멈춤 · 힌트 · 파일 칸, 화면이 올린 파일과
- * 서명한 다운로드하기 주소. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고 진행 알림을 흘리려고 SSE 로 답한다.
+ * 서명한 다운로드하기 주소. 앱 서버는 이 테스트가 실행하는 작은 MCP 서버이고 진행 알림을 흘리려고 SSE 로 답한다.
  */
 let root = "";
 let config: KernelConfig;
@@ -204,7 +204,7 @@ describe("화면이 앱 서버에 묻는 일", () =>
         expect(templates.ok ? templates.value : undefined).toMatchObject({ resourceTemplates: [{ uriTemplate: "ui://widget-app/{name}.html" }] });
     });
 
-    it("화면이 호출한 도구에는 세션의 키와 openai/locale · openai/userAgent 힌트가 _meta 로 실린다", async () =>
+    it("화면이 호출한 도구에는 세션의 키와 openai/locale · openai/userAgent 힌트가 _meta 로 담긴다", async () =>
     {
         calls.length = 0;
 

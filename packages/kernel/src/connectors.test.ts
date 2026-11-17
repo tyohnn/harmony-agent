@@ -18,7 +18,7 @@ import { installConnector, platformClientSecret, renameConnection, saveAppKey, s
 import { challengeToken, ensureCatalog, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
 
 /**
- * 커넥터 등록부와 기본 카탈로그(7c-1). 앱 서버는 이 테스트가 띄우는 작은 서버다. 지켜지지 않는 MCP 서버 · 401 을 주는 서버 · 도전 파일을 함께 낸다.
+ * 커넥터 등록부와 기본 카탈로그(7c-1). 앱 서버는 이 테스트가 실행하는 작은 서버다. 지켜지지 않는 MCP 서버 · 401 을 주는 서버 · 도전 파일을 함께 낸다.
  *
  * ⚠ DB 는 프로세스의 메모리 DB 를 함께 쓴다. 전역 표라 테스트마다 사람 · 슬러그 · 주소를 새로 짓는다.
  */
@@ -209,7 +209,7 @@ describe("개발자가 등록하는 커넥터", () =>
         }
     });
 
-    it("도전 주소를 선택하면 그 origin 에서 토큰을 찾아 남기고 보내지 않으면 잇고 빈 글이면 삭제하며, 받지 않는 도전 주소는 422 다", async () =>
+    it("도전 주소를 선택하면 그 origin 에서 토큰을 찾아 남기고 보내지 않으면 잇고 빈 문자열이면 삭제하며, 받지 않는 도전 주소는 422 다", async () =>
     {
         const config = await withProfile(person("도전 주소"));
         const slug = `b-${tag()}`;
@@ -310,7 +310,7 @@ describe("커넥터를 조직에 설치하기", () =>
         await uninstallApp("supabase", config);
     });
 
-    it("카탈로그 커넥터로 설치한 앱은 그 커넥터의 로고를 싣고, 사설 앱과 로고 없는 개발자 커넥터의 앱은 싣지 않는다", async () =>
+    it("카탈로그 커넥터로 설치한 앱은 그 커넥터의 로고를 담고, 사설 앱과 로고 없는 개발자 커넥터의 앱은 담지 않는다", async () =>
     {
         const config = await withProfile(person("나"));
         const slug = `x-${tag()}`;
@@ -446,7 +446,7 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
 
 describe("API 키", () =>
 {
-    it("키를 넣은 앱은 그 키를 Authorization 으로 싣고 연결 상태가 api_key 이며, 서버 주소가 바뀌면 키를 보내지 않는다", async () =>
+    it("키를 넣은 앱은 그 키를 Authorization 으로 담고 연결 상태가 api_key 이며, 서버 주소가 바뀌면 키를 보내지 않는다", async () =>
     {
         // ⚠ 키는 조직 공개 줄에 들어가므로 조직의 소유자만 넣는다. 구성원이 아닌 사람은 403 이다
         const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));

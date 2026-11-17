@@ -1,18 +1,18 @@
 import { objectOf, subjectOf } from "@os-playground/session";
 
 /**
- * 앱 화면을 둘러싼 창의 글. 화면 안의 글은 앱이 갖는다.
+ * 앱 화면을 둘러싼 셸의 문구. 화면 안의 문구는 앱이 갖는다.
  */
 export const WIDGET_LABELS = {
     loading: "화면을 불러오는 중이에요",
-    failed: "앱 화면을 띄우지 못했어요.",
-    away: { panel: "옆에서 보는 중이에요", fullscreen: "크게 보는 중이에요", pip: "작은 창으로 보는 중이에요" },
+    failed: "앱 화면을 열지 못했어요.",
+    away: { panel: "옆에서 보는 중이에요", fullscreen: "크게 보는 중이에요", pip: "작은 패널로 보는 중이에요" },
     backHere: "여기로 실행하기",
     toPanel: "옆에 열기",
     panel: { title: "앱", label: "앱 화면" },
-    toPip: "작은 창",
+    toPip: "작은 패널",
     toFullscreen: "크게 보기",
-    /** 대화 안 화면 위의 도구 줄 이름(4단계). 화면이 여럿이면 화면 읽기 프로그램이 어느 화면의 도구인지 가른다 */
+    /** 대화 안 화면 위의 도구 줄 이름(4단계). 화면이 여럿이면 화면 읽기 프로그램이 어느 화면의 도구인지 구분한다 */
     toolsOf: (name: string) => `${name} 도구`,
     close: "닫기",
     stateFailed: "화면 상태를 저장하지 못했어요.",
@@ -21,7 +21,7 @@ export const WIDGET_LABELS = {
     comments: {
         toggle: "댓글",
         title: "댓글",
-        thread: "이 자리의 댓글",
+        thread: "이 위치의 댓글",
         draftRegion: "새 댓글",
         filter: "댓글 걸러 보기",
         thisScreen: "이 화면",
@@ -43,7 +43,7 @@ export const WIDGET_LABELS = {
         save: "저장하기",
         remove: "댓글 삭제",
         removeTitle: "댓글을 삭제할까요?",
-        removeBody: "이 자리의 답글도 함께 삭제되고 되돌릴 수 없어요.",
+        removeBody: "이 댓글의 답글도 함께 삭제되고 되돌릴 수 없어요.",
         removeConfirm: "삭제",
         replies: (count: number) => `답글 ${count}개`,
         morePins: (count: number) => `댓글 ${count}개 더 보기`,
@@ -74,7 +74,7 @@ export const WIDGET_LABELS = {
         readOnly: "공유한 화면은 보기만 할 수 있어요.",
         page: "공유한 화면",
         missing: "이 링크로는 화면을 찾을 수 없어요. 링크를 보낸 사람에게 새 링크를 받아 주세요.",
-        /** 공개 링크로 연 화면의 설명 줄(3b). 조직 · 사람 이름은 싣지 않는다 */
+        /** 공개 링크로 연 화면의 설명 줄(3b). 조직 · 사람 이름은 담지 않는다 */
         publicNote: (at: string) => `${at}에 공유한 모습이에요. 보기만 할 수 있어요.`,
     },
     /** 조직의 공유 목록(5단계, `/drive/shares`) */

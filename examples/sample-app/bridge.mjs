@@ -35,7 +35,7 @@ const webHeaders = (incoming) =>
 /**
  * POST 요청 하나를 처리기에 넘기고, 그 답(JSON 이거나 SSE)을 받은 그대로 흘려보낸다.
  *
- * ⚠ 몸은 이미 읽은 글을 다시 싣는다. 앞에 선 문(`oauth.guard`)이 몸을 먼저 읽을 수 있기 때문이다.
+ * ⚠ 몸은 이미 읽은 텍스트를 다시 담는다. 앞에 선 문(`oauth.guard`)이 몸을 먼저 읽을 수 있기 때문이다.
  * ⚠ 클라이언트가 답을 다 받기 전에 끊으면 요청의 신호로 처리기에 알려 그 요청을 멈춘다. 다 보낸 뒤에 닫힌 것은 끊긴 것이 아니다.
  */
 export const serveFetch = async (handle, origin, request, response, text) =>

@@ -10,8 +10,8 @@ import type { FetchLike } from "./egress";
 import { bindTape, noteTapeSession, scenarioOptions, tapedSend, tapeForPrompt } from "./model-tape";
 
 /**
- * 모델 테이프(2026-11-09). 대리 창구의 모델 길에 끼운 `send` 를 가짜 위 서버로 잰다. 클로드 코드를 띄우지 않고, 클로드 코드가 보내는 요청의 모양만 흉내 낸다.
- * 진짜 클로드 코드가 테이프로 실행되는지는 창의 e2e(`session.spec.ts`)가 잰다.
+ * 모델 테이프(2026-11-09). 대리 창구의 모델 경로에 끼운 `send` 를 가짜 위 서버로 검증한다. 클로드 코드를 실행하지 않고, 클로드 코드가 보내는 요청의 모양만 흉내 낸다.
+ * 진짜 클로드 코드가 테이프로 실행되는지는 셸의 e2e(`session.spec.ts`)가 검증한다.
  */
 let root = "";
 
@@ -73,7 +73,7 @@ afterAll(() =>
 
 describe("모델 테이프", () =>
 {
-    it("뜨는 동안 대리 창구는 모델의 답을 그대로 돌려주고 테이프에 한 줄씩 적는다", async () =>
+    it("녹화하는 동안 대리 창구는 모델의 답을 그대로 돌려주고 테이프에 한 줄씩 적는다", async () =>
     {
         const file = join(root, "recording.jsonl");
         const raw = stream(`${RECORDED_SEAT}/work/README.md`);
@@ -114,7 +114,7 @@ describe("모델 테이프", () =>
         expect(bindTape("s-none", "없는-시나리오", root)).toBeUndefined();
     });
 
-    it("테이프로 실행되는 턴은 시나리오의 모델 · 노력 · 권한 방식으로 실행된다. 권한 방식을 적지 않았으면 묻는 쪽(승인 요청)이다. 입력칸에서 선택한 것을 따르면 모델이 달라 짝지어지지 않고 뜰 때 섰던 승인 카드가 서지 않는다", () =>
+    it("테이프로 실행되는 턴은 시나리오의 모델 · 노력 · 권한 방식으로 실행된다. 권한 방식을 적지 않았으면 묻는 쪽(승인 요청)이다. 입력칸에서 선택한 것을 따르면 모델이 달라 짝지어지지 않고 녹화할 때 섰던 승인 카드가 서지 않는다", () =>
     {
         expect(scenarioOptions({ ...scenario, effort: "low", mode: "default" })).toEqual({ model: "haiku-5.5", effort: "low", mode: "default" });
         expect(scenarioOptions(scenario)).toEqual({ model: "haiku-5.5", mode: "default" });
@@ -131,7 +131,7 @@ describe("모델 테이프", () =>
         expect(await (await ask("s-first")).text()).toBe("첫 세션의 답");
     });
 
-    it("뜨는 동안 처음 본 세션부터 차례로 번호를 매겨, 둘째 세션의 줄에만 그 번호를 적는다", async () =>
+    it("녹화하는 동안 처음 본 세션부터 차례로 번호를 매겨, 둘째 세션의 줄에만 그 번호를 적는다", async () =>
     {
         const file = join(root, "two-sessions.jsonl");
         const upstream: FetchLike = () => Promise.resolve(new Response("{}", { headers: { "content-type": "application/json" } }));
@@ -144,7 +144,7 @@ describe("모델 테이프", () =>
         expect(readFileSync(file, "utf8").trim().split("\n").map((line) => (JSON.parse(line) as TapeCall).session)).toEqual([undefined, 1, undefined]);
     });
 
-    it("뜰 때 응답의 DB 번호를 이름표로 적고, 재생은 번호가 다른 같은 이름으로 되돌려 도구가 지금의 자리에 쓴다", async () =>
+    it("녹화할 때 응답의 DB 번호를 이름표로 적고, 재생은 번호가 다른 같은 이름으로 되돌려 도구가 지금의 위치에 쓴다", async () =>
     {
         const file = join(root, "labels.jsonl");
         const listed = (id: string): string => JSON.stringify({
@@ -169,7 +169,7 @@ describe("모델 테이프", () =>
         expect(await answered.text()).toBe(`{"space":"team:${nowId}"}`);
     });
 
-    it("뜨는 동안 턴을 연 세션의 첫 메시지를 처음 한 번만 견줄 키(절대 경로 · DB 번호를 걷은 글)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
+    it("녹화하는 동안 턴을 연 세션의 첫 메시지를 처음 한 번만 견줄 키(절대 경로 · DB 번호를 제거한 텍스트)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
     {
         const file = join(root, "session-lines.jsonl");
         const env = { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` };
@@ -241,7 +241,7 @@ describe("모델 테이프", () =>
         expect(await answered.json()).toEqual({ input_tokens: 12 });
     });
 
-    it("테이프에 묶이지 않았고 뜨는 중도 아니면 받은 것을 그대로 쓴다. 뜨기는 실물 모드에서 Vercel 밖일 때만 켜진다(배포한 서버의 디스크에 대화가 남지 않게)", () =>
+    it("테이프에 묶이지 않았고 녹화하는 중도 아니면 받은 것을 그대로 쓴다. 녹화는 실물 모드에서 Vercel 밖일 때만 켜진다(배포한 서버의 디스크에 대화가 남지 않게)", () =>
     {
         const upstream: FetchLike = vi.fn();
         const file = join(root, "never.jsonl");

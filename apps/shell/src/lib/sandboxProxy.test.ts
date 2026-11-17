@@ -11,7 +11,7 @@ interface Sent
     readonly target: string;
 }
 
-/** 프록시를 가짜 창에서 실행한다. 부모와 안쪽 창이 받은 메시지, 안쪽 문서에 쓴 글, 메시지를 넣는 손잡이를 돌려준다 */
+/** 프록시를 가짜 window 에서 실행한다. 부모와 안쪽 window 가 받은 메시지, 안쪽 문서에 쓴 텍스트, 메시지를 넣는 핸들을 돌려준다 */
 const run = (allow = "") =>
 {
     const toParent: Array<Sent> = [];
@@ -43,7 +43,7 @@ const ready = (html: string) => ({ jsonrpc: "2.0", method: "ui/notifications/san
 
 describe("샌드박스 프록시", () =>
 {
-    it("뜨면 부모의 출처로만 준비됐다고 알리고, 안쪽 iframe 에 sandbox 와 allow 를 준다", () =>
+    it("실행되면 부모의 출처로만 준비됐다고 알리고, 안쪽 iframe 에 sandbox 와 allow 를 준다", () =>
     {
         const { toParent, attributes } = run("camera");
 
@@ -62,7 +62,7 @@ describe("샌드박스 프록시", () =>
         expect(written).toEqual(["<p>할 일</p>"]);
     });
 
-    it("부모의 메시지는 안쪽 창에 제 출처로 건네고, 안쪽의 메시지는 부모에 부모의 출처로 건넨다. sandbox- 알림은 건네지 않는다", () =>
+    it("부모의 메시지는 안쪽 window 에 제 출처로 건네고, 안쪽의 메시지는 부모에 부모의 출처로 건넨다. sandbox- 알림은 건네지 않는다", () =>
     {
         const { toParent, toInner, fire, parentWindow, innerWindow } = run();
         const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "x" } };
@@ -76,7 +76,7 @@ describe("샌드박스 프록시", () =>
         expect(toParent.slice(1)).toEqual([{ data: call, target: PARENT }]);
     });
 
-    it("프록시 문서의 부모와 allow 는 글 안의 </script> 로 문서를 깨지 못한다", () =>
+    it("프록시 문서의 부모와 allow 는 텍스트 안의 </script> 로 문서를 깨지 못한다", () =>
     {
         expect(sandboxDocument("http://a.example</script><script>alert(1)", "")).not.toContain("</script><script>alert(1)");
     });

@@ -5,10 +5,10 @@ import { type SeedFile } from "./workspace";
 /**
  * 깃허브의 tar.gz 를 메모리에서 파일로 푼다(2026-11-08). 서버(Vercel 함수)에 `tar` 가 없을 수 있어 바깥 명령을 호출하지 않는다.
  *
- * ⚠ 맨 위 폴더(`<owner>-<name>-<sha>/`) 하나를 걷는다(`tar --strip-components=1` 과 같다).
- * ⚠ 보통 파일만 꺼낸다. 폴더는 파일의 경로로 서고, 링크 · 장치 · 그 밖의 항목은 건너뛴다. 절대 경로와 `..` 이 든 경로는 묶음 전체를 거절한다.
- * ⚠ 긴 경로는 pax 머리(`x`, GitHub 의 방식)와 GNU 머리(`L`)를 함께 읽는다. 전역 pax 머리(`g`, GitHub 이 커밋 번호를 싣는다)는 건너뛴다.
- * ⚠ 풀린 크기에 끝이 있다(`limit`). 넘으면 던진다. 작은 tar.gz 가 아주 크게 풀리는 묶음을 막는다.
+ * ⚠ 맨 위 폴더(`<owner>-<name>-<sha>/`) 하나를 제거한다(`tar --strip-components=1` 과 같다).
+ * ⚠ 보통 파일만 꺼낸다. 폴더는 파일의 경로로 서고, 링크 · 장치 · 그 밖의 항목은 건너뛴다. 절대 경로와 `..` 이 든 경로는 아카이브 전체를 거절한다.
+ * ⚠ 긴 경로는 pax 헤더(`x`, GitHub 의 방식)와 GNU 헤더(`L`)를 함께 읽는다. 전역 pax 헤더(`g`, GitHub 이 커밋 번호를 담는다)는 건너뛴다.
+ * ⚠ 풀린 크기에 끝이 있다(`limit`). 넘으면 던진다. 작은 tar.gz 가 아주 크게 풀리는 아카이브를 막는다.
  */
 export class UntarError extends Error
 {
@@ -43,7 +43,7 @@ const gunzip = (bytes: Uint8Array, limit: number): Uint8Array =>
 
 const decoder = new TextDecoder();
 
-/** 머리의 글 칸. NUL 앞까지다 */
+/** 헤더의 문자열 칸. NUL 앞까지다 */
 const text = (block: Uint8Array, start: number, length: number): string =>
 {
     const field = block.subarray(start, start + length);
@@ -52,7 +52,7 @@ const text = (block: Uint8Array, start: number, length: number): string =>
     return decoder.decode(end === -1 ? field : field.subarray(0, end));
 };
 
-/** 머리의 8진수 칸 */
+/** 헤더의 8진수 칸 */
 const octal = (block: Uint8Array, start: number, length: number): number =>
 {
     const value = text(block, start, length).trim();
@@ -60,7 +60,7 @@ const octal = (block: Uint8Array, start: number, length: number): number =>
     return value === "" ? 0 : parseInt(value, 8);
 };
 
-/** pax 머리의 `path` 값. 줄마다 `<길이> <키>=<값>\n` 이다 */
+/** pax 헤더의 `path` 값. 줄마다 `<길이> <키>=<값>\n` 이다 */
 const paxPath = (body: Uint8Array): string | undefined =>
 {
     let rest = decoder.decode(body);
@@ -92,14 +92,14 @@ const paxPath = (body: Uint8Array): string | undefined =>
     return found;
 };
 
-/** 맨 위 폴더를 걷은 경로. 걷고 남는 것이 없으면 `undefined` 다 */
+/** 맨 위 폴더를 제거한 경로. 제거하고 남는 것이 없으면 `undefined` 다 */
 const stripped = (path: string): string | undefined =>
 {
     const parts = path.split("/").filter((part) => part !== "" && part !== ".");
 
     if (path.startsWith("/") || parts.includes(".."))
     {
-        throw new UntarError(`묶음에 쓸 수 없는 경로가 있다: ${path}`);
+        throw new UntarError(`아카이브에 쓸 수 없는 경로가 있다: ${path}`);
     }
 
     return parts.length <= 1 ? undefined : parts.slice(1).join("/");
@@ -132,7 +132,7 @@ export const untarGz = (bytes: Uint8Array, limit: number): ReadonlyArray<SeedFil
 
         if (body.length < size)
         {
-            throw new UntarError("묶음이 중간에 끊겼다");
+            throw new UntarError("아카이브가 중간에 끊겼다");
         }
 
         if (type === "x" || type === "L")

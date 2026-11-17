@@ -16,7 +16,7 @@ describe("앱의 메모리 쓰기", () =>
 
     it("쓸 것은 경로와 내용이고, 내용이 null 이면 삭제한다", () =>
     {
-        expect(readMemoryWrite({ path: "a.md", content: "글" })).toEqual({ ok: true, value: { path: "a.md", content: "글" } });
+        expect(readMemoryWrite({ path: "a.md", content: "텍스트" })).toEqual({ ok: true, value: { path: "a.md", content: "텍스트" } });
         expect(readMemoryWrite({ path: "a.md", content: null })).toEqual({ ok: true, value: { path: "a.md", content: null } });
         expect(readMemoryWrite({ path: "a.md" }).ok).toBe(false);
     });
@@ -26,9 +26,9 @@ describe("앱의 드라이브 쓰기", () =>
 {
     it("공간은 org · team:<번호> · project:<번호> 가운데 하나이고, 기준 버전은 0 이상의 정수다", () =>
     {
-        expect(readDriveWrite({ space: "project:p1", path: "cards.md", content: "글", baseVersion: 0 })).toEqual({ ok: true, value: { space: "project:p1", path: "cards.md", content: "글", baseVersion: 0 } });
-        expect(readDriveWrite({ space: "everything", path: "cards.md", content: "글" }).ok).toBe(false);
-        expect(readDriveWrite({ space: "org", path: "cards.md", content: "글", baseVersion: -1 }).ok).toBe(false);
+        expect(readDriveWrite({ space: "project:p1", path: "cards.md", content: "텍스트", baseVersion: 0 })).toEqual({ ok: true, value: { space: "project:p1", path: "cards.md", content: "텍스트", baseVersion: 0 } });
+        expect(readDriveWrite({ space: "everything", path: "cards.md", content: "텍스트" }).ok).toBe(false);
+        expect(readDriveWrite({ space: "org", path: "cards.md", content: "텍스트", baseVersion: -1 }).ok).toBe(false);
         expect(["org", "team:t1", "project:p1"].every(validSpaceId)).toBe(true);
         expect(["team:", "project:a:b", "org "].some(validSpaceId)).toBe(false);
     });
@@ -36,7 +36,7 @@ describe("앱의 드라이브 쓰기", () =>
 
 describe("알림", () =>
 {
-    it("제목은 앞뒤 빈칸을 걷고 1자에서 80자, 본문은 1000자까지 받는다", () =>
+    it("제목은 앞뒤 빈칸을 제거하고 1자에서 80자, 본문은 1000자까지 받는다", () =>
     {
         expect(readNotice({ title: "  카드를 끝냈어요  ", body: "우유 사기" })).toEqual({ ok: true, value: { title: "카드를 끝냈어요", body: "우유 사기" } });
         expect(readNotice({ title: "   " })).toEqual({ ok: false, reason: "알림의 제목을 80자 안으로 적어 주세요." });

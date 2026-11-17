@@ -24,7 +24,7 @@ import { callWidgetTool, widgetList } from "./widget-calls";
 import { widgetGrant } from "./widgets";
 
 /**
- * 조직 안의 채널 접근(12b). 같은 조직의 사람 둘(소유자 「나」와 구성원 「동료」)이 공개 · 비공개 채널과 서로의 DM 을 어떻게 보는지 잰다.
+ * 조직 안의 채널 접근(12b). 같은 조직의 사람 둘(소유자 「나」와 구성원 「동료」)이 공개 · 비공개 채널과 서로의 DM 을 어떻게 보는지 확인한다.
  * 판정은 도메인(`visibility.ts`)이 하고, 여기서는 커널의 목록 · 상세 · 창구가 그 판정을 지나는지를 본다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
@@ -94,7 +94,7 @@ describe("비공개 채널(12b)", () =>
         expect(await listSpace(scope, { type: "user_actor", userId: COLLEAGUE_USER.id }, colleague)).toBeUndefined();
     });
 
-    it("비공개 채널에는 들어오는 길이 없고, 말을 남기려 해도 없는 채널로 답한다", async () =>
+    it("비공개 채널에는 들어오는 경로가 없고, 말을 남기려 해도 없는 채널로 답한다", async () =>
     {
         const scope = { kind: "team", teamId: cast.secret } as const;
 
@@ -224,7 +224,7 @@ describe("채널을 만든 사람(12b)", () =>
     });
 });
 
-describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
+describe("Vercel 보안 검토가 짚은 부분(2026-11-06)", () =>
 {
     it("같은 배포의 세션들이 홈을 함께 써도, 다른 사람 세션의 첨부와 배포의 기억은 내 세션의 파일 창구로 열리지 않는다", async () =>
     {

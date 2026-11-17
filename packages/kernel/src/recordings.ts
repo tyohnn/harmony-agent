@@ -8,7 +8,7 @@ import { sameSaid } from "./wake-text";
 /**
  * 녹화 파일. 저장소의 `recordings/` 에 `<날짜>-<시각>.jsonl` 로 쌓이고 커밋한다. 테스트의 재료다.
  *
- * ⚠ 같은 말의 녹화가 여럿이면 파일 이름이 가장 늦은 것을 쓴다. 다시 뜬 녹화가 지난 것을 이긴다.
+ * ⚠ 같은 말의 녹화가 여럿이면 파일 이름이 가장 늦은 것을 쓴다. 다시 녹화한 것이 지난 것을 이긴다.
  */
 export const recordingsDir = (root: string): string => join(root, "recordings");
 
@@ -60,9 +60,9 @@ export const findRecording = (prompt: string, places: Places): Recording | undef
  * 같은 말의 녹화 턴을 찾는다(10c-5). 코디네이터의 채널 세션은 채널마다 하나라 사람의 메시지 · 전한 말 · 알림으로 실행한 턴이 어떤 차례로 올지
  * 모른다. 그래서 세션의 첫 메시지가 아니라 턴마다 그 말로 녹화를 찾는다.
  *
- * ⚠ 같은 말이 여러 번 오면(알림으로 실행한 턴은 늘 같은 말이다) 이 세션에서 몇 번째로 온 그 말인지(`occurrence`, 0 부터)로 녹화의 같은 말
+ * ⚠ 같은 말이 여러 번 오면(알림으로 실행한 턴은 항상 같은 말이다) 이 세션에서 몇 번째로 온 그 말인지(`occurrence`, 0 부터)로 녹화의 같은 말
  *    턴을 선택한다. 그만큼 그 말이 든 녹화가 없으면 그 말이 든 가장 늦은 녹화의 마지막 턴을 다시 쓴다.
- * ⚠ 이 세션이 앞서 받은 말(`earlier`)이 모두 든 녹화를 먼저 선택한다(2026-11-06). 실행한 턴의 말은 채널마다 같아서, 뒤에 뜬 다른 채널의 녹화가
+ * ⚠ 이 세션이 앞서 받은 말(`earlier`)이 모두 든 녹화를 먼저 선택한다(2026-11-06). 실행한 턴의 말은 채널마다 같아서, 뒤에 녹화한 다른 채널의 녹화가
  *    앞 녹화의 그 턴을 가로챘다. 그런 녹화가 없으면 위와 같이 선택한다.
  */
 export const findTurn = (said: string, occurrence: number, places: Places, earlier: ReadonlyArray<string> = []): RecordedTurn | undefined =>

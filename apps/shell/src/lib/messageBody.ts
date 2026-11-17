@@ -4,16 +4,16 @@ import { Mention, TurnOptions } from "@os-playground/session";
 import type { OutgoingMessage } from "@os-playground/kernel";
 
 /**
- * 창이 보내는 말의 모양. 새 세션과 이어 말하기가 같은 모양을 쓴다.
+ * 셸이 보내는 말의 모양. 새 세션과 이어 말하기가 같은 모양을 쓴다.
  *
- * ⚠ 첨부는 base64 로 함께 온다. 파일 하나는 20MB 를 넘지 못한다(창이 먼저 막는다).
+ * ⚠ 첨부는 base64 로 함께 온다. 파일 하나는 20MB 를 넘지 못한다(셸이 먼저 막는다).
  */
 export const MessageBody = Schema.Struct({
     text: Schema.String,
     options: Schema.optionalKey(TurnOptions),
     uploads: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, mediaType: Schema.String, data: Schema.String }))),
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
-    /** `@` 로 선택한 파일 · 채널 · 앱. 커널은 DM 에서만 싣는다 */
+    /** `@` 로 선택한 파일 · 채널 · 앱. 커널은 DM 에서만 로드한다 */
     mentions: Schema.optionalKey(Schema.Array(Mention)),
     projectId: Schema.optionalKey(Schema.String),
     /** 인스턴스로 열 때 그 인스턴스. 그 정의의 지금 버전을 세션에 고정한다 */

@@ -40,7 +40,7 @@ export type { Instance, NewInstance, InstancePatch } from "./store-deployments";
  * 받은편지함 · 환경과 배포의 컴퓨터를 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 실행되는 개발),
- *    Postgres(Supabase). 계약 테스트 한 벌(`./contract`)이 셋을 함께 잰다.
+ *    Postgres(Supabase). 계약 테스트 세트(`./contract`)가 셋을 함께 확인한다.
  * ⚠ **읽기는 모두 테넌트로 좁힌다.** 다른 테넌트의 행은 없는 것으로 답한다(부재). Postgres 에서는 RLS 가 같은 규칙을 한 번 더 지킨다.
  * ⚠ 이벤트는 덧붙이기만 한다. 턴은 덧붙인 순서다.
  */

@@ -11,7 +11,7 @@ import { localBytes } from "./bytes-local";
 import { supabaseBytes } from "./bytes-supabase";
 
 /**
- * 바이트 저장소의 어댑터 둘. 로컬은 임시 폴더에서, Supabase Storage 는 Storage 의 REST 를 흉내 낸 `fetch` 로 잰다. 원격에는 붙지 않는다.
+ * 바이트 저장소의 어댑터 둘. 로컬은 임시 폴더에서, Supabase Storage 는 Storage 의 REST 를 흉내 낸 `fetch` 로 확인한다. 원격에는 붙지 않는다.
  */
 interface Seen
 {
@@ -90,7 +90,7 @@ describe("바이트 저장소의 계약(로컬 파일 시스템)", () =>
 {
     byteStoreContract(async () => localBytes(mkdtempSync(join(tmpdir(), "drive-bytes-"))));
 
-    it("객체 하나를 뿌리 아래 키의 자리에 파일 하나로 둔다", async () =>
+    it("객체 하나를 뿌리 아래 키 위치의 파일 하나로 둔다", async () =>
     {
         const root = mkdtempSync(join(tmpdir(), "drive-bytes-"));
 
@@ -107,7 +107,7 @@ describe("바이트 저장소의 계약(Supabase Storage 흉내)", () =>
 
 describe("Supabase Storage 어댑터", () =>
 {
-    it("올리기는 덮어쓰지 않게(x-upsert: false) 미디어 형식과 함께 비공개 버킷에 보내고, 받기는 authenticated 길로 받는다", async () =>
+    it("올리기는 덮어쓰지 않게(x-upsert: false) 미디어 형식과 함께 비공개 버킷에 보내고, 받기는 authenticated 경로로 받는다", async () =>
     {
         const storage = fakeStorage("drive", "sb_secret_test");
         const bytes = supabaseBytes({ url: "https://ref.supabase.co", key: "sb_secret_test", bucket: "drive", fetch: storage.fetch });
@@ -119,7 +119,7 @@ describe("Supabase Storage 어댑터", () =>
         expect(storage.seen[0]?.headers).toMatchObject({ "content-type": "image/png", "x-upsert": "false" });
     });
 
-    it("새 서버 키(sb_secret_)는 apikey 머리에만 싣고, 옛 service_role 키(JWT)는 Authorization 에도 싣는다", async () =>
+    it("새 서버 키(sb_secret_)는 apikey 헤더에만 담고, 옛 service_role 키(JWT)는 Authorization 에도 담는다", async () =>
     {
         const fresh = fakeStorage("drive", "sb_secret_test");
         const legacy = fakeStorage("drive", "eyJ.legacy.jwt");
@@ -142,7 +142,7 @@ describe("Supabase Storage 어댑터", () =>
         expect(storage.seen.at(-1)).toMatchObject({ method: "POST", url: `${BASE}/object/sign/drive/${KEY}` });
     });
 
-    it("Storage 가 거절하면 상태 번호만 적은 오류로 던지고, 키는 오류 글에 넣지 않는다", async () =>
+    it("Storage 가 거절하면 상태 번호만 적은 오류로 던지고, 키는 오류 문구에 넣지 않는다", async () =>
     {
         const bytes = supabaseBytes({ url: "https://ref.supabase.co", key: "sb_secret_wrong", bucket: "drive", fetch: fakeStorage("drive", "sb_secret_test").fetch });
         const failed = await bytes.put(KEY, new Uint8Array([1]), "image/png").then(() => "", (error: Error) => error.message);

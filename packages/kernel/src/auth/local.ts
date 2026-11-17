@@ -9,7 +9,7 @@ import { hashPassword, verifyPassword } from "./password";
 import { openClaims, sealClaims } from "../signing";
 
 /**
- * 로컬 어댑터(12단계). 도커가 없어 GoTrue 를 띄울 수 없는 로컬과 e2e 에서 쓴다. 계정은 DB(`os.local_account`)에, 세션은 서명한
+ * 로컬 어댑터(12단계). 도커가 없어 GoTrue 를 실행할 수 없는 로컬과 e2e 에서 쓴다. 계정은 DB(`os.local_account`)에, 세션은 서명한
  * httpOnly 쿠키에 둔다.
  *
  * | 변수 | 뜻 |

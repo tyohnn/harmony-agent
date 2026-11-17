@@ -7,7 +7,7 @@ import type { AppToolInfo } from "./apps";
  * 실물 턴에서 앱 도구 호출의 시작과 쓰는 중인 넣은 값을 이벤트로 낸다(7b).
  *
  * ⚠ **화면은 도구의 답을 기다리지 않고 선다.** 모델이 앱 도구의 호출 블록을 쓰기 시작하면(흐름의 `content_block_start`) `app.call`
- *    을 내고, 넣은 값이 흘러오면(`input_json_delta`) 닫아 읽은 값을 `app.input` 으로 낸다. 창은 `app.call` 에서 화면을 띄우고
+ *    을 내고, 넣은 값이 흘러오면(`input_json_delta`) 닫아 읽은 값을 `app.input` 으로 낸다. 셸은 `app.call` 에서 화면을 열고
  *    `ui/notifications/tool-input-partial` 로 넣은 값을 보낸다. 흐름이 없으면 `tool.called` 뒤에 `app.call` 을 낸다.
  * ⚠ 하위 에이전트의 흐름(`parent_tool_use_id` 가 있는 것)은 보지 않는다. 세션의 대화에 서지 않는 호출이다.
  * ⚠ 넣은 값은 칸이 바뀌거나 64자 넘게 자랐을 때만 낸다. 조각마다 내면 DB 에 같은 값이 수십 번 쌓인다.

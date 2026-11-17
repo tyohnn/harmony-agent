@@ -15,10 +15,10 @@ import { PROMPT_INPUT_LABELS } from "./labels";
 import type { PromptInputProps } from "./types";
 
 /**
- * 에이전트에게 말을 실어 보내는 칸.
+ * 에이전트에게 말을 담아 보내는 칸.
  *
- * ⚠ **`InputGroup` 한 벌로 선다.** 테두리와 높이와 안쪽 여백은 3층(`input-group.css`)이 갖고
- *    블록이 정하는 것은 무엇이 어느 자리에 서는가뿐이다. `block-end` 가 칸 아래 한 줄을 통째로 연다.
+ * ⚠ **`InputGroup` 한 세트로 선다.** 테두리와 높이와 안쪽 여백은 3층(`input-group.css`)이 갖고
+ *    블록이 정하는 것은 무엇이 어느 위치에 서는가뿐이다. `block-end` 가 칸 아래 한 줄을 통째로 연다.
  *
  * ⚠ **Skeleton 이 없다.** 이 칸은 데이터를 기다리지 않는다. 대화가 오기 전에도 그대로 서 있고,
  *    기다리는 동안 대신 그릴 모양이 자기 자신이다. `ActionBar` 와 `FormSheet` 이 Skeleton 을 두지

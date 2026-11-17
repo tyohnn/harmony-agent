@@ -6,7 +6,7 @@ const none = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
 
 describe("자리의 브라우저 스트림", () =>
 {
-    it("프레임과 주소(활성 탭의 주소)를 읽고, 사이드 패널이 쓰지 않는 말과 깨진 글은 지나친다", () =>
+    it("프레임과 주소(활성 탭의 주소)를 읽고, 사이드 패널이 쓰지 않는 말과 깨진 텍스트는 지나친다", () =>
     {
         const frame = { type: "frame", seq: 3, data: "AAAA", metadata: { deviceWidth: 1280, deviceHeight: 720, pageScaleFactor: 1 } };
 
@@ -21,10 +21,10 @@ describe("자리의 브라우저 스트림", () =>
             .toMatchObject({ tabs: [{ id: "t2", title: "", url: "about:blank", active: true }] });
         expect(incoming(JSON.stringify({ type: "tabs", tabs: [] }))).toBeUndefined();
         expect(incoming(JSON.stringify({ type: "status", connected: true }))).toBeUndefined();
-        expect(incoming("깨진 글")).toBeUndefined();
+        expect(incoming("깨진 텍스트")).toBeUndefined();
     });
 
-    it("콘솔의 글과 페이지의 오류를 콘솔 한 줄로 읽고, 수준은 log · warn · error 셋으로 접으며, 긴 글은 잘라 싣는다", () =>
+    it("콘솔의 텍스트와 페이지의 오류를 콘솔 한 줄로 읽고, 수준은 log · warn · error 셋으로 접으며, 긴 텍스트는 잘라 담는다", () =>
     {
         const at = 1_785_038_682_238;
 
@@ -57,7 +57,7 @@ describe("자리의 브라우저 스트림", () =>
         expect(pageSize(1280, { width: 640, height: 360 })).toEqual({ width: 1280, height: 720 });
     });
 
-    it("마우스 · 휠 · 키를 agent-browser 의 입력으로 바꾸고, 단축키에는 글자를 싣지 않는다", () =>
+    it("마우스 · 휠 · 키를 agent-browser 의 입력으로 바꾸고, 단축키에는 글자를 넣지 않는다", () =>
     {
         expect(JSON.parse(mouseInput("mousePressed", { x: 40, y: 40 }, 0, 1, none))).toEqual({ type: "input_mouse", eventType: "mousePressed", x: 40, y: 40, button: "left", clickCount: 1, modifiers: 0 });
         expect(JSON.parse(mouseInput("mouseMoved", { x: 1, y: 2 }, 0, 0, none))).toMatchObject({ button: "none", clickCount: 0 });

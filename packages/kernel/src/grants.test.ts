@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { grantTenant, grantToken, signedToken, verifyGrant } from "./grants";
 
-/** 같은 비밀로 서명한 두 종류의 키(앱 · 시스템 도구)가 서로의 창구에서 듣지 않는지 잰다 */
+/** 같은 비밀로 서명한 두 종류의 키(앱 · 시스템 도구)가 서로의 창구에서 듣지 않는지 확인한다 */
 describe("키의 종류", () =>
 {
     const now = new Date();

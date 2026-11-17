@@ -5,7 +5,7 @@ import { tokens } from "./format";
 /**
  * 세션 레일의 컨텍스트. 클로드 코드의 `/context` 를 따라 문맥 창을 항목별 막대와 범례로 나눈다(화면 사진, 2026-11-05).
  *
- * ⚠ 색은 항목의 `id` 로 선택한다. SDK 가 주는 `color` 는 어떤 모양의 글인지 아직 확인하지 않아 쓰지 않는다.
+ * ⚠ 색은 항목의 `id` 로 선택한다. SDK 가 주는 `color` 는 어떤 모양의 문자열인지 아직 확인하지 않아 쓰지 않는다.
  * ⚠ 0 토큰인 항목은 막대에도 범례에도 세우지 않는다.
  * ⚠ 창 밖에 있는 항목(`deferred`)은 막대에 넣지 않고 범례의 맨 아래에 따로 둔다. 창의 몇 할인지는 「—」로 적는다.
  */
@@ -36,7 +36,7 @@ export interface ContextBreakdown
     readonly amount: string;
     /** 막대의 왼쪽에서부터 서는 항목. 쓴 것이다 */
     readonly start: ReadonlyArray<ContextSegment>;
-    /** 막대의 오른쪽 끝에 서는 항목. 압축에 남겨 둔 자리다 */
+    /** 막대의 오른쪽 끝에 서는 항목. 압축에 남겨 둔 공간이다 */
     readonly end: ReadonlyArray<ContextSegment>;
     readonly legend: ReadonlyArray<ContextLegendRow>;
     readonly deferred: ReadonlyArray<ContextLegendRow>;
@@ -96,7 +96,7 @@ export const contextBreakdown = (usage: ContextUsage): ContextBreakdown =>
     };
 };
 
-/** 「방금」 · 「3분 전」 · 「2시간 전」 · 「4일 전」. 컨텍스트를 마지막으로 잰 뒤 지난 시간이다 */
+/** 「방금」 · 「3분 전」 · 「2시간 전」 · 「4일 전」. 컨텍스트를 마지막으로 측정한 뒤 지난 시간이다 */
 export const updatedAgo = (ms: number): string =>
 {
     const minutes = Math.floor(Math.max(0, ms) / 60_000);

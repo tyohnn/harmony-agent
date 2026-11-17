@@ -51,7 +51,7 @@ describe("hasPending", () =>
 
 describe("needsGroup", () =>
 {
-    it("하나만 호출한 묶음은 상자를 세우지 않는다 — 하나를 묶는 상자는 테두리만 늘린다", () =>
+    it("하나만 호출한 그룹은 상자를 세우지 않는다 — 하나를 묶는 상자는 테두리만 늘린다", () =>
     {
         expect(needsGroup([call("a", "succeeded")])).toBe(false);
     });
@@ -61,7 +61,7 @@ describe("needsGroup", () =>
         expect(needsGroup([call("a", "succeeded"), call("b", "running")])).toBe(true);
     });
 
-    it("빈 묶음도 상자를 세우지 않는다 — 셀 것이 없으면 접을 것도 없다", () =>
+    it("빈 그룹도 상자를 세우지 않는다 — 셀 것이 없으면 접을 것도 없다", () =>
     {
         expect(needsGroup([])).toBe(false);
     });

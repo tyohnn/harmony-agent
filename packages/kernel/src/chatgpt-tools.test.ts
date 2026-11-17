@@ -20,7 +20,7 @@ import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "./testing/oa
 import { callWidgetTool } from "./widget-calls";
 
 /**
- * ChatGPT Apps SDK 와 견주어 채운 것(커널 쪽): 도구의 `securitySchemes`, 도구 결과의 `mcp/www_authenticate`, `openai/profile` 의 계정,
+ * ChatGPT Apps SDK 와 비교해 채운 것(커널 쪽): 도구의 `securitySchemes`, 도구 결과의 `mcp/www_authenticate`, `openai/profile` 의 계정,
  * 화면이 호출한 도구의 힌트, 모델의 맥락에서 빼는 도구, 화면 상태의 그림. 앱 서버는 시험 앱 서버의 섞인 인증 모드(`testing/mixed-tools.ts`)다.
  */
 const TEST_KEY = Buffer.alloc(32, 9).toString("base64");
@@ -98,7 +98,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect(asked.get("resource")).toBe(app.url);
     });
 
-    it("대화 안의 화면이 보일 연결도 전송이 열린 앱의 도구가 oauth2 를 적었으면 지켜지는 앱으로 알고, 맺는 자리를 가리킨다", async () =>
+    it("대화 안의 화면이 보일 연결도 전송이 열린 앱의 도구가 oauth2 를 적었으면 지켜지는 앱으로 알고, 맺는 곳을 가리킨다", async () =>
     {
         const app = await start();
         const sessionId = await sessionInLedger(config);
@@ -106,7 +106,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect(await sessionConnection({ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }, sessionId, config)).toMatchObject({ state: "not-connected", protected: true });
     });
 
-    it("연결한 앱의 연결 상태는 openai/profile 이 붙은 읽기 전용 도구로 읽은 계정의 이름을 싣는다", async () =>
+    it("연결한 앱의 연결 상태는 openai/profile 이 붙은 읽기 전용 도구로 읽은 계정의 이름을 담는다", async () =>
     {
         const app = await start();
 
@@ -236,7 +236,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
 
 describe("화면이 호출한 도구의 힌트", () =>
 {
-    it("_meta 에 앱마다 다른 가명(openai/subject · openai/organization) · 세션의 가명 · 좌표 없는 지역을 싣는다", async () =>
+    it("_meta 에 앱마다 다른 가명(openai/subject · openai/organization) · 세션의 가명 · 좌표 없는 지역을 담는다", async () =>
     {
         const app = await start();
         const sessionId = await sessionInLedger(config);
@@ -260,7 +260,7 @@ describe("화면이 호출한 도구의 힌트", () =>
 
 describe("모델이 호출한 앱 도구의 도전과 화면 상태의 그림", () =>
 {
-    it("도구 결과를 실은 SDK 메시지의 tool_use_result 에서 mcp/www_authenticate 도전을 읽고, 다른 호출의 결과는 보지 않는다", () =>
+    it("도구 결과를 담은 SDK 메시지의 tool_use_result 에서 mcp/www_authenticate 도전을 읽고, 다른 호출의 결과는 보지 않는다", () =>
     {
         const raw = {
             type: "user",
@@ -283,20 +283,20 @@ describe("모델이 호출한 앱 도구의 도전과 화면 상태의 그림", 
         expect(widgetImages(contexts, files)).toEqual([{ kind: "image", name: "board.png", mediaType: "image/png", size: 3, path: ".attachments/1-board.png" }]);
     });
 
-    it("그림이 붙은 화면 상태의 프레임에는 몇 장인지만 적고 번호는 싣지 않는다", () =>
+    it("그림이 붙은 화면 상태의 프레임에는 몇 장인지만 적고 번호는 담지 않는다", () =>
     {
         expect(withAppContext("봐 줘", [{ appId: "todo", toolUseId: "t1", source: "state", text: "선택했어요", images: ["file_a"] }])).toBe("<widget-state app=\"todo\" images=\"1\">\n선택했어요\n</widget-state>\n\n봐 줘");
     });
 });
 
 /**
- * 실물 녹화로 잰 모델 길의 도전. 녹화는 본보기 앱의 섞인 인증 자리(`/mixed/mcp`)를 `cards.read` 만으로 연결하고, `securitySchemes` 를 적지 않은
- * `clear_done_cards` 를 Haiku 가 호출하게 해 떴다. 앱은 오류 결과의 `_meta["mcp/www_authenticate"]` 에 `insufficient_scope` 도전을 실었다.
+ * 실물 녹화로 확인한 모델 경로의 도전. 녹화는 본보기 앱의 섞인 인증 엔드포인트(`/mixed/mcp`)를 `cards.read` 만으로 연결하고, `securitySchemes` 를 적지 않은
+ * `clear_done_cards` 를 Haiku 가 호출하게 해 녹화했다. 앱은 오류 결과의 `_meta["mcp/www_authenticate"]` 에 `insufficient_scope` 도전을 실었다.
  *
  * ⚠ 녹화의 도구 이름(`mcp__todo-mixed__clear_done_cards`)은 시험 앱 서버에서 같은 성격의 도구(`export_cards`: 적지 않음 · `cards.write` 가 없으면
  *    도전)로 옮겨 낸다. SDK 메시지(`raw`)는 녹화 그대로다.
  */
-describe("실물 녹화 · 모델이 호출한 앱 도구의 오류 결과에 실린 도전", () =>
+describe("실물 녹화 · 모델이 호출한 앱 도구의 오류 결과에 담긴 도전", () =>
 {
     const recordingRoot = findRoot(process.cwd());
     const recorded = decodeRecording(readFileSync(join(recordingRoot, "recordings", "20261106-015200.jsonl"), "utf8"), { cwd: "/tmp/os-playground/sessions/test", root: recordingRoot });
@@ -304,7 +304,7 @@ describe("실물 녹화 · 모델이 호출한 앱 도구의 오류 결과에 �
     const returned = entries.find((entry) => entry.event.kind === "tool.returned");
     const toolUseId = returned?.event.kind === "tool.returned" ? returned.event.toolUseId : "";
 
-    it("클로드 코드는 오류 결과의 _meta 를 tool_use_result 에만 남긴다. user 메시지의 tool_result 블록과 훅(PostToolUseFailure · PostToolBatch)에는 글뿐이다", () =>
+    it("클로드 코드는 오류 결과의 _meta 를 tool_use_result 에만 남긴다. user 메시지의 tool_result 블록과 훅(PostToolUseFailure · PostToolBatch)에는 텍스트뿐이다", () =>
     {
         expect(recorded.ok).toBe(true);
         expect(toolChallenge(returned?.raw, toolUseId)).toMatchObject({ error: "insufficient_scope", scope: "cards.write" });

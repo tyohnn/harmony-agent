@@ -20,12 +20,12 @@ import { AppAuthError, scopeChallengeOf, withAppClient, type AppSession, type Au
  *    이다. DB 에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 DB 에서 삭제한 앱이 파일에서 다시 살아나지 않는다.
  *    메모리 DB(테스트 · DB 를 넣지 않은 서버)는 옮기지 않는다. 테스트가 저장소의 `.sessions` 를 읽거나 옮기지 않게 한다.
  * ⚠ **MCP 클라이언트는 호출할 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
- *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
+ *    있으면 담는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 프레임이 있는 도구를 낸다.
  * ⚠ 화면이 호출하는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
  * ⚠ 도구의 `securitySchemes`(ChatGPT)를 읽는다. SDK 는 도구 설명의 모르는 칸을 버리므로 `_meta.securitySchemes`(레퍼런스가 둔 거울)를 읽는다.
  *    연결하지 않은 앱의 `oauth2` 도구는 서버에 보내지 않고 연결부터 청하며, 범위가 모자라면 그 도구만 막고 「권한 더 받기」로 잇는다. 도구가 오류
- *    결과에 `mcp/www_authenticate` 를 싣거나 전송이 403 을 받으면 401 과 같은 처리기(`app-auth/challenge.ts`)로 그 도구의 이름과 함께 넘긴다.
+ *    결과에 `mcp/www_authenticate` 를 담거나 전송이 403 을 받으면 401 과 같은 처리기(`app-auth/challenge.ts`)로 그 도구의 이름과 함께 넘긴다.
  */
 const TIMEOUT_MS = 8_000;
 
@@ -33,7 +33,7 @@ const TIMEOUT_MS = 8_000;
 export const legacyAppsFile = (root: string, tenantId: string): string =>
     join(root, ".sessions", tenantId === LOCAL_TENANT.id ? "apps.json" : `apps.${tenantId}.json`);
 
-// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 DB 마다 · 조직마다 한 번만 옮긴다. 실패하면 삭제해 다음 부름이 다시 옮긴다
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 DB 마다 · 조직마다 한 번만 옮긴다. 실패하면 삭제해 다음 호출이 다시 옮긴다
 const holder = globalThis as typeof globalThis & { osPlaygroundLegacyApps?: WeakMap<Store, Map<string, Promise<void>>> };
 
 const imports = (store: Store): Map<string, Promise<void>> =>
@@ -161,7 +161,7 @@ export const uninstallApp = async (id: string, config: KernelConfig): Promise<bo
     return config.store.deleteAppInstallation(config.tenantId, id);
 };
 
-/** 앱의 MCP 서버에 붙어 일을 하고 끊는다(`mcp-client.ts`). 화면의 목록 읽기(`widget-calls.ts`)도 이 길을 지난다 */
+/** 앱의 MCP 서버에 붙어 일을 하고 끊는다(`mcp-client.ts`). 화면의 목록 읽기(`widget-calls.ts`)도 이 경로를 지난다 */
 export const withClient = async <T>(app: AppManifest, config: KernelConfig, work: (client: AppSession["client"]) => Promise<T>): Promise<T> =>
     withAppClient(app, config, async (session) => work(session.client), TIMEOUT_MS);
 
@@ -260,7 +260,7 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
 /**
  * 화면이 호출한 도구를 그 앱의 서버로 넘긴다. 모델을 지나지 않는다.
  *
- * ⚠ `meta` 는 도구 호출의 `_meta` 로 함께 간다. 창이 세션 번호와 범위가 좁은 토큰을 여기에 싣는다(`grants.ts`).
+ * ⚠ `meta` 는 도구 호출의 `_meta` 로 함께 간다. 셸이 세션 번호와 범위가 좁은 토큰을 여기에 담는다(`grants.ts`).
  * ⚠ 제한 시간 · 진행 알림 · 멈춤 · 파일 매개변수는 `options` 가 정한다(`app-catalog.ts`).
  */
 export const callAppTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, meta: Readonly<Record<string, unknown>>, config: KernelConfig, options: CallOptions = {}): Promise<AppResult<unknown>> =>

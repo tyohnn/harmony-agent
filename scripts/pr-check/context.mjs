@@ -1,5 +1,5 @@
 /**
- * `pr-check.mjs` 와 그 조각들이 함께 쓰는 자리다. 저장소의 뿌리 · 설정 · 명령 실행이 여기 있다
+ * `pr-check.mjs` 와 그 조각들이 함께 쓰는 모듈이다. 저장소의 루트 · 설정 · 명령 실행이 여기 있다
  */
 
 import { spawnSync } from "node:child_process";
@@ -18,7 +18,7 @@ if (!existsSync(configPath))
     process.exit(2);
 }
 
-/** 이 저장소에 맞추는 값이다. 모양은 `pr-check.config.example.mjs` 의 머리말이 정본이다 */
+/** 이 저장소에 맞추는 값이다. 형식은 `pr-check.config.example.mjs` 의 헤더 주석이 정본이다 */
 export const { default: config } = await import(pathToFileURL(configPath).href);
 
 export const RUNNER = config.runner ?? "turbo";

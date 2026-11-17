@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 앱 패키지 · 버전 · 제출 · 심사의 이벤트 · 스토어의 목록(7c-2 ~ 7c-4). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 패키지 · 버전 · 제출 · 심사의 이벤트 · 스토어의 목록(7c-2 ~ 7c-4). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ 전역 표라 테스트마다 앱 번호 · 프로필 · 해시를 새로 짓는다.
  */
@@ -62,7 +62,7 @@ const submission = (bundleId: string, versionId: string, publisherId: string, ex
 
 export const appStoreContract = (make: () => Promise<Store>): void =>
 {
-    it("앱 패키지는 앱 번호 하나에 하나이고, 다른 묶음이 그 번호를 들고 있으면 적지 않으며 프로필의 묶음은 앱 번호 차례다", async () =>
+    it("앱 패키지는 앱 번호 하나에 하나이고, 다른 패키지가 그 번호를 들고 있으면 적지 않으며 프로필의 패키지는 앱 번호 순서다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const second = `${appId}-b`;
@@ -74,7 +74,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect((await store.listBundles(publisherId)).map((row) => row.appId)).toEqual([appId, second]);
     });
 
-    it("버전은 덧붙이기만 하고(로고까지 받은 그대로 돌려준다), 같은 묶음에 같은 해시를 다시 올리면 같은 버전을 돌려주며, 버전들은 최근 것이 앞이다", async () =>
+    it("버전은 덧붙이기만 하고(로고까지 받은 그대로 돌려준다), 같은 패키지에 같은 해시를 다시 올리면 같은 버전을 돌려주며, 버전들은 최근 것이 앞이다", async () =>
     {
         const { store, bundleId, appId } = await ready(make);
         const first = version(bundleId, appId, "h1", "2026-11-05T01:00:00.000Z");
@@ -91,7 +91,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.addVersion(version(fresh(), appId, "h3", "2026-11-05T03:00:00.000Z"))).toBeUndefined();
     });
 
-    it("제출은 버전 하나에 하나이고, 다시 적으면 만든 때는 두고 상태를 바꾸며, 묶음 · 상태로 좁혀 최근 것이 앞이다", async () =>
+    it("제출은 버전 하나에 하나이고, 다시 적으면 만든 때는 두고 상태를 바꾸며, 패키지 · 상태로 좁혀 최근 것이 앞이다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const v1 = (await store.addVersion(version(bundleId, appId, "s1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
@@ -131,7 +131,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.listReviewEvents(fresh())).toEqual([]);
     });
 
-    it("스토어의 목록은 묶음 하나에 하나이고, 다시 게시하면 처음 게시한 때는 두고 버전을 바꾸며, 그 목록으로 설치한 조직을 센다", async () =>
+    it("스토어의 목록은 패키지 하나에 하나이고, 다시 게시하면 처음 게시한 때는 두고 버전을 바꾸며, 그 목록으로 설치한 조직을 센다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);
         const v1 = (await store.addVersion(version(bundleId, appId, "l1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";

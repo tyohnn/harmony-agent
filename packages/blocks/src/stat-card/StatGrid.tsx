@@ -11,7 +11,7 @@ const COLUMN_CLASS: Record<2 | 3 | 4, string> = {
     4: "sm:grid-cols-2 lg:grid-cols-4",
 };
 
-/** StatCard 를 나란히 놓는 격자. 간격은 모달 안 구역 사이와 같은 축(surface/gap-lg)을 읽는다 */
+/** StatCard 를 나란히 배치하는 격자. 간격은 모달 안 구역 사이와 같은 축(surface/gap-lg)을 읽는다 */
 export function StatGrid({ columns = 3, children, className }: StatGridProps)
 {
     return (

@@ -12,7 +12,7 @@ import type { SandboxApi, SandboxMachine } from "./sandbox-port";
  *    넘긴다. 샌드박스 안의 실행기에는 어느 것도 가지 않는다.
  * ⚠ 샌드박스는 일하지 않으면 `timeout` 뒤에 멈춘다(스냅숏이 남는다). 턴 하나가 그보다 길면 명령이 끊기므로 Workflow 의 조각 마감보다 넉넉히 둔다.
  * ⚠ `user` 를 준 명령은 기본 사용자가 `sudo -u` 로 그 사용자로 바꿔 실행하고, `sudo` 를 준 명령은 root 로 실행된다. 둘 다 없으면 기본 사용자다.
- * ⚠ **다른 사용자로 실행할 때 환경을 argv 에 싣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 실어, 턴의 대리 키가
+ * ⚠ **다른 사용자로 실행할 때 환경을 argv 에 넣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 넣어, 턴의 대리 키가
  *    Vercel 의 명령 기록과 샌드박스의 `/proc/<pid>/cmdline` 에 남는다. 명령의 `env` 칸으로 넘기고 `sudo --preserve-env` 가 그 이름들만 잇는다.
  * ⚠ 이미지는 `node24` 다. 실행기는 그 Node 로 실행되고 SDK 는 그 npm 으로 깐다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
  * ⚠ 포트는 처음 세울 때만 정해진다(`ports`). 브라우저 문지기의 포트(13b) 없이 세운 자리는 `domain()` 이 없어 브라우저를 열지 못하고, 그 자리의 샌드박스를 삭제하고 다시 세워야 한다.
@@ -49,7 +49,7 @@ const AWAIT_INSTALL = `i=0; while [ -e ${INSTALL_LOCK} ]; do i=$((i+1)); if [ "$
 /**
  * `user` 로 실행하는 명령. 환경은 명령의 `env` 칸으로 넘기고 sudo 가 그 이름들만 잇는다.
  *
- * ⚠ 설치하느라 정책을 넓힌 동안(`sandbox-install.ts` 의 `frozenWhileWidened`)에는 에이전트가 실행되면 안 된다. 그 동안 새로 띄운 명령은 잠금이 풀릴 때까지
+ * ⚠ 설치하느라 정책을 넓힌 동안(`sandbox-install.ts` 의 `frozenWhileWidened`)에는 에이전트가 실행되면 안 된다. 그 동안 새로 실행한 명령은 잠금이 풀릴 때까지
  *    기다리고, 기다리기 전에 뜬 것은 설치하는 쪽이 멈춘다.
  */
 export const asUser = (user: string, cmd: string, args: ReadonlyArray<string>, env: Readonly<Record<string, string>> = {}): { readonly cmd: string; readonly args: Array<string> } =>
@@ -77,7 +77,7 @@ export const vercelPolicy = (policy: SandboxNetworkPolicy): NetworkPolicy =>
         return { allow: [...policy.allow] };
     }
 
-    // ⚠ 헤더를 붙일 호스트는 목록에 없어도 늘 규칙으로 적는다. 빠지면 그 호스트의 요청에 헤더가 조용히 붙지 않는다
+    // ⚠ 헤더를 붙일 호스트는 목록에 없어도 항상 규칙으로 적는다. 빠지면 그 호스트의 요청에 헤더가 조용히 붙지 않는다
     const rules = new Map(inject.map((entry) => [entry.host, [{ transform: [{ headers: { ...entry.headers } }] }]]));
     const hosts = [...new Set([...policy.allow, ...rules.keys()])];
 

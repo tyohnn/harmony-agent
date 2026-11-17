@@ -34,13 +34,13 @@ import { SkillCreateDialog } from "./SkillCreateDialog";
 import { SkillReviewQueue } from "./SkillReviewQueue";
 
 /**
- * 스킬. 줄 목록 두 묶음이다(2026-11-08): 「직접 만든 스킬」(앱에 속하지 않은 조직의 스킬, 독립 스킬)과 「앱의 스킬」(설치한 앱이 패키지에 담은 것).
+ * 스킬. 줄 목록 두 그룹이다(2026-11-08): 「직접 만든 스킬」(앱에 속하지 않은 조직의 스킬, 독립 스킬)과 「앱의 스킬」(설치한 앱이 패키지에 담은 것).
  * 버전이 쌓이고, 사람이 업로드한 버전은 곧바로 서며, 에이전트가 업로드한 버전은 제안으로 사람이 정하기를 기다린다.
  *
- * ⚠ 앱에 든 스킬은 설치한 앱의 목록(`/api/apps`, 설치한 앱 화면과 같은 창구)에서 읽어 오고, 읽기 전용이라 고치는 단추가 없다.
- * ⚠ **두 묶음과 심사 대기는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 보관은 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
- * ⚠ 만든 스킬의 줄에 만든 사람은 아직 없다(목록 창구가 싣지 않는다). 대신 「조직」으로 적는다.
- * ⚠ 스킬은 폴더다(2026-11-07). 폴더를 선택하지 않으면 적은 `SKILL.md` 글 하나(파일을 더하면 폴더)로 만든다. 만들기 창은 `SkillCreateDialog`.
+ * ⚠ 앱에 든 스킬은 설치한 앱의 목록(`/api/apps`, 설치한 앱 화면과 같은 창구)에서 읽어 오고, 읽기 전용이라 고치는 버튼이 없다.
+ * ⚠ **두 그룹과 심사 대기는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 보관은 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
+ * ⚠ 만든 스킬의 줄에 만든 사람은 아직 없다(목록 창구가 담지 않는다). 대신 「조직」으로 적는다.
+ * ⚠ 스킬은 폴더다(2026-11-07). 폴더를 선택하지 않으면 적은 `SKILL.md` 텍스트 하나(파일을 더하면 폴더)로 만든다. 만들기 다이얼로그는 `SkillCreateDialog`.
  * ⚠ 스킬은 조직 전체가 함께 본다. 스킬마다 권한을 따로 두지 않는다. 붙이는 일은 팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 한다.
  */
 function Group({ label, count, children }: { readonly label: string; readonly count: number | null; readonly children: ReactNode })
@@ -76,7 +76,7 @@ export function SkillTile()
     return <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Sparkles className="size-4" /></span>;
 }
 
-/** 내 항목이 오기 전의 얼굴. 묶음 머리는 서 있고(개수 자리는 비워 둔다) 줄 자리에 막대 줄이 선다. 채운 화면과 같은 프레임이다 */
+/** 내 항목이 오기 전의 얼굴. 그룹 헤더는 서 있고(개수 영역은 비워 둔다) 줄 영역에 막대 줄이 선다. 채운 화면과 같은 프레임이다 */
 export function SkillsScreenPending()
 {
     return (
@@ -90,7 +90,7 @@ export function SkillsScreenPending()
     );
 }
 
-/** 값은 서버가 읽어 넘긴다. 읽지 못한 묶음은 `undefined` 이고, 심사 대기는 심사자가 아니면 `undefined` 라 서지 않는다 */
+/** 값은 서버가 읽어 넘긴다. 읽지 못한 그룹은 `undefined` 이고, 심사 대기는 심사자가 아니면 `undefined` 라 서지 않는다 */
 export function SkillsScreen({ skills, apps, queue }: { readonly skills: ReadonlyArray<SkillRow> | undefined; readonly apps: ReadonlyArray<InstalledSkills> | undefined; readonly queue: ReviewQueue | undefined })
 {
     const router = useRouter();

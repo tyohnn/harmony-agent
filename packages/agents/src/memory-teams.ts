@@ -21,7 +21,7 @@ export const LEDGER_EPOCH = "1970-01-01T00:00:00.000Z";
 /**
  * 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 그 팀원으로 둔다. 이미 있으면 빠진 사람만 더한다. 조직을 세울 때와 사람을 세울 때 호출한다.
  *
- * ⚠ 이 규칙 전에 쌓인 파일 DB 도 조직을 세울 때(창이 뜰 때) 여기서 채운다. Postgres 는 마이그레이션이 채운다.
+ * ⚠ 이 규칙 전에 쌓인 파일 DB 도 조직을 세울 때(셸이 실행될 때) 여기서 채운다. Postgres 는 마이그레이션이 채운다.
  */
 export const ensureEveryoneTeam = (state: LedgerState, tenantId: string, now: string = LEDGER_EPOCH): Team =>
 {

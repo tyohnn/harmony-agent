@@ -47,7 +47,7 @@ def q(xs, p):
     return xs[lo] + (xs[hi] - xs[lo]) * (k - lo)
 
 def main_model(r):
-    # 비용이 가장 큰 모델을 그 차례의 모델로 본다(자동 분류기의 Haiku 를 빼려고)
+    # 비용이 가장 큰 모델을 그 턴의 모델로 본다(자동 분류기의 Haiku 를 빼려고)
     m = max(r["models"].items(), key=lambda kv: kv[1]["cost"] or 0)[0] if r["models"] else "?"
     # AI Gateway 를 지난 녹화는 "anthropic/claude-opus-5.5" 로 적힌다. 같은 모델로 묶는다
     return m.replace("anthropic/", "").replace(".", "-")

@@ -4,8 +4,8 @@ import { inOrg, type Roster } from "./team";
 import { channelVisibility, isChannelMember, seesChannel, type Audience } from "./visibility";
 
 /**
- * 에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽). 읽기(`audience.ts`)는 「청중이 함께 볼 수 있는 것만 꺼낸다」이고,
- * 쓰기는 거꾸로 「그 자리를 보는 사람이 모두 지금 대화를 볼 수 있어야 쓴다」이다. 그래야 비공개 채널이나 DM 에서 들은 것이 더 넓은 자리로
+ * 에이전트는 지금 대화의 청중보다 넓은 공간에 쓰지 않는다(12b 의 쓰기 쪽). 읽기(`audience.ts`)는 「청중이 함께 볼 수 있는 것만 꺼낸다」이고,
+ * 쓰기는 거꾸로 「그 공간을 보는 사람이 모두 지금 대화를 볼 수 있어야 쓴다」이다. 그래야 비공개 채널이나 DM 에서 들은 것이 더 넓은 공간으로
  * 옮겨지지 않는다. 시스템 도구(`thread.open` · `thread.send` · `drive.write` · `memory.*`)와 드라이브 API 가 이 판정을 지난다.
  *
  * | 청중 | 쓰는 채널 · 공간 |
@@ -17,7 +17,7 @@ import { channelVisibility, isChannelMember, seesChannel, type Audience } from "
  * ⚠ **에이전트의 자격이 먼저다.** 청중은 상한일 뿐이고, 에이전트는 그 안에서도 구성원인 채널 · 쓸 수 있는 공간(`canWrite`)에만 쓴다.
  * ⚠ **비공개 채널의 대화는 다른 비공개 채널에도 쓰지 않는다.** 그 채널의 구성원이 지금은 모두 이 채널에 들어 있어도 그렇다. 구성원은 바뀐다.
  * ⚠ **DM 은 혼자서는 어느 채널 · 공간에도 쓰지 않는다.** 그 사람이 구성원인 채널이어도 다른 구성원이 함께 본다. DM 의 에이전트는 그 사람이
- *    볼 수 있는 비공개 채널을 읽으므로, 묻지 않고 쓰게 하면 읽은 것이 그 채널 밖으로 옮겨진다. 그래서 DM 을 연 사람이 그 자리에 쓸 수
+ *    볼 수 있는 비공개 채널을 읽으므로, 묻지 않고 쓰게 하면 읽은 것이 그 채널 밖으로 옮겨진다. 그래서 DM 을 연 사람이 그 공간에 쓸 수
  *    있으면 그 사람에게 묻고, 허락하면 쓴다(`*WriteVerdict`, 사람의 결정 2026-11-06). 공유를 넓히는 일은 사람만 한다.
  */
 
@@ -39,7 +39,7 @@ export const audienceCoversChannel = (audience: Audience, channel: ChannelScope,
 /**
  * 그 드라이브 공간을 읽는 사람이 모두 지금 대화를 보는가. 공용 · 에이전트 공간은 조직의 누구나 읽고, 팀 · 프로젝트 공간은 그 채널을 따른다.
  * DM 공간은 그 사람의 DM 대화에서만 덮인다(보안 리뷰 2026-11-06). 공개 채널 · 사람 없는 실행 · 비공개 채널의 턴이 남의 DM 공간에 쓰면, 다른
- * 사람이 그 사람의 DM 턴에 실릴 글을 심을 수 있다.
+ * 사람이 그 사람의 DM 턴에 담길 텍스트를 심을 수 있다.
  */
 export const audienceCoversSpace = (audience: Audience, space: SpaceScope, roster: Roster): boolean =>
 {
@@ -62,14 +62,14 @@ export const agentWritesSpace = (roster: Roster, instanceId: string, audience: A
     canWrite(roster, { type: "instance", instanceId }, space) && audienceCoversSpace(audience, space, roster);
 
 /**
- * 지금 대화의 청중보다 넓은 자리에 쓰려 할 때 어떻게 하는가(사람의 결정, 2026-11-06). 메모리도 드라이브 공간이라 공간의 판정을 그대로 지난다.
+ * 지금 대화의 청중보다 넓은 공간에 쓰려 할 때 어떻게 하는가(사람의 결정, 2026-11-06). 메모리도 드라이브 공간이라 공간의 판정을 그대로 지난다.
  *
- * - `covered`: 청중 안의 자리다. 묻지 않고 쓴다.
- * - `ask`: DM 의 대화이고 DM 을 연 사람이 그 자리에 쓸 수 있다. 그 사람에게 묻고, 허락하면 쓴다.
- * - `wider`: 묻지 않고 거절한다. 비공개 채널의 대화이거나, DM 을 연 사람도 쓸 수 없는 자리다.
+ * - `covered`: 청중 안의 공간이다. 묻지 않고 쓴다.
+ * - `ask`: DM 의 대화이고 DM 을 연 사람이 그 공간에 쓸 수 있다. 그 사람에게 묻고, 허락하면 쓴다.
+ * - `wider`: 묻지 않고 거절한다. 비공개 채널의 대화이거나, DM 을 연 사람도 쓸 수 없는 공간이다.
  *
  * ⚠ **묻는 것은 DM 뿐이다.** 비공개 채널의 대화는 구성원이 여럿이라 한 사람의 허락으로 그 채널에서 들은 것을 밖으로 옮기지 않는다.
- * ⚠ 에이전트의 자격(구성원인 채널 · `canWrite`)은 이 판정 앞에서 따로 잰다. 에이전트가 쓸 수 없는 자리는 물을 것도 없다.
+ * ⚠ 에이전트의 자격(구성원인 채널 · `canWrite`)은 이 판정 앞에서 따로 확인한다. 에이전트가 쓸 수 없는 공간은 물을 것도 없다.
  */
 export type WriteVerdict = "covered" | "ask" | "wider";
 

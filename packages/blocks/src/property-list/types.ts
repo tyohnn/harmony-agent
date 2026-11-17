@@ -15,8 +15,8 @@ export interface Property
     readonly kind?: CellKind;
     readonly href?: string;
     /**
-     * 그 자리에서 고치는 방법. 주지 않으면 종전처럼 읽기만 한다.
-     * 갈래와 판정은 `edit.ts` 가 갖는다.
+     * 그 위치에서 고치는 방법. 주지 않으면 종전처럼 읽기만 한다.
+     * 종류와 판정은 `edit.ts` 가 갖는다.
      */
     readonly edit?: PropertyEdit;
 }
@@ -27,11 +27,11 @@ export interface PropertyOption
     readonly value: string;
     readonly label: string;
     readonly tone?: Tone;
-    /** 이름만으로 무엇을 선택하는지 갈리지 않는 자리에 붙는 한 줄 */
+    /** 이름만으로 무엇을 선택하는지 갈리지 않는 위치에 붙는 한 줄 */
     readonly description?: string;
 }
 
-/** ① 글 · 수 — 누르면 테두리 없는 칸이 그 자리에 선다 */
+/** ① 텍스트 · 수 — 누르면 테두리 없는 칸이 그 위치에 선다 */
 export interface TextEdit
 {
     readonly kind: "text";
@@ -77,14 +77,14 @@ export interface MultiEdit
  * ⑤ 전이 — 허용된 곳만 서고 사유를 받는다.
  *
  * ⚠ **`options` 는 도메인이 준 것이다.** advisor 에서는 `allowedTransitions(from)` 의 결과에
- * 문구와 tone 만 입혀 넘긴다. 블록이 표를 갖지 않는 이유는 `edit.ts` 머리말에 있다.
+ * 문구와 tone 만 입혀 넘긴다. 블록이 표를 갖지 않는 이유는 `edit.ts` 헤더 주석에 있다.
  */
 export interface TransitionEdit
 {
     readonly kind: "transition";
     readonly value: string;
     readonly options: ReadonlyArray<PropertyOption>;
-    /** 기본은 받되 비워도 된다. 되돌리는 전이처럼 이유가 남아야 하는 자리만 `required` 로 둔다 */
+    /** 기본은 받되 비워도 된다. 되돌리는 전이처럼 이유가 남아야 하는 위치만 `required` 로 둔다 */
     readonly reason?: "required" | "optional" | "none";
     readonly onCommit: (value: string, reason: string) => void;
 }
@@ -93,7 +93,7 @@ export interface TransitionEdit
  * ⑥ 잠김 — 못 누르고 이유가 붙는다.
  *
  * ⚠ **`reason` 을 비우지 않는다.** 회색으로만 두면 사람이 고장으로 읽고 다시 누른다.
- * advisor 에서는 청구가 나간 달의 시간이 이 자리다(INV-LEGAL-09).
+ * advisor 에서는 청구가 나간 달의 시간이 이 위치다(INV-LEGAL-09).
  */
 export interface LockedEdit
 {
@@ -149,7 +149,7 @@ export interface PropertyListProps
     /** 값이 비었을 때 그리는 글자. 빈칸은 「아직 안 불러왔다」와 구분되지 않는다 */
     readonly emptyValue?: string;
     /**
-     * 참이면 고치는 칸이 전부 읽는 모양으로 선다. 열람권이 갈리는 자리다.
+     * 참이면 고치는 칸이 전부 읽는 모양으로 선다. 열람권이 갈리는 위치다.
      * 잠김은 자기 이유를 그대로 들고 선다.
      */
     readonly readOnly?: boolean;

@@ -44,7 +44,7 @@ describe("객체 키", () =>
 
 describe("미디어 형식", () =>
 {
-    it("경로의 확장자로 형식을 선택하고, 모르는 확장자는 글로 쓴 파일이면 text/plain, 올린 파일이면 넘겨준 기본값이다", () =>
+    it("경로의 확장자로 형식을 선택하고, 모르는 확장자는 텍스트로 쓴 파일이면 text/plain, 올린 파일이면 넘겨준 기본값이다", () =>
     {
         expect(mediaTypeOf("briefs/가을.md")).toBe("text/markdown");
         expect(mediaTypeOf("그림/표지.PNG")).toBe("image/png");
@@ -53,26 +53,26 @@ describe("미디어 형식", () =>
         expect(mediaTypeOf("data.bin", "application/octet-stream")).toBe("application/octet-stream");
     });
 
-    it("링크 파일(.link)의 형식은 링크의 형식 하나이고 글로 넘긴다", () =>
+    it("링크 파일(.link)의 형식은 링크의 형식 하나이고 텍스트로 넘긴다", () =>
     {
         expect(mediaTypeOf("자료/분기 계획.link")).toBe("application/vnd.os-playground.link+json");
         expect(mediaTypeOf("자료/분기 계획.link", "application/octet-stream")).toBe("application/vnd.os-playground.link+json");
         expect(isTextMedia("application/vnd.os-playground.link+json")).toBe(true);
     });
 
-    it("글로 넘길 수 있는 형식은 text/* 와 JSON · YAML · XML 계열이고, SVG 와 그림 · PDF 는 아니다", () =>
+    it("텍스트로 넘길 수 있는 형식은 text/* 와 JSON · YAML · XML 계열이고, SVG 와 그림 · PDF 는 아니다", () =>
     {
         expect(["text/markdown", "text/csv", "application/json", "application/ld+json", "application/yaml"].every(isTextMedia)).toBe(true);
         expect(["image/svg+xml", "image/png", "application/pdf", "application/octet-stream"].some(isTextMedia)).toBe(false);
     });
 
-    it("창이 그대로 보여 주는 형식은 스크립트를 품지 못하는 그림뿐이다. SVG · HTML · PDF 는 다운로드하기로 준다", () =>
+    it("셸이 그대로 보여 주는 형식은 스크립트를 품지 못하는 그림뿐이다. SVG · HTML · PDF 는 다운로드하기로 준다", () =>
     {
         expect(inlineSafe("image/png")).toBe(true);
         expect(["image/svg+xml", "text/html", "application/pdf"].some(inlineSafe)).toBe(false);
     });
 
-    it("Content-Type 의 매개변수를 떼고 소문자로 잰다. 모양이 아닌 형식은 받지 않는다", () =>
+    it("Content-Type 의 매개변수를 떼고 소문자로 바꿔 비교한다. 모양이 아닌 형식은 받지 않는다", () =>
     {
         expect(plainMediaType("Text/Markdown; charset=utf-8")).toBe("text/markdown");
         expect(validMediaType("image/png")).toBe(true);

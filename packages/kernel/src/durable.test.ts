@@ -16,8 +16,8 @@ import { realTurn, type RealTurnInput } from "./turn-real";
 import { sendMessage } from "./turns";
 
 /**
- * 턴을 Workflow 의 단계로 나눠 실행하는 커널 쪽 몸통(`durable.ts`). 실물 몸통(`realTurn`)은 갈음하고, DB · 대기열 · 이어 가기 글 · 다른 인스턴스로 온
- * 승인의 답을 잰다. 다른 인스턴스는 메모리의 세션을 잊는 것(`forgetSessions`)으로 갈음한다.
+ * 턴을 Workflow 의 단계로 나눠 실행하는 커널 쪽 몸통(`durable.ts`). 실물 몸통(`realTurn`)은 갈음하고, DB · 대기열 · 이어 가기 텍스트 · 다른 인스턴스로 온
+ * 승인의 답을 확인한다. 다른 인스턴스는 메모리의 세션을 잊는 것(`forgetSessions`)으로 갈음한다.
  */
 vi.mock("./turn-real", async (original) => ({ ...(await original<typeof import("./turn-real")>()), realTurn: vi.fn() }));
 
@@ -199,7 +199,7 @@ describe("조각 하나", () =>
         return port.started[0] as DurableTurn;
     };
 
-    it("첫 조각은 사람의 메시지로, 이어 가는 조각은 앞 조각의 결과와 답으로 지은 글로 실행되고 허락받은 호출 하나를 넘긴다", async () =>
+    it("첫 조각은 사람의 메시지로, 이어 가는 조각은 앞 조각의 결과와 답으로 지은 텍스트로 실행되고 허락받은 호출 하나를 넘긴다", async () =>
     {
         vi.stubEnv("KERNEL_SLICE_SOFT_MS", "1000");
 

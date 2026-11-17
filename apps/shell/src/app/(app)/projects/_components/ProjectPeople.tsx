@@ -19,11 +19,11 @@ import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 프로젝트 채널의 「함께하는 이」. 채널 머리의 사람 수를 누르면 선다. 함께하는 팀(연 팀이 맨 앞) · 코디네이터 · 따로 초대한 이.
+ * 프로젝트 채널의 「함께하는 이」. 채널 헤더의 사람 수를 누르면 선다. 함께하는 팀(연 팀이 맨 앞) · 코디네이터 · 따로 초대한 이.
  *
  * ⚠ 코디네이터는 함께하는 팀의 에이전트와 초대한 에이전트 가운데서 선택한다(`candidates`). 사람은 선택하지 못하고, 비우지도 못한다.
  *    팀 밖의 에이전트를 맡기려면 먼저 초대한다.
- * ⚠ 「초대하기」는 이미 배포된 에이전트를 선택하거나 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 초대한다(2026-11-11).
+ * ⚠ 「초대하기」는 이미 배포된 에이전트를 선택하거나 「새 에이전트 배포하기」로 바로 배포해 곧바로 초대한다(2026-11-11).
  * ⚠ 초대한 이는 이 프로젝트의 공간을 읽고 쓴다. 팀은 여기서 더하거나 빼지 않는다(그 연산이 아직 없다).
  */
 export const participantCount = (staffing: Staffing): number =>
@@ -32,7 +32,7 @@ export const participantCount = (staffing: Staffing): number =>
 export function ProjectPeopleDialog({ projectId, staffing, deployments, open, onOpenChange }: {
     readonly projectId: string;
     readonly staffing: Staffing;
-    /** 초대할 수 있는 배포. 창을 열 때(`?people=1`) 서버가 읽어 넘기고, 읽는 동안은 비어 있다 */
+    /** 초대할 수 있는 배포. 다이얼로그를 열 때(`?people=1`) 서버가 읽어 넘기고, 읽는 동안은 비어 있다 */
     readonly deployments: ReadonlyArray<InstanceChoice>;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;

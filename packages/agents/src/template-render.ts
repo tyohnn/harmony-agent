@@ -3,17 +3,17 @@ import { fitsKind, type SkeletonFile, type Template, type TemplateIssue, type Te
 /**
  * 채울 칸을 템플릿에 넣는다(11단계). 넣는 조직이 채운 값이 자리표시(`{{이름}}`)에 들어간다.
  *
- * 넣는 자리는 팀원 정의의 프롬프트(`system`)와 설명, 팀원의 첫 메시지, 팀 · 프로젝트 일정의 말, 팀 공간과 프로젝트의 파일 내용,
+ * 넣는 곳은 팀원 정의의 프롬프트(`system`)와 설명, 팀원의 첫 메시지, 팀 · 프로젝트 일정의 말, 팀 공간과 프로젝트의 파일 내용,
  * 프로젝트의 첫 메시지, 팀과 프로젝트의 목적이다. 경로 · 키 · 도구 · 모델처럼 기계가 읽는 칸에는 넣지 않는다.
  *
- * ⚠ **한 번에 넣는다.** 값 안에 `{{site}}` 가 있어도 다시 채우지 않는다. 넣는 조직이 적은 글이 다른 칸을 끌어오지 못하게 한다.
- * ⚠ **선언하지 않은 자리표시는 그대로 두고 알린다.** 팀 공간의 프레임에는 글쓴이 에이전트가 채울 자리가 있을 수 있다.
+ * ⚠ **한 번에 넣는다.** 값 안에 `{{site}}` 가 있어도 다시 채우지 않는다. 넣는 조직이 적은 텍스트가 다른 칸을 끌어오지 못하게 한다.
+ * ⚠ **선언하지 않은 자리표시는 그대로 두고 알린다.** 팀 공간의 프레임에는 글쓴이 에이전트가 채울 곳이 있을 수 있다.
  * ⚠ 선언하지 않은 칸의 값은 받지 않는다. 칸 이름의 오타를 조용히 넘기면 그 칸은 빈 채로 넣어진다.
- * ⚠ 목적은 채운 뒤에 200자를 넘을 수 있다. 여기서는 채우기만 하고, 넘치는지는 넣을 계획(`planInjection`)이 잰다.
+ * ⚠ 목적은 채운 뒤에 200자를 넘을 수 있다. 여기서는 채우기만 하고, 넘치는지는 넣을 계획(`planInjection`)이 검사한다.
  */
 export type TemplateValues = Readonly<Record<string, string>>;
 
-/** 선언하지 않은 자리표시 하나와 그 자리(`project/브리프.md` · `members.writer.system`) */
+/** 선언하지 않은 자리표시 하나와 그 위치(`project/브리프.md` · `members.writer.system`) */
 export interface Placeholder
 {
     readonly name: string;
@@ -26,7 +26,7 @@ export type Rendered =
 
 const PLACEHOLDER = /\{\{\s*([\p{L}_][\p{L}\p{N}_]*)\s*\}\}/gu;
 
-/** 글 안의 자리표시 이름. 나온 차례대로이고 겹친 이름도 그대로 둔다 */
+/** 텍스트 안의 자리표시 이름. 나온 차례대로이고 겹친 이름도 그대로 둔다 */
 export const placeholdersIn = (text: string): ReadonlyArray<string> => [...text.matchAll(PLACEHOLDER)].map((match) => match[1] ?? "");
 
 /** 목록 칸의 값. 줄이나 쉼표로 나누고 빈 항목을 버린 뒤 쉼표로 잇는다 */

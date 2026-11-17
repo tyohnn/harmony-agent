@@ -5,7 +5,7 @@ import { asPerson } from "../../../_lib/kernel";
 import { shareResponse } from "../../../_lib/shares";
 
 /**
- * 공유의 공개 링크(2026-11-10, 3b). `POST { confirm? }` 는 공개 링크를 켜고 키를 이 답에만 싣는다(`{ share, token }`, 이미 켜져 있으면 새 키로 바꾼다).
+ * 공유의 공개 링크(2026-11-10, 3b). `POST { confirm? }` 는 공개 링크를 켜고 키를 이 답에만 담는다(`{ share, token }`, 이미 켜져 있으면 새 키로 바꾼다).
  * `DELETE` 는 끈다(`{ share }` 의 모양 그대로). 켜고 끄는 사람은 만든 사람과 조직 소유자이고 남이면 403 이다.
  *
  * ⚠ 다른 조직의 공유 · 만든 사람이 조직에서 빠진 공유는 404 다. DM · 비공개 채널의 화면은 `confirm: true` 가 없으면 409 다.

@@ -6,7 +6,7 @@ import { jarOf } from "./cookies";
 import { accessTokenOf, storageKey, supabaseAuth, verifyAccessToken } from "./supabase";
 
 /**
- * Supabase 어댑터는 원격에 붙지 않고 여기서만 잰다. 키 쌍을 지어 Supabase 가 서명한 것과 같은 모양의 접근 토큰과 세션 쿠키를 흉내 낸다.
+ * Supabase 어댑터는 원격에 붙지 않고 여기서만 테스트한다. 키 쌍을 지어 Supabase 가 서명한 것과 같은 모양의 접근 토큰과 세션 쿠키를 흉내 낸다.
  */
 const PROJECT = "https://abcdefghijklmnopqrst.supabase.co";
 const ISSUER = `${PROJECT}/auth/v1`;
@@ -69,7 +69,7 @@ describe("Supabase 의 접근 토큰", () =>
         expect(verifyAccessToken(token(claims(), { alg: "RS256" }), JWKS.keys, ISSUER, NOW)).toEqual({ userId: SUB, email: "me@example.com" });
     });
 
-    it("JWKS 에 없는 키로 서명했거나, 서명을 고쳤거나, 키의 alg 와 머리의 alg 가 다르면 들이지 않는다", () =>
+    it("JWKS 에 없는 키로 서명했거나, 서명을 고쳤거나, 키의 alg 와 헤더의 alg 가 다르면 들이지 않는다", () =>
     {
         const good = token(claims());
         const [head, body] = good.split(".");

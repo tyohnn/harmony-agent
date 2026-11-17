@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { authLabel, ConnectorView, issueText } from "./store";
 
-describe("스토어의 글", () =>
+describe("스토어의 문구", () =>
 {
     it("연결 방식을 한 줄로 적는다", () =>
     {

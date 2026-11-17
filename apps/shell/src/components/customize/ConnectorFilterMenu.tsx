@@ -29,7 +29,7 @@ import { CUSTOMIZE_VIEW, viewQuery, type ViewParams } from "./view";
 
 const ALL = "all";
 
-/** 걸린 필터를 한 줄로 말한다(단추의 aria-label) */
+/** 걸린 필터를 한 줄로 말한다(버튼의 aria-label) */
 const describe = (filter: ConnectorFilter): string =>
 {
     const type = CONNECTOR_TYPES.find((each) => each.key === filter.type);
@@ -38,17 +38,17 @@ const describe = (filter: ConnectorFilter): string =>
     return parts.join(", ");
 };
 
-/** 개수. 줄을 읽기 전에는 자리만 비운다 */
+/** 개수. 줄을 읽기 전에는 공간만 비운다 */
 function Count({ value }: { readonly value: number | undefined })
 {
     return value === undefined ? null : <span className="ml-auto pl-4 text-[length:var(--ui-text-xs)] text-muted-foreground tabular-nums">{value.toLocaleString("ko-KR")}</span>;
 }
 
 /**
- * 커넥터 탐색의 필터 단추(실물 Claude 의 같은 메뉴). 맨 위 「모든 카테고리」, 그 아래 하위 메뉴 넷(주제 · 부서 · 산업 · 일상생활), 구분선, 「유형」 한 개 고르기다.
- * 고른 값은 주소(`?cgroup=` · `?ctag=` · `?ctype=`)에 둔다. 필터가 걸리면 단추가 눌린 모양이 된다.
+ * 커넥터 탐색의 필터 버튼(실물 Claude 의 같은 메뉴). 맨 위 「모든 카테고리」, 그 아래 하위 메뉴 넷(주제 · 부서 · 산업 · 일상생활), 구분선, 「유형」 한 개 고르기다.
+ * 고른 값은 주소(`?cgroup=` · `?ctag=` · `?ctype=`)에 둔다. 필터가 걸리면 버튼이 눌린 모양이 된다.
  *
- * ⚠ 개수는 커넥터 줄에서 센다(`connectorCounts`). 이 단추는 탭 줄(프레임)에 서서 본문이 읽은 줄을 모르므로 메뉴를 처음 열 때 창구에서 줄을 한 번 읽는다.
+ * ⚠ 개수는 커넥터 줄에서 센다(`connectorCounts`). 이 버튼은 탭 줄(프레임)에 서서 본문이 읽은 줄을 모르므로 메뉴를 처음 열 때 창구에서 줄을 한 번 읽는다.
  *    읽기 전 · 읽지 못했을 때는 개수만 비우고 메뉴는 그대로 쓴다.
  */
 export function ConnectorFilterMenu({ params }: { readonly params: ViewParams })

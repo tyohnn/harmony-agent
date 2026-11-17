@@ -3,7 +3,7 @@
 import { paths } from "@/lib/paths";
 
 /**
- * 창이 앱 API 를 호출하는 자리. 화면의 호스트(`components/apps`)가 fetch 를 직접 쓰지 않고 이 함수들을 호출한다.
+ * 셸이 앱 API 를 호출하는 곳. 화면의 호스트(`components/apps`)가 fetch 를 직접 쓰지 않고 이 함수들을 호출한다.
  *
  * ⚠ 실패는 던지지 않고 `{ ok: false, error }` 로 돌려준다. `error` 는 서버가 답한 해요체 문장이다.
  */

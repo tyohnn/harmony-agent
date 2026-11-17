@@ -164,7 +164,7 @@ describe("에이전트 계정의 등록", () =>
         expect(member).not.toContain("agents.write");
     });
 
-    it("소유자의 토큰을 처음 접근 토큰으로 실어 배포의 이름과 우리 창의 공개 키 주소만 건네고, 앱은 그 배포를 소유자의 에이전트로 세우며 비밀은 오가지 않는다", async () =>
+    it("소유자의 토큰을 처음 접근 토큰으로 담아 배포의 이름과 우리 셸의 공개 키 주소만 건네고, 앱은 그 배포를 소유자의 에이전트로 세우며 비밀은 오가지 않는다", async () =>
     {
         await serve();
         await linkAs(me, LOCAL_USER.id, "lawyer-kim");
@@ -196,7 +196,7 @@ describe("에이전트 계정의 등록", () =>
         expect(app().agentClients()).toEqual([]);
     });
 
-    it("「내 연결」은 조직 소유자에게만 앱 줄 아래에 배포마다의 등록과 앱의 권한 화면을 싣는다", async () =>
+    it("「내 연결」은 조직 소유자에게만 앱 줄 아래에 배포마다의 등록과 앱의 권한 화면을 담는다", async () =>
     {
         await serve();
         await linkAs(me, LOCAL_USER.id, "lawyer-kim");

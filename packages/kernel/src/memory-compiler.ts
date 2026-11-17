@@ -5,14 +5,14 @@ import type { CaptureKind, CompileFile, ExtractedFact, MemoryPlace, MemoryType, 
  * 흐름은 `memory-compile.ts`, 파일마다 고쳐 쓰는 일은 `memory-compile-write.ts` 에 있다.
  */
 
-/** 자리 하나를 모델에 보이는 것 */
+/** 범위 하나를 모델에 보이는 것 */
 export interface CompilePlace
 {
     readonly root: string;
     readonly kind: MemoryPlace["kind"];
-    /** 그 자리의 PROFILE.md. 없으면 비운다 */
+    /** 그 범위의 PROFILE.md. 없으면 비운다 */
     readonly profile?: string;
-    /** 그 자리의 MEMORY.md */
+    /** 그 범위의 MEMORY.md */
     readonly index?: string;
     /** 메모리 파일의 줄(경로 · 이름 · 설명 · type) */
     readonly files: ReadonlyArray<string>;
@@ -33,7 +33,7 @@ export interface RewriteInput
     readonly name: string;
     readonly description: string;
     readonly type: MemoryType;
-    /** 지금 파일의 글. 새 파일이면 없다 */
+    /** 지금 파일의 텍스트. 새 파일이면 없다 */
     readonly current?: string;
     readonly claims: ReadonlyArray<string>;
     /** 거짓이면 새 파일의 이름 · 설명이 임시 값이라, 모델이 frontmatter 에 이름과 설명을 지어 적는다(2026-11-12) */
@@ -53,5 +53,5 @@ export interface CompileOutcome
     readonly contested: ReadonlyArray<string>;
 }
 
-/** 정리기가 읽은 자리 하나: 자리 · 모델에 보일 것 · 메모리 파일 */
+/** 정리기가 읽은 범위 하나: 범위 · 모델에 보일 것 · 메모리 파일 */
 export type ReadPlace = { readonly place: MemoryPlace; readonly view: CompilePlace; readonly files: ReadonlyArray<CompileFile> };

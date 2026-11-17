@@ -9,7 +9,7 @@ import { createTeam } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 창의 「계획」 탭이 호출하는 채널의 계획(2026-11-06). 조직: 소유자 「나」와 구성원 「동료」. 마케팅은 나만 팀원인 공개 팀이다.
+ * 셸의 「계획」 탭이 호출하는 채널의 계획(2026-11-06). 조직: 소유자 「나」와 구성원 「동료」. 마케팅은 나만 팀원인 공개 팀이다.
  */
 const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 
@@ -27,7 +27,7 @@ beforeAll(async () =>
 
 afterAll(() => temp.cleanup());
 
-describe("채널의 계획(창)", () =>
+describe("채널의 계획(셸)", () =>
 {
     it("팀원은 더하고 끝냄으로 바꾸고 삭제한다. 공개 채널의 다른 사람은 읽기만 한다", async () =>
     {

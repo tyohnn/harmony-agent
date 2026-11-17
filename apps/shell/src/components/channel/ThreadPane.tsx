@@ -27,7 +27,7 @@ import { MessageBody } from "./MessageBody";
  *    남이 시작한 턴의 승인 카드는 기다리는 중으로만 선다(12b). 「세션 열기」는 사이드 패널까지 갖춘 세션 화면으로 간다.
  * ⚠ **팀 코디네이터 · 코디네이터의 답은 스레드의 메시지로 선다(10c-5).** 코디네이터는 채널 세션 하나에서 답하므로, 그 스레드에서 받은 말과 답만 메시지 줄로 그리고
  *    「세션 열기」는 채널 세션으로 간다.
- * ⚠ 에이전트가 둘 이상이면 머리의 이름으로 선택한다. 처음에는 마지막으로 호출한 이다.
+ * ⚠ 에이전트가 둘 이상이면 헤더의 이름으로 선택한다. 처음에는 마지막으로 호출한 이다.
  * ⚠ 이 칸의 대화도 세션 이벤트(SSE)로 그려지므로 승인 · 대기열의 바꾸기(`sessionActions.ts`)는 `refresh()` 하지 않는다.
  * ⚠ 답을 보내면 멘션한 에이전트(없으면 마지막으로 멘션한 이)가 받는다. 끝난 스레드에 답하면 다시 열린다. 「완료」는 스레드를 끝내고 팀 코디네이터 · 코디네이터에게
  *    알린다. 9단계에 코디네이터에게 한 옛 말에는 여기서 답하지 않고 세션 화면에서 잇는다.
@@ -112,7 +112,7 @@ function CoordinatorLines({ lines, names }: { readonly lines: ReadonlyArray<Coor
 export function ThreadPane({ post, names, composer, onReply, onComplete, blocked }: {
     readonly post: Post;
     readonly names: ReadonlyArray<string>;
-    /** 답글 입력칸의 `@` 후보와 채널에 없는 에이전트를 더하는 길 */
+    /** 답글 입력칸의 `@` 후보와 채널에 없는 에이전트를 더하는 경로 */
     readonly composer: ChannelComposerMentions;
     /** 들어온 사람이 구성원이 아니면 답글 입력칸 대신 서는 것(12b, `JoinBar`) */
     readonly blocked?: ReactNode;

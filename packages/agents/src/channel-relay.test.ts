@@ -4,7 +4,7 @@ import { chainOf, nextRelay, RELAY_LIMIT, turnRef } from "./channel-relay";
 
 /**
  * 에이전트끼리 전하는 말의 사슬(10c-4). 사람이 끼지 않은 채 에이전트끼리 전하는 턴은 사람의 메시지 하나 뒤에 세 번까지다. 전한 말에는
- * 처음 턴의 번호(`origin`)와 몇 번째로 전한 말인지(`hops`)가 실리고, 그 말로 시작한 턴이 다시 전하면 하나를 더한다.
+ * 처음 턴의 번호(`origin`)와 몇 번째로 전한 말인지(`hops`)가 담기고, 그 말로 시작한 턴이 다시 전하면 하나를 더한다.
  */
 describe("에이전트끼리 전하는 말의 사슬", () =>
 {
@@ -20,7 +20,7 @@ describe("에이전트끼리 전하는 말의 사슬", () =>
         expect(chainOf({}, "s1#2")).toEqual({ origin: "s1#2", hops: 0 });
     });
 
-    it("전한 말로 시작한 턴은 그 꼬리표의 처음 턴과 횟수를 잇는다", () =>
+    it("전한 말로 시작한 턴은 그 태그의 처음 턴과 횟수를 잇는다", () =>
     {
         expect(chainOf({ relay: { origin: "s0#1", hops: 2 } }, "s1#0")).toEqual({ origin: "s0#1", hops: 2 });
     });

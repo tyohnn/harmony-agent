@@ -13,7 +13,7 @@ import { agentDesk, type AgentClient, type AgentDeskOptions } from "./oauth-agen
 /**
  * OAuth 로 지켜지는 시험 앱 서버(7b-2). 같은 HTTP 서버가 MCP 서버 · 보호 자원 메타데이터 · 작은 인가 서버를 함께 맡는다. 커널 테스트만 쓴다.
  *
- * | 자리 | 무엇 |
+ * | 위치 | 무엇 |
  * |---|---|
  * | `POST /mcp` | MCP 서버. `era` 가 `legacy` 면 2025-11-25 만 아는 SDK 1.x 서버, `modern` 이면 2026-07-28 과 옛 시대를 함께 받는 SDK 2.x 서버 |
  * | `GET /.well-known/oauth-protected-resource/mcp` | 보호 자원 메타데이터 |
@@ -23,13 +23,13 @@ import { agentDesk, type AgentClient, type AgentDeskOptions } from "./oauth-agen
  * | `DELETE /as/register/<번호>` | 에이전트 등록 삭제하기(RFC 7592, `oauth-agents.ts`) |
  *
  * ⚠ 도구 `add_card` 는 `cards.write` 가 있어야 한다. 없으면 403 `insufficient_scope` 로 답한다.
- * ⚠ `mixed` 면 전송이 토큰 없이도 열리고 도구마다 `securitySchemes` 를 적는다(`mixed-tools.ts`). 실린 토큰이 틀리면 그때만 401 이다.
+ * ⚠ `mixed` 면 전송이 토큰 없이도 열리고 도구마다 `securitySchemes` 를 적는다(`mixed-tools.ts`). 담긴 토큰이 틀리면 그때만 401 이다.
  */
 export interface OAuthAppOptions
 {
     era: "legacy" | "modern";
     tokenTtlSec: number;
-    /** 청한 범위 대신 이 범위만 준다(단계 올리기를 재려고) */
+    /** 청한 범위 대신 이 범위만 준다(단계 올리기를 확인하려고) */
     grantScope?: string;
     iss: "include" | "omit" | "wrong";
     issSupported: boolean;
@@ -42,7 +42,7 @@ export interface OAuthAppOptions
     mixed?: boolean;
     /** 미리 등록해 둔 클라이언트(번호와 콜백) */
     preRegistered?: { readonly clientId: string; readonly redirectUris: ReadonlyArray<string> };
-    /** OpenID Connect 를 받는다. `openid` 를 알리고, 청하면 ID 토큰(서명 없음)에 지금 로그인한 사람(`signIn`)의 `sub` 를 싣는다 */
+    /** OpenID Connect 를 받는다. `openid` 를 알리고, 청하면 ID 토큰(서명 없음)에 지금 로그인한 사람(`signIn`)의 `sub` 를 담는다 */
     openid: boolean;
     /** 에이전트의 계정을 받는다(2026-11-06). 이 범위를 담은 소유자의 토큰으로 등록하고, 에이전트는 등록한 공개 키로 서명한 증서로 토큰을 받는다 */
     agents?: AgentDeskOptions;
@@ -56,12 +56,12 @@ export interface OAuthAppRecords
     readonly token: Array<URLSearchParams>;
     readonly register: Array<unknown>;
     readonly revoke: Array<URLSearchParams>;
-    /** MCP 요청마다 실려 온 `Authorization` 과 `MCP-Protocol-Version` */
+    /** MCP 요청마다 담겨 온 `Authorization` 과 `MCP-Protocol-Version` */
     readonly mcp: Array<{ readonly authorization?: string; readonly version?: string; readonly method?: string }>;
     readonly calls: Array<string>;
     /** 에이전트의 증서로 받은 칸 */
     readonly assertions: Array<Readonly<Record<string, unknown>>>;
-    /** 에이전트 등록에 실려 온 본문과 `Authorization` */
+    /** 에이전트 등록에 담겨 온 본문과 `Authorization` */
     readonly agentRegistrations: Array<{ readonly body: unknown; readonly authorization?: string }>;
     /** 섞인 인증 모드에서 서버에 닿은 도구와 받은 `_meta` */
     readonly mixedCalls: Array<{ readonly name: string; readonly meta: unknown }>;

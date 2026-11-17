@@ -9,7 +9,7 @@ export interface DataTableSkeletonProps
     readonly className?: string;
 }
 
-/** 표가 오기 전의 자리. 런타임이 Suspense fallback 으로 쓴다. context 가 필요 없다 */
+/** 표가 오기 전의 영역. 런타임이 Suspense fallback 으로 쓴다. context 가 필요 없다 */
 export function DataTableSkeleton({ columns = 5, rows = 5, className }: DataTableSkeletonProps)
 {
     return (

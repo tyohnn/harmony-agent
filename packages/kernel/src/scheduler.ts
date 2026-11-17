@@ -12,14 +12,14 @@ import { errorText } from "./failure";
 /**
  * 시계. 배포의 일정(`tick`, 앱이 청한 재실행을 함께)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
  *
- * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 호출한다(`startScheduler`).
- * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 호출하고, 그
+ * - 로컬: 셸의 `instrumentation.ts` 가 서버 안에서 30초마다 호출한다(`startScheduler`).
+ * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 셸의 창구(`/api/cron/tick`)를 호출하고, 그
  *   창구가 `tickClock` 을 호출한다.
  *
  * ⚠ **둘이 함께 호출해도 세션은 하나다.** 실행할 때마다 DB 가 같은 예약 시각 · 같은 이벤트 번호의 실행을 한 번만 잡는다
  *    (`docs/decisions/2026-11-05-실행하기는-실행-기록을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
  * ⚠ 사람 없이 실행되는 길이라 조직마다 시스템으로 호출한다(`eachTenant`). 실행할 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
- * ⚠ 채널은 시계로 실행하지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 턴이 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
+ * ⚠ 채널은 시계로 실행하지 않는다(10c-5). 하루 끝 정리를 없앴고, 스레드가 끝났다는 알림은 그 턴이 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
  * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 키가 있을 때만 실행된다. 녹화 재생 · 테스트는 모델을 호출하지 않는다.
  * ⚠ **스킬 버전을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 키가 있을 때만 실행된다.
  */
@@ -34,7 +34,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         ],
     });
 
-/** 시계 한 번에 실행한 수. 이번 부름이 잡은 실행만 센다(다른 쪽이 먼저 잡은 것은 세지 않는다) */
+/** 시계 한 번에 실행한 수. 이번 호출이 잡은 실행만 센다(다른 쪽이 먼저 잡은 것은 세지 않는다) */
 export interface ClockTick
 {
     readonly deployments: number;
@@ -93,7 +93,7 @@ export const compileAll = async (env: KernelEnv, now: Date = new Date(), compile
  * 시계 한 번. 조직마다 배포의 일정과 세션의 재실행을 처리한다.
  *
  * `dispatch` 를 주면(배포한 서버, `KERNEL_DISPATCH=queue`) 조직마다 처리를 맡기기만 하고 곧바로 끝난다. 맡은 쪽이 `runTenantClock` 으로 처리하고
- * 띄운 턴이 끝날 때까지 기다린다. 이 함수는 나누기만 한다.
+ * 실행한 턴이 끝날 때까지 기다린다. 이 함수는 나누기만 한다.
  */
 export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch?: (tenantId: string) => Promise<void>): Promise<ClockTick> =>
 {

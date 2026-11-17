@@ -8,7 +8,7 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 import { startGate, viewerExpiry, viewerHash, viewersFileWith, type Gate } from "./browser-gate";
 
 /**
- * 브라우저 스트림의 문지기(13b). 진짜 agent-browser 대신 받은 말을 적어 두고 프레임 하나를 내는 가짜 스트림을 세워, 키의 확인과 이어 넘기기를 잰다.
+ * 브라우저 스트림의 문지기(13b). 진짜 agent-browser 대신 받은 말을 적어 두고 프레임 하나를 내는 가짜 스트림을 세워, 키의 확인과 이어 넘기기를 확인한다.
  */
 const temp = mkdtempSync(join(tmpdir(), "os-playground-gate-"));
 const viewers = join(temp, "viewers.json");
@@ -69,7 +69,7 @@ const gateFor = async (upstream: string, idleMs = 60_000, now?: () => number): P
     return gate;
 };
 
-/** 창 쪽 연결. 닫힌 코드와 받은 말을 모은다 */
+/** 셸 쪽 연결. 닫힌 코드와 받은 말을 모은다 */
 const connect = (port: number): Promise<{ readonly socket: WebSocket; readonly messages: Array<string>; readonly closed: Promise<number> }> =>
     new Promise((resolve, reject) =>
     {
@@ -178,7 +178,7 @@ describe("브라우저 스트림의 문지기", () =>
         expect(await viewer.closed).toBe(4408);
     });
 
-    it("보기 목록에는 키의 해시와 만료만 있고 원문은 없으며, 만료된 줄은 다음에 쓸 때 걷는다", () =>
+    it("보기 목록에는 키의 해시와 만료만 있고 원문은 없으며, 만료된 줄은 다음에 쓸 때 제거한다", () =>
     {
         const first = viewersFileWith(undefined, { hash: viewerHash("키-하나"), expiresAt: 2_000 }, 1_000);
         const second = viewersFileWith(first, { hash: viewerHash("키-둘"), expiresAt: 5_000 }, 3_000);
@@ -188,7 +188,7 @@ describe("브라우저 스트림의 문지기", () =>
         expect(viewerExpiry(first, "키-하나", 2_000)).toBeUndefined();
         expect(viewerExpiry(second, "키-하나", 3_000)).toBeUndefined();
         expect(viewerExpiry(second, "키-둘", 3_000)).toBe(5_000);
-        expect(viewerExpiry("깨진 글", "키-둘", 3_000)).toBeUndefined();
+        expect(viewerExpiry("깨진 내용", "키-둘", 3_000)).toBeUndefined();
         expect(JSON.parse(second)).toEqual({ viewers: [{ hash: viewerHash("키-둘"), expiresAt: 5_000 }] });
     });
 });

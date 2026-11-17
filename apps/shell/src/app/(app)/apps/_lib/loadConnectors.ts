@@ -39,7 +39,7 @@ export interface MyConnectorsView
     readonly listing: Sent<ConnectionListing>;
 }
 
-/** 내 연결 목록에 없는 앱은 지켜지지 않는 앱이다(목록은 지켜지는 앱만 싣는다) */
+/** 내 연결 목록에 없는 앱은 지켜지지 않는 앱이다(목록은 지켜지는 앱만 담는다) */
 const UNGUARDED: ConnectionInfo = { state: "not-connected", protected: false };
 
 export const loadMyConnectors = async (): Promise<MyConnectorsView> =>

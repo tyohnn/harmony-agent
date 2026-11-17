@@ -37,7 +37,7 @@ export const PUT = asPerson(async (request, { params }: Params, kernel): Promise
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "목적을 글로 보내 주세요." }, { status: 400 });
+        return Response.json({ error: "목적을 텍스트로 보내 주세요." }, { status: 400 });
     }
 
     const changed = scope === undefined ? { kind: "missing" as const } : await setChannelPurpose(scope, body.value.purpose, kernel);

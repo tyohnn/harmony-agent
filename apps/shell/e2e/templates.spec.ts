@@ -8,7 +8,7 @@ import { openTeamDetails } from "./helpers";
  * 폴더를 고쳐 v2 로 저장한 뒤, 버전을 선택하고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 선택해 넣으면 새 팀의 채널에
  * 팀원의 소개가 서고, 그 팀의 템플릿으로 프로젝트를 연다. 넣은 팀과 연 프로젝트의 목적은 칸을 채운 글이다(2026-11-06).
  *
- * ⚠ 팀과 배포는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 잰다.
+ * ⚠ 팀과 배포는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 확인한다.
  * ⚠ 화면 사진은 `TEMPLATE_SHOTS` 를 주면 그 폴더에도 남긴다(구성 탭 · 계획 보기 · 소개가 선 팀 채널).
  */
 const SHOTS = process.env.TEMPLATE_SHOTS;
@@ -60,7 +60,7 @@ test.describe("팀 템플릿", () =>
 
         await json(page.request.put(`/api/teams/${teamId}/lead`, { data: { instanceId: plannerId } }));
 
-        // 팀 정보 창 「설정」 탭의 「이 팀으로 템플릿 만들기」가 버전 1 을 저장하고 그 상세로 간다
+        // 팀 정보 다이얼로그 「설정」 탭의 「이 팀으로 템플릿 만들기」가 버전 1 을 저장하고 그 상세로 간다
         await (await openTeamDetails(page, teamId, "설정")).getByRole("button", { name: "이 팀으로 템플릿 만들기" }).click();
         await expect(page).toHaveURL(/\/customize\/templates\/[0-9a-f-]{36}$/);
 
@@ -233,7 +233,7 @@ test.describe("팀 템플릿", () =>
             await page.screenshot({ path: `${SHOTS}/team-introductions.png` });
         }
 
-        // 그 팀의 정보 창에서 출처를 보고, 설정 탭에서 템플릿으로 프로젝트를 연다
+        // 그 팀의 정보 다이얼로그에서 출처를 보고, 설정 탭에서 템플릿으로 프로젝트를 연다
         await page.locator('[data-slot="channel-header"]').locator('[aria-haspopup="dialog"]').click();
         await expect(page.locator('[data-slot="team-template"]')).toContainText(`${team} v2 템플릿에서 넣은 팀이에요.`);
         await expect(page.getByRole("textbox", { name: "목적" })).toHaveValue("가나 커피의 글감을 매주 정하고 원고를 써요.");

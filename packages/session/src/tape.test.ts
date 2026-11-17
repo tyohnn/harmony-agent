@@ -25,7 +25,7 @@ const toolStream = sse(
     { type: "message_stop" },
 );
 
-/** 스트림에서 블록마다의 글과 도구 입력을 모은다 */
+/** 스트림에서 블록마다의 텍스트와 도구 입력을 모은다 */
 const blocksOf = (body: string): Record<number, string> =>
 {
     const out: Record<number, string> = {};
@@ -58,7 +58,7 @@ const call = (lastUser: string, body = "{}"): TapeCall => ({ kind: "call", route
 
 describe("테이프의 경로", () =>
 {
-    it("적을 때 자리의 절대 경로를 {{cwd}} 로 바꾸고 재생할 때 지금 자리로 되돌린다. 모델의 도구 입력에는 녹화를 뜬 자리의 경로가 박혀 있다", () =>
+    it("적을 때 자리의 절대 경로를 {{cwd}} 로 바꾸고 재생할 때 지금 자리로 되돌린다. 모델의 도구 입력에는 녹화한 자리의 경로가 박혀 있다", () =>
     {
         const place = placeOf(request("고쳐 줘"));
 
@@ -80,7 +80,7 @@ describe("테이프의 경로", () =>
         expect(neutralize(toolStream, SEAT)).not.toContain(TAPE_PLACE);
     });
 
-    it("합친 스트림을 읽으면 원래 스트림과 같은 글과 같은 도구 입력이 된다", () =>
+    it("합친 스트림을 읽으면 원래 스트림과 같은 텍스트와 같은 도구 입력이 된다", () =>
     {
         expect(blocksOf(mergeDeltas(toolStream))).toEqual(blocksOf(toolStream));
         expect(mergeDeltas("{\"type\":\"message\"}")).toBe("{\"type\":\"message\"}");
@@ -93,7 +93,7 @@ describe("테이프의 DB 번호", () =>
     const SALES = "1f0d9bde-c084-48d7-a3bd-ed3039262592";
     const NOW = "252d8464-08a4-46da-8a5c-dc22d032dc7e";
 
-    /** 도구 결과 하나를 마지막 메시지로 실은 요청 */
+    /** 도구 결과 하나를 마지막 메시지로 담은 요청 */
     const withResult = (system: string, result: unknown): string => JSON.stringify({
         model: "claude-haiku-5-5",
         system,
@@ -144,7 +144,7 @@ describe("테이프의 DB 번호", () =>
         expect(replayed).toBe(write(NOW));
     });
 
-    it("지금 요청에 그 이름표가 없으면 자리표시를 그대로 두어, 도구가 없는 자리라고 거절하게 한다", () =>
+    it("지금 요청에 그 이름표가 없으면 자리표시를 그대로 두어, 도구가 없는 대상이라고 거절하게 한다", () =>
     {
         const recorded = labelIds(write(MARKETING), idLabels(withResult("", spaces(MARKETING, SALES))));
         const replayed = unlabelIds(recorded, idLabels(withResult("", { spaces: [{ space: `team:${SALES}`, name: "영업" }] })));
@@ -152,7 +152,7 @@ describe("테이프의 DB 번호", () =>
         expect(replayed).toContain("team:{{id:마케팅}}");
     });
 
-    it("짝짓기 키(마지막 메시지)의 DB 번호는 자리표시로 바꿔 견준다", () =>
+    it("짝짓기 키(마지막 메시지)의 DB 번호는 자리표시로 바꿔 비교한다", () =>
     {
         const recorded = requestKeys("v1/messages", withResult("", spaces(MARKETING, SALES)));
         const replayed = requestKeys("v1/messages", JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: `team:${NOW} 에 써 줘` }] }));
@@ -176,7 +176,7 @@ describe("테이프의 세션", () =>
         expect(decodeTape([head, call].join("\n"))?.sessions).toEqual([]);
     });
 
-    it("세션의 첫 메시지가 시나리오에 없어도 테이프에 적힌 세션의 첫 메시지와 같으면 그 세션의 줄로 짝짓는다. DB 번호 · 절대 경로 · 앞뒤 빈칸은 견주지 않는다", () =>
+    it("세션의 첫 메시지가 시나리오에 없어도 테이프에 적힌 세션의 첫 메시지와 같으면 그 세션의 줄로 짝짓는다. DB 번호 · 절대 경로 · 앞뒤 빈칸은 비교하지 않는다", () =>
     {
         const sessions = [{ kind: "session" as const, session: 2, prompt: "스레드 970c6282-2de5-401a-a850-a3beffc1d4b4 에서 근거를 찾아 주세요." }];
 
@@ -189,7 +189,7 @@ describe("테이프의 세션", () =>
 
 describe("테이프의 짝짓기", () =>
 {
-    it("같은 길 · 같은 모델의 줄 가운데 마지막 메시지가 가장 길게 같은 줄을 선택하고, 같으면 앞선 줄이다. 제목 짓기와 본 턴이 나란히 와서 차례가 바뀐다", () =>
+    it("같은 경로 · 같은 모델의 줄 가운데 마지막 메시지가 가장 길게 같은 줄을 선택하고, 같으면 앞선 줄이다. 제목 짓기와 본 턴이 나란히 와서 차례가 바뀐다", () =>
     {
         const tape = [call("<session>\nREADME 고쳐 줘\n</session>\nWrite the title"), call("# Environment\nYou have been invoked"), call("# Environment\nYou have been invoked")];
         const main = requestKeys("v1/messages", request("# Environment\nYou have been invoked in a new place"));
@@ -224,7 +224,7 @@ describe("테이프의 어긋남", () =>
         ],
     });
 
-    it("요청의 모양은 남은 토큰 수 · 시각 · 세션 번호를 걷고 견준다. 그것만 다르면 어긋나지 않았다", () =>
+    it("요청의 모양은 남은 토큰 수 · 시각 · 세션 번호를 없애고 비교한다. 그것만 다르면 어긋나지 않았다", () =>
     {
         expect(drifted(requestShape(toolTurn(false, 14976020)), requestShape(toolTurn(false, 14975751)))).toBe(false);
     });
@@ -256,7 +256,7 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...project, setup: { ...project.setup, project: "" } }))).toBeUndefined();
     });
 
-    it("팀 채널 시나리오에서 세션을 여는 메시지는 코디네이터의 채널 세션이 받는 첫 메시지과, 팀원을 멘션한 말에서 멘션을 뗀 글이다", () =>
+    it("팀 채널 시나리오에서 세션을 여는 메시지는 코디네이터의 채널 세션이 받는 첫 메시지과, 팀원을 멘션한 말에서 멘션을 뗀 텍스트다", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { text: "@카피 카피를 한 줄 써 줘" }, { text: "다른 말도 받아 줘" }] }));
 
@@ -273,7 +273,7 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...scenario, messages: [{ text: "README 의 오타를 고쳐 줘" }, { complete: 0 }] }))).toBeUndefined();
     });
 
-    it("새 조직에서 뜨는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 배포)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>
+    it("새 조직에서 녹화하는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 배포)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>
     {
         const teams = [{ name: "마케팅", members: ["me", "agent"] }];
 

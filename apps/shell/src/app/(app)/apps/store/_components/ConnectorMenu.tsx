@@ -19,7 +19,7 @@ import type { StoreConnectorRow } from "@/lib/store";
 
 import type { HeaderStatus } from "./connector-detail";
 
-/** 연결 이름을 고치는 작은 창. 앱 번호는 그대로다 */
+/** 연결 이름을 고치는 작은 다이얼로그. 앱 번호는 그대로다 */
 function RenameDialog({ appId, name, onClose }: { readonly appId: string; readonly name: string; readonly onClose: () => void })
 {
     const [draft, setDraft] = useState(name);
@@ -63,7 +63,7 @@ function RenameDialog({ appId, name, onClose }: { readonly appId: string; readon
  * 설치한 커넥터의 `···` 메뉴. 연결 · 끊기 · 다른 계정 연결하기 · 이름 바꾸기를 모은다(옛 상세가 본문에 늘어놓던 것).
  *
  * ⚠ 연결이 하나면 그 연결의 항목이 바로 서고, 여럿이면 연결 이름 밑에 연결마다 모인다. 이름 바꾸기는 여럿일 때만 선다.
- * ⚠ 머리의 연결하기 · 다시 연결하기 단추가 맡은 연결의 「API 키 넣기」는 머리에 있어 메뉴에서 뺀다. 연결한 뒤의 「API 키 바꾸기」와 「연결 끊기」는 여기다.
+ * ⚠ 헤더의 연결하기 · 다시 연결하기 버튼이 맡은 연결의 「API 키 넣기」는 헤더에 있어 메뉴에서 뺀다. 연결한 뒤의 「API 키 바꾸기」와 「연결 끊기」는 여기다.
  * ⚠ 맺고 끊을 수 없는 사람(`manageable: false`)에게는 그 연결의 항목을 세우지 않는다.
  */
 export function ConnectorMenu({ row, infos, status, onAnother }: {

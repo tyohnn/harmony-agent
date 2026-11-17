@@ -13,7 +13,7 @@ export const parse = (text: string): unknown =>
     }
 };
 
-/** 칸의 차례와 상관없는 JSON 글 */
+/** 칸의 차례와 상관없는 JSON 텍스트 */
 export const canonical = (value: unknown): string =>
 {
     if (Array.isArray(value))

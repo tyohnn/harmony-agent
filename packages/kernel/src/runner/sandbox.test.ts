@@ -14,7 +14,7 @@ import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wi
 
 /**
  * 샌드박스 실행기 어댑터(실행 구조 C-6). 자리마다의 지속 샌드박스를 켜고 그 안의 실행기와 줄을 주고받는다. 진짜 Vercel Sandbox 대신
- * 디스크와 명령을 흉내 내는 가짜 샌드박스로 잰다. 진짜로 실행된 것은 `docs/findings.md` 의 「자리마다의 샌드박스」에 적었다.
+ * 디스크와 명령을 흉내 내는 가짜 샌드박스로 테스트한다. 진짜로 실행된 것은 `docs/findings.md` 의 「자리마다의 샌드박스」에 적었다.
  */
 const temp = mkdtempSync(join(tmpdir(), "os-playground-sandbox-"));
 
@@ -57,7 +57,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.disks.size).toBe(2);
     });
 
-    it("샌드박스 이름은 머리와 자리의 해시이고, 머리가 다르면 같은 자리라도 다른 샌드박스다", () =>
+    it("샌드박스 이름은 접두사와 자리의 해시이고, 접두사가 다르면 같은 자리라도 다른 샌드박스다", () =>
     {
         expect(sandboxName("os-production", "d1/project:p1")).toMatch(/^os-production-[0-9a-f]{32}$/);
         expect(sandboxName("os-preview", "d1/project:p1")).not.toBe(sandboxName("os-production", "d1/project:p1"));
@@ -70,7 +70,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxName("os-production", "d1/project:p1")).not.toBe(before);
     });
 
-    it("실행기는 sudo 가 없는 에이전트 사용자로 띄우고, 실행기 묶음과 SDK 는 기본 사용자로 그 사용자의 자리 밖에 깐다", async () =>
+    it("실행기는 sudo 가 없는 에이전트 사용자로 실행하고, 실행기 번들과 SDK 는 기본 사용자로 그 사용자의 폴더 밖에 깐다", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -88,7 +88,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect([SANDBOX_PATHS.work, SANDBOX_PATHS.drive, SANDBOX_PATHS.manifest, SANDBOX_PATHS.claude].every((path) => path.startsWith(`${SANDBOX_PATHS.seat}/`))).toBe(true);
     });
 
-    it("턴마다 SDK 보다 먼저 root 로 에이전트 사용자와 그 사용자만 쓰는 자리를 맞추고, 실행기 · SDK · node 가 그 사용자의 것이면 멈춘다", async () =>
+    it("턴마다 SDK 보다 먼저 root 로 에이전트 사용자와 그 사용자만 쓰는 폴더를 맞추고, 실행기 · SDK · node 가 그 사용자의 것이면 멈춘다", async () =>
     {
         const fake = fakeSandboxes();
         const host = hostWith(fake);
@@ -147,7 +147,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.steps.slice(before).filter((step) => step.includes("pkill"))).toEqual([]);
     });
 
-    it("본보기는 기본 사용자가 에이전트의 자리 밖에 쓰고, 작업 폴더로 옮기고 git 을 여는 일은 에이전트 사용자가 한다. root 와 기본 사용자는 그 사용자의 자리에 쓰지 않는다", async () =>
+    it("본보기는 기본 사용자가 에이전트의 폴더 밖에 쓰고, 작업 폴더로 옮기고 git 을 여는 일은 에이전트 사용자가 한다. root 와 기본 사용자는 그 사용자의 폴더에 쓰지 않는다", async () =>
     {
         const fake = fakeSandboxes();
         const written: Array<string> = [];
@@ -191,7 +191,7 @@ describe("샌드박스 실행기 어댑터", () =>
 
         expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
         expect(fake.runs.filter((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"))).toHaveLength(1);
-        expect(disk?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("묶음-1");
+        expect(disk?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("번들-1");
         expect(disk?.get(`${SANDBOX_PATHS.sample}/README.md`)).toBe("# 본보기");
         expect(JSON.parse(disk?.get(`${SANDBOX_PATHS.runner}/package.json`) ?? "{}")).toMatchObject({ dependencies: { "@anthropic-ai/claude-agent-sdk": "0.3.318" } });
     });
@@ -242,29 +242,29 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fetched).toBe(1);
         expect(disk?.get(`${SANDBOX_PATHS.sample}/src/index.ts`)).toBe("export {};");
         expect(disk?.get(`${SANDBOX_PATHS.sample}/README.md`)).toBeUndefined();
-        // ⚠ 메시지 · 원격 · 실행 파일은 셸 글이 아니라 위치 인자로 간다
+        // ⚠ 메시지 · 원격 · 실행 파일은 셸 텍스트가 아니라 위치 인자로 간다
         expect(planting).toHaveLength(1);
         expect(planting[0]?.args.slice(2)).toEqual(["seed", "저장소 pax-humana/web@main (c0ffee000000)", "https://github.com/pax-humana/web.git", "scripts/dev.sh"]);
         expect(JSON.stringify([...mine, ...fake.spawned.map((entry) => entry.env)])).not.toMatch(/ghs_|x-access-token/);
     });
 
-    it("실행기 묶음이 바뀌면 다시 싣고 SDK 를 다시 깐다", async () =>
+    it("실행기 번들이 바뀌면 다시 올리고 SDK 를 다시 깐다", async () =>
     {
         const fake = fakeSandboxes();
-        let current = bundle("묶음-1");
+        let current = bundle("번들-1");
         const host = hostWith(fake, () => current);
 
         host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
         await settle();
-        current = bundle("묶음-2");
+        current = bundle("번들-2");
         host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
         await settle();
 
         expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(2);
-        expect(fake.disks.get(sandboxName("os-test", "d1/project:p1"))?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("묶음-2");
+        expect(fake.disks.get(sandboxName("os-test", "d1/project:p1"))?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("번들-2");
     });
 
-    it("SDK 를 까는 동안만 npm 저장소를 더 열고, 실행기를 띄우기 전에 환경의 네트워크로 실행한다", async () =>
+    it("SDK 를 까는 동안만 npm 저장소를 더 열고, 실행기를 실행하기 전에 환경의 네트워크로 실행한다", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -289,7 +289,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.policies.at(-1)).toEqual({ allow: ["os.example.com"] });
     });
 
-    it("실행기 묶음은 턴마다 다시 써서, 지난 턴의 셸이 고친 실행기로 실행되지 않는다", async () =>
+    it("실행기 번들은 턴마다 다시 써서, 지난 턴의 셸이 고친 실행기로 실행되지 않는다", async () =>
     {
         const fake = fakeSandboxes();
         const host = hostWith(fake);
@@ -307,7 +307,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
     });
 
-    it("진짜 모델 키가 실려 오면(KERNEL_TURN_PROXY=off) 샌드박스를 켜지 않는다", async () =>
+    it("진짜 모델 키가 넘어오면(KERNEL_TURN_PROXY=off) 샌드박스를 켜지 않는다", async () =>
     {
         const fake = fakeSandboxes();
         const link = hostWith(fake).open({ key: "d1/project:p1" }, { ANTHROPIC_API_KEY: "진짜-키" });
@@ -315,11 +315,11 @@ describe("샌드박스 실행기 어댑터", () =>
 
         link.send({ type: "start", spec: spec() });
 
-        expect(await received).toEqual([{ type: "end", error: "자리의 샌드박스를 켜지 못했어요: 샌드박스에는 진짜 모델 키를 싣지 않아요. KERNEL_TURN_PROXY=off 를 걷어 주세요." }]);
+        expect(await received).toEqual([{ type: "end", error: "자리의 샌드박스를 켜지 못했어요: 샌드박스에는 진짜 모델 키를 넣지 않아요. KERNEL_TURN_PROXY=off 를 빼 주세요." }]);
         expect(fake.opened).toEqual([]);
     });
 
-    it("명세의 작업 폴더 · 드라이브 · 플러그인 경로를 샌드박스 디스크의 자리로 바꿔 실행기에 넘긴다", async () =>
+    it("명세의 작업 폴더 · 드라이브 · 플러그인 경로를 샌드박스 디스크의 경로로 바꿔 실행기에 넘긴다", async () =>
     {
         const plugin = join(temp, "plugin-a");
 
@@ -341,12 +341,12 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(fake.spawned[0]?.cwd).toBe(SANDBOX_PATHS.work);
     });
 
-    it("플러그인은 턴마다 삭제하고 다시 써서, 지난 턴의 셸이 바꾼 지시문이 실리지 않는다", async () =>
+    it("플러그인은 턴마다 삭제하고 다시 써서, 지난 턴의 셸이 바꾼 지시문이 로드되지 않는다", async () =>
     {
         const plugin = join(temp, "plugin-b");
 
         mkdirSync(plugin, { recursive: true });
-        writeFileSync(join(plugin, "SKILL.md"), "승인한 글");
+        writeFileSync(join(plugin, "SKILL.md"), "승인한 내용");
 
         const fake = fakeSandboxes();
         const host = hostWith(fake);
@@ -358,11 +358,11 @@ describe("샌드박스 실행기 어댑터", () =>
         const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
         const path = [...(disk?.keys() ?? [])].find((key) => key.endsWith("/SKILL.md") && key.startsWith(SANDBOX_PATHS.plugins)) ?? "";
 
-        disk?.set(path, "바꿔 놓은 글");
+        disk?.set(path, "바꿔 놓은 내용");
         host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: withPlugin });
         await settle();
 
-        expect(disk?.get(path)).toBe("승인한 글");
+        expect(disk?.get(path)).toBe("승인한 내용");
         expect(fake.runs.filter((run) => run.cmd === "rm" && run.args.includes(path.slice(0, path.lastIndexOf("/"))))).toHaveLength(2);
     });
 
@@ -389,7 +389,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
     });
 
-    it("자리의 환경 변수는 실행기의 환경에 더하되 턴의 키가 이기고, 네트워크 시크릿은 환경에 싣지 않고 정책의 헤더 주입으로만 보낸다", async () =>
+    it("자리의 환경 변수는 실행기의 환경에 더하되 턴의 키가 이기고, 네트워크 시크릿은 환경에 넣지 않고 정책의 헤더 주입으로만 보낸다", async () =>
     {
         const fake = fakeSandboxes();
         const secrets = { env: { MY_API_KEY: "sk-비밀", HOME: "/덮기" }, headers: [{ host: "api.github.com", header: "Authorization", value: "Bearer ghp_비밀" }] };
@@ -435,7 +435,7 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(await received).toEqual([{ type: "hook", id: "h1", name: "Stop", input: {} }, { type: "end" }]);
     });
 
-    it("샌드박스를 켜지 못하면 끝에 이유를 실어 서버가 실패를 알리게 한다", async () =>
+    it("샌드박스를 켜지 못하면 끝에 이유를 담아 서버가 실패를 알리게 한다", async () =>
     {
         const api: SandboxApi = { open: async () => Promise.reject(new Error("동시 샌드박스 한도를 넘었어요")) };
         const link = sandboxHost({ api, bundle: () => bundle(), sample, prefix: "os-test", required: [] }).open({ key: "d1/project:p1" }, {});

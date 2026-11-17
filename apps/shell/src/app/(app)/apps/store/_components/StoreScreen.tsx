@@ -33,7 +33,7 @@ const TITLES: Readonly<Record<StoreKind, string>> = { connectors: "커넥터", a
 /** 만든 곳. 운영이 등록한 카탈로그 커넥터는 그 서비스의 이름이고, 내 조직이 등록한 것은 「내 조직」이다 */
 const makerOf = (connector: StoreConnectorRow["connector"]): string => (connector.owner.kind === "publisher" ? "내 조직" : connector.name);
 
-/** 커넥터 탐색의 카드. 스킬 탐색과 같은 틀(`StoreCard`)이다. 설치한 커넥터는 초록 ✓, 아니면 「+」가 상세로 간다 */
+/** 커넥터 탐색의 카드. 스킬 탐색과 같은 프레임(`StoreCard`)이다. 설치한 커넥터는 초록 ✓, 아니면 「+」가 상세로 간다 */
 function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
 {
     const { connector } = row;
@@ -82,7 +82,7 @@ function StoreConnectors({ rows, query, filter }: { readonly rows: ReadonlyArray
     );
 }
 
-/** 스토어의 한 종류(커넥터 또는 앱)가 오기 전의 화면. 같은 머리에 카드 자리가 막대로 선다 */
+/** 스토어의 한 종류(커넥터 또는 앱)가 오기 전의 화면. 같은 헤더에 카드 영역이 막대로 선다 */
 export function StoreScreenPending({ kind, toolbar }: { readonly kind: StoreKind; readonly toolbar?: ReactNode })
 {
     return (

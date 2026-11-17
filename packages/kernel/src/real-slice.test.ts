@@ -17,7 +17,7 @@ import { inlineHost } from "./runner/host";
 
 /**
  * 조각으로 실행되는 실물 턴(`slice.ts`). 마감을 받은 턴이 도구의 경계에서 멈추고, 사람의 답을 부드러운 마감까지만 기다리며, 끝이 아니라
- * `turn.sliced` 로 끝나는지를 가짜 SDK 로 모델 없이 잰다.
+ * `turn.sliced` 로 끝나는지를 가짜 SDK 로 모델 없이 확인한다.
  */
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-slice-"));

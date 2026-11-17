@@ -9,7 +9,7 @@ import { latestRunIn, parseCron, validTimezone, type Schedule } from "./cron";
  *   더 바꾸지 못한다.
  * - **실행(run)**: 실행할 때마다 한 줄이 선다. 무엇이 실행했는지(일정 · 웹훅 · 수동), 그 결과로 연 세션이나 오류를 적는다. Managed
  *   Agents 의 `deployment_run` 처럼 세션의 끝이 아니라 **세션을 열었는지**로 끝난다.
- * - **이벤트**: 밖으로 알리는 이벤트는 Managed Agents 웹훅의 이름(`deployment.*` · `deployment_run.*`)을 쓰고 번호와 종류만 싣는다.
+ * - **이벤트**: 밖으로 알리는 이벤트는 Managed Agents 웹훅의 이름(`deployment.*` · `deployment_run.*`)을 쓰고 번호와 종류만 담는다.
  *
  * ⚠ **웹훅으로 실행하기는 우리가 더했다.** Managed Agents 에는 들어오는 웹훅이 없다. 「앱이 먼저 실행하기」를 시연하려는 것이라
  *    일정과 같이 사람이 호출하지 않은 실행하기로 다룬다: 활성일 때만 실행하고, 실행 이벤트를 밖으로 알린다.
@@ -34,7 +34,7 @@ export type RunTrigger = "schedule" | "webhook" | "manual";
 export type RunStatus = "started" | "succeeded" | "failed";
 
 /**
- * 실행을 실행한 것이 설치한 앱일 때 그 앱. MCP Events 의 이벤트(8b)이거나, 앱이 청한 재실행(9단계의 `schedule`)다. 실행한 길은 둘 다
+ * 실행을 실행한 것이 설치한 앱일 때 그 앱. MCP Events 의 이벤트(8b)이거나, 앱이 청한 재실행(9단계의 `schedule`)다. 실행 경로는 둘 다
  * 웹훅(`webhook`)과 같아서 무엇이 보냈는지를 따로 둔다. 모양은 앱의 도메인(`@os-playground/apps`)이 정한다.
  */
 export type RunSource = AppEventSource | AppScheduleSource;
@@ -162,8 +162,8 @@ export const statusEventType = (action: StatusAction): DeploymentEventType =>
 export const announcesRun = (trigger: RunTrigger): boolean => trigger !== "manual";
 
 /**
- * 밖으로 내는 이벤트 하나. Managed Agents 웹훅의 봉투와 같은 모양(snake_case)이고 번호와 종류만 싣는다. 받는 쪽이 그 번호로 다시 읽는다.
- * 워크스페이스 자리에는 테넌트를 싣는다.
+ * 밖으로 내는 이벤트 하나. Managed Agents 웹훅의 봉투와 같은 모양(snake_case)이고 번호와 종류만 담는다. 받는 쪽이 그 번호로 다시 읽는다.
+ * 워크스페이스 필드에는 테넌트를 담는다.
  */
 export interface OutboundEvent
 {

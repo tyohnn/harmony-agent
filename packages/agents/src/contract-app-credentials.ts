@@ -3,11 +3,11 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 앱의 자격 증명 금고(7b-2). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱의 자격 증명 금고(7b-2). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
- * ⚠ 봉인한 글은 DB 가 풀지 않는다. 계약은 받은 글을 그대로 돌려주는지만 잰다. 봉인과 풀기는 커널의 몫이다.
- * ⚠ 잠금(`lockAppCredential`)은 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 자리다. Postgres 는 잠금마다 풀의 다른 연결을 쓰므로, 한 DB 로
- *    두 잠금을 함께 걸어도 서버 둘이 거는 것과 같이 DB 의 잠금을 잰다.
+ * ⚠ 봉인한 텍스트는 DB 가 풀지 않는다. 계약은 받은 텍스트를 그대로 돌려주는지만 확인한다. 봉인과 풀기는 커널의 몫이다.
+ * ⚠ 잠금(`lockAppCredential`)은 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 장치다. Postgres 는 잠금마다 풀의 다른 연결을 쓰므로, 한 DB 로
+ *    두 잠금을 함께 걸어도 서버 둘이 거는 것과 같이 DB 의 잠금을 확인한다.
  */
 const SEALED = "v1.1a2b3c4d.aXY.Y2lwaGVy";
 
@@ -26,7 +26,7 @@ const until = async (check: () => boolean): Promise<void> =>
 
 export const appCredentialContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("앱의 자격 증명은 테넌트 하나 · 앱 하나 · 주인 하나에 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 봉인한 글은 받은 그대로 돌려준다", async () =>
+    it("앱의 자격 증명은 테넌트 하나 · 앱 하나 · 주인 하나에 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 봉인한 텍스트는 받은 그대로 돌려준다", async () =>
     {
         const store = await ready();
         const pending = await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "pending", pending: SEALED, now: "2026-11-05T01:00:00.000Z" });

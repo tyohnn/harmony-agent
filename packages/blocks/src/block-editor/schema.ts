@@ -9,7 +9,7 @@ import { BLOCK_EDITOR_LABELS, type BlockEditorLabels } from "./labels";
 import { Callout, NotionDetails } from "./notion";
 
 /**
- * 블록 편집기의 블록과 글자 꾸밈. 화면의 편집기(`BlockEditor`)와 글을 오가는 일(`format.ts`)이 같은 목록을 쓴다.
+ * 블록 편집기의 블록과 글자 꾸밈. 화면의 편집기(`BlockEditor`)와 텍스트를 오가는 일(`format.ts`)이 같은 목록을 쓴다.
  *
  * 블록: 문단 · 제목 1~3 · 글머리 목록 · 번호 목록 · 할 일 · 인용 · 코드 · 구분선 · 토글 · 콜아웃. 맨 바깥 블록은 들여 써서
  * 앞 블록의 안쪽 블록이 된다(`indent.ts`).
@@ -30,7 +30,7 @@ export const blockEditorExtensions = (labels: BlockEditorLabels = BLOCK_EDITOR_L
         // 화면 읽기 프로그램이 읽는 상자의 이름. 기본값은 영어다
         a11y: { checkboxLabel: (node, checked) => `${checked ? labels.taskDone : labels.taskOpen}: ${node.textContent || labels.taskEmpty}` },
     }),
-    // 펼침 상태는 문서에 남기지 않는다. 노션 꼴의 글에 그 자리가 없고, 남기면(persist) tiptap 의 펼침 표시가 상태와 엇갈리는 때가 있었다
+    // 펼침 상태는 문서에 남기지 않는다. 노션 꼴의 텍스트에 그 값을 둘 곳이 없고, 남기면(persist) tiptap 의 펼침 표시가 상태와 엇갈리는 때가 있었다
     NotionDetails.configure({ persist: false, HTMLAttributes: { class: "block-editor-details" } }),
     DetailsSummary,
     DetailsContent,

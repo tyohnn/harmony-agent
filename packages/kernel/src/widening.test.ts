@@ -12,7 +12,7 @@ import { LOCAL_USER, type KernelConfig } from "./config";
 import { readDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
 import { approverOf } from "./registry";
-// ⚠ 묶음 모두(`./system-tools/index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 호출한다
+// ⚠ 그룹 모두(`./system-tools/index`)를 먼저 읽는다. 채널 그룹을 먼저 읽으면 덜 읽힌 그룹을 호출한다
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { WIDER_CHANNEL } from "./system-tools/channel";
 import { WIDER_SPACE } from "./system-tools/drive";
@@ -23,7 +23,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
 import { wideningGate, type WideningGate } from "./widening";
 
 /**
- * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 턴의 PreToolUse 훅 · `canUseTool` · SDK 어댑터가
+ * DM 에서 더 넓은 곳에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 턴의 PreToolUse 훅 · `canUseTool` · SDK 어댑터가
  * 허락의 DB 를 호출하는 턴을 그대로 밟는다: `check`(묻는가) → `allow`(사람이 허락해 `os` 창구의 DB 에 적는다) → `take`(창구가 DB 에서 허락을 꺼낸다).
  *
  * 나는 조직의 소유자이고 마케팅(공개) · 기밀(비공개) 팀을 만들어 두 팀의 구성원이다. 동료는 어느 팀에도 들지 않았다. 배포 팀장은 두 팀의 팀장이고,
@@ -113,7 +113,7 @@ beforeAll(async () =>
 
 afterAll(() => temp.cleanup());
 
-describe("DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(2026-11-06)", () =>
+describe("DM 에서 더 넓은 곳에 쓰기는 사람에게 묻는다(2026-11-06)", () =>
 {
     it("DM 의 에이전트가 팀 공간에 쓰려 하면 DM 을 연 사람에게 묻고, 허락하면 쓴다", async () =>
     {
@@ -176,7 +176,7 @@ describe("DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(2026-1
         expect(await call("drive.write", memo, { ...secret, approved: true })).toEqual({ ok: false, message: WIDER_SPACE });
     });
 
-    it("DM 의 목록에는 물으면 쓸 수 있는 공간을 쓸 수 있다고 싣고 묻는다고 표시한다", async () =>
+    it("DM 의 목록에는 물으면 쓸 수 있는 공간을 쓸 수 있다고 표시하고 묻는다고 표시한다", async () =>
     {
         const dm = await sessionOf(cast.research, { openedBy: LOCAL_USER.id });
         const listed = await call("drive.list", {}, dm);
@@ -235,7 +235,7 @@ describe("넓히는 질문에 답하는 사람(2026-11-06)", () =>
     const asked = (widening: boolean): TimedEvent =>
         at({ kind: "permission.asked", requestId: "p1", toolUseId: "t1", toolName: "mcp__os__drive_write", input: {}, ...(widening ? { widening: { place: "space", name: "마케팅", file: "메모.md" } } : {}) }, 1);
 
-    it("DM 에서 더 넓은 자리에 쓰는 질문은 사람 없이 시작한 턴이어도 DM 을 연 사람만 답한다", () =>
+    it("DM 에서 더 넓은 곳에 쓰는 질문은 사람 없이 시작한 턴이어도 DM 을 연 사람만 답한다", () =>
     {
         expect(approverOf([opening, asked(true)], "p1", "u-dm")).toBe("u-dm");
         expect(approverOf([opening, asked(false)], "p1", "u-dm")).toBeUndefined();
