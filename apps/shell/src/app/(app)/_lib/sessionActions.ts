@@ -6,20 +6,16 @@ import { refresh } from "next/cache";
 import type { Answers, Decision } from "@os-playground/session";
 
 import { DELETE as sessionDelete, PATCH as sessionPatch } from "@/app/api/sessions/[id]/route";
-import { POST as donePost } from "@/app/api/sessions/[id]/done/route";
 import { POST as interruptPost } from "@/app/api/sessions/[id]/interrupt/route";
 import { POST as messagesPost } from "@/app/api/sessions/[id]/messages/route";
 import { POST as permissionsPost } from "@/app/api/sessions/[id]/permissions/route";
 import { DELETE as queueDelete, POST as queuePost } from "@/app/api/sessions/[id]/queue/[queueId]/route";
 import { POST as questionsPost } from "@/app/api/sessions/[id]/questions/route";
 import { POST as taskStopPost } from "@/app/api/sessions/[id]/tasks/[taskId]/stop/route";
-import { POST as threadsPost } from "@/app/api/sessions/[id]/threads/route";
 import { POST as sessionsPost } from "@/app/api/sessions/route";
-import { PUT as togglesPut } from "@/app/api/me/toggles/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import type { OutgoingDraft } from "@/lib/sessionApi";
-import type { ToggleKind } from "@/lib/toggles";
 
 import { readRoute } from "./route";
 
@@ -129,29 +125,4 @@ export async function archiveSessionAction(sessionId: string): Promise<Sent<unkn
 export async function deleteSessionAction(sessionId: string): Promise<Sent<unknown>>
 {
     return readRoute(Schema.Unknown, sessionDelete, paths.sessionApi(sessionId), { method: "DELETE", params: { id: sessionId } });
-}
-
-/** DM 의 답에서 스레드를 연다. 연 스레드의 번호로 화면이 옮겨 간다 */
-export async function openDmThreadAction(sessionId: string, text: string, turn: number): Promise<Sent<typeof Started.Type>>
-{
-    return readRoute(Started, threadsPost, paths.sessionThreadsApi(sessionId), { method: "POST", params: { id: sessionId }, body: { text, turn } });
-}
-
-/** DM 스레드의 「완료하기」. 끝남은 그 스레드의 이벤트(`thread.completed`)로 화면에 닿는다 */
-export async function completeDmThreadAction(threadId: string): Promise<Sent<unknown>>
-{
-    return readRoute(Schema.Unknown, donePost, paths.sessionDoneApi(threadId), { method: "POST", params: { id: threadId } });
-}
-
-/**
- * DM · 첫 메시지 화면의 「+」 메뉴에서 커넥터 · 스킬 하나를 켜거나 끈다(`useToggles`). 켜짐은 서버가 그려 넘기는 값이라 끝나면 `refresh()` 한다.
- * 실패해도 `refresh()` 한다. 그사이 배포나 커넥터가 바뀌었을 수 있어 서버가 다시 그려야 맞다.
- */
-export async function saveToggleAction(instanceId: string, item: { readonly kind: ToggleKind; readonly id: string }, on: boolean): Promise<Sent<unknown>>
-{
-    const sent = await readRoute(Schema.Unknown, togglesPut, paths.togglesApi(), { method: "PUT", params: {}, body: { instanceId, kind: item.kind, id: item.id, on } });
-
-    refresh();
-
-    return sent;
 }

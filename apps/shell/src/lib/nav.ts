@@ -104,8 +104,6 @@ export interface SessionLite
     readonly threadId?: string;
     /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 머리에서 연다 */
     readonly channel?: { readonly key: string; readonly day: string };
-    /** 호출한 사람과 그 배포의 DM 세션이다(2026-11-08). (배포, 사람)마다 하나이고, 서버는 호출한 사람이 연 DM 에만 단다 */
-    readonly dm?: boolean;
     readonly status?: string;
     /** 마지막으로 움직인 때(ISO). 프로젝트 카드의 차례를 정한다 */
     readonly updatedAt?: string;

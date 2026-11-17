@@ -6,16 +6,14 @@ import { useRouter } from "next/navigation";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { ConversationSkeleton } from "@os-playground/blocks/conversation";
 import { Button } from "@os-playground/ui/components/button";
-import { backgroundRows, fold, isBusy, threadDone, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
+import { backgroundRows, fold, isBusy, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { answerPermissionAction, answerQuestionAction, archiveSessionAction, deleteSessionAction, interruptAction, removeQueuedAction, renameSessionAction, sendQueuedNowAction, stopTaskAction } from "@/app/(app)/_lib/sessionActions";
 import { AppPanelTitle, AppPanelTools } from "@/components/apps/AppWidget";
 import { WIDGET_LABELS } from "@/components/apps/labels";
 import { StageDock, StagePane, StagePanelSlot } from "@/components/apps/StageParts";
-import { DmHeaderExtra, ThreadPanel, useStartThread } from "@/components/dm/DmThreads";
 import { WidgetStage, type StagePanel } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
-import { useToggles } from "@/components/composer/useToggles";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { BrowserPanel } from "@/components/panels/BrowserPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
@@ -61,7 +59,7 @@ import { EventLog } from "./EventLog";
 export function SessionScreen({ page }: { readonly page: SessionPage })
 {
     const { id, summary, memory, browser } = page;
-    const { startedAt, environment, dmKind } = summary;
+    const { startedAt, environment } = summary;
     const router = useRouter();
     const { events, lost } = useSessionEvents(id);
     const viewer = useViewer();
@@ -84,11 +82,8 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     // 사이드 패널에 선 앱 화면. 무대가 알리고, 사이드 패널의 닫기는 그 화면을 대화로 실행한다
     const [appPanel, setAppPanel] = useState<StagePanel | null>(null);
-    // ⚠ 인스턴스의 메모리 · DM 의 스레드 목록 · 멘션 · 「+」 메뉴는 서버가 읽어 넘긴다(`page`). 멘션과 「+」 메뉴는 DM 과 DM 스레드에서만 선다(2026-11-11)
-    const { threads, mentions: mentionCandidates } = page;
+    // ⚠ 인스턴스의 메모리는 서버가 읽어 넘긴다(`page`)
     const instance = summary.instanceId === undefined ? null : { id: summary.instanceId, name: memory?.instance.name, note: instanceNote(memory?.instance.name, summary.agentVersion) };
-    const toggles = useToggles(page.toggles);
-    const starter = useStartThread(id);
     const busy = isBusy(view);
 
     useEffect(() =>
@@ -99,8 +94,8 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
         }
     }, [touched, view.lastOptions]);
 
-    // ⚠ 서버가 그린 값(메모리 · 스레드 목록)은 턴이 끝나거나 스레드가 바뀔 때 서버가 다시 읽는다. 대화는 이벤트가 그린다(`lib/sessionRefresh.ts`)
-    useServerRefresh(serverDrawnSignal(events.map((timed) => timed.event)), instance !== null || dmKind.kind === "dm");
+    // ⚠ 서버가 그린 값(메모리)은 턴이 끝나거나 기억을 적을 때 서버가 다시 읽는다. 대화는 이벤트가 그린다(`lib/sessionRefresh.ts`)
+    useServerRefresh(serverDrawnSignal(events.map((timed) => timed.event)), instance !== null);
 
     const lastSaidAt = [...events].reverse().find((timed) => timed.event.kind === "user.said")?.at;
     const lastAt = events.at(-1)?.at;
@@ -235,7 +230,6 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 }]
             : []),
         ...(open.has("plan") ? [{ key: "plan", title: "계획", body: <PlanPanel todos={view.todos} /> }] : []),
-        ...(open.has("threads") ? [{ key: "threads", title: "스레드", body: <ThreadPanel threads={threads} /> }] : []),
         ...(open.has("events") ? [{ key: "events", title: `이벤트 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
     ];
 
@@ -294,7 +288,6 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 onRename={rename}
                 onArchive={() => leave(() => archiveSessionAction(id))}
                 onDelete={() => leave(() => deleteSessionAction(id))}
-                extra={<DmHeaderExtra kind={dmKind} threadId={id} threadCount={threads.length} threadsOpen={open.has("threads")} done={threadDone(events.map((timed) => timed.event))} onToggleThreads={() => toggle("threads")} />}
             />
             <StagePane>
                 {events.length === 0 && !lost
@@ -302,7 +295,6 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                     : (
                     <Transcript
                         view={view}
-                        {...(dmKind.kind === "dm" ? { dm: { threads, startThread: starter.start } } : {})}
                         {...(viewer === undefined ? {} : { viewer })}
                         {...(busy && runningSince !== undefined ? { runningSince } : {})}
                         {...(chip === undefined ? {} : { background: chip })}
@@ -325,7 +317,6 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                     />
                     )}
             </StagePane>
-            {starter.dialog}
             <StageDock className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
                 <Composer
@@ -340,15 +331,13 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                     excerpts={excerpts}
                     onExcerptsChange={setExcerpts}
                     connectors={view.mcpServers}
-                    {...(toggles === undefined ? {} : { toggles })}
-                    {...(mentionCandidates === undefined ? {} : { mentionCandidates })}
                     {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
                     onInterrupt={() => startTransition(async () => void (await interruptAction(id)))}
                     onSubmit={async (draft) =>
                     {
                         setFailure(null);
 
-                        const result = await sendDraft(id, { text: draft.text, uploads: draft.uploads, excerpts, mentions: draft.mentions, options });
+                        const result = await sendDraft(id, { text: draft.text, uploads: draft.uploads, excerpts, options });
 
                         if (result === undefined)
                         {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { menuRows, withToggle, type ChannelToggles, type Toggles } from "./toggles";
+import { menuRows, withToggle, type ChannelToggles } from "./toggles";
 
 /**
- * 입력칸 「+」 메뉴의 「커넥터 ▸」 · 「스킬 ▸」 줄(2026-11-11). 창구가 준 후보와 켜짐을 메뉴의 줄로 옮긴다.
+ * 채널 설정의 커넥터 · 스킬 줄(2026-11-11). 창구가 준 후보와 켜짐을 줄로 옮긴다.
  */
-const toggles: Toggles = {
-    instanceId: "harmony",
+const toggles: ChannelToggles = {
+    editable: true,
     apps: [
         { kind: "app", id: "slack", name: "슬랙", on: true },
         { kind: "app", id: "vault", name: "금고", on: true, needsConnect: true },
@@ -18,7 +18,7 @@ const toggles: Toggles = {
     ],
 };
 
-describe("「+」 메뉴의 커넥터 · 스킬 줄", () =>
+describe("채널 설정의 커넥터 · 스킬 줄", () =>
 {
     it("줄은 이름 차례(한국어 턴이라 한글이 먼저)로 서고, 연결이 필요한 앱은 스위치 대신 「연결 필요」로 선다", () =>
     {

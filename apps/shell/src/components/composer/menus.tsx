@@ -20,15 +20,11 @@ import { EFFORTS, effortOf, MODELS, modelOf, modeOf, MODES, type TurnOptions } f
 
 import { tokens } from "@/lib/format";
 
-import { ToggleSubmenus } from "./ToggleMenus";
-import type { TogglesHandle } from "./useToggles";
-
 /**
  * 입력칸 아래의 선택하는 단추들과 왼쪽의 「+」 메뉴. 생김새와 이름과 차례는 실물 앱의 화면 사진을 따른다(2026-11-04).
  *
  * ⚠ 모델 메뉴: 모델 넷(1~4) · 「노력 ▸」(설명 · 다섯 단계 · Ultracode 스위치) · 「더 많은 모델 ▸」.
  * ⚠ 「+」 메뉴: 「파일 또는 사진 추가 ⌘U」 · 「커넥터 ▸」. 실물의 「슬래시 명령어」 줄은 사람의 결정으로 걷었다(2026-11-09).
- *    DM · DM 스레드 · 첫 메시지 화면은 「커넥터 ▸」 · 「스킬 ▸」에서 켜고 끈다(`ToggleMenus`, 2026-11-11).
  * ⚠ 권한 방식 메뉴는 실물 사진이 아직 없다. 「자동」 말고는 추측한 이름이다(`docs/findings.md`).
  */
 const EFFORT_NOTE = "노력을 높이면 더 꼼꼼히 답하지만 더 오래 걸리고 한도를 빨리 써요.";
@@ -118,11 +114,9 @@ export function ModeMenu({ options, onChange }: { readonly options: TurnOptions;
     );
 }
 
-export function PlusMenu({ onAttach, connectors, toggles }: {
+export function PlusMenu({ onAttach, connectors }: {
     readonly onAttach: () => void;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** DM · DM 스레드 · 첫 메시지 화면의 켜고 끄기. 주면 「커넥터 ▸」 · 「스킬 ▸」가 스위치로 선다(`ToggleMenus`) */
-    readonly toggles?: TogglesHandle;
 })
 {
     return (
@@ -136,26 +130,22 @@ export function PlusMenu({ onAttach, connectors, toggles }: {
                     파일 또는 사진 추가
                     <DropdownMenuShortcut>⌘U</DropdownMenuShortcut>
                 </DropdownMenuItem>
-                {toggles !== undefined
-                    ? <ToggleSubmenus handle={toggles} />
-                    : (
-                        <DropdownMenuSub>
-                            <DropdownMenuSubTrigger>
-                                <SlidersHorizontal aria-hidden />
-                                커넥터
-                            </DropdownMenuSubTrigger>
-                            <DropdownMenuSubContent>
-                                {connectors.length === 0
-                                    ? <DropdownMenuItem disabled>연결된 커넥터가 없어요</DropdownMenuItem>
-                                    : connectors.map((connector) => (
-                                        <DropdownMenuItem key={connector.name}>
-                                            {connector.name}
-                                            <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{connector.status}</span>
-                                        </DropdownMenuItem>
-                                    ))}
-                            </DropdownMenuSubContent>
-                        </DropdownMenuSub>
-                    )}
+                <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                        <SlidersHorizontal aria-hidden />
+                        커넥터
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                        {connectors.length === 0
+                            ? <DropdownMenuItem disabled>연결된 커넥터가 없어요</DropdownMenuItem>
+                            : connectors.map((connector) => (
+                                <DropdownMenuItem key={connector.name}>
+                                    {connector.name}
+                                    <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{connector.status}</span>
+                                </DropdownMenuItem>
+                            ))}
+                    </DropdownMenuSubContent>
+                </DropdownMenuSub>
             </DropdownMenuContent>
         </DropdownMenu>
     );

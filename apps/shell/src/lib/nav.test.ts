@@ -68,7 +68,7 @@ describe("사이드바의 프로젝트 카드", () =>
         { id: "s-8", title: "가을 질문", projectId: "p-1", status: "waiting", updatedAt: "2026-11-16T09:00:00Z" },
         { id: "s-7", title: "가을 끝난 것", projectId: "p-1", status: "finished", updatedAt: "2026-11-10T09:00:00Z" },
         { id: "s-6", title: "나중 스레드", projectId: "p-2", status: "starting", updatedAt: "2026-11-12T09:00:00Z" },
-        { id: "s-5", title: "하모니 DM", instanceId: "d-h", dm: true, status: "waiting", updatedAt: "2026-11-17T10:00:00Z" },
+        { id: "s-5", title: "프로젝트 없는 세션", instanceId: "d-h", status: "waiting", updatedAt: "2026-11-17T10:00:00Z" },
         { id: "s-4", title: "혼자 연 세션", status: "running" },
     ];
     const cards = projectCards({ teams, projects, sessions });
