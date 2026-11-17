@@ -34,7 +34,8 @@ test.describe("스킬", () =>
         const { teamId } = await ledTeam(request, `켜기 팀 ${stamp}`);
 
         // 조직의 스킬은 루트 메뉴 「사용자 지정」 › 위쪽 탭 「스킬」이다(메뉴의 턴은 `paths.test.ts` 가 잰다)
-        await page.goto("/sessions");
+        // ⚠ 「홈」(`/sessions`)은 마지막 프로젝트로 옮겨 가므로(2026-11-17) 옮겨 가지 않는 화면에서 시작한다
+        await page.goto("/inbox");
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "사용자 지정", exact: true }).click();
         await page.getByRole("navigation", { name: "사용자 지정" }).getByRole("link", { name: "스킬", exact: true }).click();
         await expect(page).toHaveURL(/\/customize\/skills$/);

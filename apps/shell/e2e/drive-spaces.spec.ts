@@ -54,7 +54,7 @@ test.describe("드라이브의 에이전트 · DM 공간", () =>
         // 2. 소유자: 「다이렉트 메시지」에서 나와 그 배포의 공간을 열고 나만 볼 메모리를 쓴다
         await page.getByRole("list", { name: "다이렉트 메시지", exact: true }).getByRole("link", { name }).click();
         await expect(page).toHaveURL(new RegExp(`/drive/agents/${deploymentId}/dm$`));
-        await expect(page.getByText(`${name} · 다이렉트 메시지`, { exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: `${name} · 다이렉트 메시지`, exact: true })).toBeVisible();
         await writeIndex(page, `- 나만 보는 메모 ${stamp}`);
 
         // 3. 동료: 에이전트 공간은 읽기만 하고, 제 DM 공간에는 소유자의 메모가 없다

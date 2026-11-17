@@ -27,7 +27,8 @@ test.describe("에이전트", () =>
 {
     test("아이콘 줄의 에이전트는 사이드바를 맨 위 겹으로 둔 채 탐색 화면을 열며, 만들기의 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
     {
-        await page.goto("/sessions");
+        // ⚠ 「홈」(`/sessions`)은 마지막 프로젝트로 옮겨 가므로(2026-11-17) 옮겨 가지 않는 화면에서 시작한다
+        await page.goto("/inbox");
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트", exact: true }).click();
         await expect(page).toHaveURL(/\/agents$/);
         await expect(page.getByRole("list", { name: "에이전트 메뉴" })).toHaveCount(0);

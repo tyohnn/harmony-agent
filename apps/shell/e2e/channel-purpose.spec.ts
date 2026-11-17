@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-import { ledTeam } from "./helpers";
-
 /**
  * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이다. 팀을 만들 때 적고 팀 설정에서 고치며, 프로젝트는 채널 ⋮ 메뉴의
  * 「프로젝트 설정」에서 고친다.
@@ -39,15 +37,12 @@ test.describe("채널의 목적", () =>
         await page.reload();
         await expect(page.getByRole("form", { name: "목적" }).getByRole("textbox", { name: "목적" })).toHaveValue("11월 첫 주까지 가을 캠핑 광고를 내요");
 
-        // 프로젝트 화면에서 팀장이 있는 팀과 함께 연 프로젝트의 목적을 「프로젝트 설정」에서 고친다
-        const { teamId } = await ledTeam(request, `목적 연 팀 ${stamp}`);
-
+        // 프로젝트 화면에서 연 프로젝트의 목적을 「프로젝트 설정」에서 고친다(만들 때 팀은 선택하지 않는다, 2026-11-17)
         await page.goto("/projects");
         await page.getByRole("button", { name: "새 프로젝트" }).click();
 
         const creating = page.getByRole("dialog", { name: "새 프로젝트" });
 
-        await creating.getByRole("combobox", { name: "팀", exact: true }).selectOption(teamId);
         await creating.getByRole("textbox", { name: "새 프로젝트 이름" }).fill(project);
         await creating.getByRole("textbox", { name: "목적 (선택)" }).fill("행사 일정을 모아요");
         await creating.getByRole("button", { name: "만들기", exact: true }).click();
