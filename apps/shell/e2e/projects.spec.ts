@@ -10,7 +10,7 @@ import { composer, deploy, deployChannelAgent, transcript } from "./helpers";
  * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「마케팅」 팀 · 「팀장」 · 「리서처」 · 프로젝트 「가을 캠페인」)을 세운다. 모델이 도구에 실은 번호는
  *    테이프에 이름표로 적혀 재생할 때 지금의 번호로 바뀌는데, 이름과 순서가 뜰 때와 같아야 맞는다(2026-11-10).
  */
-const ASK = "리서처에게 20대 캠핑 인구에 대해 아는 것을 세 줄로 정리해 달라고 맡겨 줘. 리서처는 웹을 쓰지 말고 아는 것만 짧게 답하고 끝내면 돼.";
+const ASK = "리서처에게 20대 캠핑 인구에 대해 아는 것을 세 줄로 정리해 달라고 맡겨 줘. 리서처는 웹을 쓰지 말고 아는 것만 세 줄로 답하면 돼. 스레드는 내가 확인하고 끝낼게.";
 
 test.describe("프로젝트", () =>
 {
@@ -54,9 +54,8 @@ test.describe("프로젝트", () =>
         await composer(page).fill(ASK);
         await composer(page).press("Enter");
 
-        // 가운데: 하모니가 리서처에게 전했다고 답한다
+        // 가운데: 사람의 말이 하모니의 대화에 선다. 하모니가 맡기는 말은 녹화마다 달라 단언하지 않는다
         await expect(transcript(page)).toContainText(ASK);
-        await expect(transcript(page)).toContainText("리서처에게 전했습니다");
 
         // 오른쪽: 리서처의 세션이 서고, 누르면 리서처와의 대화가 오른쪽에 선다
         const row = page.getByRole("button", { name: /리서처, (실행 중|쉬는 중)$/ });
@@ -72,6 +71,11 @@ test.describe("프로젝트", () =>
         await expect(page.getByRole("button", { name: "완료하기" })).toBeHidden();
         await page.getByRole("button", { name: "세션 목록으로" }).click();
         await expect(page.getByRole("button", { name: /해결됨 · 1/ })).toBeVisible();
+
+        // 가운데: 하모니가 끝난 스레드의 알림으로 다시 실행되어 정리하고 턴을 마친다
+        await expect(transcript(page)).toContainText("끝난 스레드를 보고 다시 실행했어요");
+        await expect(composer(page)).toHaveAttribute("placeholder", "하모니에게 말해 보세요", { timeout: 30_000 });
+        await expect(transcript(page)).not.toContainText("테이프");
     });
 
     test("사이드바의 「프로젝트 만들기」 창은 이름 · 목적 · 공개 범위만 받고(팀 · 코디네이터를 고르지 않는다), 만들면 하모니가 코디네이터인 프로젝트로 간다", async ({ page }) =>
