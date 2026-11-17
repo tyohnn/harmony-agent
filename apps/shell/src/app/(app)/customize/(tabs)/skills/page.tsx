@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { SkillsView } from "@/components/customize/CustomizeViews";
-import { viewParamsOf } from "@/components/customize/view";
+import { CUSTOMIZE_VIEW, viewParamsOf } from "@/components/customize/view";
 import { PageTransition } from "@/components/screen/PageTransition";
 import { SkillsScreenPending } from "@/app/(app)/skills/_components/SkillsScreen";
 import { loadSkillsData } from "@/app/(app)/skills/_lib/loadSkills";
@@ -22,7 +22,7 @@ export default function SkillsPage({ searchParams }: { readonly searchParams: Se
 
 async function Skills({ searchParams }: { readonly searchParams: Search })
 {
-    const { view } = viewParamsOf(await searchParams);
+    const { view } = viewParamsOf(await searchParams, CUSTOMIZE_VIEW);
 
     return <SkillsView searchParams={searchParams} data={await loadSkillsData(view)} />;
 }

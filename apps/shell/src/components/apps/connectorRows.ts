@@ -3,7 +3,7 @@ import { paths } from "@/lib/paths";
 import type { ConnectionInfo } from "./connection";
 
 /**
- * 커넥터 「내 항목」 표의 줄을 선택하고 늘어놓는 일. 화면(`ConnectorsTable`)과 상세의 상태 버전(`ConnectorStatusPanel`)이 함께 쓴다.
+ * 커넥터 「내 항목」 표의 줄을 선택하고 늘어놓는 일. 화면(`ConnectorsTable`)과 상세의 머리(`ConnectorHeader`)가 함께 쓴다.
  *
  * ⚠ 줄은 연결 하나다. 한 커넥터에 연결이 여럿(「다른 계정 연결하기」)이면 연결마다 줄이 선다. 앱 번호는 연결의 것이다.
  * ⚠ 칸 하나는 조직 연결이거나 내 연결이다. 연결할 것이 없는 커넥터(`protected: false`)는 두 칸 모두 「없음」이고, 붙은 것과 같은 패키지에 든다.
@@ -60,7 +60,7 @@ export const sortRows = <Row extends Pick<ConnectorRow, "org" | "mine" | "name" 
         || left.name.localeCompare(right.name, "ko")
         || left.appId.localeCompare(right.appId));
 
-/** 상세에서 가운데 버전을 세울 상태. 붙었거나 연결할 것이 없으면 버전 없이 지금 화면 그대로다 */
+/** 상세의 머리에서 연결 단추를 세울 상태. 붙었거나 연결할 것이 없으면 단추 없이 연결됨이다 */
 export type PanelState = "not-connected" | "needs-reconnect";
 
 export const panelStateOf = (info: ConnectionInfo | undefined): PanelState | undefined =>
@@ -71,17 +71,13 @@ export const panelStateOf = (info: ConnectionInfo | undefined): PanelState | und
 };
 
 export const PANEL_LABELS = {
-    users: "이 커넥터를 쓰는 에이전트",
     brokenTitle: "연결이 끊겼어요",
     disconnect: "연결 끊기",
 } as const;
 
-/** 안 붙은 버전의 제목 */
-export const idleTitle = (name: string): string => `아직 ${name}에 연결하지 않았어요`;
-
 export const COLUMN_LABELS = { connector: "커넥터", kind: "종류", org: "조직 연결", mine: "내 연결" } as const;
 
-/** 상세의 가운데 버전에 서는 「이 커넥터를 쓰는 에이전트」 한 줄 */
+/** 상세의 옆 정보에 서는 「쓰는 에이전트」 한 줄 */
 export interface PanelUser
 {
     readonly id: string;
@@ -91,7 +87,7 @@ export interface PanelUser
 
 /**
  * 커넥터를 쓰는 에이전트. 에이전트 정의의 MCP 서버 주소가 커넥터의 주소와 같은 것이다. 서버가 에이전트 목록을 읽어 이 함수로 거르고
- * 화면(`ConnectorStatusPanel`)에 값으로 넘긴다.
+ * 화면(커넥터 상세의 옆 정보)에 값으로 넘긴다.
  */
 export const usersOf = (agents: ReadonlyArray<{ readonly id: string; readonly config: { readonly name: string; readonly mcp_servers: ReadonlyArray<{ readonly url: string }> } }>, url: string): ReadonlyArray<PanelUser> =>
     agents

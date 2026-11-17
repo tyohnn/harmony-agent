@@ -30,9 +30,11 @@ test.describe("사용자 지정", () =>
             const record = Reflect.get(window, "recordCustomizeBar") as (place: string | null) => void;
             const sample = (): void =>
             {
-                const box = document.querySelector('[data-slot="customize-bar"] input')?.getBoundingClientRect();
+                const input = document.querySelector('[data-slot="customize-bar"] input');
+                const box = input?.getBoundingClientRect();
 
-                record(box === undefined ? null : `${Math.round(box.left)},${Math.round(box.top)}`);
+                // 탭마다 오른쪽 끝의 단추 수가 달라(필터 · 정렬) 검색칸의 왼쪽이 다르다. 탭(검색칸의 이름)마다 자리가 하나인지 본다
+                record(box === undefined ? null : `${input?.getAttribute("aria-label") ?? ""}|${Math.round(box.left)},${Math.round(box.top)}`);
                 requestAnimationFrame(sample);
             };
 
@@ -49,7 +51,18 @@ test.describe("사용자 지정", () =>
         }
 
         expect(log.length).toBeGreaterThan(0);
-        expect(new Set(log)).toEqual(new Set([log[0]]));
-        expect(log[0]).not.toBeNull();
+        expect(log).not.toContain(null);
+
+        // 탭(검색칸의 이름)마다 자리는 하나다
+        const placesByTab = new Map<string, Set<string>>();
+
+        for (const entry of log)
+        {
+            const [tab = "", place = ""] = (entry ?? "").split("|");
+
+            placesByTab.set(tab, (placesByTab.get(tab) ?? new Set()).add(place));
+        }
+
+        expect([...placesByTab.values()].map((places) => places.size)).toEqual([...placesByTab.values()].map(() => 1));
     });
 });

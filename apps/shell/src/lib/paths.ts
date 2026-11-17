@@ -11,8 +11,11 @@ import { spaceParam } from "./drive";
  */
 const enc = encodeURIComponent;
 
-/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
-export type CustomizeView = "store";
+/**
+ * 「내 항목 / 탐색」의 보기. 보기는 주소의 `?view=` 에 두고 적지 않으면 그 화면의 처음 보기다.
+ * 사용자 지정의 세 탭은 탐색이 처음이라 `mine` 만, 앱 화면은 내 항목이 처음이라 `store` 만 적는다.
+ */
+export type CustomizeView = "mine" | "store";
 
 const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
 
@@ -81,14 +84,14 @@ export const paths = {
     /** 채널(팀 채널 · 프로젝트 채널). 메시지 번호를 주면 그 스레드 칸을 연 채로 연다 */
     channel: (channel: ChannelScope, threadId?: string): string =>
         `${channel.kind === "team" ? `/teams/${enc(channel.teamId)}` : `/projects/${enc(channel.projectId)}`}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}`,
-    /** 사용자 지정 › 팀 템플릿 목록 */
-    templates: (): string => "/customize/templates",
+    /** 사용자 지정 › 팀 템플릿. 처음은 「탐색」이고 `mine` 이면 「내 항목」(팀 설정에서 만든 템플릿 목록)이다 */
+    templates: (view?: "mine"): string => withView("/customize/templates", view),
     /** 팀 템플릿 하나(구성 · 팀원 · 일정 · 공간 템플릿 · 버전 내력) */
     template: (id: string): string => `/customize/templates/${enc(id)}`,
     /** 템플릿을 조직에 넣는 마법사 */
     injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
-    /** 앱 › 앱. 「내 항목」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
-    apps: (view?: CustomizeView): string => withView("/apps", view),
+    /** 앱 › 앱. 처음은 「내 항목」(설치한 앱)이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
+    apps: (view?: "store"): string => withView("/apps", view),
     /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
     /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
     /** 스토어에 게시된 독립 스킬의 상세 */
@@ -109,13 +112,13 @@ export const paths = {
     linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 삭제한다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
-    /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(버전이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
-    skills: (view?: CustomizeView): string => withView("/customize/skills", view),
+    /** 사용자 지정 › 스킬. 처음은 「탐색」(게시된 앱에 든 스킬)이고 `mine` 이면 「내 항목」(독립 스킬(버전이 쌓인다)과 설치한 앱에 든 스킬)이다 */
+    skills: (view?: "mine"): string => withView("/customize/skills", view),
     skill: (id: string): string => `/customize/skills/${enc(id)}`,
     /** 사용자 지정 › 스킬 › 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다) */
     skillUpload: (): string => "/customize/skills/upload",
-    /** 사용자 지정 › 커넥터. 「내 항목」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
-    connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
+    /** 사용자 지정 › 커넥터. 처음은 「탐색」(옛 스토어의 커넥터 탭)이고 `mine` 이면 「내 항목」(내 연결)이다 */
+    connectors: (view?: "mine"): string => withView("/customize/connectors", view),
     /** 커넥터 하나(스토어에서 선택한 카탈로그 커넥터의 상세) */
     connector: (slug: string): string => `/customize/connectors/${enc(slug)}`,
     /** 사용자 지정 › 깃허브: 조직의 깃허브 앱 설치(2026-11-08) */

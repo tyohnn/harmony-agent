@@ -78,7 +78,7 @@ export function TemplateDetailPending()
 {
     return (
         <DetailFramePending
-            crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }]}
+            crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates("mine") }]}
             icon={<Layers className="size-6 text-muted-foreground" aria-hidden />}
             actions={<Button disabled><Download data-icon="inline-start" aria-hidden />넣기</Button>}
         >
@@ -102,8 +102,8 @@ export function TemplateDetailScreen({ detail }: { readonly detail: Sent<Templat
     if (!detail.ok)
     {
         return detail.status === 404
-            ? <EmptyState className="h-full" title="템플릿이 없어요" description="삭제됐거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />
-            : <EmptyState className="h-full" title="템플릿을 읽지 못했어요" description={detail.error} action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
+            ? <EmptyState className="h-full" title="템플릿이 없어요" description="삭제됐거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates("mine")} />}>템플릿 목록</Button>} />
+            : <EmptyState className="h-full" title="템플릿을 읽지 못했어요" description={detail.error} action={<Button nativeButton={false} render={<Link href={paths.templates("mine")} />}>템플릿 목록</Button>} />;
     }
 
     return <TemplateEditor key={detail.value.template.id} detail={detail.value} />;
@@ -216,7 +216,7 @@ function TemplateEditor({ detail }: { readonly detail: TemplateDetail })
 
     return (
         <DetailFrame
-            crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }, { label: record.content.name }]}
+            crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates("mine") }, { label: record.content.name }]}
             icon={<Layers className="size-6 text-muted-foreground" aria-hidden />}
             title={record.content.name}
             {...(record.content.description === undefined ? {} : { description: record.content.description })}

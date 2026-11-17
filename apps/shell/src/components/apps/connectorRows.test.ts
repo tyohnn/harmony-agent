@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConnectionInfo } from "./connection";
-import { cellState, groupOf, idleTitle, kindOf, panelStateOf, sortRows, usersOf, type ConnectorRow } from "./connectorRows";
+import { cellState, groupOf, kindOf, panelStateOf, sortRows, usersOf, type ConnectorRow } from "./connectorRows";
 
 const on: ConnectionInfo = { state: "connected", protected: true };
 const off: ConnectionInfo = { state: "not-connected", protected: true };
@@ -76,11 +76,6 @@ describe("커넥터 상세의 가운데 버전", () =>
         expect(panelStateOf(on)).toBeUndefined();
         expect(panelStateOf(open)).toBeUndefined();
         expect(panelStateOf(undefined)).toBeUndefined();
-    });
-
-    it("안 붙은 버전의 제목은 커넥터 이름을 넣는다", () =>
-    {
-        expect(idleTitle("노션")).toBe("아직 노션에 연결하지 않았어요");
     });
 });
 

@@ -53,7 +53,7 @@ function Rows({ rows, empty, onFlip }: {
 
     return menuRows(rows).map((row) => (row.state === "connect"
         ? (
-            <DropdownMenuItem key={row.id} render={<Link href={paths.connectors()} />}>
+            <DropdownMenuItem key={row.id} render={<Link href={paths.connectors("mine")} />}>
                 <span className="truncate">{row.name}</span>
                 <span className="ml-auto pl-4 text-[length:var(--ui-text-xs)] text-muted-foreground">연결 필요</span>
             </DropdownMenuItem>
@@ -79,11 +79,11 @@ export function ToggleSubmenus({ handle }: { readonly handle: TogglesHandle })
                     커넥터
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-64">
-                    <DropdownMenuItem render={<Link href={paths.connectors("store")} />}>
+                    <DropdownMenuItem render={<Link href={paths.connectors()} />}>
                         <Search aria-hidden />
                         커넥터 둘러보기
                     </DropdownMenuItem>
-                    <DropdownMenuItem render={<Link href={paths.connectors()} />}>
+                    <DropdownMenuItem render={<Link href={paths.connectors("mine")} />}>
                         <Settings aria-hidden />
                         커넥터 관리
                     </DropdownMenuItem>
@@ -97,11 +97,11 @@ export function ToggleSubmenus({ handle }: { readonly handle: TogglesHandle })
                     스킬
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-64">
-                    <DropdownMenuItem render={<Link href={paths.skills("store")} />}>
+                    <DropdownMenuItem render={<Link href={paths.skills()} />}>
                         <Search aria-hidden />
                         스킬 둘러보기
                     </DropdownMenuItem>
-                    <DropdownMenuItem render={<Link href={paths.skills()} />}>
+                    <DropdownMenuItem render={<Link href={paths.skills("mine")} />}>
                         <Settings aria-hidden />
                         스킬 관리
                     </DropdownMenuItem>

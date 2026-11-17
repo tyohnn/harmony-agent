@@ -30,7 +30,7 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema
  * ⚠ **상태는 서버가 읽어 넘긴다**(`initial`). 이 조각은 상태를 읽지 않는다. 키 저장과 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 새 상태가 온다.
  *    창을 연 뒤 읽는 목록(채널의 「연결」 창)이 끼우면 `onChanged` 로 그 목록이 다시 읽는다.
  */
-function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
+export function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
     readonly appId: string;
     readonly appName?: string;
     readonly open: boolean;
@@ -85,7 +85,7 @@ function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
 
 const Started = Schema.Struct({ authorizationUrl: Schema.String });
 
-export function AppConnection({ appId, appName, holder, initial, label, onChanged, bare }: {
+export function AppConnection({ appId, appName, holder, initial, label, onChanged, bare, size = "sm", emphasis }: {
     readonly appId: string;
     /** 앱이 여럿 선 화면에서 단추를 가리려고 단추의 이름 앞에 붙인다 */
     readonly appName?: string;
@@ -99,6 +99,10 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
     readonly onChanged?: () => void;
     /** 배지와 한 줄 없이 단추만 세운다. 상태를 제 글로 말하는 자리(상세의 상태 버전)가 쓴다 */
     readonly bare?: boolean;
+    /** 단추의 크기. 상세의 머리처럼 다른 단추와 한 줄에 설 때 `default` 로 맞춘다 */
+    readonly size?: "sm" | "default";
+    /** `primary` 면 연결하기 · 다시 연결하기를 주 단추로 세운다(상세의 머리: 지금 해야 할 일) */
+    readonly emphasis?: "primary";
 })
 {
     const info = initial;
@@ -174,10 +178,10 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
                 : <Button variant="outline" size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.stepUpLabel}` })} onClick={authorize}>{copy.stepUpLabel}</Button>}
             {copy.actionLabel === undefined || !showsLogin(info)
                 ? null
-                : <Button variant={copy.action === "disconnect" ? "ghost" : "outline"} size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.actionLabel}` })} onClick={act}>{copy.actionLabel}</Button>}
+                : <Button variant={copy.action === "disconnect" ? "ghost" : emphasis === "primary" ? "default" : "outline"} size={size} disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.actionLabel}` })} onClick={act}>{copy.actionLabel}</Button>}
             {keyLabel === undefined
                 ? null
-                : <Button variant="outline" size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${keyLabel}` })} onClick={() => setKeying(true)}>{keyLabel}</Button>}
+                : <Button variant="outline" size={size} disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${keyLabel}` })} onClick={() => setKeying(true)}>{keyLabel}</Button>}
             {keyLabel === undefined ? null : <KeyDialog appId={appId} {...(appName === undefined ? {} : { appName })} open={keying} onOpenChange={setKeying} onSaved={() => onChanged?.()} />}
             {error === null ? null : <span role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{error}</span>}
         </span>
