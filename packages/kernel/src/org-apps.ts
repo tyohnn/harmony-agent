@@ -3,6 +3,8 @@ import { attachConnectorVerdict, canManageSkill, orgAppIdFor, orgAppOf, type Org
 
 import { rosterOf } from "./access";
 import { installWithConsent } from "./app-consent";
+import { forgetAppAccess } from "./app-events";
+import { getApp } from "./apps";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { storeConnector } from "./connector-installs";
 
@@ -76,6 +78,18 @@ export const archiveOrgApp = async (appId: string, config: KernelConfig): Promis
     if (person === undefined || !canManageSkill(await rosterOf(config), { type: "user", userId: person.userId }, app))
     {
         return refused("앱을 만든 사람이나 조직 소유자만 보관할 수 있어요.", 403);
+    }
+
+    // ⚠ 커넥터를 이은 앱이면 보관하기 전에 그 연결 · 동의 · 구독을 걷는다. 보관한 앱은 MCP 의 길에 서지 않는다(`apps.ts` 의 `served`).
+    //   커넥터는 소유자가 이은 것이라 그 앱의 보관도 소유자만 한다. 만든 구성원이 소유자의 연결을 걷지 못하게 한다(보안 리뷰 2026-11-17)
+    if ((await getApp(appId, config)) !== undefined)
+    {
+        if (config.principal.kind !== "person" || config.principal.role !== "owner")
+        {
+            return refused("커넥터가 연결된 앱은 조직 소유자만 보관할 수 있어요.", 403);
+        }
+
+        await forgetAppAccess(appId, config);
     }
 
     const archived = await config.store.archiveOrgApp(config.tenantId, appId);

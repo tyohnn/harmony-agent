@@ -118,12 +118,20 @@ const decoded = (manifest: unknown): AppManifest | undefined =>
     return result.ok ? result.manifest : undefined;
 };
 
-/** 설치한 앱. 처음 설치한 턴이고, 지금 규칙으로 읽지 못하는 줄은 건너뛴다 */
+/**
+ * MCP 의 길에 서는 설치 줄의 매니페스트. 서버가 없거나(커넥터 없는 조직 앱) 보관한 조직 앱이면 `undefined` 다.
+ *
+ * ⚠ 보관한 조직 앱은 커넥터를 이었어도 싣지 않는다. 조직 앱은 지우지 못하므로(`removeApp`) 보관이 그 앱의 도구를 거두는 유일한 길이다(보안 리뷰 2026-11-17).
+ */
+const served = (row: { readonly manifest: unknown; readonly source?: InstallationSource }): AppManifest | undefined =>
+    row.source?.kind === "org" && row.source.archived === true ? undefined : decoded(row.manifest);
+
+/** 설치한 앱. 처음 설치한 턴이고, 지금 규칙으로 읽지 못하는 줄과 보관한 조직 앱은 건너뛴다 */
 export const listApps = async (config: KernelConfig): Promise<ReadonlyArray<AppManifest>> =>
 {
     await importLegacyApps(config);
 
-    return (await config.store.listAppInstallations(config.tenantId)).flatMap((row) => decoded(row.manifest) ?? []);
+    return (await config.store.listAppInstallations(config.tenantId)).flatMap((row) => served(row) ?? []);
 };
 
 export const getApp = async (id: string, config: KernelConfig): Promise<AppManifest | undefined> =>
@@ -132,7 +140,7 @@ export const getApp = async (id: string, config: KernelConfig): Promise<AppManif
 
     const row = await config.store.getAppInstallation(config.tenantId, id);
 
-    return row === undefined ? undefined : decoded(row.manifest);
+    return row === undefined ? undefined : served(row);
 };
 
 /**

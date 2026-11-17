@@ -118,6 +118,23 @@ describe("조직 앱", () =>
         expect((await me.store.getAppInstallation(me.tenantId, "notion"))?.source).toMatchObject({ kind: "org" });
     });
 
+    it("커넥터를 이은 조직 앱을 보관하면 그 커넥터의 서버가 더는 실리지 않고 조직의 연결도 걷힌다. 그 보관은 소유자만 한다 — 조직 앱은 지우지 못하므로 보관이 도구를 거두는 길이고, 연결은 소유자가 맺은 것이다", async () =>
+    {
+        const made = await createOrgApp("Notion Brief", colleague);
+        const appId = made.ok ? made.value.id : "";
+
+        await attachAppConnector(appId, { connector: "notion" }, me);
+        expect((await listApps(me)).map((app) => app.id)).toContain(appId);
+        expect(await me.store.getAppGrant(me.tenantId, appId)).toBeDefined();
+
+        expect(await archiveOrgApp(appId, colleague)).toMatchObject({ ok: false, status: 403 });
+        expect(await archiveOrgApp(appId, me)).toMatchObject({ ok: true });
+
+        expect((await listApps(me)).map((app) => app.id)).not.toContain(appId);
+        expect(await me.store.getAppGrant(me.tenantId, appId)).toBeUndefined();
+        expect((await seatLoad("s-archived", { id: "배포", definitionSkills: [] }, await listApps(me), me)).apps.map((app) => app.id)).not.toContain(appId);
+    });
+
     it("조직 앱을 보관하면 안의 스킬도 보관되고, 만든 사람과 조직 소유자만 보관한다", async () =>
     {
         const made = await createOrgApp("Brief", colleague);
