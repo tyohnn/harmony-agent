@@ -82,14 +82,14 @@ test.describe("팀 · 채널", () =>
         await channel.click();
         // 프로젝트는 가운데 코디네이터 · 오른쪽 「세션」 탭으로 열린다(2026-11-17)
         await expect(page.locator('[data-slot="project-header"]').getByRole("heading", { name: project })).toBeVisible();
-        await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText(`${agent}에게 일을 맡기면`);
+        await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText("하모니에게 일을 맡기면");
         // 계획 · 메모리 · 「파일 및 링크」는 오른쪽 탭으로 옮기기 전까지 ⋯ 메뉴의 「채널로 보기」에 있다
         await page.getByRole("button", { name: "프로젝트 메뉴" }).click();
         await page.getByRole("menuitem", { name: "채널로 보기" }).click();
         await expect(page).toHaveURL(/\?view=channel$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: project })).toBeVisible();
         await expect(page.getByRole("tab")).toHaveText(["메시지", "계획", "메모리", "파일 및 링크"]);
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${agent})`);
+        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText("코디네이터(하모니)");
         await page.getByRole("tab", { name: "메모리" }).click();
         await expect(page.getByText("아직 메모리가 없어요")).toBeVisible();
 
