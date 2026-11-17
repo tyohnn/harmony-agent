@@ -11,7 +11,7 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ 도구는 화면이 호출할 수 있는 것(`visibility` 에 `app`)만 돌려준다. 여러 쪽은 커널이 모두 읽어 한 번에 준다(7b).
  * ⚠ `?session=` 을 주면 그 세션이 실행되는 환경의 「앱 자격 증명」을 따른다(13단계). 빠진 지켜지는 앱은 연결부터 하라는 답이다.
- * ⚠ `?drive=1` 이면 드라이브의 링크로 연 화면이다. 호출한 사람의 연결만 싣는다(`linkOpenerConfig`, 2026-11-06).
+ * ⚠ `?drive=1` 이면 드라이브의 링크로 연 화면이다. 호출한 사람의 연결만 담는다(`linkOpenerConfig`, 2026-11-06).
  */
 const KINDS: ReadonlyArray<WidgetList> = ["tools", "resources", "templates"];
 

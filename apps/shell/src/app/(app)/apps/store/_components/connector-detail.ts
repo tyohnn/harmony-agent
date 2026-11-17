@@ -4,7 +4,7 @@ import type { ConnectionInfo } from "@/components/apps/connection";
 import { panelStateOf } from "@/components/apps/connectorRows";
 
 /**
- * 커넥터 상세 화면의 순수 판정: 옆 정보 칸 만들기 · 연도월 글 · 도구 칩 자르기 · 머리의 상태 단추 고르기. 화면(`ConnectorSidebar` · `ConnectorTools` ·
+ * 커넥터 상세 화면의 순수 판정: 옆 정보 칸 만들기 · 연도월 텍스트 · 도구 칩 자르기 · 헤더의 상태 버튼 고르기. 화면(`ConnectorSidebar` · `ConnectorTools` ·
  * `ConnectorHeader`)은 여기서 나온 값을 그리기만 한다.
  *
  * ⚠ 옆 정보는 **값이 없는 칸을 내지 않는다.** 빈 줄이나 「정보 없음」을 그리지 않는다. 지원 · 개인정보 링크는 확인된 값이 없어 만들지 않는다.
@@ -75,7 +75,7 @@ const originOf = (url: string): string | undefined =>
     }
 };
 
-/** 카테고리 칩. 주제 별칭 표에서 최대 셋이고 표에 이어진 것이 없으면 원래 글 하나다 */
+/** 카테고리 칩. 주제 별칭 표에서 최대 셋이고 표에 이어진 것이 없으면 원래 텍스트 하나다 */
 const categoryChips = (category: string | undefined): ReadonlyArray<string> =>
 {
     if (category === undefined || category.trim() === "")
@@ -142,7 +142,7 @@ export const sideFields = ({ connector, methods, tools, users }: SideInput): Rea
     return fields;
 };
 
-/** 머리 오른쪽의 상태 단추. `connect` · `reconnect` 는 어느 연결(`appId`)을 맺는지를 함께 가리킨다 */
+/** 헤더 오른쪽의 상태 버튼. `connect` · `reconnect` 는 어느 연결(`appId`)을 맺는지를 함께 가리킨다 */
 export type HeaderStatus =
     | { readonly kind: "install"; readonly label: "설치하기" }
     | { readonly kind: "connected"; readonly label: "연결됨" }

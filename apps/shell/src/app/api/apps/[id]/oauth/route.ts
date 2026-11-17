@@ -9,11 +9,11 @@ import { asPerson } from "../../../_lib/kernel";
 /**
  * 앱의 OAuth 연결(7b-2). 연결 상태 읽기 · 연결하기(사람의 브라우저가 갈 인가 주소를 돌려준다) · 연결 끊기.
  *
- * ⚠ 답에는 토큰도 봉인한 글도 싣지 않는다. 상태 · 다시 연결해야 하는 이유 · 받은 범위 · 끝나는 때뿐이다.
- * ⚠ 연결하기의 `returnTo` 는 이 창 안의 경로만 받는다. 커널이 다른 값을 `/apps` 로 바꾼다(열린 넘겨주기를 막는다).
+ * ⚠ 답에는 토큰도 봉인한 문자열도 담지 않는다. 상태 · 다시 연결해야 하는 이유 · 받은 범위 · 끝나는 때뿐이다.
+ * ⚠ 연결하기의 `returnTo` 는 이 셸 안의 경로만 받는다. 커널이 다른 값을 `/apps` 로 바꾼다(열린 넘겨주기를 막는다).
  * ⚠ **연결은 주인(`holder`) 하나의 줄이다.** `me` 는 호출한 사람의 줄(앱 › 내 연결), `org` 는 조직 공개 줄(설치한 앱의 카드), `team:<번호>` ·
  *    `project:<번호>` 는 비공개 채널의 줄이다. 비우면 조직 공개 줄이다. 누가 어느 줄을 맺고 끊는지는 커널이 판정한다(403).
- * ⚠ `GET ?session=<세션>` 은 대화 안의 앱 화면이 보일 연결이다. 그 세션의 턴이 실제로 싣는 연결의 상태와 맺는 자리(`manageAt`)를 준다.
+ * ⚠ `GET ?session=<세션>` 은 대화 안의 앱 화면이 보일 연결이다. 그 세션의 턴이 실제로 담는 연결의 상태와 맺는 위치(`manageAt`)를 준다.
  *    볼 수 없는 세션이면 404 다.
  */
 type Params = { params: Promise<{ id: string }> };
@@ -38,7 +38,7 @@ const REASON: Readonly<Record<ConnectFailure, string>> = {
     "no-pkce": UNSAFE,
     insecure: UNSAFE,
     "no-registration": "이 앱은 미리 받은 번호로만 연결해요. 앱을 만든 곳에서 받은 번호를 매니페스트에 넣어 주세요.",
-    registration: "앱이 이 창의 연결을 받지 않았어요. 앱을 만든 곳에 알려 주세요.",
+    registration: "앱이 이 셸의 연결을 받지 않았어요. 앱을 만든 곳에 알려 주세요.",
 };
 
 const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app": 404, forbidden: 403, vault: 503, unprotected: 409, unreachable: 502 };

@@ -7,7 +7,7 @@ import { asPerson } from "../../../../_lib/kernel";
 /**
  * 앱 하나가 이 배포를 실행하는 MCP Events 구독. `PUT` 은 선택한 이벤트로 구독하거나 바꾸고, `DELETE` 는 끊는다.
  *
- * ⚠ 구독하는 동안 앱이 이 창의 콜백(`/api/apps/<앱>/events/<구독>`)에 확인 요청을 보낸다. 그래서 창의 바깥 주소(`OS_PUBLIC_URL`)가
+ * ⚠ 구독하는 동안 앱이 이 셸의 콜백(`/api/apps/<앱>/events/<구독>`)에 확인 요청을 보낸다. 그래서 셸의 바깥 주소(`OS_PUBLIC_URL`)가
  *    앱에서 닿는 주소여야 한다.
  */
 const Body = Schema.Struct({ events: Schema.Array(Schema.String) });
@@ -24,7 +24,7 @@ const FAILURES: Readonly<Record<AppEventsFailure, { readonly status: number; rea
     "unknown-event": { status: 400, error: "앱이 보내지 않는 이벤트예요. 목록을 다시 불러와 주세요." },
     unsupported: { status: 422, error: "이벤트를 보내지 않는 앱이에요." },
     unreachable: { status: 502, error: "앱에 연결하지 못했어요. 잠시 뒤 다시 해 주세요." },
-    callback: { status: 502, error: "앱이 이 창의 주소를 확인하지 못했어요. 앱에서 닿는 주소인지 확인해 주세요." },
+    callback: { status: 502, error: "앱이 이 셸의 주소를 확인하지 못했어요. 앱에서 닿는 주소인지 확인해 주세요." },
     invalid: { status: 502, error: "앱이 구독 요청을 받지 않았어요." },
     forbidden: { status: 403, error: "앱이 구독을 허락하지 않았어요." },
     rejected: { status: 502, error: "앱이 구독을 거절했어요. 잠시 뒤 다시 해 주세요." },

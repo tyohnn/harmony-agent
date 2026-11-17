@@ -37,7 +37,7 @@ describe("커넥터 상세의 옆 정보", () =>
         expect(sideFields(input({ connector: { ...notion, owner: { kind: "publisher" } } })).find((field) => field.key === "publisher")?.value).toEqual({ kind: "text", text: "내 조직" });
     });
 
-    it("카테고리 칩은 주제 별칭 표에서 최대 셋이고 표에 없으면 원래 글 하나다", () =>
+    it("카테고리 칩은 주제 별칭 표에서 최대 셋이고 표에 없으면 원래 텍스트 하나다", () =>
     {
         expect(sideFields(input()).find((field) => field.key === "categories")?.value).toEqual({ kind: "chips", chips: ["노트 및 메모리", "파일 및 문서", "참고 문서"] });
         expect(sideFields(input({ connector: { ...notion, category: "음악" } })).find((field) => field.key === "categories")?.value).toEqual({ kind: "chips", chips: ["음악"] });
@@ -95,9 +95,9 @@ describe("커넥터 상세의 도구 칩", () =>
     });
 });
 
-describe("커넥터 상태 단추", () =>
+describe("커넥터 상태 버튼", () =>
 {
-    it("커넥터 상태 단추는 설치 전 · 연결됨 · 안 붙음 · 끊김에 따라 다른 글과 동작을 낸다", () =>
+    it("커넥터 상태 버튼은 설치 전 · 연결됨 · 안 붙음 · 끊김에 따라 다른 문구와 동작을 낸다", () =>
     {
         expect(headerStatus(false, [])).toEqual({ kind: "install", label: "설치하기" });
         expect(headerStatus(true, [{ appId: "notion", info: on }])).toEqual({ kind: "connected", label: "연결됨" });

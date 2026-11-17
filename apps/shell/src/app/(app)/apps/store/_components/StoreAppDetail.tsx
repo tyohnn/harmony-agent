@@ -33,14 +33,14 @@ import { detailSubtitle, hostOf, isNewListing, skillDetailSubtitle, tabLabel } f
 import type { StoreAppPage } from "../../_lib/loadApps";
 
 /**
- * 스토어의 앱 하나(7c-4). 머리(아이콘 · 이름 · 「만든 곳 · 버전 · 스킬 N」)와 밑줄 탭 넷(개요 · 내용 · 스킬 · 커넥터)이다. 개요에는 설명 · 예시 프롬프트 ·
- * 동의가 서고, 오른쪽 버전에 「커넥터와 도구」가 선다. 설치 전이면 머리 오른쪽에 「조직에 설치하기」, 설치 뒤면 `···`(앱 열기 · 권한 · 삭제)가 선다.
+ * 스토어의 앱 하나(7c-4). 헤더(아이콘 · 이름 · 「만든 곳 · 버전 · 스킬 N」)와 밑줄 탭 넷(개요 · 내용 · 스킬 · 커넥터)이다. 개요에는 설명 · 예시 프롬프트 ·
+ * 동의가 서고, 오른쪽 버전에 「커넥터와 도구」가 선다. 설치 전이면 헤더 오른쪽에 「조직에 설치하기」, 설치 뒤면 `···`(앱 열기 · 권한 · 삭제)가 선다.
  * 새 버전이 권한을 더 청하면 「업데이트하기」가 그 권한의 동의를 다시 묻는다.
  *
  * ⚠ 주소의 `?then=open` 이 있으면(딥링크로 왔으면) 설치한 뒤 「앱 열기」로 이어 간다.
- * ⚠ 동의 스위치는 개요 탭에 서고 설치 단추는 머리에 선다. 둘이 같은 상태(`useInstall`)를 쓰므로 다른 탭에 가 있어도 켠 것만 허용해 설치한다.
+ * ⚠ 동의 스위치는 개요 탭에 서고 설치 버튼은 헤더에 선다. 둘이 같은 상태(`useInstall`)를 쓰므로 다른 탭에 가 있어도 켠 것만 허용해 설치한다.
  * ⚠ **앱 · 연결 · 스킬 사용 현황은 서버가 함께 읽어 넘긴다**(`StoreAppPage`, `apps/_lib/loadApps.ts`). 설치 · 업데이트 · 삭제는 Server Action 이고(2026-11-12),
- *    설치한 자리에 머물면 서버가 다시 그리고 「앱 열기」로 이어 가거나 앱 목록으로 가면 옮겨 간다.
+ *    설치한 화면에 머물면 서버가 다시 그리고 「앱 열기」로 이어 가거나 앱 목록으로 가면 옮겨 간다.
  */
 
 const isPermission = Schema.is(AppPermission);
@@ -85,7 +85,7 @@ function useInstall(row: StoreAppView)
 
 type InstallState = ReturnType<typeof useInstall>;
 
-/** 요청하는 권한마다의 동의와 대화 공유. 단추는 머리의 「조직에 설치하기」 */
+/** 요청하는 권한마다의 동의와 대화 공유. 버튼은 헤더의 「조직에 설치하기」 */
 function Consent({ row, state }: { readonly row: StoreAppView; readonly state: InstallState })
 {
     const requested = permissionsOf(row);
@@ -248,7 +248,7 @@ function Connectors({ row, connection }: { readonly row: StoreAppView; readonly 
     );
 }
 
-/** 설치한 뒤 머리 오른쪽의 `···`. 앱 열기 · 권한은 위, 삭제는 구분선 아래 맨 끝의 빨간 글이다 */
+/** 설치한 뒤 헤더 오른쪽의 `···`. 앱 열기 · 권한은 위, 삭제는 구분선 아래 맨 끝의 빨간 문구다 */
 function InstalledMenu({ row, onPermissions, onRemove }: { readonly row: StoreAppView; readonly onPermissions: () => void; readonly onRemove: () => void })
 {
     const router = useRouter();

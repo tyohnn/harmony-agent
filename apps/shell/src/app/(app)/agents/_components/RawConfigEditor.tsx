@@ -11,7 +11,7 @@ import { parseRawConfig } from "@/lib/rawConfig";
 /**
  * 구성 › 원본. 설정을 JSON 으로 보이고 고칠 수 있다(저장소에 YAML 라이브러리가 없어 JSON 이다).
  *
- * ⚠ 맞는 글만 초안(`onValid`)으로 흐른다. 틀린 글은 칸 아래에 이유를 보이고 초안은 그대로 둔다. 칸의 글은 이 편집기가 따로 들고 있어서
+ * ⚠ 맞는 내용만 초안(`onValid`)에 반영한다. 틀린 내용은 칸 아래에 이유를 보이고 초안은 그대로 둔다. 칸의 내용은 이 편집기가 따로 들고 있어서
  *    고치는 도중에 초안이 다시 써 주지 않는다. 「렌더링됨」으로 갔다 오면 초안에서 다시 짓는다(편집기가 다시 선다).
  */
 export function RawConfigEditor({ config, readOnly, title, onValid }: { readonly config: AgentConfig; readonly readOnly: boolean; readonly title: string; readonly onValid: (config: AgentConfig) => void })

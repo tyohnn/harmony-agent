@@ -12,7 +12,7 @@ export type UploadProblem = { readonly ok: false; readonly reason: string };
 
 export type SkillMdRead = { readonly ok: true; readonly name: string; readonly description: string } | UploadProblem;
 
-/** `SKILL.md` 글에서 이름과 설명을 읽는다. 어느 한 칸이라도 비면 거절한다 */
+/** `SKILL.md` 텍스트에서 이름과 설명을 읽는다. 어느 한 칸이라도 비면 거절한다 */
 export const readSkillMd = (text: string): SkillMdRead =>
 {
     const { fields } = splitSkillText(text);
@@ -28,7 +28,7 @@ export type EntryList = { readonly ok: true; readonly prefix: string; readonly p
 
 const hidden = (path: string): boolean => path.split("/").some((part) => part.startsWith("."));
 
-/** 압축 파일 안의 경로들에서 스킬 폴더를 찾는다. `prefix` 는 떼어 낼 최상위 폴더(`폴더/`)이거나 빈 글이다 */
+/** 압축 파일 안의 경로들에서 스킬 폴더를 찾는다. `prefix` 는 떼어 낼 최상위 폴더(`폴더/`)이거나 빈 문자열이다 */
 export const findSkillRoot = (entries: ReadonlyArray<{ readonly path: string; readonly size: number }>): EntryList =>
 {
     const kept = entries.filter((entry) => !hidden(entry.path) && !entry.path.startsWith("__MACOSX/"));

@@ -23,10 +23,10 @@ import { EXPLORE_LIMIT, exploreSections, expandSkills, expandStandalone, feature
 /**
  * 스킬의 「탐색」(실물 Claude 의 Skills › 탐색). 스킬은 앱에 담겨 오므로 게시된 앱들의 스킬을 한 목록으로 펼치고, 「+」는 그 앱의 상세로 간다(설치는 앱으로 한다).
  *
- * ⚠ 세 모양이다. 처음 화면은 묶음(「새 Skills」 · 「가장 많이 설치된 Skills」)마다 카드 여섯 장과 「모두 보기 →」이고,
- *    `?section=` 이 있으면 그 묶음 하나를 줄 목록으로 펼치며, 검색 · 정렬을 쓰면 묶음 없이 결과 카드 전체다.
+ * ⚠ 세 모양이다. 처음 화면은 그룹(「새 Skills」 · 「가장 많이 설치된 Skills」)마다 카드 여섯 장과 「모두 보기 →」이고,
+ *    `?section=` 이 있으면 그 그룹 하나를 줄 목록으로 펼치며, 검색 · 정렬을 쓰면 그룹 없이 결과 카드 전체다.
  * ⚠ **게시된 앱 · 독립 스킬 · 설치 수는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 읽지 못한 앱 목록은 `undefined` 이고 한 줄로 알린다(2026-11-12).
- * ⚠ 카드와 줄은 겹쳐 놓은 링크 하나가 카드 전체를 누르게 하고(`after:absolute after:inset-0`), 「+」는 그 뒤에 그려 위로 올린다. 링크 안에 링크를 두지 않는다.
+ * ⚠ 카드와 줄은 겹쳐 둔 링크 하나가 카드 전체를 누르게 하고(`after:absolute after:inset-0`), 「+」는 그 뒤에 그려 위로 올린다. 링크 안에 링크를 두지 않는다.
  */
 const sectionTitle = (key: "new" | "popular"): string => (key === "new" ? "새 스킬" : "가장 많이 설치된 스킬");
 

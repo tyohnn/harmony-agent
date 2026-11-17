@@ -16,7 +16,7 @@ import { AddButton, RowCard } from "./TemplateParts";
 /**
  * 템플릿 › 구성. Console 의 구성처럼 왼쪽에 제목과 설명, 오른쪽에 칸이 서는 단락 넷이다: 일반(이름 · 설명 · 팀의 목적) · 채울 칸 · 필요한 앱 · 승인 자리.
  *
- * ⚠ 채울 칸의 이름은 프롬프트 · 일정 메시지 · 템플릿 파일의 `{{이름}}` 자리에 쓰인다. 이름을 바꾸면 그 자리도 함께 고쳐야 한다.
+ * ⚠ 채울 칸의 이름은 프롬프트 · 일정 메시지 · 템플릿 파일의 `{{이름}}` 부분에 쓰인다. 이름을 바꾸면 그 부분도 함께 고쳐야 한다.
  * ⚠ 선택 칸이 아니면 선택지을 받지 않는다. 저장할 때 다듬는다(`cleanTemplate`).
  */
 const isKind = (value: string): value is TemplateVariable["kind"] => VARIABLE_KINDS.some((kind) => kind.key === value);
@@ -35,7 +35,7 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                 <ConfigField label="목적" optional><Textarea rows={2} maxLength={PURPOSE_LIMIT} placeholder="예: {{company}}의 글이 검색에 잡히도록 매주 발행해요" value={shown.purpose ?? ""} onChange={(event) => onChange({ ...shown, purpose: event.target.value })} /></ConfigField>
             </ConfigSection>
 
-            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 목적 · 일정 메시지 · 템플릿 파일의 {{이름}} 자리에 들어가요.">
+            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 목적 · 일정 메시지 · 템플릿 파일의 {{이름}} 부분에 들어가요.">
                 {shown.variables.map((variable, index) => (
                     <RowCard key={index} title={variable.label === "" ? "새 칸" : variable.label} removeLabel={`${variable.label === "" ? "새 칸" : variable.label} 제거`} readOnly={readOnly} onRemove={() => onChange({ ...shown, variables: shown.variables.filter((_, at) => at !== index) })}>
                         <div className="grid gap-3 sm:grid-cols-2">

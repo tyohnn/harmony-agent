@@ -13,7 +13,7 @@ const ALL = { query: "", trigger: "all", result: "all" } as const;
  */
 describe("실행 번호", () =>
 {
-    it("DB 의 번호에서 하이픈을 걷고 24자만 남겨 drun_ 을 붙인다", () =>
+    it("DB 의 번호에서 하이픈을 제거하고 24자만 남겨 drun_ 을 붙인다", () =>
     {
         expect(runDisplayId("a1b2c3d4-e5f6-4789-8abc-def012345678")).toBe("drun_a1b2c3d4e5f647898abcdef0");
     });

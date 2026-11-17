@@ -12,9 +12,9 @@ import { paths } from "@/lib/paths";
 import { SkillCreateDialog } from "./SkillCreateDialog";
 
 /**
- * 사용자 지정 › 스킬 위 줄 오른쪽 끝의 「+ 추가」 메뉴(실물 Claude 의 같은 단추): 스킬 업로드(업로드 화면으로) · 스킬 만들기(창).
+ * 사용자 지정 › 스킬 위 줄 오른쪽 끝의 「+ 추가」 메뉴(실물 Claude 의 같은 버튼): 스킬 업로드(업로드 화면으로) · 스킬 만들기(다이얼로그).
  *
- * ⚠ 실물에는 「Claude 로 만들기」가 하나 더 있다. 새 세션을 말과 함께 여는 길이 아직 없어 두지 않았다.
+ * ⚠ 실물에는 「Claude 로 만들기」가 하나 더 있다. 새 세션을 말과 함께 여는 방법이 아직 없어 두지 않았다.
  */
 export function SkillAddMenu()
 {

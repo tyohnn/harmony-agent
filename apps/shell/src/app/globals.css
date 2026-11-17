@@ -13,7 +13,7 @@
 /* 우리 것이다. 시스템 축에 속하지 않는 제품 치수이고, tyohnn 블록 뒤에서 읽혀 시스템 토큰을 덮는다. */
 @import "@os-playground/ui/product.css";
 
-/* 화면이 바뀔 때의 움직임(View Transition 클래스와 값이 온 자리). 우리 것이다 */
+/* 화면이 바뀔 때의 움직임(View Transition 클래스와 값이 온 부분). 우리 것이다 */
 @import "./transitions.css";
 
 /* tyohnn:begin theme */

@@ -13,11 +13,11 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import type { StoreConnectorRow } from "@/lib/store";
 
 /**
- * 설치하기와 「다른 계정 연결하기」가 함께 쓰는 오른쪽 시트. 주소 변수 칸(수파베이스의 프로젝트 ref 등) · 동의 항목 · 설치 단추다.
+ * 설치하기와 「다른 계정 연결하기」가 함께 쓰는 오른쪽 시트. 주소 변수 칸(수파베이스의 프로젝트 ref 등) · 동의 항목 · 설치 버튼이다.
  * `another` 면 연결 이름을 받아 같은 커넥터의 연결을 하나 더 세운다(앱 번호는 커널이 짓는다).
  *
  * ⚠ 주소 프레임에 채운 값은 서버 주소에 한 마디로만 들어간다. 서버가 이벤트를 알리면 「배포 실행」 동의를 청한다(`AppConsent`).
- * ⚠ 성공하면 시트가 닫히고, 서버가 화면을 다시 그리며 머리가 「연결하기」로 바뀐다(`installConnectorAction`).
+ * ⚠ 성공하면 시트가 닫히고, 서버가 화면을 다시 그리며 헤더가 「연결하기」로 바뀐다(`installConnectorAction`).
  * ⚠ 닫았다 열면 칸이 처음으로 돌아가도록 열려 있을 때만 폼을 세운다(`ConnectorInstallForm`).
  */
 export function ConnectorInstallSheet({ row, another, open, onOpenChange }: {

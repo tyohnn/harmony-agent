@@ -19,17 +19,17 @@ import { NavPendingRows, NavSection } from "./NavSection";
 /**
  * 맨 위 겹. 조직의 사이드바다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
  *
- * 위에서부터 세션 찾기…, 「다이렉트 메시지」(맨 위가 하모니, 그다음 배포마다 한 줄), 「팀」(팀마다 채널 하나) · 「프로젝트」(채널의 한 갈래,
+ * 위에서부터 세션 찾기…, 「다이렉트 메시지」(맨 위가 하모니, 그다음 배포마다 한 줄), 「팀」(팀마다 채널 하나) · 「프로젝트」(채널의 한 종류,
  * 참여한 팀을 배지로)가 선다(2026-11-11).
  *
  * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 팀도 채널처럼 줄 앞에 같은 표시를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
  * ⚠ 「다이렉트 메시지」의 「+」(DM 만들기)는 에이전트 배포하기 대화 상자를 열고, 배포하면 그 배포에게 첫 메시지를 보낼 화면으로 간다(2026-11-11).
  * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다.
- *    「다이렉트 메시지」 묶음이 사이드바의 첫 묶음이고, 그 맨 위 줄이 하모니와의 DM 이다(2026-11-11, 2026-11-10 의 「사이드바 맨 위 한 줄」을 바꿨다).
- *    하모니가 목록에 없으면 그 줄은 서지 않는다. 「최근 세션」 묶음은 걷었다.
- * ⚠ 「팀」 묶음 머리의 돋보기는 「팀 둘러보기」 창(`BrowseTeamsDialog`)을 연다. 창의 상태는 이 겹이 쥔다.
- * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 패키지의 이름만 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
+ *    「다이렉트 메시지」 그룹이 사이드바의 첫 그룹이고, 그 맨 위 줄이 하모니와의 DM 이다(2026-11-11, 2026-11-10 의 「사이드바 맨 위 한 줄」을 바꿨다).
+ *    하모니가 목록에 없으면 그 줄은 서지 않는다. 「최근 세션」 그룹은 뺐다.
+ * ⚠ 「팀」 그룹 헤더의 돋보기는 「팀 둘러보기」 다이얼로그(`BrowseTeamsDialog`)를 연다. 다이얼로그의 상태는 이 겹이 쥔다.
+ * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 패키지의 이름만 서고, 그룹마다 막대 줄이 선다(`NavPendingRows`).
  */
 const BADGES = 2;
 
@@ -64,13 +64,13 @@ function DirectItem({ direct, active }: { readonly direct: DirectRow; readonly a
     return <DirectLink direct={direct} active={active} face={<Initial name={direct.name} />} />;
 }
 
-/** 「다이렉트 메시지」 묶음 맨 위의 하모니와의 DM 한 줄(2026-11-11). 얼굴은 두 물방울이고 그 DM 의 상태로 표정을 바꾼다 */
+/** 「다이렉트 메시지」 그룹 맨 위의 하모니와의 DM 한 줄(2026-11-11). 얼굴은 두 물방울이고 그 DM 의 상태로 표정을 바꾼다 */
 function HarmonyItem({ direct, active }: { readonly direct: DirectRow; readonly active: boolean })
 {
     return <DirectLink direct={direct} active={active} face={<HarmonyFace mood={sidebarMood(direct)} size={16} />} />;
 }
 
-/** 목록이 오기 전의 하모니 줄. 조직마다 하모니가 있으므로 같은 자리에 같은 얼굴과 막대를 세워 줄이 밀리지 않게 한다 */
+/** 목록이 오기 전의 하모니 줄. 조직마다 하모니가 있으므로 같은 위치에 같은 얼굴과 막대를 세워 줄이 밀리지 않게 한다 */
 function HarmonyPending()
 {
     return (
@@ -87,7 +87,7 @@ export function HomeLayer({ current, activeSession, sections, onSearch, onCreate
     readonly current: ChannelRef | undefined;
     readonly activeSession: string | undefined;
     readonly sections: SidebarSections | undefined;
-    /** 비우면 단추가 막힌다(목록이 오기 전) */
+    /** 비우면 버튼이 막힌다(목록이 오기 전) */
     readonly onSearch?: () => void;
     /** 「다이렉트 메시지」의 「+」. 에이전트 배포하기 대화 상자를 연다(2026-11-11) */
     readonly onCreateDm?: () => void;

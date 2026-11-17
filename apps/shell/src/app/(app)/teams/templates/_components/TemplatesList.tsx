@@ -79,7 +79,7 @@ export function TemplatesList({ templates, query = "" }: {
     );
 }
 
-/** 템플릿 목록이 오기 전의 얼굴. 표 머리는 서 있고 줄 자리에 막대 줄이 선다 */
+/** 템플릿 목록이 오기 전의 얼굴. 표 헤더는 서 있고 줄 영역에 막대 줄이 선다 */
 export function TemplatesListPending()
 {
     return (

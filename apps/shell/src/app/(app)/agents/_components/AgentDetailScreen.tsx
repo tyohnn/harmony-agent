@@ -33,7 +33,7 @@ import { since } from "./labels";
 import type { AgentTabView } from "../_lib/loadTabs";
 
 /**
- * 에이전트 상세. Console 을 따른다: 이동 줄(에이전트 / 이름), 머리(이름 · 설명 · 번호 · 마지막 업데이트 · 만든 사람),
+ * 에이전트 상세. Console 을 따른다: 이동 줄(에이전트 / 이름), 헤더(이름 · 설명 · 번호 · 마지막 업데이트 · 만든 사람),
  * 「세션 시작」과 「…」, 그리고 탭(구성 · 세션 · 배포 · 관찰 가능성).
  *
  * ⚠ 「세션 시작」은 배포를 선택해 그 배포의 새 세션을 연다. 배포가 없으면 배포 탭으로 보낸다(세션은 배포의 홈과 메모리에서 실행된다).
@@ -41,7 +41,7 @@ import type { AgentTabView } from "../_lib/loadTabs";
  * ⚠ 저장 · 복제 · 보관의 결과는 토스트로 알린다.
  * ⚠ 세션 탭은 기간 · 버전 · 배포 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 DB 에서 접은 수치를 보인다(`AgentObservability`).
  */
-/** 에이전트가 오기 전의 상세. 같은 프레임에 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
+/** 에이전트가 오기 전의 상세. 같은 프레임에 탭은 그대로, 제목 · 번호와 구성 영역만 막대로 선다 */
 export function AgentDetailPending()
 {
     return (
@@ -179,7 +179,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>
-                        {/* ⚠ 오른쪽 단추는 닫는 단추가 아니라서 실행하면서 스스로 닫는다 */}
+                        {/* ⚠ 오른쪽 버튼은 닫는 버튼이 아니라서 실행하면서 스스로 닫는다 */}
                         <AlertDialogAction variant="destructive" onClick={() => { setConfirmArchive(false); startArchive(async () => { await archiveAgents([agent.id]); }); }}>{archiveCopy([agent.config.name]).action}</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

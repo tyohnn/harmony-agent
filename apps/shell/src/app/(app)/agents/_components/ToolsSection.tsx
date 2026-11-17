@@ -38,10 +38,10 @@ import { McpPicker } from "./McpPicker";
 import { WebFetchDomains } from "./WebFetchDomains";
 
 /**
- * 구성 › 도구. Console 을 따른다: 기본 제공 도구 카드(`agent_toolset_20260401`)의 도구마다 ⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 ·
+ * 구성 › 도구. Console 을 따른다: 기본 제공 도구 카드(`agent_toolset_20260401`)의 도구마다 ⚡ 자동 · ✓ 항상 허용 · ✋ 항상 묻기 ·
  * ⊗ 끄기, 한 메뉴로 모두 바꾸기(도구마다 다르면 「섞여 있음」), MCP 서버 카드(주소 · 연결 · 제거 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
  *
- * ⚠ MCP 서버의 OAuth 연결은 자격 증명 보관소가 서면 단다. 누를 수 없는 단추는 세우지 않는다.
+ * ⚠ MCP 서버의 OAuth 연결은 자격 증명 보관소가 서면 단다. 누를 수 없는 버튼은 세우지 않는다.
  * ⚠ MCP 서버가 내놓는 도구의 수는 연결해야 알 수 있어 세지 않는다. 권한은 서버 전체에 건다.
  */
 const ICONS: Readonly<Record<ToolChoice, typeof Zap>> = { auto: Zap, always_allow: CircleCheck, always_ask: MessageCircleQuestion, off: OctagonX };
@@ -49,8 +49,8 @@ const ICONS: Readonly<Record<ToolChoice, typeof Zap>> = { auto: Zap, always_allo
 /** 권한 아이콘에 다는 짧은 설명 */
 const CHOICE_HINTS: Readonly<Record<ToolChoice, string>> = {
     auto: "정해진 기본 방식을 따라요.",
-    always_allow: "묻지 않고 늘 실행해요.",
-    always_ask: "실행하기 전에 늘 허락을 물어봐요.",
+    always_allow: "묻지 않고 항상 실행해요.",
+    always_ask: "실행하기 전에 항상 허락을 물어봐요.",
     off: "이 도구를 에이전트에게 주지 않아요.",
 };
 

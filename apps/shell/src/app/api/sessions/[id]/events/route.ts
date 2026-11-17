@@ -8,7 +8,7 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ **턴이 끝나도 흐름을 닫지 않는다.** 사람이 이어 말하면 그 턴의 이벤트가 같은 흐름으로 온다. 흐름은 브라우저가 떠날 때 닫힌다.
  * ⚠ 15초마다 빈 줄(`: ping`)을 보낸다. 오래 조용한 흐름을 중간의 프록시가 끊지 않게 한다.
- * ⚠ 지난 이벤트를 다 보낸 뒤 `event: ready` 한 줄을 보낸다. 이벤트가 하나도 없는 세션(첫 턴을 열다가 멈춘 세션)도 화면이 기다리는 얼굴을 걷는다.
+ * ⚠ 지난 이벤트를 다 보낸 뒤 `event: ready` 한 줄을 보낸다. 이벤트가 하나도 없는 세션(첫 턴을 열다가 멈춘 세션)도 화면이 기다리는 얼굴을 없앤다.
  */
 const encoder = new TextEncoder();
 const PING_MS = 15_000;
@@ -47,7 +47,7 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
                 controller.close();
             };
 
-            // ⚠ 세션은 위에서 확인했으므로 구독은 늘 선다. 구독이 서기 전에 끊기면 선 뒤에 바로 끊는다
+            // ⚠ 세션은 위에서 확인했으므로 구독은 항상 선다. 구독이 서기 전에 끊기면 선 뒤에 바로 끊는다
             void subscribe(id, from, (timed, index) =>
             {
                 if (!closed)

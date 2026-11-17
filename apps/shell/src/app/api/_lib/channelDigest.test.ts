@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { channelDigest, checkDelay, nextSignal } from "./channelDigest";
 
 /**
- * 채널이 바뀌었다는 신호의 지문. 화면이 그린 창구의 답과 지금의 답을 견준다.
+ * 채널이 바뀌었다는 신호의 지문. 화면이 그린 창구의 답과 지금의 답을 비교한다.
  */
 const feed = { status: 200, text: "{\"posts\":[]}" };
 const files = { status: 200, text: "[]" };
@@ -39,7 +39,7 @@ describe("채널이 바뀌었다는 신호", () =>
         expect(nextSignal("a", "a")).toBeUndefined();
     });
 
-    it("다르면 지금 지문을 알리고, 다음에는 그 지문과 견준다", () =>
+    it("다르면 지금 지문을 알리고, 다음에는 그 지문과 비교한다", () =>
     {
         const sent = nextSignal("a", "b");
 

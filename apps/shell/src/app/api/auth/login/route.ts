@@ -9,7 +9,7 @@ import { withCookies } from "../../_lib/kernel";
 
 /**
  * 이메일과 비밀번호로 들어간다. 로컬 어댑터면 서명한 세션 쿠키를, Supabase 어댑터면 Supabase Auth 가 준 세션 쿠키(`sb-<ref>-auth-token`)를
- * 싣는다. 어느 쪽이든 조직 쿠키를 삭제한다.
+ * 담는다. 어느 쪽이든 조직 쿠키를 삭제한다.
  *
  * | 답 | 뜻 |
  * |---|---|
@@ -26,7 +26,7 @@ import { withCookies } from "../../_lib/kernel";
 const Body = Schema.Struct({ email: Schema.String, password: Schema.String });
 
 const REJECTED = { error: "이메일이나 비밀번호가 맞지 않아요." } as const;
-const UNSUPPORTED = { error: "이 창은 이메일과 비밀번호로 들어가지 않아요." } as const;
+const UNSUPPORTED = { error: "이 셸은 이메일과 비밀번호로 들어가지 않아요." } as const;
 
 const supabaseSignIn = async (request: NextRequest, email: string, password: string): Promise<Response> =>
 {
@@ -61,7 +61,7 @@ const supabaseSignIn = async (request: NextRequest, email: string, password: str
 
 export async function POST(request: NextRequest): Promise<Response>
 {
-    // ⚠ 다른 사이트의 폼이 공격자의 계정을 피해자의 창에 심지 못하게 한다(로그인 CSRF, `crossSiteLogin`)
+    // ⚠ 다른 사이트의 폼이 공격자의 계정을 피해자의 셸에 심지 못하게 한다(로그인 CSRF, `crossSiteLogin`)
     if (crossSiteLogin(request) !== undefined)
     {
         return Response.json({ error: "로그인 페이지를 다시 열고 로그인해 주세요." }, { status: 403 });

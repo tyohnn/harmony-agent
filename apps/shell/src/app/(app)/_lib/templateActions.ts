@@ -17,7 +17,7 @@ import { checkedOf, Injected, PlanView, Saved, type Checked, type InjectDraft, t
 import { callRoute, readRoute, type RouteHandler } from "./route";
 
 /**
- * 템플릿의 바꾸기(Server Action, 2026-11-12). 상세의 저장 · 복제, 넣기 마법사의 계획 보기 · 넣기, 팀 정보 창의 「이 팀으로 템플릿 만들기」 ·
+ * 템플릿의 바꾸기(Server Action, 2026-11-12). 상세의 저장 · 복제, 넣기 마법사의 계획 보기 · 넣기, 팀 정보 다이얼로그의 「이 팀으로 템플릿 만들기」 ·
  * 「템플릿으로 프로젝트 만들기」가 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다. 관문 · 몸의 검증 · 422 의 고칠 곳 · 409 의 판정이 창구와 한 길이다.

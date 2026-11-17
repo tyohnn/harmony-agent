@@ -8,7 +8,7 @@ import { asSignedIn } from "../_lib/kernel";
  * 사람의 브라우저를 잇는 키(2026-11-09). 목록과 만들기.
  *
  * ⚠ 키는 사람의 것이고 조직에 묶이지 않아 세션만 본다(`asSignedIn`).
- * ⚠ 키의 원문은 만든 답에만 싣는다. 목록에는 이름 · 때만 있다.
+ * ⚠ 키의 원문은 만든 답에만 담는다. 목록에는 이름 · 때만 있다.
  */
 const Body = Schema.Struct({ label: Schema.String });
 

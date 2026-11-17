@@ -3,7 +3,7 @@ import type { CommentOutcome } from "@os-playground/kernel";
 /**
  * 화면 댓글 창구들이 함께 쓰는 답. 커널의 결과를 HTTP 로 옮긴다.
  *
- * ⚠ 볼 수 없는 세션 · 남의 조직의 스레드는 늘 404 다(`missing`). 거부와 부재를 구분하지 않는다. 남의 댓글을 고치거나 남의 스레드를 삭제하면 403 이다.
+ * ⚠ 볼 수 없는 세션 · 남의 조직의 스레드는 항상 404 다(`missing`). 거부와 부재를 구분하지 않는다. 남의 댓글을 고치거나 남의 스레드를 삭제하면 403 이다.
  */
 export const commentResponse = <T>(outcome: CommentOutcome<T>, status = 200): Response =>
 {

@@ -5,7 +5,7 @@ import { EmptyState } from "@os-playground/blocks/empty-state";
 import { paths } from "@/lib/paths";
 
 /**
- * 없는 주소에 왔을 때의 자리.
+ * 없는 주소에 왔을 때의 화면.
  */
 export default function NotFound()
 {

@@ -5,13 +5,13 @@ import { SKILL_FILE_COUNT_LIMIT, SKILL_FOLDER_LIMIT } from "@os-playground/agent
 import type { SkillUpload } from "@os-playground/kernel";
 
 /**
- * 스킬의 버전으로 업로드한 것을 읽는다(2026-11-07). JSON `{ content }` 는 `SKILL.md` 글 하나이고, `multipart/form-data` 는 폴더다.
+ * 스킬의 버전으로 업로드한 것을 읽는다(2026-11-07). JSON `{ content }` 는 `SKILL.md` 텍스트 하나이고, `multipart/form-data` 는 폴더다.
  *
- * ⚠ 폴더는 `path` 와 `file` 을 같은 차례로 거듭 싣는다. 경로를 파일 이름에 싣지 않는 이유는 브라우저와 서버가 파일 이름의 `/` 를 떼어 낼 수 있어서다.
- * ⚠ 경로가 서는지(폴더 밖 · 중복 · 크기)는 도메인(`skillFolderIssue`)이 잰다. 여기서는 모양만 읽는다.
- * ⚠ 본문을 읽기 전에 `Content-Length` 로 크기를, 파일을 읽기 전에 수를 잰다. 넘치는 본문을 다 버퍼에 올리지 않는다.
+ * ⚠ 폴더는 `path` 와 `file` 을 같은 차례로 거듭 담는다. 경로를 파일 이름에 담지 않는 이유는 브라우저와 서버가 파일 이름의 `/` 를 떼어 낼 수 있어서다.
+ * ⚠ 경로가 서는지(폴더 밖 · 중복 · 크기)는 도메인(`skillFolderIssue`)이 검사한다. 여기서는 모양만 읽는다.
+ * ⚠ 본문을 읽기 전에 `Content-Length` 로 크기를, 파일을 읽기 전에 수를 확인한다. 넘치는 본문을 다 버퍼에 올리지 않는다.
  */
-/** 폴더 한도에 더해 multipart 의 머리가 차지할 몫 */
+/** 폴더 한도에 더해 multipart 의 헤더가 차지할 몫 */
 const ENVELOPE = 256 * 1024;
 
 const Json = Schema.Struct({ name: Schema.optionalKey(Schema.String), content: Schema.String });

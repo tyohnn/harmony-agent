@@ -24,10 +24,10 @@ import type { ToggleKind } from "@/lib/toggles";
 import { readRoute } from "./route";
 
 /**
- * 세션 꼬리표의 바꾸기(Server Action, 2026-11-12). 검색 창의 「고정」 · 「고정 해제」가 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
+ * 세션 태그의 바꾸기(Server Action, 2026-11-12). 검색 다이얼로그의 「고정」 · 「고정 해제」가 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라
- *    창구의 몸으로 실어 관문 · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 한 길을 지나게 한다.
+ *    창구의 몸에 담아 관문 · 몸의 검증 · 커널의 판정 · 오류 문구가 창구와 같은 경로를 지나게 한다.
  * ⚠ 실패해도 `refresh()` 한다. 그사이 세션이 삭제됐을 수 있어 서버가 다시 그려야 맞다.
  */
 export async function pinSessionAction(sessionId: string, pinned: boolean): Promise<Sent<unknown>>
@@ -44,7 +44,7 @@ const Started = Schema.Struct({ id: Schema.String });
 /**
  * 딥링크 「앱 열기」의 「새 세션에서 열기」. 첫 메시지만 보내 새 세션을 연다. 답의 번호로 화면이 세션으로 옮겨 가므로 다시 그리지 않는다.
  *
- * ⚠ 사람이 단추를 눌러야 세션이 열린다. 남이 보낸 링크 하나로 사람의 이름으로 말이 나가지 않는다.
+ * ⚠ 사람이 버튼을 눌러야 세션이 열린다. 남이 보낸 링크 하나로 사람의 이름으로 말이 나가지 않는다.
  */
 export async function startSessionAction(text: string): Promise<Sent<typeof Started.Type>>
 {
@@ -56,8 +56,8 @@ export async function startSessionAction(text: string): Promise<Sent<typeof Star
  *
  * ⚠ **세션 화면은 이벤트(SSE)로 그려진다.** 말 보내기 · 승인 · 대기열 · 멈추기는 이벤트가 화면을 맞추므로 `refresh()` 를 호출하지 않는다(전체를 다시 그리지 않는다).
  *    서버가 그린 값(제목)이 바뀌는 이름 바꾸기만 `refresh()` 한다. 보관 · 삭제는 화면을 떠나므로 호출하지 않는다.
- * ⚠ 실패는 창구의 답 그대로 돌려준다(403 `not-starter` · 404 · 409). 화면이 상태 번호로 갈래를 선택한다.
- * ⚠ **첨부가 있는 말은 이 길이 아니다.** 첨부는 base64 로 몸에 실려 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘으므로 브라우저가 창구를 그대로 호출한다(`components/session/sendDraft.ts`).
+ * ⚠ 실패는 창구의 답 그대로 돌려준다(403 `not-starter` · 404 · 409). 화면이 상태 번호로 경우를 나눈다.
+ * ⚠ **첨부가 있는 말은 이 경로로 가지 않는다.** 첨부는 base64 로 몸에 담겨 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘으므로 브라우저가 창구를 그대로 호출한다(`components/session/sendDraft.ts`).
  */
 const Said = Schema.Struct({ result: Schema.Literals(["sent", "queued"]) });
 

@@ -59,7 +59,7 @@ describe("스킬 탐색의 줄", () =>
         expect(list.map((row) => row.name)).toEqual(["에이", "비", "씨"]);
     });
 
-    it("탐색의 첫 화면은 새 것과 많이 설치된 것 두 묶음이다", () =>
+    it("탐색의 첫 화면은 새 것과 많이 설치된 것 두 그룹이다", () =>
     {
         const list = expandSkills([app("a", "오래된 인기작", [["x", "x"]], false, 99, "2026-01-01T00:00:00Z"), app("b", "새 것", [["y", "y"]], false, 1, "2026-05-01T00:00:00Z")]);
         const [fresh, popular] = exploreSections(list);

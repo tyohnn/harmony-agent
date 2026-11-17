@@ -19,7 +19,7 @@ describe("스킬 파일 나무", () =>
         expect(treeRows(["x/y/z.md"], []).filter((row) => row.kind === "folder").map((row) => row.path)).toEqual(["x", "x/y"]);
     });
 
-    it("새 파일 · 폴더의 경로는 선택한 폴더 밑에 이름을 붙이고 앞뒤 공백을 걷는다", () =>
+    it("새 파일 · 폴더의 경로는 선택한 폴더 밑에 이름을 붙이고 앞뒤 공백을 제거한다", () =>
     {
         expect(joinPath("", " a.md ")).toBe("a.md");
         expect(joinPath("scripts", "run.sh")).toBe("scripts/run.sh");

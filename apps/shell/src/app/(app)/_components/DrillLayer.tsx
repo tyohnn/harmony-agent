@@ -12,12 +12,12 @@ import { NavPendingRows, NavSection } from "./NavSection";
 
 /**
  * 들어간 겹의 사이드바. Claude Console · Vercel 의 사이드바를 따른다(화면 사진): 「← 드라이브」와
- * 그 루트 메뉴의 하위 메뉴. 계정 자리는 셸이 맨 아래에 둔다.
+ * 그 루트 메뉴의 하위 메뉴. 계정 영역은 셸이 맨 아래에 둔다.
  *
  * ⚠ 「←」는 주소를 바꾸지 않고 사이드바만 맨 위 겹으로 실행한다. 보던 화면은 그대로다.
  * ⚠ 드라이브 겹은 팀 공간 · 프로젝트 공간 · 에이전트 공간(배포마다) · 다이렉트 메시지(배포마다 나와 그 배포의 DM 공간)가
  *    메뉴 아래에 더 선다. DM 공간은 주소에 사람 번호가 없어 들어온 사람의 것만 연다(2026-11-06).
- * ⚠ 목록이 오기 전(`lists` 가 없을 때)에는 겹의 메뉴는 그대로 서고, 목록으로 서는 묶음 자리에 첫 묶음 하나가 막대 줄로 선다.
+ * ⚠ 목록이 오기 전(`lists` 가 없을 때)에는 겹의 메뉴는 그대로 서고, 목록으로 서는 그룹 위치에 첫 그룹 하나가 막대 줄로 선다.
  */
 interface Named
 {
@@ -49,7 +49,7 @@ export function DrillLayer({ root, pathname, lists, onBack }: {
     readonly root: DrillRoot;
     readonly pathname: string;
     readonly lists: { readonly teams: ReadonlyArray<Named>; readonly projects: ReadonlyArray<Named>; readonly deployments: ReadonlyArray<Named> } | undefined;
-    /** 비우면 단추가 막힌다(목록이 오기 전) */
+    /** 비우면 버튼이 막힌다(목록이 오기 전) */
     readonly onBack?: () => void;
 })
 {

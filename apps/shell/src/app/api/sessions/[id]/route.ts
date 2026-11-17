@@ -5,7 +5,7 @@ import { deleteSession, renameSession, sessionSummary, setSessionFlags } from "@
 
 import { asPerson } from "../../_lib/kernel";
 
-/** 세션 하나의 꼬리표. 이름 바꾸기 · 보관 · 고정 · 삭제 */
+/** 세션 하나에 대한 작업. 이름 바꾸기 · 보관 · 고정 · 삭제 */
 const Patch = Schema.Struct({
     title: Schema.optionalKey(Schema.String),
     archived: Schema.optionalKey(Schema.Boolean),

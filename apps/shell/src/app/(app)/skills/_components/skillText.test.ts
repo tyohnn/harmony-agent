@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { cleanPath, DEFAULT_DESCRIPTION, descriptionOf, nextFilePath, pathProblem, skillTemplate, splitSkillText, toolUse, versionOption, withDescription, withName } from "./skillText";
 
-describe("스킬 글 규칙", () =>
+describe("스킬 텍스트 규칙", () =>
 {
-    it("앞머리의 이름과 설명을 읽고 본문을 가른다", () =>
+    it("앞머리의 이름과 설명을 읽고 본문을 나눈다", () =>
     {
         const text = splitSkillText("---\nname: korean-commit\ndescription: 한국어 커밋을 쓴다\n---\n\n본문\n");
 
@@ -13,12 +13,12 @@ describe("스킬 글 규칙", () =>
         expect(text.body).toBe("본문\n");
     });
 
-    it("앞머리가 없으면 글 전체가 본문이다", () =>
+    it("앞머리가 없으면 텍스트 전체가 본문이다", () =>
     {
-        expect(splitSkillText("그냥 글")).toEqual({ fields: new Map(), body: "그냥 글", framed: false });
+        expect(splitSkillText("그냥 텍스트")).toEqual({ fields: new Map(), body: "그냥 텍스트", framed: false });
     });
 
-    it("설명 칸의 글이 앞머리의 description 으로 들어가고 본문은 그대로다", () =>
+    it("설명 칸의 텍스트가 앞머리의 description 으로 들어가고 본문은 그대로다", () =>
     {
         const text = withDescription(skillTemplate("a", ""), "커밋을 쓴다");
 
@@ -26,7 +26,7 @@ describe("스킬 글 규칙", () =>
         expect(splitSkillText(text).body).toContain("여기에 스킬이 알려 줄 내용");
     });
 
-    it("설명을 비우면 예시 글로 돌아가고 설명 칸에는 빈 글이 보인다", () =>
+    it("설명을 비우면 예시 텍스트로 돌아가고 설명 칸에는 빈 텍스트가 보인다", () =>
     {
         const text = withDescription(skillTemplate("a", "무언가"), "");
 
@@ -42,7 +42,7 @@ describe("스킬 글 규칙", () =>
         expect(descriptionOf(text)).toBe("설명");
     });
 
-    it("앞머리가 없는 글에 설명을 넣으면 앞머리를 세운다", () =>
+    it("앞머리가 없는 텍스트에 설명을 넣으면 앞머리를 세운다", () =>
     {
         expect(withDescription("본문", "설명")).toBe("---\ndescription: 설명\n---\n\n본문");
     });

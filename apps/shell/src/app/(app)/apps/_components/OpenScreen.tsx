@@ -14,7 +14,7 @@ import { paths } from "@/lib/paths";
 import type { OpenTargetView } from "@/lib/store";
 
 /**
- * 딥링크 「앱 열기」(7c-4, ChatGPT 의 `chatgpt.com/plugins/<번호>?open_in_app` 에 해당). 개발자가 제 홈의 단추에 이 주소를 건다.
+ * 딥링크 「앱 열기」(7c-4, ChatGPT 의 `chatgpt.com/plugins/<번호>?open_in_app` 에 해당). 개발자가 제 홈의 버튼에 이 주소를 건다.
  *
  * - 이 조직에 설치했으면 첫 메시지(`?prompt=`, 없으면 「<앱> 앱으로 할 일을 도와줘」)을 채운 채로 새 세션을 연다. 세션은 사람이 「새 세션에서 열기」를 눌러야 열린다.
  * - 설치하지 않았으면 스토어의 상세로 보내고, 설치한 뒤 이 화면으로 돌아온다(`?then=open`).
@@ -66,7 +66,7 @@ export function OpenScreen({ target }: { readonly target: OpenTargetView | undef
     );
 }
 
-/** 앱을 기다리는 동안의 「앱 열기」. 같은 칸과 단추가 서고 이름과 첫 메시지만 막대다. 입력칸은 갈 곳이 없어 막는다 */
+/** 앱을 기다리는 동안의 「앱 열기」. 같은 칸과 버튼이 서고 이름과 첫 메시지만 막대다. 입력칸은 갈 곳이 없어 막는다 */
 export function OpenScreenPending()
 {
     return (

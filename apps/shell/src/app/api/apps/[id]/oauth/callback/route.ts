@@ -6,8 +6,8 @@ import { asPerson } from "../../../../_lib/kernel";
  * 앱의 OAuth 콜백(7b-2). 인가 서버가 사람의 브라우저를 `code` · `state` · `iss` 와 함께 이리로 보낸다. 커널이 state → iss → error 차례로
  * 확인하고 코드를 토큰으로 바꿔 금고에 둔 뒤, 연결하기를 누른 화면으로 돌려보낸다.
  *
- * ⚠ 실패해도 화면으로 돌려보내고 `app-connect=<앱>:<이유>` 만 붙인다. 인가 서버가 보낸 `error_description` 은 싣지 않는다.
- *    iss 가 어긋난 응답의 글은 다른 인가 서버가 지어낸 것일 수 있다(명세 「Authorization Response Validation」).
+ * ⚠ 실패해도 화면으로 돌려보내고 `app-connect=<앱>:<이유>` 만 붙인다. 인가 서버가 보낸 `error_description` 은 담지 않는다.
+ *    iss 가 어긋난 응답의 문구는 다른 인가 서버가 지어낸 것일 수 있다(명세 「Authorization Response Validation」).
  */
 type Params = { params: Promise<{ id: string }> };
 

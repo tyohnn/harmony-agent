@@ -31,11 +31,11 @@ export interface ChannelView
     /** 404 면 없거나 볼 수 없는 채널이다 */
     readonly feed: Sent<ChannelFeed>;
     readonly files: ReadonlyArray<DriveEntry>;
-    /** 「파일 및 링크」 탭이 그리는 같은 목록(읽지 못함 · 실패를 가른다) */
+    /** 「파일 및 링크」 탭이 그리는 같은 목록(읽지 못함 · 실패를 구분한다) */
     readonly listing: DriveListing;
     /** 「계획」 탭의 작업 목록. 읽지 못하면 비어 있고 고치지 못한다 */
     readonly plan: ChannelPlan;
-    /** 「메모리」 탭의 핵심 메모리(`memory/MEMORY.md`)의 글. 없으면 비어 있다 */
+    /** 「메모리」 탭의 핵심 메모리(`memory/MEMORY.md`)의 내용. 없으면 비어 있다 */
     readonly memoryIndex?: string;
     /** 주소가 가리키는 연 파일(`?file=`). 「파일 및 링크」 탭이 연다 */
     readonly opened?: OpenFileView;
@@ -83,7 +83,7 @@ export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: Op
 
 export const loadTeam = (id: string): Promise<Sent<TeamDetail>> => readRoute(TeamDetail, teamGet, paths.teamApi(id), { params: { id } });
 
-/** 프로젝트 채널의 머리(고정 · 연 때). 프로젝트 창구의 답에서 이 둘만 읽는다 */
+/** 프로젝트 채널의 헤더(고정 · 연 때). 프로젝트 창구의 답에서 이 둘만 읽는다 */
 const ProjectHeader = Schema.Struct({ project: Schema.Struct({ pinned: Schema.optionalKey(Schema.Boolean), createdAt: Schema.String }) });
 
 export interface ProjectHeader
