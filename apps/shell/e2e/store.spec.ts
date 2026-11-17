@@ -99,7 +99,7 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
     expect(renamed).toMatchObject({ id: second?.id, name: "리니어 · 개인 계정" });
 });
 
-const TABLE = "/apps/mine";
+const TABLE = "/apps/connections";
 const DETAIL = /\/apps\/connectors\/notion$/;
 
 test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르면 상세의 안 붙은 버전이 서며, 칸의 단추는 상세로 보내지 않는다", async ({ page }) =>

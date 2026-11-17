@@ -1,4 +1,4 @@
-import type { ConnectionInfo } from "@/components/apps/connection";
+import { keyAction, showsLogin, type ConnectionInfo } from "@/components/apps/connection";
 import type { InstalledApp } from "@/lib/installedApps";
 import type { OrgAppView } from "@/lib/orgAppsApi";
 
@@ -120,8 +120,10 @@ export const installedSource = (app: Pick<InstalledApp, "id" | "kind" | "server"
 
 const VERIFIED: ReadonlyArray<InstalledApp["kind"]> = ["connector", "listing", "version"];
 
-/** 차례: 확인이 필요한 줄 → 켜짐 → 꺼짐. 같은 형편에서는 조직 앱이 먼저이고 그다음 설치한 차례다 */
+/** 차례: 확인이 필요한 줄 → 켜짐 → 꺼짐. 같은 형편에서는 이름의 가나다(알파벳) 차례다(실물 Claude 의 플러그인 목록) */
 const RANK: Readonly<Record<Standing, number>> = { attention: 0, on: 1, off: 2 };
+
+export const byName = (a: { readonly name: string }, b: { readonly name: string }): number => a.name.localeCompare(b.name, "ko");
 
 export const myAppRows = <I extends Installed>(installed: ReadonlyArray<I>, orgApps: ReadonlyArray<OrgAppView>, hints: SourceHints = { publishers: {}, viewer: undefined }, myConnectors: ReadonlySet<string> = new Set()): ReadonlyArray<MyAppRow<I>> =>
 {
@@ -153,7 +155,7 @@ export const myAppRows = <I extends Installed>(installed: ReadonlyArray<I>, orgA
             }),
     ];
 
-    return rows.map((row, index) => ({ row, index })).sort((a, b) => RANK[a.row.standing] - RANK[b.row.standing] || a.index - b.index).map(({ row }) => row);
+    return [...rows].sort((a, b) => RANK[a.standing] - RANK[b.standing] || byName(a, b));
 };
 
 /** 칩과 검색(이름)으로 거른다 */
@@ -205,3 +207,40 @@ export const sourceHintsOf = (
     hints: { publishers: Object.fromEntries((storeApps ?? []).map((row) => [row.listing.slug, row.publisherName])), viewer },
     myConnectors: new Set((storeConnectors ?? []).filter((row) => row.mine).flatMap((row) => row.connections.map((connection) => connection.appId))),
 });
+
+/**
+ * 줄의 오른쪽에 서는 것(2026-11-17, 실물 Claude 의 줄). 할 일이 있는 줄에만 배지 하나와 단추 하나가 선다:
+ * 확인이 필요해요는 「로그인 만료」와 「다시 연결」, 꺼짐은 「연결하기」. 단추는 로그인(OAuth)으로 연결하고, 키만 받는 앱이면 API 키 창을 연다.
+ * 「API 키 넣기」 · 「API 키 바꾸기」와 「연결 끊기」는 `···` 에 선다. 조직 전체 연결을 맺고 끊을 수 없는 사람에게는 단추도 메뉴도 서지 않는다.
+ */
+export interface RowAction
+{
+    readonly badge?: "로그인 만료";
+    readonly button?: { readonly label: "다시 연결" | "연결하기"; readonly via: "oauth" | "key" };
+    /** `···` 의 키 항목 글 */
+    readonly keyLabel?: string;
+    /** `···` 에 「연결 끊기」가 서는가 */
+    readonly disconnect: boolean;
+}
+
+export const rowActionOf = (standing: Standing, info: ConnectionInfo | undefined): RowAction =>
+{
+    if (info === undefined || !info.protected)
+    {
+        return { disconnect: false };
+    }
+
+    const badge = standing === "attention" ? { badge: "로그인 만료" as const } : {};
+
+    if (info.manageable === false)
+    {
+        return { ...badge, disconnect: false };
+    }
+
+    const login = showsLogin(info);
+    const key = keyAction(info);
+    const button = standing === "on" ? {} : { button: { label: standing === "attention" ? "다시 연결" as const : "연결하기" as const, via: login ? "oauth" as const : "key" as const } };
+    const keyLabel = key === undefined || (!login && standing !== "on") ? {} : { keyLabel: key };
+
+    return { ...badge, ...button, ...keyLabel, disconnect: info.state === "connected" };
+};

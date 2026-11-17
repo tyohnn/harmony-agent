@@ -295,6 +295,7 @@ function Detail({ page }: { readonly page: ConnectorPage })
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`${connector.name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="min-w-44">
                             <DropdownMenuItem onClick={() => router.push(paths.myApps())}>내 앱에서 보기</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => router.push(paths.connectors())}>내 연결</DropdownMenuItem>
                             {connector.docsUrl === undefined ? null : <DropdownMenuItem onClick={() => window.open(connector.docsUrl, "_blank", "noreferrer")}><ExternalLink aria-hidden />서비스 문서</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>

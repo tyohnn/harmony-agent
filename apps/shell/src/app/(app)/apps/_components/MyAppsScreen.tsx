@@ -5,19 +5,17 @@ import type { ReactNode } from "react";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Blocks } from "@os-playground/ui/icons";
 
-import { MyConnectors } from "@/components/apps/MyConnectors";
 import type { ViewParams } from "@/components/customize/view";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { PendingFlatRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { SkillReviewQueue } from "@/app/(app)/skills/_components/SkillReviewQueue";
 import { paths } from "@/lib/paths";
 import { useViewer } from "@/lib/useViewer";
 
 import type { MyAppsData } from "../_lib/loadAppsPage";
 
 import { AppsSection } from "./AppsIndex";
-import { AppsToolbar } from "./AppsToolbar";
+import { AppsMenu, AppsToolbar } from "./AppsToolbar";
 import { MyAppList } from "./MyAppRows";
 import { filterRows, myAppRows, myAppSections, sourceHintsOf } from "./myApps";
 
@@ -27,7 +25,7 @@ import { filterRows, myAppRows, myAppSections, sourceHintsOf } from "./myApps";
  * - 「확인이 필요해요」: 연결이 끝난 앱. 강조한 둥근 줄에 형편의 배지와 「다시 연결하기」가 선다. 없으면 묶음이 서지 않는다.
  * - 「켜짐」: 커넥터만 든 연결된 앱(「커넥터」)과 나머지 쓸 수 있는 앱(「다른 앱」: 커넥터와 스킬 · 스킬 · 조직 앱)의 두 작은 묶음이다.
  * - 「꺼짐」: 설치했지만 아직 연결하지 않아 쓸 수 없는 앱. 줄마다 「연결하기」가 선다.
- * - 아래에 스킬의 심사 대기(심사자에게만)와 「내 연결」(커넥터 표 · 앱 연결)이 선다.
+ * - 「내 연결」(커넥터 표 · 앱 연결)과 스킬의 심사 대기는 제목 옆 `···` 에서 제 화면(`/apps/connections` · `/apps/review`)으로 간다.
  *
  * ⚠ 칩과 검색은 모든 묶음을 함께 거른다. 묶음들은 「설치한 앱」 한 영역에 들어 e2e 와 화면 읽기가 한 자리에서 찾는다.
  * ⚠ 「기본 제공」(제품과 함께 오는 스킬)의 접힌 한 줄은 그 데이터가 아직 없어 두지 않았다.
@@ -81,15 +79,10 @@ function Installed({ data, params }: { readonly data: MyAppsData; readonly param
 export function MyAppsScreen({ data, params }: { readonly data: MyAppsData; readonly params: ViewParams })
 {
     return (
-        <ScreenFrame title="내 앱" back={BACK} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
+        <ScreenFrame title="내 앱" back={BACK} actions={<AppsMenu />} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
             <div className="flex flex-col gap-10">
                 <Installed data={data} params={params} />
                 {data.orgApps === undefined ? <ErrorText size="sm">조직 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : null}
-                <SkillReviewQueue rows={data.queue} />
-                <section id="connections" aria-label="내 연결" className="flex flex-col gap-3">
-                    <h2 className="font-medium">내 연결</h2>
-                    <MyConnectors view={data.connections} />
-                </section>
             </div>
         </ScreenFrame>
     );
@@ -99,7 +92,7 @@ export function MyAppsScreen({ data, params }: { readonly data: MyAppsData; read
 export function MyAppsPending()
 {
     return (
-        <ScreenFrame title="내 앱" back={BACK} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
+        <ScreenFrame title="내 앱" back={BACK} actions={<AppsMenu />} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
             <AppsSection title="켜짐"><ul aria-busy className="flex flex-col"><PendingFlatRows /></ul></AppsSection>
         </ScreenFrame>
     );

@@ -126,8 +126,10 @@ export const paths = {
     skill: (id: string): string => `/apps/skills/${enc(id)}`,
     /** 스킬 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다). 조직 앱을 주면 그 앱에 더한다 */
     skillUpload: (appId?: string): string => (appId === undefined ? "/apps/skills/upload" : `/apps/skills/upload?app=${enc(appId)}`),
-    /** 커넥터. 내 항목은 「내 앱」 모두 보기(연결도 그 화면의 「내 연결」에 선다)이고 `store` 면 스토어의 커넥터 갈래다 */
-    connectors: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=connectors` : "/apps/mine"),
+    /** 커넥터. 내 항목은 「내 연결」(설치한 커넥터의 표와 앱 연결)이고 `store` 면 스토어의 커넥터 갈래다 */
+    connectors: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=connectors` : "/apps/connections"),
+    /** 스킬의 심사 대기(2026-11-17). 「앱」 제목 옆 `···` 에서 간다 */
+    skillReview: (): string => "/apps/review",
     /** 커넥터 하나(스토어에서 선택한 카탈로그 커넥터의 상세) */
     connector: (slug: string): string => `/apps/connectors/${enc(slug)}`,
     /** 사용자 지정 › 깃허브: 조직의 깃허브 앱 설치(2026-11-08) */

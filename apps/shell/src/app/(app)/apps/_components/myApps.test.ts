@@ -4,7 +4,7 @@ import type { ConnectionInfo } from "@/components/apps/connection";
 import type { InstalledApp } from "@/lib/installedApps";
 import type { OrgAppView } from "@/lib/orgAppsApi";
 
-import { appLine, contentOf, filterRows, matchesChip, myAppRows, myAppSections, orgAppSubtitle, orgSource, overflowLine, standingOf } from "./myApps";
+import { appLine, contentOf, filterRows, matchesChip, myAppRows, myAppSections, orgAppSubtitle, orgSource, overflowLine, rowActionOf, standingOf } from "./myApps";
 
 const CONNECTED: ConnectionInfo = { state: "connected", protected: true };
 const EXPIRED: ConnectionInfo = { state: "needs-reconnect", protected: true };
@@ -68,7 +68,7 @@ describe("앱의 형편", () =>
 
 describe("내 앱의 줄", () =>
 {
-    it("확인이 필요한 줄이 먼저 서고 켜짐 · 꺼짐이 뒤따르며, 같은 형편에서는 조직 앱이 먼저다. 커넥터를 이은 조직 앱은 설치한 줄과 한 줄로 접힌다", () =>
+    it("확인이 필요한 줄이 먼저 서고 켜짐 · 꺼짐이 뒤따르며, 같은 형편에서는 이름의 차례다. 커넥터를 이은 조직 앱은 설치한 줄과 한 줄로 접힌다", () =>
     {
         const rows = myAppRows(
             [installed("notion", "connector", { connection: CONNECTED }), installed("brief", "org", { connection: CONNECTED }), installed("stripe", "connector", { connection: EXPIRED }), installed("todo", "pasted", { connection: NOT_YET })],
@@ -77,6 +77,7 @@ describe("내 앱의 줄", () =>
 
         expect(rows.map((row) => `${row.origin}:${row.id}:${row.standing}`)).toEqual(["installed:stripe:attention", "org:brief:on", "org:memo:on", "installed:notion:on", "installed:todo:off"]);
         expect(rows[1]?.installed?.app.id).toBe("brief");
+        expect(myAppRows([installed("하나", "pasted"), installed("가나", "connector"), installed("zeta", "pasted")], [org("나비", 1)]).map((row) => row.id)).toEqual(["가나", "나비", "하나", "zeta"]);
     });
 
     it("회색 글은 「무엇이 들었나 · 출처」다. 스토어 앱은 만든 곳, 커넥터는 기본 제공 · 내 커넥터, 붙여 넣은 앱은 서버의 호스트다", () =>
@@ -95,7 +96,7 @@ describe("내 앱의 줄", () =>
             mine: "커넥터 · 내 커넥터",
             todo: "커넥터 · todo.example.com",
         });
-        expect(rows.filter((row) => row.verified).map((row) => row.id)).toEqual(["cards", "notion", "mine"]);
+        expect(rows.filter((row) => row.verified).map((row) => row.id)).toEqual(["cards", "mine", "notion"]);
     });
 
     it("칩과 이름 검색으로 거르고, 모두 보기는 확인이 필요해요 · 켜진 커넥터 · 켜진 다른 앱 · 꺼짐으로 묶는다", () =>
@@ -107,6 +108,7 @@ describe("내 앱의 줄", () =>
         const sections = myAppSections(rows);
 
         expect(filterRows(rows, "skills", "").map((row) => row.id)).toEqual(["brief", "cards"]);
+        expect(rows.map((row) => row.id)).toEqual(["stripe", "brief", "cards", "notion", "linear"]);
         expect(filterRows(rows, undefined, "NOT").map((row) => row.id)).toEqual(["notion"]);
         expect({ attention: sections.attention.map((row) => row.id), connectors: sections.connectors.map((row) => row.id), others: sections.others.map((row) => row.id), off: sections.off.map((row) => row.id) })
             .toEqual({ attention: ["stripe"], connectors: ["notion"], others: ["brief", "cards"], off: ["linear"] });
@@ -117,5 +119,21 @@ describe("내 앱의 줄", () =>
         expect(overflowLine(["노션", "리니어", "버셀", "센트리", "깃허브"])).toBe("노션, 리니어, 버셀 외 2개");
         expect(overflowLine(["노션", "리니어"])).toBe("노션, 리니어");
         expect(overflowLine([])).toBeUndefined();
+    });
+
+    it("할 일이 있는 줄에만 배지와 단추 하나가 선다: 만료는 「로그인 만료」와 「다시 연결」, 꺼짐은 「연결하기」, 키만 받으면 키 창이다", () =>
+    {
+        expect(rowActionOf("attention", EXPIRED)).toEqual({ badge: "로그인 만료", button: { label: "다시 연결", via: "oauth" }, disconnect: false });
+        expect(rowActionOf("off", NOT_YET)).toEqual({ button: { label: "연결하기", via: "oauth" }, disconnect: false });
+        expect(rowActionOf("off", { ...NOT_YET, methods: ["api_key"] })).toEqual({ button: { label: "연결하기", via: "key" }, disconnect: false });
+        expect(rowActionOf("off", { ...NOT_YET, methods: ["oauth", "api_key"] })).toEqual({ button: { label: "연결하기", via: "oauth" }, keyLabel: "API 키 넣기", disconnect: false });
+    });
+
+    it("켜진 줄은 단추 없이 `···` 에 연결 끊기와 키 바꾸기만 서고, 맺고 끊을 수 없는 사람에게는 배지만 남는다", () =>
+    {
+        expect(rowActionOf("on", CONNECTED)).toEqual({ disconnect: true });
+        expect(rowActionOf("on", { ...CONNECTED, method: "api_key", methods: ["api_key"] })).toEqual({ keyLabel: "API 키 바꾸기", disconnect: true });
+        expect(rowActionOf("attention", { ...EXPIRED, manageable: false })).toEqual({ badge: "로그인 만료", disconnect: false });
+        expect(rowActionOf("on", undefined)).toEqual({ disconnect: false });
     });
 });

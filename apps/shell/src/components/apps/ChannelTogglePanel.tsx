@@ -26,7 +26,7 @@ function Row({ row, nested, onFlip }: { readonly row: MenuRow; readonly nested: 
         <li className={cn("flex min-h-9 items-center gap-3", nested && "pl-4")} data-slot={nested ? "toggle-skill" : "toggle-app"}>
             <span className={cn("truncate", nested && "text-muted-foreground")}>{row.name}</span>
             {row.state === "connect"
-                ? <Link href={paths.myApps()} className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground hover:underline">연결 필요</Link>
+                ? <Link href={paths.connectors()} className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground hover:underline">연결 필요</Link>
                 : <Switch className="ml-auto" checked={row.state === "on"} disabled={row.locked} aria-label={row.name} onCheckedChange={() => onFlip(row)} />}
         </li>
     );

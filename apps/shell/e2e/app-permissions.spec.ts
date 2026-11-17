@@ -33,6 +33,15 @@ const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").conte
 
 const installedRow = (page: Page): Locator => page.getByRole("region", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
 
+/** 허용한 권한은 줄의 `···` › 「권한」 창에서 본다(줄에는 배지가 서지 않는다). 창을 열고 그 창을 돌려준다 */
+const openGrants = async (page: Page): Promise<Locator> =>
+{
+    await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
+    await page.getByRole("menuitem", { name: "권한" }).click();
+
+    return page.getByRole("dialog");
+};
+
 test.describe("앱에게 더 주기", () =>
 {
     test("동의 화면에서 선택한 권한으로 설치하면 앱 화면이 배포의 메모리와 프로젝트 드라이브에 쓰고 사람들에게 알리며, 거둔 권한은 해요체 거절이고, 개발자 기록은 가명이다", async ({ page, request }) =>
@@ -64,8 +73,12 @@ test.describe("앱에게 더 주기", () =>
         await page.screenshot({ path: test.info().outputPath("consent.png") });
         await dialog.getByRole("button", { name: "설치하기" }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(installedRow(page).getByText("메모리 쓰기", { exact: true })).toBeVisible();
-        await expect(installedRow(page).getByText("재실행", { exact: true })).toHaveCount(0);
+        const grants = await openGrants(page);
+
+        await expect(grants.getByRole("switch", { name: "메모리 쓰기" })).toBeChecked();
+        await expect(grants.getByRole("switch", { name: "재실행" })).not.toBeChecked();
+        await page.keyboard.press("Escape");
+        await expect(grants).toHaveCount(0);
 
         // 2. 배포 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 메시지로 지금 실행한다
         const agent = (await (await request.post("/api/agents", {
@@ -135,7 +148,8 @@ test.describe("앱에게 더 주기", () =>
         await manage.getByRole("switch", { name: "메모리 쓰기" }).click();
         await manage.getByRole("button", { name: "저장하기" }).click();
         await expect(manage).toHaveCount(0);
-        await expect(installedRow(page).getByText("메모리 쓰기", { exact: true })).toHaveCount(0);
+        await expect((await openGrants(page)).getByRole("switch", { name: "메모리 쓰기" })).not.toBeChecked();
+        await page.keyboard.press("Escape");
 
         await page.goto(`/sessions/${started.id}`);
         await idle(page);

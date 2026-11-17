@@ -30,7 +30,7 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema
  * ⚠ **상태는 서버가 읽어 넘긴다**(`initial`). 이 조각은 상태를 읽지 않는다. 키 저장과 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 새 상태가 온다.
  *    창을 연 뒤 읽는 목록(채널의 「연결」 창)이 끼우면 `onChanged` 로 그 목록이 다시 읽는다.
  */
-function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
+export function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
     readonly appId: string;
     readonly appName?: string;
     readonly open: boolean;
@@ -85,6 +85,24 @@ function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
 
 const Started = Schema.Struct({ authorizationUrl: Schema.String });
 
+/**
+ * 로그인(OAuth) 연결을 시작한다. 인가 서버로 브라우저를 보내고, 시작하지 못하면 이유의 글을 돌려준다.
+ * 「앱」 목록 줄의 「연결하기」 · 「다시 연결」이 같은 흐름을 쓴다(`MyAppRows`).
+ */
+export const startConnection = async (appId: string, holder?: string): Promise<string | undefined> =>
+{
+    const started = await send(Started, paths.appConnectionApi(appId), json("POST", { returnTo: returnPath(window.location.pathname, window.location.search), ...(holder === undefined ? {} : { holder }) }));
+
+    if (started.ok)
+    {
+        window.location.assign(started.value.authorizationUrl);
+
+        return undefined;
+    }
+
+    return started.error;
+};
+
 export function AppConnection({ appId, appName, holder, initial, label, onChanged, bare }: {
     readonly appId: string;
     /** 앱이 여럿 선 화면에서 단추를 가리려고 단추의 이름 앞에 붙인다 */
@@ -132,17 +150,13 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
     {
         setAuthorizing(true);
         setError(null);
-        void send(Started, paths.appConnectionApi(appId), json("POST", { returnTo: returnPath(window.location.pathname, window.location.search), ...(holder === undefined ? {} : { holder }) })).then((started) =>
+        void startConnection(appId, holder).then((failed) =>
         {
-            if (started.ok)
+            if (failed !== undefined)
             {
-                window.location.assign(started.value.authorizationUrl);
-
-                return;
+                setAuthorizing(false);
+                setError(failed);
             }
-
-            setAuthorizing(false);
-            setError(started.error);
         });
     };
 

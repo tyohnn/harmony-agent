@@ -152,7 +152,7 @@ export function AppsToolbar({ place = "index" }: { readonly place?: Place })
     );
 }
 
-/** 「앱」 제목 오른쪽의 `···`: 기본 앱 · 개발자 콘솔 */
+/** 「앱」 · 「내 앱」 제목 오른쪽의 `···`: 내 연결 · 스킬 심사 · 기본 앱 · 개발자 콘솔 */
 export function AppsMenu()
 {
     const router = useRouter();
@@ -161,6 +161,8 @@ export function AppsMenu()
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="앱 메뉴" />}><MoreActions aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuItem onClick={() => router.push(paths.connectors())}>내 연결</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(paths.skillReview())}>스킬 심사</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push(paths.linkDefaults())}>기본 앱</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => window.location.assign(paths.console())}><Code aria-hidden />개발자 콘솔</DropdownMenuItem>
             </DropdownMenuContent>

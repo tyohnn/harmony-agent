@@ -22,12 +22,12 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
     expect((await page.request.post(`/api/skills/${skill.id}/publish`, { data: {} })).status()).toBe(409);
 
     // 「앱」의 심사 대기에 서고, 게시하기 전에는 스토어의 스킬 갈래에 서지 않는다
-    await page.goto("/apps/mine");
+    await page.goto("/apps/review");
     await expect(page.getByRole("list", { name: "심사 대기 목록" }).locator(`[data-review-skill="${name}"]`)).toBeVisible();
     await page.goto("/apps?view=store&kind=skills");
     await expect(page.getByRole("list", { name: "새 스킬 목록" }).locator(`[data-store-skill="${name}"]`)).toHaveCount(0);
 
-    await page.goto("/apps/mine");
+    await page.goto("/apps/review");
     await page.locator(`[data-review-skill="${name}"]`).getByRole("button", { name: "게시" }).click();
     await expect(page.locator(`[data-review-skill="${name}"]`)).toHaveCount(0);
 
