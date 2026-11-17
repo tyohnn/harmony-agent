@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useState } from "react";
+import { startTransition } from "react";
 import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
@@ -9,20 +9,18 @@ import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Hash, MoreVertical, Users } from "@os-playground/ui/icons";
 
-import { ChannelConnectionsDialog, CONNECTIONS_PARAM } from "@/components/apps/ChannelConnectionsDialog";
 import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
-import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
 import type { Staffing } from "@/lib/teamsApi";
 
 import { pinProjectAction } from "../../_lib/channelActions";
 import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
-import type { ProjectDialogs } from "../../_lib/loadChannelDialogs";
+import type { ProjectDialogs as DialogValues } from "../../_lib/loadChannelDialogs";
 
-import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
-import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
+import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs } from "./ProjectDialogs";
+import { participantCount } from "./ProjectPeople";
 
 /**
  * 프로젝트 채널. 공개면 #, 비공개면 🔒 다(12b). 아무도 멘션하지 않은 메시지는 프로젝트의 코디네이터 에이전트가 스레드로 받는다.
@@ -33,51 +31,20 @@ import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
  * ⚠ 9단계에 코디네이터에게 한 말은 스레드 하나짜리 옛 메시지로 함께 선다.
  * ⚠ 프로젝트에는 설정 화면이 없어 앱의 연결은 ⋮ 메뉴의 「연결」 창에서 맺는다. `?connections=1` 이면 그 창을 연 채로 연다.
  * ⚠ 채널의 목적은 ⋮ 메뉴의 「프로젝트 설정」 창에서 고친다(걷은 캔버스의 자리, 2026-11-06).
- * ⚠ 세 창은 주소(`?people=1` · `?settings=1` · `?connections=1`)에도 둔다. 새로고침 · 인가 서버에서 돌아올 때 주소로 연 채 서고, 창의 값은 서버가 그 주소로 읽어 온다(`dialogs`).
- *   열고 닫힘은 이 화면의 상태가 정하고 주소는 따라 바꾼다. 늦게 끝난 이동이 사람이 닫은 창을 다시 열지 않게 한다.
- *   연결 창을 닫으면 인가 서버가 붙여 보낸 결과(`app-connect`)도 걷는다.
+ * ⚠ 세 창(참여자 · 프로젝트 설정 · 연결)과 그 주소는 `ProjectDialogs` 가 갖는다.
+ * ⚠ **이 채널 화면은 `?view=channel` 로만 연다(2026-11-17).** 프로젝트의 기본 화면은 가운데 코디네이터 · 오른쪽 세션 탭(`ProjectWorkspace`)이고,
+ *   계획 · 메모리 · 「파일 및 링크」 탭이 오른쪽 탭으로 옮겨 가기 전까지 이 화면이 그 자리를 맡는다.
  */
-type Dialog = "people" | "settings" | typeof CONNECTIONS_PARAM;
-
-/** 서버가 값을 읽은 창. 주소에 그 창이 있었다는 뜻이다 */
-const openedIn = (dialogs: ProjectDialogs): ReadonlySet<Dialog> =>
-{
-    const opened = new Set<Dialog>();
-
-    if (dialogs.people !== undefined)
-    {
-        opened.add("people");
-    }
-
-    if (dialogs.settings !== undefined)
-    {
-        opened.add("settings");
-    }
-
-    if (dialogs.connections !== undefined)
-    {
-        opened.add(CONNECTIONS_PARAM);
-    }
-
-    return opened;
-};
-
 export function ProjectScreen({ id, view, header, staffing, dialogs }: {
     readonly id: string;
     readonly view: ChannelView;
     readonly header: ProjectHeader | undefined;
     readonly staffing: Staffing | undefined;
-    readonly dialogs: ProjectDialogs;
+    readonly dialogs: DialogValues;
 })
 {
-    const setParams = useUrlParams();
-    const [open, setOpen] = useState<ReadonlySet<Dialog>>(() => openedIn(dialogs));
-
-    const show = (dialog: Dialog) => (next: boolean): void =>
-    {
-        setOpen((current) => new Set<Dialog>([...current].filter((item) => item !== dialog).concat(next ? [dialog] : [])));
-        setParams({ [dialog]: next ? "1" : undefined, ...(dialog === CONNECTIONS_PARAM && !next ? { "app-connect": undefined } : {}) }, { load: next });
-    };
+    const handle = useProjectDialogs(dialogs);
+    const { show } = handle;
 
     const star = (pinned: boolean): void => startTransition(async () =>
     {
@@ -134,11 +101,7 @@ export function ProjectScreen({ id, view, header, staffing, dialogs }: {
                 system={system}
                 onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="삭제됐거나 볼 수 없는 프로젝트예요." action={<Button nativeButton={false} render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
             />
-            <ChannelConnectionsDialog kind="project" id={id} values={dialogs.connections} open={open.has(CONNECTIONS_PARAM)} onOpenChange={show(CONNECTIONS_PARAM)} />
-            <ProjectSettingsDialog projectId={id} values={dialogs.settings} open={open.has("settings")} onOpenChange={show("settings")} />
-            {staffing === undefined
-                ? null
-                : <ProjectPeopleDialog projectId={id} staffing={staffing} deployments={dialogs.people ?? []} open={open.has("people")} onOpenChange={show("people")} />}
+            <ProjectDialogs id={id} dialogs={dialogs} staffing={staffing} handle={handle} />
         </>
     );
 }

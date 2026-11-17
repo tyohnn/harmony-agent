@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { COLLEAGUE, SEED_PASSWORD } from "./auth";
+import { openProjectWithTeam } from "./helpers";
 
 /**
  * 셸 둘레의 신호(2026-11-12). 시계로 창구를 다시 호출하지 않아도, DB 에 닿는 쓰기가 있으면 열어 둔 화면의 사이드바 목록 · 「내 활동」 배지 · 받은편지함이 새로고침 없이 맞춰진다.
@@ -22,17 +23,17 @@ const markDocument = (page: Page): Promise<void> => page.evaluate(() => { (windo
 
 const documentKept = (page: Page): Promise<boolean> => page.evaluate(() => (window as unknown as { shellLiveMark?: boolean }).shellLiveMark === true);
 
-test("열어 둔 화면에서 다른 길로 팀이 생기면 새로고침 없이 사이드바에 선다", async ({ page }) =>
+test("열어 둔 화면에서 다른 길로 프로젝트가 생기면 새로고침 없이 사이드바에 카드로 선다", async ({ page }) =>
 {
-    const name = `신호 팀 ${crypto.randomUUID().slice(0, 8)}`;
+    const name = `신호 프로젝트 ${crypto.randomUUID().slice(0, 8)}`;
 
     await page.goto("/sessions");
     await expect(page.getByRole("navigation", { name: "메뉴" })).toBeVisible();
     await markDocument(page);
 
-    expect((await page.request.post("/api/teams", { data: { name } })).ok()).toBe(true);
+    await openProjectWithTeam(page.request, { name });
 
-    await expect(page.getByRole("link", { name })).toBeVisible();
+    await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
     expect(await documentKept(page)).toBe(true);
 });
 

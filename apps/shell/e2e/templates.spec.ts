@@ -246,8 +246,8 @@ test.describe("팀 템플릿", () =>
         await dialog.getByRole("textbox", { name: "이름" }).fill(`11월 콘텐츠 ${stamp}`);
         await dialog.getByRole("button", { name: "만들기" }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: `11월 콘텐츠 ${stamp}` })).toBeVisible();
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${planner})`);
+        await expect(page.locator('[data-slot="project-header"]').getByRole("heading", { name: `11월 콘텐츠 ${stamp}` })).toBeVisible();
+        await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText(`${planner}에게 일을 맡기면`);
 
         const projectId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
 

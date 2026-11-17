@@ -10,10 +10,14 @@ import { ChannelScreenPending } from "@/components/channel/ChannelScreen";
 import { loadChannel, loadProject } from "../../_lib/loadChannel";
 import { loadProjectDialogs } from "../../_lib/loadChannelDialogs";
 import { ProjectScreen } from "../_components/ProjectScreen";
+import { ProjectWorkspace } from "../_components/ProjectWorkspace";
 
 export const metadata: Metadata = { title: "프로젝트" };
 
 /**
+ * 프로젝트. 기본은 가운데 코디네이터 · 오른쪽 「세션」 탭(`ProjectWorkspace`, 2026-11-17)이고, `?view=channel` 이면 옛 채널 화면(`ProjectScreen`)이다.
+ * 오른쪽에 연 세션은 `?session=` 이다.
+ *
  * 프로젝트 채널. 본문 · 파일 · 머리(고정 · 연 때) · 참여자 · 연 창(`?people=1` · `?settings=1` · `?connections=1`)의 값은 서버가 읽어 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ `params` 는 `<Suspense>` 안의 `ProjectChannel` 이 기다린다. 페이지에서 기다리면 정적 껍데기가 막힌다.
@@ -36,5 +40,9 @@ async function ProjectChannel({ params, searchParams }: { readonly params: Promi
     const query = paramsOf(search);
     const [view, project, dialogs] = await Promise.all([loadChannel("project", id, openedFrom(query)), loadProject(id), loadProjectDialogs(id, query)]);
 
-    return <ProjectScreen key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} />;
+    const session = query.get("session") ?? undefined;
+
+    return query.get("view") === "channel"
+        ? <ProjectScreen key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} />
+        : <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} session={session} />;
 }

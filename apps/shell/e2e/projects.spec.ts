@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { ME } from "./auth";
-import { composer, deploy, deployChannelAgent, ledTeam } from "./helpers";
+import { composer, deploy, deployChannelAgent, ledTeam, transcript } from "./helpers";
 
 /**
- * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 아무도 멘션하지 않은 메시지는 코디네이터의
- * 채널 세션이 받아 그 메시지의 스레드에 답한다. 첫 테스트는 테이프 `recordings/project-coordinator` 로 실행된다.
+ * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 프로젝트를 열면 가운데에 코디네이터의
+ * 채널 세션이 서고(2026-11-17), 입력칸에 남긴 말을 그 세션이 받아 답한다. 첫 테스트는 테이프 `recordings/project-coordinator` 로 실행된다.
  *
  * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
  * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「마케팅」 팀 · 「팀장」 · 프로젝트 「가을 캠페인」)을 세운다. 모델이 도구에 실은 번호는
@@ -15,7 +14,7 @@ const ASK = "이 프로젝트에서 이번 주에 할 일을 한 줄로 정리�
 
 test.describe("프로젝트 채널", () =>
 {
-    test("프로젝트 화면에서 팀장이 있는 팀을 선택해 열면 공개 채널로 서고 연 사람이 구성원이며, 팀장이 코디네이터라 멘션 없이 남긴 말을 그 스레드에서 받아 답한다", async ({ page }) =>
+    test("프로젝트 화면에서 팀장이 있는 팀을 선택해 열면 가운데에 팀장이 코디네이터로 서고, 입력칸에 남긴 말을 코디네이터의 세션이 가운데에서 받아 답하며, 오른쪽 「세션」 탭은 비어 있다", async ({ page }) =>
     {
         const request = page.request;
 
@@ -40,19 +39,18 @@ test.describe("프로젝트 채널", () =>
         await dialog.getByRole("textbox", { name: "새 프로젝트 이름" }).fill(name);
         await dialog.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name })).toBeVisible();
+        await expect(page.locator('[data-slot="project-header"]').getByRole("heading", { name })).toBeVisible();
+        await expect(page.locator('[data-slot="project-header"]')).toContainText(`${lead} · 코디네이터`);
         await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${lead})`);
+        await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText(`${lead}에게 일을 맡기면`);
+        await expect(page.getByRole("region", { name: "세션" })).toContainText("아직 세션이 없어요");
 
         await composer(page).fill(ASK);
         await composer(page).press("Enter");
 
-        const message = page.getByRole("article", { name: `${ME.name} 님의 메시지` }).filter({ hasText: ASK });
-        const lines = page.getByRole("region", { name: "스레드" }).locator('[data-slot="coordinator-lines"]');
-
-        await expect(message).toBeVisible();
-        await expect(lines.locator('li[data-role="human"]')).toContainText(ASK);
-        await expect(lines.locator('li[data-role="coordinator"]')).toContainText("이번 주에 할 일을 한 줄로 정리할 근거가 아직 없다");
+        // 첫 말이 채널 세션을 열고, 서버가 다시 그려 가운데가 그 세션의 대화가 된다
+        await expect(transcript(page)).toContainText(ASK);
+        await expect(transcript(page)).toContainText("이번 주에 할 일을 한 줄로 정리할 근거가 아직 없다");
     });
 
     test("사이드바의 「+」로 연 창에서 팀 없음을 선택하고 코디네이터 에이전트를 선택해 열면 공개 채널로 서고 그 에이전트가 코디네이터다", async ({ page, request }) =>
@@ -73,7 +71,7 @@ test.describe("프로젝트 채널", () =>
         await dialog.getByRole("combobox", { name: "코디네이터" }).selectOption({ label: coordinator });
         await dialog.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${coordinator})`);
+        await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText(`${coordinator}에게 일을 맡기면`);
     });
 
     test("팀 없이 코디네이터를 선택하지 않으면 열지 않고, 코디네이터로 사람을 선택하면 열지 않는다", async ({ request }) =>

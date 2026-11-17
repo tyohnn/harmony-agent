@@ -1,0 +1,64 @@
+import type { Post, ThreadStatus } from "./channelApi";
+
+/**
+ * 프로젝트 화면 오른쪽 「세션」 탭의 묶음(2026-11-17). 프로젝트의 스레드 세션을 답을 기다리는 것 · 실행 중인 것 · 끝난 것으로 나눈다.
+ *
+ * ⚠ 코디네이터의 채널 세션(스레드에 코디네이터의 줄 `lines` 가 있는 것)은 가운데에 서므로 묶음에 넣지 않는다.
+ * ⚠ 사람이 「완료하기」로 끝낸 스레드(`post.done`)의 세션은 상태와 상관없이 끝난 묶음이다.
+ * ⚠ 묶음 안은 최근에 움직인 차례다. 값은 채널 본문(`ChannelFeed.posts`)에서 읽어 새로 창구를 부르지 않는다.
+ */
+export type SessionState = "waiting" | "running" | "done";
+
+export interface ProjectSessionRow
+{
+    readonly sessionId: string;
+    /** 뿌리 메시지의 첫 줄 */
+    readonly title: string;
+    /** 맡은 에이전트의 이름 */
+    readonly agent: string;
+    /** 마지막 말 */
+    readonly summary: string;
+    readonly said: number;
+    readonly updatedAt: string;
+    readonly state: SessionState;
+}
+
+export interface ProjectSessionGroups
+{
+    readonly waiting: ReadonlyArray<ProjectSessionRow>;
+    readonly running: ReadonlyArray<ProjectSessionRow>;
+    readonly done: ReadonlyArray<ProjectSessionRow>;
+}
+
+export const sessionStateOf = (status: ThreadStatus, closed: boolean): SessionState =>
+{
+    if (closed || status === "finished" || status === "failed")
+    {
+        return "done";
+    }
+
+    return status === "waiting" ? "waiting" : "running";
+};
+
+const firstLine = (text: string): string => text.split("\n").find((line) => line.trim() !== "")?.trim() ?? text.trim();
+
+const recentFirst = (left: ProjectSessionRow, right: ProjectSessionRow): number => right.updatedAt.localeCompare(left.updatedAt);
+
+export const projectSessionGroups = (posts: ReadonlyArray<Pick<Post, "text" | "threads" | "done">>): ProjectSessionGroups =>
+{
+    const rows: ReadonlyArray<ProjectSessionRow> = posts.flatMap((post) =>
+        post.threads
+            .filter((thread) => thread.lines === undefined)
+            .map((thread) => ({
+                sessionId: thread.sessionId,
+                title: firstLine(post.text),
+                agent: thread.name,
+                summary: thread.summary,
+                said: thread.said,
+                updatedAt: thread.updatedAt,
+                state: sessionStateOf(thread.status, post.done !== undefined),
+            })));
+    const of = (state: SessionState): ReadonlyArray<ProjectSessionRow> => rows.filter((row) => row.state === state).sort(recentFirst);
+
+    return { waiting: of("waiting"), running: of("running"), done: of("done") };
+};
