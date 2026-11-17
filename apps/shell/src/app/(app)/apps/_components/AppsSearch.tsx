@@ -141,7 +141,7 @@ export function AppsSearch({ label, value, onValueChange, onSubmit, sources, chi
             </InputGroup>
             {shown
                 ? (
-                    <div className="cn-command absolute inset-x-0 top-full mt-1 flex flex-col">
+                    <div className="cn-command absolute inset-x-0 top-full mt-1 flex flex-col border bg-popover text-popover-foreground shadow-lg">
                         <ul id={listId} role="listbox" aria-label={label} className="flex flex-col">
                             {rows.map((row, index) => (
                                 <li
