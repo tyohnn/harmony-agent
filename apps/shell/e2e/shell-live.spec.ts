@@ -53,7 +53,7 @@ test("열어 둔 받은편지함에 알림이 오면 새로고침 없이 목록�
     await expect(colleague.getByRole("list", { name: "받은 알림" }).getByRole("listitem").filter({ hasText: stamp })).toHaveCount(0);
     await markDocument(colleague);
 
-    // 「나」가 채널에서 동료를 호출한다
+    // 「나」가 채널에서 동료를 멘션한다
     expect((await page.request.post(`/api/channels/team/${team.id}`, { data: { text: `@${COLLEAGUE.name} 봐 주세요 ${stamp}` } })).ok()).toBe(true);
 
     const notice = colleague.getByRole("list", { name: "받은 알림" }).getByRole("listitem").filter({ hasText: stamp });

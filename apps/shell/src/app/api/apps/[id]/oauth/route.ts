@@ -38,7 +38,7 @@ const REASON: Readonly<Record<ConnectFailure, string>> = {
     "no-pkce": UNSAFE,
     insecure: UNSAFE,
     "no-registration": "이 앱은 미리 받은 번호로만 연결해요. 앱을 만든 곳에서 받은 번호를 매니페스트에 넣어 주세요.",
-    registration: "앱이 이 셸의 연결을 받지 않았어요. 앱을 만든 곳에 알려 주세요.",
+    registration: "앱이 OS Playground의 연결을 받지 않았어요. 앱을 만든 곳에 알려 주세요.",
 };
 
 const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app": 404, forbidden: 403, vault: 503, unprotected: 409, unreachable: 502 };

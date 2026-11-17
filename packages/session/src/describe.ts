@@ -60,7 +60,7 @@ const wideningTitle = (widening: Widening): string =>
  * 더 넓은 공간에 쓰는 질문에 함께 보이는 한 줄. DM 은 그 사람만 보는 대화라서, 허락하면 무엇이 달라지는지(다른 사람도 본다)를 알린다.
  * 화면 문구라 해요체다.
  */
-export const WIDENING_NOTE = "다른 사람도 볼 수 있는 자리예요.";
+export const WIDENING_NOTE = "다른 사람도 볼 수 있는 곳이에요.";
 
 /** 사람의 브라우저로 처음 가는 사이트를 물을 때의 한 줄(2026-11-09). 허락하면 그 사이트는 다음부터 묻지 않는다 */
 export const BROWSER_SITE_NOTE = "허락하면 모든 조직에서 이 사이트는 다음부터 묻지 않아요.";

@@ -206,7 +206,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
     };
 };
 
-/** 끝난 스레드의 표시. 끝낸 이는 종류와 이름으로 적는다(화면이 사람이면 「{이름} 님」으로 호출한다) */
+/** 끝난 스레드의 표시. 끝낸 이는 종류와 이름으로 적는다(화면이 사람이면 「{이름} 님」으로 부른다) */
 const doneOf = (closure: ThreadClosure | undefined, names: ReadonlyMap<string, string>): Pick<ChannelPost, "done"> =>
     closure === undefined ? {} : { done: { at: closure.at, type: closure.by.type, by: names.get(closure.by.type === "user" ? closure.by.userId : closure.by.instanceId) ?? PERSON, result: closure.result } };
 

@@ -122,7 +122,7 @@ export const applyFormat = (value: string, start: number, end: number, format: F
 
 export type Segment = { readonly kind: "text"; readonly text: string } | { readonly kind: "mention"; readonly name: string };
 
-/** 메시지의 텍스트를 그릴 조각으로 나눈다. 구성원의 이름을 호출한 `@이름` 만 멘션으로 칠한다 */
+/** 메시지의 텍스트를 그릴 조각으로 나눈다. 구성원의 이름을 적은 `@이름` 만 멘션으로 칠한다 */
 export const segmentsOf = (text: string, names: ReadonlyArray<string>): ReadonlyArray<Segment> =>
 {
     const out: Array<Segment> = [];

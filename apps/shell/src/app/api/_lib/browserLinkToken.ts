@@ -9,4 +9,4 @@ export const bearerOf = (request: Request): string =>
     return header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
 };
 
-export const UNAUTHORIZED = { error: "연결 코드가 맞지 않아요. 셸에서 브라우저를 다시 연결해 주세요." };
+export const UNAUTHORIZED = { error: "연결 코드가 맞지 않아요. OS Playground에서 브라우저를 다시 연결해 주세요." };

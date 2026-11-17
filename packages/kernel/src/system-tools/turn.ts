@@ -33,7 +33,7 @@ export interface SystemTurn
     readonly hold: OpenedSystemTurn["hold"];
     readonly clear: OpenedSystemTurn["clear"];
     readonly settle: OpenedSystemTurn["settle"];
-    /** 사람이 허락한 호출을 적는다(DM 에서 더 넓은 자리에 쓰기, `widening.ts`) */
+    /** 사람이 허락한 호출을 적는다(DM 에서 더 넓은 범위에 쓰기, `widening.ts`) */
     readonly approve: OpenedSystemTurn["approve"];
     /** 턴을 창구의 DB 에서 삭제한다. 턴이 끝나면 호출한다 */
     readonly release: OpenedSystemTurn["release"];

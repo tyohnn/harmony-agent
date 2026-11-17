@@ -181,11 +181,11 @@ const agentLabel = (name: string): string =>
     return bare === "" ? "에이전트" : bare;
 };
 
-/** 사본 이름의 괄호 안: `<에이전트 이름> 고침`. 같은 사본이 이미 있으면 번호(2부터)를 단다. 시스템 프롬프트의 안내도 이 텍스트를 쓴다 */
-export const copyLabel = (agentName: string, attempt = 1): string => `${agentLabel(agentName)} 고침${attempt > 1 ? ` ${attempt}` : ""}`;
+/** 사본 이름의 괄호 안: `<에이전트 이름> 수정`. 같은 사본이 이미 있으면 번호(2부터)를 단다. 시스템 프롬프트의 안내도 이 텍스트를 쓴다 */
+export const copyLabel = (agentName: string, attempt = 1): string => `${agentLabel(agentName)} 수정${attempt > 1 ? ` ${attempt}` : ""}`;
 
 /**
- * 그사이 원본이 바뀌었을 때 올리는 사본의 경로: `<이름> (<에이전트 이름> 고침).<확장자>`. 같은 사본이 이미 있으면 번호(2부터)를 단다. 점으로 시작하는
+ * 그사이 원본이 바뀌었을 때 올리는 사본의 경로: `<이름> (<에이전트 이름> 수정).<확장자>`. 같은 사본이 이미 있으면 번호(2부터)를 단다. 점으로 시작하는
  * 이름(`.env`)과 확장자 없는 이름은 끝에 붙인다.
  */
 export const copyPath = (path: string, agentName: string, attempt = 1): string =>

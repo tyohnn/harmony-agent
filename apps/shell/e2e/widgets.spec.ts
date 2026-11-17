@@ -208,7 +208,7 @@ test.describe("앱 화면 7b", () =>
         await expect(composer(page)).toHaveValue("사이드 패널 옆에서 써요");
 
         // 사이드 패널의 헤더에 프레임의 도구가 서고, 작은 패널로 옮겨도 다시 로드되지 않는다
-        await panel.getByRole("button", { name: "작은 창" }).click();
+        await panel.getByRole("button", { name: "작은 패널" }).click();
         await expect(overlay).toHaveAttribute("data-mode", "pip");
         await expect(panel).toHaveCount(0);
         expect(await marked()).toBe("kept");

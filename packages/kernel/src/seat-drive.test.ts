@@ -126,7 +126,7 @@ describe("턴 앞에 받기", () =>
         expect(drive.spec).toEqual({ root: places.drive, manifest: places.manifest, limit: 4 * 1024 * 1024, batch: { files: 100, bytes: 32 * 1024 * 1024 } });
         expect(drive.guide).toContain(`드라이브 공간을 ${places.drive} 에 맞춰 두었다`);
         expect(drive.guide).toContain(`- team/${slugs.planning}/: 팀 공간`);
-        expect(drive.guide).toContain("`보고서 (기획봇 고침).md` 같은 사본");
+        expect(drive.guide).toContain("`보고서 (기획봇 수정).md` 같은 사본");
         expect(drive.guide).toContain("shared/: 다른 공간에서 공유받은 파일");
     });
 });
@@ -149,7 +149,7 @@ describe("턴 끝에 올리기", () =>
         expect(read?.author).toMatchObject({ type: "session_actor" });
     });
 
-    it("그사이 원본이 바뀌었으면 덮어쓰지 않고 「(에이전트 이름 고침)」 사본으로 올리며, 그 이름도 있으면 번호를 단다", async () =>
+    it("그사이 원본이 바뀌었으면 덮어쓰지 않고 「(에이전트 이름 수정)」 사본으로 올리며, 그 이름도 있으면 번호를 단다", async () =>
     {
         const project: SpaceScope = { kind: "project", projectId: ids.campaign };
 
@@ -160,10 +160,10 @@ describe("턴 끝에 올리기", () =>
         const minji = { type: "user_actor", userId: people.minji } as const;
 
         expect(first.answer.results).toEqual([{ file: "project/표.md", outcome: "copied" }]);
-        expect(first.event?.copied).toEqual([{ file: "project/표.md", copy: "project/표 (기획봇 고침).md" }]);
-        expect(second.event?.copied).toEqual([{ file: "project/표.md", copy: "project/표 (기획봇 고침 2).md" }]);
+        expect(first.event?.copied).toEqual([{ file: "project/표.md", copy: "project/표 (기획봇 수정).md" }]);
+        expect(second.event?.copied).toEqual([{ file: "project/표.md", copy: "project/표 (기획봇 수정 2).md" }]);
         expect((await readDriveFile(project, "표.md", minji, config))?.content).toBe("민지가 고친 표");
-        expect((await readDriveFile(project, "표 (기획봇 고침).md", minji, config))?.content).toBe("기획봇의 표");
+        expect((await readDriveFile(project, "표 (기획봇 수정).md", minji, config))?.content).toBe("기획봇의 표");
     });
 
     it("이 세션보다 넓은 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 업로드하지 않고 그 이유를 알린다", async () =>
@@ -267,7 +267,7 @@ describe("턴 끝의 변경 사항", () =>
 
         const saved = await (await threadDrive()).save([{ file: "project/변경/표.md", baseVersion: 1, size: 10, data: encode("기획봇의 표\n") }]);
 
-        expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/표 (기획봇 고침).md", added: 1, removed: 0 }]);
+        expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/표 (기획봇 수정).md", added: 1, removed: 0 }]);
     });
 
     it("보류한 파일과 같은 바이트라 새 버전이 서지 않은 파일은 담지 않는다. 드라이브에 새로 쓰지 않은 것은 바뀐 것이 아니다", async () =>

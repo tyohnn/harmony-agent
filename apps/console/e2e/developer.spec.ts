@@ -243,7 +243,7 @@ test("개발자가 콘솔에서 패키지를 올려 내고, 심사자가 승인�
     await page.goto(`/apps/${appId}/playground`);
     await expect(page.getByLabel("첫 메시지")).toHaveValue("할 일 카드 보여 줘");
     await page.getByLabel("첫 메시지").fill("카드 보여 줘");
-    await page.getByRole("button", { name: "셸에서 써 보기" }).click();
+    await page.getByRole("button", { name: "OS Playground에서 써 보기" }).click();
     await expect(page).toHaveURL(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
     await expect(page.getByLabel("첫 메시지")).toHaveValue("카드 보여 줘");
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);

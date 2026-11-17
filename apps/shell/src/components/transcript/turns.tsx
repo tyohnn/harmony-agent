@@ -100,7 +100,7 @@ export function SaidTurn({ text, attachments, excerpts, relay, person, sessionFi
 }
 
 /**
- * 승인 카드. DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 그 자리의 이름으로 묻고, 다른 사람도 보게 된다는 한 줄을 함께
+ * 승인 카드. DM 의 에이전트가 더 넓은 범위에 쓰려 해서 묻는 것(`widening`)이면 그 대상의 이름으로 묻고, 다른 사람도 보게 된다는 한 줄을 함께
  * 세운다(2026-11-06).
  */
 export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, onAnswer, waitingFor, widening }: {

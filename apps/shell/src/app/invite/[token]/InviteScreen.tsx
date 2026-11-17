@@ -36,7 +36,7 @@ const ENDED: Readonly<Record<Exclude<InvitationPreview["status"], "pending">, st
 };
 
 /**
- * 지금 들어와 있는 사람을 호출하는 말과 조사. 사람은 「{이름} 님」으로 호출하고, 견줄 수 있게 이메일을 괄호에 붙인다(「김지수 님(me@playground.local)으로」).
+ * 지금 들어와 있는 사람을 부르는 말과 조사. 사람은 「{이름} 님」으로 부르고, 구분할 수 있게 이메일을 괄호에 붙인다(「김지수 님(me@playground.local)으로」).
  * 조사는 괄호 앞의 「님」을 따른다
  */
 const signedInLabel = ({ signedInAs, signedInName }: InvitationPreview): string =>

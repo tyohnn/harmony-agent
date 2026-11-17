@@ -26,7 +26,7 @@ import { withCookies } from "../../_lib/kernel";
 const Body = Schema.Struct({ email: Schema.String, password: Schema.String });
 
 const REJECTED = { error: "이메일이나 비밀번호가 맞지 않아요." } as const;
-const UNSUPPORTED = { error: "이 셸은 이메일과 비밀번호로 들어가지 않아요." } as const;
+const UNSUPPORTED = { error: "이 앱은 이메일과 비밀번호로 들어가지 않아요." } as const;
 
 const supabaseSignIn = async (request: NextRequest, email: string, password: string): Promise<Response> =>
 {

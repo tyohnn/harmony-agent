@@ -72,7 +72,7 @@ describe("규칙을 거둔 뒤의 목록", () =>
 {
     const rule = (seat: string, toolName: string, ruleContent?: string) => ({ seat, toolName, createdAt: "2026-11-12T00:00:00.000Z", ...(ruleContent === undefined ? {} : { ruleContent }) });
 
-    it("자리 · 도구 이름 · 규칙 글이 모두 같은 규칙 하나만 빠진다", () =>
+    it("자리 · 도구 이름 · 규칙 텍스트가 모두 같은 규칙 하나만 빠진다", () =>
     {
         const rules = [rule("s1", "Bash", "npm test"), rule("s1", "Bash", "npm run build"), rule("s2", "Bash", "npm test"), rule("s1", "Read")];
 

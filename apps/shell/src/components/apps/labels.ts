@@ -10,7 +10,7 @@ export const WIDGET_LABELS = {
     backHere: "여기로 실행하기",
     toPanel: "옆에 열기",
     panel: { title: "앱", label: "앱 화면" },
-    toPip: "작은 창",
+    toPip: "작은 패널",
     toFullscreen: "크게 보기",
     /** 대화 안 화면 위의 도구 줄 이름(4단계). 화면이 여럿이면 화면 읽기 프로그램이 어느 화면의 도구인지 구분한다 */
     toolsOf: (name: string) => `${name} 도구`,

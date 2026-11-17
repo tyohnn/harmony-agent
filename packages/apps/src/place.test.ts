@@ -4,7 +4,7 @@ import { containerDimensionsOf, displayModeOf, nextPlace, switchPlaces, withPlac
 
 describe("앱 화면이 서는 위치", () =>
 {
-    it("사람이 보는 위치 넷(대화 · 사이드 패널 · 크게 보기 · 작은 창)은 앱에게 inline · fullscreen · fullscreen · pip 로 알린다 — 명세에 사이드 패널이 없고, 사이드 패널도 칸을 채우고 안에서 스크롤하므로 크게 보기와 같은 모양을 기대한다", () =>
+    it("사람이 보는 위치 넷(대화 · 사이드 패널 · 크게 보기 · 작은 패널)은 앱에게 inline · fullscreen · fullscreen · pip 로 알린다 — 명세에 사이드 패널이 없고, 사이드 패널도 칸을 채우고 안에서 스크롤하므로 크게 보기와 같은 모양을 기대한다", () =>
     {
         expect(displayModeOf("inline")).toBe("inline");
         expect(displayModeOf("panel")).toBe("fullscreen");
@@ -39,7 +39,7 @@ describe("앱 화면이 서는 위치", () =>
         expect(nextPlace("fullscreen", ["inline", "fullscreen"], "inline")).toBe("fullscreen");
     });
 
-    it("사이드 패널에 선 화면이 inline 을 요청하면 대화로 돌아가고, pip 를 요청하면 작은 창으로 간다. 받지 않는다고 한 방식이면 그대로다", () =>
+    it("사이드 패널에 선 화면이 inline 을 요청하면 대화로 돌아가고, pip 를 요청하면 작은 패널으로 간다. 받지 않는다고 한 방식이면 그대로다", () =>
     {
         expect(nextPlace("inline", ["inline", "fullscreen", "pip"], "panel")).toBe("inline");
         expect(nextPlace("pip", ["inline", "fullscreen", "pip"], "panel")).toBe("pip");
@@ -47,7 +47,7 @@ describe("앱 화면이 서는 위치", () =>
         expect(nextPlace("pip", [], "panel")).toBe("pip");
     });
 
-    it("사이드 패널 · 크게 보기 · 작은 창에는 각각 화면 하나만 선다. 다른 화면을 업로드하면 앞의 화면은 대화로 돌아간다", () =>
+    it("사이드 패널 · 크게 보기 · 작은 패널에는 각각 화면 하나만 선다. 다른 화면을 업로드하면 앞의 화면은 대화로 돌아간다", () =>
     {
         const one = withPlace(new Map(), "a", "panel");
         const two = withPlace(one, "b", "panel");

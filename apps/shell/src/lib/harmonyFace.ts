@@ -9,7 +9,7 @@ import { personName, type SessionStatus } from "@os-playground/session";
  */
 export type HarmonyMood = "idle" | "thinking" | "talking" | "waiting" | "done" | "failed";
 
-/** 하모니의 첫 화면의 인사. 이름을 받았으면 그 사람을 호출하고, 받기 전이나 받지 못하면 이름 없이 인사한다 */
+/** 하모니의 첫 화면의 인사. 이름을 받았으면 그 사람을 부르고, 받기 전이나 받지 못하면 이름 없이 인사한다 */
 export const harmonyGreeting = (name: string | undefined): string =>
     name === undefined || name.trim() === "" ? "반가워요" : `${personName(name)}, 반가워요`;
 

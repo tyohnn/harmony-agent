@@ -14,7 +14,7 @@ import { coversScope, scopeUnion } from "./oauth-flow";
  *
  * ⚠ **호출의 힌트는 힌트일 뿐이다.** 앱은 이 값으로 판정하지 말아야 하고(레퍼런스: "Never use them for authorization"), 이 셸도 판정에 쓰지
  *    않는다. 가명은 커널이 비밀과 함께 지으며 앱마다 달라 다른 앱의 기록과 이어 볼 수 없다. 지역은 좌표 없이 시간대와 나라만 담는다.
- * ⚠ `securitySchemes` 도 판정이 아니라 선택다. 서버는 호출할 때마다 토큰 · 범위 · 자원을 스스로 확인해야 한다(레퍼런스). 이 셸은 연결하지 않은 앱의
+ * ⚠ `securitySchemes` 도 판정이 아니라 선택이다. 서버는 호출할 때마다 토큰 · 범위 · 자원을 스스로 확인해야 한다(레퍼런스). 이 셸은 연결하지 않은 앱의
  *    `oauth2` 도구를 모델에 넘기지 않고, 화면이 호출하면 서버에 보내기 전에 연결부터 청한다.
  */
 export const WIDGET_SESSION_META = "openai/widgetSessionId";

@@ -70,7 +70,7 @@ export function Playground({ params }: { readonly params: Promise<{ appId: strin
 
     return (
         <Card className="gap-4 px-4 py-4" data-slot="playground">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">선택한 버전을 이 조직에 설치하고, 셸에서 새 세션을 열어요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">선택한 버전을 이 조직에 설치하고, OS Playground에서 새 세션을 열어요.</p>
             <Field>
                 <FieldLabel htmlFor="playground-version">버전</FieldLabel>
                 <NativeSelect id="playground-version" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
@@ -83,7 +83,7 @@ export function Playground({ params }: { readonly params: Promise<{ appId: strin
                 <FieldDescription>패키지의 예시 프롬프트가 처음에 채워져 있어요.</FieldDescription>
             </Field>
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-            <div><Button disabled={busy || versionId === "" || prompt.trim() === ""} onClick={open}>셸에서 써 보기</Button></div>
+            <div><Button disabled={busy || versionId === "" || prompt.trim() === ""} onClick={open}>OS Playground에서 써 보기</Button></div>
         </Card>
     );
 }

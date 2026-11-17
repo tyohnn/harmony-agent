@@ -96,7 +96,7 @@ describe("채널 본문의 말을 받는 이", () =>
         expect(routeOf("@felix 이것 좀 봐 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
     });
 
-    it("구성원이 아닌 이름을 호출하면 호출하지 않은 것과 같다", () =>
+    it("구성원이 아닌 이름을 멘션하면 멘션하지 않은 것과 같다", () =>
     {
         expect(routeOf("@모르는이 조사해 줘", { kind: "team", roster: [researcher], coordinator: researcher }).kind).toBe("coordinator");
     });

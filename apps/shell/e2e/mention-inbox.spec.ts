@@ -20,7 +20,7 @@ const signedIn = async (browser: Browser, email: string): Promise<Page> =>
     return page;
 };
 
-test("채널에서 동료를 호출하면 동료의 「내 활동」에 배지와 알림이 서고, 「스레드 보기」가 그 스레드를 열며 읽음으로 적는다", async ({ page, browser }) =>
+test("채널에서 동료를 멘션하면 동료의 「내 활동」에 배지와 알림이 서고, 「스레드 보기」가 그 스레드를 열며 읽음으로 적는다", async ({ page, browser }) =>
 {
     const stamp = crypto.randomUUID().slice(0, 8);
     const name = `멘션 알림 ${stamp}`;

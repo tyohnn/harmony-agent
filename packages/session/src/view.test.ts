@@ -311,14 +311,14 @@ describe("세션 화면 상태", () =>
         const view = fold([started, said, {
             kind: "drive.synced",
             uploaded: ["project/보고서.md", "dm/메모.txt"],
-            copied: [{ file: "project/표.xlsx", copy: "project/표 (리서처 고침).xlsx" }],
+            copied: [{ file: "project/표.xlsx", copy: "project/표 (리서처 수정).xlsx" }],
             held: [{ file: "agent/노트.md", reason: "readonly" }, { file: "team/마케팅-333333/a.md", reason: "wider" }, { file: "shared/org/새.md", reason: "outside" }, { file: "project/큰.mov", reason: "invalid" }, { file: "project/표2.md", reason: "conflict" }],
             spaces: [{ folder: "project", name: "캠페인 공간" }, { folder: "team/마케팅-333333", name: "마케팅 공간" }, { folder: "dm", name: "DM 공간" }, { folder: "shared/org", name: "공용 공간(공유)" }],
         }]);
 
         expect(view.turns.slice(1)).toEqual([
             { kind: "notice", id: "drive:1:uploaded", text: "드라이브에 업로드했어요 · 캠페인 공간/보고서.md, DM 공간/메모.txt" },
-            { kind: "notice", id: "drive:1:copied", text: "다른 사람이 먼저 고쳐서 사본으로 업로드했어요 · 캠페인 공간/표 (리서처 고침).xlsx" },
+            { kind: "notice", id: "drive:1:copied", text: "다른 사람이 먼저 고쳐서 사본으로 업로드했어요 · 캠페인 공간/표 (리서처 수정).xlsx" },
             { kind: "notice", id: "drive:1:wider", text: "더 많은 사람이 보는 공간이라 올리지 않았어요 · 마케팅 공간/a.md" },
             { kind: "notice", id: "drive:1:readonly", text: "읽기만 하는 공간이라 올리지 않았어요 · agent/노트.md" },
             { kind: "notice", id: "drive:1:conflict", text: "다른 사람이 먼저 고쳤는데 사본도 업로드하지 못했어요 · 캠페인 공간/표2.md" },

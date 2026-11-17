@@ -36,7 +36,7 @@ export interface ToolCaller
 }
 
 /**
- * DM 의 에이전트가 더 넓은 자리에 쓰려 할 때 사람에게 물을 것(2026-11-06). 승인 카드에 담을 자리(`widening`)와, 사람이 거절했을 때 모델에
+ * DM 의 에이전트가 더 넓은 범위에 쓰려 할 때 사람에게 물을 것(2026-11-06). 승인 카드에 담을 자리(`widening`)와, 사람이 거절했을 때 모델에
  * 돌려줄 해요체 문구(`refusal`, 지금의 거절 문구)다.
  */
 export interface WideningAsk

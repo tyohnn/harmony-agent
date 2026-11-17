@@ -120,17 +120,17 @@ describe("디스크의 파일이 가리키는 드라이브의 위치", () =>
 
 describe("그사이 원본이 바뀌었을 때의 사본 이름", () =>
 {
-    it("확장자 앞에 「(에이전트 이름 고침)」을 붙이고, 겹치면 번호를 단다", () =>
+    it("확장자 앞에 「(에이전트 이름 수정)」을 붙이고, 겹치면 번호를 단다", () =>
     {
-        expect(copyPath("보고서.md", "리서처")).toBe("보고서 (리서처 고침).md");
-        expect(copyPath("a/b/표.final.xlsx", "리서처", 2)).toBe("a/b/표.final (리서처 고침 2).xlsx");
-        expect(copyPath("README", "리서처")).toBe("README (리서처 고침)");
-        expect(copyPath(".env", "리서처")).toBe(".env (리서처 고침)");
+        expect(copyPath("보고서.md", "리서처")).toBe("보고서 (리서처 수정).md");
+        expect(copyPath("a/b/표.final.xlsx", "리서처", 2)).toBe("a/b/표.final (리서처 수정 2).xlsx");
+        expect(copyPath("README", "리서처")).toBe("README (리서처 수정)");
+        expect(copyPath(".env", "리서처")).toBe(".env (리서처 수정)");
     });
 
     it("에이전트 이름의 경로 기호는 없앤다", () =>
     {
-        expect(copyPath("a.md", "리서처/2")).toBe("a (리서처2 고침).md");
-        expect(copyPath("a.md", "  ")).toBe("a (에이전트 고침).md");
+        expect(copyPath("a.md", "리서처/2")).toBe("a (리서처2 수정).md");
+        expect(copyPath("a.md", "  ")).toBe("a (에이전트 수정).md");
     });
 });

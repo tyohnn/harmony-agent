@@ -67,7 +67,7 @@ const save = async (): Promise<void> =>
 
     if (response === undefined || response.status === 401)
     {
-        show(response === undefined ? "OS Playground 에 연결하지 못했어요. 주소를 확인해 주세요." : "연결 코드가 맞지 않아요. OS Playground 에서 새로 만들어 주세요.");
+        show(response === undefined ? "OS Playground에 연결하지 못했어요. 주소를 확인해 주세요." : "연결 코드가 맞지 않아요. OS Playground에서 새로 만들어 주세요.");
 
         return;
     }

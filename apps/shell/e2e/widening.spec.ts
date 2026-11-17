@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { idle, transcript } from "./helpers";
 
 /**
- * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 테이프 `recordings/widening-team-memo` 로 실행된다:
+ * DM 에서 더 넓은 범위에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 테이프 `recordings/widening-team-memo` 로 실행된다:
  * 마케팅 팀의 팀원 카피를 DM 으로 호출해 팀 공간에 메모를 써 달라고 하면, 자동 방식이어도 승인 카드가 그 공간의 이름으로 묻는다.
  *
  * ⚠ 테이프는 도구를 진짜로 돌려, 허용하면 메모가 지금의 팀 공간에 선다. 모델이 도구에 담은 팀의 번호는 테이프에 이름표(`{{id:마케팅}}`)로 적혀
@@ -19,7 +19,7 @@ const BLANK = {
     hooks: [],
 };
 
-test.describe("DM 에서 더 넓은 자리에 쓰기", () =>
+test.describe("DM 에서 더 넓은 범위에 쓰기", () =>
 {
     test("DM 의 에이전트가 팀 공간에 쓰려 하면 자동 방식이어도 그 공간의 이름으로 묻고, 항상 허용 없이 허용 · 거부만 두며, 허용하면 메모가 그 팀 공간에 선다", async ({ page }) =>
     {
@@ -40,7 +40,7 @@ test.describe("DM 에서 더 넓은 자리에 쓰기", () =>
 
         await expect(card).toHaveAttribute("data-widening", "space");
         await expect(card).toContainText("마케팅 공간에 써도 될까요?");
-        await expect(card).toContainText("다른 사람도 볼 수 있는 자리예요.");
+        await expect(card).toContainText("다른 사람도 볼 수 있는 곳이에요.");
         await expect(card.getByText("메모.md", { exact: true })).toBeVisible();
         await expect(card.getByRole("button", { name: "항상 허용" })).toHaveCount(0);
         await expect(card.getByRole("button", { name: "거부" })).toBeVisible();

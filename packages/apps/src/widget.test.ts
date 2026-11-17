@@ -125,7 +125,7 @@ describe("화면 프레임", () =>
         expect(openAiGlobals({ input: {}, result: {}, state: undefined, theme: "light", displayMode: "pip", maxHeight: 400, locale: "ko-KR" })).toMatchObject({ toolOutput: null, toolResponseMetadata: null, widgetState: null });
     });
 
-    it("크게 보기 · 작은 창도 window.openai.view 는 inline 이다. 모달(view.mode: modal)은 requestModal 로 연 화면뿐이다", () =>
+    it("크게 보기 · 작은 패널도 window.openai.view 는 inline 이다. 모달(view.mode: modal)은 requestModal 로 연 화면뿐이다", () =>
     {
         expect(openAiGlobals({ input: {}, result: {}, state: null, theme: "dark", displayMode: "fullscreen", maxHeight: 560, locale: "ko-KR" }).view).toEqual({ mode: "inline" });
     });

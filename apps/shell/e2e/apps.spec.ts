@@ -156,7 +156,7 @@ test.describe("앱", () =>
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
 
         await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
-        await expect(overlay.getByRole("button", { name: "작은 창" })).toBeVisible();
+        await expect(overlay.getByRole("button", { name: "작은 패널" })).toBeVisible();
         await expect(overlay.getByRole("button", { name: "크게 보기" })).toHaveCount(0);
         await overlay.getByRole("button", { name: "닫기" }).click();
         await expect(overlay).toHaveCount(0);
