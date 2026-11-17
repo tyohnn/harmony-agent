@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosenFile, orgFiles, pathOfSegments, signInLabel, skillNameOf, standaloneFiles, tabOfPath, tabsFor } from "./appDetail";
+import { chosenFile, connectsOnAdd, orgFiles, pathOfSegments, signInLabel, skillNameOf, standaloneFiles, tabOfPath, tabsFor } from "./appDetail";
 
 const file = (path: string) => ({ path, size: 1, sha256: path, mediaType: "text/markdown" });
 
@@ -86,5 +86,16 @@ describe("커넥터 줄의 로그인", () =>
         expect(signInLabel({ protected: true, methods: ["api_key"] })).toBe("API 키");
         expect(signInLabel({ protected: true, methods: ["oauth", "api_key"] })).toBe("필요");
         expect([signInLabel(undefined, "none"), signInLabel(undefined, "api_key"), signInLabel(undefined, "oauth"), signInLabel(undefined)]).toEqual(["필요 없음", "API 키", "필요", undefined]);
+    });
+});
+
+describe("추가한 뒤의 연결", () =>
+{
+    it("로그인으로 잇는 커넥터는 추가하자마자 로그인으로 가고, 키만 받거나 연결이 필요 없으면 추가만 한다 — 실물 Claude 의 Add", () =>
+    {
+        expect(connectsOnAdd(["oauth"])).toBe(true);
+        expect(connectsOnAdd(["oauth", "api_key"])).toBe(true);
+        expect(connectsOnAdd(["api_key"])).toBe(false);
+        expect(connectsOnAdd([])).toBe(false);
     });
 });

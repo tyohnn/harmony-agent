@@ -121,7 +121,7 @@ export function MoreLinks({ links }: { readonly links: ReadonlyArray<{ readonly 
 }
 
 /** 오른쪽 칸 「안전과 접근」의 값. 데이터가 나가는 호스트를 문장으로 말한다 */
-export const safetyLine = (host: string | undefined): string => (host === undefined || host === "" ? "밖으로 데이터를 보내지 않아요." : `${host}에 데이터를 보낼 수 있어요.`);
+export const safetyLine = (host: string | undefined): string => (host === undefined || host === "" ? "밖으로 데이터를 보내지 않아요." : `${host}에 데이터를 보내요.`);
 
 export const meta = (label: string, value: ReactNode | undefined): MetaEntry | undefined => (value === undefined || value === "" ? undefined : { label, value });
 

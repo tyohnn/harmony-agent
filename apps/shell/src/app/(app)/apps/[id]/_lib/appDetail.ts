@@ -194,3 +194,9 @@ export const signInLabel = (info: { readonly protected: boolean; readonly method
 
     return methods.length === 1 && methods[0] === "api_key" ? "API 키" : "필요";
 };
+
+/**
+ * 「추가」한 뒤 곧바로 로그인으로 가는가(2026-11-17, 실물 Claude 의 Add). 로그인(OAuth)으로 잇는 커넥터면 추가하자마자 인가 화면으로 가고,
+ * 돌아오지 않고 나와도 앱은 추가된 채 커넥터 줄에 「연결하기」가 선다. 키만 받거나 연결이 필요 없으면 추가만 하고 끝난다.
+ */
+export const connectsOnAdd = (methods: ReadonlyArray<"oauth" | "api_key">): boolean => methods.includes("oauth");

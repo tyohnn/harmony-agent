@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * 7c-1(커넥터 등록부와 기본 카탈로그)의 완료 조건. 스토어의 커넥터 탭에서 운영 커넥터를 설치해 키로 연결한다. 개발자가 커넥터를 등록하는
@@ -12,6 +12,16 @@ import { expect, test } from "@playwright/test";
  * ⚠ 커넥터 상세는 따로 없다(2026-11-17). 커넥터도 앱 상세(`/apps/<슬러그>`)이고, 머리의 「추가」로 설치하면 「✓ 추가됨」이 서며, 다른 계정은 커넥터 줄의 `···` 에서 연결한다.
  */
 test.describe.configure({ mode: "serial" });
+
+/**
+ * 로그인으로 잇는 커넥터는 「추가」하자마자 그 서비스의 로그인으로 간다(실물 Claude 의 Add, `connectsOnAdd`). e2e 는 바깥에 닿을 수도 닿지 않을 수도 있으니
+ * 설치가 끝나기를 창구로 기다린 뒤 로그인하지 않고 상세로 돌아온다. 돌아오면 앱은 추가된 채 줄에 「연결하기」가 선다.
+ */
+const backFromSignIn = async (page: Page, slug = "notion", connections = 1): Promise<void> =>
+{
+    await expect.poll(async () => ((await (await page.request.get(`/api/store/connectors/${slug}`)).json()) as { readonly connections: ReadonlyArray<unknown> }).connections.length).toBe(connections);
+    await page.goto(`/apps/${slug}`);
+};
 test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
@@ -27,8 +37,10 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await notion.getByRole("link").click();
     await expect(page.getByRole("heading", { name: "노션", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "추가", exact: true }).click();
+    await backFromSignIn(page);
 
     await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "커넥터" }).getByRole("button", { name: "노션 연결하기" })).toBeVisible();
     await page.getByRole("region", { name: "커넥터" }).getByRole("button", { name: "노션 메뉴" }).click();
     await page.getByRole("menuitem", { name: "API 키 넣기" }).click();
     await page.getByRole("textbox", { name: "API 키" }).fill("ntn_e2e_key");
@@ -43,7 +55,9 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await page.goto("/apps/mine");
     const installedNotion = page.getByRole("region", { name: "설치한 앱" }).locator('[data-app="notion"]');
 
-    await expect(installedNotion).toHaveAttribute("data-standing", "on");
+    // ⚠ 키를 넣으면 연결된 줄이다. 다만 상세가 연결된 앱 서버에 도구 이름을 물을 때(`GET /api/apps/[id]/tools`) 바깥에 닿는 환경이면 노션이 e2e 의 가짜 키를 거절해
+    //    「로그인 만료」(attention)로 바뀐다. 어느 쪽이든 「연결하지 않은 앱」(off)은 아니다
+    await expect(installedNotion).toHaveAttribute("data-standing", /^(on|attention)$/);
     await expect(installedNotion).toContainText("커넥터");
     await expect(installedNotion.locator('[data-slot="logo-tile"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
     await page.screenshot({ path: test.info().outputPath("installed-apps.png") });
@@ -75,6 +89,7 @@ test("설치한 커넥터에 줄의 `···` 로 다른 계정을 연결하면 �
 
     await page.goto("/apps/linear");
     await page.getByRole("button", { name: "추가", exact: true }).click();
+    await backFromSignIn(page, "linear");
     await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
 
     const connections = page.getByRole("region", { name: "커넥터" });
@@ -83,6 +98,7 @@ test("설치한 커넥터에 줄의 `···` 로 다른 계정을 연결하면 �
     await page.getByRole("menuitem", { name: "다른 계정 연결" }).click();
     await page.getByLabel("연결 이름").fill("개인");
     await page.getByRole("dialog").getByRole("button", { name: "연결하기", exact: true }).click();
+    await backFromSignIn(page, "linear", 2);
 
     await expect(connections.getByRole("heading", { name: "리니어", exact: true })).toBeVisible();
     await expect(connections.getByRole("heading", { name: "개인", exact: true })).toBeVisible();
@@ -113,6 +129,7 @@ test("설치만 한 커넥터는 내 앱의 비활성화에 「연결하기」�
     await page.request.delete("/api/apps/notion");
     await page.goto("/apps/notion");
     await page.getByRole("button", { name: "추가", exact: true }).click();
+    await backFromSignIn(page);
     await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
 
     await page.goto(MINE);

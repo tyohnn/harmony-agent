@@ -17,7 +17,7 @@ import { ArchiveOrgAppDialog } from "../../_components/OrgAppDialogs";
 import { skillEntryPath } from "../_lib/appDetail";
 import type { AppDetail } from "../_lib/loadAppDetail";
 
-import { ConnectorAddDialog, needsForm, useInstaller } from "./ConnectorInstall";
+import { afterAdd, ConnectorAddDialog, needsForm, useInstaller } from "./ConnectorInstall";
 import { StoreAddDialog } from "./StoreInstall";
 
 /**
@@ -182,7 +182,7 @@ function ConnectorActions({ detail }: { readonly detail: Extract<AppDetail, { re
             <>
                 {installer.error === null ? null : <ErrorText size="sm">{installer.error}</ErrorText>}
                 <ShareButton id={detail.id} />
-                <Button disabled={installer.saving} onClick={() => (needsForm(row) ? setAdding(true) : installer.install())}>추가</Button>
+                <Button disabled={installer.saving} onClick={() => (needsForm(row) ? setAdding(true) : installer.install(undefined, (appId) => afterAdd(row, appId)))}>추가</Button>
                 <ConnectorAddDialog row={row} open={adding} onOpenChange={setAdding} />
             </>
         );

@@ -12,6 +12,9 @@ import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { installConnectorAction, renameConnectionAction } from "@/app/(app)/_lib/connectionActions";
 import type { StoreConnectorRow } from "@/lib/store";
+import { startConnection } from "@/components/apps/AppConnection";
+
+import { connectsOnAdd } from "../_lib/appDetail";
 
 /**
  * 커넥터를 조직에 추가하는 길(7c-1, 2026-11-17 에 머리의 「추가」 창으로 옮겼다). 주소 프레임의 칸(수파베이스의 프로젝트 ref 등)과 「배포 실행」 동의를 받는다.
@@ -25,6 +28,22 @@ const requestedOf = (row: StoreConnectorRow): ReadonlyArray<AppPermission> => (r
 /** 추가할 때 받을 칸(주소 프레임의 변수 · 동의)이 있는가 */
 export const needsForm = (row: StoreConnectorRow): boolean => (row.connector.variables ?? []).length > 0 || requestedOf(row).length > 0;
 
+/** 설치 창구의 답에서 커널이 지은 앱 번호를 읽는다 */
+const appIdOf = (value: unknown): string | undefined =>
+    typeof value === "object" && value !== null && "appId" in value && typeof value.appId === "string" ? value.appId : undefined;
+
+/**
+ * 추가 · 다른 계정 연결을 마친 뒤. 로그인으로 잇는 커넥터면 곧바로 인가 화면으로 가고(`connectsOnAdd`), 아니면 창을 닫고 줄의 「연결하기」에 맡긴다.
+ * 인가를 시작하지 못하면 그 자리에 머문다(앱은 이미 추가됐다).
+ */
+export const afterAdd = (row: StoreConnectorRow, appId: string): void =>
+{
+    if (connectsOnAdd(row.methods))
+    {
+        void startConnection(appId);
+    }
+};
+
 export function useInstaller(row: StoreConnectorRow)
 {
     const requested = requestedOf(row);
@@ -33,7 +52,7 @@ export function useInstaller(row: StoreConnectorRow)
     const [saving, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
-    const install = (label?: string, onInstalled?: () => void): void =>
+    const install = (label?: string, onInstalled?: (appId: string) => void): void =>
     {
         setError(null);
         startTransition(async () =>
@@ -47,7 +66,7 @@ export function useInstaller(row: StoreConnectorRow)
                 return;
             }
 
-            onInstalled?.();
+            onInstalled?.(appIdOf(sent.value) ?? row.connector.slug);
         });
     };
 
@@ -98,7 +117,11 @@ export function ConnectorAddDialog({ row, another = false, open, onOpenChange }:
                     onSubmit={(event) =>
                     {
                         event.preventDefault();
-                        installer.install(another ? label.trim() : undefined, close);
+                        installer.install(another ? label.trim() : undefined, (appId) =>
+                        {
+                            close();
+                            afterAdd(row, appId);
+                        });
                     }}
                 >
                     {another

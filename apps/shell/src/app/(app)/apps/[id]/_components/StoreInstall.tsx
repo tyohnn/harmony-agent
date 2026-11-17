@@ -13,6 +13,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { installStoreAppAction } from "@/app/(app)/_lib/appActions";
 import { paths } from "@/lib/paths";
 import type { StoreAppView } from "@/lib/store";
+import { startConnection } from "@/components/apps/AppConnection";
 
 /**
  * 스토어 앱의 「추가」 · 「업데이트」 창(7c-4, 2026-11-17 에 권한 탭의 동의를 머리의 「추가」 창으로 옮겼다). 요청하는 권한마다의 동의와 「개발자에게 세션 보여 주기」(기본 꺼짐)다.
@@ -56,6 +57,14 @@ export function StoreAddDialog({ row, open, onOpenChange }: { readonly row: Stor
             if (opening)
             {
                 router.push(paths.openApp(row.listing.slug));
+
+                return;
+            }
+
+            // ⚠ 처음 추가하면 실물 Claude 처럼 곧바로 그 앱 서버의 로그인으로 간다. 로그인이 필요 없는 서버면 창구가 거절하고 추가된 채 머문다
+            if (!updating)
+            {
+                void startConnection(row.listing.slug);
             }
         });
     };
