@@ -1,7 +1,7 @@
 /**
  * 앱의 도메인. 매니페스트 · 동의 · 웹훅 · 읽기 범위 · 화면 프레임 · 호스트 다리 · MCP Events 구독 · 앱의 서버 API · 개발자 기록 · OAuth 와 자격 증명 금고의 순수 규칙을 여기서 내보낸다.
  */
-export { AppManifest, AppPermission, decodeManifest, hasPermission, PERMISSIONS, StoredManifest, validAppId, WEBHOOK_EVENTS, WebhookEvent } from "./manifest";
+export { AppManifest, AppPermission, decodeManifest, hasPermission, PERMISSIONS, RESERVED_APP_IDS, StoredManifest, validAppId, WEBHOOK_EVENTS, WebhookEvent } from "./manifest";
 export type { ManifestResult } from "./manifest";
 export { appToolName, appToolOf } from "./tools";
 export type { AppTool } from "./tools";

@@ -9,7 +9,8 @@
 --   서버의 deleteAppInstallation 은 조직 앱이면 지우려 하지 않고 false 로 답한다.
 -- ⚠ 지난 독립 스킬은 여기서 옮긴다. 스킬 하나가 조직 앱 하나이고 번호는 packages/agents 의 orgAppIdFor 와 같은 규칙이다:
 --   이름이 앱 번호로 쓰이면 그대로(숫자로 시작하면 app- 를 붙이고, 마흔 자까지), 그 조직에 같은 번호의 설치가 있으면 스킬 번호(하이픈을 뺀 것)의
---   앞 4 · 6 · 8 · 12 · 32 자를 꼬리로 붙인다. 파일 DB 는 같은 일을 열 때마다 withOrgApps 로 한다.
+--   앞 4 · 6 · 8 · 12 · 32 자를 꼬리로 붙인다. 이름이 창의 예약한 주소 이름(RESERVED_APP_IDS)이어도 꼬리를 붙인다.
+--   파일 DB 는 같은 일을 열 때마다 withOrgApps 로 한다.
 -- ⚠ 끈 줄(os.turned_off)의 옛 이름 org:<이름> 은 <앱 번호>:<이름> 으로 바꾼다. 사람이 끈 스킬이 옮긴 뒤 다시 켜지지 않게 한다.
 -- ⚠ RLS 는 그대로다(두 표 모두 모두 거절이다). 새 표는 없다.
 
@@ -23,6 +24,8 @@ declare
     picked text;
     hex text;
     tail integer;
+    -- packages/apps 의 RESERVED_APP_IDS 와 짝이다. 창의 /apps/<이름> 에 따로 선 주소라 앱 번호로 쓰지 않는다
+    reserved text[] := array['connections', 'connectors', 'defaults', 'installed', 'mine', 'open', 'org', 'review', 'skills', 'store'];
 begin
     for row in select id, tenant_id, name, created_by, created_at, archived from os.org_skill order by created_at, id
     loop
@@ -39,6 +42,7 @@ begin
 
         if length(row.name) >= 2
             and base ~ '^[a-z][a-z0-9-]{1,39}$' and position('--' in base) = 0
+            and base <> all (reserved)
             and not exists (select 1 from os.app_installation where tenant_id = row.tenant_id and app_id = base) then
             picked := base;
         end if;

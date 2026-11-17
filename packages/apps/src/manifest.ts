@@ -93,8 +93,17 @@ export type ManifestResult =
 
 const ID = /^[a-z][a-z0-9-]{1,39}$/;
 
-/** 앱 번호로 쓸 수 있는가. 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 쓰며 하이픈을 겹쳐 쓰지 않는다. 팀 템플릿의 필요한 앱도 이 규칙을 따른다 */
-export const validAppId = (id: string): boolean => ID.test(id) && !id.includes("--");
+/**
+ * 앱 번호로 쓰지 못하는 이름(2026-11-17). 창의 `/apps/<이름>` 에 따로 선 주소들이다. 스토어 앱의 상세가 `/apps/<앱 번호>` 라서
+ * 이 이름의 앱이 게시되면 그 상세를 열 수 없다.
+ *
+ * ⚠ 창(`apps/shell/src/app/(app)/apps/`)에 정적 경로를 더하면 이 목록에도 더한다. 창의 `reservedAppIds.test.ts` 가 폴더와 견준다.
+ * ⚠ 옛 주소로 남은 이름(`connections`)도 리디렉션이 가로채므로 둔다.
+ */
+export const RESERVED_APP_IDS: ReadonlyArray<string> = ["connections", "connectors", "defaults", "installed", "mine", "open", "org", "review", "skills", "store"];
+
+/** 앱 번호로 쓸 수 있는가. 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 쓰며 하이픈을 겹쳐 쓰지 않고, 창의 예약한 주소 이름(`RESERVED_APP_IDS`)이 아니다. 팀 템플릿의 필요한 앱도 이 규칙을 따른다 */
+export const validAppId = (id: string): boolean => ID.test(id) && !id.includes("--") && !RESERVED_APP_IDS.includes(id);
 
 const WEB = /^https?:\/\/[^\s/]+/;
 
@@ -116,6 +125,11 @@ export const decodeManifest = (input: unknown): ManifestResult =>
     }
 
     const manifest = decoded.value;
+
+    if (RESERVED_APP_IDS.includes(manifest.id))
+    {
+        return { ok: false, reason: `「${manifest.id}」은 앱 화면의 주소에 쓰는 이름이라 앱 번호로 쓸 수 없어요. 다른 번호를 적어 주세요.` };
+    }
 
     if (!validAppId(manifest.id))
     {

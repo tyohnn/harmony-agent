@@ -18,6 +18,12 @@ describe("조직 앱의 번호", () =>
         expect(orgAppIdFor("notion", "3f9a1c2b-0000-4000-8000-000000000000", ["notion"])).toBe("notion-3f9a");
     });
 
+    it("이름이 창의 예약한 주소 이름(mine · review …)이면 쓰인 것처럼 꼬리를 붙인다 — /apps/<이름> 의 다른 화면과 겹치지 않게", () =>
+    {
+        expect(orgAppIdFor("mine", "3f9a1c2b-0000", [])).toBe("mine-3f9a");
+        expect(orgAppIdFor("review", "3f9a1c2b-0000", [])).toBe("review-3f9a");
+    });
+
     it("꼬리를 붙인 번호도 쓰였으면 꼬리를 늘린다 — 같은 조직 안에서 앱 번호는 하나다", () =>
     {
         expect(orgAppIdFor("notion", "3f9a1c2b-0000-4000-8000-000000000000", ["notion", "notion-3f9a"])).toBe("notion-3f9a1c");
