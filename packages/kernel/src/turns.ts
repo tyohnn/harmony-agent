@@ -69,6 +69,8 @@ export interface OutgoingMessage
     readonly inbound?: ChannelInbound;
     /** 앱 화면의 댓글에서 에이전트를 멘션한 말이면 그 스레드(2b, `widget-comments.ts`) */
     readonly comment?: CommentOrigin;
+    /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 창은 말풍선 대신 한 줄로 세운다 */
+    readonly wake?: true;
 }
 
 /** 말을 보낸 사람. 창의 사람이 보낸 메시지에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 턴은 사람이 시작하지 않았다) */
@@ -89,6 +91,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         ...(by === undefined ? {} : { by }),
         ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
         ...(message.comment === undefined ? {} : { comment: message.comment }),
+        ...(message.wake === true ? { wake: true as const } : {}),
     };
 };
 
@@ -443,6 +446,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.by === undefined ? {} : { by: item.by }),
         ...(item.inbound === undefined ? {} : { inbound: item.inbound }),
         ...(item.comment === undefined ? {} : { comment: item.comment }),
+        ...(item.wake === true ? { wake: true as const } : {}),
     } as const;
 
     // ⚠ 워크플로가 실행되는 턴의 대기열은 DB 에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다

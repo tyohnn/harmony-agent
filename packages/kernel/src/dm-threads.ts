@@ -172,7 +172,7 @@ export const openOwnDmThreads = async (dmId: string, config: KernelConfig): Prom
 
 /** DM 이 쉬고 있고 대기열이 비었고 전하지 않은 알림이 있으면 실행한다 */
 const wakeIfIdle = async (dm: LiveSession, config: KernelConfig): Promise<boolean> =>
-    dm.turn === undefined && dm.queue.length === 0 && dmPendingNotes(dm.events.map((timed) => timed.event)).length > 0 && (await sendMessage(dm.id, { text: DM_WAKE_TEXT }, config)) === "sent";
+    dm.turn === undefined && dm.queue.length === 0 && dmPendingNotes(dm.events.map((timed) => timed.event)).length > 0 && (await sendMessage(dm.id, { text: DM_WAKE_TEXT, wake: true }, config)) === "sent";
 
 /** DM 에 끝난 스레드의 알림을 붙인다. `wake` 면 쉬던 DM 을 실행한다 */
 const noteToDm = async (thread: SessionRecord, note: { readonly agent: string; readonly result?: string; readonly by?: string; readonly ending?: ReturnType<typeof noteEnding> }, wake: boolean, config: KernelConfig): Promise<boolean> =>

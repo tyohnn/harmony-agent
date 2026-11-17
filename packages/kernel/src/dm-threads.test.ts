@@ -217,6 +217,7 @@ describe("DM 스레드의 끝", () =>
 
         expect(events.find((event) => event.kind === "channel.noted")).toMatchObject({ threadId: id, title: "표지 고쳐 줘", result: "표지를 고쳤어요", reply: "고쳤어요" });
         expect(events.filter((event) => event.kind === "user.said").map((event) => event.kind === "user.said" && event.text)).toEqual(["안녕", DM_WAKE_TEXT]);
+        expect(events.find((event) => event.kind === "user.said" && event.text === DM_WAKE_TEXT)).toMatchObject({ wake: true });
         expect((await dmThreadsOf(dm, jisu))?.find((thread) => thread.id === id)?.done).toBe(true);
     });
 

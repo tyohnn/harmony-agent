@@ -44,6 +44,8 @@ export interface PreparedMessage
     readonly inbound?: ChannelInbound;
     /** 앱 화면의 댓글에서 에이전트를 멘션한 말이면 그 스레드(2b) */
     readonly comment?: CommentOrigin;
+    /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17) */
+    readonly wake?: true;
 }
 
 export interface QueuedItem extends PreparedMessage

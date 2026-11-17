@@ -240,7 +240,7 @@ describe("스레드가 끝났다는 알림", () =>
         const briefed = events.find((event) => event.kind === "channel.briefed");
 
         expect(events.map((event) => event.kind).slice(0, 2)).toEqual(["channel.noted", "user.said"]);
-        expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, options: { model: "opus-5.5" } });
+        expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, wake: true, options: { model: "opus-5.5" } });
         expect(briefed?.kind === "channel.briefed" ? briefed.text : "").toContain("- 14:00 [가을 카피 초안](/teams/t?thread=m3) · 카피\n  - 마지막 답: 썼어요.");
     });
 
