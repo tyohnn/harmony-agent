@@ -392,8 +392,7 @@ describe("세션 화면 상태", () =>
 
     it("끝난 스레드의 알림으로 실행한 말(wake)은 말풍선이 아니라 「끝난 스레드를 보고 다시 실행했어요」 한 줄로 서고, 턴은 실행되는 중이다", () =>
     {
-        const finished: SessionEvent = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage };
-        const view = fold([started, said, finished, { kind: "user.said", text: "스레드의 차례가 끝났다는 알림이 왔다.", wake: true }]);
+        const view = fold([started, said, { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage }, { kind: "user.said", text: "스레드의 차례가 끝났다는 알림이 왔다.", wake: true }]);
 
         expect(view.status).toBe("running");
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "wake:1", text: "끝난 스레드를 보고 다시 실행했어요" });
