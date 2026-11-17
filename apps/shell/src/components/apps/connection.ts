@@ -59,12 +59,12 @@ export interface ConnectionCopy
 
 export const CONNECTION_LABELS = {
     connect: "연결하기",
-    reconnect: "다시 연결하기",
+    reconnect: "다시 연결",
     disconnect: "연결 끊기",
     stepUp: "권한 더 받기",
     connected: "연결됨",
     notConnected: "연결 안 됨",
-    needsReconnect: "다시 연결 필요",
+    needsReconnect: "로그인 만료",
     loadFailed: "연결 상태를 읽지 못했어요.",
     key: "API 키 넣기",
     changeKey: "API 키 바꾸기",
@@ -76,7 +76,7 @@ export const CONNECTION_LABELS = {
 
 const REASONS: Readonly<Record<string, string>> = {
     revoked: "연결이 끊겼어요.",
-    expired: "연결이 끝났어요.",
+    expired: "연결이 만료됐어요. 다시 연결하면 다시 인증해요.",
     "server-changed": "앱 주소가 바뀌었어요.",
     unreadable: "저장한 연결 정보를 읽지 못했어요.",
 };

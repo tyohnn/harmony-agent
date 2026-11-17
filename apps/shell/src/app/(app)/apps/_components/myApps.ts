@@ -11,7 +11,7 @@ import { hostOf } from "./appMeta";
  * ⚠ 줄의 회색 글은 「무엇이 들었나 · 출처」다. 무엇이 들었나는 커넥터가 있는지와 스킬의 수로 정하고(`contentOf`), 출처는 스토어 앱이면 만든 곳의 이름,
  *    조직 앱이면 「우리 조직」(내가 만들었으면 「내가 만듦」), 커넥터면 「기본 제공」 · 「내 커넥터」, 붙여 넣은 앱이면 서버의 호스트다.
  * ⚠ 커넥터를 이은 조직 앱은 설치한 앱의 목록(`GET /api/apps`)에도 선다. 같은 번호는 조직 앱의 줄 하나로 접고, 설치한 줄의 연결 · 로고를 그 줄에 붙인다.
- * ⚠ 줄마다 형편(`Standing`)이 있다. 연결이 끝났으면 「확인이 필요해요」, 연결하지 않았으면 「꺼짐」, 나머지는 「켜짐」이다.
+ * ⚠ 줄마다 형편(`Standing`)이 있다. 연결이 끝났으면 「확인이 필요해요」, 연결하지 않았으면 「비활성화」, 나머지는 「활성화」다.
  */
 export type AppContent = "connector" | "skills" | "both" | "none";
 
@@ -65,8 +65,8 @@ export const orgAppSubtitle = (skills: number): string => joined(["조직 앱", 
 export type Standing = "attention" | "on" | "off";
 
 /**
- * 줄의 형편. 커넥터가 없거나 지켜지지 않는 앱(연결할 것이 없다) · 연결 상태를 읽지 못한 앱은 켜짐이다.
- * 연결이 끝났으면(다시 연결해야 하면) 확인이 필요하고, 아직 연결하지 않았으면 꺼짐이다.
+ * 줄의 형편. 커넥터가 없거나 지켜지지 않는 앱(연결할 것이 없다) · 연결 상태를 읽지 못한 앱은 활성화이다.
+ * 연결이 끝났으면(다시 연결해야 하면) 확인이 필요하고, 아직 연결하지 않았으면 비활성화이다.
  */
 export const standingOf = (connector: boolean, info: Pick<ConnectionInfo, "state" | "protected"> | undefined): Standing =>
 {
@@ -120,7 +120,7 @@ export const installedSource = (app: Pick<InstalledApp, "id" | "kind" | "server"
 
 const VERIFIED: ReadonlyArray<InstalledApp["kind"]> = ["connector", "listing", "version"];
 
-/** 차례: 확인이 필요한 줄 → 켜짐 → 꺼짐. 같은 형편에서는 이름의 가나다(알파벳) 차례다(실물 Claude 의 플러그인 목록) */
+/** 차례: 확인이 필요한 줄 → 활성화 → 비활성화. 같은 형편에서는 이름의 가나다(알파벳) 차례다(실물 Claude 의 플러그인 목록) */
 const RANK: Readonly<Record<Standing, number>> = { attention: 0, on: 1, off: 2 };
 
 export const byName = (a: { readonly name: string }, b: { readonly name: string }): number => a.name.localeCompare(b.name, "ko");
@@ -182,7 +182,7 @@ export const overflowLine = (names: ReadonlyArray<string>, named = 3): string | 
     return names.length <= named ? shown : `${shown} 외 ${names.length - named}개`;
 };
 
-/** 「내 앱」 모두 보기의 묶음: 확인이 필요해요 · 켜짐(커넥터만인 앱 · 다른 앱) · 꺼짐 */
+/** 「내 앱」 모두 보기의 묶음: 확인이 필요해요 · 활성화(커넥터만인 앱 · 다른 앱) · 비활성화 */
 export interface MyAppSections<R>
 {
     readonly attention: ReadonlyArray<R>;
@@ -210,7 +210,7 @@ export const sourceHintsOf = (
 
 /**
  * 줄의 오른쪽에 서는 것(2026-11-17, 실물 Claude 의 줄). 할 일이 있는 줄에만 배지 하나와 단추 하나가 선다:
- * 확인이 필요해요는 「로그인 만료」와 「다시 연결」, 꺼짐은 「연결하기」. 단추는 로그인(OAuth)으로 연결하고, 키만 받는 앱이면 API 키 창을 연다.
+ * 확인이 필요해요는 「로그인 만료」와 「다시 연결」, 비활성화은 「연결하기」. 단추는 로그인(OAuth)으로 연결하고, 키만 받는 앱이면 API 키 창을 연다.
  * 「API 키 넣기」 · 「API 키 바꾸기」와 「연결 끊기」는 `···` 에 선다. 조직 전체 연결을 맺고 끊을 수 없는 사람에게는 단추도 메뉴도 서지 않는다.
  */
 export interface RowAction

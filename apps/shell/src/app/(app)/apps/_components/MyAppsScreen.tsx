@@ -22,9 +22,9 @@ import { filterRows, myAppRows, myAppSections, sourceHintsOf } from "./myApps";
 /**
  * 「내 앱」 모두 보기(2026-11-17, `/apps/mine`, 실물 Claude 의 Your plugins). 「← 앱」 · 제목 · 위 줄이 위에 붙어 있고 줄만 굴러간다(`ScreenFrame` 의 `sticky`).
  *
- * - 「확인이 필요해요」: 연결이 끝난 앱. 강조한 둥근 줄에 형편의 배지와 「다시 연결하기」가 선다. 없으면 묶음이 서지 않는다.
- * - 「켜짐」: 커넥터만 든 연결된 앱(「커넥터」)과 나머지 쓸 수 있는 앱(「다른 앱」: 커넥터와 스킬 · 스킬 · 조직 앱)의 두 작은 묶음이다.
- * - 「꺼짐」: 설치했지만 아직 연결하지 않아 쓸 수 없는 앱. 줄마다 「연결하기」가 선다.
+ * - 「확인이 필요해요」: 연결이 끝난 앱. 강조한 둥근 줄에 형편의 배지와 「다시 연결」가 선다. 없으면 묶음이 서지 않는다.
+ * - 「활성화」: 커넥터만 든 연결된 앱(「커넥터」)과 나머지 쓸 수 있는 앱(「다른 앱」: 커넥터와 스킬 · 스킬 · 조직 앱)의 두 작은 묶음이다.
+ * - 「비활성화」: 설치했지만 아직 연결하지 않아 쓸 수 없는 앱. 줄마다 「연결하기」가 선다.
  * - 「내 연결」(커넥터 표 · 앱 연결)과 스킬의 심사 대기는 제목 옆 `···` 에서 제 화면(`/apps/connections` · `/apps/review`)으로 간다.
  *
  * ⚠ 칩과 검색은 모든 묶음을 함께 거른다. 묶음들은 「설치한 앱」 한 영역에 들어 e2e 와 화면 읽기가 한 자리에서 찾는다.
@@ -66,12 +66,12 @@ function Installed({ data, params }: { readonly data: MyAppsData; readonly param
             {sections.connectors.length + sections.others.length === 0
                 ? null
                 : (
-                    <AppsSection title="켜짐">
-                        {sections.connectors.length === 0 ? null : <Group title="커넥터"><MyAppList label="켜진 커넥터" rows={sections.connectors} /></Group>}
-                        {sections.others.length === 0 ? null : <Group title="다른 앱"><MyAppList label="켜진 다른 앱" rows={sections.others} /></Group>}
+                    <AppsSection title="활성화">
+                        {sections.connectors.length === 0 ? null : <Group title="커넥터"><MyAppList label="활성화된 커넥터" rows={sections.connectors} /></Group>}
+                        {sections.others.length === 0 ? null : <Group title="다른 앱"><MyAppList label="활성화된 다른 앱" rows={sections.others} /></Group>}
                     </AppsSection>
                 )}
-            {sections.off.length === 0 ? null : <AppsSection title="꺼짐"><MyAppList label="꺼진 앱" rows={sections.off} /></AppsSection>}
+            {sections.off.length === 0 ? null : <AppsSection title="비활성화"><MyAppList label="비활성화된 앱" rows={sections.off} /></AppsSection>}
         </section>
     );
 }
@@ -93,7 +93,7 @@ export function MyAppsPending()
 {
     return (
         <ScreenFrame title="내 앱" back={BACK} actions={<AppsMenu />} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
-            <AppsSection title="켜짐"><ul aria-busy className="flex flex-col"><PendingFlatRows /></ul></AppsSection>
+            <AppsSection title="활성화"><ul aria-busy className="flex flex-col"><PendingFlatRows /></ul></AppsSection>
         </ScreenFrame>
     );
 }

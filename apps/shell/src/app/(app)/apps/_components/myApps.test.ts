@@ -55,7 +55,7 @@ describe("앱이 무엇을 담았나", () =>
 
 describe("앱의 형편", () =>
 {
-    it("연결이 끝났으면 확인이 필요하고, 연결하지 않았으면 꺼짐이며, 커넥터가 없거나 지켜지지 않거나 읽지 못했으면 켜짐이다", () =>
+    it("연결이 끝났으면 확인이 필요하고, 연결하지 않았으면 비활성화이며, 커넥터가 없거나 지켜지지 않거나 읽지 못했으면 활성화이다", () =>
     {
         expect(standingOf(true, EXPIRED)).toBe("attention");
         expect(standingOf(true, NOT_YET)).toBe("off");
@@ -68,7 +68,7 @@ describe("앱의 형편", () =>
 
 describe("내 앱의 줄", () =>
 {
-    it("확인이 필요한 줄이 먼저 서고 켜짐 · 꺼짐이 뒤따르며, 같은 형편에서는 이름의 차례다. 커넥터를 이은 조직 앱은 설치한 줄과 한 줄로 접힌다", () =>
+    it("확인이 필요한 줄이 먼저 서고 활성화 · 비활성화이 뒤따르며, 같은 형편에서는 이름의 차례다. 커넥터를 이은 조직 앱은 설치한 줄과 한 줄로 접힌다", () =>
     {
         const rows = myAppRows(
             [installed("notion", "connector", { connection: CONNECTED }), installed("brief", "org", { connection: CONNECTED }), installed("stripe", "connector", { connection: EXPIRED }), installed("todo", "pasted", { connection: NOT_YET })],
@@ -99,7 +99,7 @@ describe("내 앱의 줄", () =>
         expect(rows.filter((row) => row.verified).map((row) => row.id)).toEqual(["cards", "mine", "notion"]);
     });
 
-    it("칩과 이름 검색으로 거르고, 모두 보기는 확인이 필요해요 · 켜진 커넥터 · 켜진 다른 앱 · 꺼짐으로 묶는다", () =>
+    it("칩과 이름 검색으로 거르고, 모두 보기는 확인이 필요해요 · 활성화된 커넥터 · 활성화된 다른 앱 · 비활성화로 묶는다", () =>
     {
         const rows = myAppRows(
             [installed("notion", "connector", { connection: CONNECTED }), installed("cards", "listing", { skills: 2, connection: CONNECTED }), installed("stripe", "connector", { connection: EXPIRED }), installed("linear", "connector", { connection: NOT_YET })],
@@ -121,7 +121,7 @@ describe("내 앱의 줄", () =>
         expect(overflowLine([])).toBeUndefined();
     });
 
-    it("할 일이 있는 줄에만 배지와 단추 하나가 선다: 만료는 「로그인 만료」와 「다시 연결」, 꺼짐은 「연결하기」, 키만 받으면 키 창이다", () =>
+    it("할 일이 있는 줄에만 배지와 단추 하나가 선다: 만료는 「로그인 만료」와 「다시 연결」, 비활성화은 「연결하기」, 키만 받으면 키 창이다", () =>
     {
         expect(rowActionOf("attention", EXPIRED)).toEqual({ badge: "로그인 만료", button: { label: "다시 연결", via: "oauth" }, disconnect: false });
         expect(rowActionOf("off", NOT_YET)).toEqual({ button: { label: "연결하기", via: "oauth" }, disconnect: false });
@@ -129,7 +129,7 @@ describe("내 앱의 줄", () =>
         expect(rowActionOf("off", { ...NOT_YET, methods: ["oauth", "api_key"] })).toEqual({ button: { label: "연결하기", via: "oauth" }, keyLabel: "API 키 넣기", disconnect: false });
     });
 
-    it("켜진 줄은 단추 없이 `···` 에 연결 끊기와 키 바꾸기만 서고, 맺고 끊을 수 없는 사람에게는 배지만 남는다", () =>
+    it("활성화된 줄은 단추 없이 `···` 에 연결 끊기와 키 바꾸기만 서고, 맺고 끊을 수 없는 사람에게는 배지만 남는다", () =>
     {
         expect(rowActionOf("on", CONNECTED)).toEqual({ disconnect: true });
         expect(rowActionOf("on", { ...CONNECTED, method: "api_key", methods: ["api_key"] })).toEqual({ keyLabel: "API 키 바꾸기", disconnect: true });

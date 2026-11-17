@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Schema } from "effect";
 
 import { Badge } from "@os-playground/ui/components/badge";
+import { Check } from "@os-playground/ui/icons";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Field, FieldLabel } from "@os-playground/ui/components/field";
@@ -17,7 +18,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
 
 /**
- * 앱 하나의 OAuth 연결(7b-2). 연결 상태의 배지와 「연결하기」 · 「다시 연결하기」 · 「연결 끊기」 단추 하나. 앱 목록(`/apps`)과 대화 안의
+ * 앱 하나의 OAuth 연결(7b-2). 연결 상태의 배지와 「연결하기」 · 「다시 연결」 · 「연결 끊기」 단추 하나. 앱 목록(`/apps`)과 대화 안의
  * 앱 화면이 띄우지 못한 자리에 끼워 쓴다.
  *
  * ⚠ 「연결하기」는 사람의 브라우저를 인가 서버로 보낸다. 동의하면 콜백을 지나 지금 주소로 돌아오고, 주소에 `app-connect` 가 붙는다.
@@ -181,7 +182,7 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
     return (
         <span data-slot="app-connection" className="flex flex-wrap items-center gap-2">
             {label === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{label}</span>}
-            {bare === true ? null : <Badge variant={copy.tone}>{copy.badge}</Badge>}
+            {bare === true ? null : <Badge variant={copy.tone}>{copy.badge === CONNECTION_LABELS.connected ? <Check aria-hidden /> : null}{copy.badge}</Badge>}
             {bare === true || copy.note === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{copy.note}</span>}
             {copy.stepUpLabel === undefined
                 ? null

@@ -58,7 +58,7 @@ const stats = async (request: APIRequestContext): Promise<{ readonly authorized:
     (await request.get(`${SAMPLE_APP_URL}/oauth/test/stats`)).json();
 
 /** 앱 화면이 띄우지 못한 자리의 길로 「내 연결」에 가서 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 「내 연결」로 돌아오고, 세션으로 돌아간다 */
-const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결하기", widget = 0): Promise<void> =>
+const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결", widget = 0): Promise<void> =>
 {
     const sessionPath = new URL(page.url()).pathname;
 
@@ -124,8 +124,8 @@ test.describe("앱 연결", () =>
             // 인가 서버가 토큰을 모두 철회하면 갱신이 거절되어 다시 연결해야 하고, 다시 연결하면 돌아온다
             await request.post(`${SAMPLE_APP_URL}/oauth/test/revoke`);
             await page.reload();
-            await expect(widgets(page).nth(0).locator('[data-slot="app-connection"]')).toContainText("다시 연결 필요");
-            await connectFromWidget(page, "다시 연결하기");
+            await expect(widgets(page).nth(0).locator('[data-slot="app-connection"]')).toContainText("로그인 만료");
+            await connectFromWidget(page, "다시 연결");
             await expect(viewOf(widgets(page).nth(0)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
             // 내 연결은 조직 전체 연결이 아니다. 설치한 앱의 카드는 조직 전체 연결이 없다고 보이고, 비공개 팀의 연결도 따로 맺어야 한다
