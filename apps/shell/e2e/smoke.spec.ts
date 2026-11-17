@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { composer, expectCurrentOrg, IDLE, openProjectWithTeam } from "./helpers";
+import { composer, expectCurrentOrg, IDLE, openHarmony, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -9,10 +9,10 @@ import { SAMPLE_APP_URL } from "./ports";
  */
 test.describe("창", () =>
 {
-    test("뿌리 주소로 오면 하모니와의 DM 으로 가고, 사이드바 머리의 조직 이름 아래 프로젝트 카드만 서며 입력칸이 서고, 아이콘 줄의 「홈」이 다시 하모니와의 DM 으로 간다", async ({ page }) =>
+    test("뿌리 주소로 오면 마지막 프로젝트(프로젝트가 없으면 하모니와의 DM)로 가고, 사이드바 머리의 조직 이름 아래 프로젝트 카드만 서며 입력칸이 서고, 아이콘 줄의 「홈」이 다시 그리로 간다", async ({ page }) =>
     {
-        // ⚠ 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 메시지를 보낼 화면이다(`sessionsLanding`). 시드의 DB 에 따라 둘 가운데 하나다
-        const landed = /\/sessions(\/[0-9a-f-]{36})?$/;
+        // ⚠ 세션이 가장 최근에 움직인 프로젝트, 프로젝트가 없으면 하모니와의 DM 이다(`sessionsLanding`). DB 에 쌓인 것에 따라 셋 가운데 하나다
+        const landed = /\/(projects\/[0-9a-f-]{36}|sessions(\/[0-9a-f-]{36})?)$/;
 
         await page.goto("/");
 
@@ -54,7 +54,7 @@ test.describe("창", () =>
 
     test("모델 메뉴는 모델 넷과 노력 · 더 많은 모델을 보이고, 선택한 것이 단추에 선다", async ({ page }) =>
     {
-        await page.goto("/sessions");
+        await openHarmony(page);
         await page.getByRole("button", { name: "모델과 노력" }).click();
 
         for (const label of ["Opus 5.5", "Fable 5.1", "Sonnet 5.5", "Haiku 5.5", "노력", "더 많은 모델"])
@@ -76,7 +76,7 @@ test.describe("창", () =>
         // ⚠ 배포 목록 · 받는 이는 서버가 읽어 넘기므로 늦게 오지 않는다. 대신 열어 둔 채로 셸의 신호가 서버를 다시 그리게 해도(`router.refresh()`) 입력칸이 서 있는지 본다
         const name = `다시 그리기 ${crypto.randomUUID().slice(0, 8)}`;
 
-        await page.goto("/sessions");
+        await openHarmony(page);
 
         const trigger = page.getByRole("button", { name: "모델과 노력" });
 
@@ -110,7 +110,7 @@ test.describe("창", () =>
             await expect(page.getByRole("menuitem", { name: /커넥터 둘러보기/ })).toBeVisible();
         };
 
-        await page.goto("/sessions");
+        await openHarmony(page);
         await page.getByRole("button", { name: "첨부와 도구" }).click();
         await expect(page.getByRole("menuitem", { name: /파일 또는 사진 추가/ })).toBeVisible();
         await expect(page.getByRole("menuitem", { name: /^스킬/ })).toBeVisible();
@@ -133,7 +133,7 @@ test.describe("창", () =>
 
     test("검색 창은 유형 탭 · 최근 항목 · 작업 · 키 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 하모니에게 첫 메시지를 보낼 화면으로 간다", async ({ page }) =>
     {
-        await page.goto("/sessions");
+        await openHarmony(page);
         await page.getByRole("button", { name: "찾기", exact: true }).click();
 
         const dialog = page.getByRole("dialog");

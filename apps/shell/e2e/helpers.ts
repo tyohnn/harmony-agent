@@ -71,6 +71,21 @@ export const driveReady = async (page: Page): Promise<void> =>
 };
 
 /**
+ * 하모니에게 첫 메시지를 보낼 화면(`/sessions?instance=<하모니>`)을 연다. 받는 이 없이 연 `/sessions`(「홈」)는 마지막 프로젝트로 가므로(2026-11-17),
+ * 입력칸 자체를 재는 테스트는 받는 이를 주소에 적어 이 화면에 머문다.
+ */
+export const openHarmony = async (page: Page): Promise<string> =>
+{
+    const instances = await (await page.request.get("/api/instances")).json() as ReadonlyArray<{ readonly id: string; readonly harmony?: boolean }>;
+    const harmony = instances.find((instance) => instance.harmony === true)?.id ?? "";
+
+    await page.goto(`/sessions?instance=${harmony}`);
+    await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", harmony);
+
+    return harmony;
+};
+
+/**
  * 새 배포 하나와의 DM 을 첫 메시지를 보낼 화면(`/sessions?instance=`)에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
  * 테스트마다 새 배포를 세워야 다른 실행의 DM 과 섞이지 않는다.
  */

@@ -185,15 +185,17 @@ export const projectCards = (input: {
 };
 
 /**
- * 받는 이 없이 연 `/sessions` 가 갈 주소(2026-11-10). 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 메시지를 보낼 화면(`?instance=`)이다.
- * 주소가 이미 받는 이(`?instance=`)를 가리키거나 하모니가 목록에 없으면 `undefined` 로, 그 화면에 그대로 둔다.
- * 검색 창의 「작성」이 적던 글을 들고 왔으면(`drafting`) DM 세션이 있어도 첫 메시지 화면으로 보낸다. 그 글은 첫 메시지 화면의 입력칸만 받는다(`lib/draft.ts`).
+ * 받는 이 없이 연 `/sessions`(아이콘 줄의 「홈」)가 갈 주소. 세션이 가장 최근에 움직인 프로젝트로 가고, 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트다(2026-11-17).
+ * 프로젝트가 하나도 없을 때만 하모니와의 DM 세션, 없으면 하모니에게 첫 메시지를 보낼 화면(`?instance=`)이다(2026-11-10).
+ * 주소가 이미 받는 이(`?instance=`)를 가리키면 `undefined` 로, 그 화면에 그대로 둔다.
+ * 검색 창의 「작성」이 적던 글을 들고 왔으면(`drafting`) 하모니에게 첫 메시지를 보낼 화면으로 보낸다. 그 글은 첫 메시지 화면의 입력칸만 받는다(`lib/draft.ts`).
  *
- * ⚠ DM 은 그 배포와 나의 DM 세션(`dm`)만 본다. DM 전에 하모니와 연 세션 · 채널 세션으로는 가지 않는다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
+ * ⚠ 프로젝트는 서버가 호출한 사람이 볼 수 있는 것만 준다. 목록에 없는 프로젝트의 세션으로는 가지 않는다.
+ * ⚠ DM 은 그 배포와 나의 DM 세션(`dm`)만 본다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
  */
 export const sessionsLanding = (
     instance: string | null,
-    input: { readonly deployments: ReadonlyArray<DeploymentLite>; readonly sessions: ReadonlyArray<SessionLite> },
+    input: { readonly deployments: ReadonlyArray<DeploymentLite>; readonly sessions: ReadonlyArray<SessionLite>; readonly projects?: ReadonlyArray<{ readonly id: string }> },
     options: { readonly drafting?: boolean } = {},
 ): string | undefined =>
 {
@@ -204,6 +206,22 @@ export const sessionsLanding = (
 
     const harmony = input.deployments.find((deployment) => deployment.harmony === true);
 
+    if (options.drafting === true)
+    {
+        return harmony === undefined ? undefined : paths.sessionsAs(harmony.id);
+    }
+
+    const known = new Set((input.projects ?? []).map((project) => project.id));
+    const latest = input.sessions
+        .filter((session) => session.projectId !== undefined && known.has(session.projectId))
+        .reduce<SessionLite | undefined>((best, session) => (best === undefined || (session.updatedAt ?? "") > (best.updatedAt ?? "") ? session : best), undefined);
+    const project = latest?.projectId ?? input.projects?.[0]?.id;
+
+    if (project !== undefined)
+    {
+        return paths.project(project);
+    }
+
     if (harmony === undefined)
     {
         return undefined;
@@ -211,7 +229,7 @@ export const sessionsLanding = (
 
     const dm = input.sessions.find((session) => session.dm === true && session.instanceId === harmony.id);
 
-    return dm === undefined || options.drafting === true ? paths.sessionsAs(harmony.id) : paths.session(dm.id);
+    return dm === undefined ? paths.sessionsAs(harmony.id) : paths.session(dm.id);
 };
 
 /** 승인을 기다리는 세션의 수(스레드도 센다). 「내 활동」 배지의 한 몫이다 */

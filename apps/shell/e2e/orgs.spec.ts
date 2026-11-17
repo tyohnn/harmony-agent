@@ -87,7 +87,8 @@ test.describe("두 조직", () =>
         // Playground 로 바꾸면 이웃 조직의 것이 목록에서 빠지고 상세는 없는 것이다
         await switchOrg(page, PLAYGROUND.name);
 
-        await expect(page).toHaveURL(/\/sessions$/);
+        // ⚠ 조직을 바꾸면 「홈」으로 가고, 「홈」은 그 조직의 마지막 프로젝트(없으면 하모니와의 DM)다(2026-11-17)
+        await expect(page).toHaveURL(/\/(projects\/[0-9a-f-]{36}|sessions(\/[0-9a-f-]{36})?)$/);
         await expectCurrentOrg(page, PLAYGROUND.name);
         expect(await ids(request, "/api/teams")).not.toContain(team.id);
         expect((await request.get(`/api/teams/${team.id}`)).status()).toBe(404);

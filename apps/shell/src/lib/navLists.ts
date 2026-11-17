@@ -87,5 +87,8 @@ export const navListsOf = (bodies: { readonly sessions: unknown; readonly projec
     deployments: listOf(bodies.deployments, isDeployment),
 });
 
-/** 세션 목록 창구(`GET /api/sessions`)의 몸에서 세션 줄을 거른다. 받는 이 없이 연 `/sessions` 가 하모니와의 DM 을 찾을 때 쓴다(`sessionsLanding`) */
+/** 세션 목록 창구(`GET /api/sessions`)의 몸에서 세션 줄을 거른다. 받는 이 없이 연 `/sessions` 가 마지막 프로젝트와 하모니와의 DM 을 찾을 때 쓴다(`sessionsLanding`) */
 export const navSessionsOf = (body: unknown): ReadonlyArray<NavSession> => listOf(body, isSession);
+
+/** 프로젝트 목록 창구(`GET /api/projects`)의 몸에서 프로젝트 줄을 거른다. 받는 이 없이 연 `/sessions` 가 마지막 프로젝트를 찾을 때 쓴다(`sessionsLanding`) */
+export const navProjectsOf = (body: unknown): ReadonlyArray<NavProject> => listOf(body, isProject);

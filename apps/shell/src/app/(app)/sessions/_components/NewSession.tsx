@@ -27,7 +27,7 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  *
  * ⚠ 세션 화면과 같은 입력칸이다. 모델 · 노력 · 권한 방식 · 첨부 · 멘션(`@`)을 여기서도 선택한다.
  * ⚠ **받는 이는 늘 배포다(2026-11-08).** 배포 없이 여는 세션은 걷었다. 처음 선택하는 받는 이는 주소의 `?instance=<번호>`, 없으면 하모니다.
- * ⚠ **받는 이 없이 연 `/sessions` 는 하모니와의 DM 으로 보낸다(2026-11-10, `sessionsLanding`).** DM 세션이 있으면 그 세션으로 가고, 없으면 이 화면에서
+ * ⚠ **받는 이 없이 연 `/sessions`(「홈」)는 세션이 가장 최근에 움직인 프로젝트로 보낸다(2026-11-17, `sessionsLanding`).** 프로젝트가 없을 때만 하모니와의 DM 으로 가고, DM 세션이 있으면 그 세션으로 가고, 없으면 이 화면에서
  *    하모니를 받는 이로 선택한다. 주소는 `?instance=` 로 바꾸지 않는다(아래 효과의 주석).
  *    선택하면 입력칸의 모델 · 노력 · 권한 방식을 정의의 값으로 채운다. DM 은 (배포, 사람)마다 하나라 이미 있으면 그 DM 에 잇는다.
  * ⚠ **받는 이는 이 화면에서 선택하지 않는다(2026-11-11).** 「누구에게」 선택는 걷었다. 받는 이는 사이드바의 「다이렉트 메시지」 줄이 주소의
@@ -44,8 +44,10 @@ export interface NewSessionData
     /** 주소의 `?instance=`. 없으면 `null` */
     readonly asked: string | null;
     readonly instances: ReadonlyArray<InstanceChoice>;
-    /** 받는 이 없이 연 화면만 싣는다. 하모니와의 DM 세션을 찾는 데 쓴다 */
+    /** 받는 이 없이 연 화면만 싣는다. 마지막 프로젝트와 하모니와의 DM 세션을 찾는 데 쓴다 */
     readonly sessions: ReadonlyArray<NavSession>;
+    /** 받는 이 없이 연 화면만 싣는다. 볼 수 있는 프로젝트다 */
+    readonly projects: ReadonlyArray<{ readonly id: string }>;
     /** 받는 이. 배포가 하나도 없으면 `undefined` */
     readonly recipient: InstanceChoice | undefined;
     /** 사람이 받는 이를 선택했는지(주소가 가리킨 배포가 있는지) */
@@ -57,7 +59,7 @@ export interface NewSessionData
 export function NewSession({ name, data }: { readonly name: Promise<string | undefined>; readonly data: NewSessionData })
 {
     const router = useRouter();
-    const { asked, instances, sessions, recipient: instance, picked, mentions, toggles: initialToggles } = data;
+    const { asked, instances, sessions, projects, recipient: instance, picked, mentions, toggles: initialToggles } = data;
     const instanceId = instance?.id ?? "";
     // ⚠ 정의의 모델 · 노력 · 권한 방식은 사람이 받는 이를 선택했을 때(주소의 `?instance=`)만 채운다. 저절로 선택한 하모니는 입력칸의 값을 그대로 둔다
     const [options, setOptions] = useState<TurnOptions>(() => (picked && instance !== undefined ? withRecipientOptions(storedOptions(), instance) : storedOptions()));
@@ -83,9 +85,9 @@ export function NewSession({ name, data }: { readonly name: Promise<string | und
 
     useEffect(() =>
     {
-        const landing = sessionsLanding(asked, { deployments: instances, sessions }, { drafting: drafting.current });
+        const landing = sessionsLanding(asked, { deployments: instances, sessions, projects }, { drafting: drafting.current });
 
-        // ⚠ 받는 이 없이 연 화면만 하모니와의 DM 으로 보낸다. 사람이 그사이 다른 화면으로 옮겼으면 끌고 가지 않는다
+        // ⚠ 받는 이 없이 연 화면만 마지막 프로젝트나 하모니와의 DM 으로 보낸다. 사람이 그사이 다른 화면으로 옮겼으면 끌고 가지 않는다
         if (landing === undefined || window.location.pathname !== paths.sessions())
         {
             return;
