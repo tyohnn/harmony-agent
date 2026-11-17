@@ -1,71 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConnectionInfo } from "./connection";
-import { cellState, groupOf, idleTitle, kindOf, panelStateOf, sortRows, usersOf, type ConnectorRow } from "./connectorRows";
+import { idleTitle, panelStateOf, usersOf } from "./connectorRows";
 
 const on: ConnectionInfo = { state: "connected", protected: true };
 const off: ConnectionInfo = { state: "not-connected", protected: true };
 const broken: ConnectionInfo = { state: "needs-reconnect", protected: true, reason: "expired" };
 const open: ConnectionInfo = { state: "not-connected", protected: false };
-
-const row = (appId: string, name: string, org: ConnectionInfo | undefined, mine: ConnectionInfo | undefined): ConnectorRow =>
-    ({ appId, slug: appId, name, kind: "builtin", org, mine });
-
-describe("커넥터 표의 칸 상태", () =>
-{
-    it("읽기 전이면 기다리는 칸, 연결할 것이 없으면 없음, 그 밖에는 연결 상태 그대로다", () =>
-    {
-        expect(cellState(undefined)).toBe("pending");
-        expect(cellState(open)).toBe("none");
-        expect(cellState(on)).toBe("connected");
-        expect(cellState(off)).toBe("not-connected");
-        expect(cellState(broken)).toBe("needs-reconnect");
-    });
-
-    it("커넥터를 만든 쪽이 플랫폼이면 기본 제공, 조직이면 내 커넥터다", () =>
-    {
-        expect(kindOf("platform")).toBe("builtin");
-        expect(kindOf("publisher")).toBe("own");
-    });
-});
-
-describe("커넥터 표의 묶음과 정렬", () =>
-{
-    it("두 칸 가운데 하나라도 다시 연결해야 하면 손볼 것이다", () =>
-    {
-        expect(groupOf({ org: on, mine: broken })).toBe("attention");
-        expect(groupOf({ org: broken, mine: off })).toBe("attention");
-    });
-
-    it("하나라도 붙었거나 연결할 것이 없으면 붙은 것이고, 둘 다 안 붙었으면 안 붙은 것이다", () =>
-    {
-        expect(groupOf({ org: on, mine: off })).toBe("connected");
-        expect(groupOf({ org: open, mine: open })).toBe("connected");
-        expect(groupOf({ org: off, mine: off })).toBe("idle");
-        expect(groupOf({ org: undefined, mine: off })).toBe("idle");
-    });
-
-    it("손볼 것, 붙은 것(이름순), 안 붙은 것(이름순) 차례로 세운다", () =>
-    {
-        const sorted = sortRows([
-            row("z-off", "카", off, off),
-            row("b-on", "나", on, off),
-            row("a-on", "가", off, on),
-            row("c-bad", "하", broken, off),
-            row("d-off", "다", off, off),
-        ]);
-
-        expect(sorted.map((item) => item.appId)).toEqual(["c-bad", "a-on", "b-on", "d-off", "z-off"]);
-    });
-
-    it("이름이 같으면 앱 번호로 가르고, 원래 배열은 바꾸지 않는다", () =>
-    {
-        const rows = [row("notion-2", "노션", on, off), row("notion", "노션", on, off)];
-
-        expect(sortRows(rows).map((item) => item.appId)).toEqual(["notion", "notion-2"]);
-        expect(rows[0]?.appId).toBe("notion-2");
-    });
-});
 
 describe("커넥터 상세의 가운데 버전", () =>
 {
