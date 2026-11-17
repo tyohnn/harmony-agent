@@ -35,7 +35,7 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                 <ConfigField label="목적" optional><Textarea rows={2} maxLength={PURPOSE_LIMIT} placeholder="예: {{company}}의 글이 검색에 잡히도록 매주 발행해요" value={shown.purpose ?? ""} onChange={(event) => onChange({ ...shown, purpose: event.target.value })} /></ConfigField>
             </ConfigSection>
 
-            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 목적 · 일정 메시지 · 템플릿 파일의 {{이름}} 부분에 들어가요.">
+            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 목적 · 일정 메시지 · 템플릿 파일의 {{이름}}에 들어가요.">
                 {shown.variables.map((variable, index) => (
                     <RowCard key={index} title={variable.label === "" ? "새 칸" : variable.label} removeLabel={`${variable.label === "" ? "새 칸" : variable.label} 제거`} readOnly={readOnly} onRemove={() => onChange({ ...shown, variables: shown.variables.filter((_, at) => at !== index) })}>
                         <div className="grid gap-3 sm:grid-cols-2">

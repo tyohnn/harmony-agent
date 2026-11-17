@@ -167,7 +167,7 @@ export const connectionIssue = (server: string): string | undefined =>
     const url = new URL(server);
     const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
 
-    return url.protocol === "https:" || (url.protocol === "http:" && local) ? undefined : "https 주소를 적어 주세요. 내 컴퓨터에서 연 OS Playground 는 http://localhost도 돼요.";
+    return url.protocol === "https:" || (url.protocol === "http:" && local) ? undefined : "https 주소를 적어 주세요. 내 컴퓨터라면 http://localhost도 돼요.";
 };
 
 /** 나눠 읽은 페이지. `from` · `to` 는 0부터 센 줄의 범위(끝은 넣지 않음)이고, `text` 끝에 다음에 할 일을 적는다 */
