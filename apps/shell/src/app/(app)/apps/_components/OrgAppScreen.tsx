@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -52,6 +53,7 @@ export function OrgAppScreenPending()
 
 export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
 {
+    const router = useRouter();
     const [archiving, setArchiving] = useState<{ readonly id: string; readonly name: string } | null>(null);
 
     if (page.kind !== "found")
@@ -59,7 +61,7 @@ export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
         return (
             <ScreenFrame title="앱" back={BACK}>
                 {page.kind === "missing"
-                    ? <EmptyState title="앱이 없어요" description="삭제됐거나 볼 수 없는 앱이에요." action={<Button nativeButton={false} render={<Link href={paths.apps()} />}>앱 보기</Button>} />
+                    ? <EmptyState title="앱을 찾을 수 없어요" action={<Button nativeButton={false} render={<Link href={paths.apps()} />}>앱 보기</Button>} />
                     : <EmptyState title="앱을 읽지 못했어요" description="새로고침해 주세요." />}
             </ScreenFrame>
         );
@@ -99,7 +101,7 @@ export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
                                             title={<Link href={paths.skill(skill.id)} className="font-medium hover:underline">{skill.name}</Link>}
                                             tags={(
                                                 <>
-                                                    {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}`}</Badge>}
+                                                    {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}개`}</Badge>}
                                                     <Badge variant="outline">{skill.current === undefined ? "승인 전" : `v${skill.current}`}</Badge>
                                                 </>
                                             )}
@@ -112,7 +114,7 @@ export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
                 </Section>
                 <Section label="커넥터"><OrgConnector detail={detail} connection={page.connection} connectors={page.connectors} /></Section>
             </div>
-            <ArchiveOrgAppDialog target={archiving} onClose={() => setArchiving(null)} leaving />
+            <ArchiveOrgAppDialog target={archiving} onClose={() => setArchiving(null)} onArchived={() => router.push(paths.apps())} />
         </ScreenFrame>
     );
 }

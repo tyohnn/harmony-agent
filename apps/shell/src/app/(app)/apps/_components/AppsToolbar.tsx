@@ -27,7 +27,7 @@ const CHIP = "inline-flex h-[var(--control-height-sm)] items-center rounded-full
 function StoreChips({ params }: { readonly params: ViewParams })
 {
     return (
-        <nav aria-label="스토어 갈래" data-slot="store-kinds" className="flex flex-wrap items-center gap-2">
+        <nav aria-label="스토어 분류" data-slot="store-kinds" className="flex flex-wrap items-center gap-2">
             {KINDS.map((entry) => (
                 <Link
                     key={entry.label}

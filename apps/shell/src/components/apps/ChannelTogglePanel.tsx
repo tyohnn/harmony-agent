@@ -85,7 +85,11 @@ export function ChannelTogglePanel({ kind, id, view }: {
             {shown === undefined
                 ? <ErrorText size="sm">목록을 불러오지 못했어요. 새로고침해 주세요.</ErrorText>
                 : shown.apps.length + shown.skills.length === 0
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">조직에 설치한 앱이 없어요.</p>
+                    ? (
+                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
+                            조직에 설치한 앱이 없어요. <Link href={paths.apps()} className="underline underline-offset-2">앱 보기</Link>
+                        </p>
+                    )
                     : (
                         <>
                             {shown.editable ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">채널의 멤버만 바꿀 수 있어요.</p>}

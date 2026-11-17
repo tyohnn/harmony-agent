@@ -40,7 +40,7 @@ test.describe("앱의 위 줄", () =>
             requestAnimationFrame(sample);
         });
 
-        const kinds = page.getByRole("navigation", { name: "스토어 갈래" });
+        const kinds = page.getByRole("navigation", { name: "스토어 분류" });
 
         for (const [kind, label] of [["커넥터", "커넥터 찾기"], ["스킬", "스킬 찾기"], ["앱", "앱 찾기"]] as const)
         {

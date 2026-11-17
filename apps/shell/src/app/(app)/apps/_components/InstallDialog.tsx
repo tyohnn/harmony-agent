@@ -100,7 +100,7 @@ export function InstallDialog({ open, onOpenChange }: { readonly open: boolean; 
                 {manifest === null
                     ? (
                         <Field>
-                            <FieldLabel htmlFor="app-manifest">매니페스트</FieldLabel>
+                            <FieldLabel htmlFor="app-manifest">앱 설명 파일</FieldLabel>
                             <Textarea id="app-manifest" rows={10} className="font-mono text-[length:var(--ui-text-sm)]" placeholder={EXAMPLE} value={text} onChange={(event) => setText(event.target.value)} />
                             <FieldDescription>앱이 알려 준 JSON을 붙여 넣어 주세요.</FieldDescription>
                         </Field>
@@ -112,7 +112,7 @@ export function InstallDialog({ open, onOpenChange }: { readonly open: boolean; 
                         ? <Button variant="ghost" onClick={() => close(false)}>닫기</Button>
                         : <Button variant="ghost" onClick={() => setManifest(null)}>뒤로</Button>}
                     {manifest === null
-                        ? <Button disabled={text.trim() === ""} onClick={review}>다음</Button>
+                        ? <Button disabled={text.trim() === ""} onClick={review}>권한 보기</Button>
                         : <Button disabled={saving} onClick={install}>설치하기</Button>}
                 </DialogFooter>
             </DialogContent>

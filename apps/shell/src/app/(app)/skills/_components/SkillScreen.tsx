@@ -93,7 +93,7 @@ export function SkillScreen({ page }: { readonly page: SkillPage })
 
     if (page.kind === "missing")
     {
-        return <EmptyState className="h-full" title="스킬이 없어요" description="삭제됐거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.apps()} />}>앱 보기</Button>} />;
+        return <EmptyState className="h-full" title="스킬을 찾을 수 없어요" action={<Button nativeButton={false} render={<Link href={paths.apps()} />}>앱 보기</Button>} />;
     }
 
     if (page.kind === "failed")

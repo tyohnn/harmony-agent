@@ -37,7 +37,7 @@ export function SkillOverviewTab({ detail, onVersions }: { readonly detail: Skil
                     ? null
                     : (
                         <p className="flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)]">
-                            <Badge variant="secondary">{`제안 ${detail.pending}`}</Badge>
+                            <Badge variant="secondary">{`제안 ${detail.pending}개`}</Badge>
                             검토할 제안이 있어요.
                             <Button variant="outline" size="sm" onClick={onVersions}>버전에서 보기</Button>
                         </p>

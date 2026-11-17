@@ -82,10 +82,12 @@ export function CreateOrgAppDialog({ open, onOpenChange }: { readonly open: bool
     );
 }
 
-/** 조직 앱 보관의 확인 창. `leaving` 이면 성공한 뒤 「앱」으로 옮겨 간다(앱의 페이지에서 보관할 때) */
-export function ArchiveOrgAppDialog({ target, onClose, leaving = false }: { readonly target: { readonly id: string; readonly name: string } | null; readonly onClose: () => void; readonly leaving?: boolean })
+/**
+ * 조직 앱 보관의 확인 창. `onArchived` 를 주면 성공한 뒤 그것을 호출하고 화면을 다시 그리지 않는다(앱의 페이지에서 보관하고 다른 화면으로 옮겨 갈 때).
+ * 주지 않으면 성공한 뒤 지금 화면을 다시 그린다(목록)
+ */
+export function ArchiveOrgAppDialog({ target, onClose, onArchived }: { readonly target: { readonly id: string; readonly name: string } | null; readonly onClose: () => void; readonly onArchived?: () => void })
 {
-    const router = useRouter();
     const [error, setError] = useState<string | null>(null);
     const [, startTransition] = useTransition();
 
@@ -94,7 +96,7 @@ export function ArchiveOrgAppDialog({ target, onClose, leaving = false }: { read
         setError(null);
         startTransition(async () =>
         {
-            const sent = await archiveOrgAppAction(id, leaving);
+            const sent = await archiveOrgAppAction(id, onArchived !== undefined);
 
             if (!sent.ok)
             {
@@ -103,10 +105,7 @@ export function ArchiveOrgAppDialog({ target, onClose, leaving = false }: { read
                 return;
             }
 
-            if (leaving)
-            {
-                router.push(paths.apps());
-            }
+            onArchived?.();
         });
     };
 
@@ -135,7 +134,7 @@ export function ArchiveOrgAppDialog({ target, onClose, leaving = false }: { read
                                 }
                             }}
                         >
-                            보관
+                            보관하기
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

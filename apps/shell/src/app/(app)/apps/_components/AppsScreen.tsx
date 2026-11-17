@@ -235,7 +235,7 @@ export function AppsScreen({ toolbar, data }: { readonly toolbar?: ReactNode; re
                                 }
                             }}
                         >
-                            삭제
+                            삭제하기
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
