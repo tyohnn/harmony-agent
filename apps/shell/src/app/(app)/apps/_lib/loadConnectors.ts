@@ -1,13 +1,10 @@
 import { Schema } from "effect";
 
-import { GET as agentsGet } from "@/app/api/agents/route";
 import { GET as toolPermissionsGet } from "@/app/api/apps/[id]/tool-permissions/route";
 import { GET as storeConnectorGet } from "@/app/api/store/connectors/[slug]/route";
 import { GET as storeConnectorsGet } from "@/app/api/store/connectors/route";
 import type { ConnectionInfo } from "@/components/apps/connection";
 import type { ConnectionRow } from "@/components/apps/connectionRows";
-import { usersOf, type PanelUser } from "@/components/apps/connectorRows";
-import { AgentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import { StoreConnectorRow } from "@/lib/store";
 import { ToolPermissionStateSchema, type ToolPermissionState } from "@/lib/toolPermissionsApi";
@@ -39,7 +36,6 @@ export interface ConnectorPage
     readonly connections: Readonly<Record<string, ConnectionInfo | undefined>>;
     /** 연결마다의 도구 권한. 설치한 커넥터에서만 읽고 읽지 못했으면 `undefined` 다 */
     readonly permissions: Readonly<Record<string, ToolPermissionState | undefined>>;
-    readonly users: ReadonlyArray<PanelUser>;
     /** 연결마다의 내 연결과 에이전트 계정(2026-11-17, 커넥터 줄을 펼친 자리와 권한 탭). 지켜지지 않는 연결은 없다 */
     readonly mine: Readonly<Record<string, ConnectionRow>>;
 }
@@ -49,13 +45,6 @@ export const loadToolPermissions = async (appId: string): Promise<ToolPermission
     const sent = await readRoute(ToolPermissionStateSchema, toolPermissionsGet, paths.appToolPermissionsApi(appId), { params: { id: appId } });
 
     return sent.ok ? sent.value : undefined;
-};
-
-const loadAgentUsers = async (url: string): Promise<ReadonlyArray<PanelUser>> =>
-{
-    const sent = await readRoute(Schema.Array(AgentRow), agentsGet, paths.agentsApi(), { params: {} });
-
-    return sent.ok ? usersOf(sent.value, url) : [];
 };
 
 const NO_CONNECTIONS: Readonly<Record<string, ConnectionRow>> = {};
@@ -72,11 +61,9 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
     const row = sent.value;
     const appIds = row.installed ? row.connections.map(({ appId }) => appId) : [];
     const withTools = row.installed && row.scan?.listed === true;
-    const [connections, permissions, users, mine] = await Promise.all([
+    const [connections, permissions, mine] = await Promise.all([
         Promise.all(appIds.map((appId) => loadConnection(appId))),
         Promise.all(appIds.map((appId) => (withTools ? loadToolPermissions(appId) : undefined))),
-        // 가운데 버전의 「이 커넥터를 쓰는 에이전트」는 연결이 하나일 때만 선다
-        appIds.length === 1 ? loadAgentUsers(row.connector.url) : [],
         appIds.length === 0 ? NO_CONNECTIONS : loadMyConnections(),
     ]);
 
@@ -84,7 +71,6 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
         row,
         connections: Object.fromEntries(appIds.map((appId, index) => [appId, connections[index]])),
         permissions: Object.fromEntries(appIds.map((appId, index) => [appId, permissions[index]])),
-        users,
         mine,
     };
 };

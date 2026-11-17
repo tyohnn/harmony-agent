@@ -7,8 +7,8 @@ import { expect, test } from "@playwright/test";
  * ⚠ e2e 는 바깥에 연결할 수 없다. 노션은 두드리지 않고 키 넣기로만 연결한다(키를 받는 커넥터는 두드리지 않고 연결 자리를 세운다).
  * ⚠ DB 는 실행마다 쌓인다. 커넥터의 주소와 슬러그는 실행마다 새로 짓고, 노션은 처음에 삭제한 뒤 설치한다.
  * ⚠ 노션을 삭제하고 다시 설치하는 테스트가 둘이라 이 파일은 차례로 실행된다. 나란히 실행되면 한쪽이 키를 넣는 사이 다른 쪽이 「안 붙음」을 본다.
- * ⚠ 마지막 테스트는 「내 앱」의 줄과 앱 상세의 가운데 버전(`ConnectorStatusPanel`)이다. 줄의 차례 · 칸 상태는
- *    규칙 층(`components/apps/connectorRows.test.ts`)이 잰다. 여기서는 줄을 눌러 상세로 가기 · 칸 안의 단추는 상세로 가지 않기 · 안 붙은 버전만 본다.
+ * ⚠ 마지막 테스트는 「내 앱」의 줄과 앱 상세의 커넥터 줄이다. 줄의 차례 · 칸 상태는 규칙 층(`apps/_components/myApps.test.ts`)이 잰다.
+ *    여기서는 줄을 눌러 상세로 가기 · 칸 안의 단추는 상세로 가지 않기 · 상세의 연결 단추가 한 번만 서는지를 본다.
  * ⚠ 커넥터 상세는 따로 없다(2026-11-17). 커넥터도 앱 상세(`/apps/<슬러그>`)이고, 머리의 「추가」로 설치하면 「✓ 추가됨」이 서며, 다른 계정은 커넥터 줄의 `···` 에서 연결한다.
  */
 test.describe.configure({ mode: "serial" });
@@ -29,7 +29,8 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await page.getByRole("button", { name: "추가", exact: true }).click();
 
     await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "노션 API 키 넣기" }).click();
+    await page.getByRole("region", { name: "커넥터" }).getByRole("button", { name: "노션 메뉴" }).click();
+    await page.getByRole("menuitem", { name: "API 키 넣기" }).click();
     await page.getByRole("textbox", { name: "API 키" }).fill("ntn_e2e_key");
     await page.getByRole("button", { name: "저장" }).click();
 
@@ -107,7 +108,7 @@ test("설치한 커넥터에 줄의 `···` 로 다른 계정을 연결하면 �
 const MINE = "/apps/mine";
 const DETAIL = /\/apps\/notion$/;
 
-test("설치만 한 커넥터는 내 앱의 비활성화에 「연결하기」와 함께 서고, `···` 의 API 키 넣기는 상세로 보내지 않으며, 이름을 누르면 상세의 안 붙은 버전이 선다", async ({ page }) =>
+test("설치만 한 커넥터는 내 앱의 비활성화에 「연결하기」와 함께 서고, `···` 의 API 키 넣기는 상세로 보내지 않으며, 이름을 누르면 상세의 커넥터 줄에 「연결 안 됨」과 연결 단추가 한 번만 선다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
     await page.goto("/apps/notion");
@@ -129,6 +130,6 @@ test("설치만 한 커넥터는 내 앱의 비활성화에 「연결하기」�
 
     await row.getByRole("link", { name: "노션" }).click();
     await expect(page).toHaveURL(DETAIL);
-    await expect(page.getByText("아직 노션에 연결하지 않았어요")).toBeVisible();
-    await expect(page.getByRole("button", { name: "노션 API 키 넣기" })).toHaveCount(1);
+    await expect(page.locator("main").getByText("연결 안 됨", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "노션 연결하기" })).toHaveCount(1);
 });

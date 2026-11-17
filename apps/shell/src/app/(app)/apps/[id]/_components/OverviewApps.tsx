@@ -6,8 +6,6 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { DropdownMenuItem } from "@os-playground/ui/components/dropdown-menu";
 import { ExternalLink } from "@os-playground/ui/icons";
 
-import { panelStateOf } from "@/components/apps/connectorRows";
-import { ConnectorStatus } from "@/components/apps/ConnectorStatusPanel";
 import { SkillAddMenu } from "@/app/(app)/skills/_components/SkillAddMenu";
 import { paths } from "@/lib/paths";
 import { logoSrc } from "@/lib/store";
@@ -30,7 +28,7 @@ import { OrgConnector } from "./OrgConnector";
  * 커넥터 · 조직 앱 · 붙여 넣은 앱의 개요(2026-11-17, 앱 상세의 탭).
  *
  * - 커넥터: 「커넥터」 카드에 연결(계정)마다 줄이 선다. 줄의 `···` 에 「다른 계정 연결」과(연결이 여럿이면) 「이름 바꾸기」가 서고, 연결이 하나이고 안 붙었거나 끊겼으면
- *   그 줄을 펼쳐 가운데 버전(`ConnectorStatus`, 쓰는 에이전트와 연결 단추)을 세운다. 스킬은 없다.
+ *   연결 단추는 줄의 오른쪽과 펼친 자리의 「내 연결」에만 서고 가운데 버전은 두지 않는다(2026-11-17, 실물 Claude 의 펼친 줄). 스킬은 없다.
  * - 조직 앱: 이은 커넥터(또는 소유자의 「커넥터 연결하기」)와 「스킬」(누르면 「파일」 탭의 그 스킬, 머리의 「스킬 추가」).
  * - 붙여 넣은 앱: 앱의 서버 줄과 앱에 든 스킬(읽기 전용).
  *
@@ -41,8 +39,6 @@ function connectionRows(detail: Extract<AppDetail, { readonly kind: "connector" 
     const { page } = detail;
     const { row } = page;
     const { connector, connections } = row;
-    const [only] = connections.length === 1 ? connections : [];
-    const taken = only !== undefined && panelStateOf(page.connections[only.appId]) !== undefined;
     const many = connections.length > 1;
 
     if (!row.installed)
@@ -85,11 +81,9 @@ function connectionRows(detail: Extract<AppDetail, { readonly kind: "connector" 
             signIn: signInLabel(info, connector.auth.type),
             tools: toolsOf(row, paths.appPermissions(detail.id)),
             mine: mine === undefined ? undefined : <MyConnection appId={appId} appName={name} mine={mine} />,
-            extra: renaming === appId
-                ? <RenameConnection appId={appId} name={name} onDone={() => setRenaming(null)} />
-                : taken ? <ConnectorStatus appId={appId} name={name} logo={connector.logo} info={info} users={page.users} /> : undefined,
+            extra: renaming === appId ? <RenameConnection appId={appId} name={name} onDone={() => setRenaming(null)} /> : undefined,
             defaultOpen: true,
-            expanded: renaming === appId || taken,
+            expanded: renaming === appId,
         };
     });
 }
