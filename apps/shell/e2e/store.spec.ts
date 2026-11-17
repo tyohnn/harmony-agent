@@ -36,10 +36,10 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await expect(page.getByRole("button", { name: "노션 API 키 바꾸기" })).toBeVisible();
     expect(await page.content()).not.toContain("ntn_e2e_key");
 
-    await page.goto("/apps");
-    const installedNotion = page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="notion"]');
+    await page.goto("/apps/mine");
+    const installedNotion = page.getByRole("region", { name: "설치한 앱" }).locator('[data-app="notion"]');
 
-    await expect(installedNotion).toContainText("연결됨");
+    await expect(installedNotion).toHaveAttribute("data-standing", "on");
     await expect(installedNotion).toContainText("커넥터");
     await expect(installedNotion.locator('[data-slot="logo-tile"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
     await page.screenshot({ path: test.info().outputPath("installed-apps.png") });
@@ -98,7 +98,7 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
     expect(renamed).toMatchObject({ id: second?.id, name: "리니어 · 개인 계정" });
 });
 
-const TABLE = "/apps";
+const TABLE = "/apps/mine";
 const DETAIL = /\/apps\/connectors\/notion$/;
 
 test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르면 상세의 안 붙은 버전이 서며, 칸의 단추는 상세로 보내지 않는다", async ({ page }) =>

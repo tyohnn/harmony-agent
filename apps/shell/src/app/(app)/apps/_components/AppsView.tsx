@@ -14,14 +14,15 @@ import { paths } from "@/lib/paths";
 
 import type { AppsData, StoreView } from "../_lib/loadAppsPage";
 
-import { AppsScreen } from "./AppsScreen";
-import { AppsToolbar } from "./AppsToolbar";
+import { AppsIndex } from "./AppsIndex";
+import { AppsMenu, AppsToolbar } from "./AppsToolbar";
 
 /**
- * 「앱」 화면(2026-11-16). 설치하는 단위가 앱 하나라 앱 · 커넥터 · 스킬이 이 한 화면에 모인다. 내 항목은 설치한 것의 한 목록(`AppsScreen`)이고,
- * 스토어는 갈래 칩(앱 · 커넥터 · 스킬)마다 옛 스토어의 몸(앱 · 커넥터 카드, 스킬의 탐색)을 그대로 쓴다.
+ * 「앱」 화면(2026-11-16, 2026-11-17). 설치하는 단위가 앱 하나라 앱 · 커넥터 · 스킬이 이 한 화면에 모인다. 첫 화면은 「내 앱」과 「많이 쓰는 앱」(`AppsIndex`)이고,
+ * 스토어(`?view=store`)는 갈래 칩(전체 · 커넥터 · 스킬)마다 옛 스토어의 몸(앱 · 커넥터 카드, 스킬의 탐색)을 그대로 쓴다.
  *
  * ⚠ `data` 는 서버가 읽은 값이고 보는 쪽 · 갈래의 것만 온다(`apps/_lib/loadAppsPage.ts`). 위 줄은 주소만 보고 그린다(`AppsToolbar`).
+ * ⚠ 첫 화면과 스토어는 같은 머리 · 위 줄이다. 기다리는 얼굴(페이지의 fallback)이 어느 쪽인지 모르고 서도 검색칸이 움직이지 않는다.
  */
 function StoreSkillsBody({ data, params }: { readonly data: Extract<StoreView, { readonly kind: "skills" }>["data"]; readonly params: ViewParams })
 {
@@ -60,7 +61,7 @@ function StoreViewBody({ store, params }: { readonly store: StoreView; readonly 
 
 export function AppsView({ data, params }: { readonly data: AppsData; readonly params: ViewParams })
 {
-    return data.kind === "mine"
-        ? <AppsScreen toolbar={<AppsToolbar />} data={data} />
-        : <ScreenFrame title="앱" toolbar={<AppsToolbar />}><StoreViewBody store={data.store} params={params} /></ScreenFrame>;
+    return data.kind === "index"
+        ? <AppsIndex data={data} params={params} />
+        : <ScreenFrame title="앱" actions={<AppsMenu />} toolbar={<AppsToolbar />} width="content" sticky><StoreViewBody store={data.store} params={params} /></ScreenFrame>;
 }

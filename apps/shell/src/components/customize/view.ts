@@ -11,7 +11,7 @@ export interface ViewParams
     readonly section?: "new" | "popular";
     /** 탐색의 카테고리 필터(`?category=`). 표 안의 값만 읽고 없으면 「모든 카테고리」다 */
     readonly category?: string;
-    /** 「앱」 스토어의 갈래(`?kind=`, 2026-11-16). 앱이 처음이라 적지 않으면 그것이다 */
+    /** 「앱」의 갈래 칩(`?kind=`, 2026-11-16). 스토어 · 내 앱 모두 걸고, 전체가 처음이라 적지 않으면 그것이다 */
     readonly kind?: "connectors" | "skills";
 }
 
@@ -34,7 +34,7 @@ export const viewQuery = (params: ViewParams): string =>
         query.set("view", "store");
     }
 
-    if (params.view === "store" && params.kind !== undefined)
+    if (params.kind !== undefined)
     {
         query.set("kind", params.kind);
     }

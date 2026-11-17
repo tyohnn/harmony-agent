@@ -31,7 +31,8 @@ const openSkillCreate = async (page: Page, app: string): Promise<void> =>
     await page.goto("/sessions");
     await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "앱", exact: true }).click();
     await expect(page).toHaveURL(/\/apps$/);
-    await page.getByRole("button", { name: "앱 만들기" }).click();
+    await page.getByRole("button", { name: "추가" }).click();
+    await page.getByRole("menuitem", { name: "앱 만들기" }).click();
     await page.getByLabel("앱 이름").fill(app);
     await page.getByRole("button", { name: "만들기", exact: true }).click();
     await expect(page).toHaveURL(/\/apps\/org\/[a-z0-9-]+$/);
@@ -73,14 +74,14 @@ test.describe("스킬", () =>
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
         // 「앱」의 내 항목에 조직 앱이 「조직 앱 · 스킬 1개」로 선다
-        await page.goto("/apps");
-        await expect(page.getByRole("list", { name: "설치한 앱" }).getByText(`e2e 앱 ${stamp}`)).toBeVisible();
+        await page.goto("/apps/mine");
+        await expect(page.getByRole("region", { name: "설치한 앱" }).getByText(`e2e 앱 ${stamp}`)).toBeVisible();
 
         // 옛 주소는 「앱」 스토어의 스킬 갈래로 간다. 게시된 앱에 든 스킬이 묶음마다 카드로 서고(없으면 빈 화면), 설치한 목록은 서지 않는다
         await page.goto("/customize/skills?view=store");
         await expect(page).toHaveURL(/\/apps\?(?=.*view=store)(?=.*kind=skills)/);
-        await expect(page.getByRole("navigation", { name: "스토어 분류" }).getByRole("link", { name: "스킬", exact: true })).toHaveAttribute("aria-current", "page");
-        await expect(page.getByRole("list", { name: "설치한 앱", exact: true })).toHaveCount(0);
+        await expect(page.getByRole("navigation", { name: "앱 분류" }).getByRole("link", { name: "스킬", exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(page.getByRole("region", { name: "설치한 앱", exact: true })).toHaveCount(0);
 
         // 팀 정보 창의 「설정」 탭: 붙이지 않아도 켜진 채로 선다. 끄면 다시 열어도 꺼져 있다
         const toggleOf = () => page.locator('[data-slot="channel-toggles"]').getByRole("switch", { name });

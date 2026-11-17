@@ -94,6 +94,8 @@ export const paths = {
     apps: (view?: CustomizeView): string => withView("/apps", view),
     /** 앱 › 스토어의 한 갈래(2026-11-16). 앱 · 커넥터 · 스킬을 칩으로 가르고 `?kind=` 에 둔다. 앱이 처음이라 적지 않는다 */
     store: (kind?: StoreKind): string => (kind === undefined || kind === "apps" ? "/apps?view=store" : `/apps?view=store&kind=${kind}`),
+    /** 「내 앱」 모두 보기(2026-11-17). 확인이 필요해요 · 켜짐 · 꺼짐과 심사 대기 · 내 연결. `?kind=` 는 갈래 칩이다 */
+    myApps: (kind?: "connectors" | "skills"): string => (kind === undefined ? "/apps/mine" : `/apps/mine?kind=${kind}`),
     /** 조직 앱 하나(2026-11-16). 이름 · 스킬 · 커넥터 · 보관 */
     orgApp: (id: string): string => `/apps/org/${enc(id)}`,
     /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */

@@ -1,37 +1,52 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { AppsBar } from "@/components/apps/AppsTabs";
-import { ViewSwitch } from "@/components/customize/ViewSwitch";
+import { TableSearch } from "@os-playground/ui/blocks/table-search";
+import { Button } from "@os-playground/ui/components/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { Check, ChevronDown, Code, Filter, MoreActions } from "@os-playground/ui/icons";
+
 import { viewParamsOf, viewQuery, type ViewParams } from "@/components/customize/view";
 import { paths } from "@/lib/paths";
 
+import { InstallDialog } from "./InstallDialog";
+import { CreateOrgAppDialog } from "./OrgAppDialogs";
+
 /**
- * 「앱」 화면의 위 줄(2026-11-16): 탭(앱 · 기본 앱 · 개발자 콘솔) · 「내 항목 / 스토어」 · 검색, 스토어면 그 아래 갈래 칩(앱 · 커넥터 · 스킬).
+ * 「앱」 화면들의 위 줄(2026-11-17, 실물 Claude 의 플러그인 화면): 검색 · 갈래 칩(전체 · 커넥터 · 스킬) · 거르기 · 「추가 ▾」(앱 설치 · 앱 만들기)이 한 줄이다.
+ * 첫 화면(`/apps`) · 「내 앱」 모두 보기(`/apps/mine`) · 스토어(`/apps?view=store`)가 같은 줄을 쓰고, 칩과 검색은 지금 주소에 `?kind=` · `?q=` 로 둔다.
  *
- * ⚠ 줄은 주소(`?view=` · `?kind=` · `?q=`)만 보고 그리고 서버의 값을 기다리지 않는다. 페이지의 기다리는 얼굴과 채운 화면이 같은 줄을 세워서,
- *    갈래를 바꾸며 본문이 읽히는 동안에도 검색칸이 사라지거나 움직이지 않는다(옛 사용자 지정의 공통 프레임과 같은 까닭이다).
- * ⚠ 서버가 굽는 얼굴에는 주소의 질의를 모르므로 「내 항목」 · 빈 검색의 줄이 선다.
+ * ⚠ 줄은 주소만 보고 그리고 서버의 값을 기다리지 않는다. 페이지의 기다리는 얼굴과 채운 화면이 같은 줄을 세워서,
+ *    갈래를 바꾸며 본문이 읽히는 동안에도 검색칸이 사라지거나 움직이지 않는다.
+ * ⚠ 거르기 단추는 어느 목록을 볼지(모든 앱 · 내 앱 · 스토어)를 고른다. 옛 「내 항목 / 스토어」 세그먼트를 옮긴 것이다.
  */
 const KINDS = [
-    { kind: undefined, label: "앱" },
+    { kind: undefined, label: "전체" },
     { kind: "connectors", label: "커넥터" },
     { kind: "skills", label: "스킬" },
 ] as const;
 
-const CHIP = "inline-flex h-[var(--control-height-sm)] items-center rounded-full border border-border px-3 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground aria-[current=page]:border-transparent aria-[current=page]:bg-foreground aria-[current=page]:text-background";
+const CHIP = "inline-flex h-[var(--control-height-sm)] items-center rounded-md px-3 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground";
 
-function StoreChips({ params }: { readonly params: ViewParams })
+type Place = "index" | "mine" | "store";
+
+const placeOf = (pathname: string, params: ViewParams): Place => (pathname.startsWith("/apps/mine") ? "mine" : params.view === "store" ? "store" : "index");
+
+const baseOf = (place: Place): string => (place === "mine" ? paths.myApps() : paths.apps());
+
+const searchLabel = (params: ViewParams): string => KINDS.find((entry) => entry.kind === params.kind)?.label.replace("전체", "앱") ?? "앱";
+
+function Chips({ place, params }: { readonly place: Place; readonly params: ViewParams })
 {
     return (
-        <nav aria-label="스토어 분류" data-slot="store-kinds" className="flex flex-wrap items-center gap-2">
+        <nav aria-label="앱 분류" data-slot="apps-kinds" className="flex shrink-0 items-center gap-0.5 rounded-lg border p-0.5">
             {KINDS.map((entry) => (
                 <Link
                     key={entry.label}
-                    href={`${paths.apps()}${viewQuery({ view: "store", query: params.query, ...(entry.kind === undefined ? {} : { kind: entry.kind }) })}`}
+                    href={`${baseOf(place)}${viewQuery({ view: params.view, query: params.query, ...(entry.kind === undefined ? {} : { kind: entry.kind }) })}`}
                     aria-current={params.kind === entry.kind ? "page" : undefined}
                     className={CHIP}
                     scroll={false}
@@ -43,16 +58,74 @@ function StoreChips({ params }: { readonly params: ViewParams })
     );
 }
 
-const searchLabel = (params: ViewParams): string => (params.view === "mine" ? "앱" : KINDS.find((entry) => entry.kind === params.kind)?.label ?? "앱");
+const PLACES: ReadonlyArray<{ readonly place: Place; readonly label: string; readonly href: string }> = [
+    { place: "index", label: "모든 앱", href: paths.apps() },
+    { place: "mine", label: "내 앱", href: paths.myApps() },
+    { place: "store", label: "스토어", href: paths.store() },
+];
 
-function Bar({ params }: { readonly params: ViewParams })
+function PlaceFilter({ place }: { readonly place: Place })
 {
+    const router = useRouter();
+
     return (
-        <div className="flex flex-col gap-3">
-            <AppsBar>
-                <div data-slot="apps-bar" className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><ViewSwitch inBar params={params} label={searchLabel(params)} /></div>
-            </AppsBar>
-            {params.view === "store" ? <StoreChips params={params} /> : null}
+        <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="보기 거르기" />}><Filter aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-40">
+                {PLACES.map((entry) => (
+                    <DropdownMenuItem key={entry.place} onClick={() => router.push(entry.href)}>
+                        {entry.label}
+                        {entry.place === place ? <Check className="ml-auto" aria-hidden /> : null}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** 「추가 ▾」: 매니페스트로 앱 설치(청한 권한마다 동의) · 앱 만들기(이름을 받아 조직 앱을 만들고 그 페이지로 간다) */
+function AddMenu()
+{
+    const [installing, setInstalling] = useState(false);
+    const [creating, setCreating] = useState(false);
+
+    return (
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="outline" />}>추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-40">
+                    <DropdownMenuItem onClick={() => setInstalling(true)}>앱 설치</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setCreating(true)}>앱 만들기</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <InstallDialog open={installing} onOpenChange={setInstalling} />
+            <CreateOrgAppDialog open={creating} onOpenChange={setCreating} />
+        </>
+    );
+}
+
+function Bar({ params, pathname }: { readonly params: ViewParams; readonly pathname: string })
+{
+    const router = useRouter();
+    const place = placeOf(pathname, params);
+    const [text, setText] = useState(params.query);
+
+    return (
+        <div data-slot="apps-bar" className="flex flex-wrap items-center gap-2">
+            <TableSearch
+                label={`${searchLabel(params)} 찾기`}
+                placeholder="찾기"
+                value={text}
+                onValueChange={(next) =>
+                {
+                    setText(next);
+                    router.replace(`${baseOf(place)}${viewQuery({ ...params, query: next })}`, { scroll: false });
+                }}
+                className="h-[var(--control-height-sm)] min-w-40 flex-1"
+            />
+            <Chips place={place} params={params} />
+            <PlaceFilter place={place} />
+            <AddMenu />
         </div>
     );
 }
@@ -60,11 +133,29 @@ function Bar({ params }: { readonly params: ViewParams })
 function FromUrl()
 {
     const search = useSearchParams();
+    const pathname = usePathname();
 
-    return <Bar params={viewParamsOf({ view: search.get("view") ?? undefined, q: search.get("q") ?? undefined, kind: search.get("kind") ?? undefined, sort: search.get("sort") ?? undefined, category: search.get("category") ?? undefined, section: search.get("section") ?? undefined })} />;
+    return <Bar pathname={pathname} params={viewParamsOf({ view: search.get("view") ?? undefined, q: search.get("q") ?? undefined, kind: search.get("kind") ?? undefined, sort: search.get("sort") ?? undefined, category: search.get("category") ?? undefined, section: search.get("section") ?? undefined })} />;
 }
 
-export function AppsToolbar()
+/** `place` 는 서버가 굽는 얼굴의 자리다. 주소의 질의를 모르는 동안 그 자리의 빈 검색 · 전체 칩으로 선다 */
+export function AppsToolbar({ place = "index" }: { readonly place?: Place })
 {
-    return <Suspense fallback={<Bar params={viewParamsOf({})} />}><FromUrl /></Suspense>;
+    return <Suspense fallback={<Bar pathname={baseOf(place)} params={viewParamsOf(place === "store" ? { view: "store" } : {})} />}><FromUrl /></Suspense>;
+}
+
+/** 「앱」 제목 오른쪽의 `···`: 기본 앱 · 개발자 콘솔 */
+export function AppsMenu()
+{
+    const router = useRouter();
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="앱 메뉴" />}><MoreActions aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuItem onClick={() => router.push(paths.linkDefaults())}>기본 앱</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.location.assign(paths.console())}><Code aria-hidden />개발자 콘솔</DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 }

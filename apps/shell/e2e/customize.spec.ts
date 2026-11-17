@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * 「앱」의 위 줄(2026-11-15, 2026-11-16 에 사용자 지정의 탭 줄에서 옮겼다). 「내 항목 / 스토어」 · 검색 · 갈래 칩은 주소만 보고 그려서,
+ * 「앱」의 위 줄(2026-11-15, 2026-11-16 에 사용자 지정의 탭 줄에서 옮겼다). 검색 · 갈래 칩 · 거르기 · 「추가」는 주소만 보고 그려서,
  * 갈래를 오가는 동안 본문이 읽히는 중에도 같은 자리에 서 있다.
  *
  * ⚠ 기다림이 보이도록 「앱」의 RSC 응답을 늦춘다. 화면이 그리는 모든 틀(프레임 하나)마다 도구 줄의 위치를 적어 두고, 갈래를 오간 뒤 한 번에 견준다.
@@ -40,9 +40,9 @@ test.describe("앱의 위 줄", () =>
             requestAnimationFrame(sample);
         });
 
-        const kinds = page.getByRole("navigation", { name: "스토어 분류" });
+        const kinds = page.getByRole("navigation", { name: "앱 분류" });
 
-        for (const [kind, label] of [["커넥터", "커넥터 찾기"], ["스킬", "스킬 찾기"], ["앱", "앱 찾기"]] as const)
+        for (const [kind, label] of [["커넥터", "커넥터 찾기"], ["스킬", "스킬 찾기"], ["전체", "앱 찾기"]] as const)
         {
             await kinds.getByRole("link", { name: kind, exact: true }).click();
             await expect(page.getByRole("textbox", { name: label })).toBeVisible();

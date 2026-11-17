@@ -31,7 +31,7 @@ const board = (page: Page): Locator => appWidgets(page).and(page.locator('[data-
 /** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
-const installedRow = (page: Page): Locator => page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
+const installedRow = (page: Page): Locator => page.getByRole("region", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
 
 test.describe("앱에게 더 주기", () =>
 {
@@ -41,8 +41,9 @@ test.describe("앱에게 더 주기", () =>
         const deploymentName = `카드 정리 비서 ${stamp}`;
 
         // 1. 매니페스트를 읽으면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 설치한다
-        await page.goto("/apps");
-        await page.getByRole("button", { name: "앱 설치" }).first().click();
+        await page.goto("/apps/mine");
+        await page.getByRole("button", { name: "추가" }).click();
+        await page.getByRole("menuitem", { name: "앱 설치" }).click();
         await page.getByRole("textbox", { name: "앱 설명 파일" }).fill(JSON.stringify(MANIFEST));
         await page.getByRole("button", { name: "권한 보기" }).click();
 
@@ -121,7 +122,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(notice).toHaveAttribute("data-unread", "false");
 
         // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 키로 호출한 다음 요청부터 거절된다
-        await page.goto("/apps");
+        await page.goto("/apps/mine");
         await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
         await page.getByRole("menuitem", { name: "권한" }).click();
 
