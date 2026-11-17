@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionEvent } from "@os-playground/session";
 
-import { channelSessionName, compactedSince, coordinatorThreads, noteEnding, pendingNotes, replyThreadOf, wakesNow } from "./channel-session";
+import { channelSessionName, compactedSince, coordinatorThreads, noteEnding, pendingNotes, replyThreadOf, turnReply, wakesNow } from "./channel-session";
 
 /**
  * 코디네이터의 채널 세션(10c-5). 채널마다 하나이고 끊지 않는다. 코디네이터에게 가는 말이 모두 이 세션으로 오고, 답은 그 말이 온 스레드에
@@ -74,7 +74,7 @@ describe("스레드가 끝났다는 알림", () =>
         expect(wakesNow({ running: false, queued: 1, pending: 2 })).toBe(false);
     });
 
-    it("알림에는 그 턴의 마지막 답을 싣고 길면 뒷부분을 줄인다. 실패로 끝났으면 답 대신 실패의 이유를 싣는다", () =>
+    it("알림에는 그 턴의 답을 싣고 길면 뒷부분을 줄인다. 그 턴에 쓴 글이 없으면 SDK 의 결과를 싣는다. 실패로 끝났으면 답 대신 실패의 이유를 싣는다", () =>
     {
         const ending = noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("가".repeat(1_000))]);
         const long = ending !== undefined && "reply" in ending ? ending.reply : "";
@@ -84,6 +84,30 @@ describe("스레드가 끝났다는 알림", () =>
         expect(long.length).toBeLessThan(400);
         expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, { kind: "session.failed", message: "이 말의 녹화가 없어요." }])).toEqual({ error: "이 말의 녹화가 없어요." });
         expect(noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("턴 상한에 닿았어요", true)])).toEqual({ error: "턴 상한에 닿았어요" });
+    });
+
+    it("에이전트가 한 턴에 답을 여러 메시지로 나눠 썼으면 알림에는 그 턴에 쓴 글을 모두 차례대로 싣는다. 하위 에이전트의 글은 싣지 않는다", () =>
+    {
+        const ending = noteEnding([
+            { kind: "user.said", text: "세 줄로 정리해 줘" },
+            { kind: "assistant.text", messageId: "a1", index: 0, text: "1. 20대 캠핑 인구가 늘었다" },
+            { kind: "assistant.text", messageId: "s1", index: 0, text: "하위 에이전트의 메모", parentToolUseId: "t1" },
+            { kind: "assistant.text", messageId: "a2", index: 0, text: "2. 장비는 대여를 선호한다" },
+            { kind: "assistant.text", messageId: "a3", index: 0, text: "답은 위 세 줄이고 웹은 쓰지 않았어요" },
+            finished("답은 위 세 줄이고 웹은 쓰지 않았어요"),
+        ]);
+
+        expect(ending).toEqual({ reply: "1. 20대 캠핑 인구가 늘었다\n\n2. 장비는 대여를 선호한다\n\n답은 위 세 줄이고 웹은 쓰지 않았어요" });
+    });
+
+    it("턴의 답은 그 턴에 쓴 글을 모두 잇고, 같은 메시지 조각이 다시 오면 마지막 것을 쓰며, 쓴 글이 없으면 SDK 의 결과다", () =>
+    {
+        expect(turnReply([
+            { kind: "assistant.text", messageId: "a1", index: 0, text: "초안" },
+            { kind: "assistant.text", messageId: "a2", index: 0, text: "둘째" },
+            { kind: "assistant.text", messageId: "a1", index: 0, text: "첫째" },
+        ], "둘째")).toBe("첫째\n\n둘째");
+        expect(turnReply([{ kind: "user.said", text: "해 줘" }], " 결과 ")).toBe("결과");
     });
 
     it("답도 실패도 없이 끝난 턴(멈춤)은 알리지 않는다", () =>

@@ -41,7 +41,7 @@ export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED
 export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";
-export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, wakesNow } from "./channel-session";
+export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, turnReply, wakesNow } from "./channel-session";
 export type { CoordinatorLine, CoordinatorThread, Opening } from "./channel-session";
 export { chainOf, nextRelay, RELAY_LIMIT, turnRef } from "./channel-relay";
 export type { RelayChain, RelayVerdict } from "./channel-relay";
