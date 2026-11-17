@@ -181,7 +181,6 @@ export const paths = {
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     /** 이 인스턴스로 새 세션을 여는 주소 */
-    sessionsAs: (instanceId: string): string => `/sessions?instance=${enc(instanceId)}`,
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
     /** 에이전트를 보관한다 */

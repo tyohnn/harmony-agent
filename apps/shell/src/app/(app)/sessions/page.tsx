@@ -1,37 +1,40 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { Schema } from "effect";
 import type { Metadata } from "next";
 
-import { PageTransition } from "@/components/screen/PageTransition";
+import { GET as projectsGet } from "@/app/api/projects/route";
+import { GET as sessionsGet } from "@/app/api/sessions/route";
+import { EmptyState } from "@os-playground/blocks/empty-state";
+import { homeLanding } from "@/lib/nav";
+import { navProjectsOf, navSessionsOf } from "@/lib/navLists";
+import { paths } from "@/lib/paths";
 
-import { NewSession, NewSessionPending } from "./_components/NewSession";
-import { loadName } from "./_lib/loadName";
-import { loadNewSession } from "./_lib/loadNewSession";
+import { readRoute } from "../_lib/route";
 
-export const metadata: Metadata = { title: "다이렉트 메시지" };
-
-type SearchParams = Promise<Record<string, string | ReadonlyArray<string> | undefined>>;
+export const metadata: Metadata = { title: "홈" };
 
 /**
- * 받는 이에게 첫 메시지를 보낼 화면.
+ * 「홈」(2026-11-17). 세션은 프로젝트 안에서만 열므로 이 주소는 화면 없이 마지막 프로젝트(없으면 프로젝트 목록)로 보낸다(`homeLanding`).
+ * DM 과 첫 메시지 화면은 걷었다.
  *
- * ⚠ `searchParams`(`?instance=`)를 여기서 기다리지 않고 약속 그대로 넘긴다. 기다리면 라우트 전체가 요청 시점으로 밀린다(`cacheComponents`).
- *    값은 `<Suspense>` 안의 `NewSessionLoader` 가 읽고, 기다리는 얼굴은 같은 화면의 `NewSessionPending` 이다.
+ * ⚠ 목록은 요청마다 읽으므로 `<Suspense>` 안쪽에서 읽고 보낸다(`cacheComponents`). 기다리는 동안은 빈 화면이 아니라 한 줄을 세운다.
  */
-export default function SessionsPage({ searchParams }: { readonly searchParams: SearchParams })
+export default function SessionsPage()
 {
     return (
-        <PageTransition>
-            <Suspense fallback={<NewSessionPending />}>
-                <NewSessionLoader searchParams={searchParams} />
-            </Suspense>
-        </PageTransition>
+        <Suspense fallback={<EmptyState className="h-full" title="프로젝트를 여는 중이에요" />}>
+            <Landing />
+        </Suspense>
     );
 }
 
-async function NewSessionLoader({ searchParams }: { readonly searchParams: SearchParams })
+async function Landing(): Promise<null>
 {
-    const { instance } = await searchParams;
-    const asked = typeof instance === "string" ? instance : null;
+    const [sessions, projects] = await Promise.all([
+        readRoute(Schema.Unknown, sessionsGet, paths.sessionsApi(), { params: {} }),
+        readRoute(Schema.Unknown, projectsGet, paths.projectsApi(), { params: {} }),
+    ]);
 
-    return <NewSession name={loadName()} data={await loadNewSession(asked)} />;
+    redirect(homeLanding({ sessions: sessions.ok ? navSessionsOf(sessions.value) : [], projects: projects.ok ? navProjectsOf(projects.value) : [] }));
 }

@@ -110,18 +110,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
             updated={since(agent.updatedAt, now)}
             actions={
                 <>
-                    {archived
-                        ? null
-                        : (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger render={<Button variant="outline" />}><Send data-icon="inline-start" aria-hidden />세션 시작</DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="min-w-56">
-                                    {detail.instances.map((deployment) => <DropdownMenuItem key={deployment.id} onClick={() => router.push(paths.sessionsAs(deployment.id))}>{deployment.name}</DropdownMenuItem>)}
-                                    {detail.instances.length === 0 ? null : <DropdownMenuSeparator />}
-                                    <DropdownMenuItem onClick={() => router.push(paths.deploy(agent.id))}>배포 만들기…</DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
+                    {archived ? null : <Button variant="outline" nativeButton={false} render={<Link href={paths.deploy(agent.id)} />}><Send data-icon="inline-start" aria-hidden />배포 만들기</Button>}
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">

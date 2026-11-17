@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, activityBadge, appsTabOf, channelOf, drillsDown, layerOf, PROJECT_TONES, projectCards, sessionsLanding, waitingCount } from "./nav";
+import { activeHref, activityBadge, appsTabOf, channelOf, drillsDown, layerOf, homeLanding, PROJECT_TONES, projectCards, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
@@ -111,42 +111,20 @@ describe("사이드바의 프로젝트 카드", () =>
     });
 });
 
-describe("받는 이 없이 연 /sessions", () =>
+describe("「홈」(/sessions)", () =>
 {
-    const deployments = [{ id: "d-1", name: "카피라이터" }, { id: "d-h", name: "하모니", harmony: true }];
-
-    it("받는 이 없이 연 /sessions(아이콘 줄의 「홈」)는 세션이 가장 최근에 움직인 프로젝트로 간다. 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트다", () =>
+    it("「홈」은 세션이 가장 최근에 움직인 프로젝트로 간다. 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트이고, 프로젝트가 없으면 프로젝트 목록이다", () =>
     {
         const projects = [{ id: "p-1" }, { id: "p-2" }, { id: "p-gone" }];
         const sessions = [
             { id: "s-1", title: "가", projectId: "p-1", updatedAt: "2026-11-17T01:00:00Z" },
             { id: "s-2", title: "나", projectId: "p-2", updatedAt: "2026-11-17T03:00:00Z" },
             { id: "s-x", title: "다", projectId: "p-hidden", updatedAt: "2026-11-17T09:00:00Z" },
-            { id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true, updatedAt: "2026-11-17T10:00:00Z" },
         ];
 
-        expect(sessionsLanding(null, { deployments, sessions, projects })).toBe("/projects/p-2");
-        expect(sessionsLanding(null, { deployments, sessions: [], projects })).toBe("/projects/p-1");
-        expect(sessionsLanding("d-1", { deployments, sessions, projects })).toBeUndefined();
-        expect(sessionsLanding(null, { deployments, sessions, projects }, { drafting: true })).toBe("/sessions?instance=d-h");
-    });
-
-    it("프로젝트가 하나도 없으면 받는 이 없이 연 /sessions 는 하모니와의 DM 으로 간다. DM 세션이 없으면 하모니에게 첫 메시지를 보낼 화면이다", () =>
-    {
-        const sessions = [{ id: "s-1", title: "카피와의 대화", instanceId: "d-1", dm: true }, { id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
-
-        expect(sessionsLanding(null, { deployments, sessions })).toBe("/sessions/s-h");
-        expect(sessionsLanding("", { deployments, sessions })).toBe("/sessions/s-h");
-        expect(sessionsLanding(null, { deployments, sessions: [{ id: "s-2", title: "채널", instanceId: "d-h" }] })).toBe("/sessions?instance=d-h");
-        expect(sessionsLanding("d-1", { deployments, sessions })).toBeUndefined();
-        expect(sessionsLanding(null, { deployments: [{ id: "d-1", name: "카피라이터" }], sessions })).toBeUndefined();
-    });
-
-    it("검색 창에서 적던 글을 들고 온 /sessions 는 DM 세션이 있어도 하모니에게 첫 메시지를 보낼 화면이다 — 들고 온 글을 잃지 않는다", () =>
-    {
-        const sessions = [{ id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
-
-        expect(sessionsLanding(null, { deployments, sessions }, { drafting: true })).toBe("/sessions?instance=d-h");
+        expect(homeLanding({ sessions, projects })).toBe("/projects/p-2");
+        expect(homeLanding({ sessions: [], projects })).toBe("/projects/p-1");
+        expect(homeLanding({ sessions, projects: [] })).toBe("/projects");
     });
 });
 

@@ -42,7 +42,6 @@ export function DeploymentCard({ deployment }: { readonly deployment: Deployment
                 {next === undefined ? null : <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">다음 실행 · {wallTime(next, deployment.schedule?.timezone)}</span>}
                 <span className="truncate font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{deployment.home}</span>
             </Link>
-            {archived ? null : <Button variant="outline" size="sm" nativeButton={false} render={<Link href={paths.sessionsAs(deployment.id)} />}>새 세션</Button>}
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </Card>
     );
