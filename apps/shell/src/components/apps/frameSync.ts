@@ -3,23 +3,23 @@ import { containerDimensionsOf, contextChanged, displayModeOf, setGlobals, toolC
 /**
  * 떠 있는 화면에 바뀐 값을 알리는 규칙. 화면의 문서는 한 번만 짓고, 그 뒤에 바뀐 값은 메시지로 보낸다.
  *
- * ⚠ **문서를 다시 지으면 iframe 이 다시 뜬다.** 화면 안의 포커스와 저장하지 않은 상태가 사라진다. 그래서 새 이벤트로 대화를
+ * ⚠ **문서를 다시 지으면 iframe 이 다시 로드된다.** 화면 안의 포커스와 저장하지 않은 상태가 사라진다. 그래서 새 이벤트로 대화를
  *    다시 접어 화면의 객체가 새로 서도, 값이 같으면 아무것도 보내지 않는다.
  * ⚠ `window.openai` 흉내에는 `openai/set_globals` 로, MCP Apps 화면에는 `ui/notifications/host-context-changed` 와 도구 알림으로
  *    알린다. MCP Apps 알림은 화면이 `ui/notifications/initialized` 를 보낸 뒤에만 보낸다(명세).
  * ⚠ **화면은 도구의 답을 기다리지 않고 선다(7b).** 넣은 값이 아직 흐르면 `tool-input-partial`, 다 오면 `tool-input` 을 한 번, 답이
  *    오면 `tool-result` 를, 끝나지 못하면 `tool-cancelled` 를 보낸다. 명세의 턴(partial → input → result | cancelled)을 지킨다.
  * ⚠ 화면 상태는 MCP Apps 에 없는 값이라 `window.openai` 에만 알린다.
- * ⚠ **앱에게는 자리가 아니라 표시 방식을 알린다.** 사이드 패널과 크게 보기는 둘 다 `fullscreen` 이라, 그 사이를 옮기면 칸의 크기(`containerDimensions`)만 보낸다.
+ * ⚠ **앱에게는 위치가 아니라 표시 방식을 알린다.** 사이드 패널과 크게 보기는 둘 다 `fullscreen` 이라, 그 사이를 옮기면 칸의 크기(`containerDimensions`)만 보낸다.
  */
 export interface FrameSnapshot
 {
     readonly theme: "light" | "dark";
-    /** 사람이 보는 자리. 앱에게는 그 자리의 표시 방식(`displayModeOf`)으로 알린다 */
+    /** 사람이 보는 위치. 앱에게는 그 위치의 표시 방식(`displayModeOf`)으로 알린다 */
     readonly place: WidgetPlace;
     /** 화면이 받는 높이(`window.openai.maxHeight` · MCP Apps 의 `containerDimensions`) */
     readonly maxHeight: number;
-    /** 사이드 패널의 너비. 사이드 패널에서만 싣는다 */
+    /** 사이드 패널의 너비. 사이드 패널에서만 넣는다 */
     readonly width?: number;
     readonly state: unknown;
     readonly input: Readonly<Record<string, unknown>>;

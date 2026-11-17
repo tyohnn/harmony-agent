@@ -20,11 +20,11 @@ import { LogoTile } from "./LogoTile";
 /**
  * 커넥터 「내 항목」 표. 조직에 설치한 커넥터마다 연결 하나가 한 줄이고, 열은 커넥터 · 종류 · 조직 연결 · 내 연결이다. 다시 연결할 것이 맨 위다(`sortRows`).
  *
- * ⚠ 연결 칸의 단추는 `AppConnection` 그대로다. 연결하기 · 다시 연결하기 · 연결 끊기를 여기서 다시 짜지 않는다.
- * ⚠ 줄을 누르면 커넥터 상세로 간다. 칸 안의 단추 · 링크와, 칸이 띄운 창(포털)에서 올라온 누름은 가려낸다.
+ * ⚠ 연결 칸의 버튼은 `AppConnection` 그대로다. 연결하기 · 다시 연결하기 · 연결 끊기를 여기서 다시 짜지 않는다.
+ * ⚠ 줄을 누르면 커넥터 상세로 간다. 칸 안의 버튼 · 링크와, 칸이 연 다이얼로그(포털)에서 올라온 누름은 가려낸다.
  * ⚠ 연결할 것이 없는 커넥터(`protected: false`)는 두 연결 칸에 「연결 안 해도 돼요」만 선다.
  * ⚠ **줄은 서버가 읽어 넘긴다**(`rows`, `apps/_lib/loadConnectors.ts`). 조직 연결은 연결마다 `GET /api/apps/[id]/oauth` 로 읽고(조직 전체를 모아 주는 창구는 없다),
- *    서버가 줄 수만큼 함께 읽는다(`Promise.all`). 칸의 단추(연결 끊기 · 키 저장)는 Server Action 이라 서버가 다시 그리면 줄이 바뀐다(2026-11-12).
+ *    서버가 줄 수만큼 함께 읽는다(`Promise.all`). 칸의 버튼(연결 끊기 · 키 저장)은 Server Action 이라 서버가 다시 그리면 줄이 바뀐다(2026-11-12).
  */
 function Cell({ info, appId, name, holder }: { readonly info: ConnectionInfo | undefined; readonly appId: string; readonly name: string; readonly holder?: "me" })
 {
@@ -80,7 +80,7 @@ export function ConnectorsTable({ rows, href = paths.connector, query = "" }: {
     {
         const target = event.target;
 
-        // ⚠ 창(포털)에서 올라온 누름은 이 줄의 DOM 안이 아니다. 칸의 단추 · 링크도 줄의 누름이 아니다
+        // ⚠ 창(포털)에서 올라온 누름은 이 줄의 DOM 안이 아니다. 칸의 버튼 · 링크도 줄의 누름이 아니다
         if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest("button, a, input") !== null)
         {
             return;

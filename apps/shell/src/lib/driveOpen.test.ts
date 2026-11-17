@@ -36,7 +36,7 @@ describe("연 파일의 주소", () =>
         expect(withOpened("?thread=9&file=old.md&version=2", { path: "새 파일.md" })).toBe("?thread=9&file=%EC%83%88+%ED%8C%8C%EC%9D%BC.md");
     });
 
-    it("파일을 닫으면 연 파일의 값만 걷고, 남은 것이 없으면 빈 글이다", () =>
+    it("파일을 닫으면 연 파일의 값만 빼고, 남은 것이 없으면 빈 문자열이다", () =>
     {
         expect(withOpened("?file=a.md&from=org&version=2", undefined)).toBe("");
         expect(withOpened("thread=9&file=a.md", undefined)).toBe("?thread=9");

@@ -56,6 +56,6 @@ describe("버전의 동작", () =>
     {
         const operations: ReadonlyArray<FileVersion["operation"]> = ["created", "modified", "deleted"];
 
-        expect(operations.map(operationLabel)).toEqual(["만듦", "고침", "지움"]);
+        expect(operations.map(operationLabel)).toEqual(["만듦", "수정", "지움"]);
     });
 });

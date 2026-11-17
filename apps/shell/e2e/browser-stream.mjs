@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // e2e 의 가짜 브라우저 스트림(13b). 프레임은 실물 샌드박스의 agent-browser 가 낸 example.com 한 장이다(2026-11-08).
-// 자리의 샌드박스에 선 문지기 + agent-browser 스트림 자리에 서서, 창의 「브라우저」 사이드 패널이 그리고 보내는 것을 잰다.
+// 자리의 샌드박스에 선 문지기 + agent-browser 스트림 위치에 서서, 셸의 「브라우저」 사이드 패널이 그리고 보내는 것을 확인한다.
 //
-//   node e2e/browser-stream.mjs          # E2E_BROWSER_STREAM_PORT(기본 3824)에 뜬다
+//   node e2e/browser-stream.mjs          # E2E_BROWSER_STREAM_PORT(기본 3824)에서 실행된다
 //
-// | 자리 | 무엇 |
+// | 경로 | 무엇 |
 // |---|---|
 // | WebSocket `/` | 첫 메시지가 `{"type":"viewer"}` 이면 상태 · 탭 · 프레임 하나를 낸다. 아니면 문지기처럼 4401 로 닫는다 |
-// | `GET /received` | 지금까지 받은 말(JSON 배열). e2e 가 클릭이 `input_mouse` 로 왔는지 여기서 잰다 |
+// | `GET /received` | 지금까지 받은 말(JSON 배열). e2e 가 클릭이 `input_mouse` 로 왔는지 여기서 확인한다 |
 // | `GET /health` | 떠 있는지 |
 //
-// ⚠ 키는 확인하지 않는다. 키의 확인은 커널의 `browser-gate.test.ts` 가 잰다. 여기서는 창이 첫 메시지로 키를 보내는지만 본다.
+// ⚠ 키는 확인하지 않는다. 키의 검증은 커널의 `browser-gate.test.ts` 가 맡는다. 여기서는 셸이 첫 메시지로 키를 보내는지만 본다.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 

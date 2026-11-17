@@ -14,7 +14,7 @@ describe("「변경 사항」 사이드 패널이 보일 턴", () =>
         expect(changesTurnOf(turns, "changes:1")?.id).toBe("changes:1");
     });
 
-    it("선택한 턴이 없으면(머리의 단추) 마지막 턴을 보인다", () =>
+    it("선택한 턴이 없으면(헤더의 버튼) 마지막 턴을 보인다", () =>
     {
         expect(changesTurnOf(turns, null)?.id).toBe("changes:3");
         expect(changesTurnOf(turns, "changes:9")?.id).toBe("changes:3");

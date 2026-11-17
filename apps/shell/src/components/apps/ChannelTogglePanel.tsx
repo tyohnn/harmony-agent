@@ -11,10 +11,10 @@ import { menuRows, withToggle, type ChannelToggles, type MenuRow, type ToggleKin
 import { saveChannelToggleAction } from "@/app/(app)/_lib/toggleActions";
 
 /**
- * 채널의 켜기 설정(2026-11-11, 세 층 가운데 켜기). 팀 설정과 프로젝트 채널의 「연결」 창이 끼운다. 줄은 DM 의 「+」 메뉴와 같다(이름 · 스위치 · 「연결 필요」).
+ * 채널의 켜기 설정(2026-11-11, 세 층 가운데 켜기). 팀 설정과 프로젝트 채널의 「연결」 다이얼로그가 끼운다. 줄은 DM 의 「+」 메뉴와 같다(이름 · 스위치 · 「연결 필요」).
  *
  * ⚠ 채널 하나에 설정 하나이고, 채널의 목적을 고칠 수 있는 사람만 바꾼다. 바꿀 수 없는 사람에게는 스위치가 읽기 전용으로 선다(`menuRows` 의 `locked`).
- * ⚠ 켜짐은 창을 연 주소를 보고 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`). 스위치는 Server Action 이고(`toggleActions.ts`) 답을 기다리지 않고
+ * ⚠ 켜짐은 다이얼로그를 연 주소를 보고 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`). 스위치는 Server Action 이고(`toggleActions.ts`) 답을 기다리지 않고
  *    먼저 바꾼다(`useOptimistic`). 액션은 다시 그리지 않으므로 받은 답으로 이 상태를 맞추고, 받지 않았으면 스위치가 돌아가며 이유가 한 줄 선다.
  */
 function Rows({ label, rows, onFlip }: { readonly label: string; readonly rows: ReadonlyArray<MenuRow>; readonly onFlip: (row: MenuRow) => void })

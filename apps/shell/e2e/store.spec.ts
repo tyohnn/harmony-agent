@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 
 /**
  * 7c-1(커넥터 등록부와 기본 카탈로그)의 완료 조건. 스토어의 커넥터 탭에서 운영 커넥터를 설치해 키로 연결한다. 개발자가 커넥터를 등록하는
- * 길은 콘솔의 e2e(`apps/console/e2e/developer.spec.ts`)가 잰다.
+ * 경로는 콘솔의 e2e(`apps/console/e2e/developer.spec.ts`)가 확인한다.
  *
- * ⚠ e2e 는 바깥에 연결할 수 없다. 노션은 두드리지 않고 키 넣기로만 연결한다(키를 받는 커넥터는 두드리지 않고 연결 자리를 세운다).
+ * ⚠ e2e 는 바깥에 연결할 수 없다. 노션은 두드리지 않고 키 넣기로만 연결한다(키를 받는 커넥터는 두드리지 않고 연결 화면을 세운다).
  * ⚠ DB 는 실행마다 쌓인다. 커넥터의 주소와 슬러그는 실행마다 새로 짓고, 노션은 처음에 삭제한 뒤 설치한다.
  * ⚠ 노션을 삭제하고 다시 설치하는 테스트가 둘이라 이 파일은 차례로 실행된다. 나란히 실행되면 한쪽이 키를 넣는 사이 다른 쪽이 「안 붙음」을 본다.
  * ⚠ 마지막 테스트는 사용자 지정 › 커넥터의 「내 항목」 표(`ConnectorsTable`)와 상세의 가운데 버전(`ConnectorStatusPanel`)이다. 줄의 차례 · 칸 상태는
- *    규칙 층(`components/apps/connectorRows.test.ts`)이 잰다. 여기서는 줄을 눌러 상세로 가기 · 칸 안의 단추는 상세로 가지 않기 · 안 붙은 버전만 본다.
+ *    규칙 층(`components/apps/connectorRows.test.ts`)이 확인한다. 여기서는 줄을 눌러 상세로 가기 · 칸 안의 버튼은 상세로 가지 않기 · 안 붙은 버전만 본다.
  */
 test.describe.configure({ mode: "serial" });
 test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
@@ -47,7 +47,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await page.screenshot({ path: test.info().outputPath("installed-apps.png") });
 });
 
-test("설치하기를 누르면 시트가 열리고 설치하면 머리가 연결하기로 바뀌며, 수파베이스는 프로젝트 ref 를 설치 주소에 넣는다", async ({ page }) =>
+test("설치하기를 누르면 시트가 열리고 설치하면 헤더가 연결하기로 바뀌며, 수파베이스는 프로젝트 ref 를 설치 주소에 넣는다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/supabase");
     await page.goto("/customize/connectors/supabase");
@@ -63,7 +63,7 @@ test("설치하기를 누르면 시트가 열리고 설치하면 머리가 연�
     expect(app.server.url).toBe("https://mcp.supabase.com/mcp?project_ref=abc123");
 });
 
-test("설치한 커넥터에 다른 계정을 연결하면 메뉴에 연결마다 묶음이 서고, 앱 번호는 커널이 지으며 이름을 바꿔도 그대로다", async ({ page }) =>
+test("설치한 커넥터에 다른 계정을 연결하면 메뉴에 연결마다 그룹이 서고, 앱 번호는 커널이 지으며 이름을 바꿔도 그대로다", async ({ page }) =>
 {
     const installed = await (await page.request.get("/api/apps")).json() as ReadonlyArray<{ id: string }>;
 
@@ -111,7 +111,7 @@ const TABLE = "/customize/connectors?view=mine";
 const DETAIL_URL = "/customize/connectors/notion";
 const DETAIL = /\/customize\/connectors\/notion$/;
 
-test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르면 상세의 안 붙은 버전이 서며, 칸의 단추는 상세로 보내지 않는다", async ({ page }) =>
+test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르면 상세의 안 붙은 버전이 서며, 칸의 버튼은 상세로 보내지 않는다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
     await page.goto("/customize/connectors/notion");
@@ -138,7 +138,7 @@ test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르�
     await expect(page.getByRole("button", { name: "노션 API 키 넣기" })).toHaveCount(1);
 });
 
-test("상세 머리에 이름 · 설명 · 상태 단추가 서고 옆 정보에 커넥터 주소가 보인다", async ({ page }) =>
+test("상세 헤더에 이름 · 설명 · 상태 버튼이 서고 옆 정보에 커넥터 주소가 보인다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
     await page.goto("/customize/connectors/notion");

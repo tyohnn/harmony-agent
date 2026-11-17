@@ -54,7 +54,7 @@ describe("채널의 주소", () =>
     });
 });
 
-describe("맨 위 겹의 묶음", () =>
+describe("맨 위 겹의 그룹", () =>
 {
     const teams = [{ id: "t-2", name: "콘텐츠" }, { id: "t-1", name: "디자인", visibility: "private" as const }];
     const projects = [
@@ -102,7 +102,7 @@ describe("맨 위 겹의 묶음", () =>
         expect(sections.directs.map((direct) => direct.waiting)).toEqual([false, true]);
     });
 
-    it("하모니와의 DM 은 「다이렉트 메시지」 묶음 맨 위의 따로 선 한 줄이고, 다른 배포의 줄(이름 차례)에는 다시 서지 않는다", () =>
+    it("하모니와의 DM 은 「다이렉트 메시지」 그룹 맨 위의 따로 선 한 줄이고, 다른 배포의 줄(이름 차례)에는 다시 서지 않는다", () =>
     {
         expect(sections.harmony).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false, busy: false });
         expect(sections.directs.map((direct) => direct.id)).not.toContain("d-h");
@@ -117,7 +117,7 @@ describe("맨 위 겹의 묶음", () =>
         expect(without.directs.map((direct) => direct.name)).toEqual(["리서처", "카피라이터"]);
     });
 
-    it("「최근 세션」 묶음은 없다. 배포 없이 연 세션은 사이드바에 서지 않는다(2026-11-08)", () =>
+    it("「최근 세션」 그룹은 없다. 배포 없이 연 세션은 사이드바에 서지 않는다(2026-11-08)", () =>
     {
         expect(Object.keys(sections)).not.toContain("recent");
         expect([...sections.directs, ...(sections.harmony === undefined ? [] : [sections.harmony])].map((direct) => direct.dmSessionId)).not.toContain("s-3");
@@ -144,7 +144,7 @@ describe("받는 이 없이 연 /sessions", () =>
         expect(sessionsLanding(null, { deployments: [{ id: "d-1", name: "카피라이터" }], sessions })).toBeUndefined();
     });
 
-    it("검색 창에서 적던 글을 들고 온 /sessions 는 DM 세션이 있어도 하모니에게 첫 메시지를 보낼 화면이다 — 들고 온 글을 잃지 않는다", () =>
+    it("검색 다이얼로그에서 적던 텍스트를 들고 온 /sessions 는 DM 세션이 있어도 하모니에게 첫 메시지를 보낼 화면이다 — 들고 온 텍스트를 잃지 않는다", () =>
     {
         const sessions = [{ id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
 

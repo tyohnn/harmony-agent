@@ -32,7 +32,7 @@ export interface AlwaysAllowNote
     readonly items: ReadonlyArray<string>;
 }
 
-/** 「항상 허용한 것」의 묶음 하나. 지금 볼 수 없는 자리들은 이름 없이 한 묶음(`hidden`)으로 맨 끝에 선다 */
+/** 「항상 허용한 것」의 그룹 하나. 지금 볼 수 없는 자리들은 이름 없이 한 그룹(`hidden`)으로 맨 끝에 선다 */
 export interface RuleGroup
 {
     readonly key: string;
@@ -52,7 +52,7 @@ export interface RuleRow
     readonly rule: MyRule;
 }
 
-/** 볼 수 없는 자리들의 묶음 */
+/** 볼 수 없는 자리들의 그룹 */
 export const HIDDEN_PLACE = "지금은 볼 수 없는 자리";
 
 const titleOf = (place: RulePlace): { readonly title: string; readonly place: string } =>
@@ -73,7 +73,7 @@ const titleOf = (place: RulePlace): { readonly title: string; readonly place: st
 };
 
 /**
- * 규칙을 자리마다 묶는다. 묶음은 그 자리에서 처음 허락한 차례로 서고, 볼 수 없는 자리(이름이 오지 않은 자리도)는 한 묶음으로 맨 끝에 선다.
+ * 규칙을 자리마다 묶는다. 그룹은 그 자리에서 처음 허락한 차례로 서고, 볼 수 없는 자리(이름이 오지 않은 자리도)는 한 그룹으로 맨 끝에 선다.
  * 줄은 허락한 턴이다.
  */
 export const ruleGroups = (rules: ReadonlyArray<MyRule>, places: Readonly<Record<string, RulePlace>>): ReadonlyArray<RuleGroup> =>

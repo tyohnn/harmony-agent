@@ -3,8 +3,8 @@ import type { AppFailure } from "@os-playground/kernel";
 /**
  * 앱 서버를 호출하다 실패한 이유를 HTTP 답으로 옮긴다. 앱 API 의 라우트들이 같은 말과 같은 상태를 쓴다.
  *
- * ⚠ OAuth 로 지켜지는 앱의 실패(연결하지 않음 · 다시 연결 · 범위 모자람)는 401 · 403 과 `connect: true` 로 답한다(7b-2). 화면은 그 자리에
- *    연결의 상태와 맺는 자리를 세운다. 범위 모자람은 그 도구만 막힌 것이라 연결은 그대로다.
+ * ⚠ OAuth 로 지켜지는 앱의 실패(연결하지 않음 · 다시 연결 · 범위 모자람)는 401 · 403 과 `connect: true` 로 답한다(7b-2). 화면은 그 위치에
+ *    연결의 상태와 맺는 화면을 세운다. 범위 모자람은 그 도구만 막힌 것이라 연결은 그대로다.
  */
 const STATUS: Readonly<Record<AppFailure, number>> = {
     "missing-app": 404,
@@ -35,6 +35,6 @@ const CONNECT: ReadonlySet<AppFailure> = new Set(["auth-required", "needs-reconn
 export const failureResponse = (reason: AppFailure): Response =>
     Response.json({ error: REASON[reason], ...(CONNECT.has(reason) ? { connect: true } : {}) }, { status: STATUS[reason] });
 
-/** 흘려 보내는 답(NDJSON)의 마지막 줄에 싣는 실패 */
+/** 흘려 보내는 답(NDJSON)의 마지막 줄에 담는 실패 */
 export const failureLine = (reason: AppFailure): { readonly type: "error"; readonly status: number; readonly error: string; readonly connect?: true } =>
     ({ type: "error", status: STATUS[reason], error: REASON[reason], ...(CONNECT.has(reason) ? { connect: true as const } : {}) });

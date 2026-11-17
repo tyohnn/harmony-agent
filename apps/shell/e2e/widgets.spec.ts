@@ -5,16 +5,16 @@ import { appWidgets, composer, deploy, idle, sendWithApp, transcript } from "./h
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
- * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 글. 공유 · 공개 링크는 `widget-shares.spec.ts` 다. 7단계와 같은 앱의 테이프
+ * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 문구. 공유 · 공개 링크는 `widget-shares.spec.ts` 다. 7단계와 같은 앱의 테이프
  * `recordings/app-cards` 의 첫 턴으로 실행된다.
  *
- * ⚠ 화면의 출처는 `<이름>.sandbox.localhost:<창의 포트>` 다. MCP Apps 프레임은 `ui.domain` 을 적어 그 주소에서 지은 이름을, ChatGPT 프레임은
+ * ⚠ 화면의 출처는 `<이름>.sandbox.localhost:<셸의 포트>` 다. MCP Apps 프레임은 `ui.domain` 을 적어 그 주소에서 지은 이름을, ChatGPT 프레임은
  *    적지 않아 앱 번호로 지은 이름(`app--sample-todo`)을 받는다.
  * ⚠ 화면의 문서는 프록시(바깥 iframe) 안의 안쪽 iframe 이다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
-/** 테이프(`recordings/comment-call`)의 첫 메시지와 댓글. 시나리오와 같은 글이어야 테이프와 짝지어진다 */
+/** 테이프(`recordings/comment-call`)의 첫 메시지와 댓글. 시나리오와 같은 문구여야 테이프와 짝지어진다 */
 const TAPED_PROMPT = "설치한 할 일 카드 앱(sample-todo)의 도구로 「우유 사기」 카드를 만들고 카드 목록을 화면으로 보여 줘. 작업 폴더의 파일은 쓰지 마";
 const TAPED_COMMENT = "@하모니 이 카드는 무슨 일이야? 한 줄로 답해 줘";
 
@@ -63,7 +63,7 @@ test.describe("앱 화면 7b", () =>
         expect((await request.post("/api/apps", { data: MANIFEST })).status()).toBe(201);
     });
 
-    test("화면은 앱마다 다른 출처의 샌드박스 프록시 안에 서서 제 출처의 localStorage 를 쓰고, 제 출처로 요청을 보내며, 창의 쿠키와 문서와 API 에 닿지 못한다", async ({ page, request, baseURL }) =>
+    test("화면은 앱마다 다른 출처의 샌드박스 프록시 안에 서서 제 출처의 localStorage 를 쓰고, 제 출처로 요청을 보내며, 셸의 쿠키와 문서와 API 에 닿지 못한다", async ({ page, request, baseURL }) =>
     {
         await page.context().addCookies([{ name: "host_secret", value: "1", url: baseURL ?? "" }]);
         await open(page);
@@ -97,25 +97,25 @@ test.describe("앱 화면 7b", () =>
             }
         })).toBe("막힘");
 
-        // 화면이 보낸 요청에는 Origin: null 이 아니라 화면의 출처가 실린다
+        // 화면이 보낸 요청에는 Origin: null 이 아니라 화면의 출처가 담긴다
         await viewOf(board).getByRole("button", { name: "출처 확인" }).click();
         await expect(viewOf(board).getByRole("status")).toHaveText(`출처 · ${BOARD_ORIGIN}`);
 
         // 다른 앱 · 다른 프레임의 화면은 저장소를 나눠 쓰지 않는다
         expect(await (await frameOf(list)).evaluate(() => window.localStorage.getItem("e2e"))).toBeNull();
 
-        // 화면의 출처로 온 요청은 창의 API 에 닿지 못하고, 창의 출처로 온 프록시 요청은 받지 않는다
+        // 화면의 출처로 온 요청은 셸의 API 에 닿지 못하고, 셸의 출처로 온 프록시 요청은 받지 않는다
         expect((await request.get("/api/sessions", { headers: { host: `app--sample-todo.sandbox.localhost:${E2E_PORT}` } })).status()).toBe(404);
         expect((await request.get("/sandbox")).status()).toBe(404);
     });
 
-    test("window.openai.requestModal 이 세션 위에 같은 앱의 화면을 모달로 띄우고, 화면의 requestClose 와 창의 닫기 단추가 모달을 닫는다", async ({ page }) =>
+    test("window.openai.requestModal 이 세션 위에 같은 앱의 화면을 모달로 열고, 화면의 requestClose 와 셸의 닫기 버튼이 모달을 닫는다", async ({ page }) =>
     {
         await open(page);
 
         const list = viewOf(widgets(page).nth(1));
         const modal = page.locator('[data-slot="app-widget-modal"]');
-        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 실행되는 e2e 의 카드도 있으니, 목록의 첫 카드와 견준다
+        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 실행되는 e2e 의 카드도 있으니, 목록의 첫 카드와 비교한다
         const first = (await list.getByRole("listitem").first().getByRole("button").first().textContent()) ?? "";
 
         await list.getByRole("button", { name: "자세히 보기" }).click();
@@ -166,11 +166,11 @@ test.describe("앱 화면 7b", () =>
         expect((await request.get(forged.toString())).status()).toBe(403);
     });
 
-    test("대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 사이드 패널에 선 동안 대화와 입력칸을 그대로 쓰며, 사이드 패널을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
+    test("대화 · 사이드 패널 · 크게 보기 · 작은 패널 사이를 오가도 화면의 iframe 이 다시 로드되지 않고, 사이드 패널에 선 동안 대화와 입력칸을 그대로 쓰며, 사이드 패널을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 로드되는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
     {
         await open(page);
 
-        // 화면의 창에 표시를 남긴다. 화면이 다시 뜨면 표시가 사라진다
+        // 화면의 window 에 표시를 남긴다. 화면이 다시 로드되면 표시가 사라진다
         const view = await frameOf(widgets(page).nth(1));
         const marked = async (): Promise<unknown> => view.evaluate(() => (window as Window & { e2eMark?: string }).e2eMark);
 
@@ -195,7 +195,7 @@ test.describe("앱 화면 7b", () =>
         await expect(panel.getByRole("heading", { name: "할 일 카드" })).toBeVisible();
         expect(await marked()).toBe("kept");
 
-        // 층의 화면은 사이드 패널의 빈 자리 위에 선다
+        // 층의 화면은 사이드 패널의 빈 영역 위에 선다
         const slot = await panel.locator('[data-slot="widget-stage-panel"]').boundingBox();
         const shown = await overlay.boundingBox();
 
@@ -207,7 +207,7 @@ test.describe("앱 화면 7b", () =>
         await composer(page).fill("사이드 패널 옆에서 써요");
         await expect(composer(page)).toHaveValue("사이드 패널 옆에서 써요");
 
-        // 사이드 패널의 머리에 프레임의 도구가 서고, 작은 창으로 옮겨도 다시 뜨지 않는다
+        // 사이드 패널의 헤더에 프레임의 도구가 서고, 작은 패널로 옮겨도 다시 로드되지 않는다
         await panel.getByRole("button", { name: "작은 창" }).click();
         await expect(overlay).toHaveAttribute("data-mode", "pip");
         await expect(panel).toHaveCount(0);
@@ -224,7 +224,7 @@ test.describe("앱 화면 7b", () =>
         await expect(page.getByRole("region", { name: "세션 정보" })).toBeVisible();
     });
 
-    test("댓글을 켜고 카드를 눌러 남기면 그 자리에 핀이 서고(같은 세션을 연 다른 탭에도 새로고침 없이 선다) 「댓글」 목록에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결한 댓글 보기」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치, 탭 사이의 갱신은 브라우저에서만 보인다", async ({ page, browser }) =>
+    test("댓글을 켜고 카드를 눌러 남기면 그 위치에 핀이 서고(같은 세션을 연 다른 탭에도 새로고침 없이 선다) 「댓글」 목록에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결한 댓글 보기」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치, 탭 사이의 갱신은 브라우저에서만 보인다", async ({ page, browser }) =>
     {
         await open(page);
 
@@ -251,7 +251,7 @@ test.describe("앱 화면 7b", () =>
 
         await expect(list).toContainText("아직 댓글이 없어요");
 
-        // 댓글 모드에서 카드를 누르면 화면 본래의 누름 대신 그 곁에 댓글 칸이 뜬다
+        // 댓글 모드에서 카드를 누르면 화면 본래의 누름 대신 그 옆에 댓글 칸이 열린다
         const box = await card.boundingBox();
 
         await card.click({ position: { x: 20, y: 10 } });
@@ -271,8 +271,8 @@ test.describe("앱 화면 7b", () =>
         await draft.getByRole("textbox").fill(body);
         await draft.getByRole("button", { name: "댓글 남기기" }).click();
 
-        // 남기면 스레드 칸이 열리고, 화면 안 그 자리에 핀이 선다
-        const thread = overlay.getByRole("region", { name: "이 자리의 댓글" });
+        // 남기면 스레드 칸이 열리고, 화면 안 그 위치에 핀이 선다
+        const thread = overlay.getByRole("region", { name: "이 위치의 댓글" });
 
         await expect(thread).toBeVisible();
 
@@ -302,7 +302,7 @@ test.describe("앱 화면 7b", () =>
         await page.keyboard.press("Escape");
         await expect(list.getByRole("listitem").filter({ hasText: body })).toHaveAttribute("data-resolved", "true");
 
-        // 댓글을 끄면 카드를 눌러도 칸이 뜨지 않는다
+        // 댓글을 끄면 카드를 눌러도 칸이 열리지 않는다
         await overlay.getByRole("button", { name: "댓글", exact: true }).click();
         await card.click({ position: { x: 20, y: 10 } });
         await expect(draft).toHaveCount(0);
@@ -310,7 +310,7 @@ test.describe("앱 화면 7b", () =>
 
     test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님이 호출해서」 답이 선다 — 테이프로 재생", async ({ page }) =>
     {
-        // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. DM 은 설치한 앱을 모두 싣는다
+        // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 실행했다. DM 은 설치한 앱을 모두 로드한다
         const deployment = await deploy(page.request, "하모니");
 
         await page.goto(`/sessions?instance=${deployment}`);
@@ -335,7 +335,7 @@ test.describe("앱 화면 7b", () =>
         await overlay.getByRole("button", { name: "댓글", exact: true }).click();
         await card.click({ position: { x: 20, y: 10 } });
 
-        // 「@하」까지 적으면 이 세션의 에이전트를 채우는 단추가 선다
+        // 「@하」까지 적으면 이 세션의 에이전트를 채우는 버튼이 선다
         const draft = overlay.getByRole("region", { name: "새 댓글", exact: true });
 
         await draft.getByRole("textbox").fill("@하");
@@ -344,7 +344,7 @@ test.describe("앱 화면 7b", () =>
         await draft.getByRole("textbox").pressSequentially(TAPED_COMMENT.slice("@하모니 ".length));
         await draft.getByRole("button", { name: "댓글 남기기" }).click();
 
-        const thread = overlay.getByRole("region", { name: "이 자리의 댓글" });
+        const thread = overlay.getByRole("region", { name: "이 위치의 댓글" });
 
         await expect(thread).toContainText("하모니 · 김지수 님이 호출해서");
         await expect(thread).toContainText("「우유 사기」는 아직 끝내지 않은 할 일 카드로, 우유를 사야 한다는 메모입니다.");
@@ -352,10 +352,10 @@ test.describe("앱 화면 7b", () =>
         await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
     });
 
-    test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>
+    test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 값으로 선다", async ({ page }) =>
     {
         await open(page);
-        // ⚠ 묶음은 설 때 실행되는 호출이 있으면 펴진 채로 선다. 테이프는 도구를 진짜로 돌려 턴 가운데 서므로, 다시 읽어 끝난 묶음으로 세운다
+        // ⚠ 그룹은 설 때 실행되는 호출이 있으면 펴진 채로 선다. 테이프는 도구를 진짜로 돌려 턴 가운데 서므로, 다시 읽어 끝난 그룹으로 세운다
         await page.reload();
 
         const group = transcript(page).locator('[data-slot="tool-calls"]').first();

@@ -6,7 +6,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * 커넥터의 도구 권한(2026-11-08). 조직 소유자가 설치한 앱의 도구마다 정책을 적으면 에이전트 정의의 MCP 서버 줄이 조직 한계를 회색으로 적고,
  * 에이전트가 그 한계를 넘어 「늘 허용」으로 넓히는 칸을 끈다.
  *
- * ⚠ 좁히기 규칙의 표는 도메인(`packages/apps/src/tool-permission.test.ts`)이, DB 와 소유자 판정은 커널(`tool-permissions.test.ts`)이 잰다.
+ * ⚠ 좁히기 규칙의 표는 도메인(`packages/apps/src/tool-permission.test.ts`)이, DB 와 소유자 판정은 커널(`tool-permissions.test.ts`)이 확인한다.
  *    이 스펙은 브라우저에서만 보이는 것(메뉴 칸이 꺼지는지)만 맡는다.
  * ⚠ 앱 번호 `sample-todo` 는 다른 e2e 와 같다. 매니페스트만 보낸 설치는 동의를 바꾸지 않는다. 정책은 이 테스트가 도구 하나만 적고, 실패해도 끝에 삭제한다.
  * ⚠ 다른 e2e 가 같은 서버 주소로 다른 앱(`link-board` 등)을 설치한다. 서버 줄은 이름(앱 번호)으로 짝을 먼저 찾아야 이 앱의 한계가 선다(`limitOfServer`).

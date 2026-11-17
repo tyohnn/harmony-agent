@@ -5,11 +5,11 @@ import type { Answers, Decision, Mention, TurnOptions } from "@os-playground/ses
 import { paths } from "@/lib/paths";
 
 /**
- * 첨부가 실린 말의 모양과 브라우저가 창구를 바로 호출하는 길.
+ * 첨부가 담긴 말의 모양과 브라우저가 창구를 바로 호출하는 경로.
  *
  * ⚠ **세션의 바꾸기는 Server Action 이다**(`(app)/_lib/sessionActions.ts`, 2026-11-12). 이 파일에 남은 `startSession` · `sendMessage` 는 첨부가 있는 말의 길뿐이다.
- *    첨부는 base64 로 JSON 몸에 실리고 파일 하나가 20MB(`MAX_UPLOAD_BYTES`)까지라 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘는다.
- *    ⚠ 큰 몸 예외 — 서명한 업로드 주소로 옮길 몫. 어느 길로 보낼지는 `components/session/sendDraft.ts` 가 선택한다.
+ *    첨부는 base64 로 JSON 몸에 담기고 파일 하나가 20MB(`MAX_UPLOAD_BYTES`)까지라 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘는다.
+ *    ⚠ 큰 몸 예외 — 서명한 업로드 주소로 옮길 몫. 어느 경로로 보낼지는 `components/session/sendDraft.ts` 가 선택한다.
  * ⚠ 실패는 던지지 않고 `undefined` 로 돌려준다. 호출하는 쪽이 사람에게 보일 말을 선택한다.
  */
 export interface Upload
@@ -65,7 +65,7 @@ export const sendMessage = async (id: string, draft: OutgoingDraft): Promise<"se
     return isRecord(body) && (body.result === "sent" || body.result === "queued") ? body.result : undefined;
 };
 
-/** 파일을 base64 로 읽는다. 첨부를 JSON 에 싣는다 */
+/** 파일을 base64 로 읽는다. 첨부를 JSON 에 담는다 */
 export const readUpload = async (file: File): Promise<Upload> =>
 {
     const bytes = new Uint8Array(await file.arrayBuffer());

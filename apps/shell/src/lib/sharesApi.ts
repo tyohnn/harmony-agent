@@ -9,7 +9,7 @@ import { decodeShare, outcomeOf, shaped, UNREAD, type ShareResult, type WidgetSh
 export type { ShareResult, WidgetShareView } from "./shareResult";
 
 /**
- * 앱 화면 공유를 브라우저에서 읽는 길(2026-11-10, 3a). 답은 Effect Schema 로 읽고, 실패의 글 · 확인 갈래는 `shareResult.ts` 가 읽는다.
+ * 앱 화면 공유를 브라우저에서 읽는 경로(2026-11-10, 3a). 답은 Effect Schema 로 읽고, 실패의 문구 · 확인 종류는 `shareResult.ts` 가 읽는다.
  *
  * ⚠ 공유 · 공개 링크 · 공유 끝내기와 목록 · 공유한 화면 하나(`/shared/[id]`)는 서버가 한다(`(app)/_lib/shareActions.ts` · `(app)/drive/_lib/loadShares.ts` · `(app)/shared/_lib/loadShared.ts`, 2026-11-12). 여기에는 화면을 연 뒤 읽는 것만 남는다.
  */
@@ -37,7 +37,7 @@ const call = async (url: string, init?: RequestInit): Promise<ShareResult<unknow
 export const myShare = async (sessionId: string, toolUseId: string): Promise<ShareResult<WidgetShareView | null>> =>
     shaped(await call(paths.widgetShareApi(sessionId, toolUseId)), (value) => (isRecord(value) && value.share === null ? null : isRecord(value) ? decodeShare(value.share) : undefined), UNREAD.state);
 
-/** 공개 링크로 연 화면과 그 화면을 띄울 샌드박스 프록시 주소. 로그인 없이 호출한다 */
+/** 공개 링크로 연 화면과 그 화면을 열 샌드박스 프록시 주소. 로그인 없이 호출한다 */
 export const openPublicShare = async (token: string): Promise<ShareResult<{ readonly share: PublicShareView; readonly sandbox: WidgetSandbox }>> =>
     shaped(await call(paths.publicShareApi(token)), (value) =>
     {

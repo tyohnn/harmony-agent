@@ -1,13 +1,13 @@
 import { paths } from "./paths";
 
 /**
- * 검색 창의 규칙. 실물 앱의 검색 창을 따른다(화면 사진, 2026-11-04).
+ * 검색 다이얼로그의 규칙. 실물 앱의 검색 다이얼로그를 따른다(화면 사진, 2026-11-04).
  *
- * - 유형 탭: 전체 · 채팅 · 프로젝트 · 세션 · 작업 · 예약됨. 실물의 「아티팩트」 탭은 이 창에서 뺐다(사람의 요청).
+ * - 유형 탭: 전체 · 채팅 · 프로젝트 · 세션 · 작업 · 예약됨. 실물의 「아티팩트」 탭은 이 다이얼로그에서 뺐다(사람의 요청).
  * - ← · → 로 유형을 바꾸고, 끝에서는 반대쪽 끝으로 돌아간다.
  * - 「최근 항목」은 선택한 유형의 것만 보이고, 「작업」(새로 만들기)은 「전체」에서만 보인다.
  *
- * ⚠ 이 창에 채팅 · 작업 · 예약됨은 아직 없다. 그 탭은 빈 목록을 보인다.
+ * ⚠ 이 다이얼로그에 채팅 · 작업 · 예약됨은 아직 없다. 그 탭은 빈 목록을 보인다.
  */
 export const SEARCH_TABS = [
     { key: "all", label: "전체" },
@@ -52,7 +52,7 @@ export const recentItems = (items: ReadonlyArray<SearchItem>, tab: SearchTab, qu
 
 export const showsActions = (tab: SearchTab): boolean => tab === "all";
 
-/** 「화면」 패키지의 줄 하나 */
+/** 「화면」 그룹의 줄 하나 */
 export interface ScreenItem
 {
     readonly label: string;
@@ -60,7 +60,7 @@ export interface ScreenItem
 }
 
 /**
- * 「화면」 묶음: 에이전트 탐색과 에이전트 만들기. 에이전트 겹의 하위 메뉴는 2026-11-11 에 걷었다.
+ * 「화면」 그룹: 에이전트 탐색과 에이전트 만들기. 에이전트 겹의 하위 메뉴는 2026-11-11 에 없앴다.
  * 선택한 유형이 「전체」일 때만 보이고, 검색어가 없을 때도 모두 보인다(많지 않아 다섯으로 줄이지 않는다).
  */
 const SCREENS: ReadonlyArray<ScreenItem> = [{ label: "에이전트", href: paths.agents() }, { label: "에이전트 만들기", href: paths.newAgent() }];

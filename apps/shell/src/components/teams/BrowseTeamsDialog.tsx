@@ -21,7 +21,7 @@ import { listTeams, teamDetail, type TeamRow } from "@/lib/teamsApi";
  *
  * ⚠ 목록은 호출한 사람이 볼 수 있는 팀만 준다(12b). 팀원인지는 팀마다 읽어(`Promise.all`) 팀원이면 「열기」, 아니면 「참여」를 세운다.
  * ⚠ 「참여」는 공개 팀에만 통한다. 들어오면 그 팀의 채널로 간다.
- * ⚠ 창을 열 때마다 다시 읽는다. 닫힌 창은 그리지 않는다.
+ * ⚠ 다이얼로그를 열 때마다 다시 읽는다. 닫힌 다이얼로그는 그리지 않는다.
  */
 interface Entry
 {
@@ -119,7 +119,7 @@ function Body({ onOpenChange, onCreate }: { readonly onOpenChange: (open: boolea
 export function BrowseTeamsDialog({ open, onOpenChange, onCreate }: {
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
-    /** 있으면 「팀 만들기」 단추가 서고, 누르면 이 창을 닫고 호출한다 */
+    /** 있으면 「팀 만들기」 버튼이 서고, 누르면 이 다이얼로그를 닫고 호출한다 */
     readonly onCreate?: () => void;
 })
 {

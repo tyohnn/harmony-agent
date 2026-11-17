@@ -24,7 +24,7 @@ const usage: ContextUsage = {
 
 describe("세션 레일의 컨텍스트", () =>
 {
-    it("머리줄은 반올림한 몫과 쓴 토큰 / 창의 크기다", () =>
+    it("헤더 줄은 반올림한 몫과 쓴 토큰 / 창의 크기다", () =>
     {
         const breakdown = contextBreakdown(usage);
 
@@ -40,7 +40,7 @@ describe("세션 레일의 컨텍스트", () =>
         expect(breakdown.start.map((segment) => segment.key)).not.toContain("mcp_tools");
     });
 
-    it("범례는 쓴 것 · 압축 예비 · 남은 자리 턴이고, 남은 자리가 맨 끝이다", () =>
+    it("범례는 쓴 것 · 압축 예비 · 남은 공간 턴이고, 남은 공간이 맨 끝이다", () =>
     {
         expect(contextBreakdown(usage).legend.map((row) => row.name)).toEqual(["System prompt", "System tools", "Messages", "Autocompact buffer", "Free space"]);
     });
@@ -71,7 +71,7 @@ describe("세션 레일의 컨텍스트", () =>
         expect(breakdown.end.map((segment) => segment.key)).toEqual(["autocompact_buffer"]);
     });
 
-    it("색은 SDK 의 색 글이 아니라 항목의 id 로 선택하고, 모르는 id 는 회색이다", () =>
+    it("색은 SDK 의 색 문자열이 아니라 항목의 id 로 선택하고, 모르는 id 는 회색이다", () =>
     {
         expect(contextTone("messages")).toBe("messages");
         expect(contextTone("mcp_tools")).toBe("mcp");
@@ -82,7 +82,7 @@ describe("세션 레일의 컨텍스트", () =>
         expect(contextTone(undefined)).toBe("neutral");
     });
 
-    it("마지막으로 잰 뒤 지난 시간은 1분 안이면 「방금」, 그 뒤로 분 · 시간 · 일 전이다", () =>
+    it("마지막으로 측정한 뒤 지난 시간은 1분 안이면 「방금」, 그 뒤로 분 · 시간 · 일 전이다", () =>
     {
         expect(updatedAgo(20_000)).toBe("방금");
         expect(updatedAgo(3 * 60_000)).toBe("3분 전");

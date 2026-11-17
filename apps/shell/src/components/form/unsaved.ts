@@ -1,5 +1,5 @@
 /**
- * 저장하지 않은 변경 사항의 문 지키기. 어느 안쪽 링크 누름을 가로챌지 정하는 순수 규칙과, 확인 창의 상태 전이를 둔다.
+ * 저장하지 않은 변경 사항의 문 지키기. 어느 안쪽 링크 누름을 가로챌지 정하는 순수 규칙과, 확인 다이얼로그의 상태 전이를 둔다.
  *
  * ⚠ 가로채는 것은 같은 출처의 다른 화면으로 가는 왼쪽 클릭뿐이다. 새 탭(`target` · 수정 키) · 다운로드 · 같은 화면의 해시 이동은 보내 준다.
  */
@@ -55,7 +55,7 @@ export const interceptedDestination = (facts: ClickFacts): string | undefined =>
     return `${destination.pathname}${destination.search}${destination.hash}`;
 };
 
-/** 확인 창의 상태. 가로챈 목적지가 있으면 창이 열려 있다 */
+/** 확인 다이얼로그의 상태. 가로챈 목적지가 있으면 다이얼로그가 열려 있다 */
 export interface GuardState
 {
     readonly pending: string | null;

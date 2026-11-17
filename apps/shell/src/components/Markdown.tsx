@@ -9,10 +9,10 @@ import { Button } from "@os-playground/ui/components/button";
 import { Check, Copy } from "@os-playground/ui/icons";
 
 /**
- * 답의 마크다운을 그린다. 클로드 코드처럼 굵게 · 목록 · 표 · 인용 · 코드를 그리고, 코드 블록에는 언어와 복사 단추를 단다.
+ * 답의 마크다운을 그린다. 클로드 코드처럼 굵게 · 목록 · 표 · 인용 · 코드를 그리고, 코드 블록에는 언어와 복사 버튼을 단다.
  *
  * ⚠ **흘러나오는 중에도 그린다.** 닫히지 않은 코드 블록은 끝까지 코드로 보인다. 다 오면 다시 그린다.
- * ⚠ 날것의 HTML 은 그리지 않는다(react-markdown 의 기본). 모델이 적은 `<script>` 가 글로 보인다.
+ * ⚠ 날것의 HTML 은 그리지 않는다(react-markdown 의 기본). 모델이 적은 `<script>` 가 텍스트로 보인다.
  * ⚠ 링크는 새 탭으로 연다.
  */
 const textOf = (node: ReactNode): string =>

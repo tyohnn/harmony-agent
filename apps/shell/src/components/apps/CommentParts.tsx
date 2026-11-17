@@ -14,7 +14,7 @@ import { WIDGET_LABELS } from "./labels";
 import type { CommentsHost } from "./useWidgetComments";
 
 /**
- * 화면 댓글의 칸들이 함께 쓰는 조각(2026-11-09, 2a): 얼굴 · 가리키는 자리 · 글 칸 · 스레드의 손(해결 · 고치기 · 삭제) · 떠 있는 칸.
+ * 화면 댓글의 칸들이 함께 쓰는 조각(2026-11-09, 2a): 얼굴 · 가리키는 위치 · 텍스트 칸 · 스레드의 손(해결 · 고치기 · 삭제) · 떠 있는 칸.
  *
  * ⚠ 고치기는 그 댓글을 쓴 사람에게만, 삭제는 스레드를 연 사람에게만 세운다. 판정은 커널이 다시 한다.
  * ⚠ 삭제는 답글까지 함께 삭제해 되돌릴 수 없으므로 확인을 받는다.
@@ -44,7 +44,7 @@ export function Face({ name, kind }: { readonly name: string; readonly kind: Wid
 export const authorLabel = (comment: WidgetThreadView["comments"][number]): string =>
     comment.authorKind === "agent" && comment.viaName !== undefined ? viaLabel(comment.authorName, comment.viaName) : comment.authorName;
 
-/** 스레드가 가리키는 자리를 한 줄로. 점은 사람이 알 수 없는 좌표 대신 「화면의 한 곳」이다 */
+/** 스레드가 가리키는 위치를 한 줄로. 점은 사람이 알 수 없는 좌표 대신 「화면의 한 곳」이다 */
 export const anchorText = (anchor: WidgetAnchor): string =>
 {
     switch (anchor.kind)
@@ -59,8 +59,8 @@ export const anchorText = (anchor: WidgetAnchor): string =>
 };
 
 /**
- * Enter 로 보내고 Shift+Enter 로 줄을 바꾸는 글 칸. 이 세션의 에이전트(`agentName`)가 있으면 끝에 `@` 와 이름의 앞부분을 적었을 때
- * 그 이름을 채우는 단추가 서고, Tab 으로도 채운다(2b).
+ * Enter 로 보내고 Shift+Enter 로 줄을 바꾸는 텍스트 칸. 이 세션의 에이전트(`agentName`)가 있으면 끝에 `@` 와 이름의 앞부분을 적었을 때
+ * 그 이름을 채우는 버튼이 서고, Tab 으로도 채운다(2b).
  */
 export function CommentInput({ label, sendLabel, placeholder, initial = "", agentName, onSubmit, onCancel, autoFocus = false }: {
     readonly label: string;
@@ -188,7 +188,7 @@ export interface Spot
     readonly top: number;
 }
 
-/** 화면 위에 떠 있는 칸. 선택한 자리 곁에 선다(`popoverAt`) */
+/** 화면 위에 떠 있는 칸. 선택한 위치 옆에 선다(`popoverAt`) */
 export function Floating({ at, size, label, children }: { readonly at: Spot; readonly size: Size; readonly label: string; readonly children: ReactNode })
 {
     return (

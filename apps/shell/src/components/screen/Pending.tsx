@@ -7,7 +7,7 @@ import { TableCell, TableRow } from "@os-playground/ui/components/table";
 import { LogoTilePending } from "@/components/apps/LogoTile";
 
 /**
- * 목록이 오기 전의 얼굴 조각. 화면은 **같은 표 · 같은 카드**를 그대로 세우고 값 자리만 이것으로 채운다(`.claude/rules/screens.md` 「정적 껍데기」).
+ * 목록이 오기 전의 얼굴 조각. 화면은 **같은 표 · 같은 카드**를 그대로 세우고 값 영역만 이것으로 채운다(`.claude/rules/screens.md` 「정적 껍데기」).
  *
  * ⚠ 막대는 `PendingText` 라 글자의 줄 높이를 그대로 따른다. 값이 오면 같은 줄에 글자가 서서 줄 높이가 바뀌지 않는다.
  * ⚠ 줄 수는 모른다. 기다리는 동안 세 줄을 세우고, 값이 오면 그 수만큼 늘거나 준다. 위쪽 가장자리와 열의 폭은 그대로다.
@@ -19,7 +19,7 @@ const lengthAt = (index: number): number => LENGTHS[index % LENGTHS.length] ?? 6
 
 export const PENDING_ROWS = 3;
 
-/** 표 본문의 기다리는 줄. 열마다 길이가 다른 막대 하나다. `last` 가 `"action"` 이면 맨 끝 칸은 단추 자리라 비운다 */
+/** 표 본문의 기다리는 줄. 열마다 길이가 다른 막대 하나다. `last` 가 `"action"` 이면 맨 끝 칸은 버튼 영역이라 비운다 */
 export function PendingTableRows({ columns, rows = PENDING_ROWS, last }: { readonly columns: number; readonly rows?: number; readonly last?: "action" })
 {
     return (
@@ -37,7 +37,7 @@ export function PendingTableRows({ columns, rows = PENDING_ROWS, last }: { reado
     );
 }
 
-/** 글줄의 기다리는 막대. 카드 안의 설명처럼 여러 줄일 때 쓴다 */
+/** 텍스트 줄의 기다리는 막대. 카드 안의 설명처럼 여러 줄일 때 쓴다 */
 export function PendingLines({ lines = 2, className }: { readonly lines?: number; readonly className?: string })
 {
     return (
@@ -50,10 +50,10 @@ export function PendingLines({ lines = 2, className }: { readonly lines?: number
 }
 
 /**
- * 카드 줄 목록(설치한 앱 · 스킬 · 연결 · 기본 앱)이 오기 전의 줄. 같은 카드 줄에 타일 · 이름 · 설명 자리만 막대로 선다.
- * 목록(`<ul>`)을 채운 화면과 함께 쓰는 자리는 이것을, 목록까지 기다리는 자리는 `PendingCardList` 를 쓴다.
+ * 카드 줄 목록(설치한 앱 · 스킬 · 연결 · 기본 앱)이 오기 전의 줄. 같은 카드 줄에 타일 · 이름 · 설명 영역만 막대로 선다.
+ * 목록(`<ul>`)을 채운 화면과 함께 쓰는 경우는 이것을, 목록까지 기다리는 경우는 `PendingCardList` 를 쓴다.
  *
- * ⚠ `tile` 이면 이름 앞에 앱 로고 크기의 타일(`LogoTilePending`)이 선다. `detail` 이면 이름 밑에 작은 글 한 줄이 선다. 채운 줄의 짜임과 맞춘다.
+ * ⚠ `tile` 이면 이름 앞에 앱 로고 크기의 타일(`LogoTilePending`)이 선다. `detail` 이면 이름 밑에 작은 텍스트 한 줄이 선다. 채운 줄의 레이아웃과 맞춘다.
  */
 export function PendingCardRows({ tile = false, detail = true }: { readonly tile?: boolean; readonly detail?: boolean })
 {
@@ -109,7 +109,7 @@ export function PendingCardList({ label, tile = false, detail = true }: { readon
 }
 
 /**
- * 탭 · 칸의 본문이 오기 전. 무엇이 설지 모르는 자리(구성 · 설정)에 글줄 막대 몇 줄을 세워, 머리와 탭 밑이 비어 보이지 않게만 한다.
+ * 탭 · 칸의 본문이 오기 전. 무엇이 설지 모르는 곳(구성 · 설정)에 텍스트 줄 막대 몇 줄을 세워, 헤더와 탭 밑이 비어 보이지 않게만 한다.
  *
  * ⚠ 채운 본문과 높이가 같지 않다. 본문의 위쪽 가장자리만 같고, 밑으로 늘어나는 것은 값이 온 뒤다.
  */

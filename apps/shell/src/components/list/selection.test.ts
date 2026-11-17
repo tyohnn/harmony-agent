@@ -12,14 +12,14 @@ describe("줄 선택", () =>
         expect([...toggleId(once, "a")]).toEqual([]);
     });
 
-    it("머리 칸은 아무것도 없으면 꺼짐, 일부면 섞임, 모두면 켜짐이다", () =>
+    it("헤더 칸은 아무것도 없으면 꺼짐, 일부면 섞임, 모두면 켜짐이다", () =>
     {
         expect(headerState(new Set(), ["a", "b"])).toBe(false);
         expect(headerState(new Set(["a"]), ["a", "b"])).toBe("mixed");
         expect(headerState(new Set(["a", "b"]), ["a", "b"])).toBe(true);
     });
 
-    it("머리 칸을 누르면 보이는 줄을 모두 선택하고, 모두 선택했으면 모두 푼다", () =>
+    it("헤더 칸을 누르면 보이는 줄을 모두 선택하고, 모두 선택했으면 모두 푼다", () =>
     {
         const all = toggleAll(new Set(["a"]), ["a", "b", "c"]);
 

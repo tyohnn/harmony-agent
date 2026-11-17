@@ -4,13 +4,13 @@ import { COLLEAGUE, ME, SEED_PASSWORD } from "./auth";
 import { approveIn, README } from "./helpers";
 
 /**
- * 조직 안의 채널 접근(12b). 같은 조직의 두 사람, 「나」(소유자)와 「동료」(구성원)로 잰다.
+ * 조직 안의 채널 접근(12b). 같은 조직의 두 사람, 「나」(소유자)와 「동료」(구성원)로 테스트한다.
  *
  * - 비공개 채널과 남의 DM 은 동료의 목록에 없고 상세는 404 다.
  * - 공개 채널은 동료가 구성원이 아니어도 보고, 「참여하기」로 한 번에 들어온다.
- * - 나가 시작한 턴의 승인 카드는 동료에게 단추 없이 기다리는 중으로만 선다.
+ * - 나가 시작한 턴의 승인 카드는 동료에게 버튼 없이 기다리는 중으로만 선다.
  *
- * ⚠ 「나」는 소유자라 비공개 채널과 남의 DM 을 본다(12b 가 바꾸지 않은 규칙). 그래서 보지 못하는 쪽은 늘 동료로 잰다.
+ * ⚠ 「나」는 소유자라 비공개 채널과 남의 DM 을 본다(12b 가 바꾸지 않은 규칙). 그래서 보지 못하는 쪽은 항상 동료로 확인한다.
  * ⚠ 동료는 제 브라우저 문맥으로 들어간다. 다른 테스트가 쓰는 「나」의 상태를 바꾸지 않는다.
  */
 const BLANK = {
@@ -38,7 +38,7 @@ const ids = async (page: Page, url: string): Promise<ReadonlyArray<string>> => (
 
 test.describe("조직 안의 채널 접근", () =>
 {
-    test("같은 조직의 동료에게 비공개 채널과 남의 DM 은 보이지 않고, 공개 채널은 들어갈 수 있으며, 남이 시작한 턴의 승인 단추가 없다", async ({ page, browser }) =>
+    test("같은 조직의 동료에게 비공개 채널과 남의 DM 은 보이지 않고, 공개 채널은 들어갈 수 있으며, 남이 시작한 턴의 승인 버튼이 없다", async ({ page, browser }) =>
     {
         const stamp = Date.now();
         const request = page.request;
@@ -98,7 +98,7 @@ test.describe("조직 안의 채널 접근", () =>
         await expect(card.getByRole("status")).toHaveText(`${ME.name} 님의 승인을 기다리고 있어요.`);
         await expect(card.getByRole("button", { name: "허용", exact: true })).toHaveCount(0);
 
-        // 시작한 사람이 승인하면 턴이 이어지고, 동료의 스레드 칸에도 답이 선다. 서버가 막는 것은 커널 테스트(approvals.test.ts)가 잰다
+        // 시작한 사람이 승인하면 턴이 이어지고, 동료의 스레드 칸에도 답이 선다. 서버가 막는 것은 커널 테스트(approvals.test.ts)가 확인한다
         await page.goto(`/teams/${open.id}?thread=${posted.id}`);
         await approveIn(page.getByRole("region", { name: "스레드" }));
         await expect(thread.locator('[data-slot="markdown"]').last()).toBeVisible({ timeout: 15_000 });

@@ -7,7 +7,7 @@ import { EMPTY_SUMMARY, instanceNote, sessionSummaryOf } from "./sessionSummary"
  */
 describe("세션 요약 읽기", () =>
 {
-    it("제목 · 연 때 · 인스턴스 · 정의의 버전 · DM 의 갈래를 꺼낸다", () =>
+    it("제목 · 연 때 · 인스턴스 · 정의의 버전 · DM 의 종류를 꺼낸다", () =>
     {
         const summary = sessionSummaryOf({ id: "s-1", title: "README 고치기", startedAt: "2026-11-12T09:00:00.000Z", instanceId: "i-1", agentVersion: 3, dm: true });
 
@@ -35,7 +35,7 @@ describe("세션 요약 읽기", () =>
     });
 });
 
-describe("머리의 둘째 글", () =>
+describe("헤더의 둘째 줄", () =>
 {
     it("배포의 이름과 정의의 버전을 잇고, 이름을 모르면 「에이전트」다", () =>
     {

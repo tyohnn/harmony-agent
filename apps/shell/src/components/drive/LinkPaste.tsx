@@ -8,7 +8,7 @@ import { Input } from "@os-playground/ui/components/input";
 /**
  * 링크를 붙여 넣는 칸(2026-11-06). 주소와 제목(선택)을 받아 링크 파일(`.link`)로 둔다. 이름은 제목, 없으면 주소의 호스트다.
  *
- * ⚠ 저장하는 동안 단추를 잠근다. 주소의 검사는 호출하는 쪽(`saveLink`)과 서버가 한다.
+ * ⚠ 저장하는 동안 버튼을 잠근다. 주소의 검사는 호출하는 쪽(`saveLink`)과 서버가 한다.
  */
 export function LinkPaste({ onSave, onClose }: { readonly onSave: (url: string, title: string) => Promise<void>; readonly onClose: () => void })
 {

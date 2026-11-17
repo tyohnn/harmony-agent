@@ -8,10 +8,10 @@ import { Card } from "@os-playground/ui/components/card";
 import { Check, Plus } from "@os-playground/ui/icons";
 
 /**
- * 탐색의 카드 틀. 스킬 탐색과 커넥터 탐색이 함께 쓴다(실물 Claude 의 카드와 같은 모양).
- * 왼쪽에 로고 타일, 가운데에 이름 · 설명 두 줄 · 만든 곳, 오른쪽 위에 정사각 단추 하나가 선다.
+ * 탐색의 카드 프레임. 스킬 탐색과 커넥터 탐색이 함께 쓴다(실물 Claude 의 카드와 같은 모양).
+ * 왼쪽에 로고 타일, 가운데에 이름 · 설명 두 줄 · 만든 곳, 오른쪽 위에 정사각 버튼 하나가 선다.
  *
- * ⚠ 카드와 줄은 겹쳐 놓은 링크 하나가 카드 전체를 누르게 하고(`after:absolute after:inset-0`), 「+」는 그 뒤에 그려 위로 올린다. 링크 안에 링크를 두지 않는다.
+ * ⚠ 카드와 줄은 겹쳐 둔 링크 하나가 카드 전체를 누르게 하고(`after:absolute after:inset-0`), 「+」는 그 뒤에 그려 위로 올린다. 링크 안에 링크를 두지 않는다.
  */
 export function StoreCardGrid({ label, children }: { readonly label: string; readonly children: ReactNode })
 {
@@ -58,7 +58,7 @@ function VerifiedMark()
     return <span role="img" aria-label="검증됨" className="flex shrink-0 text-muted-foreground"><Check className="size-3 rounded-full border border-current p-px" aria-hidden /></span>;
 }
 
-/** 오른쪽 위의 단추. 설치한 것은 ✓ 표시(누르는 단추가 아님), 아니면 「+」 단추이고 상세로 간다 */
+/** 오른쪽 위의 버튼. 설치한 것은 ✓ 표시(누르는 버튼이 아님), 아니면 「+」 버튼이고 상세로 간다 */
 export function StoreAddButton({ name, href, installed, tone = "muted" }: {
     readonly name: string;
     readonly href: string;

@@ -5,7 +5,7 @@ import type { BroadcastChannel } from "./changeBus";
 /**
  * Supabase Realtime 의 Broadcast 채널 하나(이름은 서버 키에서 지은 `changeKeys` 의 `topic`)를 「바뀌었음」 버스의 채널로 연다(`changeBus.ts` 의 `broadcastChangeBus`).
  *
- * ⚠ **서버 키로 여는 private 채널이다.** 브라우저의 공개 키로는 붙지 못한다. 실리는 것은 조직 번호 하나뿐이다.
+ * ⚠ **서버 키로 여는 private 채널이다.** 브라우저의 공개 키로는 붙지 못한다. 담기는 것은 조직 번호 하나뿐이다.
  * ⚠ 보낸 쪽에 되돌려 받지 않는다(`self: false`). 이 서버의 구독자에게는 어댑터가 먼저 바로 알린다.
  * ⚠ 붙지 못하면(`CHANNEL_ERROR` · `TIMED_OUT`) 서버 기록에 남기고 이 서버 안의 알림만 실행된다.
  */

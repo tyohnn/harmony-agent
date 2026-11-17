@@ -13,7 +13,7 @@ import { WIDGET_LABELS } from "./labels";
 /**
  * 화면이 연 파일 선택(`window.openai.selectFiles`). 이 세션의 파일(사람이 붙인 것과 화면이 업로드한 것)에서 선택한다.
  *
- * ⚠ ChatGPT 는 파일 보관함에서 선택하게 한다. 이 창의 보관함은 세션의 첨부라서 그 목록을 보인다. 닫으면 빈 목록을 돌려준다.
+ * ⚠ ChatGPT 는 파일 보관함에서 선택하게 한다. 이 셸의 보관함은 세션의 첨부라서 그 목록을 보인다. 닫으면 빈 목록을 돌려준다.
  */
 export function FilePicker({ files, onDone }: { readonly files: ReadonlyArray<SessionFile>; readonly onDone: (files: ReadonlyArray<SessionFile>) => void })
 {

@@ -50,7 +50,7 @@ describe("저장하지 않은 변경 사항의 문", () =>
         expect(interceptedDestination(click({ href: "/agents/abc?tab=sessions" }))).toBe("/agents/abc?tab=sessions");
     });
 
-    it("확인 창은 묻는 동안 처음 목적지를 지키고, 머무르거나 나가면 닫힌다", () =>
+    it("확인 다이얼로그는 묻는 동안 처음 목적지를 지키고, 머무르거나 나가면 닫힌다", () =>
     {
         const asked = guardReducer(GUARD_IDLE, { kind: "ask", href: "/a" });
 

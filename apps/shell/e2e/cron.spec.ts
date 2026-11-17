@@ -5,9 +5,9 @@ import { E2E_CRON_SECRET } from "./secrets";
 /**
  * 배포한 서버의 시계 창구. Vercel Cron 이 매분 `GET /api/cron/tick` 을 `Authorization: Bearer <CRON_SECRET>` 으로 호출한다.
  *
- * ⚠ 메모리의 정리(`compiled`)는 실물 모드에서만 실행되므로 e2e 에서는 늘 0 이다.
+ * ⚠ 메모리의 정리(`compiled`)는 실물 모드에서만 실행되므로 e2e 에서는 항상 0 이다.
  * ⚠ e2e 서버에도 로컬의 30초 시계(`instrumentation.ts`)가 실행되어 이 창구와 함께 실행한다. 누가 먼저 실행을 잡을지 정해지지 않으므로 여기서는
- *    문과 답의 모양만 잰다. 실행한 수와 「두 번 실행하지 않는다」는 시계를 넣어 커널 테스트(`packages/kernel/src/scheduler.test.ts`)가 잰다.
+ *    문과 답의 모양만 확인한다. 실행한 수와 「두 번 실행하지 않는다」는 시계를 넣어 커널 테스트(`packages/kernel/src/scheduler.test.ts`)가 확인한다.
  */
 test.describe("시계 창구", () =>
 {

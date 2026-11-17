@@ -14,23 +14,23 @@ describe("공유 창구의 답 읽기", () =>
         expect(outcomeOf(204, null)).toEqual({ ok: true, value: null });
     });
 
-    it("실패는 창구가 적은 이유를 그대로 싣고 없으면 기본 글을 싣는다", () =>
+    it("실패는 창구가 적은 이유를 그대로 담고 없으면 기본 문구를 담는다", () =>
     {
         expect(outcomeOf(403, { error: "공유를 끝낼 수 없어요." })).toEqual({ ok: false, error: "공유를 끝낼 수 없어요." });
         expect(outcomeOf(500, null)).toEqual({ ok: false, error: "공유하지 못했어요. 잠시 뒤 다시 공유해 주세요." });
     });
 
-    it("DM · 비공개 채널의 화면은 실패가 아니라 확인이 필요하다는 갈래로 읽는다", () =>
+    it("DM · 비공개 채널의 화면은 실패가 아니라 확인이 필요하다는 종류로 읽는다", () =>
     {
         expect(outcomeOf(409, { error: "대화를 볼 수 없는 멤버도 볼 수 있어요.", reason: "needs-confirm" })).toEqual({ ok: false, error: "대화를 볼 수 없는 멤버도 볼 수 있어요.", needsConfirm: true });
     });
 
-    it("조직이 공개 링크를 막았으면 그 갈래로 읽는다", () =>
+    it("조직이 공개 링크를 막았으면 그 종류로 읽는다", () =>
     {
         expect(outcomeOf(403, { error: "공개 링크를 쓸 수 없어요.", reason: "public-links-off" })).toEqual({ ok: false, error: "공개 링크를 쓸 수 없어요.", publicLinksOff: true });
     });
 
-    it("값의 모양이 다르면 자리마다의 글로 실패하고 실패는 그대로 넘긴다", () =>
+    it("값의 모양이 다르면 위치마다의 문구로 실패하고 실패는 그대로 넘긴다", () =>
     {
         expect(shaped(outcomeOf(200, { share: 1 }), decodeShare, UNREAD.share)).toEqual({ ok: false, error: UNREAD.share });
         expect(shaped(outcomeOf(409, { error: "확인해 주세요.", reason: "needs-confirm" }), decodeShare, UNREAD.share)).toEqual({ ok: false, error: "확인해 주세요.", needsConfirm: true });

@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveUntilIdle, README } from "./helpers";
 
 /**
- * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 잰다.
+ * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 테스트한다.
  *
- * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹화 재생은 파일을 쓰지 않는다.
+ * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 확인한다. 녹화 재생은 파일을 쓰지 않는다.
  */
 const fromBlank = async (page: Page): Promise<string> =>
 {
@@ -93,13 +93,13 @@ test.describe("에이전트", () =>
         await expect(raw).toHaveValue(/multiagent_20261001/);
         await expect(raw).toHaveValue(/mcp_toolset/);
 
-        // 원본을 고친다: 틀린 글은 이유를 보이고 초안을 바꾸지 않으며, 맞는 글은 초안으로 흘러 저장 줄이 선다
+        // 원본을 고친다: 틀린 내용은 이유를 보이고 초안을 바꾸지 않으며, 맞는 내용은 초안으로 흘러 저장 줄이 선다
         const valid = await raw.inputValue();
 
         await raw.fill("{ 이름: ");
         await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toBeVisible();
         await expect(page.locator('[data-slot="save-bar"]')).toHaveCount(0);
-        await raw.fill(valid.replace(/"name": "[^"]*"/, '"name": "원본에서 고침"'));
+        await raw.fill(valid.replace(/"name": "[^"]*"/, '"name": "원본에서 수정"'));
         await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toHaveCount(0);
         await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
         await page.getByRole("button", { name: "되실행하기" }).click();

@@ -19,7 +19,7 @@ import { MemoryContest } from "./MemoryContest";
 import { MemoryHealthCard } from "./MemoryHealthCard";
 
 /**
- * 채널의 「메모리」 탭(2026-11-06, 걷은 「요약」 탭의 자리). 그 채널 공간의 `memory/` 폴더를 본다. 핵심 메모리(`memory/MEMORY.md`)는 팀 코디네이터 · 코디네이터가
+ * 채널의 「메모리」 탭(2026-11-06, 없앤 「요약」 탭을 대신한다). 그 채널 공간의 `memory/` 폴더를 본다. 핵심 메모리(`memory/MEMORY.md`)는 팀 코디네이터 · 코디네이터가
  * 메모리 도구로 고치고, 다른 메모리 파일은 그 채널의 에이전트가 frontmatter(이름 · 설명)를 달아 적는다. 버전이 쌓이고 내력이 남는 것은 다른 파일과 같다.
  *
  * ⚠ 메모리는 사람이 만들지 않는다. 없으면 빈 화면만 서고, 있으면 다른 파일처럼 고칠 수 있다.
@@ -27,8 +27,8 @@ import { MemoryHealthCard } from "./MemoryHealthCard";
  * ⚠ 파일마다 상태(충돌 · 낡음 · 폐기 · 보관)와 고정을 표시하고, 맨 위에 그 공간의 건강도와 제안을 둔다. 충돌이 있는 파일을 열면 두 주장과 선택가
  *   파일 위에 선다(`MemoryContest`). 선택하고 나면 목록을 다시 읽는다.
  * ⚠ 선택한 메모리 파일은 주소에 둔다(`?file=memory/…`). 서버가 그 파일(없으면 핵심 메모리)을 읽어 `shown` 으로 넘긴다(`lib/memoryShown.ts`).
- * ⚠ **목록과 핵심 메모리의 글은 서버가 읽어 넘긴다**(`entries` · `index`, 채널의 `loadChannel`). 고치거나 충돌을 선택하면 서버가 다시 그린다.
- * ⚠ `space` 는 호출하는 쪽이 같은 공간이면 같은 객체를 넘긴다(`useMemo`). 새 객체를 넘기면 보던 버전과 고치던 글이 처음으로 돌아간다.
+ * ⚠ **목록과 핵심 메모리의 텍스트는 서버가 읽어 넘긴다**(`entries` · `index`, 채널의 `loadChannel`). 고치거나 충돌을 선택하면 서버가 다시 그린다.
+ * ⚠ `space` 는 호출하는 쪽이 같은 공간이면 같은 객체를 넘긴다(`useMemo`). 새 객체를 넘기면 보던 버전과 고치던 텍스트가 처음으로 돌아간다.
  */
 /** 목록의 이름. 핵심 메모리는 「핵심 메모리」, 나머지는 frontmatter 의 이름이고 없으면 `memory/` 와 확장자를 뗀 파일 이름이다 */
 const labelOf = (entry: DriveEntry): string =>
@@ -38,7 +38,7 @@ export function MemoryTab({ space, entries, index, shown: view }: {
     readonly space: SpaceScope;
     /** 서버가 읽은 그 채널 공간의 파일 목록 */
     readonly entries: ReadonlyArray<DriveEntry>;
-    /** 핵심 메모리(`memory/MEMORY.md`)의 글 */
+    /** 핵심 메모리(`memory/MEMORY.md`)의 텍스트 */
     readonly index?: string;
     /** 서버가 읽은, 이 탭에 서는 메모리 파일(`memoryShown`) */
     readonly shown?: OpenFileView;
@@ -49,7 +49,7 @@ export function MemoryTab({ space, entries, index, shown: view }: {
     const nowMs = useNowOnce();
     const [settled, setSettled] = useState(0);
     const openFile = useOpenFile();
-    // ⚠ 충돌을 선택하면 파일의 글이 바뀌므로 보던 칸을 새로 연다. 목록은 선택하는 액션이 서버에서 다시 그린다
+    // ⚠ 충돌을 선택하면 파일의 텍스트가 바뀌므로 보던 칸을 새로 연다. 목록은 선택하는 액션이 서버에서 다시 그린다
     const settle = (): void => setSettled((value) => value + 1);
 
     if (nowMs === 0)

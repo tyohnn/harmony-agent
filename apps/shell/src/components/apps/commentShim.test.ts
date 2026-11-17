@@ -4,7 +4,7 @@ import { COMMENT_SHIM } from "./commentShim";
 import { OPENAI_SHIM } from "./openaiShim";
 
 /**
- * 댓글 스크립트를 작은 가짜 DOM 에서 실행한다. 요소는 태그 · 부모 · 자식 · 사각형 · 글만 갖고, 흉내가 쓰는 만큼만 흉내 낸다.
+ * 댓글 스크립트를 작은 가짜 DOM 에서 실행한다. 요소는 태그 · 부모 · 자식 · 사각형 · 텍스트만 갖고, 흉내가 쓰는 만큼만 흉내 낸다.
  */
 interface Rect
 {
@@ -168,7 +168,7 @@ const setup = () =>
 
 describe("화면 댓글의 심은 스크립트", () =>
 {
-    it("댓글 모드가 꺼져 있으면 누르거나 글을 선택해도 아무것도 보내지 않는다 — 사람이 켜지 않은 동안 화면의 내용이 창으로 새지 않게", () =>
+    it("댓글 모드가 꺼져 있으면 누르거나 텍스트를 선택해도 아무것도 보내지 않는다 — 사람이 켜지 않은 동안 화면의 내용이 셸로 새지 않게", () =>
     {
         const page = setup();
 
@@ -181,7 +181,7 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(click.prevented).toBe(false);
     });
 
-    it("댓글 모드에서 요소를 누르면 이름표 · 참조 · 누른 자리의 % 를 os/anchor 로 보내고, 화면 본래의 누름은 막는다", () =>
+    it("댓글 모드에서 요소를 누르면 이름표 · 참조 · 누른 위치의 % 를 os/anchor 로 보내고, 화면 본래의 누름은 막는다", () =>
     {
         const page = setup();
 
@@ -201,14 +201,14 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(page.anchors()).toHaveLength(1);
     });
 
-    it("댓글 모드에서 글을 선택하면 선택한 글을 보내고, 입력칸 · 비밀번호 칸 안의 선택는 보내지 않는다", () =>
+    it("댓글 모드에서 텍스트를 선택하면 선택한 텍스트를 보내고, 입력칸 · 비밀번호 칸 안의 선택은 보내지 않는다", () =>
     {
         const page = setup();
 
         page.send("os/comment-mode", { on: true, self: false });
         page.select("우유", page.first);
         page.fire("mouseup", {});
-        // 글을 선택한 뒤 따라오는 누름은 요소로 보내지 않는다
+        // 텍스트를 선택한 뒤 따라오는 누름은 요소로 보내지 않는다
         page.fire("click", { target: page.first, clientX: 60, clientY: 30 });
         page.select("비밀", page.input);
         page.fire("mouseup", {});
@@ -216,7 +216,7 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(page.anchors()).toEqual([{ anchor: { kind: "text", text: "우유" }, rect: { left: 1, top: 2, width: 3, height: 4 } }]);
     });
 
-    it("창이 보낸 핀을 고정점 자리에 세우고, 누르면 그 스레드를 열어 달라고 알린다. 고정점을 찾지 못한 핀은 세우지 않는다", () =>
+    it("셸이 보낸 핀을 고정점 위치에 세우고, 누르면 그 스레드를 열어 달라고 알린다. 고정점을 찾지 못한 핀은 세우지 않는다", () =>
     {
         const page = setup();
 
@@ -237,7 +237,7 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(page.posted.filter((message) => message.method === "os/pin-open")).toMatchObject([{ method: "os/pin-open", params: { threadId: "th1", rect: { left: 0, top: 0 } } }]);
     });
 
-    it("보이는 자리 밖에 선 핀의 수를 알린다 — 창이 「댓글 n개 더 보기」을 세운다", () =>
+    it("보이는 영역 밖에 선 핀의 수를 알린다 — 셸이 「댓글 n개 더 보기」을 세운다", () =>
     {
         const page = setup();
 

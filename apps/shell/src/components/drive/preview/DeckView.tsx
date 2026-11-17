@@ -7,7 +7,7 @@ import { MAX_SLIDES, type Box, type Deck, type Slide } from "./pptx";
 /**
  * PPTX 의 슬라이드를 위에서 아래로 늘어놓는다. 슬라이드는 폭을 채우고 비율을 지키며, 상자는 슬라이드에 대한 비율로 선다.
  *
- * ⚠ 글 크기는 슬라이드 폭에 대한 비율(`cqw`)로 적는다. 프레임의 폭이 바뀌어도 글과 상자가 함께 줄고 는다.
+ * ⚠ 글자 크기는 슬라이드 폭에 대한 비율(`cqw`)로 적는다. 프레임의 폭이 바뀌어도 텍스트와 상자가 함께 줄고 는다.
  */
 export function DeckView({ deck }: { readonly deck: Deck })
 {

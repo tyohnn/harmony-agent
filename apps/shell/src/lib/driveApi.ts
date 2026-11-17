@@ -8,7 +8,7 @@ import { paths } from "./paths";
 import { read, send, type Sent } from "./request";
 
 /**
- * 드라이브 창구를 호출하는 함수들. 창이 호출하는 드라이브는 늘 창의 사람의 자격이다(`src/app/api/_lib/drive.ts`).
+ * 드라이브 창구를 호출하는 함수들. 셸이 호출하는 드라이브는 항상 로그인한 사람의 자격이다(`src/app/api/_lib/drive.ts`).
  *
  * ⚠ 쓰기는 기준 버전을 함께 보낸다. 처음 쓰는 파일은 0 이다. 그사이 다른 곳에서 새 버전을 저장했으면 `conflict` 로 답한다.
  */
@@ -17,7 +17,7 @@ export const SharedMark = Schema.Struct({ space: Schema.String, name: Schema.Str
 
 export type SharedMark = typeof SharedMark.Type;
 
-/** 메모리 파일의 충돌 하나. 새 주장 · 적힌 주장 · 새 주장을 받아들인 버전의 자리다 */
+/** 메모리 파일의 충돌 하나. 새 주장 · 적힌 주장 · 새 주장을 받아들인 버전을 담는다 */
 export const ContestedClaim = Schema.Struct({ id: Schema.String, claim: Schema.String, existing: Schema.String, captureId: Schema.String, proposal: Schema.String, at: Schema.String });
 
 /** 메모리 파일의 meta(frontmatter 와 DB 가 더한 것). ⚠ 칸은 `@os-playground/agents` 의 `MemoryMeta`(`memory-meta.ts`)를 따른다 */
@@ -46,7 +46,7 @@ export const DriveEntry = Schema.Struct({
 
 export type DriveEntry = typeof DriveEntry.Type;
 
-/** 파일 하나. 글 파일이면 `content` 에 글이, 그림 · PDF 처럼 글이 아니거나 1MB 를 넘는 글이면 `null` 이다 */
+/** 파일 하나. 텍스트 파일이면 `content` 에 텍스트가, 그림 · PDF 처럼 텍스트가 아니거나 1MB 를 넘는 텍스트면 `null` 이다 */
 export const DriveFile = Schema.Struct({
     path: Schema.String,
     version: Schema.Number,
@@ -101,7 +101,7 @@ export const writeFile = async (space: SpaceScope, change: { readonly path: stri
 /**
  * 사람이 선택한 파일 하나를 바이트 그대로 올린다. 처음 올리는 파일이면 기준 버전은 0 이고, 같은 경로에 파일이 있으면 `conflict` 다.
  *
- * ⚠ 4MB 를 넘으면 보내지 않고 바로 실패로 답한다. 창의 서버가 받는 본문의 상한이다.
+ * ⚠ 4MB 를 넘으면 보내지 않고 바로 실패로 답한다. 셸의 서버가 받는 본문의 상한이다.
  */
 export const uploadFile = async (space: SpaceScope, path: string, file: Blob, baseVersion: number = 0): Promise<Saved> =>
 {

@@ -16,7 +16,7 @@ describe("환경 양식의 비밀 줄", () =>
         expect(envRowsOf(undefined)).toEqual([]);
     });
 
-    it("보낼 때 값을 비운 줄은 값 칸을 빼서 지금 값을 두게 하고, 이름 · 호스트의 앞뒤 빈칸은 걷는다", () =>
+    it("보낼 때 값을 비운 줄은 값 칸을 빼서 지금 값을 두게 하고, 이름 · 호스트의 앞뒤 빈칸은 뺀다", () =>
     {
         expect(secretsOf(
             [{ name: " MY_API_KEY ", value: "", saved: true }, { name: "REGION", value: "ap", saved: false }],

@@ -55,7 +55,7 @@ describe("앱의 연결 상태", () =>
         expect(connectionCopy({ state: "not-connected", protected: true, account: { label: "김하나" } })).not.toHaveProperty("note");
     });
 
-    it("맺고 끊을 수 없는 사람에게는 상태만 세우고 단추를 두지 않는다", () =>
+    it("맺고 끊을 수 없는 사람에게는 상태만 세우고 버튼을 두지 않는다", () =>
     {
         expect(connectionCopy({ state: "connected", protected: true, manageable: false })).toEqual({ badge: "연결됨", tone: "secondary" });
         expect(connectionCopy({ state: "not-connected", protected: true, manageable: false })).toEqual({ badge: "연결 안 됨", tone: "outline" });
@@ -65,7 +65,7 @@ describe("앱의 연결 상태", () =>
 
 describe("키를 받는 앱(7c-1)", () =>
 {
-    it("키만 받는 앱은 로그인 단추 없이 키 넣기만 세우고, 연결한 뒤에는 끊기와 키 바꾸기를 세운다", () =>
+    it("키만 받는 앱은 로그인 버튼 없이 키 넣기만 세우고, 연결한 뒤에는 끊기와 키 바꾸기를 세운다", () =>
     {
         expect(showsLogin({ state: "not-connected", protected: true, methods: ["api_key"] })).toBe(false);
         expect(keyAction({ state: "not-connected", protected: true, methods: ["api_key"] })).toBe("API 키 넣기");
@@ -73,7 +73,7 @@ describe("키를 받는 앱(7c-1)", () =>
         expect(keyAction({ state: "connected", protected: true, method: "api_key", methods: ["api_key"] })).toBe("API 키 바꾸기");
     });
 
-    it("로그인도 키도 받는 앱은 둘 다 세우고, 로그인으로 연결했으면 키 단추를 세우지 않는다", () =>
+    it("로그인도 키도 받는 앱은 둘 다 세우고, 로그인으로 연결했으면 키 버튼을 세우지 않는다", () =>
     {
         expect(showsLogin({ state: "not-connected", protected: true, methods: ["oauth", "api_key"] })).toBe(true);
         expect(keyAction({ state: "not-connected", protected: true, methods: ["oauth", "api_key"] })).toBe("API 키 넣기");

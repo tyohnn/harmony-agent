@@ -17,7 +17,7 @@ import { splitSkillText } from "@/app/(app)/skills/_components/skillText";
 /**
  * 스토어 앱의 「내용」 탭(스킬 상세). 위에 버전 줄(「이름 1.0.0 · 현재 버전」), 아래에 왼쪽 파일 나무와 오른쪽 파일 보기다.
  *
- * ⚠ DB 에는 스킬의 `SKILL.md` 글만 있어서 나무는 `skills/<이름>/SKILL.md` 들이다(`listingFiles`). 마크다운은 「보기」(앞머리를 뺀 본문)와 「원문」으로 선택한다.
+ * ⚠ DB 에는 스킬의 `SKILL.md` 텍스트만 있어서 나무는 `skills/<이름>/SKILL.md` 들이다(`listingFiles`). 마크다운은 「보기」(앞머리를 뺀 본문)와 「원문」으로 선택한다.
  */
 const ListingFiles = Schema.Struct({
     versionId: Schema.String,

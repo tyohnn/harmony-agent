@@ -35,7 +35,7 @@ describe("환경 양식의 메타데이터 줄", () =>
         expect(many.rows.size).toBe(0);
     });
 
-    it("키 앞뒤의 빈칸은 걷고 값은 그대로 두며, 호스팅은 말로 적는다", () =>
+    it("키 앞뒤의 빈칸은 빼고 값은 그대로 두며, 호스팅은 말로 적는다", () =>
     {
         expect(metadataOf([{ key: " team ", value: " ops " }])).toEqual({ team: " ops " });
         expect(hostingLabel("cloud")).toBe("클라우드");

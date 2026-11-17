@@ -5,14 +5,14 @@ import { metadataIssueText, metadataOf, type MetadataRow } from "./environmentsM
 import { envRowsOf, networkRowsOf, secretIssueText, secretsOf, type EnvVarRow, type NetworkSecretRow } from "./environmentsSecrets";
 
 /**
- * 환경 화면에 서는 글의 모양과 양식의 값. 고칠 곳의 문구, 네트워크 · 패키지 · 컴퓨터의 한 줄 요약, 양식의 값과 초안을 오가는 함수.
+ * 환경 화면에 서는 문구의 모양과 양식의 값. 고칠 곳의 문구, 네트워크 · 패키지 · 컴퓨터의 한 줄 요약, 양식의 값과 초안을 오가는 함수.
  *
  * ⚠ 고칠 곳(`EnvironmentIssue`)은 도메인이 `kind` 로만 돌려준다. 문구는 이 파일 한 곳에 둔다.
- * ⚠ 양식은 허용 호스트와 패키지를 글로 받는다(한 줄에 하나, 쉼표도 된다). 초안으로 옮길 때 나누고, 빈 목록의 패키지 관리자는 뺀다.
- * ⚠ 세션 사이드 패널의 환경 줄(`sessionEnvironmentOf` · `bootedLabel`)도 여기서 읽는다. 배포의 세션은 연 때 컴퓨터를 띄운 설정의 지문을 든다.
+ * ⚠ 양식은 허용 호스트와 패키지를 텍스트로 받는다(한 줄에 하나, 쉼표도 된다). 초안으로 옮길 때 나누고, 빈 목록의 패키지 관리자는 뺀다.
+ * ⚠ 세션 사이드 패널의 환경 줄(`sessionEnvironmentOf` · `bootedLabel`)도 여기서 읽는다. 배포의 세션은 연 때 컴퓨터를 실행한 설정의 지문을 든다.
  */
 
-/** 세션 요약의 환경. 배포의 세션이면 연 때 컴퓨터가 실행된 설정의 지문 · 띄운 때와 그 배포의 컴퓨터가 지금도 그 설정인지가 붙는다 */
+/** 세션 요약의 환경. 배포의 세션이면 연 때 컴퓨터가 실행된 설정의 지문 · 실행한 때와 그 배포의 컴퓨터가 지금도 그 설정인지가 붙는다 */
 export const SessionEnvironment = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
@@ -31,9 +31,9 @@ export const sessionEnvironmentOf = (summary: unknown): SessionEnvironment | und
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
 
-/** 「11월 5일 오전 9:02에 띄운 설정」. 배포 카드의 컴퓨터 줄과 같은 말이다. 시간대를 주지 않으면 이 창의 시간대다 */
+/** 「11월 5일 오전 9:02에 실행한 설정」. 배포 카드의 컴퓨터 줄과 같은 말이다. 시간대를 주지 않으면 이 셸의 시간대다 */
 export const bootedLabel = (bootedAt: string, timeZone?: string): string =>
-    `${new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(bootedAt))}에 띄운 설정`; // ux-writing: 「띄운」은 컴퓨터를 켠 때를 말한다
+    `${new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(bootedAt))}에 실행한 설정`; // ux-writing: 「실행한」은 컴퓨터를 켠 때를 말한다
 
 const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     empty_name: "이름을 적어 주세요.",
@@ -69,12 +69,12 @@ const BRANCH_ISSUE = "브랜치 이름을 확인해 주세요. 예: main, releas
 
 export const issueText = (issue: EnvironmentIssue): string => (issue.kind === "invalid_repository" && issue.at === "computer.repository.branch" ? BRANCH_ISSUE : ISSUES[issue.kind]);
 
-/** 고칠 곳 가운데 이 자리(`config.networking` 처럼 앞부분)의 문구. 겹치는 문구는 한 번만 준다 */
+/** 고칠 곳 가운데 이 위치(`config.networking` 처럼 앞부분)의 문구. 겹치는 문구는 한 번만 준다 */
 export const issuesAt = (issues: ReadonlyArray<EnvironmentIssue>, prefix: string): ReadonlyArray<string> =>
     [...new Set(issues.filter((issue) => issue.at === prefix || issue.at.startsWith(`${prefix}.`)).map(issueText))];
 
 /**
- * 목록 칸(허용 호스트 · 패키지)에서 항목 하나에 걸린 고칠 곳. `prefix` 는 칸의 자리(`config.networking.allowed_hosts`)이고 `items` 는 적은 차례의
+ * 목록 칸(허용 호스트 · 패키지)에서 항목 하나에 걸린 고칠 곳. `prefix` 는 칸의 위치(`config.networking.allowed_hosts`)이고 `items` 는 적은 차례의
  * 항목이다. 문구 앞에 걸린 항목을 「」로 붙여 어느 줄인지 보인다.
  */
 export const itemIssues = (issues: ReadonlyArray<EnvironmentIssue>, prefix: string, items: ReadonlyArray<string>): ReadonlyArray<string> =>
@@ -136,7 +136,7 @@ const PARTS: Readonly<Record<SpecPart, string>> = { networking: "네트워크", 
 /** 「네트워크 · 사양」 */
 export const partsLabel = (parts: ReadonlyArray<SpecPart>): string => parts.map((part) => PARTS[part]).join(" · ");
 
-/** 만들기 · 고치기 양식의 값. 목록은 사람이 적은 글 그대로 둔다 */
+/** 만들기 · 고치기 양식의 값. 목록은 사람이 적은 텍스트 그대로 둔다 */
 export interface EnvironmentForm
 {
     readonly name: string;

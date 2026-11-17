@@ -8,7 +8,7 @@ import { approveIn, composer, driveReady, openTeamDetails, README } from "./help
  * 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 서며, 그 채널의 「파일 및 링크」에서 버전이 쌓인다. 루트 메뉴로 2차 겹에
  * 들어갔다 돌아온다.
  *
- * ⚠ 멘션은 팀장을 정하기 전에 잰다. 팀장이 없는 팀 채널에서 아무도 멘션하지 않은 메시지는 아무도 받지 않으므로, 스레드가 섰다면 멘션이
+ * ⚠ 멘션은 팀장을 정하기 전에 확인한다. 팀장이 없는 팀 채널에서 아무도 멘션하지 않은 메시지는 아무도 받지 않으므로, 스레드가 섰다면 멘션이
  *    호출한 것이다.
  */
 const deploy = async (page: Page, name: string): Promise<void> =>
@@ -33,7 +33,7 @@ test.describe("팀 · 채널", () =>
 
         await deploy(page, agent);
 
-        // 팀 만들기: 사이드바 「팀」 패키지의 「+」
+        // 팀 만들기: 사이드바 「팀」 그룹의 「+」
         await page.goto("/sessions");
         await page.getByRole("button", { name: "팀 만들기" }).click();
         await page.getByRole("textbox", { name: "팀 이름" }).fill(team);
@@ -129,7 +129,7 @@ test.describe("팀 · 채널", () =>
         await expect(members.getByRole("button", { name: "팀에서 제거" })).toHaveCount(0);
     });
 
-    test("머리의 팀 이름(⌄)이 팀 정보 창을 열고 탭(정보 · 멤버 · 설정)이 서며, 사이드바의 「팀 둘러보기」 창에서 팀을 찾아 연다", async ({ page, request }) =>
+    test("헤더의 팀 이름(⌄)이 팀 정보 다이얼로그를 열고 탭(정보 · 멤버 · 설정)이 서며, 사이드바의 「팀 둘러보기」 다이얼로그에서 팀을 찾아 연다", async ({ page, request }) =>
     {
         const name = `정보 팀 ${Date.now()}`;
         const team = await (await request.post("/api/teams", { data: { name, purpose: "주간 글감을 정해요." } })).json() as { id: string };

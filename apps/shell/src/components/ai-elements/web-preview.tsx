@@ -11,13 +11,13 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 /**
  * AI Elements 의 Web Preview(`npx ai-elements@latest add web-preview`, https://registry.ai-sdk.dev/web-preview.json)를
- * 이 저장소의 ui 위로 옮긴 것. 조각의 이름과 짜임은 그대로 두고 아래만 바꿨다.
+ * 이 저장소의 ui 위로 옮긴 것. 조각의 이름과 구조는 그대로 두고 아래만 바꿨다.
  *
- * - Radix 의 `asChild` 대신 Base UI 의 `render` 로 단추를 끼운다. 아이콘은 `@os-playground/ui/icons` 의 의미 이름이다.
- * - `WebPreview` 가 `url` 도 받는다. 주면 주소는 늘 그 값이고(자리의 브라우저에 지금 떠 있는 주소), 주소 줄은 적는 동안만 적은 글을 보인다.
+ * - Radix 의 `asChild` 대신 Base UI 의 `render` 로 버튼을 끼운다. 아이콘은 `@os-playground/ui/icons` 의 의미 이름이다.
+ * - `WebPreview` 가 `url` 도 받는다. 주면 주소는 항상 그 값이고(자리의 브라우저에 지금 떠 있는 주소), 주소 줄은 적는 동안만 적은 텍스트를 보인다.
  * - `WebPreviewBody` 는 `children` 만 그린다. 원본의 iframe 은 들이지 않았다. 자리의 브라우저는 스트림을 캔버스에 그리고, iframe 이 필요해지면
- *   드라이브 링크 패널의 sandbox 규칙(창과 같은 출처를 싣지 않는다)에 맞춰 따로 들인다.
- * - 콘솔의 글과 시각의 모양은 `labels` · `formatTime` 으로 받는다. 화면의 글을 여기에 적지 않고, 보는 사람 브라우저의 언어를 따르지 않는다.
+ *   드라이브 링크 패널의 sandbox 규칙(셸과 같은 출처를 넣지 않는다)에 맞춰 따로 들인다.
+ * - 콘솔의 문구와 시각의 모양은 `labels` · `formatTime` 으로 받는다. 화면의 문구를 여기에 적지 않고, 보는 사람 브라우저의 언어를 따르지 않는다.
  * - 크기는 원본의 것(주소 줄 `h-8`)을 둔다. 이 저장소의 `Input` 에는 `size` 가 없다.
  * - 콘솔을 밖의 메뉴가 여닫도록 `useWebPreview` 를 내보낸다.
  */
@@ -80,7 +80,7 @@ export function WebPreviewNavigation({ className, children, ...props }: Componen
 }
 
 type WebPreviewNavigationButtonProps = ComponentProps<typeof Button> & {
-    /** 단추의 이름. 풍선 도움말과 `aria-label` 에 함께 쓴다 */
+    /** 버튼의 이름. 풍선 도움말과 `aria-label` 에 함께 쓴다 */
     readonly tooltip: string;
 };
 
@@ -100,7 +100,7 @@ export function WebPreviewNavigationButton({ tooltip, children, className, ...pr
 
 type WebPreviewUrlProps = Omit<ComponentProps<typeof Input>, "value" | "defaultValue">;
 
-/** 주소 줄. 적는 동안만 적은 글을 보이고, Enter 로 보내거나 Escape · 포커스를 떠나면 지금 주소로 돌아온다 */
+/** 주소 줄. 적는 동안만 적은 텍스트를 보이고, Enter 로 보내거나 Escape · 포커스를 떠나면 지금 주소로 돌아온다 */
 export function WebPreviewUrl({ onChange, onKeyDown, onBlur, className, ...props }: WebPreviewUrlProps)
 {
     const { url, setUrl } = useWebPreview();
@@ -143,7 +143,7 @@ export function WebPreviewUrl({ onChange, onKeyDown, onBlur, className, ...props
     );
 }
 
-/** 화면 자리. `children` 을 그리고 `loading` 을 그 위에 겹친다 */
+/** 화면 영역. `children` 을 그리고 `loading` 을 그 위에 겹친다 */
 export function WebPreviewBody({ children, loading }: { readonly children: ReactNode; readonly loading?: ReactNode })
 {
     return (

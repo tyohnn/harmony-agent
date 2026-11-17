@@ -9,7 +9,7 @@ import { approveUntilIdle, README, transcript } from "./helpers";
  *
  * ⚠ 서명은 보내는 쪽처럼 Standard Webhooks 로 이 테스트가 직접 만든다. 비밀은 배포 탭의 「비밀 보기」에서 읽는다.
  * ⚠ 웹훅이 연 세션은 README 테이프(`recordings/readme-fix`)로 실행되고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
- * ⚠ 일정이 실행하는 길은 시계를 넣어야 재므로 커널 테스트(`packages/kernel/src/wake.test.ts`)가 잰다.
+ * ⚠ 일정이 실행하는 경로는 시계를 넣어야 측정할 수 있으므로 커널 테스트(`packages/kernel/src/wake.test.ts`)가 확인한다.
  */
 const sign = (secret: string, id: string, body: string): Record<string, string> =>
 {

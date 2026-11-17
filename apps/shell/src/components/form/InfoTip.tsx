@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@os-playground/ui/compo
 import { Info } from "@os-playground/ui/icons";
 
 /**
- * 짧은 설명을 가리키는 툴팁. `Hint` 는 이미 있는 요소(아이콘 단추)에 설명을 달고, `InfoTip` 은 ⓘ 단추를 새로 세운다.
+ * 짧은 설명을 가리키는 툴팁. `Hint` 는 이미 있는 요소(아이콘 버튼)에 설명을 달고, `InfoTip` 은 ⓘ 버튼을 새로 세운다.
  *
  * ⚠ `title=` 속성은 키보드와 터치에서 보이지 않는다. 설명이 필요한 곳은 이것을 쓴다. 설명은 한두 문장으로 짧게 적는다.
  */

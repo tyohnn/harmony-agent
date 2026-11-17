@@ -29,7 +29,7 @@ describe("커넥터 표의 칸 상태", () =>
     });
 });
 
-describe("커넥터 표의 묶음과 정렬", () =>
+describe("커넥터 표의 그룹과 정렬", () =>
 {
     it("두 칸 가운데 하나라도 다시 연결해야 하면 손볼 것이다", () =>
     {
@@ -58,7 +58,7 @@ describe("커넥터 표의 묶음과 정렬", () =>
         expect(sorted.map((item) => item.appId)).toEqual(["c-bad", "a-on", "b-on", "d-off", "z-off"]);
     });
 
-    it("이름이 같으면 앱 번호로 가르고, 원래 배열은 바꾸지 않는다", () =>
+    it("이름이 같으면 앱 번호로 구분하고, 원래 배열은 바꾸지 않는다", () =>
     {
         const rows = [row("notion-2", "노션", on, off), row("notion", "노션", on, off)];
 

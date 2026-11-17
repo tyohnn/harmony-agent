@@ -9,7 +9,7 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 /**
  * 파일을 쓰는 칸. 새 파일이면 경로를 함께 적고, 있는 파일이면 경로를 고정하고 내용만 고친다.
  *
- * ⚠ 저장하는 동안 단추를 잠근다. 같은 기준 버전으로 두 번 보내면 둘째가 충돌로 돌아온다.
+ * ⚠ 저장하는 동안 버튼을 잠근다. 같은 기준 버전으로 두 번 보내면 둘째가 충돌로 돌아온다.
  */
 export function FileEditor({ path, content, submit, onSave, onClose }: {
     /** 있는 파일의 경로. 비우면 새 파일이라 경로 칸이 선다 */

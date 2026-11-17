@@ -8,7 +8,7 @@ const pending: FrameSnapshot = { ...shown, input: { title: "우" }, inputPartial
 
 describe("떠 있는 화면에 바뀐 값 알리기", () =>
 {
-    it("새 이벤트로 화면 상태가 새 객체가 되어도 값이 같으면 아무것도 보내지 않는다. 화면을 다시 띄우지 않는다", () =>
+    it("새 이벤트로 화면 상태가 새 객체가 되어도 값이 같으면 아무것도 보내지 않는다. 화면을 다시 로드하지 않는다", () =>
     {
         expect(frameUpdates(shown, { ...shown, state: { cards: [{ id: "c1", done: false }] }, result: { ...result } }, true)).toEqual([]);
     });
@@ -36,7 +36,7 @@ describe("떠 있는 화면에 바뀐 값 알리기", () =>
         ]);
     });
 
-    it("사이드 패널과 크게 보기 사이를 옮기면 displayMode 는 싣지 않고 containerDimensions 만 host-context-changed 로 보낸다 — 앱이 받는 방식은 바뀌지 않았다", () =>
+    it("사이드 패널과 크게 보기 사이를 옮기면 displayMode 는 넣지 않고 containerDimensions 만 host-context-changed 로 보낸다 — 앱이 받는 방식은 바뀌지 않았다", () =>
     {
         const panel: FrameSnapshot = { ...shown, place: "panel", width: 520, maxHeight: 700 };
 

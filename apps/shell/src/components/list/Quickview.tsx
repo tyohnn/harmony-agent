@@ -10,14 +10,14 @@ import { ArrowDown, ArrowRight, ArrowUp, X } from "@os-playground/ui/icons";
 
 /**
  * 빠른 보기. 목록을 떠나지 않고 줄 하나를 오른쪽 버전에서 본다(Console 의 Quickview).
- * 머리에 「종류 번호」 · ↑ ↓(이전 · 다음 줄) · ✕, 아래에 이름과 「열기」, 키-값 요약, 그리고 「렌더링됨 | API」 가르개가 선다.
+ * 헤더에 「종류 번호」 · ↑ ↓(이전 · 다음 줄) · ✕, 아래에 이름과 「열기」, 키-값 요약, 그리고 「렌더링됨 | API」 세그먼트 컨트롤이 선다.
  *
- * ⚠ 내용은 목록마다 꽂는다(`QuickviewSpec`). `summary` 는 키-값 줄, `extra` 는 그 아래에 더 놓을 구획이다.
+ * ⚠ 내용은 목록마다 꽂는다(`QuickviewSpec`). `summary` 는 키-값 줄, `extra` 는 그 아래에 더 둘 구획이다.
  *    API 쪽은 줄의 원문(`raw`)을 JSON 으로 그대로 보인다.
  */
 export interface QuickviewSpec<T>
 {
-    /** 머리의 종류 이름. 예: 「에이전트」 */
+    /** 헤더의 종류 이름. 예: 「에이전트」 */
     readonly kind: string;
     readonly title: (row: T) => string;
     /** 「열기」가 가는 주소 */

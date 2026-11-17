@@ -4,8 +4,8 @@ import { appWidgets, composer, idle, sendWithApp } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * ChatGPT Apps SDK 와 견주어 채운 화면의 일: 화면 번호(`openai/widgetSessionId`), 옛 이름 `openai/visibility: "private"` 의 도구, 호출의 힌트,
- * `openExternal` 의 되돌아올 곳과 확인, `setOpenInAppUrl`, 화면 안의 주소 이동과 창의 뒤로, 콘텐츠 칸 전체를 덮는 크게 보기. 7단계와 같은 앱의 테이프
+ * ChatGPT Apps SDK 와 비교해 채운 화면의 일: 화면 번호(`openai/widgetSessionId`), 옛 이름 `openai/visibility: "private"` 의 도구, 호출의 힌트,
+ * `openExternal` 의 되돌아올 곳과 확인, `setOpenInAppUrl`, 화면 안의 주소 이동과 셸의 뒤로, 콘텐츠 칸 전체를 덮는 크게 보기. 7단계와 같은 앱의 테이프
  * `recordings/app-cards` 의 첫 턴으로 실행된다.
  *
  * ⚠ 첫 화면(보드)은 MCP Apps 프레임이고, 둘째 화면(목록)은 ChatGPT 프레임(`window.openai`)이다. 두 방식 모두 깨지지 않는지 함께 본다.
@@ -49,7 +49,7 @@ test.describe("ChatGPT 확장", () =>
         expect((await request.post("/api/apps", { data: MANIFEST })).status()).toBe(201);
     });
 
-    test("화면 하나마다 다른 openai/widgetSessionId 가 도구 결과와 화면이 호출한 도구의 답에 실리고, 옛 이름 private 의 도구는 화면이 호출하며, 그 호출에 가명 · 세션 · 지역의 힌트가 실린다", async ({ page, request }) =>
+    test("화면 하나마다 다른 openai/widgetSessionId 가 도구 결과와 화면이 호출한 도구의 답에 담기고, 옛 이름 private 의 도구는 화면이 호출하며, 그 호출에 가명 · 세션 · 지역의 힌트가 담긴다", async ({ page, request }) =>
     {
         await open(page);
 
@@ -75,7 +75,7 @@ test.describe("ChatGPT 확장", () =>
         expect(JSON.stringify(last?.["openai/userLocation"])).not.toMatch(/latitude|longitude|city/);
     });
 
-    test("openExternal 은 redirect_domains 에 든 곳을 바로 열며 redirectUrl 로 대화의 주소를 붙이고, 그 밖의 곳은 확인 창을 지나 「열기」를 눌러야 연다", async ({ page }) =>
+    test("openExternal 은 redirect_domains 에 든 곳을 바로 열며 redirectUrl 로 대화의 주소를 붙이고, 그 밖의 곳은 확인 다이얼로그를 지나 「열기」를 눌러야 연다", async ({ page }) =>
     {
         await stubOutside(page);
         await open(page);
@@ -113,7 +113,7 @@ test.describe("ChatGPT 확장", () =>
         expect(help.url()).toBe("https://example.org/help");
     });
 
-    test("크게 보면 setOpenInAppUrl 의 주소가 「앱에서 열기」가 되고, 화면 안에서 옮긴 주소는 창의 「뒤로」와 브라우저의 뒤로 가기로 돌아온다", async ({ page }) =>
+    test("크게 보면 setOpenInAppUrl 의 주소가 「앱에서 열기」가 되고, 화면 안에서 옮긴 주소는 셸의 「뒤로」와 브라우저의 뒤로 가기로 돌아온다", async ({ page }) =>
     {
         await stubOutside(page);
         await open(page);
@@ -143,7 +143,7 @@ test.describe("ChatGPT 확장", () =>
 
         await inside.getByRole("button", { name: "우유 사기" }).click();
         await expect(inside.getByRole("heading", { name: "카드 · 우유 사기" })).toBeVisible();
-        // 창이 화면 안의 이동을 기록에 업로드한 뒤(「뒤로」가 선 뒤)에 브라우저의 뒤로 가기를 누른다
+        // 셸이 화면 안의 이동을 기록에 업로드한 뒤(「뒤로」가 선 뒤)에 브라우저의 뒤로 가기를 누른다
         await expect(overlay.getByRole("button", { name: "뒤로" })).toBeVisible();
         await page.evaluate(() => window.history.back());
         await expect(inside.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
@@ -173,7 +173,7 @@ test.describe("ChatGPT 확장", () =>
 
         await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
 
-        // 덮는 자리는 무대(콘텐츠 칸) 전체다. 대화 칸의 왼쪽 끝에서 시작해 연 사이드 패널의 오른쪽 끝까지 간다
+        // 덮는 영역은 무대(콘텐츠 칸) 전체다. 대화 칸의 왼쪽 끝에서 시작해 연 사이드 패널의 오른쪽 끝까지 간다
         const box = await overlay.boundingBox();
 
         expect(box).toEqual(stageBox);
@@ -181,7 +181,7 @@ test.describe("ChatGPT 확장", () =>
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThanOrEqual((filesBox?.x ?? 0) + (filesBox?.width ?? 0));
         expect(box?.y).toBeLessThanOrEqual(filesBox?.y ?? -1);
 
-        // 입력칸은 크게 본 화면 위에 떠서 늘 보이고, 콘텐츠 칸의 가운데 아래에 선다. 화면은 입력칸 위쪽만 쓴다
+        // 입력칸은 크게 본 화면 위에 떠서 항상 보이고, 콘텐츠 칸의 가운데 아래에 선다. 화면은 입력칸 위쪽만 쓴다
         const dock = page.locator('[data-slot="widget-stage-dock"]');
         const area = overlay.locator('[data-slot="app-widget-frame-area"]');
 
@@ -200,7 +200,7 @@ test.describe("ChatGPT 확장", () =>
         await expect(inside.getByRole("status")).toHaveAttribute("data-max-height", String(Math.round(areaBox?.height ?? 0)));
         await page.screenshot({ path: test.info().outputPath("fullscreen-after.png") });
 
-        // 닫으면 층이 비고, 화면은 대화 안으로 돌아와 입력칸과 사이드 패널도 제자리에 선다
+        // 닫으면 층이 비고, 화면은 대화 안으로 돌아와 입력칸과 사이드 패널도 원래 위치에 선다
         await overlay.getByRole("button", { name: "닫기" }).click();
         await expect(overlay).toHaveCount(0);
         await expect(widgets(page).nth(1)).toHaveAttribute("data-mode", "inline");

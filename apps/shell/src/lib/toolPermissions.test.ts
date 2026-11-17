@@ -9,9 +9,9 @@ const tools = [
     { name: "delete_page" },
 ];
 
-describe("도구 권한 묶음", () =>
+describe("도구 권한 그룹", () =>
 {
-    it("읽기 도구와 쓰기 도구를 가르고 힌트가 없는 도구는 쓰기로 둔다", () =>
+    it("읽기 도구와 쓰기 도구를 나누고 힌트가 없는 도구는 쓰기로 둔다", () =>
     {
         const { read, write } = groupTools(tools);
 
@@ -19,13 +19,13 @@ describe("도구 권한 묶음", () =>
         expect(write.map((tool) => tool.name)).toEqual(["create_page", "delete_page"]);
     });
 
-    it("패키지의 이름은 종류와 수를 적는다", () =>
+    it("그룹의 이름은 종류와 수를 적는다", () =>
     {
         expect(groupLabel("read", 16)).toBe("읽기 도구 16");
         expect(groupLabel("write", 14)).toBe("쓰기 · 삭제 도구 14");
     });
 
-    it("정하지 않은 도구는 어느 정책으로도 보이지 않아 묶음도 정하지 않음이다", () =>
+    it("정하지 않은 도구는 어느 정책으로도 보이지 않아 그룹도 정하지 않음이다", () =>
     {
         const { read, write } = groupTools(tools);
 
@@ -50,14 +50,14 @@ describe("도구 권한 묶음", () =>
         expect(storedPolicy({}, "constructor")).toBeUndefined();
     });
 
-    it("묶음을 정하지 않음으로 되돌리면 도구마다 정책 없는 줄을 보내 삭제한다", () =>
+    it("그룹을 정하지 않음으로 되돌리면 도구마다 정책 없는 줄을 보내 삭제한다", () =>
     {
         const { write } = groupTools(tools);
 
         expect(changesForGroup(write)).toEqual([{ tool: "create_page" }, { tool: "delete_page" }]);
     });
 
-    it("묶음 전체를 바꾸면 도구마다 그 정책을 직접 적는다", () =>
+    it("그룹 전체를 바꾸면 도구마다 그 정책을 직접 적는다", () =>
     {
         const { write } = groupTools(tools);
 

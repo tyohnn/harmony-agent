@@ -34,7 +34,7 @@ describe("첫 메시지 화면의 받는 이", () =>
 
 describe("선택한 받는 이의 입력칸 값", () =>
 {
-    it("모델은 늘 따르고, 정의가 정한 노력 · 권한 방식만 얹는다", () =>
+    it("모델은 항상 따르고, 정의가 정한 노력 · 권한 방식만 얹는다", () =>
     {
         const base = { model: "m-old", effort: "low", mode: "default" } as const;
 

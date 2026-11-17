@@ -7,9 +7,9 @@ import { composer, deploy, deployChannelAgent, ledTeam } from "./helpers";
  * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 아무도 멘션하지 않은 메시지는 코디네이터의
  * 채널 세션이 받아 그 메시지의 스레드에 답한다. 첫 테스트는 테이프 `recordings/project-coordinator` 로 실행된다.
  *
- * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
- * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「마케팅」 팀 · 「팀장」 · 프로젝트 「가을 캠페인」)을 세운다. 모델이 도구에 실은 번호는
- *    테이프에 이름표로 적혀 재생할 때 지금의 번호로 바뀌는데, 이름과 순서가 뜰 때와 같아야 맞는다(2026-11-10).
+ * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 확인한다.
+ * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「마케팅」 팀 · 「팀장」 · 프로젝트 「가을 캠페인」)을 세운다. 모델이 도구에 담은 번호는
+ *    테이프에 이름표로 적혀 재생할 때 지금의 번호로 바뀌는데, 이름과 순서가 녹화할 때와 같아야 맞는다(2026-11-10).
  */
 const ASK = "이 프로젝트에서 이번 주에 할 일을 한 줄로 정리해 줘";
 
@@ -19,7 +19,7 @@ test.describe("프로젝트 채널", () =>
     {
         const request = page.request;
 
-        // ⚠ 새 조직으로 옮긴다(조직 쿠키는 이 테스트의 문맥에만 실린다)
+        // ⚠ 새 조직으로 옮긴다(조직 쿠키는 이 테스트의 문맥에만 적용된다)
         expect((await request.post("/api/orgs", { data: { name: `프로젝트 ${crypto.randomUUID().slice(0, 8)}` } })).ok()).toBe(true);
 
         const name = "가을 캠페인";
@@ -55,7 +55,7 @@ test.describe("프로젝트 채널", () =>
         await expect(lines.locator('li[data-role="coordinator"]')).toContainText("이번 주에 할 일을 한 줄로 정리할 근거가 아직 없다");
     });
 
-    test("사이드바의 「+」로 연 창에서 팀 없음을 선택하고 코디네이터 에이전트를 선택해 열면 공개 채널로 서고 그 에이전트가 코디네이터다", async ({ page, request }) =>
+    test("사이드바의 「+」로 연 다이얼로그에서 팀 없음을 선택하고 코디네이터 에이전트를 선택해 열면 공개 채널로 서고 그 에이전트가 코디네이터다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `팀 없는 프로젝트 ${stamp}`;

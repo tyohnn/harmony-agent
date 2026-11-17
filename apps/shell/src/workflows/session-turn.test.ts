@@ -6,8 +6,8 @@ import { MAX_SLICES, sessionTurn } from "./session-turn";
 import { failStep, pendingStep, settleStep, sliceStep } from "./steps";
 
 /**
- * 턴 워크플로의 순서(`session-turn.ts`). Workflow 의 빌드 플러그인 없이 실행하면 지시문은 아무 일도 하지 않으므로, `workflow` 와 단계를 갈음해 순서만 잰다.
- * 단계의 몸통은 커널의 `durable.test.ts` 가 잰다.
+ * 턴 워크플로의 순서(`session-turn.ts`). Workflow 의 빌드 플러그인 없이 실행하면 지시문은 아무 일도 하지 않으므로, `workflow` 와 단계를 대체해 순서만 확인한다.
+ * 단계의 몸통은 커널의 `durable.test.ts` 가 확인한다.
  */
 vi.mock("workflow", () => ({
     createHook: vi.fn(({ token }: { token: string }) => Object.assign(Promise.resolve(token.endsWith("r2") ? "allow" : "deny"), { dispose: vi.fn() })),

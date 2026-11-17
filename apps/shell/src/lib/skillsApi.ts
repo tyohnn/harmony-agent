@@ -5,11 +5,11 @@ import { json, read, send, type Sent } from "./request";
 import { AppLogoView, AppSkillView, type SkillListingRow } from "./store";
 
 /**
- * 독립 스킬의 모양과, 브라우저가 호출하는 길로 남은 것. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
+ * 독립 스킬의 모양과, 브라우저가 호출하는 경로로 남은 것. 받은 JSON 은 Schema 로 읽는다. 붙이기는 2026-11-11 에 없앴다(자리마다의 켜기 `togglesApi.ts` 로 갈음).
  *
  * ⚠ 이 모듈은 서버(`skills/_lib/loadSkills.ts`)도 읽는다. 클라이언트 모듈의 값을 서버가 import 하지 않도록 스킬 화면이 읽는 스키마는 여기에 둔다.
- * ⚠ 읽기와 바꾸기는 서버로 옮겼다(`(app)/_lib/skillActions.ts`). 남은 브라우저 길은 목록을 열 때 읽는 `listSkills` 와,
- *    바이트를 싣는 `createSkill` · `addSkillVersion` 의 multipart 갈래다(큰 몸 예외 — 서명한 업로드 주소로 옮길 몫).
+ * ⚠ 읽기와 바꾸기는 서버로 옮겼다(`(app)/_lib/skillActions.ts`). 남은 브라우저 경로는 목록을 열 때 읽는 `listSkills` 와,
+ *    바이트를 담는 `createSkill` · `addSkillVersion` 의 multipart 종류다(큰 몸 예외 — 서명한 업로드 주소로 옮길 몫).
  */
 export const SkillRow = Schema.Struct({
     id: Schema.String,
@@ -63,12 +63,12 @@ export type SkillDetail = typeof SkillDetail.Type;
 
 export const listSkills = (archived = false): Promise<ReadonlyArray<SkillRow> | undefined> => read(Schema.Array(SkillRow), paths.skillsApi(archived));
 
-/** 스킬 목록 위에 서는 「앱의 스킬」 패키지의 줄. 설치한 앱 목록(`/api/apps`)에서 스킬이 든 부분만 읽는다 */
+/** 스킬 목록 위에 서는 「앱의 스킬」 그룹의 줄. 설치한 앱 목록(`/api/apps`)에서 스킬이 든 부분만 읽는다 */
 export const InstalledSkills = Schema.Struct({ id: Schema.String, name: Schema.String, logo: Schema.optionalKey(AppLogoView), skills: Schema.optionalKey(Schema.Array(AppSkillView)) });
 
 export type InstalledSkills = typeof InstalledSkills.Type;
 
-/** 심사 대기의 줄. 업로드한 버전의 글을 함께 싣는다 */
+/** 심사 대기의 줄. 업로드한 버전의 텍스트를 함께 담는다 */
 export const ReviewQueue = Schema.Array(Schema.Struct({
     id: Schema.String,
     name: Schema.String,
@@ -91,12 +91,12 @@ export type StandaloneFiles = typeof StandaloneFiles.Type;
 export const activeListing = (rows: ReadonlyArray<SkillListingRow>, skillId: string): SkillListingRow | undefined =>
     rows.find((each) => each.sourceSkillId === skillId && (each.status === "submitted" || each.status === "published"));
 
-/** 버전으로 올릴 것. `SKILL.md` 글 하나이거나 폴더(폴더 안의 경로와 파일)다 */
+/** 버전으로 올릴 것. `SKILL.md` 텍스트 하나이거나 폴더(폴더 안의 경로와 파일)다 */
 export type SkillSource =
     | { readonly kind: "text"; readonly content: string }
     | { readonly kind: "folder"; readonly files: ReadonlyArray<{ readonly path: string; readonly file: Blob }> };
 
-/** 폴더는 `path` 와 `file` 을 같은 차례로 거듭 싣는다. 파일 이름의 `/` 는 떼어질 수 있어 경로를 따로 싣는다 */
+/** 폴더는 `path` 와 `file` 을 같은 차례로 거듭 담는다. 파일 이름의 `/` 는 떼어질 수 있어 경로를 따로 담는다 */
 const sourceBody = (source: SkillSource, name?: string): RequestInit =>
 {
     if (source.kind === "text")

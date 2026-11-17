@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 
 /**
  * 환경(13단계 가운데 샌드박스 없이 하는 몫). 환경은 표로 모아 보지 않고 선택기와 대화 상자로 만들고 고친다(2026-11-11). 배포 만들기의
- * 선택기에서 환경을 만들어 그 환경으로 배포를 고용하고, 배포 카드에서 환경과 컴퓨터가 실행된 설정을 보고, 편집으로 고친 뒤 옛 설정이라는 알림을 본다. 배포의 세션을 열면 사이드 패널의 환경 줄이 컴퓨터를 띄운 설정을 적는다. 실물 모델은 호출하지 않는다(세션은
+ * 선택기에서 환경을 만들어 그 환경으로 배포를 고용하고, 배포 카드에서 환경과 컴퓨터가 실행된 설정을 보고, 편집으로 고친 뒤 옛 설정이라는 알림을 본다. 배포의 세션을 열면 사이드 패널의 환경 줄이 컴퓨터를 실행한 설정을 적는다. 실물 모델은 호출하지 않는다(세션은
  * 녹화 없는 말로 열려 곧 멈춘다).
  *
  * ⚠ 이름에 시각을 붙인다. DB 는 e2e 실행마다 쌓이므로 다른 테스트 · 지난 실행의 환경과 섞이지 않게 한다.
  */
 test.describe("환경", () =>
 {
-    test("배포 만들기의 환경 선택기에서 새 환경을 만들면 곧장 선택되고, 그 배포의 카드에서 편집으로 환경을 고치면 옛 설정이라고 알린 뒤 다시 띄우면 사라진다", async ({ page }) =>
+    test("배포 만들기의 환경 선택기에서 새 환경을 만들면 곧장 선택되고, 그 배포의 카드에서 편집으로 환경을 고치면 옛 설정이라고 알린 뒤 다시 실행하면 사라진다", async ({ page }) =>
     {
         const stamp = Date.now();
         const environment = `분석 환경 ${stamp}`;
@@ -37,7 +37,7 @@ test.describe("환경", () =>
         await expect(dialog.getByRole("region", { name: "네트워크", exact: true }).getByRole("alert")).toHaveText("패키지를 설치하려면 네트워크에서 패키지 관리자를 허용해 주세요.");
 
         await dialog.getByRole("textbox", { name: "pip 패키지" }).fill("");
-        // 비밀은 쓰기만 한다. 넣은 값은 저장한 뒤 화면 어디에도 다시 보이지 않는다(값이 창구의 답에 없는 것은 커널의 environment-secrets.test.ts 가 잰다)
+        // 비밀은 쓰기만 한다. 넣은 값은 저장한 뒤 화면 어디에도 다시 보이지 않는다(값이 창구의 답에 없는 것은 커널의 environment-secrets.test.ts 가 확인한다)
         await dialog.getByRole("button", { name: "환경 변수 추가" }).click();
         await dialog.getByRole("textbox", { name: "환경 변수 이름 1" }).fill("MY_API_KEY");
         await dialog.getByLabel("환경 변수 값 1").fill(`sk-e2e-${stamp}`);
@@ -93,7 +93,7 @@ test.describe("환경", () =>
         await expect(computer.getByLabel("실행된 설정")).toContainText("제한 · 호스트 1개 · 패키지 관리자");
     });
 
-    test("배포의 세션을 열면 사이드 패널의 환경 줄에 환경의 이름과 컴퓨터를 띄운 때가 서고, 새 설정으로 다시 띄우면 그 세션에 그 뒤 다른 설정으로 다시 띄웠다고 알린다", async ({ page, request }) =>
+    test("배포의 세션을 열면 사이드 패널의 환경 줄에 환경의 이름과 컴퓨터를 실행한 때가 서고, 새 설정으로 다시 실행하면 그 세션에 그 뒤 다른 설정으로 다시 실행했다고 알린다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `사이드 패널 환경 ${stamp}`;
@@ -113,7 +113,7 @@ test.describe("환경", () =>
 
         await page.goto(`/sessions/${started.id}`);
         await expect(rail.getByText(name)).toBeVisible();
-        await expect(computer).toHaveText(/에 띄운 설정$/);
+        await expect(computer).toHaveText(/에 실행한 설정$/);
 
         const before = await computer.textContent();
 
@@ -121,11 +121,11 @@ test.describe("환경", () =>
         expect((await request.post(`/api/deployments/${deployment.id}/computer`, { data: { action: "restart" } })).status()).toBe(200);
 
         await page.reload();
-        await expect(computer).toContainText("그 뒤 다른 설정으로 컴퓨터를 다시 띄웠어요.");
+        await expect(computer).toContainText("그 뒤 다른 설정으로 컴퓨터를 다시 실행했어요.");
         await expect(computer).toContainText(before ?? "");
     });
 
-    test("기본 환경은 편집해도 보관 단추가 없고, 직접 호스팅으로 만든 환경은 편집에서 호스팅이 글로만 보이며, 보관하면 선택기에서 빠진다", async ({ page }) =>
+    test("기본 환경은 편집해도 보관 버튼이 없고, 직접 호스팅으로 만든 환경은 편집에서 호스팅이 텍스트로만 보이며, 보관하면 선택기에서 빠진다", async ({ page }) =>
     {
         const stamp = Date.now();
         const environment = `잠깐 쓸 환경 ${stamp}`;

@@ -13,7 +13,7 @@ import type { MetadataFormIssues, MetadataRow } from "@/lib/environmentsMetadata
  * 환경의 메타데이터 줄. Console 의 「Metadata」를 따른다: 「+ 추가」로 키와 값 한 줄을 더하고 줄마다 뺀다. 에이전트에게 보이지 않는
  * 사람의 기록이다.
  *
- * ⚠ 줄의 고칠 곳은 호출한 쪽이 준다(`issues`). 키가 비었거나 겹쳤거나 모양이 틀린 줄은 그 줄 아래에 붉은 글로 선다.
+ * ⚠ 줄의 고칠 곳은 호출한 쪽이 준다(`issues`). 키가 비었거나 겹쳤거나 모양이 틀린 줄은 그 줄 아래에 붉은 텍스트로 선다.
  * ⚠ 줄 수의 한도(16개)에 닿으면 「추가」를 끈다.
  */
 export function MetadataFields({ rows, issues, onChange }: {

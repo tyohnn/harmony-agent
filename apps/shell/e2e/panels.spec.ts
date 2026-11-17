@@ -3,13 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveUntilIdle, README, send } from "./helpers";
 
 /**
- * 머리와 오른쪽 칸. 연 사이드 패널이 없으면 세션 레일이 서고, 사이드 패널은 그 자리에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 삭제한다.
+ * 헤더와 오른쪽 칸. 연 사이드 패널이 없으면 세션 레일이 서고, 사이드 패널은 그 위치에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 삭제한다.
  */
 const moreMenu = (page: Page) => page.locator('[data-slot="session-header"]').getByRole("button", { name: "더 보기" });
 
-test.describe("머리와 사이드 패널", () =>
+test.describe("헤더와 사이드 패널", () =>
 {
-    test("세션 정보 레일이 기본으로 서고, 파일 사이드 패널을 열면 그 자리를 갖다가 닫으면 레일이 돌아오며, 머리의 단추로 레일을 끄고 켠다", async ({ page }) =>
+    test("세션 정보 레일이 기본으로 서고, 파일 사이드 패널을 열면 그 위치를 차지하다가 닫으면 레일이 돌아오며, 헤더의 버튼으로 레일을 끄고 켠다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);
@@ -18,7 +18,7 @@ test.describe("머리와 사이드 패널", () =>
         const info = page.getByRole("region", { name: "세션 정보" });
         const files = page.getByRole("region", { name: "파일" });
 
-        // 테이프(`recordings/readme-fix`)로 실행되는 턴은 클로드 코드가 진짜로 실행되어 턴 끝에 문맥을 잰다
+        // 테이프(`recordings/readme-fix`)로 실행되는 턴은 클로드 코드가 진짜로 실행되어 턴 끝에 문맥을 측정한다
         await expect(toggle).toHaveAttribute("aria-pressed", "true");
         await expect(info.getByText("환경", { exact: true })).toBeVisible();
         await expect(info.getByText(/비서 \S+의 홈/)).toBeVisible();
@@ -53,7 +53,7 @@ test.describe("머리와 사이드 패널", () =>
         await expect(info.getByText("환경", { exact: true })).toBeVisible();
     });
 
-    test("「더 보기」로 계획과 백그라운드 작업을 켜고 끄며, 계획은 「작업」 아래 목록을, 백그라운드 작업은 실행 중과 완료 묶음을 보이고, 사이드 패널이 넷이면 2×2 로 선다", async ({ page }) =>
+    test("「더 보기」로 계획과 백그라운드 작업을 켜고 끄며, 계획은 「작업」 아래 목록을, 백그라운드 작업은 실행 중과 완료 그룹을 보이고, 사이드 패널이 넷이면 2×2 로 선다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);
@@ -108,11 +108,11 @@ test.describe("머리와 사이드 패널", () =>
 
         const log = page.getByRole("region", { name: "이벤트", exact: true });
 
-        await expect(log.getByText(/^이벤트 \d+개 · 훅 \d+번 · 글 조각 \d+개$/)).toBeVisible();
+        await expect(log.getByText(/^이벤트 \d+개 · 훅 \d+번 · 텍스트 조각 \d+개$/)).toBeVisible();
         await expect(log.locator('li[data-kind="hook"]').filter({ hasText: "PreToolUse" }).first()).toBeVisible();
     });
 
-    test("제목 메뉴로 이름을 바꾸면 머리에 새 이름이 서고 새로 고쳐도 남으며, R 을 눌러도 이름 바꾸기가 열린다", async ({ page }) =>
+    test("제목 메뉴로 이름을 바꾸면 헤더에 새 이름이 서고 새로 고쳐도 남으며, R 을 눌러도 이름 바꾸기가 열린다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);

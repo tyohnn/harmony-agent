@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { applyFormat, applyMention, coordinatorRole, dayLabel, doneLabel, inlineOf, mentionQuery, mentionSuggestions, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
 
-/** 이 창의 시간대로 그 날 정오. 시간대가 달라도 같은 날로 읽힌다 */
+/** 이 셸의 시간대로 그 날 정오. 시간대가 달라도 같은 날로 읽힌다 */
 const noon = (year: number, month: number, day: number): string => new Date(year, month - 1, day, 12).toISOString();
 
 const NOW = Date.parse(noon(2026, 11, 5));
@@ -21,7 +21,7 @@ describe("날짜 알약", () =>
         expect(dayLabel(noon(2025, 12, 31), NOW)).toBe("2025년 12월 31일 수요일");
     });
 
-    it("코디네이터는 채널의 역할 이름으로 호출한다. 팀 채널은 「팀 코디네이터」, 프로젝트 채널은 「코디네이터」이고 채널 세션으로 가는 단추도 그 이름이다", () =>
+    it("코디네이터는 채널의 역할 이름으로 호출한다. 팀 채널은 「팀 코디네이터」, 프로젝트 채널은 「코디네이터」이고 채널 세션으로 가는 버튼도 그 이름이다", () =>
     {
         expect([coordinatorRole("team"), coordinatorRole("project")]).toEqual(["팀 코디네이터", "코디네이터"]);
     });
@@ -32,7 +32,7 @@ describe("날짜 알약", () =>
         expect(doneLabel({ type: "user", by: "주환", result: "" })).toBe("완료 · 주환 님");
     });
 
-    it("날이 바뀌는 자리마다 알약을 하나씩 넣고, 같은 날의 항목 사이에는 넣지 않는다", () =>
+    it("날이 바뀌는 곳마다 알약을 하나씩 넣고, 같은 날의 항목 사이에는 넣지 않는다", () =>
     {
         const items = [{ at: noon(2026, 10, 23) }, { at: noon(2026, 10, 23) }, { at: noon(2026, 11, 5) }];
 
@@ -42,7 +42,7 @@ describe("날짜 알약", () =>
 
 describe("서식 줄", () =>
 {
-    it("선택한 글을 굵게 · 기울임 · 취소선 · 코드 표시로 감싸고 선택한 자리를 따라간다", () =>
+    it("선택한 텍스트를 굵게 · 기울임 · 취소선 · 코드 표시로 감싸고 선택 위치를 따라간다", () =>
     {
         expect(applyFormat("안녕 세상", 3, 5, "bold")).toEqual({ value: "안녕 **세상**", start: 5, end: 7 });
         expect(applyFormat("ab", 0, 2, "italic").value).toBe("_ab_");
@@ -50,12 +50,12 @@ describe("서식 줄", () =>
         expect(applyFormat("ab", 0, 2, "code").value).toBe("`ab`");
     });
 
-    it("선택한 글이 없으면 표시만 넣고 그 사이에 커서를 둔다", () =>
+    it("선택한 텍스트가 없으면 표시만 넣고 그 사이에 커서를 둔다", () =>
     {
         expect(applyFormat("ab", 1, 1, "bold")).toEqual({ value: "a****b", start: 3, end: 3 });
     });
 
-    it("링크는 선택한 글을 [글](주소) 로 만들고 주소 자리를 선택한다", () =>
+    it("링크는 선택한 텍스트를 [글](주소) 로 만들고 주소 부분을 선택한다", () =>
     {
         const edited = applyFormat("문서 보기", 0, 5, "link");
 
@@ -73,7 +73,7 @@ describe("서식 줄", () =>
 
 describe("메시지의 멘션과 반응", () =>
 {
-    it("구성원을 멘션한 자리만 멘션 조각이 되고, 모르는 이름은 글로 남는다", () =>
+    it("구성원을 멘션한 부분만 멘션 조각이 되고, 모르는 이름은 텍스트로 남는다", () =>
     {
         expect(segmentsOf("@리서처 와 @모르는이 그리고 @카피 라이터", ["리서처", "카피 라이터"])).toEqual([
             { kind: "mention", name: "리서처" },
@@ -88,9 +88,9 @@ describe("메시지의 멘션과 반응", () =>
     });
 });
 
-describe("메시지 글의 서식", () =>
+describe("메시지 텍스트의 서식", () =>
 {
-    it("서식 줄이 적은 굵게 · 기울임 · 취소선 · 코드 · 링크를 읽고, 그 밖은 글로 둔다", () =>
+    it("서식 줄이 적은 굵게 · 기울임 · 취소선 · 코드 · 링크를 읽고, 그 밖은 텍스트로 둔다", () =>
     {
         expect(inlineOf("**굵게** 와 _기울임_ 과 ~~지움~~ 과 `코드` 그리고 [문서](https://example.com)")).toEqual([
             { kind: "bold", text: "굵게" },
@@ -105,7 +105,7 @@ describe("메시지 글의 서식", () =>
         ]);
     });
 
-    it("낱말 안의 밑줄과 http 가 아닌 링크는 글로 남는다", () =>
+    it("낱말 안의 밑줄과 http 가 아닌 링크는 텍스트로 남는다", () =>
     {
         expect(inlineOf("snake_case_name 과 [나쁜](javascript:alert)")).toEqual([{ kind: "text", text: "snake_case_name 과 [나쁜](javascript:alert)" }]);
     });
@@ -147,7 +147,7 @@ describe("입력칸의 멘션", () =>
         { kind: "agent", id: "a3", name: "리서치봇", inChannel: false },
     ] as const;
 
-    it("커서 앞이 @ 로 시작하는 글이면 그 자리와 적은 글을 돌려주고, 이름의 띄어쓰기에서 끊지 않는다", () =>
+    it("커서 앞이 @ 로 시작하는 텍스트면 그 위치와 적은 텍스트를 돌려주고, 이름의 띄어쓰기에서 끊지 않는다", () =>
     {
         expect(mentionQuery("안녕 @리서", 6)).toEqual({ start: 3, query: "리서" });
         expect(mentionQuery("@리서치 리", 6)).toEqual({ start: 0, query: "리서치 리" });
@@ -170,7 +170,7 @@ describe("입력칸의 멘션", () =>
         expect(mentionSuggestions("", candidates)).toEqual(candidates);
     });
 
-    it("적은 글로 시작하는 이름을 앞에, 든 이름을 뒤에 두되 에이전트 · 사람 · 채널에 없는 에이전트의 차례는 지킨다", () =>
+    it("적은 텍스트로 시작하는 이름을 앞에, 든 이름을 뒤에 두되 에이전트 · 사람 · 채널에 없는 에이전트의 차례는 지킨다", () =>
     {
         expect(mentionSuggestions("리서", candidates).map((candidate) => candidate.name)).toEqual(["리서처", "수석 리서처", "리서치봇"]);
         expect(mentionSuggestions("없는", candidates)).toEqual([]);

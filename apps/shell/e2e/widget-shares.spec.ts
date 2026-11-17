@@ -104,12 +104,12 @@ test.describe("앱 화면의 공유", () =>
         await colleague.context().close();
     });
 
-    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<키> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄거나 조직 소유자가 「공개 링크 허용」을 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
+    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<키> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 페이지는 noindex · no-referrer 이며, 끄거나 조직 소유자가 「공개 링크 허용」을 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 헤더는 브라우저에서만 보인다", async ({ page, browser }) =>
     {
-        // ⚠ 대화 안의 화면 위 도구 줄(4단계)에서 연다. 크게 보기의 머리에서 여는 길은 위 테스트가 잰다
+        // ⚠ 대화 안의 화면 위 도구 줄(4단계)에서 연다. 크게 보기의 헤더에서 여는 경로는 위 테스트가 확인한다
         await open(page);
 
-        // 대화 안의 화면 위 도구 줄(4단계): 화면마다 「{앱} 도구」 이름을 달고 크게 보기 머리와 같은 단추가 선다
+        // 대화 안의 화면 위 도구 줄(4단계): 화면마다 「{앱} 도구」 이름을 달고 크게 보기 헤더와 같은 버튼이 선다
         const tools = widgets(page).nth(1).getByRole("toolbar", { name: / 도구$/ });
 
         await expect(tools.getByRole("button", { name: "크게 보기", exact: true })).toBeVisible();
@@ -154,8 +154,8 @@ test.describe("앱 화면의 공유", () =>
         await stranger.reload();
         await expect(stranger.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
 
-        // 조직 소유자가 구성원 화면 아래 「조직 설정」에서 공개 링크를 막으면 새로 켠 링크도 그 자리에서 404 이고,
-        // 대화 상자에는 막았다는 안내만 서며 만들기 단추가 없다(7단계). 다른 e2e 와 겹치지 않게 곧바로 다시 허용한다
+        // 조직 소유자가 구성원 화면 아래 「조직 설정」에서 공개 링크를 막으면 새로 켠 링크도 그 즉시 404 이고,
+        // 대화 상자에는 막았다는 안내만 서며 만들기 버튼이 없다(7단계). 다른 e2e 와 겹치지 않게 곧바로 다시 허용한다
         const shareId = (await dialog.getByRole("textbox", { name: "공유 링크" }).inputValue()).split("/").at(-1) ?? "";
 
         await section.getByRole("button", { name: "공개 링크 만들기" }).click();
@@ -184,7 +184,7 @@ test.describe("앱 화면의 공유", () =>
         await settings.close();
         await page.keyboard.press("Escape");
 
-        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「세션 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다(5단계)
+        // 만든 사람의 「공유한 화면」 목록에는 그 줄이 「세션 보기」와 함께 서고, 「공유 끝내기」는 확인 다이얼로그를 거친다(5단계)
 
         await page.goto("/drive/shares");
 

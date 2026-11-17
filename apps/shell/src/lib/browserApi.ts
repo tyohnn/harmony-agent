@@ -39,7 +39,7 @@ export type BrowserAction =
 
 /**
  * 자리의 브라우저에 뒤로 · 앞으로 · 탭 일을 시킨다. 보기 키를 함께 받지만 이미 이어진 사이드 패널은 쓰지 않는다.
- * ⚠ 열기와 같은 창구라 데몬 · 스트림 · 문지기가 없으면 함께 띄운다.
+ * ⚠ 열기와 같은 창구라 데몬 · 스트림 · 문지기가 없으면 함께 실행한다.
  */
 export const browserAction = (sessionId: string, action: BrowserAction): Promise<Sent<BrowserOpening>> =>
     send(BrowserOpening, paths.browserApi(sessionId), json("POST", { action }));

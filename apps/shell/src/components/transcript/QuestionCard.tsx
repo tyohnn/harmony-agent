@@ -13,7 +13,7 @@ import { joinAnswer, personName, type Answers, type Question } from "@os-playgro
  *
  * ⚠ **답하지 않은 질문은 답에서 뺀다.** 하나도 답하지 않고 「답하기」를 누를 수는 없고, 그만두려면 「건너뛰기」를 누른다. 건너뛰면 모델은
  *    사람이 답하지 않고 넘어갔다고 읽는다(커널의 `askQuestion`).
- * ⚠ 승인 카드처럼 그 턴을 시작한 사람만 답한다. 남이 시작한 턴이면 단추 대신 기다리는 중으로 선다.
+ * ⚠ 승인 카드처럼 그 턴을 시작한 사람만 답한다. 남이 시작한 턴이면 버튼 대신 기다리는 중으로 선다.
  */
 export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
     readonly questions: ReadonlyArray<Question>;

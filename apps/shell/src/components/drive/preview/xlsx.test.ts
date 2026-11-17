@@ -4,7 +4,7 @@ import { columnIndex, columnName, isDateFormat, numberText, serialDate } from ".
 
 describe("XLSX 미리 보기의 셀 읽기", () =>
 {
-    it("셀 주소의 칸 글자를 0 부터 세는 번호로 옮기고 다시 머리 글자로 적는다", () =>
+    it("셀 주소의 칸 글자를 0 부터 세는 번호로 옮기고 다시 헤더 글자로 적는다", () =>
     {
         expect(["A1", "Z9", "AA10", "b3"].map(columnIndex)).toEqual([0, 25, 26, 1]);
         expect(columnIndex("12")).toBeUndefined();

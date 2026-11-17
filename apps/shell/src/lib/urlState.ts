@@ -1,9 +1,9 @@
 /**
- * 화면의 탭과 창을 주소에 둔다(`?tab=` · `?details=` 등, 2026-11-12). 서버가 주소를 읽어 연 탭 · 창의 값만 읽고(`.claude/rules/data-fetching.md`),
- * 뒤로 가기 · 링크 공유가 연 탭 · 창을 되살린다. 연 파일(`lib/driveOpen.ts`)과 같은 방식이다.
+ * 화면의 탭과 다이얼로그를 주소에 둔다(`?tab=` · `?details=` 등, 2026-11-12). 서버가 주소를 읽어 연 탭 · 다이얼로그의 값만 읽고(`.claude/rules/data-fetching.md`),
+ * 뒤로 가기 · 링크 공유가 연 탭 · 다이얼로그를 되살린다. 연 파일(`lib/driveOpen.ts`)과 같은 방식이다.
  *
  * ⚠ 선택할 수 있는 값만 받는다. 모르는 값이나 빈 값이면 기본값이다.
- * ⚠ 바꾸는 값 말고는 주소의 다른 값을 건드리지 않는다. 기본값으로 바꾸면 그 이름을 걷어 주소를 짧게 둔다.
+ * ⚠ 바꾸는 값 말고는 주소의 다른 값을 건드리지 않는다. 기본값으로 바꾸면 그 이름을 빼서 주소를 짧게 둔다.
  */
 export type Params = { readonly get: (name: string) => string | null };
 
@@ -25,7 +25,7 @@ export const choiceFrom = <T extends string>(params: Params, name: string, choic
     return choices.find((choice) => choice === value) ?? fallback;
 };
 
-/** 지금 주소의 쿼리에 바꿀 값들을 적은 새 쿼리(`?` 포함, 비면 빈 글). 값이 `undefined` 면 그 이름을 걷는다 */
+/** 지금 주소의 쿼리에 바꿀 값들을 적은 새 쿼리(`?` 포함, 비면 빈 문자열). 값이 `undefined` 면 그 이름을 뺀다 */
 export const withParams = (current: string, changes: Readonly<Record<string, string | undefined>>): string =>
 {
     const next = new URLSearchParams(current);

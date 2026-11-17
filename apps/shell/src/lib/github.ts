@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 /**
- * 조직의 깃허브 앱 설치(2026-11-08)의 창구 답과 화면의 글. 사용자 지정 › 깃허브와 환경 양식의 「저장소」 칸이 함께 읽는다.
+ * 조직의 깃허브 앱 설치(2026-11-08)의 창구 답과 화면의 문구. 사용자 지정 › 깃허브와 환경 양식의 「저장소」 칸이 함께 읽는다.
  */
 export const GithubStatus = Schema.Struct({
     enabled: Schema.Boolean,

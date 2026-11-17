@@ -1,9 +1,9 @@
 /**
- * 서버가 뜰 때 한 번 커널에 DB 를 넣고, 배포의 일정을 실행하기 시작한다.
+ * 서버가 실행될 때 한 번 커널에 DB 를 넣고, 배포의 일정을 실행하기 시작한다.
  *
  * ⚠ `DATABASE_URL` 이 있으면 Postgres(Supabase) DB 를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 DB 를 쓴다(`@os-playground/store` 의
  *    `chooseLedger`). 주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적은 오류로 멈춘다. 파일 DB 로 물러나지 않는다.
- *    로컬 Postgres 는 `scripts/db-local.sh` 가 띄우고 그 주소를 찍는다.
+ *    로컬 Postgres 는 `scripts/db-local.sh` 가 실행하고 그 주소를 찍는다.
  * ⚠ 드라이브 파일의 바이트는 바이트 저장소에 둔다. `DRIVE_BYTES` 와 `SUPABASE_URL` · 서버 키로 선택하고(`@os-playground/store` 의
  *    `chooseByteStore`), 개발은 저장소의 `.sessions/bytes`, 프로덕션은 Supabase Storage 다. 선택하지 못하면 닫힌 저장소를 넣고 이유를 찍는다.
  * ⚠ Node 실행 환경에서만 넣는다. 에지에서는 커널이 실행되지 않는다.
@@ -73,7 +73,7 @@ export async function register(): Promise<void>
     if (process.env.KERNEL_DURABLE === "workflow")
     {
         const { resumeHook, start } = await import("workflow/api");
-        // ⚠ 훅이 아직 서지 않은 것을 가려내는 오류는 패키지의 내보내기 표에서 이 자리에만 있다. 버전을 업로드하면 다시 확인한다
+        // ⚠ 훅이 아직 서지 않은 것을 가려내는 오류는 패키지의 내보내기 표에서 이 경우에만 있다. 버전을 업로드하면 다시 확인한다
         const { HookNotFoundError } = await import("workflow/internal/errors");
         const { sessionTurn } = await import("./workflows/session-turn");
 

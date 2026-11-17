@@ -27,12 +27,12 @@ describe("「항상 허용」의 규칙 글", () =>
     });
 });
 
-describe("항상 허용한 것의 묶음과 줄", () =>
+describe("항상 허용한 것의 그룹과 줄", () =>
 {
     const at = (minute: number): string => new Date(Date.UTC(2026, 10, 11, 9, minute)).toISOString();
     const rule = (seat: string, toolName: string, ruleContent: string | undefined, minute: number) => ({ seat, toolName, ...(ruleContent === undefined ? {} : { ruleContent }), createdAt: at(minute) });
 
-    it("규칙은 자리마다 묶이고, 묶음은 에이전트 이름과 자리의 이름으로 그 자리에서 처음 허락한 차례로 선다", () =>
+    it("규칙은 자리마다 묶이고, 그룹은 에이전트 이름과 자리의 이름으로 그 자리에서 처음 허락한 차례로 선다", () =>
     {
         const groups = ruleGroups(
             [rule("a/team:t", "Bash", "npm test", 1), rule("a/dm:me", "Bash", "node src/index.js", 2), rule("a/team:t", "mcp__todo__add_card", undefined, 3), rule("session/s", "WebFetch", "domain:example.com", 4), rule("b/project:p", "Read", "//tmp/**", 5)],
@@ -53,7 +53,7 @@ describe("항상 허용한 것의 묶음과 줄", () =>
         expect(groups[0]?.rows[1]?.rule).toEqual(rule("a/team:t", "mcp__todo__add_card", undefined, 3));
     });
 
-    it("지금 볼 수 없는 자리의 규칙은 이름 없이 한 묶음으로 맨 끝에 서고, 철회할 규칙은 그대로 든다", () =>
+    it("지금 볼 수 없는 자리의 규칙은 이름 없이 한 그룹으로 맨 끝에 서고, 철회할 규칙은 그대로 든다", () =>
     {
         const hidden = rule("x/team:secret", "Bash", "ls", 1);
         const groups = ruleGroups([hidden, rule("a/dm:me", "Bash", "pwd", 2), rule("gone/dm:me", "Bash", "env", 3)], { "x/team:secret": { kind: "hidden" }, "a/dm:me": { kind: "dm", agent: "작가" } });
@@ -62,7 +62,7 @@ describe("항상 허용한 것의 묶음과 줄", () =>
         expect(groups[1]?.rows[0]?.rule).toEqual(hidden);
     });
 
-    it("규칙이 없으면 묶음도 없다", () =>
+    it("규칙이 없으면 그룹도 없다", () =>
     {
         expect(ruleGroups([], {})).toEqual([]);
     });

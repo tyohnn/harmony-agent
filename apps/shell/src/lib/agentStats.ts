@@ -62,16 +62,16 @@ export interface DailySeries
 {
     /** 오래된 날부터 `days` 개의 날짜 키 */
     readonly days: ReadonlyArray<string>;
-    /** 묶음 키(에이전트)들. 많이 쓴 것부터 */
+    /** 그룹 키(에이전트)들. 많이 쓴 것부터 */
     readonly keys: ReadonlyArray<string>;
-    /** `counts[key][i]` 가 `days[i]` 날 그 패키지의 세션 수 */
+    /** `counts[key][i]` 가 `days[i]` 날 그 그룹의 세션 수 */
     readonly counts: Readonly<Record<string, ReadonlyArray<number>>>;
     readonly max: number;
 }
 
 const total = (values: ReadonlyArray<number>): number => values.reduce((sum, value) => sum + value, 0);
 
-/** 하루마다 연 세션 수를 묶음(에이전트)별로 쌓는다. 기간 밖의 세션은 센 적 없는 것이다 */
+/** 하루마다 연 세션 수를 그룹(에이전트)별로 쌓는다. 기간 밖의 세션은 센 적 없는 것이다 */
 export const dailySeries = (sessions: ReadonlyArray<SessionStatRow>, groupOf: (session: SessionStatRow) => string, now: number, days = 30): DailySeries =>
 {
     const keysOfDays = Array.from({ length: days }, (_, index) => dayKey(now - (days - 1 - index) * DAY_MS));
@@ -147,7 +147,7 @@ export interface ChartData
 const OTHERS = "기타";
 
 /**
- * 하루 세션 수 그림의 재료. 가장 많이 쓴 `top` 개 묶음은 따로 두고 나머지는 「기타」 하나로 합친다. 작은 묶음이 앞에 서야 그림에서 가려지지 않는다.
+ * 하루 세션 수 그림의 재료. 가장 많이 쓴 `top` 개 그룹은 따로 두고 나머지는 「기타」 하나로 합친다. 작은 그룹이 앞에 서야 그림에서 가려지지 않는다.
  * 줄의 날짜 칸(`day`)은 「11/8」 꼴이다.
  */
 export const chartData = (series: DailySeries, labelOf: (key: string) => string, top = 4): ChartData =>

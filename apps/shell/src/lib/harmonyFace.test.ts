@@ -17,7 +17,7 @@ describe("하모니의 표정", () =>
         expect(moodOf("failed")).toBe("failed");
     });
 
-    it("끝난 턴과 세션이 없는 자리는 쉬는 얼굴이다 — 「끝남」은 방금 끝난 순간에만 호출하는 쪽이 넘긴다", () =>
+    it("끝난 턴과 세션이 없는 경우는 쉬는 얼굴이다 — 「끝남」은 방금 끝난 순간에만 호출하는 쪽이 넘긴다", () =>
     {
         expect(moodOf("finished")).toBe("idle");
         expect(moodOf(undefined)).toBe("idle");

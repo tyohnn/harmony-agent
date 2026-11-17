@@ -39,7 +39,7 @@ describe("댓글 신호의 한 줄", () =>
         expect(commentsFrameOf(commentsFrame(undefined, undefined))).toEqual({ threads: [], version: undefined });
     });
 
-    it("줄 바꿈이 없는 한 줄이라 SSE 의 data 한 줄에 그대로 실린다", () =>
+    it("줄 바꿈이 없는 한 줄이라 SSE 의 data 한 줄에 그대로 담긴다", () =>
     {
         expect(commentsFrame("v1", { threads: [{ ...THREAD, comments: [{ ...THREAD.comments[0], body: "첫 줄\n둘째 줄" }] }] })).not.toContain("\n");
     });

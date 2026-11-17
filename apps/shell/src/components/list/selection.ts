@@ -17,7 +17,7 @@ export const toggleId = (selected: ReadonlySet<string>, id: string): ReadonlySet
 
 export type Checked = boolean | "mixed";
 
-/** 머리 칸의 모양: 보이는 줄을 모두 선택했으면 켜짐, 일부면 섞임 */
+/** 헤더 칸의 모양: 보이는 줄을 모두 선택했으면 켜짐, 일부면 섞임 */
 export const headerState = (selected: ReadonlySet<string>, visible: ReadonlyArray<string>): Checked =>
 {
     const count = visible.filter((id) => selected.has(id)).length;
@@ -25,7 +25,7 @@ export const headerState = (selected: ReadonlySet<string>, visible: ReadonlyArra
     return count === 0 ? false : count === visible.length ? true : "mixed";
 };
 
-/** 머리 칸을 누르면 모두 선택하고, 이미 모두 선택했으면 모두 푼다 */
+/** 헤더 칸을 누르면 모두 선택하고, 이미 모두 선택했으면 모두 푼다 */
 export const toggleAll = (selected: ReadonlySet<string>, visible: ReadonlyArray<string>): ReadonlySet<string> =>
     headerState(selected, visible) === true ? new Set() : new Set(visible);
 

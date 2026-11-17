@@ -5,9 +5,9 @@ import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { cleanTemplate, fieldIssue, firstBlockedStep, hasFinal, introductionText, issuesForStep, issueView, permissionLabel, splitList, stepOfIssue, templateLabel } from "./templates";
 
-describe("고칠 곳의 문구와 자리", () =>
+describe("고칠 곳의 문구와 위치", () =>
 {
-    it("채울 칸 · 승인 자리 · 팀원 · 일정은 템플릿에서 찾은 이름으로 자리를 적고, 고칠 곳이 있는 탭을 선택한다", () =>
+    it("채울 칸 · 승인 자리 · 팀원 · 일정은 템플릿에서 찾은 이름으로 위치를 적고, 고칠 곳이 있는 탭을 선택한다", () =>
     {
         expect(issueView({ kind: "missing_value", at: "variables.company" }, SEO_GEO_TEAM)).toEqual({ tab: "config", where: "채울 칸 · 회사 이름", message: "채워 주세요." });
         expect(issueView({ kind: "unassigned_approval", at: "approvals.marketer" }, SEO_GEO_TEAM)).toMatchObject({ where: "승인 자리 · 승인 마케터" });
@@ -62,7 +62,7 @@ describe("넣기 마법사의 걸음", () =>
 
 describe("저장 전의 다듬기", () =>
 {
-    it("비운 설명 · 기본값 · 첫 메시지 · 이유는 칸째 빼고, 선택 칸이 아니면 선택지을 빼며, 이름과 경로의 빈칸을 걷는다", () =>
+    it("비운 설명 · 기본값 · 첫 메시지 · 이유는 칸째 빼고, 선택 칸이 아니면 선택지을 빼며, 이름과 경로의 빈칸을 뺀다", () =>
     {
         const draft: Template = {
             ...SEO_GEO_TEAM,
@@ -92,7 +92,7 @@ describe("저장 전의 다듬기", () =>
         ]);
     });
 
-    it("목적은 앞뒤 빈칸을 걷고, 비운 팀 · 프로젝트의 목적은 칸째 뺀다", () =>
+    it("목적은 앞뒤 빈칸을 빼고, 비운 팀 · 프로젝트의 목적은 칸째 뺀다", () =>
     {
         const spaced = cleanTemplate({ ...SEO_GEO_TEAM, purpose: "  매주 글을 내요 ", project: { ...SEO_GEO_TEAM.project, purpose: " 이번 달 글을 내요 " } });
         const emptied = cleanTemplate({ ...SEO_GEO_TEAM, purpose: " ", project: { ...SEO_GEO_TEAM.project, purpose: "" } });

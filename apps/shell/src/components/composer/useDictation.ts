@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * 받아쓰기. 브라우저의 음성 인식(Web Speech API)이 있으면 쓴다. 없으면 단추가 잠긴다.
+ * 받아쓰기. 브라우저의 음성 인식(Web Speech API)이 있으면 쓴다. 없으면 버튼이 잠긴다.
  *
  * ⚠ 표준 타입이 없어 쓰는 칸만 좁게 적는다. 한국어(`ko-KR`)로 듣고, 한 문장이 끝날 때마다 입력칸 뒤에 붙인다.
  */

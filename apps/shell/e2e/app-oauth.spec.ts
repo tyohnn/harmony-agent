@@ -7,14 +7,14 @@ import { SAMPLE_APP_URL } from "./ports";
  * 7b-2 의 완료 조건. OAuth 로 지켜지는 본보기 앱(`/secure/mcp`)을 본보기 앱의 시험용 인가 서버로 연결하고, 앱의 테이프(`recordings/app-cards`)로
  * 턴을 실행한다.
  *
- * ⚠ 앱 번호는 `sample-todo` 다. 테이프의 도구(`mcp__sample-todo__…`)와 화면이 그 번호를 가리키기 때문이다. 그 번호를 열린 자리(`/mcp`)로
+ * ⚠ 앱 번호는 `sample-todo` 다. 테이프의 도구(`mcp__sample-todo__…`)와 화면이 그 번호를 가리키기 때문이다. 그 번호를 열린 방식(`/mcp`)으로
  *    설치해 쓰는 앱 e2e · 앱 권한 e2e 와 함께 실행되면 서로 덮으므로, 이 파일은 Playwright 의 따로 선 프로젝트(`oauth`)로 다른 e2e 가 모두
- *    끝난 뒤에 실행된다(`playwright.config.ts`). 끝에 열린 자리로 되돌려 둔다.
+ *    끝난 뒤에 실행된다(`playwright.config.ts`). 끝에 열린 방식으로 되돌려 둔다.
  * ⚠ 테이프는 모델의 답만 대신하고 도구는 진짜로 실행된다(2026-11-11). 연결하지 않은 지켜지는 앱은 모델에 넘기지 않아(`app-turn.ts`) 화면이 서지 않으므로,
- *    지켜지는 자리는 먼저 「내 연결」에서 연결한 뒤 보낸다. 섞인 인증의 자리는 전송이 열려 연결 없이도 도구가 모델에 간다. 다만 읽기 범위만 받은
+ *    지켜지는 앱은 먼저 「내 연결」에서 연결한 뒤 보낸다. 섞인 인증의 앱은 전송이 열려 연결 없이도 도구가 모델에 간다. 다만 읽기 범위만 받은
  *    연결이면 쓰는 도구(`add_card`)는 모델에 가지 않아 목록 화면 하나만 선다.
- * ⚠ 테스트들이 같은 앱 번호를 다른 자리로 다시 설치하므로 차례대로 실행된다.
- * ⚠ 화면 안에서는 연결하지 않는다. 이 세션은 「나」가 연 세션이라 화면이 「내 연결」로 가는 길을 세우고, 거기서 맺은 연결은 「나」의 대화에만 쓰인다.
+ * ⚠ 테스트들이 같은 앱 번호를 다른 방식으로 다시 설치하므로 차례대로 실행된다.
+ * ⚠ 화면 안에서는 연결하지 않는다. 이 세션은 「나」가 연 세션이라 화면이 「내 연결」로 가는 링크를 세우고, 거기서 맺은 연결은 「나」의 대화에만 쓰인다.
  *    설치한 앱 카드의 조직 전체 연결과 비공개 팀의 연결은 따로다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
@@ -29,7 +29,7 @@ const OPEN = {
 
 const SECURE = { ...OPEN, server: { url: `${SAMPLE_APP_URL}/secure/mcp` } };
 
-/** 에이전트를 받는 이벤트 기록 앱(2026-11-06). 같은 지켜지는 자리를 다른 번호로 설치해 `sample-todo` 와 겹치지 않는다 */
+/** 에이전트를 받는 이벤트 기록 앱(2026-11-06). 같은 지켜지는 방식을 다른 번호로 설치해 `sample-todo` 와 겹치지 않는다 */
 const CASES = {
     id: "case-records",
     name: "이벤트 기록",
@@ -46,7 +46,7 @@ const BLANK = {
     hooks: [],
 };
 
-/** 섞인 인증의 자리(ChatGPT 의 securitySchemes). 토큰 없이도 열리고 도구마다 인증을 적는다 */
+/** 섞인 인증의 앱(ChatGPT 의 securitySchemes). 토큰 없이도 열리고 도구마다 인증을 적는다 */
 const MIXED = { ...OPEN, server: { url: `${SAMPLE_APP_URL}/mixed/mcp` } };
 
 const widgets = (page: Page): Locator => appWidgets(page);
@@ -57,7 +57,7 @@ const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").conte
 const stats = async (request: APIRequestContext): Promise<{ readonly authorized: Readonly<Record<string, number>>; readonly revoked: number; readonly agents: ReadonlyArray<{ readonly name: string; readonly owner: string; readonly permission: string }>; readonly agentDesk: { readonly tokens: number } }> =>
     (await request.get(`${SAMPLE_APP_URL}/oauth/test/stats`)).json();
 
-/** 앱 화면이 띄우지 못한 자리의 길로 「내 연결」에 가서 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 「내 연결」로 돌아오고, 세션으로 돌아간다 */
+/** 앱 화면이 실행하지 못한 경우의 경로로 「내 연결」에 가서 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 「내 연결」로 돌아오고, 세션으로 돌아간다 */
 const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결하기", widget = 0): Promise<void> =>
 {
     const sessionPath = new URL(page.url()).pathname;
@@ -102,7 +102,7 @@ test.describe("앱 연결", () =>
 
         try
         {
-            // 「내 연결」에서 인가 서버에 허용한 뒤 호출하면, 모델의 도구와 세션의 화면이 금고의 토큰으로 지켜지는 자리를 지난다
+            // 「내 연결」에서 인가 서버에 허용한 뒤 호출하면, 모델의 도구와 세션의 화면이 금고의 토큰으로 지켜지는 경로를 지난다
             await connectMine(page);
             await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
@@ -113,7 +113,7 @@ test.describe("앱 연결", () =>
             await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
             await expect(viewOf(widgets(page).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
-            // 화면의 단추가 호출한 도구(쓰는 도구라 cards.write 가 있어야 한다)가 토큰을 싣고 지켜지는 자리를 지난다
+            // 화면의 버튼이 호출한 도구(쓰는 도구라 cards.write 가 있어야 한다)가 토큰을 담고 지켜지는 경로를 지난다
             const before = (await stats(request)).authorized.complete_card ?? 0;
 
             await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
@@ -143,7 +143,7 @@ test.describe("앱 연결", () =>
             await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
 
-            // 비공개 프로젝트 채널의 ⋮ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 창이 다시 열리고 연결됨이 선다
+            // 비공개 프로젝트 채널의 ⋮ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 다이얼로그가 다시 열리고 연결됨이 선다
             const project = await openProjectWithTeam(request, { name: `이벤트 ${Date.now()}`, visibility: "private" });
             const projectRow = page.getByRole("dialog", { name: "연결" }).getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
@@ -167,7 +167,7 @@ test.describe("앱 연결", () =>
             const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
             await page.goto("/customize/connectors?view=mine");
-            // ⚠ 서버가 읽어 흘린 목록은 자리를 바꾸기 전까지 숨은 채로도 문서에 있어, 보이는 것으로 좁힌다
+            // ⚠ 서버가 읽어 흘린 목록은 위치를 바꾸기 전까지 숨은 채로도 문서에 있어, 보이는 것으로 좁힌다
             await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.").locator("visible=true")).toBeVisible();
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
@@ -186,7 +186,7 @@ test.describe("앱 연결", () =>
         }
     });
 
-    test("섞인 인증의 앱은 연결 없이 화면이 서고, oauth2 도구와 도전(mcp/www_authenticate)을 실은 도구는 그 화면 아래에 연결을 맺는 길을 세우며, 「내 연결」에서 맺으면 그 도구가 토큰으로 호출되고 연결한 계정의 이름이 선다", async ({ page, request }) =>
+    test("섞인 인증의 앱은 연결 없이 화면이 서고, oauth2 도구와 도전(mcp/www_authenticate)을 담은 도구는 그 화면 아래에 연결을 맺는 연결을 세우며, 「내 연결」에서 맺으면 그 도구가 토큰으로 호출되고 연결한 계정의 이름이 선다", async ({ page, request }) =>
     {
         expect((await request.post("/api/apps", { data: MIXED })).status()).toBe(201);
         await request.delete("/api/apps/sample-todo/oauth");
@@ -200,7 +200,7 @@ test.describe("앱 연결", () =>
             await idle(page);
             await expect(widgets(page)).toHaveCount(2);
 
-            // ⚠ 보드(add_card)는 토큰 없이 거절되어 카드를 싣지 못한다. 카드는 목록 화면(list_cards, noauth)에 선다
+            // ⚠ 보드(add_card)는 토큰 없이 거절되어 카드를 담지 못한다. 카드는 목록 화면(list_cards, noauth)에 선다
             const board = widgets(page).nth(1);
             const boardView = viewOf(board);
             const connect = board.locator('[data-slot="app-widget-connect"]');
@@ -208,7 +208,7 @@ test.describe("앱 연결", () =>
             await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
             await expect(connect).toHaveCount(0);
 
-            // 도전을 실은 도구(대화 읽기)는 401 과 같은 처리기를 지나 그 화면 아래에 연결을 맺는 길이 선다
+            // 도전을 담은 도구(대화 읽기)는 401 과 같은 처리기를 지나 그 화면 아래에 연결을 맺는 연결이 선다
             await boardView.getByRole("button", { name: "대화 읽기" }).click();
             await expect(boardView.getByRole("status")).toHaveText("대화를 읽지 못했어요.");
             await expect(connect).toContainText("연결 안 됨");
@@ -222,7 +222,7 @@ test.describe("앱 연결", () =>
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before);
             await page.screenshot({ path: test.info().outputPath("apps-mixed-connect.png") });
 
-            // 「내 연결」에서 맺으면 같은 도구가 토큰을 싣고 호출된다
+            // 「내 연결」에서 맺으면 같은 도구가 토큰을 담아 호출된다
             await connectFromWidget(page, "연결하기", 1);
 
             const again = viewOf(widgets(page).nth(1));
@@ -289,7 +289,7 @@ test.describe("앱 연결", () =>
             await expect(mine).toContainText("등록함");
             expect((await stats(request)).agents).toContainEqual(expect.objectContaining({ name, owner: "user-1", permission: "none" }));
 
-            // 「권한 확인」은 우리 키로 서명한 증서로 토큰을 받는다. 앱은 창의 공개 키로 서명을 확인하고, 아직 준 권한이 없다
+            // 「권한 확인」은 우리 키로 서명한 증서로 토큰을 받는다. 앱은 셸의 공개 키로 서명을 확인하고, 아직 준 권한이 없다
             const tokensBefore = (await stats(request)).agentDesk.tokens;
 
             await mine.getByRole("button", { name: `${name} 권한 확인` }).click();
@@ -342,7 +342,7 @@ test.describe("앱 연결", () =>
             await expect(page).toHaveURL(/\/customize\/connectors\?view=mine&app-connect=sample-todo%3Aconnected$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
 
-            // cards.read 만 받은 연결이다. 쓰는 도구(add_card)는 막혔다고 적혀 있으면 모델에 가지 않고, 아니면 앱이 거절해 보드가 카드를 싣지 못한다.
+            // cards.read 만 받은 연결이다. 쓰는 도구(add_card)는 막혔다고 적혀 있으면 모델에 가지 않고, 아니면 앱이 거절해 보드가 카드를 담지 못한다.
             // 어느 쪽이든 카드는 마지막 화면(목록, list_cards)에 선다
             await seedCard(request);
             await sendWithApp(page, PROMPT, "sample-todo");
@@ -353,7 +353,7 @@ test.describe("앱 연결", () =>
             const connect = board.locator('[data-slot="app-widget-connect"]');
             const before = (await stats(request)).authorized.complete_card ?? 0;
 
-            // cards.write 를 적은 도구(끝내기)는 앱에 보내지 않고, 연결은 연결됨 그대로 권한 더 받기로 가는 길이 선다
+            // cards.write 를 적은 도구(끝내기)는 앱에 보내지 않고, 연결은 연결됨 그대로 권한 더 받기로 가는 연결이 선다
             await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
             await expect(boardView.getByRole("status")).toHaveText("카드를 끝내지 못했어요.");
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before);
@@ -365,7 +365,7 @@ test.describe("앱 연결", () =>
             await expect(boardView.getByRole("status")).toContainText("대화에서 메시지");
             await page.screenshot({ path: test.info().outputPath("apps-scope-blocked.png") });
 
-            // 「권한 더 받기」는 맺는 자리로 가고, 그 자리의 단추가 받은 범위와 모자란 범위를 합쳐 다시 인가한다
+            // 「권한 더 받기」는 맺는 화면으로 가고, 그 화면의 버튼이 받은 범위와 모자란 범위를 합쳐 다시 인가한다
             const sessionPath = new URL(page.url()).pathname;
 
             await connect.getByRole("button", { name: "권한 더 받기" }).click();

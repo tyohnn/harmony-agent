@@ -49,7 +49,7 @@ describe("Broadcast 버스", () =>
     const NOW = 1_800_000_000_000;
     const clock = { now: () => NOW };
 
-    it("알림은 이 서버의 구독자에게 바로 가고, 조직 번호 · 때 · 서명만 실어 다른 서버로 보낸다", () =>
+    it("알림은 이 서버의 구독자에게 바로 가고, 조직 번호 · 때 · 서명만 담아 다른 서버로 보낸다", () =>
     {
         const channel = fakeChannel();
         const bus = broadcastChangeBus(channel, SECRET, clock);

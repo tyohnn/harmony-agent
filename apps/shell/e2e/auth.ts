@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { E2E_PORT } from "./ports";
 
 /**
- * e2e 의 로그인. 창은 로컬 어댑터로 뜨고(`playwright.config.ts` 의 `AUTH_ADAPTER=local`), 서버가 뜰 때 시드 계정 둘과 조직 둘이 선다
+ * e2e 의 로그인. 셸은 로컬 어댑터로 실행되고(`playwright.config.ts` 의 `AUTH_ADAPTER=local`), 서버가 실행될 때 시드 계정 둘과 조직 둘이 선다
  * (커널의 `auth/seed.ts`). 모든 e2e 는 「나」(`ME`, 김지수)로 들어간 상태(`STATE`)로 실행된다.
  * ⚠ 이름은 화면이 「{이름} 님」으로 부르는 사람 이름이다. 단언은 이 상수의 `name` 으로 한다.
  *

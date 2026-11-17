@@ -5,7 +5,7 @@ import { COLLEAGUE, SEED_PASSWORD } from "./auth";
 /**
  * 셸 둘레의 신호(2026-11-12). 시계로 창구를 다시 호출하지 않아도, DB 에 닿는 쓰기가 있으면 열어 둔 화면의 사이드바 목록 · 「내 활동」 배지 · 받은편지함이 새로고침 없이 맞춰진다.
  *
- * ⚠ 신호의 지문 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 커널의 `changes.test.ts` 가 잰다. 여기서는 열어 둔 화면이 실제로 맞춰지는지만 본다.
+ * ⚠ 신호의 지문 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 커널의 `changes.test.ts` 가 확인한다. 여기서는 열어 둔 화면이 실제로 맞춰지는지만 본다.
  */
 const signedIn = async (browser: Browser, email: string): Promise<Page> =>
 {
@@ -17,12 +17,12 @@ const signedIn = async (browser: Browser, email: string): Promise<Page> =>
     return page;
 };
 
-/** 문서를 다시 받으면 사라지는 표지. 새로고침 없이 맞춰졌는지 가른다 */
+/** 문서를 다시 받으면 사라지는 표지. 새로고침 없이 맞춰졌는지 구분한다 */
 const markDocument = (page: Page): Promise<void> => page.evaluate(() => { (window as unknown as { shellLiveMark: boolean }).shellLiveMark = true; });
 
 const documentKept = (page: Page): Promise<boolean> => page.evaluate(() => (window as unknown as { shellLiveMark?: boolean }).shellLiveMark === true);
 
-test("열어 둔 화면에서 다른 길로 팀이 생기면 새로고침 없이 사이드바에 선다", async ({ page }) =>
+test("열어 둔 화면에서 다른 경로로 팀이 생기면 새로고침 없이 사이드바에 선다", async ({ page }) =>
 {
     const name = `신호 팀 ${crypto.randomUUID().slice(0, 8)}`;
 

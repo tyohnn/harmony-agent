@@ -17,8 +17,8 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
 
 /**
- * 앱 하나의 OAuth 연결(7b-2). 연결 상태의 배지와 「연결하기」 · 「다시 연결하기」 · 「연결 끊기」 단추 하나. 앱 목록(`/apps`)과 대화 안의
- * 앱 화면이 띄우지 못한 자리에 끼워 쓴다.
+ * 앱 하나의 OAuth 연결(7b-2). 연결 상태의 배지와 「연결하기」 · 「다시 연결하기」 · 「연결 끊기」 버튼 하나. 앱 목록(`/apps`)과 대화 안의
+ * 앱 화면이 실행되지 못한 경우에 끼워 쓴다.
  *
  * ⚠ 「연결하기」는 사람의 브라우저를 인가 서버로 보낸다. 동의하면 콜백을 지나 지금 주소로 돌아오고, 주소에 `app-connect` 가 붙는다.
  * ⚠ 토큰은 이 화면에 오지 않는다. 창구는 상태와 이유만 돌려준다.
@@ -26,9 +26,9 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema
  * ⚠ **연결은 주인(`holder`) 하나의 것이다.** 앱 목록의 카드는 조직 전체 연결(`org`), 앱 › 내 연결은 내 연결(`me`), 팀 설정은 그 채널이 쓰는
  *    연결이다. 그 연결을 맺고 끊을 수 없는 사람에게는 배지만 선다.
  * ⚠ 범위가 모자란 도구가 있으면 연결됨 옆에 「권한 더 받기」가 선다. 「연결하기」와 같은 흐름이고, 커널이 받은 범위와 모자란 범위를 합쳐 청한다.
- * ⚠ 키를 받는 앱(7c-1)이면 「API 키 넣기」가 함께 서고, 키만 받는 앱이면 로그인 단추 없이 그것만 선다. 키는 저장한 뒤 화면에 다시 오지 않는다.
+ * ⚠ 키를 받는 앱(7c-1)이면 「API 키 넣기」가 함께 서고, 키만 받는 앱이면 로그인 버튼 없이 그것만 선다. 키는 저장한 뒤 화면에 다시 오지 않는다.
  * ⚠ **상태는 서버가 읽어 넘긴다**(`initial`). 이 조각은 상태를 읽지 않는다. 키 저장과 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 새 상태가 온다.
- *    창을 연 뒤 읽는 목록(채널의 「연결」 창)이 끼우면 `onChanged` 로 그 목록이 다시 읽는다.
+ *    다이얼로그를 연 뒤 읽는 목록(채널의 「연결」 다이얼로그)이 끼우면 `onChanged` 로 그 목록이 다시 읽는다.
  */
 export function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
     readonly appId: string;
@@ -87,7 +87,7 @@ const Started = Schema.Struct({ authorizationUrl: Schema.String });
 
 export function AppConnection({ appId, appName, holder, initial, label, onChanged, bare, size = "sm", emphasis }: {
     readonly appId: string;
-    /** 앱이 여럿 선 화면에서 단추를 가리려고 단추의 이름 앞에 붙인다 */
+    /** 앱이 여럿 선 화면에서 버튼을 가리려고 버튼의 이름 앞에 붙인다 */
     readonly appName?: string;
     /** 어느 연결인가. `me` · `org` · `team:<번호>` · `project:<번호>`. 비우면 조직 전체 연결이다 */
     readonly holder?: string;
@@ -95,13 +95,13 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
     readonly initial: ConnectionInfo | undefined;
     /** 배지 앞에 세울 누구의 연결인지(「조직 전체」) */
     readonly label?: string;
-    /** 끊거나 키를 저장해 상태가 바뀐 뒤에 호출한다. 창을 연 뒤 읽는 목록이 다시 읽는다. 서버가 그린 화면은 액션이 다시 그려 필요 없다 */
+    /** 끊거나 키를 저장해 상태가 바뀐 뒤에 호출한다. 다이얼로그를 연 뒤 읽는 목록이 다시 읽는다. 서버가 그린 화면은 액션이 다시 그려 필요 없다 */
     readonly onChanged?: () => void;
-    /** 배지와 한 줄 없이 단추만 세운다. 상태를 제 글로 말하는 자리(상세의 상태 버전)가 쓴다 */
+    /** 배지와 한 줄 없이 버튼만 세운다. 상태를 제 문구로 말하는 경우(상세의 상태 버전)에 쓴다 */
     readonly bare?: boolean;
-    /** 단추의 크기. 상세의 머리처럼 다른 단추와 한 줄에 설 때 `default` 로 맞춘다 */
+    /** 버튼의 크기. 상세의 헤더처럼 다른 버튼과 한 줄에 설 때 `default` 로 맞춘다 */
     readonly size?: "sm" | "default";
-    /** `primary` 면 연결하기 · 다시 연결하기를 주 단추로 세운다(상세의 머리: 지금 해야 할 일) */
+    /** `primary` 면 연결하기 · 다시 연결하기를 주 버튼으로 세운다(상세의 헤더: 지금 해야 할 일) */
     readonly emphasis?: "primary";
 })
 {

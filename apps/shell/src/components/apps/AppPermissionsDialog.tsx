@@ -19,8 +19,8 @@ import { AppConsent, ShareConversations, toggled } from "./AppConsent";
 /**
  * 설치한 앱의 권한(9단계). 지금 허용한 권한을 켜고 끄고, 그 앱이 최근에 한 일을 본다.
  *
- * ⚠ 저장하면 그 자리에서 듣는다. 앱이 이미 받은 키로 호출한 다음 요청부터 거둔 권한은 막힌다.
- * ⚠ 앱이 한 일은 최근 5줄이다. 내용 없이 무엇을 했는지와 결과만 적는다. 권한이 많은 앱도 저장 단추가 보이게 대화 상자가 스크롤한다.
+ * ⚠ 저장하면 그 즉시 반영된다. 앱이 이미 받은 키로 호출한 다음 요청부터 거둔 권한은 막힌다.
+ * ⚠ 앱이 한 일은 최근 5줄이다. 내용 없이 무엇을 했는지와 결과만 적는다. 권한이 많은 앱도 저장 버튼이 보이게 대화 상자가 스크롤한다.
  * ⚠ 지금의 권한과 최근에 한 일은 대화 상자를 연 뒤에 읽는다. 저장은 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리므로 목록의 허용한 권한 배지가 바뀐다.
  */
 const Item = Schema.Struct({ permission: AppPermission, title: Schema.String, description: Schema.String, granted: Schema.Boolean });

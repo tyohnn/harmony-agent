@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 
 /**
- * 에이전트를 고친 창구(`PATCH /api/agents/:id`)의 답을 화면이 선택하는 갈래로 읽는다.
+ * 에이전트를 고친 창구(`PATCH /api/agents/:id`)의 답을 화면이 선택하는 유형으로 읽는다.
  *
  * ⚠ 409 는 둘이다. 보관한 에이전트(몸에 `archived: true`)와 그사이 누가 먼저 고친 것(`conflict`)이다. 하모니의 정의를 고치려는 409 도 `conflict` 로 읽는다.
  * ⚠ 상태 번호 0 은 창구를 호출하지 못한 것이다. 몸을 읽지 못한 성공은 `failed` 다.

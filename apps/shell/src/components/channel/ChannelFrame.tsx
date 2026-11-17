@@ -8,14 +8,14 @@ import { ChevronDown, Hash, Lock, Star } from "@os-playground/ui/icons";
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
- * 채널 화면의 프레임. Slack 의 채널을 따른다(화면 사진): 머리 줄(☆ · 🔒/# 채널 이름 · 팀 코디네이터 · 구성원 수 · ⋮)과 그 아래 탭
+ * 채널 화면의 프레임. Slack 의 채널을 따른다(화면 사진): 헤더 줄(☆ · 🔒/# 채널 이름 · 팀 코디네이터 · 구성원 수 · ⋮)과 그 아래 탭
  * (메시지 · 계획 · 메모리 · 파일 및 링크), 그리고 선택한 탭의 본문. 「팀 코디네이터」(프로젝트 채널은 「코디네이터」)는 코디네이터의 채널 세션(채널마다 하나,
- * 10c-5)으로 가는 자리다.
+ * 10c-5)으로 가는 곳이다.
  *
  * ⚠ 공개 채널은 #, 비공개 채널은 🔒 다(12b). 팀 채널이든 프로젝트 채널이든 같다.
  * ⚠ ☆ 는 프로젝트 채널의 고정이다. 고정할 수 없는 채널(팀 채널)에는 ☆ 를 세우지 않는다(`pin` 이 없다). 고정 여부를 읽는 동안은 꺼 둔 채로 서서 이름이 밀리지 않는다.
- * ⚠ `onTitle` 을 넘기면 이름이 단추가 되어 ⌄ 와 함께 서고, 누르면 채널 정보 창을 연다(Slack 의 채널 이름). 팀 채널이 쓴다.
- * ⚠ 알림 · 채널 안 찾기 · 탭 더하기는 쓸 수 있게 되면 세운다. 꺼 둔 자리 단추는 두지 않는다(`docs/findings.md`).
+ * ⚠ `onTitle` 을 넘기면 이름이 버튼이 되어 ⌄ 와 함께 서고, 누르면 채널 정보 다이얼로그를 연다(Slack 의 채널 이름). 팀 채널이 쓴다.
+ * ⚠ 알림 · 채널 안 찾기 · 탭 더하기는 쓸 수 있게 되면 세운다. 꺼 둔 위치 버튼은 두지 않는다(`docs/findings.md`).
  */
 export interface ChannelTab
 {
@@ -32,13 +32,13 @@ export function ChannelFrame({ closed, name, onTitle, pin, lead, members, menu, 
     readonly closed: boolean;
     /** 채널 이름. 오기 전에는 막대(`PendingText`)를 넘긴다 */
     readonly name: ReactNode;
-    /** 이름을 누르면 하는 일(채널 정보 창 열기). 없으면 이름은 글로만 선다 */
+    /** 이름을 누르면 하는 일(채널 정보 다이얼로그 열기). 없으면 이름은 텍스트로만 선다 */
     readonly onTitle?: () => void;
     /** 고정할 수 있는 채널(프로젝트 채널)의 ☆. 없으면 ☆ 를 세우지 않는다. `starred` 가 없으면 읽는 중이라 꺼 둔다 */
     readonly pin?: { readonly starred?: boolean; readonly onStar?: () => void };
-    /** 머리 오른쪽의 코디네이터의 채널 세션 단추(「팀 코디네이터」 · 「코디네이터」). 없으면 서지 않는다 */
+    /** 헤더 오른쪽의 코디네이터의 채널 세션 버튼(「팀 코디네이터」 · 「코디네이터」). 없으면 서지 않는다 */
     readonly lead?: ReactNode;
-    /** 머리 오른쪽의 구성원 수 단추 */
+    /** 헤더 오른쪽의 구성원 수 버튼 */
     readonly members: ReactNode;
     /** ⋮ 메뉴 */
     readonly menu: ReactNode;

@@ -7,7 +7,7 @@ import { composer } from "./helpers";
  * 채널에서 호출한 사람의 「내 활동」(2026-11-09). 「나」가 팀 채널에서 동료(이서연)를 호출하면, 동료의 브라우저에서 「내 활동」 배지가 서고 알림이 보이며,
  * 「스레드 보기」가 그 메시지의 스레드 칸을 열고 그 알림을 읽음으로 적는다.
  *
- * ⚠ 누구에게 알림이 가는지 · 읽음이 사람마다인지는 커널의 `channel-mention-notice.test.ts` 와 DB 의 계약이 잰다. 여기서는 두 사람의
+ * ⚠ 누구에게 알림이 가는지 · 읽음이 사람마다인지는 커널의 `channel-mention-notice.test.ts` 와 DB 의 계약이 확인한다. 여기서는 두 사람의
  *    브라우저를 잇는 흐름과 배지 · 링크만 본다.
  */
 const signedIn = async (browser: Browser, email: string): Promise<Page> =>

@@ -48,12 +48,12 @@ const nextConfig: NextConfig =
         "@os-playground/store",
     ],
 
-    // ⚠ Agent SDK 는 묶지 않는다. 제 패키지 옆의 실행 파일(플랫폼별 패키지의 `claude`)을 찾아 띄우므로, 묶으면 그 경로를 잃는다
+    // ⚠ Agent SDK 는 묶지 않는다. 제 패키지 옆의 실행 파일(플랫폼별 패키지의 `claude`)을 찾아 실행하므로, 묶으면 그 경로를 잃는다
     // ⚠ pg 도 묶지 않는다. 선택하는 네이티브 모듈(pg-native)을 찾다가 빌드가 경고로 덮인다
     serverExternalPackages: ["@anthropic-ai/claude-agent-sdk", "pg"],
 
-    // ⚠ 샌드박스 실행기 어댑터(C-6)는 서버 디스크의 실행기 묶음과 본보기 저장소를 읽어 자리의 샌드박스에 쓴다. 함수의 번들은 그 파일을 따라가지 못하므로 싣는다.
-    //    묶음은 `build` 가 먼저 짓는다(`scripts/build-runner.mjs`)
+    // ⚠ 샌드박스 실행기 어댑터(C-6)는 서버 디스크의 실행기 번들과 본보기 저장소를 읽어 자리의 샌드박스에 쓴다. 함수의 번들은 그 파일을 따라가지 못하므로 포함한다.
+    //    번들은 `build` 가 먼저 짓는다(`scripts/build-runner.mjs`)
     outputFileTracingIncludes: {
         // `turbo.json` 은 커널이 저장소의 뿌리를 찾는 표지다(`config.ts` 의 `findRoot`)
         "/**": ["../../packages/kernel/dist/runner/**", "../../examples/sample-project/**", "../../turbo.json"],
@@ -68,15 +68,15 @@ const nextConfig: NextConfig =
     // ⚠ `next dev` 가 이 폴더의 CLAUDE.md 에 제 안내를 덧붙이지 않게 한다. 이 폴더의 규약은 사람이 쓴 CLAUDE.md 하나다
     agentRules: false,
 
-    // ⚠ 창을 `127.0.0.1` 로 열면 dev 리소스(HMR)가 다른 출처로 막혀 화면이 hydrate 되지 않는다(로그인 단추가 반응하지 않는다). README 의 주소와 맞춘다
+    // ⚠ 셸을 `127.0.0.1` 로 열면 dev 리소스(HMR)가 다른 출처로 막혀 화면이 hydrate 되지 않는다(로그인 버튼이 반응하지 않는다). README 의 주소와 맞춘다
     allowedDevOrigins: ["127.0.0.1"],
 
-    // ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)는 창과 같은 서버에 닿는다. 그 출처로 온 요청은 샌드박스 프록시(`/sandbox`) 말고는
-    //    토큰 없는 `/sandbox` 로 돌려 404 로 끝낸다. 막지 않으면 화면이 제 출처의 `/api/…` 를 같은 출처 요청으로 호출해 창의 세션을 읽는다.
-    //    프록시(`proxy.ts`)를 쓰지 않은 이유는 모든 요청의 몸을 10MB 까지 메모리에 담기 때문이다(첨부 업로드가 그 길을 지난다)
+    // ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)는 셸과 같은 서버에 닿는다. 그 출처로 온 요청은 샌드박스 프록시(`/sandbox`) 말고는
+    //    토큰 없는 `/sandbox` 로 돌려 404 로 끝낸다. 막지 않으면 화면이 제 출처의 `/api/…` 를 같은 출처 요청으로 호출해 셸의 세션을 읽는다.
+    //    프록시(`proxy.ts`)를 쓰지 않은 이유는 모든 요청의 몸을 10MB 까지 메모리에 담기 때문이다(첨부 업로드가 그 경로를 지난다)
     // ⚠ 드라이브 문서의 미리 보기 프레임(`/drive-preview`)은 출처 없이 선다(`sandbox allow-scripts`, allow-same-origin 이 없다). iframe 의
-    //    sandbox 속성과 함께 두 겹이라, 주소로 바로 열어도 창의 쿠키 · 저장소 · 창구에 닿지 못한다. 나가는 요청(`connect-src`)도 막는다.
-    //    인라인 스크립트는 Next 가 문서에 싣는 RSC 조각 때문에 연다. 개발 서버는 HMR 이 eval · 웹소켓을 쓰므로 sandbox 와 frame-ancestors 만 건다
+    //    sandbox 속성과 함께 두 겹이라, 주소로 바로 열어도 셸의 쿠키 · 저장소 · 창구에 닿지 못한다. 나가는 요청(`connect-src`)도 막는다.
+    //    인라인 스크립트는 Next 가 문서에 넣는 RSC 조각 때문에 연다. 개발 서버는 HMR 이 eval · 웹소켓을 쓰므로 sandbox 와 frame-ancestors 만 건다
     headers: async () => [{
         source: "/drive-preview",
         headers: [
@@ -89,7 +89,7 @@ const nextConfig: NextConfig =
             { key: "X-Content-Type-Options", value: "nosniff" },
         ],
     }, {
-        // 공개 링크로 연 공유 화면(3b). 검색에 싣지 않고, 어느 요청에도 주소(키)를 싣지 않는다
+        // 공개 링크로 연 공유 화면(3b). 검색에 노출하지 않고, 어느 요청에도 주소(키)를 담지 않는다
         source: "/p/:token*",
         headers: [
             { key: "X-Robots-Tag", value: "noindex, nofollow" },

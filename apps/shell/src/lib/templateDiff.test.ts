@@ -64,7 +64,7 @@ describe("버전 내력의 차이(원본)", () =>
         expect(lineDiff("같다", "같다")).toEqual([]);
     });
 
-    it("바뀐 줄에서 먼 같은 줄은 덩어리 머리로 접는다", () =>
+    it("바뀐 줄에서 먼 같은 줄은 덩어리 헤더로 접는다", () =>
     {
         const before = Array.from({ length: 20 }, (_, index) => `줄 ${index + 1}`);
         const after = before.map((line, index) => (index === 1 || index === 17 ? `${line} 고침` : line));

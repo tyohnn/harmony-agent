@@ -12,7 +12,7 @@ export const Variable = Schema.Struct({
     required: Schema.Boolean,
 });
 
-/** 앱의 로고 자리(커널의 `AppLogo`): 창의 정적 파일이거나 스토어 목록의 버전에 담긴 로고 */
+/** 앱의 로고 값(커널의 `AppLogo`): 셸의 정적 파일이거나 스토어 목록의 버전에 담긴 로고 */
 export const AppLogoView = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("file"), path: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("listing"), slug: Schema.String, versionId: Schema.String }),
@@ -20,7 +20,7 @@ export const AppLogoView = Schema.Union([
 
 export type AppLogoView = typeof AppLogoView.Type;
 
-/** 로고 자리를 `<img>` 의 주소로 바꾼다 */
+/** 로고 값을 `<img>` 의 주소로 바꾼다 */
 export const logoSrc = (logo: AppLogoView | undefined): string | undefined =>
     logo === undefined ? undefined : logo.kind === "file" ? logo.path : paths.storeAppLogoApi(logo.slug, logo.versionId);
 
@@ -106,7 +106,7 @@ export const AppSkillView = Schema.Struct({ name: Schema.String, description: Sc
 
 export type AppSkillView = typeof AppSkillView.Type;
 
-/** 읽어 둔 묶음(버전의 `read`) 가운데 화면에 쓰는 칸 */
+/** 읽어 둔 패키지(버전의 `read`) 가운데 화면에 쓰는 칸 */
 export const BundleReadView = Schema.Struct({
     appId: Schema.String,
     version: Schema.String,
@@ -155,7 +155,7 @@ export const StoreSkillUsage = Schema.Struct({
 
 export type StoreSkillUsage = typeof StoreSkillUsage.Type;
 
-/** 스토어에 게시된 독립 스킬 한 줄(탐색에 앱의 스킬과 함께 선다). 파일은 싣지 않는다 */
+/** 스토어에 게시된 독립 스킬 한 줄(탐색에 앱의 스킬과 함께 선다). 파일은 담지 않는다 */
 export const StandaloneSkillView = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
