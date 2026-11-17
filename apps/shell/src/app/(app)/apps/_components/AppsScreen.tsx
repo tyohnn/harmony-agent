@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Blocks, MoreActions, Plus, Trash } from "@os-playground/ui/icons";
+import { Blocks, ChevronDown, MoreActions, Plus, Search, Trash } from "@os-playground/ui/icons";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import type { ConnectionInfo } from "@/components/apps/connection";
@@ -190,9 +190,30 @@ function AppRow({ app, connection, onManage, onRemove }: { readonly app: Install
     );
 }
 
-export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; readonly apps: ReadonlyArray<InstalledAppRow> | undefined })
+/**
+ * 검색 오른쪽 끝의 「+ 추가」 메뉴(스킬 · 커넥터와 같은 자리 · 같은 모양)와 매니페스트로 앱을 설치하는 창.
+ * 내 항목과 스토어의 머리가 같은 메뉴를 세워 두 보기 사이에서 줄이 밀리지 않는다. `onExplore` 는 스토어 밖에서만 준다.
+ */
+export function InstallAppButton({ onExplore }: { readonly onExplore?: () => void })
 {
     const [installing, setInstalling] = useState(false);
+
+    return (
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="outline" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-52">
+                    {onExplore === undefined ? null : <DropdownMenuItem onClick={onExplore}><Search aria-hidden />스토어에서 앱 찾기</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={() => setInstalling(true)}><Plus aria-hidden />매니페스트로 앱 설치</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <InstallDialog open={installing} onOpenChange={setInstalling} />
+        </>
+    );
+}
+
+export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; readonly apps: ReadonlyArray<InstalledAppRow> | undefined })
+{
     const [managing, setManaging] = useState<string | null>(null);
     const [removing, setRemoving] = useState<InstalledApp | null>(null);
     const [, startTransition] = useTransition();
@@ -205,20 +226,17 @@ export function AppsScreen({ toolbar, apps }: { readonly toolbar?: ReactNode; re
         });
     };
 
-    const install = <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>;
-
     return (
-        <ScreenFrame title="설치한 앱" toolbar={toolbar} {...(apps?.length === 0 ? {} : { actions: install })}>
+        <ScreenFrame title="앱" toolbar={toolbar}>
             {apps === undefined
                 ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                 : apps?.length === 0
-                    ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
+                    ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" description="오른쪽 위 「추가」에서 앱을 설치해 보세요." />
                     : (
                         <ul aria-label="설치한 앱" data-reveal="" className="flex flex-col">
                             {apps.map(({ app, connection }) => <AppRow key={app.id} app={app} connection={connection} onManage={() => setManaging(app.id)} onRemove={() => setRemoving(app)} />)}
                         </ul>
                     )}
-        <InstallDialog open={installing} onOpenChange={setInstalling} />
         {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} />}
         <AlertDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
             <AlertDialogContent>

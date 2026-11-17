@@ -42,7 +42,8 @@ test.describe("앱에게 더 주기", () =>
 
         // 1. 매니페스트를 읽으면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 설치한다
         await page.goto("/apps");
-        await page.getByRole("button", { name: "앱 설치" }).first().click();
+        await page.getByRole("button", { name: "추가" }).click();
+        await page.getByRole("menuitem", { name: "매니페스트로 앱 설치" }).click();
         await page.getByRole("textbox", { name: "매니페스트" }).fill(JSON.stringify(MANIFEST));
         await page.getByRole("button", { name: "다음" }).click();
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { use } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Layers } from "@os-playground/ui/icons";
@@ -9,7 +9,7 @@ import { Layers } from "@os-playground/ui/icons";
 import { AppsBar } from "@/components/apps/AppsTabs";
 import { MyConnectors } from "@/components/apps/MyConnectors";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
+import { AppsScreen, InstallAppButton } from "@/app/(app)/apps/_components/AppsScreen";
 import type { AppsData } from "@/app/(app)/apps/_lib/loadApps";
 import type { ConnectorsData } from "@/app/(app)/apps/_lib/loadConnectors";
 import { StoreBody, StoreScreen } from "@/app/(app)/apps/store/_components/StoreScreen";
@@ -22,7 +22,7 @@ import type { TemplateRow } from "@/lib/templatesApi";
 
 import { SkillTools } from "./SkillTools";
 import { ViewSwitch } from "./ViewSwitch";
-import { CUSTOMIZE_VIEW, viewParamsOf } from "./view";
+import { CUSTOMIZE_VIEW, viewParamsOf, viewQuery } from "./view";
 
 /**
  * 스킬 · 커넥터 · 팀 템플릿 · 앱 화면의 「내 항목 / 스토어」. 사용자 지정의 세 탭은 탐색이, 앱은 내 항목이 처음이다. 페이지가 `searchParams` 의 약속을 기다리지 않고 넘기면 여기서 `use()` 로 읽는다.
@@ -52,7 +52,10 @@ export function TemplatesView({ searchParams, templates }: { readonly searchPara
 export function AppsView({ searchParams, data }: { readonly searchParams: Search; readonly data: AppsData })
 {
     const params = viewParamsOf(use(searchParams));
-    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" /></AppsBar>;
+    const router = useRouter();
+    const pathname = usePathname();
+    const toStore = (): void => router.replace(`${pathname}${viewQuery({ ...params, view: "store" })}`, { scroll: false });
+    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱"><InstallAppButton {...(params.view === "mine" ? { onExplore: toStore } : {})} /></ViewSwitch></AppsBar>;
 
     return data.kind === "mine" ? <AppsScreen toolbar={toolbar} apps={data.apps} /> : <StoreScreen data={{ kind: "apps", rows: data.rows }} query={params.query} toolbar={toolbar} />;
 }
