@@ -68,7 +68,7 @@ export const resolveFileParams = (args: Readonly<Record<string, unknown>>, param
     return missing.length === 0 ? { ok: true, args: next } : { ok: false, missing };
 };
 
-/** 덜 쓴 JSON 에 닫는 글자를 붙인다. 글 안이면 따옴표를, 열린 객체와 배열은 거꾸로 닫는다 */
+/** 덜 쓴 JSON 에 닫는 글자를 붙인다. 텍스트 안이면 따옴표를, 열린 객체와 배열은 거꾸로 닫는다 */
 const closersOf = (text: string): string =>
 {
     const stack: Array<string> = [];

@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { axNodesOf, connectionIssue, pageOfSnapshot, snapshotText, TabRefs, type AxNode } from "./snapshot";
 
 /**
- * 확장이 쪽을 읽어 에이전트에게 넘기는 글(2026-11-09). CDP 의 접근성 트리를 줄로 옮기고, 누를 수 있는 것에 ref 를 단다.
+ * 확장이 페이지를 읽어 에이전트에게 넘기는 텍스트(2026-11-09). CDP 의 접근성 트리를 줄로 옮기고, 누를 수 있는 것에 ref 를 단다.
  */
 const node = (id: string, role: string, name: string, extra: Partial<AxNode> = {}): AxNode =>
     ({ nodeId: id, role: { value: role }, name: { value: name }, ...extra });
 
-describe("쪽의 글", () =>
+describe("페이지의 텍스트", () =>
 {
     it("누르거나 적을 수 있는 요소에만 e 번호를 달고, 번호는 그 요소의 DOM 노드를 가리킨다", () =>
     {
@@ -24,7 +24,7 @@ describe("쪽의 글", () =>
         expect(read.refs).toEqual({ e1: 11, e2: 12 });
     });
 
-    it("interactive 면 누르거나 적을 수 있는 줄만 남기고, 무시된 노드와 이름 없는 일반 노드는 싣지 않는다", () =>
+    it("interactive 면 누르거나 적을 수 있는 줄만 남기고, 무시된 노드와 이름 없는 일반 노드는 담지 않는다", () =>
     {
         const tree: ReadonlyArray<AxNode> = [
             node("1", "RootWebArea", "쪽", { childIds: ["2", "3", "5"] }),
@@ -70,7 +70,7 @@ describe("탭 번호", () =>
     });
 });
 
-describe("창의 주소", () =>
+describe("셸의 주소", () =>
 {
     it("https 와 내 컴퓨터의 http 만 받는다 — 키가 평문으로 바깥에 나가지 않게 한다", () =>
     {
@@ -83,11 +83,11 @@ describe("창의 주소", () =>
     });
 });
 
-describe("긴 쪽 나눠 읽기", () =>
+describe("긴 페이지 나눠 읽기", () =>
 {
     const page = Array.from({ length: 100 }, (_, index) => `- link "항목 ${String(index + 1)}"`).join("\n");
 
-    it("한도 안에서 앞줄부터 싣고, 잘렸으면 전체 줄 수와 이어 읽을 offset 을 알린다", () =>
+    it("한도 안에서 앞줄부터 담고, 잘렸으면 전체 줄 수와 이어 읽을 offset 을 알린다", () =>
     {
         const read = pageOfSnapshot(page, { limit: 200 });
 
@@ -109,7 +109,7 @@ describe("긴 쪽 나눠 읽기", () =>
         expect(pageOfSnapshot(page, { offset: 500, limit: 10_000 }).text).toContain("쪽이 100줄이라");
     });
 
-    it("find 는 그 글이 든 줄과 앞뒤 두 줄을 offset 과 같은 줄 번호(0부터)와 함께 싣고, 대소문자를 가리지 않으며, 없으면 없다고 한다", () =>
+    it("find 는 그 텍스트가 든 줄과 앞뒤 두 줄을 offset 과 같은 줄 번호(0부터)와 함께 담고, 대소문자를 가리지 않으며, 없으면 없다고 한다", () =>
     {
         const read = pageOfSnapshot(page, { find: "항목 50\"", limit: 10_000 });
 
@@ -118,10 +118,10 @@ describe("긴 쪽 나눠 읽기", () =>
         expect(read.text).toContain("51: - link \"항목 52\"");
         expect(read.text).not.toContain("항목 53\"");
         expect(pageOfSnapshot("- button \"Send\"", { find: "send", limit: 100 }).text).toContain("0: - button \"Send\"");
-        expect(pageOfSnapshot(page, { find: "없는 글", limit: 10_000 }).text).toContain("「없는 글」이 든 줄이 없어요");
+        expect(pageOfSnapshot(page, { find: "없는 텍스트", limit: 10_000 }).text).toContain("「없는 텍스트」이 든 줄이 없어요");
     });
 
-    it("한 줄이 한도보다 길어도 그 줄을 잘라 싣는다 — 빈 답으로 같은 자리를 되풀이하지 않게 한다", () =>
+    it("한 줄이 한도보다 길어도 그 줄을 잘라 담는다 — 빈 답으로 같은 위치를 되풀이하지 않게 한다", () =>
     {
         const read = pageOfSnapshot(`- paragraph "${"가".repeat(500)}"\n- link "다음"`, { limit: 100 });
 

@@ -12,7 +12,7 @@ import { liftKeepingKind, sinkIntoPrevious } from "./lists";
  * (`blockRange`).
  *
  * ⚠ **저장은 노션 enhanced markdown 처럼 탭이다.** 안쪽 블록의 줄마다 깊이만큼 탭을 붙인다(`serializeBody`). 읽을 때는 맨 바깥에서
- *    탭으로 시작하는 줄 묶음을 앞 블록의 안쪽 블록으로 읽는다(`indentedTokenizer`). 목록 · 토글 · 콜아웃 안쪽의 탭 줄은 그
+ *    탭으로 시작하는 줄 그룹을 앞 블록의 안쪽 블록으로 읽는다(`indentedTokenizer`). 목록 · 토글 · 콜아웃 안쪽의 탭 줄은 그
  *    블록이 먼저 가져가므로 여기까지 오지 않는다.
  * ⚠ **목록 항목 안에서는 목록의 들여쓰기를 쓴다.** Tab 은 먼저 목록 항목을 한 단계 안으로 넣고(`sinkListItem`), 그것이 안 될 때만
  *    블록을 들여 쓴다.
@@ -41,7 +41,7 @@ export const indentOf = (node: PmNode | JSONContent): number =>
     return typeof value === "number" && value > 0 ? value : 0;
 };
 
-/** 들여 쓴 블록 묶음. 맨 바깥에서 탭으로 시작하는 줄들(사이의 빈 줄 포함)이다 */
+/** 들여 쓴 블록 그룹. 맨 바깥에서 탭으로 시작하는 줄들(사이의 빈 줄 포함)이다 */
 const indentedTokenizer: MarkdownTokenizer = {
     name: "indentedBlocks",
     level: "block",
@@ -61,7 +61,7 @@ const indentedTokenizer: MarkdownTokenizer = {
                 continue;
             }
 
-            // 빈 줄은 다음 줄이 다시 탭이면 묶음 안이다
+            // 빈 줄은 다음 줄이 다시 탭이면 그룹 안이다
             if (line.trim() === "" && (lines[taken + 1] ?? "").startsWith("\t"))
             {
                 taken += 1;
@@ -91,7 +91,7 @@ const indentedTokenizer: MarkdownTokenizer = {
 const deeper = (node: JSONContent): JSONContent =>
     node.type !== undefined && indentable.has(node.type) ? { ...node, attrs: { ...node.attrs, indent: Math.min(MAX_INDENT, indentOf(node) + 1) } } : node;
 
-/** 맨 바깥 블록 `index` 와 그 안쪽 블록들(뒤에 이어지는 더 깊은 블록)의 문서 자리 */
+/** 맨 바깥 블록 `index` 와 그 안쪽 블록들(뒤에 이어지는 더 깊은 블록)의 문서 위치 */
 export const blockRange = (doc: PmNode, index: number): { readonly from: number; readonly to: number; readonly last: number } =>
 {
     let from = 0;

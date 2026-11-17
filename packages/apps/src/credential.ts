@@ -4,12 +4,12 @@ import { coversScope, scopeShortfall, scopeUnion } from "./oauth-flow";
 /**
  * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, Store 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
  *
- * ⚠ **자격 증명은 대화가 열린 자리(청중)의 것이다.** 주인은 기억의 범위와 같은 키(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)이고,
- *    DM 의 턴은 그 사람의 줄을, 비공개 채널의 턴은 그 채널의 줄을, 공개 채널과 사람 없는 턴은 조직 공개 줄을 싣는다
+ * ⚠ **자격 증명은 대화가 열린 곳(청중)의 것이다.** 주인은 기억의 범위와 같은 키(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)이고,
+ *    DM 의 턴은 그 사람의 줄을, 비공개 채널의 턴은 그 채널의 줄을, 공개 채널과 사람 없는 턴은 조직 공개 줄을 담는다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  *
- * ⚠ **토큰과 비밀은 봉인한 글(`sealed` · `pending`)로만 둔다.** DB 는 그 글을 풀지 않고 받은 그대로 돌려준다. 봉인과 풀기는 커널이
- *    `KERNEL_VAULT_KEY` 로 한다(`packages/kernel/src/vault.ts`). 화면 · 모델 · 앱의 화면에는 봉인한 글도 토큰도 나가지 않는다.
+ * ⚠ **토큰과 비밀은 봉인한 텍스트(`sealed` · `pending`)로만 둔다.** DB 는 그 텍스트를 풀지 않고 받은 그대로 돌려준다. 봉인과 풀기는 커널이
+ *    `KERNEL_VAULT_KEY` 로 한다(`packages/kernel/src/vault.ts`). 화면 · 모델 · 앱의 화면에는 봉인한 텍스트도 토큰도 나가지 않는다.
  * ⚠ 봉인하지 않은 칸(상태 · issuer · 클라이언트 번호 · 자원 · 범위 · 끝나는 때)은 비밀이 아니다. 화면이 연결 상태를 그리고, 커널이 토큰을
  *    어느 서버에 보내도 되는지 선택하는 데 쓴다.
  */
@@ -40,17 +40,17 @@ export const agentHolder = (deploymentId: string): CredentialHolder => `agent:${
 export const holderAgent = (holder: CredentialHolder): string | undefined => (holder.startsWith("agent:") ? holder.slice("agent:".length) : undefined);
 
 /**
- * 부름이 실을 줄의 차례. 주인의 줄이 먼저이고 없으면 조직 공개 줄이다. 조직 공개 줄에는 조직의 누구나 볼 수 있는 것만 담기므로, DM 이든 비공개
+ * 부름이 담을 줄의 차례. 주인의 줄이 먼저이고 없으면 조직 공개 줄이다. 조직 공개 줄에는 조직의 누구나 볼 수 있는 것만 담기므로, DM 이든 비공개
  * 채널이든 그 청중이 볼 수 있는 범위 안이다(12b 에서 DM 과 비공개 채널이 조직 공개 기억을 함께 펼치는 것과 같은 이유).
  *
- * ⚠ 거꾸로는 없다. 조직 공개 청중에게 사람이나 채널의 줄을 싣지 않는다.
+ * ⚠ 거꾸로는 없다. 조직 공개 청중에게 사람이나 채널의 줄을 담지 않는다.
  */
 export const holderChain = (holder: CredentialHolder): ReadonlyArray<CredentialHolder> => (holder === ORG_HOLDER ? [ORG_HOLDER] : [holder, ORG_HOLDER]);
 
 /**
- * 배포가 호출할 때 볼 줄의 차례(2026-11-06). 배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
+ * 배포가 호출할 때 볼 줄의 차례(2026-11-06). 배포가 채널 · 조직의 대화에서 호출하면 그 배포의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
  *
- * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 자리라 그 사람이 맺은 연결로 호출한다. 에이전트 계정은 앱의 소유자가 그 배포에게
+ * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 대화라 그 사람이 맺은 연결로 호출한다. 에이전트 계정은 앱의 소유자가 그 배포에게
  *    준 권한이라, 조직의 누구나 여는 DM 에서 그 권한을 빌려 쓰게 두지 않는다.
  */
 export const callChain = (holder: CredentialHolder, deploymentId?: string): ReadonlyArray<CredentialHolder> =>
@@ -58,7 +58,7 @@ export const callChain = (holder: CredentialHolder, deploymentId?: string): Read
 
 /**
  * 범위가 모자라 막힌 도구 하나. 도구가 `securitySchemes` 에 범위를 적지 않아, 실제로 403 `insufficient_scope` 를 받고서야 안 도구다.
- * `scope` 는 그 도전이 청한 범위 가운데 받지 못한 것이고, 도전이 범위를 싣지 않았으면 없다.
+ * `scope` 는 그 도전이 청한 범위 가운데 받지 못한 것이고, 도전이 범위를 담지 않았으면 없다.
  */
 export interface BlockedTool
 {
@@ -71,11 +71,11 @@ export interface AppCredential
     readonly tenantId: string;
     readonly appId: string;
     /**
-     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `token` 은 사람이 붙여 넣은 API 키를 봉인한 줄이고 갱신 · 철회가 없다. 봉인한 글은
-     * `{ token }` 하나다(`TokenKey`). `agent` 는 배포의 에이전트 계정(2026-11-06)이고, 봉인한 글은 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다
+     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `token` 은 사람이 붙여 넣은 API 키를 봉인한 줄이고 갱신 · 철회가 없다. 봉인한 텍스트는
+     * `{ token }` 하나다(`TokenKey`). `agent` 는 배포의 에이전트 계정(2026-11-06)이고, 봉인한 텍스트는 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다
      */
     readonly kind?: "oauth" | "token" | "agent";
-    /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
+    /** 자격 증명의 주인. 주인을 담기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
     readonly holder: CredentialHolder;
     /** `pending` 은 아직 한 번도 연결하지 않고 흐름만 시작한 상태다 */
     readonly status: CredentialStatus;
@@ -96,10 +96,10 @@ export interface AppCredential
     readonly blockedTools?: ReadonlyArray<BlockedTool>;
     readonly expiresAt?: string;
     /**
-     * 인가 서버가 아는 이 연결의 사용자(OIDC 의 ID 토큰 `sub`). 사람의 줄이면 채널의 증서가 구성원 목록을 이 값으로 싣는다. 이메일을 맞추지 않는다
+     * 인가 서버가 아는 이 연결의 사용자(OIDC 의 ID 토큰 `sub`). 사람의 줄이면 채널의 증서가 구성원 목록을 이 값으로 담는다. 이메일을 맞추지 않는다
      */
     readonly subject?: string;
-    /** 봉인한 토큰 묶음(접근 · 갱신 토큰, 클라이언트 비밀, 토큰 끝점) */
+    /** 봉인한 토큰 그룹(접근 · 갱신 토큰, 클라이언트 비밀, 토큰 끝점) */
     readonly sealed?: string;
     /** 봉인한, 진행 중인 인가 흐름(state · PKCE 의 code_verifier · 적어 둔 issuer · 돌아갈 곳) */
     readonly pending?: string;
@@ -110,7 +110,7 @@ export interface AppCredential
 /** 자격 증명을 적을 때 받는 칸. 없는 칸은 비운다(덮어쓴다). 만든 때는 처음 적은 때를 둔다 */
 export type NewAppCredential = Omit<AppCredential, "tenantId" | "createdAt" | "updatedAt"> & { readonly now: string };
 
-/** 화면에 보이는 연결 상태. 봉인한 글은 싣지 않는다 */
+/** 화면에 보이는 연결 상태. 봉인한 텍스트는 담지 않는다 */
 export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 
 export interface ConnectionView
@@ -136,7 +136,7 @@ const shortfallOf = (credential: Pick<AppCredential, "missingScope" | "blockedTo
 /**
  * 화면에 보일 연결 상태. 토큰이 없으면 연결하지 않은 것이고, 앱 서버의 주소가 토큰의 자원 밖으로 바뀌었으면 다시 연결해야 한다.
  *
- * ⚠ 범위가 모자라도 연결됨이다. 모자란 범위와 막힌 도구를 실어 화면이 「권한 더 받기」를 세운다(2026-11-06 에 다시 정함). 토큰이 무효이거나
+ * ⚠ 범위가 모자라도 연결됨이다. 모자란 범위와 막힌 도구를 담아 화면이 「권한 더 받기」를 세운다(2026-11-06 에 다시 정함). 토큰이 무효이거나
  *    갱신이 거절되었을 때만 「다시 연결」이다.
  */
 export const connectionView = (credential: AppCredential | undefined, serverUrl: string): ConnectionView =>
@@ -235,10 +235,10 @@ export const fromLegacyScope = (row: LegacyScopeRow): AppCredential =>
 };
 
 /**
- * 봉인한 글을 앱 · 주인 · 쓰임에 묶는 문맥. 다른 앱 · 다른 주인의 줄이나 다른 쓰임의 글로 바꿔 끼우면 풀리지 않는다. 그래서 DB 를 고칠 수 있는
+ * 봉인한 텍스트를 앱 · 주인 · 쓰임에 묶는 문맥. 다른 앱 · 다른 주인의 줄이나 다른 쓰임의 텍스트로 바꿔 끼우면 풀리지 않는다. 그래서 DB 를 고칠 수 있는
  * 사람이 사람의 토큰을 채널의 줄로 옮겨 적어도 풀리지 않는다.
  *
- * ⚠ 조직 공개 줄의 문맥은 주인을 싣기 전(7b-2)의 글 그대로다. 지난 줄을 다시 봉인하지 않고 읽는다.
+ * ⚠ 조직 공개 줄의 문맥은 주인을 담기 전(7b-2)의 텍스트 그대로다. 지난 줄을 다시 봉인하지 않고 읽는다.
  */
 export const sealContext = (tenantId: string, appId: string, purpose: "tokens" | "pending", holder: CredentialHolder = ORG_HOLDER): string =>
     holder === ORG_HOLDER ? `os-playground/app-credential/${tenantId}/${appId}/${purpose}` : `os-playground/app-credential/${tenantId}/${appId}/${holder}/${purpose}`;

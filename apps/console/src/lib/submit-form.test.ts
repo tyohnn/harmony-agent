@@ -41,7 +41,7 @@ describe("리뷰 정보의 단계", () =>
         expect(stepMissing(packaged(), { ...filled, videoUrl: "http://v" }, "supporting")).toBe(true);
     });
 
-    it("ZIP 에 적힌 릴리스 노트 · 데모 영상이 화면의 값보다 이기고, 초안에는 ZIP 이 비운 칸만 싣는다", () =>
+    it("ZIP 에 적힌 릴리스 노트 · 데모 영상이 화면의 값보다 이기고, 초안에는 ZIP 이 비운 칸만 담는다", () =>
     {
         const fromZip = packaged({ releaseNotes: "ZIP 노트", demoRecordingUrl: "https://v.example.com/zip" });
 
@@ -69,7 +69,7 @@ describe("리뷰 계정 단계", () =>
         expect(accountProblem({ ...blankAccount(), method: "email", invited: true })).toBeUndefined();
     });
 
-    it("초안에 실을 계정은 새로 적은 비밀번호만 싣고, 메일 방식은 초대 확인만 싣는다", () =>
+    it("초안에 담을 계정은 새로 적은 비밀번호만 담고, 메일 방식은 초대 확인만 담는다", () =>
     {
         expect(draftBody(packaged(), { ...filled, account: { ...filled.account, password: "" } }).account).toEqual({ method: "password", loginUrl: "https://app.example.com/login", tenant: "", username: "reviewer", steps: "" });
         expect(draftBody(packaged(), { ...filled, account: { ...blankAccount(), method: "email", invited: true, username: "버림" } }).account).toEqual({ method: "email", invited: true });
@@ -124,7 +124,7 @@ describe("발견한 것", () =>
         expect(mcpReady([{ name: "annotations", ok: false }])).toBe(false);
     });
 
-    it("복사하는 글은 무리마다 머리를 달고 막는 것을 표시한다", () =>
+    it("복사하는 텍스트는 무리마다 헤더를 달고 막는 것을 표시한다", () =>
     {
         expect(findingsText(findingsOf([{ name: "support", ok: false }], packaged(), filled))).toBe("[메타데이터]\n- (막음) 지원 창구 검사에 걸렸어요.");
     });
@@ -141,7 +141,7 @@ describe("초안 삭제", () =>
 
     it("스킬 검사가 걸린 파일에 그 스킬의 경로가 있을 때만 고칠 것이다", () =>
     {
-        const checks = [{ name: "skills", ok: false, detail: "skills/tidy/SKILL.md: 비밀 모양의 글이 있어요.", paths: ["skills/tidy/SKILL.md"] }];
+        const checks = [{ name: "skills", ok: false, detail: "skills/tidy/SKILL.md: 비밀 모양의 텍스트가 있어요.", paths: ["skills/tidy/SKILL.md"] }];
 
         expect(skillStatus("skills/tidy/SKILL.md", checks)).toEqual({ label: "고칠 것", ok: false });
         expect(skillStatus("skills/other/SKILL.md", checks)).toEqual({ label: "통과", ok: true });

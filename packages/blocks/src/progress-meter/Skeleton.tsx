@@ -3,12 +3,12 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 export interface ProgressMeterSkeletonProps
 {
-    /** 이름 줄을 함께 그릴지. 수만 보이는 자리에서는 끈다 */
+    /** 이름 줄을 함께 그릴지. 수만 보이는 경우에는 끈다 */
     readonly label?: boolean;
     readonly className?: string;
 }
 
-/** 진행률이 오기 전의 자리. context 없이 선다 */
+/** 진행률이 오기 전의 영역. context 없이 선다 */
 export function ProgressMeterSkeleton({ label = true, className }: ProgressMeterSkeletonProps)
 {
     return (

@@ -8,7 +8,7 @@ import { cn } from "@os-playground/ui/lib/utils";
 import { useDataTable } from "./context";
 import { ChevronsLeft, ChevronsRight } from "../icons/extra";
 
-/** 페이지 번호 창. 7개 이하는 전부, 그 위는 처음·끝·현재 주변 셋만 보이고 나머지는 줄임표다 */
+/** 페이지 번호 구간. 7개 이하는 전부, 그 위는 처음·끝·현재 주변 셋만 보이고 나머지는 줄임표다 */
 export function pageWindow(current: number, total: number): ReadonlyArray<number | "…">
 {
     if (total <= 7)

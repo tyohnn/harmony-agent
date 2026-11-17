@@ -1,8 +1,8 @@
 /**
  * 앱 패키지의 로고(스토어의 앱 탭 · 설치한 앱). 패키지의 `plugin.json` 이 가리키는 그림 한 장을 버전에 담는다.
  *
- * ⚠ 받는 것은 PNG · JPEG · WebP · SVG 이고 256KB 까지다. 형식은 이름이 아니라 바이트의 머리로 가린다.
- * ⚠ SVG 는 스크립트 · `foreignObject` · 이벤트 속성 · `javascript:` · 바깥 주소 · 엔티티 선언이 있으면 받지 않는다. 창은 로고를 `<img>` 로만
+ * ⚠ 받는 것은 PNG · JPEG · WebP · SVG 이고 256KB 까지다. 형식은 이름이 아니라 바이트의 헤더로 구분한다.
+ * ⚠ SVG 는 스크립트 · `foreignObject` · 이벤트 속성 · `javascript:` · 바깥 주소 · 엔티티 선언이 있으면 받지 않는다. 셸은 로고를 `<img>` 로만
  *    그리고, 창구도 샌드박스 CSP 를 걸어 내보낸다. 거르는 것은 그 위에 한 겹 더한 것이다.
  */
 export type LogoType = "image/png" | "image/jpeg" | "image/webp" | "image/svg+xml";
@@ -39,7 +39,7 @@ const svgOf = (bytes: Uint8Array): LogoCheck | undefined =>
         : { ok: true, contentType: "image/svg+xml" };
 };
 
-/** 로고의 바이트를 잰다. 머리로 형식을 가리고, 크기와 SVG 의 안전을 본다 */
+/** 로고의 바이트를 검사한다. 헤더로 형식을 구분하고, 크기와 SVG 의 안전을 본다 */
 export const checkLogo = (bytes: Uint8Array): LogoCheck =>
 {
     if (bytes.byteLength === 0)
@@ -71,8 +71,8 @@ export const checkLogo = (bytes: Uint8Array): LogoCheck =>
 };
 
 /**
- * 화면이 그릴 로고의 자리. 창의 정적 파일(운영 카탈로그의 svgl 로고)이거나, 스토어 목록의 버전에 담긴 로고다.
- * 커널은 주소를 짓지 않고 자리만 넘기며, 창이 주소로 바꾼다.
+ * 화면이 그릴 로고의 위치. 셸의 정적 파일(운영 카탈로그의 svgl 로고)이거나, 스토어 목록의 버전에 담긴 로고다.
+ * 커널은 주소를 짓지 않고 위치만 넘기며, 셸이 주소로 바꾼다.
  */
 export type AppLogo =
     | { readonly kind: "file"; readonly path: string }

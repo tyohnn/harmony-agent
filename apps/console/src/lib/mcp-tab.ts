@@ -6,7 +6,7 @@ import { issueText, type DevConnectorRow, type ScanView } from "./store";
 /**
  * 제출 화면 MCP 탭(7c-3)의 순수 규칙. ChatGPT 의 MCP 탭처럼 버전의 MCP 서버를 커넥터 등록부의 줄과 잇고, 인증 · 도구 · 도메인 확인의 상태를 짓는다.
  *
- * ⚠ 버전과 커넥터는 버전이 이은 커넥터 번호가 먼저이고, 없으면 정준 주소(끝의 슬래시 · 호스트의 대소문자를 견주지 않는다)로 찾는다. 커널의 `connectorByUrl` 과 같다.
+ * ⚠ 버전과 커넥터는 버전이 이은 커넥터 번호가 먼저이고, 없으면 정준 주소(끝의 슬래시 · 호스트의 대소문자를 비교하지 않는다)로 찾는다. 커널의 `connectorByUrl` 과 같다.
  */
 const canonical = (url: string): string =>
 {
@@ -144,7 +144,7 @@ export const toolAvailability = (name: string, availability: Availability): Badg
             ? { label: "게시됨", tone: "success" }
             : { label: "스토어에 안 보여요", tone: "warning" };
 
-/** 마지막으로 확인한 때. 지금과 견주지 않고 그 시각을 적는다(렌더 중에 지금을 읽지 않는다) */
+/** 마지막으로 확인한 때. 지금과 비교하지 않고 그 시각을 적는다(렌더 중에 지금을 읽지 않는다) */
 export const checkedLabel = (iso: string, timeZone?: string): string =>
 {
     const at = new Date(iso);
@@ -154,7 +154,7 @@ export const checkedLabel = (iso: string, timeZone?: string): string =>
         : new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) }).format(at);
 };
 
-/** 콘솔에서 맺은 OAuth 연결(B2)의 한 줄과 단추. 지켜지는 서버(인증이 OAuth)에만 선다 */
+/** 콘솔에서 맺은 OAuth 연결(B2)의 한 줄과 버튼. 지켜지는 서버(인증이 OAuth)에만 선다 */
 export const connectionLine = (row: DevConnectorRow | undefined): { readonly text: string; readonly action: string; readonly ok: boolean } | undefined =>
 {
     if (row === undefined || (row.connector.auth.type !== "oauth" && (row.connection?.status ?? "none") === "none"))

@@ -4,11 +4,11 @@ import type React from "react";
  * 로그인 화면이 드러내는 어긋남 둘.
  *
  * 허용되지 않은 계정은 여기가 아니라 별도의 한 장이 맡는다 — 그 사람은 로그인을 마쳤고, 다시 누를
- * 단추가 아니라 다음에 할 일을 읽어야 한다.
+ * 버튼이 아니라 다음에 할 일을 읽어야 한다.
  */
 export type LoginError = "failed" | "credentials";
 
-/** form 의 action 에 그대로 실리는 서버 액션. 블록은 그것이 무엇을 하는지 모른다 */
+/** form 의 action 에 그대로 담기는 서버 액션. 블록은 그것이 무엇을 하는지 모른다 */
 export type FormAction = (formData: FormData) => void | Promise<void>;
 
 export interface AuthScreenProps
@@ -26,7 +26,7 @@ export interface LoginPanelProps
 {
     /** 로그인을 마친 뒤 돌아갈 주소. 앱이 검사를 지나 넘긴다 */
     readonly redirectTo: string;
-    /** 주소에 실려 온 어긋남. 없으면 `null` */
+    /** 주소에 담겨 온 어긋남. 없으면 `null` */
     readonly error: LoginError | null;
     /**
      * 로컬 계정 칸을 세울지.

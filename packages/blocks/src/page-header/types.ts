@@ -8,7 +8,7 @@ export interface Crumb
 }
 
 /**
- * 제목이 값(쪽지 제목 · 대화 제목)이면 그 값이 오기 전에는 `loading` 으로 세운다. 제목 자리만 막대이고 브레드크럼 ·
+ * 제목이 값(쪽지 제목 · 대화 제목)이면 그 값이 오기 전에는 `loading` 으로 세운다. 제목 위치만 막대이고 브레드크럼 ·
  * 설명 · 액션은 받은 그대로 선다. 제목이 고정된 글자(「쪽지」)인 화면은 `loading` 을 쓸 일이 없다.
  */
 export type PageHeaderProps = PageHeaderBase & (

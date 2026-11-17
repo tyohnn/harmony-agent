@@ -34,7 +34,7 @@ describe("hasCondition", () =>
 
 describe("clearConditions", () =>
 {
-    it("정렬만 남기고 나머지를 걷는다", () =>
+    it("정렬만 남기고 나머지를 제거한다", () =>
     {
         expect(clearConditions({
             search: "투자계약",
@@ -43,7 +43,7 @@ describe("clearConditions", () =>
         })).toEqual({ sort: "recent" });
     });
 
-    it("알약 줄도 함께 걷힌다 — 초기화는 「전체」 로 돌아가는 것이다", () =>
+    it("알약 줄도 함께 사라진다 — 초기화는 「전체」 로 돌아가는 것이다", () =>
     {
         expect(hasCondition(clearConditions({ facets: { status: ["pending"] } }))).toBe(false);
     });

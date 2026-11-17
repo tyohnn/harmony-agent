@@ -4,12 +4,12 @@ import { loopbackUrl, type AuthorizationServer, type OAuthRead } from "./oauth-d
 
 /**
  * 원격 앱 서버의 OAuth 2.1 흐름(7b-2): 등록 선택 · 범위 · 인가 요청 · 콜백 확인 · 토큰 요청과 답 · 갱신 규칙. 모양은 MCP 인가 명세
- * (2026-07-28)를 따르고, 우리 창은 비밀이 없는 공개 클라이언트(`token_endpoint_auth_method: "none"`)다.
+ * (2026-07-28)를 따르고, 우리 셸은 비밀이 없는 공개 클라이언트(`token_endpoint_auth_method: "none"`)다.
  *
  * ⚠ **등록은 미리 받은 번호 → Client ID Metadata Document(CIMD) → 동적 등록(DCR) 차례로 선택한다.** 명세가 권하는 턴이다. CIMD 의
- *    `client_id` 는 경로가 있는 https 주소여야 해서, 창이 http 로 뜬 로컬에서는 DCR 로 떨어진다. DCR 은 명세에서 「낡음」이지만 CIMD 를
+ *    `client_id` 는 경로가 있는 https 주소여야 해서, 셸이 http 로 실행된 로컬에서는 DCR 로 떨어진다. DCR 은 명세에서 「낡음」이지만 CIMD 를
  *    받지 않는 인가 서버를 위해 남아 있다.
- * ⚠ **PKCE 는 S256 하나이고, `resource` 는 인가 요청과 토큰 요청(갱신 포함)에 모두 싣는다.** 인가 서버가 `resource` 를 몰라도 싣는다.
+ * ⚠ **PKCE 는 S256 하나이고, `resource` 는 인가 요청과 토큰 요청(갱신 포함)에 모두 담는다.** 인가 서버가 `resource` 를 몰라도 담는다.
  * ⚠ 이 파일은 순수 규칙만 둔다. 난수 · 해시 · 주소 호출하기는 커널이 한다.
  */
 export type Registration =
@@ -29,7 +29,7 @@ export const validClientMetadataUrl = (url: string): boolean =>
 };
 
 /**
- * 클라이언트 번호를 얻는 길을 선택한다. 미리 받은 번호가 있으면 그것, 인가 서버가 CIMD 를 받고 우리 문서의 주소가 https 면 CIMD, 등록 끝점이
+ * 클라이언트 번호를 얻는 방법을 선택한다. 미리 받은 번호가 있으면 그것, 인가 서버가 CIMD 를 받고 우리 문서의 주소가 https 면 CIMD, 등록 끝점이
  * 있으면 DCR 이다. 어느 것도 없으면 `none` 이다(사람이 번호를 넣어야 한다).
  */
 export const chooseRegistration = (server: AuthorizationServer, options: { readonly preRegisteredClientId?: string; readonly clientMetadataUrl?: string }): Registration =>
@@ -49,7 +49,7 @@ export const chooseRegistration = (server: AuthorizationServer, options: { reado
 
 const GRANT_TYPES = ["authorization_code", "refresh_token"];
 
-/** 우리 창의 CIMD 문서. `client_id` 는 이 문서가 서는 주소와 글자 그대로 같아야 한다 */
+/** 우리 셸의 CIMD 문서. `client_id` 는 이 문서가 서는 주소와 글자 그대로 같아야 한다 */
 export const clientMetadataDocument = (input: { readonly clientId: string; readonly clientName: string; readonly clientUri: string; readonly redirectUris: ReadonlyArray<string> }) => ({
     client_id: input.clientId,
     client_name: input.clientName,
@@ -134,7 +134,7 @@ export const scopeShortfall = (granted: string | undefined, required: string | u
 
 /**
  * 처음 청할 범위(명세 「Scope Selection Strategy」). 401 도전의 `scope` 가 정본이고, 없으면 PRM 의 `scopes_supported` 전부, 그것도 없으면
- * 범위를 싣지 않는다. 인가 서버가 `offline_access` 를 받으면 갱신 토큰을 받으려고 더한다(명세 「Refresh Tokens」의 MAY).
+ * 범위를 담지 않는다. 인가 서버가 `offline_access` 를 받으면 갱신 토큰을 받으려고 더한다(명세 「Refresh Tokens」의 MAY).
  *
  * ⚠ 다시 연결할 때는 지난번에 받은 범위와 더 필요하다고 들은 범위(`previous`)를 함께 청한다. 받았던 권한을 잃지 않게 하는 명세의 권고다.
  */
@@ -168,7 +168,7 @@ export const authorizationUrl = (server: AuthorizationServer, input: { readonly 
     return url.toString();
 };
 
-/** 글자를 하나씩 모두 견준다. 앞에서 어긋난 자리로 걸린 시간이 달라지지 않게 한다 */
+/** 글자를 하나씩 모두 비교한다. 앞에서 어긋난 위치로 걸린 시간이 달라지지 않게 한다 */
 const sameText = (left: string, right: string): boolean =>
 {
     let difference = left.length ^ right.length;
@@ -195,7 +195,7 @@ export interface CallbackParams
  * 인가 응답(콜백)을 확인한다. 순서가 규칙이다.
  *
  * 1. `state` 가 우리가 보낸 것과 같아야 한다. 다르면 다른 사람이 시작한 흐름이다(CSRF).
- * 2. `iss` 를 RFC 9207 §2.4 로 본다. 인가 서버가 `iss` 를 싣는다고 했는데 없으면 버리고, 있으면 적어 둔 issuer 와 글자 그대로 견준다.
+ * 2. `iss` 를 RFC 9207 §2.4 로 본다. 인가 서버가 `iss` 를 담는다고 했는데 없으면 버리고, 있으면 적어 둔 issuer 와 글자 그대로 비교한다.
  *    정규화(대소문자 · 기본 포트 · 끝의 `/`)를 하지 않는다.
  * 3. 그다음에야 `error` 를 본다. `iss` 가 어긋난 응답의 `error` 는 믿지도 보이지도 않는다(명세 「Authorization Response Validation」).
  */
@@ -229,7 +229,7 @@ export const codeExchangeBody = (input: { readonly code: string; readonly codeVe
     resource: input.resource,
 });
 
-/** 토큰을 갱신하는 요청의 본문. 범위는 싣지 않는다. 그러면 받았던 범위 그대로 준다(RFC 6749 §6) */
+/** 토큰을 갱신하는 요청의 본문. 범위는 담지 않는다. 그러면 받았던 범위 그대로 준다(RFC 6749 §6) */
 export const refreshBody = (input: { readonly refreshToken: string; readonly clientId: string; readonly resource: string }): Readonly<Record<string, string>> => ({
     grant_type: "refresh_token",
     refresh_token: input.refreshToken,

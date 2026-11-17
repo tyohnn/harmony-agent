@@ -8,11 +8,11 @@ import { appToolOf } from "./tools";
 /**
  * 개발자 대시보드의 기록(9단계). 앱 개발자가 쌓인 대화에서 제 앱이 어떻게 쓰였는지 본다. 실행 중의 읽기 API(7단계)와 따로 선다.
  *
- * ⚠ **범위는 실행 중과 같다.** 세션마다 그 앱이 지금 가진 권한으로 `conversationFor` 를 지난 메시지만 싣는다. 대시보드라고 더 읽지 않는다.
+ * ⚠ **범위는 실행 중과 같다.** 세션마다 그 앱이 지금 가진 권한으로 `conversationFor` 를 지난 메시지만 담는다. 대시보드라고 더 읽지 않는다.
  * ⚠ **사람과 에이전트의 이름은 기본으로 가명이다.** 가명은 `<사람|에이전트>-<6자리>` 이고, 6자리는 커널이 앱마다 다른 키로 지은
- *    다이제스트다. 그래서 한 앱의 기록 안에서는 같은 사람이 늘 같은 가명이고, 다른 앱의 기록과는 이어 볼 수 없다.
- * ⚠ 글 속의 이름은 긴 이름부터 한 번에 바꾼다. 「카드」와 「카드 정리 비서」가 함께 있어도 섞이지 않고, 바꾼 가명을 다시 바꾸지 않는다.
- *    한 글자 이름은 다른 낱말을 망가뜨리므로 글 속에서는 바꾸지 않는다(칸의 이름은 바꾼다).
+ *    다이제스트다. 그래서 한 앱의 기록 안에서는 같은 사람이 항상 같은 가명이고, 다른 앱의 기록과는 이어 볼 수 없다.
+ * ⚠ 텍스트 속의 이름은 긴 이름부터 한 번에 바꾼다. 「카드」와 「카드 정리 비서」가 함께 있어도 섞이지 않고, 바꾼 가명을 다시 바꾸지 않는다.
+ *    한 글자 이름은 다른 낱말을 망가뜨리므로 텍스트 속에서는 바꾸지 않는다(칸의 이름은 바꾼다).
  * ⚠ 칸 이름은 밖의 개발자가 읽으므로 읽기 API · 웹훅과 같이 snake_case 다.
  */
 export type NamedKind = "person" | "agent";
@@ -35,7 +35,7 @@ export const pseudonymTable = (named: ReadonlyArray<Named>, digest: (kind: Named
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** 글 속의 이름을 가명으로 바꾼다 */
+/** 텍스트 속의 이름을 가명으로 바꾼다 */
 export const scrub = (text: string, table: ReadonlyArray<PseudonymRow>): string =>
 {
     const names = table.filter((row) => row.name.trim().length >= 2).sort((left, right) => right.name.length - left.name.length);
@@ -94,7 +94,7 @@ export interface SessionFacts
 {
     readonly sessionId: string;
     readonly startedAt: string;
-    /** 세션에서 말한 사람. 로그인 전의 창은 조직의 소유자 하나다 */
+    /** 세션에서 말한 사람. 로그인 전의 셸은 조직의 소유자 하나다 */
     readonly personId?: string;
     /** 세션을 연 배포 */
     readonly agentId?: string;
@@ -111,7 +111,7 @@ export interface DeveloperSession
     readonly messages: ReadonlyArray<AppMessage>;
 }
 
-/** 세션 하나의 기록. 가명을 켜면 칸과 글 속의 이름을 모두 가명으로 바꾼다 */
+/** 세션 하나의 기록. 가명을 켜면 칸과 텍스트 속의 이름을 모두 가명으로 바꾼다 */
 export const developerSession = (facts: SessionFacts, table: ReadonlyArray<PseudonymRow>, pseudonymize: boolean): DeveloperSession =>
 {
     const label = (kind: NamedKind, id: string | undefined): string | undefined =>

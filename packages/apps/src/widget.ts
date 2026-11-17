@@ -1,5 +1,5 @@
 /**
- * 화면 프레임. 앱의 도구가 가리키는 `ui://` 리소스(HTML)와 그것을 띄울 때 지킬 것.
+ * 화면 프레임. 앱의 도구가 가리키는 `ui://` 리소스(HTML)와 그것을 표시할 때 지킬 것.
  *
  * ⚠ **두 표준을 함께 읽는다.** MCP Apps(`_meta.ui.resourceUri`, mime `text/html;profile=mcp-app`)를 먼저 보고, 없으면
  *    ChatGPT 의 `_meta["openai/outputTemplate"]`(mime `text/html+skybridge`)을 본다. OpenAI 문서도 MCP Apps 의 키를 정본으로,
@@ -12,7 +12,7 @@ export const MCP_APP_MIME = "text/html;profile=mcp-app";
 export const SKYBRIDGE_MIME = "text/html+skybridge";
 
 /**
- * 창이 앱에 세션을 읽는 키를 실어 주는 `_meta` 의 이름. 모양은 `{ id, token, messagesUrl }` 이다.
+ * 셸이 앱에 세션을 읽는 키를 담아 주는 `_meta` 의 이름. 모양은 `{ id, token, messagesUrl }` 이다.
  * 화면에는 도구 답의 `_meta` 로, 화면이 호출한 도구에는 도구 호출의 `_meta` 로 간다.
  */
 export const SESSION_META = "os-playground/session";
@@ -33,7 +33,7 @@ const uiUri = (value: unknown): string | undefined => (typeof value === "string"
 
 const strings = (value: unknown): ReadonlyArray<string> => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 
-/** 도구 설명의 `_meta` 에서 화면 프레임을 찾는다. 없으면 그 도구는 글로만 답한다 */
+/** 도구 설명의 `_meta` 에서 화면 프레임을 찾는다. 없으면 그 도구는 텍스트로만 답한다 */
 export const templateOf = (toolMeta: unknown): WidgetTemplate | undefined =>
 {
     const standard = uiUri(field(field(toolMeta, "ui"), "resourceUri")) ?? uiUri(field(toolMeta, "ui/resourceUri"));
@@ -91,16 +91,16 @@ export const modelVisible = (toolMeta: unknown): boolean =>
 };
 
 /**
- * CSP 의 도메인 자리에 들어갈 수 있는 값. `;` 나 공백으로 지시문을 끼워 넣지 못하게 모양을 좁힌다. 와일드카드는 맨 앞 이름
+ * CSP 의 도메인 위치에 들어갈 수 있는 값. `;` 나 공백으로 지시문을 끼워 넣지 못하게 모양을 좁힌다. 와일드카드는 맨 앞 이름
  * 하나(`https://*.example.com`)만 받는다. `http://*` 처럼 모든 호스트를 여는 값은 버린다.
  */
 const ORIGIN = /^(https?|wss?):\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d+)?$/i;
 
 /**
- * 화면이 적어도 열지 않는 출처. 창의 출처(`origins`)와 화면 출처들의 꼬리(`hostSuffix`)다.
+ * 화면이 적어도 열지 않는 출처. 셸의 출처(`origins`)와 화면 출처들의 꼬리(`hostSuffix`)다.
  *
- * ⚠ 창의 API 는 로그인이 없는 로컬 테넌트의 것이라, 화면이 창의 출처나 다른 화면의 출처로 요청을 보내면 막을 길이 이 CSP 뿐이다.
- *    화면의 출처로 온 요청은 창의 라우트에 닿지 못하게 막아 두지만(`apps/shell/next.config.ts` 의 rewrites) 여기서도 한 번 더 거른다.
+ * ⚠ 셸의 API 는 로그인이 없는 로컬 테넌트의 것이라, 화면이 셸의 출처나 다른 화면의 출처로 요청을 보내면 막을 방법이 이 CSP 뿐이다.
+ *    화면의 출처로 온 요청은 셸의 라우트에 닿지 못하게 막아 두지만(`apps/shell/next.config.ts` 의 rewrites) 여기서도 한 번 더 거른다.
  */
 export interface CspGuard
 {
@@ -151,7 +151,7 @@ const NO_GUARD: CspGuard = { origins: [] };
 /**
  * 리소스의 `_meta` 로 CSP 를 짓는다. MCP Apps 의 `ui.csp` 와 ChatGPT 의 옛 `openai/widgetCSP`(snake_case)를 함께 읽는다.
  *
- * ⚠ 창의 출처와 화면 출처들은 앱이 적어도 열지 않는다(`CspGuard`).
+ * ⚠ 셸의 출처와 화면 출처들은 앱이 적어도 열지 않는다(`CspGuard`).
  */
 export const cspOf = (resourceMeta: unknown, guard: CspGuard = NO_GUARD): string =>
 {
@@ -179,7 +179,7 @@ export const cspOf = (resourceMeta: unknown, guard: CspGuard = NO_GUARD): string
     ].join("; ");
 };
 
-/** 화면이 뜰 때 모델에 보일 화면의 설명(ChatGPT 의 `openai/widgetDescription`). 모델이 화면에 이미 보이는 것을 다시 말하지 않게 한다 */
+/** 화면이 표시될 때 모델에 보일 화면의 설명(ChatGPT 의 `openai/widgetDescription`). 모델이 화면에 이미 보이는 것을 다시 말하지 않게 한다 */
 export const widgetDescriptionOf = (resourceMeta: unknown): string | undefined =>
 {
     const text = field(resourceMeta, "openai/widgetDescription");
@@ -187,7 +187,7 @@ export const widgetDescriptionOf = (resourceMeta: unknown): string | undefined =
     return typeof text === "string" && text.trim() !== "" ? text.trim() : undefined;
 };
 
-/** 도구가 실행되는 동안과 끝난 뒤에 대화에 보일 글(ChatGPT 의 `openai/toolInvocation/invoking` · `invoked`). 64자까지 받는다 */
+/** 도구가 실행되는 동안과 끝난 뒤에 대화에 보일 텍스트(ChatGPT 의 `openai/toolInvocation/invoking` · `invoked`). 64자까지 받는다 */
 export const invocationTextOf = (toolMeta: unknown, phase: "invoking" | "invoked"): string | undefined =>
 {
     const text = field(toolMeta, `openai/toolInvocation/${phase}`);
@@ -210,7 +210,7 @@ export interface GlobalsInput
 }
 
 /**
- * `window.openai` 에 처음 싣는 값. ChatGPT 의 문서가 적은 이름 그대로다.
+ * `window.openai` 에 처음 담는 값. ChatGPT 의 문서가 적은 이름 그대로다.
  *
  * ⚠ `toolOutput` 은 답의 `structuredContent`, `toolResponseMetadata` 는 답의 `_meta` 다. 없으면 `null` 이다.
  */
@@ -225,6 +225,6 @@ export const openAiGlobals = (input: GlobalsInput): Readonly<Record<string, unkn
     locale: input.locale,
     userAgent: { device: { type: "desktop" }, capabilities: { hover: true, touch: false } },
     safeArea: { insets: { top: 0, bottom: 0, left: 0, right: 0 } },
-    // ⚠ `view` 는 모달(`requestModal`)로 띄운 화면인지를 말한다. 크게 보기 · 작은 창은 표시 방식(`displayMode`)이고 모달이 아니다
+    // ⚠ `view` 는 모달(`requestModal`)로 연 화면인지를 말한다. 크게 보기 · 작은 창은 표시 방식(`displayMode`)이고 모달이 아니다
     view: { mode: "inline" },
 });

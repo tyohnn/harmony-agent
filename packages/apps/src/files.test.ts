@@ -37,7 +37,7 @@ describe("파일 매개변수", () =>
 
 describe("쓰는 중인 넣은 값", () =>
 {
-    it("닫히지 않은 글과 객체와 배열을 닫아 읽는다", () =>
+    it("닫히지 않은 텍스트와 객체와 배열을 닫아 읽는다", () =>
     {
         expect(recoverJson("{\"title\": \"우유 사")).toEqual({ title: "우유 사" });
         expect(recoverJson("{\"tags\": [\"a\", \"b")).toEqual({ tags: ["a", "b"] });

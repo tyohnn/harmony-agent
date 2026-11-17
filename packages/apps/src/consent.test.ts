@@ -20,7 +20,7 @@ describe("설치할 때의 동의", () =>
         expect(effectivePermissions(["conversation.read", "memory.read", "memory.write", "agent.wake"], undefined)).toEqual(["conversation.read", "agent.wake"]);
     });
 
-    it("동의를 거두면 그 권한은 다음 부름부터 없다. 앱의 권한은 늘 지금의 동의 기록으로 다시 셈한다", () =>
+    it("동의를 거두면 그 권한은 다음 부름부터 없다. 앱의 권한은 항상 지금의 동의 기록으로 다시 셈한다", () =>
     {
         const app = { id: "sample-todo", permissions: REQUESTED };
         const before = grantedApp(app, { permissions: REQUESTED });
@@ -46,7 +46,7 @@ describe("설치할 때의 동의", () =>
         expect(consentItems(manifest, undefined, "install")[0]).toMatchObject({ title: "메모리 쓰기", description: PERMISSION_COPY["memory.write"].description });
     });
 
-    it("드라이브 링크 열기(drive.open)는 앱 API 가 아니라 창이 여는 일이라 동의 화면에만 서고, 동의 기록이 없는 앱은 갖지 않는다", () =>
+    it("드라이브 링크 열기(drive.open)는 앱 API 가 아니라 셸이 여는 일이라 동의 화면에만 서고, 동의 기록이 없는 앱은 갖지 않는다", () =>
     {
         expect(PERMISSION_COPY["drive.open"].title).toBe("드라이브 링크 열기");
         expect(effectivePermissions(["drive.open"], undefined)).toEqual([]);
@@ -105,7 +105,7 @@ describe("어느 권한이 어느 API 를 허용하나", () =>
         }
     });
 
-    it("거절의 글은 그 권한의 이름을 들고 어디서 허용하는지 알려 준다", () =>
+    it("거절의 텍스트는 그 권한의 이름을 들고 어디서 허용하는지 알려 준다", () =>
     {
         expect(deniedReason("notify")).toBe("이 앱에는 「알림 보내기」 권한이 없어요. 앱의 권한에서 허용해 주세요.");
     });

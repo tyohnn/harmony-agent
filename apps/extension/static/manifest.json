@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "OS Playground 브라우저 연결",
     "version": "0.0.1",
-    "description": "OS Playground의 에이전트가 DM에서 이 브라우저의 「OS Playground」 탭 묶음을 쓰게 해요.",
+    "description": "OS Playground의 에이전트가 DM에서 이 브라우저의 「OS Playground」 탭 그룹을 쓰게 해요.",
     "minimum_chrome_version": "120",
     "background": { "service_worker": "background.js", "type": "module" },
     "options_page": "options.html",

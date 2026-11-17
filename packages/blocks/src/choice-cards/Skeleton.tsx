@@ -7,7 +7,7 @@ export interface ChoiceCardsSkeletonProps
     readonly className?: string;
 }
 
-/** 선택지가 오기 전의 자리. context 없이 선다 */
+/** 선택지가 오기 전의 영역. context 없이 선다 */
 export function ChoiceCardsSkeleton({ options = 3, className }: ChoiceCardsSkeletonProps)
 {
     return (

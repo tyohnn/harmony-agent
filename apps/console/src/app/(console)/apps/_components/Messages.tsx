@@ -20,9 +20,9 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * 앱 하나의 메시지(7d-3). 「개발자에게 세션 보여 주기」를 켠 조직의 세션을 읽고 거른다. 요약(공유한 조직 · 세션 · 사용자 메시지 · 도구 실패) →
  * 도구마다 호출된 수 → 세션마다의 세션다.
  *
- * ⚠ **늘 가명이다.** 조직은 `조직 1a2b3c`, 사람과 에이전트는 개발자 기록의 가명이다. 세션의 범위는 그 조직에서 앱이 가진 `conversation.read` 다.
+ * ⚠ **항상 가명이다.** 조직은 `조직 1a2b3c`, 사람과 에이전트는 개발자 기록의 가명이다. 세션의 범위는 그 조직에서 앱이 가진 `conversation.read` 다.
  * ⚠ 공유를 켠 조직이 없으면 왜 비었는지를 적는다. 개발자가 할 수 있는 것은 사용자에게 공유를 부탁하는 것뿐이다.
- * ⚠ 거르기는 창구가 한다(`?tool=` · `?failed=1` · `?q=`). 글은 칠 때마다 호출하지 않고 칸을 떠나거나 Enter 를 누를 때 호출한다.
+ * ⚠ 거르기는 창구가 한다(`?tool=` · `?failed=1` · `?q=`). 텍스트는 칠 때마다 호출하지 않고 칸을 떠나거나 Enter 를 누를 때 호출한다.
  */
 const time = (iso: string): string => new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 

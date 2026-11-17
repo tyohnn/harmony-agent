@@ -22,7 +22,7 @@ export function hasCondition(value: FilterState): boolean
     return Object.values(value.facets ?? {}).some((selected) => selected.length > 0);
 }
 
-/** 조건을 전부 걷어낸다. 정렬은 조건이 아니라 보기 방식이라 남는다 */
+/** 조건을 전부 제거한다. 정렬은 조건이 아니라 보기 방식이라 남는다 */
 export function clearConditions(value: FilterState): FilterState
 {
     return { sort: value.sort };
@@ -93,7 +93,7 @@ export function resolvePillValues(
  *   q=<검색어>
  *   f.<패싯>=<값>                  (반복. DataTable 의 TableView 와 같은 형식)
  *
- * ⚠ 알약 배치의 값도 `f.` 로 나간다. 늘 보이느냐만 다르고 선택하는 방법이 같기 때문이다.
+ * ⚠ 알약 배치의 값도 `f.` 로 나간다. 항상 보이느냐만 다르고 선택하는 방법이 같기 때문이다.
  */
 export function serializeFilterState(value: FilterState): URLSearchParams
 {

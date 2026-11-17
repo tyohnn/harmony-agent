@@ -11,7 +11,7 @@ import { PERMISSIONS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPerm
  * `assets/`. ChatGPT 용으로 만든 폴더가 고치지 않고 올라와야 해서 그 형식을 그대로 읽고, 우리 칸은 `extensions["os-playground"]` 에 둔다
  * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
  *
- * ⚠ **ZIP 을 푸는 일은 커널이 한다.** 여기는 풀어 둔 글 파일들(경로 → 글)을 받아 읽고 검사한다. 그림은 이름만 받는다.
+ * ⚠ **ZIP 을 푸는 일은 커널이 한다.** 여기는 풀어 둔 텍스트 파일들(경로 → 텍스트)을 받아 읽고 검사한다. 그림은 이름만 받는다.
  * ⚠ **훅은 받지 않는다.** `hooks/` 가 있거나 `extensions["com.openai"].hooks` 가 있으면 거절한다. 훅은 커널 안에만 둔다(7단계의 결정).
  * ⚠ **MCP 서버는 하나다(ChatGPT 와 같다).** 원격 `streamable-http`(또는 `http`) 주소여야 하고, 커넥터 등록부의 커넥터를 그 주소로 찾는다.
  * ⚠ API 키 인증(`auth.type: "api_key"`)은 개발자의 패키지에서 받지 않는다(ChatGPT 의 제출 포털과 같다). 비밀은 패키지에 두지 않는다.
@@ -24,11 +24,11 @@ export interface BundleSkill
     /** 폴더 이름. SKILL.md 의 `name` 과 같아야 한다 */
     readonly name: string;
     readonly description: string;
-    /** 묶음 안의 경로(`skills/<이름>/SKILL.md`) */
+    /** 패키지 안의 경로(`skills/<이름>/SKILL.md`) */
     readonly path: string;
 }
 
-/** 읽어 둔 묶음. 버전의 줄이 이것을 든다 */
+/** 읽어 둔 패키지. 버전의 줄이 이것을 든다 */
 export interface BundleRead
 {
     readonly appId: string;
@@ -38,7 +38,7 @@ export interface BundleRead
     readonly longDescription?: string;
     readonly developerName?: string;
     readonly category?: string;
-    /** 표(`STORE_CATEGORIES`) 안의 카테고리, 네 개까지. 이 칸이 생기기 전에 업로드한 버전에는 없고 `readCategories` 가 `category` 글에서 읽는다 */
+    /** 표(`STORE_CATEGORIES`) 안의 카테고리, 네 개까지. 이 칸이 생기기 전에 업로드한 버전에는 없고 `readCategories` 가 `category` 문자열에서 읽는다 */
     readonly categories?: ReadonlyArray<string>;
     readonly websiteUrl?: string;
     readonly privacyPolicyUrl?: string;
@@ -50,7 +50,7 @@ export interface BundleRead
     readonly permissions: ReadonlyArray<AppPermission>;
     readonly webhookEvents: ReadonlyArray<WebhookEvent>;
     readonly skills: ReadonlyArray<BundleSkill>;
-    /** 묶음 안의 로고 경로(있으면) */
+    /** 패키지 안의 로고 경로(있으면) */
     readonly logo?: string;
     /** 심사자가 해 볼 케이스(`com.openai.review.test_cases`). 이 칸이 생기기 전에 업로드한 버전에는 없다 */
     readonly review?: BundleReview;
@@ -72,7 +72,7 @@ export type BundleIssue =
 
 export type BundleResult = { readonly ok: true; readonly bundle: BundleRead } | { readonly ok: false; readonly issues: ReadonlyArray<BundleIssue> };
 
-/** 글 파일 모두의 크기 한도(바이트). 스킬은 글이라 넉넉하다 */
+/** 텍스트 파일 모두의 크기 한도(바이트). 스킬은 텍스트라 넉넉하다 */
 export const BUNDLE_TEXT_LIMIT = 2 * 1024 * 1024;
 
 /** 스킬 하나의 크기 한도(바이트) */
@@ -106,7 +106,7 @@ export const normalizePaths = (files: ReadonlyMap<string, string>): ReadonlyMap<
     return new Map(kept.map(([path, body]) => [nested ? path.slice(top.length + 1) : path, body]));
 };
 
-/** SKILL.md 의 머리(`---` 사이의 `키: 값`)를 읽는다. 따옴표는 벗긴다 */
+/** SKILL.md 의 프론트매터(`---` 사이의 `키: 값`)를 읽는다. 따옴표는 벗긴다 */
 export const frontmatter = (body: string): Readonly<Record<string, string>> | undefined =>
 {
     const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(body);
@@ -150,7 +150,7 @@ const readSkills = (files: ReadonlyMap<string, string>, issues: Array<BundleIssu
         }
         else if (head === undefined || name === "" || description === "")
         {
-            issues.push({ kind: "skill", path, reason: "머리(---)에 name 과 description 을 적어 주세요." });
+            issues.push({ kind: "skill", path, reason: "프론트매터(---)에 name 과 description 을 적어 주세요." });
         }
         else if (name !== folder || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(name))
         {
@@ -231,7 +231,7 @@ const EVENT_SET: ReadonlySet<string> = new Set(WEBHOOK_EVENTS);
 const listOf = (value: unknown): ReadonlyArray<string> => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 
 /**
- * 풀어 둔 묶음을 읽고 검사한다. 걸린 것이 하나라도 있으면 모두 돌려준다.
+ * 풀어 둔 패키지를 읽고 검사한다. 걸린 것이 하나라도 있으면 모두 돌려준다.
  *
  * ⚠ 앱 번호는 `plugin.json` 의 `name` 이다. 도구 이름(`mcp__<번호>__<도구>`)에 들어가 앱 번호 규칙을 지나야 한다.
  * ⚠ 이름 · 설명은 우리 칸 → OpenAI 칸(`interface`) → 뿌리 차례로 읽는다. 우리 칸이 없으면 권한은 비어 있다.
@@ -382,7 +382,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
 };
 
 /**
- * 묶음으로 지은 매니페스트. 웹훅은 이벤트를 선택한 묶음이고 커넥터에 웹훅 주소가 있을 때만 싣는다(웹훅 주소는 서버의 일이다).
+ * 패키지로 지은 매니페스트. 웹훅은 이벤트를 선택한 패키지이고 커넥터에 웹훅 주소가 있을 때만 담는다(웹훅 주소는 서버의 일이다).
  */
 export const bundleManifest = (bundle: BundleRead, webhookUrl?: string): AppManifest => ({
     id: bundle.appId,
@@ -418,11 +418,11 @@ export const bundleIssueText = (issue: BundleIssue): string =>
         case "skill":
             return `${issue.path}: ${issue.reason}`;
         case "too-large":
-            return "패키지의 글 파일이 너무 커요(2MB 까지).";
+            return "패키지의 텍스트 파일이 너무 커요(2MB 까지).";
     }
 };
 
-/** 버전 하나. 묶음(ZIP)의 해시가 버전이고 덧붙이기만 한다 */
+/** 버전 하나. 패키지(ZIP)의 해시가 버전이고 덧붙이기만 한다 */
 export interface AppVersion
 {
     readonly id: string;
@@ -430,9 +430,9 @@ export interface AppVersion
     /** ZIP 바이트의 sha256(16진수). 같은 ZIP 을 다시 업로드하면 같은 버전이다 */
     readonly hash: string;
     readonly read: BundleRead;
-    /** 스킬의 본문. 경로 → 글이다 */
+    /** 스킬의 본문. 경로 → 텍스트다 */
     readonly skillFiles: Readonly<Record<string, string>>;
-    /** 스토어 상세의 내용 탭에 보이는 패키지의 공개 글 파일(`publicContentFiles`). 이 칸이 생기기 전에 업로드한 버전에는 없고 그때는 `skillFiles` 가 내용이다 */
+    /** 스토어 상세의 내용 탭에 보이는 패키지의 공개 텍스트 파일(`publicContentFiles`). 이 칸이 생기기 전에 업로드한 버전에는 없고 그때는 `skillFiles` 가 내용이다 */
     readonly contentFiles?: Readonly<Record<string, string>>;
     /** 패키지의 주소로 찾은 커넥터. 없으면 제출할 때 등록을 권한다 */
     readonly connectorId?: string;

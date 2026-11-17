@@ -19,7 +19,7 @@ import type { FormSheetProps } from "./types";
 /**
  * 등록·편집 폼을 담은 시트.
  *
- * 시트 자체는 Sheet 조각 그대로이고, 블록은 폼 자리와 발의 버튼 배치만 맡는다.
+ * 시트 자체는 Sheet 조각 그대로이고, 블록은 폼 영역과 발의 버튼 배치만 맡는다.
  * 폭은 surface/panel-width 를 읽어 DetailPanel 과 어긋나지 않는다 —
  * 나란히 열렸을 때 두 면의 폭이 다르면 화면이 흔들린다.
  * 필드 검증은 FieldGroup 이 맡고, 저장 가능한지는 호출부가 정한다.

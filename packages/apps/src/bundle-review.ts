@@ -1,12 +1,12 @@
 import type { TestCase } from "./submission";
 
 /**
- * 묶음이 정하는 리뷰와 게시의 칸(ChatGPT 의 제출과 같다). `plugin.json` 의 `extensions["com.openai"].review` 와 `.publication` 을 그대로 읽는다
+ * 패키지가 정하는 리뷰와 게시의 칸(ChatGPT 의 제출과 같다). `plugin.json` 의 `extensions["com.openai"].review` 와 `.publication` 을 그대로 읽는다
  * (<https://developers.openai.com/plugins/deploy/submission>). ChatGPT 용으로 만든 ZIP 이 고치지 않고 올라와야 해서 우리 칸에 두지 않는다.
  *
  * ⚠ **케이스는 모자라거나 칸이 비어도 ZIP 이 올라간다.** ChatGPT 도 덜 된 목록을 받고 제출에서 막는다. 막는 일은 `reviewInfoOf` 가 한다.
  * ⚠ **리뷰 계정은 패키지에 두지 않는다.** `test_credentials` · `reviewer_instructions` 가 있으면 거절한다. 계정은 제출 화면에서만 받아 봉인한다.
- * ⚠ 나라와 번역은 적어 두고 보이기만 한다. 스토어는 아직 나라로 거르지 않고 번역으로 글을 바꾸지 않는다(ChatGPT 도 번역은 아직 표시에 쓰지 않는다).
+ * ⚠ 나라와 번역은 적어 두고 보이기만 한다. 스토어는 아직 나라로 거르지 않고 번역으로 텍스트를 바꾸지 않는다(ChatGPT 도 번역은 아직 표시에 쓰지 않는다).
  */
 export interface Translation
 {

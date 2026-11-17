@@ -5,12 +5,12 @@ export interface StageStepperSkeletonProps
 {
     /** 그릴 칸 수. 실제 단계 수를 알면 그 수를 준다 */
     readonly steps?: number;
-    /** 범례 자리를 함께 그릴지 */
+    /** 범례 영역을 함께 그릴지 */
     readonly legend?: boolean;
     readonly className?: string;
 }
 
-/** 단계 띠가 오기 전의 자리. context 없이 선다 */
+/** 단계 띠가 오기 전의 영역. context 없이 선다 */
 export function StageStepperSkeleton({ steps = 6, legend = true, className }: StageStepperSkeletonProps)
 {
     return (

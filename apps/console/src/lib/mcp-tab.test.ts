@@ -15,7 +15,7 @@ const scan = (extra: Partial<ScanView> = {}): ScanView => ({ at: "2026-11-08T00:
 
 describe("MCP 탭", () =>
 {
-    it("버전이 이은 커넥터 번호가 먼저이고, 없으면 끝의 슬래시 · 호스트의 대소문자를 견주지 않은 주소로 찾는다", () =>
+    it("버전이 이은 커넥터 번호가 먼저이고, 없으면 끝의 슬래시 · 호스트의 대소문자를 비교하지 않은 주소로 찾는다", () =>
     {
         const rows = [row("a", "https://Cards.example.com/mcp/"), row("b", "https://other.example.com/mcp")];
 
@@ -75,7 +75,7 @@ describe("MCP 탭", () =>
         expect(availabilityOf("v1", undefined)).toEqual({ published: false });
     });
 
-    it("마지막 확인은 지금과 견주지 않고 그 시각을 적고, 읽지 못하는 시각은 알 수 없음이다", () =>
+    it("마지막 확인은 지금과 비교하지 않고 그 시각을 적고, 읽지 못하는 시각은 알 수 없음이다", () =>
     {
         expect(checkedLabel("2026-11-09T00:48:16.000Z", "Asia/Seoul")).toBe("11월 9일 09:48");
         expect(checkedLabel("x")).toBe("알 수 없음");

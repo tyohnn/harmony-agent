@@ -2,19 +2,19 @@ import { parseBearerChallenge, type BearerChallenge } from "./oauth-discovery";
 import { coversScope, scopeUnion } from "./oauth-flow";
 
 /**
- * ChatGPT Apps SDK 가 도구 설명 · 도구 결과 · 도구 호출에 더 싣는 칸(OpenAI 레퍼런스 `developers.openai.com/apps-sdk/reference`, 2026-11-06 에 읽음).
+ * ChatGPT Apps SDK 가 도구 설명 · 도구 결과 · 도구 호출에 더 담는 칸(OpenAI 레퍼런스 `developers.openai.com/apps-sdk/reference`, 2026-11-06 에 읽음).
  *
- * | 칸 | 자리 | 여기서 하는 일 |
+ * | 칸 | 위치 | 여기서 하는 일 |
  * |---|---|---|
  * | `securitySchemes` | 도구 설명(`_meta` 에도 거울) | 도구마다 `noauth` · `oauth2`(범위)를 읽어, 연결하지 않았거나 범위가 모자란 도구를 가린다 |
  * | `mcp/www_authenticate` | 오류 결과의 `_meta` | RFC 7235 의 도전을 읽어 HTTP 401 · 403 과 같은 처리기로 넘긴다 |
- * | `openai/widgetSessionId` | 화면에 가는 결과의 `_meta` | 호스트가 화면 하나(마운트)마다 짓는 번호를 싣는다 |
+ * | `openai/widgetSessionId` | 화면에 가는 결과의 `_meta` | 호스트가 화면 하나(마운트)마다 짓는 번호를 담는다 |
  * | `openai/profile` | 도구 설명의 `_meta` | 그 표시가 붙은 읽기 전용 도구로 연결한 계정을 읽는다 |
- * | `openai/subject` · `openai/organization` · `openai/session` · `openai/userLocation` | 도구 호출의 `_meta` | 힌트를 싣는 모양을 정한다 |
+ * | `openai/subject` · `openai/organization` · `openai/session` · `openai/userLocation` | 도구 호출의 `_meta` | 힌트를 담는 모양을 정한다 |
  *
- * ⚠ **호출의 힌트는 힌트일 뿐이다.** 앱은 이 값으로 판정하지 말아야 하고(레퍼런스: "Never use them for authorization"), 이 창도 판정에 쓰지
- *    않는다. 가명은 커널이 비밀과 함께 지으며 앱마다 달라 다른 앱의 기록과 이어 볼 수 없다. 지역은 좌표 없이 시간대와 나라만 싣는다.
- * ⚠ `securitySchemes` 도 판정이 아니라 선택다. 서버는 호출할 때마다 토큰 · 범위 · 자원을 스스로 확인해야 한다(레퍼런스). 이 창은 연결하지 않은 앱의
+ * ⚠ **호출의 힌트는 힌트일 뿐이다.** 앱은 이 값으로 판정하지 말아야 하고(레퍼런스: "Never use them for authorization"), 이 셸도 판정에 쓰지
+ *    않는다. 가명은 커널이 비밀과 함께 지으며 앱마다 달라 다른 앱의 기록과 이어 볼 수 없다. 지역은 좌표 없이 시간대와 나라만 담는다.
+ * ⚠ `securitySchemes` 도 판정이 아니라 선택다. 서버는 호출할 때마다 토큰 · 범위 · 자원을 스스로 확인해야 한다(레퍼런스). 이 셸은 연결하지 않은 앱의
  *    `oauth2` 도구를 모델에 넘기지 않고, 화면이 호출하면 서버에 보내기 전에 연결부터 청한다.
  */
 export const WIDGET_SESSION_META = "openai/widgetSessionId";
@@ -104,8 +104,8 @@ export const oauthScopesOf = (tools: ReadonlyArray<ToolDescriptor>): string | un
 export const protectedByTools = (tools: ReadonlyArray<ToolDescriptor>): boolean => tools.some((tool) => securitySchemesOf(tool)?.oauth2 !== undefined);
 
 /**
- * 오류 결과의 `_meta["mcp/www_authenticate"]` 에서 첫 Bearer 도전을 읽는다. 값은 글 하나나 글의 배열이다.
- * 오류가 아닌 결과에 실린 도전은 보지 않는다(레퍼런스: "error results").
+ * 오류 결과의 `_meta["mcp/www_authenticate"]` 에서 첫 Bearer 도전을 읽는다. 값은 텍스트 하나나 텍스트의 배열이다.
+ * 오류가 아닌 결과에 담긴 도전은 보지 않는다(레퍼런스: "error results").
  */
 export const resultChallenge = (result: unknown): BearerChallenge | undefined =>
 {
@@ -120,7 +120,7 @@ export const resultChallenge = (result: unknown): BearerChallenge | undefined =>
     return headers.map((header) => parseBearerChallenge(header)).find((challenge) => challenge !== undefined);
 };
 
-/** 화면에 가는 결과의 `_meta` 에 화면 번호를 싣는다. 결과가 객체가 아니면 그대로 돌려준다 */
+/** 화면에 가는 결과의 `_meta` 에 화면 번호를 담는다. 결과가 객체가 아니면 그대로 돌려준다 */
 export const withWidgetSession = <T>(result: T, widgetSessionId: string): T | Readonly<Record<string, unknown>> =>
 {
     if (!isRecord(result))
@@ -143,7 +143,7 @@ export interface ProfileCandidate
 /**
  * 연결한 계정을 알려 주는 도구. `_meta["openai/profile"]` 이 꼭 `true` 이고 읽기 전용(`readOnlyHint`)인 첫 도구다.
  *
- * ⚠ 글 · 수 · null 은 표시가 아니다(레퍼런스: "Strings, numbers, and null are invalid marker values").
+ * ⚠ 텍스트 · 수 · null 은 표시가 아니다(레퍼런스: "Strings, numbers, and null are invalid marker values").
  */
 export const profileToolOf = <T extends ProfileCandidate>(tools: ReadonlyArray<T>): T | undefined =>
     tools.find((tool) => isRecord(tool.meta) && tool.meta[PROFILE_META] === true && tool.annotations?.readOnlyHint === true);
@@ -183,7 +183,7 @@ export const readProfile = (result: unknown): AppProfile | undefined =>
     return { id, ...(name === undefined ? {} : { name }), ...(email === undefined ? {} : { email }), ...(nickname === undefined ? {} : { nickname }), label: name ?? nickname ?? email ?? id };
 };
 
-/** 사람의 대략의 자리. 좌표 · 도시는 싣지 않는다 */
+/** 사람의 대략적인 위치. 좌표 · 도시는 담지 않는다 */
 export interface UserLocation
 {
     readonly timezone?: string;
@@ -214,7 +214,7 @@ export interface HintInput
     readonly userLocation?: UserLocation;
 }
 
-/** 도구 호출의 `_meta` 에 실을 힌트. 없는 값은 싣지 않는다 */
+/** 도구 호출의 `_meta` 에 담을 힌트. 없는 값은 담지 않는다 */
 export const callHints = (input: HintInput): Readonly<Record<string, unknown>> => ({
     ...(input.subject === undefined ? {} : { "openai/subject": input.subject }),
     ...(input.organization === undefined ? {} : { "openai/organization": input.organization }),

@@ -1,41 +1,41 @@
 #!/usr/bin/env node
-// 본보기 앱「할 일 카드」. ChatGPT 와 Claude 에 붙이던 MCP 서버 그대로이고, 우리 창이 주는 것(웹훅 · 읽기 API)을 더 쓴다.
+// 본보기 앱「할 일 카드」. ChatGPT 와 Claude 에 붙이던 MCP 서버 그대로이고, 우리 셸이 주는 것(웹훅 · 읽기 API)을 더 쓴다.
 //
-//   node examples/sample-app/server.mjs            # 3820 에 뜬다. SAMPLE_APP_PORT 로 바꾼다
+//   node examples/sample-app/server.mjs            # 3820 에서 실행된다. SAMPLE_APP_PORT 로 바꾼다
 //
-// | 자리 | 무엇 |
+// | 경로 | 무엇 |
 // |---|---|
 // | `POST /mcp` | MCP 서버(SDK 2.x 의 `createMcpHandler`, 요청마다 새 서버를 세우는 상태 없는 방식). 2026-07-28 과 2025-11-25 이하를 함께 받는다. 도구 열과 화면 프레임 둘, 그리고 MCP Events(`events.mjs`) |
-// | `POST /webhooks` | 창이 보내는 웹훅. 종류를 세고, 턴이 끝나면 읽기 API 로 대화를 가져온다 |
-// | `GET /events?session=<번호>` | 받은 웹훅을 종류별로 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 잰다 |
-// | `POST /cards` | 앱 화면이 아닌 곳에서 카드를 만든다(e2e 가 `card.added` 를 내는 자리). 보낸 이벤트의 답을 기다려 돌려준다 |
-// | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
-// | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
-// | `GET /protocols` | MCP 요청마다 SDK 가 선택한 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 버전. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
+// | `POST /webhooks` | 셸이 보내는 웹훅. 종류를 세고, 턴이 끝나면 읽기 API 로 대화를 가져온다 |
+// | `GET /events?session=<번호>` | 받은 웹훅을 종류별로 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 확인한다 |
+// | `POST /cards` | 앱 화면이 아닌 곳에서 카드를 만든다(e2e 가 `card.added` 를 내는 곳). 보낸 이벤트의 답을 기다려 돌려준다 |
+// | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 담지 않는다 |
+// | `GET /origin` | 요청의 `Origin` 헤더를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 확인한다(7b) |
+// | `GET /protocols` | MCP 요청마다 SDK 가 선택한 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 헤더의 버전. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 확인한다 |
 // | `GET /manifest.json` | 이 앱의 매니페스트. 드라이브의 링크(`https://*.sample-todo.example.com/*`)를 `open_link` 로, PDF 파일(`application/pdf`)을 `open_file` 로 여는 `opens` 를 적는다(2026-11-06) |
 // | `GET /health` | 떠 있는지 |
-// | `POST /mixed/mcp` | 같은 MCP 서버를 섞인 인증(ChatGPT 의 `securitySchemes`)으로 한 벌 더. 토큰 없이도 열리고 도구마다 인증을 적는다(`chatgpt.mjs`) |
-// | `GET /hints` | 화면이 호출한 도구에 실려 온 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`) |
+// | `POST /mixed/mcp` | 같은 MCP 서버를 섞인 인증(ChatGPT 의 `securitySchemes`)으로 한 세트 더. 토큰 없이도 열리고 도구마다 인증을 적는다(`chatgpt.mjs`) |
+// | `GET /hints` | 화면이 호출한 도구에 담겨 온 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`) |
 // | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`), 에이전트의 계정과 권한 화면(`/secure/agents`, `agents.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초) |
 //
 // ⚠ 화면 프레임은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 프레임(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
 //    ChatGPT 의 프레임(`text/html+skybridge`)은 `window.openai` 로 움직이게 `data-api` 를 달리 적는다. 실제 앱은 하나만 선택해도 된다.
 // ⚠ 카드는 이 프로세스의 메모리에만 있다. 녹화를 재생하면 모델이 만든 카드가 이 서버에 없으므로, 카드를 끝내는 도구는 없는
 //    카드를 받으면 그 이름으로 새로 세운다.
-// ⚠ **2026-07-28 을 먼저 받고 옛 클라이언트도 받는다.** `createMcpHandler` 가 요청마다 시대를 선택한다. 요청의 `_meta` 에 버전이 실려 오면
-//    2026-07-28 로, `initialize` 로 붙는 옛 클라이언트(클로드 코드의 모델 길 등)면 2025-11-25 이하의 상태 없는 길로 답한다. 두 시대가 같은
+// ⚠ **2026-07-28 을 먼저 받고 옛 클라이언트도 받는다.** `createMcpHandler` 가 요청마다 시대를 선택한다. 요청의 `_meta` 에 버전이 담겨 오면
+//    2026-07-28 로, `initialize` 로 붙는 옛 클라이언트(클로드 코드의 모델 경로 등)면 2025-11-25 이하의 상태 없는 경로로 답한다. 두 시대가 같은
 //    서버 공장(`mcpServer`)을 쓰므로 도구와 화면 프레임이 어긋나지 않는다.
 // ⚠ `events/*` 는 MCP 명세에 없는 메서드라 SDK 의 사용자 정의 메서드(`setRequestHandler` 의 세 인자 꼴)로 건다. 그래야 2026-07-28 의 답에
 //    SDK 가 `resultType` 을 찍는다. 그 칸이 없으면 SDK 2.x 클라이언트가 답을 받지 않는다. 능력에는 ChatGPT 문서대로 `events` 를 적고,
-//    SDK 2.x 서버는 모르는 칸인 `events` 도 `server/discover` 와 `initialize` 의 답에 그대로 싣는다.
+//    SDK 2.x 서버는 모르는 칸인 `events` 도 `server/discover` 와 `initialize` 의 답에 그대로 담는다.
 // ⚠ 화면 프레임은 7b 의 칸을 함께 적는다. MCP Apps 프레임은 `ui.domain`(제 출처) · `ui.csp.connectDomains`(이 서버) · `ui.permissions` 를,
-//    ChatGPT 프레임은 출처를 적지 않아 창이 앱 번호로 지은 출처를 받는다. 둘 다 `openai/widgetDescription` 을 적는다.
-// ⚠ `open_link` 는 드라이브의 링크를 이 앱의 화면으로 연다(2026-11-06). 창이 `{ url }` 을 넘기고, 앱은 그 주소를 카드로 세운 보드를 돌려준다.
-// ⚠ `inspect_file` 은 ChatGPT 의 파일 칸(`openai/fileParams`)을 쓴다. 창이 채운 `download_url` 로 파일을 받아 크기를 센다.
-// ⚠ 대화는 모델이 도구 인자로 옮겨 주지 않는다. 창이 도구 호출의 `_meta["os-playground/session"]`(화면이 호출할 때)이나 머리
-//    `x-os-playground-*`(모델이 호출할 때)에 세션 번호 · 범위가 좁은 토큰 · 읽기 API 주소를 실어 주고, 앱이 그것으로 읽는다.
+//    ChatGPT 프레임은 출처를 적지 않아 셸이 앱 번호로 지은 출처를 받는다. 둘 다 `openai/widgetDescription` 을 적는다.
+// ⚠ `open_link` 는 드라이브의 링크를 이 앱의 화면으로 연다(2026-11-06). 셸이 `{ url }` 을 넘기고, 앱은 그 주소를 카드로 세운 보드를 돌려준다.
+// ⚠ `inspect_file` 은 ChatGPT 의 파일 칸(`openai/fileParams`)을 쓴다. 셸이 채운 `download_url` 로 파일을 받아 크기를 센다.
+// ⚠ 대화는 모델이 도구 인자로 옮겨 주지 않는다. 셸이 도구 호출의 `_meta["os-playground/session"]`(화면이 호출할 때)이나 헤더
+//    `x-os-playground-*`(모델이 호출할 때)에 세션 번호 · 범위가 좁은 토큰 · 읽기 API 주소를 담아 주고, 앱이 그것으로 읽는다.
 // ⚠ 같은 키로 9단계의 앱 API(`apiUrl` 아래 memory · drive · notify · schedule)를 호출한다(`api.mjs`). 무엇을 허용할지는 사람이 설치할
-//    때 켠 권한이 정하고, 거절되면 창이 준 해요체 글을 도구의 답으로 그대로 돌려준다.
+//    때 켠 권한이 정하고, 거절되면 셸이 준 해요체 문구를 도구의 답으로 그대로 돌려준다.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
@@ -81,15 +81,15 @@ const oauth = createOAuth({
     tokenTtlSec: Number(process.env.SAMPLE_APP_TOKEN_TTL ?? "3600"),
 });
 const sessions = new Map();
-/** SDK 가 선택한 시대마다 세운 서버의 수와 `MCP-Protocol-Version` 머리의 버전마다 받은 요청의 수(`GET /protocols`) */
+/** SDK 가 선택한 시대마다 세운 서버의 수와 `MCP-Protocol-Version` 헤더의 버전마다 받은 요청의 수(`GET /protocols`) */
 const protocols = { modern: 0, legacy: 0, versions: {} };
 let totalWebhooks = 0;
 
 /**
- * 창이 준 다운로드하기 주소로 파일을 받아 바이트 수를 글로 돌려준다. 앱 서버가 실제로 받을 수 있는지 보이려는 것이다.
+ * 셸이 준 다운로드하기 주소로 파일을 받아 바이트 수를 텍스트로 돌려준다. 앱 서버가 실제로 받을 수 있는지 보이려는 것이다.
  *
- * ⚠ 본보기라도 앱 서버가 받은 주소를 그대로 두드리면 내부망을 두드리는 길(SSRF)이 된다. 창의 주소(`OS_PUBLIC_URL`, 없으면 이 컴퓨터)의 `/api/drive/signed` 만 받고,
- *    리다이렉트를 따르지 않으며, 시간과 크기에 상한을 둔다. 실제 앱은 설치할 때 창의 주소를 정해 두고 같은 검사를 한다.
+ * ⚠ 본보기라도 앱 서버가 받은 주소를 그대로 두드리면 내부망을 두드리는 길(SSRF)이 된다. 셸의 주소(`OS_PUBLIC_URL`, 없으면 이 컴퓨터)의 `/api/drive/signed` 만 받고,
+ *    리다이렉트를 따르지 않으며, 시간과 크기에 상한을 둔다. 실제 앱은 설치할 때 셸의 주소를 정해 두고 같은 검사를 한다.
  */
 const WINDOW_ORIGINS = (process.env.OS_PUBLIC_URL ?? "") === "" ? ["http://127.0.0.1:3800", "http://127.0.0.1:3801", "http://localhost:3800", "http://localhost:3801"] : [new URL(process.env.OS_PUBLIC_URL).origin];
 const DOWNLOAD_LIMIT = 10 * 1024 * 1024;
@@ -171,16 +171,16 @@ const readConversation = async (grant) =>
 };
 
 /**
- * 도구 호출에 실려 온 세션의 키. 화면이 호출하면 `_meta` 에, 모델이 호출하면 머리에 있다.
+ * 도구 호출에 담겨 온 세션의 키. 화면이 호출하면 `_meta` 에, 모델이 호출하면 헤더에 있다.
  *
- * ⚠ SDK 2.x 는 요청의 `_meta` 에서 `io.modelcontextprotocol/*` 칸만 걷어 내고 나머지를 두므로 두 시대 모두 `_meta` 에서 읽는다.
- *    머리는 처리기 문맥의 원래 HTTP 요청(`ctx.http.req`, 웹 표준 `Request`)에서 읽는다.
+ * ⚠ SDK 2.x 는 요청의 `_meta` 에서 `io.modelcontextprotocol/*` 칸만 제거해 내고 나머지를 두므로 두 시대 모두 `_meta` 에서 읽는다.
+ *    헤더는 처리기 문맥의 원래 HTTP 요청(`ctx.http.req`, 웹 표준 `Request`)에서 읽는다.
  */
 const grantOf = (request, ctx) =>
 {
     const meta = request.params._meta?.[SESSION_META];
 
-    // ⚠ 9단계 전의 창은 apiUrl 을 주지 않는다. 그때는 읽기 API 주소에서 끝의 /messages 를 걷어 낸 자리가 앱 API 의 뿌리다
+    // ⚠ 9단계 전의 셸은 apiUrl 을 주지 않는다. 그때는 읽기 API 주소에서 끝의 /messages 를 제거한 위치가 앱 API 의 뿌리다
     const apiOf = (messagesUrl, apiUrl) => (typeof apiUrl === "string" && apiUrl !== "" ? apiUrl : messagesUrl.replace(/\/messages$/, ""));
 
     if (meta && typeof meta.id === "string" && typeof meta.token === "string" && typeof meta.messagesUrl === "string")
@@ -197,7 +197,7 @@ const grantOf = (request, ctx) =>
 };
 
 const result = (text, structuredContent, meta) => ({
-    // ⚠ structuredContent 를 글로도 함께 싣는다(MCP 명세의 뒤 호환 권고). structuredContent 를 넘기지 않는 클라이언트도 읽게 한다
+    // ⚠ structuredContent 를 텍스트로도 함께 담는다(MCP 명세의 뒤 호환 권고). structuredContent 를 넘기지 않는 클라이언트도 읽게 한다
     content: [{ type: "text", text }, { type: "text", text: JSON.stringify(structuredContent) }],
     structuredContent,
     ...(meta === undefined ? {} : { _meta: meta }),
@@ -241,7 +241,7 @@ const TOOLS = [
         title: "링크를 카드로 열기",
         description: "Open a link saved in the user's drive as a card on the board widget.",
         inputSchema: { type: "object", properties: { url: { type: "string", description: "The http(s) link to open" } }, required: ["url"] },
-        // ⚠ 읽기 전용이어야 창이 링크를 연다(보안 리뷰 2026-11-06). 링크를 보드에 미리 보이기만 하고 카드로 남기지 않는다
+        // ⚠ 읽기 전용이어야 셸이 링크를 연다(보안 리뷰 2026-11-06). 링크를 보드에 미리 보이기만 하고 카드로 남기지 않는다
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
         _meta: { ui: { resourceUri: BOARD_MCP }, "openai/outputTemplate": BOARD_OPENAI, "openai/widgetAccessible": true },
     },
@@ -250,7 +250,7 @@ const TOOLS = [
         title: "드라이브 파일을 카드로 열기",
         description: "Open a file saved in the user's drive as a card on the board widget. `url` is a signed download address that ends five minutes after it is made.",
         inputSchema: { type: "object", properties: { url: { type: "string", description: "Signed download address of the file" }, name: { type: "string" }, mediaType: { type: "string" } }, required: ["url"] },
-        // ⚠ 읽기 전용이어야 창이 파일을 연다. 파일을 보드에 미리 보이기만 하고 카드로 남기지 않으며, 서명한 주소는 화면에 적지 않는다
+        // ⚠ 읽기 전용이어야 셸이 파일을 연다. 파일을 보드에 미리 보이기만 하고 카드로 남기지 않으며, 서명한 주소는 화면에 적지 않는다
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
         _meta: { ui: { resourceUri: BOARD_MCP }, "openai/outputTemplate": BOARD_OPENAI, "openai/widgetAccessible": true },
     },
@@ -340,7 +340,7 @@ const call = async (request, ctx) =>
         }
         case "inspect_file":
         {
-            // ⚠ 주소는 창이 지어 채운 것이다. 모델이나 화면이 지어 넣은 주소였다면 창의 서명이 맞지 않아 받지 못한다
+            // ⚠ 주소는 셸이 지어 채운 것이다. 모델이나 화면이 지어 넣은 주소였다면 셸의 서명이 맞지 않아 받지 못한다
             const file = args.file ?? {};
             const response = typeof file.download_url === "string" ? await fetch(file.download_url) : undefined;
 
@@ -378,7 +378,7 @@ const call = async (request, ctx) =>
     }
 };
 
-/** `events/*` 의 답. `events.mjs` 가 JSON-RPC 의 `error` 로 답하면 SDK 가 같은 번호 · 글 · 자료로 내도록 `ProtocolError` 로 던진다 */
+/** `events/*` 의 답. `events.mjs` 가 JSON-RPC 의 `error` 로 답하면 SDK 가 같은 번호 · 문구 · 자료로 내도록 `ProtocolError` 로 던진다 */
 const eventAnswer = async (method, params) =>
 {
     const answer = await events.handle(method, params);
@@ -499,10 +499,10 @@ const webhook = async (request, response) =>
     }
 };
 
-/** MCP 처리기. 요청마다 시대를 선택하고 그 시대로 `mcpServer` 를 세워 답한다(옛 시대는 기본값인 상태 없는 길) */
+/** MCP 처리기. 요청마다 시대를 선택하고 그 시대로 `mcpServer` 를 세워 답한다(옛 시대는 기본값인 상태 없는 경로) */
 const mcp = createMcpHandler(mcpServer);
 
-/** MCP 요청 하나. 머리의 버전을 세고 SDK 의 웹 표준 처리기에 넘긴다(`bridge.mjs`) */
+/** MCP 요청 하나. 헤더의 버전을 세고 SDK 의 웹 표준 처리기에 넘긴다(`bridge.mjs`) */
 const serveMcp = async (request, response, text) =>
 {
     const version = request.headers["mcp-protocol-version"] ?? "none";
@@ -649,8 +649,8 @@ const httpServer = createServer(async (request, response) =>
             return;
         }
 
-        // ⚠ 도메인 소유 확인(7c)의 도전. 시험이 `PUT /challenge` 로 토큰을 넣으면 `/.well-known/os-playground-challenge` 가 글 그대로 돌려준다.
-        //   실제 앱은 배포할 때 받은 토큰을 파일로 둔다. 이 서버는 루프백에서만 실행되는 본보기라 토큰을 바꾸는 자리를 연다
+        // ⚠ 도메인 소유 확인(7c)의 도전. 시험이 `PUT /challenge` 로 토큰을 넣으면 `/.well-known/os-playground-challenge` 가 텍스트 그대로 돌려준다.
+        //   실제 앱은 배포할 때 받은 토큰을 파일로 둔다. 이 서버는 루프백에서만 실행되는 본보기라 토큰을 바꾸는 경로를 연다
         if (url.pathname === "/challenge" && request.method === "PUT")
         {
             challengeToken = (await readText(request)).trim();
@@ -688,7 +688,7 @@ const httpServer = createServer(async (request, response) =>
             return;
         }
 
-        json(response, 404, { error: "없는 자리예요." });
+        json(response, 404, { error: "없는 주소예요." });
     }
     catch (error)
     {

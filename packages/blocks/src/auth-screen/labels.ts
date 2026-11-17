@@ -21,6 +21,6 @@ export const LOGIN_PANEL_LABELS: LoginPanelLabels = {
     },
 };
 
-/** 주소에 실려 온 값을 어휘로 좁힌다. 사람이 무엇이든 적을 수 있다 */
+/** 주소에 담겨 온 값을 어휘로 좁힌다. 사람이 무엇이든 적을 수 있다 */
 export const loginErrorOf = (value: unknown): "failed" | "credentials" | null =>
     value === "failed" || value === "credentials" ? value : null;

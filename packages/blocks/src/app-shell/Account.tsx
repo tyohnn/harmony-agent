@@ -19,7 +19,7 @@ import type { AppShellAccountProps, AppShellLabels } from "./types";
  * ⚠ **접힌 사이드바(아이콘만)에서는 얼굴만 선다.** 이름과 로그아웃은 좁은 띠에 들어가지 않아 띠 밖으로 삐져나온다.
  *    로그아웃은 사이드바를 펴면 다시 선다.
  *
- * ⚠ **기다리는 얼굴은 `loading` 이다.** 같은 줄에 이름 자리만 막대이고 단추는 꺼진 채 같은 자리에 선다. 값이 와도
+ * ⚠ **기다리는 얼굴은 `loading` 이다.** 같은 줄에 이름 위치만 막대이고 버튼은 꺼진 채 같은 위치에 선다. 값이 와도
  *    사이드바 발치가 움직이지 않는다.
  */
 const ROW = "flex items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0";

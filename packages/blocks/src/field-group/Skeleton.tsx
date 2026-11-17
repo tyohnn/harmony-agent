@@ -8,7 +8,7 @@ export interface FieldGroupSkeletonProps
     readonly className?: string;
 }
 
-/** 폼 구역이 오기 전의 자리. context 없이 선다 */
+/** 폼 구역이 오기 전의 영역. context 없이 선다 */
 export function FieldGroupSkeleton({ fields = 4, columns = 1, className }: FieldGroupSkeletonProps)
 {
     return (

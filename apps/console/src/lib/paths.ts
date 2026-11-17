@@ -1,7 +1,7 @@
 /**
  * 콘솔의 주소. 화면과 창구의 주소는 이 파일 한 곳에서 만든다.
  *
- * ⚠ 스토어의 화면(앱 상세 · 커넥터 상세)은 창(`apps/shell`)에 있다. 창의 주소는 `NEXT_PUBLIC_SHELL_URL`(기본 `http://localhost:3800`)이고
+ * ⚠ 스토어의 화면(앱 상세 · 커넥터 상세)은 셸(`apps/shell`)에 있다. 셸의 주소는 `NEXT_PUBLIC_SHELL_URL`(기본 `http://localhost:3800`)이고
  *    빌드할 때 읽힌다.
  */
 const enc = encodeURIComponent;
@@ -21,7 +21,7 @@ export const paths = {
     logoutApi: (): string => "/api/auth/logout",
     meApi: (): string => "/api/me",
 
-    /** 내 앱(묶음 업로드와 버전) */
+    /** 내 앱(패키지 업로드와 버전) */
     apps: (): string => "/apps",
     /** 앱 하나의 대시보드(7d-2)와 그 아래 화면들 */
     app: (appId: string): string => `/apps/${enc(appId)}`,
@@ -34,10 +34,10 @@ export const paths = {
     submission: (id: string): string => `/submissions/${enc(id)}`,
     submitVersion: (versionId: string): string => `/versions/${enc(versionId)}/submit`,
 
-    /** 창의 스토어 화면 */
+    /** 셸의 스토어 화면 */
     storeApp: (slug: string): string => `${SHELL}/apps/${enc(slug)}`,
     storeConnector: (slug: string): string => `${SHELL}/customize/connectors/${enc(slug)}`,
-    /** 창의 「앱 열기」(설치한 앱이면 첫 메시지를 채운 새 세션 열기 화면) */
+    /** 셸의 「앱 열기」(설치한 앱이면 첫 메시지를 채운 새 세션 열기 화면) */
     shellOpenApp: (appId: string, prompt: string): string => `${SHELL}/apps/open/${enc(appId)}?prompt=${enc(prompt)}`,
     shell: (): string => SHELL,
 

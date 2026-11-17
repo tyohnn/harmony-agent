@@ -13,7 +13,7 @@ export const TONES: ReadonlyArray<Tone> = ["neutral", "info", "success", "warnin
  * 옅은 바탕 + 진한 글자 한 쌍. 배지·칩처럼 자기 면을 가진 것이 읽는다.
  *
  * 프리미티브에 tone 변형이 없어 블록이 클래스로 덮는다. `packages/ui` 의 컴포넌트 원본을
- * 고치지 않는 것이 그 패키지의 규약이라, 색을 얹는 자리는 여기다.
+ * 고치지 않는 것이 그 패키지의 규약이라, 색을 얹는 위치는 여기다.
  */
 export const TONE_SURFACE: Record<Tone, string> = {
     neutral: "bg-muted text-muted-foreground",
@@ -24,7 +24,7 @@ export const TONE_SURFACE: Record<Tone, string> = {
 };
 
 /**
- * 글자와 아이콘만 색을 갖는 자리. 배너처럼 바탕이 card 인 것이 읽는다.
+ * 글자와 아이콘만 색을 갖는 위치. 배너처럼 바탕이 card 인 것이 읽는다.
  * Alert 의 destructive 규칙(바탕은 card, 글자만 색)을 나머지 tone 으로 넓힌 것이다.
  */
 export const TONE_TEXT: Record<Tone, string> = {
@@ -56,10 +56,10 @@ export const TONE_BORDER: Record<Tone, string> = {
 };
 
 /**
- * 색을 갖지 않은 글리프가 설 자리.
+ * 색을 갖지 않은 글리프가 설 위치.
  *
  * ⚠ **글리프의 색은 아이콘마다 고정이고 그 표는 블록이 갖지 않는다.** 어느 그림이 어느 색인지는
  * 도메인의 판단이라 호출부의 아이콘 정의가 들고 다닌다. 블록이 주는 것은 색을 말하지 않고 온
- * 글리프가 설 자리 하나다 — 이것이 없으면 본문 색으로 서서 제목보다 무거워진다.
+ * 글리프가 설 위치 하나다 — 이것이 없으면 본문 색으로 서서 제목보다 무거워진다.
  */
 export const GLYPH_COLOR = "text-muted-foreground";

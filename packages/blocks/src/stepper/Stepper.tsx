@@ -24,7 +24,7 @@ function resolveStatus(step: Step, index: number, current: number): StepStatus
  * 여러 단계로 나뉜 절차의 진행 표시.
  *
  * 끝난 단계는 아이콘, 나머지는 숫자다. 지금 단계의 강조는 primary 테두리와 굵기로 낸다 —
- * 프리미티브 Avatar 에 tone 변형이 없어 Figma 에서는 굵기로만 냈던 자리이고, 코드에서는
+ * 프리미티브 Avatar 에 tone 변형이 없어 Figma 에서는 굵기로만 냈던 부분이고, 코드에서는
  * 1층 primary 를 읽어 한 단계 더 잡아 준다.
  * 연결선은 선 조각이 없어 직접 그리며 두께는 surface/border-width 다.
  */

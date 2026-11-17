@@ -11,7 +11,7 @@ export interface WorkbenchSkeletonProps
 }
 
 /**
- * 2단 화면이 오기 전의 자리. context 없이 선다.
+ * 2단 화면이 오기 전의 영역. context 없이 선다.
  *
  * 폭을 인라인 style 로 주는 것은 Tailwind 가 빌드 때 클래스를 만들기 때문이다.
  * 호출부가 넘긴 수로는 임의값 클래스가 생성되지 않는다.

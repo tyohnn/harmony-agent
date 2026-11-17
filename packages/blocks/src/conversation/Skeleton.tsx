@@ -9,10 +9,10 @@ export interface ConversationSkeletonProps
 }
 
 /**
- * 대화가 오기 전의 자리. context 없이 선다.
+ * 대화가 오기 전의 영역. context 없이 선다.
  *
- * 줄을 번갈아 좌우로 두는 것은 기다리는 동안에도 이 자리가 대화라는 것을 알리기 위해서다. 한쪽으로만
- * 쌓으면 목록을 기다리는 자리와 구분되지 않는다.
+ * 줄을 번갈아 좌우로 두는 것은 기다리는 동안에도 이 영역이 대화라는 것을 알리기 위해서다. 한쪽으로만
+ * 쌓으면 목록을 기다리는 영역과 구분되지 않는다.
  */
 export function ConversationSkeleton({ turns = 3, className }: ConversationSkeletonProps)
 {

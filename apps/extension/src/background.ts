@@ -2,12 +2,12 @@ import { axNodesOf, pageOfSnapshot, snapshotText, TabRefs } from "./snapshot";
 
 /**
  * 확장의 서비스 워커(2026-11-09, `docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
- * 창의 `/api/browser-links/commands` 에 잇기 키로 긴 폴링을 걸어 명령을 꺼내고, 「OS Playground」 탭 패키지의 탭에서 한 뒤 답한다.
+ * 셸의 `/api/browser-links/commands` 에 잇기 키로 긴 폴링을 걸어 명령을 꺼내고, 「OS Playground」 탭 그룹의 탭에서 한 뒤 답한다.
  *
- * ⚠ **묶음 밖의 탭은 다루지 않는다.** 명령은 늘 묶음 안의 탭에서만 하고, 사람의 다른 탭은 읽지도 누르지도 않는다.
- * ⚠ 쪽의 글은 `chrome.debugger`(CDP)의 접근성 트리로 읽는다. 붙은 탭 위에 Chrome 이 「디버깅 중」 띠를 띄우고, 그것이 지금 에이전트가 움직인다는 표시가 된다.
+ * ⚠ **그룹 밖의 탭은 다루지 않는다.** 명령은 항상 그룹 안의 탭에서만 하고, 사람의 다른 탭은 읽지도 누르지도 않는다.
+ * ⚠ 페이지의 텍스트는 `chrome.debugger`(CDP)의 접근성 트리로 읽는다. 붙은 탭 위에 Chrome 이 「디버깅 중」 띠를 표시하고, 그것이 지금 에이전트가 움직인다는 표시가 된다.
  * ⚠ 서비스 워커는 쉬면 잠든다. `chrome.alarms` 가 30초마다 실행해 끊긴 폴링을 다시 건다.
- * ⚠ 키는 `chrome.storage.local` 에만 두고 창의 주소 말고 어디에도 보내지 않는다.
+ * ⚠ 키는 `chrome.storage.local` 에만 두고 셸의 주소 말고 어디에도 보내지 않는다.
  */
 const GROUP_TITLE = "OS Playground";
 const POLL_WAIT_MS = 25_000;
@@ -48,8 +48,8 @@ const settings = async (): Promise<Settings | undefined> =>
 };
 
 /**
- * 이 확장이 만든 패키지의 번호. 제목으로 찾지 않는다(보안 리뷰 2026-11-09): 사람이 같은 이름의 묶음을 만들어도 그 탭은 다루지 않는다.
- * 브라우저를 다시 열면 묶음 번호가 바뀌므로 `storage.session` 에 둔다.
+ * 이 확장이 만든 그룹의 번호. 제목으로 찾지 않는다(보안 리뷰 2026-11-09): 사람이 같은 이름의 그룹을 만들어도 그 탭은 다루지 않는다.
+ * 브라우저를 다시 열면 그룹 번호가 바뀌므로 `storage.session` 에 둔다.
  */
 const ownGroup = async (): Promise<number | undefined> =>
 {
@@ -64,7 +64,7 @@ const ownGroup = async (): Promise<number | undefined> =>
     return (await chrome.tabGroups.get(groupId).catch(() => undefined)) === undefined ? undefined : groupId;
 };
 
-/** 이 확장이 만든 묶음 안의 탭. 묶음이 없으면 빈 목록이다 */
+/** 이 확장이 만든 그룹 안의 탭. 그룹이 없으면 빈 목록이다 */
 const groupTabs = async (): Promise<ReadonlyArray<chrome.tabs.Tab>> =>
 {
     const groupId = await ownGroup();
@@ -164,7 +164,7 @@ const snapshot = async (input: Result): Promise<Result> =>
 
     lastRefs.set(tab.id, read.refs);
 
-    // ⚠ 쪽 전체를 보내지 않고 서버가 준 한도 안에서 나눠 보낸다. 아주 긴 쪽은 답의 상한(1MB)도 넘는다
+    // ⚠ 페이지 전체를 보내지 않고 서버가 준 한도 안에서 나눠 보낸다. 아주 긴 페이지는 답의 상한(1MB)도 넘는다
     const page = pageOfSnapshot(read.text, {
         ...(typeof input.offset === "number" ? { offset: input.offset } : {}),
         ...(typeof input.find === "string" ? { find: input.find } : {}),
@@ -215,7 +215,7 @@ const type = async (input: Result): Promise<Result> =>
         return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` }; // ux-writing: 모델이 읽는 도구의 답이다. ref 와 호출할 도구의 이름이 다음 걸음이다
     }
 
-    // ⚠ 글은 키를 하나씩 보내지 않고 Input.insertText 로 넣는다. 한글 조합을 거치지 않아도 그대로 들어간다
+    // ⚠ 텍스트는 키를 하나씩 보내지 않고 Input.insertText 로 넣는다. 한글 조합을 거치지 않아도 그대로 들어간다
     await cdp(tab.id, "Runtime.callFunctionOn", { objectId, functionDeclaration: "function() { this.focus(); if ('select' in this) { this.select(); } }" });
     await cdp(tab.id, "Input.insertText", { text: typeof input.text === "string" ? input.text : "" });
 
@@ -332,7 +332,7 @@ const poll = async (): Promise<void> =>
     }
     catch
     {
-        // 창에 연결하지 못했다. 다음 알람이 다시 건다
+        // 셸에 연결하지 못했다. 다음 알람이 다시 건다
     }
     finally
     {

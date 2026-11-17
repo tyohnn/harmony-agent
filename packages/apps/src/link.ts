@@ -4,9 +4,9 @@ import { Option, Schema } from "effect";
  * 드라이브의 링크 파일과, 앱이 열 수 있는 주소(2026-11-06, `docs/decisions/2026-11-06-드라이브의-링크는-앱의-화면으로-열고-앱이-없으면-창-안에서-연다.md`).
  *
  * ⚠ **링크는 드라이브 파일이다.** 내용은 `{ url, title? }` JSON 이고 확장자는 `.link`, 형식은 `LINK_MEDIA_TYPE` 하나다. 그래서 버전 · 쓴 이 · 공유 ·
- *    청중의 판정이 드라이브 그대로 걸린다. 이 파일은 그 글을 읽고 쓰는 규칙만 둔다. 주소는 http · https 만 받고 아이디 · 비밀번호를 담은 주소는 받지 않는다.
+ *    청중의 판정이 드라이브 그대로 걸린다. 이 파일은 그 텍스트를 읽고 쓰는 규칙만 둔다. 주소는 http · https 만 받고 아이디 · 비밀번호를 담은 주소는 받지 않는다.
  * ⚠ **앱은 매니페스트의 `opens` 에 열 수 있는 주소의 패턴과 그 화면을 세우는 도구를 적는다.** 패턴은 스킴 · 호스트 · 경로이고, 와일드카드는 호스트 맨 앞의
- *    `*.`(그 아래 이름만)과 경로의 `*` 둘뿐이다. 쿼리와 조각은 견주지 않는다. 포트를 적지 않은 패턴은 그 스킴의 기본 포트만 덮는다.
+ *    `*.`(그 아래 이름만)과 경로의 `*` 둘뿐이다. 쿼리와 조각은 비교하지 않는다. 포트를 적지 않은 패턴은 그 스킴의 기본 포트만 덮는다.
  * ⚠ 열 수 있는 앱은 사람이 설치할 때 「드라이브 링크 열기」(`drive.open`)에 동의한 앱뿐이다. 판정은 열 때마다 지금 가진 권한으로 한다(커널이 동의를 다시 읽어 넘긴다).
  * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 한 줄이다(`linkPreferenceKey`). 패턴은 앱의 버전마다 바뀔 수 있어 키로 삼지 않는다.
  * ⚠ **링크가 아닌 드라이브 파일도 `opens` 의 `mediaTypes` 로 연다**(2026-11-06). 앱은 파일의 서명한 다운로드 주소를 받고, 기억의 키는 사람 × 형식이다(`mediaPreferenceKey`).
@@ -47,7 +47,7 @@ const parseUrl = (value: string): URL | undefined =>
 
 const web = (url: URL): boolean => url.protocol === "https:" || url.protocol === "http:";
 
-/** 링크 하나를 검사한다. 주소를 정준 꼴로 바꾸고 제목의 앞뒤 빈칸을 걷는다 */
+/** 링크 하나를 검사한다. 주소를 정준 꼴로 바꾸고 제목의 앞뒤 빈칸을 제거한다 */
 export const checkLink = (given: { readonly url: string; readonly title?: string }): LinkRead =>
 {
     const url = given.url.length > LINK_URL_LIMIT ? undefined : parseUrl(given.url.trim());
@@ -72,7 +72,7 @@ export const checkLink = (given: { readonly url: string; readonly title?: string
     return { ok: true, link: { url: url.href, ...(title === "" ? {} : { title }) } };
 };
 
-/** 링크 파일의 글을 읽는다 */
+/** 링크 파일의 텍스트를 읽는다 */
 export const readLink = (text: string): LinkRead =>
 {
     const body = decodeBody(text);
@@ -80,7 +80,7 @@ export const readLink = (text: string): LinkRead =>
     return Option.isNone(body) ? { ok: false, reason: "링크 파일의 형식이 맞지 않아요. 주소를 다시 확인해 주세요." } : checkLink(body.value);
 };
 
-/** 링크 파일에 쓸 글 */
+/** 링크 파일에 쓸 텍스트 */
 export const linkText = (link: DriveLink): string => `${JSON.stringify({ url: link.url, ...(link.title === undefined ? {} : { title: link.title }) }, null, 2)}\n`;
 
 const plain = (mediaType: string): string => (mediaType.split(";")[0] ?? "").trim().toLowerCase();
@@ -258,7 +258,7 @@ const MEDIA_PATTERN = /^([a-z0-9][a-z0-9.+-]*)\/(\*|[a-z0-9][a-z0-9.+-]*)$/;
 /** 매니페스트가 적어도 되는 형식의 패턴인가. 정확한 형식이나 `종류/*` 만 받고 `*` / `*` 은 받지 않는다 */
 export const validMediaPattern = (pattern: string): boolean => MEDIA_PATTERN.test(pattern);
 
-/** 파일의 형식이 패턴에 맞는가. 형식의 `;charset=…` 같은 덧붙임은 보지 않고 대소문자도 가리지 않는다 */
+/** 파일의 형식이 패턴에 맞는가. 형식의 `;charset=…` 같은 부가 정보는 보지 않고 대소문자도 가리지 않는다 */
 export const matchesMediaPattern = (pattern: string, mediaType: string): boolean =>
 {
     const rule = MEDIA_PATTERN.exec(pattern);

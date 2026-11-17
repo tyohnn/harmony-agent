@@ -5,11 +5,11 @@ import { SAMPLE_APP_URL, SHELL_URL } from "./ports";
 
 /**
  * 개발자 콘솔의 길(7c → 7d-1). 개발자가 콘솔에서 커넥터를 등록해 도메인을 확인하고, 패키지 ZIP 을 올려 버전을 내고, 심사자가 콘솔에서 승인하면
- * 게시해서, 사람이 창의 스토어에서 설치하고 딥링크 「앱 열기」로 첫 메시지를 채운 세션 열기 화면까지 간다.
+ * 게시해서, 사람이 셸의 스토어에서 설치하고 딥링크 「앱 열기」로 첫 메시지를 채운 세션 열기 화면까지 간다.
  *
  * ⚠ DB 는 실행마다 쌓인다. 앱 번호와 커넥터의 주소는 실행마다 새로 짓는다. 세션은 열지 않는다(재생 모드는 녹화에 없는 말로 세션을 열지 못한다).
  * ⚠ 패키지의 서버 주소는 등록한 커넥터의 주소와 같아야 제출의 검사(커넥터 · 도메인 · 서버 · 도구 주석)를 지난다.
- * ⚠ 본보기 앱은 `PUT /challenge` 로 넣은 토큰을 `/.well-known/os-playground-challenge` 로 돌려준다(시험용 자리).
+ * ⚠ 본보기 앱은 `PUT /challenge` 로 넣은 토큰을 `/.well-known/os-playground-challenge` 로 돌려준다(시험용).
  * ⚠ 본보기 앱의 도전 토큰은 서버 하나에 하나뿐이다. 토큰은 커넥터 주소마다 다르므로 도메인 확인이 있는 시험끼리 나란히 실행되면 서로의 토큰을 덮는다. 그래서 이 파일은 차례로 실행한다.
  */
 test.describe.configure({ mode: "serial" });
@@ -69,7 +69,7 @@ const verifiedConnector = async (page: Page, url: string, name: string, slug: st
     await expect(row).toContainText("도메인 확인됨");
 };
 
-test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 게시하면, 창의 스토어에서 설치하고 딥링크로 연다", async ({ page }) =>
+test("개발자가 콘솔에서 패키지를 올려 내고, 심사자가 승인해 게시하면, 셸의 스토어에서 설치하고 딥링크로 연다", async ({ page }) =>
 {
     test.setTimeout(150_000);
 
@@ -243,7 +243,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.goto(`/apps/${appId}/playground`);
     await expect(page.getByLabel("첫 메시지")).toHaveValue("할 일 카드 보여 줘");
     await page.getByLabel("첫 메시지").fill("카드 보여 줘");
-    await page.getByRole("button", { name: "창에서 써 보기" }).click();
+    await page.getByRole("button", { name: "셸에서 써 보기" }).click();
     await expect(page).toHaveURL(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
     await expect(page.getByLabel("첫 메시지")).toHaveValue("카드 보여 줘");
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
@@ -268,7 +268,7 @@ test("검사에 걸린 패키지는 버전이 서지 않고 고칠 곳을 모두
     await expect(issues).toContainText("1.2.3 모양의 버전을 적어 주세요.");
 });
 
-test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인을 확인하면, 창의 스토어에서 조직에 설치해 설치한 앱에 선다", async ({ page }) =>
+test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인을 확인하면, 셸의 스토어에서 조직에 설치해 설치한 앱에 선다", async ({ page }) =>
 {
     const tag = Math.random().toString(36).slice(2, 8);
     const slug = `cards-${tag}`;

@@ -8,10 +8,10 @@ import type { Connector, ConnectorAuth, UrlVariable } from "./connector";
  *    `docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md` 와 앱 스토어 계획의 카탈로그 표가 근거다. 확인하지
  *    못한 서비스(피그마 · 허브스팟 · 아틀라시안 · 세일즈포스)는 넣지 않는다.
  * ⚠ 깃허브는 동적 등록이 없다. 운영이 만든 OAuth 앱의 번호를 `GITHUB_OAUTH_CLIENT_ID` 로 넣은 서버에서만 연결하기가 선다. 번호가 없으면 키 넣기만 된다.
- * ⚠ 줄의 번호는 `conn_<슬러그>` 로 늘 같다. 슬러그는 설치한 앱의 번호라 바꾸지 않는다.
- * ⚠ **로고는 [svgl](https://svgl.app) 에서 받은 그대로다**(`https://api.svgl.app?search=<이름>`, 2026-11-06). 파일은 창의
+ * ⚠ 줄의 번호는 `conn_<슬러그>` 로 항상 같다. 슬러그는 설치한 앱의 번호라 바꾸지 않는다.
+ * ⚠ **로고는 [svgl](https://svgl.app) 에서 받은 그대로다**(`https://api.svgl.app?search=<이름>`, 2026-11-06). 파일은 셸의
  *    `apps/shell/public/connector-logos/` 에 두고 손대지 않는다. svgl 의 원본은 `library/<이름>.svg` 이고, 밝은 버전과 어두운 버전이 나뉜
- *    서비스는 밝은 버전(`github_light`)을 받는다. 화면은 로고를 늘 흰 타일에 올린다. 센트리처럼 svgl 에 어두운 색 한 버전만 있는 로고도 어두운
+ *    서비스는 밝은 버전(`github_light`)을 받는다. 화면은 로고를 항상 흰 타일에 올린다. 센트리처럼 svgl 에 어두운 색 한 버전만 있는 로고도 어두운
  *    화면에서 보이게 하려는 것이다. 로고는 각 회사의 상표다. 새 서비스를 더하면 같은 방법으로 받아 `logo` 를 적고, svgl 에 없으면 로고 없이
  *    둔다(화면은 이름의 첫 글자를 보인다).
  */
@@ -29,7 +29,7 @@ export interface CatalogEntry
     /**
      * 상세 화면 본문의 소개와 주요 기능. 줄마다 그 서비스의 문서에서 확인한 것만 적고, 확인하지 못했으면 비운다(상세는 한 줄 설명으로 대신한다).
      * ⚠ DB 의 표에는 이 칸이 없다(`catalogConnector` 가 옮기지 않는다). 화면은 슬러그로 카탈로그를 찾아 읽는다(`catalogDetails`). 칸을 늘리면 마이그레이션이 필요해
-     *    그러지 않았다. 카탈로그가 코드라 배포와 함께 바뀌고, 운영 소유 커넥터는 슬러그가 늘 같다.
+     *    그러지 않았다. 카탈로그가 코드라 배포와 함께 바뀌고, 운영 소유 커넥터는 슬러그가 항상 같다.
      */
     readonly details?: ConnectorDetails;
 }
@@ -133,7 +133,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         docsUrl: "https://docs.stripe.com/mcp",
         logo: logo("stripe"),
         details: {
-            intro: "Stripe MCP 서버는 AI 에이전트가 Stripe API를 쓰고 문서와 지원 글 같은 Stripe 지식 베이스를 검색하는 도구를 줘요.",
+            intro: "Stripe MCP 서버는 AI 에이전트가 Stripe API를 쓰고 문서와 지원 자료 같은 Stripe 지식 베이스를 검색하는 도구를 줘요.",
             features: [
                 { title: "API 검색과 호출", text: "Stripe API 메서드를 검색하고, 읽는 메서드와 쓰는 메서드를 호출해요." },
                 { title: "계정 정보", text: "내 Stripe 계정 정보를 가져와요." },

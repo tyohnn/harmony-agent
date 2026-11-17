@@ -16,7 +16,7 @@ import { json, read, send } from "@/lib/request";
 import { DevBundleView, SUBMISSION_STATUS, type VersionView } from "@/lib/store";
 
 /**
- * 콘솔 › 내 앱(7c-2). 패키지 ZIP 을 올리고, 버전마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 묶음이면 스토어에 게시됨을 적는다.
+ * 콘솔 › 내 앱(7c-2). 패키지 ZIP 을 올리고, 버전마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 패키지이면 스토어에 게시됨을 적는다.
  *
  * ⚠ 같은 ZIP 을 다시 업로드하면 같은 버전이다. 고쳤으면 `plugin.json` 의 버전을 올려 새 ZIP 을 올린다.
  * ⚠ 검사에 걸린 ZIP 은 버전이 서지 않고 고칠 곳이 모두 선다.

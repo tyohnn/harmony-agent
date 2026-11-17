@@ -61,7 +61,7 @@ describe("도구의 인증 방식(securitySchemes)", () =>
 
 describe("도구 결과의 도전(mcp/www_authenticate)", () =>
 {
-    it("오류 결과의 _meta 에 실린 WWW-Authenticate 도전(글 하나나 배열)에서 첫 Bearer 도전을 읽는다", () =>
+    it("오류 결과의 _meta 에 담긴 WWW-Authenticate 도전(텍스트 하나나 배열)에서 첫 Bearer 도전을 읽는다", () =>
     {
         const challenge = "Bearer resource_metadata=\"https://app.example/.well-known/oauth-protected-resource\", error=\"insufficient_scope\", error_description=\"You need to login to continue\", scope=\"files:read\"";
 
@@ -74,7 +74,7 @@ describe("도구 결과의 도전(mcp/www_authenticate)", () =>
         expect(resultChallenge({ isError: true, _meta: { "mcp/www_authenticate": "Bearer error=\"invalid_token\"" } })).toEqual({ error: "invalid_token" });
     });
 
-    it("오류가 아닌 결과와 Bearer 가 없는 도전은 OAuth 를 띄우지 않는다", () =>
+    it("오류가 아닌 결과와 Bearer 가 없는 도전은 OAuth 를 실행하지 않는다", () =>
     {
         expect(resultChallenge({ content: [], _meta: { "mcp/www_authenticate": "Bearer error=\"invalid_token\"" } })).toBeUndefined();
         expect(resultChallenge({ isError: true, _meta: { "mcp/www_authenticate": ["Basic realm=\"x\""] } })).toBeUndefined();
@@ -93,7 +93,7 @@ describe("화면 하나의 번호(openai/widgetSessionId)", () =>
 
     it("결과가 객체가 아니면 그대로 돌려준다", () =>
     {
-        expect(withWidgetSession("글", "ws_1")).toBe("글");
+        expect(withWidgetSession("텍스트", "ws_1")).toBe("텍스트");
     });
 });
 
@@ -126,9 +126,9 @@ describe("연결한 계정(openai/profile)", () =>
     });
 });
 
-describe("도구 호출에 싣는 힌트", () =>
+describe("도구 호출에 담는 힌트", () =>
 {
-    it("가명 · 세션 · 지역을 openai/ 이름의 _meta 칸으로 옮기고, 없는 값은 싣지 않는다", () =>
+    it("가명 · 세션 · 지역을 openai/ 이름의 _meta 칸으로 옮기고, 없는 값은 담지 않는다", () =>
     {
         expect(callHints({ subject: "s1", organization: "o1", session: "c1", userLocation: { timezone: "Asia/Seoul", country: "KR" } })).toEqual({
             "openai/subject": "s1",
@@ -139,7 +139,7 @@ describe("도구 호출에 싣는 힌트", () =>
         expect(callHints({ subject: "s1" })).toEqual({ "openai/subject": "s1" });
     });
 
-    it("사람의 지역은 좌표 없이 시간대와 locale 의 나라만 싣는다", () =>
+    it("사람의 지역은 좌표 없이 시간대와 locale 의 나라만 담는다", () =>
     {
         expect(userLocationOf("ko-KR", "Asia/Seoul")).toEqual({ timezone: "Asia/Seoul", country: "KR" });
         expect(userLocationOf("en", "Europe/Paris")).toEqual({ timezone: "Europe/Paris" });

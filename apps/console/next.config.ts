@@ -10,7 +10,7 @@ import type { NextConfig } from "next";
  * `OS_PLAYGROUND_ENV_FILE` 로 바꾼다)의 값을 비어 있는 변수에만 채운다. 셸의 값 · 이 앱의 `.env.local` 이 먼저다.
  *
  * ⚠ 개발에서만 읽는다. 프로덕션 빌드(e2e 의 `next start` · 배포)는 이 파일을 보지 않는다.
- * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 창(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
+ * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 셸(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
  */
 const sharedEnvFile = (process.env.OS_PLAYGROUND_ENV_FILE ?? "") === "" ? join(homedir(), ".config", "os-playground", ".env") : (process.env.OS_PLAYGROUND_ENV_FILE ?? "");
 
@@ -26,9 +26,9 @@ if (process.env.NODE_ENV !== "production" && existsSync(sharedEnvFile))
 }
 
 /**
- * 개발자 콘솔(7d). 창(`apps/shell`)과 같은 커널 · DB 를 쓰고 같은 로그인 쿠키를 읽는다.
+ * 개발자 콘솔(7d). 셸(`apps/shell`)과 같은 커널 · DB 를 쓰고 같은 로그인 쿠키를 읽는다.
  *
- * ⚠ 앱 화면의 샌드박스 프록시는 두지 않는다. 대화 안의 앱 화면은 창의 몫이다.
+ * ⚠ 앱 화면의 샌드박스 프록시는 두지 않는다. 대화 안의 앱 화면은 셸의 몫이다.
  */
 const nextConfig: NextConfig =
 {
@@ -44,7 +44,7 @@ const nextConfig: NextConfig =
         "@os-playground/store",
     ],
 
-    // ⚠ Agent SDK 와 pg 는 묶지 않는다(창의 `next.config.ts` 와 같은 이유)
+    // ⚠ Agent SDK 와 pg 는 묶지 않는다(셸의 `next.config.ts` 와 같은 이유)
     serverExternalPackages: ["@anthropic-ai/claude-agent-sdk", "pg"],
 
     cacheComponents: true,
@@ -55,7 +55,7 @@ const nextConfig: NextConfig =
     // ⚠ `next dev` 가 이 폴더의 CLAUDE.md 에 제 안내를 덧붙이지 않게 한다
     agentRules: false,
 
-    // ⚠ 창을 `127.0.0.1` 로 열면 dev 리소스(HMR)가 다른 출처로 막혀 화면이 hydrate 되지 않는다(로그인 단추가 반응하지 않는다). README 의 주소와 맞춘다
+    // ⚠ 셸을 `127.0.0.1` 로 열면 dev 리소스(HMR)가 다른 출처로 막혀 화면이 hydrate 되지 않는다(로그인 버튼이 반응하지 않는다). README 의 주소와 맞춘다
     allowedDevOrigins: ["127.0.0.1"],
 };
 

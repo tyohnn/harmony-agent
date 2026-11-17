@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ownsConnection, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
 
 /**
- * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
+ * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 텍스트는 화면에 나가지 않는다.
  */
 const SERVER = "https://mcp.example.com/mcp";
 
@@ -24,7 +24,7 @@ const connected: AppCredential = {
 
 describe("연결 상태", () =>
 {
-    it("토큰이 없거나 흐름만 시작했으면 연결하지 않은 것이고, 토큰이 있으면 연결됨이며 봉인한 글은 싣지 않는다", () =>
+    it("토큰이 없거나 흐름만 시작했으면 연결하지 않은 것이고, 토큰이 있으면 연결됨이며 봉인한 텍스트는 담지 않는다", () =>
     {
         expect(connectionView(undefined, SERVER)).toEqual({ state: "not-connected" });
         expect(connectionView({ ...connected, status: "pending", sealed: undefined, pending: "v1.x.y.z" }, SERVER)).toEqual({ state: "not-connected" });
@@ -49,7 +49,7 @@ describe("연결 상태", () =>
         expect(new Set([sealContext("t", "a", "tokens"), sealContext("t", "a", "pending"), sealContext("t", "b", "tokens"), sealContext("u", "a", "tokens")]).size).toBe(4);
     });
 
-    it("봉인의 문맥은 주인마다 다르고, 조직 공개 줄은 주인을 싣기 전의 문맥 그대로다", () =>
+    it("봉인의 문맥은 주인마다 다르고, 조직 공개 줄은 주인을 담기 전의 문맥 그대로다", () =>
     {
         expect(sealContext("t", "a", "tokens", "org")).toBe("os-playground/app-credential/t/a/tokens");
         expect(new Set([sealContext("t", "a", "tokens"), sealContext("t", "a", "tokens", "person:p1"), sealContext("t", "a", "tokens", "team:t1")]).size).toBe(3);
@@ -58,7 +58,7 @@ describe("연결 상태", () =>
 
 describe("범위가 모자란 도구(2026-11-06 에 다시 정함)", () =>
 {
-    it("범위가 모자라다는 답을 받아도 연결됨 그대로이고, 연결 상태에 모자란 범위와 막힌 도구의 이름을 싣는다", () =>
+    it("범위가 모자라다는 답을 받아도 연결됨 그대로이고, 연결 상태에 모자란 범위와 막힌 도구의 이름을 담는다", () =>
     {
         const noted = { ...connected, scope: "cards.read", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] };
 
@@ -117,7 +117,7 @@ describe("자격 증명의 주인", () =>
         expect(holderChain("org")).toEqual(["org"]);
     });
 
-    it("배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정을 먼저 보고, DM 에서는 에이전트 계정을 보지 않는다", () =>
+    it("배포가 채널 · 조직의 대화에서 호출하면 그 배포의 에이전트 계정을 먼저 보고, DM 에서는 에이전트 계정을 보지 않는다", () =>
     {
         expect(callChain("team:t1", "d1")).toEqual(["agent:d1", "team:t1", "org"]);
         expect(callChain("org", "d1")).toEqual(["agent:d1", "org"]);

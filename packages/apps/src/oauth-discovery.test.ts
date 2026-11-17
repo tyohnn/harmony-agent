@@ -45,7 +45,7 @@ describe("401 의 도전", () =>
         expect(parseBearerChallenge("Bearer resource_metadata=https://x.example/m, scope=a")).toEqual({ resourceMetadata: "https://x.example/m", scope: "a" });
     });
 
-    it("Bearer 가 없거나 머리가 없으면 도전이 없다", () =>
+    it("Bearer 가 없거나 헤더가 없으면 도전이 없다", () =>
     {
         expect(parseBearerChallenge("Basic realm=\"x\"")).toBeUndefined();
         expect(parseBearerChallenge(null)).toBeUndefined();
@@ -55,7 +55,7 @@ describe("401 의 도전", () =>
 
 describe("보호 자원 메타데이터", () =>
 {
-    it("머리가 준 주소가 있으면 그것 하나만 읽고, 없으면 경로를 끼운 주소 → 뿌리 주소 차례로 읽는다", () =>
+    it("헤더가 준 주소가 있으면 그것 하나만 읽고, 없으면 경로를 끼운 주소 → 뿌리 주소 차례로 읽는다", () =>
     {
         expect(protectedResourceMetadataUrls("https://example.com/public/mcp", "https://example.com/meta")).toEqual(["https://example.com/meta"]);
         expect(protectedResourceMetadataUrls("https://example.com/public/mcp")).toEqual([
@@ -65,7 +65,7 @@ describe("보호 자원 메타데이터", () =>
         expect(protectedResourceMetadataUrls("https://example.com/")).toEqual(["https://example.com/.well-known/oauth-protected-resource"]);
     });
 
-    it("머리가 준 주소가 https 도 루프백도 아니면 그 주소를 버리고 정해진 주소를 읽는다", () =>
+    it("헤더가 준 주소가 https 도 루프백도 아니면 그 주소를 버리고 정해진 주소를 읽는다", () =>
     {
         expect(protectedResourceMetadataUrls("https://example.com/mcp", "http://evil.example/meta")).toEqual([
             "https://example.com/.well-known/oauth-protected-resource/mcp",
@@ -98,7 +98,7 @@ describe("보호 자원 메타데이터", () =>
 
 describe("인가 서버 메타데이터", () =>
 {
-    it("issuer 에 경로가 있으면 OAuth(경로 끼움) → OIDC(경로 끼움) → OIDC(경로 덧붙임), 없으면 OAuth → OIDC 차례로 읽는다", () =>
+    it("issuer 에 경로가 있으면 OAuth(경로 끼움) → OIDC(경로 끼움) → OIDC(경로 추가), 없으면 OAuth → OIDC 차례로 읽는다", () =>
     {
         expect(authorizationServerMetadataUrls("https://auth.example.com/tenant1")).toEqual([
             "https://auth.example.com/.well-known/oauth-authorization-server/tenant1",
@@ -133,7 +133,7 @@ describe("인가 서버 메타데이터", () =>
         expect(secureUrl("https://x.example/a#b")).toBe(false);
     });
 
-    it("CIMD 를 받는지와 인가 응답에 iss 를 싣는지를 함께 읽는다", () =>
+    it("CIMD 를 받는지와 인가 응답에 iss 를 담는지를 함께 읽는다", () =>
     {
         expect(readAuthorizationServer({ ...AS, client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true }, AS.issuer)).toMatchObject({ ok: true, value: { clientIdMetadataDocument: true, issParameter: true } });
     });

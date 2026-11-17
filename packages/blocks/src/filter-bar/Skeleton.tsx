@@ -12,7 +12,7 @@ export interface FilterBarSkeletonProps
 }
 
 /**
- * 조건 띠가 오기 전의 자리. context 없이 선다.
+ * 조건 띠가 오기 전의 영역. context 없이 선다.
  *
  * ⚠ 배치를 함께 받는다. 격자로 그릴 화면에 띠 모양 스켈레톤을 세우면 다 불러온 순간
  *    조건 영역의 높이가 통째로 바뀌어 아래 목록이 뛴다.

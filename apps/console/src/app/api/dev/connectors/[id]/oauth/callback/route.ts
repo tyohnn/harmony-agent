@@ -8,7 +8,7 @@ import { asPerson } from "../../../../../_lib/kernel";
  *
  * 맺었으면 곧바로 다시 스캔해 돌아간 화면의 도구 표가 찬다.
  *
- * ⚠ 실패해도 화면으로 돌려보내고 `connector-connect=<이유>` 만 붙인다. 인가 서버가 보낸 `error_description` 은 싣지 않는다(창의 앱 콜백과 같다).
+ * ⚠ 실패해도 화면으로 돌려보내고 `connector-connect=<이유>` 만 붙인다. 인가 서버가 보낸 `error_description` 은 담지 않는다(셸의 앱 콜백과 같다).
  * ⚠ 이 주소는 개발자가 제 인가 서버에 적는 콜백이다. 커널의 `connectorCallbackUrl` 과 같아야 한다.
  */
 type Params = { params: Promise<{ id: string }> };

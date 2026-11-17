@@ -21,7 +21,7 @@ export interface AttachmentListProps
     readonly files: ReadonlyArray<AttachmentFile>;
     readonly header?: "none" | "count" | "count-download";
     readonly density?: "default" | "compact";
-    /** 줄 전체를 누르는 뜻. 안쪽 단추를 누른 것은 여기로 오지 않는다 */
+    /** 줄 전체를 누르는 뜻. 안쪽 버튼을 누른 것은 여기로 오지 않는다 */
     readonly onPress?: (file: AttachmentFile) => void;
     /** 지금 펴 둔 파일. 누른 줄이 어느 것인지 목록에 남아야 한다 */
     readonly selectedId?: string;

@@ -44,7 +44,7 @@ function summaryText(facet: FacetSpec, selected: ReadonlyArray<string>, text: Fi
  * 개가 되면 띠 한 줄이 넘쳐 이름과 값이 어디까지가 한 짝인지 읽히지 않기 때문이다.
  * ⚠ 기본은 `bar` 다 — 축을 늘렸다는 이유로 기존 화면의 모양이 바뀌면 안 된다.
  *
- * 패싯 하나하나는 `display` 로 늘 보이게(`pills`) 둘 수 있다. 그 줄은 배치와 무관하게
+ * 패싯 하나하나는 `display` 로 항상 보이게(`pills`) 둘 수 있다. 그 줄은 배치와 무관하게
  * 자기 줄을 통째로 쓴다 — 격자 칸에 넣으면 항목 여섯이 11rem 안에서 세로로 접힌다.
  */
 export function FilterBar({

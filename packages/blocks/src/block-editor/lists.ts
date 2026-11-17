@@ -20,14 +20,14 @@ const depthOf = (node: PmNode): number =>
 /**
  * 맞닿은 같은 종류 · 같은 깊이의 목록을 하나로 잇는다. 옮기거나 삭제한 뒤에 호출한다.
  *
- * ⚠ **잇지 않으면 다시 열 때 모양이 바뀐다.** 목록 둘을 따로 두어도 글로는 빈 줄 하나를 사이에 둔 목록이라, 다시 읽으면 하나가
+ * ⚠ **잇지 않으면 다시 열 때 모양이 바뀐다.** 목록 둘을 따로 두어도 텍스트로는 빈 줄 하나를 사이에 둔 목록이라, 다시 읽으면 하나가
  *    된다(글머리 · 번호). 그사이에는 목록 사이의 넓은 틈이 보여 노션의 한 목록과도 다르다.
  */
 export const joinAdjacentLists = (tr: Transform): void =>
 {
     const seams: Array<number> = [];
 
-    /** 한 노드의 자식 사이에서 이을 이음매를 찾는다. `start` 는 그 노드의 안쪽이 시작하는 자리다 */
+    /** 한 노드의 자식 사이에서 이을 이음매를 찾는다. `start` 는 그 노드의 안쪽이 시작하는 위치다 */
     const collect = (node: PmNode, start: number): void =>
     {
         let previous: PmNode | null = null;
@@ -54,7 +54,7 @@ export const joinAdjacentLists = (tr: Transform): void =>
         return !node.isTextblock;
     });
 
-    // 뒤의 이음매부터 이어야 앞의 자리가 어긋나지 않는다
+    // 뒤의 이음매부터 이어야 앞의 위치가 어긋나지 않는다
     for (const seam of seams.sort((a, b) => b - a))
     {
         if (canJoin(tr.doc, seam))
@@ -68,7 +68,7 @@ export const joinAdjacentLists = (tr: Transform): void =>
  * 커서가 든 목록 항목을 한 단계 내어 쓰되 항목의 종류를 지킨다(글머리 항목 안의 번호 항목은 밖에서도 번호다). 바깥 목록과 종류가
  * 같거나 안쪽 목록이 아니면 `null` 이고, 편집기의 기본 내어쓰기(`liftListItem`)가 맡는다.
  *
- * 항목은 바깥 항목 바로 뒤에 제 종류의 목록으로 선다. 바깥 목록의 가운데면 그 자리에서 바깥 목록을 둘로 가른다. 뒤 항목은 제자리에 남는다.
+ * 항목은 바깥 항목 바로 뒤에 제 종류의 목록으로 선다. 바깥 목록의 가운데면 그 위치에서 바깥 목록을 둘로 나눈다. 뒤 항목은 제자리에 남는다.
  * 기본 내어쓰기는 항목을 바깥 목록의 항목으로 바꿔서 번호가 글머리가 되었다(2026-10-09 사용자).
  */
 export const liftKeepingKind = (state: EditorState): Transaction | null =>
@@ -114,7 +114,7 @@ export const liftKeepingKind = (state: EditorState): Transaction | null =>
     }
     else
     {
-        // 바깥 항목 뒤에서 바깥 목록을 가르고, 가른 두 목록 사이(닫는 자리 하나 뒤)에 넣는다
+        // 바깥 항목 뒤에서 바깥 목록을 나누고, 나눈 두 목록 사이(닫는 위치 하나 뒤)에 넣는다
         const seam = tr.mapping.map(outerItemEnd);
 
         tr.split(seam);
@@ -163,7 +163,7 @@ export const sinkIntoPrevious = (state: EditorState): Transaction | null =>
     const item = $from.node(depth);
     const offset = $from.pos - $from.before(depth);
     const listStart = $from.before(depth - 1);
-    // 앞 목록의 마지막 항목 안쪽의 끝(항목과 목록의 닫는 자리 둘 앞)
+    // 앞 목록의 마지막 항목 안쪽의 끝(항목과 목록의 닫는 위치 둘 앞)
     const into = listStart - 2;
     const tr = state.tr;
 

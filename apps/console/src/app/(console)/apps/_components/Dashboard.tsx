@@ -18,7 +18,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * 앱 하나의 대시보드(7d-2). 설치한 조직들의 집계: 핵심 수 넷(설치한 조직 · 7일 활성 조직 · 기간의 도구 호출 · 실패율) → 날짜별 도구 호출 →
  * 도구별 사용량 → 버전별 설치.
  *
- * ⚠ **차트는 강조 하나다.** 성공은 회색(본문의 보조 글색), 실패는 위험 색이다. 이 차트의 일은 「실패가 언제 났나」라서 실패만 색을 갖는다
+ * ⚠ **차트는 강조 하나다.** 성공은 회색(본문의 보조 텍스트 색), 실패는 위험 색이다. 이 차트의 일은 「실패가 언제 났나」라서 실패만 색을 갖는다
  *    (dataviz 의 emphasis). 두 색은 밝은 · 어두운 버전 모두 카드 면에 3:1 을 넘는다. 색 말고도 범례 · 툴팁 · 표 보기로 읽힌다.
  * ⚠ 축은 하나다. 설치는 같은 축에 섞지 않고 표와 핵심 수로 낸다.
  * ⚠ 기간 선택(7 · 30 · 90일)는 차트들 위 한 줄에 둔다.
@@ -76,7 +76,7 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
         void read(AnalyticsView, paths.appAnalyticsApi(appId, days)).then((found) => setData(found ?? null));
     }, [appId, days]);
 
-    // ⚠ 기간 단추는 값과 상관없이 먼저 선다. 값을 기다리는 동안 화면 전체를 비우지 않는다
+    // ⚠ 기간 버튼은 값과 상관없이 먼저 선다. 값을 기다리는 동안 화면 전체를 비우지 않는다
     const periods = (
         <div role="group" aria-label="기간" className="flex items-center gap-1">
             {PERIODS.map((period) => (

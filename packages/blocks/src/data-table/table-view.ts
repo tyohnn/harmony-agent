@@ -39,7 +39,7 @@ export function createTableView(init: TableViewInit = {}): TableView
 }
 
 /**
- * URL 축과 사용자 설정 축으로 가른다.
+ * URL 축과 사용자 설정 축으로 나눈다.
  * 정렬·필터·검색·페이지는 공유 가능한 링크의 일부이고, 열 표시·순서·고정·너비·밀도는 개인 설정이다.
  * 선택·확장은 화면의 순간 상태라 어느 쪽에도 넣지 않는다.
  */

@@ -21,7 +21,7 @@ import { useConnectorActions } from "./useConnectorActions";
  * 「다시 연결」이 「MCP 서버 연결」 시트를 연다. 커넥터 등록부의 창구(목록 · 스캔 · 도메인 확인 · 등록)를 그대로 쓴다.
  *
  * ⚠ 패키지의 MCP 서버는 하나다(ChatGPT 와 같다). 선택지이 없어 서버 선택와 「MCP 키」(서버 이름) 칸은 두지 않는다.
- * ⚠ 스캔 · 도메인 확인 · 등록이 끝나면 제출의 검사도 다시 호출한다(`onChanged`). 발견한 것과 머리의 MCP 설정이 함께 바뀐다.
+ * ⚠ 스캔 · 도메인 확인 · 등록이 끝나면 제출의 검사도 다시 호출한다(`onChanged`). 발견한 것과 헤더의 MCP 설정이 함께 바뀐다.
  */
 interface McpTabProps
 {
@@ -32,7 +32,7 @@ interface McpTabProps
 }
 
 
-/** 커넥터를 읽는 동안 배지가 설 자리. 같은 높이로 비워 두어 값이 와도 줄이 움직이지 않는다 */
+/** 커넥터를 읽는 동안 배지가 설 영역. 같은 높이로 비워 두어 값이 와도 줄이 움직이지 않는다 */
 function BadgeSlot()
 {
     return <span aria-hidden className="inline-block h-5 w-16 rounded-full bg-muted" />;

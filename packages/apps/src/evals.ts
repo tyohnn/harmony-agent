@@ -3,12 +3,12 @@ import { Option, Schema } from "effect";
 import type { TestCase } from "./submission";
 
 /**
- * 콘솔의 평가(7d-4). 개발자가 앱마다 평가 세트를 두고, 버전 하나에 돌려 이전 실행과 견준다.
+ * 콘솔의 평가(7d-4). 개발자가 앱마다 평가 세트를 두고, 버전 하나에 돌려 이전 실행과 비교한다.
  *
  * ⚠ **자동 판정은 도구로만 한다.** 성공 케이스는 기대한 도구를 모두 호출했고 그 앱의 도구가 하나도 실패하지 않았으면 통과, 실패 케이스(앱이
  *    호출되지 말아야 할 프롬프트)는 그 앱의 도구를 하나도 호출하지 않았으면 통과다. 「보여야 할 것」은 사람이 답과 나란히 읽고 판단한다.
  * ⚠ 케이스의 출처는 셋이다. 제출의 테스트 케이스(성공 5 · 실패 3) · 공유된 세션에서 선택한 말 · 손으로 적은 것.
- * ⚠ 평가 세트와 실행은 패키지의 것이고 조직의 경계를 건너는 전역 표다. 공유된 세션에서 선택한 말은 가명이 된 글 그대로 담긴다.
+ * ⚠ 평가 세트와 실행은 패키지의 것이고 조직의 경계를 건너는 전역 표다. 공유된 세션에서 선택한 말은 가명이 된 텍스트 그대로 담긴다.
  */
 export type EvalKind = "positive" | "negative";
 
@@ -145,7 +145,7 @@ export const runSummary = (run: Pick<EvalRun, "results">): { readonly total: num
 
 export type CaseChange = "new-pass" | "new-fail" | "still-pass" | "still-fail" | "new-case";
 
-/** 지난 실행과 견준 케이스마다의 바뀜. 지난 실행에 없던 케이스는 `new-case` 다 */
+/** 지난 실행과 비교한 케이스마다의 바뀜. 지난 실행에 없던 케이스는 `new-case` 다 */
 export const compareRuns = (current: Pick<EvalRun, "results">, previous: Pick<EvalRun, "results"> | undefined): Readonly<Record<string, CaseChange>> =>
     Object.fromEntries(current.results.map((result) =>
     {

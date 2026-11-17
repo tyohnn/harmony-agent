@@ -18,7 +18,7 @@ export interface ConversationFilter
     readonly tool?: string;
     /** 도구가 실패한 세션만 */
     readonly failedOnly?: boolean;
-    /** 사용자 메시지 · 답 · 도구의 입출력 가운데 이 글이 든 세션만(대소문자를 가리지 않는다) */
+    /** 사용자 메시지 · 답 · 도구의 입출력 가운데 이 텍스트가 든 세션만(대소문자를 가리지 않는다) */
     readonly query?: string;
 }
 

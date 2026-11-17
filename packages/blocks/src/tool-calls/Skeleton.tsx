@@ -3,15 +3,15 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 export interface ToolCallsSkeletonProps
 {
-    /** 몇 줄을 기다리는가. 비우면 접힌 묶음 한 줄이다 */
+    /** 몇 줄을 기다리는가. 비우면 접힌 그룹 한 줄이다 */
     readonly rows?: number;
     readonly className?: string;
 }
 
 /**
- * 도구 호출이 오기 전의 자리. context 없이 선다.
+ * 도구 호출이 오기 전의 영역. context 없이 선다.
  *
- * 기본이 한 줄인 것은 접힌 묶음이 차지하는 높이가 딱 그만큼이기 때문이다. 레일처럼 펴 둔 목록을
+ * 기본이 한 줄인 것은 접힌 그룹이 차지하는 높이가 딱 그만큼이기 때문이다. 레일처럼 펴 둔 목록을
  * 기다릴 때만 rows 로 채운다.
  */
 export function ToolCallsSkeleton({ rows = 1, className }: ToolCallsSkeletonProps)

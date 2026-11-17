@@ -15,7 +15,7 @@ import { cn } from "@os-playground/ui/lib/utils";
  *
  * ⚠ Popover 가 `render` 로 끼워 넣는 ref·aria·이벤트를 그대로 Button 에 흘려야 열린다.
  *
- * ⚠ **크기가 `default` 인 것은 옆에 서는 검색 칸과 높이를 맞추기 위해서다.** 두 자리 모두 이
+ * ⚠ **크기가 `default` 인 것은 옆에 서는 검색 칸과 높이를 맞추기 위해서다.** 두 곳 모두 이
  *    트리거가 `InputGroup` 과 한 줄에 서는데, 그 칸의 높이는 3층이 `--control-height-md` 로 박아
  *    두어 줄일 수 없다(`.cn-input-group`). 여기를 `sm` 으로 두면 32 와 36 이 섞여 위아래 선이
  *    2px 씩 어긋난다(2026-09-21 실측).

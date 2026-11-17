@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bundleIssueText, bundleManifest, frontmatter, normalizePaths, readBundle } from "./bundle";
 
 /**
- * 앱 패키지(7c-2)의 읽기와 검사. 묶음은 Agent Plugins 포터블 형식이고 우리 칸은 `extensions["os-playground"]` 다.
+ * 앱 패키지(7c-2)의 읽기와 검사. 패키지는 Agent Plugins 포터블 형식이고 우리 칸은 `extensions["os-playground"]` 다.
  */
 const plugin = (extra: Record<string, unknown> = {}): string => JSON.stringify({
     name: "todo-cards",
@@ -23,7 +23,7 @@ const skill = (name: string, description = "카드를 정리해요."): string =>
 
 const files = (entries: Record<string, string>): ReadonlyMap<string, string> => new Map(Object.entries(entries));
 
-describe("묶음 읽기", () =>
+describe("패키지 읽기", () =>
 {
     it("plugin.json 의 name 이 앱 번호가 되고, 이름 · 설명은 우리 칸 → OpenAI 칸 → 뿌리 차례로 읽는다", () =>
     {
@@ -51,7 +51,7 @@ describe("묶음 읽기", () =>
         });
     });
 
-    it("우리 칸이 없으면 권한이 비어 있고 이름은 OpenAI 칸의 것이다(ChatGPT 용 묶음이 고치지 않고 올라온다)", () =>
+    it("우리 칸이 없으면 권한이 비어 있고 이름은 OpenAI 칸의 것이다(ChatGPT 용 패키지가 고치지 않고 올라온다)", () =>
     {
         const read = readBundle(files({ "plugin.json": JSON.stringify({ name: "todo-cards", version: "0.1.0", extensions: { "com.openai": { interface: { displayName: "Todo Cards" } } } }), ".mcp.json": mcp() }));
 
@@ -73,7 +73,7 @@ describe("묶음 읽기", () =>
     });
 });
 
-describe("묶음 검사", () =>
+describe("패키지 검사", () =>
 {
     it("plugin.json 과 mcp.json 이 없으면 둘 다 든다", () =>
     {
@@ -108,15 +108,15 @@ describe("묶음 검사", () =>
         expect(read.ok ? [] : read.issues.map((issue) => (issue.kind === "invalid-field" ? issue.field : issue.kind))).toEqual(["name", "version", "extensions.os-playground.permissions", "privacyPolicyUrl"]);
     });
 
-    it("스킬은 머리에 name 과 description 이 있고 name 이 폴더 이름과 같아야 한다", () =>
+    it("스킬은 프론트매터에 name 과 description 이 있고 name 이 폴더 이름과 같아야 한다", () =>
     {
-        const read = readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp(), "skills/tidy/SKILL.md": skill("other"), "skills/bare/SKILL.md": "머리 없음" }));
+        const read = readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp(), "skills/tidy/SKILL.md": skill("other"), "skills/bare/SKILL.md": "프론트매터 없음" }));
 
         expect(read).toEqual({
             ok: false,
             issues: [
                 { kind: "skill", path: "skills/tidy/SKILL.md", reason: "name 은 폴더 이름과 같고 소문자 · 숫자 · 하이픈만 써요." },
-                { kind: "skill", path: "skills/bare/SKILL.md", reason: "머리(---)에 name 과 description 을 적어 주세요." },
+                { kind: "skill", path: "skills/bare/SKILL.md", reason: "프론트매터(---)에 name 과 description 을 적어 주세요." },
             ],
         });
     });
@@ -128,9 +128,9 @@ describe("묶음 검사", () =>
     });
 });
 
-describe("묶음으로 지은 매니페스트", () =>
+describe("패키지로 지은 매니페스트", () =>
 {
-    it("권한 · 클라이언트 번호를 옮기고, 웹훅은 주소가 있고 이벤트를 선택했을 때만 싣는다", () =>
+    it("권한 · 클라이언트 번호를 옮기고, 웹훅은 주소가 있고 이벤트를 선택했을 때만 담는다", () =>
     {
         const read = readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp() }));
 
@@ -144,16 +144,16 @@ describe("묶음으로 지은 매니페스트", () =>
     });
 });
 
-describe("SKILL.md 의 머리", () =>
+describe("SKILL.md 의 프론트매터", () =>
 {
-    it("키와 값을 읽고 따옴표를 벗기며, 머리가 없으면 undefined 다", () =>
+    it("키와 값을 읽고 따옴표를 벗기며, 프론트매터가 없으면 undefined 다", () =>
     {
         expect(frontmatter("---\nname: tidy\ndescription: '정리: 카드'\n---\n본문")).toEqual({ name: "tidy", description: "정리: 카드" });
         expect(frontmatter("본문만")).toBeUndefined();
     });
 });
 
-describe("묶음이 정하는 리뷰와 게시의 칸", () =>
+describe("패키지가 정하는 리뷰와 게시의 칸", () =>
 {
     const withOpenai = (openai: Record<string, unknown>): ReadonlyMap<string, string> =>
         files({ "plugin.json": JSON.stringify({ name: "todo-cards", version: "1.0.0", extensions: { "com.openai": { interface: { displayName: "Todo Cards" }, ...openai } } }), "mcp.json": mcp() });
@@ -238,7 +238,7 @@ describe("패키지의 카테고리", () =>
         ".mcp.json": mcp(),
     }));
 
-    it("category 글이나 categories 배열에서 표 안의 값만 categories 로 읽는다", () =>
+    it("category 문자열이나 categories 배열에서 표 안의 값만 categories 로 읽는다", () =>
     {
         const one = read({ category: "디자인" });
         const many = read({ categories: ["마케팅", "없는 것", "코드"] });

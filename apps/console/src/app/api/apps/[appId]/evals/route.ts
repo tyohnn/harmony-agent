@@ -5,8 +5,8 @@ import { evalRunnerFor, evalSet } from "@os-playground/kernel";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 앱 하나의 평가 세트(7d-4): 케이스 · 최근 실행 10개(지난 실행과 견준 바뀜) · 버전 · 지금 선택할 수 있는 실행기(`runner`, 없으면 `null`).
- * 내 묶음이 아니면 404 다.
+ * 앱 하나의 평가 세트(7d-4): 케이스 · 최근 실행 10개(지난 실행과 비교한 바뀜) · 버전 · 지금 선택할 수 있는 실행기(`runner`, 없으면 `null`).
+ * 내 패키지가 아니면 404 다.
  */
 type Params = { params: Promise<{ appId: string }> };
 

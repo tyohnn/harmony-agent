@@ -57,7 +57,7 @@ export const SOURCE_LABEL: Readonly<Record<EvalCaseView["source"], string>> = { 
 
 export const RUNNER_LABEL: Readonly<Record<EvalRunView["runner"], string>> = { real: "모델", scripted: "시험 실행기" };
 
-/** 지난 실행과 견준 바뀜. 그대로면 적지 않는다 */
+/** 지난 실행과 비교한 바뀜. 그대로면 적지 않는다 */
 export const changeLabel = (change: CaseChange | undefined): string | undefined =>
     change === "new-fail" ? "새로 실패" : change === "new-pass" ? "새로 통과" : change === "new-case" ? "새 케이스" : undefined;
 

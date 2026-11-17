@@ -21,18 +21,18 @@ describe("호스트 다리", () =>
         expect(readAction(request(2, "tools/call", { name: "list_cards" }))).toEqual({ kind: "call-tool", id: 2, name: "list_cards", arguments: {} });
     });
 
-    it("ui/message 의 글 블록은 사람 대신 보내는 말이 된다. 블록이 배열이든 하나든 읽는다", () =>
+    it("ui/message 의 텍스트 블록은 사람 대신 보내는 말이 된다. 블록이 배열이든 하나든 읽는다", () =>
     {
         expect(readAction(request(3, "ui/message", { role: "user", content: [{ type: "text", text: "남은 할 일을" }, { type: "text", text: "정리해 줘" }] }))).toEqual({ kind: "send-message", id: 3, text: "남은 할 일을\n정리해 줘" });
         expect(readAction(request(4, "ui/message", { role: "user", content: { type: "text", text: "정리해 줘" } }))).toEqual({ kind: "send-message", id: 4, text: "정리해 줘" });
     });
 
-    it("글이 없는 말은 보내지 않고 잘못된 요청으로 답한다", () =>
+    it("텍스트가 없는 말은 보내지 않고 잘못된 요청으로 답한다", () =>
     {
         expect(readAction(request(5, "ui/message", { role: "user", content: [{ type: "image", data: "…" }] }))).toEqual({ kind: "invalid", id: 5, message: "Invalid message format" });
     });
 
-    it("ui/update-model-context 는 글 블록과 structuredContent 를 다음 턴의 문맥 글로 옮긴다", () =>
+    it("ui/update-model-context 는 텍스트 블록과 structuredContent 를 다음 턴의 문맥 텍스트로 옮긴다", () =>
     {
         expect(readAction(request(6, "ui/update-model-context", { content: [{ type: "text", text: "선택한 카드: 우유 사기" }], structuredContent: { selected: "c1" } })))
             .toEqual({ kind: "model-context", id: 6, text: "선택한 카드: 우유 사기\n{\"selected\":\"c1\"}" });
@@ -78,7 +78,7 @@ describe("호스트 다리", () =>
         expect(acceptedModes(undefined, undefined)).toEqual([]);
     });
 
-    it("초기화의 답에 호스트가 하는 일과 도구 호출의 맥락과 표시 방식 셋을 싣는다", () =>
+    it("초기화의 답에 호스트가 하는 일과 도구 호출의 맥락과 표시 방식 셋을 담는다", () =>
     {
         const result = initializeResult({ toolUseId: "t1", tool: { name: "add_card" }, theme: "dark", displayMode: "inline", maxHeight: 560, locale: "ko-KR" });
 
@@ -136,7 +136,7 @@ describe("호스트 다리", () =>
         expect(readAction(notification("ui/notifications/request-teardown", {}))).toEqual({ kind: "close" });
     });
 
-    it("초기화의 답은 문맥 붙이기 · 말 보내기가 받는 글의 종류와, 준 권한을 함께 적는다", () =>
+    it("초기화의 답은 문맥 붙이기 · 말 보내기가 받는 텍스트의 종류와, 준 권한을 함께 적는다", () =>
     {
         const result = initializeResult({ toolUseId: "t1", tool: { name: "add_card" }, theme: "dark", displayMode: "inline", maxHeight: 560, locale: "ko-KR", permissions: { camera: {} } });
 

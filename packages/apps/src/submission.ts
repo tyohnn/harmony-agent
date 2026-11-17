@@ -16,7 +16,7 @@ import type { ConnectorScan } from "./connector";
 export type SubmissionStatus = "submitted" | "in_review" | "approved" | "rejected" | "published" | "withdrawn";
 
 export const TestCase = Schema.Struct({
-    /** 케이스의 이름(시나리오). 묶음이 정한 케이스에 있고 옛 제출에는 없다 */
+    /** 케이스의 이름(시나리오). 패키지가 정한 케이스에 있고 옛 제출에는 없다 */
     description: Schema.optionalKey(Schema.String),
     /** 사람이 말한 것 */
     prompt: Schema.String,
@@ -49,7 +49,7 @@ export interface CheckResult
     readonly name: CheckName;
     readonly ok: boolean;
     readonly detail?: string;
-    /** 스킬 검사가 걸린 파일들(묶음 안의 경로). 화면이 스킬마다의 상태를 이 칸으로 읽는다 */
+    /** 스킬 검사가 걸린 파일들(패키지 안의 경로). 화면이 스킬마다의 상태를 이 칸으로 읽는다 */
     readonly paths?: ReadonlyArray<string>;
 }
 
@@ -61,7 +61,7 @@ export interface AppSubmission
     readonly publisherId: string;
     readonly status: SubmissionStatus;
     readonly review: ReviewInfo;
-    /** 리뷰 계정(아이디 · 비밀번호 · 순서). 커널이 봉인한 글이고 심사자의 화면에서만 푼다 */
+    /** 리뷰 계정(아이디 · 비밀번호 · 순서). 커널이 봉인한 텍스트이고 심사자의 화면에서만 푼다 */
     readonly sealedAccount?: string;
     readonly checks: ReadonlyArray<CheckResult>;
     /** 사람이 봐야 하는 버전인가. 아니면 제출과 함께 승인된다 */
@@ -85,7 +85,7 @@ export interface ReviewEvent
     readonly note?: string;
 }
 
-/** 스토어에 보이는 한 줄(7c-4). 묶음 하나에 하나이고 게시한 버전이 바뀌어도 슬러그는 그대로다 */
+/** 스토어에 보이는 한 줄(7c-4). 패키지 하나에 하나이고 게시한 버전이 바뀌어도 슬러그는 그대로다 */
 export interface AppListing
 {
     readonly id: string;
@@ -120,13 +120,13 @@ export const approveTools = (approved: ReadonlyArray<string>, scanned: ReadonlyA
 
 export type ReviewRead = { readonly ok: true; readonly value: ReviewInfo } | { readonly ok: false; readonly reason: string };
 
-/** 제출 전 버전에 저장해 둔 리뷰 초안. 묶음(ZIP)이 비워 둔 릴리스 노트 · 데모 영상만 여기서 채운다 */
+/** 제출 전 버전에 저장해 둔 리뷰 초안. 패키지(ZIP)가 비워 둔 릴리스 노트 · 데모 영상만 여기서 채운다 */
 export interface ReviewDraft
 {
     readonly versionId: string;
     readonly videoUrl?: string;
     readonly releaseNotes?: string;
-    /** 리뷰 계정(`review-account.ts`). 커널이 봉인한 글이고 DB 는 풀지 않는다 */
+    /** 리뷰 계정(`review-account.ts`). 커널이 봉인한 텍스트이고 DB 는 풀지 않는다 */
     readonly sealedAccount?: string;
     readonly updatedAt: string;
 }
@@ -139,7 +139,7 @@ const DraftInput = Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), 
 
 export type DraftRead = { readonly ok: true; readonly value: { readonly videoUrl?: string; readonly releaseNotes?: string } } | { readonly ok: false; readonly reason: string };
 
-/** 화면이 보낸 초안을 읽는다. 비운 칸은 싣지 않고, 영상은 비우거나 https 다 */
+/** 화면이 보낸 초안을 읽는다. 비운 칸은 담지 않고, 영상은 비우거나 https 다 */
 export const readReviewDraft = (input: unknown): DraftRead =>
 {
     const decoded = Schema.decodeUnknownOption(DraftInput)(input);
@@ -278,13 +278,13 @@ const SECRET = /(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|xox[abp]-[A-Za-z0-9-
 const STEERING = /(ignore (all )?(previous|prior) instructions|다른 앱(을|은) (쓰지|사용하지) ?말|이전 지시를 무시)/i;
 
 /**
- * 스킬의 검사(v0 은 규칙). 비밀 모양의 글과, 모델이 다른 앱을 선택하지 못하게 몰거나 앞선 지시를 무시하게 하는 글을 든다.
+ * 스킬의 검사(v0 은 규칙). 비밀 모양의 텍스트와, 모델이 다른 앱을 선택하지 못하게 몰거나 앞선 지시를 무시하게 하는 텍스트를 든다.
  */
-/** 스킬 파일마다 걸린 것. 경로와 글을 함께 둔다 */
+/** 스킬 파일마다 걸린 것. 경로와 텍스트를 함께 둔다 */
 const skillIssues = (files: Readonly<Record<string, string>>): ReadonlyArray<{ readonly path: string; readonly text: string }> =>
     Object.entries(files).flatMap(([path, body]) => [
-        ...(SECRET.test(body) ? [{ path, text: `${path}: 비밀 모양의 글이 있어요.` }] : []),
-        ...(STEERING.test(body) ? [{ path, text: `${path}: 다른 지시를 무시하게 하거나 다른 앱을 막는 글이 있어요.` }] : []),
+        ...(SECRET.test(body) ? [{ path, text: `${path}: 비밀 모양의 텍스트가 있어요.` }] : []),
+        ...(STEERING.test(body) ? [{ path, text: `${path}: 다른 지시를 무시하게 하거나 다른 앱을 막는 문구가 있어요.` }] : []),
     ]);
 
 export const skillFindings = (files: Readonly<Record<string, string>>): ReadonlyArray<string> => skillIssues(files).map((issue) => issue.text);
@@ -350,7 +350,7 @@ export interface ReviewCaller
 /**
  * 심사자인가. 심사자 명부(`OS_REVIEWERS`)가 있으면 거기 적힌 사람만이고, 명부가 비었으면 운영이 아닐 때 조직 소유자다.
  *
- * ⚠ 운영에서 명부가 비면 아무도 심사하지 못한다. 소유자가 제 앱을 스스로 승인하는 길을 열지 않는다.
+ * ⚠ 운영에서 명부가 비면 아무도 심사하지 못한다. 소유자가 제 앱을 스스로 승인하는 방법을 열지 않는다.
  */
 export const isReviewerOf = (caller: ReviewCaller | undefined, reviewers: ReadonlyArray<string>, production: boolean): boolean =>
 {
@@ -362,5 +362,5 @@ export const isReviewerOf = (caller: ReviewCaller | undefined, reviewers: Readon
     return reviewers.length > 0 ? reviewers.includes(caller.userId) : !production && caller.role === "owner";
 };
 
-/** 심사자 명부. 쉼표로 나눈 사람 번호이고 빈칸은 걷는다 */
+/** 심사자 명부. 쉼표로 나눈 사람 번호이고 빈칸은 제거한다 */
 export const reviewerList = (listed: string | undefined): ReadonlyArray<string> => (listed ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");

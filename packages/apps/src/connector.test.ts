@@ -44,7 +44,7 @@ describe("정준 주소", () =>
         expect(connectorKey("https://mcp.example.com")).not.toBe(connectorKey("https://mcp.example.com/mcp"));
     });
 
-    it("프레임의 주소도 키가 되고, 변수 자리는 그대로 남는다", () =>
+    it("프레임의 주소도 키가 되고, 변수 부분은 그대로 남는다", () =>
     {
         expect(connectorKey("https://MCP.supabase.com/mcp/?project_ref={project_ref}")).toBe("https://mcp.supabase.com/mcp?project_ref={project_ref}");
     });
@@ -98,7 +98,7 @@ describe("커넥터로 지은 매니페스트", () =>
         expect(connectorManifest(base, base.url, { events: true }).permissions).toEqual(["agent.wake"]);
     });
 
-    it("앱 번호는 커넥터의 슬러그이고, 미리 받은 클라이언트 번호는 oauth.clientId 로 가며 비밀은 싣지 않는다", () =>
+    it("앱 번호는 커넥터의 슬러그이고, 미리 받은 클라이언트 번호는 oauth.clientId 로 가며 비밀은 담지 않는다", () =>
     {
         const manifest = connectorManifest({ ...base, auth: { type: "oauth", clientId: "gh-1" } }, "https://api.example.com/mcp");
 
@@ -161,7 +161,7 @@ describe("스캔 읽기", () =>
 
 describe("도메인 소유 확인", () =>
 {
-    it("도전 토큰의 자리는 커넥터 호스트의 뿌리다", () =>
+    it("도전 토큰의 위치는 커넥터 호스트의 뿌리다", () =>
     {
         expect(challengeUrl("https://todo.example.com/v1/mcp")).toBe("https://todo.example.com/.well-known/os-playground-challenge");
     });
@@ -202,7 +202,7 @@ describe("도메인 소유 확인", () =>
         expect(readChallengeBase("https://x.y.co.uk/mcp", "https://y.co.uk")).toEqual({ ok: true, origin: "https://y.co.uk" });
     });
 
-    it("토큰이 다르면 확인되지 않고, 끝의 줄바꿈은 견주지 않는다", () =>
+    it("토큰이 다르면 확인되지 않고, 끝의 줄바꿈은 비교하지 않는다", () =>
     {
         expect(challengeMatches("abc\n", "abc")).toBe(true);
         expect(challengeMatches("abd", "abc")).toBe(false);
@@ -239,7 +239,7 @@ describe("개발자가 등록하는 커넥터", () =>
 
 describe("기본 카탈로그", () =>
 {
-    it("카탈로그의 커넥터는 운영 소유이고 확인됨이며 번호는 conn_<슬러그> 로 늘 같다", () =>
+    it("카탈로그의 커넥터는 운영 소유이고 확인됨이며 번호는 conn_<슬러그> 로 항상 같다", () =>
     {
         for (const entry of CONNECTOR_CATALOG)
         {
@@ -264,7 +264,7 @@ describe("기본 카탈로그", () =>
         expect(github === undefined ? undefined : catalogConnector(github, "t", { github: "Iv1.abc" }).auth).toEqual({ type: "oauth", clientId: "Iv1.abc", apiKey: true });
     });
 
-    it("카탈로그의 로고는 창의 /connector-logos/ 아래 svg 이고, 바깥 주소는 로고로 받지 않는다", () =>
+    it("카탈로그의 로고는 셸의 /connector-logos/ 아래 svg 이고, 바깥 주소는 로고로 받지 않는다", () =>
     {
         for (const entry of CONNECTOR_CATALOG)
         {

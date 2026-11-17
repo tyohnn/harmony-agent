@@ -7,7 +7,7 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 
 /**
- * 콘솔 화면의 프레임. 머리 줄(사이드바 여닫기 · 화면 이름)과, 가운데로 모은 본문의 머리(`PageHeader`: 제목 · 단추).
+ * 콘솔 화면의 프레임. 헤더 줄(사이드바 여닫기 · 화면 이름)과, 가운데로 모은 본문의 헤더(`PageHeader`: 제목 · 버튼).
  */
 export function TopBar({ title }: { readonly title: ReactNode })
 {
@@ -42,7 +42,7 @@ export function ScreenFrame({ title, actions, children }: { readonly title: stri
 }
 
 /**
- * 화면의 값이 오기 전의 `ScreenFrame`. 같은 머리 줄과 본문에 `PageHeader` 의 `loading` 이 선다.
+ * 화면의 값이 오기 전의 `ScreenFrame`. 같은 헤더 줄과 본문에 `PageHeader` 의 `loading` 이 선다.
  *
  * ⚠ 주소의 번호(`params`)를 기다리는 `<Suspense>` 의 fallback 과, 화면이 첫 값을 읽는 동안의 얼굴로 함께 쓴다. 두 때가 같은 얼굴이라
  *    번호가 풀리고 값이 오는 사이에 화면이 비었다가 다시 서지 않는다(`.claude/rules/screens.md` 「정적 껍데기」).

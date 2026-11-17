@@ -140,7 +140,7 @@ export const ReviewDraftView = Schema.Struct({
     publication: PublicationView,
 });
 
-/** 읽어 둔 묶음(버전의 `read`) 가운데 화면에 쓰는 칸 */
+/** 읽어 둔 패키지(버전의 `read`) 가운데 화면에 쓰는 칸 */
 export const BundleReadView = Schema.Struct({
     appId: Schema.String,
     version: Schema.String,

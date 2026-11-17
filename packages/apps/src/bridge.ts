@@ -4,17 +4,17 @@ import type { DisplayMode } from "./widget";
 /**
  * 호스트 다리. 화면(iframe)이 `postMessage` 로 보낸 JSON-RPC 를 호스트가 할 일 하나로 옮긴다.
  *
- * ⚠ **다리는 하나다.** MCP Apps 화면은 이 메시지를 바로 보내고, ChatGPT 화면의 `window.openai` 는 창이 넣어 준 흉내가 같은
+ * ⚠ **다리는 하나다.** MCP Apps 화면은 이 메시지를 바로 보내고, ChatGPT 화면의 `window.openai` 는 셸이 넣어 준 흉내가 같은
  *    메시지로 바꿔 보낸다(`callTool` → `tools/call`, `sendFollowUpMessage` → `ui/message`, `requestDisplayMode` →
  *    `ui/request-display-mode`, `openExternal` → `ui/open-link`, `notifyIntrinsicHeight` → `ui/notifications/size-changed`).
  *    MCP Apps 에 없는 것(`setWidgetState` · `requestClose`)만 `openai/` 이름으로 온다.
  * ⚠ 메서드 이름과 칸은 MCP Apps 명세(2026-01-26)의 것이다. 잘못된 칸은 명세처럼 `-32000` 오류와 그 영어 문구로 답한다.
  * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트가 화면에 보내는 요청은 `ui/resource-teardown` 하나이고 그 답을 기다리지 않는다.
  * ⚠ ChatGPT 의 파일 · 모달(`uploadFile` · `getFileDownloadUrl` · `selectFiles` · `requestModal`)도 흉내가 `openai/` 이름의 요청으로
- *    보낸다(7b). 화면이 선택한 파일의 바이트는 흉내가 base64 로 읽어 싣는다. 다리의 메시지가 늘 JSON 이도록 한다.
+ *    보낸다(7b). 화면이 선택한 파일의 바이트는 흉내가 base64 로 읽어 담는다. 다리의 메시지가 항상 JSON 이도록 한다.
  * ⚠ ChatGPT 의 `setOpenInAppUrl` 과 화면 안의 주소 이동(`openai/navigation`, 호스트가 보내는 `openai/navigate` 의 절대 깊이)도 `openai/` 이름이다. MCP Apps
  *    명세(초안)에는 주소 이동 · 앱에서 열기 · 되돌아올 곳에 해당하는 메시지가 없다. `openExternal` 의 `redirectUrl` 은 `ui/open-link` 의
- *    `_meta["openai/redirectUrl"]` 로 싣는다.
+ *    `_meta["openai/redirectUrl"]` 로 담는다.
  * ⚠ 화면의 `tools/call` 에 `_meta.progressToken` 이 있으면 호스트가 진행 알림(`notifications/progress`)을 보낸다. 화면이
  *    `notifications/cancelled` 를 보내면 그 요청을 멈춘다(MCP 의 취소).
  */
@@ -66,7 +66,7 @@ const isMode = (value: unknown): value is DisplayMode => DISPLAY_MODES.some((mod
 
 const WEB_URL = /^https?:\/\//;
 
-/** 글 블록만 이어 붙인다. 블록이 하나만 와도(명세의 예) 배열처럼 읽는다 */
+/** 텍스트 블록만 이어 붙인다. 블록이 하나만 와도(명세의 예) 배열처럼 읽는다 */
 const textOf = (content: unknown): string =>
 {
     const blocks = Array.isArray(content) ? content : content === undefined ? [] : [content];
@@ -230,7 +230,7 @@ export interface HostContextInput
     readonly theme: "light" | "dark";
     readonly displayMode: DisplayMode;
     readonly maxHeight: number;
-    /** 칸의 너비. 사이드 패널에 선 화면이면 싣고, 그때 `containerDimensions` 는 너비와 높이가 정해진 칸이다 */
+    /** 칸의 너비. 사이드 패널에 선 화면이면 담고, 그때 `containerDimensions` 는 너비와 높이가 정해진 칸이다 */
     readonly width?: number;
     readonly locale: string;
     readonly timeZone?: string;
@@ -301,14 +301,14 @@ export const progress = (token: RequestId, value: number, total?: number, messag
 
 export const contextChanged = (changed: Readonly<Record<string, unknown>>) => notification("ui/notifications/host-context-changed", changed);
 
-/** `window.openai` 흉내에게 바뀐 값을 알린다. 흉내는 받은 값을 싣고 `openai:set_globals` 이벤트를 낸다 */
+/** `window.openai` 흉내에게 바뀐 값을 알린다. 흉내는 받은 값을 담고 `openai:set_globals` 이벤트를 낸다 */
 export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notification("openai/set_globals", { globals });
 
-/** 화면 안의 기록을 그 깊이로 옮긴다. 창의 기록이 뒤로 · 앞으로 움직였을 때(「뒤로」 단추 · 브라우저) 보낸다 */
+/** 화면 안의 기록을 그 깊이로 옮긴다. 셸의 기록이 뒤로 · 앞으로 움직였을 때(「뒤로」 버튼 · 브라우저) 보낸다 */
 export const navigate = (depth: number) => notification("openai/navigate", { depth });
 
 /**
- * 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 선택한 자리가 창으로 온다. `self` 면 화면이 스스로 선택하는 화면이라 심은 스크립트는 선택하지 않고
+ * 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 선택한 위치가 셸로 온다. `self` 면 화면이 스스로 선택하는 화면이라 심은 스크립트는 선택하지 않고
  * 화면에 이벤트(`os:comment-mode`)으로만 전한다.
  */
 export const commentMode = (on: boolean, self: boolean) => notification("os/comment-mode", { on, self });

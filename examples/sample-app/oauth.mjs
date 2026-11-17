@@ -1,25 +1,25 @@
-// 본보기 앱의 OAuth 보호 모드(7b-2). 같은 MCP 서버를 `/secure/mcp` 에 한 벌 더 세우고, 그 자리는 Bearer 토큰이 있어야 연다. 토큰은 같은
+// 본보기 앱의 OAuth 보호 모드(7b-2). 같은 MCP 서버를 `/secure/mcp` 에 한 세트 더 세우고, 그 경로는 Bearer 토큰이 있어야 연다. 토큰은 같은
 // 프로세스 안의 작은 인가 서버(`/oauth/*`)가 준다. e2e 가 인터넷 없이 「연결하기」의 흐름을 끝까지 실행하려고 둔 **시험용**이다.
 //
-// | 자리 | 무엇 |
+// | 경로 | 무엇 |
 // |---|---|
 // | `GET /.well-known/oauth-protected-resource/secure/mcp` | 보호 자원 메타데이터(RFC 9728). 인가 서버는 `/oauth` 하나다 |
 // | `GET /.well-known/oauth-authorization-server/oauth` | 인가 서버 메타데이터(RFC 8414). issuer 에 경로가 있어 경로를 끼운 주소에 선다 |
-// | `GET` · `POST /oauth/authorize` | 동의 화면과 그 답. 허용하면 code · state · iss 를 실어 콜백으로 넘긴다(RFC 9207). 「보기만 허락」은 `cards.write` 를 뺀 범위를 준다 |
-// | `POST /oauth/token` | 인가 코드(PKCE S256 · redirect_uri · resource 를 견준다)와 갱신(갱신 토큰을 돌려 새로 준다), 에이전트의 `client_credentials`(`agents.mjs`) |
+// | `GET` · `POST /oauth/authorize` | 동의 화면과 그 답. 허용하면 code · state · iss 를 담아 콜백으로 넘긴다(RFC 9207). 「보기만 허락」은 `cards.write` 를 뺀 범위를 준다 |
+// | `POST /oauth/token` | 인가 코드(PKCE S256 · redirect_uri · resource 를 비교한다)와 갱신(갱신 토큰을 돌려 새로 준다), 에이전트의 `client_credentials`(`agents.mjs`) |
 // | `POST /oauth/register` | 동적 등록(RFC 7591). 공개 클라이언트만 받는다. 소유자의 토큰을 실으면 에이전트 등록이다(`agents.mjs`) |
 // | `DELETE /oauth/register/<번호>` · `GET` · `POST /secure/agents` | 에이전트 등록 삭제하기(RFC 7592)와 에이전트의 권한 화면(`agents.mjs`) |
 // | `POST /oauth/revoke` | 철회(RFC 7009) |
-// | `POST /oauth/test/expire` · `POST /oauth/test/revoke` · `GET /oauth/test/stats` | 시험의 손잡이: 접근 토큰을 끝내기, 모두 철회하기, 토큰으로 호출한 도구의 수 |
+// | `POST /oauth/test/expire` · `POST /oauth/test/revoke` · `GET /oauth/test/stats` | 시험용 엔드포인트: 접근 토큰을 끝내기, 모두 철회하기, 토큰으로 호출한 도구의 수 |
 //
 // ⚠ 범위는 `cards.read`(보기 · 화면 · 대화 읽기)와 `cards.write`(만들기 · 끝내기)다. 401 의 도전이 둘 다 청하고, 쓰는 도구를 `cards.read`
 //    만 가진 토큰으로 호출하면 403 `insufficient_scope` 로 답한다.
-// ⚠ 토큰과 코드와 클라이언트는 이 프로세스의 메모리에만 있다. 서버가 다시 뜨면 모두 사라져 창은 「다시 연결」을 보게 된다.
+// ⚠ 토큰과 코드와 클라이언트는 이 프로세스의 메모리에만 있다. 서버가 다시 실행되면 모두 사라져 셸은 「다시 연결」을 보게 된다.
 // ⚠ **에이전트의 계정**(`agents.mjs`, `docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`): `agents.write` 를 담은
 //    사람의 토큰으로 에이전트를 등록하고, 에이전트는 등록한 공개 키로 서명한 증서로 토큰을 받는다. 그 토큰의 범위는 권한 화면에서 정한 것이다.
-// ⚠ **OpenID Connect**: `openid` 를 청하면 동의 화면의 「사용자」를 `sub` 로 실은 ID 토큰을 준다. 서명하지 않는다(시험용). 창은 토큰 끝점에서 바로 받은
+// ⚠ **OpenID Connect**: `openid` 를 청하면 동의 화면의 「사용자」를 `sub` 로 담은 ID 토큰을 준다. 서명하지 않는다(시험용). 셸은 토큰 끝점에서 바로 받은
 //    ID 토큰의 iss · aud · exp 만 본다.
-// ⚠ **섞인 인증의 자리**(`/mixed/mcp`, ChatGPT 의 `securitySchemes`): 같은 인가 서버가 그 자원의 토큰도 준다. 그 자리는 토큰 없이도 열리고, 실린
+// ⚠ **섞인 인증의 경로**(`/mixed/mcp`, ChatGPT 의 `securitySchemes`): 같은 인가 서버가 그 자원의 토큰도 준다. 그 경로는 토큰 없이도 열리고, 담긴
 //    토큰이 틀리면 401 이다(`mixedGuard`). 도구마다의 판정은 `chatgpt.mjs` 가 `grantOf` 로 토큰을 찾아 한다.
 // ⚠ 실제 인가 서버는 사람을 로그인시키고, 동의 화면에 클라이언트의 이름과 콜백의 호스트를 보이며, CIMD 를 가져올 때 사설 주소를 막는다.
 //    여기서는 로그인이 없고 CIMD 문서를 어느 주소에서든 가져온다(시험용이라서다).
@@ -214,7 +214,7 @@ export const createOAuth = ({ origin, tokenTtlSec }) =>
         return undefined;
     };
 
-    /** 섞인 인증의 자리에 실린 토큰. 없거나 끝났거나 다른 자원의 토큰이면 `undefined` 다 */
+    /** 섞인 인증의 경로에 담긴 토큰. 없거나 끝났거나 다른 자원의 토큰이면 `undefined` 다 */
     const grantOf = (authorization) =>
     {
         const grant = typeof authorization === "string" && authorization.startsWith("Bearer ") ? access.get(authorization.slice(7)) : undefined;
@@ -222,7 +222,7 @@ export const createOAuth = ({ origin, tokenTtlSec }) =>
         return grant !== undefined && grant.expiresAt > Date.now() && grant.resource === mixedResource ? grant : undefined;
     };
 
-    /** 섞인 인증의 자리가 도구 결과에 실을 도전(`mcp/www_authenticate`). error · error_description 을 함께 싣는다(OpenAI 문서) */
+    /** 섞인 인증의 경로가 도구 결과에 담을 도전(`mcp/www_authenticate`). error · error_description 을 함께 담는다(OpenAI 문서) */
     const mixedChallenge = (error, scope) => `Bearer resource_metadata="${mixedMetadataUrl}", error="${error}", error_description="You need to login to continue", scope="${scope}"`;
 
     /** `/mixed/mcp` 의 문. 토큰이 없으면 지나고, 실렸는데 틀리면 401 이다 */
@@ -240,7 +240,7 @@ export const createOAuth = ({ origin, tokenTtlSec }) =>
         return { status: 401, headers: { "www-authenticate": `Bearer resource_metadata="${mixedMetadataUrl}", scope="${SCOPES.join(" ")}"` }, body: { error: "invalid_token" } };
     };
 
-    /** OAuth 의 자리를 맡는다. 맡지 않는 주소면 `undefined` 다 */
+    /** OAuth 의 경로를 맡는다. 맡지 않는 주소면 `undefined` 다 */
     const handle = async (url, request, readText) =>
     {
         const path = url.pathname;

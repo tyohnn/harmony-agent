@@ -20,7 +20,7 @@ import { Input } from "@os-playground/ui/components/input";
  * 콘솔 › 커넥터(7c-1). 원격 MCP 서버의 주소로 등록하면 스캔하고, 도메인을 확인한다. 커넥터는 개발자 프로필의 것이다.
  *
  * ⚠ 프로필이 없으면 프로필로 보내는 안내만 선다.
- * ⚠ 도메인 확인은 커넥터 호스트의 `/.well-known/os-playground-challenge` 에 토큰을 글 그대로 두는 것이다. 제출하려면 확인해야 한다.
+ * ⚠ 도메인 확인은 커넥터 호스트의 `/.well-known/os-playground-challenge` 에 토큰을 텍스트 그대로 두는 것이다. 제출하려면 확인해야 한다.
  * ⚠ 같은 주소를 다른 개발자가 확인하지 않은 채 들고 있으면 등록 대신 「도메인을 확인하고 가져오기」가 선다.
  */
 const Registered = Schema.Struct({ connector: Schema.Struct({ id: Schema.String }) });

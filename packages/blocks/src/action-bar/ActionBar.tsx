@@ -11,7 +11,7 @@ import type { ActionBarProps } from "./types";
  * 선택 수와 일괄 액션을 담은 띠.
  *
  * floating 은 화면 아래에 떠서 목록을 가리지 않고, inline 은 목록 위에 붙는다.
- * 선택이 0 이면 그리지 않는다 — 빈 띠가 자리를 차지하면 목록이 흔들린다.
+ * 선택이 0 이면 그리지 않는다 — 빈 띠가 공간을 차지하면 목록이 흔들린다.
  */
 export function ActionBar({
     count,

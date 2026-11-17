@@ -8,7 +8,7 @@ export interface SectionHeaderSkeletonProps
     readonly className?: string;
 }
 
-/** 구획 머리가 오기 전의 자리. context 없이 선다 */
+/** 구획 헤더가 오기 전의 영역. context 없이 선다 */
 export function SectionHeaderSkeleton({ description = false, className }: SectionHeaderSkeletonProps)
 {
     return (

@@ -1,17 +1,17 @@
 import { notification } from "./bridge";
 
 /**
- * 화면의 출처. 앱의 화면은 창과 다른 출처의 샌드박스 프록시 iframe 안에서, 그 프록시가 만든 안쪽 iframe 에 선다.
+ * 화면의 출처. 앱의 화면은 셸과 다른 출처의 샌드박스 프록시 iframe 안에서, 그 프록시가 만든 안쪽 iframe 에 선다.
  *
- * ⚠ **창과 화면은 출처가 달라야 한다(MCP Apps 명세의 MUST).** 화면에는 `allow-scripts allow-same-origin` 을 준다. 화면이 제
- *    출처의 localStorage · 쿠키를 쓰고, 밖으로 보내는 요청에 `Origin: null` 이 아니라 제 출처가 실리게 하려는 것이다.
- * ⚠ **출처는 포트가 아니라 호스트 이름으로 나눈다.** 쿠키는 포트를 가리지 않아서, 같은 호스트의 다른 포트에 화면을 띄우면 창의
+ * ⚠ **셸과 화면은 출처가 달라야 한다(MCP Apps 명세의 MUST).** 화면에는 `allow-scripts allow-same-origin` 을 준다. 화면이 제
+ *    출처의 localStorage · 쿠키를 쓰고, 밖으로 보내는 요청에 `Origin: null` 이 아니라 제 출처가 담기게 하려는 것이다.
+ * ⚠ **출처는 포트가 아니라 호스트 이름으로 나눈다.** 쿠키는 포트를 가리지 않아서, 같은 호스트의 다른 포트에 화면을 열면 셸의
  *    쿠키가 화면에 보인다. 그래서 `<이름>.sandbox.localhost` 처럼 하위 도메인 하나를 앱마다 준다(Chromium 은 `*.localhost` 를
  *    제 컴퓨터로 푼다). 배포할 때는 와일드카드 도메인을 같은 서버에 물리고 프레임(`WIDGET_SANDBOX_ORIGIN`)만 바꾼다.
  * ⚠ 이름은 앱이 적은 출처(`ui.domain` · ChatGPT 의 `openai/widgetDomain`)가 있으면 그 주소의 점을 하이픈으로 바꿔 짓고(ChatGPT 의
  *    `www-example-com.oaiusercontent.com` 과 같은 방식) 뒤에 `--<앱 번호>` 를 붙이고, 없으면 `app--<앱 번호>` 다. 앱 번호에는 하이픈
  *    둘이 들지 않으므로 앱이 적은 출처에서 하이픈 둘이 나오면 버린다. 그래야 한 앱이 다른 앱의 기본 출처를 빌리지 못한다.
- * ⚠ **이름에는 늘 앱 번호가 든다.** 출처는 앱이 제 리소스에 적는 값이라, 앱 번호 없이 지으면 악의적인 앱이 다른 앱의 `ui.domain` 을
+ * ⚠ **이름에는 항상 앱 번호가 든다.** 출처는 앱이 제 리소스에 적는 값이라, 앱 번호 없이 지으면 악의적인 앱이 다른 앱의 `ui.domain` 을
  *    그대로 적어 같은 출처(같은 저장소 · DOM)를 나눠 쓴다. 첫 `--` 앞은 출처, 뒤는 앱 번호라 두 앱의 이름이 겹치지 않는다.
  * ⚠ 이중 iframe 의 메시지(`sandbox-proxy-ready` · `sandbox-resource-ready`)는 명세가 이 구조를 위해 따로 잡아 둔 이름이다.
  *    프록시는 이 둘을 빼고 모든 메시지를 그대로 건넨다.
@@ -23,7 +23,7 @@ export const SANDBOX_RESOURCE_READY = "ui/notifications/sandbox-resource-ready";
 /** 프록시 iframe 과 화면 iframe 의 sandbox. 폼 제출을 함께 연다 */
 export const VIEW_SANDBOX = "allow-scripts allow-same-origin allow-forms";
 
-/** 화면 출처의 기본 프레임. `{label}` 에 이름, `{port}` 에 창의 포트가 들어간다 */
+/** 화면 출처의 기본 프레임. `{label}` 에 이름, `{port}` 에 셸의 포트가 들어간다 */
 export const DEFAULT_SANDBOX_ORIGIN = "http://{label}.sandbox.localhost:{port}";
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -138,6 +138,6 @@ export const mergeResourceMeta = (listing: unknown, content: unknown): unknown =
     return { ...listing, ...content, ...(ui === undefined ? {} : { ui }) };
 };
 
-/** 프록시에 화면의 HTML 을 넘기는 알림. CSP 는 프록시 문서의 HTTP 머리가 이미 걸었고 안쪽 문서가 물려받는다 */
+/** 프록시에 화면의 HTML 을 넘기는 알림. CSP 는 프록시 문서의 HTTP 헤더가 이미 걸었고 안쪽 문서가 물려받는다 */
 export const resourceReady = (html: string, permissions: Readonly<Partial<Record<WidgetPermission, Record<string, never>>>>, sandbox: string = VIEW_SANDBOX) =>
     notification(SANDBOX_RESOURCE_READY, { html, sandbox, permissions });

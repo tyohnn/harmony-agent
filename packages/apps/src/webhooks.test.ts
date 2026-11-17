@@ -59,7 +59,7 @@ describe("앱에 보내는 웹훅", () =>
         expect(webhooksFor([todo, quiet, silent], ownCall, { sessionId: "s1", firstStart: false, at }).map((delivery) => delivery.app.id)).toEqual(["sample-todo"]);
     });
 
-    it("웹훅에는 종류와 번호만 싣고 대화의 내용은 싣지 않는다", () =>
+    it("웹훅에는 종류와 번호만 담고 대화의 내용은 담지 않는다", () =>
     {
         const [delivery] = webhooksFor([todo], ownCall, { sessionId: "s1", firstStart: false, at });
 

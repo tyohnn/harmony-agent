@@ -6,7 +6,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { logout } from "@/lib/meApi";
 import { paths } from "@/lib/paths";
 
-/** 들어왔지만 어느 조직의 구성원도 아닌 사람의 자리. 다른 계정으로 들어갈 수 있게 로그아웃만 둔다 */
+/** 들어왔지만 어느 조직의 구성원도 아닌 사람의 화면. 다른 계정으로 들어갈 수 있게 로그아웃만 둔다 */
 export function NoAccess()
 {
     return (

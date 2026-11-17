@@ -4,7 +4,7 @@ import { listingMetaOf, matchesTemplate, nextCursor } from "./catalog";
 
 describe("앱 서버의 목록", () =>
 {
-    it("답에 nextCursor 가 있으면 다음 쪽을 읽고, 없거나 앞서 받은 커서면 멈춘다", () =>
+    it("답에 nextCursor 가 있으면 다음 페이지을 읽고, 없거나 앞서 받은 커서면 멈춘다", () =>
     {
         expect(nextCursor({ nextCursor: "2" }, new Set())).toBe("2");
         expect(nextCursor({}, new Set())).toBeUndefined();
@@ -12,7 +12,7 @@ describe("앱 서버의 목록", () =>
         expect(nextCursor({ nextCursor: "2" }, new Set(["2"]))).toBeUndefined();
     });
 
-    it("리소스 프레임의 단순 치환은 / 를 넘지 않는 한 덩이에 맞고, 나머지 표현은 아무 글에 맞는다", () =>
+    it("리소스 프레임의 단순 치환은 / 를 넘지 않는 한 덩이에 맞고, 나머지 표현은 아무 문자열에 맞는다", () =>
     {
         expect(matchesTemplate("ui://todo/{name}.html", "ui://todo/board.html")).toBe(true);
         expect(matchesTemplate("ui://todo/{name}.html", "ui://todo/a/board.html")).toBe(false);

@@ -8,7 +8,7 @@ import { joinAdjacentLists, liftKeepingKind, sinkIntoPrevious } from "./lists";
 import { blockEditorExtensions } from "./schema";
 
 /**
- * 목록끼리의 일. 줄 조작 · 내어쓰기가 남기는 문서의 모양을 잰다. 조작 자체는 편집기와 화면 위에서 실행되어 쓰는 앱의 e2e 가 잰다.
+ * 목록끼리의 일. 줄 조작 · 내어쓰기가 남기는 문서의 모양을 확인한다. 조작 자체는 편집기와 화면 위에서 실행되어 쓰는 앱의 e2e 가 확인한다.
  */
 const schema = getSchema(blockEditorExtensions());
 
@@ -41,7 +41,7 @@ const lifted = (body: string, caret: string, run: (state: EditorState) => Return
 
 describe("종류를 지키는 내어쓰기", () =>
 {
-    it("글머리 항목 안의 번호 항목을 내어 쓰면 번호 그대로 바깥 목록의 그 자리에 선다", () =>
+    it("글머리 항목 안의 번호 항목을 내어 쓰면 번호 그대로 바깥 목록의 그 위치에 선다", () =>
     {
         const result = lifted("- 가\n  1. 하나\n  2. 둘\n- 나", "둘");
 
@@ -61,7 +61,7 @@ describe("종류를 지키는 내어쓰기", () =>
     });
 });
 
-/** 글을 문서로 읽고, 맨 바깥 블록을 따로 세운 뒤(조작이 남기는 꼴) 잇기를 지나 다시 글로 쓴다 */
+/** 텍스트를 문서로 읽고, 맨 바깥 블록을 따로 세운 뒤(조작이 남기는 꼴) 잇기를 지나 다시 텍스트로 쓴다 */
 const joined = (blocks: ReadonlyArray<JSONContent>): { readonly body: string; readonly top: ReadonlyArray<string> } =>
 {
     const tr = new Transform(schema.nodeFromJSON({ type: "doc", content: [...blocks] }));
