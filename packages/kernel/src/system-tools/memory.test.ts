@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { ensureTenant, LOCAL_USER, localConfig } from "../config";
-import { readDriveFile } from "../drive";
+import { readDriveFile, writeDriveFile } from "../drive";
 import { inviteToProject } from "../projects";
 import { addTeamMember, createTeam } from "../teams";
 import { hireInLedger, projectInLedger } from "../testing/fixtures";
@@ -11,7 +11,7 @@ import { hireInLedger, projectInLedger } from "../testing/fixtures";
 import { SYSTEM_TOOLS } from "./index";
 import { MEMORY_TOOLS } from "./memory";
 import { AGENT_MEMORY_READONLY, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory-access";
-import type { ToolCaller, ToolOutcome } from "./registry";
+import { autoAllowed, type ToolCaller, type ToolOutcome } from "./registry";
 
 /**
  * 메모리 도구 묶음(2026-11-06). Anthropic API 의 memory tool(`memory_20250818`)의 명령(view · create · str_replace · insert · delete · rename)을
@@ -87,10 +87,11 @@ beforeAll(async () =>
 
 describe("메모리 도구 묶음", () =>
 {
-    it("명령마다 도구가 하나이고 묻지 않는 것은 view 와 search 뿐이다", () =>
+    it("명령마다 도구가 하나이고 묻지 않는 것은 view · list · search 뿐이다", () =>
     {
         expect(MEMORY_TOOLS.map((tool) => [tool.name, tool.readOnly, tool.access])).toEqual([
             ["memory.view", true, "deployment"],
+            ["memory.list", true, "deployment"],
             ["memory.search", true, "deployment"],
             ["memory.create", false, "deployment"],
             ["memory.str_replace", false, "deployment"],
@@ -110,6 +111,35 @@ describe("메모리 도구 묶음", () =>
         ]);
         expect(await call("memory.view", { path: "/memories/dm" }, copy)).toEqual({ ok: false, message: NO_PLACE });
         expect(await call("memory.create", { path: "/memories/team/마케팅/tone.md", file_text: NOTE }, copy)).toEqual({ ok: false, message: NO_PLACE });
+    });
+
+    it("memory.list 는 두 자리의 파일을 이름 · 설명과 함께 돌려주고 묻지 않는다", async () =>
+    {
+        const project = await projectInLedger("목록", config);
+        const harmony = project.coordinator.type === "instance" ? project.coordinator.instanceId : "";
+
+        await inviteToProject(project.id, { type: "instance", instanceId: cast.copy }, config);
+
+        const coordinator = await inProject(harmony, project.id);
+        const copy = await inProject(cast.copy, project.id);
+
+        await call("memory.create", { path: "/memories/project/MEMORY.md", file_text: "- 마감은 금요일" }, coordinator);
+        await call("memory.create", { path: "/memories/project/tone.md", file_text: NOTE }, copy);
+        await writeDriveFile({ kind: "project", projectId: project.id }, { path: "memory/.contested/tone.md", content: NOTE }, me, config);
+        await writeDriveFile({ kind: "project", projectId: project.id }, { path: "메모.md", content: "메모리 밖" }, me, config);
+        await writeDriveFile({ kind: "agent", instanceId: cast.copy }, { path: "memory/style.md", content: "---\nname: 문체\ndescription: 짧게 쓴다\n---\n짧게" }, me, config);
+
+        expect(await call("memory.list", {}, copy)).toEqual({
+            ok: true,
+            data: {
+                places: [
+                    { path: "/memories/project", kind: "project", files: [{ path: "/memories/project/MEMORY.md" }, { path: "/memories/project/tone.md", name: "말투", description: "보고서의 말투" }] },
+                    { path: "/memories/agent", kind: "agent", files: [{ path: "/memories/agent/style.md", name: "문체", description: "짧게 쓴다" }] },
+                ],
+            },
+        });
+        expect(data(await call("memory.list", { place: "agent" }, copy)).places).toEqual([{ path: "/memories/agent", kind: "agent", files: [{ path: "/memories/agent/style.md", name: "문체", description: "짧게 쓴다" }] }]);
+        expect(autoAllowed(MEMORY_TOOLS)).toContain("mcp__os__memory_list");
     });
 
     it("다른 메모리 파일은 frontmatter 의 name · description 이 있어야 만든다. 만든 파일은 자리의 목록에 그 이름 · 설명과 함께 서고 본문은 view 로 연다", async () =>
@@ -166,7 +196,7 @@ describe("메모리 도구 묶음", () =>
             expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: NOTE }, session)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
         }
 
-        expect(data(await call("memory.view", { path: "/memories/agent" }, sessions[0]!)).files).toEqual([]);
+        expect(data(await call("memory.view", { path: "/memories/agent" }, sessions[0]!)).files).not.toContainEqual(expect.objectContaining({ path: "/memories/agent/tone.md" }));
     });
 
     it("비공개 프로젝트의 대화는 그 프로젝트의 메모리에 쓴다", async () =>
