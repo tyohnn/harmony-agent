@@ -37,12 +37,12 @@ const placeOf = (manageAt: string): { readonly href: string; readonly label: str
 {
     if (manageAt === "me")
     {
-        return { href: paths.connectors(), label: "커넥터 열기" };
+        return { href: paths.connectors("mine"), label: "커넥터 열기" };
     }
 
     if (manageAt === "org")
     {
-        return { href: paths.apps("mine"), label: "설치한 앱 열기" };
+        return { href: paths.apps(), label: "설치한 앱 열기" };
     }
 
     const team = /^team:(.+)$/.exec(manageAt)?.[1];
@@ -70,7 +70,7 @@ export function WidgetConnection({ appId, sessionId }: { readonly appId: string;
 
     if (sessionId === undefined)
     {
-        return <Button variant="outline" size="sm" render={<Link href={paths.connectors()} />}>커넥터 열기</Button>;
+        return <Button variant="outline" size="sm" render={<Link href={paths.connectors("mine")} />}>커넥터 열기</Button>;
     }
 
     const copy = seen === null || seen === undefined ? undefined : connectionCopy({ ...seen, manageable: false });

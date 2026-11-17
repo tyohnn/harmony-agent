@@ -70,7 +70,7 @@ export function InjectWizard({ detail, context }: { readonly detail: Sent<Templa
 {
     if (!detail.ok)
     {
-        const back = <Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>;
+        const back = <Button nativeButton={false} render={<Link href={paths.templates("mine")} />}>템플릿 목록</Button>;
 
         return detail.status === 404
             ? <EmptyState className="h-full" title="템플릿이 없어요" description="삭제됐거나 다른 조직의 템플릿이에요." action={back} />
@@ -182,7 +182,7 @@ function InjectSteps({ detail, context }: { readonly detail: TemplateDetail; rea
         <div className="flex h-full min-h-0 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8">
-                    <FormCrumbs crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }, { label: detail.template.content.name, href: paths.template(id) }, "넣기"]} />
+                    <FormCrumbs crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates("mine") }, { label: detail.template.content.name, href: paths.template(id) }, "넣기"]} />
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">템플릿 넣기</h1>
                     <Stepper
                         steps={WIZARD_STEPS.map((item) => ({ id: item.key, label: item.label }))}

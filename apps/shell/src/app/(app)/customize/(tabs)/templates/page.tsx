@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { TemplatesView } from "@/components/customize/CustomizeViews";
-import { viewParamsOf } from "@/components/customize/view";
+import { CUSTOMIZE_VIEW, viewParamsOf } from "@/components/customize/view";
 import { PageTransition } from "@/components/screen/PageTransition";
 import { TemplatesListPending } from "@/app/(app)/teams/templates/_components/TemplatesList";
 import { loadTemplateList } from "@/app/(app)/teams/templates/_lib/loadTemplates";
@@ -17,7 +17,7 @@ export default function TemplatesPage({ searchParams }: { readonly searchParams:
 
 async function Templates({ searchParams }: { readonly searchParams: Promise<{ view?: string; q?: string }> })
 {
-    const { view } = viewParamsOf(await searchParams);
+    const { view } = viewParamsOf(await searchParams, CUSTOMIZE_VIEW);
 
     return <TemplatesView searchParams={searchParams} templates={view === "mine" ? await loadTemplateList() : undefined} />;
 }

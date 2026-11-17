@@ -22,26 +22,26 @@ import type { TemplateRow } from "@/lib/templatesApi";
 
 import { SkillTools } from "./SkillTools";
 import { ViewSwitch } from "./ViewSwitch";
-import { viewParamsOf, viewQuery } from "./view";
+import { CUSTOMIZE_VIEW, viewParamsOf, viewQuery } from "./view";
 
 /**
- * 스킬 · 커넥터 · 앱 세 화면의 「내 항목 / 스토어」. 페이지가 `searchParams` 의 약속을 기다리지 않고 넘기면 여기서 `use()` 로 읽는다.
+ * 스킬 · 커넥터 · 팀 템플릿 · 앱 화면의 「내 항목 / 스토어」. 사용자 지정의 세 탭은 탐색이, 앱은 내 항목이 처음이다. 페이지가 `searchParams` 의 약속을 기다리지 않고 넘기면 여기서 `use()` 로 읽는다.
  * 스킬 · 커넥터 · 팀 템플릿의 위 줄(`ViewSwitch`)은 사용자 지정의 공통 프레임(`CustomizeFrame`)이 주소만 보고 그리고, 앱은 화면 머리의 `toolbar` 자리에 선다.
  */
-type Search = Promise<{ view?: string; q?: string; sort?: string; section?: string; category?: string }>;
+type Search = Promise<{ view?: string; q?: string; sort?: string; section?: string; category?: string; cgroup?: string; ctag?: string; ctype?: string }>;
 
 /** `data` 는 서버가 읽은 값이다(`apps/_lib/loadConnectors.ts`). 보는 쪽(내 항목 · 스토어)의 것만 온다 */
 export function ConnectorsView({ searchParams, data }: { readonly searchParams: Search; readonly data: ConnectorsData })
 {
-    const params = viewParamsOf(use(searchParams));
+    const params = viewParamsOf(use(searchParams), CUSTOMIZE_VIEW);
 
-    return data.kind === "mine" ? <MyConnectors view={data.view} query={params.query} /> : <StoreBody data={{ kind: "connectors", rows: data.rows }} query={params.query} />;
+    return data.kind === "mine" ? <MyConnectors view={data.view} query={params.query} /> : <StoreBody data={{ kind: "connectors", rows: data.rows }} query={params.query} filter={params.connector ?? {}} />;
 }
 
 /** `templates` 는 서버가 읽은 목록이다(「내 항목」일 때만 읽는다). 읽지 못했으면 `undefined` 다 */
 export function TemplatesView({ searchParams, templates }: { readonly searchParams: Search; readonly templates?: ReadonlyArray<TemplateRow> | undefined })
 {
-    const params = viewParamsOf(use(searchParams));
+    const params = viewParamsOf(use(searchParams), CUSTOMIZE_VIEW);
 
     return params.view === "mine"
         ? <TemplatesList templates={templates} query={params.query} />
@@ -51,20 +51,19 @@ export function TemplatesView({ searchParams, templates }: { readonly searchPara
 /** `data` 는 서버가 읽은 값이다(`apps/_lib/loadApps.ts`). 보는 쪽(내 항목 · 스토어)의 것만 온다 */
 export function AppsView({ searchParams, data }: { readonly searchParams: Search; readonly data: AppsData })
 {
-    const params = viewParamsOf(use(searchParams), "store");
+    const params = viewParamsOf(use(searchParams));
     const router = useRouter();
     const pathname = usePathname();
-    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱" storeLabel="탐색" defaultView="store"><InstallAppButton {...(params.view === "mine" ? { onExplore: () => router.replace(`${pathname}${viewQuery({ ...params, view: "store" }, "store")}`, { scroll: false }) } : {})} /></ViewSwitch></AppsBar>;
+    const toStore = (): void => router.replace(`${pathname}${viewQuery({ ...params, view: "store" })}`, { scroll: false });
+    const toolbar = <AppsBar><ViewSwitch inBar params={params} label="앱"><InstallAppButton {...(params.view === "mine" ? { onExplore: toStore } : {})} /></ViewSwitch></AppsBar>;
 
-    return data.kind === "mine"
-        ? <AppsScreen toolbar={toolbar} apps={data.apps} />
-        : <StoreScreen data={{ kind: "apps", rows: data.rows }} query={params.query} toolbar={toolbar} />;
+    return data.kind === "mine" ? <AppsScreen toolbar={toolbar} apps={data.apps} /> : <StoreScreen data={{ kind: "apps", rows: data.rows }} query={params.query} toolbar={toolbar} />;
 }
 
 /** `data` 는 서버가 읽은 값이다(`skills/_lib/loadSkills.ts`). 보는 쪽(내 항목 · 탐색)의 것만 온다 */
 export function SkillsView({ searchParams, data }: { readonly searchParams: Search; readonly data: SkillsData })
 {
-    const params = viewParamsOf(use(searchParams));
+    const params = viewParamsOf(use(searchParams), CUSTOMIZE_VIEW);
     const pathname = usePathname();
     const section = params.view === "store" ? params.section : undefined;
 
@@ -73,8 +72,8 @@ export function SkillsView({ searchParams, data }: { readonly searchParams: Sear
         return (
             <ScreenFrame
                 title={sectionTitle(section)}
-                back={{ label: "스킬", href: paths.skills("store") }}
-                toolbar={<ViewSwitch params={params} label="스킬" storeLabel="탐색" hideView><SkillTools params={params} /></ViewSwitch>}
+                back={{ label: "스킬", href: paths.skills() }}
+                toolbar={<ViewSwitch params={params} fallback={CUSTOMIZE_VIEW} label="스킬" storeLabel="탐색" hideView><SkillTools params={params} /></ViewSwitch>}
             >
                 {data.kind === "store" ? <SkillExplore params={params} pathname={pathname} data={data} /> : null}
             </ScreenFrame>

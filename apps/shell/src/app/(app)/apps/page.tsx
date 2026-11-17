@@ -18,7 +18,7 @@ export default function AppsPage({ searchParams }: { readonly searchParams: Prom
 
 async function Apps({ searchParams }: { readonly searchParams: Promise<{ view?: string; q?: string }> })
 {
-    const { view } = viewParamsOf(await searchParams, "store");
+    const { view } = viewParamsOf(await searchParams);
 
     return <AppsView searchParams={searchParams} data={await loadAppsData(view)} />;
 }

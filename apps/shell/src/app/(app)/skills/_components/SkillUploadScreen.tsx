@@ -124,7 +124,7 @@ export function SkillUploadScreen()
 
             if (failed.length === 0)
             {
-                router.push(paths.skills());
+                router.push(paths.skills("mine"));
 
                 return;
             }
@@ -134,7 +134,7 @@ export function SkillUploadScreen()
     };
 
     return (
-        <ScreenFrame title="스킬 업로드" back={{ label: "스킬", href: paths.skills() }}>
+        <ScreenFrame title="스킬 업로드" back={{ label: "스킬", href: paths.skills("mine") }}>
             <section aria-label="스킬 파일" className="flex flex-col gap-2">
                 <h2 className="text-[length:var(--ui-text-sm)] font-medium">스킬 파일</h2>
                 <div
@@ -203,7 +203,7 @@ export function SkillUploadScreen()
                 )}
             <div className="flex items-center gap-2">
                 <Button disabled={picked.length === 0 || busy} onClick={send}>업로드하기</Button>
-                <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills()} />}>닫기</Button>
+                <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills("mine")} />}>닫기</Button>
                 {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">파일을 선택해 주세요.</span> : null}
             </div>
         </ScreenFrame>

@@ -34,7 +34,7 @@ export function StandaloneSkillDetail({ page }: { readonly page: StandalonePage 
 
     if (row === undefined)
     {
-        return <ScreenFrame title="스킬" back={{ label: "스킬", href: paths.skills("store") }}><ErrorText>이 스킬을 찾을 수 없어요.</ErrorText></ScreenFrame>;
+        return <ScreenFrame title="스킬" back={{ label: "스킬", href: paths.skills() }}><ErrorText>이 스킬을 찾을 수 없어요.</ErrorText></ScreenFrame>;
     }
 
     const add = (): void =>
@@ -58,7 +58,7 @@ export function StandaloneSkillDetail({ page }: { readonly page: StandalonePage 
     return (
         <ScreenFrame
             title={row.name}
-            back={{ label: "스킬", href: paths.skills("store") }}
+            back={{ label: "스킬", href: paths.skills() }}
             actions={(
                 <>
                     <Button type="button" variant="ghost" onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true)).catch(() => undefined)}>

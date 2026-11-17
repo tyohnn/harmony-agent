@@ -292,7 +292,7 @@ function Detail({ page }: { readonly page: StoreAppPage })
     return (
         <ScreenFrame
             title={app.displayName}
-            {...(skillsMode ? { back: { label: "스킬", href: paths.skills("store") } } : {})}
+            {...(skillsMode ? { back: { label: "스킬", href: paths.skills() } } : {})}
             actions={skillsMode ? <>{copyLink}{main}</> : main}
         >
             <div className="-mt-3 flex items-center gap-3">
@@ -338,7 +338,7 @@ function Detail({ page }: { readonly page: StoreAppPage })
                                     // ⚠ 그사이 다른 창에서 삭제했으면(404) 목록으로 가는 것이 맞다
                                     if (sent.ok || sent.status === 404)
                                     {
-                                        router.push(paths.apps("mine"));
+                                        router.push(paths.apps());
                                     }
                                 });
                             }}

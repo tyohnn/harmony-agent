@@ -6,14 +6,14 @@ import { EmptyState } from "@os-playground/blocks/empty-state";
 import { categoryChip } from "@os-playground/apps";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
-import { Card } from "@os-playground/ui/components/card";
-import { ArrowRight, Check, Plus, Sparkles } from "@os-playground/ui/icons";
+import { ArrowRight, Sparkles } from "@os-playground/ui/icons";
 
 import { LogoTile } from "@/components/apps/LogoTile";
+import { StoreAddButton, StoreCard, StoreCardGrid } from "@/components/store/StoreCard";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
 import { logoSrc } from "@/lib/store";
-import { viewQuery, type ViewParams } from "@/components/customize/view";
+import { CUSTOMIZE_VIEW, viewQuery, type ViewParams } from "@/components/customize/view";
 
 import type { StoreSkills } from "../_lib/loadSkills";
 
@@ -40,36 +40,28 @@ function Tile({ skill }: { readonly skill: StoreSkill })
     return skill.logo === undefined ? <SkillTile /> : <LogoTile name={skill.appName} src={logoSrc(skill.logo)} />;
 }
 
-function AddButton({ skill }: { readonly skill: StoreSkill })
-{
-    return skill.installed
-        ? <span role="img" aria-label="설치됨" className="relative flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground"><Check className="size-4" aria-hidden /></span>
-        : <Button variant="outline" size="icon" className="relative shrink-0" aria-label={`${skill.name} 추가`} nativeButton={false} render={<Link href={hrefOf(skill)} />}><Plus aria-hidden /></Button>;
-}
-
 function SkillCard({ skill }: { readonly skill: StoreSkill })
 {
     return (
-        <li data-store-skill={skill.name}>
-            <Card className="relative h-full flex-row items-start gap-3 px-4 py-4 hover:bg-muted/50 focus-within:outline-2 focus-within:outline-ring">
-                <Tile skill={skill} />
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <Link href={hrefOf(skill)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>
-                    <span className="line-clamp-2 text-[length:var(--ui-text-sm)] text-muted-foreground">{skill.description}</span>
-                    <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{byline(skill)}</span>
-                </div>
-                <AddButton skill={skill} />
-            </Card>
-        </li>
+        <StoreCard
+            mark="data-store-skill"
+            markValue={skill.name}
+            href={hrefOf(skill)}
+            tile={<Tile skill={skill} />}
+            name={skill.name}
+            description={skill.description}
+            byline={byline(skill)}
+            action={<StoreAddButton name={skill.name} href={hrefOf(skill)} installed={skill.installed} />}
+        />
     );
 }
 
 function CardGrid({ label, skills }: { readonly label: string; readonly skills: ReadonlyArray<StoreSkill> })
 {
     return (
-        <ul aria-label={label} data-reveal="" className="grid gap-3 sm:grid-cols-2">
+        <StoreCardGrid label={label}>
             {skills.map((skill) => <SkillCard key={`${skill.kind}/${skill.appSlug}`} skill={skill} />)}
-        </ul>
+        </StoreCardGrid>
     );
 }
 
@@ -166,7 +158,7 @@ export function SkillExplore({ params, pathname, data }: { readonly params: View
                         <h2 className="text-[length:var(--ui-text-base)] font-medium">{section.title}</h2>
                         {section.all.length <= EXPLORE_LIMIT
                             ? null
-                            : <Link href={`${pathname}${viewQuery({ ...params, section: section.key })}`} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] hover:underline">모두 보기<ArrowRight className="size-4" aria-hidden /></Link>}
+                            : <Link href={`${pathname}${viewQuery({ ...params, section: section.key }, CUSTOMIZE_VIEW)}`} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] hover:underline">모두 보기<ArrowRight className="size-4" aria-hidden /></Link>}
                     </div>
                     <CardGrid label={`${section.title} 목록`} skills={section.all.slice(0, EXPLORE_LIMIT)} />
                 </section>

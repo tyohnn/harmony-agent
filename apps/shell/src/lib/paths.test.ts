@@ -29,9 +29,14 @@ describe("사용자 지정 · 앱의 주소", () =>
             .toEqual(["/customize/skills", "/customize/skills/sk%201", "/customize/connectors", "/customize/connectors/notion", "/customize/templates", "/customize/templates/tp%201", "/customize/templates/tp-1/inject"]);
     });
 
-    it("스토어는 주소의 view 에 둔다", () =>
+    it("사용자 지정의 세 탭은 맨 주소가 탐색이고 내 항목은 주소의 view 에 둔다", () =>
     {
-        expect([paths.skills("store"), paths.connectors("store"), paths.apps("store")]).toEqual(["/customize/skills?view=store", "/customize/connectors?view=store", "/apps?view=store"]);
+        expect([paths.skills("mine"), paths.connectors("mine"), paths.templates("mine")]).toEqual(["/customize/skills?view=mine", "/customize/connectors?view=mine", "/customize/templates?view=mine"]);
+    });
+
+    it("앱 화면은 맨 주소가 내 항목이고 스토어는 주소의 view 에 둔다", () =>
+    {
+        expect([paths.apps(), paths.apps("store")]).toEqual(["/apps", "/apps?view=store"]);
     });
 
     it("앱 하나는 앱 아래에 선다", () =>

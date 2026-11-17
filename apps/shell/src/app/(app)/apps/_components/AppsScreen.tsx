@@ -192,7 +192,7 @@ function AppRow({ app, connection, onManage, onRemove }: { readonly app: Install
 
 /**
  * 검색 오른쪽 끝의 「+ 추가」 메뉴(스킬 · 커넥터와 같은 자리 · 같은 모양)와 매니페스트로 앱을 설치하는 창.
- * 내 항목과 탐색의 머리가 같은 메뉴를 세워 두 보기 사이에서 줄이 밀리지 않는다. `onExplore` 는 탐색 밖에서만 준다.
+ * 내 항목과 스토어의 머리가 같은 메뉴를 세워 두 보기 사이에서 줄이 밀리지 않는다. `onExplore` 는 스토어 밖에서만 준다.
  */
 export function InstallAppButton({ onExplore }: { readonly onExplore?: () => void })
 {
@@ -203,7 +203,7 @@ export function InstallAppButton({ onExplore }: { readonly onExplore?: () => voi
             <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="outline" />}><Plus data-icon="inline-start" aria-hidden />추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-52">
-                    {onExplore === undefined ? null : <DropdownMenuItem onClick={onExplore}><Search aria-hidden />탐색에서 앱 찾기</DropdownMenuItem>}
+                    {onExplore === undefined ? null : <DropdownMenuItem onClick={onExplore}><Search aria-hidden />스토어에서 앱 찾기</DropdownMenuItem>}
                     <DropdownMenuItem onClick={() => setInstalling(true)}><Plus aria-hidden />매니페스트로 앱 설치</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

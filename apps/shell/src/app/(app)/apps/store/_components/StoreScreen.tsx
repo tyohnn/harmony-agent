@@ -1,18 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
 
+import { matchesConnectorFilter, type ConnectorFilter } from "@os-playground/apps";
 import { EmptyState } from "@os-playground/blocks/empty-state";
-import { Badge } from "@os-playground/ui/components/badge";
-import { Card } from "@os-playground/ui/components/card";
 import { Link as LinkIcon } from "@os-playground/ui/icons";
 
 import { LogoTile } from "@/components/apps/LogoTile";
+import { StoreAddButton, StoreCard, StoreCardGrid } from "@/components/store/StoreCard";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
-import { authLabel, type StoreAppView, type StoreConnectorRow } from "@/lib/store";
+import { type StoreAppView, type StoreConnectorRow } from "@/lib/store";
 
 import { StoreApps } from "./StoreApps";
 import { StoreCardsPending } from "./StoreCardsPending";
@@ -31,52 +30,55 @@ export type StoreData =
 
 const TITLES: Readonly<Record<StoreKind, string>> = { connectors: "커넥터", apps: "앱" };
 
+/** 만든 곳. 운영이 등록한 카탈로그 커넥터는 그 서비스의 이름이고, 내 조직이 등록한 것은 「내 조직」이다 */
+const makerOf = (connector: StoreConnectorRow["connector"]): string => (connector.owner.kind === "publisher" ? "내 조직" : connector.name);
+
+/** 커넥터 탐색의 카드. 스킬 탐색과 같은 틀(`StoreCard`)이다. 설치한 커넥터는 초록 ✓, 아니면 「+」가 상세로 간다 */
 function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
 {
     const { connector } = row;
+    const href = paths.connector(connector.slug);
 
     return (
-        <li data-connector={connector.slug}>
-            <Link href={paths.connector(connector.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
-                <Card className="h-full gap-2 px-4 py-4 transition-colors hover:bg-muted/50">
-                    <span className="flex items-center gap-3">
-                        <LogoTile name={connector.name} src={connector.logo} />
-                        <span className="flex min-w-0 flex-col">
-                            <span className="font-medium">{connector.name}</span>
-                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{connector.category ?? "기타"} · {authLabel(row.methods)}</span>
-                        </span>
-                        <span className="ml-auto flex shrink-0 gap-1">
-                            {row.mine ? <Badge variant="outline">내 커넥터</Badge> : null}
-                            {row.installed ? <Badge variant="secondary">설치됨</Badge> : null}
-                        </span>
-                    </span>
-                    {connector.description === undefined ? null : <span className="line-clamp-2 text-[length:var(--ui-text-sm)] text-muted-foreground">{connector.description}</span>}
-                </Card>
-            </Link>
-        </li>
+        <StoreCard
+            mark="data-connector"
+            markValue={connector.slug}
+            href={href}
+            tile={<LogoTile name={connector.name} src={connector.logo} />}
+            name={connector.name}
+            verified={connector.status === "verified" || connector.owner.kind === "platform"}
+            description={connector.description}
+            byline={`제작: ${makerOf(connector)}`}
+            action={<StoreAddButton name={connector.name} href={href} installed={row.installed} tone="success" />}
+        />
     );
 }
 
-function StoreConnectors({ rows, query }: { readonly rows: ReadonlyArray<StoreConnectorRow> | undefined; readonly query: string })
+function StoreConnectors({ rows, query, filter }: { readonly rows: ReadonlyArray<StoreConnectorRow> | undefined; readonly query: string; readonly filter: ConnectorFilter })
 {
     if (rows === undefined)
     {
         return <ErrorText>커넥터를 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
-    const found = rows.filter((row) => row.connector.name.toLowerCase().includes(query.trim().toLowerCase()));
+    const found = rows.filter((row) => row.connector.name.toLowerCase().includes(query.trim().toLowerCase()) && matchesConnectorFilter(row.connector, filter));
 
     if (found.length === 0)
     {
+        if (filter.tag !== undefined || (filter.type !== undefined && filter.type !== "all"))
+        {
+            return <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="찾는 커넥터가 없어요" description="필터를 바꿔 보세요." />;
+        }
+
         return query.trim() === ""
             ? <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="아직 게시된 커넥터가 없어요" />
             : <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title={`「${query.trim()}」에 맞는 커넥터가 없어요`} description="다른 이름으로 찾아보세요." />;
     }
 
     return (
-        <ul aria-label="커넥터" data-reveal="" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <StoreCardGrid label="커넥터">
             {found.map((row) => <ConnectorCard key={row.connector.id} row={row} />)}
-        </ul>
+        </StoreCardGrid>
     );
 }
 
@@ -91,9 +93,9 @@ export function StoreScreenPending({ kind, toolbar }: { readonly kind: StoreKind
 }
 
 /** 프레임 없이 스토어 한 종류의 카드만. 사용자 지정의 커넥터 탭이 공통 프레임 안에 끼운다 */
-export function StoreBody({ data, query = "" }: { readonly data: StoreData; readonly query?: string })
+export function StoreBody({ data, query = "", filter = {} }: { readonly data: StoreData; readonly query?: string; /** 커넥터 탐색의 필터. 앱에는 걸리지 않는다 */ readonly filter?: ConnectorFilter })
 {
-    return data.kind === "connectors" ? <StoreConnectors rows={data.rows} query={query} /> : <StoreApps rows={data.rows} query={query} />;
+    return data.kind === "connectors" ? <StoreConnectors rows={data.rows} query={query} filter={filter} /> : <StoreApps rows={data.rows} query={query} />;
 }
 
 /**
