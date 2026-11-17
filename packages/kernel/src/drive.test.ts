@@ -4,9 +4,8 @@ import { DRIVE_FILE_LIMIT, type Actor, type SpaceScope } from "@os-playground/ag
 
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
-import { openProject } from "./projects";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
-import { hireInLedger, sessionInLedger } from "./testing/fixtures";
+import { hireInLedger, legacyProjectInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
  * 서버의 드라이브 API(10단계). 에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 쓰기는 모두 이 API 를 지난다.
@@ -45,7 +44,7 @@ beforeAll(async () =>
 
     await setTeamLead(teamId, cast.lead, config);
 
-    const opened = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, config);
+    const opened = { kind: "opened", project: await legacyProjectInLedger("가을 캠페인", config, { originTeamId: teamId }) } as const;
 
     spaces.team = { kind: "team", teamId };
     spaces.project = { kind: "project", projectId: opened.kind === "opened" ? opened.project.id : "" };

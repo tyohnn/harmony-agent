@@ -303,7 +303,7 @@ export const openProjectFromTemplate = async (teamId: string, name: string, by: 
         return { kind: "denied" };
     }
 
-    const opened = await openProject({ name, teamIds: [], originTeamId: teamId, ...(link.content.project.purpose === undefined ? {} : { purpose: link.content.project.purpose }) }, config, now);
+    const opened = await openProject({ name, teamIds: [], originTeamId: teamId, opener: by, ...(link.content.project.purpose === undefined ? {} : { purpose: link.content.project.purpose }) }, config, now);
 
     if (opened.kind !== "opened")
     {

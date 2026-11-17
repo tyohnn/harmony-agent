@@ -363,7 +363,7 @@ describe("템플릿으로 프로젝트 열기", () =>
 {
     it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 템플릿 파일이 서고, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터(하모니)의 채널 세션이 받는다", async () =>
     {
-        const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, b, NOW);
+        const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", B_OWNER, b, NOW);
         const project = opened.kind === "opened" ? opened.project : undefined;
         const scope = { kind: "project", projectId: project?.id ?? "" } as const;
         const lead = (await harmonyOf(b))?.id;

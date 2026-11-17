@@ -7,11 +7,10 @@ import type { SpaceScope } from "@os-playground/agents";
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { readDriveFile, writeDriveFile } from "./drive";
 import { shareDriveFile } from "./drive-shares";
-import { openProject } from "./projects";
 import { spacePath } from "./drive-changes";
 import { driveAnswer, seatDrive, type SeatDrive } from "./seat-drive";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
-import { hireInLedger } from "./testing/fixtures";
+import { hireInLedger, legacyProjectInLedger } from "./testing/fixtures";
 
 /**
  * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3). 받을 것은 그 세션의 자격으로 읽은 목록이고, 올리기는 드라이브 쓰기의 판정 그대로다. 실물 모델은
@@ -71,7 +70,7 @@ beforeAll(async () =>
     await addTeamMember(ids.planning, { type: "instance", instanceId: ids.planner }, config);
     await setTeamLead(ids.planning, ids.planner, config);
 
-    const campaign = await openProject({ name: "캠페인", teamIds: [ids.planning, ids.design], originTeamId: ids.planning, visibility: "private" }, config);
+    const campaign = { kind: "opened", project: await legacyProjectInLedger("캠페인", config, { teamIds: [ids.planning, ids.design], originTeamId: ids.planning, visibility: "private" }) } as const;
 
     ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
 

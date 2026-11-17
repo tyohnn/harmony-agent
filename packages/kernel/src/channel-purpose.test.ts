@@ -96,13 +96,13 @@ describe("고치는 목적", () =>
         expect(await setChannelPurpose(scope, "엿본 목적", colleague)).toEqual({ kind: "missing" });
     });
 
-    it("프로젝트의 목적도 같은 판정으로 고치고, 빈 글로 비울 수 있다", async () =>
+    it("프로젝트의 목적도 같은 판정으로 고치고, 빈 글로 비울 수 있다. 남의 프로젝트는 없는 것이다(2026-11-17, 프로젝트는 연 사람만 본다)", async () =>
     {
         const project = await projectInLedger("가을 행사", me, { purpose: "행사를 연다" });
         const scope = { kind: "project", projectId: project.id } as const;
 
         expect(await setChannelPurpose(scope, "", me)).toEqual({ kind: "saved", purpose: "" });
-        expect(await setChannelPurpose(scope, "남이 고친 목적", colleague)).toEqual({ kind: "not-member" });
+        expect(await setChannelPurpose(scope, "남이 고친 목적", colleague)).toEqual({ kind: "missing" });
         expect(await channelPurpose(scope, me)).toEqual({ purpose: "", editable: true });
     });
 });

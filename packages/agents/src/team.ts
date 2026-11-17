@@ -140,10 +140,26 @@ export const sameActor = (left: Actor, right: Actor): boolean =>
 
 export const isTeamMember = (team: Pick<Team, "members">, actor: Actor): boolean => team.members.some((member) => sameActor(member, actor));
 
-/** 참여한 팀의 팀원이거나 따로 초대받은 이인가. 코디네이터는 따로 본다 */
+/**
+ * 프로젝트의 주인(2026-11-17). 사람으로 초대받은 첫 이이고, 프로젝트를 연 사람이다(`openProject` 가 늘 초대한다). 대화의 주체는 사람 한 명이라
+ * 주인이 있는 프로젝트는 그 사람만 보고 쓴다. 사람을 초대한 적 없는 옛 프로젝트는 주인이 없어 옛 규칙(참여한 팀의 사람)을 따른다.
+ */
+export const projectOwner = (project: Pick<ProjectStaffing, "invitees">): string | undefined =>
+    project.invitees.flatMap((invitee) => (invitee.type === "user" ? [invitee.userId] : [])).at(0);
+
+/** 참여한 팀의 팀원이거나 따로 초대받은 이인가. 코디네이터는 따로 본다. 주인이 있는 프로젝트의 사람은 주인만이다 */
 const joined = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
-    project.teamIds.some((teamId) => teams.some((team) => team.id === teamId && isTeamMember(team, actor)))
-    || project.invitees.some((invitee) => sameActor(invitee, actor));
+{
+    const owner = projectOwner(project);
+
+    if (actor.type === "user" && owner !== undefined)
+    {
+        return actor.userId === owner;
+    }
+
+    return project.teamIds.some((teamId) => teams.some((team) => team.id === teamId && isTeamMember(team, actor)))
+        || project.invitees.some((invitee) => sameActor(invitee, actor));
+};
 
 /** 코디네이터로 선택할 수 있는가. 참여한 팀의 에이전트 팀원이거나 따로 초대받은 에이전트다. 사람은 선택하지 못한다 */
 export const canCoordinate = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): boolean =>

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { blankConfig, type ChannelVisibility, type Project } from "@os-playground/agents";
 
 import { ensureTenant, type KernelConfig } from "../config";
+import { ensureHarmony } from "../harmony";
 import { openProject } from "../projects";
 
 /**
@@ -70,4 +71,39 @@ export const projectInLedger = async (
     }
 
     return opened.project;
+};
+
+/**
+ * 주인 없는 옛 프로젝트를 DB 에 바로 세운다(2026-11-17). `openProject` 는 연 사람을 주인으로 초대해 그 사람만 보게 하므로(도메인의 `projectOwner`),
+ * 여러 사람이 한 프로젝트를 보던 옛 장면(팀 사이의 파일 공유 · 공개 프로젝트)을 재는 시험이 이것으로 프로젝트를 세운다. 코디네이터는 하모니다.
+ */
+export const legacyProjectInLedger = async (
+    name: string,
+    config: KernelConfig,
+    options: { readonly teamIds?: ReadonlyArray<string>; readonly originTeamId?: string; readonly visibility?: ChannelVisibility } = {},
+): Promise<Project> =>
+{
+    const at = "2026-11-05T00:00:00.000Z";
+    const harmony = await ensureHarmony(config, new Date(at));
+    const origin = options.originTeamId ?? (await ledTeamInLedger(config, `${name} 팀`)).teamId;
+    const teamIds = [origin, ...(options.teamIds ?? []).filter((id) => id !== origin)];
+    const project = await config.store.createProject(config.tenantId, {
+        id: randomUUID(),
+        name,
+        createdAt: at,
+        pinned: false,
+        teamIds,
+        originTeamId: origin,
+        coordinator: { type: "instance", instanceId: harmony?.id ?? "" },
+        visibility: options.visibility ?? "public",
+    });
+
+    if (project === undefined)
+    {
+        throw new Error("옛 프로젝트를 세우지 못했다");
+    }
+
+    await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: project.id }, createdAt: at });
+
+    return project;
 };

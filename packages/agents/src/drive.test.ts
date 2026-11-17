@@ -66,13 +66,16 @@ describe("드라이브 공간의 판정", () =>
         }
     });
 
-    it("조직의 소유자는 팀에 들지 않아도 모든 공간을 읽고 쓴다. 조직의 데이터를 책임지는 사람이다", () =>
+    it("조직의 소유자는 팀에 들지 않아도 모든 공간을 읽고 쓴다. 조직의 데이터를 책임지는 사람이다. 다만 주인이 있는 프로젝트의 공간은 주인만 읽고 쓴다(2026-11-17)", () =>
     {
-        for (const space of [org, marketingSpace, researchSpace, campaignSpace, mergerSpace])
+        for (const space of [org, marketingSpace, researchSpace, campaignSpace])
         {
             expect(canRead(roster, user("주환"), space)).toBe(true);
             expect(canWrite(roster, user("주환"), space)).toBe(true);
         }
+
+        expect(canRead(roster, user("주환"), mergerSpace)).toBe(false);
+        expect(canWrite(roster, user("하린"), mergerSpace)).toBe(true);
     });
 
     it("공용 공간은 조직의 사람과 에이전트가 모두 읽고, 쓰는 것은 사람뿐이다. 모든 에이전트가 읽는 자리라 하나가 쓰면 모두에게 번진다", () =>

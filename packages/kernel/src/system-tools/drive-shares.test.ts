@@ -5,9 +5,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ensureTenant, localConfig } from "../config";
 import { spaceToWiden, writeDriveFile } from "../drive";
 import { shareDriveFile } from "../drive-shares";
-import { openProject } from "../projects";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { hireInLedger, projectInLedger } from "../testing/fixtures";
+import { hireInLedger, legacyProjectInLedger, projectInLedger } from "../testing/fixtures";
 import { DRIVE_TOOLS, WIDER_SPACE } from "./drive";
 import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
 
@@ -76,8 +75,8 @@ beforeAll(async () =>
     await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
     await setTeamLead(planning, ids.planner, config);
 
-    const campaign = await openProject({ name: "캠페인", teamIds: [ids.design], originTeamId: planning, visibility: "private" }, config);
-    const square = await projectInLedger("마당", config);
+    const campaign = { kind: "opened", project: await legacyProjectInLedger("캠페인", config, { teamIds: [ids.design], originTeamId: planning, visibility: "private" }) } as const;
+    const square = await legacyProjectInLedger("마당", config);
 
     ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
     ids.square = square.id;
