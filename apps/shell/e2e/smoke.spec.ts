@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { composer, expectCurrentOrg, IDLE } from "./helpers";
+import { composer, expectCurrentOrg, IDLE, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -74,7 +74,7 @@ test.describe("창", () =>
     test("서버가 첫 메시지 화면을 다시 그려도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
     {
         // ⚠ 배포 목록 · 받는 이는 서버가 읽어 넘기므로 늦게 오지 않는다. 대신 열어 둔 채로 셸의 신호가 서버를 다시 그리게 해도(`router.refresh()`) 입력칸이 서 있는지 본다
-        const name = `다시 그리기 팀 ${crypto.randomUUID().slice(0, 8)}`;
+        const name = `다시 그리기 ${crypto.randomUUID().slice(0, 8)}`;
 
         await page.goto("/sessions");
 
@@ -86,8 +86,9 @@ test.describe("창", () =>
 
         const before = await trigger.boundingBox();
 
-        expect((await page.request.post("/api/teams", { data: { name } })).ok()).toBe(true);
-        await expect(page.getByRole("link", { name })).toBeVisible();
+        // 새 프로젝트가 사이드바에 카드로 서면 셸이 서버를 다시 그린 것이다(2026-11-17, 사이드바에는 프로젝트만 선다)
+        await openProjectWithTeam(page.request, { name });
+        await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveCount(0);
         expect(await trigger.boundingBox()).toEqual(before);
         await page.getByRole("menuitem", { name: /^낮음/ }).click();
