@@ -71,6 +71,15 @@ export const driveReady = async (page: Page): Promise<void> =>
 };
 
 /**
+ * 디버그 모드를 켠 채로 화면을 연다(2026-11-17). 세션 정보 레일(환경 · 컨텍스트 · 메모리 · 커넥터)은 디버그 모드에서만 서므로, 레일을 재는 테스트가
+ * 첫 이동 전에 부른다. 값은 그 브라우저 문맥의 저장소에만 있다(`lib/debugMode.ts`).
+ */
+export const debugMode = async (page: Page): Promise<void> =>
+{
+    await page.addInitScript(() => window.localStorage.setItem("os-playground:debug", "on"));
+};
+
+/**
  * 하모니에게 첫 메시지를 보낼 화면(`/sessions?instance=<하모니>`)을 연다. 받는 이 없이 연 `/sessions`(「홈」)는 마지막 프로젝트로 가므로(2026-11-17),
  * 입력칸 자체를 재는 테스트는 받는 이를 주소에 적어 이 화면에 머문다.
  */

@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { approveUntilIdle, composer, idle, newDm, readmeText, say, send, transcript } from "./helpers";
+import { approveUntilIdle, composer, debugMode, idle, newDm, readmeText, say, send, transcript } from "./helpers";
 
 /**
  * 실물 녹화를 재생한다. 녹화마다 테스트 하나다.
@@ -27,7 +27,7 @@ const SUBAGENT = "하위 에이전트(Agent)에게 src/index.js 를 읽고 `node
 
 const approvals = (page: Page) => page.locator('[data-slot="approval"]');
 
-/** 세션 정보 레일. 연 사이드 패널이 없으면 기본으로 서고 컨텍스트는 늘 펴져 있다. 레일이 꺼져 있을 때만 머리의 단추로 켠다 */
+/** 세션 정보 레일. 디버그 모드에서(2026-11-17) 연 사이드 패널이 없으면 기본으로 서고 컨텍스트는 늘 펴져 있다. 레일이 꺼져 있을 때만 머리의 단추로 켠다 */
 const contextOf = async (page: Page) =>
 {
     const info = page.getByRole("region", { name: "세션 정보" });
@@ -98,6 +98,7 @@ test.describe("실물 녹화", () =>
 
     test("「자동」이면 묻지 않고 고치며, 세션 정보에 실행된 모델과 비용과 문맥이 선다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
     {
+        await debugMode(page);
         await send(page, LINK_HAIKU);
         await approveUntilIdle(page);
 

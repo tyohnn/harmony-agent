@@ -20,6 +20,7 @@ import { BackgroundPanel, ClearDoneButton } from "@/components/panels/Background
 import { BrowserPanel } from "@/components/panels/BrowserPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
 import { FilesPanel } from "@/components/panels/FilesPanel";
+import { useDebugMode } from "@/components/screen/useDebugMode";
 import { InfoPanel } from "@/components/panels/InfoPanel";
 import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
@@ -46,7 +47,7 @@ import { EventLog } from "./EventLog";
 /**
  * 세션 하나. 실물 클로드 코드 앱의 세션 화면을 따른다: 머리 · 대화 · 입력칸, 그리고 오른쪽의 세션 레일이나 나뉘어 서는 사이드 패널들.
  *
- * ⚠ 오른쪽에는 연 사이드 패널이 없으면 세션 레일(「세션 정보」)이 서고, 사이드 패널을 하나라도 열면 사이드 패널들이 그 자리를 갖는다. 마지막 사이드 패널을
+ * ⚠ 오른쪽에는 연 사이드 패널이 없으면 세션 레일(「세션 정보」)이 서고(디버그 모드에서만, 2026-11-17), 사이드 패널을 하나라도 열면 사이드 패널들이 그 자리를 갖는다. 마지막 사이드 패널을
  *    닫으면 레일이 돌아온다. 머리의 「세션 정보」를 눌러 레일을 끄면 사이드 패널을 닫아도 오른쪽이 빈다.
  * ⚠ 레일과 사이드 패널은 `ChatSplit` 의 같은 칸에 번갈아 선다. 칸이 그대로 남아 있어 둘이 바뀌어도 대화와 입력칸이 다시 서지 않는다.
  * ⚠ 앱 화면의 무대(`WidgetStage`)는 `ChatSplit` 전체를 감싼다. 크게 본 앱 화면이 머리 · 대화 · 사이드 패널을 함께 덮고, 입력칸(`StageDock`)만
@@ -73,6 +74,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 
     const [open, setOpen] = useState<ReadonlySet<PanelKey>>(new Set());
     const [rail, setRail] = useState(true);
+    const debug = useDebugMode();
     const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
     const [focus, setFocus] = useState<string | null>(null);
     const [changesTurn, setChangesTurn] = useState<string | null>(null);
@@ -237,7 +239,8 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
         ...(open.has("events") ? [{ key: "events", title: `이벤트 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
     ];
 
-    const railShown = rail && panels.length === 0;
+    // ⚠ 세션 정보 레일(환경 · 컨텍스트 · 메모리 · 커넥터)은 디버그 모드에서만 선다(2026-11-17). 고객 모드에서는 머리의 단추도 서지 않는다
+    const railShown = debug && rail && panels.length === 0;
     const toggleRail = (): void =>
     {
         // 사이드 패널에 가려 레일이 보이지 않을 때 누르면 사이드 패널을 닫고 레일을 다시 세운다
@@ -287,7 +290,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 backgroundCount={background.running.length}
                 browser={browser}
                 onToggle={toggle}
-                onToggleRail={toggleRail}
+                {...(debug ? { onToggleRail: toggleRail } : {})}
                 onRename={rename}
                 onArchive={() => leave(() => archiveSessionAction(id))}
                 onDelete={() => leave(() => deleteSessionAction(id))}
@@ -401,7 +404,6 @@ export function SessionScreenPending()
                             rail={false}
                             backgroundCount={0}
                             onToggle={ignore}
-                            onToggleRail={ignore}
                             onRename={refuse}
                             onArchive={ignore}
                             onDelete={ignore}

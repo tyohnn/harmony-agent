@@ -1,7 +1,7 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { STATE } from "./auth";
-import { appWidgets, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, composer, debugMode, deploy, idle, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -168,6 +168,8 @@ test.describe("앱 화면 7b", () =>
 
     test("대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 사이드 패널에 선 동안 대화와 입력칸을 그대로 쓰며, 사이드 패널을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
     {
+        // ⚠ 레일은 디버그 모드에서만 선다(2026-11-17)
+        await debugMode(page);
         await open(page);
 
         // 화면의 창에 표시를 남긴다. 화면이 다시 뜨면 표시가 사라진다

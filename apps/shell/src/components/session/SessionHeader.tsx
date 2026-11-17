@@ -38,7 +38,7 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  *
  * 「…」 메뉴: 백그라운드 작업(실행되는 수) · 계획. 켜 둔 사이드 패널에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
  *
- * ⚠ 첫 단추 「세션 정보」는 사이드 패널이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다.
+ * ⚠ 첫 단추 「세션 정보」는 사이드 패널이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다. 디버그 모드에서만 선다(2026-11-17).
  *
  * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 키를 적어 둔다.
  * ⚠ 이벤트 사이드 패널은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
@@ -59,7 +59,8 @@ export interface SessionHeaderProps
     /** 이 컴퓨터에 브라우저가 있는가(13b). 없으면 「브라우저」 단추를 세우지 않는다 */
     readonly browser?: boolean;
     readonly onToggle: (panel: PanelKey) => void;
-    readonly onToggleRail: () => void;
+    /** 세션 레일을 켜고 끈다. 디버그 모드가 아니면 주지 않고, 그때는 「세션 정보」 단추가 서지 않는다 */
+    readonly onToggleRail?: () => void;
     readonly onRename: (title: string) => Promise<boolean>;
     readonly onArchive: () => void;
     readonly onDelete: () => void;
@@ -136,7 +137,7 @@ export function SessionHeader(props: SessionHeaderProps)
             {props.note === undefined ? null : <span className="shrink-0 text-[length:var(--ui-text-xs)] text-muted-foreground">{props.note}</span>}
             <div className="ml-auto flex shrink-0 items-center gap-1">
                 {props.extra}
-                <IconToggle label="세션 정보" active={props.rail} onClick={props.onToggleRail}><List aria-hidden /></IconToggle>
+                {props.onToggleRail === undefined ? null : <IconToggle label="세션 정보" active={props.rail} onClick={props.onToggleRail}><List aria-hidden /></IconToggle>}
                 <IconToggle label="변경 사항" active={props.open.has("changes")} onClick={() => props.onToggle("changes")}><FileText aria-hidden /></IconToggle>
                 <IconToggle label="파일" active={props.open.has("files")} onClick={() => props.onToggle("files")}><Folder aria-hidden /></IconToggle>
                 {props.browser === true ? <IconToggle label="브라우저" active={props.open.has("browser")} onClick={() => props.onToggle("browser")}><Globe aria-hidden /></IconToggle> : null}
