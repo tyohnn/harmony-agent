@@ -27,7 +27,7 @@ describe("사용자 지정 · 앱의 주소", () =>
     it("스킬 · 커넥터의 상세와 조직 앱은 앱 아래에 서고, 팀 템플릿은 사용자 지정 아래에 남는다", () =>
     {
         expect([paths.skills(), paths.skill("sk 1"), paths.skillUpload(), paths.skillUpload("brief"), paths.storeStandalone("l 1"), paths.connectors(), paths.connector("notion"), paths.orgApp("brief")])
-            .toEqual(["/apps", "/apps/skills/sk%201", "/apps/skills/upload", "/apps/skills/upload?app=brief", "/apps/skills/store/l%201", "/apps", "/apps/connectors/notion", "/apps/org/brief"]);
+            .toEqual(["/apps", "/apps/skills/sk%201", "/apps/skills/upload", "/apps/skills/upload?app=brief", "/apps/skills/store/l%201", "/apps/mine", "/apps/connectors/notion", "/apps/org/brief"]);
         expect([paths.templates(), paths.template("tp 1"), paths.injectTemplate("tp-1")]).toEqual(["/customize/templates", "/customize/templates/tp%201", "/customize/templates/tp-1/inject"]);
     });
 

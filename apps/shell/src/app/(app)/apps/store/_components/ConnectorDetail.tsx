@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppConnection } from "@/components/apps/AppConnection";
@@ -11,22 +11,27 @@ import { ConnectorStatus } from "@/components/apps/ConnectorStatusPanel";
 import { ToolPermissions } from "@/components/apps/ToolPermissions";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { installConnectorAction, renameConnectionAction } from "@/app/(app)/_lib/connectionActions";
 import { paths } from "@/lib/paths";
-import { authLabel, issueText, type StoreConnectorRow } from "@/lib/store";
+import { issueText, type StoreConnectorRow } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { consentItems, type AppPermission } from "@os-playground/apps";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
-import { Card } from "@os-playground/ui/components/card";
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Input } from "@os-playground/ui/components/input";
-import { ExternalLink } from "@os-playground/ui/icons";
+import { ExternalLink, MoreActions } from "@os-playground/ui/icons";
 
+import { authMeta, connectorDetail, hostOf } from "../../_components/appMeta";
+import { AppDetailFrame, meta, MetaList, OverviewColumns } from "../../_components/detail/AppDetail";
+import { ConnectorSection, SkillSection, type ConnectorRowItem } from "../../_components/detail/DetailSections";
 import type { ConnectorPage } from "../../_lib/loadConnectors";
 
 /**
  * 스토어의 커넥터 하나(7c-1). 무엇을 하는지 · 연결 방식 · 도구 목록을 보이고, 이 조직에 설치하면 그 자리에서 로그인이나 API 키로 연결한다.
+ * 2026-11-17 에 앱 상세의 한 모양(`AppDetailFrame`)으로 옮겼다: 머리의 주된 단추는 설치 전 「조직에 설치하기」, 설치 뒤 「다른 계정 연결하기」이고,
+ * 개요의 「커넥터」 카드에 연결마다 줄이 서며, 도구와 도구 권한은 「권한」 탭에 선다.
  *
  * ⚠ 주소 프레임이 있으면(수파베이스의 프로젝트 ref 등) 설치할 때 그 칸을 채운다. 채운 값은 서버 주소에 한 마디로만 들어간다.
  * ⚠ 서버가 이벤트를 알리면 「배포 실행」를 청한다. 동의 화면은 설치한 앱의 것과 같다(`AppConsent`).
@@ -80,22 +85,21 @@ function PermissionSections({ page }: { readonly page: ConnectorPage })
     );
 }
 
-/** 설치하기와 연결 더하기가 함께 쓰는 폼. `another` 면 연결 이름을 받아 같은 커넥터의 연결을 하나 더 세운다 */
-function Installer({ row, another = false, onInstalled, onClose }: { readonly row: StoreConnectorRow; readonly another?: boolean; readonly onInstalled?: () => void; readonly onClose?: () => void })
+/** 설치하기의 칸(주소 프레임의 변수 · 「배포 실행」 동의)과 그 상태. 단추는 머리의 「조직에 설치하기」다 */
+function useInstaller(row: StoreConnectorRow)
 {
-    const [label, setLabel] = useState("");
     const requested: ReadonlyArray<AppPermission> = row.scan?.events === true ? ["agent.wake"] : [];
     const [values, setValues] = useState<Readonly<Record<string, string>>>({});
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(requested));
     const [saving, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
-    const install = (): void =>
+    const install = (label?: string, onInstalled?: () => void): void =>
     {
         setError(null);
         startTransition(async () =>
         {
-            const sent = await installConnectorAction(row.connector.slug, values, [...chosen], another ? label : undefined);
+            const sent = await installConnectorAction(row.connector.slug, values, [...chosen], label);
 
             if (!sent.ok)
             {
@@ -108,16 +112,22 @@ function Installer({ row, another = false, onInstalled, onClose }: { readonly ro
         });
     };
 
+    return { requested, values, setValues, chosen, setChosen, saving, error, install };
+}
+
+type Installer = ReturnType<typeof useInstaller>;
+
+function InstallFields({ row, installer }: { readonly row: StoreConnectorRow; readonly installer: Installer })
+{
+    const { requested, values, setValues, chosen, setChosen, saving } = installer;
+
+    if ((row.connector.variables ?? []).length === 0 && requested.length === 0)
+    {
+        return null;
+    }
+
     return (
-        <section aria-label={another ? "다른 계정 연결하기" : "설치"} className="flex flex-col gap-4">
-            {another
-                ? (
-                    <Field>
-                        <FieldLabel htmlFor="connection-label">연결 이름</FieldLabel>
-                        <Input id="connection-label" placeholder="예: 개인 계정" value={label} onChange={(event) => setLabel(event.target.value)} />
-                    </Field>
-                )
-                : null}
+        <section aria-label="설치" className="flex flex-col gap-4">
             {(row.connector.variables ?? []).map((variable) => (
                 <Field key={variable.name}>
                     <FieldLabel htmlFor={`variable-${variable.name}`}>{variable.label}{variable.required ? "" : " (선택)"}</FieldLabel>
@@ -128,19 +138,36 @@ function Installer({ row, another = false, onInstalled, onClose }: { readonly ro
             {requested.length === 0
                 ? null
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
-            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
+        </section>
+    );
+}
+
+/** 「다른 계정 연결하기」의 폼. 연결 이름을 받아 같은 커넥터의 연결을 하나 더 세운다. 커넥터 카드의 맨 밑에 선다 */
+function AnotherConnection({ row, onClose }: { readonly row: StoreConnectorRow; readonly onClose: () => void })
+{
+    const [label, setLabel] = useState("");
+    const installer = useInstaller(row);
+
+    return (
+        <section aria-label="다른 계정 연결하기" className="flex flex-col gap-4">
+            <Field>
+                <FieldLabel htmlFor="connection-label">연결 이름</FieldLabel>
+                <Input id="connection-label" placeholder="예: 개인 계정" value={label} onChange={(event) => setLabel(event.target.value)} />
+            </Field>
+            <InstallFields row={row} installer={installer} />
+            {installer.error === null ? null : <ErrorText size="sm">{installer.error}</ErrorText>}
             <div className="flex gap-2">
-                <Button disabled={saving || (another && label.trim() === "")} onClick={install}>{another ? "연결하기" : "조직에 설치하기"}</Button>
-                {onClose === undefined ? null : <Button variant="ghost" disabled={saving} onClick={onClose}>닫기</Button>}
+                <Button disabled={installer.saving || label.trim() === ""} onClick={() => installer.install(label, onClose)}>연결하기</Button>
+                <Button variant="ghost" disabled={installer.saving} onClick={onClose}>닫기</Button>
             </div>
         </section>
     );
 }
 
-/** 연결 하나의 이름. 「이름 바꾸기」를 누르면 그 자리에서 고친다. 앱 번호는 그대로다 */
-function ConnectionName({ appId, name }: { readonly appId: string; readonly name: string })
+/** 연결 하나의 이름 고치기. 줄의 `···` › 「이름 바꾸기」로 펼친 자리에 선다. 앱 번호는 그대로다 */
+function RenameConnection({ appId, name, onDone }: { readonly appId: string; readonly name: string; readonly onDone: () => void })
 {
-    const [draft, setDraft] = useState<string | null>(null);
+    const [draft, setDraft] = useState(name);
     const [saving, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
 
@@ -149,7 +176,7 @@ function ConnectionName({ appId, name }: { readonly appId: string; readonly name
         setError(null);
         startTransition(async () =>
         {
-            const sent = await renameConnectionAction(appId, draft ?? "");
+            const sent = await renameConnectionAction(appId, draft);
 
             if (!sent.ok)
             {
@@ -158,74 +185,154 @@ function ConnectionName({ appId, name }: { readonly appId: string; readonly name
                 return;
             }
 
-            setDraft(null);
+            onDone();
         });
     };
-
-    if (draft === null)
-    {
-        return (
-            <div className="flex items-center gap-2">
-                <h3 className="font-medium">{name}</h3>
-                <Button variant="ghost" size="sm" onClick={() => setDraft(name)}>이름 바꾸기</Button>
-            </div>
-        );
-    }
 
     return (
         <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
                 <Input aria-label={`${name} 연결 이름`} value={draft} onChange={(event) => setDraft(event.target.value)} className="max-w-xs" autoFocus />
                 <Button size="sm" disabled={saving || draft.trim() === ""} onClick={save}>저장하기</Button>
-                <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>닫기</Button>
+                <Button size="sm" variant="ghost" disabled={saving} onClick={onDone}>닫기</Button>
             </div>
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
         </div>
     );
 }
 
-function Connections({ row, infos, taken }: { readonly row: StoreConnectorRow; readonly infos: Readonly<Record<string, ConnectionInfo | undefined>>; readonly taken: boolean })
+/**
+ * 커넥터 카드의 줄들. 연결(계정)마다 줄 하나이고, 줄의 오른쪽은 연결 단추, 펼치면 접근하는 곳이다.
+ * 연결이 하나이고 안 붙었거나 끊겼으면 그 줄을 펼쳐 가운데 버전(`ConnectorStatus`, 쓰는 에이전트와 연결 단추)을 세우고 줄의 단추는 버전이 갖는다.
+ * 연결이 여럿이면 줄마다 `···` › 「이름 바꾸기」가 선다.
+ */
+function connectionRows(page: ConnectorPage, renaming: string | null, setRenaming: (appId: string | null) => void): ReadonlyArray<ConnectorRowItem>
 {
-    const [adding, setAdding] = useState(false);
+    const { row } = page;
     const { connector, connections } = row;
+    const host = hostOf(connector.url);
+    const [only] = connections.length === 1 ? connections : [];
+    const taken = only !== undefined && panelStateOf(page.connections[only.appId]) !== undefined;
     const many = connections.length > 1;
 
-    return (
-        <section aria-label="연결" className="flex flex-col gap-3">
-            {connections.map(({ appId, label }) =>
-            {
-                const name = label ?? connector.name;
+    if (!row.installed)
+    {
+        return [{ key: connector.slug, name: connector.name, logo: connector.logo, state: <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">조직에 설치한 뒤에 연결해요.</span>, detail: connectorDetail(undefined, host) }];
+    }
 
-                return (
-                    <div key={appId} className="flex flex-col gap-2">
-                        {many ? <ConnectionName appId={appId} name={name} /> : null}
-                        {taken ? null : <AppConnection appId={appId} appName={name} initial={infos[appId]} />}
-                    </div>
-                );
-            })}
-            {adding
-                ? <Installer row={row} another onInstalled={() => setAdding(false)} onClose={() => setAdding(false)} />
-                : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
-            <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
+    return connections.map(({ appId, label }): ConnectorRowItem =>
+    {
+        const name = label ?? connector.name;
+        const info = page.connections[appId];
+
+        return {
+            key: appId,
+            name,
+            logo: connector.logo,
+            state: taken ? null : <AppConnection appId={appId} appName={name} initial={info} />,
+            menu: many
+                ? (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-40">
+                            <DropdownMenuItem onClick={() => setRenaming(appId)}>이름 바꾸기</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )
+                : undefined,
+            detail: renaming === appId
+                ? <RenameConnection appId={appId} name={name} onDone={() => setRenaming(null)} />
+                : taken
+                    ? <ConnectorStatus appId={appId} name={name} logo={connector.logo} info={info} users={page.users} />
+                    : connectorDetail(info, host),
+            expanded: renaming === appId || taken,
+        };
+    });
+}
+
+/** 권한 탭: 도구(설치 뒤 스캔한 도구가 있으면 도구 권한)와, 내 커넥터면 스캔이 든 확인할 것 */
+function ToolsTab({ page }: { readonly page: ConnectorPage })
+{
+    const { row } = page;
+
+    return (
+        <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
+            {row.installed && row.scan?.listed === true
+                ? <PermissionSections page={page} />
+                : (
+                    <>
+                        <h2 id="connector-tools" className="font-medium">도구</h2>
+                        <ToolList row={row} />
+                    </>
+                )}
+            {row.mine && (row.scan?.issues.length ?? 0) > 0
+                ? <ul aria-label="확인할 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
+                : null}
         </section>
     );
 }
 
-/**
- * 설치한 커넥터의 연결 자리. 연결이 하나이고 안 붙었거나 끊겼으면 머리 밑에 가운데 버전(`ConnectorStatus`)이 서고, 그 연결의 단추는 버전이 갖는다.
- * 연결이 여럿이면 버전 없이 연결마다의 줄이 그대로 서고, 버전이 있던 때의 `taken` 은 쓰지 않는다(연결이 둘이 되면 버전이 내려가도 그 값이 남는다).
- */
-function InstalledConnections({ page }: { readonly page: ConnectorPage })
+function Detail({ page }: { readonly page: ConnectorPage })
 {
+    const router = useRouter();
     const { row } = page;
+    const { connector } = row;
+    const installer = useInstaller(row);
+    const [adding, setAdding] = useState(false);
+    const [renaming, setRenaming] = useState<string | null>(null);
     const [only] = row.connections.length === 1 ? row.connections : [];
-    const taken = only !== undefined && panelStateOf(page.connections[only.appId]) !== undefined;
 
     return (
-        <>
-            {only === undefined ? null : <ConnectorStatus appId={only.appId} name={only.label ?? row.connector.name} logo={row.connector.logo} info={page.connections[only.appId]} users={page.users} />}
-            <Connections row={row} infos={page.connections} taken={taken} />
-        </>
+        <AppDetailFrame
+            back={{ label: "앱", href: paths.apps() }}
+            logo={<LogoTile name={connector.name} src={connector.logo} />}
+            name={connector.name}
+            subtitle={[connector.owner.kind === "platform" ? "기본 제공" : "내 커넥터", connector.description].filter((part) => part !== undefined).join(" · ")}
+            badges={row.installed ? <Badge variant="secondary">설치됨</Badge> : null}
+            actions={(
+                <>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`${connector.name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-44">
+                            <DropdownMenuItem onClick={() => router.push(paths.myApps())}>내 앱에서 보기</DropdownMenuItem>
+                            {connector.docsUrl === undefined ? null : <DropdownMenuItem onClick={() => window.open(connector.docsUrl, "_blank", "noreferrer")}><ExternalLink aria-hidden />서비스 문서</DropdownMenuItem>}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    {row.installed
+                        ? <Button variant="outline" disabled={adding} onClick={() => setAdding(true)}>다른 계정 연결하기</Button>
+                        : <Button disabled={installer.saving} onClick={() => installer.install()}>조직에 설치하기</Button>}
+                </>
+            )}
+            notice={installer.error === null ? null : <ErrorText size="sm">{installer.error}</ErrorText>}
+            overview={(
+                <>
+                    {row.installed ? null : <InstallFields row={row} installer={installer} />}
+                    <OverviewColumns
+                        main={(
+                            <>
+                                <ConnectorSection
+                                    rows={connectionRows(page, renaming, setRenaming)}
+                                    {...(adding ? { footer: <AnotherConnection row={row} onClose={() => setAdding(false)} /> } : {})}
+                                />
+                                <SkillSection rows={[]} />
+                            </>
+                        )}
+                        aside={(
+                            <MetaList
+                                entries={[
+                                    meta("만든 곳", connector.owner.kind === "platform" ? "기본 제공" : "내 커넥터"),
+                                    meta("안전과 접근", hostOf(connector.url)),
+                                    meta("인증", (only === undefined ? undefined : authMeta(page.connections[only.appId])) ?? authMeta({ protected: row.methods.length > 0, methods: row.methods })),
+                                    meta("분류", connector.category),
+                                    connector.docsUrl === undefined ? undefined : meta("문서", <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>),
+                                ]}
+                            />
+                        )}
+                    />
+                </>
+            )}
+            permissions={<ToolsTab page={page} />}
+        />
     );
 }
 
@@ -233,44 +340,8 @@ export function ConnectorDetail({ page }: { readonly page: ConnectorPage | undef
 {
     if (page === undefined)
     {
-        return <ScreenFrame title="커넥터"><ErrorText>커넥터를 찾지 못했어요.</ErrorText></ScreenFrame>;
+        return <ScreenFrame title="커넥터" back={{ label: "앱", href: paths.apps() }} width="content"><ErrorText>커넥터를 찾지 못했어요.</ErrorText></ScreenFrame>;
     }
 
-    const { row } = page;
-    const { connector } = row;
-
-    return (
-        <ScreenFrame title={connector.name}>
-            <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <LogoTile name={connector.name} src={connector.logo} />
-                <span>{connector.category ?? "기타"}</span>
-                <span aria-hidden>·</span>
-                <span>{authLabel(row.methods)}</span>
-                {connector.owner.kind === "platform" ? <Badge variant="outline">기본 제공</Badge> : <Badge variant="outline">내 커넥터</Badge>}
-                {row.installed ? <Badge variant="secondary">설치됨</Badge> : null}
-            </div>
-            {connector.description === undefined ? null : <p>{connector.description}</p>}
-            <Card className="gap-3 px-4 py-4">
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결 주소</span>
-                <code className="break-all text-[length:var(--ui-text-sm)]">{connector.url}</code>
-                {connector.docsUrl === undefined
-                    ? null
-                    : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
-            </Card>
-            {row.installed ? <InstalledConnections page={page} /> : <Installer row={row} />}
-            <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
-                {row.installed && row.scan?.listed === true
-                    ? <PermissionSections page={page} />
-                    : (
-                        <>
-                            <h2 id="connector-tools" className="font-medium">도구</h2>
-                            <ToolList row={row} />
-                        </>
-                    )}
-                {row.mine && (row.scan?.issues.length ?? 0) > 0
-                    ? <ul aria-label="확인할 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
-                    : null}
-            </section>
-        </ScreenFrame>
-    );
+    return <Detail page={page} />;
 }

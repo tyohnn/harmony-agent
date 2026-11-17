@@ -180,13 +180,11 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     expect(served.headers()["content-security-policy"]).toContain("sandbox");
     await page.screenshot({ path: test.info().outputPath("app-store-apps.png") });
     await listed.getByRole("link").click();
-    await page.getByRole("tab", { name: /^스킬/ }).click();
     await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
-    await page.getByRole("tab", { name: "개요" }).click();
+    await page.getByRole("tab", { name: "권한" }).click();
     await page.getByRole("switch", { name: "개발자에게 세션 보여 주기" }).click();
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await page.getByRole("tab", { name: /^커넥터/ }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "조직에 설치하기" })).toHaveCount(0);
 
     await page.goto(`/apps/${appId}`);
 
@@ -233,7 +231,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.goto(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
     await expect(page.getByLabel("첫 메시지")).toHaveValue("카드 보여 줘");
 
-    await page.goto(`${SHELL_URL}/apps`);
+    await page.goto(`${SHELL_URL}/apps/mine`);
     await expect(page.locator(`[data-app="${appId}"] [data-slot="logo-tile"] img`)).toHaveAttribute("src", new RegExp(`^/api/store/apps/${appId}/logo\\?v=`));
 
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
@@ -279,11 +277,12 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
 
     await page.locator(`[data-connector="${slug}"]`).getByRole("link", { name: "할 일 카드" }).click();
     await expect(page).toHaveURL(`${SHELL_URL}/customize/connectors/${slug}`);
+    await page.getByRole("tab", { name: "권한" }).click();
     await expect(page.getByRole("region", { name: "도구" })).toContainText("할 일 카드 보기");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "다른 계정 연결하기" })).toBeVisible();
 
-    await page.goto(`${SHELL_URL}/apps`);
+    await page.goto(`${SHELL_URL}/apps/mine`);
     await expect(page.locator(`[data-app="${slug}"]`)).toContainText("할 일 카드");
     await page.request.delete(`${SHELL_URL}/api/apps/${slug}`);
 });

@@ -4,8 +4,10 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { Card } from "@os-playground/ui/components/card";
 
 import { LogoTilePending } from "@/components/apps/LogoTile";
-import { PendingLines, PendingSection } from "@/components/screen/Pending";
-import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { PendingLines } from "@/components/screen/Pending";
+import { paths } from "@/lib/paths";
+
+import { AppDetailPending } from "../../_components/detail/AppDetail";
 
 /**
  * 스토어의 카드가 오기 전의 칸. 같은 카드에 로고 · 이름 · 한 줄 · 설명 두 줄 자리만 막대로 선다. 커넥터 탭과 앱 탭이 함께 쓴다.
@@ -32,19 +34,8 @@ export function StoreCardsPending({ label }: { readonly label: string })
     );
 }
 
-/**
- * 스토어 상세(앱 · 커넥터)가 오기 전. 같은 머리에 이름 자리가 막대로, 로고 · 한 줄 정보 · 설명과 본문 칸 자리가 막대로 선다.
- */
+/** 스토어 상세(앱 · 커넥터)가 오기 전. 앱 상세의 한 모양(`AppDetailPending`)이 「← 앱」과 함께 선다 */
 export function StoreDetailPending()
 {
-    return (
-        <ScreenPending>
-            <div aria-hidden className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <LogoTilePending />
-                <PendingText length={14} />
-            </div>
-            <p aria-hidden><PendingText length={30} /></p>
-            <PendingSection blocks={2} />
-        </ScreenPending>
-    );
+    return <AppDetailPending back={{ label: "앱", href: paths.apps() }} />;
 }

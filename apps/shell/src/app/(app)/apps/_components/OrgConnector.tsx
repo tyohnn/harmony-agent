@@ -16,8 +16,11 @@ import { attachConnectorAction } from "@/app/(app)/_lib/orgAppActions";
 import type { OrgAppDetail } from "@/lib/orgAppsApi";
 import type { StoreConnectorRow } from "@/lib/store";
 
+import { connectorDetail, hostOf } from "./appMeta";
+import { ConnectorSection } from "./detail/DetailSections";
+
 /**
- * 조직 앱 페이지의 커넥터 칸(2026-11-16). 앱 하나에 커넥터는 하나까지이고 조직 소유자만 잇는다(`attachConnectorVerdict`).
+ * 조직 앱 페이지의 커넥터 칸(2026-11-16, 2026-11-17 에 상세의 「커넥터」 카드로 옮겼다). 앱 하나에 커넥터는 하나까지이고 조직 소유자만 잇는다(`attachConnectorVerdict`).
  *
  * ⚠ 이었으면 그 커넥터와 조직 전체 연결이 서고(다른 앱의 줄과 같은 `AppConnection`), 잇지 않았으면 소유자에게만 「커넥터 잇기」가 선다.
  * ⚠ 잇기는 Server Action 이고 끝나면 서버가 페이지를 다시 그린다. 커넥터가 바라는 권한은 모두 허용한다(커널의 기본값).
@@ -107,6 +110,9 @@ function AttachDialog({ appId, connectors, open, onOpenChange }: { readonly appI
     );
 }
 
+/**
+ * 조직 앱 상세 본문 칸의 「커넥터」. 이었으면 그 커넥터의 줄(조직 전체 연결)이, 잇지 않았으면 빈 한 줄과 소유자에게만 「커넥터 연결하기」가 선다.
+ */
 export function OrgConnector({ detail, connection, connectors }: { readonly detail: OrgAppDetail; readonly connection: ConnectionInfo | undefined; readonly connectors: ReadonlyArray<StoreConnectorRow> | undefined })
 {
     const [attaching, setAttaching] = useState(false);
@@ -114,31 +120,34 @@ export function OrgConnector({ detail, connection, connectors }: { readonly deta
 
     if (detail.connected)
     {
+        const name = attached?.connector.name ?? "커넥터";
+        const host = attached === undefined ? undefined : hostOf(attached.connector.url);
+
         return (
-            <div data-app={detail.id} className="flex items-center gap-3">
-                <LogoTile name={attached?.connector.name ?? detail.name} src={attached?.connector.logo} />
-                <span className="font-medium">{attached?.connector.name ?? "커넥터"}</span>
-                <span className="ml-auto"><AppConnection appId={detail.id} appName={detail.name} initial={connection} label="조직 전체" /></span>
-            </div>
+            <ConnectorSection
+                rows={[{
+                    key: detail.id,
+                    name,
+                    logo: attached?.connector.logo,
+                    state: <span data-app={detail.id}><AppConnection appId={detail.id} appName={detail.name} initial={connection} label="조직 전체" /></span>,
+                    ...(host === undefined ? {} : { detail: connectorDetail(connection, host) }),
+                }]}
+            />
         );
     }
 
-    if (detail.archived)
-    {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결한 커넥터가 없어요.</p>;
-    }
-
-    if (!detail.canAttach)
-    {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">커넥터는 조직 소유자만 연결할 수 있어요.</p>;
-    }
-
-    return (
-        <div className="flex flex-col items-start gap-2">
-            {connectors === undefined
+    const empty = detail.archived
+        ? null
+        : !detail.canAttach
+            ? <p className="text-muted-foreground">커넥터는 조직 소유자만 연결할 수 있어요.</p>
+            : connectors === undefined
                 ? <ErrorText size="sm">커넥터 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                : <Button variant="outline" onClick={() => setAttaching(true)}>커넥터 연결하기</Button>}
-            {connectors === undefined ? null : <AttachDialog appId={detail.id} connectors={connectors} open={attaching} onOpenChange={setAttaching} />}
-        </div>
-    );
+                : (
+                    <>
+                        <Button variant="outline" onClick={() => setAttaching(true)}>커넥터 연결하기</Button>
+                        <AttachDialog appId={detail.id} connectors={connectors} open={attaching} onOpenChange={setAttaching} />
+                    </>
+                );
+
+    return <ConnectorSection rows={[]} empty={empty} />;
 }

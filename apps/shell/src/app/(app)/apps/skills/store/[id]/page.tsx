@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 
 import { StandaloneSkillDetail } from "@/components/apps/StandaloneSkillDetail";
 import { PageTransition } from "@/components/screen/PageTransition";
-import { ScreenPending } from "@/components/screen/ScreenFrame";
 import { loadStandalone } from "@/app/(app)/skills/_lib/loadSkills";
+import { AppDetailPending } from "@/app/(app)/apps/_components/detail/AppDetail";
+import { paths } from "@/lib/paths";
 
 export const metadata: Metadata = { title: "스킬" };
 
@@ -21,5 +22,5 @@ async function Body({ params }: { readonly params: Promise<{ id: string }> })
  */
 export default function Page({ params }: { readonly params: Promise<{ id: string }> })
 {
-    return <PageTransition><Suspense fallback={<ScreenPending title="스킬" />}><Body params={params} /></Suspense></PageTransition>;
+    return <PageTransition><Suspense fallback={<AppDetailPending back={{ label: "스킬", href: paths.skills("store") }} />}><Body params={params} /></Suspense></PageTransition>;
 }

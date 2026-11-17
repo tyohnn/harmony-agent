@@ -15,13 +15,6 @@ export const rowSubtitle = (input: { readonly publisher?: string | undefined; re
     return parts.length === 0 ? input.fallback : parts.join(DOT);
 };
 
-/** 상세 머리의 회색 글: 「만든 곳 · 버전 · 스킬 N」 */
-export const detailSubtitle = (input: { readonly publisher: string; readonly version: string; readonly skills: number }): string =>
-    present([input.publisher, `버전 ${input.version}`, input.skills === 0 ? undefined : `스킬 ${input.skills}`]).join(DOT);
-
-/** 탭 이름. 셀 것이 없으면 숫자를 붙이지 않는다 */
-export const tabLabel = (name: string, count: number): string => (count === 0 ? name : `${name} ${count}`);
-
 /** 서버 주소에서 호스트만 뽑는다. 주소가 아니면 받은 글을 그대로 낸다 */
 export const hostOf = (url: string): string =>
 {
@@ -35,10 +28,6 @@ export const hostOf = (url: string): string =>
     }
 };
 
-/** 스킬로 들어온 상세 머리의 회색 글: 「만든 곳에서 · 버전 · Skills N개 · 3분 전 업데이트됨」. `updated` 는 지금 시각을 모를 때 빈 글이다 */
-export const skillDetailSubtitle = (input: { readonly publisher: string; readonly version: string; readonly skills: number; readonly updated: string }): string =>
-    present([`${input.publisher}에서`, input.version, input.skills === 0 ? undefined : `스킬 ${input.skills}개`, input.updated === "" ? undefined : `${input.updated} 업데이트됨`]).join(DOT);
-
 /** 게시한 지 이레가 안 됐으면 새 것이다. 시각을 모르면(`now` 가 0) 아니다 */
 export const NEW_DAYS = 7;
 
@@ -47,4 +36,46 @@ export const isNewListing = (publishedAt: string, now: number): boolean =>
     const at = Date.parse(publishedAt);
 
     return now !== 0 && !Number.isNaN(at) && now - at < NEW_DAYS * 24 * 60 * 60 * 1000;
+};
+
+/** 상세의 커넥터 줄을 펼치면 서는 한 줄. 연결이 끝났으면 다시 연결하라고, 아니면 접근하는 곳(호스트)을 적는다 */
+export const connectorDetail = (info: { readonly state: string; readonly protected: boolean } | undefined, host: string): string =>
+{
+    if (info?.protected === true && info.state === "needs-reconnect")
+    {
+        return "연결이 만료됐어요. 다시 연결하면 다시 인증해요.";
+    }
+
+    if (info?.protected === true && info.state === "not-connected")
+    {
+        return `연결하면 ${host}에 접근해요.`;
+    }
+
+    return `${host}에 접근해요.`;
+};
+
+/** 상세 오른쪽 칸의 「인증」. 연결 상태를 읽지 못했으면 칸을 세우지 않는다(`undefined`) */
+export const authMeta = (info: { readonly protected: boolean; readonly method?: "api_key"; readonly methods?: ReadonlyArray<"oauth" | "api_key"> } | undefined): string | undefined =>
+{
+    if (info === undefined)
+    {
+        return undefined;
+    }
+
+    if (!info.protected)
+    {
+        return "필요 없음";
+    }
+
+    const methods = info.methods ?? (info.method === "api_key" ? ["api_key"] : ["oauth"]);
+
+    return methods.map((method) => (method === "oauth" ? "OAuth" : "API 키")).join(" · ");
+};
+
+/** ISO 시각의 날짜만 「2026년 11월 16일」로 적는다. 시간대에 따라 날이 바뀌지 않게 글의 앞 열 자만 읽는다. 날짜가 아니면 `undefined` 다 */
+export const dateLabel = (iso: string): string | undefined =>
+{
+    const found = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+
+    return found === null ? undefined : `${found[1]}년 ${Number(found[2])}월 ${Number(found[3])}일`;
 };

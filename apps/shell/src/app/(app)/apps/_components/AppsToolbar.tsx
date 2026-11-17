@@ -104,6 +104,7 @@ function AddMenu()
     );
 }
 
+/** 주소를 읽는 쪽: 검색 · 칩 · 거르기 */
 function Bar({ params, pathname }: { readonly params: ViewParams; readonly pathname: string })
 {
     const router = useRouter();
@@ -111,7 +112,7 @@ function Bar({ params, pathname }: { readonly params: ViewParams; readonly pathn
     const [text, setText] = useState(params.query);
 
     return (
-        <div data-slot="apps-bar" className="flex flex-wrap items-center gap-2">
+        <>
             <TableSearch
                 label={`${searchLabel(params)} 찾기`}
                 placeholder="찾기"
@@ -125,8 +126,7 @@ function Bar({ params, pathname }: { readonly params: ViewParams; readonly pathn
             />
             <Chips place={place} params={params} />
             <PlaceFilter place={place} />
-            <AddMenu />
-        </div>
+        </>
     );
 }
 
@@ -138,10 +138,18 @@ function FromUrl()
     return <Bar pathname={pathname} params={viewParamsOf({ view: search.get("view") ?? undefined, q: search.get("q") ?? undefined, kind: search.get("kind") ?? undefined, sort: search.get("sort") ?? undefined, category: search.get("category") ?? undefined, section: search.get("section") ?? undefined })} />;
 }
 
-/** `place` 는 서버가 굽는 얼굴의 자리다. 주소의 질의를 모르는 동안 그 자리의 빈 검색 · 전체 칩으로 선다 */
+/**
+ * `place` 는 서버가 굽는 얼굴의 자리다. 주소의 질의를 모르는 동안 그 자리의 빈 검색 · 전체 칩으로 선다.
+ * ⚠ 「추가 ▾」는 주소를 읽지 않아 `<Suspense>` 밖에 둔다. 안에 두면 주소를 읽은 줄로 바뀔 때 다시 서서, 그사이 연 메뉴가 닫힌다.
+ */
 export function AppsToolbar({ place = "index" }: { readonly place?: Place })
 {
-    return <Suspense fallback={<Bar pathname={baseOf(place)} params={viewParamsOf(place === "store" ? { view: "store" } : {})} />}><FromUrl /></Suspense>;
+    return (
+        <div data-slot="apps-bar" className="flex flex-wrap items-center gap-2">
+            <Suspense fallback={<Bar pathname={baseOf(place)} params={viewParamsOf(place === "store" ? { view: "store" } : {})} />}><FromUrl /></Suspense>
+            <AddMenu />
+        </div>
+    );
 }
 
 /** 「앱」 제목 오른쪽의 `···`: 기본 앱 · 개발자 콘솔 */

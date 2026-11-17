@@ -62,7 +62,18 @@ export interface StoreAppPage
     readonly connection: ConnectionInfo | undefined;
     /** 스킬 보기(`?from=skills`)의 사용 현황. 호출 기록이 없으면 `undefined` 다 */
     readonly usage: { readonly adopters: number; readonly runs: number } | undefined;
+    /** 「관련 앱」: 같은 카테고리의 다른 스토어 앱이 먼저인 스토어 앱들. 읽지 못했으면 비어 있다 */
+    readonly related: ReadonlyArray<StoreAppView>;
 }
+
+/** 관련 앱의 차례: 이 앱을 빼고 카테고리가 겹치는 앱이 먼저, 그다음 설치 수의 차례 */
+export const relatedApps = (rows: ReadonlyArray<StoreAppView>, self: StoreAppView): ReadonlyArray<StoreAppView> =>
+{
+    const mine = new Set([...(self.read.categories ?? []), ...(self.read.category === undefined ? [] : [self.read.category])]);
+    const overlaps = (row: StoreAppView): number => [...(row.read.categories ?? []), ...(row.read.category === undefined ? [] : [row.read.category])].filter((category) => mine.has(category)).length;
+
+    return rows.filter((row) => row.listing.slug !== self.listing.slug).sort((a, b) => overlaps(b) - overlaps(a) || b.installs - a.installs);
+};
 
 /**
  * 스토어의 앱 하나. 앱과 사용 현황을 함께 읽고, 설치해서 연결할 수 있는 앱이면 이어서 연결을 읽는다(앱 번호가 앱에서 나오는 한 걸음이다).
@@ -70,9 +81,10 @@ export interface StoreAppPage
  */
 export const loadStoreApp = async (slug: string, skillsMode: boolean): Promise<StoreAppPage | undefined> =>
 {
-    const [row, usage] = await Promise.all([
+    const [row, usage, all] = await Promise.all([
         readRoute(StoreAppView, storeAppGet, paths.storeAppApi(slug), { params: { slug } }),
         skillsMode ? readRoute(StoreSkillUsage, skillUsageGet, paths.storeSkillUsageApi(), { params: {} }) : undefined,
+        loadStoreApps(),
     ]);
 
     if (!row.ok)
@@ -86,6 +98,7 @@ export const loadStoreApp = async (slug: string, skillsMode: boolean): Promise<S
         row: row.value,
         connection: connectable ? await loadConnection(row.value.listing.slug) : undefined,
         usage: usage?.ok === true ? usage.value.usage[row.value.listing.slug] : undefined,
+        related: relatedApps(all ?? [], row.value),
     };
 };
 

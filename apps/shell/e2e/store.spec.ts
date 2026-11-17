@@ -24,10 +24,10 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await page.screenshot({ path: test.info().outputPath("store-connectors.png") });
 
     await notion.getByRole("link").click();
-    await expect(page.getByRole("heading", { name: "노션", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "노션", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
 
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "다른 계정 연결하기" })).toBeVisible();
     await page.getByRole("button", { name: "노션 API 키 넣기" }).click();
     await page.getByRole("textbox", { name: "API 키" }).fill("ntn_e2e_key");
     await page.getByRole("button", { name: "저장" }).click();
@@ -52,7 +52,7 @@ test("수파베이스는 설치할 때 프로젝트 ref 를 받아 설치 주소
 
     await page.getByLabel("프로젝트 ref (선택)").fill("abc123");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "다른 계정 연결하기" })).toBeVisible();
 
     const app = await (await page.request.get("/api/apps/supabase")).json() as { server: { url: string } };
 
@@ -70,16 +70,16 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
 
     await page.goto("/apps/connectors/linear");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "다른 계정 연결하기" })).toBeVisible();
 
     await page.getByRole("button", { name: "다른 계정 연결하기" }).click();
     await page.getByLabel("연결 이름").fill("개인");
     await page.getByRole("button", { name: "연결하기", exact: true }).click();
 
-    const connections = page.getByRole("region", { name: "연결" });
+    const connections = page.getByRole("region", { name: "커넥터" });
 
-    await expect(connections.getByRole("heading", { name: "리니어" })).toBeVisible();
-    await expect(connections.getByRole("heading", { name: "개인" })).toBeVisible();
+    await expect(connections.getByRole("heading", { name: "리니어", exact: true })).toBeVisible();
+    await expect(connections.getByRole("heading", { name: "개인", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "개인 API 키 넣기" })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("connector-two-accounts.png") });
 
@@ -88,10 +88,11 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
 
     expect(second?.id).toMatch(/^linear-[a-z0-9]{4}$/);
 
-    await connections.getByRole("button", { name: "이름 바꾸기" }).nth(1).click();
+    await connections.getByRole("button", { name: "개인 메뉴" }).click();
+    await page.getByRole("menuitem", { name: "이름 바꾸기" }).click();
     await page.getByRole("textbox", { name: "개인 연결 이름" }).fill("개인 계정");
     await page.getByRole("button", { name: "저장하기" }).click();
-    await expect(connections.getByRole("heading", { name: "개인 계정" })).toBeVisible();
+    await expect(connections.getByRole("heading", { name: "개인 계정", exact: true })).toBeVisible();
 
     const renamed = await (await page.request.get(`/api/apps/${second?.id ?? ""}`)).json() as { id: string; name: string };
 
@@ -106,7 +107,7 @@ test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르�
     await page.request.delete("/api/apps/notion");
     await page.goto("/apps/connectors/notion");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "다른 계정 연결하기" })).toBeVisible();
 
     await page.goto(TABLE);
 

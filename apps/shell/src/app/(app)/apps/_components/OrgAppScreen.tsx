@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -8,58 +8,50 @@ import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Archive, MoreActions, Sparkles } from "@os-playground/ui/icons";
+import { Archive, MoreActions } from "@os-playground/ui/icons";
 
-import { PendingFlatRows } from "@/components/screen/Pending";
+import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { SkillAddMenu } from "@/app/(app)/skills/_components/SkillAddMenu";
-import { Row, SkillTile } from "@/app/(app)/skills/_components/SkillRows";
 import { paths } from "@/lib/paths";
+import { useViewer } from "@/lib/useViewer";
 
 import type { OrgAppPage } from "../_lib/loadOrgApp";
 
-import { orgAppSubtitle } from "./myApps";
+import { authMeta, dateLabel, hostOf } from "./appMeta";
+import { AppDetailFrame, AppDetailPending, meta, MetaList, OverviewColumns } from "./detail/AppDetail";
+import { SkillSection } from "./detail/DetailSections";
+import { orgAppSubtitle, orgSource } from "./myApps";
 import { ArchiveOrgAppDialog } from "./OrgAppDialogs";
 import { OrgConnector } from "./OrgConnector";
 
 /**
- * 조직 앱 하나(2026-11-16, `/apps/org/<번호>`). 이름 · 든 스킬(누르면 스킬 편집기) · 「스킬 추가」 · 커넥터 · 「보관」이 선다.
+ * 조직 앱 하나(2026-11-16, `/apps/org/<번호>`, 2026-11-17 에 앱 상세의 한 모양으로 옮겼다). 머리(로고 · 이름 · 「우리 조직 · 조직 앱 · 스킬 N개」 · `···` 의 보관)와
+ * 개요 하나다: 본문 칸의 「커넥터」(이은 커넥터와 조직 전체 연결, 잇지 않았으면 소유자에게 「커넥터 연결하기」) · 「스킬」(누르면 스킬 편집기, 머리의 「스킬 추가」),
+ * 오른쪽 칸의 만든 곳 · 안전과 접근 · 인증 · 만든 날.
  *
- * ⚠ 조직 앱의 스킬은 구성원이 고친다(`canEditAppSkills`). 스토어 · 커넥터 · 붙여 넣은 앱의 스킬은 「앱」 목록의 줄 밑에 읽기 전용으로만 선다.
+ * ⚠ 조직 앱의 스킬은 구성원이 고친다(`canEditAppSkills`). 스토어 · 커넥터 · 붙여 넣은 앱의 스킬은 읽기 전용이다.
  * ⚠ **값은 서버가 함께 읽어 넘긴다**(`apps/_lib/loadOrgApp.ts`). 스킬 추가는 스킬의 만들기 창 · 업로드 화면을 그대로 쓰고 이 앱의 번호를 싣는다.
  *    보관 · 커넥터 잇기는 Server Action 이다.
  */
 const BACK = { label: "앱", href: paths.apps() };
 
-function Section({ label, children }: { readonly label: string; readonly children: ReactNode })
-{
-    return (
-        <section aria-label={label} className="flex flex-col gap-3">
-            <h2 className="text-[length:var(--ui-text-sm)] font-medium">{label}</h2>
-            {children}
-        </section>
-    );
-}
-
-/** 조직 앱이 오기 전의 얼굴. 같은 프레임에 스킬 줄 자리가 막대로 선다 */
+/** 조직 앱이 오기 전의 얼굴. 앱 상세의 한 모양에 값 자리만 막대로 선다 */
 export function OrgAppScreenPending()
 {
-    return (
-        <ScreenFrame title="앱" back={BACK}>
-            <Section label="스킬"><ul aria-busy className="flex flex-col"><PendingFlatRows /></ul></Section>
-        </ScreenFrame>
-    );
+    return <AppDetailPending back={BACK} />;
 }
 
 export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
 {
     const router = useRouter();
+    const viewer = useViewer();
     const [archiving, setArchiving] = useState<{ readonly id: string; readonly name: string } | null>(null);
 
     if (page.kind !== "found")
     {
         return (
-            <ScreenFrame title="앱" back={BACK}>
+            <ScreenFrame title="앱" back={BACK} width="content">
                 {page.kind === "missing"
                     ? <EmptyState title="앱을 찾을 수 없어요" action={<Button nativeButton={false} render={<Link href={paths.apps()} />}>앱 보기</Button>} />
                     : <EmptyState title="앱을 읽지 못했어요" description="새로고침해 주세요." />}
@@ -67,54 +59,64 @@ export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
         );
     }
 
-    const { detail } = page;
-    const actions = detail.archived
-        ? <Badge variant="secondary">보관됨</Badge>
-        : (
-            <>
-                <SkillAddMenu appId={detail.id} />
-                {detail.canArchive
-                    ? (
-                        <DropdownMenu>
-                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${detail.name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="min-w-40">
-                                <DropdownMenuItem variant="destructive" onClick={() => setArchiving({ id: detail.id, name: detail.name })}><Archive aria-hidden />보관</DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    )
-                    : null}
-            </>
-        );
+    const { detail, connection, connectors } = page;
+    const attached = connectors?.find((row) => row.connector.id === detail.connectorId);
+    const source = orgSource(detail.createdBy, viewer);
 
     return (
-        <ScreenFrame title={detail.name} description={orgAppSubtitle(detail.skills)} back={BACK} actions={actions}>
-            <div className="flex flex-col gap-8">
-                <Section label="스킬">
-                    {detail.skillRows.length === 0
-                        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 스킬이 없어요" />
-                        : (
-                            <ul aria-label="앱의 스킬" data-badge-size="sm" data-reveal="" className="flex flex-col">
-                                {detail.skillRows.map((skill) => (
-                                    <li key={skill.id} data-skill={skill.name}>
-                                        <Row
-                                            icon={<SkillTile />}
-                                            title={<Link href={paths.skill(skill.id)} className="font-medium hover:underline">{skill.name}</Link>}
-                                            tags={(
-                                                <>
-                                                    {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}개`}</Badge>}
-                                                    <Badge variant="outline">{skill.current === undefined ? "승인 전" : `v${skill.current}`}</Badge>
-                                                </>
-                                            )}
-                                            caption={skill.description}
-                                        />
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                </Section>
-                <Section label="커넥터"><OrgConnector detail={detail} connection={page.connection} connectors={page.connectors} /></Section>
-            </div>
+        <AppDetailFrame
+            back={BACK}
+            logo={<LogoTile name={detail.name} src={attached?.connector.logo} />}
+            name={detail.name}
+            subtitle={`${source} · ${orgAppSubtitle(detail.skills)}`}
+            badges={detail.archived ? <Badge variant="secondary">보관됨</Badge> : null}
+            actions={detail.archived || !detail.canArchive
+                ? undefined
+                : (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`${detail.name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-40">
+                            <DropdownMenuItem variant="destructive" onClick={() => setArchiving({ id: detail.id, name: detail.name })}><Archive aria-hidden />보관</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
+            overview={(
+                <OverviewColumns
+                    main={(
+                        <>
+                            <OrgConnector detail={detail} connection={connection} connectors={connectors} />
+                            <SkillSection
+                                label="앱의 스킬"
+                                action={detail.archived ? undefined : <SkillAddMenu appId={detail.id} />}
+                                rows={detail.skillRows.map((skill) => ({
+                                    key: skill.id,
+                                    name: skill.name,
+                                    description: skill.description,
+                                    href: paths.skill(skill.id),
+                                    tags: (
+                                        <>
+                                            {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}개`}</Badge>}
+                                            <Badge variant="outline">{skill.current === undefined ? "승인 전" : `v${skill.current}`}</Badge>
+                                        </>
+                                    ),
+                                }))}
+                            />
+                        </>
+                    )}
+                    aside={(
+                        <MetaList
+                            entries={[
+                                meta("만든 곳", source),
+                                meta("안전과 접근", attached === undefined ? "없음" : hostOf(attached.connector.url)),
+                                meta("인증", detail.connected ? authMeta(connection) : "필요 없음"),
+                                meta("만든 날", dateLabel(detail.createdAt)),
+                            ]}
+                        />
+                    )}
+                />
+            )}
+        >
             <ArchiveOrgAppDialog target={archiving} onClose={() => setArchiving(null)} onArchived={() => router.push(paths.apps())} />
-        </ScreenFrame>
+        </AppDetailFrame>
     );
 }
