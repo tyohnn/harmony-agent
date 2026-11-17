@@ -53,9 +53,10 @@ describe("프로젝트의 세션 묶음", () =>
         expect(groups.done.find((row) => row.sessionId === "s-closed")?.state).toBe("done");
     });
 
-    it("줄의 제목은 뿌리 메시지의 첫 줄이고, 맡은 에이전트 · 마지막 말 · 메시지 수를 함께 든다", () =>
+    it("줄의 제목은 뿌리 메시지의 첫 줄이고, 답하고 완료할 스레드(뿌리 메시지의 번호) · 맡은 에이전트 · 마지막 말 · 메시지 수를 함께 든다", () =>
     {
         expect(groups.running.find((row) => row.sessionId === "s-run")).toMatchObject({
+            threadId: "m-1",
             title: "20대 캠핑 인구 조사해 줘",
             agent: "에이전트 s-run",
             summary: "s-run 의 마지막 말",

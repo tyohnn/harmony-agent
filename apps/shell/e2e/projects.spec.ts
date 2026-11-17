@@ -14,7 +14,7 @@ const ASK = "리서처에게 20대 캠핑 인구에 대해 아는 것을 세 줄
 
 test.describe("프로젝트", () =>
 {
-    test("프로젝트를 열면 하모니가 코디네이터로 가운데에 서고, 하모니에게 맡긴 일을 프로젝트의 에이전트(리서처)가 제 세션에서 하며, 그 세션이 오른쪽 「세션」 탭에 서고 누르면 리서처와의 대화가 오른쪽에 선다", async ({ page }) =>
+    test("프로젝트를 열면 하모니가 코디네이터로 가운데에 서고, 하모니에게 맡긴 일을 프로젝트의 에이전트(리서처)가 제 세션에서 하며, 그 세션이 오른쪽 「세션」 탭에 서고 누르면 리서처와의 대화와 답할 입력칸이 오른쪽에 서며, 「완료하기」를 누르면 「해결됨」으로 옮겨 간다", async ({ page }) =>
     {
         const request = page.request;
 
@@ -39,7 +39,14 @@ test.describe("프로젝트", () =>
         await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText("하모니에게 일을 맡기면");
 
         // 「에이전트」 탭: 하모니가 맨 위이고 팀원이 이 프로젝트의 에이전트다
-        await page.getByRole("button", { name: /^에이전트/ }).click();
+        // ⚠ 화면이 깨어나기 전에 누르면 놓친다. 눌림이 설 때까지 다시 누른다
+        const agentsTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: /^에이전트/ });
+
+        await expect(async () =>
+        {
+            await agentsTab.click();
+            await expect(agentsTab).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+        }).toPass();
         await expect(page.getByRole("list", { name: "이 프로젝트의 에이전트" })).toContainText("하모니");
         await expect(page.getByRole("list", { name: "이 프로젝트의 에이전트" })).toContainText("리서처");
         await page.getByRole("button", { name: /^세션/ }).click();
@@ -59,6 +66,12 @@ test.describe("프로젝트", () =>
         await expect(page).toHaveURL(/[?&]session=[0-9a-f-]{36}/);
         await expect(page.getByRole("button", { name: "세션 목록으로" })).toBeVisible();
         await expect(page.getByText("20대", { exact: false }).last()).toBeVisible();
+        // 오른쪽 세션에서 리서처에게 답할 입력칸이 서고, 「완료하기」를 누르면 그 세션이 「해결됨」으로 옮겨 간다
+        await expect(page.getByRole("textbox").last()).toHaveAttribute("placeholder", /리서처에게 답하기/);
+        await page.getByRole("button", { name: "완료하기" }).click();
+        await expect(page.getByRole("button", { name: "완료하기" })).toBeHidden();
+        await page.getByRole("button", { name: "세션 목록으로" }).click();
+        await expect(page.getByRole("button", { name: /해결됨 · 1/ })).toBeVisible();
     });
 
     test("사이드바의 「프로젝트 만들기」 창은 이름 · 목적 · 공개 범위만 받고(팀 · 코디네이터를 고르지 않는다), 만들면 하모니가 코디네이터인 프로젝트로 간다", async ({ page }) =>

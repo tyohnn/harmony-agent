@@ -12,6 +12,8 @@ export type SessionState = "waiting" | "running" | "idle" | "done";
 export interface ProjectSessionRow
 {
     readonly sessionId: string;
+    /** 그 세션이 선 스레드(뿌리 메시지의 번호). 오른쪽 칸의 답하기 · 「완료하기」가 이 번호로 간다 */
+    readonly threadId: string;
     /** 뿌리 메시지의 첫 줄 */
     readonly title: string;
     /** 맡은 에이전트의 이름 */
@@ -50,13 +52,14 @@ const firstLine = (text: string): string => text.split("\n").find((line) => line
 
 const recentFirst = (left: ProjectSessionRow, right: ProjectSessionRow): number => right.updatedAt.localeCompare(left.updatedAt);
 
-export const projectSessionGroups = (posts: ReadonlyArray<Pick<Post, "text" | "threads" | "done">>): ProjectSessionGroups =>
+export const projectSessionGroups = (posts: ReadonlyArray<Pick<Post, "id" | "text" | "threads" | "done">>): ProjectSessionGroups =>
 {
     const rows: ReadonlyArray<ProjectSessionRow> = posts.flatMap((post) =>
         post.threads
             .filter((thread) => thread.lines === undefined)
             .map((thread) => ({
                 sessionId: thread.sessionId,
+                threadId: post.id,
                 title: firstLine(post.text),
                 agent: thread.name,
                 summary: thread.summary,

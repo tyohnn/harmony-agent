@@ -135,7 +135,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     const groups = projectSessionGroups(feed.posts);
     const all = [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done];
     const total = all.length;
-    const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션" };
+    const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션", threadId: undefined, agent: undefined, state: undefined };
     const open = (sessionId: string | undefined): void =>
     {
         setOpened(sessionId);
@@ -145,7 +145,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     const agents = staffing === undefined ? { coordinator: undefined, members: [], addable: [] } : projectAgents(staffing, choices);
     const sessionsPanel: PanelSpec = shown === undefined
         ? { key: "sessions", title: "세션", body: <ProjectSessionsPanel groups={groups} onOpen={open} /> }
-        : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} /> };
+        : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={shown.threadId} done={shown.state === "done"} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} /> };
     const panel: PanelSpec = tab === "agents" ? { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> } : sessionsPanel;
 
     const head = (
