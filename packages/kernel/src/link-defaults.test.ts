@@ -11,7 +11,7 @@ import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } f
 import { clearLinkDefault, linkDefaultsOf } from "./link-defaults";
 
 /**
- * 「항상 이 앱으로 열기」 모아 보기. 기억은 DB 에 바로 적고(여는 길은 `drive-links.test.ts` 가 잰다), 앱 서버는 호출하지 않는다.
+ * 「항상 이 앱으로 열기」 모아 보기. 기억은 DB 에 바로 적고(여는 경로는 `drive-links.test.ts` 가 확인한다), 앱 서버는 호출하지 않는다.
  */
 let root = "";
 let config: KernelConfig;
@@ -36,7 +36,7 @@ afterAll(() =>
 
 describe("「항상 이 앱으로 열기」 모아 보기", () =>
 {
-    it("선택한 기억을 링크의 호스트와 파일 형식으로 나눠 보이고, 앱의 이름과 지금 쓸 수 있는지를 함께 싣는다", async () =>
+    it("선택한 기억을 링크의 호스트와 파일 형식으로 나눠 보이고, 앱의 이름과 지금 쓸 수 있는지를 함께 담는다", async () =>
     {
         await installWithConsent(manifest("defaults-app", "기본 앱 시험"), ["drive.open"], config);
         await remember("a.defaults.example", "defaults-app", "2026-11-06T01:00:00.000Z");
@@ -48,7 +48,7 @@ describe("「항상 이 앱으로 열기」 모아 보기", () =>
         expect(rows.every((row) => row.appName === "기본 앱 시험" && row.usable)).toBe(true);
     });
 
-    it("동의를 거뒀거나 앱을 삭제한 줄도 목록에 서되 쓸 수 없다고 싣고, 삭제한 앱은 이름이 없다", async () =>
+    it("동의를 거뒀거나 앱을 삭제한 줄도 목록에 서되 쓸 수 없다고 표시하고, 삭제한 앱은 이름이 없다", async () =>
     {
         await installWithConsent(manifest("defaults-gone", "거둘 앱"), ["drive.open"], config);
         await remember("a.gone.example", "defaults-gone", "2026-11-06T03:00:00.000Z");
@@ -62,7 +62,7 @@ describe("「항상 이 앱으로 열기」 모아 보기", () =>
         expect(rows.find((row) => row.appId === "never-installed")?.appName).toBeUndefined();
     });
 
-    it("삭제하면 그 줄만 빠지고, 다른 사람의 줄은 삭제하지 못하고 사람 없는 부름은 보지 못한다", async () =>
+    it("삭제하면 그 줄만 빠지고, 다른 사람의 줄은 삭제하지 못하고 사람 없는 호출은 보지 못한다", async () =>
     {
         await remember("b.defaults.example", "defaults-app", "2026-11-06T05:00:00.000Z");
 

@@ -29,11 +29,11 @@ import { unseal } from "./vault";
  * 게시는 `app-listings.ts` 가 한다.
  *
  * ⚠ **검사를 모두 지나야 제출한다.** 도메인 소유 확인은 ChatGPT 와 같이 제출의 조건이다(운영 카탈로그의 커넥터는 예외). 커넥터가 버전에 이어져 있지
- *    않으면 묶음의 서버 주소로 다시 찾는다(올린 뒤에 등록했을 수 있다). 제출할 때 커넥터를 한 번 더 스캔한다.
+ *    않으면 패키지의 서버 주소로 다시 찾는다(올린 뒤에 등록했을 수 있다). 제출할 때 커넥터를 한 번 더 스캔한다.
  * ⚠ **심사자는 플랫폼의 역할이다.** 조직의 소유자 · 구성원과 다른 층이라 `OS_REVIEWERS`(사람 번호를 쉼표로)로 정한다. 비어 있으면 개발에서만
  *    조직의 소유자를 심사자로 본다(프로덕션에서는 아무도 아니다).
  * ⚠ **1차 검토는 에이전트의 몫이다.** v0 은 규칙으로 지은 검토(`firstReview`)를 제출과 함께 이벤트로 남긴다. 사람의 결정 앞에 보인다.
- * ⚠ 리뷰 계정은 금고의 키로 봉인하고(제출 번호에 묶음) 심사자에게만 풀어 준다. 개발자의 화면에도 다시 보이지 않는다.
+ * ⚠ 리뷰 계정은 금고의 키로 봉인하고(제출 번호에 패키지) 심사자에게만 풀어 준다. 개발자의 화면에도 다시 보이지 않는다.
  */
 const accountContext = (submissionId: string): string => `os-playground/submission/${submissionId}/account`;
 
@@ -50,7 +50,7 @@ const reviewerOf = (config: KernelConfig): ReviewActor | undefined =>
     return person === undefined || !isReviewer(config) ? undefined : { kind: "reviewer", userId: person.userId };
 };
 
-/** 버전의 커넥터. 버전에 잇지 않았으면 묶음의 서버 주소로 찾는다 */
+/** 버전의 커넥터. 버전에 잇지 않았으면 패키지의 서버 주소로 찾는다 */
 const connectorOf = async (version: AppVersion, config: KernelConfig) =>
     (version.connectorId === undefined ? undefined : await config.store.getConnector(version.connectorId)) ?? (await config.store.connectorByUrl(version.read.server.url));
 
@@ -102,7 +102,7 @@ export const submitVersion = async (versionId: string, input: { readonly account
         return { ok: false, status: 400, reason: review.reason };
     }
 
-    // 리뷰 계정은 초안에 봉인한 것이 먼저다. 초안에 없을 때만 옛 글 한 줄(`input.account`)을 받는다
+    // 리뷰 계정은 초안에 봉인한 것이 먼저다. 초안에 없을 때만 옛 문자열 한 줄(`input.account`)을 받는다
     const saved = draftAccount(versionId, draft, config);
     const legacy = (input.account ?? "").trim();
     const structured = saved.kind === "ok" ? saved.account : undefined;

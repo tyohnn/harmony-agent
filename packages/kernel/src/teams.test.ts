@@ -15,7 +15,7 @@ const hired = async (name: string): Promise<string> => hireInLedger(config, name
 
 describe("팀", () =>
 {
-    it("창의 사람은 조직의 소유자로 선다. 로그인이 들어오기 전에는 이 사람 하나가 조직을 맡는다", async () =>
+    it("셸의 사람은 조직의 소유자로 선다. 로그인이 들어오기 전에는 이 사람 하나가 조직을 맡는다", async () =>
     {
         await ensureTenant(config);
 
@@ -32,7 +32,7 @@ describe("팀", () =>
         expect((await listTeams(config)).map((row) => row.name)).toContain("마케팅");
     });
 
-    it("고용한 에이전트와 조직의 사람을 팀원으로 두고, 팀원인 에이전트를 팀장으로 정하며, 팀장을 빼면 팀장 자리가 빈다", async () =>
+    it("고용한 에이전트와 조직의 사람을 팀원으로 두고, 팀원인 에이전트를 팀장으로 정하며, 팀장을 빼면 팀장 역할이 빈다", async () =>
     {
         const team = await createTeam("디자인", config);
         const leadId = await hired("디자인 팀장");
@@ -52,7 +52,7 @@ describe("팀", () =>
         expect((await listTeams(config)).find((row) => row.id === teamId)?.members.map((member) => member.type)).toEqual(["user"]);
     });
 
-    it("조직의 「전체」 팀은 창의 사람에게 보이고, 사람은 빼지 못하며(everyone), 에이전트는 빼고, 없는 팀은 missing 이다", async () =>
+    it("조직의 「전체」 팀은 셸의 사람에게 보이고, 사람은 빼지 못하며(everyone), 에이전트는 빼고, 없는 팀은 missing 이다", async () =>
     {
         await ensureTenant(config);
 

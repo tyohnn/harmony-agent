@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createNormalizer } from "./normalize";
 
 /**
- * SDK 메시지를 이벤트로 옮기는 것을 잰다. 메시지의 모양은 2026-11-05 녹화(`20261105-*.jsonl`)의 `raw` 에서 왔다.
+ * SDK 메시지를 이벤트로 옮기는 것을 확인한다. 메시지의 모양은 2026-11-05 녹화(`20261105-*.jsonl`)의 `raw` 에서 왔다.
  *
  * ⚠ SDK 의 메시지 타입은 칸이 많아 손으로 다 채우지 않는다. 녹화를 읽을 때처럼 여기서 그 타입으로 읽는다.
  */
@@ -53,7 +53,7 @@ describe("SDK 메시지 옮기기 · 작업 목록", () =>
         }]);
     });
 
-    it("작업은 앞서 받은 task_started 로 띄운 도구 호출의 번호를, 부모 작업이 있으면 그 작업 번호와 부모를 호출한 도구 호출의 번호를 함께 든다", () =>
+    it("작업은 앞서 받은 task_started 로 실행한 도구 호출의 번호를, 부모 작업이 있으면 그 작업 번호와 부모를 호출한 도구 호출의 번호를 함께 든다", () =>
     {
         const normalize = createNormalizer();
 
@@ -111,7 +111,7 @@ describe("SDK 메시지 옮기기 · 하위 에이전트", () =>
         expect(normalize(prompt)).toEqual([{ kind: "sdk.other", type: "user" }]);
     });
 
-    it("하위 에이전트의 흐르는 글 조각도 parentToolUseId 를 붙여 옮기고, 그 모델 호출의 문맥 크기는 재지 않는다", () =>
+    it("하위 에이전트의 흐르는 텍스트 조각도 parentToolUseId 를 붙여 옮기고, 그 모델 호출의 문맥 크기는 측정하지 않는다", () =>
     {
         const normalize = createNormalizer();
 

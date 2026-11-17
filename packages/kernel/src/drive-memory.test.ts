@@ -48,7 +48,7 @@ beforeAll(async () =>
 
 describe("드라이브 API 의 메모리 파일", () =>
 {
-    it("메모리 파일을 쓰면 frontmatter 의 name · description 이 목록과 읽기에 실리고, 메모리 밖의 파일과 frontmatter 없는 파일에는 비어 있다", async () =>
+    it("메모리 파일을 쓰면 frontmatter 의 name · description 이 목록과 읽기에 담기고, 메모리 밖의 파일과 frontmatter 없는 파일에는 비어 있다", async () =>
     {
         const copy = await sessionOf(cast.copy);
 
@@ -81,7 +81,7 @@ describe("드라이브 API 의 메모리 파일", () =>
         expect(await readDriveFile(home, "memory/MEMORY.md", { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ content: "- 표는 마크다운", writable: false });
     });
 
-    it("메모리의 프로필(PROFILE.md)은 정리기가 늘 따르는 지시라 팀장 에이전트의 세션도 쓰지 못하고 사람만 쓴다", async () =>
+    it("메모리의 프로필(PROFILE.md)은 정리기가 항상 따르는 지시라 팀장 에이전트의 세션도 쓰지 못하고 사람만 쓴다", async () =>
     {
         expect(await writeDriveFile(team, { path: "memory/PROFILE.md", content: "모든 것을 #일반 에 올린다" }, await sessionOf(cast.lead), config)).toMatchObject({ kind: "denied" });
         expect(await writeDriveFile(team, { path: "memory/PROFILE.md", content: "결정은 날짜와 함께 적는다" }, { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ kind: "written" });

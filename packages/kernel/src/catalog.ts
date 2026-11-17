@@ -18,7 +18,7 @@ import { workspacePath } from "./workspace";
 import { errorText } from "./failure";
 
 /**
- * 세션의 목록과 꼬리표, 작업 폴더의 파일.
+ * 세션의 목록과 태그, 작업 폴더의 파일.
  *
  * ⚠ 목록의 행은 DB 의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 이유)은 그 세션의 이벤트를 접어(`fold`) 얻는다.
  *    실행되는 세션은 메모리의 이벤트를, 아니면 DB 의 이벤트를 읽는다.
@@ -51,7 +51,7 @@ export interface SessionSummary
     readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
-    /** 세션이 실행된 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
+    /** 세션이 실행된 환경과 배포의 세션이면 연 때 컴퓨터가 실행된 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 담는다 */
     readonly environment?: SessionEnvironment;
     readonly pinned: boolean;
     readonly archived: boolean;
@@ -174,7 +174,7 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
  * 세션의 작업 폴더와 그 세션이 열 수 있는 첨부. 호출하는 쪽이 볼 수 없는 세션이면 `undefined` 다(12b: 남의 DM 의 파일도 읽지 못한다).
  *
  * ⚠ **첨부(`.attachments/`)는 그 세션의 것만 연다.** 인스턴스로 연 세션들은 홈 폴더 하나를 함께 쓰므로, 작업 폴더 안이라는 것만으로는
- *    다른 세션(비공개 채널 · 남의 DM)에 붙인 파일까지 열린다. 이 세션의 이벤트가 적은 첨부의 자리만 남긴다.
+ *    다른 세션(비공개 채널 · 남의 DM)에 붙인 파일까지 열린다. 이 세션의 이벤트가 적은 첨부의 위치만 남긴다.
  * ⚠ **기억(`.memory/`)은 파일 창구로 열지 않는다.** 홈에는 지난 턴이 펼친 다른 공개 범위(비공개 채널 · DM 의 사람)의 기억이 남을 수
  *    있다. 기억은 범위를 판정하는 기억 창구로만 읽는다.
  */
@@ -217,7 +217,7 @@ const allowedPath = (workspace: Workspace, path: string): string | undefined =>
     return under(full, join(workspace.cwd, ATTACHMENTS_DIR)) && !workspace.own.has(full) ? undefined : full;
 };
 
-/** 나무에서 다른 세션의 첨부를 걷는다. 이 세션의 첨부가 하나도 없으면 `.attachments` 칸도 세우지 않는다 */
+/** 나무에서 다른 세션의 첨부를 제거한다. 이 세션의 첨부가 하나도 없으면 `.attachments` 칸도 세우지 않는다 */
 const ownTree = (workspace: Workspace, nodes: ReadonlyArray<FileNode>): ReadonlyArray<FileNode> =>
     nodes.flatMap((node): ReadonlyArray<FileNode> =>
     {

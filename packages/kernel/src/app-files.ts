@@ -12,14 +12,14 @@ import { contextOf, loadSession } from "./registry";
 import { serverSecret, signature, signatureMatches } from "./signing";
 
 /**
- * 세션의 파일과 그 다운로드하기 주소(7b). ChatGPT 의 `uploadFile` · `selectFiles` · `getFileDownloadUrl` · `openai/fileParams` 를 이 창의
+ * 세션의 파일과 그 다운로드하기 주소(7b). ChatGPT 의 `uploadFile` · `selectFiles` · `getFileDownloadUrl` · `openai/fileParams` 를 이 셸의
  * 첨부(작업 폴더의 `.attachments/`)에 잇는다.
  *
  * ⚠ **화면이 올린 파일은 그 세션의 첨부가 된다.** 바이트는 사람이 말에 붙인 파일과 같은 `.attachments/` 에 두고, 이벤트 `app.file` 에
- *    서버가 지은 번호(`file_…`)를 남긴다. 사람이 말에 붙인 파일도 같은 목록에 서고, 번호는 세션과 자리로 짓는다.
+ *    서버가 지은 번호(`file_…`)를 남긴다. 사람이 말에 붙인 파일도 같은 목록에 서고, 번호는 세션과 위치로 짓는다.
  * ⚠ **다운로드하기 주소는 서버만 짓고 5분 뒤에 끝난다.** 파일 번호 · 세션 · 끝나는 때를 서버의 비밀로 서명한다. 모델이 지어낸 주소나
- *    다른 세션의 번호로는 받지 못한다. 앱 서버가 읽을 수 있게 창의 바깥 주소(`OS_PUBLIC_URL`)로 짓는다.
- * ⚠ 비밀은 `KERNEL_APP_SECRET` 에서 이 쓰임의 키를 따로 뽑고, 없으면 프로세스가 뜰 때 새로 만든다.
+ *    다른 세션의 번호로는 받지 못한다. 앱 서버가 읽을 수 있게 셸의 바깥 주소(`OS_PUBLIC_URL`)로 짓는다.
+ * ⚠ 비밀은 `KERNEL_APP_SECRET` 에서 이 쓰임의 키를 따로 뽑고, 없으면 프로세스가 시작할 때 새로 만든다.
  */
 export const FILE_LIMIT = 20 * 1024 * 1024;
 
@@ -31,7 +31,7 @@ export interface SessionFile
     readonly name: string;
     readonly mediaType: string;
     readonly size: number;
-    /** 작업 폴더 안의 자리 */
+    /** 작업 폴더 안의 위치 */
     readonly path: string;
     readonly source: "widget" | "attachment";
 }
@@ -97,7 +97,7 @@ export const saveWidgetFile = async (sessionId: string, toolUseId: string, uploa
 };
 
 /**
- * 서명한 다운로드하기 주소. 창의 라우트 `GET /api/files/[fileId]` 와 같아야 한다.
+ * 서명한 다운로드하기 주소. 셸의 라우트 `GET /api/files/[fileId]` 와 같아야 한다.
  *
  * ⚠ 조직(`tenant`)도 서명한다. 사람의 쿠키 없이 받는 주소라서 창구가 주소의 조직으로 커널을 호출하고, 조직을 바꿔 적으면 서명이 맞지 않는다.
  */
@@ -121,7 +121,7 @@ export type DownloadResult =
     | { readonly ok: true; readonly path: string; readonly name: string; readonly mediaType: string }
     | { readonly ok: false; readonly reason: "expired" | "forbidden" | "missing" };
 
-/** 다운로드하기 주소를 확인하고 파일의 자리를 돌려준다. 서명이 틀리면 거절, 때가 지났으면 끝남이다 */
+/** 다운로드하기 주소를 확인하고 파일의 위치를 돌려준다. 서명이 틀리면 거절, 때가 지났으면 끝남이다 */
 export const openDownload = async (fileId: string, query: { readonly session: string; readonly expires: string; readonly signature: string }, config: KernelConfig, now: number = Date.now()): Promise<DownloadResult> =>
 {
     if (!signatureMatches(secret(), `${fileId}.${query.session}.${query.expires}.${config.tenantId}`, query.signature))

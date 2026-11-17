@@ -10,7 +10,7 @@ import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import type { CaseRunner } from "./eval-runners";
 
 /**
- * 콘솔의 평가(7d-4). 실물 모델은 호출하지 않는다. 실행기는 이 테스트가 넘기는 가짜이고, 프로필 · 묶음 · 버전 · 제출은 DB 에 바로 적는다.
+ * 콘솔의 평가(7d-4). 실물 모델은 호출하지 않는다. 실행기는 이 테스트가 넘기는 가짜이고, 프로필 · 패키지 · 버전 · 제출은 DB 에 바로 적는다.
  */
 let root = "";
 
@@ -27,7 +27,7 @@ beforeAll(() =>
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-/** 프로필 · 묶음 · 버전 하나와 테스트 케이스가 든 제출 하나를 세운 개발자 */
+/** 프로필 · 패키지 · 버전 하나와 테스트 케이스가 든 제출 하나를 세운 개발자 */
 const developer = async (): Promise<{ readonly config: KernelConfig; readonly appId: string; readonly versionId: string }> =>
 {
     const userId = crypto.randomUUID();
@@ -96,7 +96,7 @@ describe("콘솔의 평가", () =>
         expect(await evalSet(dev.appId, person())).toBeUndefined();
     });
 
-    it("버전에 실행하면 케이스마다 판정하고, 다음 실행은 지난 실행과 견줘 새로 떨어진 케이스를 알린다", async () =>
+    it("버전에 실행하면 케이스마다 판정하고, 다음 실행은 지난 실행과 비교해 새로 떨어진 케이스를 알린다", async () =>
     {
         const dev = await developer();
 

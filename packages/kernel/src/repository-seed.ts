@@ -11,7 +11,7 @@ import { type Seed } from "./workspace";
  * 환경이 선택한 깃허브 저장소를 작업 폴더의 원본(`Seed`)으로 받는다(2026-11-08). 로컬 자리는 이 원본을 디스크에 펼치고(`workspace.ts`), 샌드박스 자리는
  * 샌드박스에 쓴다(`runner/sandbox.ts`).
  *
- * ⚠ **서버가 받는다.** 조직의 설치 토큰으로 한 커밋의 tar.gz 를 받아 메모리에서 푼다(`untar.ts`, 서버에 `tar` 가 없을 수 있다). 토큰은 원본에 싣지 않고, 원격 주소는
+ * ⚠ **서버가 받는다.** 조직의 설치 토큰으로 한 커밋의 tar.gz 를 받아 메모리에서 푼다(`untar.ts`, 서버에 `tar` 가 없을 수 있다). 토큰은 원본에 넣지 않고, 원격 주소는
  *    토큰 없는 `https://github.com/<owner>/<name>.git` 이다. 샌드박스와 에이전트의 셸은 토큰을 보지 못한다.
  * ⚠ **받을 수 없으면 던진다**(`SeedUnavailable`). 이유는 해요체이고 턴이 그대로 사람에게 보인다. 작업 폴더는 서지 않아 다음 턴에 다시 받는다.
  * ⚠ 받는 바이트(`TARBALL_LIMIT`)와 풀린 바이트(`UNPACKED_LIMIT`)에 끝이 있다. 넘으면 받지 않는다.
@@ -131,11 +131,11 @@ export const seedOfEnvironment = (environment: Pick<Environment, "computer"> | u
 };
 
 /**
- * 세션의 작업 폴더 원본. 배포의 세션이면 그 컴퓨터가 뜬 설정의 저장소이고(컴퓨터가 없으면 배포가 가리키는 환경), 배포 없는 세션이면 세션이 적은 환경
+ * 세션의 작업 폴더 원본. 배포의 세션이면 그 컴퓨터가 실행된 설정의 저장소이고(컴퓨터가 없으면 배포가 가리키는 환경), 배포 없는 세션이면 세션이 적은 환경
  * (없으면 조직의 기본 환경)의 저장소다. 저장소가 없으면 `undefined` 다.
  *
- * ⚠ 뜬 설정을 따르는 이유는 「옛 설정」과 맞추려는 것이다. 환경의 저장소를 바꿔도 컴퓨터를 다시 띄우기 전에는 새로 서는 자리도 옛 저장소로 선다.
- * ⚠ **이미 선 자리는 다시 띄워도 삭제하지 않는다.** 에이전트가 고친 것이 사라지기 때문이다. 다시 띄운 뒤 새로 서는 자리부터 새 저장소다.
+ * ⚠ 실행된 설정을 따르는 이유는 「옛 설정」과 맞추려는 것이다. 환경의 저장소를 바꿔도 컴퓨터를 다시 시작하기 전에는 새로 서는 자리도 옛 저장소로 선다.
+ * ⚠ **이미 선 자리는 다시 시작해도 삭제하지 않는다.** 에이전트가 고친 것이 사라지기 때문이다. 다시 시작한 뒤 새로 서는 자리부터 새 저장소다.
  */
 export const seedForSession = async (session: { readonly id: string; readonly instanceId?: string }, config: KernelConfig, github: GithubApp = githubApp(), deps: GithubDeps = defaultGithubDeps()): Promise<(() => Promise<Seed>) | undefined> =>
 {

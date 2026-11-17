@@ -32,10 +32,10 @@ import { isManagedDeployment } from "./managed";
  * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 이벤트를 받는 쪽은 `app-event-inbox.ts` 다.
  *
  * ⚠ **MCP TS SDK 에는 `events/*` 메서드가 없다.** 같은 streamable HTTP 클라이언트로 JSON-RPC 요청을 그대로 보내고, 답은 모양을 묻지 않는
- *    결과 프레임(`anyResult`)으로 받아 도메인(`readEventList`)이 읽는다. 2026-07-28 서버에는 SDK 가 요청마다 `_meta` 를 싣는다(`mcp-client.ts`).
+ *    결과 프레임(`anyResult`)으로 받아 도메인(`readEventList`)이 읽는다. 2026-07-28 서버에는 SDK 가 요청마다 `_meta` 를 담는다(`mcp-client.ts`).
  * ⚠ **SDK 는 능력을 읽을 때 모르는 칸을 버린다.** ChatGPT 방식의 `capabilities.events` 가 사라지므로, 옛 서버는 `initialize` 의 첫 답을,
  *    새 서버는 `server/discover` 의 답을 원래 모양 그대로 읽는다(`AppSession.capabilities`).
- * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀을 실은 구독(`pending`)을 DB 에 먼저 적고 `events/subscribe` 를
+ * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀을 담은 구독(`pending`)을 DB 에 먼저 적고 `events/subscribe` 를
  *    보낸다. 앱이 받아 주면 `active` 로 바꾸고, 거절하면 이번에 더한 이름을 끊고 새로 적은 구독은 삭제한다.
  * ⚠ 끊는 일은 앱에 닿지 않아도 DB 의 구독을 삭제한다. 콜백이 그 구독을 찾지 못하면 서명을 확인하지 못해 이벤트를 받지 않는다.
  */
@@ -46,7 +46,7 @@ export type AppEventsFailure = "missing-app" | "permission" | "missing-deploymen
 
 export type AppEventsResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: AppEventsFailure };
 
-/** 화면에 보이는 구독. 비밀은 싣지 않는다 */
+/** 화면에 보이는 구독. 비밀은 담지 않는다 */
 export interface AppSubscriptionView
 {
     readonly id: string;
@@ -101,7 +101,7 @@ const withEvents = async <T>(app: AppManifest, config: KernelConfig, work: (even
 /** 앱 서버가 거절한 JSON-RPC 오류는 그 이유로, 닿지 않거나 늦거나 인증에서 막힌 것은 `unreachable` 로 옮긴다 */
 const failureOf = (error: unknown): AppEventsFailure => (error instanceof ProtocolError ? subscribeFailureOf(error.code) : "unreachable");
 
-/** `events/list` 를 끝까지 읽는다. 쪽수가 너무 많으면 앞의 열 쪽만 읽는다 */
+/** `events/list` 를 끝까지 읽는다. 페이지 수가 너무 많으면 앞의 열 페이지만 읽는다 */
 const listAll = async (events: EventsClient): Promise<ReadonlyArray<ListedEvent>> =>
 {
     const listed: Array<ListedEvent> = [];
@@ -144,7 +144,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
     }
 
     const subscriptions = await config.store.listAppSubscriptions(config.tenantId, { deploymentId });
-    // ⚠ 앱 서버는 그 배포의 컴퓨터가 뜬 설정의 「앱 자격 증명」으로 호출한다(13단계). 빠진 지켜지는 앱은 닿지 않는 것으로 선다
+    // ⚠ 앱 서버는 그 배포의 컴퓨터가 실행된 설정의 「앱 자격 증명」으로 호출한다(13단계). 빠진 지켜지는 앱은 닿지 않는 것으로 선다
     const scoped = await withDeploymentCredentials(deploymentId, config);
 
     return Promise.all((await listApps(config)).map(async (app): Promise<AppEventChoice> =>
@@ -171,7 +171,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
  */
 export const subscribeAppEvents = async (appId: string, deploymentId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<AppEventsResult<AppSubscriptionView>> =>
 {
-    // ⚠ 하모니는 조직이 실행하는 길을 열지 못한다(2026-11-08)
+    // ⚠ 하모니는 조직이 실행하는 경로를 열지 못한다(2026-11-08)
     if (await isManagedDeployment(deploymentId, config))
     {
         return fail("managed");
@@ -311,7 +311,7 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
  * 앱을 삭제한다. 그 앱의 이벤트 구독을 먼저 끊고, 금고의 자격 증명을 철회하고 삭제한다(7b-2). 설치한 앱이 아니면 `false` 다.
  *
  * ⚠ **도구 정책 줄은 삭제하지 않는다**(2026-11-08). 구성원도 앱을 삭제할 수 있으니, 삭제하면서 소유자가 건 「막기」 · 「승인 필요」가 사라지면 같은 번호로
- * 다시 설치해 한계를 벗는다. 정책을 삭제하는 길은 소유자의 도구 권한 창구(정하지 않음으로 되돌리기)뿐이다.
+ * 다시 설치해 한계를 벗는다. 정책을 삭제하는 경로는 소유자의 도구 권한 창구(정하지 않음으로 되돌리기)뿐이다.
  */
 export const removeApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
 {

@@ -96,7 +96,7 @@ beforeAll(async () =>
 
 describe("턴 앞에 받기", () =>
 {
-    it("프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트 공간과 공유받은 파일을 그 폴더에 싣고, 공유하지 않은 파일은 싣지 않는다", async () =>
+    it("프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트 공간과 공유받은 파일을 그 폴더에 넣고, 공유하지 않은 파일은 넣지 않는다", async () =>
     {
         const pulled = await (await threadDrive()).pull([]);
         const files = Object.fromEntries(pulled.put.map((each) => [each.file, "data" in each.source ? decode(each.source.data) : each.source.url]));
@@ -230,7 +230,7 @@ describe("턴 끝의 변경 사항", () =>
     const project = (): SpaceScope => ({ kind: "project", projectId: ids.campaign });
     const minji = { type: "user_actor", userId: people.minji } as const;
 
-    it("드라이브에 새 버전으로 올린 파일은 기준 버전과 견준 diff 로 files.changed 에 실린다. 「변경 사항」은 에이전트가 드라이브에서 고친 것을 보인다", async () =>
+    it("드라이브에 새 버전으로 올린 파일은 기준 버전과 비교한 diff 로 files.changed 에 담긴다. 「변경 사항」은 에이전트가 드라이브에서 고친 것을 보인다", async () =>
     {
         await writeDriveFile(project(), { path: "변경/일정.md", content: "월 기획\n화 시안\n", baseVersion: 0 }, minji, config);
 
@@ -244,7 +244,7 @@ describe("턴 끝의 변경 사항", () =>
         expect(saved.changes?.patch).toContain(" 월 기획");
     });
 
-    it("새로 만든 파일은 빈 파일과 견주어 모든 줄이 더한 줄이다", async () =>
+    it("새로 만든 파일은 빈 파일과 비교해 모든 줄이 더한 줄이다", async () =>
     {
         const saved = await (await threadDrive()).save([{ file: "project/변경/새 메모.md", baseVersion: 0, size: 10, data: encode("하나\n둘\n") }]);
 
@@ -252,7 +252,7 @@ describe("턴 끝의 변경 사항", () =>
         expect(saved.changes?.patch).toContain("+하나");
     });
 
-    it("경로의 첫 마디는 공간 이름으로 바꿔 싣는다. 디스크의 폴더 이름(project · shared/team-…)은 사람이 모른다", async () =>
+    it("경로의 첫 마디는 공간 이름으로 바꿔 담는다. 디스크의 폴더 이름(project · shared/team-…)은 사람이 모른다", async () =>
     {
         const saved = await (await threadDrive()).save([{ file: "project/변경/이름.md", baseVersion: 0, size: 1, data: encode("x") }]);
 
@@ -260,7 +260,7 @@ describe("턴 끝의 변경 사항", () =>
         expect(spacePath(`shared/team-${slugs.design}/시안/D.md`, saved.event?.spaces ?? [])).toBe("디자인 공간(공유)/시안/D.md");
     });
 
-    it("그사이 원본이 바뀌어 사본으로 올린 파일은 사본의 이름으로 새 파일처럼 실린다", async () =>
+    it("그사이 원본이 바뀌어 사본으로 올린 파일은 사본의 이름으로 새 파일처럼 담긴다", async () =>
     {
         await writeDriveFile(project(), { path: "변경/표.md", content: "처음 표\n", baseVersion: 0 }, minji, config);
         await writeDriveFile(project(), { path: "변경/표.md", content: "민지의 표\n", baseVersion: 1 }, minji, config);
@@ -270,7 +270,7 @@ describe("턴 끝의 변경 사항", () =>
         expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/표 (기획봇 고침).md", added: 1, removed: 0 }]);
     });
 
-    it("보류한 파일과 같은 바이트라 새 버전이 서지 않은 파일은 싣지 않는다. 드라이브에 새로 쓰지 않은 것은 바뀐 것이 아니다", async () =>
+    it("보류한 파일과 같은 바이트라 새 버전이 서지 않은 파일은 담지 않는다. 드라이브에 새로 쓰지 않은 것은 바뀐 것이 아니다", async () =>
     {
         await writeDriveFile(project(), { path: "변경/그대로.md", content: "그대로", baseVersion: 0 }, minji, config);
 
@@ -283,7 +283,7 @@ describe("턴 끝의 변경 사항", () =>
         expect(saved.changes).toBeUndefined();
     });
 
-    it("글이 아닌 파일은 줄 수 없이 이름만 싣는다", async () =>
+    it("텍스트가 아닌 파일은 줄 수 없이 이름만 담는다", async () =>
     {
         const saved = await (await threadDrive()).save([{ file: "project/변경/그림.png", baseVersion: 0, size: 4, data: Buffer.from([0x89, 0x50, 0x00, 0xff]).toString("base64") }]);
 

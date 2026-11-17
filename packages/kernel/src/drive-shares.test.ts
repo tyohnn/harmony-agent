@@ -11,7 +11,7 @@ import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
  * 드라이브 파일의 공유(`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`). 판정은 도메인의
- * `canReadFile` · `canEditFile` · `shareVerdict` 가 하고, 이 테스트는 그 판정이 드라이브 API 와 공유 창구의 문에 서는지를 잰다.
+ * `canReadFile` · `canEditFile` · `shareVerdict` 가 하고, 이 테스트는 그 판정이 드라이브 API 와 공유 창구의 문에 서는지를 확인한다.
  *
  * 디자인팀(비공개)은 서준과 그림, 기획팀(비공개)은 민지와 기획봇이다. 기획팀이 연 비공개 프로젝트 「캠페인」을 두 팀이 함께 한다.
  * 하린은 어느 팀에도 들지 않은 조직의 사람이다. 서준이 디자인팀 공간에 시안 D 와 비밀 메모를 쓴다.
@@ -143,7 +143,7 @@ describe("공유의 관리는 파일을 가진 쪽을 기준으로 한다(2026-1
         await removeTeamMember(team, { type: "user", userId: people.seojun }, config);
     });
 
-    it("볼 수 없는 대상 공간의 이름은 목록에 서지 않는다. 그 줄은 권한과 공유의 번호만 싣고, 새로 공유할 수 있는 공간에도 서지 않는다", async () =>
+    it("볼 수 없는 대상 공간의 이름은 목록에 서지 않는다. 그 줄은 권한과 공유의 번호만 담고, 새로 공유할 수 있는 공간에도 서지 않는다", async () =>
     {
         const view = await driveShares(spaces.design, DRAFT, seojun, config);
         const hidden = view?.shares.find((share) => !share.visible);

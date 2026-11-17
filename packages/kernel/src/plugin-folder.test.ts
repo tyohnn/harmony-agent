@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ensurePlugin, pluginIntact, type PluginFile } from "./plugin-folder";
 
 /**
- * 플러그인 폴더는 싣기 전마다 승인한 글과 견주고, 다르면 다시 짓는다(Vercel 보안 리뷰 #29). 머리(`plugin.json`)가 있다고 믿지 않는다.
+ * 플러그인 폴더는 로드하기 전마다 승인한 텍스트와 비교하고, 다르면 다시 짓는다(Vercel 보안 리뷰 #29). 매니페스트(`plugin.json`)가 있다고 믿지 않는다.
  */
 const scratch = mkdtempSync(join(tmpdir(), "kernel-plugin-folder-"));
 
@@ -22,7 +22,7 @@ const approved: ReadonlyArray<PluginFile> = [
 
 describe("플러그인 폴더", () =>
 {
-    it("없으면 승인한 글 그대로 짓는다", () =>
+    it("없으면 승인한 텍스트 그대로 짓는다", () =>
     {
         const dir = join(scratch, "fresh");
 
@@ -30,7 +30,7 @@ describe("플러그인 폴더", () =>
         expect(readFileSync(join(dir, "skills", "korean-commit", "SKILL.md"), "utf8")).toContain("승인한 본문");
     });
 
-    it("머리를 남기고 SKILL.md 만 바꿔 두어도 다음에 실을 때 승인한 글로 되돌린다", () =>
+    it("매니페스트를 남기고 SKILL.md 만 바꿔 두어도 다음에 로드할 때 승인한 텍스트로 되돌린다", () =>
     {
         const dir = join(scratch, "tampered");
 

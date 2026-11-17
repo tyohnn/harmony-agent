@@ -15,13 +15,13 @@ import { callWidgetTool } from "./widget-calls";
  * ⚠ **링크 파일을 읽는 판정은 드라이브 그대로다.** `readDriveFile`(그 안의 `fileAccess`)을 지나 읽지 못하는 링크는 없는 것으로 답한다.
  * ⚠ **열 수 있는 앱은 열 때마다 셈한다.** 설치한 앱 가운데 지금 「드라이브 링크 열기」(`drive.open`)를 가진 앱의 `opens` 가 주소에 맞아야 한다
  *    (`withGrants` · 도메인의 `linkOpenersFor`). 동의를 거두면 다음 열기부터 그 앱은 빠지고, 기억한 앱이 빠졌으면 다시 선택하게 한다.
- * ⚠ **여는 사람의 자격으로 연다.** 드라이브에서 여는 것은 사람이라 그 사람의 금고 줄(`person:<번호>`)만 싣고, 채널 · 조직 공개 줄로 내려가지 않는다
+ * ⚠ **여는 사람의 자격으로 연다.** 드라이브에서 여는 것은 사람이라 그 사람의 금고 줄(`person:<번호>`)만 담고, 채널 · 조직 공개 줄로 내려가지 않는다
  *    (`credentialHolderOnly`). 그 사람이 연결하지 않은 지켜지는 앱이면 `connect` 로 답한다.
  * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 DB 에 한 줄이다. 기억은 사람이 선택할 때만 적고, 「다른 앱으로 열기」(`ask`)가 삭제한다.
- * ⚠ 앱이 없는 링크는 서버가 긁어 오지 않는다(`none`). 창이 샌드박스 iframe 과 「새 탭으로 열기」로 연다.
- * ⚠ **링크가 아닌 파일도 같은 길로 연다**(2026-11-06). 열 수 있는 앱은 `opens` 의 `mediaTypes` 가 파일의 형식에 맞는 앱이고, 앱의 도구에는
+ * ⚠ 앱이 없는 링크는 서버가 긁어 오지 않는다(`none`). 셸이 샌드박스 iframe 과 「새 탭으로 열기」로 연다.
+ * ⚠ **링크가 아닌 파일도 같은 경로로 연다**(2026-11-06). 열 수 있는 앱은 `opens` 의 `mediaTypes` 가 파일의 형식에 맞는 앱이고, 앱의 도구에는
  *    `{ url, name, mediaType }` 을 넘긴다. `url` 은 여는 사람이 드라이브 판정을 지난 그 버전 하나의 5분짜리 다운로드하기 주소(불투명한 토큰)다(`drive-signed.ts`).
- *    기억의 키는 사람 × 형식이다(`mediaPreferenceKey`). 앱이 없으면 `none` 이고 창이 미리 보기로 둔다. 이때 `link.url` 은 파일의 경로, `link.title` 은 이름이다.
+ *    기억의 키는 사람 × 형식이다(`mediaPreferenceKey`). 앱이 없으면 `none` 이고 셸이 미리 보기로 둔다. 이때 `link.url` 은 파일의 경로, `link.title` 은 이름이다.
  */
 export interface LinkWidget
 {
@@ -53,7 +53,7 @@ export interface LinkChoice
     readonly ask?: boolean;
 }
 
-/** 링크를 여는 부름. 그 사람의 줄만 싣는다 */
+/** 링크를 여는 호출. 그 사람의 줄만 담는다 */
 export const linkOpenerConfig = (config: KernelConfig): KernelConfig =>
 {
     const person = personOf(config);
@@ -153,7 +153,7 @@ const linkSubject = (content: string | null): Subject | Extract<LinkOpening, { r
 
 const fileSubject = (file: { readonly spaceId: string; readonly path: string; readonly version: number; readonly mediaType: string }, now: Date, config: KernelConfig): Subject =>
 {
-    // ⚠ 앱 도구와 화면에 가는 이름이라 제어 문자와 방향을 바꾸는 문자를 걷는다(보안 리뷰 2026-11-06)
+    // ⚠ 앱 도구와 화면에 가는 이름이라 제어 문자와 방향을 바꾸는 문자를 제거한다(보안 리뷰 2026-11-06)
     const name = (file.path.split("/").at(-1) ?? file.path).replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
 
     return {
@@ -167,7 +167,7 @@ const fileSubject = (file: { readonly spaceId: string; readonly path: string; re
 
 /**
  * 사람이 드라이브에서 링크 하나나 파일 하나를 연다. 앱이 없으면 `none`, 여럿이고 기억이 없으면 `choose`, 그 밖에는 그 앱의 화면(`opened`)이다.
- * 사람 없는 부름(시스템)은 열지 않는다(`missing`).
+ * 사람 없는 호출(시스템)은 열지 않는다(`missing`).
  */
 export const openDriveLink = async (scope: SpaceScope, path: string, choice: LinkChoice, config: KernelConfig, now: Date = new Date()): Promise<LinkOpening> =>
 {

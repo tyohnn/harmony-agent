@@ -23,11 +23,11 @@ import { deploymentRuns, setDeploymentStatus } from "./wake";
 /**
  * 앱 이벤트(8b). 설치한 앱의 MCP Events 를 구독하고, 앱이 서명해 보낸 이벤트가 배포를 실행한다.
  *
- * 앱 서버는 이 테스트가 띄우는 작은 HTTP 서버다. `initialize` · 도구는 SDK 서버가 답하고, SDK 에 없는 `events/*` 는 JSON-RPC 를 그대로
- * 읽어 답한다. 같은 서버가 창의 콜백(`/api/apps/<앱>/events/<구독>`)도 맡아 받은 바이트를 `receiveAppEvent` 에 넘긴다.
+ * 앱 서버는 이 테스트가 실행하는 작은 HTTP 서버다. `initialize` · 도구는 SDK 서버가 답하고, SDK 에 없는 `events/*` 는 JSON-RPC 를 그대로
+ * 읽어 답한다. 같은 서버가 셸의 콜백(`/api/apps/<앱>/events/<구독>`)도 맡아 받은 바이트를 `receiveAppEvent` 에 넘긴다.
  * 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
- * ⚠ 앱이 보내는 서명의 시각은 벽시계다. 시계를 넣어 재는 것(오래된 시각 · 같은 번호)은 `receiveAppEvent` 를 바로 호출해 잰다.
+ * ⚠ 앱이 보내는 서명의 시각은 벽시계다. 시계를 넣어 확인하는 것(오래된 시각 · 같은 번호)은 `receiveAppEvent` 를 바로 호출해 검증한다.
  */
 let root = "";
 let base = "";
@@ -151,7 +151,7 @@ const emit = async (name: string, eventId: string = `evt_${randomUUID()}`): Prom
 
 const STATUS: Readonly<Record<AppEventResult["kind"], number>> = { rejected: 401, challenge: 200, malformed: 422, ignored: 202, gone: 410, inactive: 409, duplicate: 200, ran: 202 };
 
-/** 창의 콜백 창구와 같은 일을 한다 */
+/** 셸의 콜백 창구와 같은 일을 한다 */
 const callback = async (request: IncomingMessage, response: ServerResponse, appId: string, subscriptionId: string): Promise<void> =>
 {
     const header = (key: string): string | null => (typeof request.headers[key] === "string" ? String(request.headers[key]) : null);

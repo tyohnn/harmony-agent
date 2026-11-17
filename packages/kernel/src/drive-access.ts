@@ -27,10 +27,10 @@ import { type KernelConfig } from "./config";
  * 드라이브 API 의 문(`drive.ts` 가 쓴다). 호출한 이를 판정받는 쪽(사람 · 배포)과 버전에 적을 쓴 이로 옮기고, 판정에 쓸 명부를 DB 에서 읽어
  * 공간 하나(`access`) · 파일 하나(`fileAccess`)를 판정한다. 판정 자체는 도메인의 `canRead` · `canWrite` · `canReadFile` · `canEditFile` 이다.
  *
- * ⚠ 파일 하나를 읽고 쓰는 길은 `fileAccess` 를 지난다. 공유받은 공간 · 그 대화의 청중 · 주인 공간인지가 여기서 함께 걸린다.
+ * ⚠ 파일 하나를 읽고 쓰는 경로는 `fileAccess` 를 지난다. 공유받은 공간 · 그 대화의 청중 · 주인 공간인지가 여기서 함께 걸린다.
  */
 /**
- * 드라이브를 호출한 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 호출된 앱이다.
+ * 드라이브를 호출한 이. 셸의 사람이거나, 배포가 연 세션이거나, 그 세션에서 호출된 앱이다.
  *
  * ⚠ 앱(`app_actor`)은 앱을 호출한 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 버전의 쓴
  *    이는 앱이다. `drive.read` · `drive.write` 의 동의는 그 앞에서 앱 API(`app-api.ts`)가 판정한다.
@@ -50,9 +50,9 @@ export interface Caller
     /** 판정받는 쪽. 정리기는 명부의 사람 · 배포가 아니라 날것의 배포와 청중(`compiler`)으로 판정받는다 */
     readonly actor: Actor | { readonly type: "compiler"; readonly compiler: CompilerScope };
     readonly author: FileAuthor;
-    /** 세션의 이름으로 호출했으면 그 세션의 청중. 사람이 창에서 호출하면 없다 */
+    /** 세션의 이름으로 호출했으면 그 세션의 청중. 사람이 셸에서 호출하면 없다 */
     readonly audience?: Audience;
-    /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 DB 에서 꺼내 싣는다. 앱의 쓰기에는 서지 않는다 */
+    /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 DB 에서 꺼내 담는다. 앱의 쓰기에는 서지 않는다 */
     readonly approved?: true;
 }
 
@@ -90,10 +90,10 @@ export const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolea
         ? compilerReads(roster, caller.actor.compiler, scope, "memory/MEMORY.md")
         : canRead(roster, caller.actor, scope) && (caller.audience === undefined || audienceSeesSpace(caller.audience, scope, roster));
 
-/** 세션이 호출하면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 호출하면 늘 그렇다 */
+/** 세션이 호출하면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 셸에서 호출하면 항상 그렇다 */
 export const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
 
-/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
+/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 담는다 */
 const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
 {
     const [members, instances, teams, project] = await Promise.all([
@@ -106,7 +106,7 @@ const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roste
     return { members, instanceIds: instances.map((instance) => instance.id), teams, projects: project === undefined ? [] : [project] };
 };
 
-/** 조직의 명부 전체. 팀과 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
+/** 조직의 명부 전체. 팀과 프로젝트를 모두 담고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
 export const fullRoster = async (config: KernelConfig): Promise<Roster & { readonly rows: ReadonlyArray<Project> }> =>
 {
     const [members, instances, teams, projects] = await Promise.all([
@@ -135,11 +135,11 @@ export const access = async (scope: SpaceScope, by: DriveCaller, config: KernelC
         return undefined;
     }
 
-    // ⚠ 정리기의 쓰기는 파일마다 판정한다(`fileAccess`). 공간 하나로는 쓸 수 있다고 싣지 않는다
+    // ⚠ 정리기의 쓰기는 파일마다 판정한다(`fileAccess`). 공간 하나로는 쓸 수 있다고 표시하지 않는다
     return { caller, writable: caller.actor.type === "compiler" ? false : canWrite(roster, caller.actor, scope) };
 };
 
-/** 판정에 쓸 파일 하나의 자리. 주인 공간이 아직 서지 않았거나 지금 파일이 없으면(새 파일 · 삭제한 파일) 공유가 없다 */
+/** 판정에 쓸 파일 하나의 위치. 주인 공간이 아직 서지 않았거나 지금 파일이 없으면(새 파일 · 삭제한 파일) 공유가 없다 */
 interface Placed
 {
     readonly spaceId: string | undefined;
@@ -185,7 +185,7 @@ export const fileAccess = async (scope: SpaceScope, path: string, by: DriveCalle
         return undefined;
     }
 
-    // ⚠ 메모리의 프로필(`memory/PROFILE.md`)은 정리기가 늘 따르는 지시라 사람만 쓴다. 에이전트 · 앱이 쓰면 대화의 글이 정리기를 거쳐 다른 자리로 번진다
+    // ⚠ 메모리의 프로필(`memory/PROFILE.md`)은 정리기가 항상 따르는 지시라 사람만 쓴다. 에이전트 · 앱이 쓰면 대화의 내용이 정리기를 거쳐 다른 범위로 번진다
     const person = caller.actor.type === "user" || path !== MEMORY_PROFILE;
 
     return {

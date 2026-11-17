@@ -8,19 +8,19 @@ import { moveOldMemory } from "./memory-move";
 import { errorText } from "./failure";
 
 /**
- * 세션에 넣는 메모리(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 커널이 턴 앞에 자리마다 `memory/MEMORY.md` 의 본문과
+ * 세션에 넣는 메모리(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 커널이 턴 앞에 범위마다 `memory/MEMORY.md` 의 본문과
  * 다른 메모리 파일의 목록(경로 · name · description, 파일 줄의 meta)을 DB 에서 읽어 브리핑이나 시스템 프롬프트에 넣는다. 홈에 펼치지 않고
  * 클로드 코드의 자동 메모리도 쓰지 않는다(`docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
  *
- * ⚠ **읽기는 그 세션의 자격으로 드라이브 API 를 호출한다.** 그 대화의 청중이 볼 수 없는 자리는 읽히지 않고 빠진다. 자리를 선택하는 것은 도메인의
+ * ⚠ **읽기는 그 세션의 자격으로 드라이브 API 를 호출한다.** 그 대화의 청중이 볼 수 없는 범위는 읽히지 않고 빠진다. 범위를 선택하는 것은 도메인의
  *    `memoryPlaces` 이고, 쓰기는 메모리 도구(`system-tools/memory.ts`)가 한다.
  * ⚠ **meta 칸이 빈 메모리 파일은 읽는 김에 채운다.** 드라이브 쓰기가 meta 를 적기 전에 있던 파일이다. 그 버전이 지금 버전일 때만 적는다.
- * ⚠ **지난 것은 처음 읽을 때 옮긴다.** 팀 · 프로젝트의 `MEMORY.md` 가 한 번도 없었으면 걷은 채널 요약(`.channel/요약.md`)을 옮기고, 에이전트 자리를 읽을 때
+ * ⚠ **지난 것은 처음 읽을 때 옮긴다.** 팀 · 프로젝트의 `MEMORY.md` 가 한 번도 없었으면 없앤 채널 요약(`.channel/요약.md`)을 옮기고, 에이전트 범위를 읽을 때
  *    옛 기억의 표(`os.memory`)를 그 배포의 공간들로 옮긴다(`memory-move.ts`). 옮긴 원본은 삭제하지 않는다.
  */
 const LEGACY_SUMMARY = ".channel/요약.md";
 
-/** 그 세션의 메모리 자리와 청중. 세션이 없으면 `undefined` 다 */
+/** 그 세션의 메모리 범위와 청중. 세션이 없으면 `undefined` 다 */
 export const sessionPlaces = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<{ readonly audience: Audience; readonly places: ReadonlyArray<MemoryPlace> } | undefined> =>
 {
     const range = await rangeOfSession(sessionId, config);
@@ -28,7 +28,7 @@ export const sessionPlaces = async (sessionId: string, instanceId: string, confi
     return range === undefined ? undefined : { audience: range.audience, places: memoryPlaces(range.audience, range.roster, instanceId) };
 };
 
-/** 팀 · 프로젝트의 MEMORY.md 가 한 번도 없었으면 걷은 채널 요약을 옮긴다. 요약을 쓴 이를 그대로 적고 요약 파일은 둔다 */
+/** 팀 · 프로젝트의 MEMORY.md 가 한 번도 없었으면 없앤 채널 요약을 옮긴다. 요약을 쓴 이를 그대로 적고 요약 파일은 둔다 */
 const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Promise<void> =>
 {
     const channel = channelOfSpace(place.space);
@@ -47,7 +47,7 @@ const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Pro
     }
 };
 
-/** 자리 하나의 재료. 읽을 수 없는 자리는 빈 자리로 싣는다(쓰기 전의 자리와 같다) */
+/** 범위 하나의 재료. 읽을 수 없는 범위는 빈 범위로 담는다(쓰기 전의 범위와 같다) */
 const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig, now: Date): Promise<PlacedMemory> =>
 {
     if (place.kind === "team" || place.kind === "project")
@@ -72,7 +72,7 @@ const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig,
 
         return { path: entry.path, meta, updatedAt: entry.updatedAt };
     }));
-    // ⚠ 프롬프트 인덱스의 차례로 싣는다(2026-11-06): 고정한 것이 먼저이고, 폐기 · 보관한 것은 빼며, 40개까지다
+    // ⚠ 프롬프트 인덱스의 차례로 담는다(2026-11-06): 고정한 것이 먼저이고, 폐기 · 보관한 것은 빼며, 40개까지다
     const shown = promptIndex(files, now).shown.map((entry) => ({
         path: entry.path,
         ...(entry.meta?.name === undefined ? {} : { name: entry.meta.name }),
@@ -83,7 +83,7 @@ const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig,
     return { place, ...(index === undefined || index === null ? {} : { index }), files: shown };
 };
 
-/** 그 세션이 자리마다 읽은 메모리. 자리의 턴 그대로다 */
+/** 그 세션이 범위마다 읽은 메모리. 범위의 턴 그대로다 */
 export const placedMemory = async (places: ReadonlyArray<MemoryPlace>, sessionId: string, instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<PlacedMemory>> =>
 {
     await moveOldMemory(instanceId, config).catch((error: unknown) => console.warn(`[kernel] 옛 기억을 옮기지 못했어요(${instanceId}): ${errorText(error)}`));
@@ -94,8 +94,8 @@ export const placedMemory = async (places: ReadonlyArray<MemoryPlace>, sessionId
 };
 
 /**
- * 시스템 프롬프트에 붙이는 메모리. 늘 안내(`memoryGuide`, 자동 메모리 안내를 대신한다)를 붙이고, 채널에 서지 않은 대화(DM · 배포의 실행)는 브리핑이
- * 없으므로 자리마다의 메모리도 여기에 싣는다. 채널의 대화는 메모리를 브리핑에 싣는다(`channel-briefing.ts`).
+ * 시스템 프롬프트에 붙이는 메모리. 항상 안내(`memoryGuide`, 자동 메모리 안내를 대신한다)를 붙이고, 채널에 서지 않은 대화(DM · 배포의 실행)는 브리핑이
+ * 없으므로 범위마다의 메모리도 여기에 담는다. 채널의 대화는 메모리를 브리핑에 담는다(`channel-briefing.ts`).
  */
 export const memoryPrompt = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<string | undefined> =>
 {

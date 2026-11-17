@@ -11,12 +11,12 @@ import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSe
 /**
  * DM 의 스레드(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
- * ⚠ **DM 스레드는 그 DM 과 같은 배포 · 같은 사람 · 같은 자리의 세션이다.** 머리의 `dmThread` 가 DM 세션을 가리키고, 연 사람(`openedBy`)은 늘 DM 을 연
+ * ⚠ **DM 스레드는 그 DM 과 같은 배포 · 같은 사람 · 같은 자리의 세션이다.** 헤더의 `dmThread` 가 DM 세션을 가리키고, 연 사람(`openedBy`)은 항상 DM 을 연
  *    사람이다. 그래서 청중 · 디스크 · DM 공간 · 메모리가 DM 과 같고, 같은 조직의 다른 사람에게는 보이지 않는다.
- * ⚠ **여는 길은 둘이다.** 사람은 제 DM 의 답에서 연다(`openDmThread`). DM 의 에이전트는 시스템 도구 `thread.open` 을 맡을 이 없이 호출해 연다(`openThreadFromDm`, 2026-11-11 전에는 `dm.thread` 였다).
+ * ⚠ **여는 경로는 둘이다.** 사람은 제 DM 의 답에서 연다(`openDmThread`). DM 의 에이전트는 시스템 도구 `thread.open` 을 맡을 이 없이 호출해 연다(`openThreadFromDm`, 2026-11-11 전에는 `dm.thread` 였다).
  * ⚠ **끝남은 그 스레드의 이벤트에서 읽는다**(`@os-playground/session` 의 `threadDone`). 에이전트가 `thread.done` 으로 끝낸 턴이 지나면 DM 에 알림을
  *    붙이고 쉬던 DM 을 실행한다. 사람이 「완료하기」를 누르면 알림만 붙이고 실행하지 않는다. 사람이 이미 그 대화에 있기 때문이다.
- * ⚠ 알림은 `channel.noted` 를 그대로 쓰고 `threadId` 에 스레드 세션의 번호를 싣는다. 녹화 파일에는 적지 않는다.
+ * ⚠ 알림은 `channel.noted` 를 그대로 쓰고 `threadId` 에 스레드 세션의 번호를 담는다. 녹화 파일에는 적지 않는다.
  */
 export const DM_WAKE_TEXT = [
     "DM 에서 연 스레드가 끝났다는 알림이 왔다. 브리핑의 「끝난 스레드」에서 어느 스레드가 무엇을 마쳤는지 읽는다.",
@@ -25,7 +25,7 @@ export const DM_WAKE_TEXT = [
 
 const asSystem = (config: KernelConfig): KernelConfig => ({ ...config, principal: systemPrincipal("channel") });
 
-/** DM 을 연 사람으로 호출하는 설정. 스레드의 연 사람이 늘 DM 을 연 사람이 되게 한다 */
+/** DM 을 연 사람으로 호출하는 설정. 스레드의 연 사람이 항상 DM 을 연 사람이 되게 한다 */
 const asOwner = async (dm: SessionRecord, config: KernelConfig): Promise<KernelConfig | undefined> =>
 {
     const member = (await config.store.listMembers(config.tenantId)).find((each) => each.userId === dm.openedBy);
@@ -77,7 +77,7 @@ export const openDmThread = async (dmId: string, message: OutgoingMessage & { re
 /**
  * DM 의 에이전트가 시스템 도구로 스레드를 연다. 호출한 세션이 DM 이 아니면 `missing` 이다. 스레드의 첫 메시지는 브리프다.
  *
- * ⚠ **브리프는 사람의 메시지가 아니라 DM 의 에이전트가 전한 말이다**(보안 리뷰 2026-11-08). 꼬리표(`relay`, `via: "thread.open"`)를 달아 보내 보낸 이(`by`)가
+ * ⚠ **브리프는 사람의 메시지가 아니라 DM 의 에이전트가 전한 말이다**(보안 리뷰 2026-11-08). 태그(`relay`, `via: "thread.open"`)를 달아 보내 보낸 이(`by`)가
  *    서지 않는다. 연 사람(`openedBy`)만 DM 을 연 사람이다.
  */
 export const openThreadFromDm = async (dmId: string, input: { readonly title: string; readonly brief: string; readonly relay: Relay }, config: KernelConfig): Promise<StartedSession | "missing"> =>
@@ -145,8 +145,8 @@ export const dmThreadsOf = async (dmId: string, config: KernelConfig): Promise<R
 };
 
 /**
- * 그 DM 에서 에이전트가 `thread.open` 으로 연 스레드 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 견준다.
- * 에이전트가 연 스레드는 첫 메시지에 꼬리표(`relay`)가 달려 있어, 사람이 제 DM 의 답에서 연 스레드(`openDmThread`)와 가린다. 끝남은 이벤트에서 읽으므로(`threadDone`)
+ * 그 DM 에서 에이전트가 `thread.open` 으로 연 스레드 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 비교한다.
+ * 에이전트가 연 스레드는 첫 메시지에 태그(`relay`)가 달려 있어, 사람이 제 DM 의 답에서 연 스레드(`openDmThread`)와 가린다. 끝남은 이벤트에서 읽으므로(`threadDone`)
  * 끝났다가 사람이 답해 다시 열린 스레드는 다시 센다. 없는 DM 이면 0이다.
  */
 export const openOwnDmThreads = async (dmId: string, config: KernelConfig): Promise<number> =>
@@ -273,7 +273,7 @@ export const dmBriefingFor = async (session: { readonly id: string; readonly eve
 
     if (record?.header.dm === true)
     {
-        // ⚠ 턴을 연 말이 이미 들어온 뒤라, 그 말 앞에 쌓인 알림을 싣는다
+        // ⚠ 턴을 연 말이 이미 들어온 뒤라, 그 말 앞에 쌓인 알림을 담는다
         const said = events.map((event) => event.kind).lastIndexOf("user.said");
 
         return composeDmBriefing({ notes: dmPendingNotes(events.slice(0, Math.max(said, 0))), tools }) ?? "none";

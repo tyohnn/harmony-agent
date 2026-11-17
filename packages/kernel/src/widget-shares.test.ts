@@ -19,7 +19,7 @@ import { publicShare, publishShare, setSharePolicy, sharePolicy, unpublishShare 
 import { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare } from "./widget-shares";
 
 /**
- * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 턴을 실행하지 않고 DB 에 `app.widget` 이벤트를 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
+ * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 턴을 실행하지 않고 DB 에 `app.widget` 이벤트를 바로 적어 세운다. 앱 서버는 이 테스트가 실행하는 작은 MCP 서버이고
  * 화면의 프레임을 몇 번 읽었는지 센다.
  */
 const NOW = new Date("2026-11-10T09:00:00.000Z");
@@ -253,7 +253,7 @@ describe("앱 화면 공유의 공개 링크", () =>
         return published.ok ? published.value.token : "";
     };
 
-    it("공유를 공개하면 키를 한 번 돌려주고, 그 키로 로그인 없이 복사본을 연다 — 앱 서버를 호출하지 않고, 공유 번호 · 만든 사람 · 세션은 싣지 않는다", async () =>
+    it("공유를 공개하면 키를 한 번 돌려주고, 그 키로 로그인 없이 복사본을 연다 — 앱 서버를 호출하지 않고, 공유 번호 · 만든 사람 · 세션은 담지 않는다", async () =>
     {
         const shareId = await sharedBy(jisu);
         const published = await publishShare(shareId, { confirm: false }, jisu, NOW);
@@ -366,7 +366,7 @@ describe("앱 화면 공유의 공개 링크", () =>
             expect(await sharePolicy(jisu)).toMatchObject({ ok: true, value: { publicLinks: true } });
         });
 
-        it("소유자가 막으면 그 조직의 공개 링크가 그 자리에서 404 이고, 소유자를 포함해 누구도 켜지 못한다(public-links-off)", async () =>
+        it("소유자가 막으면 그 조직의 공개 링크가 바로 404 이고, 소유자를 포함해 누구도 켜지 못한다(public-links-off)", async () =>
         {
             const mine = await sharedBy(jisu);
             const theirs = await sharedBy(seoyeon);
@@ -443,7 +443,7 @@ describe("조직의 공유 목록", () =>
         expect(await rowOf(person(jisu.tenantId, JISU))).toMatchObject({ canManage: false });
     });
 
-    it("남의 DM · 들어가지 않은 비공개 채널의 공유는 목록에 서지 않고, 원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 싣는다. 세션을 삭제한 공유는 서되 번호가 없다 — 목록이 링크를 모르는 사람에게 숨은 대화의 화면을 드러내지 않는다", async () =>
+    it("남의 DM · 들어가지 않은 비공개 채널의 공유는 목록에 서지 않고, 원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 담는다. 세션을 삭제한 공유는 서되 번호가 없다 — 목록이 링크를 모르는 사람에게 숨은 대화의 화면을 드러내지 않는다", async () =>
     {
         const secret = await createTeam("목록 비공개", jisu, NOW, { visibility: "private" });
         const dm = await shareIn(jisu, { openedBy: JISU.userId, header: { dm: true } });

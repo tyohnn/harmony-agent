@@ -23,7 +23,7 @@ import { deploymentRuns, tick } from "./wake";
 /**
  * 앱에게 더 주는 서버 API(9단계). 앱은 7단계의 키로 호출하고, 서버가 호출할 때마다 동의를 DB 에서 다시 읽어 판정한다.
  *
- * ⚠ 앱 서버는 띄우지 않는다. 이 API 는 앱 서버를 호출하지 않고 앱이 호출하는 쪽이라, 설치한 앱의 매니페스트만 있으면 된다.
+ * ⚠ 앱 서버는 실행하지 않는다. 이 API 는 앱 서버를 호출하지 않고 앱이 호출하는 쪽이라, 설치한 앱의 매니페스트만 있으면 된다.
  * ⚠ 재실행의 세션은 녹화를 재생한다. 배포의 초기 메시지가 녹화의 첫 메시지이다.
  */
 let root = "";
@@ -113,7 +113,7 @@ describe("앱의 메모리", () =>
         expect(await appMemory(caller, "apps/sample-todo/preferences.md", config, NOW)).toMatchObject({ ok: true, value: { content: "아침에 정리하기를 좋아해요" } });
     });
 
-    it("에이전트 메모리는 조직의 누구나 보는 자리라, DM 에서 호출된 앱은 메모리에 쓰지 못한다. 앱은 승인 카드를 세우지 못해 묻지 않고 거절된다", async () =>
+    it("에이전트 메모리는 조직의 누구나 보는 공간이라, DM 에서 호출된 앱은 메모리에 쓰지 못한다. 앱은 승인 카드를 세우지 못해 묻지 않고 거절된다", async () =>
     {
         const deploymentId = await hireInLedger(config, "카드 정리");
         const dm = await config.store.createSession({
@@ -129,7 +129,7 @@ describe("앱의 메모리", () =>
         expect(await appMemory(callerOf(dm.id), undefined, config, NOW)).toMatchObject({ ok: true, value: { memories: [] } });
     });
 
-    it("memory.read 만 동의한 앱은 메모리를 읽지만 쓰지 못하고, 거절은 403 과 「메모리 쓰기」 권한을 든 해요체 글이다", async () =>
+    it("memory.read 만 동의한 앱은 메모리를 읽지만 쓰지 못하고, 거절은 403 과 「메모리 쓰기」 권한을 든 해요체 문구다", async () =>
     {
         const { sessionId } = await deployedSession();
 
@@ -190,7 +190,7 @@ describe("키와 배포", () =>
         expect(await appNotify(caller, { title: "카드를 끝냈어요" }, config, NOW)).toMatchObject({ ok: true, status: 201 });
     });
 
-    it("부름마다 앱이 한 일로 남는다. 거절된 부름도 남고, 기록에는 내용이 아니라 자리만 있다", async () =>
+    it("호출마다 앱이 한 일로 남는다. 거절된 호출도 남고, 기록에는 내용이 아니라 위치만 있다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
 

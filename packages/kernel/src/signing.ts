@@ -3,13 +3,13 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Option, Schema } from "effect";
 
 /**
- * 서버의 비밀로 서명하고 확인하는 한 자리. 앱의 키(`grants.ts`) · 화면 샌드박스의 주소(`widget-sandbox.ts`) · 파일 다운로드하기 주소
+ * 서버의 비밀로 서명하고 확인하는 한 곳. 앱의 키(`grants.ts`) · 화면 샌드박스의 주소(`widget-sandbox.ts`) · 파일 다운로드하기 주소
  * (`app-files.ts`) · 로컬 로그인의 쿠키(`auth/local.ts`)가 함께 쓴다.
  *
  * ⚠ **사용량마다 비밀이 다르다.** `KERNEL_APP_SECRET` 하나에서 사용량 이름으로 HMAC 을 걸어 나눈다. 한 사용량의 서명을 다른 창구에
  *    내도 맞지 않는다. 앱의 키는 처음부터 비밀을 그대로 써 왔으므로 `raw` 로 둔다(바꾸면 이미 나간 키가 모두 끊긴다).
- * ⚠ 비밀이 없으면 프로세스마다 무작위로 짓는다. 서버를 다시 띄우면 이전의 서명은 모두 맞지 않는다.
- * ⚠ 서명은 언제나 길이를 먼저 보고 `timingSafeEqual` 로 견준다.
+ * ⚠ 비밀이 없으면 프로세스마다 무작위로 짓는다. 서버를 다시 실행하면 이전의 서명은 모두 맞지 않는다.
+ * ⚠ 서명은 언제나 길이를 먼저 보고 `timingSafeEqual` 로 비교한다.
  */
 type Purpose = "raw" | "os-playground/widget-sandbox" | "os-playground/file-url" | "os-playground/github-install";
 

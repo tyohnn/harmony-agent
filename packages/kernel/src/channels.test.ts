@@ -15,7 +15,7 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { startSession } from "./turns";
 
 /**
- * 채널. 본문에 남긴 말을 누가 스레드에서 받는지와, 스레드의 답이 어느 세션으로 가는지를 잰다.
+ * 채널. 본문에 남긴 말을 누가 스레드에서 받는지와, 스레드의 답이 어느 세션으로 가는지를 확인한다.
  *
  * ⚠ 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈춘다. 여기서는 어느 배포의 세션이 어느 스레드에 섰는지만 본다.
  */
@@ -98,7 +98,7 @@ describe("채널 본문", () =>
         ]);
     });
 
-    it("본문에서 팀장을 호출하면 멘션 없는 말처럼 팀장의 채널 세션이 받고, 넘기는 글에서 멘션을 뺀다", async () =>
+    it("본문에서 팀장을 호출하면 멘션 없는 말처럼 팀장의 채널 세션이 받고, 넘기는 텍스트에서 멘션을 뺀다", async () =>
     {
         const { teamId } = await staffedTeam("편집", true);
         const posted = await postToChannel({ kind: "team", teamId }, { text: "@편집 작가 이번 주 글감을 정리해 줘" }, config);
@@ -234,7 +234,7 @@ describe("스레드의 답", () =>
         expect(await callIntoThread(messageId, outsider, { text: "안녕" }, config)).toEqual({ kind: "missing" });
     });
 
-    it("팀장이 마지막으로 받은 스레드에 멘션 없이 답하거나 스레드에서 팀장을 호출하면 팀장의 채널 세션이 그 스레드와 남긴 사람을 싣고 받는다", async () =>
+    it("팀장이 마지막으로 받은 스레드에 멘션 없이 답하거나 스레드에서 팀장을 호출하면 팀장의 채널 세션이 그 스레드와 남긴 사람을 담고 받는다", async () =>
     {
         const { teamId, researcher } = await staffedTeam("홍보 둘", true);
         const posted = await postToChannel({ kind: "team", teamId }, { text: "보도 자료를 써 줘" }, config);

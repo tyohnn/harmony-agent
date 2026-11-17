@@ -8,14 +8,14 @@ import { dirname, join } from "node:path";
  * | 변수 | 뜻 |
  * |---|---|
  * | `KERNEL_VAULT_KEY` | 32바이트 키. base64 · base64url · 16진수 가운데 하나로 적는다. `openssl rand -base64 32` 로 만든다 |
- * | `KERNEL_VAULT_KEY_PREVIOUS` | 앞선 키들(키를 교체하는 동안). 쉼표로 나눠 여럿 적는다. 지금 키로 봉인하지 않은 글을 연다 |
+ * | `KERNEL_VAULT_KEY_PREVIOUS` | 앞선 키들(키를 교체하는 동안). 쉼표로 나눠 여럿 적는다. 지금 키로 봉인하지 않은 문자열을 연다 |
  *
- * ⚠ **봉인한 글은 `v1.<키 표지>.<iv>.<암호문과 태그>` 다.** 키 표지는 키의 SHA-256 앞 8자리라서, 키가 바뀌면 풀기 전에 알아챈다.
- * ⚠ **봉인은 문맥(테넌트 · 앱 · 쓰임)에 묶인다(AAD).** DB 를 고칠 수 있는 사람이 다른 앱의 줄로 글을 옮겨 적어도 풀리지 않는다.
+ * ⚠ **봉인한 문자열은 `v1.<키 표지>.<iv>.<암호문과 태그>` 다.** 키 표지는 키의 SHA-256 앞 8자리라서, 키가 바뀌면 풀기 전에 알아챈다.
+ * ⚠ **봉인은 문맥(테넌트 · 앱 · 쓰임)에 묶인다(AAD).** DB 를 고칠 수 있는 사람이 다른 앱의 줄로 문자열을 옮겨 적어도 풀리지 않는다.
  * ⚠ **키가 없으면 개발에서만 `.sessions/vault.key` 를 만들어 쓴다.** 그 파일은 DB 옆에 있어 봉인이 지키는 것이 없다. 프로덕션
- *    (`NODE_ENV=production`)에서는 만들지 않고 금고를 닫는다. 배포한 창은 `KERNEL_VAULT_KEY` 를 꼭 넣는다.
- * ⚠ **키 교체하기**: 새 키를 `KERNEL_VAULT_KEY` 에, 지난 키를 `KERNEL_VAULT_KEY_PREVIOUS` 에 넣는다. 풀 때는 글의 키 표지로 꾸러미에서
- *    키를 선택하고, 봉인은 늘 지금 키로 한다. 그래서 다음에 쓸 때(갱신 · 다시 연결) 글이 지금 키로 바뀐다. 쓰지 않는 줄은
+ *    (`NODE_ENV=production`)에서는 만들지 않고 금고를 닫는다. 배포한 셸은 `KERNEL_VAULT_KEY` 를 꼭 넣는다.
+ * ⚠ **키 교체하기**: 새 키를 `KERNEL_VAULT_KEY` 에, 지난 키를 `KERNEL_VAULT_KEY_PREVIOUS` 에 넣는다. 풀 때는 문자열의 키 표지로 꾸러미에서
+ *    키를 선택하고, 봉인은 항상 지금 키로 한다. 그래서 다음에 쓸 때(갱신 · 다시 연결) 문자열이 지금 키로 바뀐다. 쓰지 않는 줄은
  *    `scripts/reseal-vault.mjs` 가 모두 지금 키로 다시 봉인한다(`vault-rotation.ts`). 그 뒤에 앞선 키를 뺀다.
  */
 const ALGORITHM = "aes-256-gcm";
@@ -29,7 +29,7 @@ export type VaultKey =
 /** 키의 표지. 키의 SHA-256 앞 8자리라 키를 드러내지 않는다 */
 export const keyId = (key: Buffer): string => createHash("sha256").update(key).digest("hex").slice(0, 8);
 
-/** 봉인한 글이 어느 키로 봉인됐는지(키 표지). 모르는 버전이면 `undefined` 다 */
+/** 봉인한 문자열이 어느 키로 봉인됐는지(키 표지). 모르는 버전이면 `undefined` 다 */
 export const keyIdOf = (sealed: string): string | undefined =>
 {
     const [version, id] = sealed.split(".");
@@ -106,7 +106,7 @@ export const vaultKey = (root: string, env: NodeJS.ProcessEnv = process.env): Va
     return previous === undefined ? { ok: false, reason: "invalid" } : { ok: true, key, id: keyId(key), previous };
 };
 
-/** 글을 봉인한다. 같은 글도 봉인할 때마다 iv 가 달라 다른 글이 된다 */
+/** 문자열을 봉인한다. 같은 문자열도 봉인할 때마다 iv 가 달라 다른 문자열이 된다 */
 export const seal = (key: Buffer, plaintext: string, context: string): string =>
 {
     const iv = randomBytes(12);
@@ -120,7 +120,7 @@ export const seal = (key: Buffer, plaintext: string, context: string): string =>
 };
 
 /**
- * 봉인한 글을 푼다. 글의 키 표지로 꾸러미(`keys`, 지금 키와 앞선 키들)에서 키를 선택한다. 맞는 키가 없거나 문맥이 다르거나 글이
+ * 봉인한 문자열을 푼다. 문자열의 키 표지로 꾸러미(`keys`, 지금 키와 앞선 키들)에서 키를 선택한다. 맞는 키가 없거나 문맥이 다르거나 문자열이
  * 바뀌었으면 `undefined` 다
  */
 export const unseal = (keys: ReadonlyArray<Buffer>, sealed: string, context: string): string | undefined =>

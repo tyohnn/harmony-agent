@@ -207,7 +207,7 @@ describe("실행하기", () =>
     });
 
     // 뒤에 설치한 앱의 MCP Events 를 받는 길이 이벤트를 배포에 짝지은 뒤 같은 함수를 호출한다
-    it("이벤트로 실행하는 길은 서명 확인과 따로 호출해도 같은 웹훅 실행을 남기고, 없는 배포는 없는 것으로 답한다", async () =>
+    it("이벤트로 실행하는 경로는 서명 확인과 따로 호출해도 같은 웹훅 실행을 남기고, 없는 배포는 없는 것으로 답한다", async () =>
     {
         const id = await deploy();
         const woke = await wakeByEvent(id, { id: "evt_1", body: JSON.stringify({ type: "issue.created" }) }, config, NINE);

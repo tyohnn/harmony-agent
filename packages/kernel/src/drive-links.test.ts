@@ -151,7 +151,7 @@ afterAll(async () =>
 
 describe("드라이브의 링크 열기", () =>
 {
-    it("열 수 있는 앱이 없는 링크는 앱 서버도 바깥 주소도 호출하지 않고 링크만 돌려준다(창이 패널과 새 탭으로 연다)", async () =>
+    it("열 수 있는 앱이 없는 링크는 앱 서버도 바깥 주소도 호출하지 않고 링크만 돌려준다(셸이 패널과 새 탭으로 연다)", async () =>
     {
         const path = await saveLink("바깥", "https://elsewhere.example/a");
         const before = calls.length;
@@ -322,7 +322,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
 
     const tokenOf = (url: string): string => new URL(url).searchParams.get("token") ?? "";
 
-    it("열 수 있는 앱이 없는 형식은 앱 서버를 호출하지 않고 none 으로 답한다(창이 미리 보기로 둔다)", async () =>
+    it("열 수 있는 앱이 없는 형식은 앱 서버를 호출하지 않고 none 으로 답한다(셸이 미리 보기로 둔다)", async () =>
     {
         const path = await saveFile("문서/메모.txt", "안녕", "text/plain");
         const before = calls.length;
@@ -346,7 +346,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(calls.at(-1)).toEqual({ name: "show_pdf", args: input });
     });
 
-    it("주소는 불투명한 토큰이라 조직 · 공간 · 경로를 싣지 않고, 그 버전의 바이트를 5분 동안만 준다", async () =>
+    it("주소는 불투명한 토큰이라 조직 · 공간 · 경로를 담지 않고, 그 버전의 바이트를 5분 동안만 준다", async () =>
     {
         const path = await saveFile("계약/주소.pdf", "%PDF 원본", "application/pdf");
         const url = argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url;
@@ -383,7 +383,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect((await config.store.listDriveDownloads(config.tenantId, "pdf-b")).find((row) => row.path === path)?.receivedAt).toBeDefined();
     });
 
-    it("받지 못한 부름(동의를 거뒀거나 파일이 없는)은 받은 때를 남기지 않고, 5분 안에는 같은 토큰으로 다시 받을 수 있다", async () =>
+    it("받지 못한 호출(동의를 거뒀거나 파일이 없는)은 받은 때를 남기지 않고, 5분 안에는 같은 토큰으로 다시 받을 수 있다", async () =>
     {
         const path = await saveFile("계약/오기록.pdf", "%PDF 오기록", "application/pdf");
 
@@ -426,7 +426,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(await readSignedDrive(token, systemConfig())).toEqual({ ok: false, reason: "forbidden" });
     });
 
-    it("파일 이름의 제어 문자와 방향을 바꾸는 문자는 앱에 넘기기 전에 걷는다", async () =>
+    it("파일 이름의 제어 문자와 방향을 바꾸는 문자는 앱에 넘기기 전에 제거한다", async () =>
     {
         const path = await saveFile("계약/위험\u202e.pdf", "%PDF", "application/pdf");
 

@@ -28,7 +28,7 @@ const owner: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
 
 const drain: Compiler = { extract: async () => [], rewrite: async () => ({ content: "" }) };
 
-/** 그 자리에서 끝난 턴 하나를 날것으로 쌓는다 */
+/** 그 범위에서 끝난 턴 하나를 날것으로 쌓는다 */
 const turnIn = async (seat: { readonly channel?: { readonly kind: "team"; readonly teamId: string }; readonly openedBy?: string }, said: string): Promise<MemoryCapture> =>
 {
     const sessionId = randomUUID();
@@ -77,7 +77,7 @@ beforeAll(async () =>
 
 describe("시계 한 번의 정리", () =>
 {
-    /** 날것의 글에 든 낱말로 사실을 선택하는 가짜 정리기. 고쳐 쓴 횟수를 센다 */
+    /** 날것의 텍스트에 든 낱말로 사실을 선택하는 가짜 정리기. 고쳐 쓴 횟수를 센다 */
     const byText = (rules: ReadonlyArray<{ readonly when: string; readonly facts: ReadonlyArray<ExtractedFact> }>, rewrite?: (input: RewriteInput) => Rewritten): Compiler & { readonly rewrites: Array<RewriteInput> } =>
     {
         const rewrites: Array<RewriteInput> = [];
@@ -94,7 +94,7 @@ describe("시계 한 번의 정리", () =>
         };
     };
 
-    it("모아 쓴 묶음에서 맞지 않는 주장을 충돌로 남기면, 그 충돌의 출처는 묶음의 첫 날것이 아니라 그 주장을 낸 날것이다", async () =>
+    it("모아 쓴 그룹에서 맞지 않는 주장을 충돌로 남기면, 그 충돌의 출처는 그룹의 첫 날것이 아니라 그 주장을 낸 날것이다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);
 
@@ -123,7 +123,7 @@ describe("시계 한 번의 정리", () =>
         expect(contest).toMatchObject({ claim: "마감은 금요일", captureId: clash.id });
     });
 
-    it("모델이 충돌의 주장을 사실과 다른 글로 돌려주면, 그 파일의 주장을 낸 날것이 하나일 때 그 날것을 출처로 적는다", async () =>
+    it("모델이 충돌의 주장을 사실과 다른 텍스트로 돌려주면, 그 파일의 주장을 낸 날것이 하나일 때 그 날것을 출처로 적는다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);
 
@@ -149,7 +149,7 @@ describe("시계 한 번의 정리", () =>
         expect((await readDriveFile(space, path, owner, config))?.meta?.contested?.[0]).toMatchObject({ claim: "출시가 4월로 밀렸다", captureId: clash.id });
     });
 
-    it("시계 한 번에 같은 자리로 간 날것들의 사실은 파일마다 한 번 고쳐 써서 버전 하나로 쓰고, 그 버전의 출처에 날것을 모두 적는다", async () =>
+    it("시계 한 번에 같은 범위로 간 날것들의 사실은 파일마다 한 번 고쳐 써서 버전 하나로 쓰고, 그 버전의 출처에 날것을 모두 적는다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);
 
@@ -177,7 +177,7 @@ describe("시계 한 번의 정리", () =>
         expect(sources).toEqual([first.id, second.id].sort());
     });
 
-    it("이름 없이 온 새 사실은 모델이 지은 이름의 파일로 쓰고, DM 의 MEMORY.md 를 고친 사실과 함께 나오면 MEMORY.md 는 새 파일의 줄까지 실어 버전 하나만 오른다", async () =>
+    it("이름 없이 온 새 사실은 모델이 지은 이름의 파일로 쓰고, DM 의 MEMORY.md 를 고친 사실과 함께 나오면 MEMORY.md 는 새 파일의 줄까지 담아 버전 하나만 오른다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);
 
@@ -213,7 +213,7 @@ describe("시계 한 번의 정리", () =>
         expect(history).toHaveLength(2);
     });
 
-    it("두 청중: 두 사람의 DM 날것은 같은 시계에 잡혀도 한 묶음이 되지 않고, 사람마다 제 DM 공간에만 쓴다", async () =>
+    it("두 청중: 두 사람의 DM 날것은 같은 시계에 잡혀도 한 그룹이 되지 않고, 사람마다 제 DM 공간에만 쓴다", async () =>
     {
         await compileMemories(config, drain, NOW, 1_000);
 

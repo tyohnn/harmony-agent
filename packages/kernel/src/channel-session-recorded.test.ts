@@ -25,20 +25,20 @@ import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
  * 실물 녹화 둘(10c-5): 마케팅팀 채널(팀장 · 카피)에서 코디네이터의 채널 세션이 채널마다 하나로 실행된다.
  *
  * - `20261105-213334` 팀장의 채널 세션. 사람이 본문에 멘션 없이 남긴 「이번 주에 할 일을 한 줄로 알려 줘」로 열렸고 팀장은 도구 없이 한 줄로 답했다
- *   (그 답이 그 메시지의 스레드에 팀장의 말로 선다). 둘째 턴은 카피가 `thread_done` 으로 스레드를 끝내자 커널이 늘 같은 말(`WAKE_TEXT`)로 실행한
+ *   (그 답이 그 메시지의 스레드에 팀장의 말로 선다). 둘째 턴은 카피가 `thread_done` 으로 스레드를 끝내자 커널이 항상 같은 말(`WAKE_TEXT`)로 실행한
  *   턴이다. 브리핑의 「끝난 스레드」에 결과와 카피의 마지막 답이 실렸고, 팀장은 요약을 `drive_read` 로 다시 읽은 뒤 `summary_update` 로 버전 2 를 썼다.
  * - `20261105-213338` 카피의 스레드 세션. 사람이 「@카피 … 다 쓰면 그 한 줄을 결과로 thread_done 을 호출해 끝내 줘」를 남겼고, 카피는 `thread_done` 을
  *   한 번 호출해 스레드를 끝냈다.
  *
- * Haiku 5.5 · 사람의 메시지는 낮음, 실행한 턴은 기본(중간) · 자동으로 한 번 돌려 떴다. 셋을 합쳐 $0.0160 이다.
+ * Haiku 5.5 · 사람의 메시지는 낮음, 실행한 턴은 기본(중간) · 자동으로 한 번 돌려 녹화했다. 셋을 합쳐 $0.0160 이다.
  *
- * ⚠ 녹화를 다시 뜨면 아래의 도구 호출 턴 · 비용 · 글이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
+ * ⚠ 녹화를 다시 녹화하면 아래의 도구 호출 턴 · 비용 · 문구가 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const FILES = { channel: "20261105-213334.jsonl", copy: "20261105-213338.jsonl" } as const;
 const ASK = "이번 주에 할 일을 한 줄로 알려 줘";
 const MENTION = "@카피 가을 캠핑 광고 카피를 한 줄만 써서 답해 줘. 다 쓰면 그 한 줄을 결과로 thread_done 을 불러 끝내 줘. 다른 도구는 쓰지 마.";
 
-// ⚠ 옛 이벤트 녹화의 재생을 잰다. 같은 말로 뜬 테이프(`recordings/channel-coordinator`)가 카피의 스레드를 가로채지 않게 테이프 길을 끈다(2026-11-10)
+// ⚠ 옛 이벤트 녹화의 재생을 확인한다. 같은 말로 녹화한 테이프(`recordings/channel-coordinator`)가 카피의 스레드를 가로채지 않게 테이프 경로를 끈다(2026-11-10)
 vi.stubEnv("KERNEL_TURN_PROXY", "off");
 
 const root = findRoot(process.cwd());
@@ -85,7 +85,7 @@ afterAll(() =>
 
 describe("실물 녹화 · 팀장의 채널 세션이 사람의 메시지에 답하고, 팀원이 스레드를 끝내자 깨어 결과를 받는다", () =>
 {
-    it("팀장의 채널 세션은 사람이 멘션 없이 남긴 말 그대로 열렸고, 그 말에는 그 스레드와 남긴 사람이 실렸다. 첫 턴의 브리핑은 채널 · 요약 · 받은 말과 답이 설 스레드를 실었고(녹화를 뜬 날의 캔버스 단락은 단언하지 않는다) 팀장은 도구 없이 한 줄로 답했다", () =>
+    it("팀장의 채널 세션은 사람이 멘션 없이 남긴 말 그대로 열렸고, 그 말에는 그 스레드와 남긴 사람이 실렸다. 첫 턴의 브리핑은 채널 · 요약 · 받은 말과 답이 설 스레드를 실었고(녹화한 날의 캔버스 단락은 단언하지 않는다) 팀장은 도구 없이 한 줄로 답했다", () =>
     {
         const said = recordings.channel.entries.map((entry) => entry.event).find((event) => event.kind === "user.said");
 
@@ -108,17 +108,17 @@ describe("실물 녹화 · 팀장의 채널 세션이 사람의 메시지에 답
         expect(fold(copyEvents).turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toContain(`완료했어요: ${result}`);
     });
 
-    it("카피의 턴이 끝나자 팀장의 채널 세션이 늘 같은 말(WAKE_TEXT)로 깨어났고, 브리핑의 끝난 스레드에 결과와 마지막 답이 실렸다. 팀장은 요약을 다시 읽고 summary_update 로 버전 2 를 2천 토큰 안에서 썼다", () =>
+    it("카피의 턴이 끝나자 팀장의 채널 세션이 항상 같은 말(WAKE_TEXT)로 깨어났고, 브리핑의 끝난 스레드에 결과와 마지막 답이 실렸다. 팀장은 요약을 다시 읽고 summary_update 로 버전 2 를 2천 토큰 안에서 썼다", () =>
     {
         const content = typeof update?.input.content === "string" ? update.input.content : "";
 
-        // 녹화를 뜬 날의 실행하는 말이다. 지금의 말(`WAKE_TEXT`)과 같은 말로 쳐서 재생한다
+        // 녹화한 날의 실행하는 말이다. 지금의 말(`WAKE_TEXT`)과 같은 말로 쳐서 재생한다
         expect(splitTurns(recordings.channel).map((turn) => turn.said)).toEqual([ASK, EARLIER_WAKE_TEXTS[0]]);
         expect(briefedOf(wokenEvents)).toContain("## 끝난 스레드");
         expect(briefedOf(wokenEvents)).toContain("  - 마지막 답: 가을 캠핑 광고 카피 한 줄을 썼고");
         expect(callsOf(wokenEvents).map((call) => call.name)).toEqual(["mcp__os__drive_read", "mcp__os__summary_update"]);
         expect(update?.input).toMatchObject({ channel: expect.stringMatching(/^team:/), baseVersion: 1 });
-        // ⚠ summary_update 는 녹화를 뜬 날의 도구다. 2026-11-06 에 메모리 도구로 갈음해 걷었고 재생은 녹화의 호출을 그대로 낸다
+        // ⚠ summary_update 는 녹화한 날의 도구다. 2026-11-06 에 메모리 도구로 갈음해 없앴고 재생은 녹화의 호출을 그대로 낸다
         expect(roughTokens(content)).toBeLessThanOrEqual(SUMMARY_TOKEN_LIMIT);
         expect(content).toContain("가을 캠핑 광고 카피");
     });

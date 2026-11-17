@@ -33,10 +33,10 @@ import { seedForSession } from "./repository-seed";
  * 턴. 사람의 메시지 하나로 SDK 를(실물) 또는 녹화의 그 턴을(재생) 실행한다.
  *
  * ⚠ **한 세션에 턴은 하나씩만 실행된다.** 실행되는 동안 보낸 메시지는 대기열에 서고, 턴이 끝나면 차례대로 보낸다.
- * ⚠ **실물 턴의 조합(메모리 · 앱 · 시스템 도구 · 대리 창구)은 `turn-real.ts` 에 있다.** 창이 Workflow 포트를 넣었으면 실물 턴은 `user.said` 만 내고
+ * ⚠ **실물 턴의 조합(메모리 · 앱 · 시스템 도구 · 대리 창구)은 `turn-real.ts` 에 있다.** 셸이 Workflow 포트를 넣었으면 실물 턴은 `user.said` 만 내고
  *    워크플로로 넘기며, 대기열 · 승인의 답 · 정리는 `durable.ts` 가 DB 로 맡는다. 아래 설명은 한 서버에서 끝까지 실행되는 턴 기준이다.
  * ⚠ **「지금 보내기」는 실행되는 턴을 멈추고 그 말을 바로 보낸다.** 실물 앱은 실행되는 턴에 말을 끼워 넣는데(SDK 의 흐름 입력),
- *    이 창은 턴마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
+ *    이 셸은 턴마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
  * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 턴이 끝난 뒤 `turn.interrupted` 를 낸다.
  * ⚠ 실물 턴이 드라이브에 새 버전을 올리면 그 변경을 `files.changed` 로 낸다(`seat-drive.ts`). 재생은 녹화에 적힌 것을 그대로 낸다.
  * ⚠ **인스턴스로 연 세션은 턴 앞에 메모리를 시스템 프롬프트에 넣는다**(`memory-context.ts`, 2026-11-06). 홈에 펼치지 않고 턴 뒤에 올리지도 않는다.
@@ -49,10 +49,10 @@ import { seedForSession } from "./repository-seed";
  *    배포가 연 세션은 그 배포의 컴퓨터를 먼저 세운다(`computers.ts`).
  * ⚠ **채널 스레드의 세션이면 턴마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 턴은 채널(목적 포함) · 메모리 · 스레드의 지금까지,
  *    다음 턴은 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 턴의 모델 입력 맨 앞에 붙인다.
- * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 턴이 사슬을 잇는다.
- * ⚠ **창의 사람이 보낸 메시지는 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 턴의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
+ * ⚠ **에이전트가 전한 말은 태그(`relay`)를 달고 간다**(10c-4). 대기열에 서도 태그가 남아 그 말로 시작한 턴이 사슬을 잇는다.
+ * ⚠ **셸의 사람이 보낸 메시지는 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 턴의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
  * ⚠ **실행한 턴(사람이 보내지 않은 말로 시작한 턴)은 그 세션의 지난 턴과 같은 모델 · 노력 · 권한 방식으로 실행된다**(`turn-options.ts`). 지난 턴이
- *    없으면 실려 온 선택할 것, 그다음 배포의 정의다.
+ *    없으면 담겨 온 선택할 것, 그다음 배포의 정의다.
  * ⚠ **코디네이터의 채널 세션(10c-5)은 턴이 끝난 뒤 대기열이 비었으면 그동안 쌓인 스레드 끝 알림으로 한 번 더 실행한다**(`wakeOnNotes`). 재생은
  *    세션의 첫 메시지가 아니라 턴마다 같은 말의 녹화 턴을 찾는다(`findTurn`).
  */
@@ -64,7 +64,7 @@ export interface OutgoingMessage
     readonly excerpts?: ReadonlyArray<string>;
     /** 사람이 `@` 로 선택한 파일 · 채널 · 앱(2026-11-08, `mention-context.ts`) */
     readonly mentions?: ReadonlyArray<Mention>;
-    /** 에이전트가 시스템 도구로 전한 말이면 그 꼬리표. 사람의 메시지에는 없다 */
+    /** 에이전트가 시스템 도구로 전한 말이면 그 태그. 사람의 메시지에는 없다 */
     readonly relay?: Relay;
     /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 보내는 말이면 그 스레드와 사람(10c-5) */
     readonly inbound?: ChannelInbound;
@@ -72,7 +72,7 @@ export interface OutgoingMessage
     readonly comment?: CommentOrigin;
 }
 
-/** 말을 보낸 사람. 창의 사람이 보낸 메시지에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 턴은 사람이 시작하지 않았다) */
+/** 말을 보낸 사람. 셸의 사람이 보낸 메시지에만 넣고, 에이전트가 전한 말에는 넣지 않는다(그 턴은 사람이 시작하지 않았다) */
 const speakerOf = (message: OutgoingMessage, config: KernelConfig): PreparedMessage["by"] =>
     message.relay === undefined ? personOf(config) : undefined;
 
@@ -93,12 +93,12 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
     };
 };
 
-/** 테이프로 재생하는 턴의 자리 키. 대리 창구의 모델 길을 열기만 하고, 어디에도 듣지 않는다 */
+/** 테이프로 재생하는 턴의 자리 키. 대리 창구의 모델 경로를 열기만 하고, 어디에도 듣지 않는다 */
 const TAPE_KEY = "tape-replay";
 
 /**
  * 테이프로 재생할 턴의 설정. 세션의 첫 메시지에 맞는 테이프가 있으면 그 세션에 묶고, 진짜 키가 있어도 자리 키로 바꿔 봉인한다.
- * 묶음을 잃은 서버로 모델 호출이 가도 위에서 401 로 닫혀, 재생 모드에서 진짜 모델이 진짜 도구를 몰지 않는다(보안 리뷰 2026-11-09).
+ * 바인딩을 잃은 서버로 모델 호출이 가도 위에서 401 로 닫혀, 재생 모드에서 진짜 모델이 진짜 도구를 몰지 않는다(보안 리뷰 2026-11-09).
  * 대리를 끈 서버에서는 클로드 코드가 모델을 바로 호출하므로 테이프를 쓰지 않는다
  */
 const tapedConfig = (session: LiveSession, config: KernelConfig): { readonly config: KernelConfig; readonly options: TurnOptions } | undefined =>
@@ -117,7 +117,7 @@ const tapedConfig = (session: LiveSession, config: KernelConfig): { readonly con
 };
 
 /** 재생 모드에서 첫 메시지에 맞는 테이프가 없을 때의 안내 */
-const NO_TAPE = "이 말의 테이프가 없어요. 시나리오를 만들고 npm run record 로 떠 주세요.";
+const NO_TAPE = "이 말의 테이프가 없어요. 시나리오를 만들고 npm run record 로 녹화해 주세요.";
 
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
@@ -187,7 +187,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 return;
             }
 
-            // ⚠ 옛 이벤트 녹화는 커널 시험(`KERNEL_EVENT_REPLAY=on`)에서만 재생한다(2026-11-11). 창 · e2e 의 재생은 테이프만 쓰고, 테이프가 없으면 멈춘다
+            // ⚠ 옛 이벤트 녹화는 커널 시험(`KERNEL_EVENT_REPLAY=on`)에서만 재생한다(2026-11-11). 셸 · e2e 의 재생은 테이프만 쓰고, 테이프가 없으면 멈춘다
             if (process.env.KERNEL_EVENT_REPLAY !== "on")
             {
                 context.emit({ kind: "session.failed", message: NO_TAPE });
@@ -200,7 +200,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
-        // ⚠ 테이프를 뜨는 중이면 이 세션의 첫 메시지를 적는다. 에이전트가 연 세션은 재생에서 이 줄로 제 테이프 줄을 찾는다(2026-11-10)
+        // ⚠ 테이프를 녹화하는 중이면 이 세션의 첫 메시지를 적는다. 에이전트가 연 세션은 재생에서 이 줄로 제 테이프 줄을 찾는다(2026-11-10)
         noteTapeSession(session.id, session.prompt);
         await realTurn(session, config, context, { message, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
     };
@@ -278,7 +278,7 @@ export interface StartedSession
 
 /**
  * 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다.
- * 코디네이터의 채널 세션(10c-5)이면 `channel` 에 그 채널을 주고, 세션 기록의 머리에 적는다.
+ * 코디네이터의 채널 세션(10c-5)이면 `channel` 에 그 채널을 주고, 세션 기록의 헤더에 적는다.
  */
 export interface StartOptions
 {
@@ -288,9 +288,9 @@ export interface StartOptions
     readonly agentId?: string;
     readonly agentVersion?: number;
     readonly channel?: { readonly key: string };
-    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 턴마다 녹화를 찾는다 */
+    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 헤더에 적고, 재생은 턴마다 녹화를 찾는다 */
     readonly dm?: true;
-    /** DM 스레드로 연다(2026-11-08, `dm-threads.ts`). 머리에 그 DM 과 제목을 적는다 */
+    /** DM 스레드로 연다(2026-11-08, `dm-threads.ts`). 헤더에 그 DM 과 제목을 적는다 */
     readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     readonly title?: string;
     /**
@@ -305,7 +305,7 @@ const prepareOpened = async (config: KernelConfig, record: SessionRecord, id: st
 {
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
-    // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
+    // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 위치가 없다.
     //    재생은 실물 턴이 오지 않으니 지금처럼 편다
     const fromRepository = config.mode === "real" && await seedForSession({ id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }) }, config) !== undefined;
 
@@ -321,7 +321,7 @@ const prepareOpened = async (config: KernelConfig, record: SessionRecord, id: st
     return { places, instance };
 };
 
-/** 세션을 연다. 턴은 실행하지 않는다. 머리의 첫 메시지는 `prompt` 다 */
+/** 세션을 연다. 턴은 실행하지 않는다. 헤더의 첫 메시지는 `prompt` 다 */
 const openSession = async (prompt: string, config: KernelConfig, options: StartOptions): Promise<LiveSession> =>
 {
     const id = randomUUID();
@@ -333,7 +333,7 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
     const { channel, run, dm, dmThread, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
-    // ⚠ 배포의 세션은 그 자리(배포 × 채널 · DM)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
+    // ⚠ 배포의 세션은 그 자리(배포 × 채널 · DM)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 헤더에 남긴다(`seats.ts`)
     const opened = person === undefined ? {} : { openedBy: person.userId };
     const seat = await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config);
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
@@ -387,19 +387,19 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 
 type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run" | "dm" | "dmThread">;
 
-/** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
+/** 인스턴스로 열 때의 구성. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
 {
     const instance = await config.store.getInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
 
-    // ⚠ 보관한 정의의 배포는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리)
+    // ⚠ 보관한 정의의 배포는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 헤더)
     if (instance === undefined || agent === undefined || agent.archived)
     {
         return undefined;
     }
 
-    // ⚠ 컴퓨터를 세우지 못해도 세션은 연다. 로컬 어댑터는 홈 폴더를 그대로 쓰므로 일할 자리는 이미 있다
+    // ⚠ 컴퓨터를 세우지 못해도 세션은 연다. 로컬 어댑터는 홈 폴더를 그대로 쓰므로 일할 곳은 이미 있다
     await startComputer(instanceId, config).catch((error: unknown) => console.error(`[kernel] 배포의 컴퓨터를 세우지 못했어요(${instanceId})`, error));
 
     return { ...options, instanceId, agentId: agent.id, agentVersion: instance.agentVersion ?? agent.version };
@@ -415,7 +415,7 @@ export const startInstanceSession = async (instanceId: string, message: Outgoing
 
 /**
  * 인스턴스로 세션을 열기만 하고 턴은 실행하지 않는다. 코디네이터의 채널 세션(10c-5)이 첫 메시지보다 스레드 끝 알림을 먼저 받을 때 쓴다.
- * 머리의 첫 메시지는 비어 있고, 재생은 턴마다 같은 말로 녹화를 찾는다. 없는 인스턴스면 `undefined` 다.
+ * 헤더의 첫 메시지는 비어 있고, 재생은 턴마다 같은 말로 녹화를 찾는다. 없는 인스턴스면 `undefined` 다.
  */
 export const openInstanceSession = async (instanceId: string, config: KernelConfig, options: InstanceOptions = {}): Promise<StartedSession | undefined> =>
 {

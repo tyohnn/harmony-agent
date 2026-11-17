@@ -6,7 +6,7 @@ import { personOf, type KernelConfig } from "./config";
 
 /**
  * 커넥터의 도구 권한(2026-11-08). 조직의 소유자가 설치한 앱의 도구마다 늘 허용 · 승인 필요 · 막기를 정한다. 이것이 에이전트 정의의 도구 칸이 넘지
- * 못하는 위 한계다. 규칙은 도메인의 `tool-permission.ts` 가, 세션에 싣는 일은 `app-turn.ts` 가 한다.
+ * 못하는 위 한계다. 규칙은 도메인의 `tool-permission.ts` 가, 세션에 로드하는 일은 `app-turn.ts` 가 한다.
  *
  * ⚠ 읽는 것은 조직의 누구나 한다(에이전트 화면이 조직 한계를 보인다). 고치는 것은 소유자만이고, 설치하지 않은 앱은 고치지 않는다.
  * ⚠ 막은 도구는 `app-tool-filter.ts` 가 도구 목록 · 화면의 도구 호출하기 · 모델의 맥락에서 함께 거른다. 승인 필요는 PreToolUse 훅이 묻기로 돌려보낸다.
@@ -24,7 +24,7 @@ export type ToolPermissionResult =
 const recordOf = (rows: ReadonlyArray<{ readonly tool: string; readonly policy: ToolPolicy }>): ToolPolicies =>
     Object.fromEntries(rows.map((row) => [row.tool, row.policy]));
 
-/** 앱 하나의 정책. 정하지 않은 도구는 싣지 않는다 */
+/** 앱 하나의 정책. 정하지 않은 도구는 넣지 않는다 */
 export const toolPermissionsOf = async (appId: string, config: KernelConfig): Promise<ToolPolicies> =>
     recordOf(await config.store.listToolPermissions(config.tenantId, appId));
 

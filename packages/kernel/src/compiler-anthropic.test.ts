@@ -4,7 +4,7 @@ import { anthropicCompiler } from "./compiler-anthropic";
 import { kernelEnv } from "./config";
 
 /**
- * 정리기의 실물 모델(2026-11-06). 테스트는 모델을 호출하지 않고 가짜 `fetch` 로 보낸 요청의 꼴과 답을 읽는 길을 잰다.
+ * 정리기의 실물 모델(2026-11-06). 테스트는 모델을 호출하지 않고 가짜 `fetch` 로 보낸 요청의 꼴과 답을 읽는 경로를 검증한다.
  */
 const place = { root: "/memories/project", kind: "project" as const, profile: "날짜는 YYYY-MM-DD 로 적는다", files: ["- /memories/project/deadline.md · 마감: 마감 날짜"] };
 
@@ -44,7 +44,7 @@ describe("정리기의 실물 모델", () =>
         expect(JSON.stringify(sent[0]?.body.messages)).toContain("날짜는 YYYY-MM-DD 로 적는다");
     });
 
-    it("사실의 자리는 이번에 보인 자리의 뿌리만 선택하도록 도구 입력의 열거로 묶는다. 보이지 않은 /memories/project 를 선택하지 못한다", async () =>
+    it("사실의 범위는 이번에 보인 범위의 뿌리만 선택하도록 도구 입력의 열거로 묶는다. 보이지 않은 /memories/project 를 선택하지 못한다", async () =>
     {
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [] } }] });
         const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" }), fetcher);
@@ -54,7 +54,7 @@ describe("정리기의 실물 모델", () =>
         expect(sent[0]?.body).toMatchObject({ tools: [{ name: "record_facts", input_schema: { properties: { facts: { items: { properties: { place: { enum: ["/memories/team/marketing"] } } } } } } }] });
     });
 
-    it("날것은 <capture> 울타리 안에 자료로 싣고, 날것이 울타리를 닫으려 해도 닫히지 않는다", async () =>
+    it("날것은 <capture> 울타리 안에 자료로 담고, 날것이 울타리를 닫으려 해도 닫히지 않는다", async () =>
     {
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [] } }] });
         const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" }), fetcher);
@@ -68,7 +68,7 @@ describe("정리기의 실물 모델", () =>
         expect(prompt).toContain("‹CAPTURE>");
     });
 
-    it("PROFILE.md 는 그 자리에만 걸리는 지시로 울타리 안에 싣고, 울타리를 닫으려 해도 닫히지 않는다", async () =>
+    it("PROFILE.md 는 그 범위에만 걸리는 지시로 울타리 안에 담고, 울타리를 닫으려 해도 닫히지 않는다", async () =>
     {
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [] } }] });
         const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" }), fetcher);

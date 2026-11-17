@@ -18,7 +18,7 @@ import { flushSession, forgetSessions, startInstanceSession } from "./sessions";
 import { createTeam } from "./teams";
 
 /**
- * 멘션의 문맥(2026-11-08). 사람이 `@` 로 선택한 파일 · 채널 · 앱을 DM 에서만 그 사람의 범위로 싣는다.
+ * 멘션의 문맥(2026-11-08). 사람이 `@` 로 선택한 파일 · 채널 · 앱을 DM 에서만 그 사람의 범위로 넣는다.
  * DM 을 연 사람은 구성원 이서연이고, 비공개 팀은 소유자 김지수만 구성원이다.
  */
 let root = "";
@@ -101,7 +101,7 @@ const jisuId = (): string => (jisu.principal.kind === "person" ? jisu.principal.
 
 describe("멘션의 문맥", () =>
 {
-    it("멘션한 파일은 DM 을 연 사람이 읽을 수 있을 때만 그 턴에 실린다. 못 읽는 파일은 싣지 않고 그 사실만 알린다", async () =>
+    it("멘션한 파일은 DM 을 연 사람이 읽을 수 있을 때만 그 턴에 들어간다. 못 읽는 파일은 넣지 않고 그 사실만 알린다", async () =>
     {
         const dm = await seoyeonDm();
         const found = await mentionContext([
@@ -114,7 +114,7 @@ describe("멘션의 문맥", () =>
         expect(found.text).not.toContain("비밀 숫자");
     });
 
-    it("멘션한 채널은 그 사람이 볼 수 있을 때만 목적과 최근 본문이 실린다. 비공개 채널은 구성원이 아니면 없는 것이다", async () =>
+    it("멘션한 채널은 그 사람이 볼 수 있을 때만 목적과 최근 본문이 들어간다. 비공개 채널은 구성원이 아니면 없는 것이다", async () =>
     {
         const dm = await seoyeonDm();
         const found = await mentionContext([
@@ -128,7 +128,7 @@ describe("멘션의 문맥", () =>
         expect(found.text).not.toContain("비밀 회의");
     });
 
-    it("DM 을 연 사람이 아닌 이(남의 DM 을 보는 소유자)가 보낸 메시지의 멘션은 싣지 않는다", async () =>
+    it("DM 을 연 사람이 아닌 이(남의 DM 을 보는 소유자)가 보낸 메시지의 멘션은 넣지 않는다", async () =>
     {
         const dm = await seoyeonDm();
         const found = await mentionContext([{ kind: "file", space: open.key, path: "brief.md", label: "brief.md" }], dm, jisuId(), seoyeon);
@@ -136,7 +136,7 @@ describe("멘션의 문맥", () =>
         expect(found).toEqual({ dm: true, apps: new Set() });
     });
 
-    it("에이전트 · DM 공간의 파일은 멘션해도 싣지 않는다. 선택할 수 있는 공간은 팀 · 프로젝트 · 공용이다", async () =>
+    it("에이전트 · DM 공간의 파일은 멘션해도 넣지 않는다. 선택할 수 있는 공간은 팀 · 프로젝트 · 공용이다", async () =>
     {
         const dm = await seoyeonDm();
         const found = await mentionContext([{ kind: "file", space: `dm:${deploymentId}:${SEOYEON}`, path: "memory/MEMORY.md", label: "MEMORY.md" }], dm, SEOYEON, seoyeon);
@@ -144,7 +144,7 @@ describe("멘션의 문맥", () =>
         expect(found.text).toContain("「MEMORY.md」: 읽을 수 없어 싣지 않았다");
     });
 
-    it("DM 이 아닌 세션의 멘션은 싣지 않는다. 청중이 넓어 사람의 자격으로 읽으면 다른 사람에게 샌다", async () =>
+    it("DM 이 아닌 세션의 멘션은 넣지 않는다. 청중이 넓어 사람의 자격으로 읽으면 다른 사람에게 샌다", async () =>
     {
         const run = await startInstanceSession(deploymentId, { text: "안녕" }, jisu, { run: true });
         const id = run?.id ?? "";
@@ -156,7 +156,7 @@ describe("멘션의 문맥", () =>
         expect(found).toEqual({ dm: false, apps: new Set() });
     });
 
-    it("멘션은 사람의 메시지에 실려 녹화와 재생에서 같은 말로 남는다. 읽은 글은 이벤트에 적지 않는다", async () =>
+    it("멘션은 사람의 메시지에 담겨 녹화와 재생에서 같은 말로 남는다. 읽은 텍스트는 이벤트에 적지 않는다", async () =>
     {
         const dm = await seoyeonDm();
         const mention = { kind: "file" as const, space: open.key, path: "brief.md", label: "brief.md" };
@@ -190,9 +190,9 @@ describe("멘션의 후보", () =>
     });
 });
 
-describe("DM 의 앱 싣기", () =>
+describe("DM 의 앱 로드하기", () =>
 {
-    it("DM 에서 설치한 앱은 도구 검색 뒤로 미루고, 멘션한 앱만 그 턴에 곧바로 싣는다", () =>
+    it("DM 에서 설치한 앱은 도구 검색 뒤로 미루고, 멘션한 앱만 그 턴에 곧바로 로드한다", () =>
     {
         const none = new Set<string>();
 
@@ -200,7 +200,7 @@ describe("DM 의 앱 싣기", () =>
         expect(alwaysLoadOf("todo", { eager: new Set(["todo"]) })).toBe(true);
     });
 
-    it("채널 세션의 앱도 모두 도구 검색 뒤로 미룬다. 곧바로 싣는 것은 @ 로 선택한 앱뿐이다", () =>
+    it("채널 세션의 앱도 모두 도구 검색 뒤로 미룬다. 곧바로 로드하는 것은 @ 로 선택한 앱뿐이다", () =>
     {
         const none = new Set<string>();
 

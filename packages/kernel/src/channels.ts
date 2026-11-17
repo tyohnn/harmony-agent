@@ -21,8 +21,8 @@ const PERSON = "사람";
  *
  * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 선택한다.** 호출한 구성원이 먼저이고, 아무도 호출하지 않으면 코디네이터(팀 채널은 팀장,
  *    프로젝트 채널은 프로젝트의 코디네이터 에이전트)다. 코디네이터가 없으면(팀장이 없는 팀 채널) 메시지만 남는다.
- * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 메시지로 간다.
- * ⚠ **코디네이터에게 가는 말은 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 말에는 그 스레드와 남긴 사람을 싣고
+ * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 텍스트가 첫 메시지로 간다.
+ * ⚠ **코디네이터에게 가는 말은 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 말에는 그 스레드와 남긴 사람을 담고
  *    (`inbound`), 코디네이터의 답은 그 스레드에 코디네이터의 줄(`ThreadReply.lines`)로 선다.
  * ⚠ 프로젝트 채널의 스레드 세션은 그 프로젝트의 세션이기도 하다(`projectId`). 사이드바의 DM 에 서지 않게 하고, 프로젝트의
  *    스레드 목록이 그대로 읽힌다.
@@ -86,7 +86,7 @@ export interface ChannelFeed
 
 /**
  * 배포 없이 연 세션(코디네이터 v0)이 스레드에 설 때의 이름. 2026-11-06 전에 코디네이터에게 한 말(`project.messages`)로 연 세션만 그렇다.
- * 새로 그런 세션을 여는 길은 없고(`tellCoordinator` 는 코디네이터 에이전트의 채널 세션에 보낸다), 지난 DB 의 옛 메시지를 읽느라 남긴다
+ * 새로 그런 세션을 여는 경로는 없고(`tellCoordinator` 는 코디네이터 에이전트의 채널 세션에 보낸다), 지난 DB 의 옛 메시지를 읽느라 남긴다
  */
 export const UNSTAFFED_NAME = "코디네이터";
 
@@ -112,7 +112,7 @@ const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<C
     ]);
     const people = { members, instanceIds: instances.map((instance) => instance.id), teams, projects };
 
-    // ⚠ 볼 수 없는 채널은 없는 채널이다(부재). 본문 읽기 · 말 남기기 · 스레드에 답하기가 모두 이 자리를 지난다
+    // ⚠ 볼 수 없는 채널은 없는 채널이다(부재). 본문 읽기 · 말 남기기 · 스레드에 답하기가 모두 이 곳을 지난다
     if (!canSeeChannel(config.principal, channel, people))
     {
         return undefined;
@@ -220,7 +220,7 @@ const infoOf = (channel: ChannelScope, context: Context): ChannelInfo => ({
     ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
 });
 
-/** 사람이 채널에서 코디네이터에게 남긴 말을 채널 세션에 보낸다. 그 스레드와 남긴 사람을 싣는다. 보내지 못했으면 `undefined` 다 */
+/** 사람이 채널에서 코디네이터에게 남긴 말을 채널 세션에 보낸다. 그 스레드와 남긴 사람을 담는다. 보내지 못했으면 `undefined` 다 */
 const toCoordinator = async (info: ChannelInfo, message: OutgoingMessage, threadId: string, person: { readonly userId: string; readonly name: string }, config: KernelConfig): Promise<string | undefined> =>
 {
     const sent = await sendToChannel(info, { ...message, inbound: { threadId, person: { userId: person.userId, name: person.name } } }, config);
@@ -335,7 +335,7 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
  * 채널 본문에 말을 남기고 멘션과 상관없이 그 채널의 코디네이터에게 보낸다. 코디네이터의 채널 세션이 받고 답은 이 메시지의 스레드에 선다.
  * 프로젝트 템플릿의 첫 메시지(`tellCoordinator`)가 쓴다(2026-11-06). 코디네이터가 없는 채널이면 말만 남고 `nobody` 다.
  *
- * ⚠ 글은 멘션을 빼지 않고 그대로 넘긴다. 멘션한 팀원에게 맡길지는 코디네이터가 정한다.
+ * ⚠ 텍스트는 멘션을 빼지 않고 그대로 넘긴다. 멘션한 팀원에게 맡길지는 코디네이터가 정한다.
  */
 export const postToCoordinator = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Posted> =>
 {

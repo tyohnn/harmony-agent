@@ -14,11 +14,11 @@ import type { SeatPlaces } from "./seats";
 /**
  * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 4번).
  * 실행기가 턴 앞에 디스크의 버전을 알리면 받을 것을 답하고(`pull`), 턴 끝에 바뀐 파일을 보내면 드라이브 API 로 새 버전을 쓴다(`save`).
- * 새 버전으로 쓴 파일은 기준 버전과 견준 변경 사항(`files.changed`)으로도 낸다. 「변경 사항」 사이드 패널이 그린다(`drive-changes.ts`).
+ * 새 버전으로 쓴 파일은 기준 버전과 비교한 변경 사항(`files.changed`)으로도 낸다. 「변경 사항」 사이드 패널이 그린다(`drive-changes.ts`).
  *
- * ⚠ **읽기와 쓰기는 모두 그 세션의 자격으로 드라이브 API 를 지난다.** 맞추는 공간은 메모리의 자리(`memoryPlaces`)이고, 그 대화의 청중이 볼 수 없는
- *    공간은 목록이 비어 디스크에서 삭제된다. 바이트는 판정을 지난 서명한 주소(60초)로 실행기가 바로 받고, 서명한 주소를 주지 않는 저장소(로컬)면 연결에 싣는다.
- * ⚠ **어느 공간의 어느 경로에 쓰는지는 서버가 디스크의 자리로 정한다**(`targetOf`). 실행기가 보낸 것은 자리와 바이트와 기준 판뿐이다.
+ * ⚠ **읽기와 쓰기는 모두 그 세션의 자격으로 드라이브 API 를 지난다.** 맞추는 공간은 메모리의 범위(`memoryPlaces`)이고, 그 대화의 청중이 볼 수 없는
+ *    공간은 목록이 비어 디스크에서 삭제된다. 바이트는 판정을 지난 서명한 주소(60초)로 실행기가 바로 받고, 서명한 주소를 주지 않는 저장소(로컬)면 연결에 담는다.
+ * ⚠ **어느 공간의 어느 경로에 쓰는지는 서버가 디스크의 위치로 정한다**(`targetOf`). 실행기가 보낸 것은 위치와 바이트와 기준 버전뿐이다.
  * ⚠ **올리기는 자동이고 사람에게 묻지 않는다.** 그래서 DM 에서 승인 카드로만 쓰는 공간(`ask`)도 이 세션보다 넓은 공간으로 보고 올리지 않는다. 판정은
  *    드라이브 쓰기 그대로다(`wider` · 쓸 수 없는 공간 · 코디네이터가 아닌 에이전트의 MEMORY.md).
  * ⚠ **그사이 원본이 바뀌었으면 덮어쓰지 않고 `<이름> (<에이전트 이름> 고침).<확장자>` 로 새 파일을 업로드한다.** 그 이름도 있으면 번호를 단다.
@@ -29,7 +29,7 @@ const COPY_ATTEMPTS = 5;
 
 type HeldReason = Extract<SessionEvent, { kind: "drive.synced" }>["held"][number]["reason"];
 
-/** 턴 하나의 드라이브. 명세에 싣는 자리와 시스템 프롬프트의 안내, 실행기의 질문에 답하는 둘이다 */
+/** 턴 하나의 드라이브. 명세에 넣는 자리와 시스템 프롬프트의 안내, 실행기의 질문에 답하는 둘이다 */
 export interface SeatDrive
 {
     readonly spec: SpecDrive;
@@ -147,7 +147,7 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
         const plan = pullPlan((await mirrorOf(slots, agent, by, config)).remote, disk);
         const put: Array<DrivePull["put"][number]> = [];
 
-        // ⚠ 바이트를 연결에 싣는 저장소(로컬)에서 한꺼번에 읽어 메모리가 부풀지 않게 하나씩 받는다
+        // ⚠ 바이트를 연결에 담는 저장소(로컬)에서 한꺼번에 읽어 메모리가 부풀지 않게 하나씩 받는다
         for (const file of plan.put)
         {
             const download = await driveDownload(file.scope, file.path, by, config, file.version);
@@ -195,7 +195,7 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
                 continue;
             }
 
-            // ⚠ 실행기가 적은 `size` 를 믿지 않고 싣은 바이트로도 상한을 잰다
+            // ⚠ 실행기가 적은 `size` 를 믿지 않고 담은 바이트로도 상한을 확인한다
             if (change.data === undefined || change.size > DRIVE_FILE_LIMIT || Math.ceil(change.data.length * 3 / 4) > DRIVE_FILE_LIMIT)
             {
                 hold(change.file, "invalid");
@@ -203,7 +203,7 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
             }
 
             const bytes = new Uint8Array(Buffer.from(change.data, "base64"));
-            // ⚠ 견줄 기준 버전은 쓰기 전에 읽는다. 읽지 못하면 견주지 않고 이름만 싣는다
+            // ⚠ 견줄 기준 버전은 쓰기 전에 읽는다. 읽지 못하면 비교하지 않고 이름만 담는다
             const before = change.baseVersion === 0 ? null : (await readDriveBytes(target.scope, target.path, by, config, change.baseVersion))?.bytes ?? "unread";
             const write = await writeDriveFile(target.scope, { path: target.path, content: bytes, baseVersion: change.baseVersion }, by, config);
 

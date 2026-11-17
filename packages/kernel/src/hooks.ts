@@ -4,9 +4,9 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
  * 들어오는 웹훅의 서명. 배포마다 비밀 하나를 두고, 보내는 쪽이 그 비밀로 서명한 요청만 받는다.
  *
  * ⚠ **모양은 Standard Webhooks 다.** Managed Agents 가 내보내는 웹훅이 이 모양이라, 같은 도구(`standardwebhooks` · SDK 의
- *    `unwrap()`)로 서명해 보낼 수 있다. 머리는 `webhook-id` · `webhook-timestamp`(초) · `webhook-signature` 셋이고, 서명은
- *    `v1,<base64(HMAC-SHA256(비밀의 바이트, "번호.시각.본문"))>` 이며 공백으로 여럿을 실을 수 있다.
- * ⚠ **견주기는 시간이 일정하다**(`timingSafeEqual`). 글자로 견주면 앞에서부터 맞은 길이만큼 빨리 끝나 서명을 한 글자씩 맞혀 볼 수 있다.
+ *    `unwrap()`)로 서명해 보낼 수 있다. 헤더는 `webhook-id` · `webhook-timestamp`(초) · `webhook-signature` 셋이고, 서명은
+ *    `v1,<base64(HMAC-SHA256(비밀의 바이트, "번호.시각.본문"))>` 이며 공백으로 여럿을 담을 수 있다.
+ * ⚠ **비교는 시간이 일정하다**(`timingSafeEqual`). 글자로 비교하면 앞에서부터 맞은 길이만큼 빨리 끝나 서명을 한 글자씩 맞혀 볼 수 있다.
  * ⚠ 5분보다 오래되었거나 앞선 시각은 받지 않는다. 가로챈 요청을 나중에 다시 보내는 일을 막는다. 같은 번호를 다시 보낸 것은
  *    DB 가 막는다(같은 웹훅 이벤트 번호는 한 번만 실행으로 잡힌다).
  */

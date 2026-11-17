@@ -31,7 +31,7 @@ const cast = { team: "", led: "", relayed: "" };
 
 const event = (at: number, payload: SessionEvent): { readonly kind: "event"; readonly at: number; readonly event: SessionEvent } => ({ kind: "event", at, event: payload });
 
-/** 그 세션의 이벤트를 모으고, 기다리는 이벤트가 올 때까지 기다리는 손잡이 */
+/** 그 세션의 이벤트를 모으고, 기다리는 이벤트가 올 때까지 기다리는 핸들 */
 const watch = async (sessionId: string, config: KernelConfig): Promise<{ readonly events: Array<SessionEvent>; readonly until: (kind: SessionEvent["kind"]) => Promise<void> }> =>
 {
     const events: Array<SessionEvent> = [];

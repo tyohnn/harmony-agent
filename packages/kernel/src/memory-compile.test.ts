@@ -17,7 +17,7 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 메모리의 날것과 백그라운드 정리(2026-11-06). 턴이 끝나면 날것을 쌓고, 시계의 정리기가 날것의 청중이 덮는 자리에만 정리해 쓴다. 모델은 가짜
+ * 메모리의 날것과 백그라운드 정리(2026-11-06). 턴이 끝나면 날것을 쌓고, 시계의 정리기가 날것의 청중이 덮는 범위에만 정리해 쓴다. 모델은 가짜
  * 정리기(`scripted`)가 대신한다. 테스트에서 실물 모델을 호출하지 않는다.
  *
  * 카피는 마케팅(공개) · 기밀(비공개) 팀의 팀원이고, 팀장이 두 팀의 팀 코디네이터다. 민지는 두 팀의 사람 팀원이다.
@@ -30,7 +30,7 @@ const NOW = new Date("2026-11-06T06:00:00.000Z");
 
 const FINISHED: SessionEvent = { kind: "session.finished", isError: false, subtype: "success", costUsd: 0, durationMs: 1, turns: 1, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
 
-/** 받은 차례마다 정해 둔 사실과 고쳐 쓴 글을 내는 가짜 정리기. 받은 것을 적어 둔다 */
+/** 받은 차례마다 정해 둔 사실과 고쳐 쓴 텍스트를 내는 가짜 정리기. 받은 것을 적어 둔다 */
 const scripted = (facts: ReadonlyArray<ExtractedFact>, rewrite: (input: RewriteInput) => Rewritten = (input) => ({ content: [input.current ?? "", ...input.claims.map((claim) => `- ${claim}`)].join("\n").trim() })): Compiler & { readonly seen: Array<ExtractInput> } =>
 {
     const seen: Array<ExtractInput> = [];
@@ -52,7 +52,7 @@ const failing: Compiler = { extract: async () => Promise.reject(new Error("모�
 const threadIn = async (teamId: string): Promise<string> =>
     (await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "team", teamId }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" }))?.id ?? "";
 
-/** 그 자리에서 끝난 턴 하나를 날것으로 쌓는다 */
+/** 그 범위에서 끝난 턴 하나를 날것으로 쌓는다 */
 const turnIn = async (seat: { readonly channel?: { readonly kind: "team"; readonly teamId: string }; readonly openedBy?: string }, said: string): Promise<MemoryCapture> =>
 {
     const sessionId = randomUUID();
@@ -99,7 +99,7 @@ beforeAll(async () =>
 
     cast.marketing = marketing?.id ?? "";
     cast.secret = secret?.id ?? "";
-    // ⚠ 팀의 메모리 자리는 이름이 아니라 슬러그다(`/memories/team/<슬러그>`)
+    // ⚠ 팀의 메모리 범위는 이름이 아니라 슬러그다(`/memories/team/<슬러그>`)
     cast.marketingRoot = `/memories/team/${marketing?.slug ?? ""}`;
     cast.secretRoot = `/memories/team/${secret?.slug ?? ""}`;
     await config.store.ensureMember(config.tenantId, { userId: cast.minji, role: "member", name: "민지" });
@@ -117,7 +117,7 @@ beforeAll(async () =>
 
 describe("날것 쌓기", () =>
 {
-    it("배포가 연 세션의 끝난 턴을 그 자리의 청중과 함께 한 번만 쌓는다", async () =>
+    it("배포가 연 세션의 끝난 턴을 그 범위의 청중과 함께 한 번만 쌓는다", async () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "보고서는 해요체로 써 주세요");
 
@@ -126,7 +126,7 @@ describe("날것 쌓기", () =>
         expect(await captureTurn({ sessionId: capture.source.type === "turn" ? capture.source.sessionId : "", seat: {}, instanceId: cast.copy, events: [{ kind: "user.said", text: "또" }, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
     });
 
-    it("코디네이터를 실행하는 말(WAKE_TEXT)로 연 턴은 쌓지 않는다. 일을 시키는 글과 진행 경과는 지식이 아니다", async () =>
+    it("코디네이터를 실행하는 말(WAKE_TEXT)로 연 턴은 쌓지 않는다. 일을 시키는 문구와 진행 경과는 지식이 아니다", async () =>
     {
         const wake: ReadonlyArray<SessionEvent> = [{ kind: "user.said", text: WAKE_TEXT }, { kind: "assistant.text", messageId: "m", index: 0, text: "도움이가 답하고 스레드를 닫았습니다" }, FINISHED];
 
@@ -141,7 +141,7 @@ describe("날것 쌓기", () =>
         expect(await captureTurn({ sessionId: randomUUID(), seat: {}, events: [...said, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
     });
 
-    it("사람이 팀 공간에 올린 글 파일은 그 버전을 가리키는 날것이 되고, 메모리 폴더 · 그림 · 정리기의 버전은 쌓지 않는다", async () =>
+    it("사람이 팀 공간에 올린 텍스트 파일은 그 버전을 가리키는 날것이 되고, 메모리 폴더 · 그림 · 정리기의 버전은 쌓지 않는다", async () =>
     {
         const space = { kind: "team", teamId: cast.marketing } as const;
         const written = await writeDriveFile(space, { path: "briefs/가을.md", content: "가을 캠페인의 마감은 11월 20일이다." }, owner, config, NOW);
@@ -204,7 +204,7 @@ describe("메모리는 사람마다 나눈다", () =>
         expect(mine(speakerB)?.text).not.toContain("표로");
     });
 
-    it("그 사람의 날것은 그 사람의 DM 자리에만 정리하고, 에이전트 공간과 다른 사람의 DM 에는 쓰지 않는다", async () =>
+    it("그 사람의 날것은 그 사람의 DM 범위에만 정리하고, 에이전트 공간과 다른 사람의 DM 에는 쓰지 않는다", async () =>
     {
         await config.store.ensureMember(config.tenantId, { userId: speakerA, role: "member", name: "에이" });
         await config.store.ensureMember(config.tenantId, { userId: speakerB, role: "member", name: "비" });
@@ -247,9 +247,9 @@ describe("메모리는 사람마다 나눈다", () =>
     });
 });
 
-describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
+describe("정리기는 날것의 청중이 덮는 범위에만 쓴다", () =>
 {
-    it("공개 팀 채널의 날것은 팀 자리에 정리하고, 쓴 이는 정리기이며 그 날것을 출처로 적는다. 모델이 에이전트 자리를 선택해도 쓰지 않는다", async () =>
+    it("공개 팀 채널의 날것은 팀 범위에 정리하고, 쓴 이는 정리기이며 그 날것을 출처로 적는다. 모델이 에이전트 범위를 선택해도 쓰지 않는다", async () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "표 대신 목록으로 써 주세요");
         const compiler = scripted([
@@ -269,12 +269,12 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         expect(team?.content).toContain("- 보고서는 표 대신 목록으로 쓴다");
         expect(team?.meta).toMatchObject({ name: "보고서 형식", description: "보고서를 쓰는 프레임", type: "feedback" });
         expect(history.at(-1)?.author).toEqual({ type: "compiler_actor", captureId: capture.id, instanceId: cast.copy });
-        // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 실리므로 모델이 지은 줄을 잇지 않는다
+        // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 로드되므로 모델이 지은 줄을 잇지 않는다
         expect(await readDriveFile(agentSpace(), "memory/MEMORY.md", owner, config)).toBeUndefined();
         expect((await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/MEMORY.md", owner, config))).toBeUndefined();
     });
 
-    it("그 자리의 MEMORY.md 에 이미 있는 사실은 새 파일로 만들지 않고, 에이전트 자리에는 적지 않는다", async () =>
+    it("그 범위의 MEMORY.md 에 이미 있는 사실은 새 파일로 만들지 않고, 에이전트 범위에는 적지 않는다", async () =>
     {
         await writeDriveFile({ kind: "team", teamId: cast.marketing }, { path: "memory/MEMORY.md", content: "# 마케팅\n- 광고 시안은 항상 세 장씩 낸다", baseVersion: 0 }, owner, config, NOW);
 
@@ -293,7 +293,7 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         expect(await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/시안-수.md", owner, config)).toBeUndefined();
     });
 
-    it("비공개 팀 채널의 날것은 모델이 에이전트 자리를 선택해도 그 팀 자리에만 쓴다", async () =>
+    it("비공개 팀 채널의 날것은 모델이 에이전트 범위를 선택해도 그 팀 범위에만 쓴다", async () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.secret } }, "출시일은 비밀이에요");
         const compiler = scripted([
@@ -365,7 +365,7 @@ describe("충돌", () =>
         expect((await listInbox(config)).some((notice) => notice.source.type === "memory_compiler" && notice.source.path === "memory/deadline.md")).toBe(true);
     });
 
-    it("새 버전을 써도 충돌은 남고, 사람이 새 주장을 선택하면 제안이 새 버전이 되고 충돌과 제안이 걷힌다", async () =>
+    it("새 버전을 써도 충돌은 남고, 사람이 새 주장을 선택하면 제안이 새 버전이 되고 충돌과 제안이 없어진다", async () =>
     {
         const before = await readDriveFile(space, "memory/deadline.md", owner, config);
         const contest = before?.meta?.contested?.[0];

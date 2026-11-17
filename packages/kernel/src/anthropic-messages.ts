@@ -6,7 +6,7 @@ import type { KernelEnv } from "./config";
  * 세션 밖에서 모델을 한 번 호출하는 길(정리기 · 스킬 리뷰어). Messages API 를 바로 호출하고(새 의존 없이 `fetch`), 답은 도구 하나를 꼭 호출하게 해(`tool_choice`) 꼴을 받는다.
  *
  * ⚠ **키는 세션과 같은 길이다**(`config.ts` 의 `sdkEnv`): Console 키면 Anthropic API, 없고 게이트웨이 키가 있으면 Vercel AI Gateway 를 지난다.
- * ⚠ 테스트는 모델을 호출하지 않는다. 가짜 `fetch` 로 보낸 요청의 꼴과 답을 읽는 길만 잰다.
+ * ⚠ 테스트는 모델을 호출하지 않는다. 가짜 `fetch` 로 보낸 요청의 꼴과 답을 읽는 경로만 검증한다.
  */
 const API_VERSION = "2023-06-01";
 
@@ -80,7 +80,7 @@ export const callTool = async (input: {
 };
 
 /**
- * 자료의 글이 울타리를 닫지 못하게 한다. 그 태그를 여닫는 꼴(`</file >` · `< /file` · `</file\n>` 따위)의 `<` 를 모두 `‹` 로 바꾼다
+ * 자료의 텍스트가 울타리를 닫지 못하게 한다. 그 태그를 여닫는 꼴(`</file >` · `< /file` · `</file\n>` 따위)의 `<` 를 모두 `‹` 로 바꾼다
  */
 export const fenced = (text: string, tag: string): string => text.replace(new RegExp(`<(?=\\s*/?\\s*${tag}(?![\\w-]))`, "giu"), "‹");
 

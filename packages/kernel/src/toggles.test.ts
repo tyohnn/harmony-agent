@@ -36,8 +36,8 @@ import { openInstanceSession } from "./turns";
  * `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  *
  * 실물 턴의 몸통(`realTurn`)을 가짜 SDK 로 돌려 SDK 에 넘어간 앱 서버와 스킬 필터를 본다. 나는 조직의 소유자이고 동료는 구성원이다.
- * 작가 · 팀장 · 서기는 배포이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 턴을 재는 데 쓴다.
- * 붙이기는 걷었다. DM 과 채널은 설치한 것을 모두 싣고 그 자리에서 끈 것만 뺀다.
+ * 작가 · 팀장 · 서기는 배포이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 턴을 측정하는 데 쓴다.
+ * 붙이기는 없앴다. DM 과 채널은 설치한 것을 모두 로드하고 그 자리에서 끈 것만 뺀다.
  */
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -123,7 +123,7 @@ const run = async (sessionId: string, starter: Pick<PreparedMessage, "by" | "inb
 
 const serversOf = (ran: Ran): ReadonlyArray<string> => Object.keys(ran.options?.mcpServers ?? {}).sort();
 
-/** 그 턴의 플러그인 폴더에 실린 스킬의 이름(`SKILL.md` 가 든 폴더) */
+/** 그 턴의 플러그인 폴더에 로드된 스킬의 이름(`SKILL.md` 가 든 폴더) */
 const pluginSkillsOf = (ran: Ran): ReadonlyArray<string> =>
     (ran.spec?.plugins ?? []).flatMap((plugin) => readdirSync(plugin.path, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith("SKILL.md")).map((file) => file.split(/[\\/]/).at(-2) ?? "")).sort();
 
@@ -136,7 +136,7 @@ const dmOf = async (instanceId: string, as: KernelConfig = me): Promise<string> 
 
 beforeAll(async () =>
 {
-    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹화는 이 장면이 재는 것이 아니라 끈다. 모델도 호출하지 않는다(가짜 SDK)
+    // ⚠ 대리 창구 · 드라이브 맞추기 · 녹화는 이 장면이 확인하는 것이 아니라 끈다. 모델도 호출하지 않는다(가짜 SDK)
     vi.stubEnv("KERNEL_TURN_PROXY", "off");
     vi.stubEnv("KERNEL_SEAT_DRIVE", "off");
     vi.stubEnv("KERNEL_RECORD", "off");
@@ -181,7 +181,7 @@ const preToolUse = (tool: string): FakeStep => ({ kind: "hook", input: { hook_ev
 
 describe("DM 의 켜기", () =>
 {
-    it("아무것도 끄지 않으면 조직이 설치한 앱이 모두 그 사람의 DM 턴에 도구 검색 뒤로 실린다", async () =>
+    it("아무것도 끄지 않으면 조직이 설치한 앱이 모두 그 사람의 DM 턴에 도구 검색 뒤로 로드된다", async () =>
     {
         // 서기에게는 아무것도 붙지 않았다
         const ran = await run(await dmOf(cast.clerk), { by: ME });
@@ -194,11 +194,11 @@ describe("DM 의 켜기", () =>
         }
 
         expect(appsOn(await dmToggles(cast.clerk, me))).toEqual(["vault", "notion", "board", "slack"]);
-        // 금고는 켜져 있지만 연결이 없어 턴에 실리지 않는다
+        // 금고는 켜져 있지만 연결이 없어 턴에 로드되지 않는다
         expect(serversOf(ran)).not.toContain("vault");
     });
 
-    it("끈 앱은 그 사람의 그 배포 DM 턴에 실리지 않는다. 같은 사람의 다른 배포 DM 과 다른 사람의 DM 에는 실린다", async () =>
+    it("끈 앱은 그 사람의 그 배포 DM 턴에 로드되지 않는다. 같은 사람의 다른 배포 DM 과 다른 사람의 DM 에는 로드된다", async () =>
     {
         await off(cast.writer, "notion");
 
@@ -207,7 +207,7 @@ describe("DM 의 켜기", () =>
         expect(serversOf(await run(await dmOf(cast.writer, colleague), { by: { userId: COLLEAGUE_USER.id, name: COLLEAGUE_USER.name } }))).toContain("notion");
         expect((await dmToggles(cast.writer, me))?.apps.find((row) => row.id === "notion")?.on).toBe(false);
 
-        // 다시 켜면 다음 턴부터 싣는다
+        // 다시 켜면 다음 턴부터 로드한다
         await on(cast.writer, "notion");
         expect(serversOf(await run(await dmOf(cast.writer), { by: ME }))).toContain("notion");
     });
@@ -231,7 +231,7 @@ describe("DM 의 켜기", () =>
         await on(cast.writer, "board", colleague);
     });
 
-    it("정의가 적은 MCP 서버와 스킬은 끈 목록과 상관없이 실린다", async () =>
+    it("정의가 적은 MCP 서버와 스킬은 끈 목록과 상관없이 로드된다", async () =>
     {
         const config = { ...blankConfig("문서"), mcp_servers: [{ type: "url" as const, name: "docs", url: CLOSED }], skills: [{ type: "anthropic" as const, skill_id: "pdf" }] };
         const docs = (await hire((await createAgent(config, me)).id, { name: "문서" }, me))?.id ?? "";
@@ -288,7 +288,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         await changeToolPermissions("board", [{ tool: "delete_card" }, { tool: "add_card" }], me);
     });
 
-    it("지켜지는 앱은 그 자리의 연결이 있을 때만 실린다. 없으면 실리지 않고 연결 필요로 선다", async () =>
+    it("지켜지는 앱은 그 자리의 연결이 있을 때만 로드된다. 없으면 로드되지 않고 연결 필요로 선다", async () =>
     {
         const dm = await dmOf(cast.clerk);
 
@@ -300,7 +300,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect((await dmToggles(cast.clerk, colleague))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).not.toContain("safe");
 
-        // 조직 전체 연결이 서면 내 DM 에도 실린다
+        // 조직 전체 연결이 서면 내 DM 에도 로드된다
         expect((await saveAppKey("safe", "조직-키", me)).ok).toBe(true);
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).toContain("safe");
@@ -334,7 +334,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         const editor = await hired("편집");
         const dm = await dmOf(editor);
 
-        // 붙이지 않아도 조직의 독립 스킬은 모두 켜진 채로 실린다
+        // 붙이지 않아도 조직의 독립 스킬은 모두 켜진 채로 로드된다
         await createOrgSkill("meeting-notes", SKILL("meeting-notes"), me);
         await createOrgSkill("korean-commit", SKILL("korean-commit"), me);
 
@@ -381,7 +381,7 @@ describe("채널의 켜기", () =>
 
     const channelOf = async (teamId: string, instanceId: string): Promise<string> => (await openInstanceSession(instanceId, system, { channel: { key: `team:${teamId}` } }))?.id ?? "";
 
-    it("채널에서 아무것도 끄지 않으면 조직이 설치한 앱이 코디네이터의 채널 세션과 팀원의 스레드 세션 턴에 모두 실린다 — 붙이지 않아도", async () =>
+    it("채널에서 아무것도 끄지 않으면 조직이 설치한 앱이 코디네이터의 채널 세션과 팀원의 스레드 세션 턴에 모두 로드된다 — 붙이지 않아도", async () =>
     {
         // 보드는 어디에도 붙지 않았다
         for (const sessionId of [await channelOf(cast.team, cast.lead), await threadOf(cast.team, cast.lead)])
@@ -393,7 +393,7 @@ describe("채널의 켜기", () =>
         }
     });
 
-    it("채널에서 끈 앱은 그 채널의 모든 턴에 실리지 않고, 다른 채널에는 실린다", async () =>
+    it("채널에서 끈 앱은 그 채널의 모든 턴에 로드되지 않고, 다른 채널에는 로드된다", async () =>
     {
         const other = (await createTeam("기획", me))?.id ?? "";
 
@@ -440,7 +440,7 @@ describe("채널의 켜기", () =>
 
 describe("정의는 켜기의 대상이 아니다", () =>
 {
-    it("정의가 스킬을 적은 앱을 사람이 DM 에서 꺼도 그 스킬은 실린다. 앱 서버는 싣지 않는다", async () =>
+    it("정의가 스킬을 적은 앱을 사람이 DM 에서 꺼도 그 스킬은 로드된다. 앱 서버는 로드하지 않는다", async () =>
     {
         const appId = `tidy-${crypto.randomUUID().slice(0, 8)}`;
         const bundle = zipSync({

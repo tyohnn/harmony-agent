@@ -17,7 +17,7 @@ const delta = (index: number, json: string) => stream({ type: "content_block_del
 
 describe("앱 도구 호출의 시작과 쓰는 중인 넣은 값", () =>
 {
-    it("모델이 앱 도구의 호출 블록을 쓰기 시작하면 app.call 을 내고, 화면 프레임이 있으면 그 주소와 프레임을 싣는다", () =>
+    it("모델이 앱 도구의 호출 블록을 쓰기 시작하면 app.call 을 내고, 화면 프레임이 있으면 그 주소와 프레임을 담는다", () =>
     {
         const watcher = callWatcher(tools);
 

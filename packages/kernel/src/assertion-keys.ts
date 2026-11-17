@@ -4,16 +4,16 @@ import { dirname, join } from "node:path";
 
 /**
  * 채널의 신원 증서에 서명하는 키(ES256, P-256)와 그 공개 키의 JWKS(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * 앱의 인가 서버는 우리 창을 발급자로 등록하고 `<창>/oauth/jwks.json` 의 키로 증서를 확인한다.
+ * 앱의 인가 서버는 우리 셸을 발급자로 등록하고 `<셸 주소>/oauth/jwks.json` 의 키로 증서를 확인한다.
  *
  * | 변수 | 쓰임 |
  * |---|---|
- * | `KERNEL_ASSERTION_KEY` | 지금 키. P-256 개인 키의 PEM(PKCS8)이나 그 PEM 을 base64 로 적은 것. 서명은 늘 이 키로 한다 |
- * | `KERNEL_ASSERTION_KEY_PREVIOUS` | 앞선 키들(쉼표로 여럿, 같은 모양). 서명하지 않고 JWKS 에만 싣는다. 이미 내준 증서는 5분 안에 끝나므로 실행한 뒤 잠깐만 둔다 |
+ * | `KERNEL_ASSERTION_KEY` | 지금 키. P-256 개인 키의 PEM(PKCS8)이나 그 PEM 을 base64 로 적은 것. 서명은 항상 이 키로 한다 |
+ * | `KERNEL_ASSERTION_KEY_PREVIOUS` | 앞선 키들(쉼표로 여럿, 같은 모양). 서명하지 않고 JWKS 에만 담는다. 이미 내준 증서는 5분 안에 끝나므로 실행한 뒤 잠깐만 둔다 |
  *
  * ⚠ **키가 없으면 개발에서만 `.sessions/assertion.key` 를 만들어 쓴다**(0600). 금고의 키와 같은 규칙이다. 프로덕션에서 키가 없으면 증서를 짓지
  *    않고, 채널의 턴은 그 앱을 쓰지 못한다(사람이 맺은 채널의 연결도 없으면 연결하지 않은 앱과 같다).
- * ⚠ 키 번호(`kid`)는 공개 키의 JWK 지문(RFC 7638)이다. 같은 키는 늘 같은 번호다.
+ * ⚠ 키 번호(`kid`)는 공개 키의 JWK 지문(RFC 7638)이다. 같은 키는 항상 같은 번호다.
  */
 export interface AssertionKeys
 {
@@ -111,7 +111,7 @@ export const signJwt = (keys: AssertionKeys, claims: Readonly<Record<string, unk
     return `${head}.${body}.${signature}`;
 };
 
-/** 창이 내놓는 공개 키들. 서명 키가 없으면(프로덕션에 키를 넣지 않았다) 빈 목록이다 */
+/** 셸이 내놓는 공개 키들. 서명 키가 없으면(프로덕션에 키를 넣지 않았다) 빈 목록이다 */
 export const publicJwks = (root: string, env: NodeJS.ProcessEnv = process.env): { readonly keys: ReadonlyArray<Readonly<Record<string, string>>> } =>
 {
     const keys = assertionKeys(root, env);

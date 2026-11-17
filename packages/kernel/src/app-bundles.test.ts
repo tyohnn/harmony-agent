@@ -50,7 +50,7 @@ afterAll(() =>
 
 describe("ZIP 풀기", () =>
 {
-    it("글 파일만 풀어 읽고 그림은 이름만 둔다", () =>
+    it("텍스트 파일만 풀어 읽고 그림은 이름만 둔다", () =>
     {
         const unzipped = unzipBundle(zip("a-cards"));
 
@@ -75,14 +75,14 @@ describe("ZIP 풀기", () =>
     });
 });
 
-describe("묶음 올리기", () =>
+describe("패키지 올리기", () =>
 {
     it("개발자 프로필이 없으면 올리지 못한다", async () =>
     {
         expect(await uploadBundle(zip(`n-${tag()}`), person("프로필 없음"))).toMatchObject({ ok: false, status: 403 });
     });
 
-    it("버전의 내용에는 README · skills 아래의 글만 담고 commands · plugin.json · mcp.json 은 담지 않는다", async () =>
+    it("버전의 내용에는 README · skills 아래의 텍스트만 담고 commands · plugin.json · mcp.json 은 담지 않는다", async () =>
     {
         const withContent = await uploadBundle(zip(`c-${tag()}`, { "README.md": "# 안내", "commands/review.md": "리뷰" }), await developer());
 
@@ -127,7 +127,7 @@ describe("묶음 올리기", () =>
 
 describe("써 보는 버전과 스킬", () =>
 {
-    it("개발자가 제 버전을 제 조직에 설치하면 출처는 버전이고, 그 버전의 스킬이 플러그인 폴더로 실리며 SDK 는 <앱 번호>:<스킬 이름> 으로 호출한다", async () =>
+    it("개발자가 제 버전을 제 조직에 설치하면 출처는 버전이고, 그 버전의 스킬이 플러그인 폴더로 로드되며 SDK 는 <앱 번호>:<스킬 이름> 으로 호출한다", async () =>
     {
         const config = await developer();
         const appId = `s-${tag()}`;
@@ -154,7 +154,7 @@ describe("써 보는 버전과 스킬", () =>
         await uninstallApp(appId, config);
     });
 
-    it("남의 버전은 설치하지 못하고, 사설 앱이나 커넥터로 설치한 앱의 스킬은 싣지 않는다", async () =>
+    it("남의 버전은 설치하지 못하고, 사설 앱이나 커넥터로 설치한 앱의 스킬은 로드하지 않는다", async () =>
     {
         const config = await developer();
         const uploaded = await uploadBundle(zip(`o-${tag()}`), config);

@@ -20,7 +20,7 @@ import { tick } from "./wake";
 
 /**
  * 팀 템플릿(11단계). 가나 커피(A)가 꾸린 SEO/GEO 콘텐츠 팀을 뽑아 템플릿으로 저장하고, 다라 커피(B)가 그 템플릿을 넣어 같은 팀을 얻는다.
- * 창은 아직 조직이 하나지만 커널은 두 조직 사이에서 실행된다.
+ * 셸은 아직 조직이 하나지만 커널은 두 조직 사이에서 실행된다.
  *
  * A: 소유자 「가나 대표」. 팀원의 프롬프트에 채울 칸(`{{company}}` 등)을 둔 채 팀을 꾸리고 실행한다. 작성자의 정의는 배포한 뒤 v2 로 고쳤다.
  * B: 소유자 「다라 대표」, 마케터 「민지」(승인자), 디자이너 「서준」(팀 밖).
@@ -46,7 +46,7 @@ let injected: Injection;
 /** 본보기의 팀원 키를 뽑은 초안의 키(배포의 이름 = 역할)로 바꾼다 */
 const roleOf = (key: string): string => SEO_GEO_TEAM.members.find((member) => member.key === key)?.role ?? key;
 
-/** 조직 하나의 팀 · 정의 · 배포 · 사람의 수. 넣기 앞뒤로 견준다 */
+/** 조직 하나의 팀 · 정의 · 배포 · 사람의 수. 넣기 앞뒤로 비교한다 */
 const census = async (config: KernelConfig): Promise<string> =>
     JSON.stringify(await Promise.all([config.store.listTeams(config.tenantId), config.store.listAgents(config.tenantId), config.store.listInstances(config.tenantId), config.store.listMembers(config.tenantId)]));
 
@@ -129,7 +129,7 @@ beforeAll(async () =>
     world.before = await census(a);
     injected = await injectTemplate({ templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER }, a, NOW);
     world.after = await census(a);
-    // 넣은 직후 B 의 세션 수와 배포마다의 실행 수. 뒤의 테스트가 일정을 실행하기 전에 잰다
+    // 넣은 직후 B 의 세션 수와 배포마다의 실행 수. 뒤의 테스트가 일정을 실행하기 전에 확인한다
     world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listInstances(B)).map(async (deployment) => (await b.store.listRuns(B, deployment.id)).length))];
 });
 
@@ -166,7 +166,7 @@ describe("팀 뽑기와 저장", () =>
         expect(JSON.stringify(draft)).not.toMatch(/독자는 30대 직장인이다|가을 원고 초안|배포한 뒤에 고친 프롬프트/);
     });
 
-    it("뽑은 초안은 검사를 지나고, 채울 칸 · 승인 자리 · 필요한 앱 · 프로젝트 템플릿을 더해 저장하면 버전 1 이다", () =>
+    it("뽑은 초안은 검사를 지나고, 채울 칸 · 승인 지점 · 필요한 앱 · 프로젝트 템플릿을 더해 저장하면 버전 1 이다", () =>
     {
         expect(validateTemplate(draft)).toEqual([]);
         expect(saved).toMatchObject({ kind: "saved", template: { tenantId: A, version: 1, content: { variables: SEO_GEO_TEAM.variables } } });
@@ -233,7 +233,7 @@ describe("다른 조직에 넣기", () =>
         expect(link?.members.map((member) => member.key)).toEqual(SEO_GEO_TEAM.members.map((member) => member.role));
     });
 
-    it("넣은 결과에는 팀원마다 올릴 배포와 함께 소개가 팀장부터 실리고 팀 공간에 쓴 템플릿 파일이 실린다. 넣는 동안 세션도 실행도 열지 않는다", async () =>
+    it("넣은 결과에는 팀원마다 올릴 배포와 함께 소개가 팀장부터 들어가고 팀 공간에 쓴 템플릿 파일이 들어간다. 넣는 동안 세션도 실행도 열지 않는다", async () =>
     {
         const deployments = await b.store.listInstances(B);
         const introductions = injected.kind === "injected" ? injected.introductions : [];
@@ -260,7 +260,7 @@ describe("다른 조직에 넣기", () =>
         expect(await census(b)).toBe(before);
     });
 
-    it("설치하지 않은 앱은 빠진 앱으로 알리고, 선언하지 않은 자리표시는 그대로 두고 알린다", () =>
+    it("설치하지 않은 앱은 빠진 앱으로 알리고, 선언하지 않은 플레이스홀더는 그대로 두고 알린다", () =>
     {
         expect(injected).toMatchObject({
             missingApps: [{ appId: "search-console", installed: false }, { appId: "cms", installed: false }],
@@ -382,7 +382,7 @@ describe("템플릿으로 프로젝트 열기", () =>
         expect(opened).toMatchObject({ kind: "opened", project: { purpose: "https://dara.coffee 에 이번 달 올릴 글을 기획하고 발행해요." } });
     });
 
-    it("프로젝트 템플릿의 일정은 팀원의 배포를 가리켜 돌려준다. 프로젝트의 일정을 둘 자리가 아직 없어 걸지는 않는다", async () =>
+    it("프로젝트 템플릿의 일정은 팀원의 배포를 가리켜 돌려준다. 프로젝트의 일정을 둘 곳이 아직 없어 걸지는 않는다", async () =>
     {
         const opened = await openProjectFromTemplate(teamB(), "12월 콘텐츠", B_OWNER, b, NOW);
         const analyst = (await b.store.listInstances(B)).find((deployment) => deployment.name === "성과 분석가");

@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { untarGz, UntarError } from "./untar";
 
 /**
- * tar.gz 를 메모리에서 풀기(2026-11-08). 서버에 `tar` 가 없을 수 있어 바깥 명령을 호출하지 않는다. 시스템 tar 로 지은 묶음은
- * `repository-seed.test.ts` 가 가짜 깃허브로 잰다. 여기서는 머리를 손으로 지어 pax · 링크 · 위험한 경로를 잰다.
+ * tar.gz 를 메모리에서 풀기(2026-11-08). 서버에 `tar` 가 없을 수 있어 바깥 명령을 호출하지 않는다. 시스템 tar 로 지은 아카이브는
+ * `repository-seed.test.ts` 가 가짜 깃허브로 확인한다. 여기서는 헤더를 손으로 지어 pax · 링크 · 위험한 경로를 확인한다.
  */
 const encoder = new TextEncoder();
 
@@ -66,7 +66,7 @@ const top = "pax-humana-web-c0ffee0";
 
 describe("tar.gz 를 메모리에서 풀기", () =>
 {
-    it("맨 위 폴더를 걷고, pax 와 GNU 의 긴 경로를 읽으며, 실행 비트를 지킨다", () =>
+    it("맨 위 폴더를 제거하고, pax 와 GNU 의 긴 경로를 읽으며, 실행 비트를 지킨다", () =>
     {
         const deep = `${top}/${"깊은/".repeat(30)}끝.txt`;
         const files = untarGz(tarGz([
@@ -85,7 +85,7 @@ describe("tar.gz 를 메모리에서 풀기", () =>
         expect(files.map((file) => file.executable === true)).toEqual([false, true, false, false]);
     });
 
-    it("링크와 폴더는 꺼내지 않고, 절대 경로나 .. 이 든 묶음은 통째로 거절한다", () =>
+    it("링크와 폴더는 꺼내지 않고, 절대 경로나 .. 이 든 아카이브는 통째로 거절한다", () =>
     {
         expect(untarGz(tarGz([{ name: `${top}/link`, type: "2" }, { name: `${top}/hard`, type: "1" }, { name: `${top}/dir/`, type: "5" }]), 64 * 1024)).toEqual([]);
         expect(() => untarGz(tarGz([{ name: `${top}/../../etc/passwd`, body: "x" }]), 64 * 1024)).toThrow(UntarError);

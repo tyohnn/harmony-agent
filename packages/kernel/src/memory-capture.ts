@@ -25,11 +25,11 @@ import { WAKE_TEXT, sameSaid } from "./wake-text";
  * 메모리의 날것을 쌓는다(2026-11-06, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`). 정리는 시계가 호출하는
  * 정리기(`memory-compile.ts`)가 따로 한다.
  *
- * ⚠ **배포가 연 세션의 끝난 턴만 쌓는다.** 멈춘 턴과 실패한 턴, 배포 없이 연 세션(클로드 코드를 그대로 따라 만든 자리)은 쌓지 않는다.
+ * ⚠ **배포가 연 세션의 끝난 턴만 쌓는다.** 멈춘 턴과 실패한 턴, 배포 없이 연 세션(클로드 코드를 그대로 따라 만든 세션)은 쌓지 않는다.
  * ⚠ **청중은 그 세션이 선 자리(`audienceOf(seat)`)다.** 정리기가 쓸 수 있는 자리의 상한이 된다.
- * ⚠ **사람마다 나눈다**(2026-11-08). 채널 턴에서 말한 사람마다 그 사람의 몫(말과 답)을 청중이 그 사람 하나인 날것으로 따로 쌓아 그 사람의 DM 자리에 정리한다.
+ * ⚠ **사람마다 나눈다**(2026-11-08). 채널 턴에서 말한 사람마다 그 사람의 몫(말과 답)을 청중이 그 사람 하나인 날것으로 따로 쌓아 그 사람의 DM 범위에 정리한다.
  *    사람 없이 연 실행은 쌓지 않는다. 정리기는 에이전트 공간에 쓰지 않는다.
- * ⚠ **코디네이터를 실행하는 말(`WAKE_TEXT`)로 연 턴은 쌓지 않는다**(2026-11-06 실물 시험). 일을 시키는 글과 진행 경과라 정리기가 지식처럼 적었다.
+ * ⚠ **코디네이터를 실행하는 말(`WAKE_TEXT`)로 연 턴은 쌓지 않는다**(2026-11-06 실물 시험). 일을 시키는 문구와 진행 경과라 정리기가 지식처럼 적었다.
  * ⚠ 쌓지 못해도 턴은 그대로 간다. 호출하는 쪽이 실패를 서버 기록에만 남긴다.
  * ⚠ 녹화 재생에서도 쌓는다. 정리기가 실물 모드에서만 실행되므로 토큰을 쓰지 않는다.
  */
@@ -94,7 +94,7 @@ const kindOf = (seat: SessionSeat, closed: boolean): CaptureKind | undefined =>
         case "person":
             return "dm_turn";
         case "org":
-            // ⚠ 사람 없이 연 실행은 쌓지 않는다(2026-11-08). 정리기가 에이전트 공간에 쓰지 않으므로 쓸 자리가 없다
+            // ⚠ 사람 없이 연 실행은 쌓지 않는다(2026-11-08). 정리기가 에이전트 공간에 쓰지 않으므로 쓸 범위가 없다
             return undefined;
     }
 };
@@ -132,7 +132,7 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
     const audience = audienceOf(turn.seat);
     const source = { type: "turn", sessionId: turn.sessionId, turn: turn.turn, ...(record?.threadId === undefined ? {} : { threadId: record.threadId }) } as const;
 
-    // ⚠ 채널 턴은 말한 사람마다 그 사람의 DM 자리에 정리할 날것을 따로 쌓는다(2026-11-08). 청중은 그 사람 하나이고 글은 그 사람의 메시지와 에이전트의 답뿐이다
+    // ⚠ 채널 턴은 말한 사람마다 그 사람의 DM 범위에 정리할 날것을 따로 쌓는다(2026-11-08). 청중은 그 사람 하나이고 텍스트는 그 사람의 메시지와 에이전트의 답뿐이다
     if (audience.kind === "channel")
     {
         for (const userId of speakersOf(turn.events))
@@ -168,8 +168,8 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
 };
 
 /**
- * 사람이 올린 파일을 날것으로 쌓는다. 팀 · 프로젝트 공간의 글 파일만이고, 메모리 폴더 안의 파일(이미 메모리다)과 삭제한 버전은 쌓지 않는다.
- * 청중은 그 공간의 채널이다. 정리할 때 그 버전을 읽으므로 글은 담지 않는다.
+ * 사람이 올린 파일을 날것으로 쌓는다. 팀 · 프로젝트 공간의 텍스트 파일만이고, 메모리 폴더 안의 파일(이미 메모리다)과 삭제한 버전은 쌓지 않는다.
+ * 청중은 그 공간의 채널이다. 정리할 때 그 버전을 읽으므로 텍스트는 담지 않는다.
  */
 export const captureUpload = async (scope: SpaceScope, version: FileVersion, mediaType: string, config: KernelConfig, now: Date = new Date()): Promise<MemoryCapture | undefined> =>
 {

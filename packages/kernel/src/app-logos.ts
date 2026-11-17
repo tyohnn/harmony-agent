@@ -3,11 +3,11 @@ import type { AppListing, AppLogo, AppVersion, LogoType } from "@os-playground/a
 import type { KernelConfig } from "./config";
 
 /**
- * 앱의 로고가 어디 있는지. 커널은 주소를 짓지 않고 자리(`AppLogo`)만 넘기며, 창이 주소로 바꾼다.
+ * 앱의 로고가 어디 있는지. 커널은 주소를 짓지 않고 위치(`AppLogo`)만 넘기며, 셸이 주소로 바꾼다.
  *
  * - 커넥터로 설치한 앱은 그 커넥터의 로고(운영 카탈로그의 svgl 로고만 있다).
- * - 스토어의 앱은 게시된 버전에 담긴 묶음의 로고, 없으면 그 버전이 이은 커넥터의 로고.
- * - 사설 앱 · 써 보는 버전 · 로고가 없는 앱은 싣지 않아 화면이 이름의 첫 글자로 그린다.
+ * - 스토어의 앱은 게시된 버전에 담긴 패키지의 로고, 없으면 그 버전이 이은 커넥터의 로고.
+ * - 사설 앱 · 써 보는 버전 · 로고가 없는 앱은 넣지 않아 화면이 이름의 첫 글자로 그린다.
  */
 export const listingLogo = async (listing: AppListing, version: AppVersion, config: Pick<KernelConfig, "store">): Promise<AppLogo | undefined> =>
 {
@@ -21,7 +21,7 @@ export const listingLogo = async (listing: AppListing, version: AppVersion, conf
     return connector?.logo === undefined ? undefined : { kind: "file", path: connector.logo };
 };
 
-/** 설치한 앱마다의 로고(앱 번호 → 자리) */
+/** 설치한 앱마다의 로고(앱 번호 → 위치) */
 export const appLogos = async (config: KernelConfig): Promise<Readonly<Record<string, AppLogo>>> =>
 {
     const rows = await config.store.listAppInstallations(config.tenantId);

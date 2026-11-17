@@ -17,11 +17,11 @@ import { loggedAs } from "./failure";
  * | 선택하기 | 하는 일 |
  * |---|---|
  * | `new` | 제안을 그 파일의 새 버전으로 쓴다 |
- * | `old` | 파일은 그대로 두고 충돌만 걷는다 |
- * | `manual` | 사람이 쓴 글을 새 버전으로 쓴다 |
+ * | `old` | 파일은 그대로 두고 충돌만 없앤다 |
+ * | `manual` | 사람이 쓴 텍스트를 새 버전으로 쓴다 |
  *
- * ⚠ **판정은 드라이브 API 그대로다.** 충돌을 적는 것도 걷는 것도 그 파일에 쓸 수 있는 이만 한다(`fileAccess` 의 `writable`). 정리기는 날것의 청중으로,
- *    사람은 드라이브의 쓰기 판정으로 잰다. 그래서 에이전트 공간의 충돌은 조직 소유자만 선택한다.
+ * ⚠ **판정은 드라이브 API 그대로다.** 충돌을 적는 것도 없애는 것도 그 파일에 쓸 수 있는 이만 한다(`fileAccess` 의 `writable`). 정리기는 날것의 청중으로,
+ *    사람은 드라이브의 쓰기 판정으로 확인한다. 그래서 에이전트 공간의 충돌은 조직 소유자만 선택한다.
  * ⚠ 어느 것을 선택하든 제안 파일을 삭제한다(버전은 내력에 남는다).
  */
 export type ContestMark = { readonly kind: "marked"; readonly contest: ContestedClaim } | { readonly kind: "denied" } | { readonly kind: "conflict" };
@@ -82,11 +82,11 @@ export type ContestResolution =
     | { readonly kind: "missing" }
     /** 읽기만 한다 */
     | { readonly kind: "denied" }
-    /** 사람이 쓴 글이 비었거나 메모리 파일의 규칙에 어긋난다 */
+    /** 사람이 쓴 텍스트가 비었거나 메모리 파일의 규칙에 어긋난다 */
     | { readonly kind: "invalid" }
     | { readonly kind: "conflict" };
 
-/** 사람이 충돌 하나를 선택한다. `manual` 이면 `text` 가 새 버전의 글이다 */
+/** 사람이 충돌 하나를 선택한다. `manual` 이면 `text` 가 새 버전의 텍스트다 */
 export const resolveContest = async (scope: SpaceScope, path: string, contestId: string, choice: ContestChoice, text: string | undefined, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<ContestResolution> =>
 {
     const granted = await fileAccess(scope, path, by, config);
@@ -144,7 +144,7 @@ export const resolveContest = async (scope: SpaceScope, path: string, contestId:
         return { kind: "conflict" };
     }
 
-    // ⚠ 제안은 선택한 뒤에 삭제한다. 삭제하지 못해도 목록에 서지 않는 자리라 선택하기는 끝난 것이다
+    // ⚠ 제안은 선택한 뒤에 삭제한다. 삭제하지 못해도 목록에 서지 않는 곳이라 선택하기는 끝난 것이다
     const proposal = await readDriveFile(scope, contest.proposal, by, config);
 
     if (proposal !== undefined)

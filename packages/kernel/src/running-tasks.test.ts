@@ -10,7 +10,7 @@ const system = (subtype: string, fields: object): SDKMessage => sdk({ type: "sys
 
 describe("실행되는 턴의 작업", () =>
 {
-    it("task_started 로 시작한 작업은 작업 번호로도, 그 작업을 띄운 도구 호출의 번호로도 찾는다", () =>
+    it("task_started 로 시작한 작업은 작업 번호로도, 그 작업을 실행한 도구 호출의 번호로도 찾는다", () =>
     {
         const tasks = runningTasks();
 

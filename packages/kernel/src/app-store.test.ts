@@ -24,7 +24,7 @@ import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { challengeToken, registerConnector, savePublisherProfile, verifyConnector } from "./connectors";
 
 /**
- * 제출 · 심사 · 게시 · 버전 따라가기 · 보일 도구(7c-3 · 7c-4)를 끝까지 잰다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고 도전 파일도 낸다.
+ * 제출 · 심사 · 게시 · 버전 따라가기 · 보일 도구(7c-3 · 7c-4)를 끝까지 검증한다. 앱 서버는 이 테스트가 실행하는 작은 MCP 서버이고 도전 파일도 낸다.
  *
  * ⚠ 심사자는 `OS_REVIEWERS` 로 정한다. DB 는 프로세스의 메모리 DB 를 함께 쓰므로 앱 번호 · 사람 · 주소는 테스트마다 새로 짓는다.
  */
@@ -79,14 +79,14 @@ const positive = (count: number) => Array.from({ length: count }, (_, index) => 
 
 const negative = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `안 호출할 장면 ${index}`, prompt: `딴 말 ${index}` }));
 
-/** 묶음이 정하는 리뷰 · 게시의 칸(`com.openai.review` · `publication`). 기본은 성공 5 · 실패 3 · 데모 영상 · 릴리스 노트가 모두 있다 */
-const ACCOUNT = { account: "review@example.com / 비밀" }; // 제출에는 리뷰 계정이 있어야 한다(옛 글 한 줄)
+/** 패키지가 정하는 리뷰 · 게시의 칸(`com.openai.review` · `publication`). 기본은 성공 5 · 실패 3 · 데모 영상 · 릴리스 노트가 모두 있다 */
+const ACCOUNT = { account: "review@example.com / 비밀" }; // 제출에는 리뷰 계정이 있어야 한다(옛 문자열 한 줄)
 const REVIEWED = {
     review: { test_cases: { positive: positive(5), negative: negative(3) }, demo_recording_url: "https://video.example.com/demo" },
     publication: { release_notes: "첫 버전이에요." },
 };
 
-/** 묶음 하나. `skills` 를 주면 이름마다 `skills/<이름>/SKILL.md` 를 넣고, `openai` 로 리뷰 · 게시의 칸을 바꾼다 */
+/** 패키지 하나. `skills` 를 주면 이름마다 `skills/<이름>/SKILL.md` 를 넣고, `openai` 로 리뷰 · 게시의 칸을 바꾼다 */
 const bundle = (appId: string, url: string, version: string, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}, openai: Readonly<Record<string, unknown>> = REVIEWED): Uint8Array => zipSync({
     ...Object.fromEntries(Object.entries(skills).map(([name, description]) => [`skills/${name}/SKILL.md`, strToU8(`---\nname: ${name}\ndescription: ${description}\n---\n\n본문\n`)])),
     "assets/logo.svg": strToU8(LOGO),
@@ -203,7 +203,7 @@ describe("제출", () =>
         expect((await dev.config.store.connectorByUrl(dev.url))?.status).toBe("registered");
     });
 
-    it("묶음의 테스트 케이스가 성공 5 · 실패 3 이 아니면 제출하지 못한다", async () =>
+    it("패키지의 테스트 케이스가 성공 5 · 실패 3 이 아니면 제출하지 못한다", async () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", [], {}, { ...REVIEWED, review: { ...REVIEWED.review, test_cases: { positive: positive(4), negative: negative(3) } } });
@@ -367,7 +367,7 @@ describe("앱 열기 딥링크", () =>
 
 describe("스토어 앱의 로고", () =>
 {
-    it("묶음의 로고는 버전에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고, 창구는 지금 버전의 바이트를 낸다", async () =>
+    it("패키지의 로고는 버전에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고, 창구는 지금 버전의 바이트를 낸다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -392,7 +392,7 @@ describe("스토어 앱의 로고", () =>
 
 describe("설치한 앱에 든 스킬", () =>
 {
-    it("스토어의 목록으로 설치한 앱은 설치한 버전의 묶음에 든 스킬을 이름 차례로 보이고, 묶음이 없는 앱과 스킬이 없는 앱은 없다", async () =>
+    it("스토어의 목록으로 설치한 앱은 설치한 버전의 패키지에 든 스킬을 이름 차례로 보이고, 패키지가 없는 앱과 스킬이 없는 앱은 없다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -408,7 +408,7 @@ describe("설치한 앱에 든 스킬", () =>
         await uninstallApp(dev.appId, customer);
     });
 
-    it("개발자가 제 버전을 써 보려고 설치한 앱도 그 버전에 든 스킬을 보인다. 세션이 그 스킬을 싣기 때문이다", async () =>
+    it("개발자가 제 버전을 써 보려고 설치한 앱도 그 버전에 든 스킬을 보인다. 세션이 그 스킬을 로드하기 때문이다", async () =>
     {
         const dev = await developer(tenant);
 
@@ -459,7 +459,7 @@ describe("콘솔의 애널리틱스", () =>
 
 describe("콘솔의 공유된 세션", () =>
 {
-    it("「개발자에게 대화 공유」를 켠 조직의 대화만 조직의 가명과 함께 읽고, 끄면 다음 부름부터 빠진다", async () =>
+    it("「개발자에게 대화 공유」를 켠 조직의 대화만 조직의 가명과 함께 읽고, 끄면 다음 호출부터 빠진다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);

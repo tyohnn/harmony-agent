@@ -110,7 +110,7 @@ const manifest = (path: string) => ({ id: "era-app", name: "시대 앱", server:
 
 describe("앱 서버의 MCP 클라이언트", () =>
 {
-    it("2026-07-28 서버와는 server/discover 로 시대를 정하고, initialize 없이 요청마다 _meta 와 MCP-Protocol-Version 을 싣는다", async () =>
+    it("2026-07-28 서버와는 server/discover 로 시대를 정하고, initialize 없이 요청마다 _meta 와 MCP-Protocol-Version 을 담는다", async () =>
     {
         const tools = await withAppClient(manifest("/modern"), config, async ({ client }) => (await client.listTools()).tools.map((tool) => tool.name), 5_000);
 

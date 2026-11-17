@@ -49,7 +49,7 @@ afterAll(() =>
 
 describe("금고의 키 교체하기", () =>
 {
-    it("모든 조직의 줄에서 앞선 키로 봉인한 토큰과 흐름을 지금 키로 다시 봉인하고, 푼 글은 그대로이며, 다시 실행하면 고칠 것이 없다", async () =>
+    it("모든 조직의 줄에서 앞선 키로 봉인한 토큰과 흐름을 지금 키로 다시 봉인하고, 푼 문자열은 그대로이며, 다시 실행하면 고칠 것이 없다", async () =>
     {
         await store.saveAppCredential(A, { appId: "alpha", holder: "org", status: "connected", sealed: seal(OLD, "가의 토큰", tokens(A, "alpha")), pending: seal(OLD, "가의 흐름", sealContext(A, "alpha", "pending")), now: "2026-11-05T01:00:00.000Z" });
         await store.saveAppCredential(B, { appId: "alpha", holder: "org", status: "connected", sealed: seal(NEW, "나의 토큰", tokens(B, "alpha")), now: "2026-11-05T01:00:00.000Z" });
@@ -67,7 +67,7 @@ describe("금고의 키 교체하기", () =>
         expect(await resealVault(env, ROTATED, NOW)).toEqual({ ok: true, report: { keyId: keyId(NEW), rows: 3, resealed: 0, current: 3, unreadable: 0 } });
     });
 
-    it("꾸러미에 없는 키로 봉인한 글은 건드리지 않고 풀지 못한 줄로 센다", async () =>
+    it("꾸러미에 없는 키로 봉인한 문자열은 건드리지 않고 풀지 못한 줄로 센다", async () =>
     {
         const lost = seal(LOST, "잃은 키의 토큰", tokens(A, "alpha"));
 
@@ -88,7 +88,7 @@ describe("금고의 키 교체하기", () =>
         expect((await store.getAppCredential(A, "alpha", "org"))?.sealed).toBe(sealed);
     });
 
-    it("줄마다 DB 의 잠금 안에서 다시 읽어 고친다(그사이의 토큰 갱신을 지난 글로 덮지 않는다)", async () =>
+    it("줄마다 DB 의 잠금 안에서 다시 읽어 고친다(그사이의 토큰 갱신을 지난 문자열로 덮지 않는다)", async () =>
     {
         const locked: Array<string> = [];
         const watched: Store = {

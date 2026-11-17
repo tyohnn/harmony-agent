@@ -10,7 +10,7 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 시계 한 번(`tickClock`). 로컬은 창의 `instrumentation.ts` 가 30초마다, 배포한 서버는 Vercel Cron 이 매분 창구(`/api/cron/tick`)로
+ * 시계 한 번(`tickClock`). 로컬은 셸의 `instrumentation.ts` 가 30초마다, 배포한 서버는 Vercel Cron 이 매분 창구(`/api/cron/tick`)로
  * 호출한다. 둘이 함께 호출해도 DB 가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다.
  *
  * 아침 정리: 서울 아침 9시에 실행되는 배포. 저녁 팀: 팀장이 코디네이터인 팀(10c-5 부터 채널은 시계로 실행하지 않는다).
@@ -51,7 +51,7 @@ describe("시계 한 번", () =>
         expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
     });
 
-    it("하루 끝 정리를 걷어 채널은 시계로 실행하지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
+    it("하루 끝 정리를 없애 채널은 시계로 실행하지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
     {
         expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
         expect(await config.store.listRuns(config.tenantId, cast.lead)).toEqual([]);

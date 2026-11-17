@@ -248,8 +248,8 @@ const approvedOf = (parked: ReadonlyArray<ParkedAsk>, answers: Readonly<Record<s
 };
 
 /**
- * 단계 하나: 턴의 조각 하나를 실행한다. DB 에서 세션을 세우고, 첫 조각이면 브리핑을 짓고, 이어 가는 조각이면 앞 조각의 결과와 답으로 이어 가기 글을 짓는다.
- * 마감은 단계를 시작한 때부터 잰다(`KERNEL_SLICE_SOFT_MS` · `KERNEL_SLICE_HARD_MS`, 기본 10분 · 13분).
+ * 단계 하나: 턴의 조각 하나를 실행한다. DB 에서 세션을 세우고, 첫 조각이면 브리핑을 짓고, 이어 가는 조각이면 앞 조각의 결과와 답으로 이어 가기 텍스트를 짓는다.
+ * 마감은 단계를 시작한 때부터 측정한다(`KERNEL_SLICE_SOFT_MS` · `KERNEL_SLICE_HARD_MS`, 기본 10분 · 13분).
  */
 export const runSlice = async (input: SliceInput, env: NodeJS.ProcessEnv = process.env): Promise<SliceOutcome> =>
 {

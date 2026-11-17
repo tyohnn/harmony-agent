@@ -32,7 +32,7 @@ const zip = (appId: string, version: string, openai: Readonly<Record<string, unk
     "mcp.json": strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url: `https://${appId}.example.com/mcp` } } })),
 });
 
-/** 프로필을 만들고 버전을 올린다. 기본 묶음은 케이스만 있고 릴리스 노트 · 데모 영상이 없다 */
+/** 프로필을 만들고 버전을 올린다. 기본 패키지는 케이스만 있고 릴리스 노트 · 데모 영상이 없다 */
 const developer = async (): Promise<{ readonly config: KernelConfig; readonly appId: string; readonly upload: (version: string, openai?: Readonly<Record<string, unknown>>) => Promise<string> }> =>
 {
     const config = person(tenant);
@@ -147,7 +147,7 @@ describe("리뷰 계정", () =>
         expect((await dev.config.store.getReviewDraft(versionId))?.sealedAccount).not.toContain("비밀-1");
     });
 
-    it("비밀번호를 비워 저장하면 앞서 봉인한 비밀번호를 그대로 두고, 계정을 싣지 않은 저장은 계정을 그대로 둔다", async () =>
+    it("비밀번호를 비워 저장하면 앞서 봉인한 비밀번호를 그대로 두고, 계정을 넣지 않은 저장은 계정을 그대로 둔다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
@@ -161,7 +161,7 @@ describe("리뷰 계정", () =>
         expect(draftAccount(versionId, draft, dev.config)).toEqual({ kind: "ok", account: { ...PASSWORD, username: "other@example.com" } });
     });
 
-    it("봉인을 풀지 못한 계정은 없는 계정과 갈라 화면에 알리고, 제출은 다시 적을 때까지 막는다", async () =>
+    it("봉인을 풀지 못한 계정은 없는 계정과 구분해 화면에 알리고, 제출은 다시 적을 때까지 막는다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0", { review: { test_cases: { positive, negative }, demo_recording_url: "https://v.example.com/demo" }, publication: { release_notes: "첫 버전" } });
@@ -210,7 +210,7 @@ describe("초안 삭제하기", () =>
         expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 제출한 버전은 삭제할 수 없어요." });
     });
 
-    it("최신 버전을 삭제하면 그 버전을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>
+    it("최신 버전을 삭제하면 그 버전을 써 보기로 설치한 조직들의 설치도 함께 제거한다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");

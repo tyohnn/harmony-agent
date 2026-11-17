@@ -12,18 +12,18 @@ import { changeBus, signalingStore } from "./changes";
  * | 변수 | 뜻 |
  * |---|---|
  * | `KERNEL_MODE` | `real` 이면 Agent SDK 를 실물로 실행하고 녹화를 남긴다. 그 밖에는 녹화를 재생한다 |
- * | `KERNEL_MODEL` | 실물 세션의 모델. 비우면 키의 길에 맞춰 Claude Opus 5.5 를 쓴다 |
+ * | `KERNEL_MODEL` | 실물 세션의 모델. 비우면 키의 경로에 맞춰 Claude Opus 5.5 를 쓴다 |
  * | `KERNEL_REPLAY_SPEED` | 재생 속도. 녹화의 이벤트 사이 간격을 이 값으로 나눈다. `0` 이면 기다리지 않는다 |
  * | `CLAUDE_API_KEY` | Console 에서 발급한 키. 있으면 Anthropic 에 바로 간다. 사람이 이 이름으로 환경에 넣었다 |
  * | `ANTHROPIC_API_KEY` | 위 키가 없을 때 쓰는 Console 키. SDK 가 원래 읽는 이름이다 |
  * | `AI_GATEWAY_API_KEY` | Console 키가 하나도 없을 때만 Vercel AI Gateway 를 지난다 |
  *
- * ⚠ **SDK 에 넘기는 환경 변수를 새로 짠다.** 이 서버를 클로드 코드 안에서 띄우면 바깥 세션의 `CLAUDE*` · `ANTHROPIC_*`
- *    변수가 그대로 따라와 SDK 가 띄우는 클로드 코드가 바깥 세션의 설정과 키를 집는다. 그 변수들을 걷고 우리 것만 싣는다.
+ * ⚠ **SDK 에 넘기는 환경 변수를 새로 짠다.** 이 서버를 클로드 코드 안에서 실행하면 바깥 세션의 `CLAUDE*` · `ANTHROPIC_*`
+ *    변수가 그대로 따라와 SDK 가 실행하는 클로드 코드가 바깥 세션의 설정과 키를 집는다. 그 변수들을 제거하고 우리 것만 넣는다.
  * ⚠ **Console 키를 게이트웨이보다 먼저 쓴다**(2026-11-04 사람의 요청). 어느 이름으로 넣었든 SDK 에는 `ANTHROPIC_API_KEY`
- *    로 넘긴다. 클라우드 환경에 넣은 변수는 새 세션부터 보이므로, 이미 떠 있는 컨테이너에서는 게이트웨이로 떨어질 수 있다.
+ *    로 넘긴다. 클라우드 환경에 넣은 변수는 새 세션부터 보이므로, 이미 실행 중인 컨테이너에서는 게이트웨이로 떨어질 수 있다.
  * ⚠ **`CLAUDE_CONFIG_DIR` 을 저장소 안으로 실행한다.** 세션의 기록(JSONL)이 사람의 `~/.claude` 에 섞이지 않고
- *    `.sessions/.claude` 에 쌓인다. 2단계의 세션 목록이 이 자리를 읽는다.
+ *    `.sessions/.claude` 에 쌓인다. 2단계의 세션 목록이 이 위치를 읽는다.
  */
 export type KernelMode = "real" | "replay";
 
@@ -31,9 +31,9 @@ export type KeyRoute = "anthropic" | "gateway" | "none";
 
 export interface KernelEnv
 {
-    /** 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 DB. 창이 띄울 때 `installStore` 로 넣는다 */
+    /** 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 DB. 셸이 시작할 때 `installStore` 로 넣는다 */
     readonly store: Store;
-    /** 드라이브 파일의 바이트를 두는 저장소. 창이 띄울 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
+    /** 드라이브 파일의 바이트를 두는 저장소. 셸이 시작할 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
     readonly bytes: ByteStore;
     readonly mode: KernelMode;
     readonly root: string;
@@ -52,22 +52,22 @@ export interface KernelConfig extends KernelEnv
     readonly tenantId: string;
     readonly principal: Principal;
     /**
-     * 이 부름이 쓸 수 있는 앱의 자격 증명(13단계 환경의 금고 줄). 세션 · 배포에 묶인 부름만 싣고(`session-spec.ts`), 없으면 조직의 자격 증명을
+     * 이 호출이 쓸 수 있는 앱의 자격 증명(13단계 환경의 금고 줄). 세션 · 배포에 묶인 호출만 담고(`session-spec.ts`), 없으면 조직의 자격 증명을
      * 모두 쓴다(앱 목록의 연결 상태 · 연결하기)
      */
     readonly appCredentials?: AppCredentialAccess;
     /**
-     * 이 부름이 실을 자격 증명의 주인. 세션 · 배포에 묶인 부름은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 호출한 사람의 줄(사람 없이
-     * 실행되는 길은 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
+     * 이 호출이 담을 자격 증명의 주인. 세션 · 배포에 묶인 호출은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 호출한 사람의 줄(사람 없이
+     * 실행되는 경로는 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
      */
     readonly credentialHolder?: CredentialHolder;
     /**
-     * 이 부름을 한 배포. 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정을 청중의 줄보다 먼저 싣는다(`callChain`). 배포가 연 세션의 부름과 배포에
-     * 묶인 부름에만 있다
+     * 이 호출을 한 배포. 채널 · 조직에서 호출하면 그 배포의 에이전트 계정을 청중의 줄보다 먼저 넣는다(`callChain`). 배포가 연 세션의 호출과 배포에
+     * 묶인 호출에만 있다
      */
     readonly credentialActor?: string;
     /**
-     * 주인의 줄만 싣는다(2026-11-06). 드라이브의 링크를 사람이 열 때처럼 그 사람의 연결로만 호출하는 길이 켠다. 주인의 줄이 없어도 조직 공개 줄로 내려가지
+     * 주인의 줄만 넣는다(2026-11-06). 드라이브의 링크를 사람이 열 때처럼 그 사람의 연결로만 호출하는 경로가 켠다. 주인의 줄이 없어도 조직 공개 줄로 내려가지
      * 않고 연결하지 않은 것으로 답한다(`activeCredential`)
      */
     readonly credentialHolderOnly?: true;
@@ -81,10 +81,10 @@ const DEFAULT_MODEL: Readonly<Record<KeyRoute, string>> = {
     none: "claude-opus-5-5",
 };
 
-// ⚠ `CLAUDE_API_KEY` 도 이 무늬에 걸려 걷힌다. 키는 `keyEnv` 가 `ANTHROPIC_API_KEY` 로 다시 싣는다
+// ⚠ `CLAUDE_API_KEY` 도 이 무늬에 걸려 제거된다. 키는 `keyEnv` 가 `ANTHROPIC_API_KEY` 로 다시 넣는다
 const INHERITED = /^(CLAUDE|ANTHROPIC_|AI_GATEWAY_)/;
 
-/** `turbo.json` 이 있는 첫 조상 폴더. 창은 `apps/shell` 에서 뜨므로 거기서부터 올라간다 */
+/** `turbo.json` 이 있는 첫 조상 폴더. 셸은 `apps/shell` 에서 실행되므로 거기서부터 올라간다 */
 export const findRoot = (from: string): string =>
 {
     let dir = from;
@@ -136,9 +136,9 @@ const keyEnv = (route: KeyRoute, env: NodeJS.ProcessEnv): Record<string, string>
 export const LOCAL_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000001", name: "Playground" };
 
 /**
- * 로컬 조직의 소유자. 로그인이 들어오기 전에는 창을 쓰는 사람 하나였고(10단계), 12단계부터는 로컬 어댑터의 첫 시드 계정이다.
+ * 로컬 조직의 소유자. 로그인이 들어오기 전에는 셸을 쓰는 사람 하나였고(10단계), 12단계부터는 로컬 어댑터의 첫 시드 계정이다.
  *
- * ⚠ 소유자는 조직 드라이브의 모든 공간을 읽고 쓴다(`canRead` · `canWrite`). 팀에 들지 않아도 창에서 모든 팀과 프로젝트의 공간을 본다.
+ * ⚠ 소유자는 조직 드라이브의 모든 공간을 읽고 쓴다(`canRead` · `canWrite`). 팀에 들지 않아도 셸에서 모든 팀과 프로젝트의 공간을 본다.
  */
 export const LOCAL_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000101", name: "김지수" };
 
@@ -151,9 +151,9 @@ export const LOCAL_OWNER: Principal = { kind: "person", userId: LOCAL_USER.id, r
 const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; osPlaygroundBytes?: ByteStore };
 
 /**
- * 커널이 쓸 DB 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
+ * 커널이 쓸 DB 를 넣는다. 셸은 서버가 시작할 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
  *
- * ⚠ 넣지 않으면 메모리 DB 로 실행된다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
+ * ⚠ 넣지 않으면 메모리 DB 로 실행된다. 테스트는 그대로 쓰고, 서버가 다시 시작하면 비는 것을 받아들인다.
  */
 export const installStore = async (store: Store): Promise<void> =>
 {
@@ -176,7 +176,7 @@ const ledger = (): Store =>
 };
 
 /**
- * 커널이 쓸 바이트 저장소를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 선택하기는 `@os-playground/store` 의
+ * 커널이 쓸 바이트 저장소를 넣는다. 셸은 서버가 시작할 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 선택하기는 `@os-playground/store` 의
  * `chooseByteStore`). 넣지 않으면 메모리 저장소로 실행된다.
  */
 export const installByteStore = (bytes: ByteStore): void =>
@@ -195,7 +195,7 @@ const byteStore = (): ByteStore =>
  * DB 에 로컬 조직과 그 소유자가 서 있게 한다. 메모리 DB 를 쓰다가 다른 DB 로 바꾼 뒤에도 안전하게 호출한다.
  *
  * ⚠ 로컬이 아닌 조직은 세운 쪽(시드 · 조직 만들기)이 이름과 함께 이미 세웠다. 여기서 다시 세우면 그 이름이 번호로 덮이므로
- *    건드리지 않는다. 템플릿을 다른 조직에 넣을 때 그 조직의 설정으로 커널을 호출하는 것이 그 자리다.
+ *    건드리지 않는다. 템플릿을 다른 조직에 넣을 때 그 조직의 설정으로 커널을 호출하는 것이 그 지점이다.
  */
 export const ensureTenant = async (config: KernelConfig): Promise<void> =>
 {
@@ -234,7 +234,7 @@ export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = pr
 /**
  * 한 번 호출하는 데 쓰는 설정. 프로세스의 설정에 호출하는 조직과 호출하는 쪽을 더한다.
  *
- * ⚠ **조직은 요청마다 경계에서 넘긴다.** 창의 창구는 관문이 확정한 사람으로, 사람 없이 실행되는 길은 DB 의 줄이나 서명한 키가 정한
+ * ⚠ **조직은 요청마다 경계에서 넘긴다.** 셸의 창구는 관문이 확정한 사람으로, 사람 없이 실행되는 경로는 DB 의 줄이나 서명한 키가 정한
  *    조직의 시스템으로 이 함수를 호출한다. 모듈 스코프에 조직을 두지 않는다(`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
  */
 export const kernelFor = (tenantId: string, principal: Principal, env: KernelEnv = kernelEnv()): KernelConfig => ({ ...env, tenantId, principal });
@@ -254,7 +254,7 @@ export const kernelForRow = async (row: TenantRow, via: SystemPath, env: KernelE
     return tenantId === undefined ? undefined : systemKernel(tenantId, via, env);
 };
 
-/** 조직마다 시스템으로 차례로 호출한다. 일정 · 채널의 하루처럼 사람 없이 모든 조직을 실행하는 길이 쓴다 */
+/** 조직마다 시스템으로 차례로 호출한다. 일정 · 채널의 하루처럼 사람 없이 모든 조직을 실행하는 경로가 쓴다 */
 export const eachTenant = async <T>(env: KernelEnv, via: SystemPath, work: (config: KernelConfig) => Promise<T>): Promise<ReadonlyArray<T>> =>
 {
     const results: Array<T> = [];
@@ -271,5 +271,5 @@ export const eachTenant = async <T>(env: KernelEnv, via: SystemPath, work: (conf
 export const personOf = (config: Pick<KernelConfig, "principal">): { readonly userId: string; readonly name: string } | undefined =>
     config.principal.kind === "person" ? { userId: config.principal.userId, name: config.principal.name } : undefined;
 
-/** 로컬 조직의 소유자로 호출하는 설정. 커널 테스트와 로컬 개발의 받침이다 */
+/** 로컬 조직의 소유자로 호출하는 설정. 커널 테스트와 로컬 개발의 기반이다 */
 export const localConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig => kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv(env, cwd));

@@ -10,7 +10,7 @@ import { tempRoot } from "./testing/root";
 import { unseal, vaultKey } from "./vault";
 
 /**
- * 환경의 비밀(2026-11-08, `docs/decisions/2026-11-08-금고-대신-환경.md`). 환경 변수 · 네트워크 시크릿의 값은 받은 자리에서 봉인하고 어떤 읽기 길도
+ * 환경의 비밀(2026-11-08, `docs/decisions/2026-11-08-금고-대신-환경.md`). 환경 변수 · 네트워크 시크릿의 값은 받은 곳에서 봉인하고 어떤 읽기 경로도
  * 값을 돌려주지 않는다. 삭제한 금고의 「값은 목록과 상세 어디에도 돌아오지 않는다」를 옮겨 왔다.
  */
 const SECRET = "sk-live-아주-비밀-1234567890";
@@ -60,7 +60,7 @@ describe("환경의 비밀", () =>
         expect(await getEnvironment(id, config)).toMatchObject({ secrets: { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] } });
     });
 
-    it("DB 에는 봉인한 글만 있고, 그 글은 조직 · 환경 · 줄의 문맥으로만 풀린다", async () =>
+    it("DB 에는 봉인한 문자열만 있고, 그 문자열은 조직 · 환경 · 줄의 문맥으로만 풀린다", async () =>
     {
         const id = await created();
         const stored = await config.store.environmentSecrets(config.tenantId, id);
@@ -161,7 +161,7 @@ describe("환경의 비밀", () =>
         expect(secretsEditable(await defaultEnvironmentOf(config), config)).toBe(true);
     });
 
-    it("자리의 비밀은 배포의 컴퓨터가 뜬 환경의 것이고, 배포의 환경을 바꿔도 다시 띄우기 전에는 뜬 환경의 비밀이며, 배포 없는 세션은 기본 환경의 비밀이다", async () =>
+    it("자리의 비밀은 배포의 컴퓨터가 실행된 환경의 것이고, 배포의 환경을 바꿔도 다시 시작하기 전에는 실행된 환경의 비밀이며, 배포 없는 세션은 기본 환경의 비밀이다", async () =>
     {
         const first = await created({ name: "첫 환경" });
         const second = await created({ name: "둘째 환경", secrets: { env_vars: [{ name: "OTHER", value: "둘째" }], network: [] } });
@@ -181,7 +181,7 @@ describe("환경의 비밀", () =>
         expect(await seatSecrets(undefined, config)).toBeUndefined();
     });
 
-    it("DB 에 바로 적힌 줄이라도 실을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
+    it("DB 에 바로 적힌 줄이라도 넣을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
     {
         const id = await created();
         const stored = await config.store.environmentSecrets(config.tenantId, id);

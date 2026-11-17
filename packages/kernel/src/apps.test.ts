@@ -17,8 +17,8 @@ import { flushSession, forgetSessions, setSessionFlags, startSession, subscribe 
 import { widgetAction } from "./widgets";
 
 /**
- * 앱을 설치하고, 녹화를 재생한 세션에서 웹훅 · 읽기 API · 화면의 도구 호출 · 화면의 동작을 끝까지 잰다.
- * 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고, 같은 서버가 웹훅도 받는다.
+ * 앱을 설치하고, 녹화를 재생한 세션에서 웹훅 · 읽기 API · 화면의 도구 호출 · 화면의 동작을 끝까지 확인한다.
+ * 앱 서버는 이 테스트가 실행하는 작은 MCP 서버이고, 같은 서버가 웹훅도 받는다.
  */
 let root = "";
 let config: KernelConfig;
@@ -246,7 +246,7 @@ describe("앱", () =>
         const called = await callAppTool("test-app", "add_card", { title: "빵" }, { [SESSION_META]: { id: "s1" } }, config);
 
         expect(called.ok && called.value).toMatchObject({ structuredContent: { ok: true } });
-        // ⚠ SDK 가 진행 알림을 받으려고 progressToken 을 함께 싣는다(화면이 호출한 도구의 진행 · 7b)
+        // ⚠ SDK 가 진행 알림을 받으려고 progressToken 을 함께 담는다(화면이 호출한 도구의 진행 · 7b)
         expect(toolCalls).toEqual([{ name: "add_card", meta: { [SESSION_META]: { id: "s1" }, progressToken: expect.any(Number) } }]);
         expect(await callAppTool("test-app", "secret", {}, {}, config)).toEqual({ ok: false, reason: "forbidden" });
         expect(await callAppTool("test-app", "nothing", {}, {}, config)).toEqual({ ok: false, reason: "not-found" });

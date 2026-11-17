@@ -11,12 +11,12 @@ import { homesDir } from "./instances";
 /**
  * 하모니의 고용과 찾기(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
- * ⚠ **하모니는 조직이 처음 설 때 `foundTenant` 가 이 함수로 고용한다.** 조직이 쓰는 고용(`hire`)은 운영이 관리하는 정의를 거절하므로 이 길만 하모니를 세운다.
+ * ⚠ **하모니는 조직이 처음 설 때 `foundTenant` 가 이 함수로 고용한다.** 조직이 쓰는 고용(`hire`)은 운영이 관리하는 정의를 거절하므로 이 경로만 하모니를 세운다.
  * ⚠ 홈 폴더는 펼치지 않는다. 옛 홈은 컴퓨터와 배포 카드만 가리키고 세션은 자리의 작업 폴더에서 일한다(`seats.ts`).
  * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 배포가 있으면 그것을 돌려준다. 동시에 두 번 호출하면 둘이 설 수 있으나, 호출하는 곳이
- *    조직을 세울 때(`foundTenant`)와 서버가 뜰 때(`ensureHarmonies`)뿐이라 잠그지 않았다.
+ *    조직을 세울 때(`foundTenant`)와 서버가 시작할 때(`ensureHarmonies`)뿐이라 잠그지 않았다.
  * ⚠ **하모니는 「전체」 팀의 팀원이자 팀 코디네이터다**(2026-11-10, `docs/decisions/2026-11-10-하모니는-사이드바-맨-위의-DM-이고-전체-팀의-코디네이터다.md`).
- *    고용과 함께 그 자리도 여기서 맞춘다. 다른 팀 · 프로젝트에는 넣지 못한다(`managed`).
+ *    고용과 함께 그 역할도 여기서 맞춘다. 다른 팀 · 프로젝트에는 넣지 못한다(`managed`).
  */
 const harmonyAgent = async (config: KernelConfig): Promise<Agent | undefined> =>
     (await config.store.listAgents(config.tenantId)).find((each) => isHarmony(each.config) && !each.archived);
@@ -31,7 +31,7 @@ export const harmonyOf = async (config: KernelConfig): Promise<Instance | undefi
 /**
  * 하모니를 「전체」 팀의 팀원이자 팀 코디네이터로 세운다(2026-11-10). 이미 그렇다면 아무것도 바꾸지 않는다.
  *
- * ⚠ DB 를 바로 써서 커널의 `managed` 판정(`addTeamMember` · `setTeamLead`)을 지나지 않는 길은 여기 하나다.
+ * ⚠ DB 를 바로 써서 커널의 `managed` 판정(`addTeamMember` · `setTeamLead`)을 지나지 않는 경로는 여기 하나다.
  */
 const seatInEveryone = async (harmony: Instance, config: KernelConfig, now: Date): Promise<void> =>
 {
@@ -78,7 +78,7 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<Instance | 
     return hired;
 };
 
-/** 하모니를 고용하고 「전체」 팀의 자리까지 맞춘다. 다시 호출해도 하나이고 자리도 그대로다(멱등) */
+/** 하모니를 고용하고 「전체」 팀의 역할까지 맞춘다. 다시 호출해도 하나이고 역할도 그대로다(멱등) */
 export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<Instance | undefined> =>
 {
     const harmony = await harmonyOf(config) ?? await hireHarmony(config, now);
@@ -92,7 +92,7 @@ export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<In
 };
 
 /**
- * 서버가 뜰 때 조직마다 하모니를 맞춘다(2026-11-10). 하모니가 없거나 「전체」 팀에 없는 옛 조직도 메인 봇을 갖게 한다.
+ * 서버가 시작할 때 조직마다 하모니를 맞춘다(2026-11-10). 하모니가 없거나 「전체」 팀에 없는 옛 조직도 메인 봇을 갖게 한다.
  *
  * ⚠ 한 조직에서 실패해도 다음 조직으로 넘어가고 로그만 남긴다. 서버의 기동을 막지 않는다.
  * ⚠ 사람 없이 실행되는 운영의 길이라 시스템(`script`)으로 호출한다.

@@ -8,7 +8,7 @@ import { forgetGithubTokens, githubApp, type GithubApp } from "./github-app";
 /**
  * 깃허브 앱의 웹훅(2026-11-08, `github-app.ts` 에서 뗐다). 서명을 확인하고, 깃허브에서 설치를 풀거나 막으면 그 번호가 붙은 조직의 설치를 푼다.
  */
-/** 웹훅의 서명이 맞는가. `sha256=` 뒤의 hex 를 견준다 */
+/** 웹훅의 서명이 맞는가. `sha256=` 뒤의 hex 를 비교한다 */
 export const webhookSignatureMatches = (secret: string, body: string, given: string | null): boolean =>
 {
     if (given === null || !given.startsWith("sha256="))

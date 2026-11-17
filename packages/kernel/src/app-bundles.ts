@@ -25,19 +25,19 @@ import type { KernelConfig } from "./config";
 
 /**
  * 앱 패키지와 버전(7c-2). 개발자가 올린 ZIP 을 풀어 읽고 검사하고(`readBundle`), 버전으로 덧붙인다. 버전의 스킬은 그 앱을 설치한 조직의 세션에 플러그인
- * 폴더로 싣는다(`skillPlugins`).
+ * 폴더로 로드한다(`skillPlugins`).
  *
  * ⚠ **저장소를 묻지 않는다.** ZIP 하나가 버전 하나이고 바이트의 sha256 이 버전이다. 같은 ZIP 을 다시 올리면 같은 버전이다.
- * ⚠ **ZIP 바이트는 두지 않는다.** 글 파일(json · md · txt)만 풀어 읽고, 버전에는 읽어 둔 묶음과 스킬의 글만 둔다. 그림은 v0 에 담지 않는다.
- * ⚠ ZIP 은 5MB, 풀어 둔 글은 2MB(`BUNDLE_TEXT_LIMIT`), 항목은 500개까지다. 경로에 `..` 이나 뿌리(`/`)가 있으면 거절한다.
- * ⚠ 스킬 폴더는 `.sessions/plugins/<조직>/<앱>/<해시>/` 에 쓰고, 싣기 전마다 버전의 글과 견줘 다르면 다시 짓는다. SDK 에는 `skipMcpDiscovery` 로 넘긴다. MCP 연결은 커널이
- *    지금처럼 `mcpServers` 로 싣고, 묶음의 `mcp.json` 은 SDK 가 읽지 않는다.
+ * ⚠ **ZIP 바이트는 두지 않는다.** 텍스트 파일(json · md · txt)만 풀어 읽고, 버전에는 읽어 둔 패키지와 스킬의 텍스트만 둔다. 그림은 v0 에 담지 않는다.
+ * ⚠ ZIP 은 5MB, 풀어 둔 텍스트는 2MB(`BUNDLE_TEXT_LIMIT`), 항목은 500개까지다. 경로에 `..` 이나 뿌리(`/`)가 있으면 거절한다.
+ * ⚠ 스킬 폴더는 `.sessions/plugins/<조직>/<앱>/<해시>/` 에 쓰고, 로드하기 전마다 버전의 텍스트와 비교해 다르면 다시 짓는다. SDK 에는 `skipMcpDiscovery` 로 넘긴다. MCP 연결은 커널이
+ *    지금처럼 `mcpServers` 로 로드하고, 패키지의 `mcp.json` 은 SDK 가 읽지 않는다.
  */
 export const ZIP_LIMIT = 5 * 1024 * 1024;
 
 const ENTRY_LIMIT = 500;
 
-/** 항목 하나를 풀어 둘 수 있는 바이트. 로고와 글 파일 하나에 넉넉한 크기다 */
+/** 항목 하나를 풀어 둘 수 있는 바이트. 로고와 텍스트 파일 하나에 넉넉한 크기다 */
 export const ENTRY_EXPANDED_LIMIT = 4 * 1024 * 1024;
 
 /** ZIP 하나를 풀어 둘 수 있는 바이트의 합 */
@@ -53,11 +53,11 @@ export type UnzipResult =
     | { readonly ok: false; readonly reason: string };
 
 /**
- * ZIP 을 풀어 글 파일만 꺼낸다. 그림 같은 다른 파일은 이름만 빈 글로 둔다.
+ * ZIP 을 풀어 텍스트 파일만 꺼낸다. 그림 같은 다른 파일은 이름만 빈 텍스트로 둔다.
  *
  * ⚠ **푸는 동안 바이트를 센다.** 압축한 크기(5MB)만 보면 잘 줄어드는 ZIP 하나가 수 GB 로 부풀어 서버의 메모리를 다 쓴다. 항목마다
- *    `ENTRY_EXPANDED_LIMIT`, 모두 합쳐 `TOTAL_EXPANDED_LIMIT` 를 넘는 순간 멈추고 거절한다. 머리의 크기(`originalSize`)는 앱이 적는 값이라 믿지 않는다.
- * ⚠ 글 · 그림이 아닌 항목은 풀지 않고 이름만 둔다. 항목 수도 푸는 동안 센다.
+ *    `ENTRY_EXPANDED_LIMIT`, 모두 합쳐 `TOTAL_EXPANDED_LIMIT` 를 넘는 순간 멈추고 거절한다. 헤더의 크기(`originalSize`)는 앱이 적는 값이라 믿지 않는다.
+ * ⚠ 텍스트 · 그림이 아닌 항목은 풀지 않고 이름만 둔다. 항목 수도 푸는 동안 센다.
  */
 export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 {
@@ -66,7 +66,7 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
         return { ok: false, reason: "ZIP이 너무 커요. 5MB 이하로 업로드해 주세요." };
     }
 
-    // ⚠ 흐름으로 푸는 쪽은 ZIP 이 아닌 바이트를 빈 묶음으로 읽는다. 머리(`PK`)부터 본다
+    // ⚠ 흐름으로 푸는 쪽은 ZIP 이 아닌 바이트를 빈 패키지로 읽는다. 헤더(`PK`)부터 본다
     if (bytes[0] !== 0x50 || bytes[1] !== 0x4b)
     {
         return { ok: false, reason: "ZIP 을 풀지 못했어요." };
@@ -174,7 +174,7 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 };
 
 /**
- * 묶음이 가리키는 로고를 버전에 담을 모양으로 읽는다. ZIP 이 폴더 하나로 감싸여 있으면 그 폴더 아래에서도 찾는다(`normalizePaths` 와 같다).
+ * 패키지가 가리키는 로고를 버전에 담을 모양으로 읽는다. ZIP 이 폴더 하나로 감싸여 있으면 그 폴더 아래에서도 찾는다(`normalizePaths` 와 같다).
  * 가리키지 않았으면 로고 없이 간다.
  */
 const bundleLogo = (path: string | undefined, unzipped: Extract<UnzipResult, { ok: true }>): { readonly ok: true; readonly logo?: BundleLogo } | { readonly ok: false; readonly issue: string } =>
@@ -202,7 +202,7 @@ export type UploadResult =
     | { readonly ok: false; readonly status: 400 | 403 | 409; readonly reason: string; readonly issues?: ReadonlyArray<string> };
 
 /**
- * 묶음 하나를 올린다. 프로필이 있어야 하고, 앱 번호가 다른 개발자의 묶음이면 409 다. 묶음의 서버 주소로 등록한 커넥터를 찾아 버전에 잇는다.
+ * 패키지 하나를 올린다. 프로필이 있어야 하고, 앱 번호가 다른 개발자의 패키지이면 409 다. 패키지의 서버 주소로 등록한 커넥터를 찾아 버전에 잇는다.
  */
 export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now: Date = new Date()): Promise<UploadResult> =>
 {
@@ -271,7 +271,7 @@ export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now:
     return { ok: true, bundle: saved.bundle, version: added.version, created: added.created };
 };
 
-/** 버전으로 지은 매니페스트. 이은 커넥터에 웹훅 주소는 아직 없어 웹훅은 싣지 않는다 */
+/** 버전으로 지은 매니페스트. 이은 커넥터에 웹훅 주소는 아직 없어 웹훅은 넣지 않는다 */
 export const versionManifest = (version: AppVersion): AppManifest => bundleManifest(version.read);
 
 export type VersionInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
@@ -310,7 +310,7 @@ export interface SkillPlugin
 }
 
 /**
- * 버전의 스킬을 플러그인 폴더로 쓴다. 버전은 바뀌지 않지만 폴더는 싣기 전마다 버전의 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29).
+ * 버전의 스킬을 플러그인 폴더로 쓴다. 버전은 바뀌지 않지만 폴더는 로드하기 전마다 버전의 텍스트와 비교하고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29).
  * 짓지 못하면 `undefined` 다
  */
 const writePlugin = (root: string, tenantId: string, version: AppVersion): string | undefined =>
@@ -325,7 +325,7 @@ const writePlugin = (root: string, tenantId: string, version: AppVersion): strin
     return ensurePlugin(dir, files) ? dir : undefined;
 };
 
-/** 턴에 실을 설치한 앱의 스킬. 플러그인 폴더와, 그 폴더가 실은 스킬의 SDK 이름(`<앱 번호>:<스킬 이름>`)이다 */
+/** 턴에 로드할 설치한 앱의 스킬. 플러그인 폴더와, 그 폴더가 로드한 스킬의 SDK 이름(`<앱 번호>:<스킬 이름>`)이다 */
 export interface AppSkills
 {
     readonly plugins: ReadonlyArray<SkillPlugin>;
@@ -333,7 +333,7 @@ export interface AppSkills
 }
 
 /**
- * 설치한 앱 가운데 스토어의 버전이나 써 보는 버전으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 버전은 싣지 않는다.
+ * 설치한 앱 가운데 스토어의 버전이나 써 보는 버전으로 설치한 앱의 스킬을 SDK 의 플러그인으로 로드한다. 스킬이 없는 버전은 로드하지 않는다.
  *
  * ⚠ 플러그인의 이름이 앱 번호라서 SDK 는 버전의 스킬을 `<앱 번호>:<스킬 이름>` 으로 호출한다. 정의의 `custom` 스킬이 이 이름을 가리킨다(`skillFilter`).
  */
@@ -360,7 +360,7 @@ export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: Ker
     return { plugins, names };
 };
 
-/** 개발자의 묶음 하나와 그 버전들 · 제출 · 스토어의 목록 */
+/** 개발자의 패키지 하나와 그 버전들 · 제출 · 스토어의 목록 */
 export interface DevBundle
 {
     readonly bundle: AppBundle;
@@ -368,7 +368,7 @@ export interface DevBundle
     readonly listing?: { readonly slug: string; readonly versionId: string; readonly approvedTools?: ReadonlyArray<string> };
 }
 
-/** 호출한 사람의 묶음들. 버전은 최근 것이 앞이고 스킬의 본문은 싣지 않는다 */
+/** 호출한 사람의 패키지들. 버전은 최근 것이 앞이고 스킬의 본문은 넣지 않는다 */
 export const myBundles = async (config: KernelConfig): Promise<ReadonlyArray<DevBundle>> =>
 {
     const publisher = await myPublisher(config);

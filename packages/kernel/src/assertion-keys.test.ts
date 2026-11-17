@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { assertionKeys, signJwt } from "./assertion-keys";
 
 /**
- * 채널의 신원 증서에 서명하는 키. 앱의 인가 서버는 우리 창의 JWKS 로 증서를 확인한다.
+ * 채널의 신원 증서에 서명하는 키. 앱의 인가 서버는 우리 셸의 JWKS 로 증서를 확인한다.
  */
 const root = mkdtempSync(join(tmpdir(), "kernel-assertion-keys-"));
 const pemOf = (): string => generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -17,7 +17,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("증서의 키", () =>
 {
-    it("서명한 증서는 JWKS 의 같은 번호의 키로 확인되고, 머리는 ES256 과 키 번호다", () =>
+    it("서명한 증서는 JWKS 의 같은 번호의 키로 확인되고, 헤더는 ES256 과 키 번호다", () =>
     {
         const keys = assertionKeys(root, { KERNEL_ASSERTION_KEY: pemOf() });
 
@@ -37,7 +37,7 @@ describe("증서의 키", () =>
         expect(JSON.stringify(keys.jwks)).not.toContain("\"d\"");
     });
 
-    it("base64 로 적은 PEM 도 읽고, 앞선 키는 JWKS 에만 싣는다", () =>
+    it("base64 로 적은 PEM 도 읽고, 앞선 키는 JWKS 에만 담는다", () =>
     {
         const current = pemOf();
         const previous = pemOf();

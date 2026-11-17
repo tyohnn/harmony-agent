@@ -94,7 +94,7 @@ describe("도구 권한: 고치기", () =>
         expect((await toolFilterOf({ id: APP }, member))?.("delete_page")).toBe(false);
     });
 
-    it("정책을 삭제하는 길은 소유자가 정하지 않음으로 되돌리는 것뿐이다", async () =>
+    it("정책을 삭제하는 경로는 소유자가 정하지 않음으로 되돌리는 것뿐이다", async () =>
     {
         await changeToolPermissions(APP, [{ tool: "delete_page", policy: "block" }], owner, NOW);
         await removeApp(APP, owner);
@@ -114,7 +114,7 @@ describe("도구 권한: 고치기", () =>
     });
 });
 
-describe("도구 권한: 세션에 싣기", () =>
+describe("도구 권한: 세션에 로드하기", () =>
 {
     it("정한 것이 없으면 지금처럼 읽기 도구만 묻지 않는다", () =>
     {

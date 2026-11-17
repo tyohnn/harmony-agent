@@ -8,15 +8,15 @@ import { type KernelConfig } from "./config";
 import { readSpaceFile, textOf } from "./drive-bytes";
 
 /**
- * 팀 템플릿(11단계). 팀을 뽑아 초안을 만들고(`exportTeam`), 버전으로 저장하고(`saveTemplate`), 두 버전을 견준다.
+ * 팀 템플릿(11단계). 팀을 뽑아 초안을 만들고(`exportTeam`), 버전으로 저장하고(`saveTemplate`), 두 버전을 비교한다.
  * 다른 조직에 넣는 일과 템플릿으로 프로젝트를 여는 일은 `template-inject.ts` 가 한다.
  *
  * ⚠ **뽑은 초안에는 일하는 방식만 담는다.** 팀원의 정의(배포가 고정한 버전, 고정하지 않았으면 지금 버전) · 팀장 · 배포의 일정과 첫 메시지 ·
  *    지금 팀 공간의 파일 · 팀의 목적이다. 목적이 빈 팀의 초안에는 목적 칸을 두지 않는다. 기억 · 프로젝트 공간의 파일 · 대화는 담지 않는다.
- * ⚠ 초안의 채울 칸 · 승인 자리 · 필요한 앱 · 프로젝트 템플릿은 비어 있다. 만든 사람이 채운 뒤 저장한다. 템플릿을 넣어 만든 팀이면
- *    그 팀이 실행되는 템플릿의 앱 · 승인 자리 · 프로젝트 템플릿을 그대로 담는다. 값은 이미 채워져 있으므로 채울 칸은 담지 않는다.
+ * ⚠ 초안의 채울 칸 · 승인 지점 · 필요한 앱 · 프로젝트 템플릿은 비어 있다. 만든 사람이 채운 뒤 저장한다. 템플릿을 넣어 만든 팀이면
+ *    그 팀이 실행되는 템플릿의 앱 · 승인 지점 · 프로젝트 템플릿을 그대로 담는다. 값은 이미 채워져 있으므로 채울 칸은 담지 않는다.
  * ⚠ 팀원의 키는 배포의 이름이다. 이름이 겹치면 뒤에 번호를 붙인다. 템플릿을 넣어 만든 팀이면 넣을 때의 키를 그대로 쓴다.
- * ⚠ 누가 뽑고 저장할 수 있는지는 아직 판정하지 않는다. 팀의 관리 동작과 같이 창의 사람이 호출한다.
+ * ⚠ 누가 뽑고 저장할 수 있는지는 아직 판정하지 않는다. 팀의 관리 동작과 같이 셸의 사람이 호출한다.
  */
 export type { TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "@os-playground/agents";
 
@@ -101,7 +101,7 @@ const keysOf = (deployments: ReadonlyArray<Instance>, link: TeamTemplate | undef
     return keys;
 };
 
-/** 팀 공간의 지금 글 파일. 경로 차례다. 템플릿의 프레임은 글이라 그림 · PDF 같은 글이 아닌 파일은 담지 않는다 */
+/** 팀 공간의 지금 텍스트 파일. 경로 차례다. 템플릿의 프레임은 텍스트라 그림 · PDF 같은 텍스트가 아닌 파일은 담지 않는다 */
 const spaceFiles = async (teamId: string, config: KernelConfig): Promise<Template["space"]> =>
 {
     const space = await config.store.getSpace(config.tenantId, { kind: "team", teamId });
@@ -119,7 +119,7 @@ const spaceFiles = async (teamId: string, config: KernelConfig): Promise<Templat
 /**
  * 팀을 뽑아 템플릿 초안을 만든다. 없는 팀이거나 호출하는 쪽이 볼 수 없는 팀(비공개 팀의 바깥 사람)이면 `undefined` 다.
  *
- * ⚠ 초안에는 팀 공간(드라이브)의 글 파일이 실린다. 팀 채널을 볼 수 없는 사람이 뽑으면 그 파일이 새 템플릿으로 새어 나간다.
+ * ⚠ 초안에는 팀 공간(드라이브)의 텍스트 파일이 담긴다. 팀 채널을 볼 수 없는 사람이 뽑으면 그 파일이 새 템플릿으로 새어 나간다.
  *
  * ⚠ 보관한 배포는 담지 않는다. 더 일하지 않는 팀원이다.
  */

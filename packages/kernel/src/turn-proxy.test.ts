@@ -11,7 +11,7 @@ import { answerProxy, directModelEnv, modelUpstream, openProxy, PROXY_TOKEN_ENV,
 
 /**
  * 대리 창구(실행 구조 C-5). 실행기에는 짧은 키만 가고, 비밀은 서버가 붙여 위로 보낸다. 위 서버는 가짜 `fetch` 로 갈음하고 모델은 호출하지 않는다.
- * 턴은 DB 에 봉인한 글로 적는다(2026-11-07). 창구는 DB 에서 턴을 읽어 풀므로, 연 프로세스가 아니어도 답한다.
+ * 턴은 DB 에 봉인한 문자열로 적는다(2026-11-07). 창구는 DB 에서 턴을 읽어 풀므로, 연 프로세스가 아니어도 답한다.
  */
 // ⚠ 서버 밖으로 나가는 길(`egress.ts`)은 DNS 를 풀므로 갈음한다. 어떤 옵션으로 호출했는지는 가짜 `fetch` 의 호출에 남는다
 vi.mock("./egress", () => ({ guardedFetch: ((url, init) => globalThis.fetch(url, init)) satisfies FetchLike }));
@@ -67,7 +67,7 @@ describe("대리 열고 닫기", () =>
         await opened.release();
     });
 
-    it("머리가 있던 앱 서버만 창구 뒤로 옮기고, 머리에는 키 자리만 적는다. 머리가 없던 서버는 그대로다", async () =>
+    it("헤더가 있던 앱 서버만 창구 뒤로 옮기고, 헤더에는 키 플레이스홀더만 적는다. 헤더가 없던 서버는 그대로다", async () =>
     {
         const opened = await open();
 
@@ -80,7 +80,7 @@ describe("대리 열고 닫기", () =>
         await opened.release();
     });
 
-    it("모델의 키가 하나도 없으면 모델의 길은 싣지 않는다", async () =>
+    it("모델의 키가 하나도 없으면 모델 경로는 넣지 않는다", async () =>
     {
         const opened = await openProxy({ sessionId: sessions.s1, sdkEnv: {}, servers: {} }, config);
 
@@ -116,7 +116,7 @@ describe("키 확인", () =>
 
 describe("DB 의 턴", () =>
 {
-    it("DB 에는 위 서버의 비밀이 봉인한 글로만 남는다", async () =>
+    it("DB 에는 위 서버의 비밀이 봉인한 문자열로만 남는다", async () =>
     {
         const opened = await open();
         const turnId = (await proxyTurnOf(sessions.s1, `Bearer ${tokenOf(opened)}`, desk))?.turnId ?? "";
@@ -129,7 +129,7 @@ describe("DB 의 턴", () =>
         await opened.release();
     });
 
-    it("봉인한 글을 다른 턴의 줄로 옮겨 적어도 그 턴의 키로는 풀리지 않는다", async () =>
+    it("봉인한 문자열을 다른 턴의 줄로 옮겨 적어도 그 턴의 키로는 풀리지 않는다", async () =>
     {
         const opened = await open();
         const turnId = (await proxyTurnOf(sessions.s1, `Bearer ${tokenOf(opened)}`, desk))?.turnId ?? "";
@@ -207,7 +207,7 @@ describe("모델 호출", () =>
         await opened.release();
     });
 
-    it("허용한 머리만 위로 보내고 넘겨주기는 따라가지 않는다", async () =>
+    it("허용한 헤더만 위로 보내고 넘겨주기는 따라가지 않는다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();
@@ -227,7 +227,7 @@ describe("모델 호출", () =>
         await opened.release();
     });
 
-    it("위 서버의 다른 자리를 호출하는 길 조각은 거절한다", async () =>
+    it("위 서버의 다른 곳을 호출하는 경로 조각은 거절한다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();
@@ -238,7 +238,7 @@ describe("모델 호출", () =>
         await opened.release();
     });
 
-    it("위 서버에 닿지 못하면 502 로 답하고 비밀은 싣지 않는다", async () =>
+    it("위 서버에 닿지 못하면 502 로 답하고 비밀은 담지 않는다", async () =>
     {
         vi.spyOn(console, "error").mockImplementation(() => undefined);
         vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("sk-real-key 로 연결 실패"));
@@ -268,7 +268,7 @@ describe("앱 서버 호출", () =>
         await opened.release();
     });
 
-    it("이 턴에 없는 앱이나 모델의 길이 없는 턴은 404 다", async () =>
+    it("이 턴에 없는 앱이나 모델 경로가 없는 턴은 404 다", async () =>
     {
         const { calls } = upstream();
         const opened = await open();

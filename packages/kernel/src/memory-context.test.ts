@@ -13,8 +13,8 @@ import { addTeamMember, createTeam } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 세션에 넣는 메모리(2026-11-06). 커널이 턴 앞에 자리마다의 `memory/MEMORY.md` 와 다른 메모리 파일의 목록을 DB 에서 읽는다. 채널의 대화는 브리핑에,
- * 채널에 서지 않은 대화(DM · 배포의 실행)는 시스템 프롬프트에 싣는다. 옛 기억(`os.memory`)은 처음 읽을 때 메모리 공간으로 옮긴다.
+ * 세션에 넣는 메모리(2026-11-06). 커널이 턴 앞에 범위마다의 `memory/MEMORY.md` 와 다른 메모리 파일의 목록을 DB 에서 읽는다. 채널의 대화는 브리핑에,
+ * 채널에 서지 않은 대화(DM · 배포의 실행)는 시스템 프롬프트에 담는다. 옛 기억(`os.memory`)은 처음 읽을 때 메모리 공간으로 옮긴다.
  *
  * 배포 카피는 마케팅 팀(공개)의 팀원이다. 민지는 조직의 구성원이다.
  */
@@ -56,7 +56,7 @@ beforeAll(async () =>
 
 describe("세션에 넣는 메모리", () =>
 {
-    it("DM 의 시스템 프롬프트에는 안내와 함께 에이전트 → 그 DM 의 MEMORY.md 와 목록이 실린다", async () =>
+    it("DM 의 시스템 프롬프트에는 안내와 함께 에이전트 → 그 DM 의 MEMORY.md 와 목록이 담긴다", async () =>
     {
         const minji = { type: "user_actor", userId: cast.minji } as const;
 
@@ -71,7 +71,7 @@ describe("세션에 넣는 메모리", () =>
         expect(prompt.indexOf("표는 마크다운")).toBeLessThan(prompt.indexOf("민지는 짧은 답을 좋아한다"));
     });
 
-    it("다른 사람의 DM 에는 그 DM 의 메모리가 실리지 않는다", async () =>
+    it("다른 사람의 DM 에는 그 DM 의 메모리가 담기지 않는다", async () =>
     {
         const prompt = await memoryPrompt(await sessionOf({ openedBy: LOCAL_USER.id }), cast.copy, config) ?? "";
 
@@ -79,7 +79,7 @@ describe("세션에 넣는 메모리", () =>
         expect(prompt).toContain("- 표는 마크다운으로 만든다");
     });
 
-    it("채널의 대화는 시스템 프롬프트에 안내만 싣는다. 메모리는 브리핑에 실린다", async () =>
+    it("채널의 대화는 시스템 프롬프트에 안내만 담는다. 메모리는 브리핑에 담긴다", async () =>
     {
         const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "team", teamId: cast.marketing }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" });
         const prompt = await memoryPrompt(await sessionOf({ threadId: root?.id ?? "" }), cast.copy, config) ?? "";

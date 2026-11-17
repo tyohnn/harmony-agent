@@ -35,7 +35,7 @@ import { challengeToken, ensureCatalog, myPublisher } from "./connectors";
  *
  * ⚠ API 키는 금고에 `token` 종류로 봉인하고 커널 밖으로 내지 않는다. 화면 · 모델에 가는 것은 `Authorization` 값뿐이다(`bearerFor`).
  */
-/** 스토어의 커넥터 한 줄. 이 조직에 설치했는지와, 호출한 사람의 커넥터인지 함께 싣는다 */
+/** 스토어의 커넥터 한 줄. 이 조직에 설치했는지와, 호출한 사람의 커넥터인지 함께 담는다 */
 export interface StoreConnector
 {
     readonly connector: Connector;
@@ -63,7 +63,7 @@ const storeRow = async (connector: Connector, config: KernelConfig, publisher: P
 };
 
 /**
- * 스토어의 커넥터 탭. 운영 카탈로그와 호출한 사람이 등록한 커넥터다. 다른 개발자의 커넥터는 묶음으로 제출해 게시해야 스토어에 선다(7c-3 · 7c-4).
+ * 스토어의 커넥터 탭. 운영 카탈로그와 호출한 사람이 등록한 커넥터다. 다른 개발자의 커넥터는 패키지로 제출해 게시해야 스토어에 선다(7c-3 · 7c-4).
  */
 export const storeConnectors = async (config: KernelConfig): Promise<ReadonlyArray<StoreConnector>> =>
 {
@@ -128,7 +128,7 @@ export interface ConnectorInstallInput
  * ⚠ 연결 이름(`label`)이 없으면 앱 번호는 슬러그이고, 그 커넥터의 첫 연결을 세우거나 고친다. 같은 번호의 다른 앱이 있으면 덮지 않고 409 다.
  *    사람이 먼저 삭제해야 한다(다른 서버의 앱을 모르고 바꾸지 않게 한다).
  * ⚠ 연결 이름이 있으면 연결을 하나 더 세운다(2026-11-06). 슬러그가 비어 있으면 슬러그를, 아니면 `<슬러그>-<무작위 4자>` 를 앱 번호로 쓴다
- *    (`newConnectionId`). 같은 커넥터에 같은 이름의 연결이 있으면 409 다. 앱 번호에는 뜻을 싣지 않고, 이름은 앱 이름과 출처에만 둔다.
+ *    (`newConnectionId`). 같은 커넥터에 같은 이름의 연결이 있으면 409 다. 앱 번호에는 뜻을 담지 않고, 이름은 앱 이름과 출처에만 둔다.
  */
 export const installConnector = async (slug: string, input: ConnectorInstallInput, config: KernelConfig, now: Date = new Date(), draw?: () => string): Promise<ConnectorInstall> =>
 {
@@ -280,7 +280,7 @@ export const saveAppKey = async (appId: string, key: unknown, config: KernelConf
 };
 
 /**
- * 운영 커넥터로 설치한 앱의 클라이언트 비밀. 미리 받은 번호로 연결할 때 토큰 교환에 싣는다(깃허브 · 허브스팟처럼 비밀이 드는 인가 서버).
+ * 운영 커넥터로 설치한 앱의 클라이언트 비밀. 미리 받은 번호로 연결할 때 토큰 교환에 담는다(깃허브 · 허브스팟처럼 비밀이 드는 인가 서버).
  *
  * ⚠ 개발자의 커넥터와 사설 앱은 비밀을 쓰지 못한다. 매니페스트가 환경 변수의 이름을 선택하게 두면 서버의 다른 비밀이 남의 인가 서버로 나간다.
  */

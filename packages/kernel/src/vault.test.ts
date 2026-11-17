@@ -20,7 +20,7 @@ afterAll(() =>
 
 describe("금고의 봉인", () =>
 {
-    it("봉인한 글은 같은 키 · 같은 문맥으로만 풀리고, 같은 글도 봉인할 때마다 다르다", () =>
+    it("봉인한 문자열은 같은 키 · 같은 문맥으로만 풀리고, 같은 문자열도 봉인할 때마다 다르다", () =>
     {
         const sealed = seal(KEY, "{\"accessToken\":\"at_1\"}", "t/a/tokens");
 
@@ -30,7 +30,7 @@ describe("금고의 봉인", () =>
         expect(seal(KEY, "{\"accessToken\":\"at_1\"}", "t/a/tokens")).not.toBe(sealed);
     });
 
-    it("다른 키 · 다른 문맥(다른 앱의 줄로 옮겨 적은 글) · 고친 글은 풀리지 않는다", () =>
+    it("다른 키 · 다른 문맥(다른 앱의 줄로 옮겨 적은 문자열) · 고친 문자열은 풀리지 않는다", () =>
     {
         const sealed = seal(KEY, "비밀", "t/a/tokens");
         const [version, id, iv, body] = sealed.split(".");
@@ -46,7 +46,7 @@ describe("금고의 봉인", () =>
         expect(unseal([KEY], "v2.x.y.z", "t/a/tokens")).toBeUndefined();
     });
 
-    it("봉인한 글의 키 표지로 키를 선택해 풀어, 앞선 키로 봉인한 글도 키 꾸러미에 그 키가 있으면 풀린다", () =>
+    it("봉인한 문자열의 키 표지로 키를 선택해 풀어, 앞선 키로 봉인한 문자열도 키 꾸러미에 그 키가 있으면 풀린다", () =>
     {
         const old = seal(OTHER, "지난 토큰", "t/a/tokens");
         const fresh = seal(KEY, "새 토큰", "t/a/tokens");

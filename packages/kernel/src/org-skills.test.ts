@@ -61,7 +61,7 @@ describe("스킬 만들기", () =>
         expect(made.ok && made.value.skill.createdBy).toBe(me.principal.kind === "person" ? me.principal.userId : "");
     });
 
-    it("글이 서지 않으면 스킬도 세우지 않고 이유를 해요체로 답한다", async () =>
+    it("내용이 유효하지 않으면 스킬도 세우지 않고 이유를 해요체로 답한다", async () =>
     {
         expect(await createOrgSkill("korean-commit", "그냥 글", me)).toEqual({ ok: false, reason: "SKILL.md 맨 앞에 name 과 description 을 적어 주세요.", status: 400 });
         expect(await createOrgSkill("Bad", body("Bad"), me)).toMatchObject({ ok: false, status: 400 });
@@ -79,7 +79,7 @@ describe("스킬 만들기", () =>
         expect(await createOrgSkill("korean-commit", body("korean-commit"), me)).toMatchObject({ ok: false, status: 409 });
     });
 
-    it("사람 없이 실행되는 길은 스킬을 만들지 못한다", async () =>
+    it("사람 없이 실행되는 경로는 스킬을 만들지 못한다", async () =>
     {
         const system = kernelFor(me.tenantId, { kind: "system", via: "schedule" }, me);
 
@@ -107,7 +107,7 @@ describe("버전", () =>
         expect((await listOrgSkills(me))[0]).toMatchObject({ current: 2, description: "새 설명", pending: 0 });
     });
 
-    it("스킬을 만든 사람도 조직 소유자도 아닌 사람은 버전을 올리지 못한다. 승인을 건너뛰는 길을 두지 않는다", async () =>
+    it("스킬을 만든 사람도 조직 소유자도 아닌 사람은 버전을 올리지 못한다. 승인을 건너뛰는 경로를 두지 않는다", async () =>
     {
         const id = await created();
 
@@ -115,7 +115,7 @@ describe("버전", () =>
         expect((await listOrgSkills(me))[0]).toMatchObject({ current: 1 });
     });
 
-    it("스킬의 name 과 다른 글은 버전으로 받지 않는다", async () =>
+    it("스킬의 name 과 다른 텍스트는 버전으로 받지 않는다", async () =>
     {
         const id = await created();
 

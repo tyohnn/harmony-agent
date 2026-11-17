@@ -152,7 +152,7 @@ describe("DM 에서 여는 스레드", () =>
         expect(await dmThreadsOf(dm, config)).toEqual([]);
     });
 
-    it("DM 의 코디네이터가 채널과 맡을 이를 주면 DM 을 연 사람에게 물을 자리이고, 허락한 호출만 그 채널에 「@팀원 제목」을 남기고 맡긴다 — DM 에서 받은 일을 팀에 넘기는 길이다", async () =>
+    it("DM 의 코디네이터가 채널과 맡을 이를 주면 DM 을 연 사람에게 물을 곳이고, 허락한 호출만 그 채널에 「@팀원 제목」을 남기고 맡긴다 — DM 에서 받은 일을 팀에 넘기는 길이다", async () =>
     {
         const started = await sendToDm(cast.lead, { text: "안녕" }, config);
         const dm = typeof started === "object" ? started.id : "";

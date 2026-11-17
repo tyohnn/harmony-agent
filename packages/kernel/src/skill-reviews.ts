@@ -8,8 +8,8 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  * 스킬 버전의 점검(2026-11-07, 사람의 결정). 시계가 점검을 기다리는 버전을 꺼내 리뷰어에게 읽히고, 결과를 버전에 적는다.
  *
  * ⚠ **에이전트가 낸 제안은 점검을 지나면 곧바로 선다.** 걸리거나 다 읽지 못하면 제안으로 남아 사람이 정한다. 사람이 올린 버전은 경고만 받는다(`reviewOutcome`).
- * ⚠ **다 읽지 못한 버전은 모델을 호출하지 않는다.** 바이너리가 있거나 글이 한도를 넘거나 바이트를 찾지 못하면 곧바로 `unreadable` 로 적는다.
- * ⚠ **이름만 그림인 파일은 읽지 못한 파일이다.** 그림은 글로 읽지 않으므로 머리 바이트가 그 형식인지 본다(`looksLike`). 스크립트를 `.png` 로 숨기지 못하게 한다.
+ * ⚠ **다 읽지 못한 버전은 모델을 호출하지 않는다.** 바이너리가 있거나 텍스트가 한도를 넘거나 바이트를 찾지 못하면 곧바로 `unreadable` 로 적는다.
+ * ⚠ **이름만 그림인 파일은 읽지 못한 파일이다.** 그림은 텍스트로 읽지 않으므로 헤더 바이트가 그 형식인지 본다(`looksLike`). 스크립트를 `.png` 로 숨기지 못하게 한다.
  * ⚠ 모델에 닿지 못하면(`ModelUnavailableError`) 적지 않고 다음 시계에 다시 한다. 모델이 꼴이 틀린 답을 내면 다시 해도 같으니 `unreadable` 로 적어
  *    사람에게 넘긴다. 같은 버전을 되풀이해 호출하며 턴을 막지 않게 한다. 조직마다 한 번에 `REVIEW_BATCH` 개까지만 본다.
  * ⚠ 녹화 재생 · 테스트에서는 리뷰어가 없어 실행되지 않는다. 그때 에이전트의 제안은 지금처럼 사람이 정한다.
@@ -36,7 +36,7 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 
 const startsWith = (bytes: Uint8Array, head: ReadonlyArray<number>, offset = 0): boolean => head.every((byte, index) => bytes[offset + index] === byte);
 
-/** 머리 바이트가 그 그림 형식인가 */
+/** 헤더 바이트가 그 그림 형식인가 */
 const looksLike = (mediaType: string, bytes: Uint8Array): boolean =>
 {
     switch (mediaType)
@@ -57,10 +57,10 @@ const looksLike = (mediaType: string, bytes: Uint8Array): boolean =>
 };
 
 /**
- * 바이트 전체가 UTF-8 글로 읽히는가. 진짜 그림은 머리 뒤에 UTF-8 로 읽히지 않는 바이트가 꼭 섞인다.
+ * 바이트 전체가 UTF-8 텍스트로 읽히는가. 진짜 그림은 헤더 뒤에 UTF-8 로 읽히지 않는 바이트가 꼭 섞인다.
  *
- * ⚠ 머리 바이트만으로는 그림이라 믿지 않는다(Vercel 보안 리뷰 #31). 에이전트는 `skill.propose` 로 UTF-8 글만 올리므로 `GIF8` 로 시작하는 글을
- *    `.gif` 로 내면 머리는 맞는다. 그 뒤의 지시문을 리뷰어가 읽지 못한 채 버전 전체가 통과하던 것을 막는다.
+ * ⚠ 헤더 바이트만으로는 그림이라 믿지 않는다(Vercel 보안 리뷰 #31). 에이전트는 `skill.propose` 로 UTF-8 텍스트만 올리므로 `GIF8` 로 시작하는 텍스트를
+ *    `.gif` 로 내면 헤더는 맞는다. 그 뒤의 지시문을 리뷰어가 읽지 못한 채 버전 전체가 통과하던 것을 막는다.
  */
 const readsAsText = (bytes: Uint8Array): boolean =>
 {
@@ -76,7 +76,7 @@ const readsAsText = (bytes: Uint8Array): boolean =>
     }
 };
 
-/** 그림이라 적힌 파일 가운데 머리 바이트가 맞지 않거나, 바이트를 찾지 못했거나, 통째로 글로 읽히는 것은 형식을 모르는 파일로 실행한다 */
+/** 그림이라 적힌 파일 가운데 헤더 바이트가 맞지 않거나, 바이트를 찾지 못했거나, 통째로 텍스트로 읽히는 것은 형식을 모르는 파일로 실행한다 */
 const checkedImages = async (version: SkillVersion, files: ReadonlyArray<SkillFile>, images: ReadonlySet<string>, config: KernelConfig): Promise<ReadonlyArray<SkillFile>> =>
     Promise.all(files.map(async (file) =>
     {
@@ -90,7 +90,7 @@ const checkedImages = async (version: SkillVersion, files: ReadonlyArray<SkillFi
         return read !== undefined && looksLike(file.mediaType, read.bytes) && !readsAsText(read.bytes) ? file : { ...file, mediaType: "application/octet-stream" };
     }));
 
-/** 리뷰어가 읽을 글. 하나라도 읽지 못하면 `undefined` 다 */
+/** 리뷰어가 읽을 텍스트. 하나라도 읽지 못하면 `undefined` 다 */
 const textsOf = async (version: SkillVersion, paths: ReadonlyArray<string>, config: KernelConfig): Promise<ReadonlyArray<{ readonly path: string; readonly text: string }> | undefined> =>
 {
     const texts: Array<{ readonly path: string; readonly text: string }> = [];

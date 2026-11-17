@@ -21,7 +21,7 @@ import type { CompileOutcome, Compiler, ReadPlace } from "./memory-compiler";
  * 날것을 잡고 묶는 흐름은 `memory-compile.ts` 다.
  */
 
-/** 새로 쓴 파일을 MEMORY.md 에 잇는 줄. 이미 가리키는 이름은 빼고, 글 끝에 붙인 글을 돌려준다. 붙일 줄이 없으면 `undefined` 다 */
+/** 새로 쓴 파일을 MEMORY.md 에 잇는 줄. 이미 가리키는 이름은 빼고, 텍스트 끝에 붙인 텍스트를 돌려준다. 붙일 줄이 없으면 `undefined` 다 */
 const withLinks = (text: string, fresh: ReadonlyArray<FilePlan>): string | undefined =>
 {
     const linked = memoryLinks(text);
@@ -36,7 +36,7 @@ const withLinks = (text: string, fresh: ReadonlyArray<FilePlan>): string | undef
  */
 const linkIndex = async (place: MemoryPlace, fresh: ReadonlyArray<FilePlan>, by: DriveCaller, config: KernelConfig, now: Date): Promise<void> =>
 {
-    // ⚠ 팀 · 프로젝트의 MEMORY.md 에는 잇지 않는다. 그 채널의 코디네이터가 고치는 자리다. (에이전트 공간은 정리기가 아예 쓰지 않는다)
+    // ⚠ 팀 · 프로젝트의 MEMORY.md 에는 잇지 않는다. 그 채널의 코디네이터가 고치는 몫이다. (에이전트 공간은 정리기가 아예 쓰지 않는다)
     if (place.kind !== "dm" || fresh.length === 0)
     {
         return;
@@ -51,7 +51,7 @@ const linkIndex = async (place: MemoryPlace, fresh: ReadonlyArray<FilePlan>, by:
     }
 };
 
-/** 고쳐 쓴 것 하나. 충돌이면 표시만 하고, 아니면 쓸 글과 (이름을 지었으면 바뀐) 계획이다 */
+/** 고쳐 쓴 것 하나. 충돌이면 표시만 하고, 아니면 쓸 텍스트와 (이름을 지었으면 바뀐) 계획이다 */
 type Drafted =
     | { readonly kind: "write"; readonly plan: FilePlan; readonly content: string; readonly baseVersion: number }
     | { readonly kind: "contested"; readonly path: string }
@@ -65,9 +65,9 @@ export interface SourcedFact
 }
 
 /**
- * 충돌을 낸 날것(2026-11-12). 모델이 돌려준 주장 글이 사실 하나와 같으면 그 사실의 날것이고, 아니면 그 파일의 주장을 낸 날것이 하나뿐일 때 그 날것이다.
- * ⚠ 둘 다 아니면(글이 다르고 그 파일에 날것이 여럿) 어느 날것의 주장인지 알 수 없어 묶음의 첫 날것으로 적는다. 그 버전의 출처(`alsoCaptureIds`)에는 모두 남는다.
- * `sourced` 는 비지 않는다(사실이 없는 묶음은 `writeFacts` 를 호출하지 않는다)
+ * 충돌을 낸 날것(2026-11-12). 모델이 돌려준 주장 텍스트가 사실 하나와 같으면 그 사실의 날것이고, 아니면 그 파일의 주장을 낸 날것이 하나뿐일 때 그 날것이다.
+ * ⚠ 둘 다 아니면(텍스트가 다르고 그 파일에 날것이 여럿) 어느 날것의 주장인지 알 수 없어 그룹의 첫 날것으로 적는다. 그 버전의 출처(`alsoCaptureIds`)에는 모두 남는다.
+ * `sourced` 는 비지 않는다(사실이 없는 그룹은 `writeFacts` 를 호출하지 않는다)
  */
 const originOf = (sourced: ReadonlyArray<SourcedFact>, claim: string, claims: ReadonlyArray<string>): string =>
 {
@@ -79,8 +79,8 @@ const originOf = (sourced: ReadonlyArray<SourcedFact>, claim: string, claims: Re
 };
 
 /**
- * 모은 사실을 파일마다 한 번씩 고쳐 써서 버전 하나로 쓴다(2026-11-12, 실물 시험의 ⑤). 시계 한 번에 같은 자리로 간 날것들의 사실을 함께 계획하므로, 한 파일의
- * 버전은 사실마다가 아니라 한 번 오른다. DM 의 MEMORY.md 는 새 파일의 줄까지 실어 마지막에 한 번 쓴다.
+ * 모은 사실을 파일마다 한 번씩 고쳐 써서 버전 하나로 쓴다(2026-11-12, 실물 시험의 ⑤). 시계 한 번에 같은 범위로 간 날것들의 사실을 함께 계획하므로, 한 파일의
+ * 버전은 사실마다가 아니라 한 번 오른다. DM 의 MEMORY.md 는 새 파일의 줄까지 담아 마지막에 한 번 쓴다.
  */
 export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: ReadonlyArray<ReadPlace>, targets: ReadonlyArray<MemoryPlace>, compiler: Compiler, by: DriveCaller, config: KernelConfig, now: Date): Promise<CompileOutcome> =>
 {
@@ -148,7 +148,7 @@ export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: Read
         return outcome?.kind === "written";
     };
 
-    // ⚠ MEMORY.md 는 맨 뒤다. 새 파일의 이름이 정해진 뒤 그 줄까지 실어 한 번에 쓴다
+    // ⚠ MEMORY.md 는 맨 뒤다. 새 파일의 이름이 정해진 뒤 그 줄까지 담아 한 번에 쓴다
     for (const plan of [...plans.filter((each) => each.path !== MEMORY_INDEX), ...plans.filter((each) => each.path === MEMORY_INDEX)])
     {
         const drafted = await draft(plan);

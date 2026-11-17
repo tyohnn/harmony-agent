@@ -5,12 +5,12 @@ import { readChannelFile } from "./channel-context";
 import type { KernelConfig } from "./config";
 
 /**
- * 채널의 목적(2026-11-06). 팀 채널은 팀에, 프로젝트 채널은 프로젝트에 적은 짧은 글이다. 걷은 캔버스의 자리를 맡고, 브리핑의 「채널」이 싣는다.
- * 글의 규칙과 고치는 사람의 판정은 도메인의 `channel-purpose.ts` 다.
+ * 채널의 목적(2026-11-06). 팀 채널은 팀에, 프로젝트 채널은 프로젝트에 적은 짧은 문구다. 없앤 캔버스의 역할을 맡고, 브리핑의 「채널」이 담는다.
+ * 문구의 규칙과 고치는 사람의 판정은 도메인의 `channel-purpose.ts` 다.
  *
- * ⚠ **목적을 적은 적이 없는 지난 채널은 처음 읽을 때 한 번 옮긴다**(`purposeOf`). 그 채널 공간에 `캔버스.md` 가 있으면 첫 단락을, 없으면 빈 글을
+ * ⚠ **목적을 적은 적이 없는 지난 채널은 처음 읽을 때 한 번 옮긴다**(`purposeOf`). 그 채널 공간에 `캔버스.md` 가 있으면 첫 단락을, 없으면 빈 문자열을
  *    DB 에 적는다. 다음부터는 적은 목적만 읽어서, 캔버스 파일을 고쳐도 목적은 따라가지 않는다. 캔버스 파일은 삭제하지 않고 공간에 그대로 둔다.
- * ⚠ 옮기기는 커널의 자격으로 채널 공간을 읽는다. 호출한 쪽이 그 채널을 볼 수 있는지는 호출하는 자리(`channelPurpose` · 브리핑)가 먼저 정한다.
+ * ⚠ 옮기기는 커널의 자격으로 채널 공간을 읽는다. 호출한 쪽이 그 채널을 볼 수 있는지는 호출하는 곳(`channelPurpose` · 브리핑)가 먼저 정한다.
  */
 export type PurposeChange =
     | { readonly kind: "saved"; readonly purpose: string }
@@ -63,7 +63,7 @@ export const channelPurpose = async (scope: ChannelScope, config: KernelConfig):
     return purpose === undefined ? undefined : { purpose, editable: canEditPurpose(config.principal, scope, roster) };
 };
 
-/** 목적을 고친다. 빈 글이면 비운다. 볼 수 없는 채널은 `missing`, 고칠 수 없는 사람은 `not-member`, 200자를 넘으면 `too-long` 이다 */
+/** 목적을 고친다. 빈 문자열이면 비운다. 볼 수 없는 채널은 `missing`, 고칠 수 없는 사람은 `not-member`, 200자를 넘으면 `too-long` 이다 */
 export const setChannelPurpose = async (scope: ChannelScope, text: string, config: KernelConfig): Promise<PurposeChange> =>
 {
     const roster = await rosterOf(config);

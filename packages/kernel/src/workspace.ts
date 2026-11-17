@@ -43,7 +43,7 @@ export const seedsSample = (env: NodeJS.ProcessEnv = process.env): boolean =>
 /**
  * 서버가 에이전트의 폴더(자리의 작업 폴더 · 배포의 옛 홈)를 제 디스크에 펼치는가. 샌드박스 실행기면 펼치지 않는다(2026-11-15).
  *
- * ⚠ 샌드박스 실행기에서는 자리의 디스크가 그 자리의 샌드박스에 있다. 작업 폴더는 샌드박스가 처음 뜰 때 펼치고(`runner/sandbox-install.ts` 의 `ensureWork`),
+ * ⚠ 샌드박스 실행기에서는 자리의 디스크가 그 자리의 샌드박스에 있다. 작업 폴더는 샌드박스가 처음 실행될 때 펼치고(`runner/sandbox-install.ts` 의 `ensureWork`),
  *    명세의 경로도 샌드박스의 경로로 바뀐다(`runner/sandbox.ts` 의 `sandboxSpec`). 서버(Vercel 함수)의 디스크에 펼친 폴더는 아무도 읽지 않고,
  *    함수의 홈 폴더에는 쓸 수 없어 세션을 열다가 멈췄다(`ENOENT: mkdir '/home/sbx_user1051/.os-playground/seats/…'`).
  */
@@ -105,7 +105,7 @@ const git = (cwd: string, args: ReadonlyArray<string>): void =>
  * 원본을 옆 폴더에 펼친 뒤 `dir` 로 세운다. 샌드박스로 실행되지 않으면 제 git 저장소로 만든다.
  *
  * ⚠ **샌드박스로 실행되면 서버는 git 저장소를 만들지 않고 파일만 펼친다.** 에이전트는 샌드박스 디스크에서 일하고 그 저장소는
- *    샌드박스 어댑터가 같은 원본으로 세운다(`runner/sandbox.ts`). 서버의 폴더는 첨부 같은 서버 쪽 자리일 뿐이라 git 이 필요 없고, Vercel 함수에는
+ *    샌드박스 어댑터가 같은 원본으로 세운다(`runner/sandbox.ts`). 서버의 폴더는 첨부 같은 서버 쪽 곳일 뿐이라 git 이 필요 없고, Vercel 함수에는
  *    git 도 없다(2026-11-08 운영에서 `spawnSync git ENOENT` 로 세션이 열리지 않았다).
  */
 const plant = (dir: string, seed: Seed, ignored: ReadonlyArray<string>, env: NodeJS.ProcessEnv): string =>
@@ -147,7 +147,7 @@ const plant = (dir: string, seed: Seed, ignored: ReadonlyArray<string>, env: Nod
     return dir;
 };
 
-/** 폴더에 본보기 저장소를 펼친다(운영은 빈 폴더, `seedsSample`). `ignored` 는 git 이 보지 않을 자리다. 이미 있으면 그대로 쓴다 */
+/** 폴더에 본보기 저장소를 펼친다(운영은 빈 폴더, `seedsSample`). `ignored` 는 git 이 보지 않을 곳이다. 이미 있으면 그대로 쓴다 */
 export const seedFolder = (root: string, dir: string, ignored: ReadonlyArray<string> = [], env: NodeJS.ProcessEnv = process.env): string =>
 {
     if (existsSync(dir))

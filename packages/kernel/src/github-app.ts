@@ -35,7 +35,7 @@ export interface GithubAppConfig
 
 export type GithubApp = { readonly kind: "off" } | { readonly kind: "on"; readonly app: GithubAppConfig };
 
-/** 깃허브를 호출하는 자리. 시험은 가짜를 넣는다 */
+/** 깃허브를 호출하는 곳. 시험은 가짜를 넣는다 */
 export type GithubFetch = (url: string, init: { readonly method?: string; readonly headers: Readonly<Record<string, string>>; readonly body?: string }) => Promise<Response>;
 
 export interface GithubDeps
@@ -80,7 +80,7 @@ export const appJwt = (app: Pick<GithubAppConfig, "appId" | "privateKey">, now: 
     return `${body}.${signer.sign(app.privateKey).toString("base64url")}`;
 };
 
-/** 깃허브 API 를 호출하는 머리. 토큰은 설치 토큰이거나 앱 JWT 다 */
+/** 깃허브 API 를 호출하는 헤더. 토큰은 설치 토큰이거나 앱 JWT 다 */
 export const githubHeaders = (token: string): Record<string, string> => ({
     accept: "application/vnd.github+json",
     authorization: `Bearer ${token}`,
@@ -233,7 +233,7 @@ const decodeState = Schema.decodeUnknownOption(StateClaims);
 
 export type InstallStart = { readonly kind: "off" } | { readonly kind: "forbidden" } | { readonly kind: "redirect"; readonly url: string };
 
-/** 설치 화면의 주소. 조직 소유자만 연다. `state` 에 조직과 사람을 서명해 싣는다 */
+/** 설치 화면의 주소. 조직 소유자만 연다. `state` 에 조직과 사람을 서명해 담는다 */
 export const githubInstallUrl = (config: KernelConfig, github: GithubApp = githubApp(), now: Date = new Date()): InstallStart =>
 {
     if (github.kind === "off")
@@ -405,7 +405,7 @@ export const completeGithubInstall = async (callback: InstallCallback, config: K
     return saved === "taken" ? { kind: "taken" } : { kind: "installed", installation: saved };
 };
 
-/** 깃허브 화면의 머리. 앱이 켜졌는지 · 호출한 사람이 설치를 붙이고 풀 수 있는지 · 조직의 설치다 */
+/** 깃허브 화면의 헤더. 앱이 켜졌는지 · 호출한 사람이 설치를 붙이고 풀 수 있는지 · 조직의 설치다 */
 export interface GithubStatus
 {
     readonly enabled: boolean;

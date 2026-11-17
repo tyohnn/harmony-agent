@@ -9,8 +9,8 @@ import { driveRead } from "./system-tools/drive";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
- * 드라이브의 바이트(바이트 저장소). DB 는 버전마다 바이트의 자리만 들고, 바이트는 바이트 저장소에 있다. 판정은 `drive.test.ts` 가 재고,
- * 이 테스트는 바이트가 어디에 서고 어떻게 읽히며 옮기기 전의 버전이 어떻게 옮겨지는지를 잰다. 바이트 저장소는 메모리 구현이다.
+ * 드라이브의 바이트(바이트 저장소). DB 는 버전마다 바이트의 위치만 들고, 바이트는 바이트 저장소에 있다. 판정은 `drive.test.ts` 가 재고,
+ * 이 테스트는 바이트가 어디에 서고 어떻게 읽히며 옮기기 전의 버전이 어떻게 옮겨지는지를 확인한다. 바이트 저장소는 메모리 구현이다.
  */
 const owner: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
 const org: SpaceScope = { kind: "org" };
@@ -39,7 +39,7 @@ const inline = (id: string, version: number, text: string | null, minute: number
     createdAt: `2026-11-05T00:0${minute}:00.000Z`,
 });
 
-/** 바이트 저장소 전에 쓴 조직 공간: 지침.md 의 1버전(글) · 2버전(글, 지금 버전) */
+/** 바이트 저장소 전에 쓴 조직 공간: 지침.md 의 1버전(텍스트) · 2버전(텍스트, 지금 버전) */
 const legacy = (): LedgerState =>
 {
     const state = emptyLedger();
@@ -56,7 +56,7 @@ const closed: ByteStore = { kind: "closed", put: () => Promise.reject(new Error(
 
 describe("드라이브의 바이트", () =>
 {
-    it("그림을 바이트로 쓰면 버전마다 객체 하나가 서고 DB 는 그 자리(크기 · 해시 · 형식)만 들며, 지난 버전의 바이트도 그대로 읽힌다", async () =>
+    it("그림을 바이트로 쓰면 버전마다 객체 하나가 서고 DB 는 그 위치(크기 · 해시 · 형식)만 들며, 지난 버전의 바이트도 그대로 읽힌다", async () =>
     {
         const bytes = memoryBytes();
         const config = await fresh(bytes);
@@ -78,7 +78,7 @@ describe("드라이브의 바이트", () =>
         expect((await driveFileHistory(org, "그림/표지.png", owner, config))?.map((version) => [version.version, version.size, version.mediaType])).toEqual([[1, PNG.length, "image/png"], [2, second.length, "image/png"]]);
     });
 
-    it("글 파일은 글로 읽히고, 그림과 1MB 를 넘는 글은 내용 없이(null) 크기와 형식으로 읽힌다", async () =>
+    it("텍스트 파일은 텍스트로 읽히고, 그림과 1MB 를 넘는 텍스트는 내용 없이(null) 크기와 형식으로 읽힌다", async () =>
     {
         const config = await fresh();
         const long = "가".repeat(400_000);
@@ -92,7 +92,7 @@ describe("드라이브의 바이트", () =>
         expect(await readDriveFile(org, "긴 글.txt", owner, config)).toMatchObject({ content: null, mediaType: "text/plain", size: 1_200_000 });
     });
 
-    it("4MB 를 넘는 파일과 모양이 아닌 형식은 invalid 이고 바이트 저장소에 아무것도 두지 않는다. 글을 그림의 경로에 써도 그림으로 적히지 않는다", async () =>
+    it("4MB 를 넘는 파일과 모양이 아닌 형식은 invalid 이고 바이트 저장소에 아무것도 두지 않는다. 텍스트를 그림의 경로에 써도 그림으로 적히지 않는다", async () =>
     {
         const bytes = memoryBytes();
         const config = await fresh(bytes);
@@ -118,7 +118,7 @@ describe("드라이브의 바이트", () =>
         expect(bytes.keys()).toHaveLength(1);
     });
 
-    it("읽지 못하는 공간의 바이트와 받는 길은 없는 것으로 답한다. 서명한 주소를 주는 저장소면 받는 길은 주소이고, 그림이 아니면 다운로드할 이름을 붙인다", async () =>
+    it("읽지 못하는 공간의 바이트와 받는 경로는 없는 것으로 답한다. 서명한 주소를 주는 저장소면 받는 경로는 주소이고, 그림이 아니면 다운로드할 이름을 붙인다", async () =>
     {
         const signed: Array<string | undefined> = [];
         const base = memoryBytes();
@@ -141,7 +141,7 @@ describe("드라이브의 바이트", () =>
         expect(signed).toEqual(["보고서.pdf", undefined]);
     });
 
-    it("로컬처럼 서명한 주소가 없는 저장소면 받는 길은 바이트 그대로이고, 같은 출처에서 보여 줘도 되는 그림만 inline 이다", async () =>
+    it("로컬처럼 서명한 주소가 없는 저장소면 받는 경로는 바이트 그대로이고, 같은 출처에서 보여 줘도 되는 그림만 inline 이다", async () =>
     {
         const config = await fresh();
 
@@ -155,7 +155,7 @@ describe("드라이브의 바이트", () =>
 
 describe("옮기기 전의 버전", () =>
 {
-    it("처음 읽을 때 바이트 저장소로 옮겨지고 그동안에도 그 글로 읽히며, 옮긴 뒤에도 같은 글이 읽힌다", async () =>
+    it("처음 읽을 때 바이트 저장소로 옮겨지고 그동안에도 그 텍스트로 읽히며, 옮긴 뒤에도 같은 텍스트가 읽힌다", async () =>
     {
         const bytes = memoryBytes();
         const config = await fresh(bytes, legacy());
@@ -168,7 +168,7 @@ describe("옮기기 전의 버전", () =>
         expect(bytes.keys()).toHaveLength(2);
     });
 
-    it("바이트 저장소가 닫혀 있어도 읽기는 깨지지 않고 그 글로 읽히며, 옮기지 않은 채로 남는다", async () =>
+    it("바이트 저장소가 닫혀 있어도 읽기는 깨지지 않고 그 텍스트로 읽히며, 옮기지 않은 채로 남는다", async () =>
     {
         const config = await fresh(closed, legacy());
 
@@ -176,7 +176,7 @@ describe("옮기기 전의 버전", () =>
         expect((await config.store.readDriveFile(config.tenantId, SPACE, "지침.md"))?.body.kind).toBe("inline");
     });
 
-    it("고칠 때 지금 버전이 옮기기 전의 버전이면 먼저 옮겨, 같은 글의 쓰기는 버전을 쌓지 않고 다른 글은 다음 버전이 된다", async () =>
+    it("고칠 때 지금 버전이 옮기기 전의 버전이면 먼저 옮겨, 같은 텍스트의 쓰기는 버전을 쌓지 않고 다른 텍스트는 다음 버전이 된다", async () =>
     {
         const config = await fresh(memoryBytes(), legacy());
 
@@ -184,7 +184,7 @@ describe("옮기기 전의 버전", () =>
         expect(await writeDriveFile(org, { path: "지침.md", content: "셋째 지침", baseVersion: 2 }, owner, config)).toMatchObject({ kind: "written", version: { version: 3, fileId: "00000000-0000-4000-8000-0000000000d2" } });
     });
 
-    it("옮기는 길(moveDriveBytes)은 조직의 옮기기 전의 버전을 모두 옮기고, 다시 호출해도 할 일이 없으며, 옮긴 버전은 그 글의 바이트다", async () =>
+    it("옮기는 길(moveDriveBytes)은 조직의 옮기기 전의 버전을 모두 옮기고, 다시 호출해도 할 일이 없으며, 옮긴 버전은 그 텍스트의 바이트다", async () =>
     {
         const bytes = memoryBytes();
         const config = await fresh(bytes, legacy());
@@ -195,7 +195,7 @@ describe("옮기기 전의 버전", () =>
         expect(new TextDecoder().decode((await readDriveBytes(org, "지침.md", owner, config, 1))?.bytes)).toBe("첫 지침");
     });
 
-    it("바이트 저장소가 닫혀 있으면 옮기는 길은 실패한 수를 돌려주고 DB 를 바꾸지 않는다", async () =>
+    it("바이트 저장소가 닫혀 있으면 옮기는 경로는 실패한 수를 돌려주고 DB 를 바꾸지 않는다", async () =>
     {
         const config = await fresh(closed, legacy());
 
@@ -206,7 +206,7 @@ describe("옮기기 전의 버전", () =>
 
 describe("에이전트의 drive.read", () =>
 {
-    it("글이 아닌 파일은 내용 없이 형식 · 크기와 사람이 받을 길을 알리고, 글 파일은 지금처럼 글을 준다", async () =>
+    it("텍스트가 아닌 파일은 내용 없이 형식 · 크기와 사람이 받을 경로를 알리고, 텍스트 파일은 지금처럼 텍스트를 준다", async () =>
     {
         const config = await fresh();
         const instanceId = await hireInLedger(config, "조사");

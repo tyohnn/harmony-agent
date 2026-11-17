@@ -129,7 +129,7 @@ describe("댓글로 에이전트 멘션하기", () =>
         const said = (await saids(dm)).at(-1);
 
         expect(said).toMatchObject({ text: ASK, comment: { threadId: opened.ok ? opened.value.id : "" }, by: { userId: jisu.principal.kind === "person" ? jisu.principal.userId : "" } });
-        // 이 시험의 조직은 앱을 설치하지 않아 화면의 이름을 모른다. 앱 번호는 식별자라 싣지 않는다
+        // 이 시험의 조직은 앱을 설치하지 않아 화면의 이름을 모른다. 앱 번호는 식별자라 담지 않는다
         expect(said?.excerpts).toEqual([`${HEAD}\n${WHERE}`]);
     });
 

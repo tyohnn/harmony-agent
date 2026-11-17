@@ -24,7 +24,7 @@ type Resource = Awaited<ReturnType<Client["listResources"]>>["resources"][number
 
 type ResourceTemplate = Awaited<ReturnType<Client["listResourceTemplates"]>>["resourceTemplates"][number];
 
-/** 쪽마다 읽어 모은다. 같은 커서를 되풀이하거나 `MAX_PAGES` 를 넘으면 멈춘다 */
+/** 페이지마다 읽어 모은다. 같은 커서를 되풀이하거나 `MAX_PAGES` 를 넘으면 멈춘다 */
 const allPages = async <T>(read: (cursor: string | undefined) => Promise<{ readonly items: ReadonlyArray<T>; readonly nextCursor?: string }>): Promise<ReadonlyArray<T>> =>
 {
     const items: Array<T> = [];
@@ -103,6 +103,6 @@ export const requestOptions = (options: CallOptions) => ({
     maxTotalTimeout: CALL_TOTAL_MS,
     resetTimeoutOnProgress: true,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
-    // ⚠ 진행 알림을 듣지 않는 쪽도 `onprogress` 를 건다. 그래야 SDK 가 요청에 progressToken 을 실어 앱이 진행을 알릴 수 있다
+    // ⚠ 진행 알림을 듣지 않는 쪽도 `onprogress` 를 건다. 그래야 SDK 가 요청에 progressToken 을 담아 앱이 진행을 알릴 수 있다
     onprogress: (progress: Progress) => options.onProgress?.(progress),
 });

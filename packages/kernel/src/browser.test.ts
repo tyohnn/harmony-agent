@@ -93,7 +93,7 @@ describe("자리의 브라우저 열기", () =>
         expect(fake.opened[0]?.seat.computer).toBeDefined();
     });
 
-    it("배포의 세션은 세션 머리에 적힌 자리의 브라우저를 열어, 실행기가 일하는 샌드박스와 같다", async () =>
+    it("배포의 세션은 세션 헤더에 적힌 자리의 브라우저를 열어, 실행기가 일하는 샌드박스와 같다", async () =>
     {
         const fake = fakeBrowser();
         const agent = await createAgent(blankConfig("기획"), me);

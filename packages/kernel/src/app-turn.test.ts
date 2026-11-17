@@ -17,7 +17,7 @@ const called: SessionEvent = { kind: "tool.called", toolUseId: "t1", name: "mcp_
 const response = { content: [{ type: "text", text: "만들었어요" }], structuredContent: { cards: [{ id: "c1" }] }, _meta: { size: 1 } };
 const hook: SessionEvent = { kind: "hook", name: "PostToolUse", input: { tool_use_id: "t1", tool_name: "mcp__sample-todo__add_card", tool_response: response } };
 const returned: SessionEvent = { kind: "tool.returned", toolUseId: "t1", output: "만들었어요", isError: false };
-/** SDK 가 도구 결과를 실어 보내는 사람 쪽 메시지. 클로드 코드는 글 블록 대신 structuredContent 의 JSON 을 글로 넘긴다 */
+/** SDK 가 도구 결과를 담아 보내는 사람 쪽 메시지. 클로드 코드는 텍스트 블록 대신 structuredContent 의 JSON 을 텍스트로 넘긴다 */
 const sdkResult = (toolUseId: string) => ({
     type: "user",
     message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolUseId, content: "{\"cards\":[{\"id\":\"c1\"}]}" }] },
@@ -53,7 +53,7 @@ describe("실물 턴의 앱 화면", () =>
         expect(callResultOf(response, "만들었어요")).toEqual(response);
     });
 
-    it("structuredContent 가 없으면 글 블록에서 JSON 객체를 찾아 쓴다", () =>
+    it("structuredContent 가 없으면 텍스트 블록에서 JSON 객체를 찾아 쓴다", () =>
     {
         expect(callResultOf([{ type: "text", text: "만들었어요" }, { type: "text", text: "{\"cards\":[]}" }], "")).toEqual({ content: [{ type: "text", text: "만들었어요" }, { type: "text", text: "{\"cards\":[]}" }], structuredContent: { cards: [] } });
         expect(callResultOf(undefined, "그냥 글")).toEqual({ content: [{ type: "text", text: "그냥 글" }] });
@@ -77,7 +77,7 @@ describe("실물 턴의 앱 화면", () =>
         }]);
     });
 
-    it("훅이 오지 않아도 도구 결과의 글로 화면을 세우고, 실패한 호출과 프레임 없는 도구에는 세우지 않는다", () =>
+    it("훅이 오지 않아도 도구 결과의 텍스트로 화면을 세우고, 실패한 호출과 프레임 없는 도구에는 세우지 않는다", () =>
     {
         const watch = widgetWatcher(new Map([["mcp__sample-todo__add_card", template]]));
 
@@ -91,7 +91,7 @@ describe("실물 턴의 앱 화면", () =>
         expect(widgetWatcher(new Map())(called)).toEqual([]);
     });
 
-    it("도구 결과를 실은 SDK 메시지의 tool_use_result 에서 structuredContent 와 _meta 를 읽는다. 훅의 tool_response 는 글뿐이라 쓰지 않는다", () =>
+    it("도구 결과를 담은 SDK 메시지의 tool_use_result 에서 structuredContent 와 _meta 를 읽는다. 훅의 tool_response 는 텍스트뿐이라 쓰지 않는다", () =>
     {
         const watch = widgetWatcher(new Map([["mcp__sample-todo__add_card", template]]));
         const textOnly: SessionEvent = { ...hook, input: { tool_use_id: "t1", tool_name: "mcp__sample-todo__add_card", tool_response: "{\"cards\":[]}" } };
@@ -118,7 +118,7 @@ describe("실물 턴의 앱 화면", () =>
         expect(watch(returned, sdkResult("other"))).toEqual([expect.objectContaining({ result: { content: [{ type: "text", text: "만들었어요" }] } })]);
     });
 
-    it("앱 녹화(11-05)의 SDK 메시지로 화면을 다시 세우면 add_card 의 답에 앱이 실은 _meta 가 남는다", () =>
+    it("앱 녹화(11-05)의 SDK 메시지로 화면을 다시 세우면 add_card 의 답에 앱이 담은 _meta 가 남는다", () =>
     {
         const decoded = recordingFile("20261105-013642.jsonl");
         const meta = { ui: { resourceUri: "ui://sample-todo/board.html" } };
@@ -161,7 +161,7 @@ describe("실물 턴의 앱 화면", () =>
         expect(autoAllowedTools("sample-todo", tools)).toEqual(["mcp__sample-todo__list_cards"]);
     });
 
-    it("화면이 붙인 문맥은 모델에 보낼 글 앞에 앱마다 붙는다", () =>
+    it("화면이 붙인 문맥은 모델에 보낼 텍스트 앞에 앱마다 붙는다", () =>
     {
         expect(withAppContext("다음은?", [{ appId: "sample-todo", toolUseId: "t1", text: "우유 사기를 끝냈어요" }])).toBe("<app-context app=\"sample-todo\">\n우유 사기를 끝냈어요\n</app-context>\n\n다음은?");
         expect(withAppContext("다음은?", [])).toBe("다음은?");

@@ -5,9 +5,9 @@ import type { CaseRunner } from "./eval-runners";
 import { ownBundle } from "./own-bundle";
 
 /**
- * 콘솔의 평가(7d-4). 앱마다 평가 세트(케이스)를 두고, 버전 하나에 돌려 지난 실행과 견준다.
+ * 콘솔의 평가(7d-4). 앱마다 평가 세트(케이스)를 두고, 버전 하나에 돌려 지난 실행과 비교한다.
  *
- * ⚠ 모두 제 묶음에서만 한다(`ownBundle`). 남의 앱 번호는 없는 것이다.
+ * ⚠ 모두 제 패키지에서만 한다(`ownBundle`). 남의 앱 번호는 없는 것이다.
  * ⚠ 실행은 요청 하나 안에서 케이스를 차례로 실행한다. 실행되는 중으로 먼저 적고 끝나면 결과와 함께 다시 적는다. 실물 실행기는 케이스마다 모델을
  *    호출하므로 v0 은 케이스를 `RUN_LIMIT` 개까지만 받는다.
  * ⚠ 같은 말의 케이스는 두 번 담지 않는다(제출에서 가져오기 · 대화에서 담기).
@@ -17,7 +17,7 @@ export const RUN_LIMIT = 30;
 export interface EvalRunView extends EvalRun
 {
     readonly summary: ReturnType<typeof runSummary>;
-    /** 같은 묶음의 바로 앞 실행과 견준 케이스마다의 바뀜 */
+    /** 같은 패키지의 바로 앞 실행과 비교한 케이스마다의 변화 */
     readonly changes: Readonly<Record<string, CaseChange>>;
     readonly versionLabel: string;
 }

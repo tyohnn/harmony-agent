@@ -34,7 +34,7 @@ describe("문맥의 항목별 크기", () =>
         ]);
     });
 
-    it("전체 크기는 창을 차지하는 항목(used)의 합이다", () =>
+    it("전체 크기는 컨텍스트 윈도우를 차지하는 항목(used)의 합이다", () =>
     {
         const event = contextUsageEvent(response);
         const used = event.categories.filter((category) => category.kind === "used").reduce((sum, category) => sum + category.tokens, 0);
@@ -42,7 +42,7 @@ describe("문맥의 항목별 크기", () =>
         expect(event.totalTokens).toBe(used);
     });
 
-    it("창의 크기는 클로드 코드의 /context 가 분모로 그리는 rawMaxTokens 에서 읽는다", () =>
+    it("컨텍스트 윈도우의 크기는 클로드 코드의 /context 가 분모로 그리는 rawMaxTokens 에서 읽는다", () =>
     {
         expect(contextUsageEvent({ ...response, maxTokens: 967000, rawMaxTokens: 1000000 }).maxTokens).toBe(1000000);
         expect(contextUsageEvent(response).maxTokens).toBe(1000000);

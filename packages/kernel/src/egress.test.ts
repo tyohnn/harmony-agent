@@ -11,7 +11,7 @@ const names = (table: Readonly<Record<string, ReadonlyArray<string>>>) => async 
 
 describe("밖으로 나가는 요청", () =>
 {
-    it("사설 · 루프백 · 링크 로컬 · 예약 주소와 IPv6 에 실린 IPv4 를 안쪽으로 읽는다", () =>
+    it("사설 · 루프백 · 링크 로컬 · 예약 주소와 IPv6 에 담긴 IPv4 를 안쪽으로 읽는다", () =>
     {
         for (const address of ["127.0.0.1", "10.1.2.3", "172.16.0.9", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "[::1]", "not-an-ip"])
         {
@@ -73,7 +73,7 @@ describe("밖으로 나가는 요청", () =>
         await expect(guarded("https://app.example.com/old", { redirect: "error" })).rejects.toBeInstanceOf(TypeError);
     });
 
-    it("다른 출처로 넘겨주면 Authorization 과 앱이 정한 키 머리를 버리고, 같은 출처면 그대로 싣는다", async () =>
+    it("다른 출처로 넘겨주면 Authorization 과 앱이 정한 키 헤더를 버리고, 같은 출처면 그대로 담는다", async () =>
     {
         const seen: Array<readonly [string, string | null, string | null]> = [];
         const send: FetchLike = async (url, init) =>
