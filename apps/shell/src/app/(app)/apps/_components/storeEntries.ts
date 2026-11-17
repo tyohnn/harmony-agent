@@ -28,10 +28,13 @@ export const storeEntries = (input: {
     readonly logoOf: (row: StoreAppView) => string | undefined;
     /** 상세의 주소. 스토어 앱과 커넥터 모두 그 슬러그의 앱 상세다 */
     readonly hrefOf: (slug: string) => string;
+    /** 설치한 것도 남긴다(검색칸의 드롭다운). 비우면 빼고 「많이 쓰는 앱」만 남는다 */
+    readonly keepInstalled?: { readonly apps: boolean; readonly connectors: boolean };
 }): ReadonlyArray<StoreEntry> =>
 {
+    const keep = input.keepInstalled ?? { apps: false, connectors: false };
     const apps = [...input.apps]
-        .filter((row) => row.installed === undefined)
+        .filter((row) => keep.apps || row.installed === undefined)
         .sort((a, b) => b.installs - a.installs)
         .map((row): StoreEntry =>
         {
@@ -40,7 +43,7 @@ export const storeEntries = (input: {
             return { key: `app:${row.listing.slug}`, name: row.read.displayName, href: input.hrefOf(row.listing.slug), logo: input.logoOf(row), description: row.read.description, content, line: appLine(content, row.publisherName) };
         });
     const connectors = input.connectors
-        .filter((row) => !row.installed)
+        .filter((row) => keep.connectors || !row.installed)
         .map((row): StoreEntry => ({
             key: `connector:${row.connector.slug}`,
             name: row.connector.name,

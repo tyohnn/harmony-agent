@@ -6,10 +6,9 @@ import { GET as skillGet } from "@/app/api/skills/[id]/route";
 import { GET as standaloneFilesGet } from "@/app/api/store/skills/[id]/files/route";
 import { GET as skillUsageGet } from "@/app/api/store/skill-usage/route";
 import { GET as standaloneListGet } from "@/app/api/store/skills/route";
-import { GET as storeAppsGet } from "@/app/api/store/apps/route";
 import { paths } from "@/lib/paths";
 import { activeListing, ReviewQueue, SkillDetail, StandaloneFiles } from "@/lib/skillsApi";
-import { SkillListingRow, StandaloneSkillView, StoreAppView, StoreSkillUsage } from "@/lib/store";
+import { SkillListingRow, StandaloneSkillView, StoreSkillUsage, type StoreAppView } from "@/lib/store";
 
 import { readRoute } from "../../_lib/route";
 
@@ -34,17 +33,16 @@ const valueOf = <A>(sent: { readonly ok: true; readonly value: A } | { readonly 
 /** 심사 대기. 심사자가 아니면 창구가 403 이라 `undefined` 다. 「앱」의 내 항목이 맨 위에 세운다 */
 export const loadReviewQueue = async (): Promise<ReviewQueue | undefined> => valueOf(await readRoute(ReviewQueue, reviewGet, paths.skillReviewApi(), { params: {} }));
 
-/** 「앱」 스토어의 스킬 갈래: 게시된 앱 · 독립 스킬 · 설치 수 */
-export const loadStoreSkills = async (): Promise<StoreSkills> =>
-{
-    const [apps, standalone, usage] = await Promise.all([
-        readRoute(Schema.Array(StoreAppView), storeAppsGet, paths.storeAppsApi(), { params: {} }),
-        readRoute(Schema.Array(StandaloneSkillView), standaloneListGet, paths.storeStandaloneListApi(), { params: {} }),
-        readRoute(StoreSkillUsage, skillUsageGet, paths.storeSkillUsageApi(), { params: {} }),
-    ]);
+/**
+ * 스토어에 게시된 독립 스킬. 읽지 못했으면 `undefined` 다. 「앱」 스토어의 스킬 갈래와 검색칸의 드롭다운이 함께 쓴다.
+ * ⚠ 스킬 갈래의 게시된 앱은 「앱」의 로더가 다른 갈래 · 드롭다운과 한 번만 읽어 나눠 쓴다(`apps/_lib/loadAppsPage.ts`).
+ */
+export const loadStandaloneSkills = async (): Promise<ReadonlyArray<StandaloneSkillView> | undefined> =>
+    valueOf(await readRoute(Schema.Array(StandaloneSkillView), standaloneListGet, paths.storeStandaloneListApi(), { params: {} }));
 
-    return { kind: "store", apps: valueOf(apps), standalone: valueOf(standalone) ?? [], popularity: valueOf(usage)?.popularity ?? {} };
-};
+/** 스킬마다의 설치 수. 읽지 못하면 비어 있다 */
+export const loadSkillPopularity = async (): Promise<StoreSkills["popularity"]> =>
+    valueOf(await readRoute(StoreSkillUsage, skillUsageGet, paths.storeSkillUsageApi(), { params: {} }))?.popularity ?? {};
 
 /** 조직 앱에 든 스킬 하나(2026-11-17, 앱 상세의 「파일」 탭): 스킬과 버전 · 스토어의 게시 상태 */
 export interface OrgSkillEntry

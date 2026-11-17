@@ -63,5 +63,5 @@ export function AppsView({ data, params }: { readonly data: AppsData; readonly p
 {
     return data.kind === "index"
         ? <AppsIndex data={data} params={params} />
-        : <ScreenFrame title="앱" actions={<AppsMenu />} toolbar={<AppsToolbar />} width="content" sticky><StoreViewBody store={data.store} params={params} /></ScreenFrame>;
+        : <ScreenFrame title="앱" actions={<AppsMenu />} toolbar={<AppsToolbar sources={data.search} />} width="content" sticky><StoreViewBody store={data.store} params={params} /></ScreenFrame>;
 }

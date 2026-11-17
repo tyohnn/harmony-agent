@@ -18,6 +18,7 @@ import { AppsSection } from "./AppsIndex";
 import { AppsMenu, AppsToolbar } from "./AppsToolbar";
 import { MyAppList } from "./MyAppRows";
 import { filterRows, myAppRows, myAppSections, sourceHintsOf } from "./myApps";
+import { searchSourcesOf } from "./searchSuggestions";
 
 /**
  * 「내 앱」 모두 보기(2026-11-17, `/apps/mine`, 실물 Claude 의 Your plugins). 「← 앱」 · 제목 · 위 줄이 위에 붙어 있고 줄만 굴러간다(`ScreenFrame` 의 `sticky`).
@@ -79,7 +80,7 @@ function Installed({ data, params }: { readonly data: MyAppsData; readonly param
 export function MyAppsScreen({ data, params }: { readonly data: MyAppsData; readonly params: ViewParams })
 {
     return (
-        <ScreenFrame title="내 앱" back={BACK} actions={<AppsMenu reviewer={data.reviewer} />} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
+        <ScreenFrame title="내 앱" back={BACK} actions={<AppsMenu reviewer={data.reviewer} />} toolbar={<AppsToolbar place="mine" sources={searchSourcesOf(data)} />} width="content" sticky>
             <div className="flex flex-col gap-10">
                 <Installed data={data} params={params} />
                 {data.orgApps === undefined ? <ErrorText size="sm">조직 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : null}

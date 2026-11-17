@@ -12,8 +12,10 @@ import { Check, ChevronDown, Filter, Globe, MoreActions, Send, ShieldCheck } fro
 import { viewParamsOf, viewQuery, type ViewParams } from "@/components/customize/view";
 import { paths } from "@/lib/paths";
 
+import { AppsSearch } from "./AppsSearch";
 import { InstallDialog } from "./InstallDialog";
 import { CreateOrgAppDialog } from "./OrgAppDialogs";
+import type { SearchSources } from "./searchSuggestions";
 
 /**
  * 「앱」 화면들의 위 줄(2026-11-17, 실물 Claude 의 플러그인 화면): 검색 · 갈래 칩(전체 · 커넥터 · 스킬) · 거르기 · 「추가 ▾」(앱 설치 · 앱 만들기)이 한 줄이다.
@@ -21,6 +23,8 @@ import { CreateOrgAppDialog } from "./OrgAppDialogs";
  *
  * ⚠ 줄은 주소만 보고 그리고 서버의 값을 기다리지 않는다. 페이지의 기다리는 얼굴과 채운 화면이 같은 줄을 세워서,
  *    갈래를 바꾸며 본문이 읽히는 동안에도 검색칸이 사라지거나 움직이지 않는다.
+ * ⚠ 검색칸은 화면이 서버에서 읽은 후보(`sources`)를 받으면 글을 칠 때 바로 아래에 드롭다운이 서고(`AppsSearch`), Enter · 「모든 결과 보기」로 `?q=` 를 건다.
+ *    후보를 받지 않은 기다리는 얼굴에서는 치는 대로 `?q=` 를 바꾸는 옛 검색칸이다.
  * ⚠ 거르기 단추는 어느 목록을 볼지(모든 앱 · 내 앱 · 스토어)를 고른다. 옛 「내 항목 / 스토어」 세그먼트를 옮긴 것이다.
  */
 const KINDS = [
@@ -105,47 +109,54 @@ function AddMenu()
 }
 
 /** 주소를 읽는 쪽: 검색 · 칩 · 거르기 */
-function Bar({ params, pathname }: { readonly params: ViewParams; readonly pathname: string })
+function Bar({ params, pathname, sources }: { readonly params: ViewParams; readonly pathname: string; readonly sources: SearchSources | undefined })
 {
     const router = useRouter();
     const place = placeOf(pathname, params);
     const [text, setText] = useState(params.query);
+    const label = `${searchLabel(params)} 찾기`;
+    const search = (query: string): void => router.replace(`${baseOf(place)}${viewQuery({ ...params, query })}`, { scroll: false });
 
     return (
         <>
-            <TableSearch
-                label={`${searchLabel(params)} 찾기`}
-                value={text}
-                onValueChange={(next) =>
-                {
-                    setText(next);
-                    router.replace(`${baseOf(place)}${viewQuery({ ...params, query: next })}`, { scroll: false });
-                }}
-                className="h-[var(--control-height-sm)] min-w-40 flex-1"
-            />
+            {sources === undefined
+                ? (
+                    <TableSearch
+                        label={label}
+                        value={text}
+                        onValueChange={(next) =>
+                        {
+                            setText(next);
+                            search(next);
+                        }}
+                        className="h-[var(--control-height-sm)] min-w-40 flex-1"
+                    />
+                )
+                : <AppsSearch label={label} value={text} onValueChange={setText} onSubmit={search} sources={sources} chip={params.kind} />}
             <Chips place={place} params={params} />
             <PlaceFilter place={place} />
         </>
     );
 }
 
-function FromUrl()
+function FromUrl({ sources }: { readonly sources: SearchSources | undefined })
 {
     const search = useSearchParams();
     const pathname = usePathname();
 
-    return <Bar pathname={pathname} params={viewParamsOf({ view: search.get("view") ?? undefined, q: search.get("q") ?? undefined, kind: search.get("kind") ?? undefined, sort: search.get("sort") ?? undefined, category: search.get("category") ?? undefined, section: search.get("section") ?? undefined })} />;
+    return <Bar pathname={pathname} sources={sources} params={viewParamsOf({ view: search.get("view") ?? undefined, q: search.get("q") ?? undefined, kind: search.get("kind") ?? undefined, sort: search.get("sort") ?? undefined, category: search.get("category") ?? undefined, section: search.get("section") ?? undefined })} />;
 }
 
 /**
  * `place` 는 서버가 굽는 얼굴의 자리다. 주소의 질의를 모르는 동안 그 자리의 빈 검색 · 전체 칩으로 선다.
+ * `sources` 는 검색칸 드롭다운의 후보 재료다. 서버가 화면의 값과 함께 읽어 넘기고(`apps/_lib/loadAppsPage.ts`), 기다리는 얼굴은 넘기지 않는다.
  * ⚠ 「추가 ▾」는 주소를 읽지 않아 `<Suspense>` 밖에 둔다. 안에 두면 주소를 읽은 줄로 바뀔 때 다시 서서, 그사이 연 메뉴가 닫힌다.
  */
-export function AppsToolbar({ place = "index" }: { readonly place?: Place })
+export function AppsToolbar({ place = "index", sources }: { readonly place?: Place; readonly sources?: SearchSources })
 {
     return (
         <div data-slot="apps-bar" className="flex flex-wrap items-center gap-2">
-            <Suspense fallback={<Bar pathname={baseOf(place)} params={viewParamsOf(place === "store" ? { view: "store" } : {})} />}><FromUrl /></Suspense>
+            <Suspense fallback={<Bar pathname={baseOf(place)} params={viewParamsOf(place === "store" ? { view: "store" } : {})} sources={sources} />}><FromUrl sources={sources} /></Suspense>
             <AddMenu />
         </div>
     );

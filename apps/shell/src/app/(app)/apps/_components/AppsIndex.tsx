@@ -19,6 +19,7 @@ import type { AppsData } from "../_lib/loadAppsPage";
 import { AppsMenu, AppsToolbar } from "./AppsToolbar";
 import { MyAppList } from "./MyAppRows";
 import { filterRows, INDEX_ROWS, myAppRows, overflowLine, sourceHintsOf } from "./myApps";
+import { searchSourcesOf } from "./searchSuggestions";
 import { popularEntries, storeEntries, type StoreEntry } from "./storeEntries";
 
 /**
@@ -108,7 +109,7 @@ function Popular({ data, params }: { readonly data: Index; readonly params: View
 export function AppsIndex({ data, params }: { readonly data: Index; readonly params: ViewParams })
 {
     return (
-        <ScreenFrame title="앱" actions={<AppsMenu reviewer={data.reviewer} />} toolbar={<AppsToolbar />} width="content" sticky>
+        <ScreenFrame title="앱" actions={<AppsMenu reviewer={data.reviewer} />} toolbar={<AppsToolbar sources={searchSourcesOf(data)} />} width="content" sticky>
             <div className="flex flex-col gap-10">
                 <AppsSection title="내 앱" more={{ href: paths.myApps(params.kind), name: "내 앱 모두 보기" }}><MyApps data={data} params={params} /></AppsSection>
                 {data.orgApps === undefined ? <ErrorText size="sm">조직 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : null}
