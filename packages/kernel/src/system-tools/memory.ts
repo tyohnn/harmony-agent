@@ -21,7 +21,7 @@ import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, IN
  * ⚠ **모양은 Anthropic API 의 memory tool(`memory_20250818`)의 명령을 따른다.** view · create · str_replace · insert · delete · rename 이고 칸 이름도
  *    같다(`path` · `view_range` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` · `old_path` · `new_path`). 모델이 익숙한 모양이라서다.
  *    다만 명령 하나가 도구 하나다. 묻지 않는 것을 view 하나로 두려면 도구가 갈라져야 한다.
- * ⚠ **경로는 자리로 호출한다**(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`). 도메인의 `memoryPlaces` 가 그 세션의
+ * ⚠ **경로는 자리로 호출한다**(`/memories/project` · `/memories/agent`, 2026-11-17 에 팀 · DM 자리를 걷었다). 도메인의 `memoryPlaces` 가 그 세션의
  *    청중으로 자리를 선택하고, `resolveMemoryPath` 가 그 자리의 공간 안 `memory/…` 로 옮긴다. 이 세션에 없는 자리는 없는 것으로 답한다.
  * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 호출하므로 청중 판정 · 비공개 채널에서 에이전트 메모리를
  *    거절하는 일이 드라이브의 문 하나에서 일어난다. 이 파일이 더 지키는 것은 셋이다: MEMORY.md 밖의 파일은 frontmatter 의 name · description 이 있어야

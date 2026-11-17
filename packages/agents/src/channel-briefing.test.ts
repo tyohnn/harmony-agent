@@ -16,9 +16,9 @@ const research: ReadonlyArray<ThreadLine> = [
     { at: "2026-11-05T05:02:00.000Z", who: "민지", role: "human", text: "좋아, 카피 쪽에도 넘길게", sessionId: "s-research" },
 ];
 
-/** 팀 → 에이전트 자리의 메모리. 팀의 MEMORY.md 만 준다 */
+/** 프로젝트 → 에이전트 자리의 메모리. 프로젝트의 MEMORY.md 만 준다 */
 const memoryOf = (index: string): ReadonlyArray<PlacedMemory> => [
-    { place: { kind: "team", root: "/memories/team/마케팅", space: { kind: "team", teamId: "t1" } }, index, files: [] },
+    { place: { kind: "project", root: "/memories/project", space: { kind: "project", projectId: "p1" } }, index, files: [] },
     { place: { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: "카피" } }, files: [{ path: "memory/tone.md", name: "말투", description: "해요체로 쓴다" }] },
 ];
 
@@ -35,11 +35,11 @@ const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
 
 describe("첫 턴의 브리핑", () =>
 {
-    it("채널(목적 포함) · 메모리(팀 → 에이전트) · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 프레임(<channel-briefing>)으로 감싼다. 목적은 채널 단락에 한 줄로 선다", () =>
+    it("채널(목적 포함) · 메모리(프로젝트 → 에이전트) · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 프레임(<channel-briefing>)으로 감싼다. 목적은 채널 단락에 한 줄로 선다", () =>
     {
         const briefing = composeBriefing(input());
         const text = briefing?.text ?? "";
-        const order = ["<channel-briefing>", "## 채널", "- 목적: 20대 캠퍼에게 가을 캠핑을 알린다", "## 메모리", "/memories/team/마케팅/MEMORY.md", "/memories/agent/tone.md · 말투: 해요체로 쓴다", "## 스레드의 지금까지", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
+        const order = ["<channel-briefing>", "## 채널", "- 목적: 20대 캠퍼에게 가을 캠핑을 알린다", "## 메모리", "/memories/project/MEMORY.md", "/memories/agent/tone.md · 말투: 해요체로 쓴다", "## 스레드의 지금까지", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
 
         expect(briefing?.mode).toBe("first");
         expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
@@ -83,16 +83,16 @@ describe("첫 턴의 브리핑", () =>
 
         expect(text).toContain("코디네이터(팀장)가 이 스레드를 열어 일을 넘겼다. 첫 메시지가 위임장이다");
         expect(text).toContain("- 목적: (아직 없다)");
-        expect(text).toContain("MEMORY.md(/memories/team/마케팅/MEMORY.md):\n(아직 없다)");
+        expect(text).toContain("MEMORY.md(/memories/project/MEMORY.md):\n(아직 없다)");
     });
 
     it("메모리는 자리를 합쳐 2천 토큰의 몫 안에서 자르고, 자른 것을 브리핑 끝과 cut 에 적는다. 목적(200자)은 자르지 않는다", () =>
     {
         const briefing = composeBriefing(input({ channel: { ...input().channel, purpose: "목".repeat(200) }, memory: memoryOf("요".repeat(1_500)) }));
 
-        expect(briefing?.cut).toEqual(["/memories/team/마케팅/MEMORY.md 의 뒷부분"]);
+        expect(briefing?.cut).toEqual(["/memories/project/MEMORY.md 의 뒷부분"]);
         expect(briefing?.text).toContain(`- 목적: ${"목".repeat(200)}`);
-        expect(briefing?.text).toContain("(상한 때문에 줄인 것: /memories/team/마케팅/MEMORY.md 의 뒷부분)");
+        expect(briefing?.text).toContain("(상한 때문에 줄인 것: /memories/project/MEMORY.md 의 뒷부분)");
     });
 
     it("메모리의 자리가 없으면 메모리 단락을 두지 않는다", () =>

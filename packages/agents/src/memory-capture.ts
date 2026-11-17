@@ -1,7 +1,8 @@
+import { audienceSeesChannel } from "./audience";
 import { audienceCoversSpace } from "./audience-write";
 import { canRead, type SpaceScope } from "./drive";
-import { channelMemoryRoot, isMemoryPath, MEMORY_INDEX, MEMORY_PROFILE, MEMORY_ROOT, memoryPlaces, type MemoryPlace } from "./memory-folder";
-import { inOrg, type Roster } from "./team";
+import { channelMemoryRoot, isMemoryPath, MEMORY_INDEX, MEMORY_PROFILE, MEMORY_ROOT, type MemoryPlace } from "./memory-folder";
+import { inOrg, isTeamMember, type Roster } from "./team";
 import type { Audience } from "./visibility";
 
 /**
@@ -157,7 +158,47 @@ const compilerOwns = (roster: Roster, compiler: CompilerScope, space: SpaceScope
 };
 
 /**
- * 그 날것을 정리해 쓸 수 있는 자리. 배포의 날것이면 그 대화에 메모리를 넣는 자리(`memoryPlaces`) 가운데 청중이 덮는 자리이고, 파일이면 그 파일이 있는
+ * 정리기가 배포의 날것을 쓰는 자리의 후보. 세션의 메모리 자리는 2026-11-17 에 프로젝트와 에이전트 둘로 줄었지만(`memoryPlaces`), 정리기는 아직 옛
+ * 자리에 쓴다: 프로젝트 채널은 프로젝트 → 이 에이전트가 속한 참여 팀, 팀 채널은 그 팀, 사람이 청중이면 그 사람의 DM 공간이다. 세션이 더는 읽지
+ * 않는 팀 · DM 자리를 어디로 옮길지는 따로 정한다. 에이전트 공간에는 쓰지 않으므로 싣지 않는다.
+ *
+ * ⚠ 청중이 볼 수 없는 팀(공개 프로젝트에 참여한 비공개 팀)은 자리로 싣지 않는다(보안 리뷰 2026-11-06).
+ */
+const compilePlaces = (audience: Audience, roster: Roster, instanceId: string): ReadonlyArray<MemoryPlace> =>
+{
+    const teamPlace = (teamId: string): ReadonlyArray<MemoryPlace> =>
+    {
+        const team = roster.teams.find((each) => each.id === teamId);
+
+        return team === undefined ? [] : [{ kind: "team", root: channelMemoryRoot("team", team.slug), space: { kind: "team", teamId } }];
+    };
+
+    switch (audience.kind)
+    {
+        case "person":
+            return [{ kind: "dm", root: `${MEMORY_ROOT}/dm`, space: { kind: "dm", instanceId, userId: audience.userId } }];
+        case "org":
+            return [];
+        case "channel":
+        {
+            const channel = audience.channel;
+
+            if (channel.kind === "team")
+            {
+                return teamPlace(channel.teamId);
+            }
+
+            const teams = (roster.projects.find((each) => each.id === channel.projectId)?.teamIds ?? [])
+                .filter((teamId) => roster.teams.some((team) => team.id === teamId && isTeamMember(team, { type: "instance", instanceId })) && audienceSeesChannel(audience, { kind: "team", teamId }, roster))
+                .flatMap(teamPlace);
+
+            return [{ kind: "project", root: `${MEMORY_ROOT}/project`, space: { kind: "project", projectId: channel.projectId } }, ...teams];
+        }
+    }
+};
+
+/**
+ * 그 날것을 정리해 쓸 수 있는 자리. 배포의 날것이면 정리기의 자리 후보(`compilePlaces`) 가운데 청중이 덮는 자리이고, 파일이면 그 파일이 있는
  * 팀 · 프로젝트 공간이다. 앞에 선 자리가 먼저다.
  *
  * ⚠ 비공개 채널의 날것은 그 채널의 자리에만, DM 의 날것은 그 DM 공간에만 간다. 에이전트 공간에는 어떤 날것도 오르지 않는다(2026-11-08).
@@ -174,7 +215,7 @@ export const compileTargets = (capture: Pick<MemoryCapture, "audience" | "instan
             return [];
         }
 
-        return memoryPlaces(capture.audience, roster, capture.instanceId).filter((place) => place.kind !== "agent" && compilerReads(roster, scope, place.space, MEMORY_INDEX));
+        return compilePlaces(capture.audience, roster, capture.instanceId).filter((place) => compilerReads(roster, scope, place.space, MEMORY_INDEX));
     }
 
     if (capture.source.type !== "file")

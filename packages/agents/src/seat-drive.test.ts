@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { MemoryPlace } from "./memory-folder";
+import type { SessionPlace } from "./memory-folder";
 import { copyPath, mirrorFiles, pullPlan, seatFolder, seatSlots, sharedFolder, targetOf, type MirrorFile, type SeatSlot } from "./seat-drive";
 
 const AGENT = "11111111-0000-4000-8000-000000000001";
 const PROJECT = "22222222-0000-4000-8000-000000000002";
-const TEAM = "33333333-0000-4000-8000-000000000003";
 const OTHER_TEAM = "44444444-0000-4000-8000-000000000004";
 
-const places: ReadonlyArray<MemoryPlace> = [
+const places: ReadonlyArray<SessionPlace> = [
     { kind: "project", root: "/memories/project", space: { kind: "project", projectId: PROJECT } },
-    { kind: "team", root: "/memories/team/마케팅-333333", space: { kind: "team", teamId: TEAM } },
     { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: AGENT } },
 ];
 
@@ -22,8 +20,8 @@ describe("자리의 디스크에 맞추는 공간", () =>
 {
     it("메모리의 자리와 같은 이름의 폴더에 공간을 하나씩 맞춘다", () =>
     {
-        expect(slots.map((slot) => slot.folder)).toEqual(["project", "team/마케팅-333333", "agent"]);
-        expect(seatSlots([{ kind: "dm", root: "/memories/dm", space: { kind: "dm", instanceId: AGENT, userId: "u1" } }]).map((slot) => slot.folder)).toEqual(["dm"]);
+        expect(slots.map((slot) => slot.folder)).toEqual(["project", "agent"]);
+        expect(seatSlots(places.slice(1)).map((slot) => slot.folder)).toEqual(["agent"]);
     });
 
     it("자리의 이름을 디스크의 폴더로 옮긴다. 콜론은 하이픈이 되고 밖으로 나가는 이름은 받지 않는다", () =>
@@ -53,7 +51,7 @@ describe("맞출 파일의 목록", () =>
     {
         const mirrored = mirrorFiles(slots, [
             { slot: slots[0] as SeatSlot, entries: [{ path: "보고서.md", version: 3 }, { path: "a/b.txt", version: 1, shared: { owner: { kind: "org" } } }] },
-            { slot: slots[2] as SeatSlot, entries: [{ path: "memory/MEMORY.md", version: 2 }] },
+            { slot: slots[1] as SeatSlot, entries: [{ path: "memory/MEMORY.md", version: 2 }] },
         ], []);
 
         expect(mirrored).toEqual([
@@ -66,11 +64,11 @@ describe("맞출 파일의 목록", () =>
     it("주인 공간이 이미 맞추는 공간이면 공유받은 줄을 다시 싣지 않고, 두 공간에 공유된 파일도 한 번만 싣는다", () =>
     {
         const mirrored = mirrorFiles(slots, [
-            { slot: slots[0] as SeatSlot, entries: [{ path: "팀.md", version: 1, shared: { owner: { kind: "team", teamId: TEAM } } }, { path: "공용.md", version: 1, shared: { owner: { kind: "org" } } }] },
-            { slot: slots[1] as SeatSlot, entries: [{ path: "팀.md", version: 1 }, { path: "공용.md", version: 1, shared: { owner: { kind: "org" } } }] },
+            { slot: slots[0] as SeatSlot, entries: [{ path: "일솜씨.md", version: 1, shared: { owner: { kind: "agent", instanceId: AGENT } } }, { path: "공용.md", version: 1, shared: { owner: { kind: "org" } } }] },
+            { slot: slots[1] as SeatSlot, entries: [{ path: "일솜씨.md", version: 1 }, { path: "공용.md", version: 1, shared: { owner: { kind: "org" } } }] },
         ], []);
 
-        expect(mirrored.map((each) => each.file)).toEqual(["shared/org/공용.md", "team/마케팅-333333/팀.md"]);
+        expect(mirrored.map((each) => each.file)).toEqual(["shared/org/공용.md", "agent/일솜씨.md"]);
     });
 
     it("경로가 드라이브의 규칙을 벗어나는 줄은 싣지 않는다", () =>
@@ -105,7 +103,7 @@ describe("디스크의 파일이 가리키는 드라이브의 자리", () =>
     it("맞춘 파일은 받은 자리로, 새 파일은 그 폴더의 공간으로 간다", () =>
     {
         expect(targetOf("shared/org/공용.md", slots, remote)).toEqual({ scope: { kind: "org" }, path: "공용.md" });
-        expect(targetOf("team/마케팅-333333/새/글.md", slots, remote)).toEqual({ scope: { kind: "team", teamId: TEAM }, path: "새/글.md" });
+        expect(targetOf("agent/새/글.md", slots, remote)).toEqual({ scope: { kind: "agent", instanceId: AGENT }, path: "새/글.md" });
         expect(targetOf("project/x.md", slots, remote)).toEqual({ scope: { kind: "project", projectId: PROJECT }, path: "x.md" });
     });
 
@@ -113,6 +111,7 @@ describe("디스크의 파일이 가리키는 드라이브의 자리", () =>
     {
         expect(targetOf("shared/org/새.md", slots, remote)).toBeUndefined();
         expect(targetOf("dm/x.md", slots, remote)).toBeUndefined();
+        expect(targetOf("team/마케팅-333333/x.md", slots, remote)).toBeUndefined();
         expect(targetOf("project", slots, remote)).toBeUndefined();
         expect(targetOf("project/../agent/x.md", slots, remote)).toBeUndefined();
     });

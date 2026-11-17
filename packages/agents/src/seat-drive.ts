@@ -1,11 +1,11 @@
 import { sameScope, validDrivePath, type SpaceScope } from "./drive";
-import { MEMORY_ROOT, type MemoryPlace } from "./memory-folder";
+import { MEMORY_ROOT, type SessionPlace } from "./memory-folder";
 
 /**
  * 자리의 디스크에 공간을 통째로 맞추는 규칙(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 4번).
  *
- * ⚠ **맞추는 공간은 메모리의 자리와 같다**(`memoryPlaces`). 프로젝트 채널은 프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트, 팀 채널은 팀 → 에이전트,
- *    DM 은 에이전트 → DM 공간이다. 폴더 이름도 메모리 도구의 자리 이름을 따른다(`/memories/project` 는 드라이브 뿌리의 `project/`).
+ * ⚠ **맞추는 공간은 메모리의 자리와 같다**(`memoryPlaces`). 프로젝트 채널은 프로젝트 → 에이전트, 그 밖의 대화는 에이전트뿐이다(2026-11-17).
+ *    폴더 이름도 메모리 도구의 자리 이름을 따른다(`/memories/project` 는 드라이브 뿌리의 `project/`).
  * ⚠ **공유받은 파일은 주인 공간마다 `shared/` 아래에 둔다**(`sharedFolder`). 파일의 주소가 (주인 공간, 경로)라서 받은 공간의 파일과 경로가 겹쳐도
  *    따로 선다. 주인 공간도 이 자리에 맞추는 공간이면 한 번만 싣는다.
  * ⚠ **디스크의 파일이 어느 공간의 어느 경로인지는 서버가 이 규칙으로 정한다**(`targetOf`). 실행기가 적어 둔 것(맞춘 목록)을 믿지 않는다. 실행기 안의
@@ -13,7 +13,7 @@ import { MEMORY_ROOT, type MemoryPlace } from "./memory-folder";
  * ⚠ 판정(누가 읽고 쓰는지 · 지금 세션보다 넓은지)은 여기에 없다. 받기는 그 세션의 자격으로 드라이브 API 의 목록을, 올리기는 드라이브 쓰기를 지난다.
  */
 
-/** 자리의 디스크에 맞추는 공간 하나. `folder` 는 드라이브 뿌리 아래의 폴더다(`project` · `team/<슬러그>` · `agent` · `dm`) */
+/** 자리의 디스크에 맞추는 공간 하나. `folder` 는 드라이브 뿌리 아래의 폴더다(`project` · `agent`) */
 export interface SeatSlot
 {
     readonly scope: SpaceScope;
@@ -34,7 +34,7 @@ export const SEAT_PULL_LIMIT = { files: 200, bytes: 128 * 1024 * 1024 } as const
 /** 공유받은 파일을 두는 폴더의 뿌리 */
 export const SHARED_FOLDER = "shared";
 
-export const seatSlots = (places: ReadonlyArray<MemoryPlace>): ReadonlyArray<SeatSlot> =>
+export const seatSlots = (places: ReadonlyArray<SessionPlace>): ReadonlyArray<SeatSlot> =>
     places.map((place) => ({ scope: place.space, folder: place.root.slice(`${MEMORY_ROOT}/`.length) }));
 
 /**
