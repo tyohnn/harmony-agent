@@ -2,13 +2,13 @@
 
 - 날짜: 2026-11-05
 - 근거: 8단계(실행하기) 계획, Managed Agents 의 예약 배포 문서(`platform.claude.com/docs/en/managed-agents/scheduled-deployments`)와
-  웹훅 문서, 리드의 조율(「들어오는 웹훅은 Standard Webhooks 로 받고, 이벤트를 배포로 보내는 길은 인증과 따로 둔다」)
-- 자리: `packages/agents/src/cron.ts` · `deployment.ts` · `packages/kernel/src/wake.ts` · `hooks.ts` · `outbound.ts` ·
+  웹훅 문서, 리드의 조율(「들어오는 웹훅은 Standard Webhooks 로 받고, 이벤트를 배포로 보내는 경로는 인증과 따로 둔다」)
+- 위치: `packages/agents/src/cron.ts` · `deployment.ts` · `packages/kernel/src/wake.ts` · `hooks.ts` · `outbound.ts` ·
   `supabase/migrations/20261105100200_deployment_wake.sql` · `apps/shell/src/app/api/deployments/**`
 
 ## 무엇을 정했나
 
-사람이 호출하지 않아도 배포가 세션을 연다. 실행하는 것은 셋이고 모두 같은 길을 지난다.
+사람이 호출하지 않아도 배포가 세션을 연다. 실행하는 것은 셋이고 모두 같은 경로를 지난다.
 
 | 실행하는 것 | 언제 | 말 | 밖으로 알리나 |
 |---|---|---|---|
@@ -43,22 +43,22 @@ Managed Agents 의 「Missed triggers are not backfilled」와 같다. 일정이
 
 ## 웹훅은 Standard Webhooks 로 받는다
 
-배포마다 `whsec_<32바이트 base64>` 비밀 하나를 두고, 머리 셋(`webhook-id` · `webhook-timestamp` · `webhook-signature`)으로 서명한
-요청만 받는다. 서명은 `v1,<base64(HMAC-SHA256(비밀의 바이트, "번호.시각.본문"))>` 이고, 5분 밖의 시각은 받지 않으며, 견주기는 시간이
-일정하다. 사람이 고안한 머리 하나(`x-signature` 등) 대신 이 모양을 선택한 이유는 둘이다.
+배포마다 `whsec_<32바이트 base64>` 비밀 하나를 두고, 헤더 셋(`webhook-id` · `webhook-timestamp` · `webhook-signature`)으로 서명한
+요청만 받는다. 서명은 `v1,<base64(HMAC-SHA256(비밀의 바이트, "번호.시각.본문"))>` 이고, 5분 밖의 시각은 받지 않으며, 비교하기는 시간이
+일정하다. 사람이 고안한 헤더 하나(`x-signature` 등) 대신 이 모양을 선택한 이유는 둘이다.
 
 - Managed Agents 가 내보내는 웹훅이 이 모양이다. 같은 도구(`standardwebhooks`, SDK 의 `unwrap()`)로 서명해 보낼 수 있다.
 - ChatGPT 의 MCP Events(MCP 2026-07-28 초안)가 이 모양으로 이벤트를 보낸다. 호스트가 콜백 주소와 서명 비밀로 구독하면 MCP 서버가
-  Standard Webhooks 로 서명해 보낸다. 뒤에 이 창이 설치한 앱의 MCP Events 를 구독하면 같은 확인을 쓴다.
+  Standard Webhooks 로 서명해 보낸다. 뒤에 이 셸이 설치한 앱의 MCP Events 를 구독하면 같은 확인을 쓴다.
 
 없는 배포 · 비밀을 만들지 않은 배포 · 틀린 서명은 모두 같은 거절(401)로 답해, 밖에서 어느 배포가 있는지 알 수 없게 한다. 서명은
-받은 바이트 그대로 잰다. 비밀은 배포의 칸에 싣지 않고 따로 둔다(`deployment_secret`). 배포 목록을 읽는 화면에 비밀이 흘러가지 않게,
+받은 바이트 그대로 확인한다. 비밀은 배포의 칸에 담지 않고 따로 둔다(`deployment_secret`). 배포 목록을 읽는 화면에 비밀이 흘러가지 않게,
 사람이 「비밀 보기」를 누를 때만 읽고 없으면 그때 만든다.
 
-## 이벤트를 배포로 보내는 길은 인증과 나눈다
+## 이벤트를 배포로 보내는 경로는 인증과 나눈다
 
 `receiveHook` 은 서명만 확인하고, 그 뒤의 일(어느 배포 · 새 세션인지 마지막 세션을 잇는지 · 웹훅 실행을 남기기)은 `wakeByEvent` 가
-맡는다. MCP Events 를 받는 길은 구독과 인증만 따로 짓고, 이벤트를 배포에 짝지은 뒤 같은 함수를 호출한다. 이번에는 `events/subscribe` 를
+맡는다. MCP Events 를 받는 경로는 구독과 인증만 따로 짓고, 이벤트를 배포에 짝지은 뒤 같은 함수를 호출한다. 이번에는 `events/subscribe` 를
 짓지 않았다.
 
 ## 밖으로 알리는 이벤트
@@ -69,8 +69,8 @@ Managed Agents 의 「Missed triggers are not backfilled」와 같다. 일정이
 
 ## 시계는 로컬과 배포에서 다르다
 
-로컬에서는 창의 `instrumentation.ts` 가 서버 안에서 30초마다 `tick` 을 호출한다. 배포한 서버(Vercel)는 요청이 없으면 함수가 잠들어
-시계가 서지 않으므로, Vercel Cron 이 매분 `tick` 을 호출하는 창구를 두거나 Workflow 가 잠들었다 깨는 길로 바꾼다(10c-3 에서 Cron 창구를
+로컬에서는 셸의 `instrumentation.ts` 가 서버 안에서 30초마다 `tick` 을 호출한다. 배포한 서버(Vercel)는 요청이 없으면 함수가 잠들어
+시계가 서지 않으므로, Vercel Cron 이 매분 `tick` 을 호출하는 창구를 두거나 Workflow 가 잠들었다 깨는 방법으로 바꾼다(10c-3 에서 Cron 창구를
 세웠다, 아래 「배포한 서버의 시계」). 어느 쪽이든 실행을
 먼저 잡으므로 둘이 함께 호출해도 세션은 하나다. Managed Agents 는 실행에 간격의 15%(5초~9분)만큼 흔들림(jitter)을 두지만 우리는 두지 않았다.
 
@@ -80,18 +80,18 @@ Vercel Cron 이 매분 호출하는 창구 `GET /api/cron/tick`(`apps/shell/src/
 `* * * * *` 로 적었다. 창구는 커널의 시계 한 번(`tickClock`: 배포의 일정 → 채널의 하루)을 호출하고 이번에 잡은 실행의 수를 돌려준다. 근거는
 Vercel 문서(`docs/findings.md` 「10c-3」)와 `packages/kernel/src/scheduler.test.ts` · `apps/shell/e2e/cron.spec.ts` 다.
 
-- **문은 `CRON_SECRET` 하나다.** Vercel 은 프로젝트의 환경 변수 `CRON_SECRET` 을 `Authorization: Bearer <값>` 으로 실어 보낸다. 창구는 두 글을
-  SHA-256 으로 같은 길이로 만든 뒤 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없거나 비었으면 늘 401 이다. 열어 둔 채로 두지 않는다.
+- **문은 `CRON_SECRET` 하나다.** Vercel 은 프로젝트의 환경 변수 `CRON_SECRET` 을 `Authorization: Bearer <값>` 으로 담아 보낸다. 창구는 두 텍스트를
+  SHA-256 으로 같은 길이로 만든 뒤 시간이 일정하게 비교하고, 틀리거나 서버에 비밀이 없거나 비었으면 항상 401 이다. 열어 둔 채로 두지 않는다.
 - **로컬의 30초 시계와 함께 실행돼도 세션은 하나다.** Vercel 문서는 부름이 빠지거나 같은 분에 두 번 올 수 있으니 멱등으로 지으라고 한다. 위
   「실행을 먼저 잡는다」가 그 멱등이라 잠금을 따로 두지 않았다. 둘이 같은 때 호출해도 같은 예약 시각 · 같은 이벤트 번호의 실행은 하나다.
 - **Hobby 플랜에서는 매분 일정이 실행되지 않는다.** Hobby 의 cron 은 하루 한 번이고 정한 시의 한 시간 안 아무 때나 호출하며, 그보다 잦은 식은 배포가
-  실패한다. Pro · Enterprise 는 매분이고 그 분 안에 호출한다. 시계는 90초 유예 안의 마지막 시각만 실행하므로 매분 호출해야 하고, 그래서 이 창은 Pro
-  이상을 전제한다. Hobby 에 올리면 Workflow 로 잠들었다 깨는 길을 다시 본다.
+  실패한다. Pro · Enterprise 는 매분이고 그 분 안에 호출한다. 시계는 90초 유예 안의 마지막 시각만 실행하므로 매분 호출해야 하고, 그래서 이 셸은 Pro
+  이상을 전제한다. Hobby 에 올리면 Workflow 로 잠들었다 깨는 방법을 다시 본다.
 - Workflow 대신 Cron 을 선택한 이유는 창구 하나와 설정 한 줄로 끝나고, 실행을 먼저 잡는 DB 가 이미 두 번 부름을 견디기 때문이다.
 
 ## 아직 하지 않은 것
 
 - 실행 이벤트를 앱에 보내기(7단계와 합칠 때). 세션이 끝난 것을 알리는 `session.status_idled` 같은 세션 이벤트는 7단계의 발신이 맡는다.
-- 여러 테넌트의 일정. 로그인이 들어오기 전이라 시계는 이 창의 테넌트 하나만 본다.
+- 여러 테넌트의 일정. 로그인이 들어오기 전이라 시계는 이 셸의 테넌트 하나만 본다.
 - 일정 · 초기 메시지 · 예산을 배포를 만든 뒤에 고치는 일(Managed Agents 의 `update`). 지금은 웹훅이 이을 곳만 고친다.
 - 비밀을 저장할 때 감싸기(암호화). 지금은 평문이고 RLS 가 모두 거절이라 서버만 읽는다.
