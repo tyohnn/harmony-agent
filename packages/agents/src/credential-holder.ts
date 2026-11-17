@@ -3,7 +3,7 @@ import { ORG_HOLDER, personHolder, type CredentialHolder } from "@os-playground/
 import { channelKey, channelOfKey } from "./channel-memory";
 import type { ChannelScope } from "./channel";
 import type { Principal } from "./identity";
-import { isOrgOwner, type Roster } from "./team";
+import { isOrgOwner, projectOwner, type Roster } from "./team";
 import { channelVisibility, isChannelMember, type Audience } from "./visibility";
 
 /**
@@ -23,12 +23,30 @@ import { channelVisibility, isChannelMember, type Audience } from "./visibility"
  * ⚠ **배포의 에이전트 계정(`agent:<배포>`, 2026-11-06)은 따로다.** 사람이 맺지 않고 조직 소유자가 앱에 등록한다(`canRegisterAgent`). 권한은 앱이 그
  *    배포에게 준 것이고, 그 배포가 채널 · 조직의 자리에서 호출할 때 청중의 줄보다 먼저 실린다(`callChain`).
  */
+const projectOwnerOf = (roster: Roster, projectId: string): string | undefined =>
+{
+    const project = roster.projects.find((each) => each.id === projectId);
+
+    return project === undefined ? undefined : projectOwner(project);
+};
+
 export const credentialHolderOf = (audience: Audience, roster: Roster): CredentialHolder =>
 {
     switch (audience.kind)
     {
         case "channel":
-            return channelVisibility(roster, audience.channel) === "private" ? channelKey(audience.channel) : ORG_HOLDER;
+        {
+            // ⚠ 주인이 있는 프로젝트는 그 사람 한 명의 대화라 그 사람의 줄(「내 연결」)을 쓴다(2026-11-17). 없으면 조직 공개 줄로 간다
+            const channel = audience.channel;
+            const owner = channel.kind === "project" ? projectOwnerOf(roster, channel.projectId) : undefined;
+
+            if (owner !== undefined)
+            {
+                return personHolder(owner);
+            }
+
+            return channelVisibility(roster, channel) === "private" ? channelKey(channel) : ORG_HOLDER;
+        }
         case "person":
             return personHolder(audience.userId);
         case "org":

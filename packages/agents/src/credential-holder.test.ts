@@ -47,6 +47,13 @@ describe("자격 증명의 주인", () =>
         expect(credentialHolderOf({ kind: "org" }, roster)).toBe("org");
     });
 
+    it("주인이 있는 프로젝트(그 사람만 보는 프로젝트)의 턴은 공개로 적혀 있어도 그 주인의 줄을 쓴다(2026-11-17, 대화의 주체는 사람 한 명)", () =>
+    {
+        const owned: Roster = { ...roster, projects: [{ id: "fall", teamIds: [], coordinator: { type: "instance", instanceId: "하모니" }, invitees: [{ type: "user", userId: "민지", invitedAt: "2026-11-17T00:00:00.000Z" }], visibility: "public" }] };
+
+        expect(credentialHolderOf({ kind: "channel", channel: { kind: "project", projectId: "fall" } }, owned)).toBe("person:민지");
+    });
+
     it("채널 설정이 맺는 줄은 비공개 채널이면 그 채널이고 공개 채널이면 조직 공개이며, 명부에 없는 채널이면 없다", () =>
     {
         expect(channelHolderOf({ kind: "team", teamId: "secret" }, roster)).toBe("team:secret");
