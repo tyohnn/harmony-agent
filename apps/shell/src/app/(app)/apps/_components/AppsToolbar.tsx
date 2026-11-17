@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { TableSearch } from "@os-playground/ui/blocks/table-search";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Check, ChevronDown, Filter, MoreActions } from "@os-playground/ui/icons";
+import { Check, ChevronDown, Filter, Globe, MoreActions, Send, ShieldCheck } from "@os-playground/ui/icons";
 
 import { viewParamsOf, viewQuery, type ViewParams } from "@/components/customize/view";
 import { paths } from "@/lib/paths";
@@ -163,13 +163,13 @@ export function AppsMenu({ reviewer = false }: { readonly reviewer?: boolean })
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="앱 메뉴" />}><MoreActions aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
-                <DropdownMenuItem onClick={() => window.location.assign(paths.consoleSubmissions())}>제출</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push(paths.store())}>스토어</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.location.assign(paths.consoleSubmissions())}><Send aria-hidden />제출</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(paths.store())}><Globe aria-hidden />스토어</DropdownMenuItem>
                 {reviewer
                     ? (
                         <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => router.push(paths.skillReview())}>스킬 심사</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => router.push(paths.skillReview())}><ShieldCheck aria-hidden />스킬 심사</DropdownMenuItem>
                         </>
                     )
                     : null}

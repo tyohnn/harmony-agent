@@ -50,7 +50,7 @@ function EntryCard({ entry }: { readonly entry: StoreEntry })
                 <LogoTile name={entry.name} src={entry.logo} />
                 <span className="flex min-w-0 flex-col">
                     <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-medium">{entry.name}</span><CircleCheck role="img" aria-label="확인된 앱" className="size-3.5 shrink-0 text-muted-foreground" /></span>
-                    {entry.description === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)]">{entry.description}</span>}
+                    {entry.description === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{entry.description}</span>}
                     <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{entry.line}</span>
                 </span>
             </Link>
