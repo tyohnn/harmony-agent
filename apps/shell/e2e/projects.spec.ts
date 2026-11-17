@@ -14,7 +14,7 @@ const ASK = "리서처에게 20대 캠핑 인구에 대해 아는 것을 세 줄
 
 test.describe("프로젝트", () =>
 {
-    test("프로젝트를 열면 하모니가 코디네이터로 가운데에 서고, 하모니에게 맡긴 일을 프로젝트의 에이전트(리서처)가 제 세션에서 하며, 그 세션이 오른쪽 「세션」 탭에 서고 누르면 리서처와의 대화와 답할 입력칸이 오른쪽에 서며, 「완료하기」를 누르면 「해결됨」으로 옮겨 간다", async ({ page }) =>
+    test("프로젝트를 열면 하모니가 코디네이터로 가운데에 서고, 하모니에게 맡긴 일을 프로젝트의 에이전트(리서처)가 제 세션에서 하며, 리서처가 스레드를 끝내면 그 세션이 오른쪽 「세션」 탭의 「해결됨」에 서고 누르면 리서처와의 대화와 답할 입력칸이 오른쪽에 서며, 하모니가 끝난 스레드의 알림으로 다시 실행된다", async ({ page }) =>
     {
         const request = page.request;
 
@@ -57,25 +57,24 @@ test.describe("프로젝트", () =>
         // 가운데: 사람의 말이 하모니의 대화에 선다. 하모니가 맡기는 말은 녹화마다 달라 단언하지 않는다
         await expect(transcript(page)).toContainText(ASK);
 
-        // 오른쪽: 리서처의 세션이 서고, 누르면 리서처와의 대화가 오른쪽에 선다
-        const row = page.getByRole("button", { name: /리서처, (실행 중|쉬는 중)$/ });
+        // 오른쪽: 리서처가 제 세션에서 답하고 스레드를 끝내면(thread_done) 그 세션이 「해결됨」에 선다. 누르면 리서처와의 대화가 오른쪽에 선다
+        // ⚠ 녹화에서 리서처는 「내가 끝낼게」라는 말에도 스스로 끝냈다(docs/findings.md). 사람의 「완료하기」는 커널 시험(channel-wake)이 잰다
+        const done = page.getByRole("button", { name: /^해결됨 · 1/ });
 
-        await expect(row).toBeVisible();
-        await row.click();
+        await expect(done).toBeVisible({ timeout: 30_000 });
+        await done.click();
+        await page.getByRole("button", { name: /리서처, 해결됨$/ }).click();
         await expect(page).toHaveURL(/[?&]session=[0-9a-f-]{36}/);
         await expect(page.getByRole("button", { name: "세션 목록으로" })).toBeVisible();
         await expect(page.getByText("20대", { exact: false }).last()).toBeVisible();
-        // 오른쪽 세션에서 리서처에게 답할 입력칸이 서고, 「완료하기」를 누르면 그 세션이 「해결됨」으로 옮겨 간다
+        // 끝난 세션에는 「완료하기」가 서지 않고, 리서처에게 답할 입력칸은 선다(답하면 스레드를 다시 연다)
+        await expect(page.getByRole("button", { name: "완료하기" })).toHaveCount(0);
         await expect(page.getByRole("textbox").last()).toHaveAttribute("placeholder", /리서처에게 답하기/);
-        await page.getByRole("button", { name: "완료하기" }).click();
-        await expect(page.getByRole("button", { name: "완료하기" })).toBeHidden();
-        await page.getByRole("button", { name: "세션 목록으로" }).click();
-        await expect(page.getByRole("button", { name: /해결됨 · 1/ })).toBeVisible();
 
-        // 가운데: 하모니가 끝난 스레드의 알림으로 다시 실행되어 정리하고 턴을 마친다
-        await expect(transcript(page)).toContainText("끝난 스레드를 보고 다시 실행했어요");
-        await expect(composer(page)).toHaveAttribute("placeholder", "하모니에게 말해 보세요", { timeout: 30_000 });
-        await expect(transcript(page)).not.toContainText("테이프");
+        // 가운데(첫 대화 칸): 하모니가 끝난 스레드의 알림으로 다시 실행되어 정리하고 턴을 마친다
+        await expect(transcript(page).first()).toContainText("끝난 스레드를 보고 다시 실행했어요");
+        await expect(composer(page).first()).toHaveAttribute("placeholder", "하모니에게 말해 보세요", { timeout: 30_000 });
+        await expect(transcript(page).first()).not.toContainText("테이프");
     });
 
     test("사이드바의 「프로젝트 만들기」 창은 이름 · 목적 · 공개 범위만 받고(팀 · 코디네이터를 고르지 않는다), 만들면 하모니가 코디네이터인 프로젝트로 간다", async ({ page }) =>
@@ -94,7 +93,7 @@ test.describe("프로젝트", () =>
         await expect(page.locator('[data-slot="project-header"]')).toContainText("하모니 · 코디네이터");
     });
 
-    test("코디네이터를 넘겨 열면 400 이고, 연 프로젝트의 코디네이터는 바꿀 수 없어 409 다", async ({ request }) =>
+    test("코디네이터를 넘겨 열면 400 이고, 연 프로젝트의 코디네이터는 바꿀 수 없어 409 이며, 사람을 프로젝트에 초대하는 창구는 없어 404 다", async ({ request }) =>
     {
         const stamp = Date.now();
         const agent = await deploy(request, `맡고 싶은 이 ${stamp}`);
@@ -105,5 +104,8 @@ test.describe("프로젝트", () =>
         expect(refused.status()).toBe(400);
         expect(await refused.json()).toEqual({ error: "프로젝트의 코디네이터는 늘 하모니예요. 코디네이터를 빼고 다시 보내 주세요." });
         expect(changed.status()).toBe(409);
+        // ⚠ 프로젝트의 사람은 연 사람 한 명이다(2026-11-17). 에이전트는 그대로 더한다
+        expect((await request.post(`/api/projects/${opened.id}/invitees`, { data: { invitee: { type: "user", userId: crypto.randomUUID() } } })).status()).toBe(404);
+        expect((await request.post(`/api/projects/${opened.id}/invitees`, { data: { invitee: { type: "instance", instanceId: agent } } })).status()).toBe(201);
     });
 });

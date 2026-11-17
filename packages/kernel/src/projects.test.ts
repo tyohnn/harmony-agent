@@ -8,7 +8,7 @@ import type { Actor } from "@os-playground/agents";
 
 import type { SessionSummary } from "./catalog";
 import { localConfig, personOf, type KernelConfig } from "./config";
-import { coordinatorLines, getProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject, type Project } from "./projects";
+import { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject, type Project } from "./projects";
 import { ensureHarmony, harmonyOf } from "./harmony";
 import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
@@ -165,6 +165,41 @@ describe("팀과 함께 여는 프로젝트", () =>
         await ensureHarmony(config, new Date());
 
         expect(await getProject(old?.id ?? "", config)).toMatchObject({ coordinator: agent(await harmonyId()) });
+    });
+});
+
+describe("프로젝트의 주인(2026-11-17)", () =>
+{
+    it("프로젝트의 세션은 그 프로젝트를 연 사람 한 명만 본다. 같은 조직의 다른 사람에게는 목록에서 빠지고 상세 · 본문 · 스레드도 없는 것이다", async () =>
+    {
+        const colleagueId = "00000000-0000-4000-8000-0000000000c7";
+
+        await config.store.ensureMember(config.tenantId, { userId: colleagueId, role: "member", name: "동료" });
+
+        const colleague: KernelConfig = { ...config, principal: { kind: "person", userId: colleagueId, role: "member", name: "동료" } };
+        const project = await projectInLedger("혼자 하는 일", config);
+        const messageId = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
+
+        expect(project.invitees).toEqual([expect.objectContaining({ type: "user", userId: personOf(config)?.userId })]);
+        expect(await getProject(project.id, config)).toBeDefined();
+        expect((await listProjects(colleague)).map((each) => each.id)).not.toContain(project.id);
+        expect(await getProject(project.id, colleague)).toBeUndefined();
+        expect(await projectThreads(project.id, colleague)).toEqual([]);
+        expect(messageId).toEqual(expect.any(String));
+    });
+
+    it("사람을 프로젝트에 초대하는 길은 없다. 사람을 초대하면 person 으로 거절하고, 에이전트는 그대로 더한다", async () =>
+    {
+        const colleagueId = "00000000-0000-4000-8000-0000000000c8";
+
+        await config.store.ensureMember(config.tenantId, { userId: colleagueId, role: "member", name: "동료 둘" });
+
+        const project = await projectInLedger("둘이 못 하는 일", config);
+        const agentId = await hireInLedger(config, "조사 담당");
+
+        expect(await inviteToProject(project.id, { type: "user", userId: colleagueId }, config)).toBe("person");
+        expect(await inviteToProject(project.id, { type: "instance", instanceId: agentId }, config)).toMatchObject({ invitees: expect.arrayContaining([expect.objectContaining({ type: "instance", instanceId: agentId })]) });
+        expect((await getProject(project.id, config))?.invitees.filter((invitee) => invitee.type === "user")).toHaveLength(1);
     });
 });
 
