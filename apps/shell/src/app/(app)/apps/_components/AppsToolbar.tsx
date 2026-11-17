@@ -115,7 +115,6 @@ function Bar({ params, pathname }: { readonly params: ViewParams; readonly pathn
         <>
             <TableSearch
                 label={`${searchLabel(params)} 찾기`}
-                placeholder="찾기"
                 value={text}
                 onValueChange={(next) =>
                 {

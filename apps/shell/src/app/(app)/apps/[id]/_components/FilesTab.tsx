@@ -49,8 +49,8 @@ function ViewToggle({ rendered, onChange }: { readonly rendered: boolean; readon
 {
     return (
         <div role="group" aria-label="보기 방식" className="flex rounded-md bg-muted p-0.5">
-            <Button type="button" size="icon-sm" variant={rendered ? "secondary" : "ghost"} aria-label="렌더링" aria-pressed={rendered} onClick={() => onChange(true)}><Eye aria-hidden /></Button>
-            <Button type="button" size="icon-sm" variant={rendered ? "ghost" : "secondary"} aria-label="코드" aria-pressed={!rendered} onClick={() => onChange(false)}><Code aria-hidden /></Button>
+            <Button type="button" size="icon-sm" variant={rendered ? "secondary" : "ghost"} aria-label="미리보기" aria-pressed={rendered} onClick={() => onChange(true)}><Eye aria-hidden /></Button>
+            <Button type="button" size="icon-sm" variant={rendered ? "ghost" : "secondary"} aria-label="원문" aria-pressed={!rendered} onClick={() => onChange(false)}><Code aria-hidden /></Button>
         </div>
     );
 }

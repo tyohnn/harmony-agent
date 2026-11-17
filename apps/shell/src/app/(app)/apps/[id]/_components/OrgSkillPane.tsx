@@ -86,16 +86,16 @@ export function OrgSkillPane({ appId, entry }: { readonly appId: string; readonl
                     )}
             </div>
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
-            <p className="text-[length:var(--ui-text-sm)] leading-6">{detail.description ?? "설명이 없어요."}</p>
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{`도구 · ${current === undefined ? "승인한 버전이 없어요." : toolUse(current.files).label}`}</p>
-            {detail.pending === 0 ? null : <p className="flex items-center gap-2 text-[length:var(--ui-text-sm)]"><Badge variant="secondary">{`제안 ${detail.pending}개`}</Badge>아래 버전에서 검토할 제안이 있어요.</p>}
+            {detail.description === undefined || detail.description === "" ? null : <p className="text-[length:var(--ui-text-sm)] leading-6">{detail.description}</p>}
+            {current === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{`도구 · ${toolUse(current.files).label}`}</p>}
+            {detail.pending === 0 ? null : <p className="flex items-center gap-2 text-[length:var(--ui-text-sm)]"><Badge variant="secondary">{`검토할 제안 ${detail.pending}개`}</Badge></p>}
             <SkillVersionsTab detail={detail} />
             <SkillPublishDialog skillId={detail.id} open={publishing} onOpenChange={setPublishing} />
             <AlertDialog open={archiving} onOpenChange={setArchiving}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>스킬을 보관할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 버전도 업로드할 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
+                        <AlertDialogDescription>보관하면 쓰던 곳에서 빠지고 새 버전을 올릴 수 없어요. 이름도 다시 쓸 수 없어요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

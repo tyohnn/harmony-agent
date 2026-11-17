@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 
 import { consentItems, type AppPermission } from "@os-playground/apps";
 import { Button } from "@os-playground/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Input } from "@os-playground/ui/components/input";
 
@@ -92,7 +92,6 @@ export function ConnectorAddDialog({ row, another = false, open, onOpenChange }:
             <DialogContent className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>{another ? "다른 계정 연결" : `${row.connector.name} 추가`}</DialogTitle>
-                    <DialogDescription>{another ? "같은 커넥터에 다른 계정의 연결을 하나 더 세워요." : "조직에 추가하면 이 조직의 에이전트가 쓸 수 있어요."}</DialogDescription>
                 </DialogHeader>
                 <form
                     className="flex flex-col gap-4"

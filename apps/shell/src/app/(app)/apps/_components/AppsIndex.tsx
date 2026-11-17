@@ -29,13 +29,13 @@ import { popularEntries, storeEntries, type StoreEntry } from "./storeEntries";
  */
 type Index = Extract<AppsData, { readonly kind: "index" }>;
 
-export function AppsSection({ title, more, children }: { readonly title: string; readonly more?: { readonly href: string; readonly label?: string }; readonly children: ReactNode })
+export function AppsSection({ title, more, children }: { readonly title: string; readonly more?: { readonly href: string; readonly label?: string; readonly name?: string }; readonly children: ReactNode })
 {
     return (
         <section aria-label={title} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
                 <h2 className="font-medium">{title}</h2>
-                {more === undefined ? null : <Link href={more.href} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground">{more.label ?? "모두 보기"}<ArrowRight className="size-4" aria-hidden /></Link>}
+                {more === undefined ? null : <Link href={more.href} aria-label={more.name} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground hover:text-foreground">{more.label ?? "모두 보기"}<ArrowRight className="size-4" aria-hidden /></Link>}
             </div>
             {children}
         </section>
@@ -110,9 +110,9 @@ export function AppsIndex({ data, params }: { readonly data: Index; readonly par
     return (
         <ScreenFrame title="앱" actions={<AppsMenu reviewer={data.reviewer} />} toolbar={<AppsToolbar />} width="content" sticky>
             <div className="flex flex-col gap-10">
-                <AppsSection title="내 앱" more={{ href: paths.myApps(params.kind) }}><MyApps data={data} params={params} /></AppsSection>
+                <AppsSection title="내 앱" more={{ href: paths.myApps(params.kind), name: "내 앱 모두 보기" }}><MyApps data={data} params={params} /></AppsSection>
                 {data.orgApps === undefined ? <ErrorText size="sm">조직 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : null}
-                <AppsSection title="많이 쓰는 앱" more={{ href: `${paths.store(params.kind)}` }}><Popular data={data} params={params} /></AppsSection>
+                <AppsSection title="많이 쓰는 앱" more={{ href: `${paths.store(params.kind)}`, name: "많이 쓰는 앱 모두 보기" }}><Popular data={data} params={params} /></AppsSection>
             </div>
         </ScreenFrame>
     );

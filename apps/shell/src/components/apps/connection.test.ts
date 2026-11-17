@@ -17,7 +17,7 @@ describe("앱의 연결 상태", () =>
 
     it("다시 연결해야 하면 「로그인 만료」 배지와 그 이유 한 줄, 「다시 연결」 단추를 둔다", () =>
     {
-        expect(connectionCopy({ state: "needs-reconnect", protected: true, reason: "expired" })).toMatchObject({ badge: "로그인 만료", note: "연결이 만료됐어요. 다시 연결하면 다시 인증해요.", action: "reconnect", actionLabel: "다시 연결" });
+        expect(connectionCopy({ state: "needs-reconnect", protected: true, reason: "expired" })).toMatchObject({ badge: "로그인 만료", note: "연결이 만료됐어요. 다시 연결해 주세요.", action: "reconnect", actionLabel: "다시 연결" });
         expect(connectionCopy({ state: "needs-reconnect", protected: true })).toMatchObject({ note: "연결이 끊겼어요." });
     });
 

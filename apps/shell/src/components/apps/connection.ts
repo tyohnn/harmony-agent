@@ -76,7 +76,7 @@ export const CONNECTION_LABELS = {
 
 const REASONS: Readonly<Record<string, string>> = {
     revoked: "연결이 끊겼어요.",
-    expired: "연결이 만료됐어요. 다시 연결하면 다시 인증해요.",
+    expired: "연결이 만료됐어요. 다시 연결해 주세요.",
     "server-changed": "앱 주소가 바뀌었어요.",
     unreadable: "저장한 연결 정보를 읽지 못했어요.",
 };

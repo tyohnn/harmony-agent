@@ -7,6 +7,7 @@ import { validAppId, type AppManifest } from "@os-playground/apps";
 import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
+import { loggedAs } from "./failure";
 import { ensurePlugin } from "./plugin-folder";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
@@ -52,7 +53,7 @@ export const withMovedSkills = async <T extends DefinitionSkill>(skills: Readonl
         return skills;
     }
 
-    const rename = legacySkillRename(await config.store.listSkills(config.tenantId, { archived: true }).catch(() => []));
+    const rename = legacySkillRename(await config.store.listSkills(config.tenantId, { archived: true }).catch(loggedAs("옛 스킬 이름 옮기기", [])));
 
     return skills.map((skill) => (skill.type === "custom" ? { ...skill, skill_id: rename(skill.skill_id) } : skill));
 };
