@@ -44,8 +44,8 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
 
         const event = entry.event;
 
-        // ⚠ 브리핑은 커널이 지금의 DB 로 다시 지어 턴 앞에 냈다. 녹화의 것을 또 내면 알림이 둘 선다. 스레드 끝 알림도 지금의 DB 가 낸다
-        if (event.kind === "user.said" || event.kind === "permission.answered" || event.kind === "question.answered" || event.kind === "channel.briefed" || event.kind === "channel.noted")
+        // ⚠ 브리핑은 커널이 지금의 DB 로 다시 지어 턴 앞에 냈다. 녹화의 것을 또 내면 알림이 둘 선다. 스레드 끝 알림 · 턴의 메모리도 지금의 DB 가 낸다
+        if (event.kind === "user.said" || event.kind === "permission.answered" || event.kind === "question.answered" || event.kind === "channel.briefed" || event.kind === "channel.noted" || event.kind === "memory.loaded")
         {
             continue;
         }

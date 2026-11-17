@@ -10,7 +10,7 @@ import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
-import { memoryPrompt } from "./memory-context";
+import { turnMemory } from "./memory-turn";
 import { turnRules } from "./permission-rules";
 import { runReal } from "./real";
 import type { LiveSession, PreparedMessage, TurnHandle } from "./registry";
@@ -146,13 +146,16 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     const appSkills = await skillPlugins(loadedSeat.skillApps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
-    // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 턴은 실행된다(메모리 없이)
-    const memory = instance === undefined ? undefined : await memoryPrompt(session.id, instance.record.id, config).catch((error: unknown) =>
+    // ⚠ 메모리는 그 세션의 자격으로 읽는다. 시스템 프롬프트의 메모리는 세션을 열 때 고정한 글이고, 그 뒤 바뀐 메모리는 이 턴 입력 앞에 붙는다
+    //   (`memory-turn.ts`). 이어 가는 조각은 바뀐 메모리를 다시 싣지 않는다. 읽지 못해도 턴은 실행된다(메모리 없이)
+    const loaded = instance === undefined ? undefined : await turnMemory({ sessionId: session.id, instanceId: instance.record.id, events: session.events.map((timed) => timed.event), announce: input.carry !== true }, config, (event) => context.emit(event)).catch((error: unknown) =>
     {
         console.error(`[kernel] 메모리를 읽지 못했어요(${session.id})`, error);
 
         return undefined;
     });
+    const memory = loaded?.system;
+    const preface = [briefing?.text, loaded?.changes].filter((part) => part !== undefined && part !== "").join("\n\n");
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, loadedSeat.off);
 
@@ -188,7 +191,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(system === undefined ? {} : { system }),
             ...(proxy === undefined ? {} : { proxy }),
             ...(plugins.length === 0 ? {} : { plugins }),
-            ...(briefing === undefined ? {} : { briefing: briefing.text }),
+            ...(preface === "" ? {} : { briefing: preface }),
             ...(rules === undefined ? {} : { rules }),
             ...(drive === undefined ? {} : { drive }),
             ...(input.slice === undefined ? {} : { slice: input.slice }),
