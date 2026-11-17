@@ -16,6 +16,7 @@ import { DetailSection } from "./AppDetail";
  *
  * ⚠ 앱 하나에 커넥터는 하나까지라 보통 줄 하나다. 커넥터 상세는 같은 커넥터의 연결(계정)마다 줄이 선다.
  * ⚠ 줄의 오른쪽(연결 상태와 단추)은 화면이 `AppConnection` 을 끼운다. 연결 흐름을 여기서 다시 짜지 않는다.
+ * ⚠ 줄 사이의 선은 줄의 테두리가 아니라 따로 그린 곧은 1px 선이고 이름의 칸에서 시작한다(「내 앱」 줄과 같다). 마지막 줄 뒤에는 서지 않는다.
  * ⚠ 펼친 줄의 한 줄은 화면이 짓는다(`connectorDetail`). 이름 바꾸기처럼 펼친 자리에서 하는 일도 `detail` 로 받는다.
  */
 export interface ConnectorRowItem
@@ -40,7 +41,7 @@ function ConnectorRow({ item }: { readonly item: ConnectorRowItem })
     const open = toggled || item.expanded === true;
 
     return (
-        <li data-connector-row={item.key} className="flex flex-col gap-2 px-3 py-3">
+        <li data-connector-row={item.key} className="relative flex flex-col gap-2 px-3 py-3 after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-[5.5rem] after:h-px after:bg-border after:content-[''] last:after:hidden">
             <div className="flex items-center gap-2">
                 {item.detail === undefined
                     ? <span aria-hidden className="size-6 shrink-0" />
@@ -72,7 +73,7 @@ export function ConnectorSection({ rows, empty, action, footer }: { readonly row
                 )
                 : (
                     <div className="rounded-xl border">
-                        <ul aria-label="커넥터 목록" className="flex flex-col divide-y divide-border">{rows.map((item) => <ConnectorRow key={item.key} item={item} />)}</ul>
+                        <ul aria-label="커넥터 목록" className="flex flex-col">{rows.map((item) => <ConnectorRow key={item.key} item={item} />)}</ul>
                         {footer === undefined ? null : <div className="border-t px-4 py-4">{footer}</div>}
                     </div>
                 )}
@@ -100,7 +101,7 @@ export function SkillSection({ rows, label = "스킬 목록", action }: { readon
                 : (
                     <ul aria-label={label} data-badge-size="sm" data-reveal="" className="flex flex-col">
                         {rows.map((row) => (
-                            <li key={row.key} data-skill={row.name} className="flex items-center gap-3 py-2.5">
+                            <li key={row.key} data-skill={row.name} className="relative flex items-center gap-3 py-2.5 after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-12 after:h-px after:bg-border after:content-[''] last:after:hidden">
                                 <SkillTile />
                                 <span className="flex min-w-0 flex-1 flex-col">
                                     <span className="flex flex-wrap items-center gap-2">

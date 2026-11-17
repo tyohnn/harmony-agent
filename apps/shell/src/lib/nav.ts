@@ -9,8 +9,8 @@ import { paths } from "./paths";
  * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀은 루트 메뉴가 아니다.
  * ⚠ 깃허브 · 팀 템플릿은 「사용자 지정」 겹(`/customize/…`)이다. 스킬 · 커넥터 · 조직 앱은 「앱」 겹(`/apps/…`)이다(2026-11-16).
  * ⚠ 에이전트 · 사용자 지정 · 앱은 아이콘 줄만 켜고 2차 사이드바가 없다(`drillsDown`). 에이전트는 API 로 호출하는 서비스가 아니라
- *    개요 · 세션 · 메모리 · 환경을 따로 볼 이유가 없어 겹을 걷었다(2026-11-11). 앱의 하위 메뉴(기본 앱 · 개발자 콘솔)는 화면 위의
- *    탭(`AppsTabs`)이 맡는다(2026-11-11).
+ *    개요 · 세션 · 메모리 · 환경을 따로 볼 이유가 없어 겹을 걷었다(2026-11-11). 앱의 위 탭은 걷었고(2026-11-17),
+ *    기본 앱은 사용자 지정의 탭이며 개발자 콘솔은 「앱」 제목 옆 `···` 의 「제출」이 간다.
  */
 export type Root = "agents" | "customize" | "apps" | "drive";
 
@@ -22,16 +22,6 @@ export type DrillRoot = "drive";
 /** 이 겹이 2차 사이드바를 갖는가. 아니면 사이드바는 맨 위 겹이다 */
 export const drillsDown = (layer: Layer): layer is DrillRoot => layer === "drive";
 
-/** 앱 화면의 위 탭(`AppsTabs`) 가운데 지금 주소의 것. `/apps/defaults` 아래면 기본 앱이고, 나머지 앱 주소(스토어의 앱 하나 · 열기)는 앱이다 */
-export const appsTabOf = (pathname: string): "apps" | "defaults" | undefined =>
-{
-    if (/^\/apps\/defaults(\/|$)/.test(pathname))
-    {
-        return "defaults";
-    }
-
-    return /^\/apps(\/|$)/.test(pathname) ? "apps" : undefined;
-};
 
 export const layerOf = (pathname: string): Layer =>
 {

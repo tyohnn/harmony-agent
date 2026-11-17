@@ -32,7 +32,7 @@ function TabsRow({ params }: { readonly params: ViewParams })
     return (
         <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-3">
             <CustomizeTabs />
-            {tab === undefined ? null : <div data-slot="customize-bar" className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><TabTools key={tab} tab={tab} params={params} /></div>}
+            {tab !== "templates" ? null : <div data-slot="customize-bar" className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><TabTools key={tab} tab={tab} params={params} /></div>}
         </div>
     );
 }

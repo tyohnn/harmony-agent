@@ -16,7 +16,7 @@ import { CONNECTION_LABELS, connectionCopy } from "./connection";
 /**
  * 대화 안의 앱 화면이 프레임을 읽지 못한 자리. 그 세션의 턴이 실제로 싣는 연결의 상태와, 그 연결을 맺는 자리로 가는 길을 세운다.
  *
- * ⚠ **화면 안에서는 연결하지 않는다**(사람의 결정). DM 의 화면은 「내 연결」로, 비공개 팀 채널은 팀 설정으로, 공개 채널과 사람 없는 세션은
+ * ⚠ **화면 안에서는 연결하지 않는다**(사람의 결정). DM 의 화면은 그 앱 상세의 「내 연결」로(2026-11-17, `/apps/installed/<번호>`), 비공개 팀 채널은 팀 설정으로, 공개 채널과 사람 없는 세션은
  *    설치한 앱(조직 전체 연결)으로 보낸다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  * ⚠ 맺는 자리가 다른 사람의 것(남의 DM 을 보는 소유자)이면 길을 세우지 않는다. 프로젝트 채널은 그 채널의 「연결」 창(`?connections=1`)으로 보낸다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
@@ -33,11 +33,11 @@ const Seen = Schema.Struct({
 });
 
 /** 맺는 자리로 가는 길. 세울 수 없으면 `undefined` 다 */
-const placeOf = (manageAt: string): { readonly href: string; readonly label: string } | undefined =>
+const placeOf = (manageAt: string, appId: string): { readonly href: string; readonly label: string } | undefined =>
 {
     if (manageAt === "me")
     {
-        return { href: paths.connectors(), label: "커넥터 열기" };
+        return { href: paths.installedApp(appId), label: "커넥터 열기" };
     }
 
     if (manageAt === "org")
@@ -70,7 +70,7 @@ export function WidgetConnection({ appId, sessionId }: { readonly appId: string;
 
     if (sessionId === undefined)
     {
-        return <Button variant="outline" size="sm" render={<Link href={paths.connectors()} />}>커넥터 열기</Button>;
+        return <Button variant="outline" size="sm" render={<Link href={paths.installedApp(appId)} />}>커넥터 열기</Button>;
     }
 
     const copy = seen === null || seen === undefined ? undefined : connectionCopy({ ...seen, manageable: false });
@@ -80,7 +80,7 @@ export function WidgetConnection({ appId, sessionId }: { readonly appId: string;
         return null;
     }
 
-    const found = seen.mine ? placeOf(seen.manageAt) : undefined;
+    const found = seen.mine ? placeOf(seen.manageAt, appId) : undefined;
     const place = found === undefined || seen.state !== "connected" || seen.missingScope === undefined ? found : { ...found, label: CONNECTION_LABELS.stepUp };
 
     return (

@@ -31,13 +31,11 @@ const board = (page: Page): Locator => appWidgets(page).and(page.locator('[data-
 /** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
-const installedRow = (page: Page): Locator => page.getByRole("region", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
-
-/** 허용한 권한은 줄의 `···` › 「권한」 창에서 본다(줄에는 배지가 서지 않는다). 창을 열고 그 창을 돌려준다 */
+/** 허용한 권한은 앱 상세의 권한 탭 › 「권한 관리」 창에서 본다(줄에는 배지 · 권한 메뉴가 서지 않는다). 창을 열고 그 창을 돌려준다 */
 const openGrants = async (page: Page): Promise<Locator> =>
 {
-    await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
-    await page.getByRole("menuitem", { name: "권한" }).click();
+    await page.goto("/apps/installed/sample-todo?tab=permissions");
+    await page.getByRole("button", { name: "권한 관리" }).click();
 
     return page.getByRole("dialog");
 };
@@ -73,6 +71,7 @@ test.describe("앱에게 더 주기", () =>
         await page.screenshot({ path: test.info().outputPath("consent.png") });
         await dialog.getByRole("button", { name: "설치하기" }).click();
         await expect(dialog).toHaveCount(0);
+
         const grants = await openGrants(page);
 
         await expect(grants.getByRole("switch", { name: "메모리 쓰기" })).toBeChecked();
@@ -135,11 +134,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(notice).toHaveAttribute("data-unread", "false");
 
         // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 키로 호출한 다음 요청부터 거절된다
-        await page.goto("/apps/mine");
-        await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
-        await page.getByRole("menuitem", { name: "권한" }).click();
-
-        const manage = page.getByRole("dialog");
+        const manage = await openGrants(page);
 
         await expect(manage.getByRole("heading", { name: "할 일 카드 권한" })).toBeVisible();
         await expect(manage.getByRole("switch", { name: "재실행" })).not.toBeChecked();

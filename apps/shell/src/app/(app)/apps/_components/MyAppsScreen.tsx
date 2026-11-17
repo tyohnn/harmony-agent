@@ -25,7 +25,7 @@ import { filterRows, myAppRows, myAppSections, sourceHintsOf } from "./myApps";
  * - 「확인이 필요해요」: 연결이 끝난 앱. 강조한 둥근 줄에 형편의 배지와 「다시 연결」가 선다. 없으면 묶음이 서지 않는다.
  * - 「활성화」: 커넥터만 든 연결된 앱(「커넥터」)과 나머지 쓸 수 있는 앱(「다른 앱」: 커넥터와 스킬 · 스킬 · 조직 앱)의 두 작은 묶음이다.
  * - 「비활성화」: 설치했지만 아직 연결하지 않아 쓸 수 없는 앱. 줄마다 「연결하기」가 선다.
- * - 「내 연결」(커넥터 표 · 앱 연결)과 스킬의 심사 대기는 제목 옆 `···` 에서 제 화면(`/apps/connections` · `/apps/review`)으로 간다.
+ * - 내 연결 · 에이전트 계정은 앱마다의 상세에서, 스킬의 심사 대기는 제목 옆 `···` 의 「스킬 심사」(`/apps/review`, 심사자만)에서 다룬다.
  *
  * ⚠ 칩과 검색은 모든 묶음을 함께 거른다. 묶음들은 「설치한 앱」 한 영역에 들어 e2e 와 화면 읽기가 한 자리에서 찾는다.
  * ⚠ 「기본 제공」(제품과 함께 오는 스킬)의 접힌 한 줄은 그 데이터가 아직 없어 두지 않았다.
@@ -79,7 +79,7 @@ function Installed({ data, params }: { readonly data: MyAppsData; readonly param
 export function MyAppsScreen({ data, params }: { readonly data: MyAppsData; readonly params: ViewParams })
 {
     return (
-        <ScreenFrame title="내 앱" back={BACK} actions={<AppsMenu />} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
+        <ScreenFrame title="내 앱" back={BACK} actions={<AppsMenu reviewer={data.reviewer} />} toolbar={<AppsToolbar place="mine" />} width="content" sticky>
             <div className="flex flex-col gap-10">
                 <Installed data={data} params={params} />
                 {data.orgApps === undefined ? <ErrorText size="sm">조직 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : null}

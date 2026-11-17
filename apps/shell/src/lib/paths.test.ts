@@ -12,7 +12,7 @@ describe("사이드바의 메뉴", () =>
 
     it("사용자 지정 메뉴는 깃허브 · 팀 템플릿이고 처음은 깃허브다 — 스킬 · 커넥터는 앱 한 곳으로 옮겼다", () =>
     {
-        expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/github", "/customize/templates"]);
+        expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/github", "/customize/templates", "/customize/defaults"]);
         expect(navigation.roots.find((item) => item.root === "customize")?.href).toBe("/customize/github");
     });
 
@@ -27,7 +27,7 @@ describe("사용자 지정 · 앱의 주소", () =>
     it("스킬 · 커넥터의 상세와 조직 앱은 앱 아래에 서고, 팀 템플릿은 사용자 지정 아래에 남는다", () =>
     {
         expect([paths.skills(), paths.skill("sk 1"), paths.skillUpload(), paths.skillUpload("brief"), paths.storeStandalone("l 1"), paths.connectors(), paths.connector("notion"), paths.orgApp("brief")])
-            .toEqual(["/apps", "/apps/skills/sk%201", "/apps/skills/upload", "/apps/skills/upload?app=brief", "/apps/skills/store/l%201", "/apps/connections", "/apps/connectors/notion", "/apps/org/brief"]);
+            .toEqual(["/apps", "/apps/skills/sk%201", "/apps/skills/upload", "/apps/skills/upload?app=brief", "/apps/skills/store/l%201", "/apps/mine", "/apps/connectors/notion", "/apps/org/brief"]);
         expect([paths.templates(), paths.template("tp 1"), paths.injectTemplate("tp-1")]).toEqual(["/customize/templates", "/customize/templates/tp%201", "/customize/templates/tp-1/inject"]);
     });
 

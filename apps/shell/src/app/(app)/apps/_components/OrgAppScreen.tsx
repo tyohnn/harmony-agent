@@ -20,6 +20,7 @@ import type { OrgAppPage } from "../_lib/loadOrgApp";
 
 import { authMeta, dateLabel, hostOf } from "./appMeta";
 import { AppDetailFrame, AppDetailPending, meta, MetaList, OverviewColumns } from "./detail/AppDetail";
+import { AgentSection } from "./detail/Connections";
 import { SkillSection } from "./detail/DetailSections";
 import { orgAppSubtitle, orgSource } from "./myApps";
 import { ArchiveOrgAppDialog } from "./OrgAppDialogs";
@@ -84,7 +85,7 @@ export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
                 <OverviewColumns
                     main={(
                         <>
-                            <OrgConnector detail={detail} connection={connection} connectors={connectors} />
+                            <OrgConnector detail={detail} connection={connection} connectors={connectors} mine={page.mine} />
                             <SkillSection
                                 label="앱의 스킬"
                                 action={detail.archived ? undefined : <SkillAddMenu appId={detail.id} />}
@@ -115,6 +116,7 @@ export function OrgAppScreen({ page }: { readonly page: OrgAppPage })
                     )}
                 />
             )}
+            {...(page.mine?.agents === undefined ? {} : { permissions: <AgentSection appId={detail.id} appName={detail.name} mine={page.mine} /> })}
         >
             <ArchiveOrgAppDialog target={archiving} onClose={() => setArchiving(null)} onArchived={() => router.push(paths.apps())} />
         </AppDetailFrame>

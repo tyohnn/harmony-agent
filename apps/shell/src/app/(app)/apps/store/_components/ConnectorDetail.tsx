@@ -25,6 +25,7 @@ import { ExternalLink, MoreActions } from "@os-playground/ui/icons";
 
 import { authMeta, connectorDetail, hostOf } from "../../_components/appMeta";
 import { AppDetailFrame, meta, MetaList, OverviewColumns } from "../../_components/detail/AppDetail";
+import { AgentSection, ConnectionStates } from "../../_components/detail/Connections";
 import { ConnectorSection, SkillSection, type ConnectorRowItem } from "../../_components/detail/DetailSections";
 import type { ConnectorPage } from "../../_lib/loadConnectors";
 
@@ -242,9 +243,12 @@ function connectionRows(page: ConnectorPage, renaming: string | null, setRenamin
                 : undefined,
             detail: renaming === appId
                 ? <RenameConnection appId={appId} name={name} onDone={() => setRenaming(null)} />
-                : taken
-                    ? <ConnectorStatus appId={appId} name={name} logo={connector.logo} info={info} users={page.users} />
-                    : connectorDetail(info, host),
+                : (
+                    <div className="flex flex-col gap-2">
+                        {taken ? <ConnectorStatus appId={appId} name={name} logo={connector.logo} info={info} users={page.users} /> : <span>{connectorDetail(info, host)}</span>}
+                        <ConnectionStates appId={appId} appName={name} org={info} mine={page.mine[appId]} />
+                    </div>
+                ),
             expanded: renaming === appId || taken,
         };
     });
@@ -295,7 +299,6 @@ function Detail({ page }: { readonly page: ConnectorPage })
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`${connector.name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="min-w-44">
                             <DropdownMenuItem onClick={() => router.push(paths.myApps())}>내 앱에서 보기</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => router.push(paths.connectors())}>내 연결</DropdownMenuItem>
                             {connector.docsUrl === undefined ? null : <DropdownMenuItem onClick={() => window.open(connector.docsUrl, "_blank", "noreferrer")}><ExternalLink aria-hidden />서비스 문서</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -332,7 +335,12 @@ function Detail({ page }: { readonly page: ConnectorPage })
                     />
                 </>
             )}
-            permissions={<ToolsTab page={page} />}
+            permissions={(
+                <>
+                    <ToolsTab page={page} />
+                    {row.connections.map(({ appId, label }) => <AgentSection key={appId} appId={appId} appName={label ?? connector.name} mine={page.mine[appId]} />)}
+                </>
+            )}
         />
     );
 }

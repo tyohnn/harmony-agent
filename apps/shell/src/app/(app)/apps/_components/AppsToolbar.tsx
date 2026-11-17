@@ -6,8 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { TableSearch } from "@os-playground/ui/blocks/table-search";
 import { Button } from "@os-playground/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Check, ChevronDown, Code, Filter, MoreActions } from "@os-playground/ui/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { Check, ChevronDown, Filter, MoreActions } from "@os-playground/ui/icons";
 
 import { viewParamsOf, viewQuery, type ViewParams } from "@/components/customize/view";
 import { paths } from "@/lib/paths";
@@ -152,8 +152,11 @@ export function AppsToolbar({ place = "index" }: { readonly place?: Place })
     );
 }
 
-/** 「앱」 · 「내 앱」 제목 오른쪽의 `···`: 내 연결 · 스킬 심사 · 기본 앱 · 개발자 콘솔 */
-export function AppsMenu()
+/**
+ * 「앱」 · 「내 앱」 제목 오른쪽의 `···`(2026-11-17, 실물 Claude 의 플러그인 화면): 「제출」(개발자 콘솔의 제출 목록) · 「공개 디렉터리」(스토어).
+ * 심사자에게만 구분선 아래 「스킬 심사」가 더 선다. 연결은 앱마다의 상세와 줄의 `···` 에서, 기본 앱은 사용자 지정에서 다룬다.
+ */
+export function AppsMenu({ reviewer = false }: { readonly reviewer?: boolean })
 {
     const router = useRouter();
 
@@ -161,10 +164,16 @@ export function AppsMenu()
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="앱 메뉴" />}><MoreActions aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
-                <DropdownMenuItem onClick={() => router.push(paths.connectors())}>내 연결</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push(paths.skillReview())}>스킬 심사</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push(paths.linkDefaults())}>기본 앱</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => window.location.assign(paths.console())}><Code aria-hidden />개발자 콘솔</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.location.assign(paths.consoleSubmissions())}>제출</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(paths.store())}>공개 디렉터리</DropdownMenuItem>
+                {reviewer
+                    ? (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => router.push(paths.skillReview())}>스킬 심사</DropdownMenuItem>
+                        </>
+                    )
+                    : null}
             </DropdownMenuContent>
         </DropdownMenu>
     );

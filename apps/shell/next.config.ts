@@ -106,7 +106,9 @@ const nextConfig: NextConfig =
         { source: "/customize/skills/store/:id", destination: "/apps/skills/store/:id", permanent: true },
         { source: "/customize/skills/:id", destination: "/apps/skills/:id", permanent: true },
         { source: "/customize/connectors", has: [{ type: "query", key: "view", value: "store" }], destination: "/apps?kind=connectors", permanent: true },
-        { source: "/customize/connectors", destination: "/apps/connections", permanent: true },
+        { source: "/customize/connectors", destination: "/apps/mine", permanent: true },
+        { source: "/apps/connections", destination: "/apps/mine", permanent: true },
+        { source: "/apps/defaults", destination: "/customize/defaults", permanent: true },
         { source: "/customize/connectors/:slug", destination: "/apps/connectors/:slug", permanent: true },
     ],
 

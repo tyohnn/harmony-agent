@@ -136,4 +136,17 @@ describe("내 앱의 줄", () =>
         expect(rowActionOf("attention", { ...EXPIRED, manageable: false })).toEqual({ badge: "로그인 만료", disconnect: false });
         expect(rowActionOf("on", undefined)).toEqual({ disconnect: false });
     });
+
+    it("이름은 조직 앱 · 스토어 앱 · 커넥터면 그 상세로, 커넥터의 슬러그를 모르거나 붙여 넣은 앱이면 설치한 앱 하나로 간다", () =>
+    {
+        const rows = myAppRows([installed("cards", "listing"), installed("notion-ab12", "connector"), installed("odd", "connector"), installed("todo", "pasted")], [org("brief", 1)], { publishers: {}, viewer: undefined, connectorSlugs: { "notion-ab12": "notion" } });
+
+        expect(Object.fromEntries(rows.map((row) => [row.id, row.href]))).toEqual({
+            brief: "/apps/org/brief",
+            cards: "/apps/cards",
+            "notion-ab12": "/apps/connectors/notion",
+            odd: "/apps/installed/odd",
+            todo: "/apps/installed/todo",
+        });
+    });
 });

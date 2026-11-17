@@ -154,7 +154,7 @@ export function LinkView({ space, path, file = false, initial }: { readonly spac
                 ? (
                     <div className="flex flex-wrap items-center gap-2">
                         <p className={note}>{state.opener.name}에 연결하면 이 {file ? "파일" : "링크"}을 열 수 있어요.</p>
-                        <Button variant="outline" size="sm" render={<NextLink href={paths.connectors()} />}>커넥터 열기</Button>
+                        <Button variant="outline" size="sm" render={<NextLink href={paths.installedApp(state.opener.appId)} />}>커넥터 열기</Button>
                     </div>
                 )
                 : null}

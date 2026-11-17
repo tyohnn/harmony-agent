@@ -9,11 +9,12 @@ import { paths } from "@/lib/paths";
 
 /**
  * 사용자 지정의 위 탭(2026-11-09). 사이드바에 2차 겹을 두지 않고 한 화면의 탭으로 묶는다.
- * 스킬 · 커넥터는 「앱」 한 곳으로 옮겨(2026-11-16) 지금은 팀 템플릿 하나다. 깃허브는 제 프레임을 쓰는 화면이라 탭에 서지 않는다.
+ * 스킬 · 커넥터는 「앱」 한 곳으로 옮겨(2026-11-16) 지금은 팀 템플릿과 기본 앱(2026-11-17 에 「앱」에서 옮겼다)이다. 깃허브는 제 프레임을 쓰는 화면이라 탭에 서지 않는다.
  * 탭은 주소가 정한다. 탭을 바꾸면 보기(`?view=`)와 검색(`?q=`)은 새 탭의 처음으로 돌아간다.
  */
 const TABS = [
     { tab: "templates", label: "팀 템플릿", href: paths.templates(), base: "/customize/templates" },
+    { tab: "defaults", label: "기본 앱", href: paths.linkDefaults(), base: "/customize/defaults" },
 ] as const;
 
 export type Tab = (typeof TABS)[number]["tab"];

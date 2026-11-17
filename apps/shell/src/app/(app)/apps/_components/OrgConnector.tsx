@@ -10,6 +10,7 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import type { ConnectionInfo } from "@/components/apps/connection";
+import type { ConnectionRow } from "@/components/apps/connectionRows";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { attachConnectorAction } from "@/app/(app)/_lib/orgAppActions";
@@ -17,6 +18,7 @@ import type { OrgAppDetail } from "@/lib/orgAppsApi";
 import type { StoreConnectorRow } from "@/lib/store";
 
 import { connectorDetail, hostOf } from "./appMeta";
+import { ConnectionStates } from "./detail/Connections";
 import { ConnectorSection } from "./detail/DetailSections";
 
 /**
@@ -113,7 +115,7 @@ function AttachDialog({ appId, connectors, open, onOpenChange }: { readonly appI
 /**
  * 조직 앱 상세 본문 칸의 「커넥터」. 이었으면 그 커넥터의 줄(조직 전체 연결)이, 잇지 않았으면 빈 한 줄과 소유자에게만 「커넥터 연결하기」가 선다.
  */
-export function OrgConnector({ detail, connection, connectors }: { readonly detail: OrgAppDetail; readonly connection: ConnectionInfo | undefined; readonly connectors: ReadonlyArray<StoreConnectorRow> | undefined })
+export function OrgConnector({ detail, connection, connectors, mine }: { readonly detail: OrgAppDetail; readonly connection: ConnectionInfo | undefined; readonly connectors: ReadonlyArray<StoreConnectorRow> | undefined; readonly mine: ConnectionRow | undefined })
 {
     const [attaching, setAttaching] = useState(false);
     const attached = connectors?.find((row) => row.connector.id === detail.connectorId);
@@ -130,7 +132,12 @@ export function OrgConnector({ detail, connection, connectors }: { readonly deta
                     name,
                     logo: attached?.connector.logo,
                     state: <span data-app={detail.id}><AppConnection appId={detail.id} appName={detail.name} initial={connection} label="조직 전체" /></span>,
-                    ...(host === undefined ? {} : { detail: connectorDetail(connection, host) }),
+                    detail: (
+                        <div className="flex flex-col gap-2">
+                            {host === undefined ? null : <span>{connectorDetail(connection, host)}</span>}
+                            <ConnectionStates appId={detail.id} appName={detail.name} org={connection} mine={mine} />
+                        </div>
+                    ),
                 }]}
             />
         );

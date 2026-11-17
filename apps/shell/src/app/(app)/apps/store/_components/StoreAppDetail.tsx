@@ -26,6 +26,7 @@ import { useNowOnce } from "@/lib/useNow";
 import { authMeta, connectorDetail, dateLabel, hostOf, isNewListing, rowSubtitle } from "../../_components/appMeta";
 import { EntryGrid } from "../../_components/AppsIndex";
 import { AppDetailFrame, DetailSection, meta, MetaList, OverviewColumns } from "../../_components/detail/AppDetail";
+import { AgentSection, ConnectionStates } from "../../_components/detail/Connections";
 import { ConnectorSection, SkillSection } from "../../_components/detail/DetailSections";
 import { storeEntries } from "../../_components/storeEntries";
 import type { StoreAppPage } from "../../_lib/loadApps";
@@ -156,7 +157,12 @@ function Overview({ page, skillsMode }: { readonly page: StoreAppPage; readonly 
                                 state: connectable
                                     ? <AppConnection appId={row.listing.slug} appName={app.displayName} initial={connection} />
                                     : <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">조직에 설치한 뒤에 연결해요.</span>,
-                                detail: connectorDetail(connectable ? connection : undefined, host),
+                                detail: (
+                                    <div className="flex flex-col gap-2">
+                                        <span>{connectorDetail(connectable ? connection : undefined, host)}</span>
+                                        {connectable ? <ConnectionStates appId={row.listing.slug} appName={app.displayName} org={connection} mine={page.mine} /> : null}
+                                    </div>
+                                ),
                             }]}
                         />
                         <SkillSection rows={app.skills.map((skill) => ({ key: skill.name, name: skill.name, description: skill.description }))} />
@@ -184,8 +190,8 @@ function Overview({ page, skillsMode }: { readonly page: StoreAppPage; readonly 
     );
 }
 
-/** 머리 오른쪽의 `···`. 링크 복사가 늘 서고, 설치한 뒤면 앱 열기 · 권한 · 구분선 아래 빨간 삭제가 선다 */
-function DetailMenu({ row, settled, onPermissions, onRemove }: { readonly row: StoreAppView; readonly settled: boolean; readonly onPermissions: () => void; readonly onRemove: () => void })
+/** 머리 오른쪽의 `···`. 링크 복사가 늘 서고, 설치한 뒤면 앱 열기 · 구분선 아래 빨간 삭제가 선다. 권한은 권한 탭에 선다 */
+function DetailMenu({ row, settled, onRemove }: { readonly row: StoreAppView; readonly settled: boolean; readonly onRemove: () => void })
 {
     const router = useRouter();
 
@@ -198,7 +204,6 @@ function DetailMenu({ row, settled, onPermissions, onRemove }: { readonly row: S
                     ? (
                         <>
                             <DropdownMenuItem onClick={() => router.push(paths.openApp(row.listing.slug))}>앱 열기</DropdownMenuItem>
-                            <DropdownMenuItem onClick={onPermissions}>권한</DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem variant="destructive" onClick={onRemove}><Trash aria-hidden />삭제</DropdownMenuItem>
                         </>
@@ -236,13 +241,15 @@ function Detail({ page }: { readonly page: StoreAppPage })
             )}
             actions={(
                 <>
-                    <DetailMenu row={row} settled={settled} onPermissions={() => setManaging(true)} onRemove={() => setRemoving(true)} />
+                    <DetailMenu row={row} settled={settled} onRemove={() => setRemoving(true)} />
                     {settled ? null : <Button disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : skillsMode ? "추가" : "조직에 설치하기"}</Button>}
                 </>
             )}
             notice={install.error === null ? null : <ErrorText size="sm">{install.error}</ErrorText>}
             overview={<Overview page={page} skillsMode={skillsMode} />}
-            permissions={settled ? <Permissions row={row} onManage={() => setManaging(true)} /> : <Consent row={row} state={install} />}
+            permissions={settled
+                ? <><Permissions row={row} onManage={() => setManaging(true)} /><AgentSection appId={row.listing.slug} appName={app.displayName} mine={page.mine} /></>
+                : <Consent row={row} state={install} />}
             files={<StoreAppFiles slug={row.listing.slug} appName={app.displayName} />}
         >
             {managing ? <AppPermissionsDialog appId={row.listing.slug} open onOpenChange={setManaging} /> : null}

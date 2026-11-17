@@ -45,7 +45,7 @@ export function AppsSection({ title, more, children }: { readonly title: string;
 function EntryCard({ entry }: { readonly entry: StoreEntry })
 {
     return (
-        <li data-store-entry={entry.key} className="border-b">
+        <li data-store-entry={entry.key} className="relative after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-12 after:h-px after:bg-border after:content-[''] last:after:hidden hover:after:hidden sm:[&:nth-last-child(2):nth-child(odd)]:after:hidden">
             <Link href={entry.href} className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-3 hover:bg-muted/40">
                 <LogoTile name={entry.name} src={entry.logo} />
                 <span className="flex min-w-0 flex-col">
@@ -108,7 +108,7 @@ function Popular({ data, params }: { readonly data: Index; readonly params: View
 export function AppsIndex({ data, params }: { readonly data: Index; readonly params: ViewParams })
 {
     return (
-        <ScreenFrame title="앱" actions={<AppsMenu />} toolbar={<AppsToolbar />} width="content" sticky>
+        <ScreenFrame title="앱" actions={<AppsMenu reviewer={data.reviewer} />} toolbar={<AppsToolbar />} width="content" sticky>
             <div className="flex flex-col gap-10">
                 <AppsSection title="내 앱" more={{ href: paths.myApps(params.kind) }}><MyApps data={data} params={params} /></AppsSection>
                 {data.orgApps === undefined ? <ErrorText size="sm">조직 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : null}

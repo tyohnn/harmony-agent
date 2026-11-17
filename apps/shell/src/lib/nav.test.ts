@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, activityBadge, appsTabOf, channelOf, drillsDown, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
+import { activeHref, activityBadge, channelOf, drillsDown, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
@@ -13,11 +13,6 @@ describe("사이드바의 겹", () =>
     it("드라이브만 2차 사이드바로 들어가고, 에이전트 · 사용자 지정 · 앱은 맨 위 겹을 그대로 둔다", () =>
     {
         expect((["home", "agents", "customize", "apps", "drive"] as const).map(drillsDown)).toEqual([false, false, false, false, true]);
-    });
-
-    it("앱 화면의 위 탭은 기본 앱 아래면 기본 앱이고, 다른 앱 주소는 앱이다", () =>
-    {
-        expect(["/apps", "/apps/notion", "/apps/open/x", "/apps/org/brief", "/apps/defaults", "/apps/defaultsx", "/drive"].map(appsTabOf)).toEqual(["apps", "apps", "apps", "apps", "defaults", "apps", undefined]);
     });
 
     it("깃허브 · 팀 템플릿은 사용자 지정 겹이고 상세와 넣기도 그렇다. 스킬 · 커넥터 · 조직 앱은 앱 겹이다", () =>
