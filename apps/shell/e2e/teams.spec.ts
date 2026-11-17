@@ -24,7 +24,7 @@ const deploy = async (page: Page, name: string): Promise<void> =>
 
 test.describe("팀 · 채널", () =>
 {
-    test("팀을 만들어 배포를 더하고 @멘션하면 스레드로 답하며, 팀장을 정해 연 프로젝트가 채널에 팀 배지와 함께 서고 파일의 버전이 쌓인다", async ({ page }) =>
+    test("팀을 만들어 배포를 더하고 @멘션하면 스레드로 답하며, 팀장을 정해 연 프로젝트가 사이드바에 팀 이름을 단 카드로 서고 파일의 버전이 쌓인다", async ({ page }) =>
     {
         const stamp = Date.now();
         const agent = `리서처 ${stamp}`;
@@ -33,14 +33,11 @@ test.describe("팀 · 채널", () =>
 
         await deploy(page, agent);
 
-        // 팀 만들기: 사이드바 「팀」 패키지의 「+」
-        await page.goto("/sessions");
-        await page.getByRole("button", { name: "팀 만들기" }).click();
-        await page.getByRole("textbox", { name: "팀 이름" }).fill(team);
-        await page.getByRole("button", { name: "만들기", exact: true }).click();
-        await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
+        // 팀 만들기: 사이드바에 팀 묶음이 없어(2026-11-17) 창구로 만든다
+        const created = await (await page.request.post("/api/teams", { data: { name: team } })).json() as { readonly id: string };
+
+        await page.goto(`/teams/${created.id}`);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: team })).toBeVisible();
-        await expect(page.getByRole("list", { name: "팀", exact: true }).getByRole("link", { name: team })).toBeVisible();
 
         // 배포를 팀원으로 더한다
         await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
@@ -72,7 +69,7 @@ test.describe("팀 · 채널", () =>
         await page.keyboard.press("Escape");
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`팀 코디네이터(${agent})`);
 
-        // 팀과 함께 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 선다
+        // 팀과 함께 프로젝트를 열면 사이드바에 팀 이름을 단 프로젝트 카드로 선다
         await page.getByRole("region", { name: "채널의 시작" }).getByRole("button", { name: "프로젝트 만들기" }).click();
         await page.getByRole("textbox", { name: "이름", exact: true }).fill(project);
         await page.getByRole("button", { name: "만들기", exact: true }).click();
@@ -115,11 +112,13 @@ test.describe("팀 · 채널", () =>
         await expect(page).toHaveURL(/\/drive$/);
     });
 
-    test("조직의 「전체」 팀은 사이드바에 서고, 나는 처음부터 팀원이며, 사람에게는 「팀에서 제거」가 없다", async ({ page }) =>
+    test("조직의 「전체」 팀에서 나는 처음부터 팀원이며, 사람에게는 「팀에서 제거」가 없다", async ({ page }) =>
     {
-        await page.goto("/sessions");
-        await page.getByRole("list", { name: "팀", exact: true }).getByRole("link", { name: "전체", exact: true }).click();
-        await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
+        const teams = await (await page.request.get("/api/teams")).json() as ReadonlyArray<{ readonly id: string; readonly everyone?: boolean }>;
+        const everyone = teams.find((team) => team.everyone === true);
+
+        expect(everyone).toBeDefined();
+        await page.goto(`/teams/${everyone?.id ?? ""}`);
         await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
 
         const members = page.getByRole("dialog");
@@ -129,7 +128,7 @@ test.describe("팀 · 채널", () =>
         await expect(members.getByRole("button", { name: "팀에서 제거" })).toHaveCount(0);
     });
 
-    test("머리의 팀 이름(⌄)이 팀 정보 창을 열고 탭(정보 · 멤버 · 설정)이 서며, 사이드바의 「팀 둘러보기」 창에서 팀을 찾아 연다", async ({ page, request }) =>
+    test("머리의 팀 이름(⌄)이 팀 정보 창을 열고 탭(정보 · 멤버 · 설정)이 선다", async ({ page, request }) =>
     {
         const name = `정보 팀 ${Date.now()}`;
         const team = await (await request.post("/api/teams", { data: { name, purpose: "주간 글감을 정해요." } })).json() as { id: string };
@@ -143,16 +142,5 @@ test.describe("팀 · 채널", () =>
         await expect(details.getByRole("list", { name: "팀원" })).toContainText(ME.name);
         await details.getByRole("tab", { name: "설정" }).click();
         await expect(details.getByRole("button", { name: "이 팀으로 템플릿 만들기" })).toBeVisible();
-        await page.keyboard.press("Escape");
-
-        // 팀 둘러보기: 찾아서 연다
-        await page.getByRole("button", { name: "팀 둘러보기" }).click();
-
-        const browse = page.getByRole("dialog", { name: "팀 둘러보기" });
-
-        await browse.getByRole("textbox", { name: "팀 찾기" }).fill(name);
-        await expect(browse.getByRole("list", { name: "팀" }).getByRole("listitem")).toHaveCount(1);
-        await browse.getByRole("button", { name: /열기$/ }).click();
-        await expect(page).toHaveURL(new RegExp(`/teams/${team.id}$`));
     });
 });

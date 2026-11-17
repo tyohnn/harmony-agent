@@ -1,184 +1,122 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
 import Link from "next/link";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { Button } from "@os-playground/ui/components/button";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
-import { Plus, Search } from "@os-playground/ui/icons";
+import { Lock, Pin, Plus, Search } from "@os-playground/ui/icons";
 
-import { ChannelMark } from "@/components/channel/ChannelMark";
-import { HarmonyFace } from "@/components/harmony/HarmonyFace";
-import { BrowseTeamsDialog } from "@/components/teams/BrowseTeamsDialog";
-import { sidebarMood } from "@/lib/harmonyFace";
-import { type ChannelRef, type DirectRow, type SidebarSections } from "@/lib/nav";
+import { type ChannelRef, type ProjectCard } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
-import { NavPendingRows, NavSection } from "./NavSection";
-
 /**
- * 맨 위 겹. 조직의 사이드바다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
+ * 맨 위 겹. 조직의 사이드바이고 프로젝트만 카드로 선다(2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었다. 팀은 프로젝트를 찍어 내는 템플릿이 되고,
+ * 하모니와의 DM 은 `/sessions` 로 그대로 열린다.
  *
- * 위에서부터 세션 찾기…, 「다이렉트 메시지」(맨 위가 하모니, 그다음 배포마다 한 줄), 「팀」(팀마다 채널 하나) · 「프로젝트」(채널의 한 갈래,
- * 참여한 팀을 배지로)가 선다(2026-11-11).
+ * 머리는 「프로젝트 · 수」와 찾기(⌘K 와 같은 창) · 만들기이고, 그 아래 카드가 고정한 것 → 최근에 움직인 것 차례로 선다(`projectCards`).
+ * 카드는 색 타일 · 이름 · 부제(참여한 팀 또는 공개 범위) · 그 프로젝트 세션의 「답 기다림」 · 「진행 중」 수다. 맨 아래 점선 단추가 템플릿 목록으로 간다.
  *
- * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
- * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 팀도 채널처럼 줄 앞에 같은 표시를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
- * ⚠ 「다이렉트 메시지」의 「+」(DM 만들기)는 에이전트 배포하기 대화 상자를 열고, 배포하면 그 배포에게 첫 메시지를 보낼 화면으로 간다(2026-11-11).
- * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다.
- *    「다이렉트 메시지」 묶음이 사이드바의 첫 묶음이고, 그 맨 위 줄이 하모니와의 DM 이다(2026-11-11, 2026-11-10 의 「사이드바 맨 위 한 줄」을 바꿨다).
- *    하모니가 목록에 없으면 그 줄은 서지 않는다. 「최근 세션」 묶음은 걷었다.
- * ⚠ 「팀」 묶음 머리의 돋보기는 「팀 둘러보기」 창(`BrowseTeamsDialog`)을 연다. 창의 상태는 이 겹이 쥔다.
- * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 패키지의 이름만 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
+ * ⚠ 카드의 색은 시스템의 차트 색 다섯(`--chart-1` ~ `--chart-5`) 가운데 하나다. Tailwind 가 읽도록 클래스를 글자 그대로 둔다(`TONES`).
+ * ⚠ 목록이 오기 전(`cards` 가 없을 때)에는 같은 크기의 카드 두 장이 막대로 서서 값이 와도 자리가 밀리지 않는다.
  */
-const BADGES = 2;
+const TONES = [
+    "bg-[color-mix(in_srgb,var(--chart-1)_16%,transparent)] text-[var(--chart-1)]",
+    "bg-[color-mix(in_srgb,var(--chart-2)_16%,transparent)] text-[var(--chart-2)]",
+    "bg-[color-mix(in_srgb,var(--chart-3)_16%,transparent)] text-[var(--chart-3)]",
+    "bg-[color-mix(in_srgb,var(--chart-4)_16%,transparent)] text-[var(--chart-4)]",
+    "bg-[color-mix(in_srgb,var(--chart-5)_16%,transparent)] text-[var(--chart-5)]",
+] as const;
 
-/** 사이드바 줄 앞의 둥근 네모 얼굴. 배포는 이름의 첫 글자다 */
-function Initial({ name }: { readonly name: string })
-{
-    return <span aria-hidden className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-sidebar-accent text-[length:var(--ui-text-xs)] font-semibold text-sidebar-foreground">{name.slice(0, 1)}</span>;
-}
+const CARD = "block rounded-[var(--card-radius)] border border-sidebar-border bg-card p-3 text-sidebar-foreground outline-offset-2 transition-colors hover:bg-popover";
 
-function Waiting()
+function Counts({ card }: { readonly card: ProjectCard })
 {
-    return <span aria-label="승인을 기다려요" className="ml-auto size-2 shrink-0 rounded-full bg-primary" />;
-}
+    if (card.waiting === 0 && card.running === 0)
+    {
+        return <span>{card.sessions === 0 ? "아직 세션이 없어요" : `세션 ${card.sessions}개`}</span>;
+    }
 
-/** DM 한 줄의 프레임. 그 배포와 나의 DM 세션으로 가고, 없으면 그 배포에게 첫 메시지를 보낼 화면으로 간다 */
-function DirectLink({ direct, active, face }: { readonly direct: DirectRow; readonly active: boolean; readonly face: ReactNode })
-{
     return (
-        <SidebarMenuItem>
-            <SidebarMenuButton render={<Link href={direct.dmSessionId === undefined ? paths.sessionsAs(direct.id) : paths.session(direct.dmSessionId)} />} isActive={active}>
-                {face}
-                <span className="truncate">{direct.name}</span>
-                {direct.waiting ? <Waiting /> : null}
-            </SidebarMenuButton>
-        </SidebarMenuItem>
+        <>
+        {card.waiting === 0 ? null : <span className="flex items-center gap-1.5 text-[var(--chart-3)]"><span aria-hidden className="size-1.5 rounded-full bg-current" />답 기다림 {card.waiting}</span>}
+        {card.running === 0 ? null : <span className="flex items-center gap-1.5 text-[var(--chart-1)]"><span aria-hidden className="size-1.5 rounded-full bg-current" />진행 중 {card.running}</span>}
+        </>
     );
 }
 
-/** 「다이렉트 메시지」 패키지의 한 줄 */
-function DirectItem({ direct, active }: { readonly direct: DirectRow; readonly active: boolean })
-{
-    return <DirectLink direct={direct} active={active} face={<Initial name={direct.name} />} />;
-}
-
-/** 「다이렉트 메시지」 묶음 맨 위의 하모니와의 DM 한 줄(2026-11-11). 얼굴은 두 물방울이고 그 DM 의 상태로 표정을 바꾼다 */
-function HarmonyItem({ direct, active }: { readonly direct: DirectRow; readonly active: boolean })
-{
-    return <DirectLink direct={direct} active={active} face={<HarmonyFace mood={sidebarMood(direct)} size={16} />} />;
-}
-
-/** 목록이 오기 전의 하모니 줄. 조직마다 하모니가 있으므로 같은 자리에 같은 얼굴과 막대를 세워 줄이 밀리지 않게 한다 */
-function HarmonyPending()
+function Card({ card, active }: { readonly card: ProjectCard; readonly active: boolean })
 {
     return (
-        <SidebarMenuItem aria-hidden>
-            <SidebarMenuButton render={<div />} className="pointer-events-none">
-                <HarmonyFace size={16} />
-                <span data-slot="skeleton" className="cn-skeleton h-3 w-12 animate-pulse rounded-sm" />
-            </SidebarMenuButton>
-        </SidebarMenuItem>
+        <li>
+            <Link
+                href={paths.project(card.id)}
+                aria-current={active ? "page" : undefined}
+                data-active={active}
+                className={`${CARD} data-[active=true]:border-input data-[active=true]:bg-popover data-[active=true]:shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ring)_40%,transparent)]`}
+            >
+                <span className="flex items-center gap-2.5">
+                    <span aria-hidden className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] text-sm font-semibold ${TONES[card.tone] ?? TONES[0]}`}>{card.name.slice(0, 1)}</span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold tracking-[-0.01em] text-card-foreground">{card.name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{card.subtitle}</span>
+                    </span>
+                    {card.pinned ? <Pin aria-label="고정됨" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
+                    {!card.pinned && card.closed ? <Lock aria-label="비공개" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
+                </span>
+                <span className="mt-3 flex items-center gap-2.5 text-xs text-muted-foreground"><Counts card={card} /></span>
+            </Link>
+        </li>
     );
 }
 
-export function HomeLayer({ current, activeSession, sections, onSearch, onCreateDm, onCreateTeam, onCreateProject }: {
+const PENDING_LENGTHS = [6, 4] as const;
+
+function PendingCards()
+{
+    return (
+        <>
+            {PENDING_LENGTHS.map((length) => (
+                <li key={length} aria-hidden className={`${CARD} pointer-events-none`}>
+                    <span className="flex items-center gap-2.5">
+                        <span data-slot="skeleton" className="cn-skeleton size-8 shrink-0 animate-pulse rounded-[10px]" />
+                        <span className="min-w-0 flex-1 text-sm"><PendingText length={length} /></span>
+                    </span>
+                    <span className="mt-3 block text-xs"><PendingText length={5} /></span>
+                </li>
+            ))}
+        </>
+    );
+}
+
+export function HomeLayer({ current, cards, onSearch, onCreateProject }: {
     readonly current: ChannelRef | undefined;
-    readonly activeSession: string | undefined;
-    readonly sections: SidebarSections | undefined;
+    readonly cards: ReadonlyArray<ProjectCard> | undefined;
     /** 비우면 단추가 막힌다(목록이 오기 전) */
     readonly onSearch?: () => void;
-    /** 「다이렉트 메시지」의 「+」. 에이전트 배포하기 대화 상자를 연다(2026-11-11) */
-    readonly onCreateDm?: () => void;
-    readonly onCreateTeam?: () => void;
     readonly onCreateProject?: () => void;
 })
 {
-    const isActive = (direct: DirectRow): boolean => direct.dmSessionId !== undefined && direct.dmSessionId === activeSession;
-    const [browsing, setBrowsing] = useState(false);
-
     return (
-        <div data-slot="home-layer" className="flex flex-col">
-            <SidebarMenu>
-                <SidebarMenuItem>
-                    <SidebarMenuButton onClick={onSearch} disabled={onSearch === undefined} className="text-muted-foreground">
-                        <Search aria-hidden />
-                        <span>세션 찾기…</span>
-                        <kbd className="ml-auto text-[length:var(--ui-text-xs)]">⌘K</kbd>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-            </SidebarMenu>
+        <div data-slot="home-layer" className="flex flex-col gap-2.5 px-0.5 pt-1.5">
+            <div className="flex h-7 items-center gap-0.5 px-1">
+                <span className="flex-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{cards === undefined ? "프로젝트" : `프로젝트 · ${cards.length}`}</span>
+                <Button variant="ghost" size="icon-xs" aria-label="찾기" onClick={onSearch} disabled={onSearch === undefined}><Search aria-hidden /></Button>
+                <Button variant="ghost" size="icon-xs" aria-label="프로젝트 만들기" onClick={onCreateProject} disabled={onCreateProject === undefined}><Plus aria-hidden /></Button>
+            </div>
 
-            <NavSection label="다이렉트 메시지" action={<Button variant="ghost" size="icon-xs" aria-label="DM 만들기" onClick={onCreateDm} disabled={onCreateDm === undefined}><Plus aria-hidden /></Button>}>
-                {sections === undefined
-                    ? (
-                        <>
-                        <HarmonyPending />
-                        <NavPendingRows />
-                        </>
-                    )
-                    : (
-                        <>
-                        {sections.harmony === undefined ? null : <HarmonyItem direct={sections.harmony} active={isActive(sections.harmony)} />}
-                        {sections.directs.map((direct) => <DirectItem key={direct.id} direct={direct} active={isActive(direct)} />)}
-                        </>
-                    )}
-            </NavSection>
+            <ul aria-label="프로젝트" className="flex flex-col gap-2.5">
+                {cards === undefined
+                    ? <PendingCards />
+                    : cards.map((card) => <Card key={card.id} card={card} active={current?.kind === "project" && current.id === card.id} />)}
+            </ul>
+            {cards !== undefined && cards.length === 0 ? <p className="px-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 프로젝트가 없어요.</p> : null}
 
-            <NavSection label="팀" action={
-                <>
-                    <Button variant="ghost" size="icon-xs" aria-label="팀 둘러보기" onClick={() => setBrowsing(true)}><Search aria-hidden /></Button>
-                    <Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>
-                </>
-            }>
-                {sections === undefined
-                    ? <NavPendingRows />
-                    : (
-                        <>
-                        {sections.teams.map((team) => (
-                            <SidebarMenuItem key={team.id}>
-                                <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
-                                    <ChannelMark visibility={team.closed ? "private" : "public"} />
-                                    <span className="truncate">{team.name}</span>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
-                        {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 팀이 없어요.</li> : null}
-                        </>
-                    )}
-            </NavSection>
-
-            <NavSection label="프로젝트" action={<Button variant="ghost" size="icon-xs" aria-label="프로젝트 만들기" onClick={onCreateProject} disabled={onCreateProject === undefined}><Plus aria-hidden /></Button>}>
-                {sections === undefined
-                    ? <NavPendingRows />
-                    : (
-                        <>
-                        {sections.channels.map((channel) =>
-                        {
-                            const shown = channel.teams.slice(0, BADGES);
-
-                            return (
-                                <SidebarMenuItem key={channel.id}>
-                                    <SidebarMenuButton render={<Link href={paths.project(channel.id)} />} isActive={current?.kind === "project" && current.id === channel.id}>
-                                        <ChannelMark visibility={channel.closed ? "private" : "public"} />
-                                        <span className="min-w-0 truncate">{channel.name}</span>
-                                        <span className="ml-auto flex shrink-0 gap-1" aria-label={channel.teams.length === 0 ? undefined : `참여한 팀 ${channel.teams.map((team) => team.name).join(", ")}`}>
-                                            {shown.map((team) => (
-                                                <span key={team.id} aria-hidden className="max-w-16 truncate rounded-sm border border-sidebar-border px-1 text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">{team.name}</span>
-                                            ))}
-                                            {channel.teams.length > BADGES ? <span aria-hidden className="text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">+{channel.teams.length - BADGES}</span> : null}
-                                        </span>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            );
-                        })}
-                        {sections.channels.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 프로젝트가 없어요.</li> : null}
-                        </>
-                    )}
-            </NavSection>
-
-            <BrowseTeamsDialog open={browsing} onOpenChange={setBrowsing} {...(onCreateTeam === undefined ? {} : { onCreate: onCreateTeam })} />
+            <Link
+                href={paths.templates()}
+                className="flex h-11 items-center justify-center gap-1.5 rounded-[var(--card-radius)] border border-dashed border-input text-[length:var(--ui-text-sm)] text-sidebar-foreground outline-offset-2 transition-colors hover:bg-card"
+            >
+                <Plus aria-hidden className="size-3.5" />템플릿으로 새 프로젝트
+            </Link>
         </div>
     );
 }

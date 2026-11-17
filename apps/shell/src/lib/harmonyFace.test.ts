@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BODIES, closedCurve, droplet, dropletRadius, harmonyGreeting, moodOf, sidebarMood, step } from "./harmonyFace";
+import { BODIES, closedCurve, droplet, dropletRadius, harmonyGreeting, moodOf, step } from "./harmonyFace";
 
 describe("하모니의 표정", () =>
 {
@@ -31,16 +31,6 @@ describe("하모니의 첫 화면", () =>
         expect(harmonyGreeting("김지수")).toBe("김지수 님, 반가워요");
         expect(harmonyGreeting(undefined)).toBe("반가워요");
         expect(harmonyGreeting("  ")).toBe("반가워요");
-    });
-});
-
-describe("사이드바 하모니 줄의 표정", () =>
-{
-    it("하모니와의 DM 이 승인을 기다리면 기다리는 얼굴이 먼저이고, 턴이 실행되면 생각하는 얼굴, 아니면 쉬는 얼굴이다", () =>
-    {
-        expect(sidebarMood({ waiting: true, busy: true })).toBe("waiting");
-        expect(sidebarMood({ waiting: false, busy: true })).toBe("thinking");
-        expect(sidebarMood({ waiting: false, busy: false })).toBe("idle");
     });
 });
 

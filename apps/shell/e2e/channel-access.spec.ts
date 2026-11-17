@@ -62,13 +62,6 @@ test.describe("조직 안의 채널 접근", () =>
         expect(await ids(colleague, "/api/sessions")).not.toContain(dm.id);
         expect((await colleague.request.get(`/api/sessions/${dm.id}`)).status()).toBe(404);
 
-        await colleague.goto("/sessions");
-
-        const teams = colleague.getByRole("list", { name: "팀", exact: true });
-
-        await expect(teams.getByRole("link", { name: `공개 ${stamp}` })).toBeVisible();
-        await expect(teams.getByRole("link", { name: `기밀 ${stamp}` })).toHaveCount(0);
-
         await colleague.goto(`/teams/${secret.id}`);
         await expect(colleague.getByText("삭제됐거나 볼 수 없는 팀이에요.")).toBeVisible();
 

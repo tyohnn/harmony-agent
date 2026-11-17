@@ -14,12 +14,10 @@ test.describe("채널의 목적", () =>
         const team = `목적 팀 ${stamp}`;
         const project = `목적 프로젝트 ${stamp}`;
 
-        await page.goto("/sessions");
-        await page.getByRole("button", { name: "팀 만들기" }).click();
-        await page.getByRole("textbox", { name: "팀 이름" }).fill(team);
-        await page.getByRole("textbox", { name: "목적 (선택)" }).fill("20대 캠퍼에게 가을 캠핑을 알려요");
-        await page.getByRole("button", { name: "만들기", exact: true }).click();
-        await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
+        // 사이드바에 팀 묶음이 없어(2026-11-17) 팀은 창구로 만든다
+        const created = await (await request.post("/api/teams", { data: { name: team, purpose: "20대 캠퍼에게 가을 캠핑을 알려요" } })).json() as { readonly id: string };
+
+        await page.goto(`/teams/${created.id}`);
         await expect(page.getByRole("tab")).toHaveText(["메시지", "계획", "메모리", "파일 및 링크"]);
 
         // 팀 정보 창의 목적: 적은 그대로 서고, 고쳐 저장하면 다시 열어도 남는다

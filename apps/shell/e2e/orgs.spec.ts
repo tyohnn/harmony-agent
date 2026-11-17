@@ -79,9 +79,8 @@ test.describe("두 조직", () =>
 
         expect((await request.post("/api/apps", { data: { id: appId, name: `이웃의 앱 ${stamp}`, server: { url: `${SAMPLE_APP_URL}/mcp` }, permissions: [] } })).status()).toBe(201);
 
-        // 이웃 조직에서는 모두 보인다(사이드바의 「팀」은 맨 위 겹에 선다)
+        // 이웃 조직에서는 모두 보인다
         await page.goto("/sessions");
-        await expect(page.getByRole("list", { name: "팀", exact: true })).toContainText(`이웃 팀 ${stamp}`);
         expect(await ids(request, "/api/teams")).toContain(team.id);
         expect(await ids(request, "/api/apps")).toContain(appId);
 
@@ -90,7 +89,6 @@ test.describe("두 조직", () =>
 
         await expect(page).toHaveURL(/\/sessions$/);
         await expectCurrentOrg(page, PLAYGROUND.name);
-        await expect(page.getByRole("list", { name: "팀", exact: true })).not.toContainText(`이웃 팀 ${stamp}`);
         expect(await ids(request, "/api/teams")).not.toContain(team.id);
         expect((await request.get(`/api/teams/${team.id}`)).status()).toBe(404);
         expect((await request.get(`/api/channels/team/${team.id}`)).status()).toBe(404);

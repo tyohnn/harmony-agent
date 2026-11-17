@@ -10,11 +10,10 @@ test.describe("채널의 계획", () =>
     {
         const team = `계획 팀 ${Date.now()}`;
 
-        await page.goto("/sessions");
-        await page.getByRole("button", { name: "팀 만들기" }).click();
-        await page.getByRole("textbox", { name: "팀 이름" }).fill(team);
-        await page.getByRole("button", { name: "만들기", exact: true }).click();
-        await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
+        // 사이드바에 팀 묶음이 없어(2026-11-17) 팀은 창구로 만든다
+        const { id } = await (await page.request.post("/api/teams", { data: { name: team } })).json() as { readonly id: string };
+
+        await page.goto(`/teams/${id}`);
         await page.getByRole("tab", { name: "계획" }).click();
         await expect(page.getByText("아직 계획이 없어요")).toBeVisible();
 
