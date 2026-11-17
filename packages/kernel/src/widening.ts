@@ -8,7 +8,7 @@ import { sdkToolName, type SystemTool, type ToolCaller, type WideningAsk } from 
  * DM 에서 더 넓은 곳에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 턴 하나에 서는 허락의 DB 다.
  *
  * 1. PreToolUse 훅(`real.ts`)이 `check` 로 그 호출이 DM 을 연 사람에게 물을 쓰기인지 판정한다. 물을 쓰기면 훅이 「묻기」로 돌려보내 권한 방식이
- *    「자동」이어도 `canUseTool` 이 호출된다. 정의의 「늘 묻기」와 같은 경로다.
+ *    「자동」이어도 `canUseTool` 이 호출된다. 정의의 「항상 묻기」와 같은 경로다.
  * 2. `canUseTool` 이 `asked` 로 그 질문을 꺼내 승인 카드에 위치(`widening`)를 담는다. 사람이 허락하면 `allow` 로 적고, 거절하면 지금의 해요체
  *    거절 문구(`refusal`)로 답한다.
  * 3. 허락은 `os` 창구의 DB 에 적는다(`approve`, `system-tools/remote.ts`). 창구가 그 호출을 받으면 DB 에서 허락을 꺼내(`takeApproval`)

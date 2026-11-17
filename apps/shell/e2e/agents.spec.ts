@@ -57,9 +57,9 @@ test.describe("에이전트", () =>
 
         await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "배포", "관찰 가능성"]);
-        await expect(page.getByRole("radiogroup", { name: "read 권한" }).getByRole("radio", { name: "늘 허용" })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByRole("radiogroup", { name: "read 권한" }).getByRole("radio", { name: "항상 허용" })).toHaveAttribute("aria-checked", "true");
         await expect(page.getByRole("radiogroup", { name: "write 권한" }).getByRole("radio", { name: "끄기" })).toHaveAttribute("aria-checked", "true");
-        await expect(page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "항상 묻기" })).toHaveAttribute("aria-checked", "true");
     });
 
     test("구성을 고치면 저장 줄이 서고 저장하면 새 버전이 쌓이며, 지난 버전은 읽기만 하고 원본은 Managed Agents 의 모양이다", async ({ page }) =>
@@ -72,13 +72,13 @@ test.describe("에이전트", () =>
             await expect(page.getByRole("radiogroup", { name: `${tool} 권한` }).getByRole("radio", { name: "자동" })).toHaveAttribute("aria-checked", "true");
         }
 
-        await page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" }).click();
+        await page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "항상 묻기" }).click();
         await page.getByRole("button", { name: "MCP 서버 추가" }).click();
         await page.getByRole("option", { name: /주소 직접 넣기/ }).click();
         await page.getByRole("textbox", { name: "MCP 서버 이름" }).fill("linear");
         await page.getByRole("textbox", { name: "MCP 서버 주소" }).fill("https://mcp.linear.app/mcp");
         await page.getByRole("button", { name: "추가", exact: true }).click();
-        await expect(page.getByRole("button", { name: "linear 도구 권한" })).toHaveText(/늘 묻기/);
+        await expect(page.getByRole("button", { name: "linear 도구 권한" })).toHaveText(/항상 묻기/);
         await page.getByRole("region", { name: "멀티에이전트" }).getByText("Workflows").click();
 
         await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();

@@ -76,7 +76,7 @@ describe("앱 도구의 훅", () =>
         afterTool: async (toolName: string) => (toolName === "mcp__todo__add_card" ? "<widget-description app=\"todo\">\n보드예요\n</widget-description>" : undefined),
     };
 
-    it("PreToolUse 에서 파일 칸을 채운 넣은 값을 돌려주고, 정의가 늘 묻기로 둔 도구면 묻기를 지킨다", async () =>
+    it("PreToolUse 에서 파일 칸을 채운 넣은 값을 돌려주고, 정의가 항상 묻기로 둔 도구면 묻기를 지킨다", async () =>
     {
         expect(await appHookOutput("PreToolUse", { tool_name: "mcp__todo__read", tool_input: {} }, apps, false)).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { file: { file_id: "file_1", download_url: "https://os/api/files/file_1" } } } });
         expect(await appHookOutput("PreToolUse", { tool_name: "mcp__todo__read", tool_input: {} }, apps, true)).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });

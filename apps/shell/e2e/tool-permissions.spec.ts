@@ -4,7 +4,7 @@ import { SAMPLE_APP_URL } from "./ports";
 
 /**
  * 커넥터의 도구 권한(2026-11-08). 조직 소유자가 설치한 앱의 도구마다 정책을 적으면 에이전트 정의의 MCP 서버 줄이 조직 한계를 회색으로 적고,
- * 에이전트가 그 한계를 넘어 「늘 허용」으로 넓히는 칸을 끈다.
+ * 에이전트가 그 한계를 넘어 「항상 허용」으로 넓히는 칸을 끈다.
  *
  * ⚠ 좁히기 규칙의 표는 도메인(`packages/apps/src/tool-permission.test.ts`)이, DB 와 소유자 판정은 커널(`tool-permissions.test.ts`)이 확인한다.
  *    이 스펙은 브라우저에서만 보이는 것(메뉴 칸이 꺼지는지)만 맡는다.
@@ -20,7 +20,7 @@ const MANIFEST = {
 
 test.describe("커넥터 도구 권한", () =>
 {
-    test("소유자가 도구 하나를 늘 묻기로 정하면 에이전트의 같은 서버 줄이 조직 한계를 적고 늘 허용 칸을 끈다", async ({ page, request }) =>
+    test("소유자가 도구 하나를 항상 묻기로 정하면 에이전트의 같은 서버 줄이 조직 한계를 적고 항상 허용 칸을 끈다", async ({ page, request }) =>
     {
         const stamp = Date.now();
 
@@ -49,10 +49,10 @@ test.describe("커넥터 도구 권한", () =>
 
             const server = page.locator('[data-slot="mcp-server"]').filter({ hasText: "sample-todo" });
 
-            await expect(server.locator('[data-slot="org-limit"]')).toHaveText("조직: 늘 묻기 1");
+            await expect(server.locator('[data-slot="org-limit"]')).toHaveText("조직: 항상 묻기 1");
             await server.getByRole("button", { name: "sample-todo 도구 권한" }).click();
-            await expect(page.getByRole("menuitem", { name: "늘 허용" })).toHaveAttribute("aria-disabled", "true");
-            await expect(page.getByRole("menuitem", { name: "늘 묻기" })).not.toHaveAttribute("aria-disabled", "true");
+            await expect(page.getByRole("menuitem", { name: "항상 허용" })).toHaveAttribute("aria-disabled", "true");
+            await expect(page.getByRole("menuitem", { name: "항상 묻기" })).not.toHaveAttribute("aria-disabled", "true");
         }
         finally
         {

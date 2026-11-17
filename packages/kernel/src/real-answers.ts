@@ -32,7 +32,7 @@ export const MEASURED_AT: HookEvent = "Stop";
 export const toolCallOf = (input: unknown): { readonly toolUseId: string; readonly toolName: string; readonly toolInput: unknown } | undefined =>
     isRecord(input) && typeof input.tool_use_id === "string" && typeof input.tool_name === "string" ? { toolUseId: input.tool_use_id, toolName: input.tool_name, toolInput: input.tool_input } : undefined;
 
-const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
+const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 항상 묻기예요." } };
 
 const ASK_ORG: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: ORG_ASK_REASON } };
 
@@ -41,10 +41,10 @@ export const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "Pr
 const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 세션보다 보는 사람이 많은 곳에 써요." } };
 
 /**
- * 훅 하나의 답(서버가 판정한다). DM 의 더 넓은 쓰기 → 앱의 넣은 값 고치기 → 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
+ * 훅 하나의 답(서버가 판정한다). DM 의 더 넓은 쓰기 → 앱의 넣은 값 고치기 → 정의의 항상 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
  * 턴 끝의 Stop 훅이면 실행기에게 문맥을 재라고 한다.
  *
- * ⚠ DM 에서 더 넓은 곳에 쓰는 호출은 정의의 「늘 묻기」와 같은 경로로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다.
+ * ⚠ DM 에서 더 넓은 곳에 쓰는 호출은 정의의 「항상 묻기」와 같은 경로로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다.
  */
 export const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, input: unknown): Promise<{ readonly output: HookOutput; readonly measure: boolean }> =>
 {

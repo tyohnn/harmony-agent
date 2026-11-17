@@ -368,7 +368,7 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect(await deleteSession(id, me)).toBe(true);
     });
 
-    it("정의가 늘 묻기로 정한 도구의 규칙은 DB 에 있어도 턴에 넣지 않는다", async () =>
+    it("정의가 항상 묻기로 정한 도구의 규칙은 DB 에 있어도 턴에 넣지 않는다", async () =>
     {
         const careful = (await hire((await createAgent(withToolChoice(blankConfig("신중"), "bash", "always_ask"), me)).id, { name: "신중" }, me))?.id ?? "";
         const dm = await dmWith(careful);

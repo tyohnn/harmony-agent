@@ -170,7 +170,7 @@ describe("도구 권한: 막기와 승인 필요는 실패 시 열리지 않는�
         expect(turn.disallowedTools).not.toContain("mcp__notion__search");
     });
 
-    it("도구 목록 읽기가 실패해도 조직이 승인 필요로 정한 도구는 alwaysAsk 에 있어, 나중에 SDK 가 그 도구를 찾아도 정의의 늘 허용으로 묻지 않고 지나가지 못한다", async () =>
+    it("도구 목록 읽기가 실패해도 조직이 승인 필요로 정한 도구는 alwaysAsk 에 있어, 나중에 SDK 가 그 도구를 찾아도 정의의 항상 허용으로 묻지 않고 지나가지 못한다", async () =>
     {
         await changeToolPermissions(APP, [{ tool: "create_page", policy: "ask" }, { tool: "search", policy: "allow" }], owner, NOW);
 
@@ -205,7 +205,7 @@ describe("도구 권한: 훅", () =>
         expect(answer.output).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: "조직의 도구 권한이 승인 필요예요." } });
     });
 
-    it("조직이 정하지 않은 도구는 정의가 정한 대로 가고, 정의가 늘 묻기면 묻는다", async () =>
+    it("조직이 정하지 않은 도구는 정의가 정한 대로 가고, 정의가 항상 묻기면 묻는다", async () =>
     {
         expect((await hookAnswer(context, turnWith({ alwaysAsk: ["mcp__notion__create_page"] }), "PreToolUse", use("mcp__notion__search"))).output).toEqual({});
         expect((await hookAnswer(context, turnWith({}, ["mcp__notion__"]), "PreToolUse", use("mcp__notion__search"))).output).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });

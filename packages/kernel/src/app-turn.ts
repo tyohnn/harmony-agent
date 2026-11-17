@@ -26,7 +26,7 @@ import { loggedAs } from "./failure";
  *    늘고, 미룬 서버는 턴 사이에 더해도 캐시한 앞머리를 흔들지 않는다(`docs/findings.md`). 같은 커넥터의 연결이 여럿이면 턴 앞에
  *    연결 목록(`note`, `connectionNote`)을 붙여 모델이 서버 이름으로 연결을 선택하게 한다.
  * ⚠ **묻지 않는 도구는 `readOnlyHint` 가 참인 것뿐이다.** 서버를 통째로 `allowedTools` 에 넣으면 삭제하는 도구까지 묻지 않고
- *    실행된다. 나머지는 세션의 권한 방식과 정의의 도구 정책(늘 묻기 · 막기)을 그대로 따른다.
+ *    실행된다. 나머지는 세션의 권한 방식과 정의의 도구 정책(항상 묻기 · 막기)을 그대로 따른다.
  * ⚠ MCP 요청의 헤더에 이 세션을 읽는 키를 담는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
  * ⚠ **OAuth 로 지켜지는 앱은 금고의 토큰을 `Authorization: Bearer` 헤더로 담는다(7b-2).** 턴이 실행되는 동안 끝나지 않게 10분보다 적게
  *    남았으면 턴 앞에 갱신한다. 연결하지 않았거나 다시 연결해야 하는 앱은 SDK 에 넘기지 않는다. 넘기면 클로드 코드가 401 을 받고
@@ -203,7 +203,7 @@ const modelCallable = (tool: AppToolInfo, connection: ToolConnection): boolean =
     modelVisible(tool.meta) && toolAccess(securitySchemesOf(tool), connection, tool.name) === "open";
 
 /**
- * 모델이 호출하면 묻지 않을 앱의 도구. 조직이 정하지 않은 도구는 읽기만 한다고 적은 것(`readOnlyHint`)이고, 조직이 「늘 허용」으로 정한 도구는 쓰기여도 포함한다
+ * 모델이 호출하면 묻지 않을 앱의 도구. 조직이 정하지 않은 도구는 읽기만 한다고 적은 것(`readOnlyHint`)이고, 조직이 「항상 허용」으로 정한 도구는 쓰기여도 포함한다
  * (2026-11-08, 도메인의 `gateOfTools`). 모델이 지금 호출할 수 있는 도구만 선택한다.
  */
 export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
@@ -433,9 +433,9 @@ export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>
 /**
  * 앱 도구의 훅이 돌려줄 것. PreToolUse 면 파일 칸을 채운 넣은 값(`updatedInput`)이나 거절, PostToolUse 면 화면의 설명(`additionalContext`).
  *
- * ⚠ 정의가 늘 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 호출하는 쪽의 규칙을 따른다.
+ * ⚠ 정의가 항상 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 호출하는 쪽의 규칙을 따른다.
  */
-export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean, askReason: string = "정의의 도구 정책이 늘 묻기예요.") =>
+export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean, askReason: string = "정의의 도구 정책이 항상 묻기예요.") =>
 {
     if (apps === undefined || !isInput(input) || typeof input.tool_name !== "string")
     {

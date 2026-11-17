@@ -172,7 +172,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
     // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 넣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
-    //   조직 · 정의가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 넣지 않는다(훅이 묻는 것과 같은 목록)
+    //   조직 · 정의가 「항상 묻기」로 정한 도구의 규칙은 DB 에 있어도 넣지 않는다(훅이 묻는 것과 같은 목록)
     const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? [])], config);
     let outcome: SliceOutcome;
 
