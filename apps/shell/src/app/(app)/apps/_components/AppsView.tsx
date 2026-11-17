@@ -8,7 +8,6 @@ import { ArrowLeft } from "@os-playground/ui/icons";
 import { SkillTools } from "@/components/customize/SkillTools";
 import type { ViewParams } from "@/components/customize/view";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { StoreBody } from "@/app/(app)/apps/store/_components/StoreScreen";
 import { SkillExplore, sectionTitle } from "@/app/(app)/skills/_components/SkillExplore";
 import { paths } from "@/lib/paths";
 
@@ -16,6 +15,7 @@ import type { AppsData, StoreView } from "../_lib/loadAppsPage";
 
 import { AppsIndex } from "./AppsIndex";
 import { AppsMenu, AppsToolbar } from "./AppsToolbar";
+import { StoreBody } from "./StoreScreen";
 
 /**
  * 「앱」 화면(2026-11-16, 2026-11-17). 설치하는 단위가 앱 하나라 앱 · 커넥터 · 스킬이 이 한 화면에 모인다. 첫 화면은 「내 앱」과 「많이 쓰는 앱」(`AppsIndex`)이고,

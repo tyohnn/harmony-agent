@@ -14,7 +14,7 @@ import { archiveOrgAppAction, createOrgAppAction } from "@/app/(app)/_lib/orgApp
 import { paths } from "@/lib/paths";
 
 /**
- * 조직 앱(2026-11-16)의 창 둘: 「앱 만들기」(이름 하나를 받아 만들고 그 앱의 페이지로 간다)와 「보관」 확인.
+ * 조직 앱(2026-11-16)의 창 둘: 「앱 만들기」(이름 하나를 받아 만들고 그 앱의 상세로 간다)와 「보관」 확인.
  *
  * ⚠ 만들기 · 보관은 Server Action 이다(`orgAppActions.ts`). 만들면 다시 그리지 않고 옮겨 가고, 목록에서 보관하면 서버가 다시 그린다.
  */
@@ -51,7 +51,7 @@ export function CreateOrgAppDialog({ open, onOpenChange }: { readonly open: bool
             }
 
             close(false);
-            router.push(paths.orgApp(sent.value.id));
+            router.push(paths.app(sent.value.id));
         });
     };
 

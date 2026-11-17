@@ -137,16 +137,15 @@ describe("내 앱의 줄", () =>
         expect(rowActionOf("on", undefined)).toEqual({ disconnect: false });
     });
 
-    it("이름은 조직 앱 · 스토어 앱 · 커넥터면 그 상세로, 커넥터의 슬러그를 모르거나 붙여 넣은 앱이면 설치한 앱 하나로 간다", () =>
+    it("이름은 조직 앱 · 스토어 앱 · 커넥터의 연결 · 붙여 넣은 앱 모두 그 앱 번호의 상세로 간다 — 커넥터 상세는 따로 없다", () =>
     {
-        const rows = myAppRows([installed("cards", "listing"), installed("notion-ab12", "connector"), installed("odd", "connector"), installed("todo", "pasted")], [org("brief", 1)], { publishers: {}, viewer: undefined, connectorSlugs: { "notion-ab12": "notion" } });
+        const rows = myAppRows([installed("cards", "listing"), installed("notion-ab12", "connector"), installed("todo", "pasted")], [org("brief", 1)], { publishers: {}, viewer: undefined });
 
         expect(Object.fromEntries(rows.map((row) => [row.id, row.href]))).toEqual({
-            brief: "/apps/org/brief",
+            brief: "/apps/brief",
             cards: "/apps/cards",
-            "notion-ab12": "/apps/connectors/notion",
-            odd: "/apps/installed/odd",
-            todo: "/apps/installed/todo",
+            "notion-ab12": "/apps/notion-ab12",
+            todo: "/apps/todo",
         });
     });
 });

@@ -137,6 +137,15 @@ export const StoreAppView = Schema.Struct({
 
 export type StoreAppView = typeof StoreAppView.Type;
 
+/** 스토어 앱의 지금 버전의 파일(`GET /api/store/apps/[slug]/files`). DB 에는 스킬의 `SKILL.md` 글만 있어 경로는 `skills/<이름>/SKILL.md` 들이다 */
+export const ListingFiles = Schema.Struct({
+    versionId: Schema.String,
+    version: Schema.String,
+    files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
+});
+
+export type ListingFiles = typeof ListingFiles.Type;
+
 export const OpenTargetView = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("installed"), appId: Schema.String, name: Schema.String, prompt: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("store"), slug: Schema.String }),

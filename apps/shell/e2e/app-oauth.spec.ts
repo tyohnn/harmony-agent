@@ -63,22 +63,22 @@ const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연
     const sessionPath = new URL(page.url()).pathname;
 
     await widgets(page).nth(widget).getByRole("button", { name: "커넥터 열기" }).click();
-    await expect(page).toHaveURL(/\/apps\/installed\/sample-todo$/);
+    await expect(page).toHaveURL(/\/apps\/sample-todo$/);
     await page.locator('[data-holder="me"][data-app="sample-todo"]').getByRole("button", { name: `할 일 카드 내 연결 ${label}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
     await page.getByRole("button", { name: "허용" }).click();
-    await expect(page).toHaveURL(/\/apps\/installed\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
+    await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
     await page.goto(sessionPath);
 };
 
 /** 앱 상세의 「내 연결」에서 이 앱을 연결한다(모든 범위를 허락한다) */
 const connectMine = async (page: Page): Promise<void> =>
 {
-    await page.goto("/apps/installed/sample-todo");
+    await page.goto("/apps/sample-todo");
     await page.locator('[data-holder="me"][data-app="sample-todo"]').getByRole("button", { name: "할 일 카드 내 연결 연결하기", exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
     await page.getByRole("button", { name: "허용" }).click();
-    await expect(page).toHaveURL(/\/apps\/installed\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
+    await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
 };
 
 /**
@@ -166,7 +166,7 @@ test.describe("앱 연결", () =>
             const revokedBefore = (await stats(request)).revoked;
             const mine = page.locator('[data-holder="me"][data-app="sample-todo"]');
 
-            await page.goto("/apps/installed/sample-todo");
+            await page.goto("/apps/sample-todo");
             await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.").locator("visible=true")).toBeVisible();
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
@@ -233,7 +233,7 @@ test.describe("앱 연결", () =>
             // 연결한 계정의 이름(openai/profile)이 「내 연결」에 선다
             const mine = page.locator('[data-holder="me"][data-app="sample-todo"]');
 
-            await page.goto("/apps/installed/sample-todo");
+            await page.goto("/apps/sample-todo");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("시험 사용자 계정");
             await page.screenshot({ path: test.info().outputPath("apps-mixed-mine.png") });
@@ -271,7 +271,7 @@ test.describe("앱 연결", () =>
         try
         {
             // 연결하지 않았으면 등록 권한이 없다고 알리고 등록하기는 막혀 있다
-            await page.goto("/apps/installed/case-records?tab=permissions");
+            await page.goto("/apps/case-records/permissions");
             await expect(row.getByRole("region", { name: "이벤트 기록의 에이전트" })).toContainText("등록 권한이 있어야 해요");
             await expect(mine).toContainText("등록 안 함");
             await expect(mine.getByRole("button", { name: `${name} 등록하기` })).toBeDisabled();
@@ -280,7 +280,7 @@ test.describe("앱 연결", () =>
             await row.getByRole("button", { name: "등록 권한 주기" }).click();
             await expect(page.getByText("이 공간에 에이전트를 들일 수도 있어요.")).toBeVisible();
             await page.getByRole("button", { name: "허용" }).click();
-            await expect(page).toHaveURL(/\/apps\/installed\/case-records\?tab=permissions&app-connect=case-records%3Aconnected$/);
+            await expect(page).toHaveURL(/\/apps\/case-records\/permissions\?app-connect=case-records%3Aconnected$/);
 
             // 등록하면 앱에는 「나」가 들인 권한 없는 에이전트로 선다
             await mine.getByRole("button", { name: `${name} 등록하기` }).click();
@@ -302,7 +302,7 @@ test.describe("앱 연결", () =>
             await page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "저장" }).click();
             await expect(page.getByRole("combobox", { name: `${name}의 권한` })).toHaveValue("read");
             await page.screenshot({ path: test.info().outputPath("apps-agent-permissions.png") });
-            await page.goto("/apps/installed/case-records?tab=permissions");
+            await page.goto("/apps/case-records/permissions");
             await mine.getByRole("button", { name: `${name} 권한 확인` }).click();
             await expect(said).toHaveText(`${name}: 앱이 준 권한: cards.read`);
             await page.reload();
@@ -334,11 +334,11 @@ test.describe("앱 연결", () =>
         try
         {
             // 앱 상세의 「내 연결」에서 보기만 허락해 cards.read 만 받는다
-            await page.goto("/apps/installed/sample-todo");
+            await page.goto("/apps/sample-todo");
             await mine.getByRole("button", { name: "할 일 카드 내 연결 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
             await page.getByRole("button", { name: "보기만 허락" }).click();
-            await expect(page).toHaveURL(/\/apps\/installed\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
+            await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
 
             // cards.read 만 받은 연결이다. 쓰는 도구(add_card)는 막혔다고 적혀 있으면 모델에 가지 않고, 아니면 앱이 거절해 보드가 카드를 싣지 못한다.
@@ -368,12 +368,12 @@ test.describe("앱 연결", () =>
             const sessionPath = new URL(page.url()).pathname;
 
             await connect.getByRole("button", { name: "권한 더 받기" }).click();
-            await expect(page).toHaveURL(/\/apps\/installed\/sample-todo$/);
+            await expect(page).toHaveURL(/\/apps\/sample-todo$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("권한이 더 있어야 쓸 수 있는 기능이 있어요.");
             await mine.getByRole("button", { name: "할 일 카드 내 연결 권한 더 받기", exact: true }).click();
             await expect(page.getByText("카드를 보고 만들 수 있게 돼요.", { exact: false })).toBeVisible();
             await page.getByRole("button", { name: "허용", exact: true }).click();
-            await expect(page).toHaveURL(/\/apps\/installed\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
+            await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
             await expect(mine.getByRole("button", { name: "할 일 카드 내 연결 권한 더 받기", exact: true })).toHaveCount(0);
 
             // 범위를 받았으니 막혔던 도구가 다시 호출된다

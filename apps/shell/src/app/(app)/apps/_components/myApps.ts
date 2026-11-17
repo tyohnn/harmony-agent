@@ -90,7 +90,7 @@ interface RowBase<I extends Installed>
     /** 스토어 · 커넥터 카탈로그에서 받은 앱이라 이름 옆에 확인 표시가 선다 */
     readonly verified: boolean;
     readonly standing: Standing;
-    /** 이름이 가는 상세: 조직 앱 · 스토어 앱 · 커넥터의 상세, 그 밖은 설치한 앱 하나(`/apps/installed/<번호>`) */
+    /** 이름이 가는 상세. 무엇이든 앱 번호의 상세(`/apps/<번호>`)다 */
     readonly href: string;
     readonly installed: I | undefined;
 }
@@ -104,26 +104,7 @@ export interface SourceHints
 {
     readonly publishers: Readonly<Record<string, string>>;
     readonly viewer: string | undefined;
-    /** 커넥터로 세운 연결의 앱 번호 → 커넥터의 슬러그. 없으면 설치한 앱 하나의 상세로 간다 */
-    readonly connectorSlugs?: Readonly<Record<string, string>>;
 }
-
-/** 설치한 줄의 상세 주소 */
-export const installedHref = (app: Pick<InstalledApp, "id" | "kind">, hints: SourceHints): string =>
-{
-    const slug = hints.connectorSlugs?.[app.id];
-
-    switch (app.kind)
-    {
-        case "listing":
-        case "version":
-            return paths.app(app.id);
-        case "connector":
-            return slug === undefined ? paths.installedApp(app.id) : paths.connector(slug);
-        default:
-            return paths.installedApp(app.id);
-    }
-};
 
 /** 설치한 줄의 출처 */
 export const installedSource = (app: Pick<InstalledApp, "id" | "kind" | "server">, hints: SourceHints, mine: boolean): string | undefined =>
@@ -156,7 +137,7 @@ export const myAppRows = <I extends Installed>(installed: ReadonlyArray<I>, orgA
             const found = installed.find((row) => row.app.id === org.id);
             const content = contentOf({ connector: org.connected, skills: org.skills });
 
-            return { origin: "org", id: org.id, name: org.name, content, line: appLine(content, orgSource(org.createdBy, hints.viewer)), verified: false, standing: standingOf(org.connected, found?.connection), href: paths.orgApp(org.id), org, installed: found };
+            return { origin: "org", id: org.id, name: org.name, content, line: appLine(content, orgSource(org.createdBy, hints.viewer)), verified: false, standing: standingOf(org.connected, found?.connection), href: paths.app(org.id), org, installed: found };
         }),
         ...installed
             .filter((row) => !orgIds.has(row.app.id) && row.app.kind !== "org")
@@ -172,7 +153,7 @@ export const myAppRows = <I extends Installed>(installed: ReadonlyArray<I>, orgA
                     line: appLine(content, installedSource(row.app, hints, myConnectors.has(row.app.id))),
                     verified: VERIFIED.includes(row.app.kind),
                     standing: standingOf(true, row.connection),
-                    href: installedHref(row.app, hints),
+                    href: paths.app(row.app.id),
                     installed: row,
                 };
             }),
@@ -230,7 +211,6 @@ export const sourceHintsOf = (
     hints: {
         publishers: Object.fromEntries((storeApps ?? []).map((row) => [row.listing.slug, row.publisherName])),
         viewer,
-        connectorSlugs: Object.fromEntries((storeConnectors ?? []).flatMap((row) => row.connections.map((connection) => [connection.appId, row.connector.slug]))),
     },
     myConnectors: new Set((storeConnectors ?? []).filter((row) => row.mine).flatMap((row) => row.connections.map((connection) => connection.appId))),
 });

@@ -98,12 +98,15 @@ export const paths = {
     store: (kind?: StoreKind): string => (kind === undefined || kind === "apps" ? "/apps?view=store" : `/apps?view=store&kind=${kind}`),
     /** 「내 앱」 모두 보기(2026-11-17). 확인이 필요해요 · 켜짐 · 꺼짐과 심사 대기 · 내 연결. `?kind=` 는 갈래 칩이다 */
     myApps: (kind?: "connectors" | "skills"): string => (kind === undefined ? "/apps/mine" : `/apps/mine?kind=${kind}`),
-    /** 조직 앱 하나(2026-11-16). 이름 · 스킬 · 커넥터 · 보관 */
-    orgApp: (id: string): string => `/apps/org/${enc(id)}`,
-    /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
-    /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
-    /** 스토어에 게시된 독립 스킬의 상세 */
-    storeStandalone: (id: string): string => `/apps/skills/store/${enc(id)}`,
+    /**
+     * 앱 하나의 상세(2026-11-17). 설치한 앱(스토어 앱 · 커넥터의 연결 · 조직 앱 · 붙여 넣은 앱) · 스토어 앱 · 커넥터 카탈로그 · 스토어의 독립 스킬이 모두 이 주소 하나다.
+     * 무엇인지는 서버가 번호로 찾는다(`apps/[id]/_lib/loadAppDetail.ts`). 탭은 주소의 아래 마디다: 개요(여기) · 권한 · 파일
+     */
+    app: (id: string): string => `/apps/${enc(id)}`,
+    /** 앱 상세의 「권한」 탭 */
+    appPermissions: (id: string): string => `/apps/${enc(id)}/permissions`,
+    /** 앱 상세의 「파일」 탭. 경로를 주면 그 파일을 연 채로 연다(`skills/<이름>/SKILL.md`). 경로의 마디마다 따로 적는다 */
+    appFiles: (id: string, path?: string): string => `/apps/${enc(id)}/files${path === undefined || path === "" ? "" : `/${path.split("/").map(enc).join("/")}`}`,
     storeSkillAddApi: (id: string): string => `/api/store/skills/${enc(id)}/add`,
     storeSkillFilesApi: (id: string): string => `/api/store/skills/${enc(id)}/files`,
     storeStandaloneListApi: (): string => "/api/store/skills",
@@ -112,8 +115,8 @@ export const paths = {
     skillListingApi: (id: string): string => `/api/skill-listings/${enc(id)}`,
     skillReviewApi: (): string => "/api/skill-listings/review",
     skillReviewDecisionApi: (id: string): string => `/api/skill-listings/review/${enc(id)}`,
+    /** 스킬 탐색에서 들어가는 앱 상세. 「← 스킬」로 돌아가고 오른쪽 칸에 사용 현황이 선다 */
     storeSkill: (slug: string): string => `/apps/${enc(slug)}?from=skills`,
-    app: (slug: string, tab?: "skills"): string => `/apps/${enc(slug)}${tab === undefined ? "" : `?tab=${tab}`}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 사용자 지정 › 기본 앱(2026-11-17 에 앱에서 옮겼다). 「항상 이 앱으로 열기」로 선택한 앱을 모아 보고 삭제한다 */
@@ -122,20 +125,13 @@ export const paths = {
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
     /**
      * 스킬. 설치하는 단위가 앱 하나라(2026-11-16) 스킬의 목록은 따로 없다. 내 항목은 「앱」(조직 앱이 스킬을 담는다)이고 `store` 면 스토어의 스킬 갈래다.
-     * 옛 주소(`/customize/skills`)는 `next.config.ts` 의 `redirects` 가 이리로 보낸다.
+     * 스킬 하나는 그 스킬이 든 앱의 「파일」 탭에서 연다(`appFiles(<앱>, "skills/<이름>/SKILL.md")`, 2026-11-17).
      */
     skills: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=skills` : "/apps"),
-    skill: (id: string): string => `/apps/skills/${enc(id)}`,
-    /** 스킬 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다). 조직 앱을 주면 그 앱에 더한다 */
-    skillUpload: (appId?: string): string => (appId === undefined ? "/apps/skills/upload" : `/apps/skills/upload?app=${enc(appId)}`),
     /** 커넥터. 내 항목은 「내 앱」 모두 보기이고 `store` 면 스토어의 커넥터 갈래다. 연결은 앱마다의 상세 커넥터 줄에서 맺는다(2026-11-17) */
     connectors: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=connectors` : "/apps/mine"),
     /** 스킬의 심사 대기(2026-11-17). 「앱」 제목 옆 `···` 에서 간다 */
     skillReview: (): string => "/apps/review",
-    /** 설치한 앱 하나(2026-11-17). 스토어 · 커넥터 카탈로그 · 조직 앱의 상세가 없는 앱(붙여 넣은 매니페스트)과 그 밖의 설치한 앱의 연결 · 권한 */
-    installedApp: (id: string): string => `/apps/installed/${enc(id)}`,
-    /** 커넥터 하나(스토어에서 선택한 카탈로그 커넥터의 상세) */
-    connector: (slug: string): string => `/apps/connectors/${enc(slug)}`,
     /** 사용자 지정 › 깃허브: 조직의 깃허브 앱 설치(2026-11-08) */
     github: (): string => "/customize/github",
     githubApi: (): string => "/api/github",

@@ -24,7 +24,7 @@ const entries = storeEntries({
     apps: [app("cards", 3, 2), app("notes", 9, 0), app("done", 99, 1, true)],
     connectors: [connector("notion"), connector("linear", true), connector("mine", false, true)],
     logoOf: () => undefined,
-    hrefOf: { app: (slug) => `/apps/${slug}`, connector: (slug) => `/apps/connectors/${slug}` },
+    hrefOf: (slug) => `/apps/${slug}`,
 });
 
 describe("많이 쓰는 앱", () =>

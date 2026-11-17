@@ -35,14 +35,14 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
 
     expect((await neighbor.request.post("/api/auth/login", { data: { email: NEIGHBOR.email, password: SEED_PASSWORD } })).status()).toBe(200);
 
-    // 이웃 조직의 탐색에 카드로 서고, 카드를 열어 「추가」하면 그 조직의 스킬 상세로 간다
+    // 이웃 조직의 탐색에 카드로 서고, 카드를 열면 게시 줄 번호의 앱 상세다. 「추가」하면 그 조직에 선 조직 앱의 「파일」 탭에서 그 스킬이 열린다
     await neighbor.goto("/apps?view=store&kind=skills");
     await neighbor.getByRole("link", { name, exact: true }).first().click();
-    await expect(neighbor).toHaveURL(/\/apps\/skills\/store\//);
-    await expect(neighbor.getByRole("heading", { name })).toBeVisible();
+    await expect(neighbor).toHaveURL(/\/apps\/[0-9a-f-]{36}$/);
+    await expect(neighbor.getByRole("heading", { name, level: 1 })).toBeVisible();
     await neighbor.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(neighbor).toHaveURL(/\/apps\/skills\/(?!store)[0-9a-f-]{36}$/);
-    await expect(neighbor.getByRole("heading", { name })).toBeVisible();
+    await expect(neighbor).toHaveURL(new RegExp(`/apps/[a-z0-9-]+/files/skills/${name}/SKILL\\.md$`));
+    await expect(neighbor.getByRole("heading", { name, level: 2 })).toBeVisible();
 
     // 추가한 뒤의 상세는 「추가됨」이다
     await neighbor.goto("/apps?view=store&kind=skills");

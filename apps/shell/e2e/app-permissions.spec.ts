@@ -34,7 +34,7 @@ const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").conte
 /** 허용한 권한은 앱 상세의 권한 탭 › 「권한 관리」 창에서 본다(줄에는 배지 · 권한 메뉴가 서지 않는다). 창을 열고 그 창을 돌려준다 */
 const openGrants = async (page: Page): Promise<Locator> =>
 {
-    await page.goto("/apps/installed/sample-todo?tab=permissions");
+    await page.goto("/apps/sample-todo/permissions");
     await page.getByRole("button", { name: "권한 관리" }).click();
 
     return page.getByRole("dialog");

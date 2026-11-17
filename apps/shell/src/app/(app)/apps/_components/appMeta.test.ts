@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authMeta, connectorDetail, dateLabel, hostOf, isNewListing, rowSubtitle } from "./appMeta";
+import { authMeta, dateLabel, hostOf, rowSubtitle } from "./appMeta";
 
 describe("앱의 회색 한 줄", () =>
 {
@@ -15,22 +15,6 @@ describe("앱의 회색 한 줄", () =>
     {
         expect(hostOf("https://example.com/mcp")).toBe("example.com");
         expect(hostOf("주소 아님")).toBe("주소 아님");
-    });
-
-    it("게시한 지 이레가 안 됐으면 새 것이고, 시각을 모르면 새 것이 아니다", () =>
-    {
-        const now = Date.parse("2026-11-10T00:00:00Z");
-
-        expect(isNewListing("2026-11-05T00:00:00Z", now)).toBe(true);
-        expect(isNewListing("2026-11-01T00:00:00Z", now)).toBe(false);
-        expect(isNewListing("2026-11-09T00:00:00Z", 0)).toBe(false);
-    });
-
-    it("커넥터 줄을 펼치면 연결이 끝났을 때는 다시 연결하라고, 아니면 접근하는 호스트를 적는다", () =>
-    {
-        expect(connectorDetail({ state: "needs-reconnect", protected: true }, "mcp.stripe.com")).toBe("연결이 만료됐어요. 다시 연결하면 다시 인증해요.");
-        expect(connectorDetail({ state: "not-connected", protected: true }, "mcp.stripe.com")).toBe("연결하면 mcp.stripe.com에 접근해요.");
-        expect(connectorDetail(undefined, "mcp.stripe.com")).toBe("mcp.stripe.com에 접근해요.");
     });
 
     it("인증 칸은 지켜지지 않으면 「필요 없음」, 아니면 연결 방식이고, 연결 상태를 모르면 서지 않는다", () =>

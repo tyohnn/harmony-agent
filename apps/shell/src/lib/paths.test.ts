@@ -24,10 +24,9 @@ describe("사이드바의 메뉴", () =>
 
 describe("사용자 지정 · 앱의 주소", () =>
 {
-    it("스킬 · 커넥터의 상세와 조직 앱은 앱 아래에 서고, 팀 템플릿은 사용자 지정 아래에 남는다", () =>
+    it("스킬 · 커넥터의 목록은 앱 아래에 서고, 팀 템플릿은 사용자 지정 아래에 남는다", () =>
     {
-        expect([paths.skills(), paths.skill("sk 1"), paths.skillUpload(), paths.skillUpload("brief"), paths.storeStandalone("l 1"), paths.connectors(), paths.connector("notion"), paths.orgApp("brief")])
-            .toEqual(["/apps", "/apps/skills/sk%201", "/apps/skills/upload", "/apps/skills/upload?app=brief", "/apps/skills/store/l%201", "/apps/mine", "/apps/connectors/notion", "/apps/org/brief"]);
+        expect([paths.skills(), paths.connectors()]).toEqual(["/apps", "/apps/mine"]);
         expect([paths.templates(), paths.template("tp 1"), paths.injectTemplate("tp-1")]).toEqual(["/customize/templates", "/customize/templates/tp%201", "/customize/templates/tp-1/inject"]);
     });
 
@@ -37,9 +36,15 @@ describe("사용자 지정 · 앱의 주소", () =>
             .toEqual(["/apps?view=store", "/apps?view=store", "/apps?view=store", "/apps?view=store&kind=connectors", "/apps?view=store&kind=skills"]);
     });
 
-    it("앱 하나는 앱 아래에 선다", () =>
+    it("앱 하나는 무엇이든(스토어 앱 · 커넥터 · 조직 앱 · 독립 스킬) /apps/<번호> 하나이고 탭은 그 아래 마디다 — 커넥터 상세 · 스킬 편집기의 주소는 따로 없다", () =>
     {
         expect(paths.storeSkill("todo cards")).toBe("/apps/todo%20cards?from=skills");
-        expect([paths.apps(), paths.app("todo cards"), paths.app("todo cards", "skills")]).toEqual(["/apps", "/apps/todo%20cards", "/apps/todo%20cards?tab=skills"]);
+        expect([paths.apps(), paths.app("todo cards"), paths.appPermissions("notion"), paths.appFiles("brief")]).toEqual(["/apps", "/apps/todo%20cards", "/apps/notion/permissions", "/apps/brief/files"]);
+    });
+
+    it("파일 탭의 경로는 마디마다 따로 적어 슬래시를 남긴다", () =>
+    {
+        expect(paths.appFiles("notion-brief", "skills/brief monday/SKILL.md")).toBe("/apps/notion-brief/files/skills/brief%20monday/SKILL.md");
+        expect(paths.appFiles("brief", "")).toBe("/apps/brief/files");
     });
 });

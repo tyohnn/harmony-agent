@@ -5,9 +5,6 @@ import { Card } from "@os-playground/ui/components/card";
 
 import { LogoTilePending } from "@/components/apps/LogoTile";
 import { PendingLines } from "@/components/screen/Pending";
-import { paths } from "@/lib/paths";
-
-import { AppDetailPending } from "../../_components/detail/AppDetail";
 
 /**
  * 스토어의 카드가 오기 전의 칸. 같은 카드에 로고 · 이름 · 한 줄 · 설명 두 줄 자리만 막대로 선다. 커넥터 탭과 앱 탭이 함께 쓴다.
@@ -32,10 +29,4 @@ export function StoreCardsPending({ label }: { readonly label: string })
             ))}
         </ul>
     );
-}
-
-/** 스토어 상세(앱 · 커넥터)가 오기 전. 앱 상세의 한 모양(`AppDetailPending`)이 「← 앱」과 함께 선다 */
-export function StoreDetailPending()
-{
-    return <AppDetailPending back={{ label: "앱", href: paths.apps() }} />;
 }

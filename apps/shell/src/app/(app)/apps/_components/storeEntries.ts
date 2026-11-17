@@ -26,7 +26,8 @@ export const storeEntries = (input: {
     readonly apps: ReadonlyArray<StoreAppView>;
     readonly connectors: ReadonlyArray<StoreConnectorRow>;
     readonly logoOf: (row: StoreAppView) => string | undefined;
-    readonly hrefOf: { readonly app: (slug: string) => string; readonly connector: (slug: string) => string };
+    /** 상세의 주소. 스토어 앱과 커넥터 모두 그 슬러그의 앱 상세다 */
+    readonly hrefOf: (slug: string) => string;
 }): ReadonlyArray<StoreEntry> =>
 {
     const apps = [...input.apps]
@@ -36,14 +37,14 @@ export const storeEntries = (input: {
         {
             const content = contentOf({ connector: true, skills: row.read.skills.length });
 
-            return { key: `app:${row.listing.slug}`, name: row.read.displayName, href: input.hrefOf.app(row.listing.slug), logo: input.logoOf(row), description: row.read.description, content, line: appLine(content, row.publisherName) };
+            return { key: `app:${row.listing.slug}`, name: row.read.displayName, href: input.hrefOf(row.listing.slug), logo: input.logoOf(row), description: row.read.description, content, line: appLine(content, row.publisherName) };
         });
     const connectors = input.connectors
         .filter((row) => !row.installed)
         .map((row): StoreEntry => ({
             key: `connector:${row.connector.slug}`,
             name: row.connector.name,
-            href: input.hrefOf.connector(row.connector.slug),
+            href: input.hrefOf(row.connector.slug),
             logo: row.connector.logo,
             description: row.connector.description,
             content: "connector",

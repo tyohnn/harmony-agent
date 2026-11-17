@@ -7,7 +7,7 @@ describe("사이드바의 겹", () =>
     it("에이전트 · 앱 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
     {
         expect(["/agents", "/agents/abc", "/agents/abc/deploy", "/agents/deployments/d-1"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
-        expect(["/apps", "/apps/defaults", "/apps/notion", "/drive"].map(layerOf)).toEqual(["apps", "apps", "apps", "drive"]);
+        expect(["/apps", "/apps/mine", "/apps/notion", "/drive"].map(layerOf)).toEqual(["apps", "apps", "apps", "drive"]);
     });
 
     it("드라이브만 2차 사이드바로 들어가고, 에이전트 · 사용자 지정 · 앱은 맨 위 겹을 그대로 둔다", () =>
@@ -15,9 +15,9 @@ describe("사이드바의 겹", () =>
         expect((["home", "agents", "customize", "apps", "drive"] as const).map(drillsDown)).toEqual([false, false, false, false, true]);
     });
 
-    it("깃허브 · 팀 템플릿은 사용자 지정 겹이고 상세와 넣기도 그렇다. 스킬 · 커넥터 · 조직 앱은 앱 겹이다", () =>
+    it("깃허브 · 팀 템플릿은 사용자 지정 겹이고 상세와 넣기도 그렇다. 앱 상세의 탭과 파일은 앱 겹이다", () =>
     {
-        expect(["/apps/skills/sk-1", "/apps/skills/upload", "/apps/connectors/notion", "/apps/org/brief"].map(layerOf)).toEqual(["apps", "apps", "apps", "apps"]);
+        expect(["/apps/notion/permissions", "/apps/brief/files", "/apps/brief/files/skills/weekly/SKILL.md", "/apps/review"].map(layerOf)).toEqual(["apps", "apps", "apps", "apps"]);
         expect(["/customize/github", "/customize/templates", "/customize/templates/tp-1", "/customize/templates/tp-1/inject"].map(layerOf))
             .toEqual(Array.from({ length: 4 }, () => "customize"));
         expect(layerOf("/customizex")).toBe("home");

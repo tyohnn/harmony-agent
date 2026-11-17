@@ -98,7 +98,7 @@ function Popular({ data, params }: { readonly data: Index; readonly params: View
         return <ErrorText>스토어를 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
-    const entries = popularEntries(storeEntries({ apps: data.storeApps ?? [], connectors: data.storeConnectors ?? [], logoOf: (row) => logoSrc(row.logo), hrefOf: { app: paths.app, connector: paths.connector } }), params.kind, params.query);
+    const entries = popularEntries(storeEntries({ apps: data.storeApps ?? [], connectors: data.storeConnectors ?? [], logoOf: (row) => logoSrc(row.logo), hrefOf: paths.app }), params.kind, params.query);
 
     return entries.length === 0
         ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">더 설치할 앱이 없어요.</p>

@@ -30,8 +30,8 @@ import { EXPLORE_LIMIT, exploreSections, expandSkills, expandStandalone, feature
  */
 const sectionTitle = (key: "new" | "popular"): string => (key === "new" ? "새 스킬" : "가장 많이 설치된 스킬");
 
-/** 줄이 가는 상세. 앱의 스킬은 앱 상세를 스킬의 모양으로, 독립 스킬은 게시 줄의 상세다 */
-const hrefOf = (skill: StoreSkill): string => (skill.kind === "standalone" ? paths.storeStandalone(skill.appSlug) : paths.storeSkill(skill.appSlug));
+/** 줄이 가는 상세. 앱의 스킬은 앱 상세를 스킬 탐색에서 온 모양으로, 독립 스킬은 게시 줄 번호의 앱 상세다(2026-11-17, 같은 `/apps/<번호>`) */
+const hrefOf = (skill: StoreSkill): string => (skill.kind === "standalone" ? paths.app(skill.appSlug) : paths.storeSkill(skill.appSlug));
 
 const byline = (skill: StoreSkill): string => (skill.installs > 0 ? `제작: ${skill.publisher} · ${skill.installs.toLocaleString("ko-KR")}회 설치` : `제작: ${skill.publisher}`);
 

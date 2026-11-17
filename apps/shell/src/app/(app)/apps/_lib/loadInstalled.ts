@@ -24,7 +24,7 @@ export const loadMyConnections = async (): Promise<Readonly<Record<string, Conne
     return sent.ok ? Object.fromEntries(sent.value.rows.map((row) => [row.appId, row])) : {};
 };
 
-/** 설치한 앱 하나의 상세(`/apps/installed/<번호>`): 앱 · 조직 전체 연결 · 내 연결과 에이전트 계정. 설치한 앱이 아니면 `undefined` 다 */
+/** 붙여 넣은 매니페스트처럼 스토어 · 카탈로그 · 조직 앱에 없는 설치한 앱의 상세(`/apps/<번호>`): 앱 · 조직 전체 연결 · 내 연결과 에이전트 계정 */
 export interface InstalledAppPage
 {
     readonly app: InstalledApp;
@@ -32,14 +32,17 @@ export interface InstalledAppPage
     readonly mine: ConnectionRow | undefined;
 }
 
-export const loadInstalledApp = async (id: string): Promise<InstalledAppPage | undefined> =>
+/** 설치한 앱 목록. 읽지 못하면 `undefined` 다 */
+export const loadInstalledList = async (): Promise<ReadonlyArray<InstalledApp> | undefined> =>
 {
-    const [apps, connection, mine] = await Promise.all([
-        readRoute(Schema.Array(InstalledApp), appsGet, paths.appsApi(), { params: {} }),
-        loadConnection(id),
-        loadMyConnections(),
-    ]);
-    const app = apps.ok ? apps.value.find((found) => found.id === id) : undefined;
+    const sent = await readRoute(Schema.Array(InstalledApp), appsGet, paths.appsApi(), { params: {} });
 
-    return app === undefined ? undefined : { app, connection, mine: mine[id] };
+    return sent.ok ? sent.value : undefined;
+};
+
+export const loadInstalledApp = async (app: InstalledApp): Promise<InstalledAppPage> =>
+{
+    const [connection, mine] = await Promise.all([loadConnection(app.id), loadMyConnections()]);
+
+    return { app, connection, mine: mine[app.id] };
 };

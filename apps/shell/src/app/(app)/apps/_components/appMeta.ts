@@ -28,32 +28,6 @@ export const hostOf = (url: string): string =>
     }
 };
 
-/** 게시한 지 이레가 안 됐으면 새 것이다. 시각을 모르면(`now` 가 0) 아니다 */
-export const NEW_DAYS = 7;
-
-export const isNewListing = (publishedAt: string, now: number): boolean =>
-{
-    const at = Date.parse(publishedAt);
-
-    return now !== 0 && !Number.isNaN(at) && now - at < NEW_DAYS * 24 * 60 * 60 * 1000;
-};
-
-/** 상세의 커넥터 줄을 펼치면 서는 한 줄. 연결이 끝났으면 다시 연결하라고, 아니면 접근하는 곳(호스트)을 적는다 */
-export const connectorDetail = (info: { readonly state: string; readonly protected: boolean } | undefined, host: string): string =>
-{
-    if (info?.protected === true && info.state === "needs-reconnect")
-    {
-        return "연결이 만료됐어요. 다시 연결하면 다시 인증해요.";
-    }
-
-    if (info?.protected === true && info.state === "not-connected")
-    {
-        return `연결하면 ${host}에 접근해요.`;
-    }
-
-    return `${host}에 접근해요.`;
-};
-
 /** 상세 오른쪽 칸의 「인증」. 연결 상태를 읽지 못했으면 칸을 세우지 않는다(`undefined`) */
 export const authMeta = (info: { readonly protected: boolean; readonly method?: "api_key"; readonly methods?: ReadonlyArray<"oauth" | "api_key"> } | undefined): string | undefined =>
 {

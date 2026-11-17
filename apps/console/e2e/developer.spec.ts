@@ -276,11 +276,11 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await page.screenshot({ path: test.info().outputPath("console-connectors.png") });
 
     await page.locator(`[data-connector="${slug}"]`).getByRole("link", { name: "할 일 카드" }).click();
-    await expect(page).toHaveURL(`${SHELL_URL}/customize/connectors/${slug}`);
-    await page.getByRole("tab", { name: "권한" }).click();
-    await expect(page.getByRole("region", { name: "도구" })).toContainText("할 일 카드 보기");
-    await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await expect(page.getByRole("button", { name: "다른 계정 연결하기" })).toBeVisible();
+    await expect(page).toHaveURL(`${SHELL_URL}/apps/${slug}`);
+    await page.getByRole("button", { name: "할 일 카드 자세히" }).click();
+    await expect(page.getByRole("region", { name: "커넥터" })).toContainText("할 일 카드 보기");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
+    await expect(page.getByText("추가됨")).toBeVisible();
 
     await page.goto(`${SHELL_URL}/apps/mine`);
     await expect(page.locator(`[data-app="${slug}"]`)).toContainText("할 일 카드");

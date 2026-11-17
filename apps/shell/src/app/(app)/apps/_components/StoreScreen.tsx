@@ -37,7 +37,7 @@ function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
 
     return (
         <li data-connector={connector.slug}>
-            <Link href={paths.connector(connector.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
+            <Link href={paths.app(connector.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
                 <Card className="h-full gap-2 px-4 py-4 transition-colors hover:bg-muted/50">
                     <span className="flex items-center gap-3">
                         <LogoTile name={connector.name} src={connector.logo} />

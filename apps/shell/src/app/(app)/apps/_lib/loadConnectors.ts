@@ -44,7 +44,7 @@ export interface ConnectorPage
     readonly mine: Readonly<Record<string, ConnectionRow>>;
 }
 
-const loadToolPermissions = async (appId: string): Promise<ToolPermissionState | undefined> =>
+export const loadToolPermissions = async (appId: string): Promise<ToolPermissionState | undefined> =>
 {
     const sent = await readRoute(ToolPermissionStateSchema, toolPermissionsGet, paths.appToolPermissionsApi(appId), { params: { id: appId } });
 

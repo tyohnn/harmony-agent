@@ -19,7 +19,7 @@ import { LogoTile } from "./LogoTile";
  * ⚠ `ConnectorStatusPanel` 은 그리기만 한다. 단추는 칸(`actions`)으로 받고, `ConnectorStatus` 가 연결을 읽어 `AppConnection`(연결하기 · 다시 연결)과
  *    「연결 끊기」를 끼워 준다. 연결 흐름을 여기서 다시 짜지 않는다.
  * ⚠ 「이 커넥터를 쓰는 에이전트」는 에이전트 정의의 MCP 서버 주소가 커넥터의 주소와 같은 것이다. 앱이 커넥터를 쓰는 관계는 아직 DB 에 없어 앱은 싣지 않는다.
- * ⚠ 이 연결 하나만 보인다. 커넥터에 연결이 여럿이면 버전을 세우지 않고 연결마다의 줄에 맡긴다(`ConnectorDetail`).
+ * ⚠ 이 연결 하나만 보인다. 커넥터에 연결이 여럿이면 버전을 세우지 않고 연결마다의 줄에 맡긴다(`apps/[id]/_components/OverviewApps`).
  * ⚠ **상태와 쓰는 에이전트는 서버가 읽어 넘긴다**(`apps/_lib/loadConnectors.ts`). 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 버전이 바뀐다.
  */
 export function ConnectorStatusPanel({ name, logo, state, reason, users, actions }: {

@@ -46,28 +46,28 @@ export const loadStoreSkills = async (): Promise<StoreSkills> =>
     return { kind: "store", apps: valueOf(apps), standalone: valueOf(standalone) ?? [], popularity: valueOf(usage)?.popularity ?? {} };
 };
 
-/** 스킬 하나. 없거나 볼 수 없으면(404) `missing`, 그 밖의 실패는 `failed` 다 */
-export type SkillPage =
-    | { readonly kind: "found"; readonly detail: SkillDetail; readonly listing: SkillListingRow | undefined }
-    | { readonly kind: "missing" }
-    | { readonly kind: "failed" };
-
-export const loadSkill = async (id: string): Promise<SkillPage> =>
+/** 조직 앱에 든 스킬 하나(2026-11-17, 앱 상세의 「파일」 탭): 스킬과 버전 · 스토어의 게시 상태 */
+export interface OrgSkillEntry
 {
-    const [detail, listings] = await Promise.all([
-        readRoute(SkillDetail, skillGet, paths.skillApi(id), { params: { id } }),
-        readRoute(Schema.Array(SkillListingRow), listingsGet, paths.skillListingsApi(), { params: {} }),
+    readonly detail: SkillDetail;
+    readonly listing: SkillListingRow | undefined;
+}
+
+/**
+ * 조직 앱에 든 스킬들. 스킬마다의 상세를 함께 읽고 게시 목록은 한 번만 읽어 스킬마다 거른다. 읽지 못한 스킬은 빠진다.
+ * ⚠ 줄마다 한 건씩 기다리지 않는다(`Promise.all`).
+ */
+export const loadOrgSkills = async (ids: ReadonlyArray<string>): Promise<ReadonlyArray<OrgSkillEntry>> =>
+{
+    const [details, listings] = await Promise.all([
+        Promise.all(ids.map((id) => readRoute(SkillDetail, skillGet, paths.skillApi(id), { params: { id } }))),
+        ids.length === 0 ? undefined : readRoute(Schema.Array(SkillListingRow), listingsGet, paths.skillListingsApi(), { params: {} }),
     ]);
 
-    if (!detail.ok)
-    {
-        return detail.status === 404 ? { kind: "missing" } : { kind: "failed" };
-    }
-
-    return { kind: "found", detail: detail.value, listing: listings.ok ? activeListing(listings.value, id) : undefined };
+    return details.flatMap((sent) => (sent.ok ? [{ detail: sent.value, listing: listings?.ok === true ? activeListing(listings.value, sent.value.id) : undefined }] : []));
 };
 
-/** 스토어에 게시된 독립 스킬 하나와 그 파일. 목록에서 찾아 읽고, 없으면 `row` 가 `undefined` 다. 파일을 읽지 못하면 `files` 가 `undefined` 다 */
+/** 스토어에 게시된 독립 스킬 하나와 그 파일(게시 줄 번호의 앱 상세). 목록에서 찾아 읽고, 없으면 `row` 가 `undefined` 다. 파일을 읽지 못하면 `files` 가 `undefined` 다 */
 export interface StandalonePage
 {
     readonly row: StandaloneSkillView | undefined;
