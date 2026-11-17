@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf, channelVisibility, type Member, type Store, type WidgetShare } from "@os-playground/agents";
+import { audienceOf, channelVisibility, projectOwner, type Member, type Store, type WidgetShare } from "@os-playground/agents";
 import { canManageShare, shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
@@ -17,7 +17,7 @@ import { withSessionCredentials } from "./session-spec";
  *    화면은 `missing` 이다. 쓰기 권한(채널의 구성원)은 묻지 않는다. 공유는 그 대화에 무언가를 남기지 않는다.
  * ⚠ **공유는 복사본이다.** 만들 때 화면의 프레임(HTML)을 앱 서버에서 한 번 읽고 도구 입력 · 결과 · 화면 상태와 함께 둔다. 공유를 볼 때는 DB 만 읽고 앱 서버를
  *    호출하지 않는다. 원래 세션이 이어지거나 삭제돼도, 앱을 삭제해도 공유한 모습 그대로다.
- * ⚠ **조직보다 좁은 자리(DM · 비공개 채널)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
+ * ⚠ **조직보다 좁은 자리(비공개 채널 · 주인이 있는 프로젝트 · 옛 DM)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
  *    화면의 내용을 보게 되기 때문이다.
  * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 만든 사람이 조직에서 빠지면 `missing` 이다.
  *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canManageShare`).
@@ -84,7 +84,14 @@ export const sourceOf = async (sessionId: string, config: KernelConfig): Promise
         case "person":
             return "person";
         case "channel":
-            return channelVisibility(await rosterOf(config), audience.channel) === "public" ? "public-channel" : "private-channel";
+        {
+            const roster = await rosterOf(config);
+            const channel = audience.channel;
+            // ⚠ 주인이 있는 프로젝트는 그 사람만 보므로 공개로 적혀 있어도 좁은 자리다(2026-11-17)
+            const owned = channel.kind === "project" && projectOwner(roster.projects.find((project) => project.id === channel.projectId) ?? { invitees: [] }) !== undefined;
+
+            return channelVisibility(roster, channel) === "public" && !owned ? "public-channel" : "private-channel";
+        }
     }
 };
 

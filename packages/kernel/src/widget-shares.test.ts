@@ -11,6 +11,7 @@ import { emptyLedger, memoryStore } from "@os-playground/agents";
 import type { RecordingHeader, SessionEvent } from "@os-playground/session";
 
 import { installApp, uninstallApp } from "./apps";
+import { openProject } from "./projects";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
@@ -152,6 +153,16 @@ describe("앱 화면 공유", () =>
 
         expect(await shareWidget(shown, "toolu_board", { confirm: false }, jisu)).toMatchObject({ ok: true });
         expect(await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, seoyeon)).toMatchObject({ ok: true });
+    });
+
+    it("주인이 있는 프로젝트(그 사람만 보는 프로젝트)의 화면도 공개로 적혀 있어도 확인을 받아야 조직에 공유한다(2026-11-17)", async () =>
+    {
+        const project = await openProject({ name: "혼자 보는 일", teamIds: [], visibility: "public" }, jisu, NOW);
+        const projectId = project.kind === "opened" ? project.project.id : "";
+        const owned = await sessionWithWidget({ openedBy: JISU.userId, header: { channel: { key: `project:${projectId}` } } });
+
+        expect(await shareWidget(owned, "toolu_board", { confirm: false }, jisu)).toEqual({ ok: false, reason: "needs-confirm" });
+        expect(await shareWidget(owned, "toolu_board", { confirm: true }, jisu)).toMatchObject({ ok: true });
     });
 
     it("공유한 뒤 세션이 이어지거나 삭제돼도 공유한 화면은 그때의 결과와 상태 그대로다", async () =>
