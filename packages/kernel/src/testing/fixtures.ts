@@ -52,7 +52,7 @@ export const ledTeamInLedger = async (config: KernelConfig, name: string, visibi
 };
 
 /**
- * 팀장이 코디네이터인 팀 하나와 함께 프로젝트를 연다. 연 사람은 그 팀의 팀원이 아니므로 `openProject` 가 초대해 구성원으로 세운다.
+ * 팀장이 있는 팀 하나와 함께 프로젝트를 연다. 코디네이터는 하모니가 맡는다(2026-11-17). 연 사람은 그 팀의 팀원이 아니므로 `openProject` 가 초대해 구성원으로 세운다.
  * 프로젝트는 늘 팀과 코디네이터 에이전트를 두므로(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`) 팀 없이 열던 자리를 이것으로 대신한다.
  */
 export const projectInLedger = async (

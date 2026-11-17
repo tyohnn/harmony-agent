@@ -9,6 +9,7 @@ import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { localConfig, type KernelConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile } from "./drive";
+import { harmonyOf } from "./harmony";
 import { createAgent, hire, updateAgent } from "./instances";
 import { openProject } from "./projects";
 import { forgetSessions } from "./registry";
@@ -360,18 +361,19 @@ describe("새 버전과 올리기", () =>
 
 describe("템플릿으로 프로젝트 열기", () =>
 {
-    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 템플릿 파일이 서고, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터(팀장)의 채널 세션이 받는다", async () =>
+    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 템플릿 파일이 서고, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터(하모니)의 채널 세션이 받는다", async () =>
     {
         const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, b, NOW);
         const project = opened.kind === "opened" ? opened.project : undefined;
         const scope = { kind: "project", projectId: project?.id ?? "" } as const;
-        const lead = (await b.store.getTeam(B, teamB()))?.leadInstanceId;
+        const lead = (await harmonyOf(b))?.id;
 
         expect(opened).toMatchObject({ kind: "opened", files: ["리서치/.keep", "원고/.keep", "보고서/.keep", "브리프.md"], threadId: expect.any(String) });
         expect(project).toMatchObject({ name: "11월 콘텐츠", originTeamId: teamB(), coordinator: { type: "instance", instanceId: lead } });
         expect(project?.messages).toEqual([]);
         expect((await b.store.listChannelMessages(B, scope)).map((message) => [message.id, message.text])).toEqual([[opened.kind === "opened" ? opened.threadId : "", "https://dara.coffee 에 이번 달에 올릴 글의 계획을 세워 주세요. 팀 공간의 브랜드 톤 가이드를 먼저 읽어 주세요."]]);
-        expect((await b.store.listSessions(B, { instanceId: lead ?? "" })).map((session) => session.header.channel?.key)).toEqual([`project:${project?.id ?? ""}`]);
+        // ⚠ 하모니는 다른 자리(「전체」 팀 · DM)의 세션도 가지므로 이 프로젝트의 채널 세션이 섰는지만 본다
+        expect((await b.store.listSessions(B, { instanceId: lead ?? "" })).map((session) => session.header.channel?.key)).toContain(`project:${project?.id ?? ""}`);
         expect((await readDriveFile(scope, "브리프.md", { type: "user_actor", userId: B_OWNER }, b))?.content).toBe("# 다라 커피 콘텐츠 브리프\n\n- 키워드: {{키워드}}\n- 사이트: https://dara.coffee\n- 독자가 묻는 질문:\n");
     });
 

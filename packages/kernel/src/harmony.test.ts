@@ -276,7 +276,7 @@ describe("조직은 하모니를 실행하는 길을 열지 못한다", () =>
 
 describe("하모니는 DM 에서만 일한다", () =>
 {
-    it("하모니는 「전체」 밖의 팀원으로 더하거나 프로젝트에 초대하지 못한다", async () =>
+    it("하모니는 「전체」 밖의 팀원으로 더하거나 프로젝트에 초대하지 못하고, 프로젝트는 초대 없이 하모니가 코디네이터로 맡는다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
@@ -288,7 +288,8 @@ describe("하모니는 DM 에서만 일한다", () =>
         expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
         expect((await config.store.listTeams(config.tenantId)).find((each) => each.id === team?.id)?.members).not.toContainEqual({ type: "instance", instanceId: id });
         expect(await inviteToProject("없는-프로젝트", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
-        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "" }, config, NOW)).toEqual({ kind: "no_coordinator" });
-        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "", coordinator: { type: "instance", instanceId: id } }, config, NOW)).toEqual({ kind: "outsider_coordinator" });
+        // ⚠ 프로젝트는 손님으로 초대하지 않아도 하모니가 코디네이터로 맡는다(2026-11-17). 코디네이터를 따로 넘기면 하모니여도 열지 않는다
+        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "" }, config, NOW)).toMatchObject({ kind: "opened", project: { coordinator: { type: "instance", instanceId: id } } });
+        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "", coordinator: { type: "instance", instanceId: id } }, config, NOW)).toEqual({ kind: "coordinator_fixed" });
     });
 });

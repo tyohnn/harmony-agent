@@ -48,44 +48,30 @@ afterAll(() =>
 
 describe("코디네이터인 배포의 보관", () =>
 {
-    it("팀 코디네이터이면서 그 팀이 연 프로젝트의 코디네이터인 배포는 보관하지 않고, 맡은 팀과 프로젝트를 이름과 함께 돌려준다", async () =>
+    it("팀 코디네이터인 배포는 보관하지 않고 맡은 팀을 이름과 함께 돌려준다. 그 팀으로 연 프로젝트는 하모니가 맡으므로(2026-11-17) 맡은 채널에 들지 않는다", async () =>
     {
         const project = await projectInLedger("가을 캠페인", config);
-        const lead = project.coordinator.instanceId;
+        const lead = (await config.store.listTeams(config.tenantId)).find((team) => team.id === project.originTeamId)?.leadInstanceId ?? "";
 
         expect(await setDeploymentStatus(lead, "archive", config)).toEqual({
             kind: "coordinating",
-            channels: [
-                { scope: { kind: "team", teamId: project.originTeamId }, name: "가을 캠페인 팀" },
-                { scope: { kind: "project", projectId: project.id }, name: "가을 캠페인" },
-            ],
+            channels: [{ scope: { kind: "team", teamId: project.originTeamId }, name: "가을 캠페인 팀" }],
             hidden: 0,
         });
         expect((await config.store.getInstance(config.tenantId, lead))?.status).toBe("active");
     });
 
-    it("코디네이터를 다른 에이전트로 바꾸면 보관할 수 있고, 일시 중지는 코디네이터여도 막지 않는다", async () =>
+    it("팀 코디네이터를 다른 에이전트로 바꾸면 보관할 수 있고, 일시 중지는 코디네이터여도 막지 않는다", async () =>
     {
         const { teamId, leadId } = await ledTeamInLedger(config, "마케팅");
-        const project = await projectInLedger("겨울 캠페인", config);
         const next = await hireInLedger(config, "다음 코디네이터");
 
         expect(await setDeploymentStatus(leadId, "pause", config)).toMatchObject({ status: "paused" });
+        expect(await setDeploymentStatus(leadId, "archive", config)).toMatchObject({ kind: "coordinating" });
 
         await addTeamMember(teamId, { type: "instance", instanceId: next }, config);
         await setTeamLead(teamId, next, config);
 
         expect(await setDeploymentStatus(leadId, "archive", config)).toMatchObject({ status: "archived" });
-
-        const old = project.coordinator.instanceId;
-        const origin = project.originTeamId ?? "";
-        const originLead = await hireInLedger(config, "프로젝트 다음 코디네이터");
-
-        await addTeamMember(origin, { type: "instance", instanceId: originLead }, config);
-        await setTeamLead(origin, originLead, config);
-
-        expect(await setDeploymentStatus(old, "archive", config)).toMatchObject({ kind: "coordinating", channels: [{ scope: { kind: "project", projectId: project.id } }] });
-        expect(await setProjectCoordinator(project.id, { type: "instance", instanceId: originLead }, config)).toMatchObject({ coordinator: { instanceId: originLead } });
-        expect(await setDeploymentStatus(old, "archive", config)).toMatchObject({ status: "archived" });
     });
 });
