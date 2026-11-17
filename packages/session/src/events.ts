@@ -7,9 +7,9 @@ export { AllowRule, Attachment, ChannelInbound, CommentOrigin, Decision, Mention
 export type { ChangedFile } from "./events-parts";
 
 /**
- * 세션에서 일어난 일 하나. 실물 세션과 녹화 재생이 같은 모양의 이벤트를 내고, 창은 이 이벤트만 보고 화면을 그린다.
+ * 세션에서 일어난 일 하나. 실물 세션과 녹화 재생이 같은 모양의 이벤트를 내고, 셸은 이 이벤트만 보고 화면을 그린다.
  *
- * ⚠ **SDK 의 메시지를 그대로 쓰지 않는다.** SDK 의 메시지는 버전이 오를 때마다 칸이 늘고 이름이 바뀐다. 창과 녹화가
+ * ⚠ **SDK 의 메시지를 그대로 쓰지 않는다.** SDK 의 메시지는 버전이 오를 때마다 칸이 늘고 이름이 바뀐다. 셸과 녹화가
  *    그 모양에 기대면 버전을 올릴 때마다 녹화를 다시 떠야 한다. 커널이 SDK 의 메시지를 이 이벤트로 옮기고, 원래의 메시지는
  *    녹화의 `raw` 칸에 함께 적어 둔다.
  * ⚠ 칸을 고치면 녹화를 읽지 못하게 된다. 칸을 더할 때는 `optionalKey` 로 더해 지난 녹화도 읽히게 한다. 이벤트의 종류를 더하는
@@ -27,7 +27,7 @@ export const SessionEvent = Schema.Union([
         slashCommands: Schema.optionalKey(Schema.Array(Schema.String)),
         mcpServers: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, status: Schema.String }))),
     }),
-    /** 사람이 말했다. 대기열에서 꺼낸 말이면 `queueId` 가 그 자리를 가리킨다 */
+    /** 사람이 말했다. 대기열에서 꺼낸 말이면 `queueId` 가 그 항목을 가리킨다 */
     Schema.Struct({
         kind: Schema.Literal("user.said"),
         text: Schema.String,
@@ -46,7 +46,7 @@ export const SessionEvent = Schema.Union([
         kind: Schema.Literal("user.unqueued"),
         queueId: Schema.String,
     }),
-    /** 답의 글이 흘러나오는 조각. 같은 `messageId` · `index` 의 `assistant.text` 가 오면 그것이 정본이다 */
+    /** 답의 텍스트가 흘러나오는 조각. 같은 `messageId` · `index` 의 `assistant.text` 가 오면 그것이 정본이다 */
     Schema.Struct({
         kind: Schema.Literal("assistant.delta"),
         messageId: Schema.String,
@@ -70,7 +70,7 @@ export const SessionEvent = Schema.Union([
     }),
     /**
      * 턴이 끝날 때 SDK 에 물은 문맥의 항목별 크기(`query.getContextUsage()`, 클로드 코드의 `/context`). 세션 레일의 컨텍스트가 그린다.
-     * ⚠ 항목은 `kind` 로 가른다(`used` 는 창을 차지하고, `free` 는 남은 자리, `buffer` 는 압축 예비, `deferred` 는 창 밖의 도구 설명).
+     * ⚠ 항목은 `kind` 로 구분한다(`used` 는 창을 차지하고, `free` 는 남은 공간, `buffer` 는 압축 예비, `deferred` 는 창 밖의 도구 설명).
      */
     Schema.Struct({
         kind: Schema.Literal("context.usage"),
@@ -98,8 +98,8 @@ export const SessionEvent = Schema.Union([
         paths: Schema.Array(Schema.String),
     }),
     /**
-     * 턴 끝에 자리의 디스크(`/drive/`)에서 바뀐 파일을 드라이브에 올렸다(실행 구조 C-3). 경로는 드라이브 뿌리 아래의 자리다(`project/보고서.md`).
-     * 그사이 원본이 바뀐 파일은 사본(`copy`)으로 올렸고, 올리지 않은 파일은 그 이유와 함께 싣는다: 이 세션보다 넓은 공간(`wider`) · 쓸 수 없는 공간
+     * 턴 끝에 자리의 디스크(`/drive/`)에서 바뀐 파일을 드라이브에 올렸다(실행 구조 C-3). 경로는 드라이브 뿌리 아래의 위치다(`project/보고서.md`).
+     * 그사이 원본이 바뀐 파일은 사본(`copy`)으로 올렸고, 올리지 않은 파일은 그 이유와 함께 담는다: 이 세션보다 넓은 공간(`wider`) · 쓸 수 없는 공간
      * (`readonly`) · 드라이브에 둘 수 없는 파일(크기 · 경로 · 형식, `invalid`) · 새 파일을 둘 수 없는 폴더(`outside`)
      */
     Schema.Struct({
@@ -117,11 +117,11 @@ export const SessionEvent = Schema.Union([
             type: Schema.String,
             description: Schema.String,
             subagentType: Schema.optionalKey(Schema.String),
-            /** 이 작업을 띄운 도구 호출의 번호. SDK 의 `task_started` 가 알려 주므로, 커널이 그것을 이미 받았을 때만 든다 */
+            /** 이 작업을 실행한 도구 호출의 번호. SDK 의 `task_started` 가 알려 주므로, 커널이 그것을 이미 받았을 때만 든다 */
             toolUseId: Schema.optionalKey(Schema.String),
-            /** 이 작업을 띄운 하위 에이전트(`local_agent`)의 작업 번호(SDK 의 `parent_task_id`). 최상위 대화가 띄웠으면 없다 */
+            /** 이 작업을 실행한 하위 에이전트(`local_agent`)의 작업 번호(SDK 의 `parent_task_id`). 최상위 대화가 실행했으면 없다 */
             parentTaskId: Schema.optionalKey(Schema.String),
-            /** 이 작업을 띄운 하위 에이전트를 호출한 도구 호출(`Task` · `Agent`)의 번호. 커널이 부모의 `task_started` 에서 찾아 넣는다 */
+            /** 이 작업을 실행한 하위 에이전트를 호출한 도구 호출(`Task` · `Agent`)의 번호. 커널이 부모의 `task_started` 에서 찾아 넣는다 */
             parentToolUseId: Schema.optionalKey(Schema.String),
         })),
     }),
@@ -151,7 +151,7 @@ export const SessionEvent = Schema.Union([
         canAlwaysAllow: Schema.optionalKey(Schema.Boolean),
         /** 「항상 허용」으로 답하면 DB 에 적힐 규칙(2026-11-11). 그 전의 이벤트와 녹화에는 없다 */
         rules: Schema.optionalKey(Schema.Array(AllowRule)),
-        /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리. 이 질문은 DM 을 연 사람만 답한다 */
+        /** DM 의 에이전트가 더 넓은 공간에 쓰려 해서 묻는 것이면 그 공간. 이 질문은 DM 을 연 사람만 답한다 */
         widening: Schema.optionalKey(Widening),
     }),
     Schema.Struct({
@@ -181,7 +181,7 @@ export const SessionEvent = Schema.Union([
     }),
     /**
      * 화면이 쓰지 않는 SDK 메시지(상태 · 재시도 · 작업의 시작과 끝 등). 녹화의 `raw` 에 원래 메시지가 남는다.
-     * 흘러나오는 조각 중 글이 아닌 것은 너무 많아 이것으로도 적지 않는다.
+     * 흘러나오는 조각 중 텍스트가 아닌 것은 너무 많아 이것으로도 적지 않는다.
      */
     Schema.Struct({
         kind: Schema.Literal("sdk.other"),
@@ -189,8 +189,8 @@ export const SessionEvent = Schema.Union([
         subtype: Schema.optionalKey(Schema.String),
     }),
     /**
-     * 턴 끝에 드라이브에 새 버전으로 업로드한 파일. 기준 버전과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
-     * 그 전의 녹화는 작업 폴더를 처음 복사한 본보기와 견준 것이다.
+     * 턴 끝에 드라이브에 새 버전으로 업로드한 파일. 기준 버전과 비교하고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
+     * 그 전의 녹화는 작업 폴더를 처음 복사한 본보기와 비교한 것이다.
      */
     Schema.Struct({
         kind: Schema.Literal("files.changed"),
@@ -213,7 +213,7 @@ export const SessionEvent = Schema.Union([
         result: Schema.Unknown,
         toolMeta: Schema.optionalKey(Schema.Unknown),
     }),
-    /** 화면이 제 상태를 저장했다(`window.openai.setWidgetState`). 화면을 다시 띄우면 이 값으로 연다 */
+    /** 화면이 제 상태를 저장했다(`window.openai.setWidgetState`). 화면을 다시 열면 이 값으로 연다 */
     Schema.Struct({
         kind: Schema.Literal("app.state"),
         toolUseId: Schema.String,
@@ -229,7 +229,7 @@ export const SessionEvent = Schema.Union([
     /**
      * 채널 스레드의 세션이면 커널이 그 턴의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 턴(`first`)은 채널(목적 포함) · 요약 · 스레드의
      * 지금까지이고, 다음 턴(`delta`)은 지난 턴 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 턴마다
-     * `day` 였고(지난 녹화), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. DM 세션은 끝난 DM 스레드를 `dm` 으로 싣는다(2026-11-08). `tokens` 는 어림이고 `cut` 은 상한
+     * `day` 였고(지난 녹화), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 담는다. DM 세션은 끝난 DM 스레드를 `dm` 으로 담는다(2026-11-08). `tokens` 는 추정이고 `cut` 은 상한
      * 때문에 뺀 것이다. 사용자 메시지(`user.said`)는 그대로라 재생도 같은 말로 차례를 맞춘다.
      */
     Schema.Struct({
@@ -242,7 +242,7 @@ export const SessionEvent = Schema.Union([
     /**
      * 채널 스레드가 끝났다는 알림이 코디네이터의 채널 세션에 닿았다(10c-5). 스레드의 에이전트가 `thread.done` 을 호출하거나 사람이 「완료」를 누르면
      * 선다. 이 이벤트는 턴을 실행하지 않는다. 채널 세션이 쉬고 있으면 커널이 곧바로 실행하는 턴을 열고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을
-     * 한 차례로 넘긴다. 알림은 그 턴의 브리핑에 실린다.
+     * 한 차례로 넘긴다. 알림은 그 턴의 브리핑에 담긴다.
      *
      * - `at`: 스레드가 끝난 때(ISO). `line`: 그 스레드로 가는 링크를 단 한 줄(일지의 줄과 같은 모양). `agent`: 그 스레드에서 답한 에이전트.
      * - `result`: 끝내며 남긴 결과 한두 줄. `by`: 사람이 「완료」를 눌러 끝냈으면 그 사람의 이름.
@@ -274,7 +274,7 @@ export const SessionEvent = Schema.Union([
     }),
     /**
      * 앱의 도구를 호출하기 시작했다(7b). 실물 턴이 모델이 그 도구 호출을 쓰기 시작할 때(흐르는 블록의 시작) 내고, 흐름이 없으면
-     * `tool.called` 뒤에 낸다. 도구에 화면 프레임이 있으면 `resourceUri` · `flavor` 가 들어 창이 답을 기다리지 않고 화면을 띄운다.
+     * `tool.called` 뒤에 낸다. 도구에 화면 프레임이 있으면 `resourceUri` · `flavor` 가 들어 셸이 답을 기다리지 않고 화면을 연다.
      * `toolMeta` 는 도구 설명의 `_meta` 다(`openai/toolInvocation/invoking` · `invoked` 등).
      */
     Schema.Struct({
@@ -330,7 +330,7 @@ export const SessionEvent = Schema.Union([
         usage: Usage,
         result: Schema.optionalKey(Schema.String),
     }),
-    /** 턴이 결과 없이 끝났다. SDK 를 띄우지 못했거나 녹화가 없을 때 온다 */
+    /** 턴이 결과 없이 끝났다. SDK 를 실행하지 못했거나 녹화가 없을 때 온다 */
     Schema.Struct({
         kind: Schema.Literal("session.failed"),
         message: Schema.String,

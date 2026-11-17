@@ -2,18 +2,18 @@ import type { NewOrgSkill, NewSkillVersion, OrgSkill, SkillVersion, VersionStatu
 import type { SkillReview } from "./skill-review";
 
 /**
- * Store 포트 가운데 독립 스킬(2026-11-06). `Store` 가 이 포트를 함께 든다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `store-toggles.ts` 로 갈음).
+ * Store 포트 가운데 독립 스킬(2026-11-06). `Store` 가 이 포트를 함께 든다. 붙이기는 2026-11-11 에 없앴다(자리마다의 켜기 `store-toggles.ts` 로 갈음).
  *
- * ⚠ DB 는 참조가 맞는지만 지킨다. 스킬의 글이 서는지는 도메인의 `skillIssue` 가 판정하고 커널이 그 판정을 지난 것만 적는다.
- * ⚠ 새 버전의 상태는 DB 가 정한다. 사람이 올린 버전은 곧바로 승인한 버전이고 에이전트가 올린 버전은 제안이다(`statusOfNew`). 에이전트가 승인한 버전을 세우는 길을 두지 않는다.
- * ⚠ 제안이 승인한 버전이 되는 길은 둘이다. 사람이 정하거나(`decideSkillVersion`), 리뷰어의 점검이 지나는 것이다(`recordSkillReview` 의 `approve`).
+ * ⚠ DB 는 참조가 맞는지만 지킨다. 스킬의 텍스트가 서는지는 도메인의 `skillIssue` 가 판정하고 커널이 그 판정을 지난 것만 적는다.
+ * ⚠ 새 버전의 상태는 DB 가 정한다. 사람이 올린 버전은 곧바로 승인한 버전이고 에이전트가 올린 버전은 제안이다(`statusOfNew`). 에이전트가 승인한 버전을 세우는 경로를 두지 않는다.
+ * ⚠ 제안이 승인한 버전이 되는 경로는 둘이다. 사람이 정하거나(`decideSkillVersion`), 리뷰어의 점검이 지나는 것이다(`recordSkillReview` 의 `approve`).
  */
 export interface OrgSkillStore
 {
     /** 스킬을 세운다. 같은 이름이 이미 있으면 `name-taken` 이고(보관한 스킬의 이름도 쓰인 것으로 본다), 만든 사람이 이 조직의 사람이 아니면 `undefined` 다 */
     createSkill(tenantId: string, skill: NewOrgSkill): Promise<OrgSkill | "name-taken" | undefined>;
     getSkill(tenantId: string, id: string): Promise<OrgSkill | undefined>;
-    /** 이 조직의 스킬. 보관한 것은 `archived: true` 를 줄 때만 싣고, 만든 차례다 */
+    /** 이 조직의 스킬. 보관한 것은 `archived: true` 를 줄 때만 담고, 만든 차례다 */
     listSkills(tenantId: string, filter?: { readonly archived?: boolean }): Promise<ReadonlyArray<OrgSkill>>;
     /** 보관한다. 이미 보관했으면 그대로 돌려준다 */
     archiveSkill(tenantId: string, id: string): Promise<OrgSkill | undefined>;

@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import { SessionEvent } from "./events";
 
 /**
- * 녹화. 실물로 실행된 세션에서 일어난 일을 차례대로 적은 JSONL 이다. 첫 줄은 머리이고 나머지는 이벤트 한 줄씩이다.
+ * 녹화. 실물로 실행된 세션에서 일어난 일을 차례대로 적은 JSONL 이다. 첫 줄은 헤더이고 나머지는 이벤트 한 줄씩이다.
  *
  * ⚠ **작업 폴더와 저장소의 절대 경로를 `{{cwd}}` · `{{root}}` 로 바꿔 적는다.** 세션마다 작업 폴더가 다르므로 경로를
  *    그대로 적으면 재생한 화면에 녹화를 뜬 날의 폴더가 보이고, 저장소의 경로는 녹화를 뜬 컴퓨터에서만 뜻이 있다.
@@ -37,7 +37,7 @@ export const RecordingHeader = Schema.Struct({
      */
     channel: Schema.optionalKey(Schema.Struct({ key: Schema.String, day: Schema.optionalKey(Schema.String) })),
     /**
-     * 배포의 세션이면 연 때 그 배포의 컴퓨터가 뜬 환경과 그 설정(13단계)의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때. 컴퓨터를 다시 띄운
+     * 배포의 세션이면 연 때 그 배포의 컴퓨터가 실행된 환경과 그 설정(13단계)의 지문(설정 텍스트의 SHA-256 앞 12자리)과 실행된 때. 컴퓨터를 다시 실행한
      * 뒤에도 이 세션이 어느 설정으로 실행됐는지 가린다. 배포가 다른 환경을 가리켜도 재시작 전에는 뜬 환경이라 세션 기록의 환경과 다를 수
      * 있다. `mode` 처럼 세션 기록에만 적고 녹화 파일에는 적지 않는다
      */
@@ -95,7 +95,7 @@ const restore = (text: string, places: Places): string =>
 
 const decodeLine = Schema.decodeUnknownOption(RecordingLine);
 
-/** 녹화 전체를 읽는다. 첫 줄이 머리가 아니거나 읽지 못하는 줄이 있으면 몇째 줄인지 알린다 */
+/** 녹화 전체를 읽는다. 첫 줄이 헤더가 아니거나 읽지 못하는 줄이 있으면 몇째 줄인지 알린다 */
 export const decodeRecording = (text: string, places: Places): RecordingResult =>
 {
     const lines = text.split("\n").filter((line) => line.trim() !== "");
@@ -112,7 +112,7 @@ export const decodeRecording = (text: string, places: Places): RecordingResult =
 
     if (first === undefined || first.kind !== "header")
     {
-        return { ok: false, reason: "첫 줄이 녹화의 머리가 아니에요" };
+        return { ok: false, reason: "첫 줄이 녹화의 헤더가 아니에요" };
     }
 
     const entries = rest.flatMap((line) => (line.kind === "event" ? [line] : []));
@@ -123,7 +123,7 @@ export const decodeRecording = (text: string, places: Places): RecordingResult =
 /** 녹화와 지금 보낸 메시지가 같은 말인지. 앞뒤 공백만 무시한다 */
 export const samePrompt = (header: RecordingHeader, prompt: string): boolean => header.prompt.trim() === prompt.trim();
 
-/** 녹화의 한 턴. 사람이 한 말과 그 말에 이어진 사건들이다 */
+/** 녹화의 한 턴. 사람이 한 말과 그 말에 이어진 이벤트들이다 */
 export interface RecordedTurn
 {
     readonly said: string;
@@ -133,7 +133,7 @@ export interface RecordedTurn
 /**
  * 녹화를 사용자 메시지마다 차례로 자른다. 이어가기를 재생할 때 턴 하나씩 낸다.
  *
- * ⚠ 첫 메시지보다 앞에 적힌 이벤트가 있으면 첫 턴에 붙인다. 첫 메시지는 녹화의 머리에도 있다.
+ * ⚠ 첫 메시지보다 앞에 적힌 이벤트가 있으면 첫 턴에 붙인다. 첫 메시지는 녹화의 헤더에도 있다.
  */
 export const splitTurns = (recording: Recording): ReadonlyArray<RecordedTurn> =>
 {

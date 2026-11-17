@@ -6,7 +6,7 @@ import { iso, type Database } from "./postgres-db";
  * Postgres DB 의 「항상 허용」 규칙(`os.permission_rule`, `20261111001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
- * ⚠ 규칙 글이 없는 규칙은 빈 글로 적는다(`rule_content` 의 기본값). 읽을 때 빈 글은 규칙 글이 없는 것으로 실행한다.
+ * ⚠ 규칙 텍스트가 없는 규칙은 빈 텍스트로 적는다(`rule_content` 의 기본값). 읽을 때 빈 텍스트는 규칙 텍스트가 없는 것으로 실행한다.
  * ⚠ 같은 규칙을 다시 적어도 유일 색인(`permission_rule_once_idx`)에 걸려 한 줄이고, 처음 적은 때가 남는다.
  * ⚠ 사람의 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 그런 사람은 줄이 있을 수 없으므로 적지 않고 빈 목록으로 답한다.
  */
@@ -52,7 +52,7 @@ export const postgresPermissionRules = ({ rows }: Database): PermissionRuleStore
         (UUID.test(userId)
             ? await rows<StoredRow>("select seat, tool_name, rule_content, created_at from os.permission_rule where tenant_id = $1 and user_id = $2 order by created_at, seat, tool_name, rule_content", [tenantId, userId])
             : []).map((row): StoredPermissionRule => ({ tenantId, seat: row.seat, userId, ...toRule(row), createdAt: iso(row.created_at) })),
-    // ⚠ 규칙 글은 유일 색인처럼 md5 로 견준다. 같은 글이면 같은 줄이다
+    // ⚠ 규칙 텍스트는 유일 색인처럼 md5 로 비교한다. 같은 텍스트면 같은 줄이다
     forgetPermissionRule: async (tenantId, seat, userId, rule) =>
         UUID.test(userId)
         && (await rows<{ tool_name: string }>(

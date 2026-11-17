@@ -36,7 +36,7 @@ import type { StoredSharePolicy, StoredWidgetShare } from "./memory-widget-share
 /**
  * 메모리 DB 의 상태. 계약 테스트의 기준이자 커널 테스트의 DB 다.
  *
- * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 DB 가 바뀌지 않는다.
+ * ⚠ 밖으로 내주는 값은 항상 새 객체다. 받은 쪽이 고쳐도 DB 가 바뀌지 않는다.
  * ⚠ 파일 DB 는 이 DB 에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 이벤트만 따로 덧붙여 둔다.
  *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
  * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 DB 가 빈 표로 채운다. 그래서 프로젝트의
@@ -109,7 +109,7 @@ export interface LedgerState
     /** 번호마다 세션을 잇는 예약(2026-11-06) */
     sessionWakes: Record<string, SessionWake>;
 
-    /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
+    /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 텍스트로만 둔다 */
     appCredentials: Record<string, AppCredential>;
     /** `<테넌트>/<앱>` 마다 조직이 설치한 앱. 12단계까지는 조직마다 파일이었다 */
     appInstallations: Record<string, AppInstallation>;
@@ -154,7 +154,7 @@ export interface LedgerState
     /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
     computers: Record<string, Computer>;
 
-    /** 환경 번호마다 그 환경의 비밀(2026-11-08). 값은 봉인한 글로만 둔다 */
+    /** 환경 번호마다 그 환경의 비밀(2026-11-08). 값은 봉인한 텍스트로만 둔다 */
     environmentSecrets: Record<string, StoredEnvironmentSecrets>;
     /** 이메일마다 로컬 어댑터의 계정(12단계). 조직을 가리지 않는다 */
     localAccounts: Record<string, LocalAccount>;
@@ -163,7 +163,7 @@ export interface LedgerState
     publishers: Record<string, Publisher>;
     /** 번호마다 커넥터(7c). 조직을 가리지 않는다 */
     connectors: Record<string, Connector>;
-    /** `<커넥터>/<프로필>` 마다 개발자가 콘솔에서 맺은 OAuth 연결(B2). 토큰은 봉인한 글로만 둔다 */
+    /** `<커넥터>/<프로필>` 마다 개발자가 콘솔에서 맺은 OAuth 연결(B2). 토큰은 봉인한 텍스트로만 둔다 */
     connectorConnections: Record<string, ConnectorConnection>;
     /** 커넥터 번호마다 스캔. 덧붙인 턴이다 */
     connectorScans: Record<string, Array<ConnectorScan>>;
@@ -176,7 +176,7 @@ export interface LedgerState
     /** 제출 번호마다 심사의 이벤트. 덧붙인 턴이다 */
     reviewEvents: Record<string, Array<ReviewEvent>>;
     appListings: Record<string, AppListing>;
-    /** 번호마다 평가 케이스와 평가 실행(7d-4). 묶음의 것이고 조직을 가리지 않는다 */
+    /** 번호마다 평가 케이스와 평가 실행(7d-4). 패키지의 것이고 조직을 가리지 않는다 */
     evalCases: Record<string, EvalCase>;
     evalRuns: Record<string, EvalRun>;
     /** 번호마다 조직의 초대(12c). 토큰은 해시로만 둔다 */

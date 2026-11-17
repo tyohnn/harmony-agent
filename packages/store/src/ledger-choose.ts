@@ -6,14 +6,14 @@ import { fileStore } from "./file-store";
 import { postgresStore } from "./postgres-store";
 
 /**
- * DB 선택하기. 창과 콘솔이 서버가 뜰 때 한 번 호출한다(`apps/*\/src/instrumentation.ts`).
+ * DB 선택하기. 셸과 콘솔이 서버가 실행될 때 한 번 호출한다(`apps/*\/src/instrumentation.ts`).
  *
  * | 변수 | 뜻 |
  * |---|---|
  * | `DATABASE_URL` | 있으면 Postgres DB. `postgres://` · `postgresql://` 로 시작해야 한다 |
  * | `VERCEL` | Vercel 이 넣는다. 있으면 파일 DB 로 물러나지 않는다 |
  *
- * ⚠ **주소의 모양을 먼저 본다.** `pg` 는 `postgres://` 로 시작하지 않는 글을 `postgres://base` 에 붙인 상대 주소로 읽어 `getaddrinfo ENOTFOUND base`
+ * ⚠ **주소의 모양을 먼저 본다.** `pg` 는 `postgres://` 로 시작하지 않는 문자열을 `postgres://base` 에 붙인 상대 주소로 읽어 `getaddrinfo ENOTFOUND base`
  *    로 터진다(따옴표 · 앞뒤 공백 · `DATABASE_URL=` 까지 붙여 넣은 값, 2026-11-06 배포에서 봤다). 무엇이 틀렸는지만 적고 주소는 찍지 않는다(비밀번호가 들어 있다).
  * ⚠ **Vercel 에서는 파일 DB 를 켜지 않는다.** 함수의 디스크는 읽기 전용이라 `.sessions/ledger` 를 만들지 못해 `ENOENT mkdir` 로 터지고,
  *    만든다 해도 요청 사이에 남지 않는다. 빌드 중(`NEXT_PHASE=phase-production-build`)에는 물러난다.

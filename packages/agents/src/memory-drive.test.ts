@@ -6,8 +6,8 @@ import { emptyLedger, type LedgerState } from "./ledger";
 import { memoryStore } from "./memory-store";
 
 /**
- * 메모리 DB 가 옮기기 전의 버전(지난 파일 DB 의 글)을 옮긴 자리로 바꾸는 일. 포트로는 옮기기 전의 버전을 만들 수 없어 상태를 지어 넣는다.
- * Postgres DB 의 같은 규칙은 `packages/store/src/postgres-store.test.ts` 가 SQL 로 지은 줄로 잰다.
+ * 메모리 DB 가 옮기기 전의 버전(지난 파일 DB 의 텍스트)을 옮긴 위치로 바꾸는 일. 포트로는 옮기기 전의 버전을 만들 수 없어 상태를 지어 넣는다.
+ * Postgres DB 의 같은 규칙은 `packages/store/src/postgres-store.test.ts` 가 SQL 로 지은 줄로 확인한다.
  */
 const A = "00000000-0000-4000-8000-0000000000a1";
 const B = "00000000-0000-4000-8000-0000000000b1";
@@ -36,7 +36,7 @@ const blob = (sha: string): DriveBlob => ({ key: `drive/${A}/${SPACE}/${"a".repe
 
 describe("메모리 DB 의 옮기기", () =>
 {
-    it("옮기기 전의 버전은 그 글로 읽히고, 옮기면 그 버전과 (지금 버전이면) 지금 파일이 함께 옮긴 자리로 바뀌며 다른 칸은 그대로다. 두 번 옮기지 않는다", async () =>
+    it("옮기기 전의 버전은 그 텍스트로 읽히고, 옮기면 그 버전과 (지금 버전이면) 지금 파일이 함께 옮긴 위치로 바뀌며 다른 칸은 그대로다. 두 번 옮기지 않는다", async () =>
     {
         const store = memoryStore(seeded());
 

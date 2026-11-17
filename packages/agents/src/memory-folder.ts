@@ -9,14 +9,14 @@ import type { Audience } from "./visibility";
  * 메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06, 사람의 결정,
  * `docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
  *
- * - `memory/MEMORY.md` 는 핵심 메모리 그 자체다. 목록이 아니고, 세션마다 늘 들어간다. 다른 파일을 `[[이름]]` 처럼 가리킬 수 있다.
+ * - `memory/MEMORY.md` 는 핵심 메모리 그 자체다. 목록이 아니고, 세션마다 항상 들어간다. 다른 파일을 `[[이름]]` 처럼 가리킬 수 있다.
  * - 다른 `memory/*.md` 는 frontmatter 에 `name` 과 `description` 을 가진다. 세션에는 경로 · name · description 목록만 들어가고, 본문은
  *   에이전트가 메모리 도구로 필요할 때 연다(progressive disclosure).
  *
- * ⚠ **세션에 넣는 자리는 대화가 선 자리가 정한다**(`memoryPlaces`). 프로젝트 채널은 프로젝트 → 그 프로젝트에 참여한 팀 가운데 이 에이전트가 속한
+ * ⚠ **세션에 넣는 위치는 대화가 선 곳이 정한다**(`memoryPlaces`). 프로젝트 채널은 프로젝트 → 그 프로젝트에 참여한 팀 가운데 이 에이전트가 속한
  *    팀 → 에이전트, 팀 채널은 팀 → 에이전트, DM 은 에이전트 → 그 DM, 채널에 서지 않은 대화는 에이전트뿐이다.
- * ⚠ **에이전트는 공간 번호가 아니라 자리의 경로로 호출한다.** `/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm` 이고
- *    커널의 메모리 도구가 그 자리의 공간 `memory/` 로 옮긴다(`resolveMemoryPath`). 이 세션에 없는 자리는 없는 것이다.
+ * ⚠ **에이전트는 공간 번호가 아니라 위치의 경로로 호출한다.** `/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm` 이고
+ *    커널의 메모리 도구가 그 위치의 공간 `memory/` 로 옮긴다(`resolveMemoryPath`). 이 세션에 없는 위치는 없는 것이다.
  * ⚠ 누가 그 공간에 쓰는지 · 지금 세션보다 넓은지는 드라이브의 판정 그대로다. 여기에 더한 규칙은 둘이다. 팀 · 프로젝트의 `MEMORY.md` 는 그 채널의
  *    코디네이터만 고친다(`indexWriter`). 다른 메모리 파일은 frontmatter 의 `name` · `description` 이 있어야 쓴다(`memoryFileIssue`).
  */
@@ -25,16 +25,16 @@ export const MEMORY_FOLDER = "memory";
 export const MEMORY_INDEX = `${MEMORY_FOLDER}/MEMORY.md`;
 
 /**
- * 그 자리의 정리기가 늘 지킬 지시(2026-11-06, Living Brain 의 프로필). 사람이 적고 정리기가 읽는다. 세션에는 싣지 않고 목록에도 서지 않는다.
+ * 그 위치의 정리기가 항상 지킬 지시(2026-11-06, Living Brain 의 프로필). 사람이 적고 정리기가 읽는다. 세션에는 넣지 않고 목록에도 서지 않는다.
  * 바뀐 프로필은 그 뒤의 정리에만 걸린다.
  */
 export const MEMORY_PROFILE = `${MEMORY_FOLDER}/PROFILE.md`;
 
-/** 메모리 도구가 주고받는 경로의 뿌리. Anthropic API 의 memory tool 과 같은 자리다 */
+/** 메모리 도구가 주고받는 경로의 뿌리. Anthropic API 의 memory tool 과 같은 위치다 */
 export const MEMORY_ROOT = "/memories";
 
 /**
- * 세션에 싣는 MEMORY.md 의 앞부분. 클로드 코드(2.1.318)의 자동 메모리가 MEMORY.md 를 읽는 상한과 같게 맞췄다(줄 200 · 바이트 25,000). 클로드 코드의
+ * 세션에 넣는 MEMORY.md 의 앞부분. 클로드 코드(2.1.318)의 자동 메모리가 MEMORY.md 를 읽는 상한과 같게 맞췄다(줄 200 · 바이트 25,000). 클로드 코드의
  * 실행 파일에서 `MEMORY.md` 와 함께 선언된 두 값(`cN=200` · `BZ=25000`)을 읽었다(`docs/findings.md`).
  */
 export const MEMORY_INDEX_LINES = 200;
@@ -44,16 +44,16 @@ export const MEMORY_INDEX_BYTES = 25_000;
 /** 메모리 파일 하나의 상한. 옛 메모리 저장소의 상한(100KB)을 이어 쓴다 */
 export const MEMORY_FILE_BYTES = 100 * 1024;
 
-/** 팀 · 프로젝트의 MEMORY.md 의 상한(어림 토큰). 걷은 채널 요약(`summary.update`)의 상한을 그대로 둔다 */
+/** 팀 · 프로젝트의 MEMORY.md 의 상한(추정 토큰). 없앤 채널 요약(`summary.update`)의 상한을 그대로 둔다 */
 export const CHANNEL_INDEX_TOKENS = SUMMARY_TOKEN_LIMIT;
 
 /** `memory/` 아래 경로인가 */
 export const isMemoryPath = (path: string): boolean => path.startsWith(`${MEMORY_FOLDER}/`) && validDrivePath(path);
 
-/** 점으로 시작하는 조각이 있는 경로. 정리기가 충돌의 제안을 두는 `memory/.contested/…` 처럼 목록에 세우지 않는 자리다 */
+/** 점으로 시작하는 조각이 있는 경로. 정리기가 충돌의 제안을 두는 `memory/.contested/…` 처럼 목록에 세우지 않는 위치다 */
 const hiddenSegment = (path: string): boolean => path.split("/").some((part) => part.startsWith("."));
 
-/** 목록에 서는 메모리 파일인가. `memory/` 아래 `.md` 이고 MEMORY.md · PROFILE.md 가 아니며 숨은 자리가 아니다 */
+/** 목록에 서는 메모리 파일인가. `memory/` 아래 `.md` 이고 MEMORY.md · PROFILE.md 가 아니며 숨은 위치가 아니다 */
 export const isMemoryFile = (path: string): boolean => isMemoryPath(path) && path.endsWith(".md") && path !== MEMORY_INDEX && path !== MEMORY_PROFILE && !hiddenSegment(path);
 
 /** frontmatter 에서 읽은 것과 DB 의 칸. 드라이브 파일 줄의 `meta` 칸과 같은 모양이다(`memory-meta.ts`) */
@@ -69,9 +69,9 @@ const unquote = (value: string): string =>
 };
 
 /**
- * 글 맨 앞의 frontmatter 에서 `name` · `description` · `type` · `status` · `pinned` 를 읽는다. frontmatter 가 없거나 닫히지 않았으면 `undefined` 다.
+ * 텍스트 맨 앞의 frontmatter 에서 `name` · `description` · `type` · `status` · `pinned` 를 읽는다. frontmatter 가 없거나 닫히지 않았으면 `undefined` 다.
  *
- * ⚠ YAML 을 모두 읽지 않는다. 한 줄의 `키: 값` 만 읽고 따옴표를 걷는다. 모르는 type · status 는 버린다.
+ * ⚠ YAML 을 모두 읽지 않는다. 한 줄의 `키: 값` 만 읽고 따옴표를 뺀다. 모르는 type · status 는 버린다.
  */
 export const frontmatterOf = (text: string): MemoryMeta | undefined =>
 {
@@ -127,25 +127,25 @@ export const memoryFileIssue = (path: string, content: string): MemoryFileIssue 
     return meta?.name === undefined || meta.description === undefined ? "frontmatter" : undefined;
 };
 
-/** 세션에 메모리를 넣는 자리 하나 */
+/** 세션에 메모리를 넣는 위치 하나 */
 export interface MemoryPlace
 {
     readonly kind: "project" | "team" | "agent" | "dm";
     /** 메모리 도구의 경로 뿌리(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`) */
     readonly root: string;
-    /** 그 자리의 드라이브 공간 */
+    /** 그 위치의 드라이브 공간 */
     readonly space: SpaceScope;
 }
 
 /**
- * 채널의 메모리 자리의 경로. 팀 채널은 `/memories/team/<팀 슬러그>`, 프로젝트 채널은 `/memories/project` 다.
+ * 채널의 메모리 위치의 경로. 팀 채널은 `/memories/team/<팀 슬러그>`, 프로젝트 채널은 `/memories/project` 다.
  *
  * ⚠ 팀은 이름이 아니라 슬러그로 호출한다(2026-11-06). 이름이 같은 팀이 한 조직에 둘 서면 경로가 겹치고, 이름을 바꾸면 적어 둔 경로가 깨지기 때문이다.
  *    슬러그는 DB 가 만들 때 짓는다(`team-slug.ts`).
  */
 export const channelMemoryRoot = (kind: "team" | "project", slug: string): string => (kind === "project" ? `${MEMORY_ROOT}/project` : `${MEMORY_ROOT}/team/${slug}`);
 
-/** 그 대화에 메모리를 넣는 자리. 앞에 선 자리가 먼저다 */
+/** 그 대화에 메모리를 넣는 위치. 앞에 선 위치가 먼저다 */
 export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: string): ReadonlyArray<MemoryPlace> =>
 {
     const self: MemoryPlace = { kind: "agent", root: `${MEMORY_ROOT}/agent`, space: { kind: "agent", instanceId } };
@@ -173,7 +173,7 @@ export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: str
 
             const project = roster.projects.find((each) => each.id === channel.projectId);
             const teams = (project?.teamIds ?? [])
-                // ⚠ 청중이 볼 수 없는 팀(공개 프로젝트에 참여한 비공개 팀)은 자리를 빈 자리로도 싣지 않는다(보안 리뷰 2026-11-06). 자리의 경로에
+                // ⚠ 청중이 볼 수 없는 팀(공개 프로젝트에 참여한 비공개 팀)은 위치를 빈 위치로도 넣지 않는다(보안 리뷰 2026-11-06). 위치의 경로에
                 //    팀 이름이 들어 있어 브리핑만으로 숨은 팀의 이름이 새기 때문이다
                 .filter((teamId) => roster.teams.some((team) => team.id === teamId && isTeamMember(team, { type: "instance", instanceId })) && audienceSeesChannel(audience, { kind: "team", teamId }, roster))
                 .map(teamPlace)
@@ -185,18 +185,18 @@ export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: str
 };
 
 export type ResolvedMemoryPath =
-    /** `/memories` 자체. 자리의 목록이다 */
+    /** `/memories` 자체. 위치의 목록이다 */
     | { readonly kind: "root" }
-    /** 자리 하나의 폴더(`memory` 이거나 그 아래 폴더) */
+    /** 위치 하나의 폴더(`memory` 이거나 그 아래 폴더) */
     | { readonly kind: "folder"; readonly place: MemoryPlace; readonly path: string }
-    /** 자리 하나의 파일. 경로는 그 공간 안의 `memory/…` 다 */
+    /** 위치 하나의 파일. 경로는 그 공간 안의 `memory/…` 다 */
     | { readonly kind: "file"; readonly place: MemoryPlace; readonly path: string }
-    /** 이 세션에 없는 자리다 */
+    /** 이 세션에 없는 위치다 */
     | { readonly kind: "missing" }
     /** `/memories` 밖이거나 `..` 로 나가는 경로다 */
     | { readonly kind: "invalid" };
 
-/** 메모리 도구의 경로를 자리와 그 공간 안의 경로로 옮긴다. 끝이 `.md` 면 파일, 아니면 폴더다 */
+/** 메모리 도구의 경로를 위치와 그 공간 안의 경로로 옮긴다. 끝이 `.md` 면 파일, 아니면 폴더다 */
 export const resolveMemoryPath = (places: ReadonlyArray<MemoryPlace>, raw: string): ResolvedMemoryPath =>
 {
     const path = raw.trim().replace(/\/+$/, "");
@@ -232,7 +232,7 @@ export const resolveMemoryPath = (places: ReadonlyArray<MemoryPlace>, raw: strin
 /** 공간 안의 `memory/…` 경로를 메모리 도구의 경로로 */
 export const toolPathOf = (place: MemoryPlace, path: string): string => `${place.root}${path.slice(MEMORY_FOLDER.length)}`;
 
-/** 그 에이전트가 그 자리의 MEMORY.md 를 고칠 수 있는가. 팀 · 프로젝트는 그 채널의 코디네이터만, 에이전트 · DM 은 그 에이전트가 고친다 */
+/** 그 에이전트가 그 위치의 MEMORY.md 를 고칠 수 있는가. 팀 · 프로젝트는 그 채널의 코디네이터만, 에이전트 · DM 은 그 에이전트가 고친다 */
 export const indexWriter = (place: MemoryPlace, roster: Roster, instanceId: string): boolean => spaceIndexWriter(place.space, roster, instanceId);
 
 /** 그 에이전트가 그 공간의 MEMORY.md 를 고칠 수 있는가. 드라이브 API 가 세션의 쓰기를 받을 때도 같은 판정을 지난다. 공용 공간에는 메모리가 없다 */
@@ -260,10 +260,10 @@ const GUIDE_LINE: Readonly<Record<MemoryPlace["kind"], string>> = {
 };
 
 /**
- * 시스템 프롬프트에 붙이는 메모리 안내. 클로드 코드의 자동 메모리 안내를 대신한다(자동 메모리는 꺼 둔다). 무엇을 어느 자리에 기억하는지와
- * MEMORY.md · frontmatter 의 규칙을 적는다. 자리가 없으면 빈 글이다.
+ * 시스템 프롬프트에 붙이는 메모리 안내. 클로드 코드의 자동 메모리 안내를 대신한다(자동 메모리는 꺼 둔다). 무엇을 어느 위치에 기억하는지와
+ * MEMORY.md · frontmatter 의 규칙을 적는다. 위치가 없으면 빈 문자열이다.
  *
- * ⚠ 모델이 읽는 글이라 평서체로 쓰고 도구 이름은 모델이 보는 이름 그대로 적는다.
+ * ⚠ 모델이 읽는 문구라 평서체로 쓰고 도구 이름은 모델이 보는 이름 그대로 적는다.
  */
 export const memoryGuide = (places: ReadonlyArray<MemoryPlace>): string =>
     places.length === 0
@@ -278,20 +278,20 @@ export const memoryGuide = (places: ReadonlyArray<MemoryPlace>): string =>
             "- 지금 대화를 보는 사람보다 넓은 자리에 쓰면 거절되거나 사람에게 묻는다. 비밀번호나 키는 적지 않는다.",
         ].join("\n");
 
-/** 세션에 넣을 자리 하나의 재료. 커널이 DB 에서 읽어 넘긴다 */
+/** 세션에 넣을 위치 하나의 재료. 커널이 DB 에서 읽어 넘긴다 */
 export interface PlacedMemory
 {
     readonly place: MemoryPlace;
-    /** MEMORY.md 의 글. 없으면 아직 적지 않았다 */
+    /** MEMORY.md 의 내용. 없으면 아직 적지 않았다 */
     readonly index?: string;
     /**
      * 다른 메모리 파일. 경로는 공간 안의 `memory/…` 이고 name · description 은 드라이브 줄의 meta 다. 커널이 프롬프트 인덱스(`promptIndex`)의 차례로
-     * 넘기고, 지금의 상태가 `active` 가 아니면 `status` 를 싣는다
+     * 넘기고, 지금의 상태가 `active` 가 아니면 `status` 를 넣는다
      */
     readonly files: ReadonlyArray<{ readonly path: string; readonly status?: MemoryStatus } & Pick<MemoryMeta, "name" | "description">>;
 }
 
-/** 자리 하나의 머리. 모델이 읽는 글이라 평서체다 */
+/** 위치 하나의 헤더. 모델이 읽는 문구라 평서체다 */
 const placeTitle = (place: MemoryPlace): string =>
 {
     switch (place.kind)
@@ -307,7 +307,7 @@ const placeTitle = (place: MemoryPlace): string =>
     }
 };
 
-/** 목록의 줄에 붙이는 상태. 모델이 읽는 글이라 평서체다 */
+/** 목록의 줄에 붙이는 상태. 모델이 읽는 문구라 평서체다 */
 const STATUS_NOTE: Readonly<Partial<Record<MemoryStatus, string>>> = {
     contested: "(충돌: 서로 다른 주장이 있어 사람이 선택하는 중이다)",
     stale: "(오래 읽히지 않았다. 쓰기 전에 지금도 맞는지 본다)",
@@ -321,7 +321,7 @@ const fileLine = (place: MemoryPlace, file: PlacedMemory["files"][number]): stri
     return `- ${toolPathOf(place, file.path)}${label === "" ? "" : ` · ${label.replace(/\s*\n\s*/g, " ")}`}${note === undefined ? "" : ` ${note}`}`;
 };
 
-/** 자리 하나를 몫 안에서 짓는다. 목록을 먼저 지키고(많으면 앞의 것만), 남은 몫으로 MEMORY.md 를 자른다 */
+/** 위치 하나를 몫 안에서 짓는다. 목록을 먼저 지키고(많으면 앞의 것만), 남은 몫으로 MEMORY.md 를 자른다 */
 const placeSection = (placed: PlacedMemory, share: number): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
     const title = placeTitle(placed.place);
@@ -370,10 +370,10 @@ const placeSection = (placed: PlacedMemory, share: number): { readonly text: str
 };
 
 /**
- * 세션에 넣는 메모리의 글. 자리마다 MEMORY.md 본문과 다른 메모리 파일의 목록을 앞선 자리부터 싣는다.
+ * 세션에 넣는 메모리의 내용. 위치마다 MEMORY.md 본문과 다른 메모리 파일의 목록을 앞선 위치부터 넣는다.
  *
- * ⚠ **자리를 합쳐 몫(`budget`, 어림 토큰)을 넘지 않는다.** 남은 몫을 남은 자리에 고루 나누고, 앞선 자리가 다 쓰지 않은 몫은 뒤의 자리로 넘긴다.
- *    줄인 것은 `cut` 에 자리마다 적는다.
+ * ⚠ **위치를 합쳐 몫(`budget`, 추정 토큰)을 넘지 않는다.** 남은 몫을 남은 위치에 고루 나누고, 앞선 위치가 다 쓰지 않은 몫은 뒤의 위치로 넘긴다.
+ *    줄인 것은 `cut` 에 위치마다 적는다.
  */
 export const composeMemory = (places: ReadonlyArray<PlacedMemory>, budget: number): { readonly text: string; readonly cut: ReadonlyArray<string>; readonly tokens: number } =>
 {

@@ -6,11 +6,11 @@ import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 조직 드라이브(10단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 조직 드라이브(10단계). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ DB 는 공간이 그 테넌트의 것인지와 버전이 차례대로 쌓이는지만 지킨다. 누가 어느 공간을 읽고 쓰는지는 도메인의
  *    `canRead` · `canWrite` 가 판정하고, 커널의 드라이브 API 가 그 판정을 지난 것만 DB 에 적는다.
- * ⚠ DB 는 바이트를 들지 않고 바이트의 자리(`DriveBlob`)만 든다. 여기서는 자리를 지어 넘기고, 해시는 글을 16진수로 늘인 흉내다.
+ * ⚠ DB 는 바이트를 들지 않고 바이트의 위치(`DriveBlob`)만 든다. 여기서는 위치를 지어 넘기고, 해시는 텍스트를 16진수로 늘인 흉내다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -20,10 +20,10 @@ const session: FileAuthor = { type: "session_actor", sessionId: "00000000-0000-4
 
 const person: FileAuthor = { type: "user_actor", userId: "00000000-0000-4000-8000-0000000000f3" };
 
-/** 글 하나의 흉내 해시. 같은 글이면 같고 앞 32바이트가 다르면 다르다 */
+/** 텍스트 하나의 흉내 해시. 같은 텍스트면 같고 앞 32바이트가 다르면 다르다 */
 const fakeSha = (text: string): string => [...new TextEncoder().encode(`${text}\u0000`)].map((byte) => byte.toString(16).padStart(2, "0")).join("").padEnd(64, "0").slice(0, 64);
 
-/** 글 하나를 버전 하나의 바이트 자리로. 키에는 버전마다 다른 번호가 들어간다 */
+/** 텍스트 하나를 버전 하나의 바이트 위치로. 키에는 버전마다 다른 번호가 들어간다 */
 const blob = (text: string, mediaType: string = "text/markdown"): DriveBlob => ({
     key: driveObjectKey({ tenantId: "00000000-0000-4000-8000-0000000000aa", spaceId: "00000000-0000-4000-8000-0000000000bb", fileId: id(), versionId: id() }),
     size: new TextEncoder().encode(text).length,
@@ -31,7 +31,7 @@ const blob = (text: string, mediaType: string = "text/markdown"): DriveBlob => (
     mediaType,
 });
 
-/** 버전의 몸이 그 글의 자리인가 */
+/** 버전의 몸이 그 텍스트의 위치인가 */
 const holds = (body: DriveBody | null | undefined, text: string): boolean => body?.kind === "stored" && body.blob.sha256 === fakeSha(text);
 
 export const driveContract = (ready: () => Promise<Store>, a: string, b: string): void =>
@@ -92,7 +92,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         const write = (path: string, content: string | null, minute: number) => store.writeDriveFile(a, spaceId, { id: id(), fileId: path === "a.md" && minute === 1 ? first : id(), path, blob: content === null ? null : blob(content), author: person, now: at(minute) });
 
         await write("a.md", "처음", 1);
-        await write("a.md", "고침", 2);
+        await write("a.md", "수정", 2);
         await write("a.md", null, 3);
         await write("a.md", "다시", 4);
         await write("b.md", "다른 파일", 5);
@@ -102,7 +102,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect((await store.listDriveFiles(a, spaceId)).map((entry) => entry.fileId === first)).toEqual([true, false]);
     });
 
-    it("버전마다 바이트의 자리(키 · 크기 · 해시 · 형식)를 받은 그대로 들고, 지난 버전의 자리도 내력에 그대로 남는다. 글이 아닌 파일도 같다", async () =>
+    it("버전마다 바이트의 위치(키 · 크기 · 해시 · 형식)를 받은 그대로 들고, 지난 버전의 위치도 내력에 그대로 남는다. 텍스트가 아닌 파일도 같다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -131,7 +131,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(holds((await store.readDriveFile(a, spaceId, "a.md"))?.body, "버전")).toBe(true);
     });
 
-    it("바뀐 것이 없는 쓰기(같은 해시와 형식, 키는 달라도)는 버전을 쌓지 않고, 기준 버전이 지금 버전과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 고침을 덮지 않는다", async () =>
+    it("바뀐 것이 없는 쓰기(같은 해시와 형식, 키는 달라도)는 버전을 쌓지 않고, 기준 버전이 지금 버전과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 수정을 덮지 않는다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
@@ -156,7 +156,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
 
         await write("b.md", "둘", 1);
         await write("a/c.md", "셋", 2);
-        await write("a/c.md", "셋 고침", 3);
+        await write("a/c.md", "셋 수정", 3);
         await write("gone.md", "삭제할 것", 4);
         await write("gone.md", null, 5);
 

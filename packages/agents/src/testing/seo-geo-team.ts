@@ -9,7 +9,7 @@ import type { Template } from "../template";
  * 짠다. 팀장은 콘텐츠 기획자이고, 리서처 · 기획자 · 분석가가 매주 정해진 때에 일을 시작한다.
  *
  * ⚠ 채울 칸은 넷이다: 회사 이름(`company`) · 사이트 주소(`site`) · 경쟁사(`competitors`) · 언어(`language`).
- * ⚠ 프로젝트 템플릿의 브리프 프레임에 있는 `{{키워드}}` 는 일부러 선언하지 않았다. 넣는 조직이 아니라 글쓴이 에이전트가 채울 자리라서,
+ * ⚠ 프로젝트 템플릿의 브리프 프레임에 있는 `{{키워드}}` 는 일부러 선언하지 않았다. 넣는 조직이 아니라 글쓴이 에이전트가 채울 곳이라서,
  *    채울 때 그대로 남고 「선언하지 않은 자리표시」로만 알려야 한다.
  */
 const agent = (name: string, description: string, system: string, web = false): AgentConfig =>

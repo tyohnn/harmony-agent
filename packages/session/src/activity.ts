@@ -3,7 +3,7 @@ import { shownTodos } from "./tasks";
 import type { Call, SessionView, Turn } from "./view";
 
 /**
- * 세션이 지금 무엇을 하는지. 실행 중 표시의 글이다(화면 사진, 2026-11-05).
+ * 세션이 지금 무엇을 하는지. 실행 중 표시의 문구다(화면 사진, 2026-11-05).
  *
  * ⚠ **실행 중 표시는 두 모양이다.** 도구가 실행되면 「Showing the deployment's memory files 32분 23초 ▸」처럼 도구의 설명 뒤에
  *    걸린 시간을 적고(`tool`), 모델이 생각하면 「32분 48초 · 19.5k 토큰 · 생각 중」처럼 걸린 시간과 토큰 뒤에 무엇을 하는지
@@ -57,17 +57,17 @@ export const currentActivity = (view: SessionView): Activity =>
     return { kind: "status", label: shownTodos(view.todos).find((todo) => todo.status === "in_progress")?.activeForm ?? "생각 중" };
 };
 
-/** 실행 중 표시의 글만 필요할 때 쓴다 */
+/** 실행 중 표시의 문구만 필요할 때 쓴다 */
 export const activityLabel = (view: SessionView): string => currentActivity(view).label;
 
 /**
- * 이번 턴에 모델이 쓴 토큰의 어림. 실행 중 표시의 「19.5k 토큰」이다.
+ * 이번 턴에 모델이 쓴 토큰의 추정. 실행 중 표시의 「19.5k 토큰」이다.
  *
- * ⚠ **어림이다.** 실물의 수는 이번 턴에 모델이 내보낸 토큰으로 보인다(30분 넘게 실행된 턴이 19.5k 였다. 추측이다).
+ * ⚠ **추정이다.** 실물의 수는 이번 턴에 모델이 내보낸 토큰으로 보인다(30분 넘게 실행된 턴이 19.5k 였다. 추측이다).
  *    그런데 이벤트에는 턴 중간의 출력 토큰이 오지 않는다. `context.measured` 는 모델 호출 한 번이 읽은 문맥의 크기라서
- *    이번 턴의 수가 아니고, `session.finished` 의 출력 토큰은 턴이 끝나야 온다. 그래서 이번 턴에 모델이 쓴 글(답의 글과
- *    도구 호출의 입력)의 글자 수를 4 로 나눠 어림한다. 생각(thinking)의 글은 이벤트에 오지 않아 빠지므로 실물보다 작게 나온다.
- * ⚠ 이벤트가 출력 토큰을 싣게 되면(`message_delta` 의 `usage.output_tokens`) 이 어림을 그 수로 바꾼다.
+ *    이번 턴의 수가 아니고, `session.finished` 의 출력 토큰은 턴이 끝나야 온다. 그래서 이번 턴에 모델이 쓴 텍스트(답의 텍스트와
+ *    도구 호출의 입력)의 글자 수를 4 로 나눠 추정한다. 생각(thinking)의 텍스트는 이벤트에 오지 않아 빠지므로 실물보다 작게 나온다.
+ * ⚠ 이벤트가 출력 토큰을 담게 되면(`message_delta` 의 `usage.output_tokens`) 이 추정을 그 수로 바꾼다.
  */
 export const turnTokens = (view: SessionView): number =>
 {

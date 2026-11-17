@@ -4,7 +4,7 @@ import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행 · 받은편지함. `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행 · 받은편지함. `storeContract` 가 같은 그룹 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -154,7 +154,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.listNotifications(A, { reader, limit: 1 })).toHaveLength(1);
     });
 
-    it("읽는 사람 없이 읽은 받은편지함에는 누구의 읽음도 실리지 않는다", async () =>
+    it("읽는 사람 없이 읽은 받은편지함에는 누구의 읽음도 담기지 않는다", async () =>
     {
         const store = await ready();
         const notice = await store.addNotification(A, { id: id(), title: "카드를 끝냈어요", source: { type: "app_actor", appId: "sample-todo", appName: "할 일 카드" }, createdAt: at(1) });

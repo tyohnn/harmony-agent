@@ -13,7 +13,7 @@ import { renderTemplate, type Placeholder, type TemplateValues } from "./templat
  * 승인 자리에 선택한 사람이다. 승인자는 사람 팀원으로 팀에 든다. 팀 채널에 올릴 팀원의 소개도 함께 셈하지만 올리지는 않는다.
  *
  * ⚠ **계획이 서지 않으면 아무것도 만들지 않는다.** 템플릿의 검사 · 채울 값 · 팀 이름 · 승인 자리 · 넣는 사람의 문제를 모두 돌려준다.
- * ⚠ **목적은 칸을 채운 뒤에 잰다.** 템플릿의 글은 200자 안이어도 채운 값이 길면 넘친다. 넘치면 그 자리(`purpose` · `project.purpose`)를
+ * ⚠ **목적은 칸을 채운 뒤에 검사한다.** 템플릿의 텍스트는 200자 안이어도 채운 값이 길면 넘친다. 넘치면 그 칸(`purpose` · `project.purpose`)를
  *    `purpose_overflow` 로 알리고 계획을 세우지 않는다. 자르지 않는 것은 넣은 뒤에야 잘린 목적을 알게 되기 때문이다.
  * ⚠ **빠진 앱은 계획을 막지 않는다.** 앱은 넣은 뒤에 설치할 수 있으므로 무엇이 모자란지만 알린다.
  * ⚠ **넣는 사람은 새 팀 공간에 프레임을 쓸 수 있어야 한다.** 판정은 드라이브의 `canWrite` 하나이고, 서기 전의 팀으로 묻는다. 그래서
@@ -39,7 +39,7 @@ export interface InjectionInput
     readonly teamName?: string;
 }
 
-/** 모자란 앱. 설치하지 않았으면 필요한 권한 모두를, 설치했으면 아직 주지 않은 권한만 싣는다 */
+/** 모자란 앱. 설치하지 않았으면 필요한 권한 모두를, 설치했으면 아직 주지 않은 권한만 담는다 */
 export interface MissingApp
 {
     readonly appId: string;
@@ -62,7 +62,7 @@ export interface PlannedMember
 }
 
 /**
- * 넣은 뒤 팀 채널에서 팀원이 자기를 알릴 소개 하나. Block 의 Buzz 에서 기본 에이전트가 환영 채널에 자기를 소개하는 자리다.
+ * 넣은 뒤 팀 채널에서 팀원이 자기를 알릴 소개 하나. Block 의 Buzz 에서 기본 에이전트가 환영 채널에 자기를 소개하는 곳이다.
  *
  * ⚠ **넣는 일은 아무것도 올리지 않는다.** 배포는 세션을 열지 않고, 뒤에 화면이 이 목록을 받아 팀 채널에 올린다.
  */
@@ -78,7 +78,7 @@ export interface Introduction
     readonly lead: boolean;
 }
 
-/** 상한 안의 목적을 앞뒤 빈칸을 걷어 돌려준다. 목적이 없으면 빈 글이다. 넘치는 목적은 앞에서 막았다 */
+/** 상한 안의 목적을 앞뒤 빈칸을 없애 돌려준다. 목적이 없으면 빈 텍스트다. 넘치는 목적은 앞에서 막았다 */
 const textOf = (purpose: string | undefined): string =>
 {
     const verdict = purposeVerdict(purpose ?? "");
@@ -108,7 +108,7 @@ export const introductionsOf = (template: Template): ReadonlyArray<Introduction>
 export type InjectionPlan =
     | {
         readonly kind: "planned";
-        /** 만들 팀. 목적은 칸을 채우고 앞뒤 빈칸을 걷은 글이고, 목적이 없는 템플릿이면 빈 글이다 */
+        /** 만들 팀. 목적은 칸을 채우고 앞뒤 빈칸을 없앤 텍스트이고, 목적이 없는 템플릿이면 빈 텍스트다 */
         readonly team: { readonly name: string; readonly purpose: string };
         readonly members: ReadonlyArray<PlannedMember>;
         readonly lead?: string;
@@ -172,7 +172,7 @@ const missingApps = (template: Template, installed: ReadonlyArray<InstalledApp>)
         return lacking.length === 0 ? [] : [{ appId: app.appId, installed: true, permissions: lacking }];
     });
 
-/** 칸을 채운 목적이 상한을 넘는 자리 */
+/** 칸을 채운 목적이 상한을 넘는 칸 */
 const purposeIssues = (content: Template): ReadonlyArray<TemplateIssue> => [
     ...(purposeOverLimit(content.purpose) ? [{ kind: "purpose_overflow", at: "purpose" } as const] : []),
     ...(purposeOverLimit(content.project.purpose) ? [{ kind: "purpose_overflow", at: "project.purpose" } as const] : []),

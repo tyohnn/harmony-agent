@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ DB 는 그 조직의 사람인지만 지킨다. 어느 앱이 그 주소를 열 수 있는지는 도메인의 `linkOpenersFor` · `chooseOpener` 가 열 때마다 판정한다.
  */
@@ -48,7 +48,7 @@ export const linkPreferenceContract = (ready: () => Promise<Store>, A: string, B
         expect((await store.getLinkPreference(A, colleague, "www.notion.so"))?.appId).toBe("board");
     });
 
-    it("사람의 기억을 처음 적은 차례로 나열하고, 다른 사람과 다른 조직의 줄은 싣지 않으며, 삭제한 줄은 빠진다", async () =>
+    it("사람의 기억을 처음 적은 차례로 나열하고, 다른 사람과 다른 조직의 줄은 담지 않으며, 삭제한 줄은 빠진다", async () =>
     {
         const store = await ready();
         const me = id();

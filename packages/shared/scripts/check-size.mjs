@@ -9,7 +9,7 @@
  * 새 파일은 500줄까지다. 이미 500줄을 넘은 파일은 `size-baseline.json` 이 그 줄 수를 들고 있고, 그보다 길어지면
  * 실패한다. 파일을 나눠 줄이면 예외 목록도 함께 깎아야 통과하므로 예외 목록은 줄어들기만 한다.
  *
- * ⚠ **예외 목록을 늘리는 길은 없다.** `--write` 는 줄어든 값을 깎고 500줄 아래로 내려간 파일과 삭제된 파일을 뺄 뿐이고,
+ * ⚠ **예외 목록을 늘리는 방법은 없다.** `--write` 는 줄어든 값을 깎고 500줄 아래로 내려간 파일과 삭제된 파일을 뺄 뿐이고,
  *    새 파일이나 늘어난 파일은 적지 않는다. 늘려야 할 이유가 있으면 사람이 손으로 고치고 PR 에서 그 이유를 밝힌다.
  * ⚠ 예외 목록에 오른 파일에 기능을 더하려면 먼저 나누는 커밋을 내고 그다음에 기능 커밋을 낸다(`.claude/rules/file-size.md`).
  *
@@ -28,9 +28,9 @@ export const BASELINE = join(repoRoot, "packages/shared/scripts/size-baseline.js
 export const NEW_FILE_LIMIT = 500;
 
 /**
- * 재는 파일. 워크스페이스의 소스와 검사와 스크립트다.
+ * 검사하는 파일. 워크스페이스의 소스와 검사와 스크립트다.
  *
- * ⚠ `packages/ui/src/components/**` 와 `packages/ui/src/blocks/**` 는 tyohnn 이 내려준 원본이라 뺀다(손으로 고치지 않는 자리).
+ * ⚠ `packages/ui/src/components/**` 와 `packages/ui/src/blocks/**` 는 tyohnn 이 내려준 원본이라 뺀다(손으로 고치지 않는 곳).
  */
 const IN_SCOPE = /^(?:(?:apps|packages)\/[^/]+\/(?:src|scripts|e2e|test)\/|scripts\/).+\.(?:ts|tsx|mts|mjs|js|cjs)$/;
 const OUT_OF_SCOPE = /^packages\/ui\/src\/(?:components|blocks)\/|\/\.well-known\//;
@@ -41,7 +41,7 @@ export const inScope = (path) => IN_SCOPE.test(path) && !OUT_OF_SCOPE.test(path)
 export const countLines = (text) => (text === "" ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0));
 
 /**
- * 어긴 자리를 사람이 읽는 문장으로 돌려준다. 비어 있으면 통과다.
+ * 어긴 곳을 사람이 읽는 문장으로 돌려준다. 비어 있으면 통과다.
  *
  * @param {Map<string, number>} lines 파일 → 줄 수
  * @param {Record<string, number>} baseline 예외 목록
@@ -134,11 +134,11 @@ const main = () =>
 
     if (problems.length > 0)
     {
-        console.error(`파일 길이 규칙을 어긴 자리 ${problems.length}곳:\n${problems.map((line) => `  - ${line}`).join("\n")}`);
+        console.error(`파일 길이 규칙을 어긴 곳 ${problems.length}곳:\n${problems.map((line) => `  - ${line}`).join("\n")}`);
         process.exit(1);
     }
 
-    console.log(`파일 ${lines.size}개를 쟀다. 예외 목록에 오른 큰 파일 ${Object.keys(baseline).length}개는 더 길어지지 않았다.`);
+    console.log(`파일 ${lines.size}개를 확인했다. 예외 목록에 오른 큰 파일 ${Object.keys(baseline).length}개는 더 길어지지 않았다.`);
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href)

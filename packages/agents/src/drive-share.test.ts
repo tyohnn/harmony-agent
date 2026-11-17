@@ -134,7 +134,7 @@ describe("공유한 파일의 읽기와 고치기", () =>
     });
 });
 
-describe("DM 에서 공유한 파일을 고치기(2026-11-06 의 묻는 길)", () =>
+describe("DM 에서 공유한 파일을 고치기(2026-11-06 의 묻는 경로)", () =>
 {
     it("파일을 보는 공간이 모두 지금 세션 안이면 묻지 않고, DM 을 연 사람이 그 파일을 고칠 수 있으면 묻고, 아니면 거절한다. 비공개 채널의 세션은 묻지 않는다", () =>
     {
@@ -189,7 +189,7 @@ describe("공유 목록은 파일을 가진 쪽을 기준으로 한다(2026-11-0
         expect(sharesFor(roster, user("주환"), design, shares).every((each) => each.visible)).toBe(true);
     });
 
-    it("주인 공간을 읽지 못하는 사람과 에이전트에게는 숨은 공유를 싣지 않는다", () =>
+    it("주인 공간을 읽지 못하는 사람과 에이전트에게는 숨은 공유를 담지 않는다", () =>
     {
         expect(sharesFor(roster, user("민지"), design, shares)).toEqual([]);
         expect(sharesFor(roster, agent("그림"), design, shares)).toEqual([{ share: shares[0], visible: true }]);

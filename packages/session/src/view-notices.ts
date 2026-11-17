@@ -65,7 +65,7 @@ const MEMORY_WRITES: Readonly<Record<string, string>> = {
     mcp__os__memory_rename: "new_path",
 };
 
-/** 메모리 도구가 쓴 파일의 자리 안 경로(`/memories/<자리>/` 를 뗀 것). 쓰는 도구가 아니면 `undefined` 다 */
+/** 메모리 도구가 쓴 파일의 위치 안 경로(`/memories/<위치>/` 를 뗀 것). 쓰는 도구가 아니면 `undefined` 다 */
 const memoryWritten = (name: string, input: Readonly<Record<string, unknown>>): string | undefined =>
 {
     const field = MEMORY_WRITES[name];
@@ -82,7 +82,7 @@ export const memoryLabel = (path: string): string =>
     return bare === "MEMORY.md" ? "핵심 메모리" : bare.replace(/\.md$/u, "");
 };
 
-/** 드라이브에 올리지 않은 이유의 글. 알림은 이유마다 하나다 */
+/** 드라이브에 올리지 않은 이유의 문구. 알림은 이유마다 하나다 */
 const HELD_TEXT = {
     wider: "더 많은 사람이 보는 공간이라 올리지 않았어요",
     readonly: "읽기만 하는 공간이라 올리지 않았어요",
@@ -94,7 +94,7 @@ const HELD_TEXT = {
 /** 알림 한 줄에 적는 파일의 수. 넘으면 「외 N개」로 줄인다 */
 const NOTICE_FILES = 3;
 
-/** 턴 끝에 드라이브에 업로드한 것의 알림들(실행 구조 C-3). 업로드한 것 → 사본 → 올리지 않은 것을 이유마다 차례로 세우고, 빈 묶음은 세우지 않는다 */
+/** 턴 끝에 드라이브에 업로드한 것의 알림들(실행 구조 C-3). 업로드한 것 → 사본 → 올리지 않은 것을 이유마다 차례로 세우고, 빈 그룹은 세우지 않는다 */
 export const driveNotices = (view: SessionView, event: Extract<SessionEvent, { kind: "drive.synced" }>): SessionView =>
 {
     const at = view.turns.length;

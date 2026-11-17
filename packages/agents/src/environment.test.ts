@@ -17,7 +17,7 @@ const kinds = (draft: EnvironmentDraft): ReadonlyArray<string> => environmentIss
 
 describe("환경의 검사", () =>
 {
-    it("Limited 에서 패키지를 적었는데 패키지 관리자를 허용하지 않으면 거절한다(Managed Agents 가 400 으로 막는 자리)", () =>
+    it("Limited 에서 패키지를 적었는데 패키지 관리자를 허용하지 않으면 거절한다(Managed Agents 가 400 으로 막는 경우)", () =>
     {
         const draft = { ...limited(), config: { type: "cloud" as const, packages: { pip: ["pandas"] }, networking: { type: "limited" as const } } };
 
@@ -211,7 +211,7 @@ describe("환경의 호스팅과 메타데이터", () =>
         expect(kinds(withMetadata(Object.fromEntries(Array.from({ length: 16 }, (_, index) => [`k${index}`, "v"]))))).toEqual([]);
     });
 
-    it("Managed Agents 로 옮길 본문에는 메타데이터를 싣되 호스팅은 싣지 않고, 비었으면 칸을 빼 둔다", () =>
+    it("Managed Agents 로 옮길 본문에는 메타데이터를 담되 호스팅은 담지 않고, 비었으면 칸을 빼 둔다", () =>
     {
         const body = managedAgentsBody({ ...withMetadata({ team: "ops" }), hosting: "self_hosted" });
 

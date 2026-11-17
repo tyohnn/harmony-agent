@@ -64,7 +64,7 @@ describe("프롬프트 인덱스", () =>
         ]);
     });
 
-    it(`폐기 · 보관한 것은 싣지 않고, ${PROMPT_INDEX_LIMIT}개를 넘는 것은 줄인 수로 센다`, () =>
+    it(`폐기 · 보관한 것은 담지 않고, ${PROMPT_INDEX_LIMIT}개를 넘는 것은 줄인 수로 센다`, () =>
     {
         const files = [...Array.from({ length: PROMPT_INDEX_LIMIT + 3 }, (_, at) => file(`memory/n${at}.md`)), file("memory/gone.md", { status: "deprecated" }), file("memory/box.md", { status: "archived" })];
         const index = promptIndex(files, now);
@@ -82,7 +82,7 @@ describe("건강도", () =>
         expect(memoryHealth({ index: "- 말투는 [[tone]]", files: [file("memory/tone.md")] }, now)).toEqual({ score: 100, files: 1, issues: [] });
     });
 
-    it("핵심 메모리가 없고, 충돌 · 낡음 · 설명 없음 · 이어지지 않은 링크 · 가리키지 않은 파일이 있으면 깎고 그 자리를 알린다", () =>
+    it("핵심 메모리가 없고, 충돌 · 낡음 · 설명 없음 · 이어지지 않은 링크 · 가리키지 않은 파일이 있으면 깎고 그 위치를 알린다", () =>
     {
         const health = memoryHealth({
             index: "- [[tone]] · [[없는것]]",
@@ -111,7 +111,7 @@ describe("키워드 검색", () =>
         { path: "memory/gone.md", meta: { name: "옛 말투", status: "deprecated" as const }, content: "말투는 합쇼체" },
     ];
 
-    it("이름 · 설명 · 본문에 걸린 정도로 차례를 정하고, 처음 걸린 줄을 싣는다. 폐기한 것은 찾지 않는다", () =>
+    it("이름 · 설명 · 본문에 걸린 정도로 차례를 정하고, 처음 걸린 줄을 담는다. 폐기한 것은 찾지 않는다", () =>
     {
         expect(searchMemory(documents, "말투 해요체")).toEqual([{ path: "memory/tone.md", score: 3 + 2 + 1, line: "보고서는 해요체로 쓴다." }]);
         expect(searchMemory(documents, "캠페인").map((hit) => hit.path)).toEqual(["memory/deadline.md"]);

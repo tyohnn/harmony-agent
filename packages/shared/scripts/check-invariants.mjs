@@ -51,8 +51,8 @@ const SCAN_ROOTS = [
 const SCANNED_EXTENSIONS = new Set([".ts", ".tsx", ".sql"]);
 
 /**
- * 카탈로그 기계가 사는 자리. 여기 나오는 id 는 인용이 아니라 타입 주석의 예시다.
- * 넣으면 예시가 인용으로 세어져 「미정의」가 거짓으로 뜬다.
+ * 카탈로그 기계가 있는 위치. 여기 나오는 id 는 인용이 아니라 타입 주석의 예시다.
+ * 넣으면 예시가 인용으로 세어져 「미정의」가 거짓으로 표시된다.
  */
 const CATALOG_DIR = join(repoRoot, "packages/shared/src/invariants");
 
@@ -78,7 +78,7 @@ const RETIRED = [
 
 /**
  * 시험 파일인가. 포트의 계약(`packages/agents/src/contract-*.ts`)도 센다. 계약의 `it(...)` 은 메모리 구현과 Postgres 구현의 시험
- * 파일이 함께 호출해 실행하므로, 이름은 계약 파일에 있어도 실제로 재는 시험이다.
+ * 파일이 함께 호출해 실행하므로, 이름은 계약 파일에 있어도 실제로 검사하는 시험이다.
  */
 const isTestFile = (path) => /\.(test|spec)\.tsx?$/.test(path) || /(^|\/)contract(-[^/]+)?\.tsx?$/.test(path);
 
@@ -164,7 +164,7 @@ if (catalog.size === 0 && misprefixed.length === 0)
 /** id → { tests: [파일:줄], sources: [파일:줄] } */
 const citations = new Map();
 
-/** 더 쓰지 않는 표기를 쓴 자리 */
+/** 더 쓰지 않는 표기를 쓴 위치 */
 const retired = [];
 
 const note = (id, where, path, line) =>

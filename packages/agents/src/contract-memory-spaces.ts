@@ -78,7 +78,7 @@ export const memorySpaceContract = (ready: () => Promise<Store>, a: string, b: s
         expect(await store.ensureSpace(a, { id: id(), scope: { kind: "dm", instanceId: copy.instanceId, userId: gone }, createdAt: at(2) })).toBeUndefined();
     });
 
-    it("메모리 파일을 쓸 때 준 frontmatter 는 파일 줄의 meta 에 적혀 목록과 읽기에 실리고, 주지 않으면 meta 가 없다", async () =>
+    it("메모리 파일을 쓸 때 준 frontmatter 는 파일 줄의 meta 에 적혀 목록과 읽기에 담기고, 주지 않으면 meta 가 없다", async () =>
     {
         const store = await ready();
         const copy = await coordinatorIn(store, a, "카피");

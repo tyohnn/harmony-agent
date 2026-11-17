@@ -6,7 +6,7 @@ import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
 
 /**
- * DB 계약 가운데 배포의 실행하기(8단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 배포의 실행하기(8단계). `storeContract` 가 같은 그룹 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 

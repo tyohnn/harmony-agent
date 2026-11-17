@@ -45,7 +45,7 @@ describe("녹화", () =>
         expect(read.ok && read.recording.entries[0]).toEqual(entry(odd.cwd, odd.root));
     });
 
-    it("머리는 채널 세션이면 그 채널과 날짜를 싣고, 그 칸이 없는 지난 머리도 그대로 읽는다", () =>
+    it("헤더는 채널 세션이면 그 채널과 날짜를 담고, 그 칸이 없는 지난 헤더도 그대로 읽는다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
         const marked: RecordingHeader = { ...header, mode: "replay", channel: { key: "team:t1", day: "2026-11-05" } };
@@ -54,7 +54,7 @@ describe("녹화", () =>
         expect(decodeRecording(encodeLine(header, places), places)).toEqual({ ok: true, recording: { header, entries: [] } });
     });
 
-    it("머리는 배포의 세션이면 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 싣고, 그 칸이 없는 지난 머리도 그대로 읽는다", () =>
+    it("헤더는 배포의 세션이면 그 컴퓨터가 실행된 환경 · 설정의 지문 · 실행된 때를 담고, 그 칸이 없는 지난 헤더도 그대로 읽는다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
         const booted: RecordingHeader = { ...header, mode: "replay", computer: { environmentId: "env-1", spec: "3f9a1c2b0d4e", bootedAt: "2026-11-05T01:02:00.000Z" } };
@@ -63,11 +63,11 @@ describe("녹화", () =>
         expect(decodeRecording(encodeLine(header, places), places)).toEqual({ ok: true, recording: { header, entries: [] } });
     });
 
-    it("첫 줄이 머리가 아니면 읽지 않는다", () =>
+    it("첫 줄이 헤더가 아니면 읽지 않는다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
 
-        expect(decodeRecording(encodeLine(entry("/w", "/r"), places), places)).toEqual({ ok: false, reason: "첫 줄이 녹화의 머리가 아니에요" });
+        expect(decodeRecording(encodeLine(entry("/w", "/r"), places), places)).toEqual({ ok: false, reason: "첫 줄이 녹화의 헤더가 아니에요" });
     });
 
     it("모르는 이벤트가 든 줄이 있으면 몇째 줄인지 알린다", () =>
@@ -78,7 +78,7 @@ describe("녹화", () =>
         expect(decodeRecording(text, places)).toEqual({ ok: false, reason: "2째 줄을 읽지 못했어요" });
     });
 
-    it("user.said 는 댓글 스레드에서 왔다는 표시(comment.threadId)를 싣고, 녹화를 읽고 쓰고 차례로 자를 때 그대로 둔다", () =>
+    it("user.said 는 댓글 스레드에서 왔다는 표시(comment.threadId)를 담고, 녹화를 읽고 쓰고 차례로 자를 때 그대로 둔다", () =>
     {
         const said: RecordingEntry = { kind: "event", at: 0, event: { kind: "user.said", text: "@하모니 바꿔 줘", excerpts: ["「할 일 카드」 화면에 단 댓글이에요."], comment: { threadId: "th1" } } };
         const places = { cwd: "/w", root: "/r" };

@@ -4,13 +4,13 @@ import { specText, type EnvironmentSpec } from "./computer";
 import { credentialAllowed, defaultEnvironmentDraft } from "./environment";
 
 /**
- * 배포의 컴퓨터가 뜬 설정을 세션에 남기는 글(`specText`)과, 환경의 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지(`credentialAllowed`).
+ * 배포의 컴퓨터가 실행된 설정을 세션에 남기는 텍스트(`specText`)과, 환경의 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지(`credentialAllowed`).
  */
 const spec: EnvironmentSpec = { config: defaultEnvironmentDraft().config, computer: defaultEnvironmentDraft().computer };
 
-describe("컴퓨터가 뜬 설정의 글", () =>
+describe("컴퓨터가 실행된 설정의 텍스트", () =>
 {
-    it("칸의 차례와 비운 칸이 달라도 같은 설정이면 같은 글이고, 설정이 바뀌면 다른 글이다", () =>
+    it("칸의 차례와 비운 칸이 달라도 같은 설정이면 같은 텍스트이고, 설정이 바뀌면 다른 텍스트다", () =>
     {
         const shuffled: EnvironmentSpec = { computer: { app_credentials: spec.computer.app_credentials, resources: spec.computer.resources }, config: { networking: spec.config.networking, type: "cloud", packages: undefined } };
 

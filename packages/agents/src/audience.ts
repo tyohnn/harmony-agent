@@ -5,7 +5,7 @@ import { channelVisibility, seesChannel, type Audience } from "./visibility";
 
 /**
  * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b, 사람의 결정). 대화를 보는 사람들(청중, `Audience`)이 함께 볼 수 있는
- * 채널 · 드라이브 공간을 셈한다. 시스템 도구(`channel.read` · `channel.search` · `drive.*` · `memory.*`)와 턴 앞에 싣는 메모리가 이 판정을 지난다
+ * 채널 · 드라이브 공간을 셈한다. 시스템 도구(`channel.read` · `channel.search` · `drive.*` · `memory.*`)와 턴 앞에 담는 메모리가 이 판정을 지난다
  * (`docs/decisions/2026-11-05-조직-안의-채널은-공개와-비공개로-나누고-DM-은-그-사람-것이며-에이전트는-보는-사람의-범위-안에서만-꺼낸다.md`).
  *
  * | 청중 | 읽는 채널 · 공간 |
@@ -15,7 +15,7 @@ import { channelVisibility, seesChannel, type Audience } from "./visibility";
  * | 사람(DM · 최근 세션) | 그 사람이 볼 수 있는 채널 |
  * | 조직(사람 없는 세션) | 공개 채널 |
  *
- * ⚠ 기억의 범위(조직 공개 · 비공개 채널마다 · DM 의 사람마다)는 걷었다(2026-11-06). 메모리는 드라이브 공간의 `memory/` 라서 공간의 판정 그대로 읽고 쓴다
+ * ⚠ 기억의 범위(조직 공개 · 비공개 채널마다 · DM 의 사람마다)는 없앴다(2026-11-06). 메모리는 드라이브 공간의 `memory/` 라서 공간의 판정 그대로 읽고 쓴다
  *    (`memory-folder.ts`).
  *
  * ⚠ **에이전트의 자격이 먼저다.** 청중의 범위는 위의 상한일 뿐이고, 에이전트는 그 안에서도 자기가 구성원인 채널 · 읽을 수 있는 공간만 읽는다.

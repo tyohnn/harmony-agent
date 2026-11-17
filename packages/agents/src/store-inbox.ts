@@ -8,7 +8,7 @@ export interface InboxStore
     addNotification(tenantId: string, notification: NewNotification): Promise<Notification>;
     /**
      * 받은편지함. 최근 것이 앞이다. `unread` 면 읽지 않은 것만 준다.
-     * `reader` 를 주면 그 사람의 받은편지함이다. 다른 사람이 받는 알림은 빼고, `readAt` 은 그 사람이 읽은 때다. 읽는 사람이 없으면 누구의 읽음도 싣지 않는다.
+     * `reader` 를 주면 그 사람의 받은편지함이다. 다른 사람이 받는 알림은 빼고, `readAt` 은 그 사람이 읽은 때다. 읽는 사람이 없으면 누구의 읽음도 담지 않는다.
      */
     listNotifications(tenantId: string, filter?: { readonly unread?: boolean; readonly limit?: number; readonly reader?: string }): Promise<ReadonlyArray<Notification>>;
     /**

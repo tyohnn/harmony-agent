@@ -67,7 +67,7 @@ describe("템플릿을 넣을 계획", () =>
         expect(planInjection(SEO_GEO_TEAM, { ...input, installedApps: [...input.installedApps, { appId: "cms", permissions: ["conversation.read", "memory.read"] }] })).toMatchObject({ missingApps: [] });
     });
 
-    it("팀 채널에 올릴 소개는 팀장부터 팀원마다 이름 · 역할 · 한 줄 소개를 싣고, 설명이 빈 팀원은 역할로 소개한다. 계획은 아무것도 올리지 않는다", () =>
+    it("팀 채널에 올릴 소개는 팀장부터 팀원마다 이름 · 역할 · 한 줄 소개를 담고, 설명이 빈 팀원은 역할로 소개한다. 계획은 아무것도 올리지 않는다", () =>
     {
         const quiet = { ...SEO_GEO_TEAM, members: SEO_GEO_TEAM.members.map((member) => (member.key === "analyst" ? { ...member, agent: { ...member.agent, description: " \n " } } : member)) };
         const plan = planInjection(quiet, input);
@@ -86,7 +86,7 @@ describe("템플릿을 넣을 계획", () =>
         expect(planInjection(described, input)).toMatchObject({ introductions: expect.arrayContaining([expect.objectContaining({ key: "writer", line: "가나 커피의 글을 브리프대로 쓴다" })]) });
     });
 
-    it("선언하지 않은 자리표시는 계획에 실어 넣기 전에 보인다", () =>
+    it("선언하지 않은 자리표시는 계획에 담아 넣기 전에 보인다", () =>
     {
         expect(planInjection(SEO_GEO_TEAM, input)).toMatchObject({ unknownPlaceholders: [{ name: "키워드", at: "project/브리프.md" }] });
     });
@@ -100,7 +100,7 @@ describe("템플릿을 넣을 계획", () =>
 
 describe("넣을 팀의 목적", () =>
 {
-    it("템플릿을 넣으면 만든 팀의 목적이 칸을 채운 글로 선다", () =>
+    it("템플릿을 넣으면 만든 팀의 목적이 칸을 채운 텍스트로 선다", () =>
     {
         const plan = planInjection(SEO_GEO_TEAM, input);
 
@@ -108,7 +108,7 @@ describe("넣을 팀의 목적", () =>
         expect(plan.kind === "planned" ? plan.content.project.purpose : "").toBe("https://gana.coffee 에 이번 달 올릴 글을 기획하고 발행해요.");
     });
 
-    it("칸을 채워 200자를 넘으면 그 자리를 알리고 계획을 세우지 않는다. 팀과 프로젝트의 목적을 따로 잰다", () =>
+    it("칸을 채워 200자를 넘으면 그 칸을 알리고 계획을 세우지 않는다. 팀과 프로젝트의 목적을 따로 검사한다", () =>
     {
         const company = "가".repeat(180);
         const site = `https://${"a".repeat(180)}.coffee`;
@@ -120,7 +120,7 @@ describe("넣을 팀의 목적", () =>
         });
     });
 
-    it("목적 없는 지난 버전의 템플릿도 계획이 서고, 만들 팀의 목적은 빈 글이다", () =>
+    it("목적 없는 지난 버전의 템플릿도 계획이 서고, 만들 팀의 목적은 빈 텍스트다", () =>
     {
         const { purpose: _purpose, ...older } = SEO_GEO_TEAM;
 

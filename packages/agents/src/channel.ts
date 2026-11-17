@@ -10,7 +10,7 @@ import type { Actor, ProjectStaffing, Team } from "./team";
  *    아무도 호출하지 않으면 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터 에이전트)가 스레드로 받는다.
  * ⚠ **세션의 단위는 (스레드, 에이전트) 하나다.** 같은 스레드에서 같은 에이전트를 다시 호출하면 그 세션을 잇고, 다른
  *    에이전트를 멘션하면 그 에이전트의 세션을 새로 연다.
- * ⚠ 받는 이에게 넘기는 글에서는 멘션을 뺀다. 멘션은 누구에게 보낼지를 정하는 표시이고 일의 내용이 아니다.
+ * ⚠ 받는 이에게 넘기는 본문에서는 멘션을 뺀다. 멘션은 누구에게 보낼지를 정하는 표시이고 일의 내용이 아니다.
  * ⚠ **코디네이터에게 가는 말은 스레드 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 본문에 멘션 없이 남긴 말, 본문이나 스레드에서
  *    코디네이터를 멘션한 말, 코디네이터가 마지막으로 받은 스레드에 멘션 없이 남긴 답이 모두 그렇다. 코디네이터의 답은 그 스레드에 선다.
  */
@@ -50,7 +50,7 @@ export interface ThreadClosure
     readonly at: string;
     /** 끝낸 이. 에이전트(배포)이거나 사람이다 */
     readonly by: Actor;
-    /** 결과 한두 줄. 사람이 「완료」를 눌렀으면 빈 글이다 */
+    /** 결과 한두 줄. 사람이 「완료」를 눌렀으면 빈 문자열이다 */
     readonly result: string;
 }
 
@@ -111,9 +111,9 @@ export const coordinatedChannels = (instanceId: string, teams: ReadonlyArray<Tea
 ];
 
 /**
- * 글에서 멘션한 구성원. `@이름` 이 여럿이면 먼저 적은 것이고, 같은 자리에서 둘이 맞으면(「리서처」와 「리서처 2」) 이름이 긴 것이다.
+ * 본문에서 멘션한 구성원. `@이름` 이 여럿이면 먼저 적은 것이고, 같은 위치에서 둘이 맞으면(「리서처」와 「리서처 2」) 이름이 긴 것이다.
  *
- * ⚠ 이름에 띄어쓰기가 있어도 그대로 찾는다. 낱말로 끊지 않고 구성원의 이름 전체를 글에서 찾는다.
+ * ⚠ 이름에 띄어쓰기가 있어도 그대로 찾는다. 낱말로 끊지 않고 구성원의 이름 전체를 본문에서 찾는다.
  */
 export const mentionOf = <T extends { readonly name: string }>(text: string, roster: ReadonlyArray<T>): T | undefined =>
     roster
@@ -125,7 +125,7 @@ export const mentionOf = <T extends { readonly name: string }>(text: string, ros
         })
         .sort((left, right) => left.at - right.at || right.member.name.length - left.member.name.length)[0]?.member;
 
-/** 받는 이에게 넘길 글. 멘션 하나와 그 둘레의 빈칸을 뺀다. 멘션만 적었으면 적은 그대로 넘긴다 */
+/** 받는 이에게 넘길 본문. 멘션 하나와 그 둘레의 빈칸을 뺀다. 멘션만 적었으면 적은 그대로 넘긴다 */
 export const withoutMention = (text: string, name: string): string =>
 {
     const at = text.indexOf(`@${name}`);
@@ -145,7 +145,7 @@ export type Route<T extends Callable> =
  *
  * - 구성원을 멘션하면 그 에이전트가 받는다. 코디네이터보다 앞선다.
  * - 아무도 호출하지 않거나 코디네이터를 멘션하면 코디네이터가 받는다(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터. 사람의 결정).
- * - 코디네이터가 없으면 아무도 받지 않는다. 팀장이 없는 팀 채널이 그렇다. 프로젝트는 늘 코디네이터 에이전트를 둔다.
+ * - 코디네이터가 없으면 아무도 받지 않는다. 팀장이 없는 팀 채널이 그렇다. 프로젝트는 항상 코디네이터 에이전트를 둔다.
  */
 export const routeOf = <T extends Callable>(
     text: string,
@@ -224,7 +224,7 @@ export type ThreadAnswer<T extends Callable> = Reply<T> | { readonly kind: "coor
  * - 다만 그 스레드가 코디네이터의 자기 스레드(`own`, 2026-11-11)면 위 둘은 채널 세션이 아니라 그 스레드 세션을 잇는다.
  * - 그 밖은 `replyOf` 그대로다.
  *
- * ⚠ `sessions` 에는 코디네이터가 그 스레드의 말을 처음 받은 자리에 코디네이터의 줄(채널 세션)을 함께 넣는다. 연 턴이 「마지막으로 호출한 이」를 정한다.
+ * ⚠ `sessions` 에는 코디네이터가 그 스레드의 말을 처음 받은 위치에 코디네이터의 줄(채널 세션)을 함께 넣는다. 연 턴이 「마지막으로 호출한 이」를 정한다.
  */
 export const threadReplyOf = <T extends Callable>(text: string, roster: ReadonlyArray<T>, sessions: ReadonlyArray<ThreadSession>, coordinator?: T): ThreadAnswer<T> =>
 {
@@ -251,7 +251,7 @@ export const threadReplyOf = <T extends Callable>(text: string, roster: Readonly
     return replyOf(text, roster, sessions);
 };
 
-/** `thread.open` 을 호출한 세션의 자리. DM 세션이거나 코디네이터의 채널 세션이다 */
+/** `thread.open` 을 호출한 세션의 종류. DM 세션이거나 코디네이터의 채널 세션이다 */
 export type ThreadOpenSeat = "dm" | "channel";
 
 export type ThreadOpenPlan =
@@ -275,8 +275,8 @@ export const OWN_THREAD_LIMIT = 3;
  * `thread.open` 이 무엇을 할지(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
  * 맡을 이를 비우면 자기 스레드이고, 채우면 맡기기다.
  *
- * ⚠ **DM 의 스레드는 그 에이전트 자신의 것이다.** DM 에서 맡기려면 채널을 함께 적어 그 채널에 스레드를 연다(DM 에서 받은 일을 팀에 넘기는 길).
- *    그 채널의 코디네이터인지와 DM 을 연 사람의 허락은 커널이 잰다.
+ * ⚠ **DM 의 스레드는 그 에이전트 자신의 것이다.** DM 에서 맡기려면 채널을 함께 적어 그 채널에 스레드를 연다(DM 에서 받은 일을 팀에 넘기는 경로).
+ *    그 채널의 코디네이터인지와 DM 을 연 사람의 허락은 커널이 확인한다.
  * ⚠ **자기 스레드는 사람이 말한 턴에서만 연다**(`byPerson`). 스레드 끝 알림 · 시계가 실행한 턴에서 열 수 있으면 스레드 끝 → 실행하기 → 새 스레드의
  *    고리가 사람 없이 끝없이 실행된다. 맡기기는 지금처럼 말 전하기의 사슬(`nextRelay`)이 막는다.
  * ⚠ **끝나지 않은 자기 스레드는 대화마다 `OWN_THREAD_LIMIT` 개까지다**(`openOwn`). 사람이 말한 턴 하나에서도 자기 스레드를 여러 번 열 수 있어서다.

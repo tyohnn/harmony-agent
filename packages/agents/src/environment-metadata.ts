@@ -4,9 +4,9 @@ import { Schema } from "effect";
  * 환경의 호스팅과 메타데이터. Console 의 만들기 양식(Hosting 「Cloud | Self-hosted」 · Metadata 「Key-value pairs」)에서 온 두 칸이다.
  *
  * ⚠ **호스팅은 만든 뒤에 바꾸지 못한다**(Console 의 「Can't be changed after creation」). 고치는 쪽(`updateEnvironment`)이 막는다.
- * ⚠ **지금 컴퓨터(로컬 어댑터)는 호스팅을 기록만 한다.** 직접 호스팅이라고 적어도 컴퓨터는 같은 방식으로 뜬다.
+ * ⚠ **지금 컴퓨터(로컬 어댑터)는 호스팅을 기록만 한다.** 직접 호스팅이라고 적어도 컴퓨터는 같은 방식으로 실행된다.
  * ⚠ 메타데이터는 사람의 기록용이고 에이전트에게 보이지 않는다(Managed Agents 와 같다). 키는 소문자로 겹쳐도 같은 키로 본다.
- * ⚠ 키가 없는 줄과 겹치는 키는 `Record` 로 담을 수 없어서, 양식의 줄(순서가 있는 쌍)을 `metadataEntryIssues` 로 먼저 잰다.
+ * ⚠ 키가 없는 줄과 겹치는 키는 `Record` 로 담을 수 없어서, 양식의 줄(순서가 있는 쌍)을 `metadataEntryIssues` 로 먼저 검사한다.
  */
 export const HOSTINGS = ["cloud", "self_hosted"] as const;
 

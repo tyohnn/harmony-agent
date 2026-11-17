@@ -6,7 +6,7 @@ import type { TeamTemplate, Template } from "./template";
 import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 
 /**
- * DB 계약 가운데 팀 템플릿(11단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 팀 템플릿(11단계). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ 템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다. 넣은 조직은 올리기로 선택할 때까지 넣은 버전을 실행한다.
  * ⚠ 팀이 실행되는 템플릿은 출처를 번호로만 적는다. 다른 조직의 템플릿일 수 있고, 그 템플릿이 사라져도 팀은 넣은 내용으로 실행된다.
@@ -49,8 +49,8 @@ export const templateContract = (ready: () => Promise<Store>, a: string, b: stri
         const created = await store.createTemplate(a, { id: id(), content: SEO_GEO_TEAM, now: at(1) });
 
         expect(await store.updateTemplate(a, created.id, SEO_GEO_TEAM, at(2))).toMatchObject({ version: 1, updatedAt: at(1) });
-        expect(await store.updateTemplate(a, created.id, renamed("늦은 고침"), at(3), 0)).toBe("conflict");
-        expect(await store.updateTemplate(a, created.id, renamed("맞는 고침"), at(3), 1)).toMatchObject({ version: 2 });
+        expect(await store.updateTemplate(a, created.id, renamed("늦은 수정"), at(3), 0)).toBe("conflict");
+        expect(await store.updateTemplate(a, created.id, renamed("맞는 수정"), at(3), 1)).toMatchObject({ version: 2 });
         expect(await store.updateTemplate(a, id(), SEO_GEO_TEAM, at(3))).toBeUndefined();
     });
 
@@ -63,7 +63,7 @@ export const templateContract = (ready: () => Promise<Store>, a: string, b: stri
         expect(await store.getTemplateVersion(b, created.id, 1)).toBeUndefined();
         expect(await store.listTemplateVersions(b, created.id)).toEqual([]);
         expect((await store.listTemplates(b)).map((row) => row.id)).not.toContain(created.id);
-        expect(await store.updateTemplate(b, created.id, renamed("남의 고침"), at(2))).toBeUndefined();
+        expect(await store.updateTemplate(b, created.id, renamed("남의 수정"), at(2))).toBeUndefined();
         expect((await store.getTemplate(a, created.id))?.version).toBe(1);
     });
 
@@ -73,9 +73,9 @@ export const templateContract = (ready: () => Promise<Store>, a: string, b: stri
         const first = await store.createTemplate(a, { id: id(), content: renamed("첫째"), now: at(1) });
         const second = await store.createTemplate(a, { id: id(), content: renamed("둘째"), now: at(2) });
 
-        await store.updateTemplate(a, first.id, renamed("첫째 고침"), at(3));
+        await store.updateTemplate(a, first.id, renamed("첫째 수정"), at(3));
 
-        expect((await store.listTemplates(a)).filter((row) => [first.id, second.id].includes(row.id)).map((row) => [row.content.name, row.version])).toEqual([["첫째 고침", 2], ["둘째", 1]]);
+        expect((await store.listTemplates(a)).filter((row) => [first.id, second.id].includes(row.id)).map((row) => [row.content.name, row.version])).toEqual([["첫째 수정", 2], ["둘째", 1]]);
     });
 
     it("팀이 실행되는 템플릿은 팀마다 하나이고 출처 · 채운 값 · 승인자 · 팀원의 배포 · 채운 내용을 그대로 돌려주며, 다시 적으면 바뀐다. 출처는 다른 조직의 템플릿이어도 번호만 적는다", async () =>

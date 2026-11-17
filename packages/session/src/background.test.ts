@@ -26,7 +26,7 @@ const agent = (toolUseId: string, description: string, extra: Readonly<Record<st
 
 describe("백그라운드 작업 사이드 패널 · 셸 명령", () =>
 {
-    it("앞에서 실행된 셸 명령도 줄이 되고, 설명이 있으면 설명을, 없으면 명령을 줄의 글로 쓴다", () =>
+    it("앞에서 실행된 셸 명령도 줄이 되고, 설명이 있으면 설명을, 없으면 명령을 줄의 텍스트로 쓴다", () =>
     {
         const rows = backgroundRows([
             at(100, bash("t1", { command: "npm test", description: "Run all checks" })),
@@ -79,7 +79,7 @@ describe("백그라운드 작업 사이드 패널 · 셸 명령", () =>
 
 describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 하위 에이전트", () =>
 {
-    it("백그라운드로 띄운 셸 명령은 명령 줄이 되지 않고, 작업 목록에 처음 보인 때 시작해 목록에서 빠진 때 끝난다", () =>
+    it("백그라운드로 실행한 셸 명령은 명령 줄이 되지 않고, 작업 목록에 처음 보인 때 시작해 목록에서 빠진 때 끝난다", () =>
     {
         const launched = [
             at(100, bash("t1", { command: "sleep 20", description: "Sleep 20 seconds", run_in_background: true })),
@@ -118,7 +118,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         expect(rows.running).toEqual([{ id: "a1", label: "Review the diff", kind: "agent", status: "running", startedAt: 100, subagentType: "general-purpose" }]);
     });
 
-    it("앞에서 부른 하위 에이전트(Task · Agent)는 에이전트 줄이 되고 답이 오면 끝난다", () =>
+    it("앞에서 호출한 하위 에이전트(Task · Agent)는 에이전트 줄이 되고 답이 오면 끝난다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Task", input: { description: "Find callers", prompt: "…", subagent_type: "Explore" } }),
@@ -130,7 +130,7 @@ describe("백그라운드 작업 사이드 패널 · 백그라운드 작업과 �
         expect(rows.done).toEqual([{ id: "g1", label: "Find callers", kind: "agent", status: "done", startedAt: 100, endedAt: 5000, subagentType: "Explore" }]);
     });
 
-    it("백그라운드로 호출한 하위 에이전트는 호출에서 줄을 만들지 않고 작업 목록의 줄 하나로만 보이며, 같은 설명으로 띄운 호출의 번호(toolUseId)를 든다", () =>
+    it("백그라운드로 호출한 하위 에이전트는 호출에서 줄을 만들지 않고 작업 목록의 줄 하나로만 보이며, 같은 설명으로 실행한 호출의 번호(toolUseId)를 든다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "Review", prompt: "…", run_in_background: true } }),
@@ -235,7 +235,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         expect(children?.done.map((row) => [row.id, row.status])).toEqual([["s1", "done"], ["s3", "failed"]]);
     });
 
-    it("앞에서 호출한 하위 에이전트가 백그라운드로 띄운 작업은 작업 목록의 parentToolUseId 로 그 에이전트 줄에 붙는다", () =>
+    it("앞에서 호출한 하위 에이전트가 백그라운드로 실행한 작업은 작업 목록의 parentToolUseId 로 그 에이전트 줄에 붙는다", () =>
     {
         const rows = backgroundRows([
             at(100, agent("g1", "Watch")),
@@ -250,7 +250,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         });
     });
 
-    it("작업 목록에 부모가 없어도, 하위 에이전트가 같은 설명으로 백그라운드에 띄운 셸 명령이면 그 호출의 parentToolUseId 로 붙는다", () =>
+    it("작업 목록에 부모가 없어도, 하위 에이전트가 같은 설명으로 백그라운드에 실행한 셸 명령이면 그 호출의 parentToolUseId 로 붙는다", () =>
     {
         const rows = backgroundRows([
             at(100, agent("g1", "Watch")),
@@ -263,7 +263,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         expect(rows.running[0]?.children?.done.map((row) => [row.id, row.status, row.endedAt])).toEqual([["b1", "done", 5250]]);
     });
 
-    it("백그라운드 하위 에이전트(local_agent)가 띄운 작업은 parentTaskId 로 그 작업 줄에 붙고, 그 에이전트의 셸 명령은 띄운 호출의 번호로 붙는다", () =>
+    it("백그라운드 하위 에이전트(local_agent)가 실행한 작업은 parentTaskId 로 그 작업 줄에 붙고, 그 에이전트의 셸 명령은 실행한 호출의 번호로 붙는다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "Review", prompt: "…", run_in_background: true } }),
@@ -276,7 +276,7 @@ describe("백그라운드 작업 사이드 패널 · 하위 에이전트의 줄"
         expect(rows.running[0]?.children?.running.map((row) => row.id)).toEqual(["s1", "m1"]);
     });
 
-    it("작업 목록이 작업을 띄운 호출의 번호(toolUseId)를 알려 주면 설명이 달라도 그 번호로 잇는다", () =>
+    it("작업 목록이 작업을 실행한 호출의 번호(toolUseId)를 알려 주면 설명이 달라도 그 번호로 잇는다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "Review the diff", prompt: "…", run_in_background: true } }),
@@ -388,7 +388,7 @@ describe("백그라운드 작업 사이드 패널 · 턴", () =>
     });
 });
 
-describe("백그라운드 작업 사이드 패널 · 실물 녹화(sleep 20 을 백그라운드로 띄우고 그동안 명령 수 세기)", () =>
+describe("백그라운드 작업 사이드 패널 · 실물 녹화(sleep 20 을 백그라운드로 실행하고 그동안 명령 수 세기)", () =>
 {
     const root = join(import.meta.dirname, "..", "..", "..");
     const text = readFileSync(join(root, "recordings", "20261105-002634.jsonl"), "utf8");

@@ -3,15 +3,15 @@ import { describe, it } from "node:test";
 
 import { countTests, judgeE2e, raisedWithoutWhy, shrinkBudget } from "./check-e2e.mjs";
 
-/** 스펙 경로 → 지금 수. 디스크 대신 이 표를 넘겨 판정 규칙만 잰다 */
+/** 스펙 경로 → 지금 수. 디스크 대신 이 표를 넘겨 판정 규칙만 확인한다 */
 const counts = (entries) => new Map(Object.entries(entries));
 
 describe("테스트 세기", () =>
 {
-    it("test 와 only · skip · fixme 를 하나씩 세고 묶음과 준비는 세지 않는다", () =>
+    it("test 와 only · skip · fixme 를 하나씩 세고 그룹과 준비는 세지 않는다", () =>
     {
         const text = `
-test.describe("묶음", () =>
+test.describe("그룹", () =>
 {
     test.beforeEach(async () => {});
     test("하나", async () => { await test.step("단계", async () => {}); });
@@ -97,7 +97,7 @@ describe("예외 목록 줄이기", () =>
     });
 });
 
-describe("기준 브랜치와 견준 늘린 줄", () =>
+describe("기준 브랜치와 비교한 늘린 줄", () =>
 {
     it("수를 늘렸거나 새로 더한 줄에 why 가 없으면 그 스펙을 답한다", () =>
     {
@@ -115,7 +115,7 @@ describe("기준 브랜치와 견준 늘린 줄", () =>
         assert.deepEqual(raisedWithoutWhy(before, now), []);
     });
 
-    it("기준 브랜치에 예외 목록이 없으면 견주지 않는다", () =>
+    it("기준 브랜치에 예외 목록이 없으면 비교하지 않는다", () =>
     {
         assert.deepEqual(raisedWithoutWhy(undefined, { "a.spec.ts": { tests: 3 } }), []);
     });

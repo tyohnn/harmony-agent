@@ -7,11 +7,11 @@ import type { PlacedMemory } from "./memory-folder";
 
 /**
  * 코디네이터의 채널 세션이 턴마다 받는 브리핑(10c-5). 채널마다 하나인 세션이라 첫 턴과 압축 뒤 첫 턴만 채널의 상태(채널(목적 포함) · 메모리)를
- * 싣고, 턴마다 받은 말(누가 · 어느 스레드에서 · 답이 설 곳)과 끝난 스레드의 알림을 싣는다.
+ * 담고, 턴마다 받은 말(누가 · 어느 스레드에서 · 답이 설 곳)과 끝난 스레드의 알림을 담는다.
  *
  * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 리서처.
  */
-/** 팀 → 코디네이터 자신 자리의 메모리 */
+/** 팀 → 코디네이터 자신 위치의 메모리 */
 const memoryOf = (index: string, own: string = "- 보고는 짧게"): ReadonlyArray<PlacedMemory> => [
     { place: { kind: "team", root: "/memories/team/마케팅", space: { kind: "team", teamId: "t1" } }, index, files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 이유" }] },
     { place: { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: "팀장" } }, index: own, files: [] },
@@ -33,7 +33,7 @@ const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput 
 
 describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
 {
-    it("첫 턴은 이 세션이 무엇인지와 채널(목적 포함) · 메모리(채널 → 코디네이터 자신) · 받은 말 · 할 일 · 더 꺼내 볼 도구를 차례대로 싣는다", () =>
+    it("첫 턴은 이 세션이 무엇인지와 채널(목적 포함) · 메모리(채널 → 코디네이터 자신) · 받은 말 · 할 일 · 더 꺼내 볼 도구를 차례대로 담는다", () =>
     {
         const briefing = composeChannelBriefing(input({ refresh: "first", from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } }));
         const text = briefing.text;
@@ -45,7 +45,7 @@ describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
         expect(text).not.toContain("일지");
     });
 
-    it("압축 뒤 첫 턴은 압축했다는 것과 메모리를 다시 실어 채널의 상태를 되찾게 한다", () =>
+    it("압축 뒤 첫 턴은 압축했다는 것과 메모리를 다시 담아 채널의 상태를 되찾게 한다", () =>
     {
         const text = composeChannelBriefing(input({ refresh: "compacted", notes })).text;
 
@@ -53,7 +53,7 @@ describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
         expect(text).toContain("MEMORY.md(/memories/team/마케팅/MEMORY.md):\n## 진행 중");
     });
 
-    it("메모리는 자리를 합쳐 몫 안에서 싣고, 넘으면 자른 것을 적는다", () =>
+    it("메모리는 위치를 합쳐 몫 안에서 담고, 넘으면 자른 것을 적는다", () =>
     {
         const crowded = composeChannelBriefing(input({ refresh: "first", memory: memoryOf("요".repeat(2_000), "나".repeat(2_000)) }));
         const section = crowded.text.slice(crowded.text.indexOf("## 메모리"), crowded.text.indexOf("## 할 일"));
@@ -63,7 +63,7 @@ describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
         expect(roughTokens(crowded.text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
     });
 
-    it("다음 턴은 채널의 상태를 다시 싣지 않는다", () =>
+    it("다음 턴은 채널의 상태를 다시 담지 않는다", () =>
     {
         const text = composeChannelBriefing(input({ from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } })).text;
 
@@ -99,7 +99,7 @@ describe("받은 말과 답이 설 곳", () =>
 
 describe("끝난 스레드의 알림", () =>
 {
-    it("알림마다 그 스레드로 가는 한 줄 · 결과 · 마지막 답(실패면 이유)을 싣고, 사람이 완료로 끝냈으면 그 사람을 적으며, 알림으로 실행한 턴의 답은 어느 스레드에도 서지 않는다고 적는다", () =>
+    it("알림마다 그 스레드로 가는 한 줄 · 결과 · 마지막 답(실패면 이유)을 담고, 사람이 완료로 끝냈으면 그 사람을 적으며, 알림으로 실행한 턴의 답은 어느 스레드에도 서지 않는다고 적는다", () =>
     {
         const text = composeChannelBriefing(input({ notes })).text;
 
@@ -110,7 +110,7 @@ describe("끝난 스레드의 알림", () =>
         expect(text).toContain("- 15:12 [로고](/teams/t1?thread=m4) · 디자이너\n  - 결과: 시안을 올렸어요\n  - 실패: 이 말의 녹화가 없어요.");
     });
 
-    it("받은 말과 알림이 함께 오면 둘 다 싣고, 답은 받은 말의 스레드에 선다", () =>
+    it("받은 말과 알림이 함께 오면 둘 다 담고, 답은 받은 말의 스레드에 선다", () =>
     {
         const text = composeChannelBriefing(input({ notes, from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } })).text;
 
@@ -135,7 +135,7 @@ describe("이 채널 공간에 공유받은 파일", () =>
 {
     const shared = [{ path: "시안/D.md", space: "team:design", owner: "디자인", access: "edit" as const, updatedAt: "2026-11-05T04:00:00.000Z" }];
 
-    it("채널의 상태를 다시 싣는 턴에는 메모리 뒤에 공유받은 파일을 주인 공간과 권한과 함께 싣고, 다음 턴에는 싣지 않는다", () =>
+    it("채널의 상태를 다시 담는 턴에는 메모리 뒤에 공유받은 파일을 주인 공간과 권한과 함께 담고, 다음 턴에는 담지 않는다", () =>
     {
         const text = composeChannelBriefing(input({ refresh: "first", sharedFiles: shared })).text;
         const order = ["## 메모리", "## 이 채널 공간에 공유받은 파일", "- 시안/D.md · 주인 디자인(space=team:design) · 고치기", "## 할 일"].map((mark) => text.indexOf(mark));
@@ -158,7 +158,7 @@ describe("이 채널 공간에 공유받은 파일", () =>
 
 describe("채널의 메모리를 고치는 때", () =>
 {
-    it("턴마다 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었을 때 메모리 도구로 그 채널의 MEMORY.md 를 고치라고 한 줄 싣는다", () =>
+    it("턴마다 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었을 때 메모리 도구로 그 채널의 MEMORY.md 를 고치라고 한 줄 담는다", () =>
     {
         const texts = [input({ refresh: "first" }), input({ notes }), input({ from: { kind: "person", name: "민지" } })].map((each) => composeChannelBriefing(each).text);
 

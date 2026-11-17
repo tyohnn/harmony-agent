@@ -8,7 +8,7 @@ export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFil
  * 메모리 DB 의 조직 드라이브(10단계). 공간 · 지금 파일 · 쌓인 버전을 따로 둔다.
  *
  * ⚠ 버전 번호는 그 경로에 쌓인 버전의 수다. 삭제한 것도 버전 하나라서 삭제한 파일을 다시 쓰면 번호가 이어진다.
- * ⚠ 바이트는 들지 않고 그 자리(`stored`)만 든다. 옮기기 전의 버전(`inline`)은 지난 파일 DB 에서 읽어 들인 것뿐이다(`file-store.ts`).
+ * ⚠ 바이트는 들지 않고 그 위치(`stored`)만 든다. 옮기기 전의 버전(`inline`)은 지난 파일 DB 에서 읽어 들인 것뿐이다(`file-store.ts`).
  */
 export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =>
 {

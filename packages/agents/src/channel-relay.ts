@@ -3,8 +3,8 @@
  * 코디네이터에게 말을 보낸다(`coordinator.send`). 사람이 끼지 않은 채 그 말이 오가는 턴은 사람의 메시지 하나 뒤에 세 번까지다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것」).
  *
- * ⚠ **사슬은 전한 말에 실려 다닌다.** 전한 말의 꼬리표(`@os-playground/session` 의 `Relay`)에 처음 턴의 번호(`origin`)와 몇 번째로
- *    전한 말인지(`hops`)를 싣는다. 그 말로 시작한 턴이 다시 전하면 하나를 더한다. 그래서 DB 를 거슬러 세지 않아도 된다.
+ * ⚠ **사슬은 전한 말에 담겨 다닌다.** 전한 말의 태그(`@os-playground/session` 의 `Relay`)에 처음 턴의 번호(`origin`)와 몇 번째로
+ *    전한 말인지(`hops`)를 담는다. 그 말로 시작한 턴이 다시 전하면 하나를 더한다. 그래서 DB 를 거슬러 세지 않아도 된다.
  * ⚠ **전한 말로 시작하지 않은 턴은 새 사슬을 세운다.** 사람의 메시지 · 일정 · 웹훅 · 스레드 끝 알림이 연 턴이 그렇다. 사람이 스레드에 한마디
  *    하면 그 뒤로 다시 세 번까지 전할 수 있다.
  * ⚠ **보낸 수가 아니라 깊이를 센다.** 코디네이터가 한 턴에서 스레드 셋에 나눠 보내도 셋 모두 같은 횟수다. 일을 나눠 맡기는 것이
@@ -25,7 +25,7 @@ export const RELAY_LIMIT = 3;
 export const turnRef = (sessionId: string, turnIndex: number): string => `${sessionId}#${turnIndex}`;
 
 /**
- * 지금 턴이 선 사슬. 턴을 연 말에 꼬리표가 있으면 그 사슬을 잇고, 없으면(사람의 메시지 · 시계 · 웹훅) 이 턴(`ref`)에서 새로 선다.
+ * 지금 턴이 선 사슬. 턴을 연 말에 태그가 있으면 그 사슬을 잇고, 없으면(사람의 메시지 · 시계 · 웹훅) 이 턴(`ref`)에서 새로 선다.
  */
 export const chainOf = (opening: { readonly relay?: RelayChain } | undefined, ref: string): RelayChain =>
     opening?.relay === undefined ? { origin: ref, hops: 0 } : { origin: opening.relay.origin, hops: opening.relay.hops };

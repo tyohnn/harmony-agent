@@ -51,7 +51,7 @@ export interface MarketplaceStore
     saveConnector(connector: NewConnector): Promise<ConnectorSave>;
     getConnector(id: string): Promise<Connector | undefined>;
     connectorBySlug(slug: string): Promise<Connector | undefined>;
-    /** 정준 주소가 같은 커넥터. 끝의 슬래시와 호스트의 대소문자는 견주지 않는다 */
+    /** 정준 주소가 같은 커넥터. 끝의 슬래시와 호스트의 대소문자는 비교하지 않는다 */
     connectorByUrl(url: string): Promise<Connector | undefined>;
     /** 커넥터들. 주인으로 좁히고 슬러그의 바이트 차례다 */
     listConnectors(filter?: { readonly owner?: ConnectorOwner }): Promise<ReadonlyArray<Connector>>;
@@ -63,14 +63,14 @@ export interface MarketplaceStore
     /** 마지막 스캔. 같은 때면 나중에 덧붙인 것이다 */
     latestConnectorScan(connectorId: string): Promise<ConnectorScan | undefined>;
 
-    /** 앱 패키지를 적는다(7c-2). 앱 번호 하나에 하나이고, 다른 묶음이 그 번호를 들고 있으면 적지 않는다. 다시 적으면 그대로 둔다 */
+    /** 앱 패키지를 적는다(7c-2). 앱 번호 하나에 하나이고, 다른 패키지가 그 번호를 들고 있으면 적지 않는다. 다시 적으면 그대로 둔다 */
     saveBundle(bundle: NewAppBundle): Promise<BundleSave>;
     getBundle(id: string): Promise<AppBundle | undefined>;
     bundleByAppId(appId: string): Promise<AppBundle | undefined>;
-    /** 프로필의 묶음. 앱 번호의 바이트 차례다 */
+    /** 프로필의 패키지. 앱 번호의 바이트 차례다 */
     listBundles(publisherId: string): Promise<ReadonlyArray<AppBundle>>;
 
-    /** 버전을 덧붙인다. 같은 묶음에 같은 해시의 버전이 있으면 적지 않고 그 버전을 돌려준다(`created: false`). 없는 묶음이면 `undefined` 다 */
+    /** 버전을 덧붙인다. 같은 패키지에 같은 해시의 버전이 있으면 적지 않고 그 버전을 돌려준다(`created: false`). 없는 패키지면 `undefined` 다 */
     addVersion(version: NewAppVersion): Promise<{ readonly version: AppVersion; readonly created: boolean } | undefined>;
     getVersion(id: string): Promise<AppVersion | undefined>;
     /** 패키지의 버전들. 최근 것이 앞이다 */
@@ -82,7 +82,7 @@ export interface MarketplaceStore
     /** 리뷰 초안을 적는다. 다시 적으면 받은 칸으로 바꾼다. 없는 버전이면 `undefined` 다 */
     saveReviewDraft(draft: NewReviewDraft): Promise<ReviewDraft | undefined>;
     /**
-     * 버전을 써 보기로 설치한 조직과 그 앱 번호. ⚠ 조직을 가리지 않는 읽기다. 개발자가 최신 버전을 삭제할 때 그 버전의 써 보기 설치를 걷는 길만 쓴다
+     * 버전을 써 보기로 설치한 조직과 그 앱 번호. ⚠ 조직을 가리지 않는 읽기다. 개발자가 최신 버전을 삭제할 때 그 버전의 써 보기 설치를 없애는 경로만 쓴다
      */
     listVersionInstallations(versionId: string): Promise<ReadonlyArray<{ readonly tenantId: string; readonly appId: string }>>;
 
@@ -90,14 +90,14 @@ export interface MarketplaceStore
     saveSubmission(submission: NewAppSubmission): Promise<AppSubmission>;
     getSubmission(id: string): Promise<AppSubmission | undefined>;
     submissionOfVersion(versionId: string): Promise<AppSubmission | undefined>;
-    /** 제출들. 묶음 · 상태로 좁히고 최근 것이 앞이다 */
+    /** 제출들. 패키지 · 상태로 좁히고 최근 것이 앞이다 */
     listSubmissions(filter?: { readonly bundleId?: string; readonly statuses?: ReadonlyArray<SubmissionStatus> }): Promise<ReadonlyArray<AppSubmission>>;
     /** 심사의 이벤트를 덧붙인다. 고치거나 삭제하는 연산은 없다 */
     addReviewEvent(event: ReviewEvent): Promise<ReviewEvent>;
     /** 제출 하나의 이벤트. 덧붙인 턴이다 */
     listReviewEvents(submissionId: string): Promise<ReadonlyArray<ReviewEvent>>;
 
-    /** 스토어의 목록을 적는다(7c-4). 묶음 하나에 하나이고, 다시 적으면 처음 게시한 때는 두고 버전과 고친 때를 바꾼다 */
+    /** 스토어의 목록을 적는다(7c-4). 패키지 하나에 하나이고, 다시 적으면 처음 게시한 때는 두고 버전과 고친 때를 바꾼다 */
     saveListing(listing: NewAppListing): Promise<AppListing>;
     getListing(id: string): Promise<AppListing | undefined>;
     listingBySlug(slug: string): Promise<AppListing | undefined>;
@@ -108,16 +108,16 @@ export interface MarketplaceStore
     countListingInstalls(listingId: string): Promise<number>;
 
     /**
-     * 평가 케이스를 적는다(7d-4). 묶음의 것이고 번호마다 한 줄이다. 다시 적으면 만든 때는 둔다.
+     * 평가 케이스를 적는다(7d-4). 패키지의 것이고 번호마다 한 줄이다. 다시 적으면 만든 때는 둔다.
      */
     saveEvalCase(evalCase: NewEvalCase): Promise<EvalCase>;
-    /** 묶음의 평가 케이스. 만든 차례다 */
+    /** 패키지의 평가 케이스. 만든 차례다 */
     listEvalCases(bundleId: string): Promise<ReadonlyArray<EvalCase>>;
-    /** 묶음의 케이스 하나를 삭제한다. 다른 묶음의 번호면 삭제하지 않는다 */
+    /** 패키지의 케이스 하나를 삭제한다. 다른 패키지의 번호면 삭제하지 않는다 */
     deleteEvalCase(bundleId: string, id: string): Promise<boolean>;
     /** 평가 실행을 적는다. 번호마다 한 줄이고 다시 적으면 바꾼다(실행되는 중 → 끝남) */
     saveEvalRun(run: EvalRun): Promise<EvalRun>;
     getEvalRun(id: string): Promise<EvalRun | undefined>;
-    /** 묶음의 평가 실행. 최근에 시작한 것이 앞이다 */
+    /** 패키지의 평가 실행. 최근에 시작한 것이 앞이다 */
     listEvalRuns(bundleId: string): Promise<ReadonlyArray<EvalRun>>;
 }

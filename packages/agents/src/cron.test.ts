@@ -5,7 +5,7 @@ import { latestRunIn, parseCron, upcomingRuns, validTimezone } from "./cron";
 /**
  * 일정(cron). Managed Agents 의 예약 배포처럼 다섯 칸 POSIX cron 을 IANA 시간대의 벽시계로 맞춘다.
  *
- * ⚠ 기대값은 그날의 시차로 손으로 셈했다. 서울은 늘 UTC+9, 뉴욕은 2026-03-08 에 EDT(UTC-4)로 가고 2026-11-01 에 EST(UTC-5)로 돌아온다.
+ * ⚠ 기대값은 그날의 시차로 손으로 셈했다. 서울은 항상 UTC+9, 뉴욕은 2026-03-08 에 EDT(UTC-4)로 가고 2026-11-01 에 EST(UTC-5)로 돌아온다.
  */
 const iso = (dates: ReadonlyArray<Date>): ReadonlyArray<string> => dates.map((date) => date.toISOString());
 

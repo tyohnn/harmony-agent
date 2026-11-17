@@ -5,7 +5,7 @@ import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
 /**
- * 쓰는 자리(12b 의 쓰기 쪽). 에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다. 그 자리를 보는 사람이 모두 지금 대화를 볼 수 있어야 쓴다.
+ * 쓰는 공간(12b 의 쓰기 쪽). 에이전트는 지금 대화의 청중보다 넓은 공간에 쓰지 않는다. 그 공간을 보는 사람이 모두 지금 대화를 볼 수 있어야 쓴다.
  *
  * 명부: 민지는 기밀 팀(비공개)과 마케팅 팀(공개)의 팀원이고, 서준은 마케팅 팀의 팀원이다. 배포 카피는 두 팀의 팀원이고, 배포 그림은 디자인 팀
  * (공개)의 팀원이다.
@@ -60,7 +60,7 @@ describe("쓰는 채널은 지금 청중보다 넓지 않다", () =>
         expect(audienceCoversChannel(inSecret, vault, roster)).toBe(false);
     });
 
-    it("공개 채널의 대화와 사람 없이 실행되는 세션은 조직의 누구나 보는 자리라 어느 채널에든 쓴다", () =>
+    it("공개 채널의 대화와 사람 없이 실행되는 세션은 조직의 누구나 보는 공간이라 어느 채널에든 쓴다", () =>
     {
         expect(audienceCoversChannel(inMarketing, secret, roster)).toBe(true);
         expect(audienceCoversChannel(inMarketing, design, roster)).toBe(true);
@@ -89,7 +89,7 @@ describe("쓰는 채널은 지금 청중보다 넓지 않다", () =>
 
 describe("쓰는 드라이브 공간은 지금 청중보다 넓지 않다", () =>
 {
-    it("공용 공간은 조직의 누구나 보는 자리라 비공개 채널과 DM 의 대화는 쓰지 않고, 공개 채널의 대화와 사람 없는 세션은 쓴다", () =>
+    it("공용 공간은 조직의 누구나 보는 공간이라 비공개 채널과 DM 의 대화는 쓰지 않고, 공개 채널의 대화와 사람 없는 세션은 쓴다", () =>
     {
         expect(audienceCoversSpace(inSecret, { kind: "org" }, roster)).toBe(false);
         expect(audienceCoversSpace(dmMinji, { kind: "org" }, roster)).toBe(false);
@@ -116,7 +116,7 @@ describe("쓰는 드라이브 공간은 지금 청중보다 넓지 않다", () =
     });
 });
 
-describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻는다(2026-11-06)", () =>
+describe("DM 에서 더 넓은 공간에 쓰기는 DM 을 연 사람에게 묻는다(2026-11-06)", () =>
 {
     const dmSeojun: Audience = { kind: "person", userId: ID.seojun };
 
@@ -142,7 +142,7 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
         expect(channelWriteVerdict(dmMinji, { kind: "team", teamId: "gone" }, roster)).toBe("wider");
     });
 
-    it("비공개 채널의 대화는 더 넓은 자리에 쓰려 해도 묻지 않고 거절한다", () =>
+    it("비공개 채널의 대화는 더 넓은 공간에 쓰려 해도 묻지 않고 거절한다", () =>
     {
         expect(spaceWriteVerdict(inSecret, { kind: "team", teamId: "marketing" }, roster)).toBe("wider");
         expect(spaceWriteVerdict(inSecret, { kind: "org" }, roster)).toBe("wider");
@@ -150,7 +150,7 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
         expect(channelWriteVerdict(inSecret, vault, roster)).toBe("wider");
     });
 
-    it("지금 청중 안의 자리는 묻지 않고 쓴다", () =>
+    it("지금 청중 안의 공간은 묻지 않고 쓴다", () =>
     {
         expect(spaceWriteVerdict(inSecret, { kind: "team", teamId: "secret" }, roster)).toBe("covered");
         expect(channelWriteVerdict(inMarketing, secret, roster)).toBe("covered");

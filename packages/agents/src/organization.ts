@@ -38,7 +38,7 @@ export type InvitationStatus = "pending" | "accepted" | "revoked" | "expired";
 
 export type OrganizationName = { readonly kind: "ok"; readonly name: string } | { readonly kind: "empty" } | { readonly kind: "too-long"; readonly limit: number };
 
-/** 조직 이름. 앞뒤 빈칸을 걷고 1자에서 40자까지다 */
+/** 조직 이름. 앞뒤 빈칸을 없애고 1자에서 40자까지다 */
 export const organizationName = (given: string): OrganizationName =>
 {
     const name = given.trim();
@@ -132,7 +132,7 @@ export type AcceptVerdict =
 /**
  * 초대를 받아도 되는가. 기다리는 초대를 그 이메일의 사람이 받을 때만 들인다. `members` 는 초대한 조직의 명부다.
  *
- * ⚠ 이메일을 모르는 사람(어댑터가 이메일을 주지 않은 세션)은 받지 못한다. 링크만으로 들어오는 길을 열지 않는다.
+ * ⚠ 이메일을 모르는 사람(어댑터가 이메일을 주지 않은 세션)은 받지 못한다. 링크만으로 들어오는 경로를 열지 않는다.
  */
 export const acceptVerdict = (
     invitation: Invitation | undefined,

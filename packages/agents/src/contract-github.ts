@@ -4,7 +4,7 @@ import type { GithubInstallation } from "./github-installation";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 조직의 깃허브 앱 설치(2026-11-08). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 조직의 깃허브 앱 설치(2026-11-08). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ DB 는 줄을 적고 읽기만 한다. 누가 설치를 붙일 수 있는지(조직 소유자)와 그 설치에 닿는지 되묻는 일은 커널이 한다.
  */

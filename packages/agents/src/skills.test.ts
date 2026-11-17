@@ -4,18 +4,18 @@ import { skillFilter } from "./skills";
 
 /**
  * 정의의 스킬을 SDK 의 스킬 필터(`Options.skills`)로 옮기는 규칙이다.
- * `loaded` 는 이 턴에 플러그인으로 실린 설치한 앱의 스킬 이름(`<앱 번호>:<스킬 이름>`)이다.
+ * `loaded` 는 이 턴에 플러그인으로 로드된 설치한 앱의 스킬 이름(`<앱 번호>:<스킬 이름>`)이다.
  */
 describe("정의의 스킬을 SDK 의 스킬 필터로 옮기기", () =>
 {
     const loaded = ["sample-todo:tidy", "sample-todo:triage", "notes:summarize"];
 
-    it("정의에 스킬이 없으면 필터를 두지 않아 설치한 앱의 스킬이 모두 실린다", () =>
+    it("정의에 스킬이 없으면 필터를 두지 않아 설치한 앱의 스킬이 모두 로드된다", () =>
     {
         expect(skillFilter([], loaded)).toEqual({ dropped: [] });
     });
 
-    it("custom 스킬은 설치한 앱의 스킬을 <앱 번호>:<스킬 이름> 으로 가리키고, 그 이름 그대로 필터에 싣는다", () =>
+    it("custom 스킬은 설치한 앱의 스킬을 <앱 번호>:<스킬 이름> 으로 가리키고, 그 이름 그대로 필터에 담는다", () =>
     {
         expect(skillFilter([{ type: "custom", skill_id: "sample-todo:tidy" }], loaded)).toEqual({ skills: ["sample-todo:tidy"], dropped: [] });
     });
@@ -52,7 +52,7 @@ describe("정의의 스킬을 SDK 의 스킬 필터로 옮기기", () =>
         expect(skillFilter([{ type: "custom", skill_id: "linear:triage" }], loaded).skills).toEqual([]);
     });
 
-    it("같은 이름은 한 번만 싣고, 앞뒤 빈칸은 걷는다", () =>
+    it("같은 이름은 한 번만 담고, 앞뒤 빈칸은 없앤다", () =>
     {
         expect(skillFilter([{ type: "anthropic", skill_id: " pdf " }, { type: "anthropic", skill_id: "pdf" }, { type: "custom", skill_id: "sample-todo:tidy", version: "1.0.0" }], loaded).skills).toEqual(["pdf", "sample-todo:tidy"]);
     });

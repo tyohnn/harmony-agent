@@ -7,7 +7,7 @@ import { effectiveStatus, hiddenStatus, type MemoryMeta, type MemoryStatus } fro
  * ⚠ 모두 순수 함수다. 커널이 DB 의 목록(경로 · meta · 고친 때)과 필요하면 본문을 읽어 넘긴다.
  */
 
-/** 프롬프트에 실리는 메모리 파일의 상한. Living Brain 의 프롬프트 인덱스(어림 40개)를 따랐다 */
+/** 프롬프트에 담기는 메모리 파일의 상한. Living Brain 의 프롬프트 인덱스(추정 40개)를 따랐다 */
 export const PROMPT_INDEX_LIMIT = 40;
 
 /** 목록의 한 줄. DB 의 드라이브 줄에서 선택한다 */
@@ -28,8 +28,8 @@ const RANK: Readonly<Record<MemoryStatus, number>> = { active: 0, contested: 1, 
 const lastTouched = (file: IndexedFile): number => Math.max(Date.parse(file.meta?.lastReferencedAt ?? "") || 0, Date.parse(file.updatedAt) || 0);
 
 /**
- * 프롬프트에 실을 턴. 고정한 것이 맨 앞이고, 그다음 상태(지금 · 충돌 · 낡음) 턴, 같은 상태 안에서는 최근에 읽거나 고친 것이 먼저다.
- * 폐기 · 보관한 것은 싣지 않는다. 상한(`limit`)을 넘는 것은 `dropped` 로 센다.
+ * 프롬프트에 담을 턴. 고정한 것이 맨 앞이고, 그다음 상태(지금 · 충돌 · 낡음) 턴, 같은 상태 안에서는 최근에 읽거나 고친 것이 먼저다.
+ * 폐기 · 보관한 것은 담지 않는다. 상한(`limit`)을 넘는 것은 `dropped` 로 센다.
  */
 export const promptIndex = (files: ReadonlyArray<IndexedFile>, now: Date, limit: number = PROMPT_INDEX_LIMIT): { readonly shown: ReadonlyArray<IndexedEntry>; readonly dropped: number; readonly hidden: number } =>
 {
@@ -56,7 +56,7 @@ const linkTargets = (file: IndexedFile, name: string): boolean =>
     return base.toLowerCase() === wanted || file.meta?.name?.toLowerCase() === wanted || file.path.toLowerCase() === `memory/${wanted}.md`;
 };
 
-/** 건강도의 제안 하나. 화면이 그 종류로 글을 선택한다 */
+/** 건강도의 제안 하나. 화면이 그 종류로 문구를 선택한다 */
 export type HealthIssue =
     | { readonly kind: "no_index" }
     | { readonly kind: "contested"; readonly paths: ReadonlyArray<string> }
@@ -137,7 +137,7 @@ export const memoryHealth = (input: { readonly index?: string; readonly files: R
     return { score: Math.max(0, Math.min(100, score)), files: shown.length, issues };
 };
 
-/** 검색할 문서 하나. 커널이 읽을 수 있는 자리의 메모리 파일을 읽어 넘긴다 */
+/** 검색할 문서 하나. 커널이 읽을 수 있는 위치의 메모리 파일을 읽어 넘긴다 */
 export interface SearchDocument
 {
     readonly path: string;
@@ -149,7 +149,7 @@ export interface SearchHit
 {
     readonly path: string;
     readonly score: number;
-    /** 처음 걸린 줄(앞뒤를 걷고 200자까지) */
+    /** 처음 걸린 줄(앞뒤를 없애고 200자까지) */
     readonly line: string;
 }
 
@@ -177,7 +177,7 @@ export const searchMemory = (documents: ReadonlyArray<SearchDocument>, query: st
         {
             const name = (document.meta?.name ?? "").toLowerCase();
             const description = (document.meta?.description ?? "").toLowerCase();
-            // ⚠ frontmatter 는 이름 · 설명으로 이미 쟀다. 본문과 걸린 줄은 그 뒤에서 찾는다
+            // ⚠ frontmatter 는 이름 · 설명으로 이미 확인했다. 본문과 걸린 줄은 그 뒤에서 찾는다
             const text = document.content.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
             const body = text.toLowerCase();
             const score = terms.reduce((sum, term) => sum + (name.includes(term) ? 3 : 0) + (description.includes(term) ? 2 : 0) + Math.min(count(body, term), 5), 0);

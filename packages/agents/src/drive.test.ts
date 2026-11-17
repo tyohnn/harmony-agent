@@ -75,7 +75,7 @@ describe("드라이브 공간의 판정", () =>
         }
     });
 
-    it("공용 공간은 조직의 사람과 에이전트가 모두 읽고, 쓰는 것은 사람뿐이다. 모든 에이전트가 읽는 자리라 하나가 쓰면 모두에게 번진다", () =>
+    it("공용 공간은 조직의 사람과 에이전트가 모두 읽고, 쓰는 것은 사람뿐이다. 모든 에이전트가 읽는 공간이라 하나가 쓰면 모두에게 번진다", () =>
     {
         expect(canRead(roster, user("하린"), org)).toBe(true);
         expect(canRead(roster, agent("조사"), org)).toBe(true);
@@ -183,7 +183,7 @@ describe("채널의 공개 여부와 공간(12b)", () =>
 
 describe("읽을 수 있는 공간", () =>
 {
-    it("공용 · 팀 · 프로젝트 차례로 읽을 수 있는 공간만 싣고, 공간마다 쓸 수 있는지를 함께 답한다", () =>
+    it("공용 · 팀 · 프로젝트 차례로 읽을 수 있는 공간만 담고, 공간마다 쓸 수 있는지를 함께 답한다", () =>
     {
         expect(readableSpaces(roster, agent("카피"))).toEqual([
             { scope: org, writable: false },
@@ -193,7 +193,7 @@ describe("읽을 수 있는 공간", () =>
         expect(readableSpaces(roster, agent("마케팅팀장")).map((space) => space.writable)).toEqual([false, true, true]);
     });
 
-    it("다른 팀의 공간과 참여하지 않은 프로젝트는 싣지 않고, 조직 밖의 이에게는 빈 목록이다", () =>
+    it("다른 팀의 공간과 참여하지 않은 프로젝트는 담지 않고, 조직 밖의 이에게는 빈 목록이다", () =>
     {
         expect(readableSpaces(roster, agent("조사")).map((space) => space.scope)).toEqual([org, researchSpace, campaignSpace]);
         expect(readableSpaces(roster, agent("남"))).toEqual([]);
@@ -210,7 +210,7 @@ describe("드라이브 파일", () =>
         expect(validDrivePath("a//b.md")).toBe(false);
     });
 
-    it("파일 하나는 4MB 까지다. 바이트는 바이트 저장소에 두고, 창의 서버 함수가 받는 본문(4.5MB) 안에 든다", () =>
+    it("파일 하나는 4MB 까지다. 바이트는 바이트 저장소에 두고, 셸의 서버 함수가 받는 본문(4.5MB) 안에 든다", () =>
     {
         expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3)))).toBe(true);
         expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3) + 1))).toBe(false);
@@ -221,7 +221,7 @@ describe("버전의 몸", () =>
 {
     const stored = (sha256: string, mediaType: string = "text/markdown"): DriveBody => ({ kind: "stored", blob: { key: "k", size: 3, sha256, mediaType } });
 
-    it("옮긴 몸은 바이트의 자리에서, 옮기기 전의 몸은 글에서 크기와 형식을 읽는다", () =>
+    it("옮긴 몸은 바이트의 위치에서, 옮기기 전의 몸은 텍스트에서 크기와 형식을 읽는다", () =>
     {
         expect(bodySize(stored("a"))).toBe(3);
         expect(bodySize({ kind: "inline", text: "가" })).toBe(3);

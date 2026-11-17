@@ -7,7 +7,7 @@ import type { ToggleStore } from "./store-toggles";
  */
 const keyOf = (tenantId: string, seat: string, item: ToggleItem): string => JSON.stringify([tenantId, seat, item.kind, item.id]);
 
-/** 글자의 부호 턴이다. Postgres 의 `collate "C"` 와 같게 견준다 */
+/** 글자의 부호 턴이다. Postgres 의 `collate "C"` 와 같게 비교한다 */
 const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const ordered = (a: ToggleItem, b: ToggleItem): number => byCode(a.kind, b.kind) || byCode(a.id, b.id);

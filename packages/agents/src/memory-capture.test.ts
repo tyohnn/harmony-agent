@@ -15,7 +15,7 @@ import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
 /**
- * 메모리의 날것(capture)과 정리기가 쓸 수 있는 자리(2026-11-06). 정리기는 날것의 청중이 덮는 자리에만 쓴다. 비공개 채널 · DM 의 날것은 조직 공개인
+ * 메모리의 날것(capture)과 정리기가 쓸 수 있는 위치(2026-11-06). 정리기는 날것의 청중이 덮는 위치에만 쓴다. 비공개 채널 · DM 의 날것은 조직 공개인
  * 에이전트 공간에 오르지 않는다. 이 판정이 정리기의 청중 규칙의 정본이다.
  *
  * 명부: 카피는 마케팅(공개) · 비밀(비공개) 팀의 팀원이다. 캠페인 프로젝트(공개)에 마케팅이 참여하고, 기밀 프로젝트(비공개)에는 비밀 팀이 참여한다.
@@ -86,19 +86,19 @@ describe("메모리의 날것", () =>
     });
 });
 
-describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", () =>
+describe("정리기가 쓰는 위치는 날것의 청중이 덮는 위치다", () =>
 {
-    it("공개 프로젝트 채널의 날것은 프로젝트 → 참여한 팀 자리에 쓰고 에이전트 공간에는 쓰지 않는다", () =>
+    it("공개 프로젝트 채널의 날것은 프로젝트 → 참여한 팀 위치에 쓰고 에이전트 공간에는 쓰지 않는다", () =>
     {
         expect(roots({ kind: "channel", channel: { kind: "project", projectId: "campaign" } })).toEqual(["/memories/project", "/memories/team/마케팅"]);
     });
 
-    it("비공개 팀 채널의 날것은 그 팀 자리에만 쓰고 에이전트 공간(조직 공개)에 올리지 않는다", () =>
+    it("비공개 팀 채널의 날것은 그 팀 위치에만 쓰고 에이전트 공간(조직 공개)에 올리지 않는다", () =>
     {
         expect(roots({ kind: "channel", channel: { kind: "team", teamId: "secret" } })).toEqual(["/memories/team/비밀"]);
     });
 
-    it("비공개 프로젝트의 날것은 그 프로젝트 자리에만 쓴다. 참여한 팀의 자리도 넓을 수 있어 쓰지 않는다", () =>
+    it("비공개 프로젝트의 날것은 그 프로젝트 위치에만 쓴다. 참여한 팀의 위치도 넓을 수 있어 쓰지 않는다", () =>
     {
         expect(roots({ kind: "channel", channel: { kind: "project", projectId: "hush" } })).toEqual(["/memories/project"]);
     });
@@ -110,12 +110,12 @@ describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", (
         expect(places.map((place) => place.space)).toEqual([{ kind: "dm", instanceId: "카피", userId: "민지" }]);
     });
 
-    it("사람 없이 실행된 실행의 날것은 쓸 자리가 없다. 정리기는 에이전트 공간에 쓰지 않는다", () =>
+    it("사람 없이 실행된 실행의 날것은 쓸 위치가 없다. 정리기는 에이전트 공간에 쓰지 않는다", () =>
     {
         expect(roots({ kind: "org" })).toEqual([]);
     });
 
-    it("조직에서 빠진 배포 · 사람의 날것은 쓸 자리가 없다", () =>
+    it("조직에서 빠진 배포 · 사람의 날것은 쓸 위치가 없다", () =>
     {
         expect(roots({ kind: "org" }, { instanceId: "삭제한배포" })).toEqual([]);
         expect(roots({ kind: "person", userId: "떠난사람" })).toEqual([]);
@@ -162,7 +162,7 @@ describe("정리기의 드라이브 판정", () =>
         expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/minji.md")).toBe(false);
     });
 
-    it("팀 · 프로젝트의 MEMORY.md 와 모든 자리의 PROFILE.md 는 읽기만 한다. DM 의 MEMORY.md 는 다듬는다", () =>
+    it("팀 · 프로젝트의 MEMORY.md 와 모든 위치의 PROFILE.md 는 읽기만 한다. DM 의 MEMORY.md 는 다듬는다", () =>
     {
         const compiler = { instanceId: "카피", audience: publicTeam };
 

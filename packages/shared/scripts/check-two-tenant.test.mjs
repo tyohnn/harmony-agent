@@ -95,7 +95,7 @@ describe("scenesIn", () =>
     it("「두 조직: 」로 시작하는 이름에 적힌 포트.메서드를 모두 모은다", () =>
     {
         const scenes = scenesIn(`
-            it.effect("두 조직: InvoiceStore.listByCompany · InvoiceStore.listByCompanies 는 남의 장을 싣지 않는다", () => x);
+            it.effect("두 조직: InvoiceStore.listByCompany · InvoiceStore.listByCompanies 는 남의 장을 담지 않는다", () => x);
             it("InvoiceStore.listByMonth 는 그 달만 낸다", () => x);
         `);
 
@@ -105,13 +105,13 @@ describe("scenesIn", () =>
 
 describe("scenesIn 이 장면으로 치지 않는 것", () =>
 {
-    it("건너뛴 테스트 · 주석 · 이름 머리 뒤에 나오는 메서드는 장면이 아니다", () =>
+    it("건너뛴 테스트 · 주석 · 이름 헤더 뒤에 나오는 메서드는 장면이 아니다", () =>
     {
         const scenes = scenesIn(`
             it.skip("두 조직: A.skipped 는 …", () => x);
             it.todo("두 조직: A.todo 는 …");
             // "두 조직: A.comment 는 …"
-            it.effect("두 조직: A.list 는 B.create 로 세운 행을 싣지 않는다", () => x);
+            it.effect("두 조직: A.list 는 B.create 로 세운 행을 담지 않는다", () => x);
         `);
 
         assert.deepEqual([...scenes], ["A.list"]);

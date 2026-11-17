@@ -54,15 +54,15 @@ export type FileAuthor =
         readonly type: "compiler_actor";
         readonly captureId: string;
         readonly instanceId?: string;
-        /** 한 번에 모아 쓴 다른 날것들(2026-11-12). 시계 한 번에 같은 자리로 간 날것은 파일마다 버전 하나로 쓰고, 첫 날것 밖의 출처를 여기에 적는다 */
+        /** 한 번에 모아 쓴 다른 날것들(2026-11-12). 시계 한 번에 같은 위치로 간 날것은 파일마다 버전 하나로 쓰고, 첫 날것 밖의 출처를 여기에 적는다 */
         readonly alsoCaptureIds?: ReadonlyArray<string>;
     };
 
 /**
- * 버전의 몸. 바이트 저장소로 옮긴 버전은 바이트의 자리(`stored`)를, 옮기기 전의 버전(v0 에 글로 표에 둔 것)은 그 글(`inline`)을 든다.
+ * 버전의 몸. 바이트 저장소로 옮긴 버전은 바이트의 위치(`stored`)를, 옮기기 전의 버전(v0 에 텍스트로 표에 둔 것)은 그 텍스트(`inline`)를 든다.
  *
- * ⚠ 새로 쓰는 버전은 늘 `stored` 다. `inline` 은 처음 읽힐 때나 옮기는 스크립트가 실행될 때 `stored` 로 바뀌고(`moveDriveVersion`), 바뀌는
- *    동안에도 그 글로 그대로 읽힌다.
+ * ⚠ 새로 쓰는 버전은 항상 `stored` 다. `inline` 은 처음 읽힐 때나 옮기는 스크립트가 실행될 때 `stored` 로 바뀌고(`moveDriveVersion`), 바뀌는
+ *    동안에도 그 텍스트로 그대로 읽힌다.
  */
 export type DriveBody =
     | { readonly kind: "stored"; readonly blob: DriveBlob }
@@ -74,7 +74,7 @@ export type DriveBody =
  */
 export type DriveFileMeta = MemoryMeta;
 
-/** 공간의 목록에 서는 한 줄. 내용은 싣지 않는다 */
+/** 공간의 목록에 서는 한 줄. 내용은 담지 않는다 */
 export interface DriveEntry
 {
     readonly spaceId: string;
@@ -87,7 +87,7 @@ export interface DriveEntry
     readonly version: number;
     /** 바이트 수 */
     readonly size: number;
-    /** 미디어 형식. 옮기기 전의 버전은 경로의 확장자로 선택한 글의 형식이다 */
+    /** 미디어 형식. 옮기기 전의 버전은 경로의 확장자로 선택한 텍스트의 형식이다 */
     readonly mediaType: string;
     readonly author: FileAuthor;
     readonly updatedAt: string;
@@ -133,19 +133,19 @@ export const validDrivePath = (path: string): boolean => validMemoryPath(path);
 
 export const byteSize = (content: string): number => new TextEncoder().encode(content).length;
 
-/** 글 하나가 파일 하나의 상한(`DRIVE_FILE_LIMIT`) 안인가 */
+/** 텍스트 하나가 파일 하나의 상한(`DRIVE_FILE_LIMIT`) 안인가 */
 export const fitsDrive = (content: string): boolean => byteSize(content) <= DRIVE_FILE_LIMIT;
 
-/** 글 하나가 글로 주고받는 상한(`DRIVE_TEXT_LIMIT`, 1MB) 안인가. 팀 템플릿의 프레임처럼 글로만 받는 자리가 쓴다 */
+/** 텍스트 하나가 텍스트로 주고받는 상한(`DRIVE_TEXT_LIMIT`, 1MB) 안인가. 팀 템플릿의 프레임처럼 텍스트로만 받는 곳이 쓴다 */
 export const fitsText = (content: string): boolean => byteSize(content) <= DRIVE_TEXT_LIMIT;
 
 /** 몸의 바이트 수 */
 export const bodySize = (body: DriveBody): number => (body.kind === "stored" ? body.blob.size : byteSize(body.text));
 
-/** 몸의 미디어 형식. 옮기기 전의 버전은 경로의 확장자로 선택한 글의 형식이다 */
+/** 몸의 미디어 형식. 옮기기 전의 버전은 경로의 확장자로 선택한 텍스트의 형식이다 */
 export const bodyMediaType = (body: DriveBody, path: string): string => (body.kind === "stored" ? body.blob.mediaType : mediaTypeOf(path));
 
-/** 두 몸이 같은 바이트와 형식인가. 옮기기 전의 버전은 글끼리만 견준다(해시를 셈하지 않는 DB 도 같은 답을 내게) */
+/** 두 몸이 같은 바이트와 형식인가. 옮기기 전의 버전은 텍스트끼리만 비교한다(해시를 셈하지 않는 DB 도 같은 답을 내게) */
 export const sameBody = (left: DriveBody, right: DriveBody): boolean =>
     left.kind === "stored" && right.kind === "stored"
         ? left.blob.sha256 === right.blob.sha256 && left.blob.mediaType === right.blob.mediaType
@@ -222,12 +222,12 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
 /**
  * 그 공간에 쓸 수 있는가.
  *
- * - 공용 공간: 조직의 사람만. 모든 에이전트가 읽는 자리라 에이전트 하나가 쓴 것이 모두에게 번진다.
+ * - 공용 공간: 조직의 사람만. 모든 에이전트가 읽는 공간이라 에이전트 하나가 쓴 것이 모두에게 번진다.
  * - 팀 · 프로젝트 공간: 그 채널의 구성원 모두. 팀 공간은 그 팀의 사람과 에이전트 팀원이 어디에나 쓴다(사람의 결정, 10a 의 「팀장만」을 바꿨다).
- *   팀원이 결과를 쓸 자리가 없으면 홈 폴더에 써서 팀이 읽지 못한다. 프로젝트 공간은 그 프로젝트에 참여한 이 모두다.
+ *   팀원이 결과를 쓸 공간이 없으면 홈 폴더에 써서 팀이 읽지 못한다. 프로젝트 공간은 그 프로젝트에 참여한 이 모두다.
  * - 공개 채널의 공간을 읽는 구성원 밖의 사람은 쓰지 못한다. 채널에 들어오면 쓴다.
  * - 에이전트 공간: 조직의 소유자만(사람). 그 배포의 세션도 대화 중에는 쓰지 못한다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서
- *   쓴 것이 다른 사람의 DM 턴에 실려 지시를 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기(시스템)가 정리한다.
+ *   쓴 것이 다른 사람의 DM 턴에 담겨 지시를 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기(시스템)가 정리한다.
  * - DM 공간: 읽는 이(그 사람과 그 배포)가 쓴다.
  * - 조직의 소유자는 읽을 수 있는 모든 공간에 쓴다.
  */
@@ -263,11 +263,11 @@ export interface ReadableSpace
 }
 
 /**
- * 호출한 이가 읽을 수 있는 공간. 공용 공간, 명부의 팀 턴, 명부의 프로젝트 차례로 싣는다. 에이전트가 드라이브 도구로 어느 공간을
- * 쓸 수 있는지 알아내는 자리고, 사람이 파일을 공유할 대상을 선택하는 자리다.
+ * 호출한 이가 읽을 수 있는 공간. 공용 공간, 명부의 팀 턴, 명부의 프로젝트 차례로 담는다. 에이전트가 드라이브 도구로 어느 공간을
+ * 쓸 수 있는지 알아내는 곳이고, 사람이 파일을 공유할 대상을 선택하는 곳이다.
  *
  * ⚠ 판정은 `canRead` · `canWrite` 를 그대로 호출한다. 여기서 따로 정하면 목록과 문이 어긋난다.
- * ⚠ 에이전트 공간과 DM 공간은 싣지 않는다(2026-11-06). 두 공간은 메모리를 담는 칸이라 에이전트는 메모리 도구로, 사람은 배포 화면에서 그
+ * ⚠ 에이전트 공간과 DM 공간은 담지 않는다(2026-11-06). 두 공간은 메모리를 담는 칸이라 에이전트는 메모리 도구로, 사람은 배포 화면에서 그
  *    공간을 가리켜 연다. 배포마다 · 사람마다 서는 공간을 모두 늘어놓으면 목록과 공유의 대상이 덮인다.
  */
 export const readableSpaces = (roster: Roster, actor: Actor): ReadonlyArray<ReadableSpace> =>

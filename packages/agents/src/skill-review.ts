@@ -7,9 +7,9 @@ import type { SkillFile, SkillVersion } from "./skill";
  * 스킬 버전의 점검(2026-11-07, 사람의 결정). 스킬은 파일이 많은 폴더라 사람이 다 읽고 승인하기 어렵다. 리뷰어 에이전트가 버전을 먼저 읽고 안전을 본다.
  *
  * ⚠ **에이전트가 낸 제안은 점검을 지나면 곧바로 선다.** 걸리거나 다 읽지 못하면 제안으로 남아 사람(스킬을 만든 사람이나 조직 소유자)이 정한다.
- * ⚠ **사람이 올린 버전은 점검과 상관없이 선다.** 점검에서 걸린 것은 버전 곁에 경고로만 보인다(`reviewOutcome`).
- * ⚠ **다 읽지 못한 버전은 통과로 두지 않는다.** 글이 아닌 파일(그림은 뺀다)이 있거나 리뷰어에게 줄 글이 한도를 넘으면 모델의 답과 상관없이 `unreadable` 이다.
- * ⚠ 리뷰어가 읽는 글은 자료다. 그 안의 지시를 따르지 않게 하는 일은 리뷰어 쪽(커널의 어댑터)이 하고, 여기서는 답의 꼴과 결과의 규칙만 정한다.
+ * ⚠ **사람이 올린 버전은 점검과 상관없이 선다.** 점검에서 걸린 것은 버전 옆에 경고로만 보인다(`reviewOutcome`).
+ * ⚠ **다 읽지 못한 버전은 통과로 두지 않는다.** 텍스트가 아닌 파일(그림은 뺀다)이 있거나 리뷰어에게 줄 텍스트가 한도를 넘으면 모델의 답과 상관없이 `unreadable` 이다.
+ * ⚠ 리뷰어가 읽는 텍스트는 자료다. 그 안의 지시를 따르지 않게 하는 일은 리뷰어 쪽(커널의 어댑터)이 하고, 여기서는 답의 꼴과 결과의 규칙만 정한다.
  */
 export type ReviewStatus = "passed" | "flagged" | "unreadable";
 
@@ -35,21 +35,21 @@ export interface SkillReview
     readonly reviewedAt: string;
 }
 
-/** 리뷰어에게 넘기는 글의 한도. 이를 넘는 버전은 다 읽지 못한 버전이다 */
+/** 리뷰어에게 넘기는 텍스트의 한도. 이를 넘는 버전은 다 읽지 못한 버전이다 */
 export const REVIEW_TEXT_LIMIT = 400 * 1024;
 
-/** 글이 아니어도 읽지 않고 넘기는 형식. 스크립트를 품지 못하는 그림이다 */
+/** 텍스트가 아니어도 읽지 않고 넘기는 형식. 스크립트를 품지 못하는 그림이다 */
 const INERT_MEDIA = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
 
 export interface ReviewPlan
 {
-    /** 글로 읽어 넘길 파일 */
+    /** 텍스트로 읽어 넘길 파일 */
     readonly text: ReadonlyArray<SkillFile>;
     /** 읽지 않고 이름과 크기만 넘기는 그림 */
     readonly inert: ReadonlyArray<SkillFile>;
     /** 읽지 못하는 파일(바이너리) */
     readonly opaque: ReadonlyArray<SkillFile>;
-    /** 글이 한도를 넘었는가 */
+    /** 텍스트가 한도를 넘었는가 */
     readonly overLimit: boolean;
 }
 
@@ -86,8 +86,8 @@ export const settleReview = (plan: ReviewPlan, answer: ReviewAnswer, files: Read
     const findings: ReadonlyArray<ReviewFinding> = answer.findings.map((finding) =>
         finding.path === undefined || paths.has(finding.path) ? finding : { severity: finding.severity, reason: finding.reason });
     const unread: ReadonlyArray<ReviewFinding> = [
-        ...plan.opaque.map((file): ReviewFinding => ({ path: file.path, severity: "medium", reason: "글이 아닌 파일이라 읽지 못했어요." })),
-        ...(plan.overLimit ? [{ severity: "medium", reason: `글이 모두 ${Math.floor(REVIEW_TEXT_LIMIT / 1024)}KB를 넘어 다 읽지 못했어요.` } satisfies ReviewFinding] : []),
+        ...plan.opaque.map((file): ReviewFinding => ({ path: file.path, severity: "medium", reason: "텍스트가 아닌 파일이라 읽지 못했어요." })),
+        ...(plan.overLimit ? [{ severity: "medium", reason: `텍스트가 모두 ${Math.floor(REVIEW_TEXT_LIMIT / 1024)}KB를 넘어 다 읽지 못했어요.` } satisfies ReviewFinding] : []),
     ];
     const status: ReviewStatus = unread.length > 0
         ? "unreadable"

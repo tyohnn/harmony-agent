@@ -6,7 +6,7 @@ import type { Store } from "./store";
 import type { SystemTurnRecord } from "./store-system-turns";
 
 /**
- * DB 계약 가운데 턴 DB(`os` 창구 2026-11-06 · 대리 창구 2026-11-07). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 턴 DB(`os` 창구 2026-11-06 · 대리 창구 2026-11-07). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ DB 는 턴이 그 조직의 세션 아래에 서는지 · 만료가 지나면 없는지 · 호출과 허락을 한 번만 꺼내는지만 지킨다. 어느 호출을 적고 붙들지는 커널이 정한다.
  */
@@ -127,7 +127,7 @@ export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.takeSystemApproval(A, turn.turnId, "키")).toBe(false);
     });
 
-    it("두 조직: ProxyTurnStore.openProxyTurn · ProxyTurnStore.getProxyTurn · ProxyTurnStore.closeProxyTurn 는 대리 창구의 턴이 봉인한 글을 그대로 돌려주고, 그 조직의 세션 아래에만 서며, 만료 · 삭제하기 · 세션 삭제하기 뒤에는 없다", async () =>
+    it("두 조직: ProxyTurnStore.openProxyTurn · ProxyTurnStore.getProxyTurn · ProxyTurnStore.closeProxyTurn 는 대리 창구의 턴이 봉인한 텍스트를 그대로 돌려주고, 그 조직의 세션 아래에만 서며, 만료 · 삭제하기 · 세션 삭제하기 뒤에는 없다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);

@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import { canonical, parse } from "./json";
 
 /**
- * 테이프를 뜰 시나리오(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
+ * 테이프를 녹화할 시나리오(2026-11-09, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  * `recordings/<이름>/scenario.json` 의 모양과 검사, 세션을 여는 메시지, 지문을 둔다. 테이프의 줄과 짝짓기는 `tape.ts` 가 갖는다.
  */
 
@@ -16,10 +16,10 @@ const ScenarioName = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/
 export const Scenario = Schema.Struct({
     name: ScenarioName,
     description: Schema.String,
-    /** 입력칸의 모델 키(`haiku-5.5`). 새 시나리오는 Haiku 5.5 로 뜬다 */
+    /** 입력칸의 모델 키(`haiku-5.5`). 새 시나리오는 Haiku 5.5 로 녹화한다 */
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
-    /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
+    /** 권한 방식. 없으면 묻는 쪽(`default`)으로 녹화하고 재생한다 */
     mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
     /**
      * 무엇을 세우는가. 새 배포와의 DM 과 하모니 DM 둘이다. 새 배포는 이름과 정의의 지침(`system`)을 정할 수 있다. 하모니의 정의는 조직이 고치지 못해 지침을 받지 않는다
@@ -37,11 +37,11 @@ export const Scenario = Schema.Struct({
             project: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
         }),
     ]),
-    /** `fresh` 면 새 조직을 세워 그 조직에서 뜬다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
+    /** `fresh` 면 새 조직을 세워 그 조직에서 녹화한다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
     org: Schema.optionalKey(Schema.Literal("fresh")),
-    /** 뜨기 전에 세울 팀. 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 배포도 팀원이다. 새 조직에서만 세운다 */
+    /** 녹화하기 전에 세울 팀. 만든 사람(나)은 항상 팀원이고, `agent` 면 받는 배포도 팀원이다. 새 조직에서만 세운다 */
     teams: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String.check(Schema.isMinLength(1)), members: Schema.Array(Schema.Literals(["me", "agent"])) }))),
-    /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
+    /** 녹화하기 전에 설치할 본보기 앱(2026-11-09). 녹화하는 명령이 본보기 앱 서버를 함께 실행한다 */
     apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
     /**
      * 턴마다 보낼 메시지. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
@@ -52,7 +52,7 @@ export const Scenario = Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
         interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
-        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 메시지를 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
+        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 메시지를 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 확인하는 장면이다 */
         newSession: Schema.optionalKey(Schema.Literal(true)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     }),
@@ -116,7 +116,7 @@ export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
         return said.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
     }
 
-    // ⚠ 팀원을 멘션한 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 메시지는 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 메시지만 연다
+    // ⚠ 팀원을 멘션한 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 메시지는 멘션을 뗀 텍스트다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 메시지만 연다
     const members = scenario.setup.members;
     const calledOf = (text: string): string | undefined =>
     {

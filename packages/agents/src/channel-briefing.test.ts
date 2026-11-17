@@ -6,7 +6,7 @@ import type { PlacedMemory } from "./memory-folder";
 
 /**
  * 스레드에서 멘션된 에이전트가 받는 브리핑. 첫 턴에는 채널(목적 포함) · 메모리 · 위임 · 스레드의 지금까지 · 더 꺼내 보는
- * 도구를, 다음 턴에는 지난 턴 뒤 다른 세션에 새로 온 말만 싣는다. 크기는 늘 상한 안이다.
+ * 도구를, 다음 턴에는 지난 턴 뒤 다른 세션에 새로 온 말만 담는다. 크기는 항상 상한 안이다.
  *
  * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 조사. 민지가 본문에서 @조사 를 멘션한 스레드에 카피가 뒤에 멘션된다.
  */
@@ -16,7 +16,7 @@ const research: ReadonlyArray<ThreadLine> = [
     { at: "2026-11-05T05:02:00.000Z", who: "민지", role: "human", text: "좋아, 카피 쪽에도 넘길게", sessionId: "s-research" },
 ];
 
-/** 팀 → 에이전트 자리의 메모리. 팀의 MEMORY.md 만 준다 */
+/** 팀 → 에이전트 위치의 메모리. 팀의 MEMORY.md 만 준다 */
 const memoryOf = (index: string): ReadonlyArray<PlacedMemory> => [
     { place: { kind: "team", root: "/memories/team/마케팅", space: { kind: "team", teamId: "t1" } }, index, files: [] },
     { place: { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: "카피" } }, files: [{ path: "memory/tone.md", name: "말투", description: "해요체로 쓴다" }] },
@@ -35,7 +35,7 @@ const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
 
 describe("첫 턴의 브리핑", () =>
 {
-    it("채널(목적 포함) · 메모리(팀 → 에이전트) · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 프레임(<channel-briefing>)으로 감싼다. 목적은 채널 단락에 한 줄로 선다", () =>
+    it("채널(목적 포함) · 메모리(팀 → 에이전트) · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 담고 프레임(<channel-briefing>)으로 감싼다. 목적은 채널 단락에 한 줄로 선다", () =>
     {
         const briefing = composeBriefing(input());
         const text = briefing?.text ?? "";
@@ -77,7 +77,7 @@ describe("첫 턴의 브리핑", () =>
         expect(text).toContain("- mcp__os__thread_done: 맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 호출하지 않는다");
     });
 
-    it("코디네이터가 연 스레드면 위임을 알리고, 목적과 그 자리의 MEMORY.md 가 없으면 없다고 적는다", () =>
+    it("코디네이터가 연 스레드면 위임을 알리고, 목적과 그 위치의 MEMORY.md 가 없으면 없다고 적는다", () =>
     {
         const text = composeBriefing(input({ delegatedBy: "팀장", channel: { ...input().channel, purpose: " " }, memory: memoryOf("  ") }))?.text ?? "";
 
@@ -86,7 +86,7 @@ describe("첫 턴의 브리핑", () =>
         expect(text).toContain("MEMORY.md(/memories/team/마케팅/MEMORY.md):\n(아직 없다)");
     });
 
-    it("메모리는 자리를 합쳐 2천 토큰의 몫 안에서 자르고, 자른 것을 브리핑 끝과 cut 에 적는다. 목적(200자)은 자르지 않는다", () =>
+    it("메모리는 위치를 합쳐 2천 토큰의 몫 안에서 자르고, 자른 것을 브리핑 끝과 cut 에 적는다. 목적(200자)은 자르지 않는다", () =>
     {
         const briefing = composeBriefing(input({ channel: { ...input().channel, purpose: "목".repeat(200) }, memory: memoryOf("요".repeat(1_500)) }));
 
@@ -95,12 +95,12 @@ describe("첫 턴의 브리핑", () =>
         expect(briefing?.text).toContain("(상한 때문에 줄인 것: /memories/team/마케팅/MEMORY.md 의 뒷부분)");
     });
 
-    it("메모리의 자리가 없으면 메모리 단락을 두지 않는다", () =>
+    it("메모리의 위치가 없으면 메모리 단락을 두지 않는다", () =>
     {
         expect(composeBriefing(input({ memory: [] }))?.text).not.toContain("## 메모리");
     });
 
-    it("스레드가 길면 처음 말을 늘 두고 최근 말부터 남은 몫을 채우며, 줄인 앞선 말의 수와 읽는 도구를 알린다. 브리핑은 4천 토큰을 넘지 않는다", () =>
+    it("스레드가 길면 처음 말을 항상 두고 최근 말부터 남은 몫을 채우며, 줄인 앞선 말의 수와 읽는 도구를 알린다. 브리핑은 4천 토큰을 넘지 않는다", () =>
     {
         const many: ReadonlyArray<ThreadLine> = Array.from({ length: 60 }, (_, index) => ({
             at: new Date(Date.parse("2026-11-05T06:00:00.000Z") + index * 60_000).toISOString(),
@@ -146,13 +146,13 @@ describe("이 채널 공간에 공유받은 파일", () =>
         expect(text).toContain("mcp__os__drive_read 의 space 에 주인 공간의 번호를 주어 읽고");
     });
 
-    it("공유받은 파일이 없으면 그 단락을 두지 않고, 다음 턴(차이)에는 싣지 않는다", () =>
+    it("공유받은 파일이 없으면 그 단락을 두지 않고, 다음 턴(차이)에는 담지 않는다", () =>
     {
         expect(composeBriefing(input())?.text).not.toContain("## 이 채널 공간에 공유받은 파일");
         expect(composeBriefing(input({ sharedFiles: shared, since: "2026-11-05T05:01:30.000Z" }))?.text).not.toContain("## 이 채널 공간에 공유받은 파일");
     });
 
-    it("공유받은 파일이 많으면 400 토큰의 몫 안에서 최근에 고친 것부터 싣고, 나머지는 수만 적어 drive_list 로 보게 한다", () =>
+    it("공유받은 파일이 많으면 400 토큰의 몫 안에서 최근에 고친 것부터 담고, 나머지는 수만 적어 drive_list 로 보게 한다", () =>
     {
         const many = Array.from({ length: 40 }, (_, index): BriefingSharedFile => ({ path: `자료/${String(index).padStart(2, "0")}번째 문서.md`, space: "team:design", owner: "디자인", access: "view", updatedAt: new Date(Date.parse("2026-11-01T00:00:00.000Z") + index * 60_000).toISOString() }));
         const briefing = composeBriefing(input({ sharedFiles: many }));
@@ -183,7 +183,7 @@ describe("이 채널 공간에 공유받은 파일", () =>
 
 describe("다음 턴의 브리핑(차이)", () =>
 {
-    it("지난 턴을 시작한 뒤 다른 세션에 새로 온 말만 싣는다. 스레드에 둘째로 멘션된 에이전트도 그 뒤의 말을 받는다", () =>
+    it("지난 턴을 시작한 뒤 다른 세션에 새로 온 말만 담는다. 스레드에 둘째로 멘션된 에이전트도 그 뒤의 말을 받는다", () =>
     {
         const briefing = composeBriefing(input({ since: "2026-11-05T05:01:30.000Z" }));
 
@@ -214,7 +214,7 @@ describe("코디네이터가 전한 말로 시작한 스레드의 차례(10c-4)"
         expect(text).toContain("- mcp__os__coordinator_send: 코디네이터에게 말을 전한다");
     });
 
-    it("다음 턴에 새로 온 말이 없어도 전한 말이면 그것만 실은 브리핑을 붙이고, 상한에 닿았으면 더 전하지 못한다고 적는다", () =>
+    it("다음 턴에 새로 온 말이 없어도 전한 말이면 그것만 담은 브리핑을 붙이고, 상한에 닿았으면 더 전하지 못한다고 적는다", () =>
     {
         const briefing = composeBriefing(input({ since: "2026-11-05T06:00:00.000Z", relayed: { ...relayed, hops: 3 } }));
 

@@ -11,8 +11,8 @@ import { Option, Schema } from "effect";
  * 파일 DB. DB 없이 실행되는 개발용이다. 메모리 DB 에 갈고리를 걸어, 바뀔 때마다 상태를 `ledger.json` 에 쓰고 이벤트는
  * `events/<세션 번호>.jsonl` 에 덧붙인다.
  *
- * ⚠ **창과 콘솔이 같은 폴더를 쓴다(7d).** 호출할 때마다 `ledger.json` 이 남의 손으로 바뀌었는지(inode · 크기 · 수정 시각)를 보고, 바뀌었으면 파일에서
- *    다시 읽는다. 그래서 콘솔에서 낸 앱이 창의 스토어에 선다. 다만 두 서버가 같은 순간에 쓰면 나중에 쓴 상태가 이기고, 잠금(`lockAppCredential`)도
+ * ⚠ **셸과 콘솔이 같은 폴더를 쓴다(7d).** 호출할 때마다 `ledger.json` 이 남의 손으로 바뀌었는지(inode · 크기 · 수정 시각)를 보고, 바뀌었으면 파일에서
+ *    다시 읽는다. 그래서 콘솔에서 낸 앱이 셸의 스토어에 선다. 다만 두 서버가 같은 순간에 쓰면 나중에 쓴 상태가 이기고, 잠금(`lockAppCredential`)도
  *    프로세스 안에서만 지킨다. 개발용이다. 여럿이 함께 쓰려면 Postgres DB 를 쓴다.
  * ⚠ 읽지 못하는 상태 파일은 빈 DB 로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
  * ⚠ 지난 모양의 DB 는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없어서 활성 · 새 세션으로 보고,
@@ -20,12 +20,12 @@ import { Option, Schema } from "effect";
  * ⚠ **코디네이터가 에이전트가 아닌 프로젝트 행은 채우지 않고 던진다.** 사람이 코디네이터이거나 코디네이터가 없는 프로젝트다(10단계 전 ·
  *    2026-11-06 전). 조용히 고치면 누가 그 채널을 맡는지를 DB 가 멋대로 정하게 된다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
- * ⚠ 바이트 저장소 전의 드라이브는 파일과 버전에 글(`content`)을 그대로 들었다. 읽을 때 옮기기 전의 몸(`inline`)으로 읽고, 커널이 처음 읽을 때나
+ * ⚠ 바이트 저장소 전의 드라이브는 파일과 버전에 텍스트(`content`)를 그대로 들었다. 읽을 때 옮기기 전의 몸(`inline`)으로 읽고, 커널이 처음 읽을 때나
  *    옮기는 스크립트가 바이트 저장소로 옮긴다. 파일에는 다음 저장부터 지금 모양으로 적힌다.
  */
 const decodeEntry = Schema.decodeUnknownOption(Schema.fromJsonString(RecordingEntry));
 
-/** 바이트 저장소 전의 드라이브 파일과 버전. 몸 대신 글을 들었고 파일에는 형식이 없었다 */
+/** 바이트 저장소 전의 드라이브 파일과 버전. 몸 대신 텍스트를 들었고 파일에는 형식이 없었다 */
 type StoredDriveFile = Omit<DriveFile, "body" | "mediaType" | "fileId"> & { body?: DriveBody; mediaType?: string; fileId?: string; content?: string };
 type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBody | null; fileId?: string; content?: string | null };
 
@@ -43,7 +43,7 @@ type StoredLedger = Omit<LedgerState, "projects" | "instances" | "driveFiles" | 
 };
 
 /**
- * 번호가 없던 파일의 번호. (공간, 경로)에서 늘 같은 번호를 지어, 다음 저장 전에 다시 열어도 같은 번호로 읽힌다. 모양은 uuid 다
+ * 번호가 없던 파일의 번호. (공간, 경로)에서 항상 같은 번호를 지어, 다음 저장 전에 다시 열어도 같은 번호로 읽힌다. 모양은 uuid 다
  */
 const legacyFileId = (spaceId: string, path: string): string =>
 {
@@ -74,7 +74,7 @@ const isLedger = (value: unknown): value is StoredLedger =>
     typeof value === "object" && value !== null && "sessions" in value && "agents" in value && "memoryStores" in value;
 
 /**
- * 상태 파일의 지금 버전. 없으면 `undefined` 다. 파일 시스템의 시각은 몇 밀리초 단위로 거칠어 같은 순간의 두 쓰기를 가르지 못하므로,
+ * 상태 파일의 지금 버전. 없으면 `undefined` 다. 파일 시스템의 시각은 몇 밀리초 단위로 거칠어 같은 순간의 두 쓰기를 구분하지 못하므로,
  * 이름을 바꿔 쓸 때마다 새로 받는 inode 와 크기를 함께 본다.
  */
 const stamp = (file: string): string | undefined =>

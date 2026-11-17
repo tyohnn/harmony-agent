@@ -21,7 +21,7 @@ describe("DB 선택하기", () =>
         expect(databaseUrlProblem(at("[YOUR-PASSWORD]"))).toContain("자리 표시");
     });
 
-    it("이유에 주소를 싣지 않는다", () =>
+    it("이유에 주소를 담지 않는다", () =>
     {
         expect(databaseUrlProblem(`"${at(["sec", "ret"].join(""))}"`)).not.toContain("secret");
     });

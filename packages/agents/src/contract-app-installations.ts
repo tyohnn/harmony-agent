@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 조직이 설치한 앱. `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 조직이 설치한 앱. `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ 매니페스트는 커널이 검사를 지난 것만 넘긴다. DB 는 받은 그대로 두고 돌려준다.
  */

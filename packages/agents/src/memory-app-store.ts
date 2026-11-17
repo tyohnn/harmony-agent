@@ -6,7 +6,7 @@ import type { MarketplaceStore } from "./store-marketplace";
 /**
  * 메모리 DB 의 앱 패키지 · 버전 · 제출 · 심사의 이벤트 · 스토어의 목록(7c-2 ~ 7c-4). 조직을 가리지 않는 전역 표다.
  *
- * ⚠ Postgres 의 유일 제약(앱 번호 하나에 묶음 하나 · 묶음과 해시 · 버전 하나에 제출 하나 · 묶음 하나에 목록 하나)과 같은 규칙을 여기서 지킨다.
+ * ⚠ Postgres 의 유일 제약(앱 번호 하나에 패키지 하나 · 패키지와 해시 · 버전 하나에 제출 하나 · 패키지 하나에 목록 하나)과 같은 규칙을 여기서 지킨다.
  * ⚠ 턴은 Postgres 와 같게 세운다. 같은 때면 번호의 바이트 차례다.
  */
 export type AppStoreMethods =

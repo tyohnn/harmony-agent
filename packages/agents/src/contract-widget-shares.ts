@@ -7,7 +7,7 @@ import type { Store } from "./store";
 import type { NewWidgetShare } from "./store-widget-shares";
 
 /**
- * DB 계약 가운데 앱 화면의 공유(2026-11-10, 3a). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 앱 화면의 공유(2026-11-10, 3a). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ DB 는 그 조직의 세션에서 만든 공유인지만 지킨다. 누가 공유하고 보고 거두는지는 커널의 `widget-shares.ts` 가 판정한다.
  */
@@ -173,7 +173,7 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.listWidgetShares(A)).map((share) => share.id)).toContain(shared?.id);
     });
 
-    it("조직의 공유 설정은 정한 적이 없으면 공개 링크를 허용하고, 막으면 그 조직의 모든 공개 링크의 해시를 걷는다 — 다시 허용해도 옛 링크는 살아나지 않는다", async () =>
+    it("조직의 공유 설정은 정한 적이 없으면 공개 링크를 허용하고, 막으면 그 조직의 모든 공개 링크의 해시를 없앤다 — 다시 허용해도 옛 링크는 살아나지 않는다", async () =>
     {
         const store = await ready();
         const tenant = id();

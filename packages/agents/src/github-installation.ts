@@ -25,7 +25,7 @@ export interface GithubInstallation
 /** 깃허브 설치 번호는 양의 정수다 */
 export const validInstallationId = (value: number): boolean => Number.isSafeInteger(value) && value > 0;
 
-/** 설치 화면으로 가는 길에 서명해 싣는 것. 어느 조직의 어느 사람이 언제까지 붙일 수 있는지다 */
+/** 설치 화면으로 가는 경로에 서명해 담는 것. 어느 조직의 어느 사람이 언제까지 붙일 수 있는지다 */
 export interface GithubInstallState
 {
     readonly tenantId: string;

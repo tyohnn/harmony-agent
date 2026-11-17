@@ -64,7 +64,7 @@ export const memoryCaptures = (state: LedgerState, save: () => void): CaptureSto
         }
 
         const { error: _error, text, ...rest } = found;
-        // ⚠ 끝난 날것(completed · failed)은 글을 걷는다. 비공개 채널 · DM 의 말을 정리한 뒤까지 들고 있지 않는다
+        // ⚠ 끝난 날것(completed · failed)은 텍스트를 없앤다. 비공개 채널 · DM 의 말을 정리한 뒤까지 들고 있지 않는다
         const kept = settle.status === "pending" && text !== undefined ? { text } : {};
 
         state.memoryCaptures[id] = { ...rest, ...kept, status: settle.status, updatedAt: settle.now, ...(settle.error === undefined ? {} : { error: settle.error }) };

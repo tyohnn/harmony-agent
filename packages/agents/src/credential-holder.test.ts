@@ -5,7 +5,7 @@ import type { Principal } from "./identity";
 import type { Actor, Roster, Team } from "./team";
 
 /**
- * 앱의 자격 증명의 주인. 자격 증명은 대화가 열린 자리(청중)의 것이다.
+ * 앱의 자격 증명의 주인. 자격 증명은 대화가 열린 곳(청중)의 것이다.
  *
  * 명부: 민지와 서준은 마케팅 팀(공개)의 팀원이고, 민지만 기밀 팀(비공개)의 팀원이다. 배포 카피는 두 팀의 팀원이다.
  */
@@ -78,7 +78,7 @@ describe("누가 줄을 맺는가", () =>
         expect(canConnectHolder(person(ID.minji), "team:marketing", roster)).toBe(false);
     });
 
-    it("사람 없이 실행되는 길은 아무 줄도 맺지 못한다", () =>
+    it("사람 없이 실행되는 경로는 아무 줄도 맺지 못한다", () =>
     {
         expect(canConnectHolder({ kind: "system", via: "schedule" }, "org", roster)).toBe(false);
     });
@@ -86,7 +86,7 @@ describe("누가 줄을 맺는가", () =>
 
 describe("누가 배포를 앱에 에이전트로 등록하는가", () =>
 {
-    it("조직 소유자만 배포를 앱에 등록하고 거두며, 구성원과 사람 없이 실행되는 길은 하지 못한다", () =>
+    it("조직 소유자만 배포를 앱에 등록하고 거두며, 구성원과 사람 없이 실행되는 경로는 하지 못한다", () =>
     {
         expect(canRegisterAgent(person(ID.owner, "owner"), roster)).toBe(true);
         expect(canRegisterAgent(person(ID.minji), roster)).toBe(false);

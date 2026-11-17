@@ -48,7 +48,7 @@ describe("답이 설 스레드", () =>
 
 describe("스레드가 끝났다는 알림", () =>
 {
-    it("아직 브리핑에 실리지 않은 알림은 마지막 브리핑 뒤에 쌓인 것이다. 실행되는 턴의 브리핑 앞에 온 알림은 그 턴이 받는다", () =>
+    it("아직 브리핑에 담기지 않은 알림은 마지막 브리핑 뒤에 쌓인 것이다. 실행되는 턴의 브리핑 앞에 온 알림은 그 턴이 받는다", () =>
     {
         const said: SessionEvent = { kind: "user.said", text: "정리해 줘", inbound: fromMinji };
 
@@ -74,7 +74,7 @@ describe("스레드가 끝났다는 알림", () =>
         expect(wakesNow({ running: false, queued: 1, pending: 2 })).toBe(false);
     });
 
-    it("알림에는 그 턴의 마지막 답을 싣고 길면 뒷부분을 줄인다. 실패로 끝났으면 답 대신 실패의 이유를 싣는다", () =>
+    it("알림에는 그 턴의 마지막 답을 담고 길면 뒷부분을 줄인다. 실패로 끝났으면 답 대신 실패의 이유를 담는다", () =>
     {
         const ending = noteEnding([{ kind: "user.said", text: "조사해 줘" }, finished("가".repeat(1_000))]);
         const long = ending !== undefined && "reply" in ending ? ending.reply : "";

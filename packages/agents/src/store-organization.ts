@@ -8,7 +8,7 @@ export interface Tenant
     readonly name: string;
 }
 
-/** 사람의 쿠키 없이 들어오는 길이 조직을 찾는 줄. 번호는 조직을 가리지 않고 하나뿐이다 */
+/** 사람의 쿠키 없이 들어오는 경로가 조직을 찾는 줄. 번호는 조직을 가리지 않고 하나뿐이다 */
 export interface TenantRow
 {
     readonly kind: "deployment" | "app_subscription";
@@ -16,12 +16,12 @@ export interface TenantRow
 }
 
 /**
- * Store 포트 가운데 조직 · 사람 · 초대(12단계 · 12c). 조직을 가리지 않는 읽기는 관문과 사람 없이 실행되는 길만 쓴다. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 조직 · 사람 · 초대(12단계 · 12c). 조직을 가리지 않는 읽기는 관문과 사람 없이 실행되는 경로만 쓴다. `Store` 가 이 포트를 함께 든다.
  */
 export interface OrganizationStore
 {
     /**
-     * 조직을 가리지 않는 읽기(12단계). 관문과 사람 없이 실행되는 길만 쓴다. 조직 모두(일정 · 채널의 하루가 조직마다 실행한다), 사람 하나의
+     * 조직을 가리지 않는 읽기(12단계). 관문과 사람 없이 실행되는 경로만 쓴다. 조직 모두(일정 · 채널의 하루가 조직마다 실행한다), 사람 하나의
      * 소속(조직 선택하기), 줄 하나의 조직(웹훅 · 앱 이벤트), 로컬 어댑터의 계정이다. 목록은 모두 조직 번호 차례다
      */
     listTenants(): Promise<ReadonlyArray<Tenant>>;

@@ -13,7 +13,7 @@ describe("팀 슬러그", () =>
         expect(slugBase("  콘텐츠 기획  팀 ")).toBe("콘텐츠-기획-팀");
     });
 
-    it("로마자는 소문자로 바꾸고 경로에 쓰지 못할 기호는 걷는다", () =>
+    it("로마자는 소문자로 바꾸고 경로에 쓰지 못할 기호는 없앤다", () =>
     {
         expect(slugBase("Growth / Ads")).toBe("growth-ads");
         expect(slugBase("R&D (2025)")).toBe("rd-2025");
@@ -26,7 +26,7 @@ describe("팀 슬러그", () =>
         expect(slugBase("가".repeat(60))).toHaveLength(40);
     });
 
-    it("늘 팀 번호의 앞 여섯 자를 붙여, 다른 팀이 있는지와 상관없이 정해진다", () =>
+    it("항상 팀 번호의 앞 여섯 자를 붙여, 다른 팀이 있는지와 상관없이 정해진다", () =>
     {
         expect(teamSlug("마케팅", A)).toBe("마케팅-3f9a1c");
         expect(teamSlug("마케팅", B)).toBe("마케팅-7d0e44");

@@ -44,7 +44,7 @@ export interface SystemTurnStore
     settleSystemCall(tenantId: string, turnId: string, toolUseId: string): Promise<void>;
     /**
      * 창구에 온 호출이 적어 둔 호출이면 삭제하고 `true` 다. 붙든 호출이면 `false` 이고, `key` 가 있으면 적어 둔 키와 같아야 한다. `key` 가 없으면(입력이 도구의
-     * 모양에 맞지 않으면) 키를 견주지 않는다. 처리기가 그 입력을 거절하기 때문이다.
+     * 모양에 맞지 않으면) 키를 비교하지 않는다. 처리기가 그 입력을 거절하기 때문이다.
      */
     takeSystemCall(tenantId: string, turnId: string, toolUseId: string, key: string | undefined): Promise<boolean>;
     /** 사람이 허락한 호출 하나를 그 키로 적는다 */

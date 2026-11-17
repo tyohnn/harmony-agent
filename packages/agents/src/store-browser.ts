@@ -53,7 +53,7 @@ export interface BrowserStore
 {
     /** 잇기 키를 적는다. 같은 해시가 이미 있으면 적지 않고 `undefined` 를 돌려준다 */
     addBrowserLink(link: BrowserLink): Promise<BrowserLink | undefined>;
-    /** 그 사람의 키. 만든 차례로, 거둔 것도 싣는다 */
+    /** 그 사람의 키. 만든 차례로, 거둔 것도 담는다 */
     listBrowserLinks(userId: string): Promise<ReadonlyArray<BrowserLink>>;
     /** 해시로 키를 찾는다. 거둔 키도 돌려주고 판정은 호출한 쪽이 한다 */
     browserLinkByHash(tokenHash: string): Promise<BrowserLink | undefined>;

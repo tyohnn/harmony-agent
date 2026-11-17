@@ -23,7 +23,7 @@ describe("채널에서 호출한 사람", () =>
         expect(mentionedPeople("@서준 먼저 보고, 끝나면 다시 @서준 에게", people, "minji")).toEqual(["seojun"]);
     });
 
-    it("같은 자리에서 이름 둘이 맞으면 긴 이름이고, 메일 주소처럼 낱말 안의 @ 는 멘션한 것이 아니다", () =>
+    it("같은 위치에서 이름 둘이 맞으면 긴 이름이고, 메일 주소처럼 낱말 안의 @ 는 멘션한 것이 아니다", () =>
     {
         expect(mentionedPeople("@서준희 확인해 주세요", people, "minji")).toEqual(["seojunhee"]);
         expect(mentionedPeople("me@서준 에게 메일", people, "minji")).toEqual([]);
@@ -36,7 +36,7 @@ describe("채널에서 호출한 사람", () =>
     });
 });
 
-describe("멘션 알림의 글", () =>
+describe("멘션 알림의 문구", () =>
 {
     it("제목은 「{이름} 님이 #{채널}에서 호출했어요」이고 본문은 보낸 메시지이다", () =>
     {

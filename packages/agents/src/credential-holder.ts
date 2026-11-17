@@ -8,7 +8,7 @@ import { channelVisibility, isChannelMember, type Audience } from "./visibility"
 
 /**
  * 앱의 자격 증명의 주인(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`). 자격 증명은 사람 것도
- * 에이전트 것도 아니고 대화가 열린 자리(청중)의 것이다.
+ * 에이전트 것도 아니고 대화가 열린 곳(청중)의 것이다.
  *
  * | 청중 | 주인 | 누가 맺나 |
  * |---|---|---|
@@ -17,11 +17,11 @@ import { channelVisibility, isChannelMember, type Audience } from "./visibility"
  * | 공개 채널 · 조직(사람 없는 세션) | `org` | 조직 소유자 |
  *
  * ⚠ **주인의 키는 12b 의 기억의 범위와 같은 꼴이다**(`org` · `team:` · `project:` · `person:`). 기억은 2026-11-06 에 드라이브 공간의 `memory/` 로
- *    옮겨 그 범위 장치를 걷었고, 주인을 선택하는 규칙만 여기에 남았다.
- * ⚠ **사람이 맺는 줄은 자리에 붙고 에이전트(배포)에 붙지 않는다.** 같은 채널에서 멘션된 팀원 에이전트도 같은 줄을 쓰고, 채널 둘에 속한 에이전트가
+ *    옮겨 그 범위 장치를 없앴고, 주인을 선택하는 규칙만 여기에 남았다.
+ * ⚠ **사람이 맺는 줄은 청중에 붙고 에이전트(배포)에 붙지 않는다.** 같은 채널에서 멘션된 팀원 에이전트도 같은 줄을 쓰고, 채널 둘에 속한 에이전트가
  *    한 채널의 자격을 다른 채널로 들고 가지 못한다.
  * ⚠ **배포의 에이전트 계정(`agent:<배포>`, 2026-11-06)은 따로다.** 사람이 맺지 않고 조직 소유자가 앱에 등록한다(`canRegisterAgent`). 권한은 앱이 그
- *    배포에게 준 것이고, 그 배포가 채널 · 조직의 자리에서 호출할 때 청중의 줄보다 먼저 실린다(`callChain`).
+ *    배포에게 준 것이고, 그 배포가 채널 · 조직의 범위에서 호출할 때 청중의 줄보다 먼저 담긴다(`callChain`).
  */
 export const credentialHolderOf = (audience: Audience, roster: Roster): CredentialHolder =>
 {
@@ -47,7 +47,7 @@ export const channelHolderOf = (channel: ChannelScope, roster: Roster): Credenti
 /**
  * 그 사람이 그 주인의 줄을 맺거나 끊을 수 있는가. 사람의 줄은 그 사람만, 조직 공개 줄은 조직 소유자만, 채널의 줄은 비공개 채널의 사람 구성원만이다.
  *
- * ⚠ 공개 채널의 줄은 맺지 못한다. 공개 채널의 턴은 조직 공개 줄을 싣기 때문에 그 줄은 쓰이지 않는다.
+ * ⚠ 공개 채널의 줄은 맺지 못한다. 공개 채널의 턴은 조직 공개 줄을 담기 때문에 그 줄은 쓰이지 않는다.
  * ⚠ 사람 없이 실행되는 길(시스템)은 아무 줄도 맺지 못한다. 연결은 사람의 동의다.
  */
 export const canConnectHolder = (principal: Principal, holder: CredentialHolder, roster: Roster): boolean =>

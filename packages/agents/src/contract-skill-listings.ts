@@ -4,7 +4,7 @@ import type { Store } from "./store";
 import type { NewSkillListing } from "./store-skill-listings";
 
 /**
- * DB 계약 가운데 독립 스킬의 스토어 게시(2026-11-10). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 독립 스킬의 스토어 게시(2026-11-10). `storeContract` 가 같은 그룹 안에서 호출한다.
  *
  * ⚠ 표는 전역이다. 올리고 거두는 일만 올린 조직으로 좁히고, 심사와 읽기는 조직을 가리지 않는다.
  */
@@ -58,7 +58,7 @@ export const skillListingContract = (ready: () => Promise<Store>, A: string, B: 
         expect(await store.submitSkillListing(A, listing({ sourceSkillId: first.sourceSkillId }))).toMatchObject({ status: "submitted" });
     });
 
-    it("두 조직: SkillListingStore.submitSkillListing · SkillListingStore.listTenantSkillListings · SkillListingStore.withdrawSkillListing 은 올린 조직만 거두고 다른 조직의 줄은 싣지도 거두지도 못한다", async () =>
+    it("두 조직: SkillListingStore.submitSkillListing · SkillListingStore.listTenantSkillListings · SkillListingStore.withdrawSkillListing 은 올린 조직만 거두고 다른 조직의 줄은 담지도 거두지도 못한다", async () =>
     {
         const store = await ready();
         const input = listing();
@@ -70,7 +70,7 @@ export const skillListingContract = (ready: () => Promise<Store>, A: string, B: 
         expect(await store.withdrawSkillListing(A, input.id, at(3))).toMatchObject({ status: "withdrawn" });
     });
 
-    it("두 조직: SkillListingStore.addSkillListing · SkillListingStore.removeSkillListingAdd · SkillListingStore.listTenantSkillAdds 는 조직마다 한 번만 적고 그 조직이 추가한 줄만 싣고 추가한 조직의 수를 센다", async () =>
+    it("두 조직: SkillListingStore.addSkillListing · SkillListingStore.removeSkillListingAdd · SkillListingStore.listTenantSkillAdds 는 조직마다 한 번만 적고 그 조직이 추가한 줄만 담고 추가한 조직의 수를 센다", async () =>
     {
         const store = await ready();
         const input = listing();

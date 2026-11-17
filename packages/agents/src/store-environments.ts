@@ -41,7 +41,7 @@ export interface EnvironmentStore
     /** 삭제한다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 삭제한다) */
     deleteEnvironment(tenantId: string, id: string): Promise<"deleted" | "in_use" | "default" | undefined>;
     /**
-     * 환경의 봉인한 비밀(2026-11-08). DB 는 풀지 않고 받은 그대로 돌려준다. 환경을 읽는 다른 연산은 이름 · 호스트 · 헤더만 싣는다.
+     * 환경의 봉인한 비밀(2026-11-08). DB 는 풀지 않고 받은 그대로 돌려준다. 환경을 읽는 다른 연산은 이름 · 호스트 · 헤더만 담는다.
      * 그 테넌트에 없는 환경이면 `undefined`, 비밀이 없으면 빈 목록이다
      */
     environmentSecrets(tenantId: string, id: string): Promise<StoredEnvironmentSecrets | undefined>;

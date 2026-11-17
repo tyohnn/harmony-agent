@@ -5,9 +5,9 @@ import type { Actor, ChannelVisibility, Team } from "./team";
  */
 export interface TeamStore
 {
-    /** 팀을 만든다. 공개 여부를 주지 않으면 공개다. 팀과 프로젝트의 읽기는 공개 여부를 늘 채워 돌려준다(12b 전의 줄은 공개). 목적은 주지 않으면 칸이 없다 */
+    /** 팀을 만든다. 공개 여부를 주지 않으면 공개다. 팀과 프로젝트의 읽기는 공개 여부를 항상 채워 돌려준다(12b 전의 줄은 공개). 목적은 주지 않으면 칸이 없다 */
     createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string; readonly visibility?: ChannelVisibility; readonly purpose?: string }): Promise<Team>;
-    /** 팀 채널의 목적을 적는다(빈 글은 비운 것). 그 테넌트에 없는 팀이면 `undefined` 다. 상한은 도메인의 `purposeVerdict` 가 잰다 */
+    /** 팀 채널의 목적을 적는다(빈 텍스트는 비운 것). 그 테넌트에 없는 팀이면 `undefined` 다. 상한은 도메인의 `purposeVerdict` 가 검사한다 */
     setTeamPurpose(tenantId: string, teamId: string, purpose: string): Promise<Team | undefined>;
     getTeam(tenantId: string, id: string): Promise<Team | undefined>;
     listTeams(tenantId: string): Promise<ReadonlyArray<Team>>;

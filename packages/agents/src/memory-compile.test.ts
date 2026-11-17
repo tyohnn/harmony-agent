@@ -4,8 +4,8 @@ import { closeness, dropDuplicateFacts, finishedContent, namedPlan, planFacts, p
 import { frontmatterOf, isMemoryFile, type MemoryPlace } from "./memory-folder";
 
 /**
- * 정리(compile)의 순수한 몫(2026-11-06). 모델이 뽑은 사실을 믿지 않고 다시 잰다: 쓸 수 있는 자리만 남기고, 고칠 파일을 선택하거나 새 파일을 만들며,
- * 쓴 글의 frontmatter 를 채운다.
+ * 정리(compile)의 순수한 몫(2026-11-06). 모델이 뽑은 사실을 믿지 않고 다시 확인한다: 쓸 수 있는 위치만 남기고, 고칠 파일을 선택하거나 새 파일을 만들며,
+ * 쓴 텍스트의 frontmatter 를 채운다.
  */
 const project: MemoryPlace = { kind: "project", root: "/memories/project", space: { kind: "project", projectId: "p" } };
 const agent: MemoryPlace = { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: "카피" } };
@@ -34,7 +34,7 @@ describe("뽑은 사실을 파일마다 모은다", () =>
         expect(plans[1]).toMatchObject({ name: "로고 색", description: "로고의 색과 이유", type: "entity" });
     });
 
-    it("쓸 수 있는 자리가 아닌 사실과 빈 사실은 버린다. 청중을 넘는 자리는 모델이 선택해도 쓰지 않는다", () =>
+    it("쓸 수 있는 위치가 아닌 사실과 빈 사실은 버린다. 청중을 넘는 위치는 모델이 선택해도 쓰지 않는다", () =>
     {
         expect(planFacts([
             { place: "/memories/agent", claim: "비공개 채널에서 들은 것", type: "entity" },
@@ -43,7 +43,7 @@ describe("뽑은 사실을 파일마다 모은다", () =>
         ], [project], files)).toEqual([]);
     });
 
-    it("팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리이고 에이전트의 MEMORY.md 는 모든 대화에 실리므로 다른 파일로 보낸다. DM 의 MEMORY.md 는 정리기가 고친다", () =>
+    it("팀 · 프로젝트의 MEMORY.md 는 코디네이터의 몫이고 에이전트의 MEMORY.md 는 모든 대화에 담기므로 다른 파일로 보낸다. DM 의 MEMORY.md 는 정리기가 고친다", () =>
     {
         const dm: MemoryPlace = { kind: "dm", root: "/memories/dm", space: { kind: "dm", instanceId: "카피", userId: "u" } };
         const [toProject] = planFacts([{ place: "/memories/project", claim: "회의는 월요일", type: "project", file: "/memories/project/MEMORY.md" }], [project], files);
@@ -87,17 +87,17 @@ describe("이름 짓기와 한 번에 쓰기(2026-11-12 실물 시험의 ④ ⑤
         expect(plan?.description).not.toContain("에 대해 배운 것");
     });
 
-    it("이름을 짓지 않은 새 파일은 고쳐 쓴 글의 frontmatter 에 모델이 지은 이름과 설명으로 바뀌고 경로도 그 이름을 따른다. 겹치면 수를 붙인다", () =>
+    it("이름을 짓지 않은 새 파일은 고쳐 쓴 텍스트의 frontmatter 에 모델이 지은 이름과 설명으로 바뀌고 경로도 그 이름을 따른다. 겹치면 수를 붙인다", () =>
     {
         const [plan] = planFacts([{ place: "/memories/project", claim: "출시 행사는 서울 성수동에서 연다", type: "project" }], [project], files);
-        const content = "---\nname: 출시 행사\ndescription: 출시 행사의 자리와 때\n---\n\n- 서울 성수동에서 연다\n";
+        const content = "---\nname: 출시 행사\ndescription: 출시 행사의 장소와 때\n---\n\n- 서울 성수동에서 연다\n";
 
         if (plan === undefined)
         {
             throw new Error("계획이 서지 않았다");
         }
 
-        expect(namedPlan(plan, content, new Set([plan.path]))).toMatchObject({ name: "출시 행사", description: "출시 행사의 자리와 때", path: "memory/출시-행사.md", named: true });
+        expect(namedPlan(plan, content, new Set([plan.path]))).toMatchObject({ name: "출시 행사", description: "출시 행사의 장소와 때", path: "memory/출시-행사.md", named: true });
         expect(namedPlan(plan, content, new Set([plan.path, "memory/출시-행사.md"])).path).toBe("memory/출시-행사-2.md");
         expect(finishedContent(namedPlan(plan, content, new Set()), content)).toContain("name: 출시 행사");
     });
@@ -120,7 +120,7 @@ describe("이름 짓기와 한 번에 쓰기(2026-11-12 실물 시험의 ④ ⑤
     });
 });
 
-describe("쓸 글", () =>
+describe("쓸 텍스트", () =>
 {
     const plan: FilePlan = { place: project, path: "memory/logo.md", existing: false, name: "로고 색", description: "로고의 색", type: "entity", claims: ["로고는 파란색"], named: true };
 
@@ -132,7 +132,7 @@ describe("쓸 글", () =>
         expect(frontmatterOf(withFrontmatter("---\nname: 내 이름\n---\n본문", { name: "다른 이름", description: "설명: 콜론" }))).toEqual({ name: "내 이름", description: "설명: 콜론" });
     });
 
-    it("빈 글과 상한을 넘는 글은 쓰지 않고, MEMORY.md 에는 frontmatter 를 달지 않는다", () =>
+    it("빈 텍스트와 상한을 넘는 텍스트는 쓰지 않고, MEMORY.md 에는 frontmatter 를 달지 않는다", () =>
     {
         expect(finishedContent(plan, "  ")).toBeUndefined();
         expect(finishedContent(plan, "가".repeat(40_000))).toBeUndefined();
@@ -162,7 +162,7 @@ describe("겹치는 사실을 버린다", () =>
 {
     const dm: MemoryPlace = { kind: "dm", root: "/memories/dm", space: { kind: "dm", instanceId: "카피", userId: "나" } };
 
-    it("그 자리의 MEMORY.md 에 이미 적힌 사실은 새 파일로 만들지 않는다. 띄어쓰기 · 문장부호 · 조사 앞뒤가 달라도 같은 사실이다", () =>
+    it("그 위치의 MEMORY.md 에 이미 적힌 사실은 새 파일로 만들지 않는다. 띄어쓰기 · 문장부호 · 조사 앞뒤가 달라도 같은 사실이다", () =>
     {
         const facts = dropDuplicateFacts([
             { place: "/memories/project", claim: "이 고객은 계약서를 PDF로만 받는다.", type: "entity" },
@@ -172,7 +172,7 @@ describe("겹치는 사실을 버린다", () =>
         expect(facts.map((fact) => fact.claim)).toEqual(["납기는 매월 말일이다"]);
     });
 
-    it("같은 날것에서 같은 자리에 같은 사실이 둘 나오면 하나만 남긴다", () =>
+    it("같은 날것에서 같은 위치에 같은 사실이 둘 나오면 하나만 남긴다", () =>
     {
         expect(dropDuplicateFacts([
             { place: "/memories/project", claim: "마감은 금요일", type: "decision" },
