@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { approveUntilIdle, composer, debugMode, idle, newDm, readmeText, say, send, transcript } from "./helpers";
+import { approveUntilIdle, composer, debugMode, idle, readmeText, say, send, transcript } from "./helpers";
 
 /**
  * 실물 녹화를 재생한다. 녹화마다 테스트 하나다.
@@ -85,11 +86,7 @@ test.describe("실물 녹화", () =>
 
     test("그림을 붙여 보내면 말의 줄에 그림이 서고, 모델이 그림을 읽은 답이 온다", async ({ page }) =>
     {
-        await newDm(page);
-        await page.getByLabel("파일 또는 사진 추가").setInputFiles(join(__dirname, "fixtures", "picture.png"));
-        await composer(page).fill(PICTURE);
-        await composer(page).press("Enter");
-        await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+        await send(page, PICTURE, [{ name: "picture.png", mediaType: "image/png", data: readFileSync(join(__dirname, "fixtures", "picture.png")).toString("base64") }]);
         await approveUntilIdle(page);
 
         await expect(transcript(page).getByRole("img", { name: "picture.png" })).toBeVisible();
