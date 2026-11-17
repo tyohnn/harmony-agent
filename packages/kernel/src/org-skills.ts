@@ -105,7 +105,7 @@ const appFor = async (name: string, skillId: string, into: string | undefined, c
 
     if (made === "id-taken")
     {
-        return refused("같은 번호의 앱이 막 생겼어요. 다시 만들어 주세요.", 409);
+        return refused("같은 앱이 방금 생겼어요. 다시 만들어 주세요.", 409);
     }
 
     return made === undefined ? refused("이 조직의 사람만 스킬을 만들 수 있어요.", 403) : { ok: true, value: made.manifest.id };
@@ -139,7 +139,7 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
     // ⚠ 이름이 쓰였으면 앱을 세우기 전에 거절한다. 빈 조직 앱이 남지 않게 한다
     if ((await config.store.listSkills(config.tenantId, { archived: true })).some((skill) => skill.name === name))
     {
-        return refused(`「${name}」 이름의 스킬이 이미 있어요. 보관한 스킬의 이름도 쓸 수 없어요.`, 409);
+        return refused("같은 이름의 스킬이 이미 있어요. 보관한 스킬과 겹치지 않는 이름을 적어 주세요.", 409);
     }
 
     const skillId = crypto.randomUUID();
@@ -154,7 +154,7 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
 
     if (created === "name-taken")
     {
-        return refused(`「${name}」 이름의 스킬이 이미 있어요. 보관한 스킬의 이름도 쓸 수 없어요.`, 409);
+        return refused("같은 이름의 스킬이 이미 있어요. 보관한 스킬과 겹치지 않는 이름을 적어 주세요.", 409);
     }
 
     if (created === undefined)

@@ -23,7 +23,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "이을 커넥터를 선택해 주세요." }, { status: 400 });
+        return Response.json({ error: "연결할 커넥터를 골라 주세요." }, { status: 400 });
     }
 
     const id = (await params).id;

@@ -67,7 +67,7 @@ function AttachDialog({ appId, connectors, open, onOpenChange }: { readonly appI
     return (
         <Dialog open={open} onOpenChange={close}>
             <DialogContent className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-lg">
-                <DialogHeader><DialogTitle>커넥터 잇기</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>커넥터 연결</DialogTitle></DialogHeader>
                 <ul aria-label="커넥터" className="flex flex-col gap-1">
                     {connectors.map((row) => (
                         <li key={row.connector.id}>
@@ -100,7 +100,7 @@ function AttachDialog({ appId, connectors, open, onOpenChange }: { readonly appI
                 {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => close(false)}>닫기</Button>
-                    <Button disabled={saving || chosen === null} onClick={attach}>잇기</Button>
+                    <Button disabled={saving || chosen === null} onClick={attach}>연결하기</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -125,19 +125,19 @@ export function OrgConnector({ detail, connection, connectors }: { readonly deta
 
     if (detail.archived)
     {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이은 커넥터가 없어요.</p>;
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결한 커넥터가 없어요.</p>;
     }
 
     if (!detail.canAttach)
     {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">커넥터는 조직 소유자만 이을 수 있어요.</p>;
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">커넥터는 조직 소유자만 연결할 수 있어요.</p>;
     }
 
     return (
         <div className="flex flex-col items-start gap-2">
             {connectors === undefined
                 ? <ErrorText size="sm">커넥터 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                : <Button variant="outline" onClick={() => setAttaching(true)}>커넥터 잇기</Button>}
+                : <Button variant="outline" onClick={() => setAttaching(true)}>커넥터 연결하기</Button>}
             {connectors === undefined ? null : <AttachDialog appId={detail.id} connectors={connectors} open={attaching} onOpenChange={setAttaching} />}
         </div>
     );

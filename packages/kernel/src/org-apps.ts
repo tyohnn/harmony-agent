@@ -56,7 +56,7 @@ export const createOrgApp = async (rawName: string, config: KernelConfig, now: D
 
     if (made === "id-taken")
     {
-        return refused("같은 번호의 앱이 막 생겼어요. 다시 만들어 주세요.", 409);
+        return refused("같은 앱이 방금 생겼어요. 다시 만들어 주세요.", 409);
     }
 
     const app = made === undefined ? undefined : orgAppOf(made);
@@ -124,7 +124,7 @@ export const attachAppConnector = async (appId: string, input: AttachInput, conf
     if (verdict !== "ok")
     {
         return refused(
-            verdict === "not-owner" ? "커넥터는 조직 소유자만 이을 수 있어요." : verdict === "archived" ? "보관한 앱에는 커넥터를 이을 수 없어요." : "이 앱에는 이미 커넥터가 있어요. 앱 하나에 커넥터는 하나까지예요.",
+            verdict === "not-owner" ? "커넥터는 조직 소유자만 연결할 수 있어요." : verdict === "archived" ? "보관한 앱에는 커넥터를 연결할 수 없어요." : "이 앱에는 이미 커넥터가 있어요. 앱 하나에 커넥터는 하나까지예요.",
             verdict === "not-owner" ? 403 : 409,
         );
     }
