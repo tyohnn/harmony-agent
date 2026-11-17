@@ -59,9 +59,10 @@ describe("앱 매니페스트", () =>
         expect(["Sample_Todo", "a", "double--dash", "9lives"].some(validAppId)).toBe(false);
     });
 
-    it("창의 /apps 아래에 따로 선 주소 이름(mine · review · installed …)은 앱 번호로 받지 않는다 — 스토어 앱의 상세가 /apps/<앱 번호> 라서 그 이름의 앱은 상세를 열 수 없다", () =>
+    it("창의 /apps 아래에 따로 선 주소 이름(mine · open · review)은 앱 번호로 받지 않는다 — 앱의 상세가 /apps/<앱 번호> 라서 그 이름의 앱은 상세를 열 수 없다", () =>
     {
-        expect(["mine", "review", "installed", "org", "connectors", "skills", "store", "open", "defaults", "connections"].some(validAppId)).toBe(false);
+        expect(["mine", "open", "review"].some(validAppId)).toBe(false);
+        expect(["connectors", "skills", "installed"].every(validAppId)).toBe(true);
         expect(decodeManifest({ ...sample, id: "mine" })).toEqual({ ok: false, reason: "「mine」은 앱 화면의 주소에 쓰는 이름이라 앱 번호로 쓸 수 없어요. 다른 번호를 적어 주세요." });
         expect(["my-mine", "reviewer"].every(validAppId)).toBe(true);
     });

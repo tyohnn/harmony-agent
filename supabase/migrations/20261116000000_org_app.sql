@@ -25,7 +25,7 @@ declare
     hex text;
     tail integer;
     -- packages/apps 의 RESERVED_APP_IDS 와 짝이다. 창의 /apps/<이름> 에 따로 선 주소라 앱 번호로 쓰지 않는다
-    reserved text[] := array['connections', 'connectors', 'defaults', 'installed', 'mine', 'open', 'org', 'review', 'skills', 'store'];
+    reserved text[] := array['mine', 'open', 'review'];
 begin
     for row in select id, tenant_id, name, created_by, created_at, archived from os.org_skill order by created_at, id
     loop
