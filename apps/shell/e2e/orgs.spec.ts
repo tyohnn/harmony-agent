@@ -71,10 +71,12 @@ test.describe("두 조직", () =>
         const team = await json<{ id: string }>(request.post("/api/teams", { data: { name: `이웃 팀 ${stamp}` } }));
         const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name: `이웃 비서 ${stamp}`, ...BLANK } }));
         const deployment = await json<{ id: string }>(request.post(`/api/agents/${agent.id}/instances`, { data: { name: `이웃 비서 ${stamp}` } }));
-        const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}`, instanceId: deployment.id } }));
+        const project = await json<{ id: string }>(request.post("/api/projects", { data: { name: `이웃 프로젝트 ${stamp}` } }));
+        const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}`, instanceId: deployment.id, projectId: project.id } }));
 
-        // 배포 없이 여는 세션은 없다(2026-11-08)
+        // 배포 없이 · 프로젝트 없이 여는 세션은 없다(2026-11-08 · 2026-11-17)
         expect((await request.post("/api/sessions", { data: { text: `배포 없는 세션 ${stamp}` } })).status()).toBe(400);
+        expect((await request.post("/api/sessions", { data: { text: `프로젝트 없는 세션 ${stamp}`, instanceId: deployment.id } })).status()).toBe(400);
         const appId = `org-app-${stamp}`;
 
         expect((await request.post("/api/apps", { data: { id: appId, name: `이웃의 앱 ${stamp}`, server: { url: `${SAMPLE_APP_URL}/mcp` }, permissions: [] } })).status()).toBe(201);
@@ -87,8 +89,8 @@ test.describe("두 조직", () =>
         // Playground 로 바꾸면 이웃 조직의 것이 목록에서 빠지고 상세는 없는 것이다
         await switchOrg(page, PLAYGROUND.name);
 
-        // ⚠ 조직을 바꾸면 「홈」으로 가고, 「홈」은 그 조직의 마지막 프로젝트(없으면 하모니와의 DM)다(2026-11-17)
-        await expect(page).toHaveURL(/\/(projects\/[0-9a-f-]{36}|sessions(\/[0-9a-f-]{36})?)$/);
+        // ⚠ 조직을 바꾸면 「홈」으로 가고, 「홈」은 그 조직의 마지막 프로젝트(없으면 프로젝트 목록)다(2026-11-17)
+        await expect(page).toHaveURL(/\/projects(\/[0-9a-f-]{36})?$/);
         await expectCurrentOrg(page, PLAYGROUND.name);
         expect(await ids(request, "/api/teams")).not.toContain(team.id);
         expect((await request.get(`/api/teams/${team.id}`)).status()).toBe(404);

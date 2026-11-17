@@ -57,7 +57,8 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
     await peer.getByLabel("비밀번호").fill("invitee-password");
     await peer.getByRole("button", { name: "계정 만들고 참여하기" }).click();
 
-    await expect(peer).toHaveURL(/\/sessions$/);
+    // ⚠ 새 조직에는 프로젝트가 없어 「홈」이 프로젝트 목록으로 보낸다(2026-11-17)
+    await expect(peer).toHaveURL(/\/projects$/);
     await expectCurrentOrg(peer, org);
 
     // 같은 링크는 다시 쓰지 못한다

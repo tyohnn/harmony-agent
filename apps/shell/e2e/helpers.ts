@@ -80,18 +80,16 @@ export const debugMode = async (page: Page): Promise<void> =>
 };
 
 /**
- * 하모니에게 첫 메시지를 보낼 화면(`/sessions?instance=<하모니>`)을 연다. 받는 이 없이 연 `/sessions`(「홈」)는 마지막 프로젝트로 가므로(2026-11-17),
- * 입력칸 자체를 재는 테스트는 받는 이를 주소에 적어 이 화면에 머문다.
+ * 새 프로젝트를 열고 그 화면으로 간다(2026-11-17). 첫 메시지 화면은 걷었으므로 입력칸 자체를 재는 테스트는 프로젝트의 입력칸(하모니에게 보내는 말)을 쓴다.
  */
-export const openHarmony = async (page: Page): Promise<string> =>
+export const openProjectPage = async (page: Page): Promise<string> =>
 {
-    const instances = await (await page.request.get("/api/instances")).json() as ReadonlyArray<{ readonly id: string; readonly harmony?: boolean }>;
-    const harmony = instances.find((instance) => instance.harmony === true)?.id ?? "";
+    const project = await (await page.request.post("/api/projects", { data: { name: `입력칸 ${crypto.randomUUID().slice(0, 8)}` } })).json() as { readonly id: string };
 
-    await page.goto(`/sessions?instance=${harmony}`);
-    await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", harmony);
+    await page.goto(`/projects/${project.id}`);
+    await expect(composer(page)).toHaveAttribute("placeholder", "하모니에게 말해 보세요");
 
-    return harmony;
+    return project.id;
 };
 
 /** 세션에 함께 보낼 파일(창구의 몸 그대로: 이름 · 형식 · base64) */
@@ -107,10 +105,10 @@ export interface UploadBody
  * 안에서만 열고(`POST /api/sessions` 의 `projectId`), 테스트마다 새 프로젝트 · 새 배포라 다른 실행과 섞이지 않는다. 녹화는 세션의 첫 메시지로
  * 짝지어지므로 DM 으로 뜬 테이프도 같은 말이면 재생된다. 연 세션의 번호를 돌려준다.
  */
-export const send = async (page: Page, text: string, uploads: ReadonlyArray<UploadBody> = []): Promise<string> =>
+export const send = async (page: Page, text: string, uploads: ReadonlyArray<UploadBody> = [], agentName?: string): Promise<string> =>
 {
     const stamp = crypto.randomUUID().slice(0, 8);
-    const deployment = await deploy(page.request, `비서 ${stamp}`);
+    const deployment = await deploy(page.request, agentName ?? `비서 ${stamp}`);
     const project = await (await page.request.post("/api/projects", { data: { name: `세션 ${stamp}` } })).json() as { readonly id: string };
 
     expect((await page.request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment } } })).status()).toBe(201);

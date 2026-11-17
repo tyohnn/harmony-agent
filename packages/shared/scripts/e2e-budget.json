@@ -45,8 +45,7 @@
         "tests": 4
     },
     "apps/shell/e2e/composer.spec.ts": {
-        "tests": 6,
-        "why": "세션 입력칸의 @ 목록이 상자 밖 · 적는 @ 의 줄 위에 서고 입력칸이 커지지 않는지는 레이아웃이라 브라우저에서만 보인다. 후보를 거르는 규칙은 `lib/mentions.test.ts` 가 잰다"
+        "tests": 5
     },
     "apps/shell/e2e/coordinator-archive.spec.ts": {
         "tests": 1
@@ -57,10 +56,6 @@
     "apps/shell/e2e/customize.spec.ts": {
         "tests": 1,
         "why": "사용자 지정의 탭 줄(「내 항목 / 탐색」 · 검색 · 「추가」)이 탭을 오가며 본문이 기다리는 동안에도 사라지거나 밀리지 않는지는 틀마다의 레이아웃이라 브라우저에서만 보인다. 주소를 보기와 검색으로 읽는 규칙은 `components/customize/view.test.ts` 가 잰다"
-    },
-    "apps/shell/e2e/dm-threads.spec.ts": {
-        "tests": 1,
-        "why": "DM 스레드(2026-11-08). 답 아래 「스레드에서 답하기」 대화 상자 → 스레드 화면 → 「완료하기」 → DM 의 알림 · 「n 답글」 · 곁칸의 해결됨으로 이어지는 화면 사이의 흐름은 아래층이 보지 못한다. 묶음 · 답글 수 · 카드의 규칙은 창의 `lib/dmThreads.test.ts`, 범위 · 끝남 · 알림은 커널의 `dm-threads.test.ts` 가 잰다"
     },
     "apps/shell/e2e/drive-links.spec.ts": {
         "tests": 6
@@ -106,15 +101,15 @@
         "why": "사이드바의 「+」가 연 창에서 팀 없음 · 코디네이터 고르기를 거쳐 채널로 가는 브라우저 흐름(창 · 선택 상자 · 주소 상태)은 아래층이 보지 못한다. 규칙은 agents 의 team.test.ts 「팀 없이 코디네이터 에이전트를 골라 프로젝트를 열면…」과 커널의 projects.test.ts 「팀 없이 코디네이터 에이전트를 골라 열면…」이 잰다"
     },
     "apps/shell/e2e/recorded.spec.ts": {
-        "tests": 8,
+        "tests": 7,
         "why": "질문 카드(AskUserQuestion)를 실물 테이프로 끝까지 잰다: 카드가 서고 보기를 눌러 답하면 접히며 모델이 그 답대로 고친다. 답을 싣는 규칙은 runner.test.ts 「에이전트의 객관식 물음은 질문 카드로 묻고 …」가 잰다"
+    },
+    "apps/shell/e2e/session.spec.ts": {
+        "tests": 5
     },
     "apps/shell/e2e/shell-live.spec.ts": {
         "tests": 2,
         "why": "열어 둔 화면이 SSE 신호를 받아 새로고침 없이 사이드바 · 배지 · 받은편지함을 맞추는지는 브라우저의 EventSource 와 router.refresh() 가 이어져야 보인다. 지문의 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 `changes.test.ts` 가 잰다"
-    },
-    "apps/shell/e2e/session.spec.ts": {
-        "tests": 5
     },
     "apps/shell/e2e/skill-store.spec.ts": {
         "tests": 1,
@@ -125,7 +120,7 @@
         "why": "독립 스킬을 만들고 팀 채널의 「커넥터와 스킬」에서 끄는 장면(2026-11-11, 붙이기를 갈음했다)과 스킬 폴더 장면. 브라우저의 폴더 고르기 · 버전마다의 파일 나무 · 설정 창의 스위치는 아래층이 보지 못한다. 싣는 규칙은 커널의 `seat-load.test.ts` · `toggles.test.ts` 가 잰다"
     },
     "apps/shell/e2e/smoke.spec.ts": {
-        "tests": 6,
+        "tests": 5,
         "why": "Slack 의 배치(2026-11-08). 셸의 틀이 서고 메뉴 · 검색 창이 열리며 늦게 선 칸이 입력칸을 밀지 않는 것, 「+」 메뉴의 스위치를 눌러도 메뉴가 열려 있는 것(2026-11-11)은 DOM 러너가 없는 아래층이 보지 못한다. 켜고 끄기의 규칙은 커널의 `toggles.test.ts` 와 창의 `lib/toggles.test.ts` 가 잰다"
     },
     "apps/shell/e2e/store.spec.ts": {
@@ -144,9 +139,6 @@
         "why": "조직의 도구 권한이 에이전트 화면의 MCP 줄에 한계로 서고 늘 허용 칸이 꺼지는지는 브라우저에서만 보인다. 좁히기 표는 packages/apps 의 tool-permission.test.ts 가, 소유자 판정과 걸러내기는 kernel 의 tool-permissions.test.ts 가 잰다"
     },
     "apps/shell/e2e/wake.spec.ts": {
-        "tests": 1
-    },
-    "apps/shell/e2e/widening.spec.ts": {
         "tests": 1
     },
     "apps/shell/e2e/widget-shares.spec.ts": {

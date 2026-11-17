@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { approveUntilIdle, composer, debugMode, idle, readmeText, say, send, transcript } from "./helpers";
+import { approveUntilIdle, debugMode, idle, readmeText, say, send, transcript } from "./helpers";
 
 /**
  * 실물 녹화를 재생한다. 녹화마다 테스트 하나다.
@@ -20,9 +20,6 @@ const PICTURE = "이 그림에 적힌 숫자와 도형의 색을 한 줄로 말�
 const LINK_HAIKU = "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘";
 const LINK_OPUS = "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘. 다른 곳은 고치지 마";
 const BACKGROUND = "작업 목록을 세워서 차례로 해 줘. 1) `sleep 20` 을 백그라운드로 띄우기 2) 그동안 src/index.js 의 명령 수 세기 3) 백그라운드 작업이 끝나면 결과 말하기. 끝나기를 기다리는 명령은 따로 돌리지 말고, 끝났다는 알림이 오면 그때 결과를 말해 줘";
-const REMEMBER = "나는 커밋 메시지를 한국어로 쓰는 걸 좋아해. 이 선호를 기억해 둬";
-const RECALL = "내 커밋 메시지 선호가 뭐였는지 말해 줘";
-const LOOK_UP = "메모리에 내 선호가 적혀 있는지 봐 줘";
 const ASK = "README 의 설치 방법 절에 설치 명령 한 줄을 더해 줘. 고치기 전에 AskUserQuestion 도구로 npm 과 yarn 가운데 무엇으로 적을지 나에게 꼭 물어 보고, 내가 고른 것으로 적어 줘";
 const SUBAGENT = "하위 에이전트(Agent)에게 src/index.js 를 읽고 `node src/index.js` 를 Bash 로 꼭 한 번 실행해 결과를 요약하게 시켜 줘. 너는 그 요약만 전해 줘";
 
@@ -238,50 +235,5 @@ test.describe("실물 녹화", () =>
         await openFromMenu(page, /백그라운드 작업/);
         await expect(background.getByRole("button", { name: "완료 1" })).toBeVisible();
         await expect(layer).toHaveCount(0);
-    });
-
-    test("배포에 기억해 두라고 하면 메모리에 적었다는 알림이 서고, 그 DM 을 보관한 뒤 같은 배포와의 새 DM 은 메모리로 기억하며 다른 배포는 비어 있다", async ({ page }) =>
-    {
-        const stamp = Date.now();
-        const agent = await (await page.request.post("/api/agents", {
-            data: {
-                name: `할 일 관리인 ${stamp}`,
-                model: { id: "claude-opus-5-5" },
-                system: "너는 할 일 CLI 저장소를 돌보는 관리인이야. 사람이 알려 준 선호와 저장소에서 알아낸 사실은 메모리에 적어 두고, 일을 시작할 때 메모리를 먼저 읽어.",
-                tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
-                mcp_servers: [],
-                skills: [],
-                hooks: [],
-            },
-        })).json() as { id: string };
-        const deploy = async (name: string): Promise<string> =>
-            ((await (await page.request.post(`/api/agents/${agent.id}/instances`, { data: { name } })).json()) as { id: string }).id;
-        const first = await deploy(`관리인 가 ${stamp}`);
-        const second = await deploy(`관리인 나 ${stamp}`);
-        const ask = async (instanceId: string, text: string): Promise<void> =>
-        {
-            await page.goto(`/sessions?instance=${instanceId}`);
-            await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", instanceId);
-            await composer(page).fill(text);
-            await composer(page).press("Enter");
-            await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
-            await approveUntilIdle(page);
-        };
-
-        await ask(first, REMEMBER);
-        await expect(page.locator('[data-slot="session-header"]')).toContainText(`관리인 가 ${stamp} · v1`);
-        await expect(transcript(page).getByText(/^메모리에 적었어요 · /)).toBeVisible();
-
-        // ⚠ DM 은 (배포, 사람)마다 대화 하나라 이어 물으면 대화 맥락으로 기억한다. 보관하고 새 DM 을 열어 메모리로만 기억하는지 잰다(테이프 `recordings/deployment-memory`)
-        const remembered = page.url();
-
-        expect((await page.request.patch(`/api/sessions/${remembered.split("/").at(-1) ?? ""}`, { data: { archived: true } })).ok()).toBe(true);
-        await ask(first, RECALL);
-        expect(page.url()).not.toBe(remembered);
-        await expect(transcript(page).getByText(REMEMBER)).toHaveCount(0);
-        await expect(transcript(page).getByText("커밋 메시지는 한국어로 쓰는 것이 선호", { exact: false })).toBeVisible();
-
-        await ask(second, LOOK_UP);
-        await expect(transcript(page).getByText("아직 적혀 있는 선호는 없습니다", { exact: false })).toBeVisible();
     });
 });
