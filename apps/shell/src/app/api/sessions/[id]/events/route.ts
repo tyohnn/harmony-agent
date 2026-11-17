@@ -8,11 +8,13 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ **턴이 끝나도 흐름을 닫지 않는다.** 사람이 이어 말하면 그 턴의 이벤트가 같은 흐름으로 온다. 흐름은 브라우저가 떠날 때 닫힌다.
  * ⚠ 15초마다 빈 줄(`: ping`)을 보낸다. 오래 조용한 흐름을 중간의 프록시가 끊지 않게 한다.
+ * ⚠ 지난 이벤트를 다 보낸 뒤 `event: ready` 한 줄을 보낸다. 이벤트가 하나도 없는 세션(첫 턴을 열다가 멈춘 세션)도 화면이 기다리는 얼굴을 걷는다.
  */
 const encoder = new TextEncoder();
 const PING_MS = 15_000;
 
 const line = (timed: TimedEvent, index: number): Uint8Array => encoder.encode(`id: ${index}\ndata: ${JSON.stringify(timed)}\n\n`);
+const READY = encoder.encode("event: ready\ndata: \n\n");
 
 export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -59,7 +61,12 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
                 if (closed)
                 {
                     stop();
+
+                    return;
                 }
+
+                // ⚠ 구독은 지난 이벤트를 다 넘긴 뒤에 선다. 그래서 이 줄은 지난 이벤트 뒤에 간다
+                controller.enqueue(READY);
             });
             ping = setInterval(() => controller.enqueue(encoder.encode(": ping\n\n")), PING_MS);
             request.signal.addEventListener("abort", close);
