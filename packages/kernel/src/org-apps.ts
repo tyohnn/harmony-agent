@@ -313,7 +313,7 @@ export const orgAppRow = async (appId: string, config: KernelConfig): Promise<Or
 };
 
 /** 설치한 줄이 어디서 왔는가. 출처가 없으면 매니페스트를 붙여 넣은 앱이다 */
-export type InstallKind = "org" | "connector" | "listing" | "version" | "pasted";
+export type InstallKind = "org" | "connector" | "listing" | "version" | "upload" | "custom" | "pasted";
 
 /** 내가 추가한 앱 번호마다의 출처. 화면의 한 목록이 줄마다 「조직 앱」 · 「커넥터」 · 「스토어 앱」을 가른다 */
 export const installKinds = async (config: KernelConfig): Promise<Readonly<Record<string, InstallKind>>> =>

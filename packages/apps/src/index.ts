@@ -37,8 +37,10 @@ export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExcha
 export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
 export { connectionView, credentialFits, fromLegacyScope, holderPerson, noteShortfall, ORG_HOLDER, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
-export { legacyAppsOf } from "./installation";
-export type { AppInstallation, NewAppInstallation } from "./installation";
+export { addedFrom, legacyAppsOf, SELF_ADDED } from "./installation";
+export { customConnectorId, customConnectorManifest, hostLabel, readCustomConnector } from "./custom-connector";
+export type { CustomConnectorInput, CustomConnectorRead } from "./custom-connector";
+export type { AddedFrom, AppInstallation, NewAppInstallation } from "./installation";
 export type { AppCredential, BlockedTool, ConnectionReason, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, LegacyScopeRow, NewAppCredential, ReconnectReason, Shortfall } from "./credential";
 export type { ConnectorConnection, NewConnectorConnection } from "./connector-connection";
 export { callHints, oauthScopesOf, PROFILE_META, profileToolOf, protectedByTools, readProfile, resultChallenge, securitySchemesOf, toolAccess, userLocationOf, WIDGET_SESSION_META, withWidgetSession, WWW_AUTHENTICATE_META } from "./openai-tools";
