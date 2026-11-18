@@ -9,7 +9,7 @@
 | 파일 | 맡는 것 |
 |---|---|
 | `manifest.ts` | 매니페스트의 칸과 읽기, 앱 번호의 규칙(`validAppId`), 앱이 청하는 권한(`conversation.read` · `memory.read` · `memory.write` · `drive.read` · `drive.write` · `notify` · `schedule` · `agent.wake` · `drive.open`), 열 수 있는 링크(`opens`: 패턴과 도구, 2026-11-06), 인가 서버에 미리 등록한 클라이언트 번호(`oauth.clientId`), 에이전트의 계정을 받는지(`agents`: 등록 범위 · 권한 화면의 주소) |
-| `consent.ts` | 설치할 때의 동의(9단계): 동의의 모양(`AppGrant`), 앱이 가진 권한 = 청한 것 ∩ 동의한 것(`effectivePermissions`, 동의 기록이 없으면 `conversation.read` · `agent.wake` 만), 동의 화면의 줄(`consentItems`)과 권한의 해요체 이름 · 설명, **어느 권한이 어느 API 를 허용하는지(`permissionFor` · `judgeApi`)** · 7d-3 의 「개발자에게 대화 공유」(`shareConversations`) |
+| `consent.ts` | 설치할 때의 동의(9단계): 동의의 모양(`AppGrant`, (조직, 사람, 앱)마다 하나이고 그 사람은 실행 주체다, 2026-11-18), 앱이 가진 권한 = 청한 것 ∩ 동의한 것(`effectivePermissions`, 동의 기록이 없으면 `conversation.read` · `agent.wake` 만), 동의 화면의 줄(`consentItems`)과 권한의 해요체 이름 · 설명, **어느 권한이 어느 API 를 허용하는지(`permissionFor` · `judgeApi`)** · 7d-3 의 「개발자에게 대화 공유」(`shareConversations`) |
 | `app-api.ts` | 앱 API 의 요청 읽기(메모리 쓰기 · 드라이브 쓰기 · 알림 · 재실행), 메모리의 앱 폴더(`appMemoryPath`), 재실행의 모양(`AppWake`)과 그것을 실행하기의 이벤트로 옮기기(`appWakeEvent`) |
 | `audit.ts` | 앱이 한 일 한 줄(`AppCall`)과 그 결과(허용 · 거절 · 실패) |
 | `records.ts` | 개발자 기록: 가명표(`pseudonymTable`)와 글 속 이름 바꾸기(`scrub`), 세션 하나의 기록(`developerSession`), 세션의 이벤트에서 그 앱의 도구 호출 모으기(`modelToolFacts`), 도구 · API 의 사용량(`toolUsage` · `apiUsage`) |
