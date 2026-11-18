@@ -270,6 +270,33 @@ describe("파일 DB", () =>
         expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("schedule");
         expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("hookTarget");
     });
+    it("2026-11-18 전에 쓴 DB 의 실행 기록은 앱이 보낸 웹훅 실행을 앱 실행으로 읽고 스케줄러 · 들어오는 웹훅 실행은 버리며, 다음 저장부터 적히지 않는다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "old-runs-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000b0";
+        const instance = { id: "55555555-5555-4555-8555-555555555555", tenantId, agentId: "a", name: "옛 실행", home: "/homes/runs", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active" };
+        const base = { tenantId, deploymentId: instance.id, status: "succeeded", startedAt: "2026-11-05T00:00:00.000Z" };
+        const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" };
+        const runs = [
+            { ...base, id: "r-manual", trigger: "manual" },
+            { ...base, id: "r-schedule", trigger: "schedule", scheduledAt: "2026-11-05T00:00:00.000Z" },
+            { ...base, id: "r-hook", trigger: "webhook", eventId: "msg_1" },
+            { ...base, id: "r-app", trigger: "webhook", eventId: "app-schedule/w1", source },
+        ];
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, agentInstances: { [instance.id]: instance }, runs, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        const store = fileStore(dir);
+
+        expect((await store.listRuns(tenantId, instance.id)).map((run) => [run.id, run.trigger]).sort()).toEqual([["r-app", "app"], ["r-manual", "manual"]]);
+
+        await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
+
+        const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as { readonly runs: ReadonlyArray<{ readonly id: string; readonly trigger: string }> };
+
+        expect(saved.runs.map((run) => [run.id, run.trigger]).sort()).toEqual([["r-app", "app"], ["r-manual", "manual"]]);
+    });
+
     it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "drive-"));

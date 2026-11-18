@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, storedConfig, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, storedConfig, storedRun, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredRun, type Team } from "@os-playground/agents";
 import type { AppGrant } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -35,7 +35,9 @@ type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBo
  */
 type StoredInstance = Omit<AgentInstance, "status"> & Partial<Pick<AgentInstance, "status">> & { readonly schedule?: unknown; readonly hookTarget?: string };
 
-type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams"> & {
+type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "runs"> & {
+    /** 2026-11-18 전의 실행 기록은 스케줄러 · 웹훅이 실행한 줄을 들 수 있다. 읽을 때 `storedRun` 으로 옮기거나 버린다 */
+    runs?: Array<StoredRun>;
     teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;
     projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
     agentInstances?: Record<string, StoredInstance>;
@@ -140,8 +142,10 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`). 다음 저장부터 걷은 모양으로 적힌다
         const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
         const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
+        // ⚠ 앱이 보낸 웹훅 실행은 앱 실행으로 읽고, 배포된 에이전트의 스케줄러 · 들어오는 웹훅 실행은 버린다(Postgres 의 20261118006000 과 같다)
+        const runs = (loaded.runs ?? []).flatMap((row) => storedRun(row) ?? []);
 
-        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants, agents, versions }, {
+        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants, agents, versions, runs }, {
             turnShelf: shelf,
             save: (state) =>
             {
