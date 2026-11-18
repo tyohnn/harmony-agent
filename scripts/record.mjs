@@ -20,6 +20,7 @@ import { join } from "node:path";
 
 import { createJiti } from "jiti";
 
+import { unansweredAsks } from "./record/approvals.mjs";
 import { recordTeamChannel } from "./record/channel.mjs";
 import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
 import { addTeams } from "./record/teams.mjs";
@@ -197,6 +198,9 @@ const recipient = async () =>
     return deployment.body.id;
 };
 
+/** 그 세션에서 아직 답하지 않은 승인의 질문 번호(`record/approvals.mjs`). 팀 채널을 뜰 때 승인을 기다리는 세션에 답한다 */
+const pendingAsks = (sessionId) => unansweredAsks(`${base}/api/sessions/${sessionId}/events`, cookie);
+
 /** 지금까지 본 앱 화면(도구 호출 번호). 댓글 단계가 마지막 화면에 단다 */
 const widgets = [];
 
@@ -372,7 +376,7 @@ const record = async () =>
     // ⚠ 팀 채널은 받는 이 하나가 아니라 팀을 세우고 채널에 말을 남긴다(`record/channel.mjs`)
     if (scenario.setup.kind === "team-channel")
     {
-        const channel = await recordTeamChannel({ call, scenario, modelId: model.id });
+        const channel = await recordTeamChannel({ call, scenario, modelId: model.id, turnOptions: { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) }, pendingAsks });
 
         return channel.ok ? finish(channel.costUsd) : channel;
     }

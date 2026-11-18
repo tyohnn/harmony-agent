@@ -5,6 +5,8 @@
  * ⚠ **단계마다 조직의 모든 세션이 조용해질 때까지 기다린다**(`settled`). 스레드가 끝나면 코디네이터의 채널 세션이 뒤늦게 깨어나고, 그 턴의 모델 호출도
  *   테이프에 담겨야 재생에서 같은 말로 답한다.
  * ⚠ 비용은 세지 않는다. 턴이 여러 세션에 흩어져 세션마다의 누계를 모을 창구가 없다. 팀 채널 시나리오는 Haiku 로 짧게 짠다.
+ * ⚠ 말은 재생과 같은 모델 · 노력 · 권한 방식(`turnOptions`, 커널의 `scenarioOptions` 와 짝)으로 남기고, 승인을 기다리는 세션(`waiting`)의 질문에는
+ *   시나리오의 답(`approvals`, 없으면 허용)으로 답한다(2026-11-18). 승인 카드가 서는 프로젝트 채널의 장면을 뜨려는 것이다.
  */
 import { sessionsSignature, settled } from "./tape-file.mjs";
 
@@ -21,8 +23,8 @@ const BLANK_TOOLS = [{
     configs: [{ name: "bash", enabled: false }, { name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
 }];
 
-/** 조직의 모든 세션이 조용해질 때까지 1초마다 목록을 읽는다 */
-const untilSettled = async (call) =>
+/** 조직의 모든 세션이 조용해질 때까지 1초마다 목록을 읽는다. 승인을 기다리는 세션은 답을 넘긴다 */
+const untilSettled = async (call, answerWaiting) =>
 {
     const startedAt = Date.now();
     let signature = "";
@@ -34,6 +36,11 @@ const untilSettled = async (call) =>
         const sessions = Array.isArray(listed.body) ? listed.body : [];
         const now = Date.now();
         const next = sessionsSignature(sessions);
+
+        for (const session of sessions.filter((each) => each.status === "waiting"))
+        {
+            await answerWaiting(session.id);
+        }
 
         if (next !== signature)
         {
@@ -67,8 +74,16 @@ const deploy = async (call, name, modelId) =>
     return deployment.status >= 400 ? { ok: false, reason: `배포 ${name} 을 세우지 못했어요(${deployment.status})` } : { ok: true, id: deployment.body.id };
 };
 
-export const recordTeamChannel = async ({ call, scenario, modelId }) =>
+export const recordTeamChannel = async ({ call, scenario, modelId, turnOptions, pendingAsks }) =>
 {
+    const answerWaiting = async (sessionId) =>
+    {
+        for (const requestId of await pendingAsks(sessionId))
+        {
+            await call(`/api/sessions/${sessionId}/permissions`, { method: "POST", body: JSON.stringify({ requestId, decision: scenario.approvals ?? "allow" }) });
+        }
+    };
+
     const { team: teamName, lead, members } = scenario.setup;
     const ids = new Map();
 
@@ -125,7 +140,7 @@ export const recordTeamChannel = async ({ call, scenario, modelId }) =>
     {
         const sent = "complete" in step
             ? await call(`/api/threads/${posts[step.complete]}/done`, { method: "POST" })
-            : await call(channel, { method: "POST", body: JSON.stringify({ text: step.text }) });
+            : await call(channel, { method: "POST", body: JSON.stringify({ text: step.text, options: turnOptions }) });
 
         if (sent.status >= 400)
         {
@@ -134,7 +149,7 @@ export const recordTeamChannel = async ({ call, scenario, modelId }) =>
 
         posts.push("complete" in step ? undefined : sent.body.id);
 
-        const quiet = await untilSettled(call);
+        const quiet = await untilSettled(call, answerWaiting);
 
         if (!quiet.ok)
         {
