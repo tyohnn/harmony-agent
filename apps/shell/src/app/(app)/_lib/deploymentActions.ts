@@ -3,14 +3,19 @@
 import { Option, Schema } from "effect";
 import { refresh } from "next/cache";
 
+import type { DeploymentToolPermissions } from "@os-playground/agents";
+
 import { POST as hirePost } from "@/app/api/agents/[id]/instances/route";
 import { POST as archivePost } from "@/app/api/deployments/[id]/archive/route";
 import { POST as computerPost } from "@/app/api/deployments/[id]/computer/route";
 import { POST as pausePost } from "@/app/api/deployments/[id]/pause/route";
 import { PATCH as deploymentPatch } from "@/app/api/deployments/[id]/route";
 import { POST as runPost } from "@/app/api/deployments/[id]/run/route";
+import { PUT as toolPermissionsPut } from "@/app/api/deployments/[id]/tool-permissions/route";
 import { POST as unpausePost } from "@/app/api/deployments/[id]/unpause/route";
+
 import { AgentInstanceRow, type DeploymentDraft, type DeploymentRow } from "@/lib/agentsApi";
+import { DeploymentToolsView } from "@/lib/appCatalog";
 import { ComputerView } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
@@ -18,7 +23,7 @@ import type { Sent } from "@/lib/request";
 import { readRoute } from "./route";
 
 /**
- * 배포된 에이전트의 바꾸기(Server Action, 2026-11-12). 에이전트 배포하기 · 배포된 에이전트의 환경 바꾸기 · 컴퓨터 재시작와 상태 바꾸기 · 지금 실행 · 웹훅 · 앱 이벤트 구독을
+ * 배포된 에이전트의 바꾸기(Server Action, 2026-11-12). 에이전트 배포하기 · 배포된 에이전트의 환경 바꾸기 · 도구 권한(2026-11-18) · 컴퓨터 재시작와 상태 바꾸기 · 지금 실행 · 웹훅 · 앱 이벤트 구독을
  * 화면이 `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라
@@ -74,4 +79,10 @@ export async function setDeploymentStatusAction(deploymentId: string, action: st
 export async function runDeploymentAction(deploymentId: string): Promise<Sent<typeof Created.Type>>
 {
     return readRoute(Created, runPost, paths.runDeploymentApi(deploymentId), { method: "POST", params: { id: deploymentId } });
+}
+
+/** 배포된 에이전트의 도구 권한을 통째로 바꾼다(2026-11-18). 다음 턴부터 걸리고, 바뀐 「도구 권한」 탭의 값이 온다 */
+export async function setDeploymentToolsAction(deploymentId: string, permissions: DeploymentToolPermissions): Promise<Sent<DeploymentToolsView>>
+{
+    return done(await readRoute(DeploymentToolsView, toolPermissionsPut, paths.deploymentToolPermissionsApi(deploymentId), { method: "PUT", params: { id: deploymentId }, body: { permissions } }));
 }
