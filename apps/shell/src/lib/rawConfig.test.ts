@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blankConfig } from "@os-playground/agents";
+import { blankConfig, expandedBody } from "@os-playground/agents";
 
 import { parseRawConfig } from "./rawConfig";
 
@@ -26,5 +26,13 @@ describe("원본 고치기", () =>
     {
         expect(parseRawConfig("{}").ok).toBe(false);
         expect(parseRawConfig(JSON.stringify({ ...blankConfig("가"), tools: "x" })).ok).toBe(false);
+    });
+
+    it("앱을 펼친 원본을 다시 읽으면 펼친 칸(서버 · 도구 묶음 · 스킬)은 버려지고 에이전트 정의의 앱 칸만 남는다(2026-11-18)", () =>
+    {
+        const definition = { ...blankConfig("가"), apps: ["cards"] };
+        const body = expandedBody(definition, [{ appId: "cards", url: "https://cards.example.com/mcp", skills: ["tidy"] }]);
+
+        expect(parseRawConfig(JSON.stringify(body))).toEqual({ ok: true, config: definition });
     });
 });

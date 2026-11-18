@@ -5,7 +5,7 @@ import { PageTransition } from "@/components/screen/PageTransition";
 import { paramsOf } from "@/lib/urlState";
 
 import { AgentDetailPending, AgentDetailScreen } from "../_components/AgentDetailScreen";
-import { loadAgentDetail, loadAgentList, loadTenantToolPermissions } from "../_lib/loadAgents";
+import { loadAgentDetail, loadAgentList, loadAppCatalog } from "../_lib/loadAgents";
 import { loadAgentTab } from "../_lib/loadTabs";
 
 export const metadata: Metadata = { title: "에이전트" };
@@ -23,7 +23,7 @@ async function Detail({ params, searchParams }: { readonly params: Promise<{ id:
 {
     const [{ id }, search] = await Promise.all([params, searchParams]);
 
-    const [detail, agents, org, tabView] = await Promise.all([loadAgentDetail(id), loadAgentList(), loadTenantToolPermissions(), loadAgentTab(id, paramsOf(search))]);
+    const [detail, agents, apps, tabView] = await Promise.all([loadAgentDetail(id), loadAgentList(), loadAppCatalog(), loadAgentTab(id, paramsOf(search))]);
 
-    return <AgentDetailScreen key={id} id={id} detail={detail} agents={agents} org={org} tabView={tabView} />;
+    return <AgentDetailScreen key={id} id={id} detail={detail} agents={agents} apps={apps} tabView={tabView} />;
 }
