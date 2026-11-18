@@ -44,12 +44,11 @@ test.describe("팀 템플릿", () =>
         const writer = `작성자 ${stamp}`;
         const injected = `가나 콘텐츠 ${stamp}`;
 
-        // 배포 둘(작성자는 매주 월요일 일정)과 팀장이 있는 팀
+        // 배포 둘과 팀장이 있는 팀. 배포는 일정을 들지 않아(2026-11-18, 일정은 프로젝트의 트리거) 팀 일정은 템플릿에서 더한다
         const plannerId = await deploy(page.request, `기획 에이전트 ${stamp}`, "이번 주 글감을 정한다", { name: planner });
         const writerId = await deploy(page.request, `작성 에이전트 ${stamp}`, "브리프대로 원고를 쓴다", {
             name: writer,
             initialMessage: "이번 주 글을 써 주세요.",
-            schedule: { type: "cron", expression: "0 9 * * 1", timezone: "Asia/Seoul" },
         });
         const teamId = (await json<{ id: string }>(page.request.post("/api/teams", { data: { name: team, purpose: "매주 글감을 정하고 원고를 써요." } }))).id;
 
@@ -98,7 +97,7 @@ test.describe("팀 템플릿", () =>
         await approvals.getByRole("textbox", { name: "키" }).fill("marketer");
         await approvals.getByRole("textbox", { name: "자리 이름" }).fill("승인 마케터");
 
-        // 팀원: 팀장의 설명에 채울 칸을 넣는다. 일정: 작성자의 일정과 다음 실행이 선다
+        // 팀원: 팀장의 설명에 채울 칸을 넣는다. 일정: 팀 일정을 하나 더하면 다음 실행이 선다
         await page.getByRole("tab", { name: "팀원" }).click();
 
         const lead = page.getByRole("region", { name: planner });
@@ -106,6 +105,9 @@ test.describe("팀 템플릿", () =>
         await expect(lead.getByRole("checkbox", { name: "팀 코디네이터로 정하기" })).toBeChecked();
         await lead.getByRole("textbox", { name: /^설명/ }).fill("{{company}}의 이번 주 글감을 정한다");
         await page.getByRole("tab", { name: "일정" }).click();
+        await page.getByRole("region", { name: "팀 일정" }).getByRole("button", { name: "일정 추가" }).click();
+        await page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" }).fill("0 9 * * 1");
+        await page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "보낼 메시지" }).fill("이번 주 글감을 정해 주세요.");
         await expect(page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" })).toHaveValue("0 9 * * 1");
         await expect(page.getByRole("region", { name: "팀 일정" })).toContainText("다음 실행:");
 
@@ -203,7 +205,7 @@ test.describe("팀 템플릿", () =>
         await expect(review.getByRole("region", { name: "팀", exact: true })).toContainText("가나 커피의 이번 달 글을 내요.");
 
         await expect(review.getByRole("table", { name: "넣을 팀원" }).getByRole("row")).toHaveCount(3);
-        await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("0 9 * * 1 · Asia/Seoul");
+        await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("지금 실행할 때 첫 메시지");
         await expect(review.getByRole("region", { name: "승인자" })).toContainText(`승인 마케터 · ${ME.name}`);
         await expect(review.getByRole("list", { name: "빠진 앱" })).toContainText("search-console");
         await expect(review.getByRole("list", { name: "빠진 앱" }).getByRole("button", { name: "설치하기" })).toHaveAttribute("href", "/apps");
