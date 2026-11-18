@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { removeApp } from "./app-events";
 import { installApp, listApps } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
-import { ensureTenant, kernelFor, localConfig, type KernelConfig } from "./config";
+import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { installConnector } from "./connector-installs";
 import { addOrgApp, archiveOrgApp, attachAppConnector, createOrgApp, installKinds, listOrgApps, orgAppRow } from "./org-apps";
 import { createOrgSkill, listOrgSkills } from "./org-skills";
@@ -152,13 +152,13 @@ describe("조직 앱", () =>
         await attachAppConnector(appId, { connector: "notion" }, me);
         await addOrgApp(appId, me);
         expect((await listApps(me)).map((app) => app.id)).toContain(appId);
-        expect(await me.store.getAppGrant(me.tenantId, appId)).toBeDefined();
+        expect(await me.store.getAppGrant(me.tenantId, LOCAL_USER.id, appId)).toBeDefined();
 
         expect(await archiveOrgApp(appId, colleague)).toMatchObject({ ok: false, status: 403 });
         expect(await archiveOrgApp(appId, me)).toMatchObject({ ok: true });
 
         expect((await listApps(me)).map((app) => app.id)).not.toContain(appId);
-        expect(await me.store.getAppGrant(me.tenantId, appId)).toBeUndefined();
+        expect(await me.store.getAppGrant(me.tenantId, LOCAL_USER.id, appId)).toBeUndefined();
         expect((await seatLoad("s-archived", { id: "배포", definitionSkills: [] }, await listApps(me), me)).apps.map((app) => app.id)).not.toContain(appId);
     });
 

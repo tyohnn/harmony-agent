@@ -112,7 +112,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         const space = await store.ensureSpace(A, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(0) });
         const notice = await store.addNotification(A, { id: id(), title: "가의 알림", source: { type: "session_actor", sessionId: session.id, instanceId: deployment?.id ?? "" }, createdAt: at(2) });
 
-        await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["notify"], now: at(3) });
+        await store.saveAppGrant(A, { userId: author, appId: "sample-todo", permissions: ["notify"], now: at(3) });
         await store.saveAppCredential(A, { appId: "sample-todo", holder: `person:${author}`, status: "pending", pending: "v1.x.y.z", now: at(3) });
 
         expect((await store.listTeams(B)).map((row) => row.id)).not.toContain(team.id);
@@ -130,7 +130,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(await store.getSpace(B, { kind: "team", teamId: team.id })).toBeUndefined();
         expect(await store.listDriveFiles(B, space?.id ?? "")).toEqual([]);
         expect((await store.listNotifications(B)).map((row) => row.id)).not.toContain(notice.id);
-        expect(await store.getAppGrant(B, "sample-todo")).toBeUndefined();
+        expect(await store.getAppGrant(B, author, "sample-todo")).toBeUndefined();
         expect(await store.getAppCredential(B, "sample-todo", `person:${author}`)).toBeUndefined();
     });
 };

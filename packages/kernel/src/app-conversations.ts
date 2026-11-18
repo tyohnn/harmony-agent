@@ -62,14 +62,15 @@ export const sharedConversations = async (appId: string, filter: ConversationFil
             return { installed: false, sessions: [] };
         }
 
-        const grant = await config.store.getAppGrant(tenant.id, listing.slug);
+        // ⚠ 동의는 사람마다다(2026-11-18). 읽을 앱의 주인(가장 먼저 추가한 사람)이 대화 공유를 켰을 때만 그 사람의 앱으로 읽는다
+        const grant = installation.userId === undefined ? undefined : await config.store.getAppGrant(tenant.id, installation.userId, listing.slug);
 
         if (grant?.shareConversations !== true)
         {
             return { installed: true, sessions: [] };
         }
 
-        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 그 목록으로 가장 먼저 추가한 사람의 앱으로 읽는다(동의는 조직의 것이다)
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 그 목록으로 가장 먼저 추가한 사람의 앱과 동의로 읽는다
         const records = await developerRecords(listing.slug, { pseudonymize: true }, { ...systemKernel(tenant.id, "app-store"), store: config.store, ...(installation.userId === undefined ? {} : { runner: { kind: "person" as const, userId: installation.userId } }) }, env);
         const org = orgPseudonym(tenant.id, listing.slug, env);
 

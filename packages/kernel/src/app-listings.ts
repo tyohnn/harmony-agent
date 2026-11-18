@@ -14,7 +14,7 @@ import { usageSince, type SkillUsage } from "@os-playground/agents";
 
 import { versionManifest } from "./app-bundles";
 import { listingLogo } from "./app-logos";
-import { installWithConsent } from "./app-consent";
+import { appGrantOf, installWithConsent } from "./app-consent";
 import { isReviewer, toolsToApprove } from "./app-submissions";
 import { installApp } from "./apps";
 import { myPublisher, rescanConnector } from "./connectors";
@@ -347,6 +347,6 @@ export const openTarget = async (appId: string, prompt: string | undefined, conf
 
 /** 설치한 앱이 지금 가진 권한(동의 ∩ 청한 것). 스토어의 「업데이트」가 기본으로 켤 권한이다 */
 export const grantedFor = async (appId: string, manifest: Pick<AppManifest, "permissions">, config: KernelConfig): Promise<ReadonlyArray<string>> =>
-    effectivePermissions(manifest.permissions, await config.store.getAppGrant(config.tenantId, appId));
+    effectivePermissions(manifest.permissions, await appGrantOf(appId, config));
 
 export { isReviewer };

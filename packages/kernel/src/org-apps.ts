@@ -234,8 +234,13 @@ export const attachAppConnector = async (appId: string, input: AttachInput, conf
         return refused("보관한 앱에는 커넥터를 연결할 수 없어요.", 409);
     }
 
-    // ⚠ 동의는 조직의 것이다. 커넥터를 잇는 소유자가 켠 권한으로 적는다(지금의 동의 표는 (조직, 앱)마다 하나다)
-    await config.store.saveAppGrant(config.tenantId, { appId, permissions: chosenPermissions(decoded.manifest.permissions, input.granted ?? decoded.manifest.permissions), now: now.toISOString() });
+    // ⚠ 동의는 사람마다다(2026-11-18). 커넥터를 잇는 소유자가 켠 권한은 그 사람의 동의다. 다른 사람은 추가한 뒤 제 동의를 적는다
+    const owner = personOf(config);
+
+    if (owner !== undefined)
+    {
+        await config.store.saveAppGrant(config.tenantId, { userId: owner.userId, appId, permissions: chosenPermissions(decoded.manifest.permissions, input.granted ?? decoded.manifest.permissions), now: now.toISOString() });
+    }
 
     const after = await orgAppIn(appId, config);
 

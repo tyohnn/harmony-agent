@@ -308,7 +308,7 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
 };
 
 /**
- * 앱을 실행 주체의 목록에서 뺀다(2026-11-18). 그 사람의 연결을 철회하고 삭제하며, 그 조직에서 마지막으로 뺀 사람이면 이벤트 구독 · 동의 · 남은 연결도 걷는다.
+ * 앱을 실행 주체의 목록에서 뺀다(2026-11-18). 그 사람의 연결과 동의를 걷고, 그 조직에서 마지막으로 뺀 사람이면 이벤트 구독 · 남은 연결도 걷는다.
  * 추가한 앱이 아니면 `false` 다.
  *
  * ⚠ **도구 정책 줄은 삭제하지 않는다**(2026-11-08). 구성원도 앱을 삭제할 수 있으니, 삭제하면서 소유자가 건 「막기」 · 「승인 필요」가 사라지면 같은 번호로
@@ -341,8 +341,9 @@ export const removeApp = async (appId: string, config: KernelConfig): Promise<bo
     }
     else
     {
-        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 다른 사람이 아직 쓰면 내 연결만 걷고, 다른 사람의 줄과 연결은 그대로다
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 다른 사람이 아직 쓰면 내 연결과 내 동의만 걷고, 다른 사람의 줄 · 연결 · 동의는 그대로다
         await disconnectApp(appId, config);
+        await forgetAppGrant(appId, config);
     }
 
     return uninstallApp(appId, config);

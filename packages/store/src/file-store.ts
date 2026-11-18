@@ -40,7 +40,7 @@ type StoredLedger = Omit<LedgerState, "projects" | "instances" | "driveFiles" | 
     instances: Record<string, Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>>;
     driveFiles?: Record<string, Record<string, StoredDriveFile>>;
     driveLog?: Record<string, Array<StoredFileVersion>>;
-    appGrants?: Record<string, Omit<AppGrant, "shareConversations"> & Partial<Pick<AppGrant, "shareConversations">>>;
+    appGrants?: Record<string, Omit<AppGrant, "shareConversations" | "userId"> & Partial<Pick<AppGrant, "shareConversations" | "userId">>>;
 };
 
 /**
@@ -128,7 +128,8 @@ export const fileStore = (dir: string): Store =>
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
         // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
         const teams = withSlugs(loaded.teams ?? {});
-        const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
+        // ⚠ 동의가 사람마다가 되기 전(2026-11-18)의 조직 하나의 줄(사람 칸이 없다)은 걷는다. Postgres 는 새 표(os.person_app_grant)에서 읽는다
+        const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).flatMap(([key, row]) => (row.userId === undefined ? [] : [[key, { ...row, userId: row.userId, shareConversations: row.shareConversations ?? false }]])));
         // ⚠ API 키를 걷기 전(2026-11-18)의 커넥터는 키 인증을 든다. 로그인으로 읽고, 다음 쓰기에서 파일에 남는다
         const connectors = Object.fromEntries(Object.entries(loaded.connectors ?? {}).map(([key, row]) => [key, { ...row, auth: readConnectorAuth(row.auth) }]));
 

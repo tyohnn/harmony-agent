@@ -201,9 +201,9 @@ describe("드라이브의 링크 열기", () =>
         const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
 
         await config.store.ensureMember(config.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
-        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 동료도 같은 두 앱을 추가했다
-        await installApp(app("docs-a", "문서 갑", ["https://*.docs.example/*"]), colleague);
-        await installApp(app("docs-b", "문서 을", ["https://*.docs.example/*"]), colleague);
+        // ⚠ 앱과 그 동의는 사람마다다(2026-11-18). 동료도 같은 두 앱을 추가하고 「드라이브 링크 열기」를 허용했다
+        await installWithConsent(app("docs-a", "문서 갑", ["https://*.docs.example/*"]), ["drive.open"], colleague);
+        await installWithConsent(app("docs-b", "문서 을", ["https://*.docs.example/*"]), ["drive.open"], colleague);
 
         expect(await openDriveLink(org, path, {}, colleague)).toMatchObject({ kind: "choose" });
     });

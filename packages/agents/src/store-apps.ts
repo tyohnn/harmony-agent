@@ -15,12 +15,15 @@ export interface AppLedgerStore
     listAppSubscriptions(tenantId: string, filter?: { readonly appId?: string; readonly deploymentId?: string }): Promise<ReadonlyArray<AppSubscription>>;
     deleteAppSubscription(tenantId: string, id: string): Promise<boolean>;
 
-    /** 앱의 동의를 적는다(9단계). 같은 앱의 기록이 있으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다 */
+    /**
+     * 앱의 동의를 적는다(9단계). 동의는 (조직, 사람, 앱)마다 하나다(2026-11-18). 같은 기록이 있으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다.
+     * 그 조직의 사람이 아니면 DB 가 받지 않는다
+     */
     saveAppGrant(tenantId: string, grant: NewAppGrant): Promise<AppGrant>;
-    getAppGrant(tenantId: string, appId: string): Promise<AppGrant | undefined>;
-    /** 앱 번호 차례다 */
-    listAppGrants(tenantId: string): Promise<ReadonlyArray<AppGrant>>;
-    deleteAppGrant(tenantId: string, appId: string): Promise<boolean>;
+    getAppGrant(tenantId: string, userId: string, appId: string): Promise<AppGrant | undefined>;
+    /** 그 사람의 동의. 앱 번호 차례다 */
+    listAppGrants(tenantId: string, userId: string): Promise<ReadonlyArray<AppGrant>>;
+    deleteAppGrant(tenantId: string, userId: string, appId: string): Promise<boolean>;
 
     /** 앱이 한 일을 한 줄 덧붙인다. 고치거나 삭제하는 연산은 없다 */
     recordAppCall(tenantId: string, call: NewAppCall): Promise<AppCall>;

@@ -148,7 +148,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "person_app", "link_preference", "app_tool_permission", "drive_download", "environment", "computer", "local_account", "invitation", "sdk_transcript", "system_turn", "system_turn_call", "system_turn_approval", "proxy_turn"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "person_app", "person_app_grant", "link_preference", "app_tool_permission", "drive_download", "environment", "computer", "local_account", "invitation", "sdk_transcript", "system_turn", "system_turn_call", "system_turn_approval", "proxy_turn"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 

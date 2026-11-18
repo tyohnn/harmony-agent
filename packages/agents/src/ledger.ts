@@ -94,7 +94,7 @@ export interface LedgerState
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
     threadClosures: Record<string, ThreadClosure>;
-    /** `<테넌트>/<앱>` 마다 앱의 동의(9단계) */
+    /** `<테넌트>/<사람>/<앱>` 마다 앱의 동의(9단계, 사람마다는 2026-11-18). 그 전의 `<테넌트>/<앱>` 줄은 파일 DB 가 열 때 걷는다 */
     appGrants: Record<string, AppGrant>;
     /** 앱이 한 일. 덧붙인 차례대로 쌓는다 */
     appCalls: Array<AppCall>;
