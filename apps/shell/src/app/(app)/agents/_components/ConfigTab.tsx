@@ -37,7 +37,7 @@ import { ToolsSection } from "./ToolsSection";
  */
 const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart", "Notification"] as const;
 
-/** 저장할 정의. 명령이 빈 훅과 깨울 말이 빈 트리거는 걷는다 */
+/** 저장할 정의. 명령이 빈 훅과 보낼 메시지가 빈 트리거는 걷는다 */
 const savedDraft = (draft: AgentConfig): AgentConfig => ({
     ...draft,
     hooks: draft.hooks.filter((hook) => hook.command.trim() !== ""),
@@ -122,8 +122,8 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                             <RulesSection key={version} config={shown} onChange={change} />
                         </ConfigSection>
 
-                        <ConfigSection title="트리거" optional description="프로젝트에 더할 때 함께 들어갈 일정과 웹훅이에요.">
-                            <TriggersSection config={shown} onChange={change} />
+                        <ConfigSection title="트리거" optional description="프로젝트에 더하면 프로젝트의 트리거로 복사돼요. 스케줄러 · 웹훅 · 앱 이벤트를 고를 수 있어요.">
+                            <TriggersSection config={shown} installed={org} onChange={change} />
                         </ConfigSection>
 
                         <ConfigSection title="멀티에이전트" optional>
