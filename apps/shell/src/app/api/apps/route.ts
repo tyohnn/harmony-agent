@@ -40,7 +40,8 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
-    if (kernel.mode === "real")
+    // ⚠ 매니페스트로 앱을 세우는 문은 e2e 의 시험 문이다. e2e 서버가 OS_MANIFEST_INSTALL=on 을 적을 때만 열고, 운영 · 로컬 개발 · 실물 모드에서는 404 다
+    if (kernel.mode === "real" || process.env.OS_MANIFEST_INSTALL !== "on")
     {
         return Response.json({ error: "앱은 스토어 · 플러그인 업로드 · 커스텀 커넥터로 추가해 주세요." }, { status: 404 });
     }
