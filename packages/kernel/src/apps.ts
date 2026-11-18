@@ -169,9 +169,12 @@ export const installApp = async (input: unknown, config: KernelConfig, now: Date
     }
 
     // ⚠ 조직 앱(2026-11-16)과 같은 번호는 받지 않는다. 같은 번호로 붙여 넣으면 조직 앱의 스킬이 엉뚱한 서버의 앱에 든다
-    if ((await config.store.getOrgApp(config.tenantId, result.manifest.id)) !== undefined)
+    //    거절의 글에는 사람이 모르는 번호 대신 그 앱의 이름을 단다
+    const orgApp = await config.store.getOrgApp(config.tenantId, result.manifest.id);
+
+    if (orgApp !== undefined)
     {
-        return { ok: false, reason: `이미 같은 번호(${result.manifest.id})의 조직 앱이 있어요. 다른 번호로 추가해 주세요.` };
+        return { ok: false, reason: `이미 같은 앱이 있어요: ${orgApp.manifest.name}.` };
     }
 
     await importLegacyApps(config);

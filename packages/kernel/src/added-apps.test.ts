@@ -90,7 +90,7 @@ describe("플러그인 업로드(zip)", () =>
         expect(app === undefined ? undefined : (await skillPlugins([{ ...app.manifest, server: { url: `https://${appId}.example.com/mcp` }, permissions: [] }], config)).names).toEqual([`${appId}:tidy`]);
     });
 
-    it("ZIP 이 아니거나 패키지에 고칠 곳이 있으면 400 이고, 같은 번호의 스토어 앱이 있으면 덮지 않고 409 지만 직접 더한 앱은 바꾼다", async () =>
+    it("ZIP 이 아니거나 패키지에 고칠 곳이 있으면 400 이고, 같은 번호의 스토어 앱이 있으면 덮지 않고 그 앱의 이름을 단 409 지만 직접 더한 앱은 바꾼다 — 사람은 앱 번호를 모른다", async () =>
     {
         const config = await person();
         const appId = tag();
@@ -100,7 +100,7 @@ describe("플러그인 업로드(zip)", () =>
 
         await installApp({ id: appId, name: "스토어 앱", server: { url: "https://other.example.com/mcp" }, permissions: [] }, config, new Date(), { kind: "listing", listingId: "l-1", versionId: "v-1" });
 
-        expect(await uploadPlugin(zip(appId), [], config)).toMatchObject({ ok: false, status: 409 });
+        expect(await uploadPlugin(zip(appId), [], config)).toMatchObject({ ok: false, status: 409, reason: "이미 같은 앱이 있어요: 스토어 앱. 그 앱을 삭제한 뒤 올려 주세요." });
 
         const mine = tag();
 

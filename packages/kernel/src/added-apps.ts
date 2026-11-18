@@ -62,7 +62,7 @@ export const uploadPlugin = async (bytes: Uint8Array, granted: ReadonlyArray<str
 
     if (existing !== undefined && addedFrom(existing.source) === "store")
     {
-        return { ok: false, status: 409, reason: `이미 같은 번호(${manifest.id})의 앱이 있어요. 그 앱을 삭제한 뒤 올려 주세요.` };
+        return { ok: false, status: 409, reason: `이미 같은 앱이 있어요: ${existing.manifest.name}. 그 앱을 삭제한 뒤 올려 주세요.` };
     }
 
     if (granted === undefined)

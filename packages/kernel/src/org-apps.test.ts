@@ -130,7 +130,7 @@ describe("조직 앱", () =>
         expect((await me.store.getOrgApp(me.tenantId, appId))?.source).toMatchObject({ kind: "org", createdBy: COLLEAGUE_USER.id, connectorId: expect.any(String) });
     });
 
-    it("조직 앱은 붙여 넣은 매니페스트로 덮이지 않고, 앱 삭제로 지워지지 않는다 — 조직 앱은 보관만 한다", async () =>
+    it("조직 앱은 붙여 넣은 매니페스트로 덮이지 않고(거절의 글은 번호 대신 그 앱의 이름을 단다), 앱 삭제로 지워지지 않는다 — 조직 앱은 보관만 한다", async () =>
     {
         const made = await createOrgApp("Team Notes", colleague);
         const appId = made.ok ? made.value.id : "";
@@ -138,10 +138,20 @@ describe("조직 앱", () =>
         await attachAppConnector(appId, { connector: "notion" }, me);
 
         expect(appId).toBe("team-notes");
-        expect(await installApp({ id: appId, name: "덮기", server: { url: "https://example.com/mcp" }, permissions: [] }, me)).toMatchObject({ ok: false });
+        expect(await installApp({ id: appId, name: "덮기", server: { url: "https://example.com/mcp" }, permissions: [] }, me)).toMatchObject({ ok: false, reason: "이미 같은 앱이 있어요: Team Notes." });
         expect(await removeApp(appId, me)).toBe(false);
         expect(await removeApp(appId, colleague)).toBe(true);
         expect((await me.store.getOrgApp(me.tenantId, appId))?.source).toMatchObject({ kind: "org" });
+    });
+
+    it("같은 번호의 다른 앱을 이미 추가한 사람이 조직 앱을 추가하면 409 이고, 거절의 글은 번호 대신 내 앱의 이름을 단다 — 사람은 앱 번호를 모른다", async () =>
+    {
+        const made = await createOrgApp("Clash Notes", colleague);
+        const appId = made.ok ? made.value.id : "";
+
+        await me.store.saveAppInstallation(me.tenantId, LOCAL_USER.id, { manifest: { id: appId, name: "내 메모 앱", server: { url: "https://example.com/mcp" }, permissions: [] }, now: new Date().toISOString() });
+
+        expect(await addOrgApp(appId, me)).toMatchObject({ ok: false, status: 409, reason: "이미 같은 앱이 있어요: 내 메모 앱. 그 앱을 삭제한 뒤 추가해 주세요." });
     });
 
     it("커넥터를 이은 조직 앱을 보관하면 그 커넥터의 서버가 더는 실리지 않고 조직의 연결도 걷힌다. 그 보관은 소유자만 한다 — 조직 앱은 지우지 못하므로 보관이 도구를 거두는 길이고, 연결은 소유자가 맺은 것이다", async () =>

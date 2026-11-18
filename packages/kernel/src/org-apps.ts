@@ -113,7 +113,7 @@ export const addOrgApp = async (appId: string, config: KernelConfig, now: Date =
 
     if (mine !== undefined && mine.source?.kind !== "org")
     {
-        return refused(`이미 같은 번호(${appId})의 다른 앱을 추가했어요.`, 409);
+        return refused(`이미 같은 앱이 있어요: ${mine.manifest.name}. 그 앱을 삭제한 뒤 추가해 주세요.`, 409);
     }
 
     if (mine === undefined)
