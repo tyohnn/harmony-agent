@@ -10,6 +10,7 @@ import { ensureHarmony } from "./harmony";
 import { isManagedDeployment } from "./managed";
 import { copyAgentTriggers } from "./project-triggers";
 import { listTeams } from "./teams";
+import { releaseAgentTriggers } from "./trigger-app-events";
 import { type OutgoingMessage } from "./turns";
 
 /**
@@ -171,6 +172,9 @@ export const removeFromProject = async (id: string, agent: AgentActor, config: K
     {
         return "not-member";
     }
+
+    // ⚠ 그 에이전트의 앱 이벤트 줄은 DB 가 함께 지우므로, 지우기 전에 앱에서 구독을 뗀다
+    await releaseAgentTriggers(id, agent.instanceId, config);
 
     return config.store.removeFromProject(config.tenantId, id, agent);
 };

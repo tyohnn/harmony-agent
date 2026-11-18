@@ -1,16 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { ProtocolError } from "@modelcontextprotocol/client";
 import {
     callbackPath,
     chooseEvents,
-    hasEventsCapability,
     hasPermission,
-    readEventList,
-    subscribeFailureOf,
     subscribeParams,
     unsubscribeParams,
-    type AppManifest,
     type AppSubscription,
     type ListedEvent,
     type SubscribeFailure,
@@ -23,10 +18,11 @@ import { getApp, listApps, uninstallApp } from "./apps";
 import { type KernelConfig } from "./config";
 import { publicUrl } from "./grants";
 import { newHookSecret } from "./hooks";
-import { anyResult, withAppClient } from "./mcp-client";
+import { appEvents, failureOf, listAll, withEvents } from "./app-events-client";
 import { withDeploymentCredentials } from "./session-spec";
 import { loggedAs } from "./failure";
 import { isManagedDeployment } from "./managed";
+import { detachTriggerAppEvents } from "./trigger-app-events";
 
 /**
  * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 이벤트를 받는 쪽은 `app-event-inbox.ts` 다.
@@ -39,8 +35,6 @@ import { isManagedDeployment } from "./managed";
  *    보낸다. 앱이 받아 주면 `active` 로 바꾸고, 거절하면 이번에 더한 이름을 끊고 새로 적은 구독은 삭제한다.
  * ⚠ 끊는 일은 앱에 닿지 않아도 DB 의 구독을 삭제한다. 콜백이 그 구독을 찾지 못하면 서명을 확인하지 못해 이벤트를 받지 않는다.
  */
-const TIMEOUT_MS = 15_000;
-const MAX_PAGES = 10;
 
 export type AppEventsFailure = "missing-app" | "permission" | "missing-deployment" | "archived" | "managed" | "unreachable" | "empty" | SubscribeFailure;
 
@@ -71,8 +65,6 @@ export interface AppEventChoice
 
 const fail = <T>(reason: AppEventsFailure): AppEventsResult<T> => ({ ok: false, reason });
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
-
 export const callbackUrl = (appId: string, subscriptionId: string): string => `${publicUrl()}${callbackPath(appId, subscriptionId)}`;
 
 const view = (subscription: AppSubscription): AppSubscriptionView => ({
@@ -85,48 +77,6 @@ const view = (subscription: AppSubscription): AppSubscriptionView => ({
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
 });
-
-interface EventsClient
-{
-    readonly capable: boolean;
-    readonly request: (method: string, params: Readonly<Record<string, unknown>>) => Promise<unknown>;
-}
-
-const withEvents = async <T>(app: AppManifest, config: KernelConfig, work: (events: EventsClient) => Promise<T>): Promise<T> =>
-    withAppClient(app, config, async (session) => work({
-        capable: hasEventsCapability(await session.capabilities()),
-        request: async (method, params) => session.client.request({ method, params: { ...params } }, anyResult, { timeout: TIMEOUT_MS }),
-    }), TIMEOUT_MS);
-
-/** 앱 서버가 거절한 JSON-RPC 오류는 그 이유로, 닿지 않거나 늦거나 인증에서 막힌 것은 `unreachable` 로 옮긴다 */
-const failureOf = (error: unknown): AppEventsFailure => (error instanceof ProtocolError ? subscribeFailureOf(error.code) : "unreachable");
-
-/** `events/list` 를 끝까지 읽는다. 쪽수가 너무 많으면 앞의 열 쪽만 읽는다 */
-const listAll = async (events: EventsClient): Promise<ReadonlyArray<ListedEvent>> =>
-{
-    const listed: Array<ListedEvent> = [];
-    let cursor: string | undefined;
-
-    for (let page = 0; page < MAX_PAGES; page += 1)
-    {
-        const result = await events.request("events/list", cursor === undefined ? {} : { cursor });
-
-        listed.push(...readEventList(result));
-        cursor = isRecord(result) && typeof result.nextCursor === "string" && result.nextCursor !== "" ? result.nextCursor : undefined;
-
-        if (cursor === undefined)
-        {
-            break;
-        }
-    }
-
-    return listed;
-};
-
-/** 앱 서버가 낸 이벤트. 이벤트를 내지 않는 서버는 `unsupported`, 닿지 않으면 `unreachable` 이다 */
-export const appEvents = async (app: AppManifest, config: KernelConfig): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> =>
-    withEvents(app, config, async (events): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> => (events.capable ? { ok: true, value: await listAll(events) } : fail("unsupported")))
-        .catch((error: unknown) => fail(failureOf(error)));
 
 const subscriptionOf = async (appId: string, deploymentId: string, config: KernelConfig): Promise<AppSubscription | undefined> =>
     (await config.store.listAppSubscriptions(config.tenantId, { appId, deploymentId }))[0];
@@ -321,6 +271,7 @@ export const removeApp = async (appId: string, config: KernelConfig): Promise<bo
     }
 
     await detachAppEvents({ appId }, config);
+    await detachTriggerAppEvents({ appId }, config);
     await forgetAppGrant(appId, config);
     await forgetAgentAccounts({ appId }, config);
     await forgetAppCredentials(appId, config);

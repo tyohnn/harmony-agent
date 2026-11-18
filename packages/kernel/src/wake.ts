@@ -13,6 +13,7 @@ import { isManagedDeployment } from "./managed";
 import type { Upload } from "./attachments";
 import { type KernelConfig } from "./config";
 import { publish } from "./outbound";
+import { detachTriggerAppEvents } from "./trigger-app-events";
 import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
 
 /**
@@ -133,11 +134,12 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
         announce(statusEventType(action), id, config, now);
     }
 
-    // ⚠ 보관한 배포는 다시 깨어나지 않으므로 그 배포를 실행하던 앱 이벤트 구독을 앱에 끊는다고 알리고 삭제하고, 앱에 등록한 에이전트 계정을 거두고(RFC 7592),
+    // ⚠ 보관한 배포는 다시 깨어나지 않으므로 그 배포를 실행하던 앱 이벤트 구독(프로젝트의 앱 이벤트 트리거는 끈다)을 앱에 끊는다고 알리고 삭제하고, 앱에 등록한 에이전트 계정을 거두고(RFC 7592),
     //    그 배포의 컴퓨터를 멈춘다
     if (updated !== undefined && updated !== "archived" && updated.status === "archived")
     {
         await detachAppEvents({ deploymentId: id }, config);
+        await detachTriggerAppEvents({ instanceId: id }, config, now);
         await forgetAgentAccounts({ deploymentId: id }, config);
         await stopComputer(id, config, now);
     }

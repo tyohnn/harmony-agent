@@ -67,7 +67,10 @@ export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose"
 export { projectRules, setProjectRules } from "./project-rules";
 export type { RulesChange } from "./project-rules";
 export { changeProjectTrigger, projectTriggers, projectTriggerSecret, receiveProjectHook, tickProjectTriggers } from "./project-triggers";
-export type { FireResult, ProjectHookResult, TriggerChange, TriggerView } from "./project-triggers";
+export type { ProjectHookResult, TriggerChange, TriggerView } from "./project-triggers";
+export type { FireResult } from "./trigger-fire";
+export { receiveTriggerAppEvent, triggerCallbackUrl } from "./trigger-app-events";
+export type { TriggerAppEventResult, TriggerSubscribeFailure } from "./trigger-app-events";
 export { changePlan, channelPlan, completeThreadPlan } from "./plans";
 export { fireScheduledWake } from "./session-wakes";
 export { runTenantClock } from "./tenant-clock";
@@ -109,7 +112,8 @@ export { sessionSpec, sessionVisible, specHash, withDeploymentCredentials, withS
 export type { SessionEnvironment } from "./session-spec";
 export type { ResealReport, ResealResult } from "./vault-rotation";
 export type { AppFailure, AppResource, AppResult, AppToolInfo } from "./apps";
-export { appEventChoices, appEvents, callbackUrl, detachAppEvents, removeApp, subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
+export { appEvents } from "./app-events-client";
+export { appEventChoices, callbackUrl, detachAppEvents, removeApp, subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
 export type { AppEventChoice, AppEventsFailure, AppEventsResult, AppSubscriptionView } from "./app-events";
 export { receiveAppEvent } from "./app-event-inbox";
 export { appConnection, clientMetadata, disconnectApp, finishAppConnect, oauthCallbackUrl, safeReturnTo, startAppConnect } from "./app-auth/connect";

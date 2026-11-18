@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import { canEditPurpose, canSeeChannel, definitionParts, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle, type ProjectTrigger, type ProjectTriggerPatch, type TriggerEditIssue } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, definitionParts, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, type ProjectTrigger, type ProjectTriggerPatch, type TriggerEditIssue } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
-import { callIntoThread } from "./channels";
 import type { KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders } from "./hooks";
-import { payloadOf } from "./wake";
+import { subscribeTrigger, unsubscribeTrigger, type TriggerSubscribeFailure } from "./trigger-app-events";
+import { fire, type FireResult } from "./trigger-fire";
 
 /**
  * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4). 웹훅 주소와 일정은 배포가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트를 무슨 말로 실행할지가 붙는다
@@ -80,7 +80,9 @@ export type TriggerChange =
     | { readonly kind: "saved"; readonly trigger: ProjectTrigger }
     | { readonly kind: "missing" }
     | { readonly kind: "not-member" }
-    | { readonly kind: "invalid"; readonly issue: TriggerEditIssue };
+    | { readonly kind: "invalid"; readonly issue: TriggerEditIssue }
+    /** 앱 이벤트 줄을 켜려 했지만 앱이 구독을 받지 않았다. 줄은 꺼진 채다 */
+    | { readonly kind: "unsubscribed"; readonly reason: TriggerSubscribeFailure };
 
 /** 그 프로젝트의 줄 하나. 호출한 쪽이 볼 수 없으면 `missing`, 고칠 수 없으면 `not-member` 다 */
 const editableTrigger = async (projectId: string, triggerId: string, config: KernelConfig): Promise<ProjectTrigger | "missing" | "not-member"> =>
@@ -96,7 +98,12 @@ const editableTrigger = async (projectId: string, triggerId: string, config: Ker
     return editable ? trigger : "not-member";
 };
 
-/** 줄을 켜고 끄거나 말 · 일정을 고친다. 프로젝트의 목적을 고칠 수 있는 사람이 고친다. 말을 비우거나 읽지 못하는 일정이면 `invalid` 다 */
+/**
+ * 줄을 켜고 끄거나 말 · 일정을 고친다. 프로젝트의 목적을 고칠 수 있는 사람이 고친다. 말을 비우거나 읽지 못하는 일정이면 `invalid` 다.
+ *
+ * ⚠ **앱 이벤트 줄은 켜면 앱에 구독을 신청하고 끄면 뗀다**(`trigger-app-events.ts`). 신청이 실패하면 켜지 않고 이유를 돌려준다(`unsubscribed`).
+ *    끄기는 앱에 닿지 않아도 끈다. 콜백이 꺼진 줄의 이벤트를 받지 않는다.
+ */
 export const changeProjectTrigger = async (projectId: string, triggerId: string, patch: ProjectTriggerPatch, config: KernelConfig, now: Date = new Date()): Promise<TriggerChange> =>
 {
     const trigger = await editableTrigger(projectId, triggerId, config);
@@ -117,6 +124,21 @@ export const changeProjectTrigger = async (projectId: string, triggerId: string,
     if (issue !== undefined)
     {
         return { kind: "invalid", issue };
+    }
+
+    if (trigger.kind === "app_event" && trimmed.enabled === true && trigger.subscription !== "active")
+    {
+        const subscribed = await subscribeTrigger(trigger, config);
+
+        if (!subscribed.ok)
+        {
+            return { kind: "unsubscribed", reason: subscribed.reason };
+        }
+    }
+
+    if (trigger.kind === "app_event" && trimmed.enabled === false)
+    {
+        await unsubscribeTrigger(trigger, config);
     }
 
     const saved = await config.store.updateProjectTrigger(config.tenantId, triggerId, trimmed, now.toISOString());
@@ -155,65 +177,6 @@ export const projectTriggerSecret = async (projectId: string, triggerId: string,
     return (await config.store.setProjectTriggerSecret(config.tenantId, triggerId, secret)) ? { secret } : "missing";
 };
 
-export type FireResult =
-    | { readonly kind: "ran"; readonly sessionId: string; readonly threadId: string }
-    /** 꺼 둔 줄이다 */
-    | { readonly kind: "disabled" }
-    /** 줄의 에이전트(배포)나 그 정의를 보관했거나 없다 */
-    | { readonly kind: "inactive" }
-    /** 같은 줄의 같은 번호를 이미 실행했다 */
-    | { readonly kind: "duplicate" }
-    /** 실행 한 줄은 잡았지만 스레드를 열지 못했다 */
-    | { readonly kind: "failed" };
-
-/** 줄의 에이전트를 실행할 수 있는가. 보관한 배포 · 보관한 정의 · 없는 배포는 실행하지 않는다 */
-const runnable = async (trigger: ProjectTrigger, config: KernelConfig): Promise<boolean> =>
-{
-    const instance = await config.store.getAgentInstance(config.tenantId, trigger.instanceId);
-    const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
-
-    return instance !== undefined && instance.status !== "archived" && agent !== undefined && agent.archived !== true;
-};
-
-/**
- * 줄 하나를 실행한다. 실행 한 줄을 먼저 잡고, 그 에이전트의 이름으로 프로젝트 채널에 말의 첫 줄을 남긴 뒤 그 아래 스레드 세션을 연다.
- * 웹훅이면 본문을 파일 하나(`webhook.json` · `webhook.txt`)로 붙인다.
- */
-const fire = async (trigger: ProjectTrigger, key: string, body: string | undefined, config: KernelConfig, now: Date): Promise<FireResult> =>
-{
-    if (!trigger.enabled)
-    {
-        return { kind: "disabled" };
-    }
-
-    if (!(await runnable(trigger, config)))
-    {
-        return { kind: "inactive" };
-    }
-
-    if (!(await config.store.claimTriggerRun(config.tenantId, { triggerId: trigger.id, key, at: now.toISOString() })))
-    {
-        return { kind: "duplicate" };
-    }
-
-    const root = await config.store.addChannelMessage(config.tenantId, {
-        id: randomUUID(),
-        channel: scopeOf(trigger.projectId),
-        author: { type: "instance", instanceId: trigger.instanceId },
-        text: triggerTitle(trigger.message),
-        at: now.toISOString(),
-    });
-    const uploads = body === undefined ? [] : payloadOf(body, "webhook").uploads;
-    const replied = root === undefined ? undefined : await callIntoThread(root.id, trigger.instanceId, { text: trigger.message, uploads }, config).catch((error: unknown) =>
-    {
-        console.error(`[kernel] 트리거의 스레드를 열지 못했어요(${trigger.id})`, error);
-
-        return undefined;
-    });
-
-    return root !== undefined && (replied?.kind === "started" || replied?.kind === "continued") ? { kind: "ran", sessionId: replied.sessionId, threadId: root.id } : { kind: "failed" };
-};
-
 export type ProjectHookResult = { readonly kind: "rejected" } | FireResult;
 
 /**
@@ -232,7 +195,7 @@ export const receiveProjectHook = async (triggerId: string, request: { readonly 
         return { kind: "rejected" };
     }
 
-    return fire(trigger, runKey({ webhookId: request.headers.id ?? "" }), request.body, config, now);
+    return fire(trigger, runKey({ webhookId: request.headers.id ?? "" }), { body: request.body, attachment: "webhook" }, config, now);
 };
 
 /**
