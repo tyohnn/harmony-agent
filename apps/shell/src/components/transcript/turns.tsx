@@ -103,7 +103,7 @@ export function SaidTurn({ text, attachments, excerpts, relay, person, sessionFi
  * 승인 카드. DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 그 자리의 이름으로 묻고, 다른 사람도 보게 된다는 한 줄을 함께
  * 세운다(2026-11-06).
  */
-export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, onAnswer, waitingFor, widening }: {
+export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, onAnswer, note, widening }: {
     readonly toolName: string;
     readonly input: Readonly<Record<string, unknown>>;
     readonly canAlwaysAllow: boolean;
@@ -112,12 +112,12 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, 
     readonly widening?: Widening;
     readonly pending: boolean;
     readonly onAnswer: (decision: Decision) => void;
-    /** 남이 시작한 턴이면 그 사람의 이름(12b). 단추 대신 기다리는 중으로 선다 */
-    readonly waitingFor?: string;
+    /** 단추 대신 설 한 줄(`approvalNote`). 남이 시작한 턴이면 기다리는 중(12b), 다른 사람이 만든 프로젝트면 보기만 한다(2026-11-18) */
+    readonly note?: string;
 })
 {
     const items = approvalItems(input, { full: true }, widening);
-    const always = canAlwaysAllow && waitingFor === undefined ? alwaysAllowNote(rules) : undefined;
+    const always = canAlwaysAllow && note === undefined ? alwaysAllowNote(rules) : undefined;
 
     return (
         <Card data-slot="approval" {...(widening === undefined ? {} : { "data-widening": widening.place })} className="gap-3 border-warning px-4 py-4">
@@ -149,7 +149,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, 
                     </div>
                 )}
             <div className="flex flex-wrap items-center gap-2">
-                {waitingFor === undefined
+                {note === undefined
                     ? (
                         <>
                             <Button size="sm" disabled={pending} onClick={() => onAnswer("allow")}>허용</Button>
@@ -157,7 +157,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, 
                             <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer("deny")}>거부</Button>
                         </>
                     )
-                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{personName(waitingFor)}의 승인을 기다리고 있어요.</p>}
+                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{note}</p>}
                 <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{toolName}</span>
             </div>
         </Card>
