@@ -71,7 +71,7 @@
 | `GET /api/templates/[id]/diff` · `POST …/plan` | 두 버전의 차이(`?from=&to=`), 넣기 전의 계획(아무것도 만들지 않는다) |
 | `GET` · `POST /api/templates/[id]/inject` | 넣을 조직과 사람, 넣기. 넣은 직후 팀원의 소개를 팀 채널에 그 배포된 에이전트의 메시지로 올린다(`introduceMembers`) |
 | `GET /api/teams/[id]/template` · `POST …/template/projects` | 팀이 실행되는 템플릿(없으면 `null`), 그 프로젝트 템플릿으로 프로젝트 열기(템플릿이 없거나 팀 코디네이터가 없는 팀이면 409, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터의 채널 세션이 받고 `threadId` 는 그 메시지의 번호다) |
-| `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` · `/api/agents/[id]/sessions` | 에이전트 정의 목록 · 만들기, 에이전트 정의와 버전 내력과 배포된 에이전트 · 고치기(새 버전, 어긋나면 409, 규칙 · 에이전트 정의의 트리거가 틀리면 400 `partsIssue`), 에이전트 배포하기, 그 에이전트 정의의 세션 |
+| `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` · `/api/agents/[id]/sessions` | 에이전트 정의 목록 · 만들기, 에이전트 정의와 버전 내력과 배포된 에이전트 · 고치기(새 버전, 어긋나면 409, 규칙 · 에이전트 정의의 트리거가 틀리면 400 `partsIssue`), 에이전트 배포하기(옛 몸의 `schedule` · `hookTarget` 이 있으면 400), 그 에이전트 정의의 세션 |
 | `POST /api/deployments/[id]/run` | 배포된 에이전트를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다. 배포된 에이전트의 실행이라 누른 사람의 DM 이 아니고(조직의 청중), 누른 사람은 첫 메시지의 보낸 이로 남아 승인한다 |
 | `POST /api/triggers/[id]/hooks` | 프로젝트의 웹훅 줄로 들어오는 웹훅(2026-11-18, 배포된 에이전트의 웹훅을 대신한다). 줄의 비밀로 Standard Webhooks 서명을 받은 바이트 그대로 확인하고 줄의 에이전트를 줄의 말로 실행해 프로젝트의 스레드 세션을 연다. 202 · 200(이미 받은 번호) · 401 · 409(꺼 둔 줄 · 보관한 에이전트) · 413 |
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포된 에이전트의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포된 에이전트는 409. 팀 코디네이터 · 프로젝트의 코디네이터인 배포된 에이전트를 보관하면 409 와 맡은 채널(`channels`), 「먼저 다른 에이전트로 코디네이터를 바꿔 주세요」(`archiveRefusal`)이고 배포된 에이전트 카드가 그 글을 보인다 |

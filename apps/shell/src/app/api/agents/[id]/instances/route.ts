@@ -1,36 +1,22 @@
-import { Option, Schema } from "effect";
-
 import { chooseEnvironment, hire } from "@os-playground/kernel";
 
+import { readDeployBody } from "../../../_lib/deployBody";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
  * 배포된 에이전트를 만든다(코드 안에서는 고용 · 인스턴스). 에이전트 정의 하나로 인스턴스를 세우고 그 홈 폴더와 메모리 저장소를 새로 만든다.
  *
- * ⚠ 칸은 Managed Agents 의 배포를 따른다: 이름 · 고정한 버전(없으면 최신) · 초기 메시지 · 예산. 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거다
- *    (2026-11-18). 옛 몸의 `schedule` · `hookTarget` 은 읽지 않고 버린다.
+ * ⚠ 칸은 Managed Agents 의 배포를 따른다(`_lib/deployBody.ts`). 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거라(2026-11-18) 옛 몸의
+ *    `schedule` · `hookTarget` 이 있으면 400 이다.
  * ⚠ 환경을 선택하지 않으면 조직의 기본 환경을 가리킨다. 없는 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
  */
-const Body = Schema.Struct({
-    name: Schema.String,
-    agentVersion: Schema.optionalKey(Schema.Number),
-    initialMessage: Schema.optionalKey(Schema.String),
-    budgetUsd: Schema.optionalKey(Schema.Number),
-    environmentId: Schema.optionalKey(Schema.String),
-});
-
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
-    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+    const body = readDeployBody(await request.json().catch(() => null));
 
-    if (Option.isNone(body) || body.value.name.trim() === "")
+    if (!body.ok)
     {
-        return Response.json({ error: "배포된 에이전트의 이름을 적어 주세요." }, { status: 400 });
-    }
-
-    if (body.value.budgetUsd !== undefined && !(body.value.budgetUsd > 0))
-    {
-        return Response.json({ error: "예산은 0보다 커야 해요." }, { status: 400 });
+        return Response.json({ error: body.error }, { status: 400 });
     }
 
     const environment = await chooseEnvironment(body.value.environmentId, kernel);
