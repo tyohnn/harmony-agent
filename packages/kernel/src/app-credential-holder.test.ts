@@ -192,7 +192,7 @@ describe("턴은 실행 주체의 연결만 싣는다", () =>
 
 describe("누가 줄을 맺는가", () =>
 {
-    it("연결은 (조직, 사람, 앱 번호)마다 하나이고 사람은 제 줄만 맺는다. 사람 없이 실행되는 길은 맺지 못한다", async () =>
+    it("연결은 (조직, 사람, 앱 번호)마다 하나이고, 다른 사람의 연결은 어떤 길로도 싣지 않는다 — 사람은 제 줄만 맺고 사람 없이 실행되는 길은 맺지 못한다", async () =>
     {
         expect(await startAppConnect("secure-app", {}, colleague)).toMatchObject({ ok: true });
         expect(await me.store.getAppCredential(me.tenantId, "secure-app", THEIRS)).toMatchObject({ status: "pending" });

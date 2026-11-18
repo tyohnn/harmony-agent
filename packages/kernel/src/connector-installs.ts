@@ -17,9 +17,10 @@ import {
 } from "@os-playground/apps";
 
 import { installWithConsent } from "./app-consent";
-import type { KernelConfig } from "./config";
+import { appOwnerOf, type KernelConfig } from "./config";
 import { connectorConnectionView, type ConnectorConnectionView } from "./connector-auth";
 import { challengeToken, ensureCatalog, myPublisher } from "./connectors";
+import { myInstallation, myInstallations } from "./installations";
 
 /**
  * 커넥터를 조직에 설치하는 쪽(7c-1). 스토어의 커넥터 탭 · 커넥터를 스킬 없는 앱으로 설치 · 운영 커넥터의 클라이언트 비밀 ·
@@ -41,7 +42,7 @@ export interface StoreConnector
 
 const storeRow = async (connector: Connector, config: KernelConfig, publisher: Publisher | undefined): Promise<StoreConnector> =>
 {
-    const [scan, installations] = await Promise.all([config.store.latestConnectorScan(connector.id), config.store.listAppInstallations(config.tenantId)]);
+    const [scan, installations] = await Promise.all([config.store.latestConnectorScan(connector.id), myInstallations(config)]);
     const connections = connectionsOf(installations, connector.id);
 
     return {
@@ -158,7 +159,7 @@ type Target = { readonly ok: true; readonly appId: string; readonly label?: stri
 /** 설치할 앱 번호와 연결 이름. 연결 이름이 없으면 슬러그의 첫 연결이다 */
 const connectionTarget = async (connector: Connector, rawLabel: unknown, config: KernelConfig, draw?: () => string): Promise<Target> =>
 {
-    const installations = await config.store.listAppInstallations(config.tenantId);
+    const installations = await myInstallations(config);
     const taken = new Set(installations.map((row) => row.manifest.id));
     const atSlug = installations.find((row) => row.manifest.id === connector.slug);
     const fromConnector = atSlug?.source?.kind === "connector" && atSlug.source.connectorId === connector.id;
@@ -195,7 +196,7 @@ export type RenameResult = { readonly ok: true } | { readonly ok: false; readonl
 /** 커넥터로 세운 연결의 이름을 고친다. 앱 이름과 출처의 이름이 바뀌고 앱 번호는 그대로다 */
 export const renameConnection = async (appId: string, rawLabel: unknown, config: KernelConfig, now: Date = new Date()): Promise<RenameResult> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
     const source = installation?.source;
     const connector = source?.kind === "connector" ? await config.store.getConnector(source.connectorId) : undefined;
 
@@ -211,7 +212,14 @@ export const renameConnection = async (appId: string, rawLabel: unknown, config:
         return { ok: false, reason: read.reason, status: 400 };
     }
 
-    await config.store.saveAppInstallation(config.tenantId, {
+    const owner = appOwnerOf(config);
+
+    if (owner === undefined)
+    {
+        return { ok: false, reason: "커넥터로 설치한 앱을 찾지 못했어요.", status: 404 };
+    }
+
+    await config.store.saveAppInstallation(config.tenantId, owner, {
         manifest: { ...installation.manifest, name: connectionAppName(connector.name, read.label) },
         source: { ...source, label: read.label },
         now: now.toISOString(),
@@ -227,7 +235,7 @@ export const renameConnection = async (appId: string, rawLabel: unknown, config:
  */
 export const platformClientSecret = async (appId: string, config: KernelConfig, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
 
     if (installation?.source?.kind !== "connector")
     {
@@ -246,7 +254,7 @@ export const platformClientSecret = async (appId: string, config: KernelConfig, 
  */
 export const appConnectMethods = async (appId: string, config: KernelConfig): Promise<{ readonly methods: ReadonlyArray<ConnectMethod>; readonly declared: boolean }> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
     const connector = installation?.source?.kind === "connector" ? await config.store.getConnector(installation.source.connectorId) : undefined;
 
     return connector === undefined ? { methods: ["oauth"], declared: false } : { methods: connectMethods(connector.auth), declared: connector.auth.type === "oauth" };

@@ -8,16 +8,18 @@ import { settleChallenge, toolConnection } from "./app-auth/challenge";
 import { noteScopeShortfall } from "./app-auth/credentials";
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 import { toolFilterOf } from "./app-tool-filter";
-import { ensureTenant, LOCAL_TENANT, type KernelConfig } from "./config";
+import { appOwnerOf, ensureTenant, LOCAL_TENANT, type KernelConfig } from "./config";
+import { myInstallation, myInstallations } from "./installations";
 import { AppAuthError, scopeChallengeOf, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
 
 /**
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
  *
- * ⚠ **설치한 앱은 DB(`config.store` 의 설치한 앱 표)에 둔다.** 12단계까지는 조직마다 파일 하나였는데, 배포한 창(Vercel)의 함수는 파일을
- *    남기지 않아 설치가 사라졌다. 테넌트 하나 · 앱 번호 하나에 한 줄이고, 목록은 처음 설치한 턴이다.
+ * ⚠ **앱은 사람마다 추가한다**(2026-11-18). (조직, 사람, 앱 번호)마다 한 줄이고, 이 부름이 읽고 쓰는 줄은 실행 주체(`appOwnerOf`)의 것이다(`installations.ts`).
+ *    실행 주체가 없는 부름(사람 없이 실행되는 길)에는 앱이 없고 추가하지도 못한다. 목록은 처음 추가한 턴이다.
  * ⚠ **지난 파일은 처음 읽을 때 DB 로 옮긴다**(`importLegacyApps`). 로컬 조직은 `.sessions/apps.json`, 다른 조직은 `.sessions/apps.<조직>.json`
- *    이다. DB 에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 DB 에서 삭제한 앱이 파일에서 다시 살아나지 않는다.
+ *    이다. 조직이 설치하던 파일이라 처음 읽은 사람의 줄로 옮긴다. DB 에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 DB 에서
+ *    삭제한 앱이 파일에서 다시 살아나지 않는다. 사람 없이 읽으면 옮기지 않는다.
  *    메모리 DB(테스트 · DB 를 넣지 않은 서버)는 옮기지 않는다. 테스트가 저장소의 `.sessions` 를 읽거나 옮기지 않게 한다.
  * ⚠ **MCP 클라이언트는 호출할 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
  *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
@@ -66,20 +68,21 @@ const readLegacy = (file: string): unknown =>
 const moveLegacyApps = async (config: KernelConfig, now: Date): Promise<void> =>
 {
     const file = legacyAppsFile(config.root, config.tenantId);
+    const owner = appOwnerOf(config);
 
-    if (!existsSync(file))
+    if (owner === undefined || !existsSync(file))
     {
         return;
     }
 
-    const installed = new Set((await config.store.listAppInstallations(config.tenantId)).map((row) => row.manifest.id));
+    const installed = new Set((await config.store.listAppInstallations(config.tenantId, owner)).map((row) => row.manifest.id));
     const legacy = legacyAppsOf(readLegacy(file)).filter((manifest) => !installed.has(manifest.id));
 
     await ensureTenant(config);
 
     for (const [index, manifest] of legacy.entries())
     {
-        await config.store.saveAppInstallation(config.tenantId, { manifest, now: new Date(now.getTime() + index).toISOString() });
+        await config.store.saveAppInstallation(config.tenantId, owner, { manifest, now: new Date(now.getTime() + index).toISOString() });
     }
 
     try
@@ -92,10 +95,10 @@ const moveLegacyApps = async (config: KernelConfig, now: Date): Promise<void> =>
     }
 };
 
-/** 그 조직의 지난 파일을 아직 옮기지 않았으면 옮긴다. 메모리 DB 는 옮기지 않는다 */
+/** 그 조직의 지난 파일을 아직 옮기지 않았으면 옮긴다. 메모리 DB 와 사람 없는 부름은 옮기지 않는다 */
 export const importLegacyApps = async (config: KernelConfig, now: Date = new Date()): Promise<void> =>
 {
-    if (config.store.kind === "memory")
+    if (config.store.kind === "memory" || appOwnerOf(config) === undefined)
     {
         return;
     }
@@ -126,53 +129,67 @@ const decoded = (manifest: unknown): AppManifest | undefined =>
 const served = (row: { readonly manifest: unknown; readonly source?: InstallationSource }): AppManifest | undefined =>
     row.source?.kind === "org" && row.source.archived === true ? undefined : decoded(row.manifest);
 
-/** 설치한 앱. 처음 설치한 턴이고, 지금 규칙으로 읽지 못하는 줄과 보관한 조직 앱은 건너뛴다 */
+/** 실행 주체가 추가한 앱. 처음 추가한 턴이고, 지금 규칙으로 읽지 못하는 줄과 보관한 조직 앱은 건너뛴다 */
 export const listApps = async (config: KernelConfig): Promise<ReadonlyArray<AppManifest>> =>
 {
     await importLegacyApps(config);
 
-    return (await config.store.listAppInstallations(config.tenantId)).flatMap((row) => served(row) ?? []);
+    return (await myInstallations(config)).flatMap((row) => served(row) ?? []);
 };
 
+/** 실행 주체가 추가한 앱 하나. 추가하지 않았으면 `undefined` 다 */
 export const getApp = async (id: string, config: KernelConfig): Promise<AppManifest | undefined> =>
 {
     await importLegacyApps(config);
 
-    const row = await config.store.getAppInstallation(config.tenantId, id);
+    const row = await myInstallation(id, config);
 
     return row === undefined ? undefined : served(row);
 };
 
 /**
- * 앱을 설치한다. 같은 번호가 있으면 매니페스트를 바꾸고 처음 설치한 때는 둔다.
+ * 실행 주체의 목록에 앱을 추가한다. 같은 번호가 있으면 매니페스트를 바꾸고 처음 추가한 때는 둔다. 사람이 없는 부름이면 추가하지 않는다.
  *
- * ⚠ 출처(`source`, 7c)를 주지 않으면 사설 앱이다. 커넥터나 스토어의 앱으로 설치한 것을 매니페스트로 다시 설치하면 사설 앱이 된다.
+ * ⚠ 출처(`source`, 7c)를 주지 않으면 사설 앱이다. 커넥터나 스토어의 앱으로 추가한 것을 매니페스트로 다시 추가하면 사설 앱이 된다.
+ * ⚠ 조직 앱은 이 길로 추가하지 않는다(`org-apps.ts` 의 `addOrgApp`).
  */
-export const installApp = async (input: unknown, config: KernelConfig, now: Date = new Date(), source?: InstallationSource): Promise<ManifestResult> =>
+export const installApp = async (input: unknown, config: KernelConfig, now: Date = new Date(), source?: Exclude<InstallationSource, { readonly kind: "org" }>): Promise<ManifestResult> =>
 {
     const result = decodeManifest(input);
+    const owner = appOwnerOf(config);
 
-    // ⚠ 조직 앱(2026-11-16)은 매니페스트로 덮지 않는다. 같은 번호로 붙여 넣으면 조직 앱의 스킬이 엉뚱한 서버의 앱에 든다
-    if (result.ok && source?.kind !== "org" && (await config.store.getAppInstallation(config.tenantId, result.manifest.id))?.source?.kind === "org")
+    if (!result.ok)
     {
-        return { ok: false, reason: `이미 같은 번호(${result.manifest.id})의 조직 앱이 있어요. 다른 번호로 설치해 주세요.` };
+        return result;
     }
 
-    if (result.ok)
+    if (owner === undefined)
     {
-        await importLegacyApps(config);
-        await ensureTenant(config);
-        await config.store.saveAppInstallation(config.tenantId, { manifest: result.manifest, ...(source === undefined ? {} : { source }), now: now.toISOString() });
+        return { ok: false, reason: "앱은 사람만 추가할 수 있어요." };
     }
 
-    return result;
+    // ⚠ 조직 앱(2026-11-16)과 같은 번호는 받지 않는다. 같은 번호로 붙여 넣으면 조직 앱의 스킬이 엉뚱한 서버의 앱에 든다
+    if ((await config.store.getOrgApp(config.tenantId, result.manifest.id)) !== undefined)
+    {
+        return { ok: false, reason: `이미 같은 번호(${result.manifest.id})의 조직 앱이 있어요. 다른 번호로 추가해 주세요.` };
+    }
+
+    await importLegacyApps(config);
+    await ensureTenant(config);
+
+    const saved = await config.store.saveAppInstallation(config.tenantId, owner, { manifest: result.manifest, ...(source === undefined ? {} : { source }), now: now.toISOString() });
+
+    return saved === undefined ? { ok: false, reason: "이 조직의 사람만 앱을 추가할 수 있어요." } : result;
 };
 
+/** 실행 주체의 목록에서 앱 하나를 뺀다. 다른 사람의 줄과 조직 앱의 등록 줄은 그대로다 */
 export const uninstallApp = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
+    const owner = appOwnerOf(config);
+
     await importLegacyApps(config);
 
-    return config.store.deleteAppInstallation(config.tenantId, id);
+    return owner !== undefined && config.store.deleteAppInstallation(config.tenantId, owner, id);
 };
 
 /** 앱의 MCP 서버에 붙어 일을 하고 끊는다(`mcp-client.ts`). 화면의 목록 읽기(`widget-calls.ts`)도 이 길을 지난다 */

@@ -19,7 +19,11 @@ export type InstallationSource =
     | { readonly kind: "org"; readonly createdBy: string; readonly archived?: boolean; readonly connectorId?: string; readonly values?: Readonly<Record<string, string>> };
 
 /**
- * 조직이 설치한 앱 한 줄. Store 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
+ * 사람이 추가한 앱 한 줄(2026-11-18, `docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md`). Store 포트
+ * (`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. (조직, 사람, 앱 번호)마다 한 줄이고 추가한 사람의 목록에만 선다.
+ *
+ * ⚠ 조직 앱(출처 `org`)의 등록 줄도 이 모양이다. 그 줄은 조직의 것이라 `userId` 가 없고 Postgres 는 옛 표(`os.app_installation`)에 둔다. 사람이 조직 앱을
+ *    추가하면 그 사람의 줄이 따로 선다.
  *
  * ⚠ 7 · 12단계에는 조직마다 파일 하나(`.sessions/apps.json` · `apps.<조직>.json`)였다. 배포한 창(Vercel)의 함수는 파일을 남기지 않아서
  *    DB 로 옮겼다. 지난 파일은 커널이 처음 읽을 때 DB 로 옮긴다(`legacyAppsOf` 가 그 파일을 읽는다).
@@ -28,6 +32,8 @@ export type InstallationSource =
 export interface AppInstallation
 {
     readonly tenantId: string;
+    /** 추가한 사람. 사람의 줄에는 늘 있고, 조직 앱의 등록 줄에는 없다 */
+    readonly userId?: string;
     /** 서버가 없을 수 있다(조직 앱). MCP 의 길은 `decodeManifest` 를 지난 `AppManifest` 만 받는다 */
     readonly manifest: StoredManifest;
     readonly source?: InstallationSource;

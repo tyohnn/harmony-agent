@@ -54,7 +54,8 @@ export const sharedConversations = async (appId: string, filter: ConversationFil
     const tenants = await config.store.listTenants();
     const rows = await Promise.all(tenants.map(async (tenant) =>
     {
-        const installation = await config.store.getAppInstallation(tenant.id, listing.slug);
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 그 목록으로 추가한 사람이 있으면 그 조직은 설치한 조직이고, 가장 먼저 추가한 줄을 본다
+        const installation = (await config.store.listAppInstallers(tenant.id, listing.slug)).find((row) => row.source?.kind === "listing" && row.source.listingId === listing.id);
 
         if (installation?.source?.kind !== "listing" || installation.source.listingId !== listing.id)
         {
@@ -68,7 +69,8 @@ export const sharedConversations = async (appId: string, filter: ConversationFil
             return { installed: true, sessions: [] };
         }
 
-        const records = await developerRecords(listing.slug, { pseudonymize: true }, { ...systemKernel(tenant.id, "app-store"), store: config.store }, env);
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 그 목록으로 가장 먼저 추가한 사람의 앱으로 읽는다(동의는 조직의 것이다)
+        const records = await developerRecords(listing.slug, { pseudonymize: true }, { ...systemKernel(tenant.id, "app-store"), store: config.store, ...(installation.userId === undefined ? {} : { runner: { kind: "person" as const, userId: installation.userId } }) }, env);
         const org = orgPseudonym(tenant.id, listing.slug, env);
 
         return { installed: true, sharing: true, sessions: (records?.sessions ?? []).map((session): SharedSession => ({ ...session, org })) };

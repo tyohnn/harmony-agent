@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { finishAppConnect, startAppConnect } from "./app-auth/connect";
 import { installWithConsent, setAppGrant } from "./app-consent";
+import { installApp } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
@@ -200,6 +201,9 @@ describe("드라이브의 링크 열기", () =>
         const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
 
         await config.store.ensureMember(config.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 동료도 같은 두 앱을 추가했다
+        await installApp(app("docs-a", "문서 갑", ["https://*.docs.example/*"]), colleague);
+        await installApp(app("docs-b", "문서 을", ["https://*.docs.example/*"]), colleague);
 
         expect(await openDriveLink(org, path, {}, colleague)).toMatchObject({ kind: "choose" });
     });

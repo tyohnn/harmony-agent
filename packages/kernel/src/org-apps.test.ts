@@ -10,7 +10,7 @@ import { installApp, listApps } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, localConfig, type KernelConfig } from "./config";
 import { installConnector } from "./connector-installs";
-import { archiveOrgApp, attachAppConnector, createOrgApp, installKinds, listOrgApps, orgAppRow } from "./org-apps";
+import { addOrgApp, archiveOrgApp, attachAppConnector, createOrgApp, installKinds, listOrgApps, orgAppRow } from "./org-apps";
 import { createOrgSkill, listOrgSkills } from "./org-skills";
 import { seatLoad } from "./seat-load";
 
@@ -113,13 +113,21 @@ describe("조직 앱", () =>
 
         await attachAppConnector(appId, { connector: "notion" }, me);
 
-        const apps = await listApps(me);
-        const load = await seatLoad("s-org-app", { id: "배포", definitionSkills: [] }, apps, me);
+        // 조직 앱도 사람마다 추가한다(2026-11-18). 만든 동료의 목록에는 함께 서고, 소유자는 추가한 뒤에야 싣는다
+        expect((await listApps(me)).map((app) => app.id)).not.toContain(appId);
+        expect(await addOrgApp(appId, me)).toMatchObject({ ok: true });
 
-        expect(apps.find((app) => app.id === appId)).toMatchObject({ name: "Notion Brief", server: { url: "https://mcp.notion.com/mcp" } });
-        expect(load.apps.map((app) => app.id)).toContain(appId);
-        expect(load.skills.names).toEqual([`${appId}:notion-weekly`]);
-        expect((await me.store.getAppInstallation(me.tenantId, appId))?.source).toMatchObject({ kind: "org", createdBy: COLLEAGUE_USER.id, connectorId: expect.any(String) });
+        for (const who of [colleague, me])
+        {
+            const apps = await listApps(who);
+            const load = await seatLoad("s-org-app", { id: "배포", definitionSkills: [] }, apps, who);
+
+            expect(apps.find((app) => app.id === appId)).toMatchObject({ name: "Notion Brief", server: { url: "https://mcp.notion.com/mcp" } });
+            expect(load.apps.map((app) => app.id)).toContain(appId);
+            expect(load.skills.names).toEqual([`${appId}:notion-weekly`]);
+        }
+
+        expect((await me.store.getOrgApp(me.tenantId, appId))?.source).toMatchObject({ kind: "org", createdBy: COLLEAGUE_USER.id, connectorId: expect.any(String) });
     });
 
     it("조직 앱은 붙여 넣은 매니페스트로 덮이지 않고, 앱 삭제로 지워지지 않는다 — 조직 앱은 보관만 한다", async () =>
@@ -132,7 +140,8 @@ describe("조직 앱", () =>
         expect(appId).toBe("team-notes");
         expect(await installApp({ id: appId, name: "덮기", server: { url: "https://example.com/mcp" }, permissions: [] }, me)).toMatchObject({ ok: false });
         expect(await removeApp(appId, me)).toBe(false);
-        expect((await me.store.getAppInstallation(me.tenantId, appId))?.source).toMatchObject({ kind: "org" });
+        expect(await removeApp(appId, colleague)).toBe(true);
+        expect((await me.store.getOrgApp(me.tenantId, appId))?.source).toMatchObject({ kind: "org" });
     });
 
     it("커넥터를 이은 조직 앱을 보관하면 그 커넥터의 서버가 더는 실리지 않고 조직의 연결도 걷힌다. 그 보관은 소유자만 한다 — 조직 앱은 지우지 못하므로 보관이 도구를 거두는 길이고, 연결은 소유자가 맺은 것이다", async () =>
@@ -141,6 +150,7 @@ describe("조직 앱", () =>
         const appId = made.ok ? made.value.id : "";
 
         await attachAppConnector(appId, { connector: "notion" }, me);
+        await addOrgApp(appId, me);
         expect((await listApps(me)).map((app) => app.id)).toContain(appId);
         expect(await me.store.getAppGrant(me.tenantId, appId)).toBeDefined();
 
@@ -192,6 +202,7 @@ describe("조직 앱", () =>
     {
         const made = await createOrgApp("Brief", colleague);
 
+        await addOrgApp(made.ok ? made.value.id : "", me);
         await installApp({ id: "todo", name: "할 일", server: { url: "https://example.com/mcp" }, permissions: [] }, me);
         await installConnector("linear", {}, me);
 

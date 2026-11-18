@@ -4,6 +4,7 @@ import { chosenPermissions, consentItems, effectivePermissions, grantedApp, type
 
 import { getApp, installApp, type AppResult } from "./apps";
 import { ensureTenant, type KernelConfig } from "./config";
+import { myInstallation } from "./installations";
 
 /**
  * 설치할 때의 동의와 앱이 한 일의 기록(9단계). 동의의 규칙은 `@os-playground/apps` 의 `consent.ts` 가, 기록의 모양은 `audit.ts` 가 정한다.
@@ -35,7 +36,7 @@ export type ConsentInstall =
     | Extract<ManifestResult, { readonly ok: false }>;
 
 /** 사람이 동의 화면에서 켠 권한과 함께 앱을 설치한다. 청하지 않은 권한은 켜도 버린다 */
-export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date(), source?: InstallationSource, shareConversations?: boolean): Promise<ConsentInstall> =>
+export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date(), source?: Exclude<InstallationSource, { readonly kind: "org" }>, shareConversations?: boolean): Promise<ConsentInstall> =>
 {
     const installed = await installApp(input, config, now, source);
 
@@ -104,7 +105,7 @@ export const appConsent = async (appId: string, config: KernelConfig): Promise<A
     const grant = await appGrantOf(appId, config);
     const granted = effectivePermissions(app.permissions, grant);
 
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
 
     return {
         app,

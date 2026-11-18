@@ -7,6 +7,7 @@ import { validAppId, type AppManifest } from "@os-playground/apps";
 import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
+import { myInstallations } from "./installations";
 import { loggedAs } from "./failure";
 import { ensurePlugin } from "./plugin-folder";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
@@ -33,6 +34,11 @@ export interface SeatLoad
     readonly skillApps: ReadonlyArray<AppManifest>;
     /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
     readonly off: TurnedOff | undefined;
+    /**
+     * 정의의 스킬이 가리키지만 실행 주체가 추가하지 않아 싣지 않은 앱 번호(2026-11-18). 턴은 `apps.missing` 으로 알린다. 정의는 정의일 뿐이고 무엇을 싣는지는
+     * 실행 주체가 정한다
+     */
+    readonly missing: ReadonlyArray<string>;
 }
 
 /** 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
@@ -110,7 +116,10 @@ export const turnedOffAt = async (seat: ToggleSeat, config: KernelConfig): Promi
 const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySet<string> =>
     new Set(skills.flatMap((skill) => (skill.type === "custom" && skill.skill_id.includes(":") ? [skill.skill_id.split(":")[0] ?? ""] : [])));
 
-/** 이 세션이 싣는 앱과 독립 스킬. 배포 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
+/**
+ * 이 세션이 싣는 앱과 조직 앱의 스킬. `installed` 는 실행 주체가 추가한 앱이고(`listApps`, 설정에 실행 주체를 실어 읽는다), 조직 앱의 스킬도 실행 주체가 추가한
+ * 조직 앱의 것만 싣는다(2026-11-18). 배포 없는 세션이면 추가한 앱을 모두 싣고 조직 앱의 스킬은 싣지 않는다
+ */
 export const seatLoad = async (
     sessionId: string,
     instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill> } | undefined,
@@ -120,23 +129,27 @@ export const seatLoad = async (
 {
     if (instance === undefined)
     {
-        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined };
+        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined, missing: [] };
     }
 
     const seat = await seatOfSession(sessionId, config);
     const off = seat === undefined ? undefined : await turnedOffAt(seat, config);
     const isOff = (kind: "apps" | "skills", id: string): boolean => off?.[kind].has(id) === true;
     const named = definitionSkillApps(instance.definitionSkills);
+    // ⚠ 실행 주체가 추가한 조직 앱(보관하지 않은 것). 커넥터를 잇지 않은 조직 앱은 `installed` 에 없어 따로 읽는다
+    const addedOrgApps = new Set((await myInstallations(config)).filter((row) => row.source?.kind === "org" && row.source.archived !== true).map((row) => row.manifest.id));
     // ⚠ 조직 앱을 끄면 그 스킬도 빠진다. 정의가 그 앱의 스킬을 적었으면 앱을 꺼도 싣는다(설치한 앱의 스킬과 같은 규칙)
     const skills = (await config.store.listSkills(config.tenantId))
-        .filter((skill) => (!isOff("apps", skill.appId) || named.has(skill.appId)) && !isOff("skills", `${skill.appId}:${skill.name}`))
+        .filter((skill) => addedOrgApps.has(skill.appId) && (!isOff("apps", skill.appId) || named.has(skill.appId)) && !isOff("skills", `${skill.appId}:${skill.name}`))
         .map((skill) => skill.id);
+    const loaded = new Set([...installed.map((app) => app.id), ...addedOrgApps]);
 
     return {
         apps: installed.filter((app) => !isOff("apps", app.id)),
         skills: await orgSkillPlugin(skills, config),
         skillApps: installed.filter((app) => !isOff("apps", app.id) || named.has(app.id)),
         off,
+        missing: [...named].filter((appId) => appId !== "" && !loaded.has(appId)).sort(),
     };
 };
 

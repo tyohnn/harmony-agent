@@ -1,6 +1,7 @@
 import type { AppInstallation } from "@os-playground/apps";
 
 import type { KernelConfig } from "./config";
+import { myInstallations } from "./installations";
 
 /** 앱에 든 스킬 하나의 요약. 앱의 묶음(`skills/<이름>/SKILL.md`)에서 읽은 이름과 설명이다 */
 export interface AppSkillSummary
@@ -24,7 +25,7 @@ export const installedVersionId = (source: AppInstallation["source"]): string | 
  */
 export const appSkills = async (config: KernelConfig): Promise<Readonly<Record<string, ReadonlyArray<AppSkillSummary>>>> =>
 {
-    const rows = await config.store.listAppInstallations(config.tenantId);
+    const rows = await myInstallations(config);
     const pairs = await Promise.all(rows.map(async (row): Promise<ReadonlyArray<readonly [string, ReadonlyArray<AppSkillSummary>]>> =>
     {
         const versionId = installedVersionId(row.source);

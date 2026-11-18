@@ -20,12 +20,12 @@ describe("스킬 호출 기록", () =>
         expect(calledSkill(call({}))).toBeUndefined();
     });
 
-    it("이 조직에 설치한 앱의 스킬은 앱 키로, 독립 스킬은 이름으로 찾아 스킬 키로 적고, 설치하지 않은 앱 · 긴 앱 번호 · 어느 쪽도 아니면 적지 않는다", async () =>
+    it("이 조직의 누군가가 추가한 앱의 스킬은 앱 키로, 독립 스킬은 이름으로 찾아 스킬 키로 적고, 설치하지 않은 앱 · 긴 앱 번호 · 어느 쪽도 아니면 적지 않는다", async () =>
     {
         const ledger = memoryStore();
         const tenantId = crypto.randomUUID();
         const skill = { id: crypto.randomUUID(), tenantId, appId: "korean-commit", name: "korean-commit", createdBy: person.kind === "person" ? person.userId : "", createdAt: new Date().toISOString(), archived: false };
-        const store = { listSkills: async () => [skill], recordSkillCall: ledger.recordSkillCall, getAppInstallation: async (_tenantId: string, appId: string) => (appId === "todo" ? ({ id: "todo" } as never) : undefined) };
+        const store = { listSkills: async () => [skill], recordSkillCall: ledger.recordSkillCall, getOrgApp: async () => undefined, listAppInstallers: async (_tenantId: string, appId: string) => (appId === "todo" ? [{ id: "todo" } as never] : []) };
         const config = { tenantId, principal: person, store };
         const at = new Date().toISOString();
 
@@ -49,7 +49,7 @@ describe("스킬 호출 기록", () =>
         const tenantId = crypto.randomUUID();
         const skill = { id: crypto.randomUUID(), tenantId, appId: "brief", name: "weekly", createdBy: person.kind === "person" ? person.userId : "", createdAt: new Date().toISOString(), archived: false };
         const org = { source: { kind: "org", createdBy: skill.createdBy } } as never;
-        const store = { listSkills: async () => [skill], recordSkillCall: ledger.recordSkillCall, getAppInstallation: async (_tenantId: string, appId: string) => (appId === "brief" ? org : undefined) };
+        const store = { listSkills: async () => [skill], recordSkillCall: ledger.recordSkillCall, getOrgApp: async (_tenantId: string, appId: string) => (appId === "brief" ? org : undefined), listAppInstallers: async () => [] };
         const at = new Date().toISOString();
 
         await recordSkillCall({ tenantId, principal: person, store }, call({ skill: "brief:weekly" }), at);
@@ -65,7 +65,7 @@ describe("스킬 호출 기록", () =>
     {
         const ledger = memoryStore();
         const tenantId = crypto.randomUUID();
-        const store = { listSkills: async () => [], recordSkillCall: ledger.recordSkillCall, getAppInstallation: async () => ({ id: "todo" } as never) };
+        const store = { listSkills: async () => [], recordSkillCall: ledger.recordSkillCall, getOrgApp: async () => undefined, listAppInstallers: async () => [{ id: "todo" } as never] };
 
         await recordSkillCall({ tenantId, principal: { kind: "system", via: "schedule" } as Principal, store }, call({ skill: "todo:weekly-review" }), new Date().toISOString());
 

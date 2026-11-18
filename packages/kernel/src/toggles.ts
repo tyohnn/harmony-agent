@@ -26,6 +26,7 @@ import { personOf, type KernelConfig } from "./config";
 import { harmonyOf } from "./harmony";
 import type { DefinitionOptions } from "./instances";
 import { turnedOffAt } from "./seat-load";
+import { myInstallation, myInstallations } from "./installations";
 
 /**
  * 자리마다의 켜기(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`). 메뉴의 후보와 켜고 끄기다.
@@ -99,7 +100,7 @@ interface SkillName
 
 /** 보관하지 않은 조직 앱(2026-11-16). 커넥터를 이은 조직 앱은 `listApps` 에도 선다 */
 const liveOrgApps = async (config: KernelConfig): Promise<ReadonlyArray<OrgApp>> =>
-    (await config.store.listAppInstallations(config.tenantId)).flatMap((row) =>
+    (await myInstallations(config)).flatMap((row) =>
     {
         const app = orgAppOf(row);
 
@@ -122,7 +123,7 @@ const orgSkillNames = async (config: KernelConfig): Promise<ReadonlyArray<SkillN
 const appSkillNames = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<ReadonlyArray<SkillName>> =>
     (await Promise.all(apps.map(async (app) =>
     {
-        const versionId = installedVersionId((await config.store.getAppInstallation(config.tenantId, app.id))?.source);
+        const versionId = installedVersionId((await myInstallation(app.id, config))?.source);
         const version = versionId === undefined ? undefined : await config.store.getVersion(versionId);
 
         return (version?.read.skills ?? []).map((skill): SkillName => ({ id: `${version?.read.appId ?? app.id}:${skill.name}`, name: skill.name, appId: app.id }));

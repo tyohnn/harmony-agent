@@ -81,12 +81,15 @@ export const clientMetadataUrl = (): string => `${publicUrl()}/oauth/client-meta
  * CIMD 문서. 모든 조직이 설치한 앱마다의 콜백을 적는다. 앱마다 콜백이 따로라서다.
  *
  * ⚠ 인가 서버가 사람의 쿠키 없이 가져가므로 조직마다 시스템으로 읽는다. 콜백은 앱 번호만 담아 어느 조직이 설치했는지 드러나지 않는다.
+ * ⚠ 앱은 사람마다 추가하므로(2026-11-18) 조직의 사람마다 그 사람을 실행 주체로 세워 읽는다.
  */
 export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
     clientId: clientMetadataUrl(),
     clientName: CLIENT_NAME,
     clientUri: publicUrl(),
-    redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) => (await listApps(config)).map((app) => oauthCallbackUrl(app.id)))).flat())],
+    redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) =>
+        (await Promise.all((await config.store.listMembers(config.tenantId)).map(async (member) =>
+            (await listApps({ ...config, runner: { kind: "person", userId: member.userId } })).map((app) => oauthCallbackUrl(app.id))))).flat())).flat())],
 });
 
 export type ConnectFailure = "missing-app" | "forbidden" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
@@ -130,18 +133,19 @@ const discoverFor = async (app: AppManifest, config: KernelConfig): ReturnType<t
  */
 export const startAppConnect = async (appId: string, options: { readonly returnTo?: string }, config: KernelConfig, now: Date = new Date()): Promise<ConnectStart> =>
 {
-    const app = await getApp(appId, config);
-
-    if (app === undefined)
-    {
-        return { ok: false, reason: "missing-app" };
-    }
-
+    // ⚠ 사람 없이 실행되는 길은 앱도 연결도 없다. 앱을 찾기 전에 거절한다(2026-11-18, 앱은 그 사람이 추가한 것만 찾는다)
     const holder = callerHolder(config);
 
     if (holder === undefined || !(await mayConnect(holder, config)))
     {
         return { ok: false, reason: "forbidden" };
+    }
+
+    const app = await getApp(appId, config);
+
+    if (app === undefined)
+    {
+        return { ok: false, reason: "missing-app" };
     }
 
     const vault = openVault(config);

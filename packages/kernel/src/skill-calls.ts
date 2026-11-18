@@ -16,7 +16,7 @@ import type { KernelConfig } from "./config";
 /** 앱 번호의 길이 상한 */
 export const APP_ID_LIMIT = 128;
 
-type Config = Pick<KernelConfig, "tenantId" | "principal"> & { readonly store: Pick<KernelConfig["store"], "listSkills" | "recordSkillCall" | "getAppInstallation"> };
+type Config = Pick<KernelConfig, "tenantId" | "principal"> & { readonly store: Pick<KernelConfig["store"], "listSkills" | "recordSkillCall" | "getOrgApp" | "listAppInstallers"> };
 
 /** `Skill` 도구 호출이면 모델이 넘긴 스킬 이름 */
 export const calledSkill = (event: SessionEvent): string | undefined =>
@@ -39,11 +39,13 @@ const keyOf = async (config: Config, called: string): Promise<string | undefined
 {
     const appKey = appSkillKey(called);
     const appId = appKey?.slice("app:".length);
-    const installation = appId === undefined || appId.length > APP_ID_LIMIT ? undefined : await config.store.getAppInstallation(config.tenantId, appId);
+    const known = appId !== undefined && appId.length <= APP_ID_LIMIT;
+    const org = known ? await config.store.getOrgApp(config.tenantId, appId) : undefined;
 
-    if (appKey !== undefined && installation?.source?.kind !== "org")
+    // ⚠ 앱은 사람마다 추가한다(2026-11-18). 그 조직의 누군가가 추가한 앱이면 앱의 키로 센다
+    if (appKey !== undefined && org === undefined)
     {
-        return installation === undefined ? undefined : appKey;
+        return known && (await config.store.listAppInstallers(config.tenantId, appId)).length > 0 ? appKey : undefined;
     }
 
     const name = appId === undefined ? called : called.slice(appId.length + 1);

@@ -173,6 +173,30 @@ export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStor
 
             return toInstallation(found[0]);
         }),
+    getOrgApp: async (tenantId, appId) =>
+    {
+        const [row] = await rows<InstallationRow>("select * from os.app_installation where tenant_id = $1 and app_id = $2 and source ->> 'kind' = 'org'", [tenantId, appId]);
+
+        return row === undefined ? undefined : toInstallation(row);
+    },
+    // ⚠ 메모리 DB 와 같은 차례가 되게 같은 때의 앱 번호는 바이트 차례(C)로 세운다
+    listOrgApps: async (tenantId) =>
+        (await rows<InstallationRow>("select * from os.app_installation where tenant_id = $1 and source ->> 'kind' = 'org' order by installed_at, app_id collate \"C\"", [tenantId])).map(toInstallation),
+    attachOrgAppServer: async (tenantId, appId, server) =>
+    {
+        // ⚠ 번호와 이름은 등록 줄의 것을 두고 서버 · 권한 같은 나머지 칸만 받은 매니페스트에서 싣는다
+        const [row] = await rows<InstallationRow>(
+            `update os.app_installation
+             set manifest = $3::jsonb || jsonb_build_object('id', app_id, 'name', manifest ->> 'name'),
+                 source = jsonb_strip_nulls(jsonb_build_object('kind', 'org', 'createdBy', source ->> 'createdBy', 'connectorId', $4::text, 'values', $5::jsonb)),
+                 updated_at = $6
+             where tenant_id = $1 and app_id = $2 and ${LIVE_ORG_APP}
+             returning *`,
+            [tenantId, appId, JSON.stringify(server.manifest), server.connectorId, server.values === undefined ? null : JSON.stringify(server.values), server.now],
+        );
+
+        return row === undefined ? undefined : toInstallation(row);
+    },
     createSkill: async (tenantId, skill) =>
     {
         if (!UUID.test(skill.createdBy) || !UUID.test(skill.id))

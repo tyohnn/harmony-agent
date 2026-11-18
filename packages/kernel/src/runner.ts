@@ -1,4 +1,4 @@
-import { runnerOf, type Project, type Runner, type SessionRecord } from "@os-playground/agents";
+import { NOBODY, runnerOf, type Project, type Runner, type SessionRecord } from "@os-playground/agents";
 
 import { seatOf } from "./access";
 import type { KernelConfig } from "./config";
@@ -62,3 +62,14 @@ export const sessionRunner = async (record: RunnerSource, starter: string | unde
  */
 export const deploymentRunner = async (deploymentId: string, config: KernelConfig): Promise<Runner> =>
     runnerOf({ ...projectOrigin(await projectOfDeployment(deploymentId, config)), ...(config.principal.kind === "person" ? { starter: config.principal.userId } : {}) });
+
+/**
+ * 세션 하나의 실행 주체를 실은 설정. 실물 턴(`turn-real.ts`)과 세션의 이벤트를 앱에 알리는 웹훅처럼 그 세션의 앱을 읽는 길이 쓴다. `starter` 는 그 턴을
+ * 시작한 사람이고, 주지 않으면 호출한 사람이다. 없는 세션이면 아무도 아니다(앱이 없다).
+ */
+export const withSessionRunner = async (sessionId: string, config: KernelConfig, starter: string | undefined = config.principal.kind === "person" ? config.principal.userId : undefined): Promise<KernelConfig> =>
+{
+    const record = await config.store.getSession(config.tenantId, sessionId);
+
+    return { ...config, runner: record === undefined ? NOBODY : await sessionRunner(record, starter, config) };
+};

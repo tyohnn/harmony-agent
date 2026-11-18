@@ -9,14 +9,15 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { appConnection } from "./app-auth/connect";
 import { appLogos } from "./app-logos";
 import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
-import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, type KernelConfig } from "./config";
+import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, type KernelConfig } from "./config";
 import { installConnector, platformClientSecret, renameConnection, storeConnector, storeConnectors } from "./connector-installs";
 import { challengeToken, ensureCatalog, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
-import { sealLogin, sealRetiredKey } from "./testing/sealed-login";
+import { sealLogin } from "./testing/sealed-login";
+import { myInstallation, myInstallations } from "./installations";
+import { asMember } from "./testing/member";
 
 /**
  * 커넥터 등록부와 기본 카탈로그(7c-1). 앱 서버는 이 테스트가 띄우는 작은 서버다. 지켜지지 않는 MCP 서버 · 401 을 주는 서버 · 도전 파일을 함께 낸다.
@@ -64,6 +65,7 @@ const mcp = (): Server =>
 
 const withProfile = async (config: KernelConfig): Promise<KernelConfig> =>
 {
+    await asMember(config);
     await savePublisherProfile({ displayName: "개발자" }, config);
 
     return config;
@@ -134,7 +136,7 @@ describe("기본 카탈로그", () =>
 {
     it("카탈로그는 커널이 처음 읽을 때 한 번 넣고 다시 넣어도 같은 줄이며, 스토어의 커넥터 탭에 운영 커넥터로 선다", async () =>
     {
-        const config = person("나");
+        const config = await asMember(person("나"));
 
         await ensureCatalog(config);
         await ensureCatalog(config);
@@ -282,7 +284,7 @@ describe("커넥터를 조직에 설치하기", () =>
 
         expect(await installConnector(slug, {}, config)).toEqual({ ok: true, appId: slug });
         expect(await getApp(slug, config)).toEqual({ id: slug, name: "카드", server: { url: `${base}/mcp?i=${slug}` }, permissions: ["agent.wake"] });
-        expect((await config.store.getAppInstallation(config.tenantId, slug))?.source).toMatchObject({ kind: "connector" });
+        expect((await myInstallation(slug, config))?.source).toMatchObject({ kind: "connector" });
         expect((await storeConnector(slug, config))?.installed).toBe(true);
         await uninstallApp(slug, config);
     });
@@ -301,13 +303,13 @@ describe("커넥터를 조직에 설치하기", () =>
 
     it("주소 프레임의 필수 칸을 채우지 않으면 설치하지 못하고, 채운 값은 설치 주소와 출처에 남는다", async () =>
     {
-        const config = person("나");
+        const config = await asMember(person("나"));
 
         await ensureCatalog(config);
 
         expect(await installConnector("supabase", { values: { project_ref: "abc123", read_only: "" } }, config)).toEqual({ ok: true, appId: "supabase" });
         expect((await getApp("supabase", config))?.server.url).toBe("https://mcp.supabase.com/mcp?project_ref=abc123");
-        expect((await config.store.getAppInstallation(config.tenantId, "supabase"))?.source).toEqual({ kind: "connector", connectorId: "conn_supabase", values: { project_ref: "abc123" } });
+        expect((await myInstallation("supabase", config))?.source).toEqual({ kind: "connector", connectorId: "conn_supabase", values: { project_ref: "abc123" } });
         await uninstallApp("supabase", config);
     });
 
@@ -354,7 +356,7 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
 
         expect(appId).toMatch(new RegExp(`^${slug}-[a-z0-9]{4}$`));
         expect(await getApp(appId, config)).toMatchObject({ id: appId, name: "카드 · 베타 조직", server: { url: `${base}/mcp?m=${slug}` } });
-        expect((await config.store.getAppInstallation(config.tenantId, appId))?.source).toMatchObject({ kind: "connector", label: "베타 조직" });
+        expect((await myInstallation(appId, config))?.source).toMatchObject({ kind: "connector", label: "베타 조직" });
         expect(await getApp(slug, config)).toMatchObject({ id: slug, name: "카드" });
         await uninstallApp(slug, config);
         await uninstallApp(appId, config);
@@ -369,7 +371,7 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
         await installConnector(slug, {}, config);
 
         expect(await installConnector(slug, {}, config)).toEqual({ ok: true, appId: slug });
-        expect((await config.store.listAppInstallations(config.tenantId)).filter((row) => row.manifest.id.startsWith(slug))).toHaveLength(1);
+        expect((await myInstallations(config)).filter((row) => row.manifest.id.startsWith(slug))).toHaveLength(1);
         await uninstallApp(slug, config);
     });
 
@@ -437,43 +439,9 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
 
         expect(await renameConnection(slug, "회사", config)).toEqual({ ok: true });
         expect(await getApp(slug, config)).toMatchObject({ id: slug, name: "카드 · 회사" });
-        expect((await config.store.getAppInstallation(config.tenantId, slug))?.source).toMatchObject({ label: "회사" });
+        expect((await myInstallation(slug, config))?.source).toMatchObject({ label: "회사" });
         expect(await renameConnection(slug, "", config)).toMatchObject({ ok: false, status: 400 });
         expect(await renameConnection(`none-${tag()}`, "회사", config)).toMatchObject({ ok: false, status: 404 });
-        await uninstallApp(slug, config);
-    });
-});
-
-describe("커넥터의 연결은 로그인 하나다(2026-11-18)", () =>
-{
-    it("운영 카탈로그의 커넥터로 설치한 앱은 서버를 두드리지 않고 지켜지는 것으로 서며, 연결 방식은 로그인 하나다", async () =>
-    {
-        const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
-
-        await ensureCatalog(config);
-        await uninstallApp("sentry", config);
-        await installConnector("sentry", {}, config);
-        const app = await getApp("sentry", config);
-
-        expect(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config)).toMatchObject({ state: "not-connected", protected: true, methods: ["oauth"] });
-        expect((await storeConnectors(config)).every((row) => row.methods.every((method) => method === "oauth"))).toBe(true);
-        await uninstallApp("sentry", config);
-    });
-
-    it("키로 맺은 줄은 「다시 연결(key-retired)」이고 그 키를 Authorization 에 싣지 않으며, 연결하기는 로그인 하나다", async () =>
-    {
-        const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
-        const slug = `k-${tag()}`;
-        const url = `${base}/protected/${slug}/mcp`;
-
-        await installApp({ id: slug, name: "키 앱", server: { url }, permissions: [] }, config);
-        await sealRetiredKey(slug, "lin_api_123", url, config);
-
-        const app = await getApp(slug, config);
-
-        expect(app === undefined ? undefined : await bearerFor(app, config)).toEqual({ kind: "reconnect", reason: "key-retired" });
-        expect(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config)).toMatchObject({ state: "needs-reconnect", reason: "key-retired", protected: true, methods: ["oauth"] });
-        expect(JSON.stringify(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config))).not.toContain("lin_api_123");
         await uninstallApp(slug, config);
     });
 });

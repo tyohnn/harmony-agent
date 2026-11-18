@@ -22,6 +22,7 @@ import { installedVersionId } from "./app-skills";
 import { ensurePlugin } from "./plugin-folder";
 import { myPublisher } from "./connectors";
 import type { KernelConfig } from "./config";
+import { myInstallation } from "./installations";
 
 /**
  * 앱 패키지와 버전(7c-2). 개발자가 올린 ZIP 을 풀어 읽고 검사하고(`readBundle`), 버전으로 덧붙인다. 버전의 스킬은 그 앱을 설치한 조직의 세션에 플러그인
@@ -289,7 +290,7 @@ export const installOwnVersion = async (versionId: string, granted: ReadonlyArra
         return { ok: false, status: 404, reason: "버전을 찾지 못했어요." };
     }
 
-    const existing = await config.store.getAppInstallation(config.tenantId, bundle.appId);
+    const existing = await myInstallation(bundle.appId, config);
 
     if (existing !== undefined && existing.source?.kind !== "version" && existing.source?.kind !== "listing")
     {
@@ -344,7 +345,7 @@ export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: Ker
 
     for (const app of apps)
     {
-        const installation = await config.store.getAppInstallation(config.tenantId, app.id);
+        const installation = await myInstallation(app.id, config);
         const versionId = installedVersionId(installation?.source);
         const version = versionId === undefined ? undefined : await config.store.getVersion(versionId);
 
