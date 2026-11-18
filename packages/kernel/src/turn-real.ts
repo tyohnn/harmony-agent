@@ -1,5 +1,5 @@
 import { specOf, type Briefing, type AgentInstance } from "@os-playground/agents";
-import { speakerOf, type AppContext } from "@os-playground/session";
+import { speakerOf, unattendedTurn, type AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
@@ -185,7 +185,9 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 도구 권한은 턴마다 DB 에서 다시 읽는다. 세션을 연 뒤 배포한 사람이 바꾼 권한도 다음 턴부터 걸린다. 읽지 못하면 세션을 열 때의 값이다
     const fresh = instance === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instance.record.id).catch(loggedAs(`배포된 에이전트의 도구 권한을 다시 읽지 못했어요(${session.id})`, undefined));
     const permissions = (fresh ?? instance?.record)?.toolPermissions;
-    const deploymentTools = { ...(permissions === undefined ? {} : { permissions }), apps: Object.entries(turnApps.tools).map(([id, tools]) => ({ id, tools })) };
+    // ⚠ 프로젝트의 트리거가 실행한 턴(사람이 없는 턴)은 배포된 에이전트의 늘 묻기를 허용으로 싣는다(2026-11-18). 조직의 늘 묻기는 `turnApps.alwaysAsk` 로 그대로 묻는다
+    const presence = unattendedTurn(message) ? "unattended" as const : "attended" as const;
+    const deploymentTools = { ...(permissions === undefined ? {} : { permissions }), apps: Object.entries(turnApps.tools).map(([id, tools]) => ({ id, tools })), presence };
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, deploymentTools), names, loadedSeat.off);
 
     const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);

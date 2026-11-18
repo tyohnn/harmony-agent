@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { definitionChange, deploymentToolGates, isManaged, isMemoryPath, MANAGED_KEY, MEMORY_DIR, type Agent, type AgentConfig, type AgentVersion, type DeploymentToolPermissions, type FileAuthor, type AgentInstance, type MemoryStore, type SpaceScope } from "@os-playground/agents";
+import { definitionChange, deploymentToolGates, isManaged, isMemoryPath, MANAGED_KEY, MEMORY_DIR, type Agent, type AgentConfig, type AgentVersion, type DeploymentToolPermissions, type FileAuthor, type TurnPresence, type AgentInstance, type MemoryStore, type SpaceScope } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
 import { ensureTenant, type KernelConfig } from "./config";
@@ -247,6 +247,7 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
  *   메모리, `memory-context.ts`)를 덧붙인다. 규칙과 메모리는 부르는 쪽이 `memory` 한 글로 이어 넘긴다(`withRules`).
  * - 도구 권한: 배포된 에이전트가 기본 제공 도구와 앱 도구마다 정한 값(도메인의 `deploymentToolGates`)이다. 늘 허용은 `allowedTools`, 끄기는 `disallowedTools`,
  *   늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`). 자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다.
+ *   사람이 없는 턴(`presence: "unattended"`, 프로젝트의 트리거가 실행한 턴)은 늘 묻기를 늘 허용으로 싣는다(2026-11-18).
  *   에이전트 정의가 끈 기본 제공 도구는 늘 막는다. 조직의 상한은 `app-turn.ts` 가 따로 싣고, 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
  * - 훅: 세션 설정의 `hooks` 로 넘긴다.
  * - 메모리: 클로드 코드의 자동 메모리를 끈다(`autoMemory: false`, SDK 설정의 `autoMemoryEnabled`). 메모리는 서버가 조합해 넣고 메모리 도구로 고친다.
@@ -270,11 +271,12 @@ export interface DefinitionOptions
     readonly skills?: ReadonlyArray<string>;
 }
 
-/** 배포된 에이전트가 정한 도구 권한과 이 턴에 실린 앱(번호와 그 앱의 도구 이름) */
+/** 배포된 에이전트가 정한 도구 권한과 이 턴에 실린 앱(번호와 그 앱의 도구 이름), 그 턴에 답할 사람이 있는지(없으면 늘 묻기를 허용으로 싣는다) */
 export interface DeploymentTools
 {
     readonly permissions?: DeploymentToolPermissions;
     readonly apps?: ReadonlyArray<{ readonly id: string; readonly tools: ReadonlyArray<string> }>;
+    readonly presence?: TurnPresence;
 }
 
 /**
@@ -288,7 +290,7 @@ export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boole
 /** `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. 배포된 에이전트의 도구 권한을 주지 않으면 모두 자동이다 */
 export const definitionOptions = (definition: AgentConfig, memory?: string, tools: DeploymentTools = {}, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
 {
-    const gates = deploymentToolGates(definition, tools.permissions ?? {}, tools.apps ?? []);
+    const gates = deploymentToolGates(definition, tools.permissions ?? {}, tools.apps ?? [], tools.presence);
 
     return {
         appendSystemPrompt: [definition.system ?? "", memory ?? ""].filter((part) => part.trim() !== "").join("\n\n"),

@@ -78,6 +78,7 @@ export const saidOf = (message: PreparedMessage, queueId?: string): Extract<Sess
     ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
     ...(message.comment === undefined ? {} : { comment: message.comment }),
     ...(message.wake === true ? { wake: true as const } : {}),
+    ...(message.trigger === undefined ? {} : { trigger: message.trigger }),
 });
 
 /** 턴을 실행하지 않는 인스턴스가 이벤트 하나를 DB 에 바로 덧붙이고 이어 읽는다 */
@@ -134,6 +135,7 @@ const nextQueued = (events: ReadonlyArray<SessionEvent>): QueuedItem | undefined
         ...(queued.by === undefined ? {} : { by: queued.by }),
         ...(queued.inbound === undefined ? {} : { inbound: queued.inbound }),
         ...(queued.comment === undefined ? {} : { comment: queued.comment }),
+        ...(queued.trigger === undefined ? {} : { trigger: queued.trigger }),
     };
 };
 
