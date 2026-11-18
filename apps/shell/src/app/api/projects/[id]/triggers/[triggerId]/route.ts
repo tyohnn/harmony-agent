@@ -5,7 +5,7 @@ import { changeProjectTrigger, type TriggerSubscribeFailure } from "@os-playgrou
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 프로젝트의 트리거 한 줄을 켜고 끄거나 말 · 일정을 고친다(2026-11-18). 준 칸만 바꾼다.
+ * 프로젝트의 트리거 한 줄을 켜고 끄거나 말 · 스케줄을 고친다(2026-11-18). 준 칸만 바꾼다.
  *
  * ⚠ 없거나 볼 수 없는 줄은 404, 고칠 수 없는 사람은 403 · `reason: "not-member"`, 말을 비우거나 읽지 못하는 스케줄러면 400 이다.
  * ⚠ 앱 이벤트 줄을 켜면 앱에 구독을 신청한다. 앱이 받지 않으면 줄은 꺼진 채이고, 앱 쪽 문제는 409, 닿지 않거나 거절하면 502 다(`reason` 에 이유).

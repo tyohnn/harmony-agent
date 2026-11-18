@@ -110,7 +110,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     readonly view: ChannelView;
     readonly header: ProjectHeader | undefined;
     readonly staffing: Staffing | undefined;
-    /** 「에이전트 추가」가 고를 조직의 배포. 서버가 읽어 넘긴다 */
+    /** 「에이전트 추가」가 고를 조직의 배포된 에이전트. 서버가 읽어 넘긴다 */
     readonly choices: ReadonlyArray<InstanceChoice>;
     readonly dialogs: DialogValues;
     /** 주소(`?session=`)가 가리키는 오른쪽에 연 세션 */

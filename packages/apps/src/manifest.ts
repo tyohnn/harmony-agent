@@ -24,13 +24,13 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  * | 권한 | 허용하는 것 |
  * |---|---|
  * | `conversation.read` | 읽기 API 가 그 앱의 도구가 호출된 턴의 사람 말과 답까지 돌려준다. 없으면 그 앱의 도구 호출과 답만 돌려준다 |
- * | `memory.read` | 앱을 호출한 배포의 메모리를 읽는다(9단계) |
- * | `memory.write` | 앱을 호출한 배포의 메모리 가운데 그 앱의 폴더(`apps/<앱>/`)에 쓴다. 버전의 쓴 이는 앱이다(9단계) |
- * | `drive.read` | 앱을 호출한 배포가 읽을 수 있는 드라이브 공간을 읽는다(9단계) |
- * | `drive.write` | 앱을 호출한 배포가 쓸 수 있는 공간에 새 버전을 쓴다. 버전의 쓴 이는 앱이다(9단계) |
+ * | `memory.read` | 앱을 호출한 배포된 에이전트의 메모리를 읽는다(9단계) |
+ * | `memory.write` | 앱을 호출한 배포된 에이전트의 메모리 가운데 그 앱의 폴더(`apps/<앱>/`)에 쓴다. 버전의 쓴 이는 앱이다(9단계) |
+ * | `drive.read` | 앱을 호출한 배포된 에이전트가 읽을 수 있는 드라이브 공간을 읽는다(9단계) |
+ * | `drive.write` | 앱을 호출한 배포된 에이전트가 쓸 수 있는 공간에 새 버전을 쓴다. 버전의 쓴 이는 앱이다(9단계) |
  * | `notify` | 조직 사람들의 받은편지함에 알림을 올린다(9단계) |
- * | `schedule` | 앱을 호출한 배포를 정한 때에 한 번 실행한다(9단계) |
- * | `agent.wake` | 앱의 MCP Events 로 배포를 실행한다(8b). 사람이 배포마다 받을 이벤트를 선택해 구독해야 실행하고, 없으면 구독하지 못한다 |
+ * | `schedule` | 앱을 호출한 배포된 에이전트를 정한 때에 한 번 실행한다(9단계) |
+ * | `agent.wake` | 앱의 MCP Events 로 배포된 에이전트를 실행한다(8b). 사람이 배포된 에이전트마다 받을 이벤트를 선택해 구독해야 실행하고, 없으면 구독하지 못한다 |
  * | `drive.open` | 드라이브의 링크 가운데 매니페스트의 `opens` 에 맞는 것을 그 앱의 화면으로 연다(2026-11-06). 앱 API 가 아니라 창이 여는 일이다 |
  *
  * ⚠ **매니페스트의 권한은 청하는 것이고, 앱이 갖는 것은 사람이 설치할 때 동의한 것이다**(`consent.ts`). 어느 권한이 어느 API 를
@@ -38,7 +38,7 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  *
  * ⚠ **화면이 말을 보내는 일(`ui/message` · `sendFollowUpMessage`)과 다음 턴의 문맥을 붙이는 일(`ui/update-model-context`)은
  *    권한이 아니다.** Claude 와 ChatGPT 가 모든 화면에 허용하므로 여기서도 묻지 않는다. 사람이 동의해야 하는 것은 쌓인 대화를
- *    읽는 일, 배포의 메모리와 드라이브를 읽고 쓰는 일, 사람에게 알리는 일, 그리고 사람이 호출하지 않았는데 배포의 세션을 여는 일이다.
+ *    읽는 일, 배포된 에이전트의 메모리와 드라이브를 읽고 쓰는 일, 사람에게 알리는 일, 그리고 사람이 호출하지 않았는데 배포된 에이전트의 세션을 여는 일이다.
  * ⚠ 예전 권한 이름(`message.send` · `context.add`)을 적은 매니페스트도 읽는다. 그 이름은 걸러 버린다(`RETIRED`).
  */
 export const PERMISSIONS = ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule", "agent.wake", "drive.open"] as const;
@@ -64,7 +64,7 @@ export const AppManifest = Schema.Struct({
     oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String })),
     /**
      * 에이전트의 계정을 받는다(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 적으면 조직 소유자가 「내 연결」로 맺은
-     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 키로 서명한
+     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포된 에이전트를 앱의 등록 끝점에 등록하고(RFC 7591), 배포된 에이전트는 그 뒤 사람 없이 우리 키로 서명한
      * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(창이 링크로 건다).
      */
     agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),

@@ -21,7 +21,7 @@ export const TOOL_CHOICES: ReadonlyArray<{ readonly key: ToolChoice; readonly la
  *
  * ⚠ **Managed Agents 의 `glob` · `grep` 은 두지 않는다(사람의 결정, 2026-11-06).** 클로드 코드 2.1.318 은 `Glob` · `Grep` 을 등록하지
  *    않아 `init` 의 도구 목록에 없고(녹화 `20261106-015200`), 검색은 `Bash` 로 한다. 켜도 꺼도 아무 일을 하지 않는 줄이라 걷었다.
- *    정의에 두 줄(`configs`)이 남아 있어도 읽기는 그대로 받고, 세션에는 아무것도 싣지 않는다.
+ *    에이전트 정의에 두 줄(`configs`)이 남아 있어도 읽기는 그대로 받고, 세션에는 아무것도 싣지 않는다.
  */
 export const BUILTIN_TOOLS = [
     { name: "bash", label: "bash 명령 실행", sdk: "Bash" },
@@ -115,7 +115,7 @@ export const withWebFetchDomains = (config: AgentConfig, domains: ReadonlyArray<
 
 export const withoutAgentToolset = (config: AgentConfig): AgentConfig => ({ ...config, tools: config.tools.filter((tool) => !isAgentToolset(tool)) });
 
-/** 기본 제공 도구 묶음을 다시 더한다. 빈 정의와 같은 시작점(웹 도구까지 모두 자동)이다 */
+/** 기본 제공 도구 묶음을 다시 더한다. 빈 에이전트 정의와 같은 시작점(웹 도구까지 모두 자동)이다 */
 export const withAgentToolset = (config: AgentConfig): AgentConfig =>
     agentToolset(config) === undefined ? { ...config, tools: [...(blankConfig(config.name).tools), ...config.tools] } : config;
 
@@ -152,7 +152,7 @@ export const withoutMcpServer = (config: AgentConfig, name: string): AgentConfig
 });
 
 /**
- * 설명 한 단락으로 정의의 초안을 짓는다. Console 의 「무엇을 만들고 싶으신가요?」는 모델이 초안을 짓는데, 이 창은 실물 키가
+ * 설명 한 단락으로 에이전트 정의의 초안을 짓는다. Console 의 「무엇을 만들고 싶으신가요?」는 모델이 초안을 짓는데, 이 창은 실물 키가
  * 생기기 전까지 설명을 이름 · 설명 · 시스템 프롬프트에 그대로 옮긴다.
  */
 export const fromDescription = (text: string, model?: string): AgentConfig =>

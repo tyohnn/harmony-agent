@@ -6,8 +6,8 @@ import { agentAccounts, checkAgentAccount, getApp, registerAgent, unregisterAgen
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 배포의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 조직 소유자가 「내 연결」에서 배포를 앱에
- * 등록하고(`POST`), 앱에서 바꾼 권한을 확인하고(`POST` 의 `check`), 등록을 거둔다(`DELETE ?deployment=`). `GET` 은 배포마다의 등록 상태다.
+ * 배포된 에이전트의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 조직 소유자가 「내 연결」에서 배포된 에이전트를 앱에
+ * 등록하고(`POST`), 앱에서 바꾼 권한을 확인하고(`POST` 의 `check`), 등록을 거둔다(`DELETE ?deployment=`). `GET` 은 배포된 에이전트마다의 등록 상태다.
  *
  * ⚠ 답에는 토큰도 관리 토큰도 없다. 상태와 앱이 준 범위뿐이다.
  * ⚠ 조직 소유자가 아니거나 에이전트를 받지 않는 앱이면 `GET` 은 404 다. 누가 등록하는지는 커널이 판정한다(403).

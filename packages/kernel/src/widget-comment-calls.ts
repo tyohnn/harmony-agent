@@ -11,11 +11,11 @@ import { sendMessage, type SendResult } from "./turns";
 /**
  * 댓글로 에이전트 멘션하기(2026-11-09, 2b, `docs/decisions/2026-11-09-앱-화면의-댓글은-세션을-보는-사람이-함께-보는-스레드다.md`).
  *
- * ⚠ **멘션할 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다.** 댓글에 그 배포의 이름을 `@이름` 으로 적었을 때만 멘션한다(`mentionsAgent`).
+ * ⚠ **멘션할 수 있는 것은 그 대화의 에이전트(세션의 배포된 에이전트) 하나다.** 댓글에 그 배포된 에이전트의 이름을 `@이름` 으로 적었을 때만 멘션한다(`mentionsAgent`).
  * ⚠ **멘션한 댓글은 그 세션에 사람의 메시지로 들어간다.** 글은 멘션한 댓글이고 발췌에 화면 · 고정점 · 앞의 댓글을 싣는다(`commentCall`). 보낸 이는 호출한 사람이라
  *    그 턴의 승인도 그 사람이 한다. 말에는 스레드의 출처(`comment.threadId`)를 싣는다. 실행되는 턴이 있으면 대기열에 선다.
  * ⚠ **그 턴이 끝나면 마지막 답이 스레드에 에이전트의 댓글로 선다**(`recordCommentTurn`, `turns.ts` 의 턴 끝). 실패하거나 멈춘 턴은 답을 달지 않는다.
- *    답은 댓글의 상한(2,000자)에서 자른다. 쓴 이는 그 배포, 호출한 사람은 `viaPerson` 이다.
+ *    답은 댓글의 상한(2,000자)에서 자른다. 쓴 이는 그 배포된 에이전트, 호출한 사람은 `viaPerson` 이다.
  * ⚠ 누가 호출할 수 있는지는 댓글을 쓸 수 있는지와 같다. 호출하기 전에 `widget-comments.ts` 가 보기와 쓰기(채널의 구성원)를 판정한다.
  */
 export const callFromComment = async (thread: WidgetThreadView, config: KernelConfig): Promise<SendResult | "not-called"> =>

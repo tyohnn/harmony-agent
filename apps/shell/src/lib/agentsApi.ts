@@ -6,7 +6,7 @@ import { paths } from "./paths";
 import { send, type Sent } from "./request";
 
 /**
- * 정의 · 인스턴스 · 메모리 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽고, 모양이 다르면 없는 것으로 친다.
+ * 에이전트 정의 · 인스턴스 · 메모리 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽고, 모양이 다르면 없는 것으로 친다.
  */
 export const AgentRow = Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, updatedAt: Schema.String, instances: Schema.Number, archived: Schema.optionalKey(Schema.Boolean) });
 
@@ -33,7 +33,7 @@ export const AgentInstanceRow = Schema.Struct({
 
 export type DeploymentRow = typeof AgentInstanceRow.Type;
 
-/** 배포의 실행 한 줄(Managed Agents 의 `deployment_run`) */
+/** 배포된 에이전트의 실행 한 줄(Managed Agents 의 `deployment_run`) */
 export const DeploymentRunRow = Schema.Struct({
     id: Schema.String,
     trigger: Schema.Literals(["schedule", "webhook", "manual"]),
@@ -70,7 +70,7 @@ export const InstanceChoice = Schema.Struct({
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
     mode: Schema.optionalKey(Schema.String),
-    /** 하모니의 배포인가. 「새로 만들기」가 처음 선택하는 받는 이다 */
+    /** 하모니의 배포된 에이전트인가. 「새로 만들기」가 처음 선택하는 받는 이다 */
     harmony: Schema.optionalKey(Schema.Boolean),
 });
 

@@ -1,7 +1,7 @@
 import { RULE_LINE_LIMITS, type PartsIssue } from "@os-playground/agents";
 
 /**
- * 정의의 앱 · 규칙 · 트리거 본에서 고칠 곳(도메인의 `partsIssue`)을 사람이 읽을 글로. 에이전트를 만들고 고치는 창구가 400 의 오류로 돌려준다.
+ * 에이전트 정의의 앱 · 규칙 · 에이전트 정의의 트리거에서 고칠 곳(도메인의 `partsIssue`)을 사람이 읽을 글로. 에이전트를 만들고 고치는 창구가 400 의 오류로 돌려준다.
  */
 export const partsIssueText = (issue: PartsIssue): string =>
 {

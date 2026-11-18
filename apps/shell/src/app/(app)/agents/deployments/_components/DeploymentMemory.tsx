@@ -6,7 +6,7 @@ import type { MemoryView } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
 /**
- * 배포 상세 › 구성의 「메모리」. 배포의 메모리 저장소와 지금의 기억 파일들을 보인다. 값은 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`).
+ * 배포된 에이전트 상세 › 구성의 「메모리」. 배포된 에이전트의 메모리 저장소와 지금의 기억 파일들을 보인다. 값은 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts`).
  */
 export function DeploymentMemory({ deploymentId, view }: { readonly deploymentId: string; readonly view: MemoryView | undefined })
 {

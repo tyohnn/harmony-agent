@@ -13,8 +13,8 @@ import { startInstanceSession } from "./turns";
 import { deploymentRuns, runDeployment, setDeploymentStatus } from "./wake";
 
 /**
- * 에이전트(정의)의 보관(2026-11-08). 보관한 정의는 읽기만 한다: 고치지 못하고, 새 배포를 고용하지 못하며, 그 정의의 배포는 새 세션을 열지 못한다.
- * 보관이 배포의 상태를 바꾸지는 않는다. 일정이 실행한 실행이 실패하면서 그 오류를 이유로 배포가 스스로 멈춘다.
+ * 에이전트 정의의 보관(2026-11-08). 보관한 에이전트 정의는 읽기만 한다: 고치지 못하고, 새 배포된 에이전트를 고용하지 못하며, 그 에이전트 정의의 배포된 에이전트는 새 세션을 열지 못한다.
+ * 보관이 배포된 에이전트의 상태를 바꾸지는 않는다. 일정이 실행한 실행이 실패하면서 그 오류를 이유로 배포된 에이전트가 스스로 멈춘다.
  */
 let root = "";
 let base: KernelConfig;
@@ -38,7 +38,7 @@ beforeAll(() =>
     base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
-// ⚠ 일정은 테넌트의 모든 배포를 실행하므로 테스트마다 DB 를 새로 둔다
+// ⚠ 일정은 테넌트의 모든 배포된 에이전트를 실행하므로 테스트마다 DB 를 새로 둔다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };

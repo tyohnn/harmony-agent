@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { acceptsTrigger, announcesRun, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, validSchedule } from "./deployment";
 
 /**
- * 배포의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 잰다.
+ * 배포된 에이전트의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 잰다.
  * 모양은 Managed Agents 의 예약 배포와 그 웹훅 이벤트를 따른다.
  */
 describe("배포의 실행하기", () =>

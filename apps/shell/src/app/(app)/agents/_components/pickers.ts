@@ -32,7 +32,7 @@ export const isServerUrl = (text: string): boolean =>
     }
 };
 
-/** SDK 가 이름만으로 아는 Anthropic 의 문서 스킬. 정의에는 `type: "anthropic"` 으로 적는다 */
+/** SDK 가 이름만으로 아는 Anthropic 의 문서 스킬. 에이전트 정의에는 `type: "anthropic"` 으로 적는다 */
 export const ANTHROPIC_SKILLS: ReadonlyArray<{ readonly id: string; readonly label: string; readonly note: string }> = [
     { id: "pdf", label: "PDF", note: "PDF 를 읽고 만들고 합쳐요." },
     { id: "docx", label: "Word 문서", note: "Word 문서를 읽고 만들고 고쳐요." },

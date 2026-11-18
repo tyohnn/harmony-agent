@@ -73,7 +73,7 @@ test.describe("창", () =>
 
     test("서버가 첫 메시지 화면을 다시 그려도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
     {
-        // ⚠ 배포 목록 · 받는 이는 서버가 읽어 넘기므로 늦게 오지 않는다. 대신 열어 둔 채로 셸의 신호가 서버를 다시 그리게 해도(`router.refresh()`) 입력칸이 서 있는지 본다
+        // ⚠ 배포된 에이전트 목록 · 받는 이는 서버가 읽어 넘기므로 늦게 오지 않는다. 대신 열어 둔 채로 셸의 신호가 서버를 다시 그리게 해도(`router.refresh()`) 입력칸이 서 있는지 본다
         const name = `다시 그리기 ${crypto.randomUUID().slice(0, 8)}`;
 
         await openProjectPage(page);

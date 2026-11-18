@@ -39,7 +39,7 @@ const ASK_ORG: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse",
 export const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "이 도구를 써도 되는지 확인하지 못했어요." } };
 
 /**
- * 훅 하나의 답(서버가 판정한다). 앱의 넣은 값 고치기 → 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
+ * 훅 하나의 답(서버가 판정한다). 앱의 넣은 값 고치기 → 에이전트 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
  * 턴 끝의 Stop 훅이면 실행기에게 문맥을 재라고 한다. DM 의 더 넓은 쓰기를 묻던 길은 DM 과 함께 걷었다(2026-11-17).
  */
 export const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, input: unknown): Promise<{ readonly output: HookOutput; readonly measure: boolean }> =>

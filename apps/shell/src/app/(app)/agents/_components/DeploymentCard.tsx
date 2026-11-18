@@ -11,9 +11,9 @@ import type { DeploymentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
 /**
- * 에이전트 상세 › 배포 탭의 배포 한 줄. 이름 · 상태 · 고정 버전 · 예산을 한눈에 보이고, 누르면 배포 상세로 간다.
- * 앱 이벤트 · 컴퓨터 · 메모리 · 실행 기록은 상세에 있다(`/agents/deployments/[id]`). 일정과 웹훅은 프로젝트의 트리거다(2026-11-18).
- * ⚠ 「새 세션」은 줄 밖의 따로 선 단추다(고리 안에 고리를 두지 않는다). 보관한 배포에는 서지 않는다.
+ * 에이전트 상세 › 배포된 에이전트 탭의 배포된 에이전트 한 줄. 이름 · 상태 · 고정 버전 · 예산을 한눈에 보이고, 누르면 배포된 에이전트 상세로 간다.
+ * 앱 이벤트 · 컴퓨터 · 메모리 · 실행 기록은 상세에 있다(`/agents/deployments/[id]`). 스케줄러와 웹훅은 프로젝트의 트리거다(2026-11-18).
+ * ⚠ 「새 세션」은 줄 밖의 따로 선 단추다(고리 안에 고리를 두지 않는다). 보관한 배포된 에이전트에는 서지 않는다.
  */
 export function DeploymentCard({ deployment }: { readonly deployment: DeploymentRow })
 {

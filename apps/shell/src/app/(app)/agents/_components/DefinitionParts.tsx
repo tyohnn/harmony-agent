@@ -50,7 +50,7 @@ export function AppsSection({ config, installed, onChange }: { readonly config: 
 
 export function RulesSection({ config, onChange }: { readonly config: AgentConfig; readonly onChange: Change })
 {
-    // ⚠ 적는 동안은 글 그대로 두고, 정의에는 걷은 줄(`ruleLines`)을 적는다. 빈 줄을 쳐도 칸이 줄을 먹지 않게 하려는 것이다
+    // ⚠ 적는 동안은 글 그대로 두고, 에이전트 정의에는 걷은 줄(`ruleLines`)을 적는다. 빈 줄을 쳐도 칸이 줄을 먹지 않게 하려는 것이다
     const [text, setText] = useState((config.rules ?? []).join("\n"));
     const lines = ruleLines(text);
 

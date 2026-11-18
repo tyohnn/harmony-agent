@@ -21,7 +21,7 @@ import { TEMPLATES } from "@/lib/agentTemplates";
  * 만들기. Console 의 만들기 화면을 따른다: 설명 한 칸, 템플릿 카드, 「빈 에이전트로 시작」.
  *
  * ⚠ Console 은 설명으로 모델이 초안을 짓는다. 이 창은 실물 키가 생기기 전까지 설명을 이름 · 설명 · 프롬프트로 옮겨 만든다
- *    (`fromDescription`). 만들면 그 정의의 구성 탭으로 가서 고친다.
+ *    (`fromDescription`). 만들면 그 에이전트 정의의 구성 탭으로 가서 고친다.
  */
 export function CreateAgent()
 {

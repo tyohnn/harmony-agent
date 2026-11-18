@@ -21,7 +21,7 @@ const PERSON = "사람";
  *
  * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 선택한다.** 호출한 구성원이 먼저이고, 아무도 호출하지 않으면 코디네이터(팀 채널은 팀장,
  *    프로젝트 채널은 프로젝트의 코디네이터 에이전트)다. 코디네이터가 없으면(팀장이 없는 팀 채널) 메시지만 남는다.
- * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 메시지로 간다.
+ * ⚠ **세션은 (스레드, 배포된 에이전트)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 메시지로 간다.
  * ⚠ **코디네이터에게 가는 말은 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 말에는 그 스레드와 남긴 사람을 싣고
  *    (`inbound`), 코디네이터의 답은 그 스레드에 코디네이터의 줄(`ThreadReply.lines`)로 선다.
  * ⚠ 프로젝트 채널의 스레드 세션은 그 프로젝트의 세션이기도 하다(`projectId`). 사이드바의 DM 에 서지 않게 하고, 프로젝트의
@@ -32,7 +32,7 @@ const PERSON = "사람";
  */
 export type { ChannelMessage, ChannelScope } from "@os-playground/agents";
 
-/** 스레드에서 답하는 세션 하나. 배포 없이 연 세션은 `instanceId` 가 없고 이름이 「코디네이터」다 */
+/** 스레드에서 답하는 세션 하나. 배포된 에이전트 없이 연 세션은 `instanceId` 가 없고 이름이 「코디네이터」다 */
 export interface ThreadReply
 {
     readonly sessionId: string;
@@ -58,7 +58,7 @@ export interface ChannelPost
     readonly threads: ReadonlyArray<ThreadReply>;
     /** 9단계에 코디네이터에게 한 말이다. 본문에서 스레드에 답하지 못한다 */
     readonly legacy: boolean;
-    /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이의 종류(사람 · 배포)와 이름 · 결과. 사람이 「완료」를 눌렀으면 결과가 비었다 */
+    /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이의 종류(사람 · 배포된 에이전트)와 이름 · 결과. 사람이 「완료」를 눌렀으면 결과가 비었다 */
     readonly done?: { readonly at: string; readonly type: Actor["type"]; readonly by: string; readonly result: string };
 }
 
@@ -85,7 +85,7 @@ export interface ChannelFeed
 }
 
 /**
- * 배포 없이 연 세션(코디네이터 v0)이 스레드에 설 때의 이름. 2026-11-06 전에 코디네이터에게 한 말(`project.messages`)로 연 세션만 그렇다.
+ * 배포된 에이전트 없이 연 세션(코디네이터 v0)이 스레드에 설 때의 이름. 2026-11-06 전에 코디네이터에게 한 말(`project.messages`)로 연 세션만 그렇다.
  * 새로 그런 세션을 여는 길은 없고(`tellCoordinator` 는 코디네이터 에이전트의 채널 세션에 보낸다), 지난 DB 의 옛 메시지를 읽느라 남긴다
  */
 export const UNSTAFFED_NAME = "코디네이터";
@@ -242,7 +242,7 @@ const answerers = async (info: ChannelInfo, root: ChannelMessage, config: Kernel
         ...sessions.map((session) => ({
             sessionId: session.id,
             ...(session.instanceId === undefined ? {} : { instanceId: session.instanceId }),
-            // ⚠ 뿌리를 쓴 배포의 스레드 세션은 그 배포의 자기 스레드다(2026-11-11). 코디네이터에게 가는 답을 채널 세션 대신 받는다
+            // ⚠ 뿌리를 쓴 배포된 에이전트의 스레드 세션은 그 배포된 에이전트의 자기 스레드다(2026-11-11). 코디네이터에게 가는 답을 채널 세션 대신 받는다
             ...(ownThread(root, session) ? { own: true } : {}),
             at: session.createdAt,
         })),
@@ -257,7 +257,7 @@ export type Posted =
     | { readonly kind: "missing" }
     | { readonly kind: "invalid" };
 
-/** 받는 이의 세션을 그 스레드 아래에 연다. 없는 배포면 `undefined` 다 */
+/** 받는 이의 세션을 그 스레드 아래에 연다. 없는 배포된 에이전트면 `undefined` 다 */
 const openThread = async (agent: Callable, message: OutgoingMessage, scope: { readonly threadId: string; readonly projectId?: string }, config: KernelConfig): Promise<string | undefined> =>
     (await startInstanceSession(agent.instanceId, message, config, scope))?.id;
 
@@ -418,7 +418,7 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
 };
 
 /**
- * 그 배포를 스레드에 호출한다. 그 스레드에 그 배포의 세션이 있으면 잇고, 없으면 연다. 세션은 (스레드, 배포)마다 하나다.
+ * 그 배포된 에이전트를 스레드에 호출한다. 그 스레드에 그 배포된 에이전트의 세션이 있으면 잇고, 없으면 연다. 세션은 (스레드, 배포된 에이전트)마다 하나다.
  * 코디네이터가 일을 넘기는 도구(10c)가 멘션 없이 호출하는 길이다. 그 채널의 구성원이 아니거나 없는 메시지면 `missing` 이다.
  */
 export const callIntoThread = async (messageId: string, instanceId: string, message: OutgoingMessage, config: KernelConfig): Promise<Replied> =>
@@ -453,7 +453,7 @@ export const callIntoThread = async (messageId: string, instanceId: string, mess
 export const channelMessages = async (channel: ChannelScope, config: KernelConfig): Promise<ReadonlyArray<ChannelMessage>> =>
     config.store.listChannelMessages(config.tenantId, channel);
 
-/** 그 배포가 코디네이터인 채널(팀장인 팀 · 코디네이터인 프로젝트) */
+/** 그 배포된 에이전트가 코디네이터인 채널(팀장인 팀 · 코디네이터인 프로젝트) */
 export const coordinatedBy = async (instanceId: string, config: KernelConfig): Promise<ReadonlyArray<ChannelScope>> =>
 {
     const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);

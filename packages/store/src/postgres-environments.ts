@@ -18,12 +18,12 @@ import {
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 환경과 배포의 컴퓨터(13단계). `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
- * 배포 · 세션이 환경을 가리키는 칸은 `postgres-instances.ts` 와 `postgres-store.ts` 가 읽고 쓴다.
+ * Postgres DB 의 환경과 배포된 에이전트의 컴퓨터(13단계). `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
+ * 배포된 에이전트 · 세션이 환경을 가리키는 칸은 `postgres-instances.ts` 와 `postgres-store.ts` 가 읽고 쓴다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 기본 환경은 부분 유일 색인 `environment_default` 가 조직마다 하나로 지킨다. 둘이 함께 세워도 하나만 들어간다(`on conflict do nothing`).
- * ⚠ 삭제하기는 환경 행을 `for update` 로 잡고 가리키는 배포 · 세션을 센다. 그사이 고용이 같은 환경을 가리키면 외래 키가 한 번 더 막는다.
+ * ⚠ 삭제하기는 환경 행을 `for update` 로 잡고 가리키는 배포된 에이전트 · 세션을 센다. 그사이 고용이 같은 환경을 가리키면 외래 키가 한 번 더 막는다.
  */
 interface EnvironmentRow
 {

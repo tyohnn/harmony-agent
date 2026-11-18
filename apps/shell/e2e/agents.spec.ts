@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveUntilIdle, README } from "./helpers";
 
 /**
- * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 잰다.
+ * 에이전트 정의와 배포된 에이전트(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포된 에이전트를 잰다.
  *
- * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹화 재생은 파일을 쓰지 않는다.
+ * ⚠ 기억이 배포된 에이전트마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹화 재생은 파일을 쓰지 않는다.
  */
 const fromBlank = async (page: Page): Promise<string> =>
 {
@@ -137,7 +137,7 @@ test.describe("에이전트", () =>
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);
         await approveUntilIdle(page);
 
-        // ⚠ 상세 머리의 「세션 시작」(배포와의 DM)은 DM 과 함께 걷었다(2026-11-17). 세션은 프로젝트 안에서 연다
+        // ⚠ 상세 머리의 「세션 시작」(배포된 에이전트와의 DM)은 DM 과 함께 걷었다(2026-11-17). 세션은 프로젝트 안에서 연다
         await page.goto(path);
         await expect(page.getByRole("button", { name: "세션 시작" })).toHaveCount(0);
         await page.getByRole("tab", { name: "세션" }).click();

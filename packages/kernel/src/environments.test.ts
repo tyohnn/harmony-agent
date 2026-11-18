@@ -10,8 +10,8 @@ import { tempRoot } from "./testing/root";
 import { setDeploymentStatus } from "./wake";
 
 /**
- * 환경과 배포의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). DB 는 메모리 DB 이고, 세션은 녹화 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
- * 세션의 턴이 아니라 세션과 배포가 적는 환경이다.
+ * 환경과 배포된 에이전트의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). DB 는 메모리 DB 이고, 세션은 녹화 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
+ * 세션의 턴이 아니라 세션과 배포된 에이전트가 적는 환경이다.
  */
 const temp = tempRoot("kernel-environments-");
 const config = { ...temp.config, store: memoryStore() };

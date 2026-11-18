@@ -21,7 +21,7 @@ import { DeploymentMemory } from "./DeploymentMemory";
  *
  * ⚠ 설정 칸(이름 · 버전 · 초기 메시지 · 예산)은 만든 뒤에 고치는 창구가 없다. 고치려면 새로 배포한다. 환경은 「컴퓨터」에서 바꾼다.
  *    스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거다(2026-11-18).
- * ⚠ 보관한 배포도 같은 요약이 서고 칸은 꺼진다(각 칸이 `archived` 를 안다).
+ * ⚠ 보관한 배포된 에이전트도 같은 요약이 서고 칸은 꺼진다(각 칸이 `archived` 를 안다).
  */
 function Value({ label, children }: { readonly label: string; readonly children: ReactNode })
 {

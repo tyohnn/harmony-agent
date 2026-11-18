@@ -7,9 +7,9 @@ import type { SdkQuery } from "./sdk";
 import { decodeFromRunner, decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
- * 「배포 × 자리의 실행기를 띄운다」 포트(실행 구조 C-1). 서버(`real.ts`)는 이 포트로 실행기와 연결 하나를 맺고 턴 하나를 넘긴다.
+ * 「배포된 에이전트 × 자리의 실행기를 띄운다」 포트(실행 구조 C-1). 서버(`real.ts`)는 이 포트로 실행기와 연결 하나를 맺고 턴 하나를 넘긴다.
  *
- * ⚠ **자리(`RunnerSeat`)는 배포 × 자리(프로젝트 채널 | 팀 채널 | DM)다.** 배포 없이 연 세션은 세션 하나가 자리다. 샌드박스 어댑터는
+ * ⚠ **자리(`RunnerSeat`)는 배포된 에이전트 × 자리(프로젝트 채널 | 팀 채널 | DM)다.** 배포된 에이전트 없이 연 세션은 세션 하나가 자리다. 샌드박스 어댑터는
  *    자리마다 지속 샌드박스 하나를 켠다. 로컬 어댑터는 자리를 이름으로만 쓰고 턴마다 자식 프로세스를 띄운다(`local.ts`).
  * ⚠ **환경(`env`)은 어댑터가 실행기 프로세스에 준다.** 명세에는 모델의 키를 싣지 않는다. 서버는 `runnerEnv` 로 선택한 이름만 넘긴다.
  *    그 턴의 대리 키(모델의 길 · 앱 서버의 대리)가 여기로 간다. 모델의 진짜 키는 가지 않는다(C-5, `../turn-proxy.ts`). `os` 서버는 키 없이
@@ -19,9 +19,9 @@ import { decodeFromRunner, decodeToRunner, encodeLine, type FromRunner, type ToR
  */
 export interface RunnerSeat
 {
-    /** 자리의 이름. 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다(`seatKey`) */
+    /** 자리의 이름. 배포된 에이전트가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다(`seatKey`) */
     readonly key: string;
-    /** 자리의 컴퓨터 규격. 배포가 가리키는 환경의 vCPU 와 네트워크다. 샌드박스 어댑터만 읽고, 없으면 기본값으로 켠다 */
+    /** 자리의 컴퓨터 규격. 배포된 에이전트가 가리키는 환경의 vCPU 와 네트워크다. 샌드박스 어댑터만 읽고, 없으면 기본값으로 켠다 */
     readonly computer?: SeatComputer;
     /**
      * 자리의 환경이 든 비밀(푼 값, 2026-11-08). 서버는 자리마다 기계를 나누는 어댑터(`isolatesSeats`, 샌드박스)에만 싣는다. 환경 변수(`env`)는 실행기의
@@ -54,9 +54,9 @@ export interface SeatComputer
 }
 
 /**
- * 세션 하나가 실행되는 실행기의 자리. 배포의 세션이면 배포 × 자리(프로젝트 채널 · 팀 채널 · DM 을 연 사람)이고, 배포 없이 연 세션이면 그 세션이다.
+ * 세션 하나가 실행되는 실행기의 자리. 배포된 에이전트의 세션이면 배포된 에이전트 × 자리(프로젝트 채널 · 팀 채널 · DM 을 연 사람)이고, 배포된 에이전트 없이 연 세션이면 그 세션이다.
  *
- * ⚠ 코디네이터의 채널 세션과 그 채널 스레드의 세션은 같은 배포면 같은 자리다. 디스크(작업 폴더 · 나중의 `/drive/`)를 함께 쓴다.
+ * ⚠ 코디네이터의 채널 세션과 그 채널 스레드의 세션은 같은 배포된 에이전트면 같은 자리다. 디스크(작업 폴더 · 나중의 `/drive/`)를 함께 쓴다.
  */
 export const seatKey = (sessionId: string, instanceId: string | undefined, seat: SessionSeat): string =>
 {

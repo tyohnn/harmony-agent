@@ -5,7 +5,7 @@ import { BLANK, expectCurrentOrg, openOrgMenu, switchOrg } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 조직 선택와 로그인(12단계). 완료 조건: 두 조직을 오가도 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 · 앱이 보이지 않는다.
+ * 조직 선택와 로그인(12단계). 완료 조건: 두 조직을 오가도 서로의 팀 · 채널 · 배포된 에이전트 · 세션 · 드라이브 · 앱이 보이지 않는다.
  *
  * 「나」는 Playground 와 이웃 조직의 구성원이고, 「이웃」은 이웃 조직만의 구성원이다(커널의 `auth/seed.ts`).
  *
@@ -74,7 +74,7 @@ test.describe("두 조직", () =>
         const project = await json<{ id: string }>(request.post("/api/projects", { data: { name: `이웃 프로젝트 ${stamp}` } }));
         const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}`, instanceId: deployment.id, projectId: project.id } }));
 
-        // 배포 없이 · 프로젝트 없이 여는 세션은 없다(2026-11-08 · 2026-11-17)
+        // 배포된 에이전트 없이 · 프로젝트 없이 여는 세션은 없다(2026-11-08 · 2026-11-17)
         expect((await request.post("/api/sessions", { data: { text: `배포 없는 세션 ${stamp}` } })).status()).toBe(400);
         expect((await request.post("/api/sessions", { data: { text: `프로젝트 없는 세션 ${stamp}`, instanceId: deployment.id } })).status()).toBe(400);
         const appId = `org-app-${stamp}`;

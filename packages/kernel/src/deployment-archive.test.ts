@@ -12,7 +12,7 @@ import { hireInLedger, ledTeamInLedger, projectInLedger } from "./testing/fixtur
 import { setDeploymentStatus } from "./wake";
 
 /**
- * 코디네이터를 맡은 배포는 보관하지 못한다(2026-11-06, 사람의 결정). 판정은 도메인의 `archiveVerdict` 이고, 커널은 그 배포가 맡은 채널을
+ * 코디네이터를 맡은 배포된 에이전트는 보관하지 못한다(2026-11-06, 사람의 결정). 판정은 도메인의 `archiveVerdict` 이고, 커널은 그 배포된 에이전트가 맡은 채널을
  * 이름과 함께 돌려준다. 코디네이터를 다른 에이전트로 바꾸면 보관할 수 있다.
  */
 let root = "";

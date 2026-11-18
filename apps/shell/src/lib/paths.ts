@@ -147,9 +147,9 @@ export const paths = {
     },
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
-    /** 배포 하나의 화면 */
+    /** 배포된 에이전트 하나의 화면 */
     deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
-    /** 이 정의로 배포를 만드는 화면 */
+    /** 이 에이전트 정의로 배포된 에이전트를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
@@ -188,28 +188,28 @@ export const paths = {
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
-    /** 배포로 연 세션의 사용량 수치(최근 `days` 일) */
+    /** 배포된 에이전트로 연 세션의 사용량 수치(최근 `days` 일) */
     agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
-    /** 배포를 지금 실행한다 */
+    /** 배포된 에이전트를 지금 실행한다 */
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
-    /** 배포 하나. 웹훅이 이을 곳을 바꾼다 */
+    /** 배포된 에이전트 하나. 웹훅이 이을 곳을 바꾼다 */
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
-    /** 배포의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
+    /** 배포된 에이전트의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
     deploymentStatusApi: (id: string, action: "pause" | "unpause" | "archive"): string => `/api/deployments/${enc(id)}/${action}`,
     deploymentRunsApi: (id: string): string => `/api/deployments/${enc(id)}/runs`,
-    /** 배포를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
-    /** 배포를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포의 구독 */
+    /** 배포된 에이전트를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
+    /** 배포된 에이전트를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포된 에이전트의 구독 */
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
     instanceApi: (id: string): string => `/api/instances/${enc(id)}`,
     instanceRunsApi: (id: string): string => `/api/instances/${enc(id)}/runs`,
-    /** 배포의 실행 기록이 바뀌었다는 신호(SSE). 화면이 그린 지문을 `since` 로 싣는다 */
+    /** 배포된 에이전트의 실행 기록이 바뀌었다는 신호(SSE). 화면이 그린 지문을 `since` 로 싣는다 */
     instanceRunsChangesApi: (id: string, since: string): string => `/api/instances/${enc(id)}/runs/changes?since=${enc(since)}`,
     /** 환경의 목록과 만들기, 하나와 고치기 · 삭제, 보관하기 */
     environmentsApi: (): string => "/api/environments",
     environmentApi: (id: string): string => `/api/environments/${enc(id)}`,
     environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
-    /** 배포의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
+    /** 배포된 에이전트의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",

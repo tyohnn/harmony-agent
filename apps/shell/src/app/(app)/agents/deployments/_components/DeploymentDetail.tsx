@@ -34,12 +34,12 @@ import { DeploymentRuns } from "./DeploymentRuns";
 import type { DeploymentTabView } from "../../_lib/loadTabs";
 
 /**
- * 배포 상세(`/agents/deployments/[id]`). Console 의 배포 상세를 따른다: 이동 줄(배포 / 이름), 머리(이름 · 상태 · 번호 · 만든 날), 「지금 실행」과 「…」,
+ * 배포된 에이전트 상세(`/agents/deployments/[id]`). Console 의 배포된 에이전트 상세를 따른다: 이동 줄(배포된 에이전트 / 이름), 머리(이름 · 상태 · 번호 · 만든 날), 「지금 실행」과 「…」,
  * 탭(구성 · 실행 기록).
  *
  * ⚠ 「지금 실행」은 초기 메시지로 세션을 열고 이 화면에 머문다. 토스트로 알리고 실행 기록 탭으로 옮겨 새 줄이 서게 한다. 초기 메시지가 없으면 막혀 있고
  *    「새 세션」으로 말을 직접 적는다.
- * ⚠ 일시 중지는 일정과 웹훅만 막고 「지금 실행」은 그대로 둔다. 보관은 되돌릴 수 없어 확인 창을 거친다. 보관하면 「보관됨」 배지가 붙고 단추가 사라지며
+ * ⚠ 일시 중지는 스케줄러와 웹훅만 막고 「지금 실행」은 그대로 둔다. 보관은 되돌릴 수 없어 확인 창을 거친다. 보관하면 「보관됨」 배지가 붙고 단추가 사라지며
  *    구성은 읽기 요약으로 선다.
  */
 const ICON = <Rocket className="size-6 text-muted-foreground" aria-hidden />;
@@ -62,7 +62,7 @@ export function DeploymentDetailPending()
 const createdOn = (iso: string): string => `${new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(new Date(iso))}에 만들었어요`;
 
 /**
- * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail` · `computer` · `environments` · `memory`, `agents/_lib/loadAgents.ts`). 일시 중지 · 보관은
+ * ⚠ 배포된 에이전트의 상세는 서버가 읽어 넘긴다(`detail` · `computer` · `environments` · `memory`, `agents/_lib/loadAgents.ts`). 일시 중지 · 보관은
  *    Server Action 이고 끝나면 서버가 다시 그린다. 탭은 주소(`?tab=`)에 두고 실행 기록은 그 탭을 연 주소에서 서버가 읽는다(`_lib/loadTabs.ts`).
  *    「지금 실행」은 실행 기록 탭으로 옮기고, 그 뒤의 줄은 「바뀌었다」 신호로 따라온다(`DeploymentRuns`).
  */

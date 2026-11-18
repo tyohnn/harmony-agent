@@ -10,10 +10,10 @@ import { MANAGED_DEPLOYMENT, MANAGED_MARK } from "@/lib/deployments";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 정의 하나. 지금 설정 · 버전의 내력 · 고용한 인스턴스를 함께 준다. 고치면 새 버전이 선다.
+ * 에이전트 정의 하나. 지금 설정 · 버전의 내력 · 고용한 인스턴스를 함께 준다. 고치면 새 버전이 선다.
  *
  * ⚠ 고칠 때 `version` 을 주면 지금 버전과 다를 때 409 로 거절한다(누가 먼저 고쳤다). 바뀐 것이 없으면 지금 버전을 그대로 준다.
- * ⚠ 하모니의 정의는 409, 관리 표시(`metadata` 의 `os.managed`)를 붙이면 400 이다(2026-11-08).
+ * ⚠ 하모니의 에이전트 정의는 409, 관리 표시(`metadata` 의 `os.managed`)를 붙이면 400 이다(2026-11-08).
  * ⚠ 규칙의 상한 · 에이전트 정의의 트리거(cron · 시간대 · 보낼 메시지 · 앱 이벤트의 앱과 이름)가 맞지 않으면 400 이다(도메인의 `partsIssue`, 2026-11-18).
  */
 type Params = { params: Promise<{ id: string }> };

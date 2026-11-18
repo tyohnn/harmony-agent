@@ -81,7 +81,7 @@ export interface LedgerState
     driveLog: Record<string, Array<FileVersion>>;
     /** 번호마다 드라이브 파일의 공유. 삭제한 파일의 공유는 함께 삭제한다 */
     driveShares: Record<string, StoredDriveShare>;
-    /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
+    /** 배포된 에이전트의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
     runs: Array<DeploymentRun>;
     /** 번호마다 프로젝트의 트리거(2026-11-18) */
     projectTriggers: Record<string, ProjectTrigger>;
@@ -155,7 +155,7 @@ export interface LedgerState
 
     /** 번호마다 환경(13단계) */
     environments: Record<string, Environment>;
-    /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
+    /** 배포된 에이전트 번호마다 그 배포된 에이전트의 컴퓨터. 어느 설정으로 떴는지를 든다 */
     computers: Record<string, Computer>;
 
     /** 환경 번호마다 그 환경의 비밀(2026-11-08). 값은 봉인한 글로만 둔다 */

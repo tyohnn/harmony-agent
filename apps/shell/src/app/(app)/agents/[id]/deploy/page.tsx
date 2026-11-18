@@ -9,7 +9,7 @@ import { loadAgentDetail, loadAgentList, loadEnvironmentList } from "../../_lib/
 export const metadata: Metadata = { title: "에이전트 배포하기" };
 
 /**
- * 배포 만들기. 주소의 에이전트 · 선택할 에이전트 · 환경은 서버가 함께 읽어 넘긴다(`.claude/rules/data-fetching.md`).
+ * 에이전트 배포하기. 주소의 에이전트 · 선택할 에이전트 · 환경은 서버가 함께 읽어 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ `params` 는 `<Suspense>` 안의 서버 컴포넌트가 기다린다. 화면에 `key` 로 번호를 달아 다른 에이전트로 옮기면 양식이 새로 선다.
  */

@@ -19,10 +19,10 @@ import { startInstanceSession, type OutgoingMessage, type StartedSession } from 
  * 실행하기(8단계). 사람이 호출하지 않아도 배포된 에이전트가 세션을 연다. 앱이 청한 재실행(시계의 `tick`)이 웹훅의 길로 실행하고,
  * 「지금 실행」도 같은 길을 지난다. 배포된 에이전트의 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts` · `trigger-app-events.ts`).
  *
- * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** DB 가 같은 배포의 같은 예약 시각 · 같은 웹훅 이벤트 번호를 한 번만 받으므로, 실행하는
+ * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** DB 가 같은 배포된 에이전트의 같은 예약 시각 · 같은 웹훅 이벤트 번호를 한 번만 받으므로, 실행하는
  *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 번 온 웹훅) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
  * ⚠ **실행은 세션을 열었는지로 끝난다**(Managed Agents 의 `deployment_run`). 세션이 끝났는지는 그 세션의 이벤트가 말한다.
- * ⚠ 일정과 웹훅이 실행한 실행은 `deployment_run.*` 이벤트를 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
+ * ⚠ 스케줄러와 웹훅이 실행한 실행은 `deployment_run.*` 이벤트를 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
  *    상태를 바꾸면 `deployment.paused` · `unpaused` · `archived` 를 알린다.
  * ⚠ 시계는 넣어 준다(`now`). 테스트가 9시를 흉내 낼 수 있게 하려는 것이다.
  * ⚠ 서버 안에서 30초마다 실행하는 것은 로컬 개발용이다(`startScheduler`). 배포한 서버는 함수가 잠들기 때문에 Vercel Cron 이나
@@ -43,11 +43,11 @@ const ARCHIVED_AGENT: RunError = { type: "agent_archived_error", message: "에�
 const opened = (started: StartedSession | undefined): RunOutcome => (started === undefined ? { error: MISSING_AGENT } : { sessionId: started.id });
 
 /**
- * 배포의 초기 메시지로 새 세션을 연다. 배포의 실행이라 연 사람을 적지 않는다(청중은 조직). 「지금 실행」이면 누른 사람이 첫 메시지의 보낸 이로 남는다.
+ * 배포된 에이전트의 초기 메시지로 새 세션을 연다. 배포된 에이전트의 실행이라 연 사람을 적지 않는다(청중은 조직). 「지금 실행」이면 누른 사람이 첫 메시지의 보낸 이로 남는다.
  */
 const openWith = async (deployment: AgentInstance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
 {
-    // ⚠ 보관한 에이전트의 배포는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 이유를 바로 말한다
+    // ⚠ 보관한 에이전트의 배포된 에이전트는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 이유를 바로 말한다
     if ((await config.store.getAgent(config.tenantId, deployment.agentId))?.archived === true)
     {
         return { error: ARCHIVED_AGENT };
@@ -56,7 +56,7 @@ const openWith = async (deployment: AgentInstance, message: OutgoingMessage, con
     return opened(await startInstanceSession(deployment.id, message, config, { run: true }));
 };
 
-/** 그 배포가 코디네이터를 맡은 채널 하나. 보관을 막을 때 화면이 이름으로 알린다 */
+/** 그 배포된 에이전트가 코디네이터를 맡은 채널 하나. 보관을 막을 때 화면이 이름으로 알린다 */
 export interface CoordinatedChannel
 {
     readonly scope: ChannelScope;
@@ -72,11 +72,11 @@ export type StatusResult =
      *    모든 채널로 하지만, 거절의 답으로 비공개 채널의 이름 · 번호가 새면 안 된다.
      */
     | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel>; readonly hidden: number }
-    /** 운영이 관리하는 배포(하모니)라 조직이 바꾸지 못한다 */
+    /** 운영이 관리하는 배포된 에이전트(하모니)라 조직이 바꾸지 못한다 */
     | "managed"
     | undefined;
 
-/** 그 배포가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
+/** 그 배포된 에이전트가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
 const coordinating = async (id: string, config: KernelConfig): Promise<ReadonlyArray<CoordinatedChannel>> =>
 {
     const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);
@@ -89,10 +89,10 @@ const coordinating = async (id: string, config: KernelConfig): Promise<ReadonlyA
 };
 
 /**
- * 상태를 바꾼다(일시 중지 · 다시 시작 · 보관). 없는 배포는 `undefined`, 보관한 배포는 바꾸지 않고 `archived` 다.
+ * 상태를 바꾼다(일시 중지 · 다시 시작 · 보관). 없는 배포된 에이전트는 `undefined`, 보관한 배포된 에이전트는 바꾸지 않고 `archived` 다.
  *
- * ⚠ 팀 코디네이터나 프로젝트의 코디네이터인 배포는 보관하지 않고 맡은 채널을 돌려준다(`coordinating`, 2026-11-06). 맡은 이가 사라진 채널은
- *    멘션 없는 말과 스레드 끝을 받지 못하기 때문이다. 일시 중지는 일정과 웹훅만 막으므로 막지 않는다.
+ * ⚠ 팀 코디네이터나 프로젝트의 코디네이터인 배포된 에이전트는 보관하지 않고 맡은 채널을 돌려준다(`coordinating`, 2026-11-06). 맡은 이가 사라진 채널은
+ *    멘션 없는 말과 스레드 끝을 받지 못하기 때문이다. 일시 중지는 스케줄러와 웹훅만 막으므로 막지 않는다.
  */
 export const setDeploymentStatus = async (id: string, action: StatusAction, config: KernelConfig, now: Date = new Date(), reason?: PausedReason): Promise<StatusResult> =>
 {
@@ -133,8 +133,8 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
         announce(statusEventType(action), id, config, now);
     }
 
-    // ⚠ 보관한 배포는 다시 실행되지 않으므로 그 에이전트를 실행하던 프로젝트의 앱 이벤트 트리거를 앱에서 떼고 끄고, 앱에 등록한 에이전트 계정을 거두고(RFC 7592),
-    //    그 배포의 컴퓨터를 멈춘다
+    // ⚠ 보관한 배포된 에이전트는 다시 실행되지 않으므로 그 에이전트를 실행하던 프로젝트의 앱 이벤트 트리거를 앱에서 떼고 끄고, 앱에 등록한 에이전트 계정을 거두고(RFC 7592),
+    //    그 배포된 에이전트의 컴퓨터를 멈춘다
     if (updated !== undefined && updated !== "archived" && updated.status === "archived")
     {
         await detachTriggerAppEvents({ instanceId: id }, config, now);
@@ -147,7 +147,7 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 
 /**
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
- * 일정이 실행했는데 고쳐야만 다시 실행될 수 있는 실패면 그 오류를 이유로 배포를 멈춘다.
+ * 일정이 실행했는데 고쳐야만 다시 실행될 수 있는 실패면 그 오류를 이유로 배포된 에이전트를 멈춘다.
  */
 const runOnce = async (deployment: AgentInstance, trigger: RunTrigger, keys: Pick<DeploymentRun, "scheduledAt" | "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
 {
@@ -189,16 +189,16 @@ const runOnce = async (deployment: AgentInstance, trigger: RunTrigger, keys: Pic
 /**
  * 시계가 실행한다. 앱이 청한 재실행 가운데 때가 온 것을 실행하고 이번에 잡은 실행을 돌려준다.
  *
- * ⚠ 배포의 일정은 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts` 의 `tickProjectTriggers`). 옛 칸 `schedule` 은 읽지 않는다.
+ * ⚠ 배포된 에이전트의 스케줄러는 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts` 의 `tickProjectTriggers`). 옛 칸 `schedule` 은 읽지 않는다.
  * ⚠ 로그인이 들어오기 전이라 이 창의 테넌트 하나만 본다. 여러 테넌트를 실행할 때는 테넌트마다 호출한다.
  */
 export const tick = async (config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<DeploymentRun>> => wakeForApps(config, now);
 
 /**
- * 앱이 청한 재실행(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포를 실행한다. 실행한 실행을 돌려준다.
+ * 앱이 청한 재실행(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포된 에이전트를 실행한다. 실행한 실행을 돌려준다.
  *
  * ⚠ `wakeByEvent` 를 지난다. 웹훅 실행이고, 이벤트 번호가 `app-schedule/<번호>` 라 실행하는 쪽이 둘이어도 실행은
- *    하나이며, 같은 분의 일정 실행과 겹치지 않는다. 멈춘 배포 · 보관한 배포 · 없는 배포의 것은 건너뛴 것으로 끝낸다.
+ *    하나이며, 같은 분의 일정 실행과 겹치지 않는다. 멈춘 배포된 에이전트 · 보관한 배포된 에이전트 · 없는 배포된 에이전트의 것은 건너뛴 것으로 끝낸다.
  * ⚠ 일정과 달리 늦게 와도 버리지 않는다. 한 번만 청한 것이라 서버가 꺼져 있다 켜지면 그때 실행한다.
  */
 const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArray<DeploymentRun>> =>
@@ -228,11 +228,11 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
 };
 
 /**
- * 배포를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 열고 수동 실행으로 남긴다.
+ * 배포된 에이전트를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 열고 수동 실행으로 남긴다.
  *
- * ⚠ **「지금 실행」은 배포의 실행이다**(사람의 결정, 2026-11-06). 앱이 청한 재실행과 같이 조직의 청중으로 셈하고, 누른 사람은
- *    그 실행을 시작한 사람(첫 메시지의 `by`)으로만 남아 그 턴의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 배포가 맡은 채널의 공간에 쓰지 못한다.
- * 없는 배포 · 보관한 배포 · 초기 메시지가 없는 배포면 실행을 남기지 않고 `undefined` 다. 멈춘 배포도 지금 실행은 된다.
+ * ⚠ **「지금 실행」은 배포된 에이전트의 실행이다**(사람의 결정, 2026-11-06). 앱이 청한 재실행과 같이 조직의 청중으로 셈하고, 누른 사람은
+ *    그 실행을 시작한 사람(첫 메시지의 `by`)으로만 남아 그 턴의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 배포된 에이전트가 맡은 채널의 공간에 쓰지 못한다.
+ * 없는 배포된 에이전트 · 보관한 배포된 에이전트 · 초기 메시지가 없는 배포된 에이전트면 실행을 남기지 않고 `undefined` 다. 멈춘 배포된 에이전트도 지금 실행은 된다.
  */
 export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | undefined> =>
 {
@@ -275,7 +275,7 @@ export type EventResult =
 /** 배포된 에이전트를 실행하는 이벤트 하나. 말 · 출처를 주지 않으면 들어오는 웹훅과 같이 다룬다 */
 export interface WakeEvent
 {
-    /** 실행의 이벤트 번호. 같은 배포에서 같은 번호는 한 번만 실행으로 잡힌다 */
+    /** 실행의 이벤트 번호. 같은 배포된 에이전트에서 같은 번호는 한 번만 실행으로 잡힌다 */
     readonly id: string;
     readonly body: string;
     /** 보낼 말. 없으면 본문의 `message`, 그다음 초기 메시지다 */
@@ -291,7 +291,7 @@ export interface WakeEvent
 /**
  * 이벤트 하나로 배포된 에이전트를 실행한다. 어떻게 인증했는지는 묻지 않는다. 앱이 청한 재실행(`tick`)이 호출한다.
  *
- * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 턴이다. 셋 다 없으면 실패한 실행을 남기되 배포를 멈추지는 않는다.
+ * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 턴이다. 셋 다 없으면 실패한 실행을 남기되 배포된 에이전트를 멈추지는 않는다.
  * ⚠ 본문은 첨부 파일 하나로 붙이고 늘 새 세션을 연다. 마지막 세션에 이어 말하던 갈래(`hookTarget`)는 2026-11-18 에 걷었다.
  * ⚠ 같은 이벤트 번호로 다시 온 이벤트는 실행을 다시 잡지 않는다(`duplicate`).
  */
@@ -317,7 +317,7 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
 };
 
-/** 배포의 실행 기록. 최근 것이 앞이다 */
+/** 배포된 에이전트의 실행 기록. 최근 것이 앞이다 */
 export const deploymentRuns = async (id: string, config: KernelConfig, limit = 20): Promise<ReadonlyArray<DeploymentRun>> =>
     config.store.listRuns(config.tenantId, id, limit);
 

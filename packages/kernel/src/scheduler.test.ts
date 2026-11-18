@@ -15,7 +15,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
  * 시계 한 번(`tickClock`). 로컬은 창의 `instrumentation.ts` 가 30초마다, 배포한 서버는 Vercel Cron 이 매분 창구(`/api/cron/tick`)로
  * 호출한다. 둘이 함께 호출해도 DB 가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다.
  *
- * 아침 정리: 프로젝트에 더한, 서울 아침 9시 일정 본을 든 에이전트. 저녁 팀: 팀장이 코디네이터인 팀(10c-5 부터 채널은 시계로 실행하지 않는다).
+ * 아침 정리: 프로젝트에 더한, 에이전트 정의에 서울 아침 9시 스케줄러 트리거가 있는 에이전트. 저녁 팀: 팀장이 코디네이터인 팀(10c-5 부터 채널은 시계로 실행하지 않는다).
  */
 const TODAY = "오늘 할 일을 정리해 줘";
 const HIRED = new Date("2026-11-04T00:00:00.000Z");
@@ -42,7 +42,7 @@ beforeAll(async () =>
     await addTeamMember(team?.id ?? "", { type: "instance", instanceId: cast.lead }, config);
     await setTeamLead(team?.id ?? "", cast.lead, config);
 
-    // ⚠ 일정은 프로젝트의 트리거다(2026-11-18). 아침 정리를 프로젝트에 더하면 그 정의의 일정 본이 줄로 복사된다
+    // ⚠ 스케줄러는 프로젝트의 트리거다(2026-11-18). 아침 정리를 프로젝트에 더하면 그 에이전트 정의의 스케줄러 트리거가 줄로 복사된다
     const project = await projectInLedger("아침", config, { now: HIRED });
 
     await inviteToProject(project.id, { type: "instance", instanceId: cast.morning }, config, HIRED);

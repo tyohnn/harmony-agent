@@ -14,9 +14,9 @@ import { commandHooksAllowed, createAgent, definitionOptions, hire, instanceMemo
 import { answer, flushSession, forgetSessions, runDeployment, startInstanceSession, subscribe } from "./sessions";
 
 /**
- * 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
+ * 에이전트 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
  *
- * ⚠ 5단계의 완료 조건 「같은 정의로 둘을 고용하면 기억이 따로 쌓인다」는 셋째 테스트가 잰다. 실물 모델이 스스로 적는지는
+ * ⚠ 5단계의 완료 조건 「같은 에이전트 정의로 둘을 고용하면 기억이 따로 쌓인다」는 셋째 테스트가 잰다. 실물 모델이 스스로 적는지는
  *    실물 녹화로 다시 잰다(`docs/findings.md`).
  */
 let root = "";

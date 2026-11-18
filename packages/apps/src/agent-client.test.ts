@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { acceptsAgentClients, agentRegistrationRequest, CLIENT_ASSERTION_TYPE, clientAssertionClaims, clientCredentialsBody, readAgentRegistration } from "./agent-client";
 
 /**
- * 에이전트의 계정. 소유자의 토큰으로 등록하고, 배포는 우리 키로 서명한 증서로 토큰을 받는다.
+ * 에이전트의 계정. 소유자의 토큰으로 등록하고, 배포된 에이전트는 우리 키로 서명한 증서로 토큰을 받는다.
  */
 const NOW = new Date("2026-11-06T10:00:00.000Z");
 

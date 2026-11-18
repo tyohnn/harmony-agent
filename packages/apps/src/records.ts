@@ -96,7 +96,7 @@ export interface SessionFacts
     readonly startedAt: string;
     /** 세션에서 말한 사람. 로그인 전의 창은 조직의 소유자 하나다 */
     readonly personId?: string;
-    /** 세션을 연 배포 */
+    /** 세션을 연 배포된 에이전트 */
     readonly agentId?: string;
     readonly messages: ReadonlyArray<AppMessage>;
 }

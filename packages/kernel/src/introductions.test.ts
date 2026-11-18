@@ -14,7 +14,7 @@ import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 
 /**
- * 넣은 팀원의 소개. 팀 채널 본문에 그 배포가 쓴 메시지로 서고, 받는 이를 선택하지 않아 세션이 열리지 않는다.
+ * 넣은 팀원의 소개. 팀 채널 본문에 그 배포된 에이전트가 쓴 메시지로 서고, 받는 이를 선택하지 않아 세션이 열리지 않는다.
  */
 let root = "";
 let config: KernelConfig;

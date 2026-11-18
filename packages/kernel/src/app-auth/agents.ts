@@ -27,7 +27,7 @@ import { discover } from "./discovery";
 import { call, postJson } from "./http";
 
 /**
- * 배포의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 규칙은 도메인의 `agent-client.ts` 가 정하고,
+ * 배포된 에이전트의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 규칙은 도메인의 `agent-client.ts` 가 정하고,
  * 여기서는 등록 끝점 · 토큰 끝점 · 관리 주소를 호출하고 금고에 봉인한다.
  *
  * ⚠ **등록은 조직 소유자가 「내 연결」로 맺은 자기 줄의 토큰으로 한다.** 그 토큰이 매니페스트의 `agents.scope` 를 담아야 하고, 담지 않았으면 다시 연결하라고
@@ -102,7 +102,7 @@ const dropRegistration = async (credential: AppCredential, config: KernelConfig)
 };
 
 /**
- * 배포를 앱에 에이전트로 등록한다. 소유자의 토큰을 처음 접근 토큰으로 싣고, 이름과 공개 키 주소를 건넨다. 이미 등록이 서 있으면 다시 하지 않고,
+ * 배포된 에이전트를 앱에 에이전트로 등록한다. 소유자의 토큰을 처음 접근 토큰으로 싣고, 이름과 공개 키 주소를 건넨다. 이미 등록이 서 있으면 다시 하지 않고,
  * 앱이 등록을 삭제해 「다시 등록」이 된 줄이면 지난 등록을 삭제하고 새로 한다.
  */
 export const registerAgent = async (appId: string, deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<AgentRegisterResult> =>
@@ -211,7 +211,7 @@ export const registerAgent = async (appId: string, deploymentId: string, config:
 
 export type AgentUnregisterResult = "removed" | "absent" | "forbidden";
 
-/** 배포의 등록을 거둔다. 앱의 등록을 삭제하고(RFC 7592) 금고의 줄을 삭제한다. 조직 소유자만이다 */
+/** 배포된 에이전트의 등록을 거둔다. 앱의 등록을 삭제하고(RFC 7592) 금고의 줄을 삭제한다. 조직 소유자만이다 */
 export const unregisterAgent = async (appId: string, deploymentId: string, config: KernelConfig): Promise<AgentUnregisterResult> =>
 {
     if ((await ownerOf(config)) === undefined)
@@ -232,7 +232,7 @@ export const unregisterAgent = async (appId: string, deploymentId: string, confi
 };
 
 /**
- * 에이전트 계정을 모두 거둔다. 배포를 보관할 때(`deploymentId`) 그 배포의 모든 앱의 등록을, 앱을 삭제할 때(`appId`) 그 앱의 모든 배포의 등록을 삭제한다.
+ * 에이전트 계정을 모두 거둔다. 배포된 에이전트를 보관할 때(`deploymentId`) 그 배포된 에이전트의 모든 앱의 등록을, 앱을 삭제할 때(`appId`) 그 앱의 모든 배포된 에이전트의 등록을 삭제한다.
  * 사람의 판정 없이 삭제한다(보관 · 삭제하기의 판정을 이미 지났다). 삭제한 줄의 수다.
  */
 export const forgetAgentAccounts = async (target: { readonly deploymentId: string } | { readonly appId: string }, config: KernelConfig): Promise<number> =>
@@ -249,13 +249,13 @@ export const forgetAgentAccounts = async (target: { readonly deploymentId: strin
 };
 
 
-/** 「내 연결」의 앱 줄 아래 설 배포 하나의 등록 */
+/** 「내 연결」의 앱 줄 아래 설 배포된 에이전트 하나의 등록 */
 export interface AgentAccount
 {
     readonly deploymentId: string;
     readonly name: string;
     readonly state: "registered" | "not-registered" | "needs-reregister";
-    /** 앱이 이 배포에게 준 범위. 마지막으로 받은 토큰의 것이다 */
+    /** 앱이 이 배포된 에이전트에게 준 범위. 마지막으로 받은 토큰의 것이다 */
     readonly scope?: string;
 }
 
@@ -269,7 +269,7 @@ export interface AgentAccounts
 }
 
 /**
- * 「내 연결」이 보일 그 앱의 에이전트 계정. 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 있다. 보관하지 않은 배포마다 등록의 상태를 싣는다.
+ * 「내 연결」이 보일 그 앱의 에이전트 계정. 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 있다. 보관하지 않은 배포된 에이전트마다 등록의 상태를 싣는다.
  */
 export const agentAccounts = async (app: AppManifest, config: KernelConfig): Promise<AgentAccounts | undefined> =>
 {

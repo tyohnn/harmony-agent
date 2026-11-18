@@ -25,7 +25,7 @@ let channel: ChannelScope = { kind: "team", teamId: "" };
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
 
-/** 채널 본문의 메시지 하나와 그 아래 스레드에서 그 배포가 답한 세션 하나를 DB 에 적는다 */
+/** 채널 본문의 메시지 하나와 그 아래 스레드에서 그 배포된 에이전트가 답한 세션 하나를 DB 에 적는다 */
 const threadSession = async (instanceId: string): Promise<{ readonly messageId: string; readonly sessionId: string }> =>
 {
     const messageId = randomUUID();

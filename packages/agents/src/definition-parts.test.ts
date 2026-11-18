@@ -4,8 +4,8 @@ import { blankConfig, decodeAgentConfig, updateOutcome, type AgentConfig } from 
 import { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, ruleLines, RULE_LINE_LIMITS, withAppChosen } from "./definition-parts";
 
 /**
- * 정의의 앱 · 규칙 · 트리거 본(2026-11-18, `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 3 · 5번).
- * 앱은 조직이 설치한 앱 가운데 그 에이전트가 쓰는 것, 규칙은 행동의 약속(사실은 메모리), 트리거 본은 프로젝트에 들어갈 때 복사할 일정 · 웹훅이다.
+ * 에이전트 정의의 앱 · 규칙 · 에이전트 정의의 트리거(2026-11-18, `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 3 · 5번).
+ * 앱은 조직이 설치한 앱 가운데 그 에이전트가 쓰는 것, 규칙은 행동의 약속(사실은 메모리), 에이전트 정의의 트리거는 프로젝트에 들어갈 때 복사할 스케줄러 · 웹훅이다.
  */
 const at = "2026-11-18T00:00:00.000Z";
 

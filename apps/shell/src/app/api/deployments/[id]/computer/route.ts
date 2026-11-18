@@ -6,11 +6,11 @@ import { computerView, getEnvironment, getAgentInstance, startComputer, type Com
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 배포의 컴퓨터. 배포가 지금 가리키는 환경, 컴퓨터가 어느 설정으로 떴는지, 그 둘이 맞는지(`drift`)와 바뀐 자리를 준다. `POST` 의
+ * 배포된 에이전트의 컴퓨터. 배포된 에이전트가 지금 가리키는 환경, 컴퓨터가 어느 설정으로 떴는지, 그 둘이 맞는지(`drift`)와 바뀐 자리를 준다. `POST` 의
  * `restart` 는 지금 환경의 설정으로 다시 띄운다.
  *
- * ⚠ 배포가 다른 환경으로 옮겨 간 뒤(`moved`)에는 컴퓨터가 뜬 환경의 이름(`bootedFrom`)을 함께 준다. 삭제한 환경이면 싣지 않는다.
- * ⚠ 보관한 배포는 다시 띄우지 않아 409 다.
+ * ⚠ 배포된 에이전트가 다른 환경으로 옮겨 간 뒤(`moved`)에는 컴퓨터가 뜬 환경의 이름(`bootedFrom`)을 함께 준다. 삭제한 환경이면 싣지 않는다.
+ * ⚠ 보관한 배포된 에이전트는 다시 띄우지 않아 409 다.
  */
 type Params = { params: Promise<{ id: string }> };
 

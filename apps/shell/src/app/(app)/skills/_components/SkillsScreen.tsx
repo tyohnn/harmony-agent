@@ -41,7 +41,7 @@ import { SkillReviewQueue } from "./SkillReviewQueue";
  * ⚠ **두 묶음과 심사 대기는 서버가 함께 읽어 넘긴다**(`skills/_lib/loadSkills.ts`). 보관은 Server Action 이고 끝나면 서버가 다시 그린다(2026-11-12).
  * ⚠ 만든 스킬의 줄에 만든 사람은 아직 없다(목록 창구가 싣지 않는다). 대신 「조직」으로 적는다.
  * ⚠ 스킬은 폴더다(2026-11-07). 폴더를 선택하지 않으면 적은 `SKILL.md` 글 하나(파일을 더하면 폴더)로 만든다. 만들기 창은 `SkillCreateDialog`.
- * ⚠ 스킬은 조직 전체가 함께 본다. 스킬마다 권한을 따로 두지 않는다. 붙이는 일은 팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 한다.
+ * ⚠ 스킬은 조직 전체가 함께 본다. 스킬마다 권한을 따로 두지 않는다. 붙이는 일은 팀 · 프로젝트 · 배포된 에이전트의 「앱 · 스킬」에서 한다.
  */
 function Group({ label, count, children }: { readonly label: string; readonly count: number | null; readonly children: ReactNode })
 {

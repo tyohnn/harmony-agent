@@ -12,7 +12,7 @@ import { asPerson } from "../_lib/kernel";
  * ⚠ 로그인이 없다. 0~3단계의 창은 한 사람이 자기 컴퓨터에서 띄우는 서버다(`apps/shell/CLAUDE.md`).
  * ⚠ 목록은 요청마다 DB 를 읽는다. `connection()` 이 없으면 빌드가 목록을 한 번 구워 두고 그것만 돌려준다.
  * ⚠ `?project=<번호>` 를 주면 그 프로젝트의 스레드만, `?archived=1` 이면 보관한 세션만 돌려준다.
- * ⚠ **배포 없이 여는 세션은 없다**(2026-11-08). `instanceId` 가 없으면 400 이다. 「새로 만들기」는 하모니에게 보낸다.
+ * ⚠ **배포된 에이전트 없이 여는 세션은 없다**(2026-11-08). `instanceId` 가 없으면 400 이다. 「새로 만들기」는 하모니에게 보낸다.
  * ⚠ **세션은 프로젝트 안에서만 연다**(2026-11-17). DM 은 걷었다. `projectId` 가 없으면 400 이고, 하모니와의 대화도 프로젝트의 코디네이터 세션이다.
  */
 export const GET = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>

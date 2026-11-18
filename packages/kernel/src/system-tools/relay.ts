@@ -28,7 +28,7 @@ import { relayMark, relayOrStop } from "./relay-chain";
  */
 const text = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "전할 말. 받는 이가 그대로 읽는다. 무엇을 왜 묻거나 맡기는지 적는다" });
 
-/** 이름이나 배포 번호로 구성원을 찾는다 */
+/** 이름이나 배포된 에이전트 번호로 구성원을 찾는다 */
 const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefined =>
     roster.find((member) => member.name === name.trim() || member.instanceId === name.trim());
 

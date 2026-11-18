@@ -32,12 +32,12 @@ import { ToolsSection } from "./ToolsSection";
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
  * ⚠ 보관한 에이전트는 지난 버전처럼 칸이 모두 꺼지고 저장 줄이 서지 않는다.
  * ⚠ 바꾼 것이 있는 채로 다른 화면으로 가면 확인 창이 묻는다(`useUnsavedGuard`). 저장 결과는 상세 화면이 토스트로 알린다.
- * ⚠ 멀티에이전트 · 커스텀 도구 · 허용 도메인 · 모델의 속도는 정의에 적지만 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다. 스킬은 넘긴다(`skillFilter`).
+ * ⚠ 멀티에이전트 · 커스텀 도구 · 허용 도메인 · 모델의 속도는 에이전트 정의에 적지만 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다. 스킬은 넘긴다(`skillFilter`).
  * ⚠ 「원본」은 JSON 으로 고친다. 맞는 글만 초안으로 흐르고 틀린 글은 이유만 보인다(`RawConfigEditor`).
  */
 const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart", "Notification"] as const;
 
-/** 저장할 정의. 명령이 빈 훅과 보낼 메시지가 빈 트리거는 걷는다 */
+/** 저장할 에이전트 정의. 명령이 빈 훅과 보낼 메시지가 빈 트리거는 걷는다 */
 const savedDraft = (draft: AgentConfig): AgentConfig => ({
     ...draft,
     hooks: draft.hooks.filter((hook) => hook.command.trim() !== ""),

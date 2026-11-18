@@ -62,7 +62,7 @@ export interface FilePlacement
     readonly shares: ReadonlyArray<{ readonly target: SpaceScope; readonly access: ShareAccess }>;
 }
 
-/** 그 공간의 팀 · 프로젝트 · 배포(DM 이면 사람도)가 명부에 있는가. 공용 공간은 늘 있다 */
+/** 그 공간의 팀 · 프로젝트 · 배포된 에이전트(DM 이면 사람도)가 명부에 있는가. 공용 공간은 늘 있다 */
 const spaceExists = (roster: Roster, scope: SpaceScope): boolean =>
 {
     switch (scope.kind)

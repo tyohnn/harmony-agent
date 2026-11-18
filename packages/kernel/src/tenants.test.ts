@@ -27,7 +27,7 @@ import { saveTemplate } from "./templates";
 import { previewInjection } from "./template-inject";
 
 /**
- * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을
+ * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 배포된 에이전트 · 세션 · 드라이브 공간 · 설치한 앱을
  * 보지 못한다. 사람 없이 실행되는 길은 DB 의 줄이나 서명한 키가 정한 조직에 선다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
@@ -41,7 +41,7 @@ let mine: KernelConfig;
 let theirs: KernelConfig;
 const cast = { team: "", deployment: "", theirDeployment: "", session: "", theirProject: "", theirHook: "" };
 
-/** 아침 9시 일정과 웹훅의 본. 에이전트를 프로젝트에 더하면 그 프로젝트의 트리거가 된다 */
+/** 아침 9시 스케줄러와 웹훅의 본. 에이전트를 프로젝트에 더하면 그 프로젝트의 트리거가 된다 */
 const TRIGGERS: ReadonlyArray<TriggerTemplate> = [{ kind: "schedule", cron: "0 9 * * *", timezone: "Asia/Seoul", message: TODAY }, { kind: "webhook", message: TODAY }];
 
 /** 세션의 턴이 끝날 때까지 기다린다 */
@@ -80,7 +80,7 @@ beforeAll(async () =>
     cast.theirDeployment = (await hire(theirAgent.id, { name: "이웃 정리", initialMessage: TODAY }, theirs, HIRED))?.id ?? "";
     await addTeamMember(cast.team, { type: "instance", instanceId: cast.deployment }, mine);
 
-    // ⚠ 일정 · 웹훅은 프로젝트의 트리거다(2026-11-18). 두 조직에 프로젝트를 열고 배포를 더해 그 정의의 본을 줄로 복사한다
+    // ⚠ 스케줄러 · 웹훅은 프로젝트의 트리거다(2026-11-18). 두 조직에 프로젝트를 열고 배포된 에이전트를 더해 그 에이전트 정의의 트리거를 줄로 복사한다
     const myProject = await projectInLedger("가 출시", mine, { now: HIRED });
     const theirProject = await projectInLedger("나 출시", theirs, { now: HIRED });
 

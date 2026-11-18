@@ -17,13 +17,13 @@ export interface AppLedgerStore
     /** 앱이 한 일. 앱 · 세션 · API 로 좁히고, 최근 것이 앞이다. `limit` 을 주지 않으면 모두다 */
     listAppCalls(tenantId: string, filter?: { readonly appId?: string; readonly sessionId?: string; readonly api?: AuditedApi; readonly limit?: number }): Promise<ReadonlyArray<AppCall>>;
 
-    /** 앱이 청한 재실행을 적는다. 그 테넌트에 없는 배포면 `undefined` 다 */
+    /** 앱이 청한 재실행을 적는다. 그 테넌트에 없는 배포된 에이전트면 `undefined` 다 */
     scheduleAppWake(tenantId: string, wake: NewAppWake): Promise<AppWake | undefined>;
     /** 때가 온(`at <= now`) 기다리는 재실행. 이른 것이 앞이다 */
     dueAppWakes(tenantId: string, now: string): Promise<ReadonlyArray<AppWake>>;
     /** 기다리는 재실행을 끝낸다. 이미 끝났거나 없으면 `undefined` 다. 실행하는 쪽이 둘이어도 하나만 끝낸다 */
     settleAppWake(tenantId: string, id: string, settled: { readonly status: Exclude<AppWakeStatus, "pending">; readonly runId?: string; readonly now: string }): Promise<AppWake | undefined>;
-    /** 배포나 앱으로 좁히고, 때의 턴이다 */
+    /** 배포된 에이전트나 앱으로 좁히고, 때의 턴이다 */
     listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
 
     /**

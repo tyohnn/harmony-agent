@@ -18,7 +18,7 @@ import { autoAllowed, type ToolCaller, type ToolOutcome } from "./registry";
  * 도구 하나씩으로 연다. 경로는 자리(`/memories/project` · `/memories/agent`, 2026-11-17 에 팀 · DM 자리를 걷었다)로 호출하고, 커널이 그 자리의
  * 드라이브 공간 `memory/` 로 옮긴다. 판정은 드라이브 API 그대로이고 도구가 더 지키는 것은 frontmatter · MEMORY.md 의 쓰는 이 · 크기다.
  *
- * 캠페인 · 기밀(비공개) 프로젝트는 이 조직의 사람이 열었고 코디네이터는 하모니다. 카피는 두 프로젝트에 참여한 배포이고, 마케팅 팀(옛 팀 채널)의
+ * 캠페인 · 기밀(비공개) 프로젝트는 이 조직의 사람이 열었고 코디네이터는 하모니다. 카피는 두 프로젝트에 참여한 배포된 에이전트이고, 마케팅 팀(옛 팀 채널)의
  * 팀원이다. 민지는 조직의 구성원이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
@@ -43,7 +43,7 @@ const NOTE = "---\nname: 말투\ndescription: 보고서의 말투\n---\n보고�
 
 const me = { type: "user_actor", userId: LOCAL_USER.id } as const;
 
-/** 그 배포가 연 세션 하나. 스레드를 주면 그 채널에, 연 사람만 주면 그 사람의 옛 DM 자리에 선다 */
+/** 그 배포된 에이전트가 연 세션 하나. 스레드를 주면 그 채널에, 연 사람만 주면 그 사람의 옛 DM 자리에 선다 */
 const sessionOf = async (instanceId: string, seat: { readonly threadId?: string; readonly openedBy?: string } = {}): Promise<ToolCaller> =>
 {
     const id = randomUUID();

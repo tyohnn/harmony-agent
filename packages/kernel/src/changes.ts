@@ -1,7 +1,7 @@
 import type { Store } from "@os-playground/agents";
 
 /**
- * 「바뀌었음」 버스. 채널에 닿는 쓰기(글 · 스레드 · 세션 · 드라이브 · 계획 · 팀과 프로젝트의 사람)와 셸 둘레에 닿는 쓰기(팀 · 프로젝트 · 배포 · 받은편지함), 배포의 실행이
+ * 「바뀌었음」 버스. 채널에 닿는 쓰기(글 · 스레드 · 세션 · 드라이브 · 계획 · 팀과 프로젝트의 사람)와 셸 둘레에 닿는 쓰기(팀 · 프로젝트 · 배포된 에이전트 · 받은편지함), 배포된 에이전트의 실행이
  * 있으면 그 조직 번호로 알린다. 채널 · 실행 기록의 신호 창구(`…/changes`)와 셸의 신호 창구(`/api/changes`)가 이 알림을 받을 때만 자기 지문을 다시 짓는다(`docs/decisions/2026-11-11-화면의-값은-서버가-그리고-채널의-변화는-지문-신호로-다시-그린다.md`).
  *
  * ⚠ **알림에는 조직 번호만 싣는다.** 어느 채널 · 글 · 사람인지 싣지 않는다. 받는 쪽이 들어온 사람의 관문으로 다시 읽어 판정한다.
@@ -63,7 +63,7 @@ export const changeBus = (): ChangeBus =>
 };
 
 /**
- * 화면이 지켜보는 DB 의 쓰기(채널 화면 · 배포의 실행 기록 · 세션의 앱 화면 댓글). 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
+ * 화면이 지켜보는 DB 의 쓰기(채널 화면 · 배포된 에이전트의 실행 기록 · 세션의 앱 화면 댓글). 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
  *
  * ⚠ 세션의 이벤트(`appendEvent`)는 넣지 않는다. 턴이 실행되는 동안 아주 잦고, 채널에 서는 스레드의 상태는 `updateSession` 이 바꾼다.
  */
@@ -89,7 +89,7 @@ export const CHANGE_WRITES = [
     "updateProject",
     "inviteToProject",
     "setProjectCoordinator",
-    // 셸 둘레(사이드바 목록 · 「내 활동」 배지 · 받은편지함)에 닿는 쓰기. 팀 · 프로젝트 · 배포가 생기고 바뀌는 것과 알림이 오고 읽히는 것이다
+    // 셸 둘레(사이드바 목록 · 「내 활동」 배지 · 받은편지함)에 닿는 쓰기. 팀 · 프로젝트 · 배포된 에이전트가 생기고 바뀌는 것과 알림이 오고 읽히는 것이다
     "createTeam",
     "createProject",
     "hire",
@@ -102,7 +102,7 @@ export const CHANGE_WRITES = [
     "editWidgetComment",
     "setWidgetThreadResolved",
     "deleteWidgetThread",
-    // ⚠ 배포의 실행(배포 상세 › 실행 기록). 일정 · 웹훅이 실행한 실행이 화면이 모르는 사이에 선다
+    // ⚠ 배포된 에이전트의 실행(배포된 에이전트 상세 › 실행 기록). 스케줄러 · 웹훅이 실행한 실행이 화면이 모르는 사이에 선다
     "startRun",
     "settleRun",
 ] as const satisfies ReadonlyArray<keyof Store>;

@@ -17,13 +17,13 @@ import { appConnection, type AppConnection } from "./connect";
  * ⚠ 지켜지지 않는 앱은 싣지 않는다. 연결할 것이 없다.
  * ⚠ 개인의 연결은 DM 안이 아니라 이 자리에서 맺는다(사람의 결정). 연결은 조직 · 앱 · 주인에 걸친 상태라 대화 하나의 자리가 아니다.
  * ⚠ 볼 수 없는 채널은 없는 것으로 답한다(부재).
- * ⚠ 「내 연결」의 앱 줄에는 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 배포마다의 등록(`agents`)을 싣는다(2026-11-06).
+ * ⚠ 「내 연결」의 앱 줄에는 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 배포된 에이전트마다의 등록(`agents`)을 싣는다(2026-11-06).
  */
 export interface ConnectionRow extends AppConnection
 {
     readonly appId: string;
     readonly name: string;
-    /** 이 앱에 등록한 배포의 에이전트 계정. 「내 연결」에서 조직 소유자가 볼 때만 있다 */
+    /** 이 앱에 등록한 배포된 에이전트의 에이전트 계정. 「내 연결」에서 조직 소유자가 볼 때만 있다 */
     readonly agents?: AgentAccounts;
 }
 

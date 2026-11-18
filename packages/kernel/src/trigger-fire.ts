@@ -19,14 +19,14 @@ export type FireResult =
     | { readonly kind: "ran"; readonly sessionId: string; readonly threadId: string }
     /** 꺼 둔 줄이다 */
     | { readonly kind: "disabled" }
-    /** 줄의 에이전트(배포)나 그 정의를 보관했거나 없다 */
+    /** 줄의 배포된 에이전트나 그 에이전트 정의를 보관했거나 없다 */
     | { readonly kind: "inactive" }
     /** 같은 줄의 같은 번호를 이미 실행했다 */
     | { readonly kind: "duplicate" }
     /** 실행 한 줄은 잡았지만 스레드를 열지 못했다 */
     | { readonly kind: "failed" };
 
-/** 줄의 에이전트를 실행할 수 있는가. 보관한 배포 · 보관한 정의 · 없는 배포는 실행하지 않는다 */
+/** 줄의 에이전트를 실행할 수 있는가. 보관한 배포된 에이전트 · 보관한 에이전트 정의 · 없는 배포된 에이전트는 실행하지 않는다 */
 const runnable = async (trigger: ProjectTrigger, config: KernelConfig): Promise<boolean> =>
 {
     const instance = await config.store.getAgentInstance(config.tenantId, trigger.instanceId);

@@ -5,7 +5,7 @@ import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/agents"
  *
  * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `team:<번호>` · `project:<번호>` · `agent:<배포 번호>` · `dm:<배포 번호>:<사람 번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
  *    자리가 비기 때문이다.
- * ⚠ 쓴 이의 이름은 서버가 DB 에서 찾아 넘긴다. 이름을 찾지 못한 배포는 삭제한 배포로 친다. 버전은 덧붙이기만 해서 쓴 배포가
+ * ⚠ 쓴 이의 이름은 서버가 DB 에서 찾아 넘긴다. 이름을 찾지 못한 배포된 에이전트는 삭제한 배포된 에이전트로 친다. 버전은 덧붙이기만 해서 쓴 배포된 에이전트가
  *    사라진 뒤에도 남는다.
  */
 export const spaceParam = (scope: SpaceScope): string =>
@@ -56,14 +56,14 @@ export const parseSpace = (value: string | null): SpaceScope | undefined =>
     }
 };
 
-/** 쓴 이의 이름을 찾는 표. 사람은 사람 번호로, 배포는 배포 번호로 찾는다 */
+/** 쓴 이의 이름을 찾는 표. 사람은 사람 번호로, 배포된 에이전트는 배포된 에이전트 번호로 찾는다 */
 export interface ActorNames
 {
     readonly users: Readonly<Record<string, string>>;
     readonly instances: Readonly<Record<string, string>>;
 }
 
-/** 버전을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 배포의 세션, 앱은 「앱」, 백그라운드 정리기는 「메모리 정리」다 */
+/** 버전을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 배포된 에이전트의 세션, 앱은 「앱」, 백그라운드 정리기는 「메모리 정리」다 */
 export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
 {
     switch (author.type)

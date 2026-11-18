@@ -9,7 +9,7 @@ import { iso, type Database } from "./postgres-db";
  *    (2026-11-18, 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거). `hook_target` 은 기본값으로 채워진다. 다음 PR 에서 지운다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
- * ⚠ 배포가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
+ * ⚠ 배포된 에이전트가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
  * ⚠ 같은 예약 시각 · 같은 웹훅 이벤트 번호의 실행은 부분 유일 색인이 한 번만 받는다(`on conflict do nothing`). 실행하는 쪽이 둘이어도
  *    한쪽만 실행을 잡고 세션을 연다.
  */
@@ -106,7 +106,7 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
         (await rows<AgentInstanceRow>("select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toAgentInstance),
     updateAgentInstance: async (tenantId, id, patch, now) =>
     {
-        // ⚠ 보관한 배포는 바꾸지 않는다. 고친 행이 없으면 없는 배포인지, 보관한 배포인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
+        // ⚠ 보관한 배포된 에이전트는 바꾸지 않는다. 고친 행이 없으면 없는 배포된 에이전트인지, 보관한 배포된 에이전트인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
         const [row] = await rows<AgentInstanceRow>(
             `update os.agent_instance set
                  status = coalesce($3, status),

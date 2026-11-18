@@ -3,15 +3,15 @@ import type { TriggerTemplate } from "./definition";
 
 /**
  * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4, `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 4번).
- * 웹훅 주소와 일정은 배포가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트(배포)를 무슨 말로 실행할지가 붙는다.
+ * 스케줄러 · 웹훅 · 앱 이벤트는 배포된 에이전트가 아니라 프로젝트가 갖고, 줄마다 어느 배포된 에이전트를 무슨 말로 실행할지가 붙는다.
  *
- * - 에이전트를 프로젝트에 더하면 그 정의의 트리거 본이 한 줄씩 복사된다(`triggersFromTemplates`, `fromTemplate`).
- *   그 뒤로는 프로젝트가 켜고 끄고 고친다. 정의의 본이 바뀌어도 이미 복사된 줄은 그대로다(사람의 결정).
+ * - 에이전트를 프로젝트에 더하면 그 에이전트 정의의 트리거가 한 줄씩 복사된다(`triggersFromTemplates`, `fromTemplate`).
+ *   그 뒤로는 프로젝트가 켜고 끄고 고친다. 에이전트 정의의 본이 바뀌어도 이미 복사된 줄은 그대로다(사람의 결정).
  * - 에이전트를 빼면 그 에이전트의 줄도 빠진다(DB 가 함께 지운다).
  * - 실행한 세션은 그 프로젝트의 스레드 세션이다. 뿌리 메시지는 그 에이전트가 쓴 말의 첫 줄이고(`triggerTitle`), 「세션」 탭에 선다.
  *
  * ⚠ 실행할 때마다 실행 한 줄을 먼저 잡는다. 같은 줄의 같은 번호(`runKey`)는 DB 가 한 번만 받아 실행하는 쪽이 둘이어도 세션은 하나다.
- * ⚠ 지난 일정을 몰아서 실행하지 않는다. 배포의 일정과 같이 유예 안의 마지막 시각 하나만 실행된다(`triggerDueAt`).
+ * ⚠ 지난 일정을 몰아서 실행하지 않는다. 배포된 에이전트의 일정과 같이 유예 안의 마지막 시각 하나만 실행된다(`triggerDueAt`).
  */
 
 /**
@@ -39,7 +39,7 @@ export interface ProjectTrigger
     readonly id: string;
     readonly tenantId: string;
     readonly projectId: string;
-    /** 실행할 에이전트(배포). 그 프로젝트에 더한 에이전트다 */
+    /** 실행할 배포된 에이전트. 그 프로젝트에 더한 에이전트다 */
     readonly instanceId: string;
     readonly kind: ProjectTriggerKind;
     /** 실행할 때 보낼 말 */
@@ -53,7 +53,7 @@ export interface ProjectTrigger
     /** 앱 이벤트 줄의 구독. 켜면 앱에 신청하고 끄면 뗀다 */
     readonly subscription?: TriggerSubscription;
     readonly enabled: boolean;
-    /** 정의의 트리거 본에서 복사한 줄인가. 배포에서 옮긴 줄은 `false` 다 */
+    /** 에이전트 정의의 트리거에서 복사한 줄인가. 배포된 에이전트에서 옮긴 줄은 `false` 다 */
     readonly fromTemplate: boolean;
     readonly createdAt: string;
     /** 마지막으로 켜고 끄거나 고친 때. 일정은 그다음 시각부터 실행된다 */
@@ -94,7 +94,7 @@ export const triggersFromTemplates = (
     }));
 
 /**
- * 지금 실행될 일정 시각. 켜진 일정 줄만이고, `(앞 끝, now]` 안의 마지막 시각이다. 앞 끝은 만든 때 · 고친 때 · `now - graceMs` 가운데 늦은 것이다.
+ * 지금 실행될 일정 시각. 켜진 스케줄러 줄만이고, `(앞 끝, now]` 안의 마지막 시각이다. 앞 끝은 만든 때 · 고친 때 · `now - graceMs` 가운데 늦은 것이다.
  */
 export const triggerDueAt = (trigger: Pick<ProjectTrigger, "kind" | "enabled" | "cron" | "timezone" | "createdAt" | "updatedAt">, now: Date, graceMs: number): Date | undefined =>
 {

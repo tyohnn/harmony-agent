@@ -13,7 +13,7 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  *
  * ⚠ 위쪽 머리 줄(사이드바 접기 · 이동 경로)은 두지 않는다(2026-11-11, `ScreenFrame` 과 같다). 이동 경로는 본문 안 제목 위에 선다.
  * ⚠ 이동 경로의 마지막 마디는 지금 화면이라 고리가 없다.
- * ⚠ 만든 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 정의 · 템플릿을 만든 사람이 된다.
+ * ⚠ 만든 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 에이전트 정의 · 템플릿을 만든 사람이 된다.
  */
 export interface Crumb
 {

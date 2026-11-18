@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { skillFilter } from "./skills";
 
 /**
- * 정의의 스킬을 SDK 의 스킬 필터(`Options.skills`)로 옮기는 규칙이다.
+ * 에이전트 정의의 스킬을 SDK 의 스킬 필터(`Options.skills`)로 옮기는 규칙이다.
  * `loaded` 는 이 턴에 플러그인으로 실린 설치한 앱의 스킬 이름(`<앱 번호>:<스킬 이름>`)이다.
  */
 describe("정의의 스킬을 SDK 의 스킬 필터로 옮기기", () =>

@@ -33,10 +33,10 @@ export const personHolder = (userId: string): CredentialHolder => `person:${user
 /** 주인이 사람이면 그 사람의 번호 */
 export const holderPerson = (holder: CredentialHolder): string | undefined => (holder.startsWith("person:") ? holder.slice("person:".length) : undefined);
 
-/** 배포의 에이전트 계정(2026-11-06). 소유자가 앱에 등록한 그 배포의 클라이언트가 이 줄에 선다 */
+/** 배포된 에이전트의 에이전트 계정(2026-11-06). 소유자가 앱에 등록한 그 배포된 에이전트의 클라이언트가 이 줄에 선다 */
 export const agentHolder = (deploymentId: string): CredentialHolder => `agent:${deploymentId}`;
 
-/** 주인이 배포의 에이전트 계정이면 그 배포의 번호 */
+/** 주인이 배포된 에이전트의 에이전트 계정이면 그 배포된 에이전트의 번호 */
 export const holderAgent = (holder: CredentialHolder): string | undefined => (holder.startsWith("agent:") ? holder.slice("agent:".length) : undefined);
 
 /**
@@ -48,9 +48,9 @@ export const holderAgent = (holder: CredentialHolder): string | undefined => (ho
 export const holderChain = (holder: CredentialHolder): ReadonlyArray<CredentialHolder> => (holder === ORG_HOLDER ? [ORG_HOLDER] : [holder, ORG_HOLDER]);
 
 /**
- * 배포가 호출할 때 볼 줄의 차례(2026-11-06). 배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
+ * 배포된 에이전트가 호출할 때 볼 줄의 차례(2026-11-06). 배포된 에이전트가 채널 · 조직의 자리에서 호출하면 그 배포된 에이전트의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
  *
- * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 자리라 그 사람이 맺은 연결로 호출한다. 에이전트 계정은 앱의 소유자가 그 배포에게
+ * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 자리라 그 사람이 맺은 연결로 호출한다. 에이전트 계정은 앱의 소유자가 그 배포된 에이전트에게
  *    준 권한이라, 조직의 누구나 여는 DM 에서 그 권한을 빌려 쓰게 두지 않는다.
  */
 export const callChain = (holder: CredentialHolder, deploymentId?: string): ReadonlyArray<CredentialHolder> =>
@@ -72,7 +72,7 @@ export interface AppCredential
     readonly appId: string;
     /**
      * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `token` 은 사람이 붙여 넣은 API 키를 봉인한 줄이고 갱신 · 철회가 없다. 봉인한 글은
-     * `{ token }` 하나다(`TokenKey`). `agent` 는 배포의 에이전트 계정(2026-11-06)이고, 봉인한 글은 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다
+     * `{ token }` 하나다(`TokenKey`). `agent` 는 배포된 에이전트의 에이전트 계정(2026-11-06)이고, 봉인한 글은 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다
      */
     readonly kind?: "oauth" | "token" | "agent";
     /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
@@ -249,7 +249,7 @@ export const credentialFits = (credential: Pick<AppCredential, "resource">, serv
 
 /**
  * 호출하는 사람이 이 연결을 다루는가. 에이전트 계정의 연결은 에이전트를 등록할 수 있는 사람(`canRegister`)이, 사람의 연결은 그 사람이,
- * 조직 · 배포의 연결은 누구나 다룬다.
+ * 조직 · 배포된 에이전트의 연결은 누구나 다룬다.
  *
  * `holderPerson` 은 연결을 가진 사람(사람의 연결이 아니면 `undefined`), `caller` 는 호출하는 사람의 번호(사람이 아니면 `undefined`)다.
  */

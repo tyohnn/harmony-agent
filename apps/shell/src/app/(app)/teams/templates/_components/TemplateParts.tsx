@@ -15,7 +15,7 @@ import { ConfigField } from "@/components/config/ConfigSection";
 import { nextRunAt, wallTime } from "../../../agents/_components/labels";
 
 /**
- * 템플릿 상세의 탭들이 함께 쓰는 조각. 줄 하나를 담는 상자, 경로 목록과 글 편집기가 나란한 파일 편집기, 일정 줄.
+ * 템플릿 상세의 탭들이 함께 쓰는 조각. 줄 하나를 담는 상자, 경로 목록과 글 편집기가 나란한 파일 편집기, 스케줄러 줄.
  *
  * ⚠ 지난 버전을 볼 때는 `readOnly` 로 칸을 모두 끈다. 상자 밖의 `fieldset disabled` 가 입력칸을 끄지만 더하기 · 제거 단추도 함께 숨긴다.
  */
@@ -92,7 +92,7 @@ export function FileListEditor({ label, files, readOnly, onChange }: {
     );
 }
 
-/** 일정 줄. 팀원 · cron · 시간대 · 보낼 메시지와 다음 실행. 팀 일정과 프로젝트 템플릿의 일정이 쓴다 */
+/** 스케줄러 줄. 팀원 · cron · 시간대 · 보낼 메시지와 다음 실행. 팀 일정과 프로젝트 템플릿의 일정이 쓴다 */
 export function ScheduleRows({ schedules, members, readOnly, now, onChange, addLabel, onAdd }: {
     readonly schedules: ReadonlyArray<TemplateSchedule>;
     readonly members: Template["members"];

@@ -22,7 +22,7 @@ const spaces: { team: SpaceScope; project: SpaceScope } = { team: { kind: "org" 
 const org: SpaceScope = { kind: "org" };
 const owner: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
 
-/** 그 배포가 연 세션 하나로 호출한다 */
+/** 그 배포된 에이전트가 연 세션 하나로 호출한다 */
 const sessionOf = async (instanceId?: string): Promise<DriveCaller> => ({ type: "session_actor", sessionId: await sessionInLedger(config, instanceId) });
 
 beforeAll(async () =>

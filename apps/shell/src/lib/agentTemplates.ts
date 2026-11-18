@@ -2,7 +2,7 @@ import { blankConfig, withMcpChoice, withMcpServer, withToolChoice, type AgentCo
 
 /**
  * 만들기 화면의 템플릿. Console 의 만들기 화면의 카드를 따르되, 이 창의 본보기 저장소에서 바로 실행될 만한
- * 코드 일로 선택했다. 카드의 꼬리표는 그 정의의 도구 권한과 MCP 서버에서 짓는다.
+ * 코드 일로 선택했다. 카드의 꼬리표는 그 에이전트 정의의 도구 권한과 MCP 서버에서 짓는다.
  */
 export interface Template
 {

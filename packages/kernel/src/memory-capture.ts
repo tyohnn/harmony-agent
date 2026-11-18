@@ -24,7 +24,7 @@ import { WAKE_TEXT, sameSaid } from "./wake-text";
  * 메모리의 날것을 쌓는다(2026-11-06, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`). 정리는 시계가 호출하는
  * 정리기(`memory-compile.ts`)가 따로 한다.
  *
- * ⚠ **배포가 연 세션의 끝난 턴만 쌓는다.** 멈춘 턴과 실패한 턴, 배포 없이 연 세션(클로드 코드를 그대로 따라 만든 자리)은 쌓지 않는다.
+ * ⚠ **배포된 에이전트가 연 세션의 끝난 턴만 쌓는다.** 멈춘 턴과 실패한 턴, 배포된 에이전트 없이 연 세션(클로드 코드를 그대로 따라 만든 자리)은 쌓지 않는다.
  * ⚠ **청중은 그 세션이 선 자리(`audienceOf(seat)`)다.** 정리기가 쓸 수 있는 자리의 상한이 된다.
  * ⚠ **채널 턴은 말한 사람마다 따로 쌓지 않는다**(2026-11-18). 프로젝트의 사람은 주인 한 명이라 그 사람의 몫은 프로젝트의 날것과 겹친다. 정리기는
  *    프로젝트 대화의 날것을 그 프로젝트의 메모리에만 정리한다(도메인의 `compileTargets`). 사람 없이 연 실행은 쌓지 않는다.
@@ -53,7 +53,7 @@ export interface TurnToCapture
 {
     readonly sessionId: string;
     readonly seat: SessionSeat;
-    /** 그 세션을 연 배포. 배포 없이 연 세션은 쌓지 않는다 */
+    /** 그 세션을 연 배포된 에이전트. 배포된 에이전트 없이 연 세션은 쌓지 않는다 */
     readonly instanceId?: string;
     /** 그 턴의 이벤트 */
     readonly events: ReadonlyArray<SessionEvent>;

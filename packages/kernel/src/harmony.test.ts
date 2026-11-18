@@ -20,7 +20,7 @@ import { runDeployment, setDeploymentStatus } from "./wake";
 
 /**
  * 하모니(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
- * 조직이 처음 설 때 고용되고, 조직은 그 정의와 배포를 고치지 못하며, 하모니는 DM 에서만 일한다.
+ * 조직이 처음 설 때 고용되고, 조직은 그 에이전트 정의와 배포된 에이전트를 고치지 못하며, 하모니는 DM 에서만 일한다.
  */
 const NOW = new Date("2026-11-08T09:00:00.000Z");
 const OWNER = { userId: "00000000-0000-4000-8000-0000000002a1", name: "주인" };
@@ -32,7 +32,7 @@ afterEach(() => errors.mockClear());
 const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 /**
- * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 배포의 세션이 섰는지만 본다.
+ * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 배포된 에이전트의 세션이 섰는지만 본다.
  */
 let root = "";
 const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };

@@ -99,7 +99,7 @@ export const agendaContract = (ready: () => Promise<Store>, a: string, b: string
         expect(await store.cancelSessionWake(a, session.id, daily?.id ?? "", at(13))).toBeUndefined();
         expect(await store.listSessionWakes(b)).toEqual([]);
 
-        // 남의 조직의 배포로는 걸 수 없고, 세션을 삭제하면 그 세션의 예약도 함께 사라진다
+        // 남의 조직의 배포된 에이전트로는 걸 수 없고, 세션을 삭제하면 그 세션의 예약도 함께 사라진다
         const outsider = await coordinatorIn(store, b, "남의 배포");
 
         expect(await store.scheduleSessionWake(a, { id: id(), sessionId: session.id, instanceId: outsider.instanceId, prompt: "남의 배포", at: at(1), createdAt: at(0) })).toBeUndefined();

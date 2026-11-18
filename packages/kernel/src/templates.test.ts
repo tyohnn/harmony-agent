@@ -23,7 +23,7 @@ import { tick } from "./wake";
  * 팀 템플릿(11단계). 가나 커피(A)가 꾸린 SEO/GEO 콘텐츠 팀을 뽑아 템플릿으로 저장하고, 다라 커피(B)가 그 템플릿을 넣어 같은 팀을 얻는다.
  * 창은 아직 조직이 하나지만 커널은 두 조직 사이에서 실행된다.
  *
- * A: 소유자 「가나 대표」. 팀원의 프롬프트에 채울 칸(`{{company}}` 등)을 둔 채 팀을 꾸리고 실행한다. 작성자의 정의는 배포한 뒤 v2 로 고쳤다.
+ * A: 소유자 「가나 대표」. 팀원의 프롬프트에 채울 칸(`{{company}}` 등)을 둔 채 팀을 꾸리고 실행한다. 작성자의 에이전트 정의는 배포한 뒤 v2 로 고쳤다.
  * B: 소유자 「다라 대표」, 마케터 「민지」(승인자), 디자이너 「서준」(팀 밖).
  */
 const A = "00000000-0000-4000-8000-0000000000a1";
@@ -44,10 +44,10 @@ let draft: Template;
 let saved: SavedTemplate;
 let injected: Injection;
 
-/** 본보기의 팀원 키를 뽑은 초안의 키(배포의 이름 = 역할)로 바꾼다 */
+/** 본보기의 팀원 키를 뽑은 초안의 키(배포된 에이전트의 이름 = 역할)로 바꾼다 */
 const roleOf = (key: string): string => SEO_GEO_TEAM.members.find((member) => member.key === key)?.role ?? key;
 
-/** 조직 하나의 팀 · 정의 · 배포 · 사람의 수. 넣기 앞뒤로 견준다 */
+/** 조직 하나의 팀 · 에이전트 정의 · 배포된 에이전트 · 사람의 수. 넣기 앞뒤로 견준다 */
 const census = async (config: KernelConfig): Promise<string> =>
     JSON.stringify(await Promise.all([config.store.listTeams(config.tenantId), config.store.listAgents(config.tenantId), config.store.listAgentInstances(config.tenantId), config.store.listMembers(config.tenantId)]));
 
@@ -125,7 +125,7 @@ beforeAll(async () =>
     draft = await exportTeam(world.authorTeam, a) ?? SEO_GEO_TEAM;
     const project = { ...SEO_GEO_TEAM.project, schedules: SEO_GEO_TEAM.project.schedules.map((schedule) => ({ ...schedule, member: roleOf(schedule.member) })) };
 
-    // ⚠ 배포는 더 일정을 들지 않아(2026-11-18) 뽑은 초안에 팀 일정이 없다. 저장할 때 팀 일정을 더하고, 일정이 있는 팀원의 첫 메시지는 일정의 말로 옮긴다
+    // ⚠ 배포된 에이전트는 더 일정을 들지 않아(2026-11-18) 뽑은 초안에 팀 일정이 없다. 저장할 때 팀 일정을 더하고, 일정이 있는 팀원의 첫 메시지는 일정의 말로 옮긴다
     const schedules = SEO_GEO_TEAM.schedules.map((schedule) => ({ ...schedule, member: roleOf(schedule.member) }));
     const scheduled = new Set(schedules.map((schedule) => schedule.member));
     const members = draft.members.map(({ initialMessage, ...member }) => (scheduled.has(member.key) || initialMessage === undefined ? member : { ...member, initialMessage }));
@@ -135,7 +135,7 @@ beforeAll(async () =>
     world.before = await census(a);
     injected = await injectTemplate({ templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER }, a, NOW);
     world.after = await census(a);
-    // 넣은 직후 B 의 세션 수와 배포마다의 실행 수. 뒤의 테스트가 일정을 실행하기 전에 잰다
+    // 넣은 직후 B 의 세션 수와 배포된 에이전트마다의 실행 수. 뒤의 테스트가 일정을 실행하기 전에 잰다
     world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listAgentInstances(B)).map(async (deployment) => (await b.store.listRuns(B, deployment.id)).length))];
 });
 

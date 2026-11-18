@@ -24,12 +24,12 @@ import { isManagedDeployment } from "./managed";
 import { seal, unseal } from "./vault";
 
 /**
- * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포가 환경을 가리킨다. 세션은 그
- * 세션이 실행된 환경을 적는다: 배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을(`session-spec.ts`), 배포 없는 세션은 조직의 기본 환경을 적는다.
+ * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포된 에이전트가 환경을 가리킨다. 세션은 그
+ * 세션이 실행된 환경을 적는다: 배포된 에이전트가 연 세션은 그 배포된 에이전트의 컴퓨터가 뜬 환경을(`session-spec.ts`), 배포된 에이전트 없는 세션은 조직의 기본 환경을 적는다.
  *
  * ⚠ 조직은 호출한 쪽이 경계에서 넘긴 설정(`config.tenantId`)이다(12단계). 사람이면 관문이, 시스템이면 DB 의 줄이 정했다.
  * ⚠ **기본 환경은 처음 호출할 때 선다**(`defaultEnvironmentOf`). 조직을 세우는 자리(로컬 테넌트 · 템플릿을 넣는 조직)가 여럿이라 그 자리마다
- *    호출하지 않고, 기본 환경이 필요한 곳(배포 없는 세션 · 환경을 선택하지 않은 고용 · 목록)에서 세운다. DB 가 조직마다 하나로 지킨다.
+ *    호출하지 않고, 기본 환경이 필요한 곳(배포된 에이전트 없는 세션 · 환경을 선택하지 않은 고용 · 목록)에서 세운다. DB 가 조직마다 하나로 지킨다.
  * ⚠ 검사(`environmentIssues`)에 걸리면 만들지도 고치지도 않고 고칠 곳을 돌려준다. Managed Agents 가 400 으로 막는 자리다.
  * ⚠ 환경을 고쳐도 이미 떠 있는 컴퓨터는 그대로다. 옛 설정인지는 `computers.ts` 가 알린다.
  */
@@ -49,11 +49,11 @@ export const listEnvironments = async (config: KernelConfig): Promise<ReadonlyAr
 
 export const getEnvironment = async (id: string, config: KernelConfig): Promise<Environment | undefined> => config.store.getEnvironment(config.tenantId, id);
 
-/** 배포가 가리키는 환경. 비었으면(파일 DB 의 옛 줄) 조직의 기본 환경이다 */
+/** 배포된 에이전트가 가리키는 환경. 비었으면(파일 DB 의 옛 줄) 조직의 기본 환경이다 */
 export const environmentOfDeployment = async (deployment: Pick<AgentInstance, "environmentId">, config: KernelConfig): Promise<Environment> =>
     (deployment.environmentId === undefined ? undefined : await config.store.getEnvironment(config.tenantId, deployment.environmentId)) ?? defaultEnvironmentOf(config);
 
-/** 컴퓨터가 없을 때 세션이 적을 환경. 배포가 연 세션은 그 배포가 가리키는 환경이고, 배포 없는 세션은 조직의 기본 환경이다 */
+/** 컴퓨터가 없을 때 세션이 적을 환경. 배포된 에이전트가 연 세션은 그 배포된 에이전트가 가리키는 환경이고, 배포된 에이전트 없는 세션은 조직의 기본 환경이다 */
 export const environmentForSession = async (config: KernelConfig, instanceId?: string): Promise<string> =>
 {
     const deployment = instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instanceId);
@@ -61,7 +61,7 @@ export const environmentForSession = async (config: KernelConfig, instanceId?: s
     return deployment?.environmentId ?? (await defaultEnvironmentOf(config)).id;
 };
 
-/** 새 배포가 가리킬 수 있는 환경인지. 없거나 보관했으면 그 이유이다 */
+/** 새 배포된 에이전트가 가리킬 수 있는 환경인지. 없거나 보관했으면 그 이유이다 */
 export type EnvironmentChoice = { readonly kind: "usable"; readonly environment: Environment } | { readonly kind: "missing" } | { readonly kind: "archived" };
 
 export const chooseEnvironment = async (id: string | undefined, config: KernelConfig): Promise<EnvironmentChoice> =>
@@ -227,22 +227,22 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
     return updated === undefined || updated === "archived" ? updated : { kind: "saved", environment: updated };
 };
 
-/** 보관한다. 읽기만 하고 새 배포가 가리키지 못한다. 이미 가리키는 배포와 세션은 그대로 간다. 기본 환경은 `default` 다 */
+/** 보관한다. 읽기만 하고 새 배포된 에이전트가 가리키지 못한다. 이미 가리키는 배포된 에이전트와 세션은 그대로 간다. 기본 환경은 `default` 다 */
 export const archiveEnvironment = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Environment | "default" | undefined> =>
     config.store.archiveEnvironment(config.tenantId, id, now.toISOString());
 
-/** 삭제한다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다 */
+/** 삭제한다. 가리키는 배포된 에이전트나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다 */
 export const deleteEnvironment = async (id: string, config: KernelConfig): Promise<"deleted" | "in_use" | "default" | undefined> =>
     config.store.deleteEnvironment(config.tenantId, id);
 
-/** 이 환경을 가리키는 배포. 환경을 적지 않은 옛 배포는 기본 환경의 배포로 센다 */
+/** 이 환경을 가리키는 배포된 에이전트. 환경을 적지 않은 옛 배포된 에이전트는 기본 환경의 배포된 에이전트로 센다 */
 export const environmentDeployments = async (environment: Pick<Environment, "id" | "isDefault">, config: KernelConfig): Promise<ReadonlyArray<AgentInstance>> =>
     (await config.store.listAgentInstances(config.tenantId)).filter((deployment) => (deployment.environmentId === undefined ? environment.isDefault : deployment.environmentId === environment.id));
 
 export type DeploymentEnvironmentResult = AgentInstance | "archived" | "managed" | "environment_missing" | "environment_archived" | undefined;
 
 /**
- * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 하모니의 배포는 `managed`, 없거나 보관한 환경은 그 이유이다.
+ * 배포된 에이전트가 가리키는 환경을 바꾼다. 보관한 배포된 에이전트는 `archived`, 하모니의 배포된 에이전트는 `managed`, 없거나 보관한 환경은 그 이유이다.
  *
  * ⚠ 떠 있는 컴퓨터는 바뀌지 않는다. 다시 띄우기 전까지 옛 환경으로 떠 있고, 화면이 알린다.
  */
@@ -303,7 +303,7 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
 };
 
 /**
- * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포가 가리키는 환경, 배포 없는 세션은 조직의 기본 환경.
+ * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포된 에이전트의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포된 에이전트가 가리키는 환경, 배포된 에이전트 없는 세션은 조직의 기본 환경.
  * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
  *
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.

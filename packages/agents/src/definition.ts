@@ -1,17 +1,17 @@
 import { Schema } from "effect";
 
 /**
- * 정의. Managed Agents 의 Agent 처럼 버전이 쌓이는 설정이다(`POST /v1/agents` · `POST /v1/agents/{id}`).
+ * 에이전트 정의. Managed Agents 의 Agent 처럼 버전이 쌓이는 설정이다(`POST /v1/agents` · `POST /v1/agents/{id}`).
  *
  * ⚠ **칸의 이름과 모양은 Managed Agents 의 요청 본문 그대로다**(snake_case). Console 의 「원본」처럼 설정을 그대로 보이고,
  *    나중에 Managed Agents 로 옮길 때 고치지 않고 넘기려는 것이다.
  *    - 도구: `agent_toolset_20260401`(기본 제공 도구 여섯, `toolsets.ts` 의 `BUILTIN_TOOLS`) · `mcp_toolset`(MCP 서버 하나의 도구). 도구마다 `enabled` 와
  *      `permission_policy`(`always_allow` · `always_ask` · `auto`)를 `default_config` 와 `configs` 로 준다.
- *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
+ *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 에이전트 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
  *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 커스텀 도구와 멀티에이전트는 이 창의 실행(클로드 코드)에 아직 넘기지 않는다.
  *    - 스킬은 실행에 SDK 의 스킬 필터로 넘긴다(`skills.ts`). `custom` 의 `skill_id` 는 설치한 앱의 스킬을 `<앱 번호>:<스킬 이름>` 으로 가리킨다.
  * ⚠ **우리가 더한 칸은 다섯이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`)은 실행이 Anthropic 컨테이너가 아니라
- *    클로드 코드이기 때문이고, 앱(`apps`) · 규칙(`rules`) · 트리거 본(`triggers`)은 에이전트를 앱 · 약속 · 깨우는 길까지 정의로 묶기 때문이다
+ *    클로드 코드이기 때문이고, 앱(`apps`) · 규칙(`rules`) · 에이전트 정의의 트리거(`triggers`)은 에이전트를 앱 · 약속 · 깨우는 길까지 에이전트 정의로 묶기 때문이다
  *    (2026-11-18, `definition-parts.ts`). 셋은 없어도 되는 칸이라 옛 버전도 그대로 읽힌다.
  * ⚠ **바꾸면 새 버전이 선다.** 버전은 1 부터 차례로 붙고, 지난 버전은 고치지 않는다. 아무것도 바뀌지 않은 고침은 지금 버전을
  *    그대로 돌려준다. 고칠 때 버전을 주면 지금 버전과 다를 때 거절한다(낙관적 동시성).
@@ -110,9 +110,9 @@ export const AgentConfig = Schema.Struct({
     permission_mode: Schema.optionalKey(PermissionMode),
     /** Agent SDK 훅. 이벤트 이름과 호출할 명령 */
     hooks: Schema.Array(Schema.Struct({ event: Schema.String, command: Schema.String })),
-    /** Managed Agents 의 `metadata`. 운영이 관리하는 정의의 표시(`harmony.ts` 의 `MANAGED_KEY`)도 여기 둔다 */
+    /** Managed Agents 의 `metadata`. 운영이 관리하는 에이전트 정의의 표시(`harmony.ts` 의 `MANAGED_KEY`)도 여기 둔다 */
     metadata: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
-    /** 이 에이전트가 쓰는 설치한 앱의 번호. 칸이 없는 옛 정의는 설치한 앱을 모두 싣는다(`appsToLoad`) */
+    /** 이 에이전트가 쓰는 설치한 앱의 번호. 칸이 없는 옛 에이전트 정의는 설치한 앱을 모두 싣는다(`appsToLoad`) */
     apps: Schema.optionalKey(Schema.Array(Schema.String)),
     /** 행동의 약속(「이렇게 하라 / 하지 마라」) 한 줄씩. 사실은 메모리에 둔다 */
     rules: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -163,7 +163,7 @@ const canonical = (value: unknown): unknown =>
 /** 칸을 이름 차례로 세우고 비운 칸을 뺀 JSON 글. 같은 설정이면 늘 같은 글이다 */
 export const canonicalJson = (value: unknown): string => JSON.stringify(canonical(value));
 
-/** 칸의 차례와 비운 칸을 빼고 견준다. 정의와 템플릿처럼 JSON 으로 저장하는 설정이 같은지 본다 */
+/** 칸의 차례와 비운 칸을 빼고 견준다. 에이전트 정의와 템플릿처럼 JSON 으로 저장하는 설정이 같은지 본다 */
 export const sameJson = (left: unknown, right: unknown): boolean => canonicalJson(left) === canonicalJson(right);
 
 export const sameConfig = (left: AgentConfig, right: AgentConfig): boolean => sameJson(left, right);
@@ -185,7 +185,7 @@ export const updateOutcome = (current: AgentVersion, next: AgentConfig, expected
 };
 
 /**
- * 빈 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 켜고 권한은 자동으로 둔다.
+ * 빈 에이전트 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 켜고 권한은 자동으로 둔다.
  *
  * ⚠ **웹 도구 둘(`web_fetch` · `web_search`)도 켠다.** Managed Agents 의 권장 시작점(웹 도구는 끄고 필요할 때만 켠다)과 다르다. 사람이 정했다
  *    (2026-11-06, `docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` 「만들며 더 정한 것」).

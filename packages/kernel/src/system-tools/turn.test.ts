@@ -10,7 +10,7 @@ import { defineTool, sdkToolName, type SystemTool } from "./registry";
 import { replayedTools, systemTurn } from "./turn";
 
 /**
- * 실물 턴 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
+ * 실물 턴 하나에 붙일 시스템 도구. 배포된 에이전트가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 코디네이터는 팀장이다.
  */

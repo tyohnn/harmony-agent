@@ -3,10 +3,10 @@ import { listAgentInstances, listPeople, type Actor, type KernelConfig, type Tea
 import type { ActorNames } from "@/lib/drive";
 
 /**
- * 창구들이 함께 쓰는 사람과 배포의 이름. 팀원 · 코디네이터 · 초대한 이 · 버전을 쓴 이를 화면이 호출하는 이름으로 옮긴다.
+ * 창구들이 함께 쓰는 사람과 배포된 에이전트의 이름. 팀원 · 코디네이터 · 초대한 이 · 버전을 쓴 이를 화면이 호출하는 이름으로 옮긴다.
  *
  * ⚠ 사람의 이름은 그 조직의 구성원 목록에서 찾는다. 다른 조직의 사람은 이름이 없다.
- * ⚠ 이름을 찾지 못한 배포는 삭제한 배포다. 팀원 명단과 버전은 배포가 사라진 뒤에도 남을 수 있다.
+ * ⚠ 이름을 찾지 못한 배포된 에이전트는 삭제한 배포된 에이전트다. 팀원 명단과 버전은 배포된 에이전트가 사라진 뒤에도 남을 수 있다.
  */
 export const actorNames = async (kernel: KernelConfig): Promise<ActorNames> =>
 {

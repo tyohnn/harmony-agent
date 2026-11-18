@@ -7,7 +7,7 @@ import { projectRules, rulesPrompt, setProjectRules, withRules } from "./project
 import { projectInLedger } from "./testing/fixtures";
 
 /**
- * 규칙(2026-11-18). 프로젝트와 에이전트(정의)가 규칙을 갖고, 둘 다 시스템 프롬프트의 「## 규칙」에 실린다. 사실은 메모리에 둔다.
+ * 규칙(2026-11-18). 프로젝트와 에이전트 정의가 규칙을 갖고, 둘 다 시스템 프롬프트의 「## 규칙」에 실린다. 사실은 메모리에 둔다.
  * 「나」(로컬 소유자)가 연 출시 프로젝트의 채널에 선 세션을 잰다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
@@ -34,7 +34,7 @@ describe("규칙", () =>
         expect(system.indexOf("## 규칙")).toBeLessThan(system.indexOf("- 마감 전날에는 배포하지 않는다"));
         expect(system.indexOf("- 마감 전날에는 배포하지 않는다")).toBeLessThan(system.indexOf("- 보고는 결론부터 쓴다"));
         expect(system.indexOf("- 보고는 결론부터 쓴다")).toBeLessThan(system.indexOf("## 메모리"));
-        // ⚠ 프로젝트 밖의 세션은 정의의 규칙만, 규칙이 없으면 「규칙」을 싣지 않는다
+        // ⚠ 프로젝트 밖의 세션은 에이전트 정의의 규칙만, 규칙이 없으면 「규칙」을 싣지 않는다
         expect(await rulesPrompt({}, definition, config)).not.toContain("마감 전날");
         expect(await rulesPrompt({}, blankConfig("카피"), config)).toBeUndefined();
     });

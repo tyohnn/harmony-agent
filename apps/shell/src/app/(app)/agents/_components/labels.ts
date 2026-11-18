@@ -27,7 +27,7 @@ export const since = (iso: string, now: number): string =>
 const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "스케줄러", webhook: "웹훅", manual: "수동" };
 
 /**
- * 실행을 실행 계기. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 실행했으면 「앱 이벤트 · 할 일 카드」, 앱이 요청한 실행면
+ * 실행을 실행 계기. 「스케줄러」 · 「웹훅」 · 「수동」, 앱 이벤트가 실행했으면 「앱 이벤트 · 할 일 카드」, 앱이 요청한 실행면
  * 「앱이 요청한 실행 · 할 일 카드」다. 이벤트의 이름(`card.added`)은 사람이 읽을 말이 아니라 배지에 세우지 않는다.
  *
  * ⚠ 코디네이터의 채널 세션은 실행으로 실행하지 않는다(10c-5). 스레드가 끝났다는 알림이 그 세션에 곧바로 가고, 하루 끝 정리(`channel/<채널>/daily/…`)와

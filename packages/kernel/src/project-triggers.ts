@@ -9,15 +9,15 @@ import { subscribeTrigger, unsubscribeTrigger, type TriggerSubscribeFailure } fr
 import { fire, type FireResult } from "./trigger-fire";
 
 /**
- * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4). 웹훅 주소와 일정은 배포가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트를 무슨 말로 실행할지가 붙는다
+ * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4). 스케줄러 · 웹훅 · 앱 이벤트는 배포된 에이전트가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트를 무슨 말로 실행할지가 붙는다
  * (도메인의 `project-trigger.ts`).
  *
- * - 에이전트를 프로젝트에 더하면 그 정의의 트리거 본을 줄로 복사한다(`copyAgentTriggers`, `projects.ts` 의 `inviteToProject` 가 호출한다).
- * - 일정(`tickProjectTriggers`)과 들어오는 웹훅(`receiveProjectHook`)은 실행 한 줄을 먼저 잡고, 그 에이전트가 쓴 뿌리 메시지 아래 스레드 세션을 연다.
+ * - 에이전트를 프로젝트에 더하면 그 에이전트 정의의 트리거를 줄로 복사한다(`copyAgentTriggers`, `projects.ts` 의 `inviteToProject` 가 호출한다).
+ * - 스케줄러(`tickProjectTriggers`)와 들어오는 웹훅(`receiveProjectHook`)은 실행 한 줄을 먼저 잡고, 그 에이전트가 쓴 뿌리 메시지 아래 스레드 세션을 연다.
  *   그 세션은 프로젝트의 스레드 세션이라 화면의 「세션」 탭에 선다.
  *
- * ⚠ **꺼 둔 줄은 실행하지 않는다.** 웹훅이면 서명을 확인한 뒤 `disabled` 로 답하고(창구는 409), 일정은 시각이 와도 건너뛴다.
- * ⚠ **보관한 배포 · 보관한 에이전트의 줄은 실행하지 않는다**(`inactive`). 배포의 일시 중지는 이제 프로젝트의 줄을 막지 않는다. 켜고 끄는 것은 줄이다.
+ * ⚠ **꺼 둔 줄은 실행하지 않는다.** 웹훅이면 서명을 확인한 뒤 `disabled` 로 답하고(창구는 409), 스케줄러는 시각이 와도 건너뛴다.
+ * ⚠ **보관한 배포된 에이전트 · 보관한 에이전트의 줄은 실행하지 않는다**(`inactive`). 배포된 에이전트의 일시 중지는 이제 프로젝트의 줄을 막지 않는다. 켜고 끄는 것은 줄이다.
  * ⚠ 사람 없이 실행되는 길이라 세션은 연 사람 없이 선다. 프로젝트의 주인은 그 스레드를 「세션」 탭에서 본다.
  */
 const GRACE_MS = 90_000;
@@ -38,7 +38,7 @@ const access = async (projectId: string, config: KernelConfig): Promise<{ readon
     return { visible: canSeeChannel(config.principal, scopeOf(projectId), roster), editable: canEditPurpose(config.principal, scopeOf(projectId), roster) };
 };
 
-/** 그 배포가 고정한 정의의 트리거 본. 없는 배포 · 정의면 빈 목록이다 */
+/** 그 배포된 에이전트가 고정한 에이전트 정의의 트리거. 없는 배포된 에이전트 · 에이전트 정의면 빈 목록이다 */
 const templatesOf = async (instanceId: string, config: KernelConfig) =>
 {
     const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
@@ -49,9 +49,9 @@ const templatesOf = async (instanceId: string, config: KernelConfig) =>
 };
 
 /**
- * 에이전트를 프로젝트에 더한 뒤 그 정의의 트리거 본을 줄로 복사한다. 본 하나가 켜진 줄 하나다. 더한 줄을 돌려준다.
+ * 에이전트를 프로젝트에 더한 뒤 그 에이전트 정의의 트리거를 줄로 복사한다. 에이전트 정의의 트리거 하나가 켜진 줄 하나다. 더한 줄을 돌려준다.
  *
- * ⚠ 복사한 줄은 정의와 끊어진다. 정의의 본을 고쳐도 이미 복사된 줄은 그대로다(사람의 결정, 결정 노트 4번).
+ * ⚠ 복사한 줄은 에이전트 정의와 끊어진다. 에이전트 정의의 본을 고쳐도 이미 복사된 줄은 그대로다(사람의 결정, 결정 노트 4번).
  */
 export const copyAgentTriggers = async (projectId: string, instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<ProjectTrigger>> =>
 {
@@ -99,7 +99,7 @@ const editableTrigger = async (projectId: string, triggerId: string, config: Ker
 };
 
 /**
- * 줄을 켜고 끄거나 말 · 일정을 고친다. 프로젝트의 목적을 고칠 수 있는 사람이 고친다. 말을 비우거나 읽지 못하는 일정이면 `invalid` 다.
+ * 줄을 켜고 끄거나 말 · 스케줄을 고친다. 프로젝트의 목적을 고칠 수 있는 사람이 고친다. 말을 비우거나 읽지 못하는 스케줄이면 `invalid` 다.
  *
  * ⚠ **앱 이벤트 줄은 켜면 앱에 구독을 신청하고 끄면 뗀다**(`trigger-app-events.ts`). 신청이 실패하면 켜지 않고 이유를 돌려준다(`unsubscribed`).
  *    끄기는 앱에 닿지 않아도 끈다. 콜백이 꺼진 줄의 이벤트를 받지 않는다.
@@ -182,7 +182,7 @@ export type ProjectHookResult = { readonly kind: "rejected" } | FireResult;
 /**
  * 프로젝트의 웹훅 줄로 들어온 요청. Standard Webhooks 서명을 그 줄의 비밀로 확인한 뒤 줄의 에이전트를 줄의 말로 실행한다.
  *
- * ⚠ 없는 줄 · 비밀을 만들지 않은 줄 · 일정 줄 · 틀린 서명은 모두 같은 거절(`rejected`)이다. 어느 줄이 있는지 밖에서 알 수 없게 한다.
+ * ⚠ 없는 줄 · 비밀을 만들지 않은 줄 · 스케줄러 줄 · 틀린 서명은 모두 같은 거절(`rejected`)이다. 어느 줄이 있는지 밖에서 알 수 없게 한다.
  * ⚠ 같은 `webhook-id` 로 다시 온 요청은 `duplicate` 다. 보낸 쪽이 다시 보내지 않게 창구는 성공으로 답한다.
  */
 export const receiveProjectHook = async (triggerId: string, request: { readonly headers: HookHeaders; readonly body: string }, config: KernelConfig, now: Date = new Date()): Promise<ProjectHookResult> =>
@@ -199,7 +199,7 @@ export const receiveProjectHook = async (triggerId: string, request: { readonly 
 };
 
 /**
- * 일정이 실행한다. 이 조직의 켜진 일정 줄 가운데 지금 실행될 시각이 있는 것마다 실행한다. 이번에 연 스레드를 돌려준다.
+ * 일정이 실행한다. 이 조직의 켜진 스케줄러 줄 가운데 지금 실행될 시각이 있는 것마다 실행한다. 이번에 연 스레드를 돌려준다.
  *
  * ⚠ 실행하는 쪽이 늦어도 유예(90초) 안의 마지막 시각 하나만 실행된다. 지난 시각은 몰아서 실행하지 않는다.
  */

@@ -31,7 +31,7 @@ export type KeyRoute = "anthropic" | "gateway" | "none";
 
 export interface KernelEnv
 {
-    /** 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 DB. 창이 띄울 때 `installStore` 로 넣는다 */
+    /** 세션 · 이벤트 · 프로젝트 · 에이전트 정의 · 인스턴스 · 메모리를 두는 DB. 창이 띄울 때 `installStore` 로 넣는다 */
     readonly store: Store;
     /** 드라이브 파일의 바이트를 두는 저장소. 창이 띄울 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
     readonly bytes: ByteStore;
@@ -52,17 +52,17 @@ export interface KernelConfig extends KernelEnv
     readonly tenantId: string;
     readonly principal: Principal;
     /**
-     * 이 부름이 쓸 수 있는 앱의 자격 증명(13단계 환경의 금고 줄). 세션 · 배포에 묶인 부름만 싣고(`session-spec.ts`), 없으면 조직의 자격 증명을
+     * 이 부름이 쓸 수 있는 앱의 자격 증명(13단계 환경의 금고 줄). 세션 · 배포된 에이전트에 묶인 부름만 싣고(`session-spec.ts`), 없으면 조직의 자격 증명을
      * 모두 쓴다(앱 목록의 연결 상태 · 연결하기)
      */
     readonly appCredentials?: AppCredentialAccess;
     /**
-     * 이 부름이 실을 자격 증명의 주인. 세션 · 배포에 묶인 부름은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 호출한 사람의 줄(사람 없이
+     * 이 부름이 실을 자격 증명의 주인. 세션 · 배포된 에이전트에 묶인 부름은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 호출한 사람의 줄(사람 없이
      * 실행되는 길은 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
      */
     readonly credentialHolder?: CredentialHolder;
     /**
-     * 이 부름을 한 배포. 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정을 청중의 줄보다 먼저 싣는다(`callChain`). 배포가 연 세션의 부름과 배포에
+     * 이 부름을 한 배포된 에이전트. 채널 · 조직의 자리에서 호출하면 그 배포된 에이전트의 에이전트 계정을 청중의 줄보다 먼저 싣는다(`callChain`). 배포된 에이전트가 연 세션의 부름과 배포된 에이전트에
      * 묶인 부름에만 있다
      */
     readonly credentialActor?: string;
@@ -243,7 +243,7 @@ export const kernelFor = (tenantId: string, principal: Principal, env: KernelEnv
 export const systemKernel = (tenantId: string, via: SystemPath, env: KernelEnv = kernelEnv()): KernelConfig => kernelFor(tenantId, systemPrincipal(via), env);
 
 /**
- * 사람의 쿠키 없이 들어온 길의 설정. DB 의 줄(배포 · 앱 이벤트 구독)이 정한 조직의 시스템으로 호출한다. 없는 줄이면 `undefined` 다.
+ * 사람의 쿠키 없이 들어온 길의 설정. DB 의 줄(배포된 에이전트 · 앱 이벤트 구독)이 정한 조직의 시스템으로 호출한다. 없는 줄이면 `undefined` 다.
  *
  * ⚠ 번호가 어느 조직의 줄인지 밝히지 않도록, 호출하는 쪽은 없는 줄을 틀린 서명과 같은 답으로 돌려준다.
  */

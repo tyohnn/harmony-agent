@@ -17,17 +17,17 @@ import { restartComputerAction, setDeploymentEnvironmentAction } from "../../_li
 import { wallTime } from "./labels";
 
 /**
- * 배포 카드의 컴퓨터 줄. 배포가 가리키는 환경(선택기로 바꾸고 「편집」으로 고친다, 2026-11-11), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
+ * 배포된 에이전트 카드의 컴퓨터 줄. 배포된 에이전트가 가리키는 환경(선택기로 바꾸고 「편집」으로 고친다, 2026-11-11), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
  * 「새 설정으로 재시작」를 보인다.
  *
- * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 배포가 다른 환경을 가리키게 되면 떠 있는 컴퓨터는 옛 설정이다. 다시 띄워야 지금 설정이 된다.
+ * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 배포된 에이전트가 다른 환경을 가리키게 되면 떠 있는 컴퓨터는 옛 설정이다. 다시 띄워야 지금 설정이 된다.
  * ⚠ 지금 컴퓨터는 로컬이라 설정을 적어 두기만 하고 지키지 않는다. 그 사실은 환경 양식 맨 위 한 곳에서만 알리고 여기서는 되풀이하지 않는다.
  */
 const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 떠요."; // ux-writing: 세션은 이 창의 메뉴 이름이다
 
 export function DeploymentComputer({ deployment, view, environments, onChange }: {
     readonly deployment: DeploymentRow;
-    /** 배포의 컴퓨터. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts` 의 `loadComputerView`). 읽지 못하면 `undefined` 다 */
+    /** 배포된 에이전트의 컴퓨터. 서버가 읽어 넘긴다(`agents/_lib/loadAgents.ts` 의 `loadComputerView`). 읽지 못하면 `undefined` 다 */
     readonly view: ComputerView | undefined;
     readonly environments: ReadonlyArray<EnvironmentRow>;
     /** 대화 상자에서 환경을 고치거나 보관한 뒤 서버가 다시 그리게 한다(`router.refresh()`). 환경 바꾸기 · 재시작는 액션이 다시 그린다 */

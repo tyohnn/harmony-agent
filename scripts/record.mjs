@@ -180,7 +180,7 @@ const ready = async () =>
     return false;
 };
 
-/** 시나리오가 세우는 받는 이. 새 배포와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다 */
+/** 시나리오가 세우는 받는 이. 새 배포된 에이전트와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다 */
 const recipient = async () =>
 {
     if (scenario.setup.kind === "harmony")
@@ -391,7 +391,7 @@ const record = async () =>
         return teamed;
     }
 
-    // ⚠ 배포의 세션은 그 배포에 붙인 앱만 싣는다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
+    // ⚠ 배포된 에이전트의 세션은 그 배포된 에이전트에 붙인 앱만 싣는다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
     for (const app of scenario.apps ?? [])
     {
         const attached = await call("/api/attachments", { method: "POST", body: JSON.stringify({ target: { kind: "agent", instanceId }, item: { kind: "app", appId: app } }) });
@@ -413,7 +413,7 @@ const record = async () =>
         const uploads = message.upload === undefined ? [] : [{ name: message.upload, mediaType: mediaTypeOf(message.upload), data: readFileSync(join(dir, message.upload)).toString("base64") }];
         const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
 
-        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
+        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포된 에이전트에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
         if (message.newSession === true && sessionId !== undefined)
         {
             const archived = await call(`/api/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify({ archived: true }) });

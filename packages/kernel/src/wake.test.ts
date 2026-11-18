@@ -14,9 +14,9 @@ import { flushSession, forgetSessions, subscribe } from "./sessions";
 import { deploymentRuns, runDeployment, setDeploymentStatus, startScheduler, wakeByEvent } from "./wake";
 
 /**
- * 실행하기(8단계). 앱 이벤트(`wakeByEvent`)와 「지금 실행」이 배포의 세션을 연다. 일정 · 들어오는 웹훅은 프로젝트의 트리거다(`project-triggers.test.ts`). 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
+ * 실행하기(8단계). 앱이 청한 재실행(`wakeByEvent`)과 「지금 실행」이 배포된 에이전트의 세션을 연다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`project-triggers.test.ts`). 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
- * ⚠ 9시 KST 는 00:00Z 다. 배포는 그 전날 고용한다.
+ * ⚠ 9시 KST 는 00:00Z 다. 배포된 에이전트는 그 전날 고용한다.
  */
 let root = "";
 let base: KernelConfig;
@@ -66,7 +66,7 @@ beforeAll(() =>
     });
 });
 
-// ⚠ 테스트마다 DB 를 새로 둔다. 일정은 테넌트의 모든 배포를 실행하므로 앞 테스트의 배포가 섞이지 않게 한다
+// ⚠ 테스트마다 DB 를 새로 둔다. 일정은 테넌트의 모든 배포된 에이전트를 실행하므로 앞 테스트의 배포된 에이전트가 섞이지 않게 한다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };

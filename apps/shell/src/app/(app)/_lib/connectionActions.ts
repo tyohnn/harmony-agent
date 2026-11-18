@@ -43,7 +43,7 @@ export async function disconnectAppAction(appId: string, holder: string | undefi
     return done(await readRoute(Schema.Unknown, oauthDelete, paths.appConnectionApi(appId, holder), { method: "DELETE", params: { id: appId } }));
 }
 
-/** 이 배포의 에이전트를 앱에 등록한다(내 연결의 토큰으로) */
+/** 이 배포된 에이전트의 에이전트를 앱에 등록한다(내 연결의 토큰으로) */
 export async function registerAgentAccountAction(appId: string, deploymentId: string): Promise<Sent<unknown>>
 {
     return done(await readRoute(Schema.Unknown, agentsPost, paths.appAgentsApi(appId), { method: "POST", params: { id: appId }, body: { deploymentId } }));

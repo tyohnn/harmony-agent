@@ -4,7 +4,7 @@ import { ME } from "./auth";
 import { approveIn, composer, driveReady, openTeamDetails, README } from "./helpers";
 
 /**
- * 10b 의 완료 조건. 팀을 만들고 배포를 팀원으로 더해 @멘션하면 그 메시지 아래 스레드로 답하고, 그 배포를 팀장으로 정해 팀과 함께
+ * 10b 의 완료 조건. 팀을 만들고 배포된 에이전트를 팀원으로 더해 @멘션하면 그 메시지 아래 스레드로 답하고, 그 배포된 에이전트를 팀장으로 정해 팀과 함께
  * 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 서며, 그 채널의 「파일 및 링크」에서 버전이 쌓인다. 루트 메뉴로 2차 겹에
  * 들어갔다 돌아온다.
  *
@@ -39,7 +39,7 @@ test.describe("팀 · 채널", () =>
         await page.goto(`/teams/${created.id}`);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: team })).toBeVisible();
 
-        // 배포를 팀원으로 더한다
+        // 배포된 에이전트를 팀원으로 더한다
         await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
 
         const members = page.getByRole("dialog");
@@ -49,7 +49,7 @@ test.describe("팀 · 채널", () =>
         await expect(members.getByRole("list", { name: "팀원" })).toContainText(agent);
         await page.keyboard.press("Escape");
 
-        // 팀장이 없는 채널에서 @멘션한 배포가 그 메시지 아래 스레드로 답한다
+        // 팀장이 없는 채널에서 @멘션한 배포된 에이전트가 그 메시지 아래 스레드로 답한다
         await composer(page).fill(`@${agent} ${README}`);
         await composer(page).press("Enter");
 
@@ -62,7 +62,7 @@ test.describe("팀 · 채널", () =>
         await approveIn(thread);
         await expect(message.getByRole("button", { name: /답글 1개/ })).toContainText(agent, { timeout: 15_000 });
 
-        // 그 배포를 팀 코디네이터로 정한다
+        // 그 배포된 에이전트를 팀 코디네이터로 정한다
         await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
         await members.getByRole("button", { name: "팀 코디네이터로 정하기" }).click();
         await expect(members.getByRole("button", { name: "팀 코디네이터에서 제거" })).toBeVisible();

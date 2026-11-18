@@ -36,7 +36,7 @@ import { bearerOfLine, type TokenLedger } from "./token-refresh";
  * ⚠ **부름이 실을 줄은 그 대화의 청중이 정한다**(`callHolder`). DM 은 그 사람의 줄, 비공개 채널은 그 채널의 줄이고, 그 줄이 없으면 조직 공개 줄로
  *    간다. 조직 공개 청중은 조직 공개 줄만 싣는다. 사람의 토큰은 채널의 턴에 실리지 않는다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * ⚠ **배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정이 먼저다**(`callChain`, `agents.ts`). 소유자가 앱에 등록한 그 배포의 클라이언트로,
+ * ⚠ **배포된 에이전트가 채널 · 조직의 자리에서 호출하면 그 배포된 에이전트의 에이전트 계정이 먼저다**(`callChain`, `agents.ts`). 소유자가 앱에 등록한 그 배포된 에이전트의 클라이언트로,
  *    사람 없이 우리 키로 서명한 증서로 토큰을 받는다. DM 에서는 보지 않는다
  *    (`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`).
  */
@@ -85,7 +85,7 @@ export const openKey = (keys: ReadonlyArray<Buffer>, sealed: string | undefined,
     return Option.isSome(decoded) ? decoded.value.token : undefined;
 };
 
-/** 이 부름의 주인. 세션 · 배포에 묶인 부름은 설정이 싣고, 아니면 호출한 사람의 줄이다. 사람 없이 실행되는 길은 조직 공개 줄이다 */
+/** 이 부름의 주인. 세션 · 배포된 에이전트에 묶인 부름은 설정이 싣고, 아니면 호출한 사람의 줄이다. 사람 없이 실행되는 길은 조직 공개 줄이다 */
 export const callHolder = (config: Pick<KernelConfig, "credentialHolder" | "principal">): CredentialHolder =>
     config.credentialHolder ?? (config.principal.kind === "person" ? personHolder(config.principal.userId) : ORG_HOLDER);
 
@@ -94,7 +94,7 @@ const holdsTokens = (credential: AppCredential | undefined): credential is AppCr
     credential !== undefined && credential.sealed !== undefined && credential.status !== "pending";
 
 /**
- * 이 부름이 쓸 금고의 줄. 배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정, 그다음 주인의 줄, 그다음 조직 공개 줄 가운데 토큰이 든 첫
+ * 이 부름이 쓸 금고의 줄. 배포된 에이전트가 채널 · 조직의 자리에서 호출하면 그 배포된 에이전트의 에이전트 계정, 그다음 주인의 줄, 그다음 조직 공개 줄 가운데 토큰이 든 첫
  * 줄이다(다시 연결해야 해도 그 줄이다). 모두 없으면 `undefined` 다.
  *
  * ⚠ 앞 줄이 「다시 연결」이어도 다음 줄로 넘어가지 않는다. 사람이 연결한 자격이 조용히 조직의 자격으로 바뀌면 왜 결과가 줄었는지 알 수 없다.

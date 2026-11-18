@@ -13,13 +13,13 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
 /**
  * 세션 턴이 싣는 앱과 독립 스킬(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  *
- * ⚠ **배포의 세션은 정의에 적힌 앱 가운데 조직이 설치한 것과 보관하지 않은 독립 스킬을 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다**
- *    (2026-11-18, 도메인의 `appsToLoad`). 정의에 적혔지만 설치하지 않은 앱은 `droppedApps` 로 돌려준다. ⚠ 앱 칸이 없는 옛 정의는 지금까지처럼 설치한 앱을
+ * ⚠ **배포된 에이전트의 세션은 에이전트 정의에 적힌 앱 가운데 조직이 설치한 것과 보관하지 않은 독립 스킬을 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다**
+ *    (2026-11-18, 도메인의 `appsToLoad`). 에이전트 정의에 적혔지만 설치하지 않은 앱은 `droppedApps` 로 돌려준다. ⚠ 앱 칸이 없는 옛 에이전트 정의는 지금까지처럼 설치한 앱을
  *    모두 싣는다. 고치지 않은 에이전트가 말없이 앱을 잃지 않게 하려는 것이다. 붙이기는 걷었다.
- *    자리는 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(일정 · 웹훅 · 지금 실행)은
- *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
+ *    자리는 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(스케줄러 · 웹훅 · 지금 실행)은
+ *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포된 에이전트 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
  * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. DB 가 실패하면 끈 것이 없는 것으로 보고 턴을 실행한다.
- * ⚠ 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
+ * ⚠ 에이전트 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 에이전트 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
  * ⚠ 독립 스킬은 폴더째(2026-11-07) SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 호출하므로 세션이 보는 이름은 `org:<이름>` 이다.
  */
 export interface SeatLoad
@@ -29,15 +29,15 @@ export interface SeatLoad
         readonly plugins: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
         readonly names: ReadonlyArray<string>;
     };
-    /** 스킬 플러그인을 지을 앱. 실리는 앱과 정의가 스킬을 적은 앱(꺼도)이다 */
+    /** 스킬 플러그인을 지을 앱. 실리는 앱과 에이전트 정의가 스킬을 적은 앱(꺼도)이다 */
     readonly skillApps: ReadonlyArray<AppManifest>;
     /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
     readonly off: TurnedOff | undefined;
-    /** 정의에 적혔지만 조직이 설치하지 않아 싣지 않은 앱 */
+    /** 에이전트 정의에 적혔지만 조직이 설치하지 않아 싣지 않은 앱 */
     readonly droppedApps: ReadonlyArray<DroppedApp>;
 }
 
-/** 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
+/** 에이전트 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
 export interface DefinitionSkill
 {
     readonly type: string;
@@ -78,11 +78,11 @@ export const turnedOffAt = async (seat: ToggleSeat, config: KernelConfig): Promi
         return [];
     }));
 
-/** 정의의 스킬이 가리키는 앱 번호 */
+/** 에이전트 정의의 스킬이 가리키는 앱 번호 */
 const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySet<string> =>
     new Set(skills.flatMap((skill) => (skill.type === "custom" && skill.skill_id.includes(":") ? [skill.skill_id.split(":")[0] ?? ""] : [])));
 
-/** 이 세션이 싣는 앱과 독립 스킬. 배포 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
+/** 이 세션이 싣는 앱과 독립 스킬. 배포된 에이전트 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
 export const seatLoad = async (
     sessionId: string,
     instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill>; readonly definitionApps?: ReadonlyArray<string> } | undefined,
@@ -113,7 +113,7 @@ export const seatLoad = async (
     };
 };
 
-/** 정의에 적혔지만 이 턴에 싣지 않은 앱 모두. 설치하지 않은 앱과, 실었지만 연결하지 않아 SDK 에 넘기지 않은 앱(`appTurn` 의 `unconnected`)이다 */
+/** 에이전트 정의에 적혔지만 이 턴에 싣지 않은 앱 모두. 설치하지 않은 앱과, 실었지만 연결하지 않아 SDK 에 넘기지 않은 앱(`appTurn` 의 `unconnected`)이다 */
 export const droppedAppsOf = (load: Pick<SeatLoad, "droppedApps">, turn: { readonly unconnected: ReadonlyArray<string> }): ReadonlyArray<DroppedApp> =>
     [...load.droppedApps, ...turn.unconnected.map((appId) => ({ appId, reason: "not-connected" as const }))];
 

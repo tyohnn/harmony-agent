@@ -21,7 +21,7 @@ import { credentialFields, markReconnect, openVault, sealJson, type Bearer } fro
 import { postForm } from "./http";
 
 /**
- * 배포의 에이전트 계정의 토큰(`./agents` 의 설명). 끝나 가거나 401 이면 그 줄의 잠금 안에서 다시 서명해 받고, 앱이 거절하면 「다시 등록」으로 적는다.
+ * 배포된 에이전트의 에이전트 계정의 토큰(`./agents` 의 설명). 끝나 가거나 401 이면 그 줄의 잠금 안에서 다시 서명해 받고, 앱이 거절하면 「다시 등록」으로 적는다.
  */
 
 /** 앱이 클라이언트를 거절했다. 「다시 등록」으로 적는다 */
@@ -139,7 +139,7 @@ export const agentBearer = async (app: AppManifest, seen: AppCredential, config:
 export type AgentCheck = { readonly ok: true; readonly scope: string } | { readonly ok: false; readonly reason: "forbidden" | "missing-app" | "absent" | "reconnect" | "unavailable" };
 
 /**
- * 「권한 확인」. 소유자가 앱에서 에이전트의 권한을 바꾼 뒤 누른다. 받아 둔 토큰을 버리고 다시 서명해 받아, 앱이 지금 그 배포에게 준 범위를 돌려준다.
+ * 「권한 확인」. 소유자가 앱에서 에이전트의 권한을 바꾼 뒤 누른다. 받아 둔 토큰을 버리고 다시 서명해 받아, 앱이 지금 그 배포된 에이전트에게 준 범위를 돌려준다.
  */
 export const checkAgentAccount = async (appId: string, deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<AgentCheck> =>
 {

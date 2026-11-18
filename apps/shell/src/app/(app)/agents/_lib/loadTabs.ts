@@ -14,7 +14,7 @@ import { choiceFrom, type Params } from "@/lib/urlState";
 import { callRoute, readRoute } from "../../_lib/route";
 
 /**
- * 에이전트 상세 · 배포 상세의 탭은 주소(`?tab=`)에 두고, 서버가 연 탭의 값만 더 읽는다(2026-11-12, `lib/urlState.ts`).
+ * 에이전트 상세 · 배포된 에이전트 상세의 탭은 주소(`?tab=`)에 두고, 서버가 연 탭의 값만 더 읽는다(2026-11-12, `lib/urlState.ts`).
  * 구성 탭의 값(도구 한계 · 멀티에이전트 목록 · 메모리 · 앱 이벤트)은 페이지가 늘 읽는다(`loadAgents.ts`).
  *
  * ⚠ 읽지 못한 목록은 비어 있고, 실행 기록은 `undefined` 라 「읽지 못했어요」가 선다.

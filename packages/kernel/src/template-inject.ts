@@ -13,17 +13,17 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
  * 넣기 전에 무엇이 생기는지는 같은 계획으로 미리 보인다(`previewInjection`).
  *
  * ⚠ **무엇을 만들지는 도메인의 `planInjection` 이 정하고, 이 파일은 그 계획을 지금 있는 커널 함수로 만든다.** 팀 만들기(팀 공간이
- *    함께 선다) · 정의 만들기 · 고용 · 팀원 · 팀장 · 드라이브 쓰기를 넣는 조직의 설정으로 호출한다. 그래서 그 함수들이 지키는 것
- *    (일정의 cron · 시간대, 배포는 활성으로 선다, 드라이브의 `canWrite`)이 그대로 걸린다.
+ *    함께 선다) · 에이전트 정의 만들기 · 고용 · 팀원 · 팀장 · 드라이브 쓰기를 넣는 조직의 설정으로 호출한다. 그래서 그 함수들이 지키는 것
+ *    (일정의 cron · 시간대, 배포된 에이전트는 활성으로 선다, 드라이브의 `canWrite`)이 그대로 걸린다.
  * ⚠ **템플릿은 호출한 설정의 조직(만든 조직)에서 읽고, 만드는 것은 모두 넣는 조직에 둔다.** 넣는 조직이 만든 조직과 같아도 된다.
- *    만든 조직의 팀 · 정의 · 배포는 건드리지 않는다.
+ *    만든 조직의 팀 · 에이전트 정의 · 배포된 에이전트는 건드리지 않는다.
  * ⚠ 넣는 동안 하나라도 실패하면 거기서 던진다. 계획이 판정을 미리 지났으므로 일어나지 않아야 하는 일이고, 여러 커널 함수를 한
  *    트랜잭션으로 묶지 못해 앞에서 만든 것은 남는다.
  * ⚠ **넣는 조직은 호출한 사람이 구성원인 조직이어야 한다(12단계).** 넣는 조직의 설정은 그 조직에서의 역할로 다시 세우고, 넣는 사람(`by`)은
  *    호출한 사람이다. 구성원이 아닌 조직이면 아무것도 만들지 않고 `not_member` 다. 설치한 앱은 넣는 조직의 것으로 견준다.
  * ⚠ **만든 팀의 목적은 계획이 채운 글이다.** 칸을 채워 200자를 넘으면 계획이 서지 않아 아무것도 만들지 않는다. 템플릿으로 연 프로젝트의
  *    목적도 넣을 때 채운 프로젝트 템플릿의 목적이다(`openProjectFromTemplate`).
- * ⚠ **넣는 동안 세션을 열지 않는다.** 배포는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 싣기만 하고 팀 채널에 올리는
+ * ⚠ **넣는 동안 세션을 열지 않는다.** 배포된 에이전트는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 싣기만 하고 팀 채널에 올리는
  *    일은 뒤의 화면이 한다.
  */
 export interface InjectionRequest
@@ -47,7 +47,7 @@ export type Injection =
         readonly link: TeamTemplate;
         /** 팀 공간에 쓴 템플릿 파일의 경로 */
         readonly files: ReadonlyArray<string>;
-        /** 팀 채널에 올릴 팀원의 소개. 팀장부터이고, 올릴 배포를 함께 적는다. 아직 아무도 올리지 않았다 */
+        /** 팀 채널에 올릴 팀원의 소개. 팀장부터이고, 올릴 배포된 에이전트를 함께 적는다. 아직 아무도 올리지 않았다 */
         readonly introductions: ReadonlyArray<Introduction & { readonly instanceId: string }>;
         readonly missingApps: ReadonlyArray<MissingApp>;
         readonly unknownPlaceholders: ReadonlyArray<Placeholder>;
@@ -142,7 +142,7 @@ export const previewInjection = async (request: InjectionRequest, config: Kernel
 };
 
 /**
- * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 버전을 고정한 배포 · 팀장 · 일정 · 팀 공간의 프레임 · 승인자를 만들고,
+ * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 에이전트 정의와 그 1 버전을 고정한 배포된 에이전트 · 팀장 · 일정 · 팀 공간의 프레임 · 승인자를 만들고,
  * 팀이 실행되는 템플릿을 적는다. 빠진 앱은 막지 않고 알린다.
  */
 export const injectTemplate = async (request: InjectionRequest, config: KernelConfig, now: Date = new Date()): Promise<Injection> =>
@@ -230,7 +230,7 @@ export const injectTemplate = async (request: InjectionRequest, config: KernelCo
     return { kind: "injected", team: settled, link, files, introductions, missingApps: plan.missingApps, unknownPlaceholders: plan.unknownPlaceholders };
 };
 
-/** 프로젝트 템플릿의 일정. 팀원의 배포를 가리킨다 */
+/** 프로젝트 템플릿의 일정. 팀원의 배포된 에이전트를 가리킨다 */
 export interface ProjectSchedule
 {
     readonly instanceId: string;
@@ -248,7 +248,7 @@ export type OpenedFromTemplate =
         /** 첫 메시지를 남긴 프로젝트 채널의 메시지(스레드의 뿌리). 프로젝트 템플릿에 첫 메시지가 없으면 없다 */
         readonly threadId?: string;
         /**
-         * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포 하나가 일정 하나를 들고 그 자리는 팀 일정이 쓰므로, 프로젝트의 일정을 둘
+         * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포된 에이전트 하나가 일정 하나를 들고 그 자리는 팀 일정이 쓰므로, 프로젝트의 스케줄러를 둘
          * 자리가 DB 에 생길 때까지 무엇을 걸어야 하는지만 돌려준다.
          */
         readonly schedules: ReadonlyArray<ProjectSchedule>;

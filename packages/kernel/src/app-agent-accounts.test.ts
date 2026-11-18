@@ -22,8 +22,8 @@ import { setDeploymentStatus } from "./wake";
 import { callWidgetTool } from "./widget-calls";
 
 /**
- * 배포의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 조직 소유자가 「내 연결」로 맺은 자기 토큰으로
- * 배포를 앱에 등록하고, 배포는 사람 없이 우리 키로 서명한 증서로 토큰을 받는다. 권한은 앱이 정한다.
+ * 배포된 에이전트의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 조직 소유자가 「내 연결」로 맺은 자기 토큰으로
+ * 배포된 에이전트를 앱에 등록하고, 배포된 에이전트는 사람 없이 우리 키로 서명한 증서로 토큰을 받는다. 권한은 앱이 정한다.
  *
  * 법무법인의 예: 김 변호사(나, 조직 소유자)는 이벤트 기록 앱의 공간을 가졌다. 앱의 관리자는 코디네이터에게 「메디웨이 자문」만 배정한다.
  */
@@ -43,11 +43,11 @@ const app = (): OAuthApp => server as OAuthApp;
 
 const header = (channel?: string) => ({ kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-06T00:00:00.000Z", sdkVersion: "0", ...(channel === undefined ? {} : { channel: { key: channel, day: "2026-11-06" } }) }) as const;
 
-/** 그 채널에 선, 배포가 연 세션 */
+/** 그 채널에 선, 배포된 에이전트가 연 세션 */
 const inChannel = async (key: string): Promise<string> =>
     (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(key), createdAt: "2026-11-06T00:00:00.000Z", instanceId: cast.deployment })).id;
 
-/** 그 사람이 배포와 나누는 DM */
+/** 그 사람이 배포된 에이전트와 나누는 DM */
 const dmOf = async (userId: string): Promise<string> =>
     (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(), createdAt: "2026-11-06T00:00:00.000Z", openedBy: userId, instanceId: cast.deployment })).id;
 

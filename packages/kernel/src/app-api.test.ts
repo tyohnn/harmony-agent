@@ -24,7 +24,7 @@ import { deploymentRuns, tick } from "./wake";
  * 앱에게 더 주는 서버 API(9단계). 앱은 7단계의 키로 호출하고, 서버가 호출할 때마다 동의를 DB 에서 다시 읽어 판정한다.
  *
  * ⚠ 앱 서버는 띄우지 않는다. 이 API 는 앱 서버를 호출하지 않고 앱이 호출하는 쪽이라, 설치한 앱의 매니페스트만 있으면 된다.
- * ⚠ 재실행의 세션은 녹화를 재생한다. 배포의 초기 메시지가 녹화의 첫 메시지이다.
+ * ⚠ 재실행의 세션은 녹화를 재생한다. 배포된 에이전트의 초기 메시지가 녹화의 첫 메시지이다.
  */
 let root = "";
 let base: KernelConfig;
@@ -90,7 +90,7 @@ afterAll(() =>
     }
 });
 
-/** 배포 하나와 그 배포가 연 세션 하나 */
+/** 배포된 에이전트 하나와 그 배포된 에이전트가 연 세션 하나 */
 const deployedSession = async (name = "카드 정리"): Promise<{ readonly deploymentId: string; readonly sessionId: string }> =>
 {
     const deploymentId = await hireInLedger(config, name);

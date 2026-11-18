@@ -71,7 +71,7 @@ export interface InstanceBinding
     readonly definition?: AgentConfig;
 }
 
-/** 세션이 묶인 인스턴스와 그 세션이 고정한 정의의 버전을 DB 에서 읽는다 */
+/** 세션이 묶인 인스턴스와 그 세션이 고정한 에이전트 정의의 버전을 DB 에서 읽는다 */
 export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord, "instanceId" | "agentId" | "agentVersion">): Promise<InstanceBinding | undefined> =>
 {
     const instance = record.instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, record.instanceId);
@@ -98,7 +98,7 @@ export interface LiveSession
     readonly places: Places;
     /** 인스턴스의 홈 폴더에서 일하는지. 홈 폴더는 세션마다 새로 펼치지 않는다 */
     readonly home?: boolean;
-    /** 인스턴스로 연 세션의 인스턴스 · 고정한 정의의 버전 · 메모리 저장소 */
+    /** 인스턴스로 연 세션의 인스턴스 · 고정한 에이전트 정의의 버전 · 메모리 저장소 */
     readonly instance?: InstanceBinding;
     /** 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`, 10c-5). 재생은 턴마다 같은 말의 녹화 턴을 찾는다 */
     readonly channel?: string;
@@ -169,7 +169,7 @@ export const sdkVersion = (root: string): string =>
 };
 
 /**
- * 세션의 작업 폴더. 배포의 세션은 그 자리의 작업 폴더에서(`seats.ts`), 배포 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
+ * 세션의 작업 폴더. 배포된 에이전트의 세션은 그 자리의 작업 폴더에서(`seats.ts`), 배포된 에이전트 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
  * 자리는 세션을 열 때 머리에 적은 `seat` 이고, 없으면 그 세션의 자리에서 다시 정한다.
  */
 export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId"> & SeatSource): Promise<Places> =>
@@ -342,7 +342,7 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
 
 /**
  * 그 승인 질문이 선 차례를 시작한 사람. 질문 앞의 마지막 사람의 메시지를 한 사람(`speakerOf`)이다: 창에서 보낸 이, 코디네이터의 채널 세션이면
- * 채널에 그 말을 남긴 사람(`inbound.person`). 사람 없이 시작한 턴(전한 말 · 스레드 끝 알림 · 일정 · 웹훅)면 `undefined` 다
+ * 채널에 그 말을 남긴 사람(`inbound.person`). 사람 없이 시작한 턴(전한 말 · 스레드 끝 알림 · 스케줄러 · 웹훅)면 `undefined` 다
  */
 export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined =>
 {

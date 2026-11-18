@@ -6,7 +6,7 @@ import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
 
 /**
- * DB 계약 가운데 배포의 실행하기(8단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 배포된 에이전트의 실행하기(8단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -15,7 +15,7 @@ const header = (prompt: string): RecordingHeader => ({ kind: "header", version: 
 const session = (tenantId: string, prompt: string, at: string, extra: Partial<NewSession> = {}): NewSession =>
     ({ id: id(), tenantId, header: header(prompt), createdAt: at, ...extra });
 
-/** 배포 하나를 고용하고 그 번호를 돌려준다. 정의와 메모리 저장소를 함께 세운다 */
+/** 배포된 에이전트 하나를 고용하고 그 번호를 돌려준다. 에이전트 정의와 메모리 저장소를 함께 세운다 */
 const hireOne = async (store: Store, tenantId: string, name = "실행하기"): Promise<{ readonly id: string }> =>
 {
     const agent = await store.createAgent(tenantId, { id: id(), config: blankConfig(name), now: "2026-11-05T00:00:00.000Z" });
@@ -28,7 +28,7 @@ const hireOne = async (store: Store, tenantId: string, name = "실행하기"): P
 };
 
 /**
- * 배포의 실행하기(8단계). 상태 · 실행 기록 · 웹훅 비밀. 모양은 Managed Agents 의 예약 배포와 `deployment_run` 을 따른다.
+ * 배포된 에이전트의 실행하기(8단계). 상태 · 실행 기록 · 웹훅 비밀. 모양은 Managed Agents 의 예약 배포와 `deployment_run` 을 따른다.
  *
  * ⚠ Postgres 는 실행의 세션 번호가 그 테넌트의 세션을 가리켜야 받으므로 세션을 먼저 연다.
  */

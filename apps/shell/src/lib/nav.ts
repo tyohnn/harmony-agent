@@ -109,7 +109,7 @@ export interface SessionLite
     readonly updatedAt?: string;
 }
 
-/** 「다이렉트 메시지」에 설 배포. 하모니면 사이드바 맨 위 한 줄로 선다 */
+/** 「다이렉트 메시지」에 설 배포된 에이전트. 하모니면 사이드바 맨 위 한 줄로 선다 */
 export interface DeploymentLite extends Named
 {
     readonly harmony?: boolean;

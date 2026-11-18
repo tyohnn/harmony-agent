@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
 
 /**
- * 프로젝트의 트리거(2026-11-18). 에이전트 정의의 트리거를 줄로 옮기는 모양, 일정이 실행될 시각, 고친 줄의 검사, 스레드의 제목을 잰다.
+ * 프로젝트의 트리거(2026-11-18). 에이전트 정의의 트리거를 줄로 옮기는 모양, 스케줄러가 실행될 시각, 고친 줄의 검사, 스레드의 제목을 잰다.
  * 9시 KST 는 00:00Z 다.
  */
 const row = { kind: "schedule" as const, enabled: true, cron: "0 9 * * *", timezone: "Asia/Seoul", createdAt: "2026-11-04T00:00:00.000Z", updatedAt: "2026-11-04T00:00:00.000Z" };

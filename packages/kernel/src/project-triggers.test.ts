@@ -13,8 +13,8 @@ import { projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 웹훅과 일정을 프로젝트로(2026-11-18, 옮기는 차례 4). 「나」가 연 출시 프로젝트에 에이전트를 더하고 빼며, 그 정의의 트리거 본이 프로젝트의 줄로
- * 복사되고 줄의 웹훅 · 일정이 프로젝트의 스레드 세션을 여는지 잰다. 턴은 테이프(`tempRoot`)로 재생한다.
+ * 웹훅과 스케줄러를 프로젝트로(2026-11-18, 옮기는 차례 4). 「나」가 연 출시 프로젝트에 에이전트를 더하고 빼며, 그 에이전트 정의의 트리거가 프로젝트의 줄로
+ * 복사되고 줄의 웹훅 · 스케줄러가 프로젝트의 스레드 세션을 여는지 잰다. 턴은 테이프(`tempRoot`)로 재생한다.
  *
  * ⚠ 9시 KST 는 00:00Z 다.
  */
@@ -44,7 +44,7 @@ beforeAll(async () =>
 
 afterAll(() => temp.cleanup());
 
-/** 트리거 본을 든 정의로 배포 하나를 세운다 */
+/** 에이전트 정의의 트리거를 든 에이전트 정의로 배포된 에이전트 하나를 세운다 */
 const deployed = async (name: string, triggers: ReadonlyArray<TriggerTemplate> = TEMPLATES): Promise<{ readonly agentId: string; readonly instanceId: string; readonly definition: AgentConfig }> =>
 {
     const definition: AgentConfig = { ...blankConfig(name), triggers };
@@ -66,7 +66,7 @@ const signed = async (triggerId: string, webhookId: string, body: string, now = 
 
 describe("프로젝트의 트리거", () =>
 {
-    it("에이전트를 프로젝트에 더하면 그 정의의 트리거 본이 프로젝트의 트리거로 한 줄씩 복사된다", async () =>
+    it("에이전트를 프로젝트에 더하면 에이전트 정의의 트리거가 프로젝트의 트리거로 한 줄씩 복사된다", async () =>
     {
         const { instanceId } = await deployed("리뷰");
 
@@ -79,7 +79,7 @@ describe("프로젝트의 트리거", () =>
         ]);
     });
 
-    it("정의의 트리거 본을 고쳐도 이미 복사된 줄은 그대로다", async () =>
+    it("에이전트 정의의 트리거를 고쳐도 이미 복사된 줄은 그대로다", async () =>
     {
         const { agentId, instanceId, definition } = await deployed("정리");
 
