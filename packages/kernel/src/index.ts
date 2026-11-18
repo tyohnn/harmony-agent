@@ -64,6 +64,8 @@ export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, Chann
 export { addTeamMember, createTeam, getTeam, listTeams, memberRemovals, removeTeamMember, setTeamLead } from "./teams";
 export { channelStanding, joinChannel } from "./channel-access";
 export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
+export { projectRules, setProjectRules } from "./project-rules";
+export type { RulesChange } from "./project-rules";
 export { changePlan, channelPlan, completeThreadPlan } from "./plans";
 export { fireScheduledWake } from "./session-wakes";
 export { runTenantClock } from "./tenant-clock";

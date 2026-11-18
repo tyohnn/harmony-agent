@@ -11,6 +11,7 @@ import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
 import { turnMemory } from "./memory-turn";
+import { rulesPrompt, withRules } from "./project-rules";
 import { turnRules } from "./permission-rules";
 import { runReal } from "./real";
 import type { LiveSession, PreparedMessage, TurnHandle } from "./registry";
@@ -163,7 +164,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    const memory = loaded?.system;
+    // ⚠ 규칙(프로젝트 → 에이전트)은 턴마다 읽어 정의의 지침 뒤 · 메모리 앞에 싣는다(`project-rules.ts`). 읽지 못해도 턴은 실행된다(규칙 없이)
+    const ruleText = instance === undefined ? undefined : await rulesPrompt(session.seat, instance.definition, config).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 규칙을 읽지 못했어요(${session.id})`, error);
+
+        return undefined;
+    });
+    const memory = withRules(ruleText, loaded?.system);
     const preface = [briefing?.text, loaded?.changes].filter((part) => part !== undefined && part !== "").join("\n\n");
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, names), names, loadedSeat.off);
