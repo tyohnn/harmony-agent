@@ -221,7 +221,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                             running={background.running}
                             done={done}
                             {...(startedAt === undefined ? {} : { origin: startedAt })}
-                            onStop={(taskId) => inTransition(async () => (await stopTaskAction(id, taskId)).ok)}
+                            {...(summary.viewOnly ? {} : { onStop: (taskId: string) => inTransition(async () => (await stopTaskAction(id, taskId)).ok) })}
                             onOpenAgent={(agent) => setLayer({ session: id, agent })}
                         />
                     ),
@@ -292,6 +292,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 onRename={rename}
                 onArchive={() => leave(() => archiveSessionAction(id))}
                 onDelete={() => leave(() => deleteSessionAction(id))}
+                viewOnly={summary.viewOnly}
                 extra={<DmHeaderExtra kind={dmKind} threadId={id} threadCount={threads.length} threadsOpen={open.has("threads")} done={threadDone(events.map((timed) => timed.event))} onToggleThreads={() => toggle("threads")} />}
             />
             <StagePane>

@@ -63,6 +63,8 @@ export interface SessionHeaderProps
     readonly onRename: (title: string) => Promise<boolean>;
     readonly onArchive: () => void;
     readonly onDelete: () => void;
+    /** 다른 사람이 만든 프로젝트의 세션이다(2026-11-18). 이름 변경 · 보관 · 삭제를 세우지 않는다. 서버도 같은 규칙으로 막는다 */
+    readonly viewOnly?: boolean;
     readonly extra?: ReactNode;
 }
 
@@ -100,7 +102,7 @@ export function SessionHeader(props: SessionHeaderProps)
 
     const shortcut = (event: KeyboardEvent): void =>
     {
-        const actions: Readonly<Record<string, () => void>> = { r: startRename, c: copyLink, a: props.onArchive, d: () => setDeleting(true) };
+        const actions: Readonly<Record<string, () => void>> = props.viewOnly === true ? { c: copyLink } : { r: startRename, c: copyLink, a: props.onArchive, d: () => setDeleting(true) };
         const action = actions[event.key.toLowerCase()];
 
         if (action !== undefined && !event.metaKey && !event.ctrlKey)
@@ -120,7 +122,7 @@ export function SessionHeader(props: SessionHeaderProps)
                     <ChevronDown className="shrink-0" aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-56" onKeyDown={shortcut}>
-                    <DropdownMenuItem onClick={startRename}>이름 변경<DropdownMenuShortcut>R</DropdownMenuShortcut></DropdownMenuItem>
+                    {props.viewOnly === true ? null : <DropdownMenuItem onClick={startRename}>이름 변경<DropdownMenuShortcut>R</DropdownMenuShortcut></DropdownMenuItem>}
                     <DropdownMenuItem onClick={copyLink}>링크 복사<DropdownMenuShortcut>C</DropdownMenuShortcut></DropdownMenuItem>
                     <DropdownMenuSub>
                         <DropdownMenuSubTrigger>트랜스크립트 보기</DropdownMenuSubTrigger>
@@ -128,9 +130,15 @@ export function SessionHeader(props: SessionHeaderProps)
                             <DropdownMenuItem onClick={() => props.onToggle("events")}>이벤트와 훅</DropdownMenuItem>
                         </DropdownMenuSubContent>
                     </DropdownMenuSub>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={props.onArchive}>보관<DropdownMenuShortcut>A</DropdownMenuShortcut></DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>삭제<DropdownMenuShortcut>D</DropdownMenuShortcut></DropdownMenuItem>
+                    {props.viewOnly === true
+                        ? null
+                        : (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={props.onArchive}>보관<DropdownMenuShortcut>A</DropdownMenuShortcut></DropdownMenuItem>
+                                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>삭제<DropdownMenuShortcut>D</DropdownMenuShortcut></DropdownMenuItem>
+                            </>
+                        )}
                 </DropdownMenuContent>
             </DropdownMenu>
             {props.note === undefined ? null : <span className="shrink-0 text-[length:var(--ui-text-xs)] text-muted-foreground">{props.note}</span>}

@@ -308,8 +308,9 @@ export function RunningIndicator({ since, activity, turnTokens }: { readonly sin
  *
  * ⚠ 제거 단추는 실물 사진에 없어서 그 줄에 마우스를 올리거나 키보드로 닿을 때만 보인다.
  * ⚠ 「대기 중」은 화면에 보이지 않고 화면 읽기 프로그램에만 읽힌다. 흐린 말풍선이 그 상태를 보인다.
+ * ⚠ 손잡이(`controls`)를 주지 않으면(다른 사람이 만든 프로젝트의 세션, 2026-11-18) 「지금 보내기」와 제거 단추를 세우지 않는다.
  */
-export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: QueuedMessage; readonly onSendNow: () => void; readonly onRemove: () => void })
+export function QueuedTurn({ queued, controls }: { readonly queued: QueuedMessage; readonly controls?: { readonly onSendNow: () => void; readonly onRemove: () => void } })
 {
     return (
         <div data-slot="queued" className="group flex flex-col items-end gap-1">
@@ -319,17 +320,26 @@ export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: Q
             <Bubble variant="default" className="max-w-[80%] opacity-70"><BubbleContent className="whitespace-pre-wrap">{queued.text}</BubbleContent></Bubble>
             <div className="flex items-center gap-1 text-[length:var(--ui-text-xs)]">
                 <span className="sr-only">대기 중</span>
-                <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="대기열에서 제거"
-                    className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
-                    onClick={onRemove}
-                >
-                    <X aria-hidden />
-                </Button>
-                <Button variant="link" size="xs" className="h-auto px-0 text-muted-foreground hover:text-foreground" onClick={onSendNow}>지금 보내기</Button>
+                {controls === undefined ? null : <QueueControls {...controls} />}
             </div>
         </div>
+    );
+}
+
+function QueueControls({ onSendNow, onRemove }: { readonly onSendNow: () => void; readonly onRemove: () => void })
+{
+    return (
+        <>
+            <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="대기열에서 제거"
+                className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                onClick={onRemove}
+            >
+                <X aria-hidden />
+            </Button>
+            <Button variant="link" size="xs" className="h-auto px-0 text-muted-foreground hover:text-foreground" onClick={onSendNow}>지금 보내기</Button>
+        </>
     );
 }

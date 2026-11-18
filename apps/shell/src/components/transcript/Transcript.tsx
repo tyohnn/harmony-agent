@@ -178,7 +178,7 @@ export function Transcript({ view, runningSince, background, actions, viewer, vi
                                 : null}
                             {view.queue.map((queued) => (
                                 <MessageScrollerItem key={queued.queueId} messageId={queued.queueId}>
-                                    <QueuedTurn queued={queued} onSendNow={() => actions.sendNow(queued.queueId)} onRemove={() => actions.removeQueued(queued.queueId)} />
+                                    <QueuedTurn queued={queued} {...(viewOnly ? {} : { controls: { onSendNow: () => actions.sendNow(queued.queueId), onRemove: () => actions.removeQueued(queued.queueId) } })} />
                                 </MessageScrollerItem>
                             ))}
                         </MessageScrollerContent>
