@@ -109,8 +109,7 @@ export interface DeploymentSpec
     readonly agentVersion?: number;
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
-    readonly schedule?: Instance["schedule"];
-    /** 웹훅이 오면 새 세션을 열지(기본), 마지막 세션에 이어 말할지 */
+    /** 앱 이벤트가 오면 새 세션을 열지(기본), 마지막 세션에 이어 말할지. 일정 · 웹훅은 프로젝트의 트리거다(2026-11-18) */
     readonly hookTarget?: HookTarget;
     /** 배포가 가리킬 환경. 선택하지 않으면 조직의 기본 환경이다 */
     readonly environmentId?: string;
@@ -118,7 +117,7 @@ export interface DeploymentSpec
 
 /**
  * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 DB 에 적은 뒤 그 배포의 컴퓨터를 세운다.
- * 없거나 보관한 정의 · 운영이 관리하는 정의나 없는 버전을 선택하거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 선택하면 `undefined` 다.
+ * 없거나 보관한 정의 · 운영이 관리하는 정의나 없는 버전을 선택하거나, 없거나 보관한 환경을 선택하면 `undefined` 다.
  */
 export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<Instance | undefined> =>
 {
@@ -127,7 +126,7 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     const environment = await chooseEnvironment(spec.environmentId, config);
 
     // ⚠ 운영이 관리하는 정의(하모니)는 조직마다 배포 하나다. 더 고용하지 않는다(`harmony.ts`)
-    if (agent === undefined || agent.archived || isManaged(agent.config) || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || (spec.schedule !== undefined && !validSchedule(spec.schedule)) || environment.kind !== "usable")
+    if (agent === undefined || agent.archived || isManaged(agent.config) || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || environment.kind !== "usable")
     {
         return undefined;
     }
@@ -153,7 +152,6 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
         ...(spec.agentVersion === undefined ? {} : { agentVersion: spec.agentVersion }),
         ...(spec.initialMessage === undefined || spec.initialMessage.trim() === "" ? {} : { initialMessage: spec.initialMessage.trim() }),
         ...(spec.budgetUsd === undefined ? {} : { budgetUsd: spec.budgetUsd }),
-        ...(spec.schedule === undefined ? {} : { schedule: spec.schedule }),
         ...(spec.hookTarget === undefined ? {} : { hookTarget: spec.hookTarget }),
     });
 

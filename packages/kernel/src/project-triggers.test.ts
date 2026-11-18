@@ -6,7 +6,7 @@ import { channelFeed } from "./channels";
 import { ensureTenant, systemKernel, type KernelConfig } from "./config";
 import { signHook } from "./hooks";
 import { whenIdle } from "./idle";
-import { createAgent, hire, updateAgent } from "./instances";
+import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { changeProjectTrigger, projectTriggers, projectTriggerSecret, receiveProjectHook, tickProjectTriggers } from "./project-triggers";
 import { inviteToProject, removeFromProject } from "./projects";
 import { projectInLedger } from "./testing/fixtures";
@@ -155,6 +155,20 @@ describe("프로젝트의 트리거", () =>
         expect(await receiveProjectHook(id, request, system, NOW)).toEqual({ kind: "duplicate" });
         await Promise.all(results.map((each) => (each.kind === "ran" ? whenIdle(each.sessionId) : undefined)));
         expect((await config.store.listSessions(config.tenantId, { instanceId })).filter((session) => session.projectId === projectId)).toHaveLength(1);
+    });
+
+    it("보관한 에이전트의 줄은 서명이 맞아도 실행하지 않는다", async () =>
+    {
+        const { agentId, instanceId } = await deployed("보관할 이", [{ kind: "webhook", message: PR }]);
+
+        await inviteToProject(projectId, { type: "instance", instanceId }, config, HIRED);
+
+        const [row] = await rowsOf(instanceId);
+        const request = await signed(row?.id ?? "", "msg_archived", "{}");
+
+        await archiveAgent(agentId, config, NOW);
+
+        expect(await receiveProjectHook(row?.id ?? "", request, system, NOW)).toEqual({ kind: "inactive" });
     });
 
     it("프로젝트의 일정은 켜진 줄만 그 시각에 한 번 실행하고, 고친 일정을 읽지 못하면 고칠 곳을 알린다", async () =>

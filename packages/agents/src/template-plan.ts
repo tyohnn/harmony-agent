@@ -1,6 +1,5 @@
 import type { AgentConfig } from "./definition";
 import { canWrite, type Roster } from "./drive";
-import type { Instance } from "./store";
 import type { Member, Team } from "./team";
 import { purposeVerdict } from "./channel-purpose";
 import { purposeOverLimit, validateTemplate, type SkeletonFile, type Template, type TemplateIssue, type TemplateSchedule } from "./template";
@@ -57,7 +56,6 @@ export interface PlannedMember
         readonly name: string;
         readonly initialMessage?: string;
         readonly budgetUsd?: number;
-        readonly schedule?: NonNullable<Instance["schedule"]>;
     };
 }
 
@@ -218,7 +216,6 @@ export const planInjection = (template: Template, input: InjectionInput): Inject
             definitionVersion: member.definitionVersion,
             deployment: {
                 name: member.role,
-                ...(schedule === undefined ? {} : { schedule: { type: "cron", expression: schedule.expression, timezone: schedule.timezone } }),
                 ...(initialMessage === undefined ? {} : { initialMessage }),
                 ...(member.budgetUsd === undefined ? {} : { budgetUsd: member.budgetUsd }),
             },

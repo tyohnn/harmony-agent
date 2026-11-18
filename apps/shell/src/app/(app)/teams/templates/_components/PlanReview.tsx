@@ -58,7 +58,7 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
                             <TableHead>역할</TableHead>
                             <TableHead>정의</TableHead>
                             <TableHead>모델</TableHead>
-                            <TableHead>일정</TableHead>
+                            <TableHead>첫 메시지</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -68,7 +68,7 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
                                 <TableCell>{member.name}</TableCell>
                                 <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{member.model}</TableCell>
                                 <TableCell className="text-[length:var(--ui-text-sm)] whitespace-normal text-muted-foreground">
-                                    {member.schedule === undefined ? (member.initialMessage === undefined ? "없음" : "지금 실행할 때 첫 메시지") : <span className="font-mono">{`${member.schedule.expression} · ${member.schedule.timezone}`}</span>}
+                                    {member.initialMessage === undefined ? "없음" : "지금 실행할 때 첫 메시지"}
                                 </TableCell>
                             </TableRow>
                         ))}

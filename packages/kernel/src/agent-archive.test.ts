@@ -10,7 +10,7 @@ import { localConfig, type KernelConfig } from "./config";
 import { archiveAgent, createAgent, hire, listAgents, listInstances, updateAgent } from "./instances";
 import { forgetSessions } from "./registry";
 import { startInstanceSession } from "./turns";
-import { deploymentRuns, runDeployment, setDeploymentStatus, tick } from "./wake";
+import { deploymentRuns, runDeployment, setDeploymentStatus } from "./wake";
 
 /**
  * 에이전트(정의)의 보관(2026-11-08). 보관한 정의는 읽기만 한다: 고치지 못하고, 새 배포를 고용하지 못하며, 그 정의의 배포는 새 세션을 열지 못한다.
@@ -23,7 +23,6 @@ const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env
 
 const HIRED = new Date("2026-11-04T00:00:00.000Z");
 const NINE = new Date("2026-11-05T00:00:12.000Z");
-const SCHEDULE = { type: "cron", expression: "0 9 * * *", timezone: "Asia/Seoul" } as const;
 
 beforeAll(() =>
 {
@@ -66,7 +65,7 @@ afterAll(() =>
 const deployed = async (): Promise<{ readonly agentId: string; readonly deploymentId: string }> =>
 {
     const agent = await createAgent(blankConfig("정리"), config, HIRED);
-    const deployment = await hire(agent.id, { name: "아침 정리", initialMessage: "오늘 할 일을 정리해 줘", schedule: SCHEDULE }, config, HIRED);
+    const deployment = await hire(agent.id, { name: "아침 정리", initialMessage: "오늘 할 일을 정리해 줘" }, config, HIRED);
 
     return { agentId: agent.id, deploymentId: deployment?.id ?? "" };
 };
@@ -122,17 +121,5 @@ describe("에이전트 보관", () =>
         expect(await runDeployment(deploymentId, config, NINE)).toBeUndefined();
         expect(await deploymentRuns(deploymentId, config)).toMatchObject([{ trigger: "manual", status: "failed", error: { type: "agent_archived_error" } }]);
         expect(await config.store.getInstance(config.tenantId, deploymentId)).toMatchObject({ status: "active" });
-    });
-
-    it("보관한 정의의 배포를 일정이 실행하면 실패한 실행을 남기고 그 오류를 이유로 배포가 멈춘다", async () =>
-    {
-        const { agentId, deploymentId } = await deployed();
-
-        await archiveAgent(agentId, config, HIRED);
-
-        const [run] = (await tick(config, NINE)).filter((item) => item.deploymentId === deploymentId);
-
-        expect(run).toMatchObject({ trigger: "schedule", status: "failed", error: { type: "agent_archived_error" } });
-        expect(await config.store.getInstance(config.tenantId, deploymentId)).toMatchObject({ status: "paused", pausedReason: { type: "error", error: { type: "agent_archived_error" } } });
     });
 });

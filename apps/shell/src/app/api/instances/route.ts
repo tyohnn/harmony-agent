@@ -34,7 +34,6 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
                 status: instance.status,
                 ...(isHarmony(agent.config) ? { harmony: true } : {}),
                 hiredAt: instance.hiredAt,
-                ...(instance.schedule === undefined ? {} : { schedule: instance.schedule }),
                 model: modelById(agent.config.model.id)?.key ?? agent.config.model.id,
                 ...(agent.config.model.effort === undefined ? {} : { effort: agent.config.model.effort }),
                 ...(agent.config.permission_mode === undefined ? {} : { mode: agent.config.permission_mode }),

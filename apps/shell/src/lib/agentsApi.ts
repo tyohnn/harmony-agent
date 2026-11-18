@@ -22,7 +22,6 @@ export const InstanceRow = Schema.Struct({
     agentVersion: Schema.optionalKey(Schema.Number),
     initialMessage: Schema.optionalKey(Schema.String),
     budgetUsd: Schema.optionalKey(Schema.Number),
-    schedule: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("cron"), expression: Schema.String, timezone: Schema.String })),
     status: Schema.Literals(["active", "paused", "archived"]),
     pausedReason: Schema.optionalKey(Schema.Union([
         Schema.Struct({ type: Schema.Literal("manual") }),
@@ -69,7 +68,6 @@ export const InstanceChoice = Schema.Struct({
     version: Schema.Number,
     status: Schema.Literals(["active", "paused", "archived"]),
     hiredAt: Schema.optionalKey(Schema.String),
-    schedule: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("cron"), expression: Schema.String, timezone: Schema.String })),
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
     mode: Schema.optionalKey(Schema.String),
@@ -123,7 +121,6 @@ export interface DeploymentDraft
     readonly agentVersion?: number;
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
-    readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
     readonly hookTarget?: DeploymentRow["hookTarget"];
     readonly environmentId?: string;
 }

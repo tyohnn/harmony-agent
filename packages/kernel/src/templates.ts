@@ -145,7 +145,10 @@ export const exportTeam = async (teamId: string, config: KernelConfig): Promise<
     }));
 
     const members: Array<TemplateMember> = [];
-    const schedules: Array<TemplateSchedule> = [];
+    // ⚠ 배포는 더 일정을 들지 않는다(2026-11-18, 일정은 프로젝트의 트리거). 팀 일정은 그 팀이 실행되는 템플릿에 적힌 것을 그대로 옮긴다
+    const keyed = new Set(pinned.flat().map(({ deployment }) => keys.get(deployment.id) ?? deployment.name));
+    const schedules: ReadonlyArray<TemplateSchedule> = (link?.content.schedules ?? []).filter((schedule) => keyed.has(schedule.member));
+    const scheduled = new Set(schedules.map((schedule) => schedule.member));
 
     for (const { deployment, version } of pinned.flat())
     {
@@ -156,14 +159,9 @@ export const exportTeam = async (teamId: string, config: KernelConfig): Promise<
             role: deployment.name,
             agent: version.config,
             definitionVersion: version.version,
-            ...(deployment.schedule === undefined && deployment.initialMessage !== undefined ? { initialMessage: deployment.initialMessage } : {}),
+            ...(!scheduled.has(key) && deployment.initialMessage !== undefined ? { initialMessage: deployment.initialMessage } : {}),
             ...(deployment.budgetUsd === undefined ? {} : { budgetUsd: deployment.budgetUsd }),
         });
-
-        if (deployment.schedule !== undefined)
-        {
-            schedules.push({ member: key, expression: deployment.schedule.expression, timezone: deployment.schedule.timezone, message: deployment.initialMessage ?? "" });
-        }
     }
 
     const lead = team.leadInstanceId === undefined ? undefined : keys.get(team.leadInstanceId);

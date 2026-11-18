@@ -15,14 +15,12 @@ export interface Instance
     readonly initialMessage?: string;
     /** 한 세션의 예산(달러). 넘으면 세션을 멈춘다 */
     readonly budgetUsd?: number;
-    /** 일정 실행. IANA 시간대의 벽시계로 맞춘다(`cron.ts`) */
-    readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
     /** 처음에는 활성이다. 멈추면 일정과 웹훅이 실행하지 않고, 보관하면 더 바꾸지 못한다 */
     readonly status: DeploymentStatus;
     readonly pausedReason?: PausedReason;
     /** 상태를 마지막으로 바꾼 때. 되살린 뒤에는 그다음 예약 시각부터 실행된다 */
     readonly statusChangedAt?: string;
-    /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 */
+    /** 앱 이벤트가 오면 새 세션을 열지, 마지막 세션에 이어 말할지(배포의 들어오는 웹훅은 2026-11-18 에 프로젝트의 트리거로 옮겼다) */
     readonly hookTarget: HookTarget;
     readonly name: string;
     /**
@@ -50,7 +48,7 @@ export interface InstancePatch
 }
 
 /**
- * Store 포트 가운데 배포(인스턴스)와 그 실행 · 들어오는 웹훅의 비밀. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 배포(인스턴스)와 그 실행. `Store` 가 이 포트를 함께 든다. 일정과 들어오는 웹훅은 프로젝트의 트리거다(`store-project-triggers.ts`).
  */
 export interface DeploymentStore
 {
@@ -70,7 +68,4 @@ export interface DeploymentStore
     settleRun(tenantId: string, id: string, outcome: RunOutcome, now: string): Promise<DeploymentRun | undefined>;
     /** 한 배포의 실행 기록. 최근 것이 앞이다 */
     listRuns(tenantId: string, deploymentId: string, limit?: number): Promise<ReadonlyArray<DeploymentRun>>;
-    /** 배포의 들어오는 웹훅 비밀을 정한다. 있으면 덮는다 */
-    setHookSecret(tenantId: string, deploymentId: string, secret: string, now: string): Promise<boolean>;
-    getHookSecret(tenantId: string, deploymentId: string): Promise<string | undefined>;
 }

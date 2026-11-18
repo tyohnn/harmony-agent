@@ -16,7 +16,7 @@ import { inviteToProject, openProject } from "./projects";
 import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, memberRemovals, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
-import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
+import { runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
 import { subscribeAppEvents } from "./app-events";
 
 /**
@@ -262,13 +262,11 @@ describe("「전체」 팀의 하모니", () =>
 
 describe("조직은 하모니를 실행하는 길을 열지 못한다", () =>
 {
-    it("하모니의 웹훅 비밀 · 앱 이벤트 구독을 거절하고, 초기 메시지가 없어 지금 실행도 서지 않는다", async () =>
+    it("하모니의 앱 이벤트 구독을 거절하고, 초기 메시지가 없어 지금 실행도 서지 않는다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
 
-        expect(await hookSecret(id, { rotate: false }, config, NOW)).toBe("managed");
-        expect(await config.store.getHookSecret(config.tenantId, id)).toBeUndefined();
         expect(await subscribeAppEvents("sample-todo", id, ["card.added"], config, NOW)).toEqual({ ok: false, reason: "managed" });
         expect(await runDeployment(id, config, NOW)).toBeUndefined();
     });

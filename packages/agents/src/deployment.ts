@@ -1,6 +1,6 @@
 import type { AppEventSource, AppScheduleSource } from "@os-playground/apps";
 
-import { latestRunIn, parseCron, validTimezone, type Schedule } from "./cron";
+import { parseCron, validTimezone, type Schedule } from "./cron";
 
 /**
  * 배포의 실행하기(8단계). Managed Agents 의 예약 배포를 따른다.
@@ -14,7 +14,7 @@ import { latestRunIn, parseCron, validTimezone, type Schedule } from "./cron";
  * ⚠ **웹훅으로 실행하기는 우리가 더했다.** Managed Agents 에는 들어오는 웹훅이 없다. 「앱이 먼저 실행하기」를 시연하려는 것이라
  *    일정과 같이 사람이 호출하지 않은 실행하기로 다룬다: 활성일 때만 실행하고, 실행 이벤트를 밖으로 알린다.
  * ⚠ **멈춰도 수동 실행은 된다**(Managed Agents 와 같다). 멈춤은 사람이 호출하지 않은 실행하기(일정 · 웹훅)만 막는다.
- * ⚠ 지난 실행을 몰아서 실행하지 않는다. 실행하는 쪽이 늦으면 유예 안의 마지막 시각 하나만 실행되고, 되살린 뒤에는 그다음 시각부터 실행된다.
+ * ⚠ **일정과 들어오는 웹훅은 프로젝트의 트리거로 옮겼다**(2026-11-18, `project-trigger.ts`). 배포의 실행은 「지금 실행」과 앱 이벤트 · 앱이 청한 재실행만 남는다.
  */
 export type DeploymentStatus = "active" | "paused" | "archived";
 
@@ -94,32 +94,6 @@ export const acceptsTrigger = (status: DeploymentStatus, trigger: RunTrigger): b
     trigger === "manual" ? status !== "archived" : status === "active";
 
 export const validSchedule = (schedule: Schedule): boolean => parseCron(schedule.expression) !== undefined && validTimezone(schedule.timezone);
-
-export interface Scheduled
-{
-    readonly status: DeploymentStatus;
-    readonly schedule?: Schedule & { readonly type: "cron" };
-    readonly hiredAt: string;
-    readonly statusChangedAt?: string;
-}
-
-/**
- * 지금 실행될 예약 시각. `(앞 끝, now]` 안의 마지막 시각이고, 앞 끝은 고용한 때 · 상태를 바꾼 때 · `now - graceMs` 가운데 늦은 것이다.
- *
- * ⚠ 유예는 실행하는 쪽의 간격보다 넉넉히 둔다. 30초마다 실행하면 한 번쯤 늦어도 그 시각을 놓치지 않게 90초쯤 둔다. 같은 시각을 두 번 선택하는
- *    것은 DB 가 막는다(같은 배포의 같은 예약 시각은 한 번만 실행으로 잡힌다).
- */
-export const dueAt = (deployment: Scheduled, now: Date, graceMs: number): Date | undefined =>
-{
-    if (deployment.status !== "active" || deployment.schedule === undefined)
-    {
-        return undefined;
-    }
-
-    const from = Math.max(Date.parse(deployment.hiredAt), Date.parse(deployment.statusChangedAt ?? deployment.hiredAt), now.getTime() - graceMs);
-
-    return latestRunIn(deployment.schedule, new Date(from), now);
-};
 
 /** 웹훅으로 깬 세션에 보낼 말. 본문의 `message` 가 먼저이고, 없으면 배포의 초기 메시지다. 둘 다 없으면 `undefined` */
 export const hookMessage = (initialMessage: string | undefined, payload: unknown): string | undefined =>

@@ -82,8 +82,6 @@ export interface LedgerState
     driveShares: Record<string, StoredDriveShare>;
     /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
     runs: Array<DeploymentRun>;
-    /** 배포 번호마다 들어오는 웹훅의 비밀 */
-    hookSecrets: Record<string, { readonly tenantId: string; readonly secret: string; readonly createdAt: string }>;
     /** 번호마다 프로젝트의 트리거(2026-11-18) */
     projectTriggers: Record<string, ProjectTrigger>;
     /** 트리거 번호마다 들어오는 웹훅의 비밀 */
@@ -223,7 +221,6 @@ export const emptyLedger = (): LedgerState => ({
     driveLog: {},
     driveShares: {},
     runs: [],
-    hookSecrets: {},
     projectTriggers: {},
     triggerSecrets: {},
     triggerRuns: [],

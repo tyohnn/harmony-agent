@@ -76,7 +76,6 @@ export const planView = (plan: Extract<InjectionPlan, { kind: "planned" }>, name
         name: member.definition.name,
         model: member.definition.model.id,
         lead: member.key === plan.lead,
-        ...(member.deployment.schedule === undefined ? {} : { schedule: { expression: member.deployment.schedule.expression, timezone: member.deployment.schedule.timezone } }),
         ...(member.deployment.initialMessage === undefined ? {} : { initialMessage: member.deployment.initialMessage }),
     })),
     approvers: plan.approvers.map((approver) => ({ ...approver, name: names.get(approver.userId) ?? "사람" })),

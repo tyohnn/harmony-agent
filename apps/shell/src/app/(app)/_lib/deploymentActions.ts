@@ -10,7 +10,6 @@ import { POST as computerPost } from "@/app/api/deployments/[id]/computer/route"
 import { POST as pausePost } from "@/app/api/deployments/[id]/pause/route";
 import { PATCH as deploymentPatch } from "@/app/api/deployments/[id]/route";
 import { POST as runPost } from "@/app/api/deployments/[id]/run/route";
-import { POST as secretPost } from "@/app/api/deployments/[id]/secret/route";
 import { POST as unpausePost } from "@/app/api/deployments/[id]/unpause/route";
 import { InstanceRow, type DeploymentDraft, type DeploymentRow } from "@/lib/agentsApi";
 import { ComputerView } from "@/lib/environmentsApi";
@@ -78,18 +77,10 @@ export async function runDeploymentAction(deploymentId: string): Promise<Sent<ty
     return readRoute(Created, runPost, paths.runDeploymentApi(deploymentId), { method: "POST", params: { id: deploymentId } });
 }
 
-/** 웹훅이 오면 할 일(새 세션 · 마지막 세션 잇기)을 바꾼다 */
+/** 앱 이벤트가 오면 할 일(새 세션 · 마지막 세션 잇기)을 바꾼다 */
 export async function setHookTargetAction(deploymentId: string, hookTarget: string): Promise<Sent<DeploymentRow>>
 {
     return done(await readRoute(InstanceRow, deploymentPatch, paths.deploymentApi(deploymentId), { method: "PATCH", params: { id: deploymentId }, body: { hookTarget } }));
-}
-
-const Secret = Schema.Struct({ secret: Schema.String });
-
-/** 배포의 웹훅 비밀. 없으면 이때 만들고, `rotate` 면 새로 만든다. 화면에 보이기만 하고 서버 화면은 바뀌지 않아 다시 그리지 않는다 */
-export async function deploymentSecretAction(deploymentId: string, rotate: boolean): Promise<Sent<typeof Secret.Type>>
-{
-    return readRoute(Secret, secretPost, paths.deploymentSecretApi(deploymentId), { method: "POST", params: { id: deploymentId }, body: { rotate } });
 }
 
 /** 앱의 이벤트를 선택해 이 배포가 구독하거나 구독을 바꾼다 */

@@ -38,7 +38,7 @@ export {
 } from "./sessions";
 export { agentVersions, archiveAgent, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
-export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
+export { deploymentRuns, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
 export type { Compiler, CompileOutcome } from "./memory-compiler";
@@ -51,7 +51,7 @@ export { computerView, installComputerHost, localComputers, startComputer, stopC
 export type { ComputerHost, ComputerRequest, ComputerStartOptions, ComputerView } from "./computers";
 export { completeThread, recordThreadTurn } from "./channel-wake";
 export { channelSession, noteToChannel, sendToChannel, WAKE_TEXT } from "./channel-session";
-export type { EventResult, HookResult, StatusResult, WakeEvent } from "./sessions";
+export type { EventResult, StatusResult, WakeEvent } from "./sessions";
 export type { HookHeaders, HookVerdict } from "./hooks";
 export { signHook } from "./hooks";
 export { onDeploymentEvent } from "./outbound";

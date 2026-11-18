@@ -191,9 +191,7 @@ export const paths = {
     /** 배포의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
     deploymentStatusApi: (id: string, action: "pause" | "unpause" | "archive"): string => `/api/deployments/${enc(id)}/${action}`,
     deploymentRunsApi: (id: string): string => `/api/deployments/${enc(id)}/runs`,
-    deploymentSecretApi: (id: string): string => `/api/deployments/${enc(id)}/secret`,
     /** 배포를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
-    deploymentHooksApi: (id: string): string => `/api/deployments/${enc(id)}/hooks`,
     /** 배포를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포의 구독 */
     deploymentAppEventsApi: (id: string): string => `/api/deployments/${enc(id)}/app-events`,
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */

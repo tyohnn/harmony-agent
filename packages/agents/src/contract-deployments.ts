@@ -103,33 +103,15 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.listRuns(A, deployment.id)).toHaveLength(2);
     });
 
-    it("다른 테넌트의 배포에는 실행을 잡지 못하고, 그 기록과 웹훅 비밀도 읽거나 바꾸지 못한다", async () =>
+    it("다른 테넌트의 배포에는 실행을 잡지 못하고, 그 기록도 읽거나 바꾸지 못한다", async () =>
     {
         const store = await ready();
         const deployment = await hireOne(store, A);
         const run = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "manual", startedAt: "2026-11-05T01:00:00.000Z" });
 
-        await store.setHookSecret(A, deployment.id, "whsec_mine", "2026-11-05T01:00:00.000Z");
-
         expect(await store.startRun(B, { id: id(), deploymentId: deployment.id, trigger: "manual", startedAt: "2026-11-05T01:00:00.000Z" })).toBeUndefined();
         expect(await store.listRuns(B, deployment.id)).toEqual([]);
         expect(await store.settleRun(B, run?.id ?? "", { error: { type: "x", message: "남의 것" } }, "2026-11-05T01:00:01.000Z")).toBeUndefined();
-        expect(await store.setHookSecret(B, deployment.id, "whsec_theirs", "2026-11-05T01:00:00.000Z")).toBe(false);
-        expect(await store.getHookSecret(B, deployment.id)).toBeUndefined();
-        expect(await store.getHookSecret(A, deployment.id)).toBe("whsec_mine");
-    });
-
-    it("웹훅 비밀은 처음에 없고, 정하면 그 배포에서 읽히며, 다시 정하면 앞의 것을 덮는다", async () =>
-    {
-        const store = await ready();
-        const deployment = await hireOne(store, A);
-        const other = await hireOne(store, A, "다른 배포");
-
-        expect(await store.getHookSecret(A, deployment.id)).toBeUndefined();
-        expect(await store.setHookSecret(A, deployment.id, "whsec_first", "2026-11-05T01:00:00.000Z")).toBe(true);
-        expect(await store.setHookSecret(A, deployment.id, "whsec_second", "2026-11-05T02:00:00.000Z")).toBe(true);
-        expect(await store.getHookSecret(A, deployment.id)).toBe("whsec_second");
-        expect(await store.getHookSecret(A, other.id)).toBeUndefined();
     });
 
     it("세션을 삭제하면 실행 기록은 남고 세션 번호만 빠진다", async () =>

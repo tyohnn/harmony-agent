@@ -64,7 +64,7 @@ const buildAuthorTeam = async (): Promise<void> =>
         const deployment = await hire(agent.id, {
             name: member.role,
             agentVersion: 1,
-            ...(schedule === undefined ? {} : { initialMessage: schedule.message, schedule: { type: "cron", expression: schedule.expression, timezone: schedule.timezone } }),
+            ...(schedule === undefined ? {} : { initialMessage: schedule.message }),
             ...(member.budgetUsd === undefined ? {} : { budgetUsd: member.budgetUsd }),
         }, a, NOW);
 
@@ -125,7 +125,12 @@ beforeAll(async () =>
     draft = await exportTeam(world.authorTeam, a) ?? SEO_GEO_TEAM;
     const project = { ...SEO_GEO_TEAM.project, schedules: SEO_GEO_TEAM.project.schedules.map((schedule) => ({ ...schedule, member: roleOf(schedule.member) })) };
 
-    saved = await saveTemplate({ ...draft, apps: SEO_GEO_TEAM.apps, approvals: SEO_GEO_TEAM.approvals, project, variables: SEO_GEO_TEAM.variables }, {}, a, NOW);
+    // ⚠ 배포는 더 일정을 들지 않아(2026-11-18) 뽑은 초안에 팀 일정이 없다. 저장할 때 팀 일정을 더하고, 일정이 있는 팀원의 첫 메시지는 일정의 말로 옮긴다
+    const schedules = SEO_GEO_TEAM.schedules.map((schedule) => ({ ...schedule, member: roleOf(schedule.member) }));
+    const scheduled = new Set(schedules.map((schedule) => schedule.member));
+    const members = draft.members.map(({ initialMessage, ...member }) => (scheduled.has(member.key) || initialMessage === undefined ? member : { ...member, initialMessage }));
+
+    saved = await saveTemplate({ ...draft, members, schedules, apps: SEO_GEO_TEAM.apps, approvals: SEO_GEO_TEAM.approvals, project, variables: SEO_GEO_TEAM.variables }, {}, a, NOW);
     world.templateId = saved.kind === "saved" ? saved.template.id : "";
     world.before = await census(a);
     injected = await injectTemplate({ templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER }, a, NOW);
@@ -156,13 +161,14 @@ const teamB = (): string => (injected.kind === "injected" ? injected.team.id : "
 
 describe("팀 뽑기와 저장", () =>
 {
-    it("팀을 뽑으면 팀원의 정의는 배포가 고정한 버전으로, 팀장 · 일정과 첫 메시지 · 지금 팀 공간의 파일은 그대로 담기고, 기억 · 프로젝트 파일은 담기지 않는다", () =>
+    it("팀을 뽑으면 팀원의 정의는 배포가 고정한 버전으로, 팀장 · 첫 메시지 · 지금 팀 공간의 파일은 그대로 담기고, 기억 · 프로젝트 파일과 배포에 없는 일정은 담기지 않는다", () =>
     {
         expect(draft.members.map((member) => [member.key, member.definitionVersion])).toEqual(SEO_GEO_TEAM.members.map((member) => [member.role, 1]));
         expect(draft.members[2]?.agent).toEqual(SEO_GEO_TEAM.members[2]?.agent);
         expect(draft).toMatchObject({ name: "콘텐츠 팀", lead: "콘텐츠 기획자", apps: [], approvals: [], variables: [], project: { folders: [], files: [], schedules: [] } });
         expect(draft.members[4]).toMatchObject({ role: "발행 담당", budgetUsd: 2 });
-        expect(draft.schedules).toEqual(SEO_GEO_TEAM.schedules.map((schedule) => ({ ...schedule, member: roleOf(schedule.member) })));
+        expect(draft.schedules).toEqual([]);
+        expect(draft.members.find((member) => member.role === "키워드 리서처")?.initialMessage).toBe(SEO_GEO_TEAM.schedules[0]?.message);
         expect(draft.space).toEqual(SEO_GEO_TEAM.space);
         expect(JSON.stringify(draft)).not.toMatch(/독자는 30대 직장인이다|가을 원고 초안|배포한 뒤에 고친 프롬프트/);
     });
@@ -204,15 +210,14 @@ describe("다른 조직에 넣기", () =>
         );
     });
 
-    it("팀 일정은 넣은 조직의 배포에 활성으로 걸려 그 시각에 실행하고, 배포는 새 정의의 1 버전을 고정한다", async () =>
+    it("팀 일정의 말은 넣은 조직의 배포에 첫 메시지로 들어가고 배포에 일정은 걸지 않으며, 배포는 새 정의의 1 버전을 고정한다", async () =>
     {
         const deployments = await b.store.listInstances(B);
         const researcher = deployments.find((deployment) => deployment.name === "키워드 리서처");
-        const mondayNine = new Date("2026-11-09T00:00:30.000Z");
 
-        expect(researcher).toMatchObject({ status: "active", agentVersion: 1, schedule: { type: "cron", expression: "0 9 * * 1", timezone: "Asia/Seoul" }, initialMessage: "이번 주 다라 커피 키워드 후보 스무 개를 찾아 팀 공간에 정리해 주세요." });
-        expect(deployments.filter((deployment) => deployment.schedule !== undefined).map((deployment) => deployment.name)).toEqual(["키워드 리서처", "콘텐츠 기획자", "성과 분석가"]);
-        expect((await tick(b, mondayNine)).map((run) => [run.deploymentId, run.trigger, run.status])).toEqual([[researcher?.id, "schedule", "succeeded"]]);
+        expect(researcher).toMatchObject({ status: "active", agentVersion: 1, initialMessage: "이번 주 다라 커피 키워드 후보 스무 개를 찾아 팀 공간에 정리해 주세요." });
+        expect(researcher).not.toHaveProperty("schedule");
+        expect(await tick(b, new Date("2026-11-09T00:00:30.000Z"))).toEqual([]);
     });
 
     it("넣은 조직의 팀 공간에는 채운 값으로 템플릿 파일이 서고, 넣은 사람이 첫 버전을 쓴 것으로 남는다", async () =>
@@ -390,7 +395,6 @@ describe("템플릿으로 프로젝트 열기", () =>
         const analyst = (await b.store.listInstances(B)).find((deployment) => deployment.name === "성과 분석가");
 
         expect(opened).toMatchObject({ kind: "opened", schedules: [{ instanceId: analyst?.id, expression: "0 18 * * 5", timezone: "Asia/Seoul", message: "이 프로젝트의 주간 성과를 보고서 폴더에 정리해 주세요." }] });
-        expect(analyst?.schedule).toEqual({ type: "cron", expression: "0 17 * * 5", timezone: "Asia/Seoul" });
     });
 
     it("템플릿 없이 만든 팀은 템플릿으로 프로젝트를 열지 않고, 그 프로젝트 공간에 쓰지 못하는 사람은 열지 못한다", async () =>

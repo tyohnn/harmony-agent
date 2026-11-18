@@ -4,7 +4,8 @@ import { iso, type Database } from "./postgres-db";
 
 /**
  * Postgres DB 의 배포(인스턴스) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
- * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b) · 들어오는 웹훅의 비밀이 여기 있다.
+ * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b)이 여기 있다.
+ * ⚠ 옛 칸 `instance.schedule` 과 표 `os.deployment_secret` 은 더 읽고 쓰지 않는다(2026-11-18, 일정 · 웹훅은 프로젝트의 트리거). 다음 PR 에서 지운다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 배포가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
@@ -19,7 +20,6 @@ interface InstanceRow
     agent_version: number | null;
     initial_message: string | null;
     budget_usd: string | null;
-    schedule: Instance["schedule"] | null;
     name: string;
     home: string;
     memory_store_id: string;
@@ -59,7 +59,6 @@ const toInstance = (row: InstanceRow): Instance => ({
     ...(row.initial_message === null ? {} : { initialMessage: row.initial_message }),
     // ⚠ numeric 은 글로 온다. 돈은 소수 넷째 자리까지 둔다
     ...(row.budget_usd === null ? {} : { budgetUsd: Number(row.budget_usd) }),
-    ...(row.schedule === null ? {} : { schedule: row.schedule }),
     status: row.status,
     ...(row.paused_reason === null ? {} : { pausedReason: row.paused_reason }),
     ...(row.status_changed_at === null ? {} : { statusChangedAt: iso(row.status_changed_at) }),
@@ -82,18 +81,18 @@ const toRun = (row: RunRow): DeploymentRun => ({
     ...(row.settled_at === null ? {} : { settledAt: iso(row.settled_at) }),
 });
 
-type InstanceMethods = "hire" | "getInstance" | "listInstances" | "updateInstance" | "startRun" | "settleRun" | "listRuns" | "setHookSecret" | "getHookSecret";
+type InstanceMethods = "hire" | "getInstance" | "listInstances" | "updateInstance" | "startRun" | "settleRun" | "listRuns";
 
 export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMethods> => ({
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<InstanceRow>(
-            `insert into os.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, schedule, hook_target, environment_id)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+            `insert into os.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, hook_target, environment_id)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
              where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
-               and ($13::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $13 and archived_at is null))
+               and ($12::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $12 and archived_at is null))
              returning *`,
-            [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.schedule === undefined ? null : JSON.stringify(instance.schedule), instance.hookTarget ?? "new_session", instance.environmentId ?? null],
+            [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.hookTarget ?? "new_session", instance.environmentId ?? null],
         );
 
         return row === undefined ? undefined : toInstance(row);
@@ -156,14 +155,4 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     },
     listRuns: async (tenantId, deploymentId, limit) =>
         (await rows<RunRow>("select * from os.deployment_run where tenant_id = $1 and deployment_id = $2 order by started_at desc, seq desc limit $3", [tenantId, deploymentId, limit ?? null])).map(toRun),
-    setHookSecret: async (tenantId, deploymentId, secret, now) =>
-        (await rows<{ deployment_id: string }>(
-            `insert into os.deployment_secret (deployment_id, tenant_id, secret, created_at)
-             select id, tenant_id, $3, $4 from os.instance where tenant_id = $1 and id = $2
-             on conflict (deployment_id) do update set secret = excluded.secret, created_at = excluded.created_at
-             returning deployment_id`,
-            [tenantId, deploymentId, secret, now],
-        )).length > 0,
-    getHookSecret: async (tenantId, deploymentId) =>
-        (await rows<{ secret: string }>("select secret from os.deployment_secret where tenant_id = $1 and deployment_id = $2", [tenantId, deploymentId]))[0]?.secret,
 });

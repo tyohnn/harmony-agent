@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { appWakeEvent } from "@os-playground/apps";
 import type { TurnOptions } from "@os-playground/session";
-import { acceptsTrigger, announcesRun, archiveVerdict, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
+import { acceptsTrigger, announcesRun, archiveVerdict, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { rosterOf, visibleChannel } from "./access";
@@ -12,13 +12,12 @@ import { stopComputer } from "./computers";
 import { isManagedDeployment } from "./managed";
 import type { Upload } from "./attachments";
 import { type KernelConfig } from "./config";
-import { newHookSecret, verifyHook, type HookHeaders, type HookVerdict } from "./hooks";
 import { publish } from "./outbound";
 import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
 
 /**
- * 실행하기(8단계). 사람이 호출하지 않아도 배포가 세션을 연다. 일정(cron)과 들어오는 웹훅 둘이 실행하고, 「지금 실행」도 같은 길을 지난다.
- * 9단계부터는 앱이 청한 재실행도 시계(`tick`)가 웹훅의 길로 실행한다.
+ * 실행하기(8단계). 사람이 호출하지 않아도 배포가 세션을 연다. 앱 이벤트와 앱이 청한 재실행(시계의 `tick`)이 웹훅의 길로 실행하고,
+ * 「지금 실행」도 같은 길을 지난다. 배포의 일정과 들어오는 웹훅은 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts`).
  *
  * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** DB 가 같은 배포의 같은 예약 시각 · 같은 웹훅 이벤트 번호를 한 번만 받으므로, 실행하는
  *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 번 온 웹훅) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
@@ -31,7 +30,6 @@ import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSe
  */
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
-const GRACE_MS = 90_000;
 const INTERVAL_MS = 30_000;
 
 const MISSING_MESSAGE: RunError = { type: "initial_message_missing_error", message: "초기 메시지가 없어 세션을 열지 못했어요. 배포에 초기 메시지를 적어 주세요." };
@@ -193,36 +191,12 @@ const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<Dep
 };
 
 /**
- * 일정이 실행한다. 이 테넌트의 배포 가운데 지금 실행될 예약 시각이 있는 것마다 실행을 잡고 초기 메시지로 세션을 연다. 이번에 잡은 실행을
- * 돌려준다.
+ * 시계가 실행한다. 앱이 청한 재실행 가운데 때가 온 것을 실행하고 이번에 잡은 실행을 돌려준다.
  *
- * ⚠ 실행하는 쪽이 늦어도 유예(90초) 안의 마지막 시각 하나만 실행된다. 지난 실행은 몰아서 실행하지 않는다.
+ * ⚠ 배포의 일정은 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts` 의 `tickProjectTriggers`). 옛 칸 `schedule` 은 읽지 않는다.
  * ⚠ 로그인이 들어오기 전이라 이 창의 테넌트 하나만 본다. 여러 테넌트를 실행할 때는 테넌트마다 호출한다.
  */
-export const tick = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DeploymentRun>> =>
-{
-    const runs: Array<DeploymentRun> = [];
-
-    for (const deployment of await config.store.listInstances(config.tenantId))
-    {
-        const due = dueAt(deployment, now, graceMs);
-        const message = deployment.initialMessage;
-
-        if (due === undefined)
-        {
-            continue;
-        }
-
-        const run = await runOnce(deployment, "schedule", { scheduledAt: due.toISOString() }, async () => (message === undefined ? { error: MISSING_MESSAGE } : openWith(deployment, { text: message }, config)), config, now);
-
-        if (run !== undefined)
-        {
-            runs.push(run);
-        }
-    }
-
-    return [...runs, ...await wakeForApps(config, now)];
-};
+export const tick = async (config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<DeploymentRun>> => wakeForApps(config, now);
 
 /**
  * 앱이 청한 재실행(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포를 실행한다. 실행한 실행을 돌려준다.
@@ -368,59 +342,6 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
     const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, target, config)), config, now);
 
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
-};
-
-export type HookResult = { readonly kind: "rejected"; readonly reason: Exclude<HookVerdict, "ok"> } | Exclude<EventResult, { readonly kind: "missing" }>;
-
-/**
- * 들어오는 웹훅으로 실행한다. Standard Webhooks 서명을 확인한 뒤 `wakeByEvent` 에 넘긴다.
- *
- * ⚠ 없는 배포 · 비밀을 만들지 않은 배포 · 틀린 서명은 모두 같은 거절(`invalid`)로 답한다. 어느 배포가 있는지 밖에서 알 수 없게 한다.
- * ⚠ 같은 `webhook-id` 로 다시 온 요청은 `duplicate` 다. 보낸 쪽이 다시 보내지 않게 창구는 성공으로 답한다.
- */
-export const receiveHook = async (deploymentId: string, request: { readonly headers: HookHeaders; readonly body: string }, config: KernelConfig, now: Date = new Date()): Promise<HookResult> =>
-{
-    const secret = await config.store.getHookSecret(config.tenantId, deploymentId);
-    const verdict = secret === undefined ? "invalid" : verifyHook(secret, request.headers, request.body, now);
-
-    if (verdict !== "ok")
-    {
-        return { kind: "rejected", reason: verdict };
-    }
-
-    const result = await wakeByEvent(deploymentId, { id: request.headers.id ?? "", body: request.body }, config, now);
-
-    return result.kind === "missing" ? { kind: "rejected", reason: "invalid" } : result;
-};
-
-/**
- * 배포의 웹훅 비밀. 없으면 만들고, `rotate` 면 새로 만들어 앞의 것을 덮는다. 없는 배포면 `undefined` 다.
- *
- * ⚠ 비밀은 배포의 칸에 싣지 않는다. 배포 목록을 읽는 화면에 비밀이 흘러가지 않게, 사람이 「보기」를 누를 때만 이 함수로 읽는다.
- */
-export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | "managed" | undefined> =>
-{
-    if ((await config.store.getInstance(config.tenantId, id)) === undefined)
-    {
-        return undefined;
-    }
-
-    // ⚠ 하모니는 조직이 실행하는 길을 열지 못한다(2026-11-08). 비밀이 없으면 들어오는 웹훅은 서명을 확인하지 못해 받지 않는다
-    if (await isManagedDeployment(id, config))
-    {
-        return "managed";
-    }
-
-    const existing = options.rotate ? undefined : await config.store.getHookSecret(config.tenantId, id);
-
-    if (existing !== undefined)
-    {
-        return existing;
-    }
-
-    const secret = newHookSecret();
-
-    return (await config.store.setHookSecret(config.tenantId, id, secret, now.toISOString())) ? secret : undefined;
 };
 
 /** 배포의 실행 기록. 최근 것이 앞이다 */

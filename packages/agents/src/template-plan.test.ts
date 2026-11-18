@@ -35,12 +35,12 @@ describe("템플릿을 넣을 계획", () =>
         expect(plan.kind === "planned" ? plan.members[0]?.definition.system : "").toContain("가나 커피의 키워드 리서처");
     });
 
-    it("팀 일정은 그 팀원의 배포에 일정과 첫 메시지로 들어가고, 일정이 없는 팀원의 배포에는 일정이 없다", () =>
+    it("팀 일정의 말은 그 팀원의 배포에 첫 메시지로 들어가고, 배포에 일정은 걸지 않는다(일정은 프로젝트의 트리거다)", () =>
     {
         const plan = planInjection(SEO_GEO_TEAM, input);
         const deployments = plan.kind === "planned" ? plan.members.map((member) => member.deployment) : [];
 
-        expect(deployments[0]).toEqual({ name: "키워드 리서처", schedule: { type: "cron", expression: "0 9 * * 1", timezone: "Asia/Seoul" }, initialMessage: "이번 주 가나 커피 키워드 후보 스무 개를 찾아 팀 공간에 정리해 주세요." });
+        expect(deployments[0]).toEqual({ name: "키워드 리서처", initialMessage: "이번 주 가나 커피 키워드 후보 스무 개를 찾아 팀 공간에 정리해 주세요." });
         expect(deployments[4]).toEqual({ name: "발행 담당", budgetUsd: 2 });
         expect(plan).toMatchObject({ schedules: [{ member: "researcher" }, { member: "planner" }, { member: "analyst", message: "이번 주 https://gana.coffee 의 성과 보고서를 써 주세요." }] });
     });
