@@ -191,3 +191,9 @@ export const signInLabel = (info: { readonly protected: boolean } | undefined, a
  * 돌아오지 않고 나와도 앱은 추가된 채 커넥터 줄에 「연결하기」가 선다. 연결이 필요 없으면 추가만 하고 끝난다.
  */
 export const connectsOnAdd = (methods: ReadonlyArray<"oauth">): boolean => methods.includes("oauth");
+
+/**
+ * 스토어 앱을 「추가」한 뒤 곧바로 로그인으로 가는가. 커넥터와 같은 규칙(`connectsOnAdd`)을 서버가 실어 준 인증(이은 커넥터의 마지막 스캔)에 건다.
+ * 스캔이 로그인을 읽었을 때(`oauth`)만 가고, 열린 서버(`none`)이거나 모르면(`unknown`) 추가만 한다.
+ */
+export const storeConnectsOnAdd = (auth: "none" | "oauth" | "unknown"): boolean => connectsOnAdd(auth === "oauth" ? ["oauth"] : []);

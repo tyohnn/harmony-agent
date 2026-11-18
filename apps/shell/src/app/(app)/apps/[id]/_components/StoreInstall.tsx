@@ -15,11 +15,14 @@ import { paths } from "@/lib/paths";
 import type { StoreAppView } from "@/lib/store";
 import { startConnection } from "@/components/apps/AppConnection";
 
+import { storeConnectsOnAdd } from "../_lib/appDetail";
+
 /**
  * 스토어 앱의 「추가」 · 「업데이트」 창(7c-4, 2026-11-17 에 권한 탭의 동의를 머리의 「추가」 창으로 옮겼다). 요청하는 권한마다의 동의와 「개발자에게 세션 보여 주기」(기본 꺼짐)다.
  *
  * ⚠ 켠 권한만 허용해 설치한다. 업데이트는 새 권한이 있으면 먼저 알리고, 대화 공유는 처음 설치할 때만 묻는다.
  * ⚠ 주소의 `?then=open` 이 있으면(딥링크로 왔으면) 설치한 뒤 「앱 열기」로 이어 가므로 서버가 다시 그리지 않는다.
+ * ⚠ 처음 추가하면 서버가 실어 준 인증(`row.auth`, 이은 커넥터의 스캔)이 로그인일 때만 곧바로 로그인으로 간다(`storeConnectsOnAdd`). 모르면 가지 않는다.
  */
 const isPermission = Schema.is(AppPermission);
 
@@ -61,8 +64,8 @@ export function StoreAddDialog({ row, open, onOpenChange }: { readonly row: Stor
                 return;
             }
 
-            // ⚠ 처음 추가하면 실물 Claude 처럼 곧바로 그 앱 서버의 로그인으로 간다. 로그인이 필요 없는 서버면 창구가 거절하고 추가된 채 머문다
-            if (!updating)
+            // ⚠ 처음 추가하면 실물 Claude 처럼 곧바로 그 앱 서버의 로그인으로 간다. 로그인으로 잇는 서버인지는 서버가 미리 알려 준다
+            if (!updating && storeConnectsOnAdd(row.auth))
             {
                 void startConnection(row.listing.slug);
             }

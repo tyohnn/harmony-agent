@@ -8,6 +8,7 @@ const app = (slug: string, installs: number, skills: number, installed = false):
     listing: { id: slug, slug, versionId: "v1", publishedAt: "2026-11-01T00:00:00Z" },
     read: { appId: slug, version: "1.0.0", displayName: slug, prompts: [], server: { name: slug, url: `https://${slug}.test/mcp` }, permissions: [], skills: Array.from({ length: skills }, (_, index) => ({ name: `s${index}`, description: "" })) },
     publisherName: "아크미",
+    auth: "none",
     installs,
     ...(installed ? { installed: { versionId: "v1", outdated: false, addedPermissions: [] } } : {}),
 });

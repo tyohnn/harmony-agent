@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosenFile, connectsOnAdd, orgFiles, pathOfSegments, signInLabel, skillNameOf, standaloneFiles, tabOfPath, tabsFor } from "./appDetail";
+import { chosenFile, connectsOnAdd, orgFiles, pathOfSegments, signInLabel, skillNameOf, standaloneFiles, storeConnectsOnAdd, tabOfPath, tabsFor } from "./appDetail";
 
 const file = (path: string) => ({ path, size: 1, sha256: path, mediaType: "text/markdown" });
 
@@ -93,5 +93,12 @@ describe("추가한 뒤의 연결", () =>
     {
         expect(connectsOnAdd(["oauth"])).toBe(true);
         expect(connectsOnAdd([])).toBe(false);
+    });
+
+    it("스토어 앱은 이은 커넥터의 스캔이 로그인(oauth)을 읽었을 때만 추가하자마자 로그인으로 가고, 열린 서버이거나 모르면(unknown) 추가만 한다", () =>
+    {
+        expect(storeConnectsOnAdd("oauth")).toBe(true);
+        expect(storeConnectsOnAdd("none")).toBe(false);
+        expect(storeConnectsOnAdd("unknown")).toBe(false);
     });
 });

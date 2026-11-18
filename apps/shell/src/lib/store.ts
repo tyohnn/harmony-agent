@@ -132,6 +132,8 @@ export const StoreAppView = Schema.Struct({
     installs: Schema.Number,
     logo: Schema.optionalKey(AppLogoView),
     installed: Schema.optionalKey(Schema.Struct({ versionId: Schema.String, outdated: Schema.Boolean, addedPermissions: Schema.Array(Schema.String) })),
+    /** 서버의 인증(이은 커넥터의 마지막 스캔). `oauth` 일 때만 「추가」하자마자 로그인으로 간다(`storeConnectsOnAdd`) */
+    auth: Schema.Literals(["none", "oauth", "unknown"]),
 });
 
 export type StoreAppView = typeof StoreAppView.Type;
