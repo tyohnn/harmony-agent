@@ -2,6 +2,7 @@ import { rescanListings } from "./app-listings";
 import { anthropicCompiler } from "./compiler-anthropic";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { compileMemories } from "./memory-compile";
+import { tickProjectTriggers } from "./project-triggers";
 import type { Compiler } from "./memory-compiler";
 import { anthropicSkillReviewer } from "./skill-reviewer-anthropic";
 import { reviewSkills, type SkillReviewer } from "./skill-reviews";
@@ -10,7 +11,7 @@ import { startScheduler as startClock, tick } from "./wake";
 import { errorText } from "./failure";
 
 /**
- * 시계. 배포의 일정(`tick`, 앱이 청한 재실행을 함께)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
+ * 시계. 프로젝트의 일정(`tickProjectTriggers`, 2026-11-18)과 앱이 청한 재실행(`tick`)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
  *
  * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 호출한다(`startScheduler`).
  * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 호출하고, 그
@@ -28,6 +29,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         ...options,
         jobs: [
             () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
+            () => eachTenant(kernelEnv(), "schedule", async (config) => tickProjectTriggers(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
             async () => compileAll(kernelEnv()),
             async () => reviewAll(kernelEnv()),
@@ -103,7 +105,7 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
 
     if (dispatch === undefined)
     {
-        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length)).reduce((sum, count) => sum + count, 0);
+        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length + (await tickProjectTriggers(config, now)).length)).reduce((sum, count) => sum + count, 0);
         sessions = (await eachTenant(env, "schedule", async (config) => (await wakeSessions(config, now)).length)).reduce((sum, count) => sum + count, 0);
     }
     else

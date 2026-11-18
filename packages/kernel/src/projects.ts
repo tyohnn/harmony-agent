@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, planProject, projectOwner, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, planProject, projectOwner, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
@@ -8,6 +8,7 @@ import { postToCoordinator } from "./channels";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { ensureHarmony } from "./harmony";
 import { isManagedDeployment } from "./managed";
+import { copyAgentTriggers } from "./project-triggers";
 import { listTeams } from "./teams";
 import { type OutgoingMessage } from "./turns";
 
@@ -130,7 +131,48 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
         return "person";
     }
 
-    return await isManagedDeployment(invitee.instanceId, config) ? "managed" : config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
+    if (await isManagedDeployment(invitee.instanceId, config))
+    {
+        return "managed";
+    }
+
+    const before = await config.store.getProject(config.tenantId, id);
+    const project = await config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
+    const joinedNow = before !== undefined && !before.invitees.some((row) => row.type === "instance" && row.instanceId === invitee.instanceId);
+
+    // ⚠ 새로 더한 에이전트만 그 정의의 트리거 본을 프로젝트의 줄로 복사한다(2026-11-18). 이미 더한 에이전트를 다시 더해도 줄이 겹치지 않는다
+    if (project !== undefined && joinedNow)
+    {
+        await copyAgentTriggers(id, invitee.instanceId, config, now);
+    }
+
+    return project;
+};
+
+/**
+ * 따로 더한 에이전트를 프로젝트에서 뺀다(2026-11-18). 그 에이전트의 트리거 줄도 함께 빠진다. 없거나 볼 수 없는 프로젝트면 `undefined`(부재),
+ * 고칠 수 없는 사람은 `not-member`, 코디네이터(하모니)는 빼지 못해 `coordinator` 다.
+ */
+export const removeFromProject = async (id: string, agent: AgentActor, config: KernelConfig): Promise<Project | "coordinator" | "not-member" | undefined> =>
+{
+    const project = await getProject(id, config);
+
+    if (project === undefined)
+    {
+        return undefined;
+    }
+
+    if (project.coordinator.instanceId === agent.instanceId)
+    {
+        return "coordinator";
+    }
+
+    if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
+    {
+        return "not-member";
+    }
+
+    return config.store.removeFromProject(config.tenantId, id, agent);
 };
 
 /**

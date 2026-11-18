@@ -280,7 +280,7 @@ export const runDeployment = async (instanceId: string, config: KernelConfig, no
 };
 
 /** 웹훅의 본문을 첨부 파일 하나로 옮긴다. JSON 이면 `<이름>.json`, 아니면 `<이름>.txt` 다. 빈 본문은 붙이지 않는다 */
-const payloadOf = (body: string, name: string): { readonly parsed: unknown; readonly uploads: ReadonlyArray<Upload> } =>
+export const payloadOf = (body: string, name: string): { readonly parsed: unknown; readonly uploads: ReadonlyArray<Upload> } =>
 {
     if (body.trim() === "")
     {
