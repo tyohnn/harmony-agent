@@ -405,6 +405,26 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect((await readSignedDrive(again, systemConfig())).ok).toBe(true);
     });
 
+    it("동의는 사람마다라, 그 앱을 먼저 추가한 다른 사람이 「드라이브 링크 열기」를 허용하지 않았어도 허용한 사람이 남아 있으면 받는다", async () =>
+    {
+        const path = await saveFile("계약/먼저.pdf", "%PDF 먼저", "application/pdf");
+        const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
+        const app = fileApp("pdf-shared", "함께 보기", ["application/pdf"]);
+
+        await config.store.ensureMember(config.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
+        // 동료가 먼저 추가하고 허용하지 않았다. 나는 뒤에 추가하고 허용했다
+        await installWithConsent(app, [], colleague, new Date("2026-11-01T00:00:00.000Z"));
+        await installWithConsent(app, ["drive.open"], config, new Date("2026-11-02T00:00:00.000Z"));
+
+        const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-shared" }, config)).url);
+
+        expect((await readSignedDrive(token, systemConfig())).ok).toBe(true);
+
+        await setAppGrant("pdf-shared", [], config);
+
+        expect(await readSignedDrive(token, systemConfig())).toEqual({ ok: false, reason: "forbidden" });
+    });
+
     it("토큰이 가리키는 조직의 파일만 읽고, 다른 조직의 설정으로 호출해도 그 줄의 조직으로 읽는다", async () =>
     {
         const path = await saveFile("계약/조직.pdf", "%PDF 조직", "application/pdf");
