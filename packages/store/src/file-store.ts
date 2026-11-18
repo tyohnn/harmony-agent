@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { join } from "node:path";
 
 import { bodyMediaType, emptyLedger, withOrgApps, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
-import type { AppGrant } from "@os-playground/apps";
+import { readConnectorAuth, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
 
@@ -16,7 +16,7 @@ import { Option, Schema } from "effect";
  *    프로세스 안에서만 지킨다. 개발용이다. 여럿이 함께 쓰려면 Postgres DB 를 쓴다.
  * ⚠ 읽지 못하는 상태 파일은 빈 DB 로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
  * ⚠ 지난 모양의 DB 는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없어서 활성 · 새 세션으로 보고,
- *    7d-3 전의 동의는 대화 공유를 꺼짐으로 본다.
+ *    7d-3 전의 동의는 대화 공유를 꺼짐으로 보며, 2026-11-18 전의 커넥터의 API 키 인증은 로그인으로 본다(`readConnectorAuth`).
  * ⚠ **코디네이터가 에이전트가 아닌 프로젝트 행은 채우지 않고 던진다.** 사람이 코디네이터이거나 코디네이터가 없는 프로젝트다(10단계 전 ·
  *    2026-11-06 전). 조용히 고치면 누가 그 채널을 맡는지를 DB 가 멋대로 정하게 된다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
@@ -31,9 +31,10 @@ type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBo
 
 /**
  * 파일에 적힌 DB. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
- * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다
+ * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 커넥터는 API 키 인증(`api_key` · `apiKey`)을 들 수 있다
  */
-type StoredLedger = Omit<LedgerState, "projects" | "instances" | "driveFiles" | "driveLog" | "appGrants" | "teams"> & {
+type StoredLedger = Omit<LedgerState, "projects" | "instances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "connectors"> & {
+    connectors?: Record<string, Omit<Connector, "auth"> & { auth?: unknown }>;
     teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;
     projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
     instances: Record<string, Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>>;
@@ -128,11 +129,13 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
         const teams = withSlugs(loaded.teams ?? {});
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
+        // ⚠ API 키를 걷기 전(2026-11-18)의 커넥터는 키 인증을 든다. 로그인으로 읽고, 다음 쓰기에서 파일에 남는다
+        const connectors = Object.fromEntries(Object.entries(loaded.connectors ?? {}).map(([key, row]) => [key, { ...row, auth: readConnectorAuth(row.auth) }]));
 
         // ⚠ 조직 앱 전(2026-11-16)에 적은 독립 스킬은 앱이 없다. 스킬마다 조직 앱 하나로 옮기고 끈 줄의 옛 이름을 바꾼다. 열 때마다 같고, 다음 쓰기에서 파일에 남는다
         const moved = withOrgApps({ appInstallations: loaded.appInstallations ?? {}, orgSkills: loaded.orgSkills ?? {}, turnedOff: loaded.turnedOff ?? {} });
 
-        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, ...moved }, {
+        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, connectors, ...moved }, {
             turnShelf: shelf,
             save: (state) =>
             {

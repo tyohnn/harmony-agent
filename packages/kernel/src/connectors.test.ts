@@ -143,7 +143,7 @@ describe("기본 카탈로그", () =>
 
         expect(notion).toMatchObject({ slug: "notion", owner: { kind: "platform" }, status: "verified", url: "https://mcp.notion.com/mcp" });
         expect(rows.filter((row) => row.connector.slug === "notion")).toHaveLength(1);
-        expect(rows.find((row) => row.connector.slug === "notion")).toMatchObject({ installed: false, mine: false, methods: ["oauth", "api_key"] });
+        expect(rows.find((row) => row.connector.slug === "notion")).toMatchObject({ installed: false, mine: false, methods: ["oauth"] });
     });
 });
 
