@@ -13,7 +13,7 @@ import { appConnection } from "./app-auth/connect";
 import { appLogos } from "./app-logos";
 import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
-import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, type KernelConfig } from "./config";
+import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, type KernelConfig } from "./config";
 import { installConnector, platformClientSecret, renameConnection, storeConnector, storeConnectors } from "./connector-installs";
 import { challengeToken, ensureCatalog, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
 import { sealLogin, sealRetiredKey } from "./testing/sealed-login";
@@ -455,7 +455,7 @@ describe("커넥터의 연결은 로그인 하나다(2026-11-18)", () =>
         await installConnector("sentry", {}, config);
         const app = await getApp("sentry", config);
 
-        expect(app === undefined ? undefined : await appConnection(app, "org", config)).toMatchObject({ state: "not-connected", protected: true, methods: ["oauth"] });
+        expect(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config)).toMatchObject({ state: "not-connected", protected: true, methods: ["oauth"] });
         expect((await storeConnectors(config)).every((row) => row.methods.every((method) => method === "oauth"))).toBe(true);
         await uninstallApp("sentry", config);
     });
@@ -472,8 +472,8 @@ describe("커넥터의 연결은 로그인 하나다(2026-11-18)", () =>
         const app = await getApp(slug, config);
 
         expect(app === undefined ? undefined : await bearerFor(app, config)).toEqual({ kind: "reconnect", reason: "key-retired" });
-        expect(app === undefined ? undefined : await appConnection(app, "org", config)).toMatchObject({ state: "needs-reconnect", reason: "key-retired", protected: true, methods: ["oauth"] });
-        expect(JSON.stringify(app === undefined ? undefined : await appConnection(app, "org", config))).not.toContain("lin_api_123");
+        expect(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config)).toMatchObject({ state: "needs-reconnect", reason: "key-retired", protected: true, methods: ["oauth"] });
+        expect(JSON.stringify(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config))).not.toContain("lin_api_123");
         await uninstallApp(slug, config);
     });
 });

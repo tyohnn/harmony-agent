@@ -261,7 +261,6 @@ export const paths = {
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
-    appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
     /** 호출한 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
     /** 내 묶음(`GET`)과 ZIP 업로드(`POST`), 버전 써 보기 · 검사 · 내기 */
@@ -283,9 +282,9 @@ export const paths = {
     changesApi: (since: string): string => `/api/changes?since=${enc(since)}`,
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
-    appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,
+    appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
     /** 연결을 모아 본다. `me` 는 호출한 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 턴이 쓰는 연결이다 */
-    connectionsApi: (target: string): string => `/api/connections?for=${enc(target)}`,
+    connectionsApi: (): string => "/api/connections?for=me",
     /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 싣는 연결과 맺는 자리) */
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */

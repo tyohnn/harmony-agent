@@ -26,7 +26,7 @@ import { ArchiveOrgAppDialog } from "./OrgAppDialogs";
  * 회색 「무엇이 들었나 · 출처」 · 오른쪽 끝의 `···`. 첫 화면의 「내 앱」과 모두 보기(`/apps/mine`)가 함께 쓴다.
  *
  * ⚠ 할 일이 있는 줄에만 배지 하나와 단추 하나가 선다(`rowActionOf`): 확인이 필요해요는 「로그인 만료」와 「다시 연결」, 비활성화는 「연결하기」.
- *    단추는 조직 전체 연결을 늘 로그인(OAuth)으로 시작한다(`startConnection`).
+ *    단추는 내 연결을 늘 로그인(OAuth)으로 시작한다(`startConnection`).
  * ⚠ 커넥터가 든 앱의 `···` 는 실물 Claude 의 차례다: 「도구 목록 새로고침」 · 구분선 · 「연결 끊기」(연결됐고 끊을 수 있을 때) ·
  *    「삭제」(조직 앱은 「보관」). 스킬만 든 앱은 「열기」와 「보관 / 삭제」뿐이다. 권한 · 내 연결 · 에이전트 계정은 앱의 상세에서 본다.
  * ⚠ 줄 사이의 선은 줄의 테두리가 아니라 따로 그린 1px 선이다. 끝이 둥글지 않고 이름의 칸에서 시작하며, 마지막 줄 뒤와 마우스를 올린 줄의 위아래에는 서지 않는다.
@@ -79,7 +79,7 @@ function RowMenu({ row, action, onRemove, onArchive, onProblem }: {
                         <>
                             <DropdownMenuItem onClick={refreshTools}>도구 목록 새로고침</DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            {action.disconnect ? <DropdownMenuItem onClick={() => startTransition(async () => { await disconnectAppAction(row.id, undefined); })}>연결 끊기</DropdownMenuItem> : null}
+                            {action.disconnect ? <DropdownMenuItem onClick={() => startTransition(async () => { await disconnectAppAction(row.id); })}>연결 끊기</DropdownMenuItem> : null}
                             {leave}
                         </>
                     )

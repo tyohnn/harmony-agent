@@ -28,14 +28,12 @@ describe("앱 매니페스트", () =>
         expect(decodeManifest({ ...sample, oauth: { clientSecret: "x" } }).ok).toBe(false);
     });
 
-    it("에이전트의 계정을 받는 앱은 등록을 허락하는 범위와 에이전트의 권한을 정하는 화면의 주소를 적고, 그 주소는 http 나 https 여야 한다", () =>
+    it("에이전트 계정의 칸(agents)은 2026-11-18 에 걷었다. 그 칸을 적은 매니페스트도 읽고 그 칸은 버린다", () =>
     {
         const result = decodeManifest({ ...sample, agents: { scope: "agents.write", manageUrl: "http://127.0.0.1:3820/secure/agents" } });
 
-        expect(result.ok ? result.manifest.agents : undefined).toEqual({ scope: "agents.write", manageUrl: "http://127.0.0.1:3820/secure/agents" });
-        expect(decodeManifest({ ...sample, agents: { scope: "agents.write" } }).ok).toBe(true);
-        expect(decodeManifest({ ...sample, agents: { scope: "agents.write", manageUrl: "javascript:alert(1)" } })).toEqual({ ok: false, reason: "에이전트 권한 화면의 주소는 http 나 https 로 시작해야 해요." });
-        expect(decodeManifest({ ...sample, agents: {} }).ok).toBe(false);
+        expect(result.ok).toBe(true);
+        expect(result.ok && "agents" in result.manifest).toBe(false);
     });
 
     it("웹훅이 없어도 앱이 선다. 화면과 도구만 쓰는 앱이다", () =>

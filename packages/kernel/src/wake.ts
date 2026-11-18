@@ -6,7 +6,6 @@ import { acceptsTrigger, announcesRun, archiveVerdict, dueAt, hookMessage, outbo
 import { Option, Schema } from "effect";
 
 import { rosterOf, visibleChannel } from "./access";
-import { forgetAgentAccounts } from "./app-auth/agents";
 import { detachAppEvents } from "./app-events";
 import { stopComputer } from "./computers";
 import { isManagedDeployment } from "./managed";
@@ -140,7 +139,6 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
     if (updated !== undefined && updated !== "archived" && updated.status === "archived")
     {
         await detachAppEvents({ deploymentId: id }, config);
-        await forgetAgentAccounts({ deploymentId: id }, config);
         await stopComputer(id, config, now);
     }
 

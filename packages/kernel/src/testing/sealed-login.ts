@@ -1,4 +1,4 @@
-import { canonicalResource, ORG_HOLDER, sealContext, type CredentialHolder } from "@os-playground/apps";
+import { canonicalResource, ORG_HOLDER, personHolder, sealContext, type CredentialHolder } from "@os-playground/apps";
 
 import { openVault, sealJson } from "../app-auth/credentials";
 import type { KernelConfig } from "../config";
@@ -28,10 +28,13 @@ const sealed = async (appId: string, serverUrl: string, config: KernelConfig, ho
     });
 };
 
+/** 주인을 주지 않으면 호출한 사람의 줄이다(연결은 사람마다만이다, 2026-11-18). 사람 없이 호출하면 옛 조직 공개 줄이다 */
+const callerLine = (config: KernelConfig): CredentialHolder => (config.principal.kind === "person" ? personHolder(config.principal.userId) : ORG_HOLDER);
+
 /** 로그인으로 맺은 연결. 접근 토큰은 끝나는 때가 없어 갱신하지 않는다 */
-export const sealLogin = async (appId: string, accessToken: string, serverUrl: string, config: KernelConfig, holder: CredentialHolder = ORG_HOLDER): Promise<void> =>
+export const sealLogin = async (appId: string, accessToken: string, serverUrl: string, config: KernelConfig, holder: CredentialHolder = callerLine(config)): Promise<void> =>
     sealed(appId, serverUrl, config, holder, "oauth", { accessToken, tokenEndpoint: "https://auth.example.com/token", clientAuth: "none" });
 
 /** 2026-11-18 전에 사람이 붙여 넣은 API 키로 맺은 연결 */
-export const sealRetiredKey = async (appId: string, key: string, serverUrl: string, config: KernelConfig, holder: CredentialHolder = ORG_HOLDER): Promise<void> =>
+export const sealRetiredKey = async (appId: string, key: string, serverUrl: string, config: KernelConfig, holder: CredentialHolder = callerLine(config)): Promise<void> =>
     sealed(appId, serverUrl, config, holder, "token", { token: key });

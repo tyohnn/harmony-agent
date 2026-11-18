@@ -13,7 +13,6 @@ import { useViewer } from "@/lib/useViewer";
 
 import { authMeta, dateLabel, hostOf } from "../../_components/appMeta";
 import { CategoryChips, DeveloperValue, meta, MetaList, MoreLinks, OverviewColumns, safetyLine } from "../../_components/detail/AppDetail";
-import { MyConnection } from "../../_components/detail/Connections";
 import { ConnectorSection, SkillSection, type ConnectorRowItem } from "../../_components/detail/DetailSections";
 import { orgSource } from "../../_components/myApps";
 import { signInLabel, skillEntryPath } from "../_lib/appDetail";
@@ -58,7 +57,6 @@ function connectionRows(detail: Extract<AppDetail, { readonly kind: "connector" 
     {
         const name = label ?? connector.name;
         const info = page.connections[appId];
-        const mine = page.mine[appId];
 
         return {
             key: appId,
@@ -80,7 +78,6 @@ function connectionRows(detail: Extract<AppDetail, { readonly kind: "connector" 
             url: connector.url,
             signIn: signInLabel(info, connector.auth.type),
             tools: toolsOf(row, paths.appPermissions(detail.id), page.liveTools[appId]),
-            mine: mine === undefined ? undefined : <MyConnection appId={appId} appName={name} mine={mine} />,
             extra: renaming === appId ? <RenameConnection appId={appId} name={name} onDone={() => setRenaming(null)} /> : undefined,
             defaultOpen: true,
             expanded: renaming === appId,
@@ -127,7 +124,7 @@ export function ConnectorOverview({ detail }: { readonly detail: Extract<AppDeta
 export function OrgOverview({ detail }: { readonly detail: Extract<AppDetail, { readonly kind: "org" }> })
 {
     const viewer = useViewer();
-    const { detail: app, connection, connectors, mine } = detail.page;
+    const { detail: app, connection, connectors } = detail.page;
     const attached = connectors?.find((row) => row.connector.id === app.connectorId);
     const source = orgSource(app.createdBy, viewer);
 
@@ -135,7 +132,7 @@ export function OrgOverview({ detail }: { readonly detail: Extract<AppDetail, { 
         <OverviewColumns
             main={(
                 <>
-                    <OrgConnector detail={app} connection={connection} connectors={connectors} mine={mine} />
+                    <OrgConnector detail={app} connection={connection} connectors={connectors} />
                     <SkillSection
                         label="앱의 스킬"
                         action={app.canAddSkills ? <SkillAddMenu appId={app.id} /> : undefined}
@@ -170,7 +167,7 @@ export function OrgOverview({ detail }: { readonly detail: Extract<AppDetail, { 
 
 export function InstalledOverview({ detail }: { readonly detail: Extract<AppDetail, { readonly kind: "installed" }> })
 {
-    const { app, connection, mine } = detail.page;
+    const { app, connection } = detail.page;
     const host = hostOf(app.server.url);
 
     return (
@@ -187,7 +184,6 @@ export function InstalledOverview({ detail }: { readonly detail: Extract<AppDeta
                                 state: <ConnectorRowState appId={app.id} name={app.name} info={connection} />,
                                 url: app.server.url,
                                 signIn: signInLabel(connection),
-                                mine: mine === undefined ? undefined : <MyConnection appId={app.id} appName={app.name} mine={mine} />,
                                 defaultOpen: true,
                             }]}
                         />

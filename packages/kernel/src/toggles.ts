@@ -1,8 +1,8 @@
-import { ORG_HOLDER, connectionView, type AppManifest, type CredentialHolder, personHolder } from "@os-playground/apps";
+import { type AppManifest } from "@os-playground/apps";
 import {
     canEditPurpose,
     canSeeChannel,
-    channelHolderOf,
+    runnerOf,
     currentVersionOf,
     narrowSkills,
     orgAppOf,
@@ -19,6 +19,7 @@ import {
 
 import { rosterOf } from "./access";
 import { appConnection } from "./app-auth/connect";
+import { callHolder } from "./app-auth/credentials";
 import { installedVersionId } from "./app-skills";
 import { listApps } from "./apps";
 import { personOf, type KernelConfig } from "./config";
@@ -34,7 +35,8 @@ import { turnedOffAt } from "./seat-load";
  * ⚠ **후보는 조직이 설치한 것 모두이고 기본은 켜짐이다.** 설치한 앱(커넥터 · 보관하지 않은 조직 앱 포함)과 켜진 앱에 든 스킬이다(2026-11-16).
  * ⚠ **누가 바꾸나.** DM 은 그 DM 을 연 사람이 (배포, 사람)마다 바꾼다. 채널은 채널 하나에 설정 하나이고 채널의 목적을 고칠 수 있는 사람(`canEditPurpose`)이 바꾼다.
  *    사람마다의 채널 설정은 두지 않는다. 같은 스레드를 여러 사람이 이어 쓰기 때문이다.
- * ⚠ 연결이 필요한지는 그 자리의 연결 규칙대로 본다. DM 은 그 사람의 줄 → 조직 공개 줄, 공개 채널은 조직 공개 줄, 비공개 채널은 그 채널의 줄 → 조직 공개 줄이다.
+ * ⚠ **후보와 연결은 그 자리의 실행 주체의 것이다**(2026-11-18, `seatConfig`). DM 은 그 DM 을 연 사람, 프로젝트 채널은 프로젝트를 만든 사람, 팀 채널은
+ *    호출한 사람(그 사람이 말을 보내면 실행 주체가 된다)이다. 연결이 필요한지는 그 사람의 줄 하나로 본다.
  */
 export interface ToggleRow
 {
@@ -126,19 +128,36 @@ const appSkillNames = async (apps: ReadonlyArray<AppManifest>, config: KernelCon
         return (version?.read.skills ?? []).map((skill): SkillName => ({ id: `${version?.read.appId ?? app.id}:${skill.name}`, name: skill.name, appId: app.id }));
     }))).flat();
 
-/** 앱 하나가 그 자리에서 연결이 필요한지. 그 자리의 주인 줄 → 조직 공개 줄 차례로 보고, 둘 다 없을 때만 지켜지는 서버인지 두드린다 */
-const needsConnect = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<boolean> =>
+/** 앱 하나가 그 자리에서 연결이 필요한지. 실행 주체의 줄이 연결되지 않았고 지켜지는 서버일 때다. 실행 주체가 없으면 연결할 사람이 없어 묻지 않는다 */
+const needsConnect = async (app: AppManifest, config: KernelConfig): Promise<boolean> =>
 {
-    const mine = await appConnection(app, holder, config);
+    const holder = callHolder(config);
+    const mine = holder === undefined ? undefined : await appConnection(app, holder, config);
 
-    if (mine.state === "connected")
+    return mine !== undefined && mine.state !== "connected" && mine.protected;
+};
+
+/**
+ * 그 자리의 실행 주체를 실은 설정. DM 은 그 DM 을 연 사람이고, 채널은 도메인의 `runnerOf` 에 프로젝트와 호출한 사람을 넘긴다(프로젝트 채널은 만든 사람,
+ * 팀 채널은 호출한 사람).
+ */
+const seatConfig = async (seat: ToggleSeat, config: KernelConfig): Promise<KernelConfig> =>
+{
+    if (seat.kind === "dm")
     {
-        return false;
+        return { ...config, runner: { kind: "person", userId: seat.userId } };
     }
 
-    const org = await config.store.getAppCredential(config.tenantId, app.id, ORG_HOLDER);
+    const project = seat.kind === "project" ? await config.store.getProject(config.tenantId, seat.projectId) : undefined;
+    const starter = personOf(config)?.userId;
 
-    return connectionView(org, app.server.url).state !== "connected" && mine.protected;
+    return {
+        ...config,
+        runner: runnerOf({
+            ...(seat.kind === "project" ? { project: project?.createdBy === undefined ? {} : { createdBy: project.createdBy } } : {}),
+            ...(starter === undefined ? {} : { starter }),
+        }),
+    };
 };
 
 const byName = (left: ToggleRow, right: ToggleRow): number => left.name.localeCompare(right.name, "ko") || left.id.localeCompare(right.id);
@@ -147,12 +166,13 @@ const byName = (left: ToggleRow, right: ToggleRow): number => left.name.localeCo
  * 그 자리의 후보와 켜짐. 앱은 설치한 앱과 커넥터 없는 조직 앱이고, 스킬은 켜진 앱의 스킬이다(조직 앱의 스킬도 같다).
  * 꺼진 앱의 스킬은 턴에 실리지 않으므로 후보에도 서지 않는다
  */
-const seatToggles = async (seat: ToggleSeat, holder: CredentialHolder, config: KernelConfig): Promise<SeatToggles> =>
+const seatToggles = async (seat: ToggleSeat, outer: KernelConfig): Promise<SeatToggles> =>
 {
+    const config = await seatConfig(seat, outer);
     const [installed, off, orgApps, orgSkills] = await Promise.all([listApps(config), turnedOffAt(seat, config), liveOrgApps(config), orgSkillNames(config)]);
     const served = new Set(installed.map((app) => app.id));
     const appRows = await Promise.all(installed.map(async (app): Promise<ToggleRow> =>
-        ({ kind: "app", id: app.id, name: app.name, on: !off.apps.has(app.id), ...((await needsConnect(app, holder, config)) ? { needsConnect: true } : {}) })));
+        ({ kind: "app", id: app.id, name: app.name, on: !off.apps.has(app.id), ...((await needsConnect(app, config)) ? { needsConnect: true } : {}) })));
     const bareRows = orgApps.filter((app) => !served.has(app.id)).map((app): ToggleRow => ({ kind: "app", id: app.id, name: app.name, on: !off.apps.has(app.id) }));
     const live = new Set(orgApps.map((app) => app.id));
     const skills = [
@@ -166,9 +186,11 @@ const seatToggles = async (seat: ToggleSeat, holder: CredentialHolder, config: K
     };
 };
 
-/** 이 조직에 설치한 앱(보관하지 않은 조직 앱 포함) · 있는 스킬(설치한 앱의 스킬과 조직 앱의 스킬)인지 */
-const knownItem = async (item: ToggleItem, config: KernelConfig): Promise<boolean> =>
+/** 그 자리의 실행 주체가 추가한 앱(보관하지 않은 조직 앱 포함) · 있는 스킬(그 앱의 스킬과 조직 앱의 스킬)인지 */
+const knownItem = async (item: ToggleItem, seat: ToggleSeat, outer: KernelConfig): Promise<boolean> =>
 {
+    const config = await seatConfig(seat, outer);
+
     if (item.id === "" || item.id.length > TOGGLE_ID_LIMIT)
     {
         return false;
@@ -203,7 +225,7 @@ export const dmToggles = async (instanceId: string | undefined, config: KernelCo
         return undefined;
     }
 
-    return { instanceId: instance.id, ...await seatToggles({ kind: "dm", instanceId: instance.id, userId: person.userId }, personHolder(person.userId), config) };
+    return { instanceId: instance.id, ...await seatToggles({ kind: "dm", instanceId: instance.id, userId: person.userId }, config) };
 };
 
 /** 그 사람이 그 배포와의 DM 에서 하나를 켜거나 끈다. 사람이 아니거나, DM 을 열 수 없는 배포이거나, 설치하지 않은 앱 · 없는 스킬이면 `missing` 이다 */
@@ -212,12 +234,14 @@ export const setDmToggle = async (instanceId: string, item: ToggleItem, on: bool
     const person = personOf(config);
     const instance = person === undefined ? undefined : await dmInstance(instanceId, config);
 
-    if (person === undefined || instance === undefined || !(await knownItem(item, config)))
+    const seat: ToggleSeat | undefined = person === undefined || instance === undefined ? undefined : { kind: "dm", instanceId: instance.id, userId: person.userId };
+
+    if (seat === undefined || !(await knownItem(item, seat, config)))
     {
         return "missing";
     }
 
-    await config.store.setToggle(config.tenantId, toggleSeatKey({ kind: "dm", instanceId: instance.id, userId: person.userId }), item, on, now.toISOString());
+    await config.store.setToggle(config.tenantId, toggleSeatKey(seat), item, on, now.toISOString());
 
     return "saved";
 };
@@ -226,14 +250,13 @@ export const setDmToggle = async (instanceId: string, item: ToggleItem, on: bool
 export const channelToggles = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelToggles | undefined> =>
 {
     const roster = await rosterOf(config);
-    const holder = channelHolderOf(scope, roster);
 
-    if (!canSeeChannel(config.principal, scope, roster) || holder === undefined)
+    if (!canSeeChannel(config.principal, scope, roster))
     {
         return undefined;
     }
 
-    return { editable: canEditPurpose(config.principal, scope, roster), ...await seatToggles(scope, holder, config) };
+    return { editable: canEditPurpose(config.principal, scope, roster), ...await seatToggles(scope, config) };
 };
 
 /**
@@ -243,7 +266,7 @@ export const setChannelToggle = async (scope: ChannelScope, item: ToggleItem, on
 {
     const roster = await rosterOf(config);
 
-    if (!canSeeChannel(config.principal, scope, roster) || channelHolderOf(scope, roster) === undefined || !(await knownItem(item, config)))
+    if (!canSeeChannel(config.principal, scope, roster) || !(await knownItem(item, scope, config)))
     {
         return "missing";
     }

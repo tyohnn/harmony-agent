@@ -36,9 +36,7 @@ export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, 
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeShortfall, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
 export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
-export { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ORG_HOLDER, ownsConnection, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
-export { acceptsAgentClients, agentRegistrationRequest, CLIENT_ASSERTION_TTL_SEC, CLIENT_ASSERTION_TYPE, CLIENT_CREDENTIALS, clientAssertionClaims, clientCredentialsBody, PRIVATE_KEY_JWT, readAgentRegistration } from "./agent-client";
-export type { AgentRegistration } from "./agent-client";
+export { connectionView, credentialFits, fromLegacyScope, holderPerson, noteShortfall, ORG_HOLDER, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
 export { legacyAppsOf } from "./installation";
 export type { AppInstallation, NewAppInstallation } from "./installation";
 export type { AppCredential, BlockedTool, ConnectionReason, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, LegacyScopeRow, NewAppCredential, ReconnectReason, Shortfall } from "./credential";

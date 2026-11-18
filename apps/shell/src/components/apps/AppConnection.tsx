@@ -20,8 +20,7 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema
  * ⚠ 「연결하기」는 사람의 브라우저를 인가 서버로 보낸다. 동의하면 콜백을 지나 지금 주소로 돌아오고, 주소에 `app-connect` 가 붙는다.
  * ⚠ 토큰은 이 화면에 오지 않는다. 창구는 상태와 이유만 돌려준다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
- * ⚠ **연결은 주인(`holder`) 하나의 것이다.** 앱 목록의 카드는 조직 전체 연결(`org`), 앱 › 내 연결은 내 연결(`me`), 팀 설정은 그 채널이 쓰는
- *    연결이다. 그 연결을 맺고 끊을 수 없는 사람에게는 배지만 선다.
+ * ⚠ **연결은 사람마다만이다**(2026-11-18). 늘 보는 사람 자신의 연결이다. 그 연결을 맺고 끊을 수 없으면 배지만 선다.
  * ⚠ 범위가 모자란 도구가 있으면 연결됨 옆에 「권한 더 받기」가 선다. 「연결하기」와 같은 흐름이고, 커널이 받은 범위와 모자란 범위를 합쳐 청한다.
  * ⚠ 연결하기는 늘 로그인이다(2026-11-18). API 키를 넣는 길은 없고, 옛 키로 맺은 연결은 「다시 연결」로 선다.
  * ⚠ **상태는 서버가 읽어 넘긴다**(`initial`). 이 조각은 상태를 읽지 않는다. 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 새 상태가 온다.
@@ -33,9 +32,9 @@ const Started = Schema.Struct({ authorizationUrl: Schema.String });
  * 로그인(OAuth) 연결을 시작한다. 인가 서버로 브라우저를 보내고, 시작하지 못하면 이유의 글을 돌려준다.
  * 「앱」 목록 줄의 「연결하기」 · 「다시 연결」이 같은 흐름을 쓴다(`MyAppRows`).
  */
-export const startConnection = async (appId: string, holder?: string): Promise<string | undefined> =>
+export const startConnection = async (appId: string): Promise<string | undefined> =>
 {
-    const started = await send(Started, paths.appConnectionApi(appId), json("POST", { returnTo: returnPath(window.location.pathname, window.location.search), ...(holder === undefined ? {} : { holder }) }));
+    const started = await send(Started, paths.appConnectionApi(appId), json("POST", { returnTo: returnPath(window.location.pathname, window.location.search) }));
 
     if (started.ok)
     {
@@ -47,15 +46,13 @@ export const startConnection = async (appId: string, holder?: string): Promise<s
     return started.error;
 };
 
-export function AppConnection({ appId, appName, holder, initial, label, onChanged, bare }: {
+export function AppConnection({ appId, appName, initial, label, onChanged, bare }: {
     readonly appId: string;
     /** 앱이 여럿 선 화면에서 단추를 가리려고 단추의 이름 앞에 붙인다 */
     readonly appName?: string;
-    /** 어느 연결인가. `me` · `org` · `team:<번호>` · `project:<번호>`. 비우면 조직 전체 연결이다 */
-    readonly holder?: string;
     /** 서버(또는 목록)가 읽은 상태. 읽지 못했으면 `undefined` 이고 한 줄로 알린다 */
     readonly initial: ConnectionInfo | undefined;
-    /** 배지 앞에 세울 누구의 연결인지(「조직 전체」) */
+    /** 배지 앞에 세울 한 마디 */
     readonly label?: string;
     /** 끊어 상태가 바뀐 뒤에 호출한다. 창을 연 뒤 읽는 목록이 다시 읽는다. 서버가 그린 화면은 액션이 다시 그려 필요 없다 */
     readonly onChanged?: () => void;
@@ -91,7 +88,7 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
     {
         setAuthorizing(true);
         setError(null);
-        void startConnection(appId, holder).then((failed) =>
+        void startConnection(appId).then((failed) =>
         {
             if (failed !== undefined)
             {
@@ -113,7 +110,7 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
         setError(null);
         startTransition(async () =>
         {
-            await disconnectAppAction(appId, holder);
+            await disconnectAppAction(appId);
             setCallback(undefined);
             onChanged?.();
         });

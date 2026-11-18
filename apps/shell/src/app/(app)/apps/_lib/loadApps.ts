@@ -8,14 +8,12 @@ import { GET as storeAppFilesGet } from "@/app/api/store/apps/[slug]/files/route
 import { GET as storeAppsGet } from "@/app/api/store/apps/route";
 import { GET as skillUsageGet } from "@/app/api/store/skill-usage/route";
 import { ConnectionInfoSchema, type ConnectionInfo } from "@/components/apps/connection";
-import type { ConnectionRow } from "@/components/apps/connectionRows";
 import { InstalledApp } from "@/lib/installedApps";
 import { paths } from "@/lib/paths";
 import { ListingFiles, OpenTargetView, StoreAppView, StoreSkillUsage } from "@/lib/store";
 
 import { readRoute } from "../../_lib/route";
 
-import { loadMyConnections } from "./loadInstalled";
 
 /**
  * 앱 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
@@ -26,14 +24,14 @@ import { loadMyConnections } from "./loadInstalled";
 export interface InstalledAppRow
 {
     readonly app: InstalledApp;
-    /** 조직 전체 연결. 읽지 못했으면 `undefined` */
+    /** 내 연결. 읽지 못했으면 `undefined` */
     readonly connection: ConnectionInfo | undefined;
 }
 
-/** 앱 하나의 연결. `holder` 를 주면 그 주인의 연결이고 비우면 조직 전체 연결이다. 읽지 못하면 `undefined` 다 */
-export const loadConnection = async (appId: string, holder?: string): Promise<ConnectionInfo | undefined> =>
+/** 앱 하나의 내 연결(연결은 사람마다만이다, 2026-11-18). 읽지 못하면 `undefined` 다 */
+export const loadConnection = async (appId: string): Promise<ConnectionInfo | undefined> =>
 {
-    const sent = await readRoute(ConnectionInfoSchema, appOauthGet, paths.appConnectionApi(appId, holder), { params: { id: appId } });
+    const sent = await readRoute(ConnectionInfoSchema, appOauthGet, paths.appConnectionApi(appId), { params: { id: appId } });
 
     return sent.ok ? sent.value : undefined;
 };
@@ -62,12 +60,10 @@ export const loadStoreApps = async (): Promise<ReadonlyArray<StoreAppView> | und
 export interface StoreAppPage
 {
     readonly row: StoreAppView;
-    /** 설치했고 새 버전을 기다리지 않을 때의 조직 전체 연결. 아니면 연결할 수 없어 읽지 않는다 */
+    /** 설치했고 새 버전을 기다리지 않을 때의 내 연결. 아니면 연결할 수 없어 읽지 않는다 */
     readonly connection: ConnectionInfo | undefined;
     /** 「관련 앱」: 같은 카테고리의 다른 스토어 앱이 먼저인 스토어 앱들. 읽지 못했으면 비어 있다 */
     readonly related: ReadonlyArray<StoreAppView>;
-    /** 내 연결과 에이전트 계정(2026-11-17). 설치하지 않았거나 지켜지지 않는 앱이면 없다 */
-    readonly mine: ConnectionRow | undefined;
 }
 
 /** 관련 앱의 차례: 이 앱을 빼고 카테고리가 겹치는 앱이 먼저, 그다음 설치 수의 차례 */
@@ -78,8 +74,6 @@ export const relatedApps = (rows: ReadonlyArray<StoreAppView>, self: StoreAppVie
 
     return rows.filter((row) => row.listing.slug !== self.listing.slug).sort((a, b) => overlaps(b) - overlaps(a) || b.installs - a.installs);
 };
-
-const NONE: Readonly<Record<string, ConnectionRow>> = {};
 
 /**
  * 스토어의 앱 하나. 앱과 관련 앱을 함께 읽고, 설치해서 연결할 수 있는 앱이면 이어서 연결을 읽는다(앱 번호가 앱에서 나오는 한 걸음이다).
@@ -97,12 +91,11 @@ export const loadStoreApp = async (slug: string): Promise<StoreAppPage | undefin
     }
 
     const connectable = row.value.installed !== undefined && !row.value.installed.outdated;
-    const [connection, mine] = connectable ? await Promise.all([loadConnection(row.value.listing.slug), loadMyConnections()]) : [undefined, NONE];
+    const connection = connectable ? await loadConnection(row.value.listing.slug) : undefined;
 
     return {
         row: row.value,
         connection,
-        mine: mine[row.value.listing.slug],
         related: relatedApps(all ?? [], row.value),
     };
 };

@@ -12,7 +12,6 @@ import { issueText, type StoreConnectorRow } from "@/lib/store";
 import type { ToolPermissionState } from "@/lib/toolPermissionsApi";
 
 import { DetailSection } from "../../_components/detail/AppDetail";
-import { AgentSection } from "../../_components/detail/Connections";
 import type { AppDetail } from "../_lib/loadAppDetail";
 
 import { permissionsOf } from "./StoreInstall";
@@ -98,48 +97,28 @@ export function PermissionsTab({ detail }: { readonly detail: AppDetail })
     {
         case "connector":
         {
-            const { row, permissions, mine } = detail.page;
+            const { row, permissions } = detail.page;
 
-            return (
-                <>
-                    <ToolsSection row={row} connections={row.connections} permissions={permissions} />
-                    {row.connections.map(({ appId, label }) => <AgentSection key={appId} appId={appId} appName={label ?? row.connector.name} mine={mine[appId]} />)}
-                </>
-            );
+            return <ToolsSection row={row} connections={row.connections} permissions={permissions} />;
         }
         case "org":
         {
-            const { detail: app, connectors, mine } = detail.page;
+            const { detail: app, connectors } = detail.page;
             const attached = connectors?.find((row) => row.connector.id === app.connectorId);
 
-            return (
-                <>
-                    {app.connected && attached !== undefined ? <ToolsSection row={attached} connections={[{ appId: app.id, label: app.name }]} permissions={{ [app.id]: detail.permissions }} /> : null}
-                    <AgentSection appId={app.id} appName={app.name} mine={mine} />
-                </>
-            );
+            return app.connected && attached !== undefined ? <ToolsSection row={attached} connections={[{ appId: app.id, label: app.name }]} permissions={{ [app.id]: detail.permissions }} /> : null;
         }
         case "store":
         {
-            const { row, mine } = detail.page;
+            const { row } = detail.page;
 
-            return (
-                <>
-                    <ConsentSection appId={row.listing.slug} granted={detail.granted ?? permissionsOf(row)} />
-                    <AgentSection appId={row.listing.slug} appName={row.read.displayName} mine={mine} />
-                </>
-            );
+            return <ConsentSection appId={row.listing.slug} granted={detail.granted ?? permissionsOf(row)} />;
         }
         case "installed":
         {
-            const { app, mine } = detail.page;
+            const { app } = detail.page;
 
-            return (
-                <>
-                    <ConsentSection appId={app.id} granted={app.granted} />
-                    <AgentSection appId={app.id} appName={app.name} mine={mine} />
-                </>
-            );
+            return <ConsentSection appId={app.id} granted={app.granted} />;
         }
         default:
             return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱에는 정할 권한이 없어요.</p>;

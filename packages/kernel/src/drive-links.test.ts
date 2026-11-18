@@ -20,6 +20,7 @@ import { readSignedDrive } from "./drive-signed";
 import { driveRead } from "./system-tools/drive";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
+import { sealLogin } from "./testing/sealed-login";
 
 /**
  * 드라이브의 링크를 앱의 화면으로 연다(2026-11-06). 시험 앱 서버 하나가 `open_page`(화면 프레임이 있는 도구)를 낸다. 같은 서버를 번호만 다르게 여러 앱으로
@@ -279,23 +280,23 @@ describe("여는 사람의 자격", () =>
         await secure.close();
     });
 
-    const connect = async (holder: string): Promise<void> =>
+    const connect = async (): Promise<void> =>
     {
-        const started = await startAppConnect("secure-docs", { holder }, config);
+        const started = await startAppConnect("secure-docs", {}, config);
         const location = started.ok ? ((await fetch(started.authorizationUrl, { redirect: "manual" })).headers.get("location") ?? "") : "";
 
         await finishAppConnect("secure-docs", Object.fromEntries(new URL(location).searchParams), config);
     };
 
-    it("지켜지는 앱은 여는 사람이 맺은 연결로만 열고, 그 사람이 연결하지 않았으면 조직 공개 연결이 있어도 연결부터 하라고 답한다", async () =>
+    it("지켜지는 앱은 여는 사람이 맺은 연결로만 열고, 그 사람이 연결하지 않았으면 옛 조직 공개 줄이 남아 있어도 연결부터 하라고 답한다", async () =>
     {
         const path = await saveLink("지켜짐", "https://secure.example/a");
 
-        await connect("org");
+        await sealLogin("secure-docs", "org-token", secure.url, config, "org");
 
         expect(await openDriveLink(org, path, { appId: "secure-docs" }, config)).toMatchObject({ kind: "connect", opener: { appId: "secure-docs" } });
 
-        await connect(`person:${LOCAL_USER.id}`);
+        await connect();
 
         const opened = await openDriveLink(org, path, { appId: "secure-docs" }, config);
 

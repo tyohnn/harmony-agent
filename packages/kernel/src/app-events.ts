@@ -16,7 +16,6 @@ import {
     type SubscribeFailure,
 } from "@os-playground/apps";
 
-import { forgetAgentAccounts } from "./app-auth/agents";
 import { forgetAppCredentials } from "./app-auth/connect";
 import { forgetAppGrant, withGrants } from "./app-consent";
 import { getApp, listApps, uninstallApp } from "./apps";
@@ -318,7 +317,6 @@ export const forgetAppAccess = async (appId: string, config: KernelConfig): Prom
 {
     await detachAppEvents({ appId }, config);
     await forgetAppGrant(appId, config);
-    await forgetAgentAccounts({ appId }, config);
     await forgetAppCredentials(appId, config);
 };
 

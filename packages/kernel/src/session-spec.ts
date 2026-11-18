@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { ORG_HOLDER } from "@os-playground/apps";
-import { audienceOf, credentialHolderOf, specOf, specText, type AppCredentialAccess, type EnvironmentSpec, type SessionRecord } from "@os-playground/agents";
+import { NOBODY, specOf, specText, type AppCredentialAccess, type EnvironmentSpec, type SessionRecord } from "@os-playground/agents";
 
 import { rosterOf, seatOf, seesSeat } from "./access";
+import { deploymentRunner, sessionRunner } from "./runner";
 
 import { type KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } from "./environments";
@@ -18,9 +18,9 @@ import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } 
  * ⚠ 배포의 세션은 배포가 지금 가리키는 환경이 아니라 컴퓨터가 뜬 설정을 따른다. 환경을 고쳐도 다시 띄우기 전까지는 뜬 설정이고, 배포 카드가
  *    옛 설정이라고 알린다. 다른 칸(네트워크 · 패키지 · 자원 · 드라이브)과 같은 규칙이다.
  * ⚠ 세션 · 배포에 묶이지 않은 부름(앱 목록의 연결 상태 · 연결하기 · 세션 없이 호출한 화면의 목록)은 금고 줄을 싣지 않아 조직의 자격 증명을 쓴다.
- * ⚠ **세션에 묶인 부름은 그 세션의 청중이 정한 주인의 줄을 싣는다**(`credentialHolder`). 호출한 사람이 아니라 세션이 선 자리다. 소유자가 남의 DM 을
- *    열어 화면의 도구를 호출해도 그 DM 의 주인(연 사람)의 줄이고, 채널의 스레드는 누가 말해도 그 채널의 줄이다. 배포에 묶인 부름(앱 이벤트 구독)은 채널에
- *    서지 않고 연 사람도 없어 조직 공개 줄이다. 배포가 연 세션과 배포에 묶인 부름은 그 배포의 에이전트 계정을 먼저 싣는다(`credentialActor`, DM 은 빼고).
+ * ⚠ **세션에 묶인 부름은 그 세션의 실행 주체의 앱과 줄을 싣는다**(`runner`, 2026-11-18). 프로젝트의 세션은 프로젝트를 만든 사람, DM 은 연 사람(소유자가
+ *    남의 DM 을 열어 화면의 도구를 호출해도), 그 밖은 호출한 사람이다(`runner.ts` 의 `sessionRunner`). 배포에 묶인 부름(앱 이벤트 구독)은 그 배포가 맡은
+ *    프로젝트를 만든 사람이거나 호출한 사람이다.
  * ⚠ **배포의 세션은 열 때 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 세션의 머리에 남긴다**(`sessionSetting`). 환경에는 버전이 없어서, 컴퓨터를
  *    다시 띄운 뒤에도 지난 세션이 어느 설정으로 실행됐는지 가리려면 연 때 적어야 한다. 사본이 아니라 지문인 이유는 사본이 컴퓨터의 줄에 이미 있어서다.
  *    지금 컴퓨터의 지문과 같으면 지금 설정이고, 다르면 그 세션 뒤에 다시 띄운 것이다(`sessionEnvironment`).
@@ -128,7 +128,7 @@ export const withSessionCredentials = async (sessionId: string, config: KernelCo
 
     if (record === undefined || seat === undefined || roster === undefined || !await seesSeat(seat, config, roster))
     {
-        return { ...config, appCredentials: NO_CREDENTIALS, credentialHolder: ORG_HOLDER };
+        return { ...config, appCredentials: NO_CREDENTIALS, runner: NOBODY };
     }
 
     const spec = await sessionSpec(record, config);
@@ -136,8 +136,7 @@ export const withSessionCredentials = async (sessionId: string, config: KernelCo
     return {
         ...config,
         appCredentials: spec.computer.app_credentials,
-        credentialHolder: credentialHolderOf(audienceOf(seat), roster),
-        ...(record.instanceId === undefined ? {} : { credentialActor: record.instanceId }),
+        runner: await sessionRunner(record, config.principal.kind === "person" ? config.principal.userId : undefined, config),
     };
 };
 
@@ -149,9 +148,6 @@ export const sessionVisible = async (sessionId: string, config: KernelConfig): P
     return record !== undefined && await seesSeat(await seatOf(record, config), config);
 };
 
-/**
- * 배포에 묶인 부름(앱 이벤트 구독)의 설정. 그 배포의 컴퓨터가 뜬 설정의 금고 줄만 쓴다. 없는 배포면 어느 토큰도 쓰지 않는다. 그 배포의 에이전트 계정이
- * 있으면 그것이 먼저다(2026-11-06)
- */
+/** 배포에 묶인 부름(앱 이벤트 구독)의 설정. 그 배포의 컴퓨터가 뜬 설정의 금고 줄만 쓴다. 없는 배포면 어느 토큰도 쓰지 않는다 */
 export const withDeploymentCredentials = async (deploymentId: string, config: KernelConfig): Promise<KernelConfig> =>
-    ({ ...config, appCredentials: (await deploymentSpec(deploymentId, config))?.computer.app_credentials ?? NO_CREDENTIALS, credentialHolder: ORG_HOLDER, credentialActor: deploymentId });
+    ({ ...config, appCredentials: (await deploymentSpec(deploymentId, config))?.computer.app_credentials ?? NO_CREDENTIALS, runner: await deploymentRunner(deploymentId, config) });
