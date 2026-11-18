@@ -30,6 +30,9 @@ const schedule = (seat: { readonly projectId: string; readonly instanceId: strin
 const webhook = (seat: { readonly projectId: string; readonly instanceId: string }): NewProjectTrigger =>
     ({ id: id(), ...seat, kind: "webhook", message: "PR 을 봐 줘", enabled: true, fromTemplate: false, createdAt: at(2) });
 
+const appEvent = (seat: { readonly projectId: string; readonly instanceId: string }): NewProjectTrigger =>
+    ({ id: id(), ...seat, kind: "app_event", message: "카드를 봐 줘", appId: "todo", eventName: "card.added", enabled: false, fromTemplate: true, createdAt: at(3) });
+
 export const projectTriggerContract = (ready: () => Promise<Store>, a: string, b: string): void =>
 {
     it("프로젝트에 더한 에이전트의 트리거 줄을 받은 그대로 더하고 만든 차례로 읽으며, 더하지 않은 에이전트의 줄이 섞이면 하나도 더하지 않는다", async () =>
@@ -74,6 +77,27 @@ export const projectTriggerContract = (ready: () => Promise<Store>, a: string, b
         expect(await store.getProjectTriggerSecret(a, row.id)).toBe("whsec_second");
         expect(JSON.stringify(await store.listProjectTriggers(a))).not.toContain("whsec_");
         expect(await store.setProjectTriggerSecret(a, id(), "whsec_none")).toBe(false);
+    });
+
+    it("앱 이벤트 줄은 앱과 이벤트 이름을 들고, 구독은 그 줄에만 적고 지우며 고친 때를 바꾸지 않고, 비밀은 웹훅과 같이 따로 읽는다", async () =>
+    {
+        const store = await ready();
+        const seat = await seated(store, a);
+        const row = appEvent(seat);
+        const hook = webhook(seat);
+        const timed = schedule(seat);
+
+        expect(await store.addProjectTriggers(a, [row, hook, timed])).toHaveLength(3);
+        expect(await store.getProjectTrigger(a, row.id)).toEqual({ ...row, tenantId: a, updatedAt: at(3) });
+        expect(await store.setProjectTriggerSecret(a, row.id, "whsec_app")).toBe(true);
+        expect(await store.setProjectTriggerSecret(a, timed.id, "whsec_timed")).toBe(false);
+        expect(await store.getProjectTriggerSecret(a, row.id)).toBe("whsec_app");
+        expect(await store.setTriggerSubscription(a, row.id, "pending")).toMatchObject({ subscription: "pending", updatedAt: at(3) });
+        expect(await store.setTriggerSubscription(a, row.id, "active")).toMatchObject({ subscription: "active" });
+        expect((await store.listProjectTriggers(a, seat.projectId)).find((each) => each.id === row.id)?.subscription).toBe("active");
+        expect(Object.keys(await store.setTriggerSubscription(a, row.id, null) ?? { subscription: "x" })).not.toContain("subscription");
+        expect(await store.setTriggerSubscription(a, hook.id, "active")).toBeUndefined();
+        expect(await store.setTriggerSubscription(a, id(), "active")).toBeUndefined();
     });
 
     it("같은 줄의 같은 실행 번호는 한 번만 잡고, 다른 줄이면 같은 번호도 잡는다", async () =>
@@ -125,14 +149,16 @@ export const projectTriggerContract = (ready: () => Promise<Store>, a: string, b
         expect(await store.locateTenant({ kind: "project_trigger", id: id() })).toBeUndefined();
     });
 
-    it("두 조직: ProjectTriggerStore.listProjectTriggers · ProjectTriggerStore.getProjectTrigger · ProjectTriggerStore.addProjectTriggers · ProjectTriggerStore.updateProjectTrigger · ProjectTriggerStore.getProjectTriggerSecret · ProjectTriggerStore.setProjectTriggerSecret · ProjectTriggerStore.claimTriggerRun · ProjectStore.removeFromProject 는 다른 조직의 줄을 읽거나 바꾸지 못한다", async () =>
+    it("두 조직: ProjectTriggerStore.listProjectTriggers · ProjectTriggerStore.getProjectTrigger · ProjectTriggerStore.addProjectTriggers · ProjectTriggerStore.updateProjectTrigger · ProjectTriggerStore.getProjectTriggerSecret · ProjectTriggerStore.setProjectTriggerSecret · ProjectTriggerStore.setTriggerSubscription · ProjectTriggerStore.claimTriggerRun · ProjectStore.removeFromProject 는 다른 조직의 줄을 읽거나 바꾸지 못한다", async () =>
     {
         const store = await ready();
         const seat = await seated(store, a);
         const row = webhook(seat);
+        const listening = appEvent(seat);
 
-        await store.addProjectTriggers(a, [row]);
+        await store.addProjectTriggers(a, [row, listening]);
         await store.setProjectTriggerSecret(a, row.id, "whsec_mine");
+        await store.setTriggerSubscription(a, listening.id, "active");
 
         expect(await store.addProjectTriggers(b, [webhook(seat)])).toBeUndefined();
         expect((await store.listProjectTriggers(b)).map((each) => each.id)).not.toContain(row.id);
@@ -141,10 +167,12 @@ export const projectTriggerContract = (ready: () => Promise<Store>, a: string, b
         expect(await store.updateProjectTrigger(b, row.id, { enabled: false }, at(5))).toBeUndefined();
         expect(await store.getProjectTriggerSecret(b, row.id)).toBeUndefined();
         expect(await store.setProjectTriggerSecret(b, row.id, "whsec_theirs")).toBe(false);
+        expect(await store.setTriggerSubscription(b, listening.id, null)).toBeUndefined();
         expect(await store.claimTriggerRun(b, { triggerId: row.id, key: "webhook/msg_1", at: at(6) })).toBe(false);
         expect(await store.removeFromProject(b, seat.projectId, { type: "instance", instanceId: seat.instanceId })).toBeUndefined();
         expect(await store.getProjectTrigger(a, row.id)).toMatchObject({ enabled: true });
         expect(await store.getProjectTriggerSecret(a, row.id)).toBe("whsec_mine");
+        expect(await store.getProjectTrigger(a, listening.id)).toMatchObject({ subscription: "active" });
         expect(await store.claimTriggerRun(a, { triggerId: row.id, key: "webhook/msg_1", at: at(6) })).toBe(true);
     });
 };

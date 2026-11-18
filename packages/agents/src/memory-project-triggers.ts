@@ -3,7 +3,7 @@ import type { ProjectTrigger } from "./project-trigger";
 import type { Store } from "./store";
 import { sameActor } from "./team";
 
-export type ProjectTriggerLedger = Pick<Store, "listProjectTriggers" | "getProjectTrigger" | "addProjectTriggers" | "updateProjectTrigger" | "getProjectTriggerSecret" | "setProjectTriggerSecret" | "claimTriggerRun">;
+export type ProjectTriggerLedger = Pick<Store, "listProjectTriggers" | "getProjectTrigger" | "addProjectTriggers" | "updateProjectTrigger" | "getProjectTriggerSecret" | "setProjectTriggerSecret" | "setTriggerSubscription" | "claimTriggerRun">;
 
 /**
  * 메모리 DB 의 프로젝트 트리거(2026-11-18). 에이전트를 프로젝트에서 빼면 그 줄도 지우는 일은 `memory-projects.ts` 의 `removeFromProject` 가 한다.
@@ -75,8 +75,10 @@ export const memoryProjectTriggers = (state: LedgerState, save: () => void): Pro
         getProjectTriggerSecret: async (tenantId, id) => ofTenant(state.triggerSecrets, tenantId, id)?.secret,
         setProjectTriggerSecret: async (tenantId, id, secret) =>
         {
-            // ⚠ 비밀은 웹훅 줄만 갖는다. Postgres 의 검사(`kind = 'webhook' or secret is null`)와 같다
-            if (ofTenant(state.projectTriggers, tenantId, id)?.kind !== "webhook")
+            // ⚠ 비밀은 웹훅 · 앱 이벤트 줄만 갖는다. Postgres 의 검사(`project_trigger_secret_check`)와 같다
+            const kind = ofTenant(state.projectTriggers, tenantId, id)?.kind;
+
+            if (kind !== "webhook" && kind !== "app_event")
             {
                 return false;
             }
@@ -85,6 +87,23 @@ export const memoryProjectTriggers = (state: LedgerState, save: () => void): Pro
             save();
 
             return true;
+        },
+        setTriggerSubscription: async (tenantId, id, subscription) =>
+        {
+            const found = ofTenant(state.projectTriggers, tenantId, id);
+
+            if (found?.kind !== "app_event")
+            {
+                return undefined;
+            }
+
+            const { subscription: _old, ...rest } = found;
+            const next: ProjectTrigger = subscription === null ? rest : { ...rest, subscription };
+
+            state.projectTriggers[id] = next;
+            save();
+
+            return structuredClone(next);
         },
         claimTriggerRun: async (tenantId, run) =>
         {

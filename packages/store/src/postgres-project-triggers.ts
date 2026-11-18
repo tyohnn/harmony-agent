@@ -1,9 +1,9 @@
-import type { ProjectTrigger, ProjectTriggerKind, Store } from "@os-playground/agents";
+import type { ProjectTrigger, ProjectTriggerKind, Store, TriggerSubscription } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 프로젝트 트리거(`os.project_trigger` · `os.project_trigger_run`, `20261118001000`).
+ * Postgres DB 의 프로젝트 트리거(`os.project_trigger` · `os.project_trigger_run`, `20261118001000`, 앱 이벤트는 `20261118003000`).
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 줄의 에이전트가 그 프로젝트에 초대한 에이전트인지는 외래 키가 지키지만, 다른 조직의 프로젝트를
  *    적으면 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
@@ -20,13 +20,16 @@ interface TriggerRow
     message: string;
     cron: string | null;
     timezone: string | null;
+    app_id: string | null;
+    event_name: string | null;
+    subscription: TriggerSubscription | null;
     enabled: boolean;
     from_template: boolean;
     created_at: Date;
     updated_at: Date;
 }
 
-const COLUMNS = "id, tenant_id, project_id, agent_instance_id, kind, message, cron, timezone, enabled, from_template, created_at, updated_at";
+const COLUMNS = "id, tenant_id, project_id, agent_instance_id, kind, message, cron, timezone, app_id, event_name, subscription, enabled, from_template, created_at, updated_at";
 
 const toTrigger = (row: TriggerRow): ProjectTrigger => ({
     id: row.id,
@@ -37,13 +40,16 @@ const toTrigger = (row: TriggerRow): ProjectTrigger => ({
     message: row.message,
     ...(row.cron === null ? {} : { cron: row.cron }),
     ...(row.timezone === null ? {} : { timezone: row.timezone }),
+    ...(row.app_id === null ? {} : { appId: row.app_id }),
+    ...(row.event_name === null ? {} : { eventName: row.event_name }),
+    ...(row.subscription === null ? {} : { subscription: row.subscription }),
     enabled: row.enabled,
     fromTemplate: row.from_template,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
 });
 
-type TriggerMethods = "listProjectTriggers" | "getProjectTrigger" | "addProjectTriggers" | "updateProjectTrigger" | "getProjectTriggerSecret" | "setProjectTriggerSecret" | "claimTriggerRun";
+type TriggerMethods = "listProjectTriggers" | "getProjectTrigger" | "addProjectTriggers" | "updateProjectTrigger" | "getProjectTriggerSecret" | "setProjectTriggerSecret" | "setTriggerSubscription" | "claimTriggerRun";
 
 export const postgresProjectTriggers = ({ rows, transaction }: Database): Pick<Store, TriggerMethods> => ({
     listProjectTriggers: async (tenantId, projectId) =>
@@ -64,11 +70,13 @@ export const postgresProjectTriggers = ({ rows, transaction }: Database): Pick<S
             message: row.message,
             cron: row.cron ?? null,
             timezone: row.timezone ?? null,
+            app_id: row.appId ?? null,
+            event_name: row.eventName ?? null,
             enabled: row.enabled,
             from_template: row.fromTemplate,
             created_at: row.createdAt,
         })));
-        const recordset = `jsonb_to_recordset($2::jsonb) as r(id uuid, project_id uuid, agent_instance_id uuid, kind text, message text, cron text, timezone text, enabled boolean, from_template boolean, created_at timestamptz)`;
+        const recordset = `jsonb_to_recordset($2::jsonb) as r(id uuid, project_id uuid, agent_instance_id uuid, kind text, message text, cron text, timezone text, app_id text, event_name text, enabled boolean, from_template boolean, created_at timestamptz)`;
 
         const added = await transaction(async (client) =>
         {
@@ -86,8 +94,8 @@ export const postgresProjectTriggers = ({ rows, transaction }: Database): Pick<S
             }
 
             return (await client.query<TriggerRow>(
-                `insert into os.project_trigger (id, tenant_id, project_id, agent_instance_id, kind, message, cron, timezone, enabled, from_template, created_at, updated_at)
-                 select r.id, $1, r.project_id, r.agent_instance_id, r.kind, r.message, r.cron, r.timezone, r.enabled, r.from_template, r.created_at, r.created_at from ${recordset}
+                `insert into os.project_trigger (id, tenant_id, project_id, agent_instance_id, kind, message, cron, timezone, app_id, event_name, enabled, from_template, created_at, updated_at)
+                 select r.id, $1, r.project_id, r.agent_instance_id, r.kind, r.message, r.cron, r.timezone, r.app_id, r.event_name, r.enabled, r.from_template, r.created_at, r.created_at from ${recordset}
                  returning ${COLUMNS}`,
                 [tenantId, listed],
             )).rows;
@@ -109,7 +117,13 @@ export const postgresProjectTriggers = ({ rows, transaction }: Database): Pick<S
     getProjectTriggerSecret: async (tenantId, id) =>
         (await rows<{ secret: string | null }>("select secret from os.project_trigger where tenant_id = $1 and id = $2", [tenantId, id]))[0]?.secret ?? undefined,
     setProjectTriggerSecret: async (tenantId, id, secret) =>
-        (await rows("update os.project_trigger set secret = $3 where tenant_id = $1 and id = $2 and kind = 'webhook' returning id", [tenantId, id, secret])).length > 0,
+        (await rows("update os.project_trigger set secret = $3 where tenant_id = $1 and id = $2 and kind in ('webhook', 'app_event') returning id", [tenantId, id, secret])).length > 0,
+    setTriggerSubscription: async (tenantId, id, subscription) =>
+    {
+        const [row] = await rows<TriggerRow>(`update os.project_trigger set subscription = $3 where tenant_id = $1 and id = $2 and kind = 'app_event' returning ${COLUMNS}`, [tenantId, id, subscription]);
+
+        return row === undefined ? undefined : toTrigger(row);
+    },
     claimTriggerRun: async (tenantId, run) =>
         (await rows(
             `insert into os.project_trigger_run (trigger_id, tenant_id, key, started_at)
