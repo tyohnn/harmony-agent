@@ -75,13 +75,31 @@ export const toolChoice = (config: AgentConfig, name: string): ToolChoice =>
     return toolset === undefined ? "off" : toolChoiceIn(toolset, name, "always_allow");
 };
 
-const replaceTool = (config: AgentConfig, match: (tool: AnyTool) => boolean, next: AnyTool): AgentConfig =>
+/** 기본 제공 도구 하나를 에이전트 정의가 켰는가. 그 도구의 줄 → 기본값 → 켬 차례이고, 묶음을 뺐으면 모두 끈 것이다 */
+export const toolEnabled = (config: AgentConfig, name: string): boolean =>
+{
+    const toolset = agentToolset(config);
+
+    return toolset !== undefined && (toolset.configs?.find((own) => own.name === name)?.enabled ?? toolset.default_config?.enabled) !== false;
+};
+
+const replaceTool =(config: AgentConfig, match: (tool: AnyTool) => boolean, next: AnyTool): AgentConfig =>
     ({ ...config, tools: config.tools.some(match) ? config.tools.map((tool) => (match(tool) ? next : tool)) : [...config.tools, next] });
 
 const isAgentToolset = (tool: AnyTool): boolean => tool.type === AGENT_TOOLSET;
 
 export const withToolChoice = (config: AgentConfig, name: string, choice: ToolChoice): AgentConfig =>
     replaceTool(config, isAgentToolset, withConfig(agentToolset(config) ?? { type: AGENT_TOOLSET }, name, choice));
+
+/** 기본 제공 도구 하나를 켜거나 끈다. 그 도구의 줄만 고치고 허용 도메인은 남긴다 */
+export const withToolEnabled = (config: AgentConfig, name: string, on: boolean): AgentConfig =>
+{
+    const toolset = agentToolset(config) ?? { type: AGENT_TOOLSET };
+    const own = toolset.configs?.find((item) => item.name === name);
+    const line = { name, enabled: on, ...(own?.allowed_domains === undefined ? {} : { allowed_domains: own.allowed_domains }) };
+
+    return replaceTool(config, isAgentToolset, { ...toolset, configs: [...(toolset.configs ?? []).filter((item) => item.name !== name), line] });
+};
 
 /** 기본 제공 도구를 모두 같은 권한으로. 도구마다의 줄을 삭제하고 기본값만 남긴다(허용 도메인을 적은 줄은 도메인만 남긴다) */
 export const withAllTools = (config: AgentConfig, choice: ToolChoice): AgentConfig =>
