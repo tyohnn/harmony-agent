@@ -79,23 +79,19 @@ describe("앱 상세의 파일", () =>
 
 describe("커넥터 줄의 로그인", () =>
 {
-    it("지켜지지 않으면 필요 없음, 키만 받으면 API 키, 로그인을 받으면 필요다. 상태를 모르면 카탈로그의 인증 방식을 따른다", () =>
+    it("지켜지지 않으면 필요 없음, 지켜지면 필요다. 상태를 모르면 카탈로그의 인증 방식을 따른다", () =>
     {
         expect(signInLabel({ protected: false })).toBe("필요 없음");
         expect(signInLabel({ protected: true })).toBe("필요");
-        expect(signInLabel({ protected: true, methods: ["api_key"] })).toBe("API 키");
-        expect(signInLabel({ protected: true, methods: ["oauth", "api_key"] })).toBe("필요");
-        expect([signInLabel(undefined, "none"), signInLabel(undefined, "api_key"), signInLabel(undefined, "oauth"), signInLabel(undefined)]).toEqual(["필요 없음", "API 키", "필요", undefined]);
+        expect([signInLabel(undefined, "none"), signInLabel(undefined, "oauth"), signInLabel(undefined)]).toEqual(["필요 없음", "필요", undefined]);
     });
 });
 
 describe("추가한 뒤의 연결", () =>
 {
-    it("로그인으로 잇는 커넥터는 추가하자마자 로그인으로 가고, 키만 받거나 연결이 필요 없으면 추가만 한다 — 실물 Claude 의 Add", () =>
+    it("로그인으로 잇는 커넥터는 추가하자마자 로그인으로 가고, 연결이 필요 없으면 추가만 한다 — 실물 Claude 의 Add", () =>
     {
         expect(connectsOnAdd(["oauth"])).toBe(true);
-        expect(connectsOnAdd(["oauth", "api_key"])).toBe(true);
-        expect(connectsOnAdd(["api_key"])).toBe(false);
         expect(connectsOnAdd([])).toBe(false);
     });
 });

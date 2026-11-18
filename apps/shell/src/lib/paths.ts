@@ -259,8 +259,6 @@ export const paths = {
     /** 스토어의 커넥터 탭과 커넥터 하나(`GET`) · 설치하기(`POST`) */
     storeConnectorsApi: (): string => "/api/store/connectors",
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
-    /** 설치한 앱에 API 키 넣기 */
-    appKeyApi: (appId: string): string => `/api/apps/${enc(appId)}/key`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
     appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,

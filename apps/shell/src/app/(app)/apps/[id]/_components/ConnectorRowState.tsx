@@ -6,8 +6,8 @@ import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Check, MoreActions } from "@os-playground/ui/icons";
 
-import { KeyDialog, startConnection } from "@/components/apps/AppConnection";
-import { CONNECTION_LABELS, keyAction, type ConnectionInfo } from "@/components/apps/connection";
+import { startConnection } from "@/components/apps/AppConnection";
+import { CONNECTION_LABELS, type ConnectionInfo } from "@/components/apps/connection";
 import { refreshToolsAction } from "@/app/(app)/_lib/appActions";
 import { disconnectAppAction } from "@/app/(app)/_lib/connectionActions";
 
@@ -15,9 +15,9 @@ import { disconnectAppAction } from "@/app/(app)/_lib/connectionActions";
  * 커넥터 줄의 오른쪽(2026-11-17, 실물 Claude 의 줄): 조직 전체 연결의 상태와 할 일 하나, 그리고 `···`.
  *
  * - 연결됨: 회색 「✓ 연결됨」 글뿐이다.
- * - 미연결: 「미연결」과 「연결하기」. 로그인(OAuth)을 받으면 인가 서버로 가고, 키만 받으면 API 키 창을 연다.
- * - 로그인 만료: 「로그인 만료」와 「다시 연결」.
- * - `···`: 도구 목록 새로고침 · (키를 받는 커넥터면) API 키 넣기 / 바꾸기 · 화면이 더하는 항목(다른 계정 연결 · 이름 바꾸기) · 연결 끊기.
+ * - 미연결: 「미연결」과 「연결하기」. 늘 로그인(OAuth)이라 인가 서버로 간다(2026-11-18).
+ * - 로그인 만료: 「로그인 만료」와 「다시 연결」. 옛 API 키로 맺은 연결도 여기에 선다.
+ * - `···`: 도구 목록 새로고침 · 화면이 더하는 항목(다른 계정 연결 · 이름 바꾸기) · 연결 끊기.
  *
  * ⚠ 그 연결을 맺고 끊을 수 없는 사람(`manageable: false`)에게는 상태 글만 서고 단추와 연결 항목이 서지 않는다.
  * ⚠ 단추 이름은 「{이름} 연결하기」처럼 줄의 이름을 앞에 단다. 같은 화면에 연결이 여럿이어도 가린다.
@@ -46,7 +46,6 @@ export function ConnectorRowState({ appId, name, info, added = true, items }: {
     readonly items?: ReactNode;
 })
 {
-    const [keying, setKeying] = useState(false);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const [, startTransition] = useTransition();
@@ -63,18 +62,9 @@ export function ConnectorRowState({ appId, name, info, added = true, items }: {
 
     const manageable = info.manageable !== false;
     const copy = info.protected ? label(info) : undefined;
-    const key = info.protected && manageable ? keyAction(info) : undefined;
-    const login = (info.methods ?? ["oauth"]).includes("oauth");
 
     const connect = (): void =>
     {
-        if (!login)
-        {
-            setKeying(true);
-
-            return;
-        }
-
         setBusy(true);
         setProblem(null);
         void startConnection(appId).then((failed) =>
@@ -117,7 +107,6 @@ export function ConnectorRowState({ appId, name, info, added = true, items }: {
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${name} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-44">
                     <DropdownMenuItem onClick={() => run(() => refreshToolsAction(appId))}>도구 목록 새로고침</DropdownMenuItem>
-                    {key === undefined ? null : <DropdownMenuItem onClick={() => setKeying(true)}>{key}</DropdownMenuItem>}
                     {items}
                     {info.protected && manageable && info.state === "connected"
                         ? (
@@ -129,7 +118,6 @@ export function ConnectorRowState({ appId, name, info, added = true, items }: {
                         : null}
                 </DropdownMenuContent>
             </DropdownMenu>
-            {key === undefined && login ? null : <KeyDialog appId={appId} appName={name} open={keying} onOpenChange={setKeying} onSaved={() => undefined} />}
         </>
     );
 }

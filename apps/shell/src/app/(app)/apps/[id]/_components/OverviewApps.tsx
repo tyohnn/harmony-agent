@@ -112,7 +112,7 @@ export function ConnectorOverview({ detail }: { readonly detail: Extract<AppDeta
                         entries={[
                             meta("개발사", <DeveloperValue name={connector.owner.kind === "platform" ? "기본 제공" : "내 커넥터"} verified={connector.owner.kind === "platform" || connector.status === "verified"} />),
                             meta("안전과 접근", safetyLine(hostOf(connector.url))),
-                            meta("인증", (only === undefined ? undefined : authMeta(page.connections[only.appId])) ?? authMeta({ protected: row.methods.length > 0, methods: row.methods })),
+                            meta("인증", (only === undefined ? undefined : authMeta(page.connections[only.appId])) ?? authMeta({ protected: row.methods.length > 0 })),
                             connector.category === undefined ? undefined : meta("분류", <CategoryChips items={[connector.category]} />),
                             meta("더 알아보기", <MoreLinks links={[{ label: "문서", href: connector.docsUrl }]} />),
                         ]}

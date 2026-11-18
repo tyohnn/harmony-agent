@@ -17,12 +17,10 @@ describe("앱의 회색 한 줄", () =>
         expect(hostOf("주소 아님")).toBe("주소 아님");
     });
 
-    it("인증 칸은 지켜지지 않으면 「필요 없음」, 아니면 연결 방식이고, 연결 상태를 모르면 서지 않는다", () =>
+    it("인증 칸은 「로그인 필요」 · 「필요 없음」 둘이고, 연결 상태를 모르면 서지 않는다", () =>
     {
         expect(authMeta({ protected: false })).toBe("필요 없음");
         expect(authMeta({ protected: true })).toBe("로그인 필요");
-        expect(authMeta({ protected: true, methods: ["oauth", "api_key"] })).toBe("로그인 또는 API 키 필요");
-        expect(authMeta({ protected: true, method: "api_key" })).toBe("API 키 필요");
         expect(authMeta(undefined)).toBeUndefined();
     });
 

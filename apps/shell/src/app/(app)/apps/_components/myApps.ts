@@ -1,4 +1,4 @@
-import { keyAction, showsLogin, type ConnectionInfo } from "@/components/apps/connection";
+import type { ConnectionInfo } from "@/components/apps/connection";
 import type { InstalledApp } from "@/lib/installedApps";
 import type { OrgAppView } from "@/lib/orgAppsApi";
 import { paths } from "@/lib/paths";
@@ -217,15 +217,13 @@ export const sourceHintsOf = (
 
 /**
  * 줄의 오른쪽에 서는 것(2026-11-17, 실물 Claude 의 줄). 할 일이 있는 줄에만 배지 하나와 단추 하나가 선다:
- * 확인이 필요해요는 「로그인 만료」와 「다시 연결」, 비활성화은 「연결하기」. 단추는 로그인(OAuth)으로 연결하고, 키만 받는 앱이면 API 키 창을 연다.
- * 「API 키 넣기」 · 「API 키 바꾸기」와 「연결 끊기」는 `···` 에 선다. 조직 전체 연결을 맺고 끊을 수 없는 사람에게는 단추도 메뉴도 서지 않는다.
+ * 확인이 필요해요는 「로그인 만료」와 「다시 연결」, 비활성화은 「연결하기」. 단추는 늘 로그인(OAuth)으로 연결한다(2026-11-18).
+ * 「연결 끊기」는 `···` 에 선다. 조직 전체 연결을 맺고 끊을 수 없는 사람에게는 단추도 메뉴도 서지 않는다.
  */
 export interface RowAction
 {
     readonly badge?: "로그인 만료";
-    readonly button?: { readonly label: "다시 연결" | "연결하기"; readonly via: "oauth" | "key" };
-    /** `···` 의 키 항목 글 */
-    readonly keyLabel?: string;
+    readonly button?: { readonly label: "다시 연결" | "연결하기" };
     /** `···` 에 「연결 끊기」가 서는가 */
     readonly disconnect: boolean;
 }
@@ -244,10 +242,7 @@ export const rowActionOf = (standing: Standing, info: ConnectionInfo | undefined
         return { ...badge, disconnect: false };
     }
 
-    const login = showsLogin(info);
-    const key = keyAction(info);
-    const button = standing === "on" ? {} : { button: { label: standing === "attention" ? "다시 연결" as const : "연결하기" as const, via: login ? "oauth" as const : "key" as const } };
-    const keyLabel = key === undefined || (!login && standing !== "on") ? {} : { keyLabel: key };
+    const button = standing === "on" ? {} : { button: { label: standing === "attention" ? "다시 연결" as const : "연결하기" as const } };
 
-    return { ...badge, ...button, ...keyLabel, disconnect: info.state === "connected" };
+    return { ...badge, ...button, disconnect: info.state === "connected" };
 };

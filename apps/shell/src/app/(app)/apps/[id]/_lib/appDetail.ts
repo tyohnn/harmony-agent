@@ -175,28 +175,19 @@ export const skillNameOf = (path: string): string | undefined =>
 /** 스킬의 첫 파일 주소의 경로(개요의 스킬 줄이 간다) */
 export const skillEntryPath = (name: string): string => `skills/${name}/SKILL.md`;
 
-type Method = "oauth" | "api_key";
-
-/** 커넥터 줄을 펼친 자리의 「로그인」: 필요 · 필요 없음 · API 키. 연결 상태를 모르면 카탈로그의 인증 방식으로, 그것도 모르면 `undefined` 다 */
-export const signInLabel = (info: { readonly protected: boolean; readonly methods?: ReadonlyArray<Method> } | undefined, auth?: "none" | Method): string | undefined =>
+/** 커넥터 줄을 펼친 자리의 「로그인」: 필요 · 필요 없음. 연결 상태를 모르면 카탈로그의 인증 방식으로, 그것도 모르면 `undefined` 다 */
+export const signInLabel = (info: { readonly protected: boolean } | undefined, auth?: "none" | "oauth"): string | undefined =>
 {
     if (info === undefined)
     {
-        return auth === undefined ? undefined : auth === "none" ? "필요 없음" : auth === "api_key" ? "API 키" : "필요";
+        return auth === undefined ? undefined : auth === "none" ? "필요 없음" : "필요";
     }
 
-    if (!info.protected)
-    {
-        return "필요 없음";
-    }
-
-    const methods = info.methods ?? ["oauth"];
-
-    return methods.length === 1 && methods[0] === "api_key" ? "API 키" : "필요";
+    return info.protected ? "필요" : "필요 없음";
 };
 
 /**
  * 「추가」한 뒤 곧바로 로그인으로 가는가(2026-11-17, 실물 Claude 의 Add). 로그인(OAuth)으로 잇는 커넥터면 추가하자마자 인가 화면으로 가고,
- * 돌아오지 않고 나와도 앱은 추가된 채 커넥터 줄에 「연결하기」가 선다. 키만 받거나 연결이 필요 없으면 추가만 하고 끝난다.
+ * 돌아오지 않고 나와도 앱은 추가된 채 커넥터 줄에 「연결하기」가 선다. 연결이 필요 없으면 추가만 하고 끝난다.
  */
-export const connectsOnAdd = (methods: ReadonlyArray<"oauth" | "api_key">): boolean => methods.includes("oauth");
+export const connectsOnAdd = (methods: ReadonlyArray<"oauth">): boolean => methods.includes("oauth");

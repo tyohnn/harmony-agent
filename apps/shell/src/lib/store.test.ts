@@ -4,12 +4,10 @@ import { authLabel, issueText } from "./store";
 
 describe("스토어의 글", () =>
 {
-    it("연결 방식을 한 줄로 적는다", () =>
+    it("연결 방식은 「로그인」 · 「연결 없이 써요」 둘이다", () =>
     {
         expect(authLabel([])).toBe("연결 없이 써요");
         expect(authLabel(["oauth"])).toBe("로그인");
-        expect(authLabel(["api_key"])).toBe("API 키");
-        expect(authLabel(["oauth", "api_key"])).toBe("로그인 · API 키");
     });
 
     it("스캔이 든 것을 도구 이름과 함께 해요체로 적는다", () =>

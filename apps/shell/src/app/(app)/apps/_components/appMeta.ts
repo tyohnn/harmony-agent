@@ -29,22 +29,15 @@ export const hostOf = (url: string): string =>
 };
 
 /** 상세 오른쪽 칸의 「인증」. 연결 상태를 읽지 못했으면 칸을 세우지 않는다(`undefined`) */
-export const authMeta = (info: { readonly protected: boolean; readonly method?: "api_key"; readonly methods?: ReadonlyArray<"oauth" | "api_key"> } | undefined): string | undefined =>
+export const authMeta = (info: { readonly protected: boolean } | undefined): string | undefined =>
 {
     if (info === undefined)
     {
         return undefined;
     }
 
-    if (!info.protected)
-    {
-        return "필요 없음";
-    }
-
-    const methods = info.methods ?? (info.method === "api_key" ? ["api_key"] : ["oauth"]);
-
-    // ⚠ 실물 Claude 의 「Sign-in required」처럼 무엇이 필요한지 문장으로 적는다(화면 글 리뷰 2026-11-17: OAuth 는 업계 약어)
-    return methods.includes("oauth") ? (methods.includes("api_key") ? "로그인 또는 API 키 필요" : "로그인 필요") : "API 키 필요";
+    // ⚠ 실물 Claude 의 「Sign-in required」처럼 무엇이 필요한지 문장으로 적는다(화면 글 리뷰 2026-11-17: OAuth 는 업계 약어). 연결은 로그인 하나다(2026-11-18)
+    return info.protected ? "로그인 필요" : "필요 없음";
 };
 
 /** ISO 시각의 날짜만 「2026년 11월 16일」로 적는다. 시간대에 따라 날이 바뀌지 않게 글의 앞 열 자만 읽는다. 날짜가 아니면 `undefined` 다 */

@@ -121,18 +121,16 @@ describe("내 앱의 줄", () =>
         expect(overflowLine([])).toBeUndefined();
     });
 
-    it("할 일이 있는 줄에만 배지와 단추 하나가 선다: 만료는 「로그인 만료」와 「다시 연결」, 비활성화은 「연결하기」, 키만 받으면 키 창이다", () =>
+    it("할 일이 있는 줄에만 배지와 단추 하나가 선다: 만료는 「로그인 만료」와 「다시 연결」, 비활성화은 「연결하기」이고 둘 다 로그인이다", () =>
     {
-        expect(rowActionOf("attention", EXPIRED)).toEqual({ badge: "로그인 만료", button: { label: "다시 연결", via: "oauth" }, disconnect: false });
-        expect(rowActionOf("off", NOT_YET)).toEqual({ button: { label: "연결하기", via: "oauth" }, disconnect: false });
-        expect(rowActionOf("off", { ...NOT_YET, methods: ["api_key"] })).toEqual({ button: { label: "연결하기", via: "key" }, disconnect: false });
-        expect(rowActionOf("off", { ...NOT_YET, methods: ["oauth", "api_key"] })).toEqual({ button: { label: "연결하기", via: "oauth" }, keyLabel: "API 키 넣기", disconnect: false });
+        expect(rowActionOf("attention", EXPIRED)).toEqual({ badge: "로그인 만료", button: { label: "다시 연결" }, disconnect: false });
+        expect(rowActionOf("off", NOT_YET)).toEqual({ button: { label: "연결하기" }, disconnect: false });
+        expect(rowActionOf("attention", { ...EXPIRED, reason: "key-retired" })).toEqual({ badge: "로그인 만료", button: { label: "다시 연결" }, disconnect: false });
     });
 
-    it("활성화된 줄은 단추 없이 `···` 에 연결 끊기와 키 바꾸기만 서고, 맺고 끊을 수 없는 사람에게는 배지만 남는다", () =>
+    it("활성화된 줄은 단추 없이 `···` 에 연결 끊기만 서고, 맺고 끊을 수 없는 사람에게는 배지만 남는다", () =>
     {
         expect(rowActionOf("on", CONNECTED)).toEqual({ disconnect: true });
-        expect(rowActionOf("on", { ...CONNECTED, method: "api_key", methods: ["api_key"] })).toEqual({ keyLabel: "API 키 바꾸기", disconnect: true });
         expect(rowActionOf("attention", { ...EXPIRED, manageable: false })).toEqual({ badge: "로그인 만료", disconnect: false });
         expect(rowActionOf("on", undefined)).toEqual({ disconnect: false });
     });

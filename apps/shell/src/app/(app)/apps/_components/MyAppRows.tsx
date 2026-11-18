@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { cn } from "@os-playground/ui/lib/utils";
 import { CircleCheck, MoreActions } from "@os-playground/ui/icons";
 
-import { KeyDialog, startConnection } from "@/components/apps/AppConnection";
+import { startConnection } from "@/components/apps/AppConnection";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { disconnectAppAction } from "@/app/(app)/_lib/connectionActions";
 import { refreshToolsAction, removeAppAction } from "@/app/(app)/_lib/appActions";
@@ -26,8 +26,8 @@ import { ArchiveOrgAppDialog } from "./OrgAppDialogs";
  * 회색 「무엇이 들었나 · 출처」 · 오른쪽 끝의 `···`. 첫 화면의 「내 앱」과 모두 보기(`/apps/mine`)가 함께 쓴다.
  *
  * ⚠ 할 일이 있는 줄에만 배지 하나와 단추 하나가 선다(`rowActionOf`): 확인이 필요해요는 「로그인 만료」와 「다시 연결」, 비활성화는 「연결하기」.
- *    단추는 조직 전체 연결을 로그인(OAuth)으로 시작하고(`startConnection`), 키만 받는 앱이면 API 키 창을 연다.
- * ⚠ 커넥터가 든 앱의 `···` 는 실물 Claude 의 차례다: 「도구 목록 새로고침」 · (키를 받는 커넥터면 「API 키 넣기 / 바꾸기」) · 구분선 · 「연결 끊기」(연결됐고 끊을 수 있을 때) ·
+ *    단추는 조직 전체 연결을 늘 로그인(OAuth)으로 시작한다(`startConnection`).
+ * ⚠ 커넥터가 든 앱의 `···` 는 실물 Claude 의 차례다: 「도구 목록 새로고침」 · 구분선 · 「연결 끊기」(연결됐고 끊을 수 있을 때) ·
  *    「삭제」(조직 앱은 「보관」). 스킬만 든 앱은 「열기」와 「보관 / 삭제」뿐이다. 권한 · 내 연결 · 에이전트 계정은 앱의 상세에서 본다.
  * ⚠ 줄 사이의 선은 줄의 테두리가 아니라 따로 그린 1px 선이다. 끝이 둥글지 않고 이름의 칸에서 시작하며, 마지막 줄 뒤와 마우스를 올린 줄의 위아래에는 서지 않는다.
  */
@@ -45,10 +45,9 @@ function VerifiedMark()
 
 const hasConnector = (row: Row): boolean => row.content === "connector" || row.content === "both";
 
-function RowMenu({ row, action, onKey, onRemove, onArchive, onProblem }: {
+function RowMenu({ row, action, onRemove, onArchive, onProblem }: {
     readonly row: Row;
     readonly action: RowAction;
-    readonly onKey: () => void;
     readonly onRemove: () => void;
     readonly onArchive: () => void;
     readonly onProblem: (problem: string | undefined) => void;
@@ -79,7 +78,6 @@ function RowMenu({ row, action, onKey, onRemove, onArchive, onProblem }: {
                     ? (
                         <>
                             <DropdownMenuItem onClick={refreshTools}>도구 목록 새로고침</DropdownMenuItem>
-                            {action.keyLabel === undefined ? null : <DropdownMenuItem onClick={onKey}>{action.keyLabel}</DropdownMenuItem>}
                             <DropdownMenuSeparator />
                             {action.disconnect ? <DropdownMenuItem onClick={() => startTransition(async () => { await disconnectAppAction(row.id, undefined); })}>연결 끊기</DropdownMenuItem> : null}
                             {leave}
@@ -99,19 +97,11 @@ function RowMenu({ row, action, onKey, onRemove, onArchive, onProblem }: {
 function AppRow({ row, look, onRemove, onArchive }: { readonly row: Row; readonly look: RowLook; readonly onRemove: () => void; readonly onArchive: () => void })
 {
     const action = rowActionOf(row.standing, row.installed?.connection);
-    const [keying, setKeying] = useState(false);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | undefined>(undefined);
 
     const act = (): void =>
     {
-        if (action.button?.via === "key")
-        {
-            setKeying(true);
-
-            return;
-        }
-
         setBusy(true);
         setProblem(undefined);
         void startConnection(row.id).then((failed) =>
@@ -142,9 +132,8 @@ function AppRow({ row, look, onRemove, onArchive }: { readonly row: Row; readonl
             <span className="ml-auto flex shrink-0 items-center gap-2">
                 {action.badge === undefined ? null : <span className="text-[length:var(--ui-text-xs)] font-medium text-warning">{action.badge}</span>}
                 {action.button === undefined ? null : <Button variant="secondary" size="sm" disabled={busy} aria-label={`${row.name} ${action.button.label}`} onClick={act}>{action.button.label}</Button>}
-                <RowMenu row={row} action={action} onKey={() => setKeying(true)} onRemove={onRemove} onArchive={onArchive} onProblem={setProblem} />
+                <RowMenu row={row} action={action} onRemove={onRemove} onArchive={onArchive} onProblem={setProblem} />
             </span>
-            {action.keyLabel === undefined && action.button?.via !== "key" ? null : <KeyDialog appId={row.id} appName={row.name} open={keying} onOpenChange={setKeying} onSaved={() => undefined} />}
         </li>
     );
 }

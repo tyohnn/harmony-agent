@@ -32,7 +32,7 @@ export const ConnectorView = Schema.Struct({
     url: Schema.String,
     variables: Schema.optionalKey(Schema.Array(Variable)),
     owner: Schema.Struct({ kind: Schema.Literals(["platform", "publisher"]) }),
-    auth: Schema.Struct({ type: Schema.Literals(["none", "oauth", "api_key"]) }),
+    auth: Schema.Struct({ type: Schema.Literals(["none", "oauth"]) }),
     category: Schema.optionalKey(Schema.String),
     docsUrl: Schema.optionalKey(Schema.String),
     logo: Schema.optionalKey(Schema.String),
@@ -70,7 +70,7 @@ export const StoreConnectorRow = Schema.Struct({
     installed: Schema.Boolean,
     connections: Schema.Array(Schema.Struct({ appId: Schema.String, label: Schema.optionalKey(Schema.String) })),
     mine: Schema.Boolean,
-    methods: Schema.Array(Schema.Literals(["oauth", "api_key"])),
+    methods: Schema.Array(Schema.Literal("oauth")),
 });
 
 export type StoreConnectorRow = typeof StoreConnectorRow.Type;
@@ -95,9 +95,8 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
     }
 };
 
-/** 커넥터의 연결 방식을 한 줄로 */
-export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
-    methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키"; // ux-writing: 서비스가 사람에게 요구하는 이름 그대로다(API 키는 사람이 발급받아 넣는 값)
+/** 커넥터의 연결 방식을 한 줄로. 연결은 로그인 하나이거나 필요 없다(2026-11-18) */
+export const authLabel = (methods: ReadonlyArray<"oauth">): string => (methods.includes("oauth") ? "로그인" : "연결 없이 써요");
 
 /** 앱에 든 스킬 하나(패키지의 `skills/<이름>/SKILL.md`). 앱 개발자의 것이라 화면은 읽기 전용으로 보인다 */
 export const AppSkillView = Schema.Struct({ name: Schema.String, description: Schema.String });

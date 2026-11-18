@@ -35,7 +35,7 @@ export interface ConnectorRowItem
     readonly state?: ReactNode;
     /** 펼친 자리의 「커넥터 URL」 */
     readonly url?: string | undefined;
-    /** 펼친 자리의 「로그인」(필요 · 필요 없음 · API 키) */
+    /** 펼친 자리의 「로그인」(필요 · 필요 없음) */
     readonly signIn?: string | undefined;
     /** 펼친 자리의 「도구」. 도구를 모르면 `note` 의 한 줄이고, 그것도 없으면 칸이 서지 않는다 */
     readonly tools?: ConnectorTools | { readonly note: string } | undefined;

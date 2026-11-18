@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { callbackResult, connectionCopy, keyAction, returnPath, showsLogin } from "./connection";
+import { callbackResult, connectionCopy, returnPath } from "./connection";
 
 describe("앱의 연결 상태", () =>
 {
@@ -63,26 +63,22 @@ describe("앱의 연결 상태", () =>
     });
 });
 
-describe("키를 받는 앱(7c-1)", () =>
+describe("옛 API 키로 맺은 연결(2026-11-18)", () =>
 {
-    it("키만 받는 앱은 로그인 단추 없이 키 넣기만 세우고, 연결한 뒤에는 끊기와 키 바꾸기를 세운다", () =>
+    it("키로 맺은 연결은 「로그인 만료」와 「다시 연결」이고, 로그인으로 다시 이으라고 한 줄로 알린다", () =>
     {
-        expect(showsLogin({ state: "not-connected", protected: true, methods: ["api_key"] })).toBe(false);
-        expect(keyAction({ state: "not-connected", protected: true, methods: ["api_key"] })).toBe("API 키 넣기");
-        expect(showsLogin({ state: "connected", protected: true, method: "api_key", methods: ["api_key"] })).toBe(true);
-        expect(keyAction({ state: "connected", protected: true, method: "api_key", methods: ["api_key"] })).toBe("API 키 바꾸기");
+        expect(connectionCopy({ state: "needs-reconnect", protected: true, reason: "key-retired", methods: ["oauth"] })).toEqual({
+            badge: "로그인 만료",
+            tone: "destructive",
+            note: "API 키 연결은 더 쓰지 않아요. 로그인으로 다시 연결해 주세요.",
+            action: "reconnect",
+            actionLabel: "다시 연결",
+        });
     });
 
-    it("로그인도 키도 받는 앱은 둘 다 세우고, 로그인으로 연결했으면 키 단추를 세우지 않는다", () =>
+    it("연결하기는 늘 로그인이다: 방식을 모르는 옛 답도 「연결하기」가 선다", () =>
     {
-        expect(showsLogin({ state: "not-connected", protected: true, methods: ["oauth", "api_key"] })).toBe(true);
-        expect(keyAction({ state: "not-connected", protected: true, methods: ["oauth", "api_key"] })).toBe("API 키 넣기");
-        expect(keyAction({ state: "connected", protected: true, methods: ["oauth", "api_key"] })).toBeUndefined();
-    });
-
-    it("방식을 모르는 옛 답은 로그인 하나로 본다", () =>
-    {
-        expect(showsLogin({ state: "not-connected", protected: true })).toBe(true);
-        expect(keyAction({ state: "not-connected", protected: true })).toBeUndefined();
+        expect(connectionCopy({ state: "not-connected", protected: true })).toMatchObject({ action: "connect", actionLabel: "연결하기" });
+        expect(connectionCopy({ state: "not-connected", protected: true, methods: ["oauth"] })).toMatchObject({ action: "connect", actionLabel: "연결하기" });
     });
 });
