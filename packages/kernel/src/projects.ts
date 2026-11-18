@@ -95,10 +95,13 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return spec.coordinator === undefined ? { kind: "no_coordinator" } : { kind: "outsider_coordinator" };
     }
 
+    const maker = personOf(config);
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
         name: spec.name.trim(),
         createdAt: now.toISOString(),
+        // ⚠ 만든 사람이 그 프로젝트의 턴을 실행하는 주체다(2026-11-18, `runnerOf`). 사람 없이 여는 길은 적지 않는다
+        ...(maker === undefined ? {} : { createdBy: maker.userId }),
         pinned: true,
         teamIds: plan.teamIds,
         ...(plan.originTeamId === undefined ? {} : { originTeamId: plan.originTeamId }),

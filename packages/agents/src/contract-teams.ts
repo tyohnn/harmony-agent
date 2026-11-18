@@ -194,6 +194,29 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect((await store.listProjects(a)).map((row) => row.name)).toContain("팀 없는 프로젝트");
     });
 
+    it("프로젝트는 만든 사람을 적어 돌려주고, 적지 않은 프로젝트에는 그 칸이 없다. 실행 주체가 그 사람이다", async () =>
+    {
+        const store = await ready();
+        const maker = await person(store, a, "만든 이");
+        const coordinator = await coordinatorIn(store, a);
+        const made = await store.createProject(a, { id: id(), name: "만든 이의 프로젝트", createdAt: at(2), createdBy: maker, pinned: false, coordinator });
+        const unsigned = await store.createProject(a, { id: id(), name: "옛 프로젝트", createdAt: at(2), pinned: false, coordinator });
+
+        expect((await store.getProject(a, made?.id ?? ""))?.createdBy).toBe(maker);
+        expect((await store.listProjects(a)).find((row) => row.id === made?.id)?.createdBy).toBe(maker);
+        expect(unsigned !== undefined && "createdBy" in unsigned).toBe(false);
+    });
+
+    it("두 조직: 다른 조직의 사람을 만든 사람으로 적어 프로젝트를 열지 못한다", async () =>
+    {
+        const store = await ready();
+        const stranger = await person(store, b, "남의 사람");
+        const coordinator = await coordinatorIn(store, a);
+
+        expect(await store.createProject(a, { id: id(), name: "남이 만든 프로젝트", createdAt: at(2), createdBy: stranger, pinned: false, coordinator })).toBeUndefined();
+        expect((await store.listProjects(a)).map((row) => row.name)).not.toContain("남이 만든 프로젝트");
+    });
+
     it("다른 테넌트의 팀이나 에이전트로는 프로젝트를 열지 못하고, 연 팀은 참여한 팀 가운데 하나다", async () =>
     {
         const store = await ready();

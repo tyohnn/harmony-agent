@@ -24,6 +24,11 @@ export interface Project extends ProjectStaffing
     /** 프로젝트 채널의 목적(200자). 없으면 아직 적은 적이 없다 */
     readonly purpose?: string;
     readonly createdAt: string;
+    /**
+     * 프로젝트를 만든 사람(2026-11-18). 그 프로젝트의 턴은 이 사람이 추가한 앱과 그 사람의 연결로 실행된다(`runnerOf`). 이 칸을 들이기 전에 만든
+     * 프로젝트에는 없다
+     */
+    readonly createdBy?: string;
     readonly pinned: boolean;
     readonly messages: ReadonlyArray<ProjectMessage>;
 }
@@ -33,6 +38,8 @@ export interface NewProject
     readonly id: string;
     readonly name: string;
     readonly createdAt: string;
+    /** 만든 사람. 그 조직의 사람이어야 한다. 주지 않으면 칸이 없다(사람 없이 여는 길) */
+    readonly createdBy?: string;
     readonly pinned: boolean;
     /** 참여한 팀. 차례대로 선다 */
     readonly teamIds?: ReadonlyArray<string>;
