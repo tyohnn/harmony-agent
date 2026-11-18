@@ -4,7 +4,7 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `events.ts` | `SessionEvent` · `TimedEvent`(Effect Schema). 창으로 가는 흐름과 녹화가 이 모양이다. 턴의 선택할 것(`TurnOptions`)과 첨부, 에이전트가 전한 말의 꼬리표(`Relay`: 보낸 이 · 사슬), 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말의 출처(`ChannelInbound`: 스레드 · 남긴 사람), 앱 화면의 댓글에서 에이전트를 멘션한 말의 출처(`CommentOrigin`: 스레드, 2b), 끝난 스레드의 알림으로 커널이 실행한 말의 표시(`wake`, 창은 말풍선 대신 「끝난 스레드를 보고 다시 실행했어요」 한 줄로 접는다, 2026-11-17), 스레드가 끝났다는 알림(`channel.noted`), DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 승인의 자리(`Widening`: 공간 · 채널 · 조직 공개 기억 · 채널의 기억, 이름, 파일이나 말)도 여기에 있다 |
+| `events.ts` | `SessionEvent` · `TimedEvent`(Effect Schema). 창으로 가는 흐름과 녹화가 이 모양이다. 턴의 선택할 것(`TurnOptions`)과 첨부, 에이전트가 전한 말의 꼬리표(`Relay`: 보낸 이 · 사슬), 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말의 출처(`ChannelInbound`: 스레드 · 남긴 사람), 앱 화면의 댓글에서 에이전트를 멘션한 말의 출처(`CommentOrigin`: 스레드, 2b), 끝난 스레드의 알림으로 커널이 실행한 말의 표시(`wake`, 창은 말풍선 대신 「끝난 스레드를 보고 다시 실행했어요」 한 줄로 접는다, 2026-11-17), 프로젝트의 트리거가 실행한 말의 출처(`TriggerOrigin`, 그 말로 시작하고 말한 사람이 없는 턴이 사람이 없는 턴 `unattendedTurn`, 2026-11-18), 스레드가 끝났다는 알림(`channel.noted`), DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 승인의 자리(`Widening`: 공간 · 채널 · 조직 공개 기억 · 채널의 기억, 이름, 파일이나 말)도 여기에 있다 |
 | `models.ts` | 입력칸이 선택하는 모델 · 노력 · 권한 방식의 목록과 기본값. 이름은 실물 앱의 화면 사진에서 왔다 |
 | `recording.ts` | 녹화 JSONL 의 머리와 줄, 경로 자리표시(`{{cwd}}` · `{{root}}`), 사람의 메시지마다 차례로 자르기(`splitTurns`). 세션 기록의 머리에만 적는 칸(`mode` · 채널 세션의 `channel`, 하루치 채널 세션의 옛 칸 `day` · 배포된 에이전트의 세션이 연 때 컴퓨터가 뜬 환경과 설정의 지문 `computer`) |
 | `tape.ts` | 테이프(2026-11-09): 모델 대리 창구를 지난 호출과 답의 머리 · 줄(`TapeHeader` · `TapeCall`)과 세션마다의 첫 메시지(`TapeSession` · `sessionOfPrompt`: 에이전트가 연 세션은 이 줄로 제 줄을 찾는다, 2026-11-10). 자리의 경로 바꾸기(`placeOf` · `neutralize` · `restore`) · 스트림 조각 합치기(`mergeDeltas`) · 짝짓기(`requestKeys` · `pickCall`: 마지막 메시지가 가장 길게 같은 줄) · 어긋남(`requestShape` · `drifted`: 도구 · 역할 · 도구 결과의 성공 여부) |

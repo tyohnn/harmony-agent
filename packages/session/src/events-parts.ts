@@ -116,6 +116,21 @@ export type ChannelInbound = typeof ChannelInbound.Type;
  */
 export const speakerOf = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): SpeakerRef | undefined => message.by ?? message.inbound?.person;
 
+/** 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트)가 실행한 말의 출처(2026-11-18). 그 줄의 번호다 */
+export const TriggerOrigin = Schema.Struct({ id: Schema.String });
+
+export type TriggerOrigin = typeof TriggerOrigin.Type;
+
+/**
+ * 그 말로 시작한 턴이 사람이 없는 턴인가(2026-11-18, 사람의 결정). 프로젝트의 트리거가 실행했고 말한 사람이 없는 턴만 그렇다.
+ * 그 턴에서는 배포된 에이전트가 「늘 묻기」로 정한 도구를 묻지 않고 허용한다(`@os-playground/agents` 의 `deploymentToolGates`).
+ *
+ * ⚠ 에이전트가 전한 말 · 스레드 끝 알림 · 세션의 재실행(`wake.schedule`)도 말한 사람이 없지만 넣지 않는다. 모델이 스스로 고를 수 있는 길이라
+ *    사람이 있는 턴의 「늘 묻기」를 그 길로 비켜 가게 된다. 그 턴의 질문은 지금처럼 그 세션을 볼 수 있는 사람이 답한다.
+ */
+export const unattendedTurn = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound; readonly trigger?: TriggerOrigin }): boolean =>
+    message.trigger !== undefined && speakerOf(message) === undefined;
+
 /**
  * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
  * 커널은 DM 에서만 그 사람의 범위로 읽어 그 턴의 모델 입력 앞에 붙이고, 앱은 그 턴에 곧바로 싣는다(`mention-context.ts`).
@@ -151,6 +166,8 @@ export const MessageParts = {
     comment: Schema.optionalKey(CommentOrigin),
     /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 사람이 한 말이 아니라 창은 말풍선 대신 한 줄로 세운다 */
     wake: Schema.optionalKey(Schema.Literal(true)),
+    /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18). 사람이 한 말이 아니다(`unattendedTurn`) */
+    trigger: Schema.optionalKey(TriggerOrigin),
 } as const;
 
 export const ChangedFile = Schema.Struct({
