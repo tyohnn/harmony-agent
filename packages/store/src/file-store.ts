@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, storedConfig, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team } from "@os-playground/agents";
 import type { AppGrant } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -137,8 +137,11 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
         const teams = withSlugs(loaded.teams ?? {});
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
+        // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`). 다음 저장부터 걷은 모양으로 적힌다
+        const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
+        const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
 
-        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants }, {
+        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants, agents, versions }, {
             turnShelf: shelf,
             save: (state) =>
             {

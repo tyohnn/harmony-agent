@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blankConfig } from "./definition";
+import { blankConfig, decodeAgentConfig } from "./definition";
 import { expandedBody, type BodyApp } from "./definition-body";
 import { withAppToolChoice, withBuiltinChoice } from "./deployment-tools";
 import { withToolEnabled, withWebFetchDomains } from "./toolsets";
@@ -44,5 +44,13 @@ describe("원본: Managed Agents 의 요청 본문으로 펼치기", () =>
             { name: "web_fetch", enabled: true, permission_policy: { type: "auto" }, allowed_domains: ["example.com"] },
         ]));
         expect(cards?.configs).toEqual([{ name: "list_cards", enabled: true, permission_policy: { type: "auto" } }, { name: "add_card", enabled: false }]);
+    });
+
+    it("펼친 본문을 다시 에이전트 정의로 읽으면 펼친 칸은 버려지고 에이전트 정의가 그대로다 — 원본에서 고쳐도 앱 칸만 남는다", () =>
+    {
+        const definition = withWebFetchDomains({ ...blankConfig("가"), apps: ["cards"] }, ["example.com"]);
+        const read = decodeAgentConfig(JSON.parse(JSON.stringify(expandedBody(definition, [CARDS]))));
+
+        expect(read._tag === "Some" ? read.value : undefined).toEqual(definition);
     });
 });

@@ -1,11 +1,10 @@
-import { AGENT_TOOLSET, blankConfig, type AgentConfig, type AgentToolset, type CustomTool, type McpToolset, type PermissionPolicy } from "./definition";
+import { AGENT_TOOLSET, blankConfig, type AgentConfig, type AgentToolset } from "./definition";
 
 /**
- * 도구 권한을 읽고 바꾸는 순수 함수. Console 의 도구 권한 줄(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기)이 이것을 호출한다.
+ * 에이전트 정의의 기본 제공 도구를 읽고 바꾸는 순수 함수와, 도구 권한의 네 값(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기).
  *
- * ⚠ 한 도구의 권한은 `configs` 의 그 도구 → `default_config` → Managed Agents 의 기본값 차례로 정한다. 기본값은 기본 제공
- *    도구가 늘 허용, MCP 도구가 늘 묻기다(Managed Agents 와 같다). `enabled: false` 면 정책과 상관없이 끈 것이다.
- * ⚠ 권한을 바꾸면 그 도구의 `configs` 줄만 고친다. 모두 바꾸기는 `default_config` 를 바꾸고 도구마다의 줄을 삭제한다.
+ * ⚠ **에이전트 정의는 도구마다 켜기와 끄기만 적는다**(2026-11-18). 네 값은 배포된 에이전트의 도구 권한이 쓴다(`deployment-tools.ts`).
+ * ⚠ 한 도구가 켜졌는지는 `configs` 의 그 도구 → `default_config` → 켬 차례로 정한다. 기본 제공 도구 묶음을 뺐으면 모두 끈 것이다.
  */
 export type ToolChoice = "auto" | "always_allow" | "always_ask" | "off";
 
@@ -32,48 +31,10 @@ export const BUILTIN_TOOLS = [
     { name: "web_search", label: "웹 검색", sdk: "WebSearch" },
 ] as const;
 
-type Toolset = AgentToolset | McpToolset;
-
 type AnyTool = AgentConfig["tools"][number];
-
-const choiceOf = (enabled: boolean | undefined, policy: PermissionPolicy | undefined, fallback: PermissionPolicy["type"]): ToolChoice =>
-    enabled === false ? "off" : (policy?.type ?? fallback);
-
-const toolChoiceIn = (toolset: Toolset, name: string, fallback: PermissionPolicy["type"]): ToolChoice =>
-{
-    const own = toolset.configs?.find((config) => config.name === name);
-    const enabled = own?.enabled ?? toolset.default_config?.enabled;
-
-    return choiceOf(enabled, own?.permission_policy ?? toolset.default_config?.permission_policy, fallback);
-};
-
-const asConfig = (choice: ToolChoice): { enabled: boolean; permission_policy?: PermissionPolicy } =>
-    choice === "off" ? { enabled: false } : { enabled: true, permission_policy: { type: choice } };
-
-/** ⚠ 그 도구의 줄에 적힌 허용 도메인은 권한을 바꿔도 남긴다 */
-const withConfig = <T extends Toolset>(toolset: T, name: string, choice: ToolChoice): T =>
-{
-    const own = toolset.configs?.find((config) => config.name === name);
-
-    return {
-        ...toolset,
-        configs: [...(toolset.configs ?? []).filter((config) => config.name !== name), { name, ...asConfig(choice), ...(own?.allowed_domains === undefined ? {} : { allowed_domains: own.allowed_domains }) }],
-    };
-};
 
 export const agentToolset = (config: AgentConfig): AgentToolset | undefined =>
     config.tools.find((tool): tool is AgentToolset => tool.type === AGENT_TOOLSET);
-
-export const mcpToolset = (config: AgentConfig, server: string): McpToolset | undefined =>
-    config.tools.find((tool): tool is McpToolset => tool.type === "mcp_toolset" && tool.mcp_server_name === server);
-
-/** 기본 제공 도구 하나의 권한. 기본 제공 도구 묶음을 뺐으면 모두 끈 것이다 */
-export const toolChoice = (config: AgentConfig, name: string): ToolChoice =>
-{
-    const toolset = agentToolset(config);
-
-    return toolset === undefined ? "off" : toolChoiceIn(toolset, name, "always_allow");
-};
 
 /** 기본 제공 도구 하나를 에이전트 정의가 켰는가. 그 도구의 줄 → 기본값 → 켬 차례이고, 묶음을 뺐으면 모두 끈 것이다 */
 export const toolEnabled = (config: AgentConfig, name: string): boolean =>
@@ -83,13 +44,10 @@ export const toolEnabled = (config: AgentConfig, name: string): boolean =>
     return toolset !== undefined && (toolset.configs?.find((own) => own.name === name)?.enabled ?? toolset.default_config?.enabled) !== false;
 };
 
-const replaceTool =(config: AgentConfig, match: (tool: AnyTool) => boolean, next: AnyTool): AgentConfig =>
+const replaceTool = (config: AgentConfig, match: (tool: AnyTool) => boolean, next: AnyTool): AgentConfig =>
     ({ ...config, tools: config.tools.some(match) ? config.tools.map((tool) => (match(tool) ? next : tool)) : [...config.tools, next] });
 
 const isAgentToolset = (tool: AnyTool): boolean => tool.type === AGENT_TOOLSET;
-
-export const withToolChoice = (config: AgentConfig, name: string, choice: ToolChoice): AgentConfig =>
-    replaceTool(config, isAgentToolset, withConfig(agentToolset(config) ?? { type: AGENT_TOOLSET }, name, choice));
 
 /** 기본 제공 도구 하나를 켜거나 끈다. 그 도구의 줄만 고치고 허용 도메인은 남긴다 */
 export const withToolEnabled = (config: AgentConfig, name: string, on: boolean): AgentConfig =>
@@ -99,14 +57,6 @@ export const withToolEnabled = (config: AgentConfig, name: string, on: boolean):
     const line = { name, enabled: on, ...(own?.allowed_domains === undefined ? {} : { allowed_domains: own.allowed_domains }) };
 
     return replaceTool(config, isAgentToolset, { ...toolset, configs: [...(toolset.configs ?? []).filter((item) => item.name !== name), line] });
-};
-
-/** 기본 제공 도구를 모두 같은 권한으로. 도구마다의 줄을 삭제하고 기본값만 남긴다(허용 도메인을 적은 줄은 도메인만 남긴다) */
-export const withAllTools = (config: AgentConfig, choice: ToolChoice): AgentConfig =>
-{
-    const domains = (agentToolset(config)?.configs ?? []).filter((own) => own.allowed_domains !== undefined).map((own) => ({ name: own.name, allowed_domains: own.allowed_domains }));
-
-    return replaceTool(config, isAgentToolset, { type: AGENT_TOOLSET, default_config: asConfig(choice), ...(domains.length === 0 ? {} : { configs: domains }) });
 };
 
 /** `web_fetch` 가 가져올 수 있는 도메인. 비어 있으면 모든 주소다 */
@@ -137,38 +87,6 @@ export const withoutAgentToolset = (config: AgentConfig): AgentConfig => ({ ...c
 export const withAgentToolset = (config: AgentConfig): AgentConfig =>
     agentToolset(config) === undefined ? { ...config, tools: [...(blankConfig(config.name).tools), ...config.tools] } : config;
 
-/** MCP 서버 하나의 도구 권한(서버 전체). 묶음이 없으면 끈 것이다 */
-export const mcpChoice = (config: AgentConfig, server: string): ToolChoice =>
-{
-    const toolset = mcpToolset(config, server);
-
-    return toolset === undefined ? "off" : choiceOf(toolset.default_config?.enabled, toolset.default_config?.permission_policy, "always_ask");
-};
-
-export const withMcpChoice = (config: AgentConfig, server: string, choice: ToolChoice): AgentConfig =>
-{
-    const isServer = (tool: AnyTool): boolean => tool.type === "mcp_toolset" && tool.mcp_server_name === server;
-    const current = mcpToolset(config, server) ?? { type: "mcp_toolset", mcp_server_name: server };
-
-    return replaceTool(config, isServer, { ...current, default_config: asConfig(choice) });
-};
-
-/** MCP 서버를 더한다. 같은 이름이 있으면 주소만 바꾼다. 도구 권한은 Managed Agents 의 기본값(늘 묻기)으로 시작한다 */
-export const withMcpServer = (config: AgentConfig, server: { readonly name: string; readonly url: string }): AgentConfig =>
-{
-    const servers = [...config.mcp_servers.filter((other) => other.name !== server.name), { type: "url" as const, name: server.name, url: server.url }];
-
-    return mcpToolset(config, server.name) === undefined
-        ? { ...config, mcp_servers: servers, tools: [...config.tools, { type: "mcp_toolset", mcp_server_name: server.name }] }
-        : { ...config, mcp_servers: servers };
-};
-
-export const withoutMcpServer = (config: AgentConfig, name: string): AgentConfig => ({
-    ...config,
-    mcp_servers: config.mcp_servers.filter((server) => server.name !== name),
-    tools: config.tools.filter((tool) => tool.type !== "mcp_toolset" || tool.mcp_server_name !== name),
-});
-
 /**
  * 설명 한 단락으로 에이전트 정의의 초안을 짓는다. Console 의 「무엇을 만들고 싶으신가요?」는 모델이 초안을 짓는데, 이 창은 실물 키가
  * 생기기 전까지 설명을 이름 · 설명 · 시스템 프롬프트에 그대로 옮긴다.
@@ -181,21 +99,6 @@ export const fromDescription = (text: string, model?: string): AgentConfig =>
 
     return { ...blankConfig(name === "" ? "새 에이전트" : name, model), description: trimmed, system: trimmed };
 };
-
-export const customTools = (config: AgentConfig): ReadonlyArray<CustomTool> => config.tools.filter((tool): tool is CustomTool => tool.type === "custom");
-
-/** 커스텀 도구를 더한다. 같은 이름이 있으면 바꾼다 */
-export const withCustomTool = (config: AgentConfig, tool: Omit<CustomTool, "type">): AgentConfig =>
-    replaceTool(config, (other) => other.type === "custom" && other.name === tool.name, { type: "custom", ...tool });
-
-export const withoutCustomTool = (config: AgentConfig, name: string): AgentConfig =>
-    ({ ...config, tools: config.tools.filter((tool) => tool.type !== "custom" || tool.name !== name) });
-
-/** 스킬을 더한다. 같은 스킬이 있으면 그대로 둔다 */
-export const withSkill = (config: AgentConfig, skill: AgentConfig["skills"][number]): AgentConfig =>
-    config.skills.some((other) => other.skill_id === skill.skill_id) ? config : { ...config, skills: [...config.skills, skill] };
-
-export const withoutSkill = (config: AgentConfig, skillId: string): AgentConfig => ({ ...config, skills: config.skills.filter((skill) => skill.skill_id !== skillId) });
 
 /**
  * 멀티에이전트의 세 칸. Console 의 체크박스(Workflows · Subagents · 어드바이저)와 같다.

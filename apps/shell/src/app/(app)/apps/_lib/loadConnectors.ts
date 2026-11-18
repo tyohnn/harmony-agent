@@ -92,11 +92,11 @@ const loadToolPermissions = async (appId: string): Promise<ToolPermissionState |
     return sent.ok ? sent.value : undefined;
 };
 
-const loadAgentUsers = async (url: string): Promise<ReadonlyArray<PanelUser>> =>
+const loadAgentUsers = async (appId: string): Promise<ReadonlyArray<PanelUser>> =>
 {
     const sent = await readRoute(Schema.Array(AgentRow), agentsGet, paths.agentsApi(), { params: {} });
 
-    return sent.ok ? usersOf(sent.value, url) : [];
+    return sent.ok ? usersOf(sent.value, appId) : [];
 };
 
 export const loadConnector = async (slug: string): Promise<ConnectorPage | undefined> =>
@@ -115,7 +115,7 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
         Promise.all(appIds.map((appId) => loadConnection(appId))),
         Promise.all(appIds.map((appId) => (withTools ? loadToolPermissions(appId) : undefined))),
         // 가운데 버전의 「이 커넥터를 쓰는 에이전트」는 연결이 하나일 때만 선다
-        appIds.length === 1 ? loadAgentUsers(row.connector.url) : [],
+        appIds.length === 1 ? loadAgentUsers(appIds[0] ?? "") : [],
     ]);
 
     return {

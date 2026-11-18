@@ -86,13 +86,13 @@ describe("커넥터 상세의 가운데 버전", () =>
 
 describe("커넥터를 쓰는 에이전트", () =>
 {
-    const agent = (id: string, name: string, urls: ReadonlyArray<string>) =>
-        ({ id, config: { name, mcp_servers: urls.map((url) => ({ url })) } });
+    const agent = (id: string, name: string, apps?: ReadonlyArray<string>) =>
+        ({ id, config: { name, ...(apps === undefined ? {} : { apps }) } });
 
-    it("MCP 서버 주소가 커넥터의 주소와 같은 에이전트만 이름과 상세 주소로 선택한다", () =>
+    it("에이전트 정의의 앱 칸에 그 연결이 적힌 에이전트만 이름과 상세 주소로 선택한다. 앱 칸이 없는 옛 에이전트 정의는 설치한 앱 모두를 쓴다", () =>
     {
-        const found = usersOf([agent("a1", "리서처", ["https://mcp.example.com/mcp"]), agent("a2", "작가", ["https://other.example.com/mcp"]), agent("a3", "비서", [])], "https://mcp.example.com/mcp");
+        const found = usersOf([agent("a1", "리서처", ["notion"]), agent("a2", "작가", ["linear"]), agent("a3", "비서", []), agent("a4", "하모니")], "notion");
 
-        expect(found).toEqual([{ id: "a1", name: "리서처", href: "/agents/a1" }]);
+        expect(found).toEqual([{ id: "a1", name: "리서처", href: "/agents/a1" }, { id: "a4", name: "하모니", href: "/agents/a4" }]);
     });
 });

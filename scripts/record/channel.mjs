@@ -17,7 +17,7 @@ const LIMIT_MS = 10 * 60 * 1000;
  */
 const BLANK_TOOLS = [{
     type: "agent_toolset_20260401",
-    default_config: { enabled: true, permission_policy: { type: "auto" } },
+    default_config: { enabled: true },
     configs: [{ name: "bash", enabled: false }, { name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
 }];
 
@@ -55,7 +55,7 @@ const untilSettled = async (call) =>
 /** 배포된 에이전트 하나를 세운다. 이름은 시나리오의 이름 그대로라 멘션과 브리핑이 뜰 때와 재생할 때 같다 */
 const deploy = async (call, name, modelId) =>
 {
-    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: modelId }, tools: BLANK_TOOLS, mcp_servers: [], skills: [], hooks: [] }) });
+    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: modelId }, tools: BLANK_TOOLS, hooks: [] }) });
 
     if (agent.status >= 400)
     {
