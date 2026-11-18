@@ -130,7 +130,6 @@ describe("내 앱의 줄", () =>
     {
         expect(rowActionOf("attention", EXPIRED)).toEqual({ badge: "로그인 만료", button: { label: "다시 연결" }, disconnect: false });
         expect(rowActionOf("off", NOT_YET)).toEqual({ button: { label: "연결하기" }, disconnect: false });
-        expect(rowActionOf("attention", { ...EXPIRED, reason: "key-retired" })).toEqual({ badge: "로그인 만료", button: { label: "다시 연결" }, disconnect: false });
     });
 
     it("활성화된 줄은 단추 없이 `···` 에 연결 끊기만 서고, 맺고 끊을 수 없는 사람에게는 배지만 남는다", () =>

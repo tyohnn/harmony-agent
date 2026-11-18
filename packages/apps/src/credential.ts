@@ -19,10 +19,10 @@ export type CredentialStatus = "pending" | "connected" | "needs-reconnect";
 export type ReconnectReason = "expired" | "revoked" | "server-changed" | "unreadable";
 
 /**
- * 화면이 보는 「다시 연결」의 이유. 금고에 적는 이유(`ReconnectReason`, DB 의 `app_credential_reason_check`)에 `key-retired` 를 더한다.
- * `key-retired` 는 옛 API 키로 맺은 줄을 읽을 때만 짓고 DB 에 적지 않는다(2026-11-18).
+ * 화면이 보는 「다시 연결」의 이유. 금고에 적는 이유(`ReconnectReason`, DB 의 `app_credential_reason_check`)와 같다.
+ * 옛 API 키의 줄을 읽을 때 짓던 `key-retired` 는 그 줄을 지운 2026-11-18 에 걷었다(`withoutRetiredKeys`).
  */
-export type ConnectionReason = ReconnectReason | "key-retired";
+export type ConnectionReason = ReconnectReason;
 
 /**
  * 자격 증명의 주인. 2026-11-18 부터 연결은 사람마다만이라 새로 적는 줄은 늘 `person:<사람 번호>` 다. DB 에는 그 전에 적은 `org` · `team:<번호>` ·
@@ -59,9 +59,9 @@ export interface AppCredential
     readonly appId: string;
     /**
      * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `agent` 는 2026-11-18 에 걷은 배포의 에이전트 계정(2026-11-06)의 옛 줄이고 새 코드는 읽지 않는다.
-     * `token` 은 2026-11-18 전에 사람이 붙여 넣은 API 키를 봉인한 줄이다. 이제 새로 적지 않고, 남은 줄은 「다시 연결」로 읽으며 모델 호출에 싣지 않는다(`retiredKey`)
+     * 사람이 붙여 넣은 API 키를 봉인하던 `token` 줄은 2026-11-18 에 지웠다(Postgres 는 마이그레이션, 파일 DB 는 열 때 `withoutRetiredKeys`)
      */
-    readonly kind?: "oauth" | "token" | "agent";
+    readonly kind?: "oauth" | "agent";
     /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
     readonly holder: CredentialHolder;
     /** `pending` 은 아직 한 번도 연결하지 않고 흐름만 시작한 상태다 */
@@ -112,8 +112,12 @@ export interface ConnectionView
     readonly blockedTools?: ReadonlyArray<string>;
 }
 
-/** 2026-11-18 전에 붙여 넣은 API 키로 맺은 줄인가. 그 줄은 「다시 연결」로 읽고 키를 모델 호출에 싣지 않는다 */
-export const retiredKey = (credential: Pick<AppCredential, "kind">): boolean => credential.kind === "token";
+/**
+ * 2026-11-18 전에 사람이 붙여 넣은 API 키를 봉인한 줄(종류 `token`)을 뺀 금고. 파일 DB 가 열 때 지난 줄을 걷는다(Postgres 는
+ * `20261118010000_retire_key_credentials.sql`). 연결은 로그인 하나라(2026-11-18) 그 줄을 쓰는 길도 짓는 길도 없다.
+ */
+export const withoutRetiredKeys = <R extends { readonly kind?: string }>(rows: Readonly<Record<string, R>>): Record<string, R> =>
+    Object.fromEntries(Object.entries(rows).filter(([, row]) => row.kind !== "token"));
 
 /** 모자람의 칸. 연결 상태는 바꾸지 않는다 */
 const shortfallOf = (credential: Pick<AppCredential, "missingScope" | "blockedTools">): Pick<ConnectionView, "missingScope" | "blockedTools"> => ({
@@ -132,12 +136,6 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
     if (credential === undefined || credential.sealed === undefined || credential.status === "pending")
     {
         return { state: "not-connected" };
-    }
-
-    // ⚠ 옛 API 키의 줄은 주소 · 상태와 상관없이 「다시 연결」이다. 키로는 다시 잇지 못하니 사람이 로그인으로 잇는다
-    if (retiredKey(credential))
-    {
-        return { state: "needs-reconnect", reason: "key-retired" };
     }
 
     const scope = credential.scope === undefined ? {} : { scope: credential.scope };

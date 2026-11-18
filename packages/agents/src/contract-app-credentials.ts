@@ -254,17 +254,13 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(await held).toBe("person");
     });
 
-    it("키를 넣은 자격 증명은 종류가 token 으로 돌아오고, 종류를 적지 않은 줄에는 종류 칸이 없다", async () =>
+    it("로그인으로 맺은 줄(oauth)은 종류 칸 없이 돌아온다", async () =>
     {
         const store = await ready();
-        const token = await store.saveAppCredential(A, { appId: "linear", holder: "person:u1", kind: "token", status: "connected", resource: "https://mcp.linear.app/mcp", sealed: SEALED, now: "2026-11-05T01:00:00.000Z" });
-
-        expect(token).toEqual({ tenantId: A, appId: "linear", holder: "person:u1", kind: "token", status: "connected", resource: "https://mcp.linear.app/mcp", sealed: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" });
-        expect(await store.getAppCredential(A, "linear", "person:u1")).toEqual(token);
-
         const oauth = await store.saveAppCredential(A, { appId: "linear", holder: "person:u1", kind: "oauth", status: "connected", resource: "https://mcp.linear.app/mcp", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
 
         expect(oauth).not.toHaveProperty("kind");
+        expect(await store.getAppCredential(A, "linear", "person:u1")).toEqual(oauth);
     });
 
     it("금고의 주인은 사람의 줄 하나만 받는다. 조직 · 팀 · 프로젝트 · 에이전트 계정의 줄은 적지 않는다(2026-11-18)", async () =>

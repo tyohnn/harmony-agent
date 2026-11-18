@@ -63,19 +63,8 @@ describe("앱의 연결 상태", () =>
     });
 });
 
-describe("옛 API 키로 맺은 연결(2026-11-18)", () =>
+describe("연결은 로그인 하나다(2026-11-18)", () =>
 {
-    it("키로 맺은 연결은 「로그인 만료」와 「다시 연결」이고, 로그인으로 다시 이으라고 한 줄로 알린다", () =>
-    {
-        expect(connectionCopy({ state: "needs-reconnect", protected: true, reason: "key-retired", methods: ["oauth"] })).toEqual({
-            badge: "로그인 만료",
-            tone: "destructive",
-            note: "API 키 연결은 더 쓰지 않아요. 로그인으로 다시 연결해 주세요.",
-            action: "reconnect",
-            actionLabel: "다시 연결",
-        });
-    });
-
     it("연결하기는 늘 로그인이다: 방식을 모르는 옛 답도 「연결하기」가 선다", () =>
     {
         expect(connectionCopy({ state: "not-connected", protected: true })).toMatchObject({ action: "connect", actionLabel: "연결하기" });

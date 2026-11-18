@@ -405,7 +405,6 @@ export interface AppConnection extends ConnectionView
  *
  * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다. 등록부가 로그인으로 잇는다고 적은 커넥터(운영 카탈로그)는
  *    두드리지 않고 지켜지는 것으로 답한다.
- * ⚠ 옛 API 키로 맺은 줄(2026-11-18 에 걷었다)은 `connectionView` 가 「다시 연결」(`key-retired`)로 읽어 두드리지 않고 지켜지는 것으로 답한다.
  */
 export const appConnection = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<AppConnection> =>
 {

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -225,6 +225,27 @@ describe("파일 DB", () =>
         expect((await store.getConnector("conn_keyonly"))?.auth).toEqual({ type: "oauth" });
         expect((await store.getConnector("conn_both"))?.auth).toEqual({ type: "oauth", clientId: "Iv1.abc" });
         expect((await store.getConnector("conn_open"))?.auth).toEqual({ type: "none" });
+    });
+
+    it("API 키를 걷기 전(2026-11-18)에 쓴 DB 의 금고에서 옛 API 키를 봉인한 줄(token)은 열 때 걷히고, 다음 쓰기에서 파일에서도 사라진다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "retired-keys-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ae";
+        const at = "2026-11-05T00:00:00.000Z";
+        const line = (appId: string, kind?: string): Record<string, unknown> => ({ tenantId, appId, holder: "person:u1", ...(kind === undefined ? {} : { kind }), status: "connected", sealed: `v1.${appId}`, createdAt: at, updatedAt: at });
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: { [tenantId]: { id: tenantId, name: "가" } }, sessions: {}, agents: {}, versions: {}, instances: {}, memoryStores: {},
+            appCredentials: { [`${tenantId}/linear/person:u1`]: line("linear", "token"), [`${tenantId}/notion/person:u1`]: line("notion") },
+        }));
+
+        const store = fileStore(dir);
+
+        expect((await store.listAppCredentials(tenantId)).map((row) => row.appId)).toEqual(["notion"]);
+
+        await store.saveAppCredential(tenantId, { appId: "cards", holder: "person:u1", status: "connected", sealed: "v1.cards", now: at });
+
+        expect(readFileSync(join(dir, "ledger.json"), "utf8")).not.toContain("v1.linear");
     });
 
     it("8단계 전에 쓴 DB 의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>

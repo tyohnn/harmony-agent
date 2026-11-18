@@ -7,12 +7,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { appConnection } from "./app-auth/connect";
-import { bearerFor } from "./app-auth/credentials";
-import { getApp, installApp, uninstallApp } from "./apps";
+import { getApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER } from "./config";
 import { installConnector, storeConnectors } from "./connector-installs";
 import { ensureCatalog } from "./connectors";
-import { sealRetiredKey } from "./testing/sealed-login";
 
 /**
  * 커넥터의 연결은 로그인 하나다(2026-11-18, `docs/decisions/2026-11-18-커넥터는-원격-MCP-이고-연결은-로그인-하나다.md`). `connectors.test.ts` 에서 나눴다.
@@ -24,8 +22,6 @@ const saved = { key: process.env.KERNEL_VAULT_KEY };
 let root = "";
 let server: HttpServer;
 let base = "";
-
-const tag = (): string => crypto.randomUUID().slice(0, 8);
 
 beforeAll(async () =>
 {
@@ -66,22 +62,5 @@ describe("커넥터의 연결은 로그인 하나다(2026-11-18)", () =>
         expect(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config)).toMatchObject({ state: "not-connected", protected: true, methods: ["oauth"] });
         expect((await storeConnectors(config)).every((row) => row.methods.every((method) => method === "oauth"))).toBe(true);
         await uninstallApp("sentry", config);
-    });
-
-    it("키로 맺은 줄은 「다시 연결(key-retired)」이고 그 키를 Authorization 에 싣지 않으며, 연결하기는 로그인 하나다", async () =>
-    {
-        const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
-        const slug = `k-${tag()}`;
-        const url = `${base}/protected/${slug}/mcp`;
-
-        await installApp({ id: slug, name: "키 앱", server: { url }, permissions: [] }, config);
-        await sealRetiredKey(slug, "lin_api_123", url, config);
-
-        const app = await getApp(slug, config);
-
-        expect(app === undefined ? undefined : await bearerFor(app, config)).toEqual({ kind: "reconnect", reason: "key-retired" });
-        expect(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config)).toMatchObject({ state: "needs-reconnect", reason: "key-retired", protected: true, methods: ["oauth"] });
-        expect(JSON.stringify(app === undefined ? undefined : await appConnection(app, `person:${LOCAL_USER.id}`, config))).not.toContain("lin_api_123");
-        await uninstallApp(slug, config);
     });
 });

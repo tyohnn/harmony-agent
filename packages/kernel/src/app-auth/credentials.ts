@@ -1,7 +1,6 @@
 import {
     credentialFits,
     noteShortfall,
-    retiredKey,
     sealContext,
     shortfallAfterGrant,
     type AppCredential,
@@ -168,9 +167,7 @@ export interface BearerOptions
 /**
  * 앱 서버에 실을 접근 토큰. 금고에 없으면 `absent`, 다시 연결해야 하면 `reconnect` 다. 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로
  * 적는다.
- *
- * ⚠ 옛 API 키로 맺은 줄(`token`, 2026-11-18 에 걷었다)은 풀지 않고 `reconnect`(`key-retired`)다. 키는 모델 호출에도 앱 서버에도 싣지 않고,
- *    사람이 로그인으로 다시 잇는다. 줄은 고쳐 적지 않는다(이유는 읽을 때 짓는다).
+
  */
 export const bearerFor = async (app: AppManifest, config: KernelConfig, options: BearerOptions = {}): Promise<Bearer> =>
 {
@@ -186,11 +183,6 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
     if (credential === undefined)
     {
         return { kind: "absent" };
-    }
-
-    if (retiredKey(credential))
-    {
-        return { kind: "reconnect", reason: "key-retired" };
     }
 
     if (!credentialFits(credential, app.server.url))

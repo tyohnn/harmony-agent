@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { connectionView, credentialFits, fromLegacyScope, holderPerson, noteShortfall, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
+import { connectionView, credentialFits, fromLegacyScope, holderPerson, noteShortfall, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, withoutRetiredKeys, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -118,28 +118,12 @@ describe("자격 증명의 주인", () =>
     });
 });
 
-describe("옛 API 키로 맺은 자격 증명(2026-11-18 에 걷었다)", () =>
+describe("옛 API 키로 맺은 자격 증명(2026-11-18 에 지웠다)", () =>
 {
-    const token: AppCredential = { tenantId: "t", appId: "linear", holder: "org", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
-
-    it("키로 맺은 줄은 연결됨이 아니라 「다시 연결」이고 이유는 key-retired 다. 사람이 로그인으로 다시 잇는다", () =>
+    it("파일 DB 를 열 때 옛 API 키를 봉인한 줄(종류 token)은 걷고 로그인 · 종류 없는 줄 · 에이전트 계정의 줄은 둔다", () =>
     {
-        expect(connectionView(token, SERVER)).toEqual({ state: "needs-reconnect", reason: "key-retired" });
-        expect(retiredKey(token)).toBe(true);
-        expect(retiredKey(connected)).toBe(false);
-    });
+        const rows = { a: { kind: "token" }, b: { kind: "oauth" }, c: {}, d: { kind: "agent" } };
 
-    it("서버 주소가 바뀌었거나 이미 다시 연결로 적힌 키의 줄도 key-retired 다. 주소를 바꿔도 키로는 다시 잇지 못한다", () =>
-    {
-        expect(connectionView(token, "https://other.example.com/mcp")).toEqual({ state: "needs-reconnect", reason: "key-retired" });
-        expect(connectionView({ ...token, status: "needs-reconnect", reason: "unreadable" }, SERVER)).toEqual({ state: "needs-reconnect", reason: "key-retired" });
-    });
-
-    it("흐름만 시작한 줄과 봉인한 글이 없는 줄은 키의 줄이어도 연결하지 않은 것이다", () =>
-    {
-        const { sealed: _sealed, ...unsealed } = token;
-
-        expect(connectionView(unsealed, SERVER)).toEqual({ state: "not-connected" });
-        expect(connectionView({ ...token, status: "pending" }, SERVER)).toEqual({ state: "not-connected" });
+        expect(Object.keys(withoutRetiredKeys(rows))).toEqual(["b", "c", "d"]);
     });
 });

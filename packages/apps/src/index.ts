@@ -36,7 +36,7 @@ export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, 
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeShortfall, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
 export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
-export { connectionView, credentialFits, fromLegacyScope, holderPerson, noteShortfall, ORG_HOLDER, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
+export { connectionView, credentialFits, fromLegacyScope, holderPerson, noteShortfall, ORG_HOLDER, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, withoutRetiredKeys } from "./credential";
 export { addedFrom, legacyAppsOf, SELF_ADDED } from "./installation";
 export { customConnectorId, customConnectorManifest, hostLabel, readCustomConnector } from "./custom-connector";
 export type { CustomConnectorInput, CustomConnectorRead } from "./custom-connector";

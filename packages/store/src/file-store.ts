@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { join } from "node:path";
 
 import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
-import { readConnectorAuth, type AppGrant, type Connector } from "@os-playground/apps";
+import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
 
@@ -16,7 +16,7 @@ import { Option, Schema } from "effect";
  *    프로세스 안에서만 지킨다. 개발용이다. 여럿이 함께 쓰려면 Postgres DB 를 쓴다.
  * ⚠ 읽지 못하는 상태 파일은 빈 DB 로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
  * ⚠ 지난 모양의 DB 는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없어서 활성 · 새 세션으로 보고,
- *    7d-3 전의 동의는 대화 공유를 꺼짐으로 보며, 2026-11-18 전의 커넥터의 API 키 인증은 로그인으로 본다(`readConnectorAuth`).
+ *    7d-3 전의 동의는 대화 공유를 꺼짐으로 보며, 2026-11-18 전의 커넥터의 API 키 인증은 로그인으로 보고 금고의 옛 API 키 줄은 걷는다(`readConnectorAuth` · `withoutRetiredKeys`).
  * ⚠ **코디네이터가 에이전트가 아닌 프로젝트 행은 채우지 않고 던진다.** 사람이 코디네이터이거나 코디네이터가 없는 프로젝트다(10단계 전 ·
  *    2026-11-06 전). 조용히 고치면 누가 그 채널을 맡는지를 DB 가 멋대로 정하게 된다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
@@ -132,11 +132,13 @@ export const fileStore = (dir: string): Store =>
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).flatMap(([key, row]) => (row.userId === undefined ? [] : [[key, { ...row, userId: row.userId, shareConversations: row.shareConversations ?? false }]])));
         // ⚠ API 키를 걷기 전(2026-11-18)의 커넥터는 키 인증을 든다. 로그인으로 읽고, 다음 쓰기에서 파일에 남는다
         const connectors = Object.fromEntries(Object.entries(loaded.connectors ?? {}).map(([key, row]) => [key, { ...row, auth: readConnectorAuth(row.auth) }]));
+        // ⚠ 옛 API 키를 봉인한 금고의 줄(종류 token)은 2026-11-18 에 지웠다. 열 때 걷고, 다음 쓰기에서 파일에서도 사라진다
+        const appCredentials = withoutRetiredKeys(loaded.appCredentials ?? {});
 
         // ⚠ 조직 앱 전(2026-11-16)에 적은 독립 스킬은 앱이 없다. 스킬마다 조직 앱 하나로 옮기고 끈 줄의 옛 이름을 바꾼다. 열 때마다 같고, 다음 쓰기에서 파일에 남는다
         const moved = withOrgApps({ appInstallations: loaded.appInstallations ?? {}, orgSkills: loaded.orgSkills ?? {}, turnedOff: loaded.turnedOff ?? {} });
         // ⚠ 앱과 연결이 사람마다가 되기 전(2026-11-18)의 조직 설치 줄과 사람 밖의 금고 줄은 걷는다. Postgres 는 마이그레이션(20261118003000)이 지운다
-        const personOnly = withoutOrgScoped({ appInstallations: moved.appInstallations, appCredentials: loaded.appCredentials ?? {} });
+        const personOnly = withoutOrgScoped({ appInstallations: moved.appInstallations, appCredentials });
 
         return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, connectors, ...moved, ...personOnly }, {
             turnShelf: shelf,
