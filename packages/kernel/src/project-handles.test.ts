@@ -12,6 +12,7 @@ import { kernelFor, type KernelConfig } from "./config";
 import { listSpaces, readDriveFile, writeDriveFile } from "./drive";
 import { changePlan, channelPlan } from "./plans";
 import { openProject, setProjectCoordinator } from "./projects";
+import { forgetSessions } from "./sessions";
 import { addTeamMember } from "./teams";
 import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
@@ -22,6 +23,7 @@ import { controlsAgent, controlsDeployment } from "./project-control";
 import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
 import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
 import { callWidgetTool, widgetList } from "./widget-calls";
+import { shareWidget } from "./widget-shares";
 
 /**
  * 프로젝트의 나머지 손잡이(2026-11-18, 사람의 결정: 모두 막는다). 말 · 승인 · 댓글처럼 목적 · 계획 · 코디네이터 바꾸기, 프로젝트 공간에 쓰기, 세션의
@@ -181,6 +183,26 @@ describe("프로젝트의 나머지 손잡이", () =>
         // 실행 주체는 관문을 지난다. 추가한 앱이 없어 그 앱이 없다고 받을 뿐이다
         expect(await callWidgetTool("todo", "show_board", {}, { sessionId: project }, me)).toEqual({ ok: false, reason: "missing-app" });
         expect(await widgetList("todo", "tools", colleague, dm)).toEqual({ ok: false, reason: "missing-app" });
+    });
+
+    it("두 사람: 세션의 실행 주체가 아닌 사람은 그 세션의 앱 화면을 공유하지 못한다 — 공유는 프레임을 실행 주체(만든 사람 · DM 을 연 사람)의 연결로 읽는다(보안 리뷰 2026-11-18)", async () =>
+    {
+        const project = await threadSession();
+        const dm = await colleagueDm();
+        const widget = { kind: "app.widget", appId: "todo", toolUseId: "toolu_board", tool: "show_board", resourceUri: "ui://todo/board.html", flavor: "mcp-app", input: {}, result: {} } as const;
+
+        for (const sessionId of [project, dm])
+        {
+            await me.store.appendEvent(sessionId, { kind: "event", at: 1, event: widget }, new Date().toISOString());
+        }
+
+        forgetSessions();
+        expect(await shareWidget(project, "toolu_board", { confirm: true }, colleague)).toEqual({ ok: false, reason: "view-only" });
+        expect(await shareWidget(dm, "toolu_board", { confirm: true }, me)).toEqual({ ok: false, reason: "view-only" });
+
+        // 실행 주체는 관문을 지난다. 추가한 앱이 없어 프레임을 읽지 못할 뿐이다
+        expect(await shareWidget(project, "toolu_board", { confirm: true }, me)).toEqual({ ok: false, reason: "unavailable" });
+        expect(await shareWidget(dm, "toolu_board", { confirm: true }, colleague)).toEqual({ ok: false, reason: "unavailable" });
     });
 
     it("프로젝트를 맡은 배포의 웹훅 비밀 · 지금 실행 · 상태 · 웹훅 대상 · 환경 · 앱 이벤트 구독은 만든 사람만 바꾼다 — 그 배포의 턴은 만든 사람의 연결로 돈다(보안 리뷰 2026-11-18)", async () =>
