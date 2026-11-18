@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { BUILTIN_TOOLS, definitionChange, isManaged, isMemoryPath, MANAGED_KEY, mcpChoice, MEMORY_DIR, skillFilter, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type DroppedSkill, type FileAuthor, type HookTarget, type AgentInstance, type MemoryStore, type SpaceScope, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, definitionChange, isManaged, isMemoryPath, MANAGED_KEY, mcpChoice, MEMORY_DIR, skillFilter, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type DroppedSkill, type FileAuthor, type AgentInstance, type MemoryStore, type SpaceScope, type ToolChoice } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
 import { ensureTenant, type KernelConfig } from "./config";
@@ -109,8 +109,6 @@ export interface DeploymentSpec
     readonly agentVersion?: number;
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
-    /** 앱 이벤트가 오면 새 세션을 열지(기본), 마지막 세션에 이어 말할지. 일정 · 웹훅은 프로젝트의 트리거다(2026-11-18) */
-    readonly hookTarget?: HookTarget;
     /** 배포가 가리킬 환경. 선택하지 않으면 조직의 기본 환경이다 */
     readonly environmentId?: string;
 }
@@ -152,7 +150,6 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
         ...(spec.agentVersion === undefined ? {} : { agentVersion: spec.agentVersion }),
         ...(spec.initialMessage === undefined || spec.initialMessage.trim() === "" ? {} : { initialMessage: spec.initialMessage.trim() }),
         ...(spec.budgetUsd === undefined ? {} : { budgetUsd: spec.budgetUsd }),
-        ...(spec.hookTarget === undefined ? {} : { hookTarget: spec.hookTarget }),
     });
 
     if (hired !== undefined)

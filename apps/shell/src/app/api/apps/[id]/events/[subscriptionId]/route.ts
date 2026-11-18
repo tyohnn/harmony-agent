@@ -1,68 +1,13 @@
-import { kernelForRow, receiveAppEvent } from "@os-playground/kernel";
-
 /**
- * 설치한 앱의 MCP Events 콜백(8b). 앱이 Standard Webhooks 로 서명해 보낸 확인 요청과 이벤트를 받는다(`receiveAppEvent`).
- * 서명의 비밀은 그 구독을 만들 때 우리가 앱에 넘긴 것이다.
+ * 옛 앱 이벤트 콜백(8b). 배포된 에이전트마다 두던 구독의 자리였고, 2026-11-18 에 구독을 프로젝트의 앱 이벤트 트리거로 옮겼다
+ * (새 콜백은 `/api/triggers/[id]/app-events`).
  *
- * | 답 | 뜻 |
- * |---|---|
- * | 200 | 확인 요청이면 `{ challenge }` 를 그대로 돌려준다. 같은 `webhook-id` 를 이미 받았으면 `{ duplicate: true }` 다 |
- * | 202 | 배포를 실행했다. 구독하지 않은 이름이나 제어 알림(`gap` · `terminated`)은 받기만 한다 |
- * | 401 | 서명이 틀렸거나 오래되었거나, 없는 구독이거나 다른 앱의 구독이다. 어느 것인지 밝히지 않는다 |
- * | 409 | 일시 중지했거나 보관한 배포다 |
- * | 410 | 앱을 삭제했거나 배포를 실행하는 권한을 거두었거나 배포가 없다. 앱이 더 보내지 않게 한다 |
- * | 413 | 본문이 256KiB 를 넘는다(MCP Events 의 한도) |
- * | 422 | 서명은 맞지만 본문을 읽지 못했거나, 보낼 메시지가 없어 실패한 실행으로 남았다 |
+ * 앱에 걸린 옛 구독이 이 주소로 보내는 확인 요청과 이벤트에는 늘 410 으로 답한다. MCP Events 에서 410 은 「이 구독은 끝났다」라서 앱이 옛 구독을 뗀다.
+ * 줄을 찾지 않으므로 서명도 보지 않고, 무엇이 있었는지 밝히지 않는다.
  *
- * ⚠ 서명은 받은 바이트 그대로 잰다. JSON 으로 읽었다가 다시 쓰면 서명이 맞지 않는다.
- * ⚠ 사람의 쿠키 없이 들어오는 길이라 조직은 DB 의 구독이 정한다(`kernelForRow`). 없는 구독은 틀린 서명과 같은 401 이다.
+ * ⚠ 이 창구는 옛 구독이 다 떨어진 뒤 다음 PR 에서 표 `os.app_subscription` 과 함께 지운다.
  */
-const MAX_BYTES = 256 * 1024;
-
-const TOO_LARGE = { error: "본문이 너무 커요. 256KiB까지 보낼 수 있어요." };
-
-export async function POST(request: Request, { params }: { params: Promise<{ id: string; subscriptionId: string }> }): Promise<Response>
+export function POST(): Response
 {
-    if (Number(request.headers.get("content-length") ?? "0") > MAX_BYTES)
-    {
-        return Response.json(TOO_LARGE, { status: 413 });
-    }
-
-    const body = await request.text();
-
-    if (Buffer.byteLength(body, "utf8") > MAX_BYTES)
-    {
-        return Response.json(TOO_LARGE, { status: 413 });
-    }
-
-    const { id, subscriptionId } = await params;
-    const kernel = await kernelForRow({ kind: "app_subscription", id: subscriptionId }, "app-event");
-    const result = kernel === undefined
-        ? { kind: "rejected" as const }
-        : await receiveAppEvent(id, subscriptionId, {
-            headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
-            body,
-        }, kernel);
-
-    switch (result.kind)
-    {
-        case "rejected":
-            return Response.json({ error: "서명을 확인하지 못했어요. 구독할 때 받은 비밀로 다시 서명해 주세요." }, { status: 401 });
-        case "challenge":
-            return Response.json(result.reply);
-        case "malformed":
-            return Response.json({ error: "본문을 읽지 못했어요. MCP Events의 모양으로 보내 주세요." }, { status: 422 });
-        case "ignored":
-            return Response.json({ ignored: true }, { status: 202 });
-        case "gone":
-            return Response.json({ error: "이 구독은 더 받지 않아요." }, { status: 410 });
-        case "inactive":
-            return Response.json({ error: result.status === "paused" ? "일시 중지한 배포예요." : "보관한 배포예요." }, { status: 409 });
-        case "duplicate":
-            return Response.json({ duplicate: true });
-        case "ran":
-            return result.run.status === "failed"
-                ? Response.json({ run: result.run, error: result.run.error?.message }, { status: 422 })
-                : Response.json({ run: result.run }, { status: 202 });
-    }
+    return Response.json({ error: "이 구독은 더 받지 않아요. 프로젝트 설정의 앱 이벤트 트리거로 다시 구독해 주세요." }, { status: 410 });
 }

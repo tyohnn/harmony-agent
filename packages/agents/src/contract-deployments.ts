@@ -34,22 +34,21 @@ const hireOne = async (store: Store, tenantId: string, name = "실행하기"): P
  */
 export const deploymentContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("배포는 처음에 활성이고 웹훅이 오면 새 세션을 열며, 상태를 바꾸면 그 시각과 이유가 남고 이유를 비우면 삭제된다", async () =>
+    it("배포된 에이전트는 처음에 활성이고, 상태를 바꾸면 그 시각과 이유가 남고 이유를 비우면 삭제된다", async () =>
     {
         const store = await ready();
         const deployment = await store.getAgentInstance(A, (await hireOne(store, A)).id) ?? { id: "" };
 
-        expect(deployment).toMatchObject({ status: "active", hookTarget: "new_session" });
+        expect(deployment).toMatchObject({ status: "active" });
+        expect(deployment).not.toHaveProperty("hookTarget");
         expect(Object.keys(deployment).filter((key) => ["pausedReason", "statusChangedAt"].includes(key))).toEqual([]);
 
         expect(await store.updateAgentInstance(A, deployment.id, { status: "paused", pausedReason: { type: "manual" } }, "2026-11-05T01:00:00.000Z"))
             .toMatchObject({ status: "paused", pausedReason: { type: "manual" }, statusChangedAt: "2026-11-05T01:00:00.000Z" });
-        expect(await store.updateAgentInstance(A, deployment.id, { hookTarget: "latest_session" }, "2026-11-05T02:00:00.000Z"))
-            .toMatchObject({ status: "paused", statusChangedAt: "2026-11-05T01:00:00.000Z", hookTarget: "latest_session" });
 
         const resumed = await store.updateAgentInstance(A, deployment.id, { status: "active", pausedReason: null }, "2026-11-05T03:00:00.000Z");
 
-        expect(resumed).toMatchObject({ status: "active", statusChangedAt: "2026-11-05T03:00:00.000Z", hookTarget: "latest_session" });
+        expect(resumed).toMatchObject({ status: "active", statusChangedAt: "2026-11-05T03:00:00.000Z" });
         expect(typeof resumed === "object" && "pausedReason" in resumed).toBe(false);
         expect(await store.getAgentInstance(A, deployment.id)).toEqual(resumed);
     });
@@ -62,8 +61,7 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.updateAgentInstance(B, deployment.id, { status: "paused" }, "2026-11-05T01:00:00.000Z")).toBeUndefined();
         expect(await store.updateAgentInstance(A, deployment.id, { status: "archived", pausedReason: null }, "2026-11-05T02:00:00.000Z")).toMatchObject({ status: "archived" });
         expect(await store.updateAgentInstance(A, deployment.id, { status: "active" }, "2026-11-05T03:00:00.000Z")).toBe("archived");
-        expect(await store.updateAgentInstance(A, deployment.id, { hookTarget: "latest_session" }, "2026-11-05T03:00:00.000Z")).toBe("archived");
-        expect(await store.getAgentInstance(A, deployment.id)).toMatchObject({ status: "archived", hookTarget: "new_session", statusChangedAt: "2026-11-05T02:00:00.000Z" });
+        expect(await store.getAgentInstance(A, deployment.id)).toMatchObject({ status: "archived", statusChangedAt: "2026-11-05T02:00:00.000Z" });
     });
 
     it("실행은 시작으로 잡히고 세션 번호나 오류로 끝나며, 끝난 실행은 다시 끝내지 못하고, 기록은 최근 것이 앞이다", async () =>

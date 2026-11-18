@@ -11,7 +11,7 @@ export interface Tenant
 /** 사람의 쿠키 없이 들어오는 길이 조직을 찾는 줄. 번호는 조직을 가리지 않고 하나뿐이다 */
 export interface TenantRow
 {
-    readonly kind: "deployment" | "app_subscription" | "project_trigger";
+    readonly kind: "deployment" | "project_trigger";
     readonly id: string;
 }
 

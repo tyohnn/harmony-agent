@@ -16,8 +16,7 @@ import { inviteToProject, openProject } from "./projects";
 import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, memberRemovals, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
-import { runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
-import { subscribeAppEvents } from "./app-events";
+import { runDeployment, setDeploymentStatus } from "./wake";
 
 /**
  * 하모니(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
@@ -192,7 +191,7 @@ describe("조직은 하모니를 고치지 못한다", () =>
         expect(await config.store.listAgentInstances(config.tenantId)).toHaveLength(1);
     });
 
-    it("하모니의 배포는 일시 중지 · 보관하지 못하고 환경과 웹훅 설정도 바꾸지 못한다", async () =>
+    it("하모니의 배포된 에이전트는 일시 중지 · 보관하지 못하고 환경도 바꾸지 못한다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
@@ -200,7 +199,6 @@ describe("조직은 하모니를 고치지 못한다", () =>
 
         expect(await setDeploymentStatus(id, "pause", config, NOW)).toBe("managed");
         expect(await setDeploymentStatus(id, "archive", config, NOW)).toBe("managed");
-        expect(await setHookTarget(id, "latest_session", config, NOW)).toBe("managed");
         expect(await setDeploymentEnvironment(id, environment?.id ?? "", config, NOW)).toBe("managed");
         expect((await harmonyOf(config))?.status).toBe("active");
     });
@@ -262,12 +260,11 @@ describe("「전체」 팀의 하모니", () =>
 
 describe("조직은 하모니를 실행하는 길을 열지 못한다", () =>
 {
-    it("하모니의 앱 이벤트 구독을 거절하고, 초기 메시지가 없어 지금 실행도 서지 않는다", async () =>
+    it("하모니는 초기 메시지가 없어 지금 실행이 서지 않는다(프로젝트에 더하지 못해 트리거도 없다)", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
 
-        expect(await subscribeAppEvents("sample-todo", id, ["card.added"], config, NOW)).toEqual({ ok: false, reason: "managed" });
         expect(await runDeployment(id, config, NOW)).toBeUndefined();
     });
 });

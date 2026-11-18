@@ -1,7 +1,7 @@
 export { latestRunIn, parseCron, upcomingRuns, validTimezone } from "./cron";
 export type { Cron, Schedule } from "./cron";
 export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, validSchedule } from "./deployment";
-export type { DeploymentEventType, DeploymentRun, DeploymentStatus, HookTarget, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, StatusAction, StatusChange } from "./deployment";
+export type { DeploymentEventType, DeploymentRun, DeploymentStatus, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, StatusAction, StatusChange } from "./deployment";
 export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, sameJson, AppEventTrigger, ScheduleTrigger, TriggerTemplate, updateOutcome, WebhookTrigger } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
 export { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue, withAppChosen } from "./definition-parts";

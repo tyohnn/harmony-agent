@@ -11,7 +11,6 @@ import { localConfig, type KernelConfig } from "./config";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
-import { startInstanceSession } from "./turns";
 import { deploymentRuns, runDeployment, setDeploymentStatus, startScheduler, wakeByEvent } from "./wake";
 
 /**
@@ -149,39 +148,22 @@ describe("실행하기", () =>
         expect((await config.store.getAgentInstance(config.tenantId, id))?.status).toBe("active");
     });
 
-    it("마지막 세션을 잇는 배포는 이벤트의 말을 그 세션에 이어 보내고, 세션이 없으면 새로 연다", async () =>
+    it("이벤트로 실행하면 늘 새 세션을 연다. 마지막 세션에 이어 말하던 갈래(hookTarget)는 걷었다", async () =>
     {
-        const id = await deploy({ hookTarget: "latest_session" });
+        const id = await deploy();
         const first = await wakeByEvent(id, { id: "msg_a", body: "" }, config, NINE);
-        const sessionId = first.kind === "ran" ? first.run.sessionId ?? "" : "";
+        const firstId = first.kind === "ran" ? first.run.sessionId ?? "" : "";
 
-        await settle(sessionId);
+        await settle(firstId);
 
-        const body = JSON.stringify({ message: FOLLOW_UP });
-        const second = await wakeByEvent(id, { id: "msg_b", body }, config, NINE);
-        const events = await settle(sessionId, 2);
+        const second = await wakeByEvent(id, { id: "msg_b", body: "" }, config, NINE);
+        const secondId = second.kind === "ran" ? second.run.sessionId ?? "" : "";
 
-        expect(second).toMatchObject({ kind: "ran", run: { status: "succeeded", sessionId } });
-        expect(events.filter((event) => event.kind === "user.said").map((event) => event.kind === "user.said" && event.text)).toEqual([TODAY, FOLLOW_UP]);
-        expect(events.find((event) => event.kind === "user.said")).not.toHaveProperty("attachments");
-        expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toHaveLength(1);
-    });
+        await settle(secondId);
 
-    it("마지막 세션을 잇는 배포도 사람이 연 세션은 잇지 않는다. 밖에서 온 말이 그 사람의 범위로 실행되면 안 된다(12b)", async () =>
-    {
-        const id = await deploy({ hookTarget: "latest_session" });
-        const dmId = (await startInstanceSession(id, { text: FOLLOW_UP }, config))?.id ?? "";
-
-        await settle(dmId);
-
-        const hooked = await wakeByEvent(id, { id: "msg_dm", body: "" }, config, NINE);
-        const sessionId = hooked.kind === "ran" ? hooked.run.sessionId ?? "" : "";
-
-        await settle(sessionId);
-
-        expect(sessionId).not.toBe("");
-        expect(sessionId).not.toBe(dmId);
-        expect((await config.store.getSession(config.tenantId, sessionId))?.openedBy).toBeUndefined();
+        expect(secondId).not.toBe("");
+        expect(secondId).not.toBe(firstId);
+        expect(await config.store.getAgentInstance(config.tenantId, id)).not.toHaveProperty("hookTarget");
     });
 
     it("지금 실행은 수동 실행으로 남고 밖으로 알리지 않으며, 멈춘 배포도 지금 실행은 된다", async () =>

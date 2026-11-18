@@ -1,8 +1,8 @@
-import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
+import type { DeploymentRun, DeploymentStatus, NewRun, PausedReason, RunOutcome } from "./deployment";
 
 /**
- * 인스턴스(고용). 화면에서는 Managed Agents 처럼 「배포」라고 부른다(사람의 요청). 칸도 배포의 것을 따른다: 에이전트와 고정한
- * 버전(없으면 최신) · 초기 메시지 · 예산 · 일정(cron). 여기에 우리 것인 홈 폴더와 메모리 저장소를 더한다.
+ * 배포된 에이전트(`os.agent_instance`, 고용). 화면에서는 「배포된 에이전트」라고 부른다(사람의 요청). 칸은 Managed Agents 의 배포를 따른다: 에이전트와 고정한
+ * 버전(없으면 최신) · 초기 메시지 · 예산. 여기에 우리 것인 홈 폴더와 메모리 저장소를 더한다. 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거가 갖는다(2026-11-18).
  */
 export interface AgentInstance
 {
@@ -15,13 +15,11 @@ export interface AgentInstance
     readonly initialMessage?: string;
     /** 한 세션의 예산(달러). 넘으면 세션을 멈춘다 */
     readonly budgetUsd?: number;
-    /** 처음에는 활성이다. 멈추면 일정과 웹훅이 실행하지 않고, 보관하면 더 바꾸지 못한다 */
+    /** 처음에는 활성이다. 멈추면 앱이 청한 재실행이 실행하지 않고, 보관하면 더 바꾸지 못한다 */
     readonly status: DeploymentStatus;
     readonly pausedReason?: PausedReason;
     /** 상태를 마지막으로 바꾼 때. 되살린 뒤에는 그다음 예약 시각부터 실행된다 */
     readonly statusChangedAt?: string;
-    /** 앱 이벤트가 오면 새 세션을 열지, 마지막 세션에 이어 말할지(배포의 들어오는 웹훅은 2026-11-18 에 프로젝트의 트리거로 옮겼다) */
-    readonly hookTarget: HookTarget;
     readonly name: string;
     /**
      * 배포가 가리키는 환경. 컴퓨터의 규격이다. 같은 정의라도 배포마다 다른 환경을 줄 수 있다(에이전트는 환경을 가리키지 않는다).
@@ -34,15 +32,14 @@ export interface AgentInstance
     readonly hiredAt: string;
 }
 
-/** 고용할 때 받는 칸. 상태는 활성으로 서고, 웹훅은 선택하지 않으면 새 세션을 연다 */
-export type NewAgentInstance = Omit<AgentInstance, "tenantId" | "status" | "pausedReason" | "statusChangedAt" | "hookTarget"> & { readonly hookTarget?: HookTarget };
+/** 고용할 때 받는 칸. 상태는 활성으로 선다 */
+export type NewAgentInstance = Omit<AgentInstance, "tenantId" | "status" | "pausedReason" | "statusChangedAt">;
 
 export interface AgentInstancePatch
 {
     readonly status?: DeploymentStatus;
     /** `null` 이면 이유를 삭제한다 */
     readonly pausedReason?: PausedReason | null;
-    readonly hookTarget?: HookTarget;
     /** 가리킬 환경을 바꾼다. 그 테넌트의 보관하지 않은 환경이어야 한다 */
     readonly environmentId?: string;
 }
@@ -57,7 +54,7 @@ export interface DeploymentStore
     getAgentInstance(tenantId: string, id: string): Promise<AgentInstance | undefined>;
     listAgentInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<AgentInstance>>;
     /**
-     * 상태 · 이유 · 웹훅이 이을 곳 · 환경을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다.
+     * 상태 · 이유 · 환경을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다.
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
      */
     updateAgentInstance(tenantId: string, id: string, patch: AgentInstancePatch, now: string): Promise<AgentInstance | "archived" | undefined>;

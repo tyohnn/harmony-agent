@@ -25,7 +25,6 @@ import { appEvalContract } from "./contract-app-evals";
 import { appStoreContract } from "./contract-app-store";
 import { connectorConnectionContract } from "./contract-connector-connections";
 import { marketplaceContract } from "./contract-marketplace";
-import { appSubscriptionContract } from "./contract-app-subscriptions";
 import { channelContract } from "./contract-channels";
 import { deploymentContract } from "./contract-deployments";
 import { driveContract } from "./contract-drive";
@@ -302,7 +301,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
         deploymentContract(ready, A, B);
-        appSubscriptionContract(ready, A, B);
         templateContract(ready, A, B);
         channelContract(ready, A, B);
         appAccessContract(ready, A, B);

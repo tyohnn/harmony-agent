@@ -1,20 +1,10 @@
-import type { AppCall, AppCredential, AppGrant, AppInstallation, AppSubscription, AppWake, AppWakeStatus, AuditedApi, CredentialHolder, NewAppCall, NewAppCredential, NewAppGrant, NewAppInstallation, NewAppSubscription, NewAppWake } from "@os-playground/apps";
+import type { AppCall, AppCredential, AppGrant, AppInstallation, AppWake, AppWakeStatus, AuditedApi, CredentialHolder, NewAppCall, NewAppCredential, NewAppGrant, NewAppInstallation, NewAppWake } from "@os-playground/apps";
 
 /**
- * Store 포트 가운데 설치한 앱 쪽의 줄: 구독(8b) · 동의와 한 일(9단계) · 재실행 · 자격 증명 금고(7b-2) · 설치. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 설치한 앱 쪽의 줄: 동의와 한 일(9단계) · 재실행 · 자격 증명 금고(7b-2) · 설치. `Store` 가 이 포트를 함께 든다.
  */
 export interface AppLedgerStore
 {
-    /**
-     * 앱이 배포를 실행하는 구독을 세운다(8b). 같은 앱 · 같은 배포의 구독이 있으면 번호와 만든 때는 두고 이벤트 이름 · 비밀 · 상태를
-     * 바꾼다. 그 테넌트에 없는 배포면 `undefined` 다
-     */
-    saveAppSubscription(tenantId: string, subscription: NewAppSubscription): Promise<AppSubscription | undefined>;
-    getAppSubscription(tenantId: string, id: string): Promise<AppSubscription | undefined>;
-    /** 구독의 목록. 앱이나 배포로 좁히고, 만든 차례다 */
-    listAppSubscriptions(tenantId: string, filter?: { readonly appId?: string; readonly deploymentId?: string }): Promise<ReadonlyArray<AppSubscription>>;
-    deleteAppSubscription(tenantId: string, id: string): Promise<boolean>;
-
     /** 앱의 동의를 적는다(9단계). 같은 앱의 기록이 있으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다 */
     saveAppGrant(tenantId: string, grant: NewAppGrant): Promise<AppGrant>;
     getAppGrant(tenantId: string, appId: string): Promise<AppGrant | undefined>;

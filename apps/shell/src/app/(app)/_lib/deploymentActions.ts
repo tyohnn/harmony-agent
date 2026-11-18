@@ -4,7 +4,6 @@ import { Option, Schema } from "effect";
 import { refresh } from "next/cache";
 
 import { POST as hirePost } from "@/app/api/agents/[id]/instances/route";
-import { DELETE as unsubscribeDelete, PUT as subscribePut } from "@/app/api/deployments/[id]/app-events/[appId]/route";
 import { POST as archivePost } from "@/app/api/deployments/[id]/archive/route";
 import { POST as computerPost } from "@/app/api/deployments/[id]/computer/route";
 import { POST as pausePost } from "@/app/api/deployments/[id]/pause/route";
@@ -75,22 +74,4 @@ export async function setDeploymentStatusAction(deploymentId: string, action: st
 export async function runDeploymentAction(deploymentId: string): Promise<Sent<typeof Created.Type>>
 {
     return readRoute(Created, runPost, paths.runDeploymentApi(deploymentId), { method: "POST", params: { id: deploymentId } });
-}
-
-/** 앱 이벤트가 오면 할 일(새 세션 · 마지막 세션 잇기)을 바꾼다 */
-export async function setHookTargetAction(deploymentId: string, hookTarget: string): Promise<Sent<DeploymentRow>>
-{
-    return done(await readRoute(AgentInstanceRow, deploymentPatch, paths.deploymentApi(deploymentId), { method: "PATCH", params: { id: deploymentId }, body: { hookTarget } }));
-}
-
-/** 앱의 이벤트를 선택해 이 배포가 구독하거나 구독을 바꾼다 */
-export async function subscribeAppEventsAction(deploymentId: string, appId: string, events: ReadonlyArray<string>): Promise<Sent<unknown>>
-{
-    return done(await readRoute(Schema.Unknown, subscribePut, paths.deploymentAppEventApi(deploymentId, appId), { method: "PUT", params: { id: deploymentId, appId }, body: { events } }));
-}
-
-/** 앱 구독을 끊는다 */
-export async function unsubscribeAppEventsAction(deploymentId: string, appId: string): Promise<Sent<unknown>>
-{
-    return done(await readRoute(Schema.Unknown, unsubscribeDelete, paths.deploymentAppEventApi(deploymentId, appId), { method: "DELETE", params: { id: deploymentId, appId } }));
 }

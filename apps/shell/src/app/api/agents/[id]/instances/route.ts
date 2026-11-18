@@ -7,8 +7,8 @@ import { asPerson } from "../../../_lib/kernel";
 /**
  * 배포를 만든다(코드 안에서는 고용 · 인스턴스). 정의 하나로 인스턴스를 세우고 그 홈 폴더와 메모리 저장소를 새로 만든다.
  *
- * ⚠ 칸은 Managed Agents 의 배포를 따른다: 이름 · 고정한 버전(없으면 최신) · 초기 메시지 · 예산. 앱 이벤트가 오면 할 일(새 세션 ·
- *    마지막 세션 잇기)을 더한다. 일정과 웹훅은 프로젝트의 트리거다(2026-11-18). 옛 몸의 `schedule` 은 읽지 않고 버린다.
+ * ⚠ 칸은 Managed Agents 의 배포를 따른다: 이름 · 고정한 버전(없으면 최신) · 초기 메시지 · 예산. 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거다
+ *    (2026-11-18). 옛 몸의 `schedule` · `hookTarget` 은 읽지 않고 버린다.
  * ⚠ 환경을 선택하지 않으면 조직의 기본 환경을 가리킨다. 없는 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
  */
 const Body = Schema.Struct({
@@ -16,7 +16,6 @@ const Body = Schema.Struct({
     agentVersion: Schema.optionalKey(Schema.Number),
     initialMessage: Schema.optionalKey(Schema.String),
     budgetUsd: Schema.optionalKey(Schema.Number),
-    hookTarget: Schema.optionalKey(Schema.Literals(["new_session", "latest_session"])),
     environmentId: Schema.optionalKey(Schema.String),
 });
 

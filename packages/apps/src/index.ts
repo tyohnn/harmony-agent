@@ -17,8 +17,8 @@ export { acceptedModes, commentMode, COMMENTS_CAPABILITY, contextChanged, DISPLA
 export type { HostAction, HostContextInput, RequestId } from "./bridge";
 export { containerDimensionsOf, displayModeOf, nextPlace, switchPlaces, withPlace } from "./place";
 export type { AwayPlace, PlaceOptions, PlaceSize, WidgetPlace } from "./place";
-export { appEventWake, callbackPath, challengeReply, chooseEvents, EVENTS_EXTENSION, hasEventsCapability, readEventList, readIncoming, subscribeFailureOf, subscribeParams, unsubscribeParams, validEventName } from "./events";
-export type { AppEventSource, AppEventWake, AppSubscription, ChosenEvents, Incoming, ListedEvent, NewAppSubscription, SubscribeFailure, SubscriptionStatus, WakeTarget } from "./events";
+export { challengeReply, chooseEvents, EVENTS_EXTENSION, hasEventsCapability, readEventList, readIncoming, subscribeFailureOf, subscribeParams, unsubscribeParams, validEventName } from "./events";
+export type { AppEventSource, ChosenEvents, Incoming, ListedEvent, SubscribeFailure } from "./events";
 export { APP_APIS, chosenPermissions, consentItems, deniedReason, effectivePermissions, grantedApp, judgeApi, permissionFor, PERMISSION_COPY } from "./consent";
 export type { ApiVerdict, AppApi, AppGrant, ConsentItem, ConsentMode, NewAppGrant } from "./consent";
 export { APP_MEMORY_DIR, appMemoryPath, appWakeEvent, NOTICE_BODY_LIMIT, NOTICE_TITLE_LIMIT, readDriveWrite, readMemoryWrite, readNotice, readWake, validSpaceId, WAKE_NOTE_LIMIT, WAKE_WINDOW_MS } from "./app-api";

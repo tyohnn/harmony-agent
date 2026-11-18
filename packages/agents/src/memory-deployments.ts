@@ -32,7 +32,6 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
             ...rest,
             ...(reason === undefined ? {} : { pausedReason: reason }),
             ...(patch.status === undefined ? {} : { status: patch.status, statusChangedAt: now }),
-            ...(patch.hookTarget === undefined ? {} : { hookTarget: patch.hookTarget }),
             ...(patch.environmentId === undefined ? {} : { environmentId: patch.environmentId }),
         };
 

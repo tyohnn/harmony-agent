@@ -1,11 +1,12 @@
-import type { DeploymentRun, DeploymentStatus, HookTarget, AgentInstance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
+import type { DeploymentRun, DeploymentStatus, AgentInstance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 배포(인스턴스) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
+ * Postgres DB 의 배포된 에이전트(`os.agent_instance`) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
  * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b)이 여기 있다.
- * ⚠ 옛 칸 `agent_instance.schedule` 과 표 `os.deployment_secret` 은 더 읽고 쓰지 않는다(2026-11-18, 일정 · 웹훅은 프로젝트의 트리거). 다음 PR 에서 지운다.
+ * ⚠ 옛 칸 `agent_instance.schedule` · `agent_instance.hook_target` 과 표 `os.deployment_secret` · `os.app_subscription` 은 더 읽고 쓰지 않는다
+ *    (2026-11-18, 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거). `hook_target` 은 기본값으로 채워진다. 다음 PR 에서 지운다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 배포가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
@@ -27,7 +28,6 @@ interface AgentInstanceRow
     status: DeploymentStatus;
     paused_reason: PausedReason | null;
     status_changed_at: Date | null;
-    hook_target: HookTarget;
     environment_id: string | null;
 }
 
@@ -62,7 +62,6 @@ const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     status: row.status,
     ...(row.paused_reason === null ? {} : { pausedReason: row.paused_reason }),
     ...(row.status_changed_at === null ? {} : { statusChangedAt: iso(row.status_changed_at) }),
-    hookTarget: row.hook_target,
     ...(row.environment_id === null ? {} : { environmentId: row.environment_id }),
 });
 
@@ -87,12 +86,12 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<AgentInstanceRow>(
-            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, hook_target, environment_id)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
              where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
-               and ($12::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $12 and archived_at is null))
+               and ($11::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $11 and archived_at is null))
              returning *`,
-            [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.hookTarget ?? "new_session", instance.environmentId ?? null],
+            [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null],
         );
 
         return row === undefined ? undefined : toAgentInstance(row);
@@ -113,12 +112,11 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
                  status = coalesce($3, status),
                  status_changed_at = case when $3::text is null then status_changed_at else $4::timestamptz end,
                  paused_reason = case when $5::boolean then $6::jsonb else paused_reason end,
-                 hook_target = coalesce($7, hook_target),
-                 environment_id = coalesce($8::uuid, environment_id)
+                 environment_id = coalesce($7::uuid, environment_id)
              where tenant_id = $1 and id = $2 and status <> 'archived'
-               and ($8::uuid is null or exists (select 1 from os.environment where tenant_id = $1 and id = $8 and archived_at is null))
+               and ($7::uuid is null or exists (select 1 from os.environment where tenant_id = $1 and id = $7 and archived_at is null))
              returning *`,
-            [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.hookTarget ?? null, patch.environmentId ?? null],
+            [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.environmentId ?? null],
         );
 
         if (row !== undefined)

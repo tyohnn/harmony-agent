@@ -2,13 +2,12 @@ import { Schema } from "effect";
 
 import { GET as agentGet } from "@/app/api/agents/[id]/route";
 import { GET as agentsGet } from "@/app/api/agents/route";
-import { GET as appEventsGet } from "@/app/api/deployments/[id]/app-events/route";
 import { GET as computerGet } from "@/app/api/deployments/[id]/computer/route";
 import { GET as environmentsGet } from "@/app/api/environments/route";
 import { GET as memoryGet } from "@/app/api/instances/[id]/memory/route";
 import { GET as instanceGet } from "@/app/api/instances/[id]/route";
 import { GET as toolPermissionsGet } from "@/app/api/tool-permissions/route";
-import { AgentDetail, AgentRow, AppEventChoice, MemoryView } from "@/lib/agentsApi";
+import { AgentDetail, AgentRow, MemoryView } from "@/lib/agentsApi";
 import { DeploymentDetail } from "@/lib/deploymentsApi";
 import { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
@@ -64,14 +63,6 @@ export const loadTenantToolPermissions = async (): Promise<TenantToolPermissions
     const sent = await readRoute(AllToolPermissions, toolPermissionsGet, paths.toolPermissionsApi(), { params: {} });
 
     return sent.ok ? sent.value.apps : [];
-};
-
-/** 배포가 구독할 수 있는 앱의 이벤트와 지금의 구독. 읽지 못하면 `undefined` 다 */
-export const loadAppEventChoices = async (id: string): Promise<ReadonlyArray<AppEventChoice> | undefined> =>
-{
-    const sent = await readRoute(Schema.Array(AppEventChoice), appEventsGet, paths.deploymentAppEventsApi(id), { params: { id } });
-
-    return sent.ok ? sent.value : undefined;
 };
 
 /** 배포의 메모리 저장소와 기억 파일들. 읽지 못하면 `undefined` 다 */

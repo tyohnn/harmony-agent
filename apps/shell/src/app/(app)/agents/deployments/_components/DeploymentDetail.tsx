@@ -16,7 +16,7 @@ import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame
 import { displayId } from "@/components/list/filters";
 import { PendingSection } from "@/components/screen/Pending";
 import { useUrlParams } from "@/components/screen/useUrlParams";
-import type { AppEventChoice, MemoryView } from "@/lib/agentsApi";
+import type { MemoryView } from "@/lib/agentsApi";
 import { useRefresh } from "@/components/channel/useRefresh";
 import type { DeploymentDetail as Detail } from "@/lib/deploymentsApi";
 import { paths } from "@/lib/paths";
@@ -62,16 +62,15 @@ export function DeploymentDetailPending()
 const createdOn = (iso: string): string => `${new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(new Date(iso))}에 만들었어요`;
 
 /**
- * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail` · `computer` · `environments` · `appEvents` · `memory`, `agents/_lib/loadAgents.ts`). 일시 중지 · 보관은
+ * ⚠ 배포의 상세는 서버가 읽어 넘긴다(`detail` · `computer` · `environments` · `memory`, `agents/_lib/loadAgents.ts`). 일시 중지 · 보관은
  *    Server Action 이고 끝나면 서버가 다시 그린다. 탭은 주소(`?tab=`)에 두고 실행 기록은 그 탭을 연 주소에서 서버가 읽는다(`_lib/loadTabs.ts`).
  *    「지금 실행」은 실행 기록 탭으로 옮기고, 그 뒤의 줄은 「바뀌었다」 신호로 따라온다(`DeploymentRuns`).
  */
-export function DeploymentDetail({ id, detail, computer, environments, appEvents, memory, tabView }: {
+export function DeploymentDetail({ id, detail, computer, environments, memory, tabView }: {
     readonly id: string;
     readonly detail: Detail | undefined;
     readonly computer: ComputerView | undefined;
     readonly environments: ReadonlyArray<EnvironmentRow>;
-    readonly appEvents: ReadonlyArray<AppEventChoice> | undefined;
     readonly memory: MemoryView | undefined;
     readonly tabView: DeploymentTabView;
 })
@@ -167,7 +166,7 @@ export function DeploymentDetail({ id, detail, computer, environments, appEvents
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="runs">실행 기록</TabsTrigger>
                 </TabsList>
-                <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} appEvents={appEvents} memory={memory} onChange={load} /></TabsContent>
+                <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} memory={memory} onChange={load} /></TabsContent>
                 <TabsContent value="runs">{tabView.tab === "runs" ? <DeploymentRuns deploymentId={id} runs={tabView.runs} digest={tabView.digest} /> : <PendingSection blocks={3} />}</TabsContent>
             </Tabs>
 

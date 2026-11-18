@@ -1,22 +1,18 @@
 import { Option, Schema } from "effect";
 
-import { setDeploymentEnvironment, setHookTarget } from "@os-playground/kernel";
+import { setDeploymentEnvironment } from "@os-playground/kernel";
 
 import { MANAGED_DEPLOYMENT } from "@/lib/deployments";
 
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 배포 하나를 고친다. 웹훅이 오면 새 세션을 열지(`new_session`), 마지막 세션에 이어 말할지(`latest_session`)와, 배포가 가리키는 환경을
- * 바꾼다. 둘 가운데 하나를 준다.
+ * 배포된 에이전트 하나를 고친다. 가리키는 환경을 바꾼다. 앱 이벤트가 오면 할 일(`hookTarget`)은 2026-11-18 에 걷었다(앱 이벤트는 프로젝트의 트리거).
  *
  * ⚠ 보관한 배포와 하모니의 배포는 바꾸지 못해 409 다. 없는 환경은 404, 보관한 환경은 409 다.
  * ⚠ 환경을 바꿔도 떠 있는 컴퓨터는 그대로다. 재시작 전까지 옛 환경의 설정으로 떠 있고, 배포 화면이 알린다.
  */
-const Patch = Schema.Union([
-    Schema.Struct({ hookTarget: Schema.Literals(["new_session", "latest_session"]) }),
-    Schema.Struct({ environmentId: Schema.String }),
-]);
+const Patch = Schema.Struct({ environmentId: Schema.String });
 
 export const PATCH = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -24,18 +20,18 @@ export const PATCH = asPerson(async (request, { params }: { params: Promise<{ id
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "바꿀 것을 선택해 주세요." }, { status: 400 });
+        return Response.json({ error: "가리킬 환경을 선택해 주세요." }, { status: 400 });
     }
 
     const { id } = await params;
-    const updated = "environmentId" in body.value ? await setDeploymentEnvironment(id, body.value.environmentId, kernel) : await setHookTarget(id, body.value.hookTarget, kernel);
+    const updated = await setDeploymentEnvironment(id, body.value.environmentId, kernel);
 
     switch (updated)
     {
         case undefined:
-            return Response.json({ error: "배포가 없어요." }, { status: 404 });
+            return Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 });
         case "archived":
-            return Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 });
+            return Response.json({ error: "보관한 배포된 에이전트는 바꿀 수 없어요." }, { status: 409 });
         case "managed":
             return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
         case "environment_missing":

@@ -25,7 +25,6 @@ import { postgresConnectorConnections } from "./postgres-connector-connections";
 import { postgresGithubInstallations } from "./postgres-github";
 import { postgresMarketplace } from "./postgres-marketplace";
 import { postgresOrgSkills } from "./postgres-org-skills";
-import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
 import { postgresChannels } from "./postgres-channels";
 import { database, iso } from "./postgres-db";
 import { postgresDrive } from "./postgres-drive";
@@ -302,7 +301,6 @@ export const postgresStore = (connectionString: string): PostgresStore =>
             (await rows<VersionRow>("select agent_id, version, config, created_at from os.agent_version where tenant_id = $1 and agent_id = $2 order by version", [tenantId, id])).map(toVersion),
 
         ...postgresInstances(db),
-        ...postgresAppSubscriptions(db),
         ...postgresAppAccess(db),
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),

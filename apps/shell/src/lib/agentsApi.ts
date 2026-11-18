@@ -28,7 +28,6 @@ export const AgentInstanceRow = Schema.Struct({
         Schema.Struct({ type: Schema.Literal("error"), error: Schema.Struct({ type: Schema.String, message: Schema.String }) }),
     ])),
     statusChangedAt: Schema.optionalKey(Schema.String),
-    hookTarget: Schema.Literals(["new_session", "latest_session"]),
     environmentId: Schema.optionalKey(Schema.String),
 });
 
@@ -121,11 +120,10 @@ export interface DeploymentDraft
     readonly agentVersion?: number;
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
-    readonly hookTarget?: DeploymentRow["hookTarget"];
     readonly environmentId?: string;
 }
 
-/* 배포의 상태 · 웹훅 · 실행은 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */
+/* 배포된 에이전트의 상태 · 실행은 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */
 
 export const AgentSession = Schema.Struct({
     id: Schema.String,
@@ -143,14 +141,3 @@ export const agentSessions = async (id: string): Promise<ReadonlyArray<AgentSess
 export const listAgentInstances = async (): Promise<ReadonlyArray<InstanceChoice>> => (await read(Schema.Array(InstanceChoice), paths.instancesApi())) ?? [];
 
 /* 인스턴스의 메모리는 세션 화면이 서버에서 읽는다(`(app)/sessions/_lib/loadSession.ts`) */
-
-/** 배포 카드의 「앱 이벤트」에 서는 앱 하나: 보내는 이벤트, 구독하지 못하는 이유, 이 배포의 구독 */
-export const AppEventChoice = Schema.Struct({
-    appId: Schema.String,
-    appName: Schema.String,
-    events: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.optionalKey(Schema.String) })),
-    unavailable: Schema.optionalKey(Schema.Literals(["permission", "unsupported", "unreachable"])),
-    subscription: Schema.optionalKey(Schema.Struct({ id: Schema.String, eventNames: Schema.Array(Schema.String), status: Schema.Literals(["pending", "active"]), callbackUrl: Schema.String })),
-});
-
-export type AppEventChoice = typeof AppEventChoice.Type;

@@ -25,7 +25,6 @@ import { memorySystemTurns } from "./memory-system-turns";
 import { memoryTranscripts } from "./memory-transcripts";
 import { memoryConnectorConnections } from "./memory-connector-connections";
 import { memoryMarketplace } from "./memory-marketplace";
-import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
 import { memoryDeployments } from "./memory-deployments";
 import { memoryDrive } from "./memory-drive";
@@ -189,7 +188,6 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDriveShares(state, save),
         ...memoryDeployments(state, save),
         ...memoryTemplates(state, save),
-        ...memoryAppSubscriptions(state, save),
         ...memoryChannels(state, save),
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
@@ -295,7 +293,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 return undefined;
             }
 
-            const record: AgentInstance = { ...instance, tenantId, status: "active", hookTarget: instance.hookTarget ?? "new_session" };
+            const record: AgentInstance = { ...instance, tenantId, status: "active" };
 
             state.agentInstances[record.id] = record;
             save();

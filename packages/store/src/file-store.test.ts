@@ -196,7 +196,7 @@ describe("파일 DB", () =>
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
     });
 
-    it("8단계 전에 쓴 DB 의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>
+    it("8단계 전에 쓴 DB 의 배포된 에이전트는 활성이고, 걷은 칸(hookTarget)은 읽지 않는다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "upgrade-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
@@ -204,7 +204,7 @@ describe("파일 DB", () =>
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
 
-        expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
+        expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active" });
         expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
     });
 
@@ -212,13 +212,14 @@ describe("파일 DB", () =>
     {
         const dir = mkdtempSync(join(scratch, "agent-instances-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ae";
-        const instance = { id: "33333333-3333-4333-8333-333333333333", tenantId, agentId: "a", name: "옛 이름의 배포", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active", hookTarget: "new_session" };
+        const instance = { id: "33333333-3333-4333-8333-333333333333", tenantId, agentId: "a", name: "옛 이름의 배포", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active", hookTarget: "latest_session" };
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
 
         const store = fileStore(dir);
 
         expect(await store.getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "옛 이름의 배포" });
+        expect(await store.getAgentInstance(tenantId, instance.id)).not.toHaveProperty("hookTarget");
 
         await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
 

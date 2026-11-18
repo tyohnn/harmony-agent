@@ -2,7 +2,7 @@ import type { MemoryCapture } from "./memory-capture";
 import type { BrowserCommand, BrowserHostGrant, BrowserLink } from "./store-browser";
 import type { StoredPermissionRule } from "./store-permission-rules";
 import type { StoredToggle } from "./store-toggles";
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -94,8 +94,6 @@ export interface LedgerState
     templateVersions: Record<string, Array<TemplateVersion>>;
     /** 팀 번호마다 그 팀이 실행되는 템플릿 */
     teamTemplates: Record<string, TeamTemplate>;
-    /** 구독 번호마다 앱이 배포를 실행하는 MCP Events 구독(8b) */
-    appSubscriptions: Record<string, AppSubscription>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
@@ -228,7 +226,6 @@ export const emptyLedger = (): LedgerState => ({
     templates: {},
     templateVersions: {},
     teamTemplates: {},
-    appSubscriptions: {},
     channelMessages: [],
     threadClosures: {},
     appGrants: {},

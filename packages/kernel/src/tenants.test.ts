@@ -21,10 +21,10 @@ import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
 import { startSession } from "./turns";
 import { projectTriggerSecret, receiveProjectHook } from "./project-triggers";
 import { inviteToProject } from "./projects";
+import { receiveTriggerAppEvent } from "./trigger-app-events";
 import { projectInLedger } from "./testing/fixtures";
 import { saveTemplate } from "./templates";
 import { previewInjection } from "./template-inject";
-import { receiveAppEvent } from "./app-event-inbox";
 
 /**
  * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을
@@ -186,18 +186,21 @@ describe("사람 없이 실행되는 길", () =>
         await settle(received?.kind === "ran" ? received.sessionId : "", theirs);
     });
 
-    it("앱 이벤트는 DB 의 구독이 정한 조직으로 받고, 다른 조직으로 호출하면 그 구독이 없는 것과 같다", async () =>
+    it("앱 이벤트는 DB 의 트리거가 정한 조직으로 받고, 다른 조직으로 호출하면 그 줄이 없는 것과 같다", async () =>
     {
         const secret = `whsec_${"A".repeat(43)}=`;
-        const subscription = await theirs.store.saveAppSubscription(theirs.tenantId, { id: crypto.randomUUID(), appId: "their-app", deploymentId: cast.theirDeployment, eventNames: ["card.added"], secret, status: "active", now: NINE.toISOString() });
+        const [row] = await theirs.store.addProjectTriggers(theirs.tenantId, [{ id: crypto.randomUUID(), projectId: cast.theirProject, instanceId: cast.theirDeployment, kind: "app_event", message: TODAY, appId: "their-app", eventName: "card.added", enabled: true, fromTemplate: false, createdAt: NINE.toISOString() }]) ?? [];
+
+        await theirs.store.setProjectTriggerSecret(theirs.tenantId, row?.id ?? "", secret);
+
         const body = JSON.stringify({ type: "verification", challenge: "c-1" });
         const timestamp = String(Math.floor(NINE.getTime() / 1000));
         const headers = { id: "evt_1", timestamp, signature: signHook(secret, "evt_1", timestamp, body) };
-        const config = await kernelForRow({ kind: "app_subscription", id: subscription?.id ?? "" }, "app-event", temp.config);
+        const config = await kernelForRow({ kind: "project_trigger", id: row?.id ?? "" }, "app-event", temp.config);
 
         expect(config).toMatchObject({ tenantId: NEIGHBOR_TENANT.id, principal: { kind: "system", via: "app-event" } });
-        expect(config === undefined ? undefined : await receiveAppEvent("their-app", subscription?.id ?? "", { headers, body }, config, NINE)).toEqual({ kind: "challenge", reply: { challenge: "c-1" } });
-        expect(await receiveAppEvent("their-app", subscription?.id ?? "", { headers, body }, systemKernel(mine.tenantId, "app-event", mine), NINE)).toEqual({ kind: "rejected" });
+        expect(config === undefined ? undefined : await receiveTriggerAppEvent(row?.id ?? "", { headers, body }, config, NINE)).toEqual({ kind: "challenge", reply: { challenge: "c-1" } });
+        expect(await receiveTriggerAppEvent(row?.id ?? "", { headers, body }, systemKernel(mine.tenantId, "app-event", mine), NINE)).toEqual({ kind: "rejected" });
     });
 
     it("앱의 키는 그 조직을 정하고, 다른 조직의 세션에는 듣지 않는다", () =>

@@ -38,7 +38,7 @@ export {
 } from "./sessions";
 export { agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
-export { deploymentRuns, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
+export { deploymentRuns, setDeploymentStatus, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
 export type { Compiler, CompileOutcome } from "./memory-compiler";
@@ -113,9 +113,7 @@ export type { SessionEnvironment } from "./session-spec";
 export type { ResealReport, ResealResult } from "./vault-rotation";
 export type { AppFailure, AppResource, AppResult, AppToolInfo } from "./apps";
 export { appEvents } from "./app-events-client";
-export { appEventChoices, callbackUrl, detachAppEvents, removeApp, subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
-export type { AppEventChoice, AppEventsFailure, AppEventsResult, AppSubscriptionView } from "./app-events";
-export { receiveAppEvent } from "./app-event-inbox";
+export { removeApp } from "./app-events";
 export { appConnection, clientMetadata, disconnectApp, finishAppConnect, oauthCallbackUrl, safeReturnTo, startAppConnect } from "./app-auth/connect";
 export type { AppConnection, ConnectFailure, ConnectFinish, ConnectStart, DisconnectResult, FinishFailure } from "./app-auth/connect";
 export { connectionsFor, sessionConnection } from "./app-auth/connections";
@@ -125,7 +123,6 @@ export { agentAccounts, registerAgent, unregisterAgent } from "./app-auth/agents
 export type { AgentAccount, AgentAccounts, AgentRegisterFailure, AgentRegisterResult, AgentUnregisterResult } from "./app-auth/agents";
 export { publicJwks } from "./assertion-keys";
 export type { ConnectionRow, Connections, SessionConnection } from "./app-auth/connections";
-export type { AppEventResult } from "./app-event-inbox";
 export { appApiUrl, appMessages, grantHeaders, grantTenant, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";

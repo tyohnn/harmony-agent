@@ -26,9 +26,6 @@ export interface RunError
 
 export type PausedReason = { readonly type: "manual" } | { readonly type: "error"; readonly error: RunError };
 
-/** 웹훅이 오면 새 세션을 열지, 그 배포의 마지막 세션에 이어 말할지 */
-export type HookTarget = "new_session" | "latest_session";
-
 export type RunTrigger = "schedule" | "webhook" | "manual";
 
 export type RunStatus = "started" | "succeeded" | "failed";
