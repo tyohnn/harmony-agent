@@ -31,4 +31,12 @@ describe("내 항목 / 스토어의 주소", () =>
         expect(viewParamsOf({ category: "아무거나" })).toEqual({ view: "mine", query: "" });
         expect(viewQuery({ view: "store", query: "", category: "디자인" })).toBe("?view=store&category=%EB%94%94%EC%9E%90%EC%9D%B8");
     });
+
+    it("갈래 칩은 커넥터 · 스킬만 읽고, 스토어든 내 앱이든 주소에 적는다 — 전체가 처음이다", () =>
+    {
+        expect(viewParamsOf({ view: "store", kind: "skills" })).toEqual({ view: "store", query: "", kind: "skills" });
+        expect(viewParamsOf({ view: "store", kind: "apps" })).toEqual({ view: "store", query: "" });
+        expect(viewQuery({ view: "store", query: "노션", kind: "connectors" })).toBe("?view=store&kind=connectors&q=%EB%85%B8%EC%85%98");
+        expect(viewQuery({ view: "mine", query: "", kind: "skills" })).toBe("?kind=skills");
+    });
 });

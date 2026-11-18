@@ -121,7 +121,7 @@ export function ModeMenu({ options, onChange }: { readonly options: TurnOptions;
 export function PlusMenu({ onAttach, connectors, toggles }: {
     readonly onAttach: () => void;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** DM · DM 스레드 · 첫 메시지 화면의 켜고 끄기. 주면 「커넥터 ▸」 · 「스킬 ▸」가 스위치로 선다(`ToggleMenus`) */
+    /** DM · DM 스레드 · 첫 메시지 화면의 켜고 끄기. 주면 「앱 ▸」이 앱과 그 스킬의 스위치로 선다(`ToggleMenus`) */
     readonly toggles?: TogglesHandle;
 })
 {

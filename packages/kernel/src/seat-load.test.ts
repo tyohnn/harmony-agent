@@ -6,7 +6,7 @@ import { memoryStore, skillObjectKey } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { listApps } from "./apps";
-import { seatLoad } from "./seat-load";
+import { seatLoad, withMovedSkills } from "./seat-load";
 import { ensureTenant, localConfig, type KernelConfig } from "./config";
 import { addOrgSkillVersion, createOrgSkill } from "./org-skills";
 import { hireInLedger } from "./testing/fixtures";
@@ -62,7 +62,7 @@ describe("세션이 싣는 앱", () =>
     });
 });
 
-describe("세션이 싣는 독립 스킬", () =>
+describe("세션이 싣는 조직 앱의 스킬", () =>
 {
     const created = async (): Promise<string> =>
     {
@@ -71,14 +71,15 @@ describe("세션이 싣는 독립 스킬", () =>
         return result.ok ? result.value.skill.id : "";
     };
 
-    it("보관하지 않은 독립 스킬의 지금 버전을 붙이지 않아도 플러그인으로 싣고 이름은 org:<이름> 이다", async () =>
+    it("조직 앱의 스킬은 붙이지 않아도 앱마다 플러그인 하나로 실려 세션에 <앱 번호>:<이름> 으로 보인다 — 다른 앱의 스킬과 같은 이름 꼴이다", async () =>
     {
         await created();
 
         const load = await seatLoad("s4", agent(), await listApps(me), me);
 
-        expect(load.skills.names).toEqual(["org:korean-commit"]);
+        expect(load.skills.names).toEqual(["korean-commit:korean-commit"]);
         expect(load.skills.plugins).toHaveLength(1);
+        expect(JSON.parse(readFileSync(join(load.skills.plugins[0]?.path ?? "", ".claude-plugin", "plugin.json"), "utf8"))).toMatchObject({ name: "korean-commit" });
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).toBe(SKILL("korean-commit"));
     });
 
@@ -108,7 +109,7 @@ describe("세션이 싣는 독립 스킬", () =>
 
         await me.bytes.put(key, encode("echo 잃은 버전"), "text/plain");
 
-        expect((await seatLoad("s4d", agent(), await listApps(me), me)).skills.names).toEqual(["org:lost-skill"]);
+        expect((await seatLoad("s4d", agent(), await listApps(me), me)).skills.names).toEqual(["lost-skill:lost-skill"]);
     });
 
     it("제안만 있는 새 버전은 싣지 않고 승인한 버전을 싣는다", async () =>
@@ -121,6 +122,31 @@ describe("세션이 싣는 독립 스킬", () =>
 
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).toContain("본문");
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).not.toContain("제안한");
+    });
+
+    it("한 조직 앱에 든 스킬 둘은 플러그인 하나로 실리고, 다른 조직 앱의 스킬은 따로 실린다", async () =>
+    {
+        const first = await createOrgSkill("brief-one", SKILL("brief-one"), me);
+        const appId = first.ok ? first.value.skill.appId : "";
+
+        await createOrgSkill("brief-two", SKILL("brief-two"), me, new Date(), appId);
+        await createOrgSkill("other-skill", SKILL("other-skill"), me);
+
+        const load = await seatLoad("s4e", agent(), await listApps(me), me);
+
+        expect(load.skills.names).toEqual(["brief-one:brief-one", "brief-one:brief-two", "other-skill:other-skill"]);
+        expect(load.skills.plugins).toHaveLength(2);
+    });
+
+    it("정의에 org:<이름> 으로 적힌 스킬은 옮긴 조직 앱의 <앱 번호>:<이름> 으로 읽는다 — 이미 배포한 에이전트가 옮긴 뒤에도 같은 스킬을 싣는다", async () =>
+    {
+        await created();
+
+        expect(await withMovedSkills([{ type: "custom", skill_id: "org:korean-commit" }, { type: "custom", skill_id: "org:gone" }, { type: "anthropic", skill_id: "pdf" }], me)).toEqual([
+            { type: "custom", skill_id: "korean-commit:korean-commit" },
+            { type: "custom", skill_id: "org:gone" },
+            { type: "anthropic", skill_id: "pdf" },
+        ]);
     });
 
     it("보관한 스킬은 싣지 않는다", async () =>

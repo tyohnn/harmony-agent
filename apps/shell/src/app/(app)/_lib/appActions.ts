@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 import type { AppPermission, ToolPermissionChange } from "@os-playground/apps";
 
 import { PUT as grantsPut } from "@/app/api/apps/[id]/grants/route";
+import { GET as listsGet } from "@/app/api/apps/[id]/lists/route";
 import { PUT as toolPermissionsPut } from "@/app/api/apps/[id]/tool-permissions/route";
 import { DELETE as appDelete } from "@/app/api/apps/[id]/route";
 import { POST as appsPost } from "@/app/api/apps/route";
@@ -98,6 +99,19 @@ export async function saveToolPermissionsAction(appId: string, changes: Readonly
 export async function clearLinkDefaultAction(key: string): Promise<Sent<{ readonly removed: boolean }>>
 {
     const sent = await readRoute(Removed, defaultsDelete, paths.linkDefaultsApi(key), { method: "DELETE", params: {} });
+
+    refresh();
+
+    return sent;
+}
+
+/**
+ * 「내 앱」 줄의 「도구 목록 새로고침」(2026-11-17, 실물 Claude 의 Refresh tools list). 앱 서버의 도구 목록을 조직의 연결로 다시 읽고 화면을 다시 그린다.
+ * 서버에 닿지 못하거나 연결이 필요하면 창구의 오류 글을 돌려준다.
+ */
+export async function refreshToolsAction(appId: string): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Schema.Unknown, listsGet, paths.appToolListApi(appId), { params: { id: appId } });
 
     refresh();
 

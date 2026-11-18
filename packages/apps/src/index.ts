@@ -1,7 +1,7 @@
 /**
  * 앱의 도메인. 매니페스트 · 동의 · 웹훅 · 읽기 범위 · 화면 프레임 · 호스트 다리 · MCP Events 구독 · 앱의 서버 API · 개발자 기록 · OAuth 와 자격 증명 금고의 순수 규칙을 여기서 내보낸다.
  */
-export { AppManifest, AppPermission, decodeManifest, hasPermission, PERMISSIONS, validAppId, WEBHOOK_EVENTS, WebhookEvent } from "./manifest";
+export { AppManifest, AppPermission, decodeManifest, hasPermission, PERMISSIONS, RESERVED_APP_IDS, StoredManifest, validAppId, WEBHOOK_EVENTS, WebhookEvent } from "./manifest";
 export type { ManifestResult } from "./manifest";
 export { appToolName, appToolOf } from "./tools";
 export type { AppTool } from "./tools";
@@ -36,20 +36,20 @@ export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, 
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeShortfall, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
 export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
-export { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ORG_HOLDER, ownsConnection, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
+export { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ORG_HOLDER, ownsConnection, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
 export { acceptsAgentClients, agentRegistrationRequest, CLIENT_ASSERTION_TTL_SEC, CLIENT_ASSERTION_TYPE, CLIENT_CREDENTIALS, clientAssertionClaims, clientCredentialsBody, PRIVATE_KEY_JWT, readAgentRegistration } from "./agent-client";
 export type { AgentRegistration } from "./agent-client";
 export { legacyAppsOf } from "./installation";
 export type { AppInstallation, NewAppInstallation } from "./installation";
-export type { AppCredential, BlockedTool, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, LegacyScopeRow, NewAppCredential, ReconnectReason, Shortfall } from "./credential";
+export type { AppCredential, BlockedTool, ConnectionReason, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, LegacyScopeRow, NewAppCredential, ReconnectReason, Shortfall } from "./credential";
 export type { ConnectorConnection, NewConnectorConnection } from "./connector-connection";
 export { callHints, oauthScopesOf, PROFILE_META, profileToolOf, protectedByTools, readProfile, resultChallenge, securitySchemesOf, toolAccess, userLocationOf, WIDGET_SESSION_META, withWidgetSession, WWW_AUTHENTICATE_META } from "./openai-tools";
 export type { AppProfile, HintInput, ProfileCandidate, SecuritySchemes, ToolConnection, ToolDescriptor, UserLocation } from "./openai-tools";
 export { externalLink, redirectDomainsOf } from "./external-link";
 export type { LinkOptions } from "./external-link";
 export type { InstallationSource } from "./installation";
-export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readChallengeBase, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId, validLogoPath } from "./connector";
-export type { ChallengeBaseRead, Connector, ConnectorScan, ConnectorStatus, FillResult, NewConnector, RegistrationInput, ScanIssue, ScannedTool } from "./connector";
+export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readChallengeBase, readConnectorAuth, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId, validLogoPath } from "./connector";
+export type { ChallengeBaseRead, ConnectMethod, Connector, ConnectorScan, ConnectorStatus, FillResult, NewConnector, RegistrationInput, ScanIssue, ScannedTool } from "./connector";
 export { connectionAppName, connectionNote, connectionsOf, newConnectionId, randomSuffix, readConnectionLabel } from "./connection";
 export type { Connection, LabelResult } from "./connection";
 export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";

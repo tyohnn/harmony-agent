@@ -11,7 +11,7 @@ import { SAMPLE_APP_URL } from "./ports";
  *    설치해 쓰는 앱 e2e · 앱 권한 e2e 와 함께 실행되면 서로 덮으므로, 이 파일은 Playwright 의 따로 선 프로젝트(`oauth`)로 다른 e2e 가 모두
  *    끝난 뒤에 실행된다(`playwright.config.ts`). 끝에 열린 자리로 되돌려 둔다.
  * ⚠ 테이프는 모델의 답만 대신하고 도구는 진짜로 실행된다(2026-11-11). 연결하지 않은 지켜지는 앱은 모델에 넘기지 않아(`app-turn.ts`) 화면이 서지 않으므로,
- *    지켜지는 자리는 먼저 「내 연결」에서 연결한 뒤 보낸다. 섞인 인증의 자리는 전송이 열려 연결 없이도 도구가 모델에 간다. 다만 읽기 범위만 받은
+ *    지켜지는 자리는 먼저 앱 상세의 「내 연결」에서 연결한 뒤 보낸다. 섞인 인증의 자리는 전송이 열려 연결 없이도 도구가 모델에 간다. 다만 읽기 범위만 받은
  *    연결이면 쓰는 도구(`add_card`)는 모델에 가지 않아 목록 화면 하나만 선다.
  * ⚠ 테스트들이 같은 앱 번호를 다른 자리로 다시 설치하므로 차례대로 실행된다.
  * ⚠ 화면 안에서는 연결하지 않는다. 이 세션은 「나」가 연 세션이라 화면이 「내 연결」로 가는 길을 세우고, 거기서 맺은 연결은 「나」의 대화에만 쓰인다.
@@ -58,27 +58,27 @@ const stats = async (request: APIRequestContext): Promise<{ readonly authorized:
     (await request.get(`${SAMPLE_APP_URL}/oauth/test/stats`)).json();
 
 /** 앱 화면이 띄우지 못한 자리의 길로 「내 연결」에 가서 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 「내 연결」로 돌아오고, 세션으로 돌아간다 */
-const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결하기", widget = 0): Promise<void> =>
+const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결", widget = 0): Promise<void> =>
 {
     const sessionPath = new URL(page.url()).pathname;
 
     await widgets(page).nth(widget).getByRole("button", { name: "커넥터 열기" }).click();
-    await expect(page).toHaveURL(/\/customize\/connectors$/);
-    await page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]').getByRole("button", { name: `할 일 카드 ${label}`, exact: true }).click();
+    await expect(page).toHaveURL(/\/apps\/sample-todo$/);
+    await page.locator('[data-holder="me"][data-app="sample-todo"]').getByRole("button", { name: `할 일 카드 내 연결 ${label}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
     await page.getByRole("button", { name: "허용" }).click();
-    await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=sample-todo%3Aconnected$/);
+    await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
     await page.goto(sessionPath);
 };
 
-/** 「내 연결」에서 이 앱을 연결한다(모든 범위를 허락한다) */
+/** 앱 상세의 「내 연결」에서 이 앱을 연결한다(모든 범위를 허락한다) */
 const connectMine = async (page: Page): Promise<void> =>
 {
-    await page.goto("/customize/connectors");
-    await page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]').getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
+    await page.goto("/apps/sample-todo");
+    await page.locator('[data-holder="me"][data-app="sample-todo"]').getByRole("button", { name: "할 일 카드 내 연결 연결하기", exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
     await page.getByRole("button", { name: "허용" }).click();
-    await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=sample-todo%3Aconnected$/);
+    await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
 };
 
 /**
@@ -94,7 +94,7 @@ test.describe("앱 연결", () =>
 {
     test.describe.configure({ mode: "serial" });
 
-    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결한 뒤 호출하면 테이프의 화면이 서고 화면의 도구가 토큰으로 호출되며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이고 비공개 프로젝트는 채널 메뉴에서 연결하며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
+    test("OAuth 로 지켜지는 본보기 앱을 앱 상세의 「내 연결」에서 시험용 인가 서버로 연결한 뒤 호출하면 테이프의 화면이 서고 화면의 도구가 토큰으로 호출되며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이고 비공개 프로젝트는 채널 메뉴에서 연결하며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
     {
         expect((await request.post("/api/apps", { data: SECURE })).status()).toBe(201);
         await request.delete("/api/apps/sample-todo/oauth");
@@ -102,7 +102,7 @@ test.describe("앱 연결", () =>
 
         try
         {
-            // 「내 연결」에서 인가 서버에 허용한 뒤 호출하면, 모델의 도구와 세션의 화면이 금고의 토큰으로 지켜지는 자리를 지난다
+            // 앱 상세의 「내 연결」에서 인가 서버에 허용한 뒤 호출하면, 모델의 도구와 세션의 화면이 금고의 토큰으로 지켜지는 자리를 지난다
             await connectMine(page);
             await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
@@ -124,23 +124,23 @@ test.describe("앱 연결", () =>
             // 인가 서버가 토큰을 모두 철회하면 갱신이 거절되어 다시 연결해야 하고, 다시 연결하면 돌아온다
             await request.post(`${SAMPLE_APP_URL}/oauth/test/revoke`);
             await page.reload();
-            await expect(widgets(page).nth(0).locator('[data-slot="app-connection"]')).toContainText("다시 연결 필요");
-            await connectFromWidget(page, "다시 연결하기");
+            await expect(widgets(page).nth(0).locator('[data-slot="app-connection"]')).toContainText("로그인 만료");
+            await connectFromWidget(page, "다시 연결");
             await expect(viewOf(widgets(page).nth(0)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
             // 내 연결은 조직 전체 연결이 아니다. 설치한 앱의 카드는 조직 전체 연결이 없다고 보이고, 비공개 팀의 연결도 따로 맺어야 한다
             const sessionPath = new URL(page.url()).pathname;
-            const card = page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
+            const card = page.getByRole("region", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
 
-            await page.goto("/apps");
-            await expect(card.locator('[data-slot="app-connection"]')).toContainText("조직 전체");
-            await expect(card.locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
+            await page.goto("/apps/mine");
+            await expect(card).toHaveAttribute("data-standing", "off");
+            await expect(card.getByRole("button", { name: "할 일 카드 연결하기" })).toBeVisible();
 
             const team = await (await request.post("/api/teams", { data: { name: `이벤트 기록 ${Date.now()}`, visibility: "private" } })).json() as { readonly id: string };
 
             await openTeamDetails(page, team.id, "설정");
             await expect(page.getByText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.")).toBeVisible();
-            await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
+            await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("미연결");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
 
             // 비공개 프로젝트 채널의 ⋮ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 창이 다시 열리고 연결됨이 선다
@@ -152,7 +152,7 @@ test.describe("앱 연결", () =>
             await page.getByRole("menuitem", { name: "연결" }).click();
             await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?connections=1$`));
             await expect(page.getByRole("dialog", { name: "연결" })).toContainText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.");
-            await expect(projectRow).toContainText("연결 안 됨");
+            await expect(projectRow).toContainText("미연결");
             await projectRow.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
             await page.getByRole("button", { name: "허용" }).click();
@@ -160,19 +160,18 @@ test.describe("앱 연결", () =>
             await expect(projectRow).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-project.png") });
             await projectRow.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();
-            await expect(projectRow).toContainText("연결 안 됨");
+            await expect(projectRow).toContainText("미연결");
 
-            // 「내 연결」에서 연결을 끊으면 인가 서버에 철회를 알리고, 세션의 화면은 다시 막힌다
+            // 앱 상세의 「내 연결」에서 연결을 끊으면 인가 서버에 철회를 알리고, 세션의 화면은 다시 막힌다
             const revokedBefore = (await stats(request)).revoked;
-            const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+            const mine = page.locator('[data-holder="me"][data-app="sample-todo"]');
 
-            await page.goto("/customize/connectors");
-            // ⚠ 서버가 읽어 흘린 목록은 자리를 바꾸기 전까지 숨은 채로도 문서에 있어, 보이는 것으로 좁힌다
+            await page.goto("/apps/sample-todo");
             await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.").locator("visible=true")).toBeVisible();
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
-            await mine.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();
-            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
+            await mine.getByRole("button", { name: "할 일 카드 내 연결 연결 끊기" }).click();
+            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("미연결");
             expect((await stats(request)).revoked).toBe(revokedBefore + 1);
 
             await page.goto(sessionPath);
@@ -186,7 +185,7 @@ test.describe("앱 연결", () =>
         }
     });
 
-    test("섞인 인증의 앱은 연결 없이 화면이 서고, oauth2 도구와 도전(mcp/www_authenticate)을 실은 도구는 그 화면 아래에 연결을 맺는 길을 세우며, 「내 연결」에서 맺으면 그 도구가 토큰으로 호출되고 연결한 계정의 이름이 선다", async ({ page, request }) =>
+    test("섞인 인증의 앱은 연결 없이 화면이 서고, oauth2 도구와 도전(mcp/www_authenticate)을 실은 도구는 그 화면 아래에 연결을 맺는 길을 세우며, 앱 상세의 「내 연결」에서 맺으면 그 도구가 토큰으로 호출되고 연결한 계정의 이름이 선다", async ({ page, request }) =>
     {
         expect((await request.post("/api/apps", { data: MIXED })).status()).toBe(201);
         await request.delete("/api/apps/sample-todo/oauth");
@@ -211,7 +210,7 @@ test.describe("앱 연결", () =>
             // 도전을 실은 도구(대화 읽기)는 401 과 같은 처리기를 지나 그 화면 아래에 연결을 맺는 길이 선다
             await boardView.getByRole("button", { name: "대화 읽기" }).click();
             await expect(boardView.getByRole("status")).toHaveText("대화를 읽지 못했어요.");
-            await expect(connect).toContainText("연결 안 됨");
+            await expect(connect).toContainText("미연결");
             await expect(connect.getByRole("button", { name: "커넥터 열기" })).toBeVisible();
 
             // oauth2 만 적은 도구(끝내기)는 연결하지 않았으면 앱 서버에 보내지 않는다
@@ -222,7 +221,7 @@ test.describe("앱 연결", () =>
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before);
             await page.screenshot({ path: test.info().outputPath("apps-mixed-connect.png") });
 
-            // 「내 연결」에서 맺으면 같은 도구가 토큰을 싣고 호출된다
+            // 앱 상세의 「내 연결」에서 맺으면 같은 도구가 토큰을 싣고 호출된다
             await connectFromWidget(page, "연결하기", 1);
 
             const again = viewOf(widgets(page).nth(1));
@@ -232,9 +231,9 @@ test.describe("앱 연결", () =>
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before + 1);
 
             // 연결한 계정의 이름(openai/profile)이 「내 연결」에 선다
-            const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+            const mine = page.locator('[data-holder="me"][data-app="sample-todo"]');
 
-            await page.goto("/customize/connectors");
+            await page.goto("/apps/sample-todo");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("시험 사용자 계정");
             await page.screenshot({ path: test.info().outputPath("apps-mixed-mine.png") });
@@ -247,7 +246,7 @@ test.describe("앱 연결", () =>
         }
     });
 
-    test("조직 소유자가 「내 연결」에서 등록 권한을 주고 배포를 앱에 에이전트로 등록하면 앱에는 권한 없는 에이전트로 서고, 앱의 화면에서 권한을 주면 「권한 확인」이 우리 키로 서명해 받은 토큰의 범위로 보이며, 등록을 거두면 앱에서도 빠진다", async ({ page, request }) =>
+    test("조직 소유자가 앱 상세의 「내 연결」에서 등록 권한을 주고 배포를 앱에 에이전트로 등록하면 앱에는 권한 없는 에이전트로 서고, 앱의 화면에서 권한을 주면 「권한 확인」이 우리 키로 서명해 받은 토큰의 범위로 보이며, 등록을 거두면 앱에서도 빠진다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `코디네이터 ${stamp}`;
@@ -265,14 +264,14 @@ test.describe("앱 연결", () =>
         expect(hired.status()).toBe(201);
 
         const deployment = (await hired.json()) as { readonly id: string };
-        const row = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="case-records"]');
+        const row = page.getByRole("region", { name: "에이전트 계정" }).locator('[data-app="case-records"]');
         const mine = row.locator(`[data-deployment="${deployment.id}"]`);
         const said = row.locator('[data-slot="agent-accounts"]').getByRole("status");
 
         try
         {
             // 연결하지 않았으면 등록 권한이 없다고 알리고 등록하기는 막혀 있다
-            await page.goto("/customize/connectors");
+            await page.goto("/apps/case-records/permissions");
             await expect(row.getByRole("region", { name: "이벤트 기록의 에이전트" })).toContainText("등록 권한이 있어야 해요");
             await expect(mine).toContainText("등록 안 함");
             await expect(mine.getByRole("button", { name: `${name} 등록하기` })).toBeDisabled();
@@ -281,7 +280,7 @@ test.describe("앱 연결", () =>
             await row.getByRole("button", { name: "등록 권한 주기" }).click();
             await expect(page.getByText("이 공간에 에이전트를 들일 수도 있어요.")).toBeVisible();
             await page.getByRole("button", { name: "허용" }).click();
-            await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=case-records%3Aconnected$/);
+            await expect(page).toHaveURL(/\/apps\/case-records\/permissions\?app-connect=case-records%3Aconnected$/);
 
             // 등록하면 앱에는 「나」가 들인 권한 없는 에이전트로 선다
             await mine.getByRole("button", { name: `${name} 등록하기` }).click();
@@ -303,7 +302,7 @@ test.describe("앱 연결", () =>
             await page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "저장" }).click();
             await expect(page.getByRole("combobox", { name: `${name}의 권한` })).toHaveValue("read");
             await page.screenshot({ path: test.info().outputPath("apps-agent-permissions.png") });
-            await page.goto("/customize/connectors");
+            await page.goto("/apps/case-records/permissions");
             await mine.getByRole("button", { name: `${name} 권한 확인` }).click();
             await expect(said).toHaveText(`${name}: 앱이 준 권한: cards.read`);
             await page.reload();
@@ -330,16 +329,16 @@ test.describe("앱 연결", () =>
         await request.delete("/api/apps/sample-todo/oauth");
         await request.delete("/api/apps/sample-todo/oauth?holder=me");
 
-        const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+        const mine = page.locator('[data-holder="me"][data-app="sample-todo"]');
 
         try
         {
-            // 「내 연결」에서 보기만 허락해 cards.read 만 받는다
-            await page.goto("/customize/connectors");
-            await mine.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
+            // 앱 상세의 「내 연결」에서 보기만 허락해 cards.read 만 받는다
+            await page.goto("/apps/sample-todo");
+            await mine.getByRole("button", { name: "할 일 카드 내 연결 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
             await page.getByRole("button", { name: "보기만 허락" }).click();
-            await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=sample-todo%3Aconnected$/);
+            await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
 
             // cards.read 만 받은 연결이다. 쓰는 도구(add_card)는 막혔다고 적혀 있으면 모델에 가지 않고, 아니면 앱이 거절해 보드가 카드를 싣지 못한다.
@@ -369,13 +368,13 @@ test.describe("앱 연결", () =>
             const sessionPath = new URL(page.url()).pathname;
 
             await connect.getByRole("button", { name: "권한 더 받기" }).click();
-            await expect(page).toHaveURL(/\/customize\/connectors$/);
+            await expect(page).toHaveURL(/\/apps\/sample-todo$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("권한이 더 있어야 쓸 수 있는 기능이 있어요.");
-            await mine.getByRole("button", { name: "할 일 카드 권한 더 받기", exact: true }).click();
+            await mine.getByRole("button", { name: "할 일 카드 내 연결 권한 더 받기", exact: true }).click();
             await expect(page.getByText("카드를 보고 만들 수 있게 돼요.", { exact: false })).toBeVisible();
             await page.getByRole("button", { name: "허용", exact: true }).click();
-            await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=sample-todo%3Aconnected$/);
-            await expect(mine.getByRole("button", { name: "할 일 카드 권한 더 받기", exact: true })).toHaveCount(0);
+            await expect(page).toHaveURL(/\/apps\/sample-todo\?app-connect=sample-todo%3Aconnected$/);
+            await expect(mine.getByRole("button", { name: "할 일 카드 내 연결 권한 더 받기", exact: true })).toHaveCount(0);
 
             // 범위를 받았으니 막혔던 도구가 다시 호출된다
             await page.goto(sessionPath);

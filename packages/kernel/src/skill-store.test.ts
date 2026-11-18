@@ -115,13 +115,28 @@ describe("독립 스킬의 스토어 게시", () =>
         const added = await addStandaloneSkill(listing, neighbor);
 
         expect(added).toMatchObject({ ok: true });
-        expect((await listOrgSkills(neighbor)).map((row) => row.skill.name)).toEqual(["weekly-report"]);
+        // 화면이 추가한 스킬을 그 스킬이 든 조직 앱의 파일 탭에서 열도록 앱 번호도 돌려준다
+        expect((await listOrgSkills(neighbor)).map((row) => [row.skill.name, row.skill.appId])).toEqual([["weekly-report", added.ok ? added.value.appId : undefined]]);
         expect((await standaloneSkills(neighbor))[0]).toMatchObject({ adds: 1, added: true });
         expect((await standaloneSkills(me))[0]).toMatchObject({ adds: 1, added: false });
         expect(await addStandaloneSkill(listing, neighbor)).toMatchObject({ ok: false, status: 409 });
         // 이름이 겹쳐 만들지 못한 시도는 추가 기록을 남기지 않는다(처음 추가한 한 곳만 센다)
         expect((await standaloneSkills(neighbor))[0]).toMatchObject({ adds: 1, added: true });
         expect(await addStandaloneSkill(listing, colleague)).toMatchObject({ ok: false, status: 403 });
+    });
+
+    it("스킬 스토어에서 추가한 스킬은 그 조직의 새 조직 앱 하나로 들어온다 — 설치하는 단위는 앱 하나다", async () =>
+    {
+        const made = await submitSkillToStore(await skillOf(me), [], me);
+        const listing = made.ok ? made.value.id : "";
+
+        await decideListing(listing, { status: "published" }, me);
+        await addStandaloneSkill(listing, neighbor);
+
+        const skill = (await listOrgSkills(neighbor))[0]?.skill;
+
+        expect(skill?.appId).toBe("weekly-report");
+        expect((await neighbor.store.getAppInstallation(neighbor.tenantId, skill?.appId ?? ""))?.source).toMatchObject({ kind: "org" });
     });
 
     it("올린 조직의 소유자가 거두면 탐색에서 빠지고 파일도 내지 않는다", async () =>

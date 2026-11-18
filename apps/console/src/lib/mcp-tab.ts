@@ -34,7 +34,7 @@ export interface Badge
 
 /** 인증 방식의 이름 */
 export const authName = (type: DevConnectorRow["connector"]["auth"]["type"] | undefined): string =>
-    type === "oauth" ? "OAuth" : type === "api_key" ? "API 키" : "인증 없음";
+    (type === "oauth" ? "OAuth" : "인증 없음");
 
 /** 도구를 읽었는지. 마지막 스캔이 정한다 */
 export const toolsBadge = (scan: ScanView | undefined): Badge =>

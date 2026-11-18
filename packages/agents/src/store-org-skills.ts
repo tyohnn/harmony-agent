@@ -1,8 +1,11 @@
+import type { AppInstallation } from "@os-playground/apps";
+
+import type { NewOrgApp } from "./org-app";
 import type { NewOrgSkill, NewSkillVersion, OrgSkill, SkillVersion, VersionStatus } from "./skill";
 import type { SkillReview } from "./skill-review";
 
 /**
- * Store 포트 가운데 독립 스킬(2026-11-06). `Store` 가 이 포트를 함께 든다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `store-toggles.ts` 로 갈음).
+ * Store 포트 가운데 조직의 스킬(2026-11-06)과 그 스킬이 드는 조직 앱(2026-11-16). `Store` 가 이 포트를 함께 든다. 붙이기는 2026-11-11 에 걷었다(자리마다의 켜기 `store-toggles.ts` 로 갈음).
  *
  * ⚠ DB 는 참조가 맞는지만 지킨다. 스킬의 글이 서는지는 도메인의 `skillIssue` 가 판정하고 커널이 그 판정을 지난 것만 적는다.
  * ⚠ 새 버전의 상태는 DB 가 정한다. 사람이 올린 버전은 곧바로 승인한 버전이고 에이전트가 올린 버전은 제안이다(`statusOfNew`). 에이전트가 승인한 버전을 세우는 길을 두지 않는다.
@@ -10,7 +13,17 @@ import type { SkillReview } from "./skill-review";
  */
 export interface OrgSkillStore
 {
-    /** 스킬을 세운다. 같은 이름이 이미 있으면 `name-taken` 이고(보관한 스킬의 이름도 쓰인 것으로 본다), 만든 사람이 이 조직의 사람이 아니면 `undefined` 다 */
+    /**
+     * 조직 앱을 세운다(2026-11-16). 출처가 `org` 이고 서버가 없는 설치 한 줄이다. 그 조직에 같은 번호의 설치(조직 앱 · 보관한 조직 앱 포함)가 있으면
+     * `id-taken` 이고, 만든 사람이 이 조직의 사람이 아니면 `undefined` 다
+     */
+    createOrgApp(tenantId: string, app: NewOrgApp): Promise<AppInstallation | "id-taken" | undefined>;
+    /** 조직 앱을 보관하고 안의 스킬도 보관한다. 이미 보관했으면 그대로 돌려준다. 조직 앱이 아니면 `undefined` 다 */
+    archiveOrgApp(tenantId: string, appId: string): Promise<AppInstallation | undefined>;
+    /**
+     * 스킬을 세운다. 같은 이름이 이미 있으면 `name-taken` 이고(보관한 스킬의 이름도 쓰인 것으로 본다), 만든 사람이 이 조직의 사람이 아니거나
+     * 넣을 앱이 그 조직의 보관하지 않은 조직 앱이 아니면 `undefined` 다
+     */
     createSkill(tenantId: string, skill: NewOrgSkill): Promise<OrgSkill | "name-taken" | undefined>;
     getSkill(tenantId: string, id: string): Promise<OrgSkill | undefined>;
     /** 이 조직의 스킬. 보관한 것은 `archived: true` 를 줄 때만 싣고, 만든 차례다 */

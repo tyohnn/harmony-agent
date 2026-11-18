@@ -313,17 +313,24 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
  * ⚠ **도구 정책 줄은 삭제하지 않는다**(2026-11-08). 구성원도 앱을 삭제할 수 있으니, 삭제하면서 소유자가 건 「막기」 · 「승인 필요」가 사라지면 같은 번호로
  * 다시 설치해 한계를 벗는다. 정책을 삭제하는 길은 소유자의 도구 권한 창구(정하지 않음으로 되돌리기)뿐이다.
  */
-export const removeApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
+/** 앱 하나의 연결 · 동의 · 에이전트 계정 · 이벤트 구독을 모두 걷는다. 삭제와 조직 앱의 보관(`org-apps.ts`)이 함께 쓴다 */
+export const forgetAppAccess = async (appId: string, config: KernelConfig): Promise<void> =>
 {
-    if ((await getApp(appId, config)) === undefined)
-    {
-        return false;
-    }
-
     await detachAppEvents({ appId }, config);
     await forgetAppGrant(appId, config);
     await forgetAgentAccounts({ appId }, config);
     await forgetAppCredentials(appId, config);
+};
+
+export const removeApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
+{
+    // ⚠ 조직 앱(2026-11-16)은 삭제하지 않고 보관한다(`archiveOrgApp`). 커넥터를 이은 조직 앱의 연결도 여기서 걷지 않는다
+    if ((await getApp(appId, config)) === undefined || (await config.store.getAppInstallation(config.tenantId, appId))?.source?.kind === "org")
+    {
+        return false;
+    }
+
+    await forgetAppAccess(appId, config);
 
     return uninstallApp(appId, config);
 };
