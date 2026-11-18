@@ -53,11 +53,23 @@ export const openOrgMenu = async (page: Page): Promise<void> =>
     }).toPass();
 };
 
-/** 조직 선택에서 다른 조직으로 옮겨 간다. 옮기면 문서를 다시 읽는다 */
+/** 조직을 바꾼 뒤 「홈」이 보내는 곳. 그 조직의 마지막 프로젝트이고, 없으면 프로젝트 목록이다(`homeLanding`) */
+const LANDING = /\/projects(\/[0-9a-f-]{36})?$/;
+
+/**
+ * 조직 선택에서 다른 조직으로 옮겨 간다. 옮기면 「홈」(`/sessions`) 문서를 다시 읽고, 「홈」은 그 조직의 마지막 프로젝트로 보낸다.
+ *
+ * ⚠ **보내기가 끝날 때까지 기다린다.** 「홈」은 `<Suspense>` 안에서 `redirect()` 하므로, 머리(조직 이름)가 먼저 서고 보내기는 스트림 끝의
+ *    `<meta http-equiv="refresh" content="1;url=…">` 로 1초 뒤에 온다. 조직 이름만 보고 돌아가면 그다음 `page.goto` 가 이 보내기에 끊긴다
+ *    (「navigation interrupted by another navigation」, 전체 e2e 처럼 부하가 클 때만 드러났다). 그래서 새 조직의 이름이 선 뒤 주소가 「홈」을 떠나
+ *    프로젝트에 닿고, 그 문서에서도 새 조직의 이름이 설 때까지 기다린다.
+ */
 export const switchOrg = async (page: Page, name: string): Promise<void> =>
 {
     await openOrgMenu(page);
     await page.getByRole("menuitem", { name, exact: true }).click();
+    await expectCurrentOrg(page, name);
+    await expect(page).toHaveURL(LANDING);
     await expectCurrentOrg(page, name);
 };
 
