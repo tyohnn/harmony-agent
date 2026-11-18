@@ -14,7 +14,7 @@ export type AppSubscriptionLedger = Pick<Store, "saveAppSubscription" | "getAppS
 export const memoryAppSubscriptions = (state: LedgerState, save: () => void): AppSubscriptionLedger => ({
     saveAppSubscription: async (tenantId, subscription) =>
     {
-        if (ofTenant(state.instances, tenantId, subscription.deploymentId) === undefined)
+        if (ofTenant(state.agentInstances, tenantId, subscription.deploymentId) === undefined)
         {
             return undefined;
         }

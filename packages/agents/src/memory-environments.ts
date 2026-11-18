@@ -147,7 +147,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
                 return found === undefined ? undefined : "default";
             }
 
-            const used = Object.values(state.instances).some((row) => row.environmentId === id) || Object.values(state.sessions).some((row) => row.environmentId === id);
+            const used = Object.values(state.agentInstances).some((row) => row.environmentId === id) || Object.values(state.sessions).some((row) => row.environmentId === id);
 
             if (used)
             {
@@ -172,7 +172,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
 
         saveComputer: async (tenantId, computer) =>
         {
-            if (ofTenant(state.instances, tenantId, computer.deploymentId) === undefined)
+            if (ofTenant(state.agentInstances, tenantId, computer.deploymentId) === undefined)
             {
                 return undefined;
             }

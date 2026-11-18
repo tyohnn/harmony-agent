@@ -73,7 +73,7 @@ export const memoryTemplates = (state: LedgerState, save: () => void): TemplateL
         {
             const teamHere = ofTenant(state.teams, tenantId, link.teamId) !== undefined;
             const approversHere = link.approvers.every((approver) => inTenant(state, tenantId, { type: "user", userId: approver.userId }));
-            const membersHere = link.members.every((member) => ofTenant(state.instances, tenantId, member.instanceId)?.agentId === member.agentId);
+            const membersHere = link.members.every((member) => ofTenant(state.agentInstances, tenantId, member.instanceId)?.agentId === member.agentId);
 
             if (!teamHere || !approversHere || !membersHere)
             {

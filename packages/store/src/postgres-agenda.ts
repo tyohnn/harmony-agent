@@ -20,11 +20,11 @@ interface PlanRow
     title: string;
     status: PlanItem["status"];
     active_form: string | null;
-    owner_instance_id: string | null;
+    owner_agent_instance_id: string | null;
     thread_id: string | null;
     ordinal: number;
     updated_by_user_id: string | null;
-    updated_by_instance_id: string | null;
+    updated_by_agent_instance_id: string | null;
     created_at: Date;
     updated_at: Date;
 }
@@ -34,7 +34,7 @@ interface WakeRow
     id: string;
     tenant_id: string;
     session_id: string;
-    instance_id: string;
+    agent_instance_id: string;
     prompt: string;
     at: Date;
     cron: string | null;
@@ -57,10 +57,10 @@ const toPlanItem = (row: PlanRow): PlanItem => ({
     title: row.title,
     status: row.status,
     ...(row.active_form === null ? {} : { activeForm: row.active_form }),
-    ...(row.owner_instance_id === null ? {} : { ownerId: row.owner_instance_id }),
+    ...(row.owner_agent_instance_id === null ? {} : { ownerId: row.owner_agent_instance_id }),
     ...(row.thread_id === null ? {} : { threadId: row.thread_id }),
     ordinal: row.ordinal,
-    updatedBy: toActor({ user_id: row.updated_by_user_id, instance_id: row.updated_by_instance_id }),
+    updatedBy: toActor({ user_id: row.updated_by_user_id, agent_instance_id: row.updated_by_agent_instance_id }),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
 });
@@ -69,7 +69,7 @@ const toWake = (row: WakeRow): SessionWake => ({
     id: row.id,
     tenantId: row.tenant_id,
     sessionId: row.session_id,
-    instanceId: row.instance_id,
+    instanceId: row.agent_instance_id,
     prompt: row.prompt,
     at: iso(row.at),
     ...(row.cron === null || row.timezone === null ? {} : { schedule: { expression: row.cron, timezone: row.timezone } }),
@@ -81,7 +81,7 @@ const toWake = (row: WakeRow): SessionWake => ({
 });
 
 /** 맡은 이가 없거나 그 테넌트의 배포인지 묻는 조건. `$1` 이 테넌트다 */
-const OWNER_HERE = (owner: string): string => `(${owner}::uuid is null or exists (select 1 from os.instance where tenant_id = $1 and id = ${owner}))`;
+const OWNER_HERE = (owner: string): string => `(${owner}::uuid is null or exists (select 1 from os.agent_instance where tenant_id = $1 and id = ${owner}))`;
 
 const ORDER = "order by ordinal, created_at, id";
 
@@ -98,7 +98,7 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
         }
 
         const [row] = await rows<PlanRow>(
-            `insert into os.plan_item (id, tenant_id, team_id, project_id, title, status, active_form, owner_instance_id, thread_id, ordinal, updated_by_user_id, updated_by_instance_id, created_at, updated_at)
+            `insert into os.plan_item (id, tenant_id, team_id, project_id, title, status, active_form, owner_agent_instance_id, thread_id, ordinal, updated_by_user_id, updated_by_agent_instance_id, created_at, updated_at)
              select $2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13
              where (($3::uuid is not null and exists (select 1 from os.team where tenant_id = $1 and id = $3))
                     or ($4::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $4)))
@@ -127,10 +127,10 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
                  status = coalesce($4, status),
                  ordinal = coalesce($5, ordinal),
                  active_form = case when $6 then $7 else active_form end,
-                 owner_instance_id = case when $8 then $9::uuid else owner_instance_id end,
+                 owner_agent_instance_id = case when $8 then $9::uuid else owner_agent_instance_id end,
                  thread_id = case when $10 then $11::uuid else thread_id end,
                  updated_by_user_id = $12,
-                 updated_by_instance_id = $13,
+                 updated_by_agent_instance_id = $13,
                  updated_at = $14
              where tenant_id = $1 and id = $2
                and ${IN_TENANT("$12", "$13")}
@@ -195,10 +195,10 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
         }
 
         const [row] = await rows<WakeRow>(
-            `insert into os.session_wake (id, tenant_id, session_id, instance_id, prompt, at, cron, timezone, status, fired, created_at, expires_at)
+            `insert into os.session_wake (id, tenant_id, session_id, agent_instance_id, prompt, at, cron, timezone, status, fired, created_at, expires_at)
              select $2, $1, $3, $4, $5, $6, $7, $8, 'pending', 0, $9, $10
              where exists (select 1 from os.session where tenant_id = $1 and id = $3)
-               and exists (select 1 from os.instance where tenant_id = $1 and id = $4)
+               and exists (select 1 from os.agent_instance where tenant_id = $1 and id = $4)
              on conflict (id) do nothing
              returning *`,
             [tenantId, wake.id, wake.sessionId, wake.instanceId, wake.prompt, wake.at, wake.schedule?.expression ?? null, wake.schedule?.timezone ?? null, wake.createdAt, wake.expiresAt ?? null],

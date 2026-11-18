@@ -31,12 +31,16 @@ type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBo
 
 /**
  * 파일에 적힌 DB. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
- * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다
+ * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 배포된 에이전트는 `instances` 에 있다
  */
-type StoredLedger = Omit<LedgerState, "projects" | "instances" | "driveFiles" | "driveLog" | "appGrants" | "teams"> & {
+type StoredInstance = Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>;
+
+type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams"> & {
     teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;
     projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
-    instances: Record<string, Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>>;
+    agentInstances?: Record<string, StoredInstance>;
+    /** 2026-11-18 전의 이름. 읽을 때 `agentInstances` 로 옮기고, 다음 저장부터는 적지 않는다 */
+    instances?: Record<string, StoredInstance>;
     driveFiles?: Record<string, Record<string, StoredDriveFile>>;
     driveLog?: Record<string, Array<StoredFileVersion>>;
     appGrants?: Record<string, Omit<AppGrant, "shareConversations"> & Partial<Pick<AppGrant, "shareConversations">>>;
@@ -122,14 +126,16 @@ export const fileStore = (dir: string): Store =>
         }
 
         const projects = Object.fromEntries(stored.flatMap(([key, row]) => (row.coordinator?.type === "instance" ? [[key, { ...row, coordinator: row.coordinator }]] : [])));
-        const instances = Object.fromEntries(Object.entries(loaded.instances).map(([key, row]) => [key, { ...row, status: row.status ?? "active", hookTarget: row.hookTarget ?? "new_session" }]));
+        // ⚠ 옛 이름의 표와 새 이름의 표가 함께 있으면(옮긴 뒤 옛 코드가 다시 쓴 파일) 새 이름의 줄이 이긴다
+        const { instances: legacyInstances, ...rest } = loaded;
+        const agentInstances = Object.fromEntries(Object.entries({ ...legacyInstances, ...loaded.agentInstances }).map(([key, row]) => [key, { ...row, status: row.status ?? "active", hookTarget: row.hookTarget ?? "new_session" }]));
         const driveFiles = Object.fromEntries(Object.entries(loaded.driveFiles ?? {}).map(([space, files]) => [space, Object.fromEntries(Object.entries(files).map(([path, row]) => [path, driveFileOf(row)]))]));
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
         // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
         const teams = withSlugs(loaded.teams ?? {});
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
 
-        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants }, {
+        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants }, {
             turnShelf: shelf,
             save: (state) =>
             {

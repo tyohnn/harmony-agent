@@ -207,7 +207,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
             }
 
             const used = (await client.query<{ used: boolean }>(
-                `select exists (select 1 from os.instance where tenant_id = $1 and environment_id = $2)
+                `select exists (select 1 from os.agent_instance where tenant_id = $1 and environment_id = $2)
                      or exists (select 1 from os.session where tenant_id = $1 and environment_id = $2) as used`,
                 [tenantId, id],
             )).rows[0]?.used ?? true;
@@ -232,7 +232,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         {
             const [row] = await rows<ComputerRow>(
                 `insert into os.computer (deployment_id, tenant_id, environment_id, host, location, status, spec, booted_at, updated_at)
-                 select id, tenant_id, $3, $4, $5, $6, $7, $8, $9 from os.instance where tenant_id = $1 and id = $2
+                 select id, tenant_id, $3, $4, $5, $6, $7, $8, $9 from os.agent_instance where tenant_id = $1 and id = $2
                  on conflict (deployment_id) do update set
                      environment_id = excluded.environment_id, host = excluded.host, location = excluded.location, status = excluded.status,
                      spec = excluded.spec, booted_at = excluded.booted_at, updated_at = excluded.updated_at

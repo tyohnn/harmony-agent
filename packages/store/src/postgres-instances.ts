@@ -5,7 +5,7 @@ import { iso, type Database } from "./postgres-db";
 /**
  * Postgres DB 의 배포(인스턴스) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
  * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b)이 여기 있다.
- * ⚠ 옛 칸 `instance.schedule` 과 표 `os.deployment_secret` 은 더 읽고 쓰지 않는다(2026-11-18, 일정 · 웹훅은 프로젝트의 트리거). 다음 PR 에서 지운다.
+ * ⚠ 옛 칸 `agent_instance.schedule` 과 표 `os.deployment_secret` 은 더 읽고 쓰지 않는다(2026-11-18, 일정 · 웹훅은 프로젝트의 트리거). 다음 PR 에서 지운다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 배포가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
@@ -87,7 +87,7 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<InstanceRow>(
-            `insert into os.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, hook_target, environment_id)
+            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, hook_target, environment_id)
              select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
              where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
                and ($12::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $12 and archived_at is null))
@@ -99,17 +99,17 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     },
     getInstance: async (tenantId, id) =>
     {
-        const [row] = await rows<InstanceRow>("select * from os.instance where tenant_id = $1 and id = $2", [tenantId, id]);
+        const [row] = await rows<InstanceRow>("select * from os.agent_instance where tenant_id = $1 and id = $2", [tenantId, id]);
 
         return row === undefined ? undefined : toInstance(row);
     },
     listInstances: async (tenantId, agentId) =>
-        (await rows<InstanceRow>("select * from os.instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toInstance),
+        (await rows<InstanceRow>("select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toInstance),
     updateInstance: async (tenantId, id, patch, now) =>
     {
         // ⚠ 보관한 배포는 바꾸지 않는다. 고친 행이 없으면 없는 배포인지, 보관한 배포인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
         const [row] = await rows<InstanceRow>(
-            `update os.instance set
+            `update os.agent_instance set
                  status = coalesce($3, status),
                  status_changed_at = case when $3::text is null then status_changed_at else $4::timestamptz end,
                  paused_reason = case when $5::boolean then $6::jsonb else paused_reason end,
@@ -126,7 +126,7 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
             return toInstance(row);
         }
 
-        const [kept] = await rows<{ status: DeploymentStatus }>("select status from os.instance where tenant_id = $1 and id = $2", [tenantId, id]);
+        const [kept] = await rows<{ status: DeploymentStatus }>("select status from os.agent_instance where tenant_id = $1 and id = $2", [tenantId, id]);
 
         return kept?.status === "archived" ? "archived" : undefined;
     },
@@ -135,7 +135,7 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     {
         const [row] = await rows<RunRow>(
             `insert into os.deployment_run (id, tenant_id, deployment_id, trigger, scheduled_at, event_id, started_at, source)
-             select $1, $2, $3, $4, $5, $6, $7, $8 where exists (select 1 from os.instance where tenant_id = $2 and id = $3)
+             select $1, $2, $3, $4, $5, $6, $7, $8 where exists (select 1 from os.agent_instance where tenant_id = $2 and id = $3)
              on conflict do nothing
              returning *`,
             [run.id, tenantId, run.deploymentId, run.trigger, run.scheduledAt ?? null, run.eventId ?? null, run.startedAt, run.source === undefined ? null : JSON.stringify(run.source)],

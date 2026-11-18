@@ -61,7 +61,8 @@ export interface LedgerState
     projects: Record<string, StoredProject>;
     agents: Record<string, Agent>;
     versions: Record<string, Array<AgentVersion>>;
-    instances: Record<string, Instance>;
+    /** 번호마다 배포된 에이전트. 2026-11-18 전의 파일 DB 는 이 표를 `instances` 로 적었고, 파일 DB 가 읽을 때 옮긴다 */
+    agentInstances: Record<string, Instance>;
     memoryStores: Record<string, MemoryStore>;
     /** 저장소마다 기억. 키는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
     memories: Record<string, Record<string, StoredMemory>>;
@@ -208,7 +209,7 @@ export const emptyLedger = (): LedgerState => ({
     projects: {},
     agents: {},
     versions: {},
-    instances: {},
+    agentInstances: {},
     memoryStores: {},
     memories: {},
     memoryLog: {},
@@ -286,4 +287,4 @@ export const ofTenant = <T extends { readonly tenantId: string }>(table: Record<
 
 /** 그 테넌트의 사람이거나 그 테넌트가 고용한 에이전트인가 */
 export const inTenant = (state: LedgerState, tenantId: string, actor: Actor): boolean =>
-    actor.type === "user" ? state.members[tenantId]?.[actor.userId] !== undefined : ofTenant(state.instances, tenantId, actor.instanceId) !== undefined;
+    actor.type === "user" ? state.members[tenantId]?.[actor.userId] !== undefined : ofTenant(state.agentInstances, tenantId, actor.instanceId) !== undefined;

@@ -41,7 +41,7 @@ export const postgresAppSubscriptions = ({ rows }: Database): Pick<Store, Subscr
     {
         const [row] = await rows<SubscriptionRow>(
             `insert into os.app_subscription (id, tenant_id, app_id, deployment_id, event_names, secret, status, created_at, updated_at)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $8 where exists (select 1 from os.instance where tenant_id = $2 and id = $4)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $8 where exists (select 1 from os.agent_instance where tenant_id = $2 and id = $4)
              on conflict (tenant_id, app_id, deployment_id) do update set
                  event_names = excluded.event_names, secret = excluded.secret, status = excluded.status, updated_at = excluded.updated_at
              returning *`,

@@ -27,9 +27,9 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
             case "project":
                 return ofTenant(state.projects, tenantId, scope.projectId) !== undefined;
             case "agent":
-                return ofTenant(state.instances, tenantId, scope.instanceId) !== undefined;
+                return ofTenant(state.agentInstances, tenantId, scope.instanceId) !== undefined;
             case "dm":
-                return ofTenant(state.instances, tenantId, scope.instanceId) !== undefined && state.members[tenantId]?.[scope.userId] !== undefined;
+                return ofTenant(state.agentInstances, tenantId, scope.instanceId) !== undefined && state.members[tenantId]?.[scope.userId] !== undefined;
         }
     };
 

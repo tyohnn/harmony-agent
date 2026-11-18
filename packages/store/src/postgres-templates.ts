@@ -124,7 +124,7 @@ export const postgresTemplates = ({ rows, transaction }: Database): TemplateLedg
                    where not exists (select 1 from os.member m where m.tenant_id = $1 and m.removed_at is null and m.user_id::text = approver ->> 'userId'))
                and not exists (
                    select 1 from jsonb_array_elements($8::jsonb) member
-                   where not exists (select 1 from os.instance i where i.tenant_id = $1 and i.id::text = member ->> 'instanceId' and i.agent_id::text = member ->> 'agentId'))
+                   where not exists (select 1 from os.agent_instance i where i.tenant_id = $1 and i.id::text = member ->> 'instanceId' and i.agent_id::text = member ->> 'agentId'))
              on conflict (team_id) do update set
                  source_tenant_id = excluded.source_tenant_id, source_template_id = excluded.source_template_id, source_version = excluded.source_version,
                  variable_values = excluded.variable_values, approvers = excluded.approvers, members = excluded.members, content = excluded.content, injected_at = excluded.injected_at

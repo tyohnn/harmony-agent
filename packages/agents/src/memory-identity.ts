@@ -28,7 +28,7 @@ export const memoryIdentity = (state: LedgerState, save: () => void): IdentityLe
         switch (row.kind)
         {
             case "deployment":
-                return state.instances[row.id]?.tenantId;
+                return state.agentInstances[row.id]?.tenantId;
             case "app_subscription":
                 return state.appSubscriptions[row.id]?.tenantId;
             case "project_trigger":

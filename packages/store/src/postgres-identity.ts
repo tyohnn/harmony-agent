@@ -34,7 +34,7 @@ const toMembership = (row: MembershipRow): Membership =>
 const toAccount = (row: AccountRow): LocalAccount => ({ userId: row.user_id, email: row.email, name: row.name, passwordHash: row.password_hash, createdAt: iso(row.created_at) });
 
 const LOCATE: Readonly<Record<"deployment" | "app_subscription" | "project_trigger", string>> = {
-    deployment: "select tenant_id from os.instance where id = $1",
+    deployment: "select tenant_id from os.agent_instance where id = $1",
     app_subscription: "select tenant_id from os.app_subscription where id = $1",
     project_trigger: "select tenant_id from os.project_trigger where id = $1",
 };

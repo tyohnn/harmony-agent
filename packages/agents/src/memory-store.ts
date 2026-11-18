@@ -297,19 +297,19 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
             const record: Instance = { ...instance, tenantId, status: "active", hookTarget: instance.hookTarget ?? "new_session" };
 
-            state.instances[record.id] = record;
+            state.agentInstances[record.id] = record;
             save();
 
             return { ...record };
         },
         getInstance: async (tenantId, id) =>
         {
-            const found = ofTenant(state.instances, tenantId, id);
+            const found = ofTenant(state.agentInstances, tenantId, id);
 
             return found === undefined ? undefined : { ...found };
         },
         listInstances: async (tenantId, agentId) =>
-            Object.values(state.instances).filter((row) => row.tenantId === tenantId && (agentId === undefined || row.agentId === agentId)).map((row) => ({ ...row })),
+            Object.values(state.agentInstances).filter((row) => row.tenantId === tenantId && (agentId === undefined || row.agentId === agentId)).map((row) => ({ ...row })),
 
         createMemoryStore: async (tenantId, store) =>
         {

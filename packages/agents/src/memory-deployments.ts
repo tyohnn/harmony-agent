@@ -14,7 +14,7 @@ export type DeploymentLedger = Pick<Store, "updateInstance" | "startRun" | "sett
 export const memoryDeployments = (state: LedgerState, save: () => void): DeploymentLedger => ({
     updateInstance: async (tenantId, id, patch, now) =>
     {
-        const found = ofTenant(state.instances, tenantId, id);
+        const found = ofTenant(state.agentInstances, tenantId, id);
 
         if (found === undefined || found.status === "archived")
         {
@@ -36,7 +36,7 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
             ...(patch.environmentId === undefined ? {} : { environmentId: patch.environmentId }),
         };
 
-        state.instances[id] = next;
+        state.agentInstances[id] = next;
         save();
 
         return structuredClone(next);
@@ -47,7 +47,7 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
         const taken = state.runs.some((row) => row.deploymentId === run.deploymentId
             && ((run.scheduledAt !== undefined && row.scheduledAt === run.scheduledAt) || (run.eventId !== undefined && row.eventId === run.eventId)));
 
-        if (ofTenant(state.instances, tenantId, run.deploymentId) === undefined || taken)
+        if (ofTenant(state.agentInstances, tenantId, run.deploymentId) === undefined || taken)
         {
             return undefined;
         }

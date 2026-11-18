@@ -56,7 +56,7 @@ interface SessionRow
     archived: boolean;
     pinned: boolean;
     project_id: string | null;
-    instance_id: string | null;
+    agent_instance_id: string | null;
     agent_id: string | null;
     agent_version: number | null;
     thread_id: string | null;
@@ -125,7 +125,7 @@ const toSession = (row: SessionRow): SessionRecord => ({
     updatedAt: iso(row.updated_at),
     ...(row.title === null ? {} : { title: row.title }),
     ...(row.project_id === null ? {} : { projectId: row.project_id }),
-    ...(row.instance_id === null ? {} : { instanceId: row.instance_id }),
+    ...(row.agent_instance_id === null ? {} : { instanceId: row.agent_instance_id }),
     ...(row.agent_id === null ? {} : { agentId: row.agent_id }),
     ...(row.agent_version === null ? {} : { agentVersion: row.agent_version }),
     ...(row.thread_id === null ? {} : { threadId: row.thread_id }),
@@ -177,7 +177,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         createSession: async (session) =>
         {
             const [row] = await rows<SessionRow>(
-                `insert into os.session (id, tenant_id, header, title, pinned, project_id, instance_id, agent_id, agent_version, thread_id, environment_id, opened_by, created_at, updated_at)
+                `insert into os.session (id, tenant_id, header, title, pinned, project_id, agent_instance_id, agent_id, agent_version, thread_id, environment_id, opened_by, created_at, updated_at)
                  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $13, $10, $10) returning *`,
                 [
                     session.id,
@@ -212,7 +212,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         listSessions: async (tenantId, filter = {}) =>
             (await rows<SessionRow>(
                 `select * from os.session where tenant_id = $1 and archived = $2
-                   and ($3::uuid is null or project_id = $3) and ($4::uuid is null or instance_id = $4)
+                   and ($3::uuid is null or project_id = $3) and ($4::uuid is null or agent_instance_id = $4)
                    and ($5::uuid[] is null or thread_id = any($5))
                  order by updated_at desc`,
                 [tenantId, filter.archived ?? false, filter.projectId ?? null, filter.instanceId ?? null, filter.threadIds === undefined ? null : [...filter.threadIds]],
