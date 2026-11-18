@@ -13,6 +13,7 @@ import { asPerson } from "../../../_lib/kernel";
  * ⚠ 연결하기의 `returnTo` 는 이 창 안의 경로만 받는다. 커널이 다른 값을 `/apps` 로 바꾼다(열린 넘겨주기를 막는다).
  * ⚠ **연결은 사람마다만이다**(2026-11-18). 늘 호출한 사람의 줄을 읽고 맺고 끊는다. 조직 전체 · 채널의 줄을 고르는 칸(`holder`)은 걷었다.
  * ⚠ `GET ?session=<세션>` 은 대화 안의 앱 화면이 보일 연결이다. 그 세션의 턴이 실제로 싣는 연결의 상태와 맺는 자리(`manageAt`)를 준다.
+ *    그 세션의 실행 주체가 호출한 사람이 아니면 403 `view-only` 이고 상태를 싣지 않는다(보안 리뷰 2026-11-18).
  *    볼 수 없는 세션이면 404 다.
  */
 type Params = { params: Promise<{ id: string }> };
@@ -60,6 +61,11 @@ export const GET = asPerson(async (request, { params }: Params, kernel): Promise
     if (session !== null)
     {
         const seen = await sessionConnection(app, session, kernel);
+
+        if (seen === "view-only")
+        {
+            return Response.json({ error: "이 대화를 실행하는 사람의 연결이라 그 사람만 볼 수 있어요.", reason: "view-only" }, { status: 403 });
+        }
 
         return seen === undefined ? Response.json({ error: "세션을 찾을 수 없어요." }, { status: 404 }) : Response.json(seen);
     }

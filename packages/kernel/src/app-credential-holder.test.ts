@@ -244,7 +244,7 @@ describe("연결을 모아 보는 자리", () =>
 
 describe("대화 안의 앱 화면이 보일 연결", () =>
 {
-    it("DM 의 화면은 그 DM 을 연 사람의 연결을 보이고 맺는 자리는 내 연결이다. 남의 DM 을 보는 소유자에게는 맺는 길이 서지 않는다", async () =>
+    it("DM 의 화면은 그 DM 을 연 사람의 연결을 보이고 맺는 자리는 내 연결이다", async () =>
     {
         const dm = await dmOf(LOCAL_USER.id);
 
@@ -252,8 +252,22 @@ describe("대화 안의 앱 화면이 보일 연결", () =>
 
         await connectAs(me, "lawyer-kim");
         expect(await sessionConnection(manifest(server as OAuthApp), dm, me)).toMatchObject({ state: "connected", manageAt: "me" });
-        expect(await sessionConnection(manifest(server as OAuthApp), await dmOf(COLLEAGUE_USER.id), me)).toMatchObject({ mine: false });
         expect(await sessionConnection(manifest(server as OAuthApp), await dmOf(LOCAL_USER.id), colleague)).toBeUndefined();
+    });
+
+    it("두 사람: 보기만 하는 사람에게는 실행 주체의 연결 상태를 돌려주지 않는다 — 남의 DM 을 보는 소유자와 남이 만든 프로젝트를 보는 조직원은 view-only 다(보안 리뷰 2026-11-18)", async () =>
+    {
+        await connectAs(colleague, "lawyer-lee");
+
+        const theirDm = await dmOf(COLLEAGUE_USER.id);
+        const theirProject = await inChannel(`project:${await projectBy(COLLEAGUE_USER.id)}`);
+
+        expect(await sessionConnection(manifest(server as OAuthApp), theirDm, me)).toBe("view-only");
+        expect(await sessionConnection(manifest(server as OAuthApp), theirProject, me)).toBe("view-only");
+
+        // 실행 주체는 제 연결의 상태를 본다
+        expect(await sessionConnection(manifest(server as OAuthApp), theirDm, colleague)).toMatchObject({ state: "connected", mine: true });
+        expect(await sessionConnection(manifest(server as OAuthApp), theirProject, colleague)).toMatchObject({ state: "connected", mine: true });
     });
 
     it("채널의 화면은 호출한 사람의 연결을 보인다. 조직 전체 · 채널의 연결은 없다", async () =>

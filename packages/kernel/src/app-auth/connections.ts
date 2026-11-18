@@ -49,7 +49,9 @@ export const connectionsFor = async (config: KernelConfig): Promise<Connections 
  * `undefined` 다.
  *
  * ⚠ 화면 안에서는 연결하지 않는다(사람의 결정). 화면은 상태와 맺는 자리로 가는 길만 세운다.
- * ⚠ 실행 주체가 호출한 사람이 아니면(프로젝트를 만든 사람 · 남의 DM) 그 줄은 그 사람만 맺는다. 화면은 길을 세우지 않는다(`mine: false`).
+ * ⚠ **실행 주체가 호출한 사람이 아니면(남이 만든 프로젝트 · 남의 DM) `view-only` 이고 그 사람의 줄의 상태를 돌려주지 않는다**(보안 리뷰 2026-11-18).
+ *    보는 것과 그 사람의 연결을 들여다보는 것은 다르다. 화면은 프레임도 `view-only` 로 받으므로 연결 자리를 그리지 않는다.
+ * ⚠ 실행 주체가 아무도 아니면(사람도 프로젝트도 없는 턴) 어느 줄도 싣지 않는다. 화면은 상태만 세우고 길을 세우지 않는다(`mine: false`).
  */
 export interface SessionConnection extends ConnectionView
 {
@@ -59,7 +61,7 @@ export interface SessionConnection extends ConnectionView
     readonly mine: boolean;
 }
 
-export const sessionConnection = async (app: AppManifest, sessionId: string, config: KernelConfig): Promise<SessionConnection | undefined> =>
+export const sessionConnection = async (app: AppManifest, sessionId: string, config: KernelConfig): Promise<SessionConnection | "view-only" | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
 
@@ -69,10 +71,17 @@ export const sessionConnection = async (app: AppManifest, sessionId: string, con
     }
 
     const scoped = await withSessionCredentials(sessionId, config);
-    const active = await activeCredential(app.id, scoped);
     const owner = runnerPerson(runnerOfCall(scoped));
+    const caller = config.principal.kind === "person" ? config.principal.userId : undefined;
+
+    if (owner !== undefined && caller !== undefined && owner !== caller)
+    {
+        return "view-only";
+    }
+
+    const active = await activeCredential(app.id, scoped);
     const manageAt = "me";
-    const mine = owner !== undefined && config.principal.kind === "person" && config.principal.userId === owner;
+    const mine = owner !== undefined && owner === caller;
     const view = connectionView(active, app.server.url);
 
     if (view.state !== "not-connected")
