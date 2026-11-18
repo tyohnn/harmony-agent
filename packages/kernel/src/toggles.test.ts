@@ -198,21 +198,6 @@ const IN_CHANNEL = { inbound: { person: ME } } as const;
 
 describe("자리의 켜기에 그대로 걸리는 것", () =>
 {
-    it("정의가 적은 MCP 서버와 스킬은 끈 목록과 상관없이 실린다", async () =>
-    {
-        const config = { ...blankConfig("문서"), mcp_servers: [{ type: "url" as const, name: "docs", url: CLOSED }], skills: [{ type: "anthropic" as const, skill_id: "pdf" }] };
-        const docs = (await hire((await createAgent(config, me)).id, { name: "문서" }, me))?.id ?? "";
-        const team = await teamWith("문서팀", docs);
-
-        await off(team, "notion");
-
-        const ran = await run(await channelOf(team, docs), IN_CHANNEL);
-
-        expect(serversOf(ran)).toContain("docs");
-        expect(serversOf(ran)).not.toContain("notion");
-        expect(ran.options?.skills).toEqual(["pdf"]);
-    });
-
     it("조직이 막기로 정한 도구는 켜진 앱이어도 모델에게 서지 않고, 승인 필요로 정한 도구는 묻는다", async () =>
     {
         expect((await changeToolPermissions("board", [{ tool: "delete_card", policy: "block" }, { tool: "add_card", policy: "ask" }], me)).ok).toBe(true);
@@ -365,9 +350,9 @@ describe("채널의 켜기", () =>
     });
 });
 
-describe("정의는 켜기의 대상이 아니다", () =>
+describe("스킬은 앱이 싣는다", () =>
 {
-    it("정의가 스킬을 적은 앱을 채널에서 꺼도 그 스킬은 실린다. 앱 서버는 싣지 않는다", async () =>
+    it("채널에서 앱을 끄면 그 앱의 서버도 스킬도 싣지 않는다 — 에이전트 정의는 스킬을 따로 적지 않고 앱이 싣는다(2026-11-18)", async () =>
     {
         const appId = `tidy-${crypto.randomUUID().slice(0, 8)}`;
         const bundle = zipSync({
@@ -382,7 +367,7 @@ describe("정의는 켜기의 대상이 아니다", () =>
 
         expect(uploaded.ok && (await installOwnVersion(uploaded.version.id, undefined, me)).ok).toBe(true);
 
-        const config = { ...blankConfig("정리"), skills: [{ type: "custom" as const, skill_id: `${appId}:tidy` }] };
+        const config = { ...blankConfig("정리"), apps: [appId] };
         const tidy = (await hire((await createAgent(config, me)).id, { name: "정리" }, me))?.id ?? "";
 
         const team = await teamWith("정리팀", tidy);
@@ -392,8 +377,7 @@ describe("정의는 켜기의 대상이 아니다", () =>
         const ran = await run(await channelOf(team, tidy), IN_CHANNEL);
 
         expect(serversOf(ran)).not.toContain(appId);
-        expect(pluginSkillsOf(ran)).toContain("tidy");
-        expect(ran.options?.skills).toEqual([`${appId}:tidy`]);
+        expect(pluginSkillsOf(ran)).not.toContain("tidy");
 
         await removeApp(appId, me);
     });

@@ -19,7 +19,7 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  *    자리는 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(스케줄러 · 웹훅 · 지금 실행)은
  *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포된 에이전트 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
  * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. DB 가 실패하면 끈 것이 없는 것으로 보고 턴을 실행한다.
- * ⚠ 에이전트 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 에이전트 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
+ * ⚠ 스킬 플러그인은 실리는 앱의 것만 짓는다(`skillApps`). 에이전트 정의는 스킬을 따로 적지 않고(2026-11-18) 앱이 스킬을 싣는다. 그 자리에서 끈 앱은 서버도 스킬도 싣지 않는다.
  * ⚠ 독립 스킬은 폴더째(2026-11-07) SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 호출하므로 세션이 보는 이름은 `org:<이름>` 이다.
  */
 export interface SeatLoad
@@ -29,19 +29,12 @@ export interface SeatLoad
         readonly plugins: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
         readonly names: ReadonlyArray<string>;
     };
-    /** 스킬 플러그인을 지을 앱. 실리는 앱과 에이전트 정의가 스킬을 적은 앱(꺼도)이다 */
+    /** 스킬 플러그인을 지을 앱. 실리는 앱과 같다 */
     readonly skillApps: ReadonlyArray<AppManifest>;
     /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
     readonly off: TurnedOff | undefined;
     /** 에이전트 정의에 적혔지만 조직이 설치하지 않아 싣지 않은 앱 */
     readonly droppedApps: ReadonlyArray<DroppedApp>;
-}
-
-/** 에이전트 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
-export interface DefinitionSkill
-{
-    readonly type: string;
-    readonly skill_id: string;
 }
 
 /** 세션이 선 채널. 채널 스레드의 세션은 그 뿌리 메시지의 채널이고, 코디네이터의 채널 세션은 머리에 적은 채널이다. 그 밖은 없다 */
@@ -78,14 +71,10 @@ export const turnedOffAt = async (seat: ToggleSeat, config: KernelConfig): Promi
         return [];
     }));
 
-/** 에이전트 정의의 스킬이 가리키는 앱 번호 */
-const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySet<string> =>
-    new Set(skills.flatMap((skill) => (skill.type === "custom" && skill.skill_id.includes(":") ? [skill.skill_id.split(":")[0] ?? ""] : [])));
-
 /** 이 세션이 싣는 앱과 독립 스킬. 배포된 에이전트 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
 export const seatLoad = async (
     sessionId: string,
-    instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill>; readonly definitionApps?: ReadonlyArray<string> } | undefined,
+    instance: { readonly id: string; readonly definitionApps?: ReadonlyArray<string> } | undefined,
     installed: ReadonlyArray<AppManifest>,
     config: KernelConfig,
 ): Promise<SeatLoad> =>
@@ -101,13 +90,12 @@ export const seatLoad = async (
     const seat = await seatOfSession(sessionId, config);
     const off = seat === undefined ? undefined : await turnedOffAt(seat, config);
     const isOff = (kind: "apps" | "skills", id: string): boolean => off?.[kind].has(id) === true;
-    const named = definitionSkillApps(instance.definitionSkills);
     const skills = (await config.store.listSkills(config.tenantId)).filter((skill) => !isOff("skills", `org:${skill.name}`)).map((skill) => skill.id);
 
     return {
         apps: chosen.filter((app) => !isOff("apps", app.id)),
         skills: await orgSkillPlugin(skills, config),
-        skillApps: installed.filter((app) => (listed.ids.includes(app.id) && !isOff("apps", app.id)) || named.has(app.id)),
+        skillApps: installed.filter((app) => listed.ids.includes(app.id) && !isOff("apps", app.id)),
         off,
         droppedApps: listed.dropped,
     };

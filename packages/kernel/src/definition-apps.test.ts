@@ -68,7 +68,7 @@ describe("세션이 싣는 정의의 앱", () =>
     it("세션은 정의에 적힌 앱만 싣고, 조직이 설치하지 않았거나 연결하지 않은 앱은 빼고 그 이유를 알린다", async () =>
     {
         const sessionId = await sessionInLedger(config, agentId);
-        const load = await seatLoad(sessionId, { id: agentId, definitionSkills: [], definitionApps: ["secure-app", "open-app", "linear"] }, await listApps(config), config);
+        const load = await seatLoad(sessionId, { id: agentId, definitionApps: ["secure-app", "open-app", "linear"] }, await listApps(config), config);
         const turn = await appTurn(load.apps, sessionId, context(), await withSessionCredentials(sessionId, config));
 
         expect(load.apps.map((app) => app.id).sort()).toEqual(["open-app", "secure-app"]);
@@ -79,8 +79,8 @@ describe("세션이 싣는 정의의 앱", () =>
     it("앱 칸이 없는 옛 정의의 세션은 지금까지처럼 설치한 앱을 모두 싣고, 빈 목록을 적은 정의는 앱을 싣지 않는다", async () =>
     {
         const sessionId = await sessionInLedger(config, agentId);
-        const old = await seatLoad(sessionId, { id: agentId, definitionSkills: [] }, await listApps(config), config);
-        const none = await seatLoad(sessionId, { id: agentId, definitionSkills: [], definitionApps: [] }, await listApps(config), config);
+        const old = await seatLoad(sessionId, { id: agentId }, await listApps(config), config);
+        const none = await seatLoad(sessionId, { id: agentId, definitionApps: [] }, await listApps(config), config);
 
         expect(old.apps.map((app) => app.id).sort()).toEqual(["notion", "open-app", "secure-app"]);
         expect(old.droppedApps).toEqual([]);

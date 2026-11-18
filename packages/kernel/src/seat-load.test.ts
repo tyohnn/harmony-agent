@@ -21,7 +21,7 @@ let me: KernelConfig;
 let agentId = "";
 
 /** 배포된 에이전트의 세션. 에이전트 정의는 스킬을 적지 않았다 */
-const agent = (): { readonly id: string; readonly definitionSkills: ReadonlyArray<never> } => ({ id: agentId, definitionSkills: [] });
+const agent = (): { readonly id: string } => ({ id: agentId });
 
 const install = (id: string): Promise<unknown> =>
     me.store.saveAppInstallation(me.tenantId, { manifest: { id, name: id, server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, now: "2026-11-06T00:00:00.000Z" });

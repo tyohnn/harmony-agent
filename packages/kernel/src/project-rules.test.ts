@@ -28,7 +28,7 @@ describe("규칙", () =>
 
         const definition = { ...blankConfig("카피"), system: "너는 카피라이터다.", rules: ["보고는 결론부터 쓴다"] };
         const rules = await rulesPrompt({ channel: { kind: "project", projectId } }, definition, config);
-        const system = definitionOptions(definition, withRules(rules, "## 메모리\n- 마감은 금요일"), [], false).appendSystemPrompt;
+        const system = definitionOptions(definition, withRules(rules, "## 메모리\n- 마감은 금요일"), {}, false).appendSystemPrompt;
 
         expect(system.indexOf("너는 카피라이터다.")).toBeLessThan(system.indexOf("## 규칙"));
         expect(system.indexOf("## 규칙")).toBeLessThan(system.indexOf("- 마감 전날에는 배포하지 않는다"));

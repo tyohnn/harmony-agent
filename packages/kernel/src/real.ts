@@ -117,7 +117,8 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
 };
 
 /**
- * 턴에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 에이전트 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
+ * 턴에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 서버는 설치한 앱의 서버뿐이다(에이전트 정의는 서버를 적지 않는다, 2026-11-18).
+ * 묻지 않을 도구 · 뺄 도구는 배포된 에이전트의 도구 권한(`definition`)과 조직의 상한(`apps`)을 함께 싣는다.
  *
  * ⚠ **`os` 서버는 여기 없다.** 실행기의 연결로 잇고(`linkedMcp`), 에이전트 정의나 앱이 같은 이름의 서버를 적으면 명세에서 뺀다(`turnSpec`). 그 이름은 커널이 쓴다.
  * ⚠ 작업 목록 도구는 늘 허용에 넣어 켜고, 세션 밖에서 살 수 없는 내장 도구는 늘 뺀다(`builtin-tools.ts`).
@@ -125,14 +126,13 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
 export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; disallowedTools: Array<string>; mcpServers: Record<string, McpHttpServerConfig> } => ({
     allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? []), ...TASK_TOOLS],
     disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? []), ...OFF_BUILTINS],
-    mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}) },
+    mcpServers: { ...(turn.apps?.servers ?? {}) },
 });
 
 /**
- * 턴에 넘길 SDK 의 스킬 필터. 에이전트 정의가 스킬을 적었을 때만 넘기고(`instances.ts` 의 `definitionOptions`), 적지 않았으면 넘기지 않아 설치한 앱의
- * 스킬이 모두 실린다.
+ * 턴에 넘길 SDK 의 스킬 필터. 그 자리에서 끈 스킬이 실렸을 때만 넘기고(`toggles.ts` 의 `withoutOffSkills`), 아니면 넘기지 않아 실린 앱의 스킬이 모두 보인다.
  *
- * ⚠ **빈 목록도 넘긴다.** 에이전트 정의가 적은 스킬이 모두 버려졌을 때 필터를 빼면 에이전트 정의가 적지 않은 스킬이 모두 보이게 된다.
+ * ⚠ **빈 목록도 넘긴다.** 실린 스킬을 모두 껐을 때 필터를 빼면 끈 스킬이 다시 보이게 된다.
  */
 export const skillOptions = (turn: Pick<RealTurn, "definition">): { skills?: Array<string> } =>
     turn.definition?.skills === undefined ? {} : { skills: [...turn.definition.skills] };
