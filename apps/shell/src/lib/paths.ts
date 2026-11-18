@@ -238,6 +238,8 @@ export const paths = {
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
     /** 설치한 앱에 API 키 넣기 */
     appKeyApi: (appId: string): string => `/api/apps/${enc(appId)}/key`,
+    /** 앱이 보내는 이벤트(`GET`). 에이전트 정의의 앱 이벤트 트리거가 고른다 */
+    appEventsApi: (appId: string): string => `/api/apps/${enc(appId)}/events`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
     appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
