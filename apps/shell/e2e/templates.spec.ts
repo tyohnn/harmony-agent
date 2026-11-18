@@ -26,7 +26,7 @@ const json = async <T>(response: Promise<{ json: () => Promise<unknown>; ok: () 
 const deploy = async (request: APIRequestContext, agent: string, description: string, deployment: Record<string, unknown>): Promise<string> =>
 {
     const created = await json<{ id: string }>(request.post("/api/agents", {
-        data: { name: agent, description, model: { id: "claude-opus-5-5" }, tools: [], mcp_servers: [], skills: [], hooks: [] },
+        data: { name: agent, description, model: { id: "claude-opus-5-5" }, tools: [], hooks: [] },
     }));
 
     return (await json<{ id: string }>(request.post(`/api/agents/${created.id}/instances`, { data: deployment }))).id;

@@ -68,7 +68,7 @@ test.describe("앱에게 더 주기", () =>
 
         // 2. 배포된 에이전트 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 메시지로 지금 실행한다
         const agent = (await (await request.post("/api/agents", {
-            data: { name: `할 일 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] },
+            data: { name: `할 일 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }], hooks: [] },
         })).json()) as { readonly id: string };
         const deployment = (await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name: deploymentName, initialMessage: PROMPT } })).json()) as { readonly id: string };
         const project = await openProjectWithTeam(request, { name: `장보기 ${stamp}` });

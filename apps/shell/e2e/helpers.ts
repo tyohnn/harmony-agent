@@ -134,11 +134,9 @@ export const CHANNEL_AGENT = {
     model: { id: "claude-haiku-5-5" },
     tools: [{
         type: "agent_toolset_20260401",
-        default_config: { enabled: true, permission_policy: { type: "auto" } },
+        default_config: { enabled: true },
         configs: [{ name: "bash", enabled: false }, { name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
     }],
-    mcp_servers: [],
-    skills: [],
     hooks: [],
 };
 
@@ -230,9 +228,7 @@ export const idle = async (page: Page): Promise<void> =>
 /** 빈 에이전트 정의. 이름만 바꿔 배포된 에이전트 하나를 세울 때 쓴다 */
 export const BLANK = {
     model: { id: "claude-opus-5-5" },
-    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
-    mcp_servers: [],
-    skills: [],
+    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }],
     hooks: [],
 };
 
