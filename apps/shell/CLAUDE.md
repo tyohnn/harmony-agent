@@ -17,14 +17,14 @@
 | `/members` | 지금 조직의 구성원(계정 메뉴의 「구성원」). 소유자는 초대 링크를 만들어 복사하고(링크는 만든 직후에만 보인다) 기다리는 초대를 취소하며 구성원의 역할을 바꾸거나 뺀다. 맨 아래 「조직 설정」의 「공개 링크 허용」은 소유자에게만 서고, 끌 때 확인 창을 거친다(`components/org/SharePolicy`, 2026-11-11) |
 | `/sessions` | 「홈」(2026-11-17). 화면 없이 세션이 가장 최근에 움직인 프로젝트로 보내고, 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트, 프로젝트가 없으면 프로젝트 목록으로 보낸다(`homeLanding`). DM 과 첫 메시지 화면은 걷었다 |
 | `/sessions/[id]` | 세션 하나. 이벤트를 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 사이드 패널을 위아래로 나눠 연다 |
-| `/projects/[id]` | 프로젝트(2026-11-17). 가운데는 코디네이터의 채널 세션이 대화로 서고(`components/project/CoordinatorPane`, 입력칸의 말은 채널에 남겨 코디네이터가 받는다, 채널 세션이 없으면 첫 말 뒤 서버가 다시 그린다), 오른쪽은 「세션」 탭이다(스레드 세션을 내 답변 대기 중 · 진행 중 · 해결됨으로 묶고 `lib/projectSessions.ts`, 줄을 누르면 그 세션의 대화가 오른쪽에 서며 `?session=`, 그 아래 입력칸의 말은 그 스레드의 답으로 맡은 에이전트가 받고 머리의 「완료하기」는 스레드를 끝내 코디네이터에게 알린다). 머리의 ⋯ 에 참여자 · 프로젝트 설정(목적 · 규칙, `components/channel/RulesField`) · 연결 · 고정 · 「채널로 보기」(`?view=channel`, 아래 채널 화면) · 드라이브. 화면은 `projects/_components/ProjectWorkspace`, 세 창은 `ProjectDialogs` 다 |
+| `/projects/[id]` | 프로젝트(2026-11-17). 가운데는 코디네이터의 채널 세션이 대화로 서고(`components/project/CoordinatorPane`, 입력칸의 말은 채널에 남겨 코디네이터가 받는다, 채널 세션이 없으면 첫 말 뒤 서버가 다시 그린다), 오른쪽은 「세션」 탭이다(스레드 세션을 내 답변 대기 중 · 진행 중 · 해결됨으로 묶고 `lib/projectSessions.ts`, 줄을 누르면 그 세션의 대화가 오른쪽에 서며 `?session=`, 그 아래 입력칸의 말은 그 스레드의 답으로 맡은 에이전트가 받고 머리의 「완료하기」는 스레드를 끝내 코디네이터에게 알린다). 머리의 ⋯ 에 참여자 · 프로젝트 설정(목적 · 규칙 `components/channel/RulesField` · 트리거 `projects/_components/TriggersField`: 켜기 · 고치기 · 웹훅 주소와 비밀) · 연결 · 고정 · 「채널로 보기」(`?view=channel`, 아래 채널 화면) · 드라이브. 화면은 `projects/_components/ProjectWorkspace`, 세 창은 `ProjectDialogs` 다 |
 | `/teams/[id]` · `/projects/[id]?view=channel` | 팀 채널과 프로젝트 채널(공개는 #, 비공개는 🔒, 12b). 구성원이 아니면 입력칸 대신 「참여하기」 막대가 선다. Slack 의 채널: 머리 · 탭(메시지 · 메모리 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. `?file=<경로>`(공유받은 파일은 `&from=`, 지난 버전은 `&version=`)면 그 파일을 「파일 및 링크」(메모리 파일이면 「메모리」) 탭에 연 채로 연다(`lib/driveOpen.ts`). 코디네이터의 채널 세션이 있으면 머리의 「팀 코디네이터」 · 「코디네이터」가 그 세션 하나로 간다. 프로젝트 채널은 ⋮ 메뉴의 「연결」 창에서 앱의 연결을 맺고(`?connections=1` 이면 그 창을 연 채로 연다), 「프로젝트 설정」 창에서 채널의 목적을 고친다 |
 | `/projects` | 프로젝트 목록과 머리의 「새 프로젝트」. 만들기는 창(`CreateProjectDialog`, 사이드바 「프로젝트」 묶음의 「+」 · 검색 창의 「새 프로젝트」와 같다, 2026-11-09): 이름 · 목적 · 팀(팀 코디네이터가 있는 팀 또는 「팀 없음」, 코디네이터가 하모니인 「전체」 팀은 서지 않는다) · 공개 범위. 팀을 선택하면 그 팀의 팀 코디네이터가 코디네이터를 맡고, 「팀 없음」이면 코디네이터로 맡을 에이전트를 꼭 선택한다 |
 | `/agents` · `/agents/new` | 에이전트 탐색(2026-11-11, Grok 의 봇 마켓플레이스를 따른다: 갈래 칩 · 검색 · 「추천」 넷 · 갈래마다의 줄 묶음과 「모두 보기」, 규칙은 `lib/agentExplore.ts`)과 만들기(설명 · 템플릿 · 빈 에이전트). 조직의 에이전트 줄은 「배포」로 배포 만들기에, 템플릿 줄은 「추가」로 조직의 에이전트를 만든 뒤 배포 만들기에 간다. 아이콘 줄의 「에이전트」는 2차 사이드바 없이 이 화면을 연다(`drillsDown`) |
-| `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 앱 · 규칙 · 트리거(2026-11-18, `DefinitionParts.tsx`: 설치한 앱 고르기 · 한 줄에 하나인 규칙 · 일정 · 웹훅 본) · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
-| `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다. 환경은 선택기로 보관하지 않은 것 가운데 선택하고 처음에는 기본 환경이다 |
+| `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 앱 · 규칙 · 트리거(2026-11-18, `DefinitionParts.tsx`: 설치한 앱 고르기 · 한 줄에 하나인 규칙 · 일정 · 웹훅 본) · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 일시 중지 · 보관 · 메모리 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
+| `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 리소스, 트리거는 프로젝트가 갖는다는 안내). 배포는 코드 안의 인스턴스다. 환경은 선택기로 보관하지 않은 것 가운데 선택하고 처음에는 기본 환경이다 |
 | (환경) | 환경은 모아 보는 화면 없이 선택기(`components/environments/EnvironmentPicker`: 이름으로 걸러 선택하는 콤보박스, 줄을 호버하면 오른쪽에 서는 「편집」, 목록 아래의 「새 환경 추가」)에서 선택하고, 「새 환경 추가」 · 「편집」이 대화 상자(`EnvironmentDialog`)를 연다(2026-11-11). 양식은 이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「harmonybot」 꼬리표의 환경 변수 · 네트워크 시크릿(값은 쓰기만 하고 저장한 값은 다시 보이지 않는다, `docs/decisions/2026-11-08-금고-대신-환경.md`) · 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명이고, 호스팅은 만들 때만 선택한다. 편집의 「환경 보관」은 기본 환경에 서지 않는다. 배포 만들기와 배포 카드의 컴퓨터 줄이 선택기를 쓴다 |
-| `/agents/deployments/[id]` | 배포 상세(구성 · 실행 기록 탭, 지금 실행 · 일시 중지 · 보관, 메모리 · 웹훅 · 앱 이벤트 · 컴퓨터. 붙이기 칸은 2026-11-11 에 걷었다). 배포를 모아 보는 목록은 두지 않고, 배포는 사이드바의 다이렉트 메시지와 채널에서 만난다(2026-11-11) |
+| `/agents/deployments/[id]` | 배포 상세(구성 · 실행 기록 탭, 지금 실행 · 일시 중지 · 보관, 메모리 · 앱 이벤트(이벤트가 오면 할 일) · 컴퓨터. 웹훅 · 일정 칸은 2026-11-18 에 프로젝트의 트리거로 옮겼다. 붙이기 칸은 2026-11-11 에 걷었다). 배포를 모아 보는 목록은 두지 않고, 배포는 사이드바의 다이렉트 메시지와 채널에서 만난다(2026-11-11) |
 | `/scheduled` | 옛 주소. `/agents` 로 보낸다 |
 | `/customize/templates` · `/customize/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 버전으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 프레임 · 버전 내력), 「버전」과 「렌더링됨 · 원본」. 팀의 목적은 구성 › 일반, 프로젝트의 목적은 공간 프레임 › 프로젝트 템플릿에 서고 넣기의 계획 보기 「팀」이 칸을 채운 목적을 보인다 |
 | `/customize/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
@@ -73,9 +73,10 @@
 | `GET /api/teams/[id]/template` · `POST …/template/projects` | 팀이 실행되는 템플릿(없으면 `null`), 그 프로젝트 템플릿으로 프로젝트 열기(템플릿이 없거나 팀 코디네이터가 없는 팀이면 409, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터의 채널 세션이 받고 `threadId` 는 그 메시지의 번호다) |
 | `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` · `/api/agents/[id]/sessions` | 정의 목록 · 만들기, 정의와 버전 내력과 배포 · 고치기(새 버전, 어긋나면 409, 규칙 · 트리거 본이 틀리면 400 `partsIssue`), 배포 만들기, 그 정의의 세션 |
 | `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다. 배포의 실행이라 누른 사람의 DM 이 아니고(조직의 청중), 누른 사람은 첫 메시지의 보낸 이로 남아 승인한다 |
-| `POST /api/deployments/[id]/hooks` | 배포를 실행하는 들어오는 웹훅. Standard Webhooks 서명을 받은 바이트 그대로 확인한다. 202 · 200(이미 받은 번호) · 401 · 409 · 413 · 422 |
+| `POST /api/triggers/[id]/hooks` | 프로젝트의 웹훅 줄로 들어오는 웹훅(2026-11-18, 배포의 웹훅을 대신한다). 줄의 비밀로 Standard Webhooks 서명을 받은 바이트 그대로 확인하고 줄의 에이전트를 줄의 말로 실행해 프로젝트의 스레드 세션을 연다. 202 · 200(이미 받은 번호) · 401 · 409(꺼 둔 줄 · 보관한 에이전트) · 413 |
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포는 409. 팀 코디네이터 · 프로젝트의 코디네이터인 배포를 보관하면 409 와 맡은 채널(`channels`), 「먼저 다른 에이전트로 코디네이터를 바꿔 주세요」(`archiveRefusal`)이고 배포 카드가 그 글을 보인다 |
-| `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기 또는 배포가 가리키는 환경(없는 환경 404 · 보관한 환경 409), 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
+| `PATCH /api/deployments/[id]` · `GET …/runs` | 앱 이벤트가 오면 새 세션 · 마지막 세션 잇기 또는 배포가 가리키는 환경(없는 환경 404 · 보관한 환경 409), 실행 기록. 배포의 웹훅 비밀 창구는 걷었다(2026-11-18) |
+| `GET /api/projects/[id]/triggers` · `PATCH …/triggers/[triggerId]` · `POST …/triggers/[triggerId]/secret` · `DELETE /api/projects/[id]/invitees/[instanceId]` | 프로젝트의 트리거(2026-11-18): 목록과 `editable`, 켜기 · 말 · 일정 고치기(틀리면 400), 웹훅 비밀 보기(`rotate` 면 새로). 목적을 고칠 수 있는 사람만 고치고 아니면 403 · `reason: "not-member"`. 에이전트 빼기(그 트리거 줄도 빠진다, 하모니는 409) |
 | `GET` · `POST /api/deployments/[id]/computer` | 배포의 컴퓨터: 지금 환경 · 뜬 설정 · 맞는지(`drift`)와 바뀐 자리, 옮겨 갔으면 뜬 환경의 이름(`bootedFrom`). `{ action: "restart" }` 는 지금 환경의 설정으로 다시 띄운다(보관한 배포는 409) |
 | `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 삭제하기, 보관. 검사에 걸리면 400 과 `issues`, 비밀을 바꿀 수 없는 사람(조직 소유자 · 만든 사람이 아님)이 비밀을 바꾸면 403, 비밀을 봉인할 키가 없으면 503, 답은 비밀의 이름 · 호스트 · 헤더만 싣고 상세는 `secretsEditable` 을 함께 싣는다. 보관한 환경 고치기 · 쓰는 환경과 기본 환경 삭제하기 · 기본 환경 보관은 409 |
 | `GET` · `DELETE /api/github` · `GET /api/github/install` · `GET …/callback` · `GET …/repositories` · `POST …/webhook` | 조직의 깃허브 앱. 켜졌는지 · 고칠 수 있는지 · 설치, 풀기(소유자가 아니면 403), 깃허브의 설치 화면으로 303, 설치 콜백(붙이고 `/customize/github?result=` 로 303), 설치가 닿는 저장소, 깃허브의 웹훅(서명이 틀리면 401 · 앱이 꺼졌으면 404). 돌아가는 주소는 경로만 적는다 |
@@ -86,7 +87,7 @@
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 키로 호출하고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
-| `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 호출하고(`vercel.json`), 커널의 `tickClock` 이 배포의 일정을 실행해 실행한 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
+| `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 호출하고(`vercel.json`), 커널의 `tickClock` 이 프로젝트의 일정과 앱이 청한 재실행을 실행해 실행한 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
 | `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 키를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
 | `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
 | `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 프레임과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 키도 주고 그 세션이 실행되는 환경의 앱 자격 증명으로 읽는다), 화면이 호출한 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다. `timeZone` 은 `openai/userLocation` 이 된다). 지켜지는 앱이 막히면(도구의 `securitySchemes` · 결과의 `mcp/www_authenticate` 도) 401 · 403 과 `connect: true`. `?drive=1` · `drive: true` 면 드라이브의 링크로 연 화면이라 호출한 사람의 연결만 싣는다(`linkOpenerConfig`) |
@@ -143,11 +144,11 @@
 - 인증 어댑터는 `AUTH_ADAPTER` 로 고릅니다(개발은 로컬, 프로덕션은 Supabase). 서버가 뜰 때 `instrumentation.ts` 가 로컬 어댑터면 시드(조직 둘 ·
   계정 셋)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다. Supabase 어댑터면 로그인 창구가 공개 키
   (`SUPABASE_PUBLISHABLE_KEY`)로 Supabase Auth 에 들어가 `sb-<ref>-auth-token` 쿠키를 싣고, 프록시가 끝난 토큰을 새로 고칩니다(`src/lib/supabase.ts`).
-- ⚠ **화면의 「배포」는 코드의 인스턴스(고용)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산 · 트리거를 갖고, 홈 폴더와 메모리를 더 갖습니다.
+- ⚠ **화면의 「배포」는 코드의 인스턴스(고용)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산을 갖고, 홈 폴더와 메모리를 더 갖습니다. 일정 · 웹훅은 프로젝트가 갖습니다(2026-11-18).
 - 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 DB 를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
   주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적고 멈춥니다(`chooseLedger`). 배포한 창은 앱 롤 `shell_app` 으로 붙습니다.
   드라이브의 바이트 저장소도 그때 고릅니다(개발은 `.sessions/bytes`, 프로덕션은 Supabase Storage, e2e 는 `DRIVE_BYTES=local`).
-- ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
+- ⚠ **프로젝트의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
   `/api/cron/tick` 을 부릅니다(`vercel.json`, 프로젝트의 환경 변수 `CRON_SECRET` 이 있어야 열린다). 둘이 함께 실행돼도 DB 가 실행을 먼저
   잡아 세션은 하나입니다. Hobby 플랜의 cron 은 하루 한 번 · 한 시간 안의 아무 때라 매분 일정은 Pro 이상에서 돕니다(`docs/findings.md`).
   `KERNEL_SCHEDULER=off` 면 서버 안의 시계는 실행하지 않습니다.
