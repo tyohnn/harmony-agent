@@ -43,7 +43,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     const connectors = page.getByRole("region", { name: "커넥터" });
 
     await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
-    await expect(connectors.getByText("미연결", { exact: true })).toBeVisible();
+    await expect(connectors.getByText("미연결", { exact: true }).first()).toBeVisible();
     await expect(connectors.getByRole("button", { name: "노션 연결하기" })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("installed-apps.png") });
 });
