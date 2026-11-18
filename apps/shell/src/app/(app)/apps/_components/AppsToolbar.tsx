@@ -13,7 +13,8 @@ import { viewParamsOf, viewQuery, type ViewParams } from "@/components/customize
 import { paths } from "@/lib/paths";
 
 import { AppsSearch } from "./AppsSearch";
-import { CustomConnectorDialog, PluginUploadDialog } from "./AddDialogs";
+import { CustomConnectorDialog } from "./CustomConnectorDialog";
+import { PluginUploadDialog } from "./PluginUploadDialog";
 import type { SearchSources } from "./searchSuggestions";
 
 /**
