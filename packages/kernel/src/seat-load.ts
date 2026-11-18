@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { channelOfKey, currentVersionOf, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
+import { appsToLoad, channelOfKey, currentVersionOf, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type DroppedApp, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
 import type { AppManifest } from "@os-playground/apps";
 
 import { threadOfSession } from "./channel-context";
@@ -13,7 +13,9 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
 /**
  * 세션 턴이 싣는 앱과 독립 스킬(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  *
- * ⚠ **배포의 세션은 조직이 설치한 앱과 보관하지 않은 독립 스킬을 모두 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다.** 붙이기는 걷었다.
+ * ⚠ **배포의 세션은 정의에 적힌 앱 가운데 조직이 설치한 것과 보관하지 않은 독립 스킬을 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다**
+ *    (2026-11-18, 도메인의 `appsToLoad`). 정의에 적혔지만 설치하지 않은 앱은 `droppedApps` 로 돌려준다. ⚠ 앱 칸이 없는 옛 정의는 지금까지처럼 설치한 앱을
+ *    모두 싣는다. 고치지 않은 에이전트가 말없이 앱을 잃지 않게 하려는 것이다. 붙이기는 걷었다.
  *    자리는 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(일정 · 웹훅 · 지금 실행)은
  *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
  * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. DB 가 실패하면 끈 것이 없는 것으로 보고 턴을 실행한다.
@@ -31,6 +33,8 @@ export interface SeatLoad
     readonly skillApps: ReadonlyArray<AppManifest>;
     /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
     readonly off: TurnedOff | undefined;
+    /** 정의에 적혔지만 조직이 설치하지 않아 싣지 않은 앱 */
+    readonly droppedApps: ReadonlyArray<DroppedApp>;
 }
 
 /** 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
@@ -81,15 +85,18 @@ const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySe
 /** 이 세션이 싣는 앱과 독립 스킬. 배포 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
 export const seatLoad = async (
     sessionId: string,
-    instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill> } | undefined,
+    instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill>; readonly definitionApps?: ReadonlyArray<string> } | undefined,
     installed: ReadonlyArray<AppManifest>,
     config: KernelConfig,
 ): Promise<SeatLoad> =>
 {
     if (instance === undefined)
     {
-        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined };
+        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined, droppedApps: [] };
     }
+
+    const listed = appsToLoad(instance.definitionApps === undefined ? {} : { apps: instance.definitionApps }, installed.map((app) => app.id));
+    const chosen = installed.filter((app) => listed.ids.includes(app.id));
 
     const seat = await seatOfSession(sessionId, config);
     const off = seat === undefined ? undefined : await turnedOffAt(seat, config);
@@ -98,12 +105,17 @@ export const seatLoad = async (
     const skills = (await config.store.listSkills(config.tenantId)).filter((skill) => !isOff("skills", `org:${skill.name}`)).map((skill) => skill.id);
 
     return {
-        apps: installed.filter((app) => !isOff("apps", app.id)),
+        apps: chosen.filter((app) => !isOff("apps", app.id)),
         skills: await orgSkillPlugin(skills, config),
-        skillApps: installed.filter((app) => !isOff("apps", app.id) || named.has(app.id)),
+        skillApps: installed.filter((app) => (listed.ids.includes(app.id) && !isOff("apps", app.id)) || named.has(app.id)),
         off,
+        droppedApps: listed.dropped,
     };
 };
+
+/** 정의에 적혔지만 이 턴에 싣지 않은 앱 모두. 설치하지 않은 앱과, 실었지만 연결하지 않아 SDK 에 넘기지 않은 앱(`appTurn` 의 `unconnected`)이다 */
+export const droppedAppsOf = (load: Pick<SeatLoad, "droppedApps">, turn: { readonly unconnected: ReadonlyArray<string> }): ReadonlyArray<DroppedApp> =>
+    [...load.droppedApps, ...turn.unconnected.map((appId) => ({ appId, reason: "not-connected" as const }))];
 
 /** 버전의 파일을 모두 읽는다. 경로가 서지 않거나 바이트를 찾지 못한 파일이 하나라도 있으면 `undefined` 다 */
 const readAll = async (version: SkillVersion, config: KernelConfig): Promise<ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> | undefined> =>

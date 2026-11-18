@@ -68,6 +68,8 @@ export interface AppTurn
     readonly afterTool: (toolName: string) => Promise<string | undefined>;
     /** 같은 커넥터의 연결이 여럿이면 모델 입력 앞에 붙일 연결 목록. 없으면 `undefined` */
     readonly note?: string;
+    /** 연결하지 않았거나 다시 연결해야 해서 SDK 에 넘기지 않은 앱의 번호(2026-11-18, 정의의 앱이 빠진 이유로 알린다) */
+    readonly unconnected: ReadonlyArray<string>;
 }
 
 interface Template
@@ -409,6 +411,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             return text === undefined ? undefined : `<widget-description app="${entry.appId}">\n${escapeFrame(text)}\n</widget-description>`;
         },
         ...(note === undefined ? {} : { note }),
+        unconnected: catalogs.filter((catalog) => catalog.blocked).map(({ app }) => app.id),
     };
 };
 

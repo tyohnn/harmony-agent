@@ -5,7 +5,7 @@ import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
 import { listApps } from "./apps";
-import { seatLoad } from "./seat-load";
+import { droppedAppsOf, seatLoad } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
@@ -137,12 +137,21 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 배포의 세션은 조직이 설치한 앱 · 독립 스킬을 모두 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
+    // ⚠ 배포의 세션은 정의에 적힌 앱(칸이 없는 옛 정의는 설치한 앱 모두) · 독립 스킬을 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-18, `seat-load.ts`).
     //   배포 없는 세션은 설치한 앱을 모두 싣는다
-    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [] }, await listApps(config), config);
+    const definitionApps = instance?.definition?.apps;
+    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills: instance.definition?.skills ?? [], ...(definitionApps === undefined ? {} : { definitionApps }) }, await listApps(config), config);
     const apps = loadedSeat.apps;
     // ⚠ 사람이 `@` 로 선택한 것을 싣는 길은 DM 과 함께 걷었다(2026-11-17). 말의 `mentions` 는 이벤트에만 남는다
     const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
+    const droppedApps = droppedAppsOf(loadedSeat, turnApps);
+
+    // ⚠ 정의가 적었지만 싣지 못한 앱(설치하지 않음 · 연결하지 않음)도 스킬처럼 서버 기록에 남긴다. 알릴 이벤트 종류가 없어 세션 화면에는 보이지 않는다
+    if (instance !== undefined && droppedApps.length > 0)
+    {
+        console.warn(`[kernel] 정의의 앱을 싣지 않았어요(${session.id}): ${droppedApps.map((dropped) => `${dropped.appId}(${dropped.reason})`).join(", ")}`);
+    }
+
     const appSkills = await skillPlugins(loadedSeat.skillApps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
