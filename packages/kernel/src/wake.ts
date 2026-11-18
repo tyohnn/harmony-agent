@@ -292,7 +292,7 @@ export interface WakeEvent
  * 이벤트 하나로 배포된 에이전트를 실행한다. 어떻게 인증했는지는 묻지 않는다. 앱이 청한 재실행(`tick`)이 호출한다.
  *
  * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 턴이다. 셋 다 없으면 실패한 실행을 남기되 배포된 에이전트를 멈추지는 않는다.
- * ⚠ 본문은 첨부 파일 하나로 붙이고 늘 새 세션을 연다. 마지막 세션에 이어 말하던 갈래(`hookTarget`)는 2026-11-18 에 걷었다.
+ * ⚠ 본문은 첨부 파일 하나로 붙이고 늘 새 세션을 연다. 마지막 세션에 이어 말하던 갈래는 2026-11-18 에 걷었다.
  * ⚠ 같은 이벤트 번호로 다시 온 이벤트는 실행을 다시 잡지 않는다(`duplicate`).
  */
 export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config: KernelConfig, now: Date = new Date()): Promise<EventResult> =>
