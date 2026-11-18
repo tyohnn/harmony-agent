@@ -21,7 +21,7 @@ import {
 import { rosterOf } from "./access";
 import { appConnection } from "./app-auth/connect";
 import { callHolder } from "./app-auth/credentials";
-import { installedVersionId } from "./app-skills";
+import { installedPackage } from "./app-skills";
 import { listApps } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { harmonyOf } from "./harmony";
@@ -125,8 +125,7 @@ const orgSkillNames = async (config: KernelConfig): Promise<ReadonlyArray<SkillN
 const appSkillNames = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<ReadonlyArray<SkillName>> =>
     (await Promise.all(apps.map(async (app) =>
     {
-        const versionId = installedVersionId((await myInstallation(app.id, config))?.source);
-        const version = versionId === undefined ? undefined : await config.store.getVersion(versionId);
+        const version = await installedPackage((await myInstallation(app.id, config))?.source, config);
 
         return (version?.read.skills ?? []).map((skill): SkillName => ({ id: `${version?.read.appId ?? app.id}:${skill.name}`, name: skill.name, appId: app.id }));
     }))).flat();

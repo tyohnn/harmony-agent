@@ -153,7 +153,9 @@ export type { ConnectorConnectFailure, ConnectorConnectionView, ConnectorFinishF
 export { installConnector, myConnectors, renameConnection, storeConnector, storeConnectors } from "./connector-installs";
 export type { ConnectorInstall, ConnectorInstallInput, RenameResult, StoreConnector } from "./connector-installs";
 export { appLogos, listingLogoFile } from "./app-logos";
-export { appSkills, installedVersionId, type AppSkillSummary } from "./app-skills";
+export { appSkills, installedPackage, installedVersionId, type AppSkillSummary, type InstalledPackage } from "./app-skills";
+export { addCustomConnector, uploadPlugin } from "./added-apps";
+export type { CustomConnectorAdd, PluginUpload, UploadPreview } from "./added-apps";
 export { installOwnVersion, myBundles, skillPlugins, unzipBundle, uploadBundle, versionManifest, ZIP_LIMIT } from "./app-bundles";
 export type { AppSkills, DevBundle, SkillPlugin, UnzipResult, UploadResult, VersionInstall } from "./app-bundles";
 export { approveSubmission, isReviewer, rejectSubmission, reviewQueue, startReview, submissionView, submitVersion, versionChecks, withdrawSubmission } from "./app-submissions";

@@ -18,7 +18,7 @@ import {
 } from "@os-playground/apps";
 
 import { installWithConsent } from "./app-consent";
-import { installedVersionId } from "./app-skills";
+import { installedPackage, type InstalledPackage } from "./app-skills";
 import { ensurePlugin } from "./plugin-folder";
 import { myPublisher } from "./connectors";
 import type { KernelConfig } from "./config";
@@ -314,7 +314,7 @@ export interface SkillPlugin
  * 버전의 스킬을 플러그인 폴더로 쓴다. 버전은 바뀌지 않지만 폴더는 싣기 전마다 버전의 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29).
  * 짓지 못하면 `undefined` 다
  */
-const writePlugin = (root: string, tenantId: string, version: AppVersion): string | undefined =>
+const writePlugin = (root: string, tenantId: string, version: InstalledPackage): string | undefined =>
 {
     const dir = join(root, ".sessions", "plugins", tenantId, version.read.appId, version.hash.slice(0, 16));
     const encoder = new TextEncoder();
@@ -334,7 +334,7 @@ export interface AppSkills
 }
 
 /**
- * 설치한 앱 가운데 스토어의 버전이나 써 보는 버전으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 버전은 싣지 않는다.
+ * 설치한 앱 가운데 스토어의 버전 · 써 보는 버전 · 사람이 올린 플러그인으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 버전은 싣지 않는다.
  *
  * ⚠ 플러그인의 이름이 앱 번호라서 SDK 는 버전의 스킬을 `<앱 번호>:<스킬 이름>` 으로 호출한다. 정의의 `custom` 스킬이 이 이름을 가리킨다(`skillFilter`).
  */
@@ -346,8 +346,7 @@ export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: Ker
     for (const app of apps)
     {
         const installation = await myInstallation(app.id, config);
-        const versionId = installedVersionId(installation?.source);
-        const version = versionId === undefined ? undefined : await config.store.getVersion(versionId);
+        const version = await installedPackage(installation?.source, config);
 
         const path = version !== undefined && version.read.skills.length > 0 ? writePlugin(config.root, config.tenantId, version) : undefined;
 
