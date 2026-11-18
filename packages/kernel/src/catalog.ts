@@ -8,6 +8,7 @@ import { seatOf, seesSeat, visibleRecords } from "./access";
 import { filesOf } from "./app-files";
 import { ATTACHMENTS_DIR } from "./attachments";
 import { personOf, type KernelConfig } from "./config";
+import { controlsSession } from "./project-control";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { wakeClock } from "./wake-clock";
 import { sessionEnvironment, type SessionEnvironment } from "./session-spec";
@@ -53,6 +54,11 @@ export interface SessionSummary
     readonly agentVersion?: number;
     /** 세션이 실행된 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
     readonly environment?: SessionEnvironment;
+    /**
+     * 다른 사람이 만든 프로젝트의 세션이라 보기만 하면 `true`(2026-11-18, `project-control.ts`). 화면은 입력칸과 승인 단추 대신 「보기만 할 수 있어요」를
+     * 세운다. 세션 하나의 요약(`sessionSummary`)에만 싣는다
+     */
+    readonly viewOnly?: true;
     readonly pinned: boolean;
     readonly archived: boolean;
 }
@@ -114,9 +120,9 @@ export const sessionSummary = async (id: string, config: KernelConfig): Promise<
         return undefined;
     }
 
-    const [summary, environment] = await Promise.all([summarize(config, record), sessionEnvironment(record, config)]);
+    const [summary, environment, controls] = await Promise.all([summarize(config, record), sessionEnvironment(record, config), controlsSession(id, config)]);
 
-    return environment === undefined ? summary : { ...summary, environment };
+    return { ...summary, ...(environment === undefined ? {} : { environment }), ...(controls ? {} : { viewOnly: true }) };
 };
 
 export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean> =>

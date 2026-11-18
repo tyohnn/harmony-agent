@@ -7,6 +7,7 @@ import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Com
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
 import { CHANGE_EVENTS, changeBus } from "./changes";
+import { controlsSession } from "./project-control";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
 import { seatKey } from "./runner/host";
@@ -367,9 +368,10 @@ export const approverOf = (events: ReadonlyArray<TimedEvent>, requestId: string,
 
 /**
  * 승인의 답. 넘겼으면 `answered`, 기다리는 질문이 없거나 호출하는 쪽이 볼 수 없는 세션이면 `missing`, 그 턴을 시작한 사람이 아니면
- * `not-starter` 다(12b, 도메인의 `canApprove`). 공유 스레드에서 남이 시작한 턴은 기다리는 중으로만 보인다.
+ * `not-starter` 다(12b, 도메인의 `canApprove`). 공유 스레드에서 남이 시작한 턴은 기다리는 중으로만 보인다. 프로젝트의 세션은 시작한 사람과 상관없이
+ * 만든 사람만 답하고, 다른 조직원은 `view-only` 다(2026-11-18, `project-control.ts`).
  */
-export type Answered = "answered" | "missing" | "not-starter";
+export type Answered = "answered" | "missing" | "not-starter" | "view-only";
 
 export const answer = async (id: string, requestId: string, decision: Decision, config: KernelConfig): Promise<Answered> =>
 {
@@ -379,6 +381,11 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
     if (session === undefined || resolve === undefined)
     {
         return "missing";
+    }
+
+    if (!await controlsSession(id, config))
+    {
+        return "view-only";
     }
 
     if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
@@ -403,6 +410,11 @@ export const answerQuestion = async (id: string, requestId: string, answers: Ans
     if (session === undefined || resolve === undefined)
     {
         return "missing";
+    }
+
+    if (!await controlsSession(id, config))
+    {
+        return "view-only";
     }
 
     if (!canApprove(config.principal, starterOf(session.events, requestId)))

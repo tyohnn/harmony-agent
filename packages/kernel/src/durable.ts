@@ -6,6 +6,7 @@ import { recordThreadTurn } from "./channel-wake";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { approvalToken, durablePort, type DurablePort, type DurableTurn } from "./durable-port";
 import { captureTurn } from "./memory-capture";
+import { controlsSession } from "./project-control";
 import { answer as answerHere, approverOf, contextOf, live, loadSession, type Answered, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import type { RunContext } from "./run";
 import { catchUp, markDrifted, TAIL_MS } from "./session-tail";
@@ -442,6 +443,11 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
     if (session === undefined || !waiting || !turnOpen(events))
     {
         return "missing";
+    }
+
+    if (!await controlsSession(id, config))
+    {
+        return "view-only";
     }
 
     if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
