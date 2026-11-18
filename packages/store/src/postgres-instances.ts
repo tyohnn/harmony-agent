@@ -1,10 +1,10 @@
-import type { DeploymentRun, DeploymentStatus, AgentInstance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
+import type { DeploymentRun, DeploymentStatus, DeploymentToolPermissions, AgentInstance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
 /**
  * Postgres DB 의 배포된 에이전트(`os.agent_instance`) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
- * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b)이 여기 있다.
+ * 고용 · 상태(8단계) · 도구 권한(2026-11-18, `tool_permissions`) · 실행 기록(앱 이벤트가 실행했으면 그 앱과 이벤트, 8b)이 여기 있다.
  * 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거가 갖는다(2026-11-18). 배포된 에이전트의 옛 칸 · 표는 `20261118004000` 이 지웠다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
@@ -28,6 +28,7 @@ interface AgentInstanceRow
     paused_reason: PausedReason | null;
     status_changed_at: Date | null;
     environment_id: string | null;
+    tool_permissions: DeploymentToolPermissions;
 }
 
 interface RunRow
@@ -62,6 +63,8 @@ const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     ...(row.paused_reason === null ? {} : { pausedReason: row.paused_reason }),
     ...(row.status_changed_at === null ? {} : { statusChangedAt: iso(row.status_changed_at) }),
     ...(row.environment_id === null ? {} : { environmentId: row.environment_id }),
+    // ⚠ 정한 것이 없으면 `{}` 이고 칸을 싣지 않는다(메모리 DB 와 같은 읽기)
+    ...(Object.keys(row.tool_permissions).length === 0 ? {} : { toolPermissions: row.tool_permissions }),
 });
 
 const toRun = (row: RunRow): DeploymentRun => ({
@@ -111,11 +114,12 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
                  status = coalesce($3, status),
                  status_changed_at = case when $3::text is null then status_changed_at else $4::timestamptz end,
                  paused_reason = case when $5::boolean then $6::jsonb else paused_reason end,
-                 environment_id = coalesce($7::uuid, environment_id)
+                 environment_id = coalesce($7::uuid, environment_id),
+                 tool_permissions = coalesce($8::jsonb, tool_permissions)
              where tenant_id = $1 and id = $2 and status <> 'archived'
                and ($7::uuid is null or exists (select 1 from os.environment where tenant_id = $1 and id = $7 and archived_at is null))
              returning *`,
-            [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.environmentId ?? null],
+            [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.environmentId ?? null, patch.toolPermissions === undefined ? null : JSON.stringify(patch.toolPermissions)],
         );
 
         if (row !== undefined)
