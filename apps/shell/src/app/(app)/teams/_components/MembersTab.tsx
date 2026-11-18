@@ -105,7 +105,7 @@ export function MembersTab({ detail, deployments }: {
                 onDeployed={(deployment) => run(() => addTeamMemberAction(teamId, { type: "instance", instanceId: deployment.id }))}
             />
             {detail.members.length === 0
-                ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀 코디네이터로 정해 보세요." />
+                ? <EmptyState title="아직 팀원이 없어요" description="배포된 에이전트를 팀원으로 더하고 그 가운데 하나를 팀 코디네이터로 정해 보세요." />
                 : (
                     <ul aria-label="팀원" className="flex flex-col gap-2">
                         {detail.members.map((member) =>
@@ -117,7 +117,7 @@ export function MembersTab({ detail, deployments }: {
                                     <Card className="flex-row items-center gap-3 px-4 py-3">
                                         {member.type === "user" ? <Account className="size-5 text-muted-foreground" aria-hidden /> : <Bot className="size-5 text-muted-foreground" aria-hidden />}
                                         <span className="font-medium">{member.name}</span>
-                                        <Badge variant="outline">{member.type === "user" ? "사람" : "배포"}</Badge>
+                                        <Badge variant="outline">{member.type === "user" ? "사람" : "배포된 에이전트"}</Badge>
                                         {lead ? <Badge>팀 코디네이터</Badge> : null}
                                         <div className="ml-auto flex gap-1">
                                             {member.type === "instance" && !detail.team.everyone

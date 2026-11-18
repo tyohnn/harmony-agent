@@ -42,7 +42,7 @@ export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly sh
     };
 
     return (
-        <ConfigSection title="팀 일정" optional description="팀원의 배포를 이 시각에 실행하고 메시지를 보내요. 팀원 하나에 일정 하나예요.">
+        <ConfigSection title="팀 일정" optional description="팀원인 배포된 에이전트를 이 시각에 실행하고 메시지를 보내요. 팀원 하나에 일정 하나예요.">
             <ScheduleRows schedules={shown.schedules} members={shown.members} readOnly={readOnly} now={now} addLabel="일정 추가" onAdd={add} onChange={(schedules) => onChange({ ...shown, schedules })} />
         </ConfigSection>
     );

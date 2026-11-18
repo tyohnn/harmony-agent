@@ -18,12 +18,12 @@ export const statusRoute = (action: StatusAction) => asPerson(async (_request, {
 
     if (updated === undefined)
     {
-        return Response.json({ error: "배포가 없어요." }, { status: 404 });
+        return Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 });
     }
 
     if (updated === "archived")
     {
-        return Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 });
+        return Response.json({ error: "보관한 배포된 에이전트는 바꿀 수 없어요." }, { status: 409 });
     }
 
     if (updated === "managed")

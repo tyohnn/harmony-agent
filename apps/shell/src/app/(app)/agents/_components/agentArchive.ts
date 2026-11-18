@@ -12,8 +12,8 @@ import { archiveAgentAction } from "@/app/(app)/_lib/agentActions";
 export const archiveCopy = (names: ReadonlyArray<string>): ConfirmCopy => ({
     title: names.length === 1 ? "에이전트 보관" : `에이전트 ${names.length}개 보관`,
     description: names.length === 1
-        ? `「${names[0]}」 에이전트를 보관할까요? 보관하면 새 세션을 열 수 없고 고칠 수도 없어요. 일정이 있는 배포는 다음 실행 때 멈춰요.`
-        : "선택한 에이전트를 보관할까요? 보관하면 새 세션을 열 수 없고 고칠 수도 없어요. 일정이 있는 배포는 다음 실행 때 멈춰요.",
+        ? `「${names[0]}」 에이전트를 보관할까요? 보관하면 새 세션을 열 수 없고 고칠 수도 없어요. 프로젝트의 트리거도 이 에이전트를 실행하지 않아요.`
+        : "선택한 에이전트를 보관할까요? 보관하면 새 세션을 열 수 없고 고칠 수도 없어요. 프로젝트의 트리거도 이 에이전트들을 실행하지 않아요.",
     action: "보관",
 });
 

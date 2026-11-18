@@ -44,7 +44,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
         return Response.json({ error: "하모니는 「전체」 팀에만 들어갈 수 있어요." }, { status: 409 });
     }
 
-    return team === undefined ? Response.json({ error: "조직의 사람이나 배포만 팀원이 될 수 있어요." }, { status: 400 }) : Response.json(team, { status: 201 });
+    return team === undefined ? Response.json({ error: "조직의 사람이나 배포된 에이전트만 팀원이 될 수 있어요." }, { status: 400 }) : Response.json(team, { status: 201 });
 });
 
 export const DELETE = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>

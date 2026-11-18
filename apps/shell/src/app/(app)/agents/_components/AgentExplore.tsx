@@ -30,12 +30,12 @@ import { TEMPLATES } from "@/lib/agentTemplates";
  */
 const TEMPLATE_ITEMS = exploreItems([], TEMPLATES);
 
-const subtitle = (item: ExploreItem): string => (item.kind === "agent" ? `배포 ${item.deployments}개` : "템플릿");
+const subtitle = (item: ExploreItem): string => (item.kind === "agent" ? `배포된 에이전트 ${item.deployments}개` : "템플릿");
 
 function ItemAction({ item, busy, onAdd }: { readonly item: ExploreItem; readonly busy: boolean; readonly onAdd: (item: ExploreItem) => void })
 {
     return item.kind === "agent"
-        ? <Button variant="secondary" size="sm" className="rounded-full" nativeButton={false} render={<Link href={paths.deploy(item.id)} aria-label={`${item.name} 배포`} />}>배포</Button>
+        ? <Button variant="secondary" size="sm" className="rounded-full" nativeButton={false} render={<Link href={paths.deploy(item.id)} aria-label={`${item.name} 배포하기`} />}>배포하기</Button>
         : <Button variant="secondary" size="sm" className="rounded-full" disabled={busy} aria-label={`${item.name} 추가`} onClick={() => onAdd(item)}>추가</Button>;
 }
 

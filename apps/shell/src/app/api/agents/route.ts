@@ -30,7 +30,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     if (Option.isNone(body) || body.value.name.trim() === "")
     {
-        return Response.json({ error: "정의의 형식이 맞지 않아요. 이름과 모델은 꼭 있어야 해요." }, { status: 400 });
+        return Response.json({ error: "에이전트 정의의 형식이 맞지 않아요. 이름과 모델은 꼭 있어야 해요." }, { status: 400 });
     }
 
     const issue = partsIssue(body.value);

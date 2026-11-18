@@ -136,8 +136,8 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
                         <AgentPicker label="배포할 에이전트" choices={choices} disabled={agents === null} value={choice === undefined ? "" : choiceValue(choice)} onValueChange={setPicked} />
                     </div>
                     <label className="flex flex-col gap-1.5">
-                        <span className="font-medium">배포 이름</span>
-                        <Input aria-label="배포 이름" value={name} onChange={(event) => setTyped(event.target.value)} />
+                        <span className="font-medium">이름</span>
+                        <Input aria-label="배포된 에이전트 이름" value={name} onChange={(event) => setTyped(event.target.value)} />
                     </label>
                     <div className="flex flex-col gap-1.5">
                         <span className="font-medium">환경</span>

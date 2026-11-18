@@ -19,7 +19,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     if (deployment === undefined || agent === undefined)
     {
-        return Response.json({ error: "배포가 없어요." }, { status: 404 });
+        return Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 });
     }
 
     const versions = await agentVersions(agent.id, kernel);

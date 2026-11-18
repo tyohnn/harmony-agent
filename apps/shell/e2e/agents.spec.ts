@@ -42,7 +42,7 @@ test.describe("에이전트", () =>
         await page.getByRole("list", { name: "템플릿" }).getByRole("button", { name: /코드 리뷰어/ }).click();
 
         await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
-        await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "배포", "관찰 가능성"]);
+        await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "배포된 에이전트", "관찰 가능성"]);
         await expect(page.getByRole("radiogroup", { name: "read 권한" }).getByRole("radio", { name: "늘 허용" })).toHaveAttribute("aria-checked", "true");
         await expect(page.getByRole("radiogroup", { name: "write 권한" }).getByRole("radio", { name: "끄기" })).toHaveAttribute("aria-checked", "true");
         await expect(page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" })).toHaveAttribute("aria-checked", "true");
@@ -106,17 +106,17 @@ test.describe("에이전트", () =>
         for (const [name, message] of [[`하나 ${stamp}`, README], [`둘 ${stamp}`, ""]] as const)
         {
             await page.goto(`${path}/deploy`);
-            await expect(page.getByRole("heading", { name: "배포 만들기" })).toBeVisible();
+            await expect(page.getByRole("heading", { name: "에이전트 배포하기" })).toBeVisible();
             await expect(page.getByRole("combobox", { name: "에이전트", exact: true })).toHaveValue(`정리 ${stamp}`);
-            await page.getByRole("textbox", { name: "배포 이름" }).fill(name);
+            await page.getByRole("textbox", { name: "배포된 에이전트 이름" }).fill(name);
             await page.getByRole("textbox", { name: "초기 메시지" }).fill(message);
-            await page.getByRole("button", { name: "배포 만들기" }).click();
+            await page.getByRole("button", { name: "배포하기", exact: true }).click();
             await expect(page).toHaveURL(new RegExp(`${path}$`));
         }
 
-        await page.getByRole("tab", { name: "배포" }).click();
+        await page.getByRole("tab", { name: "배포된 에이전트" }).click();
 
-        const deployments = page.getByRole("list", { name: "배포" }).getByRole("listitem");
+        const deployments = page.getByRole("list", { name: "배포된 에이전트" }).getByRole("listitem");
 
         await expect(deployments).toHaveCount(2);
         expect(new Set(await deployments.locator(".font-mono").allTextContents()).size).toBe(2);
@@ -125,7 +125,7 @@ test.describe("에이전트", () =>
         await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("button", { name: "지금 실행" })).toBeDisabled();
         await page.goBack();
-        await page.getByRole("tab", { name: "배포" }).click();
+        await page.getByRole("tab", { name: "배포된 에이전트" }).click();
 
         await deployments.filter({ hasText: `하나 ${stamp}` }).getByRole("link", { name: `하나 ${stamp}` }).click();
         await page.getByRole("button", { name: "지금 실행" }).click();

@@ -45,7 +45,7 @@ export function SkillOverviewTab({ detail, onVersions }: { readonly detail: Skil
             </div>
             <dl aria-label="스킬 정보" className="flex h-fit flex-col gap-4 rounded-lg border border-border p-4">
                 <Fact term="만든 사람">{detail.createdBy}</Fact>
-                <Fact term="붙은 곳">팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 붙여요.</Fact>
+                <Fact term="붙은 곳">팀 · 프로젝트 · 배포된 에이전트의 「앱 · 스킬」에서 붙여요.</Fact>
                 <Fact term="도구">{tools === undefined ? "승인한 버전이 없어요." : tools.label}</Fact>
             </dl>
         </div>

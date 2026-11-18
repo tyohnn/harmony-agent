@@ -91,7 +91,7 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="배포가 없어요" description="삭제됐거나 볼 수 없는 배포예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 보기</Button>} />;
+        return <EmptyState className="h-full" title="배포된 에이전트가 없어요" description="삭제됐거나 볼 수 없는 배포된 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 보기</Button>} />;
     }
 
     const { deployment } = detail;
@@ -150,9 +150,9 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
                         <>
                             <Button disabled={!runnable || running} title={runnable ? undefined : "초기 메시지가 있어야 지금 실행할 수 있어요"} onClick={run}><ArrowRight data-icon="inline-start" aria-hidden />지금 실행</Button>
                             <DropdownMenu>
-                                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="배포 더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
+                                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="배포된 에이전트 더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuItem disabled={changing} onClick={() => change(paused ? "unpause" : "pause", paused ? "배포를 다시 시작했어요" : "배포를 일시 중지했어요")}>{paused ? "다시 시작" : "일시 중지"}</DropdownMenuItem>
+                                    <DropdownMenuItem disabled={changing} onClick={() => change(paused ? "unpause" : "pause", paused ? "배포된 에이전트를 다시 시작했어요" : "배포된 에이전트를 일시 중지했어요")}>{paused ? "다시 시작" : "일시 중지"}</DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem variant="destructive" onClick={() => setArchiving(true)}>보관</DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -173,12 +173,12 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
             <AlertDialog open={archiving} onOpenChange={setArchiving}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>배포를 보관할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 다시 시작할 수 없어요. 일정 · 웹훅 · 지금 실행 어느 것으로도 실행하지 않아요. 실행 기록은 남아요.</AlertDialogDescription>
+                        <AlertDialogTitle>배포된 에이전트를 보관할까요?</AlertDialogTitle>
+                        <AlertDialogDescription>보관하면 다시 시작할 수 없고 트리거로도 실행하지 않아요. 실행 기록은 남아요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive" onClick={() => change("archive", "배포를 보관했어요")}>보관</AlertDialogAction>
+                        <AlertDialogAction variant="destructive" onClick={() => change("archive", "배포된 에이전트를 보관했어요")}>보관</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

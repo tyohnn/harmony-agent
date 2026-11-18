@@ -17,8 +17,8 @@ const deploy = async (page: Page, name: string): Promise<void> =>
     await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
     await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
     await page.goto(`${new URL(page.url()).pathname}/deploy`);
-    await page.getByRole("textbox", { name: "배포 이름" }).fill(name);
-    await page.getByRole("button", { name: "배포 만들기" }).click();
+    await page.getByRole("textbox", { name: "배포된 에이전트 이름" }).fill(name);
+    await page.getByRole("button", { name: "배포하기", exact: true }).click();
     await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
 };
 

@@ -70,7 +70,7 @@ function Field({ label, optional, aside, hint, error, errorId, children }: { rea
 /** 에이전트를 읽는 동안의 배포 만들기. 경로의 에이전트 이름과 양식 자리가 막대로 선다 */
 export function DeployFormPending()
 {
-    return <FormScreenPending crumbs={[undefined, "새 배포"]} title="배포 만들기" />;
+    return <FormScreenPending crumbs={[undefined, "배포하기"]} title="에이전트 배포하기" />;
 }
 
 export function DeployForm({ initial, agents, environments }: {
@@ -180,17 +180,17 @@ export function DeployForm({ initial, agents, environments }: {
                         }
 
                         guard.allow();
-                        toast.add({ title: "배포를 만들었어요", type: "success" });
+                        toast.add({ title: "에이전트를 배포했어요", type: "success" });
                         router.push(paths.agent(id));
                     });
                 }}
             >
                 <div className="mx-auto flex w-full max-w-4xl flex-col px-6 py-8">
-                    <div className="mb-3"><FormCrumbs crumbs={[{ label: detail.agent.config.name, href: paths.agent(id) }, "새 배포"]} /></div>
-                    <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">배포 만들기</h1>
+                    <div className="mb-3"><FormCrumbs crumbs={[{ label: detail.agent.config.name, href: paths.agent(id) }, "배포하기"]} /></div>
+                    <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">에이전트 배포하기</h1>
 
                     <Section title="일반">
-                        <Field label="이름" error={nameError} errorId="deploy-name-error"><Input aria-label="배포 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("deploy-name-error", nameError)} /></Field>
+                        <Field label="이름" error={nameError} errorId="deploy-name-error"><Input aria-label="배포된 에이전트 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("deploy-name-error", nameError)} /></Field>
                         <Field label="에이전트" aside={<Link href={paths.agent(id)} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">에이전트 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
                             <AgentPicker
                                 label="에이전트"
@@ -219,12 +219,12 @@ export function DeployForm({ initial, agents, environments }: {
                         </Field>
                     </Section>
 
-                    <Section title="트리거" description="일정과 웹훅은 프로젝트가 가져요.">
-                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 배포를 프로젝트에 더하면 에이전트의 일정 · 웹훅이 그 프로젝트의 트리거로 복사돼요. 켜고 고치는 건 프로젝트 설정에서 해요.</p>
+                    <Section title="트리거" description="스케줄러 · 웹훅 · 앱 이벤트는 프로젝트가 가져요.">
+                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">프로젝트에 더하면 에이전트 정의의 트리거가 프로젝트의 트리거로 복사돼요. 켜고 고치는 건 프로젝트 설정에서 해요.</p>
                     </Section>
 
                     <Section title="리소스">
-                        <Field label="메모리 저장소" hint="배포마다 새 저장소를 만들어요.">
+                        <Field label="메모리 저장소" hint="배포된 에이전트마다 새 저장소를 만들어요.">
                             <NativeSelect aria-label="메모리 저장소" value="new" disabled><NativeSelectOption value="new">새로 만들기</NativeSelectOption></NativeSelect>
                         </Field>
                     </Section>
@@ -232,7 +232,7 @@ export function DeployForm({ initial, agents, environments }: {
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
                     <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-4">
                         <Button type="button" variant="secondary" nativeButton={false} render={<Link href={paths.agent(id)} />}>닫기</Button>
-                        <Button type="submit" disabled={busy}>배포 만들기</Button>
+                        <Button type="submit" disabled={busy}>배포하기</Button>
                     </div>
                 </div>
             </form>

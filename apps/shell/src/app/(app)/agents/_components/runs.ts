@@ -13,7 +13,7 @@ export type ResultFilter = "all" | DeploymentRunRow["status"];
 
 export const TRIGGER_CHOICES: ReadonlyArray<{ readonly value: TriggerFilter; readonly label: string }> = [
     { value: "all", label: "전체" },
-    { value: "schedule", label: "일정" },
+    { value: "schedule", label: "스케줄러" },
     { value: "webhook", label: "웹훅" },
     { value: "manual", label: "수동" },
     { value: "app", label: "앱" },

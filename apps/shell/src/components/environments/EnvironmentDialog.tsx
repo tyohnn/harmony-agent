@@ -215,7 +215,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
                     <AlertDialogContent>
                         <AlertDialogHeader>
                             <AlertDialogTitle>환경을 보관할까요?</AlertDialogTitle>
-                            <AlertDialogDescription>보관하면 고칠 수 없고 새 배포에서 선택할 수 없어요. 이미 쓰는 배포는 그대로 실행돼요.</AlertDialogDescription>
+                            <AlertDialogDescription>보관하면 고칠 수 없고 새로 배포할 때 선택할 수 없어요. 이미 쓰는 배포된 에이전트는 그대로 실행돼요.</AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>닫기</AlertDialogCancel>

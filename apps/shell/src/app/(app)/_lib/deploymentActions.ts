@@ -64,7 +64,7 @@ export async function setDeploymentStatusAction(deploymentId: string, action: st
 
     if (Option.isNone(decoded))
     {
-        return { ok: false, status: 404, error: "배포의 상태를 바꾸지 못했어요. 다시 해 주세요." };
+        return { ok: false, status: 404, error: "배포된 에이전트의 상태를 바꾸지 못했어요. 다시 해 주세요." };
     }
 
     return done(await readRoute(AgentInstanceRow, STATUS_HANDLERS[decoded.value], paths.deploymentStatusApi(deploymentId, decoded.value), { method: "POST", params: { id: deploymentId } }));

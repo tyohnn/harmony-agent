@@ -125,7 +125,7 @@ export function ProjectPeopleDialog({ projectId, staffing, deployments, open, on
                             </DropdownMenu>
                         </div>
                         {staffing.invitees.length === 0
-                            ? <p className="text-muted-foreground">팀 밖의 배포를 초대하면 이 프로젝트의 공간을 함께 읽고 써요.</p>
+                            ? <p className="text-muted-foreground">팀 밖의 배포된 에이전트를 초대하면 이 프로젝트의 공간을 함께 읽고 써요.</p>
                             : <ul className="flex flex-col gap-1">{staffing.invitees.map((actor) => <li key={actorKey(actorOf(actor))}>{actor.name}</li>)}</ul>}
                     </section>
                     {error === null ? null : <ErrorText>{error}</ErrorText>}

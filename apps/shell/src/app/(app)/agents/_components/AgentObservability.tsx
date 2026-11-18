@@ -115,7 +115,7 @@ export function AgentObservability({ detail, days: read, all }: { readonly detai
                 <FilterPill label="기간" value={days} choices={PERIOD_CHOICES} onChange={setDays} />
             </div>
             {stats?.length === 0
-                ? <EmptyState className="py-12" title="아직 모은 것이 없어요" description="이 에이전트의 배포로 세션이 실행되면 여기에 쌓여요." />
+                ? <EmptyState className="py-12" title="아직 모은 것이 없어요" description="이 에이전트를 배포해 세션이 실행되면 여기에 쌓여요." />
                 : (
                     <>
                         <StatGrid columns={4}>

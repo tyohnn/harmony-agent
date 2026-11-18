@@ -24,5 +24,5 @@ export const archiveRefusal = (channels: ReadonlyArray<CoordinatedChannel>, hidd
     // ⚠ 볼 수 없는 채널은 이름 없이 수로만 알린다(보안 리뷰 2026-11-06)
     const roles = [...channels.map((channel) => `「${channel.name}」 ${coordinatorRole(channel.scope.kind)}`), ...(hidden > 0 ? [`볼 수 없는 채널 ${hidden}곳의 코디네이터`] : [])];
 
-    return `이 배포는 ${roles.join(" · ")}예요. 먼저 다른 에이전트로 코디네이터를 바꿔 주세요.`;
+    return `이 배포된 에이전트는 ${roles.join(" · ")}예요. 먼저 다른 에이전트로 코디네이터를 바꿔 주세요.`;
 };

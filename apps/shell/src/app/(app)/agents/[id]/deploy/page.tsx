@@ -6,7 +6,7 @@ import { PageTransition } from "@/components/screen/PageTransition";
 import { DeployForm, DeployFormPending } from "../../_components/DeployForm";
 import { loadAgentDetail, loadAgentList, loadEnvironmentList } from "../../_lib/loadAgents";
 
-export const metadata: Metadata = { title: "배포 만들기" };
+export const metadata: Metadata = { title: "에이전트 배포하기" };
 
 /**
  * 배포 만들기. 주소의 에이전트 · 선택할 에이전트 · 환경은 서버가 함께 읽어 넘긴다(`.claude/rules/data-fetching.md`).

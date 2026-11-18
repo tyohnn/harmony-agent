@@ -61,7 +61,7 @@ export const DELETE = asPerson(async (_request, { params }: Params, kernel): Pro
         case "deleted":
             return Response.json({ deleted: true });
         case "in_use":
-            return Response.json({ error: "이 환경을 쓰는 배포나 세션이 있어 삭제할 수 없어요. 보관은 할 수 있어요." }, { status: 409 });
+            return Response.json({ error: "이 환경을 쓰는 배포된 에이전트나 세션이 있어 삭제할 수 없어요. 보관은 할 수 있어요." }, { status: 409 });
         case "default":
             return Response.json({ error: "기본 환경은 삭제할 수 없어요." }, { status: 409 });
         case undefined:

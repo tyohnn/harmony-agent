@@ -24,7 +24,7 @@ test.describe("환경", () =>
         const agentPath = new URL(page.url()).pathname;
 
         await page.goto(`${agentPath}/deploy`);
-        await page.getByRole("textbox", { name: "배포 이름" }).fill(deployment);
+        await page.getByRole("textbox", { name: "배포된 에이전트 이름" }).fill(deployment);
         await expect(page.getByRole("combobox", { name: "환경" })).toHaveValue("기본");
         await page.getByRole("combobox", { name: "환경" }).click();
         await page.getByRole("button", { name: "새 환경 추가" }).click();
@@ -64,21 +64,21 @@ test.describe("환경", () =>
         expect(await page.content()).not.toContain(`e2e-${stamp}`);
         await editor.getByRole("button", { name: "닫기" }).first().click();
 
-        await page.getByRole("button", { name: "배포 만들기" }).click();
+        await page.getByRole("button", { name: "배포하기", exact: true }).click();
         await expect(page).toHaveURL(new RegExp(`${agentPath}$`));
-        await page.getByRole("tab", { name: "배포" }).click();
+        await page.getByRole("tab", { name: "배포된 에이전트" }).click();
 
-        await page.getByRole("list", { name: "배포" }).getByRole("listitem").filter({ hasText: deployment }).getByRole("link", { name: deployment }).click();
+        await page.getByRole("list", { name: "배포된 에이전트" }).getByRole("listitem").filter({ hasText: deployment }).getByRole("link", { name: deployment }).click();
         await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
 
         const computer = page.getByRole("group", { name: "컴퓨터" });
 
-        await expect(computer.getByRole("combobox", { name: "배포의 환경" })).toHaveValue(environment);
+        await expect(computer.getByRole("combobox", { name: "배포된 에이전트의 환경" })).toHaveValue(environment);
         await expect(computer.getByLabel("실행된 설정")).toContainText("제한 · 호스트 1개");
         await expect(computer).toContainText("실행 중");
         await expect(computer.getByText("환경의 설정이 바뀌었어요")).toHaveCount(0);
 
-        await computer.getByRole("combobox", { name: "배포의 환경" }).click();
+        await computer.getByRole("combobox", { name: "배포된 에이전트의 환경" }).click();
         await page.getByRole("option", { name: new RegExp(environment) }).hover();
         await page.getByRole("button", { name: `${environment} 편집` }).click();
         await editor.getByRole("checkbox", { name: "패키지 관리자 허용" }).click();

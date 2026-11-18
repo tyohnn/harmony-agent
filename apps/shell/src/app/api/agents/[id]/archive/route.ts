@@ -19,5 +19,5 @@ export const POST = asPerson(async (_request, { params }: Params, kernel): Promi
         return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
     }
 
-    return archived === undefined ? Response.json({ error: "정의가 없어요." }, { status: 404 }) : Response.json(archived);
+    return archived === undefined ? Response.json({ error: "에이전트 정의가 없어요." }, { status: 404 }) : Response.json(archived);
 });

@@ -52,7 +52,7 @@ export function AgentSessionsTab({ sessions }: { readonly sessions: ReadonlyArra
 
     const columns: ReadonlyArray<Column<AgentSession>> = [
         { id: "title", header: "제목", className: "max-w-md truncate", cell: (session) => <Link href={paths.session(session.id)} className="font-medium hover:underline">{session.title}</Link> },
-        { id: "deployment", header: "배포", cell: (session) => session.instanceName },
+        { id: "deployment", header: "배포된 에이전트", cell: (session) => session.instanceName },
         { id: "version", header: "버전", cell: (session) => (session.agentVersion === undefined ? "-" : `v${session.agentVersion}`) },
         { id: "status", header: "상태", cell: (session) => statusWord(session.status) },
         { id: "updated", header: "마지막 활동", className: "text-muted-foreground", cell: (session) => since(session.updatedAt, now) },
@@ -66,7 +66,7 @@ export function AgentSessionsTab({ sessions }: { readonly sessions: ReadonlyArra
                     <ListToolbar search={search} onSearch={setSearch}>
                         <PeriodPill value={period} onChange={setPeriod} />
                         <FilterPill label="버전" value={version} choices={versionChoices} onChange={setVersion} />
-                        <FilterPill label="배포" value={deployment} choices={deploymentChoices} onChange={setDeployment} />
+                        <FilterPill label="배포된 에이전트" value={deployment} choices={deploymentChoices} onChange={setDeployment} />
                         <FilterPill label="상태" value={status} choices={STATUS_GROUPS} onChange={setStatus} />
                     </ListToolbar>
                 )}
@@ -80,7 +80,7 @@ export function AgentSessionsTab({ sessions }: { readonly sessions: ReadonlyArra
                 rowHref={(session) => paths.session(session.id)}
                 empty={
                     sessions?.length === 0
-                        ? <EmptyState className="py-12" title="아직 세션이 없어요" description="배포에서 「지금 실행」이나 「새 세션」으로 열면 여기에 쌓여요." />
+                        ? <EmptyState className="py-12" title="아직 세션이 없어요" description="배포된 에이전트에서 「지금 실행」이나 「새 세션」으로 열면 여기에 쌓여요." />
                         : <EmptyState className="py-12" title="맞는 세션이 없어요" description="검색어나 조건을 바꿔 보세요." />
                 }
             />

@@ -25,7 +25,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (Option.isNone(body) || body.value.name.trim() === "")
     {
-        return Response.json({ error: "배포의 이름을 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "배포된 에이전트의 이름을 적어 주세요." }, { status: 400 });
     }
 
     if (body.value.budgetUsd !== undefined && !(body.value.budgetUsd > 0))
@@ -42,5 +42,5 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     const instance = await hire((await params).id, body.value, kernel);
 
-    return instance === undefined ? Response.json({ error: "정의나 그 버전이 없어요." }, { status: 404 }) : Response.json(instance, { status: 201 });
+    return instance === undefined ? Response.json({ error: "에이전트 정의나 그 버전이 없어요." }, { status: 404 }) : Response.json(instance, { status: 201 });
 });

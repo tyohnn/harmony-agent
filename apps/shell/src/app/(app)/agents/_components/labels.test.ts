@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { nextRunsAt, triggerLabel } from "./labels";
 
 /**
- * 실행 기록의 배지. 무엇이 배포를 실행했는지를 한두 마디로 적는다.
+ * 실행 기록의 배지. 무엇이 배포된 에이전트를 실행했는지를 한두 마디로 적는다.
  */
 describe("실행을 실행 계기", () =>
 {
-    it("일정 · 웹훅 · 수동은 그 이름이고, 앱 이벤트와 앱이 요청한 실행는 앱을 붙이며 이벤트의 이름은 붙이지 않는다", () =>
+    it("스케줄러 · 웹훅 · 수동은 그 이름이고, 앱 이벤트와 앱이 요청한 실행는 앱을 붙이며 이벤트의 이름은 붙이지 않는다", () =>
     {
-        expect(triggerLabel("schedule")).toBe("일정");
+        expect(triggerLabel("schedule")).toBe("스케줄러");
         expect(triggerLabel("webhook", undefined, "push_1")).toBe("웹훅");
         expect(triggerLabel("manual")).toBe("수동");
         expect(triggerLabel("webhook", { type: "app_event", appName: "할 일 카드", event: "card.added" }, "sample/1")).toBe("앱 이벤트 · 할 일 카드");

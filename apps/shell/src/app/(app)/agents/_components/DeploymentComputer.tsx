@@ -81,7 +81,7 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
         <div role="group" aria-label="컴퓨터" className="flex flex-col gap-2 rounded-md bg-muted/40 p-3 text-[length:var(--ui-text-sm)]">
             <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">환경</span>
-                <EnvironmentPicker environments={environments} label="배포의 환경" value={environment.id} disabled={archived || busy} onValueChange={choose} onArchived={onChange} />
+                <EnvironmentPicker environments={environments} label="배포된 에이전트의 환경" value={environment.id} disabled={archived || busy} onValueChange={choose} onArchived={onChange} />
                 {environment.archivedAt === undefined ? null : <Badge variant="outline">보관됨</Badge>}
             </div>
             {computer === undefined
@@ -100,7 +100,7 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
             {stale
                 ? (
                     <Alert>
-                        <AlertTitle>{view.drift === "moved" ? "배포의 환경이 바뀌었어요" : "환경의 설정이 바뀌었어요"}</AlertTitle>
+                        <AlertTitle>{view.drift === "moved" ? "배포된 에이전트의 환경이 바뀌었어요" : "환경의 설정이 바뀌었어요"}</AlertTitle>
                         <AlertDescription>
                             {view.drift === "moved"
                                 ? `이 컴퓨터는 ${view.bootedFrom ?? "이전 환경"}의 설정으로 떠 있어요.`

@@ -29,7 +29,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 
     if (agent === undefined)
     {
-        return Response.json({ error: "정의가 없어요." }, { status: 404 });
+        return Response.json({ error: "에이전트 정의가 없어요." }, { status: 404 });
     }
 
     const [versions, instances] = await Promise.all([agentVersions(id, kernel), listAgentInstances(kernel, id)]);
@@ -43,7 +43,7 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
 
     if (Option.isNone(body) || body.value.config.name.trim() === "")
     {
-        return Response.json({ error: "정의의 형식이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "에이전트 정의의 형식이 맞지 않아요." }, { status: 400 });
     }
 
     const issue = partsIssue(body.value.config);
@@ -75,5 +75,5 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
         return Response.json({ error: "보관한 에이전트는 고칠 수 없어요.", archived: true }, { status: 409 });
     }
 
-    return updated === undefined ? Response.json({ error: "정의가 없어요." }, { status: 404 }) : Response.json(updated);
+    return updated === undefined ? Response.json({ error: "에이전트 정의가 없어요." }, { status: 404 }) : Response.json(updated);
 });

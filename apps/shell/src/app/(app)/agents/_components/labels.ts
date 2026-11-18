@@ -24,7 +24,7 @@ export const since = (iso: string, now: number): string =>
     return /[분간일]$/.test(text) ? `${text} 전` : text;
 };
 
-const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "일정", webhook: "웹훅", manual: "수동" };
+const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "스케줄러", webhook: "웹훅", manual: "수동" };
 
 /**
  * 실행을 실행 계기. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 실행했으면 「앱 이벤트 · 할 일 카드」, 앱이 요청한 실행면

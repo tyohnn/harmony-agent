@@ -110,7 +110,7 @@ export function SkillsScreen({ skills, apps, queue }: { readonly skills: Readonl
                 {skills === undefined
                     ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                     : skills.length === 0
-                        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="직접 만든 스킬이 아직 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
+                        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="직접 만든 스킬이 아직 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포된 에이전트에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (
                             <ul aria-label="직접 만든 스킬" data-badge-size="sm" data-reveal="" className="flex flex-col">
                                 {skills.map((skill) => (

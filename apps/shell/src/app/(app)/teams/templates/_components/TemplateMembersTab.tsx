@@ -43,7 +43,7 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
     const [budget, setBudget] = useState(member.budgetUsd === undefined ? "" : String(member.budgetUsd));
 
     return (
-        <ConfigSection title={member.role} description={`${lead ? "팀 코디네이터예요. 팀 채널에서 아무도 멘션하지 않은 메시지를 받아요." : "팀원이에요."} 뽑아 온 정의 v${member.definitionVersion}.`}>
+        <ConfigSection title={member.role} description={`${lead ? "팀 코디네이터예요. 팀 채널에서 아무도 멘션하지 않은 메시지를 받아요." : "팀원이에요."} 뽑아 온 에이전트 정의 v${member.definitionVersion}.`}>
             <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[length:var(--ui-text-sm)] text-muted-foreground">{member.key}</span>
                 {lead ? <Badge variant="secondary">팀 코디네이터</Badge> : null}
@@ -89,7 +89,7 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
                 />
             </ConfigField>
             <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="ghost" size="sm" aria-expanded={raw} onClick={() => setRaw((open) => !open)}>{raw ? "정의 원본 접기" : "정의 원본 보기"}</Button>
+                <Button type="button" variant="ghost" size="sm" aria-expanded={raw} onClick={() => setRaw((open) => !open)}>{raw ? "에이전트 정의 원본 접기" : "에이전트 정의 원본 보기"}</Button>
                 <Button type="button" variant="ghost" size="sm" nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>
             </div>
             {raw ? <CodeBlock size="sm" title={`${member.key}.agent.json`} code={JSON.stringify(agent, null, 2)} /> : null}

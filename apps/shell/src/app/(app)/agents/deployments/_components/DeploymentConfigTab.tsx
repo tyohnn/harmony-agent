@@ -67,7 +67,7 @@ export function DeploymentConfigTab({ detail, computer, environments, memory, on
             </ConfigSection>
 
             <ConfigSection title="트리거" description="실행을 어떻게 시작하는지예요.">
-                <Value label="방식">「지금 실행」으로 실행해요. 스케줄러 · 웹훅 · 앱 이벤트는 이 에이전트를 더한 프로젝트의 설정에서 정해요.</Value>
+                <Value label="방식">「지금 실행」으로 실행해요. 트리거는 프로젝트 설정에서 정해요.</Value>
                 {deployment.pausedReason?.type === "error" ? <p role="alert" className="text-destructive">{deployment.pausedReason.error.message}</p> : null}
             </ConfigSection>
 

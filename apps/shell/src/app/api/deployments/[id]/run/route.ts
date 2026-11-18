@@ -10,5 +10,5 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ id
 {
     const started = await runDeployment((await params).id, kernel);
 
-    return started === undefined ? Response.json({ error: "배포가 없거나 보관했거나 초기 메시지가 없어요." }, { status: 409 }) : Response.json(started, { status: 201 });
+    return started === undefined ? Response.json({ error: "배포된 에이전트가 없거나 보관했거나 초기 메시지가 없어요." }, { status: 409 }) : Response.json(started, { status: 201 });
 });

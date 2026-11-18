@@ -56,7 +56,7 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
                     <TableHeader>
                         <TableRow>
                             <TableHead>역할</TableHead>
-                            <TableHead>정의</TableHead>
+                            <TableHead>에이전트 정의</TableHead>
                             <TableHead>모델</TableHead>
                             <TableHead>첫 메시지</TableHead>
                         </TableRow>

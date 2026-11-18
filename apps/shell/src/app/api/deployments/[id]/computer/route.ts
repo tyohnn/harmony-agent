@@ -29,7 +29,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 
     const view = await computerView((await params).id, kernel);
 
-    return view === undefined ? Response.json({ error: "배포가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view, kernel));
+    return view === undefined ? Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view, kernel));
 });
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
@@ -45,17 +45,17 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (deployment === undefined)
     {
-        return Response.json({ error: "배포가 없어요." }, { status: 404 });
+        return Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 });
     }
 
     if (deployment.status === "archived")
     {
-        return Response.json({ error: "보관한 배포의 컴퓨터는 다시 띄울 수 없어요." }, { status: 409 });
+        return Response.json({ error: "보관한 배포된 에이전트의 컴퓨터는 다시 띄울 수 없어요." }, { status: 409 });
     }
 
     await startComputer(id, kernel, { fresh: true });
 
     const view = await computerView(id, kernel);
 
-    return view === undefined ? Response.json({ error: "배포가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view, kernel));
+    return view === undefined ? Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view, kernel));
 });

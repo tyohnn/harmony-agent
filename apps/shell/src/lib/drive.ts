@@ -71,7 +71,7 @@ export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
         case "user_actor":
             return names.users[author.userId] ?? "사람";
         case "session_actor":
-            return `${names.instances[author.instanceId] ?? "삭제한 배포"}의 세션`;
+            return `${names.instances[author.instanceId] ?? "삭제한 배포된 에이전트"}의 세션`;
         case "app_actor":
             return "앱";
         case "compiler_actor":

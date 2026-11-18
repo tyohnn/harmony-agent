@@ -91,7 +91,7 @@ export function DeploymentRuns({ deploymentId, runs, digest }: { readonly deploy
                 displayId={(run) => runDisplayId(run.id)}
                 columns={columns}
                 empty={runs?.length === 0
-                    ? <EmptyState className="py-12" title="아직 실행한 적이 없어요" description="「지금 실행」을 누르거나 일정이 되면 실행 기록이 여기에 쌓여요." />
+                    ? <EmptyState className="py-12" title="아직 실행한 적이 없어요" description="「지금 실행」을 누르면 실행 기록이 여기에 쌓여요." />
                     : <EmptyState className="py-12" title="맞는 실행이 없어요" description="검색어나 조건을 바꿔 보세요." />}
             />
         </div>

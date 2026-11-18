@@ -19,7 +19,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     if (agent === undefined)
     {
-        return Response.json({ error: "정의가 없어요." }, { status: 404 });
+        return Response.json({ error: "에이전트 정의가 없어요." }, { status: 404 });
     }
 
     const sessions = await Promise.all(instances.map(async (instance) => (await listSessions(kernel, { instanceId: instance.id })).map((session) => ({ ...session, instanceName: instance.name }))));

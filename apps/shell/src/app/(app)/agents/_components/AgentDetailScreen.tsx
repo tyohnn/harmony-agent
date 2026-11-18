@@ -54,7 +54,7 @@ export function AgentDetailPending()
                 <TabsList variant="line">
                     <TabsTrigger value="config" disabled>구성</TabsTrigger>
                     <TabsTrigger value="sessions" disabled>세션</TabsTrigger>
-                    <TabsTrigger value="deployments" disabled>배포</TabsTrigger>
+                    <TabsTrigger value="deployments" disabled>배포된 에이전트</TabsTrigger>
                     <TabsTrigger value="observability" disabled>관찰 가능성</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><PendingSection /></TabsContent>
@@ -110,7 +110,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
             updated={since(agent.updatedAt, now)}
             actions={
                 <>
-                    {archived ? null : <Button variant="outline" nativeButton={false} render={<Link href={paths.deploy(agent.id)} />}><Send data-icon="inline-start" aria-hidden />배포 만들기</Button>}
+                    {archived ? null : <Button variant="outline" nativeButton={false} render={<Link href={paths.deploy(agent.id)} />}><Send data-icon="inline-start" aria-hidden />배포하기</Button>}
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -127,7 +127,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
                 <TabsList variant="line">
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="sessions">세션</TabsTrigger>
-                    <TabsTrigger value="deployments">배포</TabsTrigger>
+                    <TabsTrigger value="deployments">배포된 에이전트</TabsTrigger>
                     <TabsTrigger value="observability">관찰 가능성</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config">
