@@ -70,6 +70,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
                 ...(patch.name === undefined ? {} : { name: patch.name }),
                 ...(patch.pinned === undefined ? {} : { pinned: patch.pinned }),
                 ...(patch.purpose === undefined ? {} : { purpose: patch.purpose }),
+                ...(patch.rules === undefined ? {} : { rules: [...patch.rules] }),
             });
 
             return projectOf(tenantId, id);
