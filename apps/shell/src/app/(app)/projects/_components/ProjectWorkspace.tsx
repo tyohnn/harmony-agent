@@ -7,7 +7,7 @@ import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Folder, MoreHorizontal, Settings } from "@os-playground/ui/icons";
+import { Folder, LayoutGrid, MoreHorizontal, Settings } from "@os-playground/ui/icons";
 
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { ChannelMark } from "@/components/channel/ChannelMark";
@@ -16,6 +16,7 @@ import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { CoordinatorIdle, CoordinatorSession } from "@/components/project/CoordinatorPane";
 import { ProjectSessionOpen, ProjectSessionTitle, ProjectSessionView } from "@/components/project/ProjectSessionView";
 import { ProjectAgentsPanel } from "@/components/project/ProjectAgentsPanel";
+import { ProjectAppsPanel } from "@/components/project/ProjectAppsPanel";
 import { ProjectDriveLink, ProjectDrivePanel } from "@/components/project/ProjectDrivePanel";
 import { ProjectSessionsPanel } from "@/components/project/ProjectSessionsPanel";
 import { useUrlParams } from "@/components/screen/useUrlParams";
@@ -32,12 +33,12 @@ import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
 import type { ProjectDialogs as DialogValues } from "../../_lib/loadChannelDialogs";
 import type { ProjectTabValues } from "../_lib/loadProjectTab";
 
-import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs, type DialogHandle } from "./ProjectDialogs";
+import { ProjectDialogs, useProjectDialogs } from "./ProjectDialogs";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 
 /**
  * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 「세션」 탭이다. 디자인 캔버스 「우리 조합」의
- * A 프레임 모양이다. 오른쪽 탭은 머리 툴바에 「세션 · 에이전트 · 드라이브 · 설정」 순서로 선다(`lib/projectTabs.ts`). 계획은 ⋯ 메뉴의
+ * A 프레임 모양이다. 오른쪽 탭은 머리 툴바에 「세션 · 에이전트 · 드라이브 · 앱 · 설정」 순서로 선다(`lib/projectTabs.ts`). 계획은 ⋯ 메뉴의
  * 「채널로 보기」(`?view=channel`)가 연다.
  * ⚠ 탭은 화면의 상태다. 서버가 따로 읽을 것이 있는 탭만 주소(`?tab=`)에 두고, 주소가 파일을 가리키면(`?file=`) 「드라이브」로 연다(`initialTab`).
  * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
@@ -47,7 +48,7 @@ import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
  *   열고 닫힘은 화면의 상태가 정하고, 주소는 서버를 다시 부르지 않고 따라 바꾼다(`useUrlParams` 의 `load: false`).
  * ⚠ 바뀌었다는 신호는 채널 화면과 같은 길(`useChannelLive`)이다. 스레드가 서거나 상태가 바뀌면 서버가 다시 그려 묶음이 따라온다.
  */
-function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dialogs }: {
+function Header({ id, feed, header, tab, waiting, total, agentCount, onTab }: {
     readonly id: string;
     readonly feed: ChannelFeed;
     readonly header: ProjectHeader | undefined;
@@ -57,10 +58,8 @@ function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dial
     readonly total: number;
     readonly agentCount: number;
     readonly onTab: (tab: ProjectTab) => void;
-    readonly dialogs: DialogHandle;
 })
 {
-    const { show } = dialogs;
     const pin = (pinned: boolean): void => startTransition(async () => void (await pinProjectAction(id, pinned)));
 
     return (
@@ -81,13 +80,15 @@ function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dial
                 <Button variant="ghost" size="sm" aria-label="드라이브" title="드라이브" aria-pressed={tab === "drive"} className="aria-pressed:bg-secondary" onClick={() => onTab("drive")}>
                     <Folder aria-hidden /><span className="hidden xl:inline">드라이브</span>
                 </Button>
+                <Button variant="ghost" size="sm" aria-label="앱" title="앱" aria-pressed={tab === "apps"} className="aria-pressed:bg-secondary" onClick={() => onTab("apps")}>
+                    <LayoutGrid aria-hidden /><span className="hidden xl:inline">앱</span>
+                </Button>
                 <Button variant="ghost" size="sm" aria-label="설정" title="설정" aria-pressed={tab === "settings"} className="aria-pressed:bg-secondary" onClick={() => onTab("settings")}>
                     <Settings aria-hidden /><span className="hidden xl:inline">설정</span>
                 </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="프로젝트 메뉴" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-56">
-                        <DropdownMenuItem onClick={() => show(CONNECTIONS_PARAM)(true)}>연결</DropdownMenuItem>
                         {header === undefined ? null : <DropdownMenuItem onClick={() => pin(!header.pinned)}>{header.pinned ? "고정 풀기" : "고정하기"}</DropdownMenuItem>}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem render={<Link href={`${paths.project(id)}?view=channel`} />}>채널로 보기</DropdownMenuItem>
@@ -157,10 +158,11 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     const sessionsPanel: PanelSpec = shown === undefined
         ? { key: "sessions", title: "세션", body: <ProjectSessionsPanel groups={groups} onOpen={open} /> }
         : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={shown.threadId} done={shown.state === "done"} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} /> };
-    const panels: Partial<Record<ProjectTab, PanelSpec>> = {
+    const panels: Record<ProjectTab, PanelSpec> = {
         sessions: sessionsPanel,
         agents: { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> },
         drive: { key: "drive", title: "드라이브", tools: <ProjectDriveLink projectId={id} />, body: <ProjectDrivePanel projectId={id} view={view} /> },
+        apps: { key: "apps", title: "앱", body: <ProjectAppsPanel projectId={id} values={tabs.apps} /> },
         settings: { key: "settings", title: "설정", body: <ProjectSettingsPanel projectId={id} values={tabs.settings} /> },
     };
     /** 탭을 바꾸거나 닫는다. 서버가 읽을 탭이면 주소를 옮겨 그 값을 읽고, 아니면 주소에서 걷기만 한다 */
@@ -182,7 +184,6 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
             total={total}
             agentCount={agents.members.length + (agents.coordinator === undefined ? 0 : 1)}
             onTab={(next) => choose(tab === next ? undefined : next)}
-            dialogs={handle}
         />
     );
     const coordinator = feed.coordinator?.name;
@@ -194,7 +195,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     return (
         <>
             <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>
-                <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panels[tab] ?? sessionsPanel]} onClose={() => choose(undefined)} />, defaultWidth: 520 })} />
+                <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panels[tab]]} onClose={() => choose(undefined)} />, defaultWidth: 520 })} />
             </WidgetStage>
             <ProjectDialogs id={id} dialogs={dialogs} staffing={staffing} handle={handle} />
         </>

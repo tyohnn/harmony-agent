@@ -143,20 +143,28 @@ test.describe("앱 연결", () =>
             await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
 
-            // 비공개 프로젝트의 ⋯ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 창이 다시 열리고 연결됨이 선다
+            // 비공개 프로젝트의 오른쪽 「앱」 탭에서 그 프로젝트의 연결을 맺으면 인가 서버에 다녀와 탭이 다시 열리고 연결됨이 선다
             const project = await openProjectWithTeam(request, { name: `이벤트 ${Date.now()}`, visibility: "private" });
-            const projectRow = page.getByRole("dialog", { name: "연결" }).getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+            const appsPanel = page.getByRole("region", { name: "앱", exact: true });
+            const projectRow = appsPanel.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+            const appsTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: "앱", exact: true });
 
             await page.goto(`/projects/${project.id}`);
-            await page.getByRole("button", { name: "프로젝트 메뉴" }).click();
-            await page.getByRole("menuitem", { name: "연결" }).click();
-            await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?connections=1$`));
-            await expect(page.getByRole("dialog", { name: "연결" })).toContainText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.");
+            // ⚠ 화면이 깨어나기 전에 누르면 놓친다. 눌림이 설 때까지 다시 누른다
+            await expect(async () =>
+            {
+                await appsTab.click();
+                await expect(appsTab).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+            }).toPass();
+            await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?tab=apps$`));
+            await expect(appsPanel).toContainText("이 연결로 가져온 내용은 프로젝트의 멤버 모두가 봐요.");
+            // 에이전트마다 에이전트 정의에 적힌 앱과 그 연결 상태가 읽기 전용으로 선다
+            await expect(appsPanel.getByRole("list", { name: "에이전트가 쓰는 앱" }).getByText("코디네이터", { exact: true })).toBeVisible();
             await expect(projectRow).toContainText("연결 안 됨");
             await projectRow.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
             await page.getByRole("button", { name: "허용" }).click();
-            await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?connections=1&app-connect=sample-todo%3Aconnected$`));
+            await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?tab=apps&app-connect=sample-todo%3Aconnected$`));
             await expect(projectRow).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-project.png") });
             await projectRow.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();

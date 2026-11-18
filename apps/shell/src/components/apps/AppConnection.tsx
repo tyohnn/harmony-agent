@@ -28,7 +28,7 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema
  * ⚠ 범위가 모자란 도구가 있으면 연결됨 옆에 「권한 더 받기」가 선다. 「연결하기」와 같은 흐름이고, 커널이 받은 범위와 모자란 범위를 합쳐 청한다.
  * ⚠ 키를 받는 앱(7c-1)이면 「API 키 넣기」가 함께 서고, 키만 받는 앱이면 로그인 단추 없이 그것만 선다. 키는 저장한 뒤 화면에 다시 오지 않는다.
  * ⚠ **상태는 서버가 읽어 넘긴다**(`initial`). 이 조각은 상태를 읽지 않는다. 키 저장과 연결 끊기는 Server Action 이고(2026-11-12) 서버가 화면을 다시 그리면 새 상태가 온다.
- *    창을 연 뒤 읽는 목록(채널의 「연결」 창)이 끼우면 `onChanged` 로 그 목록이 다시 읽는다.
+ *    창을 연 뒤 읽는 목록(팀 설정)이 끼우면 `onChanged` 로 그 목록이 다시 읽는다.
  */
 function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
     readonly appId: string;

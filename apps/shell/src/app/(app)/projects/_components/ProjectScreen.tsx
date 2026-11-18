@@ -19,7 +19,7 @@ import { pinProjectAction } from "../../_lib/channelActions";
 import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
 import type { ProjectDialogs as DialogValues } from "../../_lib/loadChannelDialogs";
 
-import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs } from "./ProjectDialogs";
+import { ProjectDialogs, useProjectDialogs } from "./ProjectDialogs";
 import { participantCount } from "./ProjectPeople";
 
 /**
@@ -29,9 +29,9 @@ import { participantCount } from "./ProjectPeople";
  * ⚠ ☆ 는 프로젝트의 고정이다. 고정한 채널은 사이드바의 「채널」 맨 앞에 선다.
  * ⚠ 함께하는 팀 · 코디네이터 · 초대한 이는 머리의 사람 수를 눌러 연 창에서 본다.
  * ⚠ 9단계에 코디네이터에게 한 말은 스레드 하나짜리 옛 메시지로 함께 선다.
- * ⚠ 프로젝트에는 설정 화면이 없어 앱의 연결은 ⋮ 메뉴의 「연결」 창에서 맺는다. `?connections=1` 이면 그 창을 연 채로 연다.
+ * ⚠ 앱의 연결은 프로젝트 화면 오른쪽 「앱」 탭에서 맺는다(`?tab=apps`, 2026-11-18).
  * ⚠ 채널의 목적은 프로젝트 화면 오른쪽 「설정」 탭에서 고친다(2026-11-18).
- * ⚠ 두 창(참여자 · 연결)과 그 주소는 `ProjectDialogs` 가 갖는다.
+ * ⚠ 참여자 창과 그 주소는 `ProjectDialogs` 가 갖는다.
  * ⚠ **이 채널 화면은 `?view=channel` 로만 연다(2026-11-17).** 프로젝트의 기본 화면은 가운데 코디네이터 · 오른쪽 세션 탭(`ProjectWorkspace`)이고,
  *   계획 · 메모리 · 「파일 및 링크」 탭이 오른쪽 탭으로 옮겨 가기 전까지 이 화면이 그 자리를 맡는다.
  */
@@ -79,7 +79,6 @@ export function ProjectScreen({ id, view, header, staffing, dialogs }: {
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="채널 메뉴" />}><MoreVertical aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => show("people")(true)}>참여자 보기</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => show(CONNECTIONS_PARAM)(true)}>연결</DropdownMenuItem>
                             <DropdownMenuItem render={<Link href={paths.driveSpace({ kind: "project", projectId: id })} />}>드라이브에서 보기</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>

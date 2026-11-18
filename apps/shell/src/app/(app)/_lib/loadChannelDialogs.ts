@@ -17,10 +17,10 @@ import { choiceFrom, type Params } from "@/lib/urlState";
 import { readRoute } from "./route";
 
 /**
- * 채널의 창(팀 정보 · 참여자 · 연결)은 주소에 두고, 서버가 연 창의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
+ * 채널의 창(팀 정보 · 참여자)은 주소에 두고, 서버가 연 창의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
  *
  * - 팀: `?details=info|members|settings` 가 팀 정보 창과 처음 선택할 탭이다. 창 안에서 탭을 옮겨도 다시 읽지 않게 창을 열 때 탭 셋의 값을 함께 읽는다.
- * - 프로젝트: `?people=1`(참여자) · `?connections=1`(연결: 켜기와 연결). 프로젝트 설정은 프로젝트 화면의 「설정」 탭이 읽는다(`projects/_lib/loadProjectTab.ts`). 마지막은 인가 서버에 다녀와 돌아오는 주소이기도 하다.
+ * - 프로젝트: `?people=1`(참여자). 프로젝트 설정 · 연결은 프로젝트 화면의 「설정」 · 「앱」 탭이 읽는다(`projects/_lib/loadProjectTab.ts`).
  *
  * ⚠ 읽지 못한 값은 `undefined` 이고 창은 그 조각에 「읽지 못했어요」를 세운다. 배포된 에이전트 목록은 읽지 못하면 비어 있다.
  */
@@ -46,7 +46,6 @@ export interface ProjectDialogs
 {
     /** 참여자 창이 열렸으면 초대할 수 있는 배포된 에이전트 */
     readonly people?: ReadonlyArray<InstanceChoice>;
-    readonly connections?: { readonly toggles: ChannelToggles | undefined; readonly listed: Sent<ConnectionListing> };
 }
 
 const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
@@ -84,13 +83,9 @@ export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamD
 
 export const loadProjectDialogs = async (id: string, search: Params): Promise<ProjectDialogs> =>
 {
-    const [people, listed] = await Promise.all([
-        search.get("people") === null ? undefined : deployments(),
-        search.get("connections") === null ? undefined : Promise.all([toggles("project", id), connections(`project:${id}`)]),
-    ]);
+    const people = search.get("people") === null ? undefined : await deployments();
 
     return {
         ...(people === undefined ? {} : { people }),
-        ...(listed === undefined ? {} : { connections: { toggles: listed[0], listed: listed[1] } }),
     };
 };

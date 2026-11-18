@@ -10,7 +10,6 @@ import { Button } from "@os-playground/ui/components/button";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
-import { CONNECTIONS_PARAM } from "./ChannelConnectionsDialog";
 import { CONNECTION_LABELS, connectionCopy } from "./connection";
 
 /**
@@ -18,7 +17,7 @@ import { CONNECTION_LABELS, connectionCopy } from "./connection";
  *
  * ⚠ **화면 안에서는 연결하지 않는다**(사람의 결정). DM 의 화면은 「내 연결」로, 비공개 팀 채널은 팀 설정으로, 공개 채널과 사람 없는 세션은
  *    설치한 앱(조직 전체 연결)으로 보낸다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * ⚠ 맺는 자리가 다른 사람의 것(남의 DM 을 보는 소유자)이면 길을 세우지 않는다. 프로젝트 채널은 그 채널의 「연결」 창(`?connections=1`)으로 보낸다.
+ * ⚠ 맺는 자리가 다른 사람의 것(남의 DM 을 보는 소유자)이면 길을 세우지 않는다. 프로젝트는 프로젝트 화면의 「앱」 탭(`?tab=apps`)으로 보낸다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  * ⚠ 세션이 없으면 드라이브의 링크로 연 화면이다. 여는 사람의 연결로만 열므로 「내 연결」로 보낸다(2026-11-06).
  * ⚠ 범위가 모자란 도구가 있으면 연결됨 그대로 그 한 줄을 세우고, 길의 이름을 「권한 더 받기」로 둔다. 권한은 맺는 자리의 같은 단추로 받는다.
@@ -53,7 +52,7 @@ const placeOf = (manageAt: string): { readonly href: string; readonly label: str
         return { href: paths.team(team), label: "팀 채널 열기" };
     }
 
-    return project === undefined ? undefined : { href: `${paths.project(project)}?${CONNECTIONS_PARAM}=1`, label: "프로젝트 연결 열기" };
+    return project === undefined ? undefined : { href: paths.projectTab(project, "apps"), label: "프로젝트의 앱 열기" };
 };
 
 export function WidgetConnection({ appId, sessionId }: { readonly appId: string; readonly sessionId: string | undefined })
