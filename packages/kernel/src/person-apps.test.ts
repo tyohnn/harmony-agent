@@ -50,7 +50,7 @@ const unattended = async (): Promise<string> =>
 /** 그 세션의 턴이 싣는 앱의 번호. `starter` 는 그 턴을 시작한 사람이다 */
 const loadedIn = async (sessionId: string, starter?: string, definitionSkills: ReadonlyArray<{ readonly type: string; readonly skill_id: string }> = []) =>
 {
-    const runner = await withSessionRunner(sessionId, system, starter);
+    const runner = await withSessionRunner(sessionId, system, starter ?? null);
 
     return { runner, load: await seatLoad(sessionId, { id: deployment, definitionSkills }, await listApps(runner), runner) };
 };

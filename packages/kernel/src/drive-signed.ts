@@ -71,8 +71,10 @@ export const readSignedDrive = async (token: string, base: KernelConfig, now: nu
         return { ok: false, reason: "expired" };
     }
 
-    const config: KernelConfig = { ...base, tenantId: row.tenantId };
-    const app = await getApp(row.appId, config);
+    // ⚠ 앱은 사람마다 추가한다(2026-11-18). 주소를 받은 뒤에도 그 조직에서 그 앱을 추가한 사람이 남아 있을 때만 내준다
+    const installer = (await base.store.listAppInstallers(row.tenantId, row.appId))[0]?.userId;
+    const config: KernelConfig = { ...base, tenantId: row.tenantId, ...(installer === undefined ? {} : { runner: { kind: "person" as const, userId: installer } }) };
+    const app = installer === undefined ? undefined : await getApp(row.appId, config);
 
     if (app === undefined || !(await withGrants(app, config)).permissions.includes("drive.open"))
     {

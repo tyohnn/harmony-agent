@@ -144,7 +144,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     //   배포 없는 세션은 설치한 앱을 모두 싣는다
     // ⚠ 정의에 남은 옛 이름 `org:<이름>` 은 옮긴 조직 앱의 이름으로 읽는다(2026-11-16)
     // ⚠ 턴은 실행 주체(`runner.ts`)가 추가한 앱과 그 사람의 연결로 실행된다(2026-11-18). 정의가 적었어도 실행 주체가 추가하지 않은 앱은 싣지 않고 알린다
-    const runnerConfig = await withSessionRunner(session.id, config, speakerOf(message)?.userId);
+    const runnerConfig = await withSessionRunner(session.id, config, speakerOf(message)?.userId ?? null);
     const definitionSkills = await withMovedSkills(instance?.definition?.skills ?? [], config);
     const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills }, await listApps(runnerConfig), runnerConfig);
     const apps = loadedSeat.apps;
