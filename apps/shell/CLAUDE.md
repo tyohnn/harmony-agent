@@ -90,7 +90,7 @@
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
 | `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 호출하고(`vercel.json`), 커널의 `tickClock` 이 프로젝트의 스케줄러와 앱이 청한 재실행을 실행해 실행한 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
 | `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 키를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
-| `GET /api/apps/[id]/events` | 설치한 앱이 보내는 이벤트(2026-11-18, 에이전트 정의의 앱 이벤트 트리거가 고른다). 웹훅으로 받는 이름과 설명, 설치하지 않은 앱 404 · 에이전트 실행 권한이 없거나 이벤트를 보내지 않는 앱 409 · 닿지 않는 앱 502 |
+| `GET /api/apps/[id]/events` | 설치한 앱이 보내는 이벤트(2026-11-18, 에이전트 정의의 앱 이벤트 트리거가 고른다). 웹훅으로 받는 이름과 설명, 에이전트 실행 권한이 없는 앱도 목록을 싣고 `canWake: false`, 설치하지 않은 앱 404 · 이벤트를 보내지 않는 앱 409 · 닿지 않는 앱 502 |
 | `POST /api/triggers/[id]/app-events` | 앱 이벤트의 콜백. 배포된 에이전트의 구독이 쓰던 옛 주소는 지웠다. 프로젝트의 앱 이벤트 트리거 줄의 비밀로 Standard Webhooks 서명을 확인하고 그 줄의 에이전트를 그 줄의 말로 실행한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409(꺼 둔 줄 · 보관한 에이전트) · 410 · 413 · 422 |
 | `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 프레임과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 키도 주고 그 세션이 실행되는 환경의 앱 자격 증명으로 읽는다), 화면이 호출한 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다. `timeZone` 은 `openai/userLocation` 이 된다). 지켜지는 앱이 막히면(도구의 `securitySchemes` · 결과의 `mcp/www_authenticate` 도) 401 · 403 과 `connect: true`. `?drive=1` · `drive: true` 면 드라이브의 링크로 연 화면이라 호출한 사람의 연결만 싣는다(`linkOpenerConfig`) |
 | `GET /api/apps/[id]/lists` | 화면이 묻는 앱 서버의 목록(`?kind=tools` · `resources` · `templates`, `?session=` 이면 그 세션이 실행되는 환경의 앱 자격 증명으로 읽는다). 도구는 화면이 호출할 수 있는 것만. `?drive=1` 이면 호출한 사람의 연결만 싣는다 |

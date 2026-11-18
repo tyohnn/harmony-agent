@@ -303,17 +303,22 @@ describe("프로젝트의 앱 이벤트 트리거", () =>
         expect((await config.store.listProjectTriggers(config.tenantId, projectId)).map((row) => [row.enabled, row.subscription])).toEqual(rows.map(() => [false, undefined]));
     });
 
-    it("에이전트 정의가 고를 앱의 이벤트는 설치한 앱의 events/list 에서 웹훅으로 받는 이름만 설명과 함께 오고, 설치하지 않은 앱 · 권한이 없는 앱 · 이벤트를 내지 않는 앱 · 닿지 않는 앱은 이유다", async () =>
+    it("에이전트 정의가 고를 앱의 이벤트는 설치한 앱의 events/list 에서 웹훅으로 받는 이름만 설명과 함께 오고, 설치하지 않은 앱 · 이벤트를 내지 않는 앱 · 닿지 않는 앱은 이유다", async () =>
     {
         await installApp({ id: "far-app", name: "닿지 않는 앱", server: { url: "http://127.0.0.1:9/mcp" }, permissions: ["agent.wake"] }, config);
 
-        expect(await triggerEventChoices("test-app", config)).toEqual({ ok: true, events: [{ name: "card.added", description: "카드가 생겼어요." }, { name: "card.completed" }] });
-        expect(await Promise.all(["missing-app", "quiet-app", "plain-app", "far-app"].map(async (appId) => triggerEventChoices(appId, config)))).toEqual([
+        expect(await triggerEventChoices("test-app", config)).toEqual({ ok: true, canWake: true, events: [{ name: "card.added", description: "카드가 생겼어요." }, { name: "card.completed" }] });
+        expect(await Promise.all(["missing-app", "plain-app", "far-app"].map(async (appId) => triggerEventChoices(appId, config)))).toEqual([
             { ok: false, reason: "missing-app" },
-            { ok: false, reason: "permission" },
             { ok: false, reason: "unsupported" },
             { ok: false, reason: "unreachable" },
         ]);
+        expect(remote.size).toBe(0);
+    });
+
+    it("에이전트 실행 권한이 없는 앱도 이벤트 목록은 읽어 오고, 그 권한을 받기 전에는 에이전트를 깨울 수 없다고 함께 알린다", async () =>
+    {
+        expect(await triggerEventChoices("quiet-app", config)).toEqual({ ok: true, canWake: false, events: [{ name: "card.added", description: "카드가 생겼어요." }, { name: "card.completed" }] });
         expect(remote.size).toBe(0);
     });
 
