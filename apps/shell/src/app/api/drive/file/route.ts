@@ -66,7 +66,9 @@ export const PUT = asPerson(async (request, _context: unknown, kernel): Promise<
         case undefined:
             return UNREADABLE();
         case "denied":
-            return Response.json({ error: "이 공간에는 읽기만 할 수 있어요." }, { status: 403 });
+            return written.viewOnly === true
+                ? Response.json({ error: "프로젝트를 만든 사람만 이 공간에 쓸 수 있어요.", reason: "view-only" }, { status: 403 })
+                : Response.json({ error: "이 공간에는 읽기만 할 수 있어요." }, { status: 403 });
         case "invalid":
             return Response.json({ error: written.reason ?? "경로를 확인해 주세요. 파일은 4MB까지 저장할 수 있어요." }, { status: 400 });
         case "conflict":

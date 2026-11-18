@@ -10,7 +10,7 @@ import { asPerson } from "../../../../_lib/kernel";
  * 채널의 켜기 설정(2026-11-11, 세 층 가운데 켜기). `GET` 은 조직이 설치한 앱 · 스킬과 이 채널의 켜짐, 호출한 사람이 바꿀 수 있는지(`editable`),
  * `PUT { kind, id, on }` 은 하나를 켜고 끈다. 채널 하나에 설정 하나이고 그 채널의 모든 턴(코디네이터의 채널 세션 · 스레드 세션)에 걸린다.
  *
- * ⚠ 없거나 볼 수 없는 채널 · 설치하지 않은 앱 · 없는 스킬은 404, 채널의 목적을 고칠 수 없는 사람(구성원이 아닌 사람)은 403 · `reason: "not-member"` 다.
+ * ⚠ 없거나 볼 수 없는 채널 · 설치하지 않은 앱 · 없는 스킬은 404, 채널의 목적을 고칠 수 없는 사람(구성원이 아닌 사람)은 403 · `reason: "not-member"`, 다른 사람이 만든 프로젝트의 채널이면 `reason: "view-only"` 다(2026-11-18).
  */
 type Params = { params: Promise<{ kind: string; id: string }> };
 
@@ -50,5 +50,7 @@ export const PUT = asPerson(async (request, { params }: Params, kernel): Promise
             return Response.json(MISSING, { status: 404 });
         case "not-member":
             return Response.json({ error: "채널의 멤버만 바꿀 수 있어요.", reason: "not-member" }, { status: 403 });
+        case "view-only":
+            return Response.json({ error: "프로젝트를 만든 사람만 바꿀 수 있어요.", reason: "view-only" }, { status: 403 });
     }
 });

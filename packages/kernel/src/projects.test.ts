@@ -198,7 +198,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await setProjectCoordinator(projectId, agent(marketing.memberId), config)).toMatchObject({ coordinator: agent(marketing.memberId) });
     });
 
-    it("공개 프로젝트를 볼 수만 있는 사람(구성원이 아닌 사람)은 코디네이터를 바꾸지 못한다(보안 리뷰 2026-11-06)", async () =>
+    it("공개 프로젝트를 볼 수만 있는 사람(만든 사람이 아닌 사람)은 코디네이터를 바꾸지 못한다(보안 리뷰 2026-11-06 · 2026-11-18)", async () =>
     {
         const marketing = await staffedTeam("광고");
         const opened = await openProject({ name: "보기만 하는 프로젝트", teamIds: [], originTeamId: marketing.teamId }, config);
@@ -209,7 +209,7 @@ describe("팀과 함께 여는 프로젝트", () =>
 
         const asViewer: KernelConfig = { ...config, principal: { kind: "person", userId: viewer, role: "member", name: "구경꾼" } };
 
-        expect(await setProjectCoordinator(projectId, agent(marketing.memberId), asViewer)).toBe("not-member");
+        expect(await setProjectCoordinator(projectId, agent(marketing.memberId), asViewer)).toBe("view-only");
     });
 });
 

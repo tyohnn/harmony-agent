@@ -125,12 +125,36 @@ export const sessionSummary = async (id: string, config: KernelConfig): Promise<
     return { ...summary, ...(environment === undefined ? {} : { environment }), ...(controls ? {} : { viewOnly: true }) };
 };
 
-export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean> =>
-    title.trim() !== "" && (await visibleRecord(id, config)) !== undefined && (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
+/**
+ * 볼 수 있는 세션인데 다른 사람이 만든 프로젝트의 세션이면 `view-only` 다(2026-11-18, `project-control.ts`). 이름 바꾸기 · 보관 · 삭제는 만든 사람만 한다.
+ * 볼 수 없는 세션은 판정하지 않고 없는 것으로 둔다.
+ */
+const viewOnlyAt = async (id: string, config: KernelConfig): Promise<boolean> => !await controlsSession(id, config);
 
-export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig): Promise<boolean> =>
+export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean | "view-only"> =>
 {
-    const updated = (await visibleRecord(id, config)) !== undefined && (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
+    if (title.trim() === "" || (await visibleRecord(id, config)) === undefined)
+    {
+        return false;
+    }
+
+    return await viewOnlyAt(id, config) ? "view-only" : (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
+};
+
+/** 보관 · 고정을 바꾼다. 보관은 만든 사람만 하고(`view-only`), 고정은 보는 사람 누구나 한다 */
+export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig): Promise<boolean | "view-only"> =>
+{
+    if ((await visibleRecord(id, config)) === undefined)
+    {
+        return false;
+    }
+
+    if (flags.archived !== undefined && await viewOnlyAt(id, config))
+    {
+        return "view-only";
+    }
+
+    const updated = (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
 
     if (updated && flags.archived === true)
     {
@@ -141,13 +165,18 @@ export const setSessionFlags = async (id: string, flags: { readonly archived?: b
 };
 
 /** 세션을 삭제한다. 실행되는 턴이 있으면 멈추고, DB 의 세션과 이벤트와 임시 작업 폴더를 삭제한다 */
-export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean> =>
+export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean | "view-only"> =>
 {
     const record = await visibleRecord(id, config);
 
     if (record === undefined)
     {
         return false;
+    }
+
+    if (await viewOnlyAt(id, config))
+    {
+        return "view-only";
     }
 
     const running = live().get(id);

@@ -28,6 +28,7 @@ import { harmonyOf } from "./harmony";
 import type { DefinitionOptions } from "./instances";
 import { turnedOffAt } from "./seat-load";
 import { myInstallation, myInstallations } from "./installations";
+import { channelRefusal } from "./project-control";
 
 /**
  * 자리마다의 켜기(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`). 메뉴의 후보와 켜고 끄기다.
@@ -263,9 +264,10 @@ export const channelToggles = async (scope: ChannelScope, config: KernelConfig):
 };
 
 /**
- * 채널에서 하나를 켜거나 끈다. 볼 수 없는 채널 · 설치하지 않은 앱 · 없는 스킬이면 `missing`, 채널의 목적을 고칠 수 없는 사람이면 `not-member` 다.
+ * 채널에서 하나를 켜거나 끈다. 볼 수 없는 채널 · 설치하지 않은 앱 · 없는 스킬이면 `missing`, 채널의 목적을 고칠 수 없는 사람이면 `not-member`
+ * (다른 사람이 만든 프로젝트면 `view-only`, 2026-11-18)다.
  */
-export const setChannelToggle = async (scope: ChannelScope, item: ToggleItem, on: boolean, config: KernelConfig, now: Date = new Date()): Promise<"saved" | "missing" | "not-member"> =>
+export const setChannelToggle = async (scope: ChannelScope, item: ToggleItem, on: boolean, config: KernelConfig, now: Date = new Date()): Promise<"saved" | "missing" | "not-member" | "view-only"> =>
 {
     const roster = await rosterOf(config);
 
@@ -276,7 +278,7 @@ export const setChannelToggle = async (scope: ChannelScope, item: ToggleItem, on
 
     if (!canEditPurpose(config.principal, scope, roster))
     {
-        return "not-member";
+        return channelRefusal(scope);
     }
 
     await config.store.setToggle(config.tenantId, toggleSeatKey(scope), item, on, now.toISOString());

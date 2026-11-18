@@ -1,0 +1,145 @@
+import { randomUUID } from "node:crypto";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import type { ChannelScope, Principal, SpaceScope } from "@os-playground/agents";
+
+import { COLLEAGUE_USER } from "./auth/seed";
+import { deleteSession, renameSession, setSessionFlags } from "./catalog";
+import { joinChannel } from "./channel-access";
+import { channelPurpose, setChannelPurpose } from "./channel-purpose";
+import { kernelFor, type KernelConfig } from "./config";
+import { listSpaces, readDriveFile, writeDriveFile } from "./drive";
+import { changePlan, channelPlan } from "./plans";
+import { openProject, setProjectCoordinator } from "./projects";
+import { addTeamMember } from "./teams";
+import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
+import { tempRoot, type TempRoot } from "./testing/root";
+import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
+
+/**
+ * 프로젝트의 나머지 손잡이(2026-11-18, 사람의 결정: 모두 막는다). 말 · 승인 · 댓글처럼 목적 · 계획 · 코디네이터 바꾸기, 프로젝트 공간에 쓰기, 세션의
+ * 멈추기 · 대기열 · 백그라운드 작업 멈추기, 이름 바꾸기 · 보관 · 삭제도 프로젝트를 만든 사람만 한다. 다른 조직원은 읽기만 하고 답은 `view-only` 다.
+ *
+ * 나(소유자)가 프로젝트를 만들고, 동료(구성원)는 그 프로젝트 채널에 「참여하기」로 들어와 있다. 들어와도 읽기만 한다. 판정은 녹화 없이 메모리 DB 로 몬다.
+ */
+const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
+
+let temp: TempRoot;
+let me: KernelConfig;
+let colleague: KernelConfig;
+let channel: ChannelScope = { kind: "project", projectId: "" };
+let space: SpaceScope = { kind: "project", projectId: "" };
+let researcher = "";
+
+const myId = (): string => (me.principal.kind === "person" ? me.principal.userId : "");
+
+/** 내가 프로젝트 채널에 남긴 메시지의 스레드에 선 리서처의 세션 */
+const threadSession = async (): Promise<string> =>
+{
+    const at = new Date().toISOString();
+    const root = await me.store.addChannelMessage(me.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: myId() }, text: "@리서처 조사해 줘", at });
+    const id = randomUUID();
+
+    await me.store.createSession({
+        id,
+        tenantId: me.tenantId,
+        header: { kind: "header", version: 1, prompt: "조사해 줘", model: "m", recordedAt: at, sdkVersion: "0" },
+        createdAt: at,
+        instanceId: researcher,
+        threadId: root?.id ?? "",
+        openedBy: myId(),
+    });
+
+    return id;
+};
+
+beforeAll(async () =>
+{
+    temp = tempRoot("kernel-project-handles-");
+    me = temp.config;
+    colleague = kernelFor(me.tenantId, COLLEAGUE, temp.config);
+
+    await me.store.ensureMember(me.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
+
+    const { teamId } = await ledTeamInLedger(me, "캠페인 팀");
+
+    researcher = await hireInLedger(me, "리서처");
+    await addTeamMember(teamId, { type: "instance", instanceId: researcher }, me);
+
+    const opened = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, me);
+    const projectId = opened.kind === "opened" ? opened.project.id : "";
+
+    channel = { kind: "project", projectId };
+    space = { kind: "project", projectId };
+    await joinChannel(channel, colleague);
+});
+
+afterAll(() => temp.cleanup());
+
+describe("프로젝트의 나머지 손잡이", () =>
+{
+    it("프로젝트의 목적 · 계획 · 코디네이터는 만든 사람만 바꾼다", async () =>
+    {
+        const projectId = channel.kind === "project" ? channel.projectId : "";
+
+        // 다른 조직원: 바꾸지 못하고, 화면이 고치는 손잡이를 세우지 않게 고칠 수 없다고 받는다
+        expect(await setChannelPurpose(channel, "20대 캠퍼에게 알린다", colleague)).toEqual({ kind: "view-only" });
+        expect(await changePlan(channel, { kind: "add", title: "경쟁사 조사" }, colleague)).toEqual({ kind: "view-only" });
+        expect(await setProjectCoordinator(projectId, { type: "instance", instanceId: researcher }, colleague)).toBe("view-only");
+        expect(await channelPurpose(channel, colleague)).toMatchObject({ editable: false });
+        expect(await channelPlan(channel, colleague)).toMatchObject({ editable: false });
+
+        // 만든 사람: 바꾼다
+        expect(await setChannelPurpose(channel, "20대 캠퍼에게 알린다", me)).toEqual({ kind: "saved", purpose: "20대 캠퍼에게 알린다" });
+        expect(await changePlan(channel, { kind: "add", title: "경쟁사 조사" }, me)).toMatchObject({ kind: "saved", items: [{ title: "경쟁사 조사" }] });
+        expect(await setProjectCoordinator(projectId, { type: "instance", instanceId: researcher }, me)).toMatchObject({ coordinator: { type: "instance", instanceId: researcher } });
+        expect(await channelPurpose(channel, me)).toMatchObject({ purpose: "20대 캠퍼에게 알린다", editable: true });
+    });
+
+    it("프로젝트 공간에는 만든 사람만 쓰고 다른 조직원은 읽기만 한다", async () =>
+    {
+        const mine = { type: "user_actor", userId: myId() } as const;
+        const theirs = { type: "user_actor", userId: COLLEAGUE_USER.id } as const;
+
+        expect(await writeDriveFile(space, { path: "브리프.md", content: "첫 브리프", baseVersion: 0 }, mine, me)).toMatchObject({ kind: "written" });
+
+        // 다른 조직원은 읽되 쓰지 못한다. 「참여하기」로 들어온 구성원이어도 같다
+        expect(await readDriveFile(space, "브리프.md", theirs, colleague)).toMatchObject({ content: "첫 브리프", writable: false });
+        expect(await writeDriveFile(space, { path: "브리프.md", content: "몰래 고친 브리프", baseVersion: 1 }, theirs, colleague)).toEqual({ kind: "denied", viewOnly: true });
+        expect(await writeDriveFile(space, { path: "새 메모.md", content: "끼워 넣기", baseVersion: 0 }, theirs, colleague)).toEqual({ kind: "denied", viewOnly: true });
+        expect((await listSpaces(theirs, colleague))?.find((each) => each.scope.kind === "project")).toMatchObject({ writable: false });
+        expect((await listSpaces(mine, me))?.find((each) => each.scope.kind === "project")).toMatchObject({ writable: true });
+    });
+
+    it("프로젝트 세션의 멈추기 · 대기열 · 백그라운드 작업 멈추기는 만든 사람만 한다", async () =>
+    {
+        const sessionId = await threadSession();
+
+        expect(await interruptSession(sessionId, colleague)).toBe("view-only");
+        expect(await stopTask(sessionId, "task-1", colleague)).toBe("view-only");
+        expect(await unqueue(sessionId, "queued-1", colleague)).toBe("view-only");
+        expect(await sendNow(sessionId, "queued-1", colleague)).toBe("view-only");
+
+        // 만든 사람은 관문을 지난다. 실행되는 턴도 대기열의 말도 없어 할 일이 없을 뿐이다
+        expect(await interruptSession(sessionId, me)).toBe(false);
+        expect(await stopTask(sessionId, "task-1", me)).toBe(false);
+        expect(await unqueue(sessionId, "queued-1", me)).toBe(false);
+        expect(await sendNow(sessionId, "queued-1", me)).toBe(false);
+    });
+
+    it("프로젝트 세션의 이름 바꾸기 · 보관 · 삭제는 만든 사람만 한다", async () =>
+    {
+        const sessionId = await threadSession();
+
+        expect(await renameSession(sessionId, "남이 붙인 이름", colleague)).toBe("view-only");
+        expect(await setSessionFlags(sessionId, { archived: true }, colleague)).toBe("view-only");
+        expect(await deleteSession(sessionId, colleague)).toBe("view-only");
+        expect((await me.store.getSession(me.tenantId, sessionId))?.title).toBeUndefined();
+
+        expect(await renameSession(sessionId, "가을 캠페인 조사", me)).toBe(true);
+        expect(await setSessionFlags(sessionId, { archived: true }, me)).toBe(true);
+        expect(await deleteSession(sessionId, me)).toBe(true);
+        expect(await me.store.getSession(me.tenantId, sessionId)).toBeUndefined();
+    });
+});
