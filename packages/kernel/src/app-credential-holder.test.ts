@@ -164,17 +164,6 @@ describe("턴은 실행 주체의 연결만 싣는다", () =>
         expect(await subjectInTurn(channel, kernelFor(me.tenantId, systemPrincipal("schedule"), me))).toBe("lawyer-lee");
     });
 
-    it("조직 전체 · 채널 · 에이전트 계정의 옛 줄이 금고에 남아 있어도 어느 턴에도 싣지 않는다", async () =>
-    {
-        await sealLogin("secure-app", "org-token", (server as OAuthApp).url, me, "org");
-        await sealLogin("secure-app", "team-token", (server as OAuthApp).url, me, `team:${marketing}`);
-
-        const dm = await withSessionCredentials(await dmOf(LOCAL_USER.id), me);
-
-        expect(await bearerFor(manifest(server as OAuthApp), dm)).toEqual({ kind: "absent" });
-        expect(await subjectInTurn(await inChannel(`team:${marketing}`), me)).toBeUndefined();
-    });
-
     it("실행 주체의 줄이 「다시 연결」이면 다른 줄로 넘어가지 않고 다시 연결해야 한다고 답한다", async () =>
     {
         await connectAs(colleague, "lawyer-lee");

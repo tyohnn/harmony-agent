@@ -166,13 +166,13 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         opened.push(second);
         await first.ensureTenant({ id: tenantId, name: "가" });
-        await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "org", status: "connected", sealed: "v1.old", now: "2026-11-05T00:00:00.000Z" });
+        await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.old", now: "2026-11-05T00:00:00.000Z" });
 
-        const held = first.lockAppCredential(tenantId, "sample-todo", "org", async () =>
+        const held = first.lockAppCredential(tenantId, "sample-todo", "person:u1", async () =>
         {
             order.push("first:in");
             await gate;
-            await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "org", status: "connected", sealed: "v1.new", now: "2026-11-05T00:01:00.000Z" });
+            await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.new", now: "2026-11-05T00:01:00.000Z" });
             order.push("first:out");
         });
 
@@ -181,11 +181,11 @@ describe.skipIf(url === undefined)("Postgres", () =>
             await new Promise((resolve) => setTimeout(resolve, 10));
         }
 
-        const waiting = second.lockAppCredential(tenantId, "sample-todo", "org", async () =>
+        const waiting = second.lockAppCredential(tenantId, "sample-todo", "person:u1", async () =>
         {
             order.push("second:in");
 
-            return (await second.getAppCredential(tenantId, "sample-todo", "org"))?.sealed;
+            return (await second.getAppCredential(tenantId, "sample-todo", "person:u1"))?.sealed;
         });
 
         await new Promise((resolve) => setTimeout(resolve, 200));

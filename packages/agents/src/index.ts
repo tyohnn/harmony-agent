@@ -167,4 +167,6 @@ export type { DecideVerdict, FileChange, NewOrgSkill, NewSkillVersion, OrgSkill,
 export { attachConnectorVerdict, canEditAppSkills, LEGACY_SKILL_PLUGIN, legacySkillRename, ORG_APP_NAME_LIMIT, orgAppIdFor, orgAppName, orgAppOf } from "./org-app";
 export type { AttachVerdict, NewOrgApp, OrgApp, SkillOwner } from "./org-app";
 export { withOrgApps } from "./org-app-legacy";
+export { withoutOrgScoped } from "./person-only-legacy";
+export type { LegacyCredential, OrgScopedLedger } from "./person-only-legacy";
 export type { LegacyLedger, LegacyOrgSkill } from "./org-app-legacy";

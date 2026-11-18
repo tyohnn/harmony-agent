@@ -292,11 +292,9 @@ describe("여는 사람의 자격", () =>
         await finishAppConnect("secure-docs", Object.fromEntries(new URL(location).searchParams), config);
     };
 
-    it("지켜지는 앱은 여는 사람이 맺은 연결로만 열고, 그 사람이 연결하지 않았으면 옛 조직 공개 줄이 남아 있어도 연결부터 하라고 답한다", async () =>
+    it("지켜지는 앱은 여는 사람이 맺은 연결로만 열고, 그 사람이 연결하지 않았으면 연결부터 하라고 답한다", async () =>
     {
         const path = await saveLink("지켜짐", "https://secure.example/a");
-
-        await sealLogin("secure-docs", "org-token", secure.url, config, "org");
 
         expect(await openDriveLink(org, path, { appId: "secure-docs" }, config)).toMatchObject({ kind: "connect", opener: { appId: "secure-docs" } });
 

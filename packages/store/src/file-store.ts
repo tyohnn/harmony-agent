@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
 import { readConnectorAuth, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -134,8 +134,10 @@ export const fileStore = (dir: string): Store =>
 
         // ⚠ 조직 앱 전(2026-11-16)에 적은 독립 스킬은 앱이 없다. 스킬마다 조직 앱 하나로 옮기고 끈 줄의 옛 이름을 바꾼다. 열 때마다 같고, 다음 쓰기에서 파일에 남는다
         const moved = withOrgApps({ appInstallations: loaded.appInstallations ?? {}, orgSkills: loaded.orgSkills ?? {}, turnedOff: loaded.turnedOff ?? {} });
+        // ⚠ 앱과 연결이 사람마다가 되기 전(2026-11-18)의 조직 설치 줄과 사람 밖의 금고 줄은 걷는다. Postgres 는 마이그레이션(20261118003000)이 지운다
+        const personOnly = withoutOrgScoped({ appInstallations: moved.appInstallations, appCredentials: loaded.appCredentials ?? {} });
 
-        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, connectors, ...moved }, {
+        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, connectors, ...moved, ...personOnly }, {
             turnShelf: shelf,
             save: (state) =>
             {
