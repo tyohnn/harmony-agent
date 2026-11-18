@@ -106,7 +106,7 @@ export const threadSend = defineTool({
             case "invalid":
                 return fail("전할 말이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
             default:
-                return fail("말을 전하지 못했어요. 그 구성원의 배포가 남아 있는지 확인해 주세요.");
+                return fail("말을 전하지 못했어요. 그 구성원인 배포된 에이전트가 남아 있는지 확인해 주세요.");
         }
     },
 });
@@ -157,7 +157,7 @@ export const coordinatorSend = defineTool({
         }, config);
 
         return sent.kind === "missing"
-            ? fail(`${role}에게 전하지 못했어요. ${role}의 배포가 남아 있는지 확인해 주세요.`)
+            ? fail(`${role}에게 전하지 못했어요. ${role}인 배포된 에이전트가 남아 있는지 확인해 주세요.`)
             : ok({ channel: info.key, to: coordinator.name, sessionId: sent.sessionId, queued: sent.kind === "queued", left: RELAY_LIMIT - relay.chain.hops });
     },
 });

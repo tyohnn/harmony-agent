@@ -32,13 +32,13 @@ const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unkno
 
 const INTERVAL_MS = 30_000;
 
-const MISSING_MESSAGE: RunError = { type: "initial_message_missing_error", message: "초기 메시지가 없어 세션을 열지 못했어요. 배포에 초기 메시지를 적어 주세요." };
-const MISSING_AGENT: RunError = { type: "agent_missing_error", message: "배포의 에이전트를 찾지 못해 세션을 열지 못했어요." };
+const MISSING_MESSAGE: RunError = { type: "initial_message_missing_error", message: "초기 메시지가 없어 세션을 열지 못했어요. 배포된 에이전트에 초기 메시지를 적어 주세요." };
+const MISSING_AGENT: RunError = { type: "agent_missing_error", message: "에이전트 정의를 찾지 못해 세션을 열지 못했어요." };
 
 const announce = (type: DeploymentEventType, subject: string, config: KernelConfig, now: Date): void =>
     publish(outboundEvent({ id: `whe_${randomUUID().replace(/-/g, "")}`, type, subject, tenantId: config.tenantId, now }));
 
-const ARCHIVED_AGENT: RunError = { type: "agent_archived_error", message: "배포의 에이전트를 보관해서 세션을 열지 못했어요. 다른 에이전트로 배포를 만들어 주세요." };
+const ARCHIVED_AGENT: RunError = { type: "agent_archived_error", message: "에이전트 정의를 보관해서 세션을 열지 못했어요. 다른 에이전트를 배포해 주세요." };
 
 const opened = (started: StartedSession | undefined): RunOutcome => (started === undefined ? { error: MISSING_AGENT } : { sessionId: started.id });
 
