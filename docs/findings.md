@@ -1331,3 +1331,17 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | `WebFetch` 는 `domain:example.com` 규칙을, 앱(MCP) 도구는 글 없는 그 도구 이름(`mcp__probe__add_card`)을 `localSettings` 로 제안했다 | 실물 호출 |
 | 어느 도구도 물은 도구와 다른 이름의 규칙을 제안하지 않았다. 다른 이름으로 제안하는 짝(파일 도구 묶음 같은 것)은 보지 못해 도메인에 짝의 표를 두지 않았다 | 실물 호출 |
 | 읽기만 하는 셸 명령(`git status`)은 묻지 않고 실행됐다 | 실물 호출 |
+
+## 실행 주체의 앱과 프로젝트의 승인(2026-11-18)
+
+`docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md` 의 두 규칙을 Haiku 5.5 · 낮음 · 승인 요청으로 떴다. 둘 다 AI Gateway 로 떴다.
+
+| 본 것 | 근거 |
+|---|---|
+| 새 배포와의 DM 에서 턴은 DM 을 연 사람이 추가한 앱(할 일 카드)을 싣는다. 그 서버는 `session.started` 의 MCP 서버 목록에 `connected` 로 서고, 모델은 도구 검색(`ToolSearch`)으로 그 도구(`mcp__sample-todo__add_card` …)를 찾아 이름을 답한다 | 녹화 `recordings/runner-apps`(호출 31개, $0.0041) · `runner-apps-recorded.test.ts` |
+| 배포의 정의가 스킬로 가리키지만 실행 주체가 추가하지 않은 앱(`linear:triage` 의 linear)은 MCP 서버 목록에 없고, 턴의 첫머리에 `apps.missing`(`["linear"]`)이 선다. 모델은 그 앱이 없다는 것을 따로 말하지 않는다 | 녹화 `recordings/runner-apps` · `runner-apps-recorded.test.ts` |
+| 프로젝트 채널에서 리서처를 멘션한 말의 스레드 세션은 `drive_read` → `Glob` → `Read` → `Edit` → `thread_done` 차례로 README 를 고치고, 승인 요청에서는 `Edit` 와 `thread_done`(쓰는 시스템 도구)이 승인을 묻는다 | 녹화 `recordings/project-approval` · `approvals.test.ts` |
+| 멘션 없이 남긴 말을 「직접 하라」고 하면 코디네이터(팀장)의 채널 세션도 다른 팀원에게 넘기지 않고 `Read` → `Edit` 로 고치며 승인을 묻는다 | 녹화 `recordings/project-approval` · `project-control.test.ts` |
+| 스레드가 먼저 끝나 그 알림이 코디네이터의 채널 세션을 열면, 그 세션의 첫 메시지가 빈 글로 적혀 테이프의 세션 줄(`kind: "session"`)이 빈 글이 된다. 그러면 첫 메시지가 빈 세션 모두가 그 테이프로 짝지어질 수 있어, 채널 세션을 말로 먼저 여는 차례로 다시 떴다 | 녹화(첫 번째 `project-approval`, 갈아 끼웠다) |
+| AI Gateway 로 뜬 테이프의 모델 이름은 `anthropic/claude-haiku-5.5` 이고 Anthropic 길로 재생하는 요청은 `claude-haiku-5-5` 다. 짝짓기는 그 꼴의 차이를 걷고 견준다(`packages/session` 의 `pickCall`) | 녹화 `recordings/project-approval` · `recordings/project-coordinator` 의 `model` 칸 |
+| 커널 시험에서도 테이프로 진짜 턴을 실행할 수 있다. 대리 창구 라우트 자리에 작은 HTTP 서버를 세우면(`testing/tape-replay.ts`) 실행기와 클로드 코드가 진짜로 돌고, 한 턴이 1~2초다 | `project-control.test.ts` · `approvals.test.ts` · `runner-apps-recorded.test.ts` |
