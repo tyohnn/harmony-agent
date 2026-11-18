@@ -25,7 +25,16 @@ export const Scenario = Schema.Struct({
      * 무엇을 세우는가. 새 배포와의 DM 과 하모니 DM 둘이다. 새 배포는 이름과 정의의 지침(`system`)을 정할 수 있다. 하모니의 정의는 조직이 고치지 못해 지침을 받지 않는다
      */
     setup: Schema.Union([
-        Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))), system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }),
+        Schema.Struct({
+            kind: Schema.Literal("dm"),
+            name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
+            system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
+            /**
+             * 정의가 적을 스킬(2026-11-18). 설치한 앱의 스킬을 가리키는 꼴 `<앱 번호>:<스킬 이름>` 이다. 실행 주체가 추가하지 않은 앱을 가리키면 그 턴이
+             * `apps.missing` 으로 알린다
+             */
+            skills: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*:[^\s:]+$/)))),
+        }),
         Schema.Struct({ kind: Schema.Literal("harmony") }),
         /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 배포로 둔다. 말은 그 채널(프로젝트가 있으면 프로젝트 채널) 본문에 남긴다 */
         Schema.Struct({

@@ -258,6 +258,17 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...channel, org: undefined }))).toBeUndefined();
     });
 
+    it("새 배포와의 DM 은 정의의 스킬을 「앱 번호:스킬 이름」으로 적을 수 있고, 그 꼴이 아니면 거절한다. 실행 주체가 추가하지 않은 앱을 정의가 가리키는 장면을 뜨려는 것이다", () =>
+    {
+        const skilled = { ...scenario, setup: { kind: "dm", skills: ["linear:triage"] } };
+
+        expect(decodeScenario(JSON.stringify(skilled))).toMatchObject({ setup: { kind: "dm", skills: ["linear:triage"] } });
+        expect(decodeScenario(JSON.stringify({ ...skilled, setup: { kind: "dm", skills: ["triage"] } }))).toBeUndefined();
+        const [withSkills, without] = [decodeScenario(JSON.stringify(skilled)), decodeScenario(JSON.stringify(scenario))];
+
+        expect(withSkills === undefined || without === undefined ? undefined : scenarioHash(withSkills) !== scenarioHash(without)).toBe(true);
+    });
+
     it("팀 채널 시나리오는 프로젝트를 둘 수 있고, 그러면 말은 그 팀으로 연 프로젝트 채널에 남긴다", () =>
     {
         const project = { ...channel, setup: { ...channel.setup, project: "가을 캠페인" } };
