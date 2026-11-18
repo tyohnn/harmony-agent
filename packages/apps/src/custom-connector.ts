@@ -59,14 +59,14 @@ export const readCustomConnector = (body: unknown): CustomConnectorRead =>
 
     if (url === "" || !serverUrlAllowed(url))
     {
-        return { ok: false, reason: "원격 MCP 서버의 https 주소를 적어 주세요." };
+        return { ok: false, reason: "https로 시작하는 MCP 서버 주소를 적어 주세요." };
     }
 
     const rawName = typeof body === "object" && body !== null && "name" in body && typeof body.name === "string" ? body.name : "";
 
     if (UNSAFE_NAME.test(rawName))
     {
-        return { ok: false, reason: "이름에는 줄바꿈이나 꺾쇠(< >)를 쓸 수 없어요." };
+        return { ok: false, reason: "이름에서 줄바꿈과 < >를 빼 주세요." };
     }
 
     const name = field(body, "name") === "" ? hostLabel(url) ?? url : field(body, "name");

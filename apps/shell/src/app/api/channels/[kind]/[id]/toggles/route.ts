@@ -51,6 +51,6 @@ export const PUT = asPerson(async (request, { params }: Params, kernel): Promise
         case "not-member":
             return Response.json({ error: "채널의 멤버만 바꿀 수 있어요.", reason: "not-member" }, { status: 403 });
         case "view-only":
-            return Response.json({ error: "프로젝트를 만든 사람만 바꿀 수 있어요.", reason: "view-only" }, { status: 403 });
+            return Response.json({ error: "프로젝트를 만든 사람만 커넥터와 스킬을 켜고 끌 수 있어요.", reason: "view-only" }, { status: 403 });
     }
 });

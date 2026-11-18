@@ -13,10 +13,10 @@ const answer = (done: boolean | "view-only"): Response =>
 {
     if (done === "view-only")
     {
-        return viewOnlyResponse("대기열을 바꿀");
+        return viewOnlyResponse("보낼 메시지를 바꿀");
     }
 
-    return done ? new Response(null, { status: 204 }) : Response.json({ error: "대기열에 그 메시지가 없어요." }, { status: 404 });
+    return done ? new Response(null, { status: 204 }) : Response.json({ error: "이미 보냈거나 지운 메시지예요. 새로고침해 주세요." }, { status: 404 });
 };
 
 export const POST = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>

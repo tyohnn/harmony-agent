@@ -13,5 +13,5 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ id
         return viewOnlyResponse("멈출");
     }
 
-    return stopped ? new Response(null, { status: 204 }) : Response.json({ error: "실행 중인 턴이 없어요." }, { status: 409 });
+    return stopped ? new Response(null, { status: 204 }) : Response.json({ error: "이미 끝났어요." }, { status: 409 });
 });

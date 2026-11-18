@@ -341,7 +341,7 @@ describe("세션 화면 상태", () =>
 
     it("실행 주체가 추가하지 않아 싣지 않은 앱은 「추가하지 않은 앱」 알림 한 줄로 서고, 빈 목록이면 서지 않는다", () =>
     {
-        expect(fold([started, said, { kind: "apps.missing", apps: ["linear", "notion"] }]).turns.at(-1)).toEqual({ kind: "notice", id: "apps-missing:1", text: "추가하지 않은 앱이라 싣지 않았어요 · linear, notion" });
+        expect(fold([started, said, { kind: "apps.missing", apps: ["linear", "notion"] }]).turns.at(-1)).toEqual({ kind: "notice", id: "apps-missing:1", text: "추가하지 않은 앱은 쓰지 않았어요: linear, notion" });
         expect(fold([started, said, { kind: "apps.missing", apps: [] }]).turns).toHaveLength(1);
     });
 
