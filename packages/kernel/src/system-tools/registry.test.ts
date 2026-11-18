@@ -6,7 +6,7 @@ import { autoAllowed, catalogIssues, defineTool, mcpToolName, sdkToolName, tools
 
 /**
  * 시스템 도구의 DB. 도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.
- * 채널 도구(`channel.read` · `summary.update` 등)는 다음 단계가 같은 모양으로 DB 에 더한다.
+ * 채널 도구(`project.read` · `summary.update` 등)는 다음 단계가 같은 모양으로 DB 에 더한다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const caller: ToolCaller = { sessionId: "s1", instanceId: "i1" };

@@ -43,7 +43,7 @@ export const agentList = defineTool({
         {
             return fail(input.channel === undefined
                 ? "이 에이전트가 코디네이터인 채널이 없어요. 코디네이터만 일을 넘길 에이전트를 볼 수 있어요."
-                : "그 채널의 코디네이터가 아니거나 찾지 못한 채널이에요. channel_read 를 채널 없이 호출해 내 역할을 확인해 주세요.");
+                : "그 채널의 코디네이터가 아니거나 찾지 못한 채널이에요. project_read 를 channel 없이 호출해 내 역할을 확인해 주세요.");
         }
 
         return ok({

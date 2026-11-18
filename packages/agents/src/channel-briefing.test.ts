@@ -28,7 +28,7 @@ const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
     root,
     lines: research,
     memory: memoryOf("## 진행 중\n- 시장 조사(조사)"),
-    tools: ["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_write", "mcp__os__channel_read", "mcp__os__channel_search"],
+    tools: ["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_write", "mcp__os__project_read", "mcp__os__project_search"],
     timezone: "Asia/Seoul",
     ...extra,
 });
@@ -63,8 +63,8 @@ describe("첫 턴의 브리핑", () =>
     {
         const text = composeBriefing(input())?.text ?? "";
 
-        expect(text).toContain("- mcp__os__channel_read: 채널 본문과 스레드를 차례대로 읽는다");
-        expect(text).toContain("- mcp__os__channel_search");
+        expect(text).toContain("- mcp__os__project_read: 프로젝트의 대화(사람이 코디네이터에게 한 말)와 스레드(세션 하나의 전체 대화)를 차례대로 읽는다");
+        expect(text).toContain("- mcp__os__project_search");
         expect(text).not.toContain("mcp__os__drive_write");
         expect(text).not.toContain("summary_update");
         expect(text).not.toContain("일지");
@@ -118,7 +118,7 @@ describe("첫 턴의 브리핑", () =>
         expect(text).toContain("59번째 답");
         expect(text).not.toContain("- 11-05 15:00 조사: 0번째 답");
         expect(briefing?.cut.find((each) => each.startsWith("스레드의 앞선 말"))).toMatch(/^스레드의 앞선 말 \d+개$/);
-        expect(text).toContain("mcp__os__channel_read 로 읽는다");
+        expect(text).toContain("mcp__os__project_read 로 읽는다");
     });
 
     it("말 하나가 길면 300 토큰에서 자르고 그 뒤를 줄였다고 적는다", () =>

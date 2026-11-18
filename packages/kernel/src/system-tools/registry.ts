@@ -10,7 +10,7 @@ import { errorText, loggedAs } from "../failure";
  * ⚠ **도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.** 이 파일은 그 모양과
  *    선택하는 규칙만 들고 SDK 와 zod 를 모른다. SDK 에 넘기는 일은 `sdk.ts` 한 곳이 한다.
  * ⚠ **새 도구 묶음은 이 파일을 고치지 않고 더한다.** 묶음의 파일에서 `defineTool` 로 도구를 만들고 `index.ts` 의 `SYSTEM_TOOLS`
- *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`),
+ *    에 한 줄을 더한다. 채널 도구(`project.read` · `project.search` · `thread.open` · `summary.update`),
  *    말 전하기 도구(`thread.send` · `coordinator.send`)가 그 자리다.
  * ⚠ **처리기는 세션을 연 배포된 에이전트의 자격으로 호출한다.** 호출한 이(`ToolCaller`)는 세션과 그 세션을 연 배포된 에이전트이고, 판정은 처리기가 호출하는
  *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. DB 의 `access` 는 도구를 보여 줄지만 정하는 문이다.

@@ -107,7 +107,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.text).toContain("- 시장 조사");
         expect(briefing?.text).not.toContain("/memories/team/");
         expect(briefing?.text).toMatch(/김지수\(처음 말\): @조사 가을 캠핑 시장을 조사해 줘/);
-        expect(briefing?.text).toContain("mcp__os__channel_read");
+        expect(briefing?.text).toContain("mcp__os__project_read");
         expect(briefing?.tokens).toBeGreaterThan(0);
         expect(events.some((event) => event.kind === "session.finished")).toBe(true);
     });
