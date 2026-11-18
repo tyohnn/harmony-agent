@@ -5,8 +5,9 @@ import Link from "next/link";
 
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { PendingText } from "@os-playground/blocks/pending";
 import { Button } from "@os-playground/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Folder, LayoutGrid, MoreHorizontal, Settings } from "@os-playground/ui/icons";
 
 import { WidgetStage } from "@/components/apps/WidgetStage";
@@ -19,6 +20,7 @@ import { ProjectAgentsPanel } from "@/components/project/ProjectAgentsPanel";
 import { ProjectAppsPanel } from "@/components/project/ProjectAppsPanel";
 import { ProjectDriveLink, ProjectDrivePanel } from "@/components/project/ProjectDrivePanel";
 import { ProjectSessionsPanel } from "@/components/project/ProjectSessionsPanel";
+import { PendingLines } from "@/components/screen/Pending";
 import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { InstanceChoice } from "@/lib/agentsApi";
 import type { ChannelFeed } from "@/lib/channelApi";
@@ -30,16 +32,15 @@ import type { Staffing } from "@/lib/teamsApi";
 
 import { pinProjectAction } from "../../_lib/channelActions";
 import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
-import type { ProjectDialogs as DialogValues } from "../../_lib/loadChannelDialogs";
 import type { ProjectTabValues } from "../_lib/loadProjectTab";
 
-import { ProjectDialogs, useProjectDialogs } from "./ProjectDialogs";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 
 /**
- * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 「세션」 탭이다. 디자인 캔버스 「우리 조합」의
- * A 프레임 모양이다. 오른쪽 탭은 머리 툴바에 「세션 · 에이전트 · 드라이브 · 앱 · 설정」 순서로 선다(`lib/projectTabs.ts`). 계획은 ⋯ 메뉴의
- * 「채널로 보기」(`?view=channel`)가 연다.
+ * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 탭이다. 디자인 캔버스 「우리 조합」의
+ * A 프레임 모양이다. 오른쪽 탭은 머리 툴바에 「세션 · 에이전트 · 드라이브 · 앱 · 설정」 순서로 선다(2026-11-18, `lib/projectTabs.ts`).
+ * 옛 채널 화면(「채널로 보기」 `?view=channel`)과 ⋯ 메뉴의 「프로젝트 설정」 · 「연결」 창은 이 탭들로 옮기고 걷었다. ⋯ 메뉴에는 고정만 남는다.
+ * ⚠ 채널 화면의 「계획」 탭은 옮기지 않았다. 프로젝트의 계획은 창구(`/api/channels/project/[id]/plan`)로만 남는다.
  * ⚠ 탭은 화면의 상태다. 서버가 따로 읽을 것이 있는 탭만 주소(`?tab=`)에 두고, 주소가 파일을 가리키면(`?file=`) 「드라이브」로 연다(`initialTab`).
  * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
  *   프로젝트에 사람이 들어오는 길은 걷을 것이라 머리에 참여자 배지를 두지 않는다.
@@ -86,14 +87,16 @@ function Header({ id, feed, header, tab, waiting, total, agentCount, onTab }: {
                 <Button variant="ghost" size="sm" aria-label="설정" title="설정" aria-pressed={tab === "settings"} className="aria-pressed:bg-secondary" onClick={() => onTab("settings")}>
                     <Settings aria-hidden /><span className="hidden xl:inline">설정</span>
                 </Button>
-                <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="프로젝트 메뉴" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-56">
-                        {header === undefined ? null : <DropdownMenuItem onClick={() => pin(!header.pinned)}>{header.pinned ? "고정 풀기" : "고정하기"}</DropdownMenuItem>}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem render={<Link href={`${paths.project(id)}?view=channel`} />}>채널로 보기</DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                {header === undefined
+                    ? null
+                    : (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="프로젝트 메뉴" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="min-w-40">
+                                <DropdownMenuItem onClick={() => pin(!header.pinned)}>{header.pinned ? "고정 풀기" : "고정하기"}</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
             </div>
         </div>
     );
@@ -113,14 +116,13 @@ function Intro({ feed }: { readonly feed: ChannelFeed })
     );
 }
 
-export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs, tabs, session, initial }: {
+export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, session, initial }: {
     readonly id: string;
     readonly view: ChannelView;
     readonly header: ProjectHeader | undefined;
     readonly staffing: Staffing | undefined;
     /** 「에이전트 추가」가 고를 조직의 배포된 에이전트. 서버가 읽어 넘긴다 */
     readonly choices: ReadonlyArray<InstanceChoice>;
-    readonly dialogs: DialogValues;
     /** 주소의 서버 탭(`?tab=`)이 읽은 값. 연 탭의 것만 있다 */
     readonly tabs: ProjectTabValues;
     /** 주소(`?session=`)가 가리키는 오른쪽에 연 세션 */
@@ -132,7 +134,6 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     useChannelLive("project", id, view.digest);
 
     const setParams = useUrlParams();
-    const handle = useProjectDialogs(dialogs);
     const [tab, setTab] = useState<ProjectTab | undefined>(initial);
     const [opened, setOpened] = useState<string | undefined>(session);
 
@@ -193,11 +194,42 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
         : <CoordinatorSession key={channelSession} sessionId={channelSession} projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} />;
 
     return (
-        <>
-            <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>
-                <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panels[tab]]} onClose={() => choose(undefined)} />, defaultWidth: 520 })} />
-            </WidgetStage>
-            <ProjectDialogs id={id} dialogs={dialogs} staffing={staffing} handle={handle} />
-        </>
+        <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>
+            <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panels[tab]]} onClose={() => choose(undefined)} />, defaultWidth: 520 })} />
+        </WidgetStage>
+    );
+}
+
+/**
+ * 주소의 번호를 기다리는 동안의 프로젝트 화면. 같은 머리 · 탭 툴바 · 오른쪽 「세션」 칸이 서고, 이름과 값 자리만 막대로 선다.
+ * ⚠ 단추는 서 있되 누를 수 없다. 프로젝트를 아직 몰라 열 것이 없다.
+ */
+export function ProjectWorkspacePending()
+{
+    const head = (
+        <div data-slot="project-header" className="flex h-12 min-w-0 shrink-0 items-center gap-2 px-3">
+            <h1 className="flex min-w-0 items-center gap-1.5 text-[length:var(--ui-text-sm)] font-medium text-card-foreground"><PendingText length={8} /></h1>
+            <div role="toolbar" aria-label="사이드 패널" className="ml-auto flex shrink-0 items-center gap-1">
+                <Button variant="ghost" size="sm" disabled aria-pressed className="aria-pressed:bg-secondary">세션 <PendingText length={1} /></Button>
+                <Button variant="ghost" size="sm" disabled>에이전트 <PendingText length={1} /></Button>
+                <Button variant="ghost" size="sm" disabled aria-label="드라이브"><Folder aria-hidden /><span className="hidden xl:inline">드라이브</span></Button>
+                <Button variant="ghost" size="sm" disabled aria-label="앱"><LayoutGrid aria-hidden /><span className="hidden xl:inline">앱</span></Button>
+                <Button variant="ghost" size="sm" disabled aria-label="설정"><Settings aria-hidden /><span className="hidden xl:inline">설정</span></Button>
+                <Button variant="ghost" size="icon-sm" disabled aria-label="프로젝트 메뉴"><MoreHorizontal aria-hidden /></Button>
+            </div>
+        </div>
+    );
+
+    return (
+        <ChatSplit
+            defaultWidth={520}
+            pane={<div className="flex h-full min-h-0 flex-col">{head}</div>}
+            side={(
+                <div data-slot="right-panels" className="flex h-full min-h-0 flex-col border-l border-border">
+                    <header className="flex h-12 shrink-0 items-center border-b border-border px-4"><h2 className="font-medium">세션</h2></header>
+                    <div className="px-4 py-3"><PendingLines lines={4} /></div>
+                </div>
+            )}
+        />
     );
 }

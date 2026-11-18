@@ -17,10 +17,10 @@ import { choiceFrom, type Params } from "@/lib/urlState";
 import { readRoute } from "./route";
 
 /**
- * 채널의 창(팀 정보 · 참여자)은 주소에 두고, 서버가 연 창의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
+ * 팀 채널의 창(팀 정보)은 주소에 두고, 서버가 연 창의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
  *
  * - 팀: `?details=info|members|settings` 가 팀 정보 창과 처음 선택할 탭이다. 창 안에서 탭을 옮겨도 다시 읽지 않게 창을 열 때 탭 셋의 값을 함께 읽는다.
- * - 프로젝트: `?people=1`(참여자). 프로젝트 설정 · 연결은 프로젝트 화면의 「설정」 · 「앱」 탭이 읽는다(`projects/_lib/loadProjectTab.ts`).
+ * - 프로젝트: 창이 없다. 설정 · 연결은 프로젝트 화면의 「설정」 · 「앱」 탭이 읽는다(`projects/_lib/loadProjectTab.ts`, 2026-11-18).
  *
  * ⚠ 읽지 못한 값은 `undefined` 이고 창은 그 조각에 「읽지 못했어요」를 세운다. 배포된 에이전트 목록은 읽지 못하면 비어 있다.
  */
@@ -42,15 +42,9 @@ export interface TeamDialogValues
 /** 팀 정보 창. 닫혀 있으면 아무것도 읽지 않는다 */
 export type TeamDialogs = { readonly details: undefined } | ({ readonly details: TeamDetailsTab } & TeamDialogValues);
 
-export interface ProjectDialogs
-{
-    /** 참여자 창이 열렸으면 초대할 수 있는 배포된 에이전트 */
-    readonly people?: ReadonlyArray<InstanceChoice>;
-}
-
 const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
 
-/** 조직의 배포된 에이전트. 창의 초대 목록과 프로젝트 화면 「에이전트」 탭의 「에이전트 추가」가 읽는다 */
+/** 조직의 배포된 에이전트. 팀 정보 창의 초대 목록과 프로젝트 화면의 「에이전트」 · 「앱」 탭이 읽는다 */
 export const deployments = async (): Promise<ReadonlyArray<InstanceChoice>> =>
     valueOf(await readRoute(Schema.Array(InstanceChoice), instancesGet, paths.instancesApi(), { params: {} })) ?? [];
 
@@ -79,13 +73,4 @@ export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamD
     ]);
 
     return { details, purpose: purposeOf, toggles: togglesOf, template: valueOf(template) ?? null, deployments: choices, connections: listed };
-};
-
-export const loadProjectDialogs = async (id: string, search: Params): Promise<ProjectDialogs> =>
-{
-    const people = search.get("people") === null ? undefined : await deployments();
-
-    return {
-        ...(people === undefined ? {} : { people }),
-    };
 };
