@@ -201,6 +201,16 @@ describe("테이프의 짝짓기", () =>
         expect(pickCall(tape, new Set(), { ...main, model: "claude-opus-5-5" })).toBeUndefined();
     });
 
+    it("모델은 길(Anthropic · AI Gateway)이 붙인 이름 꼴을 걷고 견준다. Gateway 로 뜬 줄(anthropic/claude-haiku-5.5)도 Anthropic 길의 재생(claude-haiku-5-5)과 짝지어진다", () =>
+    {
+        const tape = [{ ...call("# Environment"), model: "anthropic/claude-haiku-5.5" }];
+        const keys = requestKeys("v1/messages", request("# Environment"));
+
+        expect(pickCall(tape, new Set(), { ...keys, model: "claude-haiku-5-5" })).toBe(0);
+        expect(pickCall(tape, new Set(), { ...keys, model: "anthropic/claude-haiku-5.5" })).toBe(0);
+        expect(pickCall(tape, new Set(), { ...keys, model: "claude-opus-5-5" })).toBeUndefined();
+    });
+
     it("이미 쓴 줄은 다시 선택하지 않고, 남은 줄이 없으면 선택하지 않는다", () =>
     {
         const tape = [call("# Environment"), call("# Environment")];
