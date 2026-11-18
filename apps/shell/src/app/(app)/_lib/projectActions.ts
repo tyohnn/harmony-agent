@@ -7,11 +7,15 @@ import type { Actor } from "@os-playground/agents";
 
 import { PUT as coordinatorPut } from "@/app/api/projects/[id]/coordinator/route";
 import { POST as inviteesPost } from "@/app/api/projects/[id]/invitees/route";
+import { DELETE as inviteeDelete } from "@/app/api/projects/[id]/invitees/[instanceId]/route";
 import { PUT as rulesPut } from "@/app/api/projects/[id]/rules/route";
+import { PATCH as triggerPatch } from "@/app/api/projects/[id]/triggers/[triggerId]/route";
+import { POST as triggerSecretPost } from "@/app/api/projects/[id]/triggers/[triggerId]/secret/route";
 import { POST as projectsPost } from "@/app/api/projects/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { ProjectRules, type ProjectDraft } from "@/lib/teamsApi";
+import { SavedTrigger, TriggerSecret, type TriggerPatch } from "@/lib/triggersApi";
 
 import { readRoute } from "./route";
 
@@ -60,4 +64,30 @@ export async function inviteToProjectAction(projectId: string, invitee: Actor): 
 export async function saveProjectRulesAction(id: string, rules: ReadonlyArray<string>): Promise<Sent<ProjectRules>>
 {
     return readRoute(ProjectRules, rulesPut, paths.projectRulesApi(id), { method: "PUT", params: { id }, body: { rules } });
+}
+
+/** 더한 에이전트를 프로젝트에서 뺀다(2026-11-18). 그 에이전트의 트리거 줄도 빠지고, 끝나면 서버가 다시 그린다 */
+export async function removeFromProjectAction(projectId: string, instanceId: string): Promise<Sent<unknown>>
+{
+    const sent = await readRoute(Ok, inviteeDelete, paths.projectInviteeApi(projectId, instanceId), { method: "DELETE", params: { id: projectId, instanceId } });
+
+    refresh();
+
+    return sent;
+}
+
+/**
+ * 프로젝트의 트리거 한 줄을 켜고 끄거나 고친다(2026-11-18). 답은 고친 뒤의 줄이다(에이전트 이름은 싣지 않는다).
+ *
+ * ⚠ 트리거 칸이 답으로 제 상태를 맞추므로 다시 그리지 않는다.
+ */
+export async function changeTriggerAction(projectId: string, triggerId: string, patch: TriggerPatch): Promise<Sent<SavedTrigger>>
+{
+    return readRoute(SavedTrigger, triggerPatch, paths.projectTriggerApi(projectId, triggerId), { method: "PATCH", params: { id: projectId, triggerId }, body: patch });
+}
+
+/** 웹훅 줄의 서명 비밀. 없으면 이때 만들고, `rotate` 면 새로 만든다. 화면에 보이기만 하고 다시 그리지 않는다 */
+export async function triggerSecretAction(projectId: string, triggerId: string, rotate: boolean): Promise<Sent<typeof TriggerSecret.Type>>
+{
+    return readRoute(TriggerSecret, triggerSecretPost, paths.projectTriggerSecretApi(projectId, triggerId), { method: "POST", params: { id: projectId, triggerId }, body: { rotate } });
 }

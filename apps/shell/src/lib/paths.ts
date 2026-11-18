@@ -174,6 +174,12 @@ export const paths = {
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     projectRulesApi: (id: string): string => `/api/projects/${enc(id)}/rules`,
+    projectTriggersApi: (id: string): string => `/api/projects/${enc(id)}/triggers`,
+    projectTriggerApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}`,
+    projectTriggerSecretApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}/secret`,
+    projectInviteeApi: (id: string, instanceId: string): string => `/api/projects/${enc(id)}/invitees/${enc(instanceId)}`,
+    /** 프로젝트의 웹훅 줄로 들어오는 웹훅. 사람의 쿠키 없이 들어온다 */
+    triggerHooksApi: (triggerId: string): string => `/api/triggers/${enc(triggerId)}/hooks`,
     /** 이 인스턴스로 새 세션을 여는 주소 */
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
