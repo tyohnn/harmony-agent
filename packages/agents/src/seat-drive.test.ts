@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { SessionPlace } from "./memory-folder";
+import type { MemoryPlace } from "./memory-folder";
 import { copyPath, mirrorFiles, pullPlan, seatFolder, seatSlots, sharedFolder, targetOf, type MirrorFile, type SeatSlot } from "./seat-drive";
 
 const AGENT = "11111111-0000-4000-8000-000000000001";
 const PROJECT = "22222222-0000-4000-8000-000000000002";
 const OTHER_TEAM = "44444444-0000-4000-8000-000000000004";
 
-const places: ReadonlyArray<SessionPlace> = [
+const places: ReadonlyArray<MemoryPlace> = [
     { kind: "project", root: "/memories/project", space: { kind: "project", projectId: PROJECT } },
     { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: AGENT } },
 ];

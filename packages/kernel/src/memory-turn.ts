@@ -1,4 +1,4 @@
-import { composeMemoryChanges, isMemoryFile, MEMORY_INDEX, memoryChanges, memorySnapshotOf, toolPathOf, type CurrentMemoryFile, type SessionPlace } from "@os-playground/agents";
+import { composeMemoryChanges, isMemoryFile, MEMORY_INDEX, memoryChanges, memorySnapshotOf, toolPathOf, type CurrentMemoryFile, type MemoryPlace } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
@@ -38,7 +38,7 @@ export interface TurnMemory
 }
 
 /** 자리마다 지금의 MEMORY.md 와 메모리 파일의 버전. 경로는 메모리 도구의 경로다 */
-const currentMemory = async (places: ReadonlyArray<SessionPlace>, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<CurrentMemoryFile>> =>
+const currentMemory = async (places: ReadonlyArray<MemoryPlace>, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<CurrentMemoryFile>> =>
     (await Promise.all(places.map(async (place) =>
         ((await listSpace(place.space, by, config)) ?? [])
             .filter((entry) => entry.shared === undefined && (entry.path === MEMORY_INDEX || isMemoryFile(entry.path)))

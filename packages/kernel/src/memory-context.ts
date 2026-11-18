@@ -1,4 +1,4 @@
-import { channelOfSpace, composeMemory, frontmatterOf, indexWriter, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, promptIndex, type Audience, type PlacedMemory, type SessionPlace } from "@os-playground/agents";
+import { channelOfSpace, composeMemory, frontmatterOf, indexWriter, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, promptIndex, type Audience, type PlacedMemory, type MemoryPlace } from "@os-playground/agents";
 
 import { rangeOfSession } from "./access";
 import { readChannelFile, writeChannelFile } from "./channel-context";
@@ -21,7 +21,7 @@ import { errorText } from "./failure";
 const LEGACY_SUMMARY = ".channel/요약.md";
 
 /** 그 세션의 메모리 자리(프로젝트 · 에이전트)와 청중. `keepsIndex` 는 이 배포가 프로젝트의 MEMORY.md 를 고치는 코디네이터인지다. 세션이 없으면 `undefined` 다 */
-export const sessionPlaces = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<{ readonly audience: Audience; readonly places: ReadonlyArray<SessionPlace>; readonly keepsIndex: boolean } | undefined> =>
+export const sessionPlaces = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<{ readonly audience: Audience; readonly places: ReadonlyArray<MemoryPlace>; readonly keepsIndex: boolean } | undefined> =>
 {
     const range = await rangeOfSession(sessionId, config);
 
@@ -36,7 +36,7 @@ export const sessionPlaces = async (sessionId: string, instanceId: string, confi
 };
 
 /** 프로젝트의 MEMORY.md 가 한 번도 없었으면 걷은 채널 요약을 옮긴다. 요약을 쓴 이를 그대로 적고 요약 파일은 둔다 */
-const moveChannelSummary = async (place: SessionPlace, config: KernelConfig): Promise<void> =>
+const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Promise<void> =>
 {
     const channel = channelOfSpace(place.space);
     const space = channel === undefined ? undefined : await config.store.getSpace(config.tenantId, place.space);
@@ -55,7 +55,7 @@ const moveChannelSummary = async (place: SessionPlace, config: KernelConfig): Pr
 };
 
 /** 자리 하나의 재료. 읽을 수 없는 자리는 빈 자리로 싣는다(쓰기 전의 자리와 같다) */
-const placed = async (place: SessionPlace, by: DriveCaller, config: KernelConfig, now: Date): Promise<PlacedMemory> =>
+const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig, now: Date): Promise<PlacedMemory> =>
 {
     if (place.kind === "project")
     {
@@ -91,7 +91,7 @@ const placed = async (place: SessionPlace, by: DriveCaller, config: KernelConfig
 };
 
 /** 그 세션이 자리마다 읽은 메모리. 자리의 턴 그대로다 */
-export const placedMemory = async (places: ReadonlyArray<SessionPlace>, sessionId: string, instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<PlacedMemory>> =>
+export const placedMemory = async (places: ReadonlyArray<MemoryPlace>, sessionId: string, instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<PlacedMemory>> =>
 {
     await moveOldMemory(instanceId, config).catch((error: unknown) => console.warn(`[kernel] 옛 기억을 옮기지 못했어요(${instanceId}): ${errorText(error)}`));
 

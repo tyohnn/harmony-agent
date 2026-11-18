@@ -16,7 +16,6 @@ import {
     resolveMemoryPath,
     toolPathOf,
     type MemoryPlace,
-    type SessionPlace,
 } from "./memory-folder";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
@@ -152,8 +151,8 @@ describe("세션에 넣는 메모리의 글", () =>
     it("자리마다 MEMORY.md 본문과 다른 메모리 파일의 목록(경로 · name · description)을 차례대로 싣는다", () =>
     {
         const composed = composeMemory([
-            { place: project as SessionPlace, index: "- 마감은 11월 20일이다", files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 이유" }] },
-            { place: self as SessionPlace, files: [] },
+            { place: project as MemoryPlace, index: "- 마감은 11월 20일이다", files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 이유" }] },
+            { place: self as MemoryPlace, files: [] },
         ], 2_000);
 
         expect(composed.text).toContain("/memories/project/MEMORY.md");
@@ -168,8 +167,8 @@ describe("세션에 넣는 메모리의 글", () =>
     {
         const big = "가나다라마바사 ".repeat(400);
         const composed = composeMemory([
-            { place: project as SessionPlace, index: big, files: Array.from({ length: 80 }, (_, index) => ({ path: `memory/n${index}.md`, name: `메모 ${index}`, description: "긴 설명 ".repeat(10) })) },
-            { place: self as SessionPlace, index: "- 짧다", files: [] },
+            { place: project as MemoryPlace, index: big, files: Array.from({ length: 80 }, (_, index) => ({ path: `memory/n${index}.md`, name: `메모 ${index}`, description: "긴 설명 ".repeat(10) })) },
+            { place: self as MemoryPlace, index: "- 짧다", files: [] },
         ], 1_000);
 
         expect(roughTokens(composed.text)).toBeLessThanOrEqual(1_000);

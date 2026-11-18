@@ -13,8 +13,8 @@ export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, ORG_MEMORY, validMemoryPath } fro
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
-export { CHANNEL_INDEX_TOKENS, channelMemoryRoot, clipIndex, composeMemory, frontmatterOf, indexWriter, isMemoryFile, isMemoryPath, MEMORY_FILE_BYTES, MEMORY_FOLDER, MEMORY_INDEX, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, MEMORY_PROFILE, MEMORY_ROOT, memoryFileIssue, memoryGuide, memoryPlaces, resolveMemoryPath, spaceIndexWriter, toolPathOf } from "./memory-folder";
-export type { MemoryFileIssue, MemoryMeta, MemoryPlace, PlacedMemory, ResolvedMemoryPath, SessionPlace } from "./memory-folder";
+export { CHANNEL_INDEX_TOKENS, clipIndex, composeMemory, frontmatterOf, indexWriter, isMemoryFile, isMemoryPath, MEMORY_FILE_BYTES, MEMORY_FOLDER, MEMORY_INDEX, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, MEMORY_PROFILE, MEMORY_ROOT, memoryFileIssue, memoryGuide, memoryPlaces, resolveMemoryPath, spaceIndexWriter, toolPathOf } from "./memory-folder";
+export type { MemoryFileIssue, MemoryMeta, MemoryPlace, PlacedMemory, ResolvedMemoryPath } from "./memory-folder";
 export { copyLabel, copyPath, mirrorFiles, pullPlan, SEAT_PATH_LIMIT, SEAT_PULL_LIMIT, SEAT_SYNC_LIMIT, seatFolder, seatSlots, SHARED_FOLDER, sharedFolder, targetOf } from "./seat-drive";
 export { composeMemoryChanges, memoryChanges, memorySnapshotOf } from "./memory-snapshot";
 export type { CurrentMemoryFile, MemoryChange, MemorySnapshot, KnownMemory } from "./memory-snapshot";
@@ -23,7 +23,7 @@ export { effectiveStatus, MEMORY_STATUSES, MEMORY_TYPES, nextMeta, settleContest
 export type { ContestedClaim, MemoryStatus, MemoryType } from "./memory-meta";
 export { memoryHealth, memoryLinks, PROMPT_INDEX_LIMIT, promptIndex, searchMemory } from "./memory-index";
 export type { HealthIssue, IndexedEntry, IndexedFile, MemoryHealth, SearchDocument, SearchHit } from "./memory-index";
-export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, speakerOriginRef, turnOriginRef } from "./memory-capture";
+export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, turnOriginRef } from "./memory-capture";
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
 export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedPlan, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";

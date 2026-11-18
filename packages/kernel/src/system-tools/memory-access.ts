@@ -9,7 +9,6 @@ import {
     roughTokens,
     toolPathOf,
     type MemoryPlace,
-    type SessionPlace,
 } from "@os-playground/agents";
 import { Schema } from "effect";
 
@@ -47,7 +46,7 @@ export const FOLDER = "폴더는 삭제하지 않아요. 파일을 하나씩 삭
 
 const indexTooLong = (place: MemoryPlace, content: string): string | undefined =>
 {
-    if (place.kind === "team" || place.kind === "project")
+    if (place.kind === "project")
     {
         const tokens = roughTokens(content);
 
@@ -68,7 +67,7 @@ export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 export const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId });
 
 /** 그 세션의 자리. 세션이 없으면 자리도 없다 */
-export const placesOf = async (caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<SessionPlace>> =>
+export const placesOf = async (caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<MemoryPlace>> =>
 {
     const range = await rangeOfSession(caller.sessionId, config);
 

@@ -1,5 +1,5 @@
 import { sameScope, validDrivePath, type SpaceScope } from "./drive";
-import { MEMORY_ROOT, type SessionPlace } from "./memory-folder";
+import { MEMORY_ROOT, type MemoryPlace } from "./memory-folder";
 
 /**
  * 자리의 디스크에 공간을 통째로 맞추는 규칙(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 4번).
@@ -34,7 +34,7 @@ export const SEAT_PULL_LIMIT = { files: 200, bytes: 128 * 1024 * 1024 } as const
 /** 공유받은 파일을 두는 폴더의 뿌리 */
 export const SHARED_FOLDER = "shared";
 
-export const seatSlots = (places: ReadonlyArray<SessionPlace>): ReadonlyArray<SeatSlot> =>
+export const seatSlots = (places: ReadonlyArray<MemoryPlace>): ReadonlyArray<SeatSlot> =>
     places.map((place) => ({ scope: place.space, folder: place.root.slice(`${MEMORY_ROOT}/`.length) }));
 
 /**
