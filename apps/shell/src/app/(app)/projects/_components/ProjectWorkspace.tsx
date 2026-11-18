@@ -212,9 +212,9 @@ export function ProjectWorkspacePending()
             <div role="toolbar" aria-label="사이드 패널" className="ml-auto flex shrink-0 items-center gap-1">
                 <Button variant="ghost" size="sm" disabled aria-pressed className="aria-pressed:bg-secondary">세션 <PendingText length={1} /></Button>
                 <Button variant="ghost" size="sm" disabled>에이전트 <PendingText length={1} /></Button>
-                <Button variant="ghost" size="sm" disabled aria-label="드라이브"><Folder aria-hidden /></Button>
-                <Button variant="ghost" size="sm" disabled aria-label="앱"><LayoutGrid aria-hidden /></Button>
-                <Button variant="ghost" size="sm" disabled aria-label="설정"><Settings aria-hidden /></Button>
+                <Button variant="ghost" size="icon-sm" disabled aria-label="드라이브"><Folder aria-hidden /></Button>
+                <Button variant="ghost" size="icon-sm" disabled aria-label="앱"><LayoutGrid aria-hidden /></Button>
+                <Button variant="ghost" size="icon-sm" disabled aria-label="설정"><Settings aria-hidden /></Button>
                 <Button variant="ghost" size="icon-sm" disabled aria-label="프로젝트 메뉴"><MoreHorizontal aria-hidden /></Button>
             </div>
         </div>
