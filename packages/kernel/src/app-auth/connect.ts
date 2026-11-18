@@ -24,6 +24,7 @@ import {
     type CallbackFailure,
     type CallbackParams,
     type ConnectionView,
+    type ConnectMethod,
     type CredentialHolder,
 } from "@os-playground/apps";
 import { canConnectHolder } from "@os-playground/agents";
@@ -377,8 +378,8 @@ export interface AppConnection extends ConnectionView
 {
     /** 앱 서버가 OAuth 로 지켜지는가(전송의 401 이나 도구의 `oauth2`). 지켜지지 않으면 화면이 연결하기를 세우지 않는다 */
     readonly protected: boolean;
-    /** 사람이 선택할 수 있는 연결 방식(7c-1). 커넥터로 설치했으면 그 커넥터의 인증에서, 사설 앱은 OAuth 하나다 */
-    readonly methods: ReadonlyArray<"oauth" | "api_key">;
+    /** 사람이 선택할 수 있는 연결 방식(7c-1). 로그인 하나이거나(`oauth`) 연결이 필요 없는 커넥터면 비었다. 사설 앱은 로그인 하나다 */
+    readonly methods: ReadonlyArray<ConnectMethod>;
     /** 이 연결의 주인 */
     readonly holder: CredentialHolder;
     /** 호출한 사람이 이 줄을 맺거나 끊을 수 있는가. 아니면 화면은 상태만 보인다 */
@@ -391,19 +392,21 @@ export interface AppConnection extends ConnectionView
 
 /**
  * 화면의 연결 상태. 그 주인의 줄을 보고, 줄이 없으면 앱 서버를 한 번 두드려 지켜지는 서버인지 보고, 401 이 아니면 도구들이 `oauth2` 를
- * 적었는지 본다(ChatGPT 의 섞인 인증). 연결했으면 계정 도구로 계정의 이름을 읽는다. API 키로 연결한 줄(7c-1)은 계정이 없어 묻지 않는다.
+ * 적었는지 본다(ChatGPT 의 섞인 인증). 연결했으면 계정 도구로 계정의 이름을 읽는다.
  *
- * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다. 키를 받는 커넥터(7c-1)는 두드리지 않고 지켜지는 것으로 답한다.
+ * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다. 등록부가 로그인으로 잇는다고 적은 커넥터(운영 카탈로그)는
+ *    두드리지 않고 지켜지는 것으로 답한다.
+ * ⚠ 옛 API 키로 맺은 줄(2026-11-18 에 걷었다)은 `connectionView` 가 「다시 연결」(`key-retired`)로 읽어 두드리지 않고 지켜지는 것으로 답한다.
  */
 export const appConnection = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<AppConnection> =>
 {
-    const [credential, methods] = await Promise.all([config.store.getAppCredential(config.tenantId, app.id, holder), appConnectMethods(app.id, config)]);
+    const [credential, { methods, declared }] = await Promise.all([config.store.getAppCredential(config.tenantId, app.id, holder), appConnectMethods(app.id, config)]);
     const view = connectionView(credential, app.server.url);
     const about = { holder, manageable: await mayConnect(holder, config), ...(credential?.subject === undefined || view.state === "not-connected" ? {} : { subject: credential.subject }) };
 
     if (view.state === "connected")
     {
-        const account = credential?.kind === "token" ? undefined : await connectedAccount(app, holder, config);
+        const account = await connectedAccount(app, holder, config);
 
         return { ...view, ...about, protected: true, methods, ...(account === undefined ? {} : { account }) };
     }
@@ -413,8 +416,8 @@ export const appConnection = async (app: AppManifest, holder: CredentialHolder, 
         return { ...view, ...about, protected: true, methods };
     }
 
-    // ⚠ 키를 받는 커넥터는 두드리지 않고 지켜지는 것으로 본다. 서버에 닿지 않아도 사람이 키를 넣을 자리가 서야 한다
-    const probed = methods.includes("api_key") ? undefined : await probe(app.server.url);
+    // ⚠ 등록부가 로그인으로 잇는다고 적은 커넥터는 두드리지 않고 지켜지는 것으로 본다. 서버에 닿지 않아도 사람이 로그인할 자리가 서야 한다
+    const probed = declared ? undefined : await probe(app.server.url);
 
     return { ...view, ...about, protected: probed === undefined || probed.status === 401 || (probed.status !== 0 && protectedByTools(await appTools(app, config))), methods };
 };

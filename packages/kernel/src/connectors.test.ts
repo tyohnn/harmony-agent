@@ -444,8 +444,22 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
     });
 });
 
-describe("옛 API 키로 맺은 연결(2026-11-18 에 걷었다)", () =>
+describe("커넥터의 연결은 로그인 하나다(2026-11-18)", () =>
 {
+    it("운영 카탈로그의 커넥터로 설치한 앱은 서버를 두드리지 않고 지켜지는 것으로 서며, 연결 방식은 로그인 하나다", async () =>
+    {
+        const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
+
+        await ensureCatalog(config);
+        await uninstallApp("sentry", config);
+        await installConnector("sentry", {}, config);
+        const app = await getApp("sentry", config);
+
+        expect(app === undefined ? undefined : await appConnection(app, "org", config)).toMatchObject({ state: "not-connected", protected: true, methods: ["oauth"] });
+        expect((await storeConnectors(config)).every((row) => row.methods.every((method) => method === "oauth"))).toBe(true);
+        await uninstallApp("sentry", config);
+    });
+
     it("키로 맺은 줄은 「다시 연결(key-retired)」이고 그 키를 Authorization 에 싣지 않으며, 연결하기는 로그인 하나다", async () =>
     {
         const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));

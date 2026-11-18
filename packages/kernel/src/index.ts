@@ -155,8 +155,8 @@ export { challengeToken, ensureCatalog, myPublisher, registerConnector, rescanCo
 export type { PublisherResult, RegisterResult, VerifyResult } from "./connectors";
 export { connectorCallbackUrl, consoleUrl, disconnectConnector, finishConnectorConnect, startConnectorConnect } from "./connector-auth";
 export type { ConnectorConnectFailure, ConnectorConnectionView, ConnectorFinishFailure } from "./connector-auth";
-export { installConnector, myConnectors, renameConnection, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
-export type { ConnectorInstall, ConnectorInstallInput, KeyResult, RenameResult, StoreConnector } from "./connector-installs";
+export { installConnector, myConnectors, renameConnection, storeConnector, storeConnectors } from "./connector-installs";
+export type { ConnectorInstall, ConnectorInstallInput, RenameResult, StoreConnector } from "./connector-installs";
 export { appLogos, listingLogoFile } from "./app-logos";
 export { appSkills, installedVersionId, type AppSkillSummary } from "./app-skills";
 export { installOwnVersion, myBundles, skillPlugins, unzipBundle, uploadBundle, versionManifest, ZIP_LIMIT } from "./app-bundles";
