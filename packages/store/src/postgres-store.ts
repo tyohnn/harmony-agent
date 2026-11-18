@@ -35,6 +35,7 @@ import { postgresIdentity } from "./postgres-identity";
 import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
+import { postgresProjectTriggers } from "./postgres-project-triggers";
 import { postgresTeams } from "./postgres-teams";
 import { postgresTemplates } from "./postgres-templates";
 
@@ -238,6 +239,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         readEvents: async (sessionId, from = 0) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq offset $2", [sessionId, from])).map((row) => row.entry),
 
         ...postgresProjects(db),
+        ...postgresProjectTriggers(db),
         ...teams,
         ...postgresDrive(db),
         ...postgresDriveShares(db),

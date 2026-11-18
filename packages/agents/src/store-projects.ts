@@ -65,6 +65,11 @@ export interface ProjectStore
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
     /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 배포는 `undefined` 다. 참여한 에이전트 가운데서 선택하는 일은 커널이 판정한다 */
     setProjectCoordinator(tenantId: string, projectId: string, coordinator: AgentActor): Promise<Project | undefined>;
+    /**
+     * 따로 초대한 에이전트를 프로젝트에서 뺀다(2026-11-18). 그 에이전트의 트리거 줄도 함께 지운다. 초대하지 않았으면 그대로 둔다.
+     * 그 테넌트에 없는 프로젝트면 `undefined` 다. 코디네이터인지는 커널이 판정한다
+     */
+    removeFromProject(tenantId: string, projectId: string, agent: AgentActor): Promise<Project | undefined>;
 
     /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 팀이나 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
     addChannelMessage(tenantId: string, message: Omit<ChannelMessage, "tenantId">): Promise<ChannelMessage | undefined>;

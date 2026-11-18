@@ -57,7 +57,7 @@ const toProject = (row: ProjectRow): Project => ({
         coordinator: { type: "instance", instanceId: row.coordinator_instance_id },
 });
 
-export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator">;
+export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator" | "removeFromProject">;
 
 export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger =>
 {
@@ -146,6 +146,13 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
             );
 
             return changed.length === 0 ? undefined : projectOf(tenantId, projectId);
+        },
+        removeFromProject: async (tenantId, projectId, agent) =>
+        {
+            // ⚠ 그 에이전트의 트리거 줄과 실행 기록은 외래 키(`project_trigger` → `project_invitee`)의 cascade 가 함께 지운다
+            await rows("delete from os.project_invitee where tenant_id = $1 and project_id = $2 and instance_id = $3", [tenantId, projectId, agent.instanceId]);
+
+            return projectOf(tenantId, projectId);
         },
     };
 };

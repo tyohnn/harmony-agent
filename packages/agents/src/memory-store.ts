@@ -35,6 +35,7 @@ import { memoryIdentity } from "./memory-identity";
 import { memoryInbox } from "./memory-inbox";
 import { memoryMembership } from "./memory-membership";
 import { memoryProjects } from "./memory-projects";
+import { memoryProjectTriggers } from "./memory-project-triggers";
 import { ensureEveryoneTeam, memoryTeams } from "./memory-teams";
 import { memoryTemplates } from "./memory-templates";
 import type { Instance, SessionRecord, Store } from "./store";
@@ -182,6 +183,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         readEvents: async (sessionId, from = 0) => (state.sessions[sessionId] === undefined ? [] : hooks.readEvents(sessionId).slice(from)),
 
         ...memoryProjects(state, save),
+        ...memoryProjectTriggers(state, save),
         ...memoryTeams(state, save),
         ...memoryDrive(state, save),
         ...memoryDriveShares(state, save),

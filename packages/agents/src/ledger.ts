@@ -21,6 +21,7 @@ import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
 import type { PlanItem } from "./plan";
+import type { ProjectTrigger } from "./project-trigger";
 import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
@@ -83,6 +84,12 @@ export interface LedgerState
     runs: Array<DeploymentRun>;
     /** 배포 번호마다 들어오는 웹훅의 비밀 */
     hookSecrets: Record<string, { readonly tenantId: string; readonly secret: string; readonly createdAt: string }>;
+    /** 번호마다 프로젝트의 트리거(2026-11-18) */
+    projectTriggers: Record<string, ProjectTrigger>;
+    /** 트리거 번호마다 들어오는 웹훅의 비밀 */
+    triggerSecrets: Record<string, { readonly tenantId: string; readonly secret: string }>;
+    /** 트리거의 실행 한 줄. 잡은 차례대로 쌓는다 */
+    triggerRuns: Array<{ readonly tenantId: string; readonly triggerId: string; readonly key: string; readonly at: string }>;
     /** 팀 템플릿과 그 버전들(11단계) */
     templates: Record<string, TemplateRecord>;
     templateVersions: Record<string, Array<TemplateVersion>>;
@@ -217,6 +224,9 @@ export const emptyLedger = (): LedgerState => ({
     driveShares: {},
     runs: [],
     hookSecrets: {},
+    projectTriggers: {},
+    triggerSecrets: {},
+    triggerRuns: [],
     templates: {},
     templateVersions: {},
     teamTemplates: {},

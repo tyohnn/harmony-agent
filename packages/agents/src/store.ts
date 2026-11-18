@@ -23,6 +23,7 @@ import type { MarketplaceStore } from "./store-marketplace";
 import type { MemoryLedgerStore } from "./store-memories";
 import type { OrganizationStore } from "./store-organization";
 import type { ProjectStore } from "./store-projects";
+import type { ProjectTriggerStore } from "./store-project-triggers";
 import type { ProxyTurnStore } from "./store-proxy-turns";
 import type { SessionRecordStore } from "./store-sessions";
 import type { SystemTurnStore } from "./store-system-turns";
@@ -48,6 +49,7 @@ export interface Store extends
     OrganizationStore,
     SessionRecordStore,
     ProjectStore,
+    ProjectTriggerStore,
     TeamStore,
     DriveStore,
     DefinitionStore,
