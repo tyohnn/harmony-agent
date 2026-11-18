@@ -358,7 +358,7 @@ type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" |
 /** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
 {
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
 
     // ⚠ 보관한 정의의 배포는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리)

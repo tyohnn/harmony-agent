@@ -93,7 +93,7 @@ export { canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
-export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
+export type { EnvironmentPatch, AgentInstance, AgentInstancePatch, NewEnvironment, NewAgentInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { ConnectorConnectionStore } from "./store-connector-connections";
 export type { LinkPreferenceStore } from "./store-links";

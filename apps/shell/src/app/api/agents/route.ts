@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Option } from "effect";
 
 import { decodeAgentConfig, definitionChange, partsIssue } from "@os-playground/agents";
-import { createAgent, listAgents, listInstances } from "@os-playground/kernel";
+import { createAgent, listAgents, listAgentInstances } from "@os-playground/kernel";
 
 import { partsIssueText } from "@/lib/definitionParts";
 import { MANAGED_MARK } from "@/lib/deployments";
@@ -19,7 +19,7 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 {
     await connection();
 
-    const [agents, instances] = await Promise.all([listAgents(kernel), listInstances(kernel)]);
+    const [agents, instances] = await Promise.all([listAgents(kernel), listAgentInstances(kernel)]);
 
     return Response.json(agents.map((agent) => ({ ...agent, instances: instances.filter((instance) => instance.agentId === agent.id).length })));
 });

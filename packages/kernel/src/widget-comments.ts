@@ -42,7 +42,7 @@ const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: Kern
     }
 
     const agents = threads.some((thread) => thread.comments.some((comment) => comment.authorKind === "agent"));
-    const [members, instances] = await Promise.all([config.store.listMembers(config.tenantId), agents ? config.store.listInstances(config.tenantId) : Promise.resolve([])]);
+    const [members, instances] = await Promise.all([config.store.listMembers(config.tenantId), agents ? config.store.listAgentInstances(config.tenantId) : Promise.resolve([])]);
     const people = new Map(members.map((member) => [member.userId, member.name ?? ""]));
     const deployments = new Map(instances.map((instance) => [instance.id, instance.name]));
     const nameOf = (kind: "person" | "agent", id: string): string => (kind === "agent" ? deployments.get(id) : people.get(id)) || (kind === "agent" ? "에이전트" : "알 수 없는 사람");

@@ -1,4 +1,4 @@
-import { specOf, type Briefing, type Instance } from "@os-playground/agents";
+import { specOf, type Briefing, type AgentInstance } from "@os-playground/agents";
 import { speakerOf, type AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
@@ -60,7 +60,7 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
  *
  * ⚠ 읽지 못하면 호출하는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
  */
-export const seatComputer = async (deployment: Instance | undefined, config: KernelConfig): Promise<SeatComputer> =>
+export const seatComputer = async (deployment: AgentInstance | undefined, config: KernelConfig): Promise<SeatComputer> =>
 {
     const computer = deployment === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
     const spec = computer?.spec ?? specOf(deployment === undefined ? await defaultEnvironmentOf(config) : await environmentOfDeployment(deployment, config));

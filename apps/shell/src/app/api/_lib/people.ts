@@ -1,4 +1,4 @@
-import { listInstances, listPeople, type Actor, type KernelConfig, type Team } from "@os-playground/kernel";
+import { listAgentInstances, listPeople, type Actor, type KernelConfig, type Team } from "@os-playground/kernel";
 
 import type { ActorNames } from "@/lib/drive";
 
@@ -10,7 +10,7 @@ import type { ActorNames } from "@/lib/drive";
  */
 export const actorNames = async (kernel: KernelConfig): Promise<ActorNames> =>
 {
-    const [instances, people] = await Promise.all([listInstances(kernel), listPeople(kernel)]);
+    const [instances, people] = await Promise.all([listAgentInstances(kernel), listPeople(kernel)]);
 
     return { users: Object.fromEntries(people.map((person) => [person.userId, person.name ?? "사람"])), instances: Object.fromEntries(instances.map((instance) => [instance.id, instance.name])) };
 };

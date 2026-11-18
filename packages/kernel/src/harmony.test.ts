@@ -115,7 +115,7 @@ describe("하모니의 고용", () =>
         const everyone = await everyoneOf(config);
 
         expect((await env.store.listAgents(config.tenantId)).filter((agent) => isHarmony(agent.config))).toHaveLength(1);
-        expect((await env.store.listInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
+        expect((await env.store.listAgentInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
         expect(everyone?.members.filter((member) => member.type === "instance" && member.instanceId === id)).toHaveLength(1);
         expect(everyone?.leadInstanceId).toBe(id);
     });
@@ -189,7 +189,7 @@ describe("조직은 하모니를 고치지 못한다", () =>
         const harmony = await harmonyOf(config);
 
         expect(await hire(harmony?.agentId ?? "", { name: "하모니 2" }, config, NOW)).toBeUndefined();
-        expect(await config.store.listInstances(config.tenantId)).toHaveLength(1);
+        expect(await config.store.listAgentInstances(config.tenantId)).toHaveLength(1);
     });
 
     it("하모니의 배포는 일시 중지 · 보관하지 못하고 환경과 웹훅 설정도 바꾸지 못한다", async () =>

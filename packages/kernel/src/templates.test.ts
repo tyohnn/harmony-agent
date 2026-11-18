@@ -49,7 +49,7 @@ const roleOf = (key: string): string => SEO_GEO_TEAM.members.find((member) => me
 
 /** 조직 하나의 팀 · 정의 · 배포 · 사람의 수. 넣기 앞뒤로 견준다 */
 const census = async (config: KernelConfig): Promise<string> =>
-    JSON.stringify(await Promise.all([config.store.listTeams(config.tenantId), config.store.listAgents(config.tenantId), config.store.listInstances(config.tenantId), config.store.listMembers(config.tenantId)]));
+    JSON.stringify(await Promise.all([config.store.listTeams(config.tenantId), config.store.listAgents(config.tenantId), config.store.listAgentInstances(config.tenantId), config.store.listMembers(config.tenantId)]));
 
 /** A 가 템플릿 본보기의 팀원과 프레임으로 팀을 꾸린다. 기억과 프로젝트 파일도 남긴다. 뽑을 때 담기지 않아야 하는 것이다 */
 const buildAuthorTeam = async (): Promise<void> =>
@@ -136,7 +136,7 @@ beforeAll(async () =>
     injected = await injectTemplate({ templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER }, a, NOW);
     world.after = await census(a);
     // 넣은 직후 B 의 세션 수와 배포마다의 실행 수. 뒤의 테스트가 일정을 실행하기 전에 잰다
-    world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listInstances(B)).map(async (deployment) => (await b.store.listRuns(B, deployment.id)).length))];
+    world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listAgentInstances(B)).map(async (deployment) => (await b.store.listRuns(B, deployment.id)).length))];
 });
 
 afterAll(() =>
@@ -199,7 +199,7 @@ describe("다른 조직에 넣기", () =>
     it("템플릿을 두 번째 조직에 넣으면 그 조직에 팀원 여섯과 팀장이 서고, 채운 값이 정의의 프롬프트에 들어간다", async () =>
     {
         const team = await b.store.getTeam(B, teamB());
-        const deployments = await b.store.listInstances(B);
+        const deployments = await b.store.listAgentInstances(B);
         const researcher = deployments.find((deployment) => deployment.name === "키워드 리서처");
 
         expect(injected).toMatchObject({ kind: "injected", team: { name: "콘텐츠 팀", tenantId: B } });
@@ -212,7 +212,7 @@ describe("다른 조직에 넣기", () =>
 
     it("팀 일정의 말은 넣은 조직의 배포에 첫 메시지로 들어가고 배포에 일정은 걸지 않으며, 배포는 새 정의의 1 버전을 고정한다", async () =>
     {
-        const deployments = await b.store.listInstances(B);
+        const deployments = await b.store.listAgentInstances(B);
         const researcher = deployments.find((deployment) => deployment.name === "키워드 리서처");
 
         expect(researcher).toMatchObject({ status: "active", agentVersion: 1, initialMessage: "이번 주 다라 커피 키워드 후보 스무 개를 찾아 팀 공간에 정리해 주세요." });
@@ -241,7 +241,7 @@ describe("다른 조직에 넣기", () =>
 
     it("넣은 결과에는 팀원마다 올릴 배포와 함께 소개가 팀장부터 실리고 팀 공간에 쓴 템플릿 파일이 실린다. 넣는 동안 세션도 실행도 열지 않는다", async () =>
     {
-        const deployments = await b.store.listInstances(B);
+        const deployments = await b.store.listAgentInstances(B);
         const introductions = injected.kind === "injected" ? injected.introductions : [];
 
         expect(introductions.map((row) => [row.name, row.lead, deployments.find((deployment) => deployment.id === row.instanceId)?.name])).toEqual([
@@ -392,7 +392,7 @@ describe("템플릿으로 프로젝트 열기", () =>
     it("프로젝트 템플릿의 일정은 팀원의 배포를 가리켜 돌려준다. 프로젝트의 일정을 둘 자리가 아직 없어 걸지는 않는다", async () =>
     {
         const opened = await openProjectFromTemplate(teamB(), "12월 콘텐츠", B_OWNER, b, NOW);
-        const analyst = (await b.store.listInstances(B)).find((deployment) => deployment.name === "성과 분석가");
+        const analyst = (await b.store.listAgentInstances(B)).find((deployment) => deployment.name === "성과 분석가");
 
         expect(opened).toMatchObject({ kind: "opened", schedules: [{ instanceId: analyst?.id, expression: "0 18 * * 5", timezone: "Asia/Seoul", message: "이 프로젝트의 주간 성과를 보고서 폴더에 정리해 주세요." }] });
     });

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { appWakeEvent } from "@os-playground/apps";
 import type { TurnOptions } from "@os-playground/session";
-import { acceptsTrigger, announcesRun, archiveVerdict, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
+import { acceptsTrigger, announcesRun, archiveVerdict, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type HookTarget, type AgentInstance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { rosterOf, visibleChannel } from "./access";
@@ -45,7 +45,7 @@ const opened = (started: StartedSession | undefined): RunOutcome => (started ===
 /**
  * 배포의 초기 메시지로 새 세션을 연다. 배포의 실행이라 연 사람을 적지 않는다(청중은 조직). 「지금 실행」이면 누른 사람이 첫 메시지의 보낸 이로 남는다.
  */
-const openWith = async (deployment: Instance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
+const openWith = async (deployment: AgentInstance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
 {
     // ⚠ 보관한 에이전트의 배포는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 이유를 바로 말한다
     if ((await config.store.getAgent(config.tenantId, deployment.agentId))?.archived === true)
@@ -64,7 +64,7 @@ export interface CoordinatedChannel
 }
 
 export type StatusResult =
-    | Instance
+    | AgentInstance
     | "archived"
     /** 팀 코디네이터거나 프로젝트의 코디네이터라 보관하지 않았다. 먼저 다른 에이전트로 코디네이터를 바꿔야 한다 */
     /**
@@ -96,7 +96,7 @@ const coordinating = async (id: string, config: KernelConfig): Promise<ReadonlyA
  */
 export const setDeploymentStatus = async (id: string, action: StatusAction, config: KernelConfig, now: Date = new Date(), reason?: PausedReason): Promise<StatusResult> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, id);
+    const deployment = await config.store.getAgentInstance(config.tenantId, id);
 
     if (deployment === undefined)
     {
@@ -126,7 +126,7 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
         return { kind: "coordinating", channels: visible, hidden: channels.length - visible.length };
     }
 
-    const updated = await config.store.updateInstance(config.tenantId, id, change, now.toISOString());
+    const updated = await config.store.updateAgentInstance(config.tenantId, id, change, now.toISOString());
 
     if (updated !== undefined && updated !== "archived")
     {
@@ -146,14 +146,14 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 };
 
 /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 바꾼다 */
-export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | "managed" | undefined> =>
-    (await isManagedDeployment(id, config)) ? "managed" : config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
+export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<AgentInstance | "archived" | "managed" | undefined> =>
+    (await isManagedDeployment(id, config)) ? "managed" : config.store.updateAgentInstance(config.tenantId, id, { hookTarget }, now.toISOString());
 
 /**
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
  * 일정이 실행했는데 고쳐야만 다시 실행될 수 있는 실패면 그 오류를 이유로 배포를 멈춘다.
  */
-const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<DeploymentRun, "scheduledAt" | "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
+const runOnce = async (deployment: AgentInstance, trigger: RunTrigger, keys: Pick<DeploymentRun, "scheduledAt" | "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
 {
     const run = await config.store.startRun(config.tenantId, { id: randomUUID(), deploymentId: deployment.id, trigger, startedAt: now.toISOString(), ...keys });
 
@@ -211,7 +211,7 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
 
     for (const wake of await config.store.dueAppWakes(config.tenantId, now.toISOString()))
     {
-        const deployment = await config.store.getInstance(config.tenantId, wake.deploymentId);
+        const deployment = await config.store.getAgentInstance(config.tenantId, wake.deploymentId);
         const event = deployment === undefined ? undefined : appWakeEvent(wake, deployment);
         const result = event === undefined ? undefined : await wakeByEvent(wake.deploymentId, { id: event.eventId, body: event.body, text: event.text, source: event.source }, config, now);
         const run = result?.kind === "ran" ? result.run : undefined;
@@ -240,7 +240,7 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
  */
 export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | undefined> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, instanceId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, instanceId);
     const message = deployment?.initialMessage;
 
     if (deployment === undefined || message === undefined || !acceptsTrigger(deployment.status, "manual"))
@@ -276,7 +276,7 @@ export const payloadOf = (body: string, name: string): { readonly parsed: unknow
  * ⚠ **잇는 세션은 배포의 실행으로 연 세션뿐이다**(보안 리뷰 2026-11-08). 사람이 연 세션이나 채널의 세션을 이으면 밖에서 온 말이 그 대화를 보는
  *    사람의 범위로 실행되어, 그 사람만 볼 수 있는 채널 · 드라이브 · 기억을 꺼낸다(12b).
  */
-const deliver = async (deployment: Instance, message: OutgoingMessage, target: HookTarget, config: KernelConfig): Promise<RunOutcome> =>
+const deliver = async (deployment: AgentInstance, message: OutgoingMessage, target: HookTarget, config: KernelConfig): Promise<RunOutcome> =>
 {
     const sessions = target === "latest_session" ? await config.store.listSessions(config.tenantId, { instanceId: deployment.id }) : [];
     const latest = sessions.find((session) => session.openedBy === undefined && session.threadId === undefined && session.projectId === undefined && session.header.channel === undefined);
@@ -323,7 +323,7 @@ export interface WakeEvent
  */
 export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config: KernelConfig, now: Date = new Date()): Promise<EventResult> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined)
     {

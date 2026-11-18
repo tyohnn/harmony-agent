@@ -14,7 +14,7 @@ export type AgentRow = typeof AgentRow.Type;
 
 const Version = Schema.Struct({ version: Schema.Number, createdAt: Schema.String, config: AgentConfig });
 
-export const InstanceRow = Schema.Struct({
+export const AgentInstanceRow = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
     home: Schema.String,
@@ -32,7 +32,7 @@ export const InstanceRow = Schema.Struct({
     environmentId: Schema.optionalKey(Schema.String),
 });
 
-export type DeploymentRow = typeof InstanceRow.Type;
+export type DeploymentRow = typeof AgentInstanceRow.Type;
 
 /** 배포의 실행 한 줄(Managed Agents 의 `deployment_run`) */
 export const DeploymentRunRow = Schema.Struct({
@@ -55,7 +55,7 @@ export type DeploymentRunRow = typeof DeploymentRunRow.Type;
 export const AgentDetail = Schema.Struct({
     agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String, archived: Schema.optionalKey(Schema.Boolean) }),
     versions: Schema.Array(Version),
-    instances: Schema.Array(InstanceRow),
+    instances: Schema.Array(AgentInstanceRow),
 });
 
 export type AgentDetail = typeof AgentDetail.Type;
@@ -140,7 +140,7 @@ export type AgentSession = typeof AgentSession.Type;
 
 export const agentSessions = async (id: string): Promise<ReadonlyArray<AgentSession>> => (await read(Schema.Array(AgentSession), paths.agentSessionsApi(id))) ?? [];
 
-export const listInstances = async (): Promise<ReadonlyArray<InstanceChoice>> => (await read(Schema.Array(InstanceChoice), paths.instancesApi())) ?? [];
+export const listAgentInstances = async (): Promise<ReadonlyArray<InstanceChoice>> => (await read(Schema.Array(InstanceChoice), paths.instancesApi())) ?? [];
 
 /* 인스턴스의 메모리는 세션 화면이 서버에서 읽는다(`(app)/sessions/_lib/loadSession.ts`) */
 

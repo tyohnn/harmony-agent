@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { computerView, getEnvironment, getInstance, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
+import { computerView, getEnvironment, getAgentInstance, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
 
@@ -36,7 +36,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 {
     const { id } = await params;
     const body = Schema.decodeUnknownOption(Action)(await request.json().catch(() => null));
-    const deployment = await getInstance(id, kernel);
+    const deployment = await getAgentInstance(id, kernel);
 
     if (Option.isNone(body))
     {

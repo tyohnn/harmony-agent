@@ -126,7 +126,7 @@ export const registerAgent = async (appId: string, deploymentId: string, config:
         return { ok: false, reason: "forbidden" };
     }
 
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined || deployment.status === "archived")
     {
@@ -282,7 +282,7 @@ export const agentAccounts = async (app: AppManifest, config: KernelConfig): Pro
 
     const [own, deployments, rows] = await Promise.all([
         config.store.getAppCredential(config.tenantId, app.id, personHolder(owner)),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listAppCredentials(config.tenantId),
     ]);
     const registered = new Map(rows.filter((row) => row.appId === app.id && row.kind === "agent").map((row) => [holderAgent(row.holder), row]));

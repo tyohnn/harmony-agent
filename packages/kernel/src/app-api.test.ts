@@ -293,7 +293,7 @@ describe("알림과 재실행", () =>
         const { deploymentId, sessionId } = await deployedSession();
 
         expect((await appSchedule(callerOf(sessionId), { at: "2026-11-05T09:30:00.000Z" }, config, NOW)).ok).toBe(true);
-        await config.store.updateInstance(config.tenantId, deploymentId, { status: "paused", pausedReason: { type: "manual" } }, NOW.toISOString());
+        await config.store.updateAgentInstance(config.tenantId, deploymentId, { status: "paused", pausedReason: { type: "manual" } }, NOW.toISOString());
 
         expect(await tick(config, new Date("2026-11-05T09:31:00.000Z"))).toEqual([]);
         expect(await config.store.listAppWakes(config.tenantId, { deploymentId })).toMatchObject([{ status: "skipped" }]);

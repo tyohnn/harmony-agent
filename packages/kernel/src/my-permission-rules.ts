@@ -50,7 +50,7 @@ const placeOf = async (seat: string, userId: string, roster: FullRoster, config:
         return record === undefined || !canSeeSession(config.principal, await seatOf(record, config), roster) ? HIDDEN : { kind: "session", name: record.title ?? (record.header.prompt.trim() === "" ? UNTITLED : record.header.prompt.slice(0, 60)) };
     }
 
-    const instance = await config.store.getInstance(config.tenantId, head);
+    const instance = await config.store.getAgentInstance(config.tenantId, head);
 
     if (instance === undefined || instance.status === "archived")
     {

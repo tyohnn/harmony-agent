@@ -11,7 +11,7 @@ import { POST as pausePost } from "@/app/api/deployments/[id]/pause/route";
 import { PATCH as deploymentPatch } from "@/app/api/deployments/[id]/route";
 import { POST as runPost } from "@/app/api/deployments/[id]/run/route";
 import { POST as unpausePost } from "@/app/api/deployments/[id]/unpause/route";
-import { InstanceRow, type DeploymentDraft, type DeploymentRow } from "@/lib/agentsApi";
+import { AgentInstanceRow, type DeploymentDraft, type DeploymentRow } from "@/lib/agentsApi";
 import { ComputerView } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
@@ -68,7 +68,7 @@ export async function setDeploymentStatusAction(deploymentId: string, action: st
         return { ok: false, status: 404, error: "배포의 상태를 바꾸지 못했어요. 다시 해 주세요." };
     }
 
-    return done(await readRoute(InstanceRow, STATUS_HANDLERS[decoded.value], paths.deploymentStatusApi(deploymentId, decoded.value), { method: "POST", params: { id: deploymentId } }));
+    return done(await readRoute(AgentInstanceRow, STATUS_HANDLERS[decoded.value], paths.deploymentStatusApi(deploymentId, decoded.value), { method: "POST", params: { id: deploymentId } }));
 }
 
 /** 배포를 지금 실행한다. 연 세션의 번호가 온다. 실행 기록은 화면이 다시 읽는다 */
@@ -80,7 +80,7 @@ export async function runDeploymentAction(deploymentId: string): Promise<Sent<ty
 /** 앱 이벤트가 오면 할 일(새 세션 · 마지막 세션 잇기)을 바꾼다 */
 export async function setHookTargetAction(deploymentId: string, hookTarget: string): Promise<Sent<DeploymentRow>>
 {
-    return done(await readRoute(InstanceRow, deploymentPatch, paths.deploymentApi(deploymentId), { method: "PATCH", params: { id: deploymentId }, body: { hookTarget } }));
+    return done(await readRoute(AgentInstanceRow, deploymentPatch, paths.deploymentApi(deploymentId), { method: "PATCH", params: { id: deploymentId }, body: { hookTarget } }));
 }
 
 /** 앱의 이벤트를 선택해 이 배포가 구독하거나 구독을 바꾼다 */

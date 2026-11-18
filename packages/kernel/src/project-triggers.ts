@@ -41,7 +41,7 @@ const access = async (projectId: string, config: KernelConfig): Promise<{ readon
 /** 그 배포가 고정한 정의의 트리거 본. 없는 배포 · 정의면 빈 목록이다 */
 const templatesOf = async (instanceId: string, config: KernelConfig) =>
 {
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
     const pinned = instance?.agentVersion === undefined || agent === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agent.id, instance.agentVersion);
 
@@ -70,7 +70,7 @@ export const projectTriggers = async (projectId: string, config: KernelConfig): 
         return undefined;
     }
 
-    const [rows, instances] = await Promise.all([config.store.listProjectTriggers(config.tenantId, projectId), config.store.listInstances(config.tenantId)]);
+    const [rows, instances] = await Promise.all([config.store.listProjectTriggers(config.tenantId, projectId), config.store.listAgentInstances(config.tenantId)]);
     const names = new Map(instances.map((instance) => [instance.id, instance.name]));
 
     return { triggers: rows.map((row) => ({ ...row, agentName: names.get(row.instanceId) ?? "" })), editable };
@@ -169,7 +169,7 @@ export type FireResult =
 /** 줄의 에이전트를 실행할 수 있는가. 보관한 배포 · 보관한 정의 · 없는 배포는 실행하지 않는다 */
 const runnable = async (trigger: ProjectTrigger, config: KernelConfig): Promise<boolean> =>
 {
-    const instance = await config.store.getInstance(config.tenantId, trigger.instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, trigger.instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
 
     return instance !== undefined && instance.status !== "archived" && agent !== undefined && agent.archived !== true;

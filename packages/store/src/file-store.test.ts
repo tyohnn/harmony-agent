@@ -204,7 +204,7 @@ describe("파일 DB", () =>
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
 
-        expect(await fileStore(dir).getInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
+        expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
         expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
     });
 
@@ -218,15 +218,15 @@ describe("파일 DB", () =>
 
         const store = fileStore(dir);
 
-        expect(await store.getInstance(tenantId, instance.id)).toMatchObject({ name: "옛 이름의 배포" });
+        expect(await store.getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "옛 이름의 배포" });
 
-        await store.updateInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
+        await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
 
         const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>;
 
         expect(Object.keys(saved)).not.toContain("instances");
         expect(saved.agentInstances).toMatchObject({ [instance.id]: { name: "옛 이름의 배포", status: "paused" } });
-        expect(await fileStore(dir).getInstance(tenantId, instance.id)).toMatchObject({ status: "paused" });
+        expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ status: "paused" });
     });
     it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
     {

@@ -74,7 +74,7 @@ export const moveOldMemory = async (instanceId: string, config: KernelConfig, no
         return 0;
     }
 
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
     const memories = instance === undefined ? [] : await config.store.listMemories(config.tenantId, instance.memoryStoreId);
     let moved = 0;
 
@@ -104,7 +104,7 @@ export const moveAllOldMemory = async (config: KernelConfig): Promise<number> =>
 {
     let moved = 0;
 
-    for (const instance of await config.store.listInstances(config.tenantId))
+    for (const instance of await config.store.listAgentInstances(config.tenantId))
     {
         moved += await moveOldMemory(instance.id, config);
     }

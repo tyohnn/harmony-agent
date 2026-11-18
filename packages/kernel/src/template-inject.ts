@@ -262,7 +262,7 @@ export type OpenedFromTemplate =
 /** 팀장(`lead`)이 코디네이터인, 그 팀이 연 프로젝트의 공간에 그 사람이 쓸 수 있는가. 서기 전의 프로젝트로 드라이브의 `canWrite` 에 묻는다 */
 const canFill = async (team: Team, lead: string, by: string, config: KernelConfig): Promise<boolean> =>
 {
-    const [members, instances, teams] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listInstances(config.tenantId), config.store.listTeams(config.tenantId)]);
+    const [members, instances, teams] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listAgentInstances(config.tenantId), config.store.listTeams(config.tenantId)]);
     const planned = { id: "planned", teamIds: [team.id], originTeamId: team.id, invitees: [], coordinator: { type: "instance", instanceId: lead } as const };
     const roster: Roster = { members, instanceIds: instances.map((instance) => instance.id), teams, projects: [planned] };
 

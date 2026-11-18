@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { harmonyConfig, HARMONY_NAME, isEveryoneTeam, isHarmony, type Agent, type Instance } from "@os-playground/agents";
+import { harmonyConfig, HARMONY_NAME, isEveryoneTeam, isHarmony, type Agent, type AgentInstance } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
 import { eachTenant, type KernelConfig, type KernelEnv } from "./config";
@@ -22,11 +22,11 @@ import { homesDir } from "./instances";
 const harmonyAgent = async (config: KernelConfig): Promise<Agent | undefined> =>
     (await config.store.listAgents(config.tenantId)).find((each) => isHarmony(each.config) && !each.archived);
 
-export const harmonyOf = async (config: KernelConfig): Promise<Instance | undefined> =>
+export const harmonyOf = async (config: KernelConfig): Promise<AgentInstance | undefined> =>
 {
     const agent = await harmonyAgent(config);
 
-    return agent === undefined ? undefined : (await config.store.listInstances(config.tenantId, agent.id)).find((instance) => instance.status !== "archived");
+    return agent === undefined ? undefined : (await config.store.listAgentInstances(config.tenantId, agent.id)).find((instance) => instance.status !== "archived");
 };
 
 /**
@@ -34,7 +34,7 @@ export const harmonyOf = async (config: KernelConfig): Promise<Instance | undefi
  *
  * ⚠ DB 를 바로 써서 커널의 `managed` 판정(`addTeamMember` · `setTeamLead`)을 지나지 않는 길은 여기 하나다.
  */
-const seatInEveryone = async (harmony: Instance, config: KernelConfig, now: Date): Promise<void> =>
+const seatInEveryone = async (harmony: AgentInstance, config: KernelConfig, now: Date): Promise<void> =>
 {
     const everyone = (await config.store.listTeams(config.tenantId)).find(isEveryoneTeam);
 
@@ -60,7 +60,7 @@ const seatInEveryone = async (harmony: Instance, config: KernelConfig, now: Date
  *
  * ⚠ 옛 코디네이터의 채널 세션은 그대로 남는다. 가운데의 대화는 하모니의 새 채널 세션으로 다시 시작한다.
  */
-const coordinateProjects = async (harmony: Instance, config: KernelConfig): Promise<void> =>
+const coordinateProjects = async (harmony: AgentInstance, config: KernelConfig): Promise<void> =>
 {
     for (const project of await config.store.listProjects(config.tenantId))
     {
@@ -71,7 +71,7 @@ const coordinateProjects = async (harmony: Instance, config: KernelConfig): Prom
     }
 };
 
-const hireHarmony = async (config: KernelConfig, now: Date): Promise<Instance | undefined> =>
+const hireHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstance | undefined> =>
 {
     const agent = await harmonyAgent(config)
         ?? await config.store.createAgent(config.tenantId, { id: randomUUID(), config: harmonyConfig(), now: now.toISOString() });
@@ -97,7 +97,7 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<Instance | 
 };
 
 /** 하모니를 고용하고 「전체」 팀의 자리와 프로젝트의 코디네이터까지 맞춘다. 다시 호출해도 하나이고 자리도 그대로다(멱등) */
-export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<Instance | undefined> =>
+export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstance | undefined> =>
 {
     const harmony = await harmonyOf(config) ?? await hireHarmony(config, now);
 

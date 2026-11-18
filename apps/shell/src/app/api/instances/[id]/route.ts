@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { agentVersions, getAgent, getInstance } from "@os-playground/kernel";
+import { agentVersions, getAgent, getAgentInstance } from "@os-playground/kernel";
 
 import { asPerson } from "../../_lib/kernel";
 
@@ -14,7 +14,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
     await connection();
 
     const { id } = await params;
-    const deployment = await getInstance(id, kernel);
+    const deployment = await getAgentInstance(id, kernel);
     const agent = deployment === undefined ? undefined : await getAgent(deployment.agentId, kernel);
 
     if (deployment === undefined || agent === undefined)

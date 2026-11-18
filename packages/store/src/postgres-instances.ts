@@ -1,4 +1,4 @@
-import type { DeploymentRun, DeploymentStatus, HookTarget, Instance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
+import type { DeploymentRun, DeploymentStatus, HookTarget, AgentInstance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
@@ -12,7 +12,7 @@ import { iso, type Database } from "./postgres-db";
  * ⚠ 같은 예약 시각 · 같은 웹훅 이벤트 번호의 실행은 부분 유일 색인이 한 번만 받는다(`on conflict do nothing`). 실행하는 쪽이 둘이어도
  *    한쪽만 실행을 잡고 세션을 연다.
  */
-interface InstanceRow
+interface AgentInstanceRow
 {
     id: string;
     tenant_id: string;
@@ -47,7 +47,7 @@ interface RunRow
     settled_at: Date | null;
 }
 
-const toInstance = (row: InstanceRow): Instance => ({
+const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     id: row.id,
     tenantId: row.tenant_id,
     agentId: row.agent_id,
@@ -81,12 +81,12 @@ const toRun = (row: RunRow): DeploymentRun => ({
     ...(row.settled_at === null ? {} : { settledAt: iso(row.settled_at) }),
 });
 
-type InstanceMethods = "hire" | "getInstance" | "listInstances" | "updateInstance" | "startRun" | "settleRun" | "listRuns";
+type InstanceMethods = "hire" | "getAgentInstance" | "listAgentInstances" | "updateAgentInstance" | "startRun" | "settleRun" | "listRuns";
 
 export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMethods> => ({
     hire: async (tenantId, instance) =>
     {
-        const [row] = await rows<InstanceRow>(
+        const [row] = await rows<AgentInstanceRow>(
             `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, hook_target, environment_id)
              select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
              where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
@@ -95,20 +95,20 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
             [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.hookTarget ?? "new_session", instance.environmentId ?? null],
         );
 
-        return row === undefined ? undefined : toInstance(row);
+        return row === undefined ? undefined : toAgentInstance(row);
     },
-    getInstance: async (tenantId, id) =>
+    getAgentInstance: async (tenantId, id) =>
     {
-        const [row] = await rows<InstanceRow>("select * from os.agent_instance where tenant_id = $1 and id = $2", [tenantId, id]);
+        const [row] = await rows<AgentInstanceRow>("select * from os.agent_instance where tenant_id = $1 and id = $2", [tenantId, id]);
 
-        return row === undefined ? undefined : toInstance(row);
+        return row === undefined ? undefined : toAgentInstance(row);
     },
-    listInstances: async (tenantId, agentId) =>
-        (await rows<InstanceRow>("select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toInstance),
-    updateInstance: async (tenantId, id, patch, now) =>
+    listAgentInstances: async (tenantId, agentId) =>
+        (await rows<AgentInstanceRow>("select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toAgentInstance),
+    updateAgentInstance: async (tenantId, id, patch, now) =>
     {
         // ⚠ 보관한 배포는 바꾸지 않는다. 고친 행이 없으면 없는 배포인지, 보관한 배포인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
-        const [row] = await rows<InstanceRow>(
+        const [row] = await rows<AgentInstanceRow>(
             `update os.agent_instance set
                  status = coalesce($3, status),
                  status_changed_at = case when $3::text is null then status_changed_at else $4::timestamptz end,
@@ -123,7 +123,7 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
 
         if (row !== undefined)
         {
-            return toInstance(row);
+            return toAgentInstance(row);
         }
 
         const [kept] = await rows<{ status: DeploymentStatus }>("select status from os.agent_instance where tenant_id = $1 and id = $2", [tenantId, id]);

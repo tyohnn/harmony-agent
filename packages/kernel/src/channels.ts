@@ -106,7 +106,7 @@ const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<C
 {
     const [teams, instances, members, projects] = await Promise.all([
         config.store.listTeams(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listMembers(config.tenantId),
         config.store.listProjects(config.tenantId),
     ]);

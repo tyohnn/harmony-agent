@@ -34,7 +34,7 @@ export type { Tenant, TenantRow } from "./store-organization";
 export type { SessionRecord, NewSession, SessionPatch } from "./store-sessions";
 export type { ProjectMessage, Project, NewProject } from "./store-projects";
 export type { NewEnvironment, EnvironmentPatch } from "./store-environments";
-export type { Instance, NewInstance, InstancePatch } from "./store-deployments";
+export type { AgentInstance, NewAgentInstance, AgentInstancePatch } from "./store-deployments";
 
 /**
  * Store 포트. 커널이 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·

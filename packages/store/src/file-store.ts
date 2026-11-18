@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team } from "@os-playground/agents";
 import type { AppGrant } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -33,7 +33,7 @@ type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBo
  * 파일에 적힌 DB. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
  * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 배포된 에이전트는 `instances` 에 있다
  */
-type StoredInstance = Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>;
+type StoredInstance = Omit<AgentInstance, "status" | "hookTarget"> & Partial<Pick<AgentInstance, "status" | "hookTarget">>;
 
 type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams"> & {
     teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;

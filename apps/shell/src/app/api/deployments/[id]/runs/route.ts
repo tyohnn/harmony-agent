@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { deploymentRuns, getInstance } from "@os-playground/kernel";
+import { deploymentRuns, getAgentInstance } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
 
@@ -14,7 +14,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     const { id } = await params;
 
-    if ((await getInstance(id, kernel)) === undefined)
+    if ((await getAgentInstance(id, kernel)) === undefined)
     {
         return Response.json({ error: "배포가 없어요." }, { status: 404 });
     }

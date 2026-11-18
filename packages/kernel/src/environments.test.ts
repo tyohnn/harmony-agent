@@ -77,8 +77,8 @@ describe("환경", () =>
     it("환경을 선택하지 않고 고용하면 조직의 기본 환경을 가리키고, 선택한 환경으로 고용하면 그 환경을 가리킨다", async () =>
     {
         const environmentId = await made("선택한 환경");
-        const plain = await config.store.getInstance(config.tenantId, await deploy("기본으로"));
-        const chosen = await config.store.getInstance(config.tenantId, await deploy("선택해서", environmentId));
+        const plain = await config.store.getAgentInstance(config.tenantId, await deploy("기본으로"));
+        const chosen = await config.store.getAgentInstance(config.tenantId, await deploy("선택해서", environmentId));
 
         expect(plain?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
         expect(chosen?.environmentId).toBe(environmentId);
@@ -150,7 +150,7 @@ describe("배포의 컴퓨터", () =>
         const environmentId = await made("컴퓨터의 환경");
         const deployment = await deploy("컴퓨터", environmentId);
         const view = await computerView(deployment, config);
-        const home = (await config.store.getInstance(config.tenantId, deployment))?.home;
+        const home = (await config.store.getAgentInstance(config.tenantId, deployment))?.home;
 
         expect(view?.computer).toMatchObject({ environmentId, host: "local", location: home, status: "running", spec: { config: { networking: { allowed_hosts: ["api.example.com"] } } } });
         expect(view?.drift).toBe("current");

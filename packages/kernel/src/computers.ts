@@ -1,4 +1,4 @@
-import { computerDrift, driftedParts, specOf, type Computer, type ComputerDrift, type ComputerHostKind, type Environment, type EnvironmentSpec, type Instance, type SpecPart } from "@os-playground/agents";
+import { computerDrift, driftedParts, specOf, type Computer, type ComputerDrift, type ComputerHostKind, type Environment, type EnvironmentSpec, type AgentInstance, type SpecPart } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
 import { environmentOfDeployment } from "./environments";
@@ -16,7 +16,7 @@ import { environmentOfDeployment } from "./environments";
  */
 export interface ComputerRequest
 {
-    readonly deployment: Instance;
+    readonly deployment: AgentInstance;
     /** 이 컴퓨터가 따를 설정. 처음 세우거나 다시 띄우면 지금 환경의 설정이고, 이어 쓰면 뜬 설정 그대로다 */
     readonly spec: EnvironmentSpec;
     /** 이미 있는 컴퓨터. 없으면 새로 세운다 */
@@ -72,7 +72,7 @@ export interface ComputerStartOptions
  */
 export const startComputer = async (deploymentId: string, config: KernelConfig, options: ComputerStartOptions = {}): Promise<Computer | undefined> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined)
     {
@@ -137,7 +137,7 @@ export interface ComputerView
 
 export const computerView = async (deploymentId: string, config: KernelConfig): Promise<ComputerView | undefined> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined)
     {

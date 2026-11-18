@@ -2,7 +2,7 @@ import { recordSkillCall } from "./skill-calls";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
+import { canApprove, type AgentConfig, type AgentInstance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
 import { speakerOf, type Answers, type Attachment, type ChannelInbound, type CommentOrigin, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
@@ -67,14 +67,14 @@ export interface TurnHandle
 
 export interface InstanceBinding
 {
-    readonly record: Instance;
+    readonly record: AgentInstance;
     readonly definition?: AgentConfig;
 }
 
 /** 세션이 묶인 인스턴스와 그 세션이 고정한 정의의 버전을 DB 에서 읽는다 */
 export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord, "instanceId" | "agentId" | "agentVersion">): Promise<InstanceBinding | undefined> =>
 {
-    const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+    const instance = record.instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, record.instanceId);
 
     if (instance === undefined)
     {

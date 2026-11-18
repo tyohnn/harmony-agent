@@ -10,7 +10,7 @@ import type { KernelConfig } from "./config";
  */
 export const isManagedDeployment = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, id);
+    const deployment = await config.store.getAgentInstance(config.tenantId, id);
     const agent = deployment === undefined ? undefined : await config.store.getAgent(config.tenantId, deployment.agentId);
 
     return agent !== undefined && isManaged(agent.config);

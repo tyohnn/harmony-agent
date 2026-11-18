@@ -4,7 +4,7 @@ import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason,
  * 인스턴스(고용). 화면에서는 Managed Agents 처럼 「배포」라고 부른다(사람의 요청). 칸도 배포의 것을 따른다: 에이전트와 고정한
  * 버전(없으면 최신) · 초기 메시지 · 예산 · 일정(cron). 여기에 우리 것인 홈 폴더와 메모리 저장소를 더한다.
  */
-export interface Instance
+export interface AgentInstance
 {
     readonly id: string;
     readonly tenantId: string;
@@ -35,9 +35,9 @@ export interface Instance
 }
 
 /** 고용할 때 받는 칸. 상태는 활성으로 서고, 웹훅은 선택하지 않으면 새 세션을 연다 */
-export type NewInstance = Omit<Instance, "tenantId" | "status" | "pausedReason" | "statusChangedAt" | "hookTarget"> & { readonly hookTarget?: HookTarget };
+export type NewAgentInstance = Omit<AgentInstance, "tenantId" | "status" | "pausedReason" | "statusChangedAt" | "hookTarget"> & { readonly hookTarget?: HookTarget };
 
-export interface InstancePatch
+export interface AgentInstancePatch
 {
     readonly status?: DeploymentStatus;
     /** `null` 이면 이유를 삭제한다 */
@@ -53,14 +53,14 @@ export interface InstancePatch
 export interface DeploymentStore
 {
     /** 환경을 적었으면 그 테넌트의 보관하지 않은 환경이어야 고용한다. 아니면 `undefined` 다 */
-    hire(tenantId: string, instance: NewInstance): Promise<Instance | undefined>;
-    getInstance(tenantId: string, id: string): Promise<Instance | undefined>;
-    listInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<Instance>>;
+    hire(tenantId: string, instance: NewAgentInstance): Promise<AgentInstance | undefined>;
+    getAgentInstance(tenantId: string, id: string): Promise<AgentInstance | undefined>;
+    listAgentInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<AgentInstance>>;
     /**
      * 상태 · 이유 · 웹훅이 이을 곳 · 환경을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다.
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
      */
-    updateInstance(tenantId: string, id: string, patch: InstancePatch, now: string): Promise<Instance | "archived" | undefined>;
+    updateAgentInstance(tenantId: string, id: string, patch: AgentInstancePatch, now: string): Promise<AgentInstance | "archived" | undefined>;
 
     /** 실행을 시작으로 잡는다. 같은 배포의 같은 예약 시각이나 같은 웹훅 이벤트 번호가 이미 있으면 잡지 않고 `undefined` 다 */
     startRun(tenantId: string, run: NewRun): Promise<DeploymentRun | undefined>;

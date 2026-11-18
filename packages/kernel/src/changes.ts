@@ -93,7 +93,7 @@ export const CHANGE_WRITES = [
     "createTeam",
     "createProject",
     "hire",
-    "updateInstance",
+    "updateAgentInstance",
     "addNotification",
     "markNotificationRead",
     // 앱 화면의 댓글(스레드 · 댓글 · 해결 · 지움). 에이전트의 답이 달리는 길(`recordCommentTurn`)도 이 쓰기라 같이 알린다. 세션 단위 신호(`…/comments/changes`)가 받는다

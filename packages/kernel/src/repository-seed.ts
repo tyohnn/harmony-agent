@@ -148,7 +148,7 @@ export const seedForSession = async (session: { readonly id: string; readonly in
             return seedOfEnvironment({ computer: computer.spec.computer }, config, github, deps);
         }
 
-        const deployment = await config.store.getInstance(config.tenantId, session.instanceId);
+        const deployment = await config.store.getAgentInstance(config.tenantId, session.instanceId);
 
         return deployment === undefined ? undefined : seedOfEnvironment(await environmentOfDeployment(deployment, config), config, github, deps);
     }

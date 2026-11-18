@@ -20,7 +20,7 @@ export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
 {
     const [members, instances, teams, projects] = await Promise.all([
         config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
     ]);

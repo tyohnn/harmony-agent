@@ -146,7 +146,7 @@ describe("실행하기", () =>
 
         expect(empty).toMatchObject({ kind: "ran", run: { status: "failed", error: { type: "initial_message_missing_error" } } });
         expect(given).toMatchObject({ kind: "ran", run: { status: "succeeded" } });
-        expect((await config.store.getInstance(config.tenantId, id))?.status).toBe("active");
+        expect((await config.store.getAgentInstance(config.tenantId, id))?.status).toBe("active");
     });
 
     it("마지막 세션을 잇는 배포는 이벤트의 말을 그 세션에 이어 보내고, 세션이 없으면 새로 연다", async () =>

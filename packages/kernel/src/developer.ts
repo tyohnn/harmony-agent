@@ -42,7 +42,7 @@ export const pseudonymDigest = (tenantId: string, appId: string, env: NodeJS.Pro
 /** 조직의 이름들. 사람(조직의 사람)과 에이전트(배포와 그 정의)다 */
 const namesOf = async (config: KernelConfig): Promise<ReadonlyArray<Named>> =>
 {
-    const [members, instances, agents] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listInstances(config.tenantId), config.store.listAgents(config.tenantId)]);
+    const [members, instances, agents] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listAgentInstances(config.tenantId), config.store.listAgents(config.tenantId)]);
 
     return [
         ...members.flatMap((member): ReadonlyArray<Named> => (member.name === undefined ? [] : [{ kind: "person", id: member.userId, name: member.name }])),

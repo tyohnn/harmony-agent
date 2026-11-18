@@ -21,7 +21,7 @@ import { sendMessage, type SendResult } from "./turns";
 export const callFromComment = async (thread: WidgetThreadView, config: KernelConfig): Promise<SendResult | "not-called"> =>
 {
     const record = await config.store.getSession(config.tenantId, thread.sessionId);
-    const instance = record?.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+    const instance = record?.instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, record.instanceId);
     const last = thread.comments.at(-1);
 
     if (instance === undefined || last === undefined || last.authorKind !== "person" || !mentionsAgent(last.body, instance.name))

@@ -112,7 +112,7 @@ describe("옛 기억 옮기기", () =>
     it("옛 기억은 범위에 따라 에이전트 공간 · DM 공간 · 채널 공간의 memory/ 로 옮기고, 채널 공간에서는 배포마다 겹치지 않는 폴더에 둔다. 삭제한 메모리는 되살리지 않는다", async () =>
     {
         const id = await hireInLedger(config, "옛 비서");
-        const instance = await config.store.getInstance(config.tenantId, id);
+        const instance = await config.store.getAgentInstance(config.tenantId, id);
         const write = async (scope: string, path: string, content: string): Promise<void> =>
         {
             await config.store.writeMemory(config.tenantId, instance?.memoryStoreId ?? "", { id: randomUUID(), path, content, scope, actor: { type: "user_actor", userId: LOCAL_USER.id }, now: "2026-11-04T00:00:00.000Z" });

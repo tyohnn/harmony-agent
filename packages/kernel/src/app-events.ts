@@ -138,7 +138,7 @@ const subscriptionOf = async (appId: string, deploymentId: string, config: Kerne
  */
 export const appEventChoices = async (deploymentId: string, config: KernelConfig): Promise<ReadonlyArray<AppEventChoice> | undefined> =>
 {
-    if ((await config.store.getInstance(config.tenantId, deploymentId)) === undefined)
+    if ((await config.store.getAgentInstance(config.tenantId, deploymentId)) === undefined)
     {
         return undefined;
     }
@@ -189,7 +189,7 @@ export const subscribeAppEvents = async (appId: string, deploymentId: string, ch
         return fail("permission");
     }
 
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined || deployment.status === "archived")
     {

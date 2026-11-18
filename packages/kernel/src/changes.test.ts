@@ -51,7 +51,7 @@ describe("「바뀌었음」 버스", () =>
         const store = signalingStore(memoryStore(), bus.publish);
 
         await store.createTeam(A, { id: "t1", name: "팀", createdAt: NOW });
-        await store.updateInstance(A, "없는 배포", {}, NOW);
+        await store.updateAgentInstance(A, "없는 배포", {}, NOW);
         await store.addNotification(A, { title: "알림", source: { type: "app_actor", appId: "a", appName: "앱" }, createdAt: NOW } as Parameters<typeof store.addNotification>[1]);
         await store.markNotificationRead(A, "없는 알림", NOW, "u1");
 

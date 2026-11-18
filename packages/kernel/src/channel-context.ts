@@ -48,7 +48,7 @@ const snapshotOf = async (config: KernelConfig): Promise<Snapshot> =>
     const [teams, projects, instances, members] = await Promise.all([
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listMembers(config.tenantId),
     ]);
     const names = new Map<string, string>([

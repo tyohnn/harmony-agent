@@ -223,9 +223,9 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             const second = await store.hire(A, { id: id(), agentId: agent.id, name: "비서 둘", home: "/homes/2", memoryStoreId: await storeOf("비서-둘"), hiredAt: "2026-11-04T01:00:00.000Z" });
 
             expect(first?.memoryStoreId).not.toBe(second?.memoryStoreId);
-            expect((await store.listInstances(A, agent.id)).map((instance) => instance.name).sort()).toEqual(["비서 둘", "비서 하나"]);
+            expect((await store.listAgentInstances(A, agent.id)).map((instance) => instance.name).sort()).toEqual(["비서 둘", "비서 하나"]);
             expect(await store.hire(B, { id: id(), agentId: agent.id, name: "남의 비서", home: "/homes/3", memoryStoreId: await storeOf("남"), hiredAt: "2026-11-04T01:00:00.000Z" })).toBeUndefined();
-            expect(await store.getInstance(B, first?.id ?? "")).toBeUndefined();
+            expect(await store.getAgentInstance(B, first?.id ?? "")).toBeUndefined();
         });
 
         it("배포는 고정한 버전 · 초기 메시지 · 예산을 그대로 돌려주고, 적지 않은 칸은 비워 둔다", async () =>
@@ -239,8 +239,8 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             });
             const bare = await store.hire(A, { id: id(), agentId: agent.id, name: "손으로", home: "/homes/10", memoryStoreId: await memory("손"), hiredAt: "2026-11-04T01:00:00.000Z" });
 
-            expect(await store.getInstance(A, full?.id ?? "")).toMatchObject({ agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5 });
-            expect(Object.keys(await store.getInstance(A, bare?.id ?? "") ?? {}).filter((key) => ["agentVersion", "initialMessage", "budgetUsd"].includes(key))).toEqual([]);
+            expect(await store.getAgentInstance(A, full?.id ?? "")).toMatchObject({ agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5 });
+            expect(Object.keys(await store.getAgentInstance(A, bare?.id ?? "") ?? {}).filter((key) => ["agentVersion", "initialMessage", "budgetUsd"].includes(key))).toEqual([]);
         });
 
         it("메모리를 쓰고 고치고 삭제할 때마다 버전이 쌓이고, 바뀐 것이 없는 쓰기는 버전을 쌓지 않으며, 삭제한 메모리는 목록에서 빠진다", async () =>

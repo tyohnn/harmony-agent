@@ -14,7 +14,7 @@ import {
     type Environment,
     type EnvironmentDraft,
     type EnvironmentIssue,
-    type Instance,
+    type AgentInstance,
     type StoredEnvironmentSecrets,
 } from "@os-playground/agents";
 
@@ -50,13 +50,13 @@ export const listEnvironments = async (config: KernelConfig): Promise<ReadonlyAr
 export const getEnvironment = async (id: string, config: KernelConfig): Promise<Environment | undefined> => config.store.getEnvironment(config.tenantId, id);
 
 /** 배포가 가리키는 환경. 비었으면(파일 DB 의 옛 줄) 조직의 기본 환경이다 */
-export const environmentOfDeployment = async (deployment: Pick<Instance, "environmentId">, config: KernelConfig): Promise<Environment> =>
+export const environmentOfDeployment = async (deployment: Pick<AgentInstance, "environmentId">, config: KernelConfig): Promise<Environment> =>
     (deployment.environmentId === undefined ? undefined : await config.store.getEnvironment(config.tenantId, deployment.environmentId)) ?? defaultEnvironmentOf(config);
 
 /** 컴퓨터가 없을 때 세션이 적을 환경. 배포가 연 세션은 그 배포가 가리키는 환경이고, 배포 없는 세션은 조직의 기본 환경이다 */
 export const environmentForSession = async (config: KernelConfig, instanceId?: string): Promise<string> =>
 {
-    const deployment = instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, instanceId);
+    const deployment = instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instanceId);
 
     return deployment?.environmentId ?? (await defaultEnvironmentOf(config)).id;
 };
@@ -236,10 +236,10 @@ export const deleteEnvironment = async (id: string, config: KernelConfig): Promi
     config.store.deleteEnvironment(config.tenantId, id);
 
 /** 이 환경을 가리키는 배포. 환경을 적지 않은 옛 배포는 기본 환경의 배포로 센다 */
-export const environmentDeployments = async (environment: Pick<Environment, "id" | "isDefault">, config: KernelConfig): Promise<ReadonlyArray<Instance>> =>
-    (await config.store.listInstances(config.tenantId)).filter((deployment) => (deployment.environmentId === undefined ? environment.isDefault : deployment.environmentId === environment.id));
+export const environmentDeployments = async (environment: Pick<Environment, "id" | "isDefault">, config: KernelConfig): Promise<ReadonlyArray<AgentInstance>> =>
+    (await config.store.listAgentInstances(config.tenantId)).filter((deployment) => (deployment.environmentId === undefined ? environment.isDefault : deployment.environmentId === environment.id));
 
-export type DeploymentEnvironmentResult = Instance | "archived" | "managed" | "environment_missing" | "environment_archived" | undefined;
+export type DeploymentEnvironmentResult = AgentInstance | "archived" | "managed" | "environment_missing" | "environment_archived" | undefined;
 
 /**
  * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 하모니의 배포는 `managed`, 없거나 보관한 환경은 그 이유이다.
@@ -260,7 +260,7 @@ export const setDeploymentEnvironment = async (id: string, environmentId: string
         return choice.kind === "missing" ? "environment_missing" : "environment_archived";
     }
 
-    return config.store.updateInstance(config.tenantId, id, { environmentId }, now.toISOString());
+    return config.store.updateAgentInstance(config.tenantId, id, { environmentId }, now.toISOString());
 };
 
 /** 세션에 실을 때 푼 비밀. 셸의 환경 변수와, 호스트마다 넣을 헤더 하나다 */
@@ -308,7 +308,7 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
  *
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
-export const seatSecrets = async (deployment: Instance | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
+export const seatSecrets = async (deployment: AgentInstance | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
 {
     const computer = deployment === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
     const environmentId = computer?.environmentId ?? (deployment === undefined ? (await defaultEnvironmentOf(config)).id : (await environmentOfDeployment(deployment, config)).id);

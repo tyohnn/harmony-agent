@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
 import { AgentConfig, partsIssue } from "@os-playground/agents";
-import { agentVersions, getAgent, listInstances, updateAgent } from "@os-playground/kernel";
+import { agentVersions, getAgent, listAgentInstances, updateAgent } from "@os-playground/kernel";
 
 import { partsIssueText } from "@/lib/definitionParts";
 import { MANAGED_DEPLOYMENT, MANAGED_MARK } from "@/lib/deployments";
@@ -32,7 +32,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
         return Response.json({ error: "정의가 없어요." }, { status: 404 });
     }
 
-    const [versions, instances] = await Promise.all([agentVersions(id, kernel), listInstances(kernel, id)]);
+    const [versions, instances] = await Promise.all([agentVersions(id, kernel), listAgentInstances(kernel, id)]);
 
     return Response.json({ agent, versions, instances });
 });

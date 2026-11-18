@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { diffTemplates, validateTemplate, type Instance, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/agents";
+import { diffTemplates, validateTemplate, type AgentInstance, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/agents";
 
 import { visibleChannel } from "./access";
 import { purposeOf } from "./channel-purpose";
@@ -79,7 +79,7 @@ export const compareTemplateVersions = async (id: string, before: number, after:
 };
 
 /** 배포마다 겹치지 않는 키. 넣을 때의 키가 있으면 그것을, 없으면 배포의 이름을 쓴다 */
-const keysOf = (deployments: ReadonlyArray<Instance>, link: TeamTemplate | undefined): ReadonlyMap<string, string> =>
+const keysOf = (deployments: ReadonlyArray<AgentInstance>, link: TeamTemplate | undefined): ReadonlyMap<string, string> =>
 {
     const taken = new Set<string>();
     const keys = new Map<string, string>();
@@ -133,7 +133,7 @@ export const exportTeam = async (teamId: string, config: KernelConfig): Promise<
     }
 
     const link = await config.store.getTeamTemplate(config.tenantId, teamId);
-    const found = await Promise.all(team.members.flatMap((member) => (member.type === "instance" ? [config.store.getInstance(config.tenantId, member.instanceId)] : [])));
+    const found = await Promise.all(team.members.flatMap((member) => (member.type === "instance" ? [config.store.getAgentInstance(config.tenantId, member.instanceId)] : [])));
     const deployments = found.flatMap((deployment) => (deployment === undefined || deployment.status === "archived" ? [] : [deployment]));
     const keys = keysOf(deployments, link);
     const pinned = await Promise.all(deployments.map(async (deployment) =>

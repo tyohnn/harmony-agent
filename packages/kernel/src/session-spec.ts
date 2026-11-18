@@ -95,7 +95,7 @@ const deploymentSpec = async (deploymentId: string, config: KernelConfig): Promi
         return computer.spec;
     }
 
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     return deployment === undefined ? undefined : specOf(await environmentOfDeployment(deployment, config));
 };

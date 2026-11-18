@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { getAgent, listInstances, listSessions } from "@os-playground/kernel";
+import { getAgent, listAgentInstances, listSessions } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
 
@@ -15,7 +15,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     const { id } = await params;
 
-    const [agent, instances] = await Promise.all([getAgent(id, kernel), listInstances(kernel, id)]);
+    const [agent, instances] = await Promise.all([getAgent(id, kernel), listAgentInstances(kernel, id)]);
 
     if (agent === undefined)
     {

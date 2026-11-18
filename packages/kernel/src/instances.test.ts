@@ -102,7 +102,7 @@ const run = async (instanceId: string, during: (home: string) => void = () => un
     await until(events, (event) => event.kind === "permission.asked");
 
     const asked = events.find((event) => event.kind === "permission.asked");
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
 
     during(instance?.home ?? "");
     await answer(started.id, asked?.kind === "permission.asked" ? asked.requestId : "", "allow", config);

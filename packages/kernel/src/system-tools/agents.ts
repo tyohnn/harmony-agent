@@ -14,7 +14,7 @@ import { defineTool, type SystemTool } from "./registry";
  */
 const memberLine = async (instanceId: string, name: string, coordinatorId: string | undefined, config: KernelConfig): Promise<Readonly<Record<string, unknown>>> =>
 {
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
     const description = agent?.config.description?.trim();
 

@@ -58,7 +58,7 @@ describe("코디네이터인 배포의 보관", () =>
             channels: [{ scope: { kind: "team", teamId: project.originTeamId }, name: "가을 캠페인 팀" }],
             hidden: 0,
         });
-        expect((await config.store.getInstance(config.tenantId, lead))?.status).toBe("active");
+        expect((await config.store.getAgentInstance(config.tenantId, lead))?.status).toBe("active");
     });
 
     it("팀 코디네이터를 다른 에이전트로 바꾸면 보관할 수 있고, 일시 중지는 코디네이터여도 막지 않는다", async () =>

@@ -21,7 +21,7 @@ import { errorText } from "./failure";
  */
 const fire = async (wake: SessionWake, config: KernelConfig, now: Date, clock: WakeClock): Promise<SessionWake | undefined> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, wake.instanceId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, wake.instanceId);
     const live = deployment !== undefined && deployment.status === "active";
     // ⚠ 때보다 일찍 불려도(시계 차이) 다음 때는 이 예약의 때 뒤로 잡는다. 그러지 않으면 같은 때로 옮겨 두 번 실행한다
     const next = live ? nextWakeAt(wake, new Date(Math.max(now.getTime(), Date.parse(wake.at)))) : undefined;

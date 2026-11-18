@@ -113,7 +113,7 @@ export const openSessionBrowser = async (sessionId: string, choice: BrowserChoic
     const now = (options.now ?? new Date()).getTime();
     const token = viewerToken();
     const expiresAt = now + VIEWER_LIFETIME_MS;
-    const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+    const instance = record.instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, record.instanceId);
     const computer = await seatComputer(instance, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 자리의 컴퓨터 규격을 읽지 못했어요(${sessionId})`, error);

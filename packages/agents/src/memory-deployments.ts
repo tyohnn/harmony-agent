@@ -1,9 +1,9 @@
 import type { DeploymentRun } from "./deployment";
 import { ofTenant, type LedgerState } from "./ledger";
 import { usableEnvironment } from "./memory-environments";
-import type { Instance, Store } from "./store";
+import type { AgentInstance, Store } from "./store";
 
-export type DeploymentLedger = Pick<Store, "updateInstance" | "startRun" | "settleRun" | "listRuns">;
+export type DeploymentLedger = Pick<Store, "updateAgentInstance" | "startRun" | "settleRun" | "listRuns">;
 
 /**
  * 메모리 DB 의 배포 실행하기(8단계): 상태 바꾸기, 실행 기록. 고용 · 읽기는 `memory-store.ts` 에 있다.
@@ -12,7 +12,7 @@ export type DeploymentLedger = Pick<Store, "updateInstance" | "startRun" | "sett
  * ⚠ 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다. 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다.
  */
 export const memoryDeployments = (state: LedgerState, save: () => void): DeploymentLedger => ({
-    updateInstance: async (tenantId, id, patch, now) =>
+    updateAgentInstance: async (tenantId, id, patch, now) =>
     {
         const found = ofTenant(state.agentInstances, tenantId, id);
 
@@ -28,7 +28,7 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
 
         const { pausedReason: _cleared, ...rest } = found;
         const reason = patch.pausedReason === undefined ? found.pausedReason : (patch.pausedReason ?? undefined);
-        const next: Instance = {
+        const next: AgentInstance = {
             ...rest,
             ...(reason === undefined ? {} : { pausedReason: reason }),
             ...(patch.status === undefined ? {} : { status: patch.status, statusChangedAt: now }),

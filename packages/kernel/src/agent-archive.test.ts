@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { blankConfig, memoryStore } from "@os-playground/agents";
 
 import { localConfig, type KernelConfig } from "./config";
-import { archiveAgent, createAgent, hire, listAgents, listInstances, updateAgent } from "./instances";
+import { archiveAgent, createAgent, hire, listAgents, listAgentInstances, updateAgent } from "./instances";
 import { forgetSessions } from "./registry";
 import { startInstanceSession } from "./turns";
 import { deploymentRuns, runDeployment, setDeploymentStatus } from "./wake";
@@ -98,7 +98,7 @@ describe("에이전트 보관", () =>
 
         await archiveAgent(agentId, config, HIRED);
 
-        expect((await listInstances(config, agentId)).map((row) => [row.id, row.status])).toEqual([[deploymentId, "active"]]);
+        expect((await listAgentInstances(config, agentId)).map((row) => [row.id, row.status])).toEqual([[deploymentId, "active"]]);
         expect(await setDeploymentStatus(deploymentId, "pause", config, HIRED)).toMatchObject({ status: "paused" });
         expect(await setDeploymentStatus(deploymentId, "archive", config, HIRED)).toMatchObject({ status: "archived" });
     });
@@ -120,6 +120,6 @@ describe("에이전트 보관", () =>
 
         expect(await runDeployment(deploymentId, config, NINE)).toBeUndefined();
         expect(await deploymentRuns(deploymentId, config)).toMatchObject([{ trigger: "manual", status: "failed", error: { type: "agent_archived_error" } }]);
-        expect(await config.store.getInstance(config.tenantId, deploymentId)).toMatchObject({ status: "active" });
+        expect(await config.store.getAgentInstance(config.tenantId, deploymentId)).toMatchObject({ status: "active" });
     });
 });

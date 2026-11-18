@@ -122,8 +122,8 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(message).toBeDefined();
         expect(await store.listChannelMessages(B, { kind: "team", teamId: team.id })).toEqual([]);
         expect(await store.getChannelMessage(B, message?.id ?? "")).toBeUndefined();
-        expect((await store.listInstances(B)).map((row) => row.id)).not.toContain(deployment?.id);
-        expect(await store.getInstance(B, deployment?.id ?? "")).toBeUndefined();
+        expect((await store.listAgentInstances(B)).map((row) => row.id)).not.toContain(deployment?.id);
+        expect(await store.getAgentInstance(B, deployment?.id ?? "")).toBeUndefined();
         expect(await store.getAgent(B, agent.id)).toBeUndefined();
         expect((await store.listSessions(B)).map((row) => row.id)).not.toContain(session.id);
         expect(await store.getSession(B, session.id)).toBeUndefined();

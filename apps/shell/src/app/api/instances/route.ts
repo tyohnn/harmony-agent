@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 
 import { isHarmony } from "@os-playground/agents";
-import { listAgents, listInstances } from "@os-playground/kernel";
+import { listAgents, listAgentInstances } from "@os-playground/kernel";
 import { modelById } from "@os-playground/session";
 
 import { asPerson } from "../_lib/kernel";
@@ -17,7 +17,7 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 {
     await connection();
 
-    const [instances, agents] = await Promise.all([listInstances(kernel), listAgents(kernel)]);
+    const [instances, agents] = await Promise.all([listAgentInstances(kernel), listAgents(kernel)]);
 
     return Response.json(instances.flatMap((instance) =>
     {
