@@ -114,6 +114,17 @@ export const projectTriggerContract = (ready: () => Promise<Store>, a: string, b
         expect(await store.removeFromProject(a, id(), other)).toBeUndefined();
     });
 
+    it("줄의 조직 찾기는 트리거의 번호로 그 줄의 조직을 찾고, 없는 번호는 없는 것으로 답한다", async () =>
+    {
+        const store = await ready();
+        const row = webhook(await seated(store, b));
+
+        await store.addProjectTriggers(b, [row]);
+
+        expect(await store.locateTenant({ kind: "project_trigger", id: row.id })).toBe(b);
+        expect(await store.locateTenant({ kind: "project_trigger", id: id() })).toBeUndefined();
+    });
+
     it("두 조직: ProjectTriggerStore.listProjectTriggers · ProjectTriggerStore.getProjectTrigger · ProjectTriggerStore.addProjectTriggers · ProjectTriggerStore.updateProjectTrigger · ProjectTriggerStore.getProjectTriggerSecret · ProjectTriggerStore.setProjectTriggerSecret · ProjectTriggerStore.claimTriggerRun · ProjectStore.removeFromProject 는 다른 조직의 줄을 읽거나 바꾸지 못한다", async () =>
     {
         const store = await ready();
