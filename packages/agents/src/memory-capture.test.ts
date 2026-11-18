@@ -43,8 +43,8 @@ const roster: Roster = {
         team("secret", "비밀", [user("민지"), agent("카피")], { visibility: "private", leadInstanceId: "카피" }),
     ],
     projects: [
-        { id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] },
-        { id: "hush", teamIds: ["secret"], originTeamId: "secret", coordinator: { type: "instance", instanceId: "카피" }, invitees: [], visibility: "private" },
+        { id: "campaign", createdBy: "u-maker", teamIds: ["marketing"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] },
+        { id: "hush", createdBy: "u-maker", teamIds: ["secret"], originTeamId: "secret", coordinator: { type: "instance", instanceId: "카피" }, invitees: [], visibility: "private" },
     ],
 };
 

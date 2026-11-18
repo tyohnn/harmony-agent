@@ -39,8 +39,8 @@ const roster: Roster = {
         team("legal", [agent("법무봇")], "법무봇"),
     ],
     projects: [
-        { id: "campaign", teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("마케팅팀장"), invitees: [{ ...agent("조사"), invitedAt: at }] },
-        { id: "merger", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
+        { id: "campaign", createdBy: "u-maker", teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("마케팅팀장"), invitees: [{ ...agent("조사"), invitedAt: at }] },
+        { id: "merger", createdBy: "u-maker", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
     ],
 };
 
@@ -123,7 +123,7 @@ describe("드라이브 공간의 판정", () =>
 
     it("코디네이터는 팀 밖에서 왔어도 프로젝트 공간을 읽고 쓴다", () =>
     {
-        const outsider: Roster = { ...roster, projects: [{ id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", coordinator: agent("그림"), invitees: [] }] };
+        const outsider: Roster = { ...roster, projects: [{ id: "campaign", createdBy: "u-maker", teamIds: ["marketing"], originTeamId: "marketing", coordinator: agent("그림"), invitees: [] }] };
 
         expect(canWrite(outsider, agent("그림"), campaignSpace)).toBe(true);
     });

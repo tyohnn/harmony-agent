@@ -38,9 +38,9 @@ const roster: Roster = {
     instanceIds: ["기획봇", "그림", "법무봇"],
     teams: [team("planning", [user("민지"), agent("기획봇")]), team("design", [user("서준"), agent("그림")]), team("legal", [agent("법무봇")])],
     projects: [
-        { id: "campaign", teamIds: ["planning", "design"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "private" },
-        { id: "other", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
-        { id: "square", teamIds: ["planning"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "public" },
+        { id: "campaign", createdBy: "u-maker", teamIds: ["planning", "design"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "private" },
+        { id: "other", createdBy: "u-maker", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
+        { id: "square", createdBy: "u-maker", teamIds: ["planning"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "public" },
     ],
 };
 
