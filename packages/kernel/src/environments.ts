@@ -21,6 +21,7 @@ import {
 import { openVault } from "./app-auth/credentials";
 import { type KernelConfig } from "./config";
 import { isManagedDeployment } from "./managed";
+import { controlsDeployment } from "./project-control";
 import { seal, unseal } from "./vault";
 
 /**
@@ -239,7 +240,7 @@ export const deleteEnvironment = async (id: string, config: KernelConfig): Promi
 export const environmentDeployments = async (environment: Pick<Environment, "id" | "isDefault">, config: KernelConfig): Promise<ReadonlyArray<Instance>> =>
     (await config.store.listInstances(config.tenantId)).filter((deployment) => (deployment.environmentId === undefined ? environment.isDefault : deployment.environmentId === environment.id));
 
-export type DeploymentEnvironmentResult = Instance | "archived" | "managed" | "environment_missing" | "environment_archived" | undefined;
+export type DeploymentEnvironmentResult = Instance | "archived" | "managed" | "view-only" | "environment_missing" | "environment_archived" | undefined;
 
 /**
  * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 하모니의 배포는 `managed`, 없거나 보관한 환경은 그 이유이다.
@@ -251,6 +252,12 @@ export const setDeploymentEnvironment = async (id: string, environmentId: string
     if (await isManagedDeployment(id, config))
     {
         return "managed";
+    }
+
+    // ⚠ 다른 사람이 만든 프로젝트를 맡은 배포는 만든 사람만 움직인다(`controlsDeployment`, 2026-11-18)
+    if (!await controlsDeployment(id, config))
+    {
+        return "view-only";
     }
 
     const choice = await chooseEnvironment(environmentId, config);

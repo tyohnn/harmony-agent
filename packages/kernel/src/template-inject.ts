@@ -257,7 +257,9 @@ export type OpenedFromTemplate =
     | { readonly kind: "no_template" }
     /** 그 팀에 팀장이 없다. 프로젝트의 코디네이터를 맡을 에이전트가 없어 열지 않는다 */
     | { readonly kind: "no_lead" }
-    | { readonly kind: "denied" };
+    | { readonly kind: "denied" }
+    /** 그 팀의 팀장이 다른 사람이 만든 프로젝트를 이미 맡았다. 배포 하나는 한 사람의 프로젝트들만 맡는다(`openProject`, 2026-11-18) */
+    | { readonly kind: "coordinator_taken" };
 
 /**
  * 그 사람이 팀의 템플릿으로 프로젝트를 열 수 있는가. 그 팀의 공간에 쓸 수 있는 사람(팀원 · 조직의 소유자)이고, 그 프로젝트를 만들 사람이어야 한다.
@@ -312,7 +314,7 @@ export const openProjectFromTemplate = async (teamId: string, name: string, by: 
 
     if (opened.kind !== "opened")
     {
-        return { kind: "unknown_team" };
+        return opened.kind === "coordinator_taken" ? opened : { kind: "unknown_team" };
     }
 
     const template = link.content.project;

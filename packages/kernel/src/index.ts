@@ -106,6 +106,7 @@ export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
 export type { DriveCaller, DriveChange, DriveEntry, DriveWrite, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";
 export { resealVault } from "./vault-rotation";
+export { controlsDeployment } from "./project-control";
 export { sessionAppConfig, sessionSpec, sessionVisible, specHash, withDeploymentCredentials, withSessionCredentials, type SessionAppConfig } from "./session-spec";
 export type { SessionEnvironment } from "./session-spec";
 export type { ResealReport, ResealResult } from "./vault-rotation";

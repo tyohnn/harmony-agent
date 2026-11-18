@@ -15,7 +15,11 @@ import { openProject, setProjectCoordinator } from "./projects";
 import { addTeamMember } from "./teams";
 import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
+import { subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
+import { defaultEnvironmentOf, setDeploymentEnvironment } from "./environments";
+import { controlsDeployment } from "./project-control";
 import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
+import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
 import { callWidgetTool, widgetList } from "./widget-calls";
 
 /**
@@ -32,6 +36,7 @@ let colleague: KernelConfig;
 let channel: ChannelScope = { kind: "project", projectId: "" };
 let space: SpaceScope = { kind: "project", projectId: "" };
 let researcher = "";
+let teamId = "";
 
 const myId = (): string => (me.principal.kind === "person" ? me.principal.userId : "");
 
@@ -63,7 +68,7 @@ beforeAll(async () =>
 
     await me.store.ensureMember(me.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
 
-    const { teamId } = await ledTeamInLedger(me, "캠페인 팀");
+    teamId = (await ledTeamInLedger(me, "캠페인 팀")).teamId;
 
     researcher = await hireInLedger(me, "리서처");
     await addTeamMember(teamId, { type: "instance", instanceId: researcher }, me);
@@ -175,5 +180,42 @@ describe("프로젝트의 나머지 손잡이", () =>
         // 실행 주체는 관문을 지난다. 추가한 앱이 없어 그 앱이 없다고 받을 뿐이다
         expect(await callWidgetTool("todo", "show_board", {}, { sessionId: project }, me)).toEqual({ ok: false, reason: "missing-app" });
         expect(await widgetList("todo", "tools", colleague, dm)).toEqual({ ok: false, reason: "missing-app" });
+    });
+
+    it("프로젝트를 맡은 배포의 웹훅 비밀 · 지금 실행 · 상태 · 웹훅 대상 · 환경 · 앱 이벤트 구독은 만든 사람만 바꾼다 — 그 배포의 턴은 만든 사람의 연결로 돈다(보안 리뷰 2026-11-18)", async () =>
+    {
+        const projectId = channel.kind === "project" ? channel.projectId : "";
+        const coordinator = (await me.store.getProject(me.tenantId, projectId))?.coordinator.instanceId ?? "";
+        const environment = await defaultEnvironmentOf(me);
+
+        expect(await controlsDeployment(coordinator, colleague)).toBe(false);
+        expect(await hookSecret(coordinator, { rotate: true }, colleague)).toBe("view-only");
+        expect(await runDeployment(coordinator, colleague)).toBe("view-only");
+        expect(await setDeploymentStatus(coordinator, "pause", colleague)).toBe("view-only");
+        expect(await setHookTarget(coordinator, "latest_session", colleague)).toBe("view-only");
+        expect(await setDeploymentEnvironment(coordinator, environment.id, colleague)).toBe("view-only");
+        expect(await subscribeAppEvents("todo", coordinator, ["card.created"], colleague)).toEqual({ ok: false, reason: "view-only" });
+        expect(await unsubscribeAppEvents("todo", coordinator, colleague)).toBe("view-only");
+        expect(await me.store.getHookSecret(me.tenantId, coordinator)).toBeUndefined();
+
+        // 만든 사람은 관문을 지난다
+        expect(await controlsDeployment(coordinator, me)).toBe(true);
+        expect(await hookSecret(coordinator, { rotate: false }, me)).toMatch(/^whsec_/);
+        expect(await setHookTarget(coordinator, "latest_session", me)).toMatchObject({ hookTarget: "latest_session" });
+    });
+
+    it("다른 사람이 만든 프로젝트를 맡은 배포는 내 프로젝트의 코디네이터로 고를 수 없다 — 고르면 그 배포의 일정 · 웹훅이 만든 사람의 연결로 돌지 않게 된다(보안 리뷰 2026-11-18)", async () =>
+    {
+        const projectId = channel.kind === "project" ? channel.projectId : "";
+        const taken = (await me.store.getProject(me.tenantId, projectId))?.coordinator.instanceId ?? "";
+
+        expect(await openProject({ name: "겨울 캠페인", teamIds: [], originTeamId: teamId, coordinator: { type: "instance", instanceId: taken } }, colleague)).toEqual({ kind: "coordinator_taken" });
+
+        const opened = await openProject({ name: "봄 캠페인", teamIds: [], originTeamId: teamId }, colleague);
+        const mine = opened.kind === "opened" ? opened.project : undefined;
+
+        expect(mine?.coordinator.instanceId).not.toBe(taken);
+        expect(await setProjectCoordinator(mine?.id ?? "", { type: "instance", instanceId: taken }, colleague)).toBe("taken");
+        expect((await me.store.listProjects(me.tenantId)).filter((project) => project.coordinator.instanceId === taken).map((project) => project.id)).toEqual([projectId]);
     });
 });

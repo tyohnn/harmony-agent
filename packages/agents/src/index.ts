@@ -89,7 +89,7 @@ export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-b
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
-export { canControlProject } from "./project-control";
+export { canControlProject, coordinatesOthersProject } from "./project-control";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";

@@ -34,6 +34,11 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
         return Response.json({ error: "코디네이터는 에이전트만 맡을 수 있어요." }, { status: 400 });
     }
 
+    if (project === "taken")
+    {
+        return Response.json({ error: "이 코디네이터는 다른 사람이 만든 프로젝트를 맡고 있어요. 다른 에이전트를 선택해 주세요." }, { status: 409 });
+    }
+
     if (project === "outsider")
     {
         return Response.json({ error: "코디네이터는 프로젝트에 함께하는 에이전트 가운데서 선택해 주세요." }, { status: 400 });

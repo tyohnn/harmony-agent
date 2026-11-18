@@ -4,6 +4,7 @@ import { blankConfig, type ChannelVisibility, type Project } from "@os-playgroun
 
 import { ensureTenant, type KernelConfig } from "../config";
 import { openProject } from "../projects";
+import type { StartedSession } from "../turns";
 
 /**
  * 커널 테스트가 함께 쓰는 받침. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
@@ -102,3 +103,6 @@ export const projectMadeBy = async (
 
     return id;
 };
+
+/** 「지금 실행」의 답에서 연 세션만 꺼낸다. 보기만 하는 사람이 누른 답(`view-only`)은 연 세션이 없다 */
+export const startedOf = (result: StartedSession | "view-only" | undefined): StartedSession | undefined => (result === "view-only" ? undefined : result);

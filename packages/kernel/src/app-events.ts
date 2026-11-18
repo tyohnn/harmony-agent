@@ -27,6 +27,7 @@ import { anyResult, withAppClient } from "./mcp-client";
 import { withDeploymentCredentials } from "./session-spec";
 import { loggedAs } from "./failure";
 import { isManagedDeployment } from "./managed";
+import { controlsDeployment } from "./project-control";
 
 /**
  * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 이벤트를 받는 쪽은 `app-event-inbox.ts` 다.
@@ -42,7 +43,7 @@ import { isManagedDeployment } from "./managed";
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 10;
 
-export type AppEventsFailure = "missing-app" | "permission" | "missing-deployment" | "archived" | "managed" | "unreachable" | "empty" | SubscribeFailure;
+export type AppEventsFailure = "missing-app" | "permission" | "missing-deployment" | "archived" | "managed" | "view-only" | "unreachable" | "empty" | SubscribeFailure;
 
 export type AppEventsResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: AppEventsFailure };
 
@@ -177,6 +178,12 @@ export const subscribeAppEvents = async (appId: string, deploymentId: string, ch
         return fail("managed");
     }
 
+    // ⚠ 다른 사람이 만든 프로젝트를 맡은 배포의 턴은 그 사람의 연결로 돈다. 그 배포를 실행할 앱 이벤트는 만든 사람만 고른다(2026-11-18)
+    if (!await controlsDeployment(deploymentId, config))
+    {
+        return fail("view-only");
+    }
+
     const app = await getApp(appId, config);
 
     if (app === undefined)
@@ -277,8 +284,13 @@ const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConf
  * 앱 하나가 배포 하나를 실행하는 구독을 끊는다. 앱에 닿지 않아도 DB 의 구독은 삭제한다. 구독이 없으면 `undefined` 다.
  * 앱이 끊었다고 답했는지(`acknowledged`)를 돌려준다.
  */
-export const unsubscribeAppEvents = async (appId: string, deploymentId: string, config: KernelConfig): Promise<{ readonly acknowledged: boolean } | undefined> =>
+export const unsubscribeAppEvents = async (appId: string, deploymentId: string, config: KernelConfig): Promise<{ readonly acknowledged: boolean } | "view-only" | undefined> =>
 {
+    if (!await controlsDeployment(deploymentId, config))
+    {
+        return "view-only";
+    }
+
     const existing = await subscriptionOf(appId, deploymentId, config);
 
     if (existing === undefined)

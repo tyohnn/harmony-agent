@@ -1,9 +1,10 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { computerView, getEnvironment, getInstance, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
+import { computerView, controlsDeployment, getEnvironment, getInstance, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
+import { viewOnlyResponse } from "../../../_lib/viewOnly";
 
 /**
  * 배포의 컴퓨터. 배포가 지금 가리키는 환경, 컴퓨터가 어느 설정으로 떴는지, 그 둘이 맞는지(`drift`)와 바뀐 자리를 준다. `POST` 의
@@ -51,6 +52,12 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
     if (deployment.status === "archived")
     {
         return Response.json({ error: "보관한 배포의 컴퓨터는 다시 띄울 수 없어요." }, { status: 409 });
+    }
+
+    // ⚠ 다른 사람이 만든 프로젝트를 맡은 배포는 만든 사람만 움직인다(2026-11-18)
+    if (!await controlsDeployment(id, kernel))
+    {
+        return viewOnlyResponse("컴퓨터를 다시 띄울");
     }
 
     await startComputer(id, kernel, { fresh: true });

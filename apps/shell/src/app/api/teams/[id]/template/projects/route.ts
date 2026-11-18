@@ -36,5 +36,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
             return Response.json({ error: "팀 코디네이터를 정하면 템플릿으로 프로젝트를 열 수 있어요." }, { status: 409 });
         case "denied":
             return Response.json({ error: "이 팀의 프로젝트 공간에 쓸 수 있는 사람만 열 수 있어요." }, { status: 403 });
+        case "coordinator_taken":
+            return Response.json({ error: "팀 코디네이터가 다른 사람이 만든 프로젝트를 맡고 있어서 이 템플릿으로 열 수 없어요." }, { status: 409 });
     }
 });
