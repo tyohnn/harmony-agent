@@ -119,7 +119,7 @@ export function SkillVersionsTab({ detail }: { readonly detail: SkillDetail })
                                             setFolder(null);
                                         }}
                                     >
-                                        되실행하기
+                                        되돌리기
                                     </Button>
                                 )}
                         </div>

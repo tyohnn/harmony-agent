@@ -192,7 +192,7 @@ function TemplateEditor({ detail }: { readonly detail: TemplateDetail })
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
                         지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 버전으로 되실행하기</Button>
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
                     </div>
                 )
                 : null}
@@ -205,7 +205,7 @@ function TemplateEditor({ detail }: { readonly detail: TemplateDetail })
                     ? (
                         <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
                             <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">저장하지 않은 변경 사항이 있어요.</span>
-                            <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => { setDraft(record.content); setIssues([]); }}>되실행하기</Button>
+                            <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => { setDraft(record.content); setIssues([]); }}>되돌리기</Button>
                             <Button type="button" disabled={saving} onClick={() => save(draft)}>새 버전으로 저장</Button>
                         </div>
                     )

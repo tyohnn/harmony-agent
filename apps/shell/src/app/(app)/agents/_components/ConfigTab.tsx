@@ -28,7 +28,7 @@ import { ToolsSection } from "./ToolsSection";
  * 상세 › 구성. Console 을 따른다: 「버전: N 최신 ▾」과 「렌더링됨 | 원본」, 그리고 왼쪽에 제목과 설명 · 오른쪽에 칸이 서는 단락들
  * (일반 · 도구 · Skills · 멀티에이전트). Console 에 없는 「앱」 · 「규칙」 · 「트리거」(2026-11-18, `DefinitionParts.tsx`)와 「Agent SDK」 단락(권한 방식 · 훅)을 더한다.
  *
- * ⚠ 지난 버전을 선택하면 읽기만 한다. 「이 버전으로 되실행하기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
+ * ⚠ 지난 버전을 선택하면 읽기만 한다. 「이 버전으로 되돌리기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
  * ⚠ 보관한 에이전트는 지난 버전처럼 칸이 모두 꺼지고 저장 줄이 서지 않는다.
  * ⚠ 바꾼 것이 있는 채로 다른 화면으로 가면 확인 창이 묻는다(`useUnsavedGuard`). 저장 결과는 상세 화면이 토스트로 알린다.
@@ -79,7 +79,7 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
                         지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived} onClick={() => save(shown)}>이 버전으로 되실행하기</Button>
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
                     </div>
                 )
                 : null}
@@ -166,7 +166,7 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                 ? (
                     <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
                         <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">저장하지 않은 변경 사항이 있어요.</span>
-                        <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => setDraft(detail.agent.config)}>되실행하기</Button>
+                        <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => setDraft(detail.agent.config)}>되돌리기</Button>
                         <Button type="button" disabled={saving || draft.name.trim() === ""} onClick={() => save(savedDraft(draft))}>새 버전으로 저장</Button>
                     </div>
                 )

@@ -66,7 +66,7 @@ export default defineConfig({
     },
 
     // ⚠ 공유 앱(`sample-todo`)의 동의를 바꿨다 되돌리는 e2e(`app-permissions.spec.ts`)는 나머지가 끝난 뒤 혼자 실행된다. 다른 테스트와
-    //    함께 실행되면 그 사이의 설치 · 되실행하기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
+    //    함께 실행되면 그 사이의 설치 · 되돌리기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
     // ⚠ OAuth e2e(`app-oauth.spec.ts`)는 같은 번호를 지켜지는 자리로 다시 설치한다. 그 번호를 쓰는 다른 e2e 와 겹치지 않게 맨 끝에 혼자 실행된다
     projects: [
         { name: "setup", testMatch: /auth\.setup\.ts/ },
