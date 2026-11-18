@@ -19,9 +19,9 @@ export interface TurnOrigin
 {
     /**
      * 그 턴이 선 프로젝트. 프로젝트 채널의 세션 · 스레드이거나, 자리 없이 실행된 배포의 턴이면 그 배포가 코디네이터인 프로젝트다. `createdBy` 는 프로젝트를
-     * 만든 사람이고, 이 칸을 들이기 전에 만든 프로젝트에는 없다
+     * 만든 사람이고 늘 있다
      */
-    readonly project?: { readonly createdBy?: string };
+    readonly project?: { readonly createdBy: string };
     /** 그 턴을 시작한 사람(사람이 보낸 메시지의 보낸 이). 일정 · 웹훅 · 앱 이벤트 · 알림으로 실행한 턴에는 없다 */
     readonly starter?: string;
     /** DM · DM 스레드 · 사람이 연 세션이면 그 대화를 연 사람 */
@@ -31,19 +31,20 @@ export interface TurnOrigin
 /**
  * 그 턴의 실행 주체.
  *
- * 1. 프로젝트의 턴(사람이 보낸 말 · 일정 · 웹훅 · 앱 이벤트 모두)은 프로젝트를 만든 사람이다. 만든 사람을 모르는 옛 프로젝트는 아무도 아니다.
+ * 1. 프로젝트의 턴(사람이 보낸 말 · 일정 · 웹훅 · 앱 이벤트 모두)은 프로젝트를 만든 사람이다.
  * 2. DM 과 사람이 연 세션의 턴은 그 대화를 연 사람이다(재실행 · 스레드 끝 알림으로 실행한 턴도). DM 은 그 사람의 대화라서, 남의 DM 을 보는 소유자가
  *    화면의 도구를 호출해도 그 DM 을 연 사람의 것이다.
  * 3. 그 밖에 사람이 시작한 턴(채널의 말)은 그 사람이다.
  * 4. 사람도 프로젝트도 없는 턴은 아무도 아니다(`nobody`). 앱을 싣지 않는다.
  *
- * ⚠ 프로젝트 안에서는 구성원이 말을 보내도 만든 사람의 앱과 연결로 실행된다. 같은 프로젝트의 턴이 보낸 사람마다 다른 앱으로 실행되지 않게 한다.
+ * ⚠ 프로젝트에 말을 보내는 사람은 만든 사람 하나다(`canControlProject`, 2026-11-18). 다른 조직원은 보기만 하므로 프로젝트의 턴은 늘 만든 사람의 앱과
+ *    연결로 실행된다.
  */
 export const runnerOf = (origin: TurnOrigin): Runner =>
 {
     if (origin.project !== undefined)
     {
-        return origin.project.createdBy === undefined ? NOBODY : { kind: "person", userId: origin.project.createdBy };
+        return { kind: "person", userId: origin.project.createdBy };
     }
 
     const person = origin.dmOwner ?? origin.starter;

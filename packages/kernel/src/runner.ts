@@ -42,8 +42,8 @@ export const projectOfDeployment = async (deploymentId: string, config: KernelCo
 };
 
 /** 도메인에 넘길 프로젝트의 재료 */
-const projectOrigin = (project: Project | undefined): { readonly project?: { readonly createdBy?: string } } =>
-    project === undefined ? {} : { project: project.createdBy === undefined ? {} : { createdBy: project.createdBy } };
+const projectOrigin = (project: Project | undefined): { readonly project?: { readonly createdBy: string } } =>
+    project === undefined ? {} : { project: { createdBy: project.createdBy } };
 
 /** 그 세션의 턴의 실행 주체. `starter` 는 그 턴을 시작한 사람(사람이 보낸 메시지의 보낸 이)이다 */
 export const sessionRunner = async (record: RunnerSource, starter: string | undefined, config: KernelConfig): Promise<Runner> =>

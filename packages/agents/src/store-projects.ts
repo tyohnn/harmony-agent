@@ -25,10 +25,10 @@ export interface Project extends ProjectStaffing
     readonly purpose?: string;
     readonly createdAt: string;
     /**
-     * 프로젝트를 만든 사람(2026-11-18). 그 프로젝트의 턴은 이 사람이 추가한 앱과 그 사람의 연결로 실행된다(`runnerOf`). 이 칸을 들이기 전에 만든
-     * 프로젝트에는 없다
+     * 프로젝트를 만든 사람(2026-11-18). 그 프로젝트의 턴은 이 사람이 추가한 앱과 그 사람의 연결로 실행되고(`runnerOf`), 그 프로젝트를 다루는 사람도 이
+     * 사람 하나다(`canControlProject`). 늘 있다
      */
-    readonly createdBy?: string;
+    readonly createdBy: string;
     readonly pinned: boolean;
     readonly messages: ReadonlyArray<ProjectMessage>;
 }
@@ -38,8 +38,8 @@ export interface NewProject
     readonly id: string;
     readonly name: string;
     readonly createdAt: string;
-    /** 만든 사람. 그 조직의 사람이어야 한다. 주지 않으면 칸이 없다(사람 없이 여는 길) */
-    readonly createdBy?: string;
+    /** 만든 사람. 그 조직의 사람이어야 한다. 사람 없이는 프로젝트를 만들지 않는다 */
+    readonly createdBy: string;
     readonly pinned: boolean;
     /** 참여한 팀. 차례대로 선다 */
     readonly teamIds?: ReadonlyArray<string>;
@@ -58,7 +58,7 @@ export interface NewProject
  */
 export interface ProjectStore
 {
-    /** 다른 테넌트의 팀이나 조직 밖의 코디네이터를 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
+    /** 다른 테넌트의 팀이나 조직 밖의 코디네이터 · 만든 사람을 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;

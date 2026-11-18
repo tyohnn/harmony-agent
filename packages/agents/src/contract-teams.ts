@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { Store } from "./store";
 import type { Actor, AgentActor } from "./team";
@@ -77,8 +77,8 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         const open = await store.createTeam(a, { id: id(), name: "공개 팀", createdAt: at(1) });
         const closed = await store.createTeam(a, { id: id(), name: "기밀 팀", createdAt: at(1), visibility: "private" });
         const coordinator = await coordinatorIn(store, a);
-        const project = await store.createProject(a, { id: id(), name: "기밀 프로젝트", createdAt: at(1), pinned: false, teamIds: [closed.id], originTeamId: closed.id, visibility: "private", coordinator });
-        const loose = await store.createProject(a, { id: id(), name: "열린 프로젝트", createdAt: at(1), pinned: false, teamIds: [open.id], originTeamId: open.id, coordinator });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "기밀 프로젝트", createdAt: at(1), pinned: false, teamIds: [closed.id], originTeamId: closed.id, visibility: "private", coordinator });
+        const loose = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "열린 프로젝트", createdAt: at(1), pinned: false, teamIds: [open.id], originTeamId: open.id, coordinator });
 
         expect(open.visibility).toBe("public");
         expect((await store.getTeam(a, closed.id))?.visibility).toBe("private");
@@ -93,8 +93,8 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(1), purpose: "20대 캠퍼에게 가을 캠핑을 알린다" });
         const bare = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(1) });
         const coordinator = await coordinatorIn(store, a);
-        const project = await store.createProject(a, { id: id(), name: "가을 캠페인", createdAt: at(1), pinned: false, teamIds: [team.id], originTeamId: team.id, purpose: "11월 첫 주에 광고를 낸다", coordinator });
-        const loose = await store.createProject(a, { id: id(), name: "할일 앱", createdAt: at(1), pinned: false, teamIds: [bare.id], originTeamId: bare.id, coordinator });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "가을 캠페인", createdAt: at(1), pinned: false, teamIds: [team.id], originTeamId: team.id, purpose: "11월 첫 주에 광고를 낸다", coordinator });
+        const loose = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "할일 앱", createdAt: at(1), pinned: false, teamIds: [bare.id], originTeamId: bare.id, coordinator });
 
         expect((await store.getTeam(a, team.id))?.purpose).toBe("20대 캠퍼에게 가을 캠핑을 알린다");
         expect((await store.listTeams(a)).find((row) => row.id === bare.id)).not.toHaveProperty("purpose");
@@ -119,7 +119,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
     it("프로젝트의 목적은 updateProject 로 고치고 다른 칸은 그대로이며, 다른 테넌트에서는 고치지 못한다", async () =>
     {
         const store = await ready();
-        const project = await store.createProject(a, { id: id(), name: "할일 앱", createdAt: at(1), pinned: true, coordinator: await coordinatorIn(store, a) });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "할일 앱", createdAt: at(1), pinned: true, coordinator: await coordinatorIn(store, a) });
 
         expect(await store.updateProject(a, project?.id ?? "", { purpose: "할 일을 카드로 모은다" })).toMatchObject({ name: "할일 앱", pinned: true, purpose: "할 일을 카드로 모은다" });
         expect(await store.updateProject(b, project?.id ?? "", { purpose: "남의 목적" })).toBeUndefined();
@@ -176,7 +176,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         const marketing = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(1) });
         const design = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(1) });
         const lead = await hired(store, a, "마케팅 팀장");
-        const project = await store.createProject(a, { id: id(), name: "가을 캠페인", createdAt: at(2), pinned: false, teamIds: [marketing.id, design.id], originTeamId: marketing.id, coordinator: agent(lead) });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "가을 캠페인", createdAt: at(2), pinned: false, teamIds: [marketing.id, design.id], originTeamId: marketing.id, coordinator: agent(lead) });
 
         expect(await store.getProject(a, project?.id ?? "")).toMatchObject({ teamIds: [marketing.id, design.id], originTeamId: marketing.id, coordinator: agent(lead), invitees: [] });
         expect((await store.listProjects(a)).find((row) => row.id === project?.id)).toMatchObject({ teamIds: [marketing.id, design.id] });
@@ -186,7 +186,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
     {
         const store = await ready();
         const coordinator = await coordinatorIn(store, a);
-        const project = await store.createProject(a, { id: id(), name: "팀 없는 프로젝트", createdAt: at(2), pinned: false, teamIds: [], coordinator });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "팀 없는 프로젝트", createdAt: at(2), pinned: false, teamIds: [], coordinator });
         const read = await store.getProject(a, project?.id ?? "");
 
         expect(read).toMatchObject({ teamIds: [], coordinator, invitees: [] });
@@ -194,17 +194,15 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect((await store.listProjects(a)).map((row) => row.name)).toContain("팀 없는 프로젝트");
     });
 
-    it("프로젝트는 만든 사람을 적어 돌려주고, 적지 않은 프로젝트에는 그 칸이 없다. 실행 주체가 그 사람이다", async () =>
+    it("프로젝트는 만든 사람을 적어 돌려준다. 실행 주체가 그 사람이다", async () =>
     {
         const store = await ready();
         const maker = await person(store, a, "만든 이");
         const coordinator = await coordinatorIn(store, a);
         const made = await store.createProject(a, { id: id(), name: "만든 이의 프로젝트", createdAt: at(2), createdBy: maker, pinned: false, coordinator });
-        const unsigned = await store.createProject(a, { id: id(), name: "옛 프로젝트", createdAt: at(2), pinned: false, coordinator });
 
         expect((await store.getProject(a, made?.id ?? ""))?.createdBy).toBe(maker);
         expect((await store.listProjects(a)).find((row) => row.id === made?.id)?.createdBy).toBe(maker);
-        expect(unsigned !== undefined && "createdBy" in unsigned).toBe(false);
     });
 
     it("두 조직: 다른 조직의 사람을 만든 사람으로 적어 프로젝트를 열지 못한다", async () =>
@@ -224,8 +222,9 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         const theirs = await store.createTeam(b, { id: id(), name: "남의 팀", createdAt: at(1) });
         const stranger = await hired(store, b, "남의 에이전트");
         const coordinator = await coordinatorIn(store, a);
+        const maker = await makerIn(store, a);
         const open = (extra: { teamIds?: ReadonlyArray<string>; originTeamId?: string; coordinator?: AgentActor }) =>
-            store.createProject(a, { id: id(), name: "캠페인", createdAt: at(2), pinned: false, coordinator, ...extra });
+            store.createProject(a, { createdBy: maker, id: id(), name: "캠페인", createdAt: at(2), pinned: false, coordinator, ...extra });
 
         expect(await open({ teamIds: [mine.id, theirs.id], originTeamId: mine.id })).toBeUndefined();
         expect(await open({ teamIds: [mine.id], originTeamId: mine.id, coordinator: agent(stranger) })).toBeUndefined();
@@ -237,7 +236,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
     it("프로젝트에 사람과 에이전트를 따로 초대할 수 있고, 같은 이를 두 번 초대해도 한 번만 서며, 조직 밖의 이는 초대하지 못한다", async () =>
     {
         const store = await ready();
-        const project = await store.createProject(a, { id: id(), name: "캠페인", createdAt: at(1), pinned: false, coordinator: await coordinatorIn(store, a) });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "캠페인", createdAt: at(1), pinned: false, coordinator: await coordinatorIn(store, a) });
         const harin = await person(store, a, "하린");
         const research = await hired(store, a, "조사");
         const projectId = project?.id ?? "";
@@ -254,7 +253,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
     {
         const store = await ready();
         const first = await coordinatorIn(store, a);
-        const project = await store.createProject(a, { id: id(), name: "캠페인", createdAt: at(1), pinned: false, coordinator: first });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "캠페인", createdAt: at(1), pinned: false, coordinator: first });
         const research = await hired(store, a, "조사");
         const stranger = await hired(store, b, "남의 에이전트");
         const projectId = project?.id ?? "";

@@ -21,7 +21,7 @@ interface ProjectRow
     visibility: ChannelVisibility;
     purpose: string | null;
     created_at: Date;
-    created_by: string | null;
+    created_by: string;
     origin_team_id: string | null;
     coordinator_instance_id: string;
     team_ids: Array<string>;
@@ -49,7 +49,7 @@ const toProject = (row: ProjectRow): Project => ({
         name: row.name,
         pinned: row.pinned,
         createdAt: iso(row.created_at),
-        ...(row.created_by === null ? {} : { createdBy: row.created_by }),
+        createdBy: row.created_by,
         messages: row.messages.map((message) => ({ text: message.text, threadId: message.thread_id, at: isoText(message.at) })),
         teamIds: row.team_ids,
         invitees: row.invitees.map((invitee) => ({ ...toActor(invitee), invitedAt: isoText(invitee.invited_at) })),
@@ -85,8 +85,7 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
                 const teams = (await client.query<{ count: string }>("select count(*) from os.team where tenant_id = $1 and id = any($2::uuid[])", [tenantId, teamIds])).rows[0];
                 const coordinatorHere = (await client.query(`select 1 where ${INSTANCE_IN_TENANT("$2")}`, [tenantId, project.coordinator.instanceId])).rowCount === 1;
                 // ⚠ 만든 사람은 그 조직의 뺀 적 없는 사람이어야 한다. uuid 꼴이 아니면 묻지 않고 거절한다
-                const makerHere = project.createdBy === undefined
-                    || (UUID.test(project.createdBy) && (await client.query("select 1 from os.member where tenant_id = $1 and user_id = $2 and removed_at is null", [tenantId, project.createdBy])).rowCount === 1);
+                const makerHere = UUID.test(project.createdBy) && (await client.query("select 1 from os.member where tenant_id = $1 and user_id = $2 and removed_at is null", [tenantId, project.createdBy])).rowCount === 1;
 
                 if (Number(teams?.count ?? 0) !== teamIds.length || !coordinatorHere || !makerHere)
                 {
@@ -96,7 +95,7 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
                 await client.query(
                     `insert into os.project (id, tenant_id, name, pinned, created_at, origin_team_id, coordinator_instance_id, visibility, purpose, created_by)
                      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-                    [project.id, tenantId, project.name, project.pinned, project.createdAt, project.originTeamId ?? null, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy ?? null],
+                    [project.id, tenantId, project.name, project.pinned, project.createdAt, project.originTeamId ?? null, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy],
                 );
                 await client.query(
                     `insert into os.project_team (project_id, team_id, tenant_id, ordinal, joined_at)

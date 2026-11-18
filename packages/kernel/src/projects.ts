@@ -63,7 +63,9 @@ export type OpenedProject =
     | { readonly kind: "opened"; readonly project: Project }
     /** 없는 팀이 섞였거나, 선택한 코디네이터가 맡을 수 없거나(사람 · 팀 밖의 에이전트), 연 팀에 팀장이 없다 */
     | Exclude<ProjectPlan, { readonly kind: "planned" }>
-    | { readonly kind: "long_purpose"; readonly limit: number };
+    | { readonly kind: "long_purpose"; readonly limit: number }
+    /** 사람 없이 열려 했다. 프로젝트는 만든 사람 없이 만들지 않는다(2026-11-18) */
+    | { readonly kind: "no_maker" };
 
 /**
  * 팀과 함께 프로젝트를 연다. 연 팀은 참여한 팀의 맨 앞에 서고, 프로젝트 공간이 조직 드라이브 바로 아래에 함께 선다.
@@ -76,6 +78,14 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
     if (purpose.kind === "too_long")
     {
         return { kind: "long_purpose", limit: purpose.limit };
+    }
+
+    // ⚠ 만든 사람이 그 프로젝트를 다루는 하나뿐인 사람이고 턴의 실행 주체다(2026-11-18, `canControlProject` · `runnerOf`). 사람 없이 여는 길은 없다
+    const maker = personOf(config);
+
+    if (maker === undefined)
+    {
+        return { kind: "no_maker" };
     }
 
     await ensureTenant(config);
@@ -95,13 +105,11 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return spec.coordinator === undefined ? { kind: "no_coordinator" } : { kind: "outsider_coordinator" };
     }
 
-    const maker = personOf(config);
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
         name: spec.name.trim(),
         createdAt: now.toISOString(),
-        // ⚠ 만든 사람이 그 프로젝트의 턴을 실행하는 주체다(2026-11-18, `runnerOf`). 사람 없이 여는 길은 적지 않는다
-        ...(maker === undefined ? {} : { createdBy: maker.userId }),
+        createdBy: maker.userId,
         pinned: true,
         teamIds: plan.teamIds,
         ...(plan.originTeamId === undefined ? {} : { originTeamId: plan.originTeamId }),

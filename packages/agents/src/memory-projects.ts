@@ -38,7 +38,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
             const teamsHere = teamIds.every((teamId) => ofTenant(state.teams, tenantId, teamId) !== undefined);
             const originHere = project.originTeamId === undefined || teamIds.includes(project.originTeamId);
             const coordinatorHere = inTenant(state, tenantId, project.coordinator);
-            const makerHere = project.createdBy === undefined || inTenant(state, tenantId, { type: "user", userId: project.createdBy });
+            const makerHere = inTenant(state, tenantId, { type: "user", userId: project.createdBy });
 
             if (!teamsHere || !originHere || !coordinatorHere || !makerHere)
             {

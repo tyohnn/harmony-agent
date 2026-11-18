@@ -11,15 +11,10 @@ describe("실행 주체", () =>
     {
         const project = { createdBy: "u-maker" };
 
-        // 구성원이 보낸 말도 만든 사람의 것이다
+        // 시작한 사람이 누구로 적혀 있어도 만든 사람의 것이다
         expect(runnerOf({ project, starter: "u-member" })).toEqual({ kind: "person", userId: "u-maker" });
         // 일정 · 웹훅 · 앱 이벤트처럼 사람 없이 실행된 턴도 같다
         expect(runnerOf({ project })).toEqual({ kind: "person", userId: "u-maker" });
-    });
-
-    it("만든 사람을 모르는 옛 프로젝트의 턴은 아무도 아니다. 보낸 사람의 앱으로 바꿔 싣지 않는다", () =>
-    {
-        expect(runnerOf({ project: {}, starter: "u-member" })).toEqual({ kind: "nobody" });
     });
 
     it("프로젝트 밖의 사람이 시작한 턴은 그 사람이다", () =>

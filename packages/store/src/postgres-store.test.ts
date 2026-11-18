@@ -293,7 +293,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         const design = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: now });
         const planning = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "기획", createdAt: now });
-        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
+        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, createdBy: person, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
         const space = async (scope: Parameters<typeof store.ensureSpace>[1]["scope"]): Promise<string> => (await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope, createdAt: now }))?.id ?? "";
         const owner = await space({ kind: "team", teamId: design.id });
         const kept = await space({ kind: "team", teamId: planning.id });

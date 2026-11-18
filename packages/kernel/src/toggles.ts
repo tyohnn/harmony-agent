@@ -2,6 +2,7 @@ import { type AppManifest } from "@os-playground/apps";
 import {
     canEditPurpose,
     canSeeChannel,
+    NOBODY,
     runnerOf,
     currentVersionOf,
     narrowSkills,
@@ -149,16 +150,17 @@ const seatConfig = async (seat: ToggleSeat, config: KernelConfig): Promise<Kerne
         return { ...config, runner: { kind: "person", userId: seat.userId } };
     }
 
-    const project = seat.kind === "project" ? await config.store.getProject(config.tenantId, seat.projectId) : undefined;
+    if (seat.kind === "project")
+    {
+        const project = await config.store.getProject(config.tenantId, seat.projectId);
+
+        // ⚠ 없는 프로젝트의 자리는 아무도 아니다. 앱을 싣지 않는다
+        return { ...config, runner: project === undefined ? NOBODY : runnerOf({ project: { createdBy: project.createdBy } }) };
+    }
+
     const starter = personOf(config)?.userId;
 
-    return {
-        ...config,
-        runner: runnerOf({
-            ...(seat.kind === "project" ? { project: project?.createdBy === undefined ? {} : { createdBy: project.createdBy } } : {}),
-            ...(starter === undefined ? {} : { starter }),
-        }),
-    };
+    return { ...config, runner: runnerOf(starter === undefined ? {} : { starter }) };
 };
 
 const byName = (left: ToggleRow, right: ToggleRow): number => left.name.localeCompare(right.name, "ko") || left.id.localeCompare(right.id);
