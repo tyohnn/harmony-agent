@@ -6,11 +6,13 @@ import { paths } from "@/lib/paths";
 import { hostOf } from "./appMeta";
 
 /**
- * 「앱」의 내 앱(2026-11-16, 2026-11-17 에 실물 Claude 의 플러그인 화면을 따라 다시 짰다)은 설치한 것을 한 목록으로 보인다:
- * 조직 앱(커넥터 없는 것도) · 커넥터 · 스토어 앱 · 붙여 넣은 앱.
+ * 「앱」의 내 앱(2026-11-16, 2026-11-17 에 실물 Claude 의 플러그인 화면을 따라 다시 짰다)은 추가한 것을 한 목록으로 보인다:
+ * 조직 앱(커넥터 없는 것도) · 커넥터 · 스토어 앱 · 올린 플러그인 · 커스텀 커넥터.
  *
  * ⚠ 줄의 회색 글은 「무엇이 들었나 · 출처」다. 무엇이 들었나는 커넥터가 있는지와 스킬의 수로 정하고(`contentOf`), 출처는 스토어 앱이면 만든 곳의 이름,
- *    조직 앱이면 「우리 조직」(내가 만들었으면 「내가 만듦」), 커넥터면 「기본 제공」 · 「내 커넥터」, 붙여 넣은 앱이면 서버의 호스트다.
+ *    조직 앱이면 「우리 조직」, 커넥터면 「기본 제공」 · 「내 커넥터」, 올린 플러그인이면 「내 플러그인」, 커스텀 커넥터(옛 붙여 넣은 앱도)면 서버의 호스트다.
+ * ⚠ **조직 앱도 스토어 앱처럼 선다**(2026-11-18). 앱은 모두 스토어에서 오고 조직이 만들었는지는 이 화면에서 가르지 않는다. 그래서 출처는 만든 곳의 이름
+ *    「우리 조직」 하나이고 보는 사람이 만들었는지(옛 「내가 만듦」)는 적지 않는다. 조직 전체에 나눠 주는 일은 개발자 콘솔의 몫이다.
  * ⚠ 커넥터를 이은 조직 앱은 설치한 앱의 목록(`GET /api/apps`)에도 선다. 같은 번호는 조직 앱의 줄 하나로 접고, 설치한 줄의 연결 · 로고를 그 줄에 붙인다.
  * ⚠ **내 앱은 내가 추가한 줄이다**(2026-11-18). 조직 앱도 사람마다 추가해서, 내가 추가하지 않은 조직 앱(`added: false`)은 서지 않는다.
  * ⚠ 줄마다 형편(`Standing`)이 있다. 연결이 끝났으면 「확인이 필요해요」, 연결하지 않았으면 「비활성화」, 나머지는 「활성화」다.
@@ -58,11 +60,11 @@ const joined = (parts: ReadonlyArray<string | undefined>): string => parts.filte
 /** 줄의 회색 글: 「커넥터와 스킬 · 아크미」 */
 export const appLine = (content: AppContent, source: string | undefined): string => joined([CONTENT_LABELS[content], source]);
 
-/** 조직 앱의 출처. 보는 사람이 만들었으면 「내가 만듦」이다 */
-export const orgSource = (createdBy: string, viewer: string | undefined): string => (viewer !== undefined && createdBy === viewer ? "내가 만듦" : "우리 조직");
+/** 조직 앱의 만든 곳. 스토어 앱의 만든 곳 자리에 선다 */
+export const ORG_PUBLISHER = "우리 조직";
 
-/** 조직 앱 상세 머리의 회색 글: 「조직 앱 · 스킬 3개」. 스킬이 없으면 「조직 앱」이다 */
-export const orgAppSubtitle = (skills: number): string => joined(["조직 앱", skills === 0 ? undefined : `스킬 ${skills}개`]);
+/** 조직 앱 상세 머리의 회색 글: 「우리 조직 · 스킬 3개」. 스킬이 없으면 「우리 조직」이다(스토어 앱의 「만든 곳 · 한 줄」과 같은 자리) */
+export const orgAppSubtitle = (skills: number): string => joined([ORG_PUBLISHER, skills === 0 ? undefined : `스킬 ${skills}개`]);
 
 export type Standing = "attention" | "on" | "off";
 
@@ -117,6 +119,8 @@ export const installedSource = (app: Pick<InstalledApp, "id" | "kind" | "server"
         case "listing":
         case "version":
             return hints.publishers[app.id];
+        case "upload":
+            return "내 플러그인";
         default:
             return hostOf(app.server.url);
     }
@@ -138,7 +142,7 @@ export const myAppRows = <I extends Installed>(installed: ReadonlyArray<I>, orgA
             const found = installed.find((row) => row.app.id === org.id);
             const content = contentOf({ connector: org.connected, skills: org.skills });
 
-            return { origin: "org", id: org.id, name: org.name, content, line: appLine(content, orgSource(org.createdBy, hints.viewer)), verified: false, standing: standingOf(org.connected, found?.connection), href: paths.app(org.id), org, installed: found };
+            return { origin: "org", id: org.id, name: org.name, content, line: appLine(content, ORG_PUBLISHER), verified: false, standing: standingOf(org.connected, found?.connection), href: paths.app(org.id), org, installed: found };
         }),
         ...installed
             .filter((row) => !orgIds.has(row.app.id) && row.app.kind !== "org")

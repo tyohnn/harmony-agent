@@ -14,10 +14,9 @@ import { LogoTile, LogoTilePending } from "@/components/apps/LogoTile";
 import { SkillTile } from "@/app/(app)/skills/_components/SkillRows";
 import { paths } from "@/lib/paths";
 import { logoSrc } from "@/lib/store";
-import { useViewer } from "@/lib/useViewer";
 
 import { hostOf, rowSubtitle } from "../../_components/appMeta";
-import { orgAppSubtitle, orgSource } from "../../_components/myApps";
+import { orgAppSubtitle } from "../../_components/myApps";
 import { tabOfPath, tabsOf, type DetailTab, type TabLink } from "../_lib/appDetail";
 import type { AppDetail } from "../_lib/loadAppDetail";
 
@@ -41,7 +40,7 @@ interface HeaderView
     readonly badges?: ReactNode;
 }
 
-const viewOf = (detail: Exclude<AppDetail, { readonly kind: "missing" }>, viewer: string | undefined): HeaderView =>
+const viewOf = (detail: Exclude<AppDetail, { readonly kind: "missing" }>): HeaderView =>
 {
     switch (detail.kind)
     {
@@ -71,7 +70,7 @@ const viewOf = (detail: Exclude<AppDetail, { readonly kind: "missing" }>, viewer
             return {
                 name: app.name,
                 logo: <LogoTile name={app.name} src={attached?.connector.logo} />,
-                subtitle: `${orgSource(app.createdBy, viewer)} · ${orgAppSubtitle(app.skills)}`,
+                subtitle: orgAppSubtitle(app.skills),
                 verified: false,
                 ...(app.archived ? { badges: <Badge variant="secondary">보관됨</Badge> } : {}),
             };
@@ -173,7 +172,6 @@ function Frame({ back, logo, name, verified, badges, subtitle, actions, tabs }: 
 
 export function AppHeader({ detail }: { readonly detail: AppDetail })
 {
-    const viewer = useViewer();
     const back = useBack(detail.kind === "standalone");
 
     if (detail.kind === "missing")
@@ -181,7 +179,7 @@ export function AppHeader({ detail }: { readonly detail: AppDetail })
         return <><BackLink label={back.label} href={back.href} /><EmptyState title="앱을 찾을 수 없어요" description="삭제했거나 이 조직에서 볼 수 없는 앱이에요." /></>;
     }
 
-    const view = viewOf(detail, viewer);
+    const view = viewOf(detail);
 
     return (
         <Frame

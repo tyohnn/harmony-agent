@@ -9,12 +9,11 @@ import { ExternalLink } from "@os-playground/ui/icons";
 import { SkillAddMenu } from "@/app/(app)/skills/_components/SkillAddMenu";
 import { paths } from "@/lib/paths";
 import { logoSrc } from "@/lib/store";
-import { useViewer } from "@/lib/useViewer";
 
 import { authMeta, dateLabel, hostOf } from "../../_components/appMeta";
 import { CategoryChips, DeveloperValue, meta, MetaList, MoreLinks, OverviewColumns, safetyLine } from "../../_components/detail/AppDetail";
 import { ConnectorSection, SkillSection, type ConnectorRowItem } from "../../_components/detail/DetailSections";
-import { orgSource } from "../../_components/myApps";
+import { ORG_PUBLISHER } from "../../_components/myApps";
 import { signInLabel, skillEntryPath } from "../_lib/appDetail";
 import type { AppDetail } from "../_lib/loadAppDetail";
 
@@ -123,10 +122,9 @@ export function ConnectorOverview({ detail }: { readonly detail: Extract<AppDeta
 
 export function OrgOverview({ detail }: { readonly detail: Extract<AppDetail, { readonly kind: "org" }> })
 {
-    const viewer = useViewer();
     const { detail: app, connection, connectors } = detail.page;
     const attached = connectors?.find((row) => row.connector.id === app.connectorId);
-    const source = orgSource(app.createdBy, viewer);
+    const source = ORG_PUBLISHER;
 
     return (
         <OverviewColumns
