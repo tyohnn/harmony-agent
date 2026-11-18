@@ -302,7 +302,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect((await dmToggles(cast.clerk, colleague))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).not.toContain("safe");
 
-        // 조직 전체 연결이 서면 내 DM 에도 실린다
+        // 내 연결이 서면 내 DM 에도 실린다
         await sealLogin("safe", "조직-토큰", guardedUrl, me);
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).toContain("safe");

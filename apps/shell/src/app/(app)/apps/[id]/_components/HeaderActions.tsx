@@ -10,6 +10,7 @@ import { Archive, Check, ExternalLink, MoreActions, Share, Trash } from "@os-pla
 
 import { ErrorText } from "@/components/screen/ErrorText";
 import { removeAppAction } from "@/app/(app)/_lib/appActions";
+import { addOrgAppAction } from "@/app/(app)/_lib/orgAppActions";
 import { addStoreSkillAction } from "@/app/(app)/_lib/skillActions";
 import { paths } from "@/lib/paths";
 
@@ -25,6 +26,7 @@ import { StoreAddDialog } from "./StoreInstall";
  *
  * - 추가하기 전: 공유(링크 복사) 아이콘과 주된 단추 「추가」. 스토어 앱은 권한 동의 창, 주소 칸을 받는 커넥터는 그 칸의 창을 열고, 받을 것이 없는 커넥터 · 독립 스킬은 곧바로 추가한다.
  * - 추가한 뒤: 회색 「✓ 추가됨」 글(단추가 아니다) · 공유 아이콘 · `···`(앱 열기 · 삭제, 조직 앱은 보관). 새 버전을 기다리는 스토어 앱은 「업데이트」가 함께 선다.
+ * - 「추가됨」은 내 상태다(2026-11-18). 앱은 사람마다 추가해서, 같은 조직의 다른 사람이 추가했어도 내가 추가하지 않았으면 「추가」가 선다.
  *
  * ⚠ 「다른 계정 연결」은 머리가 아니라 커넥터 줄의 `···` 에 선다. 삭제 · 보관은 확인 창을 거친다.
  */
@@ -63,7 +65,7 @@ function RemoveDialog({ name, ids, open, onOpenChange, onProblem }: { readonly n
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{`「${name}」 앱을 삭제할까요?`}</AlertDialogTitle>
-                    <AlertDialogDescription>이 조직의 에이전트가 더는 이 앱을 쓰지 못해요.</AlertDialogDescription>
+                    <AlertDialogDescription>내 앱에서 빠지고 내 연결도 끊겨요. 다른 사람이 추가한 앱은 그대로예요.</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>닫기</AlertDialogCancel>
@@ -204,6 +206,37 @@ function OrgActions({ detail }: { readonly detail: Extract<AppDetail, { readonly
     const router = useRouter();
     const app = detail.page.detail;
     const [archiving, setArchiving] = useState<{ readonly id: string; readonly name: string } | null>(null);
+    const [adding, startTransition] = useTransition();
+    const [problem, setProblem] = useState<string | null>(null);
+    const archive = app.archived || !app.canArchive ? undefined : <DropdownMenuItem variant="destructive" onClick={() => setArchiving({ id: app.id, name: app.name })}><Archive aria-hidden />보관</DropdownMenuItem>;
+
+    // ⚠ 조직 앱도 사람마다 추가한다(2026-11-18). 내가 추가하지 않았으면 「추가」가 서고, 보관은 추가와 상관없이 `···` 에 선다
+    if (!app.added && !app.archived)
+    {
+        const add = (): void =>
+        {
+            setProblem(null);
+            startTransition(async () =>
+            {
+                const sent = await addOrgAppAction(app.id);
+
+                if (!sent.ok)
+                {
+                    setProblem(sent.error);
+                }
+            });
+        };
+
+        return (
+            <>
+                {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
+                <ShareButton id={detail.id} />
+                {archive === undefined ? null : <MoreMenu name={app.name}>{archive}</MoreMenu>}
+                <Button disabled={adding} onClick={add}>추가</Button>
+                <ArchiveOrgAppDialog target={archiving} onClose={() => setArchiving(null)} onArchived={() => router.push(paths.apps())} />
+            </>
+        );
+    }
 
     return (
         <>
@@ -211,7 +244,8 @@ function OrgActions({ detail }: { readonly detail: Extract<AppDetail, { readonly
                 id={detail.id}
                 name={app.name}
                 openId={app.connected ? app.id : undefined}
-                items={app.archived || !app.canArchive ? undefined : <DropdownMenuItem variant="destructive" onClick={() => setArchiving({ id: app.id, name: app.name })}><Archive aria-hidden />보관</DropdownMenuItem>}
+                {...(app.added ? { removeIds: [app.id] } : {})}
+                items={archive}
             />
             <ArchiveOrgAppDialog target={archiving} onClose={() => setArchiving(null)} onArchived={() => router.push(paths.apps())} />
         </>

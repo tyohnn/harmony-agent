@@ -19,6 +19,8 @@ export const OrgAppView = Schema.Struct({
     canArchive: Schema.Boolean,
     canAttach: Schema.Boolean,
     canAddSkills: Schema.Boolean,
+    /** 보는 사람이 제 목록에 추가했는가(2026-11-18). 조직 앱도 사람마다 추가하고, 만든 사람의 목록에는 만들 때 함께 선다 */
+    added: Schema.Boolean,
     /** 든 스킬의 수 */
     skills: Schema.Number,
 });

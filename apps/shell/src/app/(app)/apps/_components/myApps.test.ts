@@ -23,7 +23,7 @@ const installed = (id: string, kind: InstalledApp["kind"], options: { readonly s
     connection: options.connection,
 });
 
-const org = (id: string, skills: number, createdBy = "u-1", connected = false): OrgAppView => ({ id, name: id, createdBy, createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected, canArchive: true, canAttach: true, canAddSkills: true, skills });
+const org = (id: string, skills: number, createdBy = "u-1", connected = false): OrgAppView => ({ id, name: id, createdBy, createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected, canArchive: true, canAttach: true, canAddSkills: true, added: true, skills });
 
 describe("앱이 무엇을 담았나", () =>
 {
@@ -68,6 +68,11 @@ describe("앱의 형편", () =>
 
 describe("내 앱의 줄", () =>
 {
+    it("내 앱은 내가 추가한 줄이다 — 내가 추가하지 않은 조직 앱은 같은 조직의 것이어도 서지 않는다", () =>
+    {
+        expect(myAppRows([], [org("brief", 1), { ...org("memo", 0), added: false }]).map((row) => row.id)).toEqual(["brief"]);
+    });
+
     it("확인이 필요한 줄이 먼저 서고 활성화 · 비활성화이 뒤따르며, 같은 형편에서는 이름의 차례다. 커넥터를 이은 조직 앱은 설치한 줄과 한 줄로 접힌다", () =>
     {
         const rows = myAppRows(

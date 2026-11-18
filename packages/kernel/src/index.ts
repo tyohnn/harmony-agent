@@ -175,7 +175,7 @@ export type { CaseAdd, EvalRunView, EvalSet, RunStart } from "./app-evals";
 export { evalRunnerFor, realRunner, scriptedRunner } from "./eval-runners";
 export type { CaseRunner } from "./eval-runners";
 export { answerProxy } from "./turn-proxy";
-export { archiveOrgApp, attachAppConnector, createOrgApp, installKinds, listOrgApps, orgAppIn, orgAppRow } from "./org-apps";
+export { addOrgApp, archiveOrgApp, attachAppConnector, createOrgApp, installKinds, listOrgApps, orgAppIn, orgAppRow } from "./org-apps";
 export { ORG_APP_NAME_LIMIT } from "@os-playground/agents";
 export type { AttachInput, InstallKind, OrgAppOutcome, OrgAppRow } from "./org-apps";
 export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail, orgSkillFile } from "./org-skills";

@@ -238,6 +238,7 @@ export const paths = {
     orgAppApi: (id: string): string => `/api/org-apps/${enc(id)}`,
     /** 조직 앱에 커넥터 잇기(`POST { connector, values? }`) */
     orgAppConnectorApi: (id: string): string => `/api/org-apps/${enc(id)}/connector`,
+    orgAppAddedApi: (id: string): string => `/api/org-apps/${enc(id)}/added`,
     /** 조직의 모든 설치한 앱의 도구 권한 정책 */
     toolPermissionsApi: (): string => "/api/tool-permissions",
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),

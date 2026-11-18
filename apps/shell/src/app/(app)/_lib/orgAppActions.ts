@@ -3,6 +3,7 @@
 import { Schema } from "effect";
 import { refresh } from "next/cache";
 
+import { PUT as addedPut } from "@/app/api/org-apps/[id]/added/route";
 import { POST as connectorPost } from "@/app/api/org-apps/[id]/connector/route";
 import { DELETE as orgAppDelete } from "@/app/api/org-apps/[id]/route";
 import { POST as orgAppsPost } from "@/app/api/org-apps/route";
@@ -39,6 +40,16 @@ export async function archiveOrgAppAction(id: string, leaving: boolean): Promise
 export async function attachConnectorAction(id: string, connector: string, values: Readonly<Record<string, string>>): Promise<Sent<OrgAppView>>
 {
     const sent = await readRoute(OrgAppView, connectorPost, paths.orgAppConnectorApi(id), { method: "POST", params: { id }, body: { connector, values } });
+
+    refresh();
+
+    return sent;
+}
+
+/** 조직 앱을 내 목록에 추가한다(2026-11-18). 끝나면 서버가 앱의 페이지를 다시 그린다 */
+export async function addOrgAppAction(id: string): Promise<Sent<OrgAppView>>
+{
+    const sent = await readRoute(OrgAppView, addedPut, paths.orgAppAddedApi(id), { method: "PUT", params: { id } });
 
     refresh();
 

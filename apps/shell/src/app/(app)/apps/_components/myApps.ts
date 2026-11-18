@@ -12,6 +12,7 @@ import { hostOf } from "./appMeta";
  * ⚠ 줄의 회색 글은 「무엇이 들었나 · 출처」다. 무엇이 들었나는 커넥터가 있는지와 스킬의 수로 정하고(`contentOf`), 출처는 스토어 앱이면 만든 곳의 이름,
  *    조직 앱이면 「우리 조직」(내가 만들었으면 「내가 만듦」), 커넥터면 「기본 제공」 · 「내 커넥터」, 붙여 넣은 앱이면 서버의 호스트다.
  * ⚠ 커넥터를 이은 조직 앱은 설치한 앱의 목록(`GET /api/apps`)에도 선다. 같은 번호는 조직 앱의 줄 하나로 접고, 설치한 줄의 연결 · 로고를 그 줄에 붙인다.
+ * ⚠ **내 앱은 내가 추가한 줄이다**(2026-11-18). 조직 앱도 사람마다 추가해서, 내가 추가하지 않은 조직 앱(`added: false`)은 서지 않는다.
  * ⚠ 줄마다 형편(`Standing`)이 있다. 연결이 끝났으면 「확인이 필요해요」, 연결하지 않았으면 「비활성화」, 나머지는 「활성화」다.
  */
 export type AppContent = "connector" | "skills" | "both" | "none";
@@ -132,7 +133,7 @@ export const myAppRows = <I extends Installed>(installed: ReadonlyArray<I>, orgA
 {
     const orgIds = new Set(orgApps.map((org) => org.id));
     const rows: ReadonlyArray<MyAppRow<I>> = [
-        ...orgApps.map((org): MyAppRow<I> =>
+        ...orgApps.filter((org) => org.added).map((org): MyAppRow<I> =>
         {
             const found = installed.find((row) => row.app.id === org.id);
             const content = contentOf({ connector: org.connected, skills: org.skills });
