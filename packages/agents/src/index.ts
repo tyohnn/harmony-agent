@@ -88,6 +88,7 @@ export { browserHostAllowed, browserTarget, LINK_FRESH_MS } from "./own-browser"
 export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-browser";
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
+export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
