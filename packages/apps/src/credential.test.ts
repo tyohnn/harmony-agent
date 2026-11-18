@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ownsConnection, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
+import { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ownsConnection, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -135,20 +135,29 @@ describe("자격 증명의 주인", () =>
     });
 });
 
-describe("키를 넣은 자격 증명(7c-1)", () =>
+describe("옛 API 키로 맺은 자격 증명(2026-11-18 에 걷었다)", () =>
 {
-    it("token 종류의 연결 상태는 끝나는 때와 범위 없이 연결됨이고 방식이 api_key 다", () =>
-    {
-        const token: AppCredential = { tenantId: "t", appId: "linear", holder: "org", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
+    const token: AppCredential = { tenantId: "t", appId: "linear", holder: "org", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
 
-        expect(connectionView(token, SERVER)).toEqual({ state: "connected", method: "api_key" });
+    it("키로 맺은 줄은 연결됨이 아니라 「다시 연결」이고 이유는 key-retired 다. 사람이 로그인으로 다시 잇는다", () =>
+    {
+        expect(connectionView(token, SERVER)).toEqual({ state: "needs-reconnect", reason: "key-retired" });
+        expect(retiredKey(token)).toBe(true);
+        expect(retiredKey(connected)).toBe(false);
     });
 
-    it("token 종류도 서버 주소가 키를 넣은 자원 밖으로 바뀌면 다시 연결해야 한다", () =>
+    it("서버 주소가 바뀌었거나 이미 다시 연결로 적힌 키의 줄도 key-retired 다. 주소를 바꿔도 키로는 다시 잇지 못한다", () =>
     {
-        const token: AppCredential = { tenantId: "t", appId: "linear", holder: "org", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
+        expect(connectionView(token, "https://other.example.com/mcp")).toEqual({ state: "needs-reconnect", reason: "key-retired" });
+        expect(connectionView({ ...token, status: "needs-reconnect", reason: "unreadable" }, SERVER)).toEqual({ state: "needs-reconnect", reason: "key-retired" });
+    });
 
-        expect(connectionView(token, "https://other.example.com/mcp")).toEqual({ state: "needs-reconnect", reason: "server-changed" });
+    it("흐름만 시작한 줄과 봉인한 글이 없는 줄은 키의 줄이어도 연결하지 않은 것이다", () =>
+    {
+        const { sealed: _sealed, ...unsealed } = token;
+
+        expect(connectionView(unsealed, SERVER)).toEqual({ state: "not-connected" });
+        expect(connectionView({ ...token, status: "pending" }, SERVER)).toEqual({ state: "not-connected" });
     });
 });
 

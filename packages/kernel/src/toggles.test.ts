@@ -15,7 +15,6 @@ import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { removeApp } from "./app-events";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
-import { saveAppKey } from "./connector-installs";
 import { savePublisherProfile } from "./connectors";
 import { createAgent, hire } from "./instances";
 import { mentionCandidates } from "./mention-context";
@@ -25,6 +24,7 @@ import { inlineHost, type RunnerHost } from "./runner/host";
 import type { TurnSpec } from "./runner/spec";
 import { addTeamMember, createTeam } from "./teams";
 import { fakeSdk, type FakeStep } from "./testing/fake-sdk";
+import { sealLogin } from "./testing/sealed-login";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { changeToolPermissions } from "./tool-permissions";
 import { channelToggles, dmToggles, setChannelToggle, setDmToggle, type DmToggles } from "./toggles";
@@ -294,14 +294,14 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
 
         await install("safe", "금고 둘", guardedUrl);
         // 남의 연결은 내 연결로 세지 않는다
-        await me.store.saveAppCredential(me.tenantId, { appId: "safe", holder: personHolder(COLLEAGUE_USER.id), kind: "token", status: "connected", sealed: "봉인한 글", resource: guardedUrl, now: "2026-11-11T00:00:00.000Z" });
+        await sealLogin("safe", "남의-토큰", guardedUrl, me, personHolder(COLLEAGUE_USER.id));
 
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")).toEqual({ kind: "app", id: "safe", name: "금고 둘", on: true, needsConnect: true });
         expect((await dmToggles(cast.clerk, colleague))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).not.toContain("safe");
 
         // 조직 전체 연결이 서면 내 DM 에도 실린다
-        expect((await saveAppKey("safe", "조직-키", me)).ok).toBe(true);
+        await sealLogin("safe", "조직-토큰", guardedUrl, me);
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).toContain("safe");
 
