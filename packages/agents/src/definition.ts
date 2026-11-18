@@ -83,14 +83,17 @@ export const Multiagent = Schema.Struct({
 
 export type Multiagent = typeof Multiagent.Type;
 
-/** 일정 트리거의 본. 다섯 칸 cron 을 그 시간대의 벽시계로 맞춘다(`cron.ts`) */
+/** 에이전트 정의의 스케줄러 트리거. 다섯 칸 cron 을 그 시간대의 벽시계로 맞춘다(`cron.ts`) */
 export const ScheduleTrigger = Schema.Struct({ kind: Schema.Literal("schedule"), cron: Schema.String, timezone: Schema.String, message: Schema.String });
 
-/** 웹훅 트리거의 본. 주소는 프로젝트가 소유하므로 본에는 깨울 말만 있다 */
+/** 에이전트 정의의 웹훅 트리거. 주소는 프로젝트가 소유하므로 여기에는 보낼 말만 있다 */
 export const WebhookTrigger = Schema.Struct({ kind: Schema.Literal("webhook"), message: Schema.String });
 
-/** 트리거의 본. 에이전트를 프로젝트에 더하면 프로젝트의 트리거로 복사된다(옮기는 차례 4) */
-export const TriggerTemplate = Schema.Union([ScheduleTrigger, WebhookTrigger]);
+/** 에이전트 정의의 앱 이벤트 트리거. 설치한 앱의 번호와 그 앱이 내는 MCP Events 의 이름이다. 구독은 프로젝트의 트리거가 갖는다 */
+export const AppEventTrigger = Schema.Struct({ kind: Schema.Literal("app_event"), app_id: Schema.String, event: Schema.String, message: Schema.String });
+
+/** 에이전트 정의의 트리거. 에이전트를 프로젝트에 더하면 프로젝트의 트리거로 복사된다(옮기는 차례 4) */
+export const TriggerTemplate = Schema.Union([ScheduleTrigger, WebhookTrigger, AppEventTrigger]);
 
 export type TriggerTemplate = typeof TriggerTemplate.Type;
 
@@ -113,7 +116,7 @@ export const AgentConfig = Schema.Struct({
     apps: Schema.optionalKey(Schema.Array(Schema.String)),
     /** 행동의 약속(「이렇게 하라 / 하지 마라」) 한 줄씩. 사실은 메모리에 둔다 */
     rules: Schema.optionalKey(Schema.Array(Schema.String)),
-    /** 트리거의 본 */
+    /** 에이전트 정의의 트리거(스케줄러 · 웹훅 · 앱 이벤트) */
     triggers: Schema.optionalKey(Schema.Array(TriggerTemplate)),
 });
 

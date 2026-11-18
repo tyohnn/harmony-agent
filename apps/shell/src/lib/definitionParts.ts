@@ -17,5 +17,7 @@ export const partsIssueText = (issue: PartsIssue): string =>
             return "트리거의 시간대를 찾지 못했어요. 예: Asia/Seoul";
         case "empty_message":
             return "트리거마다 에이전트에게 보낼 말을 적어 주세요.";
+        case "bad_app_event":
+            return "앱 이벤트 트리거에는 앱과 이벤트 이름을 적어 주세요.";
     }
 };

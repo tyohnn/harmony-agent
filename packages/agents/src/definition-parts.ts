@@ -82,9 +82,9 @@ export const rulesIssue = (rules: ReadonlyArray<string>): RulesIssue | undefined
     return rules.some((rule) => [...rule].length > RULE_LINE_LIMITS.length) ? "long_rule" : undefined;
 };
 
-export type PartsIssue = RulesIssue | "bad_cron" | "bad_timezone" | "empty_message";
+export type PartsIssue = RulesIssue | "bad_cron" | "bad_timezone" | "empty_message" | "bad_app_event";
 
-/** 정의의 세 칸에서 고칠 곳. 규칙의 상한, 트리거 본의 cron · 시간대 · 깨울 말을 잰다 */
+/** 에이전트 정의의 세 칸에서 고칠 곳. 규칙의 상한, 트리거의 cron · 시간대 · 보낼 말 · 앱 이벤트의 앱과 이름을 잰다 */
 export const partsIssue = (config: Parts): PartsIssue | undefined =>
 {
     const parts = definitionParts(config);
@@ -110,6 +110,11 @@ export const partsIssue = (config: Parts): PartsIssue | undefined =>
         if (trigger.kind === "schedule" && !validTimezone(trigger.timezone))
         {
             return "bad_timezone";
+        }
+
+        if (trigger.kind === "app_event" && (trigger.app_id.trim() === "" || trigger.event.trim() === ""))
+        {
+            return "bad_app_event";
         }
     }
 

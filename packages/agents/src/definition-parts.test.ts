@@ -11,7 +11,7 @@ const at = "2026-11-18T00:00:00.000Z";
 
 describe("정의의 앱 · 규칙 · 트리거", () =>
 {
-    it("에이전트의 정의는 앱 · 규칙 · 트리거 본을 갖고, 그 칸이 없는 옛 버전은 빈 목록으로 읽힌다", () =>
+    it("에이전트의 정의는 앱 · 규칙 · 트리거를 갖고, 그 칸이 없는 옛 버전은 빈 목록으로 읽힌다", () =>
     {
         const old = blankConfig("카피");
         const next: AgentConfig = {
@@ -31,7 +31,7 @@ describe("정의의 앱 · 규칙 · 트리거", () =>
         expect(updateOutcome({ agentId: "a", version: 2, config: next, createdAt: at }, { ...next, rules: ["보고는 표로 쓴다"] })).toEqual({ kind: "created", version: 3 });
     });
 
-    it("규칙은 한 줄에 하나이고 빈 줄 · 겹친 줄은 걷으며, 상한과 틀린 트리거 본은 고칠 곳을 알린다", () =>
+    it("규칙은 한 줄에 하나이고 빈 줄 · 겹친 줄은 걷으며, 상한과 틀린 에이전트 정의의 트리거는 고칠 곳을 알린다", () =>
     {
         expect(ruleLines(" 보고는 결론부터 쓴다 \n\n- 표는 쓰지 않는다\n보고는 결론부터 쓴다")).toEqual(["보고는 결론부터 쓴다", "표는 쓰지 않는다"]);
         expect(partsIssue(blankConfig("카피"))).toBeUndefined();
@@ -40,6 +40,8 @@ describe("정의의 앱 · 규칙 · 트리거", () =>
         expect(partsIssue({ ...blankConfig("카피"), triggers: [{ kind: "schedule", cron: "매일", timezone: "Asia/Seoul", message: "가" }] })).toBe("bad_cron");
         expect(partsIssue({ ...blankConfig("카피"), triggers: [{ kind: "schedule", cron: "0 9 * * *", timezone: "달나라", message: "가" }] })).toBe("bad_timezone");
         expect(partsIssue({ ...blankConfig("카피"), triggers: [{ kind: "webhook", message: "  " }] })).toBe("empty_message");
+        expect(partsIssue({ ...blankConfig("카피"), triggers: [{ kind: "app_event", app_id: "todo", event: " ", message: "가" }] })).toBe("bad_app_event");
+        expect(partsIssue({ ...blankConfig("카피"), triggers: [{ kind: "app_event", app_id: "todo", event: "card.added", message: "가" }] })).toBeUndefined();
     });
 });
 

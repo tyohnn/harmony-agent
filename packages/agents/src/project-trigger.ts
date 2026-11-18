@@ -17,12 +17,22 @@ import type { TriggerTemplate } from "./definition";
 /**
  * 트리거의 종류.
  *
- * ⚠ DB 의 짝: `supabase/migrations/20261118001000_project_trigger.sql` 의 `project_trigger.kind` 검사(`schedule` · `webhook`).
+ * ⚠ DB 의 짝: `supabase/migrations/20261118003000_app_event_trigger.sql` 의 `project_trigger_kind_check`(`schedule` · `webhook` · `app_event`).
  *    한쪽을 고치면 다른 쪽도 함께 고친다.
  */
-export const PROJECT_TRIGGER_KINDS = ["schedule", "webhook"] as const;
+export const PROJECT_TRIGGER_KINDS = ["schedule", "webhook", "app_event"] as const;
 
 export type ProjectTriggerKind = typeof PROJECT_TRIGGER_KINDS[number];
+
+/**
+ * 앱 이벤트 줄의 구독. `pending` 은 앱에 `events/subscribe` 를 보내는 중이라 확인 요청(challenge)에만 답하고, `active` 여야 이벤트가 그 줄을 실행한다.
+ * 구독하지 않은 줄은 칸이 없다.
+ *
+ * ⚠ DB 의 짝: `20261118003000_app_event_trigger.sql` 의 `project_trigger.subscription` 검사.
+ */
+export const TRIGGER_SUBSCRIPTIONS = ["pending", "active"] as const;
+
+export type TriggerSubscription = typeof TRIGGER_SUBSCRIPTIONS[number];
 
 export interface ProjectTrigger
 {
@@ -34,9 +44,14 @@ export interface ProjectTrigger
     readonly kind: ProjectTriggerKind;
     /** 실행할 때 보낼 말 */
     readonly message: string;
-    /** 일정이면 다섯 칸 cron 과 IANA 시간대 */
+    /** 스케줄러면 다섯 칸 cron 과 IANA 시간대 */
     readonly cron?: string;
     readonly timezone?: string;
+    /** 앱 이벤트면 설치한 앱의 번호와 그 앱이 내는 이벤트의 이름 */
+    readonly appId?: string;
+    readonly eventName?: string;
+    /** 앱 이벤트 줄의 구독. 켜면 앱에 신청하고 끄면 뗀다 */
+    readonly subscription?: TriggerSubscription;
     readonly enabled: boolean;
     /** 정의의 트리거 본에서 복사한 줄인가. 배포에서 옮긴 줄은 `false` 다 */
     readonly fromTemplate: boolean;
@@ -45,7 +60,7 @@ export interface ProjectTrigger
     readonly updatedAt: string;
 }
 
-export type NewProjectTrigger = Omit<ProjectTrigger, "tenantId" | "updatedAt">;
+export type NewProjectTrigger = Omit<ProjectTrigger, "tenantId" | "updatedAt" | "subscription">;
 
 export interface ProjectTriggerPatch
 {
@@ -55,7 +70,11 @@ export interface ProjectTriggerPatch
     readonly timezone?: string;
 }
 
-/** 에이전트를 프로젝트에 더할 때 그 정의의 트리거 본을 줄로 옮긴다. 본 하나가 한 줄이고 켜진 채로 선다 */
+/**
+ * 에이전트를 프로젝트에 더할 때 에이전트 정의의 트리거를 줄로 옮긴다. 트리거 하나가 한 줄이다.
+ *
+ * ⚠ 스케줄러 · 웹훅은 켜진 채로 서고, 앱 이벤트는 꺼진 채로 선다. 앱 이벤트를 켜는 일은 앱에 구독을 신청하는 일이라 사람이 프로젝트 설정에서 켠다.
+ */
 export const triggersFromTemplates = (
     templates: ReadonlyArray<TriggerTemplate>,
     seat: { readonly projectId: string; readonly instanceId: string },
@@ -68,7 +87,8 @@ export const triggersFromTemplates = (
         kind: template.kind,
         message: template.message.trim(),
         ...(template.kind === "schedule" ? { cron: template.cron.trim(), timezone: template.timezone.trim() } : {}),
-        enabled: true,
+        ...(template.kind === "app_event" ? { appId: template.app_id.trim(), eventName: template.event.trim() } : {}),
+        enabled: template.kind !== "app_event",
         fromTemplate: true,
         createdAt: make.now,
     }));
@@ -88,9 +108,16 @@ export const triggerDueAt = (trigger: Pick<ProjectTrigger, "kind" | "enabled" | 
     return latestRunIn({ expression: trigger.cron, timezone: trigger.timezone }, new Date(from), now);
 };
 
-/** 실행 한 줄의 번호. 일정은 예약 시각, 웹훅은 보낸 쪽의 `webhook-id` 다. 같은 줄의 같은 번호는 한 번만 실행된다 */
-export const runKey = (source: { readonly scheduledAt: Date } | { readonly webhookId: string }): string =>
-    ("scheduledAt" in source ? `schedule/${source.scheduledAt.toISOString()}` : `webhook/${source.webhookId}`);
+/** 실행 한 줄의 번호. 스케줄러는 예약 시각, 웹훅과 앱 이벤트는 보낸 쪽의 `webhook-id` 다. 같은 줄의 같은 번호는 한 번만 실행된다 */
+export const runKey = (source: { readonly scheduledAt: Date } | { readonly webhookId: string } | { readonly appEventId: string }): string =>
+{
+    if ("scheduledAt" in source)
+    {
+        return `schedule/${source.scheduledAt.toISOString()}`;
+    }
+
+    return "webhookId" in source ? `webhook/${source.webhookId}` : `app_event/${source.appEventId}`;
+};
 
 export type TriggerEditIssue = "empty_message" | "bad_cron" | "bad_timezone";
 
