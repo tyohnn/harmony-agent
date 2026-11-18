@@ -150,7 +150,7 @@ test.describe("팀 템플릿", () =>
         await expect(diff.getByRole("list", { name: "일반의 차이" })).toContainText("주간 콘텐츠를 기획하고 쓰는 팀");
         await expect(diff.getByRole("list", { name: "일반의 차이" })).toContainText("「매주 글감을 정하고 원고를 써요.」 → 「{{company}}의 글감을 매주 정하고 원고를 써요.」");
         await expect(diff.getByRole("list", { name: "프로젝트 템플릿의 차이" })).toContainText("목적");
-        await expect(diff.getByRole("list", { name: "팀원의 차이" })).toContainText(`바뀜${planner}정의`);
+        await expect(diff.getByRole("list", { name: "팀원의 차이" })).toContainText(`바뀜${planner}에이전트 정의`);
         await expect(diff.getByRole("list", { name: "채울 칸의 차이" })).toContainText("더함회사 이름");
         await expect(diff.getByRole("list", { name: "필요한 앱의 차이" })).toContainText("search-console");
         await expect(diff.getByRole("list", { name: "승인 자리의 차이" })).toContainText("승인 마케터");

@@ -15,7 +15,7 @@ test("팀 코디네이터인 배포를 보관하면 409 로 먼저 코디네이�
     const refused = await request.post(`/api/deployments/${leadId}/archive`);
 
     expect(refused.status()).toBe(409);
-    expect(await refused.json()).toMatchObject({ error: `이 배포는 「${team}」 팀 코디네이터예요. 먼저 다른 에이전트로 코디네이터를 바꿔 주세요.` });
+    expect(await refused.json()).toMatchObject({ error: `이 배포된 에이전트는 「${team}」 팀 코디네이터예요. 먼저 다른 에이전트로 코디네이터를 바꿔 주세요.` });
 
     const next = await deploy(request, `${team} 다음`);
 
