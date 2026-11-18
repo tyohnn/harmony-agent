@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blankConfig, decodeAgentConfig, updateOutcome, type AgentConfig } from "./definition";
-import { appsToLoad, composeRules, definitionParts, partsIssue, ruleLines, RULE_LINE_LIMITS } from "./definition-parts";
+import { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, ruleLines, RULE_LINE_LIMITS, withAppChosen } from "./definition-parts";
 
 /**
  * 정의의 앱 · 규칙 · 트리거 본(2026-11-18, `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 3 · 5번).
@@ -50,6 +50,18 @@ describe("세션이 싣는 정의의 앱", () =>
         expect(appsToLoad({ ...blankConfig("카피"), apps: ["linear", "notion"] }, ["notion", "slack"])).toEqual({ ids: ["notion"], dropped: [{ appId: "linear", reason: "not-installed" }] });
         expect(appsToLoad({ ...blankConfig("카피"), apps: [] }, ["notion", "slack"])).toEqual({ ids: [], dropped: [] });
         expect(appsToLoad(blankConfig("카피"), ["notion", "slack"])).toEqual({ ids: ["notion", "slack"], dropped: [] });
+    });
+});
+
+describe("구성 화면의 앱 고르기", () =>
+{
+    it("앱 칸이 없는 옛 정의는 설치한 앱이 모두 고른 것으로 보이고, 하나를 끄면 나머지를 적은 앱 칸이 선다", () =>
+    {
+        const old = blankConfig("카피");
+
+        expect(chosenApps(old, ["notion", "slack"])).toEqual(["notion", "slack"]);
+        expect(withAppChosen(old, "slack", false, ["notion", "slack"]).apps).toEqual(["notion"]);
+        expect(withAppChosen({ ...old, apps: ["notion"] }, "linear", true, ["notion", "slack"]).apps).toEqual(["notion", "linear"]);
     });
 });
 

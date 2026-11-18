@@ -4,7 +4,7 @@ export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, dueAt, hookMessag
 export type { DeploymentEventType, DeploymentRun, DeploymentStatus, HookTarget, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, Scheduled, StatusAction, StatusChange } from "./deployment";
 export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, sameJson, ScheduleTrigger, TriggerTemplate, updateOutcome, WebhookTrigger } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
-export { appsToLoad, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue } from "./definition-parts";
+export { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue, withAppChosen } from "./definition-parts";
 export type { DefinitionParts, DroppedApp, PartsIssue, RulesIssue } from "./definition-parts";
 export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY } from "./harmony";
 export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, subagentIds, TOOL_CHOICES, toolChoice, webFetchDomains, withAdvisorModel, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";

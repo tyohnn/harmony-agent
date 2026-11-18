@@ -51,6 +51,17 @@ export const appsToLoad = (config: Pick<AgentConfig, "apps">, installed: Readonl
     };
 };
 
+/** 화면이 체크해 보일 앱. 적힌 앱이고, 앱 칸이 없는 옛 정의는 지금 싣는 설치한 앱 모두다 */
+export const chosenApps = (config: Pick<AgentConfig, "apps">, installed: ReadonlyArray<string>): ReadonlyArray<string> => config.apps ?? installed;
+
+/** 앱 하나를 켜거나 끈 정의. 앱 칸이 없는 옛 정의는 설치한 앱 모두에서 시작해 칸을 적는다 */
+export const withAppChosen = <C extends Pick<AgentConfig, "apps">>(config: C, appId: string, on: boolean, installed: ReadonlyArray<string>): C =>
+{
+    const current = chosenApps(config, installed).filter((id) => id !== appId);
+
+    return { ...config, apps: on ? [...current, appId] : current };
+};
+
 /** 규칙의 상한. 시스템 프롬프트에 늘 실리므로 짧게 둔다 */
 export const RULE_LINE_LIMITS = { count: 30, length: 300 } as const;
 
