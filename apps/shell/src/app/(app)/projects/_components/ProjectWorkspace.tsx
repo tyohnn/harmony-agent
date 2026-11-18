@@ -7,7 +7,7 @@ import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Folder, MoreHorizontal } from "@os-playground/ui/icons";
+import { Folder, MoreHorizontal, Settings } from "@os-playground/ui/icons";
 
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { ChannelMark } from "@/components/channel/ChannelMark";
@@ -30,12 +30,14 @@ import type { Staffing } from "@/lib/teamsApi";
 import { pinProjectAction } from "../../_lib/channelActions";
 import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
 import type { ProjectDialogs as DialogValues } from "../../_lib/loadChannelDialogs";
+import type { ProjectTabValues } from "../_lib/loadProjectTab";
 
 import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs, type DialogHandle } from "./ProjectDialogs";
+import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 
 /**
  * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 「세션」 탭이다. 디자인 캔버스 「우리 조합」의
- * A 프레임 모양이다. 오른쪽 탭은 머리 툴바에 「세션 · 에이전트 · 드라이브」 순서로 선다(`lib/projectTabs.ts`). 계획은 ⋯ 메뉴의
+ * A 프레임 모양이다. 오른쪽 탭은 머리 툴바에 「세션 · 에이전트 · 드라이브 · 설정」 순서로 선다(`lib/projectTabs.ts`). 계획은 ⋯ 메뉴의
  * 「채널로 보기」(`?view=channel`)가 연다.
  * ⚠ 탭은 화면의 상태다. 서버가 따로 읽을 것이 있는 탭만 주소(`?tab=`)에 두고, 주소가 파일을 가리키면(`?file=`) 「드라이브」로 연다(`initialTab`).
  * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
@@ -79,10 +81,12 @@ function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dial
                 <Button variant="ghost" size="sm" aria-label="드라이브" title="드라이브" aria-pressed={tab === "drive"} className="aria-pressed:bg-secondary" onClick={() => onTab("drive")}>
                     <Folder aria-hidden /><span className="hidden xl:inline">드라이브</span>
                 </Button>
+                <Button variant="ghost" size="sm" aria-label="설정" title="설정" aria-pressed={tab === "settings"} className="aria-pressed:bg-secondary" onClick={() => onTab("settings")}>
+                    <Settings aria-hidden /><span className="hidden xl:inline">설정</span>
+                </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="프로젝트 메뉴" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-56">
-                        <DropdownMenuItem onClick={() => show("settings")(true)}>프로젝트 설정</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => show(CONNECTIONS_PARAM)(true)}>연결</DropdownMenuItem>
                         {header === undefined ? null : <DropdownMenuItem onClick={() => pin(!header.pinned)}>{header.pinned ? "고정 풀기" : "고정하기"}</DropdownMenuItem>}
                         <DropdownMenuSeparator />
@@ -101,14 +105,14 @@ function Intro({ feed }: { readonly feed: ChannelFeed })
             <h2 className="text-[length:var(--ui-text-xl)] font-semibold text-card-foreground">{feed.name}</h2>
             <p className="text-muted-foreground">
                 {feed.coordinator === undefined
-                    ? "이 프로젝트에는 코디네이터가 없어요. 프로젝트 설정에서 코디네이터를 정해 주세요."
+                    ? "이 프로젝트에는 코디네이터가 없어요."
                     : `${feed.coordinator.name}에게 일을 맡기면 팀원에게 나눠 세션을 열어요. 팀원의 세션은 오른쪽 「세션」 탭에 서요.`}
             </p>
         </section>
     );
 }
 
-export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs, session, initial }: {
+export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs, tabs, session, initial }: {
     readonly id: string;
     readonly view: ChannelView;
     readonly header: ProjectHeader | undefined;
@@ -116,6 +120,8 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     /** 「에이전트 추가」가 고를 조직의 배포된 에이전트. 서버가 읽어 넘긴다 */
     readonly choices: ReadonlyArray<InstanceChoice>;
     readonly dialogs: DialogValues;
+    /** 주소의 서버 탭(`?tab=`)이 읽은 값. 연 탭의 것만 있다 */
+    readonly tabs: ProjectTabValues;
     /** 주소(`?session=`)가 가리키는 오른쪽에 연 세션 */
     readonly session: string | undefined;
     /** 처음 연 탭. 페이지가 주소로 정한다(`initialTab`) */
@@ -155,6 +161,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
         sessions: sessionsPanel,
         agents: { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> },
         drive: { key: "drive", title: "드라이브", tools: <ProjectDriveLink projectId={id} />, body: <ProjectDrivePanel projectId={id} view={view} /> },
+        settings: { key: "settings", title: "설정", body: <ProjectSettingsPanel projectId={id} values={tabs.settings} /> },
     };
     /** 탭을 바꾸거나 닫는다. 서버가 읽을 탭이면 주소를 옮겨 그 값을 읽고, 아니면 주소에서 걷기만 한다 */
     const choose = (next: ProjectTab | undefined): void =>
