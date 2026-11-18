@@ -51,7 +51,7 @@ const storeRow = async (connector: Connector, config: KernelConfig, publisher: P
         installed: connections.length > 0,
         connections,
         mine: ownsConnector(connector, publisher?.id),
-        methods: connectMethods(connector.auth),
+        methods: connectMethods(connector.auth, scan?.auth),
     };
 };
 
@@ -249,7 +249,7 @@ export const platformClientSecret = async (appId: string, config: KernelConfig, 
 };
 
 /**
- * 설치한 앱의 연결 방식. 커넥터로 설치했으면 그 커넥터의 인증에서, 사설 앱은 로그인 하나다. `declared` 는 등록부가 로그인으로 잇는다고 적은
+ * 설치한 앱의 연결 방식. 커넥터로 설치했으면 그 커넥터의 인증과 마지막 스캔에서, 그 밖의 앱은 로그인 하나다. `declared` 는 등록부가 로그인으로 잇는다고 적은
  * 커넥터(운영 카탈로그)인가이고, 그런 앱은 두드리지 않고 지켜지는 것으로 본다(`appConnection`).
  */
 export const appConnectMethods = async (appId: string, config: KernelConfig): Promise<{ readonly methods: ReadonlyArray<ConnectMethod>; readonly declared: boolean }> =>
@@ -257,5 +257,7 @@ export const appConnectMethods = async (appId: string, config: KernelConfig): Pr
     const installation = await myInstallation(appId, config);
     const connector = installation?.source?.kind === "connector" ? await config.store.getConnector(installation.source.connectorId) : undefined;
 
-    return connector === undefined ? { methods: ["oauth"], declared: false } : { methods: connectMethods(connector.auth), declared: connector.auth.type === "oauth" };
+    const scan = connector === undefined ? undefined : await config.store.latestConnectorScan(connector.id);
+
+    return connector === undefined ? { methods: ["oauth"], declared: false } : { methods: connectMethods(connector.auth, scan?.auth), declared: connector.auth.type === "oauth" };
 };

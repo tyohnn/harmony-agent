@@ -187,6 +187,21 @@ describe("개발자가 등록하는 커넥터", () =>
             .toMatchObject({ ok: true, connector: { auth: { type: "oauth" } }, scan: { auth: "oauth", listed: false, tools: [] } });
     });
 
+    it("개발자가 등록한 커넥터의 인증이 none 이어도 마지막 스캔이 로그인(401)을 읽었으면 스토어의 연결 방식은 로그인이라 「추가」하자마자 로그인으로 간다", async () =>
+    {
+        const config = await withProfile(person("개발자"));
+        const slug = `p-${tag()}`;
+        const registered = await registerConnector({ url: `${base}/protected/${slug}/mcp`, name: "지켜지는 서버", slug }, config);
+
+        // 등록할 때 닿지 않아 none 으로 남은 줄을 흉내 낸다. 마지막 스캔은 401 을 읽었다
+        if (registered.ok)
+        {
+            await config.store.saveConnector({ ...registered.connector, auth: { type: "none" }, now: new Date().toISOString() });
+        }
+
+        expect(await storeConnector(slug, config)).toMatchObject({ connector: { auth: { type: "none" } }, scan: { auth: "oauth" }, methods: ["oauth"] });
+    });
+
     it("같은 주소는 다시 등록하지 못하고, 남이 확인하지 않은 채 든 주소는 도메인을 확인하면 가져온다", async () =>
     {
         const first = await withProfile(person("먼저 온 이"));
