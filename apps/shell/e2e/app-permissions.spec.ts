@@ -1,10 +1,11 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import JSZip from "jszip";
 
 import { appWidgets, idle, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 동의 화면에서 권한을 선택해 설치하고, 배포가 연 세션의 앱 화면이 키로 배포의
+ * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 플러그인(zip)으로 올려(2026-11-18, 매니페스트를 붙여 넣던 창은 걷었다) 동의 화면에서 권한을 선택해 설치하고, 배포가 연 세션의 앱 화면이 키로 배포의
  * 메모리 · 프로젝트 드라이브 · 받은편지함을 호출하며, 거둔 권한은 해요체 거절로 돌아오고, 개발자 기록은 가명이다.
  *
  * ⚠ 앱 번호는 `sample-todo` 다. 배포가 실행되는 앱의 테이프(`recordings/app-cards`)의 도구와 화면이 그 번호로 서기 때문이다. 배포의 세션은 붙인 앱만 실으므로 그 배포에 앱을 붙인다. 앱 e2e
@@ -20,6 +21,17 @@ const MANIFEST = {
     server: { url: `${SAMPLE_APP_URL}/mcp` },
     webhook: { url: `${SAMPLE_APP_URL}/webhooks`, events: ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] },
     permissions: ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule"],
+};
+
+/** 본보기 앱을 담은 플러그인 ZIP(Agent Plugins 포터블 형식). 웹훅은 업로드한 플러그인에 없어 싣지 않는다 */
+const pluginZip = async (): Promise<Buffer> =>
+{
+    const zip = new JSZip();
+
+    zip.file("plugin.json", JSON.stringify({ name: MANIFEST.id, version: "1.0.0", extensions: { "os-playground": { displayName: MANIFEST.name, permissions: MANIFEST.permissions } } }));
+    zip.file("mcp.json", JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url: MANIFEST.server.url } } }));
+
+    return zip.generateAsync({ type: "nodebuffer" });
 };
 
 const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소유자만 고쳐요. 앱은 읽기만 할 수 있어요.";
@@ -47,12 +59,13 @@ test.describe("앱에게 더 주기", () =>
         const stamp = Date.now();
         const deploymentName = `카드 정리 비서 ${stamp}`;
 
-        // 1. 매니페스트를 읽으면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 설치한다
+        // 1. 「추가 ▾」 › 「플러그인 업로드」로 ZIP 을 올리면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 추가한다
         await page.goto("/apps/mine");
         await page.getByRole("button", { name: "추가" }).click();
-        await page.getByRole("menuitem", { name: "앱 설치" }).click();
-        await page.getByRole("textbox", { name: "앱 설명 파일" }).fill(JSON.stringify(MANIFEST));
-        await page.getByRole("button", { name: "권한 보기" }).click();
+        await expect(page.getByRole("menuitem")).toHaveText(["플러그인 업로드", "커스텀 커넥터 추가"]);
+        await page.getByRole("menuitem", { name: "플러그인 업로드" }).click();
+        await page.getByLabel("ZIP 파일").setInputFiles({ name: "sample-todo.zip", mimeType: "application/zip", buffer: await pluginZip() });
+        await page.getByRole("button", { name: "업로드" }).click();
 
         const dialog = page.getByRole("dialog");
         const consent = dialog.getByRole("list", { name: "권한" });
@@ -69,7 +82,7 @@ test.describe("앱에게 더 주기", () =>
         await consent.getByRole("switch", { name: "재실행" }).click();
         await expect(consent.getByRole("switch", { name: "재실행" })).not.toBeChecked();
         await page.screenshot({ path: test.info().outputPath("consent.png") });
-        await dialog.getByRole("button", { name: "설치하기" }).click();
+        await dialog.getByRole("button", { name: "추가", exact: true }).click();
         await expect(dialog).toHaveCount(0);
 
         const grants = await openGrants(page);

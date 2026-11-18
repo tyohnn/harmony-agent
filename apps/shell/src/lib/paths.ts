@@ -230,8 +230,12 @@ export const paths = {
     environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
     /** 배포의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
-    /** 설치한 앱의 목록과 설치 */
+    /** 내가 추가한 앱의 목록 */
     appsApi: (): string => "/api/apps",
+    /** 플러그인 업로드(`POST` multipart: `file` · `granted`, 2026-11-18) */
+    pluginUploadsApi: (): string => "/api/plugin-uploads",
+    /** 커스텀 커넥터 추가(`POST { url, name? }`, 2026-11-18) */
+    customConnectorsApi: (): string => "/api/custom-connectors",
     /** 조직 앱의 목록(`GET`) · 만들기(`POST { name }`) */
     orgAppsApi: (): string => "/api/org-apps",
     /** 조직 앱 하나(`GET`) · 보관(`DELETE`) */
