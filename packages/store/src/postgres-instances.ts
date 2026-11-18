@@ -37,7 +37,6 @@ interface RunRow
     tenant_id: string;
     deployment_id: string;
     trigger: RunTrigger;
-    scheduled_at: Date | null;
     event_id: string | null;
     source: RunSource | null;
     status: RunStatus;
@@ -74,7 +73,6 @@ const toRun = (row: RunRow): DeploymentRun => ({
     trigger: row.trigger,
     status: row.status,
     startedAt: iso(row.started_at),
-    ...(row.scheduled_at === null ? {} : { scheduledAt: iso(row.scheduled_at) }),
     ...(row.event_id === null ? {} : { eventId: row.event_id }),
     ...(row.source === null ? {} : { source: row.source }),
     ...(row.session_id === null ? {} : { sessionId: row.session_id }),
@@ -135,11 +133,11 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     startRun: async (tenantId, run) =>
     {
         const [row] = await rows<RunRow>(
-            `insert into os.deployment_run (id, tenant_id, deployment_id, trigger, scheduled_at, event_id, started_at, source)
-             select $1, $2, $3, $4, $5, $6, $7, $8 where exists (select 1 from os.agent_instance where tenant_id = $2 and id = $3)
+            `insert into os.deployment_run (id, tenant_id, deployment_id, trigger, event_id, started_at, source)
+             select $1, $2, $3, $4, $5, $6, $7 where exists (select 1 from os.agent_instance where tenant_id = $2 and id = $3)
              on conflict do nothing
              returning *`,
-            [run.id, tenantId, run.deploymentId, run.trigger, run.scheduledAt ?? null, run.eventId ?? null, run.startedAt, run.source === undefined ? null : JSON.stringify(run.source)],
+            [run.id, tenantId, run.deploymentId, run.trigger, run.eventId ?? null, run.startedAt, run.source === undefined ? null : JSON.stringify(run.source)],
         );
 
         return row === undefined ? undefined : toRun(row);

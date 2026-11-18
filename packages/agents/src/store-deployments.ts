@@ -67,7 +67,7 @@ export interface DeploymentStore
      */
     updateAgentInstance(tenantId: string, id: string, patch: AgentInstancePatch, now: string): Promise<AgentInstance | "archived" | undefined>;
 
-    /** 실행을 시작으로 잡는다. 같은 배포된 에이전트의 같은 예약 시각이나 같은 웹훅 이벤트 번호가 이미 있으면 잡지 않고 `undefined` 다 */
+    /** 실행을 시작으로 잡는다. 같은 배포된 에이전트의 같은 이벤트 번호가 이미 있으면 잡지 않고 `undefined` 다 */
     startRun(tenantId: string, run: NewRun): Promise<DeploymentRun | undefined>;
     /** 시작한 실행을 세션 번호나 오류로 끝낸다. 이미 끝난 실행은 그대로 두고 `undefined` 다 */
     settleRun(tenantId: string, id: string, outcome: RunOutcome, now: string): Promise<DeploymentRun | undefined>;

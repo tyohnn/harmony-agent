@@ -126,14 +126,14 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.listAppWakes(A, { appId: "sample-todo" })).toMatchObject([{ status: "fired", runId }]);
     });
 
-    it("앱이 청한 재실행이 실행한 실행은 웹훅 실행으로 잡히며 어느 앱의 어느 재실행인지 남고, 같은 이벤트 번호는 한 번만 잡힌다", async () =>
+    it("앱이 청한 재실행이 실행한 실행은 앱 실행으로 잡히며 어느 앱의 어느 재실행인지 남고, 같은 이벤트 번호는 한 번만 잡힌다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "앱 일정");
         const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: id() } as const;
-        const start = () => store.startRun(A, { id: id(), deploymentId, trigger: "webhook", eventId: `app-schedule/${source.wakeId}`, source, startedAt: at(10) });
+        const start = () => store.startRun(A, { id: id(), deploymentId, trigger: "app", eventId: `app-schedule/${source.wakeId}`, source, startedAt: at(10) });
 
-        expect(await start()).toMatchObject({ trigger: "webhook", source, status: "started" });
+        expect(await start()).toMatchObject({ trigger: "app", source, status: "started" });
         expect(await start()).toBeUndefined();
         expect((await store.listRuns(A, deploymentId))[0]).toMatchObject({ source });
     });

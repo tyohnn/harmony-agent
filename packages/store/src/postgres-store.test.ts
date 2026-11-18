@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { defaultEnvironmentDraft } from "@os-playground/agents";
+import { blankConfig, defaultEnvironmentDraft } from "@os-playground/agents";
 import { coordinatorIn, storeContract } from "@os-playground/agents/contract";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
@@ -182,6 +182,52 @@ describe.skipIf(url === undefined)("Postgres", () =>
         const header = { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" } as const;
 
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
+    });
+
+    it("배포된 에이전트의 실행은 수동 · 앱만 받는다: 스케줄러 · 웹훅 실행, 출처 없는 앱 실행, 출처나 이벤트 번호를 든 수동 실행, 예약 시각은 검사가 막는다", async () =>
+    {
+        const store = await fresh();
+        const tenantId = "00000000-0000-4000-8000-0000000000f3";
+
+        await store.ensureTenant({ id: tenantId, name: "실행" });
+
+        const agent = await store.createAgent(tenantId, { id: crypto.randomUUID(), config: blankConfig("실행"), now: "2026-11-05T00:00:00.000Z" });
+        const memory = await store.createMemoryStore(tenantId, { id: crypto.randomUUID(), name: "실행", createdAt: "2026-11-05T00:00:00.000Z" });
+        const hired = await store.hire(tenantId, { id: crypto.randomUUID(), agentId: agent.id, name: "실행", home: "/homes/run", memoryStoreId: memory.id, hiredAt: "2026-11-05T00:00:00.000Z" });
+        const client = new pg.Client({ connectionString: url });
+        const source = JSON.stringify({ type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" });
+        const insert = async (trigger: string, extra: { readonly source?: string; readonly eventId?: string; readonly scheduledAt?: string } = {}): Promise<string> =>
+            client.query(
+                "insert into os.deployment_run (id, tenant_id, deployment_id, trigger, source, event_id, scheduled_at, started_at) values ($1, $2, $3, $4, $5, $6, $7, now())",
+                [crypto.randomUUID(), tenantId, hired?.id, trigger, extra.source ?? null, extra.eventId ?? null, extra.scheduledAt ?? null],
+            ).then(() => "ok", (error: unknown) => (error instanceof Error ? error.message : String(error)));
+
+        await client.connect();
+
+        try
+        {
+            expect([await insert("manual"), await insert("app", { source, eventId: "app-schedule/w1" })]).toEqual(["ok", "ok"]);
+            const refused: Array<string> = [];
+
+            // ⚠ 클라이언트 하나에 질의를 겹쳐 보내지 않게 하나씩 넣는다
+            for (const [trigger, extra] of [["schedule", {}], ["webhook", {}], ["app", {}], ["manual", { source }], ["manual", { eventId: "msg_2" }], ["app", { source, scheduledAt: "2026-11-05T00:00:00.000Z" }]] as const)
+            {
+                refused.push(await insert(trigger, extra));
+            }
+
+            expect(refused).toEqual([
+                expect.stringMatching(/deployment_run_trigger_check/),
+                expect.stringMatching(/deployment_run_trigger_check/),
+                expect.stringMatching(/deployment_run_source_check/),
+                expect.stringMatching(/deployment_run_source_check/),
+                expect.stringMatching(/deployment_run_event_check/),
+                expect.stringMatching(/deployment_run_scheduled_check/),
+            ]);
+        }
+        finally
+        {
+            await client.end();
+        }
     });
 
     it("덧붙이기만 하는 표(세션의 이벤트 · 드라이브 파일의 버전 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>

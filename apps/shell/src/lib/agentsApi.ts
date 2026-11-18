@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { AgentConfig } from "@os-playground/agents";
+import { AgentConfig, RUN_TRIGGERS } from "@os-playground/agents";
 
 import { paths } from "./paths";
 import { send, type Sent } from "./request";
@@ -36,8 +36,7 @@ export type DeploymentRow = typeof AgentInstanceRow.Type;
 /** 배포된 에이전트의 실행 한 줄(Managed Agents 의 `deployment_run`) */
 export const DeploymentRunRow = Schema.Struct({
     id: Schema.String,
-    trigger: Schema.Literals(["schedule", "webhook", "manual"]),
-    scheduledAt: Schema.optionalKey(Schema.String),
+    trigger: Schema.Literals(RUN_TRIGGERS),
     eventId: Schema.optionalKey(Schema.String),
     status: Schema.Literals(["started", "succeeded", "failed"]),
     source: Schema.optionalKey(Schema.Union([
