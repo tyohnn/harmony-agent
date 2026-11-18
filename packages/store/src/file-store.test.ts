@@ -196,7 +196,7 @@ describe("파일 DB", () =>
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
     });
 
-    it("8단계 전에 쓴 DB 의 배포된 에이전트는 활성이고, 걷은 칸(hookTarget)은 읽지 않는다", async () =>
+    it("8단계 전에 쓴 DB 의 배포된 에이전트는 활성이다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "upgrade-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
@@ -212,14 +212,13 @@ describe("파일 DB", () =>
     {
         const dir = mkdtempSync(join(scratch, "agent-instances-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ae";
-        const instance = { id: "33333333-3333-4333-8333-333333333333", tenantId, agentId: "a", name: "옛 이름의 배포", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active", hookTarget: "latest_session" };
+        const instance = { id: "33333333-3333-4333-8333-333333333333", tenantId, agentId: "a", name: "옛 이름의 배포", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active" };
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
 
         const store = fileStore(dir);
 
         expect(await store.getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "옛 이름의 배포" });
-        expect(await store.getAgentInstance(tenantId, instance.id)).not.toHaveProperty("hookTarget");
 
         await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
 
@@ -228,6 +227,33 @@ describe("파일 DB", () =>
         expect(Object.keys(saved)).not.toContain("instances");
         expect(saved.agentInstances).toMatchObject({ [instance.id]: { name: "옛 이름의 배포", status: "paused" } });
         expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ status: "paused" });
+    });
+
+    it("배포된 에이전트의 걷은 칸(schedule · hookTarget)과 걷은 표(hookSecrets · appSubscriptions)는 읽을 때 버리고, 다음 저장부터 적히지 않는다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "gone-wake-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000af";
+        const instance = { id: "44444444-4444-4444-8444-444444444444", tenantId, agentId: "a", name: "옛 실행하기", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active", schedule: { expression: "0 9 * * *", timezone: "Asia/Seoul" }, hookTarget: "latest_session" };
+        const hookSecrets = { [instance.id]: { tenantId, secret: "whsec_old", createdAt: "2026-11-05T00:00:00.000Z" } };
+        const appSubscriptions = { sub: { id: "sub", tenantId, appId: "todo", deploymentId: instance.id, eventNames: ["card.added"], secret: "whsec_sub", status: "active" } };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, agentInstances: { [instance.id]: instance }, hookSecrets, appSubscriptions, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        const store = fileStore(dir);
+        const read = await store.getAgentInstance(tenantId, instance.id);
+
+        expect(read).toMatchObject({ name: "옛 실행하기", status: "active" });
+        expect(Object.keys(read ?? {})).not.toContain("schedule");
+        expect(Object.keys(read ?? {})).not.toContain("hookTarget");
+
+        await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
+
+        const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, Record<string, Record<string, unknown>>>;
+
+        expect(Object.keys(saved)).not.toContain("hookSecrets");
+        expect(Object.keys(saved)).not.toContain("appSubscriptions");
+        expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("schedule");
+        expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("hookTarget");
     });
     it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
     {
