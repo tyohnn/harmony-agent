@@ -42,7 +42,7 @@
 | `GET /api/auth` · `POST /api/auth/login` · `POST /api/auth/logout` | 어느 인증 어댑터인지(로컬이면 시드 계정), 들어가기(세션 쿠키를 싣고 조직 쿠키를 삭제한다, 401 · Supabase 어댑터면 501), 나가기 |
 | `GET /api/me` · `PUT /api/me/org` | 들어온 사람 · 지금 조직 · 속한 조직들(401 · 403 에 `reason`), 조직 바꾸기(구성원이 아닌 조직이면 403) |
 | `POST /api/orgs` | 조직 만들기(12c). 세션만 본다(`asSignedIn`). 만든 사람이 소유자이고 조직 쿠키를 실어 옮긴다. 이름이 틀리면 400 |
-| `GET /api/org/members` · `PATCH` · `DELETE /api/org/members/[userId]` | 구성원과 기다리는 초대(소유자에게만), 역할 바꾸기 · 제거하기. 소유자가 아니면 403, 마지막 소유자는 409 |
+| `GET /api/org/members` · `PATCH` · `DELETE /api/org/members/[userId]` | 구성원과 기다리는 초대(소유자에게만), 역할 바꾸기 · 제거하기. 소유자가 아니면 403, 마지막 소유자와 남은 프로젝트를 만든 사람(스스로 나가기도, 2026-11-18)은 409 |
 | `GET` · `PUT /api/org/share-policy` | 조직의 공유 설정(7단계). 구성원 누구나 읽고(`canChange` 는 소유자만 참) 소유자만 바꾼다(403). 막으면 그 조직의 공개 링크가 모두 걷히고, 그동안 공개 링크 켜기는 409 · `reason: "public-links-off"` 다 |
 | `POST /api/org/invitations` · `DELETE …/[id]` | 초대 만들기(링크는 이 답에만 실린다, 같은 이메일에 기다리는 초대가 있으면 409) · 취소 |
 | `GET /api/invitations/[token]` · `POST …/accept` · `POST …/account` | 링크의 미리 보기(로그인 없이, 틀린 토큰 404) · 받기(세션만 본다, 다른 이메일 403 · 취소 · 만료 · 이미 씀 410) · 링크에서 계정을 만들고 참여하기(로컬 어댑터만, 계정이 있으면 409 · Supabase 면 501) |
@@ -72,7 +72,7 @@
 | `GET` · `POST /api/templates/[id]/inject` | 넣을 조직과 사람, 넣기. 넣은 직후 팀원의 소개를 팀 채널에 그 배포의 메시지로 올린다(`introduceMembers`) |
 | `GET /api/teams/[id]/template` · `POST …/template/projects` | 팀이 실행되는 템플릿(없으면 `null`), 그 프로젝트 템플릿으로 프로젝트 열기(템플릿이 없거나 팀 코디네이터가 없는 팀이면 409, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터의 채널 세션이 받고 `threadId` 는 그 메시지의 번호다) |
 | `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` · `/api/agents/[id]/sessions` | 정의 목록 · 만들기, 정의와 버전 내력과 배포 · 고치기(새 버전, 어긋나면 409), 배포 만들기, 그 정의의 세션 |
-| `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다. 배포의 실행이라 누른 사람의 DM 이 아니고(조직의 청중), 누른 사람은 첫 메시지의 보낸 이로 남아 승인한다 |
+| `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 다른 사람이 만든 프로젝트를 맡은 배포면 403 · `reason: "view-only"` 다(웹훅 비밀 · 상태 · 고치기 · 앱 이벤트 · 컴퓨터도 같다, 2026-11-18). 초기 메시지로 세션을 열고 수동 실행으로 남긴다. 배포의 실행이라 누른 사람의 DM 이 아니고(조직의 청중), 누른 사람은 첫 메시지의 보낸 이로 남아 승인한다 |
 | `POST /api/deployments/[id]/hooks` | 배포를 실행하는 들어오는 웹훅. Standard Webhooks 서명을 받은 바이트 그대로 확인한다. 202 · 200(이미 받은 번호) · 401 · 409 · 413 · 422 |
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포는 409. 팀 코디네이터 · 프로젝트의 코디네이터인 배포를 보관하면 409 와 맡은 채널(`channels`), 「먼저 다른 에이전트로 코디네이터를 바꿔 주세요」(`archiveRefusal`)이고 배포 카드가 그 글을 보인다 |
 | `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기 또는 배포가 가리키는 환경(없는 환경 404 · 보관한 환경 409), 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
@@ -91,7 +91,7 @@
 | `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 호출하고(`vercel.json`), 커널의 `tickClock` 이 배포의 일정을 실행해 실행한 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
 | `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 키를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
 | `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
-| `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 프레임과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 키도 주고 그 세션이 실행되는 환경의 앱 자격 증명으로 읽는다), 화면이 호출한 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다. `timeZone` 은 `openai/userLocation` 이 된다). 지켜지는 앱이 막히면(도구의 `securitySchemes` · 결과의 `mcp/www_authenticate` 도) 401 · 403 과 `connect: true`. `?drive=1` · `drive: true` 면 드라이브의 링크로 연 화면이라 호출한 사람의 연결만 싣는다(`linkOpenerConfig`) |
+| `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 프레임과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 키도 주고 그 세션이 실행되는 환경의 앱 자격 증명으로 읽는다), 화면이 호출한 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다. `timeZone` 은 `openai/userLocation` 이 된다). 지켜지는 앱이 막히면(도구의 `securitySchemes` · 결과의 `mcp/www_authenticate` 도) 401 · 403 과 `connect: true`. `?drive=1` · `drive: true` 면 드라이브의 링크로 연 화면이라 호출한 사람의 연결만 싣는다(`linkOpenerConfig`). `?session=` 의 세션을 보기만 하는 사람(그 세션의 실행 주체가 아니다)이면 403 · `reason: "view-only"` 다(2026-11-18) |
 | `GET /api/apps/[id]/lists` | 화면이 묻는 앱 서버의 목록(`?kind=tools` · `resources` · `templates`, `?session=` 이면 그 세션이 실행되는 환경의 앱 자격 증명으로 읽는다). 도구는 화면이 호출할 수 있는 것만. `?drive=1` 이면 호출한 사람의 연결만 싣는다 |
 | `GET /sandbox` | 화면의 샌드박스 프록시. 화면의 출처(`<이름>.sandbox.localhost`)로만 열리고 서명한 토큰의 CSP 를 머리로 건다. 그 출처의 다른 주소는 모두 이 라우트로 돌려 404 다(`next.config.ts`) |
 | `POST /api/sessions/[id]/widgets/[toolUseId]/files` | 화면이 올린 파일(`uploadFile`). 세션의 `.attachments/` 에 두고 서버가 지은 번호를 돌려준다 |
