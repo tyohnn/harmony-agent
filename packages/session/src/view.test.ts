@@ -339,6 +339,12 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said, { kind: "drive.synced", uploaded: [], copied: [], held: [] }]).turns).toHaveLength(1);
     });
 
+    it("실행 주체가 추가하지 않아 싣지 않은 앱은 「추가하지 않은 앱」 알림 한 줄로 서고, 빈 목록이면 서지 않는다", () =>
+    {
+        expect(fold([started, said, { kind: "apps.missing", apps: ["linear", "notion"] }]).turns.at(-1)).toEqual({ kind: "notice", id: "apps-missing:1", text: "추가하지 않은 앱이라 싣지 않았어요 · linear, notion" });
+        expect(fold([started, said, { kind: "apps.missing", apps: [] }]).turns).toHaveLength(1);
+    });
+
     it("채널 스레드의 턴에 커널이 브리핑을 붙이면 사용자 메시지 뒤에 알림이 서고, 사용자 메시지는 그대로다", () =>
     {
         const first = fold([started, said, { kind: "channel.briefed", mode: "first", text: "<channel-briefing>…</channel-briefing>", tokens: 900, cut: [] }]);
