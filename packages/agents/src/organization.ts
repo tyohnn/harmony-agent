@@ -175,14 +175,18 @@ export type MemberChangeVerdict =
     | { readonly kind: "unchanged" }
     | { readonly kind: "not-owner" }
     | { readonly kind: "not-member" }
-    | { readonly kind: "last-owner" };
+    | { readonly kind: "last-owner" }
+    /** 남은 프로젝트를 만든 사람이라 빼지 못한다(`projects` 는 그 수). 만든 사람은 조직을 떠나지 못한다(2026-11-18) */
+    | { readonly kind: "project-maker"; readonly projects: number };
 
 /**
  * 구성원을 빼거나 역할을 바꿔도 되는가. 소유자만 하고, 마지막 소유자는 빼거나 내리지 못한다. 소유자가 둘 이상이면 자기 자신도 빼거나 내린다.
  *
  * ⚠ 마지막 소유자는 판정할 때의 명부로 센다. 두 소유자가 동시에 서로를 내리는 경합은 막지 않는다(결정 노트의 열린 질문).
+ * ⚠ **그 조직에 남은 프로젝트를 만든 사람은 빼지 못한다**(`projectsMade`, 2026-11-18). 스스로 나가는 것도 같다. 만든 사람은 그 프로젝트를 다루는 하나뿐인
+ *    사람이고 그 프로젝트의 턴은 그 사람의 연결로 돈다. 빼도 턴은 그 사람의 토큰으로 돌고, 주인 없는 프로젝트와 넘겨주기는 없다. 역할은 바꾼다.
  */
-export const memberChangeVerdict = (principal: Principal, members: ReadonlyArray<Pick<Member, "userId" | "role">>, target: string, change: MemberChange): MemberChangeVerdict =>
+export const memberChangeVerdict = (principal: Principal, members: ReadonlyArray<Pick<Member, "userId" | "role">>, target: string, change: MemberChange, projectsMade: number): MemberChangeVerdict =>
 {
     if (!canManageMembers(principal))
     {
@@ -199,6 +203,11 @@ export const memberChangeVerdict = (principal: Principal, members: ReadonlyArray
     if (change.kind === "role" && change.role === found.role)
     {
         return { kind: "unchanged" };
+    }
+
+    if (change.kind === "remove" && projectsMade > 0)
+    {
+        return { kind: "project-maker", projects: projectsMade };
     }
 
     const owners = members.filter((member) => member.role === "owner").length;
