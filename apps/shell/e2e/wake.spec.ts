@@ -41,8 +41,15 @@ test.describe("실행하기", () =>
         const row = page.getByRole("listitem", { name: `${name} 웹훅` });
 
         await expect(row).toContainText(README);
-        await row.getByRole("button", { name: "비밀 보기" }).click();
-        await expect(row.getByLabel(`${name} 웹훅 비밀`)).toHaveText(/^whsec_/);
+        // ⚠ 「설정」 탭은 서버가 그려 오므로 화면이 깨어나기 전에 누르면 놓친다. 비밀이 설 때까지 다시 누른다
+        await expect(async () =>
+        {
+            await row.getByRole("button", { name: "비밀 보기" }).click();
+            await expect(row.getByLabel(`${name} 웹훅 비밀`)).toHaveText(/^whsec_/, { timeout: 2000 });
+        }).toPass();
+
+        // 주소의 앞(창의 출처)은 화면이 깨어난 뒤에 붙는다
+        await expect(row.getByLabel(`${name} 웹훅 주소`)).toHaveText(/^http:\/\//);
 
         const secret = (await row.getByLabel(`${name} 웹훅 비밀`).textContent()) ?? "";
         const url = (await row.getByLabel(`${name} 웹훅 주소`).textContent()) ?? "";

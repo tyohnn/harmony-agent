@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
-import { Button } from "@os-playground/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 
 import type { ChannelView } from "@/app/(app)/_lib/loadChannel";
@@ -46,5 +45,9 @@ export function ProjectDrivePanel({ projectId, view }: { readonly projectId: str
 /** 드라이브 탭 머리의 도구. 같은 공간을 드라이브 화면에서 크게 연다 */
 export function ProjectDriveLink({ projectId }: { readonly projectId: string })
 {
-    return <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={paths.driveSpace({ kind: "project", projectId })} />}>드라이브에서 보기</Button>;
+    return (
+        <Link href={paths.driveSpace({ kind: "project", projectId })} className="rounded-md px-2 py-1 text-[length:var(--ui-text-sm)] text-muted-foreground hover:bg-muted hover:text-foreground">
+            드라이브에서 보기
+        </Link>
+    );
 }

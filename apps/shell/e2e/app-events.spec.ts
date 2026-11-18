@@ -76,8 +76,12 @@ test.describe("앱 이벤트", () =>
 
         await expect(item).toContainText("todo-events · card.added");
         await expect(toggle).not.toBeChecked();
-        await toggle.click();
-        await expect(toggle).toBeChecked();
+        // ⚠ 「설정」 탭은 서버가 그려 오므로 화면이 깨어나기 전에 누르면 놓친다. 켜질 때까지 다시 누른다
+        await expect(async () =>
+        {
+            await toggle.click();
+            await expect(toggle).toBeChecked({ timeout: 2000 });
+        }).toPass();
         await expect(item.getByText("구독 중", { exact: true })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("app-events.png") });
 
