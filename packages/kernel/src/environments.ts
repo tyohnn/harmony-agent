@@ -9,7 +9,9 @@ import {
     sealSecrets,
     secretHostUsable,
     secretIssues,
+    sameJson,
     secretsChanged,
+    specOf,
     validHost,
     type Environment,
     type EnvironmentDraft,
@@ -21,7 +23,7 @@ import {
 import { openVault } from "./app-auth/credentials";
 import { type KernelConfig } from "./config";
 import { isManagedDeployment } from "./managed";
-import { controlsDeployment } from "./project-control";
+import { controlsDeployment, controlsDeployments } from "./project-control";
 import { seal, unseal } from "./vault";
 
 /**
@@ -81,7 +83,8 @@ export type EnvironmentWrite =
     | { readonly kind: "saved"; readonly environment: Environment }
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> }
     | { readonly kind: "sealed_unavailable" }
-    | { readonly kind: "secrets_forbidden" };
+    | { readonly kind: "secrets_forbidden" }
+    | { readonly kind: "view-only" };
 
 /** 호출한 사람이 이 환경의 비밀을 바꿀 수 있는지. 조직의 소유자와 만든 사람이다(`canEditSecrets`) */
 export const secretsEditable = (environment: Pick<Environment, "createdBy">, config: KernelConfig): boolean =>
@@ -177,6 +180,9 @@ export const createEnvironment = async (draft: EnvironmentDraft, config: KernelC
  *
  * ⚠ 버전이 없어서 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 화면이 알린다.
  * ⚠ 호스팅을 다른 값으로 보내면 `hosting_locked` 로 거절한다. 메타데이터는 받은 것으로 통째로 바꾼다(비우면 삭제한다).
+ * ⚠ **이 환경을 가리키는 배포 가운데 하나라도 다른 사람이 만든 프로젝트의 코디네이터면 컴퓨터(금고 줄 `app_credentials` 포함)와 설정(네트워크 · 패키지)을
+ *    바꾸지 못한다**(`view-only`, 보안 리뷰 2026-11-18). 그 배포의 턴은 만든 사람의 연결로 돌아서, 바꾸면 남이 그 턴이 싣는 금고 줄과 나가는 길을 정한다.
+ *    이름 · 설명 · 메타데이터는 턴이 실행되는 모습을 바꾸지 않아 막지 않는다. 두 사람의 프로젝트가 함께 가리키는 환경은 누구도 바꾸지 못하니 배포를 나눈다.
  */
 export const updateEnvironment = async (id: string, draft: EnvironmentDraft, config: KernelConfig, now: Date = new Date()): Promise<EnvironmentWrite | "archived" | undefined> =>
 {
@@ -194,6 +200,11 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
     if (current !== undefined && clean.hosting !== undefined && clean.hosting !== current.hosting)
     {
         return { kind: "invalid", issues: [{ kind: "hosting_locked", at: "hosting" }] };
+    }
+
+    if (current !== undefined && !sameJson(specOf(current), specOf(clean)) && !await controlsDeployments((await environmentDeployments(current, config)).map((deployment) => deployment.id), config))
+    {
+        return { kind: "view-only" };
     }
 
     const existing = current === undefined ? emptySecrets() : ((await config.store.environmentSecrets(config.tenantId, id)) ?? emptySecrets());

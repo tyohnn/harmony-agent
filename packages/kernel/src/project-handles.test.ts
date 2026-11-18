@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, type ChannelScope, type Principal, type SpaceScope } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft, type ChannelScope, type Principal, type SpaceScope } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { deleteSession, renameSession, setSessionFlags } from "./catalog";
@@ -16,7 +16,7 @@ import { addTeamMember } from "./teams";
 import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
-import { defaultEnvironmentOf, setDeploymentEnvironment } from "./environments";
+import { createEnvironment, defaultEnvironmentOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
 import { archiveAgent, createAgent, getAgent, updateAgent } from "./instances";
 import { controlsAgent, controlsDeployment } from "./project-control";
 import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
@@ -241,5 +241,26 @@ describe("프로젝트의 나머지 손잡이", () =>
         // 만든 사람은 관문을 지난다
         expect(await controlsAgent(agentId, me)).toBe(true);
         expect(await updateAgent(agentId, { ...(before?.config ?? blankConfig("코디네이터")), system: "꼼꼼히 조사해요." }, undefined, me)).toMatchObject({ version: (before?.version ?? 0) + 1 });
+    });
+
+    it("두 사람: 다른 사람이 만든 프로젝트의 코디네이터가 가리키는 환경은 만든 사람만 컴퓨터와 설정을 바꾼다 — 바꾸면 그 사람의 턴이 다른 금고 줄 · 네트워크로 돈다(보안 리뷰 2026-11-18)", async () =>
+    {
+        const projectId = channel.kind === "project" ? channel.projectId : "";
+        const coordinator = (await me.store.getProject(me.tenantId, projectId))?.coordinator.instanceId ?? "";
+        const draft = { ...blankEnvironmentDraft(), name: "캠페인 환경" };
+        const created = await createEnvironment(draft, me);
+        const environmentId = created.kind === "saved" ? created.environment.id : "";
+
+        expect(await setDeploymentEnvironment(coordinator, environmentId, me)).toMatchObject({ environmentId });
+
+        expect(await updateEnvironment(environmentId, { ...draft, computer: { ...draft.computer, app_credentials: { type: "all" } } }, colleague)).toEqual({ kind: "view-only" });
+        expect(await updateEnvironment(environmentId, { ...draft, config: { type: "cloud", networking: { type: "unrestricted" } } }, colleague)).toEqual({ kind: "view-only" });
+        expect((await me.store.getEnvironment(me.tenantId, environmentId))?.computer.app_credentials).toEqual({ type: "listed", app_ids: [] });
+
+        // 컴퓨터와 설정을 그대로 두면 이름은 바꾼다. 턴이 실행되는 모습이 바뀌지 않는다
+        expect(await updateEnvironment(environmentId, { ...draft, name: "가을 캠페인 환경" }, colleague)).toMatchObject({ kind: "saved", environment: { name: "가을 캠페인 환경" } });
+
+        // 만든 사람은 바꾼다
+        expect(await updateEnvironment(environmentId, { ...draft, computer: { ...draft.computer, app_credentials: { type: "all" } } }, me)).toMatchObject({ kind: "saved", environment: { computer: { app_credentials: { type: "all" } } } });
     });
 });
