@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { GET as purposeGet } from "@/app/api/channels/[kind]/[id]/purpose/route";
+import { GET as rulesGet } from "@/app/api/projects/[id]/rules/route";
 import { GET as togglesGet } from "@/app/api/channels/[kind]/[id]/toggles/route";
 import { GET as connectionsGet } from "@/app/api/connections/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
@@ -9,7 +10,7 @@ import { ConnectionListing } from "@/components/apps/connectionRows";
 import { InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
-import { ChannelPurpose } from "@/lib/teamsApi";
+import { ChannelPurpose, ProjectRules } from "@/lib/teamsApi";
 import { TeamTemplateView } from "@/lib/templatesApi";
 import { ChannelToggles } from "@/lib/toggles";
 import { choiceFrom, type Params } from "@/lib/urlState";
@@ -46,7 +47,7 @@ export interface ProjectDialogs
 {
     /** 참여자 창이 열렸으면 초대할 수 있는 배포 */
     readonly people?: ReadonlyArray<InstanceChoice>;
-    readonly settings?: { readonly purpose: ChannelPurpose | undefined };
+    readonly settings?: { readonly purpose: ChannelPurpose | undefined; readonly rules: ProjectRules | undefined };
     readonly connections?: { readonly toggles: ChannelToggles | undefined; readonly listed: Sent<ConnectionListing> };
 }
 
@@ -85,15 +86,16 @@ export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamD
 
 export const loadProjectDialogs = async (id: string, search: Params): Promise<ProjectDialogs> =>
 {
-    const [people, settings, listed] = await Promise.all([
+    const [people, settings, rules, listed] = await Promise.all([
         search.get("people") === null ? undefined : deployments(),
         search.get("settings") === null ? undefined : purpose("project", id),
+        search.get("settings") === null ? undefined : readRoute(ProjectRules, rulesGet, paths.projectRulesApi(id), { params: { id } }).then((sent) => valueOf(sent)),
         search.get("connections") === null ? undefined : Promise.all([toggles("project", id), connections(`project:${id}`)]),
     ]);
 
     return {
         ...(people === undefined ? {} : { people }),
-        ...(search.get("settings") === null ? {} : { settings: { purpose: settings } }),
+        ...(search.get("settings") === null ? {} : { settings: { purpose: settings, rules } }),
         ...(listed === undefined ? {} : { connections: { toggles: listed[0], listed: listed[1] } }),
     };
 };
