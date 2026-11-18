@@ -131,6 +131,8 @@ export { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare, ty
 export { publicShare, publishShare, setSharePolicy, sharePolicy, unpublishShare, type PublishedShare, type SharePolicyView } from "./widget-share-links";
 export type { CommentFailure, CommentOutcome, ThreadListQuery } from "./widget-comments";
 export { changeToolPermissions, toolPermissionsOf, toolPermissionsOfTenant } from "./tool-permissions";
+export { appCatalog, deploymentToolsView, setDeploymentToolPermissions } from "./deployment-tools";
+export type { AppCatalogRow, CatalogTool, DeploymentToolsResult, DeploymentToolsView } from "./deployment-tools";
 export type { ToolPermissionResult, ToolPolicies } from "./tool-permissions";
 export { appCalls, appConsent, appGrantOf, auditWidgetTool, grantedPermissions, grantedPermissionsOf, installWithConsent, setAppGrant, withGrants } from "./app-consent";
 export type { AppConsent, ConsentInstall } from "./app-consent";
