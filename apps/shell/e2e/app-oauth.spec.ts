@@ -94,7 +94,7 @@ test.describe("앱 연결", () =>
 {
     test.describe.configure({ mode: "serial" });
 
-    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결한 뒤 호출하면 테이프의 화면이 서고 화면의 도구가 토큰으로 호출되며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이고 비공개 프로젝트는 채널 메뉴에서 연결하며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
+    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결한 뒤 호출하면 테이프의 화면이 서고 화면의 도구가 토큰으로 호출되며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이고 비공개 프로젝트는 프로젝트 화면의 「앱」 탭에서 연결하며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
     {
         expect((await request.post("/api/apps", { data: SECURE })).status()).toBe(201);
         await request.delete("/api/apps/sample-todo/oauth");
