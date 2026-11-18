@@ -5,9 +5,8 @@ import type { SpaceScope } from "@os-playground/agents";
 import { ensureTenant, localConfig } from "./config";
 import { driveFileHistory, listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
-import { openProject } from "./projects";
 import { addTeamMember, createTeam, removeTeamMember, setTeamLead } from "./teams";
-import { hireInLedger, sessionInLedger } from "./testing/fixtures";
+import { hireInLedger, projectMadeBy, sessionInLedger } from "./testing/fixtures";
 
 /**
  * 드라이브 파일의 공유(`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`). 판정은 도메인의
@@ -49,11 +48,12 @@ beforeAll(async () =>
     await addTeamMember(planning, { type: "instance", instanceId: cast.planner }, config);
     await setTeamLead(planning, cast.planner, config);
 
-    const opened = await openProject({ name: "캠페인", teamIds: [design], originTeamId: planning, visibility: "private" }, config);
+    // ⚠ 민지가 캠페인을 만든다. 프로젝트 공간과 그 공간에 고치기로 공유받은 파일에 쓰는 사람은 만든 사람 하나다(2026-11-18)
+    const campaign = await projectMadeBy(people.minji, { name: "캠페인", teamIds: [planning, design], coordinator: cast.planner, visibility: "private" }, config);
 
     spaces.design = { kind: "team", teamId: design };
     spaces.planning = { kind: "team", teamId: planning };
-    spaces.campaign = { kind: "project", projectId: opened.kind === "opened" ? opened.project.id : "" };
+    spaces.campaign = { kind: "project", projectId: campaign };
 
     await writeDriveFile(spaces.design, { path: DRAFT, content: "첫 시안", baseVersion: 0 }, seojun, config);
     await writeDriveFile(spaces.design, { path: "비밀.md", content: "디자인팀만", baseVersion: 0 }, seojun, config);

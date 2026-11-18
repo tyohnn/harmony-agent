@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { memoryStore, validateTemplate, type Template } from "@os-playground/agents";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
-import { localConfig, type KernelConfig } from "./config";
+import { kernelFor, localConfig, type KernelConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile } from "./drive";
 import { createAgent, hire, updateAgent } from "./instances";
 import { openProject } from "./projects";
@@ -362,7 +362,8 @@ describe("템플릿으로 프로젝트 열기", () =>
 {
     it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 템플릿 파일이 서고, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터(팀장)의 채널 세션이 받는다", async () =>
     {
-        const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, b, NOW);
+        const minji = kernelFor(B, { kind: "person", userId: MINJI, role: "member", name: "민지" }, b);
+        const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, minji, NOW);
         const project = opened.kind === "opened" ? opened.project : undefined;
         const scope = { kind: "project", projectId: project?.id ?? "" } as const;
         const lead = (await b.store.getTeam(B, teamB()))?.leadInstanceId;
@@ -391,12 +392,13 @@ describe("템플릿으로 프로젝트 열기", () =>
         expect(analyst?.schedule).toEqual({ type: "cron", expression: "0 17 * * 5", timezone: "Asia/Seoul" });
     });
 
-    it("템플릿 없이 만든 팀은 템플릿으로 프로젝트를 열지 않고, 그 프로젝트 공간에 쓰지 못하는 사람은 열지 못한다", async () =>
+    it("템플릿 없이 만든 팀은 템플릿으로 프로젝트를 열지 않고, 그 팀의 공간에 쓰지 못하는 사람과 호출한 사람이 아닌 사람의 이름으로는 열지 못한다", async () =>
     {
         const projects = (await b.store.listProjects(B)).length;
 
         expect(await openProjectFromTemplate(world.authorTeam, "겨울 캠페인", A_OWNER, a, NOW)).toEqual({ kind: "no_template" });
-        expect(await openProjectFromTemplate(teamB(), "몰래 연 프로젝트", SEOJUN, b, NOW)).toEqual({ kind: "denied" });
+        expect(await openProjectFromTemplate(teamB(), "몰래 연 프로젝트", SEOJUN, kernelFor(B, { kind: "person", userId: SEOJUN, role: "member", name: "서준" }, b), NOW)).toEqual({ kind: "denied" });
+        expect(await openProjectFromTemplate(teamB(), "남의 이름으로 연 프로젝트", MINJI, b, NOW)).toEqual({ kind: "denied" });
         expect(await openProjectFromTemplate(crypto.randomUUID(), "유령", B_OWNER, b, NOW)).toEqual({ kind: "unknown_team" });
         expect((await b.store.listProjects(B)).length).toBe(projects);
     });

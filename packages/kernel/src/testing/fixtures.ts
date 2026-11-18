@@ -71,3 +71,34 @@ export const projectInLedger = async (
 
     return opened.project;
 };
+
+/**
+ * 그 사람이 만든 프로젝트를 DB 에 바로 세운다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나라(2026-11-18), 공유받은 프로젝트의 사람이 고치는 장면은 그 사람이
+ * 만든 프로젝트여야 한다. 그런데 `openProject` 는 여는 사람이 볼 수 있는 팀만 받아서, 만든 사람이 볼 수 없는 비공개 팀(공유하는 쪽)이 함께하는 프로젝트를
+ * 열지 못한다. 그 장면의 받침이다. 참여한 팀의 맨 앞이 연 팀이다.
+ */
+export const projectMadeBy = async (
+    maker: string,
+    spec: { readonly name: string; readonly teamIds: ReadonlyArray<string>; readonly coordinator: string; readonly visibility?: ChannelVisibility },
+    config: KernelConfig,
+): Promise<string> =>
+{
+    const id = randomUUID();
+    const now = new Date().toISOString();
+
+    await config.store.createProject(config.tenantId, {
+        id,
+        name: spec.name,
+        createdAt: now,
+        createdBy: maker,
+        pinned: true,
+        teamIds: spec.teamIds,
+        ...(spec.teamIds[0] === undefined ? {} : { originTeamId: spec.teamIds[0] }),
+        coordinator: { type: "instance", instanceId: spec.coordinator },
+        visibility: spec.visibility ?? "public",
+        purpose: "",
+    });
+    await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: id }, createdAt: now });
+
+    return id;
+};

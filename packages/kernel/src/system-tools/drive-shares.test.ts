@@ -5,9 +5,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ensureTenant, localConfig } from "../config";
 import { spaceToWiden, writeDriveFile } from "../drive";
 import { shareDriveFile } from "../drive-shares";
-import { openProject } from "../projects";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { hireInLedger, projectInLedger } from "../testing/fixtures";
+import { hireInLedger, projectInLedger, projectMadeBy } from "../testing/fixtures";
 import { DRIVE_TOOLS, WIDER_SPACE } from "./drive";
 import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
 
@@ -76,10 +75,11 @@ beforeAll(async () =>
     await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
     await setTeamLead(planning, ids.planner, config);
 
-    const campaign = await openProject({ name: "캠페인", teamIds: [ids.design], originTeamId: planning, visibility: "private" }, config);
+    // ⚠ 민지가 캠페인을 만든다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나다(2026-11-18)
+    const campaign = await projectMadeBy(people.minji, { name: "캠페인", teamIds: [planning, ids.design], coordinator: ids.planner, visibility: "private" }, config);
     const square = await projectInLedger("마당", config);
 
-    ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
+    ids.campaign = campaign;
     ids.square = square.id;
     await config.store.inviteToProject(config.tenantId, ids.square, { type: "instance", instanceId: ids.planner }, "2026-11-06T00:00:00.000Z");
 

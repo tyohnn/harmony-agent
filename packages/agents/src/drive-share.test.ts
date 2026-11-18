@@ -11,6 +11,7 @@ import type { Audience } from "./visibility";
  *
  * 기획팀(비공개)은 민지와 기획봇, 디자인팀(비공개)은 서준과 그림이다. 두 팀이 비공개 프로젝트 「캠페인」을 함께 하고, 하린은 법무봇만 있는
  * 법무팀이 연 비공개 프로젝트 「다른 일」에만 초대받았다. 「공개 마당」은 기획팀이 연 공개 프로젝트다. 코디네이터는 각 프로젝트를 연 팀의 배포다.
+ * 「캠페인」과 「공개 마당」은 민지가 만들어, 두 프로젝트 공간에 쓰는 사람은 민지 하나다(2026-11-18).
  * 주환은 조직의 소유자다.
  */
 const at = "2026-11-06T00:00:00.000Z";
@@ -38,9 +39,9 @@ const roster: Roster = {
     instanceIds: ["기획봇", "그림", "법무봇"],
     teams: [team("planning", [user("민지"), agent("기획봇")]), team("design", [user("서준"), agent("그림")]), team("legal", [agent("법무봇")])],
     projects: [
-        { id: "campaign", createdBy: "u-maker", teamIds: ["planning", "design"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "private" },
+        { id: "campaign", createdBy: "민지", teamIds: ["planning", "design"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "private" },
         { id: "other", createdBy: "u-maker", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
-        { id: "square", createdBy: "u-maker", teamIds: ["planning"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "public" },
+        { id: "square", createdBy: "민지", teamIds: ["planning"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "public" },
     ],
 };
 

@@ -39,7 +39,7 @@ const roster: Roster = {
         team("legal", [agent("법무봇")], "법무봇"),
     ],
     projects: [
-        { id: "campaign", createdBy: "u-maker", teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("마케팅팀장"), invitees: [{ ...agent("조사"), invitedAt: at }] },
+        { id: "campaign", createdBy: "민지", teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("마케팅팀장"), invitees: [{ ...agent("조사"), invitedAt: at }] },
         { id: "merger", createdBy: "u-maker", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
     ],
 };
@@ -66,11 +66,15 @@ describe("드라이브 공간의 판정", () =>
         }
     });
 
-    it("조직의 소유자는 팀에 들지 않아도 모든 공간을 읽고 쓴다. 조직의 데이터를 책임지는 사람이다", () =>
+    it("조직의 소유자는 팀에 들지 않아도 모든 공간을 읽고, 남이 만든 프로젝트의 공간 밖에는 모두 쓴다. 조직의 데이터를 책임지는 사람이다", () =>
     {
         for (const space of [org, marketingSpace, researchSpace, campaignSpace, mergerSpace])
         {
             expect(canRead(roster, user("주환"), space)).toBe(true);
+        }
+
+        for (const space of [org, marketingSpace, researchSpace])
+        {
             expect(canWrite(roster, user("주환"), space)).toBe(true);
         }
     });
@@ -104,15 +108,30 @@ describe("드라이브 공간의 판정", () =>
         expect(canWrite(roster, agent("조사"), marketingSpace)).toBe(false);
     });
 
-    it("프로젝트 공간은 참여한 모든 팀의 팀원이 읽고 쓴다. 연 팀만의 것이 아니다", () =>
+    it("프로젝트 공간은 참여한 모든 팀의 팀원이 읽고, 참여한 팀의 에이전트는 모두 쓴다. 연 팀만의 것이 아니다", () =>
     {
         for (const actor of [user("민지"), agent("카피"), user("서준"), agent("그림")])
         {
             expect(canRead(roster, actor, campaignSpace)).toBe(true);
-            expect(canWrite(roster, actor, campaignSpace)).toBe(true);
         }
 
-        expect(canWrite(roster, user("하린"), campaignSpace)).toBe(false);
+        expect(canWrite(roster, agent("카피"), campaignSpace)).toBe(true);
+        expect(canWrite(roster, agent("그림"), campaignSpace)).toBe(true);
+    });
+
+    it("프로젝트 공간에는 만든 사람만 쓰고 다른 조직원은 읽기만 한다. 소유자 · 참여한 팀의 사람 · 초대받은 사람도 같다", () =>
+    {
+        expect(canWrite(roster, user("민지"), campaignSpace)).toBe(true);
+
+        for (const person of [user("주환"), user("서준"), user("하린")])
+        {
+            expect(canRead(roster, person, campaignSpace)).toBe(true);
+            expect(canWrite(roster, person, campaignSpace)).toBe(false);
+        }
+
+        // 비공개 프로젝트에 초대받은 사람도 읽기만 한다
+        expect(canRead(roster, user("하린"), mergerSpace)).toBe(true);
+        expect(canWrite(roster, user("하린"), mergerSpace)).toBe(false);
     });
 
     it("프로젝트에 따로 초대한 이는 그 프로젝트 공간을 읽고 쓰지만, 자기 팀이 참여하지 않았으면 다른 프로젝트는 읽지 못한다", () =>
@@ -128,9 +147,9 @@ describe("드라이브 공간의 판정", () =>
         expect(canWrite(outsider, agent("그림"), campaignSpace)).toBe(true);
     });
 
-    it("비공개 프로젝트의 공간은 참여한 팀 밖에서는 소유자와 초대한 이만 읽고 쓴다", () =>
+    it("비공개 프로젝트의 공간은 참여한 팀 밖에서는 소유자와 초대한 이만 읽는다", () =>
     {
-        expect(canWrite(roster, user("하린"), mergerSpace)).toBe(true);
+        expect(canRead(roster, user("하린"), mergerSpace)).toBe(true);
         expect(canRead(roster, user("민지"), mergerSpace)).toBe(false);
     });
 
