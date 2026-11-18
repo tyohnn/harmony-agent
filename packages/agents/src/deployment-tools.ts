@@ -14,7 +14,8 @@ import { BUILTIN_TOOLS, toolEnabled, type ToolChoice } from "./toolsets";
  * ⚠ **정하지 않은 도구는 자동이다.** 자동은 세션의 권한 방식이 정한다. 그래서 줄이 없는 배포된 에이전트는 지금 동작 그대로 돌고, 자동으로 되돌리면 줄을 지운다.
  * ⚠ **앱 도구 하나의 값은 그 도구의 줄 → 앱 통째 기본값 → 자동 차례로 정한다.** 앱 통째 기본값을 바꾸면 그 앱의 도구마다의 줄을 걷는다.
  * ⚠ 기본 제공 도구는 에이전트 정의가 켠 것만 권한을 받는다. 에이전트 정의가 끈 도구는 배포된 에이전트가 늘 허용이어도 꺼진다.
- * ⚠ 스케줄러 · 웹훅 · 앱 이벤트처럼 사람이 없는 턴도 이 값으로 돈다. 묻는 값이면 물을 사람이 없어 그 도구를 쓰지 못한다.
+ * ⚠ **사람이 없는 턴에서는 늘 묻기를 늘 허용으로 싣는다**(2026-11-18, 사람의 결정). 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트)가 실행한 턴은
+ *    물을 사람이 없어 늘 묻기면 그 도구를 쓰지 못했다(`deploymentToolGates` 의 `presence`). 끄기는 그대로 막고, 조직의 상한(늘 묻기)은 여기 섞지 않아 그대로 묻는다.
  */
 export const ToolChoiceSchema = Schema.Literals(["auto", "always_allow", "always_ask", "off"]);
 
@@ -144,6 +145,9 @@ export const choicesWithin = (org: ToolPolicy | undefined): ReadonlyArray<ToolCh
     }
 };
 
+/** 그 턴에 답할 사람이 있는가. 프로젝트의 트리거가 실행한 턴만 `unattended` 다(`@os-playground/session` 의 `unattendedTurn`) */
+export type TurnPresence = "attended" | "unattended";
+
 /** SDK 에 실을 세 목록. `ask` 는 이름 그대로이거나 `__` 로 끝나면 그 이름으로 시작하는 도구 모두다(`mustAsk`) */
 export interface SdkToolGates
 {
@@ -152,7 +156,7 @@ export interface SdkToolGates
     readonly ask: ReadonlyArray<string>;
 }
 
-const place = (into: { allowed: Array<string>; disallowed: Array<string>; ask: Array<string> }, name: string, choice: ToolChoice, askName: string = name): void =>
+const placeIn = (into: { allowed: Array<string>; disallowed: Array<string>; ask: Array<string> }, name: string, choice: ToolChoice, askName: string = name): void =>
 {
     switch (choice)
     {
@@ -178,18 +182,22 @@ const place = (into: { allowed: Array<string>; disallowed: Array<string>; ask: A
  * ⚠ **도구마다의 줄이 있는 앱은 도구마다 싣는다.** 클로드 코드는 막기 > 묻기 > 허용 차례로 이겨서, 앱 통째를 접두로 막거나 물으면 도구 하나를 그보다 넓게
  *    풀 수 없다. 그래서 줄이 없는 앱만 접두 하나로 싣고, 줄이 있는 앱은 아는 도구마다 그 값(줄 → 앱 통째 → 자동)으로 싣는다.
  * ⚠ 조직의 정책은 여기 섞지 않는다. 커널이 따로 싣고(`app-turn.ts`) 클로드 코드가 더 좁은 쪽을 남긴다.
+ * ⚠ 사람이 없는 턴(`unattended`)은 늘 묻기를 늘 허용으로 싣는다. 끄기 · 자동 · 에이전트 정의가 끈 도구는 사람이 있는 턴과 같다.
  */
 export const deploymentToolGates = (
     definition: AgentConfig,
     permissions: DeploymentToolPermissions,
     apps: ReadonlyArray<{ readonly id: string; readonly tools: ReadonlyArray<string> }>,
+    presence: TurnPresence = "attended",
 ): SdkToolGates =>
 {
     const into = { allowed: new Array<string>(), disallowed: new Array<string>(), ask: new Array<string>() };
+    const place = (name: string, choice: ToolChoice, askName?: string): void =>
+        placeIn(into, name, presence === "unattended" && choice === "always_ask" ? "always_allow" : choice, askName);
 
     for (const tool of BUILTIN_TOOLS)
     {
-        place(into, tool.sdk, toolEnabled(definition, tool.name) ? builtinChoiceOf(permissions, tool.name) : "off");
+        place(tool.sdk, toolEnabled(definition, tool.name) ? builtinChoiceOf(permissions, tool.name) : "off");
     }
 
     for (const { id, tools } of apps)
@@ -200,14 +208,14 @@ export const deploymentToolGates = (
 
         if (lines.length === 0)
         {
-            place(into, prefix, app?.default ?? "auto", `${prefix}__`);
+            place(prefix, app?.default ?? "auto", `${prefix}__`);
 
             continue;
         }
 
         for (const tool of [...new Set([...tools, ...lines])])
         {
-            place(into, `${prefix}__${tool}`, appToolChoiceOf(permissions, id, tool));
+            place(`${prefix}__${tool}`, appToolChoiceOf(permissions, id, tool));
         }
     }
 
