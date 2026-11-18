@@ -1,9 +1,10 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { AgentConfig } from "@os-playground/agents";
+import { AgentConfig, partsIssue } from "@os-playground/agents";
 import { agentVersions, getAgent, listInstances, updateAgent } from "@os-playground/kernel";
 
+import { partsIssueText } from "@/lib/definitionParts";
 import { MANAGED_DEPLOYMENT, MANAGED_MARK } from "@/lib/deployments";
 
 import { asPerson } from "../../_lib/kernel";
@@ -13,6 +14,7 @@ import { asPerson } from "../../_lib/kernel";
  *
  * ⚠ 고칠 때 `version` 을 주면 지금 버전과 다를 때 409 로 거절한다(누가 먼저 고쳤다). 바뀐 것이 없으면 지금 버전을 그대로 준다.
  * ⚠ 하모니의 정의는 409, 관리 표시(`metadata` 의 `os.managed`)를 붙이면 400 이다(2026-11-08).
+ * ⚠ 규칙의 상한 · 트리거 본의 cron · 시간대 · 깨울 말이 맞지 않으면 400 이다(도메인의 `partsIssue`, 2026-11-18).
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -42,6 +44,13 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
     if (Option.isNone(body) || body.value.config.name.trim() === "")
     {
         return Response.json({ error: "정의의 형식이 맞지 않아요." }, { status: 400 });
+    }
+
+    const issue = partsIssue(body.value.config);
+
+    if (issue !== undefined)
+    {
+        return Response.json({ error: partsIssueText(issue) }, { status: 400 });
     }
 
     const updated = await updateAgent((await params).id, { ...body.value.config, name: body.value.config.name.trim() }, body.value.version, kernel);

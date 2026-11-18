@@ -1,9 +1,10 @@
 import { connection } from "next/server";
 import { Option } from "effect";
 
-import { decodeAgentConfig, definitionChange } from "@os-playground/agents";
+import { decodeAgentConfig, definitionChange, partsIssue } from "@os-playground/agents";
 import { createAgent, listAgents, listInstances } from "@os-playground/kernel";
 
+import { partsIssueText } from "@/lib/definitionParts";
 import { MANAGED_MARK } from "@/lib/deployments";
 
 import { asPerson } from "../_lib/kernel";
@@ -30,6 +31,13 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
     if (Option.isNone(body) || body.value.name.trim() === "")
     {
         return Response.json({ error: "정의의 형식이 맞지 않아요. 이름과 모델은 꼭 있어야 해요." }, { status: 400 });
+    }
+
+    const issue = partsIssue(body.value);
+
+    if (issue !== undefined)
+    {
+        return Response.json({ error: partsIssueText(issue) }, { status: 400 });
     }
 
     if (definitionChange(undefined, body.value) === "forged")
