@@ -365,9 +365,9 @@ describe("앱 열기 딥링크", () =>
     });
 });
 
-describe("스토어 앱의 로고", () =>
+describe("스토어 앱의 로고와 인증", () =>
 {
-    it("묶음의 로고는 버전에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고, 창구는 지금 버전의 바이트를 낸다", async () =>
+    it("묶음의 로고는 버전에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고 창구는 지금 버전의 바이트를 내며, 인증은 이은 커넥터의 마지막 스캔이 읽은 것이다", async () =>
     {
         const dev = await developer(tenant);
         const customer = person("고객", other);
@@ -386,6 +386,12 @@ describe("스토어 앱의 로고", () =>
 
         await installListing(dev.appId, undefined, customer);
         expect((await appLogos(customer))[dev.appId]).toEqual(row?.logo);
+        expect(row?.auth).toBe("none");
+
+        const connectorId = (await dev.config.store.getVersion(row?.listing.versionId ?? ""))?.connectorId ?? "";
+
+        await dev.config.store.addConnectorScan({ connectorId, at: new Date(Date.now() + 60_000).toISOString(), reachable: true, auth: "oauth", listed: false, tools: [], events: false, issues: [] });
+        expect((await storeApp(dev.appId, customer))?.auth).toBe("oauth");
         await uninstallApp(dev.appId, customer);
     });
 });
