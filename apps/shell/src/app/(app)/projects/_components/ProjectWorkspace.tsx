@@ -7,7 +7,7 @@ import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { MoreHorizontal } from "@os-playground/ui/icons";
+import { Folder, MoreHorizontal } from "@os-playground/ui/icons";
 
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { ChannelMark } from "@/components/channel/ChannelMark";
@@ -16,6 +16,7 @@ import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { CoordinatorIdle, CoordinatorSession } from "@/components/project/CoordinatorPane";
 import { ProjectSessionOpen, ProjectSessionTitle, ProjectSessionView } from "@/components/project/ProjectSessionView";
 import { ProjectAgentsPanel } from "@/components/project/ProjectAgentsPanel";
+import { ProjectDriveLink, ProjectDrivePanel } from "@/components/project/ProjectDrivePanel";
 import { ProjectSessionsPanel } from "@/components/project/ProjectSessionsPanel";
 import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { InstanceChoice } from "@/lib/agentsApi";
@@ -23,6 +24,7 @@ import type { ChannelFeed } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import { projectAgents } from "@/lib/projectAgents";
 import { projectSessionGroups } from "@/lib/projectSessions";
+import { tabChange, type ProjectTab } from "@/lib/projectTabs";
 import type { Staffing } from "@/lib/teamsApi";
 
 import { pinProjectAction } from "../../_lib/channelActions";
@@ -33,8 +35,9 @@ import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs, type DialogHandle
 
 /**
  * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 「세션」 탭이다. 디자인 캔버스 「우리 조합」의
- * A 프레임 모양이다. 오른쪽 탭은 「세션」과 「에이전트」이고, 드라이브 · 앱 · 설정 탭은 다음 차례다. 그동안 계획 · 메모리 · 「파일 및 링크」는 ⋯ 메뉴의
+ * A 프레임 모양이다. 오른쪽 탭은 머리 툴바에 「세션 · 에이전트 · 드라이브」 순서로 선다(`lib/projectTabs.ts`). 계획은 ⋯ 메뉴의
  * 「채널로 보기」(`?view=channel`)가 연다.
+ * ⚠ 탭은 화면의 상태다. 서버가 따로 읽을 것이 있는 탭만 주소(`?tab=`)에 두고, 주소가 파일을 가리키면(`?file=`) 「드라이브」로 연다(`initialTab`).
  * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
  *   프로젝트에 사람이 들어오는 길은 걷을 것이라 머리에 참여자 배지를 두지 않는다.
  *
@@ -42,18 +45,16 @@ import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs, type DialogHandle
  *   열고 닫힘은 화면의 상태가 정하고, 주소는 서버를 다시 부르지 않고 따라 바꾼다(`useUrlParams` 의 `load: false`).
  * ⚠ 바뀌었다는 신호는 채널 화면과 같은 길(`useChannelLive`)이다. 스레드가 서거나 상태가 바뀌면 서버가 다시 그려 묶음이 따라온다.
  */
-type Tab = "sessions" | "agents";
-
 function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dialogs }: {
     readonly id: string;
     readonly feed: ChannelFeed;
     readonly header: ProjectHeader | undefined;
     /** 오른쪽에 연 탭. 닫았으면 없다 */
-    readonly tab: Tab | undefined;
+    readonly tab: ProjectTab | undefined;
     readonly waiting: number;
     readonly total: number;
     readonly agentCount: number;
-    readonly onTab: (tab: Tab) => void;
+    readonly onTab: (tab: ProjectTab) => void;
     readonly dialogs: DialogHandle;
 })
 {
@@ -75,6 +76,9 @@ function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dial
                 <Button variant="ghost" size="sm" aria-pressed={tab === "agents"} className="aria-pressed:bg-secondary" onClick={() => onTab("agents")}>
                     에이전트 <span className="font-semibold tabular-nums">{agentCount}</span>
                 </Button>
+                <Button variant="ghost" size="sm" aria-label="드라이브" title="드라이브" aria-pressed={tab === "drive"} className="aria-pressed:bg-secondary" onClick={() => onTab("drive")}>
+                    <Folder aria-hidden /><span className="hidden xl:inline">드라이브</span>
+                </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="프로젝트 메뉴" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-56">
@@ -83,7 +87,6 @@ function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dial
                         {header === undefined ? null : <DropdownMenuItem onClick={() => pin(!header.pinned)}>{header.pinned ? "고정 풀기" : "고정하기"}</DropdownMenuItem>}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem render={<Link href={`${paths.project(id)}?view=channel`} />}>채널로 보기</DropdownMenuItem>
-                        <DropdownMenuItem render={<Link href={paths.driveSpace({ kind: "project", projectId: id })} />}>드라이브에서 보기</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
@@ -105,7 +108,7 @@ function Intro({ feed }: { readonly feed: ChannelFeed })
     );
 }
 
-export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs, session }: {
+export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs, session, initial }: {
     readonly id: string;
     readonly view: ChannelView;
     readonly header: ProjectHeader | undefined;
@@ -115,13 +118,15 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     readonly dialogs: DialogValues;
     /** 주소(`?session=`)가 가리키는 오른쪽에 연 세션 */
     readonly session: string | undefined;
+    /** 처음 연 탭. 페이지가 주소로 정한다(`initialTab`) */
+    readonly initial: ProjectTab;
 })
 {
     useChannelLive("project", id, view.digest);
 
     const setParams = useUrlParams();
     const handle = useProjectDialogs(dialogs);
-    const [tab, setTab] = useState<Tab | undefined>("sessions");
+    const [tab, setTab] = useState<ProjectTab | undefined>(initial);
     const [opened, setOpened] = useState<string | undefined>(session);
 
     if (!view.feed.ok)
@@ -146,7 +151,19 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     const sessionsPanel: PanelSpec = shown === undefined
         ? { key: "sessions", title: "세션", body: <ProjectSessionsPanel groups={groups} onOpen={open} /> }
         : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={shown.threadId} done={shown.state === "done"} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} /> };
-    const panel: PanelSpec = tab === "agents" ? { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> } : sessionsPanel;
+    const panels: Partial<Record<ProjectTab, PanelSpec>> = {
+        sessions: sessionsPanel,
+        agents: { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> },
+        drive: { key: "drive", title: "드라이브", tools: <ProjectDriveLink projectId={id} />, body: <ProjectDrivePanel projectId={id} view={view} /> },
+    };
+    /** 탭을 바꾸거나 닫는다. 서버가 읽을 탭이면 주소를 옮겨 그 값을 읽고, 아니면 주소에서 걷기만 한다 */
+    const choose = (next: ProjectTab | undefined): void =>
+    {
+        const change = tabChange(next);
+
+        setTab(next);
+        setParams(change.changes, { load: change.load });
+    };
 
     const head = (
         <Header
@@ -157,7 +174,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
             waiting={groups.waiting.length}
             total={total}
             agentCount={agents.members.length + (agents.coordinator === undefined ? 0 : 1)}
-            onTab={(next) => setTab((current) => (current === next ? undefined : next))}
+            onTab={(next) => choose(tab === next ? undefined : next)}
             dialogs={handle}
         />
     );
@@ -170,7 +187,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs,
     return (
         <>
             <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>
-                <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panel]} onClose={() => setTab(undefined)} />, defaultWidth: 520 })} />
+                <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panels[tab] ?? sessionsPanel]} onClose={() => choose(undefined)} />, defaultWidth: 520 })} />
             </WidgetStage>
             <ProjectDialogs id={id} dialogs={dialogs} staffing={staffing} handle={handle} />
         </>

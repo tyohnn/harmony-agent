@@ -46,10 +46,9 @@ test.describe("드라이브 파일의 공유", () =>
         await expect(shared.getByLabel("파일 내용")).toHaveText("# 첫 시안");
         await expect(shared.getByText(`디자인 ${stamp}에서 공유`)).toBeVisible();
 
-        // 3. 채널의 「파일 및 링크」에도 공유받은 파일이 선다(오른쪽 드라이브 탭이 서기 전까지 「채널로 보기」 화면에 있다)
-        await page.goto(`/projects/${project.id}?view=channel`);
-        await page.getByRole("tab", { name: "파일 및 링크" }).click();
-        await expect(page.getByRole("list", { name: "공유받은 파일" })).toContainText(file);
+        // 3. 프로젝트 화면 오른쪽 「드라이브」 탭에도 공유받은 파일이 선다. 연 파일이 주소에 있으면 그 탭으로 연다
+        await page.goto(`/projects/${project.id}?file=${encodeURIComponent(file)}&from=${encodeURIComponent(`team:${team.id}`)}`);
+        await expect(page.getByRole("region", { name: "드라이브" }).getByRole("list", { name: "공유받은 파일" })).toContainText(file);
 
         // 4. 팀 공간에서 공유를 거두면 프로젝트 공간에서 사라진다
         await page.goto(`/drive/teams/${team.id}`);

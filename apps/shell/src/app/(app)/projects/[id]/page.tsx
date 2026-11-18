@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { openedFrom } from "@/lib/driveOpen";
+import { initialTab } from "@/lib/projectTabs";
 import { paramsOf } from "@/lib/urlState";
 
 import { PageTransition } from "@/components/screen/PageTransition";
@@ -45,5 +46,5 @@ async function ProjectChannel({ params, searchParams }: { readonly params: Promi
 
     return channel
         ? <ProjectScreen key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} />
-        : <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} choices={choices} session={session} />;
+        : <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} dialogs={dialogs} choices={choices} session={session} initial={initialTab(query)} />;
 }
