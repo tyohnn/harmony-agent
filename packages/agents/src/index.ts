@@ -4,6 +4,8 @@ export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, hookMessage, outb
 export type { DeploymentEventType, DeploymentRun, DeploymentStatus, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, StatusAction, StatusChange } from "./deployment";
 export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, sameJson, AppEventTrigger, ScheduleTrigger, TriggerTemplate, updateOutcome, WebhookTrigger } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
+export { expandedBody } from "./definition-body";
+export type { BodyApp, ManagedAgentsBody } from "./definition-body";
 export { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue, withAppChosen } from "./definition-parts";
 export type { DefinitionParts, DroppedApp, PartsIssue, RulesIssue } from "./definition-parts";
 export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY } from "./harmony";
