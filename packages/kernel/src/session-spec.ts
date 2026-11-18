@@ -119,7 +119,7 @@ export const sessionSpec = async (record: Pick<SessionRecord, "instanceId" | "en
  * 세션에 묶인 부름의 설정. 그 세션이 실행되는 설정의 금고 줄만 쓴다. 없는 세션이거나 호출하는 쪽이 볼 수 없는 세션이면 어느 토큰도 쓰지 않는다.
  *
  * ⚠ **호출하는 쪽이 그 세션을 보는지 먼저 판정한다**(12b). 세션 번호만 알면 남의 DM · 비공개 채널의 자격 증명(그 사람의 연결)으로 앱을
- *    호출하게 된다. 화면 · 목록 · 리소스 창구는 `sessionVisible` 로 먼저 거절하고, 이 함수도 닫힌 쪽으로 둔다.
+ *    호출하게 된다. 이 함수도 닫힌 쪽으로 둔다. 사람의 화면 · 목록 · 리소스 창구는 보기에 더해 실행 주체까지 보는 `sessionAppConfig` 를 지난다.
  */
 export const withSessionCredentials = async (sessionId: string, config: KernelConfig): Promise<KernelConfig> =>
 {
@@ -146,6 +146,33 @@ export const sessionVisible = async (sessionId: string, config: KernelConfig): P
     const record = await config.store.getSession(config.tenantId, sessionId);
 
     return record !== undefined && await seesSeat(await seatOf(record, config), config);
+};
+
+export type SessionAppConfig = { readonly ok: true; readonly config: KernelConfig } | { readonly ok: false; readonly reason: "forbidden" | "view-only" };
+
+/**
+ * 사람이 세션에 선 앱 화면으로 앱을 부를 때의 설정(화면의 도구 호출 · 목록 · 화면 프레임). 볼 수 없는 세션이면 `forbidden` 이다.
+ *
+ * ⚠ **그 세션의 실행 주체가 호출한 사람이 아니면 `view-only` 다**(보안 리뷰 2026-11-18). 세션의 앱은 실행 주체의 연결로 불리므로, 프로젝트를 보기만 하는
+ *    조직원이나 남의 DM 을 보는 소유자가 부르면 만든 사람 · DM 을 연 사람의 토큰이 실린다. 보는 것과 그 사람의 연결로 부르는 것은 다르다.
+ * ⚠ 시스템의 길은 그 세션의 턴 자체라 막지 않는다. 실행 주체가 아무도 아니면 어느 줄도 싣지 않으니 막을 것이 없다.
+ */
+export const sessionAppConfig = async (sessionId: string, config: KernelConfig): Promise<SessionAppConfig> =>
+{
+    if (!await sessionVisible(sessionId, config))
+    {
+        return { ok: false, reason: "forbidden" };
+    }
+
+    const scoped = await withSessionCredentials(sessionId, config);
+    const runner = scoped.runner;
+
+    if (config.principal.kind === "person" && runner?.kind === "person" && runner.userId !== config.principal.userId)
+    {
+        return { ok: false, reason: "view-only" };
+    }
+
+    return { ok: true, config: scoped };
 };
 
 /** 배포에 묶인 부름(앱 이벤트 구독)의 설정. 그 배포의 컴퓨터가 뜬 설정의 금고 줄만 쓴다. 없는 배포면 어느 토큰도 쓰지 않는다 */

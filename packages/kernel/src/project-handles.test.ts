@@ -16,6 +16,7 @@ import { addTeamMember } from "./teams";
 import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
+import { callWidgetTool, widgetList } from "./widget-calls";
 
 /**
  * 프로젝트의 나머지 손잡이(2026-11-18, 사람의 결정: 모두 막는다). 말 · 승인 · 댓글처럼 목적 · 계획 · 코디네이터 바꾸기, 프로젝트 공간에 쓰기, 세션의
@@ -76,6 +77,24 @@ beforeAll(async () =>
 });
 
 afterAll(() => temp.cleanup());
+
+/** 동료가 리서처와 연 DM 세션. 소유자인 나도 볼 수 있다 */
+const colleagueDm = async (): Promise<string> =>
+{
+    const at = new Date().toISOString();
+    const id = randomUUID();
+
+    await me.store.createSession({
+        id,
+        tenantId: me.tenantId,
+        header: { kind: "header", version: 1, prompt: "안녕", model: "m", recordedAt: at, sdkVersion: "0", dm: true },
+        createdAt: at,
+        instanceId: researcher,
+        openedBy: COLLEAGUE_USER.id,
+    });
+
+    return id;
+};
 
 describe("프로젝트의 나머지 손잡이", () =>
 {
@@ -141,5 +160,20 @@ describe("프로젝트의 나머지 손잡이", () =>
         expect(await setSessionFlags(sessionId, { archived: true }, me)).toBe(true);
         expect(await deleteSession(sessionId, me)).toBe(true);
         expect(await me.store.getSession(me.tenantId, sessionId)).toBeUndefined();
+    });
+
+    it("세션에 선 앱 화면이 도구를 호출하고 목록을 읽는 일은 그 세션의 실행 주체만 한다 — 프로젝트를 보기만 하는 조직원과 남의 DM 을 보는 소유자가 호출하면 만든 사람 · DM 을 연 사람의 연결이 실린다(보안 리뷰 2026-11-18)", async () =>
+    {
+        const project = await threadSession();
+        const dm = await colleagueDm();
+
+        expect(await callWidgetTool("todo", "show_board", {}, { sessionId: project }, colleague)).toEqual({ ok: false, reason: "view-only" });
+        expect(await widgetList("todo", "tools", colleague, project)).toEqual({ ok: false, reason: "view-only" });
+        expect(await callWidgetTool("todo", "show_board", {}, { sessionId: dm }, me)).toEqual({ ok: false, reason: "view-only" });
+        expect(await widgetList("todo", "tools", me, dm)).toEqual({ ok: false, reason: "view-only" });
+
+        // 실행 주체는 관문을 지난다. 추가한 앱이 없어 그 앱이 없다고 받을 뿐이다
+        expect(await callWidgetTool("todo", "show_board", {}, { sessionId: project }, me)).toEqual({ ok: false, reason: "missing-app" });
+        expect(await widgetList("todo", "tools", colleague, dm)).toEqual({ ok: false, reason: "missing-app" });
     });
 });

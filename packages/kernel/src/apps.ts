@@ -211,7 +211,8 @@ export interface AppToolInfo
     readonly securitySchemes?: unknown;
 }
 
-export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled" | AuthFailure;
+/** `view-only` 는 세션을 보기만 하는 사람이 그 세션의 앱을 부른 것이다. 그 세션의 실행 주체가 아니면 그 사람의 연결로 앱을 부르지 않는다(2026-11-18) */
+export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled" | "view-only" | AuthFailure;
 
 /** 앱 서버를 호출하다 난 오류의 이유. 인증에서 막혔으면 그 이유이고, 그 밖에는 닿지 않은 것이다 */
 export const failureOf = (error: unknown): AppFailure => (error instanceof AppAuthError ? error.reason : "unreachable");

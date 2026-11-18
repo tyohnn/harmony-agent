@@ -85,7 +85,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹화 재생이 같은 이벤트
 | `app-catalog.ts` | 앱 서버의 목록을 여러 쪽까지 읽기(도구 · 리소스 · 리소스 프레임)와, 화면이 호출한 도구의 기다림(진행 없이 60초 · 모두 10분)과 진행 · 멈춤 |
 | `app-calls.ts` | 실물 턴에서 앱 도구 호출의 시작(`app.call`)과 흐르는 넣은 값(`app.input`)을 낸다. 흐름이 없으면 `tool.called` 뒤에 낸다 |
 | `app-files.ts` | 세션의 파일(말에 붙인 것 · 화면이 올린 것). 화면이 올린 파일 두기(`app.file`), 서명한 5분짜리 다운로드하기 주소, 파일 칸을 세션의 파일로 채우기 |
-| `widget-calls.ts` | 화면이 앱 서버에 묻는 일. 도구 호출하기(세션의 키 · `openai/locale` · `openai/userAgent` · 앱마다 다른 가명의 `openai/subject` · `openai/organization` · `openai/session` · 좌표 없는 `openai/userLocation` · 파일 칸)와 목록 읽기. 힌트는 판정에 쓰지 않는다 |
+| `widget-calls.ts` | 화면이 앱 서버에 묻는 일. 세션에 선 화면이면 그 세션의 실행 주체만 부르고 보기만 하는 사람은 `view-only` 다(`session-spec.ts` 의 `sessionAppConfig`, 2026-11-18). 도구 호출하기(세션의 키 · `openai/locale` · `openai/userAgent` · 앱마다 다른 가명의 `openai/subject` · `openai/organization` · `openai/session` · 좌표 없는 `openai/userLocation` · 파일 칸)와 목록 읽기. 힌트는 판정에 쓰지 않는다 |
 | `widget-sandbox.ts` | 화면의 샌드박스 프록시 주소. 서버가 CSP · 부모 · allow 를 서명하고, 프록시 라우트가 토큰과 Host 를 확인한다(`WIDGET_SANDBOX_ORIGIN`) |
 | `app-events.ts` | 앱의 MCP Events 구독(8b). `events/list` · `events/subscribe` · `events/unsubscribe` 를 JSON-RPC 그대로 보낸다. 배포 화면의 선택하기(`appEventChoices`) · 구독(`subscribeAppEvents`) · 끊기 · 앱을 삭제할 때 끊기(`removeApp`) |
 | `app-event-inbox.ts` | 앱 이벤트의 콜백(`receiveAppEvent`). 구독의 비밀로 서명을 확인하고, 확인 요청에는 challenge 를 돌려주며, 이벤트는 `wakeByEvent` 로 배포를 실행한다 |
