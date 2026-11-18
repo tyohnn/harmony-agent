@@ -71,3 +71,12 @@ export const projectSessionGroups = (posts: ReadonlyArray<Pick<Post, "id" | "tex
 
     return { waiting: of("waiting"), running: of("running"), idle: of("idle"), done: of("done") };
 };
+
+/**
+ * 주소의 스레드(`?thread=<뿌리 메시지 번호>`)가 가리키는 세션. 받은편지함의 「스레드 보기」가 이 주소로 보낸다.
+ * 그 스레드에 코디네이터가 아닌 세션이 여럿이면 최근에 움직인 것이다. 없으면(코디네이터의 스레드 · 지운 메시지) 열지 않는다.
+ */
+export const sessionOfThread = (groups: ProjectSessionGroups, threadId: string | undefined): string | undefined =>
+    threadId === undefined
+        ? undefined
+        : [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done].filter((row) => row.threadId === threadId).sort(recentFirst)[0]?.sessionId;
