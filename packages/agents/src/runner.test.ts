@@ -22,11 +22,15 @@ describe("실행 주체", () =>
         expect(runnerOf({ project: {}, starter: "u-member" })).toEqual({ kind: "nobody" });
     });
 
-    it("프로젝트 밖의 사람이 시작한 턴은 그 사람이고, 사람이 시작하지 않은 DM 의 턴은 DM 을 연 사람이다", () =>
+    it("프로젝트 밖의 사람이 시작한 턴은 그 사람이다", () =>
     {
         expect(runnerOf({ starter: "u-sender" })).toEqual({ kind: "person", userId: "u-sender" });
-        expect(runnerOf({ starter: "u-sender", dmOwner: "u-owner" })).toEqual({ kind: "person", userId: "u-sender" });
+    });
+
+    it("DM 의 턴은 사람이 시작하지 않았어도 DM 을 연 사람이고, 남의 DM 을 보는 사람이 호출해도 연 사람의 것이다", () =>
+    {
         expect(runnerOf({ dmOwner: "u-owner" })).toEqual({ kind: "person", userId: "u-owner" });
+        expect(runnerOf({ starter: "u-viewer", dmOwner: "u-owner" })).toEqual({ kind: "person", userId: "u-owner" });
     });
 
     it("사람도 프로젝트도 없는 턴은 앱을 싣지 않는다. 어느 금고의 줄도 쓰지 않는다", () =>
