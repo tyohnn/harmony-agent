@@ -7,14 +7,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Check, MoreActions } from "@os-playground/ui/icons";
 
 import { startConnection } from "@/components/apps/AppConnection";
-import { CONNECTION_LABELS, type ConnectionInfo } from "@/components/apps/connection";
+import { CONNECTION_LABELS, connectionCopy, type ConnectionInfo } from "@/components/apps/connection";
 import { refreshToolsAction } from "@/app/(app)/_lib/appActions";
 import { disconnectAppAction } from "@/app/(app)/_lib/connectionActions";
 
 /**
  * 커넥터 줄의 오른쪽(2026-11-17, 실물 Claude 의 줄): 내 연결의 상태와 할 일 하나, 그리고 `···`.
  *
- * - 연결됨: 회색 「✓ 연결됨」 글뿐이다.
+ * - 연결됨: 회색 「✓ 연결됨」 글. 앱이 알려 준 계정이 있으면 「{이름} 계정」이, 범위가 모자라면 그 안내와 「권한 더 받기」가 함께 선다(옛 「내 연결」 칸의 일, 2026-11-18).
  * - 미연결: 「미연결」과 「연결하기」. 늘 로그인(OAuth)이라 인가 서버로 간다(2026-11-18).
  * - 로그인 만료: 「로그인 만료」와 「다시 연결」. 옛 API 키로 맺은 연결도 여기에 선다.
  * - `···`: 도구 목록 새로고침 · 화면이 더하는 항목(다른 계정 연결 · 이름 바꾸기) · 연결 끊기.
@@ -34,6 +34,19 @@ const label = (info: ConnectionInfo): { readonly text: string; readonly button?:
             return { text: CONNECTION_LABELS.notConnected, button: CONNECTION_LABELS.connect };
     }
 };
+
+/** 연결됨 옆의 한 줄: 연결한 계정이나 모자란 범위의 안내, 그리고 「권한 더 받기」 */
+function ConnectedNote({ info, name, busy, manageable, onStepUp }: { readonly info: ConnectionInfo; readonly name: string; readonly busy: boolean; readonly manageable: boolean; readonly onStepUp: () => void })
+{
+    const copy = connectionCopy(info);
+
+    return (
+        <>
+            {copy?.note === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{copy.note}</span>}
+            {copy?.stepUpLabel === undefined || !manageable ? null : <Button variant="outline" size="sm" disabled={busy} aria-label={`${name} ${copy.stepUpLabel}`} onClick={onStepUp}>{copy.stepUpLabel}</Button>}
+        </>
+    );
+}
 
 export function ConnectorRowState({ appId, name, info, added = true, items }: {
     readonly appId: string;
@@ -97,6 +110,7 @@ export function ConnectorRowState({ appId, name, info, added = true, items }: {
                         {info.state === "needs-reconnect"
                             ? <span className="text-[length:var(--ui-text-xs)] font-medium text-warning">{copy.text}</span>
                             : <span className="flex items-center gap-1 text-muted-foreground">{info.state === "connected" ? <Check className="size-4" aria-hidden /> : null}{copy.text}</span>}
+                        {info.state !== "connected" ? null : <ConnectedNote info={info} name={name} busy={busy} manageable={manageable} onStepUp={connect} />}
                         {copy.button === undefined || !manageable
                             ? null
                             : <Button variant="secondary" size="sm" disabled={busy} aria-label={`${name} ${copy.button}`} onClick={connect}>{copy.button}</Button>}
