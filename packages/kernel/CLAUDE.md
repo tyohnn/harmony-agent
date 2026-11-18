@@ -5,6 +5,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹화 재생이 같은 이벤트
 | 파일 | 맡는 것 |
 |---|---|
 | `config.ts` | 프로세스의 설정(`kernelEnv`: 환경 변수 `KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 키, SDK 에 넘길 환경, DB. 실행기 어댑터를 선택하는 `KERNEL_RUNNER` 는 `runner/local.ts` 가 읽는다)과 한 번 호출하는 설정(`kernelFor`: + 조직 · 호출하는 쪽). 사람 없이 실행되는 길의 설정(`systemKernel` · DB 의 줄로 조직을 찾는 `kernelForRow` · 조직마다 실행되는 `eachTenant`), 호출한 사람(`personOf`), 이 부름의 실행 주체(`runner` · `runnerOfCall` · `appOwnerOf`: 설정이 실은 실행 주체, 없으면 호출한 사람, 사람 없는 길은 아무도 아니다), 로컬 조직의 소유자(`localConfig`, 테스트). DB 는 `installStore`, 바이트 저장소는 `installByteStore` 로 넣고 안 넣으면 메모리 구현이다 |
+| `project-control.ts` | 프로젝트를 다루는 사람의 관문(2026-11-18, `controlsSession`): 세션이 선 프로젝트(`projectOfSession`)를 만든 사람이 아니면 세션에 이어 말하기(`sendMessage`) · 승인과 객관식의 답(`answer` · `answerQuestion`)이 `view-only` 다. 채널 본문 · 스레드 답글 · 완료하기 · 댓글은 도메인의 `canCallAgents` 가 막고 프로젝트 채널이면 이유가 `view-only` 다. 세션 하나의 요약은 `viewOnly` 를 싣는다. 프로젝트는 사람 없이 열지 않는다(`openProject` 의 `no_maker`) |
 | `runner.ts` · `installations.ts` | 실행 주체(2026-11-18, `docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md`). 판정은 도메인의 `runnerOf` 하나이고 여기서는 재료를 모은다: 세션이 선 프로젝트(`projectOfSession`: 프로젝트 채널, 자리 없는 배포의 세션은 그 배포가 맡은 프로젝트가 하나일 때) · 세션의 실행 주체(`sessionRunner` · 설정에 싣는 `withSessionRunner`) · 배포에 묶인 부름(`deploymentRunner`). `installations.ts` 는 설치 줄을 읽는 유일한 길이다: 실행 주체가 추가한 줄(`myInstallations` · `myInstallation`, 조직 앱은 조직의 등록 줄로 바꿔 읽는다)과 그 조직에서 누가 추가했는지(`anyoneAdded`) |
 | `auth/cookies.ts` | 세션 · 조직 쿠키의 이름과 `Set-Cookie` 글, 쿠키를 읽는 창(`CookieJar`). 프록시가 읽는 가벼운 하위 경로(`@os-playground/kernel/auth/cookies`)다 |
 | `auth/local.ts` · `password.ts` | 로컬 어댑터: DB 의 계정 · scrypt 해시 · HMAC 으로 서명한 httpOnly 세션 쿠키(7일). 비밀은 `AUTH_SECRET`, 개발에서만 `.sessions/auth.key` |
@@ -118,7 +119,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹화 재생이 같은 이벤트
   (`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
 - ⚠ **채널 · 스레드 · 세션을 볼 수 있는지는 도메인의 `canSeeChannel` · `canSeeSession` 이 판정한다.** 목록 · 상세 · 바꾸기 · 메모리의 세션 찾기가 모두
   지난다. 판정의 재료(명부 · 세션이 선 자리)는 `access.ts` 가 DB 에서 읽어 넘긴다. 에이전트를 멘션하려면 그 채널의 구성원이어야 하고(`not-member`),
-  승인은 그 턴을 시작한 사람만 한다(`not-starter`)(`docs/decisions/2026-11-05-조직-안의-채널은-공개와-비공개로-나누고-DM-은-그-사람-것이며-에이전트는-보는-사람의-범위-안에서만-꺼낸다.md`).
+  승인은 그 턴을 시작한 사람만 한다(`not-starter`). 프로젝트는 만든 사람만 다루고 다른 조직원은 보기만 한다(`view-only`, 2026-11-18)(`docs/decisions/2026-11-05-조직-안의-채널은-공개와-비공개로-나누고-DM-은-그-사람-것이며-에이전트는-보는-사람의-범위-안에서만-꺼낸다.md`).
 - ⚠ **조직이 처음 설 때 필요한 것은 `foundTenant` 하나가 세운다(12c).** 조직을 세우는 새 길을 더하면 이 함수를 지나게 한다. 뺀 사람은 관문이
   요청마다 소속을 다시 읽어 다음 요청부터 막히고, 초대는 초대받은 이메일로 들어온 사람만 받는다
   (`docs/decisions/2026-11-05-조직은-사람이-세우고-초대는-이메일에-묶인-링크로-하며-뺀-사람은-다음-요청부터-막는다.md`).
