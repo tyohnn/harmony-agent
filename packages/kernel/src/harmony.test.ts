@@ -191,7 +191,7 @@ describe("조직은 하모니를 고치지 못한다", () =>
         expect(await config.store.listAgentInstances(config.tenantId)).toHaveLength(1);
     });
 
-    it("하모니의 배포된 에이전트는 일시 중지 · 보관하지 못하고 환경도 바꾸지 못한다", async () =>
+    it("하모니는 일시 중지 · 보관하지 못하고 환경도 바꾸지 못한다 — 운영의 에이전트라 내부 줄(agent_instance)을 조직이 바꾸지 못한다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";

@@ -92,7 +92,7 @@ export const addTeamMember = async (teamId: string, member: Actor, config: Kerne
         ? "managed"
         : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
-/** 「전체」 팀의 배포된 에이전트 팀원이 운영이 관리하는 배포된 에이전트(하모니)인가. 다른 팀에서는 판정이 쓰지 않으므로 DB 를 읽지 않는다 */
+/** 「전체」 팀의 에이전트 팀원이 하모니의 내부 줄(agent_instance)인가. 다른 팀에서는 판정이 쓰지 않으므로 DB 를 읽지 않는다 */
 const managedInEveryone = async (team: Team, member: Actor, config: KernelConfig): Promise<boolean> =>
     isEveryoneTeam(team) && member.type === "instance" && await isManagedDeployment(member.instanceId, config);
 
