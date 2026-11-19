@@ -1,20 +1,20 @@
 import type { DeploymentRun } from "./deployment";
 import { ofTenant, type LedgerState } from "./ledger";
 import { usableEnvironment } from "./memory-environments";
-import type { Instance, Store } from "./store";
+import type { AgentInstance, Store } from "./store";
 
-export type DeploymentLedger = Pick<Store, "updateInstance" | "startRun" | "settleRun" | "listRuns" | "setHookSecret" | "getHookSecret">;
+export type DeploymentLedger = Pick<Store, "updateAgentInstance" | "startRun" | "settleRun" | "listRuns">;
 
 /**
- * 메모리 DB 의 배포 실행하기(8단계): 상태 바꾸기, 실행 기록, 들어오는 웹훅의 비밀. 고용 · 읽기는 `memory-store.ts` 에 있다.
+ * 메모리 DB 의 배포된 에이전트 실행하기(8단계): 상태 바꾸기, 실행 기록. 고용 · 읽기는 `memory-store.ts` 에 있다.
  *
- * ⚠ 같은 배포의 같은 예약 시각과 같은 웹훅 이벤트 번호는 한 번만 실행으로 잡는다. Postgres 의 부분 유일 색인과 같은 규칙이다.
- * ⚠ 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다. 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다.
+ * ⚠ 같은 배포된 에이전트의 같은 예약 시각과 같은 웹훅 이벤트 번호는 한 번만 실행으로 잡는다. Postgres 의 부분 유일 색인과 같은 규칙이다.
+ * ⚠ 보관한 배포된 에이전트는 바꾸지 않고 `archived` 를 돌려준다. 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다.
  */
 export const memoryDeployments = (state: LedgerState, save: () => void): DeploymentLedger => ({
-    updateInstance: async (tenantId, id, patch, now) =>
+    updateAgentInstance: async (tenantId, id, patch, now) =>
     {
-        const found = ofTenant(state.instances, tenantId, id);
+        const found = ofTenant(state.agentInstances, tenantId, id);
 
         if (found === undefined || found.status === "archived")
         {
@@ -28,15 +28,14 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
 
         const { pausedReason: _cleared, ...rest } = found;
         const reason = patch.pausedReason === undefined ? found.pausedReason : (patch.pausedReason ?? undefined);
-        const next: Instance = {
+        const next: AgentInstance = {
             ...rest,
             ...(reason === undefined ? {} : { pausedReason: reason }),
             ...(patch.status === undefined ? {} : { status: patch.status, statusChangedAt: now }),
-            ...(patch.hookTarget === undefined ? {} : { hookTarget: patch.hookTarget }),
             ...(patch.environmentId === undefined ? {} : { environmentId: patch.environmentId }),
         };
 
-        state.instances[id] = next;
+        state.agentInstances[id] = next;
         save();
 
         return structuredClone(next);
@@ -47,7 +46,7 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
         const taken = state.runs.some((row) => row.deploymentId === run.deploymentId
             && ((run.scheduledAt !== undefined && row.scheduledAt === run.scheduledAt) || (run.eventId !== undefined && row.eventId === run.eventId)));
 
-        if (ofTenant(state.instances, tenantId, run.deploymentId) === undefined || taken)
+        if (ofTenant(state.agentInstances, tenantId, run.deploymentId) === undefined || taken)
         {
             return undefined;
         }
@@ -85,17 +84,4 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
             .sort((left, right) => right.row.startedAt.localeCompare(left.row.startedAt) || right.order - left.order)
             .slice(0, limit)
             .map(({ row }) => structuredClone(row)),
-    setHookSecret: async (tenantId, deploymentId, secret, now) =>
-    {
-        if (ofTenant(state.instances, tenantId, deploymentId) === undefined)
-        {
-            return false;
-        }
-
-        state.hookSecrets[deploymentId] = { tenantId, secret, createdAt: now };
-        save();
-
-        return true;
-    },
-    getHookSecret: async (tenantId, deploymentId) => ofTenant(state.hookSecrets, tenantId, deploymentId)?.secret,
 });

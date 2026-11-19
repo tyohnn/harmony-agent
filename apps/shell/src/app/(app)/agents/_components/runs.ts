@@ -3,7 +3,7 @@ import type { Tone } from "@os-playground/blocks/tone";
 import type { DeploymentRunRow } from "@/lib/agentsApi";
 
 /**
- * 배포 상세 › 실행 기록 표의 순수 규칙: 번호 · 실행 계기과 결과의 말 · 조건으로 거르기.
+ * 배포된 에이전트 상세 › 실행 기록 표의 순수 규칙: 번호 · 실행 계기과 결과의 말 · 조건으로 거르기.
  *
  * ⚠ 실행의 결과는 실행이 세션을 열었는지다(`started` 열리는 중 · `succeeded` 열림 · `failed` 못 엶). 세션이 그 뒤 어떻게 됐는지는 「세션 상태」 칸이 따로 보인다.
  */
@@ -13,7 +13,7 @@ export type ResultFilter = "all" | DeploymentRunRow["status"];
 
 export const TRIGGER_CHOICES: ReadonlyArray<{ readonly value: TriggerFilter; readonly label: string }> = [
     { value: "all", label: "전체" },
-    { value: "schedule", label: "일정" },
+    { value: "schedule", label: "스케줄러" },
     { value: "webhook", label: "웹훅" },
     { value: "manual", label: "수동" },
     { value: "app", label: "앱" },

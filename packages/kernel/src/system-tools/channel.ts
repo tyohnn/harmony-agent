@@ -15,7 +15,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * 채널의 시스템 도구 둘(10c). 7단계의 읽기 API 를 에이전트에게 연 것이다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - `channel.read` · `channel.search`: 배포가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다. `channel.search` 는 그 채널
+ * - `channel.read` · `channel.search`: 배포된 에이전트가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다. `channel.search` 는 그 채널
  *   드라이브 공간의 파일 경로도 찾고, 그 공간에 공유받은 파일은 주인 공간의 번호 · 이름 · 권한(`shared`)과 함께 돌려준다. 파일은 드라이브 API 를 그
  *   세션의 자격으로 호출해 받으므로 그 세션의 청중이 읽지 못하는 파일은 서지 않는다(공유 판정 그대로, 2026-11-06).
  * - 채널 요약을 고치던 `summary.update` 는 걷었다(2026-11-06). 채널의 핵심 메모리(`memory/MEMORY.md`)는 코디네이터가 메모리 도구로 고친다(`./memory.ts`).
@@ -61,7 +61,7 @@ export const roleWith = (scope: ChannelScope, particle: "이" | "은"): string =
     return particle === "이" ? `${role}${batchim ? "이" : "가"}` : `${role}${batchim ? "은" : "는"}`;
 };
 
-/** 그 채널의 코디네이터가 아닌 배포가 코디네이터의 도구를 호출하면 */
+/** 그 채널의 코디네이터가 아닌 배포된 에이전트가 코디네이터의 도구를 호출하면 */
 export const notCoordinator = (scope: ChannelScope): string => `이 채널의 ${roleOf(scope)}만 쓸 수 있는 도구예요.`;
 export const WIDER_CHANNEL = "이 채널은 지금 세션보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 그 채널에서 다시 부탁해 주세요.";
 
@@ -80,10 +80,10 @@ const inRange = async (channels: ReadonlyArray<ChannelInfo>, caller: ToolCaller,
     return range === undefined ? [] : channels.filter((info) => audienceSeesChannel(range.audience, info.scope, range.roster));
 };
 
-/** 그 배포가 구성원인 채널 가운데 그 세션의 청중이 함께 볼 수 있는 채널 */
+/** 그 배포된 에이전트가 구성원인 채널 가운데 그 세션의 청중이 함께 볼 수 있는 채널 */
 export const reachable = async (caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<ChannelInfo>> => inRange(await memberChannels(caller.instanceId, config), caller, config);
 
-/** 모델이 넘긴 채널을 그 배포가 구성원이고 그 세션의 청중이 함께 볼 수 있는 채널로 찾는다 */
+/** 모델이 넘긴 채널을 그 배포된 에이전트가 구성원이고 그 세션의 청중이 함께 볼 수 있는 채널로 찾는다 */
 export const reach = async (key: string, caller: ToolCaller, config: KernelConfig): Promise<ChannelInfo | undefined> =>
 {
     const scope: ChannelScope | undefined = channelOfKey(key);
@@ -92,7 +92,7 @@ export const reach = async (key: string, caller: ToolCaller, config: KernelConfi
     return info === undefined ? undefined : (await inRange([info], caller, config))[0];
 };
 
-/** 그 배포가 코디네이터인 채널을 찾는다. 코디네이터의 도구가 물을지 정하기 전에 쓴다 */
+/** 그 배포된 에이전트가 코디네이터인 채널을 찾는다. 코디네이터의 도구가 물을지 정하기 전에 쓴다 */
 export const coordinated = async (key: string, caller: ToolCaller, config: KernelConfig): Promise<ChannelInfo | undefined> =>
 {
     const info = await reach(key, caller, config);

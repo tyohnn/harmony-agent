@@ -7,7 +7,7 @@ import { CLOCK_TICK_TOPIC } from "../../_lib/queues";
 import { cronAuthorized } from "../../_lib/cron";
 
 /**
- * 배포한 서버의 시계. Vercel Cron 이 매분 `GET` 으로 호출하고(`vercel.json` 의 `crons`), 커널의 시계 한 번(`tickClock`: 배포의 일정)을 돌려
+ * 배포한 서버의 시계. Vercel Cron 이 매분 `GET` 으로 호출하고(`vercel.json` 의 `crons`), 커널의 시계 한 번(`tickClock`: 배포된 에이전트의 일정)을 돌려
  * 실행한 수를 준다. 채널은 시계로 실행하지 않는다(10c-5).
  *
  * | 답 | 뜻 |

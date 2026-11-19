@@ -6,10 +6,10 @@ import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 메모리를 담는 공간(2026-11-06). 에이전트 공간은 배포마다 하나, DM 공간은 (사람, 배포)마다 하나이고, 메모리 파일의
+ * DB 계약 가운데 메모리를 담는 공간(2026-11-06). 에이전트 공간은 배포된 에이전트마다 하나, DM 공간은 (사람, 배포된 에이전트)마다 하나이고, 메모리 파일의
  * frontmatter(`name` · `description`)는 드라이브 파일 줄의 `meta` 칸에 적혀 목록이 바이트 저장소를 열지 않고 나온다.
  *
- * ⚠ DB 는 참조(그 테넌트의 배포 · 사람)와 꼴만 지킨다. 누가 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 판정한다.
+ * ⚠ DB 는 참조(그 테넌트의 배포된 에이전트 · 사람)와 꼴만 지킨다. 누가 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 

@@ -27,7 +27,7 @@ interface TeamRow
     tenant_id: string;
     name: string;
     slug: string;
-    lead_instance_id: string | null;
+    lead_agent_instance_id: string | null;
     visibility: ChannelVisibility;
     purpose: string | null;
     everyone: boolean;
@@ -36,8 +36,8 @@ interface TeamRow
 }
 
 const TEAM_QUERY = `
-    select t.id, t.tenant_id, t.name, t.slug, t.lead_instance_id, t.visibility, t.purpose, t.everyone, t.created_at,
-           coalesce((select json_agg(json_build_object('user_id', m.user_id, 'instance_id', m.instance_id, 'joined_at', m.joined_at) order by m.joined_at)
+    select t.id, t.tenant_id, t.name, t.slug, t.lead_agent_instance_id, t.visibility, t.purpose, t.everyone, t.created_at,
+           coalesce((select json_agg(json_build_object('user_id', m.user_id, 'agent_instance_id', m.agent_instance_id, 'joined_at', m.joined_at) order by m.joined_at)
                      from os.team_member m where m.team_id = t.id), '[]') as members
     from os.team t
     where t.tenant_id = $1 and ($2::uuid is null or t.id = $2)
@@ -55,7 +55,7 @@ const toTeam = (row: TeamRow): Team => ({
     visibility: row.visibility,
     ...(row.purpose === null ? {} : { purpose: row.purpose }),
     ...(row.everyone ? { everyone: true as const } : {}),
-    ...(row.lead_instance_id === null ? {} : { leadInstanceId: row.lead_instance_id }),
+    ...(row.lead_agent_instance_id === null ? {} : { leadInstanceId: row.lead_agent_instance_id }),
 });
 
 /** 동시에 만든 팀과 슬러그가 겹칠 때 다시 선택하는 횟수의 상한 */
@@ -101,7 +101,7 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         }
 
         await rows(
-            `insert into os.team_member (team_id, tenant_id, user_id, instance_id, joined_at)
+            `insert into os.team_member (team_id, tenant_id, user_id, agent_instance_id, joined_at)
              select t.id, m.tenant_id, m.user_id, null, coalesce($2::timestamptz, now()) from os.member m join os.team t on t.tenant_id = m.tenant_id and t.everyone
              where m.tenant_id = $1 and m.removed_at is null and ($3::uuid is null or m.user_id = $3)
              for share of m
@@ -168,7 +168,7 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
                 return undefined;
             }
 
-            await rows("insert into os.team_member (team_id, tenant_id, user_id, instance_id, joined_at) values ($2, $1, $3, $4, $5) on conflict do nothing", [tenantId, teamId, userId, instanceId, now]);
+            await rows("insert into os.team_member (team_id, tenant_id, user_id, agent_instance_id, joined_at) values ($2, $1, $3, $4, $5) on conflict do nothing", [tenantId, teamId, userId, instanceId, now]);
 
             return teamOf(tenantId, teamId);
         },
@@ -178,7 +178,7 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
 
             // 「전체」 팀의 사람은 빼지 않는다(`teamRemoval`). 놓쳐도 표의 트리거가 막는다
             await rows(
-                `delete from os.team_member m where m.tenant_id = $1 and m.team_id = $2 and (m.user_id = $3 or m.instance_id = $4)
+                `delete from os.team_member m where m.tenant_id = $1 and m.team_id = $2 and (m.user_id = $3 or m.agent_instance_id = $4)
                  and not (m.user_id is not null and exists (select 1 from os.team t where t.id = m.team_id and t.everyone))`,
                 [tenantId, teamId, userId, instanceId],
             );
@@ -188,8 +188,8 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         setTeamLead: async (tenantId, teamId, instanceId) =>
         {
             const changed = await rows<{ id: string }>(
-                `update os.team set lead_instance_id = $3
-                 where tenant_id = $1 and id = $2 and ($3::uuid is null or exists (select 1 from os.team_member where team_id = $2 and instance_id = $3)) returning id`,
+                `update os.team set lead_agent_instance_id = $3
+                 where tenant_id = $1 and id = $2 and ($3::uuid is null or exists (select 1 from os.team_member where team_id = $2 and agent_instance_id = $3)) returning id`,
                 [tenantId, teamId, instanceId],
             );
 

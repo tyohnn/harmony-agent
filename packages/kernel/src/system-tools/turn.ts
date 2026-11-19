@@ -9,7 +9,7 @@ import { openSystemTurn, type OpenedSystemTurn } from "./remote";
 /**
  * 실물 턴 하나에 붙일 시스템 도구. `turns.ts` 가 턴마다 호출하고 `real.ts` 가 SDK 의 `mcpServers` · `allowedTools` 에 싣는다.
  *
- * ⚠ **배포가 연 세션(인스턴스 세션)에만 붙인다.** 배포 없이 연 세션은 드라이브의 어느 공간도 읽지 못하므로 도구를 보여 주지 않는다.
+ * ⚠ **배포된 에이전트가 연 세션(인스턴스 세션)에만 붙인다.** 배포된 에이전트 없이 연 세션은 드라이브의 어느 공간도 읽지 못하므로 도구를 보여 주지 않는다.
  * ⚠ **묻지 않는 도구는 읽기만 하는 것뿐이다.** 쓰는 도구(`drive.write`)는 세션의 권한 방식을 따른다. 「자동」이면 클로드 코드의
  *    분류기가, 「승인 요청」이면 사람이 정한다.
  * ⚠ **서버는 커널에서 실행되고 실행기의 연결로 잇는다(실행 구조 C-2, `remote.ts` · `link.ts`).** 명세에는 서버의 이름만 싣고 키는 없다.
@@ -37,7 +37,7 @@ export interface SystemTurn
     readonly release: OpenedSystemTurn["release"];
 }
 
-/** 그 배포의 세션에 줄 도구. 코디네이터만 쓰는 도구는 팀장 · 프로젝트의 코디네이터에게만, 스레드의 도구는 채널 스레드의 세션에만 준다 */
+/** 그 배포된 에이전트의 세션에 줄 도구. 코디네이터만 쓰는 도구는 팀장 · 프로젝트의 코디네이터에게만, 스레드의 도구는 채널 스레드의 세션에만 준다 */
 const grantedTools = async (instanceId: string, sessionId: string, config: KernelConfig, tools: ReadonlyArray<SystemTool>): Promise<ReadonlyArray<SystemTool>> =>
 {
     const [teams, projects, session] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId), config.store.getSession(config.tenantId, sessionId)]);
@@ -88,8 +88,8 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
 };
 
 /**
- * 재생에서 처리기를 다시 호출할 도구. 녹화의 호출 하나를 받아 그 이름이 이 배포의 세션에 줄 도구이고 `replays` 를 켠 것이면 녹화의 입력으로
- * 지금의 세션의 자격으로 호출한다. 배포 없이 연 세션이거나 그런 도구가 없으면 `undefined` 다.
+ * 재생에서 처리기를 다시 호출할 도구. 녹화의 호출 하나를 받아 그 이름이 이 배포된 에이전트의 세션에 줄 도구이고 `replays` 를 켠 것이면 녹화의 입력으로
+ * 지금의 세션의 자격으로 호출한다. 배포된 에이전트 없이 연 세션이거나 그런 도구가 없으면 `undefined` 다.
  *
  * ⚠ 녹화의 결과는 그대로 낸다. 다시 호출한 처리기의 답은 이벤트로 내지 않고, 실패하면 경고만 남긴다. 녹화에서 모델이 그 답을 읽고 다음 메시지를
  *    선택했기 때문이다.

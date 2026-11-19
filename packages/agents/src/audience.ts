@@ -59,10 +59,10 @@ export const audienceSeesSpace = (audience: Audience, space: SpaceScope, roster:
     return channel === undefined || audienceSeesChannel(audience, channel, roster);
 };
 
-/** 그 배포가 그 대화에서 읽어도 되는 채널인가. 구성원인 채널 가운데 청중이 함께 볼 수 있는 것이다 */
+/** 그 배포된 에이전트가 그 대화에서 읽어도 되는 채널인가. 구성원인 채널 가운데 청중이 함께 볼 수 있는 것이다 */
 export const agentReadsChannel = (roster: Roster, instanceId: string, audience: Audience, channel: ChannelScope): boolean =>
     seesChannel(roster, { type: "instance", instanceId }, channel) && audienceSeesChannel(audience, channel, roster);
 
-/** 그 배포가 그 대화에서 읽어도 되는 드라이브 공간인가. 배포가 읽을 수 있는 공간(`canRead`) 가운데 청중이 함께 볼 수 있는 것이다 */
+/** 그 배포된 에이전트가 그 대화에서 읽어도 되는 드라이브 공간인가. 배포된 에이전트가 읽을 수 있는 공간(`canRead`) 가운데 청중이 함께 볼 수 있는 것이다 */
 export const agentReadsSpace = (roster: Roster, instanceId: string, audience: Audience, space: SpaceScope): boolean =>
     canRead(roster, { type: "instance", instanceId }, space) && audienceSeesSpace(audience, space, roster);

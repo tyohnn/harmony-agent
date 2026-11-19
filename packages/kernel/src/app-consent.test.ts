@@ -5,7 +5,7 @@ import type { AppPermission } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
 import { appConsent, auditWidgetTool, grantedPermissions, grantedPermissionsOf, installWithConsent, setAppGrant } from "./app-consent";
-import { appEventChoices, removeApp } from "./app-events";
+import { removeApp } from "./app-events";
 import { getApp, installApp } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
@@ -150,15 +150,6 @@ describe("이미 있던 권한도 동의를 따른다", () =>
         await appMessages("sample-todo", sessionId, "틀린 키", config, NOW);
 
         expect((await config.store.listAppCalls(config.tenantId, { api: "conversation.read" })).map((call) => [call.status, call.sessionId, call.detail?.scope])).toEqual([[401, undefined, undefined], [200, sessionId, "turns"]]);
-    });
-
-    it("agent.wake 를 거두면 그 앱은 배포를 실행하는 이벤트를 선택할 수 없다", async () =>
-    {
-        await installWithConsent(manifest(["agent.wake"]), [], config, NOW);
-
-        const deploymentId = await hireInLedger(config, "카드 정리");
-
-        expect(await appEventChoices(deploymentId, config)).toMatchObject([{ appId: "sample-todo", events: [], unavailable: "permission" }]);
     });
 
     it("화면이 호출한 도구는 앱이 한 일(widget.tool)로 남고, 도구가 오류로 답했으면 그것도 남으며, DB 에 없는 세션 번호는 적지 않는다", async () =>

@@ -6,8 +6,8 @@ import { runsBody } from "../../../../_lib/runsDigest";
 import { GET as runsGet } from "../route";
 
 /**
- * 배포의 실행 기록이 바뀌었다는 신호(SSE, 2026-11-12). 지문은 실행 기록 창구(`GET /api/instances/[id]/runs`)의 답으로 짓는다.
- * 흐름의 규칙은 `_lib/changeStream.ts` 다. 일정 · 웹훅이 실행한 실행(`startRun` · `settleRun`)과 열린 세션의 상태가 알림을 낸다.
+ * 배포된 에이전트의 실행 기록이 바뀌었다는 신호(SSE, 2026-11-12). 지문은 실행 기록 창구(`GET /api/instances/[id]/runs`)의 답으로 짓는다.
+ * 흐름의 규칙은 `_lib/changeStream.ts` 다. 스케줄러 · 웹훅이 실행한 실행(`startRun` · `settleRun`)과 열린 세션의 상태가 알림을 낸다.
  */
 export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {

@@ -12,7 +12,7 @@ import { addOrgSkillVersion, createOrgSkill } from "./org-skills";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 세션이 싣는 앱과 독립 스킬(2026-11-11, 세 층 가운데 켜기). 배포의 세션은 붙이기와 상관없이 조직이 설치한 것을 모두 싣고, 배포 없는 세션은 설치한 앱을 모두 싣는다.
+ * 세션이 싣는 앱과 독립 스킬(2026-11-11, 세 층 가운데 켜기). 배포된 에이전트의 세션은 붙이기와 상관없이 조직이 설치한 것을 모두 싣고, 배포된 에이전트 없는 세션은 설치한 앱을 모두 싣는다.
  * 자리(DM · 채널)에서 끈 것을 빼는 길은 `toggles.test.ts` 가 잰다.
  */
 const SKILL = (name: string, body = "본문"): string => `---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n${body}`;
@@ -20,7 +20,7 @@ let root = "";
 let me: KernelConfig;
 let agentId = "";
 
-/** 배포의 세션. 정의는 스킬을 적지 않았다 */
+/** 배포된 에이전트의 세션. 에이전트 정의는 스킬을 적지 않았다 */
 const agent = (): { readonly id: string; readonly definitionSkills: ReadonlyArray<never> } => ({ id: agentId, definitionSkills: [] });
 
 const install = (id: string): Promise<unknown> =>

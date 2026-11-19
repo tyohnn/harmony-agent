@@ -56,7 +56,7 @@ export const controlsDeployments = async (deploymentIds: ReadonlyArray<string>, 
  *    그 지시가 프로젝트를 만든 사람의 연결로 돌고, 보관하면 그 프로젝트의 배포가 새 세션을 열지 못한다. 버전을 고정한 배포도 보관에는 멈추므로 함께 센다.
  */
 export const controlsAgent = async (agentId: string, config: KernelConfig): Promise<boolean> =>
-    config.principal.kind === "system" || controlsDeployments((await config.store.listInstances(config.tenantId, agentId)).map((deployment) => deployment.id), config);
+    config.principal.kind === "system" || controlsDeployments((await config.store.listAgentInstances(config.tenantId, agentId)).map((deployment) => deployment.id), config);
 
 /**
  * 채널의 손잡이(목적 · 계획 · 켜기)를 고칠 수 없을 때의 이유. 프로젝트 채널이면 만든 사람이 아니라서 보기만 하는 것이고(`view-only`), 팀 채널이면

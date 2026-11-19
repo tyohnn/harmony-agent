@@ -20,7 +20,7 @@ export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
 {
     const [members, instances, teams, projects] = await Promise.all([
         config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
     ]);
@@ -30,7 +30,7 @@ export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
 
 export type SeatSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header">;
 
-/** 세션이 선 채널. 채널에 서지 않은 세션(DM · 최근 세션 · 사람 없이 연 배포의 세션)이면 `undefined` 다 */
+/** 세션이 선 채널. 채널에 서지 않은 세션(DM · 최근 세션 · 사람 없이 연 배포된 에이전트의 세션)이면 `undefined` 다 */
 const channelOf = async (record: SeatSource, config: KernelConfig): Promise<ChannelScope | undefined> =>
 {
     const root = record.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, record.threadId);
@@ -105,7 +105,7 @@ export const visibleRecords = async <T extends SeatSource>(records: ReadonlyArra
 export const visibleChannel = async (channel: ChannelScope, config: KernelConfig, roster?: Roster): Promise<boolean> =>
     canSeeChannel(config.principal, channel, roster ?? await rosterOf(config));
 
-/** 공간의 이름을 지을 때 읽는 것. 배포와 사람의 이름은 에이전트 · DM 공간에만 쓰이고, 없으면 번호를 그대로 쓴다 */
+/** 공간의 이름을 지을 때 읽는 것. 배포된 에이전트와 사람의 이름은 에이전트 · DM 공간에만 쓰이고, 없으면 번호를 그대로 쓴다 */
 export interface SpaceNames extends Pick<Roster, "teams">
 {
     readonly projects: ReadonlyArray<Pick<Project, "id" | "name">>;
@@ -114,7 +114,7 @@ export interface SpaceNames extends Pick<Roster, "teams">
 }
 
 /**
- * 공간의 이름. 공용 공간은 「공용」, 팀과 프로젝트는 그 이름, 에이전트 공간은 배포의 이름, DM 공간은 「배포 · 사람」이다. 명부에 없으면 번호를
+ * 공간의 이름. 공용 공간은 「공용」, 팀과 프로젝트는 그 이름, 에이전트 공간은 배포된 에이전트의 이름, DM 공간은 「배포된 에이전트 · 사람」이다. 명부에 없으면 번호를
  * 그대로 쓴다. 드라이브 API 와 공유 창구가 함께 쓴다
  */
 export const spaceName = (roster: SpaceNames, scope: SpaceScope): string =>

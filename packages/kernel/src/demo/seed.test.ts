@@ -49,7 +49,7 @@ describe("데모 데이터", () =>
 
         const teams = await env.store.listTeams(LOCAL_TENANT.id);
         const marketing = teams.find((team) => team.name === DEMO_TEAM_NAME);
-        const deployments = await env.store.listInstances(LOCAL_TENANT.id);
+        const deployments = await env.store.listAgentInstances(LOCAL_TENANT.id);
         const lead = deployments.find((deployment) => deployment.id === marketing?.leadInstanceId);
 
         expect(deployments.map((deployment) => deployment.name).sort()).toEqual(["성과 분석가", "시장 리서처", "카피라이터", "캠페인 매니저", "콘텐츠 디자이너", "하모니"]);
@@ -89,9 +89,9 @@ describe("데모 데이터", () =>
 
     it("다시 호출해도 아무것도 더하지 않는다", async () =>
     {
-        const before = JSON.stringify([await env.store.listTeams(LOCAL_TENANT.id), await env.store.listInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)]);
+        const before = JSON.stringify([await env.store.listTeams(LOCAL_TENANT.id), await env.store.listAgentInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)]);
 
         expect(await seedDemo(env, NOW)).toEqual({ kind: "skipped" });
-        expect(JSON.stringify([await env.store.listTeams(LOCAL_TENANT.id), await env.store.listInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)])).toBe(before);
+        expect(JSON.stringify([await env.store.listTeams(LOCAL_TENANT.id), await env.store.listAgentInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)])).toBe(before);
     });
 });

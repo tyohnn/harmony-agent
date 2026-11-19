@@ -11,19 +11,20 @@ import { channelPurpose, setChannelPurpose } from "./channel-purpose";
 import { kernelFor, type KernelConfig } from "./config";
 import { listSpaces, readDriveFile, writeDriveFile } from "./drive";
 import { changePlan, channelPlan } from "./plans";
-import { openProject, setProjectCoordinator } from "./projects";
+import { inviteToProject, openProject, removeFromProject, setProjectCoordinator } from "./projects";
+import { projectRules, setProjectRules } from "./project-rules";
+import { changeProjectTrigger, projectTriggers, projectTriggerSecret } from "./project-triggers";
 import { forgetSessions } from "./sessions";
 import { addTeamMember } from "./teams";
 import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
-import { subscribeAppEvents } from "./app-events";
 import { createEnvironment, defaultEnvironmentOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
-import { archiveAgent, createAgent, updateAgent } from "./instances";
+import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { harmonyOf } from "./harmony";
 import { controlsAgent } from "./project-control";
 import { projectOfDeployment } from "./runner";
 import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
-import { hookSecret, setDeploymentStatus, setHookTarget } from "./wake";
+import { setDeploymentStatus } from "./wake";
 import { callWidgetTool, widgetList } from "./widget-calls";
 import { shareWidget } from "./widget-shares";
 
@@ -126,6 +127,28 @@ describe("프로젝트의 나머지 손잡이", () =>
         expect(await channelPurpose(channel, me)).toMatchObject({ purpose: "20대 캠퍼에게 알린다", editable: true });
     });
 
+    it("프로젝트의 규칙 · 트리거 · 웹훅 비밀 · 에이전트 빼기는 만든 사람만 하고, 다른 조직원은 보기만 한다(view-only)", async () =>
+    {
+        const projectId = channel.kind === "project" ? channel.projectId : "";
+        const agent = await createAgent({ ...blankConfig("알림이"), triggers: [{ kind: "webhook", message: "새 주문을 정리해 줘" }] }, me);
+        const instanceId = (await hire(agent.id, { name: "알림이" }, me))?.id ?? "";
+
+        await inviteToProject(projectId, { type: "instance", instanceId }, me);
+
+        const triggerId = (await projectTriggers(projectId, me))?.triggers.find((row) => row.instanceId === instanceId)?.id ?? "";
+
+        expect(await projectRules(projectId, colleague)).toMatchObject({ editable: false });
+        expect(await setProjectRules(projectId, ["보고는 결론부터 쓴다"], colleague)).toEqual({ kind: "view-only" });
+        expect(await projectTriggers(projectId, colleague)).toMatchObject({ editable: false });
+        expect(await changeProjectTrigger(projectId, triggerId, { enabled: false }, colleague)).toEqual({ kind: "view-only" });
+        expect(await projectTriggerSecret(projectId, triggerId, { rotate: false }, colleague)).toBe("view-only");
+        expect(await removeFromProject(projectId, { type: "instance", instanceId }, colleague)).toBe("view-only");
+
+        expect(await setProjectRules(projectId, ["보고는 결론부터 쓴다"], me)).toMatchObject({ kind: "saved" });
+        expect(await changeProjectTrigger(projectId, triggerId, { enabled: false }, me)).toMatchObject({ kind: "saved", trigger: { enabled: false } });
+        expect(await removeFromProject(projectId, { type: "instance", instanceId }, me)).toMatchObject({ id: projectId });
+    });
+
     it("프로젝트 공간에는 만든 사람만 쓰고 다른 조직원은 읽기만 한다", async () =>
     {
         const mine = { type: "user_actor", userId: myId() } as const;
@@ -207,22 +230,19 @@ describe("프로젝트의 나머지 손잡이", () =>
         expect(await shareWidget(dm, "toolu_board", { confirm: true }, colleague)).toEqual({ ok: false, reason: "unavailable" });
     });
 
-    it("프로젝트의 코디네이터는 하모니라 그 배포의 웹훅 비밀 · 상태 · 웹훅 대상 · 환경 · 앱 이벤트 구독과 그 정의는 만든 사람도 다른 조직원도 바꾸지 못한다(managed, 2026-11-17)", async () =>
+    it("프로젝트의 코디네이터는 하모니라 그 배포된 에이전트의 상태 · 환경과 그 에이전트 정의는 만든 사람도 다른 조직원도 바꾸지 못한다(managed, 2026-11-17)", async () =>
     {
         const projectId = channel.kind === "project" ? channel.projectId : "";
         const coordinator = (await me.store.getProject(me.tenantId, projectId))?.coordinator.instanceId ?? "";
-        const agentId = (await me.store.getInstance(me.tenantId, coordinator))?.agentId ?? "";
+        const agentId = (await me.store.getAgentInstance(me.tenantId, coordinator))?.agentId ?? "";
         const environment = await defaultEnvironmentOf(me);
 
         expect(coordinator).toBe((await harmonyOf(me))?.id);
 
         for (const who of [me, colleague])
         {
-            expect(await hookSecret(coordinator, { rotate: true }, who)).toBe("managed");
             expect(await setDeploymentStatus(coordinator, "pause", who)).toBe("managed");
-            expect(await setHookTarget(coordinator, "latest_session", who)).toBe("managed");
             expect(await setDeploymentEnvironment(coordinator, environment.id, who)).toBe("managed");
-            expect(await subscribeAppEvents("todo", coordinator, ["card.created"], who)).toEqual({ ok: false, reason: "managed" });
             expect(await archiveAgent(agentId, who)).toBe("managed");
         }
 
@@ -231,8 +251,6 @@ describe("프로젝트의 나머지 손잡이", () =>
 
         expect(await updateAgent(agentId, forged, undefined, me)).toBe("managed");
         expect(await updateAgent(agentId, forged, undefined, colleague)).toBe("view-only");
-
-        expect(await me.store.getHookSecret(me.tenantId, coordinator)).toBeUndefined();
     });
 
     it("코디네이터를 고르면 프로젝트를 열지 않고(coordinator_fixed), 다른 사람이 연 프로젝트도 하모니가 맡는다 — 하모니가 맡은 프로젝트가 여럿이라 그 자리 없는 턴은 프로젝트 없는 턴이다", async () =>

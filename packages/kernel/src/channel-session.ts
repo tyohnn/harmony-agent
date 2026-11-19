@@ -28,7 +28,7 @@ import { WAKE_TEXT } from "./wake-text";
  * ⚠ 보관한 채널 세션은 찾지 않는다. 사람이 보관했으면 다음 메시지는 새 채널 세션을 연다.
  * ⚠ **채널 세션은 사람이 연 세션이 아니다.** 사람의 메시지가 와도 그 조직의 시스템(`channel`)으로 열고 잇는다. 그래서 연 사람(`openedBy`)이 없고, 그
  *    세션의 턴이 호출하는 도구도 시스템의 자격으로 실행된다. 말마다 남긴 사람은 그 말의 `inbound` 에 적는다.
- * ⚠ 채널 세션도 배포가 연 세션이라 코디네이터의 배포가 가리키는 환경(없으면 조직의 기본 환경)을 적고 그 배포의 컴퓨터에서 실행된다(`turns.ts`).
+ * ⚠ 채널 세션도 배포된 에이전트가 연 세션이라 코디네이터의 배포된 에이전트가 가리키는 환경(없으면 조직의 기본 환경)을 적고 그 배포된 에이전트의 컴퓨터에서 실행된다(`turns.ts`).
  */
 export { WAKE_TEXT } from "./wake-text";
 
@@ -88,10 +88,10 @@ const openOptions = (info: ChannelInfo): { readonly channel: { readonly key: str
 
 export type ChannelDelivery =
     | { readonly kind: "sent" | "queued" | "started"; readonly sessionId: string }
-    /** 코디네이터가 없거나 그 배포가 사라졌다 */
+    /** 코디네이터가 없거나 그 배포된 에이전트가 사라졌다 */
     | { readonly kind: "missing" };
 
-/** 채널 세션에 말을 보낸다. 있으면 잇고(실행되는 중이면 대기열), 없으면 코디네이터의 배포로 「채널 이름 · 팀 코디네이터」(프로젝트는 「… · 코디네이터」)를 연다 */
+/** 채널 세션에 말을 보낸다. 있으면 잇고(실행되는 중이면 대기열), 없으면 코디네이터의 배포된 에이전트로 「채널 이름 · 팀 코디네이터」(프로젝트는 「… · 코디네이터」)를 연다 */
 export const sendToChannel = async (info: ChannelInfo, message: OutgoingMessage, config: KernelConfig): Promise<ChannelDelivery> =>
 {
     const coordinator = info.coordinator;

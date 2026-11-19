@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { GET as purposeGet } from "@/app/api/channels/[kind]/[id]/purpose/route";
 import { GET as rulesGet } from "@/app/api/projects/[id]/rules/route";
+import { GET as triggersGet } from "@/app/api/projects/[id]/triggers/route";
 import { GET as togglesGet } from "@/app/api/channels/[kind]/[id]/toggles/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
 import { GET as teamTemplateGet } from "@/app/api/teams/[id]/template/route";
@@ -11,6 +12,7 @@ import type { Sent } from "@/lib/request";
 import { ChannelPurpose, ProjectRules } from "@/lib/teamsApi";
 import { TeamTemplateView } from "@/lib/templatesApi";
 import { ChannelToggles } from "@/lib/toggles";
+import { ProjectTriggers } from "@/lib/triggersApi";
 import { choiceFrom, type Params } from "@/lib/urlState";
 
 import { readRoute } from "./route";
@@ -21,7 +23,7 @@ import { readRoute } from "./route";
  * - 팀: `?details=info|members|settings` 가 팀 정보 창과 처음 선택할 탭이다. 창 안에서 탭을 옮겨도 다시 읽지 않게 창을 열 때 탭 셋의 값을 함께 읽는다.
  * - 프로젝트: `?people=1`(참여자) · `?settings=1`(프로젝트 설정) · `?connections=1`(연결: 커넥터 · 스킬 켜기).
  *
- * ⚠ 읽지 못한 값은 `undefined` 이고 창은 그 조각에 「읽지 못했어요」를 세운다. 배포 목록은 읽지 못하면 비어 있다.
+ * ⚠ 읽지 못한 값은 `undefined` 이고 창은 그 조각에 「읽지 못했어요」를 세운다. 배포된 에이전트 목록은 읽지 못하면 비어 있다.
  */
 export const TEAM_DETAILS_TABS = ["info", "members", "settings"] as const;
 
@@ -42,15 +44,15 @@ export type TeamDialogs = { readonly details: undefined } | ({ readonly details:
 
 export interface ProjectDialogs
 {
-    /** 참여자 창이 열렸으면 초대할 수 있는 배포 */
+    /** 참여자 창이 열렸으면 초대할 수 있는 배포된 에이전트 */
     readonly people?: ReadonlyArray<InstanceChoice>;
-    readonly settings?: { readonly purpose: ChannelPurpose | undefined; readonly rules: ProjectRules | undefined };
+    readonly settings?: { readonly purpose: ChannelPurpose | undefined; readonly rules: ProjectRules | undefined; readonly triggers: ProjectTriggers | undefined };
     readonly connections?: { readonly toggles: ChannelToggles | undefined };
 }
 
 const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
 
-/** 조직의 배포. 창의 초대 목록과 프로젝트 화면 「에이전트」 탭의 「에이전트 추가」가 읽는다 */
+/** 조직의 배포된 에이전트. 창의 초대 목록과 프로젝트 화면 「에이전트」 탭의 「에이전트 추가」가 읽는다 */
 export const deployments = async (): Promise<ReadonlyArray<InstanceChoice>> =>
     valueOf(await readRoute(Schema.Array(InstanceChoice), instancesGet, paths.instancesApi(), { params: {} })) ?? [];
 
@@ -80,16 +82,17 @@ export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamD
 
 export const loadProjectDialogs = async (id: string, search: Params): Promise<ProjectDialogs> =>
 {
-    const [people, settings, rules, listed] = await Promise.all([
+    const [people, settings, rules, triggers, listed] = await Promise.all([
         search.get("people") === null ? undefined : deployments(),
         search.get("settings") === null ? undefined : purpose("project", id),
         search.get("settings") === null ? undefined : readRoute(ProjectRules, rulesGet, paths.projectRulesApi(id), { params: { id } }).then((sent) => valueOf(sent)),
+        search.get("settings") === null ? undefined : readRoute(ProjectTriggers, triggersGet, paths.projectTriggersApi(id), { params: { id } }).then((sent) => valueOf(sent)),
         search.get("connections") === null ? undefined : toggles("project", id),
     ]);
 
     return {
         ...(people === undefined ? {} : { people }),
-        ...(search.get("settings") === null ? {} : { settings: { purpose: settings, rules } }),
+        ...(search.get("settings") === null ? {} : { settings: { purpose: settings, rules, triggers } }),
         ...(search.get("connections") === null ? {} : { connections: { toggles: listed } }),
     };
 };

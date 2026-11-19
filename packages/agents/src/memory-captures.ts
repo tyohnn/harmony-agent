@@ -19,7 +19,7 @@ export const memoryCaptures = (state: LedgerState, save: () => void): CaptureSto
             return undefined;
         }
 
-        if (capture.instanceId !== undefined && ofTenant(state.instances, tenantId, capture.instanceId) === undefined)
+        if (capture.instanceId !== undefined && ofTenant(state.agentInstances, tenantId, capture.instanceId) === undefined)
         {
             return undefined;
         }

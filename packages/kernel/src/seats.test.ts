@@ -11,7 +11,7 @@ import { prepareSeat, prepareSeatFrom, seatDriveMirrors, seatPlaces, seatsDir } 
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 배포 × 자리의 디스크(실행 구조 C-3). 자리마다 작업 폴더 · 드라이브 · 맞춘 목록이 따로 서고, 배포의 세션은 모두 그 자리에서 일한다.
+ * 배포된 에이전트 × 자리의 디스크(실행 구조 C-3). 자리마다 작업 폴더 · 드라이브 · 맞춘 목록이 따로 서고, 배포된 에이전트의 세션은 모두 그 자리에서 일한다.
  */
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "os-playground-seats-"));

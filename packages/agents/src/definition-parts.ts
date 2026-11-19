@@ -2,12 +2,12 @@ import { parseCron, validTimezone } from "./cron";
 import type { AgentConfig, TriggerTemplate } from "./definition";
 
 /**
- * 정의의 앱 · 규칙 · 트리거 본(2026-11-18, `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 3 · 5번).
+ * 에이전트 정의의 앱 · 규칙 · 에이전트 정의의 트리거(2026-11-18, `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 3 · 5번).
  *
  * - 앱: 이 에이전트가 쓰는 앱. 세션은 정의에 적힌 앱 가운데 실행 주체(`runnerOf`)가 추가한 것만 싣는다(`appsToLoad`, 2026-11-18).
  * - 규칙: 「이렇게 하라 / 하지 마라」는 행동의 약속이다. 프로젝트와 에이전트가 갖고 시스템 프롬프트의 「## 규칙」에 실린다(`composeRules`).
  *   사실은 규칙이 아니라 메모리에 둔다.
- * - 트리거 본: 일정 · 웹훅. 에이전트를 프로젝트에 더할 때 프로젝트의 트리거로 복사된다(옮기는 차례 4). 여기서는 본만 든다.
+ * - 에이전트 정의의 트리거: 스케줄러 · 웹훅. 에이전트를 프로젝트에 더할 때 프로젝트의 트리거로 복사된다(옮기는 차례 4). 여기서는 본만 든다.
  *
  * ⚠ **세 칸은 없어도 된다.** 칸이 없는 옛 버전은 빈 목록으로 읽는다(`definitionParts`). 다만 앱 칸이 없는 옛 정의는 지금까지처럼 실행 주체가 추가한 앱을
  *    모두 싣는다. 빈 목록으로 읽어 앱을 모두 빼면 고치지 않은 에이전트가 말없이 앱을 잃기 때문이다. 앱 칸을 한 번 적으면 적은 것만 싣는다.
@@ -22,7 +22,7 @@ export interface DefinitionParts
 
 type Parts = Pick<AgentConfig, "apps" | "rules" | "triggers">;
 
-/** 정의의 세 칸. 없는 칸은 빈 목록이다 */
+/** 에이전트 정의의 세 칸. 없는 칸은 빈 목록이다 */
 export const definitionParts = (config: Parts): DefinitionParts => ({ apps: config.apps ?? [], rules: config.rules ?? [], triggers: config.triggers ?? [] });
 
 /** 정의에 적혔지만 세션에 싣지 않은 앱과 그 이유. 실행 주체가 추가하지 않았거나(`not-installed`) 연결하지 않았다(`not-connected`) */
@@ -51,10 +51,10 @@ export const appsToLoad = (config: Pick<AgentConfig, "apps">, installed: Readonl
     };
 };
 
-/** 화면이 체크해 보일 앱. 적힌 앱이고, 앱 칸이 없는 옛 정의는 지금 싣는 설치한 앱 모두다 */
+/** 화면이 체크해 보일 앱. 적힌 앱이고, 앱 칸이 없는 옛 에이전트 정의는 지금 싣는 설치한 앱 모두다 */
 export const chosenApps = (config: Pick<AgentConfig, "apps">, installed: ReadonlyArray<string>): ReadonlyArray<string> => config.apps ?? installed;
 
-/** 앱 하나를 켜거나 끈 정의. 앱 칸이 없는 옛 정의는 설치한 앱 모두에서 시작해 칸을 적는다 */
+/** 앱 하나를 켜거나 끈 에이전트 정의. 앱 칸이 없는 옛 에이전트 정의는 설치한 앱 모두에서 시작해 칸을 적는다 */
 export const withAppChosen = <C extends Pick<AgentConfig, "apps">>(config: C, appId: string, on: boolean, installed: ReadonlyArray<string>): C =>
 {
     const current = chosenApps(config, installed).filter((id) => id !== appId);
@@ -82,9 +82,9 @@ export const rulesIssue = (rules: ReadonlyArray<string>): RulesIssue | undefined
     return rules.some((rule) => [...rule].length > RULE_LINE_LIMITS.length) ? "long_rule" : undefined;
 };
 
-export type PartsIssue = RulesIssue | "bad_cron" | "bad_timezone" | "empty_message";
+export type PartsIssue = RulesIssue | "bad_cron" | "bad_timezone" | "empty_message" | "bad_app_event";
 
-/** 정의의 세 칸에서 고칠 곳. 규칙의 상한, 트리거 본의 cron · 시간대 · 깨울 말을 잰다 */
+/** 에이전트 정의의 세 칸에서 고칠 곳. 규칙의 상한, 트리거의 cron · 시간대 · 보낼 말 · 앱 이벤트의 앱과 이름을 잰다 */
 export const partsIssue = (config: Parts): PartsIssue | undefined =>
 {
     const parts = definitionParts(config);
@@ -110,6 +110,11 @@ export const partsIssue = (config: Parts): PartsIssue | undefined =>
         if (trigger.kind === "schedule" && !validTimezone(trigger.timezone))
         {
             return "bad_timezone";
+        }
+
+        if (trigger.kind === "app_event" && (trigger.app_id.trim() === "" || trigger.event.trim() === ""))
+        {
+            return "bad_app_event";
         }
     }
 

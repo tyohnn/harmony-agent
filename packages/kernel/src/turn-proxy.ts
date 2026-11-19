@@ -12,7 +12,7 @@ import { seal, unseal, vaultKey } from "./vault";
  * 실행기 밖의 대리 창구(실행 구조 C-5). 실행기 안의 모델이 셸로 환경을 읽고 프로세스 목록을 볼 수 있으므로, 실행기에는 비밀을 두지 않는다.
  * 대신 턴마다 **짧게 사는 키 하나**를 주고, 비밀이 드는 요청은 서버가 키를 알아본 뒤 비밀을 붙여 대신 보낸다.
  *
- * ⚠ **대신 보내는 길은 둘이다.** 모델 호출(`/proxy/model/…`)은 Anthropic(또는 AI Gateway)으로, 앱 · 정의의 MCP 서버(`/proxy/apps/<이름>`)는 그 서버로
+ * ⚠ **대신 보내는 길은 둘이다.** 모델 호출(`/proxy/model/…`)은 Anthropic(또는 AI Gateway)으로, 앱 · 에이전트 정의의 MCP 서버(`/proxy/apps/<이름>`)는 그 서버로
  *    간다. 앞은 Console 키를, 뒤는 앱 API 의 키(`grants.ts`)와 금고의 OAuth 토큰을 서버가 붙인다. 이 비밀들은 턴 명세에도, 실행기의 환경에도,
  *    `--mcp-config` 인자에도 실리지 않는다.
  * ⚠ **키는 그 세션의 그 턴에만 듣는다.** 서명한 본문(`k: "proxy"`)에 세션 · 조직 · 턴을 싣고, 창구의 세션과 다르거나 턴이 끝나 DB 에서 삭제됐으면
@@ -116,7 +116,7 @@ export interface ProxyTurn
     readonly sessionId: string;
     /** 서버가 가진 모델의 길(`config.sdkEnv`) */
     readonly sdkEnv: Readonly<Record<string, string | undefined>>;
-    /** 정의 · 설치한 앱의 MCP 서버(`os` 서버는 넣지 않는다. 실행기의 연결로 잇는다) */
+    /** 에이전트 정의 · 설치한 앱의 MCP 서버(`os` 서버는 넣지 않는다. 실행기의 연결로 잇는다) */
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
 }
 

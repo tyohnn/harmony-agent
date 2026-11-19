@@ -179,7 +179,7 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     {
         const [row] = await rows<WakeRow>(
             `insert into os.app_wake (id, tenant_id, app_id, app_name, deployment_id, session_id, at, note, created_at)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9 where exists (select 1 from os.instance where tenant_id = $2 and id = $5)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9 where exists (select 1 from os.agent_instance where tenant_id = $2 and id = $5)
              returning *`,
             [wake.id, tenantId, wake.appId, wake.appName, wake.deploymentId, wake.sessionId ?? null, wake.at, wake.note ?? null, wake.createdAt],
         );

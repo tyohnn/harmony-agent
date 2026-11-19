@@ -13,9 +13,9 @@ import { hireInLedger, projectInLedger } from "./testing/fixtures";
 
 /**
  * 세션에 넣는 메모리(2026-11-06). 커널이 턴 앞에 자리마다의 `memory/MEMORY.md` 와 다른 메모리 파일의 목록을 DB 에서 읽는다. 채널의 대화는 브리핑에,
- * 채널에 서지 않은 대화(사람이 연 세션 · 배포의 실행)는 시스템 프롬프트에 싣는다. 자리는 프로젝트와 에이전트 둘이다(2026-11-17). 옛 기억(`os.memory`)은 처음 읽을 때 메모리 공간으로 옮긴다.
+ * 채널에 서지 않은 대화(사람이 연 세션 · 배포된 에이전트의 실행)는 시스템 프롬프트에 싣는다. 자리는 프로젝트와 에이전트 둘이다(2026-11-17). 옛 기억(`os.memory`)은 처음 읽을 때 메모리 공간으로 옮긴다.
  *
- * 배포 카피는 마케팅 팀(공개)의 팀원이다. 민지는 조직의 구성원이다.
+ * 배포된 에이전트 카피는 마케팅 팀(공개)의 팀원이다. 민지는 조직의 구성원이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
@@ -112,7 +112,7 @@ describe("옛 기억 옮기기", () =>
     it("옛 기억은 범위에 따라 에이전트 공간 · DM 공간 · 채널 공간의 memory/ 로 옮기고, 채널 공간에서는 배포마다 겹치지 않는 폴더에 둔다. 삭제한 메모리는 되살리지 않는다", async () =>
     {
         const id = await hireInLedger(config, "옛 비서");
-        const instance = await config.store.getInstance(config.tenantId, id);
+        const instance = await config.store.getAgentInstance(config.tenantId, id);
         const write = async (scope: string, path: string, content: string): Promise<void> =>
         {
             await config.store.writeMemory(config.tenantId, instance?.memoryStoreId ?? "", { id: randomUUID(), path, content, scope, actor: { type: "user_actor", userId: LOCAL_USER.id }, now: "2026-11-04T00:00:00.000Z" });

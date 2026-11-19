@@ -89,7 +89,7 @@ export const memoryAppAccess = (state: LedgerState, save: () => void): AppAccess
 
     scheduleAppWake: async (tenantId, wake) =>
     {
-        if (ofTenant(state.instances, tenantId, wake.deploymentId) === undefined)
+        if (ofTenant(state.agentInstances, tenantId, wake.deploymentId) === undefined)
         {
             return undefined;
         }

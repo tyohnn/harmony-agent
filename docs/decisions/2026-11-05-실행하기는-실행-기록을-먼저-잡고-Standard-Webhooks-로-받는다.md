@@ -5,6 +5,9 @@
   웹훅 문서, 리드의 조율(「들어오는 웹훅은 Standard Webhooks 로 받고, 이벤트를 배포로 보내는 길은 인증과 따로 둔다」)
 - 자리: `packages/agents/src/cron.ts` · `deployment.ts` · `packages/kernel/src/wake.ts` · `hooks.ts` · `outbound.ts` ·
   `supabase/migrations/20261105100200_deployment_wake.sql` · `apps/shell/src/app/api/deployments/**`
+- 상태: 일정과 들어오는 웹훅은 배포가 아니라 프로젝트의 트리거가 갖는다(2026-11-18, 일부 대체됨 →
+  [하모니가 프로젝트를 돌리고 대화의 주체는 사람 한 명이다](2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md) 4번).
+  「실행 한 줄을 먼저 잡는다」와 Standard Webhooks 는 그대로이고, 프로젝트의 줄은 `project_trigger_run` 이 잡는다.
 
 ## 무엇을 정했나
 

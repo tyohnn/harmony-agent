@@ -114,7 +114,7 @@ const finishThread = async (
 
 /**
  * 스레드 세션의 턴이 끝났을 때 호출한다(`turns.ts`). 그 턴에서 에이전트가 `thread.done` 으로 스레드를 끝냈으면 코디네이터에게 알린다.
- * 중간 턴(끝내지 않은 턴) · 채널 스레드의 세션이 아닌 세션 · DB 에 그 배포가 끝낸 기록이 없는 턴은 `undefined` 다.
+ * 중간 턴(끝내지 않은 턴) · 채널 스레드의 세션이 아닌 세션 · DB 에 그 배포된 에이전트가 끝낸 기록이 없는 턴은 `undefined` 다.
  */
 export const recordThreadTurn = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<ThreadRecord | undefined> =>
 {

@@ -22,7 +22,7 @@ export const hireInLedger = async (config: KernelConfig, name: string): Promise<
     return instance?.id ?? "";
 };
 
-/** 세션 하나를 DB 에 연다. 배포를 주면 그 배포가 연 세션이다 */
+/** 세션 하나를 DB 에 연다. 배포된 에이전트를 주면 그 배포된 에이전트가 연 세션이다 */
 export const sessionInLedger = async (config: KernelConfig, instanceId?: string, openedBy?: string): Promise<string> =>
 {
     const id = randomUUID();

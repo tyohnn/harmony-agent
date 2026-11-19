@@ -18,7 +18,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
 /**
  * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 시스템 도구 `channel.read` · `channel.search` · `drive.*` 의 범위를 잰다.
  *
- * 배포 카피는 마케팅(공개) · 기밀(비공개) · 금고(비공개) 팀의 팀원이다. 나(소유자)는 세 팀의 팀원이고, 동료는 마케팅 팀만의 팀원이다.
+ * 배포된 에이전트 카피는 마케팅(공개) · 기밀(비공개) · 금고(비공개) 팀의 팀원이다. 나(소유자)는 세 팀의 팀원이고, 동료는 마케팅 팀만의 팀원이다.
  */
 const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 

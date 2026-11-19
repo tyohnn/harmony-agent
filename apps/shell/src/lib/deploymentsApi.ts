@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 
-import { DeploymentRunRow, InstanceRow } from "./agentsApi";
+import { DeploymentRunRow, AgentInstanceRow } from "./agentsApi";
 
 /**
- * 배포 상세 화면이 받는 값의 모양: 배포 하나와 실행 기록(세션의 쪽을 더한 것). 서버가 창구의 답을 이 모양으로 읽는다(`agents/_lib/loadAgents.ts` · `loadTabs.ts`).
+ * 배포된 에이전트 상세 화면이 받는 값의 모양: 배포된 에이전트 하나와 실행 기록(세션의 쪽을 더한 것). 서버가 창구의 답을 이 모양으로 읽는다(`agents/_lib/loadAgents.ts` · `loadTabs.ts`).
  */
 const DeploymentAgent = Schema.Struct({
     id: Schema.String,
@@ -14,7 +14,7 @@ const DeploymentAgent = Schema.Struct({
     versions: Schema.Array(Schema.Number),
 });
 
-export const DeploymentDetail = Schema.Struct({ deployment: InstanceRow, agent: DeploymentAgent });
+export const DeploymentDetail = Schema.Struct({ deployment: AgentInstanceRow, agent: DeploymentAgent });
 
 export type DeploymentDetail = typeof DeploymentDetail.Type;
 

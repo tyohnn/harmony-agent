@@ -21,5 +21,5 @@ export const deployChoices = (
     ...templates.map((template): DeployChoice => ({ kind: "template", id: template.key, name: template.title })),
 ];
 
-/** 배포 이름 칸. 사람이 고치기 전에는 선택한 것의 이름을 따르고, 고친 뒤에는 그대로 둔다 */
+/** 배포된 에이전트 이름 칸. 사람이 고치기 전에는 선택한 것의 이름을 따르고, 고친 뒤에는 그대로 둔다 */
 export const deploymentName = (typed: string | undefined, choice: DeployChoice | undefined): string => typed ?? choice?.name ?? "";

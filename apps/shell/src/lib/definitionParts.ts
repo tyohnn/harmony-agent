@@ -1,7 +1,7 @@
 import { RULE_LINE_LIMITS, type PartsIssue } from "@os-playground/agents";
 
 /**
- * 정의의 앱 · 규칙 · 트리거 본에서 고칠 곳(도메인의 `partsIssue`)을 사람이 읽을 글로. 에이전트를 만들고 고치는 창구가 400 의 오류로 돌려준다.
+ * 에이전트 정의의 앱 · 규칙 · 에이전트 정의의 트리거에서 고칠 곳(도메인의 `partsIssue`)을 사람이 읽을 글로. 에이전트를 만들고 고치는 창구가 400 의 오류로 돌려준다.
  */
 export const partsIssueText = (issue: PartsIssue): string =>
 {
@@ -16,6 +16,8 @@ export const partsIssueText = (issue: PartsIssue): string =>
         case "bad_timezone":
             return "트리거의 시간대를 찾지 못했어요. 예: Asia/Seoul";
         case "empty_message":
-            return "트리거마다 에이전트에게 보낼 말을 적어 주세요.";
+            return "트리거마다 에이전트에게 보낼 메시지를 적어 주세요.";
+        case "bad_app_event":
+            return "앱 이벤트 트리거에는 앱과 이벤트 이름을 적어 주세요.";
     }
 };

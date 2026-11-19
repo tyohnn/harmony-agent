@@ -408,7 +408,7 @@ const record = async () =>
         const uploads = message.upload === undefined ? [] : [{ name: message.upload, mediaType: mediaTypeOf(message.upload), data: readFileSync(join(dir, message.upload)).toString("base64") }];
         const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
 
-        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
+        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포된 에이전트에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
         if (message.newSession === true && sessionId !== undefined)
         {
             const archived = await call(`/api/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify({ archived: true }) });

@@ -32,7 +32,7 @@ export interface SeatLoad
         readonly plugins: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
         readonly names: ReadonlyArray<string>;
     };
-    /** 스킬 플러그인을 지을 앱. 실리는 앱과 정의가 스킬을 적은 앱(꺼도)이다 */
+    /** 스킬 플러그인을 지을 앱. 실리는 앱과 에이전트 정의가 스킬을 적은 앱(꺼도)이다 */
     readonly skillApps: ReadonlyArray<AppManifest>;
     /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
     readonly off: TurnedOff | undefined;
@@ -45,7 +45,7 @@ export interface SeatLoad
     readonly missing: ReadonlyArray<string>;
 }
 
-/** 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
+/** 에이전트 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
 export interface DefinitionSkill
 {
     readonly type: string;
@@ -102,7 +102,7 @@ export const turnedOffAt = async (seat: ToggleSeat, config: KernelConfig): Promi
         return [];
     }));
 
-/** 정의의 스킬이 가리키는 앱 번호 */
+/** 에이전트 정의의 스킬이 가리키는 앱 번호 */
 const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySet<string> =>
     new Set(skills.flatMap((skill) => (skill.type === "custom" && skill.skill_id.includes(":") ? [skill.skill_id.split(":")[0] ?? ""] : [])));
 
@@ -147,7 +147,7 @@ export const seatLoad = async (
     };
 };
 
-/** 정의에 적혔지만 이 턴에 싣지 않은 앱 모두. 설치하지 않은 앱과, 실었지만 연결하지 않아 SDK 에 넘기지 않은 앱(`appTurn` 의 `unconnected`)이다 */
+/** 에이전트 정의에 적혔지만 이 턴에 싣지 않은 앱 모두. 설치하지 않은 앱과, 실었지만 연결하지 않아 SDK 에 넘기지 않은 앱(`appTurn` 의 `unconnected`)이다 */
 export const droppedAppsOf = (load: Pick<SeatLoad, "droppedApps">, turn: { readonly unconnected: ReadonlyArray<string> }): ReadonlyArray<DroppedApp> =>
     [...load.droppedApps, ...turn.unconnected.map((appId) => ({ appId, reason: "not-connected" as const }))];
 

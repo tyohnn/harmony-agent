@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { harmonyConfig, HARMONY_NAME, isEveryoneTeam, isHarmony, type Agent, type Instance } from "@os-playground/agents";
+import { harmonyConfig, HARMONY_NAME, isEveryoneTeam, isHarmony, type Agent, type AgentInstance } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
 import { eachTenant, type KernelConfig, type KernelEnv } from "./config";
@@ -11,9 +11,9 @@ import { homesDir } from "./instances";
 /**
  * 하모니의 고용과 찾기(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
  *
- * ⚠ **하모니는 조직이 처음 설 때 `foundTenant` 가 이 함수로 고용한다.** 조직이 쓰는 고용(`hire`)은 운영이 관리하는 정의를 거절하므로 이 길만 하모니를 세운다.
- * ⚠ 홈 폴더는 펼치지 않는다. 옛 홈은 컴퓨터와 배포 카드만 가리키고 세션은 자리의 작업 폴더에서 일한다(`seats.ts`).
- * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 배포가 있으면 그것을 돌려준다. 동시에 두 번 호출하면 둘이 설 수 있으나, 호출하는 곳이
+ * ⚠ **하모니는 조직이 처음 설 때 `foundTenant` 가 이 함수로 고용한다.** 조직이 쓰는 고용(`hire`)은 운영이 관리하는 에이전트 정의를 거절하므로 이 길만 하모니를 세운다.
+ * ⚠ 홈 폴더는 펼치지 않는다. 옛 홈은 컴퓨터와 배포된 에이전트 카드만 가리키고 세션은 자리의 작업 폴더에서 일한다(`seats.ts`).
+ * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 배포된 에이전트가 있으면 그것을 돌려준다. 동시에 두 번 호출하면 둘이 설 수 있으나, 호출하는 곳이
  *    조직을 세울 때(`foundTenant`)와 서버가 뜰 때(`ensureHarmonies`)뿐이라 잠그지 않았다.
  * ⚠ **하모니는 「전체」 팀의 팀원이자 팀 코디네이터다**(2026-11-10, `docs/decisions/2026-11-10-하모니는-사이드바-맨-위의-DM-이고-전체-팀의-코디네이터다.md`).
  *    고용과 함께 그 자리도 여기서 맞춘다. 다른 팀에는 넣지 못한다(`managed`).
@@ -22,11 +22,11 @@ import { homesDir } from "./instances";
 const harmonyAgent = async (config: KernelConfig): Promise<Agent | undefined> =>
     (await config.store.listAgents(config.tenantId)).find((each) => isHarmony(each.config) && !each.archived);
 
-export const harmonyOf = async (config: KernelConfig): Promise<Instance | undefined> =>
+export const harmonyOf = async (config: KernelConfig): Promise<AgentInstance | undefined> =>
 {
     const agent = await harmonyAgent(config);
 
-    return agent === undefined ? undefined : (await config.store.listInstances(config.tenantId, agent.id)).find((instance) => instance.status !== "archived");
+    return agent === undefined ? undefined : (await config.store.listAgentInstances(config.tenantId, agent.id)).find((instance) => instance.status !== "archived");
 };
 
 /**
@@ -34,7 +34,7 @@ export const harmonyOf = async (config: KernelConfig): Promise<Instance | undefi
  *
  * ⚠ DB 를 바로 써서 커널의 `managed` 판정(`addTeamMember` · `setTeamLead`)을 지나지 않는 길은 여기 하나다.
  */
-const seatInEveryone = async (harmony: Instance, config: KernelConfig, now: Date): Promise<void> =>
+const seatInEveryone = async (harmony: AgentInstance, config: KernelConfig, now: Date): Promise<void> =>
 {
     const everyone = (await config.store.listTeams(config.tenantId)).find(isEveryoneTeam);
 
@@ -55,12 +55,12 @@ const seatInEveryone = async (harmony: Instance, config: KernelConfig, now: Date
 };
 
 /**
- * 조직의 모든 프로젝트의 코디네이터를 하모니로 맞춘다(2026-11-17). 프로젝트의 코디네이터는 늘 하모니라, 그 전에 다른 배포가 맡던 옛 프로젝트도 서버가 뜰 때 옮긴다.
+ * 조직의 모든 프로젝트의 코디네이터를 하모니로 맞춘다(2026-11-17). 프로젝트의 코디네이터는 늘 하모니라, 그 전에 다른 배포된 에이전트가 맡던 옛 프로젝트도 서버가 뜰 때 옮긴다.
  * 이미 하모니면 아무것도 바꾸지 않는다(멱등).
  *
  * ⚠ 옛 코디네이터의 채널 세션은 그대로 남는다. 가운데의 대화는 하모니의 새 채널 세션으로 다시 시작한다.
  */
-const coordinateProjects = async (harmony: Instance, config: KernelConfig): Promise<void> =>
+const coordinateProjects = async (harmony: AgentInstance, config: KernelConfig): Promise<void> =>
 {
     for (const project of await config.store.listProjects(config.tenantId))
     {
@@ -71,7 +71,7 @@ const coordinateProjects = async (harmony: Instance, config: KernelConfig): Prom
     }
 };
 
-const hireHarmony = async (config: KernelConfig, now: Date): Promise<Instance | undefined> =>
+const hireHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstance | undefined> =>
 {
     const agent = await harmonyAgent(config)
         ?? await config.store.createAgent(config.tenantId, { id: randomUUID(), config: harmonyConfig(), now: now.toISOString() });
@@ -97,7 +97,7 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<Instance | 
 };
 
 /** 하모니를 고용하고 「전체」 팀의 자리와 프로젝트의 코디네이터까지 맞춘다. 다시 호출해도 하나이고 자리도 그대로다(멱등) */
-export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<Instance | undefined> =>
+export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstance | undefined> =>
 {
     const harmony = await harmonyOf(config) ?? await hireHarmony(config, now);
 

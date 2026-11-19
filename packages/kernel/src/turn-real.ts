@@ -1,4 +1,4 @@
-import { specOf, type Briefing, type Instance } from "@os-playground/agents";
+import { specOf, type Briefing, type AgentInstance } from "@os-playground/agents";
 import { speakerOf, type AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
@@ -56,12 +56,12 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
     session.events.map((timed) => timed.event).reduce<string | undefined>((found, event) => (event.kind === "session.started" ? event.sessionId : found), undefined);
 
 /**
- * 자리의 컴퓨터 규격. 배포의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포가 가리키는 환경이다.
- * 배포 없는 세션은 조직의 기본 환경이다(세션에 적는 환경과 같다, `environments.ts` 의 `environmentForSession`).
+ * 자리의 컴퓨터 규격. 배포된 에이전트의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포된 에이전트가 가리키는 환경이다.
+ * 배포된 에이전트 없는 세션은 조직의 기본 환경이다(세션에 적는 환경과 같다, `environments.ts` 의 `environmentForSession`).
  *
  * ⚠ 읽지 못하면 호출하는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
  */
-export const seatComputer = async (deployment: Instance | undefined, config: KernelConfig): Promise<SeatComputer> =>
+export const seatComputer = async (deployment: AgentInstance | undefined, config: KernelConfig): Promise<SeatComputer> =>
 {
     const computer = deployment === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
     const spec = computer?.spec ?? specOf(deployment === undefined ? await defaultEnvironmentOf(config) : await environmentOfDeployment(deployment, config));
@@ -115,8 +115,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
     const { seatDisk, seed } = folders;
     const host = input.host ?? runnerHost(config);
-    // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 턴은 실행된다(드라이브 없이)
-    // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포)에서는 디스크에 다운로드하지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28). 자리마다 기계를 나누는 샌드박스는 맞춘다
+    // ⚠ 배포된 에이전트의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 턴은 실행된다(드라이브 없이)
+    // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포한 서버)에서는 디스크에 다운로드하지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28). 자리마다 기계를 나누는 샌드박스는 맞춘다
     const drive = instance === undefined || seatDisk === undefined || !seatDriveMirrors(process.env, host.isolatesSeats === true) ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
@@ -175,7 +175,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 규칙(프로젝트 → 에이전트)은 턴마다 읽어 정의의 지침 뒤 · 메모리 앞에 싣는다(`project-rules.ts`). 읽지 못해도 턴은 실행된다(규칙 없이)
+    // ⚠ 규칙(프로젝트 → 에이전트)은 턴마다 읽어 에이전트 정의의 지침 뒤 · 메모리 앞에 싣는다(`project-rules.ts`). 읽지 못해도 턴은 실행된다(규칙 없이)
     const ruleText = instance === undefined ? undefined : await rulesPrompt(session.seat, instance.definition, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 규칙을 읽지 못했어요(${session.id})`, error);
@@ -187,7 +187,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions({ ...instance.definition, skills: [...definitionSkills] }, memory, names), names, loadedSeat.off);
 
-    // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 이벤트 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
+    // ⚠ 에이전트 정의가 적었지만 싣지 못한 스킬은 알릴 이벤트 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
     //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
     if (definition?.droppedSkills !== undefined)
     {
@@ -198,7 +198,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
     // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
-    //   조직 · 정의가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록)
+    //   조직 · 에이전트 정의가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록)
     const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? [])], config);
     let outcome: SliceOutcome;
 

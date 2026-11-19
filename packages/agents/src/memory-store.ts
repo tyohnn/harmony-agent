@@ -25,7 +25,6 @@ import { memorySystemTurns } from "./memory-system-turns";
 import { memoryTranscripts } from "./memory-transcripts";
 import { memoryConnectorConnections } from "./memory-connector-connections";
 import { memoryMarketplace } from "./memory-marketplace";
-import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
 import { memoryDeployments } from "./memory-deployments";
 import { memoryDrive } from "./memory-drive";
@@ -35,9 +34,10 @@ import { memoryIdentity } from "./memory-identity";
 import { memoryInbox } from "./memory-inbox";
 import { memoryMembership } from "./memory-membership";
 import { memoryProjects } from "./memory-projects";
+import { memoryProjectTriggers } from "./memory-project-triggers";
 import { ensureEveryoneTeam, memoryTeams } from "./memory-teams";
 import { memoryTemplates } from "./memory-templates";
-import type { Instance, SessionRecord, Store } from "./store";
+import type { AgentInstance, SessionRecord, Store } from "./store";
 import type { TranscriptEntry } from "./store-transcripts";
 
 /**
@@ -45,8 +45,8 @@ import type { TranscriptEntry } from "./store-transcripts";
  *
  * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 DB 가 바뀌지 않는다.
  * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-drive-shares.ts` · `memory-deployments.ts` · `memory-templates.ts` · `memory-app-subscriptions.ts` · `memory-channels.ts` · `memory-app-access.ts` · `memory-inbox.ts` · `memory-app-credentials.ts` · `memory-app-installations.ts` · `memory-link-preferences.ts` · `memory-environments.ts` · `memory-identity.ts` · `memory-membership.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
- * ⚠ 배포가 새로 가리키는 환경은 그 테넌트의 보관하지 않은 환경이어야 하고, 아니면 고용은 `undefined` 를 돌려준다. 세션이 적는 환경은
- *    프로젝트 · 배포처럼 따로 재지 않는다. Postgres 에서는 외래 키 (environment_id, tenant_id) 가 막는다.
+ * ⚠ 배포된 에이전트가 새로 가리키는 환경은 그 테넌트의 보관하지 않은 환경이어야 하고, 아니면 고용은 `undefined` 를 돌려준다. 세션이 적는 환경은
+ *    프로젝트 · 배포된 에이전트처럼 따로 재지 않는다. Postgres 에서는 외래 키 (environment_id, tenant_id) 가 막는다.
  */
 const newestFirst = (left: SessionRecord, right: SessionRecord): number => right.updatedAt.localeCompare(left.updatedAt);
 
@@ -182,12 +182,12 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         readEvents: async (sessionId, from = 0) => (state.sessions[sessionId] === undefined ? [] : hooks.readEvents(sessionId).slice(from)),
 
         ...memoryProjects(state, save),
+        ...memoryProjectTriggers(state, save),
         ...memoryTeams(state, save),
         ...memoryDrive(state, save),
         ...memoryDriveShares(state, save),
         ...memoryDeployments(state, save),
         ...memoryTemplates(state, save),
-        ...memoryAppSubscriptions(state, save),
         ...memoryChannels(state, save),
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
@@ -293,21 +293,21 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 return undefined;
             }
 
-            const record: Instance = { ...instance, tenantId, status: "active", hookTarget: instance.hookTarget ?? "new_session" };
+            const record: AgentInstance = { ...instance, tenantId, status: "active" };
 
-            state.instances[record.id] = record;
+            state.agentInstances[record.id] = record;
             save();
 
             return { ...record };
         },
-        getInstance: async (tenantId, id) =>
+        getAgentInstance: async (tenantId, id) =>
         {
-            const found = ofTenant(state.instances, tenantId, id);
+            const found = ofTenant(state.agentInstances, tenantId, id);
 
             return found === undefined ? undefined : { ...found };
         },
-        listInstances: async (tenantId, agentId) =>
-            Object.values(state.instances).filter((row) => row.tenantId === tenantId && (agentId === undefined || row.agentId === agentId)).map((row) => ({ ...row })),
+        listAgentInstances: async (tenantId, agentId) =>
+            Object.values(state.agentInstances).filter((row) => row.tenantId === tenantId && (agentId === undefined || row.agentId === agentId)).map((row) => ({ ...row })),
 
         createMemoryStore: async (tenantId, store) =>
         {

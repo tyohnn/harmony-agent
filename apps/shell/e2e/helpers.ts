@@ -101,8 +101,8 @@ export interface UploadBody
 }
 
 /**
- * 새 배포 하나를 새 프로젝트에 더하고 그 배포에게 첫 메시지를 보내 세션을 연 뒤 그 세션 화면으로 간다(2026-11-17). DM 을 걷어 세션은 프로젝트
- * 안에서만 열고(`POST /api/sessions` 의 `projectId`), 테스트마다 새 프로젝트 · 새 배포라 다른 실행과 섞이지 않는다. 녹화는 세션의 첫 메시지로
+ * 새 배포된 에이전트 하나를 새 프로젝트에 더하고 그 배포된 에이전트에게 첫 메시지를 보내 세션을 연 뒤 그 세션 화면으로 간다(2026-11-17). DM 을 걷어 세션은 프로젝트
+ * 안에서만 열고(`POST /api/sessions` 의 `projectId`), 테스트마다 새 프로젝트 · 새 배포된 에이전트라 다른 실행과 섞이지 않는다. 녹화는 세션의 첫 메시지로
  * 짝지어지므로 DM 으로 뜬 테이프도 같은 말이면 재생된다. 연 세션의 번호를 돌려준다.
  */
 export const send = async (page: Page, text: string, uploads: ReadonlyArray<UploadBody> = [], agentName?: string): Promise<string> =>
@@ -124,11 +124,11 @@ export const send = async (page: Page, text: string, uploads: ReadonlyArray<Uplo
     return session.id;
 };
 
-/** 앱을 쓰는 말로 세션을 연다. 배포의 세션은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
+/** 앱을 쓰는 말로 세션을 연다. 배포된 에이전트의 세션은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
 export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<string> => send(page, text);
 
 /**
- * 테이프로 실행되는 팀 채널의 배포 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
+ * 테이프로 실행되는 팀 채널의 배포된 에이전트 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
  */
 export const CHANNEL_AGENT = {
     model: { id: "claude-haiku-5-5" },
@@ -142,7 +142,7 @@ export const CHANNEL_AGENT = {
     hooks: [],
 };
 
-/** 테이프로 실행되는 팀 채널의 배포 하나. 이름은 시나리오의 이름 그대로다 */
+/** 테이프로 실행되는 팀 채널의 배포된 에이전트 하나. 이름은 시나리오의 이름 그대로다 */
 export const deployChannelAgent = async (request: APIRequestContext, name: string): Promise<string> =>
 {
     const agent = await (await request.post("/api/agents", { data: { name, ...CHANNEL_AGENT } })).json() as { id: string };
@@ -227,7 +227,7 @@ export const idle = async (page: Page): Promise<void> =>
     await expect(page.getByRole("status")).toHaveCount(0);
 };
 
-/** 빈 에이전트 정의. 이름만 바꿔 배포 하나를 세울 때 쓴다 */
+/** 빈 에이전트 정의. 이름만 바꿔 배포된 에이전트 하나를 세울 때 쓴다 */
 export const BLANK = {
     model: { id: "claude-opus-5-5" },
     tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
@@ -236,7 +236,7 @@ export const BLANK = {
     hooks: [],
 };
 
-/** 그 이름의 에이전트를 만들고 고용해 배포 번호를 돌려준다 */
+/** 그 이름의 에이전트를 만들고 고용해 배포된 에이전트 번호를 돌려준다 */
 export const deploy = async (request: APIRequestContext, name: string): Promise<string> =>
 {
     const agent = await (await request.post("/api/agents", { data: { name, ...BLANK } })).json() as { id: string };
@@ -246,7 +246,7 @@ export const deploy = async (request: APIRequestContext, name: string): Promise<
 };
 
 /**
- * 팀장 배포 하나를 둔 팀을 세운다. 프로젝트는 팀과 함께만 열고 그 팀의 팀장이 코디네이터를 맡으므로, 프로젝트가 필요한 테스트는 이 팀으로 연다
+ * 팀장 배포된 에이전트 하나를 둔 팀을 세운다. 프로젝트는 팀과 함께만 열고 그 팀의 팀장이 코디네이터를 맡으므로, 프로젝트가 필요한 테스트는 이 팀으로 연다
  * (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 export const ledTeam = async (request: APIRequestContext, name: string, visibility: "public" | "private" = "public"): Promise<{ readonly teamId: string; readonly lead: string; readonly leadId: string }> =>

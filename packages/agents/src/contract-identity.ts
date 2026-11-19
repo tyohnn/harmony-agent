@@ -44,18 +44,15 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(await store.listMemberships(id())).toEqual([]);
     });
 
-    it("줄의 조직 찾기는 배포와 앱 이벤트 구독의 번호로 그 줄의 조직을 찾고, 없는 번호는 없는 것으로 답한다", async () =>
+    it("줄의 조직 찾기는 배포된 에이전트의 번호로 그 줄의 조직을 찾고, 없는 번호는 없는 것으로 답한다", async () =>
     {
         const store = await ready();
         const agent = await store.createAgent(B, { id: id(), config: blankConfig("비서"), now: at(0) });
         const memory = await store.createMemoryStore(B, { id: id(), name: "비서", createdAt: at(0) });
         const deploymentId = (await store.hire(B, { id: id(), agentId: agent.id, name: "비서", home: "/homes/b", memoryStoreId: memory.id, hiredAt: at(0) }))?.id ?? "";
-        const subscription = await store.saveAppSubscription(B, { id: id(), appId: "sample-todo", deploymentId, eventNames: ["card.added"], secret: `whsec_${"A".repeat(43)}=`, status: "active", now: at(1) });
 
         expect(await store.locateTenant({ kind: "deployment", id: deploymentId })).toBe(B);
-        expect(await store.locateTenant({ kind: "app_subscription", id: subscription?.id ?? "" })).toBe(B);
         expect(await store.locateTenant({ kind: "deployment", id: id() })).toBeUndefined();
-        expect(await store.locateTenant({ kind: "app_subscription", id: id() })).toBeUndefined();
     });
 
     it("로컬 계정은 이메일 하나에 하나이고, 다시 세워도 처음 것을 덮지 않으며, 없는 이메일은 없는 것으로 답한다", async () =>
@@ -122,8 +119,8 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(message).toBeDefined();
         expect(await store.listChannelMessages(B, { kind: "team", teamId: team.id })).toEqual([]);
         expect(await store.getChannelMessage(B, message?.id ?? "")).toBeUndefined();
-        expect((await store.listInstances(B)).map((row) => row.id)).not.toContain(deployment?.id);
-        expect(await store.getInstance(B, deployment?.id ?? "")).toBeUndefined();
+        expect((await store.listAgentInstances(B)).map((row) => row.id)).not.toContain(deployment?.id);
+        expect(await store.getAgentInstance(B, deployment?.id ?? "")).toBeUndefined();
         expect(await store.getAgent(B, agent.id)).toBeUndefined();
         expect((await store.listSessions(B)).map((row) => row.id)).not.toContain(session.id);
         expect(await store.getSession(B, session.id)).toBeUndefined();

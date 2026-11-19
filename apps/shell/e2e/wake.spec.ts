@@ -2,14 +2,16 @@ import { createHmac } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { approveUntilIdle, README, transcript } from "./helpers";
+import { approveUntilIdle, BLANK, README, transcript } from "./helpers";
 
 /**
- * 실행하기(8단계). 「앱이 먼저 실행하기」: 사람이 호출하지 않았는데 들어온 웹훅이 배포의 세션을 연다.
+ * 실행하기 · 프로젝트의 웹훅(2026-11-18). 「앱이 먼저 실행하기」: 사람이 호출하지 않았는데 들어온 웹훅이 프로젝트의 에이전트를 실행한다.
+ * 스케줄러 · 웹훅 · 앱 이벤트는 배포된 에이전트가 아니라 프로젝트가 갖는다. 에이전트 정의에 웹훅 트리거가 있는 에이전트를 프로젝트에 더하면 그 트리거가 프로젝트의 트리거로 복사된다.
  *
- * ⚠ 서명은 보내는 쪽처럼 Standard Webhooks 로 이 테스트가 직접 만든다. 비밀은 배포 탭의 「비밀 보기」에서 읽는다.
- * ⚠ 웹훅이 연 세션은 README 테이프(`recordings/readme-fix`)로 실행되고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
- * ⚠ 일정이 실행하는 길은 시계를 넣어야 재므로 커널 테스트(`packages/kernel/src/wake.test.ts`)가 잰다.
+ * ⚠ 서명은 보내는 쪽처럼 Standard Webhooks 로 이 테스트가 직접 만든다. 비밀은 프로젝트 설정의 「비밀 보기」에서 읽는다.
+ * ⚠ 웹훅이 연 세션은 README 테이프로 실행되고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
+ * ⚠ 일정이 실행하는 길과 복사 · 빼기 · 꺼 둔 줄 · 한 번만 실행은 시계를 넣어 커널 테스트(`packages/kernel/src/project-triggers.test.ts`)가 잰다.
+ *    여기서는 브라우저에서만 보이는 것(설정 창의 주소 · 비밀 · 켜기)과 실행한 세션이 프로젝트의 「세션」 탭에 서는 긴 흐름을 잰다.
  */
 const sign = (secret: string, id: string, body: string): Record<string, string> =>
 {
@@ -20,59 +22,54 @@ const sign = (secret: string, id: string, body: string): Record<string, string> 
     return { "content-type": "application/json", "webhook-id": id, "webhook-timestamp": timestamp, "webhook-signature": `v1,${signature}` };
 };
 
+const json = async <T>(response: Promise<{ json: () => Promise<unknown> }>): Promise<T> => (await (await response).json()) as T;
+
 test.describe("실행하기", () =>
 {
-    test("맞는 서명의 웹훅이 배포를 실행하면 실행 기록에 세션이 서고 재생되며, 틀린 서명과 일시 중지한 배포는 받지 않는다", async ({ page, request }) =>
+    test("에이전트 정의에 웹훅 트리거가 있는 에이전트를 프로젝트에 더하면 프로젝트 설정에 웹훅이 서고, 맞는 서명의 웹훅이 그 에이전트를 실행해 그 세션이 「세션」 탭에 서며, 틀린 서명과 꺼 둔 웹훅은 받지 않는다", async ({ page, request }) =>
     {
         const stamp = Date.now();
-        const name = `실행하기 ${stamp}`;
+        const name = `웹훅 리뷰 ${stamp}`;
+        const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name, ...BLANK, triggers: [{ kind: "webhook", message: README }] } }));
+        const deployment = await json<{ id: string }>(request.post(`/api/agents/${agent.id}/instances`, { data: { name } }));
+        const project = await json<{ id: string }>(request.post("/api/projects", { data: { name: `웹훅 프로젝트 ${stamp}` } }));
 
-        await page.goto("/agents/new");
-        await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
-        await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
+        expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
 
-        const path = new URL(page.url()).pathname;
+        await page.goto(`/projects/${project.id}?settings=1`);
 
-        await page.goto(`${path}/deploy`);
-        await page.getByRole("textbox", { name: "배포 이름" }).fill(name);
-        await page.getByRole("textbox", { name: "초기 메시지" }).fill(README);
-        await page.getByRole("button", { name: "배포 만들기" }).click();
-        await expect(page).toHaveURL(new RegExp(`${path}$`));
-        await page.getByRole("tab", { name: "배포" }).click();
+        const row = page.getByRole("listitem", { name: `${name} 웹훅` });
 
-        await page.getByRole("list", { name: "배포" }).getByRole("listitem").filter({ hasText: name }).getByRole("link", { name: name }).click();
-        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
+        await expect(row).toContainText(README);
+        await row.getByRole("button", { name: "비밀 보기" }).click();
+        await expect(row.getByLabel(`${name} 웹훅 비밀`)).toHaveText(/^whsec_/);
 
-        await page.getByRole("button", { name: "비밀 보기" }).click();
-        await expect(page.getByLabel("웹훅 비밀")).toHaveText(/^whsec_/);
-
-        const secret = (await page.getByLabel("웹훅 비밀").textContent()) ?? "";
-        const url = (await page.getByLabel("웹훅 주소").textContent()) ?? "";
+        const secret = (await row.getByLabel(`${name} 웹훅 비밀`).textContent()) ?? "";
+        const url = (await row.getByLabel(`${name} 웹훅 주소`).textContent()) ?? "";
         const body = JSON.stringify({ event: "push", ref: "main" });
+        const toggle = row.getByRole("switch", { name: `${name} 웹훅 켜기` });
 
-        expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/api\/deployments\/[0-9a-f-]{36}\/hooks$/);
+        expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/api\/triggers\/[0-9a-f-]{36}\/hooks$/);
         expect((await request.post(url, { headers: sign(`whsec_${Buffer.alloc(32).toString("base64")}`, `wrong_${stamp}`, body), data: body })).status()).toBe(401);
 
-        await page.getByRole("button", { name: "배포 더 보기" }).click();
-        await page.getByRole("menuitem", { name: "일시 중지" }).click();
-        await expect(page.getByText("일시 중지됨", { exact: true })).toBeVisible();
-        expect((await request.post(url, { headers: sign(secret, `paused_${stamp}`, body), data: body })).status()).toBe(409);
-        await page.getByRole("button", { name: "배포 더 보기" }).click();
-        await page.getByRole("menuitem", { name: "다시 시작" }).click();
-        await expect(page.getByText("일시 중지됨", { exact: true })).toHaveCount(0);
+        await toggle.click();
+        await expect(toggle).not.toBeChecked();
+        expect((await request.post(url, { headers: sign(secret, `off_${stamp}`, body), data: body })).status()).toBe(409);
+        await toggle.click();
+        await expect(toggle).toBeChecked();
 
-        expect((await request.post(url, { headers: sign(secret, `push_${stamp}`, body), data: body })).status()).toBe(202);
+        const ran = await request.post(url, { headers: sign(secret, `push_${stamp}`, body), data: body });
+        const { sessionId } = await ran.json() as { sessionId: string };
+
+        expect(ran.status()).toBe(202);
         expect(await (await request.post(url, { headers: sign(secret, `push_${stamp}`, body), data: body })).json()).toEqual({ duplicate: true });
 
-        await page.getByRole("tab", { name: "실행 기록" }).click();
+        // 「세션」 탭(오른쪽 칸의 처음 탭): 웹훅이 연 세션은 프로젝트의 스레드 세션이라 그 에이전트의 이름으로 선다
+        await page.goto(`/projects/${project.id}`);
+        await page.getByRole("button", { name: new RegExp(`^${README}.*${name}`) }).first().click();
+        await expect(page).toHaveURL(new RegExp(`[?&]session=${sessionId}`));
 
-        const runs = page.getByRole("table", { name: "실행 기록" }).locator("tbody tr");
-
-        await expect(runs).toHaveCount(1);
-        await expect(runs.first()).toContainText("웹훅");
-        await runs.first().getByRole("link", { name: /^sesn_/ }).click();
-
-        await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+        await page.goto(`/sessions/${sessionId}`);
         await expect(transcript(page)).toContainText(README);
         await expect(transcript(page)).toContainText("webhook.json");
         await approveUntilIdle(page);

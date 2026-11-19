@@ -15,9 +15,9 @@ import { answer, flushSession, forgetSessions, runDeployment, startInstanceSessi
 import { startedOf } from "./testing/fixtures";
 
 /**
- * 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
+ * 에이전트 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
  *
- * ⚠ 5단계의 완료 조건 「같은 정의로 둘을 고용하면 기억이 따로 쌓인다」는 셋째 테스트가 잰다. 실물 모델이 스스로 적는지는
+ * ⚠ 5단계의 완료 조건 「같은 에이전트 정의로 둘을 고용하면 기억이 따로 쌓인다」는 셋째 테스트가 잰다. 실물 모델이 스스로 적는지는
  *    실물 녹화로 다시 잰다(`docs/findings.md`).
  */
 let root = "";
@@ -103,7 +103,7 @@ const run = async (instanceId: string, during: (home: string) => void = () => un
     await until(events, (event) => event.kind === "permission.asked");
 
     const asked = events.find((event) => event.kind === "permission.asked");
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
 
     during(instance?.home ?? "");
     await answer(started.id, asked?.kind === "permission.asked" ? asked.requestId : "", "allow", config);

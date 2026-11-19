@@ -2,6 +2,7 @@ import { rescanListings } from "./app-listings";
 import { anthropicCompiler } from "./compiler-anthropic";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { compileMemories } from "./memory-compile";
+import { tickProjectTriggers } from "./project-triggers";
 import type { Compiler } from "./memory-compiler";
 import { anthropicSkillReviewer } from "./skill-reviewer-anthropic";
 import { reviewSkills, type SkillReviewer } from "./skill-reviews";
@@ -10,7 +11,7 @@ import { startScheduler as startClock, tick } from "./wake";
 import { errorText } from "./failure";
 
 /**
- * 시계. 배포의 일정(`tick`, 앱이 청한 재실행을 함께)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
+ * 시계. 프로젝트의 스케줄러(`tickProjectTriggers`, 2026-11-18)과 앱이 청한 재실행(`tick`)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
  *
  * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 호출한다(`startScheduler`).
  * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 호출하고, 그
@@ -28,6 +29,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         ...options,
         jobs: [
             () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
+            () => eachTenant(kernelEnv(), "schedule", async (config) => tickProjectTriggers(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
             async () => compileAll(kernelEnv()),
             async () => reviewAll(kernelEnv()),
@@ -90,7 +92,7 @@ export const compileAll = async (env: KernelEnv, now: Date = new Date(), compile
 };
 
 /**
- * 시계 한 번. 조직마다 배포의 일정과 세션의 재실행을 처리한다.
+ * 시계 한 번. 조직마다 배포된 에이전트의 일정과 세션의 재실행을 처리한다.
  *
  * `dispatch` 를 주면(배포한 서버, `KERNEL_DISPATCH=queue`) 조직마다 처리를 맡기기만 하고 곧바로 끝난다. 맡은 쪽이 `runTenantClock` 으로 처리하고
  * 띄운 턴이 끝날 때까지 기다린다. 이 함수는 나누기만 한다.
@@ -103,7 +105,7 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
 
     if (dispatch === undefined)
     {
-        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length)).reduce((sum, count) => sum + count, 0);
+        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length + (await tickProjectTriggers(config, now)).length)).reduce((sum, count) => sum + count, 0);
         sessions = (await eachTenant(env, "schedule", async (config) => (await wakeSessions(config, now)).length)).reduce((sum, count) => sum + count, 0);
     }
     else

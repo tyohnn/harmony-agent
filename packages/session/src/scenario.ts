@@ -7,7 +7,7 @@ import { canonical, parse } from "./json";
  * `recordings/<이름>/scenario.json` 의 모양과 검사, 세션을 여는 메시지, 지문을 둔다. 테이프의 줄과 짝짓기는 `tape.ts` 가 갖는다.
  */
 
-/** 팀 채널에서 호출할 배포의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
+/** 팀 채널에서 호출할 배포된 에이전트의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
 const AgentName = Schema.String.check(Schema.isPattern(/^\S+$/));
 
 /** 시나리오의 이름. 폴더 이름이 되므로 소문자 · 숫자 · 붙임표만 받는다 */
@@ -22,7 +22,7 @@ export const Scenario = Schema.Struct({
     /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
     mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
     /**
-     * 무엇을 세우는가. 새 배포와의 DM 과 하모니 DM 둘이다. 새 배포는 이름과 정의의 지침(`system`)을 정할 수 있다. 하모니의 정의는 조직이 고치지 못해 지침을 받지 않는다
+     * 무엇을 세우는가. 새 배포된 에이전트와의 DM 과 하모니 DM 둘이다. 새 배포된 에이전트는 이름과 에이전트 정의의 지침(`system`)을 정할 수 있다. 하모니의 에이전트 정의는 조직이 고치지 못해 지침을 받지 않는다
      */
     setup: Schema.Union([
         Schema.Struct({
@@ -36,7 +36,7 @@ export const Scenario = Schema.Struct({
             skills: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*:[^\s:]+$/)))),
         }),
         Schema.Struct({ kind: Schema.Literal("harmony") }),
-        /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 배포로 둔다. 말은 그 채널(프로젝트가 있으면 프로젝트 채널) 본문에 남긴다 */
+        /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 배포된 에이전트로 둔다. 말은 그 채널(프로젝트가 있으면 프로젝트 채널) 본문에 남긴다 */
         Schema.Struct({
             kind: Schema.Literal("team-channel"),
             team: Schema.String.check(Schema.isMinLength(1)),
@@ -48,7 +48,7 @@ export const Scenario = Schema.Struct({
     ]),
     /** `fresh` 면 새 조직을 세워 그 조직에서 뜬다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
     org: Schema.optionalKey(Schema.Literal("fresh")),
-    /** 뜨기 전에 세울 팀. 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 배포도 팀원이다. 새 조직에서만 세운다 */
+    /** 뜨기 전에 세울 팀. 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 배포된 에이전트도 팀원이다. 새 조직에서만 세운다 */
     teams: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String.check(Schema.isMinLength(1)), members: Schema.Array(Schema.Literals(["me", "agent"])) }))),
     /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
     apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
@@ -61,7 +61,7 @@ export const Scenario = Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
         interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
-        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 메시지를 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
+        /** 앞 DM 을 보관하고 같은 배포된 에이전트와의 새 DM 에서 이 메시지를 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
         newSession: Schema.optionalKey(Schema.Literal(true)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     }),

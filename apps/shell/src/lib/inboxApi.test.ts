@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { deploymentNames, markedRead, type Notice } from "./inboxApi";
 
 /**
- * 받은편지함의 읽음 표시와 배포 이름표.
+ * 받은편지함의 읽음 표시와 배포된 에이전트 이름표.
  */
 const notice = (id: string, readAt?: string): Notice => ({
     id,

@@ -8,18 +8,16 @@ import { blankConfig, memoryStore, type OutboundEvent } from "@os-playground/age
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { localConfig, type KernelConfig } from "./config";
-import { signHook } from "./hooks";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
-import { startInstanceSession } from "./turns";
-import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
+import { deploymentRuns, runDeployment, setDeploymentStatus, startScheduler, wakeByEvent } from "./wake";
 import { startedOf } from "./testing/fixtures";
 
 /**
- * 실행하기(8단계). 일정 하나와 웹훅 하나가 배포의 세션을 연다. 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
+ * 실행하기(8단계). 앱이 청한 재실행(`wakeByEvent`)과 「지금 실행」이 배포된 에이전트의 세션을 연다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`project-triggers.test.ts`). 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
- * ⚠ 9시 KST 는 00:00Z 다. 배포는 그 전날 고용한다.
+ * ⚠ 9시 KST 는 00:00Z 다. 배포된 에이전트는 그 전날 고용한다.
  */
 let root = "";
 let base: KernelConfig;
@@ -69,7 +67,7 @@ beforeAll(() =>
     });
 });
 
-// ⚠ 테스트마다 DB 를 새로 둔다. 일정은 테넌트의 모든 배포를 실행하므로 앞 테스트의 배포가 섞이지 않게 한다
+// ⚠ 테스트마다 DB 를 새로 둔다. 일정은 테넌트의 모든 배포된 에이전트를 실행하므로 앞 테스트의 배포된 에이전트가 섞이지 않게 한다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };
@@ -98,7 +96,7 @@ afterAll(() =>
 const deploy = async (spec: Partial<DeploymentSpec> = {}): Promise<string> =>
 {
     const agent = await createAgent(blankConfig("정리"), config, HIRED);
-    const deployment = await hire(agent.id, { name: "아침 정리", initialMessage: TODAY, schedule: { type: "cron", expression: "0 9 * * *", timezone: "Asia/Seoul" }, ...spec }, config, HIRED);
+    const deployment = await hire(agent.id, { name: "아침 정리", initialMessage: TODAY, ...spec }, config, HIRED);
 
     expect(deployment).toBeDefined();
 
@@ -122,149 +120,51 @@ const settle = async (sessionId: string, count = 1): Promise<ReadonlyArray<Sessi
     return events;
 };
 
-const sign = async (deploymentId: string, body: string, id = "msg_1", now = NINE) =>
-{
-    const secret = await hookSecret(deploymentId, { rotate: false }, config, now) ?? "";
-    const timestamp = String(Math.floor(now.getTime() / 1000));
-
-    return { id, timestamp, signature: signHook(secret, id, timestamp, body) };
-};
-
 describe("실행하기", () =>
 {
-    it("일정이 맞는 시각에 실행하면 초기 메시지로 그 배포의 세션을 열고, 예약 시각과 세션 번호를 실행 기록에 남긴다", async () =>
-    {
-        const id = await deploy();
-        const [run] = (await tick(config, NINE)).filter((item) => item.deploymentId === id);
-
-        expect(run).toMatchObject({ trigger: "schedule", scheduledAt: "2026-11-05T00:00:00.000Z", status: "succeeded", startedAt: NINE.toISOString() });
-        expect(await config.store.getSession(config.tenantId, run?.sessionId ?? "")).toMatchObject({ instanceId: id, header: { prompt: TODAY } });
-        expect((await settle(run?.sessionId ?? "")).filter((event) => event.kind === "assistant.text")).toHaveLength(1);
-        expect(await deploymentRuns(id, config)).toEqual([run]);
-    });
-
-    it("같은 예약 시각에 다시 실행해도 세션은 하나이고, 유예가 지난 시각은 몰아서 실행하지 않는다", async () =>
-    {
-        const id = await deploy();
-        const mine = async (now: Date) => (await tick(config, now)).filter((run) => run.deploymentId === id);
-
-        expect(await mine(NINE)).toHaveLength(1);
-        expect(await mine(new Date("2026-11-05T00:00:40.000Z"))).toEqual([]);
-        expect(await mine(new Date("2026-11-06T00:05:00.000Z"))).toEqual([]);
-        expect(await deploymentRuns(id, config)).toHaveLength(1);
-    });
-
-    it("멈춘 배포는 일정이 실행하지 않고, 되살리면 그다음 예약 시각부터 실행된다", async () =>
-    {
-        const id = await deploy();
-        const mine = async (now: Date) => (await tick(config, now)).filter((run) => run.deploymentId === id);
-
-        expect(await setDeploymentStatus(id, "pause", config, new Date("2026-11-04T12:00:00.000Z"))).toMatchObject({ status: "paused", pausedReason: { type: "manual" } });
-        expect(await mine(NINE)).toEqual([]);
-        expect(await setDeploymentStatus(id, "unpause", config, new Date("2026-11-05T00:00:30.000Z"))).toMatchObject({ status: "active" });
-        expect(await mine(new Date("2026-11-05T00:00:40.000Z"))).toEqual([]);
-        expect(await mine(new Date("2026-11-06T00:00:10.000Z"))).toMatchObject([{ scheduledAt: "2026-11-06T00:00:00.000Z" }]);
-        expect(heard.map((event) => event.data.type)).toEqual(["deployment.paused", "deployment.unpaused", "deployment_run.started", "deployment_run.succeeded"]);
-    });
-
-    it("초기 메시지가 없는 배포를 일정이 실행하면 실패한 실행을 남기고, 그 오류를 이유로 배포를 멈춘다", async () =>
-    {
-        const agent = await createAgent(blankConfig("말 없음"), config, HIRED);
-        const id = (await hire(agent.id, { name: "말 없는 일정", schedule: { type: "cron", expression: "0 9 * * *", timezone: "Asia/Seoul" } }, config, HIRED))?.id ?? "";
-        const [run] = (await tick(config, NINE)).filter((item) => item.deploymentId === id);
-
-        expect(run).toMatchObject({ status: "failed", error: { type: "initial_message_missing_error" } });
-        expect(run !== undefined && "sessionId" in run).toBe(false);
-        expect(await config.store.getInstance(config.tenantId, id)).toMatchObject({ status: "paused", pausedReason: { type: "error", error: { type: "initial_message_missing_error" } } });
-        expect(heard.map((event) => [event.data.type, event.data.id])).toEqual([["deployment_run.started", run?.id], ["deployment_run.failed", run?.id], ["deployment.paused", id]]);
-    });
-
-    it("맞는 서명의 웹훅은 본문을 첨부한 초기 메시지로 새 세션을 열고, 같은 이벤트 번호로 다시 오면 실행을 다시 잡지 않는다", async () =>
-    {
-        const id = await deploy();
-        const body = JSON.stringify({ ref: "main", commits: 3 });
-        const received = await receiveHook(id, { headers: await sign(id, body), body }, config, NINE);
-        const run = received.kind === "ran" ? received.run : undefined;
-        const said = (await settle(run?.sessionId ?? "")).find((event) => event.kind === "user.said");
-
-        expect(run).toMatchObject({ trigger: "webhook", eventId: "msg_1", status: "succeeded" });
-        expect(said).toMatchObject({ kind: "user.said", text: TODAY, attachments: [{ kind: "file", name: "webhook.json", mediaType: "application/json", size: body.length }] });
-        expect(await receiveHook(id, { headers: await sign(id, body), body }, config, NINE)).toEqual({ kind: "duplicate" });
-        expect(heard.map((event) => event.data.type)).toEqual(["deployment_run.started", "deployment_run.succeeded"]);
-    });
-
-    it("서명이 틀리거나 오래되었거나 비밀을 만들지 않은 배포면 거절하고 실행을 남기지 않는다", async () =>
-    {
-        const id = await deploy();
-        const bare = await deploy();
-        const body = "{}";
-        const headers = await sign(id, body);
-
-        expect(await receiveHook(id, { headers: { ...headers, signature: signHook("whsec_AAAA", headers.id, headers.timestamp, body) }, body }, config, NINE)).toEqual({ kind: "rejected", reason: "invalid" });
-        expect(await receiveHook(id, { headers, body }, config, new Date("2026-11-05T00:10:00.000Z"))).toEqual({ kind: "rejected", reason: "stale" });
-        expect(await receiveHook(bare, { headers, body }, config, NINE)).toEqual({ kind: "rejected", reason: "invalid" });
-        expect(await receiveHook("00000000-0000-4000-8000-000000000000", { headers, body }, config, NINE)).toEqual({ kind: "rejected", reason: "invalid" });
-        expect(await deploymentRuns(id, config)).toEqual([]);
-    });
-
-    // 뒤에 설치한 앱의 MCP Events 를 받는 길이 이벤트를 배포에 짝지은 뒤 같은 함수를 호출한다
-    it("이벤트로 실행하는 길은 서명 확인과 따로 호출해도 같은 웹훅 실행을 남기고, 없는 배포는 없는 것으로 답한다", async () =>
+    it("앱 이벤트로 실행하면 본문을 첨부한 초기 메시지로 새 세션을 열고 웹훅 실행을 남기며, 같은 이벤트 번호는 다시 잡지 않고 없는 배포는 없는 것으로 답한다", async () =>
     {
         const id = await deploy();
         const woke = await wakeByEvent(id, { id: "evt_1", body: JSON.stringify({ type: "issue.created" }) }, config, NINE);
 
+        const said = (await settle(woke.kind === "ran" ? woke.run.sessionId ?? "" : "")).find((event) => event.kind === "user.said");
+
         expect(woke).toMatchObject({ kind: "ran", run: { trigger: "webhook", eventId: "evt_1", status: "succeeded" } });
+        expect(said).toMatchObject({ kind: "user.said", text: TODAY, attachments: [{ kind: "file", name: "webhook.json", mediaType: "application/json" }] });
         expect(await wakeByEvent(id, { id: "evt_1", body: "{}" }, config, NINE)).toEqual({ kind: "duplicate" });
         expect(await wakeByEvent("00000000-0000-4000-8000-000000000000", { id: "evt_2", body: "{}" }, config, NINE)).toEqual({ kind: "missing" });
-        await settle(woke.kind === "ran" ? woke.run.sessionId ?? "" : "");
+        expect(heard.map((event) => event.data.type)).toEqual(["deployment_run.started", "deployment_run.succeeded"]);
     });
 
     it("본문의 message 는 초기 메시지보다 먼저이고, 둘 다 없으면 실패한 실행을 남기되 배포는 멈추지 않는다", async () =>
     {
         const agent = await createAgent(blankConfig("말 없음"), config, HIRED);
         const id = (await hire(agent.id, { name: "말 없는 웹훅" }, config, HIRED))?.id ?? "";
-        const empty = await receiveHook(id, { headers: await sign(id, "{}", "msg_empty"), body: "{}" }, config, NINE);
+        const empty = await wakeByEvent(id, { id: "msg_empty", body: "{}" }, config, NINE);
         const body = JSON.stringify({ message: TODAY });
-        const given = await receiveHook(id, { headers: await sign(id, body, "msg_given"), body }, config, NINE);
+        const given = await wakeByEvent(id, { id: "msg_given", body }, config, NINE);
 
         expect(empty).toMatchObject({ kind: "ran", run: { status: "failed", error: { type: "initial_message_missing_error" } } });
         expect(given).toMatchObject({ kind: "ran", run: { status: "succeeded" } });
-        expect((await config.store.getInstance(config.tenantId, id))?.status).toBe("active");
+        expect((await config.store.getAgentInstance(config.tenantId, id))?.status).toBe("active");
     });
 
-    it("마지막 세션을 잇는 배포는 웹훅의 말을 그 세션에 이어 보내고, 세션이 없으면 새로 연다", async () =>
+    it("이벤트로 실행하면 늘 새 세션을 연다. 마지막 세션에 이어 말하던 갈래(hookTarget)는 걷었다", async () =>
     {
-        const id = await deploy({ hookTarget: "latest_session" });
-        const first = await receiveHook(id, { headers: await sign(id, "", "msg_a"), body: "" }, config, NINE);
-        const sessionId = first.kind === "ran" ? first.run.sessionId ?? "" : "";
+        const id = await deploy();
+        const first = await wakeByEvent(id, { id: "msg_a", body: "" }, config, NINE);
+        const firstId = first.kind === "ran" ? first.run.sessionId ?? "" : "";
 
-        await settle(sessionId);
+        await settle(firstId);
 
-        const body = JSON.stringify({ message: FOLLOW_UP });
-        const second = await receiveHook(id, { headers: await sign(id, body, "msg_b"), body }, config, NINE);
-        const events = await settle(sessionId, 2);
+        const second = await wakeByEvent(id, { id: "msg_b", body: "" }, config, NINE);
+        const secondId = second.kind === "ran" ? second.run.sessionId ?? "" : "";
 
-        expect(second).toMatchObject({ kind: "ran", run: { status: "succeeded", sessionId } });
-        expect(events.filter((event) => event.kind === "user.said").map((event) => event.kind === "user.said" && event.text)).toEqual([TODAY, FOLLOW_UP]);
-        expect(events.find((event) => event.kind === "user.said")).not.toHaveProperty("attachments");
-        expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toHaveLength(1);
-    });
+        await settle(secondId);
 
-    it("마지막 세션을 잇는 배포도 사람이 연 세션은 잇지 않는다. 밖에서 온 말이 그 사람의 범위로 실행되면 안 된다(12b)", async () =>
-    {
-        const id = await deploy({ hookTarget: "latest_session" });
-        const dmId = (await startInstanceSession(id, { text: FOLLOW_UP }, config))?.id ?? "";
-
-        await settle(dmId);
-
-        const hooked = await receiveHook(id, { headers: await sign(id, "", "msg_dm"), body: "" }, config, NINE);
-        const sessionId = hooked.kind === "ran" ? hooked.run.sessionId ?? "" : "";
-
-        await settle(sessionId);
-
-        expect(sessionId).not.toBe("");
-        expect(sessionId).not.toBe(dmId);
-        expect((await config.store.getSession(config.tenantId, sessionId))?.openedBy).toBeUndefined();
+        expect(secondId).not.toBe("");
+        expect(secondId).not.toBe(firstId);
+        expect(await config.store.getAgentInstance(config.tenantId, id)).not.toHaveProperty("hookTarget");
     });
 
     it("지금 실행은 수동 실행으로 남고 밖으로 알리지 않으며, 멈춘 배포도 지금 실행은 된다", async () =>
@@ -298,25 +198,27 @@ describe("실행하기", () =>
         expect(events.find((event) => event.kind === "user.said")).toMatchObject({ text: TODAY, by: { userId: config.principal.kind === "person" ? config.principal.userId : "" } });
     });
 
-    it("보관한 배포는 일정 · 웹훅 · 지금 실행 어느 것으로도 실행하지 않고, 다시 되살리지 못한다", async () =>
+    it("멈춘 배포는 이벤트로 실행하지 않는다", async () =>
+    {
+        const id = await deploy();
+
+        await setDeploymentStatus(id, "pause", config, HIRED);
+
+        expect(await wakeByEvent(id, { id: "evt_paused", body: "{}" }, config, NINE)).toEqual({ kind: "inactive", status: "paused" });
+        expect(await deploymentRuns(id, config)).toEqual([]);
+    });
+
+    it("보관한 배포는 이벤트 · 지금 실행 어느 것으로도 실행하지 않고, 다시 되살리지 못한다", async () =>
     {
         const id = await deploy();
 
         expect(await setDeploymentStatus(id, "archive", config, HIRED)).toMatchObject({ status: "archived" });
-        expect((await tick(config, NINE)).filter((run) => run.deploymentId === id)).toEqual([]);
-        expect(await receiveHook(id, { headers: await sign(id, "{}"), body: "{}" }, config, NINE)).toEqual({ kind: "inactive", status: "archived" });
+        expect(await wakeByEvent(id, { id: "evt_archived", body: "{}" }, config, NINE)).toEqual({ kind: "inactive", status: "archived" });
         expect(await runDeployment(id, config, NINE)).toBeUndefined();
         expect(await setDeploymentStatus(id, "unpause", config, NINE)).toBe("archived");
         expect(await deploymentRuns(id, config)).toEqual([]);
     });
 
-    it("읽지 못하는 일정으로는 배포를 만들지 않는다", async () =>
-    {
-        const agent = await createAgent(blankConfig("틀린 일정"), config, HIRED);
-
-        expect(await hire(agent.id, { name: "틀린 cron", schedule: { type: "cron", expression: "0 9 * *", timezone: "Asia/Seoul" } }, config, HIRED)).toBeUndefined();
-        expect(await hire(agent.id, { name: "틀린 시간대", schedule: { type: "cron", expression: "0 9 * * *", timezone: "서울" } }, config, HIRED)).toBeUndefined();
-    });
 });
 
 describe("서버 안의 시계", () =>

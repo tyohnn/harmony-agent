@@ -16,7 +16,7 @@ import { changeToolPermissions, toolPermissionsOf, toolPermissionsOfTenant } fro
 /**
  * 커넥터의 도구 권한(2026-11-08). 조직의 소유자가 앱의 도구마다 정책을 정하고, 세션은 그 한계 안에서만 도구를 호출한다.
  *
- * ⚠ 정하지 않은 도구는 지금 동작 그대로다: 읽기는 묻지 않고, 쓰기는 정의와 세션의 권한 방식을 따른다.
+ * ⚠ 정하지 않은 도구는 지금 동작 그대로다: 읽기는 묻지 않고, 쓰기는 에이전트 정의와 세션의 권한 방식을 따른다.
  */
 let owner: KernelConfig;
 let member: KernelConfig;

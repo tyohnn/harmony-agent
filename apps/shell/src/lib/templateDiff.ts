@@ -23,7 +23,7 @@ export interface ChangeSection
     readonly rows: ReadonlyArray<ChangeRow>;
 }
 
-const MEMBER_FIELDS: Readonly<Record<MemberField, string>> = { role: "역할", agent: "정의", initialMessage: "첫 메시지", budgetUsd: "예산" };
+const MEMBER_FIELDS: Readonly<Record<MemberField, string>> = { role: "역할", agent: "에이전트 정의", initialMessage: "첫 메시지", budgetUsd: "예산" };
 
 const GENERAL_LABELS: Readonly<Record<GeneralField, string>> = { name: "이름", description: "설명", purpose: "목적" };
 

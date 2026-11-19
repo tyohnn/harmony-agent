@@ -3,7 +3,7 @@ import { type AgentConfig } from "./definition";
 
 /**
  * 환경 프리셋 카탈로그(실행 구조 C-4). 작업 종류별로 운영이 미리 만든 환경의 원본이다. 커넥터의 기본 카탈로그처럼 운영이 코드로 관리하고,
- * 조직은 프리셋을 복사한 환경(`presetDraft`)에 자기 글꼴 · 패키지를 더해 고친다. 배포는 지금처럼 환경 하나를 가리킨다
+ * 조직은 프리셋을 복사한 환경(`presetDraft`)에 자기 글꼴 · 패키지를 더해 고친다. 배포된 에이전트는 지금처럼 환경 하나를 가리킨다
  * (`docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 6번).
  *
  * ⚠ **프리셋은 환경이 아니라 환경의 초안이다.** DB 에 서지 않고 조직의 환경 목록에도 끼지 않는다. 복사한 환경은 프리셋과 이어지지 않으므로
@@ -27,7 +27,7 @@ export interface EnvironmentPreset
     readonly description: string;
     /** 미리 까는 것을 사람이 읽는 말로 */
     readonly installs: ReadonlyArray<string>;
-    /** 이 프리셋과 짝인 SDK 의 스킬. 정의의 `skills` 에 그대로 적을 수 있다 */
+    /** 이 프리셋과 짝인 SDK 의 스킬. 에이전트 정의의 `skills` 에 그대로 적을 수 있다 */
     readonly skills: ReadonlyArray<AgentSkill>;
     /** 이 프리셋과 짝인 앱 스킬의 이름. 설치한 앱의 스킬 가운데 이 이름을 찾아 권한다 */
     readonly appSkillNames: ReadonlyArray<string>;

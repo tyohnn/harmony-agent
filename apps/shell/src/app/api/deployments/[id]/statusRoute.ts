@@ -7,7 +7,7 @@ import { asPerson } from "../../_lib/kernel";
 import { viewOnlyResponse } from "../../_lib/viewOnly";
 
 /**
- * 배포의 상태를 바꾸는 창구(`pause` · `unpause` · `archive`)가 함께 쓰는 처리. Managed Agents 의
+ * 배포된 에이전트의 상태를 바꾸는 창구(`pause` · `unpause` · `archive`)가 함께 쓰는 처리. Managed Agents 의
  * `POST /v1/deployments/{id}/pause` · `unpause` · `archive` 를 따른다.
  *
  * ⚠ 보관한 배포와 하모니의 배포는 바꾸지 못해 409 다(하모니는 운영이 관리한다, 2026-11-08). 다른 사람이 만든 프로젝트를 맡은 배포는 403 `view-only` 다(2026-11-18). 일시 중지해도 「지금 실행」은 되고, 일정과 웹훅만 실행하지 않는다.
@@ -19,12 +19,12 @@ export const statusRoute = (action: StatusAction) => asPerson(async (_request, {
 
     if (updated === undefined)
     {
-        return Response.json({ error: "배포가 없어요." }, { status: 404 });
+        return Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 });
     }
 
     if (updated === "archived")
     {
-        return Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 });
+        return Response.json({ error: "보관한 배포된 에이전트는 바꿀 수 없어요." }, { status: 409 });
     }
 
     if (updated === "managed")

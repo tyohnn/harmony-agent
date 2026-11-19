@@ -32,7 +32,7 @@ export const participantCount = (staffing: Staffing): number =>
 export function ProjectPeopleDialog({ projectId, staffing, deployments, open, onOpenChange }: {
     readonly projectId: string;
     readonly staffing: Staffing;
-    /** 초대할 수 있는 배포. 창을 열 때(`?people=1`) 서버가 읽어 넘기고, 읽는 동안은 비어 있다 */
+    /** 초대할 수 있는 배포된 에이전트. 창을 열 때(`?people=1`) 서버가 읽어 넘기고, 읽는 동안은 비어 있다 */
     readonly deployments: ReadonlyArray<InstanceChoice>;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
@@ -126,7 +126,7 @@ export function ProjectPeopleDialog({ projectId, staffing, deployments, open, on
                             </DropdownMenu>
                         </div>
                         {staffing.invitees.length === 0
-                            ? <p className="text-muted-foreground">팀 밖의 배포를 초대하면 이 프로젝트의 공간을 함께 읽고 써요.</p>
+                            ? <p className="text-muted-foreground">팀 밖의 배포된 에이전트를 초대하면 이 프로젝트의 공간을 함께 읽고 써요.</p>
                             : <ul className="flex flex-col gap-1">{staffing.invitees.map((actor) => <li key={actorKey(actorOf(actor))}>{actor.name}</li>)}</ul>}
                     </section>
                     {error === null ? null : <ErrorText>{error}</ErrorText>}

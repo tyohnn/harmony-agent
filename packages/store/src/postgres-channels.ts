@@ -15,7 +15,7 @@ interface MessageRow
     team_id: string | null;
     project_id: string | null;
     author_user_id: string | null;
-    author_instance_id: string | null;
+    author_agent_instance_id: string | null;
     text: string;
     at: Date;
 }
@@ -24,7 +24,7 @@ const toMessage = (row: MessageRow): ChannelMessage => ({
     id: row.id,
     tenantId: row.tenant_id,
     channel: row.team_id === null ? { kind: "project", projectId: row.project_id ?? "" } : { kind: "team", teamId: row.team_id },
-    author: toActor({ user_id: row.author_user_id, instance_id: row.author_instance_id }),
+    author: toActor({ user_id: row.author_user_id, agent_instance_id: row.author_agent_instance_id }),
     text: row.text,
     at: iso(row.at),
 });
@@ -32,7 +32,7 @@ const toMessage = (row: MessageRow): ChannelMessage => ({
 /** 질의에 넘길 채널의 두 칸. `[team_id, project_id]` 턴이다 */
 export const channelValues = (channel: ChannelScope): readonly [string | null, string | null] => (channel.kind === "team" ? [channel.teamId, null] : [null, channel.projectId]);
 
-const COLUMNS = "id, tenant_id, team_id, project_id, author_user_id, author_instance_id, text, at";
+const COLUMNS = "id, tenant_id, team_id, project_id, author_user_id, author_agent_instance_id, text, at";
 
 export type ChannelLedger = Pick<Store, "addChannelMessage" | "getChannelMessage" | "listChannelMessages" | "closeThread" | "reopenThread" | "listThreadClosures">;
 
@@ -42,7 +42,7 @@ interface ClosureRow
     tenant_id: string;
     at: Date;
     by_user_id: string | null;
-    by_instance_id: string | null;
+    by_agent_instance_id: string | null;
     result: string;
 }
 
@@ -50,11 +50,11 @@ const toClosure = (row: ClosureRow): ThreadClosure => ({
     tenantId: row.tenant_id,
     messageId: row.message_id,
     at: iso(row.at),
-    by: toActor({ user_id: row.by_user_id, instance_id: row.by_instance_id }),
+    by: toActor({ user_id: row.by_user_id, agent_instance_id: row.by_agent_instance_id }),
     result: row.result,
 });
 
-const CLOSURE_COLUMNS = "message_id, tenant_id, at, by_user_id, by_instance_id, result";
+const CLOSURE_COLUMNS = "message_id, tenant_id, at, by_user_id, by_agent_instance_id, result";
 
 export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
     addChannelMessage: async (tenantId, message) =>
@@ -62,7 +62,7 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
         const [teamId, projectId] = channelValues(message.channel);
         const [userId, instanceId] = actorValues(message.author);
         const [row] = await rows<MessageRow>(
-            `insert into os.channel_message (id, tenant_id, team_id, project_id, author_user_id, author_instance_id, text, at)
+            `insert into os.channel_message (id, tenant_id, team_id, project_id, author_user_id, author_agent_instance_id, text, at)
              select $2, $1, $3, $4, $5, $6, $7, $8
              where (($3::uuid is not null and exists (select 1 from os.team where tenant_id = $1 and id = $3))
                     or ($4::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $4)))
@@ -94,12 +94,12 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
     {
         const [userId, instanceId] = actorValues(closure.by);
         const [row] = await rows<ClosureRow>(
-            `insert into os.thread_closure (message_id, tenant_id, at, by_user_id, by_instance_id, result)
+            `insert into os.thread_closure (message_id, tenant_id, at, by_user_id, by_agent_instance_id, result)
              select $2, $1, $3, $4, $5, $6
              where exists (select 1 from os.channel_message where tenant_id = $1 and id = $2)
                and ${IN_TENANT("$4", "$5")}
              on conflict (message_id, tenant_id) do update
-                set at = excluded.at, by_user_id = excluded.by_user_id, by_instance_id = excluded.by_instance_id, result = excluded.result
+                set at = excluded.at, by_user_id = excluded.by_user_id, by_agent_instance_id = excluded.by_agent_instance_id, result = excluded.result
              returning ${CLOSURE_COLUMNS}`,
             [tenantId, closure.messageId, closure.at, userId, instanceId, closure.result],
         );

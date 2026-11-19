@@ -5,10 +5,10 @@ import { PageTransition } from "@/components/screen/PageTransition";
 import { paramsOf } from "@/lib/urlState";
 
 import { DeploymentDetail, DeploymentDetailPending } from "../_components/DeploymentDetail";
-import { loadAppEventChoices, loadComputerView, loadDeploymentDetail, loadEnvironmentList, loadInstanceMemory } from "../../_lib/loadAgents";
+import { loadComputerView, loadDeploymentDetail, loadEnvironmentList, loadInstanceMemory } from "../../_lib/loadAgents";
 import { loadDeploymentTab } from "../../_lib/loadTabs";
 
-export const metadata: Metadata = { title: "배포" };
+export const metadata: Metadata = { title: "배포된 에이전트" };
 
 /**
  * ⚠ `params` · `searchParams` 는 기다리지 않고 넘긴다. `<Suspense>` 안의 서버 컴포넌트가 기다려 읽고 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
@@ -23,14 +23,13 @@ async function Detail({ params, searchParams }: { readonly params: Promise<{ id:
 {
     const [{ id }, search] = await Promise.all([params, searchParams]);
 
-    const [detail, computer, environments, appEvents, memory, tabView] = await Promise.all([
+    const [detail, computer, environments, memory, tabView] = await Promise.all([
         loadDeploymentDetail(id),
         loadComputerView(id),
         loadEnvironmentList(),
-        loadAppEventChoices(id),
         loadInstanceMemory(id),
         loadDeploymentTab(id, paramsOf(search)),
     ]);
 
-    return <DeploymentDetail key={id} id={id} detail={detail} computer={computer} environments={environments} appEvents={appEvents} memory={memory} tabView={tabView} />;
+    return <DeploymentDetail key={id} id={id} detail={detail} computer={computer} environments={environments} memory={memory} tabView={tabView} />;
 }

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { getInstance, instanceMemory } from "@os-playground/kernel";
+import { getAgentInstance, instanceMemory } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
 
@@ -10,7 +10,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
     await connection();
 
     const { id } = await params;
-    const [instance, memory] = await Promise.all([getInstance(id, kernel), instanceMemory(id, kernel)]);
+    const [instance, memory] = await Promise.all([getAgentInstance(id, kernel), instanceMemory(id, kernel)]);
 
     return instance === undefined || memory === undefined
         ? Response.json({ error: "인스턴스가 없어요." }, { status: 404 })
