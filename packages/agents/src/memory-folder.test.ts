@@ -53,6 +53,14 @@ const roster: Roster = {
     projects: [{ id: "campaign", teamIds: ["marketing", "design", "legal"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "마케팅팀장" }, invitees: [] }],
 };
 
+/** 하모니가 프로젝트의 코디네이터인 명부. 하모니는 운영의 에이전트라 명부의 `managedInstanceIds` 에 서고 에이전트 공간이 없다(2026-11-19) */
+const withHarmony: Roster = {
+    ...roster,
+    instanceIds: [...roster.instanceIds, "하모니"],
+    managedInstanceIds: ["하모니"],
+    projects: roster.projects.map((project) => ({ ...project, coordinator: { type: "instance", instanceId: "하모니" } as const })),
+};
+
 const inCampaign: Audience = { kind: "channel", channel: { kind: "project", projectId: "campaign" } };
 const inMarketing: Audience = { kind: "channel", channel: { kind: "team", teamId: "marketing" } };
 const dmMinji: Audience = { kind: "person", userId: "민지" };
@@ -106,13 +114,13 @@ describe("세션에 넣는 메모리의 자리", () =>
 {
     it("메모리의 자리는 /memories/project 와 /memories/agent 둘이고, team · dm 경로는 거절한다", () =>
     {
-        const places = memoryPlaces(inCampaign, "카피");
+        const places = memoryPlaces(inCampaign, "카피", roster);
 
         expect(roots(places)).toEqual(["/memories/project", "/memories/agent"]);
         expect(places.map((place) => place.space)).toEqual([{ kind: "project", projectId: "campaign" }, { kind: "agent", instanceId: "카피" }]);
-        expect(roots(memoryPlaces(inMarketing, "카피"))).toEqual(["/memories/agent"]);
-        expect(roots(memoryPlaces(dmMinji, "카피"))).toEqual(["/memories/agent"]);
-        expect(roots(memoryPlaces(nobody, "카피"))).toEqual(["/memories/agent"]);
+        expect(roots(memoryPlaces(inMarketing, "카피", roster))).toEqual(["/memories/agent"]);
+        expect(roots(memoryPlaces(dmMinji, "카피", roster))).toEqual(["/memories/agent"]);
+        expect(roots(memoryPlaces(nobody, "카피", roster))).toEqual(["/memories/agent"]);
         expect(resolveMemoryPath(places, "/memories/team/마케팅/tone.md")).toEqual({ kind: "missing" });
         expect(resolveMemoryPath(places, "/memories/team")).toEqual({ kind: "missing" });
         expect(resolveMemoryPath(places, "/memories/dm")).toEqual({ kind: "missing" });
@@ -121,31 +129,42 @@ describe("세션에 넣는 메모리의 자리", () =>
 
     it("메모리 도구의 경로를 그 자리의 공간과 `memory/` 아래 경로로 옮긴다. 이 세션에 없는 자리와 밖으로 나가는 경로는 받지 않는다", () =>
     {
-        const places = memoryPlaces(inCampaign, "카피");
+        const places = memoryPlaces(inCampaign, "카피", roster);
 
         expect(resolveMemoryPath(places, "/memories/project/tone.md")).toMatchObject({ kind: "file", path: "memory/tone.md", place: { space: { kind: "project", projectId: "campaign" } } });
         expect(resolveMemoryPath(places, "/memories/project")).toMatchObject({ kind: "folder", path: "memory", place: { space: { kind: "project", projectId: "campaign" } } });
         expect(resolveMemoryPath(places, "/memories/agent/MEMORY.md")).toMatchObject({ kind: "file", path: "memory/MEMORY.md" });
         expect(resolveMemoryPath(places, "/memories")).toEqual({ kind: "root" });
-        expect(resolveMemoryPath(memoryPlaces(nobody, "카피"), "/memories/project/a.md")).toEqual({ kind: "missing" });
+        expect(resolveMemoryPath(memoryPlaces(nobody, "카피", roster), "/memories/project/a.md")).toEqual({ kind: "missing" });
         expect(resolveMemoryPath(places, "/memories/agent/../x.md")).toEqual({ kind: "invalid" });
         expect(resolveMemoryPath(places, "/etc/passwd")).toEqual({ kind: "invalid" });
         expect(toolPathOf(places[0] as MemoryPlace, "memory/tone.md")).toBe("/memories/project/tone.md");
     });
 
+    it("하모니에게는 에이전트 공간이 없어 프로젝트 자리만 받는다. 프로젝트 밖의 대화에는 자리가 없고 /memories/agent 는 이 세션에 없는 자리다(2026-11-19)", () =>
+    {
+        const places = memoryPlaces(inCampaign, "하모니", withHarmony);
+
+        expect(roots(places)).toEqual(["/memories/project"]);
+        expect(memoryPlaces(inMarketing, "하모니", withHarmony)).toEqual([]);
+        expect(memoryPlaces(nobody, "하모니", withHarmony)).toEqual([]);
+        expect(resolveMemoryPath(places, "/memories/agent/MEMORY.md")).toEqual({ kind: "missing" });
+        expect(roots(memoryPlaces(inCampaign, "카피", withHarmony))).toEqual(["/memories/project", "/memories/agent"]);
+    });
+
     it("프로젝트의 MEMORY.md 는 그 프로젝트의 코디네이터만 고치고, 에이전트의 것은 그 에이전트가 고친다", () =>
     {
-        const [project, self] = memoryPlaces(inCampaign, "카피");
+        const [project, self] = memoryPlaces(inCampaign, "카피", roster);
 
         expect(project === undefined ? undefined : indexWriter(project, roster, "카피")).toBe(false);
         expect(self === undefined ? undefined : indexWriter(self, roster, "카피")).toBe(true);
-        expect(memoryPlaces(inCampaign, "마케팅팀장").map((place) => indexWriter(place, roster, "마케팅팀장"))).toEqual([true, true]);
+        expect(memoryPlaces(inCampaign, "마케팅팀장", roster).map((place) => indexWriter(place, roster, "마케팅팀장"))).toEqual([true, true]);
     });
 });
 
 describe("세션에 넣는 메모리의 글", () =>
 {
-    const places = memoryPlaces(inCampaign, "카피");
+    const places = memoryPlaces(inCampaign, "카피", roster);
     const [project, self] = places;
 
     it("자리마다 MEMORY.md 본문과 다른 메모리 파일의 목록(경로 · name · description)을 차례대로 싣는다", () =>
@@ -194,6 +213,15 @@ describe("세션에 넣는 메모리의 글", () =>
         expect(guide).toContain("「바뀐 메모리」");
         expect(guide).not.toContain("/memories/team");
         expect(guide).not.toContain("/memories/dm");
+    });
+
+    it("하모니의 시스템 프롬프트 안내는 프로젝트 메모리만 적고 에이전트 메모리를 적지 않는다(2026-11-19)", () =>
+    {
+        const guide = memoryGuide(memoryPlaces(inCampaign, "하모니", withHarmony), { keepsIndex: true });
+
+        expect(guide).toContain("/memories/project/: 이 프로젝트의 사실과 결정");
+        expect(guide).toContain("/memories/project/MEMORY.md 를 mcp__os__memory_str_replace");
+        expect(guide).not.toContain("/memories/agent");
     });
 
     it("프로젝트의 상태가 바뀌면 MEMORY.md 를 고치라는 한 줄은 그 MEMORY.md 를 고치는 코디네이터의 시스템 프롬프트에만 싣는다", () =>

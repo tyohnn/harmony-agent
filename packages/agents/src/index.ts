@@ -31,7 +31,7 @@ export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CL
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
 export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedPlan, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
-export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, isManagedSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
+export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, hasAgentSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";

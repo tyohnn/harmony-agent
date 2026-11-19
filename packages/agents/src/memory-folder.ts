@@ -1,5 +1,5 @@
 import { clipTokens, roughTokens, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
-import { validDrivePath, type SpaceScope } from "./drive";
+import { hasAgentSpace, validDrivePath, type SpaceScope } from "./drive";
 import { metaOfFields, type MemoryMeta, type MemoryStatus } from "./memory-meta";
 import { sameActor, type Roster } from "./team";
 import type { Audience } from "./visibility";
@@ -14,7 +14,7 @@ import type { Audience } from "./visibility";
  *
  * ⚠ **세션의 메모리 자리는 프로젝트와 에이전트 둘이다**(`memoryPlaces`, 2026-11-17,
  *    `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 6번). 프로젝트 채널의 대화는 프로젝트 → 에이전트이고,
- *    그 밖의 대화(옛 팀 채널 · 조직 · 사람)는 에이전트뿐이다. 팀 · DM 자리는 걷었다.
+ *    그 밖의 대화(옛 팀 채널 · 조직 · 사람)는 에이전트뿐이다. 팀 · DM 자리는 걷었다. 하모니에게는 에이전트 공간이 없어 프로젝트 자리만 받는다(2026-11-19).
  * ⚠ **에이전트는 공간 번호가 아니라 자리의 경로로 호출한다.** `/memories/project` · `/memories/agent` 이고 커널의 메모리 도구가 그 자리의 공간
  *    `memory/` 로 옮긴다(`resolveMemoryPath`). 이 세션에 없는 자리(옛 `/memories/team/…` · `/memories/dm` 도)는 없는 것이다.
  * ⚠ 누가 그 공간에 쓰는지는 드라이브의 판정 그대로다. 여기에 더한 규칙은 둘이다. 프로젝트의 `MEMORY.md` 는 그 프로젝트의 코디네이터만
@@ -139,14 +139,18 @@ export interface MemoryPlace
     readonly space: SpaceScope;
 }
 
-/** 그 대화에 메모리를 넣는 자리. 프로젝트 채널은 프로젝트 → 에이전트이고, 그 밖의 대화는 에이전트뿐이다. 앞에 선 자리가 먼저다 */
-export const memoryPlaces = (audience: Audience, instanceId: string): ReadonlyArray<MemoryPlace> =>
+/**
+ * 그 대화에 메모리를 넣는 자리. 프로젝트 채널은 프로젝트 → 에이전트이고, 그 밖의 대화는 에이전트뿐이다. 앞에 선 자리가 먼저다.
+ *
+ * ⚠ 에이전트 자리는 그 배포된 에이전트에게 에이전트 공간이 있을 때만 선다(`hasAgentSpace`). 하모니는 프로젝트 자리뿐이고, 프로젝트 밖의 대화에는 자리가 없다(2026-11-19).
+ */
+export const memoryPlaces = (audience: Audience, instanceId: string, roster: Roster): ReadonlyArray<MemoryPlace> =>
 {
-    const self: MemoryPlace = { kind: "agent", root: `${MEMORY_ROOT}/agent`, space: { kind: "agent", instanceId } };
+    const self: ReadonlyArray<MemoryPlace> = hasAgentSpace(roster, instanceId) ? [{ kind: "agent", root: `${MEMORY_ROOT}/agent`, space: { kind: "agent", instanceId } }] : [];
 
     return audience.kind === "channel" && audience.channel.kind === "project"
-        ? [{ kind: "project", root: `${MEMORY_ROOT}/project`, space: { kind: "project", projectId: audience.channel.projectId } }, self]
-        : [self];
+        ? [{ kind: "project", root: `${MEMORY_ROOT}/project`, space: { kind: "project", projectId: audience.channel.projectId } }, ...self]
+        : self;
 };
 
 export type ResolvedMemoryPath =

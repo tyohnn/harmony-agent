@@ -71,7 +71,7 @@ export const placesOf = async (caller: ToolCaller, config: KernelConfig): Promis
 {
     const range = await rangeOfSession(caller.sessionId, config);
 
-    return range === undefined ? [] : memoryPlaces(range.audience, caller.instanceId);
+    return range === undefined ? [] : memoryPlaces(range.audience, caller.instanceId, range.roster);
 };
 
 type Target = { readonly place: MemoryPlace; readonly path: string } | { readonly fail: string };
