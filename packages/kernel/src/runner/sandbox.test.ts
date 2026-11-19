@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
 import { STREAM_PORT } from "./browser-gate";
 import { BROWSER_EXECUTABLE, sandboxEnv, sandboxHost, sandboxName, sandboxSpec } from "./sandbox";
-import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi } from "./sandbox-port";
+import { SANDBOX_AGENT, SANDBOX_DEFAULT_USER, SANDBOX_PATHS, SANDBOX_ROOT, type RunnerBundle, type SandboxApi } from "./sandbox-port";
 import type { Seed } from "../workspace";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -63,11 +63,13 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxName("os-preview", "d1/project:p1")).not.toBe(sandboxName("os-production", "d1/project:p1"));
     });
 
-    it("샌드박스 이름에 디스크 배치의 버전을 섞어, 에이전트가 root 를 쥐던 옛 자리의 디스크를 다시 켜지 않는다", () =>
+    it("샌드박스 이름에 디스크 배치의 버전을 섞어, 에이전트가 root 를 쥐던 옛 자리와 Amazon Linux 런타임으로 세운 옛 자리를 다시 켜지 않는다", () =>
     {
-        const before = `os-production-${createHash("sha256").update("d1/project:p1").digest("hex").slice(0, 32)}`;
+        const rootHeld = `os-production-${createHash("sha256").update("d1/project:p1").digest("hex").slice(0, 32)}`;
+        const amazonLinux = `os-production-${createHash("sha256").update("layout-2\0d1/project:p1").digest("hex").slice(0, 32)}`;
 
-        expect(sandboxName("os-production", "d1/project:p1")).not.toBe(before);
+        expect(sandboxName("os-production", "d1/project:p1")).not.toBe(rootHeld);
+        expect(sandboxName("os-production", "d1/project:p1")).not.toBe(amazonLinux);
     });
 
     it("실행기는 sudo 가 없는 에이전트 사용자로 띄우고, 실행기 묶음과 SDK 는 기본 사용자로 그 사용자의 자리 밖에 깐다", async () =>
@@ -104,8 +106,11 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(setups).toHaveLength(2);
         expect(fake.runs.findIndex((run) => run.sudo === true && run.cmd === "bash")).toBeLessThan(fake.runs.findIndex((run) => run.cmd === "npm"));
         expect(script).toContain(`useradd --uid ${SANDBOX_AGENT.uid}`);
-        expect(script).toContain(`install -d -o ${SANDBOX_AGENT.name}`);
+        expect(script).toContain(`install -d -o ${SANDBOX_AGENT.name} -g "$(id -gn ${SANDBOX_DEFAULT_USER})"`);
         expect(script).toContain(SANDBOX_PATHS.seat);
+        // ⚠ 이미지에는 `/vercel/sandbox` 가 없다. root 가 `seat` 을 세우며 부모를 만들면 기본 사용자가 실행기를 깔지 못하므로 먼저 기본 사용자의 것으로 세운다
+        expect(script.indexOf(`install -d -o ${SANDBOX_DEFAULT_USER} -g ${SANDBOX_DEFAULT_USER} -m 755 ${SANDBOX_ROOT}`)).toBeGreaterThanOrEqual(0);
+        expect(script.indexOf(`-m 755 ${SANDBOX_ROOT}`)).toBeLessThan(script.indexOf(`-m 2770 ${SANDBOX_PATHS.seat}`));
         expect(script).toContain(`-uid ${SANDBOX_AGENT.uid}`);
         expect(script).not.toContain("sudoers");
     });

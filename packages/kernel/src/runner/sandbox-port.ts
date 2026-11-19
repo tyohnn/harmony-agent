@@ -6,8 +6,14 @@ import type { SandboxNetworkPolicy } from "@os-playground/agents";
  */
 export const SANDBOX_ROOT = "/vercel/sandbox";
 
-/** 샌드박스의 기본 사용자(`vercel-sandbox`)의 HOME. 서버가 기본 사용자로 실행하는 명령(설치 · 문지기)에 쓴다 */
-export const SANDBOX_DEFAULT_HOME = "/home/vercel-sandbox";
+/**
+ * 샌드박스의 기본 사용자. 서버가 사용자를 정하지 않고 실행하는 명령(설치 · 문지기)이 이 사용자로 실행되고, 암호 없이 sudo 를 쓴다.
+ * ⚠ 이미지(`vercel-sandbox.ts` 의 `SANDBOX_IMAGE`, Ubuntu)가 정한다. 옛 런타임(Amazon Linux)은 `vercel-sandbox` 였다.
+ */
+export const SANDBOX_DEFAULT_USER = "ubuntu";
+
+/** 기본 사용자의 HOME. 서버가 기본 사용자로 실행하는 명령(설치 · 문지기)에 쓴다 */
+export const SANDBOX_DEFAULT_HOME = "/vercel";
 
 /** 실행기 · SDK · 도구가 실행되는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
 export const SANDBOX_AGENT = { name: "os-agent", uid: 4242 } as const;
@@ -45,7 +51,7 @@ export interface SandboxFile
     readonly content: Uint8Array;
 }
 
-/** 샌드박스의 명령을 누구로 실행하는지. root(`sudo`)와 다른 사용자(`user`)는 함께 줄 수 없고, 둘 다 없으면 기본 사용자(`vercel-sandbox`)다 */
+/** 샌드박스의 명령을 누구로 실행하는지. root(`sudo`)와 다른 사용자(`user`)는 함께 줄 수 없고, 둘 다 없으면 기본 사용자(`SANDBOX_DEFAULT_USER`)다 */
 export type SandboxRunOptions = {
     readonly cwd?: string;
     readonly env?: Readonly<Record<string, string>>;

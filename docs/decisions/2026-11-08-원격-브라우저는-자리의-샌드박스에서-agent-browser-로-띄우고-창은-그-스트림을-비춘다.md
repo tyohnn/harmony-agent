@@ -117,6 +117,7 @@ test("브라우저 패널은 탭 줄과 프레임을 그리고 클릭을 input_m
 - agent-browser 의 Vercel Sandbox 안내: 샌드박스는 Amazon Linux 라 Chromium 의 시스템 라이브러리를 `dnf` 로 깔아야 하고(`install --with-deps`), 기준 스냅숏이 없으면 약 30초, 있으면 1초 안에 뜬다. `@agent-browser/sandbox` 가 그 일을 돕지만 우리는 샌드박스를 이미 C-6 이 켜므로 명령만 쓴다.
 - Vercel Sandbox: 켤 때 `ports: [n]` 로 적은 포트만 `sandbox.domain(n)` 의 공개 주소(`https://<무작위>.vercel.run`)로 열린다. `runCommand({ sudo: true })` 로 패키지를 깐다.
 - 환경 프리셋의 `apt: ["chromium"]`(개발 · 그래픽 · 영상)은 이미지가 Amazon Linux 라 이름이 맞지 않는다. 기준 스냅숏을 지을 때 함께 고친다(이 결정의 일은 아니다).
+  (2026-11-19) 이미지를 Ubuntu(`vercel/sandbox/universal`)로 옮겨 apt 가 맞게 됐다. 다만 호스트 목록의 정책은 평문 http 를 막아 apt 목록을 https 로 바꿔야 한다(`docs/findings.md` 「자리의 샌드박스를 Ubuntu 이미지로」).
 
 ## 실물에서 잰 것(2026-11-08)
 

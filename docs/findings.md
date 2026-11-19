@@ -1331,3 +1331,20 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | `WebFetch` 는 `domain:example.com` 규칙을, 앱(MCP) 도구는 글 없는 그 도구 이름(`mcp__probe__add_card`)을 `localSettings` 로 제안했다 | 실물 호출 |
 | 어느 도구도 물은 도구와 다른 이름의 규칙을 제안하지 않았다. 다른 이름으로 제안하는 짝(파일 도구 묶음 같은 것)은 보지 못해 도메인에 짝의 표를 두지 않았다 | 실물 호출 |
 | 읽기만 하는 셸 명령(`git status`)은 묻지 않고 실행됐다 | 실물 호출 |
+
+## 자리의 샌드박스를 Ubuntu 이미지로(2026-11-19)
+
+옛 런타임 `node24`(Amazon Linux)를 걷고 `vercel/sandbox/universal` 로 세우게 했다(`runner/vercel-sandbox.ts` 의 `SANDBOX_IMAGE`, 디스크 배치 버전 3).
+이 컨테이너의 프록시 자격은 Sandbox API 에서 403 이라 어댑터를 그대로 실행하지 못했다. Vercel MCP 로 같은 이미지 · 같은 포트 · 설치 호스트만 연 정책의
+샌드박스를 켜고, 어댑터가 보내는 명령(`ensureAgent` · `ensureRunner` · `ensureWork` · 브라우저 설치와 데몬)을 같은 순서 · 같은 사용자로 실행했다. 잰 뒤 삭제했다.
+
+| 본 것 | 근거 |
+|---|---|
+| `universal` · `ubuntu` 둘 다 Ubuntu 26.04.1, glibc 2.43 이다. 기본 사용자는 `ubuntu`(uid 1000, 암호 없이 sudo), HOME 은 `/vercel`(755)이고 `/vercel/sandbox` · `/vercel/runtimes` 는 없다 | 실물 |
+| `universal` 에는 Node 24.22(`/usr/local/bin`) · npm · git · python3 이 있고 `ubuntu` 에는 셋 다 없다. 그래서 `universal` 을 골랐다(사람의 결정) | 실물 |
+| `ensureAgent` 가 `/vercel/sandbox` 를 기본 사용자의 것으로 먼저 세우면 SDK(`0.3.318`)가 9초에 깔리고, `os-agent` 는 그 Node 로 SDK 를 읽는다. `os-agent` 는 `.runner` 에 쓰지 못하고 sudo 가 없으며 `/vercel/.npmrc` 를 읽지 못한다 | 실물 |
+| 작업 폴더는 `os-agent:ubuntu 2775`, 첫 커밋까지 `os-agent` 가 연다 | 실물 |
+| 호스트 목록의 정책(`custom`)에서는 평문 http 가 어느 호스트로도 나가지 않는다(`example.com` 도 연결 거절). 같은 호스트의 https 는 200 이다. 이미지의 apt 목록은 `http://archive · security.ubuntu.com` 이라 `install --with-deps` 가 꾸러미를 찾지 못했다 | 실물 |
+| apt 목록을 https 로 바꾸면 `--with-deps` 가 56초에 끝나고 Chrome 158 이 깔린다. 열린 호스트는 npm · `storage.googleapis.com` · `googlechromelabs.github.io` · `edgedl.me.gvt1.com` · `archive · security.ubuntu.com` 뿐이었다. `*.amazonaws.com` 은 더 열지 않는다 | 실물 |
+| `os-agent` 의 데몬으로 `example.com` 을 열고 제목을 읽었고, 스트림은 9223 에서 `enabled` 다. 허용하지 않은 `github.com` 은 `net::ERR_NAME_NOT_RESOLVED` 로 1 을 낸다(Amazon Linux 때와 같다). 한국어 글꼴(Noto CJK)이 깔린다 | 실물 |
+| 모델이 답하는 턴과 사람 쪽의 문지기 포트(9224)로 프레임을 받는 것은 이번에 재지 않았다 | 추측 |

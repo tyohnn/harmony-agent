@@ -5,7 +5,7 @@ import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
 import { sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
 import { INSTALL_LOCK, NPM_REGISTRY } from "./sandbox-install";
 import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS } from "./sandbox-port";
-import { ACTION_FAILED_REASON, actionArgs, AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
+import { ACTION_FAILED_REASON, actionArgs, AGENT_BROWSER_VERSION, APT_SOURCES, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
 /**
  * 자리의 브라우저(13b)의 샌드박스 쪽. 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 잰다. 진짜로 실행된 것은 결정 노트
@@ -64,6 +64,25 @@ describe("자리의 브라우저(13b)", () =>
         expect(allowed.at(2)).toEqual(expect.arrayContaining(["docs.example.com", "os.example.com", ...BROWSER_INSTALL_HOSTS]));
         expect(allowed.at(-1)).toEqual(["docs.example.com", "os.example.com"]);
         expect(fake.policies.filter((policy) => policy !== "allow-all" && policy.allow.includes("storage.googleapis.com"))).toHaveLength(1);
+    });
+
+    it("브라우저를 까는 동안 여는 패키지 저장소는 Ubuntu 의 것이고, 누구나 버킷을 만드는 *.amazonaws.com 은 열지 않는다", () =>
+    {
+        expect(BROWSER_INSTALL_HOSTS).toEqual(expect.arrayContaining(["archive.ubuntu.com", "security.ubuntu.com"]));
+        expect(BROWSER_INSTALL_HOSTS.filter((host) => host.includes("amazon"))).toEqual([]);
+    });
+
+    it("호스트 목록의 정책은 평문 http 를 막으므로, 패키지를 깔기 전에 root 로 Ubuntu 의 패키지 저장소를 https 로 바꾼다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        const toHttps = fake.runs.findIndex((run) => run.sudo === true && run.args.join(" ").includes(APT_SOURCES) && run.args.join(" ").includes("https://"));
+        const withDeps = fake.runs.findIndex((run) => run.args.includes("--with-deps"));
+
+        expect(toHttps).toBeGreaterThanOrEqual(0);
+        expect(toHttps).toBeLessThan(withDeps);
     });
 
     it("같은 자리를 동시에 두 번 열어도 설치는 한 번만 실행되고, 둘 다 같은 스트림 주소를 받는다", async () =>
