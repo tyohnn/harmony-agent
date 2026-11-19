@@ -23,7 +23,7 @@ test.describe("환경", () =>
 
         const agentPath = new URL(page.url()).pathname;
 
-        await page.goto(`${agentPath}/deploy`);
+        await page.goto(`${agentPath}/hire`);
         await page.getByRole("textbox", { name: "배포된 에이전트 이름" }).fill(deployment);
         await expect(page.getByRole("combobox", { name: "환경" })).toHaveValue("기본");
         await page.getByRole("combobox", { name: "환경" }).click();
@@ -69,7 +69,7 @@ test.describe("환경", () =>
         await page.getByRole("tab", { name: "배포된 에이전트" }).click();
 
         await page.getByRole("list", { name: "배포된 에이전트" }).getByRole("listitem").filter({ hasText: deployment }).getByRole("link", { name: deployment }).click();
-        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
+        await expect(page).toHaveURL(/\/agents\/hired\/[0-9a-f-]{36}$/);
 
         const computer = page.getByRole("group", { name: "컴퓨터" });
 
@@ -137,7 +137,7 @@ test.describe("환경", () =>
         await page.goto("/agents/new");
         await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
         await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
-        await page.goto(`${new URL(page.url()).pathname}/deploy`);
+        await page.goto(`${new URL(page.url()).pathname}/hire`);
 
         const picker = page.getByRole("combobox", { name: "환경" });
 

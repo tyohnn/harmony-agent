@@ -35,7 +35,7 @@ import { DeploymentToolsTab } from "./DeploymentToolsTab";
 import type { DeploymentTabView } from "../../_lib/loadTabs";
 
 /**
- * 배포된 에이전트 상세(`/agents/deployments/[id]`). Console 의 배포된 에이전트 상세를 따른다: 이동 줄(배포된 에이전트 / 이름), 머리(이름 · 상태 · 번호 · 만든 날), 「지금 실행」과 「…」,
+ * 배포된 에이전트 상세(`/agents/hired/[id]`). Console 의 배포된 에이전트 상세를 따른다: 이동 줄(배포된 에이전트 / 이름), 머리(이름 · 상태 · 번호 · 만든 날), 「지금 실행」과 「…」,
  * 탭(구성 · 도구 권한). 「도구 권한」(2026-11-18)은 기본 제공 도구와 에이전트 정의의 앱 도구마다 이 배포된 에이전트의 기본값을 정한다(`DeploymentToolsTab`).
  *
  * ⚠ 「지금 실행」은 초기 메시지로 세션을 열고 그 세션으로 옮겨 간다. 실행 기록 탭은 걷었다(2026-11-19). 실행은 세션으로 보인다.

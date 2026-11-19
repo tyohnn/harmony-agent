@@ -164,9 +164,9 @@ export const paths = {
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
     /** 배포된 에이전트 하나의 화면 */
-    deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
+    deployment: (id: string): string => `/agents/hired/${enc(id)}`,
     /** 이 에이전트 정의로 배포된 에이전트를 만드는 화면 */
-    deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
+    deploy: (agentId: string): string => `/agents/${enc(agentId)}/hire`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */

@@ -44,7 +44,7 @@ test.describe("도구 권한", () =>
             await expect(card).toContainText("add_card");
             await expect(page.getByRole("radiogroup", { name: "bash 권한" })).toHaveCount(0);
 
-            await page.goto(`/agents/deployments/${deployment.id}?tab=tools`);
+            await page.goto(`/agents/hired/${deployment.id}?tab=tools`);
 
             const tools = page.locator('[data-slot="app-tools"]').filter({ hasText: MANIFEST.name });
 

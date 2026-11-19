@@ -115,7 +115,7 @@ test.describe("에이전트", () =>
 
         for (const [name, message] of [[`하나 ${stamp}`, README], [`둘 ${stamp}`, ""]] as const)
         {
-            await page.goto(`${path}/deploy`);
+            await page.goto(`${path}/hire`);
             await expect(page.getByRole("heading", { name: "에이전트 배포하기" })).toBeVisible();
             await expect(page.getByRole("combobox", { name: "에이전트", exact: true })).toHaveValue(`정리 ${stamp}`);
             await page.getByRole("textbox", { name: "배포된 에이전트 이름" }).fill(name);
@@ -132,7 +132,7 @@ test.describe("에이전트", () =>
         expect(new Set(await deployments.locator(".font-mono").allTextContents()).size).toBe(2);
 
         await deployments.filter({ hasText: `둘 ${stamp}` }).getByRole("link", { name: `둘 ${stamp}` }).click();
-        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
+        await expect(page).toHaveURL(/\/agents\/hired\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("button", { name: "지금 실행" })).toBeDisabled();
         await page.goBack();
         await page.getByRole("tab", { name: "배포된 에이전트" }).click();
