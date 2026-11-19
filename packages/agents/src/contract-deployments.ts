@@ -1,19 +1,12 @@
 import { expect, it } from "vitest";
 
-import type { RecordingHeader } from "@os-playground/session";
-
 import { blankConfig } from "./definition";
-import type { NewSession, Store } from "./store";
+import type { Store } from "./store";
 
 /**
  * DB 계약 가운데 배포된 에이전트의 실행하기(8단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
-
-const header = (prompt: string): RecordingHeader => ({ kind: "header", version: 1, prompt, model: "claude-opus-5-5", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0.3.318", mode: "replay" });
-
-const session = (tenantId: string, prompt: string, at: string, extra: Partial<NewSession> = {}): NewSession =>
-    ({ id: id(), tenantId, header: header(prompt), createdAt: at, ...extra });
 
 /** 배포된 에이전트 하나를 고용하고 그 번호를 돌려준다. 에이전트 정의와 메모리 저장소를 함께 세운다 */
 const hireOne = async (store: Store, tenantId: string, name = "실행하기"): Promise<{ readonly id: string }> =>
@@ -28,9 +21,7 @@ const hireOne = async (store: Store, tenantId: string, name = "실행하기"): P
 };
 
 /**
- * 배포된 에이전트의 실행하기(8단계). 상태 · 실행 기록 · 웹훅 비밀. 모양은 Managed Agents 의 예약 배포와 `deployment_run` 을 따른다.
- *
- * ⚠ Postgres 는 실행의 세션 번호가 그 테넌트의 세션을 가리켜야 받으므로 세션을 먼저 연다.
+ * 배포된 에이전트의 상태와 도구 권한. 실행 기록(`deployment_run`)은 2026-11-19 에 지웠다.
  */
 export const deploymentContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
@@ -85,67 +76,5 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.getAgentInstance(A, deployment.id)).not.toHaveProperty("toolPermissions");
         await store.updateAgentInstance(A, deployment.id, { status: "archived" }, "2026-11-05T02:00:00.000Z");
         expect(await store.updateAgentInstance(A, deployment.id, { toolPermissions: { builtin: { bash: "off" } } }, "2026-11-05T03:00:00.000Z")).toBe("archived");
-    });
-
-    it("실행은 시작으로 잡히고 세션 번호나 오류로 끝나며, 끝난 실행은 다시 끝내지 못하고, 기록은 최근 것이 앞이다", async () =>
-    {
-        const store = await ready();
-        const deployment = await hireOne(store, A);
-        const opened = await store.createSession(session(A, "README 의 오타를 고쳐 줘", "2026-11-05T01:00:00.000Z", { instanceId: deployment.id }));
-        const manual = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "manual", startedAt: "2026-11-05T01:00:00.000Z" });
-        const error = { type: "initial_message_missing_error", message: "초기 메시지가 없어요." };
-
-        expect(manual).toMatchObject({ tenantId: A, deploymentId: deployment.id, trigger: "manual", status: "started", startedAt: "2026-11-05T01:00:00.000Z" });
-        expect(Object.keys(manual ?? {}).filter((key) => ["sessionId", "error", "scheduledAt", "eventId", "source", "settledAt"].includes(key))).toEqual([]);
-        expect(await store.settleRun(A, manual?.id ?? "", { sessionId: opened.id }, "2026-11-05T01:00:01.000Z"))
-            .toMatchObject({ status: "succeeded", sessionId: opened.id, settledAt: "2026-11-05T01:00:01.000Z" });
-        expect(await store.settleRun(A, manual?.id ?? "", { error }, "2026-11-05T01:00:02.000Z")).toBeUndefined();
-
-        const hook = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "app", eventId: "app-schedule/w1", source: { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" }, startedAt: "2026-11-05T02:00:00.000Z" });
-
-        expect(await store.settleRun(A, hook?.id ?? "", { error }, "2026-11-05T02:00:01.000Z")).toMatchObject({ status: "failed", error, eventId: "app-schedule/w1" });
-        expect((await store.listRuns(A, deployment.id)).map((run) => [run.id, run.status])).toEqual([[hook?.id, "failed"], [manual?.id, "succeeded"]]);
-        expect((await store.listRuns(A, deployment.id, 1)).map((run) => run.id)).toEqual([hook?.id]);
-    });
-
-    it("같은 배포의 같은 이벤트 번호는 한 번만 실행으로 잡히고, 다른 배포의 같은 번호는 따로 잡힌다", async () =>
-    {
-        const store = await ready();
-        const deployment = await hireOne(store, A);
-        const other = await hireOne(store, A, "다른 배포");
-        const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w_same" } as const;
-        const started = (deploymentId: string) => store.startRun(A, { id: id(), deploymentId, trigger: "app", eventId: "app-schedule/w_same", source, startedAt: "2026-11-05T00:00:12.000Z" });
-
-        expect(await started(deployment.id)).toMatchObject({ trigger: "app", eventId: "app-schedule/w_same" });
-        expect(await started(deployment.id)).toBeUndefined();
-        expect(await started(other.id)).toMatchObject({ deploymentId: other.id });
-        expect(await store.listRuns(A, deployment.id)).toHaveLength(1);
-    });
-
-    it("다른 테넌트의 배포에는 실행을 잡지 못하고, 그 기록도 읽거나 바꾸지 못한다", async () =>
-    {
-        const store = await ready();
-        const deployment = await hireOne(store, A);
-        const run = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "manual", startedAt: "2026-11-05T01:00:00.000Z" });
-
-        expect(await store.startRun(B, { id: id(), deploymentId: deployment.id, trigger: "manual", startedAt: "2026-11-05T01:00:00.000Z" })).toBeUndefined();
-        expect(await store.listRuns(B, deployment.id)).toEqual([]);
-        expect(await store.settleRun(B, run?.id ?? "", { error: { type: "x", message: "남의 것" } }, "2026-11-05T01:00:01.000Z")).toBeUndefined();
-    });
-
-    it("세션을 삭제하면 실행 기록은 남고 세션 번호만 빠진다", async () =>
-    {
-        const store = await ready();
-        const deployment = await hireOne(store, A);
-        const opened = await store.createSession(session(A, "삭제할 세션", "2026-11-05T01:00:00.000Z", { instanceId: deployment.id }));
-        const run = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "manual", startedAt: "2026-11-05T01:00:00.000Z" });
-
-        await store.settleRun(A, run?.id ?? "", { sessionId: opened.id }, "2026-11-05T01:00:01.000Z");
-        await store.deleteSession(A, opened.id);
-
-        const [kept] = await store.listRuns(A, deployment.id);
-
-        expect(kept).toMatchObject({ id: run?.id, status: "succeeded" });
-        expect(kept === undefined || "sessionId" in kept).toBe(false);
     });
 };

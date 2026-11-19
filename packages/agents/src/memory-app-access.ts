@@ -108,7 +108,7 @@ export const memoryAppAccess = (state: LedgerState, save: () => void): AppAccess
             return undefined;
         }
 
-        const record: AppWake = { ...found, status: settled.status, settledAt: settled.now, ...(settled.runId === undefined ? {} : { runId: settled.runId }) };
+        const record: AppWake = { ...found, status: settled.status, settledAt: settled.now };
 
         state.appWakes[id] = record;
         save();

@@ -1,7 +1,7 @@
 export { latestRunIn, parseCron, upcomingRuns, validTimezone } from "./cron";
 export type { Cron, Schedule } from "./cron";
-export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, hookMessage, outboundEvent, RUN_TRIGGERS, runEventType, statusAfter, statusEventType, storedRun, validSchedule } from "./deployment";
-export type { DeploymentEventType, DeploymentRun, DeploymentStatus, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, StatusAction, StatusChange, StoredRun } from "./deployment";
+export { acceptsTrigger, DEPLOYMENT_EVENT_TYPES, hookMessage, outboundEvent, statusAfter, statusEventType, validSchedule } from "./deployment";
+export type { DeploymentEventType, DeploymentStatus, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunTrigger, StatusAction, StatusChange } from "./deployment";
 export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, decodeAgentConfig, Multiagent, PermissionMode, sameConfig, sameJson, storedConfig, AppEventTrigger, ScheduleTrigger, TriggerTemplate, updateOutcome, WebhookTrigger } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
 export { expandedBody } from "./definition-body";

@@ -49,7 +49,6 @@ interface WakeRow
     at: Date;
     note: string | null;
     status: AppWakeStatus;
-    run_id: string | null;
     created_at: Date;
     settled_at: Date | null;
 }
@@ -93,7 +92,6 @@ const toWake = (row: WakeRow): AppWake => ({
     createdAt: iso(row.created_at),
     ...(row.session_id === null ? {} : { sessionId: row.session_id }),
     ...(row.note === null ? {} : { note: row.note }),
-    ...(row.run_id === null ? {} : { runId: row.run_id }),
     ...(row.settled_at === null ? {} : { settledAt: iso(row.settled_at) }),
 });
 
@@ -190,8 +188,8 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     settleAppWake: async (tenantId, id, settled) =>
     {
         const [row] = await rows<WakeRow>(
-            "update os.app_wake set status = $3, run_id = $4, settled_at = $5 where tenant_id = $1 and id = $2 and status = 'pending' returning *",
-            [tenantId, id, settled.status, settled.runId ?? null, settled.now],
+            "update os.app_wake set status = $3, settled_at = $4 where tenant_id = $1 and id = $2 and status = 'pending' returning *",
+            [tenantId, id, settled.status, settled.now],
         );
 
         return row === undefined ? undefined : toWake(row);

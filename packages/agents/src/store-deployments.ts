@@ -1,4 +1,4 @@
-import type { DeploymentRun, DeploymentStatus, NewRun, PausedReason, RunOutcome } from "./deployment";
+import type { DeploymentStatus, PausedReason } from "./deployment";
 import type { DeploymentToolPermissions } from "./deployment-tools";
 
 /**
@@ -53,7 +53,7 @@ export interface AgentInstancePatch
 }
 
 /**
- * Store 포트 가운데 배포된 에이전트(인스턴스)와 그 실행. `Store` 가 이 포트를 함께 든다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`store-project-triggers.ts`).
+ * Store 포트 가운데 배포된 에이전트(인스턴스). 실행 기록은 2026-11-19 에 지웠다. `Store` 가 이 포트를 함께 든다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`store-project-triggers.ts`).
  */
 export interface DeploymentStore
 {
@@ -66,11 +66,4 @@ export interface DeploymentStore
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
      */
     updateAgentInstance(tenantId: string, id: string, patch: AgentInstancePatch, now: string): Promise<AgentInstance | "archived" | undefined>;
-
-    /** 실행을 시작으로 잡는다. 같은 배포된 에이전트의 같은 이벤트 번호가 이미 있으면 잡지 않고 `undefined` 다 */
-    startRun(tenantId: string, run: NewRun): Promise<DeploymentRun | undefined>;
-    /** 시작한 실행을 세션 번호나 오류로 끝낸다. 이미 끝난 실행은 그대로 두고 `undefined` 다 */
-    settleRun(tenantId: string, id: string, outcome: RunOutcome, now: string): Promise<DeploymentRun | undefined>;
-    /** 한 배포된 에이전트의 실행 기록. 최근 것이 앞이다 */
-    listRuns(tenantId: string, deploymentId: string, limit?: number): Promise<ReadonlyArray<DeploymentRun>>;
 }

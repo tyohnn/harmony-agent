@@ -8,7 +8,6 @@ import type { RecordingEntry } from "@os-playground/session";
 import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
-import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
@@ -81,8 +80,6 @@ export interface LedgerState
     driveLog: Record<string, Array<FileVersion>>;
     /** 번호마다 드라이브 파일의 공유. 삭제한 파일의 공유는 함께 삭제한다 */
     driveShares: Record<string, StoredDriveShare>;
-    /** 배포된 에이전트의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
-    runs: Array<DeploymentRun>;
     /** 번호마다 프로젝트의 트리거(2026-11-18) */
     projectTriggers: Record<string, ProjectTrigger>;
     /** 트리거 번호마다 들어오는 웹훅의 비밀 */
@@ -219,7 +216,6 @@ export const emptyLedger = (): LedgerState => ({
     driveFiles: {},
     driveLog: {},
     driveShares: {},
-    runs: [],
     projectTriggers: {},
     triggerSecrets: {},
     triggerRuns: [],
