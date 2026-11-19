@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import { audienceSeesSpace } from "./audience";
 import { audienceCoversSpace, type WriteVerdict } from "./audience-write";
-import { canRead, canWrite, sameScope, type DriveEntry, type SpaceScope } from "./drive";
+import { canRead, canWrite, isManagedSpace, sameScope, type DriveEntry, type SpaceScope } from "./drive";
 import { inOrg, type Actor, type Roster } from "./team";
 import { type Audience } from "./visibility";
 
@@ -150,7 +150,8 @@ export const canManageShares = (roster: Roster, actor: Actor, owner: SpaceScope)
  * - `agent`: 에이전트는 공유하지 못한다.
  * - `not-writer`: 주인 공간에 쓸 수 없다. 공유받은 공간에서 다시 공유하려는 사람도 여기에 걸린다.
  * - `same-space`: 주인 공간 자신에게는 공유하지 않는다.
- * - `missing-target`: 없는 공간이거나 공유하는 사람이 볼 수 없는 공간이다. 볼 수 없는 공간은 없는 것으로 답한다.
+ * - `missing-target`: 없는 공간이거나 공유하는 사람이 볼 수 없는 공간이다. 볼 수 없는 공간은 없는 것으로 답한다. 하모니의 에이전트 공간도 그렇다(2026-11-19).
+ *   공유는 그 공간에 파일을 더하는 일이라 읽기만 열린 공간을 대상으로 삼지 않는다.
  */
 export type ShareVerdict = "ok" | "agent" | "not-writer" | "same-space" | "missing-target";
 
@@ -171,7 +172,7 @@ export const shareVerdict = (roster: Roster, actor: Actor, owner: SpaceScope, ta
         return "same-space";
     }
 
-    return canRead(roster, actor, target) ? "ok" : "missing-target";
+    return canRead(roster, actor, target) && !isManagedSpace(roster, target) ? "ok" : "missing-target";
 };
 
 /** 공유 목록의 한 줄과, 보는 사람이 그 대상 공간을 볼 수 있는지. 볼 수 없으면 대상 공간의 이름과 번호를 싣지 않는다 */
