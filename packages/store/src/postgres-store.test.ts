@@ -148,7 +148,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "link_preference", "app_tool_permission", "drive_download", "environment", "computer", "local_account", "invitation", "sdk_transcript", "system_turn", "system_turn_call", "system_turn_approval", "proxy_turn"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "person_app", "person_app_grant", "link_preference", "app_tool_permission", "drive_download", "environment", "computer", "local_account", "invitation", "sdk_transcript", "system_turn", "system_turn_call", "system_turn_approval", "proxy_turn"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
@@ -166,13 +166,13 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         opened.push(second);
         await first.ensureTenant({ id: tenantId, name: "가" });
-        await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "org", status: "connected", sealed: "v1.old", now: "2026-11-05T00:00:00.000Z" });
+        await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.old", now: "2026-11-05T00:00:00.000Z" });
 
-        const held = first.lockAppCredential(tenantId, "sample-todo", "org", async () =>
+        const held = first.lockAppCredential(tenantId, "sample-todo", "person:u1", async () =>
         {
             order.push("first:in");
             await gate;
-            await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "org", status: "connected", sealed: "v1.new", now: "2026-11-05T00:01:00.000Z" });
+            await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.new", now: "2026-11-05T00:01:00.000Z" });
             order.push("first:out");
         });
 
@@ -181,11 +181,11 @@ describe.skipIf(url === undefined)("Postgres", () =>
             await new Promise((resolve) => setTimeout(resolve, 10));
         }
 
-        const waiting = second.lockAppCredential(tenantId, "sample-todo", "org", async () =>
+        const waiting = second.lockAppCredential(tenantId, "sample-todo", "person:u1", async () =>
         {
             order.push("second:in");
 
-            return (await second.getAppCredential(tenantId, "sample-todo", "org"))?.sealed;
+            return (await second.getAppCredential(tenantId, "sample-todo", "person:u1"))?.sealed;
         });
 
         await new Promise((resolve) => setTimeout(resolve, 200));
@@ -293,7 +293,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         const design = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: now });
         const planning = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "기획", createdAt: now });
-        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
+        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, createdBy: person, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
         const space = async (scope: Parameters<typeof store.ensureSpace>[1]["scope"]): Promise<string> => (await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope, createdAt: now }))?.id ?? "";
         const owner = await space({ kind: "team", teamId: design.id });
         const kept = await space({ kind: "team", teamId: planning.id });

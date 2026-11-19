@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { listApps } from "./apps";
 import { seatLoad, withMovedSkills } from "./seat-load";
-import { ensureTenant, localConfig, type KernelConfig } from "./config";
+import { ensureTenant, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { addOrgSkillVersion, createOrgSkill } from "./org-skills";
 import { hireInLedger } from "./testing/fixtures";
 
@@ -24,7 +24,7 @@ let agentId = "";
 const agent = (): { readonly id: string; readonly definitionSkills: ReadonlyArray<never> } => ({ id: agentId, definitionSkills: [] });
 
 const install = (id: string): Promise<unknown> =>
-    me.store.saveAppInstallation(me.tenantId, { manifest: { id, name: id, server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, now: "2026-11-06T00:00:00.000Z" });
+    me.store.saveAppInstallation(me.tenantId, LOCAL_USER.id, { manifest: { id, name: id, server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, now: "2026-11-06T00:00:00.000Z" });
 
 beforeAll(() =>
 {

@@ -16,6 +16,7 @@ import { isImageType } from "./attachments";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
 import { loggedAs } from "./failure";
+import { myInstallations } from "./installations";
 
 /**
  * 실물 턴 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 프레임을 가진 채 답하면 `app.widget` 을 낸다.
@@ -288,12 +289,12 @@ const heldTools = async (app: AppManifest, config: KernelConfig, policies: ToolP
 /**
  * 앱 서버를 그 턴에 곧바로 실을지(`alwaysLoad`). 아니면 도구 검색 뒤로 미룬다.
  *
- * - 사람이 `@` 로 선택한 앱만 곧바로 싣는다(2026-11-08).
- * - 그 밖은 자리와 상관없이 모두 미룬다. DM 과 채널이 조직이 설치한 것을 모두 싣기 때문이다(2026-11-11, `toggles.ts`).
+ * - 부른 쪽이 `eager` 로 준 앱만 곧바로 싣는다. 사람이 `@` 로 선택한 앱을 싣던 DM 의 길은 걷었다(2026-11-17).
+ * - 그 밖은 자리와 상관없이 모두 미룬다. 채널이 조직이 설치한 것을 모두 싣기 때문이다(2026-11-11, `toggles.ts`).
  */
 export const alwaysLoadOf = (appId: string, where: { readonly eager: ReadonlySet<string> }): boolean => where.eager.has(appId);
 
-export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig, loading: { readonly dm: boolean; readonly eager: ReadonlySet<string> } = { dm: false, eager: new Set() }): Promise<AppTurn> =>
+export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig, loading: { readonly eager: ReadonlySet<string> } = { eager: new Set() }): Promise<AppTurn> =>
 {
     const catalogs = await Promise.all(apps.map(async (app) =>
     {
@@ -346,7 +347,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         }
     };
     const descriptions = new Map<string, Promise<string | undefined>>();
-    const installations = await config.store.listAppInstallations(config.tenantId);
+    const installations = await myInstallations(config);
     const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] =>
         [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, config.tenantId, token) }, alwaysLoad: alwaysLoadOf(app.id, loading) }]));
     const note = connectionNote(installations, new Set(Object.keys(servers)));

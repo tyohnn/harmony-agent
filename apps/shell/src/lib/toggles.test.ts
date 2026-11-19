@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { appGroups, menuRows, withToggle, type ChannelToggles, type Toggles } from "./toggles";
+import { appGroups, menuRows, withToggle, type ChannelToggles } from "./toggles";
 
 /**
- * 입력칸 「+」 메뉴의 「앱 ▸」 줄(2026-11-11). 창구가 준 후보와 켜짐을 메뉴의 줄로 옮긴다.
+ * 채널 설정의 커넥터 · 스킬 줄(2026-11-11). 창구가 준 후보와 켜짐을 줄로 옮긴다.
  */
-const toggles: Toggles = {
-    instanceId: "harmony",
+const toggles: ChannelToggles = {
+    editable: true,
     apps: [
         { kind: "app", id: "slack", name: "슬랙", on: true },
         { kind: "app", id: "vault", name: "금고", on: true, needsConnect: true },
@@ -18,7 +18,7 @@ const toggles: Toggles = {
     ],
 };
 
-describe("「+」 메뉴의 앱 · 스킬 줄", () =>
+describe("채널 설정의 커넥터 · 스킬 줄", () =>
 {
     it("줄은 이름 차례(한국어 턴이라 한글이 먼저)로 서고, 연결이 필요한 앱은 스위치 대신 「연결 필요」로 선다", () =>
     {
@@ -55,8 +55,8 @@ describe("「+」 메뉴의 앱 · 스킬 줄", () =>
 
     it("스킬은 든 앱의 줄 아래에 서고, 꺼진 앱의 스킬은 서지 않는다", () =>
     {
-        const rows: Toggles = {
-            instanceId: "harmony",
+        const rows: ChannelToggles = {
+            editable: true,
             apps: [
                 { kind: "app", id: "todo", name: "할 일 카드", on: true },
                 { kind: "app", id: "org", name: "사내 문서", on: false },
@@ -80,7 +80,7 @@ describe("「+」 메뉴의 앱 · 스킬 줄", () =>
     it("앱을 끄면 먼저 그린 목록에서도 그 앱의 스킬이 곧바로 사라진다", () =>
     {
         const off = withToggle(toggles, { kind: "app", id: "slack" }, false);
-        const withSkill: Toggles = { ...off, skills: [{ kind: "skill", id: "slack:요약", name: "요약", appId: "slack", on: true }] };
+        const withSkill: ChannelToggles = { ...off, skills: [{ kind: "skill", id: "slack:요약", name: "요약", appId: "slack", on: true }] };
 
         expect(appGroups(withSkill).find((group) => group.app?.id === "slack")?.skills).toEqual([]);
         expect(appGroups(withToggle(withSkill, { kind: "app", id: "slack" }, true)).find((group) => group.app?.id === "slack")?.skills.map((row) => row.name)).toEqual(["요약"]);

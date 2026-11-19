@@ -12,6 +12,7 @@ import { writeDriveFile } from "./drive";
 import { seatPlaces } from "./seats";
 import { commandHooksAllowed, createAgent, definitionOptions, hire, instanceMemory, mustAsk, updateAgent } from "./instances";
 import { answer, flushSession, forgetSessions, runDeployment, startInstanceSession, subscribe } from "./sessions";
+import { startedOf } from "./testing/fixtures";
 
 /**
  * 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
@@ -173,7 +174,7 @@ describe("정의와 인스턴스", () =>
         await updateAgent(agent.id, { ...blankConfig("정리"), system: "두 번째" }, undefined, config);
 
         const pinned = await hire(agent.id, { name: "정리 v1", agentVersion: 1, initialMessage: "기억해 줘" }, config);
-        const started = await runDeployment(pinned?.id ?? "", config);
+        const started = startedOf(await runDeployment(pinned?.id ?? "", config));
 
         expect((await config.store.getSession(config.tenantId, started?.id ?? ""))).toMatchObject({ agentVersion: 1, header: { prompt: "기억해 줘" } });
         expect(await hire(agent.id, { name: "없는 버전", agentVersion: 9 }, config)).toBeUndefined();

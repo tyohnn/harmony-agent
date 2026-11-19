@@ -1,6 +1,7 @@
 import type { AppManifest, ToolPolicy } from "@os-playground/apps";
 
 import type { KernelConfig } from "./config";
+import { myInstallation } from "./installations";
 
 
 /**
@@ -13,7 +14,7 @@ import type { KernelConfig } from "./config";
  */
 export const toolFilterOf = async (app: Pick<AppManifest, "id">, config: KernelConfig, policies?: Readonly<Record<string, ToolPolicy>>): Promise<((name: string) => boolean) | undefined> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, app.id);
+    const installation = await myInstallation(app.id, config);
     const blocked = new Set(Object.entries(policies ?? Object.fromEntries((await config.store.listToolPermissions(config.tenantId, app.id)).map((row) => [row.tool, row.policy]))).filter(([, policy]) => policy === "block").map(([tool]) => tool));
     const approved = installation?.source?.kind !== "listing" ? undefined : (await config.store.getListing(installation.source.listingId))?.approvedTools;
 

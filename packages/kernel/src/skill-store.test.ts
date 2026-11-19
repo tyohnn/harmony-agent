@@ -9,6 +9,7 @@ import { COLLEAGUE_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, localConfig, type KernelConfig } from "./config";
 import { createOrgSkill, listOrgSkills } from "./org-skills";
 import { addStandaloneSkill, decideListing, myListings, reviewQueue, standaloneFiles, standaloneSkills, submitSkillToStore, withdrawListing } from "./skill-store";
+import { myInstallation } from "./installations";
 
 /**
  * 독립 스킬의 스토어 게시(2026-11-10): 올리기 → 심사 → 탐색 → 다른 조직의 추가. 심사자는 `OS_REVIEWERS` 가 비어 있으면 개발에서 소유자다.
@@ -136,7 +137,7 @@ describe("독립 스킬의 스토어 게시", () =>
         const skill = (await listOrgSkills(neighbor))[0]?.skill;
 
         expect(skill?.appId).toBe("weekly-report");
-        expect((await neighbor.store.getAppInstallation(neighbor.tenantId, skill?.appId ?? ""))?.source).toMatchObject({ kind: "org" });
+        expect((await myInstallation(skill?.appId ?? "", neighbor))?.source).toMatchObject({ kind: "org" });
     });
 
     it("올린 조직의 소유자가 거두면 탐색에서 빠지고 파일도 내지 않는다", async () =>

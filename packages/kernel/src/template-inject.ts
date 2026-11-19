@@ -259,14 +259,18 @@ export type OpenedFromTemplate =
     | { readonly kind: "no_lead" }
     | { readonly kind: "denied" };
 
-/** 팀장(`lead`)이 코디네이터인, 그 팀이 연 프로젝트의 공간에 그 사람이 쓸 수 있는가. 서기 전의 프로젝트로 드라이브의 `canWrite` 에 묻는다 */
-const canFill = async (team: Team, lead: string, by: string, config: KernelConfig): Promise<boolean> =>
+/**
+ * 그 사람이 팀의 템플릿으로 프로젝트를 열 수 있는가. 그 팀의 공간에 쓸 수 있는 사람(팀원 · 조직의 소유자)이고, 그 프로젝트를 만들 사람이어야 한다.
+ *
+ * ⚠ 2026-11-18 전에는 서기 전의 프로젝트 공간에 쓸 수 있는지로 물었다. 이제 프로젝트 공간에는 만든 사람만 쓰므로(`canWrite`) 그 물음은 늘 참이라,
+ *    템플릿을 가진 팀의 공간으로 묻는다.
+ */
+const canOpenFrom = async (team: Team, by: string, config: KernelConfig): Promise<boolean> =>
 {
     const [members, instances, teams] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listInstances(config.tenantId), config.store.listTeams(config.tenantId)]);
-    const planned = { id: "planned", teamIds: [team.id], originTeamId: team.id, invitees: [], coordinator: { type: "instance", instanceId: lead } as const };
-    const roster: Roster = { members, instanceIds: instances.map((instance) => instance.id), teams, projects: [planned] };
+    const roster: Roster = { members, instanceIds: instances.map((instance) => instance.id), teams, projects: [] };
 
-    return canWrite(roster, { type: "user", userId: by }, { kind: "project", projectId: planned.id });
+    return personOf(config)?.userId === by && canWrite(roster, { type: "user", userId: by }, { kind: "team", teamId: team.id });
 };
 
 /**
@@ -274,7 +278,8 @@ const canFill = async (team: Team, lead: string, by: string, config: KernelConfi
  * 프로젝트 템플릿의 목적이다(없으면 빈 글). 프로젝트 공간에
  * 폴더와 템플릿 파일을 쓰고, 첫 메시지가 있으면 프로젝트 채널 본문에 남겨 코디네이터의 채널 세션에 보낸다(`tellCoordinator`). `threadId` 는 그 메시지의 번호다.
  *
- * ⚠ 템플릿 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
+ * ⚠ 여는 사람(`by`)은 호출한 사람이고 그 팀의 공간에 쓸 수 있어야 한다(팀원 · 조직의 소유자). 아니면 열지 않는다(`denied`). 여는 사람이 프로젝트를
+ *    만든 사람이 되어 템플릿 파일을 쓴다. 프로젝트 공간에는 만든 사람만 쓴다(2026-11-18).
  * ⚠ 팀장이 없는 팀은 열지 않는다(`no_lead`). 프로젝트는 늘 코디네이터 에이전트를 둔다.
  */
 export const openProjectFromTemplate = async (teamId: string, name: string, by: string, config: KernelConfig, now: Date = new Date()): Promise<OpenedFromTemplate> =>
@@ -298,7 +303,7 @@ export const openProjectFromTemplate = async (teamId: string, name: string, by: 
         return { kind: "no_lead" };
     }
 
-    if (!await canFill(team, team.leadInstanceId, by, config))
+    if (!await canOpenFrom(team, by, config))
     {
         return { kind: "denied" };
     }

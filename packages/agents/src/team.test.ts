@@ -27,60 +27,37 @@ const teams = [marketing, design, leaderless];
 
 describe("프로젝트 열기", () =>
 {
+    const harmony = "하모니";
+
     it("새 프로젝트는 연 팀을 참여한 팀의 맨 앞에 두고, 같은 팀을 두 번 적어도 한 번만 선다", () =>
     {
-        expect(planProject({ teamIds: ["design", "marketing", "design"], originTeamId: "marketing" }, teams))
+        expect(planProject({ teamIds: ["marketing", "design", "marketing"], originTeamId: "marketing" }, teams, harmony))
             .toMatchObject({ kind: "planned", teamIds: ["marketing", "design"], originTeamId: "marketing" });
-        expect(planProject({ teamIds: [], originTeamId: "design" }, teams)).toMatchObject({ kind: "planned", teamIds: ["design"] });
+        expect(planProject({ teamIds: [], originTeamId: "design" }, teams, harmony)).toMatchObject({ kind: "planned", teamIds: ["design"] });
     });
 
-    it("코디네이터를 선택하지 않으면 연 팀의 팀장 에이전트가 맡고, 연 팀에 팀장이 없으면 열지 않는다", () =>
+    it("프로젝트의 코디네이터는 늘 그 조직의 하모니다. 팀과 함께 열어도 팀장이 아니라 하모니가 맡고, 팀장이 없는 팀이나 팀 없이 열어도 하모니가 맡는다(2026-11-17)", () =>
     {
-        expect(planProject({ teamIds: ["design"], originTeamId: "marketing" }, teams)).toMatchObject({ coordinator: agent("마케팅팀장") });
-        expect(planProject({ teamIds: ["marketing"], originTeamId: "research" }, teams)).toEqual({ kind: "no_coordinator" });
+        expect(planProject({ teamIds: ["design"], originTeamId: "marketing" }, teams, harmony)).toMatchObject({ kind: "planned", coordinator: agent(harmony) });
+        expect(planProject({ teamIds: [], originTeamId: "research" }, teams, harmony)).toMatchObject({ kind: "planned", coordinator: agent(harmony) });
+        expect(planProject({ teamIds: [] }, teams, harmony)).toEqual({ kind: "planned", teamIds: [], coordinator: agent(harmony) });
     });
 
-    it("코디네이터는 참여한 팀의 에이전트 가운데서 선택하고, 팀 밖의 에이전트를 선택하면 열지 않는다. 팀 밖의 에이전트는 연 뒤에 초대하고 바꾼다", () =>
+    it("코디네이터를 따로 넘기면 에이전트든 사람이든 열지 않는다(coordinator_fixed)", () =>
     {
-        expect(planProject({ teamIds: ["design"], originTeamId: "marketing", coordinator: agent("그림") }, teams)).toMatchObject({ coordinator: agent("그림") });
-        expect(planProject({ teamIds: ["marketing"], originTeamId: "marketing", coordinator: agent("그림") }, teams)).toEqual({ kind: "outsider_coordinator" });
+        expect(planProject({ teamIds: [], coordinator: agent("그림") }, teams, harmony)).toEqual({ kind: "coordinator_fixed" });
+        expect(planProject({ teamIds: ["marketing"], originTeamId: "marketing", coordinator: user("민지") }, teams, harmony)).toEqual({ kind: "coordinator_fixed" });
     });
 
-    it("사람은 코디네이터를 맡지 못한다. 참여한 팀의 팀원이어도 열지 않고, 연 팀에 팀장이 없어도 사람으로 채우지 않는다", () =>
+    it("하모니가 없는 조직이면 열지 않는다(no_coordinator)", () =>
     {
-        expect(planProject({ teamIds: ["design"], originTeamId: "marketing", coordinator: user("서준") }, teams)).toEqual({ kind: "human_coordinator" });
-        expect(planProject({ teamIds: [], originTeamId: "research", coordinator: user("하린") }, teams)).toEqual({ kind: "human_coordinator" });
+        expect(planProject({ teamIds: [] }, teams, undefined)).toEqual({ kind: "no_coordinator" });
     });
 
-    it("팀 없이 코디네이터 에이전트를 선택해 프로젝트를 열면 연 팀 없이 열리고 그 에이전트가 맡는다", () =>
+    it("없는 팀이 하나라도 섞이면 열지 않는다", () =>
     {
-        const plan = planProject({ teamIds: [], coordinator: agent("그림") }, teams);
-
-        expect(plan).toEqual({ kind: "planned", teamIds: [], coordinator: agent("그림") });
-        expect("originTeamId" in plan).toBe(false);
-    });
-
-    it("연 팀 없이 함께할 팀만 있으면 그 팀의 에이전트 팀원만 코디네이터를 맡을 수 있다", () =>
-    {
-        expect(planProject({ teamIds: ["design"], coordinator: agent("그림") }, teams)).toMatchObject({ kind: "planned", coordinator: agent("그림") });
-        expect(planProject({ teamIds: ["design"], coordinator: agent("바깥") }, teams)).toEqual({ kind: "outsider_coordinator" });
-    });
-
-    it("팀 없이 코디네이터를 선택하지 않으면 열지 않는다. 연 팀의 팀장이 대신 맡을 수 없기 때문이다", () =>
-    {
-        expect(planProject({ teamIds: [] }, teams)).toEqual({ kind: "no_coordinator" });
-        expect(planProject({ teamIds: ["design"] }, teams)).toEqual({ kind: "no_coordinator" });
-    });
-
-    it("팀 없이 사람을 코디네이터로 선택하면 human_coordinator 로 거절한다", () =>
-    {
-        expect(planProject({ teamIds: [], coordinator: user("서준") }, teams)).toEqual({ kind: "human_coordinator" });
-    });
-
-    it("조직에 없는 팀으로는 프로젝트를 열지 못한다", () =>
-    {
-        expect(planProject({ teamIds: ["ghost"], originTeamId: "marketing" }, teams)).toEqual({ kind: "unknown_team", teamId: "ghost" });
-        expect(planProject({ teamIds: [], originTeamId: "ghost" }, teams)).toEqual({ kind: "unknown_team", teamId: "ghost" });
+        expect(planProject({ teamIds: ["ghost"], originTeamId: "marketing" }, teams, harmony)).toEqual({ kind: "unknown_team", teamId: "ghost" });
+        expect(planProject({ teamIds: [], originTeamId: "ghost" }, teams, harmony)).toEqual({ kind: "unknown_team", teamId: "ghost" });
     });
 });
 

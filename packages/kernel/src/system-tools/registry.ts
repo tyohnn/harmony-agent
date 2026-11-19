@@ -1,4 +1,3 @@
-import type { Widening } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
 import type { KernelConfig } from "../config";
@@ -27,27 +26,11 @@ export interface ToolCaller
 {
     readonly sessionId: string;
     readonly instanceId: string;
-    /**
-     * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 세션보다 넓은 자리에
-     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. `os` 창구가 DB 의 허락(`remote.ts` 의 `takeApproval`)에서
-     * 꺼내 싣고, 모델이 넘긴 값으로는 서지 않는다.
-     */
-    readonly approved?: true;
-}
-
-/**
- * DM 의 에이전트가 더 넓은 자리에 쓰려 할 때 사람에게 물을 것(2026-11-06). 승인 카드에 실을 자리(`widening`)와, 사람이 거절했을 때 모델에
- * 돌려줄 해요체 글(`refusal`, 지금의 거절 글)이다.
- */
-export interface WideningAsk
-{
-    readonly widening: Widening;
-    readonly refusal: string;
 }
 
 /**
  * 도구를 누구에게 주나. `deployment` 는 배포가 연 세션 모두이고, `coordinator` 는 팀장이나 프로젝트의 코디네이터인 배포의 세션뿐이며, `thread` 는 채널
- * 스레드의 세션뿐이다(10c-5). `opener` 는 스레드를 여는 자리로, DM 세션과 코디네이터의 채널 세션뿐이다(2026-11-11). 스레드 안에서는 스레드를 열지 않는다. 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 호출할 때마다 다시 판정한다.
+ * 스레드의 세션뿐이다(10c-5). `opener` 는 스레드를 여는 자리로, 코디네이터의 채널 세션뿐이다(2026-11-11, DM 은 2026-11-17 에 걷었다). 스레드 안에서는 스레드를 열지 않는다. 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 호출할 때마다 다시 판정한다.
  */
 export type ToolAccess = "deployment" | "coordinator" | "thread" | "opener" | "personal";
 
@@ -55,13 +38,11 @@ export type ToolAccess = "deployment" | "coordinator" | "thread" | "opener" | "p
 export interface ToolStanding
 {
     readonly coordinator: boolean;
-    /** 채널 스레드나 DM 스레드의 세션인가 */
+    /** 채널 스레드의 세션인가 */
     readonly thread: boolean;
-    /** 배포와 사람 사이의 DM 세션인가(2026-11-08) */
-    readonly dm?: boolean;
     /** 코디네이터의 채널 세션인가(머리의 `channel`, 2026-11-11) */
     readonly channelSession?: boolean;
-    /** 청중이 사람 하나인 세션인가(DM 과 그 DM 의 스레드). 사람의 브라우저 도구(`personal`)를 준다(2026-11-09) */
+    /** 청중이 사람 하나인 세션인가. 사람의 브라우저 도구(`personal`)를 준다(2026-11-09). 그런 세션이던 DM 을 걷어(2026-11-17) 지금은 커널이 세우지 않는다 */
     readonly personal?: boolean;
 }
 
@@ -91,11 +72,6 @@ export interface ToolSpec<Input extends ToolInput>
      * 지금의 DB 에서도 뜻이 같은 도구만 켠다. 코디네이터에게 전하기(`coordinator.send`)와 스레드 끝내기(`thread.done`)가 그렇다
      */
     readonly replays?: boolean;
-    /**
-     * 쓰는 도구가 이 호출에서 DM 을 연 사람에게 물어야 하는가. 에이전트가 쓸 수 있고, 지금 세션보다 넓으며, DM 을 연 사람이 쓸 수 있는 자리일
-     * 때만 물을 것을 돌려준다. 실물 턴의 PreToolUse 훅이 호출하고, 돌려주면 권한 방식이 「자동」이어도 사람에게 묻는다
-     */
-    readonly widens?: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<WideningAsk | undefined>;
     readonly run: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
 }
 
@@ -111,8 +87,6 @@ export interface SystemTool
     readonly destructive: boolean;
     readonly replays: boolean;
     readonly call: (raw: unknown, caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
-    /** 물어야 하면 물을 것. 입력이 맞지 않거나 묻지 않는 도구면 `undefined` 다 */
-    readonly widens: (raw: unknown, caller: ToolCaller, config: KernelConfig) => Promise<WideningAsk | undefined>;
     /** 같은 호출인지 견줄 키. 입력을 Effect Schema 로 확인한 값을 칸 이름 차례로 적은 글이다. 입력이 맞지 않으면 `undefined` 다 */
     readonly keyOf: (raw: unknown) => string | undefined;
 }
@@ -147,12 +121,6 @@ export const defineTool = <Input extends ToolInput>(spec: ToolSpec<Input>): Syst
         readOnly: spec.readOnly,
         destructive: spec.destructive ?? false,
         replays: spec.replays ?? false,
-        widens: async (raw, caller, config) =>
-        {
-            const decoded = decode(raw);
-
-            return spec.widens === undefined || Result.isFailure(decoded) ? undefined : spec.widens(decoded.success, caller, config).catch(loggedAs("도구가 넓히는 범위를 읽지 못했어요", undefined));
-        },
         keyOf: (raw) =>
         {
             const decoded = decode(raw);
@@ -195,7 +163,7 @@ export const catalogIssues = (tools: ReadonlyArray<Pick<SystemTool, "name">>): R
 
 /** 그 배포의 세션에 줄 도구 */
 export const toolsFor = (tools: ReadonlyArray<SystemTool>, standing: ToolStanding): ReadonlyArray<SystemTool> =>
-    tools.filter((tool) => tool.access === "deployment" || (tool.access === "coordinator" && standing.coordinator) || (tool.access === "thread" && standing.thread) || (tool.access === "opener" && (standing.dm === true || (standing.coordinator && standing.channelSession === true))) || (tool.access === "personal" && standing.personal === true));
+    tools.filter((tool) => tool.access === "deployment" || (tool.access === "coordinator" && standing.coordinator) || (tool.access === "thread" && standing.thread) || (tool.access === "opener" && standing.coordinator && standing.channelSession === true) || (tool.access === "personal" && standing.personal === true));
 
 /** 묻지 않고 실행할 도구의 이름. 읽기만 하는 도구뿐이다 */
 export const autoAllowed = (tools: ReadonlyArray<SystemTool>): ReadonlyArray<string> =>

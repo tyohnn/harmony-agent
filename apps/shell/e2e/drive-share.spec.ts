@@ -9,7 +9,7 @@ import { openProjectWithTeam } from "./helpers";
  * 파일을 읽지만 고치지 못하며, 공유를 거두면 그 파일이 사라진다.
  *
  * ⚠ 나는 소유자라 모든 공간을 읽는다. 그래서 보지 못하는 쪽은 늘 동료로 잰다. 동료는 제 브라우저 문맥으로 들어간다.
- * ⚠ 동료는 프로젝트에 들어와 그 공간에 쓸 수 있다. 그래도 보기로 공유받은 파일은 고치지 못하는 것을 잰다.
+ * ⚠ 동료는 「참여하기」로 프로젝트에 들어와도 그 공간을 읽기만 한다(2026-11-18). 프로젝트 공간에는 만든 사람(나)만 쓴다.
  */
 const json = async <T>(response: Promise<{ json: () => Promise<unknown> }>): Promise<T> => (await (await response).json()) as T;
 
@@ -57,7 +57,7 @@ test.describe("드라이브 파일의 공유", () =>
         await page.screenshot({ path: test.info().outputPath("drive-share-dialog.png") });
         await dialog.getByRole("button", { name: "닫기" }).click();
 
-        // 2. 동료: 프로젝트 공간의 「공유받은 파일」에서 열어 읽지만 「고치기」와 「공유」는 없고, 창구도 고치기와 팀 공간을 막는다
+        // 2. 동료: 프로젝트 공간의 「공유받은 파일」에서 열어 읽지만 「고치기」와 「공유」는 없고, 창구도 고치기 · 팀 공간 · 프로젝트 공간에 쓰기를 막는다
         await colleague.goto(`/drive/projects/${project.id}`);
         await colleague.getByRole("list", { name: "공유받은 파일" }).getByRole("button", { name: new RegExp(file) }).click();
 
@@ -71,8 +71,14 @@ test.describe("드라이브 파일의 공유", () =>
         expect((await colleague.request.put(`/api/drive/file?space=${space}`, { data: { path: file, content: "# 몰래 고친 시안", baseVersion: 1 } })).status()).toBe(403);
         expect((await colleague.request.get(`/api/drive?space=${space}`)).status()).toBe(404);
 
-        // 3. 동료: 채널의 「파일 및 링크」에도 공유받은 파일이 선다
-        await colleague.goto(`/projects/${project.id}`);
+        const projectSpace = encodeURIComponent(`project:${project.id}`);
+        const intoProject = await colleague.request.put(`/api/drive/file?space=${projectSpace}`, { data: { path: `메모-${stamp}.md`, content: "끼워 넣기", baseVersion: 0 } });
+
+        expect(intoProject.status()).toBe(403);
+        expect(await intoProject.json()).toMatchObject({ reason: "view-only" });
+
+        // 3. 동료: 채널의 「파일 및 링크」에도 공유받은 파일이 선다(오른쪽 드라이브 탭이 서기 전까지 「채널로 보기」 화면에 있다)
+        await colleague.goto(`/projects/${project.id}?view=channel`);
         await colleague.getByRole("tab", { name: "파일 및 링크" }).click();
         await expect(colleague.getByRole("list", { name: "공유받은 파일" })).toContainText(file);
 

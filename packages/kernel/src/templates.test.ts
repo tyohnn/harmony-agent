@@ -7,8 +7,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { memoryStore, validateTemplate, type Template } from "@os-playground/agents";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
-import { localConfig, type KernelConfig } from "./config";
+import { kernelFor, localConfig, type KernelConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile } from "./drive";
+import { harmonyOf } from "./harmony";
 import { createAgent, hire, updateAgent } from "./instances";
 import { openProject } from "./projects";
 import { forgetSessions } from "./registry";
@@ -360,43 +361,48 @@ describe("새 버전과 올리기", () =>
 
 describe("템플릿으로 프로젝트 열기", () =>
 {
-    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 템플릿 파일이 서고, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터(팀장)의 채널 세션이 받는다", async () =>
+    const minjiOf = (): KernelConfig => kernelFor(B, { kind: "person", userId: MINJI, role: "member", name: "민지" }, b);
+
+    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 템플릿 파일이 서고, 첫 메시지는 프로젝트 채널 본문에 서서 코디네이터(하모니)의 채널 세션이 받는다", async () =>
     {
-        const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, b, NOW);
+        const minji = kernelFor(B, { kind: "person", userId: MINJI, role: "member", name: "민지" }, b);
+        const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, minji, NOW);
         const project = opened.kind === "opened" ? opened.project : undefined;
         const scope = { kind: "project", projectId: project?.id ?? "" } as const;
-        const lead = (await b.store.getTeam(B, teamB()))?.leadInstanceId;
+        const lead = (await harmonyOf(b))?.id;
 
         expect(opened).toMatchObject({ kind: "opened", files: ["리서치/.keep", "원고/.keep", "보고서/.keep", "브리프.md"], threadId: expect.any(String) });
         expect(project).toMatchObject({ name: "11월 콘텐츠", originTeamId: teamB(), coordinator: { type: "instance", instanceId: lead } });
         expect(project?.messages).toEqual([]);
         expect((await b.store.listChannelMessages(B, scope)).map((message) => [message.id, message.text])).toEqual([[opened.kind === "opened" ? opened.threadId : "", "https://dara.coffee 에 이번 달에 올릴 글의 계획을 세워 주세요. 팀 공간의 브랜드 톤 가이드를 먼저 읽어 주세요."]]);
-        expect((await b.store.listSessions(B, { instanceId: lead ?? "" })).map((session) => session.header.channel?.key)).toEqual([`project:${project?.id ?? ""}`]);
+        // ⚠ 하모니는 다른 자리(「전체」 팀 · DM)의 세션도 가지므로 이 프로젝트의 채널 세션이 섰는지만 본다
+        expect((await b.store.listSessions(B, { instanceId: lead ?? "" })).map((session) => session.header.channel?.key)).toContain(`project:${project?.id ?? ""}`);
         expect((await readDriveFile(scope, "브리프.md", { type: "user_actor", userId: B_OWNER }, b))?.content).toBe("# 다라 커피 콘텐츠 브리프\n\n- 키워드: {{키워드}}\n- 사이트: https://dara.coffee\n- 독자가 묻는 질문:\n");
     });
 
     it("팀의 템플릿으로 연 프로젝트의 목적은 넣을 때 프로젝트 템플릿의 목적에 칸을 채운 글이다", async () =>
     {
-        const opened = await openProjectFromTemplate(teamB(), "1월 콘텐츠", B_OWNER, b, NOW);
+        const opened = await openProjectFromTemplate(teamB(), "1월 콘텐츠", MINJI, minjiOf(), NOW);
 
         expect(opened).toMatchObject({ kind: "opened", project: { purpose: "https://dara.coffee 에 이번 달 올릴 글을 기획하고 발행해요." } });
     });
 
     it("프로젝트 템플릿의 일정은 팀원의 배포를 가리켜 돌려준다. 프로젝트의 일정을 둘 자리가 아직 없어 걸지는 않는다", async () =>
     {
-        const opened = await openProjectFromTemplate(teamB(), "12월 콘텐츠", B_OWNER, b, NOW);
+        const opened = await openProjectFromTemplate(teamB(), "12월 콘텐츠", MINJI, minjiOf(), NOW);
         const analyst = (await b.store.listInstances(B)).find((deployment) => deployment.name === "성과 분석가");
 
         expect(opened).toMatchObject({ kind: "opened", schedules: [{ instanceId: analyst?.id, expression: "0 18 * * 5", timezone: "Asia/Seoul", message: "이 프로젝트의 주간 성과를 보고서 폴더에 정리해 주세요." }] });
         expect(analyst?.schedule).toEqual({ type: "cron", expression: "0 17 * * 5", timezone: "Asia/Seoul" });
     });
 
-    it("템플릿 없이 만든 팀은 템플릿으로 프로젝트를 열지 않고, 그 프로젝트 공간에 쓰지 못하는 사람은 열지 못한다", async () =>
+    it("템플릿 없이 만든 팀은 템플릿으로 프로젝트를 열지 않고, 그 팀의 공간에 쓰지 못하는 사람과 호출한 사람이 아닌 사람의 이름으로는 열지 못한다", async () =>
     {
         const projects = (await b.store.listProjects(B)).length;
 
         expect(await openProjectFromTemplate(world.authorTeam, "겨울 캠페인", A_OWNER, a, NOW)).toEqual({ kind: "no_template" });
-        expect(await openProjectFromTemplate(teamB(), "몰래 연 프로젝트", SEOJUN, b, NOW)).toEqual({ kind: "denied" });
+        expect(await openProjectFromTemplate(teamB(), "몰래 연 프로젝트", SEOJUN, kernelFor(B, { kind: "person", userId: SEOJUN, role: "member", name: "서준" }, b), NOW)).toEqual({ kind: "denied" });
+        expect(await openProjectFromTemplate(teamB(), "남의 이름으로 연 프로젝트", MINJI, b, NOW)).toEqual({ kind: "denied" });
         expect(await openProjectFromTemplate(crypto.randomUUID(), "유령", B_OWNER, b, NOW)).toEqual({ kind: "unknown_team" });
         expect((await b.store.listProjects(B)).length).toBe(projects);
     });

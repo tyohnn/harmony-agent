@@ -5,7 +5,6 @@ import { channelInfo, channelRhythm, delegatedBy, rootLine, threadLines, threadO
 import { purposeOf } from "./channel-purpose";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
-import { dmBriefingFor } from "./dm-threads";
 import { listSpace } from "./drive";
 import { placedMemory, sessionPlaces } from "./memory-context";
 import { spaceId } from "./system-tools/drive";
@@ -134,14 +133,6 @@ const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<st
 /** 그 턴에 붙일 브리핑. 채널 스레드 · 채널 세션이 아니거나, 스레드의 다음 턴인데 새로 온 말도 전한 말도 없으면 `undefined` 다 */
 export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray<string>, config: KernelConfig): Promise<Briefing | undefined> =>
 {
-    // ⚠ DM 과 DM 스레드는 채널이 아니라 제 브리핑을 받는다(2026-11-08, `dm-threads.ts`)
-    const dm = await dmBriefingFor(session, tools, config);
-
-    if (dm !== undefined)
-    {
-        return dm === "none" ? undefined : dm;
-    }
-
     const thread = await threadOfSession(session.id, config);
     const instanceId = thread?.record.instanceId;
 

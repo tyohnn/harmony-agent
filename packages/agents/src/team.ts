@@ -125,7 +125,8 @@ export interface Roster
     readonly members: ReadonlyArray<Pick<Member, "userId" | "role">>;
     readonly instanceIds: ReadonlyArray<string>;
     readonly teams: ReadonlyArray<Team>;
-    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>;
+    /** 조직의 프로젝트. 만든 사람이 그 프로젝트를 다루는 하나뿐인 사람이다(`canControlProject`) */
+    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string; readonly createdBy: string }>;
 }
 
 export const inOrg = (roster: Roster, actor: Actor): boolean =>
@@ -189,27 +190,28 @@ export const pickCoordinator = (project: Pick<ProjectStaffing, "teamIds" | "invi
 export interface ProjectSpec
 {
     readonly teamIds: ReadonlyArray<string>;
-    /** 연 팀. 없으면 팀 없이 여는 프로젝트이고 코디네이터를 꼭 선택해야 한다 */
+    /** 연 팀. 없으면 팀 없이 여는 프로젝트다 */
     readonly originTeamId?: string;
+    /** 받지 않는다. 넘기면 `coordinator_fixed` 로 거절한다(2026-11-17, 코디네이터는 늘 하모니다) */
     readonly coordinator?: Actor;
 }
 
 export type ProjectPlan =
     | { readonly kind: "planned"; readonly teamIds: ReadonlyArray<string>; readonly originTeamId?: string; readonly coordinator: AgentActor }
     | { readonly kind: "unknown_team"; readonly teamId: string }
-    | Exclude<CoordinatorPick, { readonly kind: "picked" }>
-    /** 코디네이터를 선택하지 않았고 연 팀에 팀장도 없다 */
+    /** 코디네이터를 따로 넘겼다. 프로젝트의 코디네이터는 고르지 않는다 */
+    | { readonly kind: "coordinator_fixed" }
+    /** 조직에 하모니가 없다 */
     | { readonly kind: "no_coordinator" };
 
 /**
  * 새 프로젝트의 팀과 코디네이터를 정한다. 연 팀은 참여한 팀의 맨 앞에 서고, 같은 팀은 한 번만 선다.
- * 코디네이터를 선택하지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 열지 않는다.
- * 연 팀 없이도 열 수 있다(2026-11-09). 그때는 코디네이터 에이전트를 꼭 선택해야 하고 팀원이 아니어도 된다(조직의 배포인지는 DB 가 본다).
+ * **코디네이터는 늘 그 조직의 하모니다**(2026-11-17, `docs/decisions/2026-11-17-사이드바에는-프로젝트만-카드로-세운다.md`). 팀과 함께 열어도 팀장이 맡지 않고,
+ * 코디네이터를 따로 넘기면 열지 않는다. 하모니가 없는 조직이면 열지 않는다.
  *
  * ⚠ `teams` 는 이 조직의 팀이다. 없는 팀이 하나라도 있으면 열지 않는다.
- * ⚠ 선택한 코디네이터는 참여한 팀의 에이전트 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.
  */
-export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): ProjectPlan =>
+export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>, harmony: string | undefined): ProjectPlan =>
 {
     const teamIds = [...new Set([...(spec.originTeamId === undefined ? [] : [spec.originTeamId]), ...spec.teamIds])];
     const unknown = teamIds.find((teamId) => !teams.some((team) => team.id === teamId));
@@ -222,15 +224,8 @@ export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): Proj
 
     if (spec.coordinator !== undefined)
     {
-        // ⚠ 팀 없이 여는 프로젝트에는 팀원이 없으므로 에이전트면 맡을 수 있다. 사람은 어느 쪽이든 거절한다
-        const pick = spec.originTeamId === undefined && spec.teamIds.length === 0 && spec.coordinator.type === "instance"
-            ? { kind: "picked" as const, coordinator: { type: "instance" as const, instanceId: spec.coordinator.instanceId } }
-            : pickCoordinator({ teamIds, invitees: [] }, teams, spec.coordinator);
-
-        return pick.kind === "picked" ? { kind: "planned", teamIds, ...origin, coordinator: pick.coordinator } : pick;
+        return { kind: "coordinator_fixed" };
     }
 
-    const lead = teams.find((team) => team.id === spec.originTeamId)?.leadInstanceId;
-
-    return lead === undefined ? { kind: "no_coordinator" } : { kind: "planned", teamIds, ...origin, coordinator: { type: "instance", instanceId: lead } };
+    return harmony === undefined ? { kind: "no_coordinator" } : { kind: "planned", teamIds, ...origin, coordinator: { type: "instance", instanceId: harmony } };
 };

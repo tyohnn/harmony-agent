@@ -40,7 +40,7 @@ const installedApp = (id: string, name: string, kind: InstalledApp["kind"]): { r
     connection: undefined,
 });
 
-const org = (id: string, name: string, skills: number): OrgAppView => ({ id, name, createdBy: "u-1", createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected: false, canArchive: true, canAttach: true, canAddSkills: true, skills });
+const org = (id: string, name: string, skills: number): OrgAppView => ({ id, name, createdBy: "u-1", createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected: false, canArchive: true, canAttach: true, canAddSkills: true, added: true, skills });
 
 describe("검색칸의 드롭다운에 서는 앱", () =>
 {

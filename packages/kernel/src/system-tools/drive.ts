@@ -2,7 +2,7 @@ import type { SpaceScope } from "@os-playground/agents";
 import { isLinkFile, readLink } from "@os-playground/apps";
 import { Schema } from "effect";
 
-import { driveFileHistory, listSpace, listSpaces, readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller } from "../drive";
+import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "../drive";
 import { linkToolsFor } from "../drive-link-openers";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
 
@@ -16,8 +16,6 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 호출해
  *    번호를 알아낸다.
  * ⚠ 지금 세션의 청중보다 넓은 공간(비공개 채널에서 공개 채널의 공간 · DM 에서 채널의 공간)에 쓰면 드라이브 API 가 막고, 그 이유를 따로 알린다(`WIDER_SPACE`).
- * ⚠ DM 에서는 DM 을 연 사람이 쓸 수 있는 공간이면 쓰기 전에 그 사람에게 묻는다(`widens`, 2026-11-06). 허락받은 호출(`approved`)만 쓰고,
- *    거절하면 같은 글(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙인다.
  * ⚠ 쓰기는 삭제하지 않는다. 삭제하는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
  * ⚠ **링크 파일(`.link`)을 읽으면 주소(`link`)와 그 주소를 열 수 있는 설치한 앱(`openers`: 앱 · 이름 · 모델이 호출할 도구 이름)을 함께 준다**(2026-11-06).
  *    에이전트는 그 도구를 `{ url }` 로 바로 호출한다. 열 수 있는 앱은 지금 「드라이브 링크 열기」를 가진 앱뿐이고, 그 도구를 호출하는 자격은 여느 앱 도구처럼 그 세션의 것이다.
@@ -70,7 +68,7 @@ export const scopeOf = (id: string): SpaceScope =>
     }
 };
 
-const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId, ...(caller.approved === true ? { approved: true } : {}) });
+const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId });
 
 const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ ok: true, data });
 
@@ -99,7 +97,7 @@ export const driveList = defineTool({
         {
             const found = await listSpaces(bySession(caller), config);
 
-            return found === undefined ? fail(NO_SPACE) : ok({ spaces: found.map((each) => ({ space: spaceId(each.scope), name: each.name, writable: each.writable, ...(each.asks === true ? { asks: true } : {}) })) });
+            return found === undefined ? fail(NO_SPACE) : ok({ spaces: found.map((each) => ({ space: spaceId(each.scope), name: each.name, writable: each.writable })) });
         }
 
         const files = await listSpace(scopeOf(input.space), bySession(caller), config);
@@ -150,7 +148,7 @@ export const driveRead = defineTool({
 
 export const driveWrite = defineTool({
     name: "drive.write",
-    description: "드라이브에 파일 하나를 새 버전으로 쓴다. 지난 버전은 삭제하지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 세션을 연 사람에게 묻고, 허락받으면 쓴다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 버전으로 쌓인다.",
+    description: "드라이브에 파일 하나를 새 버전으로 쓴다. 지난 버전은 삭제하지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 버전으로 쌓인다.",
     input: Schema.Struct({
         space,
         path,
@@ -159,12 +157,6 @@ export const driveWrite = defineTool({
     }),
     access: "deployment",
     readOnly: false,
-    widens: async (input, caller, config) =>
-    {
-        const name = await spaceToWiden(scopeOf(input.space), input.path, bySession(caller), config);
-
-        return name === undefined ? undefined : { widening: { place: "space", name, file: input.path }, refusal: WIDER_SPACE };
-    },
     run: async (input, caller, config) =>
     {
         const written = await writeDriveFile(

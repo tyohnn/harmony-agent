@@ -24,7 +24,7 @@ const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visi
     ...(visibility === undefined ? {} : { visibility }),
 });
 
-const campaign = { id: "campaign", teamIds: ["marketing"], coordinator: { type: "instance", instanceId: "copy" }, invitees: [] } as const;
+const campaign = { id: "campaign", createdBy: "minji", teamIds: ["marketing"], coordinator: { type: "instance", instanceId: "copy" }, invitees: [] } as const;
 
 const roster: Roster = {
     members: [{ userId: "minji", role: "member" }, { userId: "seojun", role: "member" }, { userId: "jiwoo", role: "member" }],

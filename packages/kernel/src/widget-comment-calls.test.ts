@@ -9,11 +9,11 @@ import { blankConfig, type Principal } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { kernelFor, localConfig, type KernelConfig } from "./config";
-import { sendToDm } from "./dm";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { flushSession, forgetSessions, interruptSession } from "./sessions";
 import { createTeam } from "./teams";
+import { startInstanceSession } from "./turns";
 import { openThread, replyThread, widgetThreads } from "./widget-comments";
 
 /**
@@ -96,15 +96,18 @@ const settle = async (id: string): Promise<void> =>
     await flushSession(id);
 };
 
-/** 새 배포 「하모니」를 고용하고 지수의 DM 에 화면을 세운다. DM 은 (배포, 사람)마다 하나라 테스트끼리 섞이지 않게 한다 */
+/**
+ * 새 배포 「하모니」를 고용하고 지수만 있는 비공개 팀 채널의 채널 세션에 화면을 세운다. 서연은 그 채널을 볼 수 없다.
+ * ⚠ 채널 세션이라 재생이 턴마다 같은 말의 녹화를 찾는다(DM 을 걷기 전에는 DM 세션이 그 자리였다)
+ */
 const dmWithWidget = async (): Promise<string> =>
 {
     const agent = await createAgent(blankConfig("하모니"), jisu, NOW);
 
     deploymentId = (await hire(agent.id, { name: "하모니" }, jisu, NOW))?.id ?? "";
 
-    const started = await sendToDm(deploymentId, { text: "할 일 카드를 보여 줘" }, jisu);
-    const id = typeof started === "object" ? started.id : "";
+    const team = await createTeam(`지수의 방 ${randomUUID()}`, jisu, NOW, { visibility: "private" });
+    const id = (await startInstanceSession(deploymentId, { text: "할 일 카드를 보여 줘" }, jisu, { channel: { key: `team:${team?.id ?? ""}` } }))?.id ?? "";
 
     await settle(id);
 
@@ -193,7 +196,7 @@ describe("댓글로 에이전트 멘션하기", () =>
         expect(answered?.comments.map((comment) => comment.body)).toEqual([ASK, "「우유 두 통」으로 바꿨어요"]);
     });
 
-    it("채널 세션에서 구성원이 아니면 에이전트를 멘션하지 못한다(forbidden). 남의 DM 은 404 다", async () =>
+    it("채널 세션에서 구성원이 아니면 에이전트를 멘션하지 못한다(forbidden). 볼 수 없는 채널의 세션은 404 다", async () =>
     {
         const dm = await dmWithWidget();
         const team = await createTeam("공개 의논", jisu, NOW, { visibility: "public" });

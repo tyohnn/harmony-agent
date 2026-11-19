@@ -254,6 +254,8 @@ export type Posted =
     | { readonly kind: "posted"; readonly id: string; readonly route: Route<Callable>["kind"]; readonly sessionId?: string }
     /** 그 채널의 구성원이 아니다. 에이전트를 멘션하려면 들어와야 한다(12b) */
     | { readonly kind: "not-member" }
+    /** 다른 사람이 만든 프로젝트의 채널이다. 프로젝트는 만든 사람만 말하고 다른 조직원은 보기만 한다(2026-11-18, `canControlProject`) */
+    | { readonly kind: "view-only" }
     | { readonly kind: "missing" }
     | { readonly kind: "invalid" };
 
@@ -289,7 +291,7 @@ const leave = async (channel: ChannelScope, message: OutgoingMessage, config: Ke
 
     if (context?.member === false)
     {
-        return { kind: "not-member" };
+        return { kind: channel.kind === "project" ? "view-only" : "not-member" };
     }
 
     const posted = context === undefined
@@ -362,7 +364,7 @@ export type Replied =
  * 스레드에 답한다. 호출한 구성원의 세션을 잇거나 새로 열고, 아무도 호출하지 않으면 그 스레드에서 마지막으로 호출한 세션을 잇는다.
  * 없는 메시지면 `missing`, 받는 이가 없으면 `nobody` 다.
  */
-export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Replied | { readonly kind: "not-member" }> =>
+export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Replied | { readonly kind: "not-member" | "view-only" }> =>
 {
     if (!fits(message.text))
     {
@@ -379,7 +381,7 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
 
     if (!context.member)
     {
-        return { kind: "not-member" };
+        return { kind: root.channel.kind === "project" ? "view-only" : "not-member" };
     }
 
     const info = infoOf(root.channel, context);

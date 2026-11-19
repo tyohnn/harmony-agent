@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { NewInvitation } from "./organization";
 import type { Store } from "./store";
@@ -129,7 +129,7 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
 
         const team = await store.createTeam(A, { id: id(), name: "마케팅", createdAt: at(0) });
         const coordinator = await coordinatorIn(store, A);
-        const project = await store.createProject(A, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, coordinator });
+        const project = await store.createProject(A, { createdBy: await makerIn(store, A), id: id(), name: "캠페인", createdAt: at(0), pinned: false, coordinator });
 
         await store.addTeamMember(A, team.id, { type: "user", userId: peer }, at(1));
         await store.inviteToProject(A, project?.id ?? "", { type: "user", userId: peer }, at(1));
@@ -163,7 +163,7 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
         await store.removeMember(A, peer, at(1));
 
         const team = await store.createTeam(A, { id: id(), name: "디자인", createdAt: at(1) });
-        const project = await store.createProject(A, { id: id(), name: "개편", createdAt: at(1), pinned: false, coordinator: await coordinatorIn(store, A) });
+        const project = await store.createProject(A, { createdBy: await makerIn(store, A), id: id(), name: "개편", createdAt: at(1), pinned: false, coordinator: await coordinatorIn(store, A) });
 
         expect(agent).toBeDefined();
         expect(await store.addTeamMember(A, team.id, { type: "user", userId: peer }, at(2))).toBeUndefined();

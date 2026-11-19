@@ -108,7 +108,7 @@ export const sendToChannel = async (info: ChannelInfo, message: OutgoingMessage,
         const existing = await channelSession(info, system);
         const sent = existing === undefined ? "missing" : await sendMessage(existing.id, message, system);
 
-        if (existing !== undefined && sent !== "missing")
+        if (existing !== undefined && (sent === "sent" || sent === "queued"))
         {
             return { kind: sent, sessionId: existing.id };
         }
@@ -129,7 +129,7 @@ const wakeIfIdle = async (session: LiveSession, config: KernelConfig): Promise<b
         return false;
     }
 
-    return (await sendMessage(session.id, { text: WAKE_TEXT }, config)) === "sent";
+    return (await sendMessage(session.id, { text: WAKE_TEXT, wake: true }, config)) === "sent";
 };
 
 /** 스레드의 턴이 끝났다는 알림 하나. 번호와 종류는 커널이 붙인다 */

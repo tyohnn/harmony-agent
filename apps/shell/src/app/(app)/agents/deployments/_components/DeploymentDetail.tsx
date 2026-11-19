@@ -149,7 +149,6 @@ export function DeploymentDetail({ id, detail, computer, environments, appEvents
                     ? null
                     : (
                         <>
-                            <Button variant="outline" nativeButton={false} render={<Link href={paths.sessionsAs(deployment.id)} />}>새 세션</Button>
                             <Button disabled={!runnable || running} title={runnable ? undefined : "초기 메시지가 있어야 지금 실행할 수 있어요"} onClick={run}><ArrowRight data-icon="inline-start" aria-hidden />지금 실행</Button>
                             <DropdownMenu>
                                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="배포 더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>

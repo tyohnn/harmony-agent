@@ -79,6 +79,38 @@ export const memoryOrgSkills = (state: LedgerState, save: () => void): OrgSkillS
 
             return structuredClone(state.appInstallations[installKey(tenantId, appId)]);
         },
+        getOrgApp: async (tenantId, appId) =>
+        {
+            const found = orgAppOf(tenantId, appId);
+
+            return found === undefined ? undefined : structuredClone(found);
+        },
+        listOrgApps: async (tenantId) =>
+            Object.values(state.appInstallations)
+                .filter((row) => row.tenantId === tenantId && row.source?.kind === "org")
+                .sort((left, right) => byteOrder(left.installedAt, right.installedAt) || byteOrder(left.manifest.id, right.manifest.id))
+                .map((row) => structuredClone(row)),
+        attachOrgAppServer: async (tenantId, appId, server) =>
+        {
+            const found = orgAppOf(tenantId, appId);
+
+            if (found?.source?.kind !== "org" || found.source.archived === true)
+            {
+                return undefined;
+            }
+
+            const record: AppInstallation = {
+                ...found,
+                manifest: { ...structuredClone(server.manifest), id: found.manifest.id, name: found.manifest.name },
+                source: { kind: "org", createdBy: found.source.createdBy, connectorId: server.connectorId, ...(server.values === undefined ? {} : { values: { ...server.values } }) },
+                updatedAt: server.now,
+            };
+
+            state.appInstallations[installKey(tenantId, appId)] = record;
+            save();
+
+            return structuredClone(record);
+        },
         createSkill: async (tenantId, skill) =>
         {
             const app = orgAppOf(tenantId, skill.appId);

@@ -8,7 +8,7 @@ import { rosterOf, seatOf, visibleRecords } from "./access";
 import { appResource, getApp } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { loadSession } from "./registry";
-import { withSessionCredentials } from "./session-spec";
+import { sessionAppConfig } from "./session-spec";
 
 /**
  * 앱 화면의 공유(2026-11-10, 3a, `docs/decisions/2026-11-10-앱-화면의-공유는-공유한-때의-복사본이고-보기만-한다.md`).
@@ -22,7 +22,7 @@ import { withSessionCredentials } from "./session-spec";
  * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 만든 사람이 조직에서 빠지면 `missing` 이다.
  *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canManageShare`).
  */
-export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable" | "public-links-off";
+export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable" | "public-links-off" | "view-only";
 
 export type WidgetShareOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: WidgetShareFailure };
 
@@ -96,6 +96,8 @@ const stateOf = (events: ReadonlyArray<SessionEvent>, toolUseId: string): unknow
  * 세션의 화면 하나를 조직에 공유한다. 같은 사람이 같은 화면을 다시 공유하면 번호는 그대로 두고 복사본을 지금 모습으로 바꾼다.
  *
  * ⚠ 프레임을 읽지 못하면(앱을 삭제했거나 앱 서버가 답하지 않으면) `unavailable` 이고 공유하지 않는다.
+ * ⚠ **프레임은 그 세션의 실행 주체만 읽는다**(`sessionAppConfig`, 보안 리뷰 2026-11-18). 읽는 부름에 실행 주체(프로젝트를 만든 사람 · DM 을 연 사람)의
+ *    연결이 실리므로, 보기만 하는 사람이 공유하면 `view-only` 이고 앱 서버를 부르지 않는다.
  */
 export const shareWidget = async (sessionId: string, toolUseId: string, input: { readonly confirm: boolean }, config: KernelConfig, now: Date = new Date()): Promise<WidgetShareOutcome<WidgetShareView>> =>
 {
@@ -115,7 +117,14 @@ export const shareWidget = async (sessionId: string, toolUseId: string, input: {
         return fail("needs-confirm");
     }
 
-    const [resource, app] = await Promise.all([appResource(widget.appId, widget.resourceUri, await withSessionCredentials(sessionId, config)), getApp(widget.appId, config)]);
+    const scoped = await sessionAppConfig(sessionId, config);
+
+    if (!scoped.ok)
+    {
+        return fail(scoped.reason === "view-only" ? "view-only" : "missing");
+    }
+
+    const [resource, app] = await Promise.all([appResource(widget.appId, widget.resourceUri, scoped.config), getApp(widget.appId, config)]);
 
     if (!resource.ok)
     {

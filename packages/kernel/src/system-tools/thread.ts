@@ -22,7 +22,7 @@ import { defineTool, type SystemTool } from "./registry";
  */
 export const threadDone = defineTool({
     name: "thread.done",
-    description: `채널 스레드나 DM 스레드에서 맡은 일을 마쳤을 때 결과 한두 줄로 이 스레드를 끝낸다. 스레드에 「완료했어요: 결과」가 서고, 이 턴이 끝나면 결과와 이 턴의 마지막 답이 알림으로 간다(채널 스레드는 그 채널의 코디네이터에게, DM 스레드는 그 DM 에). 사람에게 되묻거나 아직 하는 중이면 호출하지 않는다. 끝낸 스레드에 사람이 다시 말을 남기면 다시 열린다. 결과는 ${THREAD_RESULT_LIMIT}자까지다.`,
+    description: `채널 스레드에서 맡은 일을 마쳤을 때 결과 한두 줄로 이 스레드를 끝낸다. 스레드에 「완료했어요: 결과」가 서고, 이 턴이 끝나면 결과와 이 턴의 마지막 답이 알림으로 그 채널의 코디네이터에게 간다. 사람에게 되묻거나 아직 하는 중이면 호출하지 않는다. 끝낸 스레드에 사람이 다시 말을 남기면 다시 열린다. 결과는 ${THREAD_RESULT_LIMIT}자까지다.`,
     input: Schema.Struct({
         result: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(THREAD_RESULT_LIMIT)).annotate({ description: "결과 한두 줄. 무엇을 마쳤고 결과물이 어디 있는지 적는다" }),
     }),
@@ -35,12 +35,7 @@ export const threadDone = defineTool({
 
         if (thread === undefined)
         {
-            // ⚠ DM 스레드는 끝남을 DB 의 표가 아니라 이 호출의 결과로 읽는다(`@os-playground/session` 의 `threadDone`). 알림은 그 턴이 끝날 때 커널이 보낸다
-            const record = await config.store.getSession(config.tenantId, caller.sessionId);
-
-            return record?.header.dmThread === undefined
-                ? fail("스레드의 에이전트만 스레드를 끝낼 수 있어요.")
-                : ok({ thread: caller.sessionId, title: record.header.dmThread.title, result: input.result.trim() });
+            return fail("스레드의 에이전트만 스레드를 끝낼 수 있어요.");
         }
 
         const { root, info } = thread;

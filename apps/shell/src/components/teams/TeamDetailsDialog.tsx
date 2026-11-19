@@ -14,12 +14,11 @@ import { templateFromTeamAction } from "@/app/(app)/_lib/templateActions";
 import { MembersTab } from "@/app/(app)/teams/_components/MembersTab";
 import { OpenFromTemplateDialog } from "@/app/(app)/teams/_components/OpenFromTemplateDialog";
 import { ChannelTogglePanel } from "@/components/apps/ChannelTogglePanel";
-import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import type { TeamDetailsTab, TeamDialogValues } from "@/app/(app)/_lib/loadChannelDialogs";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { PendingCardList, PendingLines } from "@/components/screen/Pending";
+import { PendingLines } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
 import type { TeamDetail } from "@/lib/teamsApi";
 import type { TeamTemplateView } from "@/lib/templatesApi";
@@ -177,12 +176,6 @@ export function TeamDetailsDialog({ detail, values, open, onOpenChange, initialT
                                     {failed ? <ErrorText size="sm">템플릿을 만들지 못했어요. 다시 해 주세요.</ErrorText> : null}
                                 </div>
                                 {values === undefined ? <PendingLines lines={3} /> : <ChannelTogglePanel kind="team" id={id} view={values.toggles} />}
-                                <section aria-label="연결" className="flex flex-col gap-2">
-                                    <h3 className="text-[length:var(--ui-text-sm)] font-medium">연결</h3>
-                                    {values === undefined
-                                        ? <PendingCardList label="앱 연결" tile detail={false} />
-                                        : <ConnectionList target={`team:${id}`} initial={values.connections} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />}
-                                </section>
                             </div>
                         </TabsContent>
                     </Tabs>

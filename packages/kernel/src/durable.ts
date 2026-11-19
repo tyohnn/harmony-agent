@@ -6,6 +6,7 @@ import { recordThreadTurn } from "./channel-wake";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { approvalToken, durablePort, type DurablePort, type DurableTurn } from "./durable-port";
 import { captureTurn } from "./memory-capture";
+import { controlsSession } from "./project-control";
 import { answer as answerHere, approverOf, contextOf, live, loadSession, type Answered, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import type { RunContext } from "./run";
 import { catchUp, markDrifted, TAIL_MS } from "./session-tail";
@@ -77,6 +78,7 @@ export const saidOf = (message: PreparedMessage, queueId?: string): Extract<Sess
     ...(message.by === undefined ? {} : { by: message.by }),
     ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
     ...(message.comment === undefined ? {} : { comment: message.comment }),
+    ...(message.wake === true ? { wake: true as const } : {}),
 });
 
 /** 턴을 실행하지 않는 인스턴스가 이벤트 하나를 DB 에 바로 덧붙이고 이어 읽는다 */
@@ -444,7 +446,12 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
         return "missing";
     }
 
-    if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
+    if (!await controlsSession(id, config))
+    {
+        return "view-only";
+    }
+
+    if (!canApprove(config.principal, approverOf(session.events, requestId)))
     {
         return "not-starter";
     }

@@ -9,7 +9,6 @@ import { Input } from "@os-playground/ui/components/input";
 import { cn } from "@os-playground/ui/lib/utils";
 
 import type { ConnectionInfo } from "@/components/apps/connection";
-import type { ConnectionRow } from "@/components/apps/connectionRows";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { attachConnectorAction } from "@/app/(app)/_lib/orgAppActions";
@@ -17,7 +16,6 @@ import type { OrgAppDetail } from "@/lib/orgAppsApi";
 import { paths } from "@/lib/paths";
 import type { StoreConnectorRow } from "@/lib/store";
 
-import { MyConnection } from "../../_components/detail/Connections";
 import { ConnectorSection } from "../../_components/detail/DetailSections";
 import { signInLabel } from "../_lib/appDetail";
 
@@ -27,7 +25,7 @@ import { toolsOf } from "./connectorTools";
 /**
  * 조직 앱 상세의 커넥터 칸(2026-11-16, 2026-11-17 에 상세의 「커넥터」 카드로 옮겼다). 앱 하나에 커넥터는 하나까지이고 조직 소유자만 잇는다(`attachConnectorVerdict`).
  *
- * ⚠ 이었으면 그 커넥터의 줄(조직 전체 연결 · 펼친 자리의 주소 · 로그인 · 도구 · 내 연결)이 서고, 잇지 않았으면 소유자에게만 「커넥터 연결하기」가 선다.
+ * ⚠ 이었으면 그 커넥터의 줄(내 연결 · 펼친 자리의 주소 · 로그인 · 도구)이 서고, 잇지 않았으면 소유자에게만 「커넥터 연결하기」가 선다.
  * ⚠ 잇기는 Server Action 이고 끝나면 서버가 페이지를 다시 그린다. 커넥터가 바라는 권한은 모두 허용한다(커널의 기본값).
  */
 function AttachDialog({ appId, connectors, open, onOpenChange }: { readonly appId: string; readonly connectors: ReadonlyArray<StoreConnectorRow>; readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
@@ -118,7 +116,7 @@ function AttachDialog({ appId, connectors, open, onOpenChange }: { readonly appI
 /**
  * 조직 앱 상세 본문 칸의 「커넥터」. 이었으면 그 커넥터의 줄이, 잇지 않았으면 빈 한 줄과 소유자에게만 「커넥터 연결하기」가 선다.
  */
-export function OrgConnector({ detail, connection, connectors, mine }: { readonly detail: OrgAppDetail; readonly connection: ConnectionInfo | undefined; readonly connectors: ReadonlyArray<StoreConnectorRow> | undefined; readonly mine: ConnectionRow | undefined })
+export function OrgConnector({ detail, connection, connectors }: { readonly detail: OrgAppDetail; readonly connection: ConnectionInfo | undefined; readonly connectors: ReadonlyArray<StoreConnectorRow> | undefined })
 {
     const [attaching, setAttaching] = useState(false);
     const attached = connectors?.find((row) => row.connector.id === detail.connectorId);
@@ -137,7 +135,6 @@ export function OrgConnector({ detail, connection, connectors, mine }: { readonl
                     url: attached?.connector.url,
                     signIn: signInLabel(connection, attached?.connector.auth.type),
                     tools: attached === undefined ? undefined : toolsOf(attached, paths.appPermissions(detail.id)),
-                    mine: mine === undefined ? undefined : <MyConnection appId={detail.id} appName={detail.name} mine={mine} />,
                     defaultOpen: true,
                 }]}
             />

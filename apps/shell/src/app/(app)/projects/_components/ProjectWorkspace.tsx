@@ -1,0 +1,181 @@
+"use client";
+
+import { startTransition, useState } from "react";
+import Link from "next/link";
+
+import { ChatSplit } from "@os-playground/blocks/chat-shell";
+import { EmptyState } from "@os-playground/blocks/empty-state";
+import { Button } from "@os-playground/ui/components/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { MoreHorizontal } from "@os-playground/ui/icons";
+
+import { WidgetStage } from "@/components/apps/WidgetStage";
+import { ChannelMark } from "@/components/channel/ChannelMark";
+import { useChannelLive } from "@/components/channel/useChannelLive";
+import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
+import { CoordinatorIdle, CoordinatorSession } from "@/components/project/CoordinatorPane";
+import { ProjectSessionOpen, ProjectSessionTitle, ProjectSessionView } from "@/components/project/ProjectSessionView";
+import { ProjectAgentsPanel } from "@/components/project/ProjectAgentsPanel";
+import { ProjectSessionsPanel } from "@/components/project/ProjectSessionsPanel";
+import { useUrlParams } from "@/components/screen/useUrlParams";
+import type { InstanceChoice } from "@/lib/agentsApi";
+import type { ChannelFeed } from "@/lib/channelApi";
+import { paths } from "@/lib/paths";
+import { projectAgents } from "@/lib/projectAgents";
+import { projectSessionGroups } from "@/lib/projectSessions";
+import type { Staffing } from "@/lib/teamsApi";
+
+import { pinProjectAction } from "../../_lib/channelActions";
+import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
+import type { ProjectDialogs as DialogValues } from "../../_lib/loadChannelDialogs";
+
+import { CONNECTIONS_PARAM, ProjectDialogs, useProjectDialogs, type DialogHandle } from "./ProjectDialogs";
+
+/**
+ * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 「세션」 탭이다. 디자인 캔버스 「우리 조합」의
+ * A 프레임 모양이다. 오른쪽 탭은 「세션」과 「에이전트」이고, 드라이브 · 앱 · 설정 탭은 다음 차례다. 그동안 계획 · 메모리 · 「파일 및 링크」는 ⋯ 메뉴의
+ * 「채널로 보기」(`?view=channel`)가 연다.
+ * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
+ *   프로젝트에 사람이 들어오는 길은 걷을 것이라 머리에 참여자 배지를 두지 않는다.
+ *
+ * ⚠ 「세션」 탭은 채널 본문의 스레드를 상태별로 묶는다(`projectSessionGroups`). 줄을 누르면 오른쪽 칸이 그 세션의 대화가 되고 주소에 `?session=` 이 선다.
+ *   열고 닫힘은 화면의 상태가 정하고, 주소는 서버를 다시 부르지 않고 따라 바꾼다(`useUrlParams` 의 `load: false`).
+ * ⚠ 프로젝트는 만든 사람만 다룬다(2026-11-18). 다른 조직원(`feed.member` 가 거짓)은 가운데와 오른쪽 세션 모두 보기만 한다(`viewOnly`).
+ * ⚠ 바뀌었다는 신호는 채널 화면과 같은 길(`useChannelLive`)이다. 스레드가 서거나 상태가 바뀌면 서버가 다시 그려 묶음이 따라온다.
+ */
+type Tab = "sessions" | "agents";
+
+function Header({ id, feed, header, tab, waiting, total, agentCount, onTab, dialogs }: {
+    readonly id: string;
+    readonly feed: ChannelFeed;
+    readonly header: ProjectHeader | undefined;
+    /** 오른쪽에 연 탭. 닫았으면 없다 */
+    readonly tab: Tab | undefined;
+    readonly waiting: number;
+    readonly total: number;
+    readonly agentCount: number;
+    readonly onTab: (tab: Tab) => void;
+    readonly dialogs: DialogHandle;
+})
+{
+    const { show } = dialogs;
+    const pin = (pinned: boolean): void => startTransition(async () => void (await pinProjectAction(id, pinned)));
+
+    return (
+        <div data-slot="project-header" className="flex h-12 min-w-0 shrink-0 items-center gap-2 px-3">
+            <h1 className="flex min-w-0 items-center gap-1.5 text-[length:var(--ui-text-sm)] font-medium text-card-foreground">
+                <ChannelMark visibility={feed.visibility} className="size-4 shrink-0 text-muted-foreground" />
+                <span className="truncate">{feed.name}</span>
+            </h1>
+            {feed.coordinator === undefined ? null : <span className="shrink-0 text-[length:var(--ui-text-xs)] text-muted-foreground">{feed.coordinator.name} · 코디네이터</span>}
+            <div role="toolbar" aria-label="사이드 패널" className="ml-auto flex shrink-0 items-center gap-1">
+                <Button variant="ghost" size="sm" aria-pressed={tab === "sessions"} className="aria-pressed:bg-secondary" onClick={() => onTab("sessions")}>
+                    세션 <span className="font-semibold tabular-nums">{total}</span>
+                    {waiting > 0 ? <span role="img" aria-label={`내 답변을 기다리는 세션 ${waiting}개`} className="size-1.5 rounded-full bg-[var(--chart-3)]" /> : null}
+                </Button>
+                <Button variant="ghost" size="sm" aria-pressed={tab === "agents"} className="aria-pressed:bg-secondary" onClick={() => onTab("agents")}>
+                    에이전트 <span className="font-semibold tabular-nums">{agentCount}</span>
+                </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="프로젝트 메뉴" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-56">
+                        <DropdownMenuItem onClick={() => show("settings")(true)}>프로젝트 설정</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => show(CONNECTIONS_PARAM)(true)}>연결</DropdownMenuItem>
+                        {header === undefined ? null : <DropdownMenuItem onClick={() => pin(!header.pinned)}>{header.pinned ? "고정 풀기" : "고정하기"}</DropdownMenuItem>}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem render={<Link href={`${paths.project(id)}?view=channel`} />}>채널로 보기</DropdownMenuItem>
+                        <DropdownMenuItem render={<Link href={paths.driveSpace({ kind: "project", projectId: id })} />}>드라이브에서 보기</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </div>
+    );
+}
+
+function Intro({ feed }: { readonly feed: ChannelFeed })
+{
+    return (
+        <section aria-label="코디네이터 소개" className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pt-10">
+            <h2 className="text-[length:var(--ui-text-xl)] font-semibold text-card-foreground">{feed.name}</h2>
+            <p className="text-muted-foreground">
+                {feed.coordinator === undefined
+                    ? "이 프로젝트에는 코디네이터가 없어요. 프로젝트 설정에서 코디네이터를 정해 주세요."
+                    : `${feed.coordinator.name}에게 일을 맡기면 팀원에게 나눠 세션을 열어요. 팀원의 세션은 오른쪽 「세션」 탭에 서요.`}
+            </p>
+        </section>
+    );
+}
+
+export function ProjectWorkspace({ id, view, header, staffing, choices, dialogs, session }: {
+    readonly id: string;
+    readonly view: ChannelView;
+    readonly header: ProjectHeader | undefined;
+    readonly staffing: Staffing | undefined;
+    /** 「에이전트 추가」가 고를 조직의 배포. 서버가 읽어 넘긴다 */
+    readonly choices: ReadonlyArray<InstanceChoice>;
+    readonly dialogs: DialogValues;
+    /** 주소(`?session=`)가 가리키는 오른쪽에 연 세션 */
+    readonly session: string | undefined;
+})
+{
+    useChannelLive("project", id, view.digest);
+
+    const setParams = useUrlParams();
+    const handle = useProjectDialogs(dialogs);
+    const [tab, setTab] = useState<Tab | undefined>("sessions");
+    const [opened, setOpened] = useState<string | undefined>(session);
+
+    if (!view.feed.ok)
+    {
+        return view.feed.status === 404
+            ? <EmptyState className="h-full" title="프로젝트가 없어요" description="삭제됐거나 볼 수 없는 프로젝트예요." action={<Button nativeButton={false} render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />
+            : <EmptyState className="h-full" title="프로젝트를 불러오지 못했어요" description="잠시 뒤에 다시 열어 주세요." />;
+    }
+
+    const feed = view.feed.value;
+    // ⚠ 프로젝트 채널의 `member` 는 만든 사람에게만 참이다(커널의 `channelStanding`)
+    const viewOnly = !feed.member;
+    const groups = projectSessionGroups(feed.posts);
+    const all = [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done];
+    const total = all.length;
+    const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션", threadId: undefined, agent: undefined, state: undefined };
+    const open = (sessionId: string | undefined): void =>
+    {
+        setOpened(sessionId);
+        setParams({ session: sessionId }, { load: false });
+    };
+
+    const agents = staffing === undefined ? { coordinator: undefined, members: [], addable: [] } : projectAgents(staffing, choices);
+    const sessionsPanel: PanelSpec = shown === undefined
+        ? { key: "sessions", title: "세션", body: <ProjectSessionsPanel groups={groups} onOpen={open} /> }
+        : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={shown.threadId} done={shown.state === "done"} viewOnly={viewOnly} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} /> };
+    const panel: PanelSpec = tab === "agents" ? { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> } : sessionsPanel;
+
+    const head = (
+        <Header
+            id={id}
+            feed={feed}
+            header={header}
+            tab={tab}
+            waiting={groups.waiting.length}
+            total={total}
+            agentCount={agents.members.length + (agents.coordinator === undefined ? 0 : 1)}
+            onTab={(next) => setTab((current) => (current === next ? undefined : next))}
+            dialogs={handle}
+        />
+    );
+    const coordinator = feed.coordinator?.name;
+    const channelSession = feed.channelSession?.sessionId;
+    const pane = channelSession === undefined
+        ? <CoordinatorIdle projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} />
+        : <CoordinatorSession key={channelSession} sessionId={channelSession} projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} />;
+
+    return (
+        <>
+            <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>
+                <ChatSplit pane={pane} {...(tab === undefined ? {} : { side: <RightPanels panels={[panel]} onClose={() => setTab(undefined)} />, defaultWidth: 520 })} />
+            </WidgetStage>
+            <ProjectDialogs id={id} dialogs={dialogs} staffing={staffing} handle={handle} />
+        </>
+    );
+}

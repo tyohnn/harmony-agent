@@ -25,7 +25,6 @@ import { sliceWatch, type SliceDeadlines, type SliceOutcome } from "./slice";
 import { driveAnswer, type SeatDrive } from "./seat-drive";
 import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
 import { behindProxy, modelEnvOf, type OpenedProxy } from "./turn-proxy";
-import type { WideningGate } from "./widening";
 import type { Seed } from "./workspace";
 
 
@@ -71,8 +70,6 @@ export interface RealTurn
      * 주지 않으면(테스트 · `KERNEL_TURN_PROXY=off`) 모델의 키를 실행기의 환경으로, 앱의 키를 MCP 머리로 준다
      */
     readonly proxy?: OpenedProxy;
-    /** DM 에서 더 넓은 자리에 쓰기의 허락 DB(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
-    readonly widening?: WideningGate;
     /**
      * 이 턴을 시작한 사람이 이 자리에서 「항상 허용」으로 허락해 둔 규칙과, 이 턴에서 허락한 규칙을 DB 에 적는 길(`permission-rules.ts`).
      * 시작한 사람이 없는 턴(시스템이 실행한 턴)에는 주지 않는다

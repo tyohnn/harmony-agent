@@ -167,7 +167,7 @@ describe("메모리 도구 묶음", () =>
         expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/copy.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
-    it("에이전트 메모리는 어느 대화에서도 쓰지 못하고 읽기만 한다. 공개 채널 · 비공개 채널 · DM 모두 거절하고 묻지도 않는다(보안 리뷰 2026-11-06)", async () =>
+    it("에이전트 메모리는 어느 대화에서도 쓰지 못하고 읽기만 한다. 공개 채널 · 비공개 채널 · 사람이 연 세션 모두 거절한다(보안 리뷰 2026-11-06)", async () =>
     {
         const sessions = [
             await sessionOf(cast.copy),
@@ -175,13 +175,9 @@ describe("메모리 도구 묶음", () =>
             await sessionOf(cast.copy, { threadId: await threadIn(cast.secret) }),
             await sessionOf(cast.copy, { openedBy: cast.minji }),
         ];
-        const tool = MEMORY_TOOLS.find((each) => each.name === "memory.create");
-
         for (const session of sessions)
         {
             expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: NOTE }, session)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
-            expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: NOTE }, { ...session, approved: true })).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
-            expect(await tool?.widens({ path: "/memories/agent/tone.md", file_text: NOTE }, session, config)).toBeUndefined();
         }
 
         expect(data(await call("memory.view", { path: "/memories/agent" }, sessions[0]!)).files).toEqual([]);
@@ -194,12 +190,10 @@ describe("메모리 도구 묶음", () =>
         expect(await call("memory.create", { path: `${root("기밀", cast.secret)}/secret.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
-    it("DM 에서는 그 DM 의 메모리에 묻지 않고 쓴다", async () =>
+    it("사람이 연 세션은 그 자리(`/memories/dm`)의 메모리에 쓴다", async () =>
     {
         const dm = await sessionOf(cast.copy, { openedBy: cast.minji });
-        const tool = MEMORY_TOOLS.find((each) => each.name === "memory.create");
 
         expect(await call("memory.create", { path: "/memories/dm/likes.md", file_text: NOTE }, dm)).toMatchObject({ ok: true });
-        expect(await tool?.widens({ path: "/memories/dm/likes2.md", file_text: NOTE }, dm, config)).toBeUndefined();
     });
 });

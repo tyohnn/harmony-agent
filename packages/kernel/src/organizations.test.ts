@@ -10,6 +10,7 @@ import { listSessions } from "./catalog";
 import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig, type KernelEnv } from "./config";
 import { acceptInvitation, changeMember, createOrganization, invitationPreview, inviteMember, inviteTokenHash, membersPage, revokeInvitation } from "./organizations";
 import { addTeamMember, createTeam, getTeam } from "./teams";
+import { projectInLedger } from "./testing/fixtures";
 
 /**
  * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 여기서는 커널이 DB 와 관문을 거쳐 그 판정대로 실행되는지 잰다.
@@ -248,6 +249,35 @@ describe("구성원 제거하기와 역할", () =>
         expect(await changeMember(owner, PEER.userId, { kind: "role", role: "owner" }, LATER)).toEqual({ kind: "changed" });
         expect(await changeMember(owner, OWNER.userId, { kind: "role", role: "member" }, LATER)).toEqual({ kind: "changed" });
         expect((await env.store.listMembers(owner.tenantId)).map((row) => [row.userId, row.role])).toEqual([[OWNER.userId, "member"], [PEER.userId, "owner"]]);
+    });
+
+    it("남은 프로젝트를 만든 사람은 조직에서 빼지 못하고 스스로 나가지도 못하며, 그 이유를 사람이 읽는 글로 받는다. 역할은 바꾼다 — 빼도 그 프로젝트의 턴은 그 사람의 토큰으로 돈다(보안 리뷰 2026-11-18)", async () =>
+    {
+        const env = fresh();
+        const owner = await founded(env);
+
+        await env.store.ensureMember(owner.tenantId, { userId: PEER.userId, role: "owner", name: PEER.name });
+        await projectInLedger("가을 캠페인", as(env, owner.tenantId, PEER, "owner"));
+        await projectInLedger("봄 캠페인", owner);
+
+        expect(await changeMember(owner, PEER.userId, { kind: "remove" }, LATER)).toEqual({ kind: "refused", reason: "project-maker", error: "만든 프로젝트가 1개 남아 있어 조직에서 뺄 수 없어요." });
+        expect(await changeMember(owner, OWNER.userId, { kind: "remove" }, LATER)).toMatchObject({ kind: "refused", reason: "project-maker", error: "만든 프로젝트가 1개 남아 있어 조직을 떠날 수 없어요." });
+        expect(await changeMember(owner, PEER.userId, { kind: "role", role: "member" }, LATER)).toEqual({ kind: "changed" });
+        expect((await env.store.listMembers(owner.tenantId)).map((row) => row.userId)).toEqual([OWNER.userId, PEER.userId]);
+    });
+
+    it("두 조직: 다른 조직에 만든 프로젝트는 세지 않아, 이 조직에 만든 프로젝트가 없는 사람은 뺀다", async () =>
+    {
+        const env = fresh();
+        const owner = await founded(env);
+        const other = await createOrganization(env, PEER, "다른 조직", NOW);
+        const otherId = other.kind === "created" ? other.tenant.id : "";
+
+        await projectInLedger("다른 조직의 프로젝트", as(env, otherId, PEER, "owner"));
+        await env.store.ensureMember(owner.tenantId, { userId: PEER.userId, role: "member", name: PEER.name });
+
+        expect(await changeMember(owner, PEER.userId, { kind: "remove" }, LATER)).toEqual({ kind: "changed" });
+        expect((await env.store.listProjects(otherId)).map((project) => project.createdBy)).toEqual([PEER.userId]);
     });
 
     it("구성원은 다른 사람을 빼거나 역할을 바꾸지 못하고, 없는 사람은 없는 것으로 답한다", async () =>

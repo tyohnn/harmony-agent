@@ -149,6 +149,8 @@ export const MessageParts = {
     inbound: Schema.optionalKey(ChannelInbound),
     /** 앱 화면의 댓글에서 에이전트를 멘션한 말이면 그 스레드(2026-11-09, 2b). 그 턴이 끝나면 마지막 답이 그 스레드에 선다 */
     comment: Schema.optionalKey(CommentOrigin),
+    /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 사람이 한 말이 아니라 창은 말풍선 대신 한 줄로 세운다 */
+    wake: Schema.optionalKey(Schema.Literal(true)),
 } as const;
 
 export const ChangedFile = Schema.Struct({

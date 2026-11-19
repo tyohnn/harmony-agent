@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { listSessions, sendToDm, startInstanceSession } from "@os-playground/kernel";
+import { getProject, listSessions, startInstanceSession } from "@os-playground/kernel";
 
 import { readMessage, toOutgoing } from "@/lib/messageBody";
 
@@ -13,7 +13,7 @@ import { asPerson } from "../_lib/kernel";
  * ⚠ 목록은 요청마다 DB 를 읽는다. `connection()` 이 없으면 빌드가 목록을 한 번 구워 두고 그것만 돌려준다.
  * ⚠ `?project=<번호>` 를 주면 그 프로젝트의 스레드만, `?archived=1` 이면 보관한 세션만 돌려준다.
  * ⚠ **배포 없이 여는 세션은 없다**(2026-11-08). `instanceId` 가 없으면 400 이다. 「새로 만들기」는 하모니에게 보낸다.
- * ⚠ **배포에게 프로젝트 밖에서 말하면 그 배포와의 DM 이다**(2026-11-08). DM 은 (배포, 사람)마다 하나라, 이미 있으면 새로 열지 않고 그 세션에 잇는다(`sendToDm`).
+ * ⚠ **세션은 프로젝트 안에서만 연다**(2026-11-17). DM 은 걷었다. `projectId` 가 없으면 400 이고, 하모니와의 대화도 프로젝트의 코디네이터 세션이다.
  */
 export const GET = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
@@ -38,9 +38,18 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         return Response.json({ error: "보낼 에이전트를 선택해 주세요." }, { status: 400 });
     }
 
-    const scope = body.projectId === undefined ? {} : { projectId: body.projectId };
+    if (body.projectId === undefined)
+    {
+        return Response.json({ error: "세션은 프로젝트 안에서 열어요. 프로젝트를 선택해 주세요." }, { status: 400 });
+    }
 
-    const started = body.projectId === undefined ? await sendToDm(body.instanceId, toOutgoing(body), kernel) : await startInstanceSession(body.instanceId, toOutgoing(body), kernel, scope);
+    // ⚠ 볼 수 없는 프로젝트(남의 프로젝트)는 없는 프로젝트다
+    if (await getProject(body.projectId, kernel) === undefined)
+    {
+        return Response.json({ error: "프로젝트가 없어요." }, { status: 404 });
+    }
 
-    return started === undefined || started === "missing" ? Response.json({ error: "그 배포가 없어요." }, { status: 404 }) : Response.json(started, { status: 201 });
+    const started = await startInstanceSession(body.instanceId, toOutgoing(body), kernel, { projectId: body.projectId });
+
+    return started === undefined ? Response.json({ error: "그 배포가 없어요." }, { status: 404 }) : Response.json(started, { status: 201 });
 });

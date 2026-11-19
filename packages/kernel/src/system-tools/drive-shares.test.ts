@@ -3,11 +3,10 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { ensureTenant, localConfig } from "../config";
-import { spaceToWiden, writeDriveFile } from "../drive";
+import { writeDriveFile } from "../drive";
 import { shareDriveFile } from "../drive-shares";
-import { openProject } from "../projects";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { hireInLedger, projectInLedger } from "../testing/fixtures";
+import { hireInLedger, projectInLedger, projectMadeBy } from "../testing/fixtures";
 import { DRIVE_TOOLS, WIDER_SPACE } from "./drive";
 import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
 
@@ -76,10 +75,11 @@ beforeAll(async () =>
     await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
     await setTeamLead(planning, ids.planner, config);
 
-    const campaign = await openProject({ name: "캠페인", teamIds: [ids.design], originTeamId: planning, visibility: "private" }, config);
+    // ⚠ 민지가 캠페인을 만든다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나다(2026-11-18)
+    const campaign = await projectMadeBy(people.minji, { name: "캠페인", teamIds: [planning, ids.design], coordinator: ids.planner, visibility: "private" }, config);
     const square = await projectInLedger("마당", config);
 
-    ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
+    ids.campaign = campaign;
     ids.square = square.id;
     await config.store.inviteToProject(config.tenantId, ids.square, { type: "instance", instanceId: ids.planner }, "2026-11-06T00:00:00.000Z");
 
@@ -119,18 +119,14 @@ describe("드라이브 도구와 공유받은 파일", () =>
         expect(data(await call("drive.write", { space: `team:${ids.design}`, path: DRAFT, content: "마당에서 고친 시안", baseVersion: 1 }, inSquare))).toMatchObject({ version: 2, operation: "modified" });
     });
 
-    it("DM 의 에이전트가 공유받은 파일을 고치려 하면, DM 을 연 사람이 그 파일을 고칠 수 있으면 그 사람에게 묻고 허락한 호출만 쓰며, 고칠 수 없으면 묻지 않고 거절한다", async () =>
+    it("사람 한 명이 연 세션의 에이전트가 그 사람보다 넓게 보는 공유받은 파일을 고치려 하면 묻지 않고 거절한다", async () =>
     {
         const design = { kind: "team", teamId: ids.design } as const;
         const mine = await session({ openedBy: people.minji });
-        const theirs = await session({ openedBy: people.harin });
         const current = await call("drive.read", { space: `team:${ids.design}`, path: DRAFT }, mine);
         const version = Number(data(current)["version"]);
 
-        expect(await spaceToWiden(design, DRAFT, { type: "session_actor", sessionId: mine.sessionId }, config)).toBe("디자인");
         expect(await writeDriveFile(design, { path: DRAFT, content: "DM 에서 고친 시안", baseVersion: version }, { type: "session_actor", sessionId: mine.sessionId }, config)).toEqual({ kind: "denied", wider: true });
-        expect(await writeDriveFile(design, { path: DRAFT, content: "DM 에서 고친 시안", baseVersion: version }, { type: "session_actor", sessionId: mine.sessionId, approved: true }, config)).toMatchObject({ kind: "written" });
-        expect(await spaceToWiden(design, DRAFT, { type: "session_actor", sessionId: theirs.sessionId }, config)).toBeUndefined();
     });
 
     it("드라이브 도구에는 공유하는 도구가 없다. 공유를 넓히는 것은 사람만 한다", () =>

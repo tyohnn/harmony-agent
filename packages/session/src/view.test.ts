@@ -339,6 +339,12 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said, { kind: "drive.synced", uploaded: [], copied: [], held: [] }]).turns).toHaveLength(1);
     });
 
+    it("실행 주체가 추가하지 않아 싣지 않은 앱은 「추가하지 않은 앱」 알림 한 줄로 서고, 빈 목록이면 서지 않는다", () =>
+    {
+        expect(fold([started, said, { kind: "apps.missing", apps: ["linear", "notion"] }]).turns.at(-1)).toEqual({ kind: "notice", id: "apps-missing:1", text: "추가하지 않은 앱은 쓰지 않았어요: linear, notion" });
+        expect(fold([started, said, { kind: "apps.missing", apps: [] }]).turns).toHaveLength(1);
+    });
+
     it("채널 스레드의 턴에 커널이 브리핑을 붙이면 사용자 메시지 뒤에 알림이 서고, 사용자 메시지는 그대로다", () =>
     {
         const first = fold([started, said, { kind: "channel.briefed", mode: "first", text: "<channel-briefing>…</channel-briefing>", tokens: 900, cut: [] }]);
@@ -388,6 +394,14 @@ describe("세션 화면 상태", () =>
             { kind: "notice", id: "noted:n2", text: "리서처가 스레드를 완료했어요: 시장 조사" },
             { kind: "notice", id: "noted:n3", text: "주환 님이 스레드를 완료했어요: 근거" },
         ]);
+    });
+
+    it("끝난 스레드의 알림으로 실행한 말(wake)은 말풍선이 아니라 「끝난 스레드를 보고 다시 실행했어요」 한 줄로 서고, 턴은 실행되는 중이다", () =>
+    {
+        const view = fold([started, said, { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage }, { kind: "user.said", text: "스레드의 차례가 끝났다는 알림이 왔다.", wake: true }]);
+
+        expect(view.status).toBe("running");
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "wake:1", text: "끝난 스레드를 보고 다시 실행했어요" });
     });
 
     it("스레드를 끝내는 도구(thread_done)가 성공하면 그 묶음 뒤에 「완료했어요: 결과」 한 줄이 서고, 실패하면 서지 않는다", () =>
@@ -448,45 +462,5 @@ describe("세션 화면 상태", () =>
 
         expect(view.turns[0]).toMatchObject({ kind: "said", excerpts: ["앞선 답"], attachments: [attachment] });
         expect(view.lastOptions).toEqual({ model: "haiku-5.5", effort: "low" });
-    });
-});
-
-describe("앱의 화면", () =>
-{
-    const call: SessionEvent = { kind: "tool.called", toolUseId: "t9", name: "mcp__sample-todo__add_card", input: { title: "우유 사기" } };
-    const widget: SessionEvent = {
-        kind: "app.widget",
-        appId: "sample-todo",
-        toolUseId: "t9",
-        tool: "add_card",
-        resourceUri: "ui://sample-todo/board.html",
-        flavor: "mcp-app",
-        input: { title: "우유 사기" },
-        result: { structuredContent: { cards: [] } },
-    };
-    const callOf = (events: ReadonlyArray<SessionEvent>) => fold(events).turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((found) => found.id === "t9");
-
-    it("앱의 화면 이벤트는 그 도구 호출에 화면을 붙이고 대화의 줄을 늘리지 않는다. 도구가 답하기 전에 와도 붙는다", () =>
-    {
-        const early = fold([started, said, call, widget, { kind: "tool.returned", toolUseId: "t9", output: "만들었어요", isError: false }]);
-
-        expect(early.turns.map((turn) => turn.kind)).toEqual(["said", "calls"]);
-        expect(callOf([started, said, call, widget])?.widget).toMatchObject({ appId: "sample-todo", resourceUri: "ui://sample-todo/board.html", flavor: "mcp-app" });
-        expect(early.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : []))[0]).toMatchObject({ status: "succeeded", widget: { tool: "add_card" } });
-    });
-
-    it("화면이 저장한 상태는 그 화면에 붙고 마지막 것이 남으며, 화면이 없는 호출에는 붙지 않는다", () =>
-    {
-        expect(callOf([started, said, call, widget, { kind: "app.state", toolUseId: "t9", state: { done: ["c1"] } }, { kind: "app.state", toolUseId: "t9", state: { done: ["c1", "c2"] } }])?.widget?.state).toEqual({ done: ["c1", "c2"] });
-        expect(callOf([started, said, call, { kind: "app.state", toolUseId: "t9", state: { done: [] } }])?.widget).toBeUndefined();
-    });
-
-    it("화면이 붙인 문맥은 화면마다 마지막 것만 남고, 빈 글이면 삭제하고, 사람이 다음 메시지를 보내면 비운다", () =>
-    {
-        const context = (text: string): SessionEvent => ({ kind: "app.context", appId: "sample-todo", toolUseId: "t9", text });
-
-        expect(fold([started, said, call, widget, context("우유 사기를 선택했어요"), context("빵 사기를 선택했어요")]).appContext).toEqual([{ appId: "sample-todo", toolUseId: "t9", text: "빵 사기를 선택했어요" }]);
-        expect(fold([started, said, call, widget, context("우유 사기를 선택했어요"), context("")]).appContext).toEqual([]);
-        expect(fold([started, said, call, widget, context("우유 사기를 선택했어요"), { kind: "user.said", text: "다음은?" }]).appContext).toEqual([]);
     });
 });

@@ -1,4 +1,4 @@
-import type { AppInstallation } from "@os-playground/apps";
+import type { AppInstallation, AppManifest } from "@os-playground/apps";
 
 import type { NewOrgApp } from "./org-app";
 import type { NewOrgSkill, NewSkillVersion, OrgSkill, SkillVersion, VersionStatus } from "./skill";
@@ -20,6 +20,17 @@ export interface OrgSkillStore
     createOrgApp(tenantId: string, app: NewOrgApp): Promise<AppInstallation | "id-taken" | undefined>;
     /** 조직 앱을 보관하고 안의 스킬도 보관한다. 이미 보관했으면 그대로 돌려준다. 조직 앱이 아니면 `undefined` 다 */
     archiveOrgApp(tenantId: string, appId: string): Promise<AppInstallation | undefined>;
+    /**
+     * 조직 앱의 등록 줄(2026-11-18). 사람이 조직 앱을 추가한 줄(`saveAppInstallation`)과 따로, 조직에 하나인 줄이다. 조직 앱이 아니면 `undefined` 다
+     */
+    getOrgApp(tenantId: string, appId: string): Promise<AppInstallation | undefined>;
+    /** 그 조직의 조직 앱 등록 줄. 보관한 것도 싣고, 만든 차례이고 같은 때면 앱 번호 차례다 */
+    listOrgApps(tenantId: string): Promise<ReadonlyArray<AppInstallation>>;
+    /**
+     * 조직 앱에 커넥터를 이은 매니페스트를 적는다(2026-11-18). 출처는 `org` 그대로이고 만든 사람 · 만든 때는 두며, 번호와 이름은 등록 줄의 것이다.
+     * 조직 앱이 아니거나 보관했으면 `undefined` 다
+     */
+    attachOrgAppServer(tenantId: string, appId: string, server: { readonly manifest: AppManifest; readonly connectorId: string; readonly values?: Readonly<Record<string, string>>; readonly now: string }): Promise<AppInstallation | undefined>;
     /**
      * 스킬을 세운다. 같은 이름이 이미 있으면 `name-taken` 이고(보관한 스킬의 이름도 쓰인 것으로 본다), 만든 사람이 이 조직의 사람이 아니거나
      * 넣을 앱이 그 조직의 보관하지 않은 조직 앱이 아니면 `undefined` 다

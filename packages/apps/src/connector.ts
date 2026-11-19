@@ -289,8 +289,8 @@ export const connectorManifest = (connector: Connector, url: string, scan?: Pick
 /** 사람이 연결하는 방식. 로그인 하나뿐이다 */
 export type ConnectMethod = "oauth";
 
-/** 사람이 선택할 수 있는 연결 방식. 연결이 필요 없으면 비고, 아니면 로그인 하나다. 화면의 단추가 이것으로 선다 */
-export const connectMethods = (auth: ConnectorAuth): ReadonlyArray<ConnectMethod> => (auth.type === "none" ? [] : ["oauth"]);
+/** 사람이 선택할 수 있는 연결 방식(빈 목록이거나 로그인 하나). 등록부가 `none` 이어도 마지막 스캔(`scanned`)이 로그인(401)을 읽었으면 로그인이다(2026-11-18) */
+export const connectMethods = (auth: ConnectorAuth, scanned?: ConnectorScan["auth"]): ReadonlyArray<ConnectMethod> => (auth.type === "none" && scanned !== "oauth" ? [] : ["oauth"]);
 
 /** 운영 커넥터의 클라이언트 비밀을 읽을 환경 변수의 이름. 슬러그의 하이픈은 밑줄이다 */
 export const platformSecretEnv = (slug: string): string => `KERNEL_OAUTH_SECRET_${slug.toUpperCase().replaceAll("-", "_")}`;

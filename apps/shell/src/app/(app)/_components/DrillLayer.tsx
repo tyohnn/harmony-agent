@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
-import { ArrowLeft, Bot, Folder, Hash, MessageSquare } from "@os-playground/ui/icons";
+import { ArrowLeft, Bot, Folder, Hash } from "@os-playground/ui/icons";
 
 import { activeHref, type DrillRoot } from "@/lib/nav";
 import { navigation, paths, type NavItem } from "@/lib/paths";
@@ -15,8 +15,7 @@ import { NavPendingRows, NavSection } from "./NavSection";
  * 그 루트 메뉴의 하위 메뉴. 계정 자리는 셸이 맨 아래에 둔다.
  *
  * ⚠ 「←」는 주소를 바꾸지 않고 사이드바만 맨 위 겹으로 실행한다. 보던 화면은 그대로다.
- * ⚠ 드라이브 겹은 팀 공간 · 프로젝트 공간 · 에이전트 공간(배포마다) · 다이렉트 메시지(배포마다 나와 그 배포의 DM 공간)가
- *    메뉴 아래에 더 선다. DM 공간은 주소에 사람 번호가 없어 들어온 사람의 것만 연다(2026-11-06).
+ * ⚠ 드라이브 겹은 팀 공간 · 프로젝트 공간 · 에이전트 공간(배포마다)이 메뉴 아래에 더 선다. 다이렉트 메시지 묶음은 DM 과 함께 걷었다(2026-11-17).
  * ⚠ 목록이 오기 전(`lists` 가 없을 때)에는 겹의 메뉴는 그대로 서고, 목록으로 서는 묶음 자리에 첫 묶음 하나가 막대 줄로 선다.
  */
 interface Named
@@ -57,9 +56,8 @@ export function DrillLayer({ root, pathname, lists, onBack }: {
     const teamSpaces: ReadonlyArray<NavItem> = teams.map((team) => ({ label: team.name, href: paths.driveSpace({ kind: "team", teamId: team.id }), icon: Folder }));
     const projectSpaces: ReadonlyArray<NavItem> = projects.map((project) => ({ label: project.name, href: paths.driveSpace({ kind: "project", projectId: project.id }), icon: Hash }));
     const agentSpaces: ReadonlyArray<NavItem> = deployments.map((deployment) => ({ label: deployment.name, href: paths.driveSpace({ kind: "agent", instanceId: deployment.id }), icon: Bot }));
-    const directSpaces: ReadonlyArray<NavItem> = deployments.map((deployment) => ({ label: deployment.name, href: paths.driveDm(deployment.id), icon: MessageSquare }));
     const items = navigation[root];
-    const active = activeHref([...items, ...teamSpaces, ...projectSpaces, ...agentSpaces, ...directSpaces], pathname);
+    const active = activeHref([...items, ...teamSpaces, ...projectSpaces, ...agentSpaces], pathname);
 
     return (
         <div data-slot="drill-layer" className="flex flex-col gap-2">
@@ -78,7 +76,6 @@ export function DrillLayer({ root, pathname, lists, onBack }: {
             {root === "drive" && teamSpaces.length > 0 ? <NavSection label="팀 공간"><Menu items={teamSpaces} active={active} /></NavSection> : null}
             {root === "drive" && projectSpaces.length > 0 ? <NavSection label="프로젝트 공간"><Menu items={projectSpaces} active={active} /></NavSection> : null}
             {root === "drive" && agentSpaces.length > 0 ? <NavSection label="에이전트 공간"><Menu items={agentSpaces} active={active} /></NavSection> : null}
-            {root === "drive" && directSpaces.length > 0 ? <NavSection label="다이렉트 메시지"><Menu items={directSpaces} active={active} /></NavSection> : null}
         </div>
     );
 }

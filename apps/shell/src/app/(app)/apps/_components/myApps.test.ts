@@ -4,7 +4,7 @@ import type { ConnectionInfo } from "@/components/apps/connection";
 import type { InstalledApp } from "@/lib/installedApps";
 import type { OrgAppView } from "@/lib/orgAppsApi";
 
-import { appLine, contentOf, filterRows, matchesChip, myAppRows, myAppSections, orgAppSubtitle, orgSource, overflowLine, rowActionOf, standingOf } from "./myApps";
+import { appLine, contentOf, filterRows, matchesChip, myAppRows, myAppSections, ORG_PUBLISHER, orgAppSubtitle, overflowLine, rowActionOf, standingOf } from "./myApps";
 
 const CONNECTED: ConnectionInfo = { state: "connected", protected: true };
 const EXPIRED: ConnectionInfo = { state: "needs-reconnect", protected: true };
@@ -23,7 +23,7 @@ const installed = (id: string, kind: InstalledApp["kind"], options: { readonly s
     connection: options.connection,
 });
 
-const org = (id: string, skills: number, createdBy = "u-1", connected = false): OrgAppView => ({ id, name: id, createdBy, createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected, canArchive: true, canAttach: true, canAddSkills: true, skills });
+const org = (id: string, skills: number, createdBy = "u-1", connected = false): OrgAppView => ({ id, name: id, createdBy, createdAt: "2026-11-16T00:00:00.000Z", archived: false, connected, canArchive: true, canAttach: true, canAddSkills: true, added: true, skills });
 
 describe("앱이 무엇을 담았나", () =>
 {
@@ -44,12 +44,10 @@ describe("앱이 무엇을 담았나", () =>
         expect((["connector", "skills", "both", "none"] as const).filter((content) => matchesChip(content, undefined))).toHaveLength(4);
     });
 
-    it("조직 앱의 출처는 「우리 조직」이고 보는 사람이 만들었으면 「내가 만듦」이다", () =>
+    it("조직 앱은 스토어 앱처럼 만든 곳 「우리 조직」으로 서고, 보는 사람이 만들었는지는 가르지 않는다", () =>
     {
-        expect(orgSource("u-1", "u-2")).toBe("우리 조직");
-        expect(orgSource("u-1", "u-1")).toBe("내가 만듦");
-        expect(orgSource("u-1", undefined)).toBe("우리 조직");
-        expect([orgAppSubtitle(3), orgAppSubtitle(0)]).toEqual(["조직 앱 · 스킬 3개", "조직 앱"]);
+        expect(ORG_PUBLISHER).toBe("우리 조직");
+        expect([orgAppSubtitle(3), orgAppSubtitle(0)]).toEqual(["우리 조직 · 스킬 3개", "우리 조직"]);
     });
 });
 
@@ -68,6 +66,11 @@ describe("앱의 형편", () =>
 
 describe("내 앱의 줄", () =>
 {
+    it("내 앱은 내가 추가한 줄이다 — 내가 추가하지 않은 조직 앱은 같은 조직의 것이어도 서지 않는다", () =>
+    {
+        expect(myAppRows([], [org("brief", 1), { ...org("memo", 0), added: false }]).map((row) => row.id)).toEqual(["brief"]);
+    });
+
     it("확인이 필요한 줄이 먼저 서고 활성화 · 비활성화이 뒤따르며, 같은 형편에서는 이름의 차례다. 커넥터를 이은 조직 앱은 설치한 줄과 한 줄로 접힌다", () =>
     {
         const rows = myAppRows(
@@ -80,21 +83,23 @@ describe("내 앱의 줄", () =>
         expect(myAppRows([installed("하나", "pasted"), installed("가나", "connector"), installed("zeta", "pasted")], [org("나비", 1)]).map((row) => row.id)).toEqual(["가나", "나비", "하나", "zeta"]);
     });
 
-    it("회색 글은 「무엇이 들었나 · 출처」다. 스토어 앱은 만든 곳, 커넥터는 기본 제공 · 내 커넥터, 붙여 넣은 앱은 서버의 호스트다", () =>
+    it("회색 글은 「무엇이 들었나 · 출처」다. 스토어 앱은 만든 곳, 조직 앱은 우리 조직, 커넥터는 기본 제공 · 내 커넥터, 올린 플러그인은 내 플러그인, 커스텀 커넥터와 옛 붙여 넣은 앱은 서버의 호스트다", () =>
     {
         const rows = myAppRows(
-            [installed("cards", "listing", { skills: 2 }), installed("notion", "connector"), installed("mine", "connector"), installed("todo", "pasted")],
+            [installed("cards", "listing", { skills: 2 }), installed("notion", "connector"), installed("mine", "connector"), installed("todo", "pasted"), installed("zipped", "upload", { skills: 1 }), installed("linear", "custom")],
             [org("brief", 1, "u-1")],
             { publishers: { cards: "아크미" }, viewer: "u-1" },
             new Set(["mine"]),
         );
 
         expect(Object.fromEntries(rows.map((row) => [row.id, row.line]))).toEqual({
-            brief: "스킬 · 내가 만듦",
+            brief: "스킬 · 우리 조직",
             cards: "커넥터와 스킬 · 아크미",
             notion: "커넥터 · 기본 제공",
             mine: "커넥터 · 내 커넥터",
             todo: "커넥터 · todo.example.com",
+            zipped: "커넥터와 스킬 · 내 플러그인",
+            linear: "커넥터 · linear.example.com",
         });
         expect(rows.filter((row) => row.verified).map((row) => row.id)).toEqual(["cards", "mine", "notion"]);
     });
@@ -125,7 +130,6 @@ describe("내 앱의 줄", () =>
     {
         expect(rowActionOf("attention", EXPIRED)).toEqual({ badge: "로그인 만료", button: { label: "다시 연결" }, disconnect: false });
         expect(rowActionOf("off", NOT_YET)).toEqual({ button: { label: "연결하기" }, disconnect: false });
-        expect(rowActionOf("attention", { ...EXPIRED, reason: "key-retired" })).toEqual({ badge: "로그인 만료", button: { label: "다시 연결" }, disconnect: false });
     });
 
     it("활성화된 줄은 단추 없이 `···` 에 연결 끊기만 서고, 맺고 끊을 수 없는 사람에게는 배지만 남는다", () =>

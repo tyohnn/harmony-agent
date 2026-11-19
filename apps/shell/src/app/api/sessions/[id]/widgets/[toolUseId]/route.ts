@@ -58,5 +58,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
             return Response.json({ error: "세션이나 화면이 없어요." }, { status: 404 });
         case "too-large":
             return Response.json({ error: "화면 상태가 너무 커요." }, { status: 413 });
+        case "view-only":
+            return Response.json({ error: "프로젝트를 만든 사람만 메시지를 보낼 수 있어요.", reason: "view-only" }, { status: 403 });
     }
 });

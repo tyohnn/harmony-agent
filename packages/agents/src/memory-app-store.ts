@@ -101,9 +101,9 @@ export const memoryAppStore = (state: LedgerState, save: () => void): Pick<Marke
         return structuredClone(record);
     },
     listVersionInstallations: async (versionId) =>
-        Object.values(state.appInstallations)
+        Object.values(state.personApps)
             .filter((row) => row.source?.kind === "version" && row.source.versionId === versionId)
-            .map((row) => ({ tenantId: row.tenantId, appId: row.manifest.id })),
+            .map((row) => ({ tenantId: row.tenantId, userId: row.userId ?? "", appId: row.manifest.id })),
 
     saveSubmission: async (submission) =>
     {
@@ -148,5 +148,5 @@ export const memoryAppStore = (state: LedgerState, save: () => void): Pick<Marke
     listListings: async () =>
         Object.values(state.appListings).sort((left, right) => byteOrder(left.publishedAt, right.publishedAt) || byteOrder(left.id, right.id)).map((row) => structuredClone(row)),
     countListingInstalls: async (listingId) =>
-        Object.values(state.appInstallations).filter((row) => row.source?.kind === "listing" && row.source.listingId === listingId).length,
+        Object.values(state.personApps).filter((row) => row.source?.kind === "listing" && row.source.listingId === listingId).length,
 });

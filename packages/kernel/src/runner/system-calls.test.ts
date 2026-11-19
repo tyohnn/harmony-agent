@@ -220,16 +220,18 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
     it("도구를 쓰기 전의 판정이 실패하면 허용하지 않고 사람에게 묻는다", async () =>
     {
         const fake = fakeSdk([pre("tu1"), { kind: "message", message: result }], usage);
-        const widening = {
-            check: async () =>
+        const apps = {
+            servers: {},
+            allowedTools: [],
+            context: [],
+            prepareInput: async () =>
             {
                 throw new Error("DB 를 읽지 못했어요");
             },
-            asked: () => undefined,
-            allow: async () => undefined,
+            afterTool: async () => undefined,
         };
 
-        await runReal(contextOf([]), config, { ...baseTurn, widening }, inlineHost(fake.sdk));
+        await runReal(contextOf([]), config, { ...baseTurn, apps }, inlineHost(fake.sdk));
 
         expect(fake.hookOutputs.find((each) => each.name === "PreToolUse")?.output).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
     });

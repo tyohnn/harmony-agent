@@ -22,6 +22,7 @@ import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submi
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { challengeToken, registerConnector, savePublisherProfile, verifyConnector } from "./connectors";
+import { asMember } from "./testing/member";
 
 /**
  * 제출 · 심사 · 게시 · 버전 따라가기 · 보일 도구(7c-3 · 7c-4)를 끝까지 잰다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고 도전 파일도 낸다.
@@ -104,7 +105,7 @@ interface Developer
 /** 프로필을 만들고 커넥터를 등록해 도메인을 확인한 개발자 */
 const developer = async (tenantId: string): Promise<Developer> =>
 {
-    const config = person("개발자", tenantId);
+    const config = await asMember(person("개발자", tenantId));
     const appId = `t-${tag()}`;
     const url = `${base}/mcp?app=${appId}`;
 
@@ -273,7 +274,7 @@ describe("새 버전 따라가기", () =>
     it("권한이 같은 새 버전은 검사만으로 승인되고, 게시하면 그 목록으로 설치한 조직이 조용히 따라간다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
 
         await publishFirst(dev, ["conversation.read"]);
         expect(await installListing(dev.appId, undefined, customer)).toEqual({ ok: true, appId: dev.appId });
@@ -283,7 +284,6 @@ describe("새 버전 따라가기", () =>
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "approved", needsReviewer: false } });
         expect(await publishSubmission(submitted.ok ? submitted.submission.id : "", dev.config)).toMatchObject({ ok: true, followed: 1, asked: 0 });
-        expect((await customer.store.getAppInstallation(other, dev.appId))?.source).toMatchObject({ kind: "listing", versionId: next });
         expect((await storeApp(dev.appId, customer))?.installed).toEqual({ versionId: next, outdated: false, addedPermissions: [] });
         await uninstallApp(dev.appId, customer);
     });
@@ -291,7 +291,7 @@ describe("새 버전 따라가기", () =>
     it("권한이 는 새 버전은 심사자가 보고, 게시해도 다시 동의할 때까지 옛 버전이 실행되며 받은편지함에 알린다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
 
         await publishFirst(dev, []);
 
@@ -306,7 +306,6 @@ describe("새 버전 따라가기", () =>
         expect(submitted).toMatchObject({ ok: true, submission: { status: "submitted", needsReviewer: true } });
         await approveSubmission(id, undefined, person("심사자", tenant, reviewerId));
         expect(await publishSubmission(id, dev.config)).toMatchObject({ ok: true, followed: 0, asked: 1 });
-        expect((await customer.store.getAppInstallation(other, dev.appId))?.source).toMatchObject({ versionId: first });
         expect((await storeApp(dev.appId, customer))?.installed).toEqual({ versionId: first, outdated: true, addedPermissions: ["notify"] });
         expect((await customer.store.listNotifications(other)).map((row) => row.title)).toContain("할 일 카드 새 버전이 권한을 더 요청해요");
 
@@ -321,7 +320,7 @@ describe("보일 도구", () =>
     it("다시 스캔에서 검사에 걸린 새 도구는 모델과 화면에 보이지 않고, 고쳐지면 다음 스캔에서 더해진다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
         const env = kernelEnv({ PATH: process.env.PATH }, root);
         const day = 24 * 60 * 60 * 1000;
 
@@ -352,7 +351,7 @@ describe("앱 열기 딥링크", () =>
     it("설치한 앱은 새 세션으로, 설치하지 않은 스토어의 앱은 스토어 상세로, 모르는 번호는 찾지 못한 것으로 간다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
 
         await publishFirst(dev, []);
 
@@ -370,7 +369,7 @@ describe("스토어 앱의 로고와 인증", () =>
     it("묶음의 로고는 버전에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고 창구는 지금 버전의 바이트를 내며, 인증은 이은 커넥터의 마지막 스캔이 읽은 것이다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
 
         await publishFirst(dev, ["conversation.read"]);
 
@@ -401,7 +400,7 @@ describe("설치한 앱에 든 스킬", () =>
     it("스토어의 목록으로 설치한 앱은 설치한 버전의 묶음에 든 스킬을 이름 차례로 보이고, 묶음이 없는 앱과 스킬이 없는 앱은 없다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
 
         await publishFirst(dev, [], { "weekly-review": "주간 회고를 쓴다", "card-triage": "카드를 분류한다" });
         expect((await appSkills(customer))[dev.appId]).toBeUndefined();
@@ -434,7 +433,7 @@ describe("콘솔의 애널리틱스", () =>
     it("스토어의 목록으로 설치한 조직의 설치와 도구 호출만 세고, 제 버전을 써 본 설치는 세지 않으며, 남의 앱은 없는 것이다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
         const now = new Date();
 
         await publishFirst(dev, ["conversation.read"]);
@@ -468,7 +467,7 @@ describe("콘솔의 공유된 세션", () =>
     it("「개발자에게 대화 공유」를 켠 조직의 대화만 조직의 가명과 함께 읽고, 끄면 다음 부름부터 빠진다", async () =>
     {
         const dev = await developer(tenant);
-        const customer = person("고객", other);
+        const customer = await asMember(person("고객", other));
         const now = new Date();
 
         await publishFirst(dev, ["conversation.read"]);

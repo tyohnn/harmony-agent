@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { appWidgets, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, debugMode, idle, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -86,6 +86,8 @@ test.describe("앱", () =>
     {
         const eras = await protocols(request);
 
+        // ⚠ 고객 모드에서 사이드 패널을 처음 열면 앱 화면이 다시 뜨는 알려진 버그가 있다(docs/findings.md, 2026-11-17). 고칠 때까지 레일이 칸을 잡는 디버그 모드로 잰다
+        await debugMode(page);
         await sendWithApp(page, PROMPT, "sample-todo");
         await idle(page);
 

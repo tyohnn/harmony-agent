@@ -7,7 +7,8 @@ import { fold, type SessionEvent, type SessionStatus } from "@os-playground/sess
 import { seatOf, seesSeat, visibleRecords } from "./access";
 import { filesOf } from "./app-files";
 import { ATTACHMENTS_DIR } from "./attachments";
-import { personOf, type KernelConfig } from "./config";
+import type { KernelConfig } from "./config";
+import { controlsSession } from "./project-control";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { wakeClock } from "./wake-clock";
 import { sessionEnvironment, type SessionEnvironment } from "./session-spec";
@@ -42,17 +43,15 @@ export interface SessionSummary
     readonly threadId?: string;
     /** 코디네이터의 채널 세션이면 그 채널(10c-5, 하루치 채널 세션이면 날짜도). 「최근 세션」과 DM 은 이 세션을 뺀다 */
     readonly channel?: { readonly key: string; readonly day?: string };
-    /**
-     * 호출한 사람과 그 배포의 DM 세션이면 `true`(2026-11-08, `dm.ts`). 사이드바의 DM 줄이 이 세션으로 간다. 소유자는 남의 DM 도 보므로, 그 DM 을 연
-     * 사람이 호출할 때만 단다
-     */
-    readonly dm?: true;
-    /** DM 스레드면 그 스레드가 선 DM 세션 · 제목 · 연 답의 차례(2026-11-08, `dm-threads.ts`) */
-    readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
     /** 세션이 실행된 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
     readonly environment?: SessionEnvironment;
+    /**
+     * 다른 사람이 만든 프로젝트의 세션이라 보기만 하면 `true`(2026-11-18, `project-control.ts`). 화면은 입력칸과 승인 단추 대신 「보기만 할 수 있어요」를
+     * 세운다. 세션 하나의 요약(`sessionSummary`)에만 싣는다
+     */
+    readonly viewOnly?: true;
     readonly pinned: boolean;
     readonly archived: boolean;
 }
@@ -81,8 +80,6 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
         ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
         ...(record.header.channel === undefined ? {} : { channel: record.header.channel }),
-        ...(record.header.dm === true && record.openedBy !== undefined && record.openedBy === personOf(config)?.userId ? { dm: true } : {}),
-        ...(record.header.dmThread === undefined ? {} : { dmThread: record.header.dmThread }),
         ...(record.agentVersion === undefined ? {} : { agentVersion: record.agentVersion }),
         pinned: record.pinned,
         archived: record.archived,
@@ -114,17 +111,41 @@ export const sessionSummary = async (id: string, config: KernelConfig): Promise<
         return undefined;
     }
 
-    const [summary, environment] = await Promise.all([summarize(config, record), sessionEnvironment(record, config)]);
+    const [summary, environment, controls] = await Promise.all([summarize(config, record), sessionEnvironment(record, config), controlsSession(id, config)]);
 
-    return environment === undefined ? summary : { ...summary, environment };
+    return { ...summary, ...(environment === undefined ? {} : { environment }), ...(controls ? {} : { viewOnly: true }) };
 };
 
-export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean> =>
-    title.trim() !== "" && (await visibleRecord(id, config)) !== undefined && (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
+/**
+ * 볼 수 있는 세션인데 다른 사람이 만든 프로젝트의 세션이면 `view-only` 다(2026-11-18, `project-control.ts`). 이름 바꾸기 · 보관 · 삭제는 만든 사람만 한다.
+ * 볼 수 없는 세션은 판정하지 않고 없는 것으로 둔다.
+ */
+const viewOnlyAt = async (id: string, config: KernelConfig): Promise<boolean> => !await controlsSession(id, config);
 
-export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig): Promise<boolean> =>
+export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean | "view-only"> =>
 {
-    const updated = (await visibleRecord(id, config)) !== undefined && (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
+    if (title.trim() === "" || (await visibleRecord(id, config)) === undefined)
+    {
+        return false;
+    }
+
+    return await viewOnlyAt(id, config) ? "view-only" : (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
+};
+
+/** 보관 · 고정을 바꾼다. 보관은 만든 사람만 하고(`view-only`), 고정은 보는 사람 누구나 한다 */
+export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig): Promise<boolean | "view-only"> =>
+{
+    if ((await visibleRecord(id, config)) === undefined)
+    {
+        return false;
+    }
+
+    if (flags.archived !== undefined && await viewOnlyAt(id, config))
+    {
+        return "view-only";
+    }
+
+    const updated = (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
 
     if (updated && flags.archived === true)
     {
@@ -135,13 +156,18 @@ export const setSessionFlags = async (id: string, flags: { readonly archived?: b
 };
 
 /** 세션을 삭제한다. 실행되는 턴이 있으면 멈추고, DB 의 세션과 이벤트와 임시 작업 폴더를 삭제한다 */
-export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean> =>
+export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean | "view-only"> =>
 {
     const record = await visibleRecord(id, config);
 
     if (record === undefined)
     {
         return false;
+    }
+
+    if (await viewOnlyAt(id, config))
+    {
+        return "view-only";
     }
 
     const running = live().get(id);

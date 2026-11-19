@@ -97,7 +97,7 @@ const linkedExtension = async (person: string): Promise<string> =>
 
 describe("사람의 브라우저 도구", () =>
 {
-    it("DM 의 턴에서 확장이 이어져 있으면 browser.open 은 그 사람의 확장에 명령을 내고, 처음 가는 호스트는 허락받은 호출만 열며 그 호스트를 기억한다", async () =>
+    it("DM 의 턴에서 확장이 이어져 있으면 browser.open 은 그 사람의 확장에 명령을 내고, 처음 가는 호스트는 열지 않고 기억한 호스트만 연다", async () =>
     {
         const person = crypto.randomUUID();
         const token = await linkedExtension(person);
@@ -106,12 +106,13 @@ describe("사람의 브라우저 도구", () =>
         const open = toolNamed(tools, "browser.open");
         const caller: ToolCaller = { sessionId: await sessionWith(person, { dm: true, said: said(person) }), instanceId: crypto.randomUUID() };
 
-        expect(await open.widens({ url: "https://mail.example.com/" }, caller, me)).toEqual({ widening: { place: "browser-site", name: "mail.example.com" }, refusal: expect.any(String) });
         expect(await open.call({ url: "https://mail.example.com/" }, caller, me)).toEqual({ ok: false, message: "처음 가는 사이트는 사람의 허락이 있어야 열 수 있어요." });
         expect(seen).toEqual([]);
-        expect(await open.call({ url: "https://mail.example.com/" }, { ...caller, approved: true }, me)).toEqual({ ok: true, data: { title: "받은편지함", url: "https://mail.example.com/", tabId: "t1" } });
+
+        await me.store.rememberBrowserHost(person, "mail.example.com", new Date().toISOString());
+
+        expect(await open.call({ url: "https://MAIL.example.com/" }, caller, me)).toEqual({ ok: true, data: { title: "받은편지함", url: "https://mail.example.com/", tabId: "t1" } });
         expect(seen).toEqual([{ kind: "open", input: { url: "https://mail.example.com/" } }]);
-        expect(await open.widens({ url: "https://MAIL.example.com/inbox" }, caller, me)).toBeUndefined();
         expect((await open.call({ url: "javascript:alert(1)" }, caller, me)).ok).toBe(false);
     });
 

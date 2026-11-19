@@ -155,11 +155,10 @@ export const paths = {
             case "agent":
                 return `/drive/agents/${enc(space.instanceId)}`;
             case "dm":
-                return paths.driveDm(space.instanceId);
+                // ⚠ DM 은 걷었다(2026-11-17). 지난 DM 공간은 저장소에만 남고 드라이브 화면이 없어 공용 공간으로 보낸다
+                return "/drive";
         }
     },
-    /** 들어온 사람과 그 배포의 DM 공간. 사람 번호는 주소에 싣지 않고 화면이 들어온 사람으로 채운다. 그래서 남의 DM 은 주소로 가리키지 못한다 */
-    driveDm: (instanceId: string): string => `/drive/agents/${enc(instanceId)}/dm`,
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
     /** 배포 하나의 화면 */
@@ -170,8 +169,6 @@ export const paths = {
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
     sessionApi: (id: string): string => `/api/sessions/${enc(id)}`,
-    sessionThreadsApi: (id: string): string => `/api/sessions/${enc(id)}/threads`,
-    sessionDoneApi: (id: string): string => `/api/sessions/${enc(id)}/done`,
     /** 세션의 이벤트가 흘러나오는 창구(SSE) */
     eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
@@ -188,14 +185,9 @@ export const paths = {
     filesApi: (id: string): string => `/api/sessions/${enc(id)}/files`,
     fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
-    /** 입력칸의 `@` 후보. 배포를 주면 그 배포와의 DM 에서 끄지 않은 앱만 싣는다(주지 않으면 하모니) */
-    mentionsApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/mentions" : `/api/mentions?instance=${enc(instanceId)}`),
-    /** 입력칸 「+」 메뉴의 커넥터 · 스킬(`GET`, 배포를 주지 않으면 하모니와의 DM)과 켜고 끄기(`PUT`) */
-    togglesApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/me/toggles" : `/api/me/toggles?instance=${enc(instanceId)}`),
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     /** 이 인스턴스로 새 세션을 여는 주소 */
-    sessionsAs: (instanceId: string): string => `/sessions?instance=${enc(instanceId)}`,
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
     /** 에이전트를 보관한다 */
@@ -230,14 +222,19 @@ export const paths = {
     environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
     /** 배포의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
-    /** 설치한 앱의 목록과 설치 */
+    /** 내가 추가한 앱의 목록 */
     appsApi: (): string => "/api/apps",
+    /** 플러그인 업로드(`POST` multipart: `file` · `granted`, 2026-11-18) */
+    pluginUploadsApi: (): string => "/api/plugin-uploads",
+    /** 커스텀 커넥터 추가(`POST { url, name? }`, 2026-11-18) */
+    customConnectorsApi: (): string => "/api/custom-connectors",
     /** 조직 앱의 목록(`GET`) · 만들기(`POST { name }`) */
     orgAppsApi: (): string => "/api/org-apps",
     /** 조직 앱 하나(`GET`) · 보관(`DELETE`) */
     orgAppApi: (id: string): string => `/api/org-apps/${enc(id)}`,
     /** 조직 앱에 커넥터 잇기(`POST { connector, values? }`) */
     orgAppConnectorApi: (id: string): string => `/api/org-apps/${enc(id)}/connector`,
+    orgAppAddedApi: (id: string): string => `/api/org-apps/${enc(id)}/added`,
     /** 조직의 모든 설치한 앱의 도구 권한 정책 */
     toolPermissionsApi: (): string => "/api/tool-permissions",
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
@@ -261,7 +258,6 @@ export const paths = {
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
-    appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
     /** 호출한 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
     /** 내 묶음(`GET`)과 ZIP 업로드(`POST`), 버전 써 보기 · 검사 · 내기 */
@@ -283,9 +279,9 @@ export const paths = {
     changesApi: (since: string): string => `/api/changes?since=${enc(since)}`,
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
-    appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,
+    appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
     /** 연결을 모아 본다. `me` 는 호출한 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 턴이 쓰는 연결이다 */
-    connectionsApi: (target: string): string => `/api/connections?for=${enc(target)}`,
+    connectionsApi: (): string => "/api/connections?for=me",
     /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 싣는 연결과 맺는 자리) */
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */

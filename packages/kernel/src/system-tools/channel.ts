@@ -25,8 +25,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *    채널만 읽고 찾는다(`audienceSeesChannel`): 채널의 스레드와 채널 세션은 그 채널과 공개 채널, DM 은 그 사람이 볼 수 있는 채널, 사람 없이
  *    실행되는 세션은 공개 채널이다. 범위 밖의 채널도 「찾지 못했다」로 답한다.
  * ⚠ **지금 세션의 청중보다 넓은 채널에는 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 턴은 공개 채널을 읽을 수는 있어도 거기에 스레드를 열거나
- *    말을 전하지 못한다(`widerThanAudience`, 도메인의 `channelWriteVerdict`). 읽을 수 있는 채널이라 「찾지 못했다」가 아니라 그 이유를 알린다.
- *    DM 의 턴은 DM 을 연 사람이 구성원인 채널이면 쓰기 전에 그 사람에게 묻고(`widensChannel`, 2026-11-06) 허락받은 호출(`approved`)만 쓴다.
+ *    말을 전하지 못한다(`widerThanAudience`, 도메인의 `channelWriteVerdict`). 읽을 수 있는 채널이라 「찾지 못했다」가 아니라 그 이유를 알린다. 사람에게 묻고 쓰던 DM 의 길은 걷었다(2026-11-17).
  * ⚠ 스레드를 여는 `thread.open` 은 제 파일(`./thread-open.ts`)에 있고, 이 파일의 채널 찾기와 쓰기 판정을 함께 쓴다.
  * ⚠ 이미 있는 스레드와 코디네이터 사이에서 말을 전하는 `thread.send` · `coordinator.send` 는 전하기 묶음(`./relay.ts`)에 있다.
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다. 설명은 모델이 읽는 글이라 평서체다.
@@ -101,7 +100,7 @@ export const coordinated = async (key: string, caller: ToolCaller, config: Kerne
     return info?.coordinator?.instanceId === caller.instanceId ? info : undefined;
 };
 
-/** 그 채널에 쓰는 것이 지금 세션의 청중 안인지, DM 을 연 사람에게 물을 자리인지, 거절할 자리인지. 세션을 찾지 못하면 거절한다 */
+/** 그 채널에 쓰는 것이 지금 세션의 청중 안인지. 세션을 찾지 못하면 거절한다 */
 const verdictOf = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<WriteVerdict> =>
 {
     const range = await rangeOfSession(caller.sessionId, config);
@@ -111,19 +110,11 @@ const verdictOf = async (info: ChannelInfo, caller: ToolCaller, config: KernelCo
 
 /**
  * 그 채널에 쓰는 것을 막는가(12b 의 쓰기 쪽). 스레드를 열고 말을 전하는 도구가 쓰기 전에 잰다. 비공개 채널의 턴이 공개 채널에
- * 쓰면 그 채널에서 들은 것이 더 많은 사람에게 옮겨진다. DM 의 턴은 DM 을 연 사람이 허락한 호출(`approved`)이면 막지 않는다(2026-11-06)
+ * 쓰면 그 채널에서 들은 것이 더 많은 사람에게 옮겨진다. 도메인의 「묻기」(`ask`)는 물을 길이 없어 거절과 같다(DM 과 함께 걷었다, 2026-11-17)
  */
-export const widerThanAudience = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<boolean> =>
-{
-    const verdict = await verdictOf(info, caller, config);
+export const widerThanAudience = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<boolean> => (await verdictOf(info, caller, config)) !== "covered";
 
-    return verdict === "wider" || (verdict === "ask" && caller.approved !== true);
-};
-
-/** 그 채널에 쓰기 전에 DM 을 연 사람에게 물어야 하는가. 쓰는 도구의 `widens` 가 호출한다 */
-export const widensChannel = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<boolean> => (await verdictOf(info, caller, config)) === "ask";
-
-/** 승인 카드에 보일 말의 앞부분 */
+/** 말의 앞부분 */
 export const preview = (text: string): string => clipped(text, 200);
 
 const PAGE = 20;
