@@ -11,13 +11,15 @@ import { channelPurpose, setChannelPurpose } from "./channel-purpose";
 import { kernelFor, type KernelConfig } from "./config";
 import { listSpaces, readDriveFile, writeDriveFile } from "./drive";
 import { changePlan, channelPlan } from "./plans";
-import { openProject, setProjectCoordinator } from "./projects";
+import { inviteToProject, openProject, removeFromProject, setProjectCoordinator } from "./projects";
+import { projectRules, setProjectRules } from "./project-rules";
+import { changeProjectTrigger, projectTriggers, projectTriggerSecret } from "./project-triggers";
 import { forgetSessions } from "./sessions";
 import { addTeamMember } from "./teams";
 import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { createEnvironment, defaultEnvironmentOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
-import { archiveAgent, createAgent, updateAgent } from "./instances";
+import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { harmonyOf } from "./harmony";
 import { controlsAgent } from "./project-control";
 import { projectOfDeployment } from "./runner";
@@ -123,6 +125,28 @@ describe("프로젝트의 나머지 손잡이", () =>
         expect(await changePlan(channel, { kind: "add", title: "경쟁사 조사" }, me)).toMatchObject({ kind: "saved", items: [{ title: "경쟁사 조사" }] });
         expect(await setProjectCoordinator(projectId, { type: "instance", instanceId: researcher }, me)).toBe("fixed");
         expect(await channelPurpose(channel, me)).toMatchObject({ purpose: "20대 캠퍼에게 알린다", editable: true });
+    });
+
+    it("프로젝트의 규칙 · 트리거 · 웹훅 비밀 · 에이전트 빼기는 만든 사람만 하고, 다른 조직원은 보기만 한다(view-only)", async () =>
+    {
+        const projectId = channel.kind === "project" ? channel.projectId : "";
+        const agent = await createAgent({ ...blankConfig("알림이"), triggers: [{ kind: "webhook", message: "새 주문을 정리해 줘" }] }, me);
+        const instanceId = (await hire(agent.id, { name: "알림이" }, me))?.id ?? "";
+
+        await inviteToProject(projectId, { type: "instance", instanceId }, me);
+
+        const triggerId = (await projectTriggers(projectId, me))?.triggers.find((row) => row.instanceId === instanceId)?.id ?? "";
+
+        expect(await projectRules(projectId, colleague)).toMatchObject({ editable: false });
+        expect(await setProjectRules(projectId, ["보고는 결론부터 쓴다"], colleague)).toEqual({ kind: "view-only" });
+        expect(await projectTriggers(projectId, colleague)).toMatchObject({ editable: false });
+        expect(await changeProjectTrigger(projectId, triggerId, { enabled: false }, colleague)).toEqual({ kind: "view-only" });
+        expect(await projectTriggerSecret(projectId, triggerId, { rotate: false }, colleague)).toBe("view-only");
+        expect(await removeFromProject(projectId, { type: "instance", instanceId }, colleague)).toBe("view-only");
+
+        expect(await setProjectRules(projectId, ["보고는 결론부터 쓴다"], me)).toMatchObject({ kind: "saved" });
+        expect(await changeProjectTrigger(projectId, triggerId, { enabled: false }, me)).toMatchObject({ kind: "saved", trigger: { enabled: false } });
+        expect(await removeFromProject(projectId, { type: "instance", instanceId }, me)).toMatchObject({ id: projectId });
     });
 
     it("프로젝트 공간에는 만든 사람만 쓰고 다른 조직원은 읽기만 한다", async () =>

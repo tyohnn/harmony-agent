@@ -165,9 +165,9 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
 
 /**
  * 따로 더한 에이전트를 프로젝트에서 뺀다(2026-11-18). 그 에이전트의 트리거 줄도 함께 빠진다. 없거나 볼 수 없는 프로젝트면 `undefined`(부재),
- * 고칠 수 없는 사람은 `not-member`, 코디네이터(하모니)는 빼지 못해 `coordinator` 다.
+ * 고칠 수 없는 사람은 `view-only`(만든 사람만 다룬다, 2026-11-18), 코디네이터(하모니)는 빼지 못해 `coordinator` 다.
  */
-export const removeFromProject = async (id: string, agent: AgentActor, config: KernelConfig): Promise<Project | "coordinator" | "not-member" | undefined> =>
+export const removeFromProject = async (id: string, agent: AgentActor, config: KernelConfig): Promise<Project | "coordinator" | "view-only" | undefined> =>
 {
     const project = await getProject(id, config);
 
@@ -183,7 +183,7 @@ export const removeFromProject = async (id: string, agent: AgentActor, config: K
 
     if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
     {
-        return "not-member";
+        return "view-only";
     }
 
     // ⚠ 그 에이전트의 앱 이벤트 줄은 DB 가 함께 지우므로, 지우기 전에 앱에서 구독을 뗀다
