@@ -190,4 +190,19 @@ describe("환경의 주인", () =>
         expect(JSON.stringify(seen)).not.toMatch(/api\.example\.com|api\.github\.com|MY_API_KEY|X-Token|growth|unrestricted/);
         expect(await computerView(deployment, colleague)).toMatchObject({ kind: "full", environment: { id: theirs, metadata: { team: "growth-비밀팀" } }, drift: "changed", changed: ["networking"] });
     });
+
+    it("두 사람: 남의 환경으로 뜬 컴퓨터를 내 환경으로 옮긴 뒤 보면 옛 설정을 받지 않는다", async () =>
+    {
+        const theirs = await made("동료의 환경", colleague, { config: { type: "cloud", networking: { type: "limited", allowed_hosts: ["internal.growth.example"] } } });
+        const mine = await made("내 환경", owner);
+        const deployment = await deploy("동료의 배포", colleague, theirs) ?? "";
+
+        expect(await setDeploymentEnvironment(deployment, mine, owner)).toMatchObject({ environmentId: mine });
+
+        const seen = await computerView(deployment, owner);
+
+        expect(seen).toMatchObject({ kind: "full", environment: { id: mine }, drift: "moved", changed: [], computer: { environmentId: theirs, status: "running" } });
+        expect(seen?.kind === "full" ? seen.computer?.spec : "없음").toBeUndefined();
+        expect(JSON.stringify(seen)).not.toMatch(/internal\.growth\.example/);
+    });
 });

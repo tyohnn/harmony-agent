@@ -24,6 +24,7 @@ import { wallTime } from "./labels";
  * ⚠ 지금 컴퓨터는 로컬이라 설정을 적어 두기만 하고 지키지 않는다. 그 사실은 환경 양식 맨 위 한 곳에서만 알리고 여기서는 되풀이하지 않는다.
  * ⚠ 다른 사람의 환경이면(`kind: "others"`, 2026-11-19) 창구가 이름과 옛 설정인지만 준다. 선택기 · 뜬 설정 · 바뀐 곳을 세우지 않고 「다른 사람의 환경」이라고만 적는다.
  *    선택기는 값이 내 목록에 없으면 기본 환경을 골라 배포의 환경을 바꾸려 하므로 세우지 않는다.
+ * ⚠ 남의 환경으로 뜬 컴퓨터를 내 환경으로 옮긴 뒤에는 창구가 뜬 설정을 싣지 않아(`computer.spec` 이 없다) 「실행된 설정」 줄을 세우지 않는다.
  */
 const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 떠요."; // ux-writing: 세션은 이 창의 메뉴 이름이다
 
@@ -123,9 +124,13 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
                             <span className="text-muted-foreground">컴퓨터 · </span>
                             {computer.status === "running" ? "실행 중" : "멈춤"} · {wallTime(computer.bootedAt)}에 띄운 설정
                         </p>
-                        <p aria-label="실행된 설정" className="text-muted-foreground">
-                            {networkLabel(computer.spec.config)} · 패키지 {packagesLabel(computer.spec.config.packages)} · {computerLabel(computer.spec.computer)}
-                        </p>
+                        {computer.spec === undefined
+                            ? null
+                            : (
+                                <p aria-label="실행된 설정" className="text-muted-foreground">
+                                    {networkLabel(computer.spec.config)} · 패키지 {packagesLabel(computer.spec.config.packages)} · {computerLabel(computer.spec.computer)}
+                                </p>
+                            )}
                     </>
                 )}
             {stale

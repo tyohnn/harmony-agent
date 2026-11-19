@@ -125,6 +125,9 @@ export const stopComputer = async (deploymentId: string, config: KernelConfig, n
     return config.store.saveComputer(config.tenantId, { ...existing, status: "stopped", updatedAt: now.toISOString() });
 };
 
+/** 화면에 싣는 컴퓨터. 뜬 설정(`spec`)은 그 설정을 띄운 환경이 보는 사람의 것일 때만 싣는다 */
+export type ComputerSeen = Omit<Computer, "spec"> & { readonly spec?: EnvironmentSpec };
+
 /**
  * 고용한 에이전트 화면이 보이는 컴퓨터(`full`): 고용한 에이전트가 지금 가리키는 환경, 컴퓨터가 뜬 설정, 그 둘이 맞는지와 바뀐 자리. 환경의 주인에게만 준다.
  * 다른 사람의 환경이면(`others`) 환경의 이름과 옛 설정인지만 준다(보안 리뷰 2026-11-19).
@@ -133,7 +136,7 @@ export type ComputerView =
     | {
         readonly kind: "full";
         readonly environment: Environment;
-        readonly computer?: Computer;
+        readonly computer?: ComputerSeen;
         /** 컴퓨터가 없으면 `none` 이다 */
         readonly drift: ComputerDrift | "none";
         readonly changed: ReadonlyArray<SpecPart>;
@@ -145,6 +148,8 @@ export type ComputerView =
  *
  * ⚠ **환경은 사람의 것이라 설정 · 컴퓨터 · 메타데이터 · 비밀의 이름은 주인에게만 싣는다.** 배포를 볼 수 있는 다른 사람은 이름과 옛 설정인지만 받는다.
  *    환경이 적히지 않은 배포의 기본 설정(`NO_ENVIRONMENT`)은 주인도 비밀도 없어 모두에게 그대로 보인다.
+ * ⚠ **컴퓨터가 뜬 설정은 그 설정을 띄운 환경의 사본이다.** 남의 환경으로 뜬 컴퓨터를 내 환경으로 옮겨도 뜬 설정과 바뀐 자리는 싣지 않는다(보안 리뷰 2026-11-19).
+ *    옮겨 갔다는 것(`moved`)과 뜬 때 · 상태만 준다.
  */
 export const computerView = async (deploymentId: string, config: KernelConfig): Promise<ComputerView | undefined> =>
 {
@@ -163,7 +168,30 @@ export const computerView = async (deploymentId: string, config: KernelConfig): 
         return { kind: "others", environment: { name: environment.name }, drift };
     }
 
-    return computer === undefined
-        ? { kind: "full", environment, drift, changed: [] }
-        : { kind: "full", environment, computer, drift, changed: driftedParts(computer.spec, specOf(environment)) };
+    if (computer === undefined)
+    {
+        return { kind: "full", environment, drift, changed: [] };
+    }
+
+    if (!await bootedFromMine(computer, environment, config))
+    {
+        const { spec: _hidden, ...rest } = computer;
+
+        return { kind: "full", environment, computer: rest, drift, changed: [] };
+    }
+
+    return { kind: "full", environment, computer, drift, changed: driftedParts(computer.spec, specOf(environment)) };
+};
+
+/** 컴퓨터가 뜬 설정을 보는 사람에게 보여도 되는가. 기본 설정 · 지금 환경(주인을 이미 쟀다) · 보는 사람의 환경으로 뜬 것만이다. 지운 환경은 주인을 몰라 감춘다 */
+const bootedFromMine = async (computer: Computer, environment: Environment, config: KernelConfig): Promise<boolean> =>
+{
+    if (computer.environmentId === "" || computer.environmentId === NO_ENVIRONMENT || computer.environmentId === environment.id)
+    {
+        return true;
+    }
+
+    const booted = await config.store.getEnvironment(config.tenantId, computer.environmentId);
+
+    return booted !== undefined && ownsEnvironment(personOf(config), booted);
 };

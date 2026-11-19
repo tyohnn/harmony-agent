@@ -100,7 +100,8 @@ const FullComputerView = Schema.Struct({
         host: Schema.Literal("local"),
         location: Schema.String,
         status: Schema.Literals(["running", "stopped"]),
-        spec: Spec,
+        /** 뜬 설정. 그 설정을 띄운 환경이 내 것일 때만 온다(남의 환경으로 뜬 컴퓨터를 내 환경으로 옮긴 뒤에는 없다, 2026-11-19) */
+        spec: Schema.optionalKey(Spec),
         bootedAt: Schema.String,
         updatedAt: Schema.String,
     })),
