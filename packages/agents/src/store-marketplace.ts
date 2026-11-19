@@ -82,9 +82,9 @@ export interface MarketplaceStore
     /** 리뷰 초안을 적는다. 다시 적으면 받은 칸으로 바꾼다. 없는 버전이면 `undefined` 다 */
     saveReviewDraft(draft: NewReviewDraft): Promise<ReviewDraft | undefined>;
     /**
-     * 버전을 써 보기로 설치한 조직과 그 앱 번호. ⚠ 조직을 가리지 않는 읽기다. 개발자가 최신 버전을 삭제할 때 그 버전의 써 보기 설치를 걷는 길만 쓴다
+     * 버전을 써 보기로 추가한 (조직, 사람)과 그 앱 번호(2026-11-18 부터 사람마다다). ⚠ 조직을 가리지 않는 읽기다. 개발자가 최신 버전을 삭제할 때 그 버전의 써 보기 설치를 걷는 길만 쓴다
      */
-    listVersionInstallations(versionId: string): Promise<ReadonlyArray<{ readonly tenantId: string; readonly appId: string }>>;
+    listVersionInstallations(versionId: string): Promise<ReadonlyArray<{ readonly tenantId: string; readonly userId: string; readonly appId: string }>>;
 
     /** 제출을 적는다(7c-3). 번호마다 한 줄이고 버전 하나에 하나다. 다시 적으면 만든 때는 두고 받은 칸으로 바꾼다 */
     saveSubmission(submission: NewAppSubmission): Promise<AppSubmission>;
@@ -104,7 +104,7 @@ export interface MarketplaceStore
     listingOfBundle(bundleId: string): Promise<AppListing | undefined>;
     /** 게시된 목록. 처음 게시한 턴이다 */
     listListings(): Promise<ReadonlyArray<AppListing>>;
-    /** 그 목록으로 설치한 조직의 수 */
+    /** 그 목록으로 앱을 추가한 줄의 수. 2026-11-18 부터 (조직, 사람)마다 한 줄이라 사람의 수다 */
     countListingInstalls(listingId: string): Promise<number>;
 
     /**

@@ -28,7 +28,7 @@ export interface RunError
 export type PausedReason = { readonly type: "manual" } | { readonly type: "error"; readonly error: RunError };
 
 /**
- * 실행한 것. DB 의 `os.deployment_run.trigger` 검사와 짝이다(`supabase/migrations/20261118006000_deployment_run_trigger_kinds.sql` 의
+ * 실행한 것. DB 의 `os.deployment_run.trigger` 검사와 짝이다(`supabase/migrations/20261119006000_deployment_run_trigger_kinds.sql` 의
  * `deployment_run_trigger_check`). 한쪽을 고치면 다른 쪽도 고친다. 앱 실행(`app`)은 늘 `source` 를 든다.
  */
 export const RUN_TRIGGERS = ["manual", "app"] as const;
@@ -67,7 +67,7 @@ export type StoredRun = Omit<DeploymentRun, "trigger"> & { readonly trigger: Run
 
 /**
  * 옛 실행 기록을 지금의 모양으로 읽는다. 앱이 보낸 웹훅 실행(`source` 가 있다)은 앱 실행이고, 배포된 에이전트의 스케줄러 · 들어오는 웹훅이 실행한 것은
- * 갈 자리가 없어 버린다(그 일은 프로젝트의 트리거가 맡고 그 실행은 `project_trigger_run` 에 남는다). DB 의 마이그레이션 20261118006000 과 같은 규칙이다.
+ * 갈 자리가 없어 버린다(그 일은 프로젝트의 트리거가 맡고 그 실행은 `project_trigger_run` 에 남는다). DB 의 마이그레이션 20261119006000 과 같은 규칙이다.
  */
 export const storedRun = (row: StoredRun): DeploymentRun | undefined =>
 {

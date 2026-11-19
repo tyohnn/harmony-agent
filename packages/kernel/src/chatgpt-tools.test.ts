@@ -3,17 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { memoryStore } from "@os-playground/agents";
-import { ORG_HOLDER } from "@os-playground/apps";
+import { personHolder } from "@os-playground/apps";
 import { decodeRecording, type AppContext, type RecordingEntry } from "@os-playground/session";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appConnection, finishAppConnect, startAppConnect } from "./app-auth/connect";
-import { settleChallenge } from "./app-auth/challenge";
 import { sessionConnection } from "./app-auth/connections";
 import type { SessionFile } from "./app-files";
 import { appTurn, toolChallenge, widgetImages, withAppContext } from "./app-turn";
 import { installApp } from "./apps";
-import { findRoot, localConfig, type KernelConfig } from "./config";
+import { findRoot, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import type { RunContext } from "./run";
 import { sessionInLedger } from "./testing/fixtures";
 import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "./testing/oauth-app";
@@ -24,6 +23,7 @@ import { callWidgetTool } from "./widget-calls";
  * 화면이 호출한 도구의 힌트, 모델의 맥락에서 빼는 도구, 화면 상태의 그림. 앱 서버는 시험 앱 서버의 섞인 인증 모드(`testing/mixed-tools.ts`)다.
  */
 const TEST_KEY = Buffer.alloc(32, 9).toString("base64");
+const MINE = personHolder(LOCAL_USER.id);
 const saved = { key: process.env.KERNEL_VAULT_KEY, publicUrl: process.env.OS_PUBLIC_URL };
 let root = "";
 let config: KernelConfig;
@@ -39,10 +39,10 @@ const start = async (options: Partial<OAuthAppOptions> = {}): Promise<OAuthApp> 
     return server;
 };
 
-/** 사람의 브라우저 대신 인가 주소를 호출하고 넘겨받은 콜백을 커널에 준다. 조직 공개 줄을 맺는다(로컬 조직의 소유자가 호출한다) */
+/** 사람의 브라우저 대신 인가 주소를 호출하고 넘겨받은 콜백을 커널에 준다. 호출한 사람(로컬 조직의 소유자)의 줄을 맺는다 */
 const connect = async (appId = "mixed-app"): Promise<URLSearchParams> =>
 {
-    const started = await startAppConnect(appId, { holder: ORG_HOLDER }, config);
+    const started = await startAppConnect(appId, {}, config);
 
     if (!started.ok)
     {
@@ -90,7 +90,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
     {
         const app = await start();
 
-        expect(await appConnection({ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }, ORG_HOLDER, config)).toMatchObject({ state: "not-connected", protected: true });
+        expect(await appConnection({ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }, MINE, config)).toMatchObject({ state: "not-connected", protected: true });
 
         const asked = await connect();
 
@@ -112,7 +112,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
 
         await connect();
 
-        expect(await appConnection({ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }, ORG_HOLDER, config)).toMatchObject({ state: "connected", protected: true, account: { id: "u1", label: "김하나" } });
+        expect(await appConnection({ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }, MINE, config)).toMatchObject({ state: "connected", protected: true, account: { id: "u1", label: "김하나" } });
     });
 
     it("연결하지 않은 앱의 oauth2 도구를 화면이 호출하면 서버에 보내지 않고 연결부터 청하고, noauth 를 함께 적은 도구는 연결 없이 호출한다", async () =>
@@ -129,7 +129,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         await start();
 
         expect(await callWidgetTool("mixed-app", "read_conversation", {}, {}, config)).toEqual({ ok: false, reason: "auth-required" });
-        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toBeUndefined();
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", MINE)).toBeUndefined();
     });
 
     it("도구 하나가 범위가 모자라면 그 도구만 막히고 같은 연결의 다른 도구는 그대로 호출된다", async () =>
@@ -140,7 +140,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
 
         expect(await callWidgetTool("mixed-app", "add_card", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
         expect(reached(app)).not.toContain("add_card");
-        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "connected", missingScope: "cards.write" });
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", MINE)).toMatchObject({ status: "connected", missingScope: "cards.write" });
         expect(await callWidgetTool("mixed-app", "read_conversation", {}, {}, config)).toMatchObject({ ok: true });
         expect(await callWidgetTool("mixed-app", "whoami", {}, {}, config)).toMatchObject({ ok: true });
 
@@ -157,7 +157,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         await connect();
 
         expect(await callWidgetTool("mixed-app", "export_cards", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
-        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "connected", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", MINE)).toMatchObject({ status: "connected", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
 
         const reachedBefore = reached(app).length;
 
@@ -184,20 +184,9 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         const asked = await connect();
 
         expect(asked.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["cards.read", "cards.write"]));
-        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).not.toHaveProperty("blockedTools");
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", MINE)).not.toHaveProperty("blockedTools");
         expect(await callWidgetTool("mixed-app", "export_cards", {}, {}, config)).toMatchObject({ ok: true });
         expect(await callWidgetTool("mixed-app", "add_card", {}, {}, config)).toMatchObject({ ok: true });
-    });
-
-    it("배포의 에이전트 계정 줄은 범위가 모자라다는 답을 받아도 적지 않는다(그 권한은 앱이 제 화면에서 정한다)", async () =>
-    {
-        const agentRow = { appId: "mixed-app", holder: "agent:d1", kind: "agent" as const, status: "connected" as const, scope: "cards.read", resource: "http://127.0.0.1/mcp", sealed: "v1.a.b.c" };
-        const saved = await config.store.saveAppCredential(config.tenantId, { ...agentRow, now: "2026-11-06T00:00:00.000Z" });
-        const scoped: KernelConfig = { ...config, credentialHolder: ORG_HOLDER, credentialActor: "d1" };
-        const app = { id: "mixed-app", name: "섞인 앱", server: { url: "http://127.0.0.1/mcp" }, permissions: [] };
-
-        expect(await settleChallenge(app, scoped, { error: "insufficient_scope", scope: "cards.write" }, true, "export_cards")).toBe("insufficient-scope");
-        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", "agent:d1")).toEqual(saved);
     });
 
     it("토큰이 무효면 지금처럼 연결 전체가 다시 연결이다", async () =>
@@ -208,7 +197,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         app.revokeAll();
 
         expect(await callWidgetTool("mixed-app", "read_conversation", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
-        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "needs-reconnect", reason: "revoked" });
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", MINE)).toMatchObject({ status: "needs-reconnect", reason: "revoked" });
         expect(await callWidgetTool("mixed-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
     });
 
@@ -332,7 +321,7 @@ describe("실물 녹화 · 모델이 호출한 앱 도구의 오류 결과에 �
 
         await vi.waitFor(async () =>
         {
-            expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "connected", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
+            expect(await config.store.getAppCredential(config.tenantId, "mixed-app", MINE)).toMatchObject({ status: "connected", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
         });
 
         const next = await appTurn([{ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }], "s2", context(), config);

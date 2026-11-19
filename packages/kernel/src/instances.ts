@@ -9,6 +9,7 @@ import { ensureTenant, type KernelConfig } from "./config";
 import { driveFileHistory, listSpace, readDriveFile, type DriveCaller } from "./drive";
 import { chooseEnvironment } from "./environments";
 import { moveOldMemory } from "./memory-move";
+import { controlsAgent } from "./project-control";
 import { plantsOnServer, seedFolder } from "./workspace";
 import { loggedAs } from "./failure";
 
@@ -61,9 +62,10 @@ export const createAgent = async (draft: AgentConfig, config: KernelConfig, now:
 };
 
 /**
- * 에이전트 정의를 고친다. 보관한 에이전트 정의는 `archived`, 운영이 관리하는 에이전트 정의는 `managed`, 관리 표시를 붙이려 하면 `forged` 로 거절한다(도메인의 `definitionChange`)
+ * 정의를 고친다. 보관한 정의는 `archived`, 운영이 관리하는 정의는 `managed`, 관리 표시를 붙이려 하면 `forged` 로 거절한다(도메인의 `definitionChange`).
+ * 다른 사람이 만든 프로젝트의 코디네이터가 쓰는 정의는 `view-only` 다(`controlsAgent`, 보안 리뷰 2026-11-18).
  */
-export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | "archived" | "managed" | "forged" | undefined> =>
+export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | "archived" | "managed" | "forged" | "view-only" | undefined> =>
 {
     const current = await config.store.getAgent(config.tenantId, id);
 
@@ -77,19 +79,32 @@ export const updateAgent = async (id: string, draft: AgentConfig, expectedVersio
         return "archived";
     }
 
+    if (!await controlsAgent(id, config))
+    {
+        return "view-only";
+    }
+
     const change = definitionChange(current.config, draft);
 
     return change === "allowed" ? config.store.updateAgent(config.tenantId, id, draft, now.toISOString(), expectedVersion) : change;
 };
 
-/** 에이전트 정의를 보관한다. 없는 에이전트 정의면 `undefined` 고, 이미 보관한 에이전트 정의는 그대로 돌려준다. 운영이 관리하는 에이전트 정의(하모니)는 `managed` 로 거절한다 */
-export const archiveAgent = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Agent | "managed" | undefined> =>
+/**
+ * 정의를 보관한다. 없는 정의면 `undefined` 고, 이미 보관한 정의는 그대로 돌려준다. 운영이 관리하는 정의(하모니)는 `managed` 로, 다른 사람이 만든
+ * 프로젝트의 코디네이터가 쓰는 정의는 `view-only` 로 거절한다(`controlsAgent`, 보관하면 그 프로젝트가 멈춘다)
+ */
+export const archiveAgent = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Agent | "managed" | "view-only" | undefined> =>
 {
     const current = await config.store.getAgent(config.tenantId, id);
 
     if (current !== undefined && isManaged(current.config))
     {
         return "managed";
+    }
+
+    if (current !== undefined && !current.archived && !await controlsAgent(id, config))
+    {
+        return "view-only";
     }
 
     return config.store.archiveAgent(config.tenantId, id, now.toISOString());

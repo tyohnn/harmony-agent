@@ -10,6 +10,8 @@ const id = (): string => crypto.randomUUID();
 
 const at = (minute: number): string => new Date(Date.UTC(2026, 10, 5, 9, minute)).toISOString();
 
+const person = async (store: Store, tenantId: string): Promise<string> => (await store.ensureMember(tenantId, { userId: id(), role: "member", name: "지수" })).userId;
+
 const hireOne = async (store: Store, tenantId: string, name: string): Promise<string> =>
 {
     const agent = await store.createAgent(tenantId, { id: id(), config: blankConfig(name), now: at(0) });
@@ -23,44 +25,62 @@ const hireOne = async (store: Store, tenantId: string, name: string): Promise<st
 
 export const appAccessContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("앱의 동의는 조직과 앱 하나에 하나이고, 다시 적으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다", async () =>
+    it("앱 동의는 (조직, 사람, 앱)마다 하나이고, 다시 적으면 처음 동의한 때는 두고 권한과 고친 때를 바꾸며, 다른 사람의 동의와 섞이지 않는다", async () =>
     {
         const store = await ready();
-        const first = await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], now: at(1) });
+        const [mine, theirs] = [await person(store, A), await person(store, A)];
+        const first = await store.saveAppGrant(A, { userId: mine, appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], now: at(1) });
 
-        expect(first).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], shareConversations: false, grantedAt: at(1), updatedAt: at(1) });
+        expect(first).toEqual({ tenantId: A, userId: mine, appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], shareConversations: false, grantedAt: at(1), updatedAt: at(1) });
 
-        const narrowed = await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["memory.read"], now: at(2) });
+        const narrowed = await store.saveAppGrant(A, { userId: mine, appId: "sample-todo", permissions: ["memory.read"], now: at(2) });
 
-        expect(narrowed).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read"], shareConversations: false, grantedAt: at(1), updatedAt: at(2) });
-        expect(await store.getAppGrant(A, "sample-todo")).toEqual(narrowed);
-        expect(await store.saveAppGrant(A, { appId: "other-app", permissions: [], now: at(3) })).toMatchObject({ permissions: [] });
-        expect((await store.listAppGrants(A)).map((grant) => grant.appId)).toEqual(["other-app", "sample-todo"]);
+        expect(narrowed).toEqual({ tenantId: A, userId: mine, appId: "sample-todo", permissions: ["memory.read"], shareConversations: false, grantedAt: at(1), updatedAt: at(2) });
+        expect(await store.getAppGrant(A, mine, "sample-todo")).toEqual(narrowed);
+        expect(await store.saveAppGrant(A, { userId: mine, appId: "other-app", permissions: [], now: at(3) })).toMatchObject({ permissions: [] });
+        expect((await store.listAppGrants(A, mine)).map((grant) => grant.appId)).toEqual(["other-app", "sample-todo"]);
+
+        // 다른 사람: 내 동의는 그 사람의 것이 아니고, 그 사람의 동의를 적고 지워도 내 줄은 그대로다
+        expect(await store.getAppGrant(A, theirs, "sample-todo")).toBeUndefined();
+        expect(await store.listAppGrants(A, theirs)).toEqual([]);
+        await store.saveAppGrant(A, { userId: theirs, appId: "sample-todo", permissions: ["notify"], now: at(4) });
+        expect(await store.deleteAppGrant(A, theirs, "sample-todo")).toBe(true);
+        expect(await store.getAppGrant(A, mine, "sample-todo")).toEqual(narrowed);
+    });
+
+    it("앱 동의는 그 조직의 사람만 적는다", async () =>
+    {
+        const store = await ready();
+
+        await expect(store.saveAppGrant(A, { userId: id(), appId: "sample-todo", permissions: ["notify"], now: at(1) })).rejects.toThrow();
+        await expect(store.saveAppGrant(A, { userId: await person(store, B), appId: "sample-todo", permissions: ["notify"], now: at(1) })).rejects.toThrow();
     });
 
     it("대화 공유는 처음 적는 동의면 꺼짐이고, 켠 뒤에 권한만 고치면 켠 채로 남으며, 끄면 꺼진다(7d-3)", async () =>
     {
         const store = await ready();
+        const mine = await person(store, A);
 
-        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: ["conversation.read"], now: at(1) })).toMatchObject({ shareConversations: false });
-        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: ["conversation.read"], shareConversations: true, now: at(2) })).toMatchObject({ shareConversations: true });
-        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: [], now: at(3) })).toMatchObject({ shareConversations: true, permissions: [] });
-        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: [], shareConversations: false, now: at(4) })).toMatchObject({ shareConversations: false });
-        expect(await store.getAppGrant(A, "share-app")).toMatchObject({ shareConversations: false });
+        expect(await store.saveAppGrant(A, { userId: mine, appId: "share-app", permissions: ["conversation.read"], now: at(1) })).toMatchObject({ shareConversations: false });
+        expect(await store.saveAppGrant(A, { userId: mine, appId: "share-app", permissions: ["conversation.read"], shareConversations: true, now: at(2) })).toMatchObject({ shareConversations: true });
+        expect(await store.saveAppGrant(A, { userId: mine, appId: "share-app", permissions: [], now: at(3) })).toMatchObject({ shareConversations: true, permissions: [] });
+        expect(await store.saveAppGrant(A, { userId: mine, appId: "share-app", permissions: [], shareConversations: false, now: at(4) })).toMatchObject({ shareConversations: false });
+        expect(await store.getAppGrant(A, mine, "share-app")).toMatchObject({ shareConversations: false });
     });
 
-    it("앱의 동의를 삭제하면 다시 읽히지 않고, 다른 조직의 동의는 읽거나 삭제하지 못한다", async () =>
+    it("두 조직: AppLedgerStore.saveAppGrant · AppLedgerStore.getAppGrant · AppLedgerStore.listAppGrants · AppLedgerStore.deleteAppGrant 는 그 조직의 동의만 읽고 지우며, 삭제한 동의는 다시 읽히지 않는다", async () =>
     {
         const store = await ready();
+        const mine = await person(store, A);
 
-        await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["notify"], now: at(1) });
+        await store.saveAppGrant(A, { userId: mine, appId: "sample-todo", permissions: ["notify"], now: at(1) });
 
-        expect(await store.getAppGrant(B, "sample-todo")).toBeUndefined();
-        expect(await store.listAppGrants(B)).toEqual([]);
-        expect(await store.deleteAppGrant(B, "sample-todo")).toBe(false);
-        expect(await store.deleteAppGrant(A, "sample-todo")).toBe(true);
-        expect(await store.deleteAppGrant(A, "sample-todo")).toBe(false);
-        expect(await store.getAppGrant(A, "sample-todo")).toBeUndefined();
+        expect(await store.getAppGrant(B, mine, "sample-todo")).toBeUndefined();
+        expect(await store.listAppGrants(B, mine)).toEqual([]);
+        expect(await store.deleteAppGrant(B, mine, "sample-todo")).toBe(false);
+        expect(await store.deleteAppGrant(A, mine, "sample-todo")).toBe(true);
+        expect(await store.deleteAppGrant(A, mine, "sample-todo")).toBe(false);
+        expect(await store.getAppGrant(A, mine, "sample-todo")).toBeUndefined();
     });
 
     it("앱이 쓴 메모리와 드라이브의 버전은 앱을 쓴 이로 남기고, 메모리에는 앱을 호출한 세션도 함께 남긴다", async () =>

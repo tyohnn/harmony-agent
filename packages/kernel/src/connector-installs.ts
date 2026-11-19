@@ -1,5 +1,4 @@
 import {
-    canonicalResource,
     challengeUrl,
     connectionAppName,
     connectionsOf,
@@ -7,33 +6,27 @@ import {
     connectMethods,
     fillUrl,
     newConnectionId,
-    ORG_HOLDER,
     ownsConnector,
     platformSecretEnv,
     readConnectionLabel,
-    sealContext,
-    validHolder,
+    type ConnectMethod,
     type Connection,
     type Connector,
-    type CredentialHolder,
     type ConnectorScan,
     type Publisher,
 } from "@os-playground/apps";
-import { canConnectHolder } from "@os-playground/agents";
 
 import { installWithConsent } from "./app-consent";
-import { openVault, sealJson } from "./app-auth/credentials";
-import { rosterOf } from "./access";
-import { getApp } from "./apps";
-import { ensureTenant, type KernelConfig } from "./config";
+import { appOwnerOf, type KernelConfig } from "./config";
 import { connectorConnectionView, type ConnectorConnectionView } from "./connector-auth";
 import { challengeToken, ensureCatalog, myPublisher } from "./connectors";
+import { myInstallation, myInstallations } from "./installations";
 
 /**
- * 커넥터를 조직에 설치하는 쪽(7c-1). 스토어의 커넥터 탭 · 커넥터를 스킬 없는 앱으로 설치 · API 키를 금고에 봉인 · 운영 커넥터의 클라이언트 비밀 ·
+ * 커넥터를 조직에 설치하는 쪽(7c-1). 스토어의 커넥터 탭 · 커넥터를 스킬 없는 앱으로 설치 · 운영 커넥터의 클라이언트 비밀 ·
  * 설치한 앱의 연결 방식. 등록부(등록 · 스캔 · 도메인 확인)는 `connectors.ts` 다.
  *
- * ⚠ API 키는 금고에 `token` 종류로 봉인하고 커널 밖으로 내지 않는다. 화면 · 모델에 가는 것은 `Authorization` 값뿐이다(`bearerFor`).
+ * ⚠ 연결은 로그인 하나다(2026-11-18). API 키를 금고에 넣는 길(`saveAppKey`)은 걷었다. 옛 키의 줄은 `bearerFor` 가 「다시 연결」로 읽는다.
  */
 /** 스토어의 커넥터 한 줄. 이 조직에 설치했는지와, 호출한 사람의 커넥터인지 함께 싣는다 */
 export interface StoreConnector
@@ -44,12 +37,12 @@ export interface StoreConnector
     /** 이 조직에 그 커넥터로 설치한 연결들. 설치한 턴이다 */
     readonly connections: ReadonlyArray<Connection>;
     readonly mine: boolean;
-    readonly methods: ReadonlyArray<"oauth" | "api_key">;
+    readonly methods: ReadonlyArray<ConnectMethod>;
 }
 
 const storeRow = async (connector: Connector, config: KernelConfig, publisher: Publisher | undefined): Promise<StoreConnector> =>
 {
-    const [scan, installations] = await Promise.all([config.store.latestConnectorScan(connector.id), config.store.listAppInstallations(config.tenantId)]);
+    const [scan, installations] = await Promise.all([config.store.latestConnectorScan(connector.id), myInstallations(config)]);
     const connections = connectionsOf(installations, connector.id);
 
     return {
@@ -58,7 +51,7 @@ const storeRow = async (connector: Connector, config: KernelConfig, publisher: P
         installed: connections.length > 0,
         connections,
         mine: ownsConnector(connector, publisher?.id),
-        methods: connectMethods(connector.auth),
+        methods: connectMethods(connector.auth, scan?.auth),
     };
 };
 
@@ -166,7 +159,7 @@ type Target = { readonly ok: true; readonly appId: string; readonly label?: stri
 /** 설치할 앱 번호와 연결 이름. 연결 이름이 없으면 슬러그의 첫 연결이다 */
 const connectionTarget = async (connector: Connector, rawLabel: unknown, config: KernelConfig, draw?: () => string): Promise<Target> =>
 {
-    const installations = await config.store.listAppInstallations(config.tenantId);
+    const installations = await myInstallations(config);
     const taken = new Set(installations.map((row) => row.manifest.id));
     const atSlug = installations.find((row) => row.manifest.id === connector.slug);
     const fromConnector = atSlug?.source?.kind === "connector" && atSlug.source.connectorId === connector.id;
@@ -203,7 +196,7 @@ export type RenameResult = { readonly ok: true } | { readonly ok: false; readonl
 /** 커넥터로 세운 연결의 이름을 고친다. 앱 이름과 출처의 이름이 바뀌고 앱 번호는 그대로다 */
 export const renameConnection = async (appId: string, rawLabel: unknown, config: KernelConfig, now: Date = new Date()): Promise<RenameResult> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
     const source = installation?.source;
     const connector = source?.kind === "connector" ? await config.store.getConnector(source.connectorId) : undefined;
 
@@ -219,60 +212,16 @@ export const renameConnection = async (appId: string, rawLabel: unknown, config:
         return { ok: false, reason: read.reason, status: 400 };
     }
 
-    await config.store.saveAppInstallation(config.tenantId, {
+    const owner = appOwnerOf(config);
+
+    if (owner === undefined)
+    {
+        return { ok: false, reason: "커넥터로 설치한 앱을 찾지 못했어요.", status: 404 };
+    }
+
+    await config.store.saveAppInstallation(config.tenantId, owner, {
         manifest: { ...installation.manifest, name: connectionAppName(connector.name, read.label) },
         source: { ...source, label: read.label },
-        now: now.toISOString(),
-    });
-
-    return { ok: true };
-};
-
-export type KeyResult = { readonly ok: true } | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 503 };
-
-/**
- * 설치한 앱에 API 키를 넣는다. 금고에 `token` 종류로 봉인하고, 자원은 지금 서버 주소다(주소가 바뀌면 키를 보내지 않는다).
- *
- * ⚠ 키는 화면에 다시 보이지 않는다. 바꾸려면 새 키를 넣고, 삭제하려면 「연결 끊기」를 누른다.
- * ⚠ 키도 OAuth 연결처럼 주인(`holder`) 하나의 줄이다. 비우면 조직 공개 줄이고, 그 주인의 연결을 맺을 수 있는 사람만 넣는다(`canConnectHolder`).
- */
-export const saveAppKey = async (appId: string, key: unknown, config: KernelConfig, now: Date = new Date(), holder: CredentialHolder = ORG_HOLDER): Promise<KeyResult> =>
-{
-    const app = await getApp(appId, config);
-
-    if (app === undefined)
-    {
-        return { ok: false, reason: "설치한 앱을 찾지 못했어요.", status: 404 };
-    }
-
-    const token = typeof key === "string" ? key.trim() : "";
-
-    if (token === "" || token.length > 4096 || /\s/.test(token))
-    {
-        return { ok: false, reason: "키를 공백 없이 붙여 넣어 주세요.", status: 400 };
-    }
-
-    if (!validHolder(holder) || !canConnectHolder(config.principal, holder, await rosterOf(config)))
-    {
-        return { ok: false, reason: "이 연결에 키를 넣을 수 없어요.", status: 403 };
-    }
-
-    const vault = openVault(config);
-    const resource = canonicalResource(app.server.url);
-
-    if (!vault.ok || resource === undefined)
-    {
-        return { ok: false, reason: "연결 정보를 저장할 수 없어요.", status: 503 };
-    }
-
-    await ensureTenant(config);
-    await config.store.saveAppCredential(config.tenantId, {
-        appId,
-        holder,
-        kind: "token",
-        status: "connected",
-        resource,
-        sealed: sealJson(vault.key, { token }, sealContext(config.tenantId, appId, "tokens", holder)),
         now: now.toISOString(),
     });
 
@@ -286,7 +235,7 @@ export const saveAppKey = async (appId: string, key: unknown, config: KernelConf
  */
 export const platformClientSecret = async (appId: string, config: KernelConfig, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
 
     if (installation?.source?.kind !== "connector")
     {
@@ -299,11 +248,16 @@ export const platformClientSecret = async (appId: string, config: KernelConfig, 
     return secret === undefined || secret === "" ? undefined : secret;
 };
 
-/** 설치한 앱의 연결 방식. 커넥터로 설치했으면 그 커넥터의 인증에서, 사설 앱은 OAuth 하나다 */
-export const appConnectMethods = async (appId: string, config: KernelConfig): Promise<ReadonlyArray<"oauth" | "api_key">> =>
+/**
+ * 설치한 앱의 연결 방식. 커넥터로 설치했으면 그 커넥터의 인증과 마지막 스캔에서, 그 밖의 앱은 로그인 하나다. `declared` 는 등록부가 로그인으로 잇는다고 적은
+ * 커넥터(운영 카탈로그)인가이고, 그런 앱은 두드리지 않고 지켜지는 것으로 본다(`appConnection`).
+ */
+export const appConnectMethods = async (appId: string, config: KernelConfig): Promise<{ readonly methods: ReadonlyArray<ConnectMethod>; readonly declared: boolean }> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
     const connector = installation?.source?.kind === "connector" ? await config.store.getConnector(installation.source.connectorId) : undefined;
 
-    return connector === undefined ? ["oauth"] : connectMethods(connector.auth);
+    const scan = connector === undefined ? undefined : await config.store.latestConnectorScan(connector.id);
+
+    return connector === undefined ? { methods: ["oauth"], declared: false } : { methods: connectMethods(connector.auth, scan?.auth), declared: connector.auth.type === "oauth" };
 };

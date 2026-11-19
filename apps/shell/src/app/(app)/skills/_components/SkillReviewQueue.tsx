@@ -11,7 +11,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { decideListingAction } from "@/app/(app)/_lib/skillActions";
 import type { ReviewQueue } from "@/lib/skillsApi";
 
-import { Row, SkillTile } from "./SkillsScreen";
+import { Row, SkillTile } from "./SkillRows";
 
 /**
  * 심사 대기(2026-11-10). 조직이 스토어에 업로드한 독립 스킬을 심사자가 보고 게시하거나 거절한다. 심사자가 아니면 창구가 403 이라 아무것도 서지 않는다.

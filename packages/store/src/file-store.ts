@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, isTranscriptEntry, memoryStore, storedConfig, storedRun, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredRun, type Team } from "@os-playground/agents";
-import type { AppGrant } from "@os-playground/apps";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTranscriptEntry, memoryStore, storedConfig, storedRun, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredRun, type Team } from "@os-playground/agents";
+import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
 
@@ -15,7 +15,8 @@ import { Option, Schema } from "effect";
  *    다시 읽는다. 그래서 콘솔에서 낸 앱이 창의 스토어에 선다. 다만 두 서버가 같은 순간에 쓰면 나중에 쓴 상태가 이기고, 잠금(`lockAppCredential`)도
  *    프로세스 안에서만 지킨다. 개발용이다. 여럿이 함께 쓰려면 Postgres DB 를 쓴다.
  * ⚠ 읽지 못하는 상태 파일은 빈 DB 로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
- * ⚠ 지난 모양의 DB 는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포된 에이전트에는 상태가 없어서 활성으로 보고, 7d-3 전의 동의는 대화 공유를 꺼짐으로 본다.
+ * ⚠ 지난 모양의 DB 는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포된 에이전트에는 상태가 없어서 활성으로 보고, 7d-3 전의 동의는 대화 공유를 꺼짐으로 보며,
+ *    2026-11-18 전의 커넥터의 API 키 인증은 로그인으로 보고 금고의 옛 API 키 줄은 걷는다(`readConnectorAuth` · `withoutRetiredKeys`).
  *    2026-11-18 에 걷은 것(배포된 에이전트의 칸 `schedule` · `hookTarget`, 표 `hookSecrets` · `appSubscriptions`)은 읽을 때 버려 다음 저장부터 적히지 않는다.
  * ⚠ **코디네이터가 에이전트가 아닌 프로젝트 행은 채우지 않고 던진다.** 사람이 코디네이터이거나 코디네이터가 없는 프로젝트다(10단계 전 ·
  *    2026-11-06 전). 조용히 고치면 누가 그 채널을 맡는지를 DB 가 멋대로 정하게 된다
@@ -31,13 +32,15 @@ type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBo
 
 /**
  * 파일에 적힌 DB. 8단계 전의 배포된 에이전트에는 상태가 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
- * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 배포된 에이전트는 `instances` 에 있다
+ * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 배포된 에이전트는 `instances` 에 있고,
+ * 커넥터는 API 키 인증(`api_key` · `apiKey`)을 들 수 있다
  */
 type StoredInstance = Omit<AgentInstance, "status"> & Partial<Pick<AgentInstance, "status">> & { readonly schedule?: unknown; readonly hookTarget?: string };
 
-type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "runs"> & {
+type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "runs" | "connectors"> & {
     /** 2026-11-18 전의 실행 기록은 스케줄러 · 웹훅이 실행한 줄을 들 수 있다. 읽을 때 `storedRun` 으로 옮기거나 버린다 */
     runs?: Array<StoredRun>;
+    connectors?: Record<string, Omit<Connector, "auth"> & { auth?: unknown }>;
     teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;
     projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
     agentInstances?: Record<string, StoredInstance>;
@@ -48,7 +51,7 @@ type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFile
     appSubscriptions?: unknown;
     driveFiles?: Record<string, Record<string, StoredDriveFile>>;
     driveLog?: Record<string, Array<StoredFileVersion>>;
-    appGrants?: Record<string, Omit<AppGrant, "shareConversations"> & Partial<Pick<AppGrant, "shareConversations">>>;
+    appGrants?: Record<string, Omit<AppGrant, "shareConversations" | "userId"> & Partial<Pick<AppGrant, "shareConversations" | "userId">>>;
 };
 
 /**
@@ -138,14 +141,25 @@ export const fileStore = (dir: string): Store =>
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
         // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
         const teams = withSlugs(loaded.teams ?? {});
-        const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
+        // ⚠ 동의가 사람마다가 되기 전(2026-11-18)의 조직 하나의 줄(사람 칸이 없다)은 걷는다. Postgres 는 새 표(os.person_app_grant)에서 읽는다
+        const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).flatMap(([key, row]) => (row.userId === undefined ? [] : [[key, { ...row, userId: row.userId, shareConversations: row.shareConversations ?? false }]])));
+        // ⚠ API 키를 걷기 전(2026-11-18)의 커넥터는 키 인증을 든다. 로그인으로 읽고, 다음 쓰기에서 파일에 남는다
+        const connectors = Object.fromEntries(Object.entries(loaded.connectors ?? {}).map(([key, row]) => [key, { ...row, auth: readConnectorAuth(row.auth) }]));
+        // ⚠ 옛 API 키를 봉인한 금고의 줄(종류 token)은 2026-11-18 에 지웠다. 열 때 걷고, 다음 쓰기에서 파일에서도 사라진다
+        const appCredentials = withoutRetiredKeys(loaded.appCredentials ?? {});
+
+        // ⚠ 조직 앱 전(2026-11-16)에 적은 독립 스킬은 앱이 없다. 스킬마다 조직 앱 하나로 옮기고 끈 줄의 옛 이름을 바꾼다. 열 때마다 같고, 다음 쓰기에서 파일에 남는다
+        const moved = withOrgApps({ appInstallations: loaded.appInstallations ?? {}, orgSkills: loaded.orgSkills ?? {}, turnedOff: loaded.turnedOff ?? {} });
+        // ⚠ 앱과 연결이 사람마다가 되기 전(2026-11-18)의 조직 설치 줄과 사람 밖의 금고 줄은 걷는다. Postgres 는 마이그레이션(20261118003000)이 지운다
+        const personOnly = withoutOrgScoped({ appInstallations: moved.appInstallations, appCredentials });
+
         // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`). 다음 저장부터 걷은 모양으로 적힌다
         const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
         const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
-        // ⚠ 앱이 보낸 웹훅 실행은 앱 실행으로 읽고, 배포된 에이전트의 스케줄러 · 들어오는 웹훅 실행은 버린다(Postgres 의 20261118006000 과 같다)
+        // ⚠ 앱이 보낸 웹훅 실행은 앱 실행으로 읽고, 배포된 에이전트의 스케줄러 · 들어오는 웹훅 실행은 버린다(Postgres 의 20261119006000 과 같다)
         const runs = (loaded.runs ?? []).flatMap((row) => storedRun(row) ?? []);
 
-        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants, agents, versions, runs }, {
+        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants, connectors, agents, versions, runs, ...moved, ...personOnly }, {
             turnShelf: shelf,
             save: (state) =>
             {
