@@ -14,6 +14,7 @@ import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { wakeSessions } from "./session-wakes";
 import { RELAY_TOOLS } from "./system-tools/relay";
+import { threadOpen } from "./system-tools/thread-open";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { runDeployment, tick } from "./wake";
@@ -30,6 +31,9 @@ const ASK = "근거 자료가 더 필요해요";
 const SEND = "근거는 조사 결과를 보고 써 주세요";
 const MORNING = "오늘 할 일을 정리해 줘";
 const AGAIN = "다시 봐 줘";
+const PLAN = "가을 캠페인 준비해 줘";
+const BRIEF_AWAY = "지난 캠페인 카피를 정리해 줘";
+const BRIEF_ASKED = "가을 캠페인 카피 초안을 써 줘";
 
 let temp: TempRoot;
 let config: KernelConfig;
@@ -70,6 +74,9 @@ beforeAll(async () =>
         { prompt: ASK, result: "조사에게 물어볼게요." },
         { prompt: WAKE_TEXT, result: "끝난 스레드를 봤어요." },
         { prompt: MORNING, result: "정리했어요." },
+        { prompt: PLAN, result: "카피에게 맡길게요." },
+        { prompt: BRIEF_AWAY, result: "정리했어요." },
+        { prompt: BRIEF_ASKED, result: "초안을 썼어요." },
     ]);
     config = temp.config;
     schedule = systemKernel(config.tenantId, "schedule", config);
@@ -128,6 +135,37 @@ describe("사람이 없는 턴이 되는 길", () =>
         expect(await completeThread(rootId, config)).toMatchObject({ kind: "completed" });
         await vi.waitFor(async () => expect((await saidIn(lead)).some((event) => event.wake === true)).toBe(true));
         expect(await unattended(lead, WAKE_TEXT)).toBe(true);
+    });
+
+    it("사람이 없는 턴의 코디네이터가 thread.open 으로 맡긴 스레드의 첫 턴은 사람이 없는 턴이다", async () =>
+    {
+        const lead = await coordinatorSession();
+
+        await whenIdle(lead);
+        expect((await saidIn(lead)).at(-1)?.wake).toBe(true);
+
+        const opened = await threadOpen.call({ title: "지난 카피", brief: BRIEF_AWAY, member: "카피" }, { sessionId: lead, instanceId: cast.lead }, config);
+        const session = opened.ok ? String(opened.data.sessionId) : "";
+
+        expect(await unattended(session, BRIEF_AWAY)).toBe(true);
+        expect((await saidIn(session)).find((event) => event.text === BRIEF_AWAY)?.relay?.onBehalfOf).toBeUndefined();
+    });
+
+    it("사람이 코디네이터에게 부탁한 턴에서 thread.open 으로 맡긴 스레드의 첫 턴은 그 사람이 있는 턴이다 — 말은 코디네이터가 전한 말 그대로다", async () =>
+    {
+        const lead = await coordinatorSession();
+
+        await postToChannel(marketing, { text: PLAN }, config);
+        await whenIdle(lead);
+        expect(unattendedTurn((await saidIn(lead)).at(-1) ?? {})).toBe(false);
+
+        const opened = await threadOpen.call({ title: "가을 카피", brief: BRIEF_ASKED, member: "카피" }, { sessionId: lead, instanceId: cast.lead }, config);
+        const session = opened.ok ? String(opened.data.sessionId) : "";
+        const said = (await saidIn(session)).find((event) => event.text === BRIEF_ASKED);
+
+        expect(await unattended(session, BRIEF_ASKED)).toBe(false);
+        expect(said?.by).toBeUndefined();
+        expect(said?.relay).toMatchObject({ via: "thread.open", from: { instanceId: cast.lead }, onBehalfOf: { userId: config.principal.kind === "person" ? config.principal.userId : "" } });
     });
 
     it("앱이 청한 재실행 · 세션의 재실행(wake.schedule)으로 시작한 턴은 사람이 없는 턴이다", async () =>

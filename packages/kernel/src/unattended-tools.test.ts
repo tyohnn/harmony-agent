@@ -17,7 +17,7 @@ import { ME, realTurnBench, type Ran } from "./testing/real-turn-bench";
  * 실물 턴의 몸통을 가짜 SDK 로 실행한다(`testing/real-turn-bench.ts`). 어느 길이 사람이 없는 턴이 되는지는 `unattended-turns.test.ts` 가 잰다.
  */
 const bench = realTurnBench("kernel-unattended-tools-");
-const { quiet, run, hired, dmWith } = bench;
+const { asking, quiet, run, hired, dmWith } = bench;
 
 let me: KernelConfig;
 
@@ -100,5 +100,47 @@ describe("사람이 없는 턴의 도구 권한", () =>
         }
 
         await removeApp("notion", me);
+    });
+
+    describe("코디네이터가 thread.open 으로 맡긴 스레드의 첫 턴(2026-11-19)", () =>
+    {
+        const delegated = (onBehalfOf?: typeof ME) => ({
+            via: "thread.open" as const,
+            from: { instanceId: randomUUID(), name: "하모니" },
+            sessionId: randomUUID(),
+            threadId: randomUUID(),
+            origin: randomUUID(),
+            hops: 1,
+            ...(onBehalfOf === undefined ? {} : { onBehalfOf }),
+        });
+
+        it("사람이 시작한 코디네이터의 턴에서 맡긴 스레드는 배포된 에이전트 · 조직의 늘 묻기를 묻고, 맡긴 사람이 답한다", async () =>
+        {
+            const copy = await hired("맡은 카피");
+
+            await installApp({ id: "notion", name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, me);
+            await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }], me);
+            await me.store.updateAgentInstance(me.tenantId, copy, { toolPermissions: { builtin: { bash: "always_ask" } } }, new Date().toISOString());
+
+            const ran = await run(await dmWith(copy), { relay: delegated(ME) }, [preToolUse("Bash"), preToolUse("mcp__notion__create_page"), ...asking()], { decision: "allow", as: me });
+
+            expect(ran.options?.allowedTools ?? []).not.toContain("Bash");
+            expect(ran.options?.allowedTools ?? []).not.toContain("mcp__notion__create_page");
+            expect(asked(ran)).toHaveLength(2);
+            expect(ran.permissions).toEqual([expect.objectContaining({ behavior: "allow" })]);
+            await removeApp("notion", me);
+        });
+
+        it("트리거로 시작한 코디네이터의 턴에서 맡긴 스레드는 맡긴 사람이 없어 늘 묻기를 묻지 않고 허용한다", async () =>
+        {
+            const copy = await hired("밤에 맡은 카피");
+
+            await me.store.updateAgentInstance(me.tenantId, copy, { toolPermissions: { builtin: { bash: "always_ask" } } }, new Date().toISOString());
+
+            const ran = await run(await dmWith(copy), { relay: delegated() }, [preToolUse("Bash"), ...quiet()]);
+
+            expect(ran.options?.allowedTools).toContain("Bash");
+            expect(asked(ran)).toEqual([]);
+        });
     });
 });
