@@ -12,7 +12,7 @@ import {
     chooseEnvironment,
     createEnvironment,
     deleteEnvironment,
-    getEnvironment,
+    ownEnvironment,
     listEnvironments,
     openEnvironmentSecrets,
     seatSecrets,
@@ -91,9 +91,9 @@ describe("환경의 주인", () =>
         expect(theirList.map((row) => row.name).sort()).toEqual(["기본", "동료의 환경"].sort());
         expect(theirList.every((row) => row.createdBy === COLLEAGUE_USER.id)).toBe(true);
         expect(myList.map((row) => row.id)).not.toContain(theirs);
-        expect(await getEnvironment(theirs, owner)).toBeUndefined();
-        expect(await getEnvironment(mine, colleague)).toBeUndefined();
-        expect(await getEnvironment(theirs, colleague)).toMatchObject({ id: theirs, name: "동료의 환경" });
+        expect(await ownEnvironment(theirs, owner)).toBeUndefined();
+        expect(await ownEnvironment(mine, colleague)).toBeUndefined();
+        expect(await ownEnvironment(theirs, colleague)).toMatchObject({ id: theirs, name: "동료의 환경" });
     });
 
     it("두 사람: 배포를 만들거나 환경을 바꿀 때 남의 환경을 고르면 거절한다", async () =>
@@ -117,7 +117,7 @@ describe("환경의 주인", () =>
         expect(await updateEnvironment(theirs, draft("이름만", { secrets: { env_vars: [{ name: "MY_API_KEY", value: "소유자의 값" }], network: [] } }), owner)).toBeUndefined();
         expect(await archiveEnvironment(theirs, owner)).toBeUndefined();
         expect(await deleteEnvironment(theirs, owner)).toBeUndefined();
-        expect(await getEnvironment(theirs, colleague)).toMatchObject({ name: "동료의 환경", config: { networking: { type: "limited" } } });
+        expect(await ownEnvironment(theirs, colleague)).toMatchObject({ name: "동료의 환경", config: { networking: { type: "limited" } } });
         expect((await openEnvironmentSecrets(theirs, colleague))?.env).toEqual({ MY_API_KEY: SECRET });
         expect(await updateEnvironment(theirs, unrestricted, colleague)).toMatchObject({ kind: "saved", environment: { config: { networking: { type: "unrestricted" } } } });
     });

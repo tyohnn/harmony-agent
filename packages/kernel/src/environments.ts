@@ -100,8 +100,6 @@ export const listEnvironments = async (config: KernelConfig): Promise<ReadonlyAr
     return config.store.listEnvironments(config.tenantId, person.userId);
 };
 
-export const getEnvironment = ownEnvironment;
-
 /**
  * 배포가 가리키는 환경. 주인과 상관없이 그 배포에 적힌 환경이다(컴퓨터를 띄우고 턴의 규격을 읽는다). 적히지 않았으면(하모니) 기본 설정이다.
  * 턴이 도는 환경은 `environmentOfTurn` 이다.

@@ -45,7 +45,7 @@ export type { Compiler, CompileOutcome } from "./memory-compiler";
 export { resolveContest } from "./memory-contest";
 export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";
-export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, getEnvironment, listEnvironments, NO_ENVIRONMENT, openEnvironmentSecrets, ownEnvironment, personalDefaultEnvironment, secretContextOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
+export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, listEnvironments, NO_ENVIRONMENT, openEnvironmentSecrets, ownEnvironment, personalDefaultEnvironment, secretContextOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
 export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite, OpenedEnvironmentSecrets } from "./environments";
 export { computerView, installComputerHost, localComputers, startComputer, stopComputer } from "./computers";
 export type { ComputerHost, ComputerRequest, ComputerStartOptions, ComputerView } from "./computers";

@@ -51,7 +51,6 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
     readonly metadataIssues: MetadataFormIssues;
     readonly apps: ReadonlyArray<{ readonly id: string; readonly name: string }>;
     readonly hostingLocked: boolean;
-    /** 비밀 두 단락을 읽기만 한다. 이름 · 호스트는 보이고 값은 처음부터 보이지 않는다 */
     readonly onChange: FormChange;
 })
 {

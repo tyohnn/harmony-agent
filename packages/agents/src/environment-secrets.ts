@@ -204,21 +204,3 @@ export const sealSecrets = (draft: EnvironmentSecretsDraft, existing: StoredEnvi
         }),
     };
 };
-
-/**
- * 초안이 지금 비밀을 바꾸는지. 양식은 늘 비밀 전체를 보내므로, 값을 적은 줄이 없고 줄(이름 · 호스트 · 헤더)이 턴까지 같으면 바꾸지 않는 것이다.
- * 비밀을 보내지 않은 초안(`undefined`)도 바꾸지 않는다.
- */
-export const secretsChanged = (draft: EnvironmentSecretsDraft | undefined, existing: StoredEnvironmentSecrets): boolean =>
-{
-    if (draft === undefined)
-    {
-        return false;
-    }
-
-    const filled = [...draft.env_vars, ...draft.network].some((row) => (row.value ?? "") !== "");
-    const names = draft.env_vars.map((row) => row.name.trim()).join("\n") !== existing.env_vars.map((row) => row.name).join("\n");
-    const hosts = draft.network.map((row) => `${row.host.trim().toLowerCase()} ${headerOf(row)}`).join("\n") !== existing.network.map((row) => `${row.host} ${row.header}`).join("\n");
-
-    return filled || names || hosts;
-};

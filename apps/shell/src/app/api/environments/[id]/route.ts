@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 
 import { decodeEnvironmentDraft } from "@os-playground/agents";
-import { deleteEnvironment, environmentDeployments, getEnvironment, updateEnvironment } from "@os-playground/kernel";
+import { deleteEnvironment, environmentDeployments, ownEnvironment, updateEnvironment } from "@os-playground/kernel";
 
 import { environmentWritten } from "../../_lib/environments";
 import { asPerson } from "../../_lib/kernel";
@@ -20,7 +20,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 {
     await connection();
 
-    const environment = await getEnvironment((await params).id, kernel);
+    const environment = await ownEnvironment((await params).id, kernel);
 
     if (environment === undefined)
     {

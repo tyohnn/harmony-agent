@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { computerView, controlsDeployment, getEnvironment, getAgentInstance, isManagedDeployment, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
+import { computerView, controlsDeployment, ownEnvironment, getAgentInstance, isManagedDeployment, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
 
 import { MANAGED_DEPLOYMENT } from "@/lib/deployments";
 
@@ -24,7 +24,7 @@ const Action = Schema.Struct({ action: Schema.Literal("restart") });
 
 const withOrigin = async (view: ComputerView, kernel: KernelConfig): Promise<ComputerView & { readonly bootedFrom?: string }> =>
 {
-    const origin = view.kind === "full" && view.drift === "moved" && view.computer !== undefined ? await getEnvironment(view.computer.environmentId, kernel) : undefined;
+    const origin = view.kind === "full" && view.drift === "moved" && view.computer !== undefined ? await ownEnvironment(view.computer.environmentId, kernel) : undefined;
 
     return origin === undefined ? view : { ...view, bootedFrom: origin.name };
 };

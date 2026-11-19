@@ -9,7 +9,7 @@ import { listApps } from "./apps";
 import { droppedAppsOf, seatLoad } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
-import { environmentOfDeployment, environmentOfTurn, seatSecrets } from "./environments";
+import { environmentOfTurn, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
 import { turnMemory } from "./memory-turn";
 import { rulesPrompt, withRules } from "./project-rules";
@@ -70,7 +70,7 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
 export const seatComputer = async (deployment: AgentInstance | undefined, config: KernelConfig): Promise<SeatComputer> =>
 {
     const computer = deployment?.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
-    const spec = computer?.spec ?? specOf(deployment?.environmentId === undefined ? await environmentOfTurn(deployment, config) : await environmentOfDeployment(deployment, config));
+    const spec = computer?.spec ?? specOf(await environmentOfTurn(deployment, config));
 
     return { vcpus: spec.computer.resources.vcpus, networking: spec.config.networking };
 };

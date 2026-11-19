@@ -73,7 +73,7 @@ export { carriesEnvironmentSecrets, newDefaultEnvironment, ownsEnvironment, type
 export { RepositorySource, repositoryIssues, repositoryLabel, validBranch, validRepositoryName, validRepositoryOwner, type RepositoryIssue, type RepositoryIssueKind } from "./environment-repository";
 export { HOSTINGS, Metadata, METADATA_KEY_LIMIT, METADATA_LIMIT, METADATA_VALUE_LIMIT, metadataEntryIssues } from "./environment-metadata";
 export type { Hosting, MetadataEntryIssue, MetadataIssueKind } from "./environment-metadata";
-export { DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsChanged, secretsView } from "./environment-secrets";
+export { DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsView } from "./environment-secrets";
 export type { EnvironmentSecretsView, SecretIssue, SecretIssueKind, StoredEnvironmentSecrets } from "./environment-secrets";
 export { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
 export type { HeaderInjection, SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";

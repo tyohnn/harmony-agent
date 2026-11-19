@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
-import { createEnvironment, getEnvironment, listEnvironments, openEnvironmentSecrets, seatSecrets, secretContextOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
+import { createEnvironment, ownEnvironment, listEnvironments, openEnvironmentSecrets, seatSecrets, secretContextOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
 import { createAgent, hire } from "./instances";
 import { tempRoot } from "./testing/root";
 import { unseal, vaultKey } from "./vault";
@@ -51,12 +51,12 @@ describe("환경의 비밀", () =>
         const written = await createEnvironment(draft(), config);
         const id = written.kind === "saved" ? written.environment.id : "";
         const updated = await updateEnvironment(id, draft({ name: "깃허브 2" }), config);
-        const answers = JSON.stringify([written, updated, await listEnvironments(config), await getEnvironment(id, config)]);
+        const answers = JSON.stringify([written, updated, await listEnvironments(config), await ownEnvironment(id, config)]);
 
         expect(answers).not.toContain(SECRET);
         expect(answers).not.toContain("ghp_");
         expect(answers).not.toContain("v1.");
-        expect(await getEnvironment(id, config)).toMatchObject({ secrets: { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] } });
+        expect(await ownEnvironment(id, config)).toMatchObject({ secrets: { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] } });
     });
 
     it("DB 에는 봉인한 글만 있고, 그 글은 조직 · 환경 · 줄의 문맥으로만 풀린다", async () =>
