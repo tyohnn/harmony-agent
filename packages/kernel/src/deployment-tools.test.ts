@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { installApp } from "./apps";
 import { ensureTenant, localConfig, type KernelConfig } from "./config";
-import { appCatalog, deploymentToolsView, setDeploymentToolPermissions } from "./deployment-tools";
+import { appCatalog, deploymentToolsView, setDeploymentToolPermissions, type DeploymentToolsView } from "./deployment-tools";
 import { changeToolPermissions } from "./tool-permissions";
 import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 
@@ -31,6 +31,14 @@ const deploy = async (definition = blankConfig("카피"), at: KernelConfig = con
     const memory = await at.store.createMemoryStore(at.tenantId, { id: randomUUID(), name: definition.name, createdAt: NOW.toISOString() });
 
     return (await at.store.hire(at.tenantId, { id: randomUUID(), agentId: agent.id, name: definition.name, home: "/homes/x", memoryStoreId: memory.id, hiredAt: NOW.toISOString() }))?.id ?? "";
+};
+
+/** 탭의 값. 하모니(`managed`)가 아닌 배포된 에이전트만 재므로 그 갈래는 없는 것으로 본다 */
+const viewOf = async (id: string, at: KernelConfig = config): Promise<DeploymentToolsView | undefined> =>
+{
+    const view = await deploymentToolsView(id, at);
+
+    return view === "managed" ? undefined : view;
 };
 
 beforeAll(async () =>
@@ -85,7 +93,7 @@ describe("배포된 에이전트의 「도구 권한」 탭", () =>
 
         await changeToolPermissions("cards", [{ tool: "add_card", policy: "block" }], config, NOW);
 
-        const view = await deploymentToolsView(id, config);
+        const view = await viewOf(id);
 
         expect(view?.builtin).toHaveLength(6);
         expect(view?.builtin.find((tool) => tool.name === "bash")).toMatchObject({ enabled: false });
@@ -98,7 +106,7 @@ describe("배포된 에이전트의 「도구 권한」 탭", () =>
 
     it("앱 칸이 없는 옛 에이전트 정의는 설치한 앱 모두를 싣는다 — 세션이 싣는 앱과 같다", async () =>
     {
-        const view = await deploymentToolsView(await deploy(), config);
+        const view = await viewOf(await deploy());
 
         expect(view?.apps.map((app) => app.appId).sort()).toEqual(["board", "cards"]);
     });
@@ -109,15 +117,16 @@ describe("배포된 에이전트의 「도구 권한」 탭", () =>
         const permissions = { builtin: { bash: "always_ask" as const }, apps: { cards: { tools: { add_card: "off" as const } } } };
 
         expect(await setDeploymentToolPermissions(id, permissions, config, NOW)).toMatchObject({ toolPermissions: permissions });
-        expect((await deploymentToolsView(id, config))?.permissions).toEqual(permissions);
+        expect((await viewOf(id))?.permissions).toEqual(permissions);
     });
 
-    it("하모니의 배포된 에이전트는 바꾸지 못하고 보기만 한다 — 운영이 관리한다", async () =>
+    it("하모니는 도구 권한을 갖지 않는다 — 읽기도 바꾸기도 managed 이고 하모니의 내부 줄(agent_instance)에 권한이 적히지 않는다", async () =>
     {
         const id = await deploy(harmonyConfig());
 
         expect(await setDeploymentToolPermissions(id, { builtin: { bash: "off" } }, config, NOW)).toBe("managed");
-        expect((await deploymentToolsView(id, config))?.editable).toBe(false);
+        expect(await deploymentToolsView(id, config)).toBe("managed");
+        expect((await config.store.getAgentInstance(config.tenantId, id))?.toolPermissions).toBeUndefined();
     });
 
     it("보관한 배포된 에이전트는 바꾸지 못하고 보기만 한다", async () =>
@@ -127,7 +136,7 @@ describe("배포된 에이전트의 「도구 권한」 탭", () =>
         await config.store.updateAgentInstance(config.tenantId, id, { status: "archived" }, NOW.toISOString());
 
         expect(await setDeploymentToolPermissions(id, { builtin: { bash: "off" } }, config, NOW)).toBe("archived");
-        expect((await deploymentToolsView(id, config))?.editable).toBe(false);
+        expect(await deploymentToolsView(id, config)).toMatchObject({ editable: false });
     });
 
     it("모르는 기본 제공 도구나 상한을 넘는 값은 받지 않는다", async () =>

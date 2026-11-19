@@ -15,7 +15,7 @@ import { toolPermissionsOfTenant, type ToolPolicies } from "./tool-permissions";
  *    닿지 않거나 연결하지 않아 읽지 못하면 비우고 `toolsRead: false` 로 알린다. 스킬은 설치한 버전의 묶음에서 읽는다(`appSkills`).
  * ⚠ **「도구 권한」 탭은 기본 제공 도구 여섯과 그 배포된 에이전트의 에이전트 정의(고정한 버전, 없으면 최신)에 적힌 앱 가운데 설치한 것마다 한 장이다.**
  *    앱마다 조직의 정책(상한)을 함께 실어 화면이 넘지 못하는 값을 막는다. 앱 칸이 없는 옛 에이전트 정의는 설치한 앱 모두다(`appsToLoad`).
- * ⚠ **바꾸는 사람은 배포된 에이전트를 고칠 수 있는 사람이다**(환경 바꾸기 `setDeploymentEnvironment` 와 같은 판정): 그 조직의 사람이고, 하모니의 배포된 에이전트는 `managed`,
+ * ⚠ **바꾸는 사람은 배포된 에이전트를 고칠 수 있는 사람이다**(환경 바꾸기 `setDeploymentEnvironment` 와 같은 판정): 그 조직의 사람이고, 하모니는 읽기와 바꾸기 모두 `managed`,
  *    보관한 배포된 에이전트는 `archived` 로 거절한다. 모양 · 상한은 도메인의 `toolPermissionsIssue` 가 잰다(`invalid`).
  * ⚠ 실행 주체마다 사람이 추가한 앱(`os.person_app`)으로 거르는 일은 `person-apps` 브랜치의 몫이다. 여기서는 조직이 설치한 앱 그대로다.
  */
@@ -70,7 +70,7 @@ const definitionOf = async (deployment: AgentInstance, config: KernelConfig): Pr
 export interface DeploymentToolsView
 {
     readonly permissions: DeploymentToolPermissions;
-    /** 호출한 사람이 바꿀 수 있는가. 보관한 배포된 에이전트 · 하모니의 배포된 에이전트는 아니다 */
+    /** 호출한 사람이 바꿀 수 있는가. 보관한 배포된 에이전트는 아니다 */
     readonly editable: boolean;
     /** 기본 제공 도구 여섯. 에이전트 정의가 끈 도구는 `enabled: false` 이고 권한을 받지 않는다 */
     readonly builtin: ReadonlyArray<{ readonly name: string; readonly label: string; readonly enabled: boolean }>;
@@ -80,8 +80,12 @@ export interface DeploymentToolsView
     readonly missing: ReadonlyArray<string>;
 }
 
-/** 배포된 에이전트의 「도구 권한」 탭. 없거나 볼 수 없는 배포된 에이전트 · 에이전트 정의를 잃은 배포된 에이전트면 `undefined` 다 */
-export const deploymentToolsView = async (id: string, config: KernelConfig): Promise<DeploymentToolsView | undefined> =>
+/**
+ * 배포된 에이전트의 「도구 권한」 탭. 없거나 볼 수 없는 배포된 에이전트 · 에이전트 정의를 잃은 배포된 에이전트면 `undefined` 다.
+ *
+ * ⚠ 하모니는 `managed` 다(2026-11-19). 하모니는 배포된 에이전트로 보이지 않고 도구 권한도 갖지 않는다. 하모니의 턴은 조직의 상한만 싣는다.
+ */
+export const deploymentToolsView = async (id: string, config: KernelConfig): Promise<DeploymentToolsView | "managed" | undefined> =>
 {
     const deployment = await config.store.getAgentInstance(config.tenantId, id);
     const definition = deployment === undefined ? undefined : await definitionOf(deployment, config);
@@ -91,13 +95,18 @@ export const deploymentToolsView = async (id: string, config: KernelConfig): Pro
         return undefined;
     }
 
+    if (await isManagedDeployment(id, config))
+    {
+        return "managed";
+    }
+
     const installed = await listApps(config);
     const listed = appsToLoad(definition, installed.map((app) => app.id));
-    const [apps, policies, managed] = await Promise.all([appCatalog(config, listed.ids), toolPermissionsOfTenant(config), isManagedDeployment(id, config)]);
+    const [apps, policies] = await Promise.all([appCatalog(config, listed.ids), toolPermissionsOfTenant(config)]);
 
     return {
         permissions: deployment.toolPermissions ?? {},
-        editable: deployment.status !== "archived" && !managed,
+        editable: deployment.status !== "archived",
         builtin: BUILTIN_TOOLS.map((tool) => ({ name: tool.name, label: tool.label, enabled: toolEnabled(definition, tool.name) })),
         apps: listed.ids.flatMap((appId) => apps.filter((app) => app.appId === appId).map((app) => ({ ...app, policies: policies[appId] ?? {} }))),
         missing: listed.dropped.map((dropped) => dropped.appId),
