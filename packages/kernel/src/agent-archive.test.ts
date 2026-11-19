@@ -10,7 +10,7 @@ import { localConfig, type KernelConfig } from "./config";
 import { archiveAgent, createAgent, hire, listAgents, listAgentInstances, updateAgent } from "./instances";
 import { forgetSessions } from "./registry";
 import { startInstanceSession } from "./turns";
-import { deploymentRuns, runDeployment, setDeploymentStatus } from "./wake";
+import { runDeployment, setDeploymentStatus } from "./wake";
 
 /**
  * 에이전트 정의의 보관(2026-11-08). 보관한 에이전트 정의는 읽기만 한다: 고치지 못하고, 새 배포된 에이전트를 고용하지 못하며, 그 에이전트 정의의 배포된 에이전트는 새 세션을 열지 못한다.
@@ -112,14 +112,14 @@ describe("에이전트 보관", () =>
         expect(await startInstanceSession(deploymentId, { text: "안녕" }, config)).toBeUndefined();
     });
 
-    it("보관한 정의의 배포를 지금 실행하면 세션 없이 실패한 실행만 남고, 배포는 멈추지 않는다", async () =>
+    it("보관한 정의의 배포를 지금 실행하면 세션을 열지 않고, 배포는 멈추지 않는다", async () =>
     {
         const { agentId, deploymentId } = await deployed();
 
         await archiveAgent(agentId, config, HIRED);
 
         expect(await runDeployment(deploymentId, config, NINE)).toBeUndefined();
-        expect(await deploymentRuns(deploymentId, config)).toMatchObject([{ trigger: "manual", status: "failed", error: { type: "agent_archived_error" } }]);
+        expect(await config.store.listSessions(config.tenantId, { instanceId: deploymentId })).toEqual([]);
         expect(await config.store.getAgentInstance(config.tenantId, deploymentId)).toMatchObject({ status: "active" });
     });
 });

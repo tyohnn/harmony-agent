@@ -73,33 +73,12 @@ describe("「바뀌었음」 버스", () =>
         expect(seen).toEqual([A]);
     });
 
-    it("배포의 실행을 잡거나 끝내면 알린다(배포 상세 › 실행 기록)", async () =>
-    {
-        const { bus, seen } = watched(A);
-        const store = signalingStore(memoryStore(), bus.publish);
-
-        await store.startRun(A, { id: "r1", deploymentId: "d1", trigger: "manual", startedAt: NOW });
-        await store.settleRun(A, "r1", { sessionId: "s1" }, NOW);
-
-        expect(seen).toEqual([A, A]);
-    });
-
     it("두 조직: 한 조직의 쓰기는 다른 조직의 구독자에게 알리지 않는다", async () =>
     {
         const { bus, seen } = watched(B);
         const store = signalingStore(memoryStore(), bus.publish);
 
         await store.addChannelMessage(A, { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW });
-
-        expect(seen).toEqual([]);
-    });
-
-    it("두 조직: 한 조직의 실행을 끝내도 다른 조직의 구독자(그 조직의 실행 기록)에게 알리지 않는다", async () =>
-    {
-        const { bus, seen } = watched(B);
-        const store = signalingStore(memoryStore(), bus.publish);
-
-        await store.settleRun(A, "없는 실행", { sessionId: "s1" }, NOW);
 
         expect(seen).toEqual([]);
     });
