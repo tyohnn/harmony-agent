@@ -151,9 +151,11 @@ describe("환경의 비밀", () =>
             return;
         }
 
-        expect(await seatSecrets(deployment, {}, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
+        const dm = { openedBy: config.principal.kind === "person" ? config.principal.userId : "" };
+
+        expect(await seatSecrets(deployment, dm, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
         await setDeploymentEnvironment(deployment.id, second, config);
-        expect((await seatSecrets(deployment, {}, config))?.env).toEqual({ MY_API_KEY: SECRET });
+        expect((await seatSecrets(deployment, dm, config))?.env).toEqual({ MY_API_KEY: SECRET });
         expect(await seatSecrets(undefined, {}, config)).toBeUndefined();
     });
 

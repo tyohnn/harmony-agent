@@ -139,7 +139,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 비밀은 그 턴의 실행 주체가 환경의 주인일 때만, 기본 환경의 비밀은 DM · 사람이 연 세션에만 싣는다(`seatSecrets`, 보안 리뷰 2026-11-19)
+    // ⚠ 비밀은 그 턴의 실행 주체가 환경의 주인이고 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐일 때만 싣는다(DM · 사람이 연 세션 · 사람 없이 연 그 프로젝트 배포의 세션, `seatSecrets`, 보안 리뷰 2026-11-19)
     // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 싣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 턴 · 다른 조직의
     //   셸이 같은 기계의 프로세스 환경을 읽을 수 있다(보안 리뷰 2026-11-08, 드라이브의 #28 과 같은 이유). 읽지 못하면 비밀 없이 실행된다. 이유에는 값이 없다
     const secrets = host.isolatesSeats !== true ? undefined : await seatSecrets(instance?.record, session.seat, runnerConfig).catch((error: unknown) =>

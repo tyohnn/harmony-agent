@@ -26,6 +26,11 @@ export interface SecretsTurn
     readonly runner: Runner;
     readonly seat: SessionSeat;
     readonly written: boolean;
+    /**
+     * 자리 없이 연 배포의 세션(일정 · 웹훅 · 앱 이벤트 · 지금 실행)이고 그 배포가 맡은 프로젝트가 하나인가. 그런 세션은 그 프로젝트를 만든 사람만 턴을 시작한다
+     * (커널의 `controlsDeployment` · `controlsSession` 이 다른 사람을 `view-only` 로 막고, 사람 없이 시작한 턴의 실행 주체도 만든 사람이다)
+     */
+    readonly projectRun: boolean;
 }
 
 /**
@@ -33,8 +38,12 @@ export interface SecretsTurn
  *
  * 1. 그 턴의 실행 주체(`runnerOf`)가 환경의 주인일 때만 싣는다. 배포를 볼 수 있는 다른 사람이 턴을 시작해도, 사람 없이 실행된 턴이어도 비밀 없이 돈다.
  *    설정과 컴퓨터는 비밀이 아니라 그대로 따른다.
- * 2. 실행 주체의 기본 환경(환경이 적히지 않은 배포 · 배포 없는 세션)은 그 사람 하나가 보는 자리(DM · 사람이 연 세션)에서만 싣는다. 채널 세션은 여러
- *    사람이 쓰는 자리라 말을 보낸 사람의 비밀이 그 셸에 들어가면 안 된다.
+ * 2. 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐이어야 한다. 비밀은 셸에 실려 다음 턴이 읽을 수 있는 자리(작업 폴더 · 프로세스)에 남을 수 있어서다.
+ *    - DM · 사람이 연 세션: 그 대화를 연 사람만 말한다. 배포에 적힌 환경이든 실행 주체의 기본 환경이든 싣는다.
+ *    - 사람 없이 연 그 프로젝트 배포의 세션(`projectRun`): 만든 사람만 턴을 시작한다. 배포에 적힌 환경만 싣는다.
+ *    - 팀 · 프로젝트 채널 세션과 맡은 프로젝트가 없는 배포의 자리 없는 세션: 여러 사람이 턴을 시작할 수 있어 싣지 않는다. 프로젝트 채널은 만든 사람만
+ *      말하지만, 같은 코디네이터가 맡은 공개 팀 채널의 턴이 그 채널로 스레드를 맡길 수 있다(`thread.open`, 청중이 조직 모두라 묻지 않는다).
  */
 export const carriesEnvironmentSecrets = (turn: SecretsTurn, environment: { readonly createdBy: string }): boolean =>
-    ownsEnvironment(turn.runner.kind === "person" ? turn.runner : undefined, environment) && (turn.written || audienceOf(turn.seat).kind === "person");
+    ownsEnvironment(turn.runner.kind === "person" ? turn.runner : undefined, environment)
+    && (audienceOf(turn.seat).kind === "person" || (turn.written && turn.projectRun && audienceOf(turn.seat).kind === "org"));
