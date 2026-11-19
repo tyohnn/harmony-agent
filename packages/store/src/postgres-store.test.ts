@@ -245,6 +245,28 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(forged).toMatch(/덧붙이기만 하는 표/);
     });
 
+    it("로그는 덧붙이기만 한다. 고치기는 거절된다", async () =>
+    {
+        const store = await fresh();
+        const tenantId = "00000000-0000-4000-8000-0000000000e2";
+
+        await store.ensureTenant({ id: tenantId, name: "가" });
+
+        const appended = await store.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:team:t1"], at: "2026-11-19T00:00:00.000Z" });
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        const retopic = await client.query("update os.tenant_event set topics = '{shell}' where tenant_id = $1 and seq = $2", [tenantId, appended.seq]).then(() => "updated", (error: Error) => error.message);
+        const removed = await client.query("delete from os.tenant_event where tenant_id = $1 and seq = $2", [tenantId, appended.seq]).then((result) => result.rowCount, (error: Error) => error.message);
+
+        await client.end();
+
+        expect(retopic).toMatch(/덧붙이기만 하는 표/);
+        expect(removed).toBe(1);
+        expect(await store.readTenantEvents(tenantId, 0)).toEqual({ events: [], head: 1, reset: true });
+    });
+
     it("「전체」 팀은 표가 지킨다: 삭제하거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼거나 다른 팀으로 옮기지 못하며, 조직을 삭제하면 함께 삭제된다", async () =>
     {
         const store = await fresh();

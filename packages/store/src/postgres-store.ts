@@ -10,6 +10,7 @@ import { postgresAgenda } from "./postgres-agenda";
 import { postgresCaptures } from "./postgres-captures";
 import { postgresProxyTurns } from "./postgres-proxy-turns";
 import { postgresSystemTurns } from "./postgres-system-turns";
+import { postgresTenantLog } from "./postgres-tenant-log";
 import { postgresTranscripts } from "./postgres-transcripts";
 import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
@@ -321,6 +322,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresTranscripts(db),
         ...postgresSystemTurns(db),
         ...postgresProxyTurns(db),
+        ...postgresTenantLog(db),
         ...postgresMarketplace(db),
         ...postgresConnectorConnections(db),
         ...postgresEnvironments(db),
