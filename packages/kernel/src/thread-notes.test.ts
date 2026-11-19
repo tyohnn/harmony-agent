@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, threadTopic, type ChannelScope, type TenantEvent } from "@os-playground/agents";
+import { blankConfig, THREAD_NOTES_CONSUMER, threadTopic, type ChannelScope, type Store, type TenantEvent } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { channelInfo } from "./channel-context";
@@ -14,7 +14,7 @@ import { emitter, flushSession, live, loadSession } from "./registry";
 import { tickClock } from "./scheduler";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
-import { noteIdOf } from "./thread-notes";
+import { deliverThreadNotes, noteIdOf } from "./thread-notes";
 import { openInstanceSession } from "./turns";
 
 /**
@@ -134,6 +134,27 @@ describe("스레드 끝 알림의 소비자", () =>
 
         expect(ticked.notes).toBe(1);
         expect((await channelNotes()).find((note) => note.threadId === rootId)).toMatchObject({ id: noteIdOf(appended.seq), by: LOCAL_USER.name });
+    });
+
+    it("넘기다 실패한 끝난 스레드는 커서가 그 앞에 멈춰 다음 시계가 다시 넘긴다", async () =>
+    {
+        const rootId = await rootMessage("견적서를 정리해 줘");
+
+        await config.store.closeThread(config.tenantId, { messageId: rootId, at: NOW.toISOString(), by: { type: "user", userId: LOCAL_USER.id }, result: "" });
+
+        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [threadTopic(rootId), `channel:team:${teamId}`], at: NOW.toISOString() });
+        // ⚠ 끝남의 기록을 읽는 DB 가 한 번 실패한다(시스템 경계의 가짜)
+        const failing: Store = new Proxy(config.store, {
+            get: (target, property, receiver) => (property === "listThreadClosures" ? async () => { throw new Error("시험의 가짜 DB"); } : Reflect.get(target, property, receiver)),
+        });
+
+        expect(await deliverThreadNotes({ ...config, store: failing })).toEqual([]);
+        expect(await config.store.readLogCursor(THREAD_NOTES_CONSUMER, config.tenantId)).toBe(appended.seq - 1);
+        expect((await channelNotes()).some((note) => note.threadId === rootId)).toBe(false);
+
+        expect((await tickClock(config, NOW)).notes).toBe(1);
+        expect((await channelNotes()).find((note) => note.threadId === rootId)).toMatchObject({ id: noteIdOf(appended.seq) });
+        expect(await config.store.readLogCursor(THREAD_NOTES_CONSUMER, config.tenantId)).toBeGreaterThanOrEqual(appended.seq);
     });
 
     it("같은 이벤트를 두 번 넘겨도 채널 세션에는 알림이 한 번만 선다 — 알림 id 가 로그 번호에서 온다", async () =>

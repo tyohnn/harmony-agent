@@ -14,6 +14,7 @@ import type { KernelConfig, KernelEnv } from "./config";
  * ⚠ **이벤트에는 번호와 토픽만 있다.** 결과 줄 · 마지막 답 · 실패 이유는 소비자가 DB(끝남의 기록 · 스레드 세션의 이벤트)에서 다시 읽어 짓는다.
  * ⚠ **알림의 번호는 로그 번호에서 짓는다**(`tenant-log:<번호>`). 빠른 길과 시계가 같은 이벤트를 함께 넘겨도 채널 세션에는 알림이 한 번만 선다.
  * ⚠ 커서는 이벤트를 넘긴 뒤 저장된 값이 읽은 커서일 때만 넘어간다. 다른 소비자가 먼저 넘겼으면 이번 차례를 멈춘다(넘긴 알림은 번호로 거른다).
+ *    넘기다 실패하면(던지면) 그 이벤트 바로 앞까지만 옮기고 멈춘다. 「알릴 것 없음」(다시 열린 스레드 · 코디네이터가 끝낸 스레드)은 실패가 아니라 지나간다.
  * ⚠ 지운 이벤트보다 앞의 커서(「다시 맞추기」)면 놓친 끝남을 되살릴 수 없다. 서버 기록에 남기고 커서를 머리로 옮긴다.
  */
 const PAGE = 100;
@@ -80,16 +81,26 @@ export const deliverThreadNotes = async (config: KernelConfig): Promise<Readonly
 
         for (const event of read.events.filter((each) => each.kind === "thread.closed"))
         {
-            const note = await deliver(event, config).catch((error: unknown) =>
+            try
             {
+                const note = await deliver(event, config);
+
+                if (note !== undefined)
+                {
+                    delivered.push(note);
+                }
+            }
+            catch (error)
+            {
+                // ⚠ 넘기다 실패하면 그 이벤트 바로 앞까지만 커서를 옮기고 이번 차례를 끝낸다. 다음 차례(시계)가 그 이벤트부터 다시 넘긴다
                 console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${event.seq})`, error);
 
-                return undefined;
-            });
+                if (event.seq - 1 > cursor)
+                {
+                    await config.store.advanceLogCursor(THREAD_NOTES_CONSUMER, config.tenantId, cursor, event.seq - 1);
+                }
 
-            if (note !== undefined)
-            {
-                delivered.push(note);
+                return delivered;
             }
         }
 
