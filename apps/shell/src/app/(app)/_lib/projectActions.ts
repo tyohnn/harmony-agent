@@ -7,10 +7,11 @@ import type { Actor } from "@os-playground/agents";
 
 import { PUT as coordinatorPut } from "@/app/api/projects/[id]/coordinator/route";
 import { POST as inviteesPost } from "@/app/api/projects/[id]/invitees/route";
+import { PUT as rulesPut } from "@/app/api/projects/[id]/rules/route";
 import { POST as projectsPost } from "@/app/api/projects/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
-import type { ProjectDraft } from "@/lib/teamsApi";
+import { ProjectRules, type ProjectDraft } from "@/lib/teamsApi";
 
 import { readRoute } from "./route";
 
@@ -49,4 +50,14 @@ export async function inviteToProjectAction(projectId: string, invitee: Actor): 
     refresh();
 
     return sent;
+}
+
+/**
+ * 프로젝트의 규칙을 통째로 저장한다(2026-11-18). 목적을 고칠 수 있는 사람만 고치고, 상한을 넘으면 400 이다. 답은 저장한 뒤의 규칙이다.
+ *
+ * ⚠ 규칙 칸이 답으로 제 상태를 맞추므로 다시 그리지 않는다(채널 본문은 규칙을 싣지 않는다).
+ */
+export async function saveProjectRulesAction(id: string, rules: ReadonlyArray<string>): Promise<Sent<ProjectRules>>
+{
+    return readRoute(ProjectRules, rulesPut, paths.projectRulesApi(id), { method: "PUT", params: { id }, body: { rules } });
 }

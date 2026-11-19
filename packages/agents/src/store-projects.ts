@@ -15,6 +15,7 @@ export interface ProjectMessage
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  * ⚠ DB 는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
  * ⚠ 목적(`purpose`)은 칸이 없으면 아직 적은 적이 없는 것이고, 빈 글은 비운 것이다. DB 는 받은 글을 그대로 둔다.
+ * ⚠ 규칙(`rules`, 2026-11-18)도 칸이 없으면 아직 적은 적이 없고 빈 목록은 비운 것이다. DB 는 받은 줄을 차례 그대로 두고, 상한은 도메인이 잰다.
  */
 export interface Project extends ProjectStaffing
 {
@@ -23,6 +24,8 @@ export interface Project extends ProjectStaffing
     readonly name: string;
     /** 프로젝트 채널의 목적(200자). 없으면 아직 적은 적이 없다 */
     readonly purpose?: string;
+    /** 프로젝트의 규칙(행동의 약속) 한 줄씩. 없으면 아직 적은 적이 없다(`definition-parts.ts` 의 `composeRules`) */
+    readonly rules?: ReadonlyArray<string>;
     readonly createdAt: string;
     /**
      * 프로젝트를 만든 사람(2026-11-18). 그 프로젝트의 턴은 이 사람이 추가한 앱과 그 사람의 연결로 실행되고(`runnerOf`), 그 프로젝트를 다루는 사람도 이
@@ -62,8 +65,8 @@ export interface ProjectStore
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
-    /** 이름 · 고정 · 목적을 고친다. 준 칸만 바꾼다 */
-    updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean; readonly purpose?: string }): Promise<Project | undefined>;
+    /** 이름 · 고정 · 목적 · 규칙을 고친다. 준 칸만 바꾼다 */
+    updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean; readonly purpose?: string; readonly rules?: ReadonlyArray<string> }): Promise<Project | undefined>;
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
     /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;

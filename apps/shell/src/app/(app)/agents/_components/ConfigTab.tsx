@@ -17,6 +17,7 @@ import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
 import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
 import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
 
+import { AppsSection, RulesSection, TriggersSection } from "./DefinitionParts";
 import { ModelPicker } from "./ModelPicker";
 import { MultiagentSection } from "./MultiagentSection";
 import { RawConfigEditor } from "./RawConfigEditor";
@@ -25,9 +26,9 @@ import { ToolsSection } from "./ToolsSection";
 
 /**
  * 상세 › 구성. Console 을 따른다: 「버전: N 최신 ▾」과 「렌더링됨 | 원본」, 그리고 왼쪽에 제목과 설명 · 오른쪽에 칸이 서는 단락들
- * (일반 · 도구 · Skills · 멀티에이전트). Console 에 없는 「Agent SDK」 단락(권한 방식 · 훅)을 맨 아래에 더한다.
+ * (일반 · 도구 · Skills · 멀티에이전트). Console 에 없는 「앱」 · 「규칙」 · 「트리거」(2026-11-18, `DefinitionParts.tsx`)와 「Agent SDK」 단락(권한 방식 · 훅)을 더한다.
  *
- * ⚠ 지난 버전을 선택하면 읽기만 한다. 「이 버전으로 되실행하기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
+ * ⚠ 지난 버전을 선택하면 읽기만 한다. 「이 버전으로 되돌리기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
  * ⚠ 보관한 에이전트는 지난 버전처럼 칸이 모두 꺼지고 저장 줄이 서지 않는다.
  * ⚠ 다른 사람이 만든 프로젝트가 쓰는 에이전트(서버가 준 `editable` 이 거짓)도 칸이 꺼지고 그 까닭을 위에 세운다(보안 리뷰 2026-11-18).
@@ -36,6 +37,13 @@ import { ToolsSection } from "./ToolsSection";
  * ⚠ 「원본」은 JSON 으로 고친다. 맞는 글만 초안으로 흐르고 틀린 글은 이유만 보인다(`RawConfigEditor`).
  */
 const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart", "Notification"] as const;
+
+/** 저장할 정의. 명령이 빈 훅과 깨울 말이 빈 트리거는 걷는다 */
+const savedDraft = (draft: AgentConfig): AgentConfig => ({
+    ...draft,
+    hooks: draft.hooks.filter((hook) => hook.command.trim() !== ""),
+    ...(draft.triggers === undefined ? {} : { triggers: draft.triggers.filter((trigger) => trigger.message.trim() !== "") }),
+});
 
 const isMode = (value: string): value is NonNullable<AgentConfig["permission_mode"]> => MODES.some((mode) => mode.key === value);
 
@@ -73,7 +81,7 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
                         지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived || othersProject} onClick={() => save(shown)}>이 버전으로 되실행하기</Button>
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived || othersProject} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
                     </div>
                 )
                 : null}
@@ -109,6 +117,18 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                                 <Input aria-label="Skill 번호" placeholder="번호를 직접 적어도 돼요(xlsx 또는 skill_…)" value={skill} onChange={(event) => setSkill(event.target.value)} />
                                 <Button type="button" variant="ghost" disabled={skill.trim() === ""} onClick={() => { change(withSkill(draft, { type: skill.startsWith("skill_") ? "custom" : "anthropic", skill_id: skill.trim() })); setSkill(""); }}><Plus data-icon="inline-start" aria-hidden />Skill 추가</Button>
                             </div>
+                        </ConfigSection>
+
+                        <ConfigSection title="앱" optional description="이 에이전트가 쓰는 설치한 앱이에요.">
+                            <AppsSection config={shown} installed={org} onChange={change} />
+                        </ConfigSection>
+
+                        <ConfigSection title="규칙" optional description="늘 지킬 약속이에요. 프로젝트의 규칙과 함께 실려요.">
+                            <RulesSection key={version} config={shown} onChange={change} />
+                        </ConfigSection>
+
+                        <ConfigSection title="트리거" optional description="프로젝트에 더할 때 함께 들어갈 일정과 웹훅이에요.">
+                            <TriggersSection config={shown} onChange={change} />
                         </ConfigSection>
 
                         <ConfigSection title="멀티에이전트" optional>
@@ -151,8 +171,8 @@ export function ConfigTab({ detail, agents, org, onSave }: {
                 ? (
                     <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
                         <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">저장하지 않은 변경 사항이 있어요.</span>
-                        <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => setDraft(detail.agent.config)}>되실행하기</Button>
-                        <Button type="button" disabled={saving || draft.name.trim() === ""} onClick={() => save({ ...draft, hooks: draft.hooks.filter((hook) => hook.command.trim() !== "") })}>새 버전으로 저장</Button>
+                        <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => setDraft(detail.agent.config)}>되돌리기</Button>
+                        <Button type="button" disabled={saving || draft.name.trim() === ""} onClick={() => save(savedDraft(draft))}>새 버전으로 저장</Button>
                     </div>
                 )
                 : null}

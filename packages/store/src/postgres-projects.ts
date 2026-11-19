@@ -20,6 +20,7 @@ interface ProjectRow
     pinned: boolean;
     visibility: ChannelVisibility;
     purpose: string | null;
+    rules: Array<string> | null;
     created_at: Date;
     created_by: string;
     origin_team_id: string | null;
@@ -30,7 +31,7 @@ interface ProjectRow
 }
 
 const PROJECT_QUERY = `
-    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.created_at, p.created_by, p.origin_team_id, p.coordinator_instance_id,
+    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.rules, p.created_at, p.created_by, p.origin_team_id, p.coordinator_instance_id,
            coalesce((select json_agg(t.team_id order by t.ordinal) from os.project_team t where t.project_id = p.id), '[]') as team_ids,
            coalesce((select json_agg(json_build_object('user_id', i.user_id, 'instance_id', i.instance_id, 'invited_at', i.invited_at) order by i.invited_at)
                      from os.project_invitee i where i.project_id = p.id), '[]') as invitees,
@@ -55,6 +56,7 @@ const toProject = (row: ProjectRow): Project => ({
         invitees: row.invitees.map((invitee) => ({ ...toActor(invitee), invitedAt: isoText(invitee.invited_at) })),
         visibility: row.visibility,
         ...(row.purpose === null ? {} : { purpose: row.purpose }),
+        ...(row.rules === null ? {} : { rules: row.rules }),
         ...(row.origin_team_id === null ? {} : { originTeamId: row.origin_team_id }),
         coordinator: { type: "instance", instanceId: row.coordinator_instance_id },
 });
@@ -113,8 +115,8 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
         updateProject: async (tenantId, id, patch) =>
         {
             const changed = await rows<{ id: string }>(
-                "update os.project set name = coalesce($3, name), pinned = coalesce($4, pinned), purpose = coalesce($5, purpose) where tenant_id = $1 and id = $2 returning id",
-                [tenantId, id, patch.name ?? null, patch.pinned ?? null, patch.purpose ?? null],
+                "update os.project set name = coalesce($3, name), pinned = coalesce($4, pinned), purpose = coalesce($5, purpose), rules = coalesce($6::text[], rules) where tenant_id = $1 and id = $2 returning id",
+                [tenantId, id, patch.name ?? null, patch.pinned ?? null, patch.purpose ?? null, patch.rules === undefined ? null : [...patch.rules]],
             );
 
             return changed.length === 0 ? undefined : projectOf(tenantId, id);

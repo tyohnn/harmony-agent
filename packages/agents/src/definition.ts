@@ -10,8 +10,9 @@ import { Schema } from "effect";
  *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
  *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 커스텀 도구와 멀티에이전트는 이 창의 실행(클로드 코드)에 아직 넘기지 않는다.
  *    - 스킬은 실행에 SDK 의 스킬 필터로 넘긴다(`skills.ts`). `custom` 의 `skill_id` 는 설치한 앱의 스킬을 `<앱 번호>:<스킬 이름>` 으로 가리킨다.
- * ⚠ **우리가 더한 칸은 둘이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`). 실행이 Anthropic 컨테이너가 아니라
- *    클로드 코드이기 때문이다.
+ * ⚠ **우리가 더한 칸은 다섯이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`)은 실행이 Anthropic 컨테이너가 아니라
+ *    클로드 코드이기 때문이고, 앱(`apps`) · 규칙(`rules`) · 트리거 본(`triggers`)은 에이전트를 앱 · 약속 · 깨우는 길까지 정의로 묶기 때문이다
+ *    (2026-11-18, `definition-parts.ts`). 셋은 없어도 되는 칸이라 옛 버전도 그대로 읽힌다.
  * ⚠ **바꾸면 새 버전이 선다.** 버전은 1 부터 차례로 붙고, 지난 버전은 고치지 않는다. 아무것도 바뀌지 않은 고침은 지금 버전을
  *    그대로 돌려준다. 고칠 때 버전을 주면 지금 버전과 다를 때 거절한다(낙관적 동시성).
  */
@@ -82,6 +83,17 @@ export const Multiagent = Schema.Struct({
 
 export type Multiagent = typeof Multiagent.Type;
 
+/** 일정 트리거의 본. 다섯 칸 cron 을 그 시간대의 벽시계로 맞춘다(`cron.ts`) */
+export const ScheduleTrigger = Schema.Struct({ kind: Schema.Literal("schedule"), cron: Schema.String, timezone: Schema.String, message: Schema.String });
+
+/** 웹훅 트리거의 본. 주소는 프로젝트가 소유하므로 본에는 깨울 말만 있다 */
+export const WebhookTrigger = Schema.Struct({ kind: Schema.Literal("webhook"), message: Schema.String });
+
+/** 트리거의 본. 에이전트를 프로젝트에 더하면 프로젝트의 트리거로 복사된다(옮기는 차례 4) */
+export const TriggerTemplate = Schema.Union([ScheduleTrigger, WebhookTrigger]);
+
+export type TriggerTemplate = typeof TriggerTemplate.Type;
+
 export const AgentConfig = Schema.Struct({
     name: Schema.String,
     description: Schema.optionalKey(Schema.String),
@@ -97,6 +109,12 @@ export const AgentConfig = Schema.Struct({
     hooks: Schema.Array(Schema.Struct({ event: Schema.String, command: Schema.String })),
     /** Managed Agents 의 `metadata`. 운영이 관리하는 정의의 표시(`harmony.ts` 의 `MANAGED_KEY`)도 여기 둔다 */
     metadata: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    /** 이 에이전트가 쓰는 앱의 번호. 세션은 그 가운데 실행 주체가 추가한 앱만 싣고, 칸이 없는 옛 정의는 추가한 앱을 모두 싣는다(`appsToLoad`) */
+    apps: Schema.optionalKey(Schema.Array(Schema.String)),
+    /** 행동의 약속(「이렇게 하라 / 하지 마라」) 한 줄씩. 사실은 메모리에 둔다 */
+    rules: Schema.optionalKey(Schema.Array(Schema.String)),
+    /** 트리거의 본 */
+    triggers: Schema.optionalKey(Schema.Array(TriggerTemplate)),
 });
 
 export type AgentConfig = typeof AgentConfig.Type;

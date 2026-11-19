@@ -65,6 +65,11 @@ export const ChannelPurpose = Schema.Struct({ purpose: Schema.String, editable: 
 
 export type ChannelPurpose = typeof ChannelPurpose.Type;
 
+/** 프로젝트의 규칙(2026-11-18)과 호출한 사람이 고칠 수 있는지. 프로젝트 설정이 서버에서 읽어 받는다 */
+export const ProjectRules = Schema.Struct({ rules: Schema.Array(Schema.String), editable: Schema.Boolean });
+
+export type ProjectRules = typeof ProjectRules.Type;
+
 export const channelPurpose = (kind: "team" | "project", id: string): Promise<Sent<ChannelPurpose>> => send(ChannelPurpose, paths.channelPurposeApi(kind, id));
 
 export const teamDetail = (id: string): Promise<Sent<TeamDetail>> => send(TeamDetail, paths.teamApi(id));

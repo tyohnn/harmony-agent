@@ -88,7 +88,7 @@ test.describe("에이전트", () =>
         await raw.fill(valid.replace(/"name": "[^"]*"/, '"name": "원본에서 고침"'));
         await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toHaveCount(0);
         await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
-        await page.getByRole("button", { name: "되실행하기" }).click();
+        await page.getByRole("button", { name: "되돌리기" }).click();
 
         await page.getByRole("button", { name: "렌더링됨" }).click();
         await page.getByRole("combobox", { name: "버전" }).selectOption("1");

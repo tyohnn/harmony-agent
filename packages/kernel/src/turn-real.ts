@@ -5,12 +5,13 @@ import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
 import { listApps } from "./apps";
-import { seatLoad, withMovedSkills } from "./seat-load";
+import { droppedAppsOf, seatLoad, withMovedSkills } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
 import { turnMemory } from "./memory-turn";
+import { rulesPrompt, withRules } from "./project-rules";
 import { turnRules } from "./permission-rules";
 import { runReal } from "./real";
 import type { LiveSession, PreparedMessage, TurnHandle } from "./registry";
@@ -138,13 +139,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 배포의 세션은 실행 주체가 추가한 앱 · 조직 앱의 스킬을 모두 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-11, `seat-load.ts`).
-    //   배포 없는 세션은 설치한 앱을 모두 싣는다
+    // ⚠ 배포의 세션은 정의에 적힌 앱(칸이 없는 옛 정의는 실행 주체가 추가한 앱 모두) · 조직 앱의 스킬을 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-18, `seat-load.ts`).
+    //   배포 없는 세션은 추가한 앱을 모두 싣는다
     // ⚠ 정의에 남은 옛 이름 `org:<이름>` 은 옮긴 조직 앱의 이름으로 읽는다(2026-11-16)
     // ⚠ 턴은 실행 주체(`runner.ts`)가 추가한 앱과 그 사람의 연결로 실행된다(2026-11-18). 정의가 적었어도 실행 주체가 추가하지 않은 앱은 싣지 않고 알린다
     const runnerConfig = await withSessionRunner(session.id, config, speakerOf(message)?.userId ?? null);
     const definitionSkills = await withMovedSkills(instance?.definition?.skills ?? [], config);
-    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills }, await listApps(runnerConfig), runnerConfig);
+    const definitionApps = instance?.definition?.apps;
+    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills, ...(definitionApps === undefined ? {} : { definitionApps }) }, await listApps(runnerConfig), runnerConfig);
     const apps = loadedSeat.apps;
 
     if (loadedSeat.missing.length > 0)
@@ -154,6 +156,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
     // ⚠ 사람이 `@` 로 선택한 것을 싣는 길은 DM 과 함께 걷었다(2026-11-17). 말의 `mentions` 는 이벤트에만 남는다
     const turnApps = await appTurn(apps, session.id, context, { ...await withSessionCredentials(session.id, config), ...(runnerConfig.runner === undefined ? {} : { runner: runnerConfig.runner }) });
+    const droppedApps = droppedAppsOf(loadedSeat, turnApps);
+
+    // ⚠ 정의가 적었지만 싣지 못한 앱(추가하지 않음 · 연결하지 않음)도 스킬처럼 서버 기록에 남긴다. 추가하지 않은 앱은 위의 `apps.missing` 으로도 알린다
+    if (instance !== undefined && droppedApps.length > 0)
+    {
+        console.warn(`[kernel] 정의의 앱을 싣지 않았어요(${session.id}): ${droppedApps.map((dropped) => `${dropped.appId}(${dropped.reason})`).join(", ")}`);
+    }
+
     const appSkills = await skillPlugins(loadedSeat.skillApps, runnerConfig);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
@@ -165,7 +175,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    const memory = loaded?.system;
+    // ⚠ 규칙(프로젝트 → 에이전트)은 턴마다 읽어 정의의 지침 뒤 · 메모리 앞에 싣는다(`project-rules.ts`). 읽지 못해도 턴은 실행된다(규칙 없이)
+    const ruleText = instance === undefined ? undefined : await rulesPrompt(session.seat, instance.definition, config).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 규칙을 읽지 못했어요(${session.id})`, error);
+
+        return undefined;
+    });
+    const memory = withRules(ruleText, loaded?.system);
     const preface = [briefing?.text, loaded?.changes].filter((part) => part !== undefined && part !== "").join("\n\n");
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions({ ...instance.definition, skills: [...definitionSkills] }, memory, names), names, loadedSeat.off);

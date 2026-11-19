@@ -263,7 +263,8 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
 /**
  * 정의의 버전을 Agent SDK 의 선택으로 옮긴다.
  *
- * - 시스템 프롬프트: 클로드 코드의 기본 프롬프트 뒤에 정의의 프롬프트와 메모리(안내와, 채널 밖의 대화면 자리마다의 메모리, `memory-context.ts`)를 덧붙인다.
+ * - 시스템 프롬프트: 클로드 코드의 기본 프롬프트 뒤에 정의의 프롬프트와, 규칙(「## 규칙」, `project-rules.ts`) · 메모리(안내와, 채널 밖의 대화면 자리마다의
+ *   메모리, `memory-context.ts`)를 덧붙인다. 규칙과 메모리는 부르는 쪽이 `memory` 한 글로 이어 넘긴다(`withRules`).
  * - 기본 제공 도구(`agent_toolset_20260401`): Managed Agents 의 이름을 클로드 코드의 도구로 옮긴다(bash → Bash 등).
  *   늘 허용은 `allowedTools`, 끄기는 `disallowedTools`, 늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`).
  *   자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다. 묶음을 뺐으면 여섯을 모두 끈다.
