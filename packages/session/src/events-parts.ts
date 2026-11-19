@@ -122,14 +122,23 @@ export const TriggerOrigin = Schema.Struct({ id: Schema.String });
 export type TriggerOrigin = typeof TriggerOrigin.Type;
 
 /**
- * 그 말로 시작한 턴이 사람이 없는 턴인가(2026-11-18, 사람의 결정). 프로젝트의 트리거가 실행했고 말한 사람이 없는 턴만 그렇다.
- * 그 턴에서는 배포된 에이전트가 「늘 묻기」로 정한 도구를 묻지 않고 허용한다(`@os-playground/agents` 의 `deploymentToolGates`).
+ * 그 말로 시작한 턴이 사람이 없는 턴인가(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 그 말을 한 사람(`speakerOf`)이 없으면 그렇다.
+ * 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트) · 에이전트가 전한 말(`relay`) · 스레드 끝 알림(`wake`) · 앱이 청한 재실행 · 세션의 재실행(`wake.schedule`)이
+ * 모두 여기에 든다. 그 턴에서는 배포된 에이전트가 「늘 묻기」로 정한 도구를 묻지 않고 허용한다(`@os-playground/agents` 의 `deploymentToolGates`).
  *
- * ⚠ 에이전트가 전한 말 · 스레드 끝 알림 · 세션의 재실행(`wake.schedule`)도 말한 사람이 없지만 넣지 않는다. 모델이 스스로 고를 수 있는 길이라
- *    사람이 있는 턴의 「늘 묻기」를 그 길로 비켜 가게 된다. 그 턴의 질문은 지금처럼 그 세션을 볼 수 있는 사람이 답한다.
+ * ⚠ **출처를 늘어놓지 않고 말한 사람이 없는지로 정한다.** 커널은 사람이 보낸 말에만 보낸 이(`by`)를, 사람이 채널에 남긴 말에만 남긴 사람
+ *    (`inbound.person`)을 싣는다. 승인을 누가 하는지(`starterOf`)와 「항상 허용」을 누구 것으로 싣는지도 같은 `speakerOf` 로 정해서, 사람이 없는 턴과
+ *    시작한 사람이 없는 턴이 늘 같다. 사람 없이 말을 보내는 새 길이 생겨도 따로 적지 않아도 된다.
+ * ⚠ 예전에는 모델이 스스로 고를 수 있는 길(전한 말 · 재실행)로 「늘 묻기」를 비켜 갈까 봐 트리거만 넣었다. 지금은 사람이 없는 턴에서 멈추는 것보다 끝까지
+ *    도는 것이 낫다고 정했다(2026-11-19). 「끄기」는 그대로 막는다.
  */
-export const unattendedTurn = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound; readonly trigger?: TriggerOrigin }): boolean =>
-    message.trigger !== undefined && speakerOf(message) === undefined;
+export const unattendedTurn = (message: {
+    readonly by?: SpeakerRef;
+    readonly inbound?: ChannelInbound;
+    readonly relay?: Relay;
+    readonly wake?: true;
+    readonly trigger?: TriggerOrigin;
+}): boolean => speakerOf(message) === undefined;
 
 /**
  * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
@@ -166,7 +175,7 @@ export const MessageParts = {
     comment: Schema.optionalKey(CommentOrigin),
     /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 사람이 한 말이 아니라 창은 말풍선 대신 한 줄로 세운다 */
     wake: Schema.optionalKey(Schema.Literal(true)),
-    /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18). 사람이 한 말이 아니다(`unattendedTurn`) */
+    /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18). 사람이 한 말이 아니다 */
     trigger: Schema.optionalKey(TriggerOrigin),
 } as const;
 

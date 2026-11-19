@@ -136,6 +136,7 @@ const nextQueued = (events: ReadonlyArray<SessionEvent>): QueuedItem | undefined
         ...(queued.by === undefined ? {} : { by: queued.by }),
         ...(queued.inbound === undefined ? {} : { inbound: queued.inbound }),
         ...(queued.comment === undefined ? {} : { comment: queued.comment }),
+        ...(queued.wake === true ? { wake: true as const } : {}),
         ...(queued.trigger === undefined ? {} : { trigger: queued.trigger }),
     };
 };

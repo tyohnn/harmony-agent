@@ -14,8 +14,9 @@ import { BUILTIN_TOOLS, toolEnabled, type ToolChoice } from "./toolsets";
  * ⚠ **정하지 않은 도구는 자동이다.** 자동은 세션의 권한 방식이 정한다. 그래서 줄이 없는 배포된 에이전트는 지금 동작 그대로 돌고, 자동으로 되돌리면 줄을 지운다.
  * ⚠ **앱 도구 하나의 값은 그 도구의 줄 → 앱 통째 기본값 → 자동 차례로 정한다.** 앱 통째 기본값을 바꾸면 그 앱의 도구마다의 줄을 걷는다.
  * ⚠ 기본 제공 도구는 에이전트 정의가 켠 것만 권한을 받는다. 에이전트 정의가 끈 도구는 배포된 에이전트가 늘 허용이어도 꺼진다.
- * ⚠ **사람이 없는 턴에서는 늘 묻기를 늘 허용으로 싣는다**(2026-11-18, 사람의 결정). 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트)가 실행한 턴은
- *    물을 사람이 없어 늘 묻기면 그 도구를 쓰지 못했다(`deploymentToolGates` 의 `presence`). 끄기는 그대로 막고, 조직의 상한(늘 묻기)은 여기 섞지 않아 그대로 묻는다.
+ * ⚠ **사람이 없는 턴에서는 늘 묻기를 늘 허용으로 싣는다**(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 말한 사람이 없는 말(프로젝트의 트리거 ·
+ *    에이전트가 전한 말 · 스레드 끝 알림 · 재실행)로 시작한 턴은 물을 사람이 없어 늘 묻기면 그 도구를 쓰지 못했다(`deploymentToolGates` 의 `presence`).
+ *    끄기는 그대로 막는다. 조직의 「승인 필요」도 사람이 없는 턴에서는 허용으로 싣되(2026-11-19) 여기 섞지 않고 `orgToolGates` 가 따로 옮긴다.
  */
 export const ToolChoiceSchema = Schema.Literals(["auto", "always_allow", "always_ask", "off"]);
 
@@ -145,7 +146,7 @@ export const choicesWithin = (org: ToolPolicy | undefined): ReadonlyArray<ToolCh
     }
 };
 
-/** 그 턴에 답할 사람이 있는가. 프로젝트의 트리거가 실행한 턴만 `unattended` 다(`@os-playground/session` 의 `unattendedTurn`) */
+/** 그 턴에 답할 사람이 있는가. 말한 사람이 없는 말로 시작한 턴이 `unattended` 다(`@os-playground/session` 의 `unattendedTurn`) */
 export type TurnPresence = "attended" | "unattended";
 
 /** SDK 에 실을 세 목록. `ask` 는 이름 그대로이거나 `__` 로 끝나면 그 이름으로 시작하는 도구 모두다(`mustAsk`) */
@@ -221,3 +222,20 @@ export const deploymentToolGates = (
 
     return into;
 };
+
+/** 조직의 도구 권한 가운데 턴에 실을 두 목록. 묻지 않을 도구(`allowed`)와 「승인 필요」라 훅이 물을 도구(`ask`)다 */
+export interface OrgToolGates
+{
+    readonly allowed: ReadonlyArray<string>;
+    readonly ask: ReadonlyArray<string>;
+}
+
+/**
+ * 조직의 도구 권한을 그 턴의 처지로 옮긴다(2026-11-19, 사람의 결정). 사람이 없는 턴은 조직이 「승인 필요」로 정한 도구도 물을 사람이 없어 허용으로 싣는다.
+ * 지금은 사람이 없는 턴에서 멈추는 것보다 끝까지 도는 것이 낫다고 정했다.
+ *
+ * ⚠ 조직의 「막기」는 여기 오지 않는다. 커널이 `disallowedTools` 로 따로 싣고(`app-turn.ts`) 클로드 코드에서 막기가 이겨서 사람이 없는 턴에서도 그대로 막힌다.
+ *    배포된 에이전트의 끄기와 에이전트 정의가 끈 도구도 같다(`deploymentToolGates`). 「도구 권한」 탭이 고를 수 있는 값(`choicesWithin`)은 그대로다.
+ */
+export const orgToolGates = (org: OrgToolGates, presence: TurnPresence): OrgToolGates =>
+    (presence === "unattended" ? { allowed: [...org.allowed, ...org.ask.filter((name) => !org.allowed.includes(name))], ask: [] } : org);

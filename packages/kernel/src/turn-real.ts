@@ -1,4 +1,4 @@
-import { specOf, type Briefing, type AgentInstance } from "@os-playground/agents";
+import { orgToolGates, specOf, type Briefing, type AgentInstance } from "@os-playground/agents";
 import { speakerOf, unattendedTurn, type AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
@@ -194,8 +194,10 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 도구 권한은 턴마다 DB 에서 다시 읽는다. 세션을 연 뒤 배포한 사람이 바꾼 권한도 다음 턴부터 걸린다. 읽지 못하면 세션을 열 때의 값이다
     const fresh = instance === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instance.record.id).catch(loggedAs(`배포된 에이전트의 도구 권한을 다시 읽지 못했어요(${session.id})`, undefined));
     const permissions = (fresh ?? instance?.record)?.toolPermissions;
-    // ⚠ 프로젝트의 트리거가 실행한 턴(사람이 없는 턴)은 배포된 에이전트의 늘 묻기를 허용으로 싣는다(2026-11-18). 조직의 늘 묻기는 `turnApps.alwaysAsk` 로 그대로 묻는다
+    // ⚠ 말한 사람이 없는 말(트리거 · 전한 말 · 스레드 끝 알림 · 재실행)로 시작한 턴은 사람이 없는 턴이라 배포된 에이전트와 조직의 늘 묻기를 허용으로
+    //   싣는다(2026-11-18, 2026-11-19 에 넓혔다, 도메인의 `unattendedTurn` · `orgToolGates`). 어느 겹의 끄기 · 막기든 그대로 막는다
     const presence = unattendedTurn(message) ? "unattended" as const : "attended" as const;
+    const org = orgToolGates({ allowed: turnApps.allowedTools, ask: turnApps.alwaysAsk }, presence);
     const deploymentTools = { ...(permissions === undefined ? {} : { permissions }), apps: Object.entries(turnApps.tools).map(([id, tools]) => ({ id, tools })), presence };
     const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, deploymentTools), names, loadedSeat.off);
 
@@ -221,7 +223,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0
                 ? {}
-                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, alwaysAsk: turnApps.alwaysAsk, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined || input.carry === true ? {} : { note: turnApps.note }) } }),
+                : { apps: { servers: turnApps.servers, allowedTools: org.allowed, disallowedTools: turnApps.disallowedTools, alwaysAsk: org.ask, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined || input.carry === true ? {} : { note: turnApps.note }) } }),
             ...(system === undefined ? {} : { system }),
             ...(proxy === undefined ? {} : { proxy }),
             ...(plugins.length === 0 ? {} : { plugins }),

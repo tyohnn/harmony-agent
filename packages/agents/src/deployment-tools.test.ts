@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blankConfig } from "./definition";
-import { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, deploymentToolGates, toolPermissionsIssue, withAppDefault, withAppToolChoice, withBuiltinChoice, type DeploymentToolPermissions } from "./deployment-tools";
+import { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, deploymentToolGates, orgToolGates, toolPermissionsIssue, withAppDefault, withAppToolChoice, withBuiltinChoice, type DeploymentToolPermissions } from "./deployment-tools";
 import { withToolEnabled } from "./toolsets";
 
 const NONE: DeploymentToolPermissions = {};
@@ -124,5 +124,20 @@ describe("실행할 때 싣는 목록", () =>
     it("이 턴에 실리지 않은 앱의 줄은 싣지 않는다", () =>
     {
         expect(deploymentToolGates(blankConfig("가"), withAppDefault(NONE, "linear", "off"), [])).toEqual({ allowed: [], disallowed: [], ask: [] });
+    });
+});
+
+describe("조직의 도구 권한을 턴에 싣기", () =>
+{
+    const org = { allowed: ["mcp__notion__search"], ask: ["mcp__notion__create_page"] };
+
+    it("사람이 있는 턴은 조직이 승인 필요로 정한 앱 도구를 그대로 묻는다", () =>
+    {
+        expect(orgToolGates(org, "attended")).toEqual(org);
+    });
+
+    it("사람이 없는 턴에서는 조직이 승인 필요로 정한 앱 도구도 허용 목록에 서고 묻는 목록은 빈다 — 막기는 조직이 따로 실어 그대로 막는다", () =>
+    {
+        expect(orgToolGates(org, "unattended")).toEqual({ allowed: ["mcp__notion__search", "mcp__notion__create_page"], ask: [] });
     });
 });
