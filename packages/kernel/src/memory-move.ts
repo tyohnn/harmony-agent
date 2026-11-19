@@ -4,6 +4,7 @@ import { channelOfKey, MEMORY_FOLDER, mediaTypeOf, type FileAuthor, type Memory,
 
 import type { KernelConfig } from "./config";
 import { textBytes, writeSpaceFile } from "./drive-bytes";
+import { isManagedDeployment } from "./managed";
 
 /**
  * 옛 기억(`os.memory`, 12b 의 범위 키)을 메모리 공간으로 옮긴다(2026-11-06). 옮긴 뒤로는 옛 표를 쓰지 않고, 표를 삭제하는 일은 다음 마이그레이션의 몫이다.
@@ -17,6 +18,7 @@ import { textBytes, writeSpaceFile } from "./drive-bytes";
  * ⚠ **옮긴 자리에 버전이 하나라도 있으면 옮기지 않는다.** 삭제한 파일도 버전이 남으므로, 사람이나 에이전트가 삭제한 메모리가 되살아나지 않는다. 그래서 다시
  *    호출해도 안전하고, 처음 읽을 때(`memory-context.ts`)와 스크립트(`scripts/move-memory.mjs`)가 같은 길을 쓴다.
  * ⚠ 쓴 이는 그 기억의 마지막 버전을 쓴 이다(세션이면 그 배포된 에이전트를 함께 적는다). 판정은 지나지 않는다. 옮기는 자리는 그 기억이 이미 보이던 범위 그대로다.
+ * ⚠ **하모니의 옛 기억은 옮기지 않는다**(2026-11-19). 하모니에게는 에이전트 공간이 없어 옮길 자리가 없고, 커널의 이 길이 판정 없이 그 공간을 다시 세우면 안 된다.
  * ⚠ 비공개 채널의 범위는 그 채널의 공간으로 가서 그 채널을 보는 사람이 그대로 본다. 공개 채널의 범위는 12b 에 없었다(공개는 조직 공개로 적혔다).
  */
 const done = new Set<string>();
@@ -75,7 +77,7 @@ export const moveOldMemory = async (instanceId: string, config: KernelConfig, no
     }
 
     const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
-    const memories = instance === undefined ? [] : await config.store.listMemories(config.tenantId, instance.memoryStoreId);
+    const memories = instance === undefined || await isManagedDeployment(instanceId, config) ? [] : await config.store.listMemories(config.tenantId, instance.memoryStoreId);
     let moved = 0;
 
     for (const memory of memories)

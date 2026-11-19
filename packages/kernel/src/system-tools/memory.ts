@@ -14,7 +14,7 @@ import { Schema } from "effect";
 import { listSpace, readDriveFile, writeDriveFile } from "../drive";
 import { defineTool, type SystemTool } from "./registry";
 import { loggedAs } from "../failure";
-import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, INVALID_PATH, memoryPath, NO_FILE, NO_PLACE, ok, placesOf, rewrite, writtenOutcome } from "./memory-access";
+import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, INVALID_PATH, memoryPath, missingPlace, NO_FILE, NO_PLACE, ok, placesOf, rewrite, writtenOutcome } from "./memory-access";
 
 /**
  * 메모리 도구 묶음(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 에이전트는 이 묶음으로만 메모리를 읽고 고친다
@@ -51,7 +51,7 @@ export const memoryView = defineTool({
             case "root":
                 return ok({ places: places.map((place) => ({ path: place.root, kind: place.kind })) });
             case "missing":
-                return fail(NO_PLACE);
+                return fail(missingPlace(places, input.path));
             case "invalid":
                 return fail(INVALID_PATH);
             case "folder":

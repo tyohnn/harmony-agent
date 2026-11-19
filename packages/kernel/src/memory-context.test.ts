@@ -90,6 +90,18 @@ describe("세션에 넣는 메모리", () =>
         expect(coordinator).toContain("- 프로젝트의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었으면 /memories/project/MEMORY.md 를");
     });
 
+    it("하모니의 시스템 프롬프트는 프로젝트 메모리만 안내하고 에이전트 메모리를 적지 않는다. 하모니에게는 에이전트 공간이 없다(2026-11-19)", async () =>
+    {
+        const project = await projectInLedger("하모니의 자리", config);
+        const harmony = project.coordinator.type === "instance" ? project.coordinator.instanceId : "";
+        const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: project.id }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" });
+        const session = await sessionOf({ threadId: root?.id ?? "" }, harmony);
+
+        expect((await sessionPlaces(session, harmony, config))?.places.map((place) => place.kind)).toEqual(["project"]);
+        expect(await memoryPrompt(session, harmony, config)).toContain("- /memories/project/: 이 프로젝트의 사실과 결정");
+        expect(await memoryPrompt(session, harmony, config)).not.toContain("/memories/agent");
+    });
+
     it("meta 칸이 빈 지난 메모리 파일은 읽는 김에 frontmatter 를 읽어 채운다", async () =>
     {
         const space = await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "agent", instanceId: cast.copy }, createdAt: "2026-11-06T05:00:00.000Z" });
