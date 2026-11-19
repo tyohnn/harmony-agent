@@ -246,7 +246,7 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
  *   메모리, `memory-context.ts`)를 덧붙인다. 규칙과 메모리는 부르는 쪽이 `memory` 한 글로 이어 넘긴다(`withRules`).
  * - 도구 권한: 배포된 에이전트가 기본 제공 도구와 앱 도구마다 정한 값(도메인의 `deploymentToolGates`)이다. 늘 허용은 `allowedTools`, 끄기는 `disallowedTools`,
  *   늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`). 자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다.
- *   사람이 없는 턴(`presence: "unattended"`, 프로젝트의 트리거가 실행한 턴)은 늘 묻기를 늘 허용으로 싣는다(2026-11-18).
+ *   사람이 없는 턴(`presence: "unattended"`, 말한 사람이 없는 말로 시작한 턴)은 늘 묻기를 늘 허용으로 싣는다(2026-11-18, 2026-11-19 에 넓혔다).
  *   에이전트 정의가 끈 기본 제공 도구는 늘 막는다. 조직의 상한은 `app-turn.ts` 가 따로 싣고, 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
  * - 훅: 세션 설정의 `hooks` 로 넘긴다.
  * - 메모리: 클로드 코드의 자동 메모리를 끈다(`autoMemory: false`, SDK 설정의 `autoMemoryEnabled`). 메모리는 서버가 조합해 넣고 메모리 도구로 고친다.
