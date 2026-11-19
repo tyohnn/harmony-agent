@@ -1,7 +1,7 @@
 import { blankConfig, harmonyConfig } from "@os-playground/agents";
 import { describe, expect, it } from "vitest";
 
-import { deployedAgents, orgDefinitions } from "./managedAgent";
+import { agentSpaceReadOnly, deployedAgents, orgDefinitions } from "./managedAgent";
 
 describe("조직의 에이전트 정의 목록", () =>
 {
@@ -18,5 +18,20 @@ describe("배포된 에이전트의 선택지", () =>
     it("하모니의 내부 줄은 빠진다 — 하모니는 배포된 에이전트로 보이지 않는다", () =>
     {
         expect(deployedAgents([{ id: "d1" }, { id: "h", harmony: true }, { id: "d2", harmony: false }]).map((choice) => choice.id)).toEqual(["d1", "d2"]);
+    });
+});
+
+describe("에이전트 공간의 읽기 전용 안내", () =>
+{
+    it("하모니의 공간은 조직 소유자에게도 읽기 전용이고 운영이 관리한다고 알린다", () =>
+    {
+        expect(agentSpaceReadOnly({ owner: true, harmony: true })).toBe("하모니의 공간은 운영이 관리해요. 읽기만 할 수 있어요.");
+        expect(agentSpaceReadOnly({ owner: false, harmony: true })).toBe("하모니의 공간은 운영이 관리해요. 읽기만 할 수 있어요.");
+    });
+
+    it("다른 배포된 에이전트의 공간은 소유자에게 열리고, 소유자가 아니면 소유자만 쓴다고 알린다", () =>
+    {
+        expect(agentSpaceReadOnly({ owner: true, harmony: false })).toBeUndefined();
+        expect(agentSpaceReadOnly({ owner: false, harmony: false })).toBe("조직 소유자만 파일을 업로드하고 만들 수 있어요.");
     });
 });

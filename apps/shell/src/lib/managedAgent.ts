@@ -19,3 +19,11 @@ export const isManagedDefinition = (row: Definition): boolean => isManaged(row.c
 
 /** 하모니의 에이전트 정의 · 배포된 에이전트의 주소를 열었을 때 서는 빈 화면의 글 */
 export const MANAGED_AGENT_NOTICE = { title: "하모니는 운영이 관리하는 에이전트예요", description: "프로젝트마다 코디네이터를 맡아요." } as const;
+
+/**
+ * 에이전트 공간(`/drive/agents/<번호>`)에서 쓰지 못할 때의 안내. 쓸 수 있으면 `undefined` 다. 판정은 커널의 드라이브가 하고(`canWrite`), 화면은 단추를 걷고 이 글을 보인다.
+ *
+ * ⚠ 하모니의 공간은 조직 소유자도 읽기만 한다(2026-11-19). 다른 에이전트 공간은 조직 소유자만 쓴다(보안 리뷰 2026-11-06).
+ */
+export const agentSpaceReadOnly = ({ owner, harmony }: { readonly owner: boolean; readonly harmony: boolean }): string | undefined =>
+    harmony ? "하모니의 공간은 운영이 관리해요. 읽기만 할 수 있어요." : owner ? undefined : "조직 소유자만 파일을 업로드하고 만들 수 있어요.";
