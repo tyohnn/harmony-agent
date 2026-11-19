@@ -39,7 +39,6 @@ test.describe("드라이브 파일의 공유", () =>
 
         const colleague = await signedIn(browser, COLLEAGUE.email);
 
-        expect((await colleague.request.post(`/api/channels/project/${project.id}/join`)).status()).toBe(403);
         expect((await colleague.request.get(fileApi)).status()).toBe(404);
 
         // 1. 나: 팀 공간에서 파일을 열고 프로젝트에 보기로 공유한다

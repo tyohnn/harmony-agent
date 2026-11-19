@@ -78,9 +78,7 @@ export function ProjectAgentsPanel({ projectId, agents, viewOnly }: { readonly p
                 {agents.coordinator === undefined ? null : <Row agent={agents.coordinator} lead />}
                 {agents.members.map((agent) => <Row key={agent.id} agent={agent} onRemove={adding || viewOnly ? undefined : () => remove(agent)} />)}
             </ul>
-            {agents.members.length === 0
-                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{viewOnly ? "아직 더한 에이전트가 없어요." : "아직 더한 에이전트가 없어요. 「에이전트 추가」로 일을 맡길 에이전트를 더해 주세요."}</p>
-                : null}
+            {agents.members.length === 0 ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 더한 에이전트가 없어요.</p> : null}
         </div>
     );
 }
