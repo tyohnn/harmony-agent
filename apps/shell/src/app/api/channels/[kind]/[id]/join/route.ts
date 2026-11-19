@@ -4,9 +4,10 @@ import { channelScopeOf } from "../../../../_lib/channels";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 공개 채널에 들어온다(12b). 팀 채널이면 팀원이, 프로젝트 채널이면 그 프로젝트에 초대받은 이가 된다. 이미 구성원이면 그대로 200 이다.
+ * 공개 팀 채널에 들어와 팀원이 된다(12b). 이미 구성원이면 그대로 200 이다.
  *
- * ⚠ 비공개 채널은 들어오는 길이 없어 403 이다. 구성원이 팀 설정이나 프로젝트의 사람에서 더한다. 없거나 볼 수 없는 채널은 404 다.
+ * ⚠ 비공개 채널은 들어오는 길이 없어 403 이다. 구성원이 팀 설정에서 더한다. 없거나 볼 수 없는 채널은 404 다.
+ * ⚠ 프로젝트 채널도 들어오는 길이 없어 403 이다(2026-11-19). 프로젝트는 만든 사람 하나의 것이고 다른 조직원은 공개 프로젝트를 보기만 한다.
  */
 export const POST = asPerson(async (_request, { params }: { params: Promise<{ kind: string; id: string }> }, kernel): Promise<Response> =>
 {
@@ -19,7 +20,7 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ ki
         case "joined":
             return Response.json(joined.standing);
         case "closed":
-            return Response.json({ error: "비공개 채널은 멤버가 초대하면 들어올 수 있어요." }, { status: 403 });
+            return Response.json({ error: scope?.kind === "project" ? "프로젝트는 만든 사람만 다룰 수 있어요. 다른 사람은 볼 수만 있어요." : "비공개 채널은 멤버가 초대하면 들어올 수 있어요." }, { status: 403 });
         case "missing":
             return Response.json({ error: "채널이 없어요." }, { status: 404 });
     }

@@ -5,11 +5,11 @@ import { openProjectWithTeam } from "./helpers";
 
 /**
  * 드라이브 파일의 공유(`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`). 같은 조직의 「나」(소유자)와
- * 「동료」(구성원)로 잰다. 나는 비공개 팀 공간의 파일을 공개 프로젝트 공간에 보기로 공유하고, 그 프로젝트에 들어온 동료가 프로젝트 공간에서 그
+ * 「동료」(구성원)로 잰다. 나는 비공개 팀 공간의 파일을 공개 프로젝트 공간에 보기로 공유하고, 그 프로젝트를 보는 동료가 프로젝트 공간에서 그
  * 파일을 읽지만 고치지 못하며, 공유를 거두면 그 파일이 사라진다.
  *
  * ⚠ 나는 소유자라 모든 공간을 읽는다. 그래서 보지 못하는 쪽은 늘 동료로 잰다. 동료는 제 브라우저 문맥으로 들어간다.
- * ⚠ 동료는 「참여하기」로 프로젝트에 들어와도 그 공간을 읽기만 한다(2026-11-18). 프로젝트 공간에는 만든 사람(나)만 쓴다.
+ * ⚠ 동료는 공개 프로젝트를 보기만 하고 들어오는 길이 없다(2026-11-19). 프로젝트 공간에는 만든 사람(나)만 쓴다.
  */
 const json = async <T>(response: Promise<{ json: () => Promise<unknown> }>): Promise<T> => (await (await response).json()) as T;
 
@@ -39,7 +39,7 @@ test.describe("드라이브 파일의 공유", () =>
 
         const colleague = await signedIn(browser, COLLEAGUE.email);
 
-        expect((await colleague.request.post(`/api/channels/project/${project.id}/join`)).ok()).toBe(true);
+        expect((await colleague.request.post(`/api/channels/project/${project.id}/join`)).status()).toBe(403);
         expect((await colleague.request.get(fileApi)).status()).toBe(404);
 
         // 1. 나: 팀 공간에서 파일을 열고 프로젝트에 보기로 공유한다
