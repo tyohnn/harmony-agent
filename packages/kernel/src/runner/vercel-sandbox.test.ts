@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sandboxNetworkPolicy } from "@os-playground/agents";
 
 import { INSTALL_LOCK } from "./sandbox-install";
-import { asUser, vercelPolicy } from "./vercel-sandbox";
+import { asUser, SANDBOX_IMAGE, sandboxParams, vercelPolicy } from "./vercel-sandbox";
 
 /**
  * 우리 네트워크 정책을 Vercel Sandbox 의 정책으로 옮기기(2026-11-08). 네트워크 시크릿은 호스트마다 규칙의 `transform` 헤더가 된다.
@@ -64,5 +64,17 @@ describe("다른 사용자로 실행하는 샌드박스 명령", () =>
         expect(shell[2]).toContain(`while [ -e ${INSTALL_LOCK} ]`);
         expect(shell[2]).toContain('exec "$@"');
         expect(shell.slice(-2)).toEqual(["node", "runner.mjs"]);
+    });
+});
+
+describe("Vercel Sandbox 를 세우는 값", () =>
+{
+    it("자리의 샌드박스는 옛 런타임(Amazon Linux)이 아니라 Vercel 의 universal 이미지(Ubuntu)로 세운다", () =>
+    {
+        const params = sandboxParams({ name: "os-test-1", vcpus: 2, tags: { app: "os-playground" }, ports: [9224] }, { region: "icn1" });
+
+        expect(SANDBOX_IMAGE).toBe("vercel/sandbox/universal");
+        expect(params).toMatchObject({ name: "os-test-1", image: SANDBOX_IMAGE, persistent: true, region: "icn1", ports: [9224], resources: { vcpus: 2 } });
+        expect(params).not.toHaveProperty("runtime");
     });
 });

@@ -2,7 +2,7 @@ import { Sandbox, type NetworkPolicy } from "@vercel/sandbox";
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 import { INSTALL_LOCK } from "./sandbox-install";
-import type { SandboxApi, SandboxMachine } from "./sandbox-port";
+import type { SandboxApi, SandboxMachine, SandboxOpenRequest } from "./sandbox-port";
 
 /**
  * 샌드박스 포트의 Vercel Sandbox 구현(실행 구조 C-6). 자리마다 이름이 있는 지속 샌드박스(`persistent: true`)를 켠다. 멈출 때 디스크를 스냅숏하고,
@@ -14,7 +14,10 @@ import type { SandboxApi, SandboxMachine } from "./sandbox-port";
  * ⚠ `user` 를 준 명령은 기본 사용자가 `sudo -u` 로 그 사용자로 바꿔 실행하고, `sudo` 를 준 명령은 root 로 실행된다. 둘 다 없으면 기본 사용자다.
  * ⚠ **다른 사용자로 실행할 때 환경을 argv 에 싣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 실어, 턴의 대리 키가
  *    Vercel 의 명령 기록과 샌드박스의 `/proc/<pid>/cmdline` 에 남는다. 명령의 `env` 칸으로 넘기고 `sudo --preserve-env` 가 그 이름들만 잇는다.
- * ⚠ 이미지는 `node24` 다. 실행기는 그 Node 로 실행되고 SDK 는 그 npm 으로 깐다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
+ * ⚠ 이미지는 Vercel 의 `universal`(Ubuntu, `SANDBOX_IMAGE`)이다. Node · npm · git · python 이 깔려 있어 실행기는 그 Node 로 실행되고 SDK 는 그 npm 으로 깐다.
+ *    기본 사용자는 `ubuntu`, HOME 은 `/vercel` 이고 `/vercel/sandbox` 는 없다(`sandbox-install.ts` 의 `ensureAgent` 가 세운다). 옛 런타임 `node24`(Amazon Linux)는
+ *    2026-11-19 에 걷었다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
+ * ⚠ 이름 있는 샌드박스는 세울 때의 이미지로 다시 켜진다. 이미지를 바꾸면 `sandbox.ts` 의 `SANDBOX_LAYOUT` 을 올려 새 이름으로 세운다.
  * ⚠ 포트는 처음 세울 때만 정해진다(`ports`). 브라우저 문지기의 포트(13b) 없이 세운 자리는 `domain()` 이 없어 브라우저를 열지 못하고, 그 자리의 샌드박스를 삭제하고 다시 세워야 한다.
  */
 const IDLE_TIMEOUT_MS = 45 * 60 * 1000;
@@ -84,21 +87,29 @@ export const vercelPolicy = (policy: SandboxNetworkPolicy): NetworkPolicy =>
     return { allow: Object.fromEntries(hosts.map((host) => [host, rules.get(host) ?? []])) };
 };
 
+/** 자리의 샌드박스를 세우는 이미지. Vercel 이 관리하는 Ubuntu 이미지이고 태그를 적지 않아 늘 최신이다 */
+export const SANDBOX_IMAGE = "vercel/sandbox/universal";
+
+/** 자리의 샌드박스를 켜는 값. 자격과 `fetch` 는 `vercelSandboxes` 가 더한다 */
+export const sandboxParams = (request: SandboxOpenRequest, options: Pick<VercelSandboxOptions, "region">) => ({
+    name: request.name,
+    ...(options.region === undefined ? {} : { region: options.region }),
+    persistent: true,
+    image: SANDBOX_IMAGE,
+    resources: { vcpus: request.vcpus },
+    ports: [...request.ports],
+    timeout: IDLE_TIMEOUT_MS,
+    tags: { ...request.tags },
+    keepLastSnapshots: { count: KEEP_SNAPSHOTS },
+});
+
 export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi => ({
     open: async (request): Promise<SandboxMachine> =>
     {
         const sandbox = await Sandbox.getOrCreate({
             ...(options.credentials ?? {}),
             ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-            name: request.name,
-            ...(options.region === undefined ? {} : { region: options.region }),
-            persistent: true,
-            runtime: "node24",
-            resources: { vcpus: request.vcpus },
-            ports: [...request.ports],
-            timeout: IDLE_TIMEOUT_MS,
-            tags: { ...request.tags },
-            keepLastSnapshots: { count: KEEP_SNAPSHOTS },
+            ...sandboxParams(request, options),
         });
 
         return {
