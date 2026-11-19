@@ -31,7 +31,14 @@ const board = (page: Page): Locator => appWidgets(page).and(page.locator('[data-
 /** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
-const installedRow = (page: Page): Locator => page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
+/** 허용한 권한은 앱 상세의 권한 탭 › 「권한 관리」 창에서 본다(줄에는 배지 · 권한 메뉴가 서지 않는다). 창을 열고 그 창을 돌려준다 */
+const openGrants = async (page: Page): Promise<Locator> =>
+{
+    await page.goto("/apps/sample-todo/permissions");
+    await page.getByRole("button", { name: "권한 관리" }).click();
+
+    return page.getByRole("dialog");
+};
 
 test.describe("앱에게 더 주기", () =>
 {
@@ -41,10 +48,11 @@ test.describe("앱에게 더 주기", () =>
         const deploymentName = `카드 정리 비서 ${stamp}`;
 
         // 1. 매니페스트를 읽으면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 설치한다
-        await page.goto("/apps");
-        await page.getByRole("button", { name: "앱 설치" }).first().click();
-        await page.getByRole("textbox", { name: "매니페스트" }).fill(JSON.stringify(MANIFEST));
-        await page.getByRole("button", { name: "다음" }).click();
+        await page.goto("/apps/mine");
+        await page.getByRole("button", { name: "추가" }).click();
+        await page.getByRole("menuitem", { name: "앱 설치" }).click();
+        await page.getByRole("textbox", { name: "앱 설명 파일" }).fill(JSON.stringify(MANIFEST));
+        await page.getByRole("button", { name: "권한 보기" }).click();
 
         const dialog = page.getByRole("dialog");
         const consent = dialog.getByRole("list", { name: "권한" });
@@ -63,8 +71,13 @@ test.describe("앱에게 더 주기", () =>
         await page.screenshot({ path: test.info().outputPath("consent.png") });
         await dialog.getByRole("button", { name: "설치하기" }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(installedRow(page).getByText("메모리 쓰기", { exact: true })).toBeVisible();
-        await expect(installedRow(page).getByText("재실행", { exact: true })).toHaveCount(0);
+
+        const grants = await openGrants(page);
+
+        await expect(grants.getByRole("switch", { name: "메모리 쓰기" })).toBeChecked();
+        await expect(grants.getByRole("switch", { name: "재실행" })).not.toBeChecked();
+        await page.keyboard.press("Escape");
+        await expect(grants).toHaveCount(0);
 
         // 2. 배포 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 메시지로 지금 실행한다
         const agent = (await (await request.post("/api/agents", {
@@ -107,7 +120,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(view.getByRole("status")).toHaveText("사람들에게 알렸어요.");
 
         // 6. 설치할 때 끈 권한은 해요체 거절로 돌아온다
-        await view.getByRole("button", { name: "내일 재실행" }).click();
+        await view.getByRole("button", { name: "내일 다시 깨우기" }).click();
         await expect(view.getByRole("status")).toHaveText(SCHEDULE_DENIED);
 
         await page.goto("/inbox");
@@ -121,11 +134,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(notice).toHaveAttribute("data-unread", "false");
 
         // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 키로 호출한 다음 요청부터 거절된다
-        await page.goto("/apps");
-        await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
-        await page.getByRole("menuitem", { name: "권한" }).click();
-
-        const manage = page.getByRole("dialog");
+        const manage = await openGrants(page);
 
         await expect(manage.getByRole("heading", { name: "할 일 카드 권한" })).toBeVisible();
         await expect(manage.getByRole("switch", { name: "재실행" })).not.toBeChecked();
@@ -134,7 +143,8 @@ test.describe("앱에게 더 주기", () =>
         await manage.getByRole("switch", { name: "메모리 쓰기" }).click();
         await manage.getByRole("button", { name: "저장하기" }).click();
         await expect(manage).toHaveCount(0);
-        await expect(installedRow(page).getByText("메모리 쓰기", { exact: true })).toHaveCount(0);
+        await expect((await openGrants(page)).getByRole("switch", { name: "메모리 쓰기" })).not.toBeChecked();
+        await page.keyboard.press("Escape");
 
         await page.goto(`/sessions/${started.id}`);
         await idle(page);

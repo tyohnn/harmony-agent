@@ -15,7 +15,6 @@ import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { removeApp } from "./app-events";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
-import { saveAppKey } from "./connector-installs";
 import { savePublisherProfile } from "./connectors";
 import { createAgent, hire } from "./instances";
 import { mentionCandidates } from "./mention-context";
@@ -25,6 +24,7 @@ import { inlineHost, type RunnerHost } from "./runner/host";
 import type { TurnSpec } from "./runner/spec";
 import { addTeamMember, createTeam } from "./teams";
 import { fakeSdk, type FakeStep } from "./testing/fake-sdk";
+import { sealLogin } from "./testing/sealed-login";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { changeToolPermissions } from "./tool-permissions";
 import { channelToggles, dmToggles, setChannelToggle, setDmToggle, type DmToggles } from "./toggles";
@@ -294,14 +294,14 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
 
         await install("safe", "금고 둘", guardedUrl);
         // 남의 연결은 내 연결로 세지 않는다
-        await me.store.saveAppCredential(me.tenantId, { appId: "safe", holder: personHolder(COLLEAGUE_USER.id), kind: "token", status: "connected", sealed: "봉인한 글", resource: guardedUrl, now: "2026-11-11T00:00:00.000Z" });
+        await sealLogin("safe", "남의-토큰", guardedUrl, me, personHolder(COLLEAGUE_USER.id));
 
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")).toEqual({ kind: "app", id: "safe", name: "금고 둘", on: true, needsConnect: true });
         expect((await dmToggles(cast.clerk, colleague))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).not.toContain("safe");
 
         // 조직 전체 연결이 서면 내 DM 에도 실린다
-        expect((await saveAppKey("safe", "조직-키", me)).ok).toBe(true);
+        await sealLogin("safe", "조직-토큰", guardedUrl, me);
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).toContain("safe");
 
@@ -315,17 +315,17 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         const skill = await createOrgSkill("old-notes", "---\nname: old-notes\ndescription: 지난 회의\n---\n본문", me);
         const skillId = skill.ok ? skill.value.skill.id : "";
 
-        expect(await setDmToggle(cast.clerk, { kind: "skill", id: "org:old-notes" }, false, me)).toBe("saved");
+        expect(await setDmToggle(cast.clerk, { kind: "skill", id: "old-notes:old-notes" }, false, me)).toBe("saved");
 
         await removeApp("gone", me);
         await archiveOrgSkill(skillId, me);
 
-        expect(await me.store.listTurnedOff(me.tenantId, toggleSeatKey({ kind: "dm", instanceId: cast.clerk, userId: LOCAL_USER.id }))).toEqual(expect.arrayContaining([{ kind: "app", id: "gone" }, { kind: "skill", id: "org:old-notes" }]));
+        expect(await me.store.listTurnedOff(me.tenantId, toggleSeatKey({ kind: "dm", instanceId: cast.clerk, userId: LOCAL_USER.id }))).toEqual(expect.arrayContaining([{ kind: "app", id: "gone" }, { kind: "skill", id: "old-notes:old-notes" }]));
 
         const after = await dmToggles(cast.clerk, me);
 
         expect(after?.apps.map((row) => row.id)).not.toContain("gone");
-        expect(after?.skills.map((row) => row.id)).not.toContain("org:old-notes");
+        expect(after?.skills.map((row) => row.id)).not.toContain("old-notes:old-notes");
     });
 
     it("끈 스킬은 그 턴의 스킬에서 빠진다 — 정의에 스킬 필터가 없는 배포도", async () =>
@@ -334,7 +334,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         const editor = await hired("편집");
         const dm = await dmOf(editor);
 
-        // 붙이지 않아도 조직의 독립 스킬은 모두 켜진 채로 실린다
+        // 붙이지 않아도 조직 앱의 스킬은 모두 켜진 채로 실린다
         await createOrgSkill("meeting-notes", SKILL("meeting-notes"), me);
         await createOrgSkill("korean-commit", SKILL("korean-commit"), me);
 
@@ -342,12 +342,12 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
 
         expect(first.spec?.skills).toBeUndefined();
         expect(pluginSkillsOf(first)).toEqual(expect.arrayContaining(["korean-commit", "meeting-notes"]));
-        expect((await dmToggles(editor, me))?.skills.filter((row) => row.id.startsWith("org:") && row.name !== "old-notes").map((row) => [row.id, row.on])).toEqual([
-            ["org:korean-commit", true],
-            ["org:meeting-notes", true],
+        expect((await dmToggles(editor, me))?.skills.filter((row) => ["korean-commit", "meeting-notes"].includes(row.name)).map((row) => [row.id, row.appId, row.on])).toEqual([
+            ["korean-commit:korean-commit", "korean-commit", true],
+            ["meeting-notes:meeting-notes", "meeting-notes", true],
         ]);
 
-        expect(await setDmToggle(editor, { kind: "skill", id: "org:korean-commit" }, false, me)).toBe("saved");
+        expect(await setDmToggle(editor, { kind: "skill", id: "korean-commit:korean-commit" }, false, me)).toBe("saved");
 
         const narrowed = await run(dm, { by: ME });
 
@@ -357,11 +357,35 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect(pluginSkillsOf(await run(await dmOf(editor, colleague), { by: { userId: COLLEAGUE_USER.id, name: COLLEAGUE_USER.name } }))).toContain("korean-commit");
     });
 
+    it("조직 앱을 끄면 그 안의 스킬이 모두 빠지고 후보에서도 사라진다. 스킬 하나만 끄면 그 스킬만 빠진다", async () =>
+    {
+        const SKILL = (name: string): string => `---\nname: ${name}\ndescription: 브리핑을 짓는다\n---\n본문`;
+        const editor = await hired("브리핑");
+        const dm = await dmOf(editor);
+        const first = await createOrgSkill("brief-daily", SKILL("brief-daily"), me);
+        const appId = first.ok ? first.value.skill.appId : "";
+
+        await createOrgSkill("brief-weekly", SKILL("brief-weekly"), me, new Date(), appId);
+
+        expect((await dmToggles(editor, me))?.apps.find((row) => row.id === appId)).toEqual({ kind: "app", id: appId, name: "brief-daily", on: true });
+
+        expect(await setDmToggle(editor, { kind: "skill", id: `${appId}:brief-weekly` }, false, me)).toBe("saved");
+        expect(pluginSkillsOf(await run(dm, { by: ME }))).toEqual(expect.arrayContaining(["brief-daily"]));
+        expect(pluginSkillsOf(await run(dm, { by: ME }))).not.toContain("brief-weekly");
+
+        expect(await setDmToggle(editor, { kind: "app", id: appId }, false, me)).toBe("saved");
+
+        const narrowed = await run(dm, { by: ME });
+
+        expect(pluginSkillsOf(narrowed)).not.toContain("brief-daily");
+        expect((await dmToggles(editor, me))?.skills.filter((row) => row.appId === appId)).toEqual([]);
+    });
+
     it("없는 배포 · 설치하지 않은 앱 · 없는 스킬을 끄려 하면 없는 것으로 답한다", async () =>
     {
         expect(await setDmToggle("없는-배포", { kind: "app", id: "notion" }, false, me)).toBe("missing");
         expect(await setDmToggle(cast.writer, { kind: "app", id: "nowhere" }, false, me)).toBe("missing");
-        expect(await setDmToggle(cast.writer, { kind: "skill", id: "org:없는-스킬" }, false, me)).toBe("missing");
+        expect(await setDmToggle(cast.writer, { kind: "skill", id: "없는-앱:없는-스킬" }, false, me)).toBe("missing");
         expect(await setDmToggle(cast.writer, { kind: "skill", id: "notion" }, false, me)).toBe("missing");
         expect(await setDmToggle(cast.writer, { kind: "app", id: "notion" }, false, system)).toBe("missing");
         expect(await dmToggles("없는-배포", me)).toBeUndefined();

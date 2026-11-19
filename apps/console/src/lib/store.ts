@@ -19,7 +19,7 @@ export const ConnectorView = Schema.Struct({
     url: Schema.String,
     variables: Schema.optionalKey(Schema.Array(Variable)),
     owner: Schema.Struct({ kind: Schema.Literals(["platform", "publisher"]) }),
-    auth: Schema.Struct({ type: Schema.Literals(["none", "oauth", "api_key"]) }),
+    auth: Schema.Struct({ type: Schema.Literals(["none", "oauth"]) }),
     category: Schema.optionalKey(Schema.String),
     docsUrl: Schema.optionalKey(Schema.String),
     logo: Schema.optionalKey(Schema.String),
@@ -57,7 +57,7 @@ export const StoreConnectorRow = Schema.Struct({
     scan: Schema.optionalKey(ScanView),
     installed: Schema.Boolean,
     mine: Schema.Boolean,
-    methods: Schema.Array(Schema.Literals(["oauth", "api_key"])),
+    methods: Schema.Array(Schema.Literal("oauth")),
 });
 
 export type StoreConnectorRow = typeof StoreConnectorRow.Type;
@@ -105,10 +105,6 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
             return "확인할 것이 있어요.";
     }
 };
-
-/** 커넥터의 연결 방식을 한 줄로 */
-export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
-    methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키";
 
 export const CaseView = Schema.Struct({ description: Schema.optionalKey(Schema.String), prompt: Schema.String, tool: Schema.optionalKey(Schema.String), expected: Schema.String });
 

@@ -14,8 +14,9 @@ import { appLogos } from "./app-logos";
 import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, type KernelConfig } from "./config";
-import { installConnector, platformClientSecret, renameConnection, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
+import { installConnector, platformClientSecret, renameConnection, storeConnector, storeConnectors } from "./connector-installs";
 import { challengeToken, ensureCatalog, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
+import { sealLogin, sealRetiredKey } from "./testing/sealed-login";
 
 /**
  * 커넥터 등록부와 기본 카탈로그(7c-1). 앱 서버는 이 테스트가 띄우는 작은 서버다. 지켜지지 않는 MCP 서버 · 401 을 주는 서버 · 도전 파일을 함께 낸다.
@@ -143,7 +144,7 @@ describe("기본 카탈로그", () =>
 
         expect(notion).toMatchObject({ slug: "notion", owner: { kind: "platform" }, status: "verified", url: "https://mcp.notion.com/mcp" });
         expect(rows.filter((row) => row.connector.slug === "notion")).toHaveLength(1);
-        expect(rows.find((row) => row.connector.slug === "notion")).toMatchObject({ installed: false, mine: false, methods: ["oauth", "api_key"] });
+        expect(rows.find((row) => row.connector.slug === "notion")).toMatchObject({ installed: false, mine: false, methods: ["oauth"] });
     });
 });
 
@@ -385,7 +386,7 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
         await uninstallApp(slug, config);
     });
 
-    it("두 연결의 키는 금고에 따로 봉인되고, 하나를 삭제해도 다른 하나는 남는다", async () =>
+    it("두 연결의 로그인은 금고에 따로 봉인되고, 하나를 삭제해도 다른 하나는 남는다", async () =>
     {
         const config = owner();
 
@@ -394,11 +395,10 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
 
         const second = await installConnector("linear", { label: "개인" }, config);
         const appId = second.ok ? second.appId : "";
-
-        expect(await saveAppKey("linear", "lin_company", config)).toEqual({ ok: true });
-        expect(await saveAppKey(appId, "lin_personal", config)).toEqual({ ok: true });
-
         const [company, personal] = await Promise.all([getApp("linear", config), getApp(appId, config)]);
+
+        await sealLogin("linear", "lin_company", company?.server.url ?? "", config);
+        await sealLogin(appId, "lin_personal", personal?.server.url ?? "", config);
 
         expect(company === undefined ? undefined : await bearerFor(company, config)).toEqual({ kind: "token", token: "lin_company" });
         expect(personal === undefined ? undefined : await bearerFor(personal, config)).toEqual({ kind: "token", token: "lin_personal" });
@@ -444,37 +444,37 @@ describe("같은 커넥터를 여러 계정으로 연결하기", () =>
     });
 });
 
-describe("API 키", () =>
+describe("커넥터의 연결은 로그인 하나다(2026-11-18)", () =>
 {
-    it("키를 넣은 앱은 그 키를 Authorization 으로 싣고 연결 상태가 api_key 이며, 서버 주소가 바뀌면 키를 보내지 않는다", async () =>
+    it("운영 카탈로그의 커넥터로 설치한 앱은 서버를 두드리지 않고 지켜지는 것으로 서며, 연결 방식은 로그인 하나다", async () =>
     {
-        // ⚠ 키는 조직 공개 줄에 들어가므로 조직의 소유자만 넣는다. 구성원이 아닌 사람은 403 이다
+        const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
+
+        await ensureCatalog(config);
+        await uninstallApp("sentry", config);
+        await installConnector("sentry", {}, config);
+        const app = await getApp("sentry", config);
+
+        expect(app === undefined ? undefined : await appConnection(app, "org", config)).toMatchObject({ state: "not-connected", protected: true, methods: ["oauth"] });
+        expect((await storeConnectors(config)).every((row) => row.methods.every((method) => method === "oauth"))).toBe(true);
+        await uninstallApp("sentry", config);
+    });
+
+    it("키로 맺은 줄은 「다시 연결(key-retired)」이고 그 키를 Authorization 에 싣지 않으며, 연결하기는 로그인 하나다", async () =>
+    {
         const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
         const slug = `k-${tag()}`;
+        const url = `${base}/protected/${slug}/mcp`;
 
-        await installApp({ id: slug, name: "키 앱", server: { url: `${base}/protected/${slug}/mcp` }, permissions: [] }, config);
-
-        expect(await saveAppKey(slug, "  ", config)).toMatchObject({ ok: false, status: 400 });
-        expect(await saveAppKey(slug, "lin_api_123", { ...config, principal: { kind: "person", userId: crypto.randomUUID(), role: "owner", name: "남" } })).toMatchObject({ ok: false, status: 403 });
-        expect(await saveAppKey(slug, "lin_api_123", config)).toEqual({ ok: true });
+        await installApp({ id: slug, name: "키 앱", server: { url }, permissions: [] }, config);
+        await sealRetiredKey(slug, "lin_api_123", url, config);
 
         const app = await getApp(slug, config);
 
-        expect(app === undefined ? undefined : await bearerFor(app, config)).toEqual({ kind: "token", token: "lin_api_123" });
-        expect(app === undefined ? undefined : await appConnection(app, "org", config)).toMatchObject({ state: "connected", method: "api_key", protected: true, methods: ["oauth"] });
-
-        await installApp({ id: slug, name: "키 앱", server: { url: `${base}/protected/other/mcp` }, permissions: [] }, config);
-
-        const moved = await getApp(slug, config);
-
-        expect(moved === undefined ? undefined : await bearerFor(moved, config)).toEqual({ kind: "reconnect", reason: "server-changed" });
-        expect(JSON.stringify(await config.store.getAppCredential(config.tenantId, slug, "org"))).not.toContain("lin_api_123");
+        expect(app === undefined ? undefined : await bearerFor(app, config)).toEqual({ kind: "reconnect", reason: "key-retired" });
+        expect(app === undefined ? undefined : await appConnection(app, "org", config)).toMatchObject({ state: "needs-reconnect", reason: "key-retired", protected: true, methods: ["oauth"] });
+        expect(JSON.stringify(app === undefined ? undefined : await appConnection(app, "org", config))).not.toContain("lin_api_123");
         await uninstallApp(slug, config);
-    });
-
-    it("설치하지 않은 앱에는 키를 넣지 못한다", async () =>
-    {
-        expect(await saveAppKey(`none-${tag()}`, "k", person("나"))).toMatchObject({ ok: false, status: 404 });
     });
 });
 

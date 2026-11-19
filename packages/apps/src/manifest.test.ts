@@ -59,6 +59,14 @@ describe("앱 매니페스트", () =>
         expect(["Sample_Todo", "a", "double--dash", "9lives"].some(validAppId)).toBe(false);
     });
 
+    it("창의 /apps 아래에 따로 선 주소 이름(mine · open · review)은 앱 번호로 받지 않는다 — 앱의 상세가 /apps/<앱 번호> 라서 그 이름의 앱은 상세를 열 수 없다", () =>
+    {
+        expect(["mine", "open", "review"].some(validAppId)).toBe(false);
+        expect(["connectors", "skills", "installed"].every(validAppId)).toBe(true);
+        expect(decodeManifest({ ...sample, id: "mine" })).toEqual({ ok: false, reason: "「mine」은 앱 화면의 주소에 쓰는 이름이라 앱 번호로 쓸 수 없어요. 다른 번호를 적어 주세요." });
+        expect(["my-mine", "reviewer"].every(validAppId)).toBe(true);
+    });
+
     it("서버와 웹훅의 주소는 http 나 https 여야 한다", () =>
     {
         expect(decodeManifest({ ...sample, server: { url: "file:///etc/passwd" } })).toEqual({ ok: false, reason: "서버 주소는 http 나 https 로 시작해야 해요." });

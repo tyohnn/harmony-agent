@@ -18,6 +18,12 @@ export type CredentialStatus = "pending" | "connected" | "needs-reconnect";
 /** 다시 연결해야 하는 이유 */
 export type ReconnectReason = "expired" | "revoked" | "server-changed" | "unreadable";
 
+/**
+ * 화면이 보는 「다시 연결」의 이유. 금고에 적는 이유(`ReconnectReason`, DB 의 `app_credential_reason_check`)에 `key-retired` 를 더한다.
+ * `key-retired` 는 옛 API 키로 맺은 줄을 읽을 때만 짓고 DB 에 적지 않는다(2026-11-18).
+ */
+export type ConnectionReason = ReconnectReason | "key-retired";
+
 /** 자격 증명의 주인: `org` · `team:<팀 번호>` · `project:<프로젝트 번호>` · `person:<사람 번호>` · `agent:<배포 번호>` */
 export type CredentialHolder = string;
 
@@ -71,8 +77,8 @@ export interface AppCredential
     readonly tenantId: string;
     readonly appId: string;
     /**
-     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `token` 은 사람이 붙여 넣은 API 키를 봉인한 줄이고 갱신 · 철회가 없다. 봉인한 글은
-     * `{ token }` 하나다(`TokenKey`). `agent` 는 배포의 에이전트 계정(2026-11-06)이고, 봉인한 글은 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다
+     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `agent` 는 배포의 에이전트 계정(2026-11-06)이고, 봉인한 글은 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다.
+     * `token` 은 2026-11-18 전에 사람이 붙여 넣은 API 키를 봉인한 줄이다. 이제 새로 적지 않고, 남은 줄은 「다시 연결」로 읽으며 모델 호출에 싣지 않는다(`retiredKey`)
      */
     readonly kind?: "oauth" | "token" | "agent";
     /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
@@ -116,9 +122,7 @@ export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 export interface ConnectionView
 {
     readonly state: ConnectionState;
-    /** 키를 넣어 연결했으면 `api_key` 다. OAuth 로 연결했으면 칸이 없다 */
-    readonly method?: "api_key";
-    readonly reason?: ReconnectReason;
+    readonly reason?: ConnectionReason;
     readonly scope?: string;
     readonly expiresAt?: string;
     /** 연결됨이지만 모자란 범위. 있으면 화면이 「권한 더 받기」를 세운다 */
@@ -126,6 +130,9 @@ export interface ConnectionView
     /** 연결됨이지만 범위가 모자라 막힌 도구의 이름 */
     readonly blockedTools?: ReadonlyArray<string>;
 }
+
+/** 2026-11-18 전에 붙여 넣은 API 키로 맺은 줄인가. 그 줄은 「다시 연결」로 읽고 키를 모델 호출에 싣지 않는다 */
+export const retiredKey = (credential: Pick<AppCredential, "kind">): boolean => credential.kind === "token";
 
 /** 모자람의 칸. 연결 상태는 바꾸지 않는다 */
 const shortfallOf = (credential: Pick<AppCredential, "missingScope" | "blockedTools">): Pick<ConnectionView, "missingScope" | "blockedTools"> => ({
@@ -146,6 +153,12 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
         return { state: "not-connected" };
     }
 
+    // ⚠ 옛 API 키의 줄은 주소 · 상태와 상관없이 「다시 연결」이다. 키로는 다시 잇지 못하니 사람이 로그인으로 잇는다
+    if (retiredKey(credential))
+    {
+        return { state: "needs-reconnect", reason: "key-retired" };
+    }
+
     const scope = credential.scope === undefined ? {} : { scope: credential.scope };
 
     if (credential.resource === undefined || !resourceCovers(credential.resource, serverUrl))
@@ -156,11 +169,6 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
     if (credential.status === "needs-reconnect")
     {
         return { state: "needs-reconnect", ...(credential.reason === undefined ? {} : { reason: credential.reason }), ...scope };
-    }
-
-    if (credential.kind === "token")
-    {
-        return { state: "connected", method: "api_key" };
     }
 
     if (credential.kind === "agent")

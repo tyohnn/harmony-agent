@@ -4,11 +4,13 @@ import {
     noteShortfall,
     ORG_HOLDER,
     personHolder,
+    retiredKey,
     sealContext,
     shortfallAfterGrant,
     type AppCredential,
     type AppManifest,
     type AppTokens,
+    type ConnectionReason,
     type CredentialHolder,
     type ReconnectReason,
 } from "@os-playground/apps";
@@ -70,20 +72,6 @@ export const openVault = (config: Pick<KernelConfig, "root">): Vault =>
 };
 
 const decodeSecrets = Schema.decodeUnknownOption(Schema.fromJsonString(TokenSecrets));
-
-/** 사람이 붙여 넣은 API 키를 봉인한 글(7c-1, 자격 증명의 종류 `token`). 갱신 · 철회의 끝점이 없다 */
-export const TokenKey = Schema.Struct({ token: Schema.String });
-
-const decodeKey = Schema.decodeUnknownOption(Schema.fromJsonString(TokenKey));
-
-/** 봉인한 API 키를 푼다. 맞는 키가 없거나 모양이 틀리면 `undefined` 다 */
-export const openKey = (keys: ReadonlyArray<Buffer>, sealed: string | undefined, context: string): string | undefined =>
-{
-    const text = sealed === undefined ? undefined : unseal(keys, sealed, context);
-    const decoded = text === undefined ? Option.none() : decodeKey(text);
-
-    return Option.isSome(decoded) ? decoded.value.token : undefined;
-};
 
 /** 이 부름의 주인. 세션 · 배포에 묶인 부름은 설정이 싣고, 아니면 호출한 사람의 줄이다. 사람 없이 실행되는 길은 조직 공개 줄이다 */
 export const callHolder = (config: Pick<KernelConfig, "credentialHolder" | "principal">): CredentialHolder =>
@@ -172,7 +160,7 @@ export type Bearer =
     /** 연결한 적이 없다 */
     | { readonly kind: "absent" }
     /** 사람이 다시 연결해야 한다 */
-    | { readonly kind: "reconnect"; readonly reason: ReconnectReason }
+    | { readonly kind: "reconnect"; readonly reason: ConnectionReason }
     /** 금고의 키가 없거나 인가 서버에 잠시 닿지 않는다 */
     | { readonly kind: "unavailable" };
 
@@ -204,6 +192,9 @@ export interface BearerOptions
 /**
  * 앱 서버에 실을 접근 토큰. 금고에 없으면 `absent`, 다시 연결해야 하면 `reconnect` 다. 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로
  * 적는다.
+ *
+ * ⚠ 옛 API 키로 맺은 줄(`token`, 2026-11-18 에 걷었다)은 풀지 않고 `reconnect`(`key-retired`)다. 키는 모델 호출에도 앱 서버에도 싣지 않고,
+ *    사람이 로그인으로 다시 잇는다. 줄은 고쳐 적지 않는다(이유는 읽을 때 짓는다).
  */
 export const bearerFor = async (app: AppManifest, config: KernelConfig, options: BearerOptions = {}): Promise<Bearer> =>
 {
@@ -219,6 +210,11 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
     if (credential === undefined)
     {
         return { kind: "absent" };
+    }
+
+    if (retiredKey(credential))
+    {
+        return { kind: "reconnect", reason: "key-retired" };
     }
 
     if (credential.kind === "agent")
@@ -246,21 +242,6 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
     if (!vault.ok)
     {
         return { kind: "unavailable" };
-    }
-
-    if (credential.kind === "token")
-    {
-        const token = openKey(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens", credential.holder));
-
-        if (token === undefined)
-        {
-            await markReconnect(config, credential, "unreadable", now);
-
-            return { kind: "reconnect", reason: "unreadable" };
-        }
-
-        // ⚠ 키는 끝나는 때가 없고 갱신하지 않는다. 서버가 거절하면(401) 사람이 새 키를 넣는다
-        return { kind: "token", token };
     }
 
     const secrets = openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens", credential.holder));

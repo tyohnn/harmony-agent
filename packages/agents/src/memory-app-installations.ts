@@ -47,7 +47,8 @@ export const memoryAppInstallations = (state: LedgerState, save: () => void): Ap
     {
         const key = keyOf(tenantId, appId);
 
-        if (state.appInstallations[key] === undefined)
+        // ⚠ 조직 앱은 삭제하지 않는다. Postgres 의 `org_skill` 외래 키(`on delete restrict`)와 같은 규칙이다
+        if (state.appInstallations[key] === undefined || state.appInstallations[key].source?.kind === "org")
         {
             return false;
         }

@@ -5,7 +5,7 @@ import { startTransition, useOptimistic } from "react";
 import { saveToggleAction } from "@/app/(app)/_lib/sessionActions";
 import { withToggle, type ToggleKind, type Toggles } from "@/lib/toggles";
 
-/** 「+」 메뉴의 커넥터 · 스킬. 읽지 못했으면 `toggles` 가 `null` 이다 */
+/** 「+」 메뉴의 앱 · 스킬. 읽지 못했으면 `toggles` 가 `null` 이다 */
 export interface TogglesHandle
 {
     readonly toggles: Toggles | null | undefined;

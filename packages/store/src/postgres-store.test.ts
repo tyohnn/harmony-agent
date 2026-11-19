@@ -56,6 +56,34 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(results.map((row) => row.userId)).toEqual(stores.map(() => account.userId));
     });
 
+    it("API 키를 걷기 전(2026-11-18)에 적힌 커넥터의 인증은 로그인으로 읽힌다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", async () =>
+    {
+        const store = await fresh();
+        const client = new pg.Client({ connectionString: url });
+        const tag = crypto.randomUUID().slice(0, 8);
+        const insert = async (id: string, auth: unknown): Promise<void> =>
+        {
+            await client.query(
+                `insert into os.connector (id, slug, name, url, url_key, owner_kind, auth, status, created_at, updated_at)
+                 values ($1, $2, $2, $3, $3, 'platform', $4, 'verified', now(), now())`,
+                [id, id.slice("conn_".length), `https://${id.slice("conn_".length)}.example.com/mcp`, JSON.stringify(auth)],
+            );
+        };
+
+        await client.connect();
+        await insert(`conn_key-${tag}`, { type: "api_key" });
+        await insert(`conn_both-${tag}`, { type: "oauth", clientId: "Iv1.abc", apiKey: true });
+
+        const keyOnly = await store.getConnector(`conn_key-${tag}`);
+        const both = await store.getConnector(`conn_both-${tag}`);
+
+        await client.query("delete from os.connector where id in ($1, $2)", [`conn_key-${tag}`, `conn_both-${tag}`]);
+        await client.end();
+
+        expect(keyOnly?.auth).toEqual({ type: "oauth" });
+        expect(both?.auth).toEqual({ type: "oauth", clientId: "Iv1.abc" });
+    });
+
     it("RLS 는 모두 거절한다: 로그인한 사람도 표를 직접 읽거나 쓰지 못하고, 권한을 실수로 주어도 행이 보이지 않는다", async () =>
     {
         const store = await fresh();

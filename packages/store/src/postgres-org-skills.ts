@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import type { AppInstallation, InstallationSource, StoredManifest } from "@os-playground/apps";
 import type { OrgSkill, OrgSkillStore, ReviewStatus, SkillFile, SkillReview, SkillVersion, VersionStatus } from "@os-playground/agents";
 
 import { actorValues, iso, toActor, type ActorColumns, type Database } from "./postgres-db";
@@ -16,6 +17,7 @@ interface SkillRow
 {
     id: string;
     tenant_id: string;
+    app_id: string;
     name: string;
     created_by: string;
     created_at: Date;
@@ -66,7 +68,7 @@ const reviewOf = (row: VersionRow): SkillReview | undefined =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const toSkill = (row: SkillRow): OrgSkill => ({ id: row.id, tenantId: row.tenant_id, name: row.name, createdBy: row.created_by, createdAt: iso(row.created_at), archived: row.archived });
+const toSkill = (row: SkillRow): OrgSkill => ({ id: row.id, tenantId: row.tenant_id, appId: row.app_id, name: row.name, createdBy: row.created_by, createdAt: iso(row.created_at), archived: row.archived });
 
 interface FileRow
 {
@@ -98,6 +100,27 @@ const toVersion = (row: VersionRow, files: ReadonlyArray<FileRow> = []): SkillVe
     };
 };
 
+interface InstallationRow
+{
+    tenant_id: string;
+    app_id: string;
+    manifest: StoredManifest;
+    source: InstallationSource | null;
+    installed_at: Date;
+    updated_at: Date;
+}
+
+const toInstallation = (row: InstallationRow): AppInstallation => ({
+    tenantId: row.tenant_id,
+    manifest: row.manifest,
+    ...(row.source === null ? {} : { source: row.source }),
+    installedAt: iso(row.installed_at),
+    updatedAt: iso(row.updated_at),
+});
+
+/** 그 줄이 보관하지 않은 조직 앱인가(`os.app_installation` 의 `source` jsonb) */
+const LIVE_ORG_APP = "source ->> 'kind' = 'org' and coalesce((source ->> 'archived')::boolean, false) = false";
+
 const MEMBER = (tenant: string, user: string): string => `exists (select 1 from os.member where tenant_id = ${tenant} and user_id = ${user} and removed_at is null)`;
 
 export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStore =>
@@ -110,6 +133,46 @@ export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStor
         );
 
     return {
+    createOrgApp: async (tenantId, app) =>
+    {
+        if (!UUID.test(app.createdBy))
+        {
+            return undefined;
+        }
+
+        const [member] = await rows<{ user_id: string }>(`select user_id from os.member where tenant_id = $1 and user_id = $2 and removed_at is null`, [tenantId, app.createdBy]);
+
+        if (member === undefined)
+        {
+            return undefined;
+        }
+
+        const [row] = await rows<InstallationRow>(
+            `insert into os.app_installation (tenant_id, app_id, manifest, source, installed_at, updated_at) values ($1, $2, $3, $4, $5, $5)
+             on conflict (tenant_id, app_id) do nothing returning *`,
+            [tenantId, app.id, JSON.stringify({ id: app.id, name: app.name, permissions: [] }), JSON.stringify({ kind: "org", createdBy: app.createdBy }), app.createdAt],
+        );
+
+        return row === undefined ? "id-taken" : toInstallation(row);
+    },
+    archiveOrgApp: async (tenantId, appId) =>
+        transaction(async (client) =>
+        {
+            const { rows: found } = await client.query<InstallationRow>(
+                `update os.app_installation set source = source || '{"archived": true}'::jsonb
+                 where tenant_id = $1 and app_id = $2 and source ->> 'kind' = 'org' returning *`,
+                [tenantId, appId],
+            );
+
+            if (found[0] === undefined)
+            {
+                return undefined;
+            }
+
+            await client.query("update os.org_skill set archived = true where tenant_id = $1 and app_id = $2 and not archived", [tenantId, appId]);
+
+            return toInstallation(found[0]);
+        }),
     createSkill: async (tenantId, skill) =>
     {
         if (!UUID.test(skill.createdBy) || !UUID.test(skill.id))
@@ -118,16 +181,17 @@ export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStor
         }
 
         const [member] = await rows<{ user_id: string }>(`select user_id from os.member where tenant_id = $1 and user_id = $2 and removed_at is null`, [tenantId, skill.createdBy]);
+        const [app] = await rows<{ app_id: string }>(`select app_id from os.app_installation where tenant_id = $1 and app_id = $2 and ${LIVE_ORG_APP}`, [tenantId, skill.appId]);
 
-        if (member === undefined)
+        if (member === undefined || app === undefined)
         {
             return undefined;
         }
 
         const [row] = await rows<SkillRow>(
-            `insert into os.org_skill (id, tenant_id, name, created_by, created_at) values ($1, $2, $3, $4, $5)
+            `insert into os.org_skill (id, tenant_id, app_id, name, created_by, created_at) values ($1, $2, $3, $4, $5, $6)
              on conflict (tenant_id, name) do nothing returning *`,
-            [skill.id, tenantId, skill.name, skill.createdBy, skill.createdAt],
+            [skill.id, tenantId, skill.appId, skill.name, skill.createdBy, skill.createdAt],
         );
 
         return row === undefined ? "name-taken" : toSkill(row);

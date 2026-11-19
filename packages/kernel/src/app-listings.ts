@@ -8,6 +8,7 @@ import {
     type AppManifest,
     type AppVersion,
     type BundleRead,
+    type ConnectorScan,
 } from "@os-playground/apps";
 import { usageSince, type SkillUsage } from "@os-playground/agents";
 
@@ -122,6 +123,11 @@ export interface StoreApp
     readonly logo?: AppLogo;
     /** 이 조직이 설치했는가와 그 버전. 새 버전이 있으면 `outdated` 다 */
     readonly installed?: { readonly versionId: string; readonly outdated: boolean; readonly addedPermissions: ReadonlyArray<string> };
+    /**
+     * 서버의 인증. 버전이 이은 커넥터의 마지막 스캔이 읽은 것이고(401 이면 `oauth`), 스캔이 없거나 닿지 않았으면 `unknown` 이다.
+     * 화면은 `oauth` 일 때만 「추가」하자마자 로그인으로 간다(2026-11-18)
+     */
+    readonly auth: ConnectorScan["auth"];
 }
 
 const storeRow = async (listing: AppListing, config: KernelConfig): Promise<StoreApp | undefined> =>
@@ -138,6 +144,8 @@ const storeRow = async (listing: AppListing, config: KernelConfig): Promise<Stor
         return undefined;
     }
 
+    const scan = version.connectorId === undefined ? undefined : await config.store.latestConnectorScan(version.connectorId);
+
     const mine = installation?.source?.kind === "listing" && installation.source.listingId === listing.id ? installation : undefined;
     const logo = await listingLogo(listing, version, config);
 
@@ -146,6 +154,7 @@ const storeRow = async (listing: AppListing, config: KernelConfig): Promise<Stor
         read: version.read,
         publisherName: publisher?.displayName ?? "개발자",
         installs,
+        auth: scan?.auth ?? "unknown",
         ...(logo === undefined ? {} : { logo }),
         ...(mine === undefined || mine.source?.kind !== "listing"
             ? {}

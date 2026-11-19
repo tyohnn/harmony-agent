@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Folder, GitBranch, Layers, Link, Share, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Folder, GitBranch, Layers, Link, Share, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -13,6 +13,9 @@ const enc = encodeURIComponent;
 
 /** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
 export type CustomizeView = "store";
+
+/** 스토어의 갈래(2026-11-16). 주소의 `?kind=` 이고 없으면 앱이다 */
+export type StoreKind = "apps" | "connectors" | "skills";
 
 const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
 
@@ -29,6 +32,8 @@ const CONSOLE = (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "") === "" ? "http://loc
 export const paths = {
     /** 개발자 콘솔. 사이드바의 「개발자 콘솔」이 간다 */
     console: (): string => CONSOLE,
+    /** 개발자 콘솔의 제출 목록. 「앱」 제목 옆 `···` 의 「제출」이 간다 */
+    consoleSubmissions: (): string => `${CONSOLE}/submissions`,
     home: (): string => "/sessions",
     /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
     login: (next?: string): string => (next === undefined ? "/login" : `/login?next=${enc(next)}`),
@@ -87,12 +92,21 @@ export const paths = {
     template: (id: string): string => `/customize/templates/${enc(id)}`,
     /** 템플릿을 조직에 넣는 마법사 */
     injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
-    /** 앱 › 앱. 「내 항목」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
+    /** 앱 › 앱. 「내 항목」은 설치한 앱 · 커넥터 · 조직 앱의 한 목록이고 `store` 면 「스토어」다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
-    /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
-    /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
-    /** 스토어에 게시된 독립 스킬의 상세 */
-    storeStandalone: (id: string): string => `/customize/skills/store/${enc(id)}`,
+    /** 앱 › 스토어의 한 갈래(2026-11-16). 앱 · 커넥터 · 스킬을 칩으로 가르고 `?kind=` 에 둔다. 앱이 처음이라 적지 않는다 */
+    store: (kind?: StoreKind): string => (kind === undefined || kind === "apps" ? "/apps?view=store" : `/apps?view=store&kind=${kind}`),
+    /** 「내 앱」 모두 보기(2026-11-17). 확인이 필요해요 · 켜짐 · 꺼짐과 심사 대기 · 내 연결. `?kind=` 는 갈래 칩이다 */
+    myApps: (kind?: "connectors" | "skills"): string => (kind === undefined ? "/apps/mine" : `/apps/mine?kind=${kind}`),
+    /**
+     * 앱 하나의 상세(2026-11-17). 설치한 앱(스토어 앱 · 커넥터의 연결 · 조직 앱 · 붙여 넣은 앱) · 스토어 앱 · 커넥터 카탈로그 · 스토어의 독립 스킬이 모두 이 주소 하나다.
+     * 무엇인지는 서버가 번호로 찾는다(`apps/[id]/_lib/loadAppDetail.ts`). 탭은 주소의 아래 마디다: 개요(여기) · 권한 · 파일
+     */
+    app: (id: string): string => `/apps/${enc(id)}`,
+    /** 앱 상세의 「권한」 탭 */
+    appPermissions: (id: string): string => `/apps/${enc(id)}/permissions`,
+    /** 앱 상세의 「파일」 탭. 경로를 주면 그 파일을 연 채로 연다(`skills/<이름>/SKILL.md`). 경로의 마디마다 따로 적는다 */
+    appFiles: (id: string, path?: string): string => `/apps/${enc(id)}/files${path === undefined || path === "" ? "" : `/${path.split("/").map(enc).join("/")}`}`,
     storeSkillAddApi: (id: string): string => `/api/store/skills/${enc(id)}/add`,
     storeSkillFilesApi: (id: string): string => `/api/store/skills/${enc(id)}/files`,
     storeStandaloneListApi: (): string => "/api/store/skills",
@@ -101,23 +115,23 @@ export const paths = {
     skillListingApi: (id: string): string => `/api/skill-listings/${enc(id)}`,
     skillReviewApi: (): string => "/api/skill-listings/review",
     skillReviewDecisionApi: (id: string): string => `/api/skill-listings/review/${enc(id)}`,
+    /** 스킬 탐색에서 들어가는 앱 상세. 「← 스킬」로 돌아가고 오른쪽 칸에 사용 현황이 선다 */
     storeSkill: (slug: string): string => `/apps/${enc(slug)}?from=skills`,
-    app: (slug: string, tab?: "skills"): string => `/apps/${enc(slug)}${tab === undefined ? "" : `?tab=${tab}`}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
-    /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 선택한 앱을 모아 보고 삭제한다 */
-    linkDefaults: (): string => "/apps/defaults",
+    /** 사용자 지정 › 기본 앱(2026-11-17 에 앱에서 옮겼다). 「항상 이 앱으로 열기」로 선택한 앱을 모아 보고 삭제한다 */
+    linkDefaults: (): string => "/customize/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 삭제한다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
-    /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(버전이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
-    skills: (view?: CustomizeView): string => withView("/customize/skills", view),
-    skill: (id: string): string => `/customize/skills/${enc(id)}`,
-    /** 사용자 지정 › 스킬 › 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다) */
-    skillUpload: (): string => "/customize/skills/upload",
-    /** 사용자 지정 › 커넥터. 「내 항목」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
-    connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
-    /** 커넥터 하나(스토어에서 선택한 카탈로그 커넥터의 상세) */
-    connector: (slug: string): string => `/customize/connectors/${enc(slug)}`,
+    /**
+     * 스킬. 설치하는 단위가 앱 하나라(2026-11-16) 스킬의 목록은 따로 없다. 내 항목은 「앱」(조직 앱이 스킬을 담는다)이고 `store` 면 스토어의 스킬 갈래다.
+     * 스킬 하나는 그 스킬이 든 앱의 「파일」 탭에서 연다(`appFiles(<앱>, "skills/<이름>/SKILL.md")`, 2026-11-17).
+     */
+    skills: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=skills` : "/apps"),
+    /** 커넥터. 내 항목은 「내 앱」 모두 보기이고 `store` 면 스토어의 커넥터 갈래다. 연결은 앱마다의 상세 커넥터 줄에서 맺는다(2026-11-17) */
+    connectors: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=connectors` : "/apps/mine"),
+    /** 스킬의 심사 대기(2026-11-17). 「앱」 제목 옆 `···` 에서 간다 */
+    skillReview: (): string => "/apps/review",
     /** 사용자 지정 › 깃허브: 조직의 깃허브 앱 설치(2026-11-08) */
     github: (): string => "/customize/github",
     githubApi: (): string => "/api/github",
@@ -218,6 +232,12 @@ export const paths = {
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
+    /** 조직 앱의 목록(`GET`) · 만들기(`POST { name }`) */
+    orgAppsApi: (): string => "/api/org-apps",
+    /** 조직 앱 하나(`GET`) · 보관(`DELETE`) */
+    orgAppApi: (id: string): string => `/api/org-apps/${enc(id)}`,
+    /** 조직 앱에 커넥터 잇기(`POST { connector, values? }`) */
+    orgAppConnectorApi: (id: string): string => `/api/org-apps/${enc(id)}/connector`,
     /** 조직의 모든 설치한 앱의 도구 권한 정책 */
     toolPermissionsApi: (): string => "/api/tool-permissions",
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
@@ -239,8 +259,6 @@ export const paths = {
     /** 스토어의 커넥터 탭과 커넥터 하나(`GET`) · 설치하기(`POST`) */
     storeConnectorsApi: (): string => "/api/store/connectors",
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
-    /** 설치한 앱에 API 키 넣기 */
-    appKeyApi: (appId: string): string => `/api/apps/${enc(appId)}/key`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
     appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
@@ -272,6 +290,8 @@ export const paths = {
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
+    /** 앱 서버의 도구 목록을 조직의 연결로 다시 읽는다(「내 앱」 줄의 「도구 목록 새로고침」, 2026-11-17) */
+    appToolListApi: (appId: string): string => `/api/apps/${enc(appId)}/lists?kind=tools`,
     /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`). 세션이 없으면 드라이브에서 연 화면이다(`drive=1`) */
     appListsApi: (appId: string, kind: "tools" | "resources" | "templates", sessionId: string | undefined): string =>
         `/api/apps/${enc(appId)}/lists?kind=${kind}${sessionId === undefined ? "&drive=1" : `&session=${enc(sessionId)}`}`,
@@ -359,7 +379,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「세션 찾기…」는 사이드바가 따로 그린다.
- * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 에이전트 · 앱은 메뉴 없이 한 화면이고 앱의 기본 앱 · 개발자 콘솔은 화면 위의 탭(`AppsTabs`)이다(2026-11-11). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다).
+ * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이고, 기본 앱은 사용자 지정 겹에 선다(2026-11-17). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다).
  *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 패키지에만 선다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
@@ -370,13 +390,12 @@ export const navigation = {
         { root: "agents", label: "에이전트", href: paths.agents(), icon: Bot },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
         { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
-        { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
+        { root: "customize", label: "사용자 지정", href: paths.github(), icon: SlidersHorizontal },
     ],
     customize: [
-        { label: "스킬", href: paths.skills(), icon: Sparkles },
-        { label: "커넥터", href: paths.connectors(), icon: Link },
         { label: "깃허브", href: paths.github(), icon: GitBranch },
         { label: "팀 템플릿", href: paths.templates(), icon: Layers },
+        { label: "기본 앱", href: paths.linkDefaults(), icon: Link },
     ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],
 } as const satisfies {

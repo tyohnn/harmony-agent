@@ -196,6 +196,30 @@ describe("파일 DB", () =>
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
     });
 
+    it("API 키를 걷기 전(2026-11-18)에 쓴 DB 의 커넥터는 로그인으로 읽힌다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "connector-auth-"));
+        const row = (id: string, auth: unknown): Record<string, unknown> => ({
+            id, slug: id.slice("conn_".length), name: id, url: `https://${id.slice("conn_".length)}.example.com/mcp`, owner: { kind: "platform" }, auth, status: "verified",
+            createdAt: "2026-11-05T00:01:00.000Z", updatedAt: "2026-11-05T00:01:00.000Z",
+        });
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {},
+            connectors: {
+                conn_keyonly: row("conn_keyonly", { type: "api_key" }),
+                conn_both: row("conn_both", { type: "oauth", clientId: "Iv1.abc", apiKey: true }),
+                conn_open: row("conn_open", { type: "none" }),
+            },
+        }));
+
+        const store = fileStore(dir);
+
+        expect((await store.getConnector("conn_keyonly"))?.auth).toEqual({ type: "oauth" });
+        expect((await store.getConnector("conn_both"))?.auth).toEqual({ type: "oauth", clientId: "Iv1.abc" });
+        expect((await store.getConnector("conn_open"))?.auth).toEqual({ type: "none" });
+    });
+
     it("8단계 전에 쓴 DB 의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "upgrade-"));

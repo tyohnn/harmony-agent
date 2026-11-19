@@ -19,7 +19,8 @@ import { isMarkdownPath, splitSkillText } from "./skillText";
 
 const CHANGE_LABEL: Record<Exclude<FileChange, "same">, string> = { added: "추가", changed: "변경", removed: "삭제" };
 
-function Preview({ skillId, version, file, rendered }: { readonly skillId: string; readonly version: number; readonly file: SkillFileRow; readonly rendered: boolean })
+/** 버전의 파일 하나의 미리보기. 글은 받아 그리고 그림은 `<img>`, 나머지는 받기 단추다. `label` 은 읽어 주는 이름의 경로다(없으면 버전 안의 경로) */
+export function SkillFilePreview({ skillId, version, file, rendered, label = file.path }: { readonly skillId: string; readonly version: number; readonly file: SkillFileRow; readonly rendered: boolean; readonly label?: string })
 {
     const url = paths.skillFileApi(skillId, version, file.path);
     const text = isTextMedia(file.mediaType);
@@ -45,13 +46,13 @@ function Preview({ skillId, version, file, rendered }: { readonly skillId: strin
         return body === undefined
             ? <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">파일을 읽지 못했어요. 다시 선택해 주세요.</p>
             : rendered && isMarkdownPath(file.path)
-                ? <div aria-label={`${file.path} 보기`} className="max-h-96 min-h-24 overflow-auto rounded bg-muted/40 px-4 py-3"><Markdown text={splitSkillText(body ?? "").body} /></div>
-                : <pre aria-label={`${file.path} 내용`} className="max-h-96 min-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/40 px-3 py-2 font-mono text-[length:var(--ui-text-xs)]">{body ?? ""}</pre>;
+                ? <div aria-label={`${label} 보기`} className="max-h-96 min-h-24 overflow-auto rounded bg-muted/40 px-4 py-3"><Markdown text={splitSkillText(body ?? "").body} /></div>
+                : <pre aria-label={`${label} 내용`} className="max-h-96 min-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/40 px-3 py-2 font-mono text-[length:var(--ui-text-xs)]">{body ?? ""}</pre>;
     }
 
     return (
         <div className="flex flex-col items-start gap-2">
-            {inlineSafe(file.mediaType) ? <img src={url} alt={file.path} className="max-h-80 max-w-full rounded border border-border" /> : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">미리 볼 수 없는 파일이에요.</p>}
+            {inlineSafe(file.mediaType) ? <img src={url} alt={label} className="max-h-80 max-w-full rounded border border-border" /> : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">미리 볼 수 없는 파일이에요.</p>}
             <Button variant="outline" size="sm" nativeButton={false} render={<a href={url} download />}><Download data-icon="inline-start" aria-hidden />파일 받기</Button>
         </div>
     );
@@ -119,7 +120,7 @@ export function SkillFolderView({ skillId, version, files, before }: {
                                 )
                                 : null}
                         </div>
-                        <Preview skillId={skillId} version={version} file={chosen} rendered={rendered} />
+                        <SkillFilePreview skillId={skillId} version={version} file={chosen} rendered={rendered} />
                     </div>
                 )}
         </div>

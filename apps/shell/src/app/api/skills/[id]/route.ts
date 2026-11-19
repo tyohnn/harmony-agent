@@ -44,7 +44,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
-    const body = await readUpload(request, "SKILL.md 를 적어 주세요.");
+    const body = await readUpload(request, "SKILL.md를 적어 주세요.");
 
     if (!body.ok)
     {

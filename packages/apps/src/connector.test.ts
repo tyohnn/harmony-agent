@@ -6,6 +6,7 @@ import {
     challengeUrl,
     readChallengeBase,
     connectMethods,
+    readConnectorAuth,
     connectorKey,
     connectorManifest,
     fillUrl,
@@ -107,12 +108,26 @@ describe("커넥터로 지은 매니페스트", () =>
         expect(JSON.stringify(manifest)).not.toContain("secret");
     });
 
-    it("연결 방식은 인증에서 나온다. 키도 받는 OAuth 서버는 둘 다 선택할 수 있다", () =>
+    it("연결 방식은 로그인 하나이거나 없다. 연결이 필요 없는 커넥터는 빈 목록이다", () =>
     {
         expect(connectMethods({ type: "none" })).toEqual([]);
         expect(connectMethods({ type: "oauth" })).toEqual(["oauth"]);
-        expect(connectMethods({ type: "oauth", apiKey: true })).toEqual(["oauth", "api_key"]);
-        expect(connectMethods({ type: "api_key" })).toEqual(["api_key"]);
+        expect(connectMethods({ type: "oauth", clientId: "gh-1" })).toEqual(["oauth"]);
+    });
+
+    it("DB 에 적힌 옛 인증은 로그인으로 읽는다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", () =>
+    {
+        expect(readConnectorAuth({ type: "api_key" })).toEqual({ type: "oauth" });
+        expect(readConnectorAuth({ type: "oauth", apiKey: true })).toEqual({ type: "oauth" });
+        expect(readConnectorAuth({ type: "oauth", clientId: "gh-1", apiKey: true })).toEqual({ type: "oauth", clientId: "gh-1" });
+        expect(readConnectorAuth({ type: "none" })).toEqual({ type: "none" });
+    });
+
+    it("읽지 못하는 인증은 로그인으로 본다. 연결이 필요 없다고 잘못 읽어 지켜지는 서버를 열린 것으로 세우지 않는다", () =>
+    {
+        expect(readConnectorAuth(undefined)).toEqual({ type: "oauth" });
+        expect(readConnectorAuth({ type: "basic" })).toEqual({ type: "oauth" });
+        expect(readConnectorAuth("oauth")).toEqual({ type: "oauth" });
     });
 
     it("운영 커넥터의 비밀은 슬러그로 지은 환경 변수에서 읽는다", () =>
@@ -257,11 +272,21 @@ describe("기본 카탈로그", () =>
         expect(new Set(CONNECTOR_CATALOG.map((entry) => connectorKey(entry.url))).size).toBe(CONNECTOR_CATALOG.length);
     });
 
-    it("운영의 클라이언트 번호가 있으면 키만 받던 커넥터도 OAuth 를 연다", () =>
+    it("카탈로그의 커넥터는 모두 로그인으로 잇거나 연결이 필요 없다", () =>
+    {
+        for (const entry of CONNECTOR_CATALOG)
+        {
+            expect(["none", "oauth"]).toContain(entry.auth.type);
+            expect(JSON.stringify(catalogConnector(entry, "t").auth)).not.toContain("apiKey");
+        }
+    });
+
+    it("운영의 클라이언트 번호가 있으면 그 번호로 로그인하고, 없으면 카탈로그의 인증 그대로다", () =>
     {
         const github = CONNECTOR_CATALOG.find((entry) => entry.slug === "github");
 
-        expect(github === undefined ? undefined : catalogConnector(github, "t", { github: "Iv1.abc" }).auth).toEqual({ type: "oauth", clientId: "Iv1.abc", apiKey: true });
+        expect(github === undefined ? undefined : catalogConnector(github, "t", { github: "Iv1.abc" }).auth).toEqual({ type: "oauth", clientId: "Iv1.abc" });
+        expect(github === undefined ? undefined : catalogConnector(github, "t").auth).toEqual({ type: "oauth" });
     });
 
     it("카탈로그의 로고는 창의 /connector-logos/ 아래 svg 이고, 바깥 주소는 로고로 받지 않는다", () =>
