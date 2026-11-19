@@ -38,7 +38,7 @@ type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBo
 type StoredInstance = Omit<AgentInstance, "status"> & Partial<Pick<AgentInstance, "status">> & { readonly schedule?: unknown; readonly hookTarget?: string };
 
 type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "connectors"> & {
-    /** 2026-11-19 전의 실행 기록. 표를 지워(`20261118008000`) 읽을 때 버리고, 다음 저장부터는 적지 않는다 */
+    /** 2026-11-19 전의 실행 기록. 표를 지워(`20261119008000`) 읽을 때 버리고, 다음 저장부터는 적지 않는다 */
     runs?: unknown;
     connectors?: Record<string, Omit<Connector, "auth"> & { auth?: unknown }>;
     teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;
