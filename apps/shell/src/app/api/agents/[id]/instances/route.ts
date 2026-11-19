@@ -1,4 +1,7 @@
-import { chooseEnvironment, hire } from "@os-playground/kernel";
+import { isManaged } from "@os-playground/agents";
+import { chooseEnvironment, getAgent, hire } from "@os-playground/kernel";
+
+import { MANAGED_DEPLOYMENT } from "@/lib/deployments";
 
 import { readDeployBody } from "../../../_lib/deployBody";
 import { asPerson } from "../../../_lib/kernel";
@@ -9,6 +12,7 @@ import { asPerson } from "../../../_lib/kernel";
  * ⚠ 칸은 Managed Agents 의 배포를 따른다(`_lib/deployBody.ts`). 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거라(2026-11-18) 옛 몸의
  *    `schedule` · `hookTarget` 이 있으면 400 이다.
  * ⚠ 환경을 선택하지 않으면 조직의 기본 환경을 가리킨다. 없는 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
+ * ⚠ 하모니의 에이전트 정의로는 배포하지 못해 409 다. 하모니는 운영이 조직마다 하나만 세운다(2026-11-19).
  */
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -19,6 +23,14 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
         return Response.json({ error: body.error }, { status: 400 });
     }
 
+    const { id } = await params;
+    const agent = await getAgent(id, kernel);
+
+    if (agent !== undefined && isManaged(agent.config))
+    {
+        return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
+    }
+
     const environment = await chooseEnvironment(body.value.environmentId, kernel);
 
     if (environment.kind !== "usable")
@@ -26,7 +38,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
         return environment.kind === "missing" ? Response.json({ error: "환경이 없어요." }, { status: 404 }) : Response.json({ error: "보관한 환경은 선택할 수 없어요." }, { status: 409 });
     }
 
-    const instance = await hire((await params).id, body.value, kernel);
+    const instance = await hire(id, body.value, kernel);
 
     return instance === undefined ? Response.json({ error: "에이전트 정의나 그 버전이 없어요." }, { status: 404 }) : Response.json(instance, { status: 201 });
 });

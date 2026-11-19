@@ -88,6 +88,7 @@ export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
 export { myPermissionRules, revokeMyPermissionRule } from "./my-permission-rules";
 export { ensureHarmonies } from "./harmony";
+export { isManagedDeployment } from "./managed";
 export { channelToggles, setChannelToggle, type ChannelToggles, type ToggleRow } from "./toggles";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";
 export type { MyRule, MyRules, RulePlace } from "./my-permission-rules";

@@ -2,6 +2,7 @@ import { Option, Schema } from "effect";
 
 import { AgentConfig } from "@os-playground/agents";
 
+import { orgDefinitions } from "./managedAgent";
 import { paths } from "./paths";
 import { send, type Sent } from "./request";
 
@@ -54,7 +55,7 @@ export const InstanceChoice = Schema.Struct({
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
     mode: Schema.optionalKey(Schema.String),
-    /** 하모니의 배포된 에이전트인가. 「새로 만들기」가 처음 선택하는 받는 이다 */
+    /** 하모니의 내부 줄(agent_instance)인가. 「에이전트 추가」의 선택지에서 빠진다 */
     harmony: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -90,7 +91,8 @@ const read = async <A, I>(schema: Schema.Codec<A, I>, url: string, init?: Reques
     }
 };
 
-export const listAgents = async (): Promise<ReadonlyArray<AgentRow>> => (await read(Schema.Array(AgentRow), paths.agentsApi())) ?? [];
+/** 조직의 에이전트 정의. 하모니는 서지 않는다(`orgDefinitions`, 2026-11-19) */
+export const listAgents = async (): Promise<ReadonlyArray<AgentRow>> => orgDefinitions((await read(Schema.Array(AgentRow), paths.agentsApi())) ?? []);
 
 export const agentDetail = (id: string): Promise<AgentDetail | undefined> => read(AgentDetail, paths.agentApi(id));
 

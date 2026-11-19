@@ -1,5 +1,5 @@
 import { CHANNEL_MESSAGE_LIMIT, channelOfKey, OWN_THREAD_LIMIT, RELAY_LIMIT, threadOpenPlan } from "@os-playground/agents";
-import { speakerOf } from "@os-playground/session";
+import { speakerOf, type SpeakerRef } from "@os-playground/session";
 import { Schema } from "effect";
 
 import { openOwnThreads, openThreadFor } from "../channel-context";
@@ -17,19 +17,25 @@ import { relayMark, relayOrStop, turnChain } from "./relay-chain";
  *   맡을 이(`member`)를 비우면 호출한 에이전트 자신의 스레드이고(본문에 제목을 남기고 그 아래 코디네이터의 스레드 세션),
  *   채우면 그 채널의 팀원에게 맡긴다. 판정은 도메인의 `threadOpenPlan` 이다. 맡길 때 어느 채널을 맡았는지는 호출할 때마다 그 채널의 코디네이터인지로 다시 판정한다.
  * - 자기 스레드는 사람이 말한 턴에서만 연다. 스레드 끝 알림 · 시계가 실행한 턴에서 열면 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행된다.
+ * - 사람이 말한 턴에서 연 스레드(맡기기와 자기 스레드 모두)는 위임장의 꼬리표에 그 사람(`onBehalfOf`)을 싣는다(2026-11-19, 사람의 결정). 사람이
+ *   하모니에게 부탁해서 생긴 일이라 그 스레드의 첫 턴은 사람이 있는 턴이고(도메인의 `unattendedTurn`) 「늘 묻기」는 그 사람에게 묻는다.
+ *   사람이 없는 턴(트리거 · 전한 말 · 스레드 끝 알림 · 재실행)에서 맡긴 스레드는 싣지 않아 사람이 없는 턴 그대로다.
  * - `thread.open` 이 팀원에게 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 자기 스레드는 세지 않고 연 턴의 사슬을 그대로 싣는다.
  *   다른 에이전트에게 넘긴 것이 아니기 때문이다. 자기 스레드의 고리는 사슬이 아니라 「사람이 말한 턴에서만 연다」가 막는다. 전한 말 · 알림으로 실행한 턴은 열지 못한다.
  */
 
-/** 호출한 세션이 사람이 말한 턴에 있는가. 지금 턴을 연 말이 전한 말이 아니고 말한 사람(창의 보낸 이 · 채널에 남긴 사람)이 있으면 그렇다 */
-const byPerson = async (sessionId: string, config: KernelConfig): Promise<boolean> =>
+/**
+ * 호출한 세션의 지금 턴을 말한 사람. 지금 턴을 연 말이 전한 말이 아니고 말한 사람(창의 보낸 이 · 채널에 남긴 사람)이 있으면 그 사람이다.
+ * ⚠ 전한 말은 맡긴 사람(`relay.onBehalfOf`)이 실려 있어도 사람이 말한 턴이 아니다. 맡은 에이전트가 자기 스레드를 열거나 다시 맡기지 못한다.
+ */
+const turnPerson = async (sessionId: string, config: KernelConfig): Promise<SpeakerRef | undefined> =>
 {
     // ⚠ 실행되는 턴의 이벤트는 아직 DB 에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다
     const live = await liveIn(config, sessionId);
     const events = live === undefined ? (await config.store.readEvents(sessionId)).map((entry) => entry.event) : live.events.map((timed) => timed.event);
     const said = [...events].reverse().find((event) => event.kind === "user.said");
 
-    return said?.kind === "user.said" && said.relay === undefined && speakerOf(said) !== undefined;
+    return said?.kind === "user.said" && said.relay === undefined ? speakerOf(said) : undefined;
 };
 
 /** 호출한 세션의 자리. 채널 세션이면 그 채널이다. 없는 세션이면 `undefined` 다 */
@@ -76,9 +82,10 @@ export const threadOpen = defineTool({
             return fail("이 세션을 찾지 못했어요.");
         }
 
+        const person = await turnPerson(caller.sessionId, config);
         const plan = threadOpenPlan({
             member: input.member !== undefined,
-            byPerson: await byPerson(caller.sessionId, config),
+            byPerson: person !== undefined,
             openOwn: input.member === undefined ? await openOwn(seat, caller, config) : 0,
         });
 
@@ -139,7 +146,8 @@ export const threadOpen = defineTool({
         const opened = await openThreadFor(info, info.coordinator, member, {
             title: input.title,
             brief: input.brief,
-            relay: relayMark("thread.open", info.coordinator, caller, relay.chain),
+            // 사람이 부탁한 턴에서 연 스레드면 그 사람을 꼬리표에 싣는다(2026-11-19). 맡은 스레드의 첫 턴이 그 사람이 있는 턴이 되고 승인도 그 사람이 한다
+            relay: { ...relayMark("thread.open", info.coordinator, caller, relay.chain), ...(person === undefined ? {} : { onBehalfOf: person }) },
             ...(relay.options === undefined ? {} : { options: relay.options }),
         }, config);
 

@@ -4,6 +4,8 @@ import type { Actor, SpaceScope } from "@os-playground/agents";
 
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
+import { shareDriveFile } from "./drive-shares";
+import { ensureHarmony } from "./harmony";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
@@ -79,6 +81,20 @@ describe("드라이브 API 의 메모리 파일", () =>
         expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 표는 마크다운" }, { type: "user_actor", userId: LOCAL_USER.id }, config)).toMatchObject({ kind: "written" });
         expect(await readDriveFile(home, "memory/MEMORY.md", await sessionOf(cast.lead), config)).toBeUndefined();
         expect(await readDriveFile(home, "memory/MEMORY.md", { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ content: "- 표는 마크다운", writable: false });
+    });
+
+    it("하모니의 에이전트 공간은 조직 소유자도 쓰지 · 삭제하지 · 대상으로 공유하지 못하고 읽기만 한다. 하모니의 세션은 그대로 제 공간을 읽는다(2026-11-19)", async () =>
+    {
+        const harmony = (await ensureHarmony(config, new Date()))?.id ?? "";
+        const home: SpaceScope = { kind: "agent", instanceId: harmony };
+
+        await writeDriveFile(team, { path: "notes/brief.md", content: "브리프" }, owner, config);
+
+        expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 소유자가 적음" }, owner, config)).toEqual({ kind: "denied" });
+        expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: null }, owner, config)).toEqual({ kind: "denied" });
+        expect(await shareDriveFile(team, "notes/brief.md", home, "edit", owner, config)).toEqual({ kind: "invalid", reason: "missing-target" });
+        expect(await listSpace(home, owner, config)).toEqual(expect.any(Array));
+        expect(await listSpace(home, await sessionOf(harmony), config)).toEqual(expect.any(Array));
     });
 
     it("메모리의 프로필(PROFILE.md)은 정리기가 늘 따르는 지시라 팀장 에이전트의 세션도 쓰지 못하고 사람만 쓴다", async () =>

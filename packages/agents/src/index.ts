@@ -8,7 +8,7 @@ export { expandedBody } from "./definition-body";
 export type { BodyApp, ManagedAgentsBody } from "./definition-body";
 export { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue, withAppChosen } from "./definition-parts";
 export type { DefinitionParts, DroppedApp, PartsIssue, RulesIssue } from "./definition-parts";
-export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY } from "./harmony";
+export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY, managedInstanceIds } from "./harmony";
 export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, fromDescription, multiagentFlags, subagentIds, TOOL_CHOICES, toolEnabled, webFetchDomains, withAdvisorModel, withAgentToolset, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withToolEnabled } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, decodeDeploymentToolPermissions, DeploymentToolPermissions, deploymentToolGates, orgToolGates, TOOL_PERMISSION_LIMITS, ToolChoiceSchema, toolPermissionsIssue, type TurnPresence, withAppDefault, withAppToolChoice, withBuiltinChoice } from "./deployment-tools";
@@ -31,7 +31,7 @@ export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CL
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
 export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedPlan, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
-export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
+export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, isManagedSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";

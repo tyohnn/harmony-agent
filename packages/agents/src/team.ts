@@ -127,6 +127,11 @@ export interface Roster
     readonly teams: ReadonlyArray<Team>;
     /** 조직의 프로젝트. 만든 사람이 그 프로젝트를 다루는 하나뿐인 사람이다(`canControlProject`) */
     readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string; readonly createdBy: string }>;
+    /**
+     * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 배포된 에이전트의 번호(2026-11-19). 그 에이전트 공간은 사람도 쓰지 못한다(`drive.ts` 의 `canWrite`).
+     * 없으면 없는 것이다. 드라이브의 판정에 쓰는 명부는 커널이 늘 싣는다
+     */
+    readonly managedInstanceIds?: ReadonlyArray<string>;
 }
 
 export const inOrg = (roster: Roster, actor: Actor): boolean =>

@@ -229,12 +229,14 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
  *   「참여하기」로 들어와도 같다. 에이전트는 그 채널의 구성원이면 쓴다. 그 프로젝트의 턴(만든 사람이 실행 주체다)이 결과를 쓰는 자리다.
  * - 에이전트 공간: 조직의 소유자만(사람). 그 배포의 세션도 대화 중에는 쓰지 못한다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서
  *   쓴 것이 다른 사람의 DM 턴에 실려 지시를 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기(시스템)가 정리한다.
- * - DM 공간: 읽는 이(그 사람과 그 배포)가 쓴다.
- * - 조직의 소유자는 남이 만든 프로젝트의 공간 밖에서 읽을 수 있는 모든 공간에 쓴다.
+ * - 하모니의 에이전트 공간: 아무도 쓰지 못한다. 조직의 소유자도 읽기만 한다(2026-11-19, 사람의 결정). 하모니는 운영이 관리하는 에이전트라
+ *   조직이 그 기억을 고치지 않는다. 커널이 스스로 쓰는 길(옮기기 · 세우기)은 이 판정을 지나지 않는다.
+ * - DM 공간: 읽는 이(그 사람과 그 배포된 에이전트)가 쓴다.
+ * - 조직의 소유자는 남이 만든 프로젝트의 공간 밖에서 읽을 수 있는 모든 공간에 쓴다(하모니의 에이전트 공간은 빼고).
  */
 export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
-    if (!canRead(roster, actor, space))
+    if (!canRead(roster, actor, space) || isManagedSpace(roster, space))
     {
         return false;
     }
@@ -260,6 +262,10 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
             return isChannelMember(roster, channelOf(space), actor);
     }
 };
+
+/** 운영이 관리하는 배포된 에이전트(하모니)의 에이전트 공간인가. 사람에게도 읽기만 열린다(2026-11-19) */
+export const isManagedSpace = (roster: Roster, space: SpaceScope): boolean =>
+    space.kind === "agent" && (roster.managedInstanceIds ?? []).includes(space.instanceId);
 
 /** 호출한 이가 읽을 수 있는 공간 하나와, 그 공간에 쓸 수 있는지 */
 export interface ReadableSpace

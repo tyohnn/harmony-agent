@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "에이전트" };
 /**
  * ⚠ `params` · `searchParams` 는 기다리지 않고 넘긴다. `<Suspense>` 안의 서버 컴포넌트가 기다려 읽고 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  * ⚠ 탭은 주소(`?tab=` · `?days=`)에 있고 세션 · 관찰 가능성은 그 탭을 열었을 때만 읽는다(`loadTabs.ts`).
+ * ⚠ 하모니의 에이전트 정의는 없는 에이전트와 같다(2026-11-19, `loadAgentDetail`). 화면은 「없음」을 세운다.
  */
 export default function Page({ params, searchParams }: { readonly params: Promise<{ id: string }>; readonly searchParams: Promise<Record<string, string | string[] | undefined>> })
 {

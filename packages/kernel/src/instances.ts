@@ -137,7 +137,7 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     const pinned = spec.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agentId, spec.agentVersion);
     const environment = await chooseEnvironment(spec.environmentId, config);
 
-    // ⚠ 운영이 관리하는 에이전트 정의(하모니)는 조직마다 배포된 에이전트 하나다. 더 고용하지 않는다(`harmony.ts`)
+    // ⚠ 운영이 관리하는 에이전트 정의(하모니)는 조직마다 내부 줄(agent_instance) 하나만 갖는다. 더 고용하지 않는다(`harmony.ts`)
     if (agent === undefined || agent.archived || isManaged(agent.config) || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || environment.kind !== "usable")
     {
         return undefined;

@@ -1,4 +1,4 @@
-import { audienceOf, canSeeChannel, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
+import { audienceOf, canSeeChannel, managedInstanceIds, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 
@@ -9,6 +9,7 @@ import type { KernelConfig } from "./config";
  * ⚠ **세션이 선 자리는 세션의 기록으로만 찾는다.** 스레드의 세션이면 뿌리 메시지의 채널, 코디네이터의 채널 세션이면 머리에 적은 채널,
  *    옛 프로젝트의 스레드면 그 프로젝트의 채널이다. 한 번 정해지면 바뀌지 않아 실행되는 세션은 메모리에 들고 다닌다(`LiveSession.seat`).
  * ⚠ 명부는 호출할 때마다 DB 에서 다시 읽는다. 채널에 들어오거나 빠진 일이 다음 판정부터 맞는다.
+ * ⚠ 명부는 하모니의 내부 줄(agent_instance)의 번호(`managedInstanceIds`)를 늘 싣는다. 드라이브가 그 에이전트 공간을 읽기만 열려면 필요하다(2026-11-19).
  */
 export interface FullRoster extends Roster
 {
@@ -18,14 +19,15 @@ export interface FullRoster extends Roster
 
 export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
 {
-    const [members, instances, teams, projects] = await Promise.all([
+    const [members, instances, teams, projects, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
         config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
+        config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects };
 };
 
 export type SeatSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header">;

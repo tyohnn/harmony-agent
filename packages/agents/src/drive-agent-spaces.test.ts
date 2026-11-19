@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { agentReadsSpace, audienceSeesSpace } from "./audience";
 import { audienceCoversSpace, spaceWriteVerdict } from "./audience-write";
 import { canRead, canWrite, readableSpaces, type SpaceScope } from "./drive";
-import { canReadFile, fileWriteVerdict } from "./drive-share";
+import { canEditFile, canManageShares, canReadFile, fileWriteVerdict, shareVerdict } from "./drive-share";
+import { blankConfig } from "./definition";
+import { harmonyConfig, managedInstanceIds } from "./harmony";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
@@ -85,6 +87,41 @@ describe("에이전트 공간은 조직의 사람이 읽고 소유자만 쓴다"
         expect(canRead(roster, agent("떠난배포"), gone)).toBe(false);
     });
 
+});
+
+describe("하모니의 에이전트 공간은 사람이 읽기만 한다(2026-11-19)", () =>
+{
+    const withHarmony: Roster = { ...roster, instanceIds: [...roster.instanceIds, "하모니"], managedInstanceIds: ["하모니"] };
+    const harmonyHome: SpaceScope = { kind: "agent", instanceId: "하모니" };
+
+    it("조직 소유자도 하모니의 에이전트 공간에 쓰지 못한다. 조직의 사람은 그대로 읽는다 — 하모니는 운영이 관리한다", () =>
+    {
+        expect(canWrite(withHarmony, user(ID.owner), harmonyHome)).toBe(false);
+        expect(canWrite(withHarmony, user(ID.owner), copyHome)).toBe(true);
+
+        for (const id of Object.values(ID))
+        {
+            expect(canRead(withHarmony, user(id), harmonyHome)).toBe(true);
+        }
+    });
+
+    it("하모니의 공간의 파일은 고치지도 새로 만들지도 공유하지도 못하고, 그 공간을 대상으로 공유하지도 못한다", () =>
+    {
+        const file = { owner: harmonyHome, shares: [] };
+
+        expect(canEditFile(withHarmony, user(ID.owner), file)).toBe(false);
+        expect(canManageShares(withHarmony, user(ID.owner), harmonyHome)).toBe(false);
+        expect(shareVerdict(withHarmony, user(ID.owner), marketing, harmonyHome)).toBe("missing-target");
+        expect(shareVerdict(withHarmony, user(ID.owner), marketing, copyHome)).toBe("ok");
+    });
+
+    it("운영이 관리하는 에이전트 정의를 가리키는 배포된 에이전트의 번호를 고른다", () =>
+    {
+        const agents = [{ id: "a-harmony", config: harmonyConfig() }, { id: "a-copy", config: blankConfig("카피") }];
+        const instances = [{ id: "하모니", agentId: "a-harmony" }, { id: "카피", agentId: "a-copy" }];
+
+        expect(managedInstanceIds(instances, agents)).toEqual(["하모니"]);
+    });
 });
 
 describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>

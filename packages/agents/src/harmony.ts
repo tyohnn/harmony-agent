@@ -24,6 +24,19 @@ type Metadata = Pick<AgentConfig, "metadata">;
 
 export const isManaged = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] !== undefined;
 
+/**
+ * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 배포된 에이전트의 번호. 드라이브의 명부(`Roster` 의 `managedInstanceIds`)가 싣는다(2026-11-19)
+ */
+export const managedInstanceIds = (
+    instances: ReadonlyArray<{ readonly id: string; readonly agentId: string }>,
+    agents: ReadonlyArray<{ readonly id: string; readonly config: Metadata }>,
+): ReadonlyArray<string> =>
+{
+    const managed = new Set(agents.filter((agent) => isManaged(agent.config)).map((agent) => agent.id));
+
+    return instances.filter((instance) => managed.has(instance.agentId)).map((instance) => instance.id);
+};
+
 export const isHarmony = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] === HARMONY;
 
 /** 하모니의 에이전트 정의. 기본 제공 도구를 모두 켠 빈 에이전트 정의에 지침과 관리 표시를 단다 */

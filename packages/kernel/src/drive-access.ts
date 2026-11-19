@@ -9,6 +9,7 @@ import {
     canWrite,
     compilerReads,
     compilerWrites,
+    managedInstanceIds,
     MEMORY_PROFILE,
     type Actor,
     type Audience,
@@ -90,30 +91,32 @@ export const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolea
 /** 세션이 호출하면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 호출하면 늘 그렇다 */
 export const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
 
-/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
+/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만, 에이전트 공간이면 하모니의 내부 줄(`managedInstanceIds`)도 싣는다 */
 const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
 {
-    const [members, instances, teams, project] = await Promise.all([
+    const [members, instances, teams, project, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
         config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         scope.kind === "project" ? config.store.getProject(config.tenantId, scope.projectId) : Promise.resolve(undefined),
+        scope.kind === "agent" ? config.store.listAgents(config.tenantId) : Promise.resolve([]),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects: project === undefined ? [] : [project] };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects: project === undefined ? [] : [project] };
 };
 
 /** 조직의 명부 전체. 팀과 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
 export const fullRoster = async (config: KernelConfig): Promise<Roster & { readonly rows: ReadonlyArray<Project> }> =>
 {
-    const [members, instances, teams, projects] = await Promise.all([
+    const [members, instances, teams, projects, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
         config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
+        config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects, rows: projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects, rows: projects };
 };
 
 interface Access
