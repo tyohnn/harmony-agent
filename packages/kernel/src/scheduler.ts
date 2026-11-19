@@ -100,7 +100,7 @@ export const compileAll = async (env: KernelEnv, now: Date = new Date(), compile
 };
 
 /**
- * 시계 한 번. 조직마다 배포된 에이전트의 일정과 세션의 재실행을 처리한다.
+ * 시계 한 번. 조직마다 고용한 에이전트의 일정과 세션의 재실행을 처리한다.
  *
  * `dispatch` 를 주면(배포한 서버, `KERNEL_DISPATCH=queue`) 조직마다 처리를 맡기기만 하고 곧바로 끝난다. 맡은 쪽이 `runTenantClock` 으로 처리하고
  * 띄운 턴이 끝날 때까지 기다린다. 이 함수는 나누기만 한다.

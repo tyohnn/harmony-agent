@@ -109,7 +109,7 @@ export const snapshotOf = (widget: SharedWidget, state: unknown, resource: Snaps
     return new TextEncoder().encode(JSON.stringify(snapshot)).length > SNAPSHOT_MAX ? { ok: false, reason: "too-large" } : { ok: true, snapshot };
 };
 
-/** 화면이 뜬 세션의 넓이. 조직 전체(배포된 에이전트의 조직 세션) · 공개 채널 · 비공개 채널 · 한 사람(DM) 가운데 하나다 */
+/** 화면이 뜬 세션의 넓이. 조직 전체(고용한 에이전트의 조직 세션) · 공개 채널 · 비공개 채널 · 한 사람(DM) 가운데 하나다 */
 export type ShareSource = "org" | "public-channel" | "private-channel" | "person";
 
 /** 조직의 공유 설정(7단계). 공개 링크를 허용하는가. 정한 적이 없으면 허용이다 */

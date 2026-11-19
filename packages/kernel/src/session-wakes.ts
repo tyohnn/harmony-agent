@@ -16,7 +16,7 @@ import { errorText } from "./failure";
  * ⚠ **먼저 넘기고 그다음 보낸다.** DB 가 기다리는 행 가운데 그 때인 것만 넘기므로(`advanceSessionWake`), 실행하는 쪽 둘이 함께 와도 · 큐가 같은 실행을
  *    두 번 보내도 한 번만 보낸다. 보내다 실패해도 그 때는 다시 보내지 않는다.
  * ⚠ 되풀이는 실행한 때 다음의 실행으로 옮기고, 7일이 지나면 끝낸다. 밀린 것은 한 번만 보내고 다음 때로 간다.
- * ⚠ 멈춘 배포된 에이전트 · 없는 배포된 에이전트의 예약은 보내지 않고 끝낸다(`expired`). 다시 켜도 되살리지 않는다. 그 세션이 실행되는 중이면 대기열에 선다.
+ * ⚠ 멈춘 고용한 에이전트 · 없는 고용한 에이전트의 예약은 보내지 않고 끝낸다(`expired`). 다시 켜도 되살리지 않는다. 그 세션이 실행되는 중이면 대기열에 선다.
  * ⚠ 끝난 예약은 바깥 시계에서도 거둔다. 되풀이의 cron 이 7일 뒤에도 Vercel 에서 실행되지 않게 한다.
  */
 const fire = async (wake: SessionWake, config: KernelConfig, now: Date, clock: WakeClock): Promise<SessionWake | undefined> =>

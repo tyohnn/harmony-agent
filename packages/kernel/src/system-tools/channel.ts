@@ -15,7 +15,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * 프로젝트의 대화를 읽는 시스템 도구 둘(10c). 7단계의 읽기 API 를 에이전트에게 연 것이다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - `project.read` · `project.search`(2026-11-18 에 `channel.*` 에서 이름을 바꿨다): 배포된 에이전트가 구성원인 프로젝트(와 팀 채널)만 읽고 찾는다.
+ * - `project.read` · `project.search`(2026-11-18 에 `channel.*` 에서 이름을 바꿨다): 고용한 에이전트가 구성원인 프로젝트(와 팀 채널)만 읽고 찾는다.
  *   프로젝트의 대화는 사람이 코디네이터에게 한 말(채널 본문)이고, 스레드는 세션 하나의 전체 대화다. 팀은 템플릿으로 옮겨 가는 중이라 팀 채널도 같은
  *   도구로 받는다. 입력의 칸 이름 `channel` 은 그대로 둔다(`plan.*` · `thread.open` · `agent.list` 가 같은 칸을 쓰고, 녹화의 모델 입력도 그 이름이다).
  *   채널을 비우면 구성원인 채널의 목록을 돌려준다. `project.search` 는 그 채널
@@ -64,7 +64,7 @@ export const roleWith = (scope: ChannelScope, particle: "이" | "은"): string =
     return particle === "이" ? `${role}${batchim ? "이" : "가"}` : `${role}${batchim ? "은" : "는"}`;
 };
 
-/** 그 채널의 코디네이터가 아닌 배포된 에이전트가 코디네이터의 도구를 호출하면 */
+/** 그 채널의 코디네이터가 아닌 고용한 에이전트가 코디네이터의 도구를 호출하면 */
 export const notCoordinator = (scope: ChannelScope): string => `이 채널의 ${roleOf(scope)}만 쓸 수 있는 도구예요.`;
 export const WIDER_CHANNEL = "이 채널은 지금 세션보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 그 채널에서 다시 부탁해 주세요.";
 
@@ -83,10 +83,10 @@ const inRange = async (channels: ReadonlyArray<ChannelInfo>, caller: ToolCaller,
     return range === undefined ? [] : channels.filter((info) => audienceSeesChannel(range.audience, info.scope, range.roster));
 };
 
-/** 그 배포된 에이전트가 구성원인 채널 가운데 그 세션의 청중이 함께 볼 수 있는 채널 */
+/** 그 고용한 에이전트가 구성원인 채널 가운데 그 세션의 청중이 함께 볼 수 있는 채널 */
 export const reachable = async (caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<ChannelInfo>> => inRange(await memberChannels(caller.instanceId, config), caller, config);
 
-/** 모델이 넘긴 채널을 그 배포된 에이전트가 구성원이고 그 세션의 청중이 함께 볼 수 있는 채널로 찾는다 */
+/** 모델이 넘긴 채널을 그 고용한 에이전트가 구성원이고 그 세션의 청중이 함께 볼 수 있는 채널로 찾는다 */
 export const reach = async (key: string, caller: ToolCaller, config: KernelConfig): Promise<ChannelInfo | undefined> =>
 {
     const scope: ChannelScope | undefined = channelOfKey(key);
@@ -95,7 +95,7 @@ export const reach = async (key: string, caller: ToolCaller, config: KernelConfi
     return info === undefined ? undefined : (await inRange([info], caller, config))[0];
 };
 
-/** 그 배포된 에이전트가 코디네이터인 채널을 찾는다. 코디네이터의 도구가 물을지 정하기 전에 쓴다 */
+/** 그 고용한 에이전트가 코디네이터인 채널을 찾는다. 코디네이터의 도구가 물을지 정하기 전에 쓴다 */
 export const coordinated = async (key: string, caller: ToolCaller, config: KernelConfig): Promise<ChannelInfo | undefined> =>
 {
     const info = await reach(key, caller, config);
@@ -209,7 +209,7 @@ export const projectRead = defineTool({
                 threads: [
                     ...threads
                         .filter((session) => session.threadId === message.id)
-                        .map((session) => ({ agent: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "삭제한 배포"), status: session.status, last: clipped(session.summary, 300) })),
+                        .map((session) => ({ agent: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "삭제한 에이전트"), status: session.status, last: clipped(session.summary, 300) })),
                     // ⚠ 코디네이터는 그 스레드의 말을 채널 세션에서 받는다(10c-5). 그 줄도 스레드에서 답한 이로 선다
                     ...coordinatorReplies(info, coordinator, message.id).map((reply) => ({ agent: reply.name, status: reply.status, last: clipped(reply.summary, 300) })),
                 ],
@@ -262,7 +262,7 @@ export const projectSearch = defineTool({
 
                 return root === undefined || !title.toLowerCase().includes(needle)
                     ? []
-                    : [{ match: "thread" as const, channel: info.key, name: info.name, messageId: root.id, at: session.createdAt, author: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "삭제한 배포"), text: snippet(title, input.query) }];
+                    : [{ match: "thread" as const, channel: info.key, name: info.name, messageId: root.id, at: session.createdAt, author: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "삭제한 에이전트"), text: snippet(title, input.query) }];
             });
 
             const files = await listSpace(info.scope, { type: "session_actor", sessionId: caller.sessionId }, config) ?? [];

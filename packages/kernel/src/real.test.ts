@@ -27,7 +27,7 @@ describe("턴에 넘기는 MCP 서버", () =>
 {
     const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {} };
 
-    it("배포가 연 세션의 턴은 앱의 서버를 그대로 모으고(에이전트 정의는 서버를 적지 않는다, 2026-11-18) 시스템 도구의 허용을 더한다. os 라는 이름의 서버를 빼는 일은 명세(turnSpec)가 한다", () =>
+    it("고용한 에이전트가 연 세션의 턴은 앱의 서버를 그대로 모으고(에이전트 정의는 서버를 적지 않는다, 2026-11-18) 시스템 도구의 허용을 더한다. os 라는 이름의 서버를 빼는 일은 명세(turnSpec)가 한다", () =>
     {
         const options = toolOptions({
             definition,
@@ -50,7 +50,7 @@ describe("턴에 넘기는 MCP 서버", () =>
         expect(options.disallowedTools).not.toContain("AskUserQuestion");
     });
 
-    it("배포 없이 연 세션의 턴에는 os 서버도 시스템 도구의 허용도 없다", () =>
+    it("고용한 에이전트 없이 연 세션의 턴에는 os 서버도 시스템 도구의 허용도 없다", () =>
     {
         const options = toolOptions({ apps: { servers: { "sample-todo": { type: "http", url: "http://todo" } }, allowedTools: [], context: [] } });
 

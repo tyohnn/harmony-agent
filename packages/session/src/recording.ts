@@ -37,23 +37,23 @@ export const RecordingHeader = Schema.Struct({
      */
     channel: Schema.optionalKey(Schema.Struct({ key: Schema.String, day: Schema.optionalKey(Schema.String) })),
     /**
-     * 배포된 에이전트의 세션이면 연 때 그 배포된 에이전트의 컴퓨터가 뜬 환경과 그 설정(13단계)의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때. 컴퓨터를 다시 띄운
-     * 뒤에도 이 세션이 어느 설정으로 실행됐는지 가린다. 배포된 에이전트가 다른 환경을 가리켜도 재시작 전에는 뜬 환경이라 세션 기록의 환경과 다를 수
+     * 고용한 에이전트의 세션이면 연 때 그 고용한 에이전트의 컴퓨터가 뜬 환경과 그 설정(13단계)의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때. 컴퓨터를 다시 띄운
+     * 뒤에도 이 세션이 어느 설정으로 실행됐는지 가린다. 고용한 에이전트가 다른 환경을 가리켜도 재시작 전에는 뜬 환경이라 세션 기록의 환경과 다를 수
      * 있다. `mode` 처럼 세션 기록에만 적고 녹화 파일에는 적지 않는다
      */
     computer: Schema.optionalKey(Schema.Struct({ environmentId: Schema.String, spec: Schema.String, bootedAt: Schema.String })),
     /**
-     * 배포된 에이전트의 세션이면 그 세션이 일하는 자리(배포된 에이전트 × 프로젝트 채널 · 팀 채널 · DM, 실행 구조 C-3). 작업 폴더가 그 자리의 디스크다. 자리를 나누기 전에 연
+     * 고용한 에이전트의 세션이면 그 세션이 일하는 자리(고용한 에이전트 × 프로젝트 채널 · 팀 채널 · DM, 실행 구조 C-3). 작업 폴더가 그 자리의 디스크다. 자리를 나누기 전에 연
      * 세션에는 없고, 그 세션은 옛 홈 폴더에서 이어 간다. `mode` 처럼 세션 기록에만 적고 녹화 파일에는 적지 않는다
      */
     seat: Schema.optionalKey(Schema.String),
     /**
-     * 배포된 에이전트와 사람 사이의 DM 세션이면 `true`(2026-11-08). (배포된 에이전트, 사람)마다 하나이고 끊지 않는 대화라, 재생은 코디네이터의 채널 세션처럼 턴마다
+     * 고용한 에이전트와 사람 사이의 DM 세션이면 `true`(2026-11-08). (고용한 에이전트, 사람)마다 하나이고 끊지 않는 대화라, 재생은 코디네이터의 채널 세션처럼 턴마다
      * 같은 말의 녹화 턴을 찾는다. `mode` 처럼 세션 기록에만 적고 녹화 파일에는 적지 않는다
      */
     dm: Schema.optionalKey(Schema.Literal(true)),
     /**
-     * DM 스레드면 그 스레드가 선 DM 세션(`parent`)과 제목(2026-11-08). 같은 배포된 에이전트 · 같은 사람 · 같은 자리에서 실행되고, 끝나면 DM 세션에 알린다.
+     * DM 스레드면 그 스레드가 선 DM 세션(`parent`)과 제목(2026-11-08). 같은 고용한 에이전트 · 같은 사람 · 같은 자리에서 실행되고, 끝나면 DM 세션에 알린다.
      * 사람이 DM 의 답에서 열었으면 그 답의 턴(`turn`, 0 부터)도 적는다. `mode` 처럼 세션 기록에만 적고 녹화 파일에는 적지 않는다
      */
     dmThread: Schema.optionalKey(Schema.Struct({ parent: Schema.String, title: Schema.String, turn: Schema.optionalKey(Schema.Number) })),

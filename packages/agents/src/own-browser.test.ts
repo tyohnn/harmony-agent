@@ -29,7 +29,7 @@ describe("사람의 브라우저 선택하기", () =>
         expect(browserTarget({ audience: { kind: "channel", channel: { kind: "team", teamId: "t1" } }, turnStarter: ME, link, now: NOW })).toEqual({ kind: "seat" });
     });
 
-    it("배포가 실행한 턴(일정 · 웹훅 · 앱 이벤트 · 지금 실행)은 앉아 있는 사람이 없어 자리의 브라우저로 간다", () =>
+    it("고용한 에이전트가 실행한 턴(일정 · 웹훅 · 앱 이벤트 · 지금 실행)은 앉아 있는 사람이 없어 자리의 브라우저로 간다", () =>
     {
         expect(browserTarget({ audience: { kind: "org" }, turnStarter: undefined, link, now: NOW })).toEqual({ kind: "seat" });
         expect(browserTarget({ audience: { kind: "org" }, turnStarter: ME, link, now: NOW })).toEqual({ kind: "seat" });

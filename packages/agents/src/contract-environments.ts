@@ -6,9 +6,9 @@ import { blankEnvironmentDraft, defaultEnvironmentDraft, type EnvironmentDraft }
 import type { NewEnvironment, Store } from "./store";
 
 /**
- * DB 계약 가운데 환경과 배포된 에이전트의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 환경과 고용한 에이전트의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 누가 환경을 만들고 고치는지, 배포된 에이전트 없는 세션이 어느 환경을 적는지는 커널이 정한다. DB 는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
+ * ⚠ 누가 환경을 만들고 고치는지, 고용한 에이전트 없는 세션이 어느 환경을 적는지는 커널이 정한다. DB 는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
  *    않았는지)와 기본 환경이 조직마다 하나인지만 지킨다.
  */
 const id = (): string => crypto.randomUUID();
@@ -149,7 +149,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.getEnvironment(A, fallback.id))?.archivedAt).toBeUndefined();
     });
 
-    it("보관한 환경이나 다른 테넌트의 환경으로는 고용하지 못하고, 보관하기 전에 그 환경을 가리킨 배포는 그대로 읽힌다", async () =>
+    it("보관한 환경이나 다른 테넌트의 환경으로는 고용하지 못하고, 보관하기 전에 그 환경을 가리킨 고용한 에이전트는 그대로 읽힌다", async () =>
     {
         const store = await ready();
         const made = await store.createEnvironment(A, draft("곧 보관"));
@@ -164,7 +164,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.getAgentInstance(A, (await hireWith(store, A)) ?? ""))?.environmentId).toBeUndefined();
     });
 
-    it("배포가 가리키는 환경을 바꾼다. 보관한 환경이나 다른 테넌트의 환경으로는 바꾸지 않고, 보관한 배포는 archived 다", async () =>
+    it("고용한 에이전트가 가리키는 환경을 바꾼다. 보관한 환경이나 다른 테넌트의 환경으로는 바꾸지 않고, 보관한 에이전트는 archived 다", async () =>
     {
         const store = await ready();
         const first = await store.createEnvironment(A, draft("처음"));
@@ -195,7 +195,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.getSession(A, opened.id))?.environmentId).toBe(made.id);
     });
 
-    it("가리키는 배포나 세션이 있는 환경은 삭제하지 못하고(in_use), 기본 환경도 삭제하지 못하며(default), 아무도 가리키지 않으면 삭제한다", async () =>
+    it("가리키는 고용한 에이전트나 세션이 있는 환경은 삭제하지 못하고(in_use), 기본 환경도 삭제하지 못하며(default), 아무도 가리키지 않으면 삭제한다", async () =>
     {
         const store = await ready();
         const byDeployment = await store.createEnvironment(A, draft("배포가 씀"));
@@ -215,7 +215,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.deleteEnvironment(A, unused.id)).toBeUndefined();
     });
 
-    it("배포의 컴퓨터는 배포마다 한 줄이다: 어느 환경의 어느 설정으로 언제 떴는지 적고, 다시 적으면 바꾸며, 다른 테넌트의 배포에는 적지 않는다", async () =>
+    it("고용한 에이전트의 컴퓨터는 고용한 에이전트마다 한 줄이다: 어느 환경의 어느 설정으로 언제 떴는지 적고, 다시 적으면 바꾸며, 다른 테넌트의 고용한 에이전트에는 적지 않는다", async () =>
     {
         const store = await ready();
         const made = await store.createEnvironment(A, draft("컴퓨터의 환경"));

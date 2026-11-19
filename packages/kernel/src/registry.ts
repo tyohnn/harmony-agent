@@ -159,7 +159,7 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
     // ⚠ 앱의 웹훅은 DB 에 덧붙은 뒤에 보낸다. 웹훅을 받은 앱이 바로 읽기 API 를 호출해도 그 이벤트까지 읽는다
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
-        // ⚠ 화면에 보이는 이벤트이면 그 조직의 로그에 남긴다(`changes.ts`). DB 에 덧붙은 뒤라 다시 읽으면 그 이벤트까지 보인다. 토픽은 메모리가 아는 그 세션의 배포 · 채널이다
+        // ⚠ 화면에 보이는 이벤트이면 그 조직의 로그에 남긴다(`changes.ts`). DB 에 덧붙은 뒤라 다시 읽으면 그 이벤트까지 보인다. 토픽은 메모리가 아는 그 세션의 고용한 에이전트 · 채널이다
         .then(async () => (LOGGED_SESSION_EVENTS.has(entry.event.kind) ? logSessionEvent(config, session) : undefined))
         .then(() => notifyApps(config, id, entry.event, firstStart))
         // ⚠ 스킬 호출 기록이 실패해도 세션의 기록은 그대로다. 센 수가 한 번 덜 늘 뿐이라 삼킨다
@@ -180,7 +180,7 @@ export const sdkVersion = (root: string): string =>
 };
 
 /**
- * 세션의 작업 폴더. 배포된 에이전트의 세션은 그 자리의 작업 폴더에서(`seats.ts`), 배포된 에이전트 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
+ * 세션의 작업 폴더. 고용한 에이전트의 세션은 그 자리의 작업 폴더에서(`seats.ts`), 고용한 에이전트 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
  * 자리는 세션을 열 때 머리에 적은 `seat` 이고, 없으면 그 세션의 자리에서 다시 정한다.
  */
 export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId"> & SeatSource): Promise<Places> =>

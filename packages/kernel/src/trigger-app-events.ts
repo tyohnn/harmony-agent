@@ -12,15 +12,15 @@ import { withDeploymentCredentials } from "./session-spec";
 import { fire, type FireResult } from "./trigger-fire";
 
 /**
- * 프로젝트의 앱 이벤트 트리거(2026-11-18). 앱의 MCP Events 구독은 배포된 에이전트가 아니라 프로젝트의 트리거 줄이 갖는다. 스케줄러 · 웹훅과 같은 길이다.
+ * 프로젝트의 앱 이벤트 트리거(2026-11-18). 앱의 MCP Events 구독은 고용한 에이전트가 아니라 프로젝트의 트리거 줄이 갖는다. 스케줄러 · 웹훅과 같은 길이다.
  *
  * - 줄을 켜면 앱에 구독을 신청한다(`subscribeTrigger`, `project-triggers.ts` 의 `changeProjectTrigger` 가 호출한다). 끄거나 에이전트를 프로젝트에서 빼면 뗀다
- *   (`unsubscribeTrigger`). 앱을 삭제하거나 배포된 에이전트를 보관하면 그 줄들을 떼고 끈다(`detachTriggerAppEvents`).
+ *   (`unsubscribeTrigger`). 앱을 삭제하거나 고용한 에이전트를 보관하면 그 줄들을 떼고 끈다(`detachTriggerAppEvents`).
  * - 앱이 서명해 보낸 이벤트는 그 줄의 에이전트를 그 줄의 말로 실행한다(`receiveTriggerAppEvent`). 세션은 프로젝트의 스레드 세션이라 「세션」 탭에 선다.
  *
  * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀과 `pending` 을 줄에 먼저 적고 `events/subscribe` 를 보낸다. 앱이 받아 주면 `active`,
  *    거절하면 구독을 지운다. 비밀은 그 줄의 것이고 웹훅 줄과 같이 줄의 칸에 싣지 않는다.
- * ⚠ 앱은 그 프로젝트를 만든 사람(실행 주체, 2026-11-18)이 추가했고 `agent.wake` 권한을 동의했어야 한다. 앱 서버는 그 줄의 배포된 에이전트의 컴퓨터가
+ * ⚠ 앱은 그 프로젝트를 만든 사람(실행 주체, 2026-11-18)이 추가했고 `agent.wake` 권한을 동의했어야 한다. 앱 서버는 그 줄의 고용한 에이전트의 컴퓨터가
  *    뜬 설정의 금고 줄과 만든 사람의 연결로 호출한다(`callConfig`).
  * ⚠ 콜백은 줄 기준이다(`/api/triggers/<줄>/app-events`). 없는 줄 · 앱 이벤트가 아닌 줄 · 틀린 서명은 모두 같은 거절(`rejected`)이고, 앱을 삭제했거나
  *    `agent.wake` 를 거두었으면 `gone`(창구는 410)이라 앱이 더 보내지 않는다. 같은 `webhook-id` 는 실행 한 줄이 한 번만 받는다.
@@ -43,7 +43,7 @@ const asMaker = async (trigger: ProjectTrigger, config: KernelConfig): Promise<K
     return { ...config, runner: maker === undefined ? NOBODY : { kind: "person", userId: maker } };
 };
 
-/** 그 줄의 앱 서버를 부르는 설정. 배포된 에이전트의 컴퓨터가 뜬 설정의 금고 줄을 싣고, 실행 주체는 프로젝트를 만든 사람이다 */
+/** 그 줄의 앱 서버를 부르는 설정. 고용한 에이전트의 컴퓨터가 뜬 설정의 금고 줄을 싣고, 실행 주체는 프로젝트를 만든 사람이다 */
 const callConfig = async (trigger: ProjectTrigger, config: KernelConfig): Promise<KernelConfig> =>
     ({ ...await withDeploymentCredentials(trigger.instanceId, config), runner: (await asMaker(trigger, config)).runner ?? NOBODY });
 
@@ -76,7 +76,7 @@ export type TriggerEventChoices =
  *
  * ⚠ `agent.wake` 가 없는 앱도 목록은 읽어 돌려주고 `canWake: false` 로 알린다(사람의 결정). 에이전트 정의는 이름을 미리 적어 두고, 줄을 켤 때
  *   (`subscribeTrigger`) 권한이 없으면 그때 `permission` 으로 막힌다.
- * ⚠ 앱 서버는 호출한 사람의 설정으로 부른다. 줄을 켤 때처럼 배포된 에이전트의 자격이 아니다. 고르는 것은 사람이고 아직 줄이 없다.
+ * ⚠ 앱 서버는 호출한 사람의 설정으로 부른다. 줄을 켤 때처럼 고용한 에이전트의 자격이 아니다. 고르는 것은 사람이고 아직 줄이 없다.
  */
 export const triggerEventChoices = async (appId: string, config: KernelConfig): Promise<TriggerEventChoices> =>
 {
@@ -175,7 +175,7 @@ export const unsubscribeTrigger = async (trigger: ProjectTrigger, config: Kernel
 };
 
 /**
- * 앱을 삭제하거나 배포된 에이전트를 보관할 때 그 앱 · 그 에이전트의 앱 이벤트 줄을 모두 앱에서 떼고 끈다. 뗀 줄의 수를 돌려준다.
+ * 앱을 삭제하거나 고용한 에이전트를 보관할 때 그 앱 · 그 에이전트의 앱 이벤트 줄을 모두 앱에서 떼고 끈다. 뗀 줄의 수를 돌려준다.
  *
  * ⚠ 줄은 지우지 않는다. 프로젝트 설정에서 그 줄이 꺼진 채로 보이고, 같은 앱을 다시 설치하면 사람이 다시 켠다.
  */

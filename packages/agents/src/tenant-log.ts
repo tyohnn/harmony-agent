@@ -78,7 +78,7 @@ export const threadTopic = (messageId: string): string => `thread:${messageId}`;
 export const topicId = (topic: string, prefix: "session" | "instance" | "person" | "thread"): string | undefined =>
     topic.startsWith(`${prefix}:`) && topic.length > prefix.length + 1 ? topic.slice(prefix.length + 1) : undefined;
 
-/** 공간의 토픽. 팀 · 프로젝트 공간은 그 채널, 에이전트 공간은 그 배포다. 조직 공간과 옛 DM 공간은 지켜보는 흐름이 없다(DM 은 2026-11-17 에 걷었다) */
+/** 공간의 토픽. 팀 · 프로젝트 공간은 그 채널, 에이전트 공간은 그 고용한 에이전트다. 조직 공간과 옛 DM 공간은 지켜보는 흐름이 없다(DM 은 2026-11-17 에 걷었다) */
 export const spaceTopics = (scope: SpaceScope): ReadonlyArray<string> =>
 {
     switch (scope.kind)
@@ -95,7 +95,7 @@ export const spaceTopics = (scope: SpaceScope): ReadonlyArray<string> =>
 };
 
 /**
- * 세션 하나에 닿는 토픽: 그 세션 · 그 배포 · 선 채널 · 셸 둘레. 세션의 줄과 그 세션의 이벤트가 함께 쓴다.
+ * 세션 하나에 닿는 토픽: 그 세션 · 그 고용한 에이전트 · 선 채널 · 셸 둘레. 세션의 줄과 그 세션의 이벤트가 함께 쓴다.
  * 셸 둘레를 다는 것은 사이드바의 세션 목록과 「내 활동」 배지(기다리는 승인)가 세션의 상태로 그려지기 때문이다.
  */
 export const sessionTopics = (session: { readonly id: string; readonly instanceId?: string; readonly channel?: ChannelScope }): ReadonlyArray<string> =>

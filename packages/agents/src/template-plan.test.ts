@@ -4,7 +4,7 @@ import { introductionsOf, planInjection, type InjectionInput } from "./template-
 import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 
 /**
- * 템플릿을 다른 조직에 넣을 계획(11단계). 무엇이 생기는지(에이전트 정의 · 배포된 에이전트 · 팀 · 팀장 · 일정 · 팀 공간 파일 · 승인자)와 무엇이 모자란지
+ * 템플릿을 다른 조직에 넣을 계획(11단계). 무엇이 생기는지(에이전트 정의 · 고용한 에이전트 · 팀 · 팀장 · 일정 · 팀 공간 파일 · 승인자)와 무엇이 모자란지
  * (앱)를 넣기 전에 한 장으로 보인다. 계획이 서지 않으면 아무것도 만들지 않는다.
  *
  * 넣는 조직: 소유자 「대표」, 마케터 「민지」, 디자이너 「서준」.
@@ -23,7 +23,7 @@ const input: InjectionInput = {
 
 describe("템플릿을 넣을 계획", () =>
 {
-    it("팀원마다 정의와 그 정의를 고정할 배포가 서고, 배포의 이름은 역할이며, 채운 값이 프롬프트에 들어간다", () =>
+    it("팀원마다 정의와 그 정의를 고정할 고용한 에이전트가 서고, 고용한 에이전트의 이름은 역할이며, 채운 값이 프롬프트에 들어간다", () =>
     {
         const plan = planInjection(SEO_GEO_TEAM, input);
 
@@ -35,7 +35,7 @@ describe("템플릿을 넣을 계획", () =>
         expect(plan.kind === "planned" ? plan.members[0]?.definition.system : "").toContain("가나 커피의 키워드 리서처");
     });
 
-    it("팀 일정의 말은 그 팀원의 배포에 첫 메시지로 들어가고, 배포에 일정은 걸지 않는다(일정은 프로젝트의 트리거다)", () =>
+    it("팀 일정의 말은 그 팀원의 고용한 에이전트에 첫 메시지로 들어가고, 고용한 에이전트에 일정은 걸지 않는다(일정은 프로젝트의 트리거다)", () =>
     {
         const plan = planInjection(SEO_GEO_TEAM, input);
         const deployments = plan.kind === "planned" ? plan.members.map((member) => member.deployment) : [];

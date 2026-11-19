@@ -258,7 +258,7 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...channel, org: undefined }))).toBeUndefined();
     });
 
-    it("새 배포와의 DM 은 정의의 스킬을 「앱 번호:스킬 이름」으로 적을 수 있고, 그 꼴이 아니면 거절한다. 실행 주체가 추가하지 않은 앱을 정의가 가리키는 장면을 뜨려는 것이다", () =>
+    it("새로 고용한 에이전트와의 DM 은 정의의 스킬을 「앱 번호:스킬 이름」으로 적을 수 있고, 그 꼴이 아니면 거절한다. 실행 주체가 추가하지 않은 앱을 정의가 가리키는 장면을 뜨려는 것이다", () =>
     {
         const skilled = { ...scenario, setup: { kind: "dm", skills: ["linear:triage"] } };
 
@@ -294,7 +294,7 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...scenario, messages: [{ text: "README 의 오타를 고쳐 줘" }, { complete: 0 }] }))).toBeUndefined();
     });
 
-    it("새 조직에서 뜨는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 배포)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>
+    it("새 조직에서 뜨는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 에이전트)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>
     {
         const teams = [{ name: "마케팅", members: ["me", "agent"] }];
 
@@ -314,7 +314,7 @@ describe("시나리오", () =>
         expect(decodeScenario("{")).toBeUndefined();
     });
 
-    it("시나리오는 새 배포의 이름 · 설치할 본보기 앱 · 앱 화면의 요소에 다는 댓글 단계를 받고, 모르는 앱이나 이름 없는 요소는 거절한다", () =>
+    it("시나리오는 새로 고용한 에이전트의 이름 · 설치할 본보기 앱 · 앱 화면의 요소에 다는 댓글 단계를 받고, 모르는 앱이나 이름 없는 요소는 거절한다", () =>
     {
         const comment = { ...scenario, setup: { kind: "dm", name: "하모니" }, apps: ["sample-todo"], messages: [{ text: "카드를 보여 줘" }, { text: "@하모니 이 카드는?", comment: { label: "우유 사기", ref: "li" } }] };
 
@@ -334,7 +334,7 @@ describe("시나리오", () =>
         expect(decodeScenario(message({ interruptAfterMs: 0 }))).toBeUndefined();
     });
 
-    it("새 배포는 정의의 지침(system)을 함께 세울 수 있고, 말은 앞 DM 을 보관한 뒤 같은 배포와의 새 DM 에서 보낼 수 있다(newSession)", () =>
+    it("새로 고용한 에이전트는 정의의 지침(system)을 함께 세울 수 있고, 말은 앞 DM 을 보관한 뒤 같은 에이전트와의 새 DM 에서 보낼 수 있다(newSession)", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...scenario, setup: { kind: "dm", system: "선호는 메모리에 적어" }, messages: [{ text: "기억해 둬" }, { text: "뭐였지?", newSession: true }] }));
 

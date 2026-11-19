@@ -273,7 +273,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect(await store.inviteToProject(b, projectId, agent(research), at(5))).toBeUndefined();
     });
 
-    it("코디네이터를 다른 에이전트로 바꿀 수 있고, 조직 밖의 배포나 다른 테넌트의 프로젝트에는 맡기지 못한다", async () =>
+    it("코디네이터를 다른 에이전트로 바꿀 수 있고, 조직 밖의 고용한 에이전트나 다른 테넌트의 프로젝트에는 맡기지 못한다", async () =>
     {
         const store = await ready();
         const first = await coordinatorIn(store, a);

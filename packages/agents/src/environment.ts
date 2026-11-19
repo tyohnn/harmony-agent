@@ -5,14 +5,14 @@ import { RepositorySource, repositoryIssues, type RepositoryIssueKind } from "./
 import { EnvironmentSecretsDraft, type EnvironmentSecretsView, type SecretIssueKind } from "./environment-secrets";
 
 /**
- * 환경. Managed Agents 의 Environment(`POST /v1/environments`)와 같은 객체다. 에이전트가 실행되는 컴퓨터의 규격이고, 배포된 에이전트가 환경을
+ * 환경. Managed Agents 의 Environment(`POST /v1/environments`)와 같은 객체다. 에이전트가 실행되는 컴퓨터의 규격이고, 고용한 에이전트가 환경을
  * 가리킨다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
  *
  * ⚠ **Managed Agents 의 칸(`config`)은 이름과 모양을 그대로 둔다**(snake_case). `type: "cloud"` · `packages` · `networking` 이 그것이고,
  *    나중에 Managed Agents 로 옮길 때 고치지 않고 넘기려는 것이다(`managedAgentsBody`).
  * ⚠ **우리가 더한 칸은 `computer` 하나에 따로 모은다.** 자원(vCPU, 메모리는 vCPU 하나에 2048MB) · 쓸 수 있는 금고 줄이다.
  *    Managed Agents 에는 없는 칸이라 `config` 안에 섞지 않는다. 그래야 화면과 원본에서 어느 칸이 우리 것인지 보인다.
- * ⚠ **환경에는 버전이 없다**(Managed Agents 와 같다). 그래서 배포된 에이전트의 컴퓨터가 어느 설정으로 떴는지를 따로 남긴다(`computer.ts`).
+ * ⚠ **환경에는 버전이 없다**(Managed Agents 와 같다). 그래서 고용한 에이전트의 컴퓨터가 어느 설정으로 떴는지를 따로 남긴다(`computer.ts`).
  * ⚠ 검사는 Managed Agents 가 400 으로 막는 규칙을 그대로 옮겼다. Limited 에서 패키지를 적으면 패키지 관리자를 허용해야 하고, 허용
  *    호스트는 맨 호스트 이름이나 `*.example.com` 이며 스킴 · 포트 · 경로를 받지 않는다.
  */
@@ -115,11 +115,11 @@ export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadat
     readonly createdBy?: string;
     readonly id: string;
     readonly tenantId: string;
-    /** 조직의 기본 환경인지. 배포된 에이전트 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 삭제하지 못한다 */
+    /** 조직의 기본 환경인지. 고용한 에이전트 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 삭제하지 못한다 */
     readonly isDefault: boolean;
     readonly createdAt: string;
     readonly updatedAt: string;
-    /** 보관한 때. 보관한 환경은 읽기만 하고 새 배포된 에이전트가 가리키지 못한다. 이미 가리키는 배포된 에이전트와 세션은 그대로 간다 */
+    /** 보관한 때. 보관한 환경은 읽기만 하고 새 고용한 에이전트가 가리키지 못한다. 이미 가리키는 고용한 에이전트와 세션은 그대로 간다 */
     readonly archivedAt?: string;
 }
 
@@ -185,7 +185,7 @@ export const hostAllowed = (networking: Networking, host: string): boolean =>
 /**
  * 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지. 모든 앱이면 쓰고, 선택한 앱이면 그 번호만 쓴다.
  *
- * ⚠ 금고 줄을 받지 않은 부름(`undefined`)은 조직의 자격 증명을 모두 쓴다. 세션 · 배포된 에이전트에 묶이지 않은 자리(앱 목록의 연결 상태 · 연결하기)다.
+ * ⚠ 금고 줄을 받지 않은 부름(`undefined`)은 조직의 자격 증명을 모두 쓴다. 세션 · 고용한 에이전트에 묶이지 않은 자리(앱 목록의 연결 상태 · 연결하기)다.
  * ⚠ 쓰지 못하는 앱은 지켜지는 앱을 연결하지 않았을 때와 같이 다룬다(커널의 `bearerFor`).
  */
 export const credentialAllowed = (access: AppCredentialAccess | undefined, appId: string): boolean =>
@@ -307,11 +307,11 @@ export const environmentIssues = (draft: EnvironmentDraft): ReadonlyArray<Enviro
 export const DEFAULT_ENVIRONMENT_NAME = "기본";
 
 /**
- * 조직을 만들 때 서는 기본 환경. 배포된 에이전트 없는 세션과 환경을 선택하지 않은 배포된 에이전트가 이 환경을 기록한다.
+ * 조직을 만들 때 서는 기본 환경. 고용한 에이전트 없는 세션과 환경을 선택하지 않은 고용한 에이전트가 이 환경을 기록한다.
  *
  * ⚠ **네트워크는 Unrestricted 다.** Console 의 만들기 양식은 Limited 에 아무것도 허용하지 않은 채로 시작하지만, 지금 컴퓨터(로컬
  *    어댑터)는 네트워크를 막지 않는다. 에이전트는 npm 을 받고 앱의 MCP 서버를 호출하며 웹을 읽는다. 기본 환경이 Limited 를 적으면 기록이
- *    실제와 어긋나고, 13단계에서 막기 시작하는 날 지금까지 실행되던 배포된 에이전트가 모두 멈춘다. 그래서 기본 환경은 지금 하는 일을 그대로 적고, 좁히는
+ *    실제와 어긋나고, 13단계에서 막기 시작하는 날 지금까지 실행되던 고용한 에이전트가 모두 멈춘다. 그래서 기본 환경은 지금 하는 일을 그대로 적고, 좁히는
  *    일은 사람이 환경을 고쳐서 한다. 새로 만드는 환경은 Console 처럼 Limited 로 시작한다(`blankEnvironmentDraft`).
  * ⚠ 같은 이유로 금고 줄은 모든 앱이다. 지금 실물 턴은 연결한 앱의 토큰을 모두 싣는다(`app-turn.ts`).
  */

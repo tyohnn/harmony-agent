@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BlockedDestinationError, blocksInternal, createGuardedFetch, destinationAllowed, isInternalAddress, type FetchLike } from "./egress";
 
 /**
- * 밖으로 나가는 요청의 관문. 배포된 에이전트에서는 구성원 · 개발자가 적은 주소로 서버 안쪽을 두드리지 못한다(SSRF).
+ * 밖으로 나가는 요청의 관문. 고용한 에이전트에서는 구성원 · 개발자가 적은 주소로 서버 안쪽을 두드리지 못한다(SSRF).
  */
 const DEPLOYED = { VERCEL: "1" };
 

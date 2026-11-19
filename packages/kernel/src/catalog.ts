@@ -45,7 +45,7 @@ export interface SessionSummary
     readonly channel?: { readonly key: string; readonly day?: string };
     /** 인스턴스로 연 세션이 고정한 에이전트 정의의 버전 */
     readonly agentVersion?: number;
-    /** 세션이 실행된 환경과 배포된 에이전트의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
+    /** 세션이 실행된 환경과 고용한 에이전트의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
     readonly environment?: SessionEnvironment;
     /**
      * 다른 사람이 만든 프로젝트의 세션이라 보기만 하면 `true`(2026-11-18, `project-control.ts`). 화면은 입력칸과 승인 단추 대신 「보기만 할 수 있어요」를
@@ -179,7 +179,7 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
     if (record.instanceId === undefined)
     {
         rmSync(workspacePath(id), { recursive: true, force: true });
-        // ⚠ 배포된 에이전트 없는 세션은 세션 하나가 자리다. 그 자리에서 「항상 허용」으로 허락한 규칙은 세션과 함께 삭제한다. 배포된 에이전트의 자리에 적은 규칙은 남는다
+        // ⚠ 고용한 에이전트 없는 세션은 세션 하나가 자리다. 그 자리에서 「항상 허용」으로 허락한 규칙은 세션과 함께 삭제한다. 고용한 에이전트의 자리에 적은 규칙은 남는다
         await config.store.forgetPermissionRules(config.tenantId, seatKey(id, undefined, {}));
     }
 

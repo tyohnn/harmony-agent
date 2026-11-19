@@ -164,7 +164,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.text).toMatch(/팀장\(처음 말\): 안녕하세요, 팀장이에요/);
     });
 
-    it("프로젝트에서 배포 없이 연 세션은 채널 스레드가 아니라 브리핑을 붙이지 않는다", async () =>
+    it("프로젝트에서 고용한 에이전트 없이 연 세션은 채널 스레드가 아니라 브리핑을 붙이지 않는다", async () =>
     {
         const project = await projectInLedger("배포 없이 연 세션", config);
         const bare = (await startSession({ text: "가을 캠핑 시장을 조사해 줘" }, config, { projectId: project.id })).id;

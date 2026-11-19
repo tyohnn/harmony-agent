@@ -10,7 +10,7 @@ import { agentToolset, BUILTIN_TOOLS, toolEnabled, type ToolChoice } from "./too
  * ⚠ **`mcp_servers` · `mcp_toolset` · `skills` · `permission_policy` 는 저장하지 않고 보일 때 · 실행할 때 펼친다.** 에이전트 정의는 앱 번호만 적고, 앱이 서버와 스킬을 든다.
  *    앱 하나가 MCP 서버 하나(이름은 앱 번호)와 그 도구 묶음 하나, 그 앱에 든 스킬마다 `custom` 스킬 하나(`<앱 번호>:<스킬 이름>`)가 된다.
  * ⚠ 펼치는 앱은 세션이 싣는 앱과 같다(`appsToLoad`: 에이전트 정의의 앱 가운데 설치한 것, 앱 칸이 없는 옛 에이전트 정의는 설치한 앱 모두).
- * ⚠ 권한은 배포된 에이전트의 것이라 에이전트 정의만으로는 펼치지 않는다. 배포된 에이전트의 도구 권한을 주면 도구마다 `permission_policy` 로, 끄기는 `enabled: false` 로 펼친다.
+ * ⚠ 권한은 고용한 에이전트의 것이라 에이전트 정의만으로는 펼치지 않는다. 고용한 에이전트의 도구 권한을 주면 도구마다 `permission_policy` 로, 끄기는 `enabled: false` 로 펼친다.
  * ⚠ 펼친 본문을 다시 에이전트 정의로 읽으면 펼친 칸은 버려진다(`decodeAgentConfig`). 원본에서 고쳐도 남는 것은 에이전트 정의의 칸뿐이다.
  */
 export interface BodyApp
@@ -19,7 +19,7 @@ export interface BodyApp
     readonly url: string;
     /** 그 앱에 든 스킬의 이름 */
     readonly skills: ReadonlyArray<string>;
-    /** 그 앱이 모델에 내놓는 도구의 이름. 배포된 에이전트의 도구마다의 권한을 펼칠 때 쓴다 */
+    /** 그 앱이 모델에 내놓는 도구의 이름. 고용한 에이전트의 도구마다의 권한을 펼칠 때 쓴다 */
     readonly tools?: ReadonlyArray<string>;
 }
 

@@ -28,7 +28,7 @@ import { relayMark, relayOrStop } from "./relay-chain";
  */
 const text = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "전할 말. 받는 이가 그대로 읽는다. 무엇을 왜 묻거나 맡기는지 적는다" });
 
-/** 이름이나 배포된 에이전트 번호로 구성원을 찾는다 */
+/** 이름이나 고용한 에이전트 번호로 구성원을 찾는다 */
 const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefined =>
     roster.find((member) => member.name === name.trim() || member.instanceId === name.trim());
 
@@ -106,7 +106,7 @@ export const threadSend = defineTool({
             case "invalid":
                 return fail("전할 말이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
             default:
-                return fail("말을 전하지 못했어요. 그 구성원인 배포된 에이전트가 남아 있는지 확인해 주세요.");
+                return fail("말을 전하지 못했어요. 그 구성원인 고용한 에이전트가 남아 있는지 확인해 주세요.");
         }
     },
 });
@@ -157,7 +157,7 @@ export const coordinatorSend = defineTool({
         }, config);
 
         return sent.kind === "missing"
-            ? fail(`${role}에게 전하지 못했어요. ${role}인 배포된 에이전트가 남아 있는지 확인해 주세요.`)
+            ? fail(`${role}에게 전하지 못했어요. ${role}인 고용한 에이전트가 남아 있는지 확인해 주세요.`)
             : ok({ channel: info.key, to: coordinator.name, sessionId: sent.sessionId, queued: sent.kind === "queued", left: RELAY_LIMIT - relay.chain.hops });
     },
 });

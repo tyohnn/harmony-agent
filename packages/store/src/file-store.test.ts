@@ -291,7 +291,7 @@ describe("파일 DB", () =>
         expect(readFileSync(join(dir, "ledger.json"), "utf8")).not.toContain("v1.linear");
     });
 
-    it("8단계 전에 쓴 DB 의 배포된 에이전트는 활성이다", async () =>
+    it("8단계 전에 쓴 DB 의 고용한 에이전트는 활성이다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "upgrade-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
@@ -302,7 +302,7 @@ describe("파일 DB", () =>
         expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active" });
     });
 
-    it("표 이름을 바꾸기 전에 쓴 DB 의 `instances` 는 배포된 에이전트로 읽히고, 다음 저장부터 `agentInstances` 로만 적힌다", async () =>
+    it("표 이름을 바꾸기 전에 쓴 DB 의 `instances` 는 고용한 에이전트로 읽히고, 다음 저장부터 `agentInstances` 로만 적힌다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "agent-instances-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ae";
@@ -323,7 +323,7 @@ describe("파일 DB", () =>
         expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ status: "paused" });
     });
 
-    it("배포된 에이전트의 걷은 칸(schedule · hookTarget)과 걷은 표(hookSecrets · appSubscriptions)는 읽을 때 버리고, 다음 저장부터 적히지 않는다", async () =>
+    it("고용한 에이전트의 걷은 칸(schedule · hookTarget)과 걷은 표(hookSecrets · appSubscriptions)는 읽을 때 버리고, 다음 저장부터 적히지 않는다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "gone-wake-"));
         const tenantId = "00000000-0000-4000-8000-0000000000af";

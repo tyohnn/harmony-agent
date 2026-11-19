@@ -27,7 +27,7 @@ export interface AppCall
     /** 그 API 를 허용하는 권한. 권한이 필요 없는 부름(화면의 도구)에는 없다 */
     readonly permission?: AppPermission;
     readonly sessionId?: string;
-    /** 그 세션을 연 배포된 에이전트 */
+    /** 그 세션을 연 고용한 에이전트 */
     readonly deploymentId?: string;
     readonly detail?: Readonly<Record<string, string>>;
     readonly at: string;

@@ -35,7 +35,7 @@ export const toggleContract = (ready: () => Promise<ToggleStore>, A: string, B: 
         expect(await store.listTurnedOff(A, seat)).toEqual([{ kind: "skill", id: "todo:triage" }]);
     });
 
-    it("DM 의 끈 목록은 사람마다 · 배포마다 따로이고, 채널의 끈 목록은 채널마다 하나다", async () =>
+    it("DM 의 끈 목록은 사람마다 · 고용한 에이전트마다 따로이고, 채널의 끈 목록은 채널마다 하나다", async () =>
     {
         const store = await ready();
         const [me, colleague, harmony, writer, team] = [id(), id(), id(), id(), id()];

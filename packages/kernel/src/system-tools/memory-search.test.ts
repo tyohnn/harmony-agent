@@ -13,7 +13,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
  * 메모리 찾기와 읽은 때(2026-11-06). `memory.search` 는 이 세션의 자리들에서 낱말로 메모리 파일을 찾고, 실제로 연 파일(`memory.view`)만 읽은 때가
  * 오른다. 세션에 싣는 목록은 프롬프트 인덱스의 차례이고 폐기한 것은 빠지며, 충돌 · 낡음이 붙는다.
  *
- * 메모리는 배포된 에이전트 카피의 에이전트 자리에 조직 소유자가 적어 두었고, 세션은 채널에 서지 않은 카피의 실행이다(메모리가 시스템 프롬프트에 실린다).
+ * 메모리는 고용한 에이전트 카피의 에이전트 자리에 조직 소유자가 적어 두었고, 세션은 채널에 서지 않은 카피의 실행이다(메모리가 시스템 프롬프트에 실린다).
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 

@@ -24,7 +24,7 @@ export interface PlanItem
     readonly status: PlanStatus;
     /** 진행 중일 때 보일 말(「카피를 쓰는 중」). 클로드 코드의 `activeForm` 과 같다 */
     readonly activeForm?: string;
-    /** 맡은 배포된 에이전트 */
+    /** 맡은 고용한 에이전트 */
     readonly ownerId?: string;
     /** 짝지은 스레드의 뿌리 메시지. 그 스레드가 끝나면 이 작업이 끝남이 된다 */
     readonly threadId?: string;

@@ -57,7 +57,7 @@ const rootMessage = async (text: string): Promise<string> =>
     return id;
 };
 
-/** 그 배포의 스레드 세션에서 `thread.done` 으로 끝내는 턴 하나를 낸다. 끝남은 시스템 도구처럼 DB 에 적는다 */
+/** 그 고용한 에이전트의 스레드 세션에서 `thread.done` 으로 끝내는 턴 하나를 낸다. 끝남은 시스템 도구처럼 DB 에 적는다 */
 const closingTurn = async (instanceId: string, rootId: string, reply: string): Promise<string> =>
 {
     const sessionId = (await openInstanceSession(instanceId, config, { threadId: rootId }))?.id ?? "";

@@ -12,7 +12,7 @@ import { errorText } from "../failure";
  * 를 끈 자리다. 그 넷은 실행되는 클로드 코드 프로세스 안의 예약이라 턴이 끝나면 사라진다. 이 도구는 DB(`session_wake`)에 적고, 시계가 때가 되면 이
  * 세션에 그 말을 보낸다(`../session-wakes.ts`). 바깥 시계(Vercel Schedules)를 쓰면 예약마다 그 시계에도 건다(`../wake-clock.ts`).
  *
- * ⚠ **이 세션만 실행한다.** 배포된 에이전트의 일정(새 세션을 연다)과 다르다. 호출한 세션의 예약만 보고 거둔다.
+ * ⚠ **이 세션만 실행한다.** 고용한 에이전트의 일정(새 세션을 연다)과 다르다. 호출한 세션의 예약만 보고 거둔다.
  * ⚠ 한 번(`delay_minutes`, 1분 ~ 7일)이나 되풀이(`cron`, 다섯 칸 · 시간대) 가운데 하나다. 되풀이는 7일 뒤에 저절로 끝난다.
  * ⚠ 예약은 쓰는 도구라 세션의 권한 방식을 따른다. 보기만 묻지 않는다.
  */
@@ -36,7 +36,7 @@ const wakeLine = (wake: SessionWake): Readonly<Record<string, unknown>> => ({
 
 export const wakeSchedule = defineTool({
     name: "wake.schedule",
-    description: "이 세션을 나중에 이어가기로 실행하도록 예약한다. 때가 되면 prompt 가 이 세션에 새 말로 들어온다. 한 번이면 delay_minutes(1 ~ 10080), 되풀이면 cron(다섯 칸, 분 시 일 월 요일)과 timezone(IANA, 기본 UTC) 가운데 하나를 준다. 되풀이는 7일 뒤에 저절로 끝난다. 새 세션을 여는 배포의 일정과 다르다. 예약의 번호와 첫 때를 돌려준다.",
+    description: "이 세션을 나중에 이어가기로 실행하도록 예약한다. 때가 되면 prompt 가 이 세션에 새 말로 들어온다. 한 번이면 delay_minutes(1 ~ 10080), 되풀이면 cron(다섯 칸, 분 시 일 월 요일)과 timezone(IANA, 기본 UTC) 가운데 하나를 준다. 되풀이는 7일 뒤에 저절로 끝난다. 새 세션을 여는 고용한 에이전트의 일정과 다르다. 예약의 번호와 첫 때를 돌려준다.",
     input: Schema.Struct({
         prompt: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(WAKE_PROMPT_LIMIT)),
         delay_minutes: Schema.optionalKey(Schema.Number),

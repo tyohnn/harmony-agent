@@ -11,7 +11,7 @@ export interface DefinitionStore
     updateAgent(tenantId: string, id: string, config: AgentConfig, now: string, expectedVersion?: number): Promise<Agent | "conflict" | undefined>;
     /**
      * 에이전트 정의를 보관한다. 이미 보관한 에이전트 정의는 그대로 돌려준다(보관한 시각을 다시 쓰지 않는다). 보관은 끝이라 되돌리는 길이 없다(Managed Agents 와 같다).
-     * 없는 에이전트 정의나 남의 에이전트 정의면 `undefined` 다. 보관해도 버전의 내력과 고용한 배포된 에이전트는 삭제하지 않는다.
+     * 없는 에이전트 정의나 남의 에이전트 정의면 `undefined` 다. 보관해도 버전의 내력과 고용한 에이전트는 삭제하지 않는다.
      */
     archiveAgent(tenantId: string, id: string, now: string): Promise<Agent | undefined>;
     getAgent(tenantId: string, id: string): Promise<Agent | undefined>;
@@ -27,7 +27,7 @@ export interface DefinitionStore
     /** 만든 차례다. 템플릿마다 지금 버전의 내용을 준다 */
     listTemplates(tenantId: string): Promise<ReadonlyArray<TemplateRecord>>;
     listTemplateVersions(tenantId: string, id: string): Promise<ReadonlyArray<TemplateVersion>>;
-    /** 팀이 실행되는 템플릿을 적는다. 이미 있으면 바꾼다. 그 테넌트의 팀 · 사람 · 배포된 에이전트(와 그 에이전트 정의)가 아니면 `undefined` 다 */
+    /** 팀이 실행되는 템플릿을 적는다. 이미 있으면 바꾼다. 그 테넌트의 팀 · 사람 · 고용한 에이전트(와 그 에이전트 정의)가 아니면 `undefined` 다 */
     setTeamTemplate(tenantId: string, link: Omit<TeamTemplate, "tenantId">): Promise<TeamTemplate | undefined>;
     getTeamTemplate(tenantId: string, teamId: string): Promise<TeamTemplate | undefined>;
 }

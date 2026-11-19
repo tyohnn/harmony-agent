@@ -9,7 +9,7 @@ import { Option, Schema } from "effect";
  *      `web_fetch` 는 허용 도메인(`allowed_domains`)을 더 든다. 멀티에이전트도 Managed Agents 의 칸 그대로이고 이 창의 실행(클로드 코드)에 아직 넘기지 않는다.
  * ⚠ **MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한은 적지 않는다**(2026-11-18, `docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`).
  *    바깥 도구와 스킬은 앱(`apps`)이 들고, Managed Agents 의 `mcp_servers` · `mcp_toolset` · `skills` 는 보일 때 · 실행할 때 펼친다(`definition-body.ts`).
- *    도구 권한(`permission_policy`)은 배포된 에이전트가 정한다(`deployment-tools.ts`). 옛 버전에 이 칸이 남아 있어도 읽히고, 읽을 때 버린다(`decodeAgentConfig` · `storedConfig`).
+ *    도구 권한(`permission_policy`)은 고용한 에이전트가 정한다(`deployment-tools.ts`). 옛 버전에 이 칸이 남아 있어도 읽히고, 읽을 때 버린다(`decodeAgentConfig` · `storedConfig`).
  * ⚠ **우리가 더한 칸은 다섯이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`)은 실행이 Anthropic 컨테이너가 아니라
  *    클로드 코드이기 때문이고, 앱(`apps`) · 규칙(`rules`) · 에이전트 정의의 트리거(`triggers`)은 에이전트를 앱 · 약속 · 깨우는 길까지 에이전트 정의로 묶기 때문이다
  *    (2026-11-18, `definition-parts.ts`). 셋은 없어도 되는 칸이라 옛 버전도 그대로 읽힌다.
@@ -170,7 +170,7 @@ export const updateOutcome = (current: AgentVersion, next: AgentConfig, expected
 };
 
 /**
- * 빈 에이전트 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 모두 켠다. 권한은 배포된 에이전트가 정하고 정하지 않으면 자동이다.
+ * 빈 에이전트 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 모두 켠다. 권한은 고용한 에이전트가 정하고 정하지 않으면 자동이다.
  *
  * ⚠ **웹 도구 둘(`web_fetch` · `web_search`)도 켠다.** Managed Agents 의 권장 시작점(웹 도구는 끄고 필요할 때만 켠다)과 다르다. 사람이 정했다
  *    (2026-11-06, `docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` 「만들며 더 정한 것」).

@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { acceptsTrigger, hookMessage, outboundEvent, statusAfter, statusEventType, validSchedule } from "./deployment";
 
 /**
- * 배포된 에이전트의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 잰다.
+ * 고용한 에이전트의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 잰다.
  * 모양은 Managed Agents 의 예약 배포와 그 웹훅 이벤트를 따른다.
  */
-describe("배포의 실행하기", () =>
+describe("고용한 에이전트의 실행하기", () =>
 {
-    it("멈추면 이유가 남고 되살리면 삭제되며, 보관한 배포는 더 바꾸지 못한다", () =>
+    it("멈추면 이유가 남고 되살리면 삭제되며, 보관한 에이전트는 더 바꾸지 못한다", () =>
     {
         const error = { type: "initial_message_missing_error", message: "초기 메시지가 없어요." };
 

@@ -13,7 +13,7 @@ import { hireInLedger, projectInLedger } from "./testing/fixtures";
  * 턴의 메모리(2026-11-17). 시스템 프롬프트의 메모리는 세션의 첫 턴에 읽어 고정하고(`memory.loaded` fixed), 다음 턴은 그 글을 그대로 쓴다.
  * 그사이 바뀐 메모리 파일은 그 턴 입력 앞의 「바뀐 메모리」로 한 번만 싣는다(`memory.loaded` changed). 압축 뒤 첫 턴은 다시 고정한다.
  *
- * 배포된 에이전트 카피의 에이전트 자리에 조직 소유자가 MEMORY.md 를 적어 두었다. 카피의 실행(채널에 서지 않은 세션)은 메모리를 시스템 프롬프트에 싣고,
+ * 고용한 에이전트 카피의 에이전트 자리에 조직 소유자가 MEMORY.md 를 적어 두었다. 카피의 실행(채널에 서지 않은 세션)은 메모리를 시스템 프롬프트에 싣고,
  * 캠페인 프로젝트의 스레드에 선 세션은 메모리를 브리핑에 싣는다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });

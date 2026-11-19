@@ -25,7 +25,7 @@ type Metadata = Pick<AgentConfig, "metadata">;
 export const isManaged = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] !== undefined;
 
 /**
- * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 배포된 에이전트의 번호. 명부(`Roster` 의 `managedInstanceIds`)가 싣고, 그 번호에는 에이전트 공간이 없다(2026-11-19)
+ * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 고용한 에이전트의 번호. 명부(`Roster` 의 `managedInstanceIds`)가 싣고, 그 번호에는 에이전트 공간이 없다(2026-11-19)
  */
 export const managedInstanceIds = (
     instances: ReadonlyArray<{ readonly id: string; readonly agentId: string }>,

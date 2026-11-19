@@ -26,22 +26,22 @@ describe("프로젝트를 다루는 사람", () =>
 });
 
 /**
- * 배포 하나는 한 사람이 만든 프로젝트들만 맡는다(보안 리뷰 2026-11-18). 배포가 맡은 프로젝트가 그 배포의 턴의 실행 주체를 정하므로(`runnerOf`), 남이 만든
- * 프로젝트를 맡은 배포를 제 프로젝트의 코디네이터로 고르면 그 배포의 일정 · 웹훅 · 앱 이벤트가 만든 사람의 연결로 돌지 않게 된다.
+ * 고용한 에이전트 하나는 한 사람이 만든 프로젝트들만 맡는다(보안 리뷰 2026-11-18). 고용한 에이전트가 맡은 프로젝트가 그 고용한 에이전트의 턴의 실행 주체를 정하므로(`runnerOf`), 남이 만든
+ * 프로젝트를 맡은 고용한 에이전트를 제 프로젝트의 코디네이터로 고르면 그 고용한 에이전트의 일정 · 웹훅 · 앱 이벤트가 만든 사람의 연결로 돌지 않게 된다.
  */
-describe("코디네이터로 고를 수 있는 배포", () =>
+describe("코디네이터로 고를 수 있는 고용한 에이전트", () =>
 {
     const projects = [
         { id: "p-a", createdBy: "u-a", coordinator: { type: "instance", instanceId: "d-1" } },
         { id: "p-a2", createdBy: "u-a", coordinator: { type: "instance", instanceId: "d-2" } },
     ] as const;
 
-    it("다른 사람이 만든 프로젝트를 맡은 배포는 고를 수 없다", () =>
+    it("다른 사람이 만든 프로젝트를 맡은 고용한 에이전트는 고를 수 없다", () =>
     {
         expect(coordinatesOthersProject(projects, "d-1", "u-b")).toBe(true);
     });
 
-    it("내가 만든 프로젝트만 맡은 배포와 아무 프로젝트도 맡지 않은 배포는 고를 수 있다", () =>
+    it("내가 만든 프로젝트만 맡은 고용한 에이전트와 아무 프로젝트도 맡지 않은 고용한 에이전트는 고를 수 있다", () =>
     {
         expect(coordinatesOthersProject(projects, "d-1", "u-a")).toBe(false);
         expect(coordinatesOthersProject(projects, "d-9", "u-b")).toBe(false);

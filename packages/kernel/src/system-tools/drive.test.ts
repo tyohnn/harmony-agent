@@ -30,7 +30,7 @@ const tool = (name: string): SystemTool =>
     return found;
 };
 
-/** 그 배포된 에이전트가 새로 연 세션으로 호출한다 */
+/** 그 고용한 에이전트가 새로 연 세션으로 호출한다 */
 const as = async (instanceId: string): Promise<ToolCaller> => ({ sessionId: await sessionInLedger(config, instanceId), instanceId });
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> => tool(name).call(input, caller, config);
@@ -66,7 +66,7 @@ describe("드라이브의 시스템 도구", () =>
         ]);
     });
 
-    it("공간을 주지 않고 목록을 호출하면 그 배포가 읽을 수 있는 공간의 번호 · 이름 · 쓸 수 있는지를 받는다", async () =>
+    it("공간을 주지 않고 목록을 호출하면 그 고용한 에이전트가 읽을 수 있는 공간의 번호 · 이름 · 쓸 수 있는지를 받는다", async () =>
     {
         expect(await call("drive.list", {}, await as(cast.copy))).toEqual({
             ok: true,
@@ -80,7 +80,7 @@ describe("드라이브의 시스템 도구", () =>
         });
     });
 
-    it("쓰면 새 버전이 서고 같은 경로에 다시 쓰면 버전이 오르며, 읽기 · 내력 · 목록이 그 버전을 본다. 버전에는 쓴 세션과 배포가 남는다", async () =>
+    it("쓰면 새 버전이 서고 같은 경로에 다시 쓰면 버전이 오르며, 읽기 · 내력 · 목록이 그 버전을 본다. 버전에는 쓴 세션과 고용한 에이전트가 남는다", async () =>
     {
         const copy = await as(cast.copy);
 

@@ -91,7 +91,7 @@ describe("화면 공유의 복사본", () =>
 
 describe("화면 공유의 판정", () =>
 {
-    it("세션의 청중이 조직보다 좁으면(DM · 비공개 채널) 조직 공유에 확인이 필요하다. 공개 채널과 배포의 조직 세션은 확인 없이 공유한다", () =>
+    it("세션의 청중이 조직보다 좁으면(DM · 비공개 채널) 조직 공유에 확인이 필요하다. 공개 채널과 고용한 에이전트의 조직 세션은 확인 없이 공유한다", () =>
     {
         expect(shareNeedsConfirm("person")).toBe(true);
         expect(shareNeedsConfirm("private-channel")).toBe(true);

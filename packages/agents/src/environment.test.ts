@@ -165,7 +165,7 @@ describe("컴퓨터가 뜬 설정", () =>
         expect(computerDrift(computer(), renamed)).toBe("current");
     });
 
-    it("배포가 다른 환경을 가리키게 되면 설정이 같아도 옛 설정이다", () =>
+    it("고용한 에이전트가 다른 환경을 가리키게 되면 설정이 같아도 옛 설정이다", () =>
     {
         expect(computerDrift(computer(), { ...environment, id: "env-2" })).toBe("moved");
     });

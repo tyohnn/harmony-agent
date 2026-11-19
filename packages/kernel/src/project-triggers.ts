@@ -9,7 +9,7 @@ import { subscribeTrigger, unsubscribeTrigger, type TriggerSubscribeFailure } fr
 import { fire, type FireResult } from "./trigger-fire";
 
 /**
- * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4). 스케줄러 · 웹훅 · 앱 이벤트는 배포된 에이전트가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트를 무슨 말로 실행할지가 붙는다
+ * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4). 스케줄러 · 웹훅 · 앱 이벤트는 고용한 에이전트가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트를 무슨 말로 실행할지가 붙는다
  * (도메인의 `project-trigger.ts`).
  *
  * - 에이전트를 프로젝트에 더하면 그 에이전트 정의의 트리거를 줄로 복사한다(`copyAgentTriggers`, `projects.ts` 의 `inviteToProject` 가 호출한다).
@@ -17,7 +17,7 @@ import { fire, type FireResult } from "./trigger-fire";
  *   그 세션은 프로젝트의 스레드 세션이라 화면의 「세션」 탭에 선다.
  *
  * ⚠ **꺼 둔 줄은 실행하지 않는다.** 웹훅이면 서명을 확인한 뒤 `disabled` 로 답하고(창구는 409), 스케줄러는 시각이 와도 건너뛴다.
- * ⚠ **보관한 배포된 에이전트 · 보관한 에이전트의 줄은 실행하지 않는다**(`inactive`). 배포된 에이전트의 일시 중지는 이제 프로젝트의 줄을 막지 않는다. 켜고 끄는 것은 줄이다.
+ * ⚠ **보관한 고용한 에이전트 · 보관한 에이전트의 줄은 실행하지 않는다**(`inactive`). 고용한 에이전트의 일시 중지는 이제 프로젝트의 줄을 막지 않는다. 켜고 끄는 것은 줄이다.
  * ⚠ 사람 없이 실행되는 길이라 세션은 연 사람 없이 선다. 프로젝트의 주인은 그 스레드를 「세션」 탭에서 본다.
  */
 const GRACE_MS = 90_000;
@@ -38,7 +38,7 @@ const access = async (projectId: string, config: KernelConfig): Promise<{ readon
     return { visible: canSeeChannel(config.principal, scopeOf(projectId), roster), editable: canEditPurpose(config.principal, scopeOf(projectId), roster) };
 };
 
-/** 그 배포된 에이전트가 고정한 에이전트 정의의 트리거. 없는 배포된 에이전트 · 에이전트 정의면 빈 목록이다 */
+/** 그 고용한 에이전트가 고정한 에이전트 정의의 트리거. 없는 고용한 에이전트 · 에이전트 정의면 빈 목록이다 */
 const templatesOf = async (instanceId: string, config: KernelConfig) =>
 {
     const instance = await config.store.getAgentInstance(config.tenantId, instanceId);

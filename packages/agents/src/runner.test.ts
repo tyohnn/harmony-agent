@@ -7,7 +7,7 @@ import { runnerHolder, runnerOf } from "./runner";
  */
 describe("실행 주체", () =>
 {
-    it("프로젝트와 그 배포의 턴(사람이 보낸 말 · 일정 · 웹훅 · 앱 이벤트)의 실행 주체는 프로젝트를 만든 사람이다", () =>
+    it("프로젝트와 그 고용한 에이전트의 턴(사람이 보낸 말 · 일정 · 웹훅 · 앱 이벤트)의 실행 주체는 프로젝트를 만든 사람이다", () =>
     {
         const project = { createdBy: "u-maker" };
 

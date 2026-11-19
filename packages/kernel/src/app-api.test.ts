@@ -24,7 +24,7 @@ import { tick } from "./wake";
  * 앱에게 더 주는 서버 API(9단계). 앱은 7단계의 키로 호출하고, 서버가 호출할 때마다 동의를 DB 에서 다시 읽어 판정한다.
  *
  * ⚠ 앱 서버는 띄우지 않는다. 이 API 는 앱 서버를 호출하지 않고 앱이 호출하는 쪽이라, 설치한 앱의 매니페스트만 있으면 된다.
- * ⚠ 재실행의 세션은 녹화를 재생한다. 배포된 에이전트의 초기 메시지가 녹화의 첫 메시지이다.
+ * ⚠ 재실행의 세션은 녹화를 재생한다. 고용한 에이전트의 초기 메시지가 녹화의 첫 메시지이다.
  */
 let root = "";
 let base: KernelConfig;
@@ -90,7 +90,7 @@ afterAll(() =>
     }
 });
 
-/** 배포된 에이전트 하나와 그 배포된 에이전트가 연 세션 하나 */
+/** 고용한 에이전트 하나와 그 고용한 에이전트가 연 세션 하나 */
 const deployedSession = async (name = "카드 정리"): Promise<{ readonly deploymentId: string; readonly sessionId: string }> =>
 {
     const deploymentId = await hireInLedger(config, name);
@@ -100,7 +100,7 @@ const deployedSession = async (name = "카드 정리"): Promise<{ readonly deplo
 
 describe("앱의 메모리", () =>
 {
-    it("앱은 배포의 메모리(에이전트 공간 memory/)를 읽기만 한다. 쓰려 하면 403 이다. 조직 소유자가 쓴 메모리는 목록과 읽기에 선다(보안 리뷰 2026-11-06)", async () =>
+    it("앱은 고용한 에이전트의 메모리(에이전트 공간 memory/)를 읽기만 한다. 쓰려 하면 403 이다. 조직 소유자가 쓴 메모리는 목록과 읽기에 선다(보안 리뷰 2026-11-06)", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
         const caller = callerOf(sessionId);
@@ -167,7 +167,7 @@ describe("앱의 메모리", () =>
     });
 });
 
-describe("키와 배포", () =>
+describe("키와 고용한 에이전트", () =>
 {
     it("다른 세션의 키 · 다른 앱의 키 · 끝난 키는 401 이고, 설치하지 않은 앱은 404 다", async () =>
     {
@@ -180,7 +180,7 @@ describe("키와 배포", () =>
         expect(await appMemory(callerOf(sessionId, "nobody"), undefined, config, NOW)).toEqual({ ok: false, status: 404, error: "설치한 앱이 아니에요." });
     });
 
-    it("배포 없이 연 세션에서는 메모리 · 드라이브 · 재실행이 없어 409 이고, 알림은 보낸다", async () =>
+    it("고용한 에이전트 없이 연 세션에서는 메모리 · 드라이브 · 재실행이 없어 409 이고, 알림은 보낸다", async () =>
     {
         const caller = callerOf(await sessionInLedger(config));
 
@@ -208,7 +208,7 @@ describe("키와 배포", () =>
 
 describe("앱의 드라이브", () =>
 {
-    it("앱은 그 배포가 쓸 수 있는 프로젝트 공간에 쓰고 버전의 쓴 이는 앱이며, 읽기만 하는 공용 공간에는 동의가 있어도 403 이다", async () =>
+    it("앱은 그 고용한 에이전트가 쓸 수 있는 프로젝트 공간에 쓰고 버전의 쓴 이는 앱이며, 읽기만 하는 공용 공간에는 동의가 있어도 403 이다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
         const team = await ledTeamInLedger(config, "살림");
@@ -229,7 +229,7 @@ describe("앱의 드라이브", () =>
         expect(await appDriveWrite(caller, { space: `project:${projectId}`, path: "cards.md", content: "덮기", baseVersion: 0 }, config, NOW)).toMatchObject({ ok: false, status: 409 });
     });
 
-    it("그 배포가 읽지 못하는 공간은 없는 것으로 답하고(404), 쓰기만 동의한 앱은 공간을 읽지 못한다(403)", async () =>
+    it("그 고용한 에이전트가 읽지 못하는 공간은 없는 것으로 답하고(404), 쓰기만 동의한 앱은 공간을 읽지 못한다(403)", async () =>
     {
         const { sessionId } = await deployedSession();
         const team = await createTeam("남의 팀", config);
@@ -243,7 +243,7 @@ describe("앱의 드라이브", () =>
 
 describe("알림과 재실행", () =>
 {
-    it("알림은 조직의 받은편지함에 앱과 앱을 호출한 세션 · 배포를 보낸 이로 서고, 제목이 비면 400 이다", async () =>
+    it("알림은 조직의 받은편지함에 앱과 앱을 호출한 세션 · 고용한 에이전트를 보낸 이로 서고, 제목이 비면 400 이다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
 
@@ -262,7 +262,7 @@ describe("알림과 재실행", () =>
         expect(await listInbox(config)).toEqual([]);
     });
 
-    it("재실행은 때가 오면 시계가 그 배포를 한 번 실행해 새 세션을 열고, 재실행 줄은 실행됨으로 끝나며, 앱의 메모는 파일로 붙는다", async () =>
+    it("재실행은 때가 오면 시계가 그 고용한 에이전트를 한 번 실행해 새 세션을 열고, 재실행 줄은 실행됨으로 끝나며, 앱의 메모는 파일로 붙는다", async () =>
     {
         const agent = await createAgent(blankConfig("아침 정리"), config, NOW);
         const withMessage = await hire(agent.id, { name: "아침 정리", initialMessage: TODAY }, config, NOW);
@@ -305,7 +305,7 @@ describe("알림과 재실행", () =>
         await flushSession(runs[0] !== undefined && "sessionId" in runs[0] ? runs[0].sessionId : "");
     });
 
-    it("멈춘 배포의 재실행은 때가 와도 실행하지 않고 건너뛴 것으로 끝난다", async () =>
+    it("멈춘 에이전트의 재실행은 때가 와도 실행하지 않고 건너뛴 것으로 끝난다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
 

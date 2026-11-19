@@ -5,15 +5,15 @@ import type { AgentConfig } from "./definition";
 import { BUILTIN_TOOLS, toolEnabled, type ToolChoice } from "./toolsets";
 
 /**
- * 배포된 에이전트의 도구 권한(2026-11-18, `docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`).
- * 기본 제공 도구와 에이전트 정의에 적힌 앱의 도구마다 네 값(자동 · 늘 허용 · 늘 묻기 · 끄기) 가운데 하나를 배포한 사람이 정한다.
+ * 고용한 에이전트의 도구 권한(2026-11-18, `docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`).
+ * 기본 제공 도구와 에이전트 정의에 적힌 앱의 도구마다 네 값(자동 · 늘 허용 · 늘 묻기 · 끄기) 가운데 하나를 고용한 사람이 정한다.
  *
  * ⚠ **권한은 세 겹이고 아래 겹은 위 겹을 넘지 못한다.** 조직(설치한 앱의 도구 권한, `@os-playground/apps` 의 `tool-permission.ts`)이 상한이고,
- *    그 아래가 배포된 에이전트(여기), 맨 아래가 세션의 「항상 허용」(`permission-rule.ts`)이다. 화면은 조직이 넘지 못하게 한 값을 고르지 못하게 하고
+ *    그 아래가 고용한 에이전트(여기), 맨 아래가 세션의 「항상 허용」(`permission-rule.ts`)이다. 화면은 조직이 넘지 못하게 한 값을 고르지 못하게 하고
  *    (`choicesWithin`), 실행은 두 겹을 따로 실어 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남기게 한다(`deploymentToolGates`).
- * ⚠ **정하지 않은 도구는 자동이다.** 자동은 세션의 권한 방식이 정한다. 그래서 줄이 없는 배포된 에이전트는 지금 동작 그대로 돌고, 자동으로 되돌리면 줄을 지운다.
+ * ⚠ **정하지 않은 도구는 자동이다.** 자동은 세션의 권한 방식이 정한다. 그래서 줄이 없는 고용한 에이전트는 지금 동작 그대로 돌고, 자동으로 되돌리면 줄을 지운다.
  * ⚠ **앱 도구 하나의 값은 그 도구의 줄 → 앱 통째 기본값 → 자동 차례로 정한다.** 앱 통째 기본값을 바꾸면 그 앱의 도구마다의 줄을 걷는다.
- * ⚠ 기본 제공 도구는 에이전트 정의가 켠 것만 권한을 받는다. 에이전트 정의가 끈 도구는 배포된 에이전트가 늘 허용이어도 꺼진다.
+ * ⚠ 기본 제공 도구는 에이전트 정의가 켠 것만 권한을 받는다. 에이전트 정의가 끈 도구는 고용한 에이전트가 늘 허용이어도 꺼진다.
  * ⚠ **사람이 없는 턴에서는 늘 묻기를 늘 허용으로 싣는다**(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 말한 사람이 없는 말(프로젝트의 트리거 ·
  *    에이전트가 전한 말 · 스레드 끝 알림 · 재실행)로 시작한 턴은 물을 사람이 없어 늘 묻기면 그 도구를 쓰지 못했다(`deploymentToolGates` 의 `presence`).
  *    끄기는 그대로 막는다. 조직의 「승인 필요」도 사람이 없는 턴에서는 허용으로 싣되(2026-11-19) 여기 섞지 않고 `orgToolGates` 가 따로 옮긴다.
@@ -40,7 +40,7 @@ type AppLine = typeof AppToolPermissions.Type;
 
 export const decodeDeploymentToolPermissions = Schema.decodeUnknownOption(DeploymentToolPermissions);
 
-/** 받는 값의 상한. 도구 이름은 커넥터의 도구 권한(`TOOL_NAME_LIMIT`)과 같은 200자, 줄은 한 배포된 에이전트에 500줄까지다 */
+/** 받는 값의 상한. 도구 이름은 커넥터의 도구 권한(`TOOL_NAME_LIMIT`)과 같은 200자, 줄은 한 고용한 에이전트에 500줄까지다 */
 export const TOOL_PERMISSION_LIMITS = { name: 200, lines: 500 } as const;
 
 const own = <V>(record: Readonly<Record<string, V>> | undefined, key: string): V | undefined =>
@@ -130,7 +130,7 @@ export const toolPermissionsIssue = (permissions: DeploymentToolPermissions): To
 };
 
 /**
- * 조직의 정책 아래에서 배포된 에이전트가 고를 수 있는 값. 조직이 막았으면 끄기뿐이고, 조직이 늘 묻기면 늘 허용을 고르지 못한다.
+ * 조직의 정책 아래에서 고용한 에이전트가 고를 수 있는 값. 조직이 막았으면 끄기뿐이고, 조직이 늘 묻기면 늘 허용을 고르지 못한다.
  * 조직이 정하지 않았거나 허용이면 넷 모두다. 기본 제공 도구는 조직의 정책이 없어 늘 넷이다.
  */
 export const choicesWithin = (org: ToolPolicy | undefined): ReadonlyArray<ToolChoice> =>
@@ -176,7 +176,7 @@ const placeIn = (into: { allowed: Array<string>; disallowed: Array<string>; ask:
 };
 
 /**
- * 배포된 에이전트의 도구 권한을 SDK 의 이름으로 옮긴다. 기본 제공 도구는 클로드 코드의 도구로(bash → Bash), 앱 통째는 `mcp__<앱>`(늘 묻기는 `mcp__<앱>__` 접두),
+ * 고용한 에이전트의 도구 권한을 SDK 의 이름으로 옮긴다. 기본 제공 도구는 클로드 코드의 도구로(bash → Bash), 앱 통째는 `mcp__<앱>`(늘 묻기는 `mcp__<앱>__` 접두),
  * 앱 도구 하나는 `mcp__<앱>__<도구>` 다. 자동은 어디에도 두지 않는다.
  *
  * ⚠ 에이전트 정의가 끈 기본 제공 도구는 늘 막는다. `apps` 는 이 턴에 실린 앱과 그 앱의 도구 이름이고, 실리지 않은 앱의 줄은 싣지 않는다.
@@ -235,7 +235,7 @@ export interface OrgToolGates
  * 지금은 사람이 없는 턴에서 멈추는 것보다 끝까지 도는 것이 낫다고 정했다.
  *
  * ⚠ 조직의 「막기」는 여기 오지 않는다. 커널이 `disallowedTools` 로 따로 싣고(`app-turn.ts`) 클로드 코드에서 막기가 이겨서 사람이 없는 턴에서도 그대로 막힌다.
- *    배포된 에이전트의 끄기와 에이전트 정의가 끈 도구도 같다(`deploymentToolGates`). 「도구 권한」 탭이 고를 수 있는 값(`choicesWithin`)은 그대로다.
+ *    고용한 에이전트의 끄기와 에이전트 정의가 끈 도구도 같다(`deploymentToolGates`). 「도구 권한」 탭이 고를 수 있는 값(`choicesWithin`)은 그대로다.
  */
 export const orgToolGates = (org: OrgToolGates, presence: TurnPresence): OrgToolGates =>
     (presence === "unattended" ? { allowed: [...org.allowed, ...org.ask.filter((name) => !org.allowed.includes(name))], ask: [] } : org);

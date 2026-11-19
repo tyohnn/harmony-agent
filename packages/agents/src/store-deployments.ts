@@ -2,7 +2,7 @@ import type { DeploymentStatus, PausedReason } from "./deployment";
 import type { DeploymentToolPermissions } from "./deployment-tools";
 
 /**
- * 배포된 에이전트(`os.agent_instance`, 고용). 화면에서는 「배포된 에이전트」라고 부른다(사람의 요청). 칸은 Managed Agents 의 배포를 따른다: 에이전트와 고정한
+ * 고용한 에이전트(`os.agent_instance`, 2026-11-19 전의 이름은 「배포된 에이전트」). 칸은 Managed Agents 의 배포를 따른다: 에이전트와 고정한
  * 버전(없으면 최신) · 초기 메시지 · 예산. 여기에 우리 것인 홈 폴더와 메모리 저장소를 더한다. 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거가 갖는다(2026-11-18).
  */
 export interface AgentInstance
@@ -23,7 +23,7 @@ export interface AgentInstance
     readonly statusChangedAt?: string;
     readonly name: string;
     /**
-     * 배포된 에이전트가 가리키는 환경. 컴퓨터의 규격이다. 같은 에이전트 정의라도 배포된 에이전트마다 다른 환경을 줄 수 있다(에이전트는 환경을 가리키지 않는다).
+     * 고용한 에이전트가 가리키는 환경. 컴퓨터의 규격이다. 같은 에이전트 정의라도 고용한 에이전트마다 다른 환경을 줄 수 있다(에이전트는 환경을 가리키지 않는다).
      * 비었으면 조직의 기본 환경이다(파일 DB 의 옛 줄 · 환경 없이 고용한 줄)
      */
     readonly environmentId?: string;
@@ -53,7 +53,7 @@ export interface AgentInstancePatch
 }
 
 /**
- * Store 포트 가운데 배포된 에이전트(인스턴스). 실행 기록은 2026-11-19 에 지웠다. `Store` 가 이 포트를 함께 든다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`store-project-triggers.ts`).
+ * Store 포트 가운데 고용한 에이전트(인스턴스). 실행 기록은 2026-11-19 에 지웠다. `Store` 가 이 포트를 함께 든다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`store-project-triggers.ts`).
  */
 export interface DeploymentStore
 {
@@ -62,7 +62,7 @@ export interface DeploymentStore
     getAgentInstance(tenantId: string, id: string): Promise<AgentInstance | undefined>;
     listAgentInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<AgentInstance>>;
     /**
-     * 상태 · 이유 · 환경 · 도구 권한을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포된 에이전트는 바꾸지 않고 `archived` 를 돌려준다.
+     * 상태 · 이유 · 환경 · 도구 권한을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 고용한 에이전트는 바꾸지 않고 `archived` 를 돌려준다.
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
      */
     updateAgentInstance(tenantId: string, id: string, patch: AgentInstancePatch, now: string): Promise<AgentInstance | "archived" | undefined>;

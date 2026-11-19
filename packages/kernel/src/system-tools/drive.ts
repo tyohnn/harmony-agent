@@ -9,8 +9,8 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
 /**
  * 드라이브의 시스템 도구 넷. 서버의 드라이브 API(`../drive.ts`)를 그대로 에이전트에게 연다.
  *
- * ⚠ **처리기는 세션의 자격(`session_actor`)으로 드라이브 API 를 호출한다.** 드라이브 API 가 그 세션을 연 배포된 에이전트를 찾아 도메인의
- *    `canRead` · `canWrite` 로 판정하고, 버전에 세션과 배포된 에이전트를 함께 적는다. 이 파일은 판정하지 않고 결과를 모델이 읽을 말로 옮긴다.
+ * ⚠ **처리기는 세션의 자격(`session_actor`)으로 드라이브 API 를 호출한다.** 드라이브 API 가 그 세션을 연 고용한 에이전트를 찾아 도메인의
+ *    `canRead` · `canWrite` 로 판정하고, 버전에 세션과 고용한 에이전트를 함께 적는다. 이 파일은 판정하지 않고 결과를 모델이 읽을 말로 옮긴다.
  * ⚠ **읽지 못하는 공간은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 팀 공간이 있다는 것도 알리지 않는다. 읽을 수 있지만 쓰지
  *    못하는 공간에만 쓰기를 거절한다.
  * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 호출해
@@ -25,7 +25,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
 const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+|agent:[^\s:]+|dm:[^\s:]+:[^\s:]+)$/;
 
 const space = Schema.String.check(Schema.isPattern(SPACE)).annotate({
-    description: "공간 번호. 공용은 `org`, 팀은 `team:<팀 번호>`, 프로젝트는 `project:<프로젝트 번호>`, 에이전트는 `agent:<배포 번호>`, DM 은 `dm:<배포 번호>:<사람 번호>` 다. drive_list 를 공간 없이 호출해 알아낸다",
+    description: "공간 번호. 공용은 `org`, 팀은 `team:<팀 번호>`, 프로젝트는 `project:<프로젝트 번호>`, 에이전트는 `agent:<고용한 에이전트 번호>`, DM 은 `dm:<고용한 에이전트 번호>:<사람 번호>` 다. drive_list 를 공간 없이 호출해 알아낸다",
 });
 
 const path = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "공간 안의 상대 경로. 예: `drafts/brief.md`" });

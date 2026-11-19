@@ -153,7 +153,7 @@ export const threadOpen = defineTool({
 
         if (opened === undefined || opened.replied.kind === "missing" || opened.replied.kind === "nobody")
         {
-            return fail("스레드를 열지 못했어요. 구성원인 배포된 에이전트가 남아 있는지 확인해 주세요.");
+            return fail("스레드를 열지 못했어요. 구성원인 고용한 에이전트가 남아 있는지 확인해 주세요.");
         }
 
         if (opened.replied.kind === "invalid")

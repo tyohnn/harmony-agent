@@ -82,7 +82,7 @@ const prepare = async (capture: MemoryCapture, config: KernelConfig): Promise<Pr
     return targets.length === 0 || text === undefined || text.trim() === "" ? undefined : { capture, targets, text };
 };
 
-/** 정리기의 자격. 첫 날것의 배포된 에이전트와 청중으로 호출하고, 함께 모은 날것은 버전의 출처로 덧붙인다 */
+/** 정리기의 자격. 첫 날것의 고용한 에이전트와 청중으로 호출하고, 함께 모은 날것은 버전의 출처로 덧붙인다 */
 const compilerOf = (first: MemoryCapture, also: ReadonlyArray<string> = []): DriveCaller =>
     ({ type: "compiler_actor", captureId: first.id, ...(also.length === 0 ? {} : { alsoCaptureIds: also }), compiler: { audience: first.audience, ...(first.instanceId === undefined ? {} : { instanceId: first.instanceId }) } });
 
@@ -115,7 +115,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 };
 
 /**
- * 함께 정리할 묶음의 키. 같은 배포된 에이전트 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
+ * 함께 정리할 묶음의 키. 같은 고용한 에이전트 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
  * ⚠ 뿌리(`root`)만으로 묶지 않는다. 프로젝트의 뿌리는 프로젝트와 상관없이 `/memories/project` 라 두 프로젝트의 날것이 한 묶음이 되면 남의 프로젝트 메모리에 쓴다
  */
 const groupKey = (prepared: Prepared): string =>

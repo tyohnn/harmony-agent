@@ -68,7 +68,7 @@ const dmOf = async (userId: string): Promise<string> =>
 const inChannel = async (key: string): Promise<string> =>
     (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(key), createdAt: "2026-11-05T00:00:00.000Z" })).id;
 
-/** 그 사람이 만든 프로젝트. 코디네이터 배포를 하나 고용해 맡긴다 */
+/** 그 사람이 만든 프로젝트. 코디네이터 에이전트를 하나 고용해 맡긴다 */
 const projectBy = async (maker: string): Promise<string> =>
 {
     const agent = await createAgent(blankConfig("코디네이터"), me, new Date());
@@ -152,7 +152,7 @@ describe("턴은 실행 주체의 연결만 싣는다", () =>
         expect(await subjectInTurn(channel, kernelFor(me.tenantId, systemPrincipal("channel"), me))).toBeUndefined();
     });
 
-    it("프로젝트와 그 배포의 턴은 프로젝트를 만든 사람의 줄을 싣는다. 구성원이 시작해도, 사람 없이 실행돼도 그렇다", async () =>
+    it("프로젝트와 그 고용한 에이전트의 턴은 프로젝트를 만든 사람의 줄을 싣는다. 구성원이 시작해도, 사람 없이 실행돼도 그렇다", async () =>
     {
         await connectAs(colleague, "lawyer-lee");
         await connectAs(me, "lawyer-kim");

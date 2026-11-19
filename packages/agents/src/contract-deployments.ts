@@ -4,11 +4,11 @@ import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 배포된 에이전트의 실행하기(8단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 고용한 에이전트의 실행하기(8단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
-/** 배포된 에이전트 하나를 고용하고 그 번호를 돌려준다. 에이전트 정의와 메모리 저장소를 함께 세운다 */
+/** 고용한 에이전트 하나를 고용하고 그 번호를 돌려준다. 에이전트 정의와 메모리 저장소를 함께 세운다 */
 const hireOne = async (store: Store, tenantId: string, name = "실행하기"): Promise<{ readonly id: string }> =>
 {
     const agent = await store.createAgent(tenantId, { id: id(), config: blankConfig(name), now: "2026-11-05T00:00:00.000Z" });
@@ -21,11 +21,11 @@ const hireOne = async (store: Store, tenantId: string, name = "실행하기"): P
 };
 
 /**
- * 배포된 에이전트의 상태와 도구 권한. 실행 기록(`deployment_run`)은 2026-11-19 에 지웠다.
+ * 고용한 에이전트의 상태와 도구 권한. 실행 기록(`deployment_run`)은 2026-11-19 에 지웠다.
  */
 export const deploymentContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("배포된 에이전트는 처음에 활성이고, 상태를 바꾸면 그 시각과 이유가 남고 이유를 비우면 삭제된다", async () =>
+    it("고용한 에이전트는 처음에 활성이고, 상태를 바꾸면 그 시각과 이유가 남고 이유를 비우면 삭제된다", async () =>
     {
         const store = await ready();
         const deployment = await store.getAgentInstance(A, (await hireOne(store, A)).id) ?? { id: "" };
@@ -43,7 +43,7 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.getAgentInstance(A, deployment.id)).toEqual(resumed);
     });
 
-    it("보관한 배포는 더 바꾸지 못하고, 다른 테넌트의 배포는 바꾸지 못한다", async () =>
+    it("보관한 에이전트는 더 바꾸지 못하고, 다른 테넌트의 고용한 에이전트는 바꾸지 못한다", async () =>
     {
         const store = await ready();
         const deployment = await hireOne(store, A);
@@ -54,7 +54,7 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.getAgentInstance(A, deployment.id)).toMatchObject({ status: "archived", statusChangedAt: "2026-11-05T02:00:00.000Z" });
     });
 
-    it("배포된 에이전트의 도구 권한은 처음에 없고, 바꾸면 통째로 바뀌며 다른 칸은 그대로다. 빈 모음으로 바꾸면 칸이 빠진다", async () =>
+    it("고용한 에이전트의 도구 권한은 처음에 없고, 바꾸면 통째로 바뀌며 다른 칸은 그대로다. 빈 모음으로 바꾸면 칸이 빠진다", async () =>
     {
         const store = await ready();
         const deployment = await hireOne(store, A);
@@ -67,7 +67,7 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.updateAgentInstance(A, deployment.id, { toolPermissions: {} }, "2026-11-05T03:00:00.000Z")).not.toHaveProperty("toolPermissions");
     });
 
-    it("두 조직: 다른 조직의 배포된 에이전트의 도구 권한은 바꾸지 못하고, 보관한 배포된 에이전트도 바꾸지 못한다", async () =>
+    it("두 조직: 다른 조직의 고용한 에이전트의 도구 권한은 바꾸지 못하고, 보관한 고용한 에이전트도 바꾸지 못한다", async () =>
     {
         const store = await ready();
         const deployment = await hireOne(store, A);

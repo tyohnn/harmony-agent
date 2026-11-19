@@ -1,6 +1,6 @@
 /**
  * 팀 채널 시나리오를 뜬다(2026-11-10, `docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
- * 새 조직에 팀을 세우고 팀 코디네이터와 팀원을 배포된 에이전트로 둔 뒤, 말은 채널 본문에 남기고 「완료하기」 단계는 그 말의 스레드를 끝낸다.
+ * 새 조직에 팀을 세우고 팀 코디네이터와 팀원을 고용한 에이전트로 둔 뒤, 말은 채널 본문에 남기고 「완료하기」 단계는 그 말의 스레드를 끝낸다.
  *
  * ⚠ **단계마다 조직의 모든 세션이 조용해질 때까지 기다린다**(`settled`). 스레드가 끝나면 코디네이터의 채널 세션이 뒤늦게 깨어나고, 그 턴의 모델 호출도
  *   테이프에 담겨야 재생에서 같은 말로 답한다.
@@ -14,7 +14,7 @@ const QUIET_MS = 15_000;
 const LIMIT_MS = 10 * 60 * 1000;
 
 /**
- * 팀 채널의 배포된 에이전트는 셸과 웹을 끈다(2026-11-10). 셸은 자리의 디스크(드라이브 거울)에 기대어 재생에서 다르게 실행되고, 웹은 재생이 바깥 주소를 호출하게 한다.
+ * 팀 채널의 고용한 에이전트는 셸과 웹을 끈다(2026-11-10). 셸은 자리의 디스크(드라이브 거울)에 기대어 재생에서 다르게 실행되고, 웹은 재생이 바깥 주소를 호출하게 한다.
  * 채널 · 드라이브는 시스템 도구로 본다. e2e 도 같은 에이전트 정의로 세운다(`apps/shell/e2e/helpers.ts` 의 `CHANNEL_AGENT`)
  */
 const BLANK_TOOLS = [{
@@ -59,7 +59,7 @@ const untilSettled = async (call, answerWaiting) =>
     return { ok: false, reason: "세션이 10분 안에 조용해지지 않았어요" };
 };
 
-/** 배포된 에이전트 하나를 세운다. 이름은 시나리오의 이름 그대로라 멘션과 브리핑이 뜰 때와 재생할 때 같다 */
+/** 고용한 에이전트 하나를 세운다. 이름은 시나리오의 이름 그대로라 멘션과 브리핑이 뜰 때와 재생할 때 같다 */
 const deploy = async (call, name, modelId) =>
 {
     const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: modelId }, tools: BLANK_TOOLS, hooks: [] }) });
@@ -71,7 +71,7 @@ const deploy = async (call, name, modelId) =>
 
     const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
 
-    return deployment.status >= 400 ? { ok: false, reason: `배포 ${name} 을 세우지 못했어요(${deployment.status})` } : { ok: true, id: deployment.body.id };
+    return deployment.status >= 400 ? { ok: false, reason: `고용한 에이전트 ${name} 을 세우지 못했어요(${deployment.status})` } : { ok: true, id: deployment.body.id };
 };
 
 export const recordTeamChannel = async ({ call, scenario, modelId, turnOptions, pendingAsks }) =>

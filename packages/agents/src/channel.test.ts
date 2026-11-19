@@ -22,14 +22,14 @@ describe("채널의 구성원과 코디네이터", () =>
 {
     const teams = [team("콘텐츠", ["d-1", "d-3"], "d-3"), team("디자인", ["d-2", "d-1"])];
 
-    it("팀 채널의 에이전트 구성원은 그 팀의 배포 팀원이고, 코디네이터는 팀장이다", () =>
+    it("팀 채널의 에이전트 구성원은 그 팀의 고용한 에이전트 팀원이고, 코디네이터는 팀장이다", () =>
     {
         expect(channelAgents({ kind: "team", teamId: "콘텐츠" }, teams)).toEqual(["d-1", "d-3"]);
         expect(coordinatorOf({ kind: "team", teamId: "콘텐츠" }, teams)).toBe("d-3");
         expect(coordinatorOf({ kind: "team", teamId: "디자인" }, teams)).toBeUndefined();
     });
 
-    it("프로젝트 채널의 구성원은 참여한 모든 팀의 배포 · 초대받은 배포 · 코디네이터이고, 같은 배포는 한 번만 선다", () =>
+    it("프로젝트 채널의 구성원은 참여한 모든 팀의 고용한 에이전트 · 초대받은 고용한 에이전트 · 코디네이터이고, 같은 에이전트는 한 번만 선다", () =>
     {
         const project = {
             teamIds: ["콘텐츠", "디자인"],
@@ -41,7 +41,7 @@ describe("채널의 구성원과 코디네이터", () =>
         expect(coordinatorOf({ kind: "project", projectId: "p" }, teams, project)).toBe("d-3");
     });
 
-    it("배포가 코디네이터인 채널은 팀장인 팀의 채널과 코디네이터인 프로젝트의 채널이다", () =>
+    it("고용한 에이전트가 코디네이터인 채널은 팀장인 팀의 채널과 코디네이터인 프로젝트의 채널이다", () =>
     {
         const projects = [
             { id: "p-1", teamIds: ["콘텐츠"], invitees: [], coordinator: { type: "instance" as const, instanceId: "d-3" } },
@@ -84,7 +84,7 @@ describe("채널 본문의 말을 받는 이", () =>
         expect(routeOf("조사해 줘", { kind: "project", roster, coordinator: researcher })).toEqual({ kind: "coordinator", agent: researcher, text: "조사해 줘" });
     });
 
-    it("코디네이터가 없으면 아무도 받지 않는다. 배포 없는 세션으로 받지 않는다", () =>
+    it("코디네이터가 없으면 아무도 받지 않는다. 고용한 에이전트 없는 세션으로 받지 않는다", () =>
     {
         expect(routeOf("조사해 줘", { kind: "project", roster })).toEqual({ kind: "nobody" });
         expect(routeOf("조사해 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });

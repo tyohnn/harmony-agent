@@ -142,7 +142,7 @@ export interface MemoryPlace
 /**
  * 그 대화에 메모리를 넣는 자리. 프로젝트 채널은 프로젝트 → 에이전트이고, 그 밖의 대화는 에이전트뿐이다. 앞에 선 자리가 먼저다.
  *
- * ⚠ 에이전트 자리는 그 배포된 에이전트에게 에이전트 공간이 있을 때만 선다(`hasAgentSpace`). 하모니는 프로젝트 자리뿐이고, 프로젝트 밖의 대화에는 자리가 없다(2026-11-19).
+ * ⚠ 에이전트 자리는 그 고용한 에이전트에게 에이전트 공간이 있을 때만 선다(`hasAgentSpace`). 하모니는 프로젝트 자리뿐이고, 프로젝트 밖의 대화에는 자리가 없다(2026-11-19).
  */
 export const memoryPlaces = (audience: Audience, instanceId: string, roster: Roster): ReadonlyArray<MemoryPlace> =>
 {

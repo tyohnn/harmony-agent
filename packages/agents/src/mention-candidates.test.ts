@@ -7,7 +7,7 @@ import type { Actor, Roster, Team } from "./team";
 /**
  * 채널 입력칸의 `@` 후보.
  *
- * 명부: 민지 · 서준 · 삭제하가 조직의 사람이다. 마케팅 팀(공개)에는 민지 · 서준과 배포된 에이전트 카피가, 기밀 팀(비공개)에는 민지만 있다. 조직에는
+ * 명부: 민지 · 서준 · 삭제하가 조직의 사람이다. 마케팅 팀(공개)에는 민지 · 서준과 고용한 에이전트 카피가, 기밀 팀(비공개)에는 민지만 있다. 조직에는
  * 카피 말고도 리서처(활성) · 옛봇(보관) · 하모니(운영이 관리)가 있다. 캠페인 프로젝트는 마케팅 팀이 참여하고 카피가 코디네이터다.
  */
 const at = "2026-11-09T00:00:00.000Z";
@@ -76,7 +76,7 @@ describe("채널 입력칸의 @ 후보", () =>
         expect(mentionCandidatesOf(input(person("seojun"), marketing)).map((candidate) => candidate.id)).not.toContain("seojun");
     });
 
-    it("보관한 배포와 운영이 관리하는 배포는 채널에 없는 후보에도 서지 않는다", () =>
+    it("보관한 에이전트와 운영이 관리하는 에이전트는 채널에 없는 후보에도 서지 않는다", () =>
     {
         const ids = mentionCandidatesOf(input(person("minji"), marketing)).map((candidate) => candidate.id);
 

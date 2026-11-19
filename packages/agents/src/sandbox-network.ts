@@ -1,7 +1,7 @@
 import { type Networking } from "./environment";
 
 /**
- * 자리 샌드박스의 네트워크 정책(실행 구조 C-6). 배포된 에이전트가 가리키는 환경의 `networking` 을 Vercel Sandbox 의 정책 모양으로 옮긴다.
+ * 자리 샌드박스의 네트워크 정책(실행 구조 C-6). 고용한 에이전트가 가리키는 환경의 `networking` 을 Vercel Sandbox 의 정책 모양으로 옮긴다.
  * Vercel 의 SDK 타입을 호출하지 않으려고 쓰는 모양만 다시 적었다(`"allow-all"` 이나 `{ allow: [...] }`).
  *
  * ⚠ **실행기가 꼭 닿아야 하는 호스트(`required`)는 Limited 에서도 늘 연다.** 서버의 대리 창구(모델 · 앱 서버)와 드라이브 바이트의 서명한 주소가 그 자리다.

@@ -61,8 +61,8 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
     session.events.map((timed) => timed.event).reduce<string | undefined>((found, event) => (event.kind === "session.started" ? event.sessionId : found), undefined);
 
 /**
- * 자리의 컴퓨터 규격. 배포된 에이전트의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포된 에이전트가 가리키는 환경이다.
- * 배포된 에이전트 없는 세션은 조직의 기본 환경이다(세션에 적는 환경과 같다, `environments.ts` 의 `environmentForSession`).
+ * 자리의 컴퓨터 규격. 고용한 에이전트의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 고용한 에이전트가 가리키는 환경이다.
+ * 고용한 에이전트 없는 세션은 조직의 기본 환경이다(세션에 적는 환경과 같다, `environments.ts` 의 `environmentForSession`).
  *
  * ⚠ 읽지 못하면 호출하는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
  */
@@ -120,7 +120,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
     const { seatDisk, seed } = folders;
     const host = input.host ?? runnerHost(config);
-    // ⚠ 배포된 에이전트의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 턴은 실행된다(드라이브 없이)
+    // ⚠ 고용한 에이전트의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 턴은 실행된다(드라이브 없이)
     // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포한 서버)에서는 디스크에 다운로드하지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28). 자리마다 기계를 나누는 샌드박스는 맞춘다
     const drive = instance === undefined || seatDisk === undefined || !seatDriveMirrors(process.env, host.isolatesSeats === true) ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
     {
@@ -144,8 +144,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 배포의 세션은 정의에 적힌 앱(칸이 없는 옛 정의는 실행 주체가 추가한 앱 모두) · 조직 앱의 스킬을 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-18, `seat-load.ts`).
-    //   배포 없는 세션은 추가한 앱을 모두 싣는다
+    // ⚠ 고용한 에이전트의 세션은 정의에 적힌 앱(칸이 없는 옛 정의는 실행 주체가 추가한 앱 모두) · 조직 앱의 스킬을 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-18, `seat-load.ts`).
+    //   고용한 에이전트 없는 세션은 추가한 앱을 모두 싣는다
     // ⚠ 턴은 실행 주체(`runner.ts`)가 추가한 앱과 그 사람의 연결로 실행된다(2026-11-18). 정의가 적었어도 실행 주체가 추가하지 않은 앱은 싣지 않고 알린다
     const runnerConfig = await withSessionRunner(session.id, config, speakerOf(message)?.userId ?? null);
     const definitionApps = instance?.definition?.apps;
@@ -187,14 +187,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     });
     const memory = withRules(ruleText, loaded?.system);
     const preface = [briefing?.text, loaded?.changes].filter((part) => part !== undefined && part !== "").join("\n\n");
-    // ⚠ 도구 권한은 조직의 상한(`turnApps`) ∧ 배포된 에이전트의 값이다(2026-11-18). 두 쪽을 따로 싣고 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
-    //   배포된 에이전트 없이 연 세션은 에이전트 정의가 없어 조직의 상한과 기본(자동)만이다.
+    // ⚠ 도구 권한은 조직의 상한(`turnApps`) ∧ 고용한 에이전트의 값이다(2026-11-18). 두 쪽을 따로 싣고 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
+    //   고용한 에이전트 없이 연 세션은 에이전트 정의가 없어 조직의 상한과 기본(자동)만이다.
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 실린 스킬은 에이전트 정의의 앱 가운데 실린 앱의 스킬뿐이다(`toggles.ts`)
     // ⚠ 앱과 연결은 실행 주체(`runnerOf`)의 것이다(2026-11-18). 도구 권한도 그 사람이 추가한 앱의 도구에 건다
-    // ⚠ 도구 권한은 턴마다 DB 에서 다시 읽는다. 세션을 연 뒤 배포한 사람이 바꾼 권한도 다음 턴부터 걸린다. 읽지 못하면 세션을 열 때의 값이다
-    const fresh = instance === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instance.record.id).catch(loggedAs(`배포된 에이전트의 도구 권한을 다시 읽지 못했어요(${session.id})`, undefined));
+    // ⚠ 도구 권한은 턴마다 DB 에서 다시 읽는다. 세션을 연 뒤 고용한 사람이 바꾼 권한도 다음 턴부터 걸린다. 읽지 못하면 세션을 열 때의 값이다
+    const fresh = instance === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instance.record.id).catch(loggedAs(`고용한 에이전트의 도구 권한을 다시 읽지 못했어요(${session.id})`, undefined));
     const permissions = (fresh ?? instance?.record)?.toolPermissions;
-    // ⚠ 말한 사람이 없는 말(트리거 · 전한 말 · 스레드 끝 알림 · 재실행)로 시작한 턴은 사람이 없는 턴이라 배포된 에이전트와 조직의 늘 묻기를 허용으로
+    // ⚠ 말한 사람이 없는 말(트리거 · 전한 말 · 스레드 끝 알림 · 재실행)로 시작한 턴은 사람이 없는 턴이라 고용한 에이전트와 조직의 늘 묻기를 허용으로
     //   싣는다(2026-11-18, 2026-11-19 에 넓혔다, 도메인의 `unattendedTurn` · `orgToolGates`). 어느 겹의 끄기 · 막기든 그대로 막는다
     const presence = unattendedTurn(message) ? "unattended" as const : "attended" as const;
     const org = orgToolGates({ allowed: turnApps.allowedTools, ask: turnApps.alwaysAsk }, presence);
@@ -205,8 +205,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...turnApps.servers } }, config, () => system?.release());
     // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
-    //   조직 · 배포된 에이전트가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록). 배포된 에이전트가 끈 도구의 규칙도 싣지 않는다:
-    //   세션의 「항상 허용」은 배포된 에이전트가 막은 도구를 풀지 못한다
+    //   조직 · 고용한 에이전트가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록). 고용한 에이전트가 끈 도구의 규칙도 싣지 않는다:
+    //   세션의 「항상 허용」은 고용한 에이전트가 막은 도구를 풀지 못한다
     const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? []), ...(definition?.disallowedTools ?? []).map(wholeServer)], config);
     let outcome: SliceOutcome;
 

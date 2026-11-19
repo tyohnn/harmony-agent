@@ -44,7 +44,7 @@ export interface MemoryCapture
     readonly source: CaptureSource;
     /** 날것이 나온 대화를 보는 사람들. 파일이면 그 공간의 채널이다 */
     readonly audience: Audience;
-    /** 그 턴을 실행한 배포된 에이전트. 파일이면 없다 */
+    /** 그 턴을 실행한 고용한 에이전트. 파일이면 없다 */
     readonly instanceId?: string;
     readonly originRef: string;
     readonly status: CaptureStatus;
@@ -108,7 +108,7 @@ export const captureText = (lines: ReadonlyArray<CapturedLine>, limit: number = 
 /** 실패한 뒤의 상태. 상한까지는 다시 기다리고, 넘으면 실패로 둔다 */
 export const afterFailure = (attempts: number): Extract<CaptureStatus, "pending" | "failed"> => (attempts >= CAPTURE_MAX_ATTEMPTS ? "failed" : "pending");
 
-/** 정리기. 그 날것을 낸 배포된 에이전트(없으면 공간 하나의 파일)와 그 날것의 청중이다 */
+/** 정리기. 그 날것을 낸 고용한 에이전트(없으면 공간 하나의 파일)와 그 날것의 청중이다 */
 export interface CompilerScope
 {
     readonly instanceId?: string;
@@ -128,20 +128,20 @@ export const compilerReads = (roster: Roster, compiler: CompilerScope, space: Sp
  * - PROFILE.md 는 사람이 적는 지시라 쓰지 않는다.
  * - 프로젝트의 MEMORY.md 는 그 프로젝트의 코디네이터가 고치는 자리라 쓰지 않는다.
  *
- * ⚠ 쓰기는 드라이브 API(`writeDriveFile`)가 이 판정 하나로 받는다. **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 그 배포된 에이전트의 모든 대화에 실리고 조직
+ * ⚠ 쓰기는 드라이브 API(`writeDriveFile`)가 이 판정 하나로 받는다. **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 그 고용한 에이전트의 모든 대화에 실리고 조직
  *    모두가 읽는 자리라, 한 사람이 심은 말이 남의 대화로 번지는 길을 구조로 닫는다.
  */
 export const compilerWrites = (roster: Roster, compiler: CompilerScope, space: SpaceScope, path: string): boolean =>
     compilerReads(roster, compiler, space, path) && path !== MEMORY_PROFILE && path !== MEMORY_INDEX;
 
 /**
- * 그 공간의 메모리를 그 정리기가 맡는가. 프로젝트 공간뿐이다(2026-11-18). 배포된 에이전트의 날것은 그 배포된 에이전트가 참여한 프로젝트, 배포된 에이전트 없는 날것(파일)은 그 프로젝트다.
+ * 그 공간의 메모리를 그 정리기가 맡는가. 프로젝트 공간뿐이다(2026-11-18). 고용한 에이전트의 날것은 그 고용한 에이전트가 참여한 프로젝트, 고용한 에이전트 없는 날것(파일)은 그 프로젝트다.
  * 팀 · DM 공간은 세션이 더는 읽지 않는 자리라 정리기도 쓰지 않는다.
  */
 const compilerOwns = (roster: Roster, compiler: CompilerScope, space: SpaceScope): boolean =>
     space.kind === "project" && (compiler.instanceId === undefined || canRead(roster, { type: "instance", instanceId: compiler.instanceId }, space));
 
-/** 그 날것이 나온 프로젝트. 배포된 에이전트의 날것은 청중인 프로젝트 채널, 파일은 그 파일이 있는 프로젝트 공간이다. 그 밖(팀 채널 · 조직 · 사람 · 팀 공간)은 없다 */
+/** 그 날것이 나온 프로젝트. 고용한 에이전트의 날것은 청중인 프로젝트 채널, 파일은 그 파일이 있는 프로젝트 공간이다. 그 밖(팀 채널 · 조직 · 사람 · 팀 공간)은 없다 */
 const projectOfCapture = (capture: Pick<MemoryCapture, "audience" | "instanceId" | "source">): string | undefined =>
 {
     if (capture.instanceId !== undefined)
@@ -157,7 +157,7 @@ const projectOfCapture = (capture: Pick<MemoryCapture, "audience" | "instanceId"
  * 날것은 쓸 자리가 없다. 세션의 메모리 자리(`memoryPlaces`: 프로젝트 → 에이전트) 가운데 에이전트 자리는 정리기가 쓰지 않으므로 프로젝트 자리만 남는다.
  *
  * ⚠ 에이전트 공간에는 어떤 날것도 오르지 않는다(2026-11-08).
- * ⚠ 조직에서 빠진 배포된 에이전트와 그 프로젝트에 참여하지 않은 배포된 에이전트의 자리는 없다.
+ * ⚠ 조직에서 빠진 고용한 에이전트와 그 프로젝트에 참여하지 않은 고용한 에이전트의 자리는 없다.
  */
 export const compileTargets = (capture: Pick<MemoryCapture, "audience" | "instanceId" | "source">, roster: Roster): ReadonlyArray<MemoryPlace> =>
 {

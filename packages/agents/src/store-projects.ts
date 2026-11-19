@@ -11,7 +11,7 @@ export interface ProjectMessage
 /**
  * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 참여한 팀 · 연 팀 · 코디네이터 에이전트 · 따로 초대한 이가 붙는다.
  *
- * ⚠ **코디네이터는 늘 있고 배포된 에이전트다.** DB 는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
+ * ⚠ **코디네이터는 늘 있고 고용한 에이전트다.** DB 는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  * ⚠ DB 는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
  * ⚠ 목적(`purpose`)은 칸이 없으면 아직 적은 적이 없는 것이고, 빈 글은 비운 것이다. DB 는 받은 글을 그대로 둔다.
@@ -48,7 +48,7 @@ export interface NewProject
     readonly teamIds?: ReadonlyArray<string>;
     /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
     readonly originTeamId?: string;
-    /** 코디네이터 에이전트. 그 조직의 배포된 에이전트여야 한다 */
+    /** 코디네이터 에이전트. 그 조직의 고용한 에이전트여야 한다 */
     readonly coordinator: AgentActor;
     /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
     readonly visibility?: ChannelVisibility;
@@ -70,7 +70,7 @@ export interface ProjectStore
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
     /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
-    /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 배포된 에이전트는 `undefined` 다. 참여한 에이전트 가운데서 선택하는 일은 커널이 판정한다 */
+    /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 고용한 에이전트는 `undefined` 다. 참여한 에이전트 가운데서 선택하는 일은 커널이 판정한다 */
     setProjectCoordinator(tenantId: string, projectId: string, coordinator: AgentActor): Promise<Project | undefined>;
     /**
      * 따로 초대한 에이전트를 프로젝트에서 뺀다(2026-11-18). 그 에이전트의 트리거 줄도 함께 지운다. 초대하지 않았으면 그대로 둔다.

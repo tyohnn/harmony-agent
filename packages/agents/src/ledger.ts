@@ -61,7 +61,7 @@ export interface LedgerState
     projects: Record<string, StoredProject>;
     agents: Record<string, Agent>;
     versions: Record<string, Array<AgentVersion>>;
-    /** 번호마다 배포된 에이전트. 2026-11-18 전의 파일 DB 는 이 표를 `instances` 로 적었고, 파일 DB 가 읽을 때 옮긴다 */
+    /** 번호마다 고용한 에이전트. 2026-11-18 전의 파일 DB 는 이 표를 `instances` 로 적었고, 파일 DB 가 읽을 때 옮긴다 */
     agentInstances: Record<string, AgentInstance>;
     memoryStores: Record<string, MemoryStore>;
     /** 저장소마다 기억. 키는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
@@ -158,7 +158,7 @@ export interface LedgerState
 
     /** 번호마다 환경(13단계) */
     environments: Record<string, Environment>;
-    /** 배포된 에이전트 번호마다 그 배포된 에이전트의 컴퓨터. 어느 설정으로 떴는지를 든다 */
+    /** 고용한 에이전트 번호마다 그 고용한 에이전트의 컴퓨터. 어느 설정으로 떴는지를 든다 */
     computers: Record<string, Computer>;
 
     /** 환경 번호마다 그 환경의 비밀(2026-11-08). 값은 봉인한 글로만 둔다 */

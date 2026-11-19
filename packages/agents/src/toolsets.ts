@@ -3,7 +3,7 @@ import { AGENT_TOOLSET, blankConfig, type AgentConfig, type AgentToolset } from 
 /**
  * 에이전트 정의의 기본 제공 도구를 읽고 바꾸는 순수 함수와, 도구 권한의 네 값(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기).
  *
- * ⚠ **에이전트 정의는 도구마다 켜기와 끄기만 적는다**(2026-11-18). 네 값은 배포된 에이전트의 도구 권한이 쓴다(`deployment-tools.ts`).
+ * ⚠ **에이전트 정의는 도구마다 켜기와 끄기만 적는다**(2026-11-18). 네 값은 고용한 에이전트의 도구 권한이 쓴다(`deployment-tools.ts`).
  * ⚠ 한 도구가 켜졌는지는 `configs` 의 그 도구 → `default_config` → 켬 차례로 정한다. 기본 제공 도구 묶음을 뺐으면 모두 끈 것이다.
  */
 export type ToolChoice = "auto" | "always_allow" | "always_ask" | "off";

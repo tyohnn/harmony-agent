@@ -8,7 +8,7 @@ import { Schema } from "effect";
  *
  * ⚠ **값은 쓰기만 한다.** 받는 모양(`EnvironmentSecretsDraft`)에만 값이 있고, DB 는 봉인한 글(`sealed`)만 두며, 밖으로 내는 모양
  *    (`EnvironmentSecretsView`)에는 이름 · 호스트 · 헤더만 있다. 고칠 때 값을 비워 보내면 같은 이름(호스트)의 봉인한 값을 그대로 둔다.
- * ⚠ 다른 계정을 쓰려면 환경을 하나 더 만든다. 세션 · 배포된 에이전트마다 비밀을 선택하는 자리는 없다.
+ * ⚠ 다른 계정을 쓰려면 환경을 하나 더 만든다. 세션 · 고용한 에이전트마다 비밀을 선택하는 자리는 없다.
  */
 export const EnvVarDraft = Schema.Struct({
     name: Schema.String,

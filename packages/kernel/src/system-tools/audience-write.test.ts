@@ -23,7 +23,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
  * 에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽). 비공개 채널이나 DM 에서 실행되는 턴이 공개 채널에 스레드를 열거나
  * 말을 전하거나 요약을 고치는 것, 공용 공간 · 공개 채널의 공간에 쓰는 것을 시스템 도구가 해요체로 거절한다.
  *
- * 배포된 에이전트 팀장은 마케팅(공개) · 기밀(비공개) 팀의 팀장이고, 배포된 에이전트 조사는 두 팀의 팀원이다.
+ * 고용한 에이전트 팀장은 마케팅(공개) · 기밀(비공개) 팀의 팀장이고, 고용한 에이전트 조사는 두 팀의 팀원이다.
  */
 let temp: TempRoot;
 let me: KernelConfig;
@@ -42,7 +42,7 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
     return tool.call(input, caller, me);
 };
 
-/** 그 배포된 에이전트가 연 세션 하나를 DB 에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
+/** 그 고용한 에이전트가 연 세션 하나를 DB 에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
 const sessionOf = async (instanceId: string, seat: { readonly threadId?: string; readonly openedBy?: string }): Promise<ToolCaller> =>
 {
     const id = randomUUID();

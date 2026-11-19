@@ -80,7 +80,7 @@ describe("앱 매니페스트", () =>
         expect(manifest !== undefined && hasPermission(manifest, "memory.read")).toBe(false);
     });
 
-    it("배포를 실행하는 일(agent.wake)은 설치할 때 동의받는 권한이고, 적지 않은 앱은 갖지 않는다", () =>
+    it("고용한 에이전트를 실행하는 일(agent.wake)은 설치할 때 동의받는 권한이고, 적지 않은 앱은 갖지 않는다", () =>
     {
         const result = decodeManifest({ ...sample, permissions: ["agent.wake"] });
         const manifest: AppManifest | undefined = result.ok ? result.manifest : undefined;

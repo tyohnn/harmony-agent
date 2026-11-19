@@ -45,7 +45,7 @@ beforeAll(async () =>
 
 afterAll(() => temp.cleanup());
 
-/** 에이전트 정의의 트리거를 든 에이전트 정의로 배포된 에이전트 하나를 세운다 */
+/** 에이전트 정의의 트리거를 든 에이전트 정의로 고용한 에이전트 하나를 세운다 */
 const deployed = async (name: string, triggers: ReadonlyArray<TriggerTemplate> = TEMPLATES): Promise<{ readonly agentId: string; readonly instanceId: string; readonly definition: AgentConfig }> =>
 {
     const definition: AgentConfig = { ...blankConfig(name), triggers };

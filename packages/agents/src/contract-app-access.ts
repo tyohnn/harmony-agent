@@ -115,7 +115,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.listAppCalls(B)).toEqual([]);
     });
 
-    it("앱이 청한 재실행은 기다리는 채로 서고, 때가 온 것만 이른 차례로 나오며, 다른 조직의 배포에는 서지 않는다", async () =>
+    it("앱이 청한 재실행은 기다리는 채로 서고, 때가 온 것만 이른 차례로 나오며, 다른 조직의 고용한 에이전트에는 서지 않는다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "실행하기");
@@ -183,7 +183,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect((await store.listNotifications(A, { reader, unread: true })).map((row) => row.id)).toEqual([mine.id]);
     });
 
-    it("에이전트의 보고는 보낸 세션 · 배포와 그 세션이 선 채널 · 스레드를 그대로 돌려준다", async () =>
+    it("에이전트의 보고는 보낸 세션 · 고용한 에이전트와 그 세션이 선 채널 · 스레드를 그대로 돌려준다", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "팀장");

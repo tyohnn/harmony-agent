@@ -5,7 +5,7 @@ import { prepareSeatFrom, seatPlaces, type SeatPlaces } from "./seats";
 import { prepareWorkspace, seedFolderFrom, workspacePath, type Seed } from "./workspace";
 
 /**
- * 실물 턴 앞에 작업 폴더를 마련한다(2026-11-08). 배포된 에이전트 없는 세션은 세션의 작업 폴더를, 배포된 에이전트의 세션은 그 자리의 작업 폴더를 처음 설 때 펼친다.
+ * 실물 턴 앞에 작업 폴더를 마련한다(2026-11-08). 고용한 에이전트 없는 세션은 세션의 작업 폴더를, 고용한 에이전트의 세션은 그 자리의 작업 폴더를 처음 설 때 펼친다.
  * 원본은 환경의 저장소이고(`repository-seed.ts`), 없으면 본보기다.
  *
  * ⚠ **저장소를 받지 못하면 턴을 시작하지 않는다**(`unavailable`). 이유는 해요체이고 호출한 쪽이 `session.failed` 로 사람에게 보인다. 폴더는 서지 않아
@@ -17,7 +17,7 @@ export interface TurnFolderRequest
 {
     readonly id: string;
     readonly instanceId?: string;
-    /** 배포된 에이전트의 세션이라 세션의 작업 폴더가 없는지 */
+    /** 고용한 에이전트의 세션이라 세션의 작업 폴더가 없는지 */
     readonly home: boolean;
     /** 세션의 작업 폴더(머리에 적힌 자리) */
     readonly cwd: string;

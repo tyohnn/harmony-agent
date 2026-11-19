@@ -99,7 +99,7 @@ describe("skill.propose", () =>
         expect(await skillPropose.call({ name: "flooded", content: body("flooded", "다시 낸 제안") }, caller, config)).toMatchObject({ ok: true });
     });
 
-    it("올린 이는 호출한 배포이고, 다른 조직의 스킬은 찾지 못한다", async () =>
+    it("올린 이는 호출한 고용한 에이전트이고, 다른 조직의 스킬은 찾지 못한다", async () =>
     {
         const id = await created("authored");
 

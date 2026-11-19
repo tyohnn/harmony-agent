@@ -18,7 +18,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
 /**
  * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 시스템 도구 `project.read` · `project.search` · `drive.*` 의 범위를 잰다.
  *
- * 배포된 에이전트 카피는 마케팅(공개) · 기밀(비공개) · 금고(비공개) 팀의 팀원이다. 나(소유자)는 세 팀의 팀원이고, 동료는 마케팅 팀만의 팀원이다.
+ * 고용한 에이전트 카피는 마케팅(공개) · 기밀(비공개) · 금고(비공개) 팀의 팀원이다. 나(소유자)는 세 팀의 팀원이고, 동료는 마케팅 팀만의 팀원이다.
  */
 const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 
@@ -137,7 +137,7 @@ describe("채널의 스레드(12b)", () =>
 
 describe("사람 없이 실행되는 세션(12b)", () =>
 {
-    it("일정 · 웹훅 · 앱 이벤트로 실행한 배포의 세션은 결과가 갈 자리가 없으면 공개 채널만 읽는다", async () =>
+    it("일정 · 웹훅 · 앱 이벤트로 실행한 고용한 에이전트의 세션은 결과가 갈 자리가 없으면 공개 채널만 읽는다", async () =>
     {
         const woken = await sessionOf({});
         const system = systemKernel(me.tenantId, "schedule", me);
