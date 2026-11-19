@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이다. 팀을 만들 때 적고 팀 설정에서 고치며, 프로젝트는 채널 ⋮ 메뉴의
- * 「프로젝트 설정」에서 고친다.
+ * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이다. 팀을 만들 때 적고 팀 설정에서 고치며, 프로젝트는 프로젝트 화면
+ * 오른쪽 「설정」 탭에서 고친다(2026-11-18).
  */
 test.describe("채널의 목적", () =>
 {
-    test("팀을 만들 때 적은 목적이 팀 정보 창의 「정보」 탭에 서고 고쳐 저장하면 남으며, 프로젝트의 목적은 「프로젝트 설정」에서 고친다", async ({ page, request }) =>
+    test("팀을 만들 때 적은 목적이 팀 정보 창의 「정보」 탭에 서고 고쳐 저장하면 남으며, 프로젝트의 목적은 오른쪽 「설정」 탭에서 고치고 탭은 주소에 남는다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const team = `목적 팀 ${stamp}`;
@@ -37,7 +37,7 @@ test.describe("채널의 목적", () =>
         await page.reload();
         await expect(page.getByRole("form", { name: "목적" }).getByRole("textbox", { name: "목적" })).toHaveValue("11월 첫 주까지 가을 캠핑 광고를 내요");
 
-        // 프로젝트 화면에서 연 프로젝트의 목적을 「프로젝트 설정」에서 고친다(만들 때 팀은 선택하지 않는다, 2026-11-17)
+        // 프로젝트 화면에서 연 프로젝트의 목적을 오른쪽 「설정」 탭에서 고친다(만들 때 팀은 선택하지 않는다, 2026-11-17)
         await page.goto("/projects");
         await page.getByRole("button", { name: "새 프로젝트" }).click();
 
@@ -47,10 +47,17 @@ test.describe("채널의 목적", () =>
         await creating.getByRole("textbox", { name: "목적 (선택)" }).fill("행사 일정을 모아요");
         await creating.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-        await page.getByRole("button", { name: "프로젝트 메뉴" }).click();
-        await page.getByRole("menuitem", { name: "프로젝트 설정" }).click();
+        // ⚠ 화면이 깨어나기 전에 누르면 놓친다. 눌림이 설 때까지 다시 누른다
+        const settingsTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: "설정" });
 
-        const dialog = page.getByRole("dialog", { name: "프로젝트 설정" });
+        await expect(async () =>
+        {
+            await settingsTab.click();
+            await expect(settingsTab).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+        }).toPass();
+        await expect(page).toHaveURL(/\?tab=settings$/);
+
+        const dialog = page.getByRole("region", { name: "설정" });
 
         await expect(dialog.getByRole("textbox", { name: "목적" })).toHaveValue("행사 일정을 모아요");
         await dialog.getByRole("textbox", { name: "목적" }).fill("");
@@ -60,10 +67,10 @@ test.describe("채널의 목적", () =>
         await dialog.getByRole("button", { name: "목적 저장" }).click();
         await savedProject;
         await expect(dialog.getByRole("button", { name: "목적 저장" })).toBeDisabled();
-        await dialog.getByRole("button", { name: "닫기" }).first().click();
-        await expect(page).not.toHaveURL(/settings=1/);
-        await page.getByRole("button", { name: "프로젝트 메뉴" }).click();
-        await page.getByRole("menuitem", { name: "프로젝트 설정" }).click();
-        await expect(page.getByRole("dialog", { name: "프로젝트 설정" }).getByRole("textbox", { name: "목적" })).toHaveValue("");
+        // 다른 탭으로 옮기면 주소에서 걷히고, 새로고침해도 「설정」 탭은 주소로 열려 서버가 저장한 목적을 읽는다
+        await page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: /^세션/ }).click();
+        await expect(page).not.toHaveURL(/tab=settings/);
+        await page.goto(`${new URL(page.url()).pathname}?tab=settings`);
+        await expect(page.getByRole("region", { name: "설정" }).getByRole("textbox", { name: "목적" })).toHaveValue("");
     });
 });

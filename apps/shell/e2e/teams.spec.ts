@@ -83,18 +83,23 @@ test.describe("팀 · 채널", () =>
         // 프로젝트는 가운데 코디네이터 · 오른쪽 「세션」 탭으로 열린다(2026-11-17)
         await expect(page.locator('[data-slot="project-header"]').getByRole("heading", { name: project })).toBeVisible();
         await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText("하모니에게 일을 맡기면");
-        // 계획 · 메모리 · 「파일 및 링크」는 오른쪽 탭으로 옮기기 전까지 ⋯ 메뉴의 「채널로 보기」에 있다
-        await page.getByRole("button", { name: "프로젝트 메뉴" }).click();
-        await page.getByRole("menuitem", { name: "채널로 보기" }).click();
-        await expect(page).toHaveURL(/\?view=channel$/);
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: project })).toBeVisible();
-        await expect(page.getByRole("tab")).toHaveText(["메시지", "계획", "메모리", "파일 및 링크"]);
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText("코디네이터(하모니)");
-        await page.getByRole("tab", { name: "메모리" }).click();
-        await expect(page.getByText("아직 메모리가 없어요")).toBeVisible();
+        // 오른쪽 「드라이브」 탭은 프로젝트 공간의 파일과 메모리를 사이드 패널 안에서 보이고, 머리 도구가 같은 공간을 드라이브 화면으로 연다
+        const driveTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: "드라이브" });
 
-        // 「파일 및 링크」에서 파일을 쓰고 고치면 버전이 1 에서 2 로 오른다
-        await page.getByRole("tab", { name: "파일 및 링크" }).click();
+        await expect(async () =>
+        {
+            await driveTab.click();
+            await expect(driveTab).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+        }).toPass();
+
+        const drive = page.getByRole("region", { name: "드라이브" });
+
+        await expect(drive.getByRole("link", { name: "드라이브에서 보기" })).toHaveAttribute("href", /\/drive\/projects\/[0-9a-f-]{36}$/);
+        await drive.getByRole("tab", { name: "메모리" }).click();
+        await expect(drive.getByText("아직 메모리가 없어요")).toBeVisible();
+
+        // 「파일」에서 파일을 쓰고 고치면 버전이 1 에서 2 로 오르고, 연 파일은 주소에 남는다
+        await drive.getByRole("tab", { name: "파일" }).click();
         await driveReady(page);
         await page.getByRole("button", { name: "새 파일" }).first().click();
         await page.getByRole("textbox", { name: "경로" }).fill("브리프.md");
@@ -109,6 +114,7 @@ test.describe("팀 · 채널", () =>
         await file.getByRole("button", { name: "새 버전으로 저장" }).click();
         await expect(file.getByRole("list", { name: "버전 기록" }).getByRole("listitem")).toHaveCount(2);
         await expect(file.getByRole("button", { name: /버전 2.*지금 버전/ })).toBeVisible();
+        await expect(page).toHaveURL(/[?&]file=/);
 
         // 루트 메뉴 「드라이브」로 들어갔다가 「←」로 맨 위 겹으로 돌아온다(에이전트는 2026-11-11 부터 2차 겹이 없다)
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "드라이브" }).click();
