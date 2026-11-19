@@ -2,11 +2,10 @@ import { recordSkillCall } from "./skill-calls";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
+import { canApprove, LOGGED_SESSION_EVENTS, sessionTopics, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
 import { speakerOf, type Answers, type Attachment, type ChannelInbound, type CommentOrigin, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
-import { CHANGE_EVENTS, changeBus } from "./changes";
 import { controlsSession } from "./project-control";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
@@ -134,6 +133,14 @@ export const forgetSessions = (): void => live().clear();
 /** 이 세션의 이벤트가 DB 에 다 덧붙을 때까지 기다린다 */
 export const flushSession = async (id: string): Promise<void> => live().get(id)?.persisted;
 
+/** 세션의 이벤트 하나를 조직의 로그에 남긴다. 로그에 남기지 못해도 세션의 기록은 그대로다 */
+const logSessionEvent = async (config: KernelConfig, session: LiveSession): Promise<void> =>
+{
+    const topics = sessionTopics({ id: session.id, ...(session.instance === undefined ? {} : { instanceId: session.instance.record.id }), ...(session.seat.channel === undefined ? {} : { channel: session.seat.channel }) });
+
+    await config.store.appendTenantEvent(config.tenantId, { kind: "session.event", topics, at: new Date().toISOString() }).catch((error: unknown) => console.error(`[kernel] 세션의 이벤트를 로그에 남기지 못했어요(${session.id})`, error));
+};
+
 /** DB 에 이벤트를 차례대로 덧붙이는 함수를 만든다. 만든 함수는 `session.persisted` 사슬을 늘린다 */
 export const persister = (config: KernelConfig, id: string, chain: () => LiveSession | undefined) => (entry: RecordingEntry): void =>
 {
@@ -149,8 +156,8 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
     // ⚠ 앱의 웹훅은 DB 에 덧붙은 뒤에 보낸다. 웹훅을 받은 앱이 바로 읽기 API 를 호출해도 그 이벤트까지 읽는다
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
-        // ⚠ 채널에 보이는 이벤트이면 그 조직으로 「바뀌었음」을 알린다(`changes.ts`). DB 에 덧붙은 뒤라 다시 읽으면 그 이벤트까지 보인다
-        .then(() => (CHANGE_EVENTS.has(entry.event.kind) ? changeBus().publish(config.tenantId) : undefined))
+        // ⚠ 화면에 보이는 이벤트이면 그 조직의 로그에 남긴다(`changes.ts`). DB 에 덧붙은 뒤라 다시 읽으면 그 이벤트까지 보인다. 토픽은 메모리가 아는 그 세션의 배포 · 채널이다
+        .then(async () => (LOGGED_SESSION_EVENTS.has(entry.event.kind) ? logSessionEvent(config, session) : undefined))
         .then(() => notifyApps(config, id, entry.event, firstStart))
         // ⚠ 스킬 호출 기록이 실패해도 세션의 기록은 그대로다. 센 수가 한 번 덜 늘 뿐이라 삼킨다
         .then(() => recordSkillCall(config, entry.event, new Date().toISOString()).catch(() => undefined))

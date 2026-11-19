@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 
 import { memoryBytes, memoryStore, NOBODY, systemPrincipal, type AppCredentialAccess, type ByteStore, type Member, type Principal, type Runner, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
-import { changeBus, signalingStore } from "./changes";
+import { changeBus, loggingStore } from "./changes";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.
@@ -151,15 +151,15 @@ export const installStore = async (store: Store): Promise<void> =>
     await store.ensureTenant(LOCAL_TENANT, now);
     await store.ensureMember(LOCAL_TENANT.id, LOCAL_MEMBER, now);
 
-    holder.osPlaygroundLedger = signalingStore(store, notifyChange);
+    holder.osPlaygroundLedger = loggingStore(store, notifyChange);
 };
 
-// ⚠ 채널에 닿는 쓰기마다 「바뀌었음」을 알린다(`changes.ts`). 버스는 알릴 때 선택하므로 DB 를 넣은 뒤에 버스를 넣어도 된다
-const notifyChange = (tenantId: string): void => changeBus().publish(tenantId);
+// ⚠ 조직의 로그에 덧붙일 때마다 그 번호를 버스에 알린다(`changes.ts`). 버스는 알릴 때 선택하므로 DB 를 넣은 뒤에 버스를 넣어도 된다
+const notifyChange = (tenantId: string, seq: number): void => changeBus().publish(tenantId, seq);
 
 const ledger = (): Store =>
 {
-    holder.osPlaygroundLedger ??= signalingStore(memoryStore(), notifyChange);
+    holder.osPlaygroundLedger ??= loggingStore(memoryStore(), notifyChange);
 
     return holder.osPlaygroundLedger;
 };

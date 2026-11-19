@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { broadcastChangeBus, changeKeys, chooseChangeBus, signChange, verifiedTenant, type BroadcastChannel } from "./changeBus";
+import { broadcastChangeBus, changeKeys, chooseChangeBus, signChange, verifiedChange, type BroadcastChannel } from "./changeBus";
 
 /**
- * 「바뀌었음」 버스의 Supabase Broadcast 어댑터. 서버끼리 조직 번호만 주고받는다.
+ * 「바뀌었음」 버스의 Supabase Broadcast 어댑터. 서버끼리 조직 번호와 로그 번호만 주고받는다.
  */
 const A = "00000000-0000-4000-8000-0000000000aa";
 
@@ -49,43 +49,44 @@ describe("Broadcast 버스", () =>
     const NOW = 1_800_000_000_000;
     const clock = { now: () => NOW };
 
-    it("알림은 이 서버의 구독자에게 바로 가고, 조직 번호 · 때 · 서명만 실어 다른 서버로 보낸다", () =>
+    it("알림은 이 서버의 구독자에게 바로 가고, 조직 번호 · 로그 번호 · 때 · 서명만 실어 다른 서버로 보낸다", () =>
     {
         const channel = fakeChannel();
         const bus = broadcastChangeBus(channel, SECRET, clock);
-        const seen: Array<string> = [];
+        const seen: Array<number> = [];
 
-        bus.subscribe(A, () => seen.push(A));
-        bus.publish(A);
+        bus.subscribe(A, (seq) => seen.push(seq));
+        bus.publish(A, 7);
 
-        expect(seen).toEqual([A]);
-        expect(channel.sent).toEqual([signChange(SECRET, A, NOW)]);
-        expect(Object.keys(channel.sent[0] ?? {}).sort()).toEqual(["at", "sig", "tenantId"]);
+        expect(seen).toEqual([7]);
+        expect(channel.sent).toEqual([signChange(SECRET, A, 7, NOW)]);
+        expect(Object.keys(channel.sent[0] ?? {}).sort()).toEqual(["at", "seq", "sig", "tenantId"]);
     });
 
-    it("다른 서버가 서명해 보낸 알림을 그 조직의 구독자에게 나눠 준다", () =>
+    it("다른 서버가 서명해 보낸 알림을 그 조직의 구독자에게 로그 번호와 함께 나눠 준다", () =>
     {
         const channel = fakeChannel();
         const bus = broadcastChangeBus(channel, SECRET, clock);
-        const seen: Array<string> = [];
+        const seen: Array<number> = [];
 
-        bus.subscribe(A, () => seen.push(A));
-        channel.deliver(signChange(SECRET, A, NOW - 1_000));
+        bus.subscribe(A, (seq) => seen.push(seq));
+        channel.deliver(signChange(SECRET, A, 12, NOW - 1_000));
 
-        expect(seen).toEqual([A]);
+        expect(seen).toEqual([12]);
         expect(channel.sent).toEqual([]);
     });
 
-    it("서명이 없거나 다른 키로 서명했거나 모양이 틀린 알림은 버린다", () =>
+    it("서명이 없거나 다른 키로 서명했거나 모양이 틀리거나 로그 번호를 바꾼 알림은 버린다", () =>
     {
         const channel = fakeChannel();
         const bus = broadcastChangeBus(channel, SECRET, clock);
-        const seen: Array<string> = [];
+        const seen: Array<number> = [];
 
-        bus.subscribe(A, () => seen.push(A));
-        channel.deliver({ tenantId: A });
-        channel.deliver(signChange(changeKeys("다른 키").secret, A, NOW));
-        channel.deliver({ ...signChange(SECRET, A, NOW), tenantId: "00000000-0000-4000-8000-0000000000bb" });
+        bus.subscribe(A, (seq) => seen.push(seq));
+        channel.deliver({ tenantId: A, seq: 1 });
+        channel.deliver(signChange(changeKeys("다른 키").secret, A, 1, NOW));
+        channel.deliver({ ...signChange(SECRET, A, 1, NOW), tenantId: "00000000-0000-4000-8000-0000000000bb" });
+        channel.deliver({ ...signChange(SECRET, A, 1, NOW), seq: 2 });
         channel.deliver(null);
 
         expect(seen).toEqual([]);
@@ -93,8 +94,8 @@ describe("Broadcast 버스", () =>
 
     it("60초보다 오래된 알림은 버린다", () =>
     {
-        expect(verifiedTenant(SECRET, signChange(SECRET, A, NOW - 61_000), NOW)).toBeUndefined();
-        expect(verifiedTenant(SECRET, signChange(SECRET, A, NOW - 59_000), NOW)).toBe(A);
+        expect(verifiedChange(SECRET, signChange(SECRET, A, 3, NOW - 61_000), NOW)).toBeUndefined();
+        expect(verifiedChange(SECRET, signChange(SECRET, A, 3, NOW - 59_000), NOW)).toEqual({ tenantId: A, seq: 3 });
     });
 
     it("채널 이름과 서명 키는 서버 키에서 짓고, 키가 다르면 둘 다 다르다", () =>
@@ -109,13 +110,13 @@ describe("Broadcast 버스", () =>
     {
         const errors: Array<unknown> = [];
         const bus = broadcastChangeBus({ listen: () => undefined, send: () => Promise.reject(new Error("끊김")) }, SECRET, { ...clock, onError: (error) => errors.push(error) });
-        const seen: Array<string> = [];
+        const seen: Array<number> = [];
 
-        bus.subscribe(A, () => seen.push(A));
-        bus.publish(A);
+        bus.subscribe(A, (seq) => seen.push(seq));
+        bus.publish(A, 1);
         await Promise.resolve();
 
-        expect(seen).toEqual([A]);
+        expect(seen).toEqual([1]);
         expect(errors).toHaveLength(1);
     });
 });
