@@ -47,7 +47,7 @@ export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";
 export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, listEnvironments, NO_ENVIRONMENT, openEnvironmentSecrets, ownEnvironment, personalDefaultEnvironment, secretContextOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
 export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite, OpenedEnvironmentSecrets } from "./environments";
-export { computerView, installComputerHost, localComputers, startComputer, stopComputer } from "./computers";
+export { computerView, installComputerHost, localComputers, restartComputer, startComputer, stopComputer } from "./computers";
 export type { ComputerHost, ComputerRequest, ComputerSeen, ComputerStartOptions, ComputerView } from "./computers";
 export { completeThread, recordThreadTurn } from "./channel-wake";
 export { channelSession, noteToChannel, sendToChannel, WAKE_TEXT } from "./channel-session";

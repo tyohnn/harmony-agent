@@ -2,6 +2,7 @@ import { computerDrift, driftedParts, ownsEnvironment, specOf, type Computer, ty
 
 import { personOf, type KernelConfig } from "./config";
 import { environmentOfDeployment, NO_ENVIRONMENT } from "./environments";
+import { controlsDeployment } from "./project-control";
 
 /**
  * 고용한 에이전트의 컴퓨터. 고용한 에이전트 하나에 컴퓨터 하나가 오래 서 있고(사람의 결정), 그 규격이 고용한 에이전트가 가리키는 환경이다. 컴퓨터를 세우는 일은 어댑터
@@ -108,6 +109,36 @@ export const startComputer = async (deploymentId: string, config: KernelConfig, 
         bootedAt: environment === undefined ? (existing?.bootedAt ?? now) : now,
         updatedAt: now,
     });
+};
+
+/**
+ * 「새 설정으로 재시작」(`POST /api/deployments/[id]/computer`). 지금 환경의 설정으로 다시 띄운다. 없는 배포면 `missing`, 보관한 배포면 `archived` 다.
+ *
+ * ⚠ **그 배포에 적힌 환경의 주인만 다시 띄운다**(보안 리뷰 2026-11-19). 다시 띄우면 그 환경의 지금 설정이 컴퓨터에 실리므로 주인이 정할 일이다. 다른 사람이면
+ *    `view-only` 다. 환경이 적히지 않은 배포는 기본 설정이라 막지 않는다. 다른 사람이 만든 프로젝트를 맡은 배포도 `view-only` 다(`controlsDeployment`).
+ */
+export const restartComputer = async (deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<Computer | "missing" | "archived" | "view-only"> =>
+{
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
+
+    if (deployment === undefined)
+    {
+        return "missing";
+    }
+
+    if (deployment.status === "archived")
+    {
+        return "archived";
+    }
+
+    const environment = await environmentOfDeployment(deployment, config);
+
+    if (!await controlsDeployment(deploymentId, config) || (environment.id !== NO_ENVIRONMENT && !ownsEnvironment(personOf(config), environment)))
+    {
+        return "view-only";
+    }
+
+    return (await startComputer(deploymentId, config, { fresh: true, now })) ?? "missing";
 };
 
 /** 고용한 에이전트의 컴퓨터를 멈춘다. 파일과 뜬 설정은 남는다. 컴퓨터가 없으면 `undefined` 다 */

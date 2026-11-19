@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type AgentInstance } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { computerView } from "./computers";
+import { computerView, restartComputer } from "./computers";
 import { kernelFor, systemKernel, type KernelConfig } from "./config";
 import {
     archiveEnvironment,
@@ -216,6 +216,19 @@ describe("환경의 주인", () =>
         expect(seen).toEqual({ kind: "others", environment: { name: "동료의 환경" }, drift: "changed" });
         expect(JSON.stringify(seen)).not.toMatch(/api\.example\.com|api\.github\.com|MY_API_KEY|X-Token|growth|unrestricted/);
         expect(await computerView(deployment, colleague)).toMatchObject({ kind: "full", environment: { id: theirs, metadata: { team: "growth-비밀팀" } }, drift: "changed", changed: ["networking"] });
+    });
+
+    it("두 사람: 배포의 컴퓨터는 그 배포에 적힌 환경의 주인만 새 설정으로 다시 띄우고, 다른 사람이 하면 view-only 다", async () =>
+    {
+        const theirs = await made("동료의 환경", colleague);
+        const deployment = await deploy("동료의 배포", colleague, theirs) ?? "";
+        const before = await owner.store.getComputer(owner.tenantId, deployment);
+        const later = new Date("2030-01-01T00:00:00.000Z");
+
+        expect(await restartComputer(deployment, owner, later)).toBe("view-only");
+        expect((await owner.store.getComputer(owner.tenantId, deployment))?.bootedAt).toBe(before?.bootedAt);
+        expect(await restartComputer(deployment, colleague, later)).toMatchObject({ bootedAt: later.toISOString() });
+        expect(await restartComputer("00000000-0000-4000-8000-000000000000", colleague)).toBe("missing");
     });
 
     it("두 사람: 남의 환경으로 뜬 컴퓨터를 내 환경으로 옮긴 뒤 보면 옛 설정을 받지 않는다", async () =>
