@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { memoryStore } from "@os-playground/agents";
+import { blankConfig, memoryStore } from "@os-playground/agents";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { checkAgentAccount } from "./app-auth/agent-tokens";
@@ -15,6 +15,7 @@ import { assertionKeys } from "./assertion-keys";
 import { getApp, installApp } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
+import { ensureHarmony } from "./harmony";
 import { addTeamMember, createTeam } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "./testing/oauth-app";
@@ -44,8 +45,8 @@ const app = (): OAuthApp => server as OAuthApp;
 const header = (channel?: string) => ({ kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-06T00:00:00.000Z", sdkVersion: "0", ...(channel === undefined ? {} : { channel: { key: channel, day: "2026-11-06" } }) }) as const;
 
 /** 그 채널에 선, 배포된 에이전트가 연 세션 */
-const inChannel = async (key: string): Promise<string> =>
-    (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(key), createdAt: "2026-11-06T00:00:00.000Z", instanceId: cast.deployment })).id;
+const inChannel = async (key: string, instanceId: string = cast.deployment): Promise<string> =>
+    (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(key), createdAt: "2026-11-06T00:00:00.000Z", instanceId })).id;
 
 /** 그 사람이 배포된 에이전트와 나누는 DM */
 const dmOf = async (userId: string): Promise<string> =>
@@ -207,6 +208,50 @@ describe("에이전트 계정의 등록", () =>
 
         expect((await connectionsFor("me", me))?.rows[0]?.agents?.agents).toEqual([{ deploymentId: cast.deployment, name: "코디네이터", state: "registered" }]);
         expect((await connectionsFor("me", colleague))?.rows[0]?.agents).toBeUndefined();
+    });
+});
+
+describe("하모니의 에이전트 계정", () =>
+{
+    /** 하모니의 내부 줄(agent_instance)을 세우고 소유자가 앱을 연결한다 */
+    const harmonyAndApp = async (): Promise<string> =>
+    {
+        const harmony = (await ensureHarmony(me, new Date()))?.id ?? "";
+
+        await serve();
+        await linkAs(me, LOCAL_USER.id, "lawyer-kim");
+
+        return harmony;
+    };
+
+    it("「내 연결」의 에이전트 계정에 하모니는 서지 않고, 소유자가 하모니를 등록하려 하면 managed 로 거절한다 — 하모니는 운영의 에이전트다", async () =>
+    {
+        const harmony = await harmonyAndApp();
+
+        expect((await connectionsFor("me", me))?.rows[0]?.agents?.agents.map((each) => each.deploymentId)).toEqual([cast.deployment]);
+        expect(await registerAgent("case-records", harmony, me)).toEqual({ ok: false, reason: "managed" });
+        expect(app().agentClients()).toEqual([]);
+    });
+
+    it("규칙 전에 선 하모니의 등록은 목록에 서지 않아도 하모니의 채널 턴이 그 계정으로 호출하고, 소유자는 창구로 거둘 수 있다", async () =>
+    {
+        const harmony = await harmonyAndApp();
+        const definition = (await me.store.getAgentInstance(me.tenantId, harmony))?.agentId ?? "";
+        const managed = await me.store.getAgent(me.tenantId, definition);
+
+        // 운영의 표시가 없던 때의 등록을 흉내 낸다. 표시를 잠깐 떼고 등록한 뒤 되돌린다
+        await me.store.updateAgent(me.tenantId, definition, { ...managed?.config ?? blankConfig("하모니"), metadata: {} }, new Date().toISOString());
+        expect(await registerAgent("case-records", harmony, me)).toEqual({ ok: true });
+        await me.store.updateAgent(me.tenantId, definition, managed?.config ?? blankConfig("하모니"), new Date().toISOString());
+
+        const [client] = app().agentClients();
+
+        app().assign("메디웨이 자문", client?.clientId ?? "");
+
+        expect((await connectionsFor("me", me))?.rows[0]?.agents?.agents.map((each) => each.deploymentId)).toEqual([cast.deployment]);
+        expect(await cardsIn(await inChannel(`team:${cast.secret}`, harmony))).toEqual(["메디웨이 자문"]);
+        expect(await unregisterAgent("case-records", harmony, me)).toBe("removed");
+        expect(app().agentClients()).toEqual([]);
     });
 });
 

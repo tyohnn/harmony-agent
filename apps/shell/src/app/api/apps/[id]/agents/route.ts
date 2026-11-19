@@ -3,6 +3,8 @@ import { Option, Schema } from "effect";
 
 import { agentAccounts, checkAgentAccount, getApp, registerAgent, unregisterAgent, type AgentRegisterFailure } from "@os-playground/kernel";
 
+import { MANAGED_DEPLOYMENT } from "@/lib/deployments";
+
 import { asPerson } from "../../../_lib/kernel";
 
 /**
@@ -11,6 +13,7 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ 답에는 토큰도 관리 토큰도 없다. 상태와 앱이 준 범위뿐이다.
  * ⚠ 조직 소유자가 아니거나 에이전트를 받지 않는 앱이면 `GET` 은 404 다. 누가 등록하는지는 커널이 판정한다(403).
+ * ⚠ 하모니는 목록에 서지 않고, 등록하려 하면 다른 바꾸기 창구처럼 409 다(2026-11-19, 커널의 `managed`). 이미 선 하모니의 등록은 `DELETE` 로 거둘 수 있다.
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -19,6 +22,7 @@ const ERROR: Readonly<Record<AgentRegisterFailure, readonly [number, string]>> =
     unsupported: [409, "이 앱은 에이전트를 받지 않아요."],
     forbidden: [403, "조직 소유자만 에이전트를 등록해요."],
     "missing-deployment": [404, "에이전트를 찾을 수 없어요."],
+    managed: [409, MANAGED_DEPLOYMENT],
     "not-connected": [409, "먼저 이 앱을 연결해 주세요."],
     scope: [409, "에이전트를 등록할 권한이 없어요. 「등록 권한 주기」로 다시 연결해 주세요."],
     vault: [503, "연결 정보를 저장할 수 없어요. 관리자에게 알려 주세요."],
