@@ -1,4 +1,4 @@
-import { channelOfKey, channelTopic, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type SessionRecord, type Store } from "@os-playground/agents";
+import { channelOfKey, channelTopic, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type NewTenantEvent, type SessionRecord, type Store, type TenantEvent } from "@os-playground/agents";
 
 /**
  * 「바뀌었음」 버스와 조직의 이벤트 로그를 남기는 DB(2026-11-19, `docs/decisions/2026-11-19-조직마다-하나의-순서-있는-로그를-두고-신호와-스레드-끝-알림은-커서로-따라간다.md`).
@@ -170,27 +170,37 @@ const refTopics = (store: Store) =>
 };
 
 /**
+ * 조직의 로그에 이벤트 하나를 덧붙인다. 때는 지금이다. 커널이 로그에 쓰는 길(지켜보는 쓰기 · 세션의 이벤트)이 모두 이 함수를 지난다.
+ *
+ * ⚠ 로그 쓰기는 도메인 쓰기와 같은 트랜잭션이 아니다(사람이 확인한 가정). 덧붙이지 못하면 서버 기록에만 남기고 `undefined` 를 돌려주며 던지지 않는다.
+ */
+export const logEvent = async (store: Store, tenantId: string, event: Omit<NewTenantEvent, "at">): Promise<TenantEvent | undefined> =>
+    store.appendTenantEvent(tenantId, { ...event, at: new Date().toISOString() }).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 조직의 로그에 덧붙이지 못했어요(${event.kind})`, error);
+
+        return undefined;
+    });
+
+/**
  * DB 를 감싸 지켜보는 쓰기(도메인의 `LOGGED_WRITES`)가 끝나면 그 조직의 로그에 한 줄을 덧붙이고, 덧붙인 번호를 `onAppended` 로 알린다.
  * 커널이 직접 덧붙이는 이벤트(세션의 이벤트 · 끝난 스레드)도 이 DB 의 `appendTenantEvent` 를 지나 같이 알린다. 읽기와 다른 쓰기는 그대로 지난다.
  *
  * ⚠ **던진 쓰기는 로그에 남기지 않는다.** 바뀐 것이 없이 끝난 쓰기는 남긴다. 받는 쪽이 지문을 견줘 화면에 알리지 않으므로 넉넉히 남겨도 틀리지 않는다.
- * ⚠ 로그 쓰기는 도메인 쓰기와 같은 트랜잭션이 아니다(사람이 확인한 가정). 덧붙이지 못하면 서버 기록에만 남기고 쓰기의 답은 그대로 돌려준다.
+ * ⚠ 로그 쓰기는 도메인 쓰기와 같은 트랜잭션이 아니다(`logEvent`). 덧붙이지 못해도 쓰기의 답은 그대로 돌려준다.
  */
 export const loggingStore = (store: Store, onAppended: (tenantId: string, seq: number) => void): Store =>
 {
     const resolve = refTopics(store);
 
-    const append = async (tenantId: string, event: { readonly kind: Parameters<Store["appendTenantEvent"]>[1]["kind"]; readonly topics: ReadonlyArray<string> }): Promise<void> =>
+    // ⚠ 감싸지 않은 DB 로 덧붙이고 여기서 한 번만 알린다. 감싼 DB 의 `appendTenantEvent` 로 덧붙이면 두 번 알린다
+    const append = async (tenantId: string, event: Omit<NewTenantEvent, "at">): Promise<void> =>
     {
-        try
-        {
-            const appended = await store.appendTenantEvent(tenantId, { ...event, at: new Date().toISOString() });
+        const appended = await logEvent(store, tenantId, event);
 
-            onAppended(tenantId, appended.seq);
-        }
-        catch (error)
+        if (appended !== undefined)
         {
-            console.error(`[kernel] 조직의 로그에 덧붙이지 못했어요(${event.kind})`, error);
+            onAppended(tenantId, appended.seq);
         }
     };
 

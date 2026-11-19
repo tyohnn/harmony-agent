@@ -6,6 +6,7 @@ import { canApprove, LOGGED_SESSION_EVENTS, sessionTopics, type AgentConfig, typ
 import { speakerOf, type Answers, type Attachment, type ChannelInbound, type CommentOrigin, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
+import { logEvent } from "./changes";
 import { controlsSession } from "./project-control";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
@@ -133,12 +134,12 @@ export const forgetSessions = (): void => live().clear();
 /** 이 세션의 이벤트가 DB 에 다 덧붙을 때까지 기다린다 */
 export const flushSession = async (id: string): Promise<void> => live().get(id)?.persisted;
 
-/** 세션의 이벤트 하나를 조직의 로그에 남긴다. 로그에 남기지 못해도 세션의 기록은 그대로다 */
+/** 세션의 이벤트 하나를 조직의 로그에 남긴다(`changes.ts` 의 `logEvent`). 로그에 남기지 못해도 세션의 기록은 그대로다 */
 const logSessionEvent = async (config: KernelConfig, session: LiveSession): Promise<void> =>
 {
     const topics = sessionTopics({ id: session.id, ...(session.instance === undefined ? {} : { instanceId: session.instance.record.id }), ...(session.seat.channel === undefined ? {} : { channel: session.seat.channel }) });
 
-    await config.store.appendTenantEvent(config.tenantId, { kind: "session.event", topics, at: new Date().toISOString() }).catch((error: unknown) => console.error(`[kernel] 세션의 이벤트를 로그에 남기지 못했어요(${session.id})`, error));
+    await logEvent(config.store, config.tenantId, { kind: "session.event", topics });
 };
 
 /** DB 에 이벤트를 차례대로 덧붙이는 함수를 만든다. 만든 함수는 `session.persisted` 사슬을 늘린다 */
