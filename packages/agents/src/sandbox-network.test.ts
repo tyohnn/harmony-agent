@@ -30,6 +30,12 @@ describe("sandboxNetworkPolicy", () =>
         expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_package_managers: true }, required })).toEqual({ allow: [...required, ...PACKAGE_MANAGER_HOSTS] });
     });
 
+    it("패키지 저장소의 apt 호스트는 샌드박스 이미지(Ubuntu)의 것이고 Amazon Linux 의 호스트는 열지 않는다", () =>
+    {
+        expect(PACKAGE_MANAGER_HOSTS).toEqual(expect.arrayContaining(["archive.ubuntu.com", "security.ubuntu.com"]));
+        expect(PACKAGE_MANAGER_HOSTS.filter((host) => host.includes("amazon"))).toEqual([]);
+    });
+
     it("MCP 서버를 허용하면 턴에 실린 MCP 서버의 호스트를 더한다", () =>
     {
         expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_mcp_servers: true }, required, mcpHosts: ["mcp.notion.com"] })).toEqual({ allow: [...required, "mcp.notion.com"] });
