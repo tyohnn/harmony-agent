@@ -251,7 +251,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
                 expect.stringMatching(/deployment_run_event_check/),
             ]);
 
-            // 예약 시각은 프로젝트의 스케줄러가 갖는다(20261118007000)
+            // 예약 시각은 프로젝트의 스케줄러가 갖는다(20261119007000)
             const columns = await client.query("select column_name from information_schema.columns where table_schema = 'os' and table_name = 'deployment_run' and column_name = 'scheduled_at'");
 
             expect(columns.rowCount).toBe(0);
