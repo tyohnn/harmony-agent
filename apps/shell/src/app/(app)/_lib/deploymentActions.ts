@@ -75,7 +75,7 @@ export async function setDeploymentStatusAction(deploymentId: string, action: st
     return done(await readRoute(AgentInstanceRow, STATUS_HANDLERS[decoded.value], paths.deploymentStatusApi(deploymentId, decoded.value), { method: "POST", params: { id: deploymentId } }));
 }
 
-/** 배포된 에이전트를 지금 실행한다. 연 세션의 번호가 온다. 실행 기록은 화면이 다시 읽는다 */
+/** 배포된 에이전트를 지금 실행한다. 연 세션의 번호가 온다. 화면은 그 세션으로 옮겨 간다 */
 export async function runDeploymentAction(deploymentId: string): Promise<Sent<typeof Created.Type>>
 {
     return readRoute(Created, runPost, paths.runDeploymentApi(deploymentId), { method: "POST", params: { id: deploymentId } });

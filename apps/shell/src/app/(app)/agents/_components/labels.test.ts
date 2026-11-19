@@ -1,19 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextRunsAt, triggerLabel } from "./labels";
-
-/**
- * 실행 기록의 배지. 무엇이 배포된 에이전트를 실행했는지를 한두 마디로 적는다.
- */
-describe("실행을 실행 계기", () =>
-{
-    it("수동은 그 이름이고, 앱 이벤트와 앱이 요청한 실행은 앱을 붙이며 이벤트의 이름은 붙이지 않는다", () =>
-    {
-        expect(triggerLabel("manual")).toBe("수동");
-        expect(triggerLabel("app", { type: "app_event", appName: "할 일 카드", event: "card.added" })).toBe("앱 이벤트 · 할 일 카드");
-        expect(triggerLabel("app", { type: "app_schedule", appName: "할 일 카드" })).toBe("앱이 요청한 실행 · 할 일 카드");
-    });
-});
+import { nextRunsAt } from "./labels";
 
 /**
  * 일정의 다음 실행 여럿.

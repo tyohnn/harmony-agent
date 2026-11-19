@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { AgentConfig, RUN_TRIGGERS } from "@os-playground/agents";
+import { AgentConfig } from "@os-playground/agents";
 
 import { paths } from "./paths";
 import { send, type Sent } from "./request";
@@ -32,23 +32,6 @@ export const AgentInstanceRow = Schema.Struct({
 });
 
 export type DeploymentRow = typeof AgentInstanceRow.Type;
-
-/** 배포된 에이전트의 실행 한 줄(Managed Agents 의 `deployment_run`) */
-export const DeploymentRunRow = Schema.Struct({
-    id: Schema.String,
-    trigger: Schema.Literals(RUN_TRIGGERS),
-    eventId: Schema.optionalKey(Schema.String),
-    status: Schema.Literals(["started", "succeeded", "failed"]),
-    source: Schema.optionalKey(Schema.Union([
-        Schema.Struct({ type: Schema.Literal("app_event"), appId: Schema.String, appName: Schema.String, event: Schema.String }),
-        Schema.Struct({ type: Schema.Literal("app_schedule"), appId: Schema.String, appName: Schema.String }),
-    ])),
-    sessionId: Schema.optionalKey(Schema.String),
-    error: Schema.optionalKey(Schema.Struct({ type: Schema.String, message: Schema.String })),
-    startedAt: Schema.String,
-});
-
-export type DeploymentRunRow = typeof DeploymentRunRow.Type;
 
 export const AgentDetail = Schema.Struct({
     agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String, archived: Schema.optionalKey(Schema.Boolean) }),

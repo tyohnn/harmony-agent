@@ -204,9 +204,6 @@ export const paths = {
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
     instanceApi: (id: string): string => `/api/instances/${enc(id)}`,
-    instanceRunsApi: (id: string): string => `/api/instances/${enc(id)}/runs`,
-    /** 배포된 에이전트의 실행 기록이 바뀌었다는 신호(SSE). 화면이 그린 지문을 `since` 로 싣는다 */
-    instanceRunsChangesApi: (id: string, since: string): string => `/api/instances/${enc(id)}/runs/changes?since=${enc(since)}`,
     /** 환경의 목록과 만들기, 하나와 고치기 · 삭제, 보관하기 */
     environmentsApi: (): string => "/api/environments",
     environmentApi: (id: string): string => `/api/environments/${enc(id)}`,
