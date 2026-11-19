@@ -96,7 +96,7 @@ test.describe("두 조직", () =>
         expect((await request.get(`/api/teams/${team.id}`)).status()).toBe(404);
         expect((await request.get(`/api/channels/team/${team.id}`)).status()).toBe(404);
         expect(await ids(request, "/api/instances")).not.toContain(deployment.id);
-        expect((await request.get(`/api/deployments/${deployment.id}/runs`)).status()).toBe(404);
+        expect((await request.get(`/api/deployments/${deployment.id}/computer`)).status()).toBe(404);
         expect(await ids(request, "/api/sessions")).not.toContain(session.id);
         expect((await request.get(`/api/sessions/${session.id}`)).status()).toBe(404);
         expect((await request.get(`/api/drive?space=team:${team.id}`)).status()).toBe(404);

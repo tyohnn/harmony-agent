@@ -198,7 +198,6 @@ export const paths = {
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
     /** 배포된 에이전트의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
     deploymentStatusApi: (id: string, action: "pause" | "unpause" | "archive"): string => `/api/deployments/${enc(id)}/${action}`,
-    deploymentRunsApi: (id: string): string => `/api/deployments/${enc(id)}/runs`,
     /** 배포된 에이전트를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
     /** 배포된 에이전트를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포된 에이전트의 구독 */
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
