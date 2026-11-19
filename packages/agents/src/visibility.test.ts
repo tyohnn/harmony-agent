@@ -119,13 +119,20 @@ describe("에이전트를 멘션하기와 들어오기(12b)", () =>
         expect(canCallAgents(owner, campaign, roster)).toBe(false);
     });
 
-    it("공개 채널에서 구성원이 아닌 사람은 한 번에 들어올 수 있고, 이미 구성원이거나 비공개 채널이면 들어오는 길이 없다", () =>
+    it("공개 팀 채널에서 구성원이 아닌 사람은 한 번에 들어올 수 있고, 이미 구성원이거나 비공개 채널이면 들어오는 길이 없다", () =>
     {
         expect(canJoinChannel(seojun, marketing, roster)).toBe(true);
         expect(canJoinChannel(minji, marketing, roster)).toBe(false);
         expect(canJoinChannel(seojun, secret, roster)).toBe(false);
         expect(canJoinChannel(owner, secret, roster)).toBe(false);
         expect(canJoinChannel(system, marketing, roster)).toBe(false);
+    });
+
+    it("프로젝트 채널은 공개여도 들어오는 길이 없다 — 프로젝트는 만든 사람 하나의 것이고 다른 조직원은 들어오지 않고 보기만 한다(2026-11-19)", () =>
+    {
+        expect(canSeeChannel(owner, campaign, roster)).toBe(true);
+        expect(canJoinChannel(owner, campaign, roster)).toBe(false);
+        expect(canJoinChannel(minji, campaign, roster)).toBe(false);
     });
 });
 
