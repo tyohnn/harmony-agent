@@ -159,20 +159,12 @@ export interface RequestKeys
 
 const LAST_USER_LIMIT = 200;
 
-/** AI 게이트웨이의 모델 이름(`anthropic/claude-haiku-5.5`)을 Console 의 이름(`claude-haiku-5-5`)으로 접는다. 같은 모델을 어느 키로 떴든 짝지어진다 */
-const modelKey = (model: string): string =>
-{
-    const gateway = /^anthropic\/(.+)$/.exec(model)?.[1];
-
-    return gateway === undefined ? model : gateway.replace(/\./g, "-");
-};
-
 
 
 export const requestKeys = (route: string, requestText: string): RequestKeys =>
 {
     const parsed = parse(requestText);
-    const model = isRecord(parsed) && typeof parsed.model === "string" ? modelKey(parsed.model) : "";
+    const model = isRecord(parsed) && typeof parsed.model === "string" ? parsed.model : "";
     const messages = isRecord(parsed) && Array.isArray(parsed.messages) ? parsed.messages : [];
     const last: unknown = messages.at(-1);
     const content = isRecord(last) ? last.content : undefined;
@@ -207,6 +199,12 @@ const sharedPrefix = (left: string, right: string): number =>
 };
 
 /** 테이프에서 답할 줄. 같은 길 · 같은 모델의 쓰지 않은 줄 가운데 마지막 메시지가 가장 길게 같은 줄이고, 같으면 앞선 줄이다 */
+/**
+ * 견줄 모델의 이름. 길마다 이름 꼴이 달라(Anthropic `claude-haiku-5-5` · AI Gateway `anthropic/claude-haiku-5.5`) 앞의 제공자와 점 · 붙임표의 차이를 걷는다.
+ * 뜬 길과 재생하는 길이 달라도 같은 모델의 줄로 짝짓는다(2026-11-18)
+ */
+const modelKey = (model: string): string => model.replace(/^anthropic\//, "").replace(/\./g, "-");
+
 export const pickCall = (calls: ReadonlyArray<TapeCall>, used: ReadonlySet<number>, keys: RequestKeys): number | undefined =>
 {
     let best: number | undefined;
@@ -214,7 +212,7 @@ export const pickCall = (calls: ReadonlyArray<TapeCall>, used: ReadonlySet<numbe
 
     calls.forEach((entry, at) =>
     {
-        if (used.has(at) || entry.route !== keys.route || modelKey(entry.model) !== keys.model)
+        if (used.has(at) || entry.route !== keys.route || modelKey(entry.model) !== modelKey(keys.model))
         {
             return;
         }

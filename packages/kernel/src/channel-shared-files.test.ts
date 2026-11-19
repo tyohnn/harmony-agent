@@ -11,7 +11,7 @@ import { shareDriveFile } from "./drive-shares";
 import { CHANNEL_TOOLS } from "./system-tools/channel";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
-import { hireInLedger, legacyProjectInLedger, projectInLedger } from "./testing/fixtures";
+import { hireInLedger, projectInLedger, projectMadeBy } from "./testing/fixtures";
 
 /**
  * 드라이브의 공유받은 파일이 채널의 검색(`channel.search`)과 브리핑에 서는지(2026-11-06, 사람의 결정). 판정은 지금의 공유 판정 그대로라, 그 대화의
@@ -78,10 +78,11 @@ beforeAll(async () =>
     await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
     await setTeamLead(planning, ids.planner, config);
 
-    const campaign = { kind: "opened", project: await legacyProjectInLedger("캠페인", config, { teamIds: [ids.design], originTeamId: planning, visibility: "private" }) } as const;
-    const square = await legacyProjectInLedger("마당", config);
+    // ⚠ 민지가 캠페인을 만든다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나다(2026-11-18)
+    const campaign = await projectMadeBy(people.minji, { name: "캠페인", teamIds: [planning, ids.design], coordinator: ids.planner, visibility: "private" }, config);
+    const square = await projectInLedger("마당", config);
 
-    ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
+    ids.campaign = campaign;
     ids.square = square.id;
     await config.store.inviteToProject(config.tenantId, ids.square, { type: "instance", instanceId: ids.planner }, "2026-11-06T00:00:00.000Z");
 

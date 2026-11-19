@@ -10,7 +10,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { removeApp } from "./app-events";
 import { installApp } from "./apps";
 import { channelFeed } from "./channels";
-import { ensureTenant, systemKernel, type KernelConfig } from "./config";
+import { COLLEAGUE_USER } from "./auth/seed";
+import { ensureTenant, kernelFor, systemKernel, type KernelConfig } from "./config";
 import { signHook } from "./hooks";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
@@ -32,6 +33,7 @@ import { setDeploymentStatus } from "./wake";
  */
 const CARD = "새 카드를 읽고 할 일을 정리해 줘";
 const HIRED = new Date("2026-11-04T00:00:00.000Z");
+const COLLEAGUE = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name } as const;
 
 let temp: TempRoot;
 let base = "";
@@ -373,6 +375,23 @@ describe("프로젝트의 앱 이벤트 트리거", () =>
             [doomed.instanceId, false, undefined],
         ]);
         expect([...remote.values()].map((item) => item.url)).toEqual([callbackOf(kept.row?.id ?? "")]);
+    });
+
+    it("두 사람: 앱 이벤트 줄은 프로젝트를 만든 사람이 추가한 앱으로 구독한다 — 다른 조직원만 추가한 앱이면 missing-app 이고, 다른 조직원이 같은 앱을 빼도 만든 사람의 줄은 남는다(2026-11-18)", async () =>
+    {
+        const colleague = kernelFor(config.tenantId, COLLEAGUE, config);
+
+        await config.store.ensureMember(config.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
+        await installApp({ id: "their-app", name: "동료의 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, colleague);
+        await installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, colleague);
+
+        const { rows } = await seated("두 사람의 앱", [cardAdded("their-app"), cardAdded()]);
+
+        expect(await turnOn(rows[0]?.id ?? "")).toEqual({ kind: "unsubscribed", reason: "missing-app" });
+        expect(await turnOn(rows[1]?.id ?? "")).toMatchObject({ kind: "saved", trigger: { subscription: "active" } });
+
+        expect(await removeApp("test-app", colleague)).toBe(true);
+        expect(await config.store.getProjectTrigger(config.tenantId, rows[1]?.id ?? "")).toMatchObject({ enabled: true, subscription: "active" });
     });
 });
 

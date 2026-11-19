@@ -7,7 +7,7 @@ import { resolveToolFiles } from "./app-files";
 import { callAppTool, failureOf, getApp, withClient, type AppResult } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { pseudonymDigest } from "./developer";
-import { sessionVisible, withSessionCredentials } from "./session-spec";
+import { sessionAppConfig } from "./session-spec";
 import { widgetGrant } from "./widgets";
 
 /**
@@ -21,6 +21,7 @@ import { widgetGrant } from "./widgets";
  * ⚠ 파일 칸(`openai/fileParams`)은 세션의 파일로 다시 채운다. 화면이 넣은 `download_url` 은 버린다(`app-files.ts`).
  * ⚠ 화면의 `tools/list` 에는 화면이 호출할 수 있는 도구만 돌려준다. 여러 쪽은 호스트가 모두 읽어 한 번에 준다.
  * ⚠ 세션에서 호출한 화면은 그 세션이 실행되는 환경의 「앱 자격 증명」을 따른다(`withSessionCredentials`). 빠진 지켜지는 앱은 연결부터 하라는 답이다.
+ * ⚠ 세션의 앱은 그 세션의 실행 주체만 부른다(`sessionAppConfig`, 2026-11-18). 보기만 하는 사람이 부르면 `view-only` 다.
  */
 export interface WidgetCall
 {
@@ -35,10 +36,12 @@ export interface WidgetCall
 
 export const callWidgetTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, call: WidgetCall, config: KernelConfig): Promise<AppResult<unknown>> =>
 {
-    // ⚠ 볼 수 없는 세션의 번호로 호출하면 거절한다. 그 세션의 자격 증명으로 앱을 호출하지 않는다
-    if (call.sessionId !== undefined && !await sessionVisible(call.sessionId, config))
+    // ⚠ 볼 수 없는 세션이면 `forbidden`, 보기만 하는 세션(실행 주체가 호출한 사람이 아니다)이면 `view-only` 다. 그 세션의 자격 증명으로 앱을 호출하지 않는다
+    const session = call.sessionId === undefined ? undefined : await sessionAppConfig(call.sessionId, config);
+
+    if (session !== undefined && !session.ok)
     {
-        return { ok: false, reason: "forbidden" };
+        return { ok: false, reason: session.reason };
     }
 
     const grant = call.sessionId === undefined ? undefined : await widgetGrant(appId, call.sessionId, config);
@@ -57,7 +60,7 @@ export const callWidgetTool = async (appId: string, name: string, args: Readonly
         }),
     };
     const sessionId = grant?.id;
-    const scoped = call.sessionId === undefined ? config : await withSessionCredentials(call.sessionId, config);
+    const scoped = session === undefined ? config : session.config;
 
     return callAppTool(appId, name, args, meta, scoped, {
         ...(call.signal === undefined ? {} : { signal: call.signal }),
@@ -72,13 +75,15 @@ export type WidgetList = "tools" | "resources" | "templates";
 /** 화면이 묻는 목록. MCP 의 답 모양(`tools` · `resources` · `resourceTemplates`)으로 돌려준다. 세션에서 물었으면 그 세션의 금고 줄을 따른다 */
 export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig, sessionId?: string): Promise<AppResult<unknown>> =>
 {
-    if (sessionId !== undefined && !await sessionVisible(sessionId, config))
+    const session = sessionId === undefined ? undefined : await sessionAppConfig(sessionId, config);
+
+    if (session !== undefined && !session.ok)
     {
-        return { ok: false, reason: "forbidden" };
+        return { ok: false, reason: session.reason };
     }
 
     const app = await getApp(appId, config);
-    const scoped = sessionId === undefined ? config : await withSessionCredentials(sessionId, config);
+    const scoped = session === undefined ? config : session.config;
 
     if (app === undefined)
     {

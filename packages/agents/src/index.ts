@@ -51,7 +51,7 @@ export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEF
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
 export type { PurposeVerdict } from "./channel-purpose";
-export { Actor, canCoordinate, ChannelVisibility, EVERYONE_TEAM_NAME, inOrg, isCoordinator, isEveryoneTeam, isOrgOwner, isParticipant, projectOwner, isTeamMember, pickCoordinator, planProject, sameActor, teamRemoval, visibilityOf } from "./team";
+export { Actor, canCoordinate, ChannelVisibility, EVERYONE_TEAM_NAME, inOrg, isCoordinator, isEveryoneTeam, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, teamRemoval, visibilityOf } from "./team";
 export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember, TeamRemoval } from "./team";
 export { archiveVerdict, teamRemovalVerdict } from "./coordinator-guard";
 export type { ArchiveVerdict, TeamRemovalVerdict } from "./coordinator-guard";
@@ -89,7 +89,9 @@ export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSp
 export { browserHostAllowed, browserTarget, LINK_FRESH_MS } from "./own-browser";
 export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-browser";
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
-export { canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
+export { canConnectHolder } from "./credential-holder";
+export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
+export { canControlProject, coordinatesOthersProject } from "./project-control";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
@@ -167,3 +169,9 @@ export {
 export { REVIEW_TEXT_LIMIT, ReviewAnswer, reviewOutcome, reviewPlan, settleReview, unreadableReview } from "./skill-review";
 export type { FindingSeverity, ReviewFinding, ReviewOutcome, ReviewPlan, ReviewStatus, SkillReview } from "./skill-review";
 export type { DecideVerdict, FileChange, NewOrgSkill, NewSkillVersion, OrgSkill, SkillFile, SkillIssue, SkillVersion, VersionStatus } from "./skill";
+export { attachConnectorVerdict, canEditAppSkills, LEGACY_SKILL_PLUGIN, legacySkillRename, ORG_APP_NAME_LIMIT, orgAppIdFor, orgAppName, orgAppOf } from "./org-app";
+export type { AttachVerdict, NewOrgApp, OrgApp, SkillOwner } from "./org-app";
+export { withOrgApps } from "./org-app-legacy";
+export { withoutOrgScoped } from "./person-only-legacy";
+export type { LegacyCredential, OrgScopedLedger } from "./person-only-legacy";
+export type { LegacyLedger, LegacyOrgSkill } from "./org-app-legacy";

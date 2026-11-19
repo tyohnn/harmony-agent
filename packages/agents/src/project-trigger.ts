@@ -17,7 +17,7 @@ import type { TriggerTemplate } from "./definition";
 /**
  * 트리거의 종류.
  *
- * ⚠ DB 의 짝: `supabase/migrations/20261118003000_app_event_trigger.sql` 의 `project_trigger_kind_check`(`schedule` · `webhook` · `app_event`).
+ * ⚠ DB 의 짝: `supabase/migrations/20261119003000_app_event_trigger.sql` 의 `project_trigger_kind_check`(`schedule` · `webhook` · `app_event`).
  *    한쪽을 고치면 다른 쪽도 함께 고친다.
  */
 export const PROJECT_TRIGGER_KINDS = ["schedule", "webhook", "app_event"] as const;
@@ -28,7 +28,7 @@ export type ProjectTriggerKind = typeof PROJECT_TRIGGER_KINDS[number];
  * 앱 이벤트 줄의 구독. `pending` 은 앱에 `events/subscribe` 를 보내는 중이라 확인 요청(challenge)에만 답하고, `active` 여야 이벤트가 그 줄을 실행한다.
  * 구독하지 않은 줄은 칸이 없다.
  *
- * ⚠ DB 의 짝: `20261118003000_app_event_trigger.sql` 의 `project_trigger.subscription` 검사.
+ * ⚠ DB 의 짝: `20261119003000_app_event_trigger.sql` 의 `project_trigger.subscription` 검사.
  */
 export const TRIGGER_SUBSCRIPTIONS = ["pending", "active"] as const;
 

@@ -36,8 +36,8 @@ import type { AgentTabView } from "../_lib/loadTabs";
  * 에이전트 상세. Console 을 따른다: 이동 줄(에이전트 / 이름), 머리(이름 · 설명 · 번호 · 마지막 업데이트 · 만든 사람),
  * 「세션 시작」과 「…」, 그리고 탭(구성 · 세션 · 배포된 에이전트 · 관찰 가능성).
  *
- * ⚠ 「세션 시작」은 배포된 에이전트를 선택해 그 배포된 에이전트의 새 세션을 연다. 배포된 에이전트가 없으면 배포된 에이전트 탭으로 보낸다(세션은 배포된 에이전트의 홈과 메모리에서 실행된다).
- * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
+ * ⚠ 「세션 시작」은 배포를 선택해 그 배포의 새 세션을 연다. 배포가 없으면 배포 탭으로 보낸다(세션은 배포의 홈과 메모리에서 실행된다).
+ * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 다른 사람이 만든 프로젝트가 쓰는 에이전트(`editable` 이 거짓)에는 세우지 않는다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
  * ⚠ 저장 · 복제 · 보관의 결과는 토스트로 알린다.
  * ⚠ 세션 탭은 기간 · 버전 · 배포된 에이전트 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 DB 에서 접은 수치를 보인다(`AgentObservability`).
  */
@@ -116,8 +116,8 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(JSON.stringify(agent.config, null, 2)).catch(() => undefined)}>원본 복사</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => void createAgentAction({ ...agent.config, name: `${agent.config.name} 사본` }).then((created) => (created.ok ? router.push(paths.agent(created.value.id)) : toast.add({ title: "복제하지 못했어요", description: created.error, type: "error" })))}>복제</DropdownMenuItem>
-                            {archived ? null : <DropdownMenuSeparator />}
-                            {archived ? null : <DropdownMenuItem variant="destructive" onClick={() => setConfirmArchive(true)}>보관</DropdownMenuItem>}
+                            {archived || detail.editable === false ? null : <DropdownMenuSeparator />}
+                            {archived || detail.editable === false ? null : <DropdownMenuItem variant="destructive" onClick={() => setConfirmArchive(true)}>보관</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </>
