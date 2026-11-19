@@ -22,7 +22,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * 프로젝트 채널의 「함께하는 이」. 채널 머리의 사람 수를 누르면 선다. 함께하는 팀(연 팀이 맨 앞) · 코디네이터 · 따로 초대한 이.
  *
  * ⚠ 코디네이터는 함께하는 팀의 에이전트와 초대한 에이전트 가운데서 선택한다(`candidates`). 사람은 선택하지 못하고, 비우지도 못한다.
- *    팀 밖의 에이전트를 맡기려면 먼저 초대한다.
+ *    팀 밖의 에이전트를 맡기려면 먼저 초대한다. 바꾸는 사람은 프로젝트를 만든 사람이고, 다른 조직원에게는 선택 칸이 잠긴다(`editable`, 2026-11-18).
  * ⚠ 「초대하기」는 이미 배포된 에이전트를 선택하거나 「새 에이전트 배포하기」로 그 자리에서 배포해 바로 초대한다(2026-11-11).
  * ⚠ 초대한 이는 이 프로젝트의 공간을 읽고 쓴다. 팀은 여기서 더하거나 빼지 않는다(그 연산이 아직 없다).
  */
@@ -83,6 +83,7 @@ export function ProjectPeopleDialog({ projectId, staffing, deployments, open, on
                         <NativeSelect
                             aria-label="코디네이터"
                             className="w-full"
+                            disabled={!staffing.editable}
                             value={current}
                             onChange={(event) =>
                             {

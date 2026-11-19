@@ -7,8 +7,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ENTRY_EXPANDED_LIMIT, installOwnVersion, myBundles, skillPlugins, TOTAL_EXPANDED_LIMIT, unzipBundle, uploadBundle, ZIP_LIMIT } from "./app-bundles";
 import { getApp, uninstallApp } from "./apps";
-import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig } from "./config";
+import { ensureTenant, kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig } from "./config";
 import { savePublisherProfile } from "./connectors";
+import { myInstallation } from "./installations";
 
 /**
  * 앱 패키지와 버전(7c-2). ZIP 은 이 테스트가 짓는다.
@@ -24,6 +25,9 @@ const developer = async (): Promise<KernelConfig> =>
 {
     const config = person("개발자");
 
+    // ⚠ 앱은 그 조직의 사람만 추가한다(2026-11-18)
+    await ensureTenant(config);
+    await config.store.ensureMember(config.tenantId, { userId: config.principal.kind === "person" ? config.principal.userId : "", role: "owner", name: "개발자" });
     await savePublisherProfile({ displayName: "개발자" }, config);
 
     return config;
@@ -139,7 +143,7 @@ describe("써 보는 버전과 스킬", () =>
         }
 
         expect(await installOwnVersion(uploaded.version.id, undefined, config)).toEqual({ ok: true, appId });
-        expect((await config.store.getAppInstallation(config.tenantId, appId))?.source).toEqual({ kind: "version", bundleId: uploaded.bundle.id, versionId: uploaded.version.id });
+        expect((await myInstallation(appId, config))?.source).toEqual({ kind: "version", bundleId: uploaded.bundle.id, versionId: uploaded.version.id });
 
         const app = await getApp(appId, config);
         const { plugins, names } = app === undefined ? { plugins: [], names: [] } : await skillPlugins([app], config);

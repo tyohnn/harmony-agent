@@ -28,14 +28,12 @@ describe("앱 매니페스트", () =>
         expect(decodeManifest({ ...sample, oauth: { clientSecret: "x" } }).ok).toBe(false);
     });
 
-    it("에이전트의 계정을 받는 앱은 등록을 허락하는 범위와 에이전트의 권한을 정하는 화면의 주소를 적고, 그 주소는 http 나 https 여야 한다", () =>
+    it("에이전트 계정의 칸(agents)은 2026-11-18 에 걷었다. 그 칸을 적은 매니페스트도 읽고 그 칸은 버린다", () =>
     {
         const result = decodeManifest({ ...sample, agents: { scope: "agents.write", manageUrl: "http://127.0.0.1:3820/secure/agents" } });
 
-        expect(result.ok ? result.manifest.agents : undefined).toEqual({ scope: "agents.write", manageUrl: "http://127.0.0.1:3820/secure/agents" });
-        expect(decodeManifest({ ...sample, agents: { scope: "agents.write" } }).ok).toBe(true);
-        expect(decodeManifest({ ...sample, agents: { scope: "agents.write", manageUrl: "javascript:alert(1)" } })).toEqual({ ok: false, reason: "에이전트 권한 화면의 주소는 http 나 https 로 시작해야 해요." });
-        expect(decodeManifest({ ...sample, agents: {} }).ok).toBe(false);
+        expect(result.ok).toBe(true);
+        expect(result.ok && "agents" in result.manifest).toBe(false);
     });
 
     it("웹훅이 없어도 앱이 선다. 화면과 도구만 쓰는 앱이다", () =>
@@ -57,6 +55,14 @@ describe("앱 매니페스트", () =>
         expect(decodeManifest({ ...sample, id: "a" }).ok).toBe(false);
         expect(["search-console", "cms"].every(validAppId)).toBe(true);
         expect(["Sample_Todo", "a", "double--dash", "9lives"].some(validAppId)).toBe(false);
+    });
+
+    it("창의 /apps 아래에 따로 선 주소 이름(mine · open · review)은 앱 번호로 받지 않는다 — 앱의 상세가 /apps/<앱 번호> 라서 그 이름의 앱은 상세를 열 수 없다", () =>
+    {
+        expect(["mine", "open", "review"].some(validAppId)).toBe(false);
+        expect(["connectors", "skills", "installed"].every(validAppId)).toBe(true);
+        expect(decodeManifest({ ...sample, id: "mine" })).toEqual({ ok: false, reason: "「mine」은 앱 화면의 주소에 쓰는 이름이라 앱 번호로 쓸 수 없어요. 다른 번호를 적어 주세요." });
+        expect(["my-mine", "reviewer"].every(validAppId)).toBe(true);
     });
 
     it("서버와 웹훅의 주소는 http 나 https 여야 한다", () =>

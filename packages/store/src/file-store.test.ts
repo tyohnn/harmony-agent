@@ -126,12 +126,13 @@ describe("파일 DB", () =>
         expect((await store.memoryVersions(tenantId, storeId, "MEMORY.md", "org")).map((version) => version.id)).toEqual(["v1"]);
     });
 
-    it("자격 증명에 주인을 싣기 전에 쓴 DB 를 열면 앱의 줄은 조직 공개 줄로 읽히고, 사람의 줄을 더해도 그 줄은 그대로다", async () =>
+    it("앱과 연결이 사람마다가 되기 전(2026-11-18)에 쓴 DB 를 열면 조직의 설치 줄과 사람 밖의 금고 줄은 걷히고, 조직 앱의 등록 줄과 사람의 줄은 남는다", async () =>
     {
-        const dir = mkdtempSync(join(scratch, "before-holder-"));
+        const dir = mkdtempSync(join(scratch, "person-only-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
         const at = "2026-11-05T00:00:00.000Z";
-        const old = { tenantId, appId: "sample-todo", status: "connected", sealed: "v1.old", createdAt: at, updatedAt: at };
+        const row = { tenantId, appId: "sample-todo", status: "connected", sealed: "v1.old", createdAt: at, updatedAt: at };
+        const install = (id: string, source?: Record<string, unknown>): Record<string, unknown> => ({ tenantId, manifest: { id, name: id, permissions: [] }, installedAt: at, updatedAt: at, ...(source === undefined ? {} : { source }) });
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({
             tenants: { [tenantId]: { id: tenantId, name: "가" } },
@@ -140,29 +141,35 @@ describe("파일 DB", () =>
             versions: {},
             instances: {},
             memoryStores: {},
-            appCredentials: { [`${tenantId}/sample-todo`]: old },
+            appInstallations: { [`${tenantId}/sample-todo`]: install("sample-todo"), [`${tenantId}/brand`]: install("brand", { kind: "org", createdBy: "u1" }) },
+            appCredentials: {
+                [`${tenantId}/sample-todo`]: row,
+                [`${tenantId}/sample-todo/team:t1`]: { ...row, holder: "team:t1" },
+                [`${tenantId}/sample-todo/person:u1`]: { ...row, holder: "person:u1", sealed: "v1.person" },
+            },
         }));
 
         const store = fileStore(dir);
 
-        expect(await store.getAppCredential(tenantId, "sample-todo", "org")).toEqual({ ...old, holder: "org" });
+        expect((await store.listAppCredentials(tenantId)).map((each) => [each.holder, each.sealed])).toEqual([["person:u1", "v1.person"]]);
+        expect((await store.listOrgApps(tenantId)).map((each) => each.manifest.id)).toEqual(["brand"]);
 
-        await store.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.person", now: at });
+        await store.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u2", status: "connected", sealed: "v1.u2", now: at });
 
-        expect((await fileStore(dir).listAppCredentials(tenantId)).map((row) => [row.holder, row.sealed])).toEqual([["org", "v1.old"], ["person:u1", "v1.person"]]);
+        expect((await fileStore(dir).listAppCredentials(tenantId)).map((each) => each.holder)).toEqual(["person:u1", "person:u2"]);
     });
 
     it("범위를 다시 정하기 전에 「다시 연결(scope)」로 적힌 자격 증명은 연결됨과 받은 범위와의 차이(모자란 범위)로 읽힌다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "scope-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ad";
-        const old = { tenantId, appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" };
+        const old = { tenantId, appId: "sample-todo", holder: "person:u1", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" };
 
-        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {}, appCredentials: { [`${tenantId}/sample-todo`]: old } }));
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {}, appCredentials: { [`${tenantId}/sample-todo/person:u1`]: old } }));
 
-        const read = await fileStore(dir).getAppCredential(tenantId, "sample-todo", "org");
+        const read = await fileStore(dir).getAppCredential(tenantId, "sample-todo", "person:u1");
 
-        expect(read).toEqual({ tenantId, appId: "sample-todo", holder: "org", status: "connected", scope: "cards.read", missingScope: "cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" });
+        expect(read).toEqual({ tenantId, appId: "sample-todo", holder: "person:u1", status: "connected", scope: "cards.read", missingScope: "cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" });
     });
 
     it("11단계 전에 쓴 DB 를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
@@ -194,6 +201,51 @@ describe("파일 DB", () =>
 
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
+    });
+
+    it("API 키를 걷기 전(2026-11-18)에 쓴 DB 의 커넥터는 로그인으로 읽힌다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "connector-auth-"));
+        const row = (id: string, auth: unknown): Record<string, unknown> => ({
+            id, slug: id.slice("conn_".length), name: id, url: `https://${id.slice("conn_".length)}.example.com/mcp`, owner: { kind: "platform" }, auth, status: "verified",
+            createdAt: "2026-11-05T00:01:00.000Z", updatedAt: "2026-11-05T00:01:00.000Z",
+        });
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {},
+            connectors: {
+                conn_keyonly: row("conn_keyonly", { type: "api_key" }),
+                conn_both: row("conn_both", { type: "oauth", clientId: "Iv1.abc", apiKey: true }),
+                conn_open: row("conn_open", { type: "none" }),
+            },
+        }));
+
+        const store = fileStore(dir);
+
+        expect((await store.getConnector("conn_keyonly"))?.auth).toEqual({ type: "oauth" });
+        expect((await store.getConnector("conn_both"))?.auth).toEqual({ type: "oauth", clientId: "Iv1.abc" });
+        expect((await store.getConnector("conn_open"))?.auth).toEqual({ type: "none" });
+    });
+
+    it("API 키를 걷기 전(2026-11-18)에 쓴 DB 의 금고에서 옛 API 키를 봉인한 줄(token)은 열 때 걷히고, 다음 쓰기에서 파일에서도 사라진다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "retired-keys-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ae";
+        const at = "2026-11-05T00:00:00.000Z";
+        const line = (appId: string, kind?: string): Record<string, unknown> => ({ tenantId, appId, holder: "person:u1", ...(kind === undefined ? {} : { kind }), status: "connected", sealed: `v1.${appId}`, createdAt: at, updatedAt: at });
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: { [tenantId]: { id: tenantId, name: "가" } }, sessions: {}, agents: {}, versions: {}, instances: {}, memoryStores: {},
+            appCredentials: { [`${tenantId}/linear/person:u1`]: line("linear", "token"), [`${tenantId}/notion/person:u1`]: line("notion") },
+        }));
+
+        const store = fileStore(dir);
+
+        expect((await store.listAppCredentials(tenantId)).map((row) => row.appId)).toEqual(["notion"]);
+
+        await store.saveAppCredential(tenantId, { appId: "cards", holder: "person:u1", status: "connected", sealed: "v1.cards", now: at });
+
+        expect(readFileSync(join(dir, "ledger.json"), "utf8")).not.toContain("v1.linear");
     });
 
     it("8단계 전에 쓴 DB 의 배포된 에이전트는 활성이고, 걷은 칸(hookTarget)은 읽지 않는다", async () =>

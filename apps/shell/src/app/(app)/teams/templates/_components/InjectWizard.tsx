@@ -182,7 +182,7 @@ function InjectSteps({ detail, context }: { readonly detail: TemplateDetail; rea
         <div className="flex h-full min-h-0 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8">
-                    <FormCrumbs crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }, { label: detail.template.content.name, href: paths.template(id) }, "넣기"]} />
+                    <FormCrumbs crumbs={[{ label: "사용자 지정", href: paths.github() }, { label: "템플릿", href: paths.templates() }, { label: detail.template.content.name, href: paths.template(id) }, "넣기"]} />
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">템플릿 넣기</h1>
                     <Stepper
                         steps={WIZARD_STEPS.map((item) => ({ id: item.key, label: item.label }))}

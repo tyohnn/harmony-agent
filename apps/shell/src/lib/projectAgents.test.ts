@@ -25,6 +25,7 @@ describe("프로젝트의 에이전트", () =>
             { type: "instance" as const, instanceId: "d-1", name: "리서처" },
         ],
         candidates: [],
+        editable: true,
     };
     const choices = [choice("d-h", "하모니", { harmony: true }), choice("d-1", "리서처"), choice("d-2", "카피라이터"), choice("d-3", "옛 에이전트", { status: "archived" }), choice("d-4", "쉬는 에이전트", { status: "paused" })];
     const agents = projectAgents(staffing, choices);

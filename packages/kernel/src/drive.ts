@@ -75,9 +75,9 @@ export type DriveWrite =
     | { readonly kind: "invalid"; readonly reason?: string }
     /**
      * 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽). `index` 면 팀 · 프로젝트의 `memory/MEMORY.md` 를
-     * 그 채널의 코디네이터가 아닌 에이전트가 고치려 했다(2026-11-06)
+     * 그 채널의 코디네이터가 아닌 에이전트가 고치려 했다(2026-11-06). `viewOnly` 면 다른 사람이 만든 프로젝트의 공간이라 사람은 읽기만 한다(2026-11-18)
      */
-    | { readonly kind: "denied"; readonly wider?: true; readonly index?: true };
+    | { readonly kind: "denied"; readonly wider?: true; readonly index?: true; readonly viewOnly?: true };
 
 /** 호출한 이가 읽을 수 있는 공간 하나. 공용 공간의 이름은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
 export interface SpaceSummary
@@ -315,7 +315,8 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
 
     if (!(change.content === null ? granted.owned : granted.writable))
     {
-        return { kind: "denied" };
+        // ⚠ 프로젝트 공간에는 만든 사람만 쓴다(2026-11-18, 도메인의 `canWrite`). 창구가 그 이유로 「보기만」을 답하게 표시한다
+        return scope.kind === "project" && granted.caller.actor.type === "user" ? { kind: "denied", viewOnly: true } : { kind: "denied" };
     }
 
     // ⚠ 팀 · 프로젝트의 핵심 메모리는 그 채널의 코디네이터만 고친다. 메모리 도구와 drive.write 가 함께 지난다. 사람은 드라이브 화면에서 고친다

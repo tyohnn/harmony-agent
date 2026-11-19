@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canEditPurpose, canSeeChannel, planProject, projectOwner, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
@@ -39,19 +39,21 @@ export const listProjects = async (config: KernelConfig): Promise<ReadonlyArray<
 /** 프로젝트 하나. 없거나 호출하는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재) */
 export const getProject = async (id: string, config: KernelConfig): Promise<Project | undefined> => (await listProjects(config)).find((project) => project.id === id);
 
-/** 연 사람이 참여한 이가 아니면 초대해 구성원으로 세운다. 사람 없이 열었으면 그대로다 */
 /**
- * 프로젝트를 연 사람을 사람으로 초대해 주인으로 세운다(2026-11-17, 도메인의 `projectOwner`). 연 팀의 팀원이어도 초대한다. 주인이 있는 프로젝트는
- * 주인 한 명만 보고, 팀원이라는 것만으로는 프로젝트에 들지 않는다. 사람 없이 연 프로젝트(시스템)는 주인이 없다.
+ * 연 사람이 참여한 이가 아니면 초대해 구성원으로 세운다. 사람 없이 열었으면 그대로다. 프로젝트를 다루는 사람은 만든 사람(`createdBy`) 하나이고
+ * 다른 조직원은 보기만 한다(2026-11-18, `canControlProject`).
  */
-const withOpener = async (project: Project, opener: string | undefined, config: KernelConfig, now: Date): Promise<Project> =>
+const withOpener = async (project: Project, config: KernelConfig, now: Date): Promise<Project> =>
 {
-    if (opener === undefined || projectOwner(project) !== undefined)
+    const person = personOf(config);
+    const opener: Actor | undefined = person === undefined ? undefined : { type: "user", userId: person.userId };
+
+    if (opener === undefined || isParticipant(project, await config.store.listTeams(config.tenantId), opener))
     {
         return project;
     }
 
-    return (await config.store.inviteToProject(config.tenantId, project.id, { type: "user", userId: opener }, now.toISOString())) ?? project;
+    return (await config.store.inviteToProject(config.tenantId, project.id, opener, now.toISOString())) ?? project;
 };
 
 export interface ProjectOpening extends ProjectSpec
@@ -61,15 +63,15 @@ export interface ProjectOpening extends ProjectSpec
     readonly visibility?: ChannelVisibility;
     /** 프로젝트 채널의 목적(200자). 비우거나 주지 않으면 빈 목적이다 */
     readonly purpose?: string;
-    /** 프로젝트의 주인이 될 사람. 주지 않으면 호출한 사람이다(템플릿으로 열 때는 넣는 사람) */
-    readonly opener?: string;
 }
 
 export type OpenedProject =
     | { readonly kind: "opened"; readonly project: Project }
     /** 없는 팀이 섞였거나, 선택한 코디네이터가 맡을 수 없거나(사람 · 팀 밖의 에이전트), 연 팀에 팀장이 없다 */
     | Exclude<ProjectPlan, { readonly kind: "planned" }>
-    | { readonly kind: "long_purpose"; readonly limit: number };
+    | { readonly kind: "long_purpose"; readonly limit: number }
+    /** 사람 없이 열려 했다. 프로젝트는 만든 사람 없이 만들지 않는다(2026-11-18) */
+    | { readonly kind: "no_maker" };
 
 /**
  * 팀과 함께 프로젝트를 연다. 연 팀은 참여한 팀의 맨 앞에 서고, 프로젝트 공간이 조직 드라이브 바로 아래에 함께 선다.
@@ -82,6 +84,14 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
     if (purpose.kind === "too_long")
     {
         return { kind: "long_purpose", limit: purpose.limit };
+    }
+
+    // ⚠ 만든 사람이 그 프로젝트를 다루는 하나뿐인 사람이고 턴의 실행 주체다(2026-11-18, `canControlProject` · `runnerOf`). 사람 없이 여는 길은 없다
+    const maker = personOf(config);
+
+    if (maker === undefined)
+    {
+        return { kind: "no_maker" };
     }
 
     await ensureTenant(config);
@@ -97,10 +107,13 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return plan;
     }
 
+    // ⚠ 코디네이터는 하모니라 모든 사람의 프로젝트를 맡는다. 그래서 `coordinatesOthersProject`(배포 하나는 한 사람의 프로젝트들만)를 걸지 않는다.
+    //    하모니의 자리 없는 턴은 맡은 프로젝트가 여럿이라 프로젝트 없는 턴이다(`runner.ts` 의 `projectOfDeployment`)
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
         name: spec.name.trim(),
         createdAt: now.toISOString(),
+        createdBy: maker.userId,
         pinned: true,
         teamIds: plan.teamIds,
         ...(plan.originTeamId === undefined ? {} : { originTeamId: plan.originTeamId }),
@@ -117,7 +130,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
     await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: project.id }, createdAt: now.toISOString() });
 
-    return { kind: "opened", project: await withOpener(project, spec.opener ?? personOf(config)?.userId, config, now) };
+    return { kind: "opened", project: await withOpener(project, config, now) };
 };
 
 /**
@@ -126,7 +139,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
  */
 export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | undefined> =>
 {
-    // ⚠ 프로젝트의 사람은 연 사람 한 명이다(2026-11-17). 사람을 들이는 길은 없고, 에이전트만 더한다
+    // ⚠ 프로젝트를 다루는 사람은 만든 사람 한 명이다(2026-11-17 · 2026-11-18). 사람을 들이는 길은 없고, 에이전트만 더한다
     if (invitee.type === "user")
     {
         return "person";
