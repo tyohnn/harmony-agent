@@ -80,7 +80,9 @@ export const postgresTenantLog = ({ rows }: Database): TenantLogStore => ({
 
         return { events: events.flatMap(toEvent), head: Math.max(head, through), reset: false, through };
     },
-    pruneTenantEvents: async (before) => (await rows<{ seq: string }>("delete from os.tenant_event where at < $1 returning seq", [before])).length,
+    // ⚠ 지운 줄을 돌려받지 않고 DB 에서 센다. 7일 치를 처음 지울 때 줄이 많아도 서버로 실어 오지 않는다
+    pruneTenantEvents: async (before) =>
+        Number((await rows<{ removed: string }>("with removed as (delete from os.tenant_event where at < $1 returning 1) select count(*) as removed from removed", [before]))[0]?.removed ?? 0),
     readLogCursor: async (consumer, tenantId) =>
     {
         if (!UUID.test(tenantId))
