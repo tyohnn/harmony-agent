@@ -21,7 +21,7 @@ import { runDeployment, tick } from "./wake";
 /**
  * 사람이 없는 턴이 되는 길(2026-11-19, 사람의 결정). 그 턴을 시작한 말에 말한 사람이 없으면 사람이 없는 턴이다(도메인의 `unattendedTurn`).
  * 길마다 실제로 말을 보내고, 그 턴을 연 `user.said` 를 판정한다. 실물 턴은 같은 말(`saidOf` 와 같은 칸)로 배포된 에이전트 · 조직의 「늘 묻기」를
- * 허용으로 싣는다(`turn-real.ts`, 그 효과는 `permission-rules.test.ts` 가 잰다). 턴은 재생으로 실행한다.
+ * 허용으로 싣는다(`turn-real.ts`, 그 효과는 `unattended-tools.test.ts` 가 잰다). 턴은 재생으로 실행한다.
  *
  * 마케팅팀: 팀장(코디네이터) · 카피. 아침 정리: 초기 메시지가 있는 배포된 에이전트.
  */
