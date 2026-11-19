@@ -151,7 +151,10 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
 
         await store.ensureTenant({ id: tenant, name: "설치한 조직" });
         expect(await store.countListingInstalls(listing.id)).toBe(0);
-        await store.saveAppInstallation(tenant, { manifest: { id: appId, name: "할 일 카드", server: { url: "https://todo.example.com/mcp" }, permissions: [] }, source: { kind: "listing", listingId: listing.id, versionId: v2 }, now: "2026-11-05T03:00:00.000Z" });
+
+        const member = (await store.ensureMember(tenant, { userId: fresh(), role: "owner", name: "지수" })).userId;
+
+        await store.saveAppInstallation(tenant, member, { manifest: { id: appId, name: "할 일 카드", server: { url: "https://todo.example.com/mcp" }, permissions: [] }, source: { kind: "listing", listingId: listing.id, versionId: v2 }, now: "2026-11-05T03:00:00.000Z" });
         expect(await store.countListingInstalls(listing.id)).toBe(1);
     });
 
@@ -196,25 +199,29 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.deleteVersion(draft)).toBe(false);
     });
 
-    it("버전을 써 보기로 설치한 조직과 앱 번호를 조직을 가리지 않고 찾는다. 스토어의 목록으로 설치한 것은 들지 않는다", async () =>
+    it("버전을 써 보기로 추가한 조직 · 사람과 앱 번호를 조직을 가리지 않고 찾는다. 스토어의 목록으로 설치한 것은 들지 않는다", async () =>
     {
         const { store, bundleId, appId } = await ready(make);
         const versionId = (await store.addVersion(version(bundleId, appId, "t1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
         const [first, second, third] = [fresh(), fresh(), fresh()];
         const manifest = { id: appId, name: "할 일 카드", server: { url: "https://todo.example.com/mcp" }, permissions: [] };
 
+        const people: Array<string> = [];
+
         for (const tenant of [first, second, third])
         {
             await store.ensureTenant({ id: tenant, name: "조직" });
+            people.push((await store.ensureMember(tenant, { userId: fresh(), role: "owner", name: "지수" })).userId);
         }
 
-        await store.saveAppInstallation(first, { manifest, source: { kind: "version", bundleId, versionId }, now: "2026-11-05T02:00:00.000Z" });
-        await store.saveAppInstallation(second, { manifest, source: { kind: "version", bundleId, versionId }, now: "2026-11-05T02:00:00.000Z" });
-        await store.saveAppInstallation(third, { manifest, source: { kind: "listing", listingId: fresh(), versionId }, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppInstallation(first, people[0] ?? "", { manifest, source: { kind: "version", bundleId, versionId }, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppInstallation(second, people[1] ?? "", { manifest, source: { kind: "version", bundleId, versionId }, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppInstallation(third, people[2] ?? "", { manifest, source: { kind: "listing", listingId: fresh(), versionId }, now: "2026-11-05T02:00:00.000Z" });
 
         const found = await store.listVersionInstallations(versionId);
 
         expect(found.map((row) => row.tenantId).sort()).toEqual([first, second].sort());
+        expect(found.map((row) => row.userId).sort()).toEqual([people[0], people[1]].sort());
         expect(found.every((row) => row.appId === appId)).toBe(true);
         expect(await store.listVersionInstallations(fresh())).toEqual([]);
     });

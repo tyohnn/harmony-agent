@@ -2,6 +2,8 @@ import type { ChannelVisibility, Project, Store } from "@os-playground/agents";
 
 import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type Database } from "./postgres-db";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Postgres DB 의 프로젝트와 코디네이터에게 한 말(`os.project` · `os.project_message`), 그리고 참여한 팀(`os.project_team`) ·
  * 따로 초대한 이(`os.project_invitee`) · 연 팀 · 코디네이터(10단계).
@@ -19,6 +21,7 @@ interface ProjectRow
     visibility: ChannelVisibility;
     purpose: string | null;
     created_at: Date;
+    created_by: string;
     origin_team_id: string | null;
     coordinator_instance_id: string;
     team_ids: Array<string>;
@@ -27,7 +30,7 @@ interface ProjectRow
 }
 
 const PROJECT_QUERY = `
-    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.created_at, p.origin_team_id, p.coordinator_instance_id,
+    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.created_at, p.created_by, p.origin_team_id, p.coordinator_instance_id,
            coalesce((select json_agg(t.team_id order by t.ordinal) from os.project_team t where t.project_id = p.id), '[]') as team_ids,
            coalesce((select json_agg(json_build_object('user_id', i.user_id, 'instance_id', i.instance_id, 'invited_at', i.invited_at) order by i.invited_at)
                      from os.project_invitee i where i.project_id = p.id), '[]') as invitees,
@@ -46,6 +49,7 @@ const toProject = (row: ProjectRow): Project => ({
         name: row.name,
         pinned: row.pinned,
         createdAt: iso(row.created_at),
+        createdBy: row.created_by,
         messages: row.messages.map((message) => ({ text: message.text, threadId: message.thread_id, at: isoText(message.at) })),
         teamIds: row.team_ids,
         invitees: row.invitees.map((invitee) => ({ ...toActor(invitee), invitedAt: isoText(invitee.invited_at) })),
@@ -80,16 +84,18 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
             {
                 const teams = (await client.query<{ count: string }>("select count(*) from os.team where tenant_id = $1 and id = any($2::uuid[])", [tenantId, teamIds])).rows[0];
                 const coordinatorHere = (await client.query(`select 1 where ${INSTANCE_IN_TENANT("$2")}`, [tenantId, project.coordinator.instanceId])).rowCount === 1;
+                // ⚠ 만든 사람은 그 조직의 뺀 적 없는 사람이어야 한다. uuid 꼴이 아니면 묻지 않고 거절한다
+                const makerHere = UUID.test(project.createdBy) && (await client.query("select 1 from os.member where tenant_id = $1 and user_id = $2 and removed_at is null", [tenantId, project.createdBy])).rowCount === 1;
 
-                if (Number(teams?.count ?? 0) !== teamIds.length || !coordinatorHere)
+                if (Number(teams?.count ?? 0) !== teamIds.length || !coordinatorHere || !makerHere)
                 {
                     return false;
                 }
 
                 await client.query(
-                    `insert into os.project (id, tenant_id, name, pinned, created_at, origin_team_id, coordinator_instance_id, visibility, purpose)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-                    [project.id, tenantId, project.name, project.pinned, project.createdAt, project.originTeamId ?? null, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null],
+                    `insert into os.project (id, tenant_id, name, pinned, created_at, origin_team_id, coordinator_instance_id, visibility, purpose, created_by)
+                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                    [project.id, tenantId, project.name, project.pinned, project.createdAt, project.originTeamId ?? null, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy],
                 );
                 await client.query(
                     `insert into os.project_team (project_id, team_id, tenant_id, ordinal, joined_at)

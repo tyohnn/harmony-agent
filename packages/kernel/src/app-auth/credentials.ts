@@ -1,23 +1,20 @@
 import {
-    callChain,
     credentialFits,
     noteShortfall,
-    ORG_HOLDER,
-    personHolder,
     sealContext,
     shortfallAfterGrant,
     type AppCredential,
     type AppManifest,
     type AppTokens,
+    type ConnectionReason,
     type CredentialHolder,
     type ReconnectReason,
 } from "@os-playground/apps";
-import { credentialAllowed } from "@os-playground/agents";
+import { credentialAllowed, runnerHolder } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
-import type { KernelConfig } from "../config";
+import { runnerOfCall, type KernelConfig } from "../config";
 import { seal, unseal, vaultKey } from "../vault";
-import { agentBearer } from "./agent-tokens";
 import { bearerOfLine, type TokenLedger } from "./token-refresh";
 
 /**
@@ -33,12 +30,8 @@ import { bearerOfLine, type TokenLedger } from "./token-refresh";
  *    잠가 서버리스의 함수가 여럿이어도 하나씩이고, 메모리 · 파일 DB 는 프로세스 안에서 잠근다. 잠금을 기다린 쪽은 줄을 다시 읽어, 봉인한
  *    글이 그사이 바뀌었으면(다른 쪽이 갱신했으면) 그 토큰을 쓰고 갱신하지 않는다.
  * ⚠ 잠금을 얻지 못하면(DB 의 기다림 15초를 넘김) 갱신하지 않는다. 끝나지 않은 토큰은 그대로 쓰고, 끝났으면 잠시 쓸 수 없는 것으로 답한다.
- * ⚠ **부름이 실을 줄은 그 대화의 청중이 정한다**(`callHolder`). DM 은 그 사람의 줄, 비공개 채널은 그 채널의 줄이고, 그 줄이 없으면 조직 공개 줄로
- *    간다. 조직 공개 청중은 조직 공개 줄만 싣는다. 사람의 토큰은 채널의 턴에 실리지 않는다
- *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * ⚠ **배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정이 먼저다**(`callChain`, `agents.ts`). 소유자가 앱에 등록한 그 배포의 클라이언트로,
- *    사람 없이 우리 키로 서명한 증서로 토큰을 받는다. DM 에서는 보지 않는다
- *    (`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`).
+ * ⚠ **연결은 사람마다만이다**(2026-11-18, `docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md`). 부름이 싣는 줄은 그 부름의
+ *    실행 주체(`runnerOfCall`)의 줄 하나다. 조직 전체 · 채널 · 에이전트 계정의 줄은 읽지 않고, 실행 주체가 없으면 어느 줄도 싣지 않는다.
  */
 const ClientAuthSchema = Schema.Literals(["none", "client_secret_basic", "client_secret_post"]);
 
@@ -71,50 +64,20 @@ export const openVault = (config: Pick<KernelConfig, "root">): Vault =>
 
 const decodeSecrets = Schema.decodeUnknownOption(Schema.fromJsonString(TokenSecrets));
 
-/** 사람이 붙여 넣은 API 키를 봉인한 글(7c-1, 자격 증명의 종류 `token`). 갱신 · 철회의 끝점이 없다 */
-export const TokenKey = Schema.Struct({ token: Schema.String });
-
-const decodeKey = Schema.decodeUnknownOption(Schema.fromJsonString(TokenKey));
-
-/** 봉인한 API 키를 푼다. 맞는 키가 없거나 모양이 틀리면 `undefined` 다 */
-export const openKey = (keys: ReadonlyArray<Buffer>, sealed: string | undefined, context: string): string | undefined =>
-{
-    const text = sealed === undefined ? undefined : unseal(keys, sealed, context);
-    const decoded = text === undefined ? Option.none() : decodeKey(text);
-
-    return Option.isSome(decoded) ? decoded.value.token : undefined;
-};
-
-/** 이 부름의 주인. 세션 · 배포에 묶인 부름은 설정이 싣고, 아니면 호출한 사람의 줄이다. 사람 없이 실행되는 길은 조직 공개 줄이다 */
-export const callHolder = (config: Pick<KernelConfig, "credentialHolder" | "principal">): CredentialHolder =>
-    config.credentialHolder ?? (config.principal.kind === "person" ? personHolder(config.principal.userId) : ORG_HOLDER);
+/** 이 부름의 줄의 주인. 실행 주체의 사람 줄이고, 실행 주체가 없으면 `undefined` 다 */
+export const callHolder = (config: Pick<KernelConfig, "principal" | "runner">): CredentialHolder | undefined => runnerHolder(runnerOfCall(config));
 
 /** 토큰이 든 줄인가. 흐름만 시작한 줄은 아직 아니다 */
 const holdsTokens = (credential: AppCredential | undefined): credential is AppCredential & { readonly sealed: string } =>
     credential !== undefined && credential.sealed !== undefined && credential.status !== "pending";
 
-/**
- * 이 부름이 쓸 금고의 줄. 배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정, 그다음 주인의 줄, 그다음 조직 공개 줄 가운데 토큰이 든 첫
- * 줄이다(다시 연결해야 해도 그 줄이다). 모두 없으면 `undefined` 다.
- *
- * ⚠ 앞 줄이 「다시 연결」이어도 다음 줄로 넘어가지 않는다. 사람이 연결한 자격이 조용히 조직의 자격으로 바뀌면 왜 결과가 줄었는지 알 수 없다.
- */
+/** 이 부름이 쓸 금고의 줄. 실행 주체의 줄에 토큰이 들었으면 그 줄이고(다시 연결해야 해도 그 줄이다), 아니면 `undefined` 다 */
 export const activeCredential = async (appId: string, config: KernelConfig): Promise<AppCredential | undefined> =>
 {
-    // ⚠ 주인의 줄만 싣는 부름(드라이브의 링크를 사람이 열 때)은 조직 공개 줄로 내려가지 않는다
-    const chain = config.credentialHolderOnly === true ? [callHolder(config)] : callChain(callHolder(config), config.credentialActor);
+    const holder = callHolder(config);
+    const credential = holder === undefined ? undefined : await config.store.getAppCredential(config.tenantId, appId, holder);
 
-    for (const holder of chain)
-    {
-        const credential = await config.store.getAppCredential(config.tenantId, appId, holder);
-
-        if (holdsTokens(credential))
-        {
-            return credential;
-        }
-    }
-
-    return undefined;
+    return holdsTokens(credential) ? credential : undefined;
 };
 
 /** 봉인한 토큰 묶음을 푼다. 꾸러미에 맞는 키가 없거나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
@@ -172,7 +135,7 @@ export type Bearer =
     /** 연결한 적이 없다 */
     | { readonly kind: "absent" }
     /** 사람이 다시 연결해야 한다 */
-    | { readonly kind: "reconnect"; readonly reason: ReconnectReason }
+    | { readonly kind: "reconnect"; readonly reason: ConnectionReason }
     /** 금고의 키가 없거나 인가 서버에 잠시 닿지 않는다 */
     | { readonly kind: "unavailable" };
 
@@ -204,6 +167,7 @@ export interface BearerOptions
 /**
  * 앱 서버에 실을 접근 토큰. 금고에 없으면 `absent`, 다시 연결해야 하면 `reconnect` 다. 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로
  * 적는다.
+
  */
 export const bearerFor = async (app: AppManifest, config: KernelConfig, options: BearerOptions = {}): Promise<Bearer> =>
 {
@@ -219,11 +183,6 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
     if (credential === undefined)
     {
         return { kind: "absent" };
-    }
-
-    if (credential.kind === "agent")
-    {
-        return agentBearer(app, credential, config, { now, marginMs: options.marginMs ?? 60_000, force: options.force === true });
     }
 
     if (!credentialFits(credential, app.server.url))
@@ -248,21 +207,6 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "unavailable" };
     }
 
-    if (credential.kind === "token")
-    {
-        const token = openKey(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens", credential.holder));
-
-        if (token === undefined)
-        {
-            await markReconnect(config, credential, "unreadable", now);
-
-            return { kind: "reconnect", reason: "unreadable" };
-        }
-
-        // ⚠ 키는 끝나는 때가 없고 갱신하지 않는다. 서버가 거절하면(401) 사람이 새 키를 넣는다
-        return { kind: "token", token };
-    }
-
     const secrets = openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens", credential.holder));
 
     if (secrets === undefined)
@@ -281,13 +225,12 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
  *
  * ⚠ **연결 상태와 이유는 그대로 둔다.** 같은 연결의 다른 도구는 계속 호출한다. 범위는 사람이 「권한 더 받기」로 다시 동의해야 늘어서, 여기서 인가 흐름을
  *    열지 않는다(2026-11-06 에 다시 정함).
- * ⚠ 에이전트 계정의 줄에는 적지 않는다. 그 권한은 앱이 제 화면에서 정하고 「권한 더 받기」로 넓어지지 않는다.
  */
 export const noteScopeShortfall = async (app: AppManifest, config: KernelConfig, challenge: { readonly scope?: string; readonly tool?: string }, now: Date = new Date()): Promise<void> =>
 {
     const credential = await activeCredential(app.id, config);
 
-    if (credential === undefined || credential.kind === "agent")
+    if (credential === undefined)
     {
         return;
     }

@@ -103,7 +103,7 @@ export function SaidTurn({ text, attachments, excerpts, relay, person, sessionFi
  * 승인 카드. DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 그 자리의 이름으로 묻고, 다른 사람도 보게 된다는 한 줄을 함께
  * 세운다(2026-11-06).
  */
-export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, onAnswer, waitingFor, widening }: {
+export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, onAnswer, note, widening }: {
     readonly toolName: string;
     readonly input: Readonly<Record<string, unknown>>;
     readonly canAlwaysAllow: boolean;
@@ -112,12 +112,12 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, 
     readonly widening?: Widening;
     readonly pending: boolean;
     readonly onAnswer: (decision: Decision) => void;
-    /** 남이 시작한 턴이면 그 사람의 이름(12b). 단추 대신 기다리는 중으로 선다 */
-    readonly waitingFor?: string;
+    /** 단추 대신 설 한 줄(`approvalNote`). 남이 시작한 턴이면 기다리는 중(12b), 다른 사람이 만든 프로젝트면 보기만 한다(2026-11-18) */
+    readonly note?: string;
 })
 {
     const items = approvalItems(input, { full: true }, widening);
-    const always = canAlwaysAllow && waitingFor === undefined ? alwaysAllowNote(rules) : undefined;
+    const always = canAlwaysAllow && note === undefined ? alwaysAllowNote(rules) : undefined;
 
     return (
         <Card data-slot="approval" {...(widening === undefined ? {} : { "data-widening": widening.place })} className="gap-3 border-warning px-4 py-4">
@@ -149,7 +149,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, 
                     </div>
                 )}
             <div className="flex flex-wrap items-center gap-2">
-                {waitingFor === undefined
+                {note === undefined
                     ? (
                         <>
                             <Button size="sm" disabled={pending} onClick={() => onAnswer("allow")}>허용</Button>
@@ -157,7 +157,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, rules, pending, 
                             <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer("deny")}>거부</Button>
                         </>
                     )
-                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{personName(waitingFor)}의 승인을 기다리고 있어요.</p>}
+                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{note}</p>}
                 <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{toolName}</span>
             </div>
         </Card>
@@ -308,8 +308,9 @@ export function RunningIndicator({ since, activity, turnTokens }: { readonly sin
  *
  * ⚠ 제거 단추는 실물 사진에 없어서 그 줄에 마우스를 올리거나 키보드로 닿을 때만 보인다.
  * ⚠ 「대기 중」은 화면에 보이지 않고 화면 읽기 프로그램에만 읽힌다. 흐린 말풍선이 그 상태를 보인다.
+ * ⚠ 손잡이(`controls`)를 주지 않으면(다른 사람이 만든 프로젝트의 세션, 2026-11-18) 「지금 보내기」와 제거 단추를 세우지 않는다.
  */
-export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: QueuedMessage; readonly onSendNow: () => void; readonly onRemove: () => void })
+export function QueuedTurn({ queued, controls }: { readonly queued: QueuedMessage; readonly controls?: { readonly onSendNow: () => void; readonly onRemove: () => void } })
 {
     return (
         <div data-slot="queued" className="group flex flex-col items-end gap-1">
@@ -319,17 +320,26 @@ export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: Q
             <Bubble variant="default" className="max-w-[80%] opacity-70"><BubbleContent className="whitespace-pre-wrap">{queued.text}</BubbleContent></Bubble>
             <div className="flex items-center gap-1 text-[length:var(--ui-text-xs)]">
                 <span className="sr-only">대기 중</span>
-                <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="대기열에서 제거"
-                    className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
-                    onClick={onRemove}
-                >
-                    <X aria-hidden />
-                </Button>
-                <Button variant="link" size="xs" className="h-auto px-0 text-muted-foreground hover:text-foreground" onClick={onSendNow}>지금 보내기</Button>
+                {controls === undefined ? null : <QueueControls {...controls} />}
             </div>
         </div>
+    );
+}
+
+function QueueControls({ onSendNow, onRemove }: { readonly onSendNow: () => void; readonly onRemove: () => void })
+{
+    return (
+        <>
+            <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="대기열에서 제거"
+                className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                onClick={onRemove}
+            >
+                <X aria-hidden />
+            </Button>
+            <Button variant="link" size="xs" className="h-auto px-0 text-muted-foreground hover:text-foreground" onClick={onSendNow}>지금 보내기</Button>
+        </>
     );
 }

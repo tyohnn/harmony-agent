@@ -9,8 +9,9 @@ import type { Audience } from "./visibility";
  * 드라이브 파일의 공유. 파일은 공간 하나가 소유하고, 다른 공간에 「보기」나 「고치기」로 공유한다
  * (`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
  *
- * 기획팀(비공개)은 민지와 기획봇, 디자인팀(비공개)은 서준과 그림이다. 두 팀이 비공개 프로젝트 「캠페인」을 함께 하고, 하린은 법무봇과 함께
- * 법무팀이고 그 팀이 연 비공개 프로젝트 「다른 일」에만 든다(사람을 초대하면 그 사람이 주인이라 2026-11-17 에 팀원으로 옮겼다). 「공개 마당」은 기획팀이 연 공개 프로젝트다. 코디네이터는 각 프로젝트를 연 팀의 배포다.
+ * 기획팀(비공개)은 민지와 기획봇, 디자인팀(비공개)은 서준과 그림이다. 두 팀이 비공개 프로젝트 「캠페인」을 함께 하고, 하린은 법무봇만 있는
+ * 법무팀이 연 비공개 프로젝트 「다른 일」에만 초대받았다. 「공개 마당」은 기획팀이 연 공개 프로젝트다. 코디네이터는 각 프로젝트를 연 팀의 배포다.
+ * 「캠페인」과 「공개 마당」은 민지가 만들어, 두 프로젝트 공간에 쓰는 사람은 민지 하나다(2026-11-18).
  * 주환은 조직의 소유자다.
  */
 const at = "2026-11-06T00:00:00.000Z";
@@ -36,11 +37,11 @@ const roster: Roster = {
         { userId: "하린", role: "member" },
     ],
     instanceIds: ["기획봇", "그림", "법무봇"],
-    teams: [team("planning", [user("민지"), agent("기획봇")]), team("design", [user("서준"), agent("그림")]), team("legal", [agent("법무봇"), user("하린")])],
+    teams: [team("planning", [user("민지"), agent("기획봇")]), team("design", [user("서준"), agent("그림")]), team("legal", [agent("법무봇")])],
     projects: [
-        { id: "campaign", teamIds: ["planning", "design"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "private" },
-        { id: "other", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [], visibility: "private" },
-        { id: "square", teamIds: ["planning"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "public" },
+        { id: "campaign", createdBy: "민지", teamIds: ["planning", "design"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "private" },
+        { id: "other", createdBy: "u-maker", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
+        { id: "square", createdBy: "민지", teamIds: ["planning"], originTeamId: "planning", coordinator: agent("기획봇"), invitees: [], visibility: "public" },
     ],
 };
 

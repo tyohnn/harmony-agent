@@ -11,19 +11,26 @@ export type AppAccessLedger = Pick<
 /**
  * 메모리 DB 의 앱 접근(9단계): 동의 · 앱이 한 일 · 재실행. Postgres 의 `app_grant` · `app_call` · `app_wake` 와 같은 규칙이다.
  *
- * ⚠ 동의는 조직과 앱 하나에 하나다(`<테넌트>/<앱>` 키). 다시 적으면 처음 동의한 때를 둔다.
+ * ⚠ 동의는 (조직, 사람, 앱)마다 하나다(`<테넌트>/<사람>/<앱>` 키, 2026-11-18). 다시 적으면 처음 동의한 때를 둔다. 그 조직의 사람이 아니면 받지 않는다
+ *    (Postgres 의 `person_app_grant` 외래 키와 같다).
  * ⚠ 앱이 한 일은 덧붙이기만 한다. 최근 것을 앞에 주려고 덧붙인 턴을 거꾸로 읽는다.
  * ⚠ 재실행은 기다리는 것만 끝낼 수 있다. 실행하는 쪽이 둘이어도 먼저 끝낸 쪽만 받는다.
  */
-const grantKey = (tenantId: string, appId: string): string => `${tenantId}/${appId}`;
+const grantKey = (tenantId: string, userId: string, appId: string): string => `${tenantId}/${userId}/${appId}`;
 
 export const memoryAppAccess = (state: LedgerState, save: () => void): AppAccessLedger => ({
     saveAppGrant: async (tenantId, grant) =>
     {
-        const key = grantKey(tenantId, grant.appId);
+        if (state.members[tenantId]?.[grant.userId] === undefined)
+        {
+            return Promise.reject(new Error(`그 조직의 사람이 아니라 동의를 적지 못해요: ${grant.userId}`));
+        }
+
+        const key = grantKey(tenantId, grant.userId, grant.appId);
         const previous = state.appGrants[key];
         const record: AppGrant = {
             tenantId,
+            userId: grant.userId,
             appId: grant.appId,
             permissions: [...grant.permissions],
             shareConversations: grant.shareConversations ?? previous?.shareConversations ?? false,
@@ -36,17 +43,17 @@ export const memoryAppAccess = (state: LedgerState, save: () => void): AppAccess
 
         return structuredClone(record);
     },
-    getAppGrant: async (tenantId, appId) =>
+    getAppGrant: async (tenantId, userId, appId) =>
     {
-        const found = state.appGrants[grantKey(tenantId, appId)];
+        const found = state.appGrants[grantKey(tenantId, userId, appId)];
 
         return found === undefined ? undefined : structuredClone(found);
     },
-    listAppGrants: async (tenantId) =>
-        Object.values(state.appGrants).filter((row) => row.tenantId === tenantId).sort((left, right) => left.appId.localeCompare(right.appId)).map((row) => structuredClone(row)),
-    deleteAppGrant: async (tenantId, appId) =>
+    listAppGrants: async (tenantId, userId) =>
+        Object.values(state.appGrants).filter((row) => row.tenantId === tenantId && row.userId === userId).sort((left, right) => left.appId.localeCompare(right.appId)).map((row) => structuredClone(row)),
+    deleteAppGrant: async (tenantId, userId, appId) =>
     {
-        const key = grantKey(tenantId, appId);
+        const key = grantKey(tenantId, userId, appId);
 
         if (state.appGrants[key] === undefined)
         {

@@ -10,6 +10,7 @@ import { listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller 
 import { verifyGrant } from "./grants";
 import { postToInbox } from "./inbox";
 import { scopeOf, spaceId } from "./system-tools/drive";
+import { withSessionRunner } from "./runner";
 
 /**
  * 앱에게 더 주는 서버 API(9단계). 앱이 7단계의 키(앱 하나 · 세션 하나의 토큰)로 호출하고, 서버가 호출할 때마다 판정한다.
@@ -68,8 +69,10 @@ export const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조�
  * 앱의 부름 하나. 앱 · 키 · 세션 · 동의를 차례로 판정하고, 지나면 `work` 를 호출한 뒤, 결과를 앱이 한 일로 남긴다.
  * `detail` 은 기록에 남길 자리(경로 · 공간)이고 내용은 싣지 않는다.
  */
-const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<string, string>>, work: (granted: Granted) => Promise<AppApiResult>, config: KernelConfig, now: Date): Promise<AppApiResult> =>
+const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<string, string>>, work: (granted: Granted) => Promise<AppApiResult>, outer: KernelConfig, now: Date): Promise<AppApiResult> =>
 {
+    // ⚠ 앱은 그 세션의 실행 주체가 추가한 것이어야 한다(2026-11-18). 키를 받은 턴의 실행 주체로 읽는다
+    const config = await withSessionRunner(caller.sessionId, outer);
     const app = await getApp(caller.appId, config);
 
     if (app === undefined)

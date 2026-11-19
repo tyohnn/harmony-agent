@@ -69,7 +69,7 @@ export const marketplaceContract = (ready: () => Promise<Store>): void =>
 
         await store.savePublisher({ id: publisherId, userId: fresh(), displayName: "개발자", now: "2026-11-05T00:00:00.000Z" });
 
-        const given = connector({ owner: { kind: "publisher", publisherId }, url: `https://${tag()}.example.com/mcp/{org}`, variables: [{ name: "org", label: "조직", required: true }], auth: { type: "oauth", clientId: "c1", apiKey: true }, category: "개발", docsUrl: "https://docs.example.com", logo: "/connector-logos/github.svg" });
+        const given = connector({ owner: { kind: "publisher", publisherId }, url: `https://${tag()}.example.com/mcp/{org}`, variables: [{ name: "org", label: "조직", required: true }], auth: { type: "oauth", clientId: "c1" }, category: "개발", docsUrl: "https://docs.example.com", logo: "/connector-logos/github.svg" });
         const saved = await store.saveConnector(given);
         const { now: _now, ...fields } = given;
         const expected: Connector = { ...fields, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" };

@@ -1,6 +1,7 @@
 import type { AppListing, AppLogo, AppVersion, LogoType } from "@os-playground/apps";
 
 import type { KernelConfig } from "./config";
+import { myInstallations } from "./installations";
 
 /**
  * 앱의 로고가 어디 있는지. 커널은 주소를 짓지 않고 자리(`AppLogo`)만 넘기며, 창이 주소로 바꾼다.
@@ -24,7 +25,7 @@ export const listingLogo = async (listing: AppListing, version: AppVersion, conf
 /** 설치한 앱마다의 로고(앱 번호 → 자리) */
 export const appLogos = async (config: KernelConfig): Promise<Readonly<Record<string, AppLogo>>> =>
 {
-    const rows = await config.store.listAppInstallations(config.tenantId);
+    const rows = await myInstallations(config);
     const pairs = await Promise.all(rows.map(async (row): Promise<ReadonlyArray<readonly [string, AppLogo]>> =>
     {
         const source = row.source;

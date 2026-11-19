@@ -63,12 +63,6 @@ export const AppManifest = Schema.Struct({
      */
     oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String })),
     /**
-     * 에이전트의 계정을 받는다(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 적으면 조직 소유자가 「내 연결」로 맺은
-     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 키로 서명한
-     * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(창이 링크로 건다).
-     */
-    agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),
-    /**
      * 열 수 있는 링크(2026-11-06). 드라이브의 링크 주소가 패턴에 맞으면 그 도구를 `{ url }` 로 호출해 화면을 세운다. 패턴의 문법은 `link.ts` 이고,
      * 여는 일은 사람이 `drive.open` 에 동의해야 한다.
      */
@@ -77,14 +71,33 @@ export const AppManifest = Schema.Struct({
 
 export type AppManifest = typeof AppManifest.Type;
 
+/**
+ * 설치 표에 두는 매니페스트(2026-11-16). 서버가 없어도 된다. 조직 앱(`@os-playground/agents` 의 `org-app.ts`)은 커넥터를 잇기 전에는 MCP 서버가 없다.
+ *
+ * ⚠ **MCP 의 길(연결 · 금고 · 도구 · 화면)은 `AppManifest` 만 받는다.** 설치한 줄을 읽을 때 `decodeManifest` 를 지나야 `AppManifest` 가 되고,
+ *    서버가 없는 줄은 그 길에 서지 않는다. 붙여 넣은 매니페스트와 스토어의 버전도 늘 서버가 있어야 한다.
+ */
+export const StoredManifest = Schema.Struct({ ...AppManifest.fields, server: Schema.optionalKey(AppManifest.fields.server) });
+
+export type StoredManifest = typeof StoredManifest.Type;
+
 export type ManifestResult =
     | { readonly ok: true; readonly manifest: AppManifest }
     | { readonly ok: false; readonly reason: string };
 
 const ID = /^[a-z][a-z0-9-]{1,39}$/;
 
-/** 앱 번호로 쓸 수 있는가. 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 쓰며 하이픈을 겹쳐 쓰지 않는다. 팀 템플릿의 필요한 앱도 이 규칙을 따른다 */
-export const validAppId = (id: string): boolean => ID.test(id) && !id.includes("--");
+/**
+ * 앱 번호로 쓰지 못하는 이름(2026-11-17). 창의 `/apps/<이름>` 에 따로 선 주소들이다. 스토어 앱의 상세가 `/apps/<앱 번호>` 라서
+ * 이 이름의 앱이 게시되면 그 상세를 열 수 없다.
+ *
+ * ⚠ 창(`apps/shell/src/app/(app)/apps/`)에 정적 경로를 더하거나 빼면 이 목록도 맞춘다. 창의 `reservedAppIds.test.ts` 가 폴더와 같은지 견준다.
+ * ⚠ 앱 상세는 무엇이든 `/apps/<번호>` 하나라(2026-11-17) 옛 상세의 이름(`connectors` · `installed` · `org` · `skills`)과 옛 주소의 리디렉션은 걷었다.
+ */
+export const RESERVED_APP_IDS: ReadonlyArray<string> = ["mine", "open", "review"];
+
+/** 앱 번호로 쓸 수 있는가. 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 쓰며 하이픈을 겹쳐 쓰지 않고, 창의 예약한 주소 이름(`RESERVED_APP_IDS`)이 아니다. 팀 템플릿의 필요한 앱도 이 규칙을 따른다 */
+export const validAppId = (id: string): boolean => ID.test(id) && !id.includes("--") && !RESERVED_APP_IDS.includes(id);
 
 const WEB = /^https?:\/\/[^\s/]+/;
 
@@ -107,6 +120,11 @@ export const decodeManifest = (input: unknown): ManifestResult =>
 
     const manifest = decoded.value;
 
+    if (RESERVED_APP_IDS.includes(manifest.id))
+    {
+        return { ok: false, reason: `「${manifest.id}」은 앱 화면의 주소에 쓰는 이름이라 앱 번호로 쓸 수 없어요. 다른 번호를 적어 주세요.` };
+    }
+
     if (!validAppId(manifest.id))
     {
         return { ok: false, reason: "앱 번호는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." };
@@ -120,11 +138,6 @@ export const decodeManifest = (input: unknown): ManifestResult =>
     if (manifest.webhook !== undefined && !WEB.test(manifest.webhook.url))
     {
         return { ok: false, reason: "웹훅 주소는 http 나 https 로 시작해야 해요." };
-    }
-
-    if (manifest.agents?.manageUrl !== undefined && !WEB.test(manifest.agents.manageUrl))
-    {
-        return { ok: false, reason: "에이전트 권한 화면의 주소는 http 나 https 로 시작해야 해요." };
     }
 
     if (manifest.opens?.some((rule) => (rule.urls ?? []).length === 0 && (rule.mediaTypes ?? []).length === 0) === true)

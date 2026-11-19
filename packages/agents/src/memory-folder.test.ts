@@ -50,7 +50,7 @@ const roster: Roster = {
         team("design", "디자인", [agent("카피")]),
         team("legal", "법무", [agent("법무봇")], "법무봇"),
     ],
-    projects: [{ id: "campaign", teamIds: ["marketing", "design", "legal"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "마케팅팀장" }, invitees: [] }],
+    projects: [{ id: "campaign", createdBy: "u-maker", teamIds: ["marketing", "design", "legal"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "마케팅팀장" }, invitees: [] }],
 };
 
 const inCampaign: Audience = { kind: "channel", channel: { kind: "project", projectId: "campaign" } };

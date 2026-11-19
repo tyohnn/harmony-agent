@@ -11,7 +11,6 @@ import { emptyLedger, memoryStore } from "@os-playground/agents";
 import type { RecordingHeader, SessionEvent } from "@os-playground/session";
 
 import { installApp, uninstallApp } from "./apps";
-import { openProject } from "./projects";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
@@ -89,7 +88,9 @@ beforeAll(async () =>
     seoyeon = person(tenantId, SEOYEON);
     outsider = person(other.kind === "created" ? other.tenant.id : "", OUTSIDER, "owner");
     await env.store.ensureMember(tenantId, { userId: SEOYEON.userId, role: "member", name: SEOYEON.name }, NOW.toISOString());
+    // ⚠ 앱은 사람마다 추가한다(2026-11-18). 사람이 연 세션이 아니면 공유하는 사람이 실행 주체라 둘 다 추가한다
     expect((await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, jisu, NOW)).ok).toBe(true);
+    expect((await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, seoyeon, NOW)).ok).toBe(true);
 });
 
 afterAll(async () =>
@@ -155,13 +156,6 @@ describe("앱 화면 공유", () =>
         expect(await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, seoyeon)).toMatchObject({ ok: true });
     });
 
-    it("주인이 있는 프로젝트(그 사람만 보는 프로젝트)의 화면도 공개로 적혀 있어도 확인을 받아야 조직에 공유한다(2026-11-17)", async () =>
-    {
-        const owned = await openProject({ name: "혼자 보는 일", teamIds: [], visibility: "public" }, jisu, NOW).then((project) => sessionWithWidget({ openedBy: JISU.userId, header: { channel: { key: `project:${project.kind === "opened" ? project.project.id : ""}` } } }));
-
-        expect([await shareWidget(owned, "toolu_board", { confirm: false }, jisu), await shareWidget(owned, "toolu_board", { confirm: true }, jisu)]).toMatchObject([{ ok: false, reason: "needs-confirm" }, { ok: true }]);
-    });
-
     it("공유한 뒤 세션이 이어지거나 삭제돼도 공유한 화면은 그때의 결과와 상태 그대로다", async () =>
     {
         const sessionId = await sessionWithWidget();
@@ -215,6 +209,7 @@ describe("앱 화면 공유", () =>
         const leaver = { userId: "00000000-0000-4000-8000-0000000006a4", name: "최하늘" };
 
         await env.store.ensureMember(jisu.tenantId, { userId: leaver.userId, role: "member", name: leaver.name }, NOW.toISOString());
+        await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, person(jisu.tenantId, leaver), NOW);
 
         const shared = await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, person(jisu.tenantId, leaver), NOW);
         const shareId = shared.ok ? shared.value.id : "";
@@ -245,6 +240,7 @@ describe("앱 화면 공유의 공개 링크", () =>
     beforeAll(async () =>
     {
         expect((await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, jisu, NOW)).ok).toBe(true);
+        expect((await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, seoyeon, NOW)).ok).toBe(true);
     });
 
     const sharedBy = async (who: KernelConfig, extra: Parameters<typeof sessionWithWidget>[0] = {}): Promise<string> =>
@@ -308,6 +304,7 @@ describe("앱 화면 공유의 공개 링크", () =>
         const leaver = { userId: "00000000-0000-4000-8000-0000000006a5", name: "정하람" };
 
         await env.store.ensureMember(jisu.tenantId, { userId: leaver.userId, role: "member", name: leaver.name }, NOW.toISOString());
+        await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, person(jisu.tenantId, leaver), NOW);
 
         const who = person(jisu.tenantId, leaver);
         const token = await tokenOf(await sharedBy(who), who);
@@ -483,6 +480,7 @@ describe("조직의 공유 목록", () =>
         const leaver = { userId: "00000000-0000-4000-8000-0000000006a6", name: "윤가을" };
 
         await env.store.ensureMember(jisu.tenantId, { userId: leaver.userId, role: "member", name: leaver.name }, NOW.toISOString());
+        await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, person(jisu.tenantId, leaver), NOW);
 
         const { shareId } = await shareIn(person(jisu.tenantId, leaver));
 

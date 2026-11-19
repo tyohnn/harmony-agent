@@ -21,16 +21,48 @@ export const ConnectorOwner = Schema.Union([
 export type ConnectorOwner = typeof ConnectorOwner.Type;
 
 /**
- * 사람이 연결하는 방식. `oauth` 는 7b-2 의 길(미리 받은 번호 → CIMD → 동적 등록)이고, `api_key` 는 사람이 붙여 넣은 키를 `Authorization: Bearer`
- * 로 싣는다. 둘 다 받는 서비스(수파베이스 · 리니어 · 스트라이프 등)는 `oauth` 에 `apiKey: true` 를 더한다.
+ * 사람이 연결하는 방식. 실물 Claude 처럼 커넥터는 모두 원격 MCP 서버이고, 연결은 로그인(`oauth`, 7b-2 의 길: 미리 받은 번호 → CIMD → 동적 등록)
+ * 하나이거나 연결이 필요 없는 것(`none`) 둘뿐이다(`docs/decisions/2026-11-18-커넥터는-원격-MCP-이고-연결은-로그인-하나다.md`).
+ *
+ * ⚠ 2026-11-18 전에는 사람이 붙여 넣은 API 키(`api_key`, `oauth` 의 `apiKey: true`)도 받았다. DB 에 남은 그 줄은 `readConnectorAuth` 로 읽는다.
  */
 export const ConnectorAuth = Schema.Union([
+    Schema.Struct({ type: Schema.Literal("none") }),
+    Schema.Struct({ type: Schema.Literal("oauth"), clientId: Schema.optionalKey(Schema.String) }),
+]);
+
+export type ConnectorAuth = typeof ConnectorAuth.Type;
+
+/** 2026-11-18 전에 DB 에 적힌 인증의 모양. 키만 받던 줄과 키도 받던 OAuth 줄이 있다 */
+const StoredConnectorAuth = Schema.Union([
     Schema.Struct({ type: Schema.Literal("none") }),
     Schema.Struct({ type: Schema.Literal("oauth"), clientId: Schema.optionalKey(Schema.String), apiKey: Schema.optionalKey(Schema.Boolean) }),
     Schema.Struct({ type: Schema.Literal("api_key") }),
 ]);
 
-export type ConnectorAuth = typeof ConnectorAuth.Type;
+const decodeStoredAuth = Schema.decodeUnknownOption(StoredConnectorAuth);
+
+/**
+ * DB(Postgres 의 `os.connector.auth` jsonb · 파일 DB 의 `connectors`)에 적힌 인증을 지금 모양으로 읽는다. 옛 `api_key` 는 로그인으로 읽고
+ * `oauth` 의 `apiKey` 칸은 버린다. 읽지 못하는 값도 로그인으로 본다.
+ * ⚠ 읽지 못하는 값을 `none` 으로 읽지 않는다. 지켜지는 서버를 「연결이 필요 없음」으로 세우면 사람이 연결할 자리가 사라진다.
+ */
+export const readConnectorAuth = (stored: unknown): ConnectorAuth =>
+{
+    const decoded = decodeStoredAuth(stored);
+
+    if (Option.isNone(decoded) || decoded.value.type === "api_key")
+    {
+        return { type: "oauth" };
+    }
+
+    if (decoded.value.type === "none")
+    {
+        return { type: "none" };
+    }
+
+    return decoded.value.clientId === undefined ? { type: "oauth" } : { type: "oauth", clientId: decoded.value.clientId };
+};
 
 /** 주소 프레임의 변수 하나. `{이름}` 으로 프레임에 들어간다 */
 export const UrlVariable = Schema.Struct({
@@ -254,9 +286,11 @@ export const connectorManifest = (connector: Connector, url: string, scan?: Pick
     };
 };
 
-/** 사람이 선택할 수 있는 연결 방식. 화면의 단추가 이것으로 선다 */
-export const connectMethods = (auth: ConnectorAuth): ReadonlyArray<"oauth" | "api_key"> =>
-    auth.type === "none" ? [] : auth.type === "api_key" ? ["api_key"] : auth.apiKey === true ? ["oauth", "api_key"] : ["oauth"];
+/** 사람이 연결하는 방식. 로그인 하나뿐이다 */
+export type ConnectMethod = "oauth";
+
+/** 사람이 선택할 수 있는 연결 방식(빈 목록이거나 로그인 하나). 등록부가 `none` 이어도 마지막 스캔(`scanned`)이 로그인(401)을 읽었으면 로그인이다(2026-11-18) */
+export const connectMethods = (auth: ConnectorAuth, scanned?: ConnectorScan["auth"]): ReadonlyArray<ConnectMethod> => (auth.type === "none" && scanned !== "oauth" ? [] : ["oauth"]);
 
 /** 운영 커넥터의 클라이언트 비밀을 읽을 환경 변수의 이름. 슬러그의 하이픈은 밑줄이다 */
 export const platformSecretEnv = (slug: string): string => `KERNEL_OAUTH_SECRET_${slug.toUpperCase().replaceAll("-", "_")}`;

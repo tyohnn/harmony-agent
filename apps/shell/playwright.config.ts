@@ -107,6 +107,8 @@ export default defineConfig({
             env: {
                 KERNEL_MODE: "replay",
                 KERNEL_REPLAY_SPEED: "0",
+                // ⚠ 매니페스트로 본보기 앱을 세우는 시험 문(POST /api/apps)을 연다. 운영에는 적지 않는다
+                OS_MANIFEST_INSTALL: "on",
                 KERNEL_HOMES: join(tmpdir(), "os-playground-e2e", "homes"),
                 OS_PUBLIC_URL: URL,
                 KERNEL_VAULT_KEY: E2E_VAULT_KEY,

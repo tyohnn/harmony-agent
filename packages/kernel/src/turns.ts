@@ -8,6 +8,7 @@ import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { captureTurn } from "./memory-capture";
 import { bindTape, noteTapeSession, scenarioOptions, tapeForPrompt } from "./model-tape";
+import { controlsSession } from "./project-control";
 import { seatKey } from "./runner/host";
 import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
@@ -392,9 +393,10 @@ export const openInstanceSession = async (instanceId: string, config: KernelConf
     return bound === undefined ? undefined : { id: (await openSession("", config, bound)).id, mode: config.mode };
 };
 
-export type SendResult = "sent" | "queued" | "missing";
+/** `view-only` 는 다른 사람이 만든 프로젝트의 세션이라 보기만 할 수 있다(2026-11-18, `project-control.ts`) */
+export type SendResult = "sent" | "queued" | "missing" | "view-only";
 
-/** 세션에 이어 말한다. 실행되는 턴이 있으면 대기열에 세운다 */
+/** 세션에 이어 말한다. 실행되는 턴이 있으면 대기열에 세운다. 프로젝트의 세션은 만든 사람만 말한다 */
 export const sendMessage = async (id: string, message: OutgoingMessage, config: KernelConfig): Promise<SendResult> =>
 {
     const session = await loadSession(id, config);
@@ -402,6 +404,11 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
     if (session === undefined)
     {
         return "missing";
+    }
+
+    if (!await controlsSession(id, config))
+    {
+        return "view-only";
     }
 
     const prepared = prepare(session, message, config);

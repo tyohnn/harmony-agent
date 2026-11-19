@@ -47,6 +47,23 @@ export type SignedDriveRead =
     | { readonly ok: true; readonly bytes: Uint8Array; readonly name: string; readonly mediaType: string }
     | { readonly ok: false; readonly reason: "expired" | "forbidden" | "missing" };
 
+/** 그 앱을 추가한 사람 가운데 「드라이브 링크 열기」를 허용한 첫 사람의 설정. 아무도 없으면 `undefined` 다 */
+const firstAllowing = async (installers: ReadonlyArray<string>, appId: string, base: KernelConfig): Promise<KernelConfig | undefined> =>
+{
+    for (const userId of installers)
+    {
+        const config: KernelConfig = { ...base, runner: { kind: "person", userId } };
+        const app = await getApp(appId, config);
+
+        if (app !== undefined && (await withGrants(app, config)).permissions.includes("drive.open"))
+        {
+            return config;
+        }
+    }
+
+    return undefined;
+};
+
 /**
  * 토큰으로 줄을 찾아 바이트를 읽는다. `base` 는 조직이 정해지지 않은 시스템의 설정이고, 줄이 말하는 조직으로 바꿔 읽는다.
  * 없는 토큰은 거절, 때가 지났으면 끝남이다.
@@ -71,13 +88,17 @@ export const readSignedDrive = async (token: string, base: KernelConfig, now: nu
         return { ok: false, reason: "expired" };
     }
 
-    const config: KernelConfig = { ...base, tenantId: row.tenantId };
-    const app = await getApp(row.appId, config);
+    // ⚠ 앱과 그 동의는 사람마다다(2026-11-18). 주소를 받은 뒤에도 그 조직에서 그 앱을 추가하고 「드라이브 링크 열기」를 허용한 사람이 남아 있을 때만 내준다.
+    //   줄에 연 사람을 적지 않아 추가한 사람마다 견준다. 주소를 내기 전에 연 사람의 동의는 이미 견줬다(`drive-link-openers.ts`)
+    const installers = (await base.store.listAppInstallers(row.tenantId, row.appId)).flatMap((each) => (each.userId === undefined ? [] : [each.userId]));
+    const opener = await firstAllowing(installers, row.appId, { ...base, tenantId: row.tenantId });
 
-    if (app === undefined || !(await withGrants(app, config)).permissions.includes("drive.open"))
+    if (opener === undefined)
     {
         return { ok: false, reason: "forbidden" };
     }
+
+    const config = opener;
 
     const read = await readSpaceFile(row.spaceId, row.path, config, row.version);
 

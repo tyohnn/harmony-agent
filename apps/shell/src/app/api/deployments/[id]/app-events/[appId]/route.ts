@@ -20,6 +20,7 @@ const FAILURES: Readonly<Record<AppEventsFailure, { readonly status: number; rea
     permission: { status: 403, error: "설치할 때 배포 실행 권한을 받지 않은 앱이에요." },
     archived: { status: 409, error: "보관한 배포는 구독할 수 없어요." },
     managed: { status: 409, error: "하모니는 바꿀 수 없어요." },
+    "view-only": { status: 403, error: "프로젝트를 만든 사람만 이 배포의 앱 이벤트를 바꿀 수 있어요." },
     empty: { status: 400, error: "받을 이벤트를 하나 이상 선택해 주세요." },
     "unknown-event": { status: 400, error: "앱이 보내지 않는 이벤트예요. 목록을 다시 불러와 주세요." },
     unsupported: { status: 422, error: "이벤트를 보내지 않는 앱이에요." },
@@ -56,6 +57,11 @@ export const DELETE = asPerson(async (_request, { params }: Params, kernel): Pro
 {
     const { id, appId } = await params;
     const result = await unsubscribeAppEvents(appId, id, kernel);
+
+    if (result === "view-only")
+    {
+        return Response.json({ error: FAILURES["view-only"].error, reason: "view-only" }, { status: FAILURES["view-only"].status });
+    }
 
     return result === undefined ? Response.json({ error: "구독하지 않은 앱이에요." }, { status: 404 }) : Response.json(result);
 });

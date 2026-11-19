@@ -10,7 +10,7 @@ import { createAgent, hire } from "../instances";
 import { inviteToProject } from "../projects";
 import { runDeployment } from "../wake";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { projectInLedger } from "../testing/fixtures";
+import { projectInLedger, startedOf } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 턴 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./index";
@@ -158,7 +158,7 @@ describe("「지금 실행」으로 연 세션이 쓰는 자리(2026-11-06)", ()
 
         await inviteToProject(project.id, { type: "instance", instanceId: runner }, me);
 
-        const started = await runDeployment(runner, me);
+        const started = startedOf(await runDeployment(runner, me));
 
         expect(await call("drive.write", { space: `project:${project.id}`, path: "할-일-카드.md", content: "우유 사기" }, { sessionId: started?.id ?? "", instanceId: runner })).toMatchObject({ ok: true, data: { version: 1 } });
     });

@@ -1,6 +1,7 @@
 import { conversationFor, SESSION_META, type AppConversation } from "@os-playground/apps";
 
 import { auditAppCall, withGrants } from "./app-consent";
+import { withSessionRunner } from "./runner";
 import { getApp } from "./apps";
 import { type KernelConfig } from "./config";
 import { openClaims, sealClaims, serverSecret } from "./signing";
@@ -97,20 +98,26 @@ export type MessagesResult =
     | { readonly ok: false; readonly status: 401 | 404 };
 
 /** 읽기 API. 키가 그 앱 · 그 세션의 것이어야 하고, 이 창의 테넌트의 세션이어야 한다 */
-export const appMessages = async (appId: string, sessionId: string, token: string, config: KernelConfig, now: Date = new Date()): Promise<MessagesResult> =>
+export const appMessages = async (appId: string, sessionId: string, token: string, outer: KernelConfig, now: Date = new Date()): Promise<MessagesResult> =>
 {
+    // ⚠ 키를 먼저 본다. 키가 맞으면 그 세션의 실행 주체가 추가한 앱이어야 한다(2026-11-18)
+    if (!verifyGrant(token, appId, sessionId, outer.tenantId, now))
+    {
+        // ⚠ 그 조직에서 아무도 추가하지 않은 번호는 앱이 한 일로 남기지 않는다(아무 번호로나 줄을 쌓지 못하게)
+        if ((await outer.store.listAppInstallers(outer.tenantId, appId)).length > 0)
+        {
+            await auditAppCall({ appId, api: "conversation.read", status: 401 }, outer, now);
+        }
+
+        return { ok: false, status: 401 };
+    }
+
+    const config = await withSessionRunner(sessionId, outer);
     const app = await getApp(appId, config);
 
     if (app === undefined)
     {
         return { ok: false, status: 404 };
-    }
-
-    if (!verifyGrant(token, appId, sessionId, config.tenantId, now))
-    {
-        await auditAppCall({ appId, api: "conversation.read", status: 401 }, config, now);
-
-        return { ok: false, status: 401 };
     }
 
     const record = await config.store.getSession(config.tenantId, sessionId);
