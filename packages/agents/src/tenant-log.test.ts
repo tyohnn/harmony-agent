@@ -14,7 +14,8 @@ describe("조직의 이벤트 로그", () =>
         const message = { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW };
 
         expect(eventOfWrite("addChannelMessage", ["tenant", message], message)).toEqual({ kind: "message.posted", topics: ["channel:team:t1"] });
-        expect(eventOfWrite("startRun", ["tenant", { id: "r1", deploymentId: "d1", trigger: "manual", startedAt: NOW }], undefined)).toEqual({ kind: "run.changed", topics: ["instance:d1"] });
+        expect(eventOfWrite("updateAgentInstance", ["tenant", "d1", { name: "카피" }, NOW], undefined)).toEqual({ kind: "instance.changed", topics: ["instance:d1", "shell"] });
+        expect(eventOfWrite("startRun", ["tenant", { id: "r1", deploymentId: "d1", trigger: "manual", startedAt: NOW }], undefined)).toBeUndefined();
         expect(eventOfWrite("updateSession", ["tenant", "s1", { title: "새 이름" }, NOW], undefined)).toEqual({ kind: "session.changed", topics: ["session:s1", "shell"] });
         expect(refsOfWrite("updateSession", ["tenant", "s1", { title: "새 이름" }, NOW])).toEqual([{ session: "s1" }]);
         expect(eventOfWrite("updatePlanItem", ["tenant", "p1", { updatedBy: { type: "user", userId: "u1" }, now: NOW }], undefined, ["channel:project:x"])).toEqual({ kind: "plan.changed", topics: ["channel:project:x"] });

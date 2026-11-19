@@ -116,6 +116,24 @@ describe("워크플로에 넘기는 턴", () =>
         expect(next === undefined ? "없음" : await settleTurn(next)).toBeUndefined();
     });
 
+    it("대기열에서 꺼낸 스레드 끝 알림은 그 표시(wake)를 잃지 않고, 보낸 사람 없이 다음 턴을 연다", async () =>
+    {
+        const port = fakePort();
+        const id = await realSession();
+
+        await sendMessage(id, { text: "하나" }, config);
+        await vi.waitFor(() => expect(port.started).toHaveLength(1));
+        expect(await sendMessage(id, { text: "끝난 스레드를 봐 주세요", wake: true }, system)).toBe("queued");
+        await append(id, finished);
+
+        const [first] = port.started;
+        const next = first === undefined ? undefined : await settleTurn(first);
+
+        expect(next?.message).toMatchObject({ text: "끝난 스레드를 봐 주세요", wake: true });
+        expect(next?.message).not.toHaveProperty("by");
+        expect((await ledgerOf(id)).at(-1)).toMatchObject({ kind: "user.said", wake: true });
+    });
+
     it("대기열에 세운 사이에 턴이 끝났으면 그 말을 꺼내 새 턴을 연다", async () =>
     {
         const port = fakePort();

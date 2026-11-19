@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TurnOptions } from "@os-playground/session";
+import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TriggerOrigin, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
 import { saveAttachments, type Upload } from "./attachments";
@@ -39,19 +39,19 @@ import { seedForSession } from "./repository-seed";
  * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 턴이 끝난 뒤 `turn.interrupted` 를 낸다.
  * ⚠ 실물 턴이 드라이브에 새 버전을 올리면 그 변경을 `files.changed` 로 낸다(`seat-drive.ts`). 재생은 녹화에 적힌 것을 그대로 낸다.
  * ⚠ **인스턴스로 연 세션은 턴 앞에 메모리를 시스템 프롬프트에 넣는다**(`memory-context.ts`, 2026-11-06). 홈에 펼치지 않고 턴 뒤에 올리지도 않는다.
- *    메모리는 메모리 도구가 호출할 때 드라이브에 바로 쓴다. 실물 턴에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
+ *    메모리는 메모리 도구가 호출할 때 드라이브에 바로 쓴다. 실물 턴에는 고정한 에이전트 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
  * ⚠ **실물 턴은 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 메시지를 내기 전에 모아 그 턴의
  *    모델 입력 앞에 붙인다. 사람의 메시지(`user.said`)는 그대로라 재생도 같은 말로 차례를 맞춘다.
- * ⚠ **배포가 연 세션의 실물 턴에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
+ * ⚠ **배포된 에이전트가 연 세션의 실물 턴에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포된 에이전트 없이 연 세션에는 붙이지 않는다.
  *    재생 턴은 도구를 실행하지 않고, 재생에서도 실행되는 시스템 도구(`replays`, 받은편지함 보고)만 녹화의 입력으로 처리기를 다시 호출한다.
- * ⚠ **세션은 그 세션이 실행된 환경을 적는다**(`environments.ts`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적고,
- *    배포가 연 세션은 그 배포의 컴퓨터를 먼저 세운다(`computers.ts`).
+ * ⚠ **세션은 그 세션이 실행된 환경을 적는다**(`environments.ts`). 배포된 에이전트가 연 세션은 그 배포된 에이전트의 환경을, 배포된 에이전트 없는 세션은 조직의 기본 환경을 적고,
+ *    배포된 에이전트가 연 세션은 그 배포된 에이전트의 컴퓨터를 먼저 세운다(`computers.ts`).
  * ⚠ **채널 스레드의 세션이면 턴마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 턴은 채널(목적 포함) · 메모리 · 스레드의 지금까지,
  *    다음 턴은 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 턴의 모델 입력 맨 앞에 붙인다.
  * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 턴이 사슬을 잇는다.
  * ⚠ **창의 사람이 보낸 메시지는 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 턴의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
  * ⚠ **실행한 턴(사람이 보내지 않은 말로 시작한 턴)은 그 세션의 지난 턴과 같은 모델 · 노력 · 권한 방식으로 실행된다**(`turn-options.ts`). 지난 턴이
- *    없으면 실려 온 선택할 것, 그다음 배포의 정의다.
+ *    없으면 실려 온 선택할 것, 그다음 배포된 에이전트의 에이전트 정의다.
  * ⚠ **코디네이터의 채널 세션(10c-5)은 턴이 끝난 뒤 대기열이 비었으면 그동안 쌓인 스레드 끝 알림으로 한 번 더 실행한다**(`wakeOnNotes`). 재생은
  *    세션의 첫 메시지가 아니라 턴마다 같은 말의 녹화 턴을 찾는다(`findTurn`).
  */
@@ -71,6 +71,8 @@ export interface OutgoingMessage
     readonly comment?: CommentOrigin;
     /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 창은 말풍선 대신 한 줄로 세운다 */
     readonly wake?: true;
+    /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18, `trigger-fire.ts`). 그 말로 시작한 턴은 사람이 없는 턴이다 */
+    readonly trigger?: TriggerOrigin;
 }
 
 /** 말을 보낸 사람. 창의 사람이 보낸 메시지에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 턴은 사람이 시작하지 않았다) */
@@ -92,6 +94,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
         ...(message.comment === undefined ? {} : { comment: message.comment }),
         ...(message.wake === true ? { wake: true as const } : {}),
+        ...(message.trigger === undefined ? {} : { trigger: message.trigger }),
     };
 };
 
@@ -266,7 +269,7 @@ export interface StartedSession
 }
 
 /**
- * 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다.
+ * 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 에이전트 정의의 버전을 고정해) 연다.
  * 코디네이터의 채널 세션(10c-5)이면 `channel` 에 그 채널을 주고, 세션 기록의 머리에 적는다.
  */
 export interface StartOptions
@@ -279,7 +282,7 @@ export interface StartOptions
     readonly channel?: { readonly key: string };
     readonly title?: string;
     /**
-     * 배포의 실행으로 연다(「지금 실행」, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 실행한 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
+     * 배포된 에이전트의 실행으로 연다(「지금 실행」, 2026-11-06). 스케줄러 · 웹훅 · 앱 이벤트로 실행한 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
      * 첫 메시지의 보낸 이(`by`)로만 남아 그 턴의 승인을 한다
      */
     readonly run?: true;
@@ -297,11 +300,11 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
     const { channel, run, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
-    // ⚠ 배포의 세션은 그 자리(배포 × 채널 · 연 사람)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
+    // ⚠ 배포된 에이전트의 세션은 그 자리(배포된 에이전트 × 채널 · 연 사람)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
     const opened = person === undefined ? {} : { openedBy: person.userId };
     const seat = await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config);
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
-    // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
+    // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(스케줄러 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포된 에이전트의 실행(「지금 실행」)에는 없다
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
@@ -356,13 +359,13 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 
 type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run">;
 
-/** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
+/** 인스턴스로 열 때의 묶음. 그 배포된 에이전트의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 에이전트 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
 {
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
 
-    // ⚠ 보관한 정의의 배포는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리)
+    // ⚠ 보관한 에이전트 정의의 배포된 에이전트는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리)
     if (instance === undefined || agent === undefined || agent.archived)
     {
         return undefined;
@@ -374,7 +377,7 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
     return { ...options, instanceId, agentId: agent.id, agentVersion: instance.agentVersion ?? agent.version };
 };
 
-/** 인스턴스로 세션을 연다. 그 배포의 컴퓨터를 세우고 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */
+/** 인스턴스로 세션을 연다. 그 배포된 에이전트의 컴퓨터를 세우고 에이전트 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */
 export const startInstanceSession = async (instanceId: string, message: OutgoingMessage, config: KernelConfig, options: InstanceOptions = {}): Promise<StartedSession | undefined> =>
 {
     const bound = await instanceOptions(instanceId, config, options);
@@ -435,6 +438,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.inbound === undefined ? {} : { inbound: item.inbound }),
         ...(item.comment === undefined ? {} : { comment: item.comment }),
         ...(item.wake === true ? { wake: true as const } : {}),
+        ...(item.trigger === undefined ? {} : { trigger: item.trigger }),
     } as const;
 
     // ⚠ 워크플로가 실행되는 턴의 대기열은 DB 에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다

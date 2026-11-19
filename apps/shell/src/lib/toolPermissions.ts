@@ -1,4 +1,4 @@
-import { orgLimitOf, toolKind, type OrgLimit, type ToolHints, type ToolKind, type ToolPermissionChange, type ToolPolicy } from "@os-playground/apps";
+import { toolKind, type ToolHints, type ToolKind, type ToolPermissionChange, type ToolPolicy } from "@os-playground/apps";
 
 /**
  * 커넥터 도구 권한 화면의 순수 규칙(2026-11-08). 도구를 읽기 · 쓰기 묶음으로 가르고, 패키지의 한 값(없으면 섞여 있음)과 묶음 전체를 바꾸는 줄을 짓는다.
@@ -56,16 +56,4 @@ export const withPolicies = (policies: Policies, changes: ReadonlyArray<ToolPerm
     }
 
     return Object.fromEntries(next);
-};
-
-/**
- * 에이전트의 MCP 서버 줄에 보일 조직 한계. 서버 이름이 앱 번호인 설치한 커넥터가 짝이고, 없으면 서버 주소가 같은 커넥터가 짝이다. 짝이 없으면 한계도 없다.
- *
- * ⚠ 이름이 먼저다. 같은 서버 주소로 여러 앱을 설치할 수 있어서, 주소로 먼저 찾으면 목록에서 앞선 다른 앱의 한계를 보인다.
- */
-export const limitOfServer = (apps: ReadonlyArray<{ readonly appId: string; readonly url: string; readonly policies: Policies }>, server: { readonly name: string; readonly url: string }): OrgLimit | undefined =>
-{
-    const found = apps.find((app) => app.appId === server.name) ?? apps.find((app) => app.url === server.url);
-
-    return found === undefined ? undefined : orgLimitOf(found.policies);
 };

@@ -1,6 +1,6 @@
 import { BRIEFING_TOKEN_LIMIT, chainLine, channelSection, memorySection, sharedFilesWithin, withinLimit, toolsNote, wrap, type Briefing, type BriefingChannel, type BriefingSharedFile, type ReceivedRelay } from "./channel-briefing";
 import { roughTokens } from "./channel-memory";
-import { channelMemoryRoot, type PlacedMemory } from "./memory-folder";
+import type { PlacedMemory } from "./memory-folder";
 
 /**
  * 코디네이터의 채널 세션(10c-5)의 턴마다 붙는 브리핑. 채널마다 하나인 세션이라 SDK 의 이어 가기로 앞선 턴을 이미 안다.
@@ -11,7 +11,7 @@ import { channelMemoryRoot, type PlacedMemory } from "./memory-folder";
  *   이 턴의 마지막 답이 설 스레드는 커널이 정하고 여기에 적는다. 모델이 선택하지 않는다.
  * - **끝난 스레드**: 스레드가 끝났다는 알림(에이전트의 `thread.done` · 사람의 「완료」)마다 그 스레드로 가는 한 줄 · 결과 · 마지막 답(또는 실패의
  *   이유)을 싣는다. 알림으로 실행한 턴의 답은 어느 스레드에도 서지 않는다.
- * - **할 일**: 턴마다 「채널의 상태가 바뀌었으면 그 채널의 MEMORY.md 를 고친다」 한 줄을 싣는다. 하루 끝 정리가 없어서, 정보가 문맥에 있을 때 고치게 한다.
+ * - 「상태가 바뀌었으면 MEMORY.md 를 고친다」는 턴마다 싣지 않고 코디네이터의 시스템 프롬프트(`memoryGuide` 의 `keepsIndex`)에 한 번 싣는다(2026-11-17).
  *
  * ⚠ 크기는 어림 4천 토큰 안이다. 알림이 많으면 최근 것부터 몫을 채우고 앞선 알림의 수를 적는다. 공유받은 파일 목록은 알림이 어림 800 토큰을
  *    먼저 지킨 뒤 남은 몫에서 많아야 400 토큰을 쓰고, 넘치면 가장 먼저 줄인다(`sharedFilesWithin`).
@@ -49,10 +49,6 @@ export interface ChannelBriefingInput
     readonly notes: ReadonlyArray<ChannelNoteLine>;
     readonly tools: ReadonlyArray<string>;
 }
-
-/** 할 일의 한 줄. 그 채널의 핵심 메모리를 고치는 것은 코디네이터의 몫이다 */
-const memoryLine = (channel: BriefingChannel): string =>
-    `- 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었으면 이 채널의 핵심 메모리(${channelMemoryRoot(channel.kind, channel.slug ?? channel.name)}/MEMORY.md)를 mcp__os__memory_str_replace 나 mcp__os__memory_create 로 고친다. 바뀐 것이 없으면 고치지 않는다.`;
 
 const intro = (input: ChannelBriefingInput): string =>
 {
@@ -141,7 +137,7 @@ const notesSection = (input: ChannelBriefingInput, budget: number): { readonly t
     const head = input.from === undefined ? "스레드가 끝났다는 알림이다. 이 턴의 답은 어느 스레드에도 서지 않는다. 스레드에 더 할 말은 mcp__os__thread_send 로 전한다." : "스레드가 끝났다는 알림이다.";
 
     return {
-        text: ["## 끝난 스레드", head, ...(dropped > 0 ? [`- …(앞선 알림 ${dropped}개는 줄였다. mcp__os__channel_read 로 읽는다)`] : []), ...kept].join("\n"),
+        text: ["## 끝난 스레드", head, ...(dropped > 0 ? [`- …(앞선 알림 ${dropped}개는 줄였다. mcp__os__project_read 로 읽는다)`] : []), ...kept].join("\n"),
         cut: dropped > 0 ? [`앞선 알림 ${dropped}개`] : [],
     };
 };
@@ -154,7 +150,7 @@ export const composeChannelBriefing = (input: ChannelBriefingInput): Briefing =>
     const state = [intro(input), refresh ? ROLE : "", refresh ? channelSection(input.channel) : "", memory.text];
     const from = fromSection(input);
     const head = [...state, from];
-    const tail = ["## 할 일\n" + memoryLine(input.channel), refresh ? toolsNote(input.tools) : ""];
+    const tail = [refresh ? toolsNote(input.tools) : ""];
     const left = BRIEFING_TOKEN_LIMIT - roughTokens([...head, ...tail].join("\n\n")) - 120;
     const shared = refresh ? sharedFilesWithin(input.sharedFiles ?? [], left, 200) : { text: "", cut: [], tokens: 0 };
     const build = (budget: number): { readonly briefing: Briefing; readonly used: number } =>

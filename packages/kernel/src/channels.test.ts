@@ -18,7 +18,7 @@ import { startSession } from "./turns";
 /**
  * 채널. 본문에 남긴 말을 누가 스레드에서 받는지와, 스레드의 답이 어느 세션으로 가는지를 잰다.
  *
- * ⚠ 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈춘다. 여기서는 어느 배포의 세션이 어느 스레드에 섰는지만 본다.
+ * ⚠ 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈춘다. 여기서는 어느 배포된 에이전트의 세션이 어느 스레드에 섰는지만 본다.
  */
 let root = "";
 let config: KernelConfig;
@@ -62,7 +62,7 @@ const deploy = async (name: string): Promise<string> =>
     return (await hire(agent.id, { name }, config))?.id ?? "";
 };
 
-/** 팀 하나에 배포 둘을 팀원으로 넣고, `lead` 를 주면 그 배포를 팀장으로 정한다 */
+/** 팀 하나에 배포된 에이전트 둘을 팀원으로 넣고, `lead` 를 주면 그 배포된 에이전트를 팀장으로 정한다 */
 const staffedTeam = async (name: string, lead: boolean): Promise<{ readonly teamId: string; readonly writer: string; readonly researcher: string }> =>
 {
     const team = await createTeam(name, config);

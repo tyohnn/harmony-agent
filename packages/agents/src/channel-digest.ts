@@ -15,7 +15,7 @@ export interface WrittenFile
  *
  * ⚠ **날짜별 일지 파일은 걷었다**(2026-11-06). 채널의 기억은 그 채널 공간의 `memory/` 이고 코디네이터가 MEMORY.md 를 고친다. 줄의 모양과 이름은
  *    지난 녹화의 브리핑과 맞추려고 그대로 둔다.
- * ⚠ **스레드의 상세는 DB 의 메시지가 원본이다.** 코디네이터는 더 필요하면 링크의 `thread=<뿌리 메시지>` 로 `channel.read` 를 호출한다.
+ * ⚠ **스레드의 상세는 DB 의 메시지가 원본이다.** 코디네이터는 더 필요하면 링크의 `thread=<뿌리 메시지>` 로 `project.read` 를 호출한다.
  */
 export interface DigestLine
 {

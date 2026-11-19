@@ -20,12 +20,12 @@ export interface EnvironmentPatch
 }
 
 /**
- * Store 포트 가운데 환경과 배포의 컴퓨터(13단계). `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 환경과 배포된 에이전트의 컴퓨터(13단계). `Store` 가 이 포트를 함께 든다.
  */
 export interface EnvironmentStore
 {
     /**
-     * 환경(13단계). Managed Agents 의 Environment 처럼 따로 있는 객체이고 배포 · 세션이 가리킨다. 버전이 없어서 고치면 그 자리에서 바뀐다.
+     * 환경(13단계). Managed Agents 의 Environment 처럼 따로 있는 객체이고 배포된 에이전트 · 세션이 가리킨다. 버전이 없어서 고치면 그 자리에서 바뀐다.
      * 목록은 만든 차례다
      */
     createEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
@@ -38,7 +38,7 @@ export interface EnvironmentStore
     updateEnvironment(tenantId: string, id: string, patch: EnvironmentPatch, now: string): Promise<Environment | "archived" | undefined>;
     /** 보관한다. 이미 보관했으면 처음 보관한 때를 둔다. 기본 환경은 보관하지 못해 `default` 다 */
     archiveEnvironment(tenantId: string, id: string, now: string): Promise<Environment | "default" | undefined>;
-    /** 삭제한다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 삭제한다) */
+    /** 삭제한다. 가리키는 배포된 에이전트나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 삭제한다) */
     deleteEnvironment(tenantId: string, id: string): Promise<"deleted" | "in_use" | "default" | undefined>;
     /**
      * 환경의 봉인한 비밀(2026-11-08). DB 는 풀지 않고 받은 그대로 돌려준다. 환경을 읽는 다른 연산은 이름 · 호스트 · 헤더만 싣는다.
@@ -46,7 +46,7 @@ export interface EnvironmentStore
      */
     environmentSecrets(tenantId: string, id: string): Promise<StoredEnvironmentSecrets | undefined>;
 
-    /** 배포의 컴퓨터를 적는다. 배포마다 한 줄이라 다시 적으면 바꾼다. 그 테넌트에 없는 배포면 `undefined` 다 */
+    /** 배포된 에이전트의 컴퓨터를 적는다. 배포된 에이전트마다 한 줄이라 다시 적으면 바꾼다. 그 테넌트에 없는 배포된 에이전트면 `undefined` 다 */
     saveComputer(tenantId: string, computer: NewComputer): Promise<Computer | undefined>;
     getComputer(tenantId: string, deploymentId: string): Promise<Computer | undefined>;
 }

@@ -17,7 +17,7 @@ interface SpaceRow
     kind: SpaceScope["kind"];
     team_id: string | null;
     project_id: string | null;
-    instance_id: string | null;
+    agent_instance_id: string | null;
     user_id: string | null;
     created_at: Date;
 }
@@ -75,7 +75,7 @@ const blobValues = (blob: DriveBlob | null): readonly [string | null, number | n
     blob === null ? [null, null, null, null] : [blob.key, blob.size, blob.sha256, blob.mediaType];
 
 /** 공간의 칸을 범위로. 공유의 질의(`postgres-drive-shares.ts`)도 함께 쓴다 */
-export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id" | "instance_id" | "user_id">): SpaceScope =>
+export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id" | "agent_instance_id" | "user_id">): SpaceScope =>
 {
     switch (row.kind)
     {
@@ -86,9 +86,9 @@ export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id" | 
         case "project":
             return { kind: "project", projectId: row.project_id ?? "" };
         case "agent":
-            return { kind: "agent", instanceId: row.instance_id ?? "" };
+            return { kind: "agent", instanceId: row.agent_instance_id ?? "" };
         case "dm":
-            return { kind: "dm", instanceId: row.instance_id ?? "", userId: row.user_id ?? "" };
+            return { kind: "dm", instanceId: row.agent_instance_id ?? "", userId: row.user_id ?? "" };
     }
 };
 
@@ -110,7 +110,7 @@ export const toEntry = (row: EntryRow): DriveEntry =>
 const toVersion = (row: VersionRow): FileVersion =>
     ({ id: row.id, spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, operation: row.operation, body: toBody(row), author: row.author, createdAt: iso(row.created_at) });
 
-/** 범위를 질의의 칸 다섯(`kind` · `team_id` · `project_id` · `instance_id` · `user_id`)으로 */
+/** 범위를 질의의 칸 다섯(`kind` · `team_id` · `project_id` · `agent_instance_id` · `user_id`)으로 */
 const scopeValues = (scope: SpaceScope): readonly [string, string | null, string | null, string | null, string | null] =>
 {
     switch (scope.kind)
@@ -134,7 +134,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const askable = (values: ReadonlyArray<string | null>): boolean => values.slice(1).every((value) => value === null || UUID.test(value));
 
 const SPACE_BY_SCOPE = `select * from os.drive_space where tenant_id = $1 and kind = $2 and team_id is not distinct from $3::uuid and project_id is not distinct from $4::uuid
-    and instance_id is not distinct from $5::uuid and user_id is not distinct from $6::uuid`;
+    and agent_instance_id is not distinct from $5::uuid and user_id is not distinct from $6::uuid`;
 
 const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at, meta";
 
@@ -171,11 +171,11 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 
             // ⚠ 겹치는 공간은 부분 고유 색인이 막고 `do nothing` 이 조용히 넘긴다. 그 뒤에 있던 공간을 다시 읽는다
             await rows(
-                `insert into os.drive_space (id, tenant_id, kind, team_id, project_id, instance_id, user_id, created_at)
+                `insert into os.drive_space (id, tenant_id, kind, team_id, project_id, agent_instance_id, user_id, created_at)
                  select $1, $2, $3, $4, $5, $6, $7, $8
                  where ($4::uuid is null or exists (select 1 from os.team where tenant_id = $2 and id = $4))
                    and ($5::uuid is null or exists (select 1 from os.project where tenant_id = $2 and id = $5))
-                   and ($6::uuid is null or exists (select 1 from os.instance where tenant_id = $2 and id = $6))
+                   and ($6::uuid is null or exists (select 1 from os.agent_instance where tenant_id = $2 and id = $6))
                    and ($7::uuid is null or exists (select 1 from os.member where tenant_id = $2 and user_id = $7 and removed_at is null))
                  on conflict do nothing`,
                 [space.id, tenantId, kind, teamId, projectId, instanceId, userId, space.createdAt],

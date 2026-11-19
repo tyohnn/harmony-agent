@@ -17,7 +17,7 @@ import { searchTerms } from "./memory-index";
 /** 모델이 뽑은 사실 하나 */
 export interface ExtractedFact
 {
-    /** 쓸 자리의 뿌리(`/memories/project` · `/memories/team/<팀>` · `/memories/agent` · `/memories/dm`) */
+    /** 쓸 자리의 뿌리(`/memories/project`) */
     readonly place: string;
     readonly claim: string;
     readonly type: MemoryType;
@@ -98,8 +98,7 @@ const firstWords = (claim: string): string => claim.trim().split(/\s+/).slice(0,
 const claimSummary = (claim: string): string => (claim.length <= 80 ? claim : `${claim.slice(0, 79)}…`);
 
 /**
- * 뽑은 사실을 파일마다 모은다. 쓸 수 없는 자리의 사실과 빈 사실은 버린다. 팀 · 프로젝트의 MEMORY.md 를 가리킨 사실은 그 자리의 다른 파일로 보낸다
- * (코디네이터가 고치는 자리다). 에이전트 · DM 의 MEMORY.md 를 가리킨 사실은 MEMORY.md 를 고친다.
+ * 뽑은 사실을 파일마다 모은다. 쓸 수 없는 자리의 사실과 빈 사실은 버린다. MEMORY.md 를 가리킨 사실은 그 자리의 다른 파일로 보낸다.
  */
 export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: ReadonlyArray<MemoryPlace>, files: ReadonlyMap<string, ReadonlyArray<CompileFile>>): ReadonlyArray<FilePlan> =>
 {
@@ -120,8 +119,6 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
         const used = taken.get(place.root) ?? new Set(own.map((file) => file.path));
         const named = fact.file === undefined ? undefined : resolveMemoryPath([place], fact.file);
         const chosen = named?.kind === "file" && validDrivePath(named.path) ? named.path : undefined;
-        // ⚠ 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 사실로 고쳐 쓰지 않는다. DM 의 MEMORY.md 만 다듬는다
-        const indexOk = place.kind === "dm";
         const nearest = own
             .filter((file) => isMemoryFile(file.path))
             .map((file) => ({ file, score: closeness(claim, file) }))
@@ -131,7 +128,8 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
             ? undefined
             : own.find((file) => file.path === `${MEMORY_FOLDER}/${slugOf(fact.name ?? "")}.md` || file.meta?.name === fact.name)?.path
                 ?? [...plans.values()].find((plan) => plan.place.root === place.root && !plan.existing && plan.named && (plan.name === fact.name || slugOf(plan.name) === slugOf(fact.name ?? "")))?.path;
-        const path = chosen !== undefined && (chosen !== MEMORY_INDEX || indexOk) && (chosen === MEMORY_INDEX || isMemoryFile(chosen))
+        // ⚠ MEMORY.md 는 사실로 고쳐 쓰지 않는다. 프로젝트의 것은 코디네이터의 자리이고 에이전트의 것은 모든 대화에 실린다
+        const path = chosen !== undefined && isMemoryFile(chosen)
             ? chosen
             : sameName !== undefined && isMemoryFile(sameName)
                 ? sameName

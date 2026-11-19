@@ -36,7 +36,7 @@ import { useChannelLive } from "./useChannelLive";
 import { useRefresh } from "./useRefresh";
 
 /**
- * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
+ * 채널 화면 하나(지금은 팀 채널이 쓴다. 프로젝트 채널 화면은 2026-11-18 에 프로젝트 화면의 탭으로 옮기며 걷었다). 머리와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
  *
  * ⚠ **본문에 말을 남기면 받는 이는 서버가 선택한다.** 호출한 에이전트는 그 메시지 아래 스레드의 세션으로, 아무도 호출하지 않으면 코디네이터(팀 코디네이터 ·
  *    코디네이터)가 채널 세션으로 받는다(10c-5). 받는 이의 답은 본문이 아니라 그 메시지의 스레드에 선다.
@@ -52,9 +52,6 @@ import { useRefresh } from "./useRefresh";
  * ⚠ **채널은 공개이거나 비공개다(12b).** 머리의 #/🔒 는 서버가 준 공개 여부를 따른다. 들어온 사람이 구성원이 아니면 본문과 스레드의 입력칸
  *    대신 「채널에 참여」 막대가 선다(`JoinBar`). 에이전트를 멘션하려면 구성원이어야 해서다.
  */
-/** ☆ 를 세우는 채널. 프로젝트 채널만 고정한다. 로딩 얼굴(`ChannelScreenPending`)과 채운 얼굴이 함께 읽어 ☆ 의 유무가 어긋나지 않는다 */
-const pinnable = (kind: ChannelKind): boolean => kind === "project";
-
 interface ChannelScreenProps
 {
     readonly kind: ChannelKind;
@@ -63,8 +60,6 @@ interface ChannelScreenProps
     readonly view: ChannelView;
     /** 머리의 채널 이름을 누르면 하는 일(채널 정보 창 열기) */
     readonly onTitle?: () => void;
-    readonly starred?: boolean;
-    readonly onStar?: () => void;
     readonly members: ReactNode;
     readonly menu: ReactNode;
     /** 메시지 위의 채널의 시작(이름 · 코디네이터 · 다음 걸음) */
@@ -113,7 +108,7 @@ const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | 
         });
     });
 
-function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, menu, intro, system, feed }: ChannelScreenProps & { readonly feed: ChannelFeed })
+function ChannelContent({ kind, id, view, onTitle, members, menu, intro, system, feed }: ChannelScreenProps & { readonly feed: ChannelFeed })
 {
     // ⚠ 주소가 파일을 가리키면(`?file=`) 그 파일이 선 탭으로 연다. 메모리 파일이면 「메모리」, 아니면 「파일 및 링크」다.
     //    뒤로 가기로 주소의 파일이 바뀌면 탭도 따라간다(그릴 때 지난 주소와 견줘 맞춘다)
@@ -162,7 +157,6 @@ function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, men
             closed={feed.visibility === "private"}
             name={name}
             {...(onTitle === undefined ? {} : { onTitle })}
-            {...(pinnable(kind) ? { pin: { ...(starred === undefined ? {} : { starred }), ...(onStar === undefined ? {} : { onStar }) } } : {})}
             lead={<ChannelSessionLink kind={kind} {...(feed.channelSession === undefined ? {} : { sessionId: feed.channelSession.sessionId })} />}
             members={members}
             menu={menu}
@@ -277,7 +271,6 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
                 <ChannelFrame
                     closed={false}
                     name={<PendingText length={8} />}
-                    {...(pinnable(kind) ? { pin: {} } : {})}
                     members={<Button variant="ghost" size="sm" disabled><Users data-icon="inline-start" aria-hidden /><PendingText length={1} /></Button>}
                     menu={<Button variant="ghost" size="icon-sm" disabled aria-label="채널 메뉴"><MoreVertical aria-hidden /></Button>}
                     value="messages"

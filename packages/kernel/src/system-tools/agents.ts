@@ -10,11 +10,11 @@ import { defineTool, type SystemTool } from "./registry";
  * 끄고 그 자리에 둔다. 우리에게는 하위 에이전트가 아직 없고, 코디네이터가 일을 넘기는 이는 그 채널의 에이전트 구성원이다(`thread.open`).
  *
  * ⚠ **코디네이터만 받는다.** 채널을 주면 그 채널의 코디네이터인지, 비우면 이 세션의 청중이 볼 수 있는 채널 가운데 코디네이터인 채널 모두를 잰다.
- * ⚠ 구성원마다 이름 · 배포 번호 · 상태(실행되는 중 · 멈춤)와, 정의에 적은 설명이 있으면 그 설명을 준다. 멈춘 배포도 보이되 일을 넘기면 열리지 않는다.
+ * ⚠ 구성원마다 이름 · 배포된 에이전트 번호 · 상태(실행되는 중 · 멈춤)와, 에이전트 정의에 적은 설명이 있으면 그 설명을 준다. 멈춘 배포된 에이전트도 보이되 일을 넘기면 열리지 않는다.
  */
 const memberLine = async (instanceId: string, name: string, coordinatorId: string | undefined, config: KernelConfig): Promise<Readonly<Record<string, unknown>>> =>
 {
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
     const description = agent?.config.description?.trim();
 
@@ -43,7 +43,7 @@ export const agentList = defineTool({
         {
             return fail(input.channel === undefined
                 ? "이 에이전트가 코디네이터인 채널이 없어요. 코디네이터만 일을 넘길 에이전트를 볼 수 있어요."
-                : "그 채널의 코디네이터가 아니거나 찾지 못한 채널이에요. channel_read 를 채널 없이 호출해 내 역할을 확인해 주세요.");
+                : "그 채널의 코디네이터가 아니거나 찾지 못한 채널이에요. project_read 를 channel 없이 호출해 내 역할을 확인해 주세요.");
         }
 
         return ok({

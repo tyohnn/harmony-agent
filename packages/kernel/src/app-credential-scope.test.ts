@@ -51,7 +51,7 @@ const connectSecure = async (): Promise<void> =>
     await finishAppConnect("secure-app", Object.fromEntries(new URL(location).searchParams), config);
 };
 
-/** 금고 줄이 이것인 환경에서 연(배포 없는) 세션 */
+/** 금고 줄이 이것인 환경에서 연(배포된 에이전트 없는) 세션 */
 const sessionIn = async (access: AppCredentialAccess): Promise<string> =>
 {
     const made = await createEnvironment({ ...blankEnvironmentDraft(), name: "금고 줄", config: defaultEnvironmentDraft().config, computer: { ...blankEnvironmentDraft().computer, app_credentials: access } }, config);

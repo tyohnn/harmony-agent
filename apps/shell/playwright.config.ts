@@ -16,7 +16,7 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  * ⚠ e2e 전에 같은 포트의 개발 서버를 내린다. `reuseExistingServer` 가 개발 서버를 재면 빌드와 다른 것을 잰다.
  * ⚠ 같은 컴퓨터의 다른 작업 트리가 3801 에서 e2e 를 실행하고 있으면 `E2E_PORT` 로 다른 포트를 선택한다. 선택하지 않으면 그 서버를
  *    다시 써서 이 작업 트리의 빌드가 아닌 것을 잰다. 본보기 앱의 포트도 따라 바뀐다(`e2e/ports.ts`).
- * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 앱이 읽기 API 를 호출할 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다. 설치한 앱은 세션 · 배포와
+ * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 앱이 읽기 API 를 호출할 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다. 설치한 앱은 세션 · 배포된 에이전트와
  *    같이 이 작업 트리의 DB(`.sessions/ledger`)에 쌓인다. 앱을 쓰는 e2e 는 그 앱을 먼저 다시 설치한다.
  * ⚠ 프로덕션 빌드는 금고의 키가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 키를 `KERNEL_VAULT_KEY` 로 넘긴다.
  * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
@@ -66,7 +66,7 @@ export default defineConfig({
     },
 
     // ⚠ 공유 앱(`sample-todo`)의 동의를 바꿨다 되돌리는 e2e(`app-permissions.spec.ts`)는 나머지가 끝난 뒤 혼자 실행된다. 다른 테스트와
-    //    함께 실행되면 그 사이의 설치 · 되실행하기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
+    //    함께 실행되면 그 사이의 설치 · 되돌리기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
     // ⚠ OAuth e2e(`app-oauth.spec.ts`)는 같은 번호를 지켜지는 자리로 다시 설치한다. 그 번호를 쓰는 다른 e2e 와 겹치지 않게 맨 끝에 혼자 실행된다
     projects: [
         { name: "setup", testMatch: /auth\.setup\.ts/ },

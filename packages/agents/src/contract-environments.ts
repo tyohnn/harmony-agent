@@ -6,9 +6,9 @@ import { blankEnvironmentDraft, defaultEnvironmentDraft, type EnvironmentDraft }
 import type { NewEnvironment, Store } from "./store";
 
 /**
- * DB 계약 가운데 환경과 배포의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 환경과 배포된 에이전트의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 누가 환경을 만들고 고치는지, 배포 없는 세션이 어느 환경을 적는지는 커널이 정한다. DB 는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
+ * ⚠ 누가 환경을 만들고 고치는지, 배포된 에이전트 없는 세션이 어느 환경을 적는지는 커널이 정한다. DB 는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
  *    않았는지)와 기본 환경이 조직마다 하나인지만 지킨다.
  */
 const id = (): string => crypto.randomUUID();
@@ -160,8 +160,8 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
 
         expect(await hireWith(store, A, made.id)).toBeUndefined();
         expect(await hireWith(store, A, elsewhere.id)).toBeUndefined();
-        expect((await store.getInstance(A, before ?? ""))?.environmentId).toBe(made.id);
-        expect((await store.getInstance(A, (await hireWith(store, A)) ?? ""))?.environmentId).toBeUndefined();
+        expect((await store.getAgentInstance(A, before ?? ""))?.environmentId).toBe(made.id);
+        expect((await store.getAgentInstance(A, (await hireWith(store, A)) ?? ""))?.environmentId).toBeUndefined();
     });
 
     it("배포가 가리키는 환경을 바꾼다. 보관한 환경이나 다른 테넌트의 환경으로는 바꾸지 않고, 보관한 배포는 archived 다", async () =>
@@ -175,14 +175,14 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
 
         await store.archiveEnvironment(A, archived.id, "2026-11-05T02:00:00.000Z");
 
-        expect(await store.updateInstance(A, deployment, { environmentId: next.id }, "2026-11-05T03:00:00.000Z")).toMatchObject({ environmentId: next.id });
-        expect(await store.updateInstance(A, deployment, { environmentId: archived.id }, "2026-11-05T04:00:00.000Z")).toBeUndefined();
-        expect(await store.updateInstance(A, deployment, { environmentId: elsewhere.id }, "2026-11-05T04:00:00.000Z")).toBeUndefined();
-        expect((await store.getInstance(A, deployment))?.environmentId).toBe(next.id);
+        expect(await store.updateAgentInstance(A, deployment, { environmentId: next.id }, "2026-11-05T03:00:00.000Z")).toMatchObject({ environmentId: next.id });
+        expect(await store.updateAgentInstance(A, deployment, { environmentId: archived.id }, "2026-11-05T04:00:00.000Z")).toBeUndefined();
+        expect(await store.updateAgentInstance(A, deployment, { environmentId: elsewhere.id }, "2026-11-05T04:00:00.000Z")).toBeUndefined();
+        expect((await store.getAgentInstance(A, deployment))?.environmentId).toBe(next.id);
 
-        await store.updateInstance(A, deployment, { status: "archived" }, "2026-11-05T05:00:00.000Z");
+        await store.updateAgentInstance(A, deployment, { status: "archived" }, "2026-11-05T05:00:00.000Z");
 
-        expect(await store.updateInstance(A, deployment, { environmentId: first.id }, "2026-11-05T06:00:00.000Z")).toBe("archived");
+        expect(await store.updateAgentInstance(A, deployment, { environmentId: first.id }, "2026-11-05T06:00:00.000Z")).toBe("archived");
     });
 
     it("세션은 그 테넌트의 환경을 기록해 그대로 돌려준다", async () =>

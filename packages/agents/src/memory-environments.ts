@@ -10,11 +10,11 @@ export type EnvironmentLedger = Pick<
 >;
 
 /**
- * 메모리 DB 의 환경과 배포의 컴퓨터(13단계). 배포 · 세션이 환경을 가리키는 규칙(그 테넌트의 보관하지 않은 환경)은 `memory-store.ts` 의 고용 ·
+ * 메모리 DB 의 환경과 배포된 에이전트의 컴퓨터(13단계). 배포된 에이전트 · 세션이 환경을 가리키는 규칙(그 테넌트의 보관하지 않은 환경)은 `memory-store.ts` 의 고용 ·
  * 세션 열기와 `memory-deployments.ts` 의 고침이 이 파일의 `usableEnvironment` 로 지킨다.
  *
  * ⚠ 기본 환경은 조직마다 하나다. Postgres 의 부분 유일 색인 `(tenant_id) where is_default` 와 같은 규칙이다.
- * ⚠ 컴퓨터는 배포 번호가 키라 배포마다 한 줄이다. 배포를 삭제하는 연산은 아직 없다.
+ * ⚠ 컴퓨터는 배포된 에이전트 번호가 키라 배포된 에이전트마다 한 줄이다. 배포된 에이전트를 삭제하는 연산은 아직 없다.
  */
 const byCreation = (left: Environment, right: Environment): number => left.createdAt.localeCompare(right.createdAt) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
 
@@ -40,7 +40,7 @@ const recordOf = (tenantId: string, environment: NewEnvironment, isDefault: bool
  */
 const view = (row: Environment): Environment => ({ ...structuredClone(row), hosting: row.hosting ?? "cloud", metadata: structuredClone(row.metadata ?? {}), secrets: structuredClone(row.secrets ?? secretsView(undefined)) });
 
-/** 배포 · 세션이 새로 가리킬 수 있는 환경인지. 그 테넌트의 것이고 보관하지 않았어야 한다 */
+/** 배포된 에이전트 · 세션이 새로 가리킬 수 있는 환경인지. 그 테넌트의 것이고 보관하지 않았어야 한다 */
 export const usableEnvironment = (state: LedgerState, tenantId: string, id: string): boolean =>
 {
     const found = ofTenant(state.environments, tenantId, id);
@@ -147,7 +147,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
                 return found === undefined ? undefined : "default";
             }
 
-            const used = Object.values(state.instances).some((row) => row.environmentId === id) || Object.values(state.sessions).some((row) => row.environmentId === id);
+            const used = Object.values(state.agentInstances).some((row) => row.environmentId === id) || Object.values(state.sessions).some((row) => row.environmentId === id);
 
             if (used)
             {
@@ -172,7 +172,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
 
         saveComputer: async (tenantId, computer) =>
         {
-            if (ofTenant(state.instances, tenantId, computer.deploymentId) === undefined)
+            if (ofTenant(state.agentInstances, tenantId, computer.deploymentId) === undefined)
             {
                 return undefined;
             }

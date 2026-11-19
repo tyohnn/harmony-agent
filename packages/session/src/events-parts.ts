@@ -41,12 +41,23 @@ export const Attachment = Schema.Struct({
 export type Attachment = typeof Attachment.Type;
 
 /**
+ * 말을 보낸 사람(12b). 창의 사람이 보낸 메시지에만 붙는다. 공유 스레드의 승인은 그 턴을 시작한 사람만 하므로, 커널은 턴의 첫 메시지에서 이
+ * 사람을 읽어 승인의 답을 판정하고 화면은 남이 시작한 턴의 승인 카드를 기다리는 중으로 그린다.
+ *
+ * ⚠ 에이전트가 전한 메시지 · 스케줄러 · 웹훅이 연 턴에는 없다. 녹화에도 없어서 재생은 지금 보낸 사람을 싣는다.
+ */
+export const SpeakerRef = Schema.Struct({ userId: Schema.String, name: Schema.String });
+
+export type SpeakerRef = typeof SpeakerRef.Type;
+
+/**
  * 에이전트가 다른 세션에 전한 메시지의 꼬리표(10c-4). 사람이 아니라 에이전트가 시스템 도구로 보낸 메시지이면 `user.said` 에 붙는다.
  *
  * - `via`: 어느 도구로 왔나. 새 스레드를 열며(`thread.open`, 맡기기와 자기 스레드 모두) · 이미 있는 스레드에(`thread.send`), 스레드의 에이전트가
  *   코디네이터에게(`coordinator.send`) 보냈다. `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구라 지난 이벤트를 읽으려고만 남긴다.
  * - `origin` · `hops`: 사슬. 처음 턴(사용자 메시지 · 시계 · 웹훅이 연 턴)의 번호와, 그 뒤 에이전트끼리 몇 번째로 전한 메시지인지다.
  *   커널이 이 둘로 사람이 끼지 않은 전하기를 센다.
+ * - `onBehalfOf`: 그 일을 코디네이터에게 부탁한 사람(2026-11-19, 사람의 결정). 아래 `speakerOf` 를 본다.
  */
 export const Relay = Schema.Struct({
     via: Schema.Literals(["thread.open", "thread.send", "coordinator.send", "dm.thread"]),
@@ -57,19 +68,16 @@ export const Relay = Schema.Struct({
     threadId: Schema.optionalKey(Schema.String),
     origin: Schema.String,
     hops: Schema.Number,
+    /**
+     * 코디네이터가 사람이 시작한 턴에서 스레드를 열어(`thread.open`) 맡겼으면 그 사람이다. 사람이 하모니에게 부탁해서 생긴 일이라, 맡은 스레드의
+     * 첫 턴은 그 사람이 있는 턴이고 승인도 그 사람이 한다. 보낸 이(`by`)에 싣지 않는 것은 그 말이 사람이 친 말이 아니라 코디네이터가 전한 말이기
+     * 때문이다. 대화에는 보낸 이가 코디네이터로 선다. 트리거 · 전한 말 · 스레드 끝 알림 · 재실행으로 시작한 코디네이터의 턴에서 맡기면 없다.
+     * 그 전의 이벤트와 녹화에는 없다.
+     */
+    onBehalfOf: Schema.optionalKey(SpeakerRef),
 });
 
 export type Relay = typeof Relay.Type;
-
-/**
- * 말을 보낸 사람(12b). 창의 사람이 보낸 메시지에만 붙는다. 공유 스레드의 승인은 그 턴을 시작한 사람만 하므로, 커널은 턴의 첫 메시지에서 이
- * 사람을 읽어 승인의 답을 판정하고 화면은 남이 시작한 턴의 승인 카드를 기다리는 중으로 그린다.
- *
- * ⚠ 에이전트가 전한 메시지 · 일정 · 웹훅이 연 턴에는 없다. 녹화에도 없어서 재생은 지금 보낸 사람을 싣는다.
- */
-export const SpeakerRef = Schema.Struct({ userId: Schema.String, name: Schema.String });
-
-export type SpeakerRef = typeof SpeakerRef.Type;
 
 /**
  * DM 의 에이전트가 대화를 보는 사람보다 넓은 자리에 쓰려 해서 DM 을 연 사람에게 묻는 자리(12b 의 쓰기 쪽, 사람의 결정 2026-11-06).
@@ -112,9 +120,35 @@ export type ChannelInbound = typeof ChannelInbound.Type;
 
 /**
  * 그 말을 한 사람. 창에서 보낸 이(`by`)가 먼저이고, 사람이 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람(`inbound.person`)이다.
- * 그 말로 시작한 턴의 승인은 이 사람만 한다(12b). 에이전트가 전한 메시지 · 스레드 끝 알림으로 실행한 말에는 없다.
+ * 코디네이터가 사람이 시작한 턴에서 맡긴 스레드의 첫 말이면 맡긴 사람(`relay.onBehalfOf`, 2026-11-19)이다.
+ * 그 말로 시작한 턴의 승인은 이 사람만 한다(12b). 그 밖의 에이전트가 전한 메시지 · 스레드 끝 알림으로 실행한 말에는 없다.
  */
-export const speakerOf = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): SpeakerRef | undefined => message.by ?? message.inbound?.person;
+export const speakerOf = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound; readonly relay?: Relay }): SpeakerRef | undefined =>
+    message.by ?? message.inbound?.person ?? message.relay?.onBehalfOf;
+
+/** 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트)가 실행한 말의 출처(2026-11-18). 그 줄의 번호다 */
+export const TriggerOrigin = Schema.Struct({ id: Schema.String });
+
+export type TriggerOrigin = typeof TriggerOrigin.Type;
+
+/**
+ * 그 말로 시작한 턴이 사람이 없는 턴인가(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 그 말을 한 사람(`speakerOf`)이 없으면 그렇다.
+ * 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트) · 에이전트가 전한 말(`relay`) · 스레드 끝 알림(`wake`) · 앱이 청한 재실행 · 세션의 재실행(`wake.schedule`)이
+ * 모두 여기에 든다. 다만 코디네이터가 사람이 시작한 턴에서 맡긴 스레드의 첫 턴은 맡긴 사람(`relay.onBehalfOf`)이 있어 사람이 있는 턴이다(2026-11-19). 그 턴에서는 배포된 에이전트가 「늘 묻기」로 정한 도구를 묻지 않고 허용한다(`@os-playground/agents` 의 `deploymentToolGates`).
+ *
+ * ⚠ **출처를 늘어놓지 않고 말한 사람이 없는지로 정한다.** 커널은 사람이 보낸 말에만 보낸 이(`by`)를, 사람이 채널에 남긴 말에만 남긴 사람
+ *    (`inbound.person`)을 싣는다. 승인을 누가 하는지(`starterOf`)와 「항상 허용」을 누구 것으로 싣는지도 같은 `speakerOf` 로 정해서, 사람이 없는 턴과
+ *    시작한 사람이 없는 턴이 늘 같다. 사람 없이 말을 보내는 새 길이 생겨도 따로 적지 않아도 된다.
+ * ⚠ 예전에는 모델이 스스로 고를 수 있는 길(전한 말 · 재실행)로 「늘 묻기」를 비켜 갈까 봐 트리거만 넣었다. 지금은 사람이 없는 턴에서 멈추는 것보다 끝까지
+ *    도는 것이 낫다고 정했다(2026-11-19). 「끄기」는 그대로 막는다.
+ */
+export const unattendedTurn = (message: {
+    readonly by?: SpeakerRef;
+    readonly inbound?: ChannelInbound;
+    readonly relay?: Relay;
+    readonly wake?: true;
+    readonly trigger?: TriggerOrigin;
+}): boolean => speakerOf(message) === undefined;
 
 /**
  * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
@@ -151,6 +185,8 @@ export const MessageParts = {
     comment: Schema.optionalKey(CommentOrigin),
     /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 사람이 한 말이 아니라 창은 말풍선 대신 한 줄로 세운다 */
     wake: Schema.optionalKey(Schema.Literal(true)),
+    /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18). 사람이 한 말이 아니다 */
+    trigger: Schema.optionalKey(TriggerOrigin),
 } as const;
 
 export const ChangedFile = Schema.Struct({

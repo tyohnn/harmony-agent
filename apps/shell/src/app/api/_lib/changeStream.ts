@@ -5,7 +5,7 @@ import { LOG_PAGE, resumedCursor, resumeStep, stepOf, streamLine } from "@/lib/c
 import { checkDelay, nextSignal } from "./channelDigest";
 
 /**
- * 「바뀌었다」는 신호(SSE)의 흐름 하나(2026-11-12, 커서는 2026-11-19). 채널 · 실행 기록 · 셸 둘레 · 앱 화면의 댓글 창구가 함께 쓴다.
+ * 「바뀌었다」는 신호(SSE)의 흐름 하나(2026-11-12, 커서는 2026-11-19). 채널(`/api/channels/[kind]/[id]/changes`) · 셸 둘레(`/api/changes`) · 앱 화면 댓글이 함께 쓴다.
  * 화면은 그린 값의 지문(`?since=`)을 싣고 열고, 서버는 지금 지문이 그와 다를 때만 새 지문을 한 줄 보낸다. 화면은 신호를 받으면 `router.refresh()` 한다.
  *
  * ⚠ **기본은 값을 싣지 않고 지문만 보낸다.** 지문은 호출하는 쪽이 들어온 사람의 쿠키로 창구를 다시 호출해 짓는다(`digestNow`). 볼 수 없게 되면 404 의 지문으로 바뀐다.

@@ -132,30 +132,17 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.dueAppWakes(B, at(40))).toEqual([]);
     });
 
-    it("재실행은 한 번만 끝나고, 끝난 것은 때가 와도 다시 나오지 않으며, 실행한 실행이 남는다", async () =>
+    it("재실행은 한 번만 끝나고, 끝난 것은 때가 와도 다시 나오지 않는다(두 시계 가운데 먼저 잡은 쪽만 실행한다)", async () =>
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "한 번");
         const wake = await store.scheduleAppWake(A, { id: id(), appId: "sample-todo", appName: "할 일 카드", deploymentId, at: at(10), createdAt: at(1) });
-        const runId = id();
 
-        expect(await store.settleAppWake(B, wake?.id ?? "", { status: "fired", runId, now: at(11) })).toBeUndefined();
-        expect(await store.settleAppWake(A, wake?.id ?? "", { status: "fired", runId, now: at(11) })).toMatchObject({ status: "fired", runId, settledAt: at(11) });
+        expect(await store.settleAppWake(B, wake?.id ?? "", { status: "fired", now: at(11) })).toBeUndefined();
+        expect(await store.settleAppWake(A, wake?.id ?? "", { status: "fired", now: at(11) })).toMatchObject({ status: "fired", settledAt: at(11) });
         expect(await store.settleAppWake(A, wake?.id ?? "", { status: "skipped", now: at(12) })).toBeUndefined();
         expect(await store.dueAppWakes(A, at(40))).toEqual([]);
-        expect(await store.listAppWakes(A, { appId: "sample-todo" })).toMatchObject([{ status: "fired", runId }]);
-    });
-
-    it("앱이 청한 재실행이 실행한 실행은 웹훅 실행으로 잡히며 어느 앱의 어느 재실행인지 남고, 같은 이벤트 번호는 한 번만 잡힌다", async () =>
-    {
-        const store = await ready();
-        const deploymentId = await hireOne(store, A, "앱 일정");
-        const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: id() } as const;
-        const start = () => store.startRun(A, { id: id(), deploymentId, trigger: "webhook", eventId: `app-schedule/${source.wakeId}`, source, startedAt: at(10) });
-
-        expect(await start()).toMatchObject({ trigger: "webhook", source, status: "started" });
-        expect(await start()).toBeUndefined();
-        expect((await store.listRuns(A, deploymentId))[0]).toMatchObject({ source });
+        expect(await store.listAppWakes(A, { appId: "sample-todo" })).toMatchObject([{ status: "fired" }]);
     });
 
     it("받은편지함은 최근 것이 앞이고, 읽음은 한 번만 적히며, 읽지 않은 것만 선택해 읽을 수 있다", async () =>

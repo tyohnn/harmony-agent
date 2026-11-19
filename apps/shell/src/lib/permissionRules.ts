@@ -36,7 +36,7 @@ export interface AlwaysAllowNote
 export interface RuleGroup
 {
     readonly key: string;
-    /** 에이전트(배포)의 이름. 배포 없는 세션이면 세션의 이름, 볼 수 없는 자리면 비어 있다 */
+    /** 배포된 에이전트의 이름. 배포된 에이전트 없는 세션이면 세션의 이름, 볼 수 없는 자리면 비어 있다 */
     readonly title: string;
     /** 자리의 이름 */
     readonly place: string;

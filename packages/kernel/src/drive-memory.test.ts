@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
+
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Actor, SpaceScope } from "@os-playground/agents";
 
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
+import { textBytes, writeSpaceFile } from "./drive-bytes";
+import { shareDriveFile } from "./drive-shares";
+import { ensureHarmony } from "./harmony";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
@@ -79,6 +84,25 @@ describe("드라이브 API 의 메모리 파일", () =>
         expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 표는 마크다운" }, { type: "user_actor", userId: LOCAL_USER.id }, config)).toMatchObject({ kind: "written" });
         expect(await readDriveFile(home, "memory/MEMORY.md", await sessionOf(cast.lead), config)).toBeUndefined();
         expect(await readDriveFile(home, "memory/MEMORY.md", { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ content: "- 표는 마크다운", writable: false });
+    });
+
+    it("하모니에게는 에이전트 공간이 없다. 규칙 전에 남은 그 공간의 파일도 소유자 · 하모니의 세션 누구도 읽거나 쓰거나 대상으로 공유하지 못하고, DB 의 줄은 그대로 남는다(2026-11-19)", async () =>
+    {
+        const harmony = (await ensureHarmony(config, new Date()))?.id ?? "";
+        const home: SpaceScope = { kind: "agent", instanceId: harmony };
+        const now = new Date();
+        // 규칙 전에 선 하모니의 에이전트 공간을 흉내 낸다. 커널의 바이트 길은 판정을 지나지 않는다
+        const left = await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: home, createdAt: now.toISOString() });
+
+        await writeSpaceFile(left?.id ?? "", { path: "memory/MEMORY.md", bytes: textBytes("- 옛 하모니의 기억"), mediaType: "text/markdown", baseVersion: 0 }, { type: "user_actor", userId: LOCAL_USER.id }, config, now);
+        await writeDriveFile(team, { path: "notes/brief.md", content: "브리프" }, owner, config);
+
+        expect(await listSpace(home, owner, config)).toBeUndefined();
+        expect(await listSpace(home, await sessionOf(harmony), config)).toBeUndefined();
+        expect(await readDriveFile(home, "memory/MEMORY.md", owner, config)).toBeUndefined();
+        expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 소유자가 적음" }, owner, config)).toBeUndefined();
+        expect(await shareDriveFile(team, "notes/brief.md", home, "edit", owner, config)).toEqual({ kind: "invalid", reason: "missing-target" });
+        expect((await config.store.readDriveFile(config.tenantId, left?.id ?? "", "memory/MEMORY.md"))?.path).toBe("memory/MEMORY.md");
     });
 
     it("메모리의 프로필(PROFILE.md)은 정리기가 늘 따르는 지시라 팀장 에이전트의 세션도 쓰지 못하고 사람만 쓴다", async () =>

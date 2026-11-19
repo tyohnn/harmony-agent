@@ -9,6 +9,7 @@ import {
     canWrite,
     compilerReads,
     compilerWrites,
+    managedInstanceIds,
     MEMORY_PROFILE,
     type Actor,
     type Audience,
@@ -24,15 +25,15 @@ import { seatOf } from "./access";
 import { type KernelConfig } from "./config";
 
 /**
- * 드라이브 API 의 문(`drive.ts` 가 쓴다). 호출한 이를 판정받는 쪽(사람 · 배포)과 버전에 적을 쓴 이로 옮기고, 판정에 쓸 명부를 DB 에서 읽어
+ * 드라이브 API 의 문(`drive.ts` 가 쓴다). 호출한 이를 판정받는 쪽(사람 · 배포된 에이전트)과 버전에 적을 쓴 이로 옮기고, 판정에 쓸 명부를 DB 에서 읽어
  * 공간 하나(`access`) · 파일 하나(`fileAccess`)를 판정한다. 판정 자체는 도메인의 `canRead` · `canWrite` · `canReadFile` · `canEditFile` 이다.
  *
  * ⚠ 파일 하나를 읽고 쓰는 길은 `fileAccess` 를 지난다. 공유받은 공간 · 그 대화의 청중 · 주인 공간인지가 여기서 함께 걸린다.
  */
 /**
- * 드라이브를 호출한 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 호출된 앱이다.
+ * 드라이브를 호출한 이. 창의 사람이거나, 배포된 에이전트가 연 세션이거나, 그 세션에서 호출된 앱이다.
  *
- * ⚠ 앱(`app_actor`)은 앱을 호출한 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 버전의 쓴
+ * ⚠ 앱(`app_actor`)은 앱을 호출한 세션의 배포된 에이전트 자격으로 판정받는다. 그 배포된 에이전트가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 버전의 쓴
  *    이는 앱이다. `drive.read` · `drive.write` 의 동의는 그 앞에서 앱 API(`app-api.ts`)가 판정한다.
  */
 export type DriveCaller =
@@ -40,21 +41,21 @@ export type DriveCaller =
     | { readonly type: "session_actor"; readonly sessionId: string }
     | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string }
     /**
-     * 백그라운드 정리기(2026-11-06). 날것 하나를 정리하는 동안만 그 날것의 배포와 청중으로 호출한다. 메모리 폴더만 읽고 쓰고, 판정은 도메인의
+     * 백그라운드 정리기(2026-11-06). 날것 하나를 정리하는 동안만 그 날것의 배포된 에이전트와 청중으로 호출한다. 메모리 폴더만 읽고 쓰고, 판정은 도메인의
      * `compilerReads` · `compilerWrites` 하나다. 공유받은 파일은 보지 않는다
      */
     | { readonly type: "compiler_actor"; readonly captureId: string; readonly alsoCaptureIds?: ReadonlyArray<string>; readonly compiler: CompilerScope };
 
 export interface Caller
 {
-    /** 판정받는 쪽. 정리기는 명부의 사람 · 배포가 아니라 날것의 배포와 청중(`compiler`)으로 판정받는다 */
+    /** 판정받는 쪽. 정리기는 명부의 사람 · 배포된 에이전트가 아니라 날것의 배포된 에이전트와 청중(`compiler`)으로 판정받는다 */
     readonly actor: Actor | { readonly type: "compiler"; readonly compiler: CompilerScope };
     readonly author: FileAuthor;
     /** 세션의 이름으로 호출했으면 그 세션의 청중. 사람이 창에서 호출하면 없다 */
     readonly audience?: Audience;
 }
 
-/** 호출한 이를 판정받는 쪽과 버전에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 호출된 앱)은 `undefined` 다 */
+/** 호출한 이를 판정받는 쪽과 버전에 적을 쓴 이로 옮긴다. 배포된 에이전트 없이 연 세션과 없는 세션(과 그 세션에서 호출된 앱)은 `undefined` 다 */
 export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | undefined> =>
 {
     if (by.type === "user_actor")
@@ -90,30 +91,35 @@ export const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolea
 /** 세션이 호출하면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 호출하면 늘 그렇다 */
 export const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
 
-/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
+/**
+ * 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다. 하모니의 내부 줄(`managedInstanceIds`)은 늘 싣는다. 하모니에게는 에이전트 공간이 없어
+ * 그 공간을 주인으로 삼거나 공유받은 파일이 어느 공간의 판정에서도 읽히지 않아야 한다(2026-11-19).
+ */
 const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
 {
-    const [members, instances, teams, project] = await Promise.all([
+    const [members, instances, teams, project, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         scope.kind === "project" ? config.store.getProject(config.tenantId, scope.projectId) : Promise.resolve(undefined),
+        config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects: project === undefined ? [] : [project] };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects: project === undefined ? [] : [project] };
 };
 
 /** 조직의 명부 전체. 팀과 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
 export const fullRoster = async (config: KernelConfig): Promise<Roster & { readonly rows: ReadonlyArray<Project> }> =>
 {
-    const [members, instances, teams, projects] = await Promise.all([
+    const [members, instances, teams, projects, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
+        config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects, rows: projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects, rows: projects };
 };
 
 interface Access

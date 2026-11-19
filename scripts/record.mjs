@@ -181,7 +181,7 @@ const ready = async () =>
     return false;
 };
 
-/** 시나리오가 세우는 받는 이. 새 배포와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다. 정의의 스킬(`setup.skills`)이 있으면 함께 적는다 */
+/** 시나리오가 세우는 받는 이. 새 배포와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다. 시나리오의 스킬(`setup.skills`)이 있으면 그 앱을 정의의 앱 칸에 적는다 */
 const recipient = async () =>
 {
     if (scenario.setup.kind === "harmony")
@@ -192,8 +192,11 @@ const recipient = async () =>
     }
 
     const name = scenario.setup.name ?? `녹화 ${options.name} ${Date.now()}`;
-    const skills = (scenario.setup.skills ?? []).map((skillId) => ({ type: "custom", skill_id: skillId }));
-    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, ...(scenario.setup.system === undefined ? {} : { system: scenario.setup.system }), tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills, hooks: [] }) });
+    // ⚠ 에이전트 정의는 스킬을 따로 적지 않는다(2026-11-18). 시나리오의 스킬(`<앱 번호>:<스킬 이름>`)이 있으면 그 앱과 시나리오가 추가하는 앱을 정의의 앱 칸에 적는다.
+    //   앱 칸을 적으면 적은 앱만 실리므로 시나리오의 앱도 함께 적는다
+    const skillApps = (scenario.setup.skills ?? []).map((skillId) => skillId.split(":")[0] ?? "").filter((appId) => appId !== "");
+    const apps = skillApps.length === 0 ? [] : [...new Set([...(scenario.apps ?? []), ...skillApps])];
+    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, ...(scenario.setup.system === undefined ? {} : { system: scenario.setup.system }), tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }], ...(apps.length === 0 ? {} : { apps }), hooks: [] }) });
     const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
 
     return deployment.body.id;
@@ -408,7 +411,7 @@ const record = async () =>
         const uploads = message.upload === undefined ? [] : [{ name: message.upload, mediaType: mediaTypeOf(message.upload), data: readFileSync(join(dir, message.upload)).toString("base64") }];
         const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
 
-        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
+        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포된 에이전트에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
         if (message.newSession === true && sessionId !== undefined)
         {
             const archived = await call(`/api/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify({ archived: true }) });

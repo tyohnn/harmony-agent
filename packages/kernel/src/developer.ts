@@ -39,10 +39,10 @@ export const pseudonymDigest = (tenantId: string, appId: string, env: NodeJS.Pro
     return (kind, id) => createHash("sha256").update(`${secret}\u0000${tenantId}\u0000${appId}\u0000${kind}\u0000${id}`).digest("hex");
 };
 
-/** 조직의 이름들. 사람(조직의 사람)과 에이전트(배포와 그 정의)다 */
+/** 조직의 이름들. 사람(조직의 사람)과 에이전트(배포된 에이전트와 그 에이전트 정의)다 */
 const namesOf = async (config: KernelConfig): Promise<ReadonlyArray<Named>> =>
 {
-    const [members, instances, agents] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listInstances(config.tenantId), config.store.listAgents(config.tenantId)]);
+    const [members, instances, agents] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listAgentInstances(config.tenantId), config.store.listAgents(config.tenantId)]);
 
     return [
         ...members.flatMap((member): ReadonlyArray<Named> => (member.name === undefined ? [] : [{ kind: "person", id: member.userId, name: member.name }])),

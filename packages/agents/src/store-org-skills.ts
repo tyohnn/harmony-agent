@@ -41,7 +41,7 @@ export interface OrgSkillStore
     listSkills(tenantId: string, filter?: { readonly archived?: boolean }): Promise<ReadonlyArray<OrgSkill>>;
     /** 보관한다. 이미 보관했으면 그대로 돌려준다 */
     archiveSkill(tenantId: string, id: string): Promise<OrgSkill | undefined>;
-    /** 새 버전. 번호는 1 부터 차례로 붙는다(제안도 받는다). 없거나 보관한 스킬이거나 올린 이가 이 조직 사람 · 배포가 아니면 `undefined` 다 */
+    /** 새 버전. 번호는 1 부터 차례로 붙는다(제안도 받는다). 없거나 보관한 스킬이거나 올린 이가 이 조직 사람 · 배포된 에이전트가 아니면 `undefined` 다 */
     addSkillVersion(tenantId: string, skillId: string, version: NewSkillVersion): Promise<SkillVersion | undefined>;
     getSkillVersion(tenantId: string, skillId: string, version: number): Promise<SkillVersion | undefined>;
     /** 번호 차례다 */

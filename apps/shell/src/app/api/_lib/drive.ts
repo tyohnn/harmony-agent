@@ -6,7 +6,7 @@ import { parseSpace } from "@/lib/drive";
  * 드라이브 창구들이 함께 쓰는 것. 주소의 `?space=` 를 공간으로 읽고, 호출한 이를 관문이 들인 사람으로 정한다.
  *
  * ⚠ **창이 호출하는 드라이브는 늘 관문이 들인 사람의 자격이다.** 판정은 커널의 드라이브 API 가 하고, 여기서는 누가 호출했는지만 넘긴다.
- *    세션은 커널 안에서 그 배포의 자격으로 호출하므로 이 창구를 지나지 않는다.
+ *    세션은 커널 안에서 그 배포된 에이전트의 자격으로 호출하므로 이 창구를 지나지 않는다.
  */
 export const callerOf = (kernel: KernelConfig): DriveCaller => ({ type: "user_actor", userId: personOf(kernel)?.userId ?? "" });
 

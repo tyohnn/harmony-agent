@@ -12,7 +12,7 @@ export const channelMentionCandidates = async (channel: ChannelScope, config: Ke
 {
     const [members, instances, teams, projects, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
         config.store.listAgents(config.tenantId),

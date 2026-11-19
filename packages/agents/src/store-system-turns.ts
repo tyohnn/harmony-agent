@@ -19,7 +19,7 @@ export interface SystemTurnRecord
 {
     readonly turnId: string;
     readonly sessionId: string;
-    /** 그 세션을 연 배포. 처리기는 이 배포의 자격으로 호출한다 */
+    /** 그 세션을 연 배포된 에이전트. 처리기는 이 배포된 에이전트의 자격으로 호출한다 */
     readonly instanceId: string;
     /** 그 턴에 준 도구의 이름(`drive.write` 꼴) */
     readonly tools: ReadonlyArray<string>;

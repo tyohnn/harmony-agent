@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import { audienceSeesSpace } from "./audience";
 import { audienceCoversSpace, type WriteVerdict } from "./audience-write";
-import { canRead, canWrite, sameScope, type DriveEntry, type SpaceScope } from "./drive";
+import { canRead, canWrite, hasAgentSpace, sameScope, type DriveEntry, type SpaceScope } from "./drive";
 import { inOrg, type Actor, type Roster } from "./team";
 import { type Audience } from "./visibility";
 
@@ -62,7 +62,7 @@ export interface FilePlacement
     readonly shares: ReadonlyArray<{ readonly target: SpaceScope; readonly access: ShareAccess }>;
 }
 
-/** 그 공간의 팀 · 프로젝트 · 배포(DM 이면 사람도)가 명부에 있는가. 공용 공간은 늘 있다 */
+/** 그 공간의 팀 · 프로젝트 · 배포된 에이전트(DM 이면 사람도)가 명부에 있는가. 공용 공간은 늘 있다 */
 const spaceExists = (roster: Roster, scope: SpaceScope): boolean =>
 {
     switch (scope.kind)
@@ -70,7 +70,7 @@ const spaceExists = (roster: Roster, scope: SpaceScope): boolean =>
         case "org":
             return true;
         case "agent":
-            return roster.instanceIds.includes(scope.instanceId);
+            return hasAgentSpace(roster, scope.instanceId);
         case "dm":
             return roster.instanceIds.includes(scope.instanceId) && roster.members.some((member) => member.userId === scope.userId);
         case "team":
@@ -150,7 +150,7 @@ export const canManageShares = (roster: Roster, actor: Actor, owner: SpaceScope)
  * - `agent`: 에이전트는 공유하지 못한다.
  * - `not-writer`: 주인 공간에 쓸 수 없다. 공유받은 공간에서 다시 공유하려는 사람도 여기에 걸린다.
  * - `same-space`: 주인 공간 자신에게는 공유하지 않는다.
- * - `missing-target`: 없는 공간이거나 공유하는 사람이 볼 수 없는 공간이다. 볼 수 없는 공간은 없는 것으로 답한다.
+ * - `missing-target`: 없는 공간이거나 공유하는 사람이 볼 수 없는 공간이다. 볼 수 없는 공간은 없는 것으로 답한다. 하모니에게는 에이전트 공간이 없다(2026-11-19).
  */
 export type ShareVerdict = "ok" | "agent" | "not-writer" | "same-space" | "missing-target";
 

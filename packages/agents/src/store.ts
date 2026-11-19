@@ -23,6 +23,7 @@ import type { MarketplaceStore } from "./store-marketplace";
 import type { MemoryLedgerStore } from "./store-memories";
 import type { OrganizationStore } from "./store-organization";
 import type { ProjectStore } from "./store-projects";
+import type { ProjectTriggerStore } from "./store-project-triggers";
 import type { ProxyTurnStore } from "./store-proxy-turns";
 import type { SessionRecordStore } from "./store-sessions";
 import type { SystemTurnStore } from "./store-system-turns";
@@ -34,11 +35,11 @@ export type { Tenant, TenantRow } from "./store-organization";
 export type { SessionRecord, NewSession, SessionPatch } from "./store-sessions";
 export type { ProjectMessage, Project, NewProject } from "./store-projects";
 export type { NewEnvironment, EnvironmentPatch } from "./store-environments";
-export type { Instance, NewInstance, InstancePatch } from "./store-deployments";
+export type { AgentInstance, NewAgentInstance, AgentInstancePatch } from "./store-deployments";
 
 /**
- * Store 포트. 커널이 세션 · 이벤트 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·
- * 받은편지함 · 환경과 배포의 컴퓨터를 읽고 쓰는 연산이다.
+ * Store 포트. 커널이 세션 · 이벤트 · 프로젝트 · 에이전트 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·
+ * 받은편지함 · 환경과 배포된 에이전트의 컴퓨터를 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 실행되는 개발),
  *    Postgres(Supabase). 계약 테스트 한 벌(`./contract`)이 셋을 함께 잰다.
@@ -49,6 +50,7 @@ export interface Store extends
     OrganizationStore,
     SessionRecordStore,
     ProjectStore,
+    ProjectTriggerStore,
     TeamStore,
     DriveStore,
     DefinitionStore,

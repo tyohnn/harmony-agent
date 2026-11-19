@@ -32,7 +32,7 @@ interface VersionRow
     description: string;
     status: VersionStatus;
     author_user_id: string | null;
-    author_instance_id: string | null;
+    author_agent_instance_id: string | null;
     authored_at: Date;
     decided_by: string | null;
     decided_at: Date | null;
@@ -92,7 +92,7 @@ const toVersion = (row: VersionRow, files: ReadonlyArray<FileRow> = []): SkillVe
         files: files.filter((file) => file.version === row.version).map(toFile),
         description: row.description,
         status: row.status,
-        authoredBy: toActor({ user_id: row.author_user_id, instance_id: row.author_instance_id } satisfies ActorColumns),
+        authoredBy: toActor({ user_id: row.author_user_id, agent_instance_id: row.author_agent_instance_id } satisfies ActorColumns),
         authoredAt: iso(row.authored_at),
         ...(row.decided_by === null ? {} : { decidedBy: row.decided_by }),
         ...(row.decided_at === null ? {} : { decidedAt: iso(row.decided_at) }),
@@ -270,7 +270,7 @@ export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStor
         {
             const { rows: skills } = await client.query<SkillRow>("select * from os.org_skill where tenant_id = $1 and id = $2 for update", [tenantId, skillId]);
             const author = await client.query(
-                `select 1 where ($1::uuid is not null and ${MEMBER("$3", "$1::uuid")}) or ($2::uuid is not null and exists (select 1 from os.instance where tenant_id = $3 and id = $2::uuid))`,
+                `select 1 where ($1::uuid is not null and ${MEMBER("$3", "$1::uuid")}) or ($2::uuid is not null and exists (select 1 from os.agent_instance where tenant_id = $3 and id = $2::uuid))`,
                 [userId, instanceId, tenantId],
             );
 
@@ -280,7 +280,7 @@ export const postgresOrgSkills = ({ rows, transaction }: Database): OrgSkillStor
             }
 
             const { rows: inserted } = await client.query<VersionRow>(
-                `insert into os.org_skill_version (skill_id, tenant_id, version, content, description, status, author_user_id, author_instance_id, authored_at, decided_by, decided_at)
+                `insert into os.org_skill_version (skill_id, tenant_id, version, content, description, status, author_user_id, author_agent_instance_id, authored_at, decided_by, decided_at)
                  select $1, $2, coalesce(max(version), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10 from os.org_skill_version where skill_id = $1
                  returning *`,
                 [skillId, tenantId, draft.content, draft.description, userId === null ? "proposed" : "approved", userId, instanceId, draft.now, userId, userId === null ? null : draft.now],

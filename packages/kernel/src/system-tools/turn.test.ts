@@ -10,7 +10,7 @@ import { defineTool, sdkToolName, type SystemTool } from "./registry";
 import { replayedTools, systemTurn } from "./turn";
 
 /**
- * 실물 턴 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
+ * 실물 턴 하나에 붙일 시스템 도구. 배포된 에이전트가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 코디네이터는 팀장이다.
  */
@@ -32,7 +32,7 @@ beforeAll(async () =>
 
 describe("실물 턴의 시스템 도구", () =>
 {
-    it("배포가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 계획 보기 · 재실행 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 찾기, 계획 보기, 예약 보기)만 묻지 않는다", async () =>
+    it("배포가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 계획 보기 · 재실행 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 목록 · 찾기, 계획 보기, 예약 보기)만 묻지 않는다", async () =>
     {
         const turn = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
@@ -43,10 +43,11 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__drive_read",
             "mcp__os__drive_write",
             "mcp__os__drive_history",
-            "mcp__os__channel_read",
-            "mcp__os__channel_search",
+            "mcp__os__project_read",
+            "mcp__os__project_search",
             "mcp__os__coordinator_send",
             "mcp__os__memory_view",
+            "mcp__os__memory_list",
             "mcp__os__memory_search",
             "mcp__os__memory_create",
             "mcp__os__memory_str_replace",
@@ -59,7 +60,7 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__wake_cancel",
             "mcp__os__skill_propose",
         ]);
-        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__channel_read", "mcp__os__channel_search", "mcp__os__memory_view", "mcp__os__memory_search", "mcp__os__plan_view", "mcp__os__wake_list"]);
+        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__project_read", "mcp__os__project_search", "mcp__os__memory_view", "mcp__os__memory_list", "mcp__os__memory_search", "mcp__os__plan_view", "mcp__os__wake_list"]);
     });
 
     it("배포 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>

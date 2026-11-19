@@ -4,11 +4,11 @@ import { ME } from "./auth";
 import { openTeamDetails } from "./helpers";
 
 /**
- * 11b 의 완료 조건. 배포 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
+ * 11b 의 완료 조건. 배포된 에이전트 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
  * 폴더를 고쳐 v2 로 저장한 뒤, 버전을 선택하고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 선택해 넣으면 새 팀의 채널에
  * 팀원의 소개가 서고, 그 팀의 템플릿으로 프로젝트를 연다. 넣은 팀과 연 프로젝트의 목적은 칸을 채운 글이다(2026-11-06).
  *
- * ⚠ 팀과 배포는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 잰다.
+ * ⚠ 팀과 배포된 에이전트는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 잰다.
  * ⚠ 화면 사진은 `TEMPLATE_SHOTS` 를 주면 그 폴더에도 남긴다(구성 탭 · 계획 보기 · 소개가 선 팀 채널).
  */
 const SHOTS = process.env.TEMPLATE_SHOTS;
@@ -22,11 +22,11 @@ const json = async <T>(response: Promise<{ json: () => Promise<unknown>; ok: () 
     return await settled.json() as T;
 };
 
-/** 정의 하나와 그 배포 하나를 세우고 배포의 번호를 돌려준다 */
+/** 에이전트 정의 하나와 그 배포된 에이전트 하나를 세우고 배포된 에이전트의 번호를 돌려준다 */
 const deploy = async (request: APIRequestContext, agent: string, description: string, deployment: Record<string, unknown>): Promise<string> =>
 {
     const created = await json<{ id: string }>(request.post("/api/agents", {
-        data: { name: agent, description, model: { id: "claude-opus-5-5" }, tools: [], mcp_servers: [], skills: [], hooks: [] },
+        data: { name: agent, description, model: { id: "claude-opus-5-5" }, tools: [], hooks: [] },
     }));
 
     return (await json<{ id: string }>(request.post(`/api/agents/${created.id}/instances`, { data: deployment }))).id;
@@ -44,12 +44,11 @@ test.describe("팀 템플릿", () =>
         const writer = `작성자 ${stamp}`;
         const injected = `가나 콘텐츠 ${stamp}`;
 
-        // 배포 둘(작성자는 매주 월요일 일정)과 팀장이 있는 팀
+        // 배포된 에이전트 둘과 팀장이 있는 팀. 배포된 에이전트는 일정을 들지 않아(2026-11-18, 일정은 프로젝트의 트리거) 팀 일정은 템플릿에서 더한다
         const plannerId = await deploy(page.request, `기획 에이전트 ${stamp}`, "이번 주 글감을 정한다", { name: planner });
         const writerId = await deploy(page.request, `작성 에이전트 ${stamp}`, "브리프대로 원고를 쓴다", {
             name: writer,
             initialMessage: "이번 주 글을 써 주세요.",
-            schedule: { type: "cron", expression: "0 9 * * 1", timezone: "Asia/Seoul" },
         });
         const teamId = (await json<{ id: string }>(page.request.post("/api/teams", { data: { name: team, purpose: "매주 글감을 정하고 원고를 써요." } }))).id;
 
@@ -98,7 +97,7 @@ test.describe("팀 템플릿", () =>
         await approvals.getByRole("textbox", { name: "키" }).fill("marketer");
         await approvals.getByRole("textbox", { name: "자리 이름" }).fill("승인 마케터");
 
-        // 팀원: 팀장의 설명에 채울 칸을 넣는다. 일정: 작성자의 일정과 다음 실행이 선다
+        // 팀원: 팀장의 설명에 채울 칸을 넣는다. 일정: 팀 일정을 하나 더하면 다음 실행이 선다
         await page.getByRole("tab", { name: "팀원" }).click();
 
         const lead = page.getByRole("region", { name: planner });
@@ -106,6 +105,9 @@ test.describe("팀 템플릿", () =>
         await expect(lead.getByRole("checkbox", { name: "팀 코디네이터로 정하기" })).toBeChecked();
         await lead.getByRole("textbox", { name: /^설명/ }).fill("{{company}}의 이번 주 글감을 정한다");
         await page.getByRole("tab", { name: "일정" }).click();
+        await page.getByRole("region", { name: "팀 일정" }).getByRole("button", { name: "일정 추가" }).click();
+        await page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" }).fill("0 9 * * 1");
+        await page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "보낼 메시지" }).fill("이번 주 글감을 정해 주세요.");
         await expect(page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" })).toHaveValue("0 9 * * 1");
         await expect(page.getByRole("region", { name: "팀 일정" })).toContainText("다음 실행:");
 
@@ -148,7 +150,7 @@ test.describe("팀 템플릿", () =>
         await expect(diff.getByRole("list", { name: "일반의 차이" })).toContainText("주간 콘텐츠를 기획하고 쓰는 팀");
         await expect(diff.getByRole("list", { name: "일반의 차이" })).toContainText("「매주 글감을 정하고 원고를 써요.」 → 「{{company}}의 글감을 매주 정하고 원고를 써요.」");
         await expect(diff.getByRole("list", { name: "프로젝트 템플릿의 차이" })).toContainText("목적");
-        await expect(diff.getByRole("list", { name: "팀원의 차이" })).toContainText(`바뀜${planner}정의`);
+        await expect(diff.getByRole("list", { name: "팀원의 차이" })).toContainText(`바뀜${planner}에이전트 정의`);
         await expect(diff.getByRole("list", { name: "채울 칸의 차이" })).toContainText("더함회사 이름");
         await expect(diff.getByRole("list", { name: "필요한 앱의 차이" })).toContainText("search-console");
         await expect(diff.getByRole("list", { name: "승인 자리의 차이" })).toContainText("승인 마케터");
@@ -203,7 +205,7 @@ test.describe("팀 템플릿", () =>
         await expect(review.getByRole("region", { name: "팀", exact: true })).toContainText("가나 커피의 이번 달 글을 내요.");
 
         await expect(review.getByRole("table", { name: "넣을 팀원" }).getByRole("row")).toHaveCount(3);
-        await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("0 9 * * 1 · Asia/Seoul");
+        await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("지금 실행할 때 첫 메시지");
         await expect(review.getByRole("region", { name: "승인자" })).toContainText(`승인 마케터 · ${ME.name}`);
         await expect(review.getByRole("list", { name: "빠진 앱" })).toContainText("search-console");
         await expect(review.getByRole("list", { name: "빠진 앱" }).getByRole("button", { name: "설치하기" })).toHaveAttribute("href", "/apps");
@@ -214,7 +216,7 @@ test.describe("팀 템플릿", () =>
             await page.screenshot({ path: `${SHOTS}/inject-review.png`, fullPage: true });
         }
 
-        // 넣으면 새 팀의 채널로 가고, 팀장부터 팀원의 소개가 그 배포의 메시지로 선다
+        // 넣으면 새 팀의 채널로 가고, 팀장부터 팀원의 소개가 그 배포된 에이전트의 메시지로 선다
         await page.getByRole("button", { name: "넣기", exact: true }).click();
         await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: injected })).toBeVisible();

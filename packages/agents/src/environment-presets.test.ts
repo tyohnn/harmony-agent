@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { environmentIssues, memoryOf } from "./environment";
 import { ENVIRONMENT_PRESETS, presetById, presetDraft } from "./environment-presets";
-import { skillFilter } from "./skills";
 
 describe("환경 프리셋 카탈로그", () =>
 {
@@ -49,8 +48,7 @@ describe("환경 프리셋 카탈로그", () =>
 
     it("문서 프리셋은 SDK 의 문서 스킬과 짝이고, 영상 프리셋은 Remotion 앱 스킬을 찾는다", () =>
     {
-        expect(presetById("docs")?.skills.map((skill) => skill.skill_id)).toEqual(["docx", "pptx", "xlsx", "pdf"]);
-        expect(skillFilter(presetById("docs")?.skills ?? [], []).skills).toEqual(["docx", "pptx", "xlsx", "pdf"]);
+        expect(presetById("docs")?.skills).toEqual(["docx", "pptx", "xlsx", "pdf"]);
         expect(presetById("video")?.appSkillNames).toEqual(["remotion"]);
     });
 

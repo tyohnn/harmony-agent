@@ -75,7 +75,7 @@ describe("항상 허용한 것: 보기", () =>
         const hiddenTeam = `${scout}/team:${secret}`;
         const gone = `${archived}/dm:${COLLEAGUE_USER.id}`;
 
-        // 비공개 채널에서 빠졌거나 처음부터 구성원이 아닌 자리, 보관한 배포와의 DM
+        // 비공개 채널에서 빠졌거나 처음부터 구성원이 아닌 자리, 보관한 배포된 에이전트와의 DM
         await remember(colleague, hiddenTeam, [NODE], 4);
         await remember(colleague, gone, [FETCH], 5);
         expect(await setDeploymentStatus(archived, "archive", me)).toMatchObject({ status: "archived" });

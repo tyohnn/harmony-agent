@@ -30,7 +30,7 @@ const tool = (name: string): SystemTool =>
     return found;
 };
 
-/** 그 배포가 새로 연 세션으로 호출한다 */
+/** 그 배포된 에이전트가 새로 연 세션으로 호출한다 */
 const as = async (instanceId: string): Promise<ToolCaller> => ({ sessionId: await sessionInLedger(config, instanceId), instanceId });
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> => tool(name).call(input, caller, config);

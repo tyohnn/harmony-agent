@@ -16,7 +16,7 @@ import { changeToolPermissions, toolPermissionsOf, toolPermissionsOfTenant } fro
 /**
  * 커넥터의 도구 권한(2026-11-08). 조직의 소유자가 앱의 도구마다 정책을 정하고, 세션은 그 한계 안에서만 도구를 호출한다.
  *
- * ⚠ 정하지 않은 도구는 지금 동작 그대로다: 읽기는 묻지 않고, 쓰기는 정의와 세션의 권한 방식을 따른다.
+ * ⚠ 정하지 않은 도구는 지금 동작 그대로다: 읽기는 묻지 않고, 쓰기는 에이전트 정의와 세션의 권한 방식을 따른다.
  */
 let owner: KernelConfig;
 let member: KernelConfig;
@@ -183,7 +183,7 @@ describe("도구 권한: 막기와 승인 필요는 실패 시 열리지 않는�
         expect(turn.alwaysAsk).toEqual(["mcp__notion__create_page"]);
         expect(turn.allowedTools).toEqual([]);
 
-        const answer = await hookAnswer(context, { attachments: [], excerpts: [], onInterrupt: () => undefined, apps: { servers: turn.servers, allowedTools: turn.allowedTools, alwaysAsk: turn.alwaysAsk, context: [] }, definition: { appendSystemPrompt: "", autoMemory: false, allowedTools: ["mcp__notion__"], disallowedTools: [], alwaysAsk: [], mcpServers: {}, hooks: {} } }, "PreToolUse", { tool_use_id: "t1", tool_name: "mcp__notion__create_page", tool_input: {} });
+        const answer = await hookAnswer(context, { attachments: [], excerpts: [], onInterrupt: () => undefined, apps: { servers: turn.servers, allowedTools: turn.allowedTools, alwaysAsk: turn.alwaysAsk, context: [] }, definition: { appendSystemPrompt: "", autoMemory: false, allowedTools: ["mcp__notion__"], disallowedTools: [], alwaysAsk: [], hooks: {} } }, "PreToolUse", { tool_use_id: "t1", tool_name: "mcp__notion__create_page", tool_input: {} });
 
         expect(answer.output).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: "조직의 도구 권한이 승인 필요예요." } });
     });
@@ -197,7 +197,7 @@ describe("도구 권한: 훅", () =>
         excerpts: [],
         onInterrupt: () => undefined,
         apps: { servers: {}, allowedTools: [], context: [], ...apps },
-        definition: { appendSystemPrompt: "", autoMemory: false, allowedTools: [], disallowedTools: [], alwaysAsk, mcpServers: {}, hooks: {} },
+        definition: { appendSystemPrompt: "", autoMemory: false, allowedTools: [], disallowedTools: [], alwaysAsk, hooks: {} },
     });
     const use = (name: string) => ({ tool_use_id: "t1", tool_name: name, tool_input: {} });
 

@@ -1,5 +1,5 @@
 /**
- * 세션의 DB 를 한자리에서 내보낸다. 실행되는 세션(`registry.ts`), 턴과 대기열(`turns.ts` · `turn-controls.ts`), 목록과 꼬리표(`catalog.ts`), 배포를 실행하기(`wake.ts`)로 나뉜다.
+ * 세션의 DB 를 한자리에서 내보낸다. 실행되는 세션(`registry.ts`), 턴과 대기열(`turns.ts` · `turn-controls.ts`), 목록과 꼬리표(`catalog.ts`), 배포된 에이전트를 실행하기(`wake.ts`)로 나뉜다.
  */
 export { answerQuestion, flushSession, forgetSessions, subscribe } from "./registry";
 export { answer } from "./durable";
@@ -8,7 +8,7 @@ export { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
 export type { OutgoingMessage, SendResult, StartedSession, StartOptions } from "./turns";
 export { deleteSession, hasSession, listSessions, readSessionFile, renameSession, sessionFilePath, sessionFiles, sessionSummary, setSessionFlags } from "./catalog";
 export type { SessionSummary } from "./catalog";
-export { agentVersions, archiveAgent, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./instances";
+export { agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./instances";
 export type { DeploymentSpec, InstanceMemory } from "./instances";
-export { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, setHookTarget, startScheduler, tick, wakeByEvent } from "./wake";
-export type { EventResult, HookResult, StatusResult, WakeEvent } from "./wake";
+export { runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
+export type { AppWakeRun, EventResult, StatusResult, WakeEvent } from "./wake";

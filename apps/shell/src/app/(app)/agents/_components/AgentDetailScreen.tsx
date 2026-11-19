@@ -17,7 +17,7 @@ import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame
 import { useRefresh } from "@/components/channel/useRefresh";
 import { createAgentAction, saveAgentAction } from "@/app/(app)/_lib/agentActions";
 import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
-import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
+import type { AppCatalogRow } from "@/lib/appCatalog";
 import { paths } from "@/lib/paths";
 import { PendingSection } from "@/components/screen/Pending";
 import { useUrlParams } from "@/components/screen/useUrlParams";
@@ -34,12 +34,12 @@ import type { AgentTabView } from "../_lib/loadTabs";
 
 /**
  * 에이전트 상세. Console 을 따른다: 이동 줄(에이전트 / 이름), 머리(이름 · 설명 · 번호 · 마지막 업데이트 · 만든 사람),
- * 「세션 시작」과 「…」, 그리고 탭(구성 · 세션 · 배포 · 관찰 가능성).
+ * 「세션 시작」과 「…」, 그리고 탭(구성 · 세션 · 배포된 에이전트 · 관찰 가능성).
  *
  * ⚠ 「세션 시작」은 배포를 선택해 그 배포의 새 세션을 연다. 배포가 없으면 배포 탭으로 보낸다(세션은 배포의 홈과 메모리에서 실행된다).
  * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 다른 사람이 만든 프로젝트가 쓰는 에이전트(`editable` 이 거짓)에는 세우지 않는다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
  * ⚠ 저장 · 복제 · 보관의 결과는 토스트로 알린다.
- * ⚠ 세션 탭은 기간 · 버전 · 배포 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 DB 에서 접은 수치를 보인다(`AgentObservability`).
+ * ⚠ 세션 탭은 기간 · 버전 · 배포된 에이전트 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 DB 에서 접은 수치를 보인다(`AgentObservability`).
  */
 /** 에이전트가 오기 전의 상세. 같은 프레임에 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
 export function AgentDetailPending()
@@ -54,7 +54,7 @@ export function AgentDetailPending()
                 <TabsList variant="line">
                     <TabsTrigger value="config" disabled>구성</TabsTrigger>
                     <TabsTrigger value="sessions" disabled>세션</TabsTrigger>
-                    <TabsTrigger value="deployments" disabled>배포</TabsTrigger>
+                    <TabsTrigger value="deployments" disabled>배포된 에이전트</TabsTrigger>
                     <TabsTrigger value="observability" disabled>관찰 가능성</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><PendingSection /></TabsContent>
@@ -64,16 +64,16 @@ export function AgentDetailPending()
 }
 
 /**
- * ⚠ 에이전트의 상세와 구성 탭이 쓰는 목록(`agents` · `org`)은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 세션 · 관찰 가능성은 그 탭을 연 주소에서 읽는다(`_lib/loadTabs.ts`). 고치기 · 보관은 Server Action 이고
+ * ⚠ 에이전트의 상세와 구성 탭이 쓰는 목록(`agents` · `apps`)은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 세션 · 관찰 가능성은 그 탭을 연 주소에서 읽는다(`_lib/loadTabs.ts`). 고치기 · 보관은 Server Action 이고
  *    액션이 끝나면 서버가 다시 그린다(`(app)/_lib/agentActions.ts`).
  */
-export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
+export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
     readonly id: string;
     readonly detail: AgentDetail | undefined;
     /** 멀티에이전트 칸이 선택하는 조직의 에이전트 */
     readonly agents: ReadonlyArray<AgentRow>;
     /** 도구 칸의 MCP 서버 줄이 보이는 조직의 한계 */
-    readonly org: TenantToolPermissions;
+    readonly apps: ReadonlyArray<AppCatalogRow>;
     /** 주소의 탭(`?tab=`)과 그 탭의 값(`_lib/loadTabs.ts`) */
     readonly tabView: AgentTabView;
 })
@@ -110,7 +110,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
             updated={since(agent.updatedAt, now)}
             actions={
                 <>
-                    {archived ? null : <Button variant="outline" nativeButton={false} render={<Link href={paths.deploy(agent.id)} />}><Send data-icon="inline-start" aria-hidden />배포 만들기</Button>}
+                    {archived ? null : <Button variant="outline" nativeButton={false} render={<Link href={paths.deploy(agent.id)} />}><Send data-icon="inline-start" aria-hidden />배포하기</Button>}
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -127,7 +127,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
                 <TabsList variant="line">
                     <TabsTrigger value="config">구성</TabsTrigger>
                     <TabsTrigger value="sessions">세션</TabsTrigger>
-                    <TabsTrigger value="deployments">배포</TabsTrigger>
+                    <TabsTrigger value="deployments">배포된 에이전트</TabsTrigger>
                     <TabsTrigger value="observability">관찰 가능성</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config">
@@ -135,7 +135,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
                         key={agent.version}
                         detail={detail}
                         agents={agents}
-                        org={org}
+                        apps={apps}
                         onSave={async (config) =>
                         {
                             const result = await saveAgentAction(id, config, agent.version);

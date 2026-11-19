@@ -14,7 +14,7 @@ import { live } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
-import { CHANNEL_TOOLS } from "./channel";
+import { PROJECT_TOOLS } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 import { RELAY_TOOLS } from "./relay";
 import { threadOpen } from "./thread-open";
@@ -34,7 +34,7 @@ const deploy = async (name: string): Promise<string> => (await hire((await creat
 
 const tool = (name: string) =>
 {
-    const found = [...RELAY_TOOLS, ...CHANNEL_TOOLS, threadOpen].find((candidate) => candidate.name === name);
+    const found = [...RELAY_TOOLS, ...PROJECT_TOOLS, threadOpen].find((candidate) => candidate.name === name);
 
     if (found === undefined)
     {
@@ -64,7 +64,7 @@ const eventsOf = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 배포가 답한 세션 하나를 DB 에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
+/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 배포된 에이전트가 답한 세션 하나를 DB 에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
 const threadSession = async (channel: ChannelScope, instanceId: string, opening: { readonly text: string; readonly relay?: Relay; readonly options?: { readonly model: string } } = { text: "가을 카피 정리해 줘" }, messageId: string = randomUUID()): Promise<{ readonly messageId: string; readonly sessionId: string }> =>
 {
     const sessionId = randomUUID();
@@ -166,7 +166,7 @@ describe("스레드에 전하기(thread.send)", () =>
         expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), thread: thread.messageId, to: "조사", sessionId: thread.sessionId, left: 2 } });
         await vi.waitFor(() => expect(eventsOf(thread.sessionId).find((event) => event.kind === "user.said" && event.relay !== undefined)).toMatchObject({ relay: { via: "thread.send", from: { name: "팀장" }, hops: 1 } }));
 
-        const read = await call("channel.read", { channel: keyOf(marketing), thread: thread.messageId }, caller);
+        const read = await call("project.read", { channel: keyOf(marketing), thread: thread.messageId }, caller);
         const lines = Array.isArray(data(read).lines) ? data(read).lines : [];
 
         expect(lines).toContainEqual(expect.objectContaining({ who: "팀장", role: "relay", text: "카피가 근거 자료를 찾고 있어요. 찾은 출처를 이 스레드에 답해 주세요." }));

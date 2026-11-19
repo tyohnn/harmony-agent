@@ -126,7 +126,7 @@ const closingTurn = (events: ReadonlyArray<Timed>): ReadonlyArray<Timed> =>
 
 /**
  * 스레드 세션의 턴이 끝났을 때 호출한다(`turns.ts` · `durable.ts`). 그 턴에서 에이전트가 `thread.done` 으로 스레드를 끝냈으면 조직의 로그에 `thread.closed` 를
- * 덧붙이고(토픽: 뿌리 메시지 · 그 세션 · 채널) 곧바로 넘긴다. 덧붙인 이벤트를 돌려준다. 중간 턴(끝내지 않은 턴) · 채널 스레드의 세션이 아닌 세션 · DB 에 그 배포가
+ * 덧붙이고(토픽: 뿌리 메시지 · 그 세션 · 채널) 곧바로 넘긴다. 덧붙인 이벤트를 돌려준다. 중간 턴(끝내지 않은 턴) · 채널 스레드의 세션이 아닌 세션 · DB 에 그 배포된 에이전트가
  * 끝낸 기록이 없는 턴은 `undefined` 다.
  */
 export const recordThreadTurn = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<TenantEvent | undefined> =>

@@ -5,7 +5,7 @@ import { channelVisibility, seesChannel, type Audience } from "./visibility";
 
 /**
  * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b, 사람의 결정). 대화를 보는 사람들(청중, `Audience`)이 함께 볼 수 있는
- * 채널 · 드라이브 공간을 셈한다. 시스템 도구(`channel.read` · `channel.search` · `drive.*` · `memory.*`)와 턴 앞에 싣는 메모리가 이 판정을 지난다
+ * 채널 · 드라이브 공간을 셈한다. 시스템 도구(`project.read` · `project.search` · `drive.*` · `memory.*`)와 턴 앞에 싣는 메모리가 이 판정을 지난다
  * (`docs/decisions/2026-11-05-조직-안의-채널은-공개와-비공개로-나누고-DM-은-그-사람-것이며-에이전트는-보는-사람의-범위-안에서만-꺼낸다.md`).
  *
  * | 청중 | 읽는 채널 · 공간 |
@@ -59,10 +59,10 @@ export const audienceSeesSpace = (audience: Audience, space: SpaceScope, roster:
     return channel === undefined || audienceSeesChannel(audience, channel, roster);
 };
 
-/** 그 배포가 그 대화에서 읽어도 되는 채널인가. 구성원인 채널 가운데 청중이 함께 볼 수 있는 것이다 */
+/** 그 배포된 에이전트가 그 대화에서 읽어도 되는 채널인가. 구성원인 채널 가운데 청중이 함께 볼 수 있는 것이다 */
 export const agentReadsChannel = (roster: Roster, instanceId: string, audience: Audience, channel: ChannelScope): boolean =>
     seesChannel(roster, { type: "instance", instanceId }, channel) && audienceSeesChannel(audience, channel, roster);
 
-/** 그 배포가 그 대화에서 읽어도 되는 드라이브 공간인가. 배포가 읽을 수 있는 공간(`canRead`) 가운데 청중이 함께 볼 수 있는 것이다 */
+/** 그 배포된 에이전트가 그 대화에서 읽어도 되는 드라이브 공간인가. 배포된 에이전트가 읽을 수 있는 공간(`canRead`) 가운데 청중이 함께 볼 수 있는 것이다 */
 export const agentReadsSpace = (roster: Roster, instanceId: string, audience: Audience, space: SpaceScope): boolean =>
     canRead(roster, { type: "instance", instanceId }, space) && audienceSeesSpace(audience, space, roster);

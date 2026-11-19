@@ -8,9 +8,9 @@ import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 /**
  * DB 계약 가운데 팀 템플릿(11단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다. 넣은 조직은 올리기로 선택할 때까지 넣은 버전을 실행한다.
+ * ⚠ 템플릿은 에이전트 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다. 넣은 조직은 올리기로 선택할 때까지 넣은 버전을 실행한다.
  * ⚠ 팀이 실행되는 템플릿은 출처를 번호로만 적는다. 다른 조직의 템플릿일 수 있고, 그 템플릿이 사라져도 팀은 넣은 내용으로 실행된다.
- *    DB 는 팀 · 승인자 · 배포가 그 테넌트의 것인지만 지킨다.
+ *    DB 는 팀 · 승인자 · 배포된 에이전트가 그 테넌트의 것인지만 지킨다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -18,7 +18,7 @@ const at = (minute: number): string => `2026-11-05T03:${String(minute).padStart(
 
 const renamed = (name: string): Template => ({ ...SEO_GEO_TEAM, name });
 
-/** 조직에 에이전트 하나를 고용하고 정의와 배포의 번호를 돌려준다 */
+/** 조직에 에이전트 하나를 고용하고 에이전트 정의와 배포된 에이전트의 번호를 돌려준다 */
 const hired = async (store: Store, tenantId: string, name: string): Promise<{ readonly agentId: string; readonly instanceId: string }> =>
 {
     const definition = await store.createAgent(tenantId, { id: id(), config: blankConfig(name), now: at(0) });

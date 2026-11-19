@@ -36,9 +36,9 @@ export interface RealTurn
     readonly options?: TurnOptions;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
-    /** 인스턴스로 연 세션이면 그 정의의 버전을 옮긴 선택(시스템 프롬프트 · 도구 · MCP · 훅 · 스킬 필터) */
+    /** 인스턴스로 연 세션이면 그 에이전트 정의의 버전을 옮긴 선택(시스템 프롬프트 · 도구 · MCP · 훅 · 스킬 필터) */
     readonly definition?: DefinitionOptions;
-    /** 배포의 예산(달러). SDK 의 `maxBudgetUsd` 로 넘겨 넘으면 세션이 멈춘다 */
+    /** 배포된 에이전트의 예산(달러). SDK 의 `maxBudgetUsd` 로 넘겨 넘으면 세션이 멈춘다 */
     readonly budgetUsd?: number;
     /** 설치한 앱의 MCP 서버와 묻지 않을 도구, 그리고 화면이 붙여 둔 문맥(`app-turn.ts`) */
     readonly apps?: {
@@ -52,7 +52,7 @@ export interface RealTurn
     readonly plugins?: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
     /** 채널 스레드의 세션이면 그 턴의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */
     readonly briefing?: string;
-    /** 배포가 연 세션이면 시스템 도구의 `os` 서버와 묻지 않을 도구(`system-tools/turn.ts`) */
+    /** 배포된 에이전트가 연 세션이면 시스템 도구의 `os` 서버와 묻지 않을 도구(`system-tools/turn.ts`) */
     readonly system?: {
         readonly allowedTools: ReadonlyArray<string>;
         /** 실행기의 연결로 잇는 MCP 서버의 이름(`os`). 명세의 `linkedMcp` 로 가고, 키는 없다 */
@@ -75,13 +75,13 @@ export interface RealTurn
      * 시작한 사람이 없는 턴(시스템이 실행한 턴)에는 주지 않는다
      */
     readonly rules?: TurnRules;
-    /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 턴 앞에 받고 턴 끝에 올린다 */
+    /** 배포된 에이전트의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 턴 앞에 받고 턴 끝에 올린다 */
     readonly drive?: SeatDrive;
     /** 대화 기록을 옮겨 적을 그 세션의 DB(`transcripts.ts`). 주면 실행기가 SDK 의 `sessionStore` 로 기록을 DB 에 적고 `resume` 도 DB 에서 한다 */
     readonly transcripts?: TurnTranscripts;
-    /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
+    /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포된 에이전트가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
-    /** 자리의 컴퓨터 규격(배포의 컴퓨터가 뜬 설정, 없으면 배포가 가리키는 환경). 샌드박스 어댑터가 자리의 샌드박스를 켤 때 읽는다 */
+    /** 자리의 컴퓨터 규격(배포된 에이전트의 컴퓨터가 뜬 설정, 없으면 배포된 에이전트가 가리키는 환경). 샌드박스 어댑터가 자리의 샌드박스를 켤 때 읽는다 */
     readonly computer?: SeatComputer;
     /** 자리에 브라우저(13b)가 있는지. `runReal` 이 어댑터를 보고 채우고, 시스템 프롬프트에 브라우저의 안내가 붙는다 */
     readonly browser?: true;
@@ -117,22 +117,22 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
 };
 
 /**
- * 턴에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
+ * 턴에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 서버는 설치한 앱의 서버뿐이다(에이전트 정의는 서버를 적지 않는다, 2026-11-18).
+ * 묻지 않을 도구 · 뺄 도구는 배포된 에이전트의 도구 권한(`definition`)과 조직의 상한(`apps`)을 함께 싣는다.
  *
- * ⚠ **`os` 서버는 여기 없다.** 실행기의 연결로 잇고(`linkedMcp`), 정의나 앱이 같은 이름의 서버를 적으면 명세에서 뺀다(`turnSpec`). 그 이름은 커널이 쓴다.
+ * ⚠ **`os` 서버는 여기 없다.** 실행기의 연결로 잇고(`linkedMcp`), 에이전트 정의나 앱이 같은 이름의 서버를 적으면 명세에서 뺀다(`turnSpec`). 그 이름은 커널이 쓴다.
  * ⚠ 작업 목록 도구는 늘 허용에 넣어 켜고, 세션 밖에서 살 수 없는 내장 도구는 늘 뺀다(`builtin-tools.ts`).
  */
 export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; disallowedTools: Array<string>; mcpServers: Record<string, McpHttpServerConfig> } => ({
     allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? []), ...TASK_TOOLS],
     disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? []), ...OFF_BUILTINS],
-    mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}) },
+    mcpServers: { ...(turn.apps?.servers ?? {}) },
 });
 
 /**
- * 턴에 넘길 SDK 의 스킬 필터. 정의가 스킬을 적었을 때만 넘기고(`instances.ts` 의 `definitionOptions`), 적지 않았으면 넘기지 않아 설치한 앱의
- * 스킬이 모두 실린다.
+ * 턴에 넘길 SDK 의 스킬 필터. 그 자리에서 끈 스킬이 실렸을 때만 넘기고(`toggles.ts` 의 `withoutOffSkills`), 아니면 넘기지 않아 실린 앱의 스킬이 모두 보인다.
  *
- * ⚠ **빈 목록도 넘긴다.** 정의가 적은 스킬이 모두 버려졌을 때 필터를 빼면 정의가 적지 않은 스킬이 모두 보이게 된다.
+ * ⚠ **빈 목록도 넘긴다.** 실린 스킬을 모두 껐을 때 필터를 빼면 끈 스킬이 다시 보이게 된다.
  */
 export const skillOptions = (turn: Pick<RealTurn, "definition">): { skills?: Array<string> } =>
     turn.definition?.skills === undefined ? {} : { skills: [...turn.definition.skills] };
@@ -156,16 +156,16 @@ const promptOf = (context: RunContext, turn: RealTurn): TurnSpec["prompt"] =>
 };
 
 /**
- * 덧붙일 시스템 프롬프트: 정의의 것 · 자리의 드라이브 안내 · 브라우저의 안내(13b). 브라우저의 안내는 브라우저가 있는 어댑터에서만 붙인다.
+ * 덧붙일 시스템 프롬프트: 에이전트 정의의 것 · 자리의 드라이브 안내 · 브라우저의 안내(13b). 브라우저의 안내는 브라우저가 있는 어댑터에서만 붙인다.
  * 없는 곳에서 안내하면 모델이 없는 도구를 호출한다.
  */
 export const appendedPrompt = (definition: string | undefined, drive: string | undefined, browser: boolean): string =>
     [definition ?? "", drive ?? "", browser ? BROWSER_GUIDE : ""].filter((part) => part !== "").join("\n\n");
 
 /**
- * 턴 명세를 조합한다(실행 구조 C-1). 입력칸의 선택한 것 · 정의 · 설치한 앱 · 시스템 도구 · 예산 · 이어 갈 세션을 실행기가 받을 값 하나로 모은다.
+ * 턴 명세를 조합한다(실행 구조 C-1). 입력칸의 선택한 것 · 에이전트 정의 · 설치한 앱 · 시스템 도구 · 예산 · 이어 갈 세션을 실행기가 받을 값 하나로 모은다.
  *
- * ⚠ 배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06).
+ * ⚠ 배포된 에이전트의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06).
  * ⚠ 「항상 허용」의 규칙은 설정의 `permissions.allow` 로 싣는다(2026-11-11). 작업 폴더의 설정 파일은 읽지 않으므로 규칙이 가는 길은 이것뿐이다.
  */
 export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTurn): TurnSpec =>

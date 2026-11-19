@@ -68,7 +68,6 @@ export const PlanView = Schema.Struct({
         name: Schema.String,
         model: Schema.String,
         lead: Schema.Boolean,
-        schedule: Schema.optionalKey(Schema.Struct({ expression: Schema.String, timezone: Schema.String })),
         initialMessage: Schema.optionalKey(Schema.String),
     })),
     approvers: Schema.Array(Schema.Struct({ slot: Schema.String, label: Schema.String, userId: Schema.String, name: Schema.String })),

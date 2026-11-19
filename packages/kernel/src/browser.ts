@@ -10,7 +10,7 @@ import { runnerHost, type RunnerHost } from "./runner/select";
 import { seatComputer } from "./turn-real";
 
 /**
- * 자리의 브라우저 열기(13b). 세션을 볼 수 있는 사람에게 그 세션의 자리(배포 × 자리)의 브라우저 스트림 주소와 보기 키를 낸다
+ * 자리의 브라우저 열기(13b). 세션을 볼 수 있는 사람에게 그 세션의 자리(배포된 에이전트 × 자리)의 브라우저 스트림 주소와 보기 키를 낸다
  * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
  *
  * ⚠ **누가 볼 수 있는지는 세션의 판정 그대로다**(`seesSeat`). 채널의 세션은 그 채널을 보는 사람, DM 은 연 사람이다. 볼 수 없으면 없는 것으로 답한다(부재).
@@ -113,7 +113,7 @@ export const openSessionBrowser = async (sessionId: string, choice: BrowserChoic
     const now = (options.now ?? new Date()).getTime();
     const token = viewerToken();
     const expiresAt = now + VIEWER_LIFETIME_MS;
-    const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+    const instance = record.instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, record.instanceId);
     const computer = await seatComputer(instance, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 자리의 컴퓨터 규격을 읽지 못했어요(${sessionId})`, error);

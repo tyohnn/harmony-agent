@@ -28,7 +28,7 @@ import { EnvironmentSections } from "./EnvironmentSections";
 import { useInstalledApps } from "./useInstalledApps";
 
 /**
- * 환경 하나를 만들거나 고치는 대화 상자(2026-11-11). 환경은 따로 모아 보는 표 없이 배포의 「환경」 선택기에서 선택하고, 「편집」 · 「새 환경」이
+ * 환경 하나를 만들거나 고치는 대화 상자(2026-11-11). 환경은 따로 모아 보는 표 없이 배포된 에이전트의 「환경」 선택기에서 선택하고, 「편집」 · 「새 환경」이
  * 이 대화 상자를 연다(Claude Code 의 「클라우드 환경 편집」을 따른다).
  *
  * ⚠ 고칠 때(`environmentId`)는 호스팅을 글로만 보이고, 비밀을 바꿀 수 없는 사람에게는 비밀 단락이 읽기만 한다. 만들 때만 호스팅을 선택한다.
@@ -177,7 +177,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
                     onSubmit={(event) =>
                     {
                         // ⚠ 대화 상자는 포털로 뜨지만 React 의 이벤트는 컴포넌트 나무를 따라 올라간다. 막지 않으면 이 저장이
-                        //    바깥 양식(배포 만들기)의 제출로도 번져 배포가 함께 만들어진다
+                        //    바깥 양식(에이전트 배포하기)의 제출로도 번져 배포된 에이전트가 함께 만들어진다
                         event.preventDefault();
                         event.stopPropagation();
                         save();
@@ -215,7 +215,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
                     <AlertDialogContent>
                         <AlertDialogHeader>
                             <AlertDialogTitle>환경을 보관할까요?</AlertDialogTitle>
-                            <AlertDialogDescription>보관하면 고칠 수 없고 새 배포에서 선택할 수 없어요. 이미 쓰는 배포는 그대로 실행돼요.</AlertDialogDescription>
+                            <AlertDialogDescription>보관하면 고칠 수 없고 새로 배포할 때 선택할 수 없어요. 이미 쓰는 배포된 에이전트는 그대로 실행돼요.</AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>닫기</AlertDialogCancel>

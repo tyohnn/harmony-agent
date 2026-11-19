@@ -12,11 +12,11 @@ import { appGroups, withToggle, type AppGroup, type ChannelToggles, type MenuRow
 import { saveChannelToggleAction } from "@/app/(app)/_lib/toggleActions";
 
 /**
- * 채널의 켜기 설정(2026-11-11, 세 층 가운데 켜기). 팀 설정과 프로젝트 채널의 「연결」 창이 끼운다. 앱마다 이름 · 스위치 · 「연결 필요」이고,
+ * 채널의 켜기 설정(2026-11-11, 세 층 가운데 켜기). 팀 설정과 프로젝트 화면의 「앱」 탭이 끼운다. 앱마다 이름 · 스위치 · 「연결 필요」이고,
  * 켜진 앱의 줄 아래에 그 앱의 스킬이 선다(`appGroups`).
  *
  * ⚠ 채널 하나에 설정 하나이고, 채널의 목적을 고칠 수 있는 사람만 바꾼다. 바꿀 수 없는 사람에게는 스위치가 읽기 전용으로 선다(`menuRows` 의 `locked`).
- * ⚠ 켜짐은 창을 연 주소를 보고 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts`). 스위치는 Server Action 이고(`toggleActions.ts`) 답을 기다리지 않고
+ * ⚠ 켜짐은 창 · 탭을 연 주소를 보고 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts` · `projects/_lib/loadProjectTab.ts`). 스위치는 Server Action 이고(`toggleActions.ts`) 답을 기다리지 않고
  *    먼저 바꾼다(`useOptimistic`). 액션은 다시 그리지 않으므로 받은 답으로 이 상태를 맞추고, 받지 않았으면 스위치가 돌아가며 이유가 한 줄 선다.
  * ⚠ 그래서 꺼 둔 앱을 켜도 그 앱의 스킬은 창을 다시 열 때 선다. 끈 앱의 스킬은 바로 사라진다.
  */

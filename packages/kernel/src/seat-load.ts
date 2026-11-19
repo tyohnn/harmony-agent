@@ -1,25 +1,26 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { channelOfKey, currentVersionOf, legacySkillRename, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
+import { appsToLoad, channelOfKey, currentVersionOf, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type DroppedApp, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
 import { validAppId, type AppManifest } from "@os-playground/apps";
 
 import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
 import { myInstallations } from "./installations";
-import { loggedAs } from "./failure";
 import { ensurePlugin } from "./plugin-folder";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
 /**
  * 세션 턴이 싣는 앱과 독립 스킬(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  *
- * ⚠ **배포의 세션은 조직이 설치한 앱과 보관하지 않은 독립 스킬을 모두 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다.** 붙이기는 걷었다.
+ * ⚠ **배포의 세션은 정의에 적힌 앱 가운데 실행 주체가 추가한 것과 그 조직 앱의 스킬을 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다**
+ *    (2026-11-18, 도메인의 `appsToLoad` · `runnerOf`). 정의에 적혔지만 추가하지 않은 앱은 `droppedApps` 와 `missing` 으로 돌려준다. ⚠ 앱 칸이 없는 옛 정의는
+ *    지금까지처럼 실행 주체가 추가한 앱을 모두 싣는다. 고치지 않은 에이전트가 말없이 앱을 잃지 않게 하려는 것이다. 붙이기는 걷었다.
  *    자리는 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(일정 · 웹훅 · 지금 실행)은
  *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
  * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. DB 가 실패하면 끈 것이 없는 것으로 보고 턴을 실행한다.
- * ⚠ 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
+ * ⚠ 스킬 플러그인은 실리는 앱의 것만 짓는다(`skillApps`). 에이전트 정의는 스킬을 따로 적지 않고(2026-11-18) 앱이 스킬을 싣는다. 그 자리에서 끈 앱은 서버도 스킬도 싣지 않는다.
  * ⚠ 조직의 스킬은 폴더째(2026-11-07) 조직 앱마다 SDK 의 플러그인 하나(이름은 앱 번호)로 싣는다(2026-11-16). SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 호출하므로
  *    세션이 보는 이름은 다른 앱의 스킬과 같은 `<앱 번호>:<이름>` 이다. 조직 앱을 끄면 그 안의 스킬도 모두 빠진다.
  */
@@ -30,39 +31,18 @@ export interface SeatLoad
         readonly plugins: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
         readonly names: ReadonlyArray<string>;
     };
-    /** 스킬 플러그인을 지을 앱. 실리는 앱과 정의가 스킬을 적은 앱(꺼도)이다 */
+    /** 스킬 플러그인을 지을 앱. 실리는 앱과 에이전트 정의가 스킬을 적은 앱(꺼도)이다 */
     readonly skillApps: ReadonlyArray<AppManifest>;
     /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
     readonly off: TurnedOff | undefined;
+    /** 정의에 적혔지만 실행 주체가 추가하지 않아 싣지 않은 앱(`not-installed`). `missing` 에도 들어 `apps.missing` 으로 알린다 */
+    readonly droppedApps: ReadonlyArray<DroppedApp>;
     /**
-     * 정의의 스킬이 가리키지만 실행 주체가 추가하지 않아 싣지 않은 앱 번호(2026-11-18). 턴은 `apps.missing` 으로 알린다. 정의는 정의일 뿐이고 무엇을 싣는지는
+     * 정의의 앱 칸이 가리키지만 실행 주체가 추가하지 않아 싣지 않은 앱 번호(2026-11-18). 턴은 `apps.missing` 으로 알린다. 정의는 정의일 뿐이고 무엇을 싣는지는
      * 실행 주체가 정한다
      */
     readonly missing: ReadonlyArray<string>;
 }
-
-/** 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
-export interface DefinitionSkill
-{
-    readonly type: string;
-    readonly skill_id: string;
-}
-
-/**
- * 정의의 스킬 가운데 옛 독립 스킬의 이름(`org:<이름>`)을 옮긴 조직 앱의 이름(`<앱 번호>:<이름>`)으로 바꾼다(2026-11-16). 정의의 버전은 고치지 않으므로
- * 이미 배포한 에이전트가 옮긴 뒤에도 같은 스킬을 싣게 턴마다 읽을 때 바꾼다. 읽지 못하면 그대로 둔다.
- */
-export const withMovedSkills = async <T extends DefinitionSkill>(skills: ReadonlyArray<T>, config: KernelConfig): Promise<ReadonlyArray<T>> =>
-{
-    if (!skills.some((skill) => skill.type === "custom" && skill.skill_id.startsWith("org:")))
-    {
-        return skills;
-    }
-
-    const rename = legacySkillRename(await config.store.listSkills(config.tenantId, { archived: true }).catch(loggedAs("옛 스킬 이름 옮기기", [])));
-
-    return skills.map((skill) => (skill.type === "custom" ? { ...skill, skill_id: rename(skill.skill_id) } : skill));
-};
 
 /** 세션이 선 채널. 채널 스레드의 세션은 그 뿌리 메시지의 채널이고, 코디네이터의 채널 세션은 머리에 적은 채널이다. 그 밖은 없다 */
 const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<ChannelScope | undefined> =>
@@ -98,46 +78,49 @@ export const turnedOffAt = async (seat: ToggleSeat, config: KernelConfig): Promi
         return [];
     }));
 
-/** 정의의 스킬이 가리키는 앱 번호 */
-const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySet<string> =>
-    new Set(skills.flatMap((skill) => (skill.type === "custom" && skill.skill_id.includes(":") ? [skill.skill_id.split(":")[0] ?? ""] : [])));
-
 /**
  * 이 세션이 싣는 앱과 조직 앱의 스킬. `installed` 는 실행 주체가 추가한 앱이고(`listApps`, 설정에 실행 주체를 실어 읽는다), 조직 앱의 스킬도 실행 주체가 추가한
  * 조직 앱의 것만 싣는다(2026-11-18). 배포 없는 세션이면 추가한 앱을 모두 싣고 조직 앱의 스킬은 싣지 않는다
  */
 export const seatLoad = async (
     sessionId: string,
-    instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill> } | undefined,
+    instance: { readonly id: string; readonly definitionApps?: ReadonlyArray<string> } | undefined,
     installed: ReadonlyArray<AppManifest>,
     config: KernelConfig,
 ): Promise<SeatLoad> =>
 {
     if (instance === undefined)
     {
-        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined, missing: [] };
+        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined, droppedApps: [], missing: [] };
     }
 
     const seat = await seatOfSession(sessionId, config);
     const off = seat === undefined ? undefined : await turnedOffAt(seat, config);
     const isOff = (kind: "apps" | "skills", id: string): boolean => off?.[kind].has(id) === true;
-    const named = definitionSkillApps(instance.definitionSkills);
     // ⚠ 실행 주체가 추가한 조직 앱(보관하지 않은 것). 커넥터를 잇지 않은 조직 앱은 `installed` 에 없어 따로 읽는다
     const addedOrgApps = new Set((await myInstallations(config)).filter((row) => row.source?.kind === "org" && row.source.archived !== true).map((row) => row.manifest.id));
-    // ⚠ 조직 앱을 끄면 그 스킬도 빠진다. 정의가 그 앱의 스킬을 적었으면 앱을 꺼도 싣는다(설치한 앱의 스킬과 같은 규칙)
-    const skills = (await config.store.listSkills(config.tenantId))
-        .filter((skill) => addedOrgApps.has(skill.appId) && (!isOff("apps", skill.appId) || named.has(skill.appId)) && !isOff("skills", `${skill.appId}:${skill.name}`))
-        .map((skill) => skill.id);
     const loaded = new Set([...installed.map((app) => app.id), ...addedOrgApps]);
+    // ⚠ 정의의 앱 칸은 실행 주체가 추가한 앱 가운데서 고른다(2026-11-18). 추가하지 않은 앱은 `not-installed` 로 빠지고 `apps.missing` 으로 알린다
+    const listed = appsToLoad(instance.definitionApps === undefined ? {} : { apps: instance.definitionApps }, [...loaded]);
+    const chosen = installed.filter((app) => listed.ids.includes(app.id));
+    // ⚠ 조직 앱의 스킬은 정의의 앱 칸이 고른 조직 앱의 것만 싣고, 그 자리에서 조직 앱을 끄면 그 스킬도 빠진다
+    const skills = (await config.store.listSkills(config.tenantId))
+        .filter((skill) => addedOrgApps.has(skill.appId) && listed.ids.includes(skill.appId) && !isOff("apps", skill.appId) && !isOff("skills", `${skill.appId}:${skill.name}`))
+        .map((skill) => skill.id);
 
     return {
-        apps: installed.filter((app) => !isOff("apps", app.id)),
+        apps: chosen.filter((app) => !isOff("apps", app.id)),
         skills: await orgSkillPlugin(skills, config),
-        skillApps: installed.filter((app) => !isOff("apps", app.id) || named.has(app.id)),
+        skillApps: installed.filter((app) => listed.ids.includes(app.id) && !isOff("apps", app.id)),
         off,
-        missing: [...named].filter((appId) => appId !== "" && !loaded.has(appId)).sort(),
+        droppedApps: listed.dropped,
+        missing: [...new Set(listed.dropped.map((dropped) => dropped.appId))].sort(),
     };
 };
+
+/** 에이전트 정의에 적혔지만 이 턴에 싣지 않은 앱 모두. 설치하지 않은 앱과, 실었지만 연결하지 않아 SDK 에 넘기지 않은 앱(`appTurn` 의 `unconnected`)이다 */
+export const droppedAppsOf = (load: Pick<SeatLoad, "droppedApps">, turn: { readonly unconnected: ReadonlyArray<string> }): ReadonlyArray<DroppedApp> =>
+    [...load.droppedApps, ...turn.unconnected.map((appId) => ({ appId, reason: "not-connected" as const }))];
 
 /** 버전의 파일을 모두 읽는다. 경로가 서지 않거나 바이트를 찾지 못한 파일이 하나라도 있으면 `undefined` 다 */
 const readAll = async (version: SkillVersion, config: KernelConfig): Promise<ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> | undefined> =>

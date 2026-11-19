@@ -77,7 +77,7 @@ describe("실물 테이프 · 턴은 실행 주체의 앱으로 싣는다", () =
 
         expect(await installApp({ id: "sample-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${port}/mcp` }, permissions: ["conversation.read"] }, me)).toMatchObject({ ok: true });
 
-        const definition = { ...blankConfig("비서"), skills: [{ type: "custom" as const, skill_id: "linear:triage" }] };
+        const definition = { ...blankConfig("비서"), apps: ["sample-todo", "linear"] };
         const deployment = (await hire((await createAgent(definition, me)).id, { name: "비서" }, me))?.id ?? "";
         // ⚠ 테이프는 DM 으로 떴다. DM 을 걷은 뒤(2026-11-17)에는 같은 말로 내가 연 세션을 열고, 실행 주체는 연 사람(나)이다
         const sessionId = (await startInstanceSession(deployment, { text: ASK }, me))?.id ?? "";

@@ -27,6 +27,15 @@ describe("운영이 관리하는 정의", () =>
         expect(definitionChange(current, current)).toBe("managed");
     });
 
+    it("하모니의 정의는 운영이 관리해서 조직이 앱 · 규칙 · 트리거를 고치지 못한다", () =>
+    {
+        const current = harmonyConfig();
+
+        expect(definitionChange(current, { ...current, apps: ["linear"] })).toBe("managed");
+        expect(definitionChange(current, { ...current, rules: ["보고는 결론부터 쓴다"] })).toBe("managed");
+        expect(definitionChange(current, { ...current, triggers: [{ kind: "webhook", message: "새 이슈를 살펴 줘" }] })).toBe("managed");
+    });
+
     it("관리 표시가 없는 정의는 지금처럼 고친다", () =>
     {
         const current = blankConfig("리서처");

@@ -114,8 +114,8 @@ export const LINE_LIMIT = 300;
 const MEMBER_LIMIT = 20;
 
 const TOOL_NOTES: Readonly<Record<string, string>> = {
-    mcp__os__channel_read: "채널 본문과 스레드를 차례대로 읽는다",
-    mcp__os__channel_search: "채널의 말과 스레드 제목, 채널 공간의 파일(공유받은 파일도) 경로를 찾는다",
+    mcp__os__project_read: "프로젝트의 대화(사람이 코디네이터에게 한 말)와 스레드(세션 하나의 전체 대화)를 차례대로 읽는다. 팀 채널도 같다",
+    mcp__os__project_search: "프로젝트의 대화와 스레드 제목, 그 공간의 파일(공유받은 파일도) 경로를 찾는다",
     mcp__os__drive_read: "채널 공간의 파일을 연다",
     mcp__os__thread_open: "팀원에게 위임장을 쓰고 스레드를 연다",
     mcp__os__agent_list: "일을 넘길 수 있는 에이전트 구성원과 그 설명을 본다",
@@ -180,7 +180,7 @@ export const toolsNote = (tools: ReadonlyArray<string>): string =>
         : [
             "## 더 꺼내 보기",
             ...listed.map((name) => `- ${name}${TOOL_NOTES[name] === undefined ? "" : `: ${TOOL_NOTES[name]}`}`),
-            "- 스레드의 상세는 mcp__os__channel_read 에 thread 를 주어 읽는다.",
+            "- 스레드(세션 하나)의 전체 대화는 mcp__os__project_read 에 thread 를 주어 읽는다.",
         ].join("\n");
 };
 
@@ -311,7 +311,7 @@ const threadSection = (root: ThreadLine | undefined, lines: ReadonlyArray<Thread
     ];
     const body = [
         ...(head === undefined ? [] : [head.text]),
-        ...(dropped > 0 ? [`- …(앞선 말 ${dropped}개는 줄였다. mcp__os__channel_read 로 읽는다)`] : []),
+        ...(dropped > 0 ? [`- …(앞선 말 ${dropped}개는 줄였다. mcp__os__project_read 로 읽는다)`] : []),
         ...kept.map((line) => line.text),
     ];
 

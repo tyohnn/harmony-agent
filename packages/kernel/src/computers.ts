@@ -1,10 +1,10 @@
-import { computerDrift, driftedParts, specOf, type Computer, type ComputerDrift, type ComputerHostKind, type Environment, type EnvironmentSpec, type Instance, type SpecPart } from "@os-playground/agents";
+import { computerDrift, driftedParts, specOf, type Computer, type ComputerDrift, type ComputerHostKind, type Environment, type EnvironmentSpec, type AgentInstance, type SpecPart } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
 import { environmentOfDeployment } from "./environments";
 
 /**
- * 배포의 컴퓨터. 배포 하나에 컴퓨터 하나가 오래 서 있고(사람의 결정), 그 규격이 배포가 가리키는 환경이다. 컴퓨터를 세우는 일은 어댑터
+ * 배포된 에이전트의 컴퓨터. 배포된 에이전트 하나에 컴퓨터 하나가 오래 서 있고(사람의 결정), 그 규격이 배포된 에이전트가 가리키는 환경이다. 컴퓨터를 세우는 일은 어댑터
  * (`ComputerHost`)가 하고, 이 파일은 세우기 · 이어 쓰기 · 멈추기와 어느 설정으로 떴는지를 DB 에 적는다.
  *
  * ⚠ **지금 어댑터는 로컬 하나다**(`localComputers`). 고용할 때 펼친 홈 폴더를 그대로 컴퓨터의 자리로 쓴다. 네트워크 · 패키지 · 자원 ·
@@ -12,11 +12,11 @@ import { environmentOfDeployment } from "./environments";
  *    같은 말을 적는다. 지키는 일은 13단계의 Vercel Sandbox 어댑터가 맡는다(`docs/findings.md` 의 「Vercel Sandbox 로 옮길 수 있는지」).
  * ⚠ **환경에는 버전이 없어서 컴퓨터가 뜬 설정을 사본으로 남긴다**(`Computer.spec`). 처음 세울 때와 「새 설정으로 다시 띄우기」(`fresh`)에서만
  *    지금 환경의 설정을 담는다. 멈췄다 이어 쓰면 뜬 설정 그대로다. Vercel 의 지속 샌드박스가 스냅숏에서 이어 뜨는 것과 같다.
- * ⚠ 배포 없는 세션은 컴퓨터를 세우지 않는다. 세션마다 쓰고 버리는 작업 폴더(`workspace.ts`)가 그 몫이고, 세션에는 기본 환경만 적는다.
+ * ⚠ 배포된 에이전트 없는 세션은 컴퓨터를 세우지 않는다. 세션마다 쓰고 버리는 작업 폴더(`workspace.ts`)가 그 몫이고, 세션에는 기본 환경만 적는다.
  */
 export interface ComputerRequest
 {
-    readonly deployment: Instance;
+    readonly deployment: AgentInstance;
     /** 이 컴퓨터가 따를 설정. 처음 세우거나 다시 띄우면 지금 환경의 설정이고, 이어 쓰면 뜬 설정 그대로다 */
     readonly spec: EnvironmentSpec;
     /** 이미 있는 컴퓨터. 없으면 새로 세운다 */
@@ -31,7 +31,7 @@ export interface ComputerRequest
 export interface ComputerHost
 {
     readonly kind: ComputerHostKind;
-    /** 배포의 컴퓨터를 세우거나 이어 쓴다. 일할 자리(로컬은 폴더, 샌드박스는 이름)를 돌려준다 */
+    /** 배포된 에이전트의 컴퓨터를 세우거나 이어 쓴다. 일할 자리(로컬은 폴더, 샌드박스는 이름)를 돌려준다 */
     readonly start: (request: ComputerRequest) => Promise<{ readonly location: string }>;
     /** 멈춘다. 파일은 남는다 */
     readonly stop: (computer: Computer) => Promise<void>;
@@ -67,12 +67,12 @@ export interface ComputerStartOptions
 }
 
 /**
- * 배포의 컴퓨터를 세운다. 없으면 지금 환경의 설정으로 새로 세우고, 멈춰 있으면 뜬 설정 그대로 이어 쓰며, 떠 있으면 그대로 돌려준다.
- * `fresh` 면 떠 있어도 지금 환경의 설정으로 다시 띄운다. 없는 배포면 `undefined` 다.
+ * 배포된 에이전트의 컴퓨터를 세운다. 없으면 지금 환경의 설정으로 새로 세우고, 멈춰 있으면 뜬 설정 그대로 이어 쓰며, 떠 있으면 그대로 돌려준다.
+ * `fresh` 면 떠 있어도 지금 환경의 설정으로 다시 띄운다. 없는 배포된 에이전트면 `undefined` 다.
  */
 export const startComputer = async (deploymentId: string, config: KernelConfig, options: ComputerStartOptions = {}): Promise<Computer | undefined> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined)
     {
@@ -110,7 +110,7 @@ export const startComputer = async (deploymentId: string, config: KernelConfig, 
     });
 };
 
-/** 배포의 컴퓨터를 멈춘다. 파일과 뜬 설정은 남는다. 컴퓨터가 없으면 `undefined` 다 */
+/** 배포된 에이전트의 컴퓨터를 멈춘다. 파일과 뜬 설정은 남는다. 컴퓨터가 없으면 `undefined` 다 */
 export const stopComputer = async (deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<Computer | undefined> =>
 {
     const existing = await config.store.getComputer(config.tenantId, deploymentId);
@@ -125,7 +125,7 @@ export const stopComputer = async (deploymentId: string, config: KernelConfig, n
     return config.store.saveComputer(config.tenantId, { ...existing, status: "stopped", updatedAt: now.toISOString() });
 };
 
-/** 배포 화면이 보이는 컴퓨터: 배포가 지금 가리키는 환경, 컴퓨터가 뜬 설정, 그 둘이 맞는지와 바뀐 자리 */
+/** 배포된 에이전트 화면이 보이는 컴퓨터: 배포된 에이전트가 지금 가리키는 환경, 컴퓨터가 뜬 설정, 그 둘이 맞는지와 바뀐 자리 */
 export interface ComputerView
 {
     readonly environment: Environment;
@@ -137,7 +137,7 @@ export interface ComputerView
 
 export const computerView = async (deploymentId: string, config: KernelConfig): Promise<ComputerView | undefined> =>
 {
-    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined)
     {

@@ -35,7 +35,7 @@ import { openInstanceSession } from "./turns";
  * `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`). DM 의 「+」 메뉴는 DM 과 함께 걷었다(2026-11-17).
  *
  * 실물 턴의 몸통(`realTurn`)을 가짜 SDK 로 돌려 SDK 에 넘어간 앱 서버와 스킬 필터를 본다. 나는 조직의 소유자이고 동료는 구성원이다.
- * 작가 · 팀장 · 서기는 배포이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 턴을 재는 데 쓴다.
+ * 작가 · 팀장 · 서기는 배포된 에이전트이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 턴을 재는 데 쓴다.
  * 붙이기는 걷었다. 채널은 설치한 것을 모두 싣고 그 자리에서 끈 것만 뺀다.
  */
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -132,7 +132,7 @@ const hired = async (name: string): Promise<string> => (await hire((await create
 const install = (id: string, name: string, url: string = CLOSED): Promise<unknown> =>
     Promise.all([LOCAL_USER.id, COLLEAGUE_USER.id].map((userId) => me.store.saveAppInstallation(me.tenantId, userId, { manifest: { id, name, server: { url }, permissions: [] }, now: "2026-11-11T00:00:00.000Z" })));
 
-/** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 배포의 스레드 세션을 연다(턴은 실행하지 않는다) */
+/** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 배포된 에이전트의 스레드 세션을 연다(턴은 실행하지 않는다) */
 const threadOf = async (teamId: string, instanceId: string): Promise<string> =>
 {
     const root = await me.store.addChannelMessage(me.tenantId, { id: crypto.randomUUID(), channel: { kind: "team", teamId }, author: { type: "user", userId: LOCAL_USER.id }, text: "정리해 줘", at: "2026-11-11T00:00:00.000Z" });
@@ -142,7 +142,7 @@ const threadOf = async (teamId: string, instanceId: string): Promise<string> =>
 
 const channelOf = async (teamId: string, instanceId: string): Promise<string> => (await openInstanceSession(instanceId, system, { channel: { key: `team:${teamId}` } }))?.id ?? "";
 
-/** 새 팀을 열고 그 배포를 팀원으로 세운다. 테스트마다 채널이 따로라 앞선 테스트에서 끈 것이 걸리지 않는다 */
+/** 새 팀을 열고 그 배포된 에이전트를 팀원으로 세운다. 테스트마다 채널이 따로라 앞선 테스트에서 끈 것이 걸리지 않는다 */
 const teamWith = async (name: string, instanceId: string): Promise<string> =>
 {
     const id = (await createTeam(name, me))?.id ?? "";
@@ -199,21 +199,6 @@ const IN_CHANNEL = { inbound: { person: ME } } as const;
 
 describe("자리의 켜기에 그대로 걸리는 것", () =>
 {
-    it("정의가 적은 MCP 서버와 스킬은 끈 목록과 상관없이 실린다", async () =>
-    {
-        const config = { ...blankConfig("문서"), mcp_servers: [{ type: "url" as const, name: "docs", url: CLOSED }], skills: [{ type: "anthropic" as const, skill_id: "pdf" }] };
-        const docs = (await hire((await createAgent(config, me)).id, { name: "문서" }, me))?.id ?? "";
-        const team = await teamWith("문서팀", docs);
-
-        await off(team, "notion");
-
-        const ran = await run(await channelOf(team, docs), IN_CHANNEL);
-
-        expect(serversOf(ran)).toContain("docs");
-        expect(serversOf(ran)).not.toContain("notion");
-        expect(ran.options?.skills).toEqual(["pdf"]);
-    });
-
     it("조직이 막기로 정한 도구는 켜진 앱이어도 모델에게 서지 않고, 승인 필요로 정한 도구는 묻는다", async () =>
     {
         expect((await changeToolPermissions("board", [{ tool: "delete_card", policy: "block" }, { tool: "add_card", policy: "ask" }], me)).ok).toBe(true);
@@ -391,9 +376,9 @@ describe("채널의 켜기", () =>
     });
 });
 
-describe("정의는 켜기의 대상이 아니다", () =>
+describe("스킬은 앱이 싣는다", () =>
 {
-    it("정의가 스킬을 적은 앱을 채널에서 꺼도 그 스킬은 실린다. 앱 서버는 싣지 않는다", async () =>
+    it("채널에서 앱을 끄면 그 앱의 서버도 스킬도 싣지 않는다 — 에이전트 정의는 스킬을 따로 적지 않고 앱이 싣는다(2026-11-18)", async () =>
     {
         const appId = `tidy-${crypto.randomUUID().slice(0, 8)}`;
         const bundle = zipSync({
@@ -408,7 +393,7 @@ describe("정의는 켜기의 대상이 아니다", () =>
 
         expect(uploaded.ok && (await installOwnVersion(uploaded.version.id, undefined, me)).ok).toBe(true);
 
-        const config = { ...blankConfig("정리"), skills: [{ type: "custom" as const, skill_id: `${appId}:tidy` }] };
+        const config = { ...blankConfig("정리"), apps: [appId] };
         const tidy = (await hire((await createAgent(config, me)).id, { name: "정리" }, me))?.id ?? "";
 
         const team = await teamWith("정리팀", tidy);
@@ -418,8 +403,7 @@ describe("정의는 켜기의 대상이 아니다", () =>
         const ran = await run(await channelOf(team, tidy), IN_CHANNEL);
 
         expect(serversOf(ran)).not.toContain(appId);
-        expect(pluginSkillsOf(ran)).toContain("tidy");
-        expect(ran.options?.skills).toEqual([`${appId}:tidy`]);
+        expect(pluginSkillsOf(ran)).not.toContain("tidy");
 
         await removeApp(appId, me);
     });

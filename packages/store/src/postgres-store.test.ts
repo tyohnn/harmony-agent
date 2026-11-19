@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { defaultEnvironmentDraft } from "@os-playground/agents";
+import { blankConfig, defaultEnvironmentDraft } from "@os-playground/agents";
 import { coordinatorIn, storeContract } from "@os-playground/agents/contract";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
@@ -210,6 +210,27 @@ describe.skipIf(url === undefined)("Postgres", () =>
         const header = { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" } as const;
 
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
+    });
+
+    it("배포된 에이전트의 실행 기록 표와 재실행 줄의 실행 번호 칸은 없다(20261119008000)", async () =>
+    {
+        await fresh();
+
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        try
+        {
+            const table = await client.query("select 1 from information_schema.tables where table_schema = 'os' and table_name = 'deployment_run'");
+            const column = await client.query("select 1 from information_schema.columns where table_schema = 'os' and table_name = 'app_wake' and column_name = 'run_id'");
+
+            expect([table.rowCount, column.rowCount]).toEqual([0, 0]);
+        }
+        finally
+        {
+            await client.end();
+        }
     });
 
     it("덧붙이기만 하는 표(세션의 이벤트 · 드라이브 파일의 버전 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>

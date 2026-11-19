@@ -19,7 +19,7 @@ import { useNowOnce } from "@/lib/useNow";
  * 에이전트 상세 › 관찰 가능성. 기간(최근 7 · 30 · 90일)을 선택하면 이 에이전트의 세션으로 수치 넷(세션 · 오류율 · 입력 토큰 · 출력 토큰),
  * 「세션 활동」 그림, 분포 카드(턴 수 · 활동 시간 · 토큰의 p50 · p90 · p95), 도구 사용과 멈춘 이유을 보인다.
  *
- * ⚠ 모두 세션의 이벤트 DB 에서 접은 수치다(`sessionStats`). 이 에이전트의 배포로 연 세션만 센다.
+ * ⚠ 모두 세션의 이벤트 DB 에서 접은 수치다(`sessionStats`). 이 에이전트의 배포된 에이전트로 연 세션만 센다.
  * ⚠ 턴 수는 모델 실행 횟수(SDK 의 턴)의 세션 합계이고, 활동 시간은 턴을 실행하는 데 쓴 시간이다. 지연 시간은 DB 에 없어 두지 않았다.
  */
 const PERIOD_CHOICES = [
@@ -115,7 +115,7 @@ export function AgentObservability({ detail, days: read, all }: { readonly detai
                 <FilterPill label="기간" value={days} choices={PERIOD_CHOICES} onChange={setDays} />
             </div>
             {stats?.length === 0
-                ? <EmptyState className="py-12" title="아직 모은 것이 없어요" description="이 에이전트의 배포로 세션이 실행되면 여기에 쌓여요." />
+                ? <EmptyState className="py-12" title="아직 모은 것이 없어요" description="이 에이전트를 배포해 세션이 실행되면 여기에 쌓여요." />
                 : (
                     <>
                         <StatGrid columns={4}>

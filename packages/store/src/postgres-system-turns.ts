@@ -17,7 +17,7 @@ interface TurnRow
 {
     id: string;
     session_id: string;
-    instance_id: string;
+    agent_instance_id: string;
     tools: Array<string>;
     principal: unknown;
     expires_at: Date;
@@ -27,7 +27,7 @@ const recordOf = (row: TurnRow): SystemTurnRecord | undefined =>
 {
     const principal = principalOf(row.principal);
 
-    return principal === undefined ? undefined : { turnId: row.id, sessionId: row.session_id, instanceId: row.instance_id, tools: row.tools, principal, expiresAt: iso(row.expires_at) };
+    return principal === undefined ? undefined : { turnId: row.id, sessionId: row.session_id, instanceId: row.agent_instance_id, tools: row.tools, principal, expiresAt: iso(row.expires_at) };
 };
 
 export const postgresSystemTurns = ({ rows }: Database): SystemTurnStore => ({
@@ -41,7 +41,7 @@ export const postgresSystemTurns = ({ rows }: Database): SystemTurnStore => ({
         await rows("delete from os.system_turn where tenant_id = $1 and session_id = $2 and expires_at <= now()", [tenantId, turn.sessionId]);
 
         const inserted = await rows<{ id: string }>(
-            `insert into os.system_turn (id, tenant_id, session_id, instance_id, tools, principal, expires_at)
+            `insert into os.system_turn (id, tenant_id, session_id, agent_instance_id, tools, principal, expires_at)
              select $1, session.tenant_id, session.id, $4, $5::text[], $6::jsonb, $7
              from os.session as session
              where session.tenant_id = $2 and session.id = $3
@@ -60,7 +60,7 @@ export const postgresSystemTurns = ({ rows }: Database): SystemTurnStore => ({
         }
 
         const [row] = await rows<TurnRow>(
-            "select id, session_id, instance_id, tools, principal, expires_at from os.system_turn where tenant_id = $1 and session_id = $2 and id = $3 and expires_at > $4",
+            "select id, session_id, agent_instance_id, tools, principal, expires_at from os.system_turn where tenant_id = $1 and session_id = $2 and id = $3 and expires_at > $4",
             [tenantId, sessionId, turnId, iso(now)],
         );
 

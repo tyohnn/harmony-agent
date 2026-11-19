@@ -75,7 +75,7 @@ export async function joinChannelAction(kind: ChannelKind, id: string): Promise<
     return channel === undefined ? MISSING : done(await readRoute(Standing, joinPost, paths.channelJoinApi(channel, id), { method: "POST", params: { kind: channel, id }, body: {} }));
 }
 
-/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(배포)와 팀 정보 창의 「팀원 추가」(나 · 배포)가 호출한다 */
+/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(배포된 에이전트)와 팀 정보 창의 「팀원 추가」(나 · 배포된 에이전트)가 호출한다 */
 export async function addTeamMemberAction(teamId: string, member: Actor): Promise<Sent<unknown>>
 {
     return done(await readRoute(Ok, membersPost, paths.teamMembersApi(teamId), { method: "POST", params: { id: teamId }, body: { member } }));

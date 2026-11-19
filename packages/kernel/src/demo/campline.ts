@@ -26,11 +26,11 @@ const agent = (name: string, description: string, system: string, web = false): 
         ...blank,
         description,
         system,
-        tools: web ? [{ type: AGENT_TOOLSET, default_config: { enabled: true, permission_policy: { type: "auto" } } }] : blank.tools,
+        tools: web ? [{ type: AGENT_TOOLSET, default_config: { enabled: true } }] : blank.tools,
     };
 };
 
-/** 마케팅 팀의 템플릿. 넣으면 정의 · 배포 다섯, 팀 코디네이터, 주간 일정, 팀 공간의 프레임, 승인 마케터가 선다 */
+/** 마케팅 팀의 템플릿. 넣으면 에이전트 정의 · 배포된 에이전트 다섯, 팀 코디네이터, 주간 일정, 팀 공간의 프레임, 승인 마케터가 선다 */
 export const MARKETING_TEAM: Template = {
     name: "캠핑 브랜드 마케팅 팀",
     description: "시즌 캠페인을 기획하고 카피 · 이미지 브리프 · 성과 보고를 매주 내는 브랜드 마케팅 팀",

@@ -30,7 +30,6 @@ export const TENANT_EVENT_KINDS = [
     "team.changed",
     "project.changed",
     "instance.changed",
-    "run.changed",
     "notification.added",
     "notification.read",
     "widget-comment.changed",
@@ -103,7 +102,7 @@ export const sessionTopics = (session: { readonly id: string; readonly instanceI
     unique([sessionTopic(session.id), ...(session.instanceId === undefined ? [] : [instanceTopic(session.instanceId)]), ...(session.channel === undefined ? [] : [channelTopic(session.channel)]), SHELL_TOPIC]);
 
 /**
- * 로그에 남기는 세션의 이벤트(채널 · 셸 둘레 · 실행 기록에 보이는 답과 상태). 커널이 DB 에 덧붙인 뒤 `session.event` 로 남긴다(`registry.ts`).
+ * 로그에 남기는 세션의 이벤트(채널 · 셸 둘레에 보이는 답과 상태). 커널이 DB 에 덧붙인 뒤 `session.event` 로 남긴다(`registry.ts`).
  *
  * ⚠ 흐르는 조각(`assistant.delta`)과 도구의 오감은 넣지 않는다. 턴이 실행되는 동안 아주 잦고, 화면에는 답의 글과 상태만 선다.
  */
@@ -199,7 +198,7 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     inviteToProject: projectWrite("membership.changed"),
     setProjectCoordinator: projectWrite("project.changed"),
     hire: { kind: "instance.changed", topics: ([, instance]) => [instanceTopic(instance.id), SHELL_TOPIC] },
-    updateInstance: { kind: "instance.changed", topics: ([, id]) => [instanceTopic(id), SHELL_TOPIC] },
+    updateAgentInstance: { kind: "instance.changed", topics: ([, id]) => [instanceTopic(id), SHELL_TOPIC] },
     // ⚠ 받는 사람이 정해진 알림은 그 사람의 토픽만 단다. 받는 사람이 없는 알림은 그 대화를 볼 수 있는 사람 모두의 것이라 셸 둘레의 토픽이다
     addNotification: { kind: "notification.added", topics: ([, notification]) => (notification.recipient === undefined ? [SHELL_TOPIC] : [personTopic(notification.recipient)]) },
     markNotificationRead: { kind: "notification.read", topics: ([, , , reader]) => [personTopic(reader)] },
@@ -208,18 +207,14 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     editWidgetComment: { kind: "widget-comment.changed", topics: () => [], refs: ([, edit]) => [{ widgetThread: edit.threadId }] },
     setWidgetThreadResolved: widgetThreadWrite(),
     deleteWidgetThread: widgetThreadWrite(),
-    startRun: { kind: "run.changed", topics: ([, run]) => [instanceTopic(run.deploymentId)] },
-    // ⚠ 실행 줄을 번호로 찾는 읽기가 없어, 끝낸 실행이 돌려준 줄의 배포로 토픽을 짓는다
-    settleRun: { kind: "run.changed", topics: (_args, run) => (run === undefined ? [] : [instanceTopic(run.deploymentId)]) },
 };
 
 export type WatchedName =
     | "addChannelMessage" | "addProjectMessage" | "reopenThread" | "createSession" | "updateSession" | "deleteSession"
     | "writeDriveFile" | "setDriveFileMeta" | "shareDriveFile" | "unshareDriveFile" | "addPlanItem" | "updatePlanItem" | "removePlanItem"
     | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose" | "createTeam" | "createProject" | "updateProject" | "inviteToProject" | "setProjectCoordinator"
-    | "hire" | "updateInstance" | "addNotification" | "markNotificationRead"
-    | "openWidgetThread" | "addWidgetComment" | "editWidgetComment" | "setWidgetThreadResolved" | "deleteWidgetThread"
-    | "startRun" | "settleRun";
+    | "hire" | "updateAgentInstance" | "addNotification" | "markNotificationRead"
+    | "openWidgetThread" | "addWidgetComment" | "editWidgetComment" | "setWidgetThreadResolved" | "deleteWidgetThread";
 
 const isWatched = (name: string | symbol): name is WatchedName => typeof name === "string" && Object.hasOwn(LOGGED_WRITES, name);
 

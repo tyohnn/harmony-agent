@@ -1,10 +1,10 @@
 import { expect, test, type APIRequestContext, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { appWidgets, debugMode, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, idle, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 7단계(App SDK v0)의 완료 조건. 본보기 앱「할 일 카드」를 설치해 배포에 붙이고, 그 앱을 호출한 테이프(`recordings/app-cards`)로 턴을 실행한다.
+ * 7단계(App SDK v0)의 완료 조건. 본보기 앱「할 일 카드」를 설치해 배포된 에이전트에 붙이고, 그 앱을 호출한 테이프(`recordings/app-cards`)로 턴을 실행한다.
  *
  * ⚠ 본보기 앱은 Playwright 가 창과 함께 띄운다(`playwright.config.ts`). 테이프는 도구를 진짜로 돌려 모델이 호출한 `add_card` 가 그 서버에
  *    카드를 만들고, 화면은 그 답으로 선다. 카드는 그 프로세스의 메모리에 있어 함께 실행되는 e2e 의 카드도 보인다.
@@ -86,8 +86,6 @@ test.describe("앱", () =>
     {
         const eras = await protocols(request);
 
-        // ⚠ 고객 모드에서 사이드 패널을 처음 열면 앱 화면이 다시 뜨는 알려진 버그가 있다(docs/findings.md, 2026-11-17). 고칠 때까지 레일이 칸을 잡는 디버그 모드로 잰다
-        await debugMode(page);
         await sendWithApp(page, PROMPT, "sample-todo");
         await idle(page);
 

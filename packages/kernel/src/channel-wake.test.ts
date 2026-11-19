@@ -43,8 +43,6 @@ const settled = async (sessionId: string, turns = 1): Promise<void> =>
     await vi.waitFor(() => expect(eventsOf(sessionId).filter((event) => event.kind === "session.finished" || event.kind === "session.failed").length).toBeGreaterThanOrEqual(turns));
 };
 
-const runsOf = async (instanceId: string): Promise<ReadonlyArray<{ readonly eventId?: string }>> => config.store.listRuns(config.tenantId, instanceId);
-
 const today = (): string => localDay(new Date(), "Asia/Seoul");
 
 /** 그 팀 공간의 파일 경로 */
@@ -116,7 +114,6 @@ describe("스레드가 끝날 때", () =>
         expect(note?.line).toMatch(new RegExp(`^- \\d\\d:\\d\\d \\[가을 카피를 세 줄로 써 줘\\]\\(/teams/${teams.marketing}\\?thread=${rootId}\\) · 카피$`));
         await settled(record?.id ?? "");
         expect(eventsOf(record?.id ?? "").find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, wake: true, options: { model: "opus-5.5" } });
-        expect(await runsOf(cast.lead)).toEqual([]);
     });
 
     it("끝나도 채널 공간에 일지 · 스레드 파일을 쓰지 않는다(2026-11-06). 알림의 한 줄에 때 · 스레드로 가는 링크를 단 제목 · 끝낸 이가 선다", async () =>

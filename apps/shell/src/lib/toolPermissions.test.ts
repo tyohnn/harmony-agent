@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changesForGroup, groupLabel, groupPolicy, groupTools, limitOfServer, storedPolicy, withPolicies } from "./toolPermissions";
+import { changesForGroup, groupLabel, groupPolicy, groupTools, storedPolicy, withPolicies } from "./toolPermissions";
 
 const tools = [
     { name: "search", title: "검색", annotations: { readOnlyHint: true } },
@@ -67,32 +67,5 @@ describe("도구 권한 묶음", () =>
     it("정책 바꿈을 지금 정책에 겹쳐 새 모음을 만든다. 정책이 없는 줄은 삭제한다", () =>
     {
         expect(withPolicies({ a: "ask", b: "block" }, [{ tool: "a", policy: "allow" }, { tool: "b" }, { tool: "c", policy: "ask" }])).toEqual({ a: "allow", c: "ask" });
-    });
-});
-
-describe("에이전트의 MCP 서버와 조직 한계", () =>
-{
-    const apps = [{ appId: "notion", url: "https://mcp.notion.com/mcp", policies: { create_page: "ask", delete_page: "block", search: "allow" } as const }];
-
-    it("서버 이름이 앱 번호이거나 서버 주소가 같으면 그 커넥터의 한계를 쓴다", () =>
-    {
-        expect(limitOfServer(apps, { name: "notion", url: "https://elsewhere.example/mcp" })).toEqual({ ask: 1, block: 1 });
-        expect(limitOfServer(apps, { name: "docs", url: "https://mcp.notion.com/mcp" })).toEqual({ ask: 1, block: 1 });
-    });
-
-    it("서버 이름이 앱 번호인 커넥터가 주소만 같은 커넥터보다 먼저다. 같은 서버를 여러 이름으로 설치해도 그 이름의 한계를 보인다", () =>
-    {
-        const shared = [
-            { appId: "notes", url: "https://mcp.notion.com/mcp", policies: {} },
-            ...apps,
-        ];
-
-        expect(limitOfServer(shared, { name: "notion", url: "https://mcp.notion.com/mcp" })).toEqual({ ask: 1, block: 1 });
-    });
-
-    it("짝인 커넥터가 없으면 한계도 없다", () =>
-    {
-        expect(limitOfServer(apps, { name: "linear", url: "https://mcp.linear.app/mcp" })).toBeUndefined();
-        expect(limitOfServer([], { name: "notion", url: "https://x" })).toBeUndefined();
     });
 });
