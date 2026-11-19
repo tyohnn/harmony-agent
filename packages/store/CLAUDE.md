@@ -30,7 +30,7 @@ DB 의 어댑터입니다. 포트와 계약은 `@os-playground/agents` 에 있�
 | `postgres-transcripts.ts` | SDK 의 대화 기록(`os.sdk_transcript`, `20261106008100`). 커널의 세션 · SDK 세션 · 하위 경로마다 `seq` 차례로 쌓고, 같은 `uuid` 는 유일 색인과 `on conflict do nothing` 으로 한 번만 쌓는다. ⚠ 모델이 본 도구 결과가 모두 실리므로 `session_event` 만큼 민감하다 |
 | `postgres-system-turns.ts` | `os` 창구의 턴 DB(`os.system_turn` · `system_turn_call` · `system_turn_approval`, `20261106009000`). 호출과 허락은 `delete … returning` 한 문장으로 한 번만 꺼내고, 턴을 열 때 그 세션의 만료가 지난 턴을 삭제한다 |
 | `postgres-proxy-turns.ts` | 대리 창구의 턴 DB(`os.proxy_turn`, `20261107001000`). 위 서버와 그 비밀은 커널이 금고로 봉인한 글(`sealed`)로만 적고, 턴을 열 때 그 조직의 만료가 지난 턴을 모두 삭제한다 |
-| `postgres-tenant-log.ts` | 조직의 이벤트 로그와 소비자의 커서(`os.tenant_log_head` · `os.tenant_event` · `os.tenant_log_cursor`, `20261119000000`). 덧붙이기는 머리 줄을 upsert 로 올리고 같은 문장에서 그 번호로 넣어 같은 조직의 덧붙이기가 머리 줄의 잠금에서 줄을 선다(커밋 차례 = 번호 차례). `os.append_only` 로 고치지 못하고, 「다시 맞추기」는 커서 바로 다음 번호의 줄이 없는 것으로 안다. 커서는 저장된 값이 `from` 일 때만 고친다 |
+| `postgres-tenant-log.ts` | 조직의 이벤트 로그와 소비자의 커서(`os.tenant_log_head` · `os.tenant_event` · `os.tenant_log_cursor`, `20261119009000`). 덧붙이기는 머리 줄을 upsert 로 올리고 같은 문장에서 그 번호로 넣어 같은 조직의 덧붙이기가 머리 줄의 잠금에서 줄을 선다(커밋 차례 = 번호 차례). `os.append_only` 로 고치지 못하고, 「다시 맞추기」는 커서 바로 다음 번호의 줄이 없는 것으로 안다. 커서는 저장된 값이 `from` 일 때만 고친다 |
 | `postgres-environments.ts` | 환경과 배포된 에이전트의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 삭제하기는 환경 행을 잡고 가리키는 배포된 에이전트 · 세션을 센다. 컴퓨터는 배포된 에이전트마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다. 비밀은 `secrets` jsonb(`20261108004000`)에 봉인한 채로 두고 환경을 읽을 때는 이름만 낸다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 선택한다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).

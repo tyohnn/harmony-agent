@@ -3,7 +3,7 @@ import { TENANT_EVENT_KINDS, type TenantEvent, type TenantEventKind, type Tenant
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 이벤트 로그와 소비자의 커서(`os.tenant_log_head` · `os.tenant_event` · `os.tenant_log_cursor`, `20261119000000`).
+ * Postgres DB 의 이벤트 로그와 소비자의 커서(`os.tenant_log_head` · `os.tenant_event` · `os.tenant_log_cursor`, `20261119009000`).
  * `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
  * ⚠ **덧붙이기는 한 문장이다.** 머리 줄을 upsert 로 올리면 그 줄이 커밋까지 잠기고, 같은 문장에서 그 번호로 이벤트를 넣는다. 같은 조직의 다음 덧붙이기는

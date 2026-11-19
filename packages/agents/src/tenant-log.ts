@@ -15,7 +15,7 @@ import type { Store } from "./store";
  */
 
 /**
- * 이벤트의 종류. ⚠ DB 의 `os.tenant_event.kind` 칸과 짝이다(`supabase/migrations/20261119000000_tenant_log.sql`). 칸은 글이라 제약은 없지만,
+ * 이벤트의 종류. ⚠ DB 의 `os.tenant_event.kind` 칸과 짝이다(`supabase/migrations/20261119009000_tenant_log.sql`). 칸은 글이라 제약은 없지만,
  * 이름을 바꾸면 지난 이벤트를 읽는 소비자가 그 이름을 모른다. 더하기만 한다.
  */
 export const TENANT_EVENT_KINDS = [
