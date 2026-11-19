@@ -7,7 +7,8 @@ import type { SessionEvent } from "@os-playground/session";
 import { appConsent, auditWidgetTool, grantedPermissions, grantedPermissionsOf, installWithConsent, setAppGrant } from "./app-consent";
 import { removeApp } from "./app-events";
 import { getApp, installApp } from "./apps";
-import { ensureTenant, localConfig, type KernelConfig } from "./config";
+import { COLLEAGUE_USER } from "./auth/seed";
+import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { appMessages, grantToken } from "./grants";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
@@ -64,11 +65,11 @@ describe("설치할 때의 동의", () =>
         await installWithConsent(manifest(["memory.read", "notify"]), ["notify"], config, NOW);
         await installApp(manifest(["conversation.read", "memory.read"], "legacy"), config);
         let reads = 0;
-        const listAppGrants = async (tenantId: string): ReturnType<KernelConfig["store"]["listAppGrants"]> =>
+        const listAppGrants = async (tenantId: string, userId: string): ReturnType<KernelConfig["store"]["listAppGrants"]> =>
         {
             reads += 1;
 
-            return config.store.listAppGrants(tenantId);
+            return config.store.listAppGrants(tenantId, userId);
         };
         const counted: KernelConfig = { ...config, store: { ...config.store, listAppGrants } };
 
@@ -76,6 +77,29 @@ describe("설치할 때의 동의", () =>
 
         expect(granted).toEqual({ "sample-todo": ["notify"], legacy: ["conversation.read"] });
         expect(reads).toBe(1);
+    });
+
+    it("앱 동의는 (조직, 사람, 앱)마다 하나이고 다른 사람의 동의로 내 턴의 앱에 권한을 주지 않는다", async () =>
+    {
+        const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
+        const app = manifest(["memory.read", "notify"]);
+
+        await config.store.ensureMember(config.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
+
+        // 동료는 허용하고 추가하고, 나는 같은 앱을 동의 없이 추가했다
+        await installWithConsent(app, ["memory.read", "notify"], colleague, NOW);
+        await installApp(app, config);
+
+        expect(await grantedPermissions(app, colleague)).toEqual(["memory.read", "notify"]);
+        expect(await grantedPermissions(app, config)).toEqual([]);
+        expect((await appConsent("sample-todo", config))?.recorded).toBe(false);
+
+        // 내가 실행 주체인 부름(내 세션의 턴 · 앱의 부름)은 내 동의만 본다. 동료의 동의를 고치거나 거둬도 내 것은 그대로다
+        expect(await grantedPermissions(app, { ...colleague, runner: { kind: "person", userId: LOCAL_USER.id } })).toEqual([]);
+        expect(await setAppGrant("sample-todo", ["notify"], config, NOW)).toMatchObject({ userId: LOCAL_USER.id, permissions: ["notify"] });
+        expect(await removeApp("sample-todo", colleague)).toBe(true);
+        expect(await grantedPermissions(app, config)).toEqual(["notify"]);
+        expect(await grantedPermissions(app, colleague)).toEqual([]);
     });
 
     it("동의를 고치면 처음 동의한 때는 남고, 동의 화면은 지금 가진 권한만 켜며, 설치하지 않은 앱의 동의는 고치지 못한다", async () =>
@@ -92,7 +116,7 @@ describe("설치할 때의 동의", () =>
         await installWithConsent(manifest(["memory.write"]), ["memory.write"], config, NOW);
 
         expect(await removeApp("sample-todo", config)).toBe(true);
-        expect(await config.store.getAppGrant(config.tenantId, "sample-todo")).toBeUndefined();
+        expect(await config.store.getAppGrant(config.tenantId, LOCAL_USER.id, "sample-todo")).toBeUndefined();
 
         await installApp(manifest(["memory.write"]), config);
 

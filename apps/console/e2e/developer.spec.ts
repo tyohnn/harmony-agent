@@ -180,13 +180,14 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     expect(served.headers()["content-security-policy"]).toContain("sandbox");
     await page.screenshot({ path: test.info().outputPath("app-store-apps.png") });
     await listed.getByRole("link").click();
-    await page.getByRole("tab", { name: /^스킬/ }).click();
-    await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
-    await page.getByRole("tab", { name: "개요" }).click();
-    await page.getByRole("switch", { name: "개발자에게 세션 보여 주기" }).click();
-    await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await page.getByRole("tab", { name: /^커넥터/ }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "스킬 목록" })).toContainText("tidy");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
+
+    const add = page.getByRole("dialog");
+
+    await add.getByRole("switch", { name: "개발자에게 세션 보여 주기" }).click();
+    await add.getByRole("button", { name: "추가", exact: true }).click();
+    await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
 
     await page.goto(`/apps/${appId}`);
 
@@ -225,7 +226,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.screenshot({ path: test.info().outputPath("console-evals.png") });
     await page.goto(`${SHELL_URL}/apps/${appId}`);
 
-    await page.getByRole("button", { name: "할 일 카드 스토어판 메뉴" }).click();
+    await page.getByRole("button", { name: "할 일 카드 스토어판 앱 메뉴" }).click();
     await page.getByRole("menuitem", { name: "앱 열기" }).click();
     await expect(page.getByLabel("첫 메시지")).toHaveValue("할 일 카드 스토어판 앱으로 할 일을 도와줘");
     await expect(page.getByRole("button", { name: "새 세션에서 열기" })).toBeEnabled();
@@ -233,7 +234,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.goto(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
     await expect(page.getByLabel("첫 메시지")).toHaveValue("카드 보여 줘");
 
-    await page.goto(`${SHELL_URL}/apps`);
+    await page.goto(`${SHELL_URL}/apps/mine`);
     await expect(page.locator(`[data-app="${appId}"] [data-slot="logo-tile"] img`)).toHaveAttribute("src", new RegExp(`^/api/store/apps/${appId}/logo\\?v=`));
 
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
@@ -278,12 +279,15 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await page.screenshot({ path: test.info().outputPath("console-connectors.png") });
 
     await page.locator(`[data-connector="${slug}"]`).getByRole("link", { name: "할 일 카드" }).click();
-    await expect(page).toHaveURL(`${SHELL_URL}/customize/connectors/${slug}`);
-    await expect(page.getByRole("region", { name: "도구" })).toContainText("할 일 카드 보기");
-    await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+    await expect(page).toHaveURL(`${SHELL_URL}/apps/${slug}`);
+    await page.getByRole("button", { name: "할 일 카드 자세히" }).click();
+    await expect(page.getByRole("region", { name: "커넥터" })).toContainText("할 일 카드 보기");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
+    // 이벤트를 보내는 커넥터라 「배포 실행」의 동의 창을 거친다
+    await page.getByRole("dialog").getByRole("button", { name: "추가", exact: true }).click();
+    await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
 
-    await page.goto(`${SHELL_URL}/apps`);
+    await page.goto(`${SHELL_URL}/apps/mine`);
     await expect(page.locator(`[data-app="${slug}"]`)).toContainText("할 일 카드");
     await page.request.delete(`${SHELL_URL}/api/apps/${slug}`);
 });

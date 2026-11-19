@@ -31,6 +31,7 @@ import { ChannelFeedPending, MessageList, type ChannelItem } from "./MessageList
 import { MemoryTab } from "./MemoryTab";
 import { PlanTab } from "./PlanTab";
 import { ThreadPane } from "./ThreadPane";
+import { ViewOnlyNote } from "./ViewOnlyNote";
 import { useChannelLive } from "./useChannelLive";
 import { useRefresh } from "./useRefresh";
 
@@ -147,7 +148,9 @@ function ChannelContent({ kind, id, view, onTitle, members, menu, intro, system,
     // ⚠ 채널에 없는 에이전트는 팀 채널에서만 후보로 서므로(`mentionCandidatesOf`) 더하는 길도 팀원 더하기 하나다
     const addAgent = async (candidate: ChannelCandidate): Promise<boolean> => (await act(() => addTeamMemberAction(id, { type: "instance", instanceId: candidate.id }))).ok;
     const composer: ChannelComposerMentions = { candidates, channelName: name, addHref: paths.newAgent(), ...(kind === "team" ? { onAddAgent: addAgent } : {}) };
-    const blocked = feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
+    // ⚠ 다른 사람이 만든 프로젝트는 들어와도 보기만 한다(2026-11-18). 들어오는 막대 대신 「보기만 할 수 있어요」가 선다
+    const viewOnly = kind === "project" && !feed.member;
+    const blocked = viewOnly ? <ViewOnlyNote /> : feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
 
     const pane = (
         <ChannelFrame
@@ -233,6 +236,7 @@ function ChannelContent({ kind, id, view, onTitle, members, menu, intro, system,
                                         names={names}
                                         composer={composer}
                                         {...(blocked === undefined ? {} : { blocked })}
+                                        viewOnly={viewOnly}
                                         onReply={async (text) =>
                                         {
                                             return (await act(() => replyInThreadAction(open.id, text, storedOptions()))).ok;

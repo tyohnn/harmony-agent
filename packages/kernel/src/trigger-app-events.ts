@@ -1,5 +1,5 @@
 import { chooseEvents, challengeReply, hasPermission, readIncoming, subscribeParams, unsubscribeParams, type ListedEvent, type SubscribeFailure } from "@os-playground/apps";
-import { runKey, type ProjectTrigger } from "@os-playground/agents";
+import { NOBODY, runKey, type ProjectTrigger } from "@os-playground/agents";
 
 import { appEvents, failureOf, listAll, withEvents } from "./app-events-client";
 import { withGrants } from "./app-consent";
@@ -20,7 +20,8 @@ import { fire, type FireResult } from "./trigger-fire";
  *
  * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀과 `pending` 을 줄에 먼저 적고 `events/subscribe` 를 보낸다. 앱이 받아 주면 `active`,
  *    거절하면 구독을 지운다. 비밀은 그 줄의 것이고 웹훅 줄과 같이 줄의 칸에 싣지 않는다.
- * ⚠ 앱은 `agent.wake` 권한을 설치할 때 동의받았어야 한다. 앱 서버는 그 줄의 배포된 에이전트의 컴퓨터가 뜬 설정의 자격으로 호출한다(`withDeploymentCredentials`).
+ * ⚠ 앱은 그 프로젝트를 만든 사람(실행 주체, 2026-11-18)이 추가했고 `agent.wake` 권한을 동의했어야 한다. 앱 서버는 그 줄의 배포된 에이전트의 컴퓨터가
+ *    뜬 설정의 금고 줄과 만든 사람의 연결로 호출한다(`callConfig`).
  * ⚠ 콜백은 줄 기준이다(`/api/triggers/<줄>/app-events`). 없는 줄 · 앱 이벤트가 아닌 줄 · 틀린 서명은 모두 같은 거절(`rejected`)이고, 앱을 삭제했거나
  *    `agent.wake` 를 거두었으면 `gone`(창구는 410)이라 앱이 더 보내지 않는다. 같은 `webhook-id` 는 실행 한 줄이 한 번만 받는다.
  */
@@ -31,7 +32,22 @@ export type TriggerSubscribed = { readonly ok: true; readonly trigger: ProjectTr
 /** 앱 이벤트 줄의 콜백 주소. 줄 번호로 늘 같은 자리가 서므로 저장하지 않는다 */
 export const triggerCallbackUrl = (triggerId: string): string => `${publicUrl()}/api/triggers/${encodeURIComponent(triggerId)}/app-events`;
 
-/** 이벤트로 에이전트를 실행할 수 있는 설치한 앱. 설치하지 않았거나 `agent.wake` 권한이 없으면 그 이유다 */
+/**
+ * 그 줄이 선 프로젝트를 만든 사람을 실행 주체로 실은 설정(2026-11-18, `runnerOf`). 프로젝트의 턴은 만든 사람이 추가한 앱 · 그 사람의 연결 · 동의로 돈다.
+ * 프로젝트가 없으면 아무도 아니라 앱을 찾지 못한다.
+ */
+const asMaker = async (trigger: ProjectTrigger, config: KernelConfig): Promise<KernelConfig> =>
+{
+    const maker = (await config.store.getProject(config.tenantId, trigger.projectId))?.createdBy;
+
+    return { ...config, runner: maker === undefined ? NOBODY : { kind: "person", userId: maker } };
+};
+
+/** 그 줄의 앱 서버를 부르는 설정. 배포된 에이전트의 컴퓨터가 뜬 설정의 금고 줄을 싣고, 실행 주체는 프로젝트를 만든 사람이다 */
+const callConfig = async (trigger: ProjectTrigger, config: KernelConfig): Promise<KernelConfig> =>
+    ({ ...await withDeploymentCredentials(trigger.instanceId, config), runner: (await asMaker(trigger, config)).runner ?? NOBODY });
+
+/** 이벤트로 에이전트를 실행할 수 있는 앱. 설정의 실행 주체가 추가하지 않았거나 그 사람이 `agent.wake` 권한을 주지 않았으면 그 이유다 */
 const wakerOf = async (appId: string | undefined, config: KernelConfig) =>
 {
     const app = appId === undefined ? undefined : await getApp(appId, config);
@@ -44,8 +60,8 @@ const wakerOf = async (appId: string | undefined, config: KernelConfig) =>
     return hasPermission(await withGrants(app, config), "agent.wake") ? app : "permission" as const;
 };
 
-/** 그 줄의 앱 */
-const appOf = async (trigger: ProjectTrigger, config: KernelConfig) => wakerOf(trigger.appId, config);
+/** 그 줄의 앱. 프로젝트를 만든 사람이 추가한 앱이어야 한다 */
+const appOf = async (trigger: ProjectTrigger, config: KernelConfig) => wakerOf(trigger.appId, await asMaker(trigger, config));
 
 /** 고를 이벤트를 읽지 못한 이유. 에이전트 실행 권한이 없어도 목록은 읽으므로 `permission` 은 없다 */
 export type TriggerEventChoiceFailure = Exclude<TriggerSubscribeFailure, "permission">;
@@ -55,8 +71,8 @@ export type TriggerEventChoices =
     | { readonly ok: false; readonly reason: TriggerEventChoiceFailure };
 
 /**
- * 에이전트 정의의 앱 이벤트 트리거가 고를 이벤트(2026-11-18). 그 조직이 설치한 앱의 `events/list` 를 끝까지 읽고, 웹훅으로 받는 이름만 설명과 함께 돌려준다.
- * 설치하지 않은 앱(`missing-app`) · 이벤트를 내지 않는 앱(`unsupported`) · 닿지 않는 앱(`unreachable`)은 이유다.
+ * 에이전트 정의의 앱 이벤트 트리거가 고를 이벤트(2026-11-18). 호출한 사람이 추가한 앱의 `events/list` 를 끝까지 읽고, 웹훅으로 받는 이름만 설명과 함께 돌려준다.
+ * 추가하지 않은 앱(`missing-app`) · 이벤트를 내지 않는 앱(`unsupported`) · 닿지 않는 앱(`unreachable`)은 이유다.
  *
  * ⚠ `agent.wake` 가 없는 앱도 목록은 읽어 돌려주고 `canWake: false` 로 알린다(사람의 결정). 에이전트 정의는 이름을 미리 적어 두고, 줄을 켤 때
  *   (`subscribeTrigger`) 권한이 없으면 그때 `permission` 으로 막힌다.
@@ -101,7 +117,7 @@ export const subscribeTrigger = async (trigger: ProjectTrigger, config: KernelCo
     await config.store.setProjectTriggerSecret(config.tenantId, trigger.id, secret);
     await config.store.setTriggerSubscription(config.tenantId, trigger.id, "pending");
 
-    const sent = await withEvents(app, await withDeploymentCredentials(trigger.instanceId, config), async (events): Promise<TriggerSubscribeFailure | undefined> =>
+    const sent = await withEvents(app, await callConfig(trigger, config), async (events): Promise<TriggerSubscribeFailure | undefined> =>
     {
         if (!events.capable)
         {
@@ -142,11 +158,11 @@ export const unsubscribeTrigger = async (trigger: ProjectTrigger, config: Kernel
         return true;
     }
 
-    const app = trigger.appId === undefined ? undefined : await getApp(trigger.appId, config);
+    const app = trigger.appId === undefined ? undefined : await getApp(trigger.appId, await asMaker(trigger, config));
     const eventName = trigger.eventName ?? "";
     const acknowledged = app === undefined
         ? false
-        : await withEvents(app, await withDeploymentCredentials(trigger.instanceId, config), async (events) =>
+        : await withEvents(app, await callConfig(trigger, config), async (events) =>
         {
             await events.request("events/unsubscribe", unsubscribeParams(eventName, triggerCallbackUrl(trigger.id)));
 
@@ -163,10 +179,20 @@ export const unsubscribeTrigger = async (trigger: ProjectTrigger, config: Kernel
  *
  * ⚠ 줄은 지우지 않는다. 프로젝트 설정에서 그 줄이 꺼진 채로 보이고, 같은 앱을 다시 설치하면 사람이 다시 켠다.
  */
-export const detachTriggerAppEvents = async (filter: { readonly appId: string } | { readonly instanceId: string }, config: KernelConfig, now: Date = new Date()): Promise<number> =>
+export const detachTriggerAppEvents = async (
+    filter: { readonly appId: string; readonly createdBy?: string } | { readonly instanceId: string },
+    config: KernelConfig,
+    now: Date = new Date(),
+): Promise<number> =>
 {
+    // ⚠ `createdBy` 를 주면 그 사람이 만든 프로젝트의 줄만 뗀다. 앱은 사람마다 추가하므로(2026-11-18) 한 사람이 앱을 빼면 그 사람의 프로젝트 트리거만 멈춘다
+    const maker = "createdBy" in filter ? filter.createdBy : undefined;
+    const mine = maker === undefined
+        ? undefined
+        : new Set((await config.store.listProjects(config.tenantId)).filter((project) => project.createdBy === maker).map((project) => project.id));
     const rows = (await config.store.listProjectTriggers(config.tenantId))
         .filter((row) => row.kind === "app_event" && ("appId" in filter ? row.appId === filter.appId : row.instanceId === filter.instanceId))
+        .filter((row) => mine === undefined || mine.has(row.projectId))
         .filter((row) => row.enabled || row.subscription !== undefined);
 
     for (const row of rows)

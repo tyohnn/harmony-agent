@@ -125,7 +125,8 @@ export interface Roster
     readonly members: ReadonlyArray<Pick<Member, "userId" | "role">>;
     readonly instanceIds: ReadonlyArray<string>;
     readonly teams: ReadonlyArray<Team>;
-    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>;
+    /** 조직의 프로젝트. 만든 사람이 그 프로젝트를 다루는 하나뿐인 사람이다(`canControlProject`) */
+    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string; readonly createdBy: string }>;
     /**
      * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 배포된 에이전트의 번호(2026-11-19). 그 에이전트 공간은 사람도 쓰지 못한다(`drive.ts` 의 `canWrite`).
      * 없으면 없는 것이다. 드라이브의 판정에 쓰는 명부는 커널이 늘 싣는다
@@ -145,26 +146,10 @@ export const sameActor = (left: Actor, right: Actor): boolean =>
 
 export const isTeamMember = (team: Pick<Team, "members">, actor: Actor): boolean => team.members.some((member) => sameActor(member, actor));
 
-/**
- * 프로젝트의 주인(2026-11-17). 사람으로 초대받은 첫 이이고, 프로젝트를 연 사람이다(`openProject` 가 늘 초대한다). 대화의 주체는 사람 한 명이라
- * 주인이 있는 프로젝트는 그 사람만 보고 쓴다. 사람을 초대한 적 없는 옛 프로젝트는 주인이 없어 옛 규칙(참여한 팀의 사람)을 따른다.
- */
-export const projectOwner = (project: Pick<ProjectStaffing, "invitees">): string | undefined =>
-    project.invitees.flatMap((invitee) => (invitee.type === "user" ? [invitee.userId] : [])).at(0);
-
-/** 참여한 팀의 팀원이거나 따로 초대받은 이인가. 코디네이터는 따로 본다. 주인이 있는 프로젝트의 사람은 주인만이다 */
+/** 참여한 팀의 팀원이거나 따로 초대받은 이인가. 코디네이터는 따로 본다 */
 const joined = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
-{
-    const owner = projectOwner(project);
-
-    if (actor.type === "user" && owner !== undefined)
-    {
-        return actor.userId === owner;
-    }
-
-    return project.teamIds.some((teamId) => teams.some((team) => team.id === teamId && isTeamMember(team, actor)))
-        || project.invitees.some((invitee) => sameActor(invitee, actor));
-};
+    project.teamIds.some((teamId) => teams.some((team) => team.id === teamId && isTeamMember(team, actor)))
+    || project.invitees.some((invitee) => sameActor(invitee, actor));
 
 /** 코디네이터로 선택할 수 있는가. 참여한 팀의 에이전트 팀원이거나 따로 초대받은 에이전트다. 사람은 선택하지 못한다 */
 export const canCoordinate = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): boolean =>

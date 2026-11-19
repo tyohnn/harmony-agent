@@ -3,7 +3,7 @@ import type { ProjectTrigger, ProjectTriggerKind, Store, TriggerSubscription } f
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 프로젝트 트리거(`os.project_trigger` · `os.project_trigger_run`, `20261118001000`, 앱 이벤트는 `20261118003000`).
+ * Postgres DB 의 프로젝트 트리거(`os.project_trigger` · `os.project_trigger_run`, `20261119001000`, 앱 이벤트는 `20261119003000`).
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 줄의 에이전트가 그 프로젝트에 초대한 에이전트인지는 외래 키가 지키지만, 다른 조직의 프로젝트를
  *    적으면 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.

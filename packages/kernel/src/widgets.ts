@@ -23,7 +23,7 @@ export type WidgetAction =
     | { readonly kind: "context"; readonly text: string }
     | { readonly kind: "state"; readonly state: unknown };
 
-export type WidgetActionResult = "sent" | "queued" | "saved" | "missing" | "too-large";
+export type WidgetActionResult = "sent" | "queued" | "saved" | "missing" | "too-large" | "view-only";
 
 const widgetOf = (events: ReadonlyArray<SessionEvent>, toolUseId: string): Extract<SessionEvent, { kind: "app.widget" }> | undefined =>
     events.find((event): event is Extract<SessionEvent, { kind: "app.widget" }> => event.kind === "app.widget" && event.toolUseId === toolUseId);

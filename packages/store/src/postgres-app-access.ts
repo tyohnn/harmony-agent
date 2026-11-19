@@ -4,7 +4,7 @@ import type { NoticeSource, Notification, Store } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 앱 접근(9단계): 동의(`app_grant`) · 앱이 한 일(`app_call`) · 재실행(`app_wake`) · 받은편지함(`notification` ·
+ * Postgres DB 의 앱 접근(9단계): 사람마다의 동의(`person_app_grant`, 2026-11-18) · 앱이 한 일(`app_call`) · 재실행(`app_wake`) · 받은편지함(`notification` ·
  * 사람마다의 읽음 `notification_read`).
  * `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 DB 에 펼친다.
  *
@@ -17,6 +17,7 @@ import { iso, type Database } from "./postgres-db";
 interface GrantRow
 {
     tenant_id: string;
+    user_id: string;
     app_id: string;
     permissions: Array<AppPermission>;
     share_conversations: boolean;
@@ -66,7 +67,7 @@ interface NotificationRow
     seen_at: Date | null;
 }
 
-const toGrant = (row: GrantRow): AppGrant => ({ tenantId: row.tenant_id, appId: row.app_id, permissions: row.permissions, shareConversations: row.share_conversations, grantedAt: iso(row.granted_at), updatedAt: iso(row.updated_at) });
+const toGrant = (row: GrantRow): AppGrant => ({ tenantId: row.tenant_id, userId: row.user_id, appId: row.app_id, permissions: row.permissions, shareConversations: row.share_conversations, grantedAt: iso(row.granted_at), updatedAt: iso(row.updated_at) });
 
 const toCall = (row: CallRow): AppCall => ({
     id: row.id,
@@ -125,11 +126,11 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     saveAppGrant: async (tenantId, grant) =>
     {
         const [row] = await rows<GrantRow>(
-            `insert into os.app_grant (tenant_id, app_id, permissions, share_conversations, granted_at, updated_at) values ($1, $2, $3, coalesce($5, false), $4, $4)
-             on conflict (tenant_id, app_id) do update set permissions = excluded.permissions, updated_at = excluded.updated_at,
-                 share_conversations = coalesce($5, os.app_grant.share_conversations)
+            `insert into os.person_app_grant (tenant_id, user_id, app_id, permissions, share_conversations, granted_at, updated_at) values ($1, $2, $3, $4, coalesce($6, false), $5, $5)
+             on conflict (tenant_id, user_id, app_id) do update set permissions = excluded.permissions, updated_at = excluded.updated_at,
+                 share_conversations = coalesce($6, os.person_app_grant.share_conversations)
              returning *`,
-            [tenantId, grant.appId, [...grant.permissions], grant.now, grant.shareConversations ?? null],
+            [tenantId, grant.userId, grant.appId, [...grant.permissions], grant.now, grant.shareConversations ?? null],
         );
 
         if (row === undefined)
@@ -139,15 +140,15 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
 
         return toGrant(row);
     },
-    getAppGrant: async (tenantId, appId) =>
+    getAppGrant: async (tenantId, userId, appId) =>
     {
-        const [row] = await rows<GrantRow>("select * from os.app_grant where tenant_id = $1 and app_id = $2", [tenantId, appId]);
+        const [row] = await rows<GrantRow>("select * from os.person_app_grant where tenant_id = $1 and user_id = $2 and app_id = $3", [tenantId, userId, appId]);
 
         return row === undefined ? undefined : toGrant(row);
     },
-    listAppGrants: async (tenantId) => (await rows<GrantRow>("select * from os.app_grant where tenant_id = $1 order by app_id", [tenantId])).map(toGrant),
-    deleteAppGrant: async (tenantId, appId) =>
-        (await rows<{ app_id: string }>("delete from os.app_grant where tenant_id = $1 and app_id = $2 returning app_id", [tenantId, appId])).length > 0,
+    listAppGrants: async (tenantId, userId) => (await rows<GrantRow>("select * from os.person_app_grant where tenant_id = $1 and user_id = $2 order by app_id", [tenantId, userId])).map(toGrant),
+    deleteAppGrant: async (tenantId, userId, appId) =>
+        (await rows<{ app_id: string }>("delete from os.person_app_grant where tenant_id = $1 and user_id = $2 and app_id = $3 returning app_id", [tenantId, userId, appId])).length > 0,
 
     recordAppCall: async (tenantId, call) =>
     {

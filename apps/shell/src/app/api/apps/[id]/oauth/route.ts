@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { ORG_HOLDER, personHolder } from "@os-playground/apps";
-import { appConnection, disconnectApp, getApp, sessionConnection, startAppConnect, type ConnectFailure, type KernelConfig } from "@os-playground/kernel";
+import { personHolder } from "@os-playground/apps";
+import { appConnection, disconnectApp, getApp, sessionConnection, startAppConnect, type ConnectFailure } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
 
@@ -11,9 +11,9 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ 답에는 토큰도 봉인한 글도 싣지 않는다. 상태 · 다시 연결해야 하는 이유 · 받은 범위 · 끝나는 때뿐이다.
  * ⚠ 연결하기의 `returnTo` 는 이 창 안의 경로만 받는다. 커널이 다른 값을 `/apps` 로 바꾼다(열린 넘겨주기를 막는다).
- * ⚠ **연결은 주인(`holder`) 하나의 줄이다.** `me` 는 호출한 사람의 줄(앱 › 내 연결), `org` 는 조직 공개 줄(설치한 앱의 카드), `team:<번호>` ·
- *    `project:<번호>` 는 비공개 채널의 줄이다. 비우면 조직 공개 줄이다. 누가 어느 줄을 맺고 끊는지는 커널이 판정한다(403).
+ * ⚠ **연결은 사람마다만이다**(2026-11-18). 늘 호출한 사람의 줄을 읽고 맺고 끊는다. 조직 전체 · 채널의 줄을 고르는 칸(`holder`)은 걷었다.
  * ⚠ `GET ?session=<세션>` 은 대화 안의 앱 화면이 보일 연결이다. 그 세션의 턴이 실제로 싣는 연결의 상태와 맺는 자리(`manageAt`)를 준다.
+ *    그 세션의 실행 주체가 호출한 사람이 아니면 403 `view-only` 이고 상태를 싣지 않는다(보안 리뷰 2026-11-18).
  *    볼 수 없는 세션이면 404 다.
  */
 type Params = { params: Promise<{ id: string }> };
@@ -43,18 +43,7 @@ const REASON: Readonly<Record<ConnectFailure, string>> = {
 
 const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app": 404, forbidden: 403, vault: 503, unprotected: 409, unreachable: 502 };
 
-const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String), holder: Schema.optionalKey(Schema.String) });
-
-/** 주는 주인을 DB 의 키로. `me` 는 호출한 사람의 줄이고, 비우면 조직 공개 줄이다 */
-const holderOf = (given: string | null | undefined, kernel: KernelConfig): string =>
-{
-    if (given === "me")
-    {
-        return kernel.principal.kind === "person" ? personHolder(kernel.principal.userId) : "";
-    }
-
-    return given === null || given === undefined || given === "" ? ORG_HOLDER : given;
-};
+const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String) });
 
 export const GET = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
@@ -73,10 +62,15 @@ export const GET = asPerson(async (request, { params }: Params, kernel): Promise
     {
         const seen = await sessionConnection(app, session, kernel);
 
+        if (seen === "view-only")
+        {
+            return Response.json({ error: "이 대화를 실행하는 사람의 연결이라 그 사람만 볼 수 있어요.", reason: "view-only" }, { status: 403 });
+        }
+
         return seen === undefined ? Response.json({ error: "세션을 찾을 수 없어요." }, { status: 404 }) : Response.json(seen);
     }
 
-    return Response.json(await appConnection(app, holderOf(query.get("holder"), kernel), kernel));
+    return kernel.principal.kind === "person" ? Response.json(await appConnection(app, personHolder(kernel.principal.userId), kernel)) : missing();
 });
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
@@ -84,14 +78,14 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
     const { id } = await params;
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
     const given = Option.isSome(body) ? body.value : {};
-    const started = await startAppConnect(id, { holder: holderOf(given.holder, kernel), ...(given.returnTo === undefined ? {} : { returnTo: given.returnTo }) }, kernel);
+    const started = await startAppConnect(id, given.returnTo === undefined ? {} : { returnTo: given.returnTo }, kernel);
 
     return started.ok
         ? Response.json({ authorizationUrl: started.authorizationUrl })
         : Response.json({ error: REASON[started.reason] }, { status: STATUS[started.reason] ?? 502 });
 });
 
-export const DELETE = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
+export const DELETE = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
 
@@ -100,7 +94,7 @@ export const DELETE = asPerson(async (request, { params }: Params, kernel): Prom
         return missing();
     }
 
-    const result = await disconnectApp(id, holderOf(new URL(request.url).searchParams.get("holder"), kernel), kernel);
+    const result = await disconnectApp(id, kernel);
 
     return result === "forbidden" ? Response.json({ error: REASON.forbidden }, { status: 403 }) : new Response(null, { status: 204 });
 });

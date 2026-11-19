@@ -3,8 +3,8 @@ import { PERMISSIONS, type AppManifest, type AppPermission } from "./manifest";
 /**
  * 설치할 때의 동의와, 어느 권한이 어느 API 를 허용하는지(9단계 「앱에게 더 주기」).
  *
- * ⚠ **매니페스트의 `permissions` 는 앱이 청하는 것이다.** 앱이 실제로 갖는 것은 사람이 설치할 때 켠 것이고, 동의 기록은 조직과 앱
- *    하나에 하나다(`AppGrant`). 앱이 가진 권한은 「청한 것 ∩ 동의한 것」이라 매니페스트가 새 권한을 청해도 다시 동의받기 전에는 갖지 않는다.
+ * ⚠ **매니페스트의 `permissions` 는 앱이 청하는 것이다.** 앱이 실제로 갖는 것은 사람이 설치할 때 켠 것이고, 동의 기록은 (조직, 사람, 앱)마다
+ *    하나다(`AppGrant`, 2026-11-18). 그 사람은 앱을 추가하고 연결하는 실행 주체이고, 다른 사람의 동의는 그 사람의 턴에 쓰이지 않는다. 앱이 가진 권한은 「청한 것 ∩ 동의한 것」이라 매니페스트가 새 권한을 청해도 다시 동의받기 전에는 갖지 않는다.
  * ⚠ **판정은 호출할 때마다 지금의 동의 기록으로 다시 한다.** 키(7단계의 세션 토큰)에는 권한을 싣지 않는다. 그래서 사람이 동의를
  *    거두면 이미 나간 키로 호출한 다음 요청부터 거절된다.
  * ⚠ **동의 기록이 없는 앱은 7 · 8단계에 이미 허용하던 `conversation.read` · `agent.wake` 만 갖는다.** 그 단계의 설치는 매니페스트의
@@ -15,6 +15,8 @@ import { PERMISSIONS, type AppManifest, type AppPermission } from "./manifest";
 export interface AppGrant
 {
     readonly tenantId: string;
+    /** 동의한 사람(2026-11-18). 그 사람이 실행 주체인 턴과 부름만 이 동의를 쓴다 */
+    readonly userId: string;
     readonly appId: string;
     readonly permissions: ReadonlyArray<AppPermission>;
     /**
@@ -33,6 +35,8 @@ export interface AppGrant
  */
 export interface NewAppGrant
 {
+    /** 동의하는 사람. 그 조직의 사람이어야 한다 */
+    readonly userId: string;
     readonly appId: string;
     readonly permissions: ReadonlyArray<AppPermission>;
     readonly shareConversations?: boolean;

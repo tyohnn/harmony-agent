@@ -105,6 +105,9 @@ describe("개발자 기록", () =>
 
         const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
 
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 동료가 추가하지 않은 앱은 기록도 없다
+        expect(await developerRecords("sample-todo", {}, colleague, ENV)).toBeUndefined();
+        await installWithConsent(manifest("sample-todo"), PERMISSIONS, colleague, NOW);
         expect((await developerRecords("sample-todo", {}, config, ENV))?.sessions).toHaveLength(1);
         expect((await developerRecords("sample-todo", {}, colleague, ENV))?.sessions).toEqual([]);
         expect((await developerRecords("sample-todo", {}, colleague, ENV))?.usage.tools).toEqual([]);
