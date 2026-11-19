@@ -3,11 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { agentHolder } from "@os-playground/apps";
 import { blankConfig, memoryStore } from "@os-playground/agents";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { checkAgentAccount } from "./app-auth/agent-tokens";
-import { agentAccounts, registerAgent, unregisterAgent } from "./app-auth/agents";
+import { agentAccounts, forgetManagedAgentAccounts, registerAgent, unregisterAgent } from "./app-auth/agents";
 import { finishAppConnect, startAppConnect } from "./app-auth/connect";
 import { connectionsFor } from "./app-auth/connections";
 import { removeApp } from "./app-events";
@@ -15,7 +16,7 @@ import { assertionKeys } from "./assertion-keys";
 import { getApp, installApp } from "./apps";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
-import { ensureHarmony } from "./harmony";
+import { ensureHarmonies, ensureHarmony } from "./harmony";
 import { addTeamMember, createTeam } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "./testing/oauth-app";
@@ -233,13 +234,12 @@ describe("하모니의 에이전트 계정", () =>
         expect(app().agentClients()).toEqual([]);
     });
 
-    it("규칙 전에 선 하모니의 등록은 목록에 서지 않아도 하모니의 채널 턴이 그 계정으로 호출하고, 소유자는 창구로 거둘 수 있다", async () =>
+    /** 운영의 표시가 없던 때의 하모니의 등록을 흉내 낸다. 표시를 잠깐 떼고 등록한 뒤 되돌리고, 앱의 관리자가 「메디웨이 자문」을 배정한다 */
+    const registeredBeforeRule = async (harmony: string): Promise<void> =>
     {
-        const harmony = await harmonyAndApp();
         const definition = (await me.store.getAgentInstance(me.tenantId, harmony))?.agentId ?? "";
         const managed = await me.store.getAgent(me.tenantId, definition);
 
-        // 운영의 표시가 없던 때의 등록을 흉내 낸다. 표시를 잠깐 떼고 등록한 뒤 되돌린다
         await me.store.updateAgent(me.tenantId, definition, { ...managed?.config ?? blankConfig("하모니"), metadata: {} }, new Date().toISOString());
         expect(await registerAgent("case-records", harmony, me)).toEqual({ ok: true });
         await me.store.updateAgent(me.tenantId, definition, managed?.config ?? blankConfig("하모니"), new Date().toISOString());
@@ -247,11 +247,35 @@ describe("하모니의 에이전트 계정", () =>
         const [client] = app().agentClients();
 
         app().assign("메디웨이 자문", client?.clientId ?? "");
+    };
+
+    it("규칙 전에 선 하모니의 등록은 서버가 뜰 때 조직마다 거둔다. 앱의 등록과 금고의 줄을 삭제하고 다시 실행해도 같으며, 거두기 전에도 하모니의 턴은 그 계정을 싣지 않는다(2026-11-19)", async () =>
+    {
+        const harmony = await harmonyAndApp();
+
+        await registeredBeforeRule(harmony);
 
         expect((await connectionsFor("me", me))?.rows[0]?.agents?.agents.map((each) => each.deploymentId)).toEqual([cast.deployment]);
-        expect(await cardsIn(await inChannel(`team:${cast.secret}`, harmony))).toEqual(["메디웨이 자문"]);
-        expect(await unregisterAgent("case-records", harmony, me)).toBe("removed");
+        expect(await cardsIn(await inChannel(`team:${cast.secret}`, harmony))).not.toEqual(["메디웨이 자문"]);
+
+        await ensureHarmonies(me, new Date());
+
         expect(app().agentClients()).toEqual([]);
+        expect((await me.store.listAppCredentials(me.tenantId)).filter((row) => row.kind === "agent")).toEqual([]);
+        expect(await forgetManagedAgentAccounts(me)).toBe(0);
+    });
+
+    it("앱이 하모니의 등록 삭제를 받지 않아도 금고의 줄은 지운다. 다른 배포된 에이전트의 등록은 그대로 둔다", async () =>
+    {
+        const harmony = await harmonyAndApp();
+
+        expect(await registerAgent("case-records", cast.deployment, me)).toEqual({ ok: true });
+        await registeredBeforeRule(harmony);
+        await server?.close();
+        server = undefined;
+
+        expect(await forgetManagedAgentAccounts(me)).toBe(1);
+        expect((await me.store.listAppCredentials(me.tenantId)).filter((row) => row.kind === "agent").map((row) => row.holder)).toEqual([agentHolder(cast.deployment)]);
     });
 });
 

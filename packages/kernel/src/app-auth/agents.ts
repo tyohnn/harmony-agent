@@ -13,7 +13,7 @@ import {
     type AppManifest,
     type CredentialHolder,
 } from "@os-playground/apps";
-import { canRegisterAgent, isManaged } from "@os-playground/agents";
+import { canRegisterAgent, isManaged, managedInstanceIds } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { rosterOf } from "../access";
@@ -36,7 +36,8 @@ import { call, postJson } from "./http";
  * ⚠ **봉인하는 비밀은 등록의 관리 토큰과 마지막으로 받은 접근 토큰뿐이다.** 서명 키는 금고가 아니라 `assertion-keys.ts` 에 있고, 앱은 공개 키 주소만 받는다.
  * ⚠ 토큰은 갱신하지 않는다. 끝나 가면(또는 서버가 401 로 거절하면) 그 줄의 잠금 안에서 다시 서명해 받는다. 서버 여럿이 함께 받지 않는다.
  * ⚠ **하모니는 에이전트 계정을 갖지 않는다**(2026-11-19). 하모니는 운영의 에이전트라 「내 연결」의 목록에 서지 않고 등록하려 하면 `managed` 다.
- *    규칙 전에 선 하모니의 등록은 지우지 않는다. 하모니의 채널 턴은 그 계정으로 계속 호출하고(호출의 사슬은 그대로다), 소유자는 거두기 창구로 거둘 수 있다.
+ *    규칙 전에 선 하모니의 등록은 서버가 뜰 때 조직마다 거둔다(`forgetManagedAgentAccounts`, `harmony.ts` 의 `ensureHarmonies`). 거두기 전에도
+ *    하모니의 턴은 그 계정을 싣지 않고 보통의 사슬(채널 · 조직)로 호출한다(`session-spec.ts` 의 `withSessionCredentials`).
  * ⚠ 앱이 클라이언트를 거절하면(`invalid_client` 등) 그 줄은 「다시 등록」(`needs-reconnect` · `revoked`)이 되고, 그 턴은 아래 줄(채널 · 조직)로 내려가지
  *    않는다. 에이전트의 권한이 조용히 다른 자격으로 바뀌면 왜 결과가 달라졌는지 알 수 없다.
  */
@@ -257,6 +258,32 @@ export const forgetAgentAccounts = async (target: { readonly deploymentId: strin
     return rows.length;
 };
 
+/**
+ * 하모니의 에이전트 계정을 모두 거둔다(2026-11-19, 사람의 결정 「정리해줘」). 하모니에게 등록을 막기 전에 선 줄이다. 줄마다 앱의 등록 삭제(RFC 7592)는 할 수 있는 만큼 하고,
+ * 앱이 받지 않거나 닿지 않아도 금고의 줄은 삭제하고 로그를 남긴다. 거둔 줄의 수다.
+ *
+ * ⚠ 다시 호출해도 같다(멱등). 거둘 줄이 없으면 아무것도 하지 않는다. 서버가 뜰 때 조직마다 실행된다(`ensureHarmonies`).
+ */
+export const forgetManagedAgentAccounts = async (config: KernelConfig): Promise<number> =>
+{
+    const [instances, agents, credentials] = await Promise.all([
+        config.store.listAgentInstances(config.tenantId),
+        config.store.listAgents(config.tenantId),
+        config.store.listAppCredentials(config.tenantId),
+    ]);
+    const managed = new Set(managedInstanceIds(instances, agents));
+    const rows = credentials.filter((credential) => credential.kind === "agent" && managed.has(holderAgent(credential.holder) ?? ""));
+
+    for (const credential of rows)
+    {
+        if (!await dropRegistration(credential, config))
+        {
+            console.error(`[kernel] 앱이 하모니의 에이전트 등록 삭제를 받지 않았어요. 금고의 줄은 지웠어요(${config.tenantId}, ${credential.appId})`);
+        }
+    }
+
+    return rows.length;
+};
 
 /** 「내 연결」의 앱 줄 아래 설 배포된 에이전트 하나의 등록 */
 export interface AgentAccount

@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { harmonyConfig, HARMONY_NAME, isEveryoneTeam, isHarmony, type Agent, type AgentInstance } from "@os-playground/agents";
 
+import { forgetManagedAgentAccounts } from "./app-auth/agents";
 import { startComputer } from "./computers";
 import { eachTenant, type KernelConfig, type KernelEnv } from "./config";
 import { defaultEnvironmentOf } from "./environments";
@@ -115,6 +116,7 @@ export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<Ag
 
 /**
  * 서버가 뜰 때 조직마다 하모니를 맞춘다(2026-11-10). 하모니가 없거나 「전체」 팀에 없는 옛 조직도 메인 봇을 갖게 한다.
+ * 규칙 전에 선 하모니의 에이전트 계정도 여기서 거둔다(2026-11-19, `forgetManagedAgentAccounts`). 조직마다 이미 실행되는 운영의 길이라 따로 스크립트를 두지 않았다.
  *
  * ⚠ 한 조직에서 실패해도 다음 조직으로 넘어가고 로그만 남긴다. 서버의 기동을 막지 않는다.
  * ⚠ 사람 없이 실행되는 운영의 길이라 시스템(`script`)으로 호출한다.
@@ -124,5 +126,6 @@ export const ensureHarmonies = async (env: KernelEnv, now: Date): Promise<void> 
     await eachTenant(env, "script", async (config) =>
     {
         await ensureHarmony(config, now).catch((error: unknown) => console.error(`[kernel] 하모니를 맞추지 못했어요(${config.tenantId})`, error));
+        await forgetManagedAgentAccounts(config).catch((error: unknown) => console.error(`[kernel] 하모니의 에이전트 계정을 거두지 못했어요(${config.tenantId})`, error));
     });
 };

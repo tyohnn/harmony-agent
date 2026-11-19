@@ -21,6 +21,7 @@ import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } 
  * ⚠ **세션에 묶인 부름은 그 세션의 청중이 정한 주인의 줄을 싣는다**(`credentialHolder`). 호출한 사람이 아니라 세션이 선 자리다. 소유자가 남의 DM 을
  *    열어 화면의 도구를 호출해도 그 DM 의 주인(연 사람)의 줄이고, 채널의 스레드는 누가 말해도 그 채널의 줄이다. 배포된 에이전트에 묶인 부름(앱 이벤트 구독)은 채널에
  *    서지 않고 연 사람도 없어 조직 공개 줄이다. 배포된 에이전트가 연 세션과 배포된 에이전트에 묶인 부름은 그 배포된 에이전트의 에이전트 계정을 먼저 싣는다(`credentialActor`, DM 은 빼고).
+ *    하모니의 세션은 에이전트 계정을 싣지 않는다(2026-11-19). 하모니는 에이전트 계정을 갖지 않아 남은 줄이 있어도 보통의 사슬로 호출한다.
  * ⚠ **배포된 에이전트의 세션은 열 때 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 세션의 머리에 남긴다**(`sessionSetting`). 환경에는 버전이 없어서, 컴퓨터를
  *    다시 띄운 뒤에도 지난 세션이 어느 설정으로 실행됐는지 가리려면 연 때 적어야 한다. 사본이 아니라 지문인 이유는 사본이 컴퓨터의 줄에 이미 있어서다.
  *    지금 컴퓨터의 지문과 같으면 지금 설정이고, 다르면 그 세션 뒤에 다시 띄운 것이다(`sessionEnvironment`).
@@ -137,7 +138,7 @@ export const withSessionCredentials = async (sessionId: string, config: KernelCo
         ...config,
         appCredentials: spec.computer.app_credentials,
         credentialHolder: credentialHolderOf(audienceOf(seat), roster),
-        ...(record.instanceId === undefined ? {} : { credentialActor: record.instanceId }),
+        ...(record.instanceId === undefined || (roster.managedInstanceIds ?? []).includes(record.instanceId) ? {} : { credentialActor: record.instanceId }),
     };
 };
 
