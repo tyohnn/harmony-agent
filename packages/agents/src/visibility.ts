@@ -1,6 +1,7 @@
 import { sameChannel, type ChannelScope } from "./channel";
 import type { Principal } from "./identity";
-import { inOrg, isOrgOwner, isParticipant, isTeamMember, projectOwner, visibilityOf, type Actor, type ChannelVisibility, type Roster } from "./team";
+import { canControlProject } from "./project-control";
+import { inOrg, isOrgOwner, isParticipant, isTeamMember, visibilityOf, type Actor, type ChannelVisibility, type Roster } from "./team";
 
 /**
  * 조직 안에서 누가 무엇을 보는가(12 · 12b). 채널 · 스레드 · 세션을 볼 수 있는지는 이 파일의 판정만 쓰고, 커널의 목록 · 상세 · 창구가 모두
@@ -16,7 +17,6 @@ import { inOrg, isOrgOwner, isParticipant, isTeamMember, projectOwner, visibilit
  * ⚠ **조직의 소유자는 비공개 채널과 남의 DM 도 본다.** 10a 의 드라이브 규칙(소유자는 모든 공간을 읽는다)을 12b 는 바꾸지 않았다. 정해지면
  *    `isOrgOwner` 를 호출하는 두 자리만 고친다.
  * ⚠ 스레드는 채널의 메시지 하나라서 채널을 볼 수 있으면 스레드도 본다.
- * ⚠ **주인이 있는 프로젝트는 주인 한 명만 본다(2026-11-17).** 대화의 주체는 사람 한 명이라 공개 여부 · 소유자 규칙이 걸리지 않는다(`projectOwner`).
  */
 export type { ChannelVisibility } from "./team";
 
@@ -67,25 +67,12 @@ export const seesChannel = (roster: Roster, actor: Actor, channel: ChannelScope)
         return false;
     }
 
-    // ⚠ 주인이 있는 프로젝트는 공개 여부와 조직의 소유자와 상관없이 구성원(주인 · 참여한 에이전트)만 본다(2026-11-17)
-    if (ownedProject(roster, channel))
-    {
-        return isChannelMember(roster, channel, actor);
-    }
-
     if (isOrgOwner(roster, actor) || (actor.type === "user" && visibility === "public"))
     {
         return true;
     }
 
     return isChannelMember(roster, channel, actor);
-};
-
-const ownedProject = (roster: Roster, channel: ChannelScope): boolean =>
-{
-    const project = channel.kind === "project" ? roster.projects.find((each) => each.id === channel.projectId) : undefined;
-
-    return project !== undefined && projectOwner(project) !== undefined;
 };
 
 const personActor = (principal: Extract<Principal, { kind: "person" }>): Actor => ({ type: "user", userId: principal.userId });
@@ -95,11 +82,27 @@ export const canSeeChannel = (principal: Principal, channel: ChannelScope, roste
     principal.kind === "system" ? channelVisibility(roster, channel) !== undefined : seesChannel(roster, personActor(principal), channel);
 
 /**
- * 그 채널에서 에이전트를 멘션할 수 있는가(본문에 말 남기기 · 스레드에 답하기). 그 채널의 구성원이어야 한다(사람의 결정). 호출한 사람이 그
- * 턴의 비용과 승인의 주인이다. 소유자도 구성원이어야 호출한다.
+ * 그 채널에서 에이전트를 멘션할 수 있는가(본문에 말 남기기 · 스레드에 답하기 · 댓글). 팀 채널은 그 채널의 구성원이어야 한다(사람의 결정). 호출한 사람이
+ * 그 턴의 비용과 승인의 주인이다. 소유자도 구성원이어야 호출한다.
+ *
+ * ⚠ **프로젝트 채널은 만든 사람만 호출한다**(2026-11-18, `canControlProject`). 초대받은 구성원과 소유자도 보기만 한다.
  */
 export const canCallAgents = (principal: Principal, channel: ChannelScope, roster: Roster): boolean =>
-    principal.kind === "system" ? channelVisibility(roster, channel) !== undefined : isChannelMember(roster, channel, personActor(principal));
+{
+    if (principal.kind === "system")
+    {
+        return channelVisibility(roster, channel) !== undefined;
+    }
+
+    if (channel.kind === "project")
+    {
+        const project = roster.projects.find((each) => each.id === channel.projectId);
+
+        return project !== undefined && inOrg(roster, personActor(principal)) && canControlProject(project, principal);
+    }
+
+    return isChannelMember(roster, channel, personActor(principal));
+};
 
 /** 한 번에 들어올 수 있는가. 공개 채널이고, 아직 구성원이 아닌 조직의 사람이다. 비공개 채널은 구성원이 더해 준다 */
 export const canJoinChannel = (principal: Principal, channel: ChannelScope, roster: Roster): boolean =>

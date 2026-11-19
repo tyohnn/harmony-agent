@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn } from "./contract-fixtures";
 import type { DriveBody, FileAuthor } from "./drive";
 import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
@@ -43,7 +43,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
     {
         const store = await ready();
         const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(0) });
-        const project = await store.createProject(a, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id, coordinator: await coordinatorIn(store, a) });
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id, coordinator: await coordinatorIn(store, a) });
         const org = await store.ensureSpace(a, { id: id(), scope: { kind: "org" }, createdAt: at(1) });
         const teamSpace = await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(1) });
         const projectSpace = await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: project?.id ?? "" }, createdAt: at(1) });
@@ -58,7 +58,7 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
     it("없는 팀이나 다른 테넌트의 프로젝트에는 공간이 서지 않고, 다른 테넌트에서는 그 공간이 없는 것으로 답한다", async () =>
     {
         const store = await ready();
-        const theirs = await store.createProject(b, { id: id(), name: "남의 것", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, b) });
+        const theirs = await store.createProject(b, { createdBy: await makerIn(store, b), id: id(), name: "남의 것", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, b) });
         const team = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(0) });
 
         await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(1) });

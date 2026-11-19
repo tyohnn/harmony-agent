@@ -296,7 +296,7 @@ describe("충돌", () =>
         expect(await readDriveFile(space, contest?.proposal ?? "", owner, config)).toBeUndefined();
     });
 
-    it("사람이 직접 고칠 때도 메모리 파일의 규칙을 지나야 하고, 그 프로젝트를 보지 못하는 사람은 선택하지 못한다", async () =>
+    it("사람이 직접 고칠 때도 메모리 파일의 규칙을 지나야 하고, 프로젝트를 보기만 하는 다른 조직원은 선택하지 못한다", async () =>
     {
         const file = await readDriveFile(space, "memory/deadline.md", owner, config);
         const capture = await turnIn(projectSeat(cast.campaign), "마감이 다시 수요일이래요");
@@ -313,7 +313,7 @@ describe("충돌", () =>
 
         await config.store.ensureMember(config.tenantId, { userId: stranger, role: "member", name: "손님" });
         expect(await resolveContest(space, "memory/deadline.md", contest?.id ?? "", "manual", "frontmatter 없음", owner, config, NOW)).toEqual({ kind: "invalid" });
-        expect(await resolveContest(space, "memory/deadline.md", contest?.id ?? "", "old", undefined, { type: "user_actor", userId: stranger }, config, NOW)).toEqual({ kind: "missing" });
+        expect(await resolveContest(space, "memory/deadline.md", contest?.id ?? "", "old", undefined, { type: "user_actor", userId: stranger }, config, NOW)).toEqual({ kind: "denied" });
         expect((await resolveContest(space, "memory/deadline.md", contest?.id ?? "", "old", undefined, owner, config, NOW)).kind).toBe("resolved");
         expect((await readDriveFile(space, "memory/deadline.md", owner, config))?.content).toContain("마감은 금요일");
     });

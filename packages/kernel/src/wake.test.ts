@@ -12,6 +12,7 @@ import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
 import { deploymentRuns, runDeployment, setDeploymentStatus, startScheduler, wakeByEvent } from "./wake";
+import { startedOf } from "./testing/fixtures";
 
 /**
  * 실행하기(8단계). 앱이 청한 재실행(`wakeByEvent`)과 「지금 실행」이 배포된 에이전트의 세션을 연다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`project-triggers.test.ts`). 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
@@ -172,7 +173,7 @@ describe("실행하기", () =>
         await setDeploymentStatus(id, "pause", config, HIRED);
         heard.length = 0;
 
-        const started = await runDeployment(id, config, NINE);
+        const started = startedOf(await runDeployment(id, config, NINE));
 
         await settle(started?.id ?? "");
 
@@ -183,7 +184,7 @@ describe("실행하기", () =>
     it("지금 실행으로 연 세션은 배포의 실행이라 연 사람을 적지 않고(조직의 청중), 누른 사람은 그 실행을 시작한 사람으로만 남는다", async () =>
     {
         const id = await deploy();
-        const started = await runDeployment(id, config, NINE);
+        const started = startedOf(await runDeployment(id, config, NINE));
         const events: Array<SessionEvent> = [];
 
         await subscribe(started?.id ?? "", 0, (timed) => events.push(timed.event), config);

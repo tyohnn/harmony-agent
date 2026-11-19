@@ -21,6 +21,7 @@ import { seatKey, type RunnerHost, type SeatComputer } from "./runner/host";
 import { runnerHost } from "./runner/select";
 import { seatDrive } from "./seat-drive";
 import { seatDriveMirrors } from "./seats";
+import { withSessionRunner } from "./runner";
 import { withSessionCredentials } from "./session-spec";
 import type { SliceDeadlines, SliceOutcome } from "./slice";
 import { SYSTEM_TOOLS } from "./system-tools/index";
@@ -143,22 +144,30 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 배포된 에이전트의 세션은 에이전트 정의에 적힌 앱(칸이 없는 옛 에이전트 정의는 설치한 앱 모두) · 독립 스킬을 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-18, `seat-load.ts`).
-    //   배포된 에이전트 없는 세션은 설치한 앱을 모두 싣는다
+    // ⚠ 배포의 세션은 정의에 적힌 앱(칸이 없는 옛 정의는 실행 주체가 추가한 앱 모두) · 조직 앱의 스킬을 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-18, `seat-load.ts`).
+    //   배포 없는 세션은 추가한 앱을 모두 싣는다
+    // ⚠ 턴은 실행 주체(`runner.ts`)가 추가한 앱과 그 사람의 연결로 실행된다(2026-11-18). 정의가 적었어도 실행 주체가 추가하지 않은 앱은 싣지 않고 알린다
+    const runnerConfig = await withSessionRunner(session.id, config, speakerOf(message)?.userId ?? null);
     const definitionApps = instance?.definition?.apps;
-    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, ...(definitionApps === undefined ? {} : { definitionApps }) }, await listApps(config), config);
+    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, ...(definitionApps === undefined ? {} : { definitionApps }) }, await listApps(runnerConfig), runnerConfig);
     const apps = loadedSeat.apps;
+
+    if (loadedSeat.missing.length > 0)
+    {
+        context.emit({ kind: "apps.missing", apps: loadedSeat.missing });
+    }
+
     // ⚠ 사람이 `@` 로 선택한 것을 싣는 길은 DM 과 함께 걷었다(2026-11-17). 말의 `mentions` 는 이벤트에만 남는다
-    const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
+    const turnApps = await appTurn(apps, session.id, context, { ...await withSessionCredentials(session.id, config), ...(runnerConfig.runner === undefined ? {} : { runner: runnerConfig.runner }) });
     const droppedApps = droppedAppsOf(loadedSeat, turnApps);
 
-    // ⚠ 에이전트 정의가 적었지만 싣지 못한 앱(설치하지 않음 · 연결하지 않음)도 스킬처럼 서버 기록에 남긴다. 알릴 이벤트 종류가 없어 세션 화면에는 보이지 않는다
+    // ⚠ 정의가 적었지만 싣지 못한 앱(추가하지 않음 · 연결하지 않음)도 스킬처럼 서버 기록에 남긴다. 추가하지 않은 앱은 위의 `apps.missing` 으로도 알린다
     if (instance !== undefined && droppedApps.length > 0)
     {
         console.warn(`[kernel] 정의의 앱을 싣지 않았어요(${session.id}): ${droppedApps.map((dropped) => `${dropped.appId}(${dropped.reason})`).join(", ")}`);
     }
 
-    const appSkills = await skillPlugins(loadedSeat.skillApps, config);
+    const appSkills = await skillPlugins(loadedSeat.skillApps, runnerConfig);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
     // ⚠ 메모리는 그 세션의 자격으로 읽는다. 시스템 프롬프트의 메모리는 세션을 열 때 고정한 글이고, 그 뒤 바뀐 메모리는 이 턴 입력 앞에 붙는다
@@ -181,7 +190,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 도구 권한은 조직의 상한(`turnApps`) ∧ 배포된 에이전트의 값이다(2026-11-18). 두 쪽을 따로 싣고 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
     //   배포된 에이전트 없이 연 세션은 에이전트 정의가 없어 조직의 상한과 기본(자동)만이다.
     // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 실린 스킬은 에이전트 정의의 앱 가운데 실린 앱의 스킬뿐이다(`toggles.ts`)
-    // ⚠ 실행 주체(`runnerOf`)마다 사람이 추가한 앱(`os.person_app`)으로 거르고 그 사람의 연결로 펼치는 일은 `person-apps` 브랜치의 몫이다. 여기서는 조직 단위 설치 · 연결 그대로다
+    // ⚠ 앱과 연결은 실행 주체(`runnerOf`)의 것이다(2026-11-18). 도구 권한도 그 사람이 추가한 앱의 도구에 건다
     // ⚠ 도구 권한은 턴마다 DB 에서 다시 읽는다. 세션을 연 뒤 배포한 사람이 바꾼 권한도 다음 턴부터 걸린다. 읽지 못하면 세션을 열 때의 값이다
     const fresh = instance === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instance.record.id).catch(loggedAs(`배포된 에이전트의 도구 권한을 다시 읽지 못했어요(${session.id})`, undefined));
     const permissions = (fresh ?? instance?.record)?.toolPermissions;

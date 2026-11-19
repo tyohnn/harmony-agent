@@ -17,7 +17,7 @@ import { unseal } from "./vault";
  * ⚠ 메일 방식은 심사용 메일(설정의 `reviewEmail`, `OS_REVIEW_EMAIL`)이 있을 때만 받는다.
  * ⚠ 봉인을 풀지 못한 계정(키가 바뀌었거나 없다)은 없는 계정과 가른다. 화면은 「다시 적어 주세요」로 알리고, 제출은 막는다.
  * ⚠ **삭제할 수 있는 버전은 그 앱의 맨 최신 버전이고 아직 내지 않은 것뿐이다.** 그 버전을 써 보기로 설치한 조직이 있으면 그 설치도 함께 걷는다
- *    (`listVersionInstallations`, 조직을 가리지 않는 읽기를 이 길만 쓴다). 제출 · 게시된 버전은 심사 기록과 스토어가 가리켜 삭제하지 않는다.
+ *    (`listVersionInstallations`, 조직을 가리지 않는 읽기를 이 길만 쓴다. 2026-11-18 부터 (조직, 사람)마다다). 제출 · 게시된 버전은 심사 기록과 스토어가 가리켜 삭제하지 않는다.
  * ⚠ **버전을 먼저 삭제하고, 삭제했을 때만 설치를 걷는다.** 그사이 제출이 끼면 DB 가 삭제하기를 거절해 설치는 그대로 남는다. 남의 조직의 설치는 호출한 사람이
  *    아니라 그 조직의 시스템(`app-store`)으로 걷는다. 조직은 DB 의 설치 줄이 정한다.
  */
@@ -183,7 +183,8 @@ export const deleteDraftVersion = async (versionId: string, config: KernelConfig
 
     for (const row of installed)
     {
-        await removeApp(row.appId, systemKernel(row.tenantId, "app-store", config));
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 써 보기로 추가한 그 사람의 줄을 그 사람을 실행 주체로 세워 뺀다
+        await removeApp(row.appId, { ...systemKernel(row.tenantId, "app-store", config), runner: { kind: "person", userId: row.userId } });
     }
 
     return { ok: true, uninstalled: installed.length };

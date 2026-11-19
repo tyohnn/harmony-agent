@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { pendingIn } from "./record/approvals.mjs";
 import { composeTape, DEFAULT_BUDGET_USD, mediaTypeOf, overBudget, parseRecordArgs, replaceTape, sessionsSignature, settled, staleTapes } from "./record/tape-file.mjs";
 
 const header = (scenarioHash) => ({ kind: "tape", version: 1, scenario: "readme-typo", scenarioHash, model: "claude-haiku-5-5", recordedAt: "2026-11-09T03:00:00.000Z", costUsd: 0.003 });
@@ -94,4 +95,18 @@ test("뜨기는 조직의 모든 세션이 실행되는 턴 없이 조용해졌�
     assert.equal(settled({ sessions: [{ ...idle[0], status: "waiting" }], quietSince: 0, now: 60_000, quietMs: 15_000 }), false);
     assert.notEqual(sessionsSignature(idle), sessionsSignature([idle[0], { ...idle[1], said: 3 }]));
     assert.equal(sessionsSignature(idle), sessionsSignature([idle[1], idle[0]]));
+});
+
+test("팀 채널을 뜰 때 승인을 기다리는 세션의 질문 가운데 아직 답하지 않은 것만 고르고, 끊는 순간에 반만 읽은 줄은 버린다", () =>
+{
+    const data = (event) => `data: ${JSON.stringify({ at: 0, event })}\n\n`;
+    const stream = [
+        data({ kind: "permission.asked", requestId: "p1", toolUseId: "t1", toolName: "Edit", input: {} }),
+        data({ kind: "permission.answered", requestId: "p1", decision: "allow" }),
+        data({ kind: "permission.asked", requestId: "p2", toolUseId: "t2", toolName: "mcp__os__thread_done", input: {} }),
+        "data: {\"at\": 0, \"event\": {\"kind\": \"permission.as",
+    ].join("");
+
+    assert.deepEqual(pendingIn(stream), ["p2"]);
+    assert.deepEqual(pendingIn(""), []);
 });

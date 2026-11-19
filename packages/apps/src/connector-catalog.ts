@@ -7,7 +7,8 @@ import type { Connector, ConnectorAuth, UrlVariable } from "./connector";
  * ⚠ **줄마다 그 서비스의 문서에서 확인한 것만 적는다(2026-11-05).** 주소 · 인증 · 클라이언트 등록 방식은
  *    `docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md` 와 앱 스토어 계획의 카탈로그 표가 근거다. 확인하지
  *    못한 서비스(피그마 · 허브스팟 · 아틀라시안 · 세일즈포스)는 넣지 않는다.
- * ⚠ 깃허브는 동적 등록이 없다. 운영이 만든 OAuth 앱의 번호를 `GITHUB_OAUTH_CLIENT_ID` 로 넣은 서버에서만 연결하기가 선다. 번호가 없으면 키 넣기만 된다.
+ * ⚠ 깃허브는 동적 등록이 없다. 운영이 만든 OAuth 앱의 번호를 `KERNEL_OAUTH_CLIENT_GITHUB` 로 넣은 서버에서만 로그인이 끝까지 간다. 번호가 없으면
+ *    「연결하기」를 눌러도 인가 서버가 등록을 받지 않아 멈춘다. 2026-11-18 에 API 키 넣기를 걷어 다른 길은 없다.
  * ⚠ 줄의 번호는 `conn_<슬러그>` 로 늘 같다. 슬러그는 설치한 앱의 번호라 바꾸지 않는다.
  * ⚠ **로고는 [svgl](https://svgl.app) 에서 받은 그대로다**(`https://api.svgl.app?search=<이름>`, 2026-11-06). 파일은 창의
  *    `apps/shell/public/connector-logos/` 에 두고 손대지 않는다. svgl 의 원본은 `library/<이름>.svg` 이고, 밝은 버전과 어두운 버전이 나뉜
@@ -36,7 +37,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         name: "노션",
         description: "노션 페이지와 데이터베이스를 찾고 읽고 씁니다.",
         url: "https://mcp.notion.com/mcp",
-        auth: { type: "oauth", apiKey: true },
+        auth: { type: "oauth" },
         category: "문서",
         docsUrl: "https://developers.notion.com/guides/mcp/get-started-with-mcp",
         logo: logo("notion"),
@@ -60,7 +61,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
             { name: "project_ref", label: "프로젝트 ref", description: "비우면 조직의 모든 프로젝트를 다룹니다.", required: false },
             { name: "read_only", label: "읽기 전용", description: "true 면 읽기만 하는 Postgres 사용자로 실행돼요.", required: false },
         ],
-        auth: { type: "oauth", apiKey: true },
+        auth: { type: "oauth" },
         category: "개발",
         docsUrl: "https://supabase.com/docs/guides/getting-started/mcp",
         logo: logo("supabase"),
@@ -70,7 +71,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         name: "리니어",
         description: "이슈 · 프로젝트 · 댓글을 찾고 만듭니다.",
         url: "https://mcp.linear.app/mcp",
-        auth: { type: "oauth", apiKey: true },
+        auth: { type: "oauth" },
         category: "업무 관리",
         docsUrl: "https://linear.app/docs/mcp",
         logo: logo("linear"),
@@ -80,7 +81,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         name: "스트라이프",
         description: "결제 · 고객 · 구독을 보고 문서를 찾습니다.",
         url: "https://mcp.stripe.com",
-        auth: { type: "oauth", apiKey: true },
+        auth: { type: "oauth" },
         category: "결제",
         docsUrl: "https://docs.stripe.com/mcp",
         logo: logo("stripe"),
@@ -100,7 +101,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         name: "클라우드플레어",
         description: "계정의 API 와 개발자 문서를 다룹니다.",
         url: "https://mcp.cloudflare.com/mcp",
-        auth: { type: "oauth", apiKey: true },
+        auth: { type: "oauth" },
         category: "개발",
         docsUrl: "https://developers.cloudflare.com/agents/model-context-protocol/mcp-servers-for-cloudflare/",
         logo: logo("cloudflare"),
@@ -110,20 +111,20 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         name: "깃허브",
         description: "저장소 · 이슈 · 풀 리퀘스트를 다룹니다.",
         url: "https://api.githubcopilot.com/mcp/",
-        auth: { type: "api_key" },
+        auth: { type: "oauth" },
         category: "개발",
         docsUrl: "https://github.com/github/github-mcp-server",
         logo: logo("github"),
     },
 ];
 
-/** 카탈로그의 줄을 등록부의 커넥터로 옮긴다. 깃허브처럼 운영의 클라이언트 번호가 있으면 OAuth 를 연다 */
+/** 카탈로그의 줄을 등록부의 커넥터로 옮긴다. 깃허브처럼 운영의 클라이언트 번호가 있으면 그 번호로 로그인한다 */
 export const catalogConnector = (entry: CatalogEntry, now: string, clientIds: Readonly<Record<string, string>> = {}): Omit<Connector, "createdAt" | "updatedAt"> & { readonly now: string } =>
 {
     const clientId = clientIds[entry.slug];
     const auth: ConnectorAuth = clientId === undefined
         ? entry.auth
-        : { type: "oauth", clientId, ...(entry.auth.type !== "none" ? { apiKey: true } : {}) };
+        : { type: "oauth", clientId };
 
     return {
         id: `conn_${entry.slug}`,

@@ -185,12 +185,18 @@ export const revokeInvitation = async (config: KernelConfig, id: string, now: Da
     return (await config.store.revokeInvitation(config.tenantId, id, now.toISOString())) === undefined ? "not-found" : "revoked";
 };
 
-export type MemberChangeResult = { readonly kind: "changed" } | { readonly kind: "refused"; readonly reason: "not-owner" | "not-member" | "last-owner"; readonly error: string };
+export type MemberChangeResult = { readonly kind: "changed" } | { readonly kind: "refused"; readonly reason: "not-owner" | "not-member" | "last-owner" | "project-maker"; readonly error: string };
 
-/** 구성원을 빼거나 역할을 바꾼다. 마지막 소유자는 빼거나 내리지 못한다 */
+/**
+ * 구성원을 빼거나 역할을 바꾼다. 마지막 소유자는 빼거나 내리지 못한다.
+ *
+ * ⚠ 그 조직에 남은 프로젝트를 만든 사람은 빼지 못하고 스스로 나가지도 못한다(`project-maker`, 2026-11-18). 프로젝트의 턴은 만든 사람의 연결로 돌아,
+ *    빼도 그 사람의 토큰이 계속 쓰인다. 세는 프로젝트는 이 조직의 것뿐이다.
+ */
 export const changeMember = async (config: KernelConfig, userId: string, change: MemberChange, now: Date = new Date()): Promise<MemberChangeResult> =>
 {
-    const verdict = memberChangeVerdict(config.principal, await config.store.listMembers(config.tenantId), userId, change);
+    const [members, projects] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listProjects(config.tenantId)]);
+    const verdict = memberChangeVerdict(config.principal, members, userId, change, projects.filter((project) => project.createdBy === userId).length);
 
     switch (verdict.kind)
     {
@@ -200,6 +206,14 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
             return { kind: "refused", reason: "not-member", error: "그 멤버를 찾지 못했어요." };
         case "last-owner":
             return { kind: "refused", reason: "last-owner", error: change.kind === "remove" ? "마지막 소유자는 제거할 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." : "마지막 소유자는 멤버로 바꿀 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." };
+        case "project-maker":
+            return {
+                kind: "refused",
+                reason: "project-maker",
+                error: personOf(config)?.userId === userId
+                    ? `만든 프로젝트가 ${verdict.projects}개 남아 있어 조직을 떠날 수 없어요.`
+                    : `만든 프로젝트가 ${verdict.projects}개 남아 있어 조직에서 뺄 수 없어요.`,
+            };
         case "unchanged":
             return { kind: "changed" };
         case "ok":
