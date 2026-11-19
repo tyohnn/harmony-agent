@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { computerView, getEnvironment, getAgentInstance, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
+import { computerView, getEnvironment, getAgentInstance, isManagedDeployment, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
+
+import { MANAGED_DEPLOYMENT } from "@/lib/deployments";
 
 import { asPerson } from "../../../_lib/kernel";
 
@@ -10,7 +12,7 @@ import { asPerson } from "../../../_lib/kernel";
  * `restart` 는 지금 환경의 설정으로 다시 띄운다.
  *
  * ⚠ 배포된 에이전트가 다른 환경으로 옮겨 간 뒤(`moved`)에는 컴퓨터가 뜬 환경의 이름(`bootedFrom`)을 함께 준다. 삭제한 환경이면 싣지 않는다.
- * ⚠ 보관한 배포된 에이전트는 다시 띄우지 않아 409 다.
+ * ⚠ 보관한 배포된 에이전트와 하모니는 다시 띄우지 않아 409 다(하모니의 컴퓨터는 운영이 맡는다, 2026-11-19).
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -51,6 +53,11 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
     if (deployment.status === "archived")
     {
         return Response.json({ error: "보관한 배포된 에이전트의 컴퓨터는 다시 띄울 수 없어요." }, { status: 409 });
+    }
+
+    if (await isManagedDeployment(id, kernel))
+    {
+        return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
     }
 
     await startComputer(id, kernel, { fresh: true });
