@@ -14,7 +14,6 @@ const DeploymentAgent = Schema.Struct({
     versions: Schema.Array(Schema.Number),
 });
 
-/** `managed` 는 하모니의 내부 줄(agent_instance)일 때만 참이다. 화면은 상세 대신 빈 화면을 세운다(2026-11-19) */
-export const DeploymentDetail = Schema.Struct({ deployment: AgentInstanceRow, agent: DeploymentAgent, managed: Schema.optionalKey(Schema.Boolean) });
+export const DeploymentDetail = Schema.Struct({ deployment: AgentInstanceRow, agent: DeploymentAgent });
 
 export type DeploymentDetail = typeof DeploymentDetail.Type;

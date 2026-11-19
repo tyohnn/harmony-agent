@@ -13,6 +13,7 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ 배포된 에이전트가 다른 환경으로 옮겨 간 뒤(`moved`)에는 컴퓨터가 뜬 환경의 이름(`bootedFrom`)을 함께 준다. 삭제한 환경이면 싣지 않는다.
  * ⚠ 보관한 배포된 에이전트와 하모니는 다시 띄우지 않아 409 다(하모니의 컴퓨터는 운영이 맡는다, 2026-11-19).
+ * ⚠ 하모니의 컴퓨터를 읽으면 없는 배포된 에이전트와 같은 404 다(2026-11-19). 바꾸기의 409 는 그대로 둔다.
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -29,7 +30,8 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 {
     await connection();
 
-    const view = await computerView((await params).id, kernel);
+    const id = (await params).id;
+    const view = await isManagedDeployment(id, kernel) ? undefined : await computerView(id, kernel);
 
     return view === undefined ? Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view, kernel));
 });

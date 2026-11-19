@@ -14,11 +14,8 @@ export const orgDefinitions = <T extends Definition>(rows: ReadonlyArray<T>): Re
 /** 배포된 에이전트의 선택지에서 하모니의 내부 줄(agent_instance)을 뺀다. 팀에 더할 에이전트 같은 선택지에 하모니는 서지 않는다 */
 export const deployedAgents = <T extends { readonly harmony?: boolean }>(choices: ReadonlyArray<T>): ReadonlyArray<T> => choices.filter((choice) => choice.harmony !== true);
 
-/** 운영이 관리하는 에이전트 정의인가. 하모니의 에이전트 정의 주소를 열면 상세 대신 빈 화면이 선다 */
+/** 운영이 관리하는 에이전트 정의인가. 하모니의 에이전트 정의 주소는 없는 에이전트와 같다(`loadAgentDetail`) */
 export const isManagedDefinition = (row: Definition): boolean => isManaged(row.config);
-
-/** 하모니의 에이전트 정의 · 배포된 에이전트의 주소를 열었을 때 서는 빈 화면의 글 */
-export const MANAGED_AGENT_NOTICE = { title: "하모니는 운영이 관리하는 에이전트예요", description: "프로젝트마다 코디네이터를 맡아요." } as const;
 
 /**
  * 에이전트 공간(`/drive/agents/<번호>`)에서 쓰지 못할 때의 안내. 쓸 수 있으면 `undefined` 다. 판정은 커널의 드라이브가 하고(`canWrite`), 화면은 단추를 걷고 이 글을 보인다.
