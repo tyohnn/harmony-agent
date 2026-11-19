@@ -110,7 +110,7 @@ export const addedOf = (detail: AppDetail): boolean =>
     }
 };
 
-/** 「권한」 탭이 서는가: 추가한 앱 가운데 커넥터의 도구 · 허용한 권한 · 에이전트 계정 가운데 다룰 것이 있을 때 */
+/** 「권한」 탭이 서는가: 추가한 앱 가운데 커넥터의 도구 · 허용한 권한 가운데 다룰 것이 있을 때 */
 export const permissionsOf = (detail: AppDetail): boolean =>
 {
     switch (detail.kind)
@@ -119,7 +119,7 @@ export const permissionsOf = (detail: AppDetail): boolean =>
         case "connector":
             return addedOf(detail);
         case "org":
-            return detail.page.detail.connected || detail.page.mine?.agents !== undefined;
+            return detail.page.detail.connected;
         case "installed":
             return true;
         default:

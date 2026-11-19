@@ -6,7 +6,11 @@ import { appLogos, appSkills, grantedPermissions, grantedPermissionsOf, installA
 import { asPerson } from "../_lib/kernel";
 
 /**
- * 설치한 앱의 목록과 앱 설치. 설치는 매니페스트(앱 번호 · 이름 · MCP 서버 주소 · 웹훅 · 권한)를 받는다.
+ * 내가 추가한 앱의 목록과, 녹화 재생 창의 시험 문(매니페스트로 추가).
+ *
+ * ⚠ **매니페스트로 추가하는 길은 사람의 화면에서 걷었다**(2026-11-18, `docs/decisions/2026-11-18-앱은-스토어에서-오고-사람이-더하는-것은-업로드와-커스텀-커넥터뿐이다.md`).
+ *    사람이 직접 더하는 길은 플러그인 업로드(`POST /api/plugin-uploads`)와 커스텀 커넥터(`POST /api/custom-connectors`)뿐이다. 이 `POST` 는 e2e 와 개발이 웹훅 · `opens` ·
+ *    정해 둔 앱 번호를 가진 본보기 앱을 세우는 시험 문으로만 남고, 실물 모드(`KERNEL_MODE=real`, 운영)에서는 404 다.
  *
  * ⚠ **동의 화면을 지난 설치는 `{ manifest, granted }` 를 보낸다**(9단계). `granted` 는 사람이 켠 권한이고, 청하지 않은 이름은 버린다.
  *    매니페스트만 보낸 설치(7 · 8단계의 API)는 동의를 적지 않아 그때 허용하던 권한(`conversation.read` · `agent.wake`)만 갖는다.
@@ -36,6 +40,12 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
+    // ⚠ 매니페스트로 앱을 세우는 문은 e2e 의 시험 문이다. e2e 서버가 OS_MANIFEST_INSTALL=on 을 적을 때만 열고, 운영 · 로컬 개발 · 실물 모드에서는 404 다
+    if (kernel.mode === "real" || process.env.OS_MANIFEST_INSTALL !== "on")
+    {
+        return Response.json({ error: "앱은 스토어 · 플러그인 업로드 · 커스텀 커넥터로 추가해 주세요." }, { status: 404 });
+    }
+
     const body: unknown = await request.json().catch(() => null);
     const consented = Schema.decodeUnknownOption(Consented)(body);
 

@@ -12,12 +12,12 @@ import {
     MessageScrollerViewport,
 } from "@os-playground/ui/components/message-scroller";
 import { ArrowDown, Reply } from "@os-playground/ui/icons";
-import { currentActivity, planSnapshot, turnTokens, type Answers, type Decision, type SessionView } from "@os-playground/session";
+import { currentActivity, planSnapshot, turnTokens, type Answers, type Decision, type SessionView, type SpeakerRef } from "@os-playground/session";
 
 import { CallWidgets } from "@/components/apps/CallWidgets";
 import { ReplyThreads, ThreadCards } from "@/components/dm/DmThreads";
 import { Markdown } from "@/components/Markdown";
-import { approvalSide } from "@/lib/approvals";
+import { approvalNote, approvalSide, type ApprovalSide } from "@/lib/approvals";
 import type { DmThreadRow } from "@/lib/dmThreads";
 
 import { CallsGroup } from "./CallsGroup";
@@ -38,7 +38,8 @@ import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, Runnin
  * ⚠ 실행 중 표시는 실행되는 도구의 설명과 걸린 시간, 또는 걸린 시간 · 토큰 · 생각 중이다(`currentActivity` · `turnTokens`).
  * ⚠ 대기열의 말은 실행되는 턴 뒤에 보낼 메시지이라 실행 중 표시 아래에 선다.
  * ⚠ **승인 카드는 그 턴을 시작한 사람만 누른다(12b).** 남이 시작한 턴이면 단추 없이 「… 님의 승인을 기다리고 있어요」로 선다
- *    (`approvalSide`). 들어온 사람(`viewer`)을 모르는 동안은 단추를 잠근다.
+ *    (`approvalSide`). 들어온 사람(`viewer`)을 모르는 동안은 단추를 잠근다. 다른 사람이 만든 프로젝트의 대화(`viewOnly`)는 누가 시작했든 단추가 서지
+ *    않는다(2026-11-18).
  */
 export interface TranscriptActions
 {
@@ -64,11 +65,13 @@ interface Selection
     readonly left: number;
 }
 
-export function Transcript({ view, runningSince, background, actions, viewer, dm }: {
+export function Transcript({ view, runningSince, background, actions, viewer, viewOnly = false, dm }: {
     readonly view: SessionView;
     readonly runningSince?: number;
     /** 들어온 사람의 번호. 승인 카드가 내가 시작한 턴인지 가린다 */
     readonly viewer?: string;
+    /** 다른 사람이 만든 프로젝트의 대화면 `true`(2026-11-18). 승인 카드에 단추 대신 「보기만 할 수 있어요.」가 선다 */
+    readonly viewOnly?: boolean;
     /** 이번 턴에 띄운 백그라운드 명령의 칩 글(`backgroundChip`). 비우면 칩이 서지 않는다 */
     readonly background?: string;
     readonly actions: TranscriptActions;
@@ -78,6 +81,13 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
 {
     const area = useRef<HTMLDivElement>(null);
     const [selection, setSelection] = useState<Selection | null>(null);
+    const sideOf = (startedBy: SpeakerRef | undefined): ApprovalSide => approvalSide(startedBy, viewer, viewOnly);
+    const noteOf = (startedBy: SpeakerRef | undefined, what: "승인" | "답"): { readonly note?: string } =>
+    {
+        const note = approvalNote(sideOf(startedBy), startedBy, what);
+
+        return note === undefined ? {} : { note };
+    };
 
     const pick = (): void =>
     {
@@ -123,9 +133,9 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
                                                 canAlwaysAllow={turn.canAlwaysAllow}
                                                 {...(turn.rules === undefined ? {} : { rules: turn.rules })}
                                                 {...(turn.widening === undefined ? {} : { widening: turn.widening })}
-                                                pending={actions.answering.has(turn.requestId) || approvalSide(turn.startedBy, viewer) === "unknown"}
+                                                pending={actions.answering.has(turn.requestId) || sideOf(turn.startedBy) === "unknown"}
                                                 onAnswer={(decision) => actions.answer(turn.requestId, decision)}
-                                                {...(approvalSide(turn.startedBy, viewer) === "wait" && turn.startedBy !== undefined ? { waitingFor: turn.startedBy.name } : {})}
+                                                {...noteOf(turn.startedBy, "승인")}
                                             />
                                         )
                                         : null}
@@ -134,9 +144,9 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
                                             ? (
                                                 <QuestionCard
                                                     questions={turn.questions}
-                                                    pending={actions.answering.has(turn.requestId) || approvalSide(turn.startedBy, viewer) === "unknown"}
+                                                    pending={actions.answering.has(turn.requestId) || sideOf(turn.startedBy) === "unknown"}
                                                     onAnswer={(answers) => actions.answerQuestion(turn.requestId, answers)}
-                                                    {...(approvalSide(turn.startedBy, viewer) === "wait" && turn.startedBy !== undefined ? { waitingFor: turn.startedBy.name } : {})}
+                                                    {...noteOf(turn.startedBy, "답")}
                                                 />
                                             )
                                             : <AnsweredQuestion questions={turn.questions} answers={turn.answers} skipped={turn.skipped === true} />)
@@ -168,7 +178,7 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
                                 : null}
                             {view.queue.map((queued) => (
                                 <MessageScrollerItem key={queued.queueId} messageId={queued.queueId}>
-                                    <QueuedTurn queued={queued} onSendNow={() => actions.sendNow(queued.queueId)} onRemove={() => actions.removeQueued(queued.queueId)} />
+                                    <QueuedTurn queued={queued} {...(viewOnly ? {} : { controls: { onSendNow: () => actions.sendNow(queued.queueId), onRemove: () => actions.removeQueued(queued.queueId) } })} />
                                 </MessageScrollerItem>
                             ))}
                         </MessageScrollerContent>

@@ -14,6 +14,7 @@ import { WIDGET_LABELS } from "@/components/apps/labels";
 import { StageDock, StagePane, StagePanelSlot } from "@/components/apps/StageParts";
 import { DmHeaderExtra, ThreadPanel, useStartThread } from "@/components/dm/DmThreads";
 import { WidgetStage, type StagePanel } from "@/components/apps/WidgetStage";
+import { ViewOnlyNote } from "@/components/channel/ViewOnlyNote";
 import { Composer } from "@/components/composer/Composer";
 import { useToggles } from "@/components/composer/useToggles";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
@@ -220,7 +221,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                             running={background.running}
                             done={done}
                             {...(startedAt === undefined ? {} : { origin: startedAt })}
-                            onStop={(taskId) => inTransition(async () => (await stopTaskAction(id, taskId)).ok)}
+                            {...(summary.viewOnly ? {} : { onStop: (taskId: string) => inTransition(async () => (await stopTaskAction(id, taskId)).ok) })}
                             onOpenAgent={(agent) => setLayer({ session: id, agent })}
                         />
                     ),
@@ -291,6 +292,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 onRename={rename}
                 onArchive={() => leave(() => archiveSessionAction(id))}
                 onDelete={() => leave(() => deleteSessionAction(id))}
+                viewOnly={summary.viewOnly}
                 extra={<DmHeaderExtra kind={dmKind} threadId={id} threadCount={threads.length} threadsOpen={open.has("threads")} done={threadDone(events.map((timed) => timed.event))} onToggleThreads={() => toggle("threads")} />}
             />
             <StagePane>
@@ -301,6 +303,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                         view={view}
                         {...(dmKind.kind === "dm" ? { dm: { threads, startThread: starter.start } } : {})}
                         {...(viewer === undefined ? {} : { viewer })}
+                        viewOnly={summary.viewOnly}
                         {...(busy && runningSince !== undefined ? { runningSince } : {})}
                         {...(chip === undefined ? {} : { background: chip })}
                         actions={{
@@ -325,7 +328,8 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
             {starter.dialog}
             <StageDock className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
-                <Composer
+                {/* ⚠ 다른 사람이 만든 프로젝트의 세션은 보기만 한다(2026-11-18). 서버도 같은 규칙으로 막는다 */}
+                {summary.viewOnly ? <ViewOnlyNote /> : <Composer
                     busy={busy}
                     options={options}
                     onOptionsChange={(next) =>
@@ -354,7 +358,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 
                         return result !== undefined;
                     }}
-                />
+                />}
             </StageDock>
         </div>
     );

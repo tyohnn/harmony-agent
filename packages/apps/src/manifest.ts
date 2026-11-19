@@ -63,12 +63,6 @@ export const AppManifest = Schema.Struct({
      */
     oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String })),
     /**
-     * 에이전트의 계정을 받는다(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 적으면 조직 소유자가 「내 연결」로 맺은
-     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 키로 서명한
-     * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(창이 링크로 건다).
-     */
-    agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),
-    /**
      * 열 수 있는 링크(2026-11-06). 드라이브의 링크 주소가 패턴에 맞으면 그 도구를 `{ url }` 로 호출해 화면을 세운다. 패턴의 문법은 `link.ts` 이고,
      * 여는 일은 사람이 `drive.open` 에 동의해야 한다.
      */
@@ -144,11 +138,6 @@ export const decodeManifest = (input: unknown): ManifestResult =>
     if (manifest.webhook !== undefined && !WEB.test(manifest.webhook.url))
     {
         return { ok: false, reason: "웹훅 주소는 http 나 https 로 시작해야 해요." };
-    }
-
-    if (manifest.agents?.manageUrl !== undefined && !WEB.test(manifest.agents.manageUrl))
-    {
-        return { ok: false, reason: "에이전트 권한 화면의 주소는 http 나 https 로 시작해야 해요." };
     }
 
     if (manifest.opens?.some((rule) => (rule.urls ?? []).length === 0 && (rule.mediaTypes ?? []).length === 0) === true)

@@ -18,6 +18,7 @@ import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config"
 import { savePublisherProfile } from "./connectors";
 import { createAgent, hire } from "./instances";
 import { mentionCandidates } from "./mention-context";
+import { addOrgApp } from "./org-apps";
 import { archiveOrgSkill, createOrgSkill } from "./org-skills";
 import { contextOf, loadSession, type PreparedMessage } from "./registry";
 import { inlineHost, type RunnerHost } from "./runner/host";
@@ -129,8 +130,9 @@ const pluginSkillsOf = (ran: Ran): ReadonlyArray<string> =>
 
 const hired = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), me)).id, { name }, me))?.id ?? "";
 
+/** 나와 동료가 함께 추가한 앱. 앱은 사람마다 추가하고 턴은 실행 주체의 앱으로 돈다(2026-11-18) */
 const install = (id: string, name: string, url: string = CLOSED): Promise<unknown> =>
-    me.store.saveAppInstallation(me.tenantId, { manifest: { id, name, server: { url }, permissions: [] }, now: "2026-11-11T00:00:00.000Z" });
+    Promise.all([LOCAL_USER.id, COLLEAGUE_USER.id].map((userId) => me.store.saveAppInstallation(me.tenantId, userId, { manifest: { id, name, server: { url }, permissions: [] }, now: "2026-11-11T00:00:00.000Z" })));
 
 const dmOf = async (instanceId: string, as: KernelConfig = me): Promise<string> => (await openInstanceSession(instanceId, as, { dm: true }))?.id ?? "";
 
@@ -300,7 +302,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect((await dmToggles(cast.clerk, colleague))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).not.toContain("safe");
 
-        // 조직 전체 연결이 서면 내 DM 에도 실린다
+        // 내 연결이 서면 내 DM 에도 실린다
         await sealLogin("safe", "조직-토큰", guardedUrl, me);
         expect((await dmToggles(cast.clerk, me))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(dm, { by: ME }))).toContain("safe");
@@ -353,7 +355,8 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
 
         expect(pluginSkillsOf(narrowed)).not.toContain("korean-commit");
         expect(pluginSkillsOf(narrowed)).toContain("meeting-notes");
-        // 다른 사람의 DM 에는 걸리지 않는다
+        // 다른 사람의 DM 에는 걸리지 않는다. 조직 앱도 사람마다라 동료는 제 목록에 추가한 뒤에 싣는다(2026-11-18)
+        await addOrgApp("korean-commit", colleague);
         expect(pluginSkillsOf(await run(await dmOf(editor, colleague), { by: { userId: COLLEAGUE_USER.id, name: COLLEAGUE_USER.name } }))).toContain("korean-commit");
     });
 

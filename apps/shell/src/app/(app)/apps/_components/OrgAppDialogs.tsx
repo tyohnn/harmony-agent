@@ -10,78 +10,14 @@ import { Field, FieldLabel } from "@os-playground/ui/components/field";
 import { Input } from "@os-playground/ui/components/input";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { archiveOrgAppAction, createOrgAppAction } from "@/app/(app)/_lib/orgAppActions";
+import { archiveOrgAppAction } from "@/app/(app)/_lib/orgAppActions";
 import { paths } from "@/lib/paths";
 
 /**
- * 조직 앱(2026-11-16)의 창 둘: 「앱 만들기」(이름 하나를 받아 만들고 그 앱의 상세로 간다)와 「보관」 확인.
+ * 조직 앱(2026-11-16)의 「보관」 확인 창. 「앱 만들기」 창은 2026-11-18 에 걷었다(앱은 스토어에서 오고, 사람이 더하는 것은 업로드와 커스텀 커넥터뿐이다).
  *
- * ⚠ 만들기 · 보관은 Server Action 이다(`orgAppActions.ts`). 만들면 다시 그리지 않고 옮겨 가고, 목록에서 보관하면 서버가 다시 그린다.
+ * ⚠ 보관은 Server Action 이다(`orgAppActions.ts`). 목록에서 보관하면 서버가 다시 그린다.
  */
-export function CreateOrgAppDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
-{
-    const router = useRouter();
-    const [name, setName] = useState("");
-    const [error, setError] = useState<string | null>(null);
-    const [saving, startTransition] = useTransition();
-
-    const close = (next: boolean): void =>
-    {
-        if (!next)
-        {
-            setName("");
-            setError(null);
-        }
-
-        onOpenChange(next);
-    };
-
-    const create = (): void =>
-    {
-        setError(null);
-        startTransition(async () =>
-        {
-            const sent = await createOrgAppAction(name.trim());
-
-            if (!sent.ok)
-            {
-                setError(sent.error);
-
-                return;
-            }
-
-            close(false);
-            router.push(paths.app(sent.value.id));
-        });
-    };
-
-    return (
-        <Dialog open={open} onOpenChange={close}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader><DialogTitle>앱 만들기</DialogTitle></DialogHeader>
-                <form
-                    className="flex flex-col gap-4"
-                    onSubmit={(event) =>
-                    {
-                        event.preventDefault();
-                        create();
-                    }}
-                >
-                    <Field>
-                        <FieldLabel htmlFor="org-app-name">앱 이름</FieldLabel>
-                        <Input id="org-app-name" value={name} maxLength={40} placeholder="예: 주간 브리핑" onChange={(event) => setName(event.target.value)} />
-                    </Field>
-                    {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-                    <DialogFooter>
-                        <Button type="button" variant="ghost" onClick={() => close(false)}>닫기</Button>
-                        <Button type="submit" disabled={saving || name.trim() === ""}>만들기</Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 /**
  * 조직 앱 보관의 확인 창. `onArchived` 를 주면 성공한 뒤 그것을 호출하고 화면을 다시 그리지 않는다(앱의 페이지에서 보관하고 다른 화면으로 옮겨 갈 때).
  * 주지 않으면 성공한 뒤 지금 화면을 다시 그린다(목록)

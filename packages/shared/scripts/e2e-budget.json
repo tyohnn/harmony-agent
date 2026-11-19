@@ -10,7 +10,7 @@
         "tests": 1
     },
     "apps/shell/e2e/app-oauth.spec.ts": {
-        "tests": 4
+        "tests": 3
     },
     "apps/shell/e2e/app-permissions.spec.ts": {
         "tests": 1
@@ -109,12 +109,12 @@
         "tests": 8,
         "why": "질문 카드(AskUserQuestion)를 실물 테이프로 끝까지 잰다: 카드가 서고 보기를 눌러 답하면 접히며 모델이 그 답대로 고친다. 답을 싣는 규칙은 runner.test.ts 「에이전트의 객관식 물음은 질문 카드로 묻고 …」가 잰다"
     },
+    "apps/shell/e2e/session.spec.ts": {
+        "tests": 5
+    },
     "apps/shell/e2e/shell-live.spec.ts": {
         "tests": 2,
         "why": "열어 둔 화면이 SSE 신호를 받아 새로고침 없이 사이드바 · 배지 · 받은편지함을 맞추는지는 브라우저의 EventSource 와 router.refresh() 가 이어져야 보인다. 지문의 규칙은 `shellSnapshot.test.ts` 가, 알림이 나는 쓰기는 `changes.test.ts` 가 잰다"
-    },
-    "apps/shell/e2e/session.spec.ts": {
-        "tests": 5
     },
     "apps/shell/e2e/skill-store.spec.ts": {
         "tests": 1,

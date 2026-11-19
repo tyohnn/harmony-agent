@@ -10,7 +10,7 @@ import { ledTeam, openTeamDetails } from "./helpers";
  * 켜기(2026-11-11). 독립 스킬을 만들면 붙이지 않아도 팀 채널의 「커넥터와 스킬」에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다. 세션이 싣는 것은
  * 커널 시험(`seat-load.test.ts` · `toggles.test.ts`)이 잰다.
  * 스킬 폴더(2026-11-07). 폴더를 선택해 스킬을 만들고, 버전의 파일 나무 · 미리보기 · 앞 버전과 견준 바뀜을 본다.
- * 스킬은 조직 앱에 든다(2026-11-16). 「앱」에서 「앱 만들기」로 조직 앱을 만들고 그 상세의 「스킬 추가」로 스킬을 더한다. 앱에 든 스킬을 어느 버전에서 읽는지는 커널 시험이 잰다.
+ * 스킬은 조직 앱에 든다(2026-11-16). 조직 앱은 창구로 만들고(사람의 화면에서는 2026-11-18 에 걷었다) 그 상세의 「스킬 추가」로 스킬을 더한다. 앱에 든 스킬을 어느 버전에서 읽는지는 커널 시험이 잰다.
  * 스킬은 그 앱의 「파일」 탭에서 고친다(2026-11-17). 만들면 그 스킬의 `SKILL.md` 를 연 주소로 가고, 미리보기 밑에 버전(업로드 · 승인 · 버전마다의 파일)이 선다.
  * 버전의 점검(2026-11-07). e2e 의 커널은 녹화를 재생해 리뷰어가 실행되지 않는다. 점검 결과는 창구의 답에 얹어 화면이 그리는 것만 잰다(리뷰어는 커널 시험이 잰다).
  */
@@ -26,17 +26,17 @@ const skillFolder = (name: string, script: string): string =>
     return root;
 };
 
-/** 루트 메뉴 「앱」에서 「앱 만들기」로 조직 앱을 만들고, 그 페이지의 「스킬 추가」 › 「스킬 만들기」 창을 연다 */
+/**
+ * 조직 앱을 만들고(창구, 2026-11-18 에 「앱 만들기」 창은 걷었다) 루트 메뉴 「앱」을 지나 그 페이지의 「스킬 추가」 › 「스킬 만들기」 창을 연다
+ */
 const openSkillCreate = async (page: Page, app: string): Promise<void> =>
 {
+    const made = (await (await page.request.post("/api/org-apps", { data: { name: app } })).json()) as { readonly id: string };
+
     await page.goto("/sessions");
     await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "앱", exact: true }).click();
     await expect(page).toHaveURL(/\/apps$/);
-    await page.getByRole("button", { name: "추가" }).click();
-    await page.getByRole("menuitem", { name: "앱 만들기" }).click();
-    await page.getByLabel("앱 이름").fill(app);
-    await page.getByRole("button", { name: "만들기", exact: true }).click();
-    await expect(page).toHaveURL(/\/apps\/[a-z0-9-]+$/);
+    await page.goto(`/apps/${made.id}`);
     await expect(page.getByRole("heading", { name: app })).toBeVisible();
     await page.getByRole("button", { name: "스킬 추가" }).click();
     await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
@@ -50,7 +50,7 @@ test.describe("스킬", () =>
         const name = `e2e-skill-${stamp}`;
         const { teamId } = await ledTeam(request, `켜기 팀 ${stamp}`);
 
-        // 조직의 스킬은 루트 메뉴 「앱」 › 「앱 만들기」로 만든 조직 앱에 든다(메뉴의 턴은 `paths.test.ts` 가 잰다)
+        // 조직의 스킬은 조직 앱에 든다(메뉴의 턴은 `paths.test.ts` 가 잰다)
         await openSkillCreate(page, `e2e 앱 ${stamp}`);
         await page.getByLabel("이름", { exact: true }).fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
@@ -73,7 +73,7 @@ test.describe("스킬", () =>
         await expect(page.getByRole("list", { name: "앱의 스킬", exact: true }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
-        // 「앱」의 내 항목에 조직 앱이 「조직 앱 · 스킬 1개」로 선다
+        // 「앱」의 내 항목에 조직 앱이 스토어 앱처럼 「스킬 · 우리 조직」으로 선다
         await page.goto("/apps/mine");
         await expect(page.getByRole("region", { name: "설치한 앱" }).getByText(`e2e 앱 ${stamp}`)).toBeVisible();
 

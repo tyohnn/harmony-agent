@@ -9,16 +9,17 @@ import { PUT as grantsPut } from "@/app/api/apps/[id]/grants/route";
 import { GET as listsGet } from "@/app/api/apps/[id]/lists/route";
 import { PUT as toolPermissionsPut } from "@/app/api/apps/[id]/tool-permissions/route";
 import { DELETE as appDelete } from "@/app/api/apps/[id]/route";
-import { POST as appsPost } from "@/app/api/apps/route";
+import { POST as customConnectorsPost } from "@/app/api/custom-connectors/route";
 import { DELETE as defaultsDelete } from "@/app/api/drive/defaults/route";
 import { POST as storeAppPost } from "@/app/api/store/apps/[slug]/route";
+import { CustomConnectorAdded } from "@/lib/addedAppsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 
 import { readRoute } from "./route";
 
 /**
- * 앱 화면들의 바꾸기(Server Action, 2026-11-12). 설치 · 삭제 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 저장 · 기본 앱 잊기가
+ * 앱 화면들의 바꾸기(Server Action, 2026-11-12). 커스텀 커넥터 추가 · 삭제 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 저장 · 기본 앱 잊기가
  * `useTransition` 안에서 호출한다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다(`readRoute`). 인자는 브라우저가 보낸 값이라 창구의 몸으로 실어
@@ -28,10 +29,13 @@ import { readRoute } from "./route";
  */
 const Removed = Schema.Struct({ removed: Schema.Boolean });
 
-/** 매니페스트를 읽고 앱이 청한 권한 가운데 사람이 켠 것만 허용해 설치한다. 같은 번호로 다시 설치하면 매니페스트를 바꾼다 */
-export async function installAppAction(manifest: unknown, granted: ReadonlyArray<AppPermission>): Promise<Sent<unknown>>
+/**
+ * 커스텀 커넥터를 더한다(2026-11-18). 원격 MCP 서버의 주소와 이름을 받고, 앱 번호와 서버를 두드려 읽은 인증을 돌려준다.
+ * 늘 다시 그린다(내 앱에 줄이 선다). 서버가 로그인을 읽었으면(`oauth`) 화면이 이어서 로그인으로 간다.
+ */
+export async function addCustomConnectorAction(url: string, name: string): Promise<Sent<typeof CustomConnectorAdded.Type>>
 {
-    const sent = await readRoute(Schema.Unknown, appsPost, paths.appsApi(), { method: "POST", params: {}, body: { manifest, granted } });
+    const sent = await readRoute(CustomConnectorAdded, customConnectorsPost, paths.customConnectorsApi(), { method: "POST", params: {}, body: { url, name } });
 
     refresh();
 

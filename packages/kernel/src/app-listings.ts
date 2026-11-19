@@ -14,12 +14,13 @@ import { usageSince, type SkillUsage } from "@os-playground/agents";
 
 import { versionManifest } from "./app-bundles";
 import { listingLogo } from "./app-logos";
-import { installWithConsent } from "./app-consent";
+import { appGrantOf, installWithConsent } from "./app-consent";
 import { isReviewer, toolsToApprove } from "./app-submissions";
 import { installApp } from "./apps";
 import { myPublisher, rescanConnector } from "./connectors";
 import { eachTenant, personOf, systemKernel, type KernelConfig, type KernelEnv } from "./config";
 import { postToInbox } from "./inbox";
+import { myInstallation } from "./installations";
 
 /**
  * 스토어의 앱 탭과 게시 · 설치 · 버전 따라가기 · 하루 한 번의 다시 스캔(7c-4).
@@ -80,34 +81,35 @@ export const publishSubmission = async (submissionId: string, config: KernelConf
 };
 
 /**
- * 그 목록으로 설치한 조직마다 새 버전을 따라가게 한다. 권한이 같거나 줄었으면 매니페스트를 바꾸고(동의는 그대로 두어 줄어든 권한은 저절로 빠진다),
+ * 그 목록으로 추가한 사람마다 새 버전을 따라가게 한다. 권한이 같거나 줄었으면 매니페스트를 바꾸고(동의는 그대로 두어 줄어든 권한은 저절로 빠진다),
  * 권한이 늘었으면 받은편지함에 알리고 옛 버전을 둔다.
  */
 export const followListing = async (listing: AppListing, version: AppVersion, config: KernelConfig, now: Date = new Date()): Promise<{ readonly followed: number; readonly asked: number }> =>
 {
     const manifest = versionManifest(version);
-    const results = await eachTenant(config, "app-store", async (tenant): Promise<"followed" | "asked" | "none"> =>
-    {
-        const installation = await tenant.store.getAppInstallation(tenant.tenantId, listing.slug);
-
-        if (installation?.source?.kind !== "listing" || installation.source.listingId !== listing.id || installation.source.versionId === version.id)
+    // ⚠ 앱은 사람마다 추가한다(2026-11-18). 그 목록으로 추가한 사람마다 그 사람의 줄을 따라가게 한다
+    const results = (await eachTenant(config, "app-store", async (tenant): Promise<ReadonlyArray<"followed" | "asked" | "none">> =>
+        Promise.all((await tenant.store.listAppInstallers(tenant.tenantId, listing.slug)).map(async (installation): Promise<"followed" | "asked" | "none"> =>
         {
-            return "none";
-        }
+            if (installation.userId === undefined || installation.source?.kind !== "listing" || installation.source.listingId !== listing.id || installation.source.versionId === version.id)
+            {
+                return "none";
+            }
 
-        const added = addedPermissions(version.read, installation.manifest.permissions);
+            const mine: KernelConfig = { ...tenant, runner: { kind: "person", userId: installation.userId } };
+            const added = addedPermissions(version.read, installation.manifest.permissions);
 
-        if (added.length > 0)
-        {
-            await postToInbox({ title: `${version.read.displayName} 새 버전이 권한을 더 요청해요`, body: `스토어에서 업데이트하면 새 버전으로 바뀌어요.` }, { type: "app_actor", appId: listing.slug, appName: version.read.displayName }, tenant, now);
+            if (added.length > 0)
+            {
+                await postToInbox({ title: `${version.read.displayName} 새 버전이 권한을 더 요청해요`, body: `스토어에서 업데이트하면 새 버전으로 바뀌어요.` }, { type: "app_actor", appId: listing.slug, appName: version.read.displayName }, mine, now);
 
-            return "asked";
-        }
+                return "asked";
+            }
 
-        await installApp(manifest, tenant, now, listingSource(listing));
+            await installApp(manifest, mine, now, listingSource(listing));
 
-        return "followed";
-    });
+            return "followed";
+        })))).flat();
 
     return { followed: results.filter((result) => result === "followed").length, asked: results.filter((result) => result === "asked").length };
 };
@@ -136,7 +138,7 @@ const storeRow = async (listing: AppListing, config: KernelConfig): Promise<Stor
         config.store.getVersion(listing.versionId),
         config.store.getPublisher(listing.publisherId),
         config.store.countListingInstalls(listing.id),
-        config.store.getAppInstallation(config.tenantId, listing.slug),
+        myInstallation(listing.slug, config),
     ]);
 
     if (version === undefined)
@@ -248,7 +250,7 @@ export const installListing = async (slug: string, granted: ReadonlyArray<string
         return { ok: false, status: 404, reason: "스토어에서 앱을 찾지 못했어요." };
     }
 
-    const existing = await config.store.getAppInstallation(config.tenantId, slug);
+    const existing = await myInstallation(slug, config);
 
     if (existing !== undefined && existing.source?.kind !== "listing" && existing.source?.kind !== "version")
     {
@@ -324,7 +326,7 @@ export type OpenTarget =
 
 export const openTarget = async (appId: string, prompt: string | undefined, config: KernelConfig): Promise<OpenTarget> =>
 {
-    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const installation = await myInstallation(appId, config);
 
     if (installation !== undefined)
     {
@@ -345,6 +347,6 @@ export const openTarget = async (appId: string, prompt: string | undefined, conf
 
 /** 설치한 앱이 지금 가진 권한(동의 ∩ 청한 것). 스토어의 「업데이트」가 기본으로 켤 권한이다 */
 export const grantedFor = async (appId: string, manifest: Pick<AppManifest, "permissions">, config: KernelConfig): Promise<ReadonlyArray<string>> =>
-    effectivePermissions(manifest.permissions, await config.store.getAppGrant(config.tenantId, appId));
+    effectivePermissions(manifest.permissions, await appGrantOf(appId, config));
 
 export { isReviewer };

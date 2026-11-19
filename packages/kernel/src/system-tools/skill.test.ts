@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig } from "@os-playground/agents";
 
-import type { KernelConfig } from "../config";
+import { LOCAL_USER, type KernelConfig } from "../config";
 import { createAgent, hire } from "../instances";
 import { archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, PENDING_PROPOSAL_LIMIT } from "../org-skills";
 import { sessionInLedger } from "../testing/fixtures";
@@ -59,7 +59,7 @@ describe("skill.propose", () =>
     it("세션이 보는 이름 <앱 번호>:<이름> 으로도 제안하고, 스토어 · 커넥터 앱의 스킬 이름이나 다른 조직 앱의 이름이면 없는 스킬로 답한다 — 고칠 수 있는 것은 조직 앱의 스킬뿐이다", async () =>
     {
         await created("daily-brief");
-        await config.store.saveAppInstallation(config.tenantId, { manifest: { id: "todo", name: "할 일", server: { url: "https://example.com/mcp" }, permissions: [] }, now: new Date().toISOString() });
+        await config.store.saveAppInstallation(config.tenantId, LOCAL_USER.id, { manifest: { id: "todo", name: "할 일", server: { url: "https://example.com/mcp" }, permissions: [] }, now: new Date().toISOString() });
 
         expect(await skillPropose.call({ name: "daily-brief:daily-brief", content: body("daily-brief", "고친 본문") }, caller, config)).toMatchObject({ ok: true, data: { skill: "daily-brief:daily-brief", status: "proposed" } });
         expect(await skillPropose.call({ name: "todo:daily-brief", content: body("daily-brief") }, caller, config)).toMatchObject({ ok: false });

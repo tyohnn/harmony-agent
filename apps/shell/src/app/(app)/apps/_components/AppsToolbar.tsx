@@ -7,18 +7,18 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { TableSearch } from "@os-playground/ui/blocks/table-search";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Check, ChevronDown, Filter, Globe, MoreActions, Send, ShieldCheck } from "@os-playground/ui/icons";
+import { Check, ChevronDown, Filter, Globe, Link as LinkIcon, MoreActions, Send, ShieldCheck, Upload } from "@os-playground/ui/icons";
 
 import { viewParamsOf, viewQuery, type ViewParams } from "@/components/customize/view";
 import { paths } from "@/lib/paths";
 
 import { AppsSearch } from "./AppsSearch";
-import { InstallDialog } from "./InstallDialog";
-import { CreateOrgAppDialog } from "./OrgAppDialogs";
+import { CustomConnectorDialog } from "./CustomConnectorDialog";
+import { PluginUploadDialog } from "./PluginUploadDialog";
 import type { SearchSources } from "./searchSuggestions";
 
 /**
- * 「앱」 화면들의 위 줄(2026-11-17, 실물 Claude 의 플러그인 화면): 검색 · 갈래 칩(전체 · 커넥터 · 스킬) · 거르기 · 「추가 ▾」(앱 설치 · 앱 만들기)이 한 줄이다.
+ * 「앱」 화면들의 위 줄(2026-11-17, 실물 Claude 의 플러그인 화면): 검색 · 갈래 칩(전체 · 커넥터 · 스킬) · 거르기 · 「추가 ▾」(플러그인 업로드 · 커스텀 커넥터 추가)이 한 줄이다.
  * 첫 화면(`/apps`) · 「내 앱」 모두 보기(`/apps/mine`) · 스토어(`/apps?view=store`)가 같은 줄을 쓰고, 칩과 검색은 지금 주소에 `?kind=` · `?q=` 로 둔다.
  *
  * ⚠ 줄은 주소만 보고 그리고 서버의 값을 기다리지 않는다. 페이지의 기다리는 얼굴과 채운 화면이 같은 줄을 세워서,
@@ -87,23 +87,26 @@ function PlaceFilter({ place }: { readonly place: Place })
     );
 }
 
-/** 「추가 ▾」: 매니페스트로 앱 설치(청한 권한마다 동의) · 앱 만들기(이름을 받아 조직 앱을 만들고 그 페이지로 간다) */
+/**
+ * 「추가 ▾」(2026-11-18): 사람이 스토어 밖에서 직접 더하는 두 길뿐이다(`SELF_ADDED`). 나머지 앱은 모두 스토어에서 온다.
+ * 「플러그인 만들기」 · 「Claude와 만들기」는 아직 두지 않는다.
+ */
 function AddMenu()
 {
-    const [installing, setInstalling] = useState(false);
-    const [creating, setCreating] = useState(false);
+    const [uploading, setUploading] = useState(false);
+    const [adding, setAdding] = useState(false);
 
     return (
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="outline" />}>추가<ChevronDown data-icon="inline-end" aria-hidden /></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-40">
-                    <DropdownMenuItem onClick={() => setInstalling(true)}>앱 설치</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setCreating(true)}>앱 만들기</DropdownMenuItem>
+                <DropdownMenuContent align="end" className="min-w-44">
+                    <DropdownMenuItem onClick={() => setUploading(true)}><Upload aria-hidden />플러그인 업로드</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setAdding(true)}><LinkIcon aria-hidden />커스텀 커넥터 추가</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
-            <InstallDialog open={installing} onOpenChange={setInstalling} />
-            <CreateOrgAppDialog open={creating} onOpenChange={setCreating} />
+            <PluginUploadDialog open={uploading} onOpenChange={setUploading} />
+            <CustomConnectorDialog open={adding} onOpenChange={setAdding} />
         </>
     );
 }

@@ -115,6 +115,14 @@ describe("커넥터로 지은 매니페스트", () =>
         expect(connectMethods({ type: "oauth", clientId: "gh-1" })).toEqual(["oauth"]);
     });
 
+    it("개발자가 등록한 커넥터(인증 none)도 마지막 스캔이 로그인을 읽었으면 추가하자마자 로그인으로 가고, 스캔이 답했거나 닿지 않았으면 가지 않는다", () =>
+    {
+        expect(connectMethods({ type: "none" }, "oauth")).toEqual(["oauth"]);
+        expect(connectMethods({ type: "none" }, "none")).toEqual([]);
+        expect(connectMethods({ type: "none" }, "unknown")).toEqual([]);
+        expect(connectMethods({ type: "oauth" }, "unknown")).toEqual(["oauth"]);
+    });
+
     it("DB 에 적힌 옛 인증은 로그인으로 읽는다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", () =>
     {
         expect(readConnectorAuth({ type: "api_key" })).toEqual({ type: "oauth" });

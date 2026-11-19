@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ownsConnection, personHolder, retiredKey, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
+import { connectionView, credentialFits, fromLegacyScope, holderPerson, noteShortfall, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, withoutRetiredKeys, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -100,29 +100,12 @@ describe("범위가 모자란 도구(2026-11-06 에 다시 정함)", () =>
 
 describe("자격 증명의 주인", () =>
 {
-    it("주인은 조직 공개 · 팀 · 프로젝트 · 사람 · 배포의 에이전트 계정의 키만 받는다", () =>
+    it("맺을 수 있는 주인은 사람의 줄 하나다. 조직 공개 · 채널 · 에이전트 계정의 키는 받지 않는다", () =>
     {
-        expect(["org", "team:t1", "project:p1", "person:u1", "agent:d1"].every(validHolder)).toBe(true);
-        expect(["", "me", "team:", "person:a:b", "person:a/b", "org:1", "user:u1", "agent:"].some(validHolder)).toBe(false);
+        expect(validHolder("person:u1")).toBe(true);
+        expect(["org", "team:t1", "project:p1", "agent:d1", "", "me", "person:", "person:a:b", "person:a/b", "user:u1"].some(validHolder)).toBe(false);
         expect(holderPerson(personHolder("u1"))).toBe("u1");
         expect(holderPerson("team:t1")).toBeUndefined();
-        expect(holderAgent(agentHolder("d1"))).toBe("d1");
-        expect(holderAgent("person:d1")).toBeUndefined();
-    });
-
-    it("부름은 주인의 줄을 먼저 보고 없으면 조직 공개 줄을 보며, 조직 공개 청중은 조직 공개 줄만 본다", () =>
-    {
-        expect(holderChain("person:u1")).toEqual(["person:u1", "org"]);
-        expect(holderChain("team:t1")).toEqual(["team:t1", "org"]);
-        expect(holderChain("org")).toEqual(["org"]);
-    });
-
-    it("배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정을 먼저 보고, DM 에서는 에이전트 계정을 보지 않는다", () =>
-    {
-        expect(callChain("team:t1", "d1")).toEqual(["agent:d1", "team:t1", "org"]);
-        expect(callChain("org", "d1")).toEqual(["agent:d1", "org"]);
-        expect(callChain("person:u1", "d1")).toEqual(["person:u1", "org"]);
-        expect(callChain("team:t1")).toEqual(["team:t1", "org"]);
     });
 
     it("에이전트 계정의 줄은 등록이 서 있으면 연결됨이고, 앱이 등록을 삭제했으면 다시 등록해야 한다", () =>
@@ -135,50 +118,12 @@ describe("자격 증명의 주인", () =>
     });
 });
 
-describe("옛 API 키로 맺은 자격 증명(2026-11-18 에 걷었다)", () =>
+describe("옛 API 키로 맺은 자격 증명(2026-11-18 에 지웠다)", () =>
 {
-    const token: AppCredential = { tenantId: "t", appId: "linear", holder: "org", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
-
-    it("키로 맺은 줄은 연결됨이 아니라 「다시 연결」이고 이유는 key-retired 다. 사람이 로그인으로 다시 잇는다", () =>
+    it("파일 DB 를 열 때 옛 API 키를 봉인한 줄(종류 token)은 걷고 로그인 · 종류 없는 줄 · 에이전트 계정의 줄은 둔다", () =>
     {
-        expect(connectionView(token, SERVER)).toEqual({ state: "needs-reconnect", reason: "key-retired" });
-        expect(retiredKey(token)).toBe(true);
-        expect(retiredKey(connected)).toBe(false);
-    });
+        const rows = { a: { kind: "token" }, b: { kind: "oauth" }, c: {}, d: { kind: "agent" } };
 
-    it("서버 주소가 바뀌었거나 이미 다시 연결로 적힌 키의 줄도 key-retired 다. 주소를 바꿔도 키로는 다시 잇지 못한다", () =>
-    {
-        expect(connectionView(token, "https://other.example.com/mcp")).toEqual({ state: "needs-reconnect", reason: "key-retired" });
-        expect(connectionView({ ...token, status: "needs-reconnect", reason: "unreadable" }, SERVER)).toEqual({ state: "needs-reconnect", reason: "key-retired" });
-    });
-
-    it("흐름만 시작한 줄과 봉인한 글이 없는 줄은 키의 줄이어도 연결하지 않은 것이다", () =>
-    {
-        const { sealed: _sealed, ...unsealed } = token;
-
-        expect(connectionView(unsealed, SERVER)).toEqual({ state: "not-connected" });
-        expect(connectionView({ ...token, status: "pending" }, SERVER)).toEqual({ state: "not-connected" });
-    });
-});
-
-describe("연결을 다루는 사람", () =>
-{
-    it("조직 · 배포의 연결은 누구나 다룬다", () =>
-    {
-        expect(ownsConnection({ agent: false, holderPerson: undefined }, undefined, false)).toBe(true);
-    });
-
-    it("사람의 연결은 그 사람만 다룬다", () =>
-    {
-        expect(ownsConnection({ agent: false, holderPerson: "user_a" }, "user_a", false)).toBe(true);
-        expect(ownsConnection({ agent: false, holderPerson: "user_a" }, "user_b", true)).toBe(false);
-        expect(ownsConnection({ agent: false, holderPerson: "user_a" }, undefined, false)).toBe(false);
-    });
-
-    it("에이전트 계정의 연결은 에이전트를 등록할 수 있는 사람만 다룬다", () =>
-    {
-        expect(ownsConnection({ agent: true, holderPerson: undefined }, "user_a", true)).toBe(true);
-        expect(ownsConnection({ agent: true, holderPerson: undefined }, "user_a", false)).toBe(false);
-        expect(ownsConnection({ agent: true, holderPerson: undefined }, undefined, true)).toBe(false);
+        expect(Object.keys(withoutRetiredKeys(rows))).toEqual(["b", "c", "d"]);
     });
 });

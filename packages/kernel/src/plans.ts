@@ -2,6 +2,7 @@ import { canEditPurpose, canSeeChannel, nextOrdinal, PLAN_LIMIT, planTitle, type
 
 import { rosterOf } from "./access";
 import type { KernelConfig } from "./config";
+import { channelRefusal } from "./project-control";
 
 /**
  * 채널의 계획(2026-11-06, 사람의 결정). 팀 채널 · 프로젝트 채널마다 작업 목록 하나이고, DB 의 `plan_item` 이 정본이다. 규칙은 도메인의 `plan.ts` 다.
@@ -19,6 +20,8 @@ export type PlanChangeResult =
     | { readonly kind: "saved"; readonly items: ReadonlyArray<PlanItem> }
     | { readonly kind: "missing" }
     | { readonly kind: "not-member" }
+    /** 다른 사람이 만든 프로젝트의 채널이다. 프로젝트는 만든 사람만 고친다(2026-11-18) */
+    | { readonly kind: "view-only" }
     | { readonly kind: "bad-title" }
     | { readonly kind: "full"; readonly limit: number };
 
@@ -37,7 +40,7 @@ export const channelPlan = async (scope: ChannelScope, config: KernelConfig): Pr
 
 const actorOf = (config: KernelConfig): Actor | undefined => (config.principal.kind === "person" ? { type: "user", userId: config.principal.userId } : undefined);
 
-/** 사람이 계획을 고친다. 볼 수 없는 채널 · 그 채널의 작업이 아니면 `missing`, 쓸 수 없는 사람은 `not-member` 다 */
+/** 사람이 계획을 고친다. 볼 수 없는 채널 · 그 채널의 작업이 아니면 `missing`, 쓸 수 없는 사람은 `not-member`(다른 사람이 만든 프로젝트면 `view-only`)다 */
 export const changePlan = async (scope: ChannelScope, change: PlanChange, config: KernelConfig, now: Date = new Date()): Promise<PlanChangeResult> =>
 {
     const roster = await rosterOf(config);
@@ -50,7 +53,7 @@ export const changePlan = async (scope: ChannelScope, change: PlanChange, config
 
     if (by === undefined || !canEditPurpose(config.principal, scope, roster))
     {
-        return { kind: "not-member" };
+        return { kind: channelRefusal(scope) };
     }
 
     const items = await config.store.listPlanItems(config.tenantId, scope);

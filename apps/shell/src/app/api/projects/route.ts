@@ -67,5 +67,9 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
             return Response.json({ error: origin === undefined ? "팀 없이 열려면 코디네이터로 맡을 에이전트를 선택해 주세요." : "이 팀에는 팀 코디네이터가 없어요. 코디네이터를 선택하거나 팀 코디네이터를 정한 뒤 열어 주세요." }, { status: 400 });
         case "long_purpose":
             return Response.json({ error: `목적은 ${opened.limit}자까지 적을 수 있어요.` }, { status: 400 });
+        case "no_maker":
+            return Response.json({ error: "로그인한 사람만 프로젝트를 만들 수 있어요." }, { status: 403 });
+        case "coordinator_taken":
+            return Response.json({ error: "이 코디네이터는 다른 사람이 만든 프로젝트를 맡고 있어요. 다른 에이전트를 선택해 주세요." }, { status: 409 });
     }
 });

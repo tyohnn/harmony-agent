@@ -35,6 +35,7 @@ beforeEach(async () =>
     owner = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
     await ensureTenant(owner);
     member = kernelFor(owner.tenantId, { kind: "person", userId: crypto.randomUUID(), role: "member", name: "서연" }, owner);
+    await owner.store.ensureMember(owner.tenantId, { userId: member.principal.kind === "person" ? member.principal.userId : "", role: "member", name: "서연" });
     await installApp({ id: APP, name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, owner, NOW);
 });
 
@@ -86,6 +87,8 @@ describe("도구 권한: 고치기", () =>
     {
         await changeToolPermissions(APP, [{ tool: "delete_page", policy: "block" }, { tool: "search", policy: "ask" }], owner, NOW);
 
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 구성원도 제 목록에 추가한 앱을 뺀다
+        await installApp({ id: APP, name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, member, NOW);
         expect(await removeApp(APP, member)).toBe(true);
         expect(await toolPermissionsOf(APP, owner)).toEqual({ delete_page: "block", search: "ask" });
 

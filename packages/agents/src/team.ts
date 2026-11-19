@@ -125,7 +125,8 @@ export interface Roster
     readonly members: ReadonlyArray<Pick<Member, "userId" | "role">>;
     readonly instanceIds: ReadonlyArray<string>;
     readonly teams: ReadonlyArray<Team>;
-    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>;
+    /** 조직의 프로젝트. 만든 사람이 그 프로젝트를 다루는 하나뿐인 사람이다(`canControlProject`) */
+    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string; readonly createdBy: string }>;
 }
 
 export const inOrg = (roster: Roster, actor: Actor): boolean =>

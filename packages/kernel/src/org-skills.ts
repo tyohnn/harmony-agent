@@ -15,7 +15,7 @@ import {
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
-import { takenAppIds } from "./org-apps";
+import { addOrgApp, takenAppIds } from "./org-apps";
 import { prepareFolder, skillFileBytes, skillFilesOf, storeBlobs, type SkillUpload } from "./skill-folders";
 
 /**
@@ -90,7 +90,7 @@ const appFor = async (name: string, skillId: string, into: string | undefined, c
 {
     if (into !== undefined)
     {
-        const installed = await config.store.getAppInstallation(config.tenantId, into);
+        const installed = await config.store.getOrgApp(config.tenantId, into);
         const app = installed === undefined ? undefined : orgAppOf(installed);
 
         if (app === undefined)
@@ -109,7 +109,15 @@ const appFor = async (name: string, skillId: string, into: string | undefined, c
         return refused("같은 앱이 방금 생겼어요. 다시 만들어 주세요.", 409);
     }
 
-    return made === undefined ? refused("이 조직의 사람만 스킬을 만들 수 있어요.", 403) : { ok: true, value: made.manifest.id };
+    if (made === undefined)
+    {
+        return refused("이 조직의 사람만 스킬을 만들 수 있어요.", 403);
+    }
+
+    // ⚠ 새로 세운 조직 앱은 만든 사람의 목록에 함께 선다(2026-11-18)
+    await addOrgApp(made.manifest.id, config, now);
+
+    return { ok: true, value: made.manifest.id };
 };
 
 /** 스킬을 세우고 첫 버전을 올린다. 사람만 한다. 글이 서지 않으면 스킬도 세우지 않는다. `into` 는 스킬이 들 조직 앱이다(`appFor`) */

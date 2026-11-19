@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Actor } from "@os-playground/agents";
+import { systemPrincipal, type Actor } from "@os-playground/agents";
 
 import type { SessionSummary } from "./catalog";
 import { localConfig, personOf, type KernelConfig } from "./config";
@@ -141,6 +141,22 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await getProject(projectId, config)).toMatchObject({ invitees: [{ type: "user", userId: personOf(config)?.userId }] });
     });
 
+    it("프로젝트는 만든 사람 없이 만들 수 없다", async () =>
+    {
+        const coordinator = await hireInLedger(config, "만든 이를 묻는 이");
+        const before = (await listProjects(config)).length;
+        const system: KernelConfig = { ...config, principal: systemPrincipal("schedule") };
+
+        // 사람 없이 여는 길(일정 · 웹훅처럼 시스템이 부르는 길)은 열지 않는다
+        expect(await openProject({ name: "만든 이 없는 프로젝트", teamIds: [], coordinator: agent(coordinator) }, system)).toEqual({ kind: "no_maker" });
+        expect((await listProjects(config)).length).toBe(before);
+
+        // 사람이 열면 그 사람이 만든 사람으로 적힌다
+        const opened = await openProject({ name: "만든 이가 있는 프로젝트", teamIds: [], coordinator: agent(coordinator) }, config);
+
+        expect(opened.kind === "opened" ? opened.project.createdBy : undefined).toBe(personOf(config)?.userId);
+    });
+
     it("팀 없이 코디네이터를 선택하지 않으면 열지 않고, 사람이나 조직 밖의 배포를 선택하면 거절한다", async () =>
     {
         const before = (await listProjects(config)).length;
@@ -182,7 +198,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await setProjectCoordinator(projectId, agent(marketing.memberId), config)).toMatchObject({ coordinator: agent(marketing.memberId) });
     });
 
-    it("공개 프로젝트를 볼 수만 있는 사람(구성원이 아닌 사람)은 코디네이터를 바꾸지 못한다(보안 리뷰 2026-11-06)", async () =>
+    it("공개 프로젝트를 볼 수만 있는 사람(만든 사람이 아닌 사람)은 코디네이터를 바꾸지 못한다(보안 리뷰 2026-11-06 · 2026-11-18)", async () =>
     {
         const marketing = await staffedTeam("광고");
         const opened = await openProject({ name: "보기만 하는 프로젝트", teamIds: [], originTeamId: marketing.teamId }, config);
@@ -193,13 +209,13 @@ describe("팀과 함께 여는 프로젝트", () =>
 
         const asViewer: KernelConfig = { ...config, principal: { kind: "person", userId: viewer, role: "member", name: "구경꾼" } };
 
-        expect(await setProjectCoordinator(projectId, agent(marketing.memberId), asViewer)).toBe("not-member");
+        expect(await setProjectCoordinator(projectId, agent(marketing.memberId), asViewer)).toBe("view-only");
     });
 });
 
 describe("코디네이터의 대화", () =>
 {
-    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], teamIds: ["팀"], originTeamId: "팀", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] };
+    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", createdBy: "u", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], teamIds: ["팀"], originTeamId: "팀", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] };
 
     it("사람의 메시지와 스레드의 소식을 시각 차례로 늘어놓고, 실행되는 중인 스레드는 소식이 없다", () =>
     {

@@ -8,13 +8,13 @@ import {
     connectionView,
     holderPerson,
     idTokenSubject,
+    personHolder,
     oauthScopesOf,
     protectedByTools,
     readCallback,
     readTokens,
     requestedScope,
     resourceCovers,
-    scopeUnion,
     sealContext,
     stepUpScope,
     validHolder,
@@ -35,7 +35,6 @@ import { appTools, getApp, listApps } from "../apps";
 import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
-import { agentScopeFor } from "./agents";
 import { credentialFields, openSecrets, openVault, sealJson, storeTokens } from "./credentials";
 import { CLIENT_NAME, FLOW_TTL_MS, PendingFlow, pkcePair, registerClient, safeReturnTo } from "./flow";
 import { discover, probe, type DiscoveryFailure } from "./discovery";
@@ -51,9 +50,9 @@ import { connectedAccount } from "./account";
  * ⚠ **진행 중인 흐름(state · code_verifier · 적어 둔 issuer)은 봉인해 금고의 줄(`pending`)에 둔다.** 서버리스로 배포하면 콜백을 받는 함수가
  *    시작한 함수와 다를 수 있어서 프로세스의 메모리에 두지 않는다. 흐름은 10분 뒤에 끝난다.
  * ⚠ **issuer 는 발견에서 검사를 지난 메타데이터의 것을 적는다.** 콜백의 `iss` 를 그것과 견주어 다른 인가 서버가 끼어든 응답(mix-up)을 버린다.
- * ⚠ **연결은 주인(`holder`) 하나의 줄을 맺는다.** 사람의 줄은 그 사람만, 조직 공개 줄은 소유자만, 비공개 채널의 줄은 그 채널의 사람 구성원만
- *    맺고 끊는다(도메인의 `canConnectHolder`). 콜백은 주인을 모르므로 그 앱의 진행 중인 흐름 가운데 state 가 맞는 줄을 찾고, 그 줄의 주인을 다시 판정한다.
- * ⚠ 사람의 줄을 맺을 때 인가 서버가 `openid` 를 알리면 함께 청해 ID 토큰의 `sub` 를 줄에 적는다(`subject`). 채널의 증서가 구성원을 이 값으로 싣는다.
+ * ⚠ **연결은 사람마다만이다**(2026-11-18). 호출한 사람이 제 줄(`person:<번호>`)만 맺고 끊는다(도메인의 `canConnectHolder`). 조직 전체 · 채널 ·
+ *    에이전트 계정의 줄은 걷었다. 콜백은 주인을 모르므로 그 앱의 진행 중인 흐름 가운데 state 가 맞는 줄을 찾고, 그 줄의 주인을 다시 판정한다.
+ * ⚠ 인가 서버가 `openid` 를 알리면 함께 청해 ID 토큰의 `sub` 를 줄에 적는다(`subject`).
  * ⚠ **전송은 열려 있어도 도구가 `securitySchemes` 로 `oauth2` 를 적었으면 연결할 것이 있는 앱이다(ChatGPT 의 섞인 인증).** 두드림이 401 이
  *    아니면 도구 목록을 읽어 보고, `oauth2` 도구가 있으면 도전 없이 보호 자원 메타데이터의 잘 알려진 주소로 발견을 잇는다. 처음 청할 범위는
  *    도구들이 적은 범위다.
@@ -82,15 +81,22 @@ export const clientMetadataUrl = (): string => `${publicUrl()}/oauth/client-meta
  * CIMD 문서. 모든 조직이 설치한 앱마다의 콜백을 적는다. 앱마다 콜백이 따로라서다.
  *
  * ⚠ 인가 서버가 사람의 쿠키 없이 가져가므로 조직마다 시스템으로 읽는다. 콜백은 앱 번호만 담아 어느 조직이 설치했는지 드러나지 않는다.
+ * ⚠ 앱은 사람마다 추가하므로(2026-11-18) 조직의 사람마다 그 사람을 실행 주체로 세워 읽는다.
  */
 export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
     clientId: clientMetadataUrl(),
     clientName: CLIENT_NAME,
     clientUri: publicUrl(),
-    redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) => (await listApps(config)).map((app) => oauthCallbackUrl(app.id)))).flat())],
+    redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) =>
+        (await Promise.all((await config.store.listMembers(config.tenantId)).map(async (member) =>
+            (await listApps({ ...config, runner: { kind: "person", userId: member.userId } })).map((app) => oauthCallbackUrl(app.id))))).flat())).flat())],
 });
 
 export type ConnectFailure = "missing-app" | "forbidden" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
+
+/** 호출한 사람의 줄. 연결은 사람마다만이라 맺고 끊는 줄은 늘 이것이다. 사람 없이 호출하면 `undefined` 다 */
+export const callerHolder = (config: Pick<KernelConfig, "principal">): CredentialHolder | undefined =>
+    config.principal.kind === "person" ? personHolder(config.principal.userId) : undefined;
 
 /** 호출한 사람이 그 주인의 줄을 맺거나 끊을 수 있는가. 주인의 모양이 틀리면 아니다 */
 export const mayConnect = async (holder: string, config: KernelConfig): Promise<boolean> =>
@@ -125,20 +131,21 @@ const discoverFor = async (app: AppManifest, config: KernelConfig): ReturnType<t
  *
  * ⚠ 다시 연결할 때는 지난번에 받은 범위와 서버가 더 필요하다고 한 범위를 함께 청한다(단계 올리기). 토큰은 새 토큰이 올 때까지 둔다.
  */
-export const startAppConnect = async (appId: string, options: { readonly returnTo?: string; readonly holder: CredentialHolder }, config: KernelConfig, now: Date = new Date()): Promise<ConnectStart> =>
+export const startAppConnect = async (appId: string, options: { readonly returnTo?: string }, config: KernelConfig, now: Date = new Date()): Promise<ConnectStart> =>
 {
+    // ⚠ 사람 없이 실행되는 길은 앱도 연결도 없다. 앱을 찾기 전에 거절한다(2026-11-18, 앱은 그 사람이 추가한 것만 찾는다)
+    const holder = callerHolder(config);
+
+    if (holder === undefined || !(await mayConnect(holder, config)))
+    {
+        return { ok: false, reason: "forbidden" };
+    }
+
     const app = await getApp(appId, config);
 
     if (app === undefined)
     {
         return { ok: false, reason: "missing-app" };
-    }
-
-    const { holder } = options;
-
-    if (!(await mayConnect(holder, config)))
-    {
-        return { ok: false, reason: "forbidden" };
     }
 
     const vault = openVault(config);
@@ -164,8 +171,8 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
         ...(server.scopesSupported === undefined ? {} : { serverScopes: server.scopesSupported }),
         ...(sameResource ? { previous: stepUpScope(credential) } : {}),
     });
-    // ⚠ 사람의 줄은 openid 를, 조직 소유자의 줄은 앱이 받으면 에이전트 등록의 범위를 함께 청한다(`agents.ts`)
-    const scope = holderPerson(holder) === undefined ? requested : withOpenId(scopeUnion(requested, await agentScopeFor(app, holder, config)), server.scopesSupported);
+    // ⚠ 연결은 사람의 줄이라 인가 서버가 받으면 openid 를 함께 청한다
+    const scope = withOpenId(requested, server.scopesSupported);
     const redirectUri = oauthCallbackUrl(appId);
     const registration = chooseRegistration(server, { ...(app.oauth === undefined ? {} : { preRegisteredClientId: app.oauth.clientId }), clientMetadataUrl: clientMetadataUrl() });
 
@@ -345,12 +352,14 @@ const revokeAndDelete = async (credential: AppCredential, config: KernelConfig):
 export type DisconnectResult = "disconnected" | "absent" | "forbidden";
 
 /**
- * 「연결 끊기」. 그 주인의 줄 하나를 끊는다. 인가 서버가 철회 끝점(RFC 7009)을 주었으면 갱신 토큰(없으면 접근 토큰)의 철회를 알리고, 금고의 줄을
- * 삭제한다. 그 줄을 맺을 수 없는 사람이면 `forbidden`, 없던 줄이면 `absent` 다.
+ * 「연결 끊기」. 호출한 사람의 줄 하나를 끊는다. 인가 서버가 철회 끝점(RFC 7009)을 주었으면 갱신 토큰(없으면 접근 토큰)의 철회를 알리고, 금고의 줄을
+ * 삭제한다. 사람 없이 호출하면 `forbidden`, 없던 줄이면 `absent` 다.
  */
-export const disconnectApp = async (appId: string, holder: CredentialHolder, config: KernelConfig): Promise<DisconnectResult> =>
+export const disconnectApp = async (appId: string, config: KernelConfig): Promise<DisconnectResult> =>
 {
-    if (!(await mayConnect(holder, config)))
+    const holder = callerHolder(config);
+
+    if (holder === undefined || !(await mayConnect(holder, config)))
     {
         return "forbidden";
     }
@@ -396,7 +405,6 @@ export interface AppConnection extends ConnectionView
  *
  * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다. 등록부가 로그인으로 잇는다고 적은 커넥터(운영 카탈로그)는
  *    두드리지 않고 지켜지는 것으로 답한다.
- * ⚠ 옛 API 키로 맺은 줄(2026-11-18 에 걷었다)은 `connectionView` 가 「다시 연결」(`key-retired`)로 읽어 두드리지 않고 지켜지는 것으로 답한다.
  */
 export const appConnection = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<AppConnection> =>
 {

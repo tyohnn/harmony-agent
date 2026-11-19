@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canEditPurpose, canSeeChannel, isParticipant, pickCoordinator, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, coordinatesOthersProject, isParticipant, pickCoordinator, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
@@ -63,7 +63,11 @@ export type OpenedProject =
     | { readonly kind: "opened"; readonly project: Project }
     /** 없는 팀이 섞였거나, 선택한 코디네이터가 맡을 수 없거나(사람 · 팀 밖의 에이전트), 연 팀에 팀장이 없다 */
     | Exclude<ProjectPlan, { readonly kind: "planned" }>
-    | { readonly kind: "long_purpose"; readonly limit: number };
+    | { readonly kind: "long_purpose"; readonly limit: number }
+    /** 사람 없이 열려 했다. 프로젝트는 만든 사람 없이 만들지 않는다(2026-11-18) */
+    | { readonly kind: "no_maker" }
+    /** 코디네이터가 다른 사람이 만든 프로젝트를 이미 맡았다. 배포 하나는 한 사람의 프로젝트들만 맡는다(`coordinatesOthersProject`, 2026-11-18) */
+    | { readonly kind: "coordinator_taken" };
 
 /**
  * 팀과 함께 프로젝트를 연다. 연 팀은 참여한 팀의 맨 앞에 서고, 프로젝트 공간이 조직 드라이브 바로 아래에 함께 선다.
@@ -76,6 +80,14 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
     if (purpose.kind === "too_long")
     {
         return { kind: "long_purpose", limit: purpose.limit };
+    }
+
+    // ⚠ 만든 사람이 그 프로젝트를 다루는 하나뿐인 사람이고 턴의 실행 주체다(2026-11-18, `canControlProject` · `runnerOf`). 사람 없이 여는 길은 없다
+    const maker = personOf(config);
+
+    if (maker === undefined)
+    {
+        return { kind: "no_maker" };
     }
 
     await ensureTenant(config);
@@ -95,10 +107,17 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return spec.coordinator === undefined ? { kind: "no_coordinator" } : { kind: "outsider_coordinator" };
     }
 
+    // ⚠ 다른 사람이 만든 프로젝트를 맡은 배포를 고르면 그 배포의 턴(일정 · 웹훅 · 앱 이벤트)의 실행 주체가 바뀐다(보안 리뷰 2026-11-18)
+    if (coordinatesOthersProject(await config.store.listProjects(config.tenantId), plan.coordinator.instanceId, maker.userId))
+    {
+        return { kind: "coordinator_taken" };
+    }
+
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
         name: spec.name.trim(),
         createdAt: now.toISOString(),
+        createdBy: maker.userId,
         pinned: true,
         teamIds: plan.teamIds,
         ...(plan.originTeamId === undefined ? {} : { originTeamId: plan.originTeamId }),
@@ -126,14 +145,14 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
     invitee.type === "instance" && await isManagedDeployment(invitee.instanceId, config) ? "managed" : config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
 
 /**
- * 코디네이터를 바꾼다. 비우지는 못한다. 사람이면 `human`, 참여한 팀의 에이전트나 초대받은 에이전트가 아니면 `outsider` 다.
- * 판정은 도메인의 `pickCoordinator` 가 한다.
+ * 프로젝트의 코디네이터를 바꾼다. 비우지는 못한다. 사람이면 `human`, 참여한 팀의 에이전트나 초대받은 에이전트가 아니면 `outsider`, 다른 사람이 만든
+ * 프로젝트를 이미 맡은 배포면 `taken` 이다. 판정은 도메인의
+ * `pickCoordinator` 가 한다.
+ *
+ * ⚠ 그 프로젝트 공간에 쓸 수 있는 사람, 곧 만든 사람만 바꾸고 다른 조직원은 `view-only` 다(`canEditPurpose` 와 같은 판정, 보안 리뷰 2026-11-06 ·
+ *    2026-11-18). 코디네이터만 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 실릴 글을 선택할 수 있게 된다.
  */
-/**
- * 프로젝트의 코디네이터를 바꾼다. 그 프로젝트 공간에 쓸 수 있는 사람만 바꾼다(`canEditPurpose` 와 같은 판정, 보안 리뷰 2026-11-06). 코디네이터만
- * 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 실릴 글을 선택할 수 있게 된다.
- */
-export const setProjectCoordinator = async (id: string, coordinator: Actor, config: KernelConfig): Promise<Project | "human" | "outsider" | "not-member" | undefined> =>
+export const setProjectCoordinator = async (id: string, coordinator: Actor, config: KernelConfig): Promise<Project | "human" | "outsider" | "taken" | "view-only" | undefined> =>
 {
     const project = await getProject(id, config);
 
@@ -144,7 +163,7 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor, conf
 
     if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
     {
-        return "not-member";
+        return "view-only";
     }
 
     const pick = pickCoordinator(project, await config.store.listTeams(config.tenantId), coordinator);
@@ -152,7 +171,10 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor, conf
     switch (pick.kind)
     {
         case "picked":
-            return config.store.setProjectCoordinator(config.tenantId, id, pick.coordinator);
+            // ⚠ 다른 사람이 만든 프로젝트를 이미 맡은 배포는 고르지 못한다(`taken`, 보안 리뷰 2026-11-18)
+            return coordinatesOthersProject(await config.store.listProjects(config.tenantId), pick.coordinator.instanceId, project.createdBy, id)
+                ? "taken"
+                : config.store.setProjectCoordinator(config.tenantId, id, pick.coordinator);
         case "human_coordinator":
             return "human";
         case "outsider_coordinator":

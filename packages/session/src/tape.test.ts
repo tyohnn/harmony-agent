@@ -201,6 +201,16 @@ describe("테이프의 짝짓기", () =>
         expect(pickCall(tape, new Set(), { ...main, model: "claude-opus-5-5" })).toBeUndefined();
     });
 
+    it("모델은 길(Anthropic · AI Gateway)이 붙인 이름 꼴을 걷고 견준다. Gateway 로 뜬 줄(anthropic/claude-haiku-5.5)도 Anthropic 길의 재생(claude-haiku-5-5)과 짝지어진다", () =>
+    {
+        const tape = [{ ...call("# Environment"), model: "anthropic/claude-haiku-5.5" }];
+        const keys = requestKeys("v1/messages", request("# Environment"));
+
+        expect(pickCall(tape, new Set(), { ...keys, model: "claude-haiku-5-5" })).toBe(0);
+        expect(pickCall(tape, new Set(), { ...keys, model: "anthropic/claude-haiku-5.5" })).toBe(0);
+        expect(pickCall(tape, new Set(), { ...keys, model: "claude-opus-5-5" })).toBeUndefined();
+    });
+
     it("이미 쓴 줄은 다시 선택하지 않고, 남은 줄이 없으면 선택하지 않는다", () =>
     {
         const tape = [call("# Environment"), call("# Environment")];
@@ -246,6 +256,17 @@ describe("시나리오", () =>
     {
         expect(decodeScenario(JSON.stringify(channel))).toMatchObject({ setup: { kind: "team-channel", team: "마케팅", lead: "팀장", members: ["카피"] } });
         expect(decodeScenario(JSON.stringify({ ...channel, org: undefined }))).toBeUndefined();
+    });
+
+    it("새 배포와의 DM 은 정의의 스킬을 「앱 번호:스킬 이름」으로 적을 수 있고, 그 꼴이 아니면 거절한다. 실행 주체가 추가하지 않은 앱을 정의가 가리키는 장면을 뜨려는 것이다", () =>
+    {
+        const skilled = { ...scenario, setup: { kind: "dm", skills: ["linear:triage"] } };
+
+        expect(decodeScenario(JSON.stringify(skilled))).toMatchObject({ setup: { kind: "dm", skills: ["linear:triage"] } });
+        expect(decodeScenario(JSON.stringify({ ...skilled, setup: { kind: "dm", skills: ["triage"] } }))).toBeUndefined();
+        const [withSkills, without] = [decodeScenario(JSON.stringify(skilled)), decodeScenario(JSON.stringify(scenario))];
+
+        expect(withSkills === undefined || without === undefined ? undefined : scenarioHash(withSkills) !== scenarioHash(without)).toBe(true);
     });
 
     it("팀 채널 시나리오는 프로젝트를 둘 수 있고, 그러면 말은 그 팀으로 연 프로젝트 채널에 남긴다", () =>

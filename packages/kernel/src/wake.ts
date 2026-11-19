@@ -6,10 +6,10 @@ import { acceptsTrigger, announcesRun, archiveVerdict, dueAt, hookMessage, outbo
 import { Option, Schema } from "effect";
 
 import { rosterOf, visibleChannel } from "./access";
-import { forgetAgentAccounts } from "./app-auth/agents";
 import { detachAppEvents } from "./app-events";
 import { stopComputer } from "./computers";
 import { isManagedDeployment } from "./managed";
+import { controlsDeployment } from "./project-control";
 import type { Upload } from "./attachments";
 import { type KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders, type HookVerdict } from "./hooks";
@@ -76,6 +76,8 @@ export type StatusResult =
     | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel>; readonly hidden: number }
     /** 운영이 관리하는 배포(하모니)라 조직이 바꾸지 못한다 */
     | "managed"
+    /** 다른 사람이 만든 프로젝트의 코디네이터라 보기만 한다(`controlsDeployment`, 2026-11-18) */
+    | "view-only"
     | undefined;
 
 /** 그 배포가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
@@ -110,6 +112,11 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
         return "managed";
     }
 
+    if (!await controlsDeployment(id, config))
+    {
+        return "view-only";
+    }
+
     const change = statusAfter(deployment.status, action, reason);
 
     if (change === undefined)
@@ -140,7 +147,6 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
     if (updated !== undefined && updated !== "archived" && updated.status === "archived")
     {
         await detachAppEvents({ deploymentId: id }, config);
-        await forgetAgentAccounts({ deploymentId: id }, config);
         await stopComputer(id, config, now);
     }
 
@@ -148,8 +154,8 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 };
 
 /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 바꾼다 */
-export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | "managed" | undefined> =>
-    (await isManagedDeployment(id, config)) ? "managed" : config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
+export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | "managed" | "view-only" | undefined> =>
+    (await isManagedDeployment(id, config)) ? "managed" : !await controlsDeployment(id, config) ? "view-only" : config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
 
 /**
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
@@ -264,10 +270,16 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
  *    그 실행을 시작한 사람(첫 메시지의 `by`)으로만 남아 그 턴의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 배포가 맡은 채널의 공간에 쓰지 못한다.
  * 없는 배포 · 보관한 배포 · 초기 메시지가 없는 배포면 실행을 남기지 않고 `undefined` 다. 멈춘 배포도 지금 실행은 된다.
  */
-export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | undefined> =>
+export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | "view-only" | undefined> =>
 {
     const deployment = await config.store.getInstance(config.tenantId, instanceId);
     const message = deployment?.initialMessage;
+
+    // ⚠ 다른 사람이 만든 프로젝트를 맡은 배포의 턴은 그 사람의 연결로 돈다. 보기만 하는 사람이 그 턴을 띄우지 못한다(2026-11-18)
+    if (deployment !== undefined && !await controlsDeployment(instanceId, config))
+    {
+        return "view-only";
+    }
 
     if (deployment === undefined || message === undefined || !acceptsTrigger(deployment.status, "manual"))
     {
@@ -398,7 +410,7 @@ export const receiveHook = async (deploymentId: string, request: { readonly head
  *
  * ⚠ 비밀은 배포의 칸에 싣지 않는다. 배포 목록을 읽는 화면에 비밀이 흘러가지 않게, 사람이 「보기」를 누를 때만 이 함수로 읽는다.
  */
-export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | "managed" | undefined> =>
+export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | "managed" | "view-only" | undefined> =>
 {
     if ((await config.store.getInstance(config.tenantId, id)) === undefined)
     {
@@ -409,6 +421,12 @@ export const hookSecret = async (id: string, options: { readonly rotate: boolean
     if (await isManagedDeployment(id, config))
     {
         return "managed";
+    }
+
+    // ⚠ 비밀을 가진 사람은 그 배포를 웹훅으로 실행한다. 다른 사람이 만든 프로젝트를 맡은 배포면 그 사람의 연결로 도는 턴이라 보기만 한다(2026-11-18)
+    if (!await controlsDeployment(id, config))
+    {
+        return "view-only";
     }
 
     const existing = options.rotate ? undefined : await config.store.getHookSecret(config.tenantId, id);

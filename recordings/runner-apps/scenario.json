@@ -1,0 +1,13 @@
+{
+    "name": "runner-apps",
+    "description": "새 배포와의 DM 에서 턴이 실행 주체(DM 을 연 나)가 추가한 앱으로 실행되는지 본다. 나는 할 일 카드(sample-todo)를 추가했고, 배포의 정의는 내가 추가하지 않은 앱의 스킬(linear:triage)을 적었다. 턴은 할 일 카드를 싣고 linear 는 싣지 않으며 apps.missing 으로 알린다. 모델은 도구 검색으로 할 일 카드의 도구를 찾아 이름만 답한다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "default",
+    "setup": { "kind": "dm", "skills": ["linear:triage"] },
+    "apps": ["sample-todo"],
+    "messages": [
+        { "text": "할 일 카드 앱의 도구를 도구 검색으로 찾아서 그 이름만 한 줄로 알려 줘. 찾은 도구는 호출하지 마" }
+    ],
+    "approvals": "deny"
+}

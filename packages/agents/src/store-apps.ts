@@ -15,12 +15,15 @@ export interface AppLedgerStore
     listAppSubscriptions(tenantId: string, filter?: { readonly appId?: string; readonly deploymentId?: string }): Promise<ReadonlyArray<AppSubscription>>;
     deleteAppSubscription(tenantId: string, id: string): Promise<boolean>;
 
-    /** 앱의 동의를 적는다(9단계). 같은 앱의 기록이 있으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다 */
+    /**
+     * 앱의 동의를 적는다(9단계). 동의는 (조직, 사람, 앱)마다 하나다(2026-11-18). 같은 기록이 있으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다.
+     * 그 조직의 사람이 아니면 DB 가 받지 않는다
+     */
     saveAppGrant(tenantId: string, grant: NewAppGrant): Promise<AppGrant>;
-    getAppGrant(tenantId: string, appId: string): Promise<AppGrant | undefined>;
-    /** 앱 번호 차례다 */
-    listAppGrants(tenantId: string): Promise<ReadonlyArray<AppGrant>>;
-    deleteAppGrant(tenantId: string, appId: string): Promise<boolean>;
+    getAppGrant(tenantId: string, userId: string, appId: string): Promise<AppGrant | undefined>;
+    /** 그 사람의 동의. 앱 번호 차례다 */
+    listAppGrants(tenantId: string, userId: string): Promise<ReadonlyArray<AppGrant>>;
+    deleteAppGrant(tenantId: string, userId: string, appId: string): Promise<boolean>;
 
     /** 앱이 한 일을 한 줄 덧붙인다. 고치거나 삭제하는 연산은 없다 */
     recordAppCall(tenantId: string, call: NewAppCall): Promise<AppCall>;
@@ -55,13 +58,15 @@ export interface AppLedgerStore
     lockAppCredential<T>(tenantId: string, appId: string, holder: CredentialHolder, work: () => Promise<T>): Promise<T>;
 
     /**
-     * 조직이 설치한 앱(12단계까지는 조직마다 파일이었다). 테넌트 하나 · 앱 번호 하나에 한 줄이다. 다시 설치하면 처음 설치한 때는 두고
-     * 매니페스트와 고친 때를 바꾼다. 매니페스트는 커널이 검사를 지난 것만 넘기고, DB 는 받은 그대로 돌려준다
+     * 사람이 추가한 앱(2026-11-18). (조직, 사람, 앱 번호)마다 한 줄이다. 다시 추가하면 처음 추가한 때는 두고 매니페스트와 고친 때를 바꾼다. 매니페스트는
+     * 커널이 검사를 지난 것만 넘기고, DB 는 받은 그대로 돌려준다. 그 조직의 사람이 아니면 `undefined` 다
      */
-    saveAppInstallation(tenantId: string, installation: NewAppInstallation): Promise<AppInstallation>;
-    getAppInstallation(tenantId: string, appId: string): Promise<AppInstallation | undefined>;
-    /** 그 테넌트가 설치한 앱. 처음 설치한 턴이고, 같은 때면 앱 번호 차례다 */
-    listAppInstallations(tenantId: string): Promise<ReadonlyArray<AppInstallation>>;
-    /** 설치를 삭제한다. 없거나 조직 앱(출처 `org`)이면 `false` 다. 조직 앱은 삭제하지 않고 보관한다(`archiveOrgApp`, 2026-11-16) */
-    deleteAppInstallation(tenantId: string, appId: string): Promise<boolean>;
+    saveAppInstallation(tenantId: string, userId: string, installation: NewAppInstallation): Promise<AppInstallation | undefined>;
+    getAppInstallation(tenantId: string, userId: string, appId: string): Promise<AppInstallation | undefined>;
+    /** 그 사람이 추가한 앱. 처음 추가한 턴이고, 같은 때면 앱 번호 차례다 */
+    listAppInstallations(tenantId: string, userId: string): Promise<ReadonlyArray<AppInstallation>>;
+    /** 그 사람의 줄을 삭제한다. 없으면 `false` 다. 조직 앱의 등록 줄은 이 길로 지워지지 않는다(그 사람이 추가한 줄만 빠진다) */
+    deleteAppInstallation(tenantId: string, userId: string, appId: string): Promise<boolean>;
+    /** 그 조직에서 그 앱을 추가한 사람들의 줄. 처음 추가한 턴이다. 스토어의 버전 따라가기 · 도구 권한이 쓴다 */
+    listAppInstallers(tenantId: string, appId: string): Promise<ReadonlyArray<AppInstallation>>;
 }

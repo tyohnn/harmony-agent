@@ -5,7 +5,6 @@ import { GET as appToolsGet } from "@/app/api/apps/[id]/tools/route";
 import { GET as storeConnectorGet } from "@/app/api/store/connectors/[slug]/route";
 import { GET as storeConnectorsGet } from "@/app/api/store/connectors/route";
 import type { ConnectionInfo } from "@/components/apps/connection";
-import type { ConnectionRow } from "@/components/apps/connectionRows";
 import { paths } from "@/lib/paths";
 import { StoreConnectorRow } from "@/lib/store";
 import { ToolPermissionStateSchema, type ToolPermissionState } from "@/lib/toolPermissionsApi";
@@ -13,7 +12,6 @@ import { ToolPermissionStateSchema, type ToolPermissionState } from "@/lib/toolP
 import { readRoute } from "../../_lib/route";
 
 import { loadConnection } from "./loadApps";
-import { loadMyConnections } from "./loadInstalled";
 
 /**
  * 커넥터 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
@@ -33,12 +31,10 @@ export const loadStoreConnectors = async (): Promise<ReadonlyArray<StoreConnecto
 export interface ConnectorPage
 {
     readonly row: StoreConnectorRow;
-    /** 연결(앱 번호)마다의 조직 전체 연결. 읽지 못했으면 `undefined` 다 */
+    /** 연결(앱 번호)마다의 내 연결. 읽지 못했으면 `undefined` 다 */
     readonly connections: Readonly<Record<string, ConnectionInfo | undefined>>;
     /** 연결마다의 도구 권한. 설치한 커넥터에서만 읽고 읽지 못했으면 `undefined` 다 */
     readonly permissions: Readonly<Record<string, ToolPermissionState | undefined>>;
-    /** 연결마다의 내 연결과 에이전트 계정(2026-11-17, 커넥터 줄을 펼친 자리와 권한 탭). 지켜지지 않는 연결은 없다 */
-    readonly mine: Readonly<Record<string, ConnectionRow>>;
     /** 연결된 연결마다 앱 서버가 지금 내는 도구 이름 모두(실물 Claude 의 펼친 줄 「도구」). 연결하지 않았거나 읽지 못했으면 없다 */
     readonly liveTools: Readonly<Record<string, ReadonlyArray<string>>>;
 }
@@ -60,8 +56,6 @@ export const loadToolPermissions = async (appId: string): Promise<ToolPermission
     return sent.ok ? sent.value : undefined;
 };
 
-const NO_CONNECTIONS: Readonly<Record<string, ConnectionRow>> = {};
-
 export const loadConnector = async (slug: string): Promise<ConnectorPage | undefined> =>
 {
     const sent = await readRoute(StoreConnectorRow, storeConnectorGet, paths.storeConnectorApi(slug), { params: { slug } });
@@ -74,10 +68,9 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
     const row = sent.value;
     const appIds = row.installed ? row.connections.map(({ appId }) => appId) : [];
     const withTools = row.installed && row.scan?.listed === true;
-    const [connections, permissions, mine] = await Promise.all([
+    const [connections, permissions] = await Promise.all([
         Promise.all(appIds.map((appId) => loadConnection(appId))),
         Promise.all(appIds.map((appId) => (withTools ? loadToolPermissions(appId) : undefined))),
-        appIds.length === 0 ? NO_CONNECTIONS : loadMyConnections(),
     ]);
 
     // ⚠ 도구 이름은 연결된 연결만 앱 서버에 묻는다. 연결하기 전에는 두드릴 까닭이 없다
@@ -90,6 +83,5 @@ export const loadConnector = async (slug: string): Promise<ConnectorPage | undef
         liveTools,
         connections: Object.fromEntries(appIds.map((appId, index) => [appId, connections[index]])),
         permissions: Object.fromEntries(appIds.map((appId, index) => [appId, permissions[index]])),
-        mine,
     };
 };

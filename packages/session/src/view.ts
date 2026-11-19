@@ -121,6 +121,8 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.map(memoryLabel).join(", ")}` }] };
         case "drive.synced":
             return driveNotices(view, event);
+        case "apps.missing":
+            return event.apps.length === 0 ? view : { ...view, turns: [...view.turns, { kind: "notice", id: `apps-missing:${view.turns.length}`, text: `추가하지 않은 앱은 쓰지 않았어요: ${event.apps.join(", ")}` }] };
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : event.mode === "dm" ? "DM 브리핑을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":

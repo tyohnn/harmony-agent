@@ -210,17 +210,23 @@ describe("초안 삭제하기", () =>
         expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 제출한 버전은 삭제할 수 없어요." });
     });
 
-    it("최신 버전을 삭제하면 그 버전을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>
+    it("최신 버전을 삭제하면 그 버전을 써 보기로 추가한 조직 · 사람들의 줄도 함께 걷는다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
         const elsewhere = person(other, userOf(dev.config));
 
+        // ⚠ 앱은 그 조직의 사람만 추가한다(2026-11-18)
+        for (const config of [dev.config, elsewhere])
+        {
+            await config.store.ensureMember(config.tenantId, { userId: userOf(config), role: "owner", name: "개발자" });
+        }
+
         expect(await installOwnVersion(versionId, undefined, dev.config)).toMatchObject({ ok: true });
         expect(await installOwnVersion(versionId, undefined, elsewhere)).toMatchObject({ ok: true });
         expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: true, uninstalled: 2 });
-        expect(await dev.config.store.getAppInstallation(tenant, dev.appId)).toBeUndefined();
-        expect(await dev.config.store.getAppInstallation(other, dev.appId)).toBeUndefined();
+        expect(await dev.config.store.getAppInstallation(tenant, userOf(dev.config), dev.appId)).toBeUndefined();
+        expect(await dev.config.store.getAppInstallation(other, userOf(elsewhere), dev.appId)).toBeUndefined();
     });
 
     it("남의 버전은 삭제하지 못하고 404 다", async () =>

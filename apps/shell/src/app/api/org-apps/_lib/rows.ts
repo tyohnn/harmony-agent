@@ -14,5 +14,6 @@ export const orgAppJson = (row: OrgAppRow, skills: number) => ({
     canArchive: row.canArchive,
     canAttach: row.canAttach,
     canAddSkills: row.canAddSkills,
+    added: row.added,
     skills,
 });

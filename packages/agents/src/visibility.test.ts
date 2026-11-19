@@ -8,7 +8,8 @@ import { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, c
  * 조직 안에서 보기(12 · 12b). 채널은 공개와 비공개이고, DM 은 연 사람 것이며, 채널의 스레드는 채널 것이다.
  *
  * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 마케팅 팀(공개)에는 민지와 배포 카피가, 기밀 팀(비공개)에는 민지만 있다. 캠페인 프로젝트
- * (공개)는 마케팅 팀이 참여하고 카피가 코디네이터다. 인수 프로젝트(비공개)는 배포 법무봇만 있는 법무 팀이 참여하고 사람은 서준만 초대했다.
+ * (공개)는 서준이 만들었고 마케팅 팀이 참여하며 카피가 코디네이터다. 인수 프로젝트(비공개)는 주환이 만들었고 배포 법무봇만 있는 법무 팀이 참여하며
+ * 사람은 서준만 초대했다.
  */
 const at = "2026-11-05T00:00:00.000Z";
 
@@ -39,8 +40,8 @@ const roster: Roster = {
         team("legal", [{ type: "instance", instanceId: "법무봇" }], "private"),
     ],
     projects: [
-        { id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "카피" }, invitees: [] },
-        { id: "merger", teamIds: ["legal"], originTeamId: "legal", coordinator: { type: "instance", instanceId: "법무봇" }, invitees: [{ ...user(ID.seojun), invitedAt: at }], visibility: "private" },
+        { id: "campaign", createdBy: ID.seojun, teamIds: ["marketing"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "카피" }, invitees: [] },
+        { id: "merger", createdBy: ID.owner, teamIds: ["legal"], originTeamId: "legal", coordinator: { type: "instance", instanceId: "법무봇" }, invitees: [{ ...user(ID.seojun), invitedAt: at }], visibility: "private" },
     ],
 };
 
@@ -104,6 +105,18 @@ describe("에이전트를 멘션하기와 들어오기(12b)", () =>
         expect(canCallAgents(minji, marketing, roster)).toBe(true);
         expect(canCallAgents(seojun, marketing, roster)).toBe(false);
         expect(canCallAgents(owner, secret, roster)).toBe(false);
+    });
+
+    it("프로젝트 채널에서 에이전트를 부르는 사람은 만든 사람 하나다. 참여한 팀의 팀원과 초대받은 사람은 보기만 한다", () =>
+    {
+        const campaign = { kind: "project", projectId: "campaign" } as const;
+        const merger = { kind: "project", projectId: "merger" } as const;
+
+        expect(canCallAgents(seojun, campaign, roster)).toBe(true);
+        expect(canCallAgents(minji, campaign, roster)).toBe(false);
+        expect(canCallAgents(owner, merger, roster)).toBe(true);
+        expect(canCallAgents(seojun, merger, roster)).toBe(false);
+        expect(canCallAgents(owner, campaign, roster)).toBe(false);
     });
 
     it("공개 채널에서 구성원이 아닌 사람은 한 번에 들어올 수 있고, 이미 구성원이거나 비공개 채널이면 들어오는 길이 없다", () =>

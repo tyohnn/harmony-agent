@@ -230,14 +230,19 @@ export const paths = {
     environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
     /** 배포의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
-    /** 설치한 앱의 목록과 설치 */
+    /** 내가 추가한 앱의 목록 */
     appsApi: (): string => "/api/apps",
+    /** 플러그인 업로드(`POST` multipart: `file` · `granted`, 2026-11-18) */
+    pluginUploadsApi: (): string => "/api/plugin-uploads",
+    /** 커스텀 커넥터 추가(`POST { url, name? }`, 2026-11-18) */
+    customConnectorsApi: (): string => "/api/custom-connectors",
     /** 조직 앱의 목록(`GET`) · 만들기(`POST { name }`) */
     orgAppsApi: (): string => "/api/org-apps",
     /** 조직 앱 하나(`GET`) · 보관(`DELETE`) */
     orgAppApi: (id: string): string => `/api/org-apps/${enc(id)}`,
     /** 조직 앱에 커넥터 잇기(`POST { connector, values? }`) */
     orgAppConnectorApi: (id: string): string => `/api/org-apps/${enc(id)}/connector`,
+    orgAppAddedApi: (id: string): string => `/api/org-apps/${enc(id)}/added`,
     /** 조직의 모든 설치한 앱의 도구 권한 정책 */
     toolPermissionsApi: (): string => "/api/tool-permissions",
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
@@ -261,7 +266,6 @@ export const paths = {
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
-    appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
     /** 호출한 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
     /** 내 묶음(`GET`)과 ZIP 업로드(`POST`), 버전 써 보기 · 검사 · 내기 */
@@ -283,9 +287,9 @@ export const paths = {
     changesApi: (since: string): string => `/api/changes?since=${enc(since)}`,
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
-    appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,
+    appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
     /** 연결을 모아 본다. `me` 는 호출한 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 턴이 쓰는 연결이다 */
-    connectionsApi: (target: string): string => `/api/connections?for=${enc(target)}`,
+    connectionsApi: (): string => "/api/connections?for=me",
     /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 싣는 연결과 맺는 자리) */
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */

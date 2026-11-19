@@ -18,7 +18,7 @@ import { hireInLedger } from "./testing/fixtures";
  * 호출하지 않는다.
  *
  * 기획팀(공개)은 민지와 기획봇이고 기획봇이 팀 코디네이터다. 비공개 프로젝트 「캠페인」을 기획팀이 열고 디자인팀(비공개, 서준)이 함께 한다. 서준이 디자인팀
- * 공간의 시안 D 를 캠페인에 공유한다. 기획봇은 캠페인 채널의 스레드에서 일한다.
+ * 공간의 시안 D 를 캠페인에 공유한다. 기획봇은 캠페인 채널의 스레드에서 일한다. 캠페인은 소유자가 만들어 그 공간의 파일은 소유자가 쓴다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
@@ -28,6 +28,8 @@ const slugs = { planning: "", design: "" };
 const places = { work: "/seat/work", drive: "/seat/drive", manifest: "/seat/drive-sync.json" };
 const decode = (data: string): string => Buffer.from(data, "base64").toString("utf8");
 const encode = (text: string): string => Buffer.from(text).toString("base64");
+/** 캠페인을 만든 사람(로컬 조직의 소유자). 프로젝트 공간에 쓰는 사람은 만든 사람 하나다(2026-11-18) */
+const maker = { type: "user_actor", userId: LOCAL_USER.id } as const;
 
 const threadDrive = async (): Promise<SeatDrive> =>
 {
@@ -85,8 +87,8 @@ beforeAll(async () =>
     const minji = { type: "user_actor", userId: people.minji } as const;
     const seojun = { type: "user_actor", userId: people.seojun } as const;
 
-    await writeDriveFile(project, { path: "메모.md", content: "첫 메모", baseVersion: 0 }, minji, config);
-    await writeDriveFile(project, { path: "표.md", content: "첫 표", baseVersion: 0 }, minji, config);
+    await writeDriveFile(project, { path: "메모.md", content: "첫 메모", baseVersion: 0 }, maker, config);
+    await writeDriveFile(project, { path: "표.md", content: "첫 표", baseVersion: 0 }, maker, config);
     await writeDriveFile({ kind: "team", teamId: ids.planning }, { path: "방식.md", content: "기획팀의 방식", baseVersion: 0 }, minji, config);
     await writeDriveFile(design, { path: "시안/D.md", content: "첫 시안", baseVersion: 0 }, seojun, config);
     await writeDriveFile(design, { path: "시안/비밀.md", content: "디자인팀만", baseVersion: 0 }, seojun, config);
@@ -153,7 +155,7 @@ describe("턴 끝에 올리기", () =>
     {
         const project: SpaceScope = { kind: "project", projectId: ids.campaign };
 
-        await writeDriveFile(project, { path: "표.md", content: "민지가 고친 표", baseVersion: 1 }, { type: "user_actor", userId: people.minji }, config);
+        await writeDriveFile(project, { path: "표.md", content: "만든 사람이 고친 표", baseVersion: 1 }, maker, config);
 
         const first = await (await threadDrive()).save([{ file: "project/표.md", baseVersion: 1, size: 9, data: encode("기획봇의 표") }]);
         const second = await (await threadDrive()).save([{ file: "project/표.md", baseVersion: 1, size: 9, data: encode("기획봇의 표 다시") }]);
@@ -162,7 +164,7 @@ describe("턴 끝에 올리기", () =>
         expect(first.answer.results).toEqual([{ file: "project/표.md", outcome: "copied" }]);
         expect(first.event?.copied).toEqual([{ file: "project/표.md", copy: "project/표 (기획봇 고침).md" }]);
         expect(second.event?.copied).toEqual([{ file: "project/표.md", copy: "project/표 (기획봇 고침 2).md" }]);
-        expect((await readDriveFile(project, "표.md", minji, config))?.content).toBe("민지가 고친 표");
+        expect((await readDriveFile(project, "표.md", minji, config))?.content).toBe("만든 사람이 고친 표");
         expect((await readDriveFile(project, "표 (기획봇 고침).md", minji, config))?.content).toBe("기획봇의 표");
     });
 
@@ -228,11 +230,10 @@ describe("턴 끝에 올리기", () =>
 describe("턴 끝의 변경 사항", () =>
 {
     const project = (): SpaceScope => ({ kind: "project", projectId: ids.campaign });
-    const minji = { type: "user_actor", userId: people.minji } as const;
 
     it("드라이브에 새 버전으로 올린 파일은 기준 버전과 견준 diff 로 files.changed 에 실린다. 「변경 사항」은 에이전트가 드라이브에서 고친 것을 보인다", async () =>
     {
-        await writeDriveFile(project(), { path: "변경/일정.md", content: "월 기획\n화 시안\n", baseVersion: 0 }, minji, config);
+        await writeDriveFile(project(), { path: "변경/일정.md", content: "월 기획\n화 시안\n", baseVersion: 0 }, maker, config);
 
         const saved = await (await threadDrive()).save([{ file: "project/변경/일정.md", baseVersion: 1, size: 20, data: encode("월 기획\n화 시안 다듬기\n수 검토\n") }]);
 
@@ -262,8 +263,8 @@ describe("턴 끝의 변경 사항", () =>
 
     it("그사이 원본이 바뀌어 사본으로 올린 파일은 사본의 이름으로 새 파일처럼 실린다", async () =>
     {
-        await writeDriveFile(project(), { path: "변경/표.md", content: "처음 표\n", baseVersion: 0 }, minji, config);
-        await writeDriveFile(project(), { path: "변경/표.md", content: "민지의 표\n", baseVersion: 1 }, minji, config);
+        await writeDriveFile(project(), { path: "변경/표.md", content: "처음 표\n", baseVersion: 0 }, maker, config);
+        await writeDriveFile(project(), { path: "변경/표.md", content: "만든 사람의 표\n", baseVersion: 1 }, maker, config);
 
         const saved = await (await threadDrive()).save([{ file: "project/변경/표.md", baseVersion: 1, size: 10, data: encode("기획봇의 표\n") }]);
 
@@ -272,7 +273,7 @@ describe("턴 끝의 변경 사항", () =>
 
     it("보류한 파일과 같은 바이트라 새 버전이 서지 않은 파일은 싣지 않는다. 드라이브에 새로 쓰지 않은 것은 바뀐 것이 아니다", async () =>
     {
-        await writeDriveFile(project(), { path: "변경/그대로.md", content: "그대로", baseVersion: 0 }, minji, config);
+        await writeDriveFile(project(), { path: "변경/그대로.md", content: "그대로", baseVersion: 0 }, maker, config);
 
         const saved = await (await threadDrive()).save([
             { file: "project/변경/그대로.md", baseVersion: 1, size: 9, data: encode("그대로") },
