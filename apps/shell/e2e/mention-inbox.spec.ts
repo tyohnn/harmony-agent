@@ -43,7 +43,7 @@ test("채널에서 동료를 호출하면 동료의 「내 활동」에 배지�
     // 동료의 「내 활동」에 배지가 서고, 알림이 보인다
     const colleague = await signedIn(browser, COLLEAGUE.email);
 
-    await colleague.goto("/sessions");
+    await colleague.goto("/projects");
     await expect(colleague.getByRole("link", { name: /^내 활동, .*읽지 않은 알림 \d+개/ })).toBeVisible();
     await colleague.goto("/inbox");
 

@@ -22,7 +22,7 @@ import { OS_SERVER } from "./system-tools/registry";
  * ⚠ **조직 · 정의가 「늘 묻기」로 정한 도구의 규칙은 받지도 싣지도 않는다**(`asks`, `app-turn.ts` 의 `alwaysAsk` 와 정의의 `alwaysAsk`). DB 에 남아 있어도
  *    턴의 명세에 싣지 않는다. SDK 는 훅의 「묻기」가 설정의 허용을 이기지만 그 동작에 기대지 않는다.
  * ⚠ **시스템 도구(`os` 서버)를 가리키는 규칙은 적지도 싣지도 않는다.** 그 도구의 쓰기는 사람이 허락할 때까지 창구가 붙들고(`real-answers.ts` 의
- *    `holdsUntilAnswered`), 더 넓은 자리의 쓰기는 호출마다 묻는다(`widening.ts`). 규칙이 생기면 SDK 가 묻지 않고 호출하는데 창구는 허락을 찾지 못한다.
+ *    `holdsUntilAnswered`), 규칙이 생기면 SDK 가 묻지 않고 호출한다.
  *    다른 도구의 질문에 실려 와도 받지 않는다.
  * ⚠ DB 를 읽지 못하거나 적지 못해도 턴은 실행된다. 규칙 없이 실행되면 다시 물을 뿐이다.
  */

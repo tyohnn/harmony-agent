@@ -15,10 +15,8 @@ import { ArrowDown, Reply } from "@os-playground/ui/icons";
 import { currentActivity, planSnapshot, turnTokens, type Answers, type Decision, type SessionView, type SpeakerRef } from "@os-playground/session";
 
 import { CallWidgets } from "@/components/apps/CallWidgets";
-import { ReplyThreads, ThreadCards } from "@/components/dm/DmThreads";
 import { Markdown } from "@/components/Markdown";
 import { approvalNote, approvalSide, type ApprovalSide } from "@/lib/approvals";
-import type { DmThreadRow } from "@/lib/dmThreads";
 
 import { CallsGroup } from "./CallsGroup";
 import { AnsweredQuestion, QuestionCard } from "./QuestionCard";
@@ -65,7 +63,7 @@ interface Selection
     readonly left: number;
 }
 
-export function Transcript({ view, runningSince, background, actions, viewer, viewOnly = false, dm }: {
+export function Transcript({ view, runningSince, background, actions, viewer, viewOnly = false }: {
     readonly view: SessionView;
     readonly runningSince?: number;
     /** 들어온 사람의 번호. 승인 카드가 내가 시작한 턴인지 가린다 */
@@ -75,8 +73,6 @@ export function Transcript({ view, runningSince, background, actions, viewer, vi
     /** 이번 턴에 띄운 백그라운드 명령의 칩 글(`backgroundChip`). 비우면 칩이 서지 않는다 */
     readonly background?: string;
     readonly actions: TranscriptActions;
-    /** DM 이면 그 DM 의 스레드(2026-11-08). 답 아래에 「n 답글」과 「스레드에서 답하기」가, `thread.open` 호출 자리에 스레드 카드가 선다 */
-    readonly dm?: { readonly threads: ReadonlyArray<DmThreadRow>; readonly startThread: (turn: number) => void };
 })
 {
     const area = useRef<HTMLDivElement>(null);
@@ -123,8 +119,7 @@ export function Transcript({ view, runningSince, background, actions, viewer, vi
                                         ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} {...(turn.relay === undefined ? {} : { relay: turn.relay })} {...(turn.person === undefined ? {} : { person: turn.person })} sessionFile={actions.sessionFile} />
                                         : null}
                                     {turn.kind === "replied" ? <div data-reply><Markdown text={turn.text} /></div> : null}
-                                    {turn.kind === "replied" && dm !== undefined ? <ReplyThreads turn={index} threads={dm.threads} onStart={dm.startThread} /> : null}
-                                    {turn.kind === "calls" ? <><CallsGroup calls={turn.calls} /><CallWidgets calls={turn.calls} />{dm === undefined ? null : <ThreadCards calls={turn.calls} threads={dm.threads} />}</> : null}
+                                    {turn.kind === "calls" ? <><CallsGroup calls={turn.calls} /><CallWidgets calls={turn.calls} /></> : null}
                                     {turn.kind === "approval" && turn.decision === undefined
                                         ? (
                                             <ApprovalCard

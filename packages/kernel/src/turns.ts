@@ -14,7 +14,6 @@ import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
-import { recordDmThreadTurn, wakeDmOnNotes } from "./dm-threads";
 import { recordCommentTurn } from "./widget-comment-calls";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
@@ -70,6 +69,8 @@ export interface OutgoingMessage
     readonly inbound?: ChannelInbound;
     /** 앱 화면의 댓글에서 에이전트를 멘션한 말이면 그 스레드(2b, `widget-comments.ts`) */
     readonly comment?: CommentOrigin;
+    /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 창은 말풍선 대신 한 줄로 세운다 */
+    readonly wake?: true;
 }
 
 /** 말을 보낸 사람. 창의 사람이 보낸 메시지에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 턴은 사람이 시작하지 않았다) */
@@ -90,6 +91,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         ...(by === undefined ? {} : { by }),
         ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
         ...(message.comment === undefined ? {} : { comment: message.comment }),
+        ...(message.wake === true ? { wake: true as const } : {}),
     };
 };
 
@@ -122,7 +124,7 @@ const NO_TAPE = "이 말의 테이프가 없어요. 시나리오를 만들고 np
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
     const said = session.events.flatMap((timed) => (timed.event.kind === "user.said" ? [timed.event.text] : []));
-    const turn = recordedTurn({ prompt: session.prompt, places: session.places, said, byTurn: session.channel !== undefined || session.dm === true }, index);
+    const turn = recordedTurn({ prompt: session.prompt, places: session.places, said, byTurn: session.channel !== undefined }, index);
 
     if (turn === "missing")
     {
@@ -214,20 +216,13 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
 
         const closed = await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${session.id})`, error));
-        // ⚠ DM 스레드가 그 턴에서 끝났으면 DM 에 알리고 쉬던 DM 을 실행한다(2026-11-08)
         const turnEvents = session.events.slice(start).map((timed) => timed.event);
-        const dmClosed = await recordDmThreadTurn(session.id, turnEvents, session.events.map((timed) => timed.event), config).catch((error: unknown) =>
-        {
-            console.error(`[kernel] 끝난 DM 스레드를 알리지 못했어요(${session.id})`, error);
-
-            return false;
-        });
 
         // ⚠ 댓글에서 호출한 턴이면 마지막 답을 그 스레드에 에이전트의 댓글로 단다(2026-11-09, 2b)
         await recordCommentTurn(session.id, turnEvents, instance?.record.id, config).catch((error: unknown) => console.error(`[kernel] 댓글 스레드에 답을 달지 못했어요(${session.id})`, error));
 
         // ⚠ 끝난 턴을 메모리의 날것으로 쌓는다(2026-11-06). 정리는 시계의 정리기가 한다
-        await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: turnEvents, turn: index, closed: closed !== undefined || dmClosed }, config).catch((error: unknown) => console.error(`[kernel] 턴을 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
+        await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: turnEvents, turn: index, closed: closed !== undefined }, config).catch((error: unknown) => console.error(`[kernel] 턴을 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
     };
 
     void run()
@@ -261,12 +256,6 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             {
                 void wakeOnNotes(session.channel, session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 세션을 실행하지 못했어요(${session.id})`, error));
             }
-
-            // ⚠ DM 이면 이 턴이 실행되는 동안 쌓인 DM 스레드 끝 알림을 한 차례로 넘긴다(2026-11-08)
-            if (session.dm === true)
-            {
-                void wakeDmOnNotes(session.id, config).catch((error: unknown) => console.error(`[kernel] DM 을 실행하지 못했어요(${session.id})`, error));
-            }
         });
 };
 
@@ -288,10 +277,6 @@ export interface StartOptions
     readonly agentId?: string;
     readonly agentVersion?: number;
     readonly channel?: { readonly key: string };
-    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 턴마다 녹화를 찾는다 */
-    readonly dm?: true;
-    /** DM 스레드로 연다(2026-11-08, `dm-threads.ts`). 머리에 그 DM 과 제목을 적는다 */
-    readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     readonly title?: string;
     /**
      * 배포의 실행으로 연다(「지금 실행」, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 실행한 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
@@ -310,14 +295,14 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     await ensureTenant(config);
 
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
-    const { channel, run, dm, dmThread, ...bindings } = options;
+    const { channel, run, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
-    // ⚠ 배포의 세션은 그 자리(배포 × 채널 · DM)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
+    // ⚠ 배포의 세션은 그 자리(배포 × 채널 · 연 사람)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
     const opened = person === undefined ? {} : { openedBy: person.userId };
     const seat = await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config);
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(dm === true ? { dm } : {}), ...(dmThread === undefined ? {} : { dmThread }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
@@ -343,7 +328,6 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
         home: record.instanceId !== undefined,
         ...(instance === undefined ? {} : { instance }),
         ...(channel === undefined ? {} : { channel: channel.key }),
-        ...(dm === true ? { dm } : {}),
         startedAt: now.getTime(),
         events: [],
         listeners: new Set(),
@@ -370,7 +354,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     return { id: session.id, mode: config.mode };
 };
 
-type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run" | "dm" | "dmThread">;
+type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run">;
 
 /** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
@@ -450,6 +434,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.by === undefined ? {} : { by: item.by }),
         ...(item.inbound === undefined ? {} : { inbound: item.inbound }),
         ...(item.comment === undefined ? {} : { comment: item.comment }),
+        ...(item.wake === true ? { wake: true as const } : {}),
     } as const;
 
     // ⚠ 워크플로가 실행되는 턴의 대기열은 DB 에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다

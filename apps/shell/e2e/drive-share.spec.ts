@@ -77,8 +77,8 @@ test.describe("드라이브 파일의 공유", () =>
         expect(intoProject.status()).toBe(403);
         expect(await intoProject.json()).toMatchObject({ reason: "view-only" });
 
-        // 3. 동료: 채널의 「파일 및 링크」에도 공유받은 파일이 선다
-        await colleague.goto(`/projects/${project.id}`);
+        // 3. 동료: 채널의 「파일 및 링크」에도 공유받은 파일이 선다(오른쪽 드라이브 탭이 서기 전까지 「채널로 보기」 화면에 있다)
+        await colleague.goto(`/projects/${project.id}?view=channel`);
         await colleague.getByRole("tab", { name: "파일 및 링크" }).click();
         await expect(colleague.getByRole("list", { name: "공유받은 파일" })).toContainText(file);
 

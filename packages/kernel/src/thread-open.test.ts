@@ -7,8 +7,6 @@ import { channelInfo, openOwnThreads } from "./channel-context";
 import { channelSession, WAKE_TEXT } from "./channel-session";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
 import type { KernelConfig } from "./config";
-import { sendToDm } from "./dm";
-import { completeDmThread, DM_WAKE_TEXT, dmThreadsOf, openDmThread, openOwnDmThreads } from "./dm-threads";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { flushSession, live } from "./registry";
@@ -18,13 +16,12 @@ import type { ToolOutcome } from "./system-tools/registry";
 import { systemToolNames } from "./system-tools/turn";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
-import { sendMessage } from "./turns";
 
 /**
  * 스레드를 여는 도구는 `thread.open` 하나다(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
- * 맡을 이를 비우면 호출한 에이전트 자신의 스레드이고, 채우면 그 팀원에게 맡긴다. 자리가 DM 인지 채널인지는 호출한 세션이 정한다. 녹화를 재생해 턴을 실행한다.
+ * 맡을 이를 비우면 호출한 에이전트 자신의 스레드이고, 채우면 그 팀원에게 맡긴다. 코디네이터의 채널 세션에서만 연다(DM 은 2026-11-17 에 걷었다). 녹화를 재생해 턴을 실행한다.
  *
- * 마케팅팀: 팀장(팀 코디네이터) · 카피. DM: 지수와 비서.
+ * 마케팅팀: 팀장(팀 코디네이터) · 카피.
  */
 const REPLIES = [
     { prompt: "안녕", result: "안녕하세요" },
@@ -33,7 +30,6 @@ const REPLIES = [
     { prompt: "조금 더 볼게", result: "보고 있어요" },
     { prompt: "가을 카피를 써 줘", result: "카피를 썼어요." },
     { prompt: WAKE_TEXT, result: "끝난 스레드를 봤어요." },
-    { prompt: DM_WAKE_TEXT, result: "알렸어요." },
 ];
 
 let temp: TempRoot;
@@ -82,18 +78,6 @@ const humanTurn = async (): Promise<string> =>
     return id;
 };
 
-/** 테스트마다 새 배포를 고용하고 지수의 DM 을 연 뒤 첫 턴이 끝나길 기다린다 */
-const openDm = async (): Promise<{ readonly dm: string; readonly deployment: string }> =>
-{
-    const deployment = await deploy("비서");
-    const started = await sendToDm(deployment, { text: "안녕" }, config);
-    const dm = typeof started === "object" ? started.id : "";
-
-    await settle(dm);
-
-    return { dm, deployment };
-};
-
 beforeAll(async () =>
 {
     temp = tempRoot("kernel-thread-open-", REPLIES);
@@ -119,74 +103,6 @@ afterAll(() =>
     {
         process.env.KERNEL_SEATS = previousSeats;
     }
-});
-
-describe("DM 에서 여는 스레드", () =>
-{
-    it("DM 의 에이전트가 thread.open 을 맡을 이 없이 호출하면 같은 배포 · 같은 사람 · 같은 자리의 스레드가 서고 DM 은 그대로다 — dm.thread 가 하던 일이다", async () =>
-    {
-        const { dm, deployment } = await openDm();
-        const outcome = await threadOpen.call({ title: "표지 손보기", brief: "조금 더 볼게" }, { sessionId: dm, instanceId: deployment }, config);
-        const id = String(data(outcome).thread ?? "");
-
-        await settle(id);
-
-        const [thread, parent] = await Promise.all([config.store.getSession(config.tenantId, id), config.store.getSession(config.tenantId, dm)]);
-
-        expect(outcome).toEqual({ ok: true, data: { thread: id, title: "표지 손보기" } });
-        expect(thread?.instanceId).toBe(deployment);
-        expect(thread?.openedBy).toBe(parent?.openedBy);
-        expect(thread?.header.seat).toBe(parent?.header.seat);
-        expect(thread?.header.dmThread).toEqual({ parent: dm, title: "표지 손보기" });
-        expect((await dmThreadsOf(dm, config))?.map((each) => each.id)).toEqual([id]);
-        expect(await saidIn(id)).toEqual(["조금 더 볼게"]);
-        expect(await saidIn(dm)).toEqual(["안녕"]);
-    });
-
-    it("DM 에서 채널 없이 맡을 이만 주면 거절한다 — DM 의 스레드는 그 에이전트 자신의 것이다", async () =>
-    {
-        const { dm, deployment } = await openDm();
-        const outcome = await threadOpen.call({ title: "카피 맡기기", brief: "가을 카피를 써 줘", member: "카피" }, { sessionId: dm, instanceId: deployment }, config);
-
-        expect(outcome).toEqual({ ok: false, message: expect.stringContaining("DM의 스레드는") });
-        expect(await dmThreadsOf(dm, config)).toEqual([]);
-    });
-
-    it("DM 의 코디네이터가 채널과 맡을 이를 주면 DM 을 연 사람에게 물을 자리이고, 허락한 호출만 그 채널에 「@팀원 제목」을 남기고 맡긴다 — DM 에서 받은 일을 팀에 넘기는 길이다", async () =>
-    {
-        const started = await sendToDm(cast.lead, { text: "안녕" }, config);
-        const dm = typeof started === "object" ? started.id : "";
-
-        await settle(dm);
-
-        const input = { channel: `team:${teamId}`, member: "카피", title: "가을 카피", brief: "가을 카피를 써 줘" };
-        const caller = { sessionId: dm, instanceId: cast.lead };
-
-        expect(await threadOpen.widens(input, caller, config)).toMatchObject({ widening: { place: "channel", name: "마케팅" } });
-        expect(await threadOpen.call(input, caller, config)).toMatchObject({ ok: false });
-
-        const outcome = await threadOpen.call(input, { ...caller, approved: true }, config);
-        const root = await config.store.getChannelMessage(config.tenantId, String(data(outcome).messageId ?? ""));
-
-        expect(outcome).toMatchObject({ ok: true, data: { member: "카피" } });
-        expect(root).toMatchObject({ text: "@카피 가을 카피" });
-        expect(await dmThreadsOf(dm, config)).toEqual([]);
-
-        await settle(String(data(outcome).sessionId ?? ""));
-    });
-
-    it("자기 스레드는 말 전하기의 사슬을 세지 않는다. 스레드의 첫 메시지는 사슬의 0번째다 — 다른 에이전트에게 넘긴 것이 아니다", async () =>
-    {
-        const { dm, deployment } = await openDm();
-        const outcome = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deployment }, config);
-        const thread = String(data(outcome).thread ?? "");
-
-        await settle(thread);
-
-        const first = (await eventsOf(thread)).find((event) => event.kind === "user.said");
-
-        expect(first).toMatchObject({ relay: { via: "thread.open", hops: 0 } });
-    });
 });
 
 describe("채널에서 여는 스레드", () =>
@@ -241,20 +157,14 @@ describe("채널에서 여는 스레드", () =>
         expect(await saidIn(channel)).toEqual(before);
     });
 
-    it("시스템이 실행한 턴에서는 맡을 이 없는 thread.open 을 거절한다. DM 도 채널도 같다 — 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행되지 않는다", async () =>
+    it("시스템이 실행한 턴에서는 맡을 이 없는 thread.open 을 거절한다 — 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행되지 않는다", async () =>
     {
         const channel = await leadSession();
-        const { dm, deployment } = await openDm();
-        const opened = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deployment }, config);
 
-        await settle(String(data(opened).thread ?? ""), dm);
         await settle(channel);
 
         expect((await saidIn(channel)).at(-1)).toBe(WAKE_TEXT);
-        expect((await saidIn(dm)).at(-1)).toBe(DM_WAKE_TEXT);
         expect(await threadOpen.call({ title: "다음 일", brief: "표지 고쳐 줘" }, { sessionId: channel, instanceId: cast.lead }, config)).toMatchObject({ ok: false });
-        expect(await threadOpen.call({ title: "다음 일", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deployment }, config)).toMatchObject({ ok: false });
-        expect((await dmThreadsOf(dm, config))?.map((thread) => thread.title)).toEqual(["표지 손보기"]);
     });
 
     it("맡을 이를 주면 지금처럼 그 팀원의 스레드가 서고 본문에는 「@팀원 제목」이 선다", async () =>
@@ -269,23 +179,18 @@ describe("채널에서 여는 스레드", () =>
         expect(record).toMatchObject({ instanceId: cast.copy, threadId: root?.id });
     });
 
-    it("thread.open 은 DM 세션과 코디네이터의 채널 세션에만 준다. 스레드 세션과 팀원의 세션에는 주지 않는다 — 스레드 안에서 스레드를 열지 않는다", async () =>
+    it("thread.open 은 코디네이터의 채널 세션에만 준다. 스레드 세션과 팀원의 세션에는 주지 않는다 — 스레드 안에서 스레드를 열지 않는다", async () =>
     {
         const channel = await leadSession();
-        const { dm, deployment } = await openDm();
-        const opened = await threadOpen.call({ title: "표지 손보기", brief: "조금 더 볼게" }, { sessionId: dm, instanceId: deployment }, config);
-        const dmThread = String(data(opened).thread ?? "");
         const posted = await postToChannel(team(), { text: "@카피 가을 카피를 써 줘" }, config);
         const member = posted.kind === "posted" ? posted.sessionId ?? "" : "";
 
-        await settle(dmThread, member);
+        await settle(member);
 
         const granted = async (sessionId: string, instanceId: string): Promise<boolean> => (await systemToolNames(sessionId, instanceId, config)).includes("mcp__os__thread_open");
 
-        expect(await granted(dm, deployment)).toBe(true);
         expect(await granted(channel, cast.lead)).toBe(true);
         expect(await granted(ownSession, cast.lead)).toBe(false);
-        expect(await granted(dmThread, deployment)).toBe(false);
         expect(await granted(member, cast.copy)).toBe(false);
     });
 });
@@ -321,56 +226,6 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
         return id;
     };
 
-    it("DM 에서 끝나지 않은 자기 스레드가 셋이면 넷째는 열지 않고 해요체로 거절한다. 하나를 끝내면 다시 열린다", async () =>
-    {
-        const { dm, deployment } = await openDm();
-        const caller = { sessionId: dm, instanceId: deployment };
-        const threads: Array<string> = [];
-
-        for (const title of ["하나", "둘", "셋"])
-        {
-            const outcome = await threadOpen.call({ title, brief: "조금 더 볼게" }, caller, config);
-
-            expect(outcome).toMatchObject({ ok: true });
-            threads.push(String(data(outcome).thread ?? ""));
-        }
-
-        await settle(...threads);
-
-        expect(await threadOpen.call({ title: "넷", brief: "조금 더 볼게" }, caller, config)).toEqual({ ok: false, message: LIMITED });
-        expect(await dmThreadsOf(dm, config)).toHaveLength(3);
-
-        expect(await completeDmThread(threads[0] ?? "", config)).toEqual({ kind: "completed" });
-
-        const again = await threadOpen.call({ title: "넷", brief: "조금 더 볼게" }, caller, config);
-
-        await settle(String(data(again).thread ?? ""));
-
-        expect(again).toMatchObject({ ok: true, data: { title: "넷" } });
-    });
-
-    it("사람이 제 DM 의 답에서 연 스레드는 에이전트의 상한에 세지 않는다", async () =>
-    {
-        const { dm, deployment } = await openDm();
-        const opened: Array<string> = [];
-
-        for (let count = 0; count < 3; count += 1)
-        {
-            const started = await openDmThread(dm, { text: "조금 더 볼게" }, config);
-
-            opened.push(started === "missing" ? "" : started.id);
-        }
-
-        await settle(...opened);
-
-        const outcome = await threadOpen.call({ title: "표지 손보기", brief: "조금 더 볼게" }, { sessionId: dm, instanceId: deployment }, config);
-
-        await settle(String(data(outcome).thread ?? ""));
-
-        expect(outcome).toMatchObject({ ok: true });
-        expect(await dmThreadsOf(dm, config)).toHaveLength(4);
-    });
-
     it("채널에서 코디네이터의 끝나지 않은 자기 스레드가 셋이면 넷째를 거절한다. 팀원에게 맡긴 스레드는 세지 않는다", async () =>
     {
         const { lead, scope } = await staff("영업");
@@ -405,7 +260,7 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
 
     it("끝났다가 사람이 답해 다시 열린 자기 스레드는 다시 센다", async () =>
     {
-        // 채널: thread.done 으로 끝난 스레드는 세지 않다가, 사람이 답해 다시 열리면 센다
+        // thread.done 으로 끝난 스레드는 세지 않다가, 사람이 답해 다시 열리면 센다
         const { lead, scope } = await staff("디자인");
         const channel = await turnIn(scope);
         const caller = { sessionId: channel, instanceId: lead };
@@ -422,24 +277,6 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
         await settle(String(data(done).sessionId ?? ""));
         expect(await openOwnThreads(scope, lead, config)).toBe(3);
         expect(await threadOpen.call({ title: "셋", brief: "조금 더 볼게" }, caller, config)).toEqual({ ok: false, message: LIMITED });
-
-        // DM: thread.done 으로 끝난 스레드에 사람이 답하면 끝나지 않은 스레드로 다시 센다
-        const { dm, deployment } = await openDm();
-        const dmCaller = { sessionId: dm, instanceId: deployment };
-        const dmDone = String(data(await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, dmCaller, config)).thread ?? "");
-        const dmOpen = await Promise.all(["하나", "둘"].map(async (title) => String(data(await threadOpen.call({ title, brief: "조금 더 볼게" }, dmCaller, config)).thread ?? "")));
-
-        await settle(dmDone, ...dmOpen);
-        await vi.waitFor(async () => expect((await saidIn(dm)).at(-1)).toBe(DM_WAKE_TEXT));
-        await settle(dm);
-        await sendToDm(deployment, { text: "안녕" }, config);
-        await settle(dm);
-
-        expect(await openOwnDmThreads(dm, config)).toBe(2);
-        expect(await sendMessage(dmDone, { text: "조금 더 볼게" }, config)).toBe("sent");
-        await settle(dmDone);
-        expect(await openOwnDmThreads(dm, config)).toBe(3);
-        expect(await threadOpen.call({ title: "셋", brief: "조금 더 볼게" }, dmCaller, config)).toEqual({ ok: false, message: LIMITED });
     });
 });
 

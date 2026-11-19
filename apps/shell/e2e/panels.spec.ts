@@ -9,7 +9,7 @@ const moreMenu = (page: Page) => page.locator('[data-slot="session-header"]').ge
 
 test.describe("머리와 사이드 패널", () =>
 {
-    test("세션 정보 레일이 기본으로 서고, 파일 사이드 패널을 열면 그 자리를 갖다가 닫으면 레일이 돌아오며, 머리의 단추로 레일을 끄고 켠다", async ({ page }) =>
+    test("세션 정보 레일은 고객 모드에서 서지 않고, 계정 메뉴의 「디버그 모드」를 켜면 기본으로 서며, 파일 사이드 패널을 열면 그 자리를 갖다가 닫으면 레일이 돌아오고, 머리의 단추로 레일을 끄고 켠다", async ({ page }) =>
     {
         await send(page, README);
         await approveUntilIdle(page);
@@ -17,6 +17,13 @@ test.describe("머리와 사이드 패널", () =>
         const toggle = page.getByRole("button", { name: "세션 정보" });
         const info = page.getByRole("region", { name: "세션 정보" });
         const files = page.getByRole("region", { name: "파일" });
+
+        // 기본은 고객 모드라 레일도 그 단추도 없다(2026-11-17). 계정 메뉴에서 디버그 모드를 켜면 그 자리에서 선다
+        await expect(info).toHaveCount(0);
+        await expect(toggle).toHaveCount(0);
+        await page.getByRole("button", { name: "계정과 조직" }).click();
+        await page.getByRole("menuitemcheckbox", { name: "디버그 모드" }).click();
+        await page.keyboard.press("Escape");
 
         // 테이프(`recordings/readme-fix`)로 실행되는 턴은 클로드 코드가 진짜로 실행되어 턴 끝에 문맥을 잰다
         await expect(toggle).toHaveAttribute("aria-pressed", "true");

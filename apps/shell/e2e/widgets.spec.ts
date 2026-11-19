@@ -1,7 +1,7 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { STATE } from "./auth";
-import { appWidgets, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, composer, debugMode, idle, send, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -168,6 +168,8 @@ test.describe("앱 화면 7b", () =>
 
     test("대화 · 사이드 패널 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 사이드 패널에 선 동안 대화와 입력칸을 그대로 쓰며, 사이드 패널을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
     {
+        // ⚠ 레일은 디버그 모드에서만 선다(2026-11-17)
+        await debugMode(page);
         await open(page);
 
         // 화면의 창에 표시를 남긴다. 화면이 다시 뜨면 표시가 사라진다
@@ -310,19 +312,9 @@ test.describe("앱 화면 7b", () =>
 
     test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님이 호출해서」 답이 선다 — 테이프로 재생", async ({ page }) =>
     {
-        // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. DM 은 설치한 앱을 모두 싣는다
-        const deployment = await deploy(page.request, "하모니");
-
-        await page.goto(`/sessions?instance=${deployment}`);
-        // 받는 이가 그 배포로 정해진 뒤에 선택한다. 목록이 늦게 읽히면 선택한 모델이 풀리고 보낼 배포가 비어 있다
-        await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
-        await page.getByRole("button", { name: "모델과 노력" }).click();
-        await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
-        await page.getByRole("button", { name: "권한 방식" }).click();
-        await page.getByRole("menuitem", { name: /^자동/ }).click();
-        await composer(page).fill(TAPED_PROMPT);
-        await composer(page).press("Enter");
-        await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+        // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. 테이프로 실행되는 턴은 시나리오의 모델 · 권한 방식으로 돈다.
+        //    DM 을 걷어(2026-11-17) 같은 이름의 배포를 새 프로젝트에 더하고 그 안에서 세션을 연다. 배포의 세션은 설치한 앱을 모두 싣는다
+        await send(page, TAPED_PROMPT, [], "하모니");
         await idle(page);
         await expect(widgets(page)).toHaveCount(2);
 

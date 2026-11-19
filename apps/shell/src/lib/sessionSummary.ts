@@ -1,6 +1,5 @@
 import { Option, Schema } from "effect";
 
-import { dmKindOf, type DmKind } from "./dmThreads";
 import { sessionEnvironmentOf, type SessionEnvironment } from "./environments";
 
 /**
@@ -14,7 +13,6 @@ export interface SessionSummaryView
     /** 세션을 연 때(ms). 이벤트의 시각(`at`)은 이 때부터 잰 ms 다 */
     readonly startedAt: number | undefined;
     readonly environment: SessionEnvironment | undefined;
-    readonly dmKind: DmKind;
     /** 인스턴스로 연 세션이면 그 인스턴스 */
     readonly instanceId: string | undefined;
     readonly agentVersion: number | undefined;
@@ -22,7 +20,7 @@ export interface SessionSummaryView
     readonly viewOnly: boolean;
 }
 
-export const EMPTY_SUMMARY: SessionSummaryView = { title: null, startedAt: undefined, environment: undefined, dmKind: { kind: "none" }, instanceId: undefined, agentVersion: undefined, viewOnly: false };
+export const EMPTY_SUMMARY: SessionSummaryView = { title: null, startedAt: undefined, environment: undefined, instanceId: undefined, agentVersion: undefined, viewOnly: false };
 
 const Fields = Schema.Struct({
     title: Schema.optionalKey(Schema.String),
@@ -43,7 +41,6 @@ export const sessionSummaryOf = (body: unknown): SessionSummaryView =>
         title: fields?.title ?? null,
         startedAt: Number.isFinite(started) ? started : undefined,
         environment: sessionEnvironmentOf(body),
-        dmKind: dmKindOf(body),
         instanceId: fields?.instanceId,
         agentVersion: fields?.agentVersion,
         viewOnly: fields?.viewOnly === true,

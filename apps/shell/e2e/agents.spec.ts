@@ -25,24 +25,10 @@ const rename = async (page: Page, name: string): Promise<void> =>
 
 test.describe("에이전트", () =>
 {
-    test("다이렉트 메시지의 「+」로 템플릿을 배포하면 그 배포와의 DM 이 사이드바에 서고, 아이콘 줄의 에이전트는 사이드바를 맨 위 겹으로 둔 채 탐색 화면을 열며, 만들기의 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
+    test("아이콘 줄의 에이전트는 사이드바를 맨 위 겹으로 둔 채 탐색 화면을 열며, 만들기의 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
     {
-        const direct = `리뷰 비서 ${Date.now()}`;
-
-        await page.goto("/sessions");
-        await page.getByRole("button", { name: "DM 만들기" }).click();
-
-        const deploy = page.getByRole("dialog", { name: "에이전트 배포하기" });
-
-        await deploy.getByRole("combobox", { name: "배포할 에이전트" }).fill("리뷰");
-        await page.getByRole("option", { name: "코드 리뷰어 템플릿" }).click();
-        await expect(deploy.getByRole("textbox", { name: "배포 이름" })).toHaveValue("코드 리뷰어");
-        await deploy.getByRole("textbox", { name: "배포 이름" }).fill(direct);
-        await expect(deploy.getByRole("combobox", { name: "환경" })).toHaveValue("기본");
-        await deploy.getByRole("button", { name: "배포하고 DM 열기" }).click();
-        await expect(page).toHaveURL(/\/sessions\?instance=[0-9a-f-]{36}$/);
-        await expect(page.getByRole("list", { name: "다이렉트 메시지" })).toContainText(direct);
-
+        // ⚠ 「홈」(`/sessions`)은 마지막 프로젝트로 옮겨 가므로(2026-11-17) 옮겨 가지 않는 화면에서 시작한다
+        await page.goto("/inbox");
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트", exact: true }).click();
         await expect(page).toHaveURL(/\/agents$/);
         await expect(page.getByRole("list", { name: "에이전트 메뉴" })).toHaveCount(0);
@@ -151,10 +137,9 @@ test.describe("에이전트", () =>
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);
         await approveUntilIdle(page);
 
+        // ⚠ 상세 머리의 「세션 시작」(배포와의 DM)은 DM 과 함께 걷었다(2026-11-17). 세션은 프로젝트 안에서 연다
         await page.goto(path);
-        await page.getByRole("button", { name: "세션 시작" }).click();
-        await expect(page.getByRole("menuitem", { name: `둘 ${stamp}` })).toBeVisible();
-        await page.keyboard.press("Escape");
+        await expect(page.getByRole("button", { name: "세션 시작" })).toHaveCount(0);
         await page.getByRole("tab", { name: "세션" }).click();
         const sessionRows = page.getByRole("table", { name: "세션" });
 

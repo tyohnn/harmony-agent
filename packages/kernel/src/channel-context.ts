@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
+import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, turnReply, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
 import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
 
 import { channelSession } from "./channel-session";
@@ -161,7 +161,7 @@ export const delegatedBy = (root: ChannelMessage, info: ChannelInfo, instanceId:
         : undefined;
 };
 
-/** 세션 하나에 선 스레드의 말. 사람의 메시지(코디네이터가 연 스레드의 첫 메시지는 위임장, 코디네이터가 전한 말은 그 이의 말)와 턴마다의 마지막 답이다 */
+/** 세션 하나에 선 스레드의 말. 사람의 메시지(코디네이터가 연 스레드의 첫 메시지는 위임장, 코디네이터가 전한 말은 그 이의 말)와 턴마다의 답(그 턴에 쓴 글 모두, `turnReply`)이다 */
 export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: ChannelInfo): ReadonlyArray<ThreadLine> =>
 {
     const instanceId = timeline.record.instanceId;
@@ -169,11 +169,15 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
     const delegator = instanceId === undefined ? undefined : delegatedBy(root, info, instanceId);
     const names = info.roster.map((member) => member.name);
     let said = 0;
+    let turn: Array<SessionEvent> = [];
 
     return timeline.events.flatMap(({ at, event }): ReadonlyArray<ThreadLine> =>
     {
+        turn.push(event);
+
         if (event.kind === "user.said")
         {
+            turn = [event];
             const first = said === 0;
 
             said += 1;
@@ -193,9 +197,9 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
             return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: event.by?.name ?? info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
         }
 
-        return event.kind === "session.finished" && (event.result ?? "").trim() !== ""
-            ? [{ at: iso(timeline, at), who: agent, role: "agent", text: event.result ?? "", sessionId: timeline.record.id }]
-            : [];
+        const reply = event.kind === "session.finished" ? turnReply(turn, event.result ?? "") : "";
+
+        return reply === "" ? [] : [{ at: iso(timeline, at), who: agent, role: "agent", text: reply, sessionId: timeline.record.id }];
     });
 };
 

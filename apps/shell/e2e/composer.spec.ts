@@ -86,23 +86,4 @@ test.describe("입력칸", () =>
         await page.getByRole("button", { name: "발췌 제거" }).click();
         await expect(excerpt).toHaveCount(0);
     });
-
-    test("첫 메시지를 보낼 화면에서 @ 를 치면 목록이 입력칸 상자 밖, 적는 @ 의 줄 위에 서고 입력칸은 커지지 않는다", async ({ page }) =>
-    {
-        await page.goto("/sessions");
-
-        const frame = page.locator('[data-slot="composer"]');
-        const before = await frame.boundingBox();
-
-        await composer(page).fill("@");
-
-        const list = page.getByRole("listbox", { name: "멘션" });
-
-        await expect(list).toBeVisible();
-
-        const [after, popover, field] = await Promise.all([frame.boundingBox(), list.boundingBox(), composer(page).boundingBox()]);
-
-        expect(after?.height).toBe(before?.height);
-        expect((popover?.y ?? 0) + (popover?.height ?? 0)).toBeLessThanOrEqual(field?.y ?? 0);
-    });
 });

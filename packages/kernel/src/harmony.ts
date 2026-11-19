@@ -16,7 +16,8 @@ import { homesDir } from "./instances";
  * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 배포가 있으면 그것을 돌려준다. 동시에 두 번 호출하면 둘이 설 수 있으나, 호출하는 곳이
  *    조직을 세울 때(`foundTenant`)와 서버가 뜰 때(`ensureHarmonies`)뿐이라 잠그지 않았다.
  * ⚠ **하모니는 「전체」 팀의 팀원이자 팀 코디네이터다**(2026-11-10, `docs/decisions/2026-11-10-하모니는-사이드바-맨-위의-DM-이고-전체-팀의-코디네이터다.md`).
- *    고용과 함께 그 자리도 여기서 맞춘다. 다른 팀 · 프로젝트에는 넣지 못한다(`managed`).
+ *    고용과 함께 그 자리도 여기서 맞춘다. 다른 팀에는 넣지 못한다(`managed`).
+ * ⚠ **하모니는 모든 프로젝트의 코디네이터다**(2026-11-17). 프로젝트를 열 때 하모니가 맡고(`openProject`), 옛 프로젝트도 여기서 맞춘다.
  */
 const harmonyAgent = async (config: KernelConfig): Promise<Agent | undefined> =>
     (await config.store.listAgents(config.tenantId)).find((each) => isHarmony(each.config) && !each.archived);
@@ -53,6 +54,23 @@ const seatInEveryone = async (harmony: Instance, config: KernelConfig, now: Date
     }
 };
 
+/**
+ * 조직의 모든 프로젝트의 코디네이터를 하모니로 맞춘다(2026-11-17). 프로젝트의 코디네이터는 늘 하모니라, 그 전에 다른 배포가 맡던 옛 프로젝트도 서버가 뜰 때 옮긴다.
+ * 이미 하모니면 아무것도 바꾸지 않는다(멱등).
+ *
+ * ⚠ 옛 코디네이터의 채널 세션은 그대로 남는다. 가운데의 대화는 하모니의 새 채널 세션으로 다시 시작한다.
+ */
+const coordinateProjects = async (harmony: Instance, config: KernelConfig): Promise<void> =>
+{
+    for (const project of await config.store.listProjects(config.tenantId))
+    {
+        if (project.coordinator.instanceId !== harmony.id)
+        {
+            await config.store.setProjectCoordinator(config.tenantId, project.id, { type: "instance", instanceId: harmony.id });
+        }
+    }
+};
+
 const hireHarmony = async (config: KernelConfig, now: Date): Promise<Instance | undefined> =>
 {
     const agent = await harmonyAgent(config)
@@ -78,7 +96,7 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<Instance | 
     return hired;
 };
 
-/** 하모니를 고용하고 「전체」 팀의 자리까지 맞춘다. 다시 호출해도 하나이고 자리도 그대로다(멱등) */
+/** 하모니를 고용하고 「전체」 팀의 자리와 프로젝트의 코디네이터까지 맞춘다. 다시 호출해도 하나이고 자리도 그대로다(멱등) */
 export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<Instance | undefined> =>
 {
     const harmony = await harmonyOf(config) ?? await hireHarmony(config, now);
@@ -86,6 +104,7 @@ export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<In
     if (harmony !== undefined)
     {
         await seatInEveryone(harmony, config, now);
+        await coordinateProjects(harmony, config);
     }
 
     return harmony;

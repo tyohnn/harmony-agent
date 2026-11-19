@@ -68,7 +68,7 @@ describe("스레드 끝내기(thread.done)", () =>
         expect(await config.store.listThreadClosures(config.tenantId, [thread.messageId])).toMatchObject([{ by: { type: "instance", instanceId: cast.copy }, result: "카피 세 줄을 drafts/카피.md 에 정리했어요" }]);
     });
 
-    it("채널 스레드 · DM 스레드가 아닌 세션에서는 끝내지 못하고 해요체로 알린다. 빈 결과와 300자를 넘는 결과는 처리기 앞에서 막는다", async () =>
+    it("채널 스레드가 아닌 세션에서는 끝내지 못하고 해요체로 알린다. 빈 결과와 300자를 넘는 결과는 처리기 앞에서 막는다", async () =>
     {
         expect(await threadDone.call({ result: "끝냈어요" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy }, config)).toEqual({ ok: false, message: "스레드의 에이전트만 스레드를 끝낼 수 있어요." });
         expect((await threadDone.call({ result: "" }, { sessionId: randomUUID(), instanceId: cast.copy }, config)).ok).toBe(false);

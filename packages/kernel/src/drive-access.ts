@@ -37,7 +37,7 @@ import { type KernelConfig } from "./config";
  */
 export type DriveCaller =
     | { readonly type: "user_actor"; readonly userId: string }
-    | { readonly type: "session_actor"; readonly sessionId: string; readonly approved?: true }
+    | { readonly type: "session_actor"; readonly sessionId: string }
     | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string }
     /**
      * 백그라운드 정리기(2026-11-06). 날것 하나를 정리하는 동안만 그 날것의 배포와 청중으로 호출한다. 메모리 폴더만 읽고 쓰고, 판정은 도메인의
@@ -52,8 +52,6 @@ export interface Caller
     readonly author: FileAuthor;
     /** 세션의 이름으로 호출했으면 그 세션의 청중. 사람이 창에서 호출하면 없다 */
     readonly audience?: Audience;
-    /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 DB 에서 꺼내 싣는다. 앱의 쓰기에는 서지 않는다 */
-    readonly approved?: true;
 }
 
 /** 호출한 이를 판정받는 쪽과 버전에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 호출된 앱)은 `undefined` 다 */
@@ -80,7 +78,6 @@ export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Ca
         actor: { type: "instance", instanceId: session.instanceId },
         author: by.type === "app_actor" ? { type: "app_actor", appId: by.appId } : { type: "session_actor", sessionId: by.sessionId, instanceId: session.instanceId },
         audience: audienceOf(await seatOf(session, config)),
-        ...(by.type === "session_actor" && by.approved === true ? { approved: true } : {}),
     };
 };
 

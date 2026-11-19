@@ -7,20 +7,14 @@ import { EMPTY_SUMMARY, instanceNote, sessionSummaryOf } from "./sessionSummary"
  */
 describe("세션 요약 읽기", () =>
 {
-    it("제목 · 연 때 · 인스턴스 · 정의의 버전 · DM 의 갈래를 꺼낸다", () =>
+    it("제목 · 연 때 · 인스턴스 · 정의의 버전을 꺼낸다", () =>
     {
-        const summary = sessionSummaryOf({ id: "s-1", title: "README 고치기", startedAt: "2026-11-12T09:00:00.000Z", instanceId: "i-1", agentVersion: 3, dm: true });
+        const summary = sessionSummaryOf({ id: "s-1", title: "README 고치기", startedAt: "2026-11-12T09:00:00.000Z", instanceId: "i-1", agentVersion: 3 });
 
         expect(summary.title).toBe("README 고치기");
         expect(summary.startedAt).toBe(Date.parse("2026-11-12T09:00:00.000Z"));
         expect(summary.instanceId).toBe("i-1");
         expect(summary.agentVersion).toBe(3);
-        expect(summary.dmKind).toEqual({ kind: "dm" });
-    });
-
-    it("DM 스레드는 부모 세션과 함께 읽는다", () =>
-    {
-        expect(sessionSummaryOf({ title: "스레드", dmThread: { parent: "s-dm", title: "스레드" } }).dmKind).toEqual({ kind: "thread", parent: "s-dm", title: "스레드" });
     });
 
     it("읽지 못한 요약(없음 · 모양이 다름)은 빈 칸이다", () =>

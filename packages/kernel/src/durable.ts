@@ -78,6 +78,7 @@ export const saidOf = (message: PreparedMessage, queueId?: string): Extract<Sess
     ...(message.by === undefined ? {} : { by: message.by }),
     ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
     ...(message.comment === undefined ? {} : { comment: message.comment }),
+    ...(message.wake === true ? { wake: true as const } : {}),
 });
 
 /** 턴을 실행하지 않는 인스턴스가 이벤트 하나를 DB 에 바로 덧붙이고 이어 읽는다 */
@@ -450,7 +451,7 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
         return "view-only";
     }
 
-    if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
+    if (!canApprove(config.principal, approverOf(session.events, requestId)))
     {
         return "not-starter";
     }

@@ -85,7 +85,7 @@ export function ChannelComposer({ placeholder = "", label = "메시지", candida
     const current = Math.min(highlight, Math.max(found.length - 1, 0));
     const at = open ? query.start : undefined;
 
-    // ⚠ 목록을 `@` 의 자리에 세운다(`useMentionAnchor`, 세션 입력칸과 같다)
+    // ⚠ 목록을 `@` 의 자리에 세운다(`useMentionAnchor`)
     const anchor = useMentionAnchor(field, box, at, text, MENTION_POPOVER_WIDTH);
 
     const place = channelName === undefined ? "이 채널" : `#${channelName}`;

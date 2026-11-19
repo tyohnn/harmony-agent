@@ -77,9 +77,30 @@ export const NOTE_REPLY_LIMIT = 200;
 const CLIPPED = "…(뒷부분 줄임)";
 
 /**
- * 끝난 턴(마지막 사람의 메시지부터 끝까지의 이벤트)이 알림에 실을 것. 답으로 끝났으면 마지막 답(길면 줄인다), 실패했으면 그 이유이다. 답도 실패도
+ * 끝난 턴(마지막 사람의 메시지부터 끝까지의 이벤트)이 알림에 실을 것. 답으로 끝났으면 그 턴에 쓴 글(길면 줄인다), 실패했으면 그 이유이다. 답도 실패도
  * 없이 끝났으면(멈춤 · 빈 답) `undefined` 라 알리지 않는다.
  */
+/**
+ * 그 턴에 에이전트가 쓴 글 모두(2026-11-17). 답을 여러 메시지로 나눠 쓰면 SDK 의 결과(`result`)는 마지막 메시지뿐이라, 코디네이터가 받은 알림에서
+ * 앞의 내용이 빠졌다(`docs/findings.md`). 하위 에이전트의 글은 빼고, 같은 메시지 조각은 마지막 것이 정본이다. 쓴 글이 없으면 결과를 쓴다
+ */
+export const turnReply = (turn: ReadonlyArray<SessionEvent>, result: string): string =>
+{
+    const pieces = new Map<string, string>();
+
+    for (const event of turn)
+    {
+        if (event.kind === "assistant.text" && event.parentToolUseId === undefined)
+        {
+            pieces.set(`${event.messageId}:${event.index}`, event.text.trim());
+        }
+    }
+
+    const written = [...pieces.values()].filter((piece) => piece !== "").join("\n\n");
+
+    return written === "" ? result.trim() : written;
+};
+
 export const noteEnding = (turn: ReadonlyArray<SessionEvent>): { readonly reply: string } | { readonly error: string } | undefined =>
 {
     const end = [...turn].reverse().find((event) => event.kind === "session.finished" || event.kind === "session.failed" || event.kind === "turn.interrupted");
@@ -94,7 +115,7 @@ export const noteEnding = (turn: ReadonlyArray<SessionEvent>): { readonly reply:
         return undefined;
     }
 
-    const text = (end.result ?? "").trim();
+    const text = end.isError ? (end.result ?? "").trim() : turnReply(turn, end.result ?? "");
 
     if (end.isError)
     {

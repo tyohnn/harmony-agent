@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, activityBadge, channelOf, drillsDown, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
+import { activeHref, activityBadge, channelOf, drillsDown, layerOf, homeLanding, PROJECT_TONES, projectCards, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
@@ -50,101 +50,77 @@ describe("채널의 주소", () =>
     });
 });
 
-describe("맨 위 겹의 묶음", () =>
+describe("사이드바의 프로젝트 카드", () =>
 {
-    const teams = [{ id: "t-2", name: "콘텐츠" }, { id: "t-1", name: "디자인", visibility: "private" as const }];
+    const teams = [{ id: "t-2", name: "콘텐츠" }, { id: "t-1", name: "디자인" }];
     const projects = [
         { id: "p-2", name: "나중 캠페인", pinned: false, teamIds: ["t-1", "t-2"], visibility: "private" as const },
         { id: "p-1", name: "가을 캠페인", pinned: false, teamIds: ["t-2", "t-gone"], visibility: "public" as const },
         { id: "p-3", name: "옛 프로젝트", pinned: true, teamIds: [] },
+        { id: "p-4", name: "고요한 프로젝트", pinned: false, teamIds: [] },
     ];
-    const deployments = [{ id: "d-2", name: "리서처" }, { id: "d-1", name: "카피라이터" }, { id: "d-h", name: "하모니", harmony: true }];
     const sessions = [
-        { id: "s-8", title: "하모니와의 대화", instanceId: "d-h", dm: true, status: "finished" },
-        { id: "s-7", title: "콘텐츠 · 11월 5일", instanceId: "d-2", channel: { key: "team:t-2", day: "2026-11-05" }, status: "waiting" },
-        { id: "s-6", title: "팀 채널의 스레드", threadId: "m-1", instanceId: "d-2", status: "waiting" },
-        { id: "s-5", title: "스레드", projectId: "p-1", instanceId: "d-1", status: "waiting" },
-        { id: "s-4", title: "새 글", instanceId: "d-1", dm: true, status: "waiting" },
-        { id: "s-3", title: "혼자 연 세션", status: "finished" },
-        { id: "s-2", title: "DM 전에 연 세션", instanceId: "d-1", status: "finished" },
-        { id: "s-1", title: "더 지난 세션" },
+        { id: "s-9", title: "가을 스레드", projectId: "p-1", status: "running", updatedAt: "2026-11-17T09:00:00Z" },
+        { id: "s-8", title: "가을 질문", projectId: "p-1", status: "waiting", updatedAt: "2026-11-16T09:00:00Z" },
+        { id: "s-7", title: "가을 끝난 것", projectId: "p-1", status: "finished", updatedAt: "2026-11-10T09:00:00Z" },
+        { id: "s-6", title: "나중 스레드", projectId: "p-2", status: "starting", updatedAt: "2026-11-12T09:00:00Z" },
+        { id: "s-5", title: "프로젝트 없는 세션", instanceId: "d-h", status: "waiting", updatedAt: "2026-11-17T10:00:00Z" },
+        { id: "s-4", title: "혼자 연 세션", status: "running" },
     ];
-    const sections = sidebarSections({ teams, projects, deployments, sessions });
+    const cards = projectCards({ teams, projects, sessions });
 
-    it("팀은 팀마다 한 줄이고 이름 차례이며, 비공개 팀은 닫힌 채널이다", () =>
+    it("사이드바에는 프로젝트 카드만 서고, 고정한 것이 먼저, 그다음 세션이 가장 최근에 움직인 차례, 세션이 없으면 이름 차례다", () =>
     {
-        expect(sections.teams.map((team) => [team.name, team.closed])).toEqual([["디자인", true], ["콘텐츠", false]]);
+        expect(cards.map((card) => card.name)).toEqual(["옛 프로젝트", "가을 캠페인", "나중 캠페인", "고요한 프로젝트"]);
     });
 
-    it("채널은 고정한 것이 먼저, 그다음 이름 차례이고, 참여한 팀을 배지로 단다", () =>
+    it("카드는 그 프로젝트 세션만 센다: 답을 기다리는 수 · 실행 중인 수(시작하는 중 포함) · 모든 세션 수. DM 과 프로젝트 없는 세션은 세지 않는다", () =>
     {
-        expect(sections.channels.map((channel) => channel.name)).toEqual(["옛 프로젝트", "가을 캠페인", "나중 캠페인"]);
-        expect(sections.channels.find((channel) => channel.id === "p-2")?.teams.map((team) => team.name)).toEqual(["디자인", "콘텐츠"]);
+        const byId = new Map(cards.map((card) => [card.id, card]));
+
+        expect(byId.get("p-1")).toMatchObject({ waiting: 1, running: 1, sessions: 3 });
+        expect(byId.get("p-2")).toMatchObject({ waiting: 0, running: 1, sessions: 1 });
+        expect(byId.get("p-3")).toMatchObject({ waiting: 0, running: 0, sessions: 0 });
     });
 
-    it("삭제한 팀은 배지에서 빠지고, 비공개 프로젝트만 닫힌 채널이다. 공개 여부가 없는 옛 프로젝트는 공개다", () =>
+    it("부제는 참여한 팀의 이름이고 삭제한 팀은 빠진다. 팀이 없으면 공개 범위이고, 공개 여부가 없는 옛 프로젝트는 공개다", () =>
     {
-        expect(sections.channels.find((channel) => channel.id === "p-1")?.teams).toEqual([{ id: "t-2", name: "콘텐츠" }]);
-        expect(sections.channels.map((channel) => channel.closed)).toEqual([false, false, true]);
+        expect(cards.map((card) => [card.id, card.subtitle, card.closed])).toEqual([
+            ["p-3", "공개", false],
+            ["p-1", "콘텐츠", false],
+            ["p-2", "디자인 · 콘텐츠", true],
+            ["p-4", "공개", false],
+        ]);
     });
 
-    it("배포마다 DM 한 줄이고 그 배포와 나의 DM 세션으로 간다. DM 이 없으면 비어 있고 DM 전에 연 세션으로는 가지 않는다", () =>
+    it("카드의 색은 프로젝트 번호로 정해져 같은 프로젝트는 늘 같은 색이고, 다섯 가지 안에 있다", () =>
     {
-        expect(sections.directs.map((direct) => [direct.name, direct.dmSessionId])).toEqual([["리서처", undefined], ["카피라이터", "s-4"]]);
-    });
+        const again = projectCards({ teams, projects: [...projects].reverse(), sessions });
 
-    it("DM 의 기다림 표시는 그 배포와 나의 DM 세션만 본다. 채널의 스레드와 코디네이터의 채널 세션은 세지 않는다", () =>
-    {
-        expect(sections.directs.map((direct) => direct.waiting)).toEqual([false, true]);
-    });
-
-    it("하모니와의 DM 은 「다이렉트 메시지」 묶음 맨 위의 따로 선 한 줄이고, 다른 배포의 줄(이름 차례)에는 다시 서지 않는다", () =>
-    {
-        expect(sections.harmony).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false, busy: false });
-        expect(sections.directs.map((direct) => direct.id)).not.toContain("d-h");
-    });
-
-    it("하모니가 목록에 없으면 하모니 줄은 서지 않는다 — 빈 줄을 그리지 않는다", () =>
-    {
-        const without = sidebarSections({ teams, projects, deployments: deployments.filter((deployment) => deployment.harmony !== true), sessions });
-
-        expect(without.harmony).toBeUndefined();
-        expect(Object.keys(without)).not.toContain("harmony");
-        expect(without.directs.map((direct) => direct.name)).toEqual(["리서처", "카피라이터"]);
-    });
-
-    it("「최근 세션」 묶음은 없다. 배포 없이 연 세션은 사이드바에 서지 않는다(2026-11-08)", () =>
-    {
-        expect(Object.keys(sections)).not.toContain("recent");
-        expect([...sections.directs, ...(sections.harmony === undefined ? [] : [sections.harmony])].map((direct) => direct.dmSessionId)).not.toContain("s-3");
+        expect(cards.map((card) => card.tone)).toEqual(cards.map((card) => again.find((other) => other.id === card.id)?.tone));
+        expect(cards.every((card) => Number.isInteger(card.tone) && card.tone >= 0 && card.tone < PROJECT_TONES)).toBe(true);
     });
 
     it("승인을 기다리는 세션의 수를 센다", () =>
     {
-        expect(waitingCount(sessions)).toBe(4);
+        expect(waitingCount(sessions)).toBe(2);
     });
 });
 
-describe("받는 이 없이 연 /sessions", () =>
+describe("「홈」(/sessions)", () =>
 {
-    const deployments = [{ id: "d-1", name: "카피라이터" }, { id: "d-h", name: "하모니", harmony: true }];
-
-    it("받는 이 없이 연 /sessions 는 하모니와의 DM 으로 간다. DM 세션이 없으면 하모니에게 첫 메시지를 보낼 화면이다", () =>
+    it("「홈」은 세션이 가장 최근에 움직인 프로젝트로 간다. 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트이고, 프로젝트가 없으면 프로젝트 목록이다", () =>
     {
-        const sessions = [{ id: "s-1", title: "카피와의 대화", instanceId: "d-1", dm: true }, { id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
+        const projects = [{ id: "p-1" }, { id: "p-2" }, { id: "p-gone" }];
+        const sessions = [
+            { id: "s-1", title: "가", projectId: "p-1", updatedAt: "2026-11-17T01:00:00Z" },
+            { id: "s-2", title: "나", projectId: "p-2", updatedAt: "2026-11-17T03:00:00Z" },
+            { id: "s-x", title: "다", projectId: "p-hidden", updatedAt: "2026-11-17T09:00:00Z" },
+        ];
 
-        expect(sessionsLanding(null, { deployments, sessions })).toBe("/sessions/s-h");
-        expect(sessionsLanding("", { deployments, sessions })).toBe("/sessions/s-h");
-        expect(sessionsLanding(null, { deployments, sessions: [{ id: "s-2", title: "채널", instanceId: "d-h" }] })).toBe("/sessions?instance=d-h");
-        expect(sessionsLanding("d-1", { deployments, sessions })).toBeUndefined();
-        expect(sessionsLanding(null, { deployments: [{ id: "d-1", name: "카피라이터" }], sessions })).toBeUndefined();
-    });
-
-    it("검색 창에서 적던 글을 들고 온 /sessions 는 DM 세션이 있어도 하모니에게 첫 메시지를 보낼 화면이다 — 들고 온 글을 잃지 않는다", () =>
-    {
-        const sessions = [{ id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
-
-        expect(sessionsLanding(null, { deployments, sessions }, { drafting: true })).toBe("/sessions?instance=d-h");
+        expect(homeLanding({ sessions, projects })).toBe("/projects/p-2");
+        expect(homeLanding({ sessions: [], projects })).toBe("/projects/p-1");
+        expect(homeLanding({ sessions, projects: [] })).toBe("/projects");
     });
 });
 

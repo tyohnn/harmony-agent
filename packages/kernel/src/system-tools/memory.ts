@@ -12,7 +12,7 @@ import { Schema } from "effect";
 import { listSpace, readDriveFile, writeDriveFile } from "../drive";
 import { defineTool, type SystemTool } from "./registry";
 import { loggedAs } from "../failure";
-import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, INVALID_PATH, memoryPath, NO_FILE, NO_PLACE, ok, placesOf, rewrite, widensAt, writtenOutcome } from "./memory-access";
+import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, INVALID_PATH, memoryPath, NO_FILE, NO_PLACE, ok, placesOf, rewrite, writtenOutcome } from "./memory-access";
 
 /**
  * 메모리 도구 묶음(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 에이전트는 이 묶음으로만 메모리를 읽고 고친다
@@ -23,7 +23,7 @@ import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, IN
  *    다만 명령 하나가 도구 하나다. 묻지 않는 것을 view 하나로 두려면 도구가 갈라져야 한다.
  * ⚠ **경로는 자리로 호출한다**(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`). 도메인의 `memoryPlaces` 가 그 세션의
  *    청중으로 자리를 선택하고, `resolveMemoryPath` 가 그 자리의 공간 안 `memory/…` 로 옮긴다. 이 세션에 없는 자리는 없는 것으로 답한다.
- * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 호출하므로 청중 판정 · DM 에서 묻기(`widens` → `spaceToWiden`) · 비공개 채널에서 에이전트 메모리를
+ * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 호출하므로 청중 판정 · 비공개 채널에서 에이전트 메모리를
  *    거절하는 일이 드라이브의 문 하나에서 일어난다. 이 파일이 더 지키는 것은 셋이다: MEMORY.md 밖의 파일은 frontmatter 의 name · description 이 있어야
  *    하고(`memoryFileIssue`), 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고치며(드라이브 API 도 막는다), 크기의 상한이다.
  * ⚠ 쓰기는 모두 읽은 버전을 기준 버전으로 준다. 그 사이 사람이 드라이브 화면에서 고쳤으면 덮지 않는다.
@@ -102,7 +102,6 @@ export const memoryCreate = defineTool({
     input: Schema.Struct({ path: memoryPath, file_text: fileText }),
     access: "deployment",
     readOnly: false,
-    widens: async (input, caller, config) => widensAt(input.path, caller, config),
     run: async (input, caller, config) =>
     {
         const target = await fileTarget(input.path, caller, config);
@@ -131,7 +130,6 @@ export const memoryStrReplace = defineTool({
     input: Schema.Struct({ path: memoryPath, old_str: Schema.String.check(Schema.isMinLength(1)), new_str: Schema.String }),
     access: "deployment",
     readOnly: false,
-    widens: async (input, caller, config) => widensAt(input.path, caller, config),
     run: async (input, caller, config) =>
         rewrite(input.path, caller, config, (current) =>
         {
@@ -147,7 +145,6 @@ export const memoryInsert = defineTool({
     input: Schema.Struct({ path: memoryPath, insert_line: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), insert_text: Schema.String }),
     access: "deployment",
     readOnly: false,
-    widens: async (input, caller, config) => widensAt(input.path, caller, config),
     run: async (input, caller, config) =>
         rewrite(input.path, caller, config, (current) =>
         {
@@ -168,7 +165,6 @@ export const memoryDelete = defineTool({
     input: Schema.Struct({ path: memoryPath }),
     access: "deployment",
     readOnly: false,
-    widens: async (input, caller, config) => widensAt(input.path, caller, config),
     run: async (input, caller, config) =>
     {
         const resolved = resolveMemoryPath(await placesOf(caller, config), input.path);
@@ -204,7 +200,6 @@ export const memoryRename = defineTool({
     input: Schema.Struct({ old_path: memoryPath, new_path: memoryPath }),
     access: "deployment",
     readOnly: false,
-    widens: async (input, caller, config) => (await widensAt(input.new_path, caller, config)) ?? widensAt(input.old_path, caller, config),
     run: async (input, caller, config) =>
     {
         const [from, to] = await Promise.all([fileTarget(input.old_path, caller, config), fileTarget(input.new_path, caller, config)]);

@@ -64,33 +64,34 @@ test.describe("두 조직", () =>
         const stamp = Date.now();
         const request = page.request;
 
-        await page.goto("/sessions");
+        await page.goto("/projects");
         await switchOrg(page, NEIGHBORHOOD.name);
         await expectCurrentOrg(page, NEIGHBORHOOD.name);
 
         const team = await json<{ id: string }>(request.post("/api/teams", { data: { name: `이웃 팀 ${stamp}` } }));
         const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name: `이웃 비서 ${stamp}`, ...BLANK } }));
         const deployment = await json<{ id: string }>(request.post(`/api/agents/${agent.id}/instances`, { data: { name: `이웃 비서 ${stamp}` } }));
-        const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}`, instanceId: deployment.id } }));
+        const project = await json<{ id: string }>(request.post("/api/projects", { data: { name: `이웃 프로젝트 ${stamp}` } }));
+        const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}`, instanceId: deployment.id, projectId: project.id } }));
 
-        // 배포 없이 여는 세션은 없다(2026-11-08)
+        // 배포 없이 · 프로젝트 없이 여는 세션은 없다(2026-11-08 · 2026-11-17)
         expect((await request.post("/api/sessions", { data: { text: `배포 없는 세션 ${stamp}` } })).status()).toBe(400);
+        expect((await request.post("/api/sessions", { data: { text: `프로젝트 없는 세션 ${stamp}`, instanceId: deployment.id } })).status()).toBe(400);
         const appId = `org-app-${stamp}`;
 
         expect((await request.post("/api/apps", { data: { id: appId, name: `이웃의 앱 ${stamp}`, server: { url: `${SAMPLE_APP_URL}/mcp` }, permissions: [] } })).status()).toBe(201);
 
-        // 이웃 조직에서는 모두 보인다(사이드바의 「팀」은 맨 위 겹에 선다)
-        await page.goto("/sessions");
-        await expect(page.getByRole("list", { name: "팀", exact: true })).toContainText(`이웃 팀 ${stamp}`);
+        // 이웃 조직에서는 모두 보인다
+        await page.goto("/projects");
         expect(await ids(request, "/api/teams")).toContain(team.id);
         expect(await ids(request, "/api/apps")).toContain(appId);
 
         // Playground 로 바꾸면 이웃 조직의 것이 목록에서 빠지고 상세는 없는 것이다
         await switchOrg(page, PLAYGROUND.name);
 
-        await expect(page).toHaveURL(/\/sessions$/);
+        // ⚠ 조직을 바꾸면 「홈」으로 가고, 「홈」은 그 조직의 마지막 프로젝트(없으면 프로젝트 목록)다(2026-11-17)
+        await expect(page).toHaveURL(/\/projects(\/[0-9a-f-]{36})?$/);
         await expectCurrentOrg(page, PLAYGROUND.name);
-        await expect(page.getByRole("list", { name: "팀", exact: true })).not.toContainText(`이웃 팀 ${stamp}`);
         expect(await ids(request, "/api/teams")).not.toContain(team.id);
         expect((await request.get(`/api/teams/${team.id}`)).status()).toBe(404);
         expect((await request.get(`/api/channels/team/${team.id}`)).status()).toBe(404);
@@ -104,7 +105,7 @@ test.describe("두 조직", () =>
 
         await page.goto(`/teams/${team.id}`);
         await expect(page.getByText("팀이 없어요")).toBeVisible();
-        await page.goto("/sessions");
+        await page.goto("/projects");
 
         // 다시 이웃 조직으로 오면 그대로 있다
         await switchOrg(page, NEIGHBORHOOD.name);
@@ -126,7 +127,7 @@ test.describe("두 조직", () =>
         expect((await page.request.get(`/api/teams/${team.id}`)).status()).toBe(404);
         expect((await page.request.put("/api/me/org", { data: { tenantId: PLAYGROUND.id } })).status()).toBe(403);
 
-        await page.goto("/sessions");
+        await page.goto("/projects");
         await expectCurrentOrg(page, NEIGHBORHOOD.name);
         await openOrgMenu(page);
         await expect(page.getByRole("menuitem", { name: PLAYGROUND.name, exact: true })).toHaveCount(0);

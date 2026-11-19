@@ -126,10 +126,11 @@ describe("채널 읽기", () =>
         expect(data(await call("channel.read", {}, await as(cast.copy)))).toEqual({
             channels: [
                 { channel: channels.team, name: "마케팅", kind: "team", coordinator: "팀장", role: "member" },
-                { channel: channels.project, name: "가을 캠페인", kind: "project", coordinator: "팀장", role: "member" },
+                { channel: channels.project, name: "가을 캠페인", kind: "project", coordinator: "하모니", role: "member" },
             ],
         });
-        expect(data(await call("channel.read", {}, await as(cast.lead)))).toMatchObject({ channels: [{ role: "coordinator" }, { role: "coordinator" }] });
+        // ⚠ 프로젝트의 코디네이터는 하모니다(2026-11-17). 팀장은 팀 채널의 코디네이터이고 그 팀으로 연 프로젝트에서는 구성원이다
+        expect(data(await call("channel.read", {}, await as(cast.lead)))).toMatchObject({ channels: [{ role: "coordinator" }, { role: "member" }] });
         expect(data(await call("channel.read", {}, await as(cast.outsider)))).toEqual({ channels: [] });
     });
 
@@ -146,7 +147,7 @@ describe("채널 읽기", () =>
 
         expect(latest).toMatchObject({ channel: channels.project, name: "가을 캠페인", total: 4, from: 2, earlier: 0 });
         expect(latest.messages).toMatchObject([
-            { text: "셋째 말", author: "김지수", threads: [{ agent: "팀장" }] },
+            { text: "셋째 말", author: "김지수", threads: [{ agent: "하모니" }] },
             { text: "@조사 넷째 말", author: "김지수", threads: [{ agent: "조사" }] },
         ]);
         expect(earlier).toMatchObject({ from: 0, later: 2, messages: [{ text: "첫째 말" }, { text: "둘째 말" }] });

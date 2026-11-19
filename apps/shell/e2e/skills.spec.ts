@@ -33,7 +33,8 @@ const openSkillCreate = async (page: Page, app: string): Promise<void> =>
 {
     const made = (await (await page.request.post("/api/org-apps", { data: { name: app } })).json()) as { readonly id: string };
 
-    await page.goto("/sessions");
+    // ⚠ 「홈」(`/sessions`)은 마지막 프로젝트로 옮겨 가므로(2026-11-17) 옮겨 가지 않는 화면에서 시작한다
+    await page.goto("/inbox");
     await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "앱", exact: true }).click();
     await expect(page).toHaveURL(/\/apps$/);
     await page.goto(`/apps/${made.id}`);

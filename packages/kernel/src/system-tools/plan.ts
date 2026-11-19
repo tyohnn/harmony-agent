@@ -3,7 +3,7 @@ import { Schema } from "effect";
 
 import type { ChannelInfo } from "../channel-context";
 import type { KernelConfig } from "../config";
-import { channel, coordinated, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, preview, reach, reachable, WIDER_CHANNEL, widensChannel, widerThanAudience } from "./channel";
+import { channel, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, preview, reach, reachable, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
 import { loggedAs } from "../failure";
 
@@ -14,7 +14,7 @@ import { loggedAs } from "../failure";
  * - `plan.view`: 구성원이고 그 세션의 청중이 볼 수 있는 채널의 계획을 읽는다. 채널을 비우면 그런 채널 모두다. 묻지 않는다.
  * - `plan.update`: 그 채널의 코디네이터만 더하고 고치고 삭제한다. 맡은 이는 그 채널의 에이전트 구성원이고, 스레드를 짝지으면 그 스레드가 끝날 때 끝남이 된다.
  *
- * ⚠ 쓰기는 채널 도구와 같은 청중 규칙을 따른다(`widerThanAudience` · DM 에서 묻기 `widensChannel`).
+ * ⚠ 쓰기는 채널 도구와 같은 청중 규칙을 따른다(`widerThanAudience`).
  */
 const status = Schema.Literals(PLAN_STATUSES).annotate({ description: "pending(할 일) · in_progress(하는 중) · completed(끝남)" });
 
@@ -193,14 +193,6 @@ export const planUpdate = defineTool({
     input: PlanUpdate,
     access: "coordinator",
     readOnly: false,
-    widens: async (input, caller, config) =>
-    {
-        const info = await coordinated(input.channel, caller, config);
-
-        return info === undefined || !await widensChannel(info, caller, config)
-            ? undefined
-            : { widening: { place: "channel", name: info.name, message: changeSummary(input) }, refusal: WIDER_CHANNEL };
-    },
     run: async (input, caller, config) =>
     {
         const info = await reach(input.channel, caller, config);
