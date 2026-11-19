@@ -12,7 +12,7 @@
 --   trigger 의 값            manual · app (deployment_run_trigger_check). 코드의 짝은 packages/agents/src/deployment.ts 의 RUN_TRIGGERS 다
 --   source                  앱 실행에만, 앱 실행에는 늘 (deployment_run_source_check)
 --   event_id                앱 실행에만 (deployment_run_event_check)
---   scheduled_at            늘 비어 있다 (deployment_run_scheduled_check). 코드는 더 읽고 쓰지 않고, 칸과 색인 deployment_run_scheduled 를 지우는 일은 다음 마이그레이션이다
+--   scheduled_at            늘 비어 있다 (deployment_run_scheduled_check). 코드는 더 읽고 쓰지 않는다
 --
 -- ⚠ 두 번에 나누는 규칙(.claude/rules/database.md)과 어긋난다. 이 마이그레이션이 앱 배포보다 먼저 적용되는 사이에 직전 코드(main)가 앱의 재실행을
 --   'webhook' 으로 적으려다 검사에 걸린다. 다만 같은 PR 의 20261118002000 이 os.instance 의 이름을 이미 바꿔(사람이 받아들인 예외) 직전 코드는 그 사이에

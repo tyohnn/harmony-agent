@@ -184,7 +184,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
     });
 
-    it("배포된 에이전트의 실행은 수동 · 앱만 받는다: 스케줄러 · 웹훅 실행, 출처 없는 앱 실행, 출처나 이벤트 번호를 든 수동 실행, 예약 시각은 검사가 막는다", async () =>
+    it("배포된 에이전트의 실행은 수동 · 앱만 받는다: 스케줄러 · 웹훅 실행, 출처 없는 앱 실행, 출처나 이벤트 번호를 든 수동 실행은 검사가 막고, 예약 시각 칸은 없다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000f3";
@@ -196,10 +196,10 @@ describe.skipIf(url === undefined)("Postgres", () =>
         const hired = await store.hire(tenantId, { id: crypto.randomUUID(), agentId: agent.id, name: "실행", home: "/homes/run", memoryStoreId: memory.id, hiredAt: "2026-11-05T00:00:00.000Z" });
         const client = new pg.Client({ connectionString: url });
         const source = JSON.stringify({ type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" });
-        const insert = async (trigger: string, extra: { readonly source?: string; readonly eventId?: string; readonly scheduledAt?: string } = {}): Promise<string> =>
+        const insert = async (trigger: string, extra: { readonly source?: string; readonly eventId?: string } = {}): Promise<string> =>
             client.query(
-                "insert into os.deployment_run (id, tenant_id, deployment_id, trigger, source, event_id, scheduled_at, started_at) values ($1, $2, $3, $4, $5, $6, $7, now())",
-                [crypto.randomUUID(), tenantId, hired?.id, trigger, extra.source ?? null, extra.eventId ?? null, extra.scheduledAt ?? null],
+                "insert into os.deployment_run (id, tenant_id, deployment_id, trigger, source, event_id, started_at) values ($1, $2, $3, $4, $5, $6, now())",
+                [crypto.randomUUID(), tenantId, hired?.id, trigger, extra.source ?? null, extra.eventId ?? null],
             ).then(() => "ok", (error: unknown) => (error instanceof Error ? error.message : String(error)));
 
         await client.connect();
@@ -210,7 +210,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
             const refused: Array<string> = [];
 
             // ⚠ 클라이언트 하나에 질의를 겹쳐 보내지 않게 하나씩 넣는다
-            for (const [trigger, extra] of [["schedule", {}], ["webhook", {}], ["app", {}], ["manual", { source }], ["manual", { eventId: "msg_2" }], ["app", { source, scheduledAt: "2026-11-05T00:00:00.000Z" }]] as const)
+            for (const [trigger, extra] of [["schedule", {}], ["webhook", {}], ["app", {}], ["manual", { source }], ["manual", { eventId: "msg_2" }]] as const)
             {
                 refused.push(await insert(trigger, extra));
             }
@@ -221,8 +221,12 @@ describe.skipIf(url === undefined)("Postgres", () =>
                 expect.stringMatching(/deployment_run_source_check/),
                 expect.stringMatching(/deployment_run_source_check/),
                 expect.stringMatching(/deployment_run_event_check/),
-                expect.stringMatching(/deployment_run_scheduled_check/),
             ]);
+
+            // 예약 시각은 프로젝트의 스케줄러가 갖는다(20261118007000)
+            const columns = await client.query("select column_name from information_schema.columns where table_schema = 'os' and table_name = 'deployment_run' and column_name = 'scheduled_at'");
+
+            expect(columns.rowCount).toBe(0);
         }
         finally
         {
