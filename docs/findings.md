@@ -1347,5 +1347,6 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | 호스트 목록의 정책(`custom`)에서는 평문 http 가 어느 호스트로도 나가지 않는다(`example.com` 도 연결 거절). 같은 호스트의 https 는 200 이다. 이미지의 apt 목록은 `http://archive · security.ubuntu.com` 이라 `install --with-deps` 가 꾸러미를 찾지 못했다 | 실물 |
 | apt 목록을 https 로 바꾸면 `--with-deps` 가 56초에 끝나고 Chrome 158 이 깔린다. 열린 호스트는 npm · `storage.googleapis.com` · `googlechromelabs.github.io` · `edgedl.me.gvt1.com` · `archive · security.ubuntu.com` 뿐이었다. `*.amazonaws.com` 은 더 열지 않는다 | 실물 |
 | `os-agent` 의 데몬으로 `example.com` 을 열고 제목을 읽었고, 스트림은 9223 에서 `enabled` 다. 허용하지 않은 `github.com` 은 `net::ERR_NAME_NOT_RESOLVED` 로 1 을 낸다(Amazon Linux 때와 같다). 한국어 글꼴(Noto CJK)이 깔린다 | 실물 |
-| `ensureAgent` 가 `/vercel` 을 711 로 좁히면 `os-agent` 는 그 목록 · `.npmrc` 를 읽지 못하고 `seat` 에는 쓴다. `os-agent` 에 sudo 가 없으면 지나가고, `sudoers` 에 줄을 넣어 주면 `ensureAgent` 가 1 로 멈춘다 | 실물(보안 리뷰 뒤) |
+| `/vercel` 을 711 로 좁히고 그 안의 것(`sandbox` 밖)을 `go-rwx` 로 닫으면 `os-agent` 는 `/vercel/.config` · `.npm` 을 이름으로도 읽지 못하고 `seat` 에는 쓴다. 기본 사용자의 npm 은 그대로 된다 | 실물(보안 리뷰 뒤) |
+| root 로 `LC_ALL=C sudo -l -U os-agent` 는 규칙이 없으면 `User os-agent is not allowed to run sudo on …` 를, 명령 하나(`tee`)만 허락하면 그 규칙을, `sudo` 무리에 넣으면 `(ALL : ALL) ALL` 을 찍고 셋 다 0 으로 끝난다. 그래서 종료 코드가 아니라 「not allowed」 글을 본다. 앞서 쓴 `su … sudo -n true` 는 좁은 규칙을 놓쳤다 | 실물(보안 리뷰 뒤) |
 | 모델이 답하는 턴과 사람 쪽의 문지기 포트(9224)로 프레임을 받는 것은 이번에 재지 않았다 | 추측 |

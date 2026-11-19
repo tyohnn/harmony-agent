@@ -113,8 +113,12 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(script.indexOf(`-m 755 ${SANDBOX_ROOT}`)).toBeLessThan(script.indexOf(`-m 2770 ${SANDBOX_PATHS.seat}`));
         // ⚠ 기본 사용자의 HOME 은 에이전트가 지나가기만 한다. 기본 사용자가 남긴 설정 · 캐시를 읽지 못하게 한다
         expect(script).toContain(`chmod 711 ${SANDBOX_DEFAULT_HOME}`);
-        // ⚠ 이미지를 태그 없이 받으므로, 이미지가 바뀌어 에이전트 사용자가 sudo 를 얻으면 켜지 않는다
-        expect(script).toMatch(new RegExp(`su -s /bin/sh -c 'sudo -n true' ${SANDBOX_AGENT.name}.*exit 1`, "s"));
+        // 이름을 알아도 읽지 못하게 그 안의 것도 닫는다. 에이전트의 자리로 가는 `sandbox` 만 둔다
+        expect(script).toContain(`find ${SANDBOX_DEFAULT_HOME} -mindepth 1 -maxdepth 1 ! -name sandbox -exec chmod -R go-rwx {} +`);
+        // ⚠ 이미지를 태그 없이 받으므로, 이미지가 바뀌어 에이전트 사용자가 sudo 를 얻으면 켜지 않는다.
+        //    「허락 없음」을 확인해야만 지나간다. 좁은 규칙이 있거나 판정하지 못하면 멈춘다
+        expect(script).toContain(`LC_ALL=C sudo -l -U ${SANDBOX_AGENT.name}`);
+        expect(script).toMatch(/is not allowed to run sudo.*\|\| \{ echo [^}]*exit 1; \}/s);
         expect(script).toContain(`-uid ${SANDBOX_AGENT.uid}`);
         expect(script).not.toContain("sudoers");
     });
