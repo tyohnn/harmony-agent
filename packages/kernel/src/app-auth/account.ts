@@ -1,4 +1,4 @@
-import { profileToolOf, readProfile, type AppManifest, type CredentialHolder } from "@os-playground/apps";
+import { holderPerson, profileToolOf, readProfile, type AppManifest, type CredentialHolder } from "@os-playground/apps";
 
 import { appToolList, withClient } from "../apps";
 import { type KernelConfig } from "../config";
@@ -11,7 +11,8 @@ import { loggedAs } from "../failure";
  */
 export const connectedAccount = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<{ readonly id: string; readonly label: string } | undefined> =>
 {
-    const scoped: KernelConfig = { ...config, credentialHolder: holder };
+    const person = holderPerson(holder);
+    const scoped: KernelConfig = person === undefined ? config : { ...config, runner: { kind: "person", userId: person } };
     const listed = await appToolList(app, scoped);
     const tool = listed.ok ? profileToolOf(listed.value) : undefined;
 

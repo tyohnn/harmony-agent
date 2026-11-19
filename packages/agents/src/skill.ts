@@ -3,18 +3,20 @@ import { isOrgOwner, type Actor, type Roster } from "./team";
 import type { SkillReview } from "./skill-review";
 
 /**
- * 독립 스킬(2026-11-06, 사람의 결정). 앱에 속하지 않은 스킬이고, 버전이 쌓이는 조직의 객체다. 보관하지 않은 것은 배포된 에이전트의 세션이 모두 싣고 자리마다 끈다(`toggle.ts`, 2026-11-11).
+ * 조직의 스킬(2026-11-06, 사람의 결정). 버전이 쌓이는 조직의 객체이고, 2026-11-16 부터 조직 앱(`org-app.ts`) 하나에 든다. 보관하지 않은 것은 배포의 세션이 모두 싣고 자리마다 끈다(`toggle.ts`, 2026-11-11).
  *
  * ⚠ **버전은 사람이 승인해야 선다.** 사람이 올린 버전은 곧바로 승인한 버전이 되고, 에이전트는 새 버전을 제안만 한다(`proposed`). 승인한 버전 가운데
  *    가장 높은 번호가 지금 버전이다. 거절한 버전의 번호는 비어 있는 채로 남는다.
  * ⚠ **스킬은 폴더다**(2026-11-07, 사람의 결정). 루트에 `SKILL.md` 가 있고 스크립트 · 참고 파일이 함께 든다. 버전마다 파일 목록(`SkillFile`)이 DB 에
  *    서고 바이트는 바이트 저장소에 해시를 키로 둔다. `SKILL.md` 의 글은 버전의 `content` 에도 두고 frontmatter 의 `name` 은 스킬의 이름과 같아야 한다.
- * ⚠ 세션이 호출하는 이름은 `<이름>` 이다. 앱의 스킬은 `<앱 번호>:<이름>` 이라 겹치지 않는다.
+ * ⚠ 세션이 호출하는 이름은 다른 앱의 스킬처럼 `<앱 번호>:<이름>` 이다. 이름은 지금처럼 조직 안에서 하나다(호출 기록과 이름 찾기가 그대로 선다).
  */
 export interface OrgSkill
 {
     readonly id: string;
     readonly tenantId: string;
+    /** 이 스킬이 든 조직 앱의 번호(2026-11-16). 세션이 호출하는 이름은 `<앱 번호>:<이름>` 이다 */
+    readonly appId: string;
     /** 조직 안에서 유일한 이름. 소문자 · 숫자 · 하이픈 */
     readonly name: string;
     /** 만든 사람 */
@@ -23,7 +25,7 @@ export interface OrgSkill
     readonly archived: boolean;
 }
 
-export type NewOrgSkill = Pick<OrgSkill, "id" | "name" | "createdBy" | "createdAt">;
+export type NewOrgSkill = Pick<OrgSkill, "id" | "appId" | "name" | "createdBy" | "createdAt">;
 
 export type VersionStatus = "approved" | "proposed" | "rejected";
 

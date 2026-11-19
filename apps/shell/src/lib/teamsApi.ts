@@ -52,6 +52,8 @@ export const Staffing = Schema.Struct({
     invitees: Schema.Array(NamedActor),
     members: Schema.Array(NamedActor),
     candidates: Schema.Array(NamedActor),
+    /** 코디네이터를 바꿀 수 있는가. 프로젝트를 만든 사람만 바꾼다(2026-11-18) */
+    editable: Schema.Boolean,
 });
 
 export type Staffing = typeof Staffing.Type;

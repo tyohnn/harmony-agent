@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { ledTeam, openTeamDetails } from "./helpers";
 
@@ -10,7 +10,8 @@ import { ledTeam, openTeamDetails } from "./helpers";
  * 켜기(2026-11-11). 독립 스킬을 만들면 붙이지 않아도 팀 채널의 「커넥터와 스킬」에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다. 세션이 싣는 것은
  * 커널 시험(`seat-load.test.ts` · `toggles.test.ts`)이 잰다.
  * 스킬 폴더(2026-11-07). 폴더를 선택해 스킬을 만들고, 버전의 파일 나무 · 미리보기 · 앞 버전과 견준 바뀜을 본다.
- * 스킬 메뉴(2026-11-08). 조직의 스킬은 앱 메뉴 밖의 제 루트 메뉴에 서고 옛 주소는 그리로 간다. 앱에 든 스킬을 어느 버전에서 읽는지는 커널 시험이 잰다.
+ * 스킬은 조직 앱에 든다(2026-11-16). 조직 앱은 창구로 만들고(사람의 화면에서는 2026-11-18 에 걷었다) 그 상세의 「스킬 추가」로 스킬을 더한다. 앱에 든 스킬을 어느 버전에서 읽는지는 커널 시험이 잰다.
+ * 스킬은 그 앱의 「파일」 탭에서 고친다(2026-11-17). 만들면 그 스킬의 `SKILL.md` 를 연 주소로 가고, 미리보기 밑에 버전(업로드 · 승인 · 버전마다의 파일)이 선다.
  * 버전의 점검(2026-11-07). e2e 의 커널은 녹화를 재생해 리뷰어가 실행되지 않는다. 점검 결과는 창구의 답에 얹어 화면이 그리는 것만 잰다(리뷰어는 커널 시험이 잰다).
  */
 const skillFolder = (name: string, script: string): string =>
@@ -25,23 +26,34 @@ const skillFolder = (name: string, script: string): string =>
     return root;
 };
 
+/**
+ * 조직 앱을 만들고(창구, 2026-11-18 에 「앱 만들기」 창은 걷었다) 루트 메뉴 「앱」을 지나 그 페이지의 「스킬 추가」 › 「스킬 만들기」 창을 연다
+ */
+const openSkillCreate = async (page: Page, app: string): Promise<void> =>
+{
+    const made = (await (await page.request.post("/api/org-apps", { data: { name: app } })).json()) as { readonly id: string };
+
+    // ⚠ 「홈」(`/sessions`)은 마지막 프로젝트로 옮겨 가므로(2026-11-17) 옮겨 가지 않는 화면에서 시작한다
+    await page.goto("/inbox");
+    await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "앱", exact: true }).click();
+    await expect(page).toHaveURL(/\/apps$/);
+    await page.goto(`/apps/${made.id}`);
+    await expect(page.getByRole("heading", { name: app })).toBeVisible();
+    await page.getByRole("button", { name: "스킬 추가" }).click();
+    await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
+};
+
 test.describe("스킬", () =>
 {
-    test("스킬을 만들면 팀 정보 창의 「설정」 탭에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다", async ({ page, request }) =>
+    test("앱을 만들어 스킬을 더하면 그 앱의 「파일」 탭에 열리고 개요에 서며, 팀 정보 창의 「설정」 탭에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `e2e-skill-${stamp}`;
         const { teamId } = await ledTeam(request, `켜기 팀 ${stamp}`);
 
-        // 조직의 스킬은 루트 메뉴 「사용자 지정」 › 위쪽 탭 「스킬」이다(메뉴의 턴은 `paths.test.ts` 가 잰다)
-        // ⚠ 「홈」(`/sessions`)은 마지막 프로젝트로 옮겨 가므로(2026-11-17) 옮겨 가지 않는 화면에서 시작한다
-        await page.goto("/inbox");
-        await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "사용자 지정", exact: true }).click();
-        await page.getByRole("navigation", { name: "사용자 지정" }).getByRole("link", { name: "스킬", exact: true }).click();
-        await expect(page).toHaveURL(/\/customize\/skills$/);
-        await page.getByRole("button", { name: "추가" }).click();
-        await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
-        await page.getByLabel("이름").fill(name);
+        // 조직의 스킬은 조직 앱에 든다(메뉴의 턴은 `paths.test.ts` 가 잰다)
+        await openSkillCreate(page, `e2e 앱 ${stamp}`);
+        await page.getByLabel("이름", { exact: true }).fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
         await page.getByRole("button", { name: "새 파일", exact: true }).click();
         // 단추를 누르면 이름 칸이 바로 초점을 받아 키보드 입력이 들어간다(대화 상자가 초점을 되돌리지 못한다)
@@ -51,21 +63,25 @@ test.describe("스킬", () =>
         await expect(page.getByRole("navigation", { name: "만들 파일" })).toBeVisible();
         await page.getByLabel("notes.md 내용").fill("참고 글");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
-        await expect(page.getByRole("heading", { name })).toBeVisible();
-        await page.getByRole("tab", { name: "내용" }).click();
+        await expect(page).toHaveURL(new RegExp(`/apps/[a-z0-9-]+/files/skills/${name}/SKILL\\.md$`));
+        await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
         await expect(page.getByRole("navigation", { name: "v1 파일" }).getByRole("button", { name: /notes\.md/ })).toBeVisible();
-        await page.getByRole("tab", { name: "버전" }).click();
         await expect(page.getByText("지금 버전", { exact: true })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skill.png") });
 
-        await page.goto("/customize/skills");
-        await expect(page.getByRole("list", { name: "직접 만든 스킬", exact: true }).getByText(name)).toBeVisible();
+        // 「개요」 탭으로 돌아가면 스킬 목록에 선다. 탭을 옮겨도 머리는 그대로다
+        await page.getByRole("tab", { name: "개요" }).click();
+        await expect(page.getByRole("list", { name: "앱의 스킬", exact: true }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
-        // 「탐색」 보기: 게시된 앱에 든 스킬이 묶음마다 카드로 서고(없으면 빈 화면), 내가 만든 스킬 목록은 서지 않는다
-        await page.goto("/customize/skills?view=store");
-        await expect(page.getByRole("group", { name: "보기" }).getByRole("radio", { name: "탐색" }).or(page.getByRole("button", { name: "탐색" }))).toBeVisible();
-        await expect(page.getByRole("list", { name: "직접 만든 스킬", exact: true })).toHaveCount(0);
+        // 「앱」의 내 항목에 조직 앱이 스토어 앱처럼 「스킬 · 우리 조직」으로 선다
+        await page.goto("/apps/mine");
+        await expect(page.getByRole("region", { name: "설치한 앱" }).getByText(`e2e 앱 ${stamp}`)).toBeVisible();
+
+        // 「앱」 스토어의 스킬 갈래에는 게시된 앱에 든 스킬이 묶음마다 카드로 서고(없으면 빈 화면), 설치한 목록은 서지 않는다
+        await page.goto("/apps?view=store&kind=skills");
+        await expect(page.getByRole("navigation", { name: "앱 분류" }).getByRole("link", { name: "스킬", exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(page.getByRole("region", { name: "설치한 앱", exact: true })).toHaveCount(0);
 
         // 팀 정보 창의 「설정」 탭: 붙이지 않아도 켜진 채로 선다. 끄면 다시 열어도 꺼져 있다
         const toggleOf = () => page.locator('[data-slot="channel-toggles"]').getByRole("switch", { name });
@@ -84,10 +100,8 @@ test.describe("스킬", () =>
     {
         const name = `e2e-folder-${Date.now()}`;
 
-        await page.goto("/customize/skills");
-        await page.getByRole("button", { name: "추가" }).click();
-        await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
-        await page.getByLabel("이름").fill(name);
+        await openSkillCreate(page, `e2e 폴더 앱 ${Date.now()}`);
+        await page.getByLabel("이름", { exact: true }).fill(name);
         // 나무에서 폴더 → 그 안의 파일을 만든다(VS Code 처럼). 선택한 폴더 안에 새 파일이 생긴다
         await page.getByRole("button", { name: "새 폴더", exact: true }).click();
         await page.getByLabel("새 폴더 이름").fill("scripts");
@@ -97,16 +111,13 @@ test.describe("스킬", () =>
         await page.getByLabel("새 파일 이름").press("Enter");
         await page.getByLabel("scripts/run.sh 내용").fill("echo 첫 버전");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
-        await expect(page.getByRole("heading", { name })).toBeVisible();
-
-        await page.getByRole("tab", { name: "내용" }).click();
+        await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
 
         const first = page.getByRole("navigation", { name: "v1 파일" });
 
         await first.getByRole("button", { name: /run\.sh/ }).click();
         await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 첫 버전");
 
-        await page.getByRole("tab", { name: "버전" }).click();
         await page.getByLabel("새 버전 폴더").setInputFiles(skillFolder(name, "echo 둘째 버전"));
         await page.getByRole("button", { name: "버전 업로드" }).click();
 

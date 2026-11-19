@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn } from "./contract-fixtures";
 import type { NewProjectTrigger } from "./project-trigger";
 import type { Store } from "./store";
 
@@ -16,7 +16,7 @@ const at = (minute: number): string => `2026-11-18T01:${String(minute).padStart(
 /** 조직에 프로젝트 하나와 거기에 더한 에이전트 하나를 세운다 */
 const seated = async (store: Store, tenantId: string): Promise<{ readonly projectId: string; readonly instanceId: string }> =>
 {
-    const project = await store.createProject(tenantId, { id: id(), name: "출시", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, tenantId) });
+    const project = await store.createProject(tenantId, { createdBy: await makerIn(store, tenantId), id: id(), name: "출시", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, tenantId) });
     const agent = await coordinatorIn(store, tenantId, "정리");
 
     await store.inviteToProject(tenantId, project?.id ?? "", agent, at(0));

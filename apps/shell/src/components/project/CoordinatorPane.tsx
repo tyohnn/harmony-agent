@@ -9,6 +9,7 @@ import { fold, isBusy, type TurnOptions } from "@os-playground/session";
 import { postToChannelAction } from "@/app/(app)/_lib/channelActions";
 import { interruptAction, removeQueuedAction, sendQueuedNowAction } from "@/app/(app)/_lib/sessionActions";
 import { StageDock, StagePane } from "@/components/apps/StageParts";
+import { ViewOnlyNote } from "@/components/channel/ViewOnlyNote";
 import { Composer } from "@/components/composer/Composer";
 import { storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { Transcript } from "@/components/transcript/Transcript";
@@ -26,6 +27,7 @@ import { useAnswers } from "./useAnswers";
  *    그 세션의 번호를 받는다(`router.refresh()`). 그 뒤의 대화는 이벤트(SSE)가 그린다.
  * ⚠ 첨부는 아직 채널로 보내지 못한다. 첨부가 있으면 보내지 않고 알린다. `@` 멘션도 아직 이 입력칸에서 찾지 않는다.
  * ⚠ 팀원의 세션은 오른쪽 「세션」 탭에 선다. 코디네이터가 `thread.open` 으로 연 세션도 같다.
+ * ⚠ 다른 사람이 만든 프로젝트는 보기만 한다(2026-11-18, `viewOnly`). 입력칸 대신 「보기만 할 수 있어요」가 서고 승인 카드에 단추가 없다.
  */
 interface PaneProps
 {
@@ -33,6 +35,13 @@ interface PaneProps
     readonly coordinator: string | undefined;
     readonly header: ReactNode;
     readonly intro: ReactNode;
+    /** 다른 사람이 만든 프로젝트라 보기만 한다. 서버도 같은 규칙으로 막는다 */
+    readonly viewOnly: boolean;
+}
+
+function ViewOnlyDock()
+{
+    return <StageDock className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3"><ViewOnlyNote /></StageDock>;
 }
 
 function Dock({ projectId, coordinator, busy, sessionId, excerpts, onExcerptsChange, onSent }: {
@@ -114,6 +123,7 @@ export function CoordinatorSession({ sessionId, ...props }: PaneProps & { readon
                             <Transcript
                                 view={view}
                                 {...(viewer === undefined ? {} : { viewer })}
+                                viewOnly={props.viewOnly}
                                 actions={{
                                     answer: answers.answer,
                                     answerQuestion: answers.answerQuestion,
@@ -129,7 +139,7 @@ export function CoordinatorSession({ sessionId, ...props }: PaneProps & { readon
                         )}
             </StagePane>
             {answers.failure === null ? null : <p role="alert" className="mx-auto w-full max-w-3xl px-4 text-[length:var(--ui-text-xs)] text-destructive">{answers.failure}</p>}
-            <Dock projectId={props.projectId} coordinator={props.coordinator} busy={isBusy(view)} sessionId={sessionId} excerpts={excerpts} onExcerptsChange={setExcerpts} onSent={() => undefined} />
+            {props.viewOnly ? <ViewOnlyDock /> : <Dock projectId={props.projectId} coordinator={props.coordinator} busy={isBusy(view)} sessionId={sessionId} excerpts={excerpts} onExcerptsChange={setExcerpts} onSent={() => undefined} />}
         </div>
     );
 }
@@ -146,7 +156,7 @@ export function CoordinatorIdle(props: PaneProps)
             <StagePane>
                 <div className="flex-1">{props.intro}</div>
             </StagePane>
-            <Dock projectId={props.projectId} coordinator={props.coordinator} busy={false} sessionId={undefined} excerpts={excerpts} onExcerptsChange={setExcerpts} onSent={() => startTransition(() => router.refresh())} />
+            {props.viewOnly ? <ViewOnlyDock /> : <Dock projectId={props.projectId} coordinator={props.coordinator} busy={false} sessionId={undefined} excerpts={excerpts} onExcerptsChange={setExcerpts} onSent={() => startTransition(() => router.refresh())} />}
         </div>
     );
 }

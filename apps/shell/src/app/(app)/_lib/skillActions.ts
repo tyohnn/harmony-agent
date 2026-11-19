@@ -25,7 +25,7 @@ import { readRoute } from "./route";
  *    다른 화면으로 옮겨 가는 것(만들기 · 스토어의 추가, 상세에서의 보관)은 성공하면 다시 그리지 않고 화면이 `router.push` 한다.
  * ⚠ 글 하나(JSON)만 액션으로 보낸다. 폴더(multipart)는 바이트 몸이 액션의 몸 한도를 넘을 수 있어 브라우저가 창구를 그대로 호출한다(`lib/skillsApi.ts`).
  */
-const Added = Schema.Struct({ skillId: Schema.String });
+const Added = Schema.Struct({ skillId: Schema.String, appId: Schema.String });
 const Made = Schema.Struct({ id: Schema.String, status: Schema.String });
 
 /** 스킬을 보관한다. `leaving` 이면 성공한 뒤 화면이 목록으로 옮겨 가므로 다시 그리지 않는다 */
@@ -92,9 +92,9 @@ export async function withdrawListingAction(id: string): Promise<Sent<unknown>>
 }
 
 /** 글(`SKILL.md`) 하나로 스킬을 만든다. 만든 뒤 화면이 그 스킬로 옮겨 간다 */
-export async function createSkillAction(name: string, content: string): Promise<Sent<SkillRow>>
+export async function createSkillAction(name: string, content: string, appId?: string): Promise<Sent<SkillRow>>
 {
-    return readRoute(SkillRow, skillsPost, paths.skillsApi(), { method: "POST", params: {}, body: { name, content } });
+    return readRoute(SkillRow, skillsPost, paths.skillsApi(), { method: "POST", params: {}, body: appId === undefined ? { name, content } : { name, content, appId } });
 }
 
 /** 스토어의 독립 스킬을 이 조직의 스킬로 복사한다. 성공하면 화면이 그 스킬로 옮겨 간다 */

@@ -1,4 +1,4 @@
-import { connectorKey, type Connector, type ConnectorAuth, type ConnectorScan, type ConnectorStatus, type Publisher, type UrlVariable } from "@os-playground/apps";
+import { connectorKey, readConnectorAuth, type Connector, type ConnectorScan, type ConnectorStatus, type Publisher, type UrlVariable } from "@os-playground/apps";
 import type { MarketplaceStore } from "@os-playground/agents";
 
 import { postgresAppEvals } from "./postgres-app-evals";
@@ -33,7 +33,8 @@ interface ConnectorRow
     variables: ReadonlyArray<UrlVariable> | null;
     owner_kind: "platform" | "publisher";
     owner_publisher_id: string | null;
-    auth: ConnectorAuth;
+    /** 2026-11-18 전의 줄은 API 키 인증을 들 수 있어 읽을 때 `readConnectorAuth` 로 지금 모양으로 옮긴다 */
+    auth: unknown;
     category: string | null;
     docs_url: string | null;
     logo: string | null;
@@ -70,7 +71,7 @@ const toConnector = (row: ConnectorRow): Connector => ({
     url: row.url,
     ...(row.variables === null ? {} : { variables: row.variables }),
     owner: row.owner_kind === "platform" ? { kind: "platform" } : { kind: "publisher", publisherId: row.owner_publisher_id ?? "" },
-    auth: row.auth,
+    auth: readConnectorAuth(row.auth),
     ...(row.category === null ? {} : { category: row.category }),
     ...(row.docs_url === null ? {} : { docsUrl: row.docs_url }),
     ...(row.logo === null ? {} : { logo: row.logo }),

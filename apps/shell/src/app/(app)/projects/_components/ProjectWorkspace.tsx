@@ -47,6 +47,7 @@ import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
  *
  * ⚠ 「세션」 탭은 채널 본문의 스레드를 상태별로 묶는다(`projectSessionGroups`). 줄을 누르면 오른쪽 칸이 그 세션의 대화가 되고 주소에 `?session=` 이 선다.
  *   열고 닫힘은 화면의 상태가 정하고, 주소는 서버를 다시 부르지 않고 따라 바꾼다(`useUrlParams` 의 `load: false`).
+ * ⚠ 프로젝트는 만든 사람만 다룬다(2026-11-18). 다른 조직원(`feed.member` 가 거짓)은 가운데와 오른쪽 세션 모두 보기만 한다(`viewOnly`).
  * ⚠ 바뀌었다는 신호는 채널 화면과 같은 길(`useChannelLive`)이다. 스레드가 서거나 상태가 바뀌면 서버가 다시 그려 묶음이 따라온다.
  */
 function Header({ id, feed, header, tab, waiting, total, agentCount, onTab }: {
@@ -145,6 +146,8 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     }
 
     const feed = view.feed.value;
+    // ⚠ 프로젝트 채널의 `member` 는 만든 사람에게만 참이다(커널의 `channelStanding`)
+    const viewOnly = !feed.member;
     const groups = projectSessionGroups(feed.posts);
     const all = [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done];
     const total = all.length;
@@ -158,12 +161,12 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     const agents = staffing === undefined ? { coordinator: undefined, members: [], addable: [] } : projectAgents(staffing, choices);
     const sessionsPanel: PanelSpec = shown === undefined
         ? { key: "sessions", title: "세션", body: <ProjectSessionsPanel groups={groups} onOpen={open} /> }
-        : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={shown.threadId} done={shown.state === "done"} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} /> };
+        : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={shown.threadId} done={shown.state === "done"} viewOnly={viewOnly} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} /> };
     const panels: Record<ProjectTab, PanelSpec> = {
         sessions: sessionsPanel,
         agents: { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> },
         drive: { key: "drive", title: "드라이브", tools: <ProjectDriveLink projectId={id} />, body: <ProjectDrivePanel projectId={id} view={view} /> },
-        apps: { key: "apps", title: "앱", body: <ProjectAppsPanel projectId={id} values={tabs.apps} /> },
+        apps: { key: "apps", title: "앱", body: <ProjectAppsPanel projectId={id} values={tabs.apps} viewOnly={viewOnly} /> },
         settings: { key: "settings", title: "설정", body: <ProjectSettingsPanel projectId={id} values={tabs.settings} /> },
     };
     /** 탭을 바꾸거나 닫는다. 서버가 읽을 탭이면 주소를 옮겨 그 값을 읽고, 아니면 주소에서 걷기만 한다 */
@@ -190,8 +193,8 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     const coordinator = feed.coordinator?.name;
     const channelSession = feed.channelSession?.sessionId;
     const pane = channelSession === undefined
-        ? <CoordinatorIdle projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} />
-        : <CoordinatorSession key={channelSession} sessionId={channelSession} projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} />;
+        ? <CoordinatorIdle projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} />
+        : <CoordinatorSession key={channelSession} sessionId={channelSession} projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} />;
 
     return (
         <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>

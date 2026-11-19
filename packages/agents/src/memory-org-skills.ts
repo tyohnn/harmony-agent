@@ -1,3 +1,5 @@
+import type { AppInstallation } from "@os-playground/apps";
+
 import { inTenant, ofTenant, type LedgerState } from "./ledger";
 import { statusOfNew, type OrgSkill, type SkillVersion } from "./skill";
 import type { OrgSkillStore } from "./store-org-skills";
@@ -11,13 +13,109 @@ export const memoryOrgSkills = (state: LedgerState, save: () => void): OrgSkillS
 {
     const skillOf = (tenantId: string, id: string): OrgSkill | undefined => ofTenant(state.orgSkills, tenantId, id);
 
+    /** 설치 표의 키(`memory-app-installations.ts` 와 같은 꼴) */
+    const installKey = (tenantId: string, appId: string): string => `${tenantId}/${appId}`;
+
+    /** 그 조직의 조직 앱. 조직 앱이 아니면 없는 것이다 */
+    const orgAppOf = (tenantId: string, appId: string): AppInstallation | undefined =>
+    {
+        const found = state.appInstallations[installKey(tenantId, appId)];
+
+        return found?.source?.kind === "org" ? found : undefined;
+    };
+
     // ⚠ 폴더를 받기 전(2026-11-07)에 적은 버전에는 `files` 가 없다. 빈 목록으로 읽는다
     const versionsOf = (skillId: string): Array<SkillVersion> => (state.skillVersions[skillId] ?? []).map((row) => ({ ...row, files: row.files ?? [] }));
 
     return {
+        createOrgApp: async (tenantId, app) =>
+        {
+            if (!inTenant(state, tenantId, { type: "user", userId: app.createdBy }))
+            {
+                return undefined;
+            }
+
+            if (state.appInstallations[installKey(tenantId, app.id)] !== undefined)
+            {
+                return "id-taken";
+            }
+
+            const record: AppInstallation = {
+                tenantId,
+                manifest: { id: app.id, name: app.name, permissions: [] },
+                source: { kind: "org", createdBy: app.createdBy },
+                installedAt: app.createdAt,
+                updatedAt: app.createdAt,
+            };
+
+            state.appInstallations[installKey(tenantId, app.id)] = record;
+            save();
+
+            return structuredClone(record);
+        },
+        archiveOrgApp: async (tenantId, appId) =>
+        {
+            const found = orgAppOf(tenantId, appId);
+
+            if (found?.source?.kind !== "org")
+            {
+                return undefined;
+            }
+
+            if (found.source.archived !== true)
+            {
+                state.appInstallations[installKey(tenantId, appId)] = { ...found, source: { ...found.source, archived: true } };
+
+                for (const skill of Object.values(state.orgSkills))
+                {
+                    if (skill.tenantId === tenantId && skill.appId === appId && !skill.archived)
+                    {
+                        state.orgSkills[skill.id] = { ...skill, archived: true };
+                    }
+                }
+
+                save();
+            }
+
+            return structuredClone(state.appInstallations[installKey(tenantId, appId)]);
+        },
+        getOrgApp: async (tenantId, appId) =>
+        {
+            const found = orgAppOf(tenantId, appId);
+
+            return found === undefined ? undefined : structuredClone(found);
+        },
+        listOrgApps: async (tenantId) =>
+            Object.values(state.appInstallations)
+                .filter((row) => row.tenantId === tenantId && row.source?.kind === "org")
+                .sort((left, right) => byteOrder(left.installedAt, right.installedAt) || byteOrder(left.manifest.id, right.manifest.id))
+                .map((row) => structuredClone(row)),
+        attachOrgAppServer: async (tenantId, appId, server) =>
+        {
+            const found = orgAppOf(tenantId, appId);
+
+            if (found?.source?.kind !== "org" || found.source.archived === true)
+            {
+                return undefined;
+            }
+
+            const record: AppInstallation = {
+                ...found,
+                manifest: { ...structuredClone(server.manifest), id: found.manifest.id, name: found.manifest.name },
+                source: { kind: "org", createdBy: found.source.createdBy, connectorId: server.connectorId, ...(server.values === undefined ? {} : { values: { ...server.values } }) },
+                updatedAt: server.now,
+            };
+
+            state.appInstallations[installKey(tenantId, appId)] = record;
+            save();
+
+            return structuredClone(record);
+        },
         createSkill: async (tenantId, skill) =>
         {
-            if (!inTenant(state, tenantId, { type: "user", userId: skill.createdBy }))
+            const app = orgAppOf(tenantId, skill.appId);
+
+            if (!inTenant(state, tenantId, { type: "user", userId: skill.createdBy }) || app?.source?.kind !== "org" || app.source.archived === true)
             {
                 return undefined;
             }
@@ -27,7 +125,7 @@ export const memoryOrgSkills = (state: LedgerState, save: () => void): OrgSkillS
                 return "name-taken";
             }
 
-            const record: OrgSkill = { id: skill.id, tenantId, name: skill.name, createdBy: skill.createdBy, createdAt: skill.createdAt, archived: false };
+            const record: OrgSkill = { id: skill.id, tenantId, appId: skill.appId, name: skill.name, createdBy: skill.createdBy, createdAt: skill.createdAt, archived: false };
 
             state.orgSkills[record.id] = record;
             state.skillVersions[record.id] = [];

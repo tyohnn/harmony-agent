@@ -26,8 +26,9 @@ import { readRoute } from "../../_lib/route";
  * 프로젝트 화면 오른쪽의 서버 탭(`?tab=`)이 그리는 값(2026-11-18, `lib/projectTabs.ts`). 연 탭의 값만 읽는다(`.claude/rules/data-fetching.md`).
  *
  * - 설정(`?tab=settings`): 목적 · 규칙 · 프로젝트의 트리거.
- * - 앱(`?tab=apps`): 에이전트마다 에이전트 정의에 적힌 앱과 연결 상태(`projectApps`), 이 프로젝트의 연결 목록과 커넥터 · 스킬 켜기.
- *   걷은 「연결」 창의 자리이고, 「연결하기」가 인가 서버에 다녀와 돌아오는 주소다.
+ * - 앱(`?tab=apps`): 에이전트마다 에이전트 정의에 적힌 앱과 연결 상태(`projectApps`), 커넥터 · 스킬 켜기. 걷은 「연결」 창의 자리다.
+ *   앱과 연결은 사람마다라(2026-11-18) 보는 사람이 추가한 앱 · 그 사람의 연결로 상태를 짓는다. 프로젝트의 턴은 만든 사람의 것으로 돌아, 화면은
+ *   만든 사람에게만 상태를 보인다(`ProjectAppsPanel` 의 `viewOnly`). 연결은 앱 상세에서 맺는다.
  *
  * ⚠ 읽지 못한 값은 `undefined` 이고 탭은 그 칸을 세우지 않는다. 탭이 닫혀 있으면 아무것도 읽지 않는다.
  * ⚠ 에이전트 정의는 에이전트 정의마다 하나씩 함께 읽는다(`Promise.all`). 프로젝트의 에이전트는 몇 안 되고, 정의와 버전을 한 번에 주는 창구가 따로 없다.
@@ -45,8 +46,6 @@ export interface ProjectAppsValues
     readonly agents: ReadonlyArray<ProjectAgentApps>;
     /** 이 프로젝트의 커넥터 · 스킬 켜기 */
     readonly toggles: ChannelToggles | undefined;
-    /** 이 프로젝트의 턴이 쓰는 연결 */
-    readonly listed: Sent<ConnectionListing>;
 }
 
 export interface ProjectTabValues
@@ -89,7 +88,7 @@ const loadApps = async (id: string, context: ProjectContext): Promise<ProjectApp
         context.choices,
         readRoute(Schema.Array(InstalledApp), appsGet, paths.appsApi(), { params: {} }),
         readRoute(ChannelToggles, togglesGet, paths.channelTogglesApi("project", id), { params: { kind: "project", id } }),
-        readRoute(ConnectionListing, connectionsGet, paths.connectionsApi(`project:${id}`), { params: {} }),
+        readRoute(ConnectionListing, connectionsGet, paths.connectionsApi(), { params: {} }),
     ]);
     const agents = staffing === undefined ? { coordinator: undefined, members: [] } : projectAgents(staffing, choices);
     const rows = [...(agents.coordinator === undefined ? [] : [{ ...agents.coordinator, lead: true }]), ...agents.members.map((member) => ({ ...member, lead: false }))]
@@ -106,7 +105,6 @@ const loadApps = async (id: string, context: ProjectContext): Promise<ProjectApp
             connections: valueOf(listed)?.rows ?? [],
         }),
         toggles: valueOf(toggles),
-        listed,
     };
 };
 
