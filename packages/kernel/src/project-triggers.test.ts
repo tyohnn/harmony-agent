@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig, type AgentConfig, type TriggerTemplate } from "@os-playground/agents";
+import { unattendedTurn } from "@os-playground/session";
 
 import { channelFeed } from "./channels";
 import { ensureTenant, systemKernel, type KernelConfig } from "./config";
@@ -131,6 +132,26 @@ describe("프로젝트의 트리거", () =>
         expect(post).toMatchObject({ text: PR, author: { type: "instance", name: "웹훅 리뷰" } });
         expect(post?.threads).toEqual([expect.objectContaining({ sessionId: ran?.sessionId, instanceId, name: "웹훅 리뷰" })]);
         expect(post?.threads[0]?.lines).toBeUndefined();
+    });
+
+    it("트리거가 연 턴은 사람이 없는 턴이다: 그 말에 줄의 번호를 적고 보낸 이를 싣지 않는다", async () =>
+    {
+        const { instanceId } = await deployed("사람 없는 리뷰", [{ kind: "webhook", message: PR }]);
+
+        await inviteToProject(projectId, { type: "instance", instanceId }, config, HIRED);
+
+        const [row] = await rowsOf(instanceId);
+        const result = await receiveProjectHook(row?.id ?? "", await signed(row?.id ?? "", "msg_unattended", "{}"), system, NOW);
+        const sessionId = result.kind === "ran" ? result.sessionId : "";
+
+        await whenIdle(sessionId);
+
+        const said = (await config.store.readEvents(sessionId)).flatMap((line) => (line.kind === "event" && line.event.kind === "user.said" ? [line.event] : []));
+
+        expect(said).toHaveLength(1);
+        expect(said[0]).toMatchObject({ text: PR, trigger: { id: row?.id } });
+        expect(said[0]).not.toHaveProperty("by");
+        expect(said.map(unattendedTurn)).toEqual([true]);
     });
 
     it("꺼 둔 줄의 웹훅은 409 다. 실행 한 줄을 먼저 잡아 같은 번호는 한 번만 실행한다", async () =>

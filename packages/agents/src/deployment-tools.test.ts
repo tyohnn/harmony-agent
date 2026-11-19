@@ -104,6 +104,23 @@ describe("실행할 때 싣는 목록", () =>
         expect(gates).toEqual({ allowed: ["mcp__linear__list_issues"], disallowed: ["mcp__linear__create_issue"], ask: [] });
     });
 
+    it("사람이 없는 턴에서는 늘 묻기로 정한 기본 제공 도구 · 앱 통째 · 앱 도구가 허용 목록에 서고 묻는 목록은 빈다", () =>
+    {
+        const permissions = withAppToolChoice(withAppDefault(withBuiltinChoice(NONE, "bash", "always_ask"), "linear", "always_ask"), "sentry", "create_issue", "always_ask");
+        const apps = [{ id: "linear", tools: [] }, { id: "sentry", tools: ["create_issue"] }];
+
+        expect(deploymentToolGates(blankConfig("가"), permissions, apps, "unattended")).toEqual({ allowed: ["Bash", "mcp__linear", "mcp__sentry__create_issue"], disallowed: [], ask: [] });
+        expect(deploymentToolGates(blankConfig("가"), permissions, apps).ask).toEqual(["Bash", "mcp__linear__", "mcp__sentry__create_issue"]);
+    });
+
+    it("사람이 없는 턴에서도 끄기는 막고 자동은 어디에도 서지 않으며, 에이전트 정의가 끈 기본 제공 도구는 늘 묻기여도 막는다", () =>
+    {
+        const definition = withToolEnabled(blankConfig("가"), "edit", false);
+        const permissions = withAppDefault(withBuiltinChoice(withBuiltinChoice(NONE, "web_search", "off"), "edit", "always_ask"), "linear", "off");
+
+        expect(deploymentToolGates(definition, permissions, [{ id: "linear", tools: [] }], "unattended")).toEqual({ allowed: [], disallowed: ["Edit", "WebSearch", "mcp__linear"], ask: [] });
+    });
+
     it("이 턴에 실리지 않은 앱의 줄은 싣지 않는다", () =>
     {
         expect(deploymentToolGates(blankConfig("가"), withAppDefault(NONE, "linear", "off"), [])).toEqual({ allowed: [], disallowed: [], ask: [] });

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { Options, PermissionResult, PermissionUpdate, SDKControlGetContextUsageResponse, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { HookInput, Options, PermissionResult, PermissionUpdate, SDKControlGetContextUsageResponse, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { blankConfig, systemPrincipal, type Principal } from "@os-playground/agents";
@@ -103,6 +103,7 @@ interface Ran
     readonly options: Options | undefined;
     readonly permissions: ReadonlyArray<PermissionResult>;
     readonly events: ReadonlyArray<SessionEvent>;
+    readonly hooks: ReadonlyArray<{ readonly name: string; readonly output: unknown }>;
 }
 
 /** 그 턴의 `nth` 번째 승인 질문이 설 때까지 기다린다 */
@@ -129,7 +130,7 @@ const askedIn = async (events: () => ReadonlyArray<SessionEvent>, nth: number): 
  */
 const run = async (
     sessionId: string,
-    starter: Pick<PreparedMessage, "by" | "inbound">,
+    starter: Pick<PreparedMessage, "by" | "inbound" | "trigger">,
     steps: ReadonlyArray<FakeStep>,
     decide?: { readonly decision: Decision | ReadonlyArray<Decision>; readonly as: KernelConfig },
 ): Promise<Ran> =>
@@ -160,7 +161,7 @@ const run = async (
 
     await done;
 
-    return { spec: specs[0], options: fake.options[0], permissions: fake.permissions, events: events() };
+    return { spec: specs[0], options: fake.options[0], permissions: fake.permissions, events: events(), hooks: fake.hookOutputs };
 };
 
 const rulesOf = (seat: string, person: SpeakerRef): Promise<ReadonlyArray<unknown>> => me.store.listPermissionRules(me.tenantId, seat, person.userId);
@@ -399,6 +400,52 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect((await run(id, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
         expect(await deleteSession(id, me)).toBe(true);
         expect(await rulesOf(`session/${id}`, ME)).toEqual([]);
+    });
+});
+
+describe("사람이 없는 턴의 도구 권한", () =>
+{
+    const preToolUse = (tool: string): FakeStep => ({ kind: "hook", input: { hook_event_name: "PreToolUse", session_id: "s", transcript_path: "", cwd: "", tool_name: tool, tool_input: {}, tool_use_id: randomUUID() } as HookInput });
+    const asked = (ran: Ran): ReadonlyArray<unknown> => ran.hooks.filter((hook) => JSON.stringify(hook.output).includes("\"permissionDecision\":\"ask\""));
+    const TRIGGERED = { trigger: { id: "trigger-1" } } as const;
+
+    it("프로젝트의 트리거가 실행한 턴은 배포된 에이전트가 늘 묻기로 정한 도구를 묻지 않고 허용하고, 끈 도구는 그대로 막는다", async () =>
+    {
+        const night = await hired("야간");
+
+        await me.store.updateAgentInstance(me.tenantId, night, { toolPermissions: { builtin: { bash: "always_ask", web_fetch: "off" } } }, new Date().toISOString());
+
+        const ran = await run(await dmWith(night), TRIGGERED, [preToolUse("Bash"), ...quiet()]);
+
+        expect(ran.options?.allowedTools).toContain("Bash");
+        expect(ran.options?.disallowedTools).toContain("WebFetch");
+        expect(asked(ran)).toEqual([]);
+    });
+
+    it("같은 배포된 에이전트라도 사람이 보낸 말로 시작한 턴은 늘 묻기를 그대로 묻는다", async () =>
+    {
+        const day = await hired("주간");
+
+        await me.store.updateAgentInstance(me.tenantId, day, { toolPermissions: { builtin: { bash: "always_ask" } } }, new Date().toISOString());
+
+        const ran = await run(await dmWith(day), { by: ME }, [preToolUse("Bash"), ...quiet()]);
+
+        expect(ran.options?.allowedTools).not.toContain("Bash");
+        expect(asked(ran)).toHaveLength(1);
+    });
+
+    it("사람이 없는 턴에서도 조직이 승인 필요로 정한 앱 도구는 묻는다 — 조직의 상한은 배포된 에이전트가 넘지 못한다", async () =>
+    {
+        const night = await hired("야간 노션");
+
+        await installApp({ id: "notion", name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, me);
+        await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }], me);
+        await me.store.updateAgentInstance(me.tenantId, night, { toolPermissions: { apps: { notion: { default: "always_ask" } } } }, new Date().toISOString());
+
+        const ran = await run(await dmWith(night), TRIGGERED, [preToolUse("mcp__notion__create_page"), ...quiet()]);
+
+        expect(asked(ran)).toHaveLength(1);
+        await removeApp("notion", me);
     });
 });
 

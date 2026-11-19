@@ -12,6 +12,8 @@ import { payloadOf } from "./wake";
  * ⚠ **꺼 둔 줄은 실행하지 않는다**(`disabled`). **보관한 배포된 에이전트 · 보관한 에이전트 정의의 줄도 실행하지 않는다**(`inactive`).
  * ⚠ 실행 한 줄을 먼저 잡는다. 같은 줄의 같은 번호는 DB 가 한 번만 받아 실행하는 쪽이 둘이어도 세션은 하나다(`duplicate`).
  * ⚠ 사람 없이 실행되는 길이라 세션은 연 사람 없이 선다. 프로젝트의 주인은 그 스레드를 「세션」 탭에서 본다.
+ * ⚠ **말에 그 줄의 번호(`trigger`)를 적는다.** 그 말로 시작한 턴은 사람이 없는 턴이라 배포된 에이전트의 「늘 묻기」를 허용으로 싣는다(`turn-real.ts`,
+ *    도메인의 `unattendedTurn`). 그 스레드에 사람이 답해 시작한 턴은 사람이 있는 턴이다.
  */
 const scopeOf = (projectId: string) => ({ kind: "project", projectId }) as const;
 
@@ -64,7 +66,7 @@ export const fire = async (trigger: ProjectTrigger, key: string, payload: { read
         at: now.toISOString(),
     });
     const uploads = payload === undefined ? [] : payloadOf(payload.body, payload.attachment).uploads;
-    const replied = root === undefined ? undefined : await callIntoThread(root.id, trigger.instanceId, { text: trigger.message, uploads }, config).catch((error: unknown) =>
+    const replied = root === undefined ? undefined : await callIntoThread(root.id, trigger.instanceId, { text: trigger.message, uploads, trigger: { id: trigger.id } }, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 트리거의 스레드를 열지 못했어요(${trigger.id})`, error);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { projectSessionGroups, sessionStateOf } from "./projectSessions";
+import { projectSessionGroups, sessionOfThread, sessionStateOf } from "./projectSessions";
 
 const thread = (sessionId: string, status: "starting" | "running" | "waiting" | "finished" | "failed", updatedAt: string, extra: Record<string, unknown> = {}) => ({
     sessionId,
@@ -63,6 +63,15 @@ describe("프로젝트의 세션 묶음", () =>
             said: 3,
             state: "running",
         });
+    });
+
+    it("받은편지함의 스레드 주소(?thread=)는 그 스레드의 세션을 연다. 세션이 여럿이면 최근에 움직인 것이고, 코디네이터의 스레드 · 모르는 스레드는 열지 않는다", () =>
+    {
+        expect(sessionOfThread(groups, "m-2")).toBe("s-wait");
+        expect(sessionOfThread(groups, "m-3")).toBe("s-fail");
+        expect(sessionOfThread(groups, "m-4")).toBeUndefined();
+        expect(sessionOfThread(groups, "m-404")).toBeUndefined();
+        expect(sessionOfThread(groups, undefined)).toBeUndefined();
     });
 
     it("세션의 상태는 기다림 · 실행 · 유휴 · 해결됨 넷으로 접힌다", () =>

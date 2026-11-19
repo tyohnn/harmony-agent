@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TurnOptions } from "@os-playground/session";
+import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TriggerOrigin, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
 import { saveAttachments, type Upload } from "./attachments";
@@ -71,6 +71,8 @@ export interface OutgoingMessage
     readonly comment?: CommentOrigin;
     /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17). 창은 말풍선 대신 한 줄로 세운다 */
     readonly wake?: true;
+    /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18, `trigger-fire.ts`). 그 말로 시작한 턴은 사람이 없는 턴이다 */
+    readonly trigger?: TriggerOrigin;
 }
 
 /** 말을 보낸 사람. 창의 사람이 보낸 메시지에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 턴은 사람이 시작하지 않았다) */
@@ -92,6 +94,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
         ...(message.comment === undefined ? {} : { comment: message.comment }),
         ...(message.wake === true ? { wake: true as const } : {}),
+        ...(message.trigger === undefined ? {} : { trigger: message.trigger }),
     };
 };
 
@@ -435,6 +438,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.inbound === undefined ? {} : { inbound: item.inbound }),
         ...(item.comment === undefined ? {} : { comment: item.comment }),
         ...(item.wake === true ? { wake: true as const } : {}),
+        ...(item.trigger === undefined ? {} : { trigger: item.trigger }),
     } as const;
 
     // ⚠ 워크플로가 실행되는 턴의 대기열은 DB 에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다

@@ -23,7 +23,8 @@ import { ChoiceButtons, ChoiceMenu } from "../../_components/ToolChoiceButtons";
  *
  * ⚠ **조직의 상한을 넘는 값은 누를 수 없다**(도메인의 `choicesWithin`). 조직이 막은 도구는 끄기만, 늘 묻기로 정한 도구는 늘 허용을 고르지 못한다.
  *    앱 통째 메뉴는 조직이 그 앱에 하나라도 한계를 걸었으면 늘 허용을 고르지 못한다.
- * ⚠ 스케줄러 · 웹훅 · 앱 이벤트처럼 사람이 없는 턴도 이 값으로 돈다. 세션의 「항상 허용」은 그 자리에서 이 값을 넓히고, 끈 도구는 풀지 못한다.
+ * ⚠ 스케줄러 · 웹훅 · 앱 이벤트처럼 사람이 없는 턴도 이 값으로 돌되, 늘 묻기는 허용으로 싣는다(2026-11-18, 도메인의 `deploymentToolGates`).
+ *    조직이 늘 묻기로 정한 도구는 그 턴에도 묻는다. 세션의 「항상 허용」은 그 자리에서 이 값을 넓히고, 끈 도구는 풀지 못한다.
  * ⚠ 누른 값은 곧바로 서고(`useOptimistic`) Server Action 이 통째로 저장한다. 저장하지 못하면 알리고 서버가 다시 그린 값으로 돌아간다.
  */
 export function DeploymentToolsTab({ deploymentId, view }: { readonly deploymentId: string; readonly view: DeploymentToolsView | undefined })
@@ -51,7 +52,7 @@ export function DeploymentToolsTab({ deploymentId, view }: { readonly deployment
     return (
         <div className="flex flex-col gap-4 py-6">
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                이 배포된 에이전트가 도구를 쓸 때의 기본값이에요. 스케줄러 · 웹훅 · 앱 이벤트로 시작한 대화도 이 값으로 돌아요.
+                스케줄러 · 웹훅 · 앱 이벤트로 시작한 대화는 물을 사람이 없어 늘 묻기도 허용해요.
                 {readOnly ? " 이 배포된 에이전트는 바꿀 수 없어요." : null}
             </p>
 
