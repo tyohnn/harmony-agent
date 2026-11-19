@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { emptyLedger, memoryStore } from "@os-playground/agents";
 import type { RecordingHeader } from "@os-playground/session";
 
-import { memoryChangeBus, signalingStore } from "./changes";
+import { loggingStore, memoryChangeBus } from "./changes";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
@@ -267,7 +267,7 @@ describe("앱 화면 댓글의 알림", () =>
     it("댓글을 열고 · 답하고 · 고치고 · 해결하고 · 삭제할 때마다 그 조직으로 알리고, 에이전트의 답이 달릴 때도 알린다(세션 단위 신호가 받는다)", async () =>
     {
         const bus = memoryChangeBus();
-        const signaled: KernelEnv = { ...kernelEnv({ PATH: process.env.PATH }, "/"), store: signalingStore(memoryStore(emptyLedger()), bus.publish) };
+        const signaled: KernelEnv = { ...kernelEnv({ PATH: process.env.PATH }, "/"), store: loggingStore(memoryStore(emptyLedger()), bus.publish) };
         const created = await createOrganization(signaled, JISU, "알림 조직", NOW);
         const tenantId = created.kind === "created" ? created.tenant.id : "";
         const owner = kernelFor(tenantId, { kind: "person", userId: JISU.userId, role: "owner", name: JISU.name }, signaled);

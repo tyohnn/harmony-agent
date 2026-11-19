@@ -1,118 +1,142 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { memoryStore } from "@os-playground/agents";
+import { blankConfig, memoryStore, sessionTopic, type TenantEvent } from "@os-playground/agents";
+import type { SessionEvent } from "@os-playground/session";
 
-import { CHANGE_EVENTS, CHANGE_WRITES, memoryChangeBus, signalingStore } from "./changes";
+import { changeBus, loggingStore, memoryChangeBus } from "./changes";
+import type { KernelConfig } from "./config";
+import { createAgent, hire } from "./instances";
+import { emitter, flushSession, loadSession } from "./registry";
+import { openInstanceSession } from "./turns";
+import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 「바뀌었음」 버스. 채널에 닿는 DB 의 쓰기가 끝나면 그 조직 번호로 알리고, 채널의 신호 창구가 그 알림을 받을 때만 지문을 다시 짓는다.
+ * 조직의 이벤트 로그를 남기는 DB(2026-11-19). 화면이 지켜보는 쓰기와 세션의 답 · 상태가 끝나면 그 조직의 로그에 한 줄이 붙고, 버스에 그 번호가 알려진다.
+ * 메모리 DB 로 실행한다.
  */
 const A = "00000000-0000-4000-8000-0000000000aa";
 const B = "00000000-0000-4000-8000-0000000000bb";
-const NOW = "2026-11-11T00:00:00.000Z";
+const NOW = "2026-11-19T00:00:00.000Z";
 
-const watched = (tenantId: string): { readonly bus: ReturnType<typeof memoryChangeBus>; readonly seen: Array<string> } =>
+const watched = (tenantId: string): { readonly bus: ReturnType<typeof memoryChangeBus>; readonly seen: Array<number> } =>
 {
     const bus = memoryChangeBus();
-    const seen: Array<string> = [];
+    const seen: Array<number> = [];
 
-    bus.subscribe(tenantId, () => seen.push(tenantId));
+    bus.subscribe(tenantId, (seq) => seen.push(seq));
 
     return { bus, seen };
 };
 
-describe("「바뀌었음」 버스", () =>
+const message = { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW } as const;
+
+describe("조직의 로그를 남기는 DB", () =>
 {
-    it("채널 본문에 글이 서면 그 조직으로 알린다", async () =>
+    it("채널에 글을 쓰면 로그에 한 줄이 붙고 버스에 그 번호가 알려진다", async () =>
     {
         const { bus, seen } = watched(A);
-        const store = signalingStore(memoryStore(), bus.publish);
+        const store = loggingStore(memoryStore(), bus.publish);
 
-        await store.addChannelMessage(A, { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW });
+        await store.addChannelMessage(A, message);
+        await store.addChannelMessage(A, { ...message, id: "m2" });
 
-        expect(seen).toEqual([A]);
+        const read = await store.readTenantEvents(A, 0);
+
+        expect(read.events.map((event) => [event.seq, event.kind, event.topics])).toEqual([[1, "message.posted", ["channel:team:t1"]], [2, "message.posted", ["channel:team:t1"]]]);
+        expect(seen).toEqual([1, 2]);
     });
 
-    it("계획 · 스레드 끝내기 · 드라이브 쓰기 같은 채널에 닿는 쓰기도 알린다", async () =>
+    it("던진 쓰기는 로그에 남지 않는다", async () =>
     {
         const { bus, seen } = watched(A);
-        const store = signalingStore(memoryStore(), bus.publish);
+        const store = loggingStore({ ...memoryStore(), addChannelMessage: async () => { throw new Error("시험의 가짜 DB"); } }, bus.publish);
 
-        await store.removePlanItem(A, "없는 작업");
-        await store.reopenThread(A, "없는 스레드");
-        await store.setDriveFileMeta(A, "없는 공간", "a.md", 1, {});
+        await expect(store.addChannelMessage(A, message)).rejects.toThrow("시험의 가짜 DB");
 
-        expect(seen).toEqual([A, A, A]);
-    });
-
-    it("팀 · 프로젝트 · 배포를 세우거나 고치는 것과 알림이 오고 읽히는 것도 알린다(사이드바 목록과 「내 활동」 배지가 맞춰진다)", async () =>
-    {
-        const { bus, seen } = watched(A);
-        const store = signalingStore(memoryStore(), bus.publish);
-
-        await store.createTeam(A, { id: "t1", name: "팀", createdAt: NOW });
-        await store.updateAgentInstance(A, "없는 배포", {}, NOW);
-        await store.addNotification(A, { title: "알림", source: { type: "app_actor", appId: "a", appName: "앱" }, createdAt: NOW } as Parameters<typeof store.addNotification>[1]);
-        await store.markNotificationRead(A, "없는 알림", NOW, "u1");
-
-        expect(seen).toEqual([A, A, A, A]);
-    });
-
-    it("앱 화면의 댓글 쓰기 다섯(열기 · 달기 · 고치기 · 해결 · 삭제하기)은 지켜보는 쓰기다 — 알림이 정말 나는지는 widget-comments.test.ts 가 잰다", () =>
-    {
-        expect(["openWidgetThread", "addWidgetComment", "editWidgetComment", "setWidgetThreadResolved", "deleteWidgetThread"].every((name) => CHANGE_WRITES.some((write) => write === name))).toBe(true);
-    });
-
-    it("세션을 만들면 그 세션 줄의 조직으로 알린다", async () =>
-    {
-        const { bus, seen } = watched(A);
-        const store = signalingStore({ ...memoryStore(), createSession: async () => { throw new Error("시험의 가짜 DB"); } }, bus.publish);
-
-        await store.createSession({ tenantId: A } as Parameters<typeof store.createSession>[0]).catch(() => undefined);
-
-        expect(seen).toEqual([A]);
-    });
-
-    it("두 조직: 한 조직의 쓰기는 다른 조직의 구독자에게 알리지 않는다", async () =>
-    {
-        const { bus, seen } = watched(B);
-        const store = signalingStore(memoryStore(), bus.publish);
-
-        await store.addChannelMessage(A, { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW });
-
+        expect((await store.readTenantEvents(A, 0)).head).toBe(0);
         expect(seen).toEqual([]);
     });
 
-    it("읽기와 채널에 닿지 않는 쓰기는 알리지 않는다", async () =>
+    it("읽기와 지켜보지 않는 쓰기는 남지 않고, 한 조직의 쓰기는 다른 조직의 로그 · 버스에 닿지 않는다", async () =>
     {
-        const { bus, seen } = watched(A);
-        const store = signalingStore(memoryStore(), bus.publish);
+        const { bus, seen } = watched(B);
+        const store = loggingStore(memoryStore(), bus.publish);
 
         await store.listChannelMessages(A, { kind: "team", teamId: "t1" });
         await store.ensureTenant({ id: A, name: "가" }, NOW);
+        await store.addChannelMessage(A, message);
 
+        expect((await store.readTenantEvents(A, 0)).head).toBe(1);
+        expect((await store.readTenantEvents(B, 0)).head).toBe(0);
         expect(seen).toEqual([]);
     });
 
-    it("구독을 끊으면 더 알리지 않는다", async () =>
+    it("번호만 받는 쓰기는 쓰기 전에 DB 에서 그 채널을 읽어 토픽에 단다 — 지운 계획도 그 채널의 흐름을 깨운다", async () =>
     {
-        const bus = memoryChangeBus();
-        const seen: Array<string> = [];
-        const stop = bus.subscribe(A, () => seen.push(A));
-        const store = signalingStore(memoryStore(), bus.publish);
+        const store = loggingStore(memoryStore(), () => undefined);
 
-        stop();
-        await store.removePlanItem(A, "없는 작업");
+        await store.ensureTenant({ id: A, name: "가" }, NOW);
+        await store.ensureMember(A, { userId: "u1", role: "owner", name: "가" }, NOW);
+        await store.createTeam(A, { id: "00000000-0000-4000-8000-0000000000f1", name: "팀", createdAt: NOW });
 
-        expect(seen).toEqual([]);
+        const item = await store.addPlanItem(A, { id: "p1", channel: { kind: "team", teamId: "00000000-0000-4000-8000-0000000000f1" }, title: "할 일", status: "pending", ordinal: 0, updatedBy: { type: "user", userId: "u1" }, createdAt: NOW });
+
+        await store.removePlanItem(A, item?.id ?? "");
+
+        const events = (await store.readTenantEvents(A, 0)).events;
+
+        expect(item).toBeDefined();
+        expect(events.map((event) => event.kind)).toEqual(["team.changed", "plan.changed", "plan.changed"]);
+        expect(events.at(-1)?.topics).toEqual(["channel:team:00000000-0000-4000-8000-0000000000f1"]);
     });
 });
 
-describe("채널에 보이는 세션의 이벤트", () =>
+describe("세션의 이벤트", () =>
 {
-    it("답의 글 · 사람의 메시지 · 세션 상태 · 끝난 스레드는 알리고, 흐르는 조각과 도구의 오감은 알리지 않는다", () =>
+    let temp: TempRoot;
+    let config: KernelConfig;
+
+    beforeAll(() =>
     {
-        expect(["assistant.text", "user.said", "session.finished", "thread.completed", "channel.noted"].every((kind) => CHANGE_EVENTS.has(kind))).toBe(true);
-        expect(["assistant.delta", "tool.called", "tool.returned", "hook", "context.usage"].some((kind) => CHANGE_EVENTS.has(kind))).toBe(false);
+        temp = tempRoot("kernel-changes-");
+        config = temp.config;
+    });
+
+    afterAll(() => temp.cleanup());
+
+    it("턴 중의 흐르는 조각과 도구의 오감은 로그에 남지 않고 답과 상태만 남는다", async () =>
+    {
+        const instance = await hire((await createAgent(blankConfig("카피"), config)).id, { name: "카피" }, config);
+        const sessionId = (await openInstanceSession(instance?.id ?? "", config))?.id ?? "";
+        const session = await loadSession(sessionId, config);
+        const head = (await config.store.readTenantEvents(config.tenantId, 0, 1)).head;
+        const announced: Array<number> = [];
+        const stop = changeBus().subscribe(config.tenantId, (seq) => announced.push(seq));
+        const turn: ReadonlyArray<SessionEvent> = [
+            { kind: "user.said", text: "가을 카피를 써 줘" },
+            { kind: "assistant.delta", text: "가을", messageId: "msg1", index: 0 },
+            { kind: "assistant.delta", text: " 카피", messageId: "msg1", index: 0 },
+            { kind: "tool.called", toolUseId: "t1", name: "Read", input: { file_path: "a.md" } },
+            { kind: "tool.returned", toolUseId: "t1", output: "내용", isError: false },
+            { kind: "assistant.text", text: "가을 카피예요.", messageId: "msg1", index: 0 },
+            { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, result: "가을 카피예요." },
+        ];
+
+        for (const event of turn)
+        {
+            if (session !== undefined)
+            {
+                emitter(session)(event);
+            }
+        }
+
+        await flushSession(sessionId);
+        stop();
+
+        const logged: ReadonlyArray<TenantEvent> = (await config.store.readTenantEvents(config.tenantId, head, 100)).events;
+
+        expect(logged.map((event) => event.kind)).toEqual(["session.event", "session.event", "session.event"]);
+        expect(logged.every((event) => event.topics.includes(sessionTopic(sessionId)) && event.topics.includes(`instance:${instance?.id ?? ""}`))).toBe(true);
+        expect(announced).toEqual(logged.map((event) => event.seq));
     });
 });

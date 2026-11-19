@@ -28,6 +28,7 @@ import type { ProxyTurnStore } from "./store-proxy-turns";
 import type { SessionRecordStore } from "./store-sessions";
 import type { SystemTurnStore } from "./store-system-turns";
 import type { TeamStore } from "./store-teams";
+import type { TenantLogStore } from "./store-tenant-log";
 import type { TranscriptStore } from "./store-transcripts";
 
 export type { Tenant, TenantRow } from "./store-organization";
@@ -76,7 +77,8 @@ export interface Store extends
     OrgSkillStore,
     TranscriptStore,
     SystemTurnStore,
-    ProxyTurnStore
+    ProxyTurnStore,
+    TenantLogStore
 {
     readonly kind: "memory" | "file" | "postgres";
 }

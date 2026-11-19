@@ -38,6 +38,7 @@ import { membershipContract } from "./contract-membership";
 import { everyoneTeamContract } from "./contract-everyone";
 import { projectTriggerContract } from "./contract-project-triggers";
 import { teamContract } from "./contract-teams";
+import { tenantLogContract } from "./contract-tenant-log";
 import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
@@ -315,6 +316,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         toolPermissionContract(ready, A, B);
         browserContract(ready, A, B);
         permissionRuleContract(ready, A, B);
+        tenantLogContract(ready, A, B);
         toggleContract(ready, A, B);
         githubInstallationContract(ready, A, B);
         orgSkillContract(ready, A, B);

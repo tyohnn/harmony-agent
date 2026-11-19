@@ -20,6 +20,7 @@ import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
 import type { PlanItem } from "./plan";
+import type { TenantEvent } from "./tenant-log";
 import type { ProjectTrigger } from "./project-trigger";
 import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
@@ -187,6 +188,13 @@ export interface LedgerState
     evalRuns: Record<string, EvalRun>;
     /** 번호마다 조직의 초대(12c). 토큰은 해시로만 둔다 */
     invitations: Record<string, Invitation>;
+    /**
+     * 조직마다 보관 기한으로 지울 때의 머리 번호(2026-11-19). 이벤트는 상태가 아니라 갈고리(`appendTenantLog`)에 두므로, 남은 이벤트를 모두 지워도
+     * 번호가 이어지도록 지우는 때에만 적는다. 머리 번호는 이 값과 남은 이벤트의 마지막 번호 가운데 큰 것이다
+     */
+    logHeads: Record<string, number>;
+    /** `<소비자>\u0000<테넌트>` 마다 소비자의 커서(2026-11-19) */
+    logCursors: Record<string, number>;
 }
 
 export interface LedgerHooks
@@ -195,6 +203,14 @@ export interface LedgerHooks
     readonly appendEvent: (sessionId: string, entry: RecordingEntry) => void;
     readonly readEvents: (sessionId: string) => ReadonlyArray<RecordingEntry>;
     readonly removeEvents: (sessionId: string) => void;
+    /**
+     * 조직의 이벤트 로그(2026-11-19, `memory-tenant-log.ts`). 덧붙이기는 상태 파일을 다시 쓰지 않는다. 이벤트마다 상태 전체를 쓰면 쓰기가 몰릴 때
+     * 서버가 멈추기 때문이다. 읽기는 남아 있는 이벤트를 번호 차례로 돌려주고, 바꾸기는 보관 기한으로 지울 때만 쓴다
+     */
+    readonly appendTenantLog: (tenantId: string, event: TenantEvent) => void;
+    readonly readTenantLog: (tenantId: string) => ReadonlyArray<TenantEvent>;
+    readonly replaceTenantLog: (tenantId: string, events: ReadonlyArray<TenantEvent>) => void;
+    readonly tenantLogs: () => ReadonlyArray<string>;
     /** SDK 의 대화 기록(`memory-transcripts.ts`). 키는 `transcriptKeyOf` 이고, 적은 적 없는 키면 `undefined` 다 */
     readonly appendTranscript: (sessionId: string, key: string, entries: ReadonlyArray<TranscriptEntry>) => void;
     readonly readTranscript: (sessionId: string, key: string) => ReadonlyArray<TranscriptEntry> | undefined;
@@ -274,6 +290,8 @@ export const emptyLedger = (): LedgerState => ({
     environmentSecrets: {},
     localAccounts: {},
     invitations: {},
+    logHeads: {},
+    logCursors: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */

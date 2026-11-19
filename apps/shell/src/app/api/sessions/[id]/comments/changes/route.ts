@@ -1,3 +1,4 @@
+import { sessionTopic } from "@os-playground/agents";
 import { widgetCommentsVersion } from "@os-playground/kernel";
 
 import { commentsFrame } from "@/lib/commentsApi";
@@ -19,7 +20,7 @@ const GAP_MS = 250;
  *    값은 창구의 처리기(`GET …/comments/version` · `GET …/comments`)를 들어온 사람의 쿠키로 그대로 호출해 짓는다. 보는 판정은 서버의 첫 읽기와 한 길이다(버전을 먼저 읽는다).
  * ⚠ 볼 수 없는 세션은 404 라 흐름을 열지 않고(`EventSource` 는 더 붙지 않는다), 열어 둔 사이에 볼 수 없게 되면 버전이 `null` 인 빈 줄이 가 화면이 신호를 거둔다.
  *    남의 대화의 댓글이 늘었는지는 엿보지 못한다.
- * ⚠ 스레드 · 댓글 · 해결 · 지움과 에이전트의 답이 달리는 쓰기가 그 조직의 알림을 내므로(커널의 `CHANGE_WRITES`), 그 알림이 올 때만 버전을 다시 본다.
+ * ⚠ 스레드 · 댓글 · 해결 · 지움과 에이전트의 답이 달리는 쓰기가 그 세션의 토픽(`session:<번호>`)으로 로그에 남으므로(도메인의 `LOGGED_WRITES`), 그 이벤트가 있을 때만 버전을 다시 본다.
  */
 export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -52,5 +53,5 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
             : { digest: text, data: commentsFrame(text, await listed.json().catch(() => null)) };
     };
 
-    return changeStream(request, kernel.tenantId, `comments:${id}`, read, GAP_MS);
+    return changeStream(request, kernel, `comments:${id}`, [sessionTopic(id)], read, GAP_MS);
 });

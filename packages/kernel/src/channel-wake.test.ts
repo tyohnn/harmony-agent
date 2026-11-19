@@ -6,7 +6,7 @@ import type { SessionEvent } from "@os-playground/session";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { channelInfo, readChannelFile } from "./channel-context";
 import { channelSession, WAKE_TEXT } from "./channel-session";
-import { completeThread, recordThreadTurn } from "./channel-wake";
+import { completeThread, noteClosedThread, recordThreadTurn } from "./channel-wake";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
@@ -150,7 +150,7 @@ describe("스레드가 끝날 때", () =>
 
         const note = (await notesOf(teams.marketing)).at(-1);
 
-        expect(completed).toMatchObject({ kind: "completed", record: { closure: { by: { type: "user", userId: LOCAL_USER.id }, result: "" } } });
+        expect(completed).toMatchObject({ kind: "completed", closure: { by: { type: "user", userId: LOCAL_USER.id }, result: "" } });
         expect(note).toMatchObject({ threadId: rootId, agent: "조사", by: "김지수", reply: "어떤 연령대의 근거가 필요한가요?" });
         expect(note).not.toHaveProperty("result");
         expect(note?.line).toContain(`?thread=${rootId}) · 김지수`);
@@ -174,7 +174,7 @@ describe("스레드가 끝날 때", () =>
 
         await settled(sessionId);
 
-        const record = await recordThreadTurn(sessionId, config);
+        const record = await noteClosedThread(posted.kind === "posted" ? posted.id : "", { id: "시험", at: new Date().toISOString() }, config);
 
         expect(record?.line).toContain("[로고 시안을 그려 줘]");
         expect(record?.noted).toBeUndefined();
@@ -190,7 +190,7 @@ describe("스레드가 끝날 때", () =>
         await settled(sessionId);
         await setTeamLead(teamId, lead, config);
 
-        const record = await recordThreadTurn(sessionId, config);
+        const record = await noteClosedThread(posted.kind === "posted" ? posted.id : "", { id: "시험", at: new Date().toISOString() }, config);
 
         expect(record?.line).toContain("· 옛 팀장");
         expect(record?.noted).toBeUndefined();
@@ -200,8 +200,10 @@ describe("스레드가 끝날 때", () =>
     it("알림 한 줄의 시각은 채널의 시간대로 센다. 서울의 밤 11시 55분에 끝난 스레드는 23:55 로 선다", async () =>
     {
         const late = new Date("2026-11-05T14:55:00.000Z");
-        const completed = await completeThread(rootId, config, late);
+        const before = (await notesOf(teams.marketing)).length;
 
-        expect(completed).toMatchObject({ kind: "completed", record: { line: expect.stringContaining("- 23:55 [가을 카피를 세 줄로 써 줘]") } });
+        expect(await completeThread(rootId, config, late)).toMatchObject({ kind: "completed" });
+        await vi.waitFor(async () => expect(await notesOf(teams.marketing)).toHaveLength(before + 1));
+        expect((await notesOf(teams.marketing)).at(-1)?.line).toContain("- 23:55 [가을 카피를 세 줄로 써 줘]");
     });
 });

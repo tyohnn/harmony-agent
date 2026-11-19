@@ -21,6 +21,7 @@ import { memoryToggles } from "./memory-toggles";
 import { memoryGithubInstallations } from "./memory-github";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
+import { memoryTenantLog } from "./memory-tenant-log";
 import { memoryTranscripts } from "./memory-transcripts";
 import { memoryConnectorConnections } from "./memory-connector-connections";
 import { memoryMarketplace } from "./memory-marketplace";
@@ -38,6 +39,7 @@ import { ensureEveryoneTeam, memoryTeams } from "./memory-teams";
 import { memoryTemplates } from "./memory-templates";
 import type { AgentInstance, SessionRecord, Store } from "./store";
 import type { TranscriptEntry } from "./store-transcripts";
+import type { TenantEvent } from "./tenant-log";
 
 /**
  * 메모리 DB. 계약 테스트의 기준이자 커널 테스트의 DB 다. 상태의 모양과 갈고리는 `./ledger` 에 있다.
@@ -59,8 +61,13 @@ const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
 {
     const events = new Map<string, Array<RecordingEntry>>();
     const transcripts = new Map<string, Map<string, Array<TranscriptEntry>>>();
+    const logs = new Map<string, Array<TenantEvent>>();
 
     return {
+        appendTenantLog: (tenantId, event) => logs.set(tenantId, [...(logs.get(tenantId) ?? []), structuredClone(event)]),
+        readTenantLog: (tenantId) => structuredClone(logs.get(tenantId) ?? []),
+        replaceTenantLog: (tenantId, kept) => logs.set(tenantId, structuredClone([...kept])),
+        tenantLogs: () => [...logs.keys()],
         appendEvent: (sessionId, entry) => events.set(sessionId, [...(events.get(sessionId) ?? []), structuredClone(entry)]),
         readEvents: (sessionId) => structuredClone(events.get(sessionId) ?? []),
         removeEvents: (sessionId) =>
@@ -204,6 +211,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryCaptures(state, save),
         ...memoryTranscripts(state, hooks),
         ...memorySystemTurns(state, hooks.turnShelf),
+        ...memoryTenantLog(state, hooks, save),
         ...memoryMarketplace(state, save),
         ...memoryConnectorConnections(state, save),
         ...memoryEnvironments(state, save),

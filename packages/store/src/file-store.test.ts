@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -31,6 +31,34 @@ describe("파일 DB", () =>
 
         expect((await reopened.getSession(tenantId, "11111111-1111-4111-8111-111111111111"))?.updatedAt).toBe("2026-11-04T00:00:01.000Z");
         expect(await reopened.readEvents("11111111-1111-4111-8111-111111111111")).toEqual([{ kind: "event", at: 1, event: { kind: "user.said", text: "하나" } }]);
+    });
+
+    it("조직의 로그에 덧붙여도 상태 파일(ledger.json)을 다시 쓰지 않고, 다시 열면 번호와 커서가 이어진다 — 이벤트마다 상태 전체를 쓰면 쓰기가 몰릴 때 서버가 멈춘다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "tenant-log-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000cc";
+        const first = fileStore(dir);
+
+        await first.ensureTenant({ id: tenantId, name: "가" });
+
+        const before = statSync(join(dir, "ledger.json"));
+
+        for (let index = 0; index < 20; index += 1)
+        {
+            await first.appendTenantEvent(tenantId, { kind: "session.event", topics: [`session:${index}`, "shell"], at: "2026-11-19T00:00:00.000Z" });
+        }
+
+        const after = statSync(join(dir, "ledger.json"));
+
+        expect([after.size, after.mtimeMs, after.ino]).toEqual([before.size, before.mtimeMs, before.ino]);
+
+        await first.advanceLogCursor("thread-notes", tenantId, 0, 12);
+
+        const reopened = fileStore(dir);
+
+        expect((await reopened.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:team:t1"], at: "2026-11-19T00:00:01.000Z" })).seq).toBe(21);
+        expect((await reopened.readTenantEvents(tenantId, 19)).events.map((event) => event.seq)).toEqual([20, 21]);
+        expect(await reopened.readLogCursor("thread-notes", tenantId)).toBe(12);
     });
 
     it("두 서버가 같은 폴더를 열면 한쪽이 쓴 것을 다른 쪽이 다음 부름에 읽고, 그 위에 이어 쓴다", async () =>

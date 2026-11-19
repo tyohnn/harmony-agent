@@ -19,7 +19,7 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ id
     switch (completed.kind)
     {
         case "completed":
-            return Response.json({ at: completed.record.closure.at, result: completed.record.closure.result });
+            return Response.json({ at: completed.closure.at, result: completed.closure.result });
         case "not-member":
             return Response.json({ error: "채널에 참여하면 스레드를 완료할 수 있어요.", reason: "not-member" }, { status: 403 });
         case "view-only":
