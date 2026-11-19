@@ -56,6 +56,34 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(results.map((row) => row.userId)).toEqual(stores.map(() => account.userId));
     });
 
+    it("API 키를 걷기 전(2026-11-18)에 적힌 커넥터의 인증은 로그인으로 읽힌다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", async () =>
+    {
+        const store = await fresh();
+        const client = new pg.Client({ connectionString: url });
+        const tag = crypto.randomUUID().slice(0, 8);
+        const insert = async (id: string, auth: unknown): Promise<void> =>
+        {
+            await client.query(
+                `insert into os.connector (id, slug, name, url, url_key, owner_kind, auth, status, created_at, updated_at)
+                 values ($1, $2, $2, $3, $3, 'platform', $4, 'verified', now(), now())`,
+                [id, id.slice("conn_".length), `https://${id.slice("conn_".length)}.example.com/mcp`, JSON.stringify(auth)],
+            );
+        };
+
+        await client.connect();
+        await insert(`conn_key-${tag}`, { type: "api_key" });
+        await insert(`conn_both-${tag}`, { type: "oauth", clientId: "Iv1.abc", apiKey: true });
+
+        const keyOnly = await store.getConnector(`conn_key-${tag}`);
+        const both = await store.getConnector(`conn_both-${tag}`);
+
+        await client.query("delete from os.connector where id in ($1, $2)", [`conn_key-${tag}`, `conn_both-${tag}`]);
+        await client.end();
+
+        expect(keyOnly?.auth).toEqual({ type: "oauth" });
+        expect(both?.auth).toEqual({ type: "oauth", clientId: "Iv1.abc" });
+    });
+
     it("RLS 는 모두 거절한다: 로그인한 사람도 표를 직접 읽거나 쓰지 못하고, 권한을 실수로 주어도 행이 보이지 않는다", async () =>
     {
         const store = await fresh();
@@ -120,7 +148,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "link_preference", "app_tool_permission", "drive_download", "environment", "computer", "local_account", "invitation", "sdk_transcript", "system_turn", "system_turn_call", "system_turn_approval", "proxy_turn"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "person_app", "person_app_grant", "link_preference", "app_tool_permission", "drive_download", "environment", "computer", "local_account", "invitation", "sdk_transcript", "system_turn", "system_turn_call", "system_turn_approval", "proxy_turn"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
@@ -138,13 +166,13 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         opened.push(second);
         await first.ensureTenant({ id: tenantId, name: "가" });
-        await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "org", status: "connected", sealed: "v1.old", now: "2026-11-05T00:00:00.000Z" });
+        await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.old", now: "2026-11-05T00:00:00.000Z" });
 
-        const held = first.lockAppCredential(tenantId, "sample-todo", "org", async () =>
+        const held = first.lockAppCredential(tenantId, "sample-todo", "person:u1", async () =>
         {
             order.push("first:in");
             await gate;
-            await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "org", status: "connected", sealed: "v1.new", now: "2026-11-05T00:01:00.000Z" });
+            await first.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.new", now: "2026-11-05T00:01:00.000Z" });
             order.push("first:out");
         });
 
@@ -153,11 +181,11 @@ describe.skipIf(url === undefined)("Postgres", () =>
             await new Promise((resolve) => setTimeout(resolve, 10));
         }
 
-        const waiting = second.lockAppCredential(tenantId, "sample-todo", "org", async () =>
+        const waiting = second.lockAppCredential(tenantId, "sample-todo", "person:u1", async () =>
         {
             order.push("second:in");
 
-            return (await second.getAppCredential(tenantId, "sample-todo", "org"))?.sealed;
+            return (await second.getAppCredential(tenantId, "sample-todo", "person:u1"))?.sealed;
         });
 
         await new Promise((resolve) => setTimeout(resolve, 200));
@@ -286,7 +314,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         const design = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: now });
         const planning = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "기획", createdAt: now });
-        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
+        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, createdBy: person, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
         const space = async (scope: Parameters<typeof store.ensureSpace>[1]["scope"]): Promise<string> => (await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope, createdAt: now }))?.id ?? "";
         const owner = await space({ kind: "team", teamId: design.id });
         const kept = await space({ kind: "team", teamId: planning.id });

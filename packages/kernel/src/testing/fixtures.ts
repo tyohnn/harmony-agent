@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { blankConfig, type ChannelVisibility, type Project } from "@os-playground/agents";
 
 import { ensureTenant, type KernelConfig } from "../config";
-import { ensureHarmony } from "../harmony";
 import { openProject } from "../projects";
+import type { StartedSession } from "../turns";
 
 /**
  * 커널 테스트가 함께 쓰는 받침. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
@@ -74,36 +74,35 @@ export const projectInLedger = async (
 };
 
 /**
- * 주인 없는 옛 프로젝트를 DB 에 바로 세운다(2026-11-17). `openProject` 는 연 사람을 주인으로 초대해 그 사람만 보게 하므로(도메인의 `projectOwner`),
- * 여러 사람이 한 프로젝트를 보던 옛 장면(팀 사이의 파일 공유 · 공개 프로젝트)을 재는 시험이 이것으로 프로젝트를 세운다. 코디네이터는 하모니다.
+ * 그 사람이 만든 프로젝트를 DB 에 바로 세운다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나라(2026-11-18), 공유받은 프로젝트의 사람이 고치는 장면은 그 사람이
+ * 만든 프로젝트여야 한다. 그런데 `openProject` 는 여는 사람이 볼 수 있는 팀만 받아서, 만든 사람이 볼 수 없는 비공개 팀(공유하는 쪽)이 함께하는 프로젝트를
+ * 열지 못한다. 그 장면의 받침이다. 참여한 팀의 맨 앞이 연 팀이다.
  */
-export const legacyProjectInLedger = async (
-    name: string,
+export const projectMadeBy = async (
+    maker: string,
+    spec: { readonly name: string; readonly teamIds: ReadonlyArray<string>; readonly coordinator: string; readonly visibility?: ChannelVisibility },
     config: KernelConfig,
-    options: { readonly teamIds?: ReadonlyArray<string>; readonly originTeamId?: string; readonly visibility?: ChannelVisibility } = {},
-): Promise<Project> =>
+): Promise<string> =>
 {
-    const at = "2026-11-05T00:00:00.000Z";
-    const harmony = await ensureHarmony(config, new Date(at));
-    const origin = options.originTeamId ?? (await ledTeamInLedger(config, `${name} 팀`)).teamId;
-    const teamIds = [origin, ...(options.teamIds ?? []).filter((id) => id !== origin)];
-    const project = await config.store.createProject(config.tenantId, {
-        id: randomUUID(),
-        name,
-        createdAt: at,
-        pinned: false,
-        teamIds,
-        originTeamId: origin,
-        coordinator: { type: "instance", instanceId: harmony?.id ?? "" },
-        visibility: options.visibility ?? "public",
+    const id = randomUUID();
+    const now = new Date().toISOString();
+
+    await config.store.createProject(config.tenantId, {
+        id,
+        name: spec.name,
+        createdAt: now,
+        createdBy: maker,
+        pinned: true,
+        teamIds: spec.teamIds,
+        ...(spec.teamIds[0] === undefined ? {} : { originTeamId: spec.teamIds[0] }),
+        coordinator: { type: "instance", instanceId: spec.coordinator },
+        visibility: spec.visibility ?? "public",
+        purpose: "",
     });
+    await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: id }, createdAt: now });
 
-    if (project === undefined)
-    {
-        throw new Error("옛 프로젝트를 세우지 못했다");
-    }
-
-    await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: project.id }, createdAt: at });
-
-    return project;
+    return id;
 };
+
+/** 「지금 실행」의 답에서 연 세션만 꺼낸다. 보기만 하는 사람이 누른 답(`view-only`)은 연 세션이 없다 */
+export const startedOf = (result: StartedSession | "view-only" | undefined): StartedSession | undefined => (result === "view-only" ? undefined : result);

@@ -15,6 +15,7 @@ import { createAgent, hire } from "./instances";
 import { wakeSessions } from "./session-wakes";
 import { RELAY_TOOLS } from "./system-tools/relay";
 import { tempRoot, type TempRoot } from "./testing/root";
+import { startedOf } from "./testing/fixtures";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { runDeployment, tick } from "./wake";
 
@@ -149,7 +150,7 @@ describe("사람이 없는 턴이 되는 길", () =>
 
     it("「지금 실행」으로 연 턴은 누른 사람이 보낸 말이라 사람이 있는 턴이다", async () =>
     {
-        const started = await runDeployment(cast.morning, config);
+        const started = startedOf(await runDeployment(cast.morning, config));
 
         expect(await unattended(started?.id ?? "", MORNING)).toBe(false);
     });

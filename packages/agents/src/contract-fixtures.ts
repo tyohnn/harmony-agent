@@ -16,3 +16,7 @@ export const coordinatorIn = async (store: Store, tenantId: string, name = "코�
     // ⚠ 고용하지 못하면 빈 번호가 되고, 그 번호로 만드는 프로젝트를 DB 가 거절해 계약이 실패한다
     return { type: "instance", instanceId: instance?.id ?? "" };
 };
+
+/** 조직에 사람 하나를 세우고 그 번호를 돌려준다. 프로젝트는 만든 사람 없이 만들지 않으므로(2026-11-18) 프로젝트를 만드는 계약이 먼저 세운다 */
+export const makerIn = async (store: Store, tenantId: string, name = "만든 이"): Promise<string> =>
+    (await store.ensureMember(tenantId, { userId: crypto.randomUUID(), role: "member", name })).userId;

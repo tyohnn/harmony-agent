@@ -95,7 +95,7 @@ export interface LedgerState
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
     threadClosures: Record<string, ThreadClosure>;
-    /** `<테넌트>/<앱>` 마다 앱의 동의(9단계) */
+    /** `<테넌트>/<사람>/<앱>` 마다 앱의 동의(9단계, 사람마다는 2026-11-18). 그 전의 `<테넌트>/<앱>` 줄은 파일 DB 가 열 때 걷는다 */
     appGrants: Record<string, AppGrant>;
     /** 앱이 한 일. 덧붙인 차례대로 쌓는다 */
     appCalls: Array<AppCall>;
@@ -112,8 +112,13 @@ export interface LedgerState
 
     /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
     appCredentials: Record<string, AppCredential>;
-    /** `<테넌트>/<앱>` 마다 조직이 설치한 앱. 12단계까지는 조직마다 파일이었다 */
+    /**
+     * `<테넌트>/<앱>` 마다 조직이 설치한 앱. 12단계까지는 조직마다 파일이었다. 2026-11-18 부터 조직 앱(출처 `org`)의 등록 줄만 읽고 쓰며, 사람이 추가한 앱은
+     * `personApps` 다
+     */
     appInstallations: Record<string, AppInstallation>;
+    /** `<테넌트>/<사람>/<앱>` 마다 사람이 추가한 앱(2026-11-18) */
+    personApps: Record<string, AppInstallation>;
     /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
     linkPreferences: Record<string, LinkPreference>;
     /** 번호마다 앱 화면에 단 댓글의 스레드와 그 조직(2026-11-09) */
@@ -233,6 +238,7 @@ export const emptyLedger = (): LedgerState => ({
     sessionWakes: {},
     appCredentials: {},
     appInstallations: {},
+    personApps: {},
     linkPreferences: {},
     widgetThreads: {},
     skillCalls: [],

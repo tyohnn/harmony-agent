@@ -139,30 +139,37 @@ describe("구성원 제거하기와 역할", () =>
 
     it("소유자는 구성원을 빼고, 구성원을 소유자로 올리거나 소유자를 구성원으로 내린다", () =>
     {
-        expect(memberChangeVerdict(owner, roster, PEER, { kind: "remove" })).toEqual({ kind: "ok" });
-        expect(memberChangeVerdict(owner, roster, PEER, { kind: "role", role: "owner" })).toEqual({ kind: "ok" });
-        expect(memberChangeVerdict(owner, roster, SECOND, { kind: "role", role: "member" })).toEqual({ kind: "ok" });
+        expect(memberChangeVerdict(owner, roster, PEER, { kind: "remove" }, 0)).toEqual({ kind: "ok" });
+        expect(memberChangeVerdict(owner, roster, PEER, { kind: "role", role: "owner" }, 0)).toEqual({ kind: "ok" });
+        expect(memberChangeVerdict(owner, roster, SECOND, { kind: "role", role: "member" }, 0)).toEqual({ kind: "ok" });
     });
 
     it("구성원은 다른 사람을 빼거나 역할을 바꾸지 못한다", () =>
     {
-        expect(memberChangeVerdict(person(PEER, "member"), roster, SECOND, { kind: "remove" })).toEqual({ kind: "not-owner" });
-        expect(memberChangeVerdict(person(PEER, "member"), roster, PEER, { kind: "role", role: "owner" })).toEqual({ kind: "not-owner" });
+        expect(memberChangeVerdict(person(PEER, "member"), roster, SECOND, { kind: "remove" }, 0)).toEqual({ kind: "not-owner" });
+        expect(memberChangeVerdict(person(PEER, "member"), roster, PEER, { kind: "role", role: "owner" }, 0)).toEqual({ kind: "not-owner" });
     });
 
     it("명부에 없는 사람은 없는 것으로 답하고, 같은 역할로 바꾸면 바뀐 것이 없다", () =>
     {
-        expect(memberChangeVerdict(owner, roster, STRANGER, { kind: "remove" })).toEqual({ kind: "not-member" });
-        expect(memberChangeVerdict(owner, roster, PEER, { kind: "role", role: "member" })).toEqual({ kind: "unchanged" });
+        expect(memberChangeVerdict(owner, roster, STRANGER, { kind: "remove" }, 0)).toEqual({ kind: "not-member" });
+        expect(memberChangeVerdict(owner, roster, PEER, { kind: "role", role: "member" }, 0)).toEqual({ kind: "unchanged" });
     });
 
     it("마지막 소유자는 빼거나 강등하지 못하고, 소유자가 둘이면 자기 자신도 빼거나 내릴 수 있다", () =>
     {
         const alone = members([OWNER, "owner"], [PEER, "member"]);
 
-        expect(memberChangeVerdict(owner, alone, OWNER, { kind: "remove" })).toEqual({ kind: "last-owner" });
-        expect(memberChangeVerdict(owner, alone, OWNER, { kind: "role", role: "member" })).toEqual({ kind: "last-owner" });
-        expect(memberChangeVerdict(owner, roster, OWNER, { kind: "remove" })).toEqual({ kind: "ok" });
-        expect(memberChangeVerdict(owner, roster, OWNER, { kind: "role", role: "member" })).toEqual({ kind: "ok" });
+        expect(memberChangeVerdict(owner, alone, OWNER, { kind: "remove" }, 0)).toEqual({ kind: "last-owner" });
+        expect(memberChangeVerdict(owner, alone, OWNER, { kind: "role", role: "member" }, 0)).toEqual({ kind: "last-owner" });
+        expect(memberChangeVerdict(owner, roster, OWNER, { kind: "remove" }, 0)).toEqual({ kind: "ok" });
+        expect(memberChangeVerdict(owner, roster, OWNER, { kind: "role", role: "member" }, 0)).toEqual({ kind: "ok" });
+    });
+
+    it("남은 프로젝트를 만든 사람은 조직에서 빼지 못하고 스스로 나가지도 못한다. 역할은 바꾼다 — 만든 사람은 그 프로젝트의 하나뿐인 실행 주체다(2026-11-18)", () =>
+    {
+        expect(memberChangeVerdict(owner, roster, PEER, { kind: "remove" }, 2)).toEqual({ kind: "project-maker", projects: 2 });
+        expect(memberChangeVerdict(owner, roster, OWNER, { kind: "remove" }, 1)).toEqual({ kind: "project-maker", projects: 1 });
+        expect(memberChangeVerdict(owner, roster, PEER, { kind: "role", role: "owner" }, 2)).toEqual({ kind: "ok" });
     });
 });

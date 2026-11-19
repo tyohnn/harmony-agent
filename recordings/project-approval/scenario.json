@@ -1,0 +1,26 @@
+{
+    "name": "project-approval",
+    "description": "새 조직의 「캠페인 팀」(팀 코디네이터 「팀장」, 팀원 「리서처」)으로 프로젝트 「가을 캠페인」을 연다. 멘션 없이 남긴 말은 팀장의 채널 세션이 직접 README 를 고치며 Edit 의 승인을 묻고, 리서처를 멘션한 말은 그 스레드 세션이 같은 승인을 묻는다. 승인은 모두 허용한다. 채널 세션을 말로 먼저 열어(스레드 끝 알림이 먼저 열면 첫 메시지가 빈 세션이 된다) 테이프의 세션마다 첫 메시지가 선다. 커널의 「프로젝트를 다루는 사람」 시험(project-control.test.ts)이 이 테이프로 돈다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "default",
+    "org": "fresh",
+    "setup": {
+        "kind": "team-channel",
+        "team": "캠페인 팀",
+        "lead": "팀장",
+        "members": [
+            "리서처"
+        ],
+        "project": "가을 캠페인"
+    },
+    "messages": [
+        {
+            "text": "다른 팀원에게 맡기지 말고 네가 직접 README.md 맨 끝에 「끝」 한 줄을 더해 줘. 다른 파일은 건드리지 마"
+        },
+        {
+            "text": "@리서처 README.md 첫 줄 끝에 마침표를 하나 붙여 줘. 다른 파일은 건드리지 마"
+        }
+    ],
+    "approvals": "allow"
+}

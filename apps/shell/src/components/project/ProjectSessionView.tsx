@@ -11,6 +11,7 @@ import { fold, isBusy, type TurnOptions } from "@os-playground/session";
 
 import { completeThreadAction, replyInThreadAction } from "@/app/(app)/_lib/channelActions";
 import { interruptAction, removeQueuedAction, sendQueuedNowAction } from "@/app/(app)/_lib/sessionActions";
+import { ViewOnlyNote } from "@/components/channel/ViewOnlyNote";
 import { Composer } from "@/components/composer/Composer";
 import { storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { Transcript } from "@/components/transcript/Transcript";
@@ -27,6 +28,7 @@ import { useAnswers } from "./useAnswers";
  *
  * ⚠ 바뀐 파일 · 백그라운드 작업을 보려면 「전체 화면으로 열기」로 세션 화면에 간다. 「바뀐 파일」 카드를 눌러도 그 세션 화면으로 간다.
  * ⚠ 첨부는 아직 스레드의 답으로 보내지 못한다. 첨부가 있으면 보내지 않고 알린다.
+ * ⚠ 다른 사람이 만든 프로젝트는 보기만 한다(2026-11-18, `viewOnly`). 입력칸 대신 「보기만 할 수 있어요」가 서고 「완료하기」와 승인 단추가 없다.
  */
 export function ProjectSessionTitle({ title, onBack }: { readonly title: string; readonly onBack: () => void })
 {
@@ -38,8 +40,10 @@ export function ProjectSessionTitle({ title, onBack }: { readonly title: string;
     );
 }
 
-export function ProjectSessionOpen({ sessionId, threadId, done }: {
+export function ProjectSessionOpen({ sessionId, threadId, done, viewOnly = false }: {
     readonly sessionId: string;
+    /** 다른 사람이 만든 프로젝트라 보기만 한다. 「완료하기」를 세우지 않는다 */
+    readonly viewOnly?: boolean;
     /** 그 세션이 선 스레드. 모르면 「완료하기」를 세우지 않는다 */
     readonly threadId: string | undefined;
     readonly done: boolean;
@@ -49,7 +53,7 @@ export function ProjectSessionOpen({ sessionId, threadId, done }: {
 
     return (
         <>
-            {threadId === undefined || done
+            {threadId === undefined || done || viewOnly
                 ? null
                 : (
                     <Button variant="ghost" size="sm" disabled={pending} onClick={() => startComplete(async () => void (await completeThreadAction(threadId)))}>
@@ -115,8 +119,10 @@ function ReplyDock({ sessionId, threadId, agent, busy }: { readonly sessionId: s
     );
 }
 
-export function ProjectSessionView({ sessionId, threadId, agent }: {
+export function ProjectSessionView({ sessionId, threadId, agent, viewOnly = false }: {
     readonly sessionId: string;
+    /** 다른 사람이 만든 프로젝트라 보기만 한다. 입력칸 대신 「보기만 할 수 있어요」가 선다 */
+    readonly viewOnly?: boolean;
     /** 그 세션이 선 스레드. 모르면 입력칸을 세우지 않는다 */
     readonly threadId: string | undefined;
     readonly agent: string | undefined;
@@ -145,6 +151,7 @@ export function ProjectSessionView({ sessionId, threadId, agent }: {
                 <Transcript
                     view={view}
                     {...(viewer === undefined ? {} : { viewer })}
+                    viewOnly={viewOnly}
                     actions={{
                         answer: answers.answer,
                         answerQuestion: answers.answerQuestion,
@@ -158,7 +165,9 @@ export function ProjectSessionView({ sessionId, threadId, agent }: {
                     }}
                 />
             </div>
-            {threadId === undefined ? null : <ReplyDock sessionId={sessionId} threadId={threadId} agent={agent} busy={isBusy(view)} />}
+            {viewOnly
+                ? <div className="shrink-0 px-3 pb-3"><ViewOnlyNote /></div>
+                : threadId === undefined ? null : <ReplyDock sessionId={sessionId} threadId={threadId} agent={agent} busy={isBusy(view)} />}
         </div>
     );
 }

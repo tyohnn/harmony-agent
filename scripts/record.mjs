@@ -20,6 +20,7 @@ import { join } from "node:path";
 
 import { createJiti } from "jiti";
 
+import { unansweredAsks } from "./record/approvals.mjs";
 import { recordTeamChannel } from "./record/channel.mjs";
 import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
 import { addTeams } from "./record/teams.mjs";
@@ -180,7 +181,7 @@ const ready = async () =>
     return false;
 };
 
-/** 시나리오가 세우는 받는 이. 새 배포된 에이전트와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다 */
+/** 시나리오가 세우는 받는 이. 새 배포와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다. 시나리오의 스킬(`setup.skills`)이 있으면 그 앱을 정의의 앱 칸에 적는다 */
 const recipient = async () =>
 {
     if (scenario.setup.kind === "harmony")
@@ -191,11 +192,18 @@ const recipient = async () =>
     }
 
     const name = scenario.setup.name ?? `녹화 ${options.name} ${Date.now()}`;
-    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, ...(scenario.setup.system === undefined ? {} : { system: scenario.setup.system }), tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }], hooks: [] }) });
+    // ⚠ 에이전트 정의는 스킬을 따로 적지 않는다(2026-11-18). 시나리오의 스킬(`<앱 번호>:<스킬 이름>`)이 있으면 그 앱과 시나리오가 추가하는 앱을 정의의 앱 칸에 적는다.
+    //   앱 칸을 적으면 적은 앱만 실리므로 시나리오의 앱도 함께 적는다
+    const skillApps = (scenario.setup.skills ?? []).map((skillId) => skillId.split(":")[0] ?? "").filter((appId) => appId !== "");
+    const apps = skillApps.length === 0 ? [] : [...new Set([...(scenario.apps ?? []), ...skillApps])];
+    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, ...(scenario.setup.system === undefined ? {} : { system: scenario.setup.system }), tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }], ...(apps.length === 0 ? {} : { apps }), hooks: [] }) });
     const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
 
     return deployment.body.id;
 };
+
+/** 그 세션에서 아직 답하지 않은 승인의 질문 번호(`record/approvals.mjs`). 팀 채널을 뜰 때 승인을 기다리는 세션에 답한다 */
+const pendingAsks = (sessionId) => unansweredAsks(`${base}/api/sessions/${sessionId}/events`, cookie);
 
 /** 지금까지 본 앱 화면(도구 호출 번호). 댓글 단계가 마지막 화면에 단다 */
 const widgets = [];
@@ -372,7 +380,7 @@ const record = async () =>
     // ⚠ 팀 채널은 받는 이 하나가 아니라 팀을 세우고 채널에 말을 남긴다(`record/channel.mjs`)
     if (scenario.setup.kind === "team-channel")
     {
-        const channel = await recordTeamChannel({ call, scenario, modelId: model.id, options: { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) } });
+        const channel = await recordTeamChannel({ call, scenario, modelId: model.id, turnOptions: { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) }, pendingAsks });
 
         return channel.ok ? finish(channel.costUsd) : channel;
     }
@@ -391,17 +399,7 @@ const record = async () =>
         return teamed;
     }
 
-    // ⚠ 배포된 에이전트의 세션은 그 배포된 에이전트에 붙인 앱만 싣는다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
-    for (const app of scenario.apps ?? [])
-    {
-        const attached = await call("/api/attachments", { method: "POST", body: JSON.stringify({ target: { kind: "agent", instanceId }, item: { kind: "app", appId: app } }) });
-
-        if (attached.status >= 400 && attached.status !== 409)
-        {
-            return { ok: false, reason: `앱 ${app} 을 받는 이에게 붙이지 못했어요(${attached.status})` };
-        }
-    }
-
+    // ⚠ 붙이기(`/api/attachments`)는 걷었다(2026-11-11 · 2026-11-18). 배포의 세션은 실행 주체(뜨는 나)가 추가한 앱을 모두 싣는다
     // ⚠ 권한 방식이 없으면 묻는 쪽으로 뜬다. 재생(커널의 `scenarioOptions`)과 같아야 테이프와 짝지어진다
     const turnOptions = { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
     let sessionId;

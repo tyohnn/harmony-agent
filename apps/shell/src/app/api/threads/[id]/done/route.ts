@@ -9,7 +9,7 @@ import { asPerson } from "../../../_lib/kernel";
  * | 답 | 뜻 |
  * |---|---|
  * | 200 | 끝냈다. `{ at, result }` |
- * | 403 | 그 채널의 구성원이 아니다(`reason: "not-member"`, 12b) |
+ * | 403 | 그 채널의 구성원이 아니다(`reason: "not-member"`, 12b). 다른 사람이 만든 프로젝트의 스레드다(`reason: "view-only"`, 2026-11-18) |
  * | 404 | 없는 스레드이거나 볼 수 없는 채널이다 |
  */
 export const POST = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
@@ -22,6 +22,8 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ id
             return Response.json({ at: completed.record.closure.at, result: completed.record.closure.result });
         case "not-member":
             return Response.json({ error: "채널에 참여하면 스레드를 완료할 수 있어요.", reason: "not-member" }, { status: 403 });
+        case "view-only":
+            return Response.json({ error: "프로젝트를 만든 사람만 스레드를 완료할 수 있어요.", reason: "view-only" }, { status: 403 });
         case "missing":
         case "invalid":
             return Response.json({ error: "스레드가 없어요." }, { status: 404 });

@@ -4,12 +4,12 @@ import type { AgentConfig, TriggerTemplate } from "./definition";
 /**
  * 에이전트 정의의 앱 · 규칙 · 에이전트 정의의 트리거(2026-11-18, `docs/decisions/2026-11-17-하모니가-프로젝트를-돌리고-대화의-주체는-사람-한-명이다.md` 3 · 5번).
  *
- * - 앱: 조직이 설치한 앱 가운데 이 에이전트가 쓰는 것. 세션은 에이전트 정의에 적힌 앱만 싣는다(`appsToLoad`).
+ * - 앱: 이 에이전트가 쓰는 앱. 세션은 정의에 적힌 앱 가운데 실행 주체(`runnerOf`)가 추가한 것만 싣는다(`appsToLoad`, 2026-11-18).
  * - 규칙: 「이렇게 하라 / 하지 마라」는 행동의 약속이다. 프로젝트와 에이전트가 갖고 시스템 프롬프트의 「## 규칙」에 실린다(`composeRules`).
  *   사실은 규칙이 아니라 메모리에 둔다.
  * - 에이전트 정의의 트리거: 스케줄러 · 웹훅. 에이전트를 프로젝트에 더할 때 프로젝트의 트리거로 복사된다(옮기는 차례 4). 여기서는 본만 든다.
  *
- * ⚠ **세 칸은 없어도 된다.** 칸이 없는 옛 버전은 빈 목록으로 읽는다(`definitionParts`). 다만 앱 칸이 없는 옛 에이전트 정의는 지금까지처럼 설치한 앱을
+ * ⚠ **세 칸은 없어도 된다.** 칸이 없는 옛 버전은 빈 목록으로 읽는다(`definitionParts`). 다만 앱 칸이 없는 옛 정의는 지금까지처럼 실행 주체가 추가한 앱을
  *    모두 싣는다. 빈 목록으로 읽어 앱을 모두 빼면 고치지 않은 에이전트가 말없이 앱을 잃기 때문이다. 앱 칸을 한 번 적으면 적은 것만 싣는다.
  * ⚠ 바꾸면 다른 칸처럼 새 버전이 선다(`updateOutcome`).
  */
@@ -25,7 +25,7 @@ type Parts = Pick<AgentConfig, "apps" | "rules" | "triggers">;
 /** 에이전트 정의의 세 칸. 없는 칸은 빈 목록이다 */
 export const definitionParts = (config: Parts): DefinitionParts => ({ apps: config.apps ?? [], rules: config.rules ?? [], triggers: config.triggers ?? [] });
 
-/** 에이전트 정의에 적혔지만 세션에 싣지 않은 앱과 그 이유. 설치하지 않았거나(`not-installed`) 연결하지 않았다(`not-connected`) */
+/** 정의에 적혔지만 세션에 싣지 않은 앱과 그 이유. 실행 주체가 추가하지 않았거나(`not-installed`) 연결하지 않았다(`not-connected`) */
 export interface DroppedApp
 {
     readonly appId: string;
@@ -33,7 +33,7 @@ export interface DroppedApp
 }
 
 /**
- * 세션이 싣는 앱. 에이전트 정의에 적힌 앱 가운데 조직이 설치한 것만이고, 설치하지 않은 앱은 이유와 함께 돌려준다. 앱 칸이 없는 옛 에이전트 정의는 설치한 앱을 모두 싣는다.
+ * 세션이 싣는 앱. 정의에 적힌 앱 가운데 실행 주체가 추가한 것만이고, 추가하지 않은 앱은 이유와 함께 돌려준다. 앱 칸이 없는 옛 정의는 추가한 앱을 모두 싣는다.
  * 연결하지 않은 앱은 토큰을 읽는 커널이 가린다(`app-turn.ts` 의 `unconnected`).
  */
 export const appsToLoad = (config: Pick<AgentConfig, "apps">, installed: ReadonlyArray<string>): { readonly ids: ReadonlyArray<string>; readonly dropped: ReadonlyArray<DroppedApp> } =>

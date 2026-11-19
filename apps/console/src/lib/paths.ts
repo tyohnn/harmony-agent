@@ -34,9 +34,9 @@ export const paths = {
     submission: (id: string): string => `/submissions/${enc(id)}`,
     submitVersion: (versionId: string): string => `/versions/${enc(versionId)}/submit`,
 
-    /** 창의 스토어 화면 */
+    /** 창의 앱 상세. 스토어 앱과 커넥터가 같은 `/apps/<번호>` 다(2026-11-17) */
     storeApp: (slug: string): string => `${SHELL}/apps/${enc(slug)}`,
-    storeConnector: (slug: string): string => `${SHELL}/customize/connectors/${enc(slug)}`,
+    storeConnector: (slug: string): string => `${SHELL}/apps/${enc(slug)}`,
     /** 창의 「앱 열기」(설치한 앱이면 첫 메시지를 채운 새 세션 열기 화면) */
     shellOpenApp: (appId: string, prompt: string): string => `${SHELL}/apps/open/${enc(appId)}?prompt=${enc(prompt)}`,
     shell: (): string => SHELL,

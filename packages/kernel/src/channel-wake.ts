@@ -151,6 +151,8 @@ export type Completed =
     | { readonly kind: "missing" }
     /** 그 채널의 구성원이 아니다. 완료는 코디네이터를 실행하므로 에이전트를 멘션하는 것과 같이 구성원만 누른다(12b) */
     | { readonly kind: "not-member" }
+    /** 다른 사람이 만든 프로젝트의 스레드다. 보기만 한다(2026-11-18) */
+    | { readonly kind: "view-only" }
     /** 사람이 호출하지 않았다 */
     | { readonly kind: "invalid" };
 
@@ -172,7 +174,7 @@ export const completeThread = async (messageId: string, config: KernelConfig, no
 
     if (standing?.member === false)
     {
-        return { kind: "not-member" };
+        return { kind: root?.channel.kind === "project" ? "view-only" : "not-member" };
     }
 
     const info = root === undefined || standing === undefined ? undefined : await channelInfo(root.channel, config);
