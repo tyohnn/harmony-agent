@@ -138,7 +138,7 @@ describe("사람이 없는 턴이 되는 길", () =>
         await config.store.scheduleAppWake(config.tenantId, { id: randomUUID(), appId: "todo", appName: "할 일", deploymentId: cast.morning, sessionId: copySession, at, createdAt: at });
 
         const [run] = await tick(schedule, now);
-        const woken = run?.sessionId ?? "";
+        const woken = run !== undefined && "sessionId" in run ? run.sessionId : "";
 
         expect(await unattended(woken, MORNING)).toBe(true);
 
