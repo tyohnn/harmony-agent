@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTenantEvent, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team, type TenantEvent } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -90,6 +90,76 @@ const stamp = (file: string): string | undefined =>
     return `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
 };
 
+/**
+ * 조직의 이벤트 로그 파일(2026-11-19). 조직마다 `tenant-log/<조직>.jsonl` 에 한 줄씩 덧붙이고, 상태 파일(`ledger.json`)은 다시 쓰지 않는다.
+ *
+ * ⚠ 읽은 줄은 프로세스 안에 들고, 파일의 크기가 마지막으로 보거나 쓴 크기와 다르면(창과 콘솔이 같은 폴더를 쓴다) 다시 읽는다.
+ * ⚠ 쓰다 끊긴 줄과 이 코드가 모르는 종류의 줄은 버린다.
+ */
+const tenantLogFiles = (logDir: string) =>
+{
+    const fileOf = (tenantId: string): string => join(logDir, `${tenantId}.jsonl`);
+    const known = new Map<string, { size: number; events: Array<TenantEvent> }>();
+
+    const sizeOf = (file: string): number => (existsSync(file) ? statSync(file).size : 0);
+
+    const parse = (text: string): Array<TenantEvent> => text.split("\n").filter((line) => line !== "").flatMap((line) =>
+    {
+        try
+        {
+            const parsed: unknown = JSON.parse(line);
+
+            return isTenantEvent(parsed) ? [parsed] : [];
+        }
+        catch
+        {
+            return [];
+        }
+    });
+
+    const read = (tenantId: string): Array<TenantEvent> =>
+    {
+        const file = fileOf(tenantId);
+        const size = sizeOf(file);
+        const cached = known.get(tenantId);
+
+        if (cached !== undefined && cached.size === size)
+        {
+            return cached.events;
+        }
+
+        const events = size === 0 ? [] : parse(readFileSync(file, "utf8"));
+
+        known.set(tenantId, { size, events });
+
+        return events;
+    };
+
+    return {
+        appendTenantLog: (tenantId: string, event: TenantEvent): void =>
+        {
+            const events = read(tenantId);
+            const line = `${JSON.stringify(event)}\n`;
+
+            mkdirSync(logDir, { recursive: true });
+            appendFileSync(fileOf(tenantId), line);
+            known.set(tenantId, { size: sizeOf(fileOf(tenantId)), events: [...events, event] });
+        },
+        readTenantLog: (tenantId: string): ReadonlyArray<TenantEvent> => read(tenantId),
+        replaceTenantLog: (tenantId: string, events: ReadonlyArray<TenantEvent>): void =>
+        {
+            const file = fileOf(tenantId);
+            const draft = `${file}.${process.pid}.tmp`;
+
+            mkdirSync(logDir, { recursive: true });
+            writeFileSync(draft, events.map((event) => `${JSON.stringify(event)}\n`).join(""));
+            renameSync(draft, file);
+            known.set(tenantId, { size: sizeOf(file), events: [...events] });
+        },
+        tenantLogs: (): ReadonlyArray<string> => (existsSync(logDir) ? readdirSync(logDir).filter((name) => name.endsWith(".jsonl")).map((name) => name.slice(0, -".jsonl".length)) : []),
+    };
+};
+
 export const fileStore = (dir: string): Store =>
 {
     const eventsDir = join(dir, "events");
@@ -100,6 +170,8 @@ export const fileStore = (dir: string): Store =>
     const transcriptFile = (sessionId: string, key: string): string => join(transcriptsDir(sessionId), `${createHash("sha256").update(key).digest("hex")}.jsonl`);
 
     mkdirSync(eventsDir, { recursive: true });
+
+    const logs = tenantLogFiles(join(dir, "tenant-log"));
 
     let seen = stamp(ledgerFile);
     // ⚠ 다른 프로세스가 파일을 바꿔 DB 를 다시 지어도 실행되는 턴(`os` 창구 · 대리 창구)은 남는다
@@ -140,6 +212,9 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 앱과 연결이 사람마다가 되기 전(2026-11-18)의 조직 설치 줄과 사람 밖의 금고 줄은 걷는다. Postgres 는 마이그레이션(20261118003000)이 지운다
         const personOnly = withoutOrgScoped({ appInstallations: moved.appInstallations, appCredentials });
 
+        // ⚠ 로그를 상태 파일에 두던 때(2026-11-19 의 첫 모양)의 칸은 걷는다. 로그는 조직마다의 파일(`tenant-log/`)에 있다
+        Reflect.deleteProperty(loaded, "tenantLog");
+
         return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, connectors, ...moved, ...personOnly }, {
             turnShelf: shelf,
             save: (state) =>
@@ -151,6 +226,7 @@ export const fileStore = (dir: string): Store =>
                 renameSync(draft, ledgerFile);
                 seen = stamp(ledgerFile);
             },
+            ...logs,
             appendEvent: (sessionId, entry) => appendFileSync(eventsFile(sessionId), `${JSON.stringify(entry)}\n`),
             readEvents: (sessionId) => (existsSync(eventsFile(sessionId))
                 ? readFileSync(eventsFile(sessionId), "utf8").split("\n").filter((line) => line !== "").flatMap((line) =>

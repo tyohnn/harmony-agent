@@ -49,6 +49,14 @@ export interface TenantEvent
 
 export type NewTenantEvent = Omit<TenantEvent, "seq">;
 
+/** 파일에서 읽은 한 줄이 이벤트인가. 파일 DB 가 로그 파일을 읽을 때 쓴다. 이 코드가 모르는 종류는 이벤트가 아니다 */
+export const isTenantEvent = (value: unknown): value is TenantEvent =>
+    typeof value === "object" && value !== null
+    && "seq" in value && typeof value.seq === "number" && Number.isSafeInteger(value.seq)
+    && "at" in value && typeof value.at === "string"
+    && "kind" in value && TENANT_EVENT_KINDS.some((kind) => kind === value.kind)
+    && "topics" in value && Array.isArray(value.topics) && value.topics.every((topic: unknown) => typeof topic === "string");
+
 /** 로그를 남겨 두는 날. `/api/cron/tick` 이 이보다 오래된 이벤트를 지운다(`pruneTenantEvents`) */
 export const LOG_RETENTION_DAYS = 7;
 

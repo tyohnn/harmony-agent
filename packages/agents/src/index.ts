@@ -173,6 +173,7 @@ export {
     channelTopic,
     eventOfWrite,
     instanceTopic,
+    isTenantEvent,
     LOG_RETENTION_DAYS,
     LOGGED_SESSION_EVENTS,
     LOGGED_WRITES,
