@@ -151,14 +151,20 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
         return "managed";
     }
 
-    if (await getProject(id, config) !== undefined && !canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
+    const before = await getProject(id, config);
+
+    if (before === undefined)
+    {
+        return undefined;
+    }
+
+    if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
     {
         return "view-only";
     }
 
-    const before = await config.store.getProject(config.tenantId, id);
     const project = await config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
-    const joinedNow = before !== undefined && !before.invitees.some((row) => row.type === "instance" && row.instanceId === invitee.instanceId);
+    const joinedNow = !before.invitees.some((row) => row.type === "instance" && row.instanceId === invitee.instanceId);
 
     // ⚠ 새로 더한 에이전트만 그 에이전트 정의의 트리거를 프로젝트의 줄로 복사한다(2026-11-18). 이미 더한 에이전트를 다시 더해도 줄이 겹치지 않는다
     if (project !== undefined && joinedNow)
