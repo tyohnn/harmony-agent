@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { agentReadsSpace, audienceSeesSpace } from "./audience";
 import { audienceCoversSpace, spaceWriteVerdict } from "./audience-write";
-import { canRead, canWrite, readableSpaces, type SpaceScope } from "./drive";
+import { canRead, canWrite, hasAgentSpace, readableSpaces, type SpaceScope } from "./drive";
 import { canEditFile, canManageShares, canReadFile, fileWriteVerdict, shareVerdict } from "./drive-share";
 import { blankConfig } from "./definition";
 import { harmonyConfig, managedInstanceIds } from "./harmony";
@@ -89,30 +89,42 @@ describe("에이전트 공간은 조직의 사람이 읽고 소유자만 쓴다"
 
 });
 
-describe("하모니의 에이전트 공간은 사람이 읽기만 한다(2026-11-19)", () =>
+describe("하모니에게는 에이전트 공간이 없다(2026-11-19)", () =>
 {
     const withHarmony: Roster = { ...roster, instanceIds: [...roster.instanceIds, "하모니"], managedInstanceIds: ["하모니"] };
     const harmonyHome: SpaceScope = { kind: "agent", instanceId: "하모니" };
 
-    it("조직 소유자도 하모니의 에이전트 공간에 쓰지 못한다. 조직의 사람은 그대로 읽는다 — 하모니는 운영이 관리한다", () =>
+    it("하모니의 에이전트 공간은 조직 소유자도 하모니 자신도 읽지 못하고 쓰지 못한다 — 없는 공간과 같다", () =>
     {
-        expect(canWrite(withHarmony, user(ID.owner), harmonyHome)).toBe(false);
+        expect(hasAgentSpace(withHarmony, "하모니")).toBe(false);
+        expect(hasAgentSpace(withHarmony, "카피")).toBe(true);
+        expect(canRead(withHarmony, agent("하모니"), harmonyHome)).toBe(false);
         expect(canWrite(withHarmony, user(ID.owner), copyHome)).toBe(true);
 
         for (const id of Object.values(ID))
         {
-            expect(canRead(withHarmony, user(id), harmonyHome)).toBe(true);
+            expect(canRead(withHarmony, user(id), harmonyHome)).toBe(false);
+            expect(canWrite(withHarmony, user(id), harmonyHome)).toBe(false);
         }
     });
 
-    it("하모니의 공간의 파일은 고치지도 새로 만들지도 공유하지도 못하고, 그 공간을 대상으로 공유하지도 못한다", () =>
+    it("남아 있는 하모니의 공간의 파일은 아무도 읽지도 고치지도 공유하지도 못하고, 그 공간을 대상으로 공유하지도 못한다", () =>
     {
         const file = { owner: harmonyHome, shares: [] };
 
+        expect(canReadFile(withHarmony, user(ID.owner), file)).toBe(false);
         expect(canEditFile(withHarmony, user(ID.owner), file)).toBe(false);
         expect(canManageShares(withHarmony, user(ID.owner), harmonyHome)).toBe(false);
         expect(shareVerdict(withHarmony, user(ID.owner), marketing, harmonyHome)).toBe("missing-target");
         expect(shareVerdict(withHarmony, user(ID.owner), marketing, copyHome)).toBe("ok");
+    });
+
+    it("하모니의 공간에 공유해 둔 파일은 그 공유로 읽히지 않는다. 주인 공간에서는 그대로 읽힌다", () =>
+    {
+        const file = { owner: marketing, shares: [{ target: harmonyHome, access: "edit" as const }] };
+
+        expect(canReadFile(withHarmony, agent("하모니"), file)).toBe(false);
+        expect(canReadFile(withHarmony, user(ID.minji), file)).toBe(true);
     });
 
     it("운영이 관리하는 에이전트 정의를 가리키는 배포된 에이전트의 번호를 고른다", () =>

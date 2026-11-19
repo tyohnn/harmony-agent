@@ -91,7 +91,10 @@ export const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolea
 /** 세션이 호출하면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 호출하면 늘 그렇다 */
 export const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
 
-/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만, 에이전트 공간이면 하모니의 내부 줄(`managedInstanceIds`)도 싣는다 */
+/**
+ * 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다. 하모니의 내부 줄(`managedInstanceIds`)은 늘 싣는다. 하모니에게는 에이전트 공간이 없어
+ * 그 공간을 주인으로 삼거나 공유받은 파일이 어느 공간의 판정에서도 읽히지 않아야 한다(2026-11-19).
+ */
 const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
 {
     const [members, instances, teams, project, agents] = await Promise.all([
@@ -99,7 +102,7 @@ const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roste
         config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         scope.kind === "project" ? config.store.getProject(config.tenantId, scope.projectId) : Promise.resolve(undefined),
-        scope.kind === "agent" ? config.store.listAgents(config.tenantId) : Promise.resolve([]),
+        config.store.listAgents(config.tenantId),
     ]);
 
     return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects: project === undefined ? [] : [project] };

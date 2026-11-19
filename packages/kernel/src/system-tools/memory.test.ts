@@ -10,7 +10,7 @@ import { hireInLedger, projectInLedger } from "../testing/fixtures";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./index";
 import { MEMORY_TOOLS } from "./memory";
-import { AGENT_MEMORY_READONLY, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory-access";
+import { AGENT_MEMORY_READONLY, NO_AGENT_PLACE, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory-access";
 import { autoAllowed, type ToolCaller, type ToolOutcome } from "./registry";
 
 /**
@@ -197,6 +197,19 @@ describe("메모리 도구 묶음", () =>
         }
 
         expect(data(await call("memory.view", { path: "/memories/agent" }, sessions[0]!)).files).not.toContainEqual(expect.objectContaining({ path: "/memories/agent/tone.md" }));
+    });
+
+    it("하모니의 세션은 프로젝트 메모리만 갖는다. /memories 와 memory.list 는 프로젝트 자리만 싣고, /memories/agent 를 보거나 쓰면 에이전트 메모리가 없다고 거절한다(2026-11-19)", async () =>
+    {
+        const harmony = await inProject(cast.harmony);
+
+        expect(data(await call("memory.view", { path: "/memories" }, harmony)).places).toEqual([{ path: "/memories/project", kind: "project" }]);
+        expect((data(await call("memory.list", {}, harmony)).places as ReadonlyArray<{ readonly kind: string }>).map((place) => place.kind)).toEqual(["project"]);
+        expect(data(await call("memory.list", { place: "agent" }, harmony)).places).toEqual([]);
+        expect(await call("memory.view", { path: "/memories/agent" }, harmony)).toEqual({ ok: false, message: NO_AGENT_PLACE });
+        expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: NOTE }, harmony)).toEqual({ ok: false, message: NO_AGENT_PLACE });
+        expect(await call("memory.rename", { old_path: "/memories/project/a.md", new_path: "/memories/agent/a.md" }, harmony)).toMatchObject({ ok: false });
+        expect(await call("memory.view", { path: "/memories/dm" }, harmony)).toEqual({ ok: false, message: NO_PLACE });
     });
 
     it("비공개 프로젝트의 대화는 그 프로젝트의 메모리에 쓴다", async () =>

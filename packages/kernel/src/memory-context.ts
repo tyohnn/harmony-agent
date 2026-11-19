@@ -30,7 +30,7 @@ export const sessionPlaces = async (sessionId: string, instanceId: string, confi
         return undefined;
     }
 
-    const places = memoryPlaces(range.audience, instanceId);
+    const places = memoryPlaces(range.audience, instanceId, range.roster);
 
     return { audience: range.audience, places, keepsIndex: places.some((place) => place.kind === "project" && indexWriter(place, range.roster, instanceId)) };
 };
