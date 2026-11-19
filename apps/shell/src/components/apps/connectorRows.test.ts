@@ -1,3 +1,4 @@
+import { harmonyConfig } from "@os-playground/agents";
 import { describe, expect, it } from "vitest";
 
 import type { ConnectionInfo } from "./connection";
@@ -91,8 +92,13 @@ describe("커넥터를 쓰는 에이전트", () =>
 
     it("에이전트 정의의 앱 칸에 그 연결이 적힌 에이전트만 이름과 상세 주소로 선택한다. 앱 칸이 없는 옛 에이전트 정의는 설치한 앱 모두를 쓴다", () =>
     {
-        const found = usersOf([agent("a1", "리서처", ["notion"]), agent("a2", "작가", ["linear"]), agent("a3", "비서", []), agent("a4", "하모니")], "notion");
+        const found = usersOf([agent("a1", "리서처", ["notion"]), agent("a2", "작가", ["linear"]), agent("a3", "비서", []), agent("a4", "정리")], "notion");
 
-        expect(found).toEqual([{ id: "a1", name: "리서처", href: "/agents/a1" }, { id: "a4", name: "하모니", href: "/agents/a4" }]);
+        expect(found).toEqual([{ id: "a1", name: "리서처", href: "/agents/a1" }, { id: "a4", name: "정리", href: "/agents/a4" }]);
+    });
+
+    it("하모니는 쓰는 에이전트로 서되 상세로 가는 링크가 없다 — 운영이 관리하는 에이전트다", () =>
+    {
+        expect(usersOf([{ id: "h", config: harmonyConfig() }], "notion")).toEqual([{ id: "h", name: "하모니" }]);
     });
 });

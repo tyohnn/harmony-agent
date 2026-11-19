@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Account, Bot, Plus, UserPlus } from "@os-playground/ui/icons";
 
 import type { InstanceChoice } from "@/lib/agentsApi";
+import { deployedAgents } from "@/lib/managedAgent";
 import { addTeamMemberAction } from "@/app/(app)/_lib/channelActions";
 import { removeTeamMemberAction, setTeamLeadAction } from "@/app/(app)/_lib/teamActions";
 import type { Sent } from "@/lib/request";
@@ -44,7 +45,7 @@ export function MembersTab({ detail, deployments }: {
     const teamId = detail.team.id;
     const me: Actor = { type: "user", userId: detail.me.userId };
     const joined = new Set(detail.members.map((member) => actorKey(actorOfMember(member))));
-    const free = deployments.filter((deployment) => !joined.has(actorKey({ type: "instance", instanceId: deployment.id })));
+    const free = deployedAgents(deployments).filter((deployment) => !joined.has(actorKey({ type: "instance", instanceId: deployment.id })));
     /** 바꾸고 나면 액션이 서버에서 팀을 다시 그린다. 실패의 이유만 여기서 적는다 */
     const run = (action: () => Promise<Sent<unknown>>): void =>
     {

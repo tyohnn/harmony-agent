@@ -11,6 +11,7 @@ import { AgentDetail, AgentRow, MemoryView } from "@/lib/agentsApi";
 import { AppCatalogRow } from "@/lib/appCatalog";
 import { DeploymentDetail } from "@/lib/deploymentsApi";
 import { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
+import { orgDefinitions } from "@/lib/managedAgent";
 import { paths } from "@/lib/paths";
 
 import { readRoute } from "../../_lib/route";
@@ -19,12 +20,13 @@ import { readRoute } from "../../_lib/route";
  * 에이전트 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 읽지 못하면(없거나 볼 수 없는 에이전트 · 배포된 에이전트) `undefined` 다. 화면은 「없어요」를 세운다. 목록은 읽지 못하면 비어 있다.
+ * ⚠ 에이전트 정의의 목록에 하모니는 서지 않는다(2026-11-19, `orgDefinitions`). 창구는 그대로 싣는다(커넥터를 쓰는 에이전트가 읽는다).
  */
 export const loadAgentList = async (): Promise<ReadonlyArray<AgentRow>> =>
 {
     const sent = await readRoute(Schema.Array(AgentRow), agentsGet, paths.agentsApi(), { params: {} });
 
-    return sent.ok ? sent.value : [];
+    return sent.ok ? orgDefinitions(sent.value) : [];
 };
 
 export const loadAgentDetail = async (id: string): Promise<AgentDetail | undefined> =>

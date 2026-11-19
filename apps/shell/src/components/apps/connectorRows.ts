@@ -1,3 +1,5 @@
+import { isManaged, type AgentConfig } from "@os-playground/agents";
+
 import { paths } from "@/lib/paths";
 
 import type { ConnectionInfo } from "./connection";
@@ -92,8 +94,9 @@ export interface PanelUser
 /**
  * 커넥터를 쓰는 에이전트. 에이전트 정의의 앱 칸에 그 커넥터의 연결(앱 번호)이 적힌 것이다(2026-11-18, 에이전트 정의는 MCP 서버를 적지 않는다).
  * 앱 칸이 없는 옛 에이전트 정의는 설치한 앱을 모두 싣으므로 쓰는 것으로 센다. 서버가 에이전트 목록을 읽어 이 함수로 거르고 화면(`ConnectorStatusPanel`)에 값으로 넘긴다.
+ * ⚠ 하모니도 쓰는 에이전트로 서지만 링크가 없다. 하모니는 운영이 관리하는 에이전트라 상세를 열지 않는다(2026-11-19).
  */
-export const usersOf = (agents: ReadonlyArray<{ readonly id: string; readonly config: { readonly name: string; readonly apps?: ReadonlyArray<string> } }>, appId: string): ReadonlyArray<PanelUser> =>
+export const usersOf = (agents: ReadonlyArray<{ readonly id: string; readonly config: { readonly name: string; readonly apps?: ReadonlyArray<string> } & Pick<AgentConfig, "metadata"> }>, appId: string): ReadonlyArray<PanelUser> =>
     agents
         .filter((agent) => agent.config.apps === undefined || agent.config.apps.includes(appId))
-        .map((agent) => ({ id: agent.id, name: agent.config.name, href: paths.agent(agent.id) }));
+        .map((agent) => ({ id: agent.id, name: agent.config.name, ...(isManaged(agent.config) ? {} : { href: paths.agent(agent.id) }) }));
