@@ -1,4 +1,6 @@
-import { channelOfKey, channelTopic, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type NewTenantEvent, type SessionRecord, type Store, type TenantEvent } from "@os-playground/agents";
+import { channelOfKey, channelTopic, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type NewTenantEvent, type SessionRecord, type Store, type TenantEvent, type TenantLogRead } from "@os-playground/agents";
+
+import type { KernelConfig } from "./config";
 
 /**
  * 「바뀌었음」 버스와 조직의 이벤트 로그를 남기는 DB(2026-11-19, `docs/decisions/2026-11-19-조직마다-하나의-순서-있는-로그를-두고-신호와-스레드-끝-알림은-커서로-따라간다.md`).
@@ -168,6 +170,14 @@ const refTopics = (store: Store) =>
         return spaceOf(tenantId, ref.space);
     };
 };
+
+/**
+ * 그 조직의 로그를 커서(`after`) 뒤로 `limit` 개까지 읽는다. 창의 신호 흐름이 쓰는 길이다(`apps/shell/src/app/api/_lib/changeStream.ts`). `limit` 이 0 이면 머리 번호만 묻는다.
+ *
+ * ⚠ 이벤트에는 번호 · 때 · 종류 · 토픽만 있다. 호출하는 쪽은 겹치는 토픽이 있을 때 들어온 사람의 관문으로 다시 읽는다.
+ */
+export const followLog = async (config: Pick<KernelConfig, "store" | "tenantId">, after: number, limit?: number): Promise<TenantLogRead> =>
+    config.store.readTenantEvents(config.tenantId, after, limit);
 
 /**
  * 조직의 로그에 이벤트 하나를 덧붙인다. 때는 지금이다. 커널이 로그에 쓰는 길(지켜보는 쓰기 · 세션의 이벤트)이 모두 이 함수를 지난다.
