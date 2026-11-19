@@ -1332,6 +1332,15 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | 어느 도구도 물은 도구와 다른 이름의 규칙을 제안하지 않았다. 다른 이름으로 제안하는 짝(파일 도구 묶음 같은 것)은 보지 못해 도메인에 짝의 표를 두지 않았다 | 실물 호출 |
 | 읽기만 하는 셸 명령(`git status`)은 묻지 않고 실행됐다 | 실물 호출 |
 
+## 하모니가 돌리는 프로젝트(2026-11-17)
+
+| 본 것 | 근거 |
+|---|---|
+| AI Gateway 를 지나 뜬 테이프는 요청의 모델을 `anthropic/claude-haiku-5.5` 로 적는다. Console 키로 재생하면 `claude-haiku-5-5` 로 물어 짝이 맞지 않았다. 지금은 짝짓기 키에서 둘을 같은 모델로 접는다(`tape.ts` 의 `modelKey`) | 녹화 `project-harmony`(첫 녹화) |
+| 같은 말로 맡겨도 하모니는 녹화마다 `thread_send` 와 `thread_open` 을 번갈아 고른다. 테스트는 하모니의 문장이 아니라 오른쪽 「세션」 탭에 선 줄로 확인한다 | 녹화 `project-harmony`(세 번 뜸) |
+| 「끝내면 돼」라고 맡기면 리서처가 세 줄을 여러 메시지로 나눠 쓴 뒤 「답은 위 세 줄이고…」로 `thread_done` 을 불렀다. 하모니가 받은 끝 알림에는 마지막 답만 실려 「정리한 세 줄이 스레드에 남아 있지 않다」고 되물었다. 알림과 스레드의 말이 SDK 의 결과(마지막 메시지)만 읽은 것이 원인이었다. 지금은 그 턴에 쓴 글을 모두 잇는다(`turnReply`) | 갈아 끼운 녹화 `project-harmony` 의 둘째 판에서 보고, 코드에서 확인 |
+| 고객 모드(세션 정보 레일이 없을 때)에서 사이드 패널을 처음 열면 대화 안의 앱 화면(iframe)이 다시 뜬다. 레일이 늘 오른쪽 칸을 잡던 때에는 대화 칸의 너비가 바뀌지 않아 드러나지 않았다. `ChatSplit` 이 칸이 없을 때 다른 나무를 그리는 것을 같은 묶음으로 바꿔도 그대로였다. 대화 칸의 너비가 바뀔 때 무대 층이 화면을 다시 세우는 것으로 보인다. `apps.spec.ts` 는 그때까지 디버그 모드로 잰다 | 추측(e2e `apps.spec.ts` 에서 디버그 모드면 통과하고 고객 모드면 실패, 2026-11-17) |
+
 ## 실행 주체의 앱과 프로젝트의 승인(2026-11-18)
 
 `docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md` 의 두 규칙을 Haiku 5.5 · 낮음 · 승인 요청으로 떴다. 둘 다 AI Gateway 로 떴다.
@@ -1345,3 +1354,22 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | 스레드가 먼저 끝나 그 알림이 코디네이터의 채널 세션을 열면, 그 세션의 첫 메시지가 빈 글로 적혀 테이프의 세션 줄(`kind: "session"`)이 빈 글이 된다. 그러면 첫 메시지가 빈 세션 모두가 그 테이프로 짝지어질 수 있어, 채널 세션을 말로 먼저 여는 차례로 다시 떴다 | 녹화(첫 번째 `project-approval`, 갈아 끼웠다) |
 | AI Gateway 로 뜬 테이프의 모델 이름은 `anthropic/claude-haiku-5.5` 이고 Anthropic 길로 재생하는 요청은 `claude-haiku-5-5` 다. 짝짓기는 그 꼴의 차이를 걷고 견준다(`packages/session` 의 `pickCall`) | 녹화 `recordings/project-approval` · `recordings/project-coordinator` 의 `model` 칸 |
 | 커널 시험에서도 테이프로 진짜 턴을 실행할 수 있다. 대리 창구 라우트 자리에 작은 HTTP 서버를 세우면(`testing/tape-replay.ts`) 실행기와 클로드 코드가 진짜로 돌고, 한 턴이 1~2초다 | `project-control.test.ts` · `approvals.test.ts` · `runner-apps-recorded.test.ts` |
+
+## 자리의 샌드박스를 Ubuntu 이미지로(2026-11-19)
+
+옛 런타임 `node24`(Amazon Linux)를 걷고 `vercel/sandbox/universal` 로 세우게 했다(`runner/vercel-sandbox.ts` 의 `SANDBOX_IMAGE`, 디스크 배치 버전 3).
+이 컨테이너의 프록시 자격은 Sandbox API 에서 403 이라 어댑터를 그대로 실행하지 못했다. Vercel MCP 로 같은 이미지 · 같은 포트 · 설치 호스트만 연 정책의
+샌드박스를 켜고, 어댑터가 보내는 명령(`ensureAgent` · `ensureRunner` · `ensureWork` · 브라우저 설치와 데몬)을 같은 순서 · 같은 사용자로 실행했다. 잰 뒤 삭제했다.
+
+| 본 것 | 근거 |
+|---|---|
+| `universal` · `ubuntu` 둘 다 Ubuntu 26.04.1, glibc 2.43 이다. 기본 사용자는 `ubuntu`(uid 1000, 암호 없이 sudo), HOME 은 `/vercel`(755)이고 `/vercel/sandbox` · `/vercel/runtimes` 는 없다 | 실물 |
+| `universal` 에는 Node 24.22(`/usr/local/bin`) · npm · git · python3 이 있고 `ubuntu` 에는 셋 다 없다. 그래서 `universal` 을 골랐다(사람의 결정) | 실물 |
+| `ensureAgent` 가 `/vercel/sandbox` 를 기본 사용자의 것으로 먼저 세우면 SDK(`0.3.318`)가 9초에 깔리고, `os-agent` 는 그 Node 로 SDK 를 읽는다. `os-agent` 는 `.runner` 에 쓰지 못하고 sudo 가 없으며 `/vercel/.npmrc` 를 읽지 못한다 | 실물 |
+| 작업 폴더는 `os-agent:ubuntu 2775`, 첫 커밋까지 `os-agent` 가 연다 | 실물 |
+| 호스트 목록의 정책(`custom`)에서는 평문 http 가 어느 호스트로도 나가지 않는다(`example.com` 도 연결 거절). 같은 호스트의 https 는 200 이다. 이미지의 apt 목록은 `http://archive · security.ubuntu.com` 이라 `install --with-deps` 가 꾸러미를 찾지 못했다 | 실물 |
+| apt 목록을 https 로 바꾸면 `--with-deps` 가 56초에 끝나고 Chrome 158 이 깔린다. 열린 호스트는 npm · `storage.googleapis.com` · `googlechromelabs.github.io` · `edgedl.me.gvt1.com` · `archive · security.ubuntu.com` 뿐이었다. `*.amazonaws.com` 은 더 열지 않는다 | 실물 |
+| `os-agent` 의 데몬으로 `example.com` 을 열고 제목을 읽었고, 스트림은 9223 에서 `enabled` 다. 허용하지 않은 `github.com` 은 `net::ERR_NAME_NOT_RESOLVED` 로 1 을 낸다(Amazon Linux 때와 같다). 한국어 글꼴(Noto CJK)이 깔린다 | 실물 |
+| `/vercel` 을 711 로 좁히고 그 안의 것(`sandbox` 밖)을 `go-rwx` 로 닫으면 `os-agent` 는 `/vercel/.config` · `.npm` 을 이름으로도 읽지 못하고 `seat` 에는 쓴다. 기본 사용자의 npm 은 그대로 된다 | 실물(보안 리뷰 뒤) |
+| root 로 `LC_ALL=C sudo -l -U os-agent` 는 규칙이 없으면 `User os-agent is not allowed to run sudo on …` 를, 명령 하나(`tee`)만 허락하면 그 규칙을, `sudo` 무리에 넣으면 `(ALL : ALL) ALL` 을 찍고 셋 다 0 으로 끝난다. 그래서 종료 코드가 아니라 「not allowed」 글을 본다. 앞서 쓴 `su … sudo -n true` 는 좁은 규칙을 놓쳤다 | 실물(보안 리뷰 뒤) |
+| 모델이 답하는 턴과 사람 쪽의 문지기 포트(9224)로 프레임을 받는 것은 이번에 재지 않았다 | 추측 |

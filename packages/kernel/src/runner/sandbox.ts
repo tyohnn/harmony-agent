@@ -25,17 +25,18 @@ import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./
  *    작업 폴더는 `/vercel/sandbox/seat/work`, 드라이브는 `/vercel/sandbox/seat/drive`, 플러그인은 서버가 올린 `/vercel/sandbox/.plugins/<해시>` 다.
  * ⚠ **처음 켠 자리에는 실행기와 SDK 를 깔고 작업 폴더를 펼친다.** 지속 샌드박스라 멈췄다 켜도 디스크가 이어진다. 묶음의 해시가 바뀌면 다시 싣는다.
  *    SDK 를 깔 때만 npm 저장소를 잠시 더 연다.
- * ⚠ **실행기 · SDK · 도구는 sudo 가 없는 에이전트 사용자(`SANDBOX_AGENT`)로 실행된다**(Vercel 보안 리뷰 #32). 샌드박스의 기본 사용자(`vercel-sandbox`)는
+ * ⚠ **실행기 · SDK · 도구는 sudo 가 없는 에이전트 사용자(`SANDBOX_AGENT`)로 실행된다**(Vercel 보안 리뷰 #32). 샌드박스의 기본 사용자(`SANDBOX_DEFAULT_USER`)는
  *    암호 없이 sudo 를 쓰므로, 그 사용자로 셸을 실행하면 지난 턴이 SDK · node · 이 어댑터가 믿는 표시까지 무엇이든 고쳐 다음 사람의 턴을 가로챈다.
  *    실행기 묶음 · SDK(`.runner`) · 플러그인(`.plugins`)은 기본 사용자가 깔아 에이전트 사용자가 고치지 못하고, 에이전트 사용자가 쓰는 자리는 `seat` 밑뿐이다.
- *    그래서 `.runner/version` 표시를 믿어도 된다. ⚠ 이미지의 node 는 uid 1001 의 것이라 `createUser`(다음 uid 를 선택한다)를 쓰지 않고 uid 를 정해 만든다.
+ *    그래서 `.runner/version` 표시를 믿어도 된다. ⚠ 이미지의 사용자 uid 와 겹치지 않게 `createUser`(다음 uid 를 선택한다)를 쓰지 않고 uid 를 정해 만든다.
  * ⚠ 네트워크는 배포가 가리키는 환경의 `networking` 을 따른다(`sandboxNetworkPolicy`). 대리 창구(서버)와 드라이브 바이트의 호스트는 늘 연다.
  */
 /**
  * 디스크 배치의 버전. 샌드박스 이름에 섞는다. 버전 1 의 자리는 에이전트가 sudo 로 root 를 쥐던 디스크라 무엇이 고쳐져 있을지 몰라 다시 쓰지 않는다.
- * 배치를 바꾸면 올린다.
+ * 버전 2 는 옛 런타임(Amazon Linux, 기본 사용자 `vercel-sandbox`)으로 세운 자리다. 이름 있는 샌드박스는 세울 때의 이미지로 다시 켜지므로,
+ * 이미지를 바꾸려면 새 이름이 들어야 한다(2026-11-19, 사람의 결정: 옛 자리의 디스크는 잇지 않는다). 배치나 이미지를 바꾸면 올린다.
  */
-const SANDBOX_LAYOUT = "2";
+const SANDBOX_LAYOUT = "3";
 
 /** 연결을 닫은 뒤 실행기가 스스로 나가기를 기다리는 시간 */
 const CLOSE_GRACE_MS = 5000;

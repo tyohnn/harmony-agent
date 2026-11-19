@@ -155,11 +155,10 @@ export const paths = {
             case "agent":
                 return `/drive/agents/${enc(space.instanceId)}`;
             case "dm":
-                return paths.driveDm(space.instanceId);
+                // ⚠ DM 은 걷었다(2026-11-17). 지난 DM 공간은 저장소에만 남고 드라이브 화면이 없어 공용 공간으로 보낸다
+                return "/drive";
         }
     },
-    /** 들어온 사람과 그 배포의 DM 공간. 사람 번호는 주소에 싣지 않고 화면이 들어온 사람으로 채운다. 그래서 남의 DM 은 주소로 가리키지 못한다 */
-    driveDm: (instanceId: string): string => `/drive/agents/${enc(instanceId)}/dm`,
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
     /** 배포 하나의 화면 */
@@ -170,8 +169,6 @@ export const paths = {
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
     sessionApi: (id: string): string => `/api/sessions/${enc(id)}`,
-    sessionThreadsApi: (id: string): string => `/api/sessions/${enc(id)}/threads`,
-    sessionDoneApi: (id: string): string => `/api/sessions/${enc(id)}/done`,
     /** 세션의 이벤트가 흘러나오는 창구(SSE) */
     eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
@@ -188,14 +185,9 @@ export const paths = {
     filesApi: (id: string): string => `/api/sessions/${enc(id)}/files`,
     fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
-    /** 입력칸의 `@` 후보. 배포를 주면 그 배포와의 DM 에서 끄지 않은 앱만 싣는다(주지 않으면 하모니) */
-    mentionsApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/mentions" : `/api/mentions?instance=${enc(instanceId)}`),
-    /** 입력칸 「+」 메뉴의 커넥터 · 스킬(`GET`, 배포를 주지 않으면 하모니와의 DM)과 켜고 끄기(`PUT`) */
-    togglesApi: (instanceId?: string): string => (instanceId === undefined || instanceId === "" ? "/api/me/toggles" : `/api/me/toggles?instance=${enc(instanceId)}`),
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     /** 이 인스턴스로 새 세션을 여는 주소 */
-    sessionsAs: (instanceId: string): string => `/sessions?instance=${enc(instanceId)}`,
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
     /** 에이전트를 보관한다 */

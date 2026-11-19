@@ -44,6 +44,8 @@ export interface PreparedMessage
     readonly inbound?: ChannelInbound;
     /** 앱 화면의 댓글에서 에이전트를 멘션한 말이면 그 스레드(2b) */
     readonly comment?: CommentOrigin;
+    /** 끝난 스레드의 알림으로 커널이 실행한 말이면 참(2026-11-17) */
+    readonly wake?: true;
 }
 
 export interface QueuedItem extends PreparedMessage
@@ -100,8 +102,6 @@ export interface LiveSession
     readonly instance?: InstanceBinding;
     /** 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`, 10c-5). 재생은 턴마다 같은 말의 녹화 턴을 찾는다 */
     readonly channel?: string;
-    /** 배포와 사람 사이의 DM 세션인지(2026-11-08). 재생은 채널 세션처럼 턴마다 같은 말의 녹화 턴을 찾는다 */
-    readonly dm?: true;
     readonly startedAt: number;
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
@@ -309,7 +309,6 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         home: record.instanceId !== undefined,
         ...(instance === undefined ? {} : { instance }),
         ...(record.header.channel === undefined ? {} : { channel: record.header.channel.key }),
-        ...(record.header.dm === true ? { dm: true } : {}),
         startedAt: Date.parse(record.header.recordedAt),
         events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),
@@ -362,16 +361,10 @@ export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string):
 };
 
 /**
- * 그 승인 질문에 답할 사람. DM 에서 더 넓은 자리에 쓰는 질문(`widening`)은 DM 을 연 사람이고(2026-11-06), 나머지는 그 턴을 시작한 사람이다.
- *
- * ⚠ 넓히는 질문은 DM 을 연 사람의 자격으로 셈한 것이라 그 사람만 허락한다. 사람 없이 시작한 턴이어도, 남의 DM 을 보는 소유자여도 답하지 못한다.
+ * 그 승인 질문에 답할 사람. 그 턴을 시작한 사람이다. DM 에서 더 넓은 자리에 쓰는 질문(`widening`)을 DM 을 연 사람이 답하던 길은 DM 과 함께
+ * 걷었다(2026-11-17).
  */
-export const approverOf = (events: ReadonlyArray<TimedEvent>, requestId: string, openedBy: string | undefined): string | undefined =>
-{
-    const asked = events.find((timed) => timed.event.kind === "permission.asked" && timed.event.requestId === requestId)?.event;
-
-    return asked?.kind === "permission.asked" && asked.widening !== undefined && openedBy !== undefined ? openedBy : starterOf(events, requestId);
-};
+export const approverOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined => starterOf(events, requestId);
 
 /**
  * 승인의 답. 넘겼으면 `answered`, 기다리는 질문이 없거나 호출하는 쪽이 볼 수 없는 세션이면 `missing`, 그 턴을 시작한 사람이 아니면
@@ -395,7 +388,7 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
         return "view-only";
     }
 
-    if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
+    if (!canApprove(config.principal, approverOf(session.events, requestId)))
     {
         return "not-starter";
     }

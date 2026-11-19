@@ -14,8 +14,8 @@ import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";
 import type { KernelConfig } from "../config";
-import { readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller, type DriveWrite } from "../drive";
-import type { ToolCaller, ToolOutcome, WideningAsk } from "./registry";
+import { readDriveFile, writeDriveFile, type DriveCaller, type DriveWrite } from "../drive";
+import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 메모리 도구 묶음(`./memory`)이 함께 쓰는 거절 글과 판정: 경로를 그 세션의 자리로 옮기기 · 내용의 frontmatter 와 크기 · 쓴 결과의 답 · 고쳐 쓰기.
@@ -64,7 +64,7 @@ export const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ o
 
 export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
-export const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId, ...(caller.approved === true ? { approved: true } : {}) });
+export const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId });
 
 /** 그 세션의 자리. 세션이 없으면 자리도 없다 */
 export const placesOf = async (caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<MemoryPlace>> =>
@@ -160,28 +160,4 @@ export const rewrite = async (raw: string, caller: ToolCaller, config: KernelCon
     return issue !== undefined
         ? fail(issue)
         : writtenOutcome(await writeDriveFile(target.place.space, { path: target.path, content: next, baseVersion: current.version }, bySession(caller), config), target.place, target.path);
-};
-
-/**
- * 쓰는 도구가 DM 을 연 사람에게 물어야 하는가. 드라이브의 `spaceToWiden` 그대로이고, 에이전트 메모리는 「조직 공개 기억」으로, 그 밖은 그 공간의 이름으로
- * 승인 카드를 세운다.
- */
-export const widensAt = async (raw: string, caller: ToolCaller, config: KernelConfig): Promise<WideningAsk | undefined> =>
-{
-    const target = await fileTarget(raw, caller, config);
-
-    if ("fail" in target)
-    {
-        return undefined;
-    }
-
-    const name = await spaceToWiden(target.place.space, target.path, bySession(caller), config);
-    const file = toolPathOf(target.place, target.path);
-
-    if (name === undefined)
-    {
-        return undefined;
-    }
-
-    return { widening: { place: "space", name, file }, refusal: WIDER_MEMORY };
 };

@@ -2,7 +2,7 @@ import { Server } from "@modelcontextprotocol/server";
 import { Schema } from "effect";
 
 import { mcpToolName, OS_SERVER, type SystemTool, type ToolInput, type ToolOutcome } from "./registry";
-import { takeApproval, takeExpected, type LiveSystemTurn } from "./remote";
+import { takeExpected, type LiveSystemTurn } from "./remote";
 
 /**
  * 시스템 도구의 `os` MCP 서버(실행 구조 C-2). 실행기의 클로드 코드가 연결을 거쳐 붙는 자리다(`link.ts`, 2026-11-08 에 HTTP 창구와 키를 걷었다).
@@ -10,7 +10,6 @@ import { takeApproval, takeExpected, type LiveSystemTurn } from "./remote";
  * ⚠ **도구의 모양은 Effect Schema 의 JSON Schema 를 그대로 싣는다.** MCP 는 JSON Schema 를 받는다. 들어온 값은
  *    `SystemTool.call` 이 Effect Schema 로 다시 확인한 뒤 처리기를 호출한다. 옮기지 못하는 꼴(`$ref` · 객체가 아닌 뿌리)을 만나면
  *    목록을 낼 때 던진다. 조용히 빼면 모델이 규칙을 모른 채 호출하기 때문이다.
- * ⚠ 허락의 DB(DM 에서 더 넓은 자리에 쓰기)는 호출할 때마다 DB 에서 꺼내 `approved` 로 싣는다.
  * ⚠ 훅으로 알리지 않은 호출은 처리하지 않는다(`remote.ts` 의 `takeExpected`). 연결이 그 차례여도 지킨다. 실행기 안의 무엇이 연결에 말을
  *    끼워 넣어도(로컬 어댑터의 관, 클로드 코드의 관) 클로드 코드가 알린 호출만 실행된다.
  */
@@ -81,9 +80,7 @@ export const serverFor = (turn: LiveSystemTurn): Server =>
             return { content: [{ type: "text" as const, text: "이 턴이 알린 도구 호출이 아니거나 아직 사람의 허락을 기다려요. 도구는 클로드 코드의 도구 호출로만 호출해요." }], isError: true };
         }
 
-        const approved = await takeApproval(turn, tool, args);
-
-        return callResult(await tool.call(args, approved ? { ...turn.caller, approved: true } : turn.caller, turn.config));
+        return callResult(await tool.call(args, turn.caller, turn.config));
     });
 
     return server;

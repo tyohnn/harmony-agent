@@ -78,7 +78,7 @@ const echo = defineTool({
     input: Schema.Struct({ word: Schema.String.check(Schema.makeFilter((word: string) => word !== "금지", { description: "「금지」가 아닌 말" })) }),
     access: "deployment",
     readOnly: true,
-    run: async (input, by) => (input.word === "실패" ? { ok: false, message: "실패라고 했어요." } : { ok: true, data: { word: input.word, sessionId: by.sessionId, approved: by.approved === true } }),
+    run: async (input, by) => (input.word === "실패" ? { ok: false, message: "실패라고 했어요." } : { ok: true, data: { word: input.word, sessionId: by.sessionId } }),
 });
 
 /** 클로드 코드처럼 도구 호출 번호를 `_meta` 에 실어 `test.echo` 를 호출한다 */
@@ -117,8 +117,8 @@ describe("os 서버", () =>
         await turn.expect("tu2", "mcp__os__test_echo", { word: "실패" }, false);
 
         expect(await echoed(client, "가을", "tu1")).toEqual({
-            content: [{ type: "text", text: `{"word":"가을","sessionId":"${sessions.s1}","approved":false}` }],
-            structuredContent: { word: "가을", sessionId: sessions.s1, approved: false },
+            content: [{ type: "text", text: `{"word":"가을","sessionId":"${sessions.s1}"}` }],
+            structuredContent: { word: "가을", sessionId: sessions.s1 },
         });
         expect(await echoed(client, "실패", "tu2")).toEqual({ content: [{ type: "text", text: "실패라고 했어요." }], isError: true });
     });
@@ -130,23 +130,6 @@ describe("os 서버", () =>
         await turn.expect("tu1", "mcp__os__test_echo", { word: "금지" }, false);
 
         expect(await echoed(await connect(turn), "금지", "tu1")).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("입력이 맞지 않아요") }] });
-    });
-
-    it("사람이 허락한 호출이면 DB 에서 그 허락을 꺼내 approved 로 싣고, 허락 하나는 같은 입력의 호출 하나에만 쓰인다", async () =>
-    {
-        const turn = await open([echo]);
-        const client = await connect(turn);
-
-        await turn.approve(echo.keyOf({ word: "첫째" }) ?? "");
-
-        for (const toolUseId of ["tu1", "tu2", "tu3"])
-        {
-            await turn.expect(toolUseId, "mcp__os__test_echo", { word: toolUseId === "tu2" ? "둘째" : "첫째" }, false);
-        }
-
-        expect(await echoed(client, "둘째", "tu2")).toMatchObject({ structuredContent: { approved: false } });
-        expect(await echoed(client, "첫째", "tu1")).toMatchObject({ structuredContent: { approved: true } });
-        expect(await echoed(client, "첫째", "tu3")).toMatchObject({ structuredContent: { approved: false } });
     });
 
     it("훅으로 알리지 않은 호출은 처리하지 않는다. 실행기 안의 무엇이 연결에 말을 끼워 넣어도 권한의 질문을 건너뛰지 못한다", async () =>

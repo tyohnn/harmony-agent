@@ -6,9 +6,10 @@ import { getProject, inviteToProject } from "@os-playground/kernel";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 함께하는 팀 밖의 사람이나 배포를 프로젝트에 따로 초대한다. 초대한 이는 그 프로젝트 공간을 읽고 쓰고, 배포면 코디네이터로 선택할 수 있다.
+ * 조직의 배포를 프로젝트에 더한다(화면의 「에이전트」 탭 · 「에이전트 추가」). 더한 배포는 그 프로젝트 공간을 읽고 쓰고, 하모니가 일을 맡긴다.
  *
- * ⚠ 조직 밖의 사람이나 없는 배포는 초대하지 않는다(400). 하모니는 DM 에서만 일해 409 다(2026-11-08).
+ * ⚠ 사람을 들이는 길은 없다(2026-11-17, 프로젝트의 사람은 연 사람 한 명이다). 사람을 보내면 없는 길로 404 다.
+ * ⚠ 없는 배포는 400 이다. 하모니는 이미 코디네이터라 409 다.
  */
 const Body = Schema.Struct({ invitee: Actor });
 
@@ -19,7 +20,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "초대할 사람이나 배포를 선택해 주세요." }, { status: 400 });
+        return Response.json({ error: "더할 에이전트를 선택해 주세요." }, { status: 400 });
     }
 
     if (await getProject(id, kernel) === undefined)
@@ -29,10 +30,15 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     const project = await inviteToProject(id, body.value.invitee, kernel);
 
-    if (project === "managed")
+    if (project === "person")
     {
-        return Response.json({ error: "하모니는 프로젝트에 초대할 수 없어요." }, { status: 409 });
+        return Response.json({ error: "프로젝트에는 사람을 초대할 수 없어요. 에이전트만 더할 수 있어요." }, { status: 404 });
     }
 
-    return project === undefined ? Response.json({ error: "조직의 사람이나 배포만 초대할 수 있어요." }, { status: 400 }) : Response.json(project, { status: 201 });
+    if (project === "managed")
+    {
+        return Response.json({ error: "하모니는 이미 이 프로젝트의 코디네이터예요." }, { status: 409 });
+    }
+
+    return project === undefined ? Response.json({ error: "조직의 에이전트만 더할 수 있어요." }, { status: 400 }) : Response.json(project, { status: 201 });
 });

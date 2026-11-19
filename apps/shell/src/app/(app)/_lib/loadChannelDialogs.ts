@@ -49,7 +49,8 @@ export interface ProjectDialogs
 
 const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
 
-const deployments = async (): Promise<ReadonlyArray<InstanceChoice>> =>
+/** 조직의 배포. 창의 초대 목록과 프로젝트 화면 「에이전트」 탭의 「에이전트 추가」가 읽는다 */
+export const deployments = async (): Promise<ReadonlyArray<InstanceChoice>> =>
     valueOf(await readRoute(Schema.Array(InstanceChoice), instancesGet, paths.instancesApi(), { params: {} })) ?? [];
 
 const purpose = async (kind: "team" | "project", id: string): Promise<ChannelPurpose | undefined> =>

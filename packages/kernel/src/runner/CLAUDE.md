@@ -21,7 +21,7 @@
 | `sandbox-install.ts` | 자리에 까는 일: 에이전트 사용자와 그 자리(`ensureAgent`) · 실행기 묶음과 SDK(`ensureRunner`) · 작업 폴더(`ensureWork`). 까느라 정책을 넓히는 동안은 설치의 잠금을 쥐고 에이전트 사용자의 프로세스를 멈춘다(`frozenWhileWidened`). 에이전트 사용자로 띄우는 명령은 그 잠금이 풀릴 때까지 기다린다(`vercel-sandbox.ts` 의 `asUser`) |
 | `sandbox-browser.ts` | 자리의 브라우저(13b, `sandboxBrowserHost`). 같은 자리의 샌드박스에 agent-browser 를 처음 쓸 때 깔고(그동안만 설치 호스트를 연다), 데몬 · 스트림(127.0.0.1:9223)은 에이전트 사용자(`os-agent`)로, 문지기는 기본 사용자로 띄운 뒤 보기 목록에 키의 해시와 만료를 쓰고 문지기 포트(9224)의 주소를 돌려준다. 넓힌 설치 호스트는 실패해도 `finally` 로 되돌린다. 열 주소가 막히면 그 호스트와 이유(`navigationReason`)를 `failed` 로, 포트 없이 세운 옛 샌드박스는 `unavailable` 로 답하고, 오류의 글은 창에 싣지 않는다 |
 | `browser-gate.ts` | 브라우저 스트림의 문지기(13b, `runner.mjs browser-gate`). 샌드박스의 9224 에서 첫 메시지의 보기 키를 보기 목록의 해시와 견주고, 맞으면 `Origin: http://127.0.0.1` 로 스트림에 이어 양쪽의 말을 그대로 넘긴다. 만료(4401) · 입력 없음(4408)에 끊는다. 판정하지 않는다 |
-| `vercel-sandbox.ts` | 샌드박스 포트의 Vercel Sandbox 구현(`vercelSandboxes`). Vercel 에서는 OIDC, 로컬은 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` |
+| `vercel-sandbox.ts` | 샌드박스 포트의 Vercel Sandbox 구현(`vercelSandboxes`). 이미지는 Vercel 의 `universal`(Ubuntu, `SANDBOX_IMAGE`)이고 기본 사용자는 `ubuntu` 다(2026-11-19). 이미지를 바꾸면 `sandbox.ts` 의 `SANDBOX_LAYOUT` 을 올려 새 이름으로 세운다. Vercel 에서는 OIDC, 로컬은 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` |
 | `bundle.ts` | 샌드박스에 싣는 실행기 묶음(`scripts/build-runner.mjs` 가 짓는 `packages/kernel/dist/runner/`)과 본보기 저장소의 파일 |
 | `serve.ts` · `main.ts` | 실행기 프로세스의 입구. 첫 메시지 `start` 로 턴을 열고 끝나면 나간다. stdout 은 연결만 쓴다 |
 | `sdk.ts` | 실행기가 쓰는 SDK 의 자리(`SdkQuery`). 테스트는 녹화를 다시 내는 가짜(`../testing/fake-sdk.ts`)를 넣는다 |

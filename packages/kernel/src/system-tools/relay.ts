@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import { threadOfSession, threadSessions } from "../channel-context";
 import { sendToChannel } from "../channel-session";
 import { callIntoThread } from "../channels";
-import { channel, coordinated, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, preview, reach, roleOf, roleWith, WIDER_CHANNEL, widensChannel, widerThanAudience } from "./channel";
+import { channel, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, reach, roleOf, roleWith, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 import { relayMark, relayOrStop } from "./relay-chain";
 
@@ -19,8 +19,7 @@ import { relayMark, relayOrStop } from "./relay-chain";
  *   선다(화면이 도구의 답으로 세운다).
  *
  * ⚠ **사람이 끼지 않은 전하기는 사람의 메시지 하나 뒤에 세 번까지다**(`relay-chain.ts`). 넘으면 보내지 않고 해요체로 거절한다.
- * ⚠ `thread.send` 는 지금 대화의 청중보다 넓은 채널의 스레드에 말을 전하지 않는다(12b 의 쓰기 쪽, `widerThanAudience`). DM 의 턴은 DM 을 연
- *    사람이 구성원인 채널이면 먼저 그 사람에게 묻는다(`widens`, 2026-11-06). `coordinator.send` 는
+ * ⚠ `thread.send` 는 지금 대화의 청중보다 넓은 채널의 스레드에 말을 전하지 않는다(12b 의 쓰기 쪽, `widerThanAudience`). `coordinator.send` 는
  *    늘 그 스레드의 채널로 가므로 넓어지지 않는다.
  * ⚠ **전한 말의 글은 모델이 쓴 그대로 간다.** 보낸 이 · 스레드 · 사슬은 꼬리표에 싣고 받는 턴의 브리핑이 알린다. 글에 이름이나 번호를
  *    넣지 않아야 재생이 같은 말로 녹화를 찾는다.
@@ -44,12 +43,6 @@ export const threadSend = defineTool({
     }),
     access: "coordinator",
     readOnly: false,
-    widens: async (input, caller, config) =>
-    {
-        const info = await coordinated(input.channel, caller, config);
-
-        return info === undefined || !await widensChannel(info, caller, config) ? undefined : { widening: { place: "channel", name: info.name, message: preview(input.text) }, refusal: WIDER_CHANNEL };
-    },
     run: async (input, caller, config) =>
     {
         const info = await reach(input.channel, caller, config);

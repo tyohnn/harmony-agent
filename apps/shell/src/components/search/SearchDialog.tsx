@@ -10,18 +10,17 @@ import { Bot, Code, Folder, MoreHorizontal, Plus, X } from "@os-playground/ui/ic
 
 import { pinProjectAction } from "@/app/(app)/_lib/channelActions";
 import { pinSessionAction } from "@/app/(app)/_lib/sessionActions";
-import { putDraft } from "@/lib/draft";
 import { paths } from "@/lib/paths";
 import { nextTab, recentItems, screenItems, SEARCH_TABS, showsActions, type SearchItem, type SearchTab } from "@/lib/search";
 
 /**
  * 검색 창(⌘K). 실물 앱의 검색 창을 따른다(화면 사진, 2026-11-04): 맨 위의 검색칸과 ×, 유형 탭, 「최근 항목」과 「작업」,
- * 맨 아래의 키 안내(닫기 Esc · 유형 변경 ← → · 필터 / · 작업 ⌥↵ · 작성 Tab).
+ * 맨 아래의 키 안내(닫기 Esc · 유형 변경 ← → · 필터 / · 작업 ⌥↵). 「작성 Tab」은 DM 과 함께 걷었다(2026-11-17).
  *
  * ⚠ 키: ← · → 는 검색칸이 비었을 때 유형을 바꾼다. / 는 검색칸이 비었을 때 유형 탭으로 옮겨 간다. ⌥↵ 는 선택한 줄의 「…」
- *    메뉴를 연다. Tab 은 적던 글을 들고 하모니와의 DM 입력칸으로 간다(작성).
+ *    메뉴를 연다.
  * ⚠ 「화면」 묶음(「전체」 유형)은 에이전트 겹의 화면으로 바로 간다(`screenItems`).
- * ⚠ 「작업」 묶음은 실물에서 새 채팅 · 새 작업 · 새 문서 · 새 프레젠테이션이다. 이 창에는 그것이 없어 「하모니에게 말하기」 · 새 프로젝트를 둔다(2026-11-10).
+ * ⚠ 「작업」 묶음은 실물에서 새 채팅 · 새 작업 · 새 문서 · 새 프레젠테이션이다. 이 창에는 그것이 없어 새 프로젝트를 둔다(2026-11-10, 「하모니에게 말하기」는 DM 과 함께 걷었다).
  */
 const ICON: Readonly<Record<SearchItem["kind"], ReactNode>> = {
     session: <Code aria-hidden />,
@@ -91,12 +90,6 @@ export function SearchDialog({ open, onOpenChange, items, onCreateProject }: {
         {
             event.preventDefault();
             tabs.current?.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus();
-        }
-        else if (event.key === "Tab" && !event.shiftKey)
-        {
-            event.preventDefault();
-            putDraft(query);
-            go(paths.sessions());
         }
         else if (event.key === "Enter" && event.altKey)
         {
@@ -171,7 +164,6 @@ export function SearchDialog({ open, onOpenChange, items, onCreateProject }: {
                         {showsActions(tab)
                             ? (
                                 <CommandGroup heading="작업">
-                                    <CommandItem value="action:new-session" keywords={["하모니에게 말하기", "하모니"]} onSelect={() => go(paths.sessions())}><Plus aria-hidden />하모니에게 말하기</CommandItem>
                                     <CommandItem value="action:new-project" keywords={["새 프로젝트"]} onSelect={() => (onCreateProject === undefined ? go(paths.projects()) : (close(), onCreateProject()))}><Folder aria-hidden />새 프로젝트</CommandItem>
                                 </CommandGroup>
                             )
@@ -182,7 +174,6 @@ export function SearchDialog({ open, onOpenChange, items, onCreateProject }: {
                         <span className="flex items-center gap-1.5">유형 변경 <Key>←</Key><Key>→</Key></span>
                         <span className="flex items-center gap-1.5">필터 <Key>/</Key></span>
                         <span className="flex items-center gap-1.5">작업 <Key>⌥</Key><Key>↵</Key></span>
-                        <span className="ml-auto flex items-center gap-1.5">작성 <Key>Tab</Key></span>
                     </div>
                 </Command>
             </DialogContent>

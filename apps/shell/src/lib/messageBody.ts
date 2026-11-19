@@ -13,7 +13,7 @@ export const MessageBody = Schema.Struct({
     options: Schema.optionalKey(TurnOptions),
     uploads: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, mediaType: Schema.String, data: Schema.String }))),
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
-    /** `@` 로 선택한 파일 · 채널 · 앱. 커널은 DM 에서만 싣는다 */
+    /** `@` 로 선택한 파일 · 채널 · 앱. 녹화의 말과 같은 모양으로 받아 이벤트에 남기고, 커널은 턴에 싣지 않는다(DM 과 함께 걷었다, 2026-11-17) */
     mentions: Schema.optionalKey(Schema.Array(Mention)),
     projectId: Schema.optionalKey(Schema.String),
     /** 인스턴스로 열 때 그 인스턴스. 그 정의의 지금 버전을 세션에 고정한다 */

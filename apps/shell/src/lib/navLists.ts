@@ -12,8 +12,6 @@ export interface NavSession
     readonly instanceId?: string;
     readonly threadId?: string;
     readonly channel?: { readonly key: string; readonly day: string };
-    /** 호출한 사람과 그 배포의 DM 세션이다(2026-11-08) */
-    readonly dm?: boolean;
     readonly status?: string;
     readonly pinned: boolean;
     readonly updatedAt?: string;
@@ -55,7 +53,7 @@ const isChannelDay = (value: unknown): boolean => value === undefined || (isReco
 const isSession = (value: unknown): value is NavSession =>
     isRecord(value) && typeof value.id === "string" && typeof value.title === "string" && typeof value.pinned === "boolean"
     && optionalString(value.projectId) && optionalString(value.instanceId) && optionalString(value.threadId) && optionalString(value.status) && optionalString(value.updatedAt)
-    && isChannelDay(value.channel) && (value.dm === undefined || typeof value.dm === "boolean");
+    && isChannelDay(value.channel);
 
 const isNamed = (value: unknown): value is Named => isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
 
@@ -87,5 +85,8 @@ export const navListsOf = (bodies: { readonly sessions: unknown; readonly projec
     deployments: listOf(bodies.deployments, isDeployment),
 });
 
-/** 세션 목록 창구(`GET /api/sessions`)의 몸에서 세션 줄을 거른다. 받는 이 없이 연 `/sessions` 가 하모니와의 DM 을 찾을 때 쓴다(`sessionsLanding`) */
+/** 세션 목록 창구(`GET /api/sessions`)의 몸에서 세션 줄을 거른다. 받는 이 없이 연 `/sessions` 가 마지막 프로젝트를 찾을 때 쓴다(`sessionsLanding`) */
 export const navSessionsOf = (body: unknown): ReadonlyArray<NavSession> => listOf(body, isSession);
+
+/** 프로젝트 목록 창구(`GET /api/projects`)의 몸에서 프로젝트 줄을 거른다. 받는 이 없이 연 `/sessions` 가 마지막 프로젝트를 찾을 때 쓴다(`sessionsLanding`) */
+export const navProjectsOf = (body: unknown): ReadonlyArray<NavProject> => listOf(body, isProject);

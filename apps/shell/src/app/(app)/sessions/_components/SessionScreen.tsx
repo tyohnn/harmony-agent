@@ -6,21 +6,20 @@ import { useRouter } from "next/navigation";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { ConversationSkeleton } from "@os-playground/blocks/conversation";
 import { Button } from "@os-playground/ui/components/button";
-import { backgroundRows, fold, isBusy, threadDone, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
+import { backgroundRows, fold, isBusy, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { answerPermissionAction, answerQuestionAction, archiveSessionAction, deleteSessionAction, interruptAction, removeQueuedAction, renameSessionAction, sendQueuedNowAction, stopTaskAction } from "@/app/(app)/_lib/sessionActions";
 import { AppPanelTitle, AppPanelTools } from "@/components/apps/AppWidget";
 import { WIDGET_LABELS } from "@/components/apps/labels";
 import { StageDock, StagePane, StagePanelSlot } from "@/components/apps/StageParts";
-import { DmHeaderExtra, ThreadPanel, useStartThread } from "@/components/dm/DmThreads";
 import { WidgetStage, type StagePanel } from "@/components/apps/WidgetStage";
 import { ViewOnlyNote } from "@/components/channel/ViewOnlyNote";
 import { Composer } from "@/components/composer/Composer";
-import { useToggles } from "@/components/composer/useToggles";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { BrowserPanel } from "@/components/panels/BrowserPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
 import { FilesPanel } from "@/components/panels/FilesPanel";
+import { useDebugMode } from "@/components/screen/useDebugMode";
 import { InfoPanel } from "@/components/panels/InfoPanel";
 import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
@@ -47,7 +46,7 @@ import { EventLog } from "./EventLog";
 /**
  * 세션 하나. 실물 클로드 코드 앱의 세션 화면을 따른다: 머리 · 대화 · 입력칸, 그리고 오른쪽의 세션 레일이나 나뉘어 서는 사이드 패널들.
  *
- * ⚠ 오른쪽에는 연 사이드 패널이 없으면 세션 레일(「세션 정보」)이 서고, 사이드 패널을 하나라도 열면 사이드 패널들이 그 자리를 갖는다. 마지막 사이드 패널을
+ * ⚠ 오른쪽에는 연 사이드 패널이 없으면 세션 레일(「세션 정보」)이 서고(디버그 모드에서만, 2026-11-17), 사이드 패널을 하나라도 열면 사이드 패널들이 그 자리를 갖는다. 마지막 사이드 패널을
  *    닫으면 레일이 돌아온다. 머리의 「세션 정보」를 눌러 레일을 끄면 사이드 패널을 닫아도 오른쪽이 빈다.
  * ⚠ 레일과 사이드 패널은 `ChatSplit` 의 같은 칸에 번갈아 선다. 칸이 그대로 남아 있어 둘이 바뀌어도 대화와 입력칸이 다시 서지 않는다.
  * ⚠ 앱 화면의 무대(`WidgetStage`)는 `ChatSplit` 전체를 감싼다. 크게 본 앱 화면이 머리 · 대화 · 사이드 패널을 함께 덮고, 입력칸(`StageDock`)만
@@ -61,7 +60,7 @@ import { EventLog } from "./EventLog";
 export function SessionScreen({ page }: { readonly page: SessionPage })
 {
     const { id, summary, memory, browser } = page;
-    const { startedAt, environment, dmKind } = summary;
+    const { startedAt, environment } = summary;
     const router = useRouter();
     const { events, lost } = useSessionEvents(id);
     const viewer = useViewer();
@@ -74,6 +73,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
 
     const [open, setOpen] = useState<ReadonlySet<PanelKey>>(new Set());
     const [rail, setRail] = useState(true);
+    const debug = useDebugMode();
     const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
     const [focus, setFocus] = useState<string | null>(null);
     const [changesTurn, setChangesTurn] = useState<string | null>(null);
@@ -83,11 +83,8 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     // 사이드 패널에 선 앱 화면. 무대가 알리고, 사이드 패널의 닫기는 그 화면을 대화로 실행한다
     const [appPanel, setAppPanel] = useState<StagePanel | null>(null);
-    // ⚠ 인스턴스의 메모리 · DM 의 스레드 목록 · 멘션 · 「+」 메뉴는 서버가 읽어 넘긴다(`page`). 멘션과 「+」 메뉴는 DM 과 DM 스레드에서만 선다(2026-11-11)
-    const { threads, mentions: mentionCandidates } = page;
+    // ⚠ 인스턴스의 메모리는 서버가 읽어 넘긴다(`page`)
     const instance = summary.instanceId === undefined ? null : { id: summary.instanceId, name: memory?.instance.name, note: instanceNote(memory?.instance.name, summary.agentVersion) };
-    const toggles = useToggles(page.toggles);
-    const starter = useStartThread(id);
     const busy = isBusy(view);
 
     useEffect(() =>
@@ -98,8 +95,8 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
         }
     }, [touched, view.lastOptions]);
 
-    // ⚠ 서버가 그린 값(메모리 · 스레드 목록)은 턴이 끝나거나 스레드가 바뀔 때 서버가 다시 읽는다. 대화는 이벤트가 그린다(`lib/sessionRefresh.ts`)
-    useServerRefresh(serverDrawnSignal(events.map((timed) => timed.event)), instance !== null || dmKind.kind === "dm");
+    // ⚠ 서버가 그린 값(메모리)은 턴이 끝나거나 기억을 적을 때 서버가 다시 읽는다. 대화는 이벤트가 그린다(`lib/sessionRefresh.ts`)
+    useServerRefresh(serverDrawnSignal(events.map((timed) => timed.event)), instance !== null);
 
     const lastSaidAt = [...events].reverse().find((timed) => timed.event.kind === "user.said")?.at;
     const lastAt = events.at(-1)?.at;
@@ -234,11 +231,11 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 }]
             : []),
         ...(open.has("plan") ? [{ key: "plan", title: "계획", body: <PlanPanel todos={view.todos} /> }] : []),
-        ...(open.has("threads") ? [{ key: "threads", title: "스레드", body: <ThreadPanel threads={threads} /> }] : []),
         ...(open.has("events") ? [{ key: "events", title: `이벤트 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
     ];
 
-    const railShown = rail && panels.length === 0;
+    // ⚠ 세션 정보 레일(환경 · 컨텍스트 · 메모리 · 커넥터)은 디버그 모드에서만 선다(2026-11-17). 고객 모드에서는 머리의 단추도 서지 않는다
+    const railShown = debug && rail && panels.length === 0;
     const toggleRail = (): void =>
     {
         // 사이드 패널에 가려 레일이 보이지 않을 때 누르면 사이드 패널을 닫고 레일을 다시 세운다
@@ -288,12 +285,11 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 backgroundCount={background.running.length}
                 browser={browser}
                 onToggle={toggle}
-                onToggleRail={toggleRail}
+                {...(debug ? { onToggleRail: toggleRail } : {})}
                 onRename={rename}
                 onArchive={() => leave(() => archiveSessionAction(id))}
                 onDelete={() => leave(() => deleteSessionAction(id))}
                 viewOnly={summary.viewOnly}
-                extra={<DmHeaderExtra kind={dmKind} threadId={id} threadCount={threads.length} threadsOpen={open.has("threads")} done={threadDone(events.map((timed) => timed.event))} onToggleThreads={() => toggle("threads")} />}
             />
             <StagePane>
                 {events.length === 0 && !lost
@@ -301,7 +297,6 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                     : (
                     <Transcript
                         view={view}
-                        {...(dmKind.kind === "dm" ? { dm: { threads, startThread: starter.start } } : {})}
                         {...(viewer === undefined ? {} : { viewer })}
                         viewOnly={summary.viewOnly}
                         {...(busy && runningSince !== undefined ? { runningSince } : {})}
@@ -325,7 +320,6 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                     />
                     )}
             </StagePane>
-            {starter.dialog}
             <StageDock className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
                 {/* ⚠ 다른 사람이 만든 프로젝트의 세션은 보기만 한다(2026-11-18). 서버도 같은 규칙으로 막는다 */}
@@ -341,15 +335,13 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                     excerpts={excerpts}
                     onExcerptsChange={setExcerpts}
                     connectors={view.mcpServers}
-                    {...(toggles === undefined ? {} : { toggles })}
-                    {...(mentionCandidates === undefined ? {} : { mentionCandidates })}
                     {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
                     onInterrupt={() => startTransition(async () => void (await interruptAction(id)))}
                     onSubmit={async (draft) =>
                     {
                         setFailure(null);
 
-                        const result = await sendDraft(id, { text: draft.text, uploads: draft.uploads, excerpts, mentions: draft.mentions, options });
+                        const result = await sendDraft(id, { text: draft.text, uploads: draft.uploads, excerpts, options });
 
                         if (result === undefined)
                         {
@@ -405,7 +397,6 @@ export function SessionScreenPending()
                             rail={false}
                             backgroundCount={0}
                             onToggle={ignore}
-                            onToggleRail={ignore}
                             onRename={refuse}
                             onArchive={ignore}
                             onDelete={ignore}

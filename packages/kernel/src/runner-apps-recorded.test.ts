@@ -8,10 +8,10 @@ import { blankConfig } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { installApp } from "./apps";
-import { sendToDm } from "./dm";
 import { createAgent, hire } from "./instances";
 import { subscribe } from "./registry";
 import { tapeReplay, type TapeReplay } from "./testing/tape-replay";
+import { startInstanceSession } from "./turns";
 
 /**
  * 실물 테이프 `recordings/runner-apps`(2026-11-18). 새 배포와의 DM 에서 턴은 실행 주체(DM 을 연 나)가 추가한 앱으로 실행되고, 정의가 가리키지만 내가
@@ -79,8 +79,8 @@ describe("실물 테이프 · 턴은 실행 주체의 앱으로 싣는다", () =
 
         const definition = { ...blankConfig("비서"), skills: [{ type: "custom" as const, skill_id: "linear:triage" }] };
         const deployment = (await hire((await createAgent(definition, me)).id, { name: "비서" }, me))?.id ?? "";
-        const sent = await sendToDm(deployment, { text: ASK }, me);
-        const sessionId = sent === "missing" ? "" : sent.id;
+        // ⚠ 테이프는 DM 으로 떴다. DM 을 걷은 뒤(2026-11-17)에는 같은 말로 내가 연 세션을 열고, 실행 주체는 연 사람(나)이다
+        const sessionId = (await startInstanceSession(deployment, { text: ASK }, me))?.id ?? "";
         const events: Array<SessionEvent> = [];
 
         await subscribe(sessionId, 0, (timed) => events.push(timed.event), me);

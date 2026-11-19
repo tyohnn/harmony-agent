@@ -71,7 +71,7 @@ export const threadTopic = (messageId: string): string => `thread:${messageId}`;
 export const topicId = (topic: string, prefix: "session" | "instance" | "person" | "thread"): string | undefined =>
     topic.startsWith(`${prefix}:`) && topic.length > prefix.length + 1 ? topic.slice(prefix.length + 1) : undefined;
 
-/** 공간의 토픽. 팀 · 프로젝트 공간은 그 채널, 에이전트 공간은 그 배포, DM 공간은 그 배포와 그 사람이다. 조직 공간은 지켜보는 흐름이 없다 */
+/** 공간의 토픽. 팀 · 프로젝트 공간은 그 채널, 에이전트 공간은 그 배포다. 조직 공간과 옛 DM 공간은 지켜보는 흐름이 없다(DM 은 2026-11-17 에 걷었다) */
 export const spaceTopics = (scope: SpaceScope): ReadonlyArray<string> =>
 {
     switch (scope.kind)
@@ -82,8 +82,6 @@ export const spaceTopics = (scope: SpaceScope): ReadonlyArray<string> =>
             return [channelTopic({ kind: "project", projectId: scope.projectId })];
         case "agent":
             return [instanceTopic(scope.instanceId)];
-        case "dm":
-            return [instanceTopic(scope.instanceId), personTopic(scope.userId)];
         default:
             return [];
     }

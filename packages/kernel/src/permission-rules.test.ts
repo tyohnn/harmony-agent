@@ -167,7 +167,8 @@ const rulesOf = (seat: string, person: SpeakerRef): Promise<ReadonlyArray<unknow
 
 const hired = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), me)).id, { name }, me))?.id ?? "";
 
-const dmWith = async (instanceId: string): Promise<string> => (await openInstanceSession(instanceId, me, { dm: true }))?.id ?? "";
+/** 사람이 연 배포의 세션. 채널에 서지 않아 자리는 (배포, 연 사람)이다(`<배포>/dm:<사람>`, DM 을 걷은 뒤에도 자리의 이름은 그대로다) */
+const dmWith = async (instanceId: string): Promise<string> => (await openInstanceSession(instanceId, me))?.id ?? "";
 
 beforeAll(async () =>
 {
@@ -309,26 +310,6 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect(asked).not.toHaveProperty("rules");
         expect(ran.permissions).toEqual([{ behavior: "allow", updatedInput: input }]);
         expect(await rulesOf(`${cast.clerk}/dm:${LOCAL_USER.id}`, ME)).toEqual([]);
-    });
-
-    it("더 넓은 자리에 쓰는 질문에는 지금처럼 「항상 허용」이 없다", async () =>
-    {
-        const dm = await dmWith(cast.researcher);
-        const seat = `${cast.researcher}/dm:${LOCAL_USER.id}`;
-        const toolUseId = randomUUID();
-        const input = { space: `team:${cast.team}`, path: "메모.md", content: "가을 캠페인은 10월에 연다" };
-        const suggestion: PermissionUpdate = { type: "addRules", rules: [{ toolName: "mcp__os__drive_write" }], behavior: "allow", destination: "localSettings" };
-        const widened = await run(dm, { by: ME }, [
-            { kind: "hook", input: { hook_event_name: "PreToolUse", session_id: "sdk-1", transcript_path: "", cwd: temp.root, permission_mode: "default", tool_name: "mcp__os__drive_write", tool_input: input, tool_use_id: toolUseId } },
-            { kind: "permission", toolName: "mcp__os__drive_write", toolUseId, input, suggestions: [suggestion] },
-            { kind: "message", message: result },
-        ], { decision: "always", as: me });
-
-        expect(widened.events.find((event) => event.kind === "permission.asked")).toMatchObject({ canAlwaysAllow: false, widening: { place: "space", name: "콘텐츠", file: "메모.md" } });
-        // 창이 「항상 허용」을 보이지 않지만, 그 답이 와도 그 호출 하나만 허락하고 규칙은 어디에도 남기지 않는다
-        expect(widened.permissions).toEqual([{ behavior: "allow", updatedInput: input }]);
-        expect(await rulesOf(seat, ME)).toEqual([]);
-        expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toBeUndefined();
     });
 
     it("시스템 도구(os)를 가리키는 규칙은 다른 질문에 실려 와도 DB 에 적지 않는다", async () =>

@@ -22,7 +22,7 @@ export const runTenantClock = async (tenantId: string, env: KernelEnv, now: Date
     const config = systemKernel(tenantId, "schedule", env);
     const runs = await tick(config, now);
     const wakes = await wakeSessions(config, now);
-    // ⚠ 넘기기 전에 프로세스가 멈춘 끝난 스레드를 저장된 커서 뒤부터 이어 넘긴다(2026-11-19). 깨운 채널 세션 · DM 의 턴은 기다리지 않는다
+    // ⚠ 넘기기 전에 프로세스가 멈춘 끝난 스레드를 저장된 커서 뒤부터 이어 넘긴다(2026-11-19). 깨운 채널 세션의 턴은 기다리지 않는다
     await deliverThreadNotes(systemKernel(tenantId, "channel", env)).catch((error: unknown) => console.error("[kernel] 끝난 스레드를 이어 넘기지 못했어요", error));
 
     await Promise.all([...runs.flatMap((run) => (run.sessionId === undefined ? [] : [run.sessionId])), ...wakes.map((wake) => wake.sessionId)].map((id) => whenIdle(id)));

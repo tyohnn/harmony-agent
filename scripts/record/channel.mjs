@@ -123,7 +123,8 @@ export const recordTeamChannel = async ({ call, scenario, modelId, turnOptions, 
         return { ok: false, reason: `${lead} 을 팀 코디네이터로 두지 못했어요(${led.status})` };
     }
 
-    // ⚠ 프로젝트가 있으면 그 팀으로 연 프로젝트 채널에 남긴다. 팀 코디네이터가 프로젝트의 코디네이터를 맡는다
+    // ⚠ 프로젝트가 있으면 그 팀으로 연 프로젝트 채널에 남긴다. 프로젝트의 코디네이터는 하모니이고 팀원이 그 프로젝트의 에이전트다(2026-11-17).
+    //    말에는 시나리오의 모델 · 노력 · 권한 방식을 실어(`turnOptions`) 하모니의 턴도 그 모델로 실행한다
     const project = scenario.setup.project === undefined
         ? undefined
         : await call("/api/projects", { method: "POST", body: JSON.stringify({ name: scenario.setup.project, originTeamId: team.body.id }) });

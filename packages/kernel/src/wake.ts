@@ -311,13 +311,13 @@ const payloadOf = (body: string, name: string): { readonly parsed: unknown; read
 /**
  * 웹훅의 말을 보낸다. 마지막 세션을 잇는 배포는 그 세션에 이어 말하고, 그 세션이 없으면 새로 연다.
  *
- * ⚠ **잇는 세션은 배포의 실행으로 연 세션뿐이다**(보안 리뷰 2026-11-08). 사람이 연 세션(DM)이나 채널의 세션을 이으면 밖에서 온 말이 그 대화를 보는
+ * ⚠ **잇는 세션은 배포의 실행으로 연 세션뿐이다**(보안 리뷰 2026-11-08). 사람이 연 세션이나 채널의 세션을 이으면 밖에서 온 말이 그 대화를 보는
  *    사람의 범위로 실행되어, 그 사람만 볼 수 있는 채널 · 드라이브 · 기억을 꺼낸다(12b).
  */
 const deliver = async (deployment: Instance, message: OutgoingMessage, target: HookTarget, config: KernelConfig): Promise<RunOutcome> =>
 {
     const sessions = target === "latest_session" ? await config.store.listSessions(config.tenantId, { instanceId: deployment.id }) : [];
-    const latest = sessions.find((session) => session.openedBy === undefined && session.header.dm !== true && session.threadId === undefined && session.projectId === undefined && session.header.channel === undefined);
+    const latest = sessions.find((session) => session.openedBy === undefined && session.threadId === undefined && session.projectId === undefined && session.header.channel === undefined);
 
     if (latest !== undefined && (await sendMessage(latest.id, message, config)) !== "missing")
     {

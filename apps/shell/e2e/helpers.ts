@@ -71,39 +71,61 @@ export const driveReady = async (page: Page): Promise<void> =>
 };
 
 /**
- * 새 배포 하나와의 DM 을 첫 메시지를 보낼 화면(`/sessions?instance=`)에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
- * 테스트마다 새 배포를 세워야 다른 실행의 DM 과 섞이지 않는다.
+ * 디버그 모드를 켠 채로 화면을 연다(2026-11-17). 세션 정보 레일(환경 · 컨텍스트 · 메모리 · 커넥터)은 디버그 모드에서만 서므로, 레일을 재는 테스트가
+ * 첫 이동 전에 부른다. 값은 그 브라우저 문맥의 저장소에만 있다(`lib/debugMode.ts`).
  */
-export const newDm = async (page: Page): Promise<string> =>
+export const debugMode = async (page: Page): Promise<void> =>
 {
-    const deployment = await deploy(page.request, `비서 ${crypto.randomUUID().slice(0, 8)}`);
-
-    await page.goto(`/sessions?instance=${deployment}`);
-    await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
-
-    return deployment;
+    await page.addInitScript(() => window.localStorage.setItem("os-playground:debug", "on"));
 };
 
-/** 새 배포와의 DM 에 첫 메시지를 보내고 그 DM 의 화면으로 간다 */
-export const send = async (page: Page, text: string): Promise<void> =>
+/**
+ * 새 프로젝트를 열고 그 화면으로 간다(2026-11-17). 첫 메시지 화면은 걷었으므로 입력칸 자체를 재는 테스트는 프로젝트의 입력칸(하모니에게 보내는 말)을 쓴다.
+ */
+export const openProjectPage = async (page: Page): Promise<string> =>
 {
-    await newDm(page);
-    await composer(page).fill(text);
-    await composer(page).press("Enter");
-    await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+    const project = await (await page.request.post("/api/projects", { data: { name: `입력칸 ${crypto.randomUUID().slice(0, 8)}` } })).json() as { readonly id: string };
+
+    await page.goto(`/projects/${project.id}`);
+    await expect(composer(page)).toHaveAttribute("placeholder", "하모니에게 말해 보세요");
+
+    return project.id;
 };
 
-/** 새 배포와의 DM 에 첫 메시지를 보내고 그 DM 의 화면으로 간다. DM 은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
-export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<void> =>
+/** 세션에 함께 보낼 파일(창구의 몸 그대로: 이름 · 형식 · base64) */
+export interface UploadBody
 {
-    const deployment = await deploy(page.request, `비서 ${crypto.randomUUID().slice(0, 8)}`);
+    readonly name: string;
+    readonly mediaType: string;
+    readonly data: string;
+}
 
-    await page.goto(`/sessions?instance=${deployment}`);
-    await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
-    await composer(page).fill(text);
-    await composer(page).press("Enter");
-    await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+/**
+ * 새 배포 하나를 새 프로젝트에 더하고 그 배포에게 첫 메시지를 보내 세션을 연 뒤 그 세션 화면으로 간다(2026-11-17). DM 을 걷어 세션은 프로젝트
+ * 안에서만 열고(`POST /api/sessions` 의 `projectId`), 테스트마다 새 프로젝트 · 새 배포라 다른 실행과 섞이지 않는다. 녹화는 세션의 첫 메시지로
+ * 짝지어지므로 DM 으로 뜬 테이프도 같은 말이면 재생된다. 연 세션의 번호를 돌려준다.
+ */
+export const send = async (page: Page, text: string, uploads: ReadonlyArray<UploadBody> = [], agentName?: string): Promise<string> =>
+{
+    const stamp = crypto.randomUUID().slice(0, 8);
+    const deployment = await deploy(page.request, agentName ?? `비서 ${stamp}`);
+    const project = await (await page.request.post("/api/projects", { data: { name: `세션 ${stamp}` } })).json() as { readonly id: string };
+
+    expect((await page.request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment } } })).status()).toBe(201);
+
+    const opened = await page.request.post("/api/sessions", { data: { text, instanceId: deployment, projectId: project.id, ...(uploads.length === 0 ? {} : { uploads }) } });
+
+    expect(opened.status()).toBe(201);
+
+    const session = await opened.json() as { readonly id: string };
+
+    await page.goto(`/sessions/${session.id}`);
+
+    return session.id;
 };
+
+/** 앱을 쓰는 말로 세션을 연다. 배포의 세션은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
+export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<string> => send(page, text);
 
 /**
  * 테이프로 실행되는 팀 채널의 배포 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다

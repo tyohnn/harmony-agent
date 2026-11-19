@@ -115,7 +115,7 @@ describe("스레드가 끝날 때", () =>
         expect(note).toMatchObject({ threadId: rootId, title: "가을 카피를 세 줄로 써 줘", agent: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요", reply: "카피 세 줄을 drafts/카피.md 에 썼어요." });
         expect(note?.line).toMatch(new RegExp(`^- \\d\\d:\\d\\d \\[가을 카피를 세 줄로 써 줘\\]\\(/teams/${teams.marketing}\\?thread=${rootId}\\) · 카피$`));
         await settled(record?.id ?? "");
-        expect(eventsOf(record?.id ?? "").find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, options: { model: "opus-5.5" } });
+        expect(eventsOf(record?.id ?? "").find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, wake: true, options: { model: "opus-5.5" } });
         expect(await runsOf(cast.lead)).toEqual([]);
     });
 

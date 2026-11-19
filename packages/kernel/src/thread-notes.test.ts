@@ -9,7 +9,6 @@ import { channelInfo } from "./channel-context";
 import { channelSession } from "./channel-session";
 import { noteClosedThread, recordThreadTurn } from "./channel-wake";
 import { LOCAL_USER, type KernelConfig } from "./config";
-import { recordDmThreadTurn } from "./dm-threads";
 import { createAgent, hire } from "./instances";
 import { emitter, flushSession, live, loadSession } from "./registry";
 import { tickClock } from "./scheduler";
@@ -20,7 +19,7 @@ import { openInstanceSession } from "./turns";
 
 /**
  * 스레드 끝 알림의 소비자(2026-11-19). 스레드가 끝나면 조직의 로그에 `thread.closed` 가 붙고, 저장된 커서를 따라가는 소비자가 그 이벤트에서 코디네이터의
- * 채널 세션 · DM 에 알림을 넘긴다. 메모리 DB 로 실행하고, 스레드 세션의 턴은 녹화 없이 그 이벤트를 직접 낸다.
+ * 채널 세션에 알림을 넘긴다. 메모리 DB 로 실행하고, 스레드 세션의 턴은 녹화 없이 그 이벤트를 직접 낸다.
  */
 let temp: TempRoot;
 let config: KernelConfig;
@@ -168,35 +167,4 @@ describe("스레드 끝 알림의 소비자", () =>
         expect((await channelNotes()).length).toBe(before.length);
     });
 
-    it("DM 스레드가 끝난 것도 같은 소비자가 DM 에 넘긴다", async () =>
-    {
-        const dmId = (await openInstanceSession(cast.copy, config, { dm: true }))?.id ?? "";
-        const threadId = (await openInstanceSession(cast.copy, config, { dmThread: { parent: dmId, title: "견적서 정리" } }))?.id ?? "";
-        const thread = await loadSession(threadId, config);
-        const turn: ReadonlyArray<SessionEvent> = [
-            { kind: "user.said", text: "견적서를 정리해 줘" },
-            { kind: "tool.called", toolUseId: "done-dm", name: "mcp__os__thread_done", input: { result: "견적서 셋을 표로 묶었어요" } },
-            { kind: "tool.returned", toolUseId: "done-dm", output: "{}", isError: false },
-            { kind: "assistant.text", text: "표로 묶었어요.", messageId: "msg-dm", index: 0 },
-            { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, result: "표로 묶었어요." },
-        ];
-
-        for (const event of turn)
-        {
-            if (thread !== undefined)
-            {
-                emitter(thread)(event);
-            }
-        }
-
-        const head = (await config.store.readTenantEvents(config.tenantId, 0, 0)).head;
-
-        expect(await recordDmThreadTurn(threadId, turn, turn, config, NOW)).toBe(true);
-
-        const closed = (await closedEvents()).find((event) => event.seq > head);
-
-        expect(closed?.topics).toEqual([`session:${threadId}`, `session:${dmId}`]);
-        await vi.waitFor(() => expect(notedIn(dmId)).toHaveLength(1));
-        expect(notedIn(dmId)[0]).toMatchObject({ id: noteIdOf(closed?.seq ?? 0), threadId, title: "견적서 정리", agent: "카피", result: "견적서 셋을 표로 묶었어요" });
-    });
 });

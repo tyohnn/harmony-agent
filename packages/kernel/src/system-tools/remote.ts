@@ -57,8 +57,6 @@ export interface OpenedSystemTurn
     readonly clear: (toolUseId: string) => Promise<void>;
     /** 거절되거나 끝난 호출을 삭제한다 */
     readonly settle: (toolUseId: string) => Promise<void>;
-    /** 사람이 허락한 호출 하나를 적는다(DM 에서 더 넓은 자리에 쓰기, `widening.ts`). `key` 는 `SystemTool.keyOf` 의 키다 */
-    readonly approve: (key: string) => Promise<void>;
     /** 턴을 DB 에서 삭제한다. 그 뒤로 이 턴의 키는 듣지 않는다 */
     readonly release: () => Promise<void>;
 }
@@ -107,7 +105,6 @@ export const openSystemTurn = async (turn: Omit<LiveSystemTurn, "turnId">, now: 
         hold: (toolUseId) => write("hold", () => store.holdSystemCall(tenantId, turnId, toolUseId, true)),
         clear: (toolUseId) => write("clear", () => store.holdSystemCall(tenantId, turnId, toolUseId, false)),
         settle: (toolUseId) => write("settle", () => store.settleSystemCall(tenantId, turnId, toolUseId)),
-        approve: (key) => write("approve", () => store.approveSystemCall(tenantId, turnId, digest(key))),
         release: () => write("release", () => store.closeSystemTurn(tenantId, turnId)),
     };
 };
@@ -118,11 +115,3 @@ export const openSystemTurn = async (turn: Omit<LiveSystemTurn, "turnId">, now: 
  */
 export const takeExpected = async (turn: LiveSystemTurn, tool: SystemTool, input: unknown, toolUseId: string | undefined): Promise<boolean> =>
     toolUseId !== undefined && turn.config.store.takeSystemCall(turn.config.tenantId, turn.turnId, toolUseId, keyOf(tool, input));
-
-/** 사람이 그 호출을 허락했으면 그 허락 하나를 삭제하고 `true` 다(DM 에서 더 넓은 자리에 쓰기) */
-export const takeApproval = async (turn: LiveSystemTurn, tool: SystemTool, input: unknown): Promise<boolean> =>
-{
-    const key = keyOf(tool, input);
-
-    return key !== undefined && turn.config.store.takeSystemApproval(turn.config.tenantId, turn.turnId, key);
-};
