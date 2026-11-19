@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+    carriesEnvironmentSecrets,
     defaultEnvironmentDraft,
     envNameUsable,
     emptySecrets,
@@ -16,11 +17,12 @@ import {
     type EnvironmentDraft,
     type EnvironmentIssue,
     type AgentInstance,
+    type SessionSeat,
     type StoredEnvironmentSecrets,
 } from "@os-playground/agents";
 
 import { openVault } from "./app-auth/credentials";
-import { appOwnerOf, personOf, type KernelConfig } from "./config";
+import { appOwnerOf, personOf, runnerOfCall, type KernelConfig } from "./config";
 import { isManagedDeployment } from "./managed";
 import { controlsDeployment } from "./project-control";
 import { seal, unseal } from "./vault";
@@ -387,15 +389,24 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
  * 배포 없는 세션은 실행 주체의 기본 환경이다(`environmentOfTurn`, 실행 주체가 없으면 비밀이 없다).
  * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
  *
+ * ⚠ **싣는지는 도메인의 `carriesEnvironmentSecrets` 하나가 정한다**(보안 리뷰 2026-11-19). 그 턴의 실행 주체가 환경의 주인일 때만 싣고, 실행 주체의
+ *    기본 환경은 DM · 사람이 연 세션(`seat`)에서만 싣는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
-export const seatSecrets = async (deployment: AgentInstance | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
+export const seatSecrets = async (deployment: AgentInstance | undefined, seat: SessionSeat, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
 {
     // ⚠ 환경이 적히지 않은 배포의 컴퓨터는 기본 설정으로 떠 있다. 그 턴의 비밀은 컴퓨터가 아니라 실행 주체의 기본 환경에서 읽는다
     const computer = deployment?.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
     const booted = computer === undefined || computer.environmentId === NO_ENVIRONMENT ? undefined : computer.environmentId;
-    const environmentId = booted ?? (await environmentOfTurn(deployment, config)).id;
-    const opened = environmentId === NO_ENVIRONMENT ? undefined : await openEnvironmentSecrets(environmentId, config);
+    const environment = booted === undefined ? await environmentOfTurn(deployment, config) : await config.store.getEnvironment(config.tenantId, booted);
+    const turn = { runner: runnerOfCall(config), seat, written: deployment?.environmentId !== undefined };
+
+    if (environment === undefined || environment.id === NO_ENVIRONMENT || !carriesEnvironmentSecrets(turn, environment))
+    {
+        return undefined;
+    }
+
+    const opened = await openEnvironmentSecrets(environment.id, config);
 
     return opened === undefined || (Object.keys(opened.env).length === 0 && opened.headers.length === 0) ? undefined : opened;
 };

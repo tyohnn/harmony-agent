@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type AgentInstance } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, systemKernel, type KernelConfig } from "./config";
@@ -65,6 +65,18 @@ const deploy = async (name: string, config: KernelConfig, environmentId?: string
     return (await hire(agent.id, { name, ...(environmentId === undefined ? {} : { environmentId }) }, config))?.id;
 };
 
+/** 환경이 적히지 않은 배포(하모니처럼 DB 에 바로 고용한 배포) */
+const bareDeployment = async (): Promise<AgentInstance | undefined> =>
+{
+    const agent = await createAgent(blankConfig("환경 없는 배포"), owner);
+    const memory = await owner.store.createMemoryStore(owner.tenantId, { id: randomUUID(), name: "환경 없는 배포", createdAt: new Date().toISOString() });
+
+    return owner.store.hire(owner.tenantId, { id: randomUUID(), agentId: agent.id, name: "환경 없는 배포", home: "/homes/bare", memoryStoreId: memory.id, hiredAt: new Date().toISOString() });
+};
+
+/** 그 사람이 실행 주체인 턴의 설정 */
+const runnerConfig = (config: KernelConfig): KernelConfig => ({ ...config, runner: { kind: "person", userId: config.principal.kind === "person" ? config.principal.userId : "" } });
+
 describe("환경의 주인", () =>
 {
     it("두 사람: 환경 목록에는 내가 만든 환경만 서고, 남의 환경은 번호로 불러도 404 다", async () =>
@@ -109,7 +121,7 @@ describe("환경의 주인", () =>
         expect(await updateEnvironment(theirs, unrestricted, colleague)).toMatchObject({ kind: "saved", environment: { config: { networking: { type: "unrestricted" } } } });
     });
 
-    it("사람이 시작하지 않은 배포의 턴(일정 · 웹훅)도 그 배포에 적힌 환경으로 돈다", async () =>
+    it("사람이 시작하지 않은 배포의 턴(일정 · 웹훅)도 그 배포에 적힌 환경으로 돌고, 비밀은 실행 주체가 그 환경의 주인일 때만 싣는다", async () =>
     {
         const system = systemKernel(owner.tenantId, "schedule", owner);
         const chosen = await made("동료의 배포 환경", colleague, { secrets: { env_vars: [{ name: "MY_API_KEY", value: SECRET }], network: [] } });
@@ -119,20 +131,48 @@ describe("환경의 주인", () =>
 
         // ⚠ 환경을 고르지 않은 배포는 만든 사람의 기본 환경을 적는다
         expect(plain?.environmentId).toBe(theirDefault?.id);
-        expect((await seatSecrets(picked, system))?.env).toEqual({ MY_API_KEY: SECRET });
         expect(await seatComputer(picked, system)).toEqual({ vcpus: 2, networking: { type: "limited", allowed_hosts: ["api.example.com"] } });
         expect(await seatComputer(plain, system)).toEqual({ vcpus: 2, networking: { type: "unrestricted" } });
+        // ⚠ 맡은 프로젝트가 없어 실행 주체가 아무도 아닌 턴은 비밀 없이 돈다. 프로젝트를 맡으면 만든 사람이 실행 주체다
+        expect(await seatSecrets(picked, {}, system)).toBeUndefined();
+        expect((await seatSecrets(picked, {}, { ...system, runner: { kind: "person", userId: COLLEAGUE_USER.id } }))?.env).toEqual({ MY_API_KEY: SECRET });
 
         // ⚠ 환경이 적히지 않은 배포(하모니)는 실행 주체의 기본 환경으로, 실행 주체가 없으면 기본 설정으로 돈다
-        const agent = await createAgent(blankConfig("환경 없는 배포"), owner);
-        const memory = await owner.store.createMemoryStore(owner.tenantId, { id: randomUUID(), name: "환경 없는 배포", createdAt: new Date().toISOString() });
-        const bare = await owner.store.hire(owner.tenantId, { id: randomUUID(), agentId: agent.id, name: "환경 없는 배포", home: "/homes/bare", memoryStoreId: memory.id, hiredAt: new Date().toISOString() });
+        const bare = await bareDeployment();
 
         await updateEnvironment(theirDefault?.id ?? "", { ...draft("기본", { secrets: { env_vars: [{ name: "MINE", value: "동료" }], network: [] } }) }, colleague);
 
         expect(await seatComputer(bare, system)).toEqual({ vcpus: 2, networking: { type: "unrestricted" } });
-        expect(await seatSecrets(bare, system)).toBeUndefined();
+        expect(await seatSecrets(bare, {}, system)).toBeUndefined();
         expect(await seatComputer(bare, { ...system, runner: { kind: "person", userId: COLLEAGUE_USER.id } })).toEqual({ vcpus: 2, networking: { type: "limited", allowed_hosts: ["api.example.com"] } });
-        expect((await seatSecrets(bare, { ...system, runner: { kind: "person", userId: COLLEAGUE_USER.id } }))?.env).toEqual({ MINE: "동료" });
+        expect((await seatSecrets(bare, { openedBy: COLLEAGUE_USER.id }, { ...system, runner: { kind: "person", userId: COLLEAGUE_USER.id } }))?.env).toEqual({ MINE: "동료" });
+    });
+
+    it("두 사람: 배포에 적힌 환경의 비밀은 그 배포의 턴을 시작한 사람이 환경의 주인이 아니면 싣지 않고, 설정 · 컴퓨터는 그대로 따른다", async () =>
+    {
+        const theirs = await made("동료의 환경", colleague, { secrets: { env_vars: [{ name: "MY_API_KEY", value: SECRET }], network: [] } });
+        const deployment = await owner.store.getAgentInstance(owner.tenantId, await deploy("동료의 배포", colleague, theirs) ?? "");
+        const mine = runnerConfig(owner);
+        const ownerId = owner.principal.kind === "person" ? owner.principal.userId : "";
+
+        expect(await seatSecrets(deployment, { openedBy: ownerId }, mine)).toBeUndefined();
+        expect(await seatSecrets(deployment, { channel: { kind: "team", teamId: "t1" } }, mine)).toBeUndefined();
+        expect(await seatComputer(deployment, mine)).toEqual({ vcpus: 2, networking: { type: "limited", allowed_hosts: ["api.example.com"] } });
+        expect((await seatSecrets(deployment, { openedBy: COLLEAGUE_USER.id }, runnerConfig(colleague)))?.env).toEqual({ MY_API_KEY: SECRET });
+    });
+
+    it("두 사람: 환경이 적히지 않은 배포의 턴은 팀 · 공개 채널 세션에서 말을 보낸 사람의 기본 환경 비밀을 싣지 않고, DM · 사람이 연 세션에만 싣는다", async () =>
+    {
+        const theirDefault = (await listEnvironments(colleague)).find((row) => row.isDefault);
+        const bare = await bareDeployment();
+        const theirs = runnerConfig(colleague);
+
+        await updateEnvironment(theirDefault?.id ?? "", draft("기본", { secrets: { env_vars: [{ name: "MINE", value: "동료" }], network: [] } }), colleague);
+
+        expect(await seatSecrets(bare, { channel: { kind: "team", teamId: "t1" } }, theirs)).toBeUndefined();
+        expect(await seatSecrets(bare, { channel: { kind: "project", projectId: "p1" } }, theirs)).toBeUndefined();
+        expect((await seatSecrets(bare, { openedBy: COLLEAGUE_USER.id }, theirs))?.env).toEqual({ MINE: "동료" });
+        expect((await seatSecrets(undefined, { openedBy: COLLEAGUE_USER.id }, theirs))?.env).toEqual({ MINE: "동료" });
+        expect(await seatSecrets(undefined, { channel: { kind: "team", teamId: "t1" } }, theirs)).toBeUndefined();
     });
 });

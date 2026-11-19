@@ -1,5 +1,7 @@
 import { defaultEnvironmentDraft } from "./environment";
+import type { Runner } from "./runner";
 import type { NewEnvironment } from "./store-environments";
+import { audienceOf, type SessionSeat } from "./visibility";
 
 /**
  * 환경은 만든 사람의 것이다(2026-11-19, `docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md` 「환경도 사람의 것」).
@@ -17,3 +19,22 @@ export const ownsEnvironment = (person: { readonly userId: string } | undefined,
  * 설정은 지금 하는 일을 그대로 적은 기본 설정(`defaultEnvironmentDraft`)이다.
  */
 export const newDefaultEnvironment = (userId: string, id: string, now: string): NewEnvironment => ({ ...defaultEnvironmentDraft(), id, now, createdBy: userId });
+
+/** 비밀을 실을지 재는 턴의 재료. `written` 은 그 환경이 배포에 적힌 환경인지다(아니면 실행 주체의 기본 환경이다) */
+export interface SecretsTurn
+{
+    readonly runner: Runner;
+    readonly seat: SessionSeat;
+    readonly written: boolean;
+}
+
+/**
+ * 이 자리의 턴에 이 환경의 비밀을 싣는가(보안 리뷰 2026-11-19).
+ *
+ * 1. 그 턴의 실행 주체(`runnerOf`)가 환경의 주인일 때만 싣는다. 배포를 볼 수 있는 다른 사람이 턴을 시작해도, 사람 없이 실행된 턴이어도 비밀 없이 돈다.
+ *    설정과 컴퓨터는 비밀이 아니라 그대로 따른다.
+ * 2. 실행 주체의 기본 환경(환경이 적히지 않은 배포 · 배포 없는 세션)은 그 사람 하나가 보는 자리(DM · 사람이 연 세션)에서만 싣는다. 채널 세션은 여러
+ *    사람이 쓰는 자리라 말을 보낸 사람의 비밀이 그 셸에 들어가면 안 된다.
+ */
+export const carriesEnvironmentSecrets = (turn: SecretsTurn, environment: { readonly createdBy: string }): boolean =>
+    ownsEnvironment(turn.runner.kind === "person" ? turn.runner : undefined, environment) && (turn.written || audienceOf(turn.seat).kind === "person");

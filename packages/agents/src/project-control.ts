@@ -26,3 +26,13 @@ export const coordinatesOthersProject = (
     except?: string,
 ): boolean =>
     projects.some((project) => project.id !== except && project.coordinator.type === "instance" && project.coordinator.instanceId === deploymentId && project.createdBy !== maker);
+
+/**
+ * 코디네이터로 고르는 배포에 적힌 환경이 프로젝트를 만든 사람의 것이 아닌가(보안 리뷰 2026-11-19). 그렇다면 고르지 못하고, 이미 맡은 배포의 환경도 그런
+ * 환경으로 바꾸지 못한다.
+ *
+ * ⚠ 프로젝트의 턴은 만든 사람의 연결로 돌고(`runnerOf`) 배포에 적힌 환경으로 돈다. 그 환경이 남의 것이면 그 사람이 환경을 고쳐 만든 사람의 턴의 설정 ·
+ *    컴퓨터를 움직이게 된다. 환경이 적히지 않은 배포(`undefined`)는 실행 주체의 기본 환경으로 돌아 고를 수 있다.
+ */
+export const runsOnOthersEnvironment = (environment: { readonly createdBy: string } | undefined, maker: string): boolean =>
+    environment !== undefined && environment.createdBy !== maker;

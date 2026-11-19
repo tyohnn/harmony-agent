@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultEnvironmentDraft } from "./environment";
-import { newDefaultEnvironment, ownsEnvironment } from "./environment-owner";
+import { carriesEnvironmentSecrets, newDefaultEnvironment, ownsEnvironment } from "./environment-owner";
 import { memoryStore } from "./memory-store";
 
 /**
@@ -38,5 +38,27 @@ describe("환경의 주인", () =>
         expect(again.id).toBe("e1");
         expect(other).toMatchObject({ id: "e3", createdBy: "u2", isDefault: true });
         expect((await store.listEnvironments(tenant, "u1")).map((row) => row.id)).toEqual(["e1"]);
+    });
+
+    it("배포에 적힌 환경의 비밀은 그 턴의 실행 주체가 환경의 주인일 때만 싣는다. 실행 주체가 다른 사람이거나 아무도 아니면 비밀 없이 돈다", () =>
+    {
+        const environment = { createdBy: "u1" };
+        const channel = { channel: { kind: "team", teamId: "t1" } } as const;
+
+        expect(carriesEnvironmentSecrets({ runner: { kind: "person", userId: "u1" }, seat: channel, written: true }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner: { kind: "person", userId: "u1" }, seat: {}, written: true }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner: { kind: "person", userId: "u2" }, seat: { openedBy: "u2" }, written: true }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner: { kind: "nobody" }, seat: {}, written: true }, environment)).toBe(false);
+    });
+
+    it("환경이 적히지 않은 배포와 배포 없는 세션은 실행 주체의 기본 환경 비밀을 DM · 사람이 연 세션에만 싣고, 여러 사람이 쓰는 채널 세션과 사람 없이 연 세션에는 싣지 않는다", () =>
+    {
+        const environment = { createdBy: "u1" };
+        const runner = { kind: "person", userId: "u1" } as const;
+
+        expect(carriesEnvironmentSecrets({ runner, seat: { openedBy: "u1" }, written: false }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "team", teamId: "t1" } }, written: false }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "project", projectId: "p1" } }, written: false }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: {}, written: false }, environment)).toBe(false);
     });
 });
