@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
@@ -103,7 +103,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         await store.ensureMember(A, { userId: author, role: "owner", name: "가의 사람" });
 
         const team = await store.createTeam(A, { id: id(), name: "가 팀", createdAt: at(0) });
-        const project = await store.createProject(A, { id: id(), name: "가 프로젝트", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, A) });
+        const project = await store.createProject(A, { createdBy: await makerIn(store, A), id: id(), name: "가 프로젝트", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, A) });
         const message = await store.addChannelMessage(A, { id: id(), channel: { kind: "team", teamId: team.id }, author: { type: "user", userId: author }, text: "가의 말", at: at(1) });
         const agent = await store.createAgent(A, { id: id(), config: blankConfig("가 비서"), now: at(0) });
         const memory = await store.createMemoryStore(A, { id: id(), name: "가 비서", createdAt: at(0) });
@@ -112,8 +112,8 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         const space = await store.ensureSpace(A, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(0) });
         const notice = await store.addNotification(A, { id: id(), title: "가의 알림", source: { type: "session_actor", sessionId: session.id, instanceId: deployment?.id ?? "" }, createdAt: at(2) });
 
-        await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["notify"], now: at(3) });
-        await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "pending", pending: "v1.x.y.z", now: at(3) });
+        await store.saveAppGrant(A, { userId: author, appId: "sample-todo", permissions: ["notify"], now: at(3) });
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: `person:${author}`, status: "pending", pending: "v1.x.y.z", now: at(3) });
 
         expect((await store.listTeams(B)).map((row) => row.id)).not.toContain(team.id);
         expect(await store.getTeam(B, team.id)).toBeUndefined();
@@ -130,7 +130,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(await store.getSpace(B, { kind: "team", teamId: team.id })).toBeUndefined();
         expect(await store.listDriveFiles(B, space?.id ?? "")).toEqual([]);
         expect((await store.listNotifications(B)).map((row) => row.id)).not.toContain(notice.id);
-        expect(await store.getAppGrant(B, "sample-todo")).toBeUndefined();
-        expect(await store.getAppCredential(B, "sample-todo", "org")).toBeUndefined();
+        expect(await store.getAppGrant(B, author, "sample-todo")).toBeUndefined();
+        expect(await store.getAppCredential(B, "sample-todo", `person:${author}`)).toBeUndefined();
     });
 };

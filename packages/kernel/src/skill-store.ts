@@ -184,7 +184,7 @@ export const standaloneFiles = async (id: string, config: Pick<KernelConfig, "st
 };
 
 /** 게시된 줄을 이 조직의 독립 스킬로 복사한다. 조직 소유자만, 이름이 겹치면 거절한다 */
-export const addStandaloneSkill = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<ListingOutcome<{ readonly skillId: string }>> =>
+export const addStandaloneSkill = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<ListingOutcome<{ readonly skillId: string; readonly appId: string }>> =>
 {
     if (ownerOf(config) === undefined)
     {
@@ -215,5 +215,5 @@ export const addStandaloneSkill = async (id: string, config: KernelConfig, now: 
         return created.status === 409 ? refused(`이 조직에 「${found.name}」 이름의 스킬이 이미 있어요.`, 409) : refused(created.reason, created.status);
     }
 
-    return { ok: true, value: { skillId: created.value.skill.id } };
+    return { ok: true, value: { skillId: created.value.skill.id, appId: created.value.skill.appId } };
 };

@@ -4,6 +4,7 @@ import type { SkillSummary } from "@os-playground/kernel";
 export const skillRow = (summary: SkillSummary) => ({
     id: summary.skill.id,
     name: summary.skill.name,
+    appId: summary.skill.appId,
     archived: summary.skill.archived,
     createdAt: summary.skill.createdAt,
     ...(summary.current === undefined ? {} : { current: summary.current }),

@@ -1,6 +1,8 @@
 import { Option, Schema } from "effect";
 
-import { auditWidgetTool, callWidgetTool, linkOpenerConfig, type KernelConfig, type WidgetCall } from "@os-playground/kernel";
+import { connection } from "next/server";
+
+import { appToolList, auditWidgetTool, callWidgetTool, getApp, linkOpenerConfig, type KernelConfig, type WidgetCall } from "@os-playground/kernel";
 
 import { failureLine, failureResponse } from "@/lib/appFailure";
 
@@ -18,6 +20,26 @@ import { asPerson } from "../../../_lib/kernel";
  * ⚠ 부름마다 앱이 한 일(`widget.tool`)로 남긴다(9단계). 개발자 기록의 사용량이 모델이 호출한 도구와 함께 센다.
  * ⚠ `drive: true` 면 드라이브의 링크로 연 화면이 호출한 도구다. 세션 없이 호출한 사람의 연결만 싣는다(`linkOpenerConfig`, 2026-11-06).
  */
+/**
+ * 앱 서버의 도구 이름 모두(2026-11-17, 앱 상세의 연결된 커넥터 줄 「도구」). 조직의 설정으로 `tools/list` 를 모두 읽고, 스토어의 목록이 보류한 도구는 뺀다.
+ * 설치하지 않은 앱은 404, 서버에 닿지 않거나 인증에서 막히면 그 이유의 답이다.
+ */
+export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
+{
+    await connection();
+
+    const app = await getApp((await params).id, kernel);
+
+    if (app === undefined)
+    {
+        return Response.json({ error: "설치한 앱이 아니에요." }, { status: 404 });
+    }
+
+    const listed = await appToolList(app, kernel);
+
+    return listed.ok ? Response.json({ names: listed.value.map((tool) => tool.name) }) : failureResponse(listed.reason);
+});
+
 const Body = Schema.Struct({
     name: Schema.String,
     arguments: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { availabilityOf, challengePreview, checkedLabel, connectionLine, connectNote, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
+import { authName, availabilityOf, challengePreview, checkedLabel, connectionLine, connectNote, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
 import type { DevConnectorRow, ScanView } from "./store";
 
 const row = (id: string, url: string, status: DevConnectorRow["connector"]["status"] = "registered"): DevConnectorRow => ({
@@ -119,5 +119,15 @@ describe("OAuth 연결", () =>
         expect(connectNote(null)).toBeUndefined();
         expect(connectNote("connected")).toBe("연결하고 다시 스캔했어요.");
         expect(connectNote("state")).toBe("연결하지 못했어요. 다시 연결해 주세요.");
+    });
+});
+
+describe("인증 방식", () =>
+{
+    it("커넥터의 인증은 OAuth 와 인증 없음 둘이다(2026-11-18 에 API 키를 걷었다)", () =>
+    {
+        expect(authName("oauth")).toBe("OAuth");
+        expect(authName("none")).toBe("인증 없음");
+        expect(authName(undefined)).toBe("인증 없음");
     });
 });

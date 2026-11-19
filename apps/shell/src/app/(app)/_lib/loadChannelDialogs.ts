@@ -2,10 +2,8 @@ import { Schema } from "effect";
 
 import { GET as purposeGet } from "@/app/api/channels/[kind]/[id]/purpose/route";
 import { GET as togglesGet } from "@/app/api/channels/[kind]/[id]/toggles/route";
-import { GET as connectionsGet } from "@/app/api/connections/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
 import { GET as teamTemplateGet } from "@/app/api/teams/[id]/template/route";
-import { ConnectionListing } from "@/components/apps/connectionRows";
 import { InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
@@ -20,7 +18,7 @@ import { readRoute } from "./route";
  * 채널의 창(팀 정보 · 참여자 · 프로젝트 설정 · 연결)은 주소에 두고, 서버가 연 창의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
  *
  * - 팀: `?details=info|members|settings` 가 팀 정보 창과 처음 선택할 탭이다. 창 안에서 탭을 옮겨도 다시 읽지 않게 창을 열 때 탭 셋의 값을 함께 읽는다.
- * - 프로젝트: `?people=1`(참여자) · `?settings=1`(프로젝트 설정) · `?connections=1`(연결: 켜기와 연결). 마지막은 인가 서버에 다녀와 돌아오는 주소이기도 하다.
+ * - 프로젝트: `?people=1`(참여자) · `?settings=1`(프로젝트 설정) · `?connections=1`(연결: 커넥터 · 스킬 켜기).
  *
  * ⚠ 읽지 못한 값은 `undefined` 이고 창은 그 조각에 「읽지 못했어요」를 세운다. 배포 목록은 읽지 못하면 비어 있다.
  */
@@ -36,7 +34,6 @@ export interface TeamDialogValues
     /** 이 팀이 넣어진 템플릿. 템플릿에서 오지 않았거나 읽지 못했으면 `null` */
     readonly template: TeamTemplateView;
     readonly deployments: ReadonlyArray<InstanceChoice>;
-    readonly connections: Sent<ConnectionListing>;
 }
 
 /** 팀 정보 창. 닫혀 있으면 아무것도 읽지 않는다 */
@@ -47,7 +44,7 @@ export interface ProjectDialogs
     /** 참여자 창이 열렸으면 초대할 수 있는 배포 */
     readonly people?: ReadonlyArray<InstanceChoice>;
     readonly settings?: { readonly purpose: ChannelPurpose | undefined };
-    readonly connections?: { readonly toggles: ChannelToggles | undefined; readonly listed: Sent<ConnectionListing> };
+    readonly connections?: { readonly toggles: ChannelToggles | undefined };
 }
 
 const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
@@ -62,8 +59,6 @@ const purpose = async (kind: "team" | "project", id: string): Promise<ChannelPur
 const toggles = async (kind: "team" | "project", id: string): Promise<ChannelToggles | undefined> =>
     valueOf(await readRoute(ChannelToggles, togglesGet, paths.channelTogglesApi(kind, id), { params: { kind, id } }));
 
-const connections = (target: string): Promise<Sent<ConnectionListing>> => readRoute(ConnectionListing, connectionsGet, paths.connectionsApi(target), { params: {} });
-
 export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamDialogs> =>
 {
     if (search.get("details") === null)
@@ -72,15 +67,14 @@ export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamD
     }
 
     const details = choiceFrom(search, "details", TEAM_DETAILS_TABS, "info");
-    const [purposeOf, togglesOf, template, choices, listed] = await Promise.all([
+    const [purposeOf, togglesOf, template, choices] = await Promise.all([
         purpose("team", id),
         toggles("team", id),
         readRoute(TeamTemplateView, teamTemplateGet, paths.teamTemplateApi(id), { params: { id } }),
         deployments(),
-        connections(`team:${id}`),
     ]);
 
-    return { details, purpose: purposeOf, toggles: togglesOf, template: valueOf(template) ?? null, deployments: choices, connections: listed };
+    return { details, purpose: purposeOf, toggles: togglesOf, template: valueOf(template) ?? null, deployments: choices };
 };
 
 export const loadProjectDialogs = async (id: string, search: Params): Promise<ProjectDialogs> =>
@@ -88,12 +82,12 @@ export const loadProjectDialogs = async (id: string, search: Params): Promise<Pr
     const [people, settings, listed] = await Promise.all([
         search.get("people") === null ? undefined : deployments(),
         search.get("settings") === null ? undefined : purpose("project", id),
-        search.get("connections") === null ? undefined : Promise.all([toggles("project", id), connections(`project:${id}`)]),
+        search.get("connections") === null ? undefined : toggles("project", id),
     ]);
 
     return {
         ...(people === undefined ? {} : { people }),
         ...(search.get("settings") === null ? {} : { settings: { purpose: settings } }),
-        ...(listed === undefined ? {} : { connections: { toggles: listed[0], listed: listed[1] } }),
+        ...(search.get("connections") === null ? {} : { connections: { toggles: listed } }),
     };
 };
