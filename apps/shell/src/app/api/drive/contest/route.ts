@@ -38,7 +38,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         case "missing":
             return Response.json({ error: "이미 선택한 충돌이에요. 메모리를 다시 열어 주세요." }, { status: 404 });
         case "denied":
-            return Response.json({ error: "이 공간에는 읽기만 할 수 있어요." }, { status: 403 });
+            return Response.json({ error: "이 공간은 읽기만 할 수 있어요." }, { status: 403 });
         case "invalid":
             return Response.json({ error: "고친 내용 맨 앞에 이름과 설명을 달아 주세요." }, { status: 400 });
         case "conflict":

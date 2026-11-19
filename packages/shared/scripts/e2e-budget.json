@@ -10,7 +10,7 @@
         "tests": 1
     },
     "apps/shell/e2e/app-oauth.spec.ts": {
-        "tests": 4
+        "tests": 3
     },
     "apps/shell/e2e/app-permissions.spec.ts": {
         "tests": 1

@@ -59,13 +59,23 @@ const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: Kern
 
 const NOT_MEMBER = "채널에 들어와야 댓글을 남길 수 있어요.";
 
-/** 그 세션에 댓글을 쓸 수 있는가. 채널에 선 세션이면 그 채널의 구성원이어야 한다 */
-const writes = async (sessionId: string, config: KernelConfig): Promise<boolean> =>
+const VIEW_ONLY = "프로젝트를 만든 사람만 댓글을 남길 수 있어요.";
+
+/**
+ * 그 세션에 댓글을 쓸 수 없는 이유. 쓸 수 있으면 `undefined` 다. 채널에 선 세션이면 그 채널의 구성원이어야 하고, 프로젝트 채널은 만든 사람만 쓴다
+ * (2026-11-18, 도메인의 `canCallAgents`)
+ */
+const writeRefusal = async (sessionId: string, config: KernelConfig): Promise<string | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
     const seat = record === undefined ? undefined : await seatOf(record, config);
 
-    return seat !== undefined && (seat.channel === undefined || canCallAgents(config.principal, seat.channel, await rosterOf(config)));
+    if (seat === undefined)
+    {
+        return NOT_MEMBER;
+    }
+
+    return seat.channel === undefined || canCallAgents(config.principal, seat.channel, await rosterOf(config)) ? undefined : seat.channel.kind === "project" ? VIEW_ONLY : NOT_MEMBER;
 };
 
 /** 번호의 스레드와, 호출한 사람이 그 세션을 볼 수 있을 때만 그 세션 */
@@ -159,9 +169,11 @@ export const openThread = async (sessionId: string, toolUseId: string, input: { 
         return fail("missing");
     }
 
-    if (!await writes(sessionId, config))
+    const refused = await writeRefusal(sessionId, config);
+
+    if (refused !== undefined)
     {
-        return fail("forbidden", NOT_MEMBER);
+        return fail("forbidden", refused);
     }
 
     const anchor = readAnchor(input.anchor);
@@ -203,9 +215,11 @@ export const replyThread = async (threadId: string, input: { readonly body: unkn
         return fail("missing");
     }
 
-    if (!await writes(thread.sessionId, config))
+    const refused = await writeRefusal(thread.sessionId, config);
+
+    if (refused !== undefined)
     {
-        return fail("forbidden", NOT_MEMBER);
+        return fail("forbidden", refused);
     }
 
     const body = readCommentBody(input.body);
@@ -260,9 +274,11 @@ export const resolveThread = async (threadId: string, resolved: boolean, config:
         return fail("missing");
     }
 
-    if (!await writes(thread.sessionId, config))
+    const refused = await writeRefusal(thread.sessionId, config);
+
+    if (refused !== undefined)
     {
-        return fail("forbidden", NOT_MEMBER);
+        return fail("forbidden", refused);
     }
 
     return single(await config.store.setWidgetThreadResolved(config.tenantId, threadId, resolved ? { by: person.userId, at: now.toISOString() } : undefined), config);

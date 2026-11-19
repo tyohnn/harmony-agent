@@ -112,7 +112,7 @@ export const AgentConfig = Schema.Struct({
     hooks: Schema.Array(Schema.Struct({ event: Schema.String, command: Schema.String })),
     /** Managed Agents 의 `metadata`. 운영이 관리하는 에이전트 정의의 표시(`harmony.ts` 의 `MANAGED_KEY`)도 여기 둔다 */
     metadata: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
-    /** 이 에이전트가 쓰는 설치한 앱의 번호. 칸이 없는 옛 에이전트 정의는 설치한 앱을 모두 싣는다(`appsToLoad`) */
+    /** 이 에이전트가 쓰는 앱의 번호. 세션은 그 가운데 실행 주체가 추가한 앱만 싣고, 칸이 없는 옛 정의는 추가한 앱을 모두 싣는다(`appsToLoad`) */
     apps: Schema.optionalKey(Schema.Array(Schema.String)),
     /** 행동의 약속(「이렇게 하라 / 하지 마라」) 한 줄씩. 사실은 메모리에 둔다 */
     rules: Schema.optionalKey(Schema.Array(Schema.String)),

@@ -11,14 +11,17 @@ export interface ViewParams
     readonly section?: "new" | "popular";
     /** 탐색의 카테고리 필터(`?category=`). 표 안의 값만 읽고 없으면 「모든 카테고리」다 */
     readonly category?: string;
+    /** 「앱」의 갈래 칩(`?kind=`, 2026-11-16). 스토어 · 내 앱 모두 걸고, 전체가 처음이라 적지 않으면 그것이다 */
+    readonly kind?: "connectors" | "skills";
 }
 
-export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined; readonly sort?: string | undefined; readonly section?: string | undefined; readonly category?: string | undefined }): ViewParams => ({
+export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined; readonly sort?: string | undefined; readonly section?: string | undefined; readonly category?: string | undefined; readonly kind?: string | undefined }): ViewParams => ({
     view: search.view === "store" ? "store" : "mine",
     query: search.q ?? "",
     ...(search.sort === "popular" || search.sort === "recent" || search.sort === "name" ? { sort: search.sort } : {}),
     ...(search.section === "new" || search.section === "popular" ? { section: search.section } : {}),
     ...(search.category !== undefined && (STORE_CATEGORIES as ReadonlyArray<string>).includes(search.category) ? { category: search.category } : {}),
+    ...(search.kind === "connectors" || search.kind === "skills" ? { kind: search.kind } : {}),
 });
 
 /** 보기와 검색을 주소 뒤의 질의로 접는다. 내 항목 · 빈 검색은 적지 않는다 */
@@ -29,6 +32,11 @@ export const viewQuery = (params: ViewParams): string =>
     if (params.view === "store")
     {
         query.set("view", "store");
+    }
+
+    if (params.kind !== undefined)
+    {
+        query.set("kind", params.kind);
     }
 
     if (params.query !== "")

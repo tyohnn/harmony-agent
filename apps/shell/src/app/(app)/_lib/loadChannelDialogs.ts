@@ -2,10 +2,8 @@ import { Schema } from "effect";
 
 import { GET as purposeGet } from "@/app/api/channels/[kind]/[id]/purpose/route";
 import { GET as togglesGet } from "@/app/api/channels/[kind]/[id]/toggles/route";
-import { GET as connectionsGet } from "@/app/api/connections/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
 import { GET as teamTemplateGet } from "@/app/api/teams/[id]/template/route";
-import { ConnectionListing } from "@/components/apps/connectionRows";
 import { InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
@@ -36,7 +34,6 @@ export interface TeamDialogValues
     /** 이 팀이 넣어진 템플릿. 템플릿에서 오지 않았거나 읽지 못했으면 `null` */
     readonly template: TeamTemplateView;
     readonly deployments: ReadonlyArray<InstanceChoice>;
-    readonly connections: Sent<ConnectionListing>;
 }
 
 /** 팀 정보 창. 닫혀 있으면 아무것도 읽지 않는다 */
@@ -54,8 +51,6 @@ const purpose = async (kind: "team" | "project", id: string): Promise<ChannelPur
 const toggles = async (kind: "team" | "project", id: string): Promise<ChannelToggles | undefined> =>
     valueOf(await readRoute(ChannelToggles, togglesGet, paths.channelTogglesApi(kind, id), { params: { kind, id } }));
 
-const connections = (target: string): Promise<Sent<ConnectionListing>> => readRoute(ConnectionListing, connectionsGet, paths.connectionsApi(target), { params: {} });
-
 export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamDialogs> =>
 {
     if (search.get("details") === null)
@@ -64,13 +59,12 @@ export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamD
     }
 
     const details = choiceFrom(search, "details", TEAM_DETAILS_TABS, "info");
-    const [purposeOf, togglesOf, template, choices, listed] = await Promise.all([
+    const [purposeOf, togglesOf, template, choices] = await Promise.all([
         purpose("team", id),
         toggles("team", id),
         readRoute(TeamTemplateView, teamTemplateGet, paths.teamTemplateApi(id), { params: { id } }),
         deployments(),
-        connections(`team:${id}`),
     ]);
 
-    return { details, purpose: purposeOf, toggles: togglesOf, template: valueOf(template) ?? null, deployments: choices, connections: listed };
+    return { details, purpose: purposeOf, toggles: togglesOf, template: valueOf(template) ?? null, deployments: choices };
 };

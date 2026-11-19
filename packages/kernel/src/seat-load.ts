@@ -1,26 +1,29 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { appsToLoad, channelOfKey, currentVersionOf, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type DroppedApp, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
-import type { AppManifest } from "@os-playground/apps";
+import { appsToLoad, channelOfKey, currentVersionOf, legacySkillRename, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type DroppedApp, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
+import { validAppId, type AppManifest } from "@os-playground/apps";
 
 import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
+import { myInstallations } from "./installations";
+import { loggedAs } from "./failure";
 import { ensurePlugin } from "./plugin-folder";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
 /**
  * 세션 턴이 싣는 앱과 독립 스킬(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
  *
- * ⚠ **배포된 에이전트의 세션은 에이전트 정의에 적힌 앱 가운데 조직이 설치한 것과 보관하지 않은 독립 스킬을 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다**
- *    (2026-11-18, 도메인의 `appsToLoad`). 에이전트 정의에 적혔지만 설치하지 않은 앱은 `droppedApps` 로 돌려준다. ⚠ 앱 칸이 없는 옛 에이전트 정의는 지금까지처럼 설치한 앱을
- *    모두 싣는다. 고치지 않은 에이전트가 말없이 앱을 잃지 않게 하려는 것이다. 붙이기는 걷었다.
- *    자리는 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(스케줄러 · 웹훅 · 지금 실행)은
- *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포된 에이전트 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
+ * ⚠ **배포의 세션은 정의에 적힌 앱 가운데 실행 주체가 추가한 것과 그 조직 앱의 스킬을 싣고, 그 세션이 선 자리(`ToggleSeat`)에서 끈 것만 뺀다**
+ *    (2026-11-18, 도메인의 `appsToLoad` · `runnerOf`). 정의에 적혔지만 추가하지 않은 앱은 `droppedApps` 와 `missing` 으로 돌려준다. ⚠ 앱 칸이 없는 옛 정의는
+ *    지금까지처럼 실행 주체가 추가한 앱을 모두 싣는다. 고치지 않은 에이전트가 말없이 앱을 잃지 않게 하려는 것이다. 붙이기는 걷었다.
+ *    자리는 채널(코디네이터의 채널 세션 · 스레드 세션)이면 그 채널이다. 자리가 없는 세션(일정 · 웹훅 · 지금 실행)은
+ *    끈 목록이 없어 설치한 것을 모두 싣는다. 배포 없이 여는 세션은 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다(2026-11-06 그대로).
  * ⚠ 세션이 선 자리는 세션의 기록에서 찾는다(`seatOfSession`). 모델이 넘긴 값으로 정하지 않는다. DB 가 실패하면 끈 것이 없는 것으로 보고 턴을 실행한다.
- * ⚠ 에이전트 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 에이전트 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
- * ⚠ 독립 스킬은 폴더째(2026-11-07) SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 호출하므로 세션이 보는 이름은 `org:<이름>` 이다.
+ * ⚠ 정의가 스킬을 적은 앱은 그 앱을 꺼도 스킬 플러그인을 짓는다(`skillApps`). 정의는 켜기의 대상이 아니다. 앱 서버는 끈 대로 싣지 않는다.
+ * ⚠ 조직의 스킬은 폴더째(2026-11-07) 조직 앱마다 SDK 의 플러그인 하나(이름은 앱 번호)로 싣는다(2026-11-16). SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 호출하므로
+ *    세션이 보는 이름은 다른 앱의 스킬과 같은 `<앱 번호>:<이름>` 이다. 조직 앱을 끄면 그 안의 스킬도 모두 빠진다.
  */
 export interface SeatLoad
 {
@@ -33,8 +36,13 @@ export interface SeatLoad
     readonly skillApps: ReadonlyArray<AppManifest>;
     /** 그 세션의 자리에서 끈 것. 자리가 없는 세션은 `undefined` 다 */
     readonly off: TurnedOff | undefined;
-    /** 에이전트 정의에 적혔지만 조직이 설치하지 않아 싣지 않은 앱 */
+    /** 정의에 적혔지만 실행 주체가 추가하지 않아 싣지 않은 앱(`not-installed`). `missing` 에도 들어 `apps.missing` 으로 알린다 */
     readonly droppedApps: ReadonlyArray<DroppedApp>;
+    /**
+     * 정의(앱 칸 · 스킬)가 가리키지만 실행 주체가 추가하지 않아 싣지 않은 앱 번호(2026-11-18). 턴은 `apps.missing` 으로 알린다. 정의는 정의일 뿐이고 무엇을 싣는지는
+     * 실행 주체가 정한다
+     */
+    readonly missing: ReadonlyArray<string>;
 }
 
 /** 에이전트 정의의 스킬 한 줄(`custom` 은 `<앱 번호>:<스킬 이름>`) */
@@ -43,6 +51,22 @@ export interface DefinitionSkill
     readonly type: string;
     readonly skill_id: string;
 }
+
+/**
+ * 정의의 스킬 가운데 옛 독립 스킬의 이름(`org:<이름>`)을 옮긴 조직 앱의 이름(`<앱 번호>:<이름>`)으로 바꾼다(2026-11-16). 정의의 버전은 고치지 않으므로
+ * 이미 배포한 에이전트가 옮긴 뒤에도 같은 스킬을 싣게 턴마다 읽을 때 바꾼다. 읽지 못하면 그대로 둔다.
+ */
+export const withMovedSkills = async <T extends DefinitionSkill>(skills: ReadonlyArray<T>, config: KernelConfig): Promise<ReadonlyArray<T>> =>
+{
+    if (!skills.some((skill) => skill.type === "custom" && skill.skill_id.startsWith("org:")))
+    {
+        return skills;
+    }
+
+    const rename = legacySkillRename(await config.store.listSkills(config.tenantId, { archived: true }).catch(loggedAs("옛 스킬 이름 옮기기", [])));
+
+    return skills.map((skill) => (skill.type === "custom" ? { ...skill, skill_id: rename(skill.skill_id) } : skill));
+};
 
 /** 세션이 선 채널. 채널 스레드의 세션은 그 뿌리 메시지의 채널이고, 코디네이터의 채널 세션은 머리에 적은 채널이다. 그 밖은 없다 */
 const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<ChannelScope | undefined> =>
@@ -82,7 +106,10 @@ export const turnedOffAt = async (seat: ToggleSeat, config: KernelConfig): Promi
 const definitionSkillApps = (skills: ReadonlyArray<DefinitionSkill>): ReadonlySet<string> =>
     new Set(skills.flatMap((skill) => (skill.type === "custom" && skill.skill_id.includes(":") ? [skill.skill_id.split(":")[0] ?? ""] : [])));
 
-/** 이 세션이 싣는 앱과 독립 스킬. 배포된 에이전트 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
+/**
+ * 이 세션이 싣는 앱과 조직 앱의 스킬. `installed` 는 실행 주체가 추가한 앱이고(`listApps`, 설정에 실행 주체를 실어 읽는다), 조직 앱의 스킬도 실행 주체가 추가한
+ * 조직 앱의 것만 싣는다(2026-11-18). 배포 없는 세션이면 추가한 앱을 모두 싣고 조직 앱의 스킬은 싣지 않는다
+ */
 export const seatLoad = async (
     sessionId: string,
     instance: { readonly id: string; readonly definitionSkills: ReadonlyArray<DefinitionSkill>; readonly definitionApps?: ReadonlyArray<string> } | undefined,
@@ -92,17 +119,23 @@ export const seatLoad = async (
 {
     if (instance === undefined)
     {
-        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined, droppedApps: [] };
+        return { apps: installed, skills: { plugins: [], names: [] }, skillApps: installed, off: undefined, droppedApps: [], missing: [] };
     }
-
-    const listed = appsToLoad(instance.definitionApps === undefined ? {} : { apps: instance.definitionApps }, installed.map((app) => app.id));
-    const chosen = installed.filter((app) => listed.ids.includes(app.id));
 
     const seat = await seatOfSession(sessionId, config);
     const off = seat === undefined ? undefined : await turnedOffAt(seat, config);
     const isOff = (kind: "apps" | "skills", id: string): boolean => off?.[kind].has(id) === true;
     const named = definitionSkillApps(instance.definitionSkills);
-    const skills = (await config.store.listSkills(config.tenantId)).filter((skill) => !isOff("skills", `org:${skill.name}`)).map((skill) => skill.id);
+    // ⚠ 실행 주체가 추가한 조직 앱(보관하지 않은 것). 커넥터를 잇지 않은 조직 앱은 `installed` 에 없어 따로 읽는다
+    const addedOrgApps = new Set((await myInstallations(config)).filter((row) => row.source?.kind === "org" && row.source.archived !== true).map((row) => row.manifest.id));
+    const loaded = new Set([...installed.map((app) => app.id), ...addedOrgApps]);
+    // ⚠ 정의의 앱 칸은 실행 주체가 추가한 앱 가운데서 고른다(2026-11-18). 추가하지 않은 앱은 `not-installed` 로 빠지고 `apps.missing` 으로 알린다
+    const listed = appsToLoad(instance.definitionApps === undefined ? {} : { apps: instance.definitionApps }, [...loaded]);
+    const chosen = installed.filter((app) => listed.ids.includes(app.id));
+    // ⚠ 조직 앱을 끄면 그 스킬도 빠진다. 정의가 그 앱의 스킬을 적었으면 앱을 꺼도 싣는다(설치한 앱의 스킬과 같은 규칙). 정의의 앱 칸이 고르지 않은 조직 앱의 스킬은 싣지 않는다
+    const skills = (await config.store.listSkills(config.tenantId))
+        .filter((skill) => addedOrgApps.has(skill.appId) && ((listed.ids.includes(skill.appId) && !isOff("apps", skill.appId)) || named.has(skill.appId)) && !isOff("skills", `${skill.appId}:${skill.name}`))
+        .map((skill) => skill.id);
 
     return {
         apps: chosen.filter((app) => !isOff("apps", app.id)),
@@ -110,6 +143,7 @@ export const seatLoad = async (
         skillApps: installed.filter((app) => (listed.ids.includes(app.id) && !isOff("apps", app.id)) || named.has(app.id)),
         off,
         droppedApps: listed.dropped,
+        missing: [...new Set([...[...named].filter((appId) => appId !== "" && !loaded.has(appId)), ...listed.dropped.map((dropped) => dropped.appId)])].sort(),
     };
 };
 
@@ -138,17 +172,44 @@ const readAll = async (version: SkillVersion, config: KernelConfig): Promise<Rea
     return files;
 };
 
-/** 승인한 지금 버전의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 버전들이면 같은 폴더이고, 싣기 전마다 승인한 글과 견준다 */
+interface PickedSkill
+{
+    readonly appId: string;
+    readonly name: string;
+    readonly version: SkillVersion;
+    readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>;
+}
+
+/** 조직 앱 하나의 스킬들을 플러그인 폴더 하나로 쓴다. 같은 버전들이면 같은 폴더이고, 짓지 못하면 `undefined` 다 */
+const appPlugin = (appId: string, picked: ReadonlyArray<PickedSkill>, config: KernelConfig): SeatLoad["skills"]["plugins"][number] | undefined =>
+{
+    const ordered = [...picked].sort((left, right) => left.name.localeCompare(right.name));
+    const fingerprint = ordered.map((each) => ({ name: each.name, files: skillFilesOf(each.version).map((file) => [file.path, file.sha256]) }));
+    const hash = createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex").slice(0, 16);
+    const dir = join(config.root, ".sessions", "plugins", config.tenantId, appId, hash);
+    const files = [
+        ...ordered.flatMap((each) => each.files.map((file) => ({ path: `skills/${each.name}/${file.path}`, bytes: file.bytes }))),
+        { path: ".claude-plugin/plugin.json", bytes: new TextEncoder().encode(`${JSON.stringify({ name: appId, version: "1.0.0", description: "조직 앱의 스킬" }, null, 2)}\n`) },
+    ];
+
+    // ⚠ 폴더가 있어도 싣기 전마다 승인한 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29). 짓지 못하면 그 앱의 스킬만 싣지 않는다
+    return ensurePlugin(dir, files) ? { type: "local", path: dir, skipMcpDiscovery: true } : undefined;
+};
+
+/**
+ * 승인한 지금 버전의 조직 스킬을 조직 앱마다 플러그인 폴더 하나로 쓴다(2026-11-16). 플러그인의 이름이 앱 번호라 세션이 보는 이름은 `<앱 번호>:<이름>` 이다.
+ *
+ * ⚠ 앱 번호와 스킬 이름은 폴더 이름으로 쓰므로 만들 때의 검사와 별개로 여기서도 거른다(`validAppId` · `validSkillName`).
+ */
 export const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
 {
-    const picked: Array<{ readonly name: string; readonly version: SkillVersion; readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> }> = [];
+    const picked: Array<PickedSkill> = [];
 
     for (const id of skillIds)
     {
         const skill = await config.store.getSkill(config.tenantId, id);
 
-        // ⚠ 이름은 폴더 이름으로 쓰므로 만들 때의 검사와 별개로 여기서도 거른다
-        if (skill === undefined || skill.archived || !validSkillName(skill.name))
+        if (skill === undefined || skill.archived || !validSkillName(skill.name) || !validAppId(skill.appId))
         {
             continue;
         }
@@ -172,28 +233,17 @@ export const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: Ke
             continue;
         }
 
-        picked.push({ name: skill.name, version: found, files });
+        picked.push({ appId: skill.appId, name: skill.name, version: found, files });
     }
 
-    if (picked.length === 0)
+    const apps = [...new Set(picked.map((each) => each.appId))].sort();
+    const built = apps.flatMap((appId) =>
     {
-        return { plugins: [], names: [] };
-    }
+        const mine = picked.filter((each) => each.appId === appId);
+        const plugin = appPlugin(appId, mine, config);
 
-    const ordered = [...picked].sort((left, right) => left.name.localeCompare(right.name));
-    const fingerprint = ordered.map((each) => ({ name: each.name, files: skillFilesOf(each.version).map((file) => [file.path, file.sha256]) }));
-    const hash = createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex").slice(0, 16);
-    const dir = join(config.root, ".sessions", "plugins", config.tenantId, "org", hash);
-    const files = [
-        ...ordered.flatMap((each) => each.files.map((file) => ({ path: `skills/${each.name}/${file.path}`, bytes: file.bytes }))),
-        { path: ".claude-plugin/plugin.json", bytes: new TextEncoder().encode(`${JSON.stringify({ name: "org", version: "1.0.0", description: "조직의 독립 스킬" }, null, 2)}\n`) },
-    ];
+        return plugin === undefined ? [] : [{ plugin, names: [...mine].sort((left, right) => left.name.localeCompare(right.name)).map((each) => `${appId}:${each.name}`) }];
+    });
 
-    // ⚠ 폴더가 있어도 싣기 전마다 승인한 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29). 짓지 못하면 독립 스킬만 싣지 않는다
-    if (!ensurePlugin(dir, files))
-    {
-        return { plugins: [], names: [] };
-    }
-
-    return { plugins: [{ type: "local", path: dir, skipMcpDiscovery: true }], names: ordered.map((file) => `org:${file.name}`) };
+    return { plugins: built.map((each) => each.plugin), names: built.flatMap((each) => each.names) };
 };

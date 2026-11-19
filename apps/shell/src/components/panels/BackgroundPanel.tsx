@@ -21,7 +21,7 @@ import { useNow } from "@/lib/useNow";
  * ⚠ 줄은 `backgroundRows`(`packages/session`)가 이벤트에서 짓는다. 시각은 이벤트의 `at`(세션을 연 때부터 지난 ms)이다.
  * ⚠ 실행되는 줄의 걸린 시간은 1초마다 다시 잰다. 지금 시각은 효과 안에서 읽고(`useNow`), 세션을 연 시각(`origin`)을 빼 이벤트의 시계로 옮긴다.
  * ⚠ 「완료한 작업 삭제」는 이 화면에서만 줄을 숨긴다. 머리의 단추는 `ClearDoneButton` 이고, 숨긴 줄은 세션 화면이 들고 있다.
- * ⚠ 멈추기는 커널에 맡긴다(`onStop`). 멈춘 작업은 이벤트로 끝나 「완료」로 옮겨 가므로 여기서 줄을 고치지 않는다.
+ * ⚠ 멈추기는 커널에 맡긴다(`onStop`). 주지 않으면(다른 사람이 만든 프로젝트의 세션, 2026-11-18) ■ 를 세우지 않는다. 멈춘 작업은 이벤트로 끝나 「완료」로 옮겨 가므로 여기서 줄을 고치지 않는다.
  *    커널은 SDK 의 작업 번호나 그 작업을 띄운 도구 호출의 번호로 멈추므로 백그라운드 작업과 하위 에이전트의 줄은 `id` 를 그대로 넘긴다.
  *    앞에서 실행되는 셸 명령(`command`)은 SDK 의 작업이 아니라 멈출 수 없으므로 ■ 를 세우지 않는다. 그 명령은 입력칸의 멈추기가 차례째 멈춘다.
  */
@@ -29,7 +29,7 @@ interface PanelEnv
 {
     readonly now?: number;
     readonly origin?: number;
-    readonly onStop: (taskId: string) => Promise<boolean>;
+    readonly onStop?: (taskId: string) => Promise<boolean>;
     readonly onOpenAgent: (id: string) => void;
 }
 
@@ -123,7 +123,7 @@ function TaskRow({ row, env, nested = false }: { readonly row: BackgroundRow; re
                 {details === null
                     ? <div className={lineClass}>{line}</div>
                     : <button type="button" aria-expanded={open} className={cn(lineClass, "text-left hover:bg-muted")} onClick={() => setOpen((current) => !current)}>{line}</button>}
-                {running ? <span className="pr-1.5"><StopButton id={row.id} onStop={env.onStop} /></span> : null}
+                {running && env.onStop !== undefined ? <span className="pr-1.5"><StopButton id={row.id} onStop={env.onStop} /></span> : null}
             </div>
             {open ? details : null}
         </li>
@@ -197,7 +197,7 @@ function AgentRow({ row, env }: { readonly row: BackgroundRow; readonly env: Pan
                 </button>
                 <span className={cn("ml-auto flex shrink-0 items-center gap-2 pl-2", row.status === "running" ? "" : "pr-1")}>
                     <Tail row={row} env={env} />
-                    {row.status === "running" ? <StopButton id={row.id} onStop={env.onStop} /> : null}
+                    {row.status === "running" && env.onStop !== undefined ? <StopButton id={row.id} onStop={env.onStop} /> : null}
                 </span>
             </div>
             {open && tasks !== undefined ? <ChildTaskList tasks={tasks} env={env} /> : null}
@@ -237,14 +237,14 @@ export function BackgroundPanel({ running, done, origin, onStop, onOpenAgent }: 
     readonly running: ReadonlyArray<BackgroundRow>;
     readonly done: ReadonlyArray<BackgroundRow>;
     readonly origin?: number;
-    readonly onStop: (taskId: string) => Promise<boolean>;
+    readonly onStop?: (taskId: string) => Promise<boolean>;
     readonly onOpenAgent: (id: string) => void;
 })
 {
     // ⚠ 끝난 하위 에이전트가 띄운 작업이 아직 실행될 수 있어 그 줄도 센다
     const ticking = running.length > 0 || done.some((row) => (row.children?.running.length ?? 0) > 0);
     const now = useNow(1000, ticking);
-    const env: PanelEnv = { ...(now === undefined ? {} : { now }), ...(origin === undefined ? {} : { origin }), onStop, onOpenAgent };
+    const env: PanelEnv = { ...(now === undefined ? {} : { now }), ...(origin === undefined ? {} : { origin }), ...(onStop === undefined ? {} : { onStop }), onOpenAgent };
 
     return (
         <div className="flex flex-col gap-5 px-3 py-3 text-[length:var(--ui-text-sm)]">

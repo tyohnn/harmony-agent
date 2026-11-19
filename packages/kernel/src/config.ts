@@ -1,8 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import type { CredentialHolder } from "@os-playground/apps";
-import { memoryBytes, memoryStore, systemPrincipal, type AppCredentialAccess, type ByteStore, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
+import { memoryBytes, memoryStore, NOBODY, systemPrincipal, type AppCredentialAccess, type ByteStore, type Member, type Principal, type Runner, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
 import { changeBus, signalingStore } from "./changes";
 
@@ -57,20 +56,10 @@ export interface KernelConfig extends KernelEnv
      */
     readonly appCredentials?: AppCredentialAccess;
     /**
-     * 이 부름이 실을 자격 증명의 주인. 세션 · 배포된 에이전트에 묶인 부름은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 호출한 사람의 줄(사람 없이
-     * 실행되는 길은 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
+     * 이 부름의 실행 주체(2026-11-18, `@os-playground/agents` 의 `runnerOf`). 그 사람이 추가한 앱과 그 사람의 연결만 싣는다. 세션 · 배포에 묶인 부름과
+     * 턴은 설정이 싣고(`session-spec.ts` · `runner.ts`), 없으면 호출한 사람이다(사람 없이 실행되는 길은 아무도 아니다)
      */
-    readonly credentialHolder?: CredentialHolder;
-    /**
-     * 이 부름을 한 배포된 에이전트. 채널 · 조직의 자리에서 호출하면 그 배포된 에이전트의 에이전트 계정을 청중의 줄보다 먼저 싣는다(`callChain`). 배포된 에이전트가 연 세션의 부름과 배포된 에이전트에
-     * 묶인 부름에만 있다
-     */
-    readonly credentialActor?: string;
-    /**
-     * 주인의 줄만 싣는다(2026-11-06). 드라이브의 링크를 사람이 열 때처럼 그 사람의 연결로만 호출하는 길이 켠다. 주인의 줄이 없어도 조직 공개 줄로 내려가지
-     * 않고 연결하지 않은 것으로 답한다(`activeCredential`)
-     */
-    readonly credentialHolderOnly?: true;
+    readonly runner?: Runner;
 }
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/claude-code";
@@ -270,6 +259,20 @@ export const eachTenant = async <T>(env: KernelEnv, via: SystemPath, work: (conf
 /** 호출한 사람. 시스템이 호출했으면 `undefined` 다 */
 export const personOf = (config: Pick<KernelConfig, "principal">): { readonly userId: string; readonly name: string } | undefined =>
     config.principal.kind === "person" ? { userId: config.principal.userId, name: config.principal.name } : undefined;
+
+/**
+ * 이 부름의 실행 주체. 설정이 실었으면 그것이고(세션 · 배포 · 턴), 없으면 호출한 사람이다. 사람 없이 실행되는 길은 아무도 아니다(앱을 싣지 않는다).
+ */
+export const runnerOfCall = (config: Pick<KernelConfig, "principal" | "runner">): Runner =>
+    config.runner ?? (config.principal.kind === "person" ? { kind: "person", userId: config.principal.userId } : NOBODY);
+
+/** 이 부름의 앱과 연결의 주인인 사람. 아무도 아니면 `undefined` 다 */
+export const appOwnerOf = (config: Pick<KernelConfig, "principal" | "runner">): string | undefined =>
+{
+    const runner = runnerOfCall(config);
+
+    return runner.kind === "person" ? runner.userId : undefined;
+};
 
 /** 로컬 조직의 소유자로 호출하는 설정. 커널 테스트와 로컬 개발의 받침이다 */
 export const localConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig => kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv(env, cwd));
