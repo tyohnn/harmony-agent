@@ -12,7 +12,9 @@ import { viewOnlyResponse } from "../../../_lib/viewOnly";
  * 고용한 에이전트의 컴퓨터. 고용한 에이전트가 지금 가리키는 환경, 컴퓨터가 어느 설정으로 떴는지, 그 둘이 맞는지(`drift`)와 바뀐 자리를 준다. `POST` 의
  * `restart` 는 지금 환경의 설정으로 다시 띄운다.
  *
- * ⚠ 고용한 에이전트가 다른 환경으로 옮겨 간 뒤(`moved`)에는 컴퓨터가 뜬 환경의 이름(`bootedFrom`)을 함께 준다. 삭제한 환경이면 싣지 않는다.
+ * ⚠ 고용한 에이전트가 다른 환경으로 옮겨 간 뒤(`moved`)에는 컴퓨터가 뜬 환경의 이름(`bootedFrom`)을 함께 준다. 삭제한 환경 · 남의 환경이면 싣지 않는다.
+ * ⚠ 환경은 사람의 것이라 환경의 주인이 아니면 환경의 이름과 `drift` 만 준다(`kind: "others"`, 보안 리뷰 2026-11-19). 설정 · 컴퓨터 · 메타데이터 ·
+ *    비밀의 이름은 싣지 않는다.
  * ⚠ 보관한 고용한 에이전트와 하모니는 다시 띄우지 않아 409 다(하모니의 컴퓨터는 운영이 맡는다, 2026-11-19).
  * ⚠ 하모니의 컴퓨터를 읽으면 없는 고용한 에이전트와 같은 404 다(2026-11-19). 바꾸기의 409 는 그대로 둔다.
  */
@@ -22,7 +24,7 @@ const Action = Schema.Struct({ action: Schema.Literal("restart") });
 
 const withOrigin = async (view: ComputerView, kernel: KernelConfig): Promise<ComputerView & { readonly bootedFrom?: string }> =>
 {
-    const origin = view.drift === "moved" && view.computer !== undefined ? await getEnvironment(view.computer.environmentId, kernel) : undefined;
+    const origin = view.kind === "full" && view.drift === "moved" && view.computer !== undefined ? await getEnvironment(view.computer.environmentId, kernel) : undefined;
 
     return origin === undefined ? view : { ...view, bootedFrom: origin.name };
 };

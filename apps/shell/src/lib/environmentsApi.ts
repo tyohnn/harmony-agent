@@ -89,8 +89,11 @@ export const environmentSaveOf = (status: number, body: unknown): EnvironmentSav
 
 const Spec = Schema.Struct({ config: CloudConfig, computer: ComputerSpec });
 
-/** 고용한 에이전트의 컴퓨터: 고용한 에이전트가 지금 가리키는 환경과, 컴퓨터가 실행된 설정과, 둘이 맞는지 */
-export const ComputerView = Schema.Struct({
+const Drift = Schema.Literals(["current", "changed", "moved", "none"]);
+
+/** 고용한 에이전트의 컴퓨터: 고용한 에이전트가 지금 가리키는 환경과, 컴퓨터가 실행된 설정과, 둘이 맞는지. 환경의 주인에게만 온다 */
+const FullComputerView = Schema.Struct({
+    kind: Schema.Literal("full"),
     environment: EnvironmentRow,
     computer: Schema.optionalKey(Schema.Struct({
         environmentId: Schema.String,
@@ -101,11 +104,16 @@ export const ComputerView = Schema.Struct({
         bootedAt: Schema.String,
         updatedAt: Schema.String,
     })),
-    drift: Schema.Literals(["current", "changed", "moved", "none"]),
+    drift: Drift,
     changed: Schema.Array(Schema.Literals(["networking", "packages", "resources", "app_credentials"])),
     /** 컴퓨터가 뜬 환경의 이름. 고용한 에이전트가 다른 환경으로 옮겨 갔을 때 적는다 */
     bootedFrom: Schema.optionalKey(Schema.String),
 });
+
+/** 다른 사람의 환경을 쓰는 배포된 에이전트의 컴퓨터. 환경의 이름과 옛 설정인지만 온다(2026-11-19) */
+const OthersComputerView = Schema.Struct({ kind: Schema.Literal("others"), environment: Schema.Struct({ name: Schema.String }), drift: Drift });
+
+export const ComputerView = Schema.Union([FullComputerView, OthersComputerView]);
 
 export type ComputerView = typeof ComputerView.Type;
 

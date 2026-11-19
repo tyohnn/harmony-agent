@@ -103,8 +103,10 @@ export const listEnvironments = async (config: KernelConfig): Promise<ReadonlyAr
 export const getEnvironment = ownEnvironment;
 
 /**
- * 배포가 가리키는 환경. 주인과 상관없이 그 배포에 적힌 환경이다(컴퓨터를 띄우고 배포 화면이 본다). 적히지 않았으면(하모니) 기본 설정이다.
- * 턴이 도는 환경은 `environmentOfTurn` 이다
+ * 배포가 가리키는 환경. 주인과 상관없이 그 배포에 적힌 환경이다(컴퓨터를 띄우고 턴의 규격을 읽는다). 적히지 않았으면(하모니) 기본 설정이다.
+ * 턴이 도는 환경은 `environmentOfTurn` 이다.
+ *
+ * ⚠ 주인을 보지 않고 읽으니 창구에 그대로 싣지 않는다. 배포 화면은 `computers.ts` 의 `computerView` 가 주인에게만 전체를, 다른 사람에게는 이름만 준다.
  */
 export const environmentOfDeployment = async (deployment: Pick<AgentInstance, "environmentId">, config: KernelConfig): Promise<Environment> =>
     (deployment.environmentId === undefined ? undefined : await config.store.getEnvironment(config.tenantId, deployment.environmentId)) ?? draftEnvironment(config.tenantId);

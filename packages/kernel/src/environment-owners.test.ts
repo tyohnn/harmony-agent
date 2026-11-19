@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type AgentInstance } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
+import { computerView } from "./computers";
 import { kernelFor, systemKernel, type KernelConfig } from "./config";
 import {
     archiveEnvironment,
@@ -174,5 +175,19 @@ describe("환경의 주인", () =>
         expect((await seatSecrets(bare, { openedBy: COLLEAGUE_USER.id }, theirs))?.env).toEqual({ MINE: "동료" });
         expect((await seatSecrets(undefined, { openedBy: COLLEAGUE_USER.id }, theirs))?.env).toEqual({ MINE: "동료" });
         expect(await seatSecrets(undefined, { channel: { kind: "team", teamId: "t1" } }, theirs)).toBeUndefined();
+    });
+
+    it("두 사람: 배포의 컴퓨터를 남이 보면 환경의 이름과 옛 설정인지만 받고, 설정 · 컴퓨터 · 메타데이터 · 비밀의 이름은 받지 않는다", async () =>
+    {
+        const theirs = await made("동료의 환경", colleague, { metadata: { team: "growth-비밀팀" }, secrets: { env_vars: [{ name: "MY_API_KEY", value: SECRET }], network: [{ host: "api.github.com", header: "X-Token", value: SECRET }] } });
+        const deployment = await deploy("동료의 배포", colleague, theirs) ?? "";
+
+        await updateEnvironment(theirs, draft("동료의 환경", { config: { type: "cloud", networking: { type: "unrestricted" } }, metadata: { team: "growth-비밀팀" } }), colleague);
+
+        const seen = await computerView(deployment, owner);
+
+        expect(seen).toEqual({ kind: "others", environment: { name: "동료의 환경" }, drift: "changed" });
+        expect(JSON.stringify(seen)).not.toMatch(/api\.example\.com|api\.github\.com|MY_API_KEY|X-Token|growth|unrestricted/);
+        expect(await computerView(deployment, colleague)).toMatchObject({ kind: "full", environment: { id: theirs, metadata: { team: "growth-비밀팀" } }, drift: "changed", changed: ["networking"] });
     });
 });

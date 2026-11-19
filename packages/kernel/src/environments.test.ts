@@ -152,7 +152,8 @@ describe("고용한 에이전트의 컴퓨터", () =>
         const view = await computerView(deployment, config);
         const home = (await config.store.getAgentInstance(config.tenantId, deployment))?.home;
 
-        expect(view?.computer).toMatchObject({ environmentId, host: "local", location: home, status: "running", spec: { config: { networking: { allowed_hosts: ["api.example.com"] } } } });
+        expect(view).toMatchObject({ kind: "full" });
+        expect(view?.kind === "full" ? view.computer : undefined).toMatchObject({ environmentId, host: "local", location: home, status: "running", spec: { config: { networking: { allowed_hosts: ["api.example.com"] } } } });
         expect(view?.drift).toBe("current");
     });
 
@@ -160,7 +161,7 @@ describe("고용한 에이전트의 컴퓨터", () =>
     {
         const environmentId = await made("고칠 환경");
         const deployment = await deploy("옛 설정", environmentId);
-        const before = (await computerView(deployment, config))?.computer;
+        const before = await config.store.getComputer(config.tenantId, deployment);
 
         await updateEnvironment(environmentId, { ...draft("고칠 환경"), config: { type: "cloud", networking: { type: "limited", allowed_hosts: ["api.example.com"], allow_package_managers: true } } }, config, new Date("2026-11-05T10:00:00.000Z"));
 
@@ -211,7 +212,7 @@ describe("고용한 에이전트의 컴퓨터", () =>
 
         await setDeploymentStatus(deployment, "archive", config);
 
-        const stopped = (await computerView(deployment, config))?.computer;
+        const stopped = await config.store.getComputer(config.tenantId, deployment);
 
         await updateEnvironment(environmentId, { ...draft("이어 쓰는 환경"), computer: { ...blankEnvironmentDraft().computer, resources: { vcpus: 4 } } }, config);
 
