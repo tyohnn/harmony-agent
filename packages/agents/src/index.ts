@@ -138,6 +138,7 @@ export { freshEntries, isTranscriptEntry, transcriptKeyOf } from "./store-transc
 export type { TranscriptEntry, TranscriptKey, TranscriptStore } from "./store-transcripts";
 export { turnShelf, type TurnShelf } from "./memory-system-turns";
 export type { ProxyTurnRecord, ProxyTurnStore } from "./store-proxy-turns";
+export type { TenantLogRead, TenantLogStore } from "./store-tenant-log";
 export { principalOf } from "./store-system-turns";
 export type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
 export {

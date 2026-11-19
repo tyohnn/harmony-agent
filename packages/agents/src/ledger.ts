@@ -21,6 +21,7 @@ import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
 import type { PlanItem } from "./plan";
+import type { TenantEvent } from "./tenant-log";
 import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
@@ -186,6 +187,10 @@ export interface LedgerState
     evalRuns: Record<string, EvalRun>;
     /** 번호마다 조직의 초대(12c). 토큰은 해시로만 둔다 */
     invitations: Record<string, Invitation>;
+    /** 조직마다의 이벤트 로그(2026-11-19): 머리 번호와 남아 있는 이벤트. 보관 기한이 지난 이벤트는 지우고 머리 번호는 그대로 둔다 */
+    tenantLog: Record<string, { head: number; events: Array<TenantEvent> }>;
+    /** `<소비자>\u0000<테넌트>` 마다 소비자의 커서(2026-11-19) */
+    logCursors: Record<string, number>;
 }
 
 export interface LedgerHooks
@@ -273,6 +278,8 @@ export const emptyLedger = (): LedgerState => ({
     environmentSecrets: {},
     localAccounts: {},
     invitations: {},
+    tenantLog: {},
+    logCursors: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
