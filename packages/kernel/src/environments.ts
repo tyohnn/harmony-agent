@@ -386,13 +386,13 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
 };
 
 /**
- * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포가 가리키는 환경, 환경이 적히지 않은 배포와
- * 배포 없는 세션은 실행 주체의 기본 환경이다(`environmentOfTurn`, 실행 주체가 없으면 비밀이 없다).
+ * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포된 에이전트의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포된 에이전트가 가리키는 환경,
+ * 환경이 적히지 않은 배포된 에이전트와 배포된 에이전트 없는 세션은 실행 주체의 기본 환경이다(`environmentOfTurn`, 실행 주체가 없으면 비밀이 없다).
  * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
  *
  * ⚠ **싣는지는 도메인의 `carriesEnvironmentSecrets` 하나가 정한다**(보안 리뷰 2026-11-19). 그 턴의 실행 주체가 환경의 주인이고, 그 자리에서 턴을 시작하는
- *    사람이 실행 주체 하나뿐일 때(DM · 사람이 연 세션, 배포에 적힌 환경이면 사람 없이 연 그 프로젝트 배포의 세션도)만 싣는다. 팀 · 프로젝트 채널 세션에는
- *    싣지 않는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
+ *    사람이 실행 주체 하나뿐일 때(프로젝트 채널 · 사람이 연 세션, 배포된 에이전트에 적힌 환경이면 사람 없이 연 그 프로젝트 배포된 에이전트의 세션도)만
+ *    싣는다. 팀 채널 세션에는 싣지 않는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
 export const seatSecrets = async (deployment: AgentInstance | undefined, seat: SessionSeat, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>

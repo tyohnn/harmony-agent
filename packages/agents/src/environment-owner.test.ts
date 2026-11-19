@@ -40,36 +40,36 @@ describe("환경의 주인", () =>
         expect((await store.listEnvironments(tenant, "u1")).map((row) => row.id)).toEqual(["e1"]);
     });
 
-    it("배포에 적힌 환경의 비밀은 실행 주체가 그 환경의 주인이고 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐일 때만 싣는다(DM · 사람이 연 세션 · 사람 없이 연 그 프로젝트 배포의 세션)", () =>
+    it("배포된 에이전트에 적힌 환경의 비밀은 실행 주체가 그 환경의 주인이고 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐일 때만 싣는다(프로젝트 채널 · 사람이 연 세션 · 사람 없이 연 그 프로젝트 배포된 에이전트의 세션)", () =>
     {
         const environment = { createdBy: "u1" };
         const u1 = { kind: "person", userId: "u1" } as const;
 
+        expect(carriesEnvironmentSecrets({ runner: u1, seat: { channel: { kind: "project", projectId: "p1" } }, written: true, projectRun: false }, environment)).toBe(true);
         expect(carriesEnvironmentSecrets({ runner: u1, seat: { openedBy: "u1" }, written: true, projectRun: false }, environment)).toBe(true);
         expect(carriesEnvironmentSecrets({ runner: u1, seat: {}, written: true, projectRun: true }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner: { kind: "person", userId: "u2" }, seat: { channel: { kind: "project", projectId: "p1" } }, written: true, projectRun: false }, environment)).toBe(false);
         expect(carriesEnvironmentSecrets({ runner: { kind: "person", userId: "u2" }, seat: { openedBy: "u2" }, written: true, projectRun: false }, environment)).toBe(false);
         expect(carriesEnvironmentSecrets({ runner: { kind: "nobody" }, seat: {}, written: true, projectRun: false }, environment)).toBe(false);
     });
 
-    it("여러 사람이 말할 수 있는 자리(팀 · 프로젝트 채널 세션, 맡은 프로젝트가 없는 배포의 자리 없는 세션)에는 실행 주체가 주인이어도 배포에 적힌 환경의 비밀을 싣지 않는다", () =>
+    it("여러 사람이 말할 수 있는 자리(팀 채널 세션, 맡은 프로젝트가 없는 배포된 에이전트의 자리 없는 세션)에는 실행 주체가 주인이어도 비밀을 싣지 않는다", () =>
     {
         const environment = { createdBy: "u1" };
         const runner = { kind: "person", userId: "u1" } as const;
 
         expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "team", teamId: "t1" } }, written: true, projectRun: false }, environment)).toBe(false);
-        // ⚠ 프로젝트 채널은 만든 사람만 말하지만, 같은 코디네이터가 맡은 공개 팀 채널에서 그 채널로 스레드를 맡기는 길이 있어 여러 사람의 자리로 본다
-        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "project", projectId: "p1" } }, written: true, projectRun: false }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "team", teamId: "t1" } }, written: false, projectRun: false }, environment)).toBe(false);
         expect(carriesEnvironmentSecrets({ runner, seat: {}, written: true, projectRun: false }, environment)).toBe(false);
     });
 
-    it("환경이 적히지 않은 배포와 배포 없는 세션은 실행 주체의 기본 환경 비밀을 DM · 사람이 연 세션에만 싣고, 여러 사람이 쓰는 채널 세션과 사람 없이 연 세션에는 싣지 않는다", () =>
+    it("환경이 적히지 않은 배포된 에이전트와 배포된 에이전트 없는 세션은 실행 주체의 기본 환경 비밀을 프로젝트 채널 · 사람이 연 세션에만 싣고, 사람 없이 연 세션에는 싣지 않는다", () =>
     {
         const environment = { createdBy: "u1" };
         const runner = { kind: "person", userId: "u1" } as const;
 
+        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "project", projectId: "p1" } }, written: false, projectRun: false }, environment)).toBe(true);
         expect(carriesEnvironmentSecrets({ runner, seat: { openedBy: "u1" }, written: false, projectRun: false }, environment)).toBe(true);
-        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "team", teamId: "t1" } }, written: false, projectRun: false }, environment)).toBe(false);
-        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "project", projectId: "p1" } }, written: false, projectRun: false }, environment)).toBe(false);
         expect(carriesEnvironmentSecrets({ runner, seat: {}, written: false, projectRun: true }, environment)).toBe(false);
     });
 });
