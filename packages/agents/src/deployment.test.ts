@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptsTrigger, announcesRun, hookMessage, outboundEvent, runEventType, statusAfter, statusEventType, storedRun, validSchedule, type DeploymentRun } from "./deployment";
+import { acceptsTrigger, hookMessage, outboundEvent, statusAfter, statusEventType, validSchedule } from "./deployment";
 
 /**
  * 배포된 에이전트의 실행하기(8단계). 상태(활성 · 일시 중지 · 보관) · 웹훅의 말 · 밖으로 내는 이벤트의 이름을 순수 함수로 잰다.
@@ -42,27 +42,10 @@ describe("배포의 실행하기", () =>
         expect(hookMessage("  ", null)).toBeUndefined();
     });
 
-    it("밖으로 내는 이벤트는 Managed Agents 의 이름이고 번호와 종류만 싣으며, 수동 실행은 알리지 않는다", () =>
+    it("밖으로 내는 이벤트는 Managed Agents 의 상태 이름이고 번호와 종류만 싣는다. 실행은 알리지 않는다", () =>
     {
-        expect(runEventType("started")).toBe("deployment_run.started");
-        expect(runEventType("succeeded")).toBe("deployment_run.succeeded");
-        expect(runEventType("failed")).toBe("deployment_run.failed");
         expect((["pause", "unpause", "archive"] as const).map(statusEventType)).toEqual(["deployment.paused", "deployment.unpaused", "deployment.archived"]);
-        expect([announcesRun("app"), announcesRun("manual")]).toEqual([true, false]);
-        expect(outboundEvent({ id: "e1", type: "deployment_run.started", subject: "r1", tenantId: "t1", now: new Date("2026-11-05T00:00:00.000Z") }))
-            .toEqual({ type: "event", id: "e1", created_at: "2026-11-05T00:00:00.000Z", data: { type: "deployment_run.started", id: "r1", tenant_id: "t1" } });
-    });
-
-    it("2026-11-18 전에 적은 실행 기록은 앱이 실행한 웹훅 실행을 앱 실행으로 읽고, 배포된 에이전트의 스케줄러 · 들어오는 웹훅 실행은 버린다", () =>
-    {
-        const base = { id: "r1", tenantId: "t1", deploymentId: "d1", status: "succeeded", sessionId: "s1", startedAt: "2026-11-05T00:00:00.000Z" } as const;
-        const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" } as const;
-        const app: DeploymentRun = { ...base, trigger: "app", eventId: "app-schedule/w1", source };
-
-        expect(storedRun({ ...base, trigger: "webhook", eventId: "app-schedule/w1", source })).toEqual(app);
-        expect(storedRun(app)).toEqual(app);
-        expect(storedRun({ ...base, trigger: "manual" })).toEqual({ ...base, trigger: "manual" });
-        expect(storedRun({ ...base, trigger: "schedule", scheduledAt: "2026-11-05T00:00:00.000Z" })).toBeUndefined();
-        expect(storedRun({ ...base, trigger: "webhook", eventId: "msg_1" })).toBeUndefined();
+        expect(outboundEvent({ id: "e1", type: "deployment.paused", subject: "d1", tenantId: "t1", now: new Date("2026-11-05T00:00:00.000Z") }))
+            .toEqual({ type: "event", id: "e1", created_at: "2026-11-05T00:00:00.000Z", data: { type: "deployment.paused", id: "d1", tenant_id: "t1" } });
     });
 });

@@ -64,7 +64,6 @@ describe("시계 한 번", () =>
     it("하루 끝 정리를 걷어 채널은 시계로 실행하지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
     {
         expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
-        expect(await config.store.listRuns(config.tenantId, cast.lead)).toEqual([]);
     });
 
     it("로컬 시계와 배포한 서버의 창구가 같은 때 함께 호출해도 DB 가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다", async () =>

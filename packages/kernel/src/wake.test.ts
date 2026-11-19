@@ -11,7 +11,7 @@ import { localConfig, type KernelConfig } from "./config";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
-import { deploymentRuns, runDeployment, setDeploymentStatus, startScheduler, wakeByEvent } from "./wake";
+import { runDeployment, setDeploymentStatus, startScheduler, wakeByEvent, type EventResult } from "./wake";
 import { startedOf } from "./testing/fixtures";
 
 /**
@@ -123,45 +123,46 @@ const settle = async (sessionId: string, count = 1): Promise<ReadonlyArray<Sessi
 /** 앱이 청한 재실행. 배포된 에이전트를 이벤트로 실행하는 것은 이제 앱뿐이다(2026-11-18) */
 const APP = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" } as const;
 
+/** 이벤트로 연 세션의 번호. 열지 못했으면 빈 글이다 */
+const opened = (result: EventResult): string => (result.kind === "ran" && "sessionId" in result.outcome ? result.outcome.sessionId : "");
+
 describe("실행하기", () =>
 {
-    it("앱이 실행하면 본문을 첨부한 초기 메시지로 새 세션을 열고 앱 실행을 남기며, 같은 이벤트 번호는 다시 잡지 않고 없는 배포는 없는 것으로 답한다", async () =>
+    it("앱이 실행하면 본문을 첨부한 초기 메시지로 새 세션을 열고 밖으로 알리지 않으며, 없는 배포는 없는 것으로 답한다", async () =>
     {
         const id = await deploy();
-        const woke = await wakeByEvent(id, { id: "evt_1", body: JSON.stringify({ type: "issue.created" }), source: APP }, config, NINE);
+        const woke = await wakeByEvent(id, { body: JSON.stringify({ type: "issue.created" }), source: APP }, config, NINE);
 
-        const said = (await settle(woke.kind === "ran" ? woke.run.sessionId ?? "" : "")).find((event) => event.kind === "user.said");
+        const said = (await settle(opened(woke))).find((event) => event.kind === "user.said");
 
-        expect(woke).toMatchObject({ kind: "ran", run: { trigger: "app", eventId: "evt_1", source: APP, status: "succeeded" } });
+        expect(woke).toMatchObject({ kind: "ran", outcome: { sessionId: expect.any(String) } });
         expect(said).toMatchObject({ kind: "user.said", text: TODAY, attachments: [{ kind: "file", name: "app-schedule.json", mediaType: "application/json" }] });
-        expect(await wakeByEvent(id, { id: "evt_1", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "duplicate" });
-        expect(await wakeByEvent("00000000-0000-4000-8000-000000000000", { id: "evt_2", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "missing" });
-        expect(heard.map((event) => event.data.type)).toEqual(["deployment_run.started", "deployment_run.succeeded"]);
+        expect(await wakeByEvent("00000000-0000-4000-8000-000000000000", { body: "{}", source: APP }, config, NINE)).toEqual({ kind: "missing" });
+        expect(heard).toEqual([]);
     });
 
-    it("본문의 message 는 초기 메시지보다 먼저이고, 둘 다 없으면 실패한 실행을 남기되 배포는 멈추지 않는다", async () =>
+    it("본문의 message 는 초기 메시지보다 먼저이고, 둘 다 없으면 오류로 끝나되 배포는 멈추지 않는다", async () =>
     {
         const agent = await createAgent(blankConfig("말 없음"), config, HIRED);
         const id = (await hire(agent.id, { name: "말 없는 웹훅" }, config, HIRED))?.id ?? "";
-        const empty = await wakeByEvent(id, { id: "msg_empty", body: "{}", source: APP }, config, NINE);
+        const empty = await wakeByEvent(id, { body: "{}", source: APP }, config, NINE);
         const body = JSON.stringify({ message: TODAY });
-        const given = await wakeByEvent(id, { id: "msg_given", body, source: APP }, config, NINE);
+        const given = await wakeByEvent(id, { body, source: APP }, config, NINE);
 
-        expect(empty).toMatchObject({ kind: "ran", run: { status: "failed", error: { type: "initial_message_missing_error" } } });
-        expect(given).toMatchObject({ kind: "ran", run: { status: "succeeded" } });
+        expect(empty).toMatchObject({ kind: "ran", outcome: { error: { type: "initial_message_missing_error" } } });
+        expect(opened(given)).not.toBe("");
+        await settle(opened(given));
         expect((await config.store.getAgentInstance(config.tenantId, id))?.status).toBe("active");
     });
 
     it("이벤트로 실행하면 늘 새 세션을 연다", async () =>
     {
         const id = await deploy();
-        const first = await wakeByEvent(id, { id: "msg_a", body: "", source: APP }, config, NINE);
-        const firstId = first.kind === "ran" ? first.run.sessionId ?? "" : "";
+        const firstId = opened(await wakeByEvent(id, { body: "", source: APP }, config, NINE));
 
         await settle(firstId);
 
-        const second = await wakeByEvent(id, { id: "msg_b", body: "", source: APP }, config, NINE);
-        const secondId = second.kind === "ran" ? second.run.sessionId ?? "" : "";
+        const secondId = opened(await wakeByEvent(id, { body: "", source: APP }, config, NINE));
 
         await settle(secondId);
 
@@ -169,7 +170,7 @@ describe("실행하기", () =>
         expect(secondId).not.toBe(firstId);
     });
 
-    it("지금 실행은 수동 실행으로 남고 밖으로 알리지 않으며, 멈춘 배포도 지금 실행은 된다", async () =>
+    it("지금 실행은 초기 메시지로 세션을 열고 밖으로 알리지 않으며, 멈춘 배포도 지금 실행은 된다", async () =>
     {
         const id = await deploy();
 
@@ -180,7 +181,7 @@ describe("실행하기", () =>
 
         await settle(started?.id ?? "");
 
-        expect(await deploymentRuns(id, config)).toMatchObject([{ trigger: "manual", status: "succeeded", sessionId: started?.id }]);
+        expect(await config.store.getSession(config.tenantId, started?.id ?? "")).toMatchObject({ instanceId: id });
         expect(heard).toEqual([]);
     });
 
@@ -206,8 +207,8 @@ describe("실행하기", () =>
 
         await setDeploymentStatus(id, "pause", config, HIRED);
 
-        expect(await wakeByEvent(id, { id: "evt_paused", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "inactive", status: "paused" });
-        expect(await deploymentRuns(id, config)).toEqual([]);
+        expect(await wakeByEvent(id, { body: "{}", source: APP }, config, NINE)).toEqual({ kind: "inactive", status: "paused" });
+        expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toEqual([]);
     });
 
     it("보관한 배포는 이벤트 · 지금 실행 어느 것으로도 실행하지 않고, 다시 되살리지 못한다", async () =>
@@ -215,10 +216,10 @@ describe("실행하기", () =>
         const id = await deploy();
 
         expect(await setDeploymentStatus(id, "archive", config, HIRED)).toMatchObject({ status: "archived" });
-        expect(await wakeByEvent(id, { id: "evt_archived", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "inactive", status: "archived" });
+        expect(await wakeByEvent(id, { body: "{}", source: APP }, config, NINE)).toEqual({ kind: "inactive", status: "archived" });
         expect(await runDeployment(id, config, NINE)).toBeUndefined();
         expect(await setDeploymentStatus(id, "unpause", config, NINE)).toBe("archived");
-        expect(await deploymentRuns(id, config)).toEqual([]);
+        expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toEqual([]);
     });
 
 });

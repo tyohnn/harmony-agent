@@ -18,7 +18,7 @@ import { inviteToProject, openProject } from "./projects";
 import { flushSession, forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
 import { hireInLedger, ledTeamInLedger, sessionInLedger } from "./testing/fixtures";
-import { deploymentRuns, tick } from "./wake";
+import { tick } from "./wake";
 
 /**
  * 앱에게 더 주는 서버 API(9단계). 앱은 7단계의 키로 호출하고, 서버가 호출할 때마다 동의를 DB 에서 다시 읽어 판정한다.
@@ -262,7 +262,7 @@ describe("알림과 재실행", () =>
         expect(await listInbox(config)).toEqual([]);
     });
 
-    it("재실행은 때가 오면 시계가 그 배포를 웹훅 실행으로 한 번 실행하고, 실행에 앱과 재실행이 남으며, 앱의 메모는 파일로 붙는다", async () =>
+    it("재실행은 때가 오면 시계가 그 배포를 한 번 실행해 새 세션을 열고, 재실행 줄은 실행됨으로 끝나며, 앱의 메모는 파일로 붙는다", async () =>
     {
         const agent = await createAgent(blankConfig("아침 정리"), config, NOW);
         const withMessage = await hire(agent.id, { name: "아침 정리", initialMessage: TODAY }, config, NOW);
@@ -273,19 +273,36 @@ describe("알림과 재실행", () =>
         expect(await tick(config, new Date("2026-11-05T09:29:00.000Z"))).toEqual([]);
 
         const [run] = await tick(config, new Date("2026-11-05T09:31:00.000Z"));
+        const opened = run !== undefined && "sessionId" in run ? run.sessionId : "";
 
-        expect(run).toMatchObject({ trigger: "app", status: "succeeded", source: { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드" } });
+        expect(run).toMatchObject({ deploymentId: withMessage?.id, sessionId: expect.any(String) });
         expect(await tick(config, new Date("2026-11-05T09:32:00.000Z"))).toEqual([]);
-        expect(await deploymentRuns(withMessage?.id ?? "", config)).toHaveLength(1);
-        expect(await config.store.listAppWakes(config.tenantId, { deploymentId: withMessage?.id ?? "" })).toMatchObject([{ status: "fired", runId: run?.id }]);
+        expect(await config.store.listAppWakes(config.tenantId, { deploymentId: withMessage?.id ?? "" })).toMatchObject([{ id: run?.wakeId, status: "fired" }]);
 
-        const events = (await config.store.readEvents(run?.sessionId ?? "")).flatMap((line) => (line.kind === "event" ? [line.event] : []));
+        const events = (await config.store.readEvents(opened)).flatMap((line) => (line.kind === "event" ? [line.event] : []));
         const said = events.find((event) => event.kind === "user.said");
 
         expect(said).toMatchObject({ text: TODAY });
         expect(JSON.stringify(said)).toContain("app-schedule.json");
         expect(JSON.stringify(said)).not.toContain("삭제해");
-        await flushSession(run?.sessionId ?? "");
+        await flushSession(opened);
+    });
+
+    it("두 시계가 같은 때 함께 실행해도 재실행 줄을 먼저 잡은 쪽만 세션을 열어 세션은 하나다", async () =>
+    {
+        const agent = await createAgent(blankConfig("아침 정리"), config, NOW);
+        const withMessage = await hire(agent.id, { name: "아침 정리", initialMessage: TODAY }, config, NOW);
+        const sessionId = await sessionInLedger(config, withMessage?.id);
+
+        expect((await appSchedule(callerOf(sessionId), { at: "2026-11-05T09:30:00.000Z" }, config, NOW)).ok).toBe(true);
+
+        const due = new Date("2026-11-05T09:31:00.000Z");
+        const ticks = await Promise.all([tick(config, due), tick(config, due)]);
+        const runs = ticks.flat();
+
+        expect(ticks.map((each) => each.length).sort()).toEqual([0, 1]);
+        expect(await config.store.listSessions(config.tenantId, { instanceId: withMessage?.id ?? "" })).toHaveLength(2);
+        await flushSession(runs[0] !== undefined && "sessionId" in runs[0] ? runs[0].sessionId : "");
     });
 
     it("멈춘 배포의 재실행은 때가 와도 실행하지 않고 건너뛴 것으로 끝난다", async () =>

@@ -272,7 +272,6 @@ describe("파일 DB", () =>
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
 
         expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active" });
-        expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
     });
 
     it("표 이름을 바꾸기 전에 쓴 DB 의 `instances` 는 배포된 에이전트로 읽히고, 다음 저장부터 `agentInstances` 로만 적힌다", async () =>
@@ -322,7 +321,7 @@ describe("파일 DB", () =>
         expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("schedule");
         expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("hookTarget");
     });
-    it("2026-11-18 전에 쓴 DB 의 실행 기록은 앱이 보낸 웹훅 실행을 앱 실행으로 읽고 스케줄러 · 들어오는 웹훅 실행은 버리며, 다음 저장부터 적히지 않는다", async () =>
+    it("2026-11-19 전에 쓴 DB 의 실행 기록은 읽을 때 버리고, 다음 저장부터 적히지 않는다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "old-runs-"));
         const tenantId = "00000000-0000-4000-8000-0000000000b0";
@@ -340,13 +339,11 @@ describe("파일 DB", () =>
 
         const store = fileStore(dir);
 
-        expect((await store.listRuns(tenantId, instance.id)).map((run) => [run.id, run.trigger]).sort()).toEqual([["r-app", "app"], ["r-manual", "manual"]]);
+        expect(await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z")).toMatchObject({ status: "paused" });
 
-        await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
+        const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>;
 
-        const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as { readonly runs: ReadonlyArray<{ readonly id: string; readonly trigger: string }> };
-
-        expect(saved.runs.map((run) => [run.id, run.trigger]).sort()).toEqual([["r-app", "app"], ["r-manual", "manual"]]);
+        expect(Object.keys(saved)).not.toContain("runs");
     });
 
     it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>

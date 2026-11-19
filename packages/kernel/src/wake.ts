@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { appWakeEvent } from "@os-playground/apps";
 import type { TurnOptions } from "@os-playground/session";
-import { acceptsTrigger, announcesRun, archiveVerdict, hookMessage, outboundEvent, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type AgentInstance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
+import { acceptsTrigger, archiveVerdict, hookMessage, outboundEvent, statusAfter, statusEventType, type DeploymentEventType, type ChannelScope, type DeploymentStatus, type AgentInstance, type PausedReason, type RunError, type RunOutcome, type RunSource, type StatusAction } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { rosterOf, visibleChannel } from "./access";
@@ -19,11 +19,10 @@ import { startInstanceSession, type OutgoingMessage, type StartedSession } from 
  * 실행하기(8단계). 사람이 호출하지 않아도 배포된 에이전트가 세션을 연다. 앱이 청한 재실행(시계의 `tick`)이 앱 실행(`app`)으로 실행하고,
  * 「지금 실행」도 같은 길을 지난다. 배포된 에이전트의 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts` · `trigger-app-events.ts`).
  *
- * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** DB 가 같은 배포된 에이전트의 같은 이벤트 번호를 한 번만 받으므로, 실행하는
- *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 시계) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
- * ⚠ **실행은 세션을 열었는지로 끝난다**(Managed Agents 의 `deployment_run`). 세션이 끝났는지는 그 세션의 이벤트가 말한다.
- * ⚠ 앱이 실행한 실행은 `deployment_run.*` 이벤트를 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
- *    상태를 바꾸면 `deployment.paused` · `unpaused` · `archived` 를 알린다.
+ * ⚠ **실행 기록은 두지 않는다**(2026-11-19, 표 `os.deployment_run` 을 지웠다). 실행은 연 세션으로 보인다.
+ * ⚠ **앱이 청한 재실행은 그 줄을 먼저 잡는다.** DB 가 기다리는(`pending`) 줄만 `fired` · `skipped` 로 바꾸므로, 실행하는
+ *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 시계) 잡은 쪽만 세션을 연다(`settleAppWake`).
+ * ⚠ 상태를 바꾸면 `deployment.paused` · `unpaused` · `archived` 를 밖으로 알린다(`outbound.ts`). 실행은 알리지 않는다.
  * ⚠ 시계는 넣어 준다(`now`). 테스트가 9시를 흉내 낼 수 있게 하려는 것이다.
  * ⚠ 서버 안에서 30초마다 실행하는 것은 로컬 개발용이다(`startScheduler`). 배포한 서버는 함수가 잠들기 때문에 Vercel Cron 이나
  *    Workflow 가 같은 `tick` 을 호출하게 한다.
@@ -152,76 +151,55 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 };
 
 /**
- * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
+ * 세션을 열고 그 결과를 돌려준다. 여는 길이 던지면 오류로 끝낸다.
  * 일정이 실패하면 배포된 에이전트를 멈추던 갈래는 배포된 에이전트의 스케줄러와 함께 걷었다(2026-11-18).
  */
-const runOnce = async (deployment: AgentInstance, trigger: RunTrigger, keys: Pick<DeploymentRun, "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
-{
-    const run = await config.store.startRun(config.tenantId, { id: randomUUID(), deploymentId: deployment.id, trigger, startedAt: now.toISOString(), ...keys });
-
-    if (run === undefined)
-    {
-        return undefined;
-    }
-
-    const loud = announcesRun(trigger);
-
-    if (loud)
-    {
-        announce(runEventType("started"), run.id, config, now);
-    }
-
-    const outcome = await start().catch((error: unknown): RunOutcome =>
+const runOnce = async (deployment: AgentInstance, start: () => Promise<RunOutcome>): Promise<RunOutcome> =>
+    start().catch((error: unknown): RunOutcome =>
     {
         console.error(`[kernel] 배포의 세션을 열지 못했어요(${deployment.id})`, error);
 
         return { error: { type: "session_create_error", message: "세션을 열지 못했어요. 잠시 뒤 다시 실행해 주세요." } };
     });
-    const settled = await config.store.settleRun(config.tenantId, run.id, outcome, now.toISOString()) ?? run;
 
-    if (loud)
-    {
-        announce(runEventType(settled.status), run.id, config, now);
-    }
-
-    return settled;
-};
+/** 시계가 앱이 청한 재실행 하나를 실행한 결과. 연 세션이나 오류다 */
+export type AppWakeRun = { readonly wakeId: string; readonly deploymentId: string } & RunOutcome;
 
 /**
- * 시계가 실행한다. 앱이 청한 재실행 가운데 때가 온 것을 실행하고 이번에 잡은 실행을 돌려준다.
+ * 시계가 실행한다. 앱이 청한 재실행 가운데 때가 온 것을 실행하고 이번에 잡은 재실행의 결과를 돌려준다.
  *
  * ⚠ 배포된 에이전트의 스케줄러는 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts` 의 `tickProjectTriggers`). 옛 칸 `schedule` 은 읽지 않는다.
  * ⚠ 로그인이 들어오기 전이라 이 창의 테넌트 하나만 본다. 여러 테넌트를 실행할 때는 테넌트마다 호출한다.
  */
-export const tick = async (config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<DeploymentRun>> => wakeForApps(config, now);
+export const tick = async (config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<AppWakeRun>> => wakeForApps(config, now);
 
 /**
- * 앱이 청한 재실행(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포된 에이전트를 실행한다. 실행한 실행을 돌려준다.
+ * 앱이 청한 재실행(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포된 에이전트를 실행한다. 실행한 재실행의 결과를 돌려준다.
  *
- * ⚠ `wakeByEvent` 를 지난다. 앱 실행이고, 이벤트 번호가 `app-schedule/<번호>` 라 실행하는 쪽이 둘이어도 실행은
- *    하나다. 멈춘 배포된 에이전트 · 보관한 배포된 에이전트 · 없는 배포된 에이전트의 것은 건너뛴 것으로 끝낸다.
+ * ⚠ **줄을 먼저 잡고 세션을 연다.** 실행할 수 있으면 `fired`, 멈춘 배포된 에이전트 · 보관한 배포된 에이전트 · 없는 배포된 에이전트면 `skipped` 로
+ *    기다리는 줄만 바꾸고(`settleAppWake`), 잡지 못하면 다른 시계가 먼저 잡은 것이라 건너뛴다. 실행하는 쪽이 둘이어도 세션은 하나다.
  * ⚠ 일정과 달리 늦게 와도 버리지 않는다. 한 번만 청한 것이라 서버가 꺼져 있다 켜지면 그때 실행한다.
  */
-const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArray<DeploymentRun>> =>
+const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArray<AppWakeRun>> =>
 {
-    const runs: Array<DeploymentRun> = [];
+    const runs: Array<AppWakeRun> = [];
 
     for (const wake of await config.store.dueAppWakes(config.tenantId, now.toISOString()))
     {
         const deployment = await config.store.getAgentInstance(config.tenantId, wake.deploymentId);
-        const event = deployment === undefined ? undefined : appWakeEvent(wake, deployment);
-        const result = event === undefined ? undefined : await wakeByEvent(wake.deploymentId, { id: event.eventId, body: event.body, text: event.text, source: event.source }, config, now);
-        const run = result?.kind === "ran" ? result.run : undefined;
+        const event = deployment === undefined || !acceptsTrigger(deployment.status, "app") ? undefined : appWakeEvent(wake, deployment);
+        const claimed = await config.store.settleAppWake(config.tenantId, wake.id, { status: event === undefined ? "skipped" : "fired", now: now.toISOString() });
 
-        await config.store.settleAppWake(config.tenantId, wake.id, {
-            status: result?.kind === "ran" || result?.kind === "duplicate" ? "fired" : "skipped",
-            ...(run === undefined ? {} : { runId: run.id }),
-            now: now.toISOString(),
-        });
-
-        if (run !== undefined)
+        if (claimed === undefined || event === undefined)
         {
-            runs.push(run);
+            continue;
+        }
+
+        const result = await wakeByEvent(wake.deploymentId, { body: event.body, text: event.text, source: event.source }, config, now);
+
+        if (result.kind === "ran")
+        {
+            runs.push({ wakeId: wake.id, deploymentId: wake.deploymentId, ...result.outcome });
         }
     }
 
@@ -229,11 +207,11 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
 };
 
 /**
- * 배포된 에이전트를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 열고 수동 실행으로 남긴다.
+ * 배포된 에이전트를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 연다.
  *
  * ⚠ **「지금 실행」은 배포된 에이전트의 실행이다**(사람의 결정, 2026-11-06). 앱이 청한 재실행과 같이 조직의 청중으로 셈하고, 누른 사람은
  *    그 실행을 시작한 사람(첫 메시지의 `by`)으로만 남아 그 턴의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 배포된 에이전트가 맡은 채널의 공간에 쓰지 못한다.
- * 없는 배포된 에이전트 · 보관한 배포된 에이전트 · 초기 메시지가 없는 배포된 에이전트면 실행을 남기지 않고 `undefined` 다. 멈춘 배포된 에이전트도 지금 실행은 된다.
+ * 없는 배포된 에이전트 · 보관한 배포된 에이전트 · 초기 메시지가 없는 배포된 에이전트, 세션을 열지 못한 실행(보관한 에이전트 정의)이면 `undefined` 다. 멈춘 배포된 에이전트도 지금 실행은 된다.
  */
 export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | "view-only" | undefined> =>
 {
@@ -251,9 +229,9 @@ export const runDeployment = async (instanceId: string, config: KernelConfig, no
         return undefined;
     }
 
-    const run = await runOnce(deployment, "manual", {}, () => openWith(deployment, { text: message }, config), config, now);
+    const outcome = await runOnce(deployment, () => openWith(deployment, { text: message }, config));
 
-    return run?.sessionId === undefined ? undefined : { id: run.sessionId, mode: config.mode };
+    return "sessionId" in outcome ? { id: outcome.sessionId, mode: config.mode } : undefined;
 };
 
 /** 웹훅의 본문을 첨부 파일 하나로 옮긴다. JSON 이면 `<이름>.json`, 아니면 `<이름>.txt` 다. 빈 본문은 붙이지 않는다 */
@@ -276,14 +254,11 @@ export const payloadOf = (body: string, name: string): { readonly parsed: unknow
 export type EventResult =
     | { readonly kind: "missing" }
     | { readonly kind: "inactive"; readonly status: DeploymentStatus }
-    | { readonly kind: "duplicate" }
-    | { readonly kind: "ran"; readonly run: DeploymentRun };
+    | { readonly kind: "ran"; readonly outcome: RunOutcome };
 
 /** 배포된 에이전트를 실행하는 앱의 이벤트 하나. 실행한 앱(`source`)은 늘 있다 */
 export interface WakeEvent
 {
-    /** 실행의 이벤트 번호. 같은 배포된 에이전트에서 같은 번호는 한 번만 실행으로 잡힌다 */
-    readonly id: string;
     readonly body: string;
     /** 보낼 말. 없으면 본문의 `message`, 그다음 초기 메시지다 */
     readonly text?: string;
@@ -298,9 +273,9 @@ export interface WakeEvent
 /**
  * 이벤트 하나로 배포된 에이전트를 실행한다. 어떻게 인증했는지는 묻지 않는다. 앱이 청한 재실행(`tick`)이 호출한다.
  *
- * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 턴이다. 셋 다 없으면 실패한 실행을 남기되 배포된 에이전트를 멈추지는 않는다.
+ * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 턴이다. 셋 다 없으면 오류로 끝내되 배포된 에이전트를 멈추지는 않는다.
  * ⚠ 본문은 첨부 파일 하나로 붙이고 늘 새 세션을 연다. 마지막 세션에 이어 말하던 갈래는 2026-11-18 에 걷었다.
- * ⚠ 같은 이벤트 번호로 다시 온 이벤트는 실행을 다시 잡지 않는다(`duplicate`).
+ * ⚠ 같은 이벤트를 한 번만 실행하는 일은 부르는 쪽이 한다(앱이 청한 재실행은 `wakeForApps` 가 그 줄을 먼저 잡는다).
  */
 export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config: KernelConfig, now: Date = new Date()): Promise<EventResult> =>
 {
@@ -318,14 +293,10 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
 
     const { parsed, uploads } = payloadOf(event.body, event.attachment ?? (event.source.type === "app_schedule" ? "app-schedule" : "app-event"));
     const text = event.text ?? hookMessage(deployment.initialMessage, parsed);
-    const run = await runOnce(deployment, "app", { eventId: event.id, source: event.source }, async () => (text === undefined ? { error: MISSING_MESSAGE } : openWith(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, config)), config, now);
+    const outcome = await runOnce(deployment, async () => (text === undefined ? { error: MISSING_MESSAGE } : openWith(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, config)));
 
-    return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
+    return { kind: "ran", outcome };
 };
-
-/** 배포된 에이전트의 실행 기록. 최근 것이 앞이다 */
-export const deploymentRuns = async (id: string, config: KernelConfig, limit = 20): Promise<ReadonlyArray<DeploymentRun>> =>
-    config.store.listRuns(config.tenantId, id, limit);
 
 const holder = globalThis as typeof globalThis & { osPlaygroundScheduler?: () => void };
 

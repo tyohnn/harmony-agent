@@ -150,18 +150,14 @@ export interface AppWake
     readonly at: string;
     readonly note?: string;
     readonly status: AppWakeStatus;
-    /** 실행했으면 그 실행 */
-    readonly runId?: string;
     readonly createdAt: string;
     readonly settledAt?: string;
 }
 
-export type NewAppWake = Omit<AppWake, "tenantId" | "status" | "runId" | "settledAt">;
+export type NewAppWake = Omit<AppWake, "tenantId" | "status" | "settledAt">;
 
 export interface AppWakeEvent
 {
-    /** 실행의 이벤트 번호. 같은 재실행는 실행하는 쪽이 둘이어도 실행 하나만 잡힌다 */
-    readonly eventId: string;
     readonly text: string;
     /** 붙이는 파일(`app-schedule.json`)의 내용 */
     readonly body: string;
@@ -174,7 +170,6 @@ export const appWakeEvent = (wake: Pick<AppWake, "id" | "appId" | "appName" | "a
     const initial = deployment.initialMessage?.trim() ?? "";
 
     return {
-        eventId: `app-schedule/${wake.id}`,
         text: initial === "" ? `${wake.appName} 앱이 이때 다시 실행해 달라고 했어요. 붙인 파일을 읽고 무엇을 할지 정해 주세요.` : initial,
         body: JSON.stringify({ app: wake.appName, at: wake.at, ...(wake.note === undefined ? {} : { note: wake.note }) }),
         source: { type: "app_schedule", appId: wake.appId, appName: wake.appName, wakeId: wake.id },

@@ -25,7 +25,7 @@ export interface AppLedgerStore
     /** 때가 온(`at <= now`) 기다리는 재실행. 이른 것이 앞이다 */
     dueAppWakes(tenantId: string, now: string): Promise<ReadonlyArray<AppWake>>;
     /** 기다리는 재실행을 끝낸다. 이미 끝났거나 없으면 `undefined` 다. 실행하는 쪽이 둘이어도 하나만 끝낸다 */
-    settleAppWake(tenantId: string, id: string, settled: { readonly status: Exclude<AppWakeStatus, "pending">; readonly runId?: string; readonly now: string }): Promise<AppWake | undefined>;
+    settleAppWake(tenantId: string, id: string, settled: { readonly status: Exclude<AppWakeStatus, "pending">; readonly now: string }): Promise<AppWake | undefined>;
     /** 배포된 에이전트나 앱으로 좁히고, 때의 턴이다 */
     listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
 

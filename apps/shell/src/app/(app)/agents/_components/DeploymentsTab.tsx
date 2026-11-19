@@ -19,7 +19,7 @@ import { since } from "./labels";
  *
  * ⚠ **배포된 에이전트는 코드 안의 인스턴스(고용)다.** Console 의 배포된 에이전트처럼 에이전트와 고정 버전 · 초기 메시지 · 예산 · 트리거를 갖고, 우리 것인
  *    홈 폴더와 메모리 저장소를 더 갖는다(사람의 요청으로 화면의 말은 「배포된 에이전트」).
- * ⚠ 배포된 에이전트는 한 줄(`DeploymentCard`)로 서고 누르면 배포된 에이전트 상세로 간다. 웹훅 · 앱 이벤트 · 컴퓨터 · 실행 기록은 상세에 있다.
+ * ⚠ 배포된 에이전트는 한 줄(`DeploymentCard`)로 서고 누르면 배포된 에이전트 상세로 간다. 컴퓨터 · 메모리 · 도구 권한은 상세에 있다.
  */
 export function DeploymentsTab({ detail }: { readonly detail: AgentDetail; /** 상세 화면이 넘기지만 이 탭은 읽기만 해서 쓰지 않는다 */ readonly onChange?: () => void })
 {

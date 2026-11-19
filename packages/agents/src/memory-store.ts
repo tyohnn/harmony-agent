@@ -3,7 +3,6 @@ import type { RecordingEntry } from "@os-playground/session";
 import { updateOutcome, type Agent } from "./definition";
 import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
 import { ORG_MEMORY, type MemoryStore, type MemoryVersion } from "./memory";
-import type { DeploymentRun } from "./deployment";
 import { memoryAppAccess } from "./memory-app-access";
 import { memoryAppCredentials } from "./memory-app-credentials";
 import { memoryAppInstallations } from "./memory-app-installations";
@@ -49,9 +48,6 @@ import type { TranscriptEntry } from "./store-transcripts";
  *    프로젝트 · 배포된 에이전트처럼 따로 재지 않는다. Postgres 에서는 외래 키 (environment_id, tenant_id) 가 막는다.
  */
 const newestFirst = (left: SessionRecord, right: SessionRecord): number => right.updatedAt.localeCompare(left.updatedAt);
-
-/** 세션 번호를 뺀 실행. 세션을 삭제하면 실행 기록은 남고 번호만 빠진다 */
-const withoutSession = ({ sessionId: _removed, ...run }: DeploymentRun): DeploymentRun => run;
 
 /** 기억의 키. 조직 공개는 경로 그대로라 12b 전의 줄이 같은 키로 읽힌다 */
 const memoryKey = (scope: string, path: string): string => (scope === ORG_MEMORY ? path : `${scope}\u0000${path}`);
@@ -160,7 +156,6 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             // Postgres 는 외래 키의 cascade 로 삭제한다. 같은 일을 한다
             state.sessionWakes = Object.fromEntries(Object.entries(state.sessionWakes).filter(([, wake]) => wake.sessionId !== id));
             state.widgetThreads = Object.fromEntries(Object.entries(state.widgetThreads).filter(([, stored]) => stored.thread.sessionId !== id));
-            state.runs = state.runs.map((run) => (run.sessionId === id ? withoutSession(run) : run));
             hooks.removeEvents(id);
             save();
 

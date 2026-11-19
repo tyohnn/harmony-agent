@@ -135,8 +135,8 @@ beforeAll(async () =>
     world.before = await census(a);
     injected = await injectTemplate({ templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER }, a, NOW);
     world.after = await census(a);
-    // 넣은 직후 B 의 세션 수와 배포된 에이전트마다의 실행 수. 뒤의 테스트가 일정을 실행하기 전에 잰다
-    world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listAgentInstances(B)).map(async (deployment) => (await b.store.listRuns(B, deployment.id)).length))];
+    // 넣은 직후 B 의 세션 수와 배포된 에이전트마다의 세션 수. 뒤의 테스트가 일정을 실행하기 전에 잰다
+    world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listAgentInstances(B)).map(async (deployment) => (await b.store.listSessions(B, { instanceId: deployment.id })).length))];
 });
 
 afterAll(() =>
