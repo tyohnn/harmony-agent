@@ -43,8 +43,8 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__drive_read",
             "mcp__os__drive_write",
             "mcp__os__drive_history",
-            "mcp__os__channel_read",
-            "mcp__os__channel_search",
+            "mcp__os__project_read",
+            "mcp__os__project_search",
             "mcp__os__coordinator_send",
             "mcp__os__memory_view",
             "mcp__os__memory_list",
@@ -60,7 +60,7 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__wake_cancel",
             "mcp__os__skill_propose",
         ]);
-        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__channel_read", "mcp__os__channel_search", "mcp__os__memory_view", "mcp__os__memory_list", "mcp__os__memory_search", "mcp__os__plan_view", "mcp__os__wake_list"]);
+        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__project_read", "mcp__os__project_search", "mcp__os__memory_view", "mcp__os__memory_list", "mcp__os__memory_search", "mcp__os__plan_view", "mcp__os__wake_list"]);
     });
 
     it("배포 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>

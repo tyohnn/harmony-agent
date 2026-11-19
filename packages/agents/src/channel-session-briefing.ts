@@ -137,7 +137,7 @@ const notesSection = (input: ChannelBriefingInput, budget: number): { readonly t
     const head = input.from === undefined ? "스레드가 끝났다는 알림이다. 이 턴의 답은 어느 스레드에도 서지 않는다. 스레드에 더 할 말은 mcp__os__thread_send 로 전한다." : "스레드가 끝났다는 알림이다.";
 
     return {
-        text: ["## 끝난 스레드", head, ...(dropped > 0 ? [`- …(앞선 알림 ${dropped}개는 줄였다. mcp__os__channel_read 로 읽는다)`] : []), ...kept].join("\n"),
+        text: ["## 끝난 스레드", head, ...(dropped > 0 ? [`- …(앞선 알림 ${dropped}개는 줄였다. mcp__os__project_read 로 읽는다)`] : []), ...kept].join("\n"),
         cut: dropped > 0 ? [`앞선 알림 ${dropped}개`] : [],
     };
 };

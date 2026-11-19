@@ -120,19 +120,22 @@ const settle = async (sessionId: string, count = 1): Promise<ReadonlyArray<Sessi
     return events;
 };
 
+/** 앱이 청한 재실행. 배포된 에이전트를 이벤트로 실행하는 것은 이제 앱뿐이다(2026-11-18) */
+const APP = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" } as const;
+
 describe("실행하기", () =>
 {
-    it("앱 이벤트로 실행하면 본문을 첨부한 초기 메시지로 새 세션을 열고 웹훅 실행을 남기며, 같은 이벤트 번호는 다시 잡지 않고 없는 배포는 없는 것으로 답한다", async () =>
+    it("앱이 실행하면 본문을 첨부한 초기 메시지로 새 세션을 열고 앱 실행을 남기며, 같은 이벤트 번호는 다시 잡지 않고 없는 배포는 없는 것으로 답한다", async () =>
     {
         const id = await deploy();
-        const woke = await wakeByEvent(id, { id: "evt_1", body: JSON.stringify({ type: "issue.created" }) }, config, NINE);
+        const woke = await wakeByEvent(id, { id: "evt_1", body: JSON.stringify({ type: "issue.created" }), source: APP }, config, NINE);
 
         const said = (await settle(woke.kind === "ran" ? woke.run.sessionId ?? "" : "")).find((event) => event.kind === "user.said");
 
-        expect(woke).toMatchObject({ kind: "ran", run: { trigger: "webhook", eventId: "evt_1", status: "succeeded" } });
-        expect(said).toMatchObject({ kind: "user.said", text: TODAY, attachments: [{ kind: "file", name: "webhook.json", mediaType: "application/json" }] });
-        expect(await wakeByEvent(id, { id: "evt_1", body: "{}" }, config, NINE)).toEqual({ kind: "duplicate" });
-        expect(await wakeByEvent("00000000-0000-4000-8000-000000000000", { id: "evt_2", body: "{}" }, config, NINE)).toEqual({ kind: "missing" });
+        expect(woke).toMatchObject({ kind: "ran", run: { trigger: "app", eventId: "evt_1", source: APP, status: "succeeded" } });
+        expect(said).toMatchObject({ kind: "user.said", text: TODAY, attachments: [{ kind: "file", name: "app-schedule.json", mediaType: "application/json" }] });
+        expect(await wakeByEvent(id, { id: "evt_1", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "duplicate" });
+        expect(await wakeByEvent("00000000-0000-4000-8000-000000000000", { id: "evt_2", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "missing" });
         expect(heard.map((event) => event.data.type)).toEqual(["deployment_run.started", "deployment_run.succeeded"]);
     });
 
@@ -140,9 +143,9 @@ describe("실행하기", () =>
     {
         const agent = await createAgent(blankConfig("말 없음"), config, HIRED);
         const id = (await hire(agent.id, { name: "말 없는 웹훅" }, config, HIRED))?.id ?? "";
-        const empty = await wakeByEvent(id, { id: "msg_empty", body: "{}" }, config, NINE);
+        const empty = await wakeByEvent(id, { id: "msg_empty", body: "{}", source: APP }, config, NINE);
         const body = JSON.stringify({ message: TODAY });
-        const given = await wakeByEvent(id, { id: "msg_given", body }, config, NINE);
+        const given = await wakeByEvent(id, { id: "msg_given", body, source: APP }, config, NINE);
 
         expect(empty).toMatchObject({ kind: "ran", run: { status: "failed", error: { type: "initial_message_missing_error" } } });
         expect(given).toMatchObject({ kind: "ran", run: { status: "succeeded" } });
@@ -152,12 +155,12 @@ describe("실행하기", () =>
     it("이벤트로 실행하면 늘 새 세션을 연다", async () =>
     {
         const id = await deploy();
-        const first = await wakeByEvent(id, { id: "msg_a", body: "" }, config, NINE);
+        const first = await wakeByEvent(id, { id: "msg_a", body: "", source: APP }, config, NINE);
         const firstId = first.kind === "ran" ? first.run.sessionId ?? "" : "";
 
         await settle(firstId);
 
-        const second = await wakeByEvent(id, { id: "msg_b", body: "" }, config, NINE);
+        const second = await wakeByEvent(id, { id: "msg_b", body: "", source: APP }, config, NINE);
         const secondId = second.kind === "ran" ? second.run.sessionId ?? "" : "";
 
         await settle(secondId);
@@ -203,7 +206,7 @@ describe("실행하기", () =>
 
         await setDeploymentStatus(id, "pause", config, HIRED);
 
-        expect(await wakeByEvent(id, { id: "evt_paused", body: "{}" }, config, NINE)).toEqual({ kind: "inactive", status: "paused" });
+        expect(await wakeByEvent(id, { id: "evt_paused", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "inactive", status: "paused" });
         expect(await deploymentRuns(id, config)).toEqual([]);
     });
 
@@ -212,7 +215,7 @@ describe("실행하기", () =>
         const id = await deploy();
 
         expect(await setDeploymentStatus(id, "archive", config, HIRED)).toMatchObject({ status: "archived" });
-        expect(await wakeByEvent(id, { id: "evt_archived", body: "{}" }, config, NINE)).toEqual({ kind: "inactive", status: "archived" });
+        expect(await wakeByEvent(id, { id: "evt_archived", body: "{}", source: APP }, config, NINE)).toEqual({ kind: "inactive", status: "archived" });
         expect(await runDeployment(id, config, NINE)).toBeUndefined();
         expect(await setDeploymentStatus(id, "unpause", config, NINE)).toBe("archived");
         expect(await deploymentRuns(id, config)).toEqual([]);

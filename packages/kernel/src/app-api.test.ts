@@ -274,7 +274,7 @@ describe("알림과 재실행", () =>
 
         const [run] = await tick(config, new Date("2026-11-05T09:31:00.000Z"));
 
-        expect(run).toMatchObject({ trigger: "webhook", status: "succeeded", source: { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드" } });
+        expect(run).toMatchObject({ trigger: "app", status: "succeeded", source: { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드" } });
         expect(await tick(config, new Date("2026-11-05T09:32:00.000Z"))).toEqual([]);
         expect(await deploymentRuns(withMessage?.id ?? "", config)).toHaveLength(1);
         expect(await config.store.listAppWakes(config.tenantId, { deploymentId: withMessage?.id ?? "" })).toMatchObject([{ status: "fired", runId: run?.id }]);

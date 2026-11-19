@@ -16,7 +16,7 @@ import { NO_CHANNEL } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
- * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 시스템 도구 `channel.read` · `channel.search` · `drive.*` 의 범위를 잰다.
+ * 에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 시스템 도구 `project.read` · `project.search` · `drive.*` 의 범위를 잰다.
  *
  * 배포된 에이전트 카피는 마케팅(공개) · 기밀(비공개) · 금고(비공개) 팀의 팀원이다. 나(소유자)는 세 팀의 팀원이고, 동료는 마케팅 팀만의 팀원이다.
  */
@@ -97,9 +97,9 @@ describe("DM 의 에이전트(12b)", () =>
     {
         const dm = await sessionOf({ openedBy: COLLEAGUE_USER.id });
 
-        expect(await call("channel.read", { channel: `team:${cast.secret}` }, dm, colleague)).toEqual({ ok: false, message: NO_CHANNEL });
-        expect(keysOf(data(await call("channel.read", {}, dm, colleague)).channels, "channel")).toEqual([`team:${cast.marketing}`]);
-        expect(data(await call("channel.search", { query: "가나 커피" }, dm, colleague)).hits).toEqual([]);
+        expect(await call("project.read", { channel: `team:${cast.secret}` }, dm, colleague)).toEqual({ ok: false, message: NO_CHANNEL });
+        expect(keysOf(data(await call("project.read", {}, dm, colleague)).channels, "channel")).toEqual([`team:${cast.marketing}`]);
+        expect(data(await call("project.search", { query: "가나 커피" }, dm, colleague)).hits).toEqual([]);
         expect(keysOf(data(await call("drive.list", {}, dm, colleague)).spaces, "space")).not.toContain(`team:${cast.secret}`);
         expect((await call("drive.read", { space: `team:${cast.secret}`, path: "인수.md" }, dm, colleague)).ok).toBe(false);
     });
@@ -108,7 +108,7 @@ describe("DM 의 에이전트(12b)", () =>
     {
         const dm = await sessionOf({ openedBy: LOCAL_USER.id });
 
-        expect((await call("channel.read", { channel: `team:${cast.secret}` }, dm, me)).ok).toBe(true);
+        expect((await call("project.read", { channel: `team:${cast.secret}` }, dm, me)).ok).toBe(true);
         expect(data(await call("drive.read", { space: `team:${cast.secret}`, path: "인수.md" }, dm, me))).toMatchObject({ content: "# 가나 커피 인수" });
     });
 });
@@ -119,18 +119,18 @@ describe("채널의 스레드(12b)", () =>
     {
         const thread = await sessionOf({ threadId: roots.marketing, openedBy: LOCAL_USER.id });
 
-        expect(await call("channel.read", { channel: `team:${cast.secret}` }, thread, me)).toEqual({ ok: false, message: NO_CHANNEL });
-        expect(keysOf(data(await call("channel.read", {}, thread, me)).channels, "channel")).toEqual([`team:${cast.marketing}`]);
+        expect(await call("project.read", { channel: `team:${cast.secret}` }, thread, me)).toEqual({ ok: false, message: NO_CHANNEL });
+        expect(keysOf(data(await call("project.read", {}, thread, me)).channels, "channel")).toEqual([`team:${cast.marketing}`]);
         expect((await call("drive.read", { space: `team:${cast.secret}`, path: "인수.md" }, thread, me)).ok).toBe(false);
-        expect(data(await call("channel.search", { query: "가나 커피" }, thread, me)).hits).toEqual([]);
+        expect(data(await call("project.search", { query: "가나 커피" }, thread, me)).hits).toEqual([]);
     });
 
     it("비공개 채널의 스레드에서는 그 채널과 공개 채널만 읽고, 다른 비공개 채널은 읽지 않는다", async () =>
     {
         const thread = await sessionOf({ threadId: roots.secret, openedBy: LOCAL_USER.id });
 
-        expect(keysOf(data(await call("channel.read", {}, thread, me)).channels, "channel")).toEqual([`team:${cast.marketing}`, `team:${cast.secret}`]);
-        expect(await call("channel.read", { channel: `team:${cast.vault}` }, thread, me)).toEqual({ ok: false, message: NO_CHANNEL });
+        expect(keysOf(data(await call("project.read", {}, thread, me)).channels, "channel")).toEqual([`team:${cast.marketing}`, `team:${cast.secret}`]);
+        expect(await call("project.read", { channel: `team:${cast.vault}` }, thread, me)).toEqual({ ok: false, message: NO_CHANNEL });
         expect(data(await call("drive.read", { space: `team:${cast.secret}`, path: "인수.md" }, thread, me))).toMatchObject({ version: 1 });
     });
 });
@@ -142,8 +142,8 @@ describe("사람 없이 실행되는 세션(12b)", () =>
         const woken = await sessionOf({});
         const system = systemKernel(me.tenantId, "schedule", me);
 
-        expect(keysOf(data(await call("channel.read", {}, woken, system)).channels, "channel")).toEqual([`team:${cast.marketing}`]);
-        expect(await call("channel.read", { channel: `team:${cast.secret}` }, woken, system)).toEqual({ ok: false, message: NO_CHANNEL });
+        expect(keysOf(data(await call("project.read", {}, woken, system)).channels, "channel")).toEqual([`team:${cast.marketing}`]);
+        expect(await call("project.read", { channel: `team:${cast.secret}` }, woken, system)).toEqual({ ok: false, message: NO_CHANNEL });
         expect(keysOf(data(await call("drive.list", {}, woken, system)).spaces, "space")).toEqual(["org", `team:${cast.marketing}`]);
     });
 });

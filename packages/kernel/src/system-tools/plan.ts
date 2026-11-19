@@ -24,7 +24,7 @@ const activeForm = Schema.String.check(Schema.isMaxLength(PLAN_TITLE_LIMIT)).ann
 
 const owner = Schema.String.annotate({ description: "맡은 에이전트 구성원의 이름이나 배포 번호(agent_list). 빈 글이면 삭제한다" });
 
-const thread = Schema.String.annotate({ description: "짝지을 스레드의 뿌리 메시지 번호(thread_open 의 답 · channel_read). 그 스레드가 끝나면 이 작업이 끝남이 된다. 빈 글이면 삭제한다" });
+const thread = Schema.String.annotate({ description: "짝지을 스레드의 뿌리 메시지 번호(thread_open 의 답 · project_read). 그 스레드가 끝나면 이 작업이 끝남이 된다. 빈 글이면 삭제한다" });
 
 const itemLine = (item: PlanItem, info: ChannelInfo): Readonly<Record<string, unknown>> => ({
     id: item.id,

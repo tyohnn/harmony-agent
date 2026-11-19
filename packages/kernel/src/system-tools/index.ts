@@ -1,6 +1,6 @@
 import { AGENT_TOOLS } from "./agents";
 import { BROWSER_TOOLS } from "./browser";
-import { CHANNEL_TOOLS } from "./channel";
+import { PROJECT_TOOLS } from "./channel";
 import { DRIVE_TOOLS } from "./drive";
 import { MEMORY_TOOLS } from "./memory";
 import { PLAN_TOOLS } from "./plan";
@@ -18,7 +18,7 @@ import { WAKE_TOOLS } from "./wake";
  */
 export const SYSTEM_TOOLS: ReadonlyArray<SystemTool> = [
     ...DRIVE_TOOLS,
-    ...CHANNEL_TOOLS,
+    ...PROJECT_TOOLS,
     threadOpen,
     ...AGENT_TOOLS,
     ...RELAY_TOOLS,

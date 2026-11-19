@@ -62,7 +62,7 @@ export const threadOpen = defineTool({
     input: Schema.Struct({
         title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)).annotate({ description: "스레드의 한 줄 제목. 채널에서는 본문에 남는다" }),
         brief: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "위임장. 무엇을 왜 하는지, 끝난 모양, 참고할 파일을 적는다" }),
-        member: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "일을 맡을 에이전트 구성원의 이름(channel_read 의 채널 목록과 본문에서 보이는 이름). 비우면 이 에이전트 자신의 스레드다" })),
+        member: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "일을 맡을 에이전트 구성원의 이름(project_read 의 목록과 대화에서 보이는 이름). 비우면 이 에이전트 자신의 스레드다" })),
         channel: Schema.optionalKey(channel),
     }),
     access: "opener",

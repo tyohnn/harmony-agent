@@ -63,26 +63,38 @@ const wakerOf = async (appId: string | undefined, config: KernelConfig) =>
 /** 그 줄의 앱. 프로젝트를 만든 사람이 추가한 앱이어야 한다 */
 const appOf = async (trigger: ProjectTrigger, config: KernelConfig) => wakerOf(trigger.appId, await asMaker(trigger, config));
 
-export type TriggerEventChoices = { readonly ok: true; readonly events: ReadonlyArray<ListedEvent> } | { readonly ok: false; readonly reason: TriggerSubscribeFailure };
+/** 고를 이벤트를 읽지 못한 이유. 에이전트 실행 권한이 없어도 목록은 읽으므로 `permission` 은 없다 */
+export type TriggerEventChoiceFailure = Exclude<TriggerSubscribeFailure, "permission">;
+
+export type TriggerEventChoices =
+    | { readonly ok: true; readonly events: ReadonlyArray<ListedEvent>; readonly canWake: boolean }
+    | { readonly ok: false; readonly reason: TriggerEventChoiceFailure };
 
 /**
  * 에이전트 정의의 앱 이벤트 트리거가 고를 이벤트(2026-11-18). 호출한 사람이 추가한 앱의 `events/list` 를 끝까지 읽고, 웹훅으로 받는 이름만 설명과 함께 돌려준다.
- * 설치하지 않은 앱(`missing-app`) · `agent.wake` 가 없는 앱(`permission`) · 이벤트를 내지 않는 앱(`unsupported`) · 닿지 않는 앱(`unreachable`)은 이유다.
+ * 추가하지 않은 앱(`missing-app`) · 이벤트를 내지 않는 앱(`unsupported`) · 닿지 않는 앱(`unreachable`)은 이유다.
  *
- * ⚠ 앱 서버는 호출한 사람의 설정으로 부른다. 줄을 켤 때(`subscribeTrigger`)처럼 배포된 에이전트의 자격이 아니다. 고르는 것은 사람이고 아직 줄이 없다.
+ * ⚠ `agent.wake` 가 없는 앱도 목록은 읽어 돌려주고 `canWake: false` 로 알린다(사람의 결정). 에이전트 정의는 이름을 미리 적어 두고, 줄을 켤 때
+ *   (`subscribeTrigger`) 권한이 없으면 그때 `permission` 으로 막힌다.
+ * ⚠ 앱 서버는 호출한 사람의 설정으로 부른다. 줄을 켤 때처럼 배포된 에이전트의 자격이 아니다. 고르는 것은 사람이고 아직 줄이 없다.
  */
 export const triggerEventChoices = async (appId: string, config: KernelConfig): Promise<TriggerEventChoices> =>
 {
-    const app = await wakerOf(appId, config);
+    const app = await getApp(appId, config);
 
-    if (typeof app === "string")
+    if (app === undefined)
     {
-        return { ok: false, reason: app };
+        return { ok: false, reason: "missing-app" };
     }
 
     const listed = await appEvents(app, config);
 
-    return listed.ok ? { ok: true, events: listed.value } : listed;
+    if (!listed.ok)
+    {
+        return listed;
+    }
+
+    return { ok: true, events: listed.value, canWake: hasPermission(await withGrants(app, config), "agent.wake") };
 };
 
 /**

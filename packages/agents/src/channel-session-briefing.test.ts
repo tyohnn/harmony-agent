@@ -27,7 +27,7 @@ const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput 
     agent: "팀장",
     memory: memoryOf("## 진행 중\n- 카피 초안"),
     notes: [],
-    tools: ["mcp__os__channel_read", "mcp__os__drive_read", "mcp__os__thread_open", "mcp__os__thread_send", "mcp__os__memory_view", "mcp__os__memory_str_replace"],
+    tools: ["mcp__os__project_read", "mcp__os__drive_read", "mcp__os__thread_open", "mcp__os__thread_send", "mcp__os__memory_view", "mcp__os__memory_str_replace"],
     ...extra,
 });
 

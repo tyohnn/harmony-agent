@@ -7,14 +7,12 @@ import type { DeploymentRunRow } from "@/lib/agentsApi";
  *
  * ⚠ 실행의 결과는 실행이 세션을 열었는지다(`started` 열리는 중 · `succeeded` 열림 · `failed` 못 엶). 세션이 그 뒤 어떻게 됐는지는 「세션 상태」 칸이 따로 보인다.
  */
-export type TriggerFilter = "all" | "schedule" | "webhook" | "manual" | "app";
+export type TriggerFilter = "all" | DeploymentRunRow["trigger"];
 
 export type ResultFilter = "all" | DeploymentRunRow["status"];
 
 export const TRIGGER_CHOICES: ReadonlyArray<{ readonly value: TriggerFilter; readonly label: string }> = [
     { value: "all", label: "전체" },
-    { value: "schedule", label: "스케줄러" },
-    { value: "webhook", label: "웹훅" },
     { value: "manual", label: "수동" },
     { value: "app", label: "앱" },
 ];
@@ -42,8 +40,6 @@ export interface RunFilters
     readonly result: ResultFilter;
 }
 
-/** 앱 이벤트나 앱이 요청한 실행가 실행한 실행은 「앱」이다. 그 밖은 실행한 길(`trigger`) 그대로다 */
-const triggerOf = (run: DeploymentRunRow): Exclude<TriggerFilter, "all"> => (run.source === undefined ? run.trigger : "app");
 
 /** 번호(보이는 번호나 DB 의 번호)가 정확히 같은 실행만 찾고, 실행 계기과 결과로 좁힌다. 빈 검색어는 모두 맞는다 */
 export const filterRuns = <T extends DeploymentRunRow>(runs: ReadonlyArray<T>, filters: RunFilters): ReadonlyArray<T> =>
@@ -52,6 +48,6 @@ export const filterRuns = <T extends DeploymentRunRow>(runs: ReadonlyArray<T>, f
 
     return runs.filter((run) =>
         (needle === "" || needle === run.id || needle === runDisplayId(run.id))
-        && (filters.trigger === "all" || triggerOf(run) === filters.trigger)
+        && (filters.trigger === "all" || run.trigger === filters.trigger)
         && (filters.result === "all" || run.status === filters.result));
 };

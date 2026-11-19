@@ -7,14 +7,15 @@ import { parseCron, validTimezone, type Schedule } from "./cron";
  *
  * - **상태**: `active` · `paused` · `archived`. 멈추면 `paused_reason` 이 남고(`manual` 이나 실패), 되살리면 삭제된다. 보관은 끝이라
  *   더 바꾸지 못한다.
- * - **실행(run)**: 실행할 때마다 한 줄이 선다. 무엇이 실행했는지(스케줄러 · 웹훅 · 수동), 그 결과로 연 세션이나 오류를 적는다. Managed
+ * - **실행(run)**: 실행할 때마다 한 줄이 선다. 무엇이 실행했는지(앱 · 수동), 그 결과로 연 세션이나 오류를 적는다. Managed
  *   Agents 의 `deployment_run` 처럼 세션의 끝이 아니라 **세션을 열었는지**로 끝난다.
  * - **이벤트**: 밖으로 알리는 이벤트는 Managed Agents 웹훅의 이름(`deployment.*` · `deployment_run.*`)을 쓰고 번호와 종류만 싣는다.
  *
- * ⚠ **웹훅으로 실행하기는 우리가 더했다.** Managed Agents 에는 들어오는 웹훅이 없다. 「앱이 먼저 실행하기」를 시연하려는 것이라
- *    일정과 같이 사람이 호출하지 않은 실행하기로 다룬다: 활성일 때만 실행하고, 실행 이벤트를 밖으로 알린다.
- * ⚠ **멈춰도 수동 실행은 된다**(Managed Agents 와 같다). 멈춤은 사람이 호출하지 않은 실행하기(스케줄러 · 웹훅)만 막는다.
- * ⚠ **스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거로 옮겼다**(2026-11-18, `project-trigger.ts`). 배포된 에이전트의 실행은 「지금 실행」과 앱이 청한 재실행만 남는다.
+ * ⚠ **앱이 실행하기는 우리가 더했다.** Managed Agents 에는 없다. 「앱이 먼저 실행하기」를 시연하려는 것이라 사람이 호출하지 않은
+ *    실행하기로 다룬다: 활성일 때만 실행하고, 실행 이벤트를 밖으로 알린다.
+ * ⚠ **멈춰도 수동 실행은 된다**(Managed Agents 와 같다). 멈춤은 사람이 호출하지 않은 실행하기(앱)만 막는다.
+ * ⚠ **스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거로 옮겼다**(2026-11-18, `project-trigger.ts`). 배포된 에이전트의 실행은 「지금 실행」(`manual`)과
+ *    앱이 청한 재실행(`app`)만 남는다. 옛 기록을 읽는 길은 `storedRun` 이다.
  */
 export type DeploymentStatus = "active" | "paused" | "archived";
 
@@ -26,13 +27,19 @@ export interface RunError
 
 export type PausedReason = { readonly type: "manual" } | { readonly type: "error"; readonly error: RunError };
 
-export type RunTrigger = "schedule" | "webhook" | "manual";
+/**
+ * 실행한 것. DB 의 `os.deployment_run.trigger` 검사와 짝이다(`supabase/migrations/20261119006000_deployment_run_trigger_kinds.sql` 의
+ * `deployment_run_trigger_check`). 한쪽을 고치면 다른 쪽도 고친다. 앱 실행(`app`)은 늘 `source` 를 든다.
+ */
+export const RUN_TRIGGERS = ["manual", "app"] as const;
+
+export type RunTrigger = typeof RUN_TRIGGERS[number];
 
 export type RunStatus = "started" | "succeeded" | "failed";
 
 /**
- * 실행을 실행한 것이 설치한 앱일 때 그 앱. MCP Events 의 이벤트(8b)이거나, 앱이 청한 재실행(9단계의 `schedule`)다. 실행한 길은 둘 다
- * 웹훅(`webhook`)과 같아서 무엇이 보냈는지를 따로 둔다. 모양은 앱의 도메인(`@os-playground/apps`)이 정한다.
+ * 실행을 실행한 것이 설치한 앱일 때 그 앱. 앱이 청한 재실행(9단계의 `schedule`)이고, 2026-11-18 전에 적은 MCP Events 의 이벤트(8b)도 읽는다.
+ * 모양은 앱의 도메인(`@os-playground/apps`)이 정한다.
  */
 export type RunSource = AppEventSource | AppScheduleSource;
 
@@ -42,11 +49,9 @@ export interface DeploymentRun
     readonly tenantId: string;
     readonly deploymentId: string;
     readonly trigger: RunTrigger;
-    /** 일정이 실행한 실행의 예약 시각. 같은 시각은 한 번만 실행으로 잡힌다 */
-    readonly scheduledAt?: string;
-    /** 웹훅이 실행한 실행의 이벤트 번호(`webhook-id`). 다시 보낸 같은 이벤트는 실행을 다시 잡지 않는다 */
+    /** 앱이 실행한 실행의 이벤트 번호(`app-schedule/<번호>`). 다시 온 같은 이벤트는 실행을 다시 잡지 않는다 */
     readonly eventId?: string;
-    /** 설치한 앱의 MCP Events 가 실행했으면 그 앱과 이벤트. 배포된 에이전트의 들어오는 웹훅이 실행했으면 없다 */
+    /** 앱이 실행했으면 그 앱. 앱 실행(`app`)에만 있다 */
     readonly source?: RunSource;
     readonly status: RunStatus;
     readonly sessionId?: string;
@@ -55,7 +60,26 @@ export interface DeploymentRun
     readonly settledAt?: string;
 }
 
-export type NewRun = Pick<DeploymentRun, "id" | "deploymentId" | "trigger" | "startedAt" | "scheduledAt" | "eventId" | "source">;
+export type NewRun = Pick<DeploymentRun, "id" | "deploymentId" | "trigger" | "startedAt" | "eventId" | "source">;
+
+/** 2026-11-18 전에 적은 실행 한 줄. 실행한 것이 스케줄러 · 웹훅일 수 있고 예약 시각을 들 수 있다 */
+export type StoredRun = Omit<DeploymentRun, "trigger"> & { readonly trigger: RunTrigger | "schedule" | "webhook"; readonly scheduledAt?: string };
+
+/**
+ * 옛 실행 기록을 지금의 모양으로 읽는다. 앱이 보낸 웹훅 실행(`source` 가 있다)은 앱 실행이고, 배포된 에이전트의 스케줄러 · 들어오는 웹훅이 실행한 것은
+ * 갈 자리가 없어 버린다(그 일은 프로젝트의 트리거가 맡고 그 실행은 `project_trigger_run` 에 남는다). DB 의 마이그레이션 20261119006000 과 같은 규칙이다.
+ */
+export const storedRun = (row: StoredRun): DeploymentRun | undefined =>
+{
+    const { trigger, scheduledAt: _scheduledAt, ...rest } = row;
+
+    if (trigger === "manual" || trigger === "app")
+    {
+        return { ...rest, trigger };
+    }
+
+    return trigger === "webhook" && rest.source !== undefined ? { ...rest, trigger: "app" } : undefined;
+};
 
 export type RunOutcome = { readonly sessionId: string } | { readonly error: RunError };
 
@@ -105,11 +129,6 @@ export const hookMessage = (initialMessage: string | undefined, payload: unknown
     return fallback === "" ? undefined : fallback;
 };
 
-/** 실패한 실행하기 가운데 배포된 에이전트를 멈추는 것. 일정이 실행했는데 고쳐야만 다시 실행될 수 있는 실패다(Managed Agents 의 자동 일시 중지) */
-const UNRECOVERABLE = ["initial_message_missing_error", "agent_missing_error", "agent_archived_error"];
-
-export const pausesOn = (trigger: RunTrigger, error: RunError): boolean => trigger === "schedule" && UNRECOVERABLE.includes(error.type);
-
 export const DEPLOYMENT_EVENT_TYPES = ["deployment.paused", "deployment.unpaused", "deployment.archived", "deployment_run.started", "deployment_run.succeeded", "deployment_run.failed"] as const;
 
 export type DeploymentEventType = typeof DEPLOYMENT_EVENT_TYPES[number];
@@ -129,7 +148,7 @@ export const statusEventType = (action: StatusAction): DeploymentEventType =>
     }
 };
 
-/** 실행 이벤트를 밖으로 알리는지. Managed Agents 는 예약 실행만 알리고 수동 실행은 알리지 않는다. 웹훅으로 깬 실행도 알린다 */
+/** 실행 이벤트를 밖으로 알리는지. Managed Agents 는 예약 실행만 알리고 수동 실행은 알리지 않는다. 앱이 실행한 실행은 알린다 */
 export const announcesRun = (trigger: RunTrigger): boolean => trigger !== "manual";
 
 /**

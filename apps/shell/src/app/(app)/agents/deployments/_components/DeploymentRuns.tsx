@@ -45,7 +45,7 @@ export function DeploymentRuns({ deploymentId, runs, digest }: { readonly deploy
 
     const columns: ReadonlyArray<Column<RunWithSession>> = [
         { id: "startedAt", header: "시작 시각", className: "whitespace-nowrap", cell: (run) => wallTime(run.startedAt) },
-        { id: "trigger", header: "실행 계기", cell: (run) => triggerLabel(run.trigger, run.source, run.eventId) },
+        { id: "trigger", header: "실행 계기", cell: (run) => triggerLabel(run.trigger, run.source) },
         {
             id: "result",
             header: "결과",

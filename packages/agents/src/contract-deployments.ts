@@ -96,32 +96,30 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         const error = { type: "initial_message_missing_error", message: "초기 메시지가 없어요." };
 
         expect(manual).toMatchObject({ tenantId: A, deploymentId: deployment.id, trigger: "manual", status: "started", startedAt: "2026-11-05T01:00:00.000Z" });
-        expect(Object.keys(manual ?? {}).filter((key) => ["sessionId", "error", "scheduledAt", "eventId", "settledAt"].includes(key))).toEqual([]);
+        expect(Object.keys(manual ?? {}).filter((key) => ["sessionId", "error", "scheduledAt", "eventId", "source", "settledAt"].includes(key))).toEqual([]);
         expect(await store.settleRun(A, manual?.id ?? "", { sessionId: opened.id }, "2026-11-05T01:00:01.000Z"))
             .toMatchObject({ status: "succeeded", sessionId: opened.id, settledAt: "2026-11-05T01:00:01.000Z" });
         expect(await store.settleRun(A, manual?.id ?? "", { error }, "2026-11-05T01:00:02.000Z")).toBeUndefined();
 
-        const hook = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "webhook", eventId: "msg_1", startedAt: "2026-11-05T02:00:00.000Z" });
+        const hook = await store.startRun(A, { id: id(), deploymentId: deployment.id, trigger: "app", eventId: "app-schedule/w1", source: { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" }, startedAt: "2026-11-05T02:00:00.000Z" });
 
-        expect(await store.settleRun(A, hook?.id ?? "", { error }, "2026-11-05T02:00:01.000Z")).toMatchObject({ status: "failed", error, eventId: "msg_1" });
+        expect(await store.settleRun(A, hook?.id ?? "", { error }, "2026-11-05T02:00:01.000Z")).toMatchObject({ status: "failed", error, eventId: "app-schedule/w1" });
         expect((await store.listRuns(A, deployment.id)).map((run) => [run.id, run.status])).toEqual([[hook?.id, "failed"], [manual?.id, "succeeded"]]);
         expect((await store.listRuns(A, deployment.id, 1)).map((run) => run.id)).toEqual([hook?.id]);
     });
 
-    it("같은 배포의 같은 예약 시각과 같은 웹훅 이벤트 번호는 한 번만 실행으로 잡힌다", async () =>
+    it("같은 배포의 같은 이벤트 번호는 한 번만 실행으로 잡히고, 다른 배포의 같은 번호는 따로 잡힌다", async () =>
     {
         const store = await ready();
         const deployment = await hireOne(store, A);
         const other = await hireOne(store, A, "다른 배포");
-        const scheduled = (deploymentId: string) => store.startRun(A, { id: id(), deploymentId, trigger: "schedule", scheduledAt: "2026-11-05T00:00:00.000Z", startedAt: "2026-11-05T00:00:12.000Z" });
-        const hooked = (deploymentId: string) => store.startRun(A, { id: id(), deploymentId, trigger: "webhook", eventId: "msg_same", startedAt: "2026-11-05T00:00:12.000Z" });
+        const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w_same" } as const;
+        const started = (deploymentId: string) => store.startRun(A, { id: id(), deploymentId, trigger: "app", eventId: "app-schedule/w_same", source, startedAt: "2026-11-05T00:00:12.000Z" });
 
-        expect(await scheduled(deployment.id)).toMatchObject({ trigger: "schedule", scheduledAt: "2026-11-05T00:00:00.000Z" });
-        expect(await scheduled(deployment.id)).toBeUndefined();
-        expect(await scheduled(other.id)).toMatchObject({ deploymentId: other.id });
-        expect(await hooked(deployment.id)).toMatchObject({ eventId: "msg_same" });
-        expect(await hooked(deployment.id)).toBeUndefined();
-        expect(await store.listRuns(A, deployment.id)).toHaveLength(2);
+        expect(await started(deployment.id)).toMatchObject({ trigger: "app", eventId: "app-schedule/w_same" });
+        expect(await started(deployment.id)).toBeUndefined();
+        expect(await started(other.id)).toMatchObject({ deploymentId: other.id });
+        expect(await store.listRuns(A, deployment.id)).toHaveLength(1);
     });
 
     it("다른 테넌트의 배포에는 실행을 잡지 못하고, 그 기록도 읽거나 바꾸지 못한다", async () =>

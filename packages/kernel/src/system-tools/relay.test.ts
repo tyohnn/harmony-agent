@@ -14,7 +14,7 @@ import { live } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
-import { CHANNEL_TOOLS } from "./channel";
+import { PROJECT_TOOLS } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 import { RELAY_TOOLS } from "./relay";
 import { threadOpen } from "./thread-open";
@@ -34,7 +34,7 @@ const deploy = async (name: string): Promise<string> => (await hire((await creat
 
 const tool = (name: string) =>
 {
-    const found = [...RELAY_TOOLS, ...CHANNEL_TOOLS, threadOpen].find((candidate) => candidate.name === name);
+    const found = [...RELAY_TOOLS, ...PROJECT_TOOLS, threadOpen].find((candidate) => candidate.name === name);
 
     if (found === undefined)
     {
@@ -166,7 +166,7 @@ describe("스레드에 전하기(thread.send)", () =>
         expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), thread: thread.messageId, to: "조사", sessionId: thread.sessionId, left: 2 } });
         await vi.waitFor(() => expect(eventsOf(thread.sessionId).find((event) => event.kind === "user.said" && event.relay !== undefined)).toMatchObject({ relay: { via: "thread.send", from: { name: "팀장" }, hops: 1 } }));
 
-        const read = await call("channel.read", { channel: keyOf(marketing), thread: thread.messageId }, caller);
+        const read = await call("project.read", { channel: keyOf(marketing), thread: thread.messageId }, caller);
         const lines = Array.isArray(data(read).lines) ? data(read).lines : [];
 
         expect(lines).toContainEqual(expect.objectContaining({ who: "팀장", role: "relay", text: "카피가 근거 자료를 찾고 있어요. 찾은 출처를 이 스레드에 답해 주세요." }));

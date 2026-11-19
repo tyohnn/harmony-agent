@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { appWakeEvent } from "@os-playground/apps";
 import type { TurnOptions } from "@os-playground/session";
-import { acceptsTrigger, announcesRun, archiveVerdict, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type AgentInstance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
+import { acceptsTrigger, announcesRun, archiveVerdict, hookMessage, outboundEvent, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type AgentInstance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { rosterOf, visibleChannel } from "./access";
@@ -16,13 +16,13 @@ import { detachTriggerAppEvents } from "./trigger-app-events";
 import { startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
 
 /**
- * 실행하기(8단계). 사람이 호출하지 않아도 배포된 에이전트가 세션을 연다. 앱이 청한 재실행(시계의 `tick`)이 웹훅의 길로 실행하고,
+ * 실행하기(8단계). 사람이 호출하지 않아도 배포된 에이전트가 세션을 연다. 앱이 청한 재실행(시계의 `tick`)이 앱 실행(`app`)으로 실행하고,
  * 「지금 실행」도 같은 길을 지난다. 배포된 에이전트의 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거로 옮겼다(2026-11-18, `project-triggers.ts` · `trigger-app-events.ts`).
  *
- * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** DB 가 같은 배포된 에이전트의 같은 예약 시각 · 같은 웹훅 이벤트 번호를 한 번만 받으므로, 실행하는
- *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 번 온 웹훅) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
+ * ⚠ **실행할 때마다 실행 한 줄을 먼저 잡는다.** DB 가 같은 배포된 에이전트의 같은 이벤트 번호를 한 번만 받으므로, 실행하는
+ *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 시계) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
  * ⚠ **실행은 세션을 열었는지로 끝난다**(Managed Agents 의 `deployment_run`). 세션이 끝났는지는 그 세션의 이벤트가 말한다.
- * ⚠ 스케줄러와 웹훅이 실행한 실행은 `deployment_run.*` 이벤트를 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
+ * ⚠ 앱이 실행한 실행은 `deployment_run.*` 이벤트를 밖으로 알리고(`outbound.ts`), 「지금 실행」은 알리지 않는다.
  *    상태를 바꾸면 `deployment.paused` · `unpaused` · `archived` 를 알린다.
  * ⚠ 시계는 넣어 준다(`now`). 테스트가 9시를 흉내 낼 수 있게 하려는 것이다.
  * ⚠ 서버 안에서 30초마다 실행하는 것은 로컬 개발용이다(`startScheduler`). 배포한 서버는 함수가 잠들기 때문에 Vercel Cron 이나
@@ -153,9 +153,9 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 
 /**
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
- * 일정이 실행했는데 고쳐야만 다시 실행될 수 있는 실패면 그 오류를 이유로 배포된 에이전트를 멈춘다.
+ * 일정이 실패하면 배포된 에이전트를 멈추던 갈래는 배포된 에이전트의 스케줄러와 함께 걷었다(2026-11-18).
  */
-const runOnce = async (deployment: AgentInstance, trigger: RunTrigger, keys: Pick<DeploymentRun, "scheduledAt" | "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
+const runOnce = async (deployment: AgentInstance, trigger: RunTrigger, keys: Pick<DeploymentRun, "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
 {
     const run = await config.store.startRun(config.tenantId, { id: randomUUID(), deploymentId: deployment.id, trigger, startedAt: now.toISOString(), ...keys });
 
@@ -184,11 +184,6 @@ const runOnce = async (deployment: AgentInstance, trigger: RunTrigger, keys: Pic
         announce(runEventType(settled.status), run.id, config, now);
     }
 
-    if ("error" in outcome && pausesOn(trigger, outcome.error))
-    {
-        await setDeploymentStatus(deployment.id, "pause", config, now, { type: "error", error: outcome.error });
-    }
-
     return settled;
 };
 
@@ -203,8 +198,8 @@ export const tick = async (config: KernelConfig, now: Date = new Date()): Promis
 /**
  * 앱이 청한 재실행(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포된 에이전트를 실행한다. 실행한 실행을 돌려준다.
  *
- * ⚠ `wakeByEvent` 를 지난다. 웹훅 실행이고, 이벤트 번호가 `app-schedule/<번호>` 라 실행하는 쪽이 둘이어도 실행은
- *    하나이며, 같은 분의 일정 실행과 겹치지 않는다. 멈춘 배포된 에이전트 · 보관한 배포된 에이전트 · 없는 배포된 에이전트의 것은 건너뛴 것으로 끝낸다.
+ * ⚠ `wakeByEvent` 를 지난다. 앱 실행이고, 이벤트 번호가 `app-schedule/<번호>` 라 실행하는 쪽이 둘이어도 실행은
+ *    하나다. 멈춘 배포된 에이전트 · 보관한 배포된 에이전트 · 없는 배포된 에이전트의 것은 건너뛴 것으로 끝낸다.
  * ⚠ 일정과 달리 늦게 와도 버리지 않는다. 한 번만 청한 것이라 서버가 꺼져 있다 켜지면 그때 실행한다.
  */
 const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArray<DeploymentRun>> =>
@@ -284,7 +279,7 @@ export type EventResult =
     | { readonly kind: "duplicate" }
     | { readonly kind: "ran"; readonly run: DeploymentRun };
 
-/** 배포된 에이전트를 실행하는 이벤트 하나. 말 · 출처를 주지 않으면 들어오는 웹훅과 같이 다룬다 */
+/** 배포된 에이전트를 실행하는 앱의 이벤트 하나. 실행한 앱(`source`)은 늘 있다 */
 export interface WakeEvent
 {
     /** 실행의 이벤트 번호. 같은 배포된 에이전트에서 같은 번호는 한 번만 실행으로 잡힌다 */
@@ -292,9 +287,9 @@ export interface WakeEvent
     readonly body: string;
     /** 보낼 말. 없으면 본문의 `message`, 그다음 초기 메시지다 */
     readonly text?: string;
-    /** 설치한 앱이 실행했으면 그 앱. MCP Events 의 이벤트이면 본문이 `app-event.json`, 앱이 청한 재실행이면 `app-schedule.json` 으로 붙는다 */
-    readonly source?: RunSource;
-    /** 본문을 붙일 첨부 파일의 이름(확장자 없이). 없으면 `webhook` 이고, 앱이 실행했으면 `app-event` · `app-schedule` 다 */
+    /** 실행한 앱. 앱이 청한 재실행이면 본문이 `app-schedule.json`, MCP Events 의 이벤트이면 `app-event.json` 으로 붙는다 */
+    readonly source: RunSource;
+    /** 본문을 붙일 첨부 파일의 이름(확장자 없이). 없으면 출처에 따라 `app-schedule` · `app-event` 다 */
     readonly attachment?: string;
     /** 실행한 턴의 모델 · 노력 · 권한 방식. 없으면 커널의 기본값이다 */
     readonly options?: TurnOptions;
@@ -316,15 +311,14 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
         return { kind: "missing" };
     }
 
-    if (!acceptsTrigger(deployment.status, "webhook"))
+    if (!acceptsTrigger(deployment.status, "app"))
     {
         return { kind: "inactive", status: deployment.status };
     }
 
-    const { parsed, uploads } = payloadOf(event.body, event.attachment ?? (event.source === undefined ? "webhook" : event.source.type === "app_schedule" ? "app-schedule" : "app-event"));
+    const { parsed, uploads } = payloadOf(event.body, event.attachment ?? (event.source.type === "app_schedule" ? "app-schedule" : "app-event"));
     const text = event.text ?? hookMessage(deployment.initialMessage, parsed);
-    const keys = { eventId: event.id, ...(event.source === undefined ? {} : { source: event.source }) };
-    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : openWith(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, config)), config, now);
+    const run = await runOnce(deployment, "app", { eventId: event.id, source: event.source }, async () => (text === undefined ? { error: MISSING_MESSAGE } : openWith(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, config)), config, now);
 
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
 };

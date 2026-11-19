@@ -46,8 +46,7 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
 
     startRun: async (tenantId, run) =>
     {
-        const taken = state.runs.some((row) => row.deploymentId === run.deploymentId
-            && ((run.scheduledAt !== undefined && row.scheduledAt === run.scheduledAt) || (run.eventId !== undefined && row.eventId === run.eventId)));
+        const taken = state.runs.some((row) => row.deploymentId === run.deploymentId && run.eventId !== undefined && row.eventId === run.eventId);
 
         if (ofTenant(state.agentInstances, tenantId, run.deploymentId) === undefined || taken)
         {

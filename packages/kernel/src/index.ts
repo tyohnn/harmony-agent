@@ -70,7 +70,7 @@ export { changeProjectTrigger, projectTriggers, projectTriggerSecret, receivePro
 export type { ProjectHookResult, TriggerChange, TriggerView } from "./project-triggers";
 export type { FireResult } from "./trigger-fire";
 export { receiveTriggerAppEvent, triggerCallbackUrl, triggerEventChoices } from "./trigger-app-events";
-export type { TriggerAppEventResult, TriggerEventChoices, TriggerSubscribeFailure } from "./trigger-app-events";
+export type { TriggerAppEventResult, TriggerEventChoiceFailure, TriggerEventChoices, TriggerSubscribeFailure } from "./trigger-app-events";
 export { changePlan, channelPlan, completeThreadPlan } from "./plans";
 export { fireScheduledWake } from "./session-wakes";
 export { runTenantClock } from "./tenant-clock";
