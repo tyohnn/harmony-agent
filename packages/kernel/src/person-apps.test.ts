@@ -16,9 +16,10 @@ import { ensureTenant, kernelFor, localConfig, LOCAL_USER, type KernelConfig } f
 import { createAgent, hire } from "./instances";
 import { withSessionRunner } from "./runner";
 import { seatLoad } from "./seat-load";
+import { projectMadeBy } from "./testing/fixtures";
 import { sealLogin } from "./testing/sealed-login";
 import { changeToolPermissions } from "./tool-permissions";
-import { dmToggles, setDmToggle } from "./toggles";
+import { channelToggles, setChannelToggle } from "./toggles";
 
 /**
  * 앱과 연결은 사람마다이고 턴은 실행 주체의 것으로 돈다(2026-11-18, `docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md`).
@@ -39,9 +40,16 @@ const app = (id: string, name: string) => ({ id, name, server: { url: `${CLOSED}
 
 const header = () => ({ kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-18T00:00:00.000Z", sdkVersion: "0" }) as const;
 
-/** 그 사람이 그 배포와 연 DM */
-const dmOf = async (userId: string): Promise<string> =>
-    (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: { ...header(), dm: true }, instanceId: deployment, createdAt: "2026-11-18T00:00:00.000Z", openedBy: userId })).id;
+/** 그 사람이 만든 프로젝트와 그 채널에 선 배포의 세션. 세션은 프로젝트 안에서만 연다(2026-11-17) */
+const projectOf = async (userId: string): Promise<{ readonly projectId: string; readonly sessionId: string }> =>
+{
+    const projectId = await projectMadeBy(userId, { name: `프로젝트 ${randomUUID().slice(0, 8)}`, teamIds: [], coordinator: deployment }, me);
+    const session = await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: { ...header(), channel: { key: `project:${projectId}` } }, instanceId: deployment, createdAt: "2026-11-18T00:00:00.000Z" });
+
+    return { projectId, sessionId: session.id };
+};
+
+const sessionIn = async (userId: string): Promise<string> => (await projectOf(userId)).sessionId;
 
 /** 사람이 열지 않고 채널 · 프로젝트에도 서지 않은 배포의 세션(일정 · 웹훅으로 실행한 턴) */
 const unattended = async (): Promise<string> =>
@@ -82,19 +90,19 @@ describe("턴은 실행 주체의 앱으로 돈다", () =>
 {
     it("턴은 실행 주체가 추가한 앱과 그 사람의 연결만 싣는다", async () =>
     {
-        const mine = await loadedIn(await dmOf(LOCAL_USER.id));
-        const theirs = await loadedIn(await dmOf(COLLEAGUE_USER.id), LOCAL_USER.id);
+        const mine = await loadedIn(await sessionIn(LOCAL_USER.id));
+        const theirs = await loadedIn(await sessionIn(COLLEAGUE_USER.id), LOCAL_USER.id);
 
         expect(ids(mine.load.apps)).toEqual(["notes"]);
         expect(callHolder(mine.runner)).toBe(personHolder(LOCAL_USER.id));
-        // 남의 DM 은 내가 말을 보내도 그 DM 을 연 사람의 것이다
+        // 남이 만든 프로젝트의 턴은 내가 시작했어도 그 프로젝트를 만든 사람의 것이다
         expect(ids(theirs.load.apps)).toEqual(["board"]);
         expect(callHolder(theirs.runner)).toBe(personHolder(COLLEAGUE_USER.id));
     });
 
     it("에이전트 정의가 적은 앱이라도 실행 주체가 추가하지 않았으면 싣지 않고 「추가하지 않은 앱」으로 알린다", async () =>
     {
-        const { load } = await loadedIn(await dmOf(LOCAL_USER.id), undefined, [{ type: "custom", skill_id: "board:triage" }, { type: "custom", skill_id: "notes:daily" }, { type: "anthropic", skill_id: "pdf" }]);
+        const { load } = await loadedIn(await sessionIn(LOCAL_USER.id), undefined, [{ type: "custom", skill_id: "board:triage" }, { type: "custom", skill_id: "notes:daily" }, { type: "anthropic", skill_id: "pdf" }]);
 
         expect(ids(load.apps)).toEqual(["notes"]);
         expect(ids(load.skillApps)).toEqual(["notes"]);
@@ -127,22 +135,26 @@ describe("두 사람", () =>
 {
     it("두 사람: 한 사람의 추가 · 연결 · 끈 줄이 다른 사람의 목록 · 턴 어디에도 나오지 않는다", async () =>
     {
+        const mine = await projectOf(LOCAL_USER.id);
+        const theirs = await projectOf(COLLEAGUE_USER.id);
+        const mySeat = { kind: "project", projectId: mine.projectId } as const;
+
         await sealLogin("notes", "my-token", `${CLOSED}?notes`, me, personHolder(LOCAL_USER.id));
-        expect(await setDmToggle(deployment, { kind: "app", id: "notes" }, false, me)).toBe("saved");
+        expect(await setChannelToggle(mySeat, { kind: "app", id: "notes" }, false, me)).toBe("saved");
 
         // 목록
         expect(ids(await listApps(colleague))).toEqual(["board"]);
         expect((await connectionsFor(colleague))?.holder).toBe(personHolder(COLLEAGUE_USER.id));
         expect((await connectionsFor(colleague))?.rows.map((row) => row.appId)).not.toContain("notes");
-        expect((await dmToggles(deployment, colleague))?.apps.map((row) => row.id)).toEqual(["board"]);
+        expect((await channelToggles({ kind: "project", projectId: theirs.projectId }, colleague))?.apps.map((row) => row.id)).toEqual(["board"]);
         // 턴
-        const theirs = await loadedIn(await dmOf(COLLEAGUE_USER.id));
+        const theirTurn = await loadedIn(theirs.sessionId);
 
-        expect(ids(theirs.load.apps)).toEqual(["board"]);
-        expect(theirs.load.off?.apps.has("notes")).toBe(false);
+        expect(ids(theirTurn.load.apps)).toEqual(["board"]);
+        expect(theirTurn.load.off?.apps.has("notes")).toBe(false);
         expect((await me.store.listAppCredentials(me.tenantId)).map((row) => row.holder)).toEqual([personHolder(LOCAL_USER.id)]);
         // 내 것은 그대로다
         expect(ids(await listApps(me))).toEqual(["notes"]);
-        expect((await dmToggles(deployment, me))?.apps.find((row) => row.id === "notes")?.on).toBe(false);
+        expect((await channelToggles(mySeat, me))?.apps.find((row) => row.id === "notes")?.on).toBe(false);
     });
 });
