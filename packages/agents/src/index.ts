@@ -170,3 +170,24 @@ export { withOrgApps } from "./org-app-legacy";
 export { withoutOrgScoped } from "./person-only-legacy";
 export type { LegacyCredential, OrgScopedLedger } from "./person-only-legacy";
 export type { LegacyLedger, LegacyOrgSkill } from "./org-app-legacy";
+export {
+    channelTopic,
+    eventOfWrite,
+    instanceTopic,
+    LOG_RETENTION_DAYS,
+    LOGGED_SESSION_EVENTS,
+    LOGGED_WRITES,
+    personTopic,
+    refsOfWrite,
+    sessionTopic,
+    sessionTopics,
+    SHELL_TOPIC,
+    spaceTopics,
+    TENANT_EVENT_KINDS,
+    THREAD_NOTES_CONSUMER,
+    threadTopic,
+    topicId,
+    touches,
+    watchedWrite,
+} from "./tenant-log";
+export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
