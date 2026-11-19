@@ -1,11 +1,11 @@
-import { randomUUID } from "node:crypto";
 
 import { canSeeSession, composeDmBriefing, dmPendingNotes, noteEnding, systemPrincipal, threadTitle, type Briefing, type SessionRecord } from "@os-playground/agents";
 import { fold, THREAD_DONE_TOOL, threadDone, type Relay, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { rosterOf, seatOf } from "./access";
 import { kernelFor, personOf, type KernelConfig } from "./config";
-import { emitter, liveIn, loadSession, type LiveSession } from "./registry";
+import { emitter, flushSession, liveIn, loadSession, type LiveSession } from "./registry";
+import { appendThreadClosed, dmThreadTopics } from "./thread-notes";
 import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
 
 /**
@@ -174,8 +174,10 @@ export const openOwnDmThreads = async (dmId: string, config: KernelConfig): Prom
 const wakeIfIdle = async (dm: LiveSession, config: KernelConfig): Promise<boolean> =>
     dm.turn === undefined && dm.queue.length === 0 && dmPendingNotes(dm.events.map((timed) => timed.event)).length > 0 && (await sendMessage(dm.id, { text: DM_WAKE_TEXT }, config)) === "sent";
 
-/** DM 에 끝난 스레드의 알림을 붙인다. `wake` 면 쉬던 DM 을 실행한다 */
-const noteToDm = async (thread: SessionRecord, note: { readonly agent: string; readonly result?: string; readonly by?: string; readonly ending?: ReturnType<typeof noteEnding> }, wake: boolean, config: KernelConfig): Promise<boolean> =>
+/**
+ * DM 에 끝난 스레드의 알림을 붙인다. `wake` 면 쉬던 DM 을 실행한다. 같은 번호(`id`, 로그 번호에서 짓는다)의 알림이 이미 섰으면 다시 붙이지 않는다
+ */
+const noteToDm = async (thread: SessionRecord, note: { readonly id: string; readonly at: string; readonly agent: string; readonly result?: string; readonly by?: string; readonly ending?: ReturnType<typeof noteEnding> }, wake: boolean, config: KernelConfig): Promise<boolean> =>
 {
     const parent = thread.header.dmThread?.parent;
     const system = asSystem(config);
@@ -186,12 +188,17 @@ const noteToDm = async (thread: SessionRecord, note: { readonly agent: string; r
         return false;
     }
 
+    if (dm.events.some(({ event }) => event.kind === "channel.noted" && event.id === note.id))
+    {
+        return true;
+    }
+
     const title = thread.header.dmThread.title;
 
     emitter(dm, false)({
         kind: "channel.noted",
-        id: randomUUID(),
-        at: new Date().toISOString(),
+        id: note.id,
+        at: note.at,
         threadId: thread.id,
         title,
         agent: note.agent,
@@ -217,20 +224,50 @@ const resultOf = (turn: ReadonlyArray<SessionEvent>): string | undefined =>
 };
 
 /**
- * DM 스레드의 턴이 끝났을 때 호출한다(`turns.ts`). 그 턴에 스레드가 끝났으면 DM 에 결과와 마지막 답을 알리고 쉬던 DM 을 실행한다. 중간 턴은 알리지
- * 않는다. 알렸으면 `true` 다.
+ * DM 스레드의 턴이 끝났을 때 호출한다(`turns.ts`). 그 턴에 스레드가 끝났으면 조직의 로그에 `thread.closed` 를 덧붙이고 곧바로 넘긴다(2026-11-19,
+ * 알림은 소비자 `thread-notes.ts` 가 `noteClosedDmThread` 로 넘긴다). 중간 턴은 덧붙이지 않는다. 덧붙였으면 `true` 다.
  */
-export const recordDmThreadTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, all: ReadonlyArray<SessionEvent>, config: KernelConfig): Promise<boolean> =>
+export const recordDmThreadTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, all: ReadonlyArray<SessionEvent>, config: KernelConfig, now: Date = new Date()): Promise<boolean> =>
 {
     const thread = await config.store.getSession(config.tenantId, sessionId);
-    const result = resultOf(turn);
+    const parent = thread?.header.dmThread?.parent;
 
-    if (thread?.header.dmThread === undefined || !threadDone(all) || result === undefined)
+    if (parent === undefined || !threadDone(all) || resultOf(turn) === undefined)
     {
         return false;
     }
 
-    return noteToDm(thread, { agent: await agentName(thread.instanceId, config), result, ending: noteEnding(turn) }, true, config);
+    await flushSession(sessionId);
+    await appendThreadClosed(dmThreadTopics(sessionId, parent), now, config);
+
+    return true;
+};
+
+/**
+ * 끝난 DM 스레드의 알림을 DM 에 넘긴다(소비자 `thread-notes.ts` 가 `thread.closed` 하나마다 호출한다). 그 스레드의 이벤트에서 끝남을 다시 읽는다:
+ * 사람의 「완료하기」면 누른 사람과 함께 알림만 붙이고, 에이전트의 `thread.done` 이면 결과와 마지막 답을 알리고 쉬던 DM 을 실행한다. 그사이 다시 열렸으면 넘기지 않는다.
+ */
+export const noteClosedDmThread = async (thread: SessionRecord, note: { readonly id: string; readonly at: string }, config: KernelConfig): Promise<boolean> =>
+{
+    const events = await eventsOf(thread.id, asSystem(config));
+
+    if (!threadDone(events))
+    {
+        return false;
+    }
+
+    const turn = events.slice(Math.max(0, events.map((event) => event.kind).lastIndexOf("user.said")));
+    const completed = [...turn].reverse().find((event) => event.kind === "thread.completed");
+    const agent = await agentName(thread.instanceId, config);
+
+    if (completed?.kind === "thread.completed")
+    {
+        return noteToDm(thread, { ...note, agent, by: completed.by }, false, config);
+    }
+
+    const result = resultOf(turn);
+
+    return noteToDm(thread, { ...note, agent, ...(result === undefined ? {} : { result }), ending: noteEnding(turn) }, true, config);
 };
 
 /** DM 의 턴이 끝나고 대기열이 비었을 때 호출한다(`turns.ts`). 그 턴이 실행되는 동안 쌓인 알림이 있으면 한 차례로 넘긴다 */
@@ -245,22 +282,27 @@ export const wakeDmOnNotes = async (dmId: string, config: KernelConfig): Promise
 export type CompletedDmThread = { readonly kind: "completed" } | { readonly kind: "missing" };
 
 /**
- * 사람이 DM 스레드의 「완료하기」를 누른다. DM 을 연 사람만 누르고(남의 스레드는 `missing`), 스레드에 `thread.completed` 를 덧붙이고 DM 에 알림만
- * 붙인다. 실행하지 않는다.
+ * 사람이 DM 스레드의 「완료하기」를 누른다. DM 을 연 사람만 누르고(남의 스레드는 `missing`), 스레드에 `thread.completed` 를 덧붙이고 조직의 로그에
+ * `thread.closed` 를 남겨 소비자가 DM 에 알림만 붙인다. 실행하지 않는다.
  */
 export const completeDmThread = async (threadId: string, config: KernelConfig): Promise<CompletedDmThread> =>
 {
     const person = personOf(config);
     const thread = await config.store.getSession(config.tenantId, threadId);
-    const live = thread === undefined || person === undefined || thread.openedBy !== person.userId || thread.header.dmThread === undefined ? undefined : await loadSession(threadId, config);
+    const parent = thread?.header.dmThread?.parent;
+    const live = thread === undefined || person === undefined || thread.openedBy !== person.userId || parent === undefined ? undefined : await loadSession(threadId, config);
 
-    if (thread === undefined || live === undefined || person === undefined)
+    if (thread === undefined || live === undefined || person === undefined || parent === undefined)
     {
         return { kind: "missing" };
     }
 
-    emitter(live, false)({ kind: "thread.completed", at: new Date().toISOString(), by: person.name });
-    await noteToDm(thread, { agent: await agentName(thread.instanceId, config), by: person.name }, false, config);
+    const now = new Date();
+
+    emitter(live, false)({ kind: "thread.completed", at: now.toISOString(), by: person.name });
+    // ⚠ 소비자가 DB 에서 그 끝남을 다시 읽으므로 이벤트가 DB 에 덧붙은 뒤에 로그에 남긴다
+    await flushSession(threadId);
+    await appendThreadClosed(dmThreadTopics(threadId, parent), now, config);
 
     return { kind: "completed" };
 };
