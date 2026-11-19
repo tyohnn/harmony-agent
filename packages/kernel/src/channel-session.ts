@@ -108,7 +108,7 @@ export const sendToChannel = async (info: ChannelInfo, message: OutgoingMessage,
         const existing = await channelSession(info, system);
         const sent = existing === undefined ? "missing" : await sendMessage(existing.id, message, system);
 
-        if (existing !== undefined && sent !== "missing")
+        if (existing !== undefined && (sent === "sent" || sent === "queued"))
         {
             return { kind: sent, sessionId: existing.id };
         }

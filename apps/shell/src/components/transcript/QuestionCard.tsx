@@ -15,12 +15,13 @@ import { joinAnswer, personName, type Answers, type Question } from "@os-playgro
  *    사람이 답하지 않고 넘어갔다고 읽는다(커널의 `askQuestion`).
  * ⚠ 승인 카드처럼 그 턴을 시작한 사람만 답한다. 남이 시작한 턴이면 단추 대신 기다리는 중으로 선다.
  */
-export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
+export function QuestionCard({ questions, pending, onAnswer, note }: {
     readonly questions: ReadonlyArray<Question>;
     readonly pending: boolean;
     /** `undefined` 면 건너뛴 것이다 */
     readonly onAnswer: (answers: Answers | undefined) => void;
-    readonly waitingFor?: string;
+    /** 단추 대신 설 한 줄(`approvalNote`). 남이 시작한 턴이면 기다리는 중, 다른 사람이 만든 프로젝트면 보기만 한다 */
+    readonly note?: string;
 })
 {
     const [picked, setPicked] = useState<ReadonlyArray<ReadonlyArray<string>>>(questions.map(() => []));
@@ -61,7 +62,7 @@ export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
                 const multiple = question.multiSelect === true;
 
                 return (
-                    <fieldset key={question.question} data-slot="question-item" className="flex flex-col gap-2" disabled={pending || waitingFor !== undefined}>
+                    <fieldset key={question.question} data-slot="question-item" className="flex flex-col gap-2" disabled={pending || note !== undefined}>
                         <legend className="flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)]">
                             {question.header === undefined ? null : <span className="rounded bg-muted px-1.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{question.header}</span>}
                             <span className="font-medium">{question.question}</span>
@@ -103,14 +104,14 @@ export function QuestionCard({ questions, pending, onAnswer, waitingFor }: {
                 );
             })}
             <div className="flex flex-wrap items-center gap-2">
-                {waitingFor === undefined
+                {note === undefined
                     ? (
                         <>
                             <Button size="sm" disabled={pending || answered === 0} onClick={() => onAnswer(answers)}>답하기</Button>
                             <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer(undefined)}>건너뛰기</Button>
                         </>
                     )
-                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{personName(waitingFor)}의 답을 기다리고 있어요.</p>}
+                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{note}</p>}
             </div>
         </Card>
     );

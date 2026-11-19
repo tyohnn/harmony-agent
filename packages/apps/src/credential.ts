@@ -18,43 +18,30 @@ export type CredentialStatus = "pending" | "connected" | "needs-reconnect";
 /** 다시 연결해야 하는 이유 */
 export type ReconnectReason = "expired" | "revoked" | "server-changed" | "unreadable";
 
-/** 자격 증명의 주인: `org` · `team:<팀 번호>` · `project:<프로젝트 번호>` · `person:<사람 번호>` · `agent:<배포 번호>` */
+/**
+ * 화면이 보는 「다시 연결」의 이유. 금고에 적는 이유(`ReconnectReason`, DB 의 `app_credential_reason_check`)와 같다.
+ * 옛 API 키의 줄을 읽을 때 짓던 `key-retired` 는 그 줄을 지운 2026-11-18 에 걷었다(`withoutRetiredKeys`).
+ */
+export type ConnectionReason = ReconnectReason;
+
+/**
+ * 자격 증명의 주인. 2026-11-18 부터 연결은 사람마다만이라 새로 적는 줄은 늘 `person:<사람 번호>` 다. DB 에는 그 전에 적은 `org` · `team:<번호>` ·
+ * `project:<번호>` · `agent:<배포 번호>` 의 줄이 남아 있을 수 있고, 새 코드는 그 줄을 읽지 않는다(지우는 일은 다음 마이그레이션의 몫이다)
+ */
 export type CredentialHolder = string;
 
-/** 조직 공개 자격. 범위 없이 적힌 지난 줄(7b-2)도 이 주인이다 */
+/** 2026-11-18 전의 조직 공개 자격. 범위 없이 적힌 지난 줄(7b-2)도 이 주인이다. 새 코드는 이 줄을 읽거나 쓰지 않고, 봉인의 문맥만 지난 꼴을 지킨다 */
 export const ORG_HOLDER: CredentialHolder = "org";
 
-const HOLDER = /^(org|(team|project|person|agent):[^\s:/]+)$/;
+const HOLDER = /^person:[^\s:/]+$/;
 
+/** 맺을 수 있는 주인의 모양. 사람의 줄 하나다 */
 export const validHolder = (holder: string): boolean => HOLDER.test(holder);
 
 export const personHolder = (userId: string): CredentialHolder => `person:${userId}`;
 
 /** 주인이 사람이면 그 사람의 번호 */
 export const holderPerson = (holder: CredentialHolder): string | undefined => (holder.startsWith("person:") ? holder.slice("person:".length) : undefined);
-
-/** 배포의 에이전트 계정(2026-11-06). 소유자가 앱에 등록한 그 배포의 클라이언트가 이 줄에 선다 */
-export const agentHolder = (deploymentId: string): CredentialHolder => `agent:${deploymentId}`;
-
-/** 주인이 배포의 에이전트 계정이면 그 배포의 번호 */
-export const holderAgent = (holder: CredentialHolder): string | undefined => (holder.startsWith("agent:") ? holder.slice("agent:".length) : undefined);
-
-/**
- * 부름이 실을 줄의 차례. 주인의 줄이 먼저이고 없으면 조직 공개 줄이다. 조직 공개 줄에는 조직의 누구나 볼 수 있는 것만 담기므로, DM 이든 비공개
- * 채널이든 그 청중이 볼 수 있는 범위 안이다(12b 에서 DM 과 비공개 채널이 조직 공개 기억을 함께 펼치는 것과 같은 이유).
- *
- * ⚠ 거꾸로는 없다. 조직 공개 청중에게 사람이나 채널의 줄을 싣지 않는다.
- */
-export const holderChain = (holder: CredentialHolder): ReadonlyArray<CredentialHolder> => (holder === ORG_HOLDER ? [ORG_HOLDER] : [holder, ORG_HOLDER]);
-
-/**
- * 배포가 호출할 때 볼 줄의 차례(2026-11-06). 배포가 채널 · 조직의 자리에서 호출하면 그 배포의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
- *
- * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 자리라 그 사람이 맺은 연결로 호출한다. 에이전트 계정은 앱의 소유자가 그 배포에게
- *    준 권한이라, 조직의 누구나 여는 DM 에서 그 권한을 빌려 쓰게 두지 않는다.
- */
-export const callChain = (holder: CredentialHolder, deploymentId?: string): ReadonlyArray<CredentialHolder> =>
-    deploymentId === undefined || holderPerson(holder) !== undefined ? holderChain(holder) : [agentHolder(deploymentId), ...holderChain(holder)];
 
 /**
  * 범위가 모자라 막힌 도구 하나. 도구가 `securitySchemes` 에 범위를 적지 않아, 실제로 403 `insufficient_scope` 를 받고서야 안 도구다.
@@ -71,10 +58,10 @@ export interface AppCredential
     readonly tenantId: string;
     readonly appId: string;
     /**
-     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `token` 은 사람이 붙여 넣은 API 키를 봉인한 줄이고 갱신 · 철회가 없다. 봉인한 글은
-     * `{ token }` 하나다(`TokenKey`). `agent` 는 배포의 에이전트 계정(2026-11-06)이고, 봉인한 글은 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다
+     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `agent` 는 2026-11-18 에 걷은 배포의 에이전트 계정(2026-11-06)의 옛 줄이고 새 코드는 읽지 않는다.
+     * 사람이 붙여 넣은 API 키를 봉인하던 `token` 줄은 2026-11-18 에 지웠다(Postgres 는 마이그레이션, 파일 DB 는 열 때 `withoutRetiredKeys`)
      */
-    readonly kind?: "oauth" | "token" | "agent";
+    readonly kind?: "oauth" | "agent";
     /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
     readonly holder: CredentialHolder;
     /** `pending` 은 아직 한 번도 연결하지 않고 흐름만 시작한 상태다 */
@@ -116,9 +103,7 @@ export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 export interface ConnectionView
 {
     readonly state: ConnectionState;
-    /** 키를 넣어 연결했으면 `api_key` 다. OAuth 로 연결했으면 칸이 없다 */
-    readonly method?: "api_key";
-    readonly reason?: ReconnectReason;
+    readonly reason?: ConnectionReason;
     readonly scope?: string;
     readonly expiresAt?: string;
     /** 연결됨이지만 모자란 범위. 있으면 화면이 「권한 더 받기」를 세운다 */
@@ -126,6 +111,13 @@ export interface ConnectionView
     /** 연결됨이지만 범위가 모자라 막힌 도구의 이름 */
     readonly blockedTools?: ReadonlyArray<string>;
 }
+
+/**
+ * 2026-11-18 전에 사람이 붙여 넣은 API 키를 봉인한 줄(종류 `token`)을 뺀 금고. 파일 DB 가 열 때 지난 줄을 걷는다(Postgres 는
+ * `20261118010000_retire_key_credentials.sql`). 연결은 로그인 하나라(2026-11-18) 그 줄을 쓰는 길도 짓는 길도 없다.
+ */
+export const withoutRetiredKeys = <R extends { readonly kind?: string }>(rows: Readonly<Record<string, R>>): Record<string, R> =>
+    Object.fromEntries(Object.entries(rows).filter(([, row]) => row.kind !== "token"));
 
 /** 모자람의 칸. 연결 상태는 바꾸지 않는다 */
 const shortfallOf = (credential: Pick<AppCredential, "missingScope" | "blockedTools">): Pick<ConnectionView, "missingScope" | "blockedTools"> => ({
@@ -156,11 +148,6 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
     if (credential.status === "needs-reconnect")
     {
         return { state: "needs-reconnect", ...(credential.reason === undefined ? {} : { reason: credential.reason }), ...scope };
-    }
-
-    if (credential.kind === "token")
-    {
-        return { state: "connected", method: "api_key" };
     }
 
     if (credential.kind === "agent")
@@ -246,19 +233,3 @@ export const sealContext = (tenantId: string, appId: string, purpose: "tokens" |
 /** 금고의 자원이 지금 서버 주소에 쓸 수 있는가. 주소를 읽지 못하면 쓰지 않는다 */
 export const credentialFits = (credential: Pick<AppCredential, "resource">, serverUrl: string): boolean =>
     credential.resource !== undefined && canonicalResource(serverUrl) !== undefined && resourceCovers(credential.resource, serverUrl);
-
-/**
- * 호출하는 사람이 이 연결을 다루는가. 에이전트 계정의 연결은 에이전트를 등록할 수 있는 사람(`canRegister`)이, 사람의 연결은 그 사람이,
- * 조직 · 배포의 연결은 누구나 다룬다.
- *
- * `holderPerson` 은 연결을 가진 사람(사람의 연결이 아니면 `undefined`), `caller` 는 호출하는 사람의 번호(사람이 아니면 `undefined`)다.
- */
-export const ownsConnection = (connection: { readonly agent: boolean; readonly holderPerson: string | undefined }, caller: string | undefined, canRegister: boolean): boolean =>
-{
-    if (connection.agent)
-    {
-        return caller !== undefined && canRegister;
-    }
-
-    return connection.holderPerson === undefined || (caller !== undefined && caller === connection.holderPerson);
-};

@@ -57,7 +57,10 @@ export const receiveAppEvent = async (
             break;
     }
 
-    const app = await getApp(appId, config);
+    // ⚠ 앱은 사람마다 추가한다(2026-11-18). 구독은 사람이 배포에 건 것이라, 그 조직에서 그 앱을 추가한 사람이 남아 있을 때만 받는다. 실행한 턴이 무엇을 싣는지는
+    //   그 턴의 실행 주체가 정한다(`turn-real.ts`)
+    const installer = (await config.store.listAppInstallers(config.tenantId, appId))[0]?.userId;
+    const app = installer === undefined ? undefined : await getApp(appId, { ...config, runner: { kind: "person", userId: installer } });
     const deployment = await config.store.getInstance(config.tenantId, subscription.deploymentId);
 
     if (app === undefined || !hasPermission(await withGrants(app, config), "agent.wake") || deployment === undefined)

@@ -1,10 +1,11 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import JSZip from "jszip";
 
 import { appWidgets, idle, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 동의 화면에서 권한을 선택해 설치하고, 배포가 연 세션의 앱 화면이 키로 배포의
+ * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 플러그인(zip)으로 올려(2026-11-18, 매니페스트를 붙여 넣던 창은 걷었다) 동의 화면에서 권한을 선택해 설치하고, 배포가 연 세션의 앱 화면이 키로 배포의
  * 메모리 · 프로젝트 드라이브 · 받은편지함을 호출하며, 거둔 권한은 해요체 거절로 돌아오고, 개발자 기록은 가명이다.
  *
  * ⚠ 앱 번호는 `sample-todo` 다. 배포가 실행되는 앱의 테이프(`recordings/app-cards`)의 도구와 화면이 그 번호로 서기 때문이다. 배포의 세션은 붙인 앱만 실으므로 그 배포에 앱을 붙인다. 앱 e2e
@@ -22,6 +23,17 @@ const MANIFEST = {
     permissions: ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule"],
 };
 
+/** 본보기 앱을 담은 플러그인 ZIP(Agent Plugins 포터블 형식). 웹훅은 업로드한 플러그인에 없어 싣지 않는다 */
+const pluginZip = async (): Promise<Buffer> =>
+{
+    const zip = new JSZip();
+
+    zip.file("plugin.json", JSON.stringify({ name: MANIFEST.id, version: "1.0.0", extensions: { "os-playground": { displayName: MANIFEST.name, permissions: MANIFEST.permissions } } }));
+    zip.file("mcp.json", JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url: MANIFEST.server.url } } }));
+
+    return zip.generateAsync({ type: "nodebuffer" });
+};
+
 const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소유자만 고쳐요. 앱은 읽기만 할 수 있어요.";
 const MEMORY_DENIED = "이 앱에는 「메모리 쓰기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 const SCHEDULE_DENIED = "이 앱에는 「재실행」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
@@ -31,7 +43,14 @@ const board = (page: Page): Locator => appWidgets(page).and(page.locator('[data-
 /** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
-const installedRow = (page: Page): Locator => page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
+/** 허용한 권한은 앱 상세의 권한 탭 › 「권한 관리」 창에서 본다(줄에는 배지 · 권한 메뉴가 서지 않는다). 창을 열고 그 창을 돌려준다 */
+const openGrants = async (page: Page): Promise<Locator> =>
+{
+    await page.goto("/apps/sample-todo/permissions");
+    await page.getByRole("button", { name: "권한 관리" }).click();
+
+    return page.getByRole("dialog");
+};
 
 test.describe("앱에게 더 주기", () =>
 {
@@ -40,11 +59,13 @@ test.describe("앱에게 더 주기", () =>
         const stamp = Date.now();
         const deploymentName = `카드 정리 비서 ${stamp}`;
 
-        // 1. 매니페스트를 읽으면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 설치한다
-        await page.goto("/apps");
-        await page.getByRole("button", { name: "앱 설치" }).first().click();
-        await page.getByRole("textbox", { name: "매니페스트" }).fill(JSON.stringify(MANIFEST));
-        await page.getByRole("button", { name: "다음" }).click();
+        // 1. 「추가 ▾」 › 「플러그인 업로드」로 ZIP 을 올리면 청한 권한마다 켜진 단추가 서고, 끈 권한은 허용하지 않고 추가한다
+        await page.goto("/apps/mine");
+        await page.getByRole("button", { name: "추가" }).click();
+        await expect(page.getByRole("menuitem")).toHaveText(["플러그인 업로드", "커스텀 커넥터 추가"]);
+        await page.getByRole("menuitem", { name: "플러그인 업로드" }).click();
+        await page.getByLabel("ZIP 파일").setInputFiles({ name: "sample-todo.zip", mimeType: "application/zip", buffer: await pluginZip() });
+        await page.getByRole("button", { name: "업로드" }).click();
 
         const dialog = page.getByRole("dialog");
         const consent = dialog.getByRole("list", { name: "권한" });
@@ -61,10 +82,15 @@ test.describe("앱에게 더 주기", () =>
         await consent.getByRole("switch", { name: "재실행" }).click();
         await expect(consent.getByRole("switch", { name: "재실행" })).not.toBeChecked();
         await page.screenshot({ path: test.info().outputPath("consent.png") });
-        await dialog.getByRole("button", { name: "설치하기" }).click();
+        await dialog.getByRole("button", { name: "추가", exact: true }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(installedRow(page).getByText("메모리 쓰기", { exact: true })).toBeVisible();
-        await expect(installedRow(page).getByText("재실행", { exact: true })).toHaveCount(0);
+
+        const grants = await openGrants(page);
+
+        await expect(grants.getByRole("switch", { name: "메모리 쓰기" })).toBeChecked();
+        await expect(grants.getByRole("switch", { name: "재실행" })).not.toBeChecked();
+        await page.keyboard.press("Escape");
+        await expect(grants).toHaveCount(0);
 
         // 2. 배포 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 메시지로 지금 실행한다
         const agent = (await (await request.post("/api/agents", {
@@ -107,7 +133,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(view.getByRole("status")).toHaveText("사람들에게 알렸어요.");
 
         // 6. 설치할 때 끈 권한은 해요체 거절로 돌아온다
-        await view.getByRole("button", { name: "내일 재실행" }).click();
+        await view.getByRole("button", { name: "내일 다시 깨우기" }).click();
         await expect(view.getByRole("status")).toHaveText(SCHEDULE_DENIED);
 
         await page.goto("/inbox");
@@ -121,11 +147,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(notice).toHaveAttribute("data-unread", "false");
 
         // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 키로 호출한 다음 요청부터 거절된다
-        await page.goto("/apps");
-        await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
-        await page.getByRole("menuitem", { name: "권한" }).click();
-
-        const manage = page.getByRole("dialog");
+        const manage = await openGrants(page);
 
         await expect(manage.getByRole("heading", { name: "할 일 카드 권한" })).toBeVisible();
         await expect(manage.getByRole("switch", { name: "재실행" })).not.toBeChecked();
@@ -134,7 +156,8 @@ test.describe("앱에게 더 주기", () =>
         await manage.getByRole("switch", { name: "메모리 쓰기" }).click();
         await manage.getByRole("button", { name: "저장하기" }).click();
         await expect(manage).toHaveCount(0);
-        await expect(installedRow(page).getByText("메모리 쓰기", { exact: true })).toHaveCount(0);
+        await expect((await openGrants(page)).getByRole("switch", { name: "메모리 쓰기" })).not.toBeChecked();
+        await page.keyboard.press("Escape");
 
         await page.goto(`/sessions/${started.id}`);
         await idle(page);

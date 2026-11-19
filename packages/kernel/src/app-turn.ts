@@ -16,6 +16,7 @@ import { isImageType } from "./attachments";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
 import { loggedAs } from "./failure";
+import { myInstallations } from "./installations";
 
 /**
  * 실물 턴 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 프레임을 가진 채 답하면 `app.widget` 을 낸다.
@@ -348,7 +349,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         }
     };
     const descriptions = new Map<string, Promise<string | undefined>>();
-    const installations = await config.store.listAppInstallations(config.tenantId);
+    const installations = await myInstallations(config);
     const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] =>
         [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, config.tenantId, token) }, alwaysLoad: alwaysLoadOf(app.id, loading) }]));
     const note = connectionNote(installations, new Set(Object.keys(servers)));

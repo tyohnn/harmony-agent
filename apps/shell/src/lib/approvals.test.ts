@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { approvalSide } from "./approvals";
+import { approvalNote, approvalSide } from "./approvals";
 
 describe("승인 카드를 누가 누르나(12b)", () =>
 {
@@ -16,5 +16,13 @@ describe("승인 카드를 누가 누르나(12b)", () =>
     {
         expect(approvalSide(undefined, "u-seojun")).toBe("answer");
         expect(approvalSide(minji, undefined)).toBe("unknown");
+    });
+
+    it("다른 사람이 만든 프로젝트의 대화는 누가 시작했든 단추 없이 「보기만 할 수 있어요.」가 선다", () =>
+    {
+        expect(approvalSide(minji, "u-minji", true)).toBe("view");
+        expect(approvalSide(undefined, "u-seojun", true)).toBe("view");
+        expect(approvalNote("view", minji, "승인")).toBe("보기만 할 수 있어요.");
+        expect(approvalNote("answer", undefined, "승인")).toBeUndefined();
     });
 });

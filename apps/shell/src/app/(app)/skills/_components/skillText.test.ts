@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanPath, DEFAULT_DESCRIPTION, descriptionOf, nextFilePath, pathProblem, skillTemplate, splitSkillText, toolUse, versionOption, withDescription, withName } from "./skillText";
+import { cleanPath, DEFAULT_DESCRIPTION, descriptionOf, nextFilePath, pathProblem, skillTemplate, splitSkillText, toolUse, withDescription, withName } from "./skillText";
 
 describe("스킬 글 규칙", () =>
 {
@@ -67,13 +67,5 @@ describe("스킬 글 규칙", () =>
     {
         expect(toolUse([{ path: "SKILL.md" }, { path: "ref/a.md" }])).toEqual({ scripts: false, label: "지시만 있어요" });
         expect(toolUse([{ path: "SKILL.md" }, { path: "scripts/run.sh" }])).toEqual({ scripts: true, label: "파일 1개가 있어요" });
-    });
-
-    it("버전 선택의 한 줄은 지금 · 제안 · 거절을 달아 준다", () =>
-    {
-        expect(versionOption({ version: 3, status: "approved" }, 3)).toBe("v3 · 지금");
-        expect(versionOption({ version: 4, status: "proposed" }, 3)).toBe("v4 · 제안");
-        expect(versionOption({ version: 2, status: "rejected" }, 3)).toBe("v2 · 거절");
-        expect(versionOption({ version: 1, status: "approved" }, 3)).toBe("v1");
     });
 });

@@ -61,7 +61,8 @@ export const consoleAnalytics = async (appId: string, config: KernelConfig, now:
     const tenants = await config.store.listTenants();
     const orgs = await Promise.all(tenants.map(async (tenant): Promise<ReadonlyArray<OrgUsage>> =>
     {
-        const installation = await config.store.getAppInstallation(tenant.id, listing.slug);
+        // ⚠ 앱은 사람마다 추가한다(2026-11-18). 그 목록으로 추가한 사람이 있으면 그 조직은 설치한 조직이고, 가장 먼저 추가한 줄을 본다
+        const installation = (await config.store.listAppInstallers(tenant.id, listing.slug)).find((row) => row.source?.kind === "listing" && row.source.listingId === listing.id);
 
         if (installation?.source?.kind !== "listing" || installation.source.listingId !== listing.id)
         {
