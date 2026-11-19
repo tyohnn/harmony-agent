@@ -90,7 +90,7 @@ describe("자리의 브라우저(13b)", () =>
         const fake = fakeSandboxes();
         const host = sandboxBrowserHost(optionsWith(fake));
 
-        // 실물(2026-11-08): 사이드 패널이 거의 동시에 두 번 열어 dnf 두 벌이 같은 캐시를 삭제하며 하나가 1 로 끝났다
+        // 실물(2026-11-08, 그때는 Amazon Linux): 사이드 패널이 거의 동시에 두 번 열어 dnf 두 벌이 같은 캐시를 삭제하며 하나가 1 로 끝났다
         const opened = await Promise.all([host.open(seat, { viewer, now: 1_000 }), host.open(seat, { viewer: { ...viewer, hash: "b".repeat(64) }, now: 1_000 })]);
 
         expect(opened).toEqual([{ kind: "ready", url: "wss://gate-abc.vercel.run" }, { kind: "ready", url: "wss://gate-abc.vercel.run" }]);

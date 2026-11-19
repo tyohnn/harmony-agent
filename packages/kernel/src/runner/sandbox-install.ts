@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 import type { Seed } from "../workspace";
-import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_USER, SANDBOX_PATHS, SANDBOX_ROOT, utf8, type RunnerBundle, type SandboxMachine } from "./sandbox-port";
+import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_DEFAULT_USER, SANDBOX_PATHS, SANDBOX_ROOT, utf8, type RunnerBundle, type SandboxMachine } from "./sandbox-port";
 
 /**
  * 자리의 샌드박스에 무엇을 까는 일(C-6). 에이전트 사용자와 그 자리 · 실행기 묶음과 SDK · 작업 폴더를 맞추고, 까는 동안만 정책을 넓힌다.
@@ -25,6 +25,8 @@ const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy => wit
  * ⚠ `seat` 는 에이전트 사용자의 것이고 무리는 기본 사용자다(setgid). 서버(기본 사용자)가 파일 API 로 작업 폴더를 펼치고 `.git/HEAD` 를 읽을 수 있게 한다.
  * ⚠ 이미지에는 `SANDBOX_ROOT` 가 없다. root 가 `seat` 을 세우며 부모까지 만들면 그 부모가 root 의 것이 되어 기본 사용자가 실행기를 깔지 못하므로,
  *    먼저 기본 사용자의 것으로 세운다. 에이전트 사용자는 지나가기만 한다(755).
+ * ⚠ 기본 사용자의 HOME(`/vercel`)은 711 로 좁힌다. 에이전트의 자리가 그 아래라 지나가야 하지만, 기본 사용자가 남긴 설정 · 캐시를 읽으면 안 된다.
+ * ⚠ 이미지를 태그 없이 받으므로(`SANDBOX_IMAGE`) 이미지가 바뀌어 에이전트 사용자가 sudo 를 얻으면 켜지 않는다(보안 리뷰 2026-11-19).
  * ⚠ 실행기 · SDK · 플러그인 · node 가운데 하나라도 에이전트 사용자의 것이면 켜지 않는다. 이미지가 바뀌어 uid 가 겹치면 에이전트가 그것을 고칠 수 있다.
  */
 export const ensureAgent = async (machine: SandboxMachine): Promise<void> =>
@@ -35,10 +37,12 @@ export const ensureAgent = async (machine: SandboxMachine): Promise<void> =>
         "set -e",
         `id -u ${name} >/dev/null 2>&1 || useradd --uid ${uid} --user-group --create-home --shell /bin/bash ${name}`,
         `chmod 700 ${SANDBOX_PATHS.home}`,
+        `chmod 711 ${SANDBOX_DEFAULT_HOME}`,
         `install -d -o ${SANDBOX_DEFAULT_USER} -g ${SANDBOX_DEFAULT_USER} -m 755 ${SANDBOX_ROOT}`,
         `install -d -o ${name} -g "$(id -gn ${SANDBOX_DEFAULT_USER})" -m 2770 ${SANDBOX_PATHS.seat}`,
         `owned="$(find ${SANDBOX_PATHS.runner} ${SANDBOX_PATHS.plugins} "$(dirname "$(dirname "$(readlink -f "$(command -v node)")")")" -uid ${uid} -print -quit 2>/dev/null || true)"`,
         `if [ -n "$owned" ]; then echo "에이전트 사용자의 것이라 믿을 수 없어요: $owned" >&2; exit 1; fi`,
+        `if su -s /bin/sh -c 'sudo -n true' ${name} >/dev/null 2>&1; then echo "에이전트 사용자가 sudo 를 쓸 수 있어요" >&2; exit 1; fi`,
     ].join("\n")], { sudo: true });
 };
 

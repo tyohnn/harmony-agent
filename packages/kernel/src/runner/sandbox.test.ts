@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
 import { STREAM_PORT } from "./browser-gate";
 import { BROWSER_EXECUTABLE, sandboxEnv, sandboxHost, sandboxName, sandboxSpec } from "./sandbox";
-import { SANDBOX_AGENT, SANDBOX_DEFAULT_USER, SANDBOX_PATHS, SANDBOX_ROOT, type RunnerBundle, type SandboxApi } from "./sandbox-port";
+import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_DEFAULT_USER, SANDBOX_PATHS, SANDBOX_ROOT, type RunnerBundle, type SandboxApi } from "./sandbox-port";
 import type { Seed } from "../workspace";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -111,6 +111,10 @@ describe("샌드박스 실행기 어댑터", () =>
         // ⚠ 이미지에는 `/vercel/sandbox` 가 없다. root 가 `seat` 을 세우며 부모를 만들면 기본 사용자가 실행기를 깔지 못하므로 먼저 기본 사용자의 것으로 세운다
         expect(script.indexOf(`install -d -o ${SANDBOX_DEFAULT_USER} -g ${SANDBOX_DEFAULT_USER} -m 755 ${SANDBOX_ROOT}`)).toBeGreaterThanOrEqual(0);
         expect(script.indexOf(`-m 755 ${SANDBOX_ROOT}`)).toBeLessThan(script.indexOf(`-m 2770 ${SANDBOX_PATHS.seat}`));
+        // ⚠ 기본 사용자의 HOME 은 에이전트가 지나가기만 한다. 기본 사용자가 남긴 설정 · 캐시를 읽지 못하게 한다
+        expect(script).toContain(`chmod 711 ${SANDBOX_DEFAULT_HOME}`);
+        // ⚠ 이미지를 태그 없이 받으므로, 이미지가 바뀌어 에이전트 사용자가 sudo 를 얻으면 켜지 않는다
+        expect(script).toMatch(new RegExp(`su -s /bin/sh -c 'sudo -n true' ${SANDBOX_AGENT.name}.*exit 1`, "s"));
         expect(script).toContain(`-uid ${SANDBOX_AGENT.uid}`);
         expect(script).not.toContain("sudoers");
     });

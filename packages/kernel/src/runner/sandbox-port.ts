@@ -12,7 +12,7 @@ export const SANDBOX_ROOT = "/vercel/sandbox";
  */
 export const SANDBOX_DEFAULT_USER = "ubuntu";
 
-/** 기본 사용자의 HOME. 서버가 기본 사용자로 실행하는 명령(설치 · 문지기)에 쓴다 */
+/** 기본 사용자의 HOME. 서버가 기본 사용자로 실행하는 명령(설치 · 문지기)에 쓴다. 실물에서 잰 값이다(`docs/findings.md` 「자리의 샌드박스를 Ubuntu 이미지로」) */
 export const SANDBOX_DEFAULT_HOME = "/vercel";
 
 /** 실행기 · SDK · 도구가 실행되는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
