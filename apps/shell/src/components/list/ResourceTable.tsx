@@ -18,7 +18,7 @@ import { Quickview, type QuickviewSpec } from "./Quickview";
 import { headerState, prune, toggleAll, toggleId } from "./selection";
 
 /**
- * 목록 표의 공통 프레임. 에이전트 · 배포된 에이전트 · 세션 · 환경 목록이 모두 이 프레임 위에 선다(Console 의 목록 무늬).
+ * 목록 표의 공통 프레임. 에이전트 · 고용한 에이전트 · 세션 · 환경 목록이 모두 이 프레임 위에 선다(Console 의 목록 무늬).
  *
  * - 번호 칸(고정폭 · 가운데 줄임 · 누르면 복사), 줄 끝의 늘 보이는 `···` 메뉴, 줄에 마우스를 업로드하면 나오는 「빠른 보기」.
  * - 줄 선택: 머리 칸과 줄 칸, 선택하면 아래 가운데에 일괄 작업 띠가 뜬다. 띠에는 `bulk` 를 켠 작업만 선다.

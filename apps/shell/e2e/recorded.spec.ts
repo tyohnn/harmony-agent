@@ -96,7 +96,7 @@ test.describe("실물 녹화", () =>
         await send(page, LINK_HAIKU);
         await approveUntilIdle(page);
 
-        // ⚠ 배포된 에이전트의 세션은 사라져도 되는 작업 폴더(`work/`)에서 고친다. 「바뀐 파일」 카드와 세션 정보의 결과물은 드라이브에 새 버전을 올릴 때만 서므로 여기서는 서지 않는다
+        // ⚠ 고용한 에이전트의 세션은 사라져도 되는 작업 폴더(`work/`)에서 고친다. 「바뀐 파일」 카드와 세션 정보의 결과물은 드라이브에 새 버전을 올릴 때만 서므로 여기서는 서지 않는다
         await expect(approvals(page)).toHaveCount(0);
 
         const haiku = await contextOf(page);

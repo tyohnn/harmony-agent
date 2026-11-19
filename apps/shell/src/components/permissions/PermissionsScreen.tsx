@@ -18,7 +18,7 @@ import type { MyRules } from "@/lib/permissionRulesApi";
  *
  * ⚠ 규칙은 사람의 것이지만 조직마다 따로 적힌다. 지금 조직에서 허락한 것만 선다.
  * ⚠ 거두면 그 사람이 그 자리에서 시작하는 다음 턴부터 다시 묻는다. 다시 허락할 수 있어 확인 창을 두지 않는다.
- * ⚠ 지금 볼 수 없는 자리(빠진 비공개 채널 · 보관한 배포된 에이전트)의 규칙은 이름 없이 한 묶음으로 서고 거둘 수 있다.
+ * ⚠ 지금 볼 수 없는 자리(빠진 비공개 채널 · 보관한 고용한 에이전트)의 규칙은 이름 없이 한 묶음으로 서고 거둘 수 있다.
  * ⚠ **값은 서버가 읽어 넘긴다**(`loadPermissionRules`). 거두기는 Server Action 이고, 먼저 줄을 걷은 뒤(`useOptimistic`) 서버가 다시 그린 값으로 맞춘다. 머리(`ScreenFrame`)는 페이지가 세운다.
  */
 function RuleItem({ row, onRevoke }: { readonly row: RuleRow; readonly onRevoke: (row: RuleRow) => void })

@@ -283,7 +283,7 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await page.getByRole("button", { name: "할 일 카드 자세히" }).click();
     await expect(page.getByRole("region", { name: "커넥터" })).toContainText("할 일 카드 보기");
     await page.getByRole("button", { name: "추가", exact: true }).click();
-    // 이벤트를 보내는 커넥터라 「배포 실행」의 동의 창을 거친다
+    // 이벤트를 보내는 커넥터라 「에이전트 실행」의 동의 창을 거친다
     await page.getByRole("dialog").getByRole("button", { name: "추가", exact: true }).click();
     await expect(page.getByText("추가됨", { exact: true })).toBeVisible();
 

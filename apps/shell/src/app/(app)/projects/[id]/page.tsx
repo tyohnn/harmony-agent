@@ -40,7 +40,7 @@ async function ProjectLoader({ params, searchParams }: { readonly params: Promis
 {
     const [{ id }, search] = await Promise.all([params, searchParams]);
     const query = paramsOf(search);
-    // ⚠ 구성원과 배포된 에이전트 목록은 「앱」 탭도 읽으므로 약속을 한 번만 세워 함께 쓴다
+    // ⚠ 구성원과 고용한 에이전트 목록은 「앱」 탭도 읽으므로 약속을 한 번만 세워 함께 쓴다
     const projectRead = loadProject(id);
     const choicesRead = deployments();
     const [view, project, tabs, choices] = await Promise.all([

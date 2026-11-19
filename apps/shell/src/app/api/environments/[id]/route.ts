@@ -7,10 +7,10 @@ import { environmentWritten } from "../../_lib/environments";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 환경 하나. 읽기(이 환경을 가리키는 배포된 에이전트와 함께) · 고치기 · 삭제.
+ * 환경 하나. 읽기(이 환경을 가리키는 고용한 에이전트와 함께) · 고치기 · 삭제.
  *
- * ⚠ 환경에는 버전이 없어서 고치면 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 배포된 에이전트 화면이 알린다.
- * ⚠ 보관한 환경은 고치지 못해 409 다. 가리키는 배포된 에이전트나 세션이 있는 환경과 기본 환경은 삭제하지 못해 409 다.
+ * ⚠ 환경에는 버전이 없어서 고치면 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 고용한 에이전트 화면이 알린다.
+ * ⚠ 보관한 환경은 고치지 못해 409 다. 가리키는 고용한 에이전트나 세션이 있는 환경과 기본 환경은 삭제하지 못해 409 다.
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -61,7 +61,7 @@ export const DELETE = asPerson(async (_request, { params }: Params, kernel): Pro
         case "deleted":
             return Response.json({ deleted: true });
         case "in_use":
-            return Response.json({ error: "이 환경을 쓰는 배포된 에이전트나 세션이 있어 삭제할 수 없어요. 보관은 할 수 있어요." }, { status: 409 });
+            return Response.json({ error: "이 환경을 쓰는 고용한 에이전트나 세션이 있어 삭제할 수 없어요. 보관은 할 수 있어요." }, { status: 409 });
         case "default":
             return Response.json({ error: "기본 환경은 삭제할 수 없어요." }, { status: 409 });
         case undefined:

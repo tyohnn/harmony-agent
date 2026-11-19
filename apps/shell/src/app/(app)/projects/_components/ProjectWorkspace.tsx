@@ -122,7 +122,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     readonly view: ChannelView;
     readonly header: ProjectHeader | undefined;
     readonly staffing: Staffing | undefined;
-    /** 「에이전트 추가」가 고를 조직의 배포된 에이전트. 서버가 읽어 넘긴다 */
+    /** 「에이전트 추가」가 고를 조직의 고용한 에이전트. 서버가 읽어 넘긴다 */
     readonly choices: ReadonlyArray<InstanceChoice>;
     /** 주소의 서버 탭(`?tab=`)이 읽은 값. 연 탭의 것만 있다 */
     readonly tabs: ProjectTabValues;

@@ -8,7 +8,7 @@ import { ChevronDown, CircleCheck, MessageCircleQuestion, MoreHorizontal, Octago
 import { Hint } from "@/components/form/InfoTip";
 
 /**
- * 도구 권한의 네 단추(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기)와 한 번에 바꾸는 메뉴. 배포된 에이전트의 「도구 권한」 탭이 도구마다 · 앱 통째로 쓴다(2026-11-18).
+ * 도구 권한의 네 단추(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기)와 한 번에 바꾸는 메뉴. 고용한 에이전트의 「도구 권한」 탭이 도구마다 · 앱 통째로 쓴다(2026-11-18).
  *
  * ⚠ `allowed` 밖의 값은 누를 수 없다. 조직의 상한이 넘지 못하게 한 값이다(도메인의 `choicesWithin`).
  */

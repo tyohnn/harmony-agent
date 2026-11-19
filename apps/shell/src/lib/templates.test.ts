@@ -131,7 +131,7 @@ describe("필요한 앱의 권한 이름", () =>
 {
     it("권한은 동의 화면과 같은 이름으로 서고, 9단계의 새 권한도 이름으로 서며, 모르는 이름은 그대로 둔다", () =>
     {
-        expect(["conversation.read", "memory.write", "drive.write", "notify", "schedule", "agent.wake"].map(permissionLabel)).toEqual(["대화 읽기", "메모리 쓰기", "드라이브 쓰기", "알림 보내기", "재실행", "배포 실행"]);
+        expect(["conversation.read", "memory.write", "drive.write", "notify", "schedule", "agent.wake"].map(permissionLabel)).toEqual(["대화 읽기", "메모리 쓰기", "드라이브 쓰기", "알림 보내기", "재실행", "에이전트 실행"]);
         expect(permissionLabel("everything")).toBe("everything");
     });
 });

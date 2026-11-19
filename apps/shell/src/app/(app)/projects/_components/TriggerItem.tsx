@@ -118,7 +118,7 @@ function WebhookAddress({ trigger, editable }: { readonly trigger: TriggerRow; r
     );
 }
 
-/** 말과 스케줄을 고치는 칸. 스케줄은 배포된 에이전트 만들기와 같은 선택기다 */
+/** 말과 스케줄을 고치는 칸. 스케줄은 고용한 에이전트 만들기와 같은 선택기다 */
 function TriggerEditor({ trigger, busy, onSave, onCancel }: {
     readonly trigger: TriggerRow;
     readonly busy: boolean;

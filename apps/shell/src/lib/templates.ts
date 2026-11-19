@@ -6,7 +6,7 @@ import { PERMISSION_COPY, PERMISSIONS } from "@os-playground/apps";
  * 보일 고칠 곳을 선택하고, 넣은 팀원의 소개 글을 짓는다.
  *
  * ⚠ 고칠 곳은 도메인이 `kind` 와 자리(`at`)로만 준다. 문구는 여기 `kind` 마다 하나이고, 칸 · 승인 자리의 이름은 템플릿에서 찾는다.
- * ⚠ 소개 글은 그 배포된 에이전트가 팀 채널에 쓰는 말이라 해요체 화면 글이다. 이름 뒤의 조사(이에요 · 예요)는 받침으로 선택한다.
+ * ⚠ 소개 글은 그 고용한 에이전트가 팀 채널에 쓰는 말이라 해요체 화면 글이다. 이름 뒤의 조사(이에요 · 예요)는 받침으로 선택한다.
  */
 export type TemplateTab = "config" | "members" | "schedules" | "space";
 

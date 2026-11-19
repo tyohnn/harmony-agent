@@ -109,7 +109,7 @@ export interface DeploymentDraft
     readonly environmentId?: string;
 }
 
-/* 배포된 에이전트의 상태 · 실행은 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */
+/* 고용한 에이전트의 상태 · 실행은 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */
 
 export const AgentSession = Schema.Struct({
     id: Schema.String,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readDeployBody } from "./deployBody";
 
-describe("에이전트 배포하기의 몸", () =>
+describe("에이전트 고용하기의 몸", () =>
 {
     it("이름 · 버전 · 초기 메시지 · 예산 · 환경을 읽는다", () =>
     {
@@ -15,8 +15,8 @@ describe("에이전트 배포하기의 몸", () =>
     it("이름이 없거나 비었거나 예산이 0 이하면 400 이다", () =>
     {
         expect([readDeployBody(null), readDeployBody({ name: "  " }), readDeployBody({ name: "카피", budgetUsd: 0 })]).toEqual([
-            { ok: false, error: "배포된 에이전트의 이름을 적어 주세요." },
-            { ok: false, error: "배포된 에이전트의 이름을 적어 주세요." },
+            { ok: false, error: "고용한 에이전트의 이름을 적어 주세요." },
+            { ok: false, error: "고용한 에이전트의 이름을 적어 주세요." },
             { ok: false, error: "예산은 0보다 커야 해요." },
         ]);
     });

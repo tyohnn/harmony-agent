@@ -6,10 +6,10 @@ import { agentVersions, getAgent, getAgentInstance } from "@os-playground/kernel
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 배포된 에이전트 하나(배포된 에이전트 상세 화면이 읽는다). 배포된 에이전트의 줄과, 그 배포된 에이전트가 가리키는 에이전트의 이름 · 지금 버전 · 만들어 둔 버전들.
+ * 고용한 에이전트 하나(고용한 에이전트 상세 화면이 읽는다). 고용한 에이전트의 줄과, 그 고용한 에이전트가 가리키는 에이전트의 이름 · 지금 버전 · 만들어 둔 버전들.
  *
- * ⚠ 볼 수 없는 배포된 에이전트(다른 조직의 것)는 404 다. 에이전트가 사라진 배포된 에이전트는 없다(고용할 때 에이전트가 서 있다).
- * ⚠ 하모니의 내부 줄(agent_instance)도 없는 배포된 에이전트와 같은 404 다(2026-11-19). 하모니는 배포된 에이전트로 보이지 않는다.
+ * ⚠ 볼 수 없는 고용한 에이전트(다른 조직의 것)는 404 다. 에이전트가 사라진 고용한 에이전트는 없다(고용할 때 에이전트가 서 있다).
+ * ⚠ 하모니의 내부 줄(agent_instance)도 없는 고용한 에이전트와 같은 404 다(2026-11-19). 하모니는 고용한 에이전트로 보이지 않는다.
  */
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -21,7 +21,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     if (deployment === undefined || agent === undefined || isManaged(agent.config))
     {
-        return Response.json({ error: "배포된 에이전트가 없어요." }, { status: 404 });
+        return Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 });
     }
 
     const versions = await agentVersions(agent.id, kernel);

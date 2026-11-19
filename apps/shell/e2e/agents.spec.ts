@@ -4,9 +4,9 @@ import { approveUntilIdle, README } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 에이전트 정의와 배포된 에이전트(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포된 에이전트를 잰다.
+ * 에이전트 정의와 고용한 에이전트(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 고용한 에이전트를 잰다.
  *
- * ⚠ 기억이 배포된 에이전트마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹화 재생은 파일을 쓰지 않는다.
+ * ⚠ 기억이 고용한 에이전트마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹화 재생은 파일을 쓰지 않는다.
  */
 const fromBlank = async (page: Page): Promise<string> =>
 {
@@ -43,7 +43,7 @@ test.describe("에이전트", () =>
         await page.getByRole("list", { name: "템플릿" }).getByRole("button", { name: /코드 리뷰어/ }).click();
 
         await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
-        await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "배포된 에이전트", "관찰 가능성"]);
+        await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "고용한 에이전트", "관찰 가능성"]);
         await expect(page.getByRole("switch", { name: "read 켜기" })).toHaveAttribute("aria-checked", "true");
         await expect(page.getByRole("switch", { name: "write 켜기" })).toHaveAttribute("aria-checked", "false");
     });
@@ -53,7 +53,7 @@ test.describe("에이전트", () =>
         expect((await request.post("/api/apps", { data: { id: "sample-todo", name: "할 일 카드", server: { url: `${SAMPLE_APP_URL}/mcp` }, permissions: ["conversation.read"] } })).ok()).toBe(true);
         await fromBlank(page);
 
-        // ⚠ 빈 에이전트는 웹 도구 둘까지 켠다(사람이 정했다, 2026-11-06). 권한 단추는 배포된 에이전트로 옮겼다(2026-11-18)
+        // ⚠ 빈 에이전트는 웹 도구 둘까지 켠다(사람이 정했다, 2026-11-06). 권한 단추는 고용한 에이전트로 옮겼다(2026-11-18)
         for (const tool of ["web_fetch", "web_search"])
         {
             await expect(page.getByRole("switch", { name: `${tool} 켜기` })).toHaveAttribute("aria-checked", "true");
@@ -106,7 +106,7 @@ test.describe("에이전트", () =>
         await expect(page.getByRole("switch", { name: "bash 켜기" })).toHaveAttribute("aria-checked", "true");
     });
 
-    test("같은 에이전트를 둘 배포하면 홈이 따로 서고, 「지금 실행」은 초기 메시지로 그 배포의 세션을 연다", async ({ page }) =>
+    test("같은 에이전트를 둘 고용하면 홈이 따로 서고, 「지금 실행」은 초기 메시지로 그 고용한 에이전트의 세션을 연다", async ({ page }) =>
     {
         const stamp = Date.now();
         const path = await fromBlank(page);
@@ -116,17 +116,17 @@ test.describe("에이전트", () =>
         for (const [name, message] of [[`하나 ${stamp}`, README], [`둘 ${stamp}`, ""]] as const)
         {
             await page.goto(`${path}/hire`);
-            await expect(page.getByRole("heading", { name: "에이전트 배포하기" })).toBeVisible();
+            await expect(page.getByRole("heading", { name: "에이전트 고용하기" })).toBeVisible();
             await expect(page.getByRole("combobox", { name: "에이전트", exact: true })).toHaveValue(`정리 ${stamp}`);
-            await page.getByRole("textbox", { name: "배포된 에이전트 이름" }).fill(name);
+            await page.getByRole("textbox", { name: "고용한 에이전트 이름" }).fill(name);
             await page.getByRole("textbox", { name: "초기 메시지" }).fill(message);
-            await page.getByRole("button", { name: "배포하기", exact: true }).click();
+            await page.getByRole("button", { name: "고용하기", exact: true }).click();
             await expect(page).toHaveURL(new RegExp(`${path}$`));
         }
 
-        await page.getByRole("tab", { name: "배포된 에이전트" }).click();
+        await page.getByRole("tab", { name: "고용한 에이전트" }).click();
 
-        const deployments = page.getByRole("list", { name: "배포된 에이전트" }).getByRole("listitem");
+        const deployments = page.getByRole("list", { name: "고용한 에이전트" }).getByRole("listitem");
 
         await expect(deployments).toHaveCount(2);
         expect(new Set(await deployments.locator(".font-mono").allTextContents()).size).toBe(2);
@@ -135,7 +135,7 @@ test.describe("에이전트", () =>
         await expect(page).toHaveURL(/\/agents\/hired\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("button", { name: "지금 실행" })).toBeDisabled();
         await page.goBack();
-        await page.getByRole("tab", { name: "배포된 에이전트" }).click();
+        await page.getByRole("tab", { name: "고용한 에이전트" }).click();
 
         await deployments.filter({ hasText: `하나 ${stamp}` }).getByRole("link", { name: `하나 ${stamp}` }).click();
         await page.getByRole("button", { name: "지금 실행" }).click();
@@ -145,7 +145,7 @@ test.describe("에이전트", () =>
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);
         await approveUntilIdle(page);
 
-        // ⚠ 상세 머리의 「세션 시작」(배포된 에이전트와의 DM)은 DM 과 함께 걷었다(2026-11-17). 세션은 프로젝트 안에서 연다
+        // ⚠ 상세 머리의 「세션 시작」(고용한 에이전트와의 DM)은 DM 과 함께 걷었다(2026-11-17). 세션은 프로젝트 안에서 연다
         await page.goto(path);
         await expect(page.getByRole("button", { name: "세션 시작" })).toHaveCount(0);
         await page.getByRole("tab", { name: "세션" }).click();

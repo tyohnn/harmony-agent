@@ -6,7 +6,7 @@ import { ToolPolicySchema } from "@os-playground/apps";
 import { AppLogoView } from "./store";
 
 /**
- * 앱 카드와 배포된 에이전트의 「도구 권한」 탭이 받는 값의 모양(2026-11-18). 서버의 첫 읽기와 Server Action 이 창구의 답을 이 모양으로 읽는다
+ * 앱 카드와 고용한 에이전트의 「도구 권한」 탭이 받는 값의 모양(2026-11-18). 서버의 첫 읽기와 Server Action 이 창구의 답을 이 모양으로 읽는다
  * (`GET /api/apps/catalog` · `GET` · `PUT /api/deployments/[id]/tool-permissions`).
  */
 export const AppCatalogRow = Schema.Struct({

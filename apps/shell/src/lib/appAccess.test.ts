@@ -16,7 +16,7 @@ describe("앱에게 더 준 것의 말", () =>
         expect(outcomeLabel(200, { tool: "schedule_reminder", outcome: "error" })).toBe("실패");
     });
 
-    it("알림을 보낸 이는 앱의 이름이거나 에이전트 배포의 이름이고, 삭제한 배포는 「에이전트」다", () =>
+    it("알림을 보낸 이는 앱의 이름이거나 고용한 에이전트의 이름이고, 삭제한 에이전트는 「에이전트」다", () =>
     {
         expect(noticeFrom({ type: "app_actor", appId: "sample-todo", appName: "할 일 카드" }, {})).toBe("할 일 카드");
         expect(noticeFrom({ type: "session_actor", sessionId: "s", instanceId: "d1" }, { d1: "팀장" })).toBe("팀장");

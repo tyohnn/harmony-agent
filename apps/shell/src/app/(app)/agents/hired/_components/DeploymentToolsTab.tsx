@@ -18,7 +18,7 @@ import { setDeploymentToolsAction } from "../../../_lib/deploymentActions";
 import { ChoiceButtons, ChoiceMenu } from "../../_components/ToolChoiceButtons";
 
 /**
- * 배포된 에이전트 상세 › 도구 권한(2026-11-18, `docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`).
+ * 고용한 에이전트 상세 › 도구 권한(2026-11-18, `docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`).
  * 기본 제공 도구 카드(도구마다 네 단추)와, 에이전트 정의에 적힌 설치한 앱마다 카드 하나(앱 통째 메뉴와 도구마다 네 단추)다.
  *
  * ⚠ **조직의 상한을 넘는 값은 누를 수 없다**(도메인의 `choicesWithin`). 조직이 막은 도구는 끄기만, 늘 묻기로 정한 도구는 늘 허용을 고르지 못한다.
@@ -54,7 +54,7 @@ export function DeploymentToolsTab({ deploymentId, view }: { readonly deployment
         <div className="flex flex-col gap-4 py-6">
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
                 사람이 시작하지 않은 대화(스케줄러 · 웹훅 · 앱 이벤트 · 다른 에이전트가 전한 말)는 물을 사람이 없어 늘 묻기도 허용해요.
-                {readOnly ? " 이 배포된 에이전트는 바꿀 수 없어요." : null}
+                {readOnly ? " 이 고용한 에이전트는 바꿀 수 없어요." : null}
             </p>
 
             <Card data-slot="builtin-tools" className="gap-0 py-0">

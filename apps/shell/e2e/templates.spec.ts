@@ -4,11 +4,11 @@ import { ME } from "./auth";
 import { openTeamDetails } from "./helpers";
 
 /**
- * 11b 의 완료 조건. 배포된 에이전트 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
+ * 11b 의 완료 조건. 고용한 에이전트 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
  * 폴더를 고쳐 v2 로 저장한 뒤, 버전을 선택하고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 선택해 넣으면 새 팀의 채널에
  * 팀원의 소개가 서고, 그 팀의 템플릿으로 프로젝트를 연다. 넣은 팀과 연 프로젝트의 목적은 칸을 채운 글이다(2026-11-06).
  *
- * ⚠ 팀과 배포된 에이전트는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 잰다.
+ * ⚠ 팀과 고용한 에이전트는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 잰다.
  * ⚠ 화면 사진은 `TEMPLATE_SHOTS` 를 주면 그 폴더에도 남긴다(구성 탭 · 계획 보기 · 소개가 선 팀 채널).
  */
 const SHOTS = process.env.TEMPLATE_SHOTS;
@@ -22,7 +22,7 @@ const json = async <T>(response: Promise<{ json: () => Promise<unknown>; ok: () 
     return await settled.json() as T;
 };
 
-/** 에이전트 정의 하나와 그 배포된 에이전트 하나를 세우고 배포된 에이전트의 번호를 돌려준다 */
+/** 에이전트 정의 하나와 그 고용한 에이전트 하나를 세우고 고용한 에이전트의 번호를 돌려준다 */
 const deploy = async (request: APIRequestContext, agent: string, description: string, deployment: Record<string, unknown>): Promise<string> =>
 {
     const created = await json<{ id: string }>(request.post("/api/agents", {
@@ -44,7 +44,7 @@ test.describe("팀 템플릿", () =>
         const writer = `작성자 ${stamp}`;
         const injected = `가나 콘텐츠 ${stamp}`;
 
-        // 배포된 에이전트 둘과 팀장이 있는 팀. 배포된 에이전트는 일정을 들지 않아(2026-11-18, 일정은 프로젝트의 트리거) 팀 일정은 템플릿에서 더한다
+        // 고용한 에이전트 둘과 팀장이 있는 팀. 고용한 에이전트는 일정을 들지 않아(2026-11-18, 일정은 프로젝트의 트리거) 팀 일정은 템플릿에서 더한다
         const plannerId = await deploy(page.request, `기획 에이전트 ${stamp}`, "이번 주 글감을 정한다", { name: planner });
         const writerId = await deploy(page.request, `작성 에이전트 ${stamp}`, "브리프대로 원고를 쓴다", {
             name: writer,
@@ -216,7 +216,7 @@ test.describe("팀 템플릿", () =>
             await page.screenshot({ path: `${SHOTS}/inject-review.png`, fullPage: true });
         }
 
-        // 넣으면 새 팀의 채널로 가고, 팀장부터 팀원의 소개가 그 배포된 에이전트의 메시지로 선다
+        // 넣으면 새 팀의 채널로 가고, 팀장부터 팀원의 소개가 그 고용한 에이전트의 메시지로 선다
         await page.getByRole("button", { name: "넣기", exact: true }).click();
         await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: injected })).toBeVisible();

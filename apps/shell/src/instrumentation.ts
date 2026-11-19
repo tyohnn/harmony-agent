@@ -1,5 +1,5 @@
 /**
- * 서버가 뜰 때 한 번 커널에 DB 를 넣고, 배포된 에이전트의 일정을 실행하기 시작한다.
+ * 서버가 뜰 때 한 번 커널에 DB 를 넣고, 고용한 에이전트의 일정을 실행하기 시작한다.
  *
  * ⚠ `DATABASE_URL` 이 있으면 Postgres(Supabase) DB 를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 DB 를 쓴다(`@os-playground/store` 의
  *    `chooseLedger`). 주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적은 오류로 멈춘다. 파일 DB 로 물러나지 않는다.

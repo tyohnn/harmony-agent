@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { deploymentNames, markedRead, type Notice } from "./inboxApi";
 
 /**
- * 받은편지함의 읽음 표시와 배포된 에이전트 이름표.
+ * 받은편지함의 읽음 표시와 고용한 에이전트 이름표.
  */
 const notice = (id: string, readAt?: string): Notice => ({
     id,
@@ -36,7 +36,7 @@ describe("받은편지함의 읽음 표시", () =>
         expect(markedRead(rows, "없는 것", "2026-11-12T01:00:00.000Z")).toEqual(rows);
     });
 
-    it("배포 번호로 이름을 찾는 표를 만든다", () =>
+    it("고용한 에이전트 번호로 이름을 찾는 표를 만든다", () =>
     {
         expect(deploymentNames([{ id: "d-1", name: "카피라이터" }, { id: "d-2", name: "검수" }])).toEqual({ "d-1": "카피라이터", "d-2": "검수" });
     });
