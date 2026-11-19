@@ -100,3 +100,43 @@ describe("앱 도구 호출의 화면 상태", () =>
         expect(view.appContext.map((context) => context.source ?? "context")).toEqual(["context", "state"]);
     });
 });
+
+describe("앱의 화면", () =>
+{
+    const addCall: SessionEvent = { kind: "tool.called", toolUseId: "t9", name: "mcp__sample-todo__add_card", input: { title: "우유 사기" } };
+    const board: SessionEvent = {
+        kind: "app.widget",
+        appId: "sample-todo",
+        toolUseId: "t9",
+        tool: "add_card",
+        resourceUri: "ui://sample-todo/board.html",
+        flavor: "mcp-app",
+        input: { title: "우유 사기" },
+        result: { structuredContent: { cards: [] } },
+    };
+    const boardCallOf = (events: ReadonlyArray<SessionEvent>) => fold(events).turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((found) => found.id === "t9");
+
+    it("앱의 화면 이벤트는 그 도구 호출에 화면을 붙이고 대화의 줄을 늘리지 않는다. 도구가 답하기 전에 와도 붙는다", () =>
+    {
+        const early = fold([started, said, addCall, board, { kind: "tool.returned", toolUseId: "t9", output: "만들었어요", isError: false }]);
+
+        expect(early.turns.map((turn) => turn.kind)).toEqual(["said", "calls"]);
+        expect(boardCallOf([started, said, addCall, board])?.widget).toMatchObject({ appId: "sample-todo", resourceUri: "ui://sample-todo/board.html", flavor: "mcp-app" });
+        expect(early.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : []))[0]).toMatchObject({ status: "succeeded", widget: { tool: "add_card" } });
+    });
+
+    it("화면이 저장한 상태는 그 화면에 붙고 마지막 것이 남으며, 화면이 없는 호출에는 붙지 않는다", () =>
+    {
+        expect(boardCallOf([started, said, addCall, board, { kind: "app.state", toolUseId: "t9", state: { done: ["c1"] } }, { kind: "app.state", toolUseId: "t9", state: { done: ["c1", "c2"] } }])?.widget?.state).toEqual({ done: ["c1", "c2"] });
+        expect(boardCallOf([started, said, addCall, { kind: "app.state", toolUseId: "t9", state: { done: [] } }])?.widget).toBeUndefined();
+    });
+
+    it("화면이 붙인 문맥은 화면마다 마지막 것만 남고, 빈 글이면 삭제하고, 사람이 다음 메시지를 보내면 비운다", () =>
+    {
+        const context = (text: string): SessionEvent => ({ kind: "app.context", appId: "sample-todo", toolUseId: "t9", text });
+
+        expect(fold([started, said, addCall, board, context("우유 사기를 선택했어요"), context("빵 사기를 선택했어요")]).appContext).toEqual([{ appId: "sample-todo", toolUseId: "t9", text: "빵 사기를 선택했어요" }]);
+        expect(fold([started, said, addCall, board, context("우유 사기를 선택했어요"), context("")]).appContext).toEqual([]);
+        expect(fold([started, said, addCall, board, context("우유 사기를 선택했어요"), { kind: "user.said", text: "다음은?" }]).appContext).toEqual([]);
+    });
+});
