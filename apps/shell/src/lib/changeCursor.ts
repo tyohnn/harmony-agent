@@ -15,6 +15,8 @@ export interface LogRead
     readonly events: ReadonlyArray<TenantEvent>;
     readonly head: number;
     readonly reset: boolean;
+    /** 읽기가 지나간 마지막 번호. 이 코드가 모르는 종류만 있는 쪽도 이 번호로 지나간다 */
+    readonly through: number;
 }
 
 export interface CursorStep
@@ -49,9 +51,9 @@ export const stepOf = (cursor: number, read: LogRead, topics: ReadonlySet<string
         return { cursor: read.head, rebuild: true, more: false };
     }
 
-    const last = read.events.at(-1)?.seq ?? cursor;
+    const through = Math.max(cursor, read.through);
 
-    return { cursor: Math.max(cursor, last), rebuild: read.events.some((event) => touches(event, topics)), more: read.events.length >= limit && last > cursor };
+    return { cursor: through, rebuild: read.events.some((event) => touches(event, topics)), more: through - cursor >= limit };
 };
 
 /** 흐름이 보내는 줄. `id:` 는 로그 번호라 브라우저가 다시 붙을 때 `Last-Event-ID` 로 싣는다. 값이 없으면 커서만 알린다(브라우저에는 사건이 서지 않는다) */

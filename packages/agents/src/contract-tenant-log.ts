@@ -72,8 +72,8 @@ export const tenantLogContract = (ready: () => Promise<TenantLogStore>, A: strin
         const read = await store.readTenantEvents(A, 2, 2);
 
         expect(read.events.map((each) => [each.seq, each.topics])).toEqual([[3, ["channel:team:c"]], [4, ["channel:team:d"]]]);
-        expect(read).toMatchObject({ head: 5, reset: false });
-        expect((await store.readTenantEvents(A, 5)).events).toEqual([]);
+        expect(read).toMatchObject({ head: 5, reset: false, through: 4 });
+        expect(await store.readTenantEvents(A, 5)).toEqual({ events: [], head: 5, reset: false, through: 5 });
         expect((await store.readTenantEvents(A, 4)).events.map((each) => each.seq)).toEqual([5]);
     });
 
@@ -89,7 +89,7 @@ export const tenantLogContract = (ready: () => Promise<TenantLogStore>, A: strin
         const readB = await store.readTenantEvents(B, 0);
 
         expect(inB.seq).toBe(1);
-        expect(readB).toEqual({ events: [{ seq: 1, kind: "message.posted", topics: ["channel:team:b1"], at: at(19) }], head: 1, reset: false });
+        expect(readB).toEqual({ events: [{ seq: 1, kind: "message.posted", topics: ["channel:team:b1"], at: at(19) }], head: 1, reset: false, through: 1 });
         expect((await store.readTenantEvents(A, 0)).events.map((each) => each.topics[0])).toEqual(["channel:team:a1", "channel:team:a2", "channel:team:a3"]);
         expect(await store.advanceLogCursor(CONSUMER, A, 0, 3)).toBe(true);
         expect(await store.readLogCursor(CONSUMER, B)).toBe(0);
@@ -107,9 +107,9 @@ export const tenantLogContract = (ready: () => Promise<TenantLogStore>, A: strin
         await store.appendTenantEvent(B, event("channel:team:other", at(19)));
 
         expect(await store.pruneTenantEvents(at(12))).toBe(2);
-        expect(await store.readTenantEvents(A, 0)).toEqual({ events: [], head: 3, reset: true });
+        expect(await store.readTenantEvents(A, 0)).toEqual({ events: [], head: 3, reset: true, through: 0 });
         expect(await store.readTenantEvents(A, 1)).toMatchObject({ head: 3, reset: true });
-        expect(await store.readTenantEvents(A, 2)).toEqual({ events: [{ seq: 3, kind: "message.posted", topics: ["channel:team:new"], at: at(19) }], head: 3, reset: false });
+        expect(await store.readTenantEvents(A, 2)).toEqual({ events: [{ seq: 3, kind: "message.posted", topics: ["channel:team:new"], at: at(19) }], head: 3, reset: false, through: 3 });
         expect(await store.readTenantEvents(B, 0)).toMatchObject({ head: 1, reset: false });
         expect(await store.readTenantEvents(A, 9)).toMatchObject({ events: [], head: 3, reset: true });
         expect((await store.appendTenantEvent(A, event("channel:team:after", at(19)))).seq).toBe(4);

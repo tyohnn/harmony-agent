@@ -28,7 +28,9 @@ export const memoryTenantLog = (state: LedgerState, save: () => void): TenantLog
         // ⚠ 번호는 빈틈이 없다. 커서 바로 뒤의 번호가 없으면 지운 것이고, 커서가 머리보다 앞서면 이 조직의 커서가 아니다
         const missing = after < log.head && events[0]?.seq !== after + 1;
 
-        return { events: missing || after > log.head ? [] : structuredClone(events), head: log.head, reset: missing || after > log.head };
+        const reset = missing || after > log.head;
+
+        return { events: reset ? [] : structuredClone(events), head: log.head, reset, through: reset ? after : events.at(-1)?.seq ?? after };
     },
     pruneTenantEvents: async (before) =>
     {

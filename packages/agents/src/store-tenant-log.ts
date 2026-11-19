@@ -16,6 +16,11 @@ export interface TenantLogRead
     readonly head: number;
     /** 커서 뒤의 이벤트 가운데 지운 것이 있거나 커서가 머리보다 앞서 있다. 받는 쪽은 처음부터 다시 맞추고 커서를 머리로 옮긴다 */
     readonly reset: boolean;
+    /**
+     * 이번 읽기가 지나간 마지막 번호(읽은 줄이 없으면 `after`). 받는 쪽은 이 번호로 커서를 옮긴다. 이 코드가 모르는 종류의 줄은 `events` 에서 빠지므로
+     * `events` 의 마지막 번호로 옮기면 모르는 종류만 있는 쪽에서 커서가 멈춘다
+     */
+    readonly through: number;
 }
 
 export interface TenantLogStore

@@ -25,7 +25,7 @@ interface EventRow
 
 const isKind = (kind: string): kind is TenantEventKind => TENANT_EVENT_KINDS.some((each) => each === kind);
 
-// ⚠ 이 코드가 모르는 종류(뒤에 더한 종류를 앞선 코드가 읽을 때)는 건너뛴다. 번호의 빈틈은 「다시 맞추기」의 판정에 쓰지 않으므로 틀리지 않는다
+// ⚠ 이 코드가 모르는 종류(뒤에 더한 종류를 앞선 코드가 읽을 때)는 건너뛴다. 번호의 빈틈은 「다시 맞추기」의 판정에 쓰지 않고, 받는 쪽은 `through` 로 커서를 옮겨 그 줄을 지나간다
 const toEvent = (row: EventRow): ReadonlyArray<TenantEvent> =>
     isKind(row.kind) ? [{ seq: Number(row.seq), at: iso(row.at), kind: row.kind, topics: row.topics }] : [];
 
@@ -55,7 +55,7 @@ export const postgresTenantLog = ({ rows }: Database): TenantLogStore => ({
     {
         if (!UUID.test(tenantId))
         {
-            return { events: [], head: 0, reset: after > 0 };
+            return { events: [], head: 0, reset: after > 0, through: after };
         }
 
         const [state] = await rows<{ head: string; next: boolean }>(
@@ -68,7 +68,7 @@ export const postgresTenantLog = ({ rows }: Database): TenantLogStore => ({
 
         if (reset)
         {
-            return { events: [], head, reset };
+            return { events: [], head, reset, through: after };
         }
 
         const events = await rows<EventRow>(
@@ -76,7 +76,9 @@ export const postgresTenantLog = ({ rows }: Database): TenantLogStore => ({
             [tenantId, after, Math.max(0, limit)],
         );
 
-        return { events: events.flatMap(toEvent), head: Math.max(head, ...events.map((row) => Number(row.seq))), reset: false };
+        const through = events.length === 0 ? after : Number(events[events.length - 1]?.seq ?? after);
+
+        return { events: events.flatMap(toEvent), head: Math.max(head, through), reset: false, through };
     },
     pruneTenantEvents: async (before) => (await rows<{ seq: string }>("delete from os.tenant_event where at < $1 returning seq", [before])).length,
     readLogCursor: async (consumer, tenantId) =>

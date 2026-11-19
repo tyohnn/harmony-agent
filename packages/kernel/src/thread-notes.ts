@@ -104,9 +104,8 @@ export const deliverThreadNotes = async (config: KernelConfig): Promise<Readonly
             }
         }
 
-        const last = read.events.at(-1)?.seq;
-
-        if (last === undefined || !(await config.store.advanceLogCursor(THREAD_NOTES_CONSUMER, config.tenantId, cursor, last)) || read.events.length < PAGE)
+        // ⚠ 이 코드가 모르는 종류의 줄은 `events` 에서 빠지므로 읽은 끝(`through`)으로 옮긴다
+        if (read.through <= cursor || !(await config.store.advanceLogCursor(THREAD_NOTES_CONSUMER, config.tenantId, cursor, read.through)) || read.through - cursor < PAGE)
         {
             return delivered;
         }
