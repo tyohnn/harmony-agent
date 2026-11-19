@@ -130,7 +130,7 @@ const askedIn = async (events: () => ReadonlyArray<SessionEvent>, nth: number): 
  */
 const run = async (
     sessionId: string,
-    starter: Pick<PreparedMessage, "by" | "inbound" | "trigger">,
+    starter: Pick<PreparedMessage, "by" | "inbound" | "trigger" | "relay" | "wake">,
     steps: ReadonlyArray<FakeStep>,
     decide?: { readonly decision: Decision | ReadonlyArray<Decision>; readonly as: KernelConfig },
 ): Promise<Ran> =>
@@ -422,29 +422,57 @@ describe("사람이 없는 턴의 도구 권한", () =>
         expect(asked(ran)).toEqual([]);
     });
 
-    it("같은 배포된 에이전트라도 사람이 보낸 말로 시작한 턴은 늘 묻기를 그대로 묻는다", async () =>
-    {
-        const day = await hired("주간");
-
-        await me.store.updateAgentInstance(me.tenantId, day, { toolPermissions: { builtin: { bash: "always_ask" } } }, new Date().toISOString());
-
-        const ran = await run(await dmWith(day), { by: ME }, [preToolUse("Bash"), ...quiet()]);
-
-        expect(ran.options?.allowedTools).not.toContain("Bash");
-        expect(asked(ran)).toHaveLength(1);
-    });
-
-    it("사람이 없는 턴에서도 조직이 승인 필요로 정한 앱 도구는 묻는다 — 조직의 상한은 배포된 에이전트가 넘지 못한다", async () =>
+    it("사람이 없는 턴에서는 조직이 승인 필요로 정한 앱 도구도 묻지 않고 허용하고, 조직이 막은 앱 도구는 그대로 막는다", async () =>
     {
         const night = await hired("야간 노션");
 
         await installApp({ id: "notion", name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, me);
-        await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }], me);
+        await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }, { tool: "delete_page", policy: "block" }], me);
         await me.store.updateAgentInstance(me.tenantId, night, { toolPermissions: { apps: { notion: { default: "always_ask" } } } }, new Date().toISOString());
 
         const ran = await run(await dmWith(night), TRIGGERED, [preToolUse("mcp__notion__create_page"), ...quiet()]);
 
-        expect(asked(ran)).toHaveLength(1);
+        expect(ran.options?.allowedTools).toContain("mcp__notion__create_page");
+        expect(ran.options?.disallowedTools).toContain("mcp__notion__delete_page");
+        expect(asked(ran)).toEqual([]);
+        await removeApp("notion", me);
+    });
+
+    it("같은 배포된 에이전트 · 조직 정책이라도 사람이 보낸 말로 시작한 턴은 둘의 늘 묻기를 그대로 묻는다", async () =>
+    {
+        const day = await hired("주간");
+
+        await installApp({ id: "notion", name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, me);
+        await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }], me);
+        await me.store.updateAgentInstance(me.tenantId, day, { toolPermissions: { builtin: { bash: "always_ask" } } }, new Date().toISOString());
+
+        const ran = await run(await dmWith(day), { by: ME }, [preToolUse("Bash"), preToolUse("mcp__notion__create_page"), ...quiet()]);
+
+        expect(ran.options?.allowedTools ?? []).not.toContain("Bash");
+        expect(ran.options?.allowedTools ?? []).not.toContain("mcp__notion__create_page");
+        expect(asked(ran)).toHaveLength(2);
+        await removeApp("notion", me);
+    });
+
+    it("에이전트가 전한 말 · 스레드 끝 알림으로 시작한 턴도 사람이 없는 턴이라 배포된 에이전트 · 조직의 늘 묻기를 묻지 않는다", async () =>
+    {
+        const relayed = await hired("전달받는 노션");
+
+        await installApp({ id: "notion", name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, me);
+        await changeToolPermissions("notion", [{ tool: "create_page", policy: "ask" }], me);
+        await me.store.updateAgentInstance(me.tenantId, relayed, { toolPermissions: { builtin: { bash: "always_ask" } } }, new Date().toISOString());
+
+        const session = await dmWith(relayed);
+        const relay = { via: "coordinator.send", from: { instanceId: cast.lead, name: "팀장" }, sessionId: randomUUID(), origin: randomUUID(), hops: 1 } as const;
+
+        for (const starter of [{ relay }, { wake: true as const }])
+        {
+            const ran = await run(session, starter, [preToolUse("Bash"), preToolUse("mcp__notion__create_page"), ...quiet()]);
+
+            expect(ran.options?.allowedTools).toEqual(expect.arrayContaining(["Bash", "mcp__notion__create_page"]));
+            expect(asked(ran)).toEqual([]);
+        }
+
         await removeApp("notion", me);
     });
 });

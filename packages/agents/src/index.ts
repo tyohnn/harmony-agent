@@ -11,8 +11,8 @@ export type { DefinitionParts, DroppedApp, PartsIssue, RulesIssue } from "./defi
 export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY } from "./harmony";
 export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, fromDescription, multiagentFlags, subagentIds, TOOL_CHOICES, toolEnabled, webFetchDomains, withAdvisorModel, withAgentToolset, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withToolEnabled } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
-export { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, decodeDeploymentToolPermissions, DeploymentToolPermissions, deploymentToolGates, TOOL_PERMISSION_LIMITS, ToolChoiceSchema, toolPermissionsIssue, type TurnPresence, withAppDefault, withAppToolChoice, withBuiltinChoice } from "./deployment-tools";
-export type { SdkToolGates, ToolPermissionsIssue } from "./deployment-tools";
+export { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, decodeDeploymentToolPermissions, DeploymentToolPermissions, deploymentToolGates, orgToolGates, TOOL_PERMISSION_LIMITS, ToolChoiceSchema, toolPermissionsIssue, type TurnPresence, withAppDefault, withAppToolChoice, withBuiltinChoice } from "./deployment-tools";
+export type { OrgToolGates, SdkToolGates, ToolPermissionsIssue } from "./deployment-tools";
 export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, ORG_MEMORY, validMemoryPath } from "./memory";
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";

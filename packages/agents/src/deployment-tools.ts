@@ -16,7 +16,7 @@ import { BUILTIN_TOOLS, toolEnabled, type ToolChoice } from "./toolsets";
  * ⚠ 기본 제공 도구는 에이전트 정의가 켠 것만 권한을 받는다. 에이전트 정의가 끈 도구는 배포된 에이전트가 늘 허용이어도 꺼진다.
  * ⚠ **사람이 없는 턴에서는 늘 묻기를 늘 허용으로 싣는다**(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 말한 사람이 없는 말(프로젝트의 트리거 ·
  *    에이전트가 전한 말 · 스레드 끝 알림 · 재실행)로 시작한 턴은 물을 사람이 없어 늘 묻기면 그 도구를 쓰지 못했다(`deploymentToolGates` 의 `presence`).
- *    끄기는 그대로 막고, 조직의 상한(늘 묻기)은 여기 섞지 않아 그대로 묻는다.
+ *    끄기는 그대로 막는다. 조직의 「승인 필요」도 사람이 없는 턴에서는 허용으로 싣되(2026-11-19) 여기 섞지 않고 `orgToolGates` 가 따로 옮긴다.
  */
 export const ToolChoiceSchema = Schema.Literals(["auto", "always_allow", "always_ask", "off"]);
 
@@ -222,3 +222,20 @@ export const deploymentToolGates = (
 
     return into;
 };
+
+/** 조직의 도구 권한 가운데 턴에 실을 두 목록. 묻지 않을 도구(`allowed`)와 「승인 필요」라 훅이 물을 도구(`ask`)다 */
+export interface OrgToolGates
+{
+    readonly allowed: ReadonlyArray<string>;
+    readonly ask: ReadonlyArray<string>;
+}
+
+/**
+ * 조직의 도구 권한을 그 턴의 처지로 옮긴다(2026-11-19, 사람의 결정). 사람이 없는 턴은 조직이 「승인 필요」로 정한 도구도 물을 사람이 없어 허용으로 싣는다.
+ * 지금은 사람이 없는 턴에서 멈추는 것보다 끝까지 도는 것이 낫다고 정했다.
+ *
+ * ⚠ 조직의 「막기」는 여기 오지 않는다. 커널이 `disallowedTools` 로 따로 싣고(`app-turn.ts`) 클로드 코드에서 막기가 이겨서 사람이 없는 턴에서도 그대로 막힌다.
+ *    배포된 에이전트의 끄기와 에이전트 정의가 끈 도구도 같다(`deploymentToolGates`). 「도구 권한」 탭이 고를 수 있는 값(`choicesWithin`)은 그대로다.
+ */
+export const orgToolGates = (org: OrgToolGates, presence: TurnPresence): OrgToolGates =>
+    (presence === "unattended" ? { allowed: [...org.allowed, ...org.ask.filter((name) => !org.allowed.includes(name))], ask: [] } : org);
