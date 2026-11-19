@@ -269,7 +269,7 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
     {
         expect(await sessionVisible(cast.dm, colleague)).toBe(false);
         expect(await sessionVisible(cast.dm, me)).toBe(true);
-        expect((await withSessionCredentials(cast.dm, colleague)).credentialHolder).toBe("org");
+        expect((await withSessionCredentials(cast.dm, colleague)).runner).toEqual({ kind: "nobody" });
         expect(await callWidgetTool("sample-todo", "add_card", {}, { sessionId: cast.dm }, colleague)).toEqual({ ok: false, reason: "forbidden" });
         expect(await widgetList("sample-todo", "tools", colleague, cast.dm)).toEqual({ ok: false, reason: "forbidden" });
     });

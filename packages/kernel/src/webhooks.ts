@@ -3,6 +3,7 @@ import type { SessionEvent } from "@os-playground/session";
 
 import { listApps } from "./apps";
 import type { KernelConfig } from "./config";
+import { withSessionRunner } from "./runner";
 import { guardedFetch } from "./egress";
 import { messagesUrl, sessionGrant } from "./grants";
 import { loggedAs } from "./failure";
@@ -52,9 +53,10 @@ export const notifyApps = async (config: KernelConfig, sessionId: string, event:
         return;
     }
 
-    deliver(webhooksFor(await listApps(config), event, { sessionId, firstStart, at: new Date().toISOString() }), config.tenantId, send);
+    // ⚠ 그 세션의 실행 주체가 추가한 앱에만 알린다(2026-11-18)
+    deliver(webhooksFor(await listApps(await withSessionRunner(sessionId, config)), event, { sessionId, firstStart, at: new Date().toISOString() }), config.tenantId, send);
 };
 
 /** 세션을 보관하거나 삭제했다 */
 export const notifyEnded = async (config: KernelConfig, sessionId: string, send: Send = guardedFetch): Promise<void> =>
-    deliver(endedWebhooks(await listApps(config), sessionId, new Date().toISOString()), config.tenantId, send);
+    deliver(endedWebhooks(await listApps(await withSessionRunner(sessionId, config)), sessionId, new Date().toISOString()), config.tenantId, send);

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf, channelVisibility, projectOwner, type Member, type Store, type WidgetShare } from "@os-playground/agents";
+import { audienceOf, channelVisibility, type Member, type Store, type WidgetShare } from "@os-playground/agents";
 import { canManageShare, shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
@@ -8,7 +8,7 @@ import { rosterOf, seatOf, visibleRecords } from "./access";
 import { appResource, getApp } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { loadSession } from "./registry";
-import { withSessionCredentials } from "./session-spec";
+import { sessionAppConfig } from "./session-spec";
 
 /**
  * 앱 화면의 공유(2026-11-10, 3a, `docs/decisions/2026-11-10-앱-화면의-공유는-공유한-때의-복사본이고-보기만-한다.md`).
@@ -17,12 +17,12 @@ import { withSessionCredentials } from "./session-spec";
  *    화면은 `missing` 이다. 쓰기 권한(채널의 구성원)은 묻지 않는다. 공유는 그 대화에 무언가를 남기지 않는다.
  * ⚠ **공유는 복사본이다.** 만들 때 화면의 프레임(HTML)을 앱 서버에서 한 번 읽고 도구 입력 · 결과 · 화면 상태와 함께 둔다. 공유를 볼 때는 DB 만 읽고 앱 서버를
  *    호출하지 않는다. 원래 세션이 이어지거나 삭제돼도, 앱을 삭제해도 공유한 모습 그대로다.
- * ⚠ **조직보다 좁은 자리(비공개 채널 · 주인이 있는 프로젝트 · 옛 DM)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
+ * ⚠ **조직보다 좁은 자리(DM · 비공개 채널)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
  *    화면의 내용을 보게 되기 때문이다.
  * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 만든 사람이 조직에서 빠지면 `missing` 이다.
  *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canManageShare`).
  */
-export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable" | "public-links-off";
+export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable" | "public-links-off" | "view-only";
 
 export type WidgetShareOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: WidgetShareFailure };
 
@@ -84,14 +84,7 @@ export const sourceOf = async (sessionId: string, config: KernelConfig): Promise
         case "person":
             return "person";
         case "channel":
-        {
-            const roster = await rosterOf(config);
-            const channel = audience.channel;
-            // ⚠ 주인이 있는 프로젝트는 그 사람만 보므로 공개로 적혀 있어도 좁은 자리다(2026-11-17)
-            const owned = channel.kind === "project" && projectOwner(roster.projects.find((project) => project.id === channel.projectId) ?? { invitees: [] }) !== undefined;
-
-            return channelVisibility(roster, channel) === "public" && !owned ? "public-channel" : "private-channel";
-        }
+            return channelVisibility(await rosterOf(config), audience.channel) === "public" ? "public-channel" : "private-channel";
     }
 };
 
@@ -103,6 +96,8 @@ const stateOf = (events: ReadonlyArray<SessionEvent>, toolUseId: string): unknow
  * 세션의 화면 하나를 조직에 공유한다. 같은 사람이 같은 화면을 다시 공유하면 번호는 그대로 두고 복사본을 지금 모습으로 바꾼다.
  *
  * ⚠ 프레임을 읽지 못하면(앱을 삭제했거나 앱 서버가 답하지 않으면) `unavailable` 이고 공유하지 않는다.
+ * ⚠ **프레임은 그 세션의 실행 주체만 읽는다**(`sessionAppConfig`, 보안 리뷰 2026-11-18). 읽는 부름에 실행 주체(프로젝트를 만든 사람 · DM 을 연 사람)의
+ *    연결이 실리므로, 보기만 하는 사람이 공유하면 `view-only` 이고 앱 서버를 부르지 않는다.
  */
 export const shareWidget = async (sessionId: string, toolUseId: string, input: { readonly confirm: boolean }, config: KernelConfig, now: Date = new Date()): Promise<WidgetShareOutcome<WidgetShareView>> =>
 {
@@ -122,7 +117,14 @@ export const shareWidget = async (sessionId: string, toolUseId: string, input: {
         return fail("needs-confirm");
     }
 
-    const [resource, app] = await Promise.all([appResource(widget.appId, widget.resourceUri, await withSessionCredentials(sessionId, config)), getApp(widget.appId, config)]);
+    const scoped = await sessionAppConfig(sessionId, config);
+
+    if (!scoped.ok)
+    {
+        return fail(scoped.reason === "view-only" ? "view-only" : "missing");
+    }
+
+    const [resource, app] = await Promise.all([appResource(widget.appId, widget.resourceUri, scoped.config), getApp(widget.appId, config)]);
 
     if (!resource.ok)
     {

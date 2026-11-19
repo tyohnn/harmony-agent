@@ -63,5 +63,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
             return Response.json({ error: "이 조직에 하모니가 없어 프로젝트를 열 수 없어요." }, { status: 409 });
         case "long_purpose":
             return Response.json({ error: `목적은 ${opened.limit}자까지 적을 수 있어요.` }, { status: 400 });
+        case "no_maker":
+            return Response.json({ error: "로그인한 사람만 프로젝트를 만들 수 있어요." }, { status: 403 });
     }
 });

@@ -15,7 +15,6 @@ import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { removeApp } from "./app-events";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
-import { saveAppKey } from "./connector-installs";
 import { savePublisherProfile } from "./connectors";
 import { createAgent, hire } from "./instances";
 import { archiveOrgSkill, createOrgSkill } from "./org-skills";
@@ -24,6 +23,7 @@ import { inlineHost, type RunnerHost } from "./runner/host";
 import type { TurnSpec } from "./runner/spec";
 import { addTeamMember, createTeam } from "./teams";
 import { fakeSdk, type FakeStep } from "./testing/fake-sdk";
+import { sealLogin } from "./testing/sealed-login";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { changeToolPermissions } from "./tool-permissions";
 import { channelToggles, setChannelToggle } from "./toggles";
@@ -128,8 +128,9 @@ const pluginSkillsOf = (ran: Ran): ReadonlyArray<string> =>
 
 const hired = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), me)).id, { name }, me))?.id ?? "";
 
+/** 나와 동료가 함께 추가한 앱. 앱은 사람마다 추가하고 턴은 실행 주체의 앱으로 돈다(2026-11-18) */
 const install = (id: string, name: string, url: string = CLOSED): Promise<unknown> =>
-    me.store.saveAppInstallation(me.tenantId, { manifest: { id, name, server: { url }, permissions: [] }, now: "2026-11-11T00:00:00.000Z" });
+    Promise.all([LOCAL_USER.id, COLLEAGUE_USER.id].map((userId) => me.store.saveAppInstallation(me.tenantId, userId, { manifest: { id, name, server: { url }, permissions: [] }, now: "2026-11-11T00:00:00.000Z" })));
 
 /** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 배포된 에이전트의 스레드 세션을 연다(턴은 실행하지 않는다) */
 const threadOf = async (teamId: string, instanceId: string): Promise<string> =>
@@ -217,14 +218,14 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         const channel = await channelOf(team, cast.clerk);
 
         await install("safe", "금고 둘", guardedUrl);
-        // 사람 한 명의 연결은 공개 채널의 연결로 세지 않는다
-        await me.store.saveAppCredential(me.tenantId, { appId: "safe", holder: personHolder(LOCAL_USER.id), kind: "token", status: "connected", sealed: "봉인한 글", resource: guardedUrl, now: "2026-11-11T00:00:00.000Z" });
+        // 남의 연결은 내 연결로 세지 않는다. 팀 채널의 턴은 말을 보낸 사람(나)이 실행 주체다(2026-11-18)
+        await sealLogin("safe", "남의-토큰", guardedUrl, me, personHolder(COLLEAGUE_USER.id));
 
         expect((await channelToggles(scopeOf(team), me))?.apps.find((row) => row.id === "safe")).toEqual({ kind: "app", id: "safe", name: "금고 둘", on: true, needsConnect: true });
         expect(serversOf(await run(channel, IN_CHANNEL))).not.toContain("safe");
 
-        // 조직 전체 연결이 서면 채널의 턴에도 실린다
-        expect((await saveAppKey("safe", "조직-키", me)).ok).toBe(true);
+        // 내 연결이 서면 채널의 턴에도 실린다
+        await sealLogin("safe", "내-토큰", guardedUrl, me);
         expect((await channelToggles(scopeOf(team), me))?.apps.find((row) => row.id === "safe")?.needsConnect).toBeUndefined();
         expect(serversOf(await run(channel, IN_CHANNEL))).toContain("safe");
 
@@ -240,17 +241,17 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         const skill = await createOrgSkill("old-notes", "---\nname: old-notes\ndescription: 지난 회의\n---\n본문", me);
         const skillId = skill.ok ? skill.value.skill.id : "";
 
-        expect(await setChannelToggle(scopeOf(team), { kind: "skill", id: "org:old-notes" }, false, me)).toBe("saved");
+        expect(await setChannelToggle(scopeOf(team), { kind: "skill", id: "old-notes:old-notes" }, false, me)).toBe("saved");
 
         await removeApp("gone", me);
         await archiveOrgSkill(skillId, me);
 
-        expect(await me.store.listTurnedOff(me.tenantId, toggleSeatKey(scopeOf(team)))).toEqual(expect.arrayContaining([{ kind: "app", id: "gone" }, { kind: "skill", id: "org:old-notes" }]));
+        expect(await me.store.listTurnedOff(me.tenantId, toggleSeatKey(scopeOf(team)))).toEqual(expect.arrayContaining([{ kind: "app", id: "gone" }, { kind: "skill", id: "old-notes:old-notes" }]));
 
         const after = await channelToggles(scopeOf(team), me);
 
         expect(after?.apps.map((row) => row.id)).not.toContain("gone");
-        expect(after?.skills.map((row) => row.id)).not.toContain("org:old-notes");
+        expect(after?.skills.map((row) => row.id)).not.toContain("old-notes:old-notes");
     });
 
     it("끈 스킬은 그 턴의 스킬에서 빠진다 — 정의에 스킬 필터가 없는 배포도", async () =>
@@ -261,7 +262,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         const other = await teamWith("교정부", editor);
         const channel = await channelOf(team, editor);
 
-        // 붙이지 않아도 조직의 독립 스킬은 모두 켜진 채로 실린다
+        // 붙이지 않아도 조직 앱의 스킬은 모두 켜진 채로 실린다
         await createOrgSkill("meeting-notes", SKILL("meeting-notes"), me);
         await createOrgSkill("korean-commit", SKILL("korean-commit"), me);
 
@@ -269,12 +270,12 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
 
         expect(first.spec?.skills).toBeUndefined();
         expect(pluginSkillsOf(first)).toEqual(expect.arrayContaining(["korean-commit", "meeting-notes"]));
-        expect((await channelToggles(scopeOf(team), me))?.skills.filter((row) => row.id.startsWith("org:") && row.name !== "old-notes").map((row) => [row.id, row.on])).toEqual([
-            ["org:korean-commit", true],
-            ["org:meeting-notes", true],
+        expect((await channelToggles(scopeOf(team), me))?.skills.filter((row) => ["korean-commit", "meeting-notes"].includes(row.name)).map((row) => [row.id, row.appId, row.on])).toEqual([
+            ["korean-commit:korean-commit", "korean-commit", true],
+            ["meeting-notes:meeting-notes", "meeting-notes", true],
         ]);
 
-        expect(await setChannelToggle(scopeOf(team), { kind: "skill", id: "org:korean-commit" }, false, me)).toBe("saved");
+        expect(await setChannelToggle(scopeOf(team), { kind: "skill", id: "korean-commit:korean-commit" }, false, me)).toBe("saved");
 
         const narrowed = await run(channel, IN_CHANNEL);
 
@@ -284,9 +285,34 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect(pluginSkillsOf(await run(await channelOf(other, editor), IN_CHANNEL))).toContain("korean-commit");
     });
 
+    it("조직 앱을 끄면 그 안의 스킬이 모두 빠지고 후보에서도 사라진다. 스킬 하나만 끄면 그 스킬만 빠진다", async () =>
+    {
+        const SKILL = (name: string): string => `---\nname: ${name}\ndescription: 브리핑을 짓는다\n---\n본문`;
+        const editor = await hired("브리핑");
+        const team = await teamWith("브리핑팀", editor);
+        const channel = await channelOf(team, editor);
+        const first = await createOrgSkill("brief-daily", SKILL("brief-daily"), me);
+        const appId = first.ok ? first.value.skill.appId : "";
+
+        await createOrgSkill("brief-weekly", SKILL("brief-weekly"), me, new Date(), appId);
+
+        expect((await channelToggles(scopeOf(team), me))?.apps.find((row) => row.id === appId)).toEqual({ kind: "app", id: appId, name: "brief-daily", on: true });
+
+        expect(await setChannelToggle(scopeOf(team), { kind: "skill", id: `${appId}:brief-weekly` }, false, me)).toBe("saved");
+        expect(pluginSkillsOf(await run(channel, IN_CHANNEL))).toEqual(expect.arrayContaining(["brief-daily"]));
+        expect(pluginSkillsOf(await run(channel, IN_CHANNEL))).not.toContain("brief-weekly");
+
+        expect(await setChannelToggle(scopeOf(team), { kind: "app", id: appId }, false, me)).toBe("saved");
+
+        const narrowed = await run(channel, IN_CHANNEL);
+
+        expect(pluginSkillsOf(narrowed)).not.toContain("brief-daily");
+        expect((await channelToggles(scopeOf(team), me))?.skills.filter((row) => row.appId === appId)).toEqual([]);
+    });
+
     it("없는 스킬 · 앱의 번호로 스킬을 끄려 하면 없는 것으로 답한다", async () =>
     {
-        expect(await setChannelToggle(scopeOf(cast.team), { kind: "skill", id: "org:없는-스킬" }, false, me)).toBe("missing");
+        expect(await setChannelToggle(scopeOf(cast.team), { kind: "skill", id: "없는-앱:없는-스킬" }, false, me)).toBe("missing");
         expect(await setChannelToggle(scopeOf(cast.team), { kind: "skill", id: "notion" }, false, me)).toBe("missing");
     });
 });

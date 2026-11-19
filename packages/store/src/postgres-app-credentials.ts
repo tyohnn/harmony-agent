@@ -21,7 +21,7 @@ interface CredentialRow
     tenant_id: string;
     app_id: string;
     holder: CredentialHolder;
-    kind: "oauth" | "token" | "agent";
+    kind: "oauth" | "agent";
     status: CredentialStatus;
     reason: ReconnectReason | null;
     issuer: string | null;

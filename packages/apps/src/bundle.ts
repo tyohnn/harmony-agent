@@ -4,7 +4,7 @@ import type { BundleLogo } from "./bundle-logo";
 import { categoriesOf } from "./category";
 import { readReviewPackage, type BundlePublication, type BundleReview, type ReviewPackageIssue } from "./bundle-review";
 import { serverUrlAllowed } from "./connector";
-import { PERMISSIONS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPermission, type WebhookEvent } from "./manifest";
+import { PERMISSIONS, RESERVED_APP_IDS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPermission, type WebhookEvent } from "./manifest";
 
 /**
  * 앱 패키지(7c-2). OpenAI 가 쓰는 Agent Plugins 포터블 형식의 폴더를 ZIP 하나로 받는다: `plugin.json` · `mcp.json` · `skills/<이름>/SKILL.md` ·
@@ -295,7 +295,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
 
     if (isRecord(plugin) && !validAppId(appId))
     {
-        issues.push({ kind: "invalid-field", path: "plugin.json", field: "name", reason: "영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." });
+        issues.push({ kind: "invalid-field", path: "plugin.json", field: "name", reason: RESERVED_APP_IDS.includes(appId) ? `「${appId}」은 앱 화면의 주소에 쓰는 이름이라 쓸 수 없어요. 다른 이름을 적어 주세요.` : "영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." });
     }
 
     if (isRecord(plugin) && !/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(version))

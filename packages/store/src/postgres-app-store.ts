@@ -255,10 +255,10 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
         }
     },
     listVersionInstallations: async (versionId) =>
-        (await rows<{ tenant_id: string; app_id: string }>(
-            "select tenant_id, app_id from os.app_installation where source ->> 'kind' = 'version' and source ->> 'versionId' = $1",
+        (await rows<{ tenant_id: string; user_id: string; app_id: string }>(
+            "select tenant_id, user_id, app_id from os.person_app where source ->> 'kind' = 'version' and source ->> 'versionId' = $1",
             [versionId],
-        )).map((row) => ({ tenantId: row.tenant_id, appId: row.app_id })),
+        )).map((row) => ({ tenantId: row.tenant_id, userId: row.user_id, appId: row.app_id })),
 
     saveSubmission: async (submission) =>
     {
@@ -363,7 +363,7 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     listListings: async () => (await rows<ListingRow>("select * from os.app_listing order by published_at, id::text collate \"C\"")).map(toListing),
     countListingInstalls: async (listingId) =>
     {
-        const [row] = await rows<{ count: string }>("select count(*) as count from os.app_installation where source ->> 'kind' = 'listing' and source ->> 'listingId' = $1", [listingId]);
+        const [row] = await rows<{ count: string }>("select count(*) as count from os.person_app where source ->> 'kind' = 'listing' and source ->> 'listingId' = $1", [listingId]);
 
         return Number(row?.count ?? "0");
     },

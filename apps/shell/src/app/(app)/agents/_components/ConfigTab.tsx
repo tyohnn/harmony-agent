@@ -32,6 +32,7 @@ import { ToolsSection } from "./ToolsSection";
  * ⚠ 지난 버전을 선택하면 읽기만 한다. 「이 버전으로 되돌리기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
  * ⚠ 보관한 에이전트는 지난 버전처럼 칸이 모두 꺼지고 저장 줄이 서지 않는다.
+ * ⚠ 다른 사람이 만든 프로젝트가 쓰는 에이전트(서버가 준 `editable` 이 거짓)도 칸이 꺼지고 그 까닭을 위에 세운다(보안 리뷰 2026-11-18).
  * ⚠ 바꾼 것이 있는 채로 다른 화면으로 가면 확인 창이 묻는다(`useUnsavedGuard`). 저장 결과는 상세 화면이 토스트로 알린다.
  * ⚠ 멀티에이전트 · 허용 도메인 · 모델의 속도는 에이전트 정의에 적지만 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다.
  * ⚠ 「원본」은 Managed Agents 의 요청 본문으로 펼친 JSON 이다(도메인의 `expandedBody`: 앱 → `mcp_servers` · `mcp_toolset` · `skills`). 고칠 수 있고, 맞는 글만 초안으로
@@ -66,7 +67,8 @@ export function ConfigTab({ detail, agents, apps, onSave }: {
     const shown = version === latest ? draft : (detail.versions.find((item) => item.version === version)?.config ?? draft);
     const archived = detail.agent.archived === true;
     const oldVersion = version !== latest;
-    const readOnly = oldVersion || archived;
+    const othersProject = detail.editable === false;
+    const readOnly = oldVersion || archived || othersProject;
     const dirty = JSON.stringify(draft) !== JSON.stringify(detail.agent.config);
     const guard = useUnsavedGuard(dirty && !readOnly);
     const createdAt = Object.fromEntries(detail.versions.map((item) => [item.version, item.createdAt]));
@@ -80,9 +82,12 @@ export function ConfigTab({ detail, agents, apps, onSave }: {
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
                         지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived || othersProject} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
                     </div>
                 )
+                : null}
+            {othersProject && !archived
+                ? <p role="status" className="rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">다른 사람이 만든 프로젝트가 쓰는 에이전트라 그 사람만 고칠 수 있어요.</p>
                 : null}
 
             {view === "raw"

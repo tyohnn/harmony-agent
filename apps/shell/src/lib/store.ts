@@ -32,7 +32,7 @@ export const ConnectorView = Schema.Struct({
     url: Schema.String,
     variables: Schema.optionalKey(Schema.Array(Variable)),
     owner: Schema.Struct({ kind: Schema.Literals(["platform", "publisher"]) }),
-    auth: Schema.Struct({ type: Schema.Literals(["none", "oauth", "api_key"]) }),
+    auth: Schema.Struct({ type: Schema.Literals(["none", "oauth"]) }),
     category: Schema.optionalKey(Schema.String),
     docsUrl: Schema.optionalKey(Schema.String),
     logo: Schema.optionalKey(Schema.String),
@@ -70,7 +70,7 @@ export const StoreConnectorRow = Schema.Struct({
     installed: Schema.Boolean,
     connections: Schema.Array(Schema.Struct({ appId: Schema.String, label: Schema.optionalKey(Schema.String) })),
     mine: Schema.Boolean,
-    methods: Schema.Array(Schema.Literals(["oauth", "api_key"])),
+    methods: Schema.Array(Schema.Literal("oauth")),
 });
 
 export type StoreConnectorRow = typeof StoreConnectorRow.Type;
@@ -95,9 +95,8 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
     }
 };
 
-/** 커넥터의 연결 방식을 한 줄로 */
-export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
-    methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키"; // ux-writing: 서비스가 사람에게 요구하는 이름 그대로다(API 키는 사람이 발급받아 넣는 값)
+/** 커넥터의 연결 방식을 한 줄로. 연결은 로그인 하나이거나 필요 없다(2026-11-18) */
+export const authLabel = (methods: ReadonlyArray<"oauth">): string => (methods.includes("oauth") ? "로그인" : "연결 없이 써요");
 
 /** 앱에 든 스킬 하나(패키지의 `skills/<이름>/SKILL.md`). 앱 개발자의 것이라 화면은 읽기 전용으로 보인다 */
 export const AppSkillView = Schema.Struct({ name: Schema.String, description: Schema.String });
@@ -133,9 +132,20 @@ export const StoreAppView = Schema.Struct({
     installs: Schema.Number,
     logo: Schema.optionalKey(AppLogoView),
     installed: Schema.optionalKey(Schema.Struct({ versionId: Schema.String, outdated: Schema.Boolean, addedPermissions: Schema.Array(Schema.String) })),
+    /** 서버의 인증(이은 커넥터의 마지막 스캔). `oauth` 일 때만 「추가」하자마자 로그인으로 간다(`storeConnectsOnAdd`) */
+    auth: Schema.Literals(["none", "oauth", "unknown"]),
 });
 
 export type StoreAppView = typeof StoreAppView.Type;
+
+/** 스토어 앱의 지금 버전의 파일(`GET /api/store/apps/[slug]/files`). DB 에는 스킬의 `SKILL.md` 글만 있어 경로는 `skills/<이름>/SKILL.md` 들이다 */
+export const ListingFiles = Schema.Struct({
+    versionId: Schema.String,
+    version: Schema.String,
+    files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
+});
+
+export type ListingFiles = typeof ListingFiles.Type;
 
 export const OpenTargetView = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("installed"), appId: Schema.String, name: Schema.String, prompt: Schema.String }),

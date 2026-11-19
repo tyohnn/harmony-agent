@@ -79,13 +79,13 @@ export const projectTriggers = async (projectId: string, config: KernelConfig): 
 export type TriggerChange =
     | { readonly kind: "saved"; readonly trigger: ProjectTrigger }
     | { readonly kind: "missing" }
-    | { readonly kind: "not-member" }
+    | { readonly kind: "view-only" }
     | { readonly kind: "invalid"; readonly issue: TriggerEditIssue }
     /** 앱 이벤트 줄을 켜려 했지만 앱이 구독을 받지 않았다. 줄은 꺼진 채다 */
     | { readonly kind: "unsubscribed"; readonly reason: TriggerSubscribeFailure };
 
-/** 그 프로젝트의 줄 하나. 호출한 쪽이 볼 수 없으면 `missing`, 고칠 수 없으면 `not-member` 다 */
-const editableTrigger = async (projectId: string, triggerId: string, config: KernelConfig): Promise<ProjectTrigger | "missing" | "not-member"> =>
+/** 그 프로젝트의 줄 하나. 호출한 쪽이 볼 수 없으면 `missing`, 고칠 수 없으면 `view-only` 다 */
+const editableTrigger = async (projectId: string, triggerId: string, config: KernelConfig): Promise<ProjectTrigger | "missing" | "view-only"> =>
 {
     const { visible, editable } = await access(projectId, config);
     const trigger = visible ? await config.store.getProjectTrigger(config.tenantId, triggerId) : undefined;
@@ -95,7 +95,7 @@ const editableTrigger = async (projectId: string, triggerId: string, config: Ker
         return "missing";
     }
 
-    return editable ? trigger : "not-member";
+    return editable ? trigger : "view-only";
 };
 
 /**
@@ -108,7 +108,7 @@ export const changeProjectTrigger = async (projectId: string, triggerId: string,
 {
     const trigger = await editableTrigger(projectId, triggerId, config);
 
-    if (trigger === "missing" || trigger === "not-member")
+    if (trigger === "missing" || trigger === "view-only")
     {
         return { kind: trigger };
     }
@@ -151,11 +151,11 @@ export const changeProjectTrigger = async (projectId: string, triggerId: string,
  *
  * ⚠ 비밀은 줄의 칸에 싣지 않는다. 사람이 「비밀 보기」를 누를 때만 이 함수로 읽는다.
  */
-export const projectTriggerSecret = async (projectId: string, triggerId: string, options: { readonly rotate: boolean }, config: KernelConfig): Promise<{ readonly secret: string } | "missing" | "not-member"> =>
+export const projectTriggerSecret = async (projectId: string, triggerId: string, options: { readonly rotate: boolean }, config: KernelConfig): Promise<{ readonly secret: string } | "missing" | "view-only"> =>
 {
     const trigger = await editableTrigger(projectId, triggerId, config);
 
-    if (trigger === "missing" || trigger === "not-member")
+    if (trigger === "missing" || trigger === "view-only")
     {
         return trigger;
     }

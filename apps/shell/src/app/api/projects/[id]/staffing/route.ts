@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { canCoordinate, sameActor, type Actor } from "@os-playground/agents";
+import { canControlProject, canCoordinate, sameActor, type Actor } from "@os-playground/agents";
 import { getProject, listTeams } from "@os-playground/kernel";
 
 import { actorNames, named } from "../../../_lib/people";
@@ -12,6 +12,7 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ 코디네이터로 선택할 수 있는 이는 함께하는 팀의 에이전트와 초대한 에이전트다(`@os-playground/agents` 의 `canCoordinate`). 사람은 선택하지
  *    못하고, 팀 밖의 에이전트를 맡기려면 먼저 초대한다.
+ * ⚠ 코디네이터를 바꿀 수 있는지(`editable`)는 프로젝트를 만든 사람인지다(2026-11-18, `canControlProject`). 창구(`PUT …/coordinator`)도 같은 규칙으로 막는다.
  */
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -35,5 +36,6 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
         invitees: project.invitees.map((invitee) => named(invitee, names)),
         members: members.map((actor) => named(actor, names)),
         candidates: members.filter((actor) => canCoordinate(project, teams, actor)).map((actor) => named(actor, names)),
+        editable: canControlProject(project, kernel.principal),
     });
 });

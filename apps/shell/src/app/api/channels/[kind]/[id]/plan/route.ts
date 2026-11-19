@@ -17,7 +17,7 @@ import { asPerson } from "../../../../_lib/kernel";
  * | PATCH | `{ id, title?, status? }` | 작업을 고친다 |
  * | DELETE | `{ id }` | 작업을 삭제한다 |
  *
- * ⚠ 없거나 볼 수 없는 채널 · 그 채널에 없는 작업은 404, 그 채널에 쓸 수 없는 사람은 403 · `reason: "not-member"`, 빈 제목 · 긴 제목은 400 이다.
+ * ⚠ 없거나 볼 수 없는 채널 · 그 채널에 없는 작업은 404, 그 채널에 쓸 수 없는 사람은 403 · `reason: "not-member"`(다른 사람이 만든 프로젝트의 채널이면 `reason: "view-only"`, 2026-11-18), 빈 제목 · 긴 제목은 400 이다.
  */
 type Params = { params: Promise<{ kind: string; id: string }> };
 
@@ -37,6 +37,8 @@ const answer = (changed: PlanChangeResult): Response =>
             return Response.json(MISSING, { status: 404 });
         case "not-member":
             return Response.json({ error: "채널의 멤버만 계획을 고칠 수 있어요.", reason: "not-member" }, { status: 403 });
+        case "view-only":
+            return Response.json({ error: "프로젝트를 만든 사람만 계획을 고칠 수 있어요.", reason: "view-only" }, { status: 403 });
         case "bad-title":
             return Response.json({ error: "작업은 200자 안의 글로 적어 주세요." }, { status: 400 });
         case "full":

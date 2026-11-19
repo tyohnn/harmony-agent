@@ -3,11 +3,12 @@ import { Option, Schema } from "effect";
 import { changeProjectTrigger, type TriggerSubscribeFailure } from "@os-playground/kernel";
 
 import { asPerson } from "../../../../_lib/kernel";
+import { viewOnlyResponse } from "../../../../_lib/viewOnly";
 
 /**
  * 프로젝트의 트리거 한 줄을 켜고 끄거나 말 · 스케줄을 고친다(2026-11-18). 준 칸만 바꾼다.
  *
- * ⚠ 없거나 볼 수 없는 줄은 404, 고칠 수 없는 사람은 403 · `reason: "not-member"`, 말을 비우거나 읽지 못하는 스케줄러면 400 이다.
+ * ⚠ 없거나 볼 수 없는 줄은 404, 고칠 수 없는 사람은 403 · `reason: "view-only"`(만든 사람만 다룬다), 말을 비우거나 읽지 못하는 스케줄러면 400 이다.
  * ⚠ 앱 이벤트 줄을 켜면 앱에 구독을 신청한다. 앱이 받지 않으면 줄은 꺼진 채이고, 앱 쪽 문제는 409, 닿지 않거나 거절하면 502 다(`reason` 에 이유).
  */
 type Params = { params: Promise<{ id: string; triggerId: string }> };
@@ -55,8 +56,8 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
             return Response.json(changed.trigger);
         case "missing":
             return Response.json({ error: "트리거가 없어요." }, { status: 404 });
-        case "not-member":
-            return Response.json({ error: "프로젝트의 멤버만 트리거를 고칠 수 있어요.", reason: "not-member" }, { status: 403 });
+        case "view-only":
+            return viewOnlyResponse("트리거를 고칠");
         case "invalid":
             return Response.json({ error: ISSUES[changed.issue] }, { status: 400 });
         case "unsubscribed":
