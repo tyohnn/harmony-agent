@@ -227,6 +227,7 @@ export const paths = {
     environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
     /** 배포된 에이전트의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
+    deploymentToolPermissionsApi: (id: string): string => `/api/deployments/${enc(id)}/tool-permissions`,
     /** 내가 추가한 앱의 목록 */
     appsApi: (): string => "/api/apps",
     /** 플러그인 업로드(`POST` multipart: `file` · `granted`, 2026-11-18) */
@@ -242,6 +243,7 @@ export const paths = {
     orgAppAddedApi: (id: string): string => `/api/org-apps/${enc(id)}/added`,
     /** 조직의 모든 설치한 앱의 도구 권한 정책 */
     toolPermissionsApi: (): string => "/api/tool-permissions",
+    appCatalogApi: (): string => "/api/apps/catalog",
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
     skillApi: (id: string): string => `/api/skills/${enc(id)}`,
     skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,

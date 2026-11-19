@@ -203,6 +203,21 @@ describe("파일 DB", () =>
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
     });
 
+    it("2026-11-18 전에 쓴 DB 의 에이전트 정의는 MCP 서버 · 스킬 · 도구 권한 칸을 버리고 읽힌다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "legacy-definition-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000af";
+        const config = { name: "옛", model: { id: "claude-opus-5-5" }, hooks: [], tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }, { type: "mcp_toolset", mcp_server_name: "linear" }], mcp_servers: [{ type: "url", name: "linear", url: "https://mcp.linear.app/mcp" }], skills: [{ type: "anthropic", skill_id: "pdf" }] };
+        const agent = { id: "a", tenantId, version: 1, config, createdAt: "2026-11-04T00:00:00.000Z", updatedAt: "2026-11-04T00:00:00.000Z", archived: false };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: { a: agent }, versions: { a: [{ agentId: "a", version: 1, config, createdAt: agent.createdAt }] }, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        const expected = { name: "옛", model: { id: "claude-opus-5-5" }, hooks: [], tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }] };
+
+        expect((await fileStore(dir).getAgent(tenantId, "a"))?.config).toEqual(expected);
+        expect((await fileStore(dir).getAgentVersion(tenantId, "a", 1))?.config).toEqual(expected);
+    });
+
     it("API 키를 걷기 전(2026-11-18)에 쓴 DB 의 커넥터는 로그인으로 읽힌다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "connector-auth-"));

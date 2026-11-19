@@ -1,4 +1,5 @@
 import type { DeploymentRun, DeploymentStatus, NewRun, PausedReason, RunOutcome } from "./deployment";
+import type { DeploymentToolPermissions } from "./deployment-tools";
 
 /**
  * 배포된 에이전트(`os.agent_instance`, 고용). 화면에서는 「배포된 에이전트」라고 부른다(사람의 요청). 칸은 Managed Agents 의 배포를 따른다: 에이전트와 고정한
@@ -30,10 +31,15 @@ export interface AgentInstance
     readonly home: string;
     readonly memoryStoreId: string;
     readonly hiredAt: string;
+    /**
+     * 기본 제공 도구와 에이전트 정의의 앱 도구마다의 권한(2026-11-18, `deployment-tools.ts`). 정한 것이 없으면 칸이 없고 모두 자동이다.
+     * 표 `os.agent_instance` 의 `tool_permissions`(jsonb, 비면 `{}`)와 짝이다
+     */
+    readonly toolPermissions?: DeploymentToolPermissions;
 }
 
 /** 고용할 때 받는 칸. 상태는 활성으로 선다 */
-export type NewAgentInstance = Omit<AgentInstance, "tenantId" | "status" | "pausedReason" | "statusChangedAt">;
+export type NewAgentInstance = Omit<AgentInstance, "tenantId" | "status" | "pausedReason" | "statusChangedAt" | "toolPermissions">;
 
 export interface AgentInstancePatch
 {
@@ -42,6 +48,8 @@ export interface AgentInstancePatch
     readonly pausedReason?: PausedReason | null;
     /** 가리킬 환경을 바꾼다. 그 테넌트의 보관하지 않은 환경이어야 한다 */
     readonly environmentId?: string;
+    /** 도구 권한을 통째로 바꾼다. 빈 객체면 모두 자동으로 돌아가 칸이 빠진다 */
+    readonly toolPermissions?: DeploymentToolPermissions;
 }
 
 /**
@@ -54,7 +62,7 @@ export interface DeploymentStore
     getAgentInstance(tenantId: string, id: string): Promise<AgentInstance | undefined>;
     listAgentInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<AgentInstance>>;
     /**
-     * 상태 · 이유 · 환경을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포된 에이전트는 바꾸지 않고 `archived` 를 돌려준다.
+     * 상태 · 이유 · 환경 · 도구 권한을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포된 에이전트는 바꾸지 않고 `archived` 를 돌려준다.
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
      */
     updateAgentInstance(tenantId: string, id: string, patch: AgentInstancePatch, now: string): Promise<AgentInstance | "archived" | undefined>;

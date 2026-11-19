@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { Options, PermissionResult, PermissionUpdate, SDKControlGetContextUsageResponse, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, systemPrincipal, withToolChoice, type Principal } from "@os-playground/agents";
+import { blankConfig, systemPrincipal, type Principal } from "@os-playground/agents";
 import { decodeRecording, type Decision, type SessionEvent, type SpeakerRef } from "@os-playground/session";
 
 import { removeApp } from "./app-events";
@@ -349,14 +349,26 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect(await deleteSession(id, me)).toBe(true);
     });
 
-    it("정의가 늘 묻기로 정한 도구의 규칙은 DB 에 있어도 턴에 싣지 않는다", async () =>
+    it("배포된 에이전트가 늘 묻기로 정한 도구의 규칙은 DB 에 있어도 턴에 싣지 않는다", async () =>
     {
-        const careful = (await hire((await createAgent(withToolChoice(blankConfig("신중"), "bash", "always_ask"), me)).id, { name: "신중" }, me))?.id ?? "";
+        const careful = (await hire((await createAgent(blankConfig("신중"), me)).id, { name: "신중" }, me))?.id ?? "";
         const dm = await dmWith(careful);
 
+        await me.store.updateAgentInstance(me.tenantId, careful, { toolPermissions: { builtin: { bash: "always_ask" } } }, new Date().toISOString());
         await me.store.rememberPermissionRules(me.tenantId, `${careful}/dm:${LOCAL_USER.id}`, LOCAL_USER.id, [{ toolName: "Bash", ruleContent: "node src/index.js" }, { toolName: "WebFetch", ruleContent: "domain:example.com" }], new Date().toISOString());
 
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["WebFetch(domain:example.com)"] });
+    });
+
+    it("배포된 에이전트가 끈 도구의 규칙도 싣지 않는다 — 세션의 「항상 허용」은 배포된 에이전트가 막은 도구를 풀지 못한다", async () =>
+    {
+        const strict = (await hire((await createAgent(blankConfig("엄격"), me)).id, { name: "엄격" }, me))?.id ?? "";
+        const dm = await dmWith(strict);
+
+        await me.store.updateAgentInstance(me.tenantId, strict, { toolPermissions: { builtin: { web_fetch: "off" } } }, new Date().toISOString());
+        await me.store.rememberPermissionRules(me.tenantId, `${strict}/dm:${LOCAL_USER.id}`, LOCAL_USER.id, [{ toolName: "Bash", ruleContent: "node src/index.js" }, { toolName: "WebFetch", ruleContent: "domain:example.com" }], new Date().toISOString());
+
+        expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
     });
 
     it("규칙 하나를 거두면 그 줄만 사라지고, 그 사람이 시작한 다음 턴이 다시 묻는다", async () =>

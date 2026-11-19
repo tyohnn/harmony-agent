@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import type { Template, TemplateMember } from "@os-playground/agents";
+import { BUILTIN_TOOLS, toolEnabled, type Template, type TemplateMember } from "@os-playground/agents";
 import { EFFORTS, MODELS } from "@os-playground/session";
 import { CodeBlock } from "@os-playground/ui/blocks/code-block";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -39,7 +39,7 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
     const [raw, setRaw] = useState(false);
     const agent = member.agent;
     const setAgent = (next: Partial<TemplateMember["agent"]>): void => onChange({ ...member, agent: { ...agent, ...next } });
-    const kit = `도구 ${agent.tools.length}개 · Skills ${agent.skills.length}개 · MCP 서버 ${agent.mcp_servers.length}개`; // ux-writing: 에이전트 상세(Console)의 단락 이름 그대로다
+    const kit = `기본 제공 도구 ${BUILTIN_TOOLS.filter((tool) => toolEnabled(agent, tool.name)).length}개 · 앱 ${agent.apps?.length ?? 0}개`; // ux-writing: 에이전트 상세의 단락 이름 그대로다
     const [budget, setBudget] = useState(member.budgetUsd === undefined ? "" : String(member.budgetUsd));
 
     return (

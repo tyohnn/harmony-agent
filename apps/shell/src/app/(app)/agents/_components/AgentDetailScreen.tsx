@@ -17,7 +17,7 @@ import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame
 import { useRefresh } from "@/components/channel/useRefresh";
 import { createAgentAction, saveAgentAction } from "@/app/(app)/_lib/agentActions";
 import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
-import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
+import type { AppCatalogRow } from "@/lib/appCatalog";
 import { paths } from "@/lib/paths";
 import { PendingSection } from "@/components/screen/Pending";
 import { useUrlParams } from "@/components/screen/useUrlParams";
@@ -64,16 +64,16 @@ export function AgentDetailPending()
 }
 
 /**
- * ⚠ 에이전트의 상세와 구성 탭이 쓰는 목록(`agents` · `org`)은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 세션 · 관찰 가능성은 그 탭을 연 주소에서 읽는다(`_lib/loadTabs.ts`). 고치기 · 보관은 Server Action 이고
+ * ⚠ 에이전트의 상세와 구성 탭이 쓰는 목록(`agents` · `apps`)은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 세션 · 관찰 가능성은 그 탭을 연 주소에서 읽는다(`_lib/loadTabs.ts`). 고치기 · 보관은 Server Action 이고
  *    액션이 끝나면 서버가 다시 그린다(`(app)/_lib/agentActions.ts`).
  */
-export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
+export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
     readonly id: string;
     readonly detail: AgentDetail | undefined;
     /** 멀티에이전트 칸이 선택하는 조직의 에이전트 */
     readonly agents: ReadonlyArray<AgentRow>;
     /** 도구 칸의 MCP 서버 줄이 보이는 조직의 한계 */
-    readonly org: TenantToolPermissions;
+    readonly apps: ReadonlyArray<AppCatalogRow>;
     /** 주소의 탭(`?tab=`)과 그 탭의 값(`_lib/loadTabs.ts`) */
     readonly tabView: AgentTabView;
 })
@@ -135,7 +135,7 @@ export function AgentDetailScreen({ id, detail, agents, org, tabView }: {
                         key={agent.version}
                         detail={detail}
                         agents={agents}
-                        org={org}
+                        apps={apps}
                         onSave={async (config) =>
                         {
                             const result = await saveAgentAction(id, config, agent.version);

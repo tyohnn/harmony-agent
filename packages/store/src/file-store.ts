@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTranscriptEntry, memoryStore, storedConfig, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -151,7 +151,11 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 앱과 연결이 사람마다가 되기 전(2026-11-18)의 조직 설치 줄과 사람 밖의 금고 줄은 걷는다. Postgres 는 마이그레이션(20261118003000)이 지운다
         const personOnly = withoutOrgScoped({ appInstallations: moved.appInstallations, appCredentials });
 
-        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants, connectors, ...moved, ...personOnly }, {
+        // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`). 다음 저장부터 걷은 모양으로 적힌다
+        const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
+        const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
+
+        return memoryStore({ ...emptyLedger(), ...rest, projects, agentInstances, teams, driveFiles, driveLog, appGrants, connectors, agents, versions, ...moved, ...personOnly }, {
             turnShelf: shelf,
             save: (state) =>
             {

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { BUILTIN_TOOLS, definitionChange, isManaged, isMemoryPath, MANAGED_KEY, mcpChoice, MEMORY_DIR, skillFilter, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type DroppedSkill, type FileAuthor, type AgentInstance, type MemoryStore, type SpaceScope, type ToolChoice } from "@os-playground/agents";
+import { definitionChange, deploymentToolGates, isManaged, isMemoryPath, MANAGED_KEY, MEMORY_DIR, type Agent, type AgentConfig, type AgentVersion, type DeploymentToolPermissions, type FileAuthor, type AgentInstance, type MemoryStore, type SpaceScope } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
 import { ensureTenant, type KernelConfig } from "./config";
@@ -256,24 +256,20 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
 };
 
 /**
- * 에이전트 정의의 버전을 Agent SDK 의 선택으로 옮긴다.
+ * 배포된 에이전트의 에이전트 정의와 도구 권한을 Agent SDK 의 선택으로 옮긴다.
  *
  * - 시스템 프롬프트: 클로드 코드의 기본 프롬프트 뒤에 에이전트 정의의 프롬프트와, 규칙(「## 규칙」, `project-rules.ts`) · 메모리(안내와, 채널 밖의 대화면 자리마다의
  *   메모리, `memory-context.ts`)를 덧붙인다. 규칙과 메모리는 부르는 쪽이 `memory` 한 글로 이어 넘긴다(`withRules`).
- * - 기본 제공 도구(`agent_toolset_20260401`): Managed Agents 의 이름을 클로드 코드의 도구로 옮긴다(bash → Bash 등).
- *   늘 허용은 `allowedTools`, 끄기는 `disallowedTools`, 늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`).
- *   자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다. 묶음을 뺐으면 여섯을 모두 끈다.
- * - MCP(`mcp_toolset`): 서버 하나의 도구 묶음은 `mcp__<서버>` 로, 도구 하나는 `mcp__<서버>__<도구>` 로 옮긴다. 서버는 HTTP 로 붙는다.
+ * - 도구 권한: 배포된 에이전트가 기본 제공 도구와 앱 도구마다 정한 값(도메인의 `deploymentToolGates`)이다. 늘 허용은 `allowedTools`, 끄기는 `disallowedTools`,
+ *   늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`). 자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다.
+ *   에이전트 정의가 끈 기본 제공 도구는 늘 막는다. 조직의 상한은 `app-turn.ts` 가 따로 싣고, 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
  * - 훅: 세션 설정의 `hooks` 로 넘긴다.
  * - 메모리: 클로드 코드의 자동 메모리를 끈다(`autoMemory: false`, SDK 설정의 `autoMemoryEnabled`). 메모리는 서버가 조합해 넣고 메모리 도구로 고친다.
  *
- * - 스킬: 에이전트 정의가 적은 스킬을 SDK 의 스킬 필터(`skills`)로 넘긴다(도메인의 `skillFilter`). `custom` 은 이 턴에 플러그인으로 실린 설치한 앱의
- *   스킬(`loadedSkills`, `app-bundles.ts` 의 `skillPlugins`)에 있을 때만 넘기고, 없으면 `droppedSkills` 로 돌려준다.
- *
+ * ⚠ **에이전트 정의는 MCP 서버도 스킬 필터도 만들지 않는다**(2026-11-18, `docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`).
+ *    서버와 스킬은 에이전트 정의의 앱 가운데 조직에 설치한 것이 싣는다(`seat-load.ts` · `app-turn.ts` · `app-bundles.ts` 의 `skillPlugins`). 실린 앱의 스킬만 플러그인으로
+ *    지으므로 스킬도 실린 앱의 것뿐이다. 그 자리에서 끈 스킬은 `toggles.ts` 의 `withoutOffSkills` 가 필터로 뺀다.
  * ⚠ 모델 · 노력 · 권한 방식은 에이전트 정의가 기본값을 주고, 사람이 입력칸에서 선택한 것이 이긴다(`NewSession` 이 에이전트 정의의 값으로 채운다).
- * ⚠ **에이전트 정의에 스킬이 없으면 필터를 두지 않는다.** 설치한 앱의 스킬이 모두 실리던 지금의 동작을 그대로 둔다. 하나라도 적었으면 적은 것만 모델에
- *    보이고, 작업 폴더의 스킬과 클로드 코드가 스스로 찾은 스킬도 가려진다. 필터는 가리기만 하므로 파일은 셸로 읽을 수 있다.
- * ⚠ 실물 녹화로는 아직 재지 않았다. SDK 의 타입 설명(`Options.skills`)을 근거로 지었다.
  */
 export interface DefinitionOptions
 {
@@ -282,40 +278,19 @@ export interface DefinitionOptions
     readonly disallowedTools: ReadonlyArray<string>;
     /** 늘 묻는 도구. 이름 그대로이거나, `__` 로 끝나면 그 이름으로 시작하는 도구 모두다 */
     readonly alwaysAsk: ReadonlyArray<string>;
-    readonly mcpServers: Readonly<Record<string, { type: "http"; url: string }>>;
     readonly hooks: Readonly<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>;
     /** 클로드 코드의 자동 메모리를 쓰는가. 배포된 에이전트의 세션은 늘 끈다(2026-11-06) */
     readonly autoMemory: false;
-    /** SDK 의 스킬 필터. 에이전트 정의가 스킬을 적었을 때만 있고, 모두 버려졌으면 빈 목록이다 */
+    /** SDK 의 스킬 필터. 그 자리에서 끈 스킬이 실렸을 때만 있다(`toggles.ts` 의 `withoutOffSkills`) */
     readonly skills?: ReadonlyArray<string>;
-    /** 에이전트 정의가 적었지만 넘기지 않은 스킬. 하나라도 있을 때만 있다 */
-    readonly droppedSkills?: ReadonlyArray<DroppedSkill>;
 }
 
-interface Placed
+/** 배포된 에이전트가 정한 도구 권한과 이 턴에 실린 앱(번호와 그 앱의 도구 이름) */
+export interface DeploymentTools
 {
-    readonly allowed: Array<string>;
-    readonly disallowed: Array<string>;
-    readonly ask: Array<string>;
+    readonly permissions?: DeploymentToolPermissions;
+    readonly apps?: ReadonlyArray<{ readonly id: string; readonly tools: ReadonlyArray<string> }>;
 }
-
-const place = (into: Placed, name: string, choice: ToolChoice): void =>
-{
-    switch (choice)
-    {
-        case "always_allow":
-            into.allowed.push(name);
-            break;
-        case "off":
-            into.disallowed.push(name);
-            break;
-        case "always_ask":
-            into.ask.push(name);
-            break;
-        case "auto":
-            break;
-    }
-};
 
 /**
  * 에이전트 정의의 명령 훅을 창의 서버에서 실행해도 되는가. 기본은 끈다.
@@ -325,47 +300,17 @@ const place = (into: Placed, name: string, choice: ToolChoice): void =>
  */
 export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boolean => env.KERNEL_COMMAND_HOOKS === "on";
 
-/**
- * `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. `loadedSkills` 는 이 턴에 플러그인으로 실린 설치한 앱의 스킬 이름
- * (`<앱 번호>:<스킬 이름>`)이다. 주지 않으면 실린 것이 없다고 본다
- */
-export const definitionOptions = (definition: AgentConfig, memory?: string, loadedSkills: ReadonlyArray<string> = [], allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
+/** `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. 배포된 에이전트의 도구 권한을 주지 않으면 모두 자동이다 */
+export const definitionOptions = (definition: AgentConfig, memory?: string, tools: DeploymentTools = {}, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
 {
-    const placed: Placed = { allowed: [], disallowed: [], ask: [] };
-    const skills = skillFilter(definition.skills, loadedSkills);
-
-    for (const tool of BUILTIN_TOOLS)
-    {
-        place(placed, tool.sdk, toolChoice(definition, tool.name));
-    }
-
-    for (const toolset of definition.tools)
-    {
-        if (toolset.type !== "mcp_toolset")
-        {
-            continue;
-        }
-
-        const prefix = `mcp__${toolset.mcp_server_name}`;
-        const whole = mcpChoice(definition, toolset.mcp_server_name);
-
-        place(placed, whole === "always_ask" ? `${prefix}__` : prefix, whole);
-
-        for (const config of toolset.configs ?? [])
-        {
-            place(placed, `${prefix}__${config.name}`, config.enabled === false ? "off" : (config.permission_policy?.type ?? whole));
-        }
-    }
+    const gates = deploymentToolGates(definition, tools.permissions ?? {}, tools.apps ?? []);
 
     return {
         appendSystemPrompt: [definition.system ?? "", memory ?? ""].filter((part) => part.trim() !== "").join("\n\n"),
-        allowedTools: placed.allowed,
-        disallowedTools: placed.disallowed,
-        alwaysAsk: placed.ask,
-        mcpServers: Object.fromEntries(definition.mcp_servers.map((server) => [server.name, { type: "http" as const, url: server.url }])),
+        allowedTools: gates.allowed,
+        disallowedTools: gates.disallowed,
+        alwaysAsk: gates.ask,
         autoMemory: false,
-        ...(skills.skills === undefined ? {} : { skills: skills.skills }),
-        ...(skills.dropped.length === 0 ? {} : { droppedSkills: skills.dropped }),
         hooks: (allowHooks ? definition.hooks : []).reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
     };
 };

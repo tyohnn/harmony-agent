@@ -6,7 +6,7 @@ import type { AgentInstance, Store } from "./store";
 export type DeploymentLedger = Pick<Store, "updateAgentInstance" | "startRun" | "settleRun" | "listRuns">;
 
 /**
- * 메모리 DB 의 배포된 에이전트 실행하기(8단계): 상태 바꾸기, 실행 기록. 고용 · 읽기는 `memory-store.ts` 에 있다.
+ * 메모리 DB 의 배포된 에이전트 실행하기(8단계): 상태 · 환경 · 도구 권한 바꾸기, 실행 기록. 고용 · 읽기는 `memory-store.ts` 에 있다.
  *
  * ⚠ 같은 배포된 에이전트의 같은 예약 시각과 같은 웹훅 이벤트 번호는 한 번만 실행으로 잡는다. Postgres 의 부분 유일 색인과 같은 규칙이다.
  * ⚠ 보관한 배포된 에이전트는 바꾸지 않고 `archived` 를 돌려준다. 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다.
@@ -26,10 +26,13 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
             return undefined;
         }
 
-        const { pausedReason: _cleared, ...rest } = found;
+        const { pausedReason: _cleared, toolPermissions: _tools, ...rest } = found;
         const reason = patch.pausedReason === undefined ? found.pausedReason : (patch.pausedReason ?? undefined);
+        // ⚠ 도구 권한은 통째로 바꾸고, 비면 칸을 뺀다(Postgres 의 `{}` 와 같은 읽기)
+        const tools = patch.toolPermissions === undefined ? found.toolPermissions : patch.toolPermissions;
         const next: AgentInstance = {
             ...rest,
+            ...(tools === undefined || Object.keys(tools).length === 0 ? {} : { toolPermissions: structuredClone(tools) }),
             ...(reason === undefined ? {} : { pausedReason: reason }),
             ...(patch.status === undefined ? {} : { status: patch.status, statusChangedAt: now }),
             ...(patch.environmentId === undefined ? {} : { environmentId: patch.environmentId }),

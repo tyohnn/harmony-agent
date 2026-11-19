@@ -15,9 +15,7 @@ import { approveIn, README } from "./helpers";
  */
 const BLANK = {
     model: { id: "claude-opus-5-5" },
-    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
-    mcp_servers: [],
-    skills: [],
+    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }],
     hooks: [],
 };
 

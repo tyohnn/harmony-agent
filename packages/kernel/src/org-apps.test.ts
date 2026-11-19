@@ -120,7 +120,7 @@ describe("조직 앱", () =>
         for (const who of [colleague, me])
         {
             const apps = await listApps(who);
-            const load = await seatLoad("s-org-app", { id: "배포", definitionSkills: [] }, apps, who);
+            const load = await seatLoad("s-org-app", { id: "배포" }, apps, who);
 
             expect(apps.find((app) => app.id === appId)).toMatchObject({ name: "Notion Brief", server: { url: "https://mcp.notion.com/mcp" } });
             expect(load.apps.map((app) => app.id)).toContain(appId);
@@ -169,7 +169,7 @@ describe("조직 앱", () =>
 
         expect((await listApps(me)).map((app) => app.id)).not.toContain(appId);
         expect(await me.store.getAppGrant(me.tenantId, LOCAL_USER.id, appId)).toBeUndefined();
-        expect((await seatLoad("s-archived", { id: "배포", definitionSkills: [] }, await listApps(me), me)).apps.map((app) => app.id)).not.toContain(appId);
+        expect((await seatLoad("s-archived", { id: "배포" }, await listApps(me), me)).apps.map((app) => app.id)).not.toContain(appId);
     });
 
     it("조직 앱을 보관하면 안의 스킬도 보관되고, 만든 사람과 조직 소유자만 보관한다", async () =>

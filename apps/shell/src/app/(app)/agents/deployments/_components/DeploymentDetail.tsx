@@ -30,12 +30,13 @@ import type { ComputerView, EnvironmentRow } from "@/lib/environmentsApi";
 
 import { DeploymentConfigTab } from "./DeploymentConfigTab";
 import { DeploymentRuns } from "./DeploymentRuns";
+import { DeploymentToolsTab } from "./DeploymentToolsTab";
 
 import type { DeploymentTabView } from "../../_lib/loadTabs";
 
 /**
  * 배포된 에이전트 상세(`/agents/deployments/[id]`). Console 의 배포된 에이전트 상세를 따른다: 이동 줄(배포된 에이전트 / 이름), 머리(이름 · 상태 · 번호 · 만든 날), 「지금 실행」과 「…」,
- * 탭(구성 · 실행 기록).
+ * 탭(구성 · 도구 권한 · 실행 기록). 「도구 권한」(2026-11-18)은 기본 제공 도구와 에이전트 정의의 앱 도구마다 이 배포된 에이전트의 기본값을 정한다(`DeploymentToolsTab`).
  *
  * ⚠ 「지금 실행」은 초기 메시지로 세션을 열고 이 화면에 머문다. 토스트로 알리고 실행 기록 탭으로 옮겨 새 줄이 서게 한다. 초기 메시지가 없으면 막혀 있고
  *    「새 세션」으로 말을 직접 적는다.
@@ -51,6 +52,7 @@ export function DeploymentDetailPending()
             <Tabs value="config" className="pt-6">
                 <TabsList variant="line">
                     <TabsTrigger value="config" disabled>구성</TabsTrigger>
+                    <TabsTrigger value="tools" disabled>도구 권한</TabsTrigger>
                     <TabsTrigger value="runs" disabled>실행 기록</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><PendingSection /></TabsContent>
@@ -164,9 +166,11 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
             <Tabs value={tab} onValueChange={(next) => chooseTab(String(next))} className="pt-6">
                 <TabsList variant="line">
                     <TabsTrigger value="config">구성</TabsTrigger>
+                    <TabsTrigger value="tools">도구 권한</TabsTrigger>
                     <TabsTrigger value="runs">실행 기록</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><DeploymentConfigTab detail={detail} computer={computer} environments={environments} memory={memory} onChange={load} /></TabsContent>
+                <TabsContent value="tools">{tabView.tab === "tools" ? <DeploymentToolsTab deploymentId={id} view={tabView.tools} /> : <PendingSection blocks={3} />}</TabsContent>
                 <TabsContent value="runs">{tabView.tab === "runs" ? <DeploymentRuns deploymentId={id} runs={tabView.runs} digest={tabView.digest} /> : <PendingSection blocks={3} />}</TabsContent>
             </Tabs>
 

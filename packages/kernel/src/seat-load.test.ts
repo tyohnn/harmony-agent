@@ -6,7 +6,7 @@ import { memoryStore, skillObjectKey } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { listApps } from "./apps";
-import { seatLoad, withMovedSkills } from "./seat-load";
+import { seatLoad } from "./seat-load";
 import { ensureTenant, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { addOrgSkillVersion, createOrgSkill } from "./org-skills";
 import { hireInLedger } from "./testing/fixtures";
@@ -21,7 +21,7 @@ let me: KernelConfig;
 let agentId = "";
 
 /** 배포된 에이전트의 세션. 에이전트 정의는 스킬을 적지 않았다 */
-const agent = (): { readonly id: string; readonly definitionSkills: ReadonlyArray<never> } => ({ id: agentId, definitionSkills: [] });
+const agent = (): { readonly id: string } => ({ id: agentId });
 
 const install = (id: string): Promise<unknown> =>
     me.store.saveAppInstallation(me.tenantId, LOCAL_USER.id, { manifest: { id, name: id, server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, now: "2026-11-06T00:00:00.000Z" });
@@ -136,17 +136,6 @@ describe("세션이 싣는 조직 앱의 스킬", () =>
 
         expect(load.skills.names).toEqual(["brief-one:brief-one", "brief-one:brief-two", "other-skill:other-skill"]);
         expect(load.skills.plugins).toHaveLength(2);
-    });
-
-    it("정의에 org:<이름> 으로 적힌 스킬은 옮긴 조직 앱의 <앱 번호>:<이름> 으로 읽는다 — 이미 배포한 에이전트가 옮긴 뒤에도 같은 스킬을 싣는다", async () =>
-    {
-        await created();
-
-        expect(await withMovedSkills([{ type: "custom", skill_id: "org:korean-commit" }, { type: "custom", skill_id: "org:gone" }, { type: "anthropic", skill_id: "pdf" }], me)).toEqual([
-            { type: "custom", skill_id: "korean-commit:korean-commit" },
-            { type: "custom", skill_id: "org:gone" },
-            { type: "anthropic", skill_id: "pdf" },
-        ]);
     });
 
     it("보관한 스킬은 싣지 않는다", async () =>

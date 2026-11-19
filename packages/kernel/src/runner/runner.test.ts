@@ -44,13 +44,13 @@ const contextOf = (emitted: Array<SessionEvent>, signal: AbortSignal = new Abort
 
 const baseTurn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => undefined };
 
-const definition = { appendSystemPrompt: "지침", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: ["WebFetch"], alwaysAsk: ["Bash"], hooks: { Stop: [{ hooks: [{ type: "command" as const, command: "echo 끝" }] }] }, mcpServers: { docs: { type: "http" as const, url: "http://docs" } }, skills: [] };
+const definition = { appendSystemPrompt: "지침", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: ["WebFetch"], alwaysAsk: ["Bash"], hooks: { Stop: [{ hooks: [{ type: "command" as const, command: "echo 끝" }] }] }, skills: [] };
 
 describe("턴 명세", () =>
 {
     it("직렬화할 수 있는 값이고 TurnSpec 으로 다시 읽힌다. 모델의 키 같은 비밀은 싣지 않는다", () =>
     {
-        const spec = turnSpec(contextOf([]), config, { ...baseTurn, definition, system: { linked: ["os"], allowedTools: ["mcp__os__drive_list"] }, budgetUsd: 2, resume: "sdk-1" });
+        const spec = turnSpec(contextOf([]), config, { ...baseTurn, definition, apps: { servers: { docs: { type: "http", url: "http://docs" } }, allowedTools: [], context: [] }, system: { linked: ["os"], allowedTools: ["mcp__os__drive_list"] }, budgetUsd: 2, resume: "sdk-1" });
         const text = JSON.stringify(spec);
 
         expect(Result.isSuccess(Schema.decodeUnknownResult(TurnSpec)(JSON.parse(text)))).toBe(true);

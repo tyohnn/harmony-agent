@@ -63,6 +63,30 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.getAgentInstance(A, deployment.id)).toMatchObject({ status: "archived", statusChangedAt: "2026-11-05T02:00:00.000Z" });
     });
 
+    it("배포된 에이전트의 도구 권한은 처음에 없고, 바꾸면 통째로 바뀌며 다른 칸은 그대로다. 빈 모음으로 바꾸면 칸이 빠진다", async () =>
+    {
+        const store = await ready();
+        const deployment = await hireOne(store, A);
+        const permissions = { builtin: { bash: "always_ask" as const }, apps: { linear: { default: "off" as const, tools: { list_issues: "always_allow" as const } } } };
+
+        expect(await store.getAgentInstance(A, deployment.id)).not.toHaveProperty("toolPermissions");
+        expect(await store.updateAgentInstance(A, deployment.id, { toolPermissions: permissions }, "2026-11-05T01:00:00.000Z")).toMatchObject({ status: "active", toolPermissions: permissions });
+        expect(await store.getAgentInstance(A, deployment.id)).not.toHaveProperty("statusChangedAt");
+        expect(await store.updateAgentInstance(A, deployment.id, { status: "paused" }, "2026-11-05T02:00:00.000Z")).toMatchObject({ toolPermissions: permissions });
+        expect(await store.updateAgentInstance(A, deployment.id, { toolPermissions: {} }, "2026-11-05T03:00:00.000Z")).not.toHaveProperty("toolPermissions");
+    });
+
+    it("두 조직: 다른 조직의 배포된 에이전트의 도구 권한은 바꾸지 못하고, 보관한 배포된 에이전트도 바꾸지 못한다", async () =>
+    {
+        const store = await ready();
+        const deployment = await hireOne(store, A);
+
+        expect(await store.updateAgentInstance(B, deployment.id, { toolPermissions: { builtin: { bash: "off" } } }, "2026-11-05T01:00:00.000Z")).toBeUndefined();
+        expect(await store.getAgentInstance(A, deployment.id)).not.toHaveProperty("toolPermissions");
+        await store.updateAgentInstance(A, deployment.id, { status: "archived" }, "2026-11-05T02:00:00.000Z");
+        expect(await store.updateAgentInstance(A, deployment.id, { toolPermissions: { builtin: { bash: "off" } } }, "2026-11-05T03:00:00.000Z")).toBe("archived");
+    });
+
     it("실행은 시작으로 잡히고 세션 번호나 오류로 끝나며, 끝난 실행은 다시 끝내지 못하고, 기록은 최근 것이 앞이다", async () =>
     {
         const store = await ready();

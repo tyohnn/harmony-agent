@@ -4,8 +4,9 @@ import { speakerOf, type AppContext } from "@os-playground/session";
 import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
+import { loggedAs } from "./failure";
 import { listApps } from "./apps";
-import { droppedAppsOf, seatLoad, withMovedSkills } from "./seat-load";
+import { droppedAppsOf, seatLoad } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
@@ -29,6 +30,10 @@ import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
 import { prepareTurnFolders } from "./turn-folders";
 import { withoutOffSkills } from "./toggles";
+
+
+/** 앱 통째를 가리키는 이름(`mcp__<앱>`)은 그 앱의 도구 모두를 가리키는 접두(`mcp__<앱>__`)로 바꾼다. 「항상 허용」의 규칙을 거를 때 쓴다(`mustAsk` 의 모양) */
+const wholeServer = (name: string): string => (name.startsWith("mcp__") && name.split("__").length === 2 ? `${name}__` : name);
 
 /**
  * 실물 턴의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 턴을 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 실행한다.
@@ -141,12 +146,10 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     });
     // ⚠ 배포의 세션은 정의에 적힌 앱(칸이 없는 옛 정의는 실행 주체가 추가한 앱 모두) · 조직 앱의 스킬을 싣고 그 세션의 자리(채널)에서 끈 것만 뺀다(2026-11-18, `seat-load.ts`).
     //   배포 없는 세션은 추가한 앱을 모두 싣는다
-    // ⚠ 정의에 남은 옛 이름 `org:<이름>` 은 옮긴 조직 앱의 이름으로 읽는다(2026-11-16)
     // ⚠ 턴은 실행 주체(`runner.ts`)가 추가한 앱과 그 사람의 연결로 실행된다(2026-11-18). 정의가 적었어도 실행 주체가 추가하지 않은 앱은 싣지 않고 알린다
     const runnerConfig = await withSessionRunner(session.id, config, speakerOf(message)?.userId ?? null);
-    const definitionSkills = await withMovedSkills(instance?.definition?.skills ?? [], config);
     const definitionApps = instance?.definition?.apps;
-    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, definitionSkills, ...(definitionApps === undefined ? {} : { definitionApps }) }, await listApps(runnerConfig), runnerConfig);
+    const loadedSeat = await seatLoad(session.id, instance === undefined ? undefined : { id: instance.record.id, ...(definitionApps === undefined ? {} : { definitionApps }) }, await listApps(runnerConfig), runnerConfig);
     const apps = loadedSeat.apps;
 
     if (loadedSeat.missing.length > 0)
@@ -184,22 +187,23 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     });
     const memory = withRules(ruleText, loaded?.system);
     const preface = [briefing?.text, loaded?.changes].filter((part) => part !== undefined && part !== "").join("\n\n");
-    // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 정의가 적은 필터는 그대로 두고, 필터가 없는 배포(하모니)는 끈 것을 뺀 필터를 둔다(`toggles.ts`)
-    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions({ ...instance.definition, skills: [...definitionSkills] }, memory, names), names, loadedSeat.off);
-
-    // ⚠ 에이전트 정의가 적었지만 싣지 못한 스킬은 알릴 이벤트 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
-    //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
-    if (definition?.droppedSkills !== undefined)
-    {
-        console.warn(`[kernel] 정의의 스킬을 싣지 않았어요(${session.id}): ${definition.droppedSkills.map((dropped) => `${dropped.skill.skill_id}(${dropped.reason})`).join(", ")}`);
-    }
+    // ⚠ 도구 권한은 조직의 상한(`turnApps`) ∧ 배포된 에이전트의 값이다(2026-11-18). 두 쪽을 따로 싣고 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
+    //   배포된 에이전트 없이 연 세션은 에이전트 정의가 없어 조직의 상한과 기본(자동)만이다.
+    // ⚠ 그 자리에서 끈 스킬은 SDK 의 스킬 필터에서 뺀다. 실린 스킬은 에이전트 정의의 앱 가운데 실린 앱의 스킬뿐이다(`toggles.ts`)
+    // ⚠ 앱과 연결은 실행 주체(`runnerOf`)의 것이다(2026-11-18). 도구 권한도 그 사람이 추가한 앱의 도구에 건다
+    // ⚠ 도구 권한은 턴마다 DB 에서 다시 읽는다. 세션을 연 뒤 배포한 사람이 바꾼 권한도 다음 턴부터 걸린다. 읽지 못하면 세션을 열 때의 값이다
+    const fresh = instance === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instance.record.id).catch(loggedAs(`배포된 에이전트의 도구 권한을 다시 읽지 못했어요(${session.id})`, undefined));
+    const permissions = (fresh ?? instance?.record)?.toolPermissions;
+    const deploymentTools = { ...(permissions === undefined ? {} : { permissions }), apps: Object.entries(turnApps.tools).map(([id, tools]) => ({ id, tools })) };
+    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, deploymentTools), names, loadedSeat.off);
 
     const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
-    const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
+    const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...turnApps.servers } }, config, () => system?.release());
     // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
-    //   조직 · 에이전트 정의가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록)
-    const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? [])], config);
+    //   조직 · 배포된 에이전트가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록). 배포된 에이전트가 끈 도구의 규칙도 싣지 않는다:
+    //   세션의 「항상 허용」은 배포된 에이전트가 막은 도구를 풀지 못한다
+    const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? []), ...(definition?.disallowedTools ?? []).map(wholeServer)], config);
     let outcome: SliceOutcome;
 
     // ⚠ 시스템 도구의 턴은 끝나면 창구의 DB 에서 삭제한다. 그 뒤로는 연결에 끼워 넣은 호출도 처리하지 않는다(`system-tools/remote.ts`)

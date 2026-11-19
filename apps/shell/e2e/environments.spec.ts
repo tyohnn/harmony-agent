@@ -108,7 +108,7 @@ test.describe("환경", () =>
         });
         const environment = (await (await request.post("/api/environments", { data: draft(2) })).json()) as { readonly id: string };
         const agent = (await (await request.post("/api/agents", {
-            data: { name: `사이드 패널 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] },
+            data: { name: `사이드 패널 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }], hooks: [] },
         })).json()) as { readonly id: string };
         const deployment = (await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name: `사이드 패널 배포 ${stamp}`, initialMessage: `녹화 없는 말 ${stamp}`, environmentId: environment.id } })).json()) as { readonly id: string };
         const started = (await (await request.post(`/api/deployments/${deployment.id}/run`)).json()) as { readonly id: string };

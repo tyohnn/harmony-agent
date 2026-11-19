@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { ORG_MEMORY, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
+import { ORG_MEMORY, storedConfig, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { postgresAppAccess } from "./postgres-app-access";
@@ -132,9 +132,10 @@ const toSession = (row: SessionRow): SessionRecord => ({
     ...(row.opened_by === null ? {} : { openedBy: row.opened_by }),
 });
 
-const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id, version: row.version, config: row.config, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), archived: row.archived });
+// ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`)
+const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id, version: row.version, config: storedConfig(row.config), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), archived: row.archived });
 
-const toVersion = (row: VersionRow): AgentVersion => ({ agentId: row.agent_id, version: row.version, config: row.config, createdAt: iso(row.created_at) });
+const toVersion = (row: VersionRow): AgentVersion => ({ agentId: row.agent_id, version: row.version, config: storedConfig(row.config), createdAt: iso(row.created_at) });
 
 const toMemoryStore = (row: MemoryStoreRow): MemoryStore => ({ id: row.id, tenantId: row.tenant_id, name: row.name, createdAt: iso(row.created_at), ...(row.description === null ? {} : { description: row.description }) });
 

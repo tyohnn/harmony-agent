@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { chosenApps, ruleLines, RULE_LINE_LIMITS, withAppChosen, type AgentConfig, type TriggerTemplate } from "@os-playground/agents";
+import { ruleLines, RULE_LINE_LIMITS, type AgentConfig, type TriggerTemplate } from "@os-playground/agents";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
-import { Checkbox } from "@os-playground/ui/components/checkbox";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { Textarea } from "@os-playground/ui/components/textarea";
@@ -13,7 +12,6 @@ import { Plus, X } from "@os-playground/ui/icons";
 
 import type { AppEventList } from "@/lib/appEvents";
 import type { Sent } from "@/lib/request";
-import type { TenantToolPermissions } from "@/lib/toolPermissionsApi";
 import { triggerKindLabel } from "@/lib/triggerLabels";
 
 import { appEventsAction } from "../../_lib/appEventActions";
@@ -21,40 +19,14 @@ import { appEventsAction } from "../../_lib/appEventActions";
 import { AppEventField } from "./AppEventField";
 
 /**
- * 구성 › 앱 · 규칙 · 트리거(2026-11-18, 도메인의 `definition-parts.ts`). 에이전트가 쓰는 설치한 앱, 행동의 약속(사실은 메모리), 프로젝트에 더할 때
- * 프로젝트의 트리거로 복사될 에이전트 정의의 트리거(스케줄러 · 웹훅 · 앱 이벤트)다.
+ * 구성 › 규칙 · 트리거(2026-11-18, 도메인의 `definition-parts.ts`). 행동의 약속(사실은 메모리)과, 프로젝트에 더할 때
+ * 프로젝트의 트리거로 복사될 에이전트 정의의 트리거(스케줄러 · 웹훅 · 앱 이벤트)다. 「앱」 칸은 `AppsSection.tsx` 다.
  *
- * ⚠ 앱 칸이 없는 옛 에이전트 정의는 설치한 앱을 모두 싣는다. 그래서 처음에는 모두 체크된 채로 서고, 하나를 끄면 나머지를 적은 앱 칸이 선다(`withAppChosen`).
  * ⚠ 앱 이벤트는 설치한 앱 하나와 그 앱이 내는 이벤트의 이름이다. 프로젝트에는 꺼진 채로 복사되고, 프로젝트 설정에서 켜면 앱에 구독을 신청한다.
  * ⚠ 이벤트 이름은 그 앱의 `events/list` 에서 고른다(`AppEventField`). 목록은 앱 서버를 부르는 느린 읽기라 첫 그림에 싣지 않고, 앱 이벤트 줄이 고른 앱마다
- *    칸이 선 뒤 한 번씩 Server Action 으로 읽는다(`appEventsAction`). 바깥 앱 서버를 부르는 읽기라 `useEffect` 에 둔다(SkillPicker 의 열 때 읽기와 같은 예외).
+ *    칸이 선 뒤 한 번씩 Server Action 으로 읽는다(`appEventsAction`). 바깥 앱 서버를 부르는 읽기라 `useEffect` 에 둔다.
  */
 type Change = (next: AgentConfig) => void;
-
-export function AppsSection({ config, installed, onChange }: { readonly config: AgentConfig; readonly installed: TenantToolPermissions; readonly onChange: Change })
-{
-    const ids = installed.map((app) => app.appId);
-    const chosen = chosenApps(config, ids);
-
-    if (installed.length === 0)
-    {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">조직에 설치한 앱이 없어요.</p>;
-    }
-
-    return (
-        <ul aria-label="앱" className="flex flex-col gap-2">
-            {installed.map((app) => (
-                <li key={app.appId}>
-                    <label className="flex items-center gap-2">
-                        <Checkbox checked={chosen.includes(app.appId)} onCheckedChange={(on) => onChange(withAppChosen(config, app.appId, on, ids))} />
-                        <span>{app.name}</span>
-                        <span className="font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{app.appId}</span>
-                    </label>
-                </li>
-            ))}
-        </ul>
-    );
-}
 
 export function RulesSection({ config, onChange }: { readonly config: AgentConfig; readonly onChange: Change })
 {
@@ -109,7 +81,7 @@ const useEventLists = (appIds: ReadonlyArray<string>): Readonly<Record<string, S
 
 const replaceAt = (triggers: ReadonlyArray<TriggerTemplate>, index: number, next: TriggerTemplate): ReadonlyArray<TriggerTemplate> => triggers.map((other, at) => (at === index ? next : other));
 
-export function TriggersSection({ config, installed, onChange }: { readonly config: AgentConfig; readonly installed: TenantToolPermissions; readonly onChange: Change })
+export function TriggersSection({ config, installed, onChange }: { readonly config: AgentConfig; readonly installed: ReadonlyArray<{ readonly appId: string; readonly name: string }>; readonly onChange: Change })
 {
     const triggers = config.triggers ?? [];
     const firstApp = installed[0]?.appId;
