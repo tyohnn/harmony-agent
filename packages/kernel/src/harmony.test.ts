@@ -260,12 +260,12 @@ describe("「전체」 팀의 하모니", () =>
 
 describe("조직은 하모니를 실행하는 길을 열지 못한다", () =>
 {
-    it("하모니는 초기 메시지가 없어 지금 실행이 서지 않는다(프로젝트에 더하지 못해 트리거도 없다)", async () =>
+    it("하모니는 지금 실행을 커널에서 managed 로 거절한다(창구 밖의 길도 같다, 2026-11-19. 프로젝트에 더하지 못해 트리거도 없다)", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
 
-        expect(await runDeployment(id, config, NOW)).toBeUndefined();
+        expect(await runDeployment(id, config, NOW)).toBe("managed");
     });
 });
 
