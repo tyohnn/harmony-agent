@@ -5,6 +5,8 @@ import { touches, type TenantEvent } from "@os-playground/agents";
  *
  * - 처음 붙으면 커서는 지금 머리다. 화면이 그린 값과 지금 값 사이의 쓰기는 붙자마자 한 번 견주는 지문이 잡는다.
  * - 다시 붙으면(`Last-Event-ID`) 그 번호 뒤를 읽어 제 토픽이 있으면 곧바로 지문을 다시 짓는다. 다시 붙는 사이의 쓰기를 놓치지 않는다.
+ *   다만 그 번호가 머리보다 한 쪽(`LOG_PAGE`)보다 더 뒤처졌거나 머리보다 앞서 있으면 로그를 읽지 않고 다시 맞춘다(`resumeStep`). 일부러 옛 번호를 보내
+ *   흐름마다 로그 전체를 읽히지 못하게 한다.
  * - 버스의 알림이 오거나 15초 ping 때마다 커서 뒤를 읽어 제 토픽과 겹치는 이벤트가 있을 때만 지문을 다시 짓는다. 알림을 잃어도 ping 이 잡는다.
  * - 「다시 맞추기(reset)」를 받으면 지문을 다시 짓고 커서를 머리로 옮긴다.
  *
@@ -42,6 +44,13 @@ export const resumedCursor = (lastEventId: string | null): number | undefined =>
 
     return Number(lastEventId.trim());
 };
+
+/**
+ * 다시 붙은 커서를 그대로 따라갈지. 머리보다 한 쪽(`limit`)보다 더 뒤처졌거나 머리보다 앞서 있으면 「다시 맞추기」처럼 지문을 한 번 견주고 커서를 머리로 옮긴다.
+ * 따라가도 되면 `undefined` 다.
+ */
+export const resumeStep = (resumed: number, head: number, limit: number = LOG_PAGE): CursorStep | undefined =>
+    head - resumed > limit || resumed > head ? { cursor: head, rebuild: true, more: false } : undefined;
 
 /** 커서 뒤를 한 번 읽은 결과로 다음 걸음을 정한다 */
 export const stepOf = (cursor: number, read: LogRead, topics: ReadonlySet<string>, limit: number = LOG_PAGE): CursorStep =>

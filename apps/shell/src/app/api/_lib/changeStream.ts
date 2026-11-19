@@ -1,6 +1,6 @@
-import { changeBus, type KernelConfig } from "@os-playground/kernel";
+import { changeBus, followLog, type KernelConfig } from "@os-playground/kernel";
 
-import { resumedCursor, stepOf, streamLine, LOG_PAGE } from "@/lib/changeCursor";
+import { LOG_PAGE, resumedCursor, resumeStep, stepOf, streamLine } from "@/lib/changeCursor";
 
 import { checkDelay, nextSignal } from "./channelDigest";
 
@@ -124,7 +124,7 @@ export const changeStream = (request: Request, kernel: KernelConfig, label: stri
 
                         while (more && !closed)
                         {
-                            const step = stepOf(cursor, await kernel.store.readTenantEvents(kernel.tenantId, cursor, LOG_PAGE), watching);
+                            const step = stepOf(cursor, await followLog(kernel, cursor, LOG_PAGE), watching);
 
                             cursor = step.cursor;
                             more = step.more;
@@ -144,6 +144,30 @@ export const changeStream = (request: Request, kernel: KernelConfig, label: stri
                 return following;
             };
 
+            // ⚠ 머리를 먼저 읽고 커서를 정한 뒤에 따라간다. 처음 붙으면 커서는 지금 머리이고, 화면을 그린 뒤 붙기 전의 쓰기는 붙자마자 한 번 견주는 지문이 잡는다.
+            //    다시 붙은 커서가 한 쪽보다 더 뒤처졌으면 로그를 읽지 않고 다시 맞춘다(`resumeStep`)
+            following = followLog(kernel, 0, 0).then((read) =>
+            {
+                const plan = resumed === undefined ? { cursor: read.head, rebuild: true } : resumeStep(resumed, read.head);
+
+                cursor = plan?.cursor ?? cursor;
+
+                if (plan?.rebuild === true)
+                {
+                    schedule();
+                }
+            }, (error: unknown) =>
+            {
+                console.error(`[shell] 조직의 로그를 읽다가 멈췄어요(${label})`, error);
+                close();
+            });
+
+            if (resumed !== undefined)
+            {
+                void follow();
+            }
+
+            // ⚠ 구독은 머리 읽기를 세운 뒤에 한다. 그 사이 알림이 와도 따라가기는 머리 읽기 뒤에 줄을 서서 커서 0 에서 읽지 않는다
             stop = changeBus().subscribe(kernel.tenantId, (seq) =>
             {
                 if (seq > cursor)
@@ -151,20 +175,6 @@ export const changeStream = (request: Request, kernel: KernelConfig, label: stri
                     void follow();
                 }
             });
-
-            if (resumed === undefined)
-            {
-                // ⚠ 처음 붙으면 커서는 지금 머리이고, 화면을 그린 뒤 붙기 전의 쓰기는 붙자마자 한 번 견주는 지문이 잡는다
-                following = kernel.store.readTenantEvents(kernel.tenantId, 0, 0).then((read) =>
-                {
-                    cursor = Math.max(cursor, read.head);
-                }, (error: unknown) => console.error(`[shell] 조직의 로그를 읽다가 멈췄어요(${label})`, error));
-                void following.then(schedule);
-            }
-            else
-            {
-                void follow();
-            }
 
             ping = setInterval(() =>
             {
