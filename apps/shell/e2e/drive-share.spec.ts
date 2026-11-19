@@ -81,7 +81,9 @@ test.describe("드라이브 파일의 공유", () =>
         await page.goto(`/projects/${project.id}?file=${encodeURIComponent(file)}&from=${encodeURIComponent(`team:${team.id}`)}`);
         await expect(page.getByRole("region", { name: "드라이브" }).getByRole("list", { name: "공유받은 파일" })).toContainText(file);
 
-        // 4. 나: 공유를 거둔다
+        // 4. 나: 팀 공간으로 돌아가 공유를 거둔다
+        await page.goto(`/drive/teams/${team.id}`);
+        await page.getByRole("button", { name: file }).click();
         await mine.getByRole("button", { name: "공유" }).click();
         await dialog.getByRole("button", { name: `캠페인 ${stamp} 공유 끊기` }).click();
         await expect(dialog.getByRole("list", { name: "공유한 공간" })).toHaveText("아직 공유한 공간이 없어요.");
