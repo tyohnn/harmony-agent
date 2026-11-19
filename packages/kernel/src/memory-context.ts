@@ -1,4 +1,4 @@
-import { channelOfSpace, composeMemory, frontmatterOf, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, promptIndex, type Audience, type MemoryPlace, type PlacedMemory } from "@os-playground/agents";
+import { channelOfSpace, composeMemory, frontmatterOf, indexWriter, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, promptIndex, type Audience, type PlacedMemory, type MemoryPlace } from "@os-playground/agents";
 
 import { rangeOfSession } from "./access";
 import { readChannelFile, writeChannelFile } from "./channel-context";
@@ -20,15 +20,22 @@ import { errorText } from "./failure";
  */
 const LEGACY_SUMMARY = ".channel/요약.md";
 
-/** 그 세션의 메모리 자리와 청중. 세션이 없으면 `undefined` 다 */
-export const sessionPlaces = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<{ readonly audience: Audience; readonly places: ReadonlyArray<MemoryPlace> } | undefined> =>
+/** 그 세션의 메모리 자리(프로젝트 · 에이전트)와 청중. `keepsIndex` 는 이 배포가 프로젝트의 MEMORY.md 를 고치는 코디네이터인지다. 세션이 없으면 `undefined` 다 */
+export const sessionPlaces = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<{ readonly audience: Audience; readonly places: ReadonlyArray<MemoryPlace>; readonly keepsIndex: boolean } | undefined> =>
 {
     const range = await rangeOfSession(sessionId, config);
 
-    return range === undefined ? undefined : { audience: range.audience, places: memoryPlaces(range.audience, range.roster, instanceId) };
+    if (range === undefined)
+    {
+        return undefined;
+    }
+
+    const places = memoryPlaces(range.audience, instanceId);
+
+    return { audience: range.audience, places, keepsIndex: places.some((place) => place.kind === "project" && indexWriter(place, range.roster, instanceId)) };
 };
 
-/** 팀 · 프로젝트의 MEMORY.md 가 한 번도 없었으면 걷은 채널 요약을 옮긴다. 요약을 쓴 이를 그대로 적고 요약 파일은 둔다 */
+/** 프로젝트의 MEMORY.md 가 한 번도 없었으면 걷은 채널 요약을 옮긴다. 요약을 쓴 이를 그대로 적고 요약 파일은 둔다 */
 const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Promise<void> =>
 {
     const channel = channelOfSpace(place.space);
@@ -50,7 +57,7 @@ const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Pro
 /** 자리 하나의 재료. 읽을 수 없는 자리는 빈 자리로 싣는다(쓰기 전의 자리와 같다) */
 const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig, now: Date): Promise<PlacedMemory> =>
 {
-    if (place.kind === "team" || place.kind === "project")
+    if (place.kind === "project")
     {
         await moveChannelSummary(place, config).catch((error: unknown) => console.warn(`[kernel] 채널 요약을 메모리로 옮기지 못했어요: ${errorText(error)}`));
     }
@@ -106,7 +113,7 @@ export const memoryPrompt = async (sessionId: string, instanceId: string, config
         return undefined;
     }
 
-    const guide = memoryGuide(found.places);
+    const guide = memoryGuide(found.places, { keepsIndex: found.keepsIndex });
 
     if (found.audience.kind === "channel")
     {

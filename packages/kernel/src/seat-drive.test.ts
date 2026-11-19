@@ -98,7 +98,7 @@ beforeAll(async () =>
 
 describe("턴 앞에 받기", () =>
 {
-    it("프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트 공간과 공유받은 파일을 그 폴더에 싣고, 공유하지 않은 파일은 싣지 않는다", async () =>
+    it("프로젝트 → 에이전트 공간과 공유받은 파일을 그 폴더에 싣고, 공유하지 않은 파일과 참여한 팀의 공간은 싣지 않는다(메모리의 자리와 같다)", async () =>
     {
         const pulled = await (await threadDrive()).pull([]);
         const files = Object.fromEntries(pulled.put.map((each) => [each.file, "data" in each.source ? decode(each.source.data) : each.source.url]));
@@ -107,7 +107,6 @@ describe("턴 앞에 받기", () =>
             "project/메모.md": "첫 메모",
             "project/표.md": "첫 표",
             [`shared/team-${slugs.design}/시안/D.md`]: "첫 시안",
-            [`team/${slugs.planning}/방식.md`]: "기획팀의 방식",
             "agent/노트.md": "일솜씨",
         });
         expect(pulled.remove).toEqual([]);
@@ -127,7 +126,8 @@ describe("턴 앞에 받기", () =>
 
         expect(drive.spec).toEqual({ root: places.drive, manifest: places.manifest, limit: 4 * 1024 * 1024, batch: { files: 100, bytes: 32 * 1024 * 1024 } });
         expect(drive.guide).toContain(`드라이브 공간을 ${places.drive} 에 맞춰 두었다`);
-        expect(drive.guide).toContain(`- team/${slugs.planning}/: 팀 공간`);
+        expect(drive.guide).toContain("- project/: 프로젝트 공간");
+        expect(drive.guide).not.toContain("- team/");
         expect(drive.guide).toContain("`보고서 (기획봇 고침).md` 같은 사본");
         expect(drive.guide).toContain("shared/: 다른 공간에서 공유받은 파일");
     });
@@ -168,7 +168,7 @@ describe("턴 끝에 올리기", () =>
         expect((await readDriveFile(project, "표 (기획봇 고침).md", minji, config))?.content).toBe("기획봇의 표");
     });
 
-    it("이 세션보다 넓은 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 업로드하지 않고 그 이유를 알린다", async () =>
+    it("맞추지 않는 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 업로드하지 않고 그 이유를 알린다", async () =>
     {
         const saved = await (await threadDrive()).save([
             { file: `team/${slugs.planning}/방식.md`, baseVersion: 1, size: 3, data: encode("고침") },
@@ -180,7 +180,7 @@ describe("턴 끝에 올리기", () =>
 
         expect(saved.answer.results.map((each) => each.outcome)).toEqual(["held", "held", "held", "held", "held"]);
         expect(saved.event?.held).toEqual([
-            { file: `team/${slugs.planning}/방식.md`, reason: "wider" },
+            { file: `team/${slugs.planning}/방식.md`, reason: "outside" },
             { file: "agent/노트.md", reason: "readonly" },
             { file: `shared/team-${slugs.design}/시안/새.md`, reason: "outside" },
             { file: "dm/x.md", reason: "outside" },

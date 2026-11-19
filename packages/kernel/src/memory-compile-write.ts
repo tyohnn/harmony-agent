@@ -2,7 +2,6 @@ import {
     dropDuplicateFacts,
     finishedContent,
     MEMORY_INDEX,
-    memoryLinks,
     namedPlan,
     planFacts,
     toolPathOf,
@@ -17,39 +16,10 @@ import { markContested } from "./memory-contest";
 import type { CompileOutcome, Compiler, ReadPlace } from "./memory-compiler";
 
 /**
- * 정리기의 쓰기 쪽: 모은 사실을 파일마다 계획해 한 번씩 고쳐 쓰고, 새 파일을 DM 의 MEMORY.md 에 잇는다(2026-11-12, 실물 시험의 ④ ⑤).
+ * 정리기의 쓰기 쪽: 모은 사실을 파일마다 계획해 한 번씩 고쳐 쓴다(2026-11-12, 실물 시험의 ④ ⑤). MEMORY.md 는 쓰지 않는다. 정리기가 쓰는 프로젝트의
+ * MEMORY.md 는 코디네이터의 자리다(2026-11-18).
  * 날것을 잡고 묶는 흐름은 `memory-compile.ts` 다.
  */
-
-/** 새로 쓴 파일을 MEMORY.md 에 잇는 줄. 이미 가리키는 이름은 빼고, 글 끝에 붙인 글을 돌려준다. 붙일 줄이 없으면 `undefined` 다 */
-const withLinks = (text: string, fresh: ReadonlyArray<FilePlan>): string | undefined =>
-{
-    const linked = memoryLinks(text);
-    const lines = fresh.filter((plan) => !linked.includes(plan.name)).map((plan) => `- [[${plan.name}]]: ${plan.description}`);
-
-    return lines.length === 0 ? undefined : `${text.replace(/\s*$/, "")}${text.trim() === "" ? "" : "\n"}${lines.join("\n")}\n`;
-};
-
-/**
- * 새 파일을 DM 의 MEMORY.md 에 한 줄로 잇는다. 이미 가리키면 둔다. 이번에 MEMORY.md 를 고쳐 쓴 계획이 있으면 그 버전에 함께 실었으므로 따로 쓰지 않는다
- * (2026-11-12, 실물 시험의 ⑤: 한 번에 MEMORY.md 의 버전이 둘 오르지 않게)
- */
-const linkIndex = async (place: MemoryPlace, fresh: ReadonlyArray<FilePlan>, by: DriveCaller, config: KernelConfig, now: Date): Promise<void> =>
-{
-    // ⚠ 팀 · 프로젝트의 MEMORY.md 에는 잇지 않는다. 그 채널의 코디네이터가 고치는 자리다. (에이전트 공간은 정리기가 아예 쓰지 않는다)
-    if (place.kind !== "dm" || fresh.length === 0)
-    {
-        return;
-    }
-
-    const current = await readDriveFile(place.space, MEMORY_INDEX, by, config);
-    const content = withLinks(current?.content ?? "", fresh);
-
-    if (content !== undefined)
-    {
-        await writeDriveFile(place.space, { path: MEMORY_INDEX, content, baseVersion: current?.version ?? 0 }, by, config, now);
-    }
-};
 
 /** 고쳐 쓴 것 하나. 충돌이면 표시만 하고, 아니면 쓸 글과 (이름을 지었으면 바뀐) 계획이다 */
 type Drafted =
@@ -80,7 +50,7 @@ const originOf = (sourced: ReadonlyArray<SourcedFact>, claim: string, claims: Re
 
 /**
  * 모은 사실을 파일마다 한 번씩 고쳐 써서 버전 하나로 쓴다(2026-11-12, 실물 시험의 ⑤). 시계 한 번에 같은 자리로 간 날것들의 사실을 함께 계획하므로, 한 파일의
- * 버전은 사실마다가 아니라 한 번 오른다. DM 의 MEMORY.md 는 새 파일의 줄까지 실어 마지막에 한 번 쓴다.
+ * 버전은 사실마다가 아니라 한 번 오른다.
  */
 export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: ReadonlyArray<ReadPlace>, targets: ReadonlyArray<MemoryPlace>, compiler: Compiler, by: DriveCaller, config: KernelConfig, now: Date): Promise<CompileOutcome> =>
 {
@@ -89,7 +59,6 @@ export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: Read
     const taken = new Map(read.map((each) => [each.place.root, new Set([...each.files.map((file) => file.path), ...plans.filter((plan) => plan.place.root === each.place.root).map((plan) => plan.path)])]));
     const written: Array<string> = [];
     const contested: Array<string> = [];
-    const fresh: Array<FilePlan> = [];
 
     const draft = async (plan: FilePlan): Promise<Drafted> =>
     {
@@ -131,7 +100,7 @@ export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: Read
         return { kind: "write", plan: settled, content, baseVersion: current?.version ?? 0 };
     };
 
-    const put = async (plan: FilePlan, content: string, baseVersion: number): Promise<boolean> =>
+    const put = async (plan: FilePlan, content: string, baseVersion: number): Promise<void> =>
     {
         const outcome = await writeDriveFile(plan.place.space, { path: plan.path, content, baseVersion }, by, config, now);
 
@@ -144,12 +113,9 @@ export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: Read
         {
             written.push(toolPathOf(plan.place, plan.path));
         }
-
-        return outcome?.kind === "written";
     };
 
-    // ⚠ MEMORY.md 는 맨 뒤다. 새 파일의 이름이 정해진 뒤 그 줄까지 실어 한 번에 쓴다
-    for (const plan of [...plans.filter((each) => each.path !== MEMORY_INDEX), ...plans.filter((each) => each.path === MEMORY_INDEX)])
+    for (const plan of plans)
     {
         const drafted = await draft(plan);
 
@@ -163,24 +129,7 @@ export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: Read
             continue;
         }
 
-        const linked = drafted.plan.path === MEMORY_INDEX && drafted.plan.place.kind === "dm"
-            ? withLinks(drafted.content, fresh.filter((each) => each.place.root === drafted.plan.place.root)) ?? drafted.content
-            : drafted.content;
-
-        if ((await put(drafted.plan, linked, drafted.baseVersion)) && !drafted.plan.existing && drafted.plan.path !== MEMORY_INDEX)
-        {
-            fresh.push(drafted.plan);
-        }
-    }
-
-    for (const place of targets)
-    {
-        const indexWritten = written.includes(toolPathOf(place, MEMORY_INDEX));
-
-        if (!indexWritten)
-        {
-            await linkIndex(place, fresh.filter((plan) => plan.place.root === place.root), by, config, now);
-        }
+        await put(drafted.plan, drafted.content, drafted.baseVersion);
     }
 
     return { written, contested };

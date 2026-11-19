@@ -49,9 +49,9 @@ describe("정리기의 실물 모델", () =>
         const { fetcher, sent } = recorder({ content: [{ type: "tool_use", name: "record_facts", input: { facts: [] } }] });
         const compiler = anthropicCompiler(kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" }), fetcher);
 
-        await compiler?.extract({ kind: "thread_turn", text: "사람: 마감은 금요일", places: [{ ...place, root: "/memories/team/marketing", kind: "team" }] });
+        await compiler?.extract({ kind: "thread_turn", text: "사람: 마감은 금요일", places: [{ ...place, root: "/memories/agent", kind: "agent" }] });
 
-        expect(sent[0]?.body).toMatchObject({ tools: [{ name: "record_facts", input_schema: { properties: { facts: { items: { properties: { place: { enum: ["/memories/team/marketing"] } } } } } } }] });
+        expect(sent[0]?.body).toMatchObject({ tools: [{ name: "record_facts", input_schema: { properties: { facts: { items: { properties: { place: { enum: ["/memories/agent"] } } } } } } }] });
     });
 
     it("날것은 <capture> 울타리 안에 자료로 싣고, 날것이 울타리를 닫으려 해도 닫히지 않는다", async () =>
@@ -111,7 +111,7 @@ describe("정리기의 실물 모델", () =>
     {
         const env = kernelEnv({ PATH: process.env.PATH, CLAUDE_API_KEY: "sk-test" });
 
-        await expect(anthropicCompiler(env, recorder({}, 529).fetcher)?.extract({ kind: "dm_turn", text: "가", places: [place] })).rejects.toThrow("529");
-        await expect(anthropicCompiler(env, recorder({ content: [{ type: "text", text: "싫다" }] }).fetcher)?.extract({ kind: "dm_turn", text: "가", places: [place] })).rejects.toThrow("도구를 호출하지 않았어요");
+        await expect(anthropicCompiler(env, recorder({}, 529).fetcher)?.extract({ kind: "thread_turn", text: "가", places: [place] })).rejects.toThrow("529");
+        await expect(anthropicCompiler(env, recorder({ content: [{ type: "text", text: "싫다" }] }).fetcher)?.extract({ kind: "thread_turn", text: "가", places: [place] })).rejects.toThrow("도구를 호출하지 않았어요");
     });
 });

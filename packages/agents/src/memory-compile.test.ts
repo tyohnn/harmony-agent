@@ -43,16 +43,13 @@ describe("뽑은 사실을 파일마다 모은다", () =>
         ], [project], files)).toEqual([]);
     });
 
-    it("팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리이고 에이전트의 MEMORY.md 는 모든 대화에 실리므로 다른 파일로 보낸다. DM 의 MEMORY.md 는 정리기가 고친다", () =>
+    it("프로젝트의 MEMORY.md 는 코디네이터의 자리이고 에이전트의 MEMORY.md 는 모든 대화에 실리므로 정리기는 MEMORY.md 를 고치지 않고 다른 파일로 보낸다", () =>
     {
-        const dm: MemoryPlace = { kind: "dm", root: "/memories/dm", space: { kind: "dm", instanceId: "카피", userId: "u" } };
         const [toProject] = planFacts([{ place: "/memories/project", claim: "회의는 월요일", type: "project", file: "/memories/project/MEMORY.md" }], [project], files);
         const [toAgent] = planFacts([{ place: "/memories/agent", claim: "짧게 답한다", type: "feedback", file: "/memories/agent/MEMORY.md" }], [agent], files);
-        const [toDm] = planFacts([{ place: "/memories/dm", claim: "보고는 아침에", type: "feedback", file: "/memories/dm/MEMORY.md" }], [dm], new Map([["/memories/dm", [{ path: "memory/MEMORY.md" }]]]));
 
         expect(toProject?.path).not.toBe("memory/MEMORY.md");
         expect(toAgent?.path).not.toBe("memory/MEMORY.md");
-        expect(toDm?.path).toBe("memory/MEMORY.md");
     });
 
     it("새 파일의 경로가 겹치면 뒤에 수를 붙이고, 같은 파일로 가는 사실은 한 계획에 모은다", () =>
@@ -160,8 +157,6 @@ describe("쓸 글", () =>
 
 describe("겹치는 사실을 버린다", () =>
 {
-    const dm: MemoryPlace = { kind: "dm", root: "/memories/dm", space: { kind: "dm", instanceId: "카피", userId: "나" } };
-
     it("그 자리의 MEMORY.md 에 이미 적힌 사실은 새 파일로 만들지 않는다. 띄어쓰기 · 문장부호 · 조사 앞뒤가 달라도 같은 사실이다", () =>
     {
         const facts = dropDuplicateFacts([

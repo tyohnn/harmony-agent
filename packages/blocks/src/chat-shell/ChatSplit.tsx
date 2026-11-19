@@ -36,9 +36,14 @@ export function ChatSplit({ pane, side, defaultWidth, labels, className }: ChatS
 {
     const text = { ...CHAT_SHELL_LABELS, ...labels };
 
+    // ⚠ **오른쪽 칸이 없어도 같은 묶음 안에 열쇠를 단 칸의 배열로 둔다(2026-11-17).** 라이브러리의 `Group` 은 자식을 `[children, 미리보기들]` 의 첫 칸에
+    //    넣으므로, 칸이 하나일 때 요소 하나를 넘기고 셋일 때 배열을 넘기면 React 가 첫 칸을 다른 것으로 보고 대화를 다시 세운다. 대화 안의 앱 화면(iframe)도
+    //    다시 뜬다. 늘 열쇠를 단 배열이면 사이드 패널을 여닫아도 대화 칸은 그대로다
+    const paneCell = <ResizablePanel key="pane" id="chat-pane" minSize={MIN_PANE}>{pane}</ResizablePanel>;
+
     if (side === undefined)
     {
-        return <div data-slot="chat-split" className={cn("flex min-h-0 flex-1 flex-col", className)}>{pane}</div>;
+        return <ResizablePanelGroup data-slot="chat-split" orientation="horizontal" className={cn("min-h-0 flex-1", className)}>{[paneCell]}</ResizablePanelGroup>;
     }
 
     /*
@@ -47,16 +52,20 @@ export function ChatSplit({ pane, side, defaultWidth, labels, className }: ChatS
      */
     return (
         <ResizablePanelGroup data-slot="chat-split" orientation="horizontal" className={cn("min-h-0 flex-1", className)}>
-            <ResizablePanel minSize={MIN_PANE}>{pane}</ResizablePanel>
-            <ResizableHandle aria-label={text.resize} className="bg-transparent" />
-            <ResizablePanel
-                defaultSize={defaultWidth ?? DEFAULT_SIDE}
-                minSize={MIN_SIDE}
-                maxSize={MAX_SIDE}
-                style={OPEN_SHADOW}
-            >
-                {side}
-            </ResizablePanel>
+            {[
+                paneCell,
+                <ResizableHandle key="handle" aria-label={text.resize} className="bg-transparent" />,
+                <ResizablePanel
+                    key="side"
+                    id="chat-side"
+                    defaultSize={defaultWidth ?? DEFAULT_SIDE}
+                    minSize={MIN_SIDE}
+                    maxSize={MAX_SIDE}
+                    style={OPEN_SHADOW}
+                >
+                    {side}
+                </ResizablePanel>,
+            ]}
         </ResizablePanelGroup>
     );
 }

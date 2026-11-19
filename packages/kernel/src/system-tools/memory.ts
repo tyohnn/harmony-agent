@@ -1,6 +1,8 @@
 import {
+    frontmatterOf,
     isMemoryFile,
     isMemoryPath,
+    MEMORY_INDEX,
     resolveMemoryPath,
     searchMemory,
     toolPathOf,
@@ -20,8 +22,9 @@ import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, IN
  *
  * ⚠ **모양은 Anthropic API 의 memory tool(`memory_20250818`)의 명령을 따른다.** view · create · str_replace · insert · delete · rename 이고 칸 이름도
  *    같다(`path` · `view_range` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` · `old_path` · `new_path`). 모델이 익숙한 모양이라서다.
- *    다만 명령 하나가 도구 하나다. 묻지 않는 것을 view 하나로 두려면 도구가 갈라져야 한다.
- * ⚠ **경로는 자리로 호출한다**(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`). 도메인의 `memoryPlaces` 가 그 세션의
+ *    다만 명령 하나가 도구 하나다. 묻지 않는 것을 view 하나로 두려면 도구가 갈라져야 한다. 자리마다의 목록을 한 번에 보는 `memory.list` 는
+ *    우리가 더했다(2026-11-17). 읽기만 해서 묻지 않는다.
+ * ⚠ **경로는 자리로 호출한다**(`/memories/project` · `/memories/agent`, 2026-11-17 에 팀 · DM 자리를 걷었다). 도메인의 `memoryPlaces` 가 그 세션의
  *    청중으로 자리를 선택하고, `resolveMemoryPath` 가 그 자리의 공간 안 `memory/…` 로 옮긴다. 이 세션에 없는 자리는 없는 것으로 답한다.
  * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 호출하므로 청중 판정 · 비공개 채널에서 에이전트 메모리를
  *    거절하는 일이 드라이브의 문 하나에서 일어난다. 이 파일이 더 지키는 것은 셋이다: MEMORY.md 밖의 파일은 frontmatter 의 name · description 이 있어야
@@ -93,6 +96,41 @@ export const memoryView = defineTool({
                 return ok({ path: toolPathOf(resolved.place, resolved.path), version: file.version, lines: lines.length, content });
             }
         }
+    },
+});
+
+export const memoryList = defineTool({
+    name: "memory.list",
+    description: "이 세션의 메모리 자리마다 MEMORY.md 와 메모리 파일의 목록(경로 · name · description)을 돌려준다. 본문은 싣지 않는다. 본문은 memory_view 로 연다.",
+    input: Schema.Struct({
+        place: Schema.optionalKey(Schema.Literals(["project", "agent"]).annotate({ description: "한 자리만 볼 때 그 자리(project · agent). 비우면 이 세션의 자리 모두다" })),
+    }),
+    access: "deployment",
+    readOnly: true,
+    run: async (input, caller, config) =>
+    {
+        const places = (await placesOf(caller, config)).filter((place) => input.place === undefined || place.kind === input.place);
+        const listed = await Promise.all(places.map(async (place) =>
+        {
+            const entries = ((await listSpace(place.space, bySession(caller), config)) ?? []).filter((entry) => entry.shared === undefined);
+            const index = entries.some((entry) => entry.path === MEMORY_INDEX) ? [{ path: toolPathOf(place, MEMORY_INDEX) }] : [];
+            // ⚠ meta 칸이 빈 지난 파일은 그 글의 frontmatter 를 읽는다. 읽은 때는 올리지 않는다(목록에 선 것은 읽은 것이 아니다)
+            const files = await Promise.all(entries.filter((entry) => isMemoryFile(entry.path)).sort((left, right) => left.path.localeCompare(right.path)).map(async (entry) =>
+            {
+                const read = entry.meta === undefined ? await readDriveFile(place.space, entry.path, bySession(caller), config) : undefined;
+                const meta = entry.meta ?? (read === undefined || read.content === null ? undefined : frontmatterOf(read.content));
+
+                return {
+                    path: toolPathOf(place, entry.path),
+                    ...(meta?.name === undefined ? {} : { name: meta.name }),
+                    ...(meta?.description === undefined ? {} : { description: meta.description }),
+                };
+            }));
+
+            return { path: place.root, kind: place.kind, files: [...index, ...files] };
+        }));
+
+        return ok({ places: listed });
     },
 });
 
@@ -277,4 +315,4 @@ export const memorySearch = defineTool({
     },
 });
 
-export const MEMORY_TOOLS: ReadonlyArray<SystemTool> = [memoryView, memorySearch, memoryCreate, memoryStrReplace, memoryInsert, memoryDelete, memoryRename];
+export const MEMORY_TOOLS: ReadonlyArray<SystemTool> = [memoryView, memoryList, memorySearch, memoryCreate, memoryStrReplace, memoryInsert, memoryDelete, memoryRename];

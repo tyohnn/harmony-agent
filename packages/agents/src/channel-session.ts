@@ -64,8 +64,11 @@ const COMPACT_HOOKS: ReadonlySet<string> = new Set(["PreCompact", "PostCompact"]
  * 마지막 브리핑 뒤에 SDK 가 대화를 압축했는가. 압축하면 SDK 가 `PreCompact` · `PostCompact` 훅을 호출하고 `compact_boundary` 시스템 메시지를 낸다
  * (SDK 0.3.318 의 타입). 실물 녹화로는 아직 보지 못해 셋 가운데 하나만 와도 압축으로 본다.
  */
-export const compactedSince = (events: ReadonlyArray<SessionEvent>): boolean =>
-    sinceBriefing(events).some((event) => (event.kind === "hook" && COMPACT_HOOKS.has(event.name)) || (event.kind === "sdk.other" && event.subtype === "compact_boundary"));
+export const compactedSince = (events: ReadonlyArray<SessionEvent>): boolean => sinceBriefing(events).some(isCompaction);
+
+/** SDK 가 대화를 압축했다는 이벤트인가(`PreCompact` · `PostCompact` 훅, `compact_boundary`). 메모리의 고정(`memory-snapshot.ts`)도 같이 쓴다 */
+export const isCompaction = (event: SessionEvent): boolean =>
+    (event.kind === "hook" && COMPACT_HOOKS.has(event.name)) || (event.kind === "sdk.other" && event.subtype === "compact_boundary");
 
 /** 알림이 닿았을 때 지금 실행할지. 쉬고 있고 대기열이 비었고 쌓인 알림이 있을 때만이다. 대기열의 다음 턴은 알림을 브리핑으로 함께 받는다 */
 export const wakesNow = (state: { readonly running: boolean; readonly queued: number; readonly pending: number }): boolean =>

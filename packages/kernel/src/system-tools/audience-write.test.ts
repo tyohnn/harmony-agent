@@ -16,7 +16,7 @@ import { tempRoot, type TempRoot } from "../testing/root";
 import { SYSTEM_TOOLS } from "./index";
 import { WIDER_CHANNEL } from "./channel";
 import { WIDER_SPACE } from "./drive";
-import { AGENT_MEMORY_READONLY } from "./memory-access";
+import { AGENT_MEMORY_READONLY, NO_PLACE } from "./memory-access";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
@@ -103,12 +103,12 @@ describe("비공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
         expect(await call("thread.send", { channel: `team:${cast.marketing}`, thread: roots.marketing, member: "조사", text: "가나 커피 인수 건도 함께 봐 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
     });
 
-    it("비공개 채널에서 실행되는 팀장의 턴은 에이전트 메모리에 쓰지 못하고(읽기 전용), 그 채널의 메모리에는 쓴다(memory.create)", async () =>
+    it("비공개 채널에서 실행되는 팀장의 턴은 에이전트 메모리에 쓰지 못한다(읽기 전용). 팀 채널에는 메모리 자리가 없다(2026-11-17)", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("memory.create", { path: "/memories/agent/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
-        expect(await call("memory.create", { path: `/memories/team/${teamSlug("기밀", cast.secret)}/MEMORY.md`, file_text: "- 가나 커피를 인수한다" }, secret)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `/memories/team/${teamSlug("기밀", cast.secret)}/MEMORY.md`, file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: NO_PLACE });
     });
 
     it("비공개 채널의 턴은 공개 채널의 공간에 쓰지 못하고, 제 채널의 공간에는 쓴다. 공개 채널의 공간은 쓸 수 없는 공간으로 보인다", async () =>
@@ -141,12 +141,11 @@ describe("DM 의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 
 describe("공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
-    it("공개 채널의 턴은 조직의 누구나 보는 대화라 지금처럼 그 채널의 공간에 쓰고 그 채널의 핵심 메모리를 고친다", async () =>
+    it("공개 채널의 턴은 조직의 누구나 보는 대화라 지금처럼 그 채널의 공간에 쓴다", async () =>
     {
         const open = await sessionOf(cast.lead, { threadId: roots.marketing, openedBy: LOCAL_USER.id });
 
         expect(await call("drive.write", { space: `team:${cast.marketing}`, path: "일정.md", content: "10월" }, open)).toMatchObject({ ok: true });
-        expect(await call("memory.create", { path: `/memories/team/${teamSlug("마케팅", cast.marketing)}/MEMORY.md`, file_text: "- 10월에 연다" }, open)).toMatchObject({ ok: true });
     });
 });
 
