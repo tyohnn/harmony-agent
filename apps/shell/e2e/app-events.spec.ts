@@ -6,15 +6,16 @@ import { approveUntilIdle, README, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 앱 이벤트(2026-11-18, 프로젝트의 트리거). 「앱이 먼저 실행하기」를 MCP Events 로 한다: 에이전트 정의의 트리거에서 본보기 앱의 `card.added` 를
- * 고르고 그 에이전트를 프로젝트에 더하면, 프로젝트 화면 「설정」 탭의 「트리거」에 앱 이벤트 줄이 꺼진 채 선다. 켜면 앱에 구독을 신청하고, 앱 화면이 아닌 곳에서
+ * 앱 이벤트(2026-11-18, 프로젝트의 트리거). 「앱이 먼저 실행하기」를 MCP Events 로 한다: 에이전트 정의의 트리거에서 본보기 앱을 고르면 그 앱의
+ * 이벤트 목록(`events/list`)이 선택 칸에 서고, 거기서 `card.added` 를 고르고 그 에이전트를 프로젝트에 더하면, 프로젝트 화면 「설정」 탭의 「트리거」에 앱 이벤트 줄이 꺼진 채 선다. 켜면 앱에 구독을 신청하고, 앱 화면이 아닌 곳에서
  * 카드가 생기면 앱이 서명해 보낸 이벤트가 그 에이전트를 그 줄의 말로 실행해 프로젝트의 「세션」 탭에 선다.
  *
  * ⚠ 본보기 앱을 `todo-events` 라는 번호로 따로 설치한다. 앱 e2e(`apps.spec.ts`)가 같은 서버를 `sample-todo` 로 설치하고 함께 실행되기
  *    때문에, 같은 번호로 다른 권한을 적으면 서로 덮는다.
  * ⚠ 줄의 말은 README 테이프(`recordings/readme-fix`)의 첫 메시지이다. 앱 이벤트가 연 세션은 그 테이프로 실행되고 첫 승인에서 기다린다.
  * ⚠ 줄은 테스트의 끝에서 끈다. DB(`.sessions/ledger`)는 실행마다 남으므로 끄지 않으면 다음 실행의 카드가 이 에이전트도 실행한다.
- * ⚠ 구독 신청 · 실패의 이유 · 꺼 둔 줄 · 권한을 거둔 앱 · 같은 번호는 커널 테스트(`packages/kernel/src/trigger-app-events.test.ts`)가 잰다.
+ * ⚠ 구독 신청 · 실패의 이유 · 꺼 둔 줄 · 권한을 거둔 앱 · 같은 번호 · 이벤트 목록을 못 읽는 이유는 커널 테스트(`packages/kernel/src/trigger-app-events.test.ts`)가,
+ *    목록을 못 읽었거나 비었을 때 직접 적는 칸은 규칙 테스트(`apps/shell/src/lib/appEvents.test.ts`)가 잰다.
  */
 const MANIFEST = {
     id: "todo-events",
@@ -38,7 +39,7 @@ const json = async <T>(response: Promise<{ json: () => Promise<unknown> }>): Pro
 
 test.describe("앱 이벤트", () =>
 {
-    test("에이전트 정의에서 앱 이벤트를 고른 에이전트를 프로젝트에 더하고 그 줄을 켜면, 카드가 생길 때 그 에이전트의 세션이 「세션」 탭에 서고 틀린 서명은 받지 않으며 끄면 앱도 뗀다", async ({ page, request }) =>
+    test("에이전트 정의에서 앱의 이벤트 목록으로 앱 이벤트를 고른 에이전트를 프로젝트에 더하고 그 줄을 켜면, 카드가 생길 때 그 에이전트의 세션이 「세션」 탭에 서고 틀린 서명은 받지 않으며 끄면 앱도 뗀다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `카드 정리 ${stamp}`;
@@ -59,7 +60,12 @@ test.describe("앱 이벤트", () =>
 
         await expect(row).toContainText("앱 이벤트");
         await row.getByRole("combobox", { name: "앱" }).selectOption("todo-events");
-        await row.getByRole("textbox", { name: "이벤트 이름" }).fill("card.added");
+
+        const picker = row.getByRole("combobox", { name: "이벤트" });
+
+        await expect(picker).toContainText("card.added · 할 일 카드가 새로 생겼어요.");
+        await expect(picker).toContainText("card.completed · 할 일 카드를 끝냈어요.");
+        await picker.selectOption("card.added");
         await row.getByRole("textbox", { name: "보낼 메시지" }).fill(README);
         await page.getByRole("button", { name: "새 버전으로 저장" }).click();
         await expect(page.getByRole("dialog").filter({ hasText: "새 버전으로 저장했어요" })).toBeVisible();

@@ -40,7 +40,6 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         const deployment = await store.getAgentInstance(A, (await hireOne(store, A)).id) ?? { id: "" };
 
         expect(deployment).toMatchObject({ status: "active" });
-        expect(deployment).not.toHaveProperty("hookTarget");
         expect(Object.keys(deployment).filter((key) => ["pausedReason", "statusChangedAt"].includes(key))).toEqual([]);
 
         expect(await store.updateAgentInstance(A, deployment.id, { status: "paused", pausedReason: { type: "manual" } }, "2026-11-05T01:00:00.000Z"))

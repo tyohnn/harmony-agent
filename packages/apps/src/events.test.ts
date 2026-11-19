@@ -52,10 +52,10 @@ describe("MCP Events 구독", () =>
 
     it("구독의 매개변수는 콜백 주소와 우리가 만든 whsec_ 비밀을 싣고, 지난 이벤트는 받지 않으며(cursor: null) 끝나는 때를 두지 않는다(ttlMs: null)", () =>
     {
-        expect(subscribeParams("card.added", "https://os.example/api/apps/sample-todo/events/aes_1", SECRET)).toEqual({
+        expect(subscribeParams("card.added", "https://os.example/api/triggers/t_1/app-events", SECRET)).toEqual({
             name: "card.added",
             arguments: {},
-            delivery: { mode: "webhook", url: "https://os.example/api/apps/sample-todo/events/aes_1", secret: SECRET },
+            delivery: { mode: "webhook", url: "https://os.example/api/triggers/t_1/app-events", secret: SECRET },
             cursor: null,
             ttlMs: null,
         });

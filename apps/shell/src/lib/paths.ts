@@ -261,6 +261,8 @@ export const paths = {
     /** 스토어의 커넥터 탭과 커넥터 하나(`GET`) · 설치하기(`POST`) */
     storeConnectorsApi: (): string => "/api/store/connectors",
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
+    /** 앱이 보내는 이벤트(`GET`). 에이전트 정의의 앱 이벤트 트리거가 고른다 */
+    appEventsApi: (appId: string): string => `/api/apps/${enc(appId)}/events`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
     /** 호출한 사람의 개발자 프로필 */

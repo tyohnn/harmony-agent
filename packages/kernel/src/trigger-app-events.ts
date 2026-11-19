@@ -1,7 +1,7 @@
-import { chooseEvents, challengeReply, hasPermission, readIncoming, subscribeParams, unsubscribeParams, type SubscribeFailure } from "@os-playground/apps";
+import { chooseEvents, challengeReply, hasPermission, readIncoming, subscribeParams, unsubscribeParams, type ListedEvent, type SubscribeFailure } from "@os-playground/apps";
 import { NOBODY, runKey, type ProjectTrigger } from "@os-playground/agents";
 
-import { failureOf, listAll, withEvents } from "./app-events-client";
+import { appEvents, failureOf, listAll, withEvents } from "./app-events-client";
 import { withGrants } from "./app-consent";
 import { getApp } from "./apps";
 import { type KernelConfig } from "./config";
@@ -47,11 +47,10 @@ const asMaker = async (trigger: ProjectTrigger, config: KernelConfig): Promise<K
 const callConfig = async (trigger: ProjectTrigger, config: KernelConfig): Promise<KernelConfig> =>
     ({ ...await withDeploymentCredentials(trigger.instanceId, config), runner: (await asMaker(trigger, config)).runner ?? NOBODY });
 
-/** 그 줄의 앱. 프로젝트를 만든 사람이 추가하지 않았거나 그 사람이 `agent.wake` 권한을 주지 않았으면 그 이유다 */
-const appOf = async (trigger: ProjectTrigger, given: KernelConfig) =>
+/** 이벤트로 에이전트를 실행할 수 있는 앱. 설정의 실행 주체가 추가하지 않았거나 그 사람이 `agent.wake` 권한을 주지 않았으면 그 이유다 */
+const wakerOf = async (appId: string | undefined, config: KernelConfig) =>
 {
-    const config = await asMaker(trigger, given);
-    const app = trigger.appId === undefined ? undefined : await getApp(trigger.appId, config);
+    const app = appId === undefined ? undefined : await getApp(appId, config);
 
     if (app === undefined)
     {
@@ -59,6 +58,31 @@ const appOf = async (trigger: ProjectTrigger, given: KernelConfig) =>
     }
 
     return hasPermission(await withGrants(app, config), "agent.wake") ? app : "permission" as const;
+};
+
+/** 그 줄의 앱. 프로젝트를 만든 사람이 추가한 앱이어야 한다 */
+const appOf = async (trigger: ProjectTrigger, config: KernelConfig) => wakerOf(trigger.appId, await asMaker(trigger, config));
+
+export type TriggerEventChoices = { readonly ok: true; readonly events: ReadonlyArray<ListedEvent> } | { readonly ok: false; readonly reason: TriggerSubscribeFailure };
+
+/**
+ * 에이전트 정의의 앱 이벤트 트리거가 고를 이벤트(2026-11-18). 호출한 사람이 추가한 앱의 `events/list` 를 끝까지 읽고, 웹훅으로 받는 이름만 설명과 함께 돌려준다.
+ * 설치하지 않은 앱(`missing-app`) · `agent.wake` 가 없는 앱(`permission`) · 이벤트를 내지 않는 앱(`unsupported`) · 닿지 않는 앱(`unreachable`)은 이유다.
+ *
+ * ⚠ 앱 서버는 호출한 사람의 설정으로 부른다. 줄을 켤 때(`subscribeTrigger`)처럼 배포된 에이전트의 자격이 아니다. 고르는 것은 사람이고 아직 줄이 없다.
+ */
+export const triggerEventChoices = async (appId: string, config: KernelConfig): Promise<TriggerEventChoices> =>
+{
+    const app = await wakerOf(appId, config);
+
+    if (typeof app === "string")
+    {
+        return { ok: false, reason: app };
+    }
+
+    const listed = await appEvents(app, config);
+
+    return listed.ok ? { ok: true, events: listed.value } : listed;
 };
 
 /**

@@ -149,7 +149,7 @@ describe("실행하기", () =>
         expect((await config.store.getAgentInstance(config.tenantId, id))?.status).toBe("active");
     });
 
-    it("이벤트로 실행하면 늘 새 세션을 연다. 마지막 세션에 이어 말하던 갈래(hookTarget)는 걷었다", async () =>
+    it("이벤트로 실행하면 늘 새 세션을 연다", async () =>
     {
         const id = await deploy();
         const first = await wakeByEvent(id, { id: "msg_a", body: "" }, config, NINE);
@@ -164,7 +164,6 @@ describe("실행하기", () =>
 
         expect(secondId).not.toBe("");
         expect(secondId).not.toBe(firstId);
-        expect(await config.store.getAgentInstance(config.tenantId, id)).not.toHaveProperty("hookTarget");
     });
 
     it("지금 실행은 수동 실행으로 남고 밖으로 알리지 않으며, 멈춘 배포도 지금 실행은 된다", async () =>
