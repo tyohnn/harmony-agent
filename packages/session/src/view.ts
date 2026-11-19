@@ -28,8 +28,11 @@ export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn
 
 const relayedBy = (relay: Relay | undefined): { readonly relay?: RelayedBy } => (relay === undefined ? {} : { relay: { name: relay.from.name, via: relay.via } });
 
-/** 그 말을 한 사람(`speakerOf`). 승인 질문이 그 턴을 시작한 사람으로 읽는다 */
-const speaker = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): { readonly by?: SpeakerRef } =>
+/**
+ * 그 말을 한 사람(`speakerOf`). 승인 질문이 그 턴을 시작한 사람으로 읽는다. 코디네이터가 사람이 시작한 턴에서 맡긴 스레드의 첫 말이면 맡긴 사람이다(2026-11-19).
+ * 대화의 줄이 누구의 말로 서는지는 이 값이 아니라 전한 이(`relay`) · 남긴 사람(`person`)이 정한다
+ */
+const speaker = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound; readonly relay?: Relay }): { readonly by?: SpeakerRef } =>
 {
     const by = speakerOf(message);
 
