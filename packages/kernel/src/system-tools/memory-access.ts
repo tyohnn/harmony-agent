@@ -3,6 +3,7 @@ import {
     MEMORY_INDEX,
     MEMORY_INDEX_BYTES,
     MEMORY_INDEX_LINES,
+    MEMORY_ROOT,
     memoryFileIssue,
     memoryPlaces,
     resolveMemoryPath,
@@ -27,6 +28,11 @@ export const memoryPath = Schema.String.check(Schema.isMinLength(1)).annotate({
 export const fileText = Schema.String.annotate({ description: "파일의 내용 전체. MEMORY.md 가 아니면 맨 앞에 frontmatter(---, name: …, description: …, ---)를 단다" });
 
 export const NO_PLACE = "이 세션에 없는 메모리 자리예요. 이 세션의 자리를 먼저 살펴 주세요. (memory_view /memories)";
+/**
+ * 에이전트 공간이 없는 에이전트(하모니)의 세션이 `/memories/agent` 를 가리켰다(2026-11-19). 하모니는 운영의 에이전트라 조직마다의 기억이 없고 프로젝트의 메모리만 쓴다.
+ * 이 세션에 없는 자리지만 모델이 다른 자리를 찾아 헤매지 않게 따로 알린다.
+ */
+export const NO_AGENT_PLACE = "이 에이전트에게는 에이전트 메모리가 없어요. 프로젝트의 메모리를 써 주세요. (/memories/project)";
 export const NO_FILE = "그 메모리 파일을 찾지 못했어요. 그 자리의 파일을 먼저 살펴 주세요. (memory_view)";
 const NOT_FILE = "메모리 파일은 마크다운 파일이어야 해요. (.md, 예: /memories/project/tone.md)";
 export const INVALID_PATH = "쓸 수 없는 경로예요. 자리 안의 파일 경로로 적어 주세요. (/memories/<자리>/<파일>.md, .. 는 쓰지 않아요)";
@@ -66,6 +72,15 @@ export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
 export const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId });
 
+/** 이 세션에 없는 자리를 가리켰을 때의 거절 글. 에이전트 자리가 없는 세션이 `/memories/agent` 를 가리켰으면 그렇다고 알린다 */
+export const missingPlace = (places: ReadonlyArray<MemoryPlace>, raw: string): string =>
+{
+    const path = raw.trim();
+    const agentRoot = `${MEMORY_ROOT}/agent`;
+
+    return (path === agentRoot || path.startsWith(`${agentRoot}/`)) && !places.some((place) => place.kind === "agent") ? NO_AGENT_PLACE : NO_PLACE;
+};
+
 /** 그 세션의 자리. 세션이 없으면 자리도 없다 */
 export const placesOf = async (caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<MemoryPlace>> =>
 {
@@ -82,14 +97,15 @@ type Target = { readonly place: MemoryPlace; readonly path: string } | { readonl
  */
 export const fileTarget = async (raw: string, caller: ToolCaller, config: KernelConfig): Promise<Target> =>
 {
-    const resolved = resolveMemoryPath(await placesOf(caller, config), raw);
+    const places = await placesOf(caller, config);
+    const resolved = resolveMemoryPath(places, raw);
 
     switch (resolved.kind)
     {
         case "file":
             return resolved.place.kind === "agent" ? { fail: AGENT_MEMORY_READONLY } : { place: resolved.place, path: resolved.path };
         case "missing":
-            return { fail: NO_PLACE };
+            return { fail: missingPlace(places, raw) };
         case "invalid":
             return { fail: INVALID_PATH };
         case "root":
