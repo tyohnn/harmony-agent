@@ -21,6 +21,13 @@ describe("환경의 주인", () =>
         expect(ownsEnvironment(undefined, mine)).toBe(false);
     });
 
+    it("주인이 비어 있는 설정(실행 주체가 없는 턴의 기본 설정)은 누구의 환경도 아니다. 번호가 빈 사람도 주인으로 보지 않는다", () =>
+    {
+        expect(ownsEnvironment({ userId: "" }, { createdBy: "" })).toBe(false);
+        expect(ownsEnvironment({ userId: "u1" }, { createdBy: "" })).toBe(false);
+        expect(ownsEnvironment({ userId: "" }, { createdBy: "u1" })).toBe(false);
+    });
+
     it("기본 환경은 사람마다 하나이고, 처음 필요할 때 그 사람의 것으로 선다", async () =>
     {
         const store = memoryStore();
