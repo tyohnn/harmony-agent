@@ -200,3 +200,23 @@ export {
     watchedWrite,
 } from "./tenant-log";
 export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
+export {
+    activeCount,
+    actorOfTask,
+    applyTask,
+    BLOCK_KINDS,
+    BlockKind,
+    canCreate,
+    canSetNeeds,
+    childrenSettled,
+    isFinished,
+    readiness,
+    Task,
+    TASK_LIMITS,
+    TASK_STATUSES,
+    TASK_TEXT_LIMITS,
+    TaskBlock,
+    TaskStatus,
+    transition,
+} from "./task";
+export type { ApplyOutcome, CreateRefusal, CreateVerdict, NeedsRefusal, Readiness, TaskAction, TaskActor, TaskPatch, TaskScene, TransitionRefusal, TransitionVerdict } from "./task";
