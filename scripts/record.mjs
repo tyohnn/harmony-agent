@@ -181,7 +181,7 @@ const ready = async () =>
     return false;
 };
 
-/** 시나리오가 세우는 받는 이. 새 배포와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다. 시나리오의 스킬(`setup.skills`)이 있으면 그 앱을 정의의 앱 칸에 적는다 */
+/** 시나리오가 세우는 받는 이. 새로 고용한 에이전트와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다. 시나리오의 스킬(`setup.skills`)이 있으면 그 앱을 정의의 앱 칸에 적는다 */
 const recipient = async () =>
 {
     if (scenario.setup.kind === "harmony")
@@ -399,7 +399,7 @@ const record = async () =>
         return teamed;
     }
 
-    // ⚠ 붙이기(`/api/attachments`)는 걷었다(2026-11-11 · 2026-11-18). 배포의 세션은 실행 주체(뜨는 나)가 추가한 앱을 모두 싣는다
+    // ⚠ 붙이기(`/api/attachments`)는 걷었다(2026-11-11 · 2026-11-18). 고용한 에이전트의 세션은 실행 주체(뜨는 나)가 추가한 앱을 모두 싣는다
     // ⚠ 권한 방식이 없으면 묻는 쪽으로 뜬다. 재생(커널의 `scenarioOptions`)과 같아야 테이프와 짝지어진다
     const turnOptions = { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
     let sessionId;
@@ -411,7 +411,7 @@ const record = async () =>
         const uploads = message.upload === undefined ? [] : [{ name: message.upload, mediaType: mediaTypeOf(message.upload), data: readFileSync(join(dir, message.upload)).toString("base64") }];
         const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
 
-        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포된 에이전트에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
+        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 고용한 에이전트에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
         if (message.newSession === true && sessionId !== undefined)
         {
             const archived = await call(`/api/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify({ archived: true }) });

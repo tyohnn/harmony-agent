@@ -20,7 +20,7 @@ import { callRoute, readRoute } from "./route";
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다. 비밀을 바꿀 수 있는 사람인지(403) · 검사(400 과
  *    고칠 곳) · 보관한 환경(409)의 판정이 창구와 한 길이다.
  * ⚠ 저장의 답은 고칠 곳(`issues`)까지 읽어야 해서 `readRoute` 가 아니라 답을 그대로 받아 `environmentSaveOf` 로 읽는다.
- * ⚠ 끝나면 `refresh()` 로 서버가 화면(에이전트 배포하기 · 배포된 에이전트 상세의 환경 목록과 컴퓨터)을 다시 그린다.
+ * ⚠ 끝나면 `refresh()` 로 서버가 화면(에이전트 고용하기 · 고용한 에이전트 상세의 환경 목록과 컴퓨터)을 다시 그린다.
  */
 const failed = (error: unknown): EnvironmentSave =>
 {
@@ -52,7 +52,7 @@ export async function saveEnvironmentAction(draft: EnvironmentDraft, id?: string
     }
 }
 
-/** 보관한다. 보관한 환경은 고칠 수 없고 새 배포된 에이전트가 선택하지 못하며, 이미 쓰는 배포된 에이전트는 그대로 실행된다 */
+/** 보관한다. 보관한 환경은 고칠 수 없고 새 고용한 에이전트가 선택하지 못하며, 이미 쓰는 고용한 에이전트는 그대로 실행된다 */
 export async function archiveEnvironmentAction(id: string): Promise<Sent<typeof EnvironmentRow.Type>>
 {
     const sent = await readRoute(EnvironmentRow, archivePost, paths.environmentArchiveApi(id), { method: "POST", params: { id } });

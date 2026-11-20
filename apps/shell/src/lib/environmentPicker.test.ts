@@ -16,7 +16,7 @@ describe("환경 선택기", () =>
         expect(pickableEnvironments(rows, "").map((row) => row.id)).toEqual(["e-1", "e-default"]);
     });
 
-    it("지금 선택해 둔 환경은 보관했어도 목록에 남는다 — 배포는 보관한 환경으로도 그대로 실행된다", () =>
+    it("지금 선택해 둔 환경은 보관했어도 목록에 남는다 — 고용한 에이전트는 보관한 환경으로도 그대로 실행된다", () =>
     {
         expect(pickableEnvironments(rows, "e-old").map((row) => row.id)).toEqual(["e-1", "e-default", "e-old"]);
     });
@@ -26,7 +26,7 @@ describe("환경 선택기", () =>
         expect(initialEnvironment(rows, "")).toBe("e-default");
     });
 
-    it("값이 있으면 보관한 환경이라도 바꾸지 않는다 — 배포가 가리키는 환경을 몰래 옮기지 않는다", () =>
+    it("값이 있으면 보관한 환경이라도 바꾸지 않는다 — 고용한 에이전트가 가리키는 환경을 몰래 옮기지 않는다", () =>
     {
         expect(initialEnvironment(rows, "e-old")).toBeUndefined();
         expect(initialEnvironment(rows, "e-1")).toBeUndefined();

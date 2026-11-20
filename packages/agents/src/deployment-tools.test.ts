@@ -6,9 +6,9 @@ import { withToolEnabled } from "./toolsets";
 
 const NONE: DeploymentToolPermissions = {};
 
-describe("배포된 에이전트의 도구 권한", () =>
+describe("고용한 에이전트의 도구 권한", () =>
 {
-    it("정하지 않은 도구는 자동이다 — 줄이 없는 배포된 에이전트는 지금 동작 그대로 돈다", () =>
+    it("정하지 않은 도구는 자동이다 — 줄이 없는 고용한 에이전트는 지금 동작 그대로 돈다", () =>
     {
         expect(builtinChoiceOf(NONE, "bash")).toBe("auto");
         expect(appDefaultOf(NONE, "linear")).toBe("auto");
@@ -81,7 +81,7 @@ describe("실행할 때 싣는 목록", () =>
         expect(deploymentToolGates(blankConfig("가"), NONE, [])).toEqual({ allowed: [], disallowed: [], ask: [] });
     });
 
-    it("에이전트 정의가 끈 기본 제공 도구는 배포된 에이전트가 늘 허용이어도 꺼진다 — 에이전트 정의가 주지 않은 도구는 권한으로 되살리지 못한다", () =>
+    it("에이전트 정의가 끈 기본 제공 도구는 고용한 에이전트가 늘 허용이어도 꺼진다 — 에이전트 정의가 주지 않은 도구는 권한으로 되살리지 못한다", () =>
     {
         const definition = withToolEnabled(blankConfig("가"), "bash", false);
 

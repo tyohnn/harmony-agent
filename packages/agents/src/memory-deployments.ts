@@ -5,8 +5,8 @@ import type { AgentInstance, Store } from "./store";
 export type DeploymentLedger = Pick<Store, "updateAgentInstance">;
 
 /**
- * 메모리 DB 의 배포된 에이전트 실행하기(8단계): 상태 · 환경 · 도구 권한 바꾸기. 고용 · 읽기는 `memory-store.ts` 에 있다.
- * ⚠ 보관한 배포된 에이전트는 바꾸지 않고 `archived` 를 돌려준다. 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다.
+ * 메모리 DB 의 고용한 에이전트 실행하기(8단계): 상태 · 환경 · 도구 권한 바꾸기. 고용 · 읽기는 `memory-store.ts` 에 있다.
+ * ⚠ 보관한 고용한 에이전트는 바꾸지 않고 `archived` 를 돌려준다. 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다.
  */
 export const memoryDeployments = (state: LedgerState, save: () => void): DeploymentLedger => ({
     updateAgentInstance: async (tenantId, id, patch, now) =>

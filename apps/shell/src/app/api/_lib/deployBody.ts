@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 
 /**
- * 에이전트 배포하기(`POST /api/agents/[id]/instances`)의 몸. 칸은 Managed Agents 의 배포를 따른다: 이름 · 고정한 버전(없으면 최신) · 초기 메시지 · 예산 · 환경.
+ * 에이전트 고용하기(`POST /api/agents/[id]/instances`)의 몸. 칸은 Managed Agents 의 배포를 따른다: 이름 · 고정한 버전(없으면 최신) · 초기 메시지 · 예산 · 환경.
  *
  * ⚠ 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거다(2026-11-18). 옛 몸의 `schedule` · `hookTarget` 은 조용히 버리지 않고 400 으로 거절한다
  *    (사람의 결정). 버리면 보낸 쪽은 일정이 걸린 줄 알고 기다린다. 값이 `null` 이어도 키가 있으면 거절한다.
@@ -29,7 +29,7 @@ export const readDeployBody = (raw: unknown): { readonly ok: true; readonly valu
 
     if (Option.isNone(body) || body.value.name.trim() === "")
     {
-        return { ok: false, error: "배포된 에이전트의 이름을 적어 주세요." };
+        return { ok: false, error: "고용한 에이전트의 이름을 적어 주세요." };
     }
 
     if (body.value.budgetUsd !== undefined && !(body.value.budgetUsd > 0))

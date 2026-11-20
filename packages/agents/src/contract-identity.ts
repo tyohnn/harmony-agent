@@ -44,7 +44,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(await store.listMemberships(id())).toEqual([]);
     });
 
-    it("줄의 조직 찾기는 배포된 에이전트의 번호로 그 줄의 조직을 찾고, 없는 번호는 없는 것으로 답한다", async () =>
+    it("줄의 조직 찾기는 고용한 에이전트의 번호로 그 줄의 조직을 찾고, 없는 번호는 없는 것으로 답한다", async () =>
     {
         const store = await ready();
         const agent = await store.createAgent(B, { id: id(), config: blankConfig("비서"), now: at(0) });
@@ -91,7 +91,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(Object.keys(await store.getSession(A, woken.id) ?? {})).not.toContain("openedBy");
     });
 
-    it("두 조직의 팀 · 프로젝트 · 채널 · 배포 · 세션 · 드라이브 공간 · 앱의 동의와 금고 · 받은편지함은 섞이지 않는다. 목록에서 빠지고 번호로 찾아도 없다", async () =>
+    it("두 조직의 팀 · 프로젝트 · 채널 · 고용한 에이전트 · 세션 · 드라이브 공간 · 앱의 동의와 금고 · 받은편지함은 섞이지 않는다. 목록에서 빠지고 번호로 찾아도 없다", async () =>
     {
         const store = await ready();
         const header = { kind: "header", version: 1, prompt: "가의 일", model: "m", recordedAt: at(0), sdkVersion: "0" } as const;

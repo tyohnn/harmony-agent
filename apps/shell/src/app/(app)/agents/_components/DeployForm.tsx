@@ -26,16 +26,16 @@ import { paths } from "@/lib/paths";
 import { createDeploymentAction } from "../../_lib/deploymentActions";
 
 /**
- * 에이전트 배포하기. Console 의 「에이전트 배포하기」를 따른다: 일반(이름 · 에이전트와 버전 · 환경 · 초기 메시지 · 예산), 트리거(수동, 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거),
- * 리소스(메모리 저장소), 아래의 「닫기 · 에이전트 배포하기」.
+ * 에이전트 고용하기. Console 의 「에이전트 고용하기」를 따른다: 일반(이름 · 에이전트와 버전 · 환경 · 초기 메시지 · 예산), 트리거(수동, 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거),
+ * 리소스(메모리 저장소), 아래의 「닫기 · 에이전트 고용하기」.
  *
- * ⚠ 배포된 에이전트는 코드 안의 인스턴스(고용)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
+ * ⚠ 고용한 에이전트는 코드 안의 인스턴스(`AgentInstance`)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
  * ⚠ 환경은 보관하지 않은 것 가운데 선택기(`EnvironmentPicker`)로 선택하고, 처음에는 조직의 기본 환경이 선택해져 있다. 선택기의 「편집」 · 「새 환경 추가」가
- *    환경 대화 상자를 연다(2026-11-11, 환경을 모아 보는 표는 두지 않는다). 세션은 그 배포된 에이전트의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
+ *    환경 대화 상자를 연다(2026-11-11, 환경을 모아 보는 표는 두지 않는다). 세션은 그 고용한 에이전트의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
  *    자격 증명 보관소는 서면 리소스에 칸을 더한다. 쓸 수 없는 칸은 세우지 않는다.
  * ⚠ 칸의 문제는 그 칸 아래에 붉은 글로 알린다(`FieldError`). 이름은 만들기를 눌러 본 뒤부터, 예산은 적는 대로 알린다.
  * ⚠ 바꾼 것이 있는 채로 이 화면을 떠나면 확인 창이 묻는다(`useUnsavedGuard`). 만들기가 끝나면 묻지 않고 에이전트로 간다.
- * ⚠ 스케줄러와 웹훅은 배포된 에이전트가 아니라 프로젝트가 갖는다(2026-11-18). 배포된 에이전트를 프로젝트에 더하면 에이전트의 에이전트 정의의 트리거가 프로젝트의 트리거로 복사되고,
+ * ⚠ 스케줄러와 웹훅은 고용한 에이전트가 아니라 프로젝트가 갖는다(2026-11-18). 고용한 에이전트를 프로젝트에 더하면 에이전트의 에이전트 정의의 트리거가 프로젝트의 트리거로 복사되고,
  *    프로젝트 설정에서 켜고 고친다. 여기서는 「지금 실행」에 보낼 초기 메시지만 받는다.
  * ⚠ 버전은 만들 때 선택한 번호로 고정한다(「바꾸기 전까지 이 버전으로 실행돼요」). 선택하지 않으면 지금의 최신 버전이다.
  */
@@ -67,10 +67,10 @@ function Field({ label, optional, aside, hint, error, errorId, children }: { rea
     );
 }
 
-/** 에이전트를 읽는 동안의 에이전트 배포하기. 경로의 에이전트 이름과 양식 자리가 막대로 선다 */
+/** 에이전트를 읽는 동안의 에이전트 고용하기. 경로의 에이전트 이름과 양식 자리가 막대로 선다 */
 export function DeployFormPending()
 {
-    return <FormScreenPending crumbs={[undefined, "배포하기"]} title="에이전트 배포하기" />;
+    return <FormScreenPending crumbs={[undefined, "고용하기"]} title="에이전트 고용하기" />;
 }
 
 export function DeployForm({ initial, agents, environments }: {
@@ -180,17 +180,17 @@ export function DeployForm({ initial, agents, environments }: {
                         }
 
                         guard.allow();
-                        toast.add({ title: "에이전트를 배포했어요", type: "success" });
+                        toast.add({ title: "에이전트를 고용했어요", type: "success" });
                         router.push(paths.agent(id));
                     });
                 }}
             >
                 <div className="mx-auto flex w-full max-w-4xl flex-col px-6 py-8">
-                    <div className="mb-3"><FormCrumbs crumbs={[{ label: detail.agent.config.name, href: paths.agent(id) }, "배포하기"]} /></div>
-                    <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">에이전트 배포하기</h1>
+                    <div className="mb-3"><FormCrumbs crumbs={[{ label: detail.agent.config.name, href: paths.agent(id) }, "고용하기"]} /></div>
+                    <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">에이전트 고용하기</h1>
 
                     <Section title="일반">
-                        <Field label="이름" error={nameError} errorId="deploy-name-error"><Input aria-label="배포된 에이전트 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("deploy-name-error", nameError)} /></Field>
+                        <Field label="이름" error={nameError} errorId="deploy-name-error"><Input aria-label="고용한 에이전트 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("deploy-name-error", nameError)} /></Field>
                         <Field label="에이전트" aside={<Link href={paths.agent(id)} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">에이전트 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
                             <AgentPicker
                                 label="에이전트"
@@ -224,7 +224,7 @@ export function DeployForm({ initial, agents, environments }: {
                     </Section>
 
                     <Section title="리소스">
-                        <Field label="메모리 저장소" hint="배포된 에이전트마다 새 저장소를 만들어요.">
+                        <Field label="메모리 저장소" hint="고용한 에이전트마다 새 저장소를 만들어요.">
                             <NativeSelect aria-label="메모리 저장소" value="new" disabled><NativeSelectOption value="new">새로 만들기</NativeSelectOption></NativeSelect>
                         </Field>
                     </Section>
@@ -232,7 +232,7 @@ export function DeployForm({ initial, agents, environments }: {
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
                     <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-4">
                         <Button type="button" variant="secondary" nativeButton={false} render={<Link href={paths.agent(id)} />}>닫기</Button>
-                        <Button type="submit" disabled={busy}>배포하기</Button>
+                        <Button type="submit" disabled={busy}>고용하기</Button>
                     </div>
                 </div>
             </form>

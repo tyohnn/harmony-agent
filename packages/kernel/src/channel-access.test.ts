@@ -226,7 +226,7 @@ describe("채널을 만든 사람(12b)", () =>
 
 describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
 {
-    it("같은 배포의 세션들이 홈을 함께 써도, 다른 사람 세션의 첨부와 배포의 기억은 내 세션의 파일 창구로 열리지 않는다", async () =>
+    it("같은 에이전트의 세션들이 홈을 함께 써도, 다른 사람 세션의 첨부와 고용한 에이전트의 기억은 내 세션의 파일 창구로 열리지 않는다", async () =>
     {
         const mine = (await startInstanceSession(cast.copy, { text: TODAY, uploads: [{ name: "인수 계약서.txt", mediaType: "text/plain", data: Buffer.from("비밀 조건").toString("base64") }] }, me))?.id ?? "";
 
@@ -274,7 +274,7 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
         expect(await widgetList("sample-todo", "tools", colleague, cast.dm)).toEqual({ ok: false, reason: "forbidden" });
     });
 
-    it("볼 수 없는 비공개 팀의 코디네이터인 배포를 보관하려 하면, 거절은 그 팀의 이름 · 번호 없이 수로만 알린다", async () =>
+    it("볼 수 없는 비공개 팀의 코디네이터인 고용한 에이전트를 보관하려 하면, 거절은 그 팀의 이름 · 번호 없이 수로만 알린다", async () =>
     {
         const hidden = await ledTeamInLedger(me, "숨은 팀", "private");
 

@@ -11,7 +11,7 @@ import type { FakeStep } from "./testing/fake-sdk";
 import { ME, realTurnBench, type Ran } from "./testing/real-turn-bench";
 
 /**
- * 사람이 없는 턴의 도구 권한(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 말한 사람이 없는 말로 시작한 턴은 배포된 에이전트 · 조직의
+ * 사람이 없는 턴의 도구 권한(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 말한 사람이 없는 말로 시작한 턴은 고용한 에이전트 · 조직의
  * 「늘 묻기」를 묻지 않고 허용으로 싣고, 어느 겹의 끄기 · 막기든 그대로 막는다(`turn-real.ts`, 도메인의 `unattendedTurn`).
  *
  * 실물 턴의 몸통을 가짜 SDK 로 실행한다(`testing/real-turn-bench.ts`). 어느 길이 사람이 없는 턴이 되는지는 `unattended-turns.test.ts` 가 잰다.
@@ -35,7 +35,7 @@ describe("사람이 없는 턴의 도구 권한", () =>
     const asked = (ran: Ran): ReadonlyArray<unknown> => ran.hooks.filter((hook) => JSON.stringify(hook.output).includes("\"permissionDecision\":\"ask\""));
     const TRIGGERED = { trigger: { id: "trigger-1" } } as const;
 
-    it("프로젝트의 트리거가 실행한 턴은 배포된 에이전트가 늘 묻기로 정한 도구를 묻지 않고 허용하고, 끈 도구는 그대로 막는다", async () =>
+    it("프로젝트의 트리거가 실행한 턴은 고용한 에이전트가 늘 묻기로 정한 도구를 묻지 않고 허용하고, 끈 도구는 그대로 막는다", async () =>
     {
         const night = await hired("야간");
 
@@ -64,7 +64,7 @@ describe("사람이 없는 턴의 도구 권한", () =>
         await removeApp("notion", me);
     });
 
-    it("같은 배포된 에이전트 · 조직 정책이라도 사람이 보낸 말로 시작한 턴은 둘의 늘 묻기를 그대로 묻는다", async () =>
+    it("같은 고용한 에이전트 · 조직 정책이라도 사람이 보낸 말로 시작한 턴은 둘의 늘 묻기를 그대로 묻는다", async () =>
     {
         const day = await hired("주간");
 
@@ -80,7 +80,7 @@ describe("사람이 없는 턴의 도구 권한", () =>
         await removeApp("notion", me);
     });
 
-    it("에이전트가 전한 말 · 스레드 끝 알림으로 시작한 턴도 사람이 없는 턴이라 배포된 에이전트 · 조직의 늘 묻기를 묻지 않는다", async () =>
+    it("에이전트가 전한 말 · 스레드 끝 알림으로 시작한 턴도 사람이 없는 턴이라 고용한 에이전트 · 조직의 늘 묻기를 묻지 않는다", async () =>
     {
         const relayed = await hired("전달받는 노션");
 
@@ -114,7 +114,7 @@ describe("사람이 없는 턴의 도구 권한", () =>
             ...(onBehalfOf === undefined ? {} : { onBehalfOf }),
         });
 
-        it("사람이 시작한 코디네이터의 턴에서 맡긴 스레드는 배포된 에이전트 · 조직의 늘 묻기를 묻고, 맡긴 사람이 답한다", async () =>
+        it("사람이 시작한 코디네이터의 턴에서 맡긴 스레드는 고용한 에이전트 · 조직의 늘 묻기를 묻고, 맡긴 사람이 답한다", async () =>
         {
             const copy = await hired("맡은 카피");
 

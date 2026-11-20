@@ -74,7 +74,7 @@ export const PERMISSION_COPY: Readonly<Record<AppPermission, { readonly title: s
     "drive.write": { title: "드라이브 쓰기", description: "앱을 호출한 에이전트가 쓸 수 있는 드라이브 공간에 파일을 저장해요." },
     notify: { title: "알림 보내기", description: "조직 사람들의 받은편지함에 알림을 보내요." },
     schedule: { title: "재실행", description: "앱을 호출한 에이전트를 정한 때에 한 번 실행해요." },
-    "agent.wake": { title: "배포 실행", description: "앱에서 일이 생기면 선택한 배포를 실행해요." },
+    "agent.wake": { title: "에이전트 실행", description: "앱에서 일이 생기면 선택한 에이전트를 실행해요." },
     "drive.open": { title: "드라이브 링크 열기", description: "드라이브의 링크와 파일을 이 앱의 화면으로 열어요." },
 };
 
@@ -117,12 +117,12 @@ export const consentItems = (manifest: Pick<AppManifest, "permissions" | "opens"
  *
  * | API | 허용하는 권한 | 무엇 |
  * |---|---|---|
- * | `memory.list` · `memory.read` | `memory.read` | 앱을 호출한 배포된 에이전트의 메모리 목록과 파일 하나 |
+ * | `memory.list` · `memory.read` | `memory.read` | 앱을 호출한 고용한 에이전트의 메모리 목록과 파일 하나 |
  * | `memory.write` | `memory.write` | 그 메모리의 앱 폴더(`apps/<앱>/`)에 쓰거나 삭제한다 |
- * | `drive.spaces` · `drive.list` · `drive.read` | `drive.read` | 그 배포된 에이전트가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
- * | `drive.write` | `drive.write` | 그 배포된 에이전트가 쓸 수 있는 공간에 새 버전을 쓴다 |
+ * | `drive.spaces` · `drive.list` · `drive.read` | `drive.read` | 그 고용한 에이전트가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
+ * | `drive.write` | `drive.write` | 그 고용한 에이전트가 쓸 수 있는 공간에 새 버전을 쓴다 |
  * | `notify` | `notify` | 조직 사람들의 받은편지함에 알림 하나 |
- * | `schedule` | `schedule` | 그 배포된 에이전트를 정한 때에 한 번 실행한다 |
+ * | `schedule` | `schedule` | 그 고용한 에이전트를 정한 때에 한 번 실행한다 |
  */
 export const APP_APIS = ["memory.list", "memory.read", "memory.write", "drive.spaces", "drive.list", "drive.read", "drive.write", "notify", "schedule"] as const;
 

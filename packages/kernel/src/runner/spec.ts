@@ -80,7 +80,7 @@ export const TurnSpec = Schema.Struct({
     maxBudgetUsd: Schema.optionalKey(Schema.Number),
     /** SDK 의 세션 번호. 주면 그 대화를 이어 간다 */
     resume: Schema.optionalKey(Schema.String),
-    /** 배포된 에이전트의 세션이면 자리의 디스크에 맞춘 드라이브. 클로드 코드가 작업 폴더 밖인 그 폴더도 읽고 쓰게 한다 */
+    /** 고용한 에이전트의 세션이면 자리의 디스크에 맞춘 드라이브. 클로드 코드가 작업 폴더 밖인 그 폴더도 읽고 쓰게 한다 */
     drive: Schema.optionalKey(SpecDrive),
     /**
      * 대화 기록을 서버의 DB 에 옮겨 적을지(SDK 의 `sessionStore`, `transcripts.ts`). 켜면 `resume` 도 DB 의 기록에서 이어 간다. 턴이 다른 기계에서 이어져도

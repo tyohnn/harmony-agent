@@ -138,7 +138,7 @@ describe("앱 화면 공유", () =>
         expect(await widgetShare(randomUUID(), jisu)).toEqual({ ok: false, reason: "missing" });
     });
 
-    it("DM · 비공개 채널의 화면을 확인 없이 공유하면 needs-confirm 으로 거절하고, 확인하면 공유한다. 공개 채널과 배포의 조직 세션은 확인 없이 공유한다", async () =>
+    it("DM · 비공개 채널의 화면을 확인 없이 공유하면 needs-confirm 으로 거절하고, 확인하면 공유한다. 공개 채널과 고용한 에이전트의 조직 세션은 확인 없이 공유한다", async () =>
     {
         const dm = await sessionWithWidget({ openedBy: JISU.userId, header: { dm: true } });
         const secret = await createTeam("비공개 의논", jisu, NOW, { visibility: "private" });
@@ -329,7 +329,7 @@ describe("앱 화면 공유의 공개 링크", () =>
         expect(await publicShare(token, env.store)).toEqual({ ok: false, reason: "missing" });
     });
 
-    it("DM · 비공개 채널의 화면은 공개할 때도 확인이 필요하다. 공개 채널과 배포의 조직 세션은 확인 없이 공개한다", async () =>
+    it("DM · 비공개 채널의 화면은 공개할 때도 확인이 필요하다. 공개 채널과 고용한 에이전트의 조직 세션은 확인 없이 공개한다", async () =>
     {
         const secret = await createTeam("공개 전 비공개", jisu, NOW, { visibility: "private" });
         const open = await createTeam("공개 전 공개", jisu, NOW, { visibility: "public" });

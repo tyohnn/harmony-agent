@@ -16,12 +16,12 @@ import { DeploymentComputer } from "../../_components/DeploymentComputer";
 import { DeploymentMemory } from "./DeploymentMemory";
 
 /**
- * 배포된 에이전트 상세 › 구성. 위쪽은 이 배포된 에이전트의 설정을 읽기 요약으로 보인다(에이전트와 고정한 버전 · 환경 · 초기 메시지 · 예산 · 트리거).
+ * 고용한 에이전트 상세 › 구성. 위쪽은 이 고용한 에이전트의 설정을 읽기 요약으로 보인다(에이전트와 고정한 버전 · 환경 · 초기 메시지 · 예산 · 트리거).
  * 아래쪽은 우리 쪽 칸이다: 메모리 · 컴퓨터.
  *
- * ⚠ 설정 칸(이름 · 버전 · 초기 메시지 · 예산)은 만든 뒤에 고치는 창구가 없다. 고치려면 새로 배포한다. 환경은 「컴퓨터」에서 바꾼다.
+ * ⚠ 설정 칸(이름 · 버전 · 초기 메시지 · 예산)은 만든 뒤에 고치는 창구가 없다. 고치려면 새로 고용한다. 환경은 「컴퓨터」에서 바꾼다.
  *    스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거다(2026-11-18).
- * ⚠ 보관한 배포된 에이전트도 같은 요약이 서고 칸은 꺼진다(각 칸이 `archived` 를 안다).
+ * ⚠ 보관한 고용한 에이전트도 같은 요약이 서고 칸은 꺼진다(각 칸이 `archived` 를 안다).
  */
 function Value({ label, children }: { readonly label: string; readonly children: ReactNode })
 {
@@ -48,7 +48,7 @@ export function DeploymentConfigTab({ detail, computer, environments, memory, on
     const environment = environments.find((row) => row.id === deployment.environmentId) ?? (deployment.environmentId === undefined ? environments.find((row) => row.isDefault) : undefined);
     return (
         <div className="flex flex-col">
-            <ConfigSection title="일반" description="이 배포된 에이전트가 무엇을 어디서 실행하는지예요.">
+            <ConfigSection title="일반" description="이 고용한 에이전트가 무엇을 어디서 실행하는지예요.">
                 <Value label="에이전트">
                     <span className="flex items-center gap-2">
                         <Link href={paths.agent(agent.id)} className="text-primary hover:underline">{agent.name}</Link>
@@ -71,7 +71,7 @@ export function DeploymentConfigTab({ detail, computer, environments, memory, on
                 {deployment.pausedReason?.type === "error" ? <p role="alert" className="text-destructive">{deployment.pausedReason.error.message}</p> : null}
             </ConfigSection>
 
-            <ConfigSection title="메모리" description="배포된 에이전트마다 따로 쌓이는 기억이에요.">
+            <ConfigSection title="메모리" description="고용한 에이전트마다 따로 쌓이는 기억이에요.">
                 <DeploymentMemory deploymentId={deployment.id} view={memory} />
             </ConfigSection>
 

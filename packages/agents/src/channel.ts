@@ -48,7 +48,7 @@ export interface ThreadClosure
     /** 스레드의 뿌리 메시지 */
     readonly messageId: string;
     readonly at: string;
-    /** 끝낸 이. 배포된 에이전트이거나 사람이다 */
+    /** 끝낸 이. 고용한 에이전트이거나 사람이다 */
     readonly by: Actor;
     /** 결과 한두 줄. 사람이 「완료」를 눌렀으면 빈 글이다 */
     readonly result: string;
@@ -57,7 +57,7 @@ export interface ThreadClosure
 /** 스레드를 끝낼 때 남기는 결과의 길이 */
 export const THREAD_RESULT_LIMIT = 300;
 
-/** 채널에서 호출할 수 있는 에이전트. 배포된 에이전트의 번호와 이름이다 */
+/** 채널에서 호출할 수 있는 에이전트. 고용한 에이전트의 번호와 이름이다 */
 export interface Callable
 {
     readonly instanceId: string;
@@ -67,8 +67,8 @@ export interface Callable
 const instanceIdOf = (actor: Actor): ReadonlyArray<string> => (actor.type === "instance" ? [actor.instanceId] : []);
 
 /**
- * 그 채널의 에이전트 구성원(배포된 에이전트 번호). 팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 · 코디네이터다.
- * 턴은 팀원이 들어온 턴이고, 같은 배포된 에이전트는 한 번만 선다.
+ * 그 채널의 에이전트 구성원(고용한 에이전트 번호). 팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 · 코디네이터다.
+ * 턴은 팀원이 들어온 턴이고, 같은 고용한 에이전트는 한 번만 선다.
  */
 export const channelAgents = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): ReadonlyArray<string> =>
 {
@@ -91,7 +91,7 @@ export const channelAgents = (channel: ChannelScope, teams: ReadonlyArray<Team>,
     return [...new Set(ids)];
 };
 
-/** 채널의 코디네이터 에이전트(배포된 에이전트 번호). 팀 채널은 팀장(없으면 없다), 프로젝트 채널은 그 프로젝트의 코디네이터다 */
+/** 채널의 코디네이터 에이전트(고용한 에이전트 번호). 팀 채널은 팀장(없으면 없다), 프로젝트 채널은 그 프로젝트의 코디네이터다 */
 export const coordinatorOf = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): string | undefined =>
 {
     if (channel.kind === "team")
@@ -102,7 +102,7 @@ export const coordinatorOf = (channel: ChannelScope, teams: ReadonlyArray<Team>,
     return project?.coordinator.instanceId;
 };
 
-/** 그 배포된 에이전트가 코디네이터인 채널. 팀장인 팀의 팀 채널과, 코디네이터인 프로젝트의 프로젝트 채널이다 */
+/** 그 고용한 에이전트가 코디네이터인 채널. 팀장인 팀의 팀 채널과, 코디네이터인 프로젝트의 프로젝트 채널이다 */
 export const coordinatedChannels = (instanceId: string, teams: ReadonlyArray<Team>, projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>): ReadonlyArray<ChannelScope> => [
     ...teams.filter((team) => team.leadInstanceId === instanceId).map((team): ChannelScope => ({ kind: "team", teamId: team.id })),
     ...projects
@@ -172,13 +172,13 @@ export const routeOf = <T extends Callable>(
     return { kind: "nobody" };
 };
 
-/** 스레드에서 이미 답하고 있는 세션 하나. 배포된 에이전트 없이 연 세션(코디네이터 v0)은 `instanceId` 가 없다 */
+/** 스레드에서 이미 답하고 있는 세션 하나. 고용한 에이전트 없이 연 세션(코디네이터 v0)은 `instanceId` 가 없다 */
 export interface ThreadSession
 {
     readonly sessionId: string;
     readonly instanceId?: string;
     /**
-     * 코디네이터가 `thread.open` 을 맡을 이 없이 호출해 연 자기 스레드의 세션이면 `true` 다(2026-11-11). 뿌리 메시지를 쓴 배포된 에이전트와 세션의 배포된 에이전트가
+     * 코디네이터가 `thread.open` 을 맡을 이 없이 호출해 연 자기 스레드의 세션이면 `true` 다(2026-11-11). 뿌리 메시지를 쓴 고용한 에이전트와 세션의 고용한 에이전트가
      * 같은 스레드 세션이 그렇다. 그 스레드에서 코디네이터에게 가는 말은 채널 세션이 아니라 이 세션이 받는다
      */
     readonly own?: boolean;

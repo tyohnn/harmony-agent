@@ -20,15 +20,15 @@ import { loggedAs } from "./failure";
  *    Managed Agents 가 에이전트 설정 하나에 메모리 저장소를 사람마다 따로 붙이는 방식과 같다.
  * ⚠ **홈 폴더는 저장소 밖, 사람의 홈 아래에 둔다**(`~/.os-playground/homes/<번호>`). 임시 폴더는 다시 켜면 비고, 저장소 안은
  *    에이전트가 이 저장소의 CLAUDE.md 를 읽는다(`workspace.ts`). 처음 고용할 때 본보기 저장소를 펼친다.
- * ⚠ **배포된 에이전트는 환경을 가리키고, 고용할 때 그 배포된 에이전트의 컴퓨터가 환경의 설정으로 선다**(`computers.ts`). 환경을 선택하지 않으면 조직의 기본 환경이다.
+ * ⚠ **고용한 에이전트는 환경을 가리키고, 고용할 때 그 고용한 에이전트의 컴퓨터가 환경의 설정으로 선다**(`computers.ts`). 환경을 선택하지 않으면 조직의 기본 환경이다.
  *    보관한 환경으로는 고용하지 않는다.
- * ⚠ **보관한 에이전트 정의는 읽기만 한다**(Managed Agents 의 에이전트 보관과 같다, 2026-11-08). 고치지 못하고, 새 배포된 에이전트를 고용하지 못하며, 그 에이전트 정의의 배포된 에이전트는 새 세션을 열지 못한다
- *    (`turns.ts` 의 `instanceOptions`). 이미 실행되는 세션은 끝까지 간다. **보관이 배포된 에이전트의 상태를 바꾸지는 않는다**: 배포된 에이전트를 보관하는 것은 끝이라 되돌릴 수 없고
- *    일시 중지는 사람이 건 것으로 읽히기 때문이다. 대신 지금 실행 · 앱이 청한 재실행이 `agent_archived_error` 로 실패한 실행으로 남는다. 배포된 에이전트 화면은 그대로 열린다.
- * ⚠ **메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06).** 배포된 에이전트의 메모리는 그 배포된 에이전트의 에이전트 공간에 있고, DM 에서 배운 것은 그 DM 공간에 있다.
+ * ⚠ **보관한 에이전트 정의는 읽기만 한다**(Managed Agents 의 에이전트 보관과 같다, 2026-11-08). 고치지 못하고, 새 에이전트를 고용하지 못하며, 그 에이전트 정의의 고용한 에이전트는 새 세션을 열지 못한다
+ *    (`turns.ts` 의 `instanceOptions`). 이미 실행되는 세션은 끝까지 간다. **보관이 고용한 에이전트의 상태를 바꾸지는 않는다**: 고용한 에이전트를 보관하는 것은 끝이라 되돌릴 수 없고
+ *    일시 중지는 사람이 건 것으로 읽히기 때문이다. 대신 지금 실행 · 앱이 청한 재실행이 `agent_archived_error` 로 실패한 실행으로 남는다. 고용한 에이전트 화면은 그대로 열린다.
+ * ⚠ **메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06).** 고용한 에이전트의 메모리는 그 고용한 에이전트의 에이전트 공간에 있고, DM 에서 배운 것은 그 DM 공간에 있다.
  *    홈에 펼치지 않고 클로드 코드의 자동 메모리도 끈다. 턴 앞에 커널이 자리마다의 MEMORY.md 와 목록을 시스템 프롬프트나 브리핑에 넣고
  *    (`memory-context.ts`), 에이전트는 메모리 도구로 고친다(`system-tools/memory.ts`). 고용할 때 서는 옛 메모리 저장소는 표의 참조 때문에 남는다.
- * ⚠ 배포된 에이전트의 메모리를 들여다보는 사람은 드라이브의 판정 그대로 본다. 에이전트 공간은 조직의 사람 모두, DM 공간은 그 사람 자신만이다.
+ * ⚠ 고용한 에이전트의 메모리를 들여다보는 사람은 드라이브의 판정 그대로 본다. 에이전트 공간은 조직의 사람 모두, DM 공간은 그 사람 자신만이다.
  */
 export const homesDir = (env: NodeJS.ProcessEnv = process.env): string =>
     (env.KERNEL_HOMES ?? "") === "" ? join(homedir(), ".os-playground", "homes") : (env.KERNEL_HOMES ?? "");
@@ -116,19 +116,19 @@ export const getAgent = async (id: string, config: KernelConfig): Promise<Agent 
 
 export const agentVersions = async (id: string, config: KernelConfig): Promise<ReadonlyArray<AgentVersion>> => config.store.listAgentVersions(config.tenantId, id);
 
-/** 배포된 에이전트를 만들 때 사람이 선택하는 것. 화면의 「에이전트 배포하기」 폼의 칸이다 */
+/** 고용한 에이전트를 만들 때 사람이 선택하는 것. 화면의 「에이전트 고용하기」 폼의 칸이다 */
 export interface DeploymentSpec
 {
     readonly name: string;
     readonly agentVersion?: number;
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
-    /** 배포된 에이전트가 가리킬 환경. 선택하지 않으면 조직의 기본 환경이다 */
+    /** 고용한 에이전트가 가리킬 환경. 선택하지 않으면 조직의 기본 환경이다 */
     readonly environmentId?: string;
 }
 
 /**
- * 고용한다(화면에서는 「에이전트 배포하기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 DB 에 적은 뒤 그 배포된 에이전트의 컴퓨터를 세운다.
+ * 고용한다(화면에서는 「에이전트 고용하기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 DB 에 적은 뒤 그 고용한 에이전트의 컴퓨터를 세운다.
  * 없거나 보관한 에이전트 정의 · 운영이 관리하는 에이전트 정의나 없는 버전을 선택하거나, 없거나 보관한 환경을 선택하면 `undefined` 다.
  */
 export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<AgentInstance | undefined> =>
@@ -169,7 +169,7 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     if (hired !== undefined)
     {
         // ⚠ 컴퓨터를 적지 못해도 고용은 선다. 세션을 열 때 다시 세운다(`startInstanceSession`)
-        await startComputer(hired.id, config, { fresh: true, now }).catch((error: unknown) => console.error(`[kernel] 배포의 컴퓨터를 세우지 못했어요(${hired.id})`, error));
+        await startComputer(hired.id, config, { fresh: true, now }).catch((error: unknown) => console.error(`[kernel] 고용한 에이전트의 컴퓨터를 세우지 못했어요(${hired.id})`, error));
     }
 
     return hired;
@@ -183,7 +183,7 @@ export interface InstanceMemory
 {
     readonly store: Pick<MemoryStore, "id" | "name" | "description">;
     /**
-     * 메모리 파일마다 자리(`agent`: 그 배포된 에이전트의 에이전트 공간, `dm`: 호출한 사람과 그 배포된 에이전트의 DM 공간)와 공간 안의 경로(`memory/…`)를 든다. 호출하는 사람이
+     * 메모리 파일마다 자리(`agent`: 그 고용한 에이전트의 에이전트 공간, `dm`: 호출한 사람과 그 고용한 에이전트의 DM 공간)와 공간 안의 경로(`memory/…`)를 든다. 호출하는 사람이
      * 드라이브에서 읽을 수 있는 자리만 싣는다
      */
     readonly memories: ReadonlyArray<{ readonly scope: string; readonly path: string; readonly content: string; readonly updatedAt: string }>;
@@ -224,7 +224,7 @@ const memoryAt = async (scope: string, space: SpaceScope, by: DriveCaller, confi
 };
 
 /**
- * 인스턴스의 메모리와 그 버전. 사이드 패널이 보인다. 그 배포된 에이전트의 에이전트 공간 `memory/` 와, 사람이 호출하면 그 사람과의 DM 공간 `memory/` 를 싣는다.
+ * 인스턴스의 메모리와 그 버전. 사이드 패널이 보인다. 그 고용한 에이전트의 에이전트 공간 `memory/` 와, 사람이 호출하면 그 사람과의 DM 공간 `memory/` 를 싣는다.
  *
  * ⚠ 읽기는 호출한 이의 자격으로 드라이브 API 를 지난다. 그래서 조직 소유자도 남의 DM 공간은 보지 못한다.
  */
@@ -255,11 +255,11 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
 };
 
 /**
- * 배포된 에이전트의 에이전트 정의와 도구 권한을 Agent SDK 의 선택으로 옮긴다.
+ * 고용한 에이전트의 에이전트 정의와 도구 권한을 Agent SDK 의 선택으로 옮긴다.
  *
  * - 시스템 프롬프트: 클로드 코드의 기본 프롬프트 뒤에 에이전트 정의의 프롬프트와, 규칙(「## 규칙」, `project-rules.ts`) · 메모리(안내와, 채널 밖의 대화면 자리마다의
  *   메모리, `memory-context.ts`)를 덧붙인다. 규칙과 메모리는 부르는 쪽이 `memory` 한 글로 이어 넘긴다(`withRules`).
- * - 도구 권한: 배포된 에이전트가 기본 제공 도구와 앱 도구마다 정한 값(도메인의 `deploymentToolGates`)이다. 늘 허용은 `allowedTools`, 끄기는 `disallowedTools`,
+ * - 도구 권한: 고용한 에이전트가 기본 제공 도구와 앱 도구마다 정한 값(도메인의 `deploymentToolGates`)이다. 늘 허용은 `allowedTools`, 끄기는 `disallowedTools`,
  *   늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`). 자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다.
  *   사람이 없는 턴(`presence: "unattended"`, 말한 사람이 없는 말로 시작한 턴)은 늘 묻기를 늘 허용으로 싣는다(2026-11-18, 2026-11-19 에 넓혔다).
  *   에이전트 정의가 끈 기본 제공 도구는 늘 막는다. 조직의 상한은 `app-turn.ts` 가 따로 싣고, 클로드 코드가 막기 > 묻기 > 허용 차례로 더 좁은 쪽을 남긴다.
@@ -279,13 +279,13 @@ export interface DefinitionOptions
     /** 늘 묻는 도구. 이름 그대로이거나, `__` 로 끝나면 그 이름으로 시작하는 도구 모두다 */
     readonly alwaysAsk: ReadonlyArray<string>;
     readonly hooks: Readonly<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>;
-    /** 클로드 코드의 자동 메모리를 쓰는가. 배포된 에이전트의 세션은 늘 끈다(2026-11-06) */
+    /** 클로드 코드의 자동 메모리를 쓰는가. 고용한 에이전트의 세션은 늘 끈다(2026-11-06) */
     readonly autoMemory: false;
     /** SDK 의 스킬 필터. 그 자리에서 끈 스킬이 실렸을 때만 있다(`toggles.ts` 의 `withoutOffSkills`) */
     readonly skills?: ReadonlyArray<string>;
 }
 
-/** 배포된 에이전트가 정한 도구 권한과 이 턴에 실린 앱(번호와 그 앱의 도구 이름), 그 턴에 답할 사람이 있는지(없으면 늘 묻기를 허용으로 싣는다) */
+/** 고용한 에이전트가 정한 도구 권한과 이 턴에 실린 앱(번호와 그 앱의 도구 이름), 그 턴에 답할 사람이 있는지(없으면 늘 묻기를 허용으로 싣는다) */
 export interface DeploymentTools
 {
     readonly permissions?: DeploymentToolPermissions;
@@ -301,7 +301,7 @@ export interface DeploymentTools
  */
 export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boolean => env.KERNEL_COMMAND_HOOKS === "on";
 
-/** `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. 배포된 에이전트의 도구 권한을 주지 않으면 모두 자동이다 */
+/** `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. 고용한 에이전트의 도구 권한을 주지 않으면 모두 자동이다 */
 export const definitionOptions = (definition: AgentConfig, memory?: string, tools: DeploymentTools = {}, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
 {
     const gates = deploymentToolGates(definition, tools.permissions ?? {}, tools.apps ?? [], tools.presence);

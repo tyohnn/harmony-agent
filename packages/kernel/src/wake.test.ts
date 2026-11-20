@@ -15,9 +15,9 @@ import { runDeployment, setDeploymentStatus, startScheduler, wakeByEvent, type E
 import { startedOf } from "./testing/fixtures";
 
 /**
- * 실행하기(8단계). 앱이 청한 재실행(`wakeByEvent`)과 「지금 실행」이 배포된 에이전트의 세션을 연다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`project-triggers.test.ts`). 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
+ * 실행하기(8단계). 앱이 청한 재실행(`wakeByEvent`)과 「지금 실행」이 고용한 에이전트의 세션을 연다. 스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거다(`project-triggers.test.ts`). 시계는 넣어 주고, 턴은 녹화 재생으로 돌려 실물 모델을 호출하지 않는다.
  *
- * ⚠ 9시 KST 는 00:00Z 다. 배포된 에이전트는 그 전날 고용한다.
+ * ⚠ 9시 KST 는 00:00Z 다. 고용한 에이전트는 그 전날 고용한다.
  */
 let root = "";
 let base: KernelConfig;
@@ -67,7 +67,7 @@ beforeAll(() =>
     });
 });
 
-// ⚠ 테스트마다 DB 를 새로 둔다. 일정은 테넌트의 모든 배포된 에이전트를 실행하므로 앞 테스트의 배포된 에이전트가 섞이지 않게 한다
+// ⚠ 테스트마다 DB 를 새로 둔다. 일정은 테넌트의 모든 고용한 에이전트를 실행하므로 앞 테스트의 고용한 에이전트가 섞이지 않게 한다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };
@@ -120,7 +120,7 @@ const settle = async (sessionId: string, count = 1): Promise<ReadonlyArray<Sessi
     return events;
 };
 
-/** 앱이 청한 재실행. 배포된 에이전트를 이벤트로 실행하는 것은 이제 앱뿐이다(2026-11-18) */
+/** 앱이 청한 재실행. 고용한 에이전트를 이벤트로 실행하는 것은 이제 앱뿐이다(2026-11-18) */
 const APP = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" } as const;
 
 /** 이벤트로 연 세션의 번호. 열지 못했으면 빈 글이다 */
@@ -128,7 +128,7 @@ const opened = (result: EventResult): string => (result.kind === "ran" && "sessi
 
 describe("실행하기", () =>
 {
-    it("앱이 실행하면 본문을 첨부한 초기 메시지로 새 세션을 열고 밖으로 알리지 않으며, 없는 배포는 없는 것으로 답한다", async () =>
+    it("앱이 실행하면 본문을 첨부한 초기 메시지로 새 세션을 열고 밖으로 알리지 않으며, 없는 에이전트는 없는 것으로 답한다", async () =>
     {
         const id = await deploy();
         const woke = await wakeByEvent(id, { body: JSON.stringify({ type: "issue.created" }), source: APP }, config, NINE);
@@ -141,7 +141,7 @@ describe("실행하기", () =>
         expect(heard).toEqual([]);
     });
 
-    it("본문의 message 는 초기 메시지보다 먼저이고, 둘 다 없으면 오류로 끝나되 배포는 멈추지 않는다", async () =>
+    it("본문의 message 는 초기 메시지보다 먼저이고, 둘 다 없으면 오류로 끝나되 고용한 에이전트는 멈추지 않는다", async () =>
     {
         const agent = await createAgent(blankConfig("말 없음"), config, HIRED);
         const id = (await hire(agent.id, { name: "말 없는 웹훅" }, config, HIRED))?.id ?? "";
@@ -170,7 +170,7 @@ describe("실행하기", () =>
         expect(secondId).not.toBe(firstId);
     });
 
-    it("지금 실행은 초기 메시지로 세션을 열고 밖으로 알리지 않으며, 멈춘 배포도 지금 실행은 된다", async () =>
+    it("지금 실행은 초기 메시지로 세션을 열고 밖으로 알리지 않으며, 멈춘 에이전트도 지금 실행은 된다", async () =>
     {
         const id = await deploy();
 
@@ -185,7 +185,7 @@ describe("실행하기", () =>
         expect(heard).toEqual([]);
     });
 
-    it("지금 실행으로 연 세션은 배포의 실행이라 연 사람을 적지 않고(조직의 청중), 누른 사람은 그 실행을 시작한 사람으로만 남는다", async () =>
+    it("지금 실행으로 연 세션은 고용한 에이전트의 실행이라 연 사람을 적지 않고(조직의 청중), 누른 사람은 그 실행을 시작한 사람으로만 남는다", async () =>
     {
         const id = await deploy();
         const started = startedOf(await runDeployment(id, config, NINE));
@@ -201,7 +201,7 @@ describe("실행하기", () =>
         expect(events.find((event) => event.kind === "user.said")).toMatchObject({ text: TODAY, by: { userId: config.principal.kind === "person" ? config.principal.userId : "" } });
     });
 
-    it("멈춘 배포는 이벤트로 실행하지 않는다", async () =>
+    it("멈춘 에이전트는 이벤트로 실행하지 않는다", async () =>
     {
         const id = await deploy();
 
@@ -211,7 +211,7 @@ describe("실행하기", () =>
         expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toEqual([]);
     });
 
-    it("보관한 배포는 이벤트 · 지금 실행 어느 것으로도 실행하지 않고, 다시 되살리지 못한다", async () =>
+    it("보관한 에이전트는 이벤트 · 지금 실행 어느 것으로도 실행하지 않고, 다시 되살리지 못한다", async () =>
     {
         const id = await deploy();
 

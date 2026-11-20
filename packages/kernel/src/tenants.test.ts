@@ -27,7 +27,7 @@ import { saveTemplate } from "./templates";
 import { previewInjection } from "./template-inject";
 
 /**
- * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 배포된 에이전트 · 세션 · 드라이브 공간 · 설치한 앱을
+ * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 고용한 에이전트 · 세션 · 드라이브 공간 · 설치한 앱을
  * 보지 못한다. 사람 없이 실행되는 길은 DB 의 줄이나 서명한 키가 정한 조직에 선다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
@@ -80,7 +80,7 @@ beforeAll(async () =>
     cast.theirDeployment = (await hire(theirAgent.id, { name: "이웃 정리", initialMessage: TODAY }, theirs, HIRED))?.id ?? "";
     await addTeamMember(cast.team, { type: "instance", instanceId: cast.deployment }, mine);
 
-    // ⚠ 스케줄러 · 웹훅은 프로젝트의 트리거다(2026-11-18). 두 조직에 프로젝트를 열고 배포된 에이전트를 더해 그 에이전트 정의의 트리거를 줄로 복사한다
+    // ⚠ 스케줄러 · 웹훅은 프로젝트의 트리거다(2026-11-18). 두 조직에 프로젝트를 열고 고용한 에이전트를 더해 그 에이전트 정의의 트리거를 줄로 복사한다
     const myProject = await projectInLedger("가 출시", mine, { now: HIRED });
     const theirProject = await projectInLedger("나 출시", theirs, { now: HIRED });
 
@@ -99,7 +99,7 @@ afterAll(() => temp.cleanup());
 
 describe("두 조직의 사람", () =>
 {
-    it("서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을 목록에서 보지 못하고, 번호로 찾아도 없는 것으로 답한다", async () =>
+    it("서로의 팀 · 채널 · 고용한 에이전트 · 세션 · 드라이브 공간 · 설치한 앱을 목록에서 보지 못하고, 번호로 찾아도 없는 것으로 답한다", async () =>
     {
         expect((await listTeams(theirs)).map((team) => team.id)).not.toContain(cast.team);
         expect(await getTeam(cast.team, theirs)).toBeUndefined();

@@ -28,7 +28,7 @@ describe("실행한 턴의 선택할 것", () =>
         expect(turnOptionsFor([said(chosen)], { options: { model: "haiku-5.5" } }, lead)).toEqual(chosen);
     });
 
-    it("처음 여는 채널 세션은 코디네이터 배포의 기본값으로 실행된다. 전한 말로 처음 열면 실려 온 선택할 것이 먼저다", () =>
+    it("처음 여는 채널 세션은 코디네이터 에이전트의 기본값으로 실행된다. 전한 말로 처음 열면 실려 온 선택할 것이 먼저다", () =>
     {
         expect(turnOptionsFor([], {}, lead)).toEqual({ model: "sonnet-5", effort: "low" });
         expect(turnOptionsFor([], { options: { model: "haiku-5.5" } }, lead)).toEqual({ model: "haiku-5.5" });
@@ -40,7 +40,7 @@ describe("실행한 턴의 선택할 것", () =>
         expect(turnOptionsFor([said(chosen)], { inbound: { threadId: "m1", person: minji } }, lead)).toEqual(chosen);
     });
 
-    it("배포 없는 세션이 처음 깨면 선택할 것이 없어 커널의 기본값으로 실행된다", () =>
+    it("고용한 에이전트 없는 세션이 처음 깨면 선택할 것이 없어 커널의 기본값으로 실행된다", () =>
     {
         expect(turnOptionsFor([], {}, undefined)).toBeUndefined();
     });

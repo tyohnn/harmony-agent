@@ -6,7 +6,7 @@ import { decodeAgentConfig, storedConfig } from "./definition";
 
 describe("기본 제공 도구의 켜기와 끄기", () =>
 {
-    it("빈 에이전트 정의는 웹 도구 둘(web_fetch · web_search)까지 기본 제공 도구를 모두 켜고 권한 칸을 적지 않는다 — 권한은 배포된 에이전트가 정한다(2026-11-18)", () =>
+    it("빈 에이전트 정의는 웹 도구 둘(web_fetch · web_search)까지 기본 제공 도구를 모두 켜고 권한 칸을 적지 않는다 — 권한은 고용한 에이전트가 정한다(2026-11-18)", () =>
     {
         const config = blankConfig("리뷰어");
 

@@ -51,7 +51,7 @@ const connectSecure = async (): Promise<void> =>
     await finishAppConnect("secure-app", Object.fromEntries(new URL(location).searchParams), config);
 };
 
-/** 금고 줄이 이것인 환경에서 연(배포된 에이전트 없는) 세션 */
+/** 금고 줄이 이것인 환경에서 연(고용한 에이전트 없는) 세션 */
 const sessionIn = async (access: AppCredentialAccess): Promise<string> =>
 {
     const made = await createEnvironment({ ...blankEnvironmentDraft(), name: "금고 줄", config: defaultEnvironmentDraft().config, computer: { ...blankEnvironmentDraft().computer, app_credentials: access } }, config);
@@ -138,7 +138,7 @@ describe("환경의 앱 자격 증명", () =>
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", `person:${LOCAL_USER.id}`)).toMatchObject({ status: "connected" });
     });
 
-    it("배포의 세션은 그 배포의 컴퓨터가 뜬 설정의 금고 줄을 따르고, 배포 없는 세션은 조직의 기본 환경(모든 앱)을 따르며, 없는 세션은 어느 토큰도 쓰지 않는다", async () =>
+    it("고용한 에이전트의 세션은 그 고용한 에이전트의 컴퓨터가 뜬 설정의 금고 줄을 따르고, 고용한 에이전트 없는 세션은 조직의 기본 환경(모든 앱)을 따르며, 없는 세션은 어느 토큰도 쓰지 않는다", async () =>
     {
         const deployment = await hireInLedger(config, "비서");
         const environment = await defaultEnvironmentOf(config);

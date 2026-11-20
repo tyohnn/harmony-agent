@@ -256,7 +256,7 @@ describe("프로젝트의 나머지 손잡이", () =>
         expect(await shareWidget(dm, "toolu_board", { confirm: true }, colleague)).toEqual({ ok: false, reason: "unavailable" });
     });
 
-    it("프로젝트의 코디네이터는 하모니라 그 배포된 에이전트의 상태 · 환경과 그 에이전트 정의는 만든 사람도 다른 조직원도 바꾸지 못한다(managed, 2026-11-17)", async () =>
+    it("프로젝트의 코디네이터는 하모니라 그 고용한 에이전트의 상태 · 환경과 그 에이전트 정의는 만든 사람도 다른 조직원도 바꾸지 못한다(managed, 2026-11-17)", async () =>
     {
         const projectId = channel.kind === "project" ? channel.projectId : "";
         const coordinator = (await me.store.getProject(me.tenantId, projectId))?.coordinator.instanceId ?? "";

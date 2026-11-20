@@ -29,7 +29,7 @@ export const isImageType = (mediaType: string): mediaType is ImageType => IMAGE_
 const safeName = (name: string): string => basename(name).replace(/[^\p{L}\p{N}._ -]/gu, "_") || "file";
 
 /**
- * ⚠ **첨부는 세션마다 폴더를 나눈다**(`.attachments/<세션>/`). 배포된 에이전트의 세션들은 홈 폴더 하나를 함께 쓰므로, 한 폴더에 모으면 다른 세션
+ * ⚠ **첨부는 세션마다 폴더를 나눈다**(`.attachments/<세션>/`). 고용한 에이전트의 세션들은 홈 폴더 하나를 함께 쓰므로, 한 폴더에 모으면 다른 세션
  *    (비공개 채널 · 남의 DM)의 첨부와 섞인다. 파일 창구는 이 세션의 이벤트가 적은 자리만 연다(`catalog`).
  */
 export const saveAttachments = (cwd: string, sessionId: string, uploads: ReadonlyArray<Upload>, stamp: number): ReadonlyArray<Attachment> =>

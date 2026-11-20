@@ -13,10 +13,10 @@ export interface SessionRecord
     readonly instanceId?: string;
     readonly agentId?: string;
     readonly agentVersion?: number;
-    /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지. 세션은 (스레드, 배포된 에이전트)마다 하나다 */
+    /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지. 세션은 (스레드, 고용한 에이전트)마다 하나다 */
     readonly threadId?: string;
     /**
-     * 세션이 실행된 환경(Managed Agents 의 `environment_id`). 배포된 에이전트가 연 세션은 그 배포된 에이전트의 환경을, 배포된 에이전트 없는 세션은 조직의 기본 환경을 적는다.
+     * 세션이 실행된 환경(Managed Agents 의 `environment_id`). 고용한 에이전트가 연 세션은 그 고용한 에이전트의 환경을, 고용한 에이전트 없는 세션은 조직의 기본 환경을 적는다.
      * 13단계 전에 연 세션은 마이그레이션이 기본 환경으로 채웠고, 파일 DB 의 옛 줄에는 없다
      */
     readonly environmentId?: string;

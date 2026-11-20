@@ -19,7 +19,7 @@ import { readRoute } from "../../_lib/route";
 /**
  * 에이전트 화면들이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 화면에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ 읽지 못하면(없거나 볼 수 없는 에이전트 · 배포된 에이전트) `undefined` 다. 화면은 「없어요」를 세운다. 목록은 읽지 못하면 비어 있다.
+ * ⚠ 읽지 못하면(없거나 볼 수 없는 에이전트 · 고용한 에이전트) `undefined` 다. 화면은 「없어요」를 세운다. 목록은 읽지 못하면 비어 있다.
  * ⚠ 에이전트 정의의 목록에 하모니는 서지 않고, 하모니의 에이전트 정의 하나도 없는 것과 같다(2026-11-19, `orgDefinitions` · `isManagedDefinition`).
  *    창구는 그대로 싣는다. 커넥터를 쓰는 에이전트와 프로젝트의 「앱」 탭(코디네이터가 싣는 앱)이 하모니의 에이전트 정의를 읽는다.
  */
@@ -52,7 +52,7 @@ export const loadEnvironmentList = async (): Promise<ReadonlyArray<EnvironmentRo
     return sent.ok ? sent.value : [];
 };
 
-/** 배포된 에이전트의 컴퓨터(지금 환경 · 실행된 설정 · 맞는지). 읽지 못하면 `undefined` 다 */
+/** 고용한 에이전트의 컴퓨터(지금 환경 · 실행된 설정 · 맞는지). 읽지 못하면 `undefined` 다 */
 export const loadComputerView = async (id: string): Promise<ComputerView | undefined> =>
 {
     const sent = await readRoute(ComputerView, computerGet, paths.deploymentComputerApi(id), { params: { id } });
@@ -68,7 +68,7 @@ export const loadAppCatalog = async (): Promise<ReadonlyArray<AppCatalogRow>> =>
     return sent.ok ? sent.value : [];
 };
 
-/** 배포된 에이전트의 메모리 저장소와 기억 파일들. 읽지 못하면 `undefined` 다 */
+/** 고용한 에이전트의 메모리 저장소와 기억 파일들. 읽지 못하면 `undefined` 다 */
 export const loadInstanceMemory = async (id: string): Promise<MemoryView | undefined> =>
 {
     const sent = await readRoute(MemoryView, memoryGet, paths.instanceMemoryApi(id), { params: { id } });

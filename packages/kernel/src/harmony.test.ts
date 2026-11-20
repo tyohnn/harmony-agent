@@ -20,7 +20,7 @@ import { runDeployment, setDeploymentStatus } from "./wake";
 
 /**
  * 하모니(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
- * 조직이 처음 설 때 고용되고, 조직은 그 에이전트 정의와 배포된 에이전트를 고치지 못하며, 하모니는 DM 에서만 일한다.
+ * 조직이 처음 설 때 고용되고, 조직은 그 에이전트 정의와 고용한 에이전트를 고치지 못하며, 하모니는 DM 에서만 일한다.
  */
 const NOW = new Date("2026-11-08T09:00:00.000Z");
 const OWNER = { userId: "00000000-0000-4000-8000-0000000002a1", name: "주인" };
@@ -32,7 +32,7 @@ afterEach(() => errors.mockClear());
 const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 /**
- * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 배포된 에이전트의 세션이 섰는지만 본다.
+ * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 고용한 에이전트의 세션이 섰는지만 본다.
  */
 let root = "";
 const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };
@@ -182,7 +182,7 @@ describe("조직은 하모니를 고치지 못한다", () =>
         expect(await updateAgent(plain.id, forged, undefined, config, NOW)).toBe("forged");
     });
 
-    it("하모니의 정의로는 배포를 더 만들지 못한다", async () =>
+    it("하모니의 정의로는 에이전트를 더 고용하지 못한다", async () =>
     {
         const config = await founded(fresh());
         const harmony = await harmonyOf(config);
@@ -206,7 +206,7 @@ describe("조직은 하모니를 고치지 못한다", () =>
 
 describe("「전체」 팀의 하모니", () =>
 {
-    it("「전체」 팀에서 하모니를 빼거나, 코디네이터를 다른 배포로 바꾸거나 비우면 managed 로 거절한다 — 「전체」의 코디네이터는 운영이 정한다", async () =>
+    it("「전체」 팀에서 하모니를 빼거나, 코디네이터를 고용한 다른 에이전트로 바꾸거나 비우면 managed 로 거절한다 — 「전체」의 코디네이터는 운영이 정한다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
@@ -222,7 +222,7 @@ describe("「전체」 팀의 하모니", () =>
         expect((await everyoneOf(config))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
     });
 
-    it("팀원 화면의 「팀에서 제거하기」는 제거하기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 다른 배포는 뺀다", async () =>
+    it("팀원 화면의 「팀에서 제거하기」는 제거하기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 고용한 다른 에이전트는 뺀다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";

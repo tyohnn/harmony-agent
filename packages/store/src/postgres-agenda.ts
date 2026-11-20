@@ -80,7 +80,7 @@ const toWake = (row: WakeRow): SessionWake => ({
     ...(row.settled_at === null ? {} : { settledAt: iso(row.settled_at) }),
 });
 
-/** 맡은 이가 없거나 그 테넌트의 배포된 에이전트인지 묻는 조건. `$1` 이 테넌트다 */
+/** 맡은 이가 없거나 그 테넌트의 고용한 에이전트인지 묻는 조건. `$1` 이 테넌트다 */
 const OWNER_HERE = (owner: string): string => `(${owner}::uuid is null or exists (select 1 from os.agent_instance where tenant_id = $1 and id = ${owner}))`;
 
 const ORDER = "order by ordinal, created_at, id";

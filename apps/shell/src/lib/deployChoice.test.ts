@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { choiceValue, deployChoices, deploymentName } from "./deployChoice";
 
-describe("에이전트 배포하기의 선택기", () =>
+describe("에이전트 고용하기의 선택기", () =>
 {
     const agents = [{ id: "a-2", name: "하모니" }, { id: "a-1", name: "카피" }, { id: "a-3", name: "옛 비서", archived: true }];
     const templates = [{ key: "reviewer", title: "코드 리뷰어" }];
@@ -12,7 +12,7 @@ describe("에이전트 배포하기의 선택기", () =>
         expect(deployChoices(agents, templates).map(choiceValue)).toEqual(["agent:a-1", "agent:a-2", "template:reviewer"]);
     });
 
-    it("배포 이름은 고치기 전에는 선택한 것의 이름을 따르고, 고친 뒤에는 선택한 것이 바뀌어도 그대로다", () =>
+    it("고용한 에이전트 이름은 고치기 전에는 선택한 것의 이름을 따르고, 고친 뒤에는 선택한 것이 바뀌어도 그대로다", () =>
     {
         const [copy, harmony] = deployChoices(agents, templates);
 

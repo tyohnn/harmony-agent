@@ -6,7 +6,7 @@ import { paths } from "./paths";
 import { read } from "./request";
 
 /**
- * 환경과 배포된 에이전트의 컴퓨터 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽는다.
+ * 환경과 고용한 에이전트의 컴퓨터 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽는다.
  *
  * ⚠ 만들기와 고치기는 검사에 걸리면 400 과 `issues` 를 받는다. 화면은 `issues` 를 칸마다 문구로 옮긴다(`environments.ts`).
  */
@@ -89,7 +89,7 @@ export const environmentSaveOf = (status: number, body: unknown): EnvironmentSav
 
 const Spec = Schema.Struct({ config: CloudConfig, computer: ComputerSpec });
 
-/** 배포된 에이전트의 컴퓨터: 배포된 에이전트가 지금 가리키는 환경과, 컴퓨터가 실행된 설정과, 둘이 맞는지 */
+/** 고용한 에이전트의 컴퓨터: 고용한 에이전트가 지금 가리키는 환경과, 컴퓨터가 실행된 설정과, 둘이 맞는지 */
 export const ComputerView = Schema.Struct({
     environment: EnvironmentRow,
     computer: Schema.optionalKey(Schema.Struct({
@@ -103,11 +103,11 @@ export const ComputerView = Schema.Struct({
     })),
     drift: Schema.Literals(["current", "changed", "moved", "none"]),
     changed: Schema.Array(Schema.Literals(["networking", "packages", "resources", "app_credentials"])),
-    /** 컴퓨터가 뜬 환경의 이름. 배포된 에이전트가 다른 환경으로 옮겨 갔을 때 적는다 */
+    /** 컴퓨터가 뜬 환경의 이름. 고용한 에이전트가 다른 환경으로 옮겨 갔을 때 적는다 */
     bootedFrom: Schema.optionalKey(Schema.String),
 });
 
 export type ComputerView = typeof ComputerView.Type;
 
 
-/* 컴퓨터 재시작 · 배포된 에이전트의 환경 바꾸기는 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */
+/* 컴퓨터 재시작 · 고용한 에이전트의 환경 바꾸기는 Server Action 이다(`(app)/_lib/deploymentActions.ts`) */

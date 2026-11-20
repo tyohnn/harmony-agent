@@ -9,7 +9,7 @@ import { loadInbox } from "./_lib/loadInbox";
 
 export const metadata: Metadata = { title: "받은편지함" };
 
-/** 받은편지함. 알림과 배포된 에이전트 이름은 서버가 읽고, 오는 동안에는 막대 줄이 선 같은 화면이 기다린다 */
+/** 받은편지함. 알림과 고용한 에이전트 이름은 서버가 읽고, 오는 동안에는 막대 줄이 선 같은 화면이 기다린다 */
 export default function Page()
 {
     return (

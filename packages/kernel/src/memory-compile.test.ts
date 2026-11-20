@@ -112,7 +112,7 @@ beforeAll(async () =>
 
 describe("날것 쌓기", () =>
 {
-    it("배포가 연 세션의 끝난 턴을 그 자리의 청중과 함께 한 번만 쌓는다", async () =>
+    it("고용한 에이전트가 연 세션의 끝난 턴을 그 자리의 청중과 함께 한 번만 쌓는다", async () =>
     {
         const capture = await turnIn(projectSeat(cast.campaign), "보고서는 해요체로 써 주세요");
 
@@ -128,7 +128,7 @@ describe("날것 쌓기", () =>
         expect(await captureTurn({ sessionId: randomUUID(), seat: projectSeat(cast.campaign), instanceId: cast.copy, events: wake, turn: 1, closed: false }, config, NOW)).toBeUndefined();
     });
 
-    it("멈추거나 실패한 턴, 배포 없이 연 세션은 쌓지 않는다", async () =>
+    it("멈추거나 실패한 턴, 고용한 에이전트 없이 연 세션은 쌓지 않는다", async () =>
     {
         const said: ReadonlyArray<SessionEvent> = [{ kind: "user.said", text: "기억해" }];
 

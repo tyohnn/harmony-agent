@@ -3,7 +3,7 @@ import type { AppEventSource, AppScheduleSource } from "@os-playground/apps";
 import { parseCron, validTimezone, type Schedule } from "./cron";
 
 /**
- * 배포된 에이전트의 실행하기(8단계). Managed Agents 의 예약 배포를 따른다.
+ * 고용한 에이전트의 실행하기(8단계). Managed Agents 의 예약 배포를 따른다.
  *
  * - **상태**: `active` · `paused` · `archived`. 멈추면 `paused_reason` 이 남고(`manual` 이나 실패), 되살리면 삭제된다. 보관은 끝이라
  *   더 바꾸지 못한다.
@@ -14,7 +14,7 @@ import { parseCron, validTimezone, type Schedule } from "./cron";
  * ⚠ **앱이 실행하기는 우리가 더했다.** Managed Agents 에는 없다. 「앱이 먼저 실행하기」를 시연하려는 것이라 사람이 호출하지 않은
  *    실행하기로 다룬다: 활성일 때만 실행한다.
  * ⚠ **멈춰도 수동 실행은 된다**(Managed Agents 와 같다). 멈춤은 사람이 호출하지 않은 실행하기(앱)만 막는다.
- * ⚠ **스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거로 옮겼다**(2026-11-18, `project-trigger.ts`). 배포된 에이전트의 실행은 「지금 실행」(`manual`)과
+ * ⚠ **스케줄러 · 들어오는 웹훅 · 앱 이벤트는 프로젝트의 트리거로 옮겼다**(2026-11-18, `project-trigger.ts`). 고용한 에이전트의 실행은 「지금 실행」(`manual`)과
  *    앱이 청한 재실행(`app`)만 남는다.
  */
 export type DeploymentStatus = "active" | "paused" | "archived";
@@ -48,7 +48,7 @@ export interface StatusChange
     readonly pausedReason: PausedReason | null;
 }
 
-/** 상태를 바꾼 결과. 보관한 배포된 에이전트는 바꾸지 못해 `undefined` 다 */
+/** 상태를 바꾼 결과. 보관한 고용한 에이전트는 바꾸지 못해 `undefined` 다 */
 export const statusAfter = (current: DeploymentStatus, action: StatusAction, reason: PausedReason = { type: "manual" }): StatusChange | undefined =>
 {
     if (current === "archived")
@@ -72,7 +72,7 @@ export const acceptsTrigger = (status: DeploymentStatus, trigger: RunTrigger): b
 
 export const validSchedule = (schedule: Schedule): boolean => parseCron(schedule.expression) !== undefined && validTimezone(schedule.timezone);
 
-/** 웹훅으로 깬 세션에 보낼 말. 본문의 `message` 가 먼저이고, 없으면 배포된 에이전트의 초기 메시지다. 둘 다 없으면 `undefined` */
+/** 웹훅으로 깬 세션에 보낼 말. 본문의 `message` 가 먼저이고, 없으면 고용한 에이전트의 초기 메시지다. 둘 다 없으면 `undefined` */
 export const hookMessage = (initialMessage: string | undefined, payload: unknown): string | undefined =>
 {
     if (typeof payload === "object" && payload !== null && "message" in payload && typeof payload.message === "string" && payload.message.trim() !== "")

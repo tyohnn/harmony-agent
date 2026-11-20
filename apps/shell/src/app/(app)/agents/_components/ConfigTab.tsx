@@ -27,7 +27,7 @@ import { ToolsSection } from "./ToolsSection";
  * 상세 › 구성. Console 을 따른다: 「버전: N 최신 ▾」과 「렌더링됨 | 원본」, 그리고 왼쪽에 제목과 설명 · 오른쪽에 칸이 서는 단락들
  * (일반 · 도구 · 앱 · 규칙 · 트리거 · 멀티에이전트 · Agent SDK). 「도구」는 기본 제공 도구의 켜기와 끄기 · `web_fetch` 의 허용 도메인이고, 「앱」(`AppsSection`)이
  * 옛 MCP 서버 · 커스텀 도구 · Skills 를 하나로 합친 칸이다(2026-11-18, `docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`).
- * 도구 권한은 배포된 에이전트 상세의 「도구 권한」 탭이 정한다.
+ * 도구 권한은 고용한 에이전트 상세의 「도구 권한」 탭이 정한다.
  *
  * ⚠ 지난 버전을 선택하면 읽기만 한다. 「이 버전으로 되돌리기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
@@ -101,7 +101,7 @@ export function ConfigTab({ detail, agents, apps, onSave }: {
                             <ConfigField label="시스템 프롬프트" optional><Textarea rows={12} value={shown.system ?? ""} onChange={(event) => change({ ...draft, system: event.target.value })} /></ConfigField>
                         </ConfigSection>
 
-                        <ConfigSection title="도구" optional description="기본 제공 도구를 켜고 꺼요. 도구 권한은 배포된 에이전트에서 정해요.">
+                        <ConfigSection title="도구" optional description="기본 제공 도구를 켜고 꺼요. 도구 권한은 고용한 에이전트에서 정해요.">
                             <ToolsSection config={shown} readOnly={readOnly} onChange={change} />
                         </ConfigSection>
 

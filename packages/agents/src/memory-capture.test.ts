@@ -106,7 +106,7 @@ describe("정리기가 쓰는 자리는 프로젝트 메모리뿐이다", () =>
         expect(roots({ kind: "person", userId: "민지" })).toEqual([]);
     });
 
-    it("조직에서 빠진 배포와 그 프로젝트에 참여하지 않은 배포의 날것은 쓸 자리가 없다", () =>
+    it("조직에서 빠진 고용한 에이전트와 그 프로젝트에 참여하지 않은 고용한 에이전트의 날것은 쓸 자리가 없다", () =>
     {
         expect(roots(project("campaign"), { instanceId: "삭제한배포" })).toEqual([]);
         expect(roots(project("hush"), { instanceId: "팀장" })).toEqual([]);
@@ -160,7 +160,7 @@ describe("정리기의 드라이브 판정", () =>
         expect(compilerWrites(roster, compiler, space, "memory/a.md")).toBe(true);
     });
 
-    it("배포의 정리기는 그 배포가 참여한 프로젝트의 공간만 쓰고, 다른 프로젝트의 날것으로는 쓰지 않는다", () =>
+    it("고용한 에이전트의 정리기는 그 고용한 에이전트가 참여한 프로젝트의 공간만 쓰고, 다른 프로젝트의 날것으로는 쓰지 않는다", () =>
     {
         expect(compilerWrites(roster, { instanceId: "팀장", audience: hush }, { kind: "project", projectId: "hush" }, "memory/a.md")).toBe(false);
         expect(compilerWrites(roster, { instanceId: "카피", audience: hush }, { kind: "project", projectId: "hush" }, "memory/a.md")).toBe(true);

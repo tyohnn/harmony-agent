@@ -13,8 +13,8 @@ import { startInstanceSession } from "./turns";
 import { runDeployment, setDeploymentStatus } from "./wake";
 
 /**
- * 에이전트 정의의 보관(2026-11-08). 보관한 에이전트 정의는 읽기만 한다: 고치지 못하고, 새 배포된 에이전트를 고용하지 못하며, 그 에이전트 정의의 배포된 에이전트는 새 세션을 열지 못한다.
- * 보관이 배포된 에이전트의 상태를 바꾸지는 않는다. 일정이 실행한 실행이 실패하면서 그 오류를 이유로 배포된 에이전트가 스스로 멈춘다.
+ * 에이전트 정의의 보관(2026-11-08). 보관한 에이전트 정의는 읽기만 한다: 고치지 못하고, 새 에이전트를 고용하지 못하며, 그 에이전트 정의의 고용한 에이전트는 새 세션을 열지 못한다.
+ * 보관이 고용한 에이전트의 상태를 바꾸지는 않는다. 일정이 실행한 실행이 실패하면서 그 오류를 이유로 고용한 에이전트가 스스로 멈춘다.
  */
 let root = "";
 let base: KernelConfig;
@@ -38,7 +38,7 @@ beforeAll(() =>
     base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
-// ⚠ 일정은 테넌트의 모든 배포된 에이전트를 실행하므로 테스트마다 DB 를 새로 둔다
+// ⚠ 일정은 테넌트의 모든 고용한 에이전트를 실행하므로 테스트마다 DB 를 새로 둔다
 beforeEach(() =>
 {
     config = { ...base, store: memoryStore() };
@@ -82,7 +82,7 @@ describe("에이전트 보관", () =>
         expect(await archiveAgent("00000000-0000-4000-8000-000000000000", config, HIRED)).toBeUndefined();
     });
 
-    it("보관한 정의는 고치지 못하고, 새 배포를 고용하지도 못한다", async () =>
+    it("보관한 정의는 고치지 못하고, 새 에이전트를 고용하지도 못한다", async () =>
     {
         const { agentId } = await deployed();
 
@@ -92,7 +92,7 @@ describe("에이전트 보관", () =>
         expect(await hire(agentId, { name: "새 배포", initialMessage: "안녕" }, config, HIRED)).toBeUndefined();
     });
 
-    it("보관해도 배포는 그대로 서 있고, 배포를 보관하거나 일시 중지하는 것도 막지 않는다", async () =>
+    it("보관해도 고용한 에이전트는 그대로 서 있고, 고용한 에이전트를 보관하거나 일시 중지하는 것도 막지 않는다", async () =>
     {
         const { agentId, deploymentId } = await deployed();
 
@@ -103,7 +103,7 @@ describe("에이전트 보관", () =>
         expect(await setDeploymentStatus(deploymentId, "archive", config, HIRED)).toMatchObject({ status: "archived" });
     });
 
-    it("보관한 정의의 배포는 새 세션을 열지 못한다", async () =>
+    it("보관한 정의의 고용한 에이전트는 새 세션을 열지 못한다", async () =>
     {
         const { agentId, deploymentId } = await deployed();
 
@@ -112,7 +112,7 @@ describe("에이전트 보관", () =>
         expect(await startInstanceSession(deploymentId, { text: "안녕" }, config)).toBeUndefined();
     });
 
-    it("보관한 정의의 배포를 지금 실행하면 세션을 열지 않고, 배포는 멈추지 않는다", async () =>
+    it("보관한 정의의 고용한 에이전트를 지금 실행하면 세션을 열지 않고, 고용한 에이전트는 멈추지 않는다", async () =>
     {
         const { agentId, deploymentId } = await deployed();
 

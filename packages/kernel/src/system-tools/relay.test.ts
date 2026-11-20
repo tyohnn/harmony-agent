@@ -64,7 +64,7 @@ const eventsOf = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 배포된 에이전트가 답한 세션 하나를 DB 에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
+/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 고용한 에이전트가 답한 세션 하나를 DB 에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
 const threadSession = async (channel: ChannelScope, instanceId: string, opening: { readonly text: string; readonly relay?: Relay; readonly options?: { readonly model: string } } = { text: "가을 카피 정리해 줘" }, messageId: string = randomUUID()): Promise<{ readonly messageId: string; readonly sessionId: string }> =>
 {
     const sessionId = randomUUID();
@@ -248,7 +248,7 @@ describe("사람이 끼지 않은 전하기의 상한", () =>
 
 describe("말 전하기 도구의 모양", () =>
 {
-    it("thread.send 는 코디네이터만, coordinator.send 는 배포의 세션 모두가 받는 쓰기 도구이고, 재생에서는 coordinator.send 만 처리기를 다시 호출한다", () =>
+    it("thread.send 는 코디네이터만, coordinator.send 는 고용한 에이전트의 세션 모두가 받는 쓰기 도구이고, 재생에서는 coordinator.send 만 처리기를 다시 호출한다", () =>
     {
         expect(RELAY_TOOLS.map((each) => [each.name, each.access, each.readOnly, each.replays])).toEqual([
             ["thread.send", "coordinator", false, false],

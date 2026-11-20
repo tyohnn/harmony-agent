@@ -3,9 +3,9 @@ import type { TurnOptions } from "@os-playground/session";
 import type { InstanceChoice } from "./agentsApi";
 
 /**
- * 첫 메시지 화면의 받는 이(2026-11-12). 주소의 `?instance=<번호>` 가 배포된 에이전트를 가리키면 그 배포된 에이전트이고, 아니면 하모니, 하모니도 없으면 첫 배포된 에이전트다.
+ * 첫 메시지 화면의 받는 이(2026-11-12). 주소의 `?instance=<번호>` 가 고용한 에이전트를 가리키면 그 고용한 에이전트이고, 아니면 하모니, 하모니도 없으면 첫 고용한 에이전트다.
  *
- * ⚠ `picked` 는 사람이 받는 이를 선택했는지(주소가 가리킨 배포된 에이전트가 있는지)다. 저절로 선택한 하모니는 입력칸의 모델 · 노력 · 권한 방식을 건드리지 않는다.
+ * ⚠ `picked` 는 사람이 받는 이를 선택했는지(주소가 가리킨 고용한 에이전트가 있는지)다. 저절로 선택한 하모니는 입력칸의 모델 · 노력 · 권한 방식을 건드리지 않는다.
  */
 export const recipientOf = (asked: string | null, instances: ReadonlyArray<InstanceChoice>): { readonly instance: InstanceChoice | undefined; readonly picked: boolean } =>
 {

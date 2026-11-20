@@ -30,7 +30,7 @@ describe("원본: Managed Agents 의 요청 본문으로 펼치기", () =>
         expect(expandedBody(blankConfig("가"), [CARDS, BOARD]).mcp_servers.map((server) => server.name)).toEqual(["cards", "board"]);
     });
 
-    it("배포된 에이전트의 도구 권한을 주면 도구마다 permission_policy 로 펼치고, 끈 도구와 에이전트 정의가 끈 도구는 enabled: false 다. 허용 도메인은 남는다", () =>
+    it("고용한 에이전트의 도구 권한을 주면 도구마다 permission_policy 로 펼치고, 끈 도구와 에이전트 정의가 끈 도구는 enabled: false 다. 허용 도메인은 남는다", () =>
     {
         const definition = withWebFetchDomains(withToolEnabled({ ...blankConfig("가"), apps: ["cards"] }, "edit", false), ["example.com"]);
         const permissions = withAppToolChoice(withBuiltinChoice({}, "bash", "always_ask"), "cards", "add_card", "off");

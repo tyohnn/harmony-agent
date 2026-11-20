@@ -9,7 +9,7 @@ describe("첫 메시지 화면의 받는 이", () =>
 {
     const instances = [instance("d-1"), instance("d-h", { harmony: true }), instance("d-2")];
 
-    it("주소가 가리킨 배포가 있으면 그 배포이고 사람이 선택한 것이다", () =>
+    it("주소가 가리킨 고용한 에이전트가 있으면 그 고용한 에이전트이고 사람이 선택한 것이다", () =>
     {
         expect(recipientOf("d-2", instances)).toEqual({ instance: instances[2], picked: true });
     });
@@ -25,7 +25,7 @@ describe("첫 메시지 화면의 받는 이", () =>
         expect(recipientOf("d-9", instances)).toEqual({ instance: instances[1], picked: false });
     });
 
-    it("하모니가 없으면 첫 배포이고, 배포가 없으면 받는 이가 없다", () =>
+    it("하모니가 없으면 첫 고용한 에이전트이고, 고용한 에이전트가 없으면 받는 이가 없다", () =>
     {
         expect(recipientOf(null, [instance("d-1"), instance("d-2")]).instance?.id).toBe("d-1");
         expect(recipientOf(null, [])).toEqual({ instance: undefined, picked: false });

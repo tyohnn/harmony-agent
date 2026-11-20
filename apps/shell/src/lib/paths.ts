@@ -163,10 +163,10 @@ export const paths = {
     },
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
-    /** 배포된 에이전트 하나의 화면 */
-    deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
-    /** 이 에이전트 정의로 배포된 에이전트를 만드는 화면 */
-    deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
+    /** 고용한 에이전트 하나의 화면 */
+    deployment: (id: string): string => `/agents/hired/${enc(id)}`,
+    /** 이 에이전트 정의로 고용한 에이전트를 만드는 화면 */
+    deploy: (agentId: string): string => `/agents/${enc(agentId)}/hire`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
@@ -205,16 +205,16 @@ export const paths = {
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
-    /** 배포된 에이전트로 연 세션의 사용량 수치(최근 `days` 일) */
+    /** 고용한 에이전트로 연 세션의 사용량 수치(최근 `days` 일) */
     agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
-    /** 배포된 에이전트를 지금 실행한다 */
+    /** 고용한 에이전트를 지금 실행한다 */
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
-    /** 배포된 에이전트 하나. 웹훅이 이을 곳을 바꾼다 */
+    /** 고용한 에이전트 하나. 웹훅이 이을 곳을 바꾼다 */
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
-    /** 배포된 에이전트의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
+    /** 고용한 에이전트의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
     deploymentStatusApi: (id: string, action: "pause" | "unpause" | "archive"): string => `/api/deployments/${enc(id)}/${action}`,
-    /** 배포된 에이전트를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
-    /** 배포된 에이전트를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포된 에이전트의 구독 */
+    /** 고용한 에이전트를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
+    /** 고용한 에이전트를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 고용한 에이전트의 구독 */
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
     instanceApi: (id: string): string => `/api/instances/${enc(id)}`,
@@ -222,7 +222,7 @@ export const paths = {
     environmentsApi: (): string => "/api/environments",
     environmentApi: (id: string): string => `/api/environments/${enc(id)}`,
     environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
-    /** 배포된 에이전트의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
+    /** 고용한 에이전트의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     deploymentToolPermissionsApi: (id: string): string => `/api/deployments/${enc(id)}/tool-permissions`,
     /** 내가 추가한 앱의 목록 */

@@ -4,7 +4,7 @@ import { withAppDefault, withAppToolChoice } from "@os-playground/agents";
 
 import { appMenuValue } from "./deploymentTools";
 
-describe("배포된 에이전트의 「도구 권한」 탭", () =>
+describe("고용한 에이전트의 「도구 권한」 탭", () =>
 {
     it("앱 통째 메뉴는 도구가 모두 같은 값이면 그 값이고, 하나라도 다르면 섞여 있음이다", () =>
     {

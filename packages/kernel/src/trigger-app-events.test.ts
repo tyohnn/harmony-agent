@@ -371,7 +371,7 @@ describe("프로젝트의 앱 이벤트 트리거", () =>
         expect(ran).toEqual([]);
     });
 
-    it("앱을 삭제하거나 배포된 에이전트를 보관하면 그 앱 이벤트 줄을 앱에서 떼고 끈다", async () =>
+    it("앱을 삭제하거나 고용한 에이전트를 보관하면 그 앱 이벤트 줄을 앱에서 떼고 끈다", async () =>
     {
         const kept = await seated("남을 이");
         const archived = await seated("보관할 이");

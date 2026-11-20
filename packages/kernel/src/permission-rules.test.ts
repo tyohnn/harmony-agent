@@ -205,7 +205,7 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect(await deleteSession(id, me)).toBe(true);
     });
 
-    it("배포된 에이전트가 늘 묻기로 정한 도구의 규칙은 DB 에 있어도 턴에 싣지 않는다", async () =>
+    it("고용한 에이전트가 늘 묻기로 정한 도구의 규칙은 DB 에 있어도 턴에 싣지 않는다", async () =>
     {
         const careful = (await hire((await createAgent(blankConfig("신중"), me)).id, { name: "신중" }, me))?.id ?? "";
         const dm = await dmWith(careful);
@@ -216,7 +216,7 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["WebFetch(domain:example.com)"] });
     });
 
-    it("배포된 에이전트가 끈 도구의 규칙도 싣지 않는다 — 세션의 「항상 허용」은 배포된 에이전트가 막은 도구를 풀지 못한다", async () =>
+    it("고용한 에이전트가 끈 도구의 규칙도 싣지 않는다 — 세션의 「항상 허용」은 고용한 에이전트가 막은 도구를 풀지 못한다", async () =>
     {
         const strict = (await hire((await createAgent(blankConfig("엄격"), me)).id, { name: "엄격" }, me))?.id ?? "";
         const dm = await dmWith(strict);
@@ -244,7 +244,7 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect((await run(dm, { by: ME }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(npm test)"] });
     });
 
-    it("배포 없는 세션을 삭제하면 그 세션의 자리에 적은 규칙도 삭제한다", async () =>
+    it("고용한 에이전트 없는 세션을 삭제하면 그 세션의 자리에 적은 규칙도 삭제한다", async () =>
     {
         const id = randomUUID();
 

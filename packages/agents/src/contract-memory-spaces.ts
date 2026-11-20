@@ -6,10 +6,10 @@ import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
- * DB 계약 가운데 메모리를 담는 공간(2026-11-06). 에이전트 공간은 배포된 에이전트마다 하나, DM 공간은 (사람, 배포된 에이전트)마다 하나이고, 메모리 파일의
+ * DB 계약 가운데 메모리를 담는 공간(2026-11-06). 에이전트 공간은 고용한 에이전트마다 하나, DM 공간은 (사람, 고용한 에이전트)마다 하나이고, 메모리 파일의
  * frontmatter(`name` · `description`)는 드라이브 파일 줄의 `meta` 칸에 적혀 목록이 바이트 저장소를 열지 않고 나온다.
  *
- * ⚠ DB 는 참조(그 테넌트의 배포된 에이전트 · 사람)와 꼴만 지킨다. 누가 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 판정한다.
+ * ⚠ DB 는 참조(그 테넌트의 고용한 에이전트 · 사람)와 꼴만 지킨다. 누가 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -26,7 +26,7 @@ const blob = (text: string): DriveBlob => ({
 
 export const memorySpaceContract = (ready: () => Promise<Store>, a: string, b: string): void =>
 {
-    it("에이전트 공간은 배포마다 하나, DM 공간은 사람과 배포마다 하나 서고, 다시 세우면 있던 공간을 돌려준다", async () =>
+    it("에이전트 공간은 고용한 에이전트마다 하나, DM 공간은 사람과 고용한 에이전트마다 하나 서고, 다시 세우면 있던 공간을 돌려준다", async () =>
     {
         const store = await ready();
         const copy = await coordinatorIn(store, a, "카피");
@@ -49,7 +49,7 @@ export const memorySpaceContract = (ready: () => Promise<Store>, a: string, b: s
         expect(new Set([home?.id, dm?.id, other?.id, drawHome?.id]).size).toBe(4);
     });
 
-    it("없는 배포 · 조직의 사람이 아닌 이 · 다른 테넌트의 배포에는 에이전트 · DM 공간이 서지 않고, 다른 테넌트에서는 없는 공간이다", async () =>
+    it("없는 에이전트 · 조직의 사람이 아닌 이 · 다른 테넌트의 고용한 에이전트에는 에이전트 · DM 공간이 서지 않고, 다른 테넌트에서는 없는 공간이다", async () =>
     {
         const store = await ready();
         const copy = await coordinatorIn(store, a, "카피");

@@ -13,7 +13,7 @@ import { changeToolPermissions } from "./tool-permissions";
 import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 
 /**
- * 앱 카드와 배포된 에이전트의 「도구 권한」 탭(2026-11-18). 앱 서버는 토큰 없이도 열리는 시험 앱 서버(`mixed`)이고 도구는 `list_cards`(읽기) · `add_card`(쓰기) 들이다.
+ * 앱 카드와 고용한 에이전트의 「도구 권한」 탭(2026-11-18). 앱 서버는 토큰 없이도 열리는 시험 앱 서버(`mixed`)이고 도구는 `list_cards`(읽기) · `add_card`(쓰기) 들이다.
  */
 const NOW = new Date("2026-11-18T00:00:00.000Z");
 const saved = process.env.KERNEL_VAULT_KEY;
@@ -22,7 +22,7 @@ let config: KernelConfig;
 let other: KernelConfig;
 let server: OAuthApp;
 
-/** 이 에이전트 정의로 배포된 에이전트 하나를 세운다 */
+/** 이 에이전트 정의로 고용한 에이전트 하나를 세운다 */
 const deploy = async (definition = blankConfig("카피"), at: KernelConfig = config): Promise<string> =>
 {
     await ensureTenant(at);
@@ -33,7 +33,7 @@ const deploy = async (definition = blankConfig("카피"), at: KernelConfig = con
     return (await at.store.hire(at.tenantId, { id: randomUUID(), agentId: agent.id, name: definition.name, home: "/homes/x", memoryStoreId: memory.id, hiredAt: NOW.toISOString() }))?.id ?? "";
 };
 
-/** 탭의 값. 하모니(`managed`)가 아닌 배포된 에이전트만 재므로 그 갈래는 없는 것으로 본다 */
+/** 탭의 값. 하모니(`managed`)가 아닌 고용한 에이전트만 재므로 그 갈래는 없는 것으로 본다 */
 const viewOf = async (id: string, at: KernelConfig = config): Promise<DeploymentToolsView | undefined> =>
 {
     const view = await deploymentToolsView(id, at);
@@ -85,7 +85,7 @@ describe("앱 카드", () =>
     });
 });
 
-describe("배포된 에이전트의 「도구 권한」 탭", () =>
+describe("고용한 에이전트의 「도구 권한」 탭", () =>
 {
     it("기본 제공 도구 여섯과 에이전트 정의에 적힌 설치한 앱마다 한 장을 싣고, 앱에는 조직의 정책(상한)을 함께 싣는다. 설치하지 않은 앱은 빠졌다고 알린다", async () =>
     {
@@ -129,7 +129,7 @@ describe("배포된 에이전트의 「도구 권한」 탭", () =>
         expect((await config.store.getAgentInstance(config.tenantId, id))?.toolPermissions).toBeUndefined();
     });
 
-    it("보관한 배포된 에이전트는 바꾸지 못하고 보기만 한다", async () =>
+    it("보관한 고용한 에이전트는 바꾸지 못하고 보기만 한다", async () =>
     {
         const id = await deploy();
 
@@ -144,7 +144,7 @@ describe("배포된 에이전트의 「도구 권한」 탭", () =>
         expect(await setDeploymentToolPermissions(await deploy(), { builtin: { glob: "off" } }, config, NOW)).toBe("invalid");
     });
 
-    it("두 조직: 다른 조직의 배포된 에이전트는 보지도 바꾸지도 못하고 없는 것으로 답한다", async () =>
+    it("두 조직: 다른 조직의 고용한 에이전트는 보지도 바꾸지도 못하고 없는 것으로 답한다", async () =>
     {
         const id = await deploy();
 

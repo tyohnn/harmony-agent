@@ -104,7 +104,7 @@ describe("시계가 예약한 말을 보내기(wakeSessions)", () =>
         expect(await config.store.listSessionWakes(config.tenantId, { sessionId, status: "fired" })).toMatchObject([{ id: once?.id, fired: 1 }]);
     });
 
-    it("멈춘 배포의 예약은 보내지 않고 끝낸다", async () =>
+    it("멈춘 에이전트의 예약은 보내지 않고 끝낸다", async () =>
     {
         const paused = (await hire((await createAgent(blankConfig("쉬는 비서"), config)).id, { name: "쉬는 비서" }, config))?.id ?? "";
         const sessionId = await sessionInLedger(config, paused);

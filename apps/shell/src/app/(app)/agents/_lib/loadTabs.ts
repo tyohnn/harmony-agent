@@ -12,7 +12,7 @@ import { choiceFrom, type Params } from "@/lib/urlState";
 import { readRoute } from "../../_lib/route";
 
 /**
- * 에이전트 상세 · 배포된 에이전트 상세의 탭은 주소(`?tab=`)에 두고, 서버가 연 탭의 값만 더 읽는다(2026-11-12, `lib/urlState.ts`). 배포된 에이전트의 「도구 권한」(`?tab=tools`, 2026-11-18)도 그렇다.
+ * 에이전트 상세 · 고용한 에이전트 상세의 탭은 주소(`?tab=`)에 두고, 서버가 연 탭의 값만 더 읽는다(2026-11-12, `lib/urlState.ts`). 고용한 에이전트의 「도구 권한」(`?tab=tools`, 2026-11-18)도 그렇다.
  * 구성 탭의 값(도구 한계 · 멀티에이전트 목록 · 메모리 · 앱 이벤트)은 페이지가 늘 읽는다(`loadAgents.ts`).
  *
  * ⚠ 읽지 못한 목록은 비어 있고, 도구 권한은 `undefined` 라 「읽지 못했어요」가 선다.

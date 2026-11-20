@@ -51,12 +51,12 @@ export interface KernelConfig extends KernelEnv
     readonly tenantId: string;
     readonly principal: Principal;
     /**
-     * 이 부름이 쓸 수 있는 앱의 자격 증명(13단계 환경의 금고 줄). 세션 · 배포된 에이전트에 묶인 부름만 싣고(`session-spec.ts`), 없으면 조직의 자격 증명을
+     * 이 부름이 쓸 수 있는 앱의 자격 증명(13단계 환경의 금고 줄). 세션 · 고용한 에이전트에 묶인 부름만 싣고(`session-spec.ts`), 없으면 조직의 자격 증명을
      * 모두 쓴다(앱 목록의 연결 상태 · 연결하기)
      */
     readonly appCredentials?: AppCredentialAccess;
     /**
-     * 이 부름의 실행 주체(2026-11-18, `@os-playground/agents` 의 `runnerOf`). 그 사람이 추가한 앱과 그 사람의 연결만 싣는다. 세션 · 배포에 묶인 부름과
+     * 이 부름의 실행 주체(2026-11-18, `@os-playground/agents` 의 `runnerOf`). 그 사람이 추가한 앱과 그 사람의 연결만 싣는다. 세션 · 고용한 에이전트에 묶인 부름과
      * 턴은 설정이 싣고(`session-spec.ts` · `runner.ts`), 없으면 호출한 사람이다(사람 없이 실행되는 길은 아무도 아니다)
      */
     readonly runner?: Runner;
@@ -232,7 +232,7 @@ export const kernelFor = (tenantId: string, principal: Principal, env: KernelEnv
 export const systemKernel = (tenantId: string, via: SystemPath, env: KernelEnv = kernelEnv()): KernelConfig => kernelFor(tenantId, systemPrincipal(via), env);
 
 /**
- * 사람의 쿠키 없이 들어온 길의 설정. DB 의 줄(배포된 에이전트 · 앱 이벤트 구독)이 정한 조직의 시스템으로 호출한다. 없는 줄이면 `undefined` 다.
+ * 사람의 쿠키 없이 들어온 길의 설정. DB 의 줄(고용한 에이전트 · 앱 이벤트 구독)이 정한 조직의 시스템으로 호출한다. 없는 줄이면 `undefined` 다.
  *
  * ⚠ 번호가 어느 조직의 줄인지 밝히지 않도록, 호출하는 쪽은 없는 줄을 틀린 서명과 같은 답으로 돌려준다.
  */
@@ -261,7 +261,7 @@ export const personOf = (config: Pick<KernelConfig, "principal">): { readonly us
     config.principal.kind === "person" ? { userId: config.principal.userId, name: config.principal.name } : undefined;
 
 /**
- * 이 부름의 실행 주체. 설정이 실었으면 그것이고(세션 · 배포 · 턴), 없으면 호출한 사람이다. 사람 없이 실행되는 길은 아무도 아니다(앱을 싣지 않는다).
+ * 이 부름의 실행 주체. 설정이 실었으면 그것이고(세션 · 고용한 에이전트 · 턴), 없으면 호출한 사람이다. 사람 없이 실행되는 길은 아무도 아니다(앱을 싣지 않는다).
  */
 export const runnerOfCall = (config: Pick<KernelConfig, "principal" | "runner">): Runner =>
     config.runner ?? (config.principal.kind === "person" ? { kind: "person", userId: config.principal.userId } : NOBODY);

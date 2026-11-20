@@ -3,12 +3,12 @@ import type { DeploymentStatus, DeploymentToolPermissions, AgentInstance, Paused
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 배포된 에이전트(`os.agent_instance`) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
+ * Postgres DB 의 고용한 에이전트(`os.agent_instance`) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
  * 고용 · 상태(8단계) · 도구 권한(2026-11-18, `tool_permissions`)이 여기 있다. 실행 기록(`os.deployment_run`)은 `20261119008000` 이 지웠다.
- * 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거가 갖는다(2026-11-18). 배포된 에이전트의 옛 칸 · 표는 `20261119004000` 이 지웠다.
+ * 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거가 갖는다(2026-11-18). 고용한 에이전트의 옛 칸 · 표는 `20261119004000` 이 지웠다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
- * ⚠ 배포된 에이전트가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
+ * ⚠ 고용한 에이전트가 새로 가리키는 환경(고용 · 고침)은 그 테넌트의 보관하지 않은 환경이어야 한다. 조건에 맞지 않으면 행을 쓰지 않는다(13단계).
  */
 interface AgentInstanceRow
 {
@@ -75,7 +75,7 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
         (await rows<AgentInstanceRow>("select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toAgentInstance),
     updateAgentInstance: async (tenantId, id, patch, now) =>
     {
-        // ⚠ 보관한 배포된 에이전트는 바꾸지 않는다. 고친 행이 없으면 없는 배포된 에이전트인지, 보관한 배포된 에이전트인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
+        // ⚠ 보관한 고용한 에이전트는 바꾸지 않는다. 고친 행이 없으면 없는 고용한 에이전트인지, 보관한 고용한 에이전트인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
         const [row] = await rows<AgentInstanceRow>(
             `update os.agent_instance set
                  status = coalesce($3, status),

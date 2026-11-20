@@ -7,7 +7,7 @@ import type { Store } from "./store";
 /**
  * DB 계약 가운데 메모리의 날것(capture, 2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ DB 는 키가 하나인지 · 그 조직의 배포된 에이전트인지 · 한 날것을 한 번만 내주는지만 지킨다. 어느 자리에 정리할지는 도메인의 `compileTargets` 가 판정한다.
+ * ⚠ DB 는 키가 하나인지 · 그 조직의 고용한 에이전트인지 · 한 날것을 한 번만 내주는지만 지킨다. 어느 자리에 정리할지는 도메인의 `compileTargets` 가 판정한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -26,7 +26,7 @@ const turn = (instanceId: string | undefined, originRef: string, minute: number)
 
 export const captureContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("날것은 기다림으로 쌓이고, 같은 키는 다시 쌓이지 않으며, 남의 조직의 배포는 받지 않는다", async () =>
+    it("날것은 기다림으로 쌓이고, 같은 키는 다시 쌓이지 않으며, 남의 조직의 고용한 에이전트는 받지 않는다", async () =>
     {
         const store = await ready();
         const copy = await coordinatorIn(store, A, "카피");
@@ -40,7 +40,7 @@ export const captureContract = (ready: () => Promise<Store>, A: string, B: strin
         expect((await store.listCaptures(A)).map((each) => each.originRef)).toEqual(["turn:s:0"]);
     });
 
-    it("파일의 날것은 배포 없이 쌓이고 출처와 청중을 그대로 돌려준다", async () =>
+    it("파일의 날것은 고용한 에이전트 없이 쌓이고 출처와 청중을 그대로 돌려준다", async () =>
     {
         const store = await ready();
         const space = { kind: "project", projectId: id() } as const;

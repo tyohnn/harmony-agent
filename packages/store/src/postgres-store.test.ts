@@ -212,7 +212,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
     });
 
-    it("배포된 에이전트의 실행 기록 표와 재실행 줄의 실행 번호 칸은 없다(20261119008000)", async () =>
+    it("고용한 에이전트의 실행 기록 표와 재실행 줄의 실행 번호 칸은 없다(20261119008000)", async () =>
     {
         await fresh();
 

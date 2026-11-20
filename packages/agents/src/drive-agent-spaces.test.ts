@@ -13,10 +13,10 @@ import type { Audience } from "./visibility";
  * 에이전트 공간과 DM 공간(2026-11-06, 사람의 결정). 드라이브는 조직마다 하나이고 공간은 그 드라이브를 권한으로 나눈 칸이다. 공용 · 팀 · 프로젝트에
  * 둘을 더한다.
  *
- * - 에이전트 공간(`agent`): 배포된 에이전트마다 하나. 조직의 사람이 읽고, 그 배포된 에이전트와 조직 소유자가 쓴다.
- * - DM 공간(`dm`): (사람, 배포된 에이전트)마다 하나. 그 사람과 그 배포된 에이전트만 읽고 쓴다. 조직 소유자도 보지 못한다.
+ * - 에이전트 공간(`agent`): 고용한 에이전트마다 하나. 조직의 사람이 읽고, 그 고용한 에이전트와 조직 소유자가 쓴다.
+ * - DM 공간(`dm`): (사람, 고용한 에이전트)마다 하나. 그 사람과 그 고용한 에이전트만 읽고 쓴다. 조직 소유자도 보지 못한다.
  *
- * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 배포된 에이전트 카피는 마케팅 팀(공개)과 기밀 팀(비공개)의 팀원이고, 배포된 에이전트 그림은 어느 팀에도 들지 않았다.
+ * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 고용한 에이전트 카피는 마케팅 팀(공개)과 기밀 팀(비공개)의 팀원이고, 고용한 에이전트 그림은 어느 팀에도 들지 않았다.
  */
 const at = "2026-11-06T00:00:00.000Z";
 
@@ -59,7 +59,7 @@ const nobody: Audience = { kind: "org" };
 
 describe("에이전트 공간은 조직의 사람이 읽고 소유자만 쓴다", () =>
 {
-    it("조직의 사람은 누구나 에이전트 공간을 읽는다. 쓰는 것은 조직 소유자뿐이고 그 배포도 대화에서 쓰지 못한다(보안 리뷰 2026-11-06)", () =>
+    it("조직의 사람은 누구나 에이전트 공간을 읽는다. 쓰는 것은 조직 소유자뿐이고 그 고용한 에이전트도 대화에서 쓰지 못한다(보안 리뷰 2026-11-06)", () =>
     {
         for (const id of Object.values(ID))
         {
@@ -72,14 +72,14 @@ describe("에이전트 공간은 조직의 사람이 읽고 소유자만 쓴다"
         expect(canWrite(roster, user(ID.minji), copyHome)).toBe(false);
     });
 
-    it("다른 배포는 그 에이전트 공간을 읽지도 쓰지도 못한다. 배포끼리 기억이 섞이지 않는다", () =>
+    it("고용한 다른 에이전트는 그 에이전트 공간을 읽지도 쓰지도 못한다. 고용한 에이전트끼리 기억이 섞이지 않는다", () =>
     {
         expect(canRead(roster, agent("그림"), copyHome)).toBe(false);
         expect(canWrite(roster, agent("그림"), copyHome)).toBe(false);
         expect(canRead(roster, agent("카피"), drawHome)).toBe(false);
     });
 
-    it("명부에 없는 배포의 에이전트 공간은 아무도 읽지 못한다", () =>
+    it("명부에 없는 에이전트의 에이전트 공간은 아무도 읽지 못한다", () =>
     {
         const gone: SpaceScope = { kind: "agent", instanceId: "떠난배포" };
 
@@ -127,7 +127,7 @@ describe("하모니에게는 에이전트 공간이 없다(2026-11-19)", () =>
         expect(canReadFile(withHarmony, user(ID.minji), file)).toBe(true);
     });
 
-    it("운영이 관리하는 에이전트 정의를 가리키는 배포된 에이전트의 번호를 고른다", () =>
+    it("운영이 관리하는 에이전트 정의를 가리키는 고용한 에이전트의 번호를 고른다", () =>
     {
         const agents = [{ id: "a-harmony", config: harmonyConfig() }, { id: "a-copy", config: blankConfig("카피") }];
         const instances = [{ id: "하모니", agentId: "a-harmony" }, { id: "카피", agentId: "a-copy" }];
@@ -136,9 +136,9 @@ describe("하모니에게는 에이전트 공간이 없다(2026-11-19)", () =>
     });
 });
 
-describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>
+describe("DM 공간은 그 사람과 그 고용한 에이전트만 읽고 쓴다", () =>
 {
-    it("DM 을 연 사람과 그 배포가 읽고 쓴다", () =>
+    it("DM 을 연 사람과 그 고용한 에이전트가 읽고 쓴다", () =>
     {
         expect(canRead(roster, user(ID.minji), minjiDm)).toBe(true);
         expect(canWrite(roster, user(ID.minji), minjiDm)).toBe(true);
@@ -146,7 +146,7 @@ describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>
         expect(canWrite(roster, agent("카피"), minjiDm)).toBe(true);
     });
 
-    it("조직 소유자도, 다른 사람도, 다른 배포도 남의 DM 공간을 보지 못한다", () =>
+    it("조직 소유자도, 다른 사람도, 고용한 다른 에이전트도 남의 DM 공간을 보지 못한다", () =>
     {
         for (const actor of [user(ID.owner), user(ID.seojun), agent("그림")])
         {
@@ -155,7 +155,7 @@ describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>
         }
     });
 
-    it("조직에서 빠진 사람의 DM 공간은 그 배포도 읽지 못한다", () =>
+    it("조직에서 빠진 사람의 DM 공간은 그 고용한 에이전트도 읽지 못한다", () =>
     {
         const left: Roster = { ...roster, members: roster.members.filter((member) => member.userId !== ID.minji) };
 
@@ -163,7 +163,7 @@ describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>
         expect(canRead(left, user(ID.minji), minjiDm)).toBe(false);
     });
 
-    it("에이전트 공간과 DM 공간은 읽을 수 있는 공간의 목록(드라이브 도구 · 공유의 대상)에 서지 않는다. 메모리 도구와 배포 화면이 그 공간을 가리켜 연다", () =>
+    it("에이전트 공간과 DM 공간은 읽을 수 있는 공간의 목록(드라이브 도구 · 공유의 대상)에 서지 않는다. 메모리 도구와 고용한 에이전트 화면이 그 공간을 가리켜 연다", () =>
     {
         for (const actor of [user(ID.minji), user(ID.owner), agent("카피")])
         {
@@ -171,7 +171,7 @@ describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>
         }
     });
 
-    it("공유받은 파일의 판정도 DM 공간을 그 사람과 배포에게만 연다", () =>
+    it("공유받은 파일의 판정도 DM 공간을 그 사람과 고용한 에이전트에게만 연다", () =>
     {
         const file = { owner: minjiDm, shares: [] };
 
@@ -182,7 +182,7 @@ describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>
 
 describe("청중과 에이전트 · DM 공간", () =>
 {
-    it("에이전트 공간은 조직의 누구나 보므로 어느 대화의 청중도 함께 본다. 그 배포는 어느 대화에서든 제 공간을 읽는다", () =>
+    it("에이전트 공간은 조직의 누구나 보므로 어느 대화의 청중도 함께 본다. 그 고용한 에이전트는 어느 대화에서든 제 공간을 읽는다", () =>
     {
         for (const audience of [dmMinji, inMarketing, inSecret, nobody])
         {

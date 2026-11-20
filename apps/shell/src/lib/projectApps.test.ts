@@ -50,7 +50,7 @@ describe("프로젝트의 앱 탭", () =>
         expect(missing?.apps).toEqual([{ id: "linear", name: "linear", status: "not-installed" }]);
     });
 
-    it("버전을 고정한 배포된 에이전트는 그 버전의 에이전트 정의를 읽는다", () =>
+    it("버전을 고정한 고용한 에이전트는 그 버전의 에이전트 정의를 읽는다", () =>
     {
         const [row] = projectApps({
             agents: [{ instanceId: "d-1", name: "리서처", lead: false }],

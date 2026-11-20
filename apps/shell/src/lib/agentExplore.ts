@@ -1,8 +1,8 @@
 /**
  * 에이전트 탐색 화면(`/agents`, 2026-11-11)의 순수 규칙. Grok 의 봇 마켓플레이스를 따른다: 갈래 칩 · 검색 · 추천 넷 · 갈래마다의 줄 묶음.
  *
- * ⚠ 줄은 둘이다. 조직이 만든 에이전트 정의는 「배포하기」로 그 에이전트 정의의 「에이전트 배포하기」에 가고, 템플릿은 「추가」로 조직의 에이전트가 된 뒤 에이전트 배포하기에 간다.
- * ⚠ 보관한 에이전트는 탐색에 서지 않는다. 보관한 에이전트 정의는 새로 배포하지 못한다.
+ * ⚠ 줄은 둘이다. 조직이 만든 에이전트 정의는 「고용하기」로 그 에이전트 정의의 「에이전트 고용하기」에 가고, 템플릿은 「추가」로 조직의 에이전트가 된 뒤 에이전트 고용하기에 간다.
+ * ⚠ 보관한 에이전트는 탐색에 서지 않는다. 보관한 에이전트 정의는 새로 고용하지 못한다.
  */
 export type ExploreCategory = "org" | "engineering" | "docs" | "operations" | "research";
 
@@ -47,7 +47,7 @@ export const exploreItems = (agents: ReadonlyArray<ExploreAgent>, templates: Rea
     ...templates.map((template): ExploreItem => ({ kind: "template", id: template.key, name: template.title, description: template.description, category: template.category })),
 ];
 
-/** 추천 넷. 조직에서 배포된 에이전트가 많은 에이전트가 먼저 서고(배포된 에이전트가 없는 것은 추천하지 않는다), 모자라면 템플릿으로 채운다 */
+/** 추천 넷. 조직에서 고용한 에이전트가 많은 에이전트가 먼저 서고(고용한 에이전트가 없는 것은 추천하지 않는다), 모자라면 템플릿으로 채운다 */
 export const featuredItems = (items: ReadonlyArray<ExploreItem>, count = 4): ReadonlyArray<ExploreItem> =>
 {
     const deployed = items

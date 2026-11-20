@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Postgres DB 의 프로젝트와 코디네이터에게 한 말(`os.project` · `os.project_message`), 그리고 참여한 팀(`os.project_team`) ·
  * 따로 초대한 이(`os.project_invitee`) · 연 팀 · 코디네이터(10단계).
  *
- * ⚠ 코디네이터는 배포된 에이전트 하나이고 칸은 비지 않는다(`coordinator_agent_instance_id`, 20261106001000). 사람은 맡지 못한다.
+ * ⚠ 코디네이터는 고용한 에이전트 하나이고 칸은 비지 않는다(`coordinator_agent_instance_id`, 20261106001000). 사람은 맡지 못한다.
  * ⚠ 프로젝트 하나를 질의 하나로 읽는다. 팀 · 초대 · 말은 `json_agg` 로 함께 싣는다.
  * ⚠ 조직 밖의 이(다른 테넌트의 팀 · 사람 · 에이전트)는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
@@ -41,7 +41,7 @@ const PROJECT_QUERY = `
     where p.tenant_id = $1 and ($2::uuid is null or p.id = $2)
     order by p.created_at desc`;
 
-/** 그 테넌트가 고용한 배포된 에이전트인지 묻는 조건. `$1` 이 테넌트다 */
+/** 그 테넌트가 고용한 에이전트인지 묻는 조건. `$1` 이 테넌트다 */
 const INSTANCE_IN_TENANT = (instance: string): string => `exists (select 1 from os.agent_instance where tenant_id = $1 and id = ${instance}::uuid)`;
 
 const toProject = (row: ProjectRow): Project => ({

@@ -158,7 +158,7 @@ export const orgSkillContract = (ready: () => Promise<Store>, A: string, B: stri
         expect((await store.listUnreviewedSkillVersions(A, 1000)).filter((row) => row.skillId === skillId)).toEqual([]);
     });
 
-    it("이 조직의 사람도 배포도 아닌 이는 버전을 올리지 못한다", async () =>
+    it("이 조직의 사람도 고용한 에이전트도 아닌 이는 버전을 올리지 못한다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);

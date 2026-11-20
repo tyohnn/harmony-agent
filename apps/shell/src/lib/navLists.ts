@@ -1,5 +1,5 @@
 /**
- * 사이드바가 그리는 목록 넷(세션 · 프로젝트 · 팀 · 배포된 에이전트)의 모양과 가드. 셸이 서버에서 창구의 답을 읽어(`loadShell`) 이 가드로 접는다.
+ * 사이드바가 그리는 목록 넷(세션 · 프로젝트 · 팀 · 고용한 에이전트)의 모양과 가드. 셸이 서버에서 창구의 답을 읽어(`loadShell`) 이 가드로 접는다.
  * 받는 이 없이 연 `/sessions` 는 페이지가 서버에서 세션 목록만 따로 읽는다(`navSessionsOf`).
  *
  * ⚠ 줄 하나가 가드에 걸리면 그 줄만 빠진다. 목록 전체를 버리지 않는다.
@@ -23,7 +23,7 @@ export interface Named
     readonly name: string;
 }
 
-/** 배포된 에이전트 한 줄. 하모니면 사이드바 맨 위 한 줄로 선다 */
+/** 고용한 에이전트 한 줄. 하모니면 사이드바 맨 위 한 줄로 선다 */
 export interface NavDeployment extends Named
 {
     readonly harmony?: boolean;

@@ -23,7 +23,7 @@ const spaces: { team: SpaceScope; project: SpaceScope } = { team: { kind: "org" 
 const org: SpaceScope = { kind: "org" };
 const owner: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
 
-/** 그 배포된 에이전트가 연 세션 하나로 호출한다 */
+/** 그 고용한 에이전트가 연 세션 하나로 호출한다 */
 const sessionOf = async (instanceId?: string): Promise<DriveCaller> => ({ type: "session_actor", sessionId: await sessionInLedger(config, instanceId) });
 
 beforeAll(async () =>
@@ -53,7 +53,7 @@ beforeAll(async () =>
 
 describe("드라이브 API", () =>
 {
-    it("팀원 에이전트의 세션이 프로젝트 공간에 쓴 파일은 새 버전이 되고, 버전에 그 세션과 배포가 남으며, 팀의 사람과 소유자가 읽는다", async () =>
+    it("팀원 에이전트의 세션이 프로젝트 공간에 쓴 파일은 새 버전이 되고, 버전에 그 세션과 고용한 에이전트가 남으며, 팀의 사람과 소유자가 읽는다", async () =>
     {
         const copy = await sessionOf(cast.copy);
         const written = await writeDriveFile(spaces.project, { path: "drafts/카피.md", content: "가을엔 산책" }, copy, config);
@@ -77,7 +77,7 @@ describe("드라이브 API", () =>
         expect(await writeDriveFile(spaces.team, { path: "guide.md", content: "톤은 다정하게" }, await sessionOf(cast.lead), config)).toMatchObject({ kind: "written" });
     });
 
-    it("세션은 그 배포가 읽을 수 있는 공간을 이름 · 쓸 수 있는지와 함께 받는다. 팀원 에이전트는 공용 공간을 읽기만 하고 팀 공간과 프로젝트 공간에 쓴다", async () =>
+    it("세션은 그 고용한 에이전트가 읽을 수 있는 공간을 이름 · 쓸 수 있는지와 함께 받는다. 팀원 에이전트는 공용 공간을 읽기만 하고 팀 공간과 프로젝트 공간에 쓴다", async () =>
     {
         expect(await listSpaces(await sessionOf(cast.copy), config)).toEqual([
             { scope: org, name: "공용", writable: false },
@@ -120,7 +120,7 @@ describe("드라이브 API", () =>
         expect(await listSpace({ kind: "agent", instanceId: "00000000-0000-4000-8000-0000000000ff" }, minji, config)).toBeUndefined();
     });
 
-    it("배포 없이 연 세션은 드라이브의 어느 공간도 읽거나 쓰지 못한다", async () =>
+    it("고용한 에이전트 없이 연 세션은 드라이브의 어느 공간도 읽거나 쓰지 못한다", async () =>
     {
         const bare = await sessionOf();
 

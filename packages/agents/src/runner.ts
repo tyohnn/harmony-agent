@@ -18,7 +18,7 @@ export const NOBODY: Runner = { kind: "nobody" };
 export interface TurnOrigin
 {
     /**
-     * 그 턴이 선 프로젝트. 프로젝트 채널의 세션 · 스레드이거나, 자리 없이 실행된 배포의 턴이면 그 배포가 코디네이터인 프로젝트다. `createdBy` 는 프로젝트를
+     * 그 턴이 선 프로젝트. 프로젝트 채널의 세션 · 스레드이거나, 자리 없이 실행된 고용한 에이전트의 턴이면 그 고용한 에이전트가 코디네이터인 프로젝트다. `createdBy` 는 프로젝트를
      * 만든 사람이고 늘 있다
      */
     readonly project?: { readonly createdBy: string };

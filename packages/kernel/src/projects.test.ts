@@ -67,7 +67,7 @@ describe("프로젝트", () =>
         expect(await updateProject("00000000-0000-0000-0000-000000000000", { pinned: true }, config)).toBeUndefined();
     });
 
-    it("코디네이터에게 말하면 그 말이 프로젝트 채널 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다. 배포 없는 세션은 열지 않는다", async () =>
+    it("코디네이터에게 말하면 그 말이 프로젝트 채널 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다. 고용한 에이전트 없는 세션은 열지 않는다", async () =>
     {
         const project = await projectInLedger("README 손보기", config);
         const messageId = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
@@ -172,7 +172,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await getProject(projectId, config)).toMatchObject({ coordinator: agent(await harmonyId()) });
     });
 
-    it("하모니가 아닌 배포가 맡던 옛 프로젝트는 하모니를 맞출 때(서버가 뜰 때) 하모니로 옮긴다", async () =>
+    it("하모니가 아닌 고용한 에이전트가 맡던 옛 프로젝트는 하모니를 맞출 때(서버가 뜰 때) 하모니로 옮긴다", async () =>
     {
         const lead = await hireInLedger(config, "옛 코디네이터");
         const old = await config.store.createProject(config.tenantId, { id: crypto.randomUUID(), name: "옛 프로젝트", createdAt: new Date().toISOString(), createdBy: personOf(config)?.userId ?? "", pinned: false, teamIds: [], coordinator: { type: "instance", instanceId: lead } });

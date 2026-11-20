@@ -22,7 +22,7 @@ export const EVENTS_EXTENSION = "io.modelcontextprotocol/events";
 /**
  * 실행 기록에 남기는 「무엇이 실행했나」. 앱을 삭제한 뒤에도 기록이 읽히도록 앱의 이름을 함께 둔다.
  *
- * ⚠ 배포된 에이전트의 앱 이벤트 구독(2026-11-18 에 걷었다)이 남긴 옛 실행 기록을 읽을 때만 쓴다
+ * ⚠ 고용한 에이전트의 앱 이벤트 구독(2026-11-18 에 걷었다)이 남긴 옛 실행 기록을 읽을 때만 쓴다
  */
 export interface AppEventSource
 {

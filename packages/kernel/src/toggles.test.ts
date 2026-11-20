@@ -35,7 +35,7 @@ import { openInstanceSession } from "./turns";
  * `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`). DM 의 「+」 메뉴는 DM 과 함께 걷었다(2026-11-17).
  *
  * 실물 턴의 몸통(`realTurn`)을 가짜 SDK 로 돌려 SDK 에 넘어간 앱 서버와 스킬 필터를 본다. 나는 조직의 소유자이고 동료는 구성원이다.
- * 작가 · 팀장 · 서기는 배포된 에이전트이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 턴을 재는 데 쓴다.
+ * 작가 · 팀장 · 서기는 고용한 에이전트이고, 조직은 노션 · 슬랙 · 보드 · 금고(지켜지는 앱)를 설치했다. 팀장은 팀 채널의 코디네이터라 채널의 턴을 재는 데 쓴다.
  * 붙이기는 걷었다. 채널은 설치한 것을 모두 싣고 그 자리에서 끈 것만 뺀다.
  */
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -132,7 +132,7 @@ const hired = async (name: string): Promise<string> => (await hire((await create
 const install = (id: string, name: string, url: string = CLOSED): Promise<unknown> =>
     Promise.all([LOCAL_USER.id, COLLEAGUE_USER.id].map((userId) => me.store.saveAppInstallation(me.tenantId, userId, { manifest: { id, name, server: { url }, permissions: [] }, now: "2026-11-11T00:00:00.000Z" })));
 
-/** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 배포된 에이전트의 스레드 세션을 연다(턴은 실행하지 않는다) */
+/** 팀 채널 본문에 뿌리 메시지를 남기고 그 아래 고용한 에이전트의 스레드 세션을 연다(턴은 실행하지 않는다) */
 const threadOf = async (teamId: string, instanceId: string): Promise<string> =>
 {
     const root = await me.store.addChannelMessage(me.tenantId, { id: crypto.randomUUID(), channel: { kind: "team", teamId }, author: { type: "user", userId: LOCAL_USER.id }, text: "정리해 줘", at: "2026-11-11T00:00:00.000Z" });
@@ -142,7 +142,7 @@ const threadOf = async (teamId: string, instanceId: string): Promise<string> =>
 
 const channelOf = async (teamId: string, instanceId: string): Promise<string> => (await openInstanceSession(instanceId, system, { channel: { key: `team:${teamId}` } }))?.id ?? "";
 
-/** 새 팀을 열고 그 배포된 에이전트를 팀원으로 세운다. 테스트마다 채널이 따로라 앞선 테스트에서 끈 것이 걸리지 않는다 */
+/** 새 팀을 열고 그 고용한 에이전트를 팀원으로 세운다. 테스트마다 채널이 따로라 앞선 테스트에서 끈 것이 걸리지 않는다 */
 const teamWith = async (name: string, instanceId: string): Promise<string> =>
 {
     const id = (await createTeam(name, me))?.id ?? "";
@@ -254,7 +254,7 @@ describe("자리의 켜기에 그대로 걸리는 것", () =>
         expect(after?.skills.map((row) => row.id)).not.toContain("old-notes:old-notes");
     });
 
-    it("끈 스킬은 그 턴의 스킬에서 빠진다 — 정의에 스킬 필터가 없는 배포도", async () =>
+    it("끈 스킬은 그 턴의 스킬에서 빠진다 — 정의에 스킬 필터가 없는 에이전트도", async () =>
     {
         const SKILL = (name: string): string => `---\nname: ${name}\ndescription: 회의를 정리한다\n---\n본문`;
         const editor = await hired("편집");

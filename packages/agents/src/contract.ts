@@ -229,7 +229,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await store.getAgentInstance(B, first?.id ?? "")).toBeUndefined();
         });
 
-        it("배포는 고정한 버전 · 초기 메시지 · 예산을 그대로 돌려주고, 적지 않은 칸은 비워 둔다", async () =>
+        it("고용한 에이전트는 고정한 버전 · 초기 메시지 · 예산을 그대로 돌려주고, 적지 않은 칸은 비워 둔다", async () =>
         {
             const store = await ready();
             const agent = await store.createAgent(A, { id: id(), config: blankConfig("정리"), now: "2026-11-04T01:00:00.000Z" });

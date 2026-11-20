@@ -68,7 +68,7 @@ export interface RealTurnBench
     readonly run: (sessionId: string, starter: Starter, steps: ReadonlyArray<FakeStep>, decide?: { readonly decision: Decision | ReadonlyArray<Decision>; readonly as: KernelConfig }) => Promise<Ran>;
     readonly rulesOf: (seat: string, person: SpeakerRef) => Promise<ReadonlyArray<unknown>>;
     readonly hired: (name: string) => Promise<string>;
-    /** 사람이 연 배포된 에이전트의 세션. 채널에 서지 않아 자리는 (배포된 에이전트, 연 사람)이다(`<배포>/dm:<사람>`, DM 을 걷은 뒤에도 자리의 이름은 그대로다) */
+    /** 사람이 연 고용한 에이전트의 세션. 채널에 서지 않아 자리는 (고용한 에이전트, 연 사람)이다(`<고용한 에이전트>/dm:<사람>`, DM 을 걷은 뒤에도 자리의 이름은 그대로다) */
     readonly dmWith: (instanceId: string) => Promise<string>;
 }
 

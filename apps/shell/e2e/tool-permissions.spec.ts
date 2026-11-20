@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 도구 권한의 세 겹(2026-11-18): 조직 소유자가 설치한 앱의 도구에 건 정책이 상한이고, 배포된 에이전트 상세의 「도구 권한」 탭이 그 아래에서 도구마다 기본값을 정한다.
+ * 도구 권한의 세 겹(2026-11-18): 조직 소유자가 설치한 앱의 도구에 건 정책이 상한이고, 고용한 에이전트 상세의 「도구 권한」 탭이 그 아래에서 도구마다 기본값을 정한다.
  * 에이전트 정의는 앱 카드(이름 · 도구 이름)만 보이고 권한을 적지 않는다.
  *
  * ⚠ 겹치기 규칙은 도메인(`packages/agents/src/deployment-tools.test.ts` 의 「조직의 상한 아래에서 고를 수 있는 값」)이, 탭의 값과 저장 · 판정은 커널
@@ -19,7 +19,7 @@ const MANIFEST = {
 
 test.describe("도구 권한", () =>
 {
-    test("에이전트 정의는 앱 카드에 도구 이름만 보이고, 배포된 에이전트의 「도구 권한」 탭은 조직이 늘 묻기로 정한 도구의 늘 허용을 끄며 누른 값을 저장한다", async ({ page, request }) =>
+    test("에이전트 정의는 앱 카드에 도구 이름만 보이고, 고용한 에이전트의 「도구 권한」 탭은 조직이 늘 묻기로 정한 도구의 늘 허용을 끄며 누른 값을 저장한다", async ({ page, request }) =>
     {
         const stamp = Date.now();
 
@@ -44,7 +44,7 @@ test.describe("도구 권한", () =>
             await expect(card).toContainText("add_card");
             await expect(page.getByRole("radiogroup", { name: "bash 권한" })).toHaveCount(0);
 
-            await page.goto(`/agents/deployments/${deployment.id}?tab=tools`);
+            await page.goto(`/agents/hired/${deployment.id}?tab=tools`);
 
             const tools = page.locator('[data-slot="app-tools"]').filter({ hasText: MANIFEST.name });
 

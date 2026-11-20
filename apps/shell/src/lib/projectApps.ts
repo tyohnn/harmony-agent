@@ -8,7 +8,7 @@ type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
  *
  * ⚠ 어느 앱을 싣는지는 세션과 같은 규칙(도메인의 `appsToLoad`)이다. 앱 칸이 없는 옛 에이전트 정의는 설치한 앱을 모두 싣고(`all`),
  *   에이전트 정의에 적혔지만 추가하지 않은 앱은 「추가 안 됨」으로 남긴다.
- * ⚠ 배포된 에이전트가 버전을 고정했으면 그 버전의 에이전트 정의를, 아니면 지금 버전을 읽는다. 세션이 싣는 것과 같다.
+ * ⚠ 고용한 에이전트가 버전을 고정했으면 그 버전의 에이전트 정의를, 아니면 지금 버전을 읽는다. 세션이 싣는 것과 같다.
  * ⚠ 연결 상태는 보는 사람의 연결(`GET /api/connections?for=me`, 2026-11-18 부터 연결은 사람마다)이다. 그 목록에 없는 앱은 지켜지지 않아 연결할 것이 없다(`open`).
  * ⚠ 하모니의 에이전트 정의는 고칠 수 없다(관리하는 에이전트, 2026-11-08). 그 줄은 보기만 한다(`editable: false`).
  */
@@ -47,7 +47,7 @@ export interface ProjectAppsInput
 {
     /** 코디네이터가 앞이다 */
     readonly agents: ReadonlyArray<{ readonly instanceId: string; readonly name: string; readonly lead: boolean }>;
-    /** 배포된 에이전트 → 에이전트 정의 번호 · 하모니인지 */
+    /** 고용한 에이전트 → 에이전트 정의 번호 · 하모니인지 */
     readonly choices: ReadonlyArray<{ readonly id: string; readonly agentId: string; readonly harmony?: boolean }>;
     /** 에이전트 정의 번호 → 그 에이전트 정의 */
     readonly definitions: ReadonlyMap<string, AgentDefinitionSource>;
@@ -55,7 +55,7 @@ export interface ProjectAppsInput
     readonly connections: ReadonlyArray<{ readonly appId: string; readonly state: ConnectionState; readonly protected: boolean }>;
 }
 
-/** 배포된 에이전트가 싣는 에이전트 정의의 앱 칸 */
+/** 고용한 에이전트가 싣는 에이전트 정의의 앱 칸 */
 const definedApps = (source: AgentDefinitionSource, instanceId: string): Pick<AgentConfig, "apps"> =>
 {
     const pinned = source.instances.find((instance) => instance.id === instanceId)?.agentVersion;

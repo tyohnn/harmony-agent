@@ -18,7 +18,7 @@ import { startSession } from "./turns";
 /**
  * 채널. 본문에 남긴 말을 누가 스레드에서 받는지와, 스레드의 답이 어느 세션으로 가는지를 잰다.
  *
- * ⚠ 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈춘다. 여기서는 어느 배포된 에이전트의 세션이 어느 스레드에 섰는지만 본다.
+ * ⚠ 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈춘다. 여기서는 어느 고용한 에이전트의 세션이 어느 스레드에 섰는지만 본다.
  */
 let root = "";
 let config: KernelConfig;
@@ -62,7 +62,7 @@ const deploy = async (name: string): Promise<string> =>
     return (await hire(agent.id, { name }, config))?.id ?? "";
 };
 
-/** 팀 하나에 배포된 에이전트 둘을 팀원으로 넣고, `lead` 를 주면 그 배포된 에이전트를 팀장으로 정한다 */
+/** 팀 하나에 고용한 에이전트 둘을 팀원으로 넣고, `lead` 를 주면 그 고용한 에이전트를 팀장으로 정한다 */
 const staffedTeam = async (name: string, lead: boolean): Promise<{ readonly teamId: string; readonly writer: string; readonly researcher: string }> =>
 {
     const team = await createTeam(name, config);
@@ -163,7 +163,7 @@ describe("채널 본문", () =>
         expect((await config.store.getProject(config.tenantId, projectId))?.messages).toEqual([]);
     });
 
-    it("2026-11-06 전에 코디네이터에게 한 말(project.messages)은 배포 없는 세션의 옛 메시지로 서고, 아무도 호출하지 않은 새 말은 코디네이터(하모니)가 받는다", async () =>
+    it("2026-11-06 전에 코디네이터에게 한 말(project.messages)은 고용한 에이전트 없는 세션의 옛 메시지로 서고, 아무도 호출하지 않은 새 말은 코디네이터(하모니)가 받는다", async () =>
     {
         const { teamId } = await staffedTeam("전시", true);
         const opened = await openProject({ name: "가을 전시", originTeamId: teamId, teamIds: [] }, config, new Date("2026-11-04T00:00:00Z"));
@@ -222,7 +222,7 @@ describe("스레드의 답", () =>
         expect(continued).toEqual({ kind: "continued", sessionId: asked.kind === "posted" ? asked.sessionId : "" });
     });
 
-    it("멘션 없이 배포를 스레드에 호출하면 그 배포의 세션을 열거나 잇고, 채널의 구성원이 아니면 호출하지 못한다", async () =>
+    it("멘션 없이 고용한 에이전트를 스레드에 호출하면 그 고용한 에이전트의 세션을 열거나 잇고, 채널의 구성원이 아니면 호출하지 못한다", async () =>
     {
         const { teamId, researcher } = await staffedTeam("기획", true);
         const outsider = await deploy("바깥 배포");
@@ -262,7 +262,7 @@ describe("스레드의 답", () =>
 
 describe("채널을 읽는 도구가 쓸 것", () =>
 {
-    it("본문은 남긴 차례로 읽히고, 배포가 코디네이터인 채널을 찾는다. 프로젝트의 코디네이터는 하모니라 팀장이 맡는 채널은 그 팀 채널뿐이다", async () =>
+    it("본문은 남긴 차례로 읽히고, 고용한 에이전트가 코디네이터인 채널을 찾는다. 프로젝트의 코디네이터는 하모니라 팀장이 맡는 채널은 그 팀 채널뿐이다", async () =>
     {
         const { teamId, writer } = await staffedTeam("편집", true);
         const opened = await openProject({ name: "편집 프로젝트", originTeamId: teamId, teamIds: [] }, config);

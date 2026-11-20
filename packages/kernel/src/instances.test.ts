@@ -129,7 +129,7 @@ describe("정의와 인스턴스", () =>
         expect(await hire("00000000-0000-4000-8000-000000000000", { name: "없는 정의" }, config)).toBeUndefined();
     });
 
-    it("샌드박스 실행기면 고용해도 서버의 디스크에 홈을 펼치지 않고 배포는 홈의 경로와 함께 선다", async () =>
+    it("샌드박스 실행기면 고용해도 서버의 디스크에 홈을 펼치지 않고 고용한 에이전트는 홈의 경로와 함께 선다", async () =>
     {
         const agent = await createAgent(blankConfig("샌드박스 비서"), config);
 
@@ -148,7 +148,7 @@ describe("정의와 인스턴스", () =>
         }
     });
 
-    it("인스턴스로 연 세션은 그 자리(배포 × DM)의 작업 폴더에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>
+    it("인스턴스로 연 세션은 그 자리(고용한 에이전트 × DM)의 작업 폴더에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>
     {
         const agent = await createAgent(blankConfig("리뷰어"), config);
         const instance = await hire(agent.id, { name: "리뷰어" }, config);
@@ -167,7 +167,7 @@ describe("정의와 인스턴스", () =>
         expect((await config.store.getSession(config.tenantId, after.id))?.agentVersion).toBe(2);
     });
 
-    it("배포가 버전을 고정하면 정의를 고친 뒤에도 그 버전으로 열고, 지금 실행은 초기 메시지로 세션을 연다", async () =>
+    it("고용한 에이전트가 버전을 고정하면 정의를 고친 뒤에도 그 버전으로 열고, 지금 실행은 초기 메시지로 세션을 연다", async () =>
     {
         const agent = await createAgent(blankConfig("정리"), config);
 
@@ -181,7 +181,7 @@ describe("정의와 인스턴스", () =>
         expect(await runDeployment((await hire(agent.id, { name: "말 없음" }, config))?.id ?? "", config)).toBeUndefined();
     });
 
-    it("배포의 메모리는 그 배포의 에이전트 공간 memory/ 이고, 들여다보는 사람은 그 파일과 버전, 그리고 자기와의 DM 공간의 메모리만 본다", async () =>
+    it("고용한 에이전트의 메모리는 그 고용한 에이전트의 에이전트 공간 memory/ 이고, 들여다보는 사람은 그 파일과 버전, 그리고 자기와의 DM 공간의 메모리만 본다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
         const first = await hire(agent.id, { name: "비서 셋" }, config);
@@ -201,7 +201,7 @@ describe("정의와 인스턴스", () =>
         expect((await instanceMemory(second?.id ?? "", config))?.memories).toEqual([]);
     });
 
-    it("배포된 에이전트의 SDK 선택: 프롬프트 뒤에 메모리, 도구 권한은 배포된 에이전트의 값으로, 훅은 에이전트 정의에서 옮긴다", () =>
+    it("고용한 에이전트의 SDK 선택: 프롬프트 뒤에 메모리, 도구 권한은 고용한 에이전트의 값으로, 훅은 에이전트 정의에서 옮긴다", () =>
     {
         const definition = withToolEnabled({ ...blankConfig("리뷰어"), system: "꼼꼼히 봐요.", hooks: [{ event: "PostToolUse", command: "echo done" }] }, "edit", false);
         const permissions = withAppDefault(withBuiltinChoice(withBuiltinChoice(withBuiltinChoice({}, "read", "always_allow"), "bash", "always_ask"), "edit", "always_allow"), "linear", "always_allow");
@@ -214,7 +214,7 @@ describe("정의와 인스턴스", () =>
         expect(options.hooks).toEqual({ PostToolUse: [{ hooks: [{ type: "command", command: "echo done" }] }] });
     });
 
-    it("배포된 에이전트가 권한을 정하지 않았으면 모두 자동이라 어느 목록에도 서지 않는다 — 세션의 권한 방식과 조직의 상한이 정한다", () =>
+    it("고용한 에이전트가 권한을 정하지 않았으면 모두 자동이라 어느 목록에도 서지 않는다 — 세션의 권한 방식과 조직의 상한이 정한다", () =>
     {
         const options = definitionOptions(blankConfig("가"));
 
@@ -239,7 +239,7 @@ describe("정의와 인스턴스", () =>
     });
 
     // 2026-11-05 녹화: 클로드 코드에는 제 자동 메모리(작업 폴더마다 `MEMORY.md` 와 파일들)가 따로 있어서, 끄지 않으면 세션이 메모리를 두 곳에서 찾는다
-    it("배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06)", () =>
+    it("고용한 에이전트의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06)", () =>
     {
         expect(definitionOptions(blankConfig("가")).autoMemory).toBe(false);
         expect(definitionOptions(blankConfig("가"), "메모리").appendSystemPrompt).toBe("메모리");

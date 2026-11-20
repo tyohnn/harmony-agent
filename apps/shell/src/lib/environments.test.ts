@@ -6,7 +6,7 @@ import { bootedLabel, computerLabel, draftOf, formOf, issuesAt, itemIssues, netw
 
 describe("세션 사이드 패널의 환경 줄", () =>
 {
-    it("세션 요약의 환경을 읽고, 배포의 세션이면 컴퓨터를 띄운 때와 지문 · 지금도 그 설정인지를 함께 읽으며, 모양이 틀리면 버린다", () =>
+    it("세션 요약의 환경을 읽고, 고용한 에이전트의 세션이면 컴퓨터를 띄운 때와 지문 · 지금도 그 설정인지를 함께 읽으며, 모양이 틀리면 버린다", () =>
     {
         const computer = { spec: "3f9a1c2b0d4e", bootedAt: "2026-11-05T00:02:00.000Z", current: false };
 
@@ -16,7 +16,7 @@ describe("세션 사이드 패널의 환경 줄", () =>
         expect(sessionEnvironmentOf(null)).toBeUndefined();
     });
 
-    it("컴퓨터를 띄운 때는 배포 카드와 같은 말(「…에 띄운 설정」)로 적는다", () =>
+    it("컴퓨터를 띄운 때는 고용한 에이전트 카드와 같은 말(「…에 띄운 설정」)로 적는다", () =>
     {
         expect(bootedLabel("2026-11-05T00:02:00.000Z", "Asia/Seoul")).toBe("11월 5일 오전 9:02에 띄운 설정");
     });
