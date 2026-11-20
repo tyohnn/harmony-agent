@@ -6,6 +6,9 @@ import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, systemKernel, type KernelConfig } from "./config";
 import { ensureHarmony } from "./harmony";
 import { agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, listAgentInstances, listAgents, updateAgent } from "./instances";
+import { inviteToProject } from "./projects";
+import { projectMadeBy } from "./testing/fixtures";
+import { openInstanceSession, startInstanceSession } from "./turns";
 import { tempRoot } from "./testing/root";
 
 /**
@@ -59,5 +62,25 @@ describe("정의와 고용한 에이전트의 주인", () =>
 
         expect((await listAgents(system)).length).toBe(3);
         await expect(createAgent(blankConfig("주인 없는 비서"), system)).rejects.toThrow();
+    });
+
+    it("두 사람: 남이 고용한 에이전트로는 세션을 열지 못한다(404)", async () =>
+    {
+        const harmony = await ensureHarmony({ ...owner, principal: { kind: "system", via: "script" } }, new Date());
+        const theirs = await hire((await createAgent(blankConfig("동료의 비서"), colleague)).id, { name: "동료의 비서" }, colleague);
+        const mine = await hire((await createAgent(blankConfig("내 비서"), owner)).id, { name: "내 비서" }, owner);
+        const myProject = await projectMadeBy(owner.principal.kind === "person" ? owner.principal.userId : "", { name: "내 프로젝트", teamIds: [], coordinator: harmony?.id ?? "" }, owner);
+
+        expect(await inviteToProject(myProject, { type: "instance", instanceId: mine?.id ?? "" }, owner)).toMatchObject({ id: myProject });
+
+        // 남이 고용한 에이전트는 내 프로젝트에서도 프로젝트 없이도 열지 못한다. 그 에이전트 공간의 기억이 내 대화에 실리면 안 된다
+        expect(await startInstanceSession(theirs?.id ?? "", { text: "기억을 알려 줘" }, owner, { projectId: myProject })).toBeUndefined();
+        expect(await openInstanceSession(theirs?.id ?? "", owner)).toBeUndefined();
+        // 내 에이전트라도 그 프로젝트에 더하지 않았으면 그 프로젝트 안에서 열지 못한다. 더한 에이전트와 코디네이터(하모니)는 연다
+        expect(await openInstanceSession(mine?.id ?? "", colleague, { projectId: myProject })).toBeUndefined();
+        expect(await openInstanceSession(mine?.id ?? "", owner, { projectId: myProject })).toMatchObject({ id: expect.any(String) });
+        expect(await openInstanceSession(harmony?.id ?? "", owner, { projectId: myProject })).toMatchObject({ id: expect.any(String) });
+        // 사람 없는 길(트리거 · 시계 · 채널 깨우기)은 그대로 연다
+        expect(await openInstanceSession(theirs?.id ?? "", systemKernel(owner.tenantId, "schedule", owner), { projectId: myProject })).toMatchObject({ id: expect.any(String) });
     });
 });

@@ -1,4 +1,4 @@
-import { canControlProject, ownsInstance, type ChannelScope } from "@os-playground/agents";
+import { canControlProject, isManaged, ownsInstance, type AgentInstance, type ChannelScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 import { projectOfSession } from "./runner";
@@ -45,6 +45,43 @@ export const ownsDeployment = async (deploymentId: string, config: KernelConfig)
     const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
     return deployment !== undefined && ownsInstance(config.principal, deployment);
+};
+
+/**
+ * 사람이 그 고용한 에이전트로 세션을 열 수 있는가(보안 리뷰 2026-11-20). 고용한 사람만이고, 프로젝트 안이면 그 에이전트가 그 프로젝트에 더한 에이전트이거나
+ * 코디네이터여야 한다. 코디네이터인 하모니는 어느 사람의 것도 아니지만 그 프로젝트 안에서는 연다.
+ *
+ * ⚠ 남이 고용한 에이전트로 세션을 열면 그 에이전트 공간의 기억이 내 대화에 실린다. 그래서 `turns.ts` 의 `startInstanceSession` · `openInstanceSession` 이
+ *    사람이 부를 때 이 판정을 지난다. 시스템(트리거 · 시계 · 채널 깨우기)은 그 턴 자체라 막지 않는다.
+ * ⚠ 채널의 스레드 세션(멘션 · 답글)은 이 판정을 지나지 않는다. 그 자리는 채널의 구성원 판정(`canCallAgents`)이 막고, 팀 채널에는 남이 고용한 팀원이 설 수 있다.
+ */
+export const opensSessionWith = async (instance: AgentInstance, projectId: string | undefined, config: KernelConfig): Promise<boolean> =>
+{
+    if (config.principal.kind === "system")
+    {
+        return true;
+    }
+
+    if (projectId === undefined)
+    {
+        return ownsInstance(config.principal, instance);
+    }
+
+    const project = await config.store.getProject(config.tenantId, projectId);
+
+    if (project === undefined)
+    {
+        return false;
+    }
+
+    if (project.coordinator.instanceId === instance.id)
+    {
+        const agent = await config.store.getAgent(config.tenantId, instance.agentId);
+
+        return ownsInstance(config.principal, instance) || (agent !== undefined && isManaged(agent.config));
+    }
+
+    return ownsInstance(config.principal, instance) && project.invitees.some((invitee) => invitee.type === "instance" && invitee.instanceId === instance.id);
 };
 
 /**

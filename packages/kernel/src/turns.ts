@@ -8,7 +8,7 @@ import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { captureTurn } from "./memory-capture";
 import { bindTape, noteTapeSession, scenarioOptions, tapeForPrompt } from "./model-tape";
-import { controlsSession } from "./project-control";
+import { controlsSession, opensSessionWith } from "./project-control";
 import { seatKey } from "./runner/host";
 import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
@@ -359,7 +359,12 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 
 type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run">;
 
-/** 인스턴스로 열 때의 묶음. 그 고용한 에이전트의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 에이전트 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
+/**
+ * 인스턴스로 열 때의 묶음. 그 고용한 에이전트의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 에이전트 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` 다.
+ *
+ * ⚠ 사람이 채널 밖에서 열면 남이 고용한 에이전트 · 그 프로젝트에 없는 에이전트는 없는 인스턴스다(`opensSessionWith`, 보안 리뷰 2026-11-20). 창구는 404 다.
+ *    채널의 스레드 세션(`threadId` · `channel`)은 채널의 구성원 판정이 먼저 막아 여기서 다시 보지 않는다.
+ */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
 {
     const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
@@ -367,6 +372,11 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
 
     // ⚠ 보관한 에이전트 정의의 고용한 에이전트는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리)
     if (instance === undefined || agent === undefined || agent.archived)
+    {
+        return undefined;
+    }
+
+    if (options.threadId === undefined && options.channel === undefined && !await opensSessionWith(instance, options.projectId, config))
     {
         return undefined;
     }
