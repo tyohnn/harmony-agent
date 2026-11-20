@@ -2,7 +2,7 @@ import { inTenant, ofTenant, type LedgerState, type StoredProject } from "./ledg
 import type { Project, Store } from "./store";
 import { sameActor, visibilityOf } from "./team";
 
-export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator" | "removeFromProject">;
+export type ProjectLedger = Pick<Store, "createProject" | "ensureDefaultProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator" | "removeFromProject">;
 
 /**
  * 메모리 DB 의 프로젝트와 코디네이터에게 한 말, 그리고 참여한 팀 · 연 팀 · 코디네이터 · 초대(10단계).
@@ -49,6 +49,27 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
 
             state.projects[project.id] = { ...row, tenantId, messages: [], visibility: project.visibility ?? "public" };
             state.projectTeams[project.id] = teamIds;
+            state.invitees[project.id] = [];
+            save();
+
+            return projectOf(tenantId, project.id);
+        },
+        ensureDefaultProject: async (tenantId, project) =>
+        {
+            const found = Object.values(state.projects).find((row) => row.tenantId === tenantId && row.isDefault === true && row.createdBy === project.createdBy);
+
+            if (found !== undefined)
+            {
+                return withStaffing(found);
+            }
+
+            if (!inTenant(state, tenantId, project.coordinator) || !inTenant(state, tenantId, { type: "user", userId: project.createdBy }))
+            {
+                return undefined;
+            }
+
+            state.projects[project.id] = { ...project, tenantId, messages: [], visibility: project.visibility ?? "public", isDefault: true };
+            state.projectTeams[project.id] = [];
             state.invitees[project.id] = [];
             save();
 

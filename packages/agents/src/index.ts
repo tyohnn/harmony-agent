@@ -94,10 +94,11 @@ export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCo
 export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
 export { canControlProject, coordinatesOthersProject } from "./project-control";
+export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
-export type { EnvironmentPatch, AgentInstance, AgentInstancePatch, NewEnvironment, NewAgentInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
+export type { EnvironmentPatch, AgentInstance, AgentInstancePatch, NewEnvironment, NewAgentInstance, NewDefaultProject, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { ConnectorConnectionStore } from "./store-connector-connections";
 export type { LinkPreferenceStore } from "./store-links";

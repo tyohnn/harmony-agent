@@ -32,6 +32,7 @@ import { driveContract } from "./contract-drive";
 import { memorySpaceContract } from "./contract-memory-spaces";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
+import { defaultProjectContract } from "./contract-default-projects";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
@@ -297,6 +298,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         });
 
         teamContract(ready, A, B);
+        defaultProjectContract(ready, A, B);
         projectTriggerContract(ready, A, B);
         everyoneTeamContract(ready, A, B);
         driveContract(ready, A, B);

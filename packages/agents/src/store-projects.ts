@@ -33,6 +33,11 @@ export interface Project extends ProjectStaffing
      */
     readonly createdBy: string;
     readonly pinned: boolean;
+    /**
+     * 그 사람의 기본 프로젝트면 `true` 다(2026-11-20, `default-project.ts`). 사람마다 하나이고 하모니와 이야기하는 자리라 지우거나 보관하지 못한다.
+     * 다른 프로젝트에는 칸이 없다
+     */
+    readonly isDefault?: true;
     readonly messages: ReadonlyArray<ProjectMessage>;
 }
 
@@ -56,6 +61,9 @@ export interface NewProject
     readonly purpose?: string;
 }
 
+/** 기본 프로젝트를 세울 때 넘기는 것(2026-11-20). 이름 · 코디네이터 · 공개 범위는 커널이 정하고, 만든 사람이 그 기본 프로젝트의 사람이다 */
+export type NewDefaultProject = Omit<NewProject, "teamIds" | "originTeamId">;
+
 /**
  * Store 포트 가운데 프로젝트와 채널 본문 · 스레드의 끝남. `Store` 가 이 포트를 함께 든다.
  */
@@ -63,6 +71,11 @@ export interface ProjectStore
 {
     /** 다른 테넌트의 팀이나 조직 밖의 코디네이터 · 만든 사람을 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
+    /**
+     * 만든 사람(`createdBy`)의 기본 프로젝트를 돌려준다. 없으면 받은 것으로 세우고(`isDefault`), 있으면 받은 것을 버리고 있던 것을 돌려준다.
+     * 사람마다 하나라 둘이 함께 불러도 하나만 선다. 조직 밖의 사람이나 코디네이터면 세우지 않고 `undefined` 다
+     */
+    ensureDefaultProject(tenantId: string, project: NewDefaultProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
     /** 이름 · 고정 · 목적 · 규칙을 고친다. 준 칸만 바꾼다 */

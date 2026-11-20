@@ -33,7 +33,7 @@ import type { TranscriptStore } from "./store-transcripts";
 
 export type { Tenant, TenantRow } from "./store-organization";
 export type { SessionRecord, NewSession, SessionPatch } from "./store-sessions";
-export type { ProjectMessage, Project, NewProject } from "./store-projects";
+export type { ProjectMessage, Project, NewDefaultProject, NewProject } from "./store-projects";
 export type { NewEnvironment, EnvironmentPatch } from "./store-environments";
 export type { AgentInstance, NewAgentInstance, AgentInstancePatch } from "./store-deployments";
 
