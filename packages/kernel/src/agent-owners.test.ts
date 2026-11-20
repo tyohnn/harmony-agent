@@ -7,6 +7,7 @@ import { kernelFor, systemKernel, type KernelConfig } from "./config";
 import { ensureHarmony } from "./harmony";
 import { agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, listAgentInstances, listAgents, updateAgent } from "./instances";
 import { inviteToProject } from "./projects";
+import { createTeam, addTeamMember } from "./teams";
 import { projectMadeBy } from "./testing/fixtures";
 import { openInstanceSession, startInstanceSession } from "./turns";
 import { tempRoot } from "./testing/root";
@@ -82,5 +83,15 @@ describe("정의와 고용한 에이전트의 주인", () =>
         expect(await openInstanceSession(harmony?.id ?? "", owner, { projectId: myProject })).toMatchObject({ id: expect.any(String) });
         // 사람 없는 길(트리거 · 시계 · 채널 깨우기)은 그대로 연다
         expect(await openInstanceSession(theirs?.id ?? "", systemKernel(owner.tenantId, "schedule", owner), { projectId: myProject })).toMatchObject({ id: expect.any(String) });
+    });
+
+    it("두 사람: 팀에는 내가 고용한 에이전트만 팀원으로 더한다 — 남이 고용한 에이전트는 없는 에이전트다", async () =>
+    {
+        const team = await createTeam("마케팅", owner, new Date());
+        const theirs = await hire((await createAgent(blankConfig("동료의 비서"), colleague)).id, { name: "동료의 비서" }, colleague);
+        const mine = await hire((await createAgent(blankConfig("내 비서"), owner)).id, { name: "내 비서" }, owner);
+
+        expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: theirs?.id ?? "" }, owner)).toBeUndefined();
+        expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: mine?.id ?? "" }, owner)).toMatchObject({ id: team?.id });
     });
 });

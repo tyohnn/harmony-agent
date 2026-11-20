@@ -5,6 +5,7 @@ import { canSeeChannel, isEveryoneTeam, purposeVerdict, teamRemoval, type Actor,
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { isManagedDeployment } from "./managed";
+import { ownsDeployment } from "./project-control";
 
 /**
  * 팀(10단계). 팀은 조직의 사람과 고용한 에이전트가 함께 있는 상설 단위이고, 팀장 에이전트 하나와 팀 공간 하나를 둔다
@@ -81,16 +82,27 @@ export const createTeam = async (name: string, config: KernelConfig, now: Date =
 };
 
 /**
- * 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 조직 밖의 이는 `undefined` 다.
+ * 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 조직 밖의 이와, 사람이 더할 때 남이 고용한 에이전트는 `undefined` 다(`ownsDeployment`, 2026-11-20).
  *
  * ⚠ 팀을 볼 수 있는지는 창구가 먼저 판정한다(`getTeam`). 템플릿 넣기는 아직 팀원이 아닌 사람의 이름으로 비공개 팀을 세우므로 여기서 막지 않는다.
  * ⚠ 하모니는 「전체」 팀에만 선다(`managed`, 2026-11-10). 「전체」 팀의 자리는 커널의 `ensureHarmony` 가 맞추고, 여기서 「전체」에 다시 더하면
  *    이미 팀원이라 바뀌는 것이 없다. 팀장 · 코디네이터는 팀원 · 초대받은 이 가운데서만 선택하므로 다른 팀에서 막으면 함께 막힌다.
  */
 export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig, now: Date = new Date()): Promise<Team | "managed" | undefined> =>
-    member.type === "instance" && await isManagedDeployment(member.instanceId, config) && !await isEveryone(teamId, config)
-        ? "managed"
-        : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
+{
+    if (member.type === "instance" && await isManagedDeployment(member.instanceId, config))
+    {
+        return await isEveryone(teamId, config) ? config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString()) : "managed";
+    }
+
+    // ⚠ 사람이 더하는 에이전트는 그 사람이 고용한 것만이다(보안 리뷰 2026-11-20). 남이 고용한 에이전트는 없는 에이전트다
+    if (member.type === "instance" && !await ownsDeployment(member.instanceId, config))
+    {
+        return undefined;
+    }
+
+    return config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
+};
 
 /** 「전체」 팀의 에이전트 팀원이 하모니의 내부 줄(agent_instance)인가. 다른 팀에서는 판정이 쓰지 않으므로 DB 를 읽지 않는다 */
 const managedInEveryone = async (team: Team, member: Actor, config: KernelConfig): Promise<boolean> =>
