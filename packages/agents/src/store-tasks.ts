@@ -19,7 +19,7 @@ export interface NewTask
     readonly candidateId?: string;
     readonly dueAt?: string;
     readonly needs?: ReadonlyArray<string>;
-    /** 같은 키로 다시 만들면 처음 만든 작업을 돌려준다. 키는 조직 안에서 하나다 */
+    /** 같은 이가 같은 키로 다시 만들면 처음 만든 작업을 돌려준다. 키는 (조직, 프로젝트)마다 하나다 */
     readonly idempotencyKey?: string;
     readonly createdBy: Actor;
     readonly now: string;
@@ -49,7 +49,7 @@ export type TaskNeedsUpdate =
 export interface TaskStore
 {
     /**
-     * 할 일로 만든다. 깊이는 부모에서 정하고, 차례는 형제의 맨 뒤다. 같은 멱등 키가 그 조직에 있으면 아무것도 바꾸지 않고 그 작업을 돌려준다.
+     * 할 일로 만든다. 깊이는 부모에서 정하고, 차례는 형제의 맨 뒤다. 같은 멱등 키가 그 프로젝트에 있으면 아무것도 바꾸지 않고, 만든 이가 같을 때만 그 작업을 돌려준다(다르면 `undefined`).
      * 프로젝트 · 부모 · 앞선 작업 · 만든 이 · 담당 후보가 그 조직(부모와 앞선 작업은 그 프로젝트)의 것이 아니거나, 깊이가 4 를 넘거나, 번호가 이미 있으면 `undefined` 다
      */
     createTask(tenantId: string, task: NewTask): Promise<Task | undefined>;

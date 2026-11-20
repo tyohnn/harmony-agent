@@ -62,7 +62,7 @@ export const taskContract = (ready: () => Promise<Store>, a: string, b: string):
             createdAt: at(1),
             updatedAt: at(1),
         });
-        expect(await store.createTask(a, draft(scene, "다른 제목", { idempotencyKey: "goal-1" }))).toEqual(root);
+        expect(await store.createTask(a, draft(scene, "다른 제목", { idempotencyKey: "goal-1", createdBy: scene.harmony }))).toEqual(root);
 
         const twins = await Promise.all([store.createTask(a, draft(scene, "카피", { idempotencyKey: "copy-1", parentId: root?.id, now: at(2) })), store.createTask(a, draft(scene, "카피", { idempotencyKey: "copy-1", parentId: root?.id, now: at(2) }))]);
         const second = await store.createTask(a, draft(scene, "시안", { parentId: root?.id, needs: [twins[0]?.id ?? ""], now: at(3) }));
@@ -72,6 +72,21 @@ export const taskContract = (ready: () => Promise<Store>, a: string, b: string):
         expect(second).toMatchObject({ depth: 2, ordinal: 2, needs: [twins[0]?.id] });
         expect((await store.listTasks(a, { projectId: scene.projectId })).map((each) => each.title)).toEqual(["랜딩 개편", "카피", "시안"]);
         expect(await store.getTask(a, second?.id ?? "")).toEqual(second);
+    });
+
+    it("멱등 키는 프로젝트마다다 — 다른 프로젝트의 같은 키는 돌려주지 않고 새 작업을 만들며, 만든 이가 다른 같은 키는 처음 작업을 돌려주지 않는다", async () =>
+    {
+        const store = await ready();
+        const scene = await sceneIn(store, a);
+        const other = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "다른 일", createdAt: at(0), pinned: false, coordinator: scene.harmony });
+        const first = await store.createTask(a, draft(scene, "카피", { idempotencyKey: "shared-key" }));
+        const elsewhere = await store.createTask(a, draft(scene, "남의 프로젝트의 카피", { idempotencyKey: "shared-key", projectId: other?.id ?? "" }));
+
+        expect(elsewhere).toMatchObject({ projectId: other?.id, title: "남의 프로젝트의 카피" });
+        expect(elsewhere?.id).not.toBe(first?.id);
+        expect(await store.createTask(a, draft(scene, "다른 이의 다시 쓰기", { idempotencyKey: "shared-key", createdBy: scene.harmony }))).toBeUndefined();
+        expect(await store.createTask(a, draft(scene, "같은 이의 다시 쓰기", { idempotencyKey: "shared-key" }))).toEqual(first);
+        expect((await store.listTasks(a, { projectId: scene.projectId })).map((each) => each.id)).toEqual([first?.id]);
     });
 
     it("버전이 맞을 때만 바뀌고, 어긋나면 아무것도 바꾸지 않고 충돌로 답한다", async () =>

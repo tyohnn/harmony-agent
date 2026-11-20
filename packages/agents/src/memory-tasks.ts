@@ -8,6 +8,7 @@ import { sameActor } from "./team";
  * 메모리 DB 의 프로젝트 보드 작업(2026-11-20). Postgres 의 `os.task` · `os.task_need` 와 같은 규칙이다(`store-tasks.ts`).
  *
  * ⚠ 앞선 작업은 표를 따로 두지 않고 작업의 `needs` 에 둔다. 작업을 지우면 남은 작업의 `needs` 에서도 걷는다(Postgres 는 외래 키가 함께 지운다).
+ * ⚠ 멱등 키는 (조직, 프로젝트)마다 하나이고, 다시 쓴 이가 처음 만든 이와 같을 때만 처음 작업을 돌려준다.
  * ⚠ 읽고 쓰는 사이에 기다림이 없어(`await` 가 없다) 한 프로세스 안에서는 함께 담당해도 한쪽만 이긴다.
  */
 const oldestFirst = (left: Task, right: Task): number => left.createdAt.localeCompare(right.createdAt) || left.ordinal - right.ordinal || left.id.localeCompare(right.id);
@@ -31,11 +32,14 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
     return {
         createTask: async (tenantId, draft) =>
         {
-            const replay = draft.idempotencyKey === undefined ? undefined : Object.values(state.tasks).find((each) => each.tenantId === tenantId && each.idempotencyKey === draft.idempotencyKey);
+            const replay = draft.idempotencyKey === undefined
+                ? undefined
+                : Object.values(state.tasks).find((each) => each.tenantId === tenantId && each.projectId === draft.projectId && each.idempotencyKey === draft.idempotencyKey);
 
+            // ⚠ 멱등 키는 (조직, 프로젝트)마다다. 같은 키라도 만든 이가 다르면 그 작업을 돌려주지 않는다
             if (replay !== undefined)
             {
-                return structuredClone(replay);
+                return sameActor(replay.createdBy, draft.createdBy) ? structuredClone(replay) : undefined;
             }
 
             const parent = draft.parentId === undefined ? undefined : ofTenant(state.tasks, tenantId, draft.parentId);

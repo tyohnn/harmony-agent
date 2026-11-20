@@ -5,6 +5,7 @@
 --
 -- ⚠ status · block_kind 의 값과 글의 상한은 packages/agents/src/task.ts 의 TASK_STATUSES · BLOCK_KINDS · TASK_TEXT_LIMITS 와 짝이다.
 --   깊이는 TASK_LIMITS.depth 와 짝이다. 한쪽을 고치면 다른 쪽도 고친다.
+-- ⚠ 멱등 키는 (조직, 프로젝트)마다 하나다. 다른 프로젝트의 같은 키는 다른 작업이고, 같은 키라도 만든 이가 다르면 서버가 처음 작업을 돌려주지 않는다.
 -- ⚠ 기다림은 저장하지 않는다. 읽을 때 앞선 작업의 상태로 판정한다. 자식 15 · 프로젝트 300 · 동시 진행 3 · 고리는 서버가 쓰기 전에 도메인으로 본다.
 -- ⚠ 부모와 앞선 작업은 (번호, 조직, 프로젝트)로 가리켜 다른 조직 · 다른 프로젝트의 작업을 가리키지 못한다. 작업을 지우면 자식과 앞선 작업의 줄이 함께 지워진다.
 -- ⚠ 계획 초안의 *_instance_id 칸은 2026-11-18 의 이름(20261119002000)에 맞춰 *_agent_instance_id 로 쓴다.
@@ -45,7 +46,7 @@ create table os.task
     ),
     constraint task_created_by_check check (num_nonnulls(created_by_user_id, created_by_agent_instance_id) = 1),
     unique (id, tenant_id, project_id),
-    unique (tenant_id, idempotency_key),
+    unique (tenant_id, project_id, idempotency_key),
     foreign key (project_id, tenant_id) references os.project (id, tenant_id) on delete cascade,
     foreign key (parent_id, tenant_id, project_id) references os.task (id, tenant_id, project_id) on delete cascade,
     foreign key (assignee_agent_instance_id, tenant_id) references os.agent_instance (id, tenant_id),

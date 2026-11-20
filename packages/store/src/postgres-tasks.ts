@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import { applyTask, needsFit, soundTask, TASK_LIMITS, tidyNeeds, type Actor, type Task, type TaskStore } from "@os-playground/agents";
+import { applyTask, needsFit, sameActor, soundTask, TASK_LIMITS, tidyNeeds, type Actor, type Task, type TaskStore } from "@os-playground/agents";
 
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
@@ -11,7 +11,8 @@ import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 부모와 앞선 작업은 (번호, 조직, 프로젝트)의 외래 키라 다른 조직 · 프로젝트를 가리키지 못하지만, 던지기 전에 먼저 걸러 없는 것으로 답한다.
  * ⚠ 고치기와 앞선 작업 바꾸기는 지금 줄을 `for update` 로 잡고 도메인의 같은 규칙(`applyTask` · `soundTask`)으로 다음 줄을 지어 통째로 쓴다.
  * ⚠ 준비된 할 일 담당하기는 한 문장이다. 고른 줄을 `for update skip locked` 로 잡아, 함께 부른 쪽은 그 줄을 건너뛰고 다음 줄을 고른다.
- * ⚠ 멱등 키는 `on conflict do nothing` 으로 넣는다. 함께 넣으면 뒤의 것은 앞의 것의 커밋을 기다렸다가 넣지 않고, 커밋된 줄을 다시 읽어 돌려준다.
+ * ⚠ 멱등 키는 (조직, 프로젝트)마다 하나이고 `on conflict do nothing` 으로 넣는다. 함께 넣으면 뒤의 것은 앞의 것의 커밋을 기다렸다가 넣지 않고, 커밋된 줄을 다시 읽어
+ *    만든 이가 같을 때만 돌려준다.
  */
 interface TaskRow
 {
@@ -126,33 +127,28 @@ export const postgresTasks = ({ rows, transaction }: Database): TaskStore =>
 
         return row === undefined ? undefined : toTask(row);
     };
-    const byKey = async (client: pg.PoolClient, tenantId: string, key: string): Promise<Task | undefined> =>
+    /** 그 프로젝트에서 그 키로 만든 작업. 만든 이가 다르면 돌려주지 않는다 */
+    const byKey = async (client: pg.PoolClient, tenantId: string, projectId: string, key: string, createdBy: Actor): Promise<Task | undefined> =>
     {
-        const [row] = await query<TaskRow>(client, `${SELECT} where t.tenant_id = $1 and t.idempotency_key = $2`, [tenantId, key]);
+        const [row] = await query<TaskRow>(client, `${SELECT} where t.tenant_id = $1 and t.project_id = $2 and t.idempotency_key = $3`, [tenantId, projectId, key]);
+        const found = row === undefined ? undefined : toTask(row);
 
-        return row === undefined ? undefined : toTask(row);
+        return found !== undefined && sameActor(found.createdBy, createdBy) ? found : undefined;
     };
 
     return {
         createTask: async (tenantId, draft) =>
         {
-            if (!isUuid(tenantId))
+            if (![tenantId, draft.id, draft.projectId, ...(draft.parentId === undefined ? [] : [draft.parentId])].every(isUuid))
             {
                 return undefined;
             }
 
             return transaction(async (client) =>
             {
-                const replay = draft.idempotencyKey === undefined ? undefined : await byKey(client, tenantId, draft.idempotencyKey);
-
-                if (replay !== undefined)
+                if (draft.idempotencyKey !== undefined && (await query(client, "select 1 from os.task where tenant_id = $1 and project_id = $2 and idempotency_key = $3", [tenantId, draft.projectId, draft.idempotencyKey])).length > 0)
                 {
-                    return replay;
-                }
-
-                if (![draft.id, draft.projectId, ...(draft.parentId === undefined ? [] : [draft.parentId])].every(isUuid))
-                {
-                    return undefined;
+                    return byKey(client, tenantId, draft.projectId, draft.idempotencyKey, draft.createdBy);
                 }
 
                 const parent = draft.parentId === undefined ? undefined : await one(client, tenantId, draft.parentId);
@@ -198,14 +194,14 @@ export const postgresTasks = ({ rows, transaction }: Database): TaskStore =>
                     `insert into os.task (id, tenant_id, project_id, parent_id, depth, title, brief, status, candidate_agent_instance_id, due_at, ordinal, revision,
                                           idempotency_key, created_by_user_id, created_by_agent_instance_id, created_at, updated_at)
                      values ($1, $2, $3, $4, $5, $6, $7, 'todo', $8, $9, $10, 1, $11, $12, $13, $14, $14)
-                     on conflict (tenant_id, idempotency_key) do nothing returning id`,
+                     on conflict (tenant_id, project_id, idempotency_key) do nothing returning id`,
                     [task.id, tenantId, task.projectId, task.parentId ?? null, task.depth, task.title, task.brief, task.candidateId ?? null, task.dueAt ?? null,
                         task.ordinal, task.idempotencyKey ?? null, createdUser, createdInstance, task.createdAt]);
 
                 // ⚠ 같은 키를 함께 넣은 쪽이 먼저 커밋했다. 그 줄을 돌려준다
                 if (inserted.length === 0)
                 {
-                    return draft.idempotencyKey === undefined ? undefined : await byKey(client, tenantId, draft.idempotencyKey);
+                    return draft.idempotencyKey === undefined ? undefined : await byKey(client, tenantId, draft.projectId, draft.idempotencyKey, draft.createdBy);
                 }
 
                 await query(client, "insert into os.task_need (tenant_id, project_id, task_id, needs_task_id) select $1, $2, $3, unnest($4::uuid[])", [tenantId, task.projectId, task.id, [...needs]]);
