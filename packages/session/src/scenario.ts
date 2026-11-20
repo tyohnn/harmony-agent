@@ -7,7 +7,7 @@ import { canonical, parse } from "./json";
  * `recordings/<이름>/scenario.json` 의 모양과 검사, 세션을 여는 메시지, 지문을 둔다. 테이프의 줄과 짝짓기는 `tape.ts` 가 갖는다.
  */
 
-/** 팀 채널에서 호출할 고용한 에이전트의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
+/** 프로젝트 채널에서 호출할 고용한 에이전트의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
 const AgentName = Schema.String.check(Schema.isPattern(/^\S+$/));
 
 /** 시나리오의 이름. 폴더 이름이 되므로 소문자 · 숫자 · 붙임표만 받는다 */
@@ -22,7 +22,7 @@ export const Scenario = Schema.Struct({
     /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
     mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
     /**
-     * 무엇을 세우는가. 새 고용한 에이전트와의 DM 과 하모니 DM 둘이다. 새 고용한 에이전트는 이름과 에이전트 정의의 지침(`system`)을 정할 수 있다. 하모니의 에이전트 정의는 조직이 고치지 못해 지침을 받지 않는다
+     * 무엇을 세우는가. 새 고용한 에이전트와의 DM · 하모니 DM · 프로젝트 채널이다. 새 고용한 에이전트는 이름과 에이전트 정의의 지침(`system`)을 정할 수 있다. 하모니의 에이전트 정의는 조직이 고치지 못해 지침을 받지 않는다
      */
     setup: Schema.Union([
         Schema.Struct({
@@ -36,20 +36,18 @@ export const Scenario = Schema.Struct({
             skills: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*:[^\s:]+$/)))),
         }),
         Schema.Struct({ kind: Schema.Literal("harmony") }),
-        /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 고용한 에이전트로 둔다. 말은 그 채널(프로젝트가 있으면 프로젝트 채널) 본문에 남긴다 */
+        /**
+         * 프로젝트 채널(2026-11-20). 새 조직에 프로젝트를 열고 고용한 에이전트(`members`)를 그 프로젝트에 더한다. 코디네이터는 하모니다(2026-11-17).
+         * 말은 그 프로젝트 채널 본문에 남긴다. 2026-11-10 의 팀 채널(`team-channel`)을 갈음한다(팀은 2026-11-20 에 걷었다)
+         */
         Schema.Struct({
-            kind: Schema.Literal("team-channel"),
-            team: Schema.String.check(Schema.isMinLength(1)),
-            lead: AgentName,
+            kind: Schema.Literal("project-channel"),
+            project: Schema.String.check(Schema.isMinLength(1)),
             members: Schema.Array(AgentName),
-            /** 그 팀으로 열 프로젝트(2026-11-10). 있으면 말은 프로젝트 채널에 남기고, 팀 코디네이터가 프로젝트의 코디네이터를 맡는다 */
-            project: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
         }),
     ]),
     /** `fresh` 면 새 조직을 세워 그 조직에서 뜬다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
     org: Schema.optionalKey(Schema.Literal("fresh")),
-    /** 뜨기 전에 세울 팀. 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 고용한 에이전트도 팀원이다. 새 조직에서만 세운다 */
-    teams: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String.check(Schema.isMinLength(1)), members: Schema.Array(Schema.Literals(["me", "agent"])) }))),
     /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
     apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
     /**
@@ -65,7 +63,7 @@ export const Scenario = Schema.Struct({
         newSession: Schema.optionalKey(Schema.Literal(true)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     }),
-    /** 팀 채널에서 앞서 남긴 말(그 턴)의 스레드를 사람이 「완료하기」로 끝낸다. 말이 아니라 세션을 열지 않는다 */
+    /** 프로젝트 채널에서 앞서 남긴 말(그 턴)의 스레드를 사람이 「완료하기」로 끝낸다. 말이 아니라 세션을 열지 않는다 */
     Schema.Struct({ complete: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) }),
     ])).check(Schema.isMinLength(1)),
     /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 턴에 다시 묻지 않는다 */
@@ -80,19 +78,13 @@ export const decodeScenario = (text: string): Scenario | undefined =>
     const scenario = Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
     const openers = scenario === undefined ? [] : sessionOpeners(scenario).map((opener) => opener.trim());
 
-    // ⚠ 팀 채널도 새 조직에서만 세운다. 「완료하기」는 팀 채널에서 앞서 남긴 말만 가리킨다
-    if (scenario !== undefined && scenario.setup.kind === "team-channel" && scenario.org !== "fresh")
+    // ⚠ 프로젝트 채널도 새 조직에서만 세운다. 「완료하기」는 프로젝트 채널에서 앞서 남긴 말만 가리킨다
+    if (scenario !== undefined && scenario.setup.kind === "project-channel" && scenario.org !== "fresh")
     {
         return undefined;
     }
 
-    if (scenario?.messages.some((message, at) => "complete" in message && (scenario.setup.kind !== "team-channel" || message.complete >= at || !("text" in (scenario.messages[message.complete] ?? {})))) === true)
-    {
-        return undefined;
-    }
-
-    // ⚠ 팀은 새 조직에서만 세운다. 시드 조직에는 같은 이름의 팀이 쌓여 이름표가 차례로 밀린다
-    if (scenario?.teams !== undefined && scenario.org !== "fresh")
+    if (scenario?.messages.some((message, at) => "complete" in message && (scenario.setup.kind !== "project-channel" || message.complete >= at || !("text" in (scenario.messages[message.complete] ?? {})))) === true)
     {
         return undefined;
     }
@@ -120,12 +112,12 @@ export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
 {
     const said = scenario.messages.flatMap((message) => ("text" in message ? [message] : []));
 
-    if (scenario.setup.kind !== "team-channel")
+    if (scenario.setup.kind !== "project-channel")
     {
         return said.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
     }
 
-    // ⚠ 팀원을 멘션한 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 메시지는 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 메시지만 연다
+    // ⚠ 구성원 에이전트를 멘션한 말은 그 에이전트의 스레드 세션을 연다. 그 세션의 첫 메시지는 멘션을 뗀 글이다. 나머지 말은 코디네이터의 채널 세션 하나로 가서 첫 메시지만 연다
     const members = scenario.setup.members;
     const calledOf = (text: string): string | undefined =>
     {
