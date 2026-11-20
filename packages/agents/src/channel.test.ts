@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelAgents, coordinatedChannels, coordinatorOf, decodeChannel, mentionOf, OWN_THREAD_LIMIT, replyOf, routeOf, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
+import { channelAgents, coordinatedChannels, coordinatorOf, decodeChannel, mentionOf, OWN_THREAD_LIMIT, replyOf, routeOf, sameChannel, threadOpenPlan, threadReplyOf, withoutMention, type ChannelScope } from "./channel";
 
 const AT = "2026-11-05T00:00:00.000Z";
 
@@ -38,6 +38,18 @@ describe("채널의 구성원과 코디네이터", () =>
     {
         expect(decodeChannel({ kind: "project", projectId: "p-1" })).toEqual({ kind: "project", projectId: "p-1" });
         expect(decodeChannel({ kind: "team", teamId: "t-1" })).toBeUndefined();
+    });
+
+    it("종류가 다른 채널은 같은 번호를 가리켜도 같은 채널이 아니다 — 디코드를 거치지 않은 옛 값이 프로젝트 채널의 청중으로 읽히지 않게", () =>
+    {
+        const project: ChannelScope = { kind: "project", projectId: "p-1" };
+        // 디코드를 거치지 않고 들어온 옛 기록. 타입은 프로젝트 채널 하나뿐이라 억지로 맞춘다
+        const legacy = { kind: "team", projectId: "p-1" } as unknown as ChannelScope;
+
+        expect(sameChannel(project, { kind: "project", projectId: "p-1" })).toBe(true);
+        expect(sameChannel(project, { kind: "project", projectId: "p-2" })).toBe(false);
+        expect(sameChannel(project, legacy)).toBe(false);
+        expect(sameChannel(legacy, project)).toBe(false);
     });
 });
 

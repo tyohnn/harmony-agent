@@ -26,7 +26,8 @@ export type ChannelScope = typeof ChannelScope.Type;
 /** 기록에 적힌 채널을 읽는다. 걷은 팀 채널이나 모르는 모양이면 `undefined` 다 */
 export const decodeChannel = (value: unknown): ChannelScope | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(ChannelScope)(value));
 
-export const sameChannel = (left: ChannelScope, right: ChannelScope): boolean => right.projectId === left.projectId;
+/** 같은 채널인가. 종류도 견준다. 타입은 프로젝트 채널 하나뿐이지만 디코드를 거치지 않은 옛 값(걷은 팀 채널)이 같은 번호로 겹치지 않게 한다 */
+export const sameChannel = (left: ChannelScope, right: ChannelScope): boolean => left.kind === right.kind && right.projectId === left.projectId;
 
 /** 채널 본문의 메시지 하나. 스레드의 뿌리다. 스레드의 답은 이 메시지를 가리키는 세션들(`threadId`)이다 */
 export interface ChannelMessage
