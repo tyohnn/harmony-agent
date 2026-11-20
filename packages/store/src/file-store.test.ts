@@ -236,7 +236,7 @@ describe("파일 DB", () =>
         const dir = mkdtempSync(join(scratch, "legacy-definition-"));
         const tenantId = "00000000-0000-4000-8000-0000000000af";
         const config = { name: "옛", model: { id: "claude-opus-5-5" }, hooks: [], tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }, { type: "mcp_toolset", mcp_server_name: "linear" }], mcp_servers: [{ type: "url", name: "linear", url: "https://mcp.linear.app/mcp" }], skills: [{ type: "anthropic", skill_id: "pdf" }] };
-        const agent = { id: "a", tenantId, version: 1, config, createdAt: "2026-11-04T00:00:00.000Z", updatedAt: "2026-11-04T00:00:00.000Z", archived: false };
+        const agent = { id: "a", tenantId, version: 1, config, createdAt: "2026-11-04T00:00:00.000Z", updatedAt: "2026-11-04T00:00:00.000Z", archived: false, createdBy: "u1" };
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: { a: agent }, versions: { a: [{ agentId: "a", version: 1, config, createdAt: agent.createdAt }] }, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} }));
 

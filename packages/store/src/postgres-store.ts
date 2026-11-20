@@ -75,6 +75,7 @@ interface AgentRow
     created_at: Date;
     updated_at: Date;
     config: AgentConfig;
+    created_by: string | null;
 }
 
 interface VersionRow
@@ -134,7 +135,16 @@ const toSession = (row: SessionRow): SessionRecord => ({
 });
 
 // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`)
-const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id, version: row.version, config: storedConfig(row.config), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), archived: row.archived });
+const toAgent = (row: AgentRow): Agent => ({
+    id: row.id,
+    tenantId: row.tenant_id,
+    version: row.version,
+    config: storedConfig(row.config),
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+    archived: row.archived,
+    ...(row.created_by === null ? {} : { createdBy: row.created_by }),
+});
 
 const toVersion = (row: VersionRow): AgentVersion => ({ agentId: row.agent_id, version: row.version, config: storedConfig(row.config), createdAt: iso(row.created_at) });
 
@@ -144,7 +154,7 @@ const toMemory = (row: MemoryRow): Memory => ({ storeId: row.store_id, scope: ro
 
 const toMemoryVersion = (row: MemoryVersionRow): MemoryVersion => ({ id: row.id, storeId: row.store_id, scope: row.scope, path: row.path, operation: row.operation, content: row.content, actor: row.actor, createdAt: iso(row.created_at) });
 
-const AGENT_COLUMNS = "a.id, a.tenant_id, a.version, a.archived, a.created_at, a.updated_at, v.config";
+const AGENT_COLUMNS = "a.id, a.tenant_id, a.version, a.archived, a.created_at, a.updated_at, a.created_by, v.config";
 
 export interface PostgresStore extends Store
 {
@@ -249,10 +259,10 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {
-            await client.query("insert into os.agent (id, tenant_id, version, created_at, updated_at) values ($1, $2, 1, $3, $3)", [agent.id, tenantId, agent.now]);
+            await client.query("insert into os.agent (id, tenant_id, version, created_at, updated_at, created_by) values ($1, $2, 1, $3, $3, $4)", [agent.id, tenantId, agent.now, agent.createdBy ?? null]);
             await client.query("insert into os.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, 1, $3, $4)", [agent.id, tenantId, JSON.stringify(agent.config), agent.now]);
 
-            return { id: agent.id, tenantId, version: 1, config: agent.config, createdAt: agent.now, updatedAt: agent.now, archived: false };
+            return { id: agent.id, tenantId, version: 1, config: agent.config, createdAt: agent.now, updatedAt: agent.now, archived: false, ...(agent.createdBy === undefined ? {} : { createdBy: agent.createdBy }) };
         }),
         updateAgent: async (tenantId, id, config, now, expectedVersion) => transaction(async (client) =>
         {
@@ -297,8 +307,12 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
             return row === undefined ? undefined : toVersion(row);
         },
-        listAgents: async (tenantId) =>
-            (await rows<AgentRow>(`select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 order by a.created_at`, [tenantId])).map(toAgent),
+        listAgents: async (tenantId, createdBy) =>
+            (await rows<AgentRow>(
+                `select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version
+                 where a.tenant_id = $1 and ($2::text is null or a.created_by = $2) order by a.created_at`,
+                [tenantId, createdBy ?? null],
+            )).map(toAgent),
         listAgentVersions: async (tenantId, id) =>
             (await rows<VersionRow>("select agent_id, version, config, created_at from os.agent_version where tenant_id = $1 and agent_id = $2 order by version", [tenantId, id])).map(toVersion),
 

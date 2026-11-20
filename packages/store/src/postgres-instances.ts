@@ -27,6 +27,7 @@ interface AgentInstanceRow
     status_changed_at: Date | null;
     environment_id: string | null;
     tool_permissions: DeploymentToolPermissions;
+    hired_by: string | null;
 }
 
 const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
@@ -45,6 +46,7 @@ const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     ...(row.paused_reason === null ? {} : { pausedReason: row.paused_reason }),
     ...(row.status_changed_at === null ? {} : { statusChangedAt: iso(row.status_changed_at) }),
     ...(row.environment_id === null ? {} : { environmentId: row.environment_id }),
+    ...(row.hired_by === null ? {} : { hiredBy: row.hired_by }),
     // ⚠ 정한 것이 없으면 `{}` 이고 칸을 싣지 않는다(메모리 DB 와 같은 읽기)
     ...(Object.keys(row.tool_permissions).length === 0 ? {} : { toolPermissions: row.tool_permissions }),
 });
@@ -55,12 +57,12 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<AgentInstanceRow>(
-            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
              where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
                and ($11::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $11 and archived_at is null))
              returning *`,
-            [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null],
+            [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null, instance.hiredBy ?? null],
         );
 
         return row === undefined ? undefined : toAgentInstance(row);
@@ -71,8 +73,11 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
 
         return row === undefined ? undefined : toAgentInstance(row);
     },
-    listAgentInstances: async (tenantId, agentId) =>
-        (await rows<AgentInstanceRow>("select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toAgentInstance),
+    listAgentInstances: async (tenantId, agentId, hiredBy) =>
+        (await rows<AgentInstanceRow>(
+            "select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) and ($3::text is null or hired_by = $3) order by hired_at",
+            [tenantId, agentId ?? null, hiredBy ?? null],
+        )).map(toAgentInstance),
     updateAgentInstance: async (tenantId, id, patch, now) =>
     {
         // ⚠ 보관한 고용한 에이전트는 바꾸지 않는다. 고친 행이 없으면 없는 고용한 에이전트인지, 보관한 고용한 에이전트인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
