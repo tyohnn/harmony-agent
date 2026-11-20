@@ -110,7 +110,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
     const seat = seatKey(session.id, instance?.record.id, session.seat);
     // ⚠ 환경이 적히지 않은 배포와 배포 없는 세션의 턴은 실행 주체의 기본 환경으로 돈다(2026-11-19, `environmentOfTurn`). 작업 폴더 · 규격 · 비밀이 이 설정을 읽는다
-    const runnerConfig = await withSessionRunner(session.id, config, speakerOf(message)?.userId ?? null);
+    const starter = speakerOf(message)?.userId;
+    const runnerConfig = await withSessionRunner(session.id, config, starter ?? null);
     // ⚠ 작업 폴더는 처음 설 때 환경의 저장소로 펼친다(`turn-folders.ts`). 받지 못하면 턴을 시작하지 않고 이유를 알린다
     const folders = await prepareTurnFolders({ id: session.id, home: session.home === true, cwd: session.places.cwd, seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }) }, runnerConfig);
 
@@ -139,10 +140,10 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 비밀은 그 턴의 실행 주체가 환경의 주인이고 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐일 때만 싣는다(프로젝트 채널 · 사람이 연 세션 · 사람 없이 연 그 프로젝트 배포된 에이전트의 세션, `seatSecrets`, 보안 리뷰 2026-11-19)
+    // ⚠ 비밀은 그 턴의 실행 주체가 환경의 주인이고, 그 턴을 시작한 사람이 있으면 실행 주체와 같으며, 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐일 때만 싣는다(프로젝트 채널 · 사람이 연 세션 · 사람 없이 연 그 프로젝트 배포된 에이전트의 세션, `seatSecrets`, 보안 리뷰 2026-11-19)
     // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 싣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 턴 · 다른 조직의
     //   셸이 같은 기계의 프로세스 환경을 읽을 수 있다(보안 리뷰 2026-11-08, 드라이브의 #28 과 같은 이유). 읽지 못하면 비밀 없이 실행된다. 이유에는 값이 없다
-    const secrets = host.isolatesSeats !== true ? undefined : await seatSecrets(instance?.record, session.seat, runnerConfig).catch((error: unknown) =>
+    const secrets = host.isolatesSeats !== true ? undefined : await seatSecrets(instance?.record, session.seat, starter, runnerConfig).catch((error: unknown) =>
     {
         console.error(`[kernel] 환경의 비밀을 풀지 못했어요(${session.id})`, error instanceof Error ? error.message : "");
 
@@ -210,7 +211,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 「항상 허용」의 규칙은 이 턴을 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
     //   조직 · 고용한 에이전트가 「늘 묻기」로 정한 도구의 규칙은 DB 에 있어도 싣지 않는다(훅이 묻는 것과 같은 목록). 고용한 에이전트가 끈 도구의 규칙도 싣지 않는다:
     //   세션의 「항상 허용」은 고용한 에이전트가 막은 도구를 풀지 못한다
-    const rules = await turnRules(seat, speakerOf(message)?.userId, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? []), ...(definition?.disallowedTools ?? []).map(wholeServer)], config);
+    const rules = await turnRules(seat, starter, [...turnApps.alwaysAsk, ...(definition?.alwaysAsk ?? []), ...(definition?.disallowedTools ?? []).map(wholeServer)], config);
     let outcome: SliceOutcome;
 
     // ⚠ 시스템 도구의 턴은 끝나면 창구의 DB 에서 삭제한다. 그 뒤로는 연결에 끼워 넣은 호출도 처리하지 않는다(`system-tools/remote.ts`)

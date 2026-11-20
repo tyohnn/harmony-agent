@@ -390,12 +390,13 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
  * 환경이 적히지 않은 배포된 에이전트와 배포된 에이전트 없는 세션은 실행 주체의 기본 환경이다(`environmentOfTurn`, 실행 주체가 없으면 비밀이 없다).
  * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
  *
- * ⚠ **싣는지는 도메인의 `carriesEnvironmentSecrets` 하나가 정한다**(보안 리뷰 2026-11-19). 그 턴의 실행 주체가 환경의 주인이고, 그 자리에서 턴을 시작하는
+ * ⚠ **싣는지는 도메인의 `carriesEnvironmentSecrets` 하나가 정한다**(보안 리뷰 2026-11-19). 그 턴의 실행 주체가 환경의 주인이고, 그 턴을 시작한
+ *    사람(`starter`, 그 턴을 연 말의 말한 이, 사람 없이 시작한 턴이면 `undefined`)이 있으면 실행 주체와 같으며, 그 자리에서 턴을 시작하는
  *    사람이 실행 주체 하나뿐일 때(프로젝트 채널 · 사람이 연 세션, 배포된 에이전트에 적힌 환경이면 사람 없이 연 그 프로젝트 배포된 에이전트의 세션도)만
  *    싣는다. 팀 채널 세션에는 싣지 않는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
-export const seatSecrets = async (deployment: AgentInstance | undefined, seat: SessionSeat, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
+export const seatSecrets = async (deployment: AgentInstance | undefined, seat: SessionSeat, starter: string | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
 {
     // ⚠ 환경이 적히지 않은 배포의 컴퓨터는 기본 설정으로 떠 있다. 그 턴의 비밀은 컴퓨터가 아니라 실행 주체의 기본 환경에서 읽는다
     const computer = deployment?.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
@@ -404,7 +405,7 @@ export const seatSecrets = async (deployment: AgentInstance | undefined, seat: S
     // ⚠ 자리 없이 연 배포의 세션은 그 배포가 맡은 프로젝트가 하나일 때 만든 사람만 턴을 시작한다(`runner.ts` 의 `projectOfSession` 과 같은 길)
     const unseated = deployment !== undefined && seat.channel === undefined && seat.openedBy === undefined;
     const projectRun = unseated && (await projectOfDeployment(deployment.id, config)) !== undefined;
-    const turn = { runner: runnerOfCall(config), seat, written: deployment?.environmentId !== undefined, projectRun };
+    const turn = { runner: runnerOfCall(config), seat, ...(starter === undefined ? {} : { starter }), written: deployment?.environmentId !== undefined, projectRun };
 
     if (environment === undefined || environment.id === NO_ENVIRONMENT || !carriesEnvironmentSecrets(turn, environment))
     {

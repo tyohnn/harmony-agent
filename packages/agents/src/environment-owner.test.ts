@@ -46,7 +46,7 @@ describe("환경의 주인", () =>
         const u1 = { kind: "person", userId: "u1" } as const;
 
         expect(carriesEnvironmentSecrets({ runner: u1, seat: { channel: { kind: "project", projectId: "p1" } }, written: true, projectRun: false }, environment)).toBe(true);
-        expect(carriesEnvironmentSecrets({ runner: u1, seat: { openedBy: "u1" }, written: true, projectRun: false }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner: u1, seat: { openedBy: "u1" }, starter: "u1", written: true, projectRun: false }, environment)).toBe(true);
         expect(carriesEnvironmentSecrets({ runner: u1, seat: {}, written: true, projectRun: true }, environment)).toBe(true);
         expect(carriesEnvironmentSecrets({ runner: { kind: "person", userId: "u2" }, seat: { channel: { kind: "project", projectId: "p1" } }, written: true, projectRun: false }, environment)).toBe(false);
         expect(carriesEnvironmentSecrets({ runner: { kind: "person", userId: "u2" }, seat: { openedBy: "u2" }, written: true, projectRun: false }, environment)).toBe(false);
@@ -69,7 +69,32 @@ describe("환경의 주인", () =>
         const runner = { kind: "person", userId: "u1" } as const;
 
         expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "project", projectId: "p1" } }, written: false, projectRun: false }, environment)).toBe(true);
-        expect(carriesEnvironmentSecrets({ runner, seat: { openedBy: "u1" }, written: false, projectRun: false }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner, seat: { openedBy: "u1" }, starter: "u1", written: false, projectRun: false }, environment)).toBe(true);
         expect(carriesEnvironmentSecrets({ runner, seat: {}, written: false, projectRun: true }, environment)).toBe(false);
+    });
+
+    it("그 턴을 시작한 사람이 있으면 그 사람이 실행 주체일 때만 싣는다. 조직 소유자가 다른 사람이 연 세션에 말을 보낸 턴에는 세션을 연 사람의 환경 비밀을 싣지 않는다", () =>
+    {
+        const environment = { createdBy: "u1" };
+        const runner = { kind: "person", userId: "u1" } as const;
+        const opened = { openedBy: "u1" };
+        const project = { channel: { kind: "project", projectId: "p1" } } as const;
+
+        expect(carriesEnvironmentSecrets({ runner, seat: opened, starter: "owner", written: true, projectRun: false }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: opened, starter: "owner", written: false, projectRun: false }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: project, starter: "owner", written: true, projectRun: false }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: {}, starter: "owner", written: true, projectRun: true }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: opened, starter: "u1", written: true, projectRun: false }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner, seat: project, starter: "u1", written: true, projectRun: false }, environment)).toBe(true);
+    });
+
+    it("사람이 연 세션은 그 세션을 연 사람이 시작한 턴에만 싣고, 사람 없이 실행한 턴(재실행 · 알림)에는 싣지 않는다. 프로젝트의 사람 없는 트리거 턴은 그대로 싣는다", () =>
+    {
+        const environment = { createdBy: "u1" };
+        const runner = { kind: "person", userId: "u1" } as const;
+
+        expect(carriesEnvironmentSecrets({ runner, seat: { openedBy: "u1" }, written: true, projectRun: false }, environment)).toBe(false);
+        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "project", projectId: "p1" } }, written: true, projectRun: false }, environment)).toBe(true);
+        expect(carriesEnvironmentSecrets({ runner, seat: {}, written: true, projectRun: true }, environment)).toBe(true);
     });
 });

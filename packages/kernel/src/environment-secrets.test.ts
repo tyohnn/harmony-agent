@@ -153,10 +153,10 @@ describe("환경의 비밀", () =>
 
         const dm = { openedBy: config.principal.kind === "person" ? config.principal.userId : "" };
 
-        expect(await seatSecrets(deployment, dm, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
+        expect(await seatSecrets(deployment, dm, dm.openedBy, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
         await setDeploymentEnvironment(deployment.id, second, config);
-        expect((await seatSecrets(deployment, dm, config))?.env).toEqual({ MY_API_KEY: SECRET });
-        expect(await seatSecrets(undefined, {}, config)).toBeUndefined();
+        expect((await seatSecrets(deployment, dm, dm.openedBy, config))?.env).toEqual({ MY_API_KEY: SECRET });
+        expect(await seatSecrets(undefined, {}, undefined, config)).toBeUndefined();
     });
 
     it("DB 에 바로 적힌 줄이라도 실을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
