@@ -92,6 +92,11 @@ export interface SessionSeat
     readonly openedBy?: string;
     /** 세션이 선 채널: 스레드의 채널 · 코디네이터의 채널 세션이 머리에 적은 채널 · 옛 프로젝트 스레드의 프로젝트 */
     readonly channel?: ChannelScope;
+    /**
+     * 기록이 채널을 가리키는데 그 채널을 읽지 못한다(보안 리뷰 2026-11-20). 걷은 팀 채널의 세션이 그렇다. 채널도 연 사람도 없는 세션으로 읽으면 조직의
+     * 누구나 보는 청중이 되므로, 걷은 자리로 닫아 아무도 보지 못하게 한다
+     */
+    readonly walked?: true;
 }
 
 /**
@@ -100,14 +105,21 @@ export interface SessionSeat
  * - `channel`: 채널의 스레드 · 코디네이터의 채널 세션. 그 채널을 볼 수 있는 사람들이다.
  * - `person`: DM · 고용한 에이전트 없는 「최근 세션」. 연 사람 하나다.
  * - `org`: 사람 없이 열렸고 채널에도 서지 않은 세션(스케줄러 · 웹훅 · 앱 이벤트로 실행한 고용한 에이전트의 세션, 12 전의 세션). 조직의 누구나 본다.
+ * - `nobody`: 걷은 자리의 세션(`SessionSeat.walked`, 2026-11-20). 사람은 아무도 보지 못하고, 그 세션의 에이전트도 아무것도 꺼내거나 쓰지 못한다.
  */
 export type Audience =
     | { readonly kind: "channel"; readonly channel: ChannelScope }
     | { readonly kind: "person"; readonly userId: string }
-    | { readonly kind: "org" };
+    | { readonly kind: "org" }
+    | { readonly kind: "nobody" };
 
 export const audienceOf = (seat: SessionSeat): Audience =>
 {
+    if (seat.walked === true)
+    {
+        return { kind: "nobody" };
+    }
+
     if (seat.channel !== undefined)
     {
         return { kind: "channel", channel: seat.channel };
@@ -126,6 +138,8 @@ export const sameAudience = (left: Audience, right: Audience): boolean =>
             return right.kind === "person" && right.userId === left.userId;
         case "org":
             return right.kind === "org";
+        case "nobody":
+            return right.kind === "nobody";
     }
 };
 
@@ -146,6 +160,8 @@ export const inAudience = (principal: Principal, audience: Audience, roster: Ros
             return (audience.userId === principal.userId && inOrg(roster, personActor(principal))) || isOrgOwner(roster, personActor(principal));
         case "org":
             return inOrg(roster, personActor(principal));
+        case "nobody":
+            return false;
     }
 };
 

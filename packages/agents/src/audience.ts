@@ -40,6 +40,8 @@ export const audienceSeesChannel = (audience: Audience, channel: ChannelScope, r
             return seesChannel(roster, { type: "user", userId: audience.userId }, channel);
         case "org":
             return visibility === "public";
+        case "nobody":
+            return false;
     }
 };
 
@@ -49,6 +51,12 @@ export const audienceSeesChannel = (audience: Audience, channel: ChannelScope, r
  */
 export const audienceSeesSpace = (audience: Audience, space: SpaceScope, roster: Roster): boolean =>
 {
+    // ⚠ 걷은 자리의 세션은 아무 공간도 보지 못한다(2026-11-20)
+    if (audience.kind === "nobody")
+    {
+        return false;
+    }
+
     if (space.kind === "dm")
     {
         return audience.kind === "person" && audience.userId === space.userId;

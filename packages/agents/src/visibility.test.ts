@@ -120,6 +120,18 @@ describe("에이전트를 멘션하기(12b)", () =>
 
 describe("세션을 보기(12b)", () =>
 {
+    it("걷은 자리의 세션(기록이 가리키는 채널을 읽지 못한다)은 청중이 아무도 아니라 소유자도 구성원도 보지 못한다(2026-11-20)", () =>
+    {
+        const walked = { walked: true } as const;
+
+        expect(audienceOf(walked)).toEqual({ kind: "nobody" });
+
+        for (const principal of [person(ID.owner, "owner"), person(ID.minji), person(ID.seojun)])
+        {
+            expect(canSeeSession(principal, walked, roster)).toBe(false);
+        }
+    });
+
     it("남의 DM 은 목록에서 빠지고 상세는 404 다. DM 과 고용한 에이전트 없는 최근 세션은 연 사람 것이다", () =>
     {
         expect(canSeeSession(seojun, { openedBy: ID.minji }, roster)).toBe(false);

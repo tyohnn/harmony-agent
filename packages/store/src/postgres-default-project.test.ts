@@ -104,6 +104,45 @@ describe.skipIf(url === undefined)("Postgres 의 기본 프로젝트", () =>
         }
     });
 
+    it("걷은 팀 채널을 가리키는 세션(머리의 채널이 팀 · 뿌리가 팀 채널의 메시지)은 마이그레이션이 그 이벤트와 함께 지운다 — 옛 비공개 팀 채널의 대화가 조직 전체에 열리지 않게", async () =>
+    {
+        const { store, client } = await fresh();
+        const { tenantId, harmony, person } = await organization(store, "가");
+        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "가을 캠페인", createdAt: at, createdBy: person, pinned: false, coordinator: { type: "instance", instanceId: harmony } });
+        const teamId = crypto.randomUUID();
+        const teamRoot = crypto.randomUUID();
+        const header = (channel?: string) => ({ kind: "header", version: 1, prompt: "정리해 줘", model: "m", recordedAt: at, sdkVersion: "0", ...(channel === undefined ? {} : { channel: { key: channel } }) }) as const;
+
+        try
+        {
+            // ⚠ 팀 채널의 줄은 포트가 더 쓰지 않아 SQL 로 넣는다(옛 줄의 흉내)
+            await client.query("insert into os.team (id, tenant_id, name, slug, created_at) values ($1, $2, '비밀 팀', '비밀-팀', now())", [teamId, tenantId]);
+            await client.query("insert into os.channel_message (id, tenant_id, team_id, author_user_id, text, at) values ($1, $2, $3, $4, '인수 대상', now())", [teamRoot, tenantId, teamId, person]);
+
+            const projectRoot = await store.addChannelMessage(tenantId, { id: crypto.randomUUID(), channel: { kind: "project", projectId: project?.id ?? "" }, author: { type: "user", userId: person }, text: "프로젝트의 말", at });
+            const teamChannel = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(`team:${teamId}`), instanceId: harmony, createdAt: at });
+            const teamThread = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(), instanceId: harmony, createdAt: at });
+            const projectThread = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(), instanceId: harmony, threadId: projectRoot?.id ?? "", createdAt: at });
+            const projectChannel = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(`project:${project?.id ?? ""}`), instanceId: harmony, createdAt: at });
+
+            await client.query("update os.session set thread_id = $2 where id = $1", [teamThread.id, teamRoot]);
+            await store.appendEvent(teamChannel.id, { kind: "event", at: 1, event: { kind: "user.said", text: "인수 대상을 정리해 줘" } }, at);
+
+            const dropped = (await client.query<{ dropped: number }>("select os.drop_team_channel_sessions() as dropped")).rows[0]?.dropped;
+            const left = (await client.query<{ id: string }>("select id from os.session where tenant_id = $1", [tenantId])).rows.map((row) => row.id);
+            const events = (await client.query("select 1 from os.session_event where session_id = $1", [teamChannel.id])).rowCount;
+
+            expect(dropped).toBe(2);
+            expect(left.sort()).toEqual([projectThread.id, projectChannel.id].sort());
+            expect(events).toBe(0);
+            expect((await client.query<{ dropped: number }>("select os.drop_team_channel_sessions() as dropped")).rows[0]?.dropped).toBe(0);
+        }
+        finally
+        {
+            await client.end();
+        }
+    });
+
     it("이미 있는 사람마다 기본 프로젝트가 채워진다(마이그레이션)", async () =>
     {
         const { store, client } = await fresh();

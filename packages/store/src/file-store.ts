@@ -42,10 +42,12 @@ const isTeam = (value: { readonly kind: string } | undefined): boolean => value?
 const TEAM_TABLES = ["teams", "projectTeams", "templates", "templateVersions", "teamTemplates"] as const;
 
 /**
- * 파일에 남은 팀의 줄을 걷는다(2026-11-20): 팀 · 팀 템플릿의 표, 팀 공간과 그 공간의 공유, 팀 채널의 메시지와 계획. 걷은 공간의 번호(`gone`)를 함께 돌려줘
- * 그 공간의 파일과 버전도 걷게 한다.
+ * 파일에 남은 팀의 줄을 걷는다(2026-11-20): 팀 · 팀 템플릿의 표, 팀 공간과 그 공간의 공유, 팀 채널의 메시지와 계획, 팀 채널의 세션(머리의 채널이 팀이거나
+ * 뿌리가 팀 채널의 메시지). 걷은 공간의 번호(`gone`)를 함께 돌려줘 그 공간의 파일과 버전도 걷게 한다.
+ *
+ * ⚠ 팀 채널의 세션을 남기면 채널도 연 사람도 없는 세션으로 읽혀 조직의 누구나 본다(보안 리뷰 2026-11-20). 그 세션의 이벤트 파일은 남아도 세션이 없어 읽히지 않는다.
  */
-const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: LedgerState["driveShares"]; channelMessages?: LedgerState["channelMessages"]; planItems?: LedgerState["planItems"] }>(stored: T): T & { readonly gone: ReadonlySet<string> } =>
+const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: LedgerState["driveShares"]; channelMessages?: LedgerState["channelMessages"]; planItems?: LedgerState["planItems"]; sessions?: LedgerState["sessions"] }>(stored: T): T & { readonly gone: ReadonlySet<string> } =>
 {
     const kept: Record<string, unknown> = { ...stored };
 
@@ -56,6 +58,9 @@ const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: 
 
     const spaces = Object.entries(stored.spaces ?? {});
     const gone = new Set(spaces.filter(([, space]) => isTeam(space.scope)).map(([id]) => id));
+    const teamRoots = new Set((stored.channelMessages ?? []).filter((message) => isTeam(message.channel)).map((message) => message.id));
+    const teamSession = (session: LedgerState["sessions"][string]): boolean =>
+        (session.header.channel?.key.startsWith("team:") ?? false) || (session.threadId !== undefined && teamRoots.has(session.threadId));
 
     return {
         ...(kept as T),
@@ -63,6 +68,7 @@ const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: 
         driveShares: Object.fromEntries(Object.entries(stored.driveShares ?? {}).filter(([, share]) => !gone.has(share.spaceId) && !gone.has(share.targetSpaceId))),
         channelMessages: (stored.channelMessages ?? []).filter((message) => !isTeam(message.channel)),
         planItems: Object.fromEntries(Object.entries(stored.planItems ?? {}).filter(([, item]) => !isTeam(item.channel))),
+        sessions: Object.fromEntries(Object.entries(stored.sessions ?? {}).filter(([, session]) => !teamSession(session))),
         gone,
     };
 };
@@ -266,7 +272,7 @@ export const fileStore = (dir: string): Store =>
         const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
         const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
         // ⚠ 환경이 사람의 것이 되기 전(2026-11-19)의 주인 없는 환경(조직의 기본 환경)은 걷고 그 환경을 가리키던 칸을 비운다. Postgres 는 마이그레이션(20261119010000)이 한다
-        const owned = withOwnedEnvironments({ environments: loaded.environments ?? {}, environmentSecrets: loaded.environmentSecrets ?? {}, agentInstances, sessions: loaded.sessions ?? {} });
+        const owned = withOwnedEnvironments({ environments: loaded.environments ?? {}, environmentSecrets: loaded.environmentSecrets ?? {}, agentInstances, sessions: teamless.sessions ?? {} });
 
         return memoryStore({ ...emptyLedger(), ...teamless, projects, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, agents, versions, ...moved, ...personOnly, ...owned }, {
             turnShelf: shelf,

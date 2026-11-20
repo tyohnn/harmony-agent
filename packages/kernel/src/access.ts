@@ -31,8 +31,11 @@ export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
 
 export type SeatSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header">;
 
-/** 세션이 선 채널. 채널에 서지 않은 세션(DM · 최근 세션 · 사람 없이 연 고용한 에이전트의 세션)이면 `undefined` 다 */
-const channelOf = async (record: SeatSource, config: KernelConfig): Promise<ChannelScope | undefined> =>
+/**
+ * 세션이 선 채널. 채널에 서지 않은 세션(DM · 최근 세션 · 사람 없이 연 고용한 에이전트의 세션)이면 `undefined` 다. 기록이 채널을 가리키는데 읽지 못하면
+ * `walked` 다(스레드의 뿌리 메시지가 없거나 머리의 채널을 채널로 읽지 못한다). 걷은 팀 채널의 세션이 그렇다(2026-11-20)
+ */
+const channelOf = async (record: SeatSource, config: KernelConfig): Promise<ChannelScope | "walked" | undefined> =>
 {
     const root = record.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, record.threadId);
 
@@ -48,13 +51,29 @@ const channelOf = async (record: SeatSource, config: KernelConfig): Promise<Chan
         return marked;
     }
 
+    // ⚠ 스레드의 뿌리는 지우지 않는다(덧붙이기만, 프로젝트를 지우면 뿌리 칸이 빈다). 그런데도 읽지 못하는 뿌리와 채널로 읽지 못하는 머리는 걷은 팀 채널이다
+    if (record.threadId !== undefined || record.header.channel !== undefined)
+    {
+        return "walked";
+    }
+
     return record.projectId === undefined ? undefined : { kind: "project", projectId: record.projectId };
 };
 
-/** 세션이 선 자리: 연 사람과 선 채널 */
+/**
+ * 세션이 선 자리: 연 사람과 선 채널.
+ *
+ * ⚠ **걷은 자리의 세션은 닫는다**(보안 리뷰 2026-11-20). 걷은 팀 채널의 세션을 채널도 연 사람도 없는 세션으로 읽으면 조직의 누구나 보는 청중(`org`)이
+ *    되어 옛 비공개 팀 채널의 대화가 조직 전체에 열린다. `walked` 로 표시해 아무도 보지 못하고 말 · 답 · 승인도 받지 않게 한다(도메인의 `audienceOf`).
+ */
 export const seatOf = async (record: SeatSource, config: KernelConfig): Promise<SessionSeat> =>
 {
     const channel = await channelOf(record, config);
+
+    if (channel === "walked")
+    {
+        return { walked: true };
+    }
 
     return { ...(record.openedBy === undefined ? {} : { openedBy: record.openedBy }), ...(channel === undefined ? {} : { channel }) };
 };

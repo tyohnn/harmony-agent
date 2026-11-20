@@ -12,6 +12,10 @@
 -- ⚠ 이름 「기본 프로젝트」 · 비공개 · 고정은 커널이 세우는 값(packages/agents 의 default-project.ts 의 DEFAULT_PROJECT_NAME)과 짝이다.
 -- ⚠ 팀의 표와 칸(team · team_member · project_team · project.origin_team_id · 템플릿 표)은 이번에 지우지 않는다. 코드가 더 읽고 쓰지 않게 한 뒤
 --    다음 마이그레이션이 지운다(.claude/rules/database.md 의 두 번 나누기).
+-- ⚠ 다만 팀 채널의 세션(머리의 채널이 `team:` 이거나 뿌리가 팀 채널의 메시지)은 이번에 지운다(os.drop_team_channel_sessions, 보안 리뷰 2026-11-20).
+--    코드는 팀 채널을 읽지 않아 그 세션을 채널도 연 사람도 없는 세션으로 읽게 되고, 그러면 조직의 누구나 보는 청중이 되어 옛 비공개 팀 채널의 대화가
+--    조직 전체에 열린다. 지금 쓰는 사람이 없어 옮기지 않고 지운다(사람의 결정). 이벤트 · 대화 기록 · 턴 · 댓글은 외래 키의 cascade 로 함께 지워진다.
+--    커널도 겹으로 그런 세션을 닫는다(packages/kernel 의 access.ts 의 seatOf).
 -- ⚠ 새 표는 없다. RLS 는 모두 거절 그대로다(20261104000002). 함수는 anon · authenticated 가 호출하지 못한다.
 
 alter table os.project add column is_default boolean not null default false;
@@ -99,3 +103,26 @@ $$;
 revoke all on function os.fill_default_projects() from public, anon, authenticated;
 
 select os.fill_default_projects();
+
+-- 걷은 팀 채널의 세션을 지운다. 지운 수를 돌려준다. 다시 호출하면 0 이다
+create function os.drop_team_channel_sessions() returns integer
+    language plpgsql
+    set search_path = ''
+as
+$$
+declare
+    dropped integer;
+begin
+    delete from os.session s
+    where s.header -> 'channel' ->> 'key' like 'team:%'
+       or exists (select 1 from os.channel_message m where m.tenant_id = s.tenant_id and m.id = s.thread_id and m.team_id is not null);
+
+    get diagnostics dropped = row_count;
+
+    return dropped;
+end;
+$$;
+
+revoke all on function os.drop_team_channel_sessions() from public, anon, authenticated;
+
+select os.drop_team_channel_sessions();

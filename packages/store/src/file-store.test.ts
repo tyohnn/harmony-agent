@@ -225,6 +225,35 @@ describe("파일 DB", () =>
         expect(await store.getSpace(tenantId, { kind: "project", projectId })).toMatchObject({ id: projectSpace });
     });
 
+    it("팀을 걷기 전(2026-11-20)에 쓴 DB 를 열면 걷은 팀 채널을 가리키는 세션(머리의 채널이 팀 · 뿌리가 팀 채널의 메시지)도 걷고, 프로젝트 채널의 세션은 그대로 읽는다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "team-sessions-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ac";
+        const teamId = "3f9a1c2b-0000-4000-8000-000000000011";
+        const projectId = "3f9a1c2b-0000-4000-8000-000000000014";
+        const at = "2026-11-05T00:01:00.000Z";
+        const header = (channel?: string) => ({ kind: "header", version: 1, prompt: "정리해 줘", model: "m", recordedAt: at, sdkVersion: "0", ...(channel === undefined ? {} : { channel: { key: channel } }) });
+        const session = (id: string, extra: Record<string, unknown>) => ({ id, tenantId, createdAt: at, updatedAt: at, pinned: false, archived: false, ...extra });
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {}, projects: {},
+            sessions: {
+                "s-team-channel": session("s-team-channel", { header: header(`team:${teamId}`) }),
+                "s-team-thread": session("s-team-thread", { header: header(), threadId: "m1" }),
+                "s-project-thread": session("s-project-thread", { header: header(), threadId: "m2" }),
+                "s-project-channel": session("s-project-channel", { header: header(`project:${projectId}`) }),
+            },
+            channelMessages: [{ id: "m1", tenantId, channel: { kind: "team", teamId }, author: { type: "user", userId: "u1" }, text: "팀의 말", at }, { id: "m2", tenantId, channel: { kind: "project", projectId }, author: { type: "user", userId: "u1" }, text: "프로젝트의 말", at }],
+        }));
+
+        const store = fileStore(dir);
+
+        expect(await store.getSession(tenantId, "s-team-channel")).toBeUndefined();
+        expect(await store.getSession(tenantId, "s-team-thread")).toBeUndefined();
+        expect(await store.getSession(tenantId, "s-project-thread")).toMatchObject({ threadId: "m2" });
+        expect(await store.getSession(tenantId, "s-project-channel")).toBeDefined();
+    });
+
     it("2026-11-18 전에 쓴 DB 의 에이전트 정의는 MCP 서버 · 스킬 · 도구 권한 칸을 버리고 읽힌다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "legacy-definition-"));
