@@ -8,7 +8,7 @@ import { json, send, type Sent } from "./request";
  *
  * ⚠ 받는 이(호출한 에이전트 · 코디네이터)는 서버가 선택한다. 화면은 받은 스레드를 그리기만 한다.
  */
-export type ChannelKind = "team" | "project";
+export type ChannelKind = "project";
 
 const Status = Schema.Literals(["starting", "running", "waiting", "finished", "failed"]);
 

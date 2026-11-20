@@ -28,7 +28,7 @@ import { paths } from "@/lib/paths";
 import { projectAgents } from "@/lib/projectAgents";
 import { projectSessionGroups } from "@/lib/projectSessions";
 import { tabChange, type ProjectTab } from "@/lib/projectTabs";
-import type { Staffing } from "@/lib/teamsApi";
+import type { Staffing } from "@/lib/projectApi";
 
 import { pinProjectAction } from "../../_lib/channelActions";
 import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";

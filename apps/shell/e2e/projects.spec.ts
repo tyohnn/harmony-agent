@@ -6,8 +6,8 @@ import { composer, deploy, deployChannelAgent, transcript } from "./helpers";
  * 프로젝트(2026-11-17). 코디네이터는 늘 하모니이고 가운데에 하모니의 채널 세션이 선다. 하모니는 이 프로젝트의 에이전트에게 일을 맡기고, 그 에이전트는
  * 제 세션에서 일하며 그 세션이 오른쪽 「세션」 탭에 선다. 첫 테스트는 테이프 `recordings/project-harmony` 로 실행된다.
  *
- * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
- * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「마케팅」 팀 · 「팀장」 · 「리서처」 · 프로젝트 「가을 캠페인」)을 세운다. 모델이 도구에 실은 번호는
+ * ⚠ 테이프로 도는 테스트는 새 조직에 시나리오와 같은 이름(「팀장」 · 「리서처」 · 프로젝트 「가을 캠페인」)을 같은 차례로 세운다. 팀은 걷어(2026-11-20)
+ *    리서처는 프로젝트에 바로 더한다. 모델이 도구에 실은 번호는
  *    테이프에 이름표로 적혀 재생할 때 지금의 번호로 바뀌는데, 이름과 순서가 뜰 때와 같아야 맞는다(2026-11-10).
  */
 const ASK = "리서처에게 20대 캠핑 인구에 대해 아는 것을 세 줄로 정리해 달라고 맡겨 줘. 리서처는 웹을 쓰지 말고 아는 것만 세 줄로 답하면 돼. 스레드는 내가 확인하고 끝낼게.";
@@ -23,22 +23,17 @@ test.describe("프로젝트", () =>
 
         const leadId = await deployChannelAgent(request, "팀장");
         const researcherId = await deployChannelAgent(request, "리서처");
-        const team = await (await request.post("/api/teams", { data: { name: "마케팅", visibility: "public" } })).json() as { id: string };
+        const project = await (await request.post("/api/projects", { data: { name: "가을 캠페인", visibility: "public" } })).json() as { id: string };
 
-        for (const instanceId of [leadId, researcherId])
-        {
-            expect((await request.post(`/api/teams/${team.id}/members`, { data: { member: { type: "instance", instanceId } } })).ok()).toBe(true);
-        }
-
-        expect((await request.put(`/api/teams/${team.id}/lead`, { data: { instanceId: leadId } })).ok()).toBe(true);
-
-        const project = await (await request.post("/api/projects", { data: { name: "가을 캠페인", originTeamId: team.id } })).json() as { id: string };
+        // ⚠ 팀장은 뜬 장면과 고용 차례를 맞추려고만 고용하고 프로젝트에는 더하지 않는다(테이프의 번호 이름표가 고용 차례를 따른다)
+        expect(leadId).not.toBe("");
+        expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: researcherId } } })).status()).toBe(201);
 
         await page.goto(`/projects/${project.id}`);
         await expect(page.locator('[data-slot="project-header"]')).toContainText("하모니 · 코디네이터");
         await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText("하모니에게 일을 맡기면");
 
-        // 「에이전트」 탭: 하모니가 맨 위이고 팀원이 이 프로젝트의 에이전트다
+        // 「에이전트」 탭: 하모니가 맨 위이고 더한 리서처가 이 프로젝트의 에이전트다
         // ⚠ 화면이 깨어나기 전에 누르면 놓친다. 눌림이 설 때까지 다시 누른다
         const agentsTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: /^에이전트/ });
 

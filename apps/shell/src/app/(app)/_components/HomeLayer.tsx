@@ -110,13 +110,6 @@ export function HomeLayer({ current, cards, onSearch, onCreateProject }: {
                     : cards.map((card) => <Card key={card.id} card={card} active={current?.kind === "project" && current.id === card.id} />)}
             </ul>
             {cards !== undefined && cards.length === 0 ? <p className="px-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 프로젝트가 없어요.</p> : null}
-
-            <Link
-                href={paths.templates()}
-                className="flex h-11 items-center justify-center gap-1.5 rounded-[var(--card-radius)] border border-dashed border-input text-[length:var(--ui-text-sm)] text-sidebar-foreground outline-offset-2 transition-colors hover:bg-card"
-            >
-                <Plus aria-hidden className="size-3.5" />템플릿으로 새 프로젝트
-            </Link>
         </div>
     );
 }

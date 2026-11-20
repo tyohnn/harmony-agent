@@ -1,5 +1,5 @@
 /**
- * 사이드바가 그리는 목록 넷(세션 · 프로젝트 · 팀 · 고용한 에이전트)의 모양과 가드. 셸이 서버에서 창구의 답을 읽어(`loadShell`) 이 가드로 접는다.
+ * 사이드바가 그리는 목록 셋(세션 · 프로젝트 · 고용한 에이전트)의 모양과 가드. 팀은 2026-11-20 에 걷었다. 셸이 서버에서 창구의 답을 읽어(`loadShell`) 이 가드로 접는다.
  * 받는 이 없이 연 `/sessions` 는 페이지가 서버에서 세션 목록만 따로 읽는다(`navSessionsOf`).
  *
  * ⚠ 줄 하나가 가드에 걸리면 그 줄만 빠진다. 목록 전체를 버리지 않는다.
@@ -31,20 +31,14 @@ export interface NavDeployment extends Named
 
 export type Visibility = "public" | "private";
 
-export interface NavTeam extends Named
+export interface NavProject extends Named
 {
+    readonly pinned: boolean;
+    readonly createdAt?: string;
     readonly visibility?: Visibility;
     /** 그 사람의 기본 프로젝트면 참이다(2026-11-20). 「홈」이 마지막에 연 프로젝트가 없을 때 간다 */
     readonly isDefault?: boolean;
     readonly createdBy?: string;
-}
-
-export interface NavProject extends Named
-{
-    readonly pinned: boolean;
-    readonly teamIds: ReadonlyArray<string>;
-    readonly createdAt?: string;
-    readonly visibility?: Visibility;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -64,27 +58,23 @@ const isDeployment = (value: unknown): value is NavDeployment => isNamed(value) 
 
 const isVisibility = (value: unknown): boolean => value === undefined || value === "public" || value === "private";
 
-const isTeam = (value: unknown): value is NavTeam => isNamed(value) && isRecord(value) && isVisibility(value.visibility);
-
 const isProject = (value: unknown): value is NavProject =>
-    isNamed(value) && isRecord(value) && typeof value.pinned === "boolean" && Array.isArray(value.teamIds) && value.teamIds.every((id) => typeof id === "string") && optionalString(value.createdAt)
+    isNamed(value) && isRecord(value) && typeof value.pinned === "boolean" && optionalString(value.createdAt)
     && isVisibility(value.visibility) && (value.isDefault === undefined || typeof value.isDefault === "boolean") && optionalString(value.createdBy);
 
 export interface NavLists
 {
     readonly sessions: ReadonlyArray<NavSession>;
     readonly projects: ReadonlyArray<NavProject>;
-    readonly teams: ReadonlyArray<NavTeam>;
     readonly deployments: ReadonlyArray<NavDeployment>;
 }
 
 const listOf = <T,>(body: unknown, guard: (value: unknown) => value is T): ReadonlyArray<T> => (Array.isArray(body) ? body.filter(guard) : []);
 
-/** 네 창구의 몸을 목록으로 접는다. 몸이 없거나 배열이 아니면 빈 목록이다 */
-export const navListsOf = (bodies: { readonly sessions: unknown; readonly projects: unknown; readonly teams: unknown; readonly deployments: unknown }): NavLists => ({
+/** 세 창구의 몸을 목록으로 접는다. 몸이 없거나 배열이 아니면 빈 목록이다 */
+export const navListsOf = (bodies: { readonly sessions: unknown; readonly projects: unknown; readonly deployments: unknown }): NavLists => ({
     sessions: listOf(bodies.sessions, isSession),
     projects: listOf(bodies.projects, isProject),
-    teams: listOf(bodies.teams, isTeam),
     deployments: listOf(bodies.deployments, isDeployment),
 });
 

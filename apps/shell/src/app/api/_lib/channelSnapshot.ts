@@ -11,7 +11,7 @@ import { channelDigest, type RouteBody } from "./channelDigest";
  *
  * ⚠ 창구의 처리기를 그대로 호출한다(`call`). 호출하는 쪽이 들어온 사람의 쿠키를 싣는 길을 준다. 그래서 관문 · 판정 · 404 가 브라우저에서 호출할 때와 같다.
  */
-export type ChannelKind = "team" | "project";
+export type ChannelKind = "project";
 
 export type RouteCaller = <P>(handler: (request: Request, context: { readonly params: Promise<P> }) => Promise<Response>, path: string, params: P) => Promise<Response>;
 
