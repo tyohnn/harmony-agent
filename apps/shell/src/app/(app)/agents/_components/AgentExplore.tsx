@@ -24,9 +24,9 @@ import { TEMPLATES } from "@/lib/agentTemplates";
  * 에이전트 탐색(2026-11-11). Grok 의 봇 마켓플레이스를 따른다: 머리 · 갈래 칩 · 검색 · 「추천」 카드 넷 · 갈래마다의 줄 묶음(「모두 보기」).
  * 에이전트는 API 로 호출하는 서비스가 아니라 개요 · 세션 · 상태를 모아 보지 않는다. 선택하고 고용하는 곳이다.
  *
- * ⚠ 조직의 에이전트 줄은 「고용하기」로 에이전트 고용하기에 가고, 이름을 누르면 그 에이전트 정의의 상세로 간다. 템플릿 줄은 「추가」로 조직의 에이전트를 만든 뒤 에이전트 고용하기에 간다.
+ * ⚠ 내 에이전트 줄은 「고용하기」로 에이전트 고용하기에 가고, 이름을 누르면 그 에이전트 정의의 상세로 간다. 템플릿 줄은 「추가」로 내 에이전트를 만든 뒤 에이전트 고용하기에 간다.
  * ⚠ 고용한 에이전트는 여기서 모아 보지 않는다. 사이드바의 다이렉트 메시지와 채널에서 만난다.
- * ⚠ 조직의 에이전트를 읽는 동안에도 칩 · 검색 · 템플릿은 그대로 서고, 「우리 조직」 묶음만 막대로 선다.
+ * ⚠ 내 에이전트를 읽는 동안에도 칩 · 검색 · 템플릿은 그대로 서고, 「내 에이전트」 묶음만 막대로 선다.
  */
 const TEMPLATE_ITEMS = exploreItems([], TEMPLATES);
 
@@ -60,7 +60,7 @@ function FeaturedCard({ item, busy, onAdd }: { readonly item: ExploreItem; reado
     );
 }
 
-/** 줄 묶음 하나. 블록 `ItemList` 에 얼굴 · 고용한 에이전트 수 · 단추를 싣고, 줄을 누르면 조직의 에이전트는 상세로, 템플릿은 추가로 간다 */
+/** 줄 묶음 하나. 블록 `ItemList` 에 얼굴 · 고용한 에이전트 수 · 단추를 싣고, 줄을 누르면 내 에이전트는 상세로, 템플릿은 추가로 간다 */
 function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
     readonly items: ReadonlyArray<ExploreItem>;
     readonly loading?: boolean;
@@ -101,7 +101,7 @@ function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
 }
 
 /**
- * ⚠ 조직의 에이전트 목록은 서버가 읽어 넘긴다(`agents`, `_lib/loadAgents.ts`). 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 템플릿 묶음이
+ * ⚠ 내 에이전트 목록은 서버가 읽어 넘긴다(`agents`, `_lib/loadAgents.ts`). 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 템플릿 묶음이
  *    먼저 서고 조직의 묶음만 기다리는 줄로 선다.
  */
 export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentRow> | null })
@@ -191,7 +191,7 @@ export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentR
                                 </div>
                                 <ItemRows
                                     items={section.items}
-                                    loading={section.category === "org" && agents === null}
+                                    loading={section.category === "mine" && agents === null}
                                     busy={busy}
                                     onAdd={add}
                                     onOpen={open}
