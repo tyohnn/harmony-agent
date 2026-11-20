@@ -4,6 +4,7 @@ import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPo
 
 import { GATE_PORT, STREAM_PORT } from "./browser-gate";
 import { ensureAgent, ensureRunner, ensureWork, frozenWhileWidened } from "./sandbox-install";
+import { DESKTOP_ENV, ensureDesktop, startDesktop, withDesktop } from "./sandbox-desktop";
 import { ensurePlugins } from "./sandbox-plugins";
 import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest, type SandboxProcess } from "./sandbox-port";
 import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
@@ -180,10 +181,13 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             await ensureAgent(machine);
 
             const installing = frozenWhileWidened(machine);
+            let installed = false;
 
             try
             {
                 await ensureRunner(installing.machine, options.bundle(), policy);
+                // ⚠ 데스크톱도 같은 설치의 잠금 안에서 깐다. 깔지 못해도 던지지 않아 턴은 실행된다
+                installed = await ensureDesktop(installing.machine, policy);
             }
             finally
             {
@@ -192,10 +196,13 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
                 await installing.thaw();
             }
 
+            // ⚠ 데스크톱이 뜬 턴에만 그 환경과 안내를 싣는다. 깔거나 띄우지 못한 턴에 안내하면 모델이 없는 도구를 호출한다(2026-11-20)
+            const desktop = installed && await startDesktop(machine);
+
             await ensureWork(machine, seat.seed ?? (async () => ({ files: options.sample(), message: SAMPLE_MESSAGE })));
 
             const plugins = await ensurePlugins(machine, spec);
-            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, sandboxEnv(env)), user: SANDBOX_AGENT.name });
+            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, { ...sandboxEnv(env), ...(desktop ? DESKTOP_ENV : {}) }), user: SANDBOX_AGENT.name });
 
             void (async () =>
             {
@@ -224,7 +231,9 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
                 }
             })();
 
-            await started.write(encodeLine({ type: "start", spec: sandboxSpec(spec, plugins) }));
+            const placed = sandboxSpec(spec, plugins);
+
+            await started.write(encodeLine({ type: "start", spec: desktop ? withDesktop(placed) : placed }));
 
             return started;
         };
