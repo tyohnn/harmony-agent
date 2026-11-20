@@ -3,11 +3,11 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { blankConfig, memoryStore } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { kernelFor, systemKernel, type KernelConfig } from "./config";
+import { ensureTenant, kernelFor, systemKernel, type KernelConfig } from "./config";
 import { ensureHarmony } from "./harmony";
 import { agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, listAgentInstances, listAgents, updateAgent } from "./instances";
 import { inviteToProject } from "./projects";
-import { createTeam, addTeamMember } from "./teams";
+import { addTeamMember, createTeam } from "./teams";
 import { projectMadeBy } from "./testing/fixtures";
 import { openInstanceSession, startInstanceSession } from "./turns";
 import { tempRoot } from "./testing/root";
@@ -93,5 +93,18 @@ describe("정의와 고용한 에이전트의 주인", () =>
 
         expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: theirs?.id ?? "" }, owner)).toBeUndefined();
         expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: mine?.id ?? "" }, owner)).toMatchObject({ id: team?.id });
+    });
+
+    it("두 사람: 동료는 내 프로젝트에서 하모니로도 세션을 열지 못한다", async () =>
+    {
+        await ensureTenant(owner);
+
+        const harmony = await ensureHarmony({ ...owner, principal: { kind: "system", via: "script" } }, new Date());
+        const myProject = await projectMadeBy(owner.principal.kind === "person" ? owner.principal.userId : "", { name: "내 공개 프로젝트", teamIds: [], coordinator: harmony?.id ?? "" }, owner);
+
+        // 첫 턴은 실행 주체(만든 사람)의 앱과 연결로 돈다. 보기만 하는 동료가 그 턴을 띄우지 못한다
+        expect(await startInstanceSession(harmony?.id ?? "", { text: "만든 사람의 연결로 일해 줘" }, colleague, { projectId: myProject })).toBeUndefined();
+        expect(await openInstanceSession(harmony?.id ?? "", colleague, { projectId: myProject })).toBeUndefined();
+        expect(await openInstanceSession(harmony?.id ?? "", owner, { projectId: myProject })).toMatchObject({ id: expect.any(String) });
     });
 });
