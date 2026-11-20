@@ -138,7 +138,7 @@ describe("실물 턴 앞의 작업 폴더", () =>
         expect(existsSync(join(first.cwd, "api.txt"))).toBe(false);
     });
 
-    it("고용한 에이전트 없는 세션은 조직의 기본 환경이 선택한 저장소로 세션의 폴더가 선다", async () =>
+    it("고용한 에이전트 없는 세션은 연 사람의 기본 환경이 선택한 저장소로 세션의 폴더가 선다", async () =>
     {
         const fallback = await defaultEnvironmentOf(config);
 

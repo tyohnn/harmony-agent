@@ -1,7 +1,8 @@
-import { computerDrift, driftedParts, specOf, type Computer, type ComputerDrift, type ComputerHostKind, type Environment, type EnvironmentSpec, type AgentInstance, type SpecPart } from "@os-playground/agents";
+import { computerDrift, driftedParts, ownsEnvironment, specOf, type Computer, type ComputerDrift, type ComputerHostKind, type Environment, type EnvironmentSpec, type AgentInstance, type SpecPart } from "@os-playground/agents";
 
-import { type KernelConfig } from "./config";
-import { environmentOfDeployment } from "./environments";
+import { personOf, type KernelConfig } from "./config";
+import { environmentOfDeployment, NO_ENVIRONMENT } from "./environments";
+import { controlsDeployment } from "./project-control";
 
 /**
  * 고용한 에이전트의 컴퓨터. 고용한 에이전트 하나에 컴퓨터 하나가 오래 서 있고(사람의 결정), 그 규격이 고용한 에이전트가 가리키는 환경이다. 컴퓨터를 세우는 일은 어댑터
@@ -110,6 +111,36 @@ export const startComputer = async (deploymentId: string, config: KernelConfig, 
     });
 };
 
+/**
+ * 「새 설정으로 재시작」(`POST /api/deployments/[id]/computer`). 지금 환경의 설정으로 다시 띄운다. 없는 고용한 에이전트면 `missing`, 보관한 고용한 에이전트면 `archived` 다.
+ *
+ * ⚠ **그 고용한 에이전트에 적힌 환경의 주인만 다시 띄운다**(보안 리뷰 2026-11-19). 다시 띄우면 그 환경의 지금 설정이 컴퓨터에 실리므로 주인이 정할 일이다. 다른 사람이면
+ *    `view-only` 다. 환경이 적히지 않은 고용한 에이전트는 기본 설정이라 막지 않는다. 다른 사람이 만든 프로젝트를 맡은 고용한 에이전트도 `view-only` 다(`controlsDeployment`).
+ */
+export const restartComputer = async (deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<Computer | "missing" | "archived" | "view-only"> =>
+{
+    const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
+
+    if (deployment === undefined)
+    {
+        return "missing";
+    }
+
+    if (deployment.status === "archived")
+    {
+        return "archived";
+    }
+
+    const environment = await environmentOfDeployment(deployment, config);
+
+    if (!await controlsDeployment(deploymentId, config) || (environment.id !== NO_ENVIRONMENT && !ownsEnvironment(personOf(config), environment)))
+    {
+        return "view-only";
+    }
+
+    return (await startComputer(deploymentId, config, { fresh: true, now })) ?? "missing";
+};
+
 /** 고용한 에이전트의 컴퓨터를 멈춘다. 파일과 뜬 설정은 남는다. 컴퓨터가 없으면 `undefined` 다 */
 export const stopComputer = async (deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<Computer | undefined> =>
 {
@@ -125,16 +156,32 @@ export const stopComputer = async (deploymentId: string, config: KernelConfig, n
     return config.store.saveComputer(config.tenantId, { ...existing, status: "stopped", updatedAt: now.toISOString() });
 };
 
-/** 고용한 에이전트 화면이 보이는 컴퓨터: 고용한 에이전트가 지금 가리키는 환경, 컴퓨터가 뜬 설정, 그 둘이 맞는지와 바뀐 자리 */
-export interface ComputerView
-{
-    readonly environment: Environment;
-    readonly computer?: Computer;
-    /** 컴퓨터가 없으면 `none` 이다 */
-    readonly drift: ComputerDrift | "none";
-    readonly changed: ReadonlyArray<SpecPart>;
-}
+/** 화면에 싣는 컴퓨터. 뜬 설정(`spec`)은 그 설정을 띄운 환경이 보는 사람의 것일 때만 싣는다 */
+export type ComputerSeen = Omit<Computer, "spec"> & { readonly spec?: EnvironmentSpec };
 
+/**
+ * 고용한 에이전트 화면이 보이는 컴퓨터(`full`): 고용한 에이전트가 지금 가리키는 환경, 컴퓨터가 뜬 설정, 그 둘이 맞는지와 바뀐 자리. 환경의 주인에게만 준다.
+ * 다른 사람의 환경이면(`others`) 환경의 이름과 옛 설정인지만 준다(보안 리뷰 2026-11-19).
+ */
+export type ComputerView =
+    | {
+        readonly kind: "full";
+        readonly environment: Environment;
+        readonly computer?: ComputerSeen;
+        /** 컴퓨터가 없으면 `none` 이다 */
+        readonly drift: ComputerDrift | "none";
+        readonly changed: ReadonlyArray<SpecPart>;
+    }
+    | { readonly kind: "others"; readonly environment: { readonly name: string }; readonly drift: ComputerDrift | "none" };
+
+/**
+ * 고용한 에이전트의 컴퓨터를 화면에 보인다. 없는 고용한 에이전트면 `undefined` 다.
+ *
+ * ⚠ **환경은 사람의 것이라 설정 · 컴퓨터 · 메타데이터 · 비밀의 이름은 주인에게만 싣는다.** 고용한 에이전트를 볼 수 있는 다른 사람은 이름과 옛 설정인지만 받는다.
+ *    환경이 적히지 않은 고용한 에이전트의 기본 설정(`NO_ENVIRONMENT`)은 주인도 비밀도 없어 모두에게 그대로 보인다.
+ * ⚠ **컴퓨터가 뜬 설정은 그 설정을 띄운 환경의 사본이다.** 남의 환경으로 뜬 컴퓨터를 내 환경으로 옮겨도 뜬 설정과 바뀐 자리는 싣지 않는다(보안 리뷰 2026-11-19).
+ *    옮겨 갔다는 것(`moved`)과 뜬 때 · 상태만 준다.
+ */
 export const computerView = async (deploymentId: string, config: KernelConfig): Promise<ComputerView | undefined> =>
 {
     const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
@@ -145,11 +192,37 @@ export const computerView = async (deploymentId: string, config: KernelConfig): 
     }
 
     const [environment, computer] = await Promise.all([environmentOfDeployment(deployment, config), config.store.getComputer(config.tenantId, deploymentId)]);
+    const drift = computer === undefined ? "none" : computerDrift(computer, environment);
+
+    if (environment.id !== NO_ENVIRONMENT && !ownsEnvironment(personOf(config), environment))
+    {
+        return { kind: "others", environment: { name: environment.name }, drift };
+    }
 
     if (computer === undefined)
     {
-        return { environment, drift: "none", changed: [] };
+        return { kind: "full", environment, drift, changed: [] };
     }
 
-    return { environment, computer, drift: computerDrift(computer, environment), changed: driftedParts(computer.spec, specOf(environment)) };
+    if (!await bootedFromMine(computer, environment, config))
+    {
+        const { spec: _hidden, ...rest } = computer;
+
+        return { kind: "full", environment, computer: rest, drift, changed: [] };
+    }
+
+    return { kind: "full", environment, computer, drift, changed: driftedParts(computer.spec, specOf(environment)) };
+};
+
+/** 컴퓨터가 뜬 설정을 보는 사람에게 보여도 되는가. 기본 설정 · 지금 환경(주인을 이미 쟀다) · 보는 사람의 환경으로 뜬 것만이다. 지운 환경은 주인을 몰라 감춘다 */
+const bootedFromMine = async (computer: Computer, environment: Environment, config: KernelConfig): Promise<boolean> =>
+{
+    if (computer.environmentId === "" || computer.environmentId === NO_ENVIRONMENT || computer.environmentId === environment.id)
+    {
+        return true;
+    }
+
+    const booted = await config.store.getEnvironment(config.tenantId, computer.environmentId);
+
+    return booted !== undefined && ownsEnvironment(personOf(config), booted);
 };

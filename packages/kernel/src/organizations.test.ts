@@ -53,7 +53,7 @@ describe("조직 만들기", () =>
 
         expect(created).toMatchObject({ kind: "created", tenant: { name: "새 조직" } });
         expect(await env.store.listMembers(tenantId)).toEqual([{ tenantId, userId: OWNER.userId, role: "owner", name: OWNER.name }]);
-        expect(await env.store.defaultEnvironment(tenantId)).toBeDefined();
+        expect(await env.store.defaultEnvironment(tenantId, OWNER.userId)).toBeDefined();
         expect(await env.store.listMemberships(OWNER.userId)).toEqual([{ tenantId, tenantName: "새 조직", userId: OWNER.userId, role: "owner", name: OWNER.name }]);
     });
 
@@ -66,14 +66,16 @@ describe("조직 만들기", () =>
         expect(await env.store.listTenants()).toEqual([]);
     });
 
-    it("시드도 같은 함수로 조직을 세워, 시드의 조직마다 기본 환경이 서 있다", async () =>
+    it("시드도 같은 함수로 조직을 세워, 시드의 조직마다 소유자의 기본 환경이 서 있다", async () =>
     {
         const env = fresh();
 
         await prepareAuth(env, LOCAL);
 
-        expect(await env.store.defaultEnvironment(LOCAL_TENANT.id)).toBeDefined();
-        expect(await env.store.defaultEnvironment(NEIGHBOR_TENANT.id)).toBeDefined();
+        const ownerOf = async (tenantId: string): Promise<string> => (await env.store.listMembers(tenantId)).find((member) => member.role === "owner")?.userId ?? "";
+
+        expect(await env.store.defaultEnvironment(LOCAL_TENANT.id, await ownerOf(LOCAL_TENANT.id))).toBeDefined();
+        expect(await env.store.defaultEnvironment(NEIGHBOR_TENANT.id, await ownerOf(NEIGHBOR_TENANT.id))).toBeDefined();
     });
 });
 

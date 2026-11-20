@@ -111,11 +111,11 @@ export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadat
     readonly metadata: Metadata;
     /** 비밀의 이름 · 호스트 · 헤더만. 값도 봉인한 글도 싣지 않는다 */
     readonly secrets: EnvironmentSecretsView;
-    /** 만든 사람의 번호. 비밀을 바꿀 수 있는지(`canEditSecrets`)에 쓴다. 기본 환경과 이 칸이 생기기 전의 환경은 없다 */
-    readonly createdBy?: string;
+    /** 만든 사람이자 주인(2026-11-19, `environment-owner.ts`). 주인만 보고 바꾼다 */
+    readonly createdBy: string;
     readonly id: string;
     readonly tenantId: string;
-    /** 조직의 기본 환경인지. 고용한 에이전트 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 삭제하지 못한다 */
+    /** 주인의 기본 환경인지. 그 사람의 고용한 에이전트 없는 세션 · 환경을 고르지 않은 고용한 에이전트가 이 환경을 적는다. (조직, 사람)마다 하나이고 보관하거나 삭제하지 못한다 */
     readonly isDefault: boolean;
     readonly createdAt: string;
     readonly updatedAt: string;
@@ -307,7 +307,8 @@ export const environmentIssues = (draft: EnvironmentDraft): ReadonlyArray<Enviro
 export const DEFAULT_ENVIRONMENT_NAME = "기본";
 
 /**
- * 조직을 만들 때 서는 기본 환경. 고용한 에이전트 없는 세션과 환경을 선택하지 않은 고용한 에이전트가 이 환경을 기록한다.
+ * 사람의 기본 환경의 설정(`environment-owner.ts` 의 `newDefaultEnvironment`). 고용한 에이전트 없는 세션과 환경을 선택하지 않은 고용한 에이전트가 그 사람의
+ * 기본 환경을 적고, 실행 주체가 없는 턴(사람이 시작하지 않았고 환경도 적히지 않은 고용한 에이전트)은 이 설정으로 돈다.
  *
  * ⚠ **네트워크는 Unrestricted 다.** Console 의 만들기 양식은 Limited 에 아무것도 허용하지 않은 채로 시작하지만, 지금 컴퓨터(로컬
  *    어댑터)는 네트워크를 막지 않는다. 에이전트는 npm 을 받고 앱의 MCP 서버를 호출하며 웹을 읽는다. 기본 환경이 Limited 를 적으면 기록이
