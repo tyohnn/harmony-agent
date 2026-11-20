@@ -22,6 +22,30 @@ const session = (id: string, patch: Partial<SessionRecord>): SessionRecord =>
 
 describe("주인 없는 정의 · 고용한 에이전트 줄", () =>
 {
+    it("파일 DB 를 열 때 프로젝트를 만든 사람이 아닌 사람이 고용한 에이전트의 초대 줄과 그 트리거를 걷고, 만든 사람이 고용한 에이전트와 하모니는 남긴다", () =>
+    {
+        const cleaned = withOwnedAgents({
+            agents: { mine: agent("mine", "u1"), theirs: agent("theirs", "u2") },
+            versions: { mine: [], theirs: [] },
+            agentInstances: { m: instance("m", "mine", "u1"), t: instance("t", "theirs", "u2"), h: instance("h", "harmony") },
+            sessions: {},
+            projects: { p: project("p", "h") },
+            teams: {},
+            invitees: { p: [{ type: "instance", instanceId: "m", invitedAt: at }, { type: "instance", instanceId: "t", invitedAt: at }, { type: "instance", instanceId: "h", invitedAt: at }] },
+            projectTriggers: {
+                tm: { id: "tm", tenantId: "t1", projectId: "p", instanceId: "m", kind: "webhook", message: "m", enabled: true, fromTemplate: false, createdAt: at, updatedAt: at },
+                tt: { id: "tt", tenantId: "t1", projectId: "p", instanceId: "t", kind: "webhook", message: "t", enabled: true, fromTemplate: false, createdAt: at, updatedAt: at },
+            },
+            triggerSecrets: { tt: { tenantId: "t1", secret: "whsec_t" } },
+        });
+
+        expect(cleaned.invitees["p"]?.map((row) => (row.type === "instance" ? row.instanceId : row.userId))).toEqual(["m", "h"]);
+        expect(Object.keys(cleaned.projectTriggers)).toEqual(["tm"]);
+        expect(cleaned.triggerSecrets).toEqual({});
+        expect(Object.keys(cleaned.agentInstances).sort()).toEqual(["h", "m", "t"]);
+        expect(withOwnedAgents(cleaned)).toEqual(cleaned);
+    });
+
     it("파일 DB 를 열 때 주인 없는 정의 · 고용한 에이전트와 그것을 가리키는 세션 · 팀원 · 프로젝트의 초대 · 트리거를 걷고, 코디네이터는 하모니로 옮기며 하모니는 남긴다. 두 번 해도 같다", () =>
     {
         const cleaned = withOwnedAgents({

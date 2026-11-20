@@ -53,7 +53,7 @@ const hired = async (store: Store, tenantId: string, config: AgentConfig, owner?
 
 describe.skipIf(url === undefined)("Postgres 의 마이그레이션 20261120000000", () =>
 {
-    it("마이그레이션: 주인 없는 정의 · 고용한 에이전트와 그것을 가리키는 프로젝트의 줄 · 트리거는 지워지고 하모니는 남는다", async () =>
+    it("마이그레이션: 주인 없는 정의 · 고용한 에이전트와 그것을 가리키는 프로젝트의 줄 · 트리거는 지워지고 하모니는 남는다. 프로젝트를 만든 사람이 아닌 사람이 고용한 에이전트의 초대 줄과 그 트리거도 걷힌다", async () =>
     {
         const client = new pg.Client({ connectionString: url });
 
@@ -73,6 +73,8 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611200000
         const orphan = await hired(store, tenant, blankConfig("옛 비서"));
         const leader = await hired(store, tenant, blankConfig("옛 팀장"));
         const owned = await hired(store, tenant, blankConfig("내 비서"), maker);
+        const other = (await store.ensureMember(tenant, { userId: id(), role: "member", name: "동료" })).userId;
+        const borrowed = await hired(store, tenant, blankConfig("동료의 비서"), other);
         const team = await store.createTeam(tenant, { id: id(), name: "옛 팀", createdAt: at });
 
         await store.addTeamMember(tenant, team.id, { type: "instance", instanceId: orphan.instanceId }, at);
@@ -84,7 +86,13 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611200000
         const projectId = project?.id ?? "";
 
         await store.inviteToProject(tenant, projectId, { type: "instance", instanceId: orphan.instanceId }, at);
-        await store.addProjectTriggers(tenant, [{ id: id(), projectId, instanceId: orphan.instanceId, kind: "webhook", message: "웹훅이 왔어요", enabled: true, fromTemplate: false, createdAt: at }]);
+        await store.inviteToProject(tenant, projectId, { type: "instance", instanceId: owned.instanceId }, at);
+        await store.inviteToProject(tenant, projectId, { type: "instance", instanceId: borrowed.instanceId }, at);
+        await store.addProjectTriggers(tenant, [
+            { id: id(), projectId, instanceId: orphan.instanceId, kind: "webhook", message: "웹훅이 왔어요", enabled: true, fromTemplate: false, createdAt: at },
+            { id: id(), projectId, instanceId: borrowed.instanceId, kind: "webhook", message: "동료의 비서를 깨워요", enabled: true, fromTemplate: false, createdAt: at },
+        ]);
+        const keptTrigger = (await store.addProjectTriggers(tenant, [{ id: id(), projectId, instanceId: owned.instanceId, kind: "webhook", message: "내 비서를 깨워요", enabled: true, fromTemplate: false, createdAt: at }]))?.[0]?.id;
 
         const session = id();
 
@@ -95,10 +103,14 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611200000
         await client.query("commit");
         await client.end();
 
-        expect((await store.listAgents(tenant)).map((row) => row.id).sort()).toEqual([harmony.agentId, owned.agentId].sort());
-        expect((await store.listAgentInstances(tenant)).map((row) => row.id).sort()).toEqual([harmony.instanceId, owned.instanceId].sort());
-        expect(await store.getProject(tenant, projectId)).toMatchObject({ coordinator: { type: "instance", instanceId: harmony.instanceId }, invitees: [] });
-        expect(await store.listProjectTriggers(tenant, projectId)).toEqual([]);
+        expect((await store.listAgents(tenant)).map((row) => row.id).sort()).toEqual([harmony.agentId, owned.agentId, borrowed.agentId].sort());
+        expect((await store.listAgentInstances(tenant)).map((row) => row.id).sort()).toEqual([harmony.instanceId, owned.instanceId, borrowed.instanceId].sort());
+
+        const cleaned = await store.getProject(tenant, projectId);
+
+        expect(cleaned?.coordinator).toEqual({ type: "instance", instanceId: harmony.instanceId });
+        expect(cleaned?.invitees.map((row) => (row.type === "instance" ? row.instanceId : row.userId))).toEqual([owned.instanceId]);
+        expect((await store.listProjectTriggers(tenant, projectId)).map((row) => row.id)).toEqual([keptTrigger]);
         expect(await store.getSession(tenant, session)).toBeUndefined();
 
         const kept = await store.getTeam(tenant, team.id);

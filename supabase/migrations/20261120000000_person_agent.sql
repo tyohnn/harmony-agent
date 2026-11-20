@@ -7,7 +7,7 @@
 --   metadata 「os.managed」)에 있어 같은 줄의 검사 제약이 볼 수 없으므로, 「하모니만 비운다」는 커널이 지킨다(사람 없이 정의 · 고용을 세우는 길은
 --   harmony.ts 의 hireHarmony 하나다). 이 파일은 빈 글만 막는다. 사람의 번호는 환경의 created_by 처럼 글로 둔다(외래 키 없음).
 -- ⚠ 주인 없는 줄(하모니가 아닌 정의와 그 정의의 고용한 에이전트, 주인 칸이 이 파일에서 생겨 지금의 그런 줄 모두)은 지운다. 원격에 지킬 데이터가 없다(사람의 결정).
---   그 줄을 가리키던 것도 함께 걷는다:
+--   그 줄을 가리키던 것도 함께 걷는다. 프로젝트를 만든 사람이 아닌 사람이 고용한 에이전트의 프로젝트 초대 줄(과 그 트리거)도 걷는다:
 --   - cascade 로 함께 지워지는 것: agent_version · team_member · project_invitee(→ project_trigger · project_trigger_run) · channel_message(그 에이전트가 쓴 말) ·
 --     thread_closure · app_wake · computer · attachment · drive_space(에이전트 공간과 DM 공간, → 파일 · 버전 · 공유) · memory_capture · session_wake.
 --     plan_item 의 맡은 이는 비고(set null), team 의 팀장은 팀원 줄이 빠지며 빈다(set null).
@@ -59,6 +59,14 @@ delete from os.project where id in (select id from doomed_project);
 delete from os.agent_instance where id in (select id from doomed_instance);
 
 delete from os.agent where id in (select id from doomed_agent);
+
+-- 프로젝트에는 만든 사람이 고용한 에이전트만 더한다. 이 규칙 전에 들어간 남의 고용한 에이전트의 초대 줄을 걷는다(하모니는 주인 칸이 비어 남는다).
+-- 그 줄이 단 프로젝트 트리거와 실행 기록은 project_trigger 의 외래 키(project_invitee 를 가리킨다, on delete cascade)가 함께 걷는다.
+delete from os.project_invitee pi
+using os.project p, os.agent_instance i
+where pi.project_id = p.id and pi.tenant_id = p.tenant_id
+  and i.id = pi.agent_instance_id and i.tenant_id = pi.tenant_id
+  and i.hired_by is not null and i.hired_by <> p.created_by::text;
 
 drop table doomed_agent, doomed_instance, harmony_of, doomed_project;
 -- 걷기 끝
