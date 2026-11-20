@@ -109,7 +109,7 @@ export interface ProjectCard extends Named
     readonly pinned: boolean;
     /** 비공개 프로젝트다(12b). 구성원만 본다 */
     readonly closed: boolean;
-    /** 이름 아래 한 줄. 공개 범위다(참여한 팀은 2026-11-20 에 걷었다) */
+    /** 이름 아래 한 줄. 비공개 프로젝트만 「비공개」이고 공개 프로젝트는 비운다(빈 줄은 그리지 않는다, 참여한 팀은 2026-11-20 에 걷었다) */
     readonly subtitle: string;
     /** 그 프로젝트의 세션 가운데 답을 기다리는 것 · 실행 중인 것(시작하는 중 포함) · 모든 것의 수 */
     readonly waiting: number;
@@ -149,7 +149,7 @@ export const projectCards = (input: {
                 name: project.name,
                 pinned: project.pinned,
                 closed,
-                subtitle: closed ? "비공개" : "공개",
+                subtitle: closed ? "비공개" : "",
                 waiting: own.filter((session) => session.status === "waiting").length,
                 running: own.filter((session) => session.status !== undefined && RUNNING.has(session.status)).length,
                 sessions: own.length,

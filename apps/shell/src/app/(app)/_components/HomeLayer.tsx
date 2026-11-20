@@ -58,7 +58,7 @@ function Card({ card, active }: { readonly card: ProjectCard; readonly active: b
                     <span aria-hidden className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] text-sm font-semibold ${TONES[card.tone] ?? TONES[0]}`}>{card.name.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold tracking-[-0.01em] text-card-foreground">{card.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{card.subtitle}</span>
+                        {card.subtitle === "" ? null : <span className="block truncate text-xs text-muted-foreground">{card.subtitle}</span>}
                     </span>
                     {card.pinned ? <Pin aria-label="고정됨" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
                     {!card.pinned && card.closed ? <Lock aria-label="비공개" className="size-3.5 shrink-0 text-muted-foreground" /> : null}

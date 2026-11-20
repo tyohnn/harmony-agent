@@ -77,13 +77,13 @@ describe("사이드바의 프로젝트 카드", () =>
         expect(byId.get("p-3")).toMatchObject({ waiting: 0, running: 0, sessions: 0 });
     });
 
-    it("부제는 공개 범위이고, 공개 여부가 없는 옛 프로젝트는 공개다", () =>
+    it("부제는 비공개 프로젝트에만 「비공개」이고, 공개 프로젝트와 공개 여부가 없는 옛 프로젝트는 비워 둔다", () =>
     {
         expect(cards.map((card) => [card.id, card.subtitle, card.closed])).toEqual([
-            ["p-3", "공개", false],
-            ["p-1", "공개", false],
+            ["p-3", "", false],
+            ["p-1", "", false],
             ["p-2", "비공개", true],
-            ["p-4", "공개", false],
+            ["p-4", "", false],
         ]);
     });
 
