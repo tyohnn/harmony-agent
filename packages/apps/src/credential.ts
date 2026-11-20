@@ -26,7 +26,7 @@ export type ConnectionReason = ReconnectReason;
 
 /**
  * 자격 증명의 주인. 2026-11-18 부터 연결은 사람마다만이라 새로 적는 줄은 늘 `person:<사람 번호>` 다. DB 에는 그 전에 적은 `org` · `team:<번호>` ·
- * `project:<번호>` · `agent:<배포 번호>` 의 줄이 남아 있을 수 있고, 새 코드는 그 줄을 읽지 않는다(지우는 일은 다음 마이그레이션의 몫이다)
+ * `project:<번호>` · `agent:<고용한 에이전트 번호>` 의 줄이 남아 있을 수 있고, 새 코드는 그 줄을 읽지 않는다(지우는 일은 다음 마이그레이션의 몫이다)
  */
 export type CredentialHolder = string;
 
@@ -58,7 +58,7 @@ export interface AppCredential
     readonly tenantId: string;
     readonly appId: string;
     /**
-     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `agent` 는 2026-11-18 에 걷은 배포의 에이전트 계정(2026-11-06)의 옛 줄이고 새 코드는 읽지 않는다.
+     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `agent` 는 2026-11-18 에 걷은 고용한 에이전트의 에이전트 계정(2026-11-06)의 옛 줄이고 새 코드는 읽지 않는다.
      * 사람이 붙여 넣은 API 키를 봉인하던 `token` 줄은 2026-11-18 에 지웠다(Postgres 는 마이그레이션, 파일 DB 는 열 때 `withoutRetiredKeys`)
      */
     readonly kind?: "oauth" | "agent";

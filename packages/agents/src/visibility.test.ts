@@ -7,8 +7,8 @@ import { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, c
 /**
  * 조직 안에서 보기(12 · 12b). 채널은 공개와 비공개이고, DM 은 연 사람 것이며, 채널의 스레드는 채널 것이다.
  *
- * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 마케팅 팀(공개)에는 민지와 배포 카피가, 기밀 팀(비공개)에는 민지만 있다. 캠페인 프로젝트
- * (공개)는 서준이 만들었고 마케팅 팀이 참여하며 카피가 코디네이터다. 인수 프로젝트(비공개)는 주환이 만들었고 배포 법무봇만 있는 법무 팀이 참여하며
+ * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 마케팅 팀(공개)에는 민지와 고용한 에이전트 카피가, 기밀 팀(비공개)에는 민지만 있다. 캠페인 프로젝트
+ * (공개)는 서준이 만들었고 마케팅 팀이 참여하며 카피가 코디네이터다. 인수 프로젝트(비공개)는 주환이 만들었고 고용한 에이전트 법무봇만 있는 법무 팀이 참여하며
  * 사람은 서준만 초대했다.
  */
 const at = "2026-11-05T00:00:00.000Z";
@@ -119,7 +119,7 @@ describe("에이전트를 멘션하기와 들어오기(12b)", () =>
         expect(canCallAgents(owner, campaign, roster)).toBe(false);
     });
 
-    it("공개 채널에서 구성원이 아닌 사람은 한 번에 들어올 수 있고, 이미 구성원이거나 비공개 채널이면 들어오는 길이 없다", () =>
+    it("공개 팀 채널에서 구성원이 아닌 사람은 한 번에 들어올 수 있고, 이미 구성원이거나 비공개 채널이면 들어오는 길이 없다", () =>
     {
         expect(canJoinChannel(seojun, marketing, roster)).toBe(true);
         expect(canJoinChannel(minji, marketing, roster)).toBe(false);
@@ -127,11 +127,18 @@ describe("에이전트를 멘션하기와 들어오기(12b)", () =>
         expect(canJoinChannel(owner, secret, roster)).toBe(false);
         expect(canJoinChannel(system, marketing, roster)).toBe(false);
     });
+
+    it("프로젝트 채널은 공개여도 들어오는 길이 없다 — 프로젝트는 만든 사람 하나의 것이고 다른 조직원은 들어오지 않고 보기만 한다(2026-11-19)", () =>
+    {
+        expect(canSeeChannel(owner, campaign, roster)).toBe(true);
+        expect(canJoinChannel(owner, campaign, roster)).toBe(false);
+        expect(canJoinChannel(minji, campaign, roster)).toBe(false);
+    });
 });
 
 describe("세션을 보기(12b)", () =>
 {
-    it("남의 DM 은 목록에서 빠지고 상세는 404 다. DM 과 배포 없는 최근 세션은 연 사람 것이다", () =>
+    it("남의 DM 은 목록에서 빠지고 상세는 404 다. DM 과 고용한 에이전트 없는 최근 세션은 연 사람 것이다", () =>
     {
         expect(canSeeSession(seojun, { openedBy: ID.minji }, roster)).toBe(false);
         expect(canSeeSession(minji, { openedBy: ID.minji }, roster)).toBe(true);

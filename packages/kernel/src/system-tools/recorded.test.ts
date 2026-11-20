@@ -13,7 +13,7 @@ import { sdkToolName } from "./registry";
 import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 
 /**
- * 실물 녹화 `20261105-042952`: 마케팅팀의 카피 배포가 연 세션에 「가을 캠페인 프로젝트의 드라이브 공간에 brief.md 를 만들어 캠페인
+ * 실물 녹화 `20261105-042952`: 마케팅팀의 카피 고용한 에이전트가 연 세션에 「가을 캠페인 프로젝트의 드라이브 공간에 brief.md 를 만들어 캠페인
  * 브리프를 세 줄로 써 줘.」를 Haiku 5.5 · 낮음 · 승인 요청으로 한 번 돌려 떴다($0.0026). 팀원 에이전트라 팀 공간과 공용 공간은
  * 읽기만 하고 프로젝트 공간에 쓴다.
  *
@@ -51,7 +51,7 @@ const returned = (toolUseId: string): unknown =>
     return found?.kind === "tool.returned" ? JSON.parse(found.output) : undefined;
 };
 
-describe("실물 녹화 · 배포의 세션이 드라이브에 브리프를 쓴다", () =>
+describe("실물 녹화 · 고용한 에이전트의 세션이 드라이브에 브리프를 쓴다", () =>
 {
     it("os 서버가 프로세스 안 서버(sdk)로 붙어 연결되고, 모델의 도구 목록에 드라이브 도구 넷이 선다", () =>
     {

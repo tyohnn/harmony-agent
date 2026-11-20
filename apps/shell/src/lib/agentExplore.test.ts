@@ -23,7 +23,7 @@ describe("에이전트 탐색", () =>
         expect(exploreItems(agents, templates).map((item) => item.name)).toEqual(["새 에이전트", "카피", "하모니", "코드 리뷰어", "테스트 작성자", "문서 정리", "인시던트 정리", "리서처"]);
     });
 
-    it("추천은 배포가 많은 조직의 에이전트부터 넷이고, 배포가 없는 에이전트는 건너뛰고 템플릿으로 채운다", () =>
+    it("추천은 고용한 에이전트가 많은 조직의 에이전트부터 넷이고, 고용한 에이전트가 없는 에이전트는 건너뛰고 템플릿으로 채운다", () =>
     {
         expect(featuredItems(exploreItems(agents, templates)).map((item) => item.name)).toEqual(["카피", "하모니", "코드 리뷰어", "테스트 작성자"]);
     });

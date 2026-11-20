@@ -31,7 +31,7 @@ export const outcomeLabel = (status: number, detail?: Readonly<Record<string, st
     detail?.outcome === "error" && status < 400 ? OUTCOMES.failed : OUTCOMES[callOutcome(status)];
 
 /**
- * 알림 줄 아래에 서는 보낸 이. 앱은 앱의 이름, 에이전트는 그 배포의 이름이다(삭제한 배포면 「에이전트」).
+ * 알림 줄 아래에 서는 보낸 이. 앱은 앱의 이름, 에이전트는 그 고용한 에이전트의 이름이다(삭제한 고용한 에이전트면 「에이전트」).
  * 채널의 멘션은 제목이 이미 호출한 사람을 말하므로 비운다(화면 글 리뷰 2026-11-09)
  */
 export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<string, string>>): string | undefined =>

@@ -12,7 +12,7 @@ import { hireInLedger, ledTeamInLedger, projectInLedger } from "./testing/fixtur
 import { setDeploymentStatus } from "./wake";
 
 /**
- * 코디네이터를 맡은 배포는 보관하지 못한다(2026-11-06, 사람의 결정). 판정은 도메인의 `archiveVerdict` 이고, 커널은 그 배포가 맡은 채널을
+ * 코디네이터를 맡은 고용한 에이전트는 보관하지 못한다(2026-11-06, 사람의 결정). 판정은 도메인의 `archiveVerdict` 이고, 커널은 그 고용한 에이전트가 맡은 채널을
  * 이름과 함께 돌려준다. 코디네이터를 다른 에이전트로 바꾸면 보관할 수 있다.
  */
 let root = "";
@@ -46,9 +46,9 @@ afterAll(() =>
     }
 });
 
-describe("코디네이터인 배포의 보관", () =>
+describe("코디네이터인 고용한 에이전트의 보관", () =>
 {
-    it("팀 코디네이터인 배포는 보관하지 않고 맡은 팀을 이름과 함께 돌려준다. 그 팀으로 연 프로젝트는 하모니가 맡으므로(2026-11-17) 맡은 채널에 들지 않는다", async () =>
+    it("팀 코디네이터인 고용한 에이전트는 보관하지 않고 맡은 팀을 이름과 함께 돌려준다. 그 팀으로 연 프로젝트는 하모니가 맡으므로(2026-11-17) 맡은 채널에 들지 않는다", async () =>
     {
         const project = await projectInLedger("가을 캠페인", config);
         const lead = (await config.store.listTeams(config.tenantId)).find((team) => team.id === project.originTeamId)?.leadInstanceId ?? "";
@@ -58,7 +58,7 @@ describe("코디네이터인 배포의 보관", () =>
             channels: [{ scope: { kind: "team", teamId: project.originTeamId }, name: "가을 캠페인 팀" }],
             hidden: 0,
         });
-        expect((await config.store.getInstance(config.tenantId, lead))?.status).toBe("active");
+        expect((await config.store.getAgentInstance(config.tenantId, lead))?.status).toBe("active");
     });
 
     it("팀 코디네이터를 다른 에이전트로 바꾸면 보관할 수 있고, 일시 중지는 코디네이터여도 막지 않는다", async () =>

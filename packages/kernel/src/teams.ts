@@ -7,7 +7,7 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { isManagedDeployment } from "./managed";
 
 /**
- * 팀(10단계). 팀은 조직의 사람과 고용한 에이전트(배포)가 함께 있는 상설 단위이고, 팀장 에이전트 하나와 팀 공간 하나를 둔다
+ * 팀(10단계). 팀은 조직의 사람과 고용한 에이전트가 함께 있는 상설 단위이고, 팀장 에이전트 하나와 팀 공간 하나를 둔다
  * (`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 4번).
  *
  * ⚠ **팀을 만들면 팀 공간이 함께 선다.** 팀 공간에는 그 팀이 일하는 지침과 프레임을 두고, 팀원만 읽는다(`@os-playground/agents` 의 `canRead`).
@@ -92,7 +92,7 @@ export const addTeamMember = async (teamId: string, member: Actor, config: Kerne
         ? "managed"
         : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
-/** 「전체」 팀의 배포 팀원이 운영이 관리하는 배포(하모니)인가. 다른 팀에서는 판정이 쓰지 않으므로 DB 를 읽지 않는다 */
+/** 「전체」 팀의 에이전트 팀원이 하모니의 내부 줄(agent_instance)인가. 다른 팀에서는 판정이 쓰지 않으므로 DB 를 읽지 않는다 */
 const managedInEveryone = async (team: Team, member: Actor, config: KernelConfig): Promise<boolean> =>
     isEveryoneTeam(team) && member.type === "instance" && await isManagedDeployment(member.instanceId, config);
 
@@ -138,7 +138,7 @@ export const memberRemovals = async (team: Team, config: KernelConfig): Promise<
 /**
  * 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다.
  *
- * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 다른 배포로 바꾸거나 비우면 `managed` 다.
+ * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 다른 고용한 에이전트로 바꾸거나 비우면 `managed` 다.
  */
 export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig): Promise<Team | "managed" | undefined> =>
     await isEveryone(teamId, config) && (instanceId === null || !await isManagedDeployment(instanceId, config))

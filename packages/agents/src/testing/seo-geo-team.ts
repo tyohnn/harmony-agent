@@ -20,7 +20,7 @@ const agent = (name: string, description: string, system: string, web = false): 
         ...blank,
         description,
         system,
-        tools: web ? [{ type: AGENT_TOOLSET, default_config: { enabled: true, permission_policy: { type: "auto" } } }] : blank.tools,
+        tools: web ? [{ type: AGENT_TOOLSET, default_config: { enabled: true } }] : blank.tools,
     };
 };
 

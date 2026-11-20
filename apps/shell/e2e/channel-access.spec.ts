@@ -15,9 +15,7 @@ import { approveIn, README } from "./helpers";
  */
 const BLANK = {
     model: { id: "claude-opus-5-5" },
-    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
-    mcp_servers: [],
-    skills: [],
+    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }],
     hooks: [],
 };
 
@@ -46,8 +44,8 @@ test.describe("조직 안의 채널 접근", () =>
         const open = await json<{ id: string }>(request.post("/api/teams", { data: { name: `공개 ${stamp}` } }));
         const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name: `리서처 ${stamp}`, ...BLANK } }));
         const deployment = await json<{ id: string }>(request.post(`/api/agents/${agent.id}/instances`, { data: { name: `리서처 ${stamp}` } }));
-        // ⚠ DM 은 걷었다(2026-11-17). 나만 보는 대화는 내가 연 프로젝트 안의 세션이다
-        const mine = await json<{ id: string }>(request.post("/api/projects", { data: { name: `내 프로젝트 ${stamp}` } }));
+        // ⚠ DM 은 걷었다(2026-11-17). 나만 보는 대화는 내가 연 비공개 프로젝트 안의 세션이다(공개 프로젝트는 다른 조직원이 보기만 한다)
+        const mine = await json<{ id: string }>(request.post("/api/projects", { data: { name: `내 프로젝트 ${stamp}`, visibility: "private" } }));
 
         expect((await request.post(`/api/projects/${mine.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
 

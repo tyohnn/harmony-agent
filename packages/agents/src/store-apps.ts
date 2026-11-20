@@ -1,20 +1,10 @@
-import type { AppCall, AppCredential, AppGrant, AppInstallation, AppSubscription, AppWake, AppWakeStatus, AuditedApi, CredentialHolder, NewAppCall, NewAppCredential, NewAppGrant, NewAppInstallation, NewAppSubscription, NewAppWake } from "@os-playground/apps";
+import type { AppCall, AppCredential, AppGrant, AppInstallation, AppWake, AppWakeStatus, AuditedApi, CredentialHolder, NewAppCall, NewAppCredential, NewAppGrant, NewAppInstallation, NewAppWake } from "@os-playground/apps";
 
 /**
- * Store 포트 가운데 설치한 앱 쪽의 줄: 구독(8b) · 동의와 한 일(9단계) · 재실행 · 자격 증명 금고(7b-2) · 설치. `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 설치한 앱 쪽의 줄: 동의와 한 일(9단계) · 재실행 · 자격 증명 금고(7b-2) · 설치. `Store` 가 이 포트를 함께 든다.
  */
 export interface AppLedgerStore
 {
-    /**
-     * 앱이 배포를 실행하는 구독을 세운다(8b). 같은 앱 · 같은 배포의 구독이 있으면 번호와 만든 때는 두고 이벤트 이름 · 비밀 · 상태를
-     * 바꾼다. 그 테넌트에 없는 배포면 `undefined` 다
-     */
-    saveAppSubscription(tenantId: string, subscription: NewAppSubscription): Promise<AppSubscription | undefined>;
-    getAppSubscription(tenantId: string, id: string): Promise<AppSubscription | undefined>;
-    /** 구독의 목록. 앱이나 배포로 좁히고, 만든 차례다 */
-    listAppSubscriptions(tenantId: string, filter?: { readonly appId?: string; readonly deploymentId?: string }): Promise<ReadonlyArray<AppSubscription>>;
-    deleteAppSubscription(tenantId: string, id: string): Promise<boolean>;
-
     /**
      * 앱의 동의를 적는다(9단계). 동의는 (조직, 사람, 앱)마다 하나다(2026-11-18). 같은 기록이 있으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다.
      * 그 조직의 사람이 아니면 DB 가 받지 않는다
@@ -30,13 +20,13 @@ export interface AppLedgerStore
     /** 앱이 한 일. 앱 · 세션 · API 로 좁히고, 최근 것이 앞이다. `limit` 을 주지 않으면 모두다 */
     listAppCalls(tenantId: string, filter?: { readonly appId?: string; readonly sessionId?: string; readonly api?: AuditedApi; readonly limit?: number }): Promise<ReadonlyArray<AppCall>>;
 
-    /** 앱이 청한 재실행을 적는다. 그 테넌트에 없는 배포면 `undefined` 다 */
+    /** 앱이 청한 재실행을 적는다. 그 테넌트에 없는 고용한 에이전트면 `undefined` 다 */
     scheduleAppWake(tenantId: string, wake: NewAppWake): Promise<AppWake | undefined>;
     /** 때가 온(`at <= now`) 기다리는 재실행. 이른 것이 앞이다 */
     dueAppWakes(tenantId: string, now: string): Promise<ReadonlyArray<AppWake>>;
     /** 기다리는 재실행을 끝낸다. 이미 끝났거나 없으면 `undefined` 다. 실행하는 쪽이 둘이어도 하나만 끝낸다 */
-    settleAppWake(tenantId: string, id: string, settled: { readonly status: Exclude<AppWakeStatus, "pending">; readonly runId?: string; readonly now: string }): Promise<AppWake | undefined>;
-    /** 배포나 앱으로 좁히고, 때의 턴이다 */
+    settleAppWake(tenantId: string, id: string, settled: { readonly status: Exclude<AppWakeStatus, "pending">; readonly now: string }): Promise<AppWake | undefined>;
+    /** 고용한 에이전트나 앱으로 좁히고, 때의 턴이다 */
     listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
 
     /**

@@ -8,7 +8,7 @@ import { read, send, type Sent } from "./request";
 /**
  * 팀 · 프로젝트의 함께하는 이 창구를 호출하는 함수들. 받은 JSON 은 Schema 로 읽는다.
  *
- * ⚠ 사람과 배포는 이름을 붙여 온다(`NamedActor`). 판정받는 쪽의 모양(`Actor`)으로 돌려보낼 때는 `actorOf` 로 이름을 뗀다.
+ * ⚠ 사람과 고용한 에이전트는 이름을 붙여 온다(`NamedActor`). 판정받는 쪽의 모양(`Actor`)으로 돌려보낼 때는 `actorOf` 로 이름을 뗀다.
  */
 export const NamedActor = Schema.Union([
     Schema.Struct({ type: Schema.Literal("user"), userId: Schema.String, name: Schema.String }),
@@ -45,7 +45,7 @@ export const TeamDetail = Schema.Struct({
 
 export type TeamDetail = typeof TeamDetail.Type;
 
-/** 프로젝트에 함께하는 이. `members` 는 함께하는 팀의 팀원과 초대한 이 모두이고, `candidates` 는 그 가운데 코디네이터로 선택할 수 있는 배포다 */
+/** 프로젝트에 함께하는 이. `members` 는 함께하는 팀의 팀원과 초대한 이 모두이고, `candidates` 는 그 가운데 코디네이터로 선택할 수 있는 고용한 에이전트다 */
 export const Staffing = Schema.Struct({
     teams: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, origin: Schema.Boolean })),
     coordinator: NamedActor,
@@ -64,6 +64,11 @@ export const listTeams = async (): Promise<ReadonlyArray<TeamRow> | undefined> =
 export const ChannelPurpose = Schema.Struct({ purpose: Schema.String, editable: Schema.Boolean });
 
 export type ChannelPurpose = typeof ChannelPurpose.Type;
+
+/** 프로젝트의 규칙(2026-11-18)과 호출한 사람이 고칠 수 있는지. 프로젝트 설정이 서버에서 읽어 받는다 */
+export const ProjectRules = Schema.Struct({ rules: Schema.Array(Schema.String), editable: Schema.Boolean });
+
+export type ProjectRules = typeof ProjectRules.Type;
 
 export const channelPurpose = (kind: "team" | "project", id: string): Promise<Sent<ChannelPurpose>> => send(ChannelPurpose, paths.channelPurposeApi(kind, id));
 

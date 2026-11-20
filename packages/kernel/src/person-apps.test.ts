@@ -40,7 +40,7 @@ const app = (id: string, name: string) => ({ id, name, server: { url: `${CLOSED}
 
 const header = () => ({ kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-18T00:00:00.000Z", sdkVersion: "0" }) as const;
 
-/** 그 사람이 만든 프로젝트와 그 채널에 선 배포의 세션. 세션은 프로젝트 안에서만 연다(2026-11-17) */
+/** 그 사람이 만든 프로젝트와 그 채널에 선 고용한 에이전트의 세션. 세션은 프로젝트 안에서만 연다(2026-11-17) */
 const projectOf = async (userId: string): Promise<{ readonly projectId: string; readonly sessionId: string }> =>
 {
     const projectId = await projectMadeBy(userId, { name: `프로젝트 ${randomUUID().slice(0, 8)}`, teamIds: [], coordinator: deployment }, me);
@@ -51,16 +51,16 @@ const projectOf = async (userId: string): Promise<{ readonly projectId: string; 
 
 const sessionIn = async (userId: string): Promise<string> => (await projectOf(userId)).sessionId;
 
-/** 사람이 열지 않고 채널 · 프로젝트에도 서지 않은 배포의 세션(일정 · 웹훅으로 실행한 턴) */
+/** 사람이 열지 않고 채널 · 프로젝트에도 서지 않은 고용한 에이전트의 세션(일정 · 웹훅으로 실행한 턴) */
 const unattended = async (): Promise<string> =>
     (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: header(), instanceId: deployment, createdAt: "2026-11-18T00:00:00.000Z" })).id;
 
 /** 그 세션의 턴이 싣는 앱의 번호. `starter` 는 그 턴을 시작한 사람이다 */
-const loadedIn = async (sessionId: string, starter?: string, definitionSkills: ReadonlyArray<{ readonly type: string; readonly skill_id: string }> = []) =>
+const loadedIn = async (sessionId: string, starter?: string, definitionApps?: ReadonlyArray<string>) =>
 {
     const runner = await withSessionRunner(sessionId, system, starter ?? null);
 
-    return { runner, load: await seatLoad(sessionId, { id: deployment, definitionSkills }, await listApps(runner), runner) };
+    return { runner, load: await seatLoad(sessionId, { id: deployment, ...(definitionApps === undefined ? {} : { definitionApps }) }, await listApps(runner), runner) };
 };
 
 const ids = (apps: ReadonlyArray<{ readonly id: string }>): ReadonlyArray<string> => apps.map((each) => each.id);
@@ -102,7 +102,7 @@ describe("턴은 실행 주체의 앱으로 돈다", () =>
 
     it("에이전트 정의가 적은 앱이라도 실행 주체가 추가하지 않았으면 싣지 않고 「추가하지 않은 앱」으로 알린다", async () =>
     {
-        const { load } = await loadedIn(await sessionIn(LOCAL_USER.id), undefined, [{ type: "custom", skill_id: "board:triage" }, { type: "custom", skill_id: "notes:daily" }, { type: "anthropic", skill_id: "pdf" }]);
+        const { load } = await loadedIn(await sessionIn(LOCAL_USER.id), undefined, ["board", "notes"]);
 
         expect(ids(load.apps)).toEqual(["notes"]);
         expect(ids(load.skillApps)).toEqual(["notes"]);

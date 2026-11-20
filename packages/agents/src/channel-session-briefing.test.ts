@@ -11,9 +11,9 @@ import type { PlacedMemory } from "./memory-folder";
  *
  * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 리서처.
  */
-/** 팀 → 코디네이터 자신 자리의 메모리 */
+/** 프로젝트 → 코디네이터 자신 자리의 메모리 */
 const memoryOf = (index: string, own: string = "- 보고는 짧게"): ReadonlyArray<PlacedMemory> => [
-    { place: { kind: "team", root: "/memories/team/마케팅", space: { kind: "team", teamId: "t1" } }, index, files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 이유" }] },
+    { place: { kind: "project", root: "/memories/project", space: { kind: "project", projectId: "p1" } }, index, files: [{ path: "memory/decisions.md", name: "결정", description: "정한 것과 이유" }] },
     { place: { kind: "agent", root: "/memories/agent", space: { kind: "agent", instanceId: "팀장" } }, index: own, files: [] },
 ];
 const notes = [
@@ -27,17 +27,17 @@ const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput 
     agent: "팀장",
     memory: memoryOf("## 진행 중\n- 카피 초안"),
     notes: [],
-    tools: ["mcp__os__channel_read", "mcp__os__drive_read", "mcp__os__thread_open", "mcp__os__thread_send", "mcp__os__memory_view", "mcp__os__memory_str_replace"],
+    tools: ["mcp__os__project_read", "mcp__os__drive_read", "mcp__os__thread_open", "mcp__os__thread_send", "mcp__os__memory_view", "mcp__os__memory_str_replace"],
     ...extra,
 });
 
 describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
 {
-    it("첫 턴은 이 세션이 무엇인지와 채널(목적 포함) · 메모리(채널 → 코디네이터 자신) · 받은 말 · 할 일 · 더 꺼내 볼 도구를 차례대로 싣는다", () =>
+    it("첫 턴은 이 세션이 무엇인지와 채널(목적 포함) · 메모리(채널 → 코디네이터 자신) · 받은 말 · 더 꺼내 볼 도구를 차례대로 싣는다", () =>
     {
         const briefing = composeChannelBriefing(input({ refresh: "first", from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } }));
         const text = briefing.text;
-        const order = ["<channel-briefing>", "채널마다 하나이고", "## 채널", "- 목적: 가을 캠페인", "## 메모리", "- 카피 초안", "/memories/team/마케팅/decisions.md · 결정: 정한 것과 이유", "- 보고는 짧게", "## 받은 말", "## 할 일", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
+        const order = ["<channel-briefing>", "채널마다 하나이고", "## 채널", "- 목적: 가을 캠페인", "## 메모리", "- 카피 초안", "/memories/project/decisions.md · 결정: 정한 것과 이유", "- 보고는 짧게", "## 받은 말", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
 
         expect(briefing.mode).toBe("channel");
         expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
@@ -50,16 +50,16 @@ describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
         const text = composeChannelBriefing(input({ refresh: "compacted", notes })).text;
 
         expect(text).toContain("이 세션의 앞부분이 압축됐다");
-        expect(text).toContain("MEMORY.md(/memories/team/마케팅/MEMORY.md):\n## 진행 중");
+        expect(text).toContain("MEMORY.md(/memories/project/MEMORY.md):\n## 진행 중");
     });
 
     it("메모리는 자리를 합쳐 몫 안에서 싣고, 넘으면 자른 것을 적는다", () =>
     {
         const crowded = composeChannelBriefing(input({ refresh: "first", memory: memoryOf("요".repeat(2_000), "나".repeat(2_000)) }));
-        const section = crowded.text.slice(crowded.text.indexOf("## 메모리"), crowded.text.indexOf("## 할 일"));
+        const section = crowded.text.slice(crowded.text.indexOf("## 메모리"), crowded.text.indexOf("## 더 꺼내 보기"));
 
         expect(roughTokens(section)).toBeLessThanOrEqual(MEMORY_SHARE);
-        expect(crowded.cut).toEqual(expect.arrayContaining(["/memories/team/마케팅/MEMORY.md 의 뒷부분", "/memories/agent/MEMORY.md 의 뒷부분"]));
+        expect(crowded.cut).toEqual(expect.arrayContaining(["/memories/project/MEMORY.md 의 뒷부분", "/memories/agent/MEMORY.md 의 뒷부분"]));
         expect(roughTokens(crowded.text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
     });
 
@@ -138,7 +138,7 @@ describe("이 채널 공간에 공유받은 파일", () =>
     it("채널의 상태를 다시 싣는 턴에는 메모리 뒤에 공유받은 파일을 주인 공간과 권한과 함께 싣고, 다음 턴에는 싣지 않는다", () =>
     {
         const text = composeChannelBriefing(input({ refresh: "first", sharedFiles: shared })).text;
-        const order = ["## 메모리", "## 이 채널 공간에 공유받은 파일", "- 시안/D.md · 주인 디자인(space=team:design) · 고치기", "## 할 일"].map((mark) => text.indexOf(mark));
+        const order = ["## 메모리", "## 이 채널 공간에 공유받은 파일", "- 시안/D.md · 주인 디자인(space=team:design) · 고치기", "## 더 꺼내 보기"].map((mark) => text.indexOf(mark));
 
         expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
         expect(composeChannelBriefing(input({ refresh: "compacted", sharedFiles: shared })).text).toContain("- 시안/D.md");
@@ -158,11 +158,11 @@ describe("이 채널 공간에 공유받은 파일", () =>
 
 describe("채널의 메모리를 고치는 때", () =>
 {
-    it("턴마다 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었을 때 메모리 도구로 그 채널의 MEMORY.md 를 고치라고 한 줄 싣는다", () =>
+    it("브리핑은 MEMORY.md 를 고치라는 줄을 턴마다 되풀이하지 않는다. 그 한 줄은 코디네이터의 시스템 프롬프트에 있다(memoryGuide)", () =>
     {
         const texts = [input({ refresh: "first" }), input({ notes }), input({ from: { kind: "person", name: "민지" } })].map((each) => composeChannelBriefing(each).text);
 
-        expect(texts.every((text) => text.includes("- 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었으면 이 채널의 핵심 메모리(/memories/team/마케팅/MEMORY.md)를 mcp__os__memory_str_replace 나 mcp__os__memory_create 로 고친다."))).toBe(true);
-        expect(composeChannelBriefing(input({ channel: { ...input().channel, key: "project:p1", kind: "project" } })).text).toContain("(/memories/project/MEMORY.md)");
+        expect(texts.some((text) => text.includes("MEMORY.md)를 mcp__os__memory_str_replace"))).toBe(false);
+        expect(texts.some((text) => text.includes("## 할 일"))).toBe(false);
     });
 });

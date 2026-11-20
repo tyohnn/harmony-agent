@@ -7,7 +7,6 @@ import {
     fileOriginRef,
     isMemoryPath,
     isTextMedia,
-    speakerOriginRef,
     turnOriginRef,
     type CaptureKind,
     type CapturedLine,
@@ -16,7 +15,7 @@ import {
     type SessionSeat,
     type SpaceScope,
 } from "@os-playground/agents";
-import { speakerOf, type SessionEvent } from "@os-playground/session";
+import type { SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
 import { WAKE_TEXT, sameSaid } from "./wake-text";
@@ -25,10 +24,10 @@ import { WAKE_TEXT, sameSaid } from "./wake-text";
  * 메모리의 날것을 쌓는다(2026-11-06, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`). 정리는 시계가 호출하는
  * 정리기(`memory-compile.ts`)가 따로 한다.
  *
- * ⚠ **배포가 연 세션의 끝난 턴만 쌓는다.** 멈춘 턴과 실패한 턴, 배포 없이 연 세션(클로드 코드를 그대로 따라 만든 자리)은 쌓지 않는다.
+ * ⚠ **고용한 에이전트가 연 세션의 끝난 턴만 쌓는다.** 멈춘 턴과 실패한 턴, 고용한 에이전트 없이 연 세션(클로드 코드를 그대로 따라 만든 자리)은 쌓지 않는다.
  * ⚠ **청중은 그 세션이 선 자리(`audienceOf(seat)`)다.** 정리기가 쓸 수 있는 자리의 상한이 된다.
- * ⚠ **사람마다 나눈다**(2026-11-08). 채널 턴에서 말한 사람마다 그 사람의 몫(말과 답)을 청중이 그 사람 하나인 날것으로 따로 쌓아 그 사람의 DM 자리에 정리한다.
- *    사람 없이 연 실행은 쌓지 않는다. 정리기는 에이전트 공간에 쓰지 않는다.
+ * ⚠ **채널 턴은 말한 사람마다 따로 쌓지 않는다**(2026-11-18). 프로젝트의 사람은 주인 한 명이라 그 사람의 몫은 프로젝트의 날것과 겹친다. 정리기는
+ *    프로젝트 대화의 날것을 그 프로젝트의 메모리에만 정리한다(도메인의 `compileTargets`). 사람 없이 연 실행은 쌓지 않는다.
  * ⚠ **코디네이터를 실행하는 말(`WAKE_TEXT`)로 연 턴은 쌓지 않는다**(2026-11-06 실물 시험). 일을 시키는 글과 진행 경과라 정리기가 지식처럼 적었다.
  * ⚠ 쌓지 못해도 턴은 그대로 간다. 호출하는 쪽이 실패를 서버 기록에만 남긴다.
  * ⚠ 녹화 재생에서도 쌓는다. 정리기가 실물 모드에서만 실행되므로 토큰을 쓰지 않는다.
@@ -54,7 +53,7 @@ export interface TurnToCapture
 {
     readonly sessionId: string;
     readonly seat: SessionSeat;
-    /** 그 세션을 연 배포. 배포 없이 연 세션은 쌓지 않는다 */
+    /** 그 세션을 연 고용한 에이전트. 고용한 에이전트 없이 연 세션은 쌓지 않는다 */
     readonly instanceId?: string;
     /** 그 턴의 이벤트 */
     readonly events: ReadonlyArray<SessionEvent>;
@@ -63,25 +62,6 @@ export interface TurnToCapture
     /** 그 턴에 스레드가 끝났다 */
     readonly closed: boolean;
 }
-
-/** 그 턴에서 말한 사람 하나의 몫. 그 사람의 메시지와 에이전트의 답이다. 다른 사람의 메시지는 넣지 않는다 */
-const linesOf = (events: ReadonlyArray<SessionEvent>, userId: string): ReadonlyArray<CapturedLine> =>
-    events.flatMap((event): ReadonlyArray<CapturedLine> =>
-    {
-        switch (event.kind)
-        {
-            case "user.said":
-                return event.relay === undefined && speakerOf(event)?.userId === userId ? [{ who: "user", text: event.text }] : [];
-            case "assistant.text":
-                return event.parentToolUseId === undefined ? [{ who: "agent", text: event.text }] : [];
-            default:
-                return [];
-        }
-    });
-
-/** 그 턴에서 사람으로 말한 이들. 에이전트가 전한 말(`relay`)은 사람이 아니다 */
-const speakersOf = (events: ReadonlyArray<SessionEvent>): ReadonlyArray<string> =>
-    [...new Set(events.flatMap((event) => (event.kind === "user.said" && event.relay === undefined ? [speakerOf(event)?.userId ?? ""] : [])).filter((userId) => userId !== ""))];
 
 const kindOf = (seat: SessionSeat, closed: boolean): CaptureKind | undefined =>
 {
@@ -92,9 +72,8 @@ const kindOf = (seat: SessionSeat, closed: boolean): CaptureKind | undefined =>
         case "channel":
             return closed ? "thread_closed" : "thread_turn";
         case "person":
-            return "dm_turn";
         case "org":
-            // ⚠ 사람 없이 연 실행은 쌓지 않는다(2026-11-08). 정리기가 에이전트 공간에 쓰지 않으므로 쓸 자리가 없다
+            // ⚠ 사람 없이 연 실행(2026-11-08)과 채널 밖에서 사람이 연 세션(2026-11-18)은 쌓지 않는다. 정리기는 프로젝트 메모리에만 쓰므로 쓸 자리가 없다
             return undefined;
     }
 };
@@ -132,29 +111,6 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
     const audience = audienceOf(turn.seat);
     const source = { type: "turn", sessionId: turn.sessionId, turn: turn.turn, ...(record?.threadId === undefined ? {} : { threadId: record.threadId }) } as const;
 
-    // ⚠ 채널 턴은 말한 사람마다 그 사람의 DM 자리에 정리할 날것을 따로 쌓는다(2026-11-08). 청중은 그 사람 하나이고 글은 그 사람의 메시지와 에이전트의 답뿐이다
-    if (audience.kind === "channel")
-    {
-        for (const userId of speakersOf(turn.events))
-        {
-            const mine = captureText(linesOf(turn.events, userId));
-
-            if (mine !== undefined)
-            {
-                await config.store.addCapture(config.tenantId, {
-                    id: randomUUID(),
-                    kind: "dm_turn",
-                    text: mine,
-                    source,
-                    audience: { kind: "person", userId },
-                    instanceId: turn.instanceId,
-                    originRef: speakerOriginRef(turn.sessionId, turn.turn, userId),
-                    createdAt: now.toISOString(),
-                });
-            }
-        }
-    }
-
     return config.store.addCapture(config.tenantId, {
         id: randomUUID(),
         kind,
@@ -168,14 +124,14 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
 };
 
 /**
- * 사람이 올린 파일을 날것으로 쌓는다. 팀 · 프로젝트 공간의 글 파일만이고, 메모리 폴더 안의 파일(이미 메모리다)과 삭제한 버전은 쌓지 않는다.
- * 청중은 그 공간의 채널이다. 정리할 때 그 버전을 읽으므로 글은 담지 않는다.
+ * 사람이 올린 파일을 날것으로 쌓는다. 프로젝트 공간의 글 파일만이고(팀 공간의 파일은 정리할 자리가 없다, 2026-11-18), 메모리 폴더 안의 파일(이미 메모리다)과
+ * 삭제한 버전은 쌓지 않는다. 청중은 그 프로젝트의 채널이다. 정리할 때 그 버전을 읽으므로 글은 담지 않는다.
  */
 export const captureUpload = async (scope: SpaceScope, version: FileVersion, mediaType: string, config: KernelConfig, now: Date = new Date()): Promise<MemoryCapture | undefined> =>
 {
     const channel = channelOfSpace(scope);
 
-    if (channel === undefined || version.author.type !== "user_actor" || version.operation === "deleted" || isMemoryPath(version.path) || !isTextMedia(mediaType))
+    if (channel?.kind !== "project" || version.author.type !== "user_actor" || version.operation === "deleted" || isMemoryPath(version.path) || !isTextMedia(mediaType))
     {
         return undefined;
     }

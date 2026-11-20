@@ -20,7 +20,7 @@ beforeEach(async () =>
 
 describe("받은편지함", () =>
 {
-    it("에이전트의 세션도 같은 함수로 보고를 올리고, 보낸 이에는 그 세션과 배포가 남는다", async () =>
+    it("에이전트의 세션도 같은 함수로 보고를 올리고, 보낸 이에는 그 세션과 고용한 에이전트가 남는다", async () =>
     {
         const instanceId = await hireInLedger(config, "팀장");
         const sessionId = await sessionInLedger(config, instanceId);

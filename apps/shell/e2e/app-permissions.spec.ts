@@ -5,13 +5,13 @@ import { appWidgets, idle, openProjectWithTeam } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 플러그인(zip)으로 올려(2026-11-18, 매니페스트를 붙여 넣던 창은 걷었다) 동의 화면에서 권한을 선택해 설치하고, 배포가 연 세션의 앱 화면이 키로 배포의
+ * 9단계(앱에게 더 주기)의 완료 조건. 본보기 앱을 플러그인(zip)으로 올려(2026-11-18, 매니페스트를 붙여 넣던 창은 걷었다) 동의 화면에서 권한을 선택해 설치하고, 고용한 에이전트가 연 세션의 앱 화면이 키로 고용한 에이전트의
  * 메모리 · 프로젝트 드라이브 · 받은편지함을 호출하며, 거둔 권한은 해요체 거절로 돌아오고, 개발자 기록은 가명이다.
  *
- * ⚠ 앱 번호는 `sample-todo` 다. 배포가 실행되는 앱의 테이프(`recordings/app-cards`)의 도구와 화면이 그 번호로 서기 때문이다. 배포의 세션은 붙인 앱만 실으므로 그 배포에 앱을 붙인다. 앱 e2e
+ * ⚠ 앱 번호는 `sample-todo` 다. 고용한 에이전트가 실행되는 앱의 테이프(`recordings/app-cards`)의 도구와 화면이 그 번호로 서기 때문이다. 고용한 에이전트의 세션은 붙인 앱만 실으므로 그 고용한 에이전트에 앱을 붙인다. 앱 e2e
  *    (`apps.spec.ts`)도 같은 번호를 같은 매니페스트로 설치하고 함께 실행된다. 매니페스트만 보낸 그 설치는 동의를 바꾸지 않으므로 이 테스트가
  *    선택한 동의가 남는다. 그 테스트가 쓰는 대화 읽기는 끄지 않는다.
- * ⚠ 받은편지함과 DB 는 실행마다 쌓인다. 단언은 이 테스트가 만든 배포 · 프로젝트 · 세션으로 좁힌다.
+ * ⚠ 받은편지함과 DB 는 실행마다 쌓인다. 단언은 이 테스트가 만든 고용한 에이전트 · 프로젝트 · 세션으로 좁힌다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
@@ -54,7 +54,7 @@ const openGrants = async (page: Page): Promise<Locator> =>
 
 test.describe("앱에게 더 주기", () =>
 {
-    test("동의 화면에서 선택한 권한으로 설치하면 앱 화면이 배포의 메모리와 프로젝트 드라이브에 쓰고 사람들에게 알리며, 거둔 권한은 해요체 거절이고, 개발자 기록은 가명이다", async ({ page, request }) =>
+    test("동의 화면에서 선택한 권한으로 설치하면 앱 화면이 고용한 에이전트의 메모리와 프로젝트 드라이브에 쓰고 사람들에게 알리며, 거둔 권한은 해요체 거절이고, 개발자 기록은 가명이다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const deploymentName = `카드 정리 비서 ${stamp}`;
@@ -92,9 +92,9 @@ test.describe("앱에게 더 주기", () =>
         await page.keyboard.press("Escape");
         await expect(grants).toHaveCount(0);
 
-        // 2. 배포 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 메시지로 지금 실행한다
+        // 2. 고용한 에이전트 하나를 프로젝트에 초대하고, 앱의 테이프의 첫 메시지로 지금 실행한다
         const agent = (await (await request.post("/api/agents", {
-            data: { name: `할 일 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] },
+            data: { name: `할 일 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }], hooks: [] },
         })).json()) as { readonly id: string };
         const deployment = (await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name: deploymentName, initialMessage: PROMPT } })).json()) as { readonly id: string };
         const project = await openProjectWithTeam(request, { name: `장보기 ${stamp}` });
@@ -118,7 +118,7 @@ test.describe("앱에게 더 주기", () =>
 
         expect(memory.memories.map((row) => row.path)).not.toContain("memory/apps/sample-todo/preferences.md");
 
-        // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 버전의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
+        // 4. 드라이브: 고용한 에이전트가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 버전의 쓴 이는 앱이다. 「지금 실행」은 고용한 에이전트의 실행이라 조직의 누구나 보는
         //    대화로 셈한다(2026-11-06)
         await view.getByRole("button", { name: "드라이브에 저장" }).click();
         await expect(view.getByRole("status")).toHaveText(`「장보기 ${stamp}」에 카드 목록을 저장했어요.`);

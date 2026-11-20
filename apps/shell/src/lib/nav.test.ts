@@ -6,7 +6,7 @@ describe("사이드바의 겹", () =>
 {
     it("에이전트 · 앱 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
     {
-        expect(["/agents", "/agents/abc", "/agents/abc/deploy", "/agents/deployments/d-1"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
+        expect(["/agents", "/agents/abc", "/agents/abc/hire", "/agents/hired/d-1"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
         expect(["/apps", "/apps/mine", "/apps/notion", "/drive"].map(layerOf)).toEqual(["apps", "apps", "apps", "drive"]);
     });
 
@@ -126,18 +126,18 @@ describe("「홈」(/sessions)", () =>
 
 describe("켜진 메뉴", () =>
 {
-    const agents = [{ href: "/agents/overview" }, { href: "/agents/new" }, { href: "/agents" }, { href: "/agents/sessions" }, { href: "/agents/deployments" }];
+    const agents = [{ href: "/agents/overview" }, { href: "/agents/new" }, { href: "/agents" }, { href: "/agents/sessions" }, { href: "/agents/hired" }];
 
     it("여럿이 맞으면 주소가 가장 긴 메뉴가 켜진다", () =>
     {
         expect(activeHref(agents, "/agents/new")).toBe("/agents/new");
-        expect(activeHref(agents, "/agents/deployments")).toBe("/agents/deployments");
+        expect(activeHref(agents, "/agents/hired")).toBe("/agents/hired");
     });
 
     it("상세 화면은 그 목록의 메뉴를 켠다", () =>
     {
         expect(activeHref(agents, "/agents/abc")).toBe("/agents");
-        expect(activeHref(agents, "/agents/abc/deploy")).toBe("/agents");
+        expect(activeHref(agents, "/agents/abc/hire")).toBe("/agents");
     });
 
     it("exact 메뉴는 주소가 같을 때만 켜진다", () =>

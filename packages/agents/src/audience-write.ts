@@ -53,11 +53,11 @@ export const audienceCoversSpace = (audience: Audience, space: SpaceScope, roste
     return channel === undefined ? everyone(audience, roster) : audienceCoversChannel(audience, channel, roster);
 };
 
-/** 그 배포가 그 대화에서 그 채널에 써도(스레드를 열고 말을 전해도) 되는가. 구성원인 채널 가운데 지금 청중보다 넓지 않은 것이다 */
+/** 그 고용한 에이전트가 그 대화에서 그 채널에 써도(스레드를 열고 말을 전해도) 되는가. 구성원인 채널 가운데 지금 청중보다 넓지 않은 것이다 */
 export const agentWritesChannel = (roster: Roster, instanceId: string, audience: Audience, channel: ChannelScope): boolean =>
     seesChannel(roster, { type: "instance", instanceId }, channel) && audienceCoversChannel(audience, channel, roster);
 
-/** 그 배포가 그 대화에서 그 공간에 써도 되는가. 배포가 쓸 수 있는 공간(`canWrite`) 가운데 지금 청중보다 넓지 않은 것이다 */
+/** 그 고용한 에이전트가 그 대화에서 그 공간에 써도 되는가. 고용한 에이전트가 쓸 수 있는 공간(`canWrite`) 가운데 지금 청중보다 넓지 않은 것이다 */
 export const agentWritesSpace = (roster: Roster, instanceId: string, audience: Audience, space: SpaceScope): boolean =>
     canWrite(roster, { type: "instance", instanceId }, space) && audienceCoversSpace(audience, space, roster);
 

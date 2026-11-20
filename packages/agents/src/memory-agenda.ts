@@ -12,7 +12,7 @@ export const memoryAgenda = (state: LedgerState, save: () => void): AgendaStore 
     const channelHere = (tenantId: string, channel: ChannelScope): boolean =>
         channel.kind === "team" ? ofTenant(state.teams, tenantId, channel.teamId) !== undefined : ofTenant(state.projects, tenantId, channel.projectId) !== undefined;
     const ownerHere = (tenantId: string, ownerId: string | null | undefined): boolean =>
-        ownerId === undefined || ownerId === null || ofTenant(state.instances, tenantId, ownerId) !== undefined;
+        ownerId === undefined || ownerId === null || ofTenant(state.agentInstances, tenantId, ownerId) !== undefined;
     const sessionHere = (tenantId: string, sessionId: string): boolean => state.sessions[sessionId]?.tenantId === tenantId;
     const keep = (wake: SessionWake): SessionWake =>
     {
@@ -85,7 +85,7 @@ export const memoryAgenda = (state: LedgerState, save: () => void): AgendaStore 
             orderedPlan(Object.values(state.planItems).filter((item) => item.tenantId === tenantId && item.threadId === threadId)).map((item) => structuredClone(item)),
 
         scheduleSessionWake: async (tenantId, wake) =>
-            (!sessionHere(tenantId, wake.sessionId) || state.instances[wake.instanceId]?.tenantId !== tenantId || state.sessionWakes[wake.id] !== undefined
+            (!sessionHere(tenantId, wake.sessionId) || state.agentInstances[wake.instanceId]?.tenantId !== tenantId || state.sessionWakes[wake.id] !== undefined
                 ? undefined
                 : keep(structuredClone({ ...wake, tenantId, status: "pending", fired: 0 }))),
         listSessionWakes: async (tenantId, filter = {}) =>

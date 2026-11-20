@@ -11,12 +11,13 @@ import {
     turnOriginRef,
     type MemoryCapture,
 } from "./memory-capture";
+import type { SpaceScope } from "./drive";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
 /**
- * 메모리의 날것(capture)과 정리기가 쓸 수 있는 자리(2026-11-06). 정리기는 날것의 청중이 덮는 자리에만 쓴다. 비공개 채널 · DM 의 날것은 조직 공개인
- * 에이전트 공간에 오르지 않는다. 이 판정이 정리기의 청중 규칙의 정본이다.
+ * 메모리의 날것(capture)과 정리기가 쓸 수 있는 자리(2026-11-06). 정리기는 프로젝트 대화와 프로젝트 공간에 올린 파일의 날것을 그 프로젝트의 메모리에만
+ * 정리한다(2026-11-18, 사람의 결정). 에이전트 · 팀 · DM 공간에는 쓰지 않는다. 이 판정이 정리기의 자리 규칙의 정본이다.
  *
  * 명부: 카피는 마케팅(공개) · 비밀(비공개) 팀의 팀원이다. 캠페인 프로젝트(공개)에 마케팅이 참여하고, 기밀 프로젝트(비공개)에는 비밀 팀이 참여한다.
  */
@@ -86,96 +87,83 @@ describe("메모리의 날것", () =>
     });
 });
 
-describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", () =>
+describe("정리기가 쓰는 자리는 프로젝트 메모리뿐이다", () =>
 {
-    it("공개 프로젝트 채널의 날것은 프로젝트 → 참여한 팀 자리에 쓰고 에이전트 공간에는 쓰지 않는다", () =>
+    const project = (projectId: string): Audience => ({ kind: "channel", channel: { kind: "project", projectId } });
+
+    it("프로젝트 대화의 날것은 그 프로젝트 메모리에만 정리한다", () =>
     {
-        expect(roots({ kind: "channel", channel: { kind: "project", projectId: "campaign" } })).toEqual(["/memories/project", "/memories/team/마케팅"]);
+        expect(compileTargets(capture(project("campaign")), roster).map((place) => place.space)).toEqual([{ kind: "project", projectId: "campaign" }]);
+        expect(roots(project("campaign"))).toEqual(["/memories/project"]);
+        expect(roots(project("hush"))).toEqual(["/memories/project"]);
     });
 
-    it("비공개 팀 채널의 날것은 그 팀 자리에만 쓰고 에이전트 공간(조직 공개)에 올리지 않는다", () =>
+    it("팀 채널 · 조직 · 사람의 날것은 정리할 자리가 없다", () =>
     {
-        expect(roots({ kind: "channel", channel: { kind: "team", teamId: "secret" } })).toEqual(["/memories/team/비밀"]);
-    });
-
-    it("비공개 프로젝트의 날것은 그 프로젝트 자리에만 쓴다. 참여한 팀의 자리도 넓을 수 있어 쓰지 않는다", () =>
-    {
-        expect(roots({ kind: "channel", channel: { kind: "project", projectId: "hush" } })).toEqual(["/memories/project"]);
-    });
-
-    it("DM 의 날것은 그 DM 공간에만 쓴다", () =>
-    {
-        const places = compileTargets(capture({ kind: "person", userId: "민지" }), roster);
-
-        expect(places.map((place) => place.space)).toEqual([{ kind: "dm", instanceId: "카피", userId: "민지" }]);
-    });
-
-    it("사람 없이 실행된 실행의 날것은 쓸 자리가 없다. 정리기는 에이전트 공간에 쓰지 않는다", () =>
-    {
+        expect(roots({ kind: "channel", channel: { kind: "team", teamId: "marketing" } })).toEqual([]);
+        expect(roots({ kind: "channel", channel: { kind: "team", teamId: "secret" } })).toEqual([]);
         expect(roots({ kind: "org" })).toEqual([]);
+        expect(roots({ kind: "person", userId: "민지" })).toEqual([]);
     });
 
-    it("조직에서 빠진 배포 · 사람의 날것은 쓸 자리가 없다", () =>
+    it("조직에서 빠진 고용한 에이전트와 그 프로젝트에 참여하지 않은 고용한 에이전트의 날것은 쓸 자리가 없다", () =>
     {
-        expect(roots({ kind: "org" }, { instanceId: "삭제한배포" })).toEqual([]);
-        expect(roots({ kind: "person", userId: "떠난사람" })).toEqual([]);
+        expect(roots(project("campaign"), { instanceId: "삭제한배포" })).toEqual([]);
+        expect(roots(project("hush"), { instanceId: "팀장" })).toEqual([]);
     });
 
-    it("파일의 날것은 그 파일이 있는 팀 · 프로젝트 공간에만 쓴다. 공용 공간에는 메모리가 없다", () =>
+    it("프로젝트 공간에 올린 파일만 정리하고 팀 공간의 파일은 정리하지 않는다", () =>
     {
-        const noInstance = (space: { readonly kind: "team"; readonly teamId: string } | { readonly kind: "org" }, audience: Audience): ReadonlyArray<string> =>
+        const noInstance = (space: SpaceScope, audience: Audience): ReadonlyArray<string> =>
             compileTargets({ audience, source: { type: "file", space, path: "a.md", fileId: "f", version: 1 } }, roster).map((place) => place.root);
 
-        expect(noInstance({ kind: "team", teamId: "secret" }, { kind: "channel", channel: { kind: "team", teamId: "secret" } })).toEqual(["/memories/team/비밀"]);
+        expect(noInstance({ kind: "project", projectId: "campaign" }, project("campaign"))).toEqual(["/memories/project"]);
+        expect(noInstance({ kind: "team", teamId: "marketing" }, { kind: "channel", channel: { kind: "team", teamId: "marketing" } })).toEqual([]);
         expect(noInstance({ kind: "org" }, { kind: "org" })).toEqual([]);
     });
 });
 
 describe("정리기의 드라이브 판정", () =>
 {
-    const publicTeam: Audience = { kind: "channel", channel: { kind: "team", teamId: "marketing" } };
-    const privateTeam: Audience = { kind: "channel", channel: { kind: "team", teamId: "secret" } };
+    const campaign: Audience = { kind: "channel", channel: { kind: "project", projectId: "campaign" } };
+    const hush: Audience = { kind: "channel", channel: { kind: "project", projectId: "hush" } };
 
     it("메모리 폴더 밖은 읽지도 쓰지도 않는다", () =>
     {
-        expect(compilerReads(roster, { instanceId: "카피", audience: publicTeam }, { kind: "team", teamId: "marketing" }, "briefs/a.md")).toBe(false);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, { kind: "team", teamId: "marketing" }, "briefs/a.md")).toBe(false);
+        expect(compilerReads(roster, { instanceId: "카피", audience: campaign }, { kind: "project", projectId: "campaign" }, "briefs/a.md")).toBe(false);
+        expect(compilerWrites(roster, { instanceId: "카피", audience: campaign }, { kind: "project", projectId: "campaign" }, "briefs/a.md")).toBe(false);
     });
 
-    it("에이전트 공간은 누구의 날것으로도 읽지도 쓰지도 않는다", () =>
+    it("에이전트 · 팀 · DM 공간은 누구의 날것으로도 읽지도 쓰지도 않는다", () =>
     {
-        const space = { kind: "agent", instanceId: "카피" } as const;
+        const spaces: ReadonlyArray<SpaceScope> = [{ kind: "agent", instanceId: "카피" }, { kind: "team", teamId: "marketing" }, { kind: "dm", instanceId: "카피", userId: "민지" }];
+        const audiences: ReadonlyArray<Audience> = [campaign, { kind: "channel", channel: { kind: "team", teamId: "marketing" } }, { kind: "person", userId: "민지" }, { kind: "org" }];
 
-        for (const audience of [publicTeam, privateTeam, { kind: "person", userId: "민지" }, { kind: "org" }] satisfies ReadonlyArray<Audience>)
+        for (const space of spaces)
         {
-            expect(compilerReads(roster, { instanceId: "카피", audience }, space, "memory/tone.md")).toBe(false);
-            expect(compilerWrites(roster, { instanceId: "카피", audience }, space, "memory/tone.md")).toBe(false);
+            for (const audience of audiences)
+            {
+                expect(compilerReads(roster, { instanceId: "카피", audience }, space, "memory/tone.md")).toBe(false);
+                expect(compilerWrites(roster, { instanceId: "카피", audience }, space, "memory/tone.md")).toBe(false);
+            }
         }
     });
 
-    it("남의 DM 공간에는 쓰지 않는다. 그 사람의 DM 날것만 그 DM 공간에 쓴다", () =>
+    it("프로젝트의 MEMORY.md 와 PROFILE.md 는 읽기만 한다", () =>
     {
-        const space = { kind: "dm", instanceId: "카피", userId: "민지" } as const;
+        const compiler = { instanceId: "카피", audience: campaign };
+        const space = { kind: "project", projectId: "campaign" } as const;
 
-        expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "민지" } }, space, "memory/minji.md")).toBe(true);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "서연" } }, space, "memory/minji.md")).toBe(false);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/minji.md")).toBe(false);
+        expect(compilerReads(roster, compiler, space, "memory/MEMORY.md")).toBe(true);
+        expect(compilerWrites(roster, compiler, space, "memory/MEMORY.md")).toBe(false);
+        expect(compilerWrites(roster, compiler, space, "memory/PROFILE.md")).toBe(false);
+        expect(compilerWrites(roster, compiler, space, "memory/a.md")).toBe(true);
     });
 
-    it("팀 · 프로젝트의 MEMORY.md 와 모든 자리의 PROFILE.md 는 읽기만 한다. DM 의 MEMORY.md 는 다듬는다", () =>
+    it("고용한 에이전트의 정리기는 그 고용한 에이전트가 참여한 프로젝트의 공간만 쓰고, 다른 프로젝트의 날것으로는 쓰지 않는다", () =>
     {
-        const compiler = { instanceId: "카피", audience: publicTeam };
-
-        expect(compilerReads(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/MEMORY.md")).toBe(true);
-        expect(compilerWrites(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/MEMORY.md")).toBe(false);
-        expect(compilerWrites(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/PROFILE.md")).toBe(false);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "민지" } }, { kind: "dm", instanceId: "카피", userId: "민지" }, "memory/MEMORY.md")).toBe(true);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "민지" } }, { kind: "dm", instanceId: "카피", userId: "민지" }, "memory/PROFILE.md")).toBe(false);
-    });
-
-    it("배포의 정리기는 그 배포가 구성원인 채널의 공간만 쓴다", () =>
-    {
-        expect(compilerWrites(roster, { instanceId: "팀장", audience: privateTeam }, { kind: "team", teamId: "secret" }, "memory/a.md")).toBe(false);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: privateTeam }, { kind: "team", teamId: "secret" }, "memory/a.md")).toBe(true);
+        expect(compilerWrites(roster, { instanceId: "팀장", audience: hush }, { kind: "project", projectId: "hush" }, "memory/a.md")).toBe(false);
+        expect(compilerWrites(roster, { instanceId: "카피", audience: hush }, { kind: "project", projectId: "hush" }, "memory/a.md")).toBe(true);
+        expect(compilerWrites(roster, { instanceId: "카피", audience: hush }, { kind: "project", projectId: "campaign" }, "memory/a.md")).toBe(false);
     });
 });

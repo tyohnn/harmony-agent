@@ -54,7 +54,7 @@ describe("녹화", () =>
         expect(decodeRecording(encodeLine(header, places), places)).toEqual({ ok: true, recording: { header, entries: [] } });
     });
 
-    it("머리는 배포의 세션이면 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 싣고, 그 칸이 없는 지난 머리도 그대로 읽는다", () =>
+    it("머리는 고용한 에이전트의 세션이면 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 싣고, 그 칸이 없는 지난 머리도 그대로 읽는다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
         const booted: RecordingHeader = { ...header, mode: "replay", computer: { environmentId: "env-1", spec: "3f9a1c2b0d4e", bootedAt: "2026-11-05T01:02:00.000Z" } };

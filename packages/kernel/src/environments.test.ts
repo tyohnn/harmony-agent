@@ -10,8 +10,8 @@ import { tempRoot } from "./testing/root";
 import { setDeploymentStatus } from "./wake";
 
 /**
- * 환경과 배포의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). DB 는 메모리 DB 이고, 세션은 녹화 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
- * 세션의 턴이 아니라 세션과 배포가 적는 환경이다.
+ * 환경과 고용한 에이전트의 컴퓨터(13단계 가운데 샌드박스 없이 하는 몫). DB 는 메모리 DB 이고, 세션은 녹화 없이 열어 곧 멈춘다. 이 테스트가 재는 것은
+ * 세션의 턴이 아니라 세션과 고용한 에이전트가 적는 환경이다.
  */
 const temp = tempRoot("kernel-environments-");
 const config = { ...temp.config, store: memoryStore() };
@@ -51,13 +51,13 @@ const deploy = async (name: string, environmentId?: string): Promise<string> =>
 
 describe("환경", () =>
 {
-    it("조직의 기본 환경은 처음 호출할 때 한 번만 서고, 목록의 맨 앞에 선다", async () =>
+    it("호출한 사람의 기본 환경은 처음 호출할 때 한 번만 그 사람의 것으로 서고, 목록의 맨 앞에 선다", async () =>
     {
         const first = await defaultEnvironmentOf(config);
         const again = await defaultEnvironmentOf(config);
 
         expect(again.id).toBe(first.id);
-        expect(first).toMatchObject({ name: "기본", isDefault: true, config: { networking: { type: "unrestricted" } } });
+        expect(first).toMatchObject({ name: "기본", isDefault: true, createdBy: config.principal.kind === "person" ? config.principal.userId : "", config: { networking: { type: "unrestricted" } } });
         expect((await listEnvironments(config))[0]?.id).toBe(first.id);
     });
 
@@ -74,18 +74,18 @@ describe("환경", () =>
             .toEqual({ kind: "invalid", issues: [{ kind: "invalid_host", at: "config.networking.allowed_hosts.0" }] });
     });
 
-    it("환경을 선택하지 않고 고용하면 조직의 기본 환경을 가리키고, 선택한 환경으로 고용하면 그 환경을 가리킨다", async () =>
+    it("환경을 선택하지 않고 고용하면 만든 사람의 기본 환경을 가리키고, 선택한 환경으로 고용하면 그 환경을 가리킨다", async () =>
     {
         const environmentId = await made("선택한 환경");
-        const plain = await config.store.getInstance(config.tenantId, await deploy("기본으로"));
-        const chosen = await config.store.getInstance(config.tenantId, await deploy("선택해서", environmentId));
+        const plain = await config.store.getAgentInstance(config.tenantId, await deploy("기본으로"));
+        const chosen = await config.store.getAgentInstance(config.tenantId, await deploy("선택해서", environmentId));
 
         expect(plain?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
         expect(chosen?.environmentId).toBe(environmentId);
-        expect((await environmentDeployments({ id: environmentId, isDefault: false }, config)).map((deployment) => deployment.name)).toEqual(["선택해서"]);
+        expect((await environmentDeployments({ id: environmentId }, config)).map((deployment) => deployment.name)).toEqual(["선택해서"]);
     });
 
-    it("보관한 환경이나 없는 환경으로는 새 배포를 만들지 못하고, 기본 환경은 보관하지 못한다", async () =>
+    it("보관한 환경이나 없는 환경으로는 새 에이전트를 고용하지 못하고, 기본 환경은 보관하지 못한다", async () =>
     {
         const environmentId = await made("곧 보관");
 
@@ -99,7 +99,7 @@ describe("환경", () =>
         expect(await updateEnvironment(environmentId, draft("되살리기"), config)).toBe("archived");
     });
 
-    it("배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을, 배포 없는 세션은 조직의 기본 환경을 기록한다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
+    it("고용한 에이전트가 연 세션은 그 고용한 에이전트의 컴퓨터가 뜬 환경을, 고용한 에이전트 없는 세션은 연 사람의 기본 환경을 기록한다. 고용한 에이전트의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
     {
         const environmentId = await made("세션의 환경");
         const deployment = await deploy("세션을 여는 배포", environmentId);
@@ -129,7 +129,7 @@ describe("환경", () =>
         expect((await config.store.getSession(config.tenantId, fresh?.id ?? ""))?.environmentId).toBe(next);
     });
 
-    it("가리키는 배포나 세션이 있는 환경은 삭제하지 못하고 보관은 되며, 아무도 가리키지 않는 환경은 삭제한다", async () =>
+    it("가리키는 고용한 에이전트나 세션이 있는 환경은 삭제하지 못하고 보관은 되며, 아무도 가리키지 않는 환경은 삭제한다", async () =>
     {
         const used = await made("쓰는 환경");
         const unused = await made("안 쓰는 환경");
@@ -143,24 +143,25 @@ describe("환경", () =>
     });
 });
 
-describe("배포의 컴퓨터", () =>
+describe("고용한 에이전트의 컴퓨터", () =>
 {
-    it("고용하면 배포의 컴퓨터가 그 환경의 설정으로 서고, 로컬 어댑터는 홈 폴더를 그대로 자리로 쓴다", async () =>
+    it("고용하면 고용한 에이전트의 컴퓨터가 그 환경의 설정으로 서고, 로컬 어댑터는 홈 폴더를 그대로 자리로 쓴다", async () =>
     {
         const environmentId = await made("컴퓨터의 환경");
         const deployment = await deploy("컴퓨터", environmentId);
         const view = await computerView(deployment, config);
-        const home = (await config.store.getInstance(config.tenantId, deployment))?.home;
+        const home = (await config.store.getAgentInstance(config.tenantId, deployment))?.home;
 
-        expect(view?.computer).toMatchObject({ environmentId, host: "local", location: home, status: "running", spec: { config: { networking: { allowed_hosts: ["api.example.com"] } } } });
+        expect(view).toMatchObject({ kind: "full" });
+        expect(view?.kind === "full" ? view.computer : undefined).toMatchObject({ environmentId, host: "local", location: home, status: "running", spec: { config: { networking: { allowed_hosts: ["api.example.com"] } } } });
         expect(view?.drift).toBe("current");
     });
 
-    it("환경을 고치면 배포의 컴퓨터는 옛 설정이 되어 바뀐 자리를 알리고, 새 설정으로 다시 띄우면 지금 설정이 된다", async () =>
+    it("환경을 고치면 고용한 에이전트의 컴퓨터는 옛 설정이 되어 바뀐 자리를 알리고, 새 설정으로 다시 띄우면 지금 설정이 된다", async () =>
     {
         const environmentId = await made("고칠 환경");
         const deployment = await deploy("옛 설정", environmentId);
-        const before = (await computerView(deployment, config))?.computer;
+        const before = await config.store.getComputer(config.tenantId, deployment);
 
         await updateEnvironment(environmentId, { ...draft("고칠 환경"), config: { type: "cloud", networking: { type: "limited", allowed_hosts: ["api.example.com"], allow_package_managers: true } } }, config, new Date("2026-11-05T10:00:00.000Z"));
 
@@ -172,7 +173,7 @@ describe("배포의 컴퓨터", () =>
         expect(await computerView(deployment, config)).toMatchObject({ drift: "current", changed: [] });
     });
 
-    it("배포가 가리키는 환경을 바꾸면 컴퓨터는 다시 뜨기 전까지 옛 환경이고, 보관한 환경으로는 바꾸지 않는다", async () =>
+    it("고용한 에이전트가 가리키는 환경을 바꾸면 컴퓨터는 다시 뜨기 전까지 옛 환경이고, 보관한 환경으로는 바꾸지 않는다", async () =>
     {
         const first = await made("처음 환경");
         const next = await made("다음 환경");
@@ -187,7 +188,7 @@ describe("배포의 컴퓨터", () =>
         expect(await computerView(deployment, config)).toMatchObject({ drift: "moved", environment: { id: next }, computer: { environmentId: first } });
     });
 
-    it("배포를 보관하면 그 컴퓨터를 멈추고, 멈춘 컴퓨터를 다시 세우면 뜬 설정 그대로 이어 쓴다", async () =>
+    it("고용한 에이전트를 보관하면 그 컴퓨터를 멈추고, 멈춘 컴퓨터를 다시 세우면 뜬 설정 그대로 이어 쓴다", async () =>
     {
         const calls: Array<string> = [];
         const host: ComputerHost = {
@@ -211,7 +212,7 @@ describe("배포의 컴퓨터", () =>
 
         await setDeploymentStatus(deployment, "archive", config);
 
-        const stopped = (await computerView(deployment, config))?.computer;
+        const stopped = await config.store.getComputer(config.tenantId, deployment);
 
         await updateEnvironment(environmentId, { ...draft("이어 쓰는 환경"), computer: { ...blankEnvironmentDraft().computer, resources: { vcpus: 4 } } }, config);
 

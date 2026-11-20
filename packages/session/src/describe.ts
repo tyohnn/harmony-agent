@@ -175,6 +175,8 @@ export const eventDetail = (event: SessionEvent): string =>
             return `올림 ${event.uploaded.length} · 사본 ${event.copied.length} · 올리지 않음 ${event.held.length}`;
         case "channel.briefed":
             return `${event.mode === "first" ? "첫 턴" : event.mode === "delta" ? "새 메시지" : event.mode === "dm" ? "DM" : "채널 세션"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
+        case "memory.loaded":
+            return `${event.mode === "fixed" ? "고정" : "바뀜"} · 파일 ${event.files.length}개`;
         case "channel.noted":
             return `${short(flat(event.title), 32)} · ${event.agent}`;
         case "thread.completed":

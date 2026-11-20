@@ -27,7 +27,7 @@ import { myInstallations } from "./installations";
  *    늘고, 미룬 서버는 턴 사이에 더해도 캐시한 앞머리를 흔들지 않는다(`docs/findings.md`). 같은 커넥터의 연결이 여럿이면 턴 앞에
  *    연결 목록(`note`, `connectionNote`)을 붙여 모델이 서버 이름으로 연결을 선택하게 한다.
  * ⚠ **묻지 않는 도구는 `readOnlyHint` 가 참인 것뿐이다.** 서버를 통째로 `allowedTools` 에 넣으면 삭제하는 도구까지 묻지 않고
- *    실행된다. 나머지는 세션의 권한 방식과 정의의 도구 정책(늘 묻기 · 막기)을 그대로 따른다.
+ *    실행된다. 나머지는 세션의 권한 방식과 고용한 에이전트의 도구 권한(늘 묻기 · 끄기)을 그대로 따른다.
  * ⚠ MCP 요청의 머리에 이 세션을 읽는 키를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
  * ⚠ **OAuth 로 지켜지는 앱은 금고의 토큰을 `Authorization: Bearer` 머리로 싣는다(7b-2).** 턴이 실행되는 동안 끝나지 않게 10분보다 적게
  *    남았으면 턴 앞에 갱신한다. 연결하지 않았거나 다시 연결해야 하는 앱은 SDK 에 넘기지 않는다. 넘기면 클로드 코드가 401 을 받고
@@ -69,6 +69,10 @@ export interface AppTurn
     readonly afterTool: (toolName: string) => Promise<string | undefined>;
     /** 같은 커넥터의 연결이 여럿이면 모델 입력 앞에 붙일 연결 목록. 없으면 `undefined` */
     readonly note?: string;
+    /** 연결하지 않았거나 다시 연결해야 해서 SDK 에 넘기지 않은 앱의 번호(2026-11-18, 에이전트 정의의 앱이 빠진 이유로 알린다) */
+    readonly unconnected: ReadonlyArray<string>;
+    /** SDK 에 넘긴 앱마다 그 앱의 도구 이름(앱이 낸 그대로). 고용한 에이전트의 도구마다 권한을 실을 때 쓴다(`deploymentToolGates`). 목록을 읽지 못한 앱은 비어 있다 */
+    readonly tools: Readonly<Record<string, ReadonlyArray<string>>>;
 }
 
 interface Template
@@ -210,7 +214,7 @@ const modelCallable = (tool: AppToolInfo, connection: ToolConnection): boolean =
 export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
     gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).allow.map((name) => appToolName(appId, name));
 
-/** 조직이 「승인 필요」로 정한 앱의 도구. 세션의 권한 방식과 상관없이 PreToolUse 훅이 사람에게 묻는다 */
+/** 조직이 「승인 필요」로 정한 앱의 도구. 세션의 권한 방식과 상관없이 PreToolUse 훅이 사람에게 묻는다. 사람이 없는 턴은 허용으로 옮긴다(`turn-real.ts`, 2026-11-19) */
 export const askedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
     gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).ask.map((name) => appToolName(appId, name));
 
@@ -410,6 +414,8 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             return text === undefined ? undefined : `<widget-description app="${entry.appId}">\n${escapeFrame(text)}\n</widget-description>`;
         },
         ...(note === undefined ? {} : { note }),
+        unconnected: catalogs.filter((catalog) => catalog.blocked).map(({ app }) => app.id),
+        tools: Object.fromEntries(usable.map(({ app, tools }) => [app.id, tools.map((tool) => tool.name)])),
     };
 };
 
@@ -434,9 +440,9 @@ export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>
 /**
  * 앱 도구의 훅이 돌려줄 것. PreToolUse 면 파일 칸을 채운 넣은 값(`updatedInput`)이나 거절, PostToolUse 면 화면의 설명(`additionalContext`).
  *
- * ⚠ 정의가 늘 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 호출하는 쪽의 규칙을 따른다.
+ * ⚠ 에이전트 정의가 늘 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 호출하는 쪽의 규칙을 따른다.
  */
-export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean, askReason: string = "정의의 도구 정책이 늘 묻기예요.") =>
+export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean, askReason: string = "고용한 에이전트의 도구 권한이 늘 묻기예요.") =>
 {
     if (apps === undefined || !isInput(input) || typeof input.tool_name !== "string")
     {

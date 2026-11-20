@@ -107,7 +107,7 @@ afterAll(() => temp.cleanup());
 
 describe("코디네이터의 채널 세션", () =>
 {
-    it("채널 세션이 없으면 코디네이터의 배포로 새로 열고, 머리에 날짜 없이 채널을, 제목에 「채널 이름 · 팀 코디네이터」를 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 배포의 세션이라 머리에 그 컴퓨터가 뜬 환경과 설정의 지문도 적는다", async () =>
+    it("채널 세션이 없으면 코디네이터의 고용한 에이전트로 새로 열고, 머리에 날짜 없이 채널을, 제목에 「채널 이름 · 팀 코디네이터」를 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 고용한 에이전트의 세션이라 머리에 그 컴퓨터가 뜬 환경과 설정의 지문도 적는다", async () =>
     {
         const info = infoOf(channels.marketing);
         const sent = await sendToChannel(info, { text: "근거 자료가 필요해요", relay: relay(1) }, config);
@@ -190,7 +190,7 @@ describe("코디네이터의 채널 세션", () =>
         expect((await listSessions(config, { instanceId: cast.copy })).every((session) => session.channel === undefined)).toBe(true);
     });
 
-    it("채널 세션도 배포의 세션이라 코디네이터의 컴퓨터가 실제로 뜬 환경을 적는다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 새로 띄운 뒤에는 새 환경을 적는다", async () =>
+    it("채널 세션도 고용한 에이전트의 세션이라 코디네이터의 컴퓨터가 실제로 뜬 환경을 적는다. 고용한 에이전트의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 새로 띄운 뒤에는 새 환경을 적는다", async () =>
     {
         const before = await channelSession(infoOf(channels.marketing), config);
         const created = await createEnvironment({ ...blankEnvironmentDraft(), name: "마케팅 환경" }, config);
@@ -283,7 +283,7 @@ describe("스레드가 끝났다는 알림", () =>
         expect(eventsOf(sessionId).filter((event) => event.kind === "user.said").map((event) => (event.kind === "user.said" ? event.options : undefined))).toEqual([chosen, chosen]);
     });
 
-    it("처음 여는 채널 세션은 코디네이터 배포의 기본값으로 실행된다", async () =>
+    it("처음 여는 채널 세션은 코디네이터 에이전트의 기본값으로 실행된다", async () =>
     {
         const noted = await noteToChannel(infoOf(await staffed("처음 실행하기", [cast.lead], cast.lead)), note("근거 정리"), config);
         const sessionId = noted.kind === "noted" ? noted.sessionId : "";

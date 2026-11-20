@@ -14,10 +14,10 @@ import { tapeReplay, type TapeReplay } from "./testing/tape-replay";
 import { startInstanceSession } from "./turns";
 
 /**
- * 실물 테이프 `recordings/runner-apps`(2026-11-18). 새 배포와의 DM 에서 턴은 실행 주체(DM 을 연 나)가 추가한 앱으로 실행되고, 정의가 가리키지만 내가
+ * 실물 테이프 `recordings/runner-apps`(2026-11-18). 새로 고용한 에이전트와의 DM 에서 턴은 실행 주체(DM 을 연 나)가 추가한 앱으로 실행되고, 정의가 가리키지만 내가
  * 추가하지 않은 앱은 싣지 않고 `apps.missing` 으로 알린다(`docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md`).
  *
- * 뜬 장면과 같게 나는 할 일 카드(sample-todo)를 추가했고, 배포의 정의는 linear 의 스킬(linear:triage)을 적었다. 모델은 테이프가 답하고, 할 일 카드의 서버
+ * 뜬 장면과 같게 나는 할 일 카드(sample-todo)를 추가했고, 고용한 에이전트의 정의는 linear 의 스킬(linear:triage)을 적었다. 모델은 테이프가 답하고, 할 일 카드의 서버
  * (`examples/sample-app`)와 도구 검색은 진짜로 실행된다.
  */
 const ASK = "할 일 카드 앱의 도구를 도구 검색으로 찾아서 그 이름만 한 줄로 알려 줘. 찾은 도구는 호출하지 마";
@@ -77,7 +77,7 @@ describe("실물 테이프 · 턴은 실행 주체의 앱으로 싣는다", () =
 
         expect(await installApp({ id: "sample-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${port}/mcp` }, permissions: ["conversation.read"] }, me)).toMatchObject({ ok: true });
 
-        const definition = { ...blankConfig("비서"), skills: [{ type: "custom" as const, skill_id: "linear:triage" }] };
+        const definition = { ...blankConfig("비서"), apps: ["sample-todo", "linear"] };
         const deployment = (await hire((await createAgent(definition, me)).id, { name: "비서" }, me))?.id ?? "";
         // ⚠ 테이프는 DM 으로 떴다. DM 을 걷은 뒤(2026-11-17)에는 같은 말로 내가 연 세션을 열고, 실행 주체는 연 사람(나)이다
         const sessionId = (await startInstanceSession(deployment, { text: ASK }, me))?.id ?? "";

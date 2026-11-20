@@ -77,7 +77,7 @@ export type Turn =
         readonly attachments: ReadonlyArray<Attachment>;
         readonly excerpts: ReadonlyArray<string>;
         readonly relay?: RelayedBy;
-        /** 그 말을 한 사람(12b). 창에서 보낸 이이거나, 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람이다(`speakerOf`) */
+        /** 그 말을 한 사람(12b). 창에서 보낸 이이거나, 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람, 코디네이터가 사람이 시작한 턴에서 맡긴 스레드의 첫 말이면 맡긴 사람이다(`speakerOf`). 승인 카드가 읽고 말의 주인으로 그리지 않는다 */
         readonly by?: SpeakerRef;
         /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람의 이름(10c-5) */
         readonly person?: string;

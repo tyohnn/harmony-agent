@@ -16,7 +16,7 @@ test.describe("깃허브와 환경의 저장소", () =>
             await page.goto("/agents/new");
             await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
             await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
-            await page.goto(`${new URL(page.url()).pathname}/deploy`);
+            await page.goto(`${new URL(page.url()).pathname}/hire`);
             await page.getByRole("combobox", { name: "환경" }).click();
             await page.getByRole("button", { name: "새 환경 추가" }).click();
         };

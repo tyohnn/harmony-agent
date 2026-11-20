@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Postgres DB 의 프로젝트와 코디네이터에게 한 말(`os.project` · `os.project_message`), 그리고 참여한 팀(`os.project_team`) ·
  * 따로 초대한 이(`os.project_invitee`) · 연 팀 · 코디네이터(10단계).
  *
- * ⚠ 코디네이터는 배포 하나이고 칸은 비지 않는다(`coordinator_instance_id`, 20261106001000). 사람은 맡지 못한다.
+ * ⚠ 코디네이터는 고용한 에이전트 하나이고 칸은 비지 않는다(`coordinator_agent_instance_id`, 20261106001000). 사람은 맡지 못한다.
  * ⚠ 프로젝트 하나를 질의 하나로 읽는다. 팀 · 초대 · 말은 `json_agg` 로 함께 싣는다.
  * ⚠ 조직 밖의 이(다른 테넌트의 팀 · 사람 · 에이전트)는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
@@ -20,19 +20,20 @@ interface ProjectRow
     pinned: boolean;
     visibility: ChannelVisibility;
     purpose: string | null;
+    rules: Array<string> | null;
     created_at: Date;
     created_by: string;
     origin_team_id: string | null;
-    coordinator_instance_id: string;
+    coordinator_agent_instance_id: string;
     team_ids: Array<string>;
     invitees: Array<ActorColumns & { invited_at: string }>;
     messages: Array<{ text: string; thread_id: string; at: string }>;
 }
 
 const PROJECT_QUERY = `
-    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.created_at, p.created_by, p.origin_team_id, p.coordinator_instance_id,
+    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.rules, p.created_at, p.created_by, p.origin_team_id, p.coordinator_agent_instance_id,
            coalesce((select json_agg(t.team_id order by t.ordinal) from os.project_team t where t.project_id = p.id), '[]') as team_ids,
-           coalesce((select json_agg(json_build_object('user_id', i.user_id, 'instance_id', i.instance_id, 'invited_at', i.invited_at) order by i.invited_at)
+           coalesce((select json_agg(json_build_object('user_id', i.user_id, 'agent_instance_id', i.agent_instance_id, 'invited_at', i.invited_at) order by i.invited_at)
                      from os.project_invitee i where i.project_id = p.id), '[]') as invitees,
            coalesce((select json_agg(json_build_object('text', m.text, 'thread_id', m.thread_id, 'at', m.at) order by m.seq)
                      from os.project_message m where m.project_id = p.id), '[]') as messages
@@ -40,8 +41,8 @@ const PROJECT_QUERY = `
     where p.tenant_id = $1 and ($2::uuid is null or p.id = $2)
     order by p.created_at desc`;
 
-/** 그 테넌트가 고용한 배포인지 묻는 조건. `$1` 이 테넌트다 */
-const INSTANCE_IN_TENANT = (instance: string): string => `exists (select 1 from os.instance where tenant_id = $1 and id = ${instance}::uuid)`;
+/** 그 테넌트가 고용한 에이전트인지 묻는 조건. `$1` 이 테넌트다 */
+const INSTANCE_IN_TENANT = (instance: string): string => `exists (select 1 from os.agent_instance where tenant_id = $1 and id = ${instance}::uuid)`;
 
 const toProject = (row: ProjectRow): Project => ({
         id: row.id,
@@ -55,11 +56,12 @@ const toProject = (row: ProjectRow): Project => ({
         invitees: row.invitees.map((invitee) => ({ ...toActor(invitee), invitedAt: isoText(invitee.invited_at) })),
         visibility: row.visibility,
         ...(row.purpose === null ? {} : { purpose: row.purpose }),
+        ...(row.rules === null ? {} : { rules: row.rules }),
         ...(row.origin_team_id === null ? {} : { originTeamId: row.origin_team_id }),
-        coordinator: { type: "instance", instanceId: row.coordinator_instance_id },
+        coordinator: { type: "instance", instanceId: row.coordinator_agent_instance_id },
 });
 
-export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator">;
+export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator" | "removeFromProject">;
 
 export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger =>
 {
@@ -93,7 +95,7 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
                 }
 
                 await client.query(
-                    `insert into os.project (id, tenant_id, name, pinned, created_at, origin_team_id, coordinator_instance_id, visibility, purpose, created_by)
+                    `insert into os.project (id, tenant_id, name, pinned, created_at, origin_team_id, coordinator_agent_instance_id, visibility, purpose, created_by)
                      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
                     [project.id, tenantId, project.name, project.pinned, project.createdAt, project.originTeamId ?? null, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy],
                 );
@@ -113,8 +115,8 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
         updateProject: async (tenantId, id, patch) =>
         {
             const changed = await rows<{ id: string }>(
-                "update os.project set name = coalesce($3, name), pinned = coalesce($4, pinned), purpose = coalesce($5, purpose) where tenant_id = $1 and id = $2 returning id",
-                [tenantId, id, patch.name ?? null, patch.pinned ?? null, patch.purpose ?? null],
+                "update os.project set name = coalesce($3, name), pinned = coalesce($4, pinned), purpose = coalesce($5, purpose), rules = coalesce($6::text[], rules) where tenant_id = $1 and id = $2 returning id",
+                [tenantId, id, patch.name ?? null, patch.pinned ?? null, patch.purpose ?? null, patch.rules === undefined ? null : [...patch.rules]],
             );
 
             return changed.length === 0 ? undefined : projectOf(tenantId, id);
@@ -138,18 +140,25 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
                 return undefined;
             }
 
-            await rows("insert into os.project_invitee (project_id, tenant_id, user_id, instance_id, invited_at) values ($2, $1, $3, $4, $5) on conflict do nothing", [tenantId, projectId, userId, instanceId, now]);
+            await rows("insert into os.project_invitee (project_id, tenant_id, user_id, agent_instance_id, invited_at) values ($2, $1, $3, $4, $5) on conflict do nothing", [tenantId, projectId, userId, instanceId, now]);
 
             return projectOf(tenantId, projectId);
         },
         setProjectCoordinator: async (tenantId, projectId, coordinator) =>
         {
             const changed = await rows<{ id: string }>(
-                `update os.project set coordinator_instance_id = $3 where tenant_id = $1 and id = $2 and ${INSTANCE_IN_TENANT("$3")} returning id`,
+                `update os.project set coordinator_agent_instance_id = $3 where tenant_id = $1 and id = $2 and ${INSTANCE_IN_TENANT("$3")} returning id`,
                 [tenantId, projectId, coordinator.instanceId],
             );
 
             return changed.length === 0 ? undefined : projectOf(tenantId, projectId);
+        },
+        removeFromProject: async (tenantId, projectId, agent) =>
+        {
+            // ⚠ 그 에이전트의 트리거 줄과 실행 기록은 외래 키(`project_trigger` → `project_invitee`)의 cascade 가 함께 지운다
+            await rows("delete from os.project_invitee where tenant_id = $1 and project_id = $2 and agent_instance_id = $3", [tenantId, projectId, agent.instanceId]);
+
+            return projectOf(tenantId, projectId);
         },
     };
 };

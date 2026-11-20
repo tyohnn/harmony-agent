@@ -8,7 +8,7 @@ import { personOf, type KernelConfig } from "./config";
  * `docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-DB에-자리와-사람마다-둔다.md`).
  *
  * ⚠ **사람 번호는 늘 호출한 설정(`config.principal`)에서 온다.** 창구가 남의 번호를 실을 길이 없어, 읽기도 거두기도 제 줄만 닿는다.
- * ⚠ **지금 볼 수 없게 된 자리의 이름은 싣지 않는다.** 빠진 비공개 채널 · 보관한 배포 · 삭제한 팀처럼 지금 그 사람이 볼 수 없는 자리의 규칙은
+ * ⚠ **지금 볼 수 없게 된 자리의 이름은 싣지 않는다.** 빠진 비공개 채널 · 보관한 고용한 에이전트 · 삭제한 팀처럼 지금 그 사람이 볼 수 없는 자리의 규칙은
  *    `place: { kind: "hidden" }` 로만 서고, 그래도 거둘 수 있다. 제 줄이라 거두는 것은 막지 않는다.
  * ⚠ 거둔 규칙은 따로 할 일이 없다. 턴을 열 때마다 DB 를 읽으므로(`permission-rules.ts`) 그 사람이 시작한 다음 턴이 다시 묻는다.
  */
@@ -34,7 +34,7 @@ export interface MyRules
 
 const HIDDEN: RulePlace = { kind: "hidden" };
 
-/** 배포 없는 세션의 이름이 없을 때 */
+/** 고용한 에이전트 없는 세션의 이름이 없을 때 */
 const UNTITLED = "제목 없는 세션";
 
 /** 자리 하나의 이름. 그 사람이 지금 볼 수 없으면 `hidden` 이다 */
@@ -50,7 +50,7 @@ const placeOf = async (seat: string, userId: string, roster: FullRoster, config:
         return record === undefined || !canSeeSession(config.principal, await seatOf(record, config), roster) ? HIDDEN : { kind: "session", name: record.title ?? (record.header.prompt.trim() === "" ? UNTITLED : record.header.prompt.slice(0, 60)) };
     }
 
-    const instance = await config.store.getInstance(config.tenantId, head);
+    const instance = await config.store.getAgentInstance(config.tenantId, head);
 
     if (instance === undefined || instance.status === "archived")
     {

@@ -23,10 +23,10 @@
 | `sandbox.ts` | 화면의 출처(7b-1): 이름 짓기(`ui.domain` · `openai/widgetDomain` 이나 `app--<앱 번호>`) · 출처의 프레임 · Host 에서 이름 읽기, `ui.permissions` → `allow`, 테두리, 목록과 읽은 답의 `_meta` 합치기, 프록시에 보내는 리소스 알림 |
 | `catalog.ts` | 앱 서버의 목록 여러 쪽(`nextCursor`)과 리소스 프레임이 주소에 맞는지 |
 | `files.ts` | ChatGPT 의 파일 칸(`openai/fileParams`)을 서버의 파일로 다시 채우는 규칙과, 쓰는 중인 넣은 값을 닫아 읽기(`recoverJson`) |
-| `events.ts` | MCP Events 구독(8b): 구독의 모양(`AppSubscription`), `events/list` 읽기, 구독 · 끊기의 매개변수, 콜백이 받은 본문 읽기와 challenge, 이벤트를 실행하기로 옮기기(`appEventWake`) |
+| `events.ts` | MCP Events(8b): `events/list` 읽기, 구독 · 끊기의 매개변수, 콜백이 받은 본문 읽기와 challenge, 거절의 이유(`subscribeFailureOf`). 구독은 프로젝트의 앱 이벤트 트리거 줄이 갖는다(2026-11-18, `@os-playground/agents` 의 `project-trigger.ts`). 옛 실행 기록의 출처 모양(`AppEventSource`)만 남겼다 |
 | `oauth-discovery.ts` | OAuth 발견(7b-2): 401 의 Bearer 도전 읽기, 보호 자원 · 인가 서버 메타데이터의 주소 턴과 읽기(`resource` · `issuer` · S256 · https 검사), 정준 자원 주소 |
 | `oauth-flow.ts` | OAuth 흐름(7b-2): 등록 선택하기(미리 받은 번호 → CIMD → 동적 등록), 범위와 단계 올리기 · 모자란 범위(`scopeShortfall`), 인가 주소, 콜백 확인(state → iss → error), 토큰 요청과 답, 갱신 규칙(`freshness`) |
-| `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`: 주인 `holder` · 인가 서버의 사용자 `subject`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`, 주인마다), 주인의 키(`org` · `team:` · `project:` · `person:` · 배포의 에이전트 계정 `agent:`)와 줄을 보는 턴(`holderChain`: 주인 → 조직 공개, 배포의 부름은 `callChain`: 에이전트 계정 → 주인 → 조직 공개, DM 은 빼고) · 자격 증명의 종류(`kind`: `oauth` · 에이전트 계정 `agent` . 2026-11-18 전에 붙여 넣은 API 키의 줄 `token` 은 같은 날 지웠고 파일 DB 는 열 때 `withoutRetiredKeys` 로 걷는다) · 범위가 모자란 도구(2026-11-06): 모자란 범위와 막힌 도구 적기(`noteShortfall`, 연결은 그대로) · 다시 인가한 뒤 남는 것(`shortfallAfterGrant`) · 「권한 더 받기」의 범위(`stepUpScope`) · 지난 「다시 연결(scope)」 줄 읽기(`fromLegacyScope`) |
+| `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`: 주인 `holder` · 인가 서버의 사용자 `subject`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`, 주인마다), 주인의 키(`org` · `team:` · `project:` · `person:` · 고용한 에이전트의 에이전트 계정 `agent:`)와 줄을 보는 턴(`holderChain`: 주인 → 조직 공개, 고용한 에이전트의 부름은 `callChain`: 에이전트 계정 → 주인 → 조직 공개, DM 은 빼고) · 자격 증명의 종류(`kind`: `oauth` · 에이전트 계정 `agent` . 2026-11-18 전에 붙여 넣은 API 키의 줄 `token` 은 같은 날 지웠고 파일 DB 는 열 때 `withoutRetiredKeys` 로 걷는다) · 범위가 모자란 도구(2026-11-06): 모자란 범위와 막힌 도구 적기(`noteShortfall`, 연결은 그대로) · 다시 인가한 뒤 남는 것(`shortfallAfterGrant`) · 「권한 더 받기」의 범위(`stepUpScope`) · 지난 「다시 연결(scope)」 줄 읽기(`fromLegacyScope`) |
 | `oauth-identity.ts` | 사람의 줄을 맺을 때 `openid` 를 청할지(`withOpenId`)와 토큰 끝점이 준 ID 토큰의 `sub`(`idTokenSubject`, iss · aud · exp 를 견준다) |
 | `agent-client.ts` | 에이전트의 계정(2026-11-06): 인가 서버가 받는지(`acceptsAgentClients`: 등록 끝점 · `private_key_jwt`), 소유자의 토큰으로 보낼 등록 본문(`agentRegistrationRequest`: 이름 · `jwks_uri` 만, RFC 7591) · 답 읽기(`readAgentRegistration`: 비밀은 버리고 https 가 아닌 관리 주소는 관리 토큰과 함께 버린다) · 증서의 칸(`clientAssertionClaims`: iss = sub = 클라이언트 번호, aud = issuer, 5분) · 토큰 요청 본문(`clientCredentialsBody`) |
 | `openai-tools.ts` | ChatGPT 의 도구 칸: 도구의 `securitySchemes`(`securitySchemesOf` · `toolAccess`: 열림 · 연결부터 · 단계 올리기, 도구 이름을 주면 막힌 도구도 단계 올리기) · 오류 결과의 `mcp/www_authenticate`(`resultChallenge`) · 화면 번호(`withWidgetSession`) · 연결한 계정(`profileToolOf` · `readProfile`) · 호출의 힌트(`callHints` · `userLocationOf`, 좌표 없이 시간대와 나라만) |
@@ -48,19 +48,19 @@
 | `evals.ts` | 콘솔의 평가(7d-4): 케이스와 실행의 모양, 케이스 읽기(`readEvalCase`) · 제출의 테스트 케이스 옮기기(`reviewCases`), 도구로만 하는 판정(`gradeCase`), 요약(`runSummary`)과 지난 실행과 견주기(`compareRuns`) |
 | `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 버전(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
 
-- ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 Store 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
+- ⚠ 자격 증명 · 설치한 앱의 모양은 여기서 정하고 Store 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
 - ⚠ 화면의 출처 이름은 앱 번호에 없는 하이픈 둘(`app--`)로 기본값을 나눈다. 앱이 적은 출처에서 하이픈 둘이 나오면 버린다
   (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
 - ⚠ 파일 칸의 `download_url` 은 늘 서버가 다시 짓는다. 넣은 값에서 믿는 것은 `file_id` 하나다.
 - ⚠ OAuth 의 판정은 여기의 순수 함수가 하고, 주소를 호출하고 봉인하는 일은 커널이 한다
   (`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).
-- ⚠ 앱 이벤트의 data 는 말에 넣지 않는다. 실행한 세션의 말은 배포의 초기 메시지이고 data 는 파일로 붙는다
+- ⚠ 앱 이벤트의 data 는 말에 넣지 않는다. 실행한 세션의 말은 그 트리거 줄의 말이고 data 는 파일로 붙는다
   (`docs/decisions/2026-11-05-앱이-배포를-실행하는-길은-MCP-Events-의-웹훅-하나다.md`). 재실행의 메모도 같다.
 - ⚠ 커넥터 · 묶음 · 버전 · 제출 · 목록은 조직의 경계를 지나는 전역 객체다. 누가 고칠 수 있는지(`ownsConnector` · `move`)는 여기서 정하고 커널이 호출한다
   (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
 - ⚠ 묶음은 훅 · 로컬 서버 · API 키 인증 · 프레임 주소를 받지 않는다. 비밀은 묶음에 두지 않는다.
 - ⚠ 앱의 자격 증명은 대화가 열린 자리(청중)의 것이다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
-  배포가 채널 · 조직의 자리에서 호출하면 소유자가 앱에 등록한 그 배포의 에이전트 계정이 먼저이고, 등록과 증서에는 이름 · 이메일 · 비밀을 싣지 않는다
+  고용한 에이전트가 채널 · 조직의 자리에서 호출하면 소유자가 앱에 등록한 그 고용한 에이전트의 에이전트 계정이 먼저이고, 등록과 증서에는 이름 · 이메일 · 비밀을 싣지 않는다
   (`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`).
 - ⚠ 호출의 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`)는 판정에 쓰지 않는다. `securitySchemes` 도 선택하기일 뿐이고
   앱 서버가 호출할 때마다 토큰을 확인한다(`docs/decisions/2026-11-06-ChatGPT-확장의-칸은-표준을-먼저-읽고-힌트는-판정에-쓰지-않는다.md`).

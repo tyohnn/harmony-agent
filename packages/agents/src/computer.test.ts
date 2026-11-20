@@ -4,7 +4,7 @@ import { specText, type EnvironmentSpec } from "./computer";
 import { credentialAllowed, defaultEnvironmentDraft } from "./environment";
 
 /**
- * 배포의 컴퓨터가 뜬 설정을 세션에 남기는 글(`specText`)과, 환경의 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지(`credentialAllowed`).
+ * 고용한 에이전트의 컴퓨터가 뜬 설정을 세션에 남기는 글(`specText`)과, 환경의 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지(`credentialAllowed`).
  */
 const spec: EnvironmentSpec = { config: defaultEnvironmentDraft().config, computer: defaultEnvironmentDraft().computer };
 

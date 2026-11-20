@@ -97,6 +97,12 @@ const nextConfig: NextConfig =
         ],
     }],
 
+    // 고용한 에이전트의 옛 주소(2026-11-19 전)를 새 주소로 넘긴다. 남아 있는 링크와 즐겨찾기가 그대로 닿는다. 질의(`?tab=`)는 Next 가 함께 넘긴다
+    redirects: async () => [
+        { source: "/agents/deployments/:id", destination: "/agents/hired/:id", permanent: true },
+        { source: "/agents/:id/deploy", destination: "/agents/:id/hire", permanent: true },
+    ],
+
     rewrites: async () => ({
         beforeFiles: [{
             source: "/:path((?!sandbox$).*)",

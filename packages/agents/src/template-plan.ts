@@ -1,6 +1,5 @@
 import type { AgentConfig } from "./definition";
 import { canWrite, type Roster } from "./drive";
-import type { Instance } from "./store";
 import type { Member, Team } from "./team";
 import { purposeVerdict } from "./channel-purpose";
 import { purposeOverLimit, validateTemplate, type SkeletonFile, type Template, type TemplateIssue, type TemplateSchedule } from "./template";
@@ -9,7 +8,7 @@ import { renderTemplate, type Placeholder, type TemplateValues } from "./templat
 /**
  * 템플릿을 넣을 계획(11단계). 넣는 조직에 무엇이 생기는지와 무엇이 모자란지를 넣기 전에 정한다. 커널은 이 계획대로만 만든다.
  *
- * 생기는 것은 팀 하나, 팀원마다 정의 하나와 그 정의를 고정한 배포 하나, 팀장, 팀 일정(배포의 일정과 첫 메시지), 팀 공간의 템플릿 파일,
+ * 생기는 것은 팀 하나, 팀원마다 에이전트 정의 하나와 그 에이전트 정의를 고정한 고용한 에이전트 하나, 팀장, 팀 일정(고용한 에이전트의 일정과 첫 메시지), 팀 공간의 템플릿 파일,
  * 승인 자리에 선택한 사람이다. 승인자는 사람 팀원으로 팀에 든다. 팀 채널에 올릴 팀원의 소개도 함께 셈하지만 올리지는 않는다.
  *
  * ⚠ **계획이 서지 않으면 아무것도 만들지 않는다.** 템플릿의 검사 · 채울 값 · 팀 이름 · 승인 자리 · 넣는 사람의 문제를 모두 돌려준다.
@@ -57,23 +56,22 @@ export interface PlannedMember
         readonly name: string;
         readonly initialMessage?: string;
         readonly budgetUsd?: number;
-        readonly schedule?: NonNullable<Instance["schedule"]>;
     };
 }
 
 /**
  * 넣은 뒤 팀 채널에서 팀원이 자기를 알릴 소개 하나. Block 의 Buzz 에서 기본 에이전트가 환영 채널에 자기를 소개하는 자리다.
  *
- * ⚠ **넣는 일은 아무것도 올리지 않는다.** 배포는 세션을 열지 않고, 뒤에 화면이 이 목록을 받아 팀 채널에 올린다.
+ * ⚠ **넣는 일은 아무것도 올리지 않는다.** 고용한 에이전트는 세션을 열지 않고, 뒤에 화면이 이 목록을 받아 팀 채널에 올린다.
  */
 export interface Introduction
 {
     /** 팀원의 키 */
     readonly key: string;
-    /** 정의의 이름. 배포의 이름(역할)과 다를 수 있다 */
+    /** 에이전트 정의의 이름. 고용한 에이전트의 이름(역할)과 다를 수 있다 */
     readonly name: string;
     readonly role: string;
-    /** 한 줄 소개. 정의의 설명을 한 줄로 접은 것이고, 설명이 비었으면 역할을 쓴다 */
+    /** 한 줄 소개. 에이전트 정의의 설명을 한 줄로 접은 것이고, 설명이 비었으면 역할을 쓴다 */
     readonly line: string;
     readonly lead: boolean;
 }
@@ -218,7 +216,6 @@ export const planInjection = (template: Template, input: InjectionInput): Inject
             definitionVersion: member.definitionVersion,
             deployment: {
                 name: member.role,
-                ...(schedule === undefined ? {} : { schedule: { type: "cron", expression: schedule.expression, timezone: schedule.timezone } }),
                 ...(initialMessage === undefined ? {} : { initialMessage }),
                 ...(member.budgetUsd === undefined ? {} : { budgetUsd: member.budgetUsd }),
             },

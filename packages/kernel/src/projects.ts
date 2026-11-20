@@ -1,25 +1,28 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
+import { listApps } from "./apps";
 import { listSessions, type SessionSummary } from "./catalog";
 import { postToCoordinator } from "./channels";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { ensureHarmony } from "./harmony";
 import { isManagedDeployment } from "./managed";
+import { copyAgentTriggers } from "./project-triggers";
 import { listTeams } from "./teams";
+import { releaseAgentTriggers } from "./trigger-app-events";
 import { type OutgoingMessage } from "./turns";
 
 /**
  * 프로젝트. 세션(스레드) 여럿을 묶고, 코디네이터가 스레드를 열고 그 소식을 모아 보고한다(설계 노트 항목 7).
  *
  * ⚠ **코디네이터에게 한 말은 프로젝트 채널의 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다(`tellCoordinator`, 2026-11-06).**
- *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 DB 에만 남고,
+ *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 고용한 에이전트 없는 세션과 그 말(`os.project_message`)은 지난 DB 에만 남고,
  *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
  * ⚠ **프로젝트는 늘 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
  *    선택할 출처로만 적는다. 코디네이터는 선택하지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
- *    바꿀 때는 참여한 에이전트 가운데서 선택한다. 팀 없이도 열 수 있고(2026-11-09) 그때는 조직의 에이전트(배포)를 코디네이터로 꼭 선택해야 한다
+ *    바꿀 때는 참여한 에이전트 가운데서 선택한다. 팀 없이도 열 수 있고(2026-11-09) 그때는 조직의 고용한 에이전트를 코디네이터로 꼭 선택해야 한다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` · `2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
  * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 호출하는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
  *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 멘션하려면 구성원이어야 하기 때문이다.
@@ -105,7 +108,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return plan;
     }
 
-    // ⚠ 코디네이터는 하모니라 모든 사람의 프로젝트를 맡는다. 그래서 `coordinatesOthersProject`(배포 하나는 한 사람의 프로젝트들만)를 걸지 않는다.
+    // ⚠ 코디네이터는 하모니라 모든 사람의 프로젝트를 맡는다. 그래서 `coordinatesOthersProject`(고용한 에이전트 하나는 한 사람의 프로젝트들만)를 걸지 않는다.
     //    하모니의 자리 없는 턴은 맡은 프로젝트가 여럿이라 프로젝트 없는 턴이다(`runner.ts` 의 `projectOfDeployment`)
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
@@ -133,9 +136,9 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
 /**
  * 조직의 에이전트를 프로젝트에 더한다. 그 프로젝트 공간을 읽고 쓰게 되고, 하모니가 일을 맡길 수 있다. 사람은 더하지 않는다(`person`, 2026-11-17).
- * 하모니는 이미 코디네이터라 따로 더하지 않는다(`managed`).
+ * 하모니는 이미 코디네이터라 따로 더하지 않는다(`managed`). 더하는 사람도 빼는 사람처럼 만든 사람 하나이고 다른 조직원은 `view-only` 다(2026-11-19).
  */
-export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | undefined> =>
+export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | "view-only" | undefined> =>
 {
     // ⚠ 프로젝트를 다루는 사람은 만든 사람 한 명이다(2026-11-17 · 2026-11-18). 사람을 들이는 길은 없고, 에이전트만 더한다
     if (invitee.type === "user")
@@ -143,7 +146,79 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
         return "person";
     }
 
-    return await isManagedDeployment(invitee.instanceId, config) ? "managed" : config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
+    if (await isManagedDeployment(invitee.instanceId, config))
+    {
+        return "managed";
+    }
+
+    const before = await getProject(id, config);
+
+    if (before === undefined)
+    {
+        return undefined;
+    }
+
+    if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
+    {
+        return "view-only";
+    }
+
+    const project = await config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
+    const joinedNow = !before.invitees.some((row) => row.type === "instance" && row.instanceId === invitee.instanceId);
+
+    // ⚠ 새로 더한 에이전트만 그 에이전트 정의의 트리거를 프로젝트의 줄로 복사한다(2026-11-18). 이미 더한 에이전트를 다시 더해도 줄이 겹치지 않는다
+    if (project !== undefined && joinedNow)
+    {
+        await copyAgentTriggers(id, invitee.instanceId, config, now);
+    }
+
+    return project;
+};
+
+/**
+ * 프로젝트의 앱(2026-11-19). 프로젝트의 턴은 만든 사람이 추가한 앱으로 돌아(`runnerOf`), 화면의 「앱」 탭은 보는 사람이 아니라 만든 사람의 앱 목록을 보인다.
+ * 이름과 번호만 돌려주고 그 사람의 연결 상태는 싣지 않는다(보는 것과 그 사람의 연결을 들여다보는 것은 다르다, 보안 리뷰 2026-11-18).
+ * 볼 수 없는 프로젝트는 `undefined` 다.
+ */
+export const projectMakerApps = async (id: string, config: KernelConfig): Promise<ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined> =>
+{
+    const project = await getProject(id, config);
+
+    if (project === undefined)
+    {
+        return undefined;
+    }
+
+    return (await listApps({ ...config, runner: { kind: "person", userId: project.createdBy } })).map((app) => ({ id: app.id, name: app.name }));
+};
+
+/**
+ * 따로 더한 에이전트를 프로젝트에서 뺀다(2026-11-18). 그 에이전트의 트리거 줄도 함께 빠진다. 없거나 볼 수 없는 프로젝트면 `undefined`(부재),
+ * 고칠 수 없는 사람은 `view-only`(만든 사람만 다룬다, 2026-11-18), 코디네이터(하모니)는 빼지 못해 `coordinator` 다.
+ */
+export const removeFromProject = async (id: string, agent: AgentActor, config: KernelConfig): Promise<Project | "coordinator" | "view-only" | undefined> =>
+{
+    const project = await getProject(id, config);
+
+    if (project === undefined)
+    {
+        return undefined;
+    }
+
+    if (project.coordinator.instanceId === agent.instanceId)
+    {
+        return "coordinator";
+    }
+
+    if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
+    {
+        return "view-only";
+    }
+
+    // ⚠ 그 에이전트의 앱 이벤트 줄은 DB 가 함께 지우므로, 지우기 전에 앱에서 구독을 뗀다
+    await releaseAgentTriggers(id, agent.instanceId, config);
+
+    return config.store.removeFromProject(config.tenantId, id, agent);
 };
 
 /**
@@ -165,7 +240,7 @@ export const updateProject = async (id: string, change: { readonly name?: string
  * 코디네이터에게 말한다. 호출한 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다
  * (`postToCoordinator`). 답은 그 메시지의 스레드에 선다. 남긴 메시지의 번호(스레드의 뿌리)를 돌려주고, 남기지 못했으면 `undefined` 다.
  *
- * ⚠ 2026-11-06 까지는 배포 없는 세션을 열고 말을 프로젝트(`project.messages`)에 적었다. 지난 DB 의 그 말은 본문에 옛 메시지로 남는다.
+ * ⚠ 2026-11-06 까지는 고용한 에이전트 없는 세션을 열고 말을 프로젝트(`project.messages`)에 적었다. 지난 DB 의 그 말은 본문에 옛 메시지로 남는다.
  */
 export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
 {

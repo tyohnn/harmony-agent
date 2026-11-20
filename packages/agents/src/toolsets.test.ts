@@ -1,70 +1,66 @@
 import { describe, expect, it } from "vitest";
 
 import { blankConfig } from "./definition";
-import { agentToolset, customTools, fromDescription, mcpChoice, multiagentFlags, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice, advisorModel, subagentIds, webFetchDomains, withAdvisorModel, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds } from "./toolsets";
-import { decodeAgentConfig } from "./definition";
+import { agentToolset, fromDescription, multiagentFlags, toolEnabled, withAgentToolset, withMultiagent, withoutAgentToolset, withToolEnabled, advisorModel, subagentIds, webFetchDomains, withAdvisorModel, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds } from "./toolsets";
+import { decodeAgentConfig, storedConfig } from "./definition";
 
-describe("도구 권한", () =>
+describe("기본 제공 도구의 켜기와 끄기", () =>
 {
-    it("빈 정의는 웹 도구 둘(web_fetch · web_search)까지 기본 제공 도구를 모두 자동으로 켠다(사람이 정했다, 2026-11-06)", () =>
+    it("빈 에이전트 정의는 웹 도구 둘(web_fetch · web_search)까지 기본 제공 도구를 모두 켜고 권한 칸을 적지 않는다 — 권한은 고용한 에이전트가 정한다(2026-11-18)", () =>
     {
         const config = blankConfig("리뷰어");
 
-        expect(toolChoice(config, "bash")).toBe("auto");
-        expect(toolChoice(config, "web_fetch")).toBe("auto");
-        expect(toolChoice(config, "web_search")).toBe("auto");
+        expect(config.tools).toEqual([{ type: "agent_toolset_20260401", default_config: { enabled: true } }]);
+        expect(toolEnabled(config, "web_fetch")).toBe(true);
+        expect(toolEnabled(config, "web_search")).toBe(true);
     });
 
-    it("한 도구의 권한은 그 도구의 줄 → 기본값 → Managed Agents 의 기본값(늘 허용) 차례로 정한다", () =>
+    it("한 도구가 켜졌는지는 그 도구의 줄 → 기본값 → 켬 차례로 정한다", () =>
     {
         const bare = { ...blankConfig("가"), tools: [{ type: "agent_toolset_20260401" as const }] };
 
-        expect(toolChoice(bare, "read")).toBe("always_allow");
-        expect(toolChoice(withToolChoice(bare, "bash", "always_ask"), "bash")).toBe("always_ask");
-        expect(toolChoice(withToolChoice(bare, "bash", "always_ask"), "read")).toBe("always_allow");
+        expect(toolEnabled(bare, "read")).toBe(true);
+        expect(toolEnabled(withToolEnabled(bare, "bash", false), "bash")).toBe(false);
+        expect(toolEnabled(withToolEnabled(bare, "bash", false), "read")).toBe(true);
+        expect(toolEnabled({ ...bare, tools: [{ type: "agent_toolset_20260401" as const, default_config: { enabled: false } }] }, "read")).toBe(false);
     });
 
-    it("도구 하나의 권한을 바꾸면 그 줄만 바뀌고, 모두 바꾸기는 도구마다의 줄을 삭제하고 기본값만 남긴다", () =>
-    {
-        const one = withToolChoice(blankConfig("가"), "web_fetch", "always_ask");
-
-        expect(toolChoice(one, "web_fetch")).toBe("always_ask");
-        expect(toolChoice(one, "web_search")).toBe("auto");
-
-        const all = withAllTools(one, "always_allow");
-
-        expect(all.tools).toEqual([{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "always_allow" } } }]);
-        expect(toolChoice(withAllTools(one, "off"), "bash")).toBe("off");
-    });
-
-    it("기본 제공 도구 묶음을 빼면 모두 끈 것이고, 다시 더하면 빈 정의의 시작점으로 돌아간다", () =>
+    it("기본 제공 도구 묶음을 빼면 모두 끈 것이고, 다시 더하면 빈 에이전트 정의의 시작점으로 돌아간다", () =>
     {
         const without = withoutAgentToolset(blankConfig("가"));
 
-        expect(toolChoice(without, "read")).toBe("off");
-        expect(toolChoice(withAgentToolset(without), "read")).toBe("auto");
+        expect(toolEnabled(without, "read")).toBe(false);
+        expect(toolEnabled(withAgentToolset(without), "read")).toBe(true);
     });
 });
 
-describe("MCP 서버", () =>
+describe("옛 버전의 에이전트 정의", () =>
 {
-    it("MCP 서버를 더하면 그 서버의 도구 묶음이 늘 묻기로 서고, 권한을 바꾸면 그 서버의 기본값이 바뀐다", () =>
+    it("MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸이 남아 있어도 읽히고, 그 칸은 버린다 — 데이터가 없어 옮기지 않고 걷었다(2026-11-18)", () =>
     {
-        const added = withMcpServer(blankConfig("가"), { name: "sentry", url: "https://mcp.sentry.dev/mcp" });
+        const legacy = {
+            ...blankConfig("옛"),
+            tools: [
+                { type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } }, configs: [{ name: "bash", enabled: true, permission_policy: { type: "always_ask" } }] },
+                { type: "mcp_toolset", mcp_server_name: "linear", default_config: { enabled: true } },
+                { type: "custom", name: "get_weather", description: "날씨", input_schema: {} },
+            ],
+            mcp_servers: [{ type: "url", name: "linear", url: "https://mcp.linear.app/mcp" }],
+            skills: [{ type: "anthropic", skill_id: "pdf" }],
+        };
+        const read = decodeAgentConfig(JSON.parse(JSON.stringify(legacy)));
 
-        expect(added.mcp_servers).toEqual([{ type: "url", name: "sentry", url: "https://mcp.sentry.dev/mcp" }]);
-        expect(mcpChoice(added, "sentry")).toBe("always_ask");
-        expect(mcpChoice(withMcpChoice(added, "sentry", "auto"), "sentry")).toBe("auto");
+        expect(read._tag === "Some" ? read.value : undefined).toEqual({
+            ...blankConfig("옛"),
+            tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true }, configs: [{ name: "bash", enabled: true }] }],
+        });
     });
 
-    it("같은 이름으로 다시 더하면 주소만 바뀌고, 빼면 서버와 그 도구 묶음이 함께 빠진다", () =>
+    it("DB 에 저장된 에이전트 정의를 읽을 때도 걷은 칸을 버리고, 모양이 깨진 것은 그대로 둔다", () =>
     {
-        const once = withMcpServer(blankConfig("가"), { name: "linear", url: "https://a" });
-        const twice = withMcpServer(withMcpChoice(once, "linear", "always_allow"), { name: "linear", url: "https://b" });
+        const stored = { ...blankConfig("옛"), skills: [{ type: "anthropic", skill_id: "pdf" }] };
 
-        expect(twice.mcp_servers).toEqual([{ type: "url", name: "linear", url: "https://b" }]);
-        expect(mcpChoice(twice, "linear")).toBe("always_allow");
-        expect(withoutMcpServer(twice, "linear")).toMatchObject({ mcp_servers: [], tools: [{ type: "agent_toolset_20260401" }] });
+        expect(storedConfig(stored)).toEqual(blankConfig("옛"));
     });
 });
 
@@ -79,27 +75,8 @@ describe("설명으로 짓는 초안", () =>
     });
 });
 
-describe("커스텀 도구 · 스킬 · 멀티에이전트", () =>
+describe("멀티에이전트", () =>
 {
-    it("커스텀 도구는 같은 이름이면 바꾸고, 빼면 그 도구만 빠진다", () =>
-    {
-        const tool = { name: "get_weather", description: "도시의 날씨", input_schema: { type: "object", properties: { city: { type: "string" } } } };
-        const added = withCustomTool(withCustomTool(blankConfig("가"), tool), { ...tool, description: "도시의 지금 날씨" });
-
-        expect(customTools(added)).toEqual([{ type: "custom", ...tool, description: "도시의 지금 날씨" }]);
-        expect(customTools(withoutCustomTool(added, "get_weather"))).toEqual([]);
-        expect(withoutCustomTool(added, "get_weather").tools).toHaveLength(1);
-    });
-
-    it("스킬은 같은 번호를 두 번 더하지 않고, 빼면 그 스킬만 빠진다", () =>
-    {
-        const skill = { type: "anthropic" as const, skill_id: "xlsx" };
-        const added = withSkill(withSkill(blankConfig("가"), skill), skill);
-
-        expect(added.skills).toEqual([skill]);
-        expect(withoutSkill(added, "xlsx").skills).toEqual([]);
-    });
-
     it("멀티에이전트는 하나라도 켜면 세 칸을 모두 적고(끈 것은 끔으로), 셋 다 끄면 칸을 삭제한다", () =>
     {
         const on = withMultiagent(blankConfig("가"), { workflows: true, subagents: false, advisor: true });
@@ -118,15 +95,14 @@ describe("web_fetch 의 허용 도메인", () =>
         const config = withWebFetchDomains(blankConfig("가"), [" https://Docs.Example.com/guide ", "docs.example.com", "", "github.com"]);
 
         expect(webFetchDomains(config)).toEqual(["docs.example.com", "github.com"]);
-        expect(toolChoice(config, "web_fetch")).toBe("auto");
+        expect(toolEnabled(config, "web_fetch")).toBe(true);
     });
 
-    it("권한을 바꿔도 허용 도메인은 남고, 모두 바꾸기도 도메인 줄은 지키며, 비우면 줄이 사라진다", () =>
+    it("도구를 끄고 켜도 허용 도메인은 남고, 비우면 줄이 사라진다", () =>
     {
         const config = withWebFetchDomains(blankConfig("가"), ["a.com"]);
 
-        expect(webFetchDomains(withToolChoice(config, "web_fetch", "always_ask"))).toEqual(["a.com"]);
-        expect(webFetchDomains(withAllTools(config, "off"))).toEqual(["a.com"]);
+        expect(webFetchDomains(withToolEnabled(withToolEnabled(config, "web_fetch", false), "web_fetch", true))).toEqual(["a.com"]);
         expect(agentToolset(withWebFetchDomains(config, []))?.configs).toBeUndefined();
     });
 

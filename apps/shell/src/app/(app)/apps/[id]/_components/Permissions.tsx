@@ -22,7 +22,7 @@ import { permissionsOf } from "./StoreInstall";
  * - 「도구」: 커넥터의 도구를 읽기 · 쓰기로 묶고 도구마다 허용 · 승인 필요 · 막기를 고른다(`ToolPermissions`, 조직 소유자만 고치고 다른 사람에게는 읽기 전용).
  *   연결(계정)마다 앱 번호가 달라 정책도 연결마다 서므로, 연결이 여럿이면 연결 이름을 앞에 단다. 스캔한 도구가 없으면 읽기 전용 목록이다.
  * - 「허용한 권한」과 「권한 관리」(동의 고치기 · 앱이 한 일, `AppPermissionsDialog`).
- * - 조직 소유자에게 「에이전트 계정」(배포를 앱에 에이전트로 등록).
+ * - 조직 소유자에게 「에이전트 계정」(고용한 에이전트를 앱에 에이전트로 등록).
  */
 function ToolList({ row }: { readonly row: StoreConnectorRow })
 {

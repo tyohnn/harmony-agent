@@ -13,7 +13,7 @@ import { fitsText, validDrivePath } from "./drive";
  * 들어가는 것은 이렇다.
  * - 팀원: 에이전트 정의(Managed Agents 모양의 설정과 그 버전 번호)와 역할. 팀장은 그 가운데 하나다(`lead`).
  * - 필요한 앱(앱 매니페스트의 번호)과 그 앱에 줄 권한.
- * - 팀 일정: 팀원의 배포마다 cron 과 IANA 시간대와 그때 보낼 말.
+ * - 팀 일정: 팀원의 고용한 에이전트마다 cron 과 IANA 시간대와 그때 보낼 말.
  * - 승인 자리: 넣는 조직이 사람에게 주는 이름 붙은 자리.
  * - 팀 공간의 프레임: 경로와 내용(지침 · 프레임).
  * - 프로젝트 템플릿: 새 프로젝트를 열 때 생길 폴더 · 파일 · 첫 메시지 · 일정.
@@ -21,8 +21,8 @@ import { fitsText, validDrivePath } from "./drive";
  * - 채울 칸: 이름 · 표시 이름 · 종류 · 필수 · 기본값. 프롬프트 · 첫 메시지 · 일정의 말 · 파일 내용 · 목적의 `{{이름}}` 에 들어간다(`template-render.ts`).
  *
  * ⚠ **기억 · 프레임 밖의 드라이브 파일 · 대화는 들어가지 않는다.** 템플릿은 일하는 방식이고, 그 조직이 쌓은 것은 그 조직의 것이다.
- * ⚠ **템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다.** v1 을 넣은 조직은 올리기로 선택할 때까지 v1 을 실행한다.
- * ⚠ 팀원 · 팀장 · 일정은 템플릿 안에서 팀원의 키(`key`)로 서로를 가리킨다. 넣을 때 그 키가 새 정의와 배포의 번호로 바뀐다.
+ * ⚠ **템플릿은 에이전트 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다.** v1 을 넣은 조직은 올리기로 선택할 때까지 v1 을 실행한다.
+ * ⚠ 팀원 · 팀장 · 일정은 템플릿 안에서 팀원의 키(`key`)로 서로를 가리킨다. 넣을 때 그 키가 새 에이전트 정의와 고용한 에이전트의 번호로 바뀐다.
  * ⚠ 목적은 없어도 된다(`optionalKey`). 목적 칸이 서기 전에 저장한 버전도 그대로 읽히고, 넣으면 목적이 빈 팀 · 프로젝트가 선다.
  */
 export const VariableKind = Schema.Literals(["text", "url", "list", "choice"]);
@@ -42,12 +42,12 @@ export const TemplateVariable = Schema.Struct({
 
 export type TemplateVariable = typeof TemplateVariable.Type;
 
-/** 팀원 하나. 넣으면 정의 하나와 그 정의를 고정한 배포 하나가 선다. 배포의 이름은 역할이다 */
+/** 팀원 하나. 넣으면 에이전트 정의 하나와 그 에이전트 정의를 고정한 고용한 에이전트 하나가 선다. 고용한 에이전트의 이름은 역할이다 */
 export const TemplateMember = Schema.Struct({
     key: Schema.String,
     role: Schema.String,
     agent: AgentConfig,
-    /** 이 설정을 뽑아 온 정의의 버전 번호. 넣는 조직에서는 새 정의의 1 버전이 된다 */
+    /** 이 설정을 뽑아 온 에이전트 정의의 버전 번호. 넣는 조직에서는 새 에이전트 정의의 1 버전이 된다 */
     definitionVersion: Schema.Number,
     /** 일정 없이 「지금 실행」으로 보낼 첫 메시지. 일정이 있는 팀원은 일정의 말이 첫 메시지이다 */
     initialMessage: Schema.optionalKey(Schema.String),
@@ -56,7 +56,7 @@ export const TemplateMember = Schema.Struct({
 
 export type TemplateMember = typeof TemplateMember.Type;
 
-/** 일정. 팀원(키)의 배포를 그 시간대의 cron(`expression`)에 실행하고 말을 보낸다. 배포의 일정과 같은 모양이다 */
+/** 일정. 팀원(키)의 고용한 에이전트를 그 시간대의 cron(`expression`)에 실행하고 말을 보낸다. 고용한 에이전트의 일정과 같은 모양이다 */
 export const TemplateSchedule = Schema.Struct({
     member: Schema.String,
     expression: Schema.String,
@@ -119,7 +119,7 @@ export type Template = typeof Template.Type;
 
 export const decodeTemplate = Schema.decodeUnknownOption(Template);
 
-/** DB 의 템플릿. 정의처럼 지금 버전과 그 내용을 함께 준다 */
+/** DB 의 템플릿. 에이전트 정의처럼 지금 버전과 그 내용을 함께 준다 */
 export interface TemplateRecord
 {
     readonly id: string;
@@ -153,7 +153,7 @@ export interface TeamTemplate
     /** 채운 값. 기본값으로 채운 칸까지 들어 있다 */
     readonly values: Readonly<Record<string, string>>;
     readonly approvers: ReadonlyArray<{ readonly slot: string; readonly userId: string }>;
-    /** 팀원의 키마다 넣는 조직에 선 정의와 배포 */
+    /** 팀원의 키마다 넣는 조직에 선 에이전트 정의와 고용한 에이전트 */
     readonly members: ReadonlyArray<{ readonly key: string; readonly agentId: string; readonly instanceId: string }>;
     readonly content: Template;
     readonly injectedAt: string;
@@ -161,7 +161,7 @@ export interface TeamTemplate
 
 export const sameTemplate = (left: Template, right: Template): boolean => sameJson(left, right);
 
-/** 저장의 결과. 정의의 고침(`updateOutcome`)과 같은 규칙이다 */
+/** 저장의 결과. 에이전트 정의의 고침(`updateOutcome`)과 같은 규칙이다 */
 export const templateOutcome = (current: TemplateVersion, next: Template, expected?: number): UpdateOutcome =>
 {
     if (expected !== undefined && expected !== current.version)

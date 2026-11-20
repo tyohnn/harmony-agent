@@ -89,7 +89,7 @@ export const memoryAppAccess = (state: LedgerState, save: () => void): AppAccess
 
     scheduleAppWake: async (tenantId, wake) =>
     {
-        if (ofTenant(state.instances, tenantId, wake.deploymentId) === undefined)
+        if (ofTenant(state.agentInstances, tenantId, wake.deploymentId) === undefined)
         {
             return undefined;
         }
@@ -115,7 +115,7 @@ export const memoryAppAccess = (state: LedgerState, save: () => void): AppAccess
             return undefined;
         }
 
-        const record: AppWake = { ...found, status: settled.status, settledAt: settled.now, ...(settled.runId === undefined ? {} : { runId: settled.runId }) };
+        const record: AppWake = { ...found, status: settled.status, settledAt: settled.now };
 
         state.appWakes[id] = record;
         save();

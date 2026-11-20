@@ -5,7 +5,7 @@ import { parseCron, upcomingRuns, validTimezone, type Schedule } from "./cron";
  * 프로세스 안의 예약인데, 커널은 턴마다 `query()` 를 새로 열어 `resume` 으로 이으므로 턴 사이에 프로세스가 없다. 그래서 DB 에 적고 시계(`tick`)가
  * 때가 되면 그 세션에 프롬프트를 보낸다.
  *
- * ⚠ **배포의 일정과 다르다.** 배포의 일정은 정의대로 새 세션을 열고, 이 예약은 그 세션을 잇는다.
+ * ⚠ **고용한 에이전트의 일정과 다르다.** 고용한 에이전트의 일정은 에이전트 정의대로 새 세션을 열고, 이 예약은 그 세션을 잇는다.
  * ⚠ 한 번(`at`)과 되풀이(`schedule`, 다섯 칸 cron) 둘이다. 되풀이는 클로드 코드처럼 7일 뒤에 저절로 끝난다(`expiresAt`).
  * ⚠ 한 세션에 기다리는 예약은 `SESSION_WAKE_LIMIT` 까지다. 가장 짧게는 1분 뒤다.
  */
@@ -16,7 +16,7 @@ export interface SessionWake
     readonly id: string;
     readonly tenantId: string;
     readonly sessionId: string;
-    /** 그 세션을 연 배포 */
+    /** 그 세션을 연 고용한 에이전트 */
     readonly instanceId: string;
     /** 실행할 때 세션에 보낼 말 */
     readonly prompt: string;

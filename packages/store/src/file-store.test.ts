@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -31,6 +31,34 @@ describe("파일 DB", () =>
 
         expect((await reopened.getSession(tenantId, "11111111-1111-4111-8111-111111111111"))?.updatedAt).toBe("2026-11-04T00:00:01.000Z");
         expect(await reopened.readEvents("11111111-1111-4111-8111-111111111111")).toEqual([{ kind: "event", at: 1, event: { kind: "user.said", text: "하나" } }]);
+    });
+
+    it("조직의 로그에 덧붙여도 상태 파일(ledger.json)을 다시 쓰지 않고, 다시 열면 번호와 커서가 이어진다 — 이벤트마다 상태 전체를 쓰면 쓰기가 몰릴 때 서버가 멈춘다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "tenant-log-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000cc";
+        const first = fileStore(dir);
+
+        await first.ensureTenant({ id: tenantId, name: "가" });
+
+        const before = statSync(join(dir, "ledger.json"));
+
+        for (let index = 0; index < 20; index += 1)
+        {
+            await first.appendTenantEvent(tenantId, { kind: "session.event", topics: [`session:${index}`, "shell"], at: "2026-11-19T00:00:00.000Z" });
+        }
+
+        const after = statSync(join(dir, "ledger.json"));
+
+        expect([after.size, after.mtimeMs, after.ino]).toEqual([before.size, before.mtimeMs, before.ino]);
+
+        await first.advanceLogCursor("thread-notes", tenantId, 0, 12);
+
+        const reopened = fileStore(dir);
+
+        expect((await reopened.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:team:t1"], at: "2026-11-19T00:00:01.000Z" })).seq).toBe(21);
+        expect((await reopened.readTenantEvents(tenantId, 19)).events.map((event) => event.seq)).toEqual([20, 21]);
+        expect(await reopened.readLogCursor("thread-notes", tenantId)).toBe(12);
     });
 
     it("두 서버가 같은 폴더를 열면 한쪽이 쓴 것을 다른 쪽이 다음 부름에 읽고, 그 위에 이어 쓴다", async () =>
@@ -203,6 +231,21 @@ describe("파일 DB", () =>
         expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
     });
 
+    it("2026-11-18 전에 쓴 DB 의 에이전트 정의는 MCP 서버 · 스킬 · 도구 권한 칸을 버리고 읽힌다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "legacy-definition-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000af";
+        const config = { name: "옛", model: { id: "claude-opus-5-5" }, hooks: [], tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }, { type: "mcp_toolset", mcp_server_name: "linear" }], mcp_servers: [{ type: "url", name: "linear", url: "https://mcp.linear.app/mcp" }], skills: [{ type: "anthropic", skill_id: "pdf" }] };
+        const agent = { id: "a", tenantId, version: 1, config, createdAt: "2026-11-04T00:00:00.000Z", updatedAt: "2026-11-04T00:00:00.000Z", archived: false };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: { a: agent }, versions: { a: [{ agentId: "a", version: 1, config, createdAt: agent.createdAt }] }, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        const expected = { name: "옛", model: { id: "claude-opus-5-5" }, hooks: [], tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true } }] };
+
+        expect((await fileStore(dir).getAgent(tenantId, "a"))?.config).toEqual(expected);
+        expect((await fileStore(dir).getAgentVersion(tenantId, "a", 1))?.config).toEqual(expected);
+    });
+
     it("API 키를 걷기 전(2026-11-18)에 쓴 DB 의 커넥터는 로그인으로 읽힌다: api_key 는 oauth 이고 oauth 의 apiKey 칸은 버린다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "connector-auth-"));
@@ -248,7 +291,7 @@ describe("파일 DB", () =>
         expect(readFileSync(join(dir, "ledger.json"), "utf8")).not.toContain("v1.linear");
     });
 
-    it("8단계 전에 쓴 DB 의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>
+    it("8단계 전에 쓴 DB 의 고용한 에이전트는 활성이다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "upgrade-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ab";
@@ -256,9 +299,81 @@ describe("파일 DB", () =>
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
 
-        expect(await fileStore(dir).getInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
-        expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
+        expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active" });
     });
+
+    it("표 이름을 바꾸기 전에 쓴 DB 의 `instances` 는 고용한 에이전트로 읽히고, 다음 저장부터 `agentInstances` 로만 적힌다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "agent-instances-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ae";
+        const instance = { id: "33333333-3333-4333-8333-333333333333", tenantId, agentId: "a", name: "옛 이름의 배포", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active" };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        const store = fileStore(dir);
+
+        expect(await store.getAgentInstance(tenantId, instance.id)).toMatchObject({ name: "옛 이름의 배포" });
+
+        await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
+
+        const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>;
+
+        expect(Object.keys(saved)).not.toContain("instances");
+        expect(saved.agentInstances).toMatchObject({ [instance.id]: { name: "옛 이름의 배포", status: "paused" } });
+        expect(await fileStore(dir).getAgentInstance(tenantId, instance.id)).toMatchObject({ status: "paused" });
+    });
+
+    it("고용한 에이전트의 걷은 칸(schedule · hookTarget)과 걷은 표(hookSecrets · appSubscriptions)는 읽을 때 버리고, 다음 저장부터 적히지 않는다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "gone-wake-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000af";
+        const instance = { id: "44444444-4444-4444-8444-444444444444", tenantId, agentId: "a", name: "옛 실행하기", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active", schedule: { expression: "0 9 * * *", timezone: "Asia/Seoul" }, hookTarget: "latest_session" };
+        const hookSecrets = { [instance.id]: { tenantId, secret: "whsec_old", createdAt: "2026-11-05T00:00:00.000Z" } };
+        const appSubscriptions = { sub: { id: "sub", tenantId, appId: "todo", deploymentId: instance.id, eventNames: ["card.added"], secret: "whsec_sub", status: "active" } };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, agentInstances: { [instance.id]: instance }, hookSecrets, appSubscriptions, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        const store = fileStore(dir);
+        const read = await store.getAgentInstance(tenantId, instance.id);
+
+        expect(read).toMatchObject({ name: "옛 실행하기", status: "active" });
+        expect(Object.keys(read ?? {})).not.toContain("schedule");
+        expect(Object.keys(read ?? {})).not.toContain("hookTarget");
+
+        await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z");
+
+        const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, Record<string, Record<string, unknown>>>;
+
+        expect(Object.keys(saved)).not.toContain("hookSecrets");
+        expect(Object.keys(saved)).not.toContain("appSubscriptions");
+        expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("schedule");
+        expect(Object.keys(saved.agentInstances?.[instance.id] ?? {})).not.toContain("hookTarget");
+    });
+    it("2026-11-19 전에 쓴 DB 의 실행 기록은 읽을 때 버리고, 다음 저장부터 적히지 않는다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "old-runs-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000b0";
+        const instance = { id: "55555555-5555-4555-8555-555555555555", tenantId, agentId: "a", name: "옛 실행", home: "/homes/runs", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z", status: "active" };
+        const base = { tenantId, deploymentId: instance.id, status: "succeeded", startedAt: "2026-11-05T00:00:00.000Z" };
+        const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: "w1" };
+        const runs = [
+            { ...base, id: "r-manual", trigger: "manual" },
+            { ...base, id: "r-schedule", trigger: "schedule", scheduledAt: "2026-11-05T00:00:00.000Z" },
+            { ...base, id: "r-hook", trigger: "webhook", eventId: "msg_1" },
+            { ...base, id: "r-app", trigger: "webhook", eventId: "app-schedule/w1", source },
+        ];
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, agentInstances: { [instance.id]: instance }, runs, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        const store = fileStore(dir);
+
+        expect(await store.updateAgentInstance(tenantId, instance.id, { status: "paused" }, "2026-11-18T00:00:00.000Z")).toMatchObject({ status: "paused" });
+
+        const saved = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>;
+
+        expect(Object.keys(saved)).not.toContain("runs");
+    });
+
     it("바이트 저장소 전에 쓴 DB 의 드라이브 파일과 버전은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "drive-"));

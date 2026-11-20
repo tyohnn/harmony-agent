@@ -66,9 +66,9 @@ export interface ChannelToggles extends SeatToggles
 }
 
 /**
- * 끈 스킬을 뺀 정의의 SDK 선택. `loaded` 는 그 턴에 플러그인으로 실린 스킬의 이름이다. 끈 목록이 없으면(자리가 없는 세션) 그대로다.
+ * 끈 스킬을 뺀 에이전트 정의의 SDK 선택. `loaded` 는 그 턴에 플러그인으로 실린 스킬의 이름이다. 끈 목록이 없으면(자리가 없는 세션) 그대로다.
  *
- * ⚠ 정의가 스킬 필터를 적었으면 그대로 둔다(정의는 켜기의 대상이 아니다). 필터가 없으면 끈 스킬과 꺼진 앱의 스킬을 뺀 필터를 둔다(`narrowSkills`).
+ * ⚠ 에이전트 정의가 스킬 필터를 적었으면 그대로 둔다(에이전트 정의는 켜기의 대상이 아니다). 필터가 없으면 끈 스킬과 꺼진 앱의 스킬을 뺀 필터를 둔다(`narrowSkills`).
  * ⚠ 플러그인 폴더는 그대로 두고 필터로 가린다. 필터는 모델에게서 가리기만 하므로 파일은 셸로 읽을 수 있다(`instances.ts` 의 `definitionOptions` 와 같다).
  */
 export const withoutOffSkills = (definition: DefinitionOptions, loaded: ReadonlyArray<string>, off: TurnedOff | undefined): DefinitionOptions =>

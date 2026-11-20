@@ -6,7 +6,7 @@ import { PERMISSION_COPY, PERMISSIONS } from "@os-playground/apps";
  * 보일 고칠 곳을 선택하고, 넣은 팀원의 소개 글을 짓는다.
  *
  * ⚠ 고칠 곳은 도메인이 `kind` 와 자리(`at`)로만 준다. 문구는 여기 `kind` 마다 하나이고, 칸 · 승인 자리의 이름은 템플릿에서 찾는다.
- * ⚠ 소개 글은 그 배포가 팀 채널에 쓰는 말이라 해요체 화면 글이다. 이름 뒤의 조사(이에요 · 예요)는 받침으로 선택한다.
+ * ⚠ 소개 글은 그 고용한 에이전트가 팀 채널에 쓰는 말이라 해요체 화면 글이다. 이름 뒤의 조사(이에요 · 예요)는 받침으로 선택한다.
  */
 export type TemplateTab = "config" | "members" | "schedules" | "space";
 
@@ -25,7 +25,7 @@ const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
     empty_key: "팀원의 키를 적어 주세요.",
     duplicate_member: "같은 키의 팀원이 둘이에요.",
     invalid_budget: "예산은 0보다 큰 수로 적어 주세요.",
-    invalid_version: "정의의 버전 번호를 확인해 주세요.",
+    invalid_version: "에이전트 정의의 버전 번호를 확인해 주세요.",
     message_twice: "일정이 있는 팀원은 첫 메시지를 따로 두지 않아요. 일정 메시지를 고쳐 주세요.",
     unknown_lead: "팀 코디네이터는 팀원 가운데에서 선택해 주세요.",
     unknown_member: "일정을 받을 팀원을 다시 선택해 주세요.",
@@ -280,7 +280,7 @@ const objectOf = (word: string): string => `${word}${hasFinal(word) ? "을" : "�
 
 /**
  * 넣은 팀원이 팀 채널에 올리는 소개. 이름과 맡은 일(이름과 다를 때) · 팀 코디네이터인지 · 하는 일 한 줄이다.
- * 하는 일은 정의의 설명을 한 줄로 접은 것이고, 설명이 비어 역할과 같으면 적지 않는다.
+ * 하는 일은 에이전트 정의의 설명을 한 줄로 접은 것이고, 설명이 비어 역할과 같으면 적지 않는다.
  */
 export const introductionText = (intro: Pick<Introduction, "name" | "role" | "line" | "lead">): string =>
 {

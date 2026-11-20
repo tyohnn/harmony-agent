@@ -2,13 +2,12 @@ import type { MemoryCapture } from "./memory-capture";
 import type { BrowserCommand, BrowserHostGrant, BrowserLink } from "./store-browser";
 import type { StoredPermissionRule } from "./store-permission-rules";
 import type { StoredToggle } from "./store-toggles";
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
-import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
@@ -21,9 +20,11 @@ import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
 import type { PlanItem } from "./plan";
+import type { TenantEvent } from "./tenant-log";
+import type { ProjectTrigger } from "./project-trigger";
 import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
-import type { Instance, Project, SessionRecord, Tenant } from "./store";
+import type { AgentInstance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
@@ -60,7 +61,8 @@ export interface LedgerState
     projects: Record<string, StoredProject>;
     agents: Record<string, Agent>;
     versions: Record<string, Array<AgentVersion>>;
-    instances: Record<string, Instance>;
+    /** 번호마다 고용한 에이전트. 2026-11-18 전의 파일 DB 는 이 표를 `instances` 로 적었고, 파일 DB 가 읽을 때 옮긴다 */
+    agentInstances: Record<string, AgentInstance>;
     memoryStores: Record<string, MemoryStore>;
     /** 저장소마다 기억. 키는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
     memories: Record<string, Record<string, StoredMemory>>;
@@ -79,17 +81,17 @@ export interface LedgerState
     driveLog: Record<string, Array<FileVersion>>;
     /** 번호마다 드라이브 파일의 공유. 삭제한 파일의 공유는 함께 삭제한다 */
     driveShares: Record<string, StoredDriveShare>;
-    /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
-    runs: Array<DeploymentRun>;
-    /** 배포 번호마다 들어오는 웹훅의 비밀 */
-    hookSecrets: Record<string, { readonly tenantId: string; readonly secret: string; readonly createdAt: string }>;
+    /** 번호마다 프로젝트의 트리거(2026-11-18) */
+    projectTriggers: Record<string, ProjectTrigger>;
+    /** 트리거 번호마다 들어오는 웹훅의 비밀 */
+    triggerSecrets: Record<string, { readonly tenantId: string; readonly secret: string }>;
+    /** 트리거의 실행 한 줄. 잡은 차례대로 쌓는다 */
+    triggerRuns: Array<{ readonly tenantId: string; readonly triggerId: string; readonly key: string; readonly at: string }>;
     /** 팀 템플릿과 그 버전들(11단계) */
     templates: Record<string, TemplateRecord>;
     templateVersions: Record<string, Array<TemplateVersion>>;
     /** 팀 번호마다 그 팀이 실행되는 템플릿 */
     teamTemplates: Record<string, TeamTemplate>;
-    /** 구독 번호마다 앱이 배포를 실행하는 MCP Events 구독(8b) */
-    appSubscriptions: Record<string, AppSubscription>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
@@ -156,7 +158,7 @@ export interface LedgerState
 
     /** 번호마다 환경(13단계) */
     environments: Record<string, Environment>;
-    /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
+    /** 고용한 에이전트 번호마다 그 고용한 에이전트의 컴퓨터. 어느 설정으로 떴는지를 든다 */
     computers: Record<string, Computer>;
 
     /** 환경 번호마다 그 환경의 비밀(2026-11-08). 값은 봉인한 글로만 둔다 */
@@ -186,6 +188,13 @@ export interface LedgerState
     evalRuns: Record<string, EvalRun>;
     /** 번호마다 조직의 초대(12c). 토큰은 해시로만 둔다 */
     invitations: Record<string, Invitation>;
+    /**
+     * 조직마다 보관 기한으로 지울 때의 머리 번호(2026-11-19). 이벤트는 상태가 아니라 갈고리(`appendTenantLog`)에 두므로, 남은 이벤트를 모두 지워도
+     * 번호가 이어지도록 지우는 때에만 적는다. 머리 번호는 이 값과 남은 이벤트의 마지막 번호 가운데 큰 것이다
+     */
+    logHeads: Record<string, number>;
+    /** `<소비자>\u0000<테넌트>` 마다 소비자의 커서(2026-11-19) */
+    logCursors: Record<string, number>;
 }
 
 export interface LedgerHooks
@@ -194,6 +203,14 @@ export interface LedgerHooks
     readonly appendEvent: (sessionId: string, entry: RecordingEntry) => void;
     readonly readEvents: (sessionId: string) => ReadonlyArray<RecordingEntry>;
     readonly removeEvents: (sessionId: string) => void;
+    /**
+     * 조직의 이벤트 로그(2026-11-19, `memory-tenant-log.ts`). 덧붙이기는 상태 파일을 다시 쓰지 않는다. 이벤트마다 상태 전체를 쓰면 쓰기가 몰릴 때
+     * 서버가 멈추기 때문이다. 읽기는 남아 있는 이벤트를 번호 차례로 돌려주고, 바꾸기는 보관 기한으로 지울 때만 쓴다
+     */
+    readonly appendTenantLog: (tenantId: string, event: TenantEvent) => void;
+    readonly readTenantLog: (tenantId: string) => ReadonlyArray<TenantEvent>;
+    readonly replaceTenantLog: (tenantId: string, events: ReadonlyArray<TenantEvent>) => void;
+    readonly tenantLogs: () => ReadonlyArray<string>;
     /** SDK 의 대화 기록(`memory-transcripts.ts`). 키는 `transcriptKeyOf` 이고, 적은 적 없는 키면 `undefined` 다 */
     readonly appendTranscript: (sessionId: string, key: string, entries: ReadonlyArray<TranscriptEntry>) => void;
     readonly readTranscript: (sessionId: string, key: string) => ReadonlyArray<TranscriptEntry> | undefined;
@@ -208,7 +225,7 @@ export const emptyLedger = (): LedgerState => ({
     projects: {},
     agents: {},
     versions: {},
-    instances: {},
+    agentInstances: {},
     memoryStores: {},
     memories: {},
     memoryLog: {},
@@ -220,12 +237,12 @@ export const emptyLedger = (): LedgerState => ({
     driveFiles: {},
     driveLog: {},
     driveShares: {},
-    runs: [],
-    hookSecrets: {},
+    projectTriggers: {},
+    triggerSecrets: {},
+    triggerRuns: [],
     templates: {},
     templateVersions: {},
     teamTemplates: {},
-    appSubscriptions: {},
     channelMessages: [],
     threadClosures: {},
     appGrants: {},
@@ -273,6 +290,8 @@ export const emptyLedger = (): LedgerState => ({
     environmentSecrets: {},
     localAccounts: {},
     invitations: {},
+    logHeads: {},
+    logCursors: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
@@ -285,4 +304,4 @@ export const ofTenant = <T extends { readonly tenantId: string }>(table: Record<
 
 /** 그 테넌트의 사람이거나 그 테넌트가 고용한 에이전트인가 */
 export const inTenant = (state: LedgerState, tenantId: string, actor: Actor): boolean =>
-    actor.type === "user" ? state.members[tenantId]?.[actor.userId] !== undefined : ofTenant(state.instances, tenantId, actor.instanceId) !== undefined;
+    actor.type === "user" ? state.members[tenantId]?.[actor.userId] !== undefined : ofTenant(state.agentInstances, tenantId, actor.instanceId) !== undefined;

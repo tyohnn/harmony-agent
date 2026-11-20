@@ -8,13 +8,13 @@ import { briefingFor } from "./channel-briefing";
 import { ensureTenant, localConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { shareDriveFile } from "./drive-shares";
-import { CHANNEL_TOOLS } from "./system-tools/channel";
+import { PROJECT_TOOLS } from "./system-tools/channel";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger, projectInLedger, projectMadeBy } from "./testing/fixtures";
 
 /**
- * 드라이브의 공유받은 파일이 채널의 검색(`channel.search`)과 브리핑에 서는지(2026-11-06, 사람의 결정). 판정은 지금의 공유 판정 그대로라, 그 대화의
+ * 드라이브의 공유받은 파일이 채널의 검색(`project.search`)과 브리핑에 서는지(2026-11-06, 사람의 결정). 판정은 지금의 공유 판정 그대로라, 그 대화의
  * 청중이 읽을 수 있는 파일만 서고 볼 수 없는 것은 없는 것처럼 빠진다. 실물 모델은 호출하지 않는다.
  *
  * 디자인팀(비공개)은 서준, 기획팀(비공개)은 민지와 기획봇이다. 비공개 프로젝트 「캠페인」을 두 팀이 함께 하고, 공개 프로젝트 「마당」에는 기획봇이
@@ -26,11 +26,11 @@ const people = { seojun: "00000000-0000-4000-8000-0000000000d1", minji: "0000000
 const ids = { planner: "", design: "", campaign: "", square: "" };
 const DRAFT = "시안/D.md";
 const MEMO = "시안-메모.md";
-const TOOLS = ["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__channel_read", "mcp__os__channel_search"];
+const TOOLS = ["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__project_read", "mcp__os__project_search"];
 
 const search = async (input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ReadonlyArray<Readonly<Record<string, unknown>>>> =>
 {
-    const tool = CHANNEL_TOOLS.find((candidate) => candidate.name === "channel.search");
+    const tool = PROJECT_TOOLS.find((candidate) => candidate.name === "project.search");
     const outcome: ToolOutcome | undefined = await tool?.call(input, caller, config);
     const hits = outcome?.ok === true ? outcome.data["hits"] : undefined;
 

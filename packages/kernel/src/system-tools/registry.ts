@@ -10,9 +10,9 @@ import { errorText, loggedAs } from "../failure";
  * ⚠ **도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.** 이 파일은 그 모양과
  *    선택하는 규칙만 들고 SDK 와 zod 를 모른다. SDK 에 넘기는 일은 `sdk.ts` 한 곳이 한다.
  * ⚠ **새 도구 묶음은 이 파일을 고치지 않고 더한다.** 묶음의 파일에서 `defineTool` 로 도구를 만들고 `index.ts` 의 `SYSTEM_TOOLS`
- *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`),
+ *    에 한 줄을 더한다. 채널 도구(`project.read` · `project.search` · `thread.open` · `summary.update`),
  *    말 전하기 도구(`thread.send` · `coordinator.send`)가 그 자리다.
- * ⚠ **처리기는 세션을 연 배포의 자격으로 호출한다.** 호출한 이(`ToolCaller`)는 세션과 그 세션을 연 배포이고, 판정은 처리기가 호출하는
+ * ⚠ **처리기는 세션을 연 고용한 에이전트의 자격으로 호출한다.** 호출한 이(`ToolCaller`)는 세션과 그 세션을 연 고용한 에이전트이고, 판정은 처리기가 호출하는
  *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. DB 의 `access` 는 도구를 보여 줄지만 정하는 문이다.
  * ⚠ 들어온 값은 SDK 의 zod 검사를 지났어도 `call` 이 Effect Schema 로 다시 확인한다. zod 의 모양은 Effect Schema 에서 옮겨 만들
  *    뿐이고 검증의 정본은 Effect Schema 다.
@@ -21,7 +21,7 @@ import { errorText, loggedAs } from "../failure";
  */
 export const OS_SERVER = "os";
 
-/** 시스템 도구를 호출한 이. 배포가 연 세션이다. 배포 없이 연 세션에는 시스템 도구를 주지 않는다 */
+/** 시스템 도구를 호출한 이. 고용한 에이전트가 연 세션이다. 고용한 에이전트 없이 연 세션에는 시스템 도구를 주지 않는다 */
 export interface ToolCaller
 {
     readonly sessionId: string;
@@ -29,12 +29,12 @@ export interface ToolCaller
 }
 
 /**
- * 도구를 누구에게 주나. `deployment` 는 배포가 연 세션 모두이고, `coordinator` 는 팀장이나 프로젝트의 코디네이터인 배포의 세션뿐이며, `thread` 는 채널
+ * 도구를 누구에게 주나. `deployment` 는 고용한 에이전트가 연 세션 모두이고, `coordinator` 는 팀장이나 프로젝트의 코디네이터인 고용한 에이전트의 세션뿐이며, `thread` 는 채널
  * 스레드의 세션뿐이다(10c-5). `opener` 는 스레드를 여는 자리로, 코디네이터의 채널 세션뿐이다(2026-11-11, DM 은 2026-11-17 에 걷었다). 스레드 안에서는 스레드를 열지 않는다. 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 호출할 때마다 다시 판정한다.
  */
 export type ToolAccess = "deployment" | "coordinator" | "thread" | "opener" | "personal";
 
-/** 도구를 선택할 때 보는 배포와 세션의 처지 */
+/** 도구를 선택할 때 보는 고용한 에이전트와 세션의 처지 */
 export interface ToolStanding
 {
     readonly coordinator: boolean;
@@ -161,7 +161,7 @@ export const catalogIssues = (tools: ReadonlyArray<Pick<SystemTool, "name">>): R
         ...(sdkToolName(tool.name).length > NAME_LIMIT ? [`이름이 64자를 넘는다: ${sdkToolName(tool.name)}`] : []),
     ]);
 
-/** 그 배포의 세션에 줄 도구 */
+/** 그 고용한 에이전트의 세션에 줄 도구 */
 export const toolsFor = (tools: ReadonlyArray<SystemTool>, standing: ToolStanding): ReadonlyArray<SystemTool> =>
     tools.filter((tool) => tool.access === "deployment" || (tool.access === "coordinator" && standing.coordinator) || (tool.access === "thread" && standing.thread) || (tool.access === "opener" && standing.coordinator && standing.channelSession === true) || (tool.access === "personal" && standing.personal === true));
 

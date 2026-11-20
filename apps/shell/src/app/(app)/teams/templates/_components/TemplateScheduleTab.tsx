@@ -10,7 +10,7 @@ import { useNowOnce } from "@/lib/useNow";
 import { FileListEditor, ScheduleRows } from "./TemplateParts";
 
 /**
- * 템플릿 › 일정과 공간 템플릿. 일정 탭은 팀 일정(팀원의 배포를 그 시각에 실행하고 말을 보낸다), 공간 템플릿 탭은 팀 공간 템플릿 파일과 프로젝트
+ * 템플릿 › 일정과 공간 템플릿. 일정 탭은 팀 일정(팀원의 고용한 에이전트를 그 시각에 실행하고 말을 보낸다), 공간 템플릿 탭은 팀 공간 템플릿 파일과 프로젝트
  * 템플릿(목적 · 폴더 · 파일 · 첫 메시지 · 일정)이다.
  *
  * ⚠ 팀원 하나에 팀 일정은 하나다. 첫 메시지가 있는 팀원에게 일정을 더하면 그 첫 메시지가 일정 메시지가 된다(둘을 함께 두지 않는다).
@@ -42,7 +42,7 @@ export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly sh
     };
 
     return (
-        <ConfigSection title="팀 일정" optional description="팀원의 배포를 이 시각에 실행하고 메시지를 보내요. 팀원 하나에 일정 하나예요.">
+        <ConfigSection title="팀 일정" optional description="팀원인 고용한 에이전트를 이 시각에 실행하고 메시지를 보내요. 팀원 하나에 일정 하나예요.">
             <ScheduleRows schedules={shown.schedules} members={shown.members} readOnly={readOnly} now={now} addLabel="일정 추가" onAdd={add} onChange={(schedules) => onChange({ ...shown, schedules })} />
         </ConfigSection>
     );

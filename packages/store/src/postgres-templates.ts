@@ -5,9 +5,9 @@ import { iso, type Database } from "./postgres-db";
 /**
  * Postgres DB 의 팀 템플릿(`os.template` · `os.template_version`)과 팀이 실행되는 템플릿(`os.team_template`, 11단계).
  *
- * ⚠ 템플릿의 이름과 내용은 버전에 있다. 정의(`os.agent` · `os.agent_version`)와 같은 모양이고, 고침은 한 트랜잭션에서 지금 행을
+ * ⚠ 템플릿의 이름과 내용은 버전에 있다. 에이전트 정의(`os.agent` · `os.agent_version`)와 같은 모양이고, 고침은 한 트랜잭션에서 지금 행을
  *    `for update` 로 잡는다.
- * ⚠ 팀이 실행되는 템플릿의 승인자와 팀원의 배포는 jsonb 다. 그 테넌트의 사람 · 배포인지는 적을 때 이 질의가 지킨다. 값은 글로 견주어,
+ * ⚠ 팀이 실행되는 템플릿의 승인자와 팀원의 고용한 에이전트는 jsonb 다. 그 테넌트의 사람 · 고용한 에이전트인지는 적을 때 이 질의가 지킨다. 값은 글로 견주어,
  *    uuid 가 아닌 번호가 와도 형 변환 오류로 던지지 않고 그냥 받지 않는다.
  */
 interface TemplateRow
@@ -124,7 +124,7 @@ export const postgresTemplates = ({ rows, transaction }: Database): TemplateLedg
                    where not exists (select 1 from os.member m where m.tenant_id = $1 and m.removed_at is null and m.user_id::text = approver ->> 'userId'))
                and not exists (
                    select 1 from jsonb_array_elements($8::jsonb) member
-                   where not exists (select 1 from os.instance i where i.tenant_id = $1 and i.id::text = member ->> 'instanceId' and i.agent_id::text = member ->> 'agentId'))
+                   where not exists (select 1 from os.agent_instance i where i.tenant_id = $1 and i.id::text = member ->> 'instanceId' and i.agent_id::text = member ->> 'agentId'))
              on conflict (team_id) do update set
                  source_tenant_id = excluded.source_tenant_id, source_template_id = excluded.source_template_id, source_version = excluded.source_version,
                  variable_values = excluded.variable_values, approvers = excluded.approvers, members = excluded.members, content = excluded.content, injected_at = excluded.injected_at

@@ -2,15 +2,17 @@ import { rescanListings } from "./app-listings";
 import { anthropicCompiler } from "./compiler-anthropic";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { compileMemories } from "./memory-compile";
+import { tickProjectTriggers } from "./project-triggers";
 import type { Compiler } from "./memory-compiler";
 import { anthropicSkillReviewer } from "./skill-reviewer-anthropic";
 import { reviewSkills, type SkillReviewer } from "./skill-reviews";
 import { wakeSessions } from "./session-wakes";
+import { deliverThreadNotes, pruneLog } from "./thread-notes";
 import { startScheduler as startClock, tick } from "./wake";
 import { errorText } from "./failure";
 
 /**
- * 시계. 배포의 일정(`tick`, 앱이 청한 재실행을 함께)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
+ * 시계. 프로젝트의 스케줄러(`tickProjectTriggers`, 2026-11-18)과 앱이 청한 재실행(`tick`)을 실행하고, 에이전트가 예약한 세션의 재실행(`wakeSessions`)을 보낸다.
  *
  * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 호출한다(`startScheduler`).
  * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 호출하고, 그
@@ -20,6 +22,7 @@ import { errorText } from "./failure";
  *    (`docs/decisions/2026-11-05-실행하기는-실행-기록을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
  * ⚠ 사람 없이 실행되는 길이라 조직마다 시스템으로 호출한다(`eachTenant`). 실행할 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
  * ⚠ 채널은 시계로 실행하지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 턴이 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
+ *    다만 넘기기 전에 프로세스가 멈췄으면 시계가 조직의 로그를 저장된 커서 뒤부터 읽어 이어 넘기고(`deliverThreadNotes`, 2026-11-19), 보관 기한(7일)이 지난 로그를 지운다(`pruneLog`).
  * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 키가 있을 때만 실행된다. 녹화 재생 · 테스트는 모델을 호출하지 않는다.
  * ⚠ **스킬 버전을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 키가 있을 때만 실행된다.
  */
@@ -28,7 +31,10 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         ...options,
         jobs: [
             () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
+            () => eachTenant(kernelEnv(), "schedule", async (config) => tickProjectTriggers(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
+            () => eachTenant(kernelEnv(), "channel", async (config) => deliverThreadNotes(config)),
+            async () => pruneLog(kernelEnv(), new Date()),
             async () => compileAll(kernelEnv()),
             async () => reviewAll(kernelEnv()),
         ],
@@ -47,8 +53,12 @@ export interface ClockTick
     readonly compiled: number;
     /** 점검한 스킬 버전의 수(2026-11-07). 실물 모드가 아니면 0 이다 */
     readonly reviewed: number;
-    /** 큐에 낸 조직의 수(`dispatch` 를 주었을 때). 이때 `deployments` · `sessions` 는 큐 소비 함수가 처리하므로 0 이다 */
+    /** 큐에 낸 조직의 수(`dispatch` 를 주었을 때). 이때 `deployments` · `sessions` · `notes` 는 큐 소비 함수가 처리하므로 0 이다 */
     readonly queued: number;
+    /** 저장된 커서 뒤에서 이어 넘긴 끝난 스레드의 알림 수(2026-11-19). 빠른 길이 이미 넘긴 것은 세지 않는다 */
+    readonly notes: number;
+    /** 보관 기한(7일)이 지나 지운 로그 이벤트의 수(2026-11-19) */
+    readonly pruned: number;
 }
 
 /** 실물 모드의 정리기. 녹화 재생이거나 키가 없으면 없다 */
@@ -90,7 +100,7 @@ export const compileAll = async (env: KernelEnv, now: Date = new Date(), compile
 };
 
 /**
- * 시계 한 번. 조직마다 배포의 일정과 세션의 재실행을 처리한다.
+ * 시계 한 번. 조직마다 고용한 에이전트의 일정과 세션의 재실행을 처리한다.
  *
  * `dispatch` 를 주면(배포한 서버, `KERNEL_DISPATCH=queue`) 조직마다 처리를 맡기기만 하고 곧바로 끝난다. 맡은 쪽이 `runTenantClock` 으로 처리하고
  * 띄운 턴이 끝날 때까지 기다린다. 이 함수는 나누기만 한다.
@@ -100,11 +110,13 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
     let deployments = 0;
     let sessions = 0;
     let queued = 0;
+    let notes = 0;
 
     if (dispatch === undefined)
     {
-        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length)).reduce((sum, count) => sum + count, 0);
+        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length + (await tickProjectTriggers(config, now)).length)).reduce((sum, count) => sum + count, 0);
         sessions = (await eachTenant(env, "schedule", async (config) => (await wakeSessions(config, now)).length)).reduce((sum, count) => sum + count, 0);
+        notes = (await eachTenant(env, "channel", async (config) => (await deliverThreadNotes(config)).length)).reduce((sum, count) => sum + count, 0);
     }
     else
     {
@@ -123,8 +135,14 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
         return 0;
     });
 
+    const pruned = await pruneLog(env, now).catch((error: unknown) =>
+    {
+        console.error("[kernel] 보관 기한이 지난 로그를 지우지 못했어요", errorText(error));
+
+        return 0;
+    });
     const compiled = await compileAll(env, now);
     const reviewed = await reviewAll(env, now);
 
-    return { deployments, woke: deployments, rescanned, sessions, compiled, reviewed, queued };
+    return { deployments, woke: deployments, rescanned, sessions, compiled, reviewed, queued, notes, pruned };
 };

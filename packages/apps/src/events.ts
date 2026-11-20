@@ -1,5 +1,6 @@
 /**
- * 앱이 배포를 실행하는 MCP Events 구독(8b). 앱의 MCP 서버가 이벤트를 내면 우리 창이 그 이벤트로 배포를 실행한다.
+ * 앱의 MCP Events 구독(8b). 앱의 MCP 서버가 이벤트를 내면 우리 창이 그 이벤트로 에이전트를 실행한다. 구독은 프로젝트의 앱 이벤트 트리거 줄이 갖는다
+ * (2026-11-18, `@os-playground/agents` 의 `project-trigger.ts`).
  *
  * 모양은 MCP Events 초안(SEP-3415, 프로토콜 2026-07-28)과 ChatGPT 의 「MCP Events」 문서를 따른다.
  *
@@ -9,42 +10,20 @@
  * | 2 | 창 → 앱 | `events/list` 로 이벤트의 이름을 읽는다. 웹훅으로 받을 수 있는 것만 선택한다 |
  * | 3 | 창 → 앱 | 이름마다 `events/subscribe` 를 보낸다. 콜백 주소와 우리가 만든 `whsec_` 비밀을 싣는다 |
  * | 4 | 앱 → 창 | 구독을 받기 전에 콜백으로 확인 요청(`type: "verification"`)을 서명해 보내고, 창은 `challenge` 를 그대로 돌려준다 |
- * | 5 | 앱 → 창 | 이벤트마다 Standard Webhooks 로 서명한 POST 를 보낸다. 창은 서명을 확인하고 배포를 실행한다 |
+ * | 5 | 앱 → 창 | 이벤트마다 Standard Webhooks 로 서명한 POST 를 보낸다. 창은 서명을 확인하고 그 줄의 에이전트를 실행한다 |
  *
  * ⚠ **받는 길은 웹훅 하나다.** 초안의 poll(`events/poll`) · push(`events/stream`) 는 짓지 않았다. 창은 서버라서 콜백을 열 수 있고,
  *    ChatGPT 도 웹훅만 받는다. 그래서 ChatGPT 에 붙이던 앱 서버가 고치지 않고 여기서도 실행된다.
- * ⚠ **이벤트의 data 는 말에 넣지 않는다.** 앱이 보낸 자료이지 사람의 지시가 아니다. 말은 배포의 초기 메시지이고 data 는 파일로 붙인다.
- * ⚠ 이 파일은 순수 규칙만 둔다. 앱 서버를 호출하고 서명을 확인하는 일은 커널이 한다(`packages/kernel/src/app-events.ts` · `app-event-inbox.ts`).
+ * ⚠ **이벤트의 data 는 말에 넣지 않는다.** 앱이 보낸 자료이지 사람의 지시가 아니다. 말은 그 트리거 줄의 말이고 data 는 파일로 붙인다.
+ * ⚠ 이 파일은 순수 규칙만 둔다. 앱 서버를 호출하고 서명을 확인하는 일은 커널이 한다(`packages/kernel/src/trigger-app-events.ts` · `app-events-client.ts`).
  */
 export const EVENTS_EXTENSION = "io.modelcontextprotocol/events";
 
-/** `pending` 은 앱에 구독을 보내는 중이라 확인 요청에만 답한다. `active` 가 되어야 이벤트가 배포를 실행한다 */
-export type SubscriptionStatus = "pending" | "active";
-
 /**
- * 앱 하나가 배포 하나를 실행하는 구독. 받을 이벤트의 이름 여럿을 갖는다. Store 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
+ * 실행 기록에 남기는 「무엇이 실행했나」. 앱을 삭제한 뒤에도 기록이 읽히도록 앱의 이름을 함께 둔다.
  *
- * ⚠ 콜백 주소는 저장하지 않는다. 앱 번호와 구독 번호로 늘 같은 자리가 서므로(`callbackPath`) 창의 바깥 주소가 바뀌어도 구독을 고치지 않는다.
+ * ⚠ 고용한 에이전트의 앱 이벤트 구독(2026-11-18 에 걷었다)이 남긴 옛 실행 기록을 읽을 때만 쓴다
  */
-export interface AppSubscription
-{
-    readonly id: string;
-    readonly tenantId: string;
-    readonly appId: string;
-    /** 이 구독이 실행하는 배포 */
-    readonly deploymentId: string;
-    readonly eventNames: ReadonlyArray<string>;
-    /** 우리가 만든 `whsec_` 비밀. 앱은 이 비밀로 이벤트와 확인 요청에 서명한다 */
-    readonly secret: string;
-    readonly status: SubscriptionStatus;
-    readonly createdAt: string;
-    readonly updatedAt: string;
-}
-
-/** 구독을 세우거나 바꿀 때 받는 칸. 같은 앱 · 같은 배포의 구독이 있으면 그 번호와 만든 때는 두고 나머지를 바꾼다 */
-export type NewAppSubscription = Omit<AppSubscription, "tenantId" | "createdAt" | "updatedAt"> & { readonly now: string };
-
-/** 실행 기록에 남기는 「무엇이 실행했나」. 앱을 삭제한 뒤에도 기록이 읽히도록 앱의 이름을 함께 둔다 */
 export interface AppEventSource
 {
     readonly type: "app_event";
@@ -102,8 +81,6 @@ export const subscribeParams = (name: string, url: string, secret: string) => ({
 /** `events/unsubscribe` 의 매개변수. 구독 번호가 아니라 같은 이름 · 인자 · 콜백 주소로 구독을 가리키고, 비밀은 싣지 않는다 */
 export const unsubscribeParams = (name: string, url: string) => ({ name, arguments: {}, delivery: { mode: "webhook" as const, url } });
 
-/** 콜백의 자리. 창의 바깥 주소 뒤에 붙인다 */
-export const callbackPath = (appId: string, subscriptionId: string): string => `/api/apps/${encodeURIComponent(appId)}/events/${encodeURIComponent(subscriptionId)}`;
 
 export type SubscribeFailure = "callback" | "invalid" | "unknown-event" | "forbidden" | "unsupported" | "rejected";
 
@@ -208,45 +185,3 @@ export const readIncoming = (body: string): Incoming =>
 
 /** 확인 요청의 답. 받은 `challenge` 를 그대로 돌려준다 */
 export const challengeReply = (challenge: string): { readonly challenge: string } => ({ challenge });
-
-export type WakeTarget = "new_session" | "latest_session";
-
-/** 이벤트 하나가 배포를 실행하는 모양. 커널의 `wakeByEvent` 가 이것으로 실행을 잡는다 */
-export interface AppEventWake
-{
-    readonly deploymentId: string;
-    readonly target: WakeTarget;
-    readonly text: string;
-    /** 실행의 이벤트 번호. 같은 번호는 한 번만 실행으로 잡힌다 */
-    readonly eventId: string;
-    readonly source: AppEventSource;
-}
-
-/**
- * 이벤트를 실행하기로 옮긴다. 구독이 받기로 한 이름이 아니거나 아직 확인 중인 구독이면 `undefined` 다.
- *
- * ⚠ 말은 배포의 초기 메시지이고, 없으면 앱과 이벤트의 이름으로 짓는다. 이벤트의 data 는 앱이 보낸 자료라 말에 넣지 않고 파일로 붙인다.
- * ⚠ 이벤트 번호는 앱 번호를 앞에 붙인 `webhook-id` 다. 같은 배포에 들어오는 웹훅(`/hooks`)의 이벤트 번호와 겹치지 않게 한다.
- */
-export const appEventWake = (
-    subscription: Pick<AppSubscription, "id" | "appId" | "deploymentId" | "eventNames" | "status">,
-    event: { readonly webhookId: string; readonly name: string },
-    deployment: { readonly hookTarget: WakeTarget; readonly initialMessage?: string },
-    app: { readonly name: string },
-): AppEventWake | undefined =>
-{
-    if (subscription.status !== "active" || !subscription.eventNames.includes(event.name))
-    {
-        return undefined;
-    }
-
-    const initial = deployment.initialMessage?.trim() ?? "";
-
-    return {
-        deploymentId: subscription.deploymentId,
-        target: deployment.hookTarget,
-        text: initial === "" ? `${app.name} 앱에서 ${event.name} 이벤트가 왔어요. 붙인 파일을 읽고 무엇을 할지 정해 주세요.` : initial,
-        eventId: `${subscription.appId}/${event.webhookId}`,
-        source: { type: "app_event", appId: subscription.appId, appName: app.name, event: event.name, subscriptionId: subscription.id },
-    };
-};

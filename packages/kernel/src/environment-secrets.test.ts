@@ -2,9 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
 
-import { COLLEAGUE_USER } from "./auth/seed";
-import { kernelFor, type KernelConfig } from "./config";
-import { createEnvironment, defaultEnvironmentOf, getEnvironment, listEnvironments, openEnvironmentSecrets, seatSecrets, secretContextOf, secretsEditable, setDeploymentEnvironment, updateEnvironment } from "./environments";
+import { type KernelConfig } from "./config";
+import { createEnvironment, ownEnvironment, listEnvironments, openEnvironmentSecrets, seatSecrets, secretContextOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
 import { createAgent, hire } from "./instances";
 import { tempRoot } from "./testing/root";
 import { unseal, vaultKey } from "./vault";
@@ -52,12 +51,12 @@ describe("환경의 비밀", () =>
         const written = await createEnvironment(draft(), config);
         const id = written.kind === "saved" ? written.environment.id : "";
         const updated = await updateEnvironment(id, draft({ name: "깃허브 2" }), config);
-        const answers = JSON.stringify([written, updated, await listEnvironments(config), await getEnvironment(id, config)]);
+        const answers = JSON.stringify([written, updated, await listEnvironments(config), await ownEnvironment(id, config)]);
 
         expect(answers).not.toContain(SECRET);
         expect(answers).not.toContain("ghp_");
         expect(answers).not.toContain("v1.");
-        expect(await getEnvironment(id, config)).toMatchObject({ secrets: { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] } });
+        expect(await ownEnvironment(id, config)).toMatchObject({ secrets: { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] } });
     });
 
     it("DB 에는 봉인한 글만 있고, 그 글은 조직 · 환경 · 줄의 문맥으로만 풀린다", async () =>
@@ -138,30 +137,7 @@ describe("환경의 비밀", () =>
         }
     });
 
-    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 다른 구성원은 나머지 칸만 고친다. 바꾸지 않은 비밀을 그대로 보내는 것은 누구에게나 받는다", async () =>
-    {
-        const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
-        const id = await created();
-        const same = { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] };
-        const environment = await getEnvironment(id, config);
-
-        expect(environment?.createdBy).toBe(me(config));
-        expect(environment === undefined ? undefined : secretsEditable(environment, colleague)).toBe(false);
-        expect(await updateEnvironment(id, draft({ name: "고친 이름", secrets: same }), colleague)).toMatchObject({ kind: "saved", environment: { name: "고친 이름" } });
-        expect(await updateEnvironment(id, draft({ secrets: { env_vars: [{ name: "MY_API_KEY", value: "남의 토큰" }], network: same.network } }), colleague)).toEqual({ kind: "secrets_forbidden" });
-        expect(await updateEnvironment(id, draft({ secrets: { env_vars: [], network: same.network } }), colleague)).toEqual({ kind: "secrets_forbidden" });
-        expect((await openEnvironmentSecrets(id, config))?.env).toEqual({ MY_API_KEY: SECRET });
-
-        const theirs = await createEnvironment(draft({ name: "동료의 환경" }), colleague);
-        const theirId = theirs.kind === "saved" ? theirs.environment.id : "";
-
-        expect(await updateEnvironment(theirId, draft({ secrets: { env_vars: [], network: [] } }), colleague)).toMatchObject({ kind: "saved" });
-        expect(await updateEnvironment(theirId, draft({ secrets: { env_vars: [{ name: "OWNER_SET", value: "x" }], network: [] } }), config)).toMatchObject({ kind: "saved" });
-        expect(secretsEditable(await defaultEnvironmentOf(config), colleague)).toBe(false);
-        expect(secretsEditable(await defaultEnvironmentOf(config), config)).toBe(true);
-    });
-
-    it("자리의 비밀은 배포의 컴퓨터가 뜬 환경의 것이고, 배포의 환경을 바꿔도 다시 띄우기 전에는 뜬 환경의 비밀이며, 배포 없는 세션은 기본 환경의 비밀이다", async () =>
+    it("자리의 비밀은 고용한 에이전트의 컴퓨터가 뜬 환경의 것이고, 고용한 에이전트의 환경을 바꿔도 다시 띄우기 전에는 뜬 환경의 비밀이며, 고용한 에이전트 없는 세션은 연 사람의 기본 환경의 비밀이다", async () =>
     {
         const first = await created({ name: "첫 환경" });
         const second = await created({ name: "둘째 환경", secrets: { env_vars: [{ name: "OTHER", value: "둘째" }], network: [] } });
@@ -175,10 +151,12 @@ describe("환경의 비밀", () =>
             return;
         }
 
-        expect(await seatSecrets(deployment, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
+        const dm = { openedBy: config.principal.kind === "person" ? config.principal.userId : "" };
+
+        expect(await seatSecrets(deployment, dm, dm.openedBy, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
         await setDeploymentEnvironment(deployment.id, second, config);
-        expect((await seatSecrets(deployment, config))?.env).toEqual({ MY_API_KEY: SECRET });
-        expect(await seatSecrets(undefined, config)).toBeUndefined();
+        expect((await seatSecrets(deployment, dm, dm.openedBy, config))?.env).toEqual({ MY_API_KEY: SECRET });
+        expect(await seatSecrets(undefined, {}, undefined, config)).toBeUndefined();
     });
 
     it("DB 에 바로 적힌 줄이라도 실을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
@@ -193,4 +171,3 @@ describe("환경의 비밀", () =>
     });
 });
 
-const me = (config: KernelConfig): string | undefined => (config.principal.kind === "person" ? config.principal.userId : undefined);

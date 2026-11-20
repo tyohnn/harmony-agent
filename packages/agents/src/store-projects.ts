@@ -11,10 +11,11 @@ export interface ProjectMessage
 /**
  * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 참여한 팀 · 연 팀 · 코디네이터 에이전트 · 따로 초대한 이가 붙는다.
  *
- * ⚠ **코디네이터는 늘 있고 에이전트(배포)다.** DB 는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
+ * ⚠ **코디네이터는 늘 있고 고용한 에이전트다.** DB 는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  * ⚠ DB 는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
  * ⚠ 목적(`purpose`)은 칸이 없으면 아직 적은 적이 없는 것이고, 빈 글은 비운 것이다. DB 는 받은 글을 그대로 둔다.
+ * ⚠ 규칙(`rules`, 2026-11-18)도 칸이 없으면 아직 적은 적이 없고 빈 목록은 비운 것이다. DB 는 받은 줄을 차례 그대로 두고, 상한은 도메인이 잰다.
  */
 export interface Project extends ProjectStaffing
 {
@@ -23,6 +24,8 @@ export interface Project extends ProjectStaffing
     readonly name: string;
     /** 프로젝트 채널의 목적(200자). 없으면 아직 적은 적이 없다 */
     readonly purpose?: string;
+    /** 프로젝트의 규칙(행동의 약속) 한 줄씩. 없으면 아직 적은 적이 없다(`definition-parts.ts` 의 `composeRules`) */
+    readonly rules?: ReadonlyArray<string>;
     readonly createdAt: string;
     /**
      * 프로젝트를 만든 사람(2026-11-18). 그 프로젝트의 턴은 이 사람이 추가한 앱과 그 사람의 연결로 실행되고(`runnerOf`), 그 프로젝트를 다루는 사람도 이
@@ -45,7 +48,7 @@ export interface NewProject
     readonly teamIds?: ReadonlyArray<string>;
     /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
     readonly originTeamId?: string;
-    /** 코디네이터 에이전트. 그 조직의 배포여야 한다 */
+    /** 코디네이터 에이전트. 그 조직의 고용한 에이전트여야 한다 */
     readonly coordinator: AgentActor;
     /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
     readonly visibility?: ChannelVisibility;
@@ -62,13 +65,18 @@ export interface ProjectStore
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
-    /** 이름 · 고정 · 목적을 고친다. 준 칸만 바꾼다 */
-    updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean; readonly purpose?: string }): Promise<Project | undefined>;
+    /** 이름 · 고정 · 목적 · 규칙을 고친다. 준 칸만 바꾼다 */
+    updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean; readonly purpose?: string; readonly rules?: ReadonlyArray<string> }): Promise<Project | undefined>;
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
     /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
-    /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 배포는 `undefined` 다. 참여한 에이전트 가운데서 선택하는 일은 커널이 판정한다 */
+    /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 고용한 에이전트는 `undefined` 다. 참여한 에이전트 가운데서 선택하는 일은 커널이 판정한다 */
     setProjectCoordinator(tenantId: string, projectId: string, coordinator: AgentActor): Promise<Project | undefined>;
+    /**
+     * 따로 초대한 에이전트를 프로젝트에서 뺀다(2026-11-18). 그 에이전트의 트리거 줄도 함께 지운다. 초대하지 않았으면 그대로 둔다.
+     * 그 테넌트에 없는 프로젝트면 `undefined` 다. 코디네이터인지는 커널이 판정한다
+     */
+    removeFromProject(tenantId: string, projectId: string, agent: AgentActor): Promise<Project | undefined>;
 
     /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 팀이나 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
     addChannelMessage(tenantId: string, message: Omit<ChannelMessage, "tenantId">): Promise<ChannelMessage | undefined>;

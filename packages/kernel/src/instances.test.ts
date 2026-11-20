@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, withMcpChoice, withMcpServer, withoutAgentToolset, withSkill, withToolChoice } from "@os-playground/agents";
+import { blankConfig, withAppDefault, withBuiltinChoice, withoutAgentToolset, withToolEnabled } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { LOCAL_USER, localConfig, type KernelConfig } from "./config";
@@ -15,9 +15,9 @@ import { answer, flushSession, forgetSessions, runDeployment, startInstanceSessi
 import { startedOf } from "./testing/fixtures";
 
 /**
- * 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
+ * 에이전트 정의와 인스턴스(5단계). 녹화 재생으로 턴을 실행하고, 턴 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
  *
- * ⚠ 5단계의 완료 조건 「같은 정의로 둘을 고용하면 기억이 따로 쌓인다」는 셋째 테스트가 잰다. 실물 모델이 스스로 적는지는
+ * ⚠ 5단계의 완료 조건 「같은 에이전트 정의로 둘을 고용하면 기억이 따로 쌓인다」는 셋째 테스트가 잰다. 실물 모델이 스스로 적는지는
  *    실물 녹화로 다시 잰다(`docs/findings.md`).
  */
 let root = "";
@@ -103,7 +103,7 @@ const run = async (instanceId: string, during: (home: string) => void = () => un
     await until(events, (event) => event.kind === "permission.asked");
 
     const asked = events.find((event) => event.kind === "permission.asked");
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
 
     during(instance?.home ?? "");
     await answer(started.id, asked?.kind === "permission.asked" ? asked.requestId : "", "allow", config);
@@ -129,7 +129,7 @@ describe("정의와 인스턴스", () =>
         expect(await hire("00000000-0000-4000-8000-000000000000", { name: "없는 정의" }, config)).toBeUndefined();
     });
 
-    it("샌드박스 실행기면 고용해도 서버의 디스크에 홈을 펼치지 않고 배포는 홈의 경로와 함께 선다", async () =>
+    it("샌드박스 실행기면 고용해도 서버의 디스크에 홈을 펼치지 않고 고용한 에이전트는 홈의 경로와 함께 선다", async () =>
     {
         const agent = await createAgent(blankConfig("샌드박스 비서"), config);
 
@@ -148,7 +148,7 @@ describe("정의와 인스턴스", () =>
         }
     });
 
-    it("인스턴스로 연 세션은 그 자리(배포 × DM)의 작업 폴더에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>
+    it("인스턴스로 연 세션은 그 자리(고용한 에이전트 × DM)의 작업 폴더에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>
     {
         const agent = await createAgent(blankConfig("리뷰어"), config);
         const instance = await hire(agent.id, { name: "리뷰어" }, config);
@@ -167,7 +167,7 @@ describe("정의와 인스턴스", () =>
         expect((await config.store.getSession(config.tenantId, after.id))?.agentVersion).toBe(2);
     });
 
-    it("배포가 버전을 고정하면 정의를 고친 뒤에도 그 버전으로 열고, 지금 실행은 초기 메시지로 세션을 연다", async () =>
+    it("고용한 에이전트가 버전을 고정하면 정의를 고친 뒤에도 그 버전으로 열고, 지금 실행은 초기 메시지로 세션을 연다", async () =>
     {
         const agent = await createAgent(blankConfig("정리"), config);
 
@@ -181,7 +181,7 @@ describe("정의와 인스턴스", () =>
         expect(await runDeployment((await hire(agent.id, { name: "말 없음" }, config))?.id ?? "", config)).toBeUndefined();
     });
 
-    it("배포의 메모리는 그 배포의 에이전트 공간 memory/ 이고, 들여다보는 사람은 그 파일과 버전, 그리고 자기와의 DM 공간의 메모리만 본다", async () =>
+    it("고용한 에이전트의 메모리는 그 고용한 에이전트의 에이전트 공간 memory/ 이고, 들여다보는 사람은 그 파일과 버전, 그리고 자기와의 DM 공간의 메모리만 본다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
         const first = await hire(agent.id, { name: "비서 셋" }, config);
@@ -201,18 +201,32 @@ describe("정의와 인스턴스", () =>
         expect((await instanceMemory(second?.id ?? "", config))?.memories).toEqual([]);
     });
 
-    it("정의의 버전은 SDK 선택으로 옮겨진다: 프롬프트 뒤에 메모리, 기본 제공 도구와 MCP 의 권한, 훅", () =>
+    it("고용한 에이전트의 SDK 선택: 프롬프트 뒤에 메모리, 도구 권한은 고용한 에이전트의 값으로, 훅은 에이전트 정의에서 옮긴다", () =>
     {
-        const base = withMcpServer(withMcpServer({ ...blankConfig("리뷰어"), system: "꼼꼼히 봐요.", hooks: [{ event: "PostToolUse", command: "echo done" }] }, { name: "docs", url: "https://example.com/mcp" }), { name: "linear", url: "https://mcp.linear.app/mcp" });
-        const definition = withMcpChoice(withToolChoice(withToolChoice(withToolChoice(base, "read", "always_allow"), "bash", "always_ask"), "edit", "off"), "linear", "always_allow");
-        const options = definitionOptions(definition, "# 메모리\n- /memories/agent/: 일솜씨", [], true);
+        const definition = withToolEnabled({ ...blankConfig("리뷰어"), system: "꼼꼼히 봐요.", hooks: [{ event: "PostToolUse", command: "echo done" }] }, "edit", false);
+        const permissions = withAppDefault(withBuiltinChoice(withBuiltinChoice(withBuiltinChoice({}, "read", "always_allow"), "bash", "always_ask"), "edit", "always_allow"), "linear", "always_allow");
+        const options = definitionOptions(definition, "# 메모리\n- /memories/agent/: 일솜씨", { permissions, apps: [{ id: "linear", tools: ["list_issues"] }] }, true);
 
         expect(options.appendSystemPrompt).toBe("꼼꼼히 봐요.\n\n# 메모리\n- /memories/agent/: 일솜씨");
         expect(options.allowedTools).toEqual(["Read", "mcp__linear"]);
         expect(options.disallowedTools).toEqual(["Edit"]);
-        expect(options.alwaysAsk).toEqual(["Bash", "mcp__docs__"]);
-        expect(options.mcpServers).toEqual({ docs: { type: "http", url: "https://example.com/mcp" }, linear: { type: "http", url: "https://mcp.linear.app/mcp" } });
+        expect(options.alwaysAsk).toEqual(["Bash"]);
         expect(options.hooks).toEqual({ PostToolUse: [{ hooks: [{ type: "command", command: "echo done" }] }] });
+    });
+
+    it("고용한 에이전트가 권한을 정하지 않았으면 모두 자동이라 어느 목록에도 서지 않는다 — 세션의 권한 방식과 조직의 상한이 정한다", () =>
+    {
+        const options = definitionOptions(blankConfig("가"));
+
+        expect([options.allowedTools, options.disallowedTools, options.alwaysAsk]).toEqual([[], [], []]);
+    });
+
+    it("에이전트 정의는 MCP 서버도 스킬 필터도 만들지 않는다 — 앱이 실린 그대로 서버와 스킬을 싣는다(2026-11-18)", () =>
+    {
+        const options = definitionOptions(blankConfig("가"));
+
+        expect(options).not.toHaveProperty("mcpServers");
+        expect(options).not.toHaveProperty("skills");
     });
 
     it("정의의 명령 훅은 KERNEL_COMMAND_HOOKS=on 이 아니면 SDK 에 넘기지 않는다(창의 서버에서 서버의 권한으로 실행되기 때문이다)", () =>
@@ -221,34 +235,17 @@ describe("정의와 인스턴스", () =>
 
         expect(commandHooksAllowed({})).toBe(false);
         expect(commandHooksAllowed({ KERNEL_COMMAND_HOOKS: "on" })).toBe(true);
-        expect(definitionOptions(definition, undefined, [], false).hooks).toEqual({});
+        expect(definitionOptions(definition, undefined, {}, false).hooks).toEqual({});
     });
 
     // 2026-11-05 녹화: 클로드 코드에는 제 자동 메모리(작업 폴더마다 `MEMORY.md` 와 파일들)가 따로 있어서, 끄지 않으면 세션이 메모리를 두 곳에서 찾는다
-    it("배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06)", () =>
+    it("고용한 에이전트의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06)", () =>
     {
         expect(definitionOptions(blankConfig("가")).autoMemory).toBe(false);
         expect(definitionOptions(blankConfig("가"), "메모리").appendSystemPrompt).toBe("메모리");
     });
 
-    it("정의에 스킬이 없으면 SDK 의 스킬 필터를 두지 않아 설치한 앱의 스킬이 모두 실린다", () =>
-    {
-        const options = definitionOptions(blankConfig("가"), undefined, ["sample-todo:tidy"]);
-
-        expect(options.skills).toBeUndefined();
-        expect(options.droppedSkills).toBeUndefined();
-    });
-
-    it("정의의 스킬은 이 턴에 실린 설치한 앱의 스킬과 anthropic 스킬만 필터로 넘기고, 실리지 않은 custom 스킬은 버린 것으로 남긴다", () =>
-    {
-        const definition = withSkill(withSkill(withSkill(blankConfig("가"), { type: "custom", skill_id: "sample-todo:tidy" }), { type: "anthropic", skill_id: "pdf" }), { type: "custom", skill_id: "linear:triage" });
-        const options = definitionOptions(definition, undefined, ["sample-todo:tidy", "sample-todo:triage"]);
-
-        expect(options.skills).toEqual(["sample-todo:tidy", "pdf"]);
-        expect(options.droppedSkills).toEqual([{ skill: { type: "custom", skill_id: "linear:triage" }, reason: "not-installed" }]);
-    });
-
-    it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여섯을 모두 끈다", () =>
+    it("늘 묻는 도구는 이름이 같거나, 앱 통째 줄이면 그 앱의 도구 모두다. 기본 제공 도구 묶음을 빼면 여섯을 모두 끈다", () =>
     {
         expect(mustAsk(["Bash", "mcp__docs__"], "Bash")).toBe(true);
         expect(mustAsk(["Bash", "mcp__docs__"], "mcp__docs__search")).toBe(true);

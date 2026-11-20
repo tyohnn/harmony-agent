@@ -27,11 +27,11 @@ const madeAgent = async (config: AgentConfig): Promise<string | undefined> =>
 };
 
 /**
- * 「에이전트 배포하기」 대화 상자(2026-11-11). 배포는 따로 모아 보지 않고 쓰는 자리에서 만든다: 다이렉트 메시지의 「+」, 팀의 「팀원 추가」,
- * 프로젝트의 「초대하기」가 이 대화 상자를 열고, 만든 배포를 호출한 쪽이 받아 그 자리에 잇는다(`onDeployed`).
+ * 「에이전트 고용하기」 대화 상자(2026-11-11). 고용한 에이전트는 따로 모아 보지 않고 쓰는 자리에서 만든다: 다이렉트 메시지의 「+」, 팀의 「팀원 추가」,
+ * 프로젝트의 「초대하기」가 이 대화 상자를 열고, 만든 고용한 에이전트를 호출한 쪽이 받아 그 자리에 잇는다(`onDeployed`).
  *
- * ⚠ 선택지은 조직의 에이전트와 템플릿이다. 템플릿을 선택하면 먼저 조직의 에이전트로 만든 뒤 그 최신 버전을 배포한다.
- * ⚠ 일정 · 초기 메시지 · 예산은 여기서 묻지 않는다. 그런 배포는 에이전트 상세의 「배포 만들기」에서 만든다.
+ * ⚠ 선택지은 조직의 에이전트와 템플릿이다. 템플릿을 선택하면 먼저 조직의 에이전트로 만든 뒤 그 최신 버전을 고용한다.
+ * ⚠ 일정 · 초기 메시지 · 예산은 여기서 묻지 않는다. 그런 고용한 에이전트는 에이전트 상세의 「에이전트 고용하기」에서 만든다.
  */
 export function DeployAgentDialog({ open, onOpenChange, title, description, submitLabel, onDeployed }: {
     readonly open: boolean;
@@ -47,7 +47,7 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
     const [typed, setTyped] = useState<string | undefined>(undefined);
     const [environmentId, setEnvironmentId] = useState("");
     const [busy, setBusy] = useState(false);
-    // 템플릿으로 만든 에이전트. 배포가 실패해 다시 누르면 새로 만들지 않고 이것을 배포한다
+    // 템플릿으로 만든 에이전트. 고용한 에이전트가 실패해 다시 누르면 새로 만들지 않고 이것을 고용한다
     const [madeFrom, setMadeFrom] = useState<{ readonly template: string; readonly agentId: string } | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow> | null>(null);
@@ -104,7 +104,7 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
 
         if (created === undefined || !created.ok)
         {
-            setError(created?.error ?? "배포하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+            setError(created?.error ?? "고용하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
 
             return;
         }
@@ -132,12 +132,12 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
                     }}
                 >
                     <div className="flex flex-col gap-1.5">
-                        <span className="font-medium">배포할 에이전트</span>
-                        <AgentPicker label="배포할 에이전트" choices={choices} disabled={agents === null} value={choice === undefined ? "" : choiceValue(choice)} onValueChange={setPicked} />
+                        <span className="font-medium">고용할 에이전트</span>
+                        <AgentPicker label="고용할 에이전트" choices={choices} disabled={agents === null} value={choice === undefined ? "" : choiceValue(choice)} onValueChange={setPicked} />
                     </div>
                     <label className="flex flex-col gap-1.5">
-                        <span className="font-medium">배포 이름</span>
-                        <Input aria-label="배포 이름" value={name} onChange={(event) => setTyped(event.target.value)} />
+                        <span className="font-medium">이름</span>
+                        <Input aria-label="고용한 에이전트 이름" value={name} onChange={(event) => setTyped(event.target.value)} />
                     </label>
                     <div className="flex flex-col gap-1.5">
                         <span className="font-medium">환경</span>

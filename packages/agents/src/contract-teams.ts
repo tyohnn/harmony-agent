@@ -126,6 +126,30 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect(await store.updateProject(a, project?.id ?? "", { pinned: false })).toMatchObject({ pinned: false, purpose: "할 일을 카드로 모은다" });
     });
 
+    it("프로젝트의 규칙은 updateProject 로 적은 차례 그대로 돌려주고, 칸이 없으면 아직 적은 적이 없으며, 빈 목록으로 비운다", async () =>
+    {
+        const store = await ready();
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "출시", createdAt: at(1), pinned: false, purpose: "출시를 돕는다", coordinator: await coordinatorIn(store, a) });
+        const rules = ["마감 전날에는 배포하지 않는다", "보고는 결론부터 쓴다"];
+
+        expect(project).not.toHaveProperty("rules");
+        expect(await store.updateProject(a, project?.id ?? "", { rules })).toMatchObject({ rules, purpose: "출시를 돕는다" });
+        expect((await store.listProjects(a)).find((row) => row.id === project?.id)?.rules).toEqual(rules);
+        expect(await store.updateProject(a, project?.id ?? "", { pinned: true })).toMatchObject({ pinned: true, rules });
+        expect((await store.updateProject(a, project?.id ?? "", { rules: [] }))?.rules).toEqual([]);
+    });
+
+    it("두 조직: 다른 조직의 프로젝트에 규칙을 적지 못하고 그 규칙이 읽히지도 않는다", async () =>
+    {
+        const store = await ready();
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "비밀 출시", createdAt: at(1), pinned: false, coordinator: await coordinatorIn(store, a) });
+
+        expect(await store.updateProject(b, project?.id ?? "", { rules: ["남의 규칙"] })).toBeUndefined();
+        expect(await store.getProject(b, project?.id ?? "")).toBeUndefined();
+        expect((await store.listProjects(b)).some((row) => row.id === project?.id)).toBe(false);
+        expect(await store.getProject(a, project?.id ?? "")).not.toHaveProperty("rules");
+    });
+
     it("팀원으로 조직의 사람과 고용한 에이전트를 더하고 뺄 수 있고, 같은 팀원을 두 번 더해도 한 번만 선다", async () =>
     {
         const store = await ready();
@@ -249,7 +273,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect(await store.inviteToProject(b, projectId, agent(research), at(5))).toBeUndefined();
     });
 
-    it("코디네이터를 다른 에이전트로 바꿀 수 있고, 조직 밖의 배포나 다른 테넌트의 프로젝트에는 맡기지 못한다", async () =>
+    it("코디네이터를 다른 에이전트로 바꿀 수 있고, 조직 밖의 고용한 에이전트나 다른 테넌트의 프로젝트에는 맡기지 못한다", async () =>
     {
         const store = await ready();
         const first = await coordinatorIn(store, a);

@@ -13,7 +13,7 @@ import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
- * 샌드박스 실행기 어댑터(실행 구조 C-6). 배포 × 자리마다 지속 샌드박스 하나를 켜고, 그 안에서 실행기(`runner.mjs`)와 Agent SDK 를 실행한다.
+ * 샌드박스 실행기 어댑터(실행 구조 C-6). 고용한 에이전트 × 자리마다 지속 샌드박스 하나를 켜고, 그 안에서 실행기(`runner.mjs`)와 Agent SDK 를 실행한다.
  * 자리 사이를 기계로 나눠, 공개 채널의 턴이 셸로 DM · 비공개 자리의 디스크를 읽지 못하게 하려는 것이다
  * (`docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-실행되고-서버가-조합하고-지킨다.md` 3번).
  *
@@ -30,7 +30,7 @@ import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./
  *    암호 없이 sudo 를 쓰므로, 그 사용자로 셸을 실행하면 지난 턴이 SDK · node · 이 어댑터가 믿는 표시까지 무엇이든 고쳐 다음 사람의 턴을 가로챈다.
  *    실행기 묶음 · SDK(`.runner`) · 플러그인(`.plugins`)은 기본 사용자가 깔아 에이전트 사용자가 고치지 못하고, 에이전트 사용자가 쓰는 자리는 `seat` 밑뿐이다.
  *    그래서 `.runner/version` 표시를 믿어도 된다. ⚠ 이미지의 사용자 uid 와 겹치지 않게 `createUser`(다음 uid 를 선택한다)를 쓰지 않고 uid 를 정해 만든다.
- * ⚠ 네트워크는 배포가 가리키는 환경의 `networking` 을 따른다(`sandboxNetworkPolicy`). 대리 창구(서버)와 드라이브 바이트의 호스트는 늘 연다.
+ * ⚠ 네트워크는 고용한 에이전트가 가리키는 환경의 `networking` 을 따른다(`sandboxNetworkPolicy`). 대리 창구(서버)와 드라이브 바이트의 호스트는 늘 연다.
  */
 /**
  * 디스크 배치의 버전. 샌드박스 이름에 섞는다. 버전 1 의 자리는 에이전트가 sudo 로 root 를 쥐던 디스크라 무엇이 고쳐져 있을지 몰라 다시 쓰지 않는다.
@@ -55,7 +55,7 @@ export interface SandboxHostOptions
     readonly required: ReadonlyArray<string>;
 }
 
-/** 자리의 샌드박스 이름. 디스크 배치의 버전과 자리의 이름(`<배포>/<자리>`)을 해시해 Vercel 의 이름 규칙에 맞춘다 */
+/** 자리의 샌드박스 이름. 디스크 배치의 버전과 자리의 이름(`<고용한 에이전트>/<자리>`)을 해시해 Vercel 의 이름 규칙에 맞춘다 */
 export const sandboxName = (prefix: string, seat: string): string =>
     `${prefix}-${createHash("sha256").update(`layout-${SANDBOX_LAYOUT}\0${seat}`).digest("hex").slice(0, 32)}`;
 

@@ -16,12 +16,11 @@ import { inviteToProject, openProject } from "./projects";
 import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, memberRemovals, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
-import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
-import { subscribeAppEvents } from "./app-events";
+import { runDeployment, setDeploymentStatus } from "./wake";
 
 /**
  * 하모니(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
- * 조직이 처음 설 때 고용되고, 조직은 그 정의와 배포를 고치지 못하며, 하모니는 DM 에서만 일한다.
+ * 조직이 처음 설 때 고용되고, 조직은 그 에이전트 정의와 고용한 에이전트를 고치지 못하며, 하모니는 DM 에서만 일한다.
  */
 const NOW = new Date("2026-11-08T09:00:00.000Z");
 const OWNER = { userId: "00000000-0000-4000-8000-0000000002a1", name: "주인" };
@@ -33,7 +32,7 @@ afterEach(() => errors.mockClear());
 const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 /**
- * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 배포의 세션이 섰는지만 본다.
+ * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 고용한 에이전트의 세션이 섰는지만 본다.
  */
 let root = "";
 const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };
@@ -81,15 +80,15 @@ const everyoneOf = async (config: KernelConfig): Promise<Team | undefined> => (a
 
 describe("하모니의 고용", () =>
 {
-    it("조직이 처음 서면 하모니가 기본 환경으로 고용된다. 하모니가 없는 조직은 없다", async () =>
+    it("조직이 처음 서면 하모니가 고용된다. 하모니가 없는 조직은 없다. 하모니는 환경을 적지 않아 그 턴의 실행 주체의 기본 환경으로 돈다", async () =>
     {
         const env = fresh();
         const config = await founded(env);
         const harmony = await harmonyOf(config);
-        const environment = await env.store.defaultEnvironment(config.tenantId);
         const agent = harmony === undefined ? undefined : await env.store.getAgent(config.tenantId, harmony.agentId);
 
-        expect(harmony).toMatchObject({ name: "하모니", status: "active", environmentId: environment?.id });
+        expect(harmony).toMatchObject({ name: "하모니", status: "active" });
+        expect(harmony?.environmentId).toBeUndefined();
         expect(agent !== undefined && isHarmony(agent.config)).toBe(true);
     });
 
@@ -115,7 +114,7 @@ describe("하모니의 고용", () =>
         const everyone = await everyoneOf(config);
 
         expect((await env.store.listAgents(config.tenantId)).filter((agent) => isHarmony(agent.config))).toHaveLength(1);
-        expect((await env.store.listInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
+        expect((await env.store.listAgentInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
         expect(everyone?.members.filter((member) => member.type === "instance" && member.instanceId === id)).toHaveLength(1);
         expect(everyone?.leadInstanceId).toBe(id);
     });
@@ -183,24 +182,23 @@ describe("조직은 하모니를 고치지 못한다", () =>
         expect(await updateAgent(plain.id, forged, undefined, config, NOW)).toBe("forged");
     });
 
-    it("하모니의 정의로는 배포를 더 만들지 못한다", async () =>
+    it("하모니의 정의로는 에이전트를 더 고용하지 못한다", async () =>
     {
         const config = await founded(fresh());
         const harmony = await harmonyOf(config);
 
         expect(await hire(harmony?.agentId ?? "", { name: "하모니 2" }, config, NOW)).toBeUndefined();
-        expect(await config.store.listInstances(config.tenantId)).toHaveLength(1);
+        expect(await config.store.listAgentInstances(config.tenantId)).toHaveLength(1);
     });
 
-    it("하모니의 배포는 일시 중지 · 보관하지 못하고 환경과 웹훅 설정도 바꾸지 못한다", async () =>
+    it("하모니는 일시 중지 · 보관하지 못하고 환경도 바꾸지 못한다 — 운영의 에이전트라 내부 줄(agent_instance)을 조직이 바꾸지 못한다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
-        const environment = await config.store.defaultEnvironment(config.tenantId);
+        const environment = config.principal.kind === "person" ? await config.store.defaultEnvironment(config.tenantId, config.principal.userId) : undefined;
 
         expect(await setDeploymentStatus(id, "pause", config, NOW)).toBe("managed");
         expect(await setDeploymentStatus(id, "archive", config, NOW)).toBe("managed");
-        expect(await setHookTarget(id, "latest_session", config, NOW)).toBe("managed");
         expect(await setDeploymentEnvironment(id, environment?.id ?? "", config, NOW)).toBe("managed");
         expect((await harmonyOf(config))?.status).toBe("active");
     });
@@ -208,7 +206,7 @@ describe("조직은 하모니를 고치지 못한다", () =>
 
 describe("「전체」 팀의 하모니", () =>
 {
-    it("「전체」 팀에서 하모니를 빼거나, 코디네이터를 다른 배포로 바꾸거나 비우면 managed 로 거절한다 — 「전체」의 코디네이터는 운영이 정한다", async () =>
+    it("「전체」 팀에서 하모니를 빼거나, 코디네이터를 고용한 다른 에이전트로 바꾸거나 비우면 managed 로 거절한다 — 「전체」의 코디네이터는 운영이 정한다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
@@ -224,7 +222,7 @@ describe("「전체」 팀의 하모니", () =>
         expect((await everyoneOf(config))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
     });
 
-    it("팀원 화면의 「팀에서 제거하기」는 제거하기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 다른 배포는 뺀다", async () =>
+    it("팀원 화면의 「팀에서 제거하기」는 제거하기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 고용한 다른 에이전트는 뺀다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
@@ -262,15 +260,12 @@ describe("「전체」 팀의 하모니", () =>
 
 describe("조직은 하모니를 실행하는 길을 열지 못한다", () =>
 {
-    it("하모니의 웹훅 비밀 · 앱 이벤트 구독을 거절하고, 초기 메시지가 없어 지금 실행도 서지 않는다", async () =>
+    it("하모니는 지금 실행을 커널에서 managed 로 거절한다(창구 밖의 길도 같다, 2026-11-19. 프로젝트에 더하지 못해 트리거도 없다)", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
 
-        expect(await hookSecret(id, { rotate: false }, config, NOW)).toBe("managed");
-        expect(await config.store.getHookSecret(config.tenantId, id)).toBeUndefined();
-        expect(await subscribeAppEvents("sample-todo", id, ["card.added"], config, NOW)).toEqual({ ok: false, reason: "managed" });
-        expect(await runDeployment(id, config, NOW)).toBeUndefined();
+        expect(await runDeployment(id, config, NOW)).toBe("managed");
     });
 });
 

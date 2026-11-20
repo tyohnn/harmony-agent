@@ -17,7 +17,7 @@ interface CaptureRow
     text: string | null;
     source: CaptureSource;
     audience: MemoryCapture["audience"];
-    instance_id: string | null;
+    agent_instance_id: string | null;
     origin_ref: string;
     status: CaptureStatus;
     attempts: number;
@@ -36,7 +36,7 @@ const toCapture = (row: CaptureRow): MemoryCapture => ({
     ...(row.text === null ? {} : { text: row.text }),
     source: row.source,
     audience: row.audience,
-    ...(row.instance_id === null ? {} : { instanceId: row.instance_id }),
+    ...(row.agent_instance_id === null ? {} : { instanceId: row.agent_instance_id }),
     originRef: row.origin_ref,
     status: row.status,
     attempts: row.attempts,
@@ -55,9 +55,9 @@ export const postgresCaptures = ({ rows }: Database): CaptureStore => ({
         }
 
         const [row] = await rows<CaptureRow>(
-            `insert into os.memory_capture (id, tenant_id, kind, text, source, audience, instance_id, origin_ref, status, attempts, created_at, updated_at)
+            `insert into os.memory_capture (id, tenant_id, kind, text, source, audience, agent_instance_id, origin_ref, status, attempts, created_at, updated_at)
              select $1, $2, $3, $4, $5, $6, $7, $8, 'pending', 0, $9, $9
-             where $7::uuid is null or exists (select 1 from os.instance where tenant_id = $2 and id = $7)
+             where $7::uuid is null or exists (select 1 from os.agent_instance where tenant_id = $2 and id = $7)
              on conflict do nothing
              returning *`,
             [capture.id, tenantId, capture.kind, capture.text ?? null, JSON.stringify(capture.source), JSON.stringify(capture.audience), capture.instanceId ?? null, capture.originRef, capture.createdAt],

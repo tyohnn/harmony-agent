@@ -1,4 +1,4 @@
-import { audienceOf, canSeeChannel, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
+import { audienceOf, canSeeChannel, managedInstanceIds, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 
@@ -9,6 +9,7 @@ import type { KernelConfig } from "./config";
  * ⚠ **세션이 선 자리는 세션의 기록으로만 찾는다.** 스레드의 세션이면 뿌리 메시지의 채널, 코디네이터의 채널 세션이면 머리에 적은 채널,
  *    옛 프로젝트의 스레드면 그 프로젝트의 채널이다. 한 번 정해지면 바뀌지 않아 실행되는 세션은 메모리에 들고 다닌다(`LiveSession.seat`).
  * ⚠ 명부는 호출할 때마다 DB 에서 다시 읽는다. 채널에 들어오거나 빠진 일이 다음 판정부터 맞는다.
+ * ⚠ 명부는 하모니의 내부 줄(agent_instance)의 번호(`managedInstanceIds`)를 늘 싣는다. 하모니에게는 에이전트 공간이 없어(2026-11-19) 드라이브 · 메모리의 자리가 그 번호로 가린다.
  */
 export interface FullRoster extends Roster
 {
@@ -18,19 +19,20 @@ export interface FullRoster extends Roster
 
 export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
 {
-    const [members, instances, teams, projects] = await Promise.all([
+    const [members, instances, teams, projects, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
+        config.store.listAgentInstances(config.tenantId),
         config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
+        config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects };
 };
 
 export type SeatSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header">;
 
-/** 세션이 선 채널. 채널에 서지 않은 세션(DM · 최근 세션 · 사람 없이 연 배포의 세션)이면 `undefined` 다 */
+/** 세션이 선 채널. 채널에 서지 않은 세션(DM · 최근 세션 · 사람 없이 연 고용한 에이전트의 세션)이면 `undefined` 다 */
 const channelOf = async (record: SeatSource, config: KernelConfig): Promise<ChannelScope | undefined> =>
 {
     const root = record.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, record.threadId);
@@ -105,7 +107,7 @@ export const visibleRecords = async <T extends SeatSource>(records: ReadonlyArra
 export const visibleChannel = async (channel: ChannelScope, config: KernelConfig, roster?: Roster): Promise<boolean> =>
     canSeeChannel(config.principal, channel, roster ?? await rosterOf(config));
 
-/** 공간의 이름을 지을 때 읽는 것. 배포와 사람의 이름은 에이전트 · DM 공간에만 쓰이고, 없으면 번호를 그대로 쓴다 */
+/** 공간의 이름을 지을 때 읽는 것. 고용한 에이전트와 사람의 이름은 에이전트 · DM 공간에만 쓰이고, 없으면 번호를 그대로 쓴다 */
 export interface SpaceNames extends Pick<Roster, "teams">
 {
     readonly projects: ReadonlyArray<Pick<Project, "id" | "name">>;
@@ -114,7 +116,7 @@ export interface SpaceNames extends Pick<Roster, "teams">
 }
 
 /**
- * 공간의 이름. 공용 공간은 「공용」, 팀과 프로젝트는 그 이름, 에이전트 공간은 배포의 이름, DM 공간은 「배포 · 사람」이다. 명부에 없으면 번호를
+ * 공간의 이름. 공용 공간은 「공용」, 팀과 프로젝트는 그 이름, 에이전트 공간은 고용한 에이전트의 이름, DM 공간은 「고용한 에이전트 · 사람」이다. 명부에 없으면 번호를
  * 그대로 쓴다. 드라이브 API 와 공유 창구가 함께 쓴다
  */
 export const spaceName = (roster: SpaceNames, scope: SpaceScope): string =>

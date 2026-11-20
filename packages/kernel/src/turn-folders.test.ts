@@ -19,7 +19,7 @@ import { prepareTurnFolders } from "./turn-folders";
 import { workspacePath } from "./workspace";
 
 /**
- * 실물 턴 앞의 작업 폴더(2026-11-08). 배포의 자리와 배포 없는 세션의 폴더가 처음 설 때 환경의 저장소로 서고, 받지 못하면 턴을 시작하지 않는다.
+ * 실물 턴 앞의 작업 폴더(2026-11-08). 고용한 에이전트의 자리와 고용한 에이전트 없는 세션의 폴더가 처음 설 때 환경의 저장소로 서고, 받지 못하면 턴을 시작하지 않는다.
  * 깃허브는 가짜다.
  */
 const temp = tempRoot("kernel-turn-folders-");
@@ -60,7 +60,7 @@ const deploy = async (name: string, environmentId: string): Promise<string> =>
     return (await hire(agent.id, { name, environmentId }, config))?.id ?? "";
 };
 
-/** 배포의 DM 자리에서 연 세션의 요청 */
+/** 고용한 에이전트의 DM 자리에서 연 세션의 요청 */
 const dmTurn = (instanceId: string, person: string): { id: string; instanceId: string; home: true; cwd: string; seat: string } =>
 {
     const seat = seatKey("s", instanceId, { openedBy: person });
@@ -138,7 +138,7 @@ describe("실물 턴 앞의 작업 폴더", () =>
         expect(existsSync(join(first.cwd, "api.txt"))).toBe(false);
     });
 
-    it("배포 없는 세션은 조직의 기본 환경이 선택한 저장소로 세션의 폴더가 선다", async () =>
+    it("고용한 에이전트 없는 세션은 연 사람의 기본 환경이 선택한 저장소로 세션의 폴더가 선다", async () =>
     {
         const fallback = await defaultEnvironmentOf(config);
 

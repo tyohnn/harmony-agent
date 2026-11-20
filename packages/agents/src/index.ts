@@ -1,31 +1,37 @@
 export { latestRunIn, parseCron, upcomingRuns, validTimezone } from "./cron";
 export type { Cron, Schedule } from "./cron";
-export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, validSchedule } from "./deployment";
-export type { DeploymentEventType, DeploymentRun, DeploymentStatus, HookTarget, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, Scheduled, StatusAction, StatusChange } from "./deployment";
-export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, sameJson, updateOutcome } from "./definition";
+export { acceptsTrigger, DEPLOYMENT_EVENT_TYPES, hookMessage, outboundEvent, statusAfter, statusEventType, validSchedule } from "./deployment";
+export type { DeploymentEventType, DeploymentStatus, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunTrigger, StatusAction, StatusChange } from "./deployment";
+export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, decodeAgentConfig, Multiagent, PermissionMode, sameConfig, sameJson, storedConfig, AppEventTrigger, ScheduleTrigger, TriggerTemplate, updateOutcome, WebhookTrigger } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
-export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY } from "./harmony";
-export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, subagentIds, TOOL_CHOICES, toolChoice, webFetchDomains, withAdvisorModel, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
+export { expandedBody } from "./definition-body";
+export type { BodyApp, ManagedAgentsBody } from "./definition-body";
+export { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue, withAppChosen } from "./definition-parts";
+export type { DefinitionParts, DroppedApp, PartsIssue, RulesIssue } from "./definition-parts";
+export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY, managedInstanceIds } from "./harmony";
+export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, fromDescription, multiagentFlags, subagentIds, TOOL_CHOICES, toolEnabled, webFetchDomains, withAdvisorModel, withAgentToolset, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withToolEnabled } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
-export { skillFilter } from "./skills";
-export type { AgentSkill, DroppedReason, DroppedSkill, SkillFilter } from "./skills";
+export { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, decodeDeploymentToolPermissions, DeploymentToolPermissions, deploymentToolGates, orgToolGates, TOOL_PERMISSION_LIMITS, ToolChoiceSchema, toolPermissionsIssue, type TurnPresence, withAppDefault, withAppToolChoice, withBuiltinChoice } from "./deployment-tools";
+export type { OrgToolGates, SdkToolGates, ToolPermissionsIssue } from "./deployment-tools";
 export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, ORG_MEMORY, validMemoryPath } from "./memory";
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
-export { CHANNEL_INDEX_TOKENS, channelMemoryRoot, clipIndex, composeMemory, frontmatterOf, indexWriter, isMemoryFile, isMemoryPath, MEMORY_FILE_BYTES, MEMORY_FOLDER, MEMORY_INDEX, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, MEMORY_PROFILE, MEMORY_ROOT, memoryFileIssue, memoryGuide, memoryPlaces, resolveMemoryPath, spaceIndexWriter, toolPathOf } from "./memory-folder";
+export { CHANNEL_INDEX_TOKENS, clipIndex, composeMemory, frontmatterOf, indexWriter, isMemoryFile, isMemoryPath, MEMORY_FILE_BYTES, MEMORY_FOLDER, MEMORY_INDEX, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, MEMORY_PROFILE, MEMORY_ROOT, memoryFileIssue, memoryGuide, memoryPlaces, resolveMemoryPath, spaceIndexWriter, toolPathOf } from "./memory-folder";
 export type { MemoryFileIssue, MemoryMeta, MemoryPlace, PlacedMemory, ResolvedMemoryPath } from "./memory-folder";
 export { copyLabel, copyPath, mirrorFiles, pullPlan, SEAT_PATH_LIMIT, SEAT_PULL_LIMIT, SEAT_SYNC_LIMIT, seatFolder, seatSlots, SHARED_FOLDER, sharedFolder, targetOf } from "./seat-drive";
+export { composeMemoryChanges, memoryChanges, memorySnapshotOf } from "./memory-snapshot";
+export type { CurrentMemoryFile, MemoryChange, MemorySnapshot, KnownMemory } from "./memory-snapshot";
 export type { HaveFile, MirrorFile, SeatSlot, SlotListing } from "./seat-drive";
 export { effectiveStatus, MEMORY_STATUSES, MEMORY_TYPES, nextMeta, settleContest, STALE_DAYS, touchedMeta } from "./memory-meta";
 export type { ContestedClaim, MemoryStatus, MemoryType } from "./memory-meta";
 export { memoryHealth, memoryLinks, PROMPT_INDEX_LIMIT, promptIndex, searchMemory } from "./memory-index";
 export type { HealthIssue, IndexedEntry, IndexedFile, MemoryHealth, SearchDocument, SearchHit } from "./memory-index";
-export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, speakerOriginRef, turnOriginRef } from "./memory-capture";
+export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, turnOriginRef } from "./memory-capture";
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
 export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedPlan, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
-export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
+export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, hasAgentSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
@@ -63,10 +69,11 @@ export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./te
 export { ENVIRONMENT_PRESETS, presetById, presetDraft, type EnvironmentPreset, type PresetId } from "./environment-presets";
 export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, credentialAllowed, decodeEnvironmentDraft, DEFAULT_ENVIRONMENT_NAME, defaultEnvironmentDraft, DESCRIPTION_LIMIT, EnvironmentDraft, environmentIssues, hasPackages, hostAllowed, LimitedNetworking, managedAgentsBody, MEMORY_PER_VCPU_MB, memoryOf, NAME_LIMIT, Networking, PACKAGE_MANAGERS, Packages, UnrestrictedNetworking, VCPU_LIMIT, validHost } from "./environment";
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
+export { carriesEnvironmentSecrets, newDefaultEnvironment, ownsEnvironment, type SecretsTurn } from "./environment-owner";
 export { RepositorySource, repositoryIssues, repositoryLabel, validBranch, validRepositoryName, validRepositoryOwner, type RepositoryIssue, type RepositoryIssueKind } from "./environment-repository";
 export { HOSTINGS, Metadata, METADATA_KEY_LIMIT, METADATA_LIMIT, METADATA_VALUE_LIMIT, metadataEntryIssues } from "./environment-metadata";
 export type { Hosting, MetadataEntryIssue, MetadataIssueKind } from "./environment-metadata";
-export { canEditSecrets, DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsChanged, secretsView } from "./environment-secrets";
+export { DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsView } from "./environment-secrets";
 export type { EnvironmentSecretsView, SecretIssue, SecretIssueKind, StoredEnvironmentSecrets } from "./environment-secrets";
 export { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
 export type { HeaderInjection, SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";
@@ -91,7 +98,7 @@ export { canControlProject, coordinatesOthersProject } from "./project-control";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
-export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
+export type { EnvironmentPatch, AgentInstance, AgentInstancePatch, NewEnvironment, NewAgentInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { ConnectorConnectionStore } from "./store-connector-connections";
 export type { LinkPreferenceStore } from "./store-links";
@@ -121,6 +128,9 @@ export type { InboxStore } from "./store-inbox";
 export type { MemoryLedgerStore } from "./store-memories";
 export type { OrganizationStore } from "./store-organization";
 export type { ProjectStore } from "./store-projects";
+export type { ProjectTriggerStore } from "./store-project-triggers";
+export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
+export type { NewProjectTrigger, ProjectTrigger, ProjectTriggerKind, ProjectTriggerPatch, TriggerEditIssue, TriggerSubscription } from "./project-trigger";
 export type { SessionRecordStore } from "./store-sessions";
 export type { TeamStore } from "./store-teams";
 export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT, planTitle } from "./plan";
@@ -136,6 +146,7 @@ export { freshEntries, isTranscriptEntry, transcriptKeyOf } from "./store-transc
 export type { TranscriptEntry, TranscriptKey, TranscriptStore } from "./store-transcripts";
 export { turnShelf, type TurnShelf } from "./memory-system-turns";
 export type { ProxyTurnRecord, ProxyTurnStore } from "./store-proxy-turns";
+export type { TenantLogRead, TenantLogStore } from "./store-tenant-log";
 export { principalOf } from "./store-system-turns";
 export type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
 export {
@@ -166,5 +177,28 @@ export { attachConnectorVerdict, canEditAppSkills, LEGACY_SKILL_PLUGIN, legacySk
 export type { AttachVerdict, NewOrgApp, OrgApp, SkillOwner } from "./org-app";
 export { withOrgApps } from "./org-app-legacy";
 export { withoutOrgScoped } from "./person-only-legacy";
+export { withOwnedEnvironments } from "./environment-legacy";
 export type { LegacyCredential, OrgScopedLedger } from "./person-only-legacy";
 export type { LegacyLedger, LegacyOrgSkill } from "./org-app-legacy";
+export {
+    channelTopic,
+    eventOfWrite,
+    instanceTopic,
+    isTenantEvent,
+    LOG_RETENTION_DAYS,
+    LOGGED_SESSION_EVENTS,
+    LOGGED_WRITES,
+    personTopic,
+    refsOfWrite,
+    sessionTopic,
+    sessionTopics,
+    SHELL_TOPIC,
+    spaceTopics,
+    TENANT_EVENT_KINDS,
+    THREAD_NOTES_CONSUMER,
+    threadTopic,
+    topicId,
+    touches,
+    watchedWrite,
+} from "./tenant-log";
+export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";

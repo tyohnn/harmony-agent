@@ -32,8 +32,8 @@ import type { CompileOutcome, CompilePlace, Compiler, ReadPlace } from "./memory
  *
  * ⚠ **모델은 포트(`Compiler`) 뒤에 있다.** 실물은 Haiku 5.5(`compiler-anthropic.ts`)이고 테스트는 가짜를 넣는다. 실물 모드가 아니면 시계가 호출하지 않는다.
  * ⚠ **한 날것은 한 번만 잡힌다**(DB 의 `claimCaptures`). 실패하면 세 번까지 다시 기다리고 그다음은 실패로 둔다(`afterFailure`).
- * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
- * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 자리는 팀 · 프로젝트 · DM 뿐이다.
+ * ⚠ 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
+ * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 자리는 그 날것의 프로젝트 하나뿐이다(2026-11-18).
  */
 
 /** 자리 하나의 재료. 정리기의 자격으로 드라이브 API 를 호출한다 */
@@ -82,7 +82,7 @@ const prepare = async (capture: MemoryCapture, config: KernelConfig): Promise<Pr
     return targets.length === 0 || text === undefined || text.trim() === "" ? undefined : { capture, targets, text };
 };
 
-/** 정리기의 자격. 첫 날것의 배포와 청중으로 호출하고, 함께 모은 날것은 버전의 출처로 덧붙인다 */
+/** 정리기의 자격. 첫 날것의 고용한 에이전트와 청중으로 호출하고, 함께 모은 날것은 버전의 출처로 덧붙인다 */
 const compilerOf = (first: MemoryCapture, also: ReadonlyArray<string> = []): DriveCaller =>
     ({ type: "compiler_actor", captureId: first.id, ...(also.length === 0 ? {} : { alsoCaptureIds: also }), compiler: { audience: first.audience, ...(first.instanceId === undefined ? {} : { instanceId: first.instanceId }) } });
 
@@ -115,8 +115,8 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 };
 
 /**
- * 함께 정리할 묶음의 키. 같은 배포 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
- * ⚠ 뿌리(`root`)만으로 묶지 않는다. DM 의 뿌리는 사람과 상관없이 `/memories/dm` 이라 두 사람의 날것이 한 묶음이 되면 남의 DM 메모리에 쓴다(12b)
+ * 함께 정리할 묶음의 키. 같은 고용한 에이전트 · 같은 청중이고 쓸 공간이 같은 날것은 한 묶음이다.
+ * ⚠ 뿌리(`root`)만으로 묶지 않는다. 프로젝트의 뿌리는 프로젝트와 상관없이 `/memories/project` 라 두 프로젝트의 날것이 한 묶음이 되면 남의 프로젝트 메모리에 쓴다
  */
 const groupKey = (prepared: Prepared): string =>
     JSON.stringify([prepared.capture.instanceId ?? "", prepared.capture.audience, prepared.targets.map((place) => JSON.stringify([place.root, place.space])).sort()]);

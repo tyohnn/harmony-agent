@@ -118,7 +118,7 @@ const batchOf = (changes: ReadonlyArray<DriveChange>): ReadonlyArray<DriveChange
 };
 
 /**
- * 세션의 턴 하나에 붙는 드라이브. 배포가 없는 세션이나 자리의 공간을 정하지 못하면 `undefined` 다.
+ * 세션의 턴 하나에 붙는 드라이브. 고용한 에이전트가 없는 세션이나 자리의 공간을 정하지 못하면 `undefined` 다.
  */
 export const seatDrive = async (sessionId: string, agent: { readonly id: string; readonly name: string }, places: SeatPlaces, config: KernelConfig): Promise<SeatDrive | undefined> =>
 {

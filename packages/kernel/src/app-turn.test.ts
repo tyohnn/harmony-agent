@@ -148,7 +148,7 @@ describe("실물 턴의 앱 화면", () =>
         expect(events.find((event) => event.kind === "app.widget")).toMatchObject({ tool: "add_card", result: { _meta: { "sample-todo/size": 1 } } });
     });
 
-    it("앱의 도구 중 readOnlyHint 가 참이고 모델이 보는 것만 묻지 않고, 나머지는 세션의 권한 방식과 정의의 도구 정책에 맡긴다", () =>
+    it("앱의 도구 중 readOnlyHint 가 참이고 모델이 보는 것만 묻지 않고, 나머지는 세션의 권한 방식과 고용한 에이전트의 도구 권한에 맡긴다", () =>
     {
         const tools = [
             { name: "list_cards", annotations: { readOnlyHint: true } },

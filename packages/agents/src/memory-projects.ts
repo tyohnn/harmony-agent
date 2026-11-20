@@ -2,7 +2,7 @@ import { inTenant, ofTenant, type LedgerState, type StoredProject } from "./ledg
 import type { Project, Store } from "./store";
 import { sameActor, visibilityOf } from "./team";
 
-export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator">;
+export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator" | "removeFromProject">;
 
 /**
  * 메모리 DB 의 프로젝트와 코디네이터에게 한 말, 그리고 참여한 팀 · 연 팀 · 코디네이터 · 초대(10단계).
@@ -71,6 +71,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
                 ...(patch.name === undefined ? {} : { name: patch.name }),
                 ...(patch.pinned === undefined ? {} : { pinned: patch.pinned }),
                 ...(patch.purpose === undefined ? {} : { purpose: patch.purpose }),
+                ...(patch.rules === undefined ? {} : { rules: [...patch.rules] }),
             });
 
             return projectOf(tenantId, id);
@@ -115,6 +116,24 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
             }
 
             replace(projectId, { ...found, coordinator: { type: "instance", instanceId: coordinator.instanceId } });
+
+            return projectOf(tenantId, projectId);
+        },
+        removeFromProject: async (tenantId, projectId, agent) =>
+        {
+            if (ofTenant(state.projects, tenantId, projectId) === undefined)
+            {
+                return undefined;
+            }
+
+            // ⚠ 그 에이전트의 트리거 줄과 그 비밀 · 실행 기록도 함께 지운다. Postgres 는 외래 키의 cascade 가 같은 일을 한다
+            const gone = new Set(Object.values(state.projectTriggers).filter((row) => row.projectId === projectId && row.instanceId === agent.instanceId).map((row) => row.id));
+
+            state.invitees[projectId] = (state.invitees[projectId] ?? []).filter((row) => !sameActor(row, agent));
+            state.projectTriggers = Object.fromEntries(Object.entries(state.projectTriggers).filter(([id]) => !gone.has(id)));
+            state.triggerSecrets = Object.fromEntries(Object.entries(state.triggerSecrets).filter(([id]) => !gone.has(id)));
+            state.triggerRuns = state.triggerRuns.filter((row) => !gone.has(row.triggerId));
+            save();
 
             return projectOf(tenantId, projectId);
         },

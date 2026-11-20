@@ -28,7 +28,7 @@ import { WAKE_TEXT } from "./wake-text";
  * ⚠ 보관한 채널 세션은 찾지 않는다. 사람이 보관했으면 다음 메시지는 새 채널 세션을 연다.
  * ⚠ **채널 세션은 사람이 연 세션이 아니다.** 사람의 메시지가 와도 그 조직의 시스템(`channel`)으로 열고 잇는다. 그래서 연 사람(`openedBy`)이 없고, 그
  *    세션의 턴이 호출하는 도구도 시스템의 자격으로 실행된다. 말마다 남긴 사람은 그 말의 `inbound` 에 적는다.
- * ⚠ 채널 세션도 배포가 연 세션이라 코디네이터의 배포가 가리키는 환경(없으면 조직의 기본 환경)을 적고 그 배포의 컴퓨터에서 실행된다(`turns.ts`).
+ * ⚠ 채널 세션도 고용한 에이전트가 연 세션이라 코디네이터의 고용한 에이전트가 가리키는 환경(없으면 실행 주체의 기본 환경)을 적고 그 고용한 에이전트의 컴퓨터에서 실행된다(`turns.ts`).
  */
 export { WAKE_TEXT } from "./wake-text";
 
@@ -88,10 +88,10 @@ const openOptions = (info: ChannelInfo): { readonly channel: { readonly key: str
 
 export type ChannelDelivery =
     | { readonly kind: "sent" | "queued" | "started"; readonly sessionId: string }
-    /** 코디네이터가 없거나 그 배포가 사라졌다 */
+    /** 코디네이터가 없거나 그 고용한 에이전트가 사라졌다 */
     | { readonly kind: "missing" };
 
-/** 채널 세션에 말을 보낸다. 있으면 잇고(실행되는 중이면 대기열), 없으면 코디네이터의 배포로 「채널 이름 · 팀 코디네이터」(프로젝트는 「… · 코디네이터」)를 연다 */
+/** 채널 세션에 말을 보낸다. 있으면 잇고(실행되는 중이면 대기열), 없으면 코디네이터의 고용한 에이전트로 「채널 이름 · 팀 코디네이터」(프로젝트는 「… · 코디네이터」)를 연다 */
 export const sendToChannel = async (info: ChannelInfo, message: OutgoingMessage, config: KernelConfig): Promise<ChannelDelivery> =>
 {
     const coordinator = info.coordinator;
@@ -142,8 +142,11 @@ export type NoteDelivery =
 /**
  * 스레드의 턴이 끝났다는 알림을 채널 세션에 넘긴다. 채널 세션이 없으면 턴 없이 열고, 알림을 DB 에 덧붙인 뒤 쉬고 있으면 곧바로 실행한다.
  * 실행되고 있으면 그 턴이 끝난 뒤 `wakeOnNotes` 가 실행한다. 코디네이터가 없는 채널이면 `missing` 이다.
+ *
+ * ⚠ **같은 번호(`noteId`)의 알림이 이미 섰으면 다시 세우지 않고 실행하지도 않는다**(2026-11-19). 소비자(`thread-notes.ts`)가 로그 번호에서 번호를 지어,
+ *    빠른 길과 시계가 같은 끝남을 함께 넘겨도 알림은 한 번만 선다.
  */
-export const noteToChannel = async (info: ChannelInfo, note: ChannelNote, config: KernelConfig): Promise<NoteDelivery> =>
+export const noteToChannel = async (info: ChannelInfo, note: ChannelNote, config: KernelConfig, noteId: string = randomUUID()): Promise<NoteDelivery> =>
 {
     const coordinator = info.coordinator;
 
@@ -164,8 +167,13 @@ export const noteToChannel = async (info: ChannelInfo, note: ChannelNote, config
             return { kind: "missing" };
         }
 
+        if (session.events.some(({ event }) => event.kind === "channel.noted" && event.id === noteId))
+        {
+            return { kind: "noted", sessionId: session.id, woke: false };
+        }
+
         // ⚠ 알림은 녹화 파일에 적지 않는다. 재생에서도 지금의 DB 가 알림을 다시 내기 때문이다
-        emitter(session, false)({ kind: "channel.noted", id: randomUUID(), ...note });
+        emitter(session, false)({ kind: "channel.noted", id: noteId, ...note });
 
         return { kind: "noted", sessionId: session.id, woke: await wakeIfIdle(session, system) };
     });

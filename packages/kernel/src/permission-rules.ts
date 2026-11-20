@@ -19,8 +19,9 @@ import { OS_SERVER } from "./system-tools/registry";
  *    그 턴에서 「항상 허용」으로 답해도 적을 사람이 없어 그 턴 안에서만 쓰인다.
  * ⚠ **제안은 실행기가 보낸 값이라 믿지 않는다.** 모양과 길이는 도메인의 `allowRulesOf` 가 다시 확인하고, 물은 도구의 허용 규칙만 받으며 글 없는
  *    Bash 는 받지 않는다. 사람이 승인 카드에서 본 규칙만 적으므로 답 뒤에 실행기가 무엇을 보내도 적히는 것은 바뀌지 않는다.
- * ⚠ **조직 · 정의가 「늘 묻기」로 정한 도구의 규칙은 받지도 싣지도 않는다**(`asks`, `app-turn.ts` 의 `alwaysAsk` 와 정의의 `alwaysAsk`). DB 에 남아 있어도
- *    턴의 명세에 싣지 않는다. SDK 는 훅의 「묻기」가 설정의 허용을 이기지만 그 동작에 기대지 않는다.
+ * ⚠ **조직 · 고용한 에이전트가 「늘 묻기」나 「끄기」로 정한 도구의 규칙은 받지도 싣지도 않는다**(`asks`, `app-turn.ts` 의 `alwaysAsk` 와 고용한 에이전트의
+ *    `alwaysAsk` · `disallowedTools`). DB 에 남아 있어도 턴의 명세에 싣지 않는다. 권한은 조직 → 고용한 에이전트 → 세션의 세 겹이고 아래 겹은 위 겹을 넘지 못한다
+ *    (`docs/decisions/2026-11-18-에이전트-정의는-앱-하나로-도구-권한은-배포된-에이전트와-세션에서.md`). SDK 는 훅의 「묻기」와 막기가 설정의 허용을 이기지만 그 동작에 기대지 않는다.
  * ⚠ **시스템 도구(`os` 서버)를 가리키는 규칙은 적지도 싣지도 않는다.** 그 도구의 쓰기는 사람이 허락할 때까지 창구가 붙들고(`real-answers.ts` 의
  *    `holdsUntilAnswered`), 규칙이 생기면 SDK 가 묻지 않고 호출한다.
  *    다른 도구의 질문에 실려 와도 받지 않는다.
@@ -41,7 +42,7 @@ const reserved = (rule: PermissionRule): boolean => rule.toolName === `mcp__${OS
 
 /**
  * 턴 하나의 규칙. `seat` 는 실행기의 자리(`runner/host.ts` 의 `seatKey`), `starter` 는 그 턴을 시작한 사람이다. 시작한 사람이 없으면 `undefined` 다.
- * `asks` 는 이 턴에서 조직과 정의가 「늘 묻기」로 정한 도구다(`mustAsk` 의 모양).
+ * `asks` 는 이 턴에서 조직과 고용한 에이전트가 「늘 묻기」 · 「끄기」로 정한 도구다(`mustAsk` 의 모양).
  */
 export const turnRules = async (seat: string, starter: string | undefined, asks: ReadonlyArray<string>, config: Pick<KernelConfig, "store" | "tenantId">): Promise<TurnRules | undefined> =>
 {

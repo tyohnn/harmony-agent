@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTranscriptEntry, memoryStore, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store, type Team } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedEnvironments, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team, type TenantEvent } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -15,8 +15,9 @@ import { Option, Schema } from "effect";
  *    다시 읽는다. 그래서 콘솔에서 낸 앱이 창의 스토어에 선다. 다만 두 서버가 같은 순간에 쓰면 나중에 쓴 상태가 이기고, 잠금(`lockAppCredential`)도
  *    프로세스 안에서만 지킨다. 개발용이다. 여럿이 함께 쓰려면 Postgres DB 를 쓴다.
  * ⚠ 읽지 못하는 상태 파일은 빈 DB 로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
- * ⚠ 지난 모양의 DB 는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없어서 활성 · 새 세션으로 보고,
- *    7d-3 전의 동의는 대화 공유를 꺼짐으로 보며, 2026-11-18 전의 커넥터의 API 키 인증은 로그인으로 보고 금고의 옛 API 키 줄은 걷는다(`readConnectorAuth` · `withoutRetiredKeys`).
+ * ⚠ 지난 모양의 DB 는 읽을 때 지금 모양으로 채운다. 8단계 전의 고용한 에이전트에는 상태가 없어서 활성으로 보고, 7d-3 전의 동의는 대화 공유를 꺼짐으로 보며,
+ *    2026-11-18 전의 커넥터의 API 키 인증은 로그인으로 보고 금고의 옛 API 키 줄은 걷는다(`readConnectorAuth` · `withoutRetiredKeys`).
+ *    2026-11-18 에 걷은 것(고용한 에이전트의 칸 `schedule` · `hookTarget`, 표 `hookSecrets` · `appSubscriptions`)은 읽을 때 버려 다음 저장부터 적히지 않는다.
  * ⚠ **코디네이터가 에이전트가 아닌 프로젝트 행은 채우지 않고 던진다.** 사람이 코디네이터이거나 코디네이터가 없는 프로젝트다(10단계 전 ·
  *    2026-11-06 전). 조용히 고치면 누가 그 채널을 맡는지를 DB 가 멋대로 정하게 된다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
@@ -30,14 +31,24 @@ type StoredDriveFile = Omit<DriveFile, "body" | "mediaType" | "fileId"> & { body
 type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBody | null; fileId?: string; content?: string | null };
 
 /**
- * 파일에 적힌 DB. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
- * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 커넥터는 API 키 인증(`api_key` · `apiKey`)을 들 수 있다
+ * 파일에 적힌 DB. 8단계 전의 고용한 에이전트에는 상태가 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
+ * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 고용한 에이전트는 `instances` 에 있고,
+ * 커넥터는 API 키 인증(`api_key` · `apiKey`)을 들 수 있다
  */
-type StoredLedger = Omit<LedgerState, "projects" | "instances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "connectors"> & {
+type StoredInstance = Omit<AgentInstance, "status"> & Partial<Pick<AgentInstance, "status">> & { readonly schedule?: unknown; readonly hookTarget?: string };
+
+type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "connectors"> & {
+    /** 2026-11-19 전의 실행 기록. 표를 지워(`20261119008000`) 읽을 때 버리고, 다음 저장부터는 적지 않는다 */
+    runs?: unknown;
     connectors?: Record<string, Omit<Connector, "auth"> & { auth?: unknown }>;
     teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;
     projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
-    instances: Record<string, Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>>;
+    agentInstances?: Record<string, StoredInstance>;
+    /** 2026-11-18 전의 이름. 읽을 때 `agentInstances` 로 옮기고, 다음 저장부터는 적지 않는다 */
+    instances?: Record<string, StoredInstance>;
+    /** 2026-11-18 에 걷은 고용한 에이전트의 웹훅 비밀과 앱 이벤트 구독. 읽을 때 버린다 */
+    hookSecrets?: unknown;
+    appSubscriptions?: unknown;
     driveFiles?: Record<string, Record<string, StoredDriveFile>>;
     driveLog?: Record<string, Array<StoredFileVersion>>;
     appGrants?: Record<string, Omit<AppGrant, "shareConversations" | "userId"> & Partial<Pick<AppGrant, "shareConversations" | "userId">>>;
@@ -90,6 +101,76 @@ const stamp = (file: string): string | undefined =>
     return `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
 };
 
+/**
+ * 조직의 이벤트 로그 파일(2026-11-19). 조직마다 `tenant-log/<조직>.jsonl` 에 한 줄씩 덧붙이고, 상태 파일(`ledger.json`)은 다시 쓰지 않는다.
+ *
+ * ⚠ 읽은 줄은 프로세스 안에 들고, 파일의 크기가 마지막으로 보거나 쓴 크기와 다르면(창과 콘솔이 같은 폴더를 쓴다) 다시 읽는다.
+ * ⚠ 쓰다 끊긴 줄과 이 코드가 모르는 종류의 줄은 버린다.
+ */
+const tenantLogFiles = (logDir: string) =>
+{
+    const fileOf = (tenantId: string): string => join(logDir, `${tenantId}.jsonl`);
+    const known = new Map<string, { size: number; events: Array<TenantEvent> }>();
+
+    const sizeOf = (file: string): number => (existsSync(file) ? statSync(file).size : 0);
+
+    const parse = (text: string): Array<TenantEvent> => text.split("\n").filter((line) => line !== "").flatMap((line) =>
+    {
+        try
+        {
+            const parsed: unknown = JSON.parse(line);
+
+            return isTenantEvent(parsed) ? [parsed] : [];
+        }
+        catch
+        {
+            return [];
+        }
+    });
+
+    const read = (tenantId: string): Array<TenantEvent> =>
+    {
+        const file = fileOf(tenantId);
+        const size = sizeOf(file);
+        const cached = known.get(tenantId);
+
+        if (cached !== undefined && cached.size === size)
+        {
+            return cached.events;
+        }
+
+        const events = size === 0 ? [] : parse(readFileSync(file, "utf8"));
+
+        known.set(tenantId, { size, events });
+
+        return events;
+    };
+
+    return {
+        appendTenantLog: (tenantId: string, event: TenantEvent): void =>
+        {
+            const events = read(tenantId);
+            const line = `${JSON.stringify(event)}\n`;
+
+            mkdirSync(logDir, { recursive: true });
+            appendFileSync(fileOf(tenantId), line);
+            known.set(tenantId, { size: sizeOf(fileOf(tenantId)), events: [...events, event] });
+        },
+        readTenantLog: (tenantId: string): ReadonlyArray<TenantEvent> => read(tenantId),
+        replaceTenantLog: (tenantId: string, events: ReadonlyArray<TenantEvent>): void =>
+        {
+            const file = fileOf(tenantId);
+            const draft = `${file}.${process.pid}.tmp`;
+
+            mkdirSync(logDir, { recursive: true });
+            writeFileSync(draft, events.map((event) => `${JSON.stringify(event)}\n`).join(""));
+            renameSync(draft, file);
+            known.set(tenantId, { size: sizeOf(file), events: [...events] });
+        },
+        tenantLogs: (): ReadonlyArray<string> => (existsSync(logDir) ? readdirSync(logDir).filter((name) => name.endsWith(".jsonl")).map((name) => name.slice(0, -".jsonl".length)) : []),
+    };
+};
+
 export const fileStore = (dir: string): Store =>
 {
     const eventsDir = join(dir, "events");
@@ -100,6 +181,8 @@ export const fileStore = (dir: string): Store =>
     const transcriptFile = (sessionId: string, key: string): string => join(transcriptsDir(sessionId), `${createHash("sha256").update(key).digest("hex")}.jsonl`);
 
     mkdirSync(eventsDir, { recursive: true });
+
+    const logs = tenantLogFiles(join(dir, "tenant-log"));
 
     let seen = stamp(ledgerFile);
     // ⚠ 다른 프로세스가 파일을 바꿔 DB 를 다시 지어도 실행되는 턴(`os` 창구 · 대리 창구)은 남는다
@@ -119,11 +202,16 @@ export const fileStore = (dir: string): Store =>
 
         if (stray.length > 0)
         {
-            throw new Error(`DB 파일에 코디네이터가 에이전트가 아닌 프로젝트가 있어요: ${stray.join(", ")}. ${ledgerFile} 에서 그 프로젝트의 coordinator 를 배포({ "type": "instance", "instanceId": … })로 고친 뒤 다시 열어 주세요.`);
+            throw new Error(`DB 파일에 코디네이터가 에이전트가 아닌 프로젝트가 있어요: ${stray.join(", ")}. ${ledgerFile} 에서 그 프로젝트의 coordinator 를 고용한 에이전트({ "type": "instance", "instanceId": … })로 고친 뒤 다시 열어 주세요.`);
         }
 
         const projects = Object.fromEntries(stored.flatMap(([key, row]) => (row.coordinator?.type === "instance" ? [[key, { ...row, coordinator: row.coordinator }]] : [])));
-        const instances = Object.fromEntries(Object.entries(loaded.instances).map(([key, row]) => [key, { ...row, status: row.status ?? "active", hookTarget: row.hookTarget ?? "new_session" }]));
+        // ⚠ 옛 이름의 표와 새 이름의 표가 함께 있으면(옮긴 뒤 옛 코드가 다시 쓴 파일) 새 이름의 줄이 이긴다
+        // ⚠ 로그를 상태 파일에 두던 때(2026-11-19 의 첫 모양)의 칸은 걷는다. 로그는 조직마다의 파일(`tenant-log/`)에 있다
+        Reflect.deleteProperty(loaded, "tenantLog");
+
+        const { instances: legacyInstances, hookSecrets: _secrets, appSubscriptions: _subscriptions, runs: _runs, ...rest } = loaded;
+        const agentInstances = Object.fromEntries(Object.entries({ ...legacyInstances, ...loaded.agentInstances }).map(([key, { schedule: _schedule, hookTarget: _target, ...row }]) => [key, { ...row, status: row.status ?? "active" }]));
         const driveFiles = Object.fromEntries(Object.entries(loaded.driveFiles ?? {}).map(([space, files]) => [space, Object.fromEntries(Object.entries(files).map(([path, row]) => [path, driveFileOf(row)]))]));
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
         // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
@@ -140,7 +228,13 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 앱과 연결이 사람마다가 되기 전(2026-11-18)의 조직 설치 줄과 사람 밖의 금고 줄은 걷는다. Postgres 는 마이그레이션(20261118003000)이 지운다
         const personOnly = withoutOrgScoped({ appInstallations: moved.appInstallations, appCredentials });
 
-        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, teams, driveFiles, driveLog, appGrants, connectors, ...moved, ...personOnly }, {
+        // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`). 다음 저장부터 걷은 모양으로 적힌다
+        const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
+        const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
+        // ⚠ 환경이 사람의 것이 되기 전(2026-11-19)의 주인 없는 환경(조직의 기본 환경)은 걷고 그 환경을 가리키던 칸을 비운다. Postgres 는 마이그레이션(20261119010000)이 한다
+        const owned = withOwnedEnvironments({ environments: loaded.environments ?? {}, environmentSecrets: loaded.environmentSecrets ?? {}, agentInstances, sessions: loaded.sessions ?? {} });
+
+        return memoryStore({ ...emptyLedger(), ...rest, projects, teams, driveFiles, driveLog, appGrants, connectors, agents, versions, ...moved, ...personOnly, ...owned }, {
             turnShelf: shelf,
             save: (state) =>
             {
@@ -151,6 +245,7 @@ export const fileStore = (dir: string): Store =>
                 renameSync(draft, ledgerFile);
                 seen = stamp(ledgerFile);
             },
+            ...logs,
             appendEvent: (sessionId, entry) => appendFileSync(eventsFile(sessionId), `${JSON.stringify(entry)}\n`),
             readEvents: (sessionId) => (existsSync(eventsFile(sessionId))
                 ? readFileSync(eventsFile(sessionId), "utf8").split("\n").filter((line) => line !== "").flatMap((line) =>

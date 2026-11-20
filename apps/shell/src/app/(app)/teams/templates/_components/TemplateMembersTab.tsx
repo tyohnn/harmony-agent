@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import type { Template, TemplateMember } from "@os-playground/agents";
+import { BUILTIN_TOOLS, toolEnabled, type Template, type TemplateMember } from "@os-playground/agents";
 import { EFFORTS, MODELS } from "@os-playground/session";
 import { CodeBlock } from "@os-playground/ui/blocks/code-block";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -18,11 +18,11 @@ import { paths } from "@/lib/paths";
 
 /**
  * 템플릿 › 팀원. 팀원마다 단락 하나이고, 오른쪽 칸은 에이전트 상세의 일반 단락과 같다(이름 · 모델과 노력 · 설명 · 시스템 프롬프트).
- * 역할 · 팀 코디네이터 · 첫 메시지 · 예산은 팀원의 칸이다. 넣으면 팀원마다 이 정의로 새 에이전트 하나와 그 1 버전을 고정한 배포 하나가 선다.
+ * 역할 · 팀 코디네이터 · 첫 메시지 · 예산은 팀원의 칸이다. 넣으면 팀원마다 이 에이전트 정의로 새 에이전트 하나와 그 1 버전을 고정한 고용한 에이전트 하나가 선다.
  *
  * ⚠ 키는 일정 · 팀 코디네이터가 팀원을 가리키는 이름이라 여기서 바꾸지 않는다.
  * ⚠ 일정이 있는 팀원은 일정 메시지가 첫 메시지이다. 그 팀원에게는 첫 메시지 칸을 세우지 않는다.
- * ⚠ 도구 · Skills · MCP 서버는 수만 적고 정의 원본에서 본다. 그 칸을 고치는 화면은 에이전트 상세다.
+ * ⚠ 도구 · Skills · MCP 서버는 수만 적고 에이전트 정의 원본에서 본다. 그 칸을 고치는 화면은 에이전트 상세다.
  * ⚠ 예산은 적는 동안의 글(「1.」)을 따로 들고, 수로 읽히면 팀원에 넣는다. 버전을 바꾸면 위가 탭을 다시 세워 글도 새로 읽는다.
  */
 const modelChoices = (current: string): ReadonlyArray<string> => (MODELS.some((model) => model.id === current) ? MODELS.map((model) => model.id) : [current, ...MODELS.map((model) => model.id)]);
@@ -39,11 +39,11 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
     const [raw, setRaw] = useState(false);
     const agent = member.agent;
     const setAgent = (next: Partial<TemplateMember["agent"]>): void => onChange({ ...member, agent: { ...agent, ...next } });
-    const kit = `도구 ${agent.tools.length}개 · Skills ${agent.skills.length}개 · MCP 서버 ${agent.mcp_servers.length}개`; // ux-writing: 에이전트 상세(Console)의 단락 이름 그대로다
+    const kit = `기본 제공 도구 ${BUILTIN_TOOLS.filter((tool) => toolEnabled(agent, tool.name)).length}개 · 앱 ${agent.apps?.length ?? 0}개`; // ux-writing: 에이전트 상세의 단락 이름 그대로다
     const [budget, setBudget] = useState(member.budgetUsd === undefined ? "" : String(member.budgetUsd));
 
     return (
-        <ConfigSection title={member.role} description={`${lead ? "팀 코디네이터예요. 팀 채널에서 아무도 멘션하지 않은 메시지를 받아요." : "팀원이에요."} 뽑아 온 정의 v${member.definitionVersion}.`}>
+        <ConfigSection title={member.role} description={`${lead ? "팀 코디네이터예요. 팀 채널에서 아무도 멘션하지 않은 메시지를 받아요." : "팀원이에요."} 뽑아 온 에이전트 정의 v${member.definitionVersion}.`}>
             <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[length:var(--ui-text-sm)] text-muted-foreground">{member.key}</span>
                 {lead ? <Badge variant="secondary">팀 코디네이터</Badge> : null}
@@ -89,7 +89,7 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
                 />
             </ConfigField>
             <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="ghost" size="sm" aria-expanded={raw} onClick={() => setRaw((open) => !open)}>{raw ? "정의 원본 접기" : "정의 원본 보기"}</Button>
+                <Button type="button" variant="ghost" size="sm" aria-expanded={raw} onClick={() => setRaw((open) => !open)}>{raw ? "에이전트 정의 원본 접기" : "에이전트 정의 원본 보기"}</Button>
                 <Button type="button" variant="ghost" size="sm" nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>
             </div>
             {raw ? <CodeBlock size="sm" title={`${member.key}.agent.json`} code={JSON.stringify(agent, null, 2)} /> : null}

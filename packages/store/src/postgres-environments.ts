@@ -18,12 +18,13 @@ import {
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres DB 의 환경과 배포의 컴퓨터(13단계). `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
- * 배포 · 세션이 환경을 가리키는 칸은 `postgres-instances.ts` 와 `postgres-store.ts` 가 읽고 쓴다.
+ * Postgres DB 의 환경과 고용한 에이전트의 컴퓨터(13단계). `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
+ * 고용한 에이전트 · 세션이 환경을 가리키는 칸은 `postgres-instances.ts` 와 `postgres-store.ts` 가 읽고 쓴다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
- * ⚠ 기본 환경은 부분 유일 색인 `environment_default` 가 조직마다 하나로 지킨다. 둘이 함께 세워도 하나만 들어간다(`on conflict do nothing`).
- * ⚠ 삭제하기는 환경 행을 `for update` 로 잡고 가리키는 배포 · 세션을 센다. 그사이 고용이 같은 환경을 가리키면 외래 키가 한 번 더 막는다.
+ * ⚠ 기본 환경은 부분 유일 색인 `environment_default` 가 (조직, 사람)마다 하나로 지킨다(`20261119010000`). 둘이 함께 세워도 하나만 들어간다(`on conflict do nothing`).
+ * ⚠ 목록 · 기본 환경은 만든 사람(`created_by`)으로 좁힌다. 번호로 읽기는 조직으로만 좁히고, 사람에게 보일지는 커널이 정한다.
+ * ⚠ 삭제하기는 환경 행을 `for update` 로 잡고 가리키는 고용한 에이전트 · 세션을 센다. 그사이 고용이 같은 환경을 가리키면 외래 키가 한 번 더 막는다.
  */
 interface EnvironmentRow
 {
@@ -37,7 +38,7 @@ interface EnvironmentRow
     metadata: Metadata;
     /** 봉인한 비밀. 밖으로는 `secretsView` 로 이름만 낸다 */
     secrets: StoredEnvironmentSecrets | null;
-    created_by: string | null;
+    created_by: string;
     is_default: boolean;
     created_at: Date;
     updated_at: Date;
@@ -67,7 +68,7 @@ const toEnvironment = (row: EnvironmentRow): Environment => ({
     hosting: row.hosting,
     metadata: row.metadata,
     secrets: secretsView(row.secrets ?? undefined),
-    ...(row.created_by === null ? {} : { createdBy: row.created_by }),
+    createdBy: row.created_by,
     isDefault: row.is_default,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -93,13 +94,13 @@ type EnvironmentMethods =
 const INSERT = `insert into os.environment (id, tenant_id, name, description, config, computer, hosting, metadata, secrets, created_by, is_default, created_at, updated_at)`;
 
 const values = (tenantId: string, environment: NewEnvironment): ReadonlyArray<unknown> =>
-    [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.hosting ?? "cloud", JSON.stringify(environment.metadata ?? {}), JSON.stringify(environment.sealedSecrets ?? emptySecrets()), environment.createdBy ?? null, environment.now];
+    [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.hosting ?? "cloud", JSON.stringify(environment.metadata ?? {}), JSON.stringify(environment.sealedSecrets ?? emptySecrets()), environment.createdBy, environment.now];
 
 export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Store, EnvironmentMethods> =>
 {
-    const defaultOf = async (tenantId: string): Promise<Environment | undefined> =>
+    const defaultOf = async (tenantId: string, createdBy: string): Promise<Environment | undefined> =>
     {
-        const [row] = await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 and is_default", [tenantId]);
+        const [row] = await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 and created_by = $2 and is_default", [tenantId, createdBy]);
 
         return row === undefined ? undefined : toEnvironment(row);
     };
@@ -118,9 +119,9 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         },
         ensureDefaultEnvironment: async (tenantId, environment) =>
         {
-            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11, $11 where not exists (select 1 from os.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
+            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11, $11 where not exists (select 1 from os.environment where tenant_id = $2 and created_by = $10 and is_default) on conflict do nothing`, values(tenantId, environment));
 
-            const found = await defaultOf(tenantId);
+            const found = await defaultOf(tenantId, environment.createdBy);
 
             if (found === undefined)
             {
@@ -136,8 +137,8 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
 
             return row === undefined ? undefined : toEnvironment(row);
         },
-        listEnvironments: async (tenantId) =>
-            (await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 order by created_at, id", [tenantId])).map(toEnvironment),
+        listEnvironments: async (tenantId, createdBy) =>
+            (await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 and created_by = $2 order by created_at, id", [tenantId, createdBy])).map(toEnvironment),
         updateEnvironment: async (tenantId, id, patch, now) =>
         {
             const [row] = await rows<EnvironmentRow>(
@@ -207,7 +208,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
             }
 
             const used = (await client.query<{ used: boolean }>(
-                `select exists (select 1 from os.instance where tenant_id = $1 and environment_id = $2)
+                `select exists (select 1 from os.agent_instance where tenant_id = $1 and environment_id = $2)
                      or exists (select 1 from os.session where tenant_id = $1 and environment_id = $2) as used`,
                 [tenantId, id],
             )).rows[0]?.used ?? true;
@@ -232,7 +233,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         {
             const [row] = await rows<ComputerRow>(
                 `insert into os.computer (deployment_id, tenant_id, environment_id, host, location, status, spec, booted_at, updated_at)
-                 select id, tenant_id, $3, $4, $5, $6, $7, $8, $9 from os.instance where tenant_id = $1 and id = $2
+                 select id, tenant_id, $3, $4, $5, $6, $7, $8, $9 from os.agent_instance where tenant_id = $1 and id = $2
                  on conflict (deployment_id) do update set
                      environment_id = excluded.environment_id, host = excluded.host, location = excluded.location, status = excluded.status,
                      spec = excluded.spec, booted_at = excluded.booted_at, updated_at = excluded.updated_at

@@ -14,7 +14,7 @@ import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 
 /**
- * 넣은 팀원의 소개. 팀 채널 본문에 그 배포가 쓴 메시지로 서고, 받는 이를 선택하지 않아 세션이 열리지 않는다.
+ * 넣은 팀원의 소개. 팀 채널 본문에 그 고용한 에이전트가 쓴 메시지로 서고, 받는 이를 선택하지 않아 세션이 열리지 않는다.
  */
 let root = "";
 let config: KernelConfig;
@@ -61,7 +61,7 @@ const deploy = async (name: string): Promise<string> =>
 
 describe("넣은 팀원의 소개", () =>
 {
-    it("소개는 팀 채널 본문에 그 배포가 쓴 메시지로 차례대로 서고, 팀장이 있어도 스레드의 세션을 열지 않는다", async () =>
+    it("소개는 팀 채널 본문에 그 고용한 에이전트가 쓴 메시지로 차례대로 서고, 팀장이 있어도 스레드의 세션을 열지 않는다", async () =>
     {
         const team = await createTeam("소개 팀", config);
         const teamId = team?.id ?? "";
@@ -86,7 +86,7 @@ describe("넣은 팀원의 소개", () =>
         expect(await config.store.listSessions(config.tenantId, { threadIds: introduced.kind === "introduced" ? introduced.ids : [] })).toEqual([]);
     });
 
-    it("팀원이 아닌 배포가 하나라도 있거나 글이 비면 아무것도 올리지 않고, 없는 팀이면 없다고 답한다", async () =>
+    it("팀원이 아닌 고용한 에이전트가 하나라도 있거나 글이 비면 아무것도 올리지 않고, 없는 팀이면 없다고 답한다", async () =>
     {
         const team = await createTeam("빈 소개 팀", config);
         const teamId = team?.id ?? "";

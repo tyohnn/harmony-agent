@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { defaultEnvironmentDraft } from "@os-playground/agents";
+import { blankConfig, defaultEnvironmentDraft } from "@os-playground/agents";
 import { coordinatorIn, storeContract } from "@os-playground/agents/contract";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
@@ -206,10 +206,31 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await store.ensureTenant({ id: mine, name: "가" });
         await store.ensureTenant({ id: theirs, name: "나" });
 
-        const elsewhere = await store.createEnvironment(theirs, { ...defaultEnvironmentDraft(), name: "남의 환경", id: crypto.randomUUID(), now: "2026-11-05T00:00:00.000Z" });
+        const elsewhere = await store.createEnvironment(theirs, { ...defaultEnvironmentDraft(), name: "남의 환경", id: crypto.randomUUID(), now: "2026-11-05T00:00:00.000Z", createdBy: "00000000-0000-4000-8000-0000000000f3" });
         const header = { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" } as const;
 
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
+    });
+
+    it("고용한 에이전트의 실행 기록 표와 재실행 줄의 실행 번호 칸은 없다(20261119008000)", async () =>
+    {
+        await fresh();
+
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        try
+        {
+            const table = await client.query("select 1 from information_schema.tables where table_schema = 'os' and table_name = 'deployment_run'");
+            const column = await client.query("select 1 from information_schema.columns where table_schema = 'os' and table_name = 'app_wake' and column_name = 'run_id'");
+
+            expect([table.rowCount, column.rowCount]).toEqual([0, 0]);
+        }
+        finally
+        {
+            await client.end();
+        }
     });
 
     it("덧붙이기만 하는 표(세션의 이벤트 · 드라이브 파일의 버전 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>
@@ -243,6 +264,53 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(rewrite).toMatch(/덧붙이기만 하는 표/);
         expect(republish).toMatch(/덧붙이기만 하는 표/);
         expect(forged).toMatch(/덧붙이기만 하는 표/);
+    });
+
+    it("로그는 덧붙이기만 한다. 고치기는 거절된다", async () =>
+    {
+        const store = await fresh();
+        const tenantId = "00000000-0000-4000-8000-0000000000e2";
+
+        await store.ensureTenant({ id: tenantId, name: "가" });
+
+        const appended = await store.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:team:t1"], at: "2026-11-19T00:00:00.000Z" });
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        const retopic = await client.query("update os.tenant_event set topics = '{shell}' where tenant_id = $1 and seq = $2", [tenantId, appended.seq]).then(() => "updated", (error: Error) => error.message);
+        const removed = await client.query("delete from os.tenant_event where tenant_id = $1 and seq = $2", [tenantId, appended.seq]).then((result) => result.rowCount, (error: Error) => error.message);
+
+        await client.end();
+
+        expect(retopic).toMatch(/덧붙이기만 하는 표/);
+        expect(removed).toBe(1);
+        expect(await store.readTenantEvents(tenantId, 0)).toEqual({ events: [], head: 1, reset: true, through: 0 });
+    });
+
+    it("이 코드가 모르는 종류만 있는 쪽을 읽어도 커서는 그 끝까지 나아간다", async () =>
+    {
+        const store = await fresh();
+        const tenantId = "00000000-0000-4000-8000-0000000000e3";
+
+        await store.ensureTenant({ id: tenantId, name: "가" });
+        await store.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:team:t1"], at: "2026-11-19T00:00:00.000Z" });
+
+        const client = new pg.Client({ connectionString: url });
+
+        // ⚠ 뒤에 더할 종류를 앞선 코드가 읽는 때와 같다. 머리 줄을 올리고 모르는 종류 셋을 넣은 뒤 아는 종류 하나를 덧붙인다
+        await client.connect();
+        await client.query("update os.tenant_log_head set seq = 4 where tenant_id = $1", [tenantId]);
+        await client.query("insert into os.tenant_event (tenant_id, seq, at, kind, topics) select $1, n, now(), 'future.kind', '{shell}' from generate_series(2, 4) as n", [tenantId]);
+        await client.end();
+        await store.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:team:t1"], at: "2026-11-19T00:00:01.000Z" });
+
+        const unknown = await store.readTenantEvents(tenantId, 1, 2);
+        const rest = await store.readTenantEvents(tenantId, unknown.through, 10);
+
+        expect(unknown).toEqual({ events: [], head: 5, reset: false, through: 3 });
+        expect(rest.events.map((event) => event.seq)).toEqual([5]);
+        expect(rest.through).toBe(5);
     });
 
     it("「전체」 팀은 표가 지킨다: 삭제하거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼거나 다른 팀으로 옮기지 못하며, 조직을 삭제하면 함께 삭제된다", async () =>

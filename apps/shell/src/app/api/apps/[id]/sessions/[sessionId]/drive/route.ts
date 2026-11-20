@@ -5,7 +5,7 @@ import { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite } from "@os-p
 import { asApp, bodyOf, callerOf, type SessionParams } from "../../../../../_lib/appApi";
 
 /**
- * 앱 API · 드라이브(9단계). 앱을 호출한 배포의 자격으로 판정받는다.
+ * 앱 API · 드라이브(9단계). 앱을 호출한 고용한 에이전트의 자격으로 판정받는다.
  *
  * | 요청 | 무엇 | 권한 |
  * |---|---|---|

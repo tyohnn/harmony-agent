@@ -26,22 +26,22 @@ paths:
 - ⚠ **옮기는 중입니다.** `useEffect` 로 읽는 화면이 아직 많습니다. 손대는 화면부터 이 방식으로 옮기고, 새 화면은 처음부터 이 방식으로 짭니다.
   옮긴 화면과 그 화면의 예외는 아래 「옮긴 화면」에 갈래마다 적습니다.
 - **탭과 창은 주소에 둡니다**(`lib/urlState.ts`, `components/screen/useUrlParams.ts`). 연 파일(`?file=` · `&from=` · `&version=`, `lib/driveOpen.ts`) · 상세의 탭(`?tab=` · `?days=`) ·
-  채널의 창(`?details=` · `?people=1` · `?settings=1` · `?connections=1`)을 서버가 읽어 연 것의 값만 더 읽습니다(`agents/_lib/loadTabs.ts` · `(app)/_lib/loadChannelDialogs.ts`).
+  팀 채널의 창(`?details=`) · 프로젝트 화면의 서버 탭(`?tab=apps` · `?tab=settings`)을 서버가 읽어 연 것의 값만 더 읽습니다(`agents/_lib/loadTabs.ts` · `(app)/_lib/loadChannelDialogs.ts` · `projects/_lib/loadProjectTab.ts`).
   서버가 읽을 것이 있으면(탭 · 창 열기) `router.push` 로 옮기고, 닫기는 `history.replaceState` 로 주소만 바꿉니다(`useUrlParams`). 서버에 묻는 이동이 적을수록 신호의 `refresh()` 와 덜 겹칩니다.
   누른 탭은 `useOptimistic` 으로, 창의 열고 닫힘은 화면의 상태로 곧바로 세우고, 서버가 읽는 동안 그 조각은 기다리는 얼굴로 둡니다. 창 안의 탭처럼 다시 읽을 것이 없으면 주소에 두지 않습니다.
-- 바뀌었다는 신호는 채널과 배포의 실행 기록(`components/screen/useChangeSignal.ts`, 창구의 흐름은 `api/_lib/changeStream.ts`), 셸 둘레(`ShellLive`), 앱 화면의 댓글(`useCommentsLive`, 값을 싣는다)이 받습니다.
+- 바뀌었다는 신호는 채널(`components/screen/useChangeSignal.ts`, 창구의 흐름은 `api/_lib/changeStream.ts`), 셸 둘레(`ShellLive`), 앱 화면의 댓글(`useCommentsLive`, 값을 싣는다)이 받습니다.
   ⚠ 신호가 호출하는 다시 그리기는 `scheduleRefresh`(`components/screen/scheduleRefresh.ts`, 규칙은 `lib/refreshPlan.ts`)로 창 하나에서 한 줄로 모읍니다. ❌ 신호마다 `router.refresh()` 를 곧바로 호출하기.
 
 ## 옮긴 화면
 
 갈래마다 한 줄이고, 갈래 안의 ⚠ 는 그 화면에서 이 규약을 벗어난 자리와 까닭입니다.
 
-- 채널 · 드라이브 · 셸 둘레 · 에이전트: 팀 · 프로젝트 채널(본문 · 머리 · 계획 · 메모리 · 「파일 및 링크」 · 팀 정보 · 참여자 · 프로젝트 설정 · 연결 창과 그 안의 켜기), 드라이브(이름 · 공간 · 목록 · 연 파일과 내력 · 지난 버전),
+- 채널 · 드라이브 · 셸 둘레 · 에이전트: 팀 채널(본문 · 머리 · 계획 · 메모리 · 「파일 및 링크」 · 팀 정보 창과 그 안의 켜기), 프로젝트 화면(본문 · 드라이브 탭 · 앱 탭의 에이전트 정의의 앱과 연결 · 켜기 · 설정 탭, 2026-11-18), 드라이브(이름 · 공간 · 목록 · 연 파일과 내력 · 지난 버전),
   셸 둘레(아이콘 줄의 「내 활동」 배지 · 사이드바 목록 · 검색 창의 고정 · 풀기)와 받은편지함(목록 · 읽음 표시),
-  에이전트 탐색 · 에이전트 상세(구성 탭의 도구 한계 · 멀티에이전트 목록, 세션 · 관찰 가능성 탭 포함) · 배포 상세(컴퓨터 · 환경 목록 · 메모리 · 앱 이벤트 · 실행 기록 포함) · 배포 만들기 · 프로젝트 목록의 첫 읽기. 환경 선택기는 목록을 받아서만 그리고, 「에이전트 배포하기」 · 환경 대화 상자(설치한 앱 목록 포함)는 열 때 읽습니다.
-  에이전트 상세의 「배포」 탭(배포마다의 세션)은 아직 옛 방식입니다.
-  배포 만들기 · 배포의 환경 바꾸기 · 컴퓨터 다시 띄우기(`(app)/_lib/deploymentActions.ts`), 환경 만들기 · 고치기 · 보관(`environmentActions.ts`),
-  에이전트 만들기 · 고치기 · 보관(`agentActions.ts`), 배포의 일시 중지 · 보관 · 지금 실행 · 웹훅(비밀 · 웹훅이 오면) · 앱 이벤트 구독(`deploymentActions.ts`)은 Server Action 입니다(2026-11-12).
+  에이전트 탐색 · 에이전트 상세(구성 탭의 앱 카드 · 멀티에이전트 목록, 세션 · 관찰 가능성 탭 포함) · 고용한 에이전트 상세(컴퓨터 · 환경 목록 · 메모리 · 도구 권한 포함, 실행 기록 탭은 2026-11-19 에 걷었다) · 에이전트 고용하기 · 프로젝트 목록의 첫 읽기. 환경 선택기는 목록을 받아서만 그리고, 「에이전트 고용하기」 · 환경 대화 상자(설치한 앱 목록 포함)는 열 때 읽습니다.
+  에이전트 상세의 「고용한 에이전트」 탭(고용한 에이전트마다의 세션)은 아직 옛 방식입니다.
+  에이전트 고용하기 · 고용한 에이전트의 환경 바꾸기 · 컴퓨터 다시 띄우기(`(app)/_lib/deploymentActions.ts`), 환경 만들기 · 고치기 · 보관(`environmentActions.ts`),
+  에이전트 만들기 · 고치기 · 보관(`agentActions.ts`), 고용한 에이전트의 일시 중지 · 보관 · 지금 실행 · 도구 권한(`deploymentActions.ts`)은 Server Action 입니다(2026-11-12, 도구 권한은 2026-11-18).
   셸 둘레와 받은편지함은 시계로 읽지 않습니다(2026-11-12). 배지의 두 수와 사이드바 목록은 레이아웃이 한 번에 읽어(`(app)/_lib/loadShell.ts`) 약속째 넘기고, 받은편지함은 `/inbox` 가 서버에서 읽어
   넘깁니다(`inbox/_lib/loadInbox.ts`). 바뀌었다는 신호는 `GET /api/changes`(SSE, 지문)이고 셸의 `ShellLive` 가 받으면 `router.refresh()` 합니다. 읽음 표시(`inboxActions.ts`) · 세션 고정
   (`sessionActions.ts`) · 프로젝트 고정(`channelActions.ts`)은 Server Action 입니다. 로그아웃 · 조직 바꾸기 · 조직 만들기는 쿠키를 심는 창구라 아직 브라우저에서 부릅니다.
@@ -53,21 +53,21 @@ paths:
 - 팀 · 프로젝트 · 템플릿(2026-11-12): 템플릿의 목록 · 상세 · 넣기 마법사는 서버가 읽어 넘기고(`teams/templates/_lib/loadTemplates.ts`), 저장 · 복제 · 계획 보기 · 넣기 · 「이 팀으로 템플릿 만들기」 · 「템플릿으로 프로젝트 만들기」는
   `templateActions.ts` 의 Server Action 입니다. 422 의 고칠 곳(`issues`)과 409 갈래는 창구의 답을 순수 함수 `checkedOf`(`lib/templatesApi.ts`)로 읽어 화면에 그대로 돌려줍니다.
   상세는 서버가 새 버전을 다시 그리면(`version` · `updatedAt` 이 바뀌면) 초안과 보던 버전을 새 버전으로 맞추고, 같은 버전이 다시 오면 쓰던 초안을 건드리지 않습니다.
-  팀 만들기 · 팀원 제거하기 · 팀 코디네이터(`teamActions.ts`), 팀원 더하기 · 참여(`channelActions.ts`), 프로젝트 만들기 · 코디네이터 · 초대(`projectActions.ts`), 채널의 목적 저장(`channelActions.ts`),
+  팀 만들기 · 팀원 제거하기 · 팀 코디네이터(`teamActions.ts`), 팀원 더하기 · 참여(`channelActions.ts`), 프로젝트 만들기 · 에이전트 더하기와 빼기 · 규칙 · 트리거(`projectActions.ts`), 채널의 목적 저장(`channelActions.ts`),
   메모리 충돌 해결하기(`driveActions.ts`)도 Server Action 입니다. 만들고 옮겨 가는 것(팀 · 프로젝트 · 템플릿 만들기 · 참여)은 `refresh()` 없이 `router.push` 하고, 그 자리에서 바꾸는 것은 `refresh()` 합니다.
-  채널의 창(팀 정보 · 참여자 · 프로젝트 설정 · 연결)의 값(목적 · 켜기 · 배포 목록 · 템플릿 출처 · 연결)은 창을 연 주소로 서버가 읽습니다(위 「탭과 창」). 「새 프로젝트」 창의 팀 목록은 열 때 읽습니다. 「팀 둘러보기」는 `GET /api/teams` 가 내가 팀원인지를 싣지 않아 팀마다 상세를 읽는 길이 남아 있습니다.
+  팀 정보 창의 값(목적 · 켜기 · 고용한 에이전트 목록 · 템플릿 출처 · 연결)과 프로젝트 화면 앱 · 설정 탭의 값(에이전트 정의의 앱 · 연결 · 켜기 · 목적 · 규칙 · 트리거)은 창 · 탭을 연 주소로 서버가 읽습니다(위 「탭과 창」). 「새 프로젝트」 창의 팀 목록은 열 때 읽습니다. 「팀 둘러보기」는 `GET /api/teams` 가 내가 팀원인지를 싣지 않아 팀마다 상세를 읽는 길이 남아 있습니다.
   공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다.
 - 앱 · 커넥터 · 스토어 · 깃허브 · 공유 목록(2026-11-12): 설치한 앱(줄마다의 연결을 `Promise.all` 로 함께) · 앱 열기(설치하지 않은 앱이면 서버가 스토어로 `redirect`) · 스토어의 앱 · 커넥터 목록과 상세(연결 · 도구 권한 · 쓰는 에이전트) ·
   앱 › 내 앱의 「내 연결」(표와 「앱 연결」 목록이 「내 연결」 읽기를 나눠 쓴다) · 기본 앱 · 깃허브(상태와 저장소를 함께) · 「공유한 화면」을 서버가 읽어 넘기고(`apps/_lib/loadApps.ts` · `loadConnectors.ts` · `loadLinkDefaults.ts`, `customize/github/_lib/loadGithub.ts`, `drive/_lib/loadShares.ts`),
   바꾸기는 Server Action 이다: 설치 · 삭제하기 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 · 기본 앱 잊기(`appActions.ts`), 연결 끊기 · 에이전트 계정 · 커넥터 설치 · 이름 바꾸기(`connectionActions.ts`), 새 세션 열기(`sessionActions.ts`),
   공유 · 공개 링크 · 거두기(`shareActions.ts`), 연결 삭제하기(`githubActions.ts`), 채널의 스위치(`toggleActions.ts`). 도구 권한 칸과 채널 스위치는 먼저 그린다(`useOptimistic`).
-  연결 단추(`AppConnection`)는 상태를 읽지 않고 받은 값을 그리며(`initial`), 채널의 「연결」 창 · 팀 정보의 연결도 창을 연 주소로 서버가 읽은 목록을 받는다. 공유 · 공개 링크는 대화 상자의 상태를 액션의 답으로 맞추고 다시 그리지 않는다.
+  연결 단추(`AppConnection`)는 상태를 읽지 않고 받은 값을 그리며(`initial`), 프로젝트 화면의 「앱」 탭 · 팀 정보의 연결도 탭 · 창을 연 주소로 서버가 읽은 목록을 받는다. 공유 · 공개 링크는 대화 상자의 상태를 액션의 답으로 맞추고 다시 그리지 않는다.
   DM 의 확인(`needsConfirm`)과 공개 링크 막힘(`publicLinksOff`)은 순수 함수(`lib/shareResult.ts`)로 읽어 화면에 돌려준다. OAuth 로 옮겨 가는 길(「연결하기」)과 깃허브의 설치 링크는 사람이 정하기 전까지 브라우저에서 호출한다.
 - 스킬(2026-11-12, 2026-11-16 에 앱 › 내 앱 · 조직 앱 화면으로 옮겼다): 조직 앱의 스킬 · 심사 대기와 스토어의 스킬 탐색(게시된 앱 · 독립 스킬 · 설치 수) · 스킬 상세(스킬과 스토어의 게시 상태, 게시 줄은 서버가 이 스킬의 것만 걸러 넘긴다) ·
   스토어의 독립 스킬 상세(줄과 파일)를 서버가 읽어 넘기고(`skills/_lib/loadSkills.ts`, 스키마는 서버도 읽는 `lib/skillsApi.ts` 에 둔다), 바꾸기는 Server Action 이다(`(app)/_lib/skillActions.ts`):
   보관 · 심사 게시와 거절 · 스토어에 올리기와 거두기 · 글로 만들기 · 글로 버전 올리기 · 버전 승인과 거절 · 스토어의 스킬 추가. 만들고 옮겨 가는 것(만들기 · 스토어의 추가 · 상세에서의 보관)은 `refresh()` 없이 `router.push` 한다.
   ⚠ **바이트 업로드하기는 큰 몸 예외로 브라우저가 창구를 그대로 호출한다**(액션의 몸 한도 · Vercel 4.5MB. 서명한 올리기 주소로 옮길 몫): 스킬 업로드 화면(ZIP · 폴더)과, 만들기 · 버전 올리기에서 파일을 multipart 로 싣는 갈래(`createSkill` · `addSkillVersion`).
-  같은 화면의 글 갈래만 액션이고, 폴더 갈래는 끝나면 `router.refresh()` 한다. 파일을 선택한 뒤 읽는 미리보기(`SkillFolderView`)와 에이전트 구성의 스킬 선택기(`SkillPicker`, 열 때 읽는다)는 그대로 둔다.
+  같은 화면의 글 갈래만 액션이고, 폴더 갈래는 끝나면 `router.refresh()` 한다. 파일을 선택한 뒤 읽는 미리보기(`SkillFolderView`)는 그대로 둔다(에이전트 구성의 스킬 선택기는 2026-11-18 에 「앱」 칸으로 합쳐 걷었다).
   대화 상자 · 탭을 연 뒤 읽는 것(권한 대화 상자 · 스토어 파일 · 공유 대화 상자)과 앱 화면(위젯)의 다리는 아직 옛 방식이다.
 - 세션 · 채널의 스레드 칸 · 입력칸 · 사이드 패널(2026-11-12): 세션 화면(`sessions/[id]`)은 `<Suspense>` 안의 `SessionLoader` 가 요약(제목 · 연 때 · 환경 · 인스턴스) · 브라우저가 있는지 · 인스턴스의 메모리를
   함께 읽어 값으로 넘긴다(`sessions/_lib/loadSession.ts`). DM · 첫 메시지 화면 · `@` 후보 · 「+」 메뉴는 걷었다(2026-11-17).
@@ -86,6 +86,6 @@ paths:
   「공유한 화면」 하나(`/shared/[id]`)는 `shared/_lib/loadShared.ts` 가 서버에서 읽는다. 세션 화면은 앱 화면의 댓글 스레드와 버전도 함께 읽어 무대(`WidgetStage`)에 값으로 넘기고(`sessions/_lib/loadComments.ts`, 버전을 먼저 읽는다),
   스레드 열기 · 답글 · 고치기 · 해결 · 삭제하기는 `commentActions.ts` 의 Server Action 이며 끝나면 `refresh()` 로 서버가 스레드를 다시 그린다. 스레드가 없는 세션(버전이 `EMPTY_COMMENTS_VERSION`)은 목록을 읽지 않는다.
   ⚠ **댓글은 시계로 읽지 않는다.** 4초마다 버전을 묻던 폴링을 세션 단위 신호(`GET /api/sessions/[id]/comments/changes`, SSE)로 바꿨다. 창은 서버가 그린 버전을 싣고 열고(`useCommentsLive`, 탭이 보이고 댓글 층이 선 화면이 있고 댓글 모드를 켠 동안만),
-  서버는 그 조직의 `changeBus` 알림이 올 때만 버전을 다시 보고 달라졌을 때만 한 줄 보낸다(`app/api/_lib/changeStream.ts`). **이 신호는 값(스레드 줄)을 싣는다**(`{ version, threads }`, 값은 첫 읽기와 같은 창구의 처리기를 그대로 호출해 지은 것). `router.refresh()` 로 세션 화면 전체를 다시 그리거나 받은 쪽이 따로 창구를 호출하면 턴이 끝난 직후 서버가 다시 그리는 요청들과 연결 · 서버를 두고 다퉈 에이전트의 답이 몇 초 늦게 섰다.
-  ⚠ 흐름 하나는 HTTP/1.1 에서 주소당 6개뿐인 연결을 길게 차지한다(탭마다 셸 · 세션 이벤트의 흐름이 이미 둘). 새 흐름은 필요한 때만 연다. 커널이 댓글의 쓰기와 에이전트의 답이 달리는 쓰기를 알림으로 내므로(`CHANGE_WRITES`) 에이전트의 답도 신호로 선다.
+  서버는 그 조직의 로그를 커서로 따라가 그 세션의 토픽과 겹치는 이벤트가 있을 때만 버전을 다시 보고 달라졌을 때만 한 줄 보낸다(`app/api/_lib/changeStream.ts`, 2026-11-19). **이 신호는 값(스레드 줄)을 싣는다**(`{ version, threads }`, 값은 첫 읽기와 같은 창구의 처리기를 그대로 호출해 지은 것). `router.refresh()` 로 세션 화면 전체를 다시 그리거나 받은 쪽이 따로 창구를 호출하면 턴이 끝난 직후 서버가 다시 그리는 요청들과 연결 · 서버를 두고 다퉈 에이전트의 답이 몇 초 늦게 섰다.
+  ⚠ 흐름 하나는 HTTP/1.1 에서 주소당 6개뿐인 연결을 길게 차지한다(탭마다 셸 · 세션 이벤트의 흐름이 이미 둘). 새 흐름은 필요한 때만 연다. 커널이 댓글의 쓰기와 에이전트의 답이 달리는 쓰기를 그 세션의 토픽으로 로그에 남기므로(도메인의 `LOGGED_WRITES`) 에이전트의 답도 신호로 선다.
   턴이 끝난 뒤 답을 다시 읽던 재시도는 없앴고, 「…가 답하지 못했어요」는 이벤트의 없음이라 한 번의 기한(`ANSWER_WAIT_MS`)과 순수 함수 `answerState`(`lib/commentLive.ts`)로 판정한다.

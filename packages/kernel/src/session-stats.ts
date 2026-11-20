@@ -96,7 +96,7 @@ const eventsOf = async (config: KernelConfig, id: string): Promise<ReadonlyArray
 };
 
 /**
- * 배포로 연 세션들의 수치. `instanceIds` 를 주면 그 배포의 세션만, `since` 를 주면 그 뒤에 활동한 세션만 읽는다. 새것부터 `limit` 개까지 준다.
+ * 고용한 에이전트로 연 세션들의 수치. `instanceIds` 를 주면 그 고용한 에이전트의 세션만, `since` 를 주면 그 뒤에 활동한 세션만 읽는다. 새것부터 `limit` 개까지 준다.
  * 보는 판정은 목록과 같다(`visibleRecords`).
  */
 export const sessionStats = async (

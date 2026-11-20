@@ -1,45 +1,34 @@
-import { Option, Schema } from "effect";
+import { isManaged } from "@os-playground/agents";
+import { chooseEnvironment, getAgent, hire } from "@os-playground/kernel";
 
-import { validSchedule } from "@os-playground/agents";
-import { chooseEnvironment, hire } from "@os-playground/kernel";
+import { MANAGED_DEPLOYMENT } from "@/lib/deployments";
 
+import { readDeployBody } from "../../../_lib/deployBody";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 배포를 만든다(코드 안에서는 고용 · 인스턴스). 정의 하나로 인스턴스를 세우고 그 홈 폴더와 메모리 저장소를 새로 만든다.
+ * 고용한 에이전트를 만든다(코드 안에서는 `hire` · 인스턴스). 에이전트 정의 하나로 인스턴스를 세우고 그 홈 폴더와 메모리 저장소를 새로 만든다.
  *
- * ⚠ 칸은 Managed Agents 의 배포를 따른다: 이름 · 고정한 버전(없으면 최신) · 초기 메시지 · 예산 · 일정. 웹훅이 오면 할 일(새 세션 ·
- *    마지막 세션 잇기)을 더한다.
- * ⚠ 일정은 다섯 칸 cron 과 IANA 시간대를 둘 다 읽을 수 있어야 받는다.
- * ⚠ 환경을 선택하지 않으면 조직의 기본 환경을 가리킨다. 없는 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
+ * ⚠ 칸은 Managed Agents 의 배포를 따른다(`_lib/deployBody.ts`). 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거라(2026-11-18) 옛 몸의
+ *    `schedule` · `hookTarget` 이 있으면 400 이다.
+ * ⚠ 환경을 선택하지 않으면 만든 사람의 기본 환경을 가리킨다. 없는 환경과 남의 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
+ * ⚠ 하모니의 에이전트 정의로는 고용하지 못해 409 다. 하모니는 운영이 조직마다 하나만 세운다(2026-11-19).
  */
-const Body = Schema.Struct({
-    name: Schema.String,
-    agentVersion: Schema.optionalKey(Schema.Number),
-    initialMessage: Schema.optionalKey(Schema.String),
-    budgetUsd: Schema.optionalKey(Schema.Number),
-    schedule: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("cron"), expression: Schema.String, timezone: Schema.String })),
-    hookTarget: Schema.optionalKey(Schema.Literals(["new_session", "latest_session"])),
-    environmentId: Schema.optionalKey(Schema.String),
-});
-
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
-    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+    const body = readDeployBody(await request.json().catch(() => null));
 
-    if (Option.isNone(body) || body.value.name.trim() === "")
+    if (!body.ok)
     {
-        return Response.json({ error: "배포의 이름을 적어 주세요." }, { status: 400 });
+        return Response.json({ error: body.error }, { status: 400 });
     }
 
-    if (body.value.budgetUsd !== undefined && !(body.value.budgetUsd > 0))
-    {
-        return Response.json({ error: "예산은 0보다 커야 해요." }, { status: 400 });
-    }
+    const { id } = await params;
+    const agent = await getAgent(id, kernel);
 
-    if (body.value.schedule !== undefined && !validSchedule(body.value.schedule))
+    if (agent !== undefined && isManaged(agent.config))
     {
-        return Response.json({ error: "일정을 읽지 못했어요. cron 다섯 칸과 시간대(예: Asia/Seoul)를 확인해 주세요." }, { status: 400 });
+        return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
     }
 
     const environment = await chooseEnvironment(body.value.environmentId, kernel);
@@ -49,7 +38,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
         return environment.kind === "missing" ? Response.json({ error: "환경이 없어요." }, { status: 404 }) : Response.json({ error: "보관한 환경은 선택할 수 없어요." }, { status: 409 });
     }
 
-    const instance = await hire((await params).id, body.value, kernel);
+    const instance = await hire(id, body.value, kernel);
 
-    return instance === undefined ? Response.json({ error: "정의나 그 버전이 없어요." }, { status: 404 }) : Response.json(instance, { status: 201 });
+    return instance === undefined ? Response.json({ error: "에이전트 정의나 그 버전이 없어요." }, { status: 404 }) : Response.json(instance, { status: 201 });
 });

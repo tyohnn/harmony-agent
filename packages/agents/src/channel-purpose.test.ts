@@ -7,7 +7,7 @@ import type { Roster } from "./team";
 /**
  * 채널의 목적(2026-11-06). 팀 · 프로젝트에 적는 짧은 글이고, 걷은 캔버스의 자리를 맡는다.
  *
- * 조직: 소유자 · 민지(마케팅 팀원) · 준호(팀 밖의 사람), 배포 카피(마케팅 팀원). 마케팅은 공개 팀이고 가을 캠페인은 민지가 마케팅과 연 프로젝트다.
+ * 조직: 소유자 · 민지(마케팅 팀원) · 준호(팀 밖의 사람), 고용한 에이전트 카피(마케팅 팀원). 마케팅은 공개 팀이고 가을 캠페인은 민지가 마케팅과 연 프로젝트다.
  */
 const roster: Roster = {
     members: [{ userId: "owner", role: "owner" }, { userId: "minji", role: "member" }, { userId: "junho", role: "member" }],

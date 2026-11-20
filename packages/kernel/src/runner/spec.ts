@@ -23,7 +23,7 @@ export const SpecImage = Schema.Struct({
 /** 모델 입력. 글(브리핑 · 앱의 연결 목록 · 사람의 메시지를 합친 것)과 그림이다. 그림이 없으면 SDK 에 글 그대로 넘긴다 */
 export const SpecPrompt = Schema.Struct({ text: Schema.String, images: Schema.Array(SpecImage) });
 
-/** MCP 서버 하나. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버 모두 HTTP 다 */
+/** MCP 서버 하나. 에이전트 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버 모두 HTTP 다 */
 export const SpecMcpServer = Schema.Struct({
     type: Schema.Literal("http"),
     url: Schema.String,
@@ -31,7 +31,7 @@ export const SpecMcpServer = Schema.Struct({
     alwaysLoad: Schema.optionalKey(Schema.Boolean),
 });
 
-/** 정의의 훅. 명령 훅만 둔다(`instances.ts` 의 `definitionOptions`) */
+/** 에이전트 정의의 훅. 명령 훅만 둔다(`instances.ts` 의 `definitionOptions`) */
 export const SpecHooks = Schema.Record(Schema.String, Schema.Array(Schema.Struct({ hooks: Schema.Array(Schema.Struct({ type: Schema.Literal("command"), command: Schema.String })) })));
 
 /** SDK 의 세션 설정(`settings`)에 넣을 것 */
@@ -64,7 +64,7 @@ export const TurnSpec = Schema.Struct({
     effort: Schema.Literals(["low", "medium", "high", "xhigh", "max"]),
     permissionMode: Schema.Literals(["default", "acceptEdits", "plan", "auto", "bypassPermissions"]),
     settings: SpecSettings,
-    /** 클로드 코드 시스템 프롬프트 뒤에 덧붙일 것(정의의 지침 · 메모리). 비면 덧붙이지 않는다 */
+    /** 클로드 코드 시스템 프롬프트 뒤에 덧붙일 것(에이전트 정의의 지침 · 메모리). 비면 덧붙이지 않는다 */
     appendSystemPrompt: Schema.String,
     allowedTools: Strings,
     disallowedTools: Strings,
@@ -80,7 +80,7 @@ export const TurnSpec = Schema.Struct({
     maxBudgetUsd: Schema.optionalKey(Schema.Number),
     /** SDK 의 세션 번호. 주면 그 대화를 이어 간다 */
     resume: Schema.optionalKey(Schema.String),
-    /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브. 클로드 코드가 작업 폴더 밖인 그 폴더도 읽고 쓰게 한다 */
+    /** 고용한 에이전트의 세션이면 자리의 디스크에 맞춘 드라이브. 클로드 코드가 작업 폴더 밖인 그 폴더도 읽고 쓰게 한다 */
     drive: Schema.optionalKey(SpecDrive),
     /**
      * 대화 기록을 서버의 DB 에 옮겨 적을지(SDK 의 `sessionStore`, `transcripts.ts`). 켜면 `resume` 도 DB 의 기록에서 이어 간다. 턴이 다른 기계에서 이어져도

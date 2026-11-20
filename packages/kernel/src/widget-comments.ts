@@ -33,7 +33,7 @@ const widgetIn = (session: LiveSession, toolUseId: string): Extract<SessionEvent
         .map((timed) => timed.event)
         .find((event): event is Extract<SessionEvent, { kind: "app.widget" }> => event.kind === "app.widget" && event.toolUseId === toolUseId);
 
-/** 댓글마다 쓴 이의 이름을 붙인다. 에이전트의 답은 배포의 이름과 호출한 사람의 이름이다. 조직에서 빠진 사람은 「알 수 없는 사람」이다 */
+/** 댓글마다 쓴 이의 이름을 붙인다. 에이전트의 답은 고용한 에이전트의 이름과 호출한 사람의 이름이다. 조직에서 빠진 사람은 「알 수 없는 사람」이다 */
 const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: KernelConfig): Promise<ReadonlyArray<WidgetThreadView>> =>
 {
     if (threads.length === 0)
@@ -42,7 +42,7 @@ const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: Kern
     }
 
     const agents = threads.some((thread) => thread.comments.some((comment) => comment.authorKind === "agent"));
-    const [members, instances] = await Promise.all([config.store.listMembers(config.tenantId), agents ? config.store.listInstances(config.tenantId) : Promise.resolve([])]);
+    const [members, instances] = await Promise.all([config.store.listMembers(config.tenantId), agents ? config.store.listAgentInstances(config.tenantId) : Promise.resolve([])]);
     const people = new Map(members.map((member) => [member.userId, member.name ?? ""]));
     const deployments = new Map(instances.map((instance) => [instance.id, instance.name]));
     const nameOf = (kind: "person" | "agent", id: string): string => (kind === "agent" ? deployments.get(id) : people.get(id)) || (kind === "agent" ? "에이전트" : "알 수 없는 사람");
@@ -145,7 +145,7 @@ export const EMPTY_COMMENTS_VERSION = fingerprint([]);
  *
  * ⚠ 보기 판정은 스레드 목록(`widgetThreads`)과 같은 길(`loadSession`)을 지난다. 버전으로 남의 대화에 댓글이 늘었는지 엿보지 못한다.
  * ⚠ 값은 해결한 것까지 그 세션의 스레드 줄 모두(댓글 · 글 · 고친 때 · 해결)의 지문이다. Store 포트를 더하지 않고 같은 목록 읽기로 센다.
- *    이름을 붙이지 않아(`viewsOf`) 구성원 · 배포 목록은 읽지 않는다. 그래서 구성원의 이름만 바뀌면 버전은 그대로다.
+ *    이름을 붙이지 않아(`viewsOf`) 구성원 · 고용한 에이전트 목록은 읽지 않는다. 그래서 구성원의 이름만 바뀌면 버전은 그대로다.
  */
 export const widgetCommentsVersion = async (sessionId: string, config: KernelConfig): Promise<string | undefined> =>
 {

@@ -4,11 +4,11 @@ import { BlockList, isIP } from "node:net";
 /**
  * 서버가 밖으로 보내는 요청의 관문. 앱 서버(설치한 매니페스트의 주소) · OAuth 의 인가 서버 · 커넥터 검사 · 웹훅이 이 길로 나간다.
  *
- * ⚠ **배포에서는 사설 · 루프백 · 링크 로컬 · 예약 주소로 나가지 않는다.** 주소는 조직의 구성원이나 개발자가 적는 값이라, 그대로 호출하면 서버
+ * ⚠ **고용한 에이전트에서는 사설 · 루프백 · 링크 로컬 · 예약 주소로 나가지 않는다.** 주소는 조직의 구성원이나 개발자가 적는 값이라, 그대로 호출하면 서버
  *    안쪽(메타데이터 끝점 · 같은 망의 DB · 콘솔)을 두드리고 닿는지 여부로 망을 엿본다(SSRF). 이름은 DNS 로 풀어 나온 주소를 모두 본다.
  * ⚠ **넘겨주기(redirect)는 손으로 따라가며 매 걸음 다시 판정한다.** 공개 주소가 안쪽 주소로 넘겨주는 길을 막는다. 5걸음까지다.
  * ⚠ 로컬(`VERCEL` 이 없을 때)은 본보기 앱(`127.0.0.1:3820`)을 호출하므로 열어 둔다. `KERNEL_OUTBOUND=public` 이면 로컬에서도 막고,
- *    `KERNEL_OUTBOUND=any` 면 배포에서도 연다.
+ *    `KERNEL_OUTBOUND=any` 면 고용한 에이전트에서도 연다.
  * ⚠ 판정과 연결 사이에 DNS 가 바뀌는 것(리바인딩)까지는 막지 못한다. 연결할 때의 주소를 고정하려면 fetch 의 dispatcher 를 바꿔야 한다.
  */
 export type FetchLike = (url: string | URL, init?: RequestInit) => Promise<Response>;
@@ -74,7 +74,7 @@ export const isInternalAddress = (address: string): boolean =>
     }
 };
 
-/** 안쪽 주소를 막는가. 배포(`VERCEL=1`)거나 `KERNEL_OUTBOUND=public` 이면 막고, `KERNEL_OUTBOUND=any` 면 연다 */
+/** 안쪽 주소를 막는가. 배포한 서버(`VERCEL=1`)거나 `KERNEL_OUTBOUND=public` 이면 막고, `KERNEL_OUTBOUND=any` 면 연다 */
 export const blocksInternal = (env: NodeJS.ProcessEnv = process.env): boolean =>
     env.KERNEL_OUTBOUND === "any" ? false : env.KERNEL_OUTBOUND === "public" || env.VERCEL === "1";
 

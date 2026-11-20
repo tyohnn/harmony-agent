@@ -26,7 +26,6 @@ import { appEvalContract } from "./contract-app-evals";
 import { appStoreContract } from "./contract-app-store";
 import { connectorConnectionContract } from "./contract-connector-connections";
 import { marketplaceContract } from "./contract-marketplace";
-import { appSubscriptionContract } from "./contract-app-subscriptions";
 import { channelContract } from "./contract-channels";
 import { deploymentContract } from "./contract-deployments";
 import { driveContract } from "./contract-drive";
@@ -37,7 +36,9 @@ import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
 import { everyoneTeamContract } from "./contract-everyone";
+import { projectTriggerContract } from "./contract-project-triggers";
 import { teamContract } from "./contract-teams";
+import { tenantLogContract } from "./contract-tenant-log";
 import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
@@ -48,7 +49,7 @@ export { coordinatorIn } from "./contract-fixtures";
  * DB 의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 DB 의 규칙이다.**
  *
  * ⚠ 구현마다 빈 DB 를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
- * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 호출한다.
+ * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts` · `contract-project-triggers.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 호출한다.
  */
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -223,24 +224,24 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             const second = await store.hire(A, { id: id(), agentId: agent.id, name: "비서 둘", home: "/homes/2", memoryStoreId: await storeOf("비서-둘"), hiredAt: "2026-11-04T01:00:00.000Z" });
 
             expect(first?.memoryStoreId).not.toBe(second?.memoryStoreId);
-            expect((await store.listInstances(A, agent.id)).map((instance) => instance.name).sort()).toEqual(["비서 둘", "비서 하나"]);
+            expect((await store.listAgentInstances(A, agent.id)).map((instance) => instance.name).sort()).toEqual(["비서 둘", "비서 하나"]);
             expect(await store.hire(B, { id: id(), agentId: agent.id, name: "남의 비서", home: "/homes/3", memoryStoreId: await storeOf("남"), hiredAt: "2026-11-04T01:00:00.000Z" })).toBeUndefined();
-            expect(await store.getInstance(B, first?.id ?? "")).toBeUndefined();
+            expect(await store.getAgentInstance(B, first?.id ?? "")).toBeUndefined();
         });
 
-        it("배포는 고정한 버전 · 초기 메시지 · 예산 · 일정을 그대로 돌려주고, 적지 않은 칸은 비워 둔다", async () =>
+        it("고용한 에이전트는 고정한 버전 · 초기 메시지 · 예산을 그대로 돌려주고, 적지 않은 칸은 비워 둔다", async () =>
         {
             const store = await ready();
             const agent = await store.createAgent(A, { id: id(), config: blankConfig("정리"), now: "2026-11-04T01:00:00.000Z" });
             const memory = async (name: string): Promise<string> => (await store.createMemoryStore(A, { id: id(), name, createdAt: "2026-11-04T01:00:00.000Z" })).id;
             const full = await store.hire(A, {
                 id: id(), agentId: agent.id, name: "매일 정리", home: "/homes/9", memoryStoreId: await memory("매일"), hiredAt: "2026-11-04T01:00:00.000Z",
-                agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5, schedule: { type: "cron", expression: "0 9 * * 1-5", timezone: "Asia/Seoul" },
+                agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5,
             });
             const bare = await store.hire(A, { id: id(), agentId: agent.id, name: "손으로", home: "/homes/10", memoryStoreId: await memory("손"), hiredAt: "2026-11-04T01:00:00.000Z" });
 
-            expect(await store.getInstance(A, full?.id ?? "")).toMatchObject({ agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5, schedule: { type: "cron", expression: "0 9 * * 1-5", timezone: "Asia/Seoul" } });
-            expect(Object.keys(await store.getInstance(A, bare?.id ?? "") ?? {}).filter((key) => ["agentVersion", "initialMessage", "budgetUsd", "schedule"].includes(key))).toEqual([]);
+            expect(await store.getAgentInstance(A, full?.id ?? "")).toMatchObject({ agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5 });
+            expect(Object.keys(await store.getAgentInstance(A, bare?.id ?? "") ?? {}).filter((key) => ["agentVersion", "initialMessage", "budgetUsd"].includes(key))).toEqual([]);
         });
 
         it("메모리를 쓰고 고치고 삭제할 때마다 버전이 쌓이고, 바뀐 것이 없는 쓰기는 버전을 쌓지 않으며, 삭제한 메모리는 목록에서 빠진다", async () =>
@@ -296,12 +297,12 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         });
 
         teamContract(ready, A, B);
+        projectTriggerContract(ready, A, B);
         everyoneTeamContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
         deploymentContract(ready, A, B);
-        appSubscriptionContract(ready, A, B);
         templateContract(ready, A, B);
         channelContract(ready, A, B);
         appAccessContract(ready, A, B);
@@ -315,6 +316,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         toolPermissionContract(ready, A, B);
         browserContract(ready, A, B);
         permissionRuleContract(ready, A, B);
+        tenantLogContract(ready, A, B);
         toggleContract(ready, A, B);
         githubInstallationContract(ready, A, B);
         orgSkillContract(ready, A, B);

@@ -78,6 +78,8 @@ export const paths = {
     publicWidget: (token: string): string => `/p/${enc(token)}`,
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
+    /** 프로젝트 화면의 서버 탭(`?tab=apps` · `?tab=settings`, `lib/projectTabs.ts`) */
+    projectTab: (id: string, tab: "apps" | "settings"): string => `/projects/${enc(id)}?tab=${tab}`,
     agents: (): string => "/agents",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
@@ -161,10 +163,10 @@ export const paths = {
     },
     /** 조직의 공유한 화면 목록(5단계) */
     driveShares: (): string => "/drive/shares",
-    /** 배포 하나의 화면 */
-    deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
-    /** 이 정의로 배포를 만드는 화면 */
-    deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
+    /** 고용한 에이전트 하나의 화면 */
+    deployment: (id: string): string => `/agents/hired/${enc(id)}`,
+    /** 이 에이전트 정의로 고용한 에이전트를 만드는 화면 */
+    deploy: (agentId: string): string => `/agents/${enc(agentId)}/hire`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
@@ -187,6 +189,14 @@ export const paths = {
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
+    projectRulesApi: (id: string): string => `/api/projects/${enc(id)}/rules`,
+    projectAppsApi: (id: string): string => `/api/projects/${enc(id)}/apps`,
+    projectTriggersApi: (id: string): string => `/api/projects/${enc(id)}/triggers`,
+    projectTriggerApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}`,
+    projectTriggerSecretApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}/secret`,
+    projectInviteeApi: (id: string, instanceId: string): string => `/api/projects/${enc(id)}/invitees/${enc(instanceId)}`,
+    /** 프로젝트의 웹훅 줄로 들어오는 웹훅. 사람의 쿠키 없이 들어온다 */
+    triggerHooksApi: (triggerId: string): string => `/api/triggers/${enc(triggerId)}/hooks`,
     /** 이 인스턴스로 새 세션을 여는 주소 */
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
@@ -195,33 +205,26 @@ export const paths = {
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
-    /** 배포로 연 세션의 사용량 수치(최근 `days` 일) */
+    /** 고용한 에이전트로 연 세션의 사용량 수치(최근 `days` 일) */
     agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
-    /** 배포를 지금 실행한다 */
+    /** 고용한 에이전트를 지금 실행한다 */
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
-    /** 배포 하나. 웹훅이 이을 곳을 바꾼다 */
+    /** 고용한 에이전트 하나. 웹훅이 이을 곳을 바꾼다 */
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
-    /** 배포의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
+    /** 고용한 에이전트의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
     deploymentStatusApi: (id: string, action: "pause" | "unpause" | "archive"): string => `/api/deployments/${enc(id)}/${action}`,
-    deploymentRunsApi: (id: string): string => `/api/deployments/${enc(id)}/runs`,
-    deploymentSecretApi: (id: string): string => `/api/deployments/${enc(id)}/secret`,
-    /** 배포를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
-    deploymentHooksApi: (id: string): string => `/api/deployments/${enc(id)}/hooks`,
-    /** 배포를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포의 구독 */
-    deploymentAppEventsApi: (id: string): string => `/api/deployments/${enc(id)}/app-events`,
+    /** 고용한 에이전트를 실행하는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
+    /** 고용한 에이전트를 실행하는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 고용한 에이전트의 구독 */
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
-    deploymentAppEventApi: (id: string, appId: string): string => `/api/deployments/${enc(id)}/app-events/${enc(appId)}`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
     instanceApi: (id: string): string => `/api/instances/${enc(id)}`,
-    instanceRunsApi: (id: string): string => `/api/instances/${enc(id)}/runs`,
-    /** 배포의 실행 기록이 바뀌었다는 신호(SSE). 화면이 그린 지문을 `since` 로 싣는다 */
-    instanceRunsChangesApi: (id: string, since: string): string => `/api/instances/${enc(id)}/runs/changes?since=${enc(since)}`,
     /** 환경의 목록과 만들기, 하나와 고치기 · 삭제, 보관하기 */
     environmentsApi: (): string => "/api/environments",
     environmentApi: (id: string): string => `/api/environments/${enc(id)}`,
     environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
-    /** 배포의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
+    /** 고용한 에이전트의 컴퓨터: 지금 환경과 실행된 설정(`GET`), 새 설정으로 재시작(`POST`) */
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
+    deploymentToolPermissionsApi: (id: string): string => `/api/deployments/${enc(id)}/tool-permissions`,
     /** 내가 추가한 앱의 목록 */
     appsApi: (): string => "/api/apps",
     /** 플러그인 업로드(`POST` multipart: `file` · `granted`, 2026-11-18) */
@@ -237,6 +240,7 @@ export const paths = {
     orgAppAddedApi: (id: string): string => `/api/org-apps/${enc(id)}/added`,
     /** 조직의 모든 설치한 앱의 도구 권한 정책 */
     toolPermissionsApi: (): string => "/api/tool-permissions",
+    appCatalogApi: (): string => "/api/apps/catalog",
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
     skillApi: (id: string): string => `/api/skills/${enc(id)}`,
     skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,
@@ -256,6 +260,8 @@ export const paths = {
     /** 스토어의 커넥터 탭과 커넥터 하나(`GET`) · 설치하기(`POST`) */
     storeConnectorsApi: (): string => "/api/store/connectors",
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
+    /** 앱이 보내는 이벤트(`GET`). 에이전트 정의의 앱 이벤트 트리거가 고른다 */
+    appEventsApi: (appId: string): string => `/api/apps/${enc(appId)}/events`,
     /** 커넥터의 도구 권한(`GET` · `PUT`) */
     appToolPermissionsApi: (appId: string): string => `/api/apps/${enc(appId)}/tool-permissions`,
     /** 호출한 사람의 개발자 프로필 */

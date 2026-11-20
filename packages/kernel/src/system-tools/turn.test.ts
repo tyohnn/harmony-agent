@@ -10,7 +10,7 @@ import { defineTool, sdkToolName, type SystemTool } from "./registry";
 import { replayedTools, systemTurn } from "./turn";
 
 /**
- * 실물 턴 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
+ * 실물 턴 하나에 붙일 시스템 도구. 고용한 에이전트가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 코디네이터는 팀장이다.
  */
@@ -32,7 +32,7 @@ beforeAll(async () =>
 
 describe("실물 턴의 시스템 도구", () =>
 {
-    it("배포가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 계획 보기 · 재실행 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 찾기, 계획 보기, 예약 보기)만 묻지 않는다", async () =>
+    it("고용한 에이전트가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 계획 보기 · 재실행 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 목록 · 찾기, 계획 보기, 예약 보기)만 묻지 않는다", async () =>
     {
         const turn = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
@@ -43,10 +43,11 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__drive_read",
             "mcp__os__drive_write",
             "mcp__os__drive_history",
-            "mcp__os__channel_read",
-            "mcp__os__channel_search",
+            "mcp__os__project_read",
+            "mcp__os__project_search",
             "mcp__os__coordinator_send",
             "mcp__os__memory_view",
+            "mcp__os__memory_list",
             "mcp__os__memory_search",
             "mcp__os__memory_create",
             "mcp__os__memory_str_replace",
@@ -59,15 +60,15 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__wake_cancel",
             "mcp__os__skill_propose",
         ]);
-        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__channel_read", "mcp__os__channel_search", "mcp__os__memory_view", "mcp__os__memory_search", "mcp__os__plan_view", "mcp__os__wake_list"]);
+        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__project_read", "mcp__os__project_search", "mcp__os__memory_view", "mcp__os__memory_list", "mcp__os__memory_search", "mcp__os__plan_view", "mcp__os__wake_list"]);
     });
 
-    it("배포 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>
+    it("고용한 에이전트 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>
     {
         expect(await systemTurn(await sessionInLedger(config), undefined, config)).toBeUndefined();
     });
 
-    it("재생에서는 replays 를 켠 도구만 녹화의 입력으로 지금의 세션의 자격으로 처리기를 다시 호출하고, 그 도구를 받지 않는 배포 · 배포 없는 세션에는 호출하지 않는다", async () =>
+    it("재생에서는 replays 를 켠 도구만 녹화의 입력으로 지금의 세션의 자격으로 처리기를 다시 호출하고, 그 도구를 받지 않는 고용한 에이전트 · 고용한 에이전트 없는 세션에는 호출하지 않는다", async () =>
     {
         const calls: Array<[string, unknown, string]> = [];
         const tool = (name: string, access: "deployment" | "coordinator", replays: boolean): SystemTool => defineTool({
@@ -97,7 +98,7 @@ describe("실물 턴의 시스템 도구", () =>
         expect(await replayedTools(await sessionInLedger(config), undefined, config, tools)).toBeUndefined();
     });
 
-    it("코디네이터만 쓰는 도구(스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다. 스레드 열기는 채널 세션에만 붙는다(2026-11-11)", async () =>
+    it("코디네이터만 쓰는 도구(스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 고용한 에이전트의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다. 스레드 열기는 채널 세션에만 붙는다(2026-11-11)", async () =>
     {
         const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config);
         const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);

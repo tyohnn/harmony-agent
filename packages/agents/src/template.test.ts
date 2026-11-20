@@ -44,7 +44,7 @@ describe("템플릿의 검사", () =>
             .toEqual(["unknown_lead lead", "unknown_member schedules.ghost", "unknown_member project.schedules[0]"]);
     });
 
-    it("한 팀원의 팀 일정은 하나이고, 일정이 있는 팀원은 첫 메시지를 따로 두지 않는다. 배포 하나가 일정 하나와 첫 메시지 하나를 들기 때문이다", () =>
+    it("한 팀원의 팀 일정은 하나이고, 일정이 있는 팀원은 첫 메시지를 따로 두지 않는다. 고용한 에이전트 하나가 일정 하나와 첫 메시지 하나를 들기 때문이다", () =>
     {
         const again = { member: "researcher", expression: "0 9 * * 3", timezone: "Asia/Seoul", message: "수요일에도 찾아 주세요" };
         const talkative = { ...member, initialMessage: "안녕하세요" } as Template["members"][number];
@@ -53,7 +53,7 @@ describe("템플릿의 검사", () =>
         expect(kinds({ ...SEO_GEO_TEAM, members: [talkative, ...SEO_GEO_TEAM.members.slice(1)] })).toEqual(["message_twice members.researcher"]);
     });
 
-    it("일정은 배포의 일정과 같은 규칙의 cron · IANA 시간대와 비지 않은 말을 둔다", () =>
+    it("일정은 고용한 에이전트의 일정과 같은 규칙의 cron · IANA 시간대와 비지 않은 말을 둔다", () =>
     {
         const broken = { member: "researcher", expression: "0 25 * * 1", timezone: "Seoul", message: " " };
 

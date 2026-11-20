@@ -1,5 +1,5 @@
 /**
- * 서버가 뜰 때 한 번 커널에 DB 를 넣고, 배포의 일정을 실행하기 시작한다.
+ * 서버가 뜰 때 한 번 커널에 DB 를 넣고, 고용한 에이전트의 일정을 실행하기 시작한다.
  *
  * ⚠ `DATABASE_URL` 이 있으면 Postgres(Supabase) DB 를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 DB 를 쓴다(`@os-playground/store` 의
  *    `chooseLedger`). 주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적은 오류로 멈춘다. 파일 DB 로 물러나지 않는다.
@@ -59,7 +59,7 @@ export async function register(): Promise<void>
     // ⚠ 조직마다 하모니를 맞춘다(2026-11-10). 그 전에 만든 조직에도 메인 봇이 「전체」 팀의 코디네이터로 선다. 실패는 로그만 남기고 기동을 막지 않는다
     await ensureHarmonies(kernelEnv(), new Date()).catch((error: unknown) => console.error("[shell] 하모니를 맞추지 못했어요", error));
 
-    // ⚠ 개발 서버의 로컬 어댑터면 데모 조직(캠프라인)을 처음 한 번 채운다. e2e(`next start`) · 배포 · Supabase 어댑터에서는 채우지 않고, `DEMO_SEED=off` 면 끈다
+    // ⚠ 개발 서버의 로컬 어댑터면 데모 조직(캠프라인)을 처음 한 번 채운다. e2e(`next start`) · 배포한 서버 · Supabase 어댑터에서는 채우지 않고, `DEMO_SEED=off` 면 끈다
     if (auth === "local" && process.env.NODE_ENV === "development" && process.env.DEMO_SEED !== "off")
     {
         const demo = await seedDemo(kernelEnv());

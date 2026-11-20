@@ -9,10 +9,10 @@ import { envRowsOf, networkRowsOf, secretIssueText, secretsOf, type EnvVarRow, t
  *
  * ⚠ 고칠 곳(`EnvironmentIssue`)은 도메인이 `kind` 로만 돌려준다. 문구는 이 파일 한 곳에 둔다.
  * ⚠ 양식은 허용 호스트와 패키지를 글로 받는다(한 줄에 하나, 쉼표도 된다). 초안으로 옮길 때 나누고, 빈 목록의 패키지 관리자는 뺀다.
- * ⚠ 세션 사이드 패널의 환경 줄(`sessionEnvironmentOf` · `bootedLabel`)도 여기서 읽는다. 배포의 세션은 연 때 컴퓨터를 띄운 설정의 지문을 든다.
+ * ⚠ 세션 사이드 패널의 환경 줄(`sessionEnvironmentOf` · `bootedLabel`)도 여기서 읽는다. 고용한 에이전트의 세션은 연 때 컴퓨터를 띄운 설정의 지문을 든다.
  */
 
-/** 세션 요약의 환경. 배포의 세션이면 연 때 컴퓨터가 실행된 설정의 지문 · 띄운 때와 그 배포의 컴퓨터가 지금도 그 설정인지가 붙는다 */
+/** 세션 요약의 환경. 고용한 에이전트의 세션이면 연 때 컴퓨터가 실행된 설정의 지문 · 띄운 때와 그 고용한 에이전트의 컴퓨터가 지금도 그 설정인지가 붙는다 */
 export const SessionEnvironment = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
@@ -31,7 +31,7 @@ export const sessionEnvironmentOf = (summary: unknown): SessionEnvironment | und
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
 
-/** 「11월 5일 오전 9:02에 띄운 설정」. 배포 카드의 컴퓨터 줄과 같은 말이다. 시간대를 주지 않으면 이 창의 시간대다 */
+/** 「11월 5일 오전 9:02에 띄운 설정」. 고용한 에이전트 카드의 컴퓨터 줄과 같은 말이다. 시간대를 주지 않으면 이 창의 시간대다 */
 export const bootedLabel = (bootedAt: string, timeZone?: string): string =>
     `${new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(bootedAt))}에 띄운 설정`; // ux-writing: 「띄운」은 컴퓨터를 켠 때를 말한다
 

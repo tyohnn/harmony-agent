@@ -14,7 +14,7 @@ import { flushSession } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
-import { CHANNEL_TOOLS, notCoordinator, roleWith } from "./channel";
+import { PROJECT_TOOLS, notCoordinator, roleWith } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 import { threadOpen } from "./thread-open";
 
@@ -22,7 +22,7 @@ import { threadOpen } from "./thread-open";
  * 채널의 시스템 도구 넷. 읽기 · 찾기는 구성원인 채널만, 스레드 열기 · 요약 고치기는 그 채널의 코디네이터만 받는다.
  *
  * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 영업팀: 영업팀장. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 그 프로젝트의 코디네이터다.
- * 바깥 배포는 어느 채널에도 들지 않는다.
+ * 바깥 고용한 에이전트는 어느 채널에도 들지 않는다.
  */
 let temp: TempRoot;
 let config: KernelConfig;
@@ -36,7 +36,7 @@ const as = async (instanceId: string): Promise<ToolCaller> => ({ sessionId: awai
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> =>
 {
-    const tool = [...CHANNEL_TOOLS, threadOpen].find((candidate) => candidate.name === name);
+    const tool = [...PROJECT_TOOLS, threadOpen].find((candidate) => candidate.name === name);
 
     if (tool === undefined)
     {
@@ -121,17 +121,17 @@ describe("거절 글의 역할 이름", () =>
 
 describe("채널 읽기", () =>
 {
-    it("채널 없이 읽으면 그 배포가 구성원인 채널과 그 채널에서의 역할을 받고, 어느 채널에도 들지 않은 배포는 빈 목록이다", async () =>
+    it("채널 없이 읽으면 그 고용한 에이전트가 구성원인 채널과 그 채널에서의 역할을 받고, 어느 채널에도 들지 않은 고용한 에이전트는 빈 목록이다", async () =>
     {
-        expect(data(await call("channel.read", {}, await as(cast.copy)))).toEqual({
+        expect(data(await call("project.read", {}, await as(cast.copy)))).toEqual({
             channels: [
                 { channel: channels.team, name: "마케팅", kind: "team", coordinator: "팀장", role: "member" },
                 { channel: channels.project, name: "가을 캠페인", kind: "project", coordinator: "하모니", role: "member" },
             ],
         });
         // ⚠ 프로젝트의 코디네이터는 하모니다(2026-11-17). 팀장은 팀 채널의 코디네이터이고 그 팀으로 연 프로젝트에서는 구성원이다
-        expect(data(await call("channel.read", {}, await as(cast.lead)))).toMatchObject({ channels: [{ role: "coordinator" }, { role: "member" }] });
-        expect(data(await call("channel.read", {}, await as(cast.outsider)))).toEqual({ channels: [] });
+        expect(data(await call("project.read", {}, await as(cast.lead)))).toMatchObject({ channels: [{ role: "coordinator" }, { role: "member" }] });
+        expect(data(await call("project.read", {}, await as(cast.outsider)))).toEqual({ channels: [] });
     });
 
     it("본문은 오래된 것부터 한 쪽씩 읽고, 쪽을 선택하지 않으면 가장 최근 쪽이며 earlier 로 앞쪽을 읽는다. 스레드에서 답한 에이전트가 함께 선다", async () =>
@@ -142,8 +142,8 @@ describe("채널 읽기", () =>
         }
 
         const copy = await as(cast.copy);
-        const latest = data(await call("channel.read", { channel: channels.project, limit: 2 }, copy));
-        const earlier = data(await call("channel.read", { channel: channels.project, limit: 2, from: Number(latest.earlier) }, copy));
+        const latest = data(await call("project.read", { channel: channels.project, limit: 2 }, copy));
+        const earlier = data(await call("project.read", { channel: channels.project, limit: 2, from: Number(latest.earlier) }, copy));
 
         expect(latest).toMatchObject({ channel: channels.project, name: "가을 캠페인", total: 4, from: 2, earlier: 0 });
         expect(latest.messages).toMatchObject([
@@ -162,7 +162,7 @@ describe("채널 읽기", () =>
         await flushSession(opened);
         await threadSession(root?.id ?? "", cast.copy, [{ said: "@카피 카피도 붙여 줘", result: "카피 세 줄을 썼어요." }]);
 
-        const read = data(await call("channel.read", { channel: channels.project, thread: root?.id }, await as(cast.lead)));
+        const read = data(await call("project.read", { channel: channels.project, thread: root?.id }, await as(cast.lead)));
 
         expect(read).toMatchObject({ channel: channels.project, thread: root?.id, total: 3 });
         expect(read.lines).toMatchObject([
@@ -177,15 +177,15 @@ describe("채널 읽기", () =>
         const missing = { ok: false, message: expect.stringContaining("찾지 못했어요") };
         const feed = await channelFeed({ kind: "project", projectId: ids.project }, config);
 
-        expect(await call("channel.read", { channel: channels.sales }, await as(cast.copy))).toEqual(missing);
-        expect(await call("channel.read", { channel: channels.team }, await as(cast.outsider))).toEqual(missing);
-        expect(await call("channel.read", { channel: channels.team, thread: feed?.posts[0]?.id }, await as(cast.copy))).toEqual(missing);
-        expect(await call("channel.search", { query: "말", channel: channels.sales }, await as(cast.copy))).toEqual(missing);
+        expect(await call("project.read", { channel: channels.sales }, await as(cast.copy))).toEqual(missing);
+        expect(await call("project.read", { channel: channels.team }, await as(cast.outsider))).toEqual(missing);
+        expect(await call("project.read", { channel: channels.team, thread: feed?.posts[0]?.id }, await as(cast.copy))).toEqual(missing);
+        expect(await call("project.search", { query: "말", channel: channels.sales }, await as(cast.copy))).toEqual(missing);
     });
 
     it("채널 번호의 꼴이 틀리면 처리기를 호출하기 전에 막는다", async () =>
     {
-        expect(await call("channel.read", { channel: "org" }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("입력이 맞지 않아요") });
+        expect(await call("project.read", { channel: "org" }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("입력이 맞지 않아요") });
     });
 });
 
@@ -196,7 +196,7 @@ describe("채널 찾기", () =>
         await postToChannel({ kind: "team", teamId: ids.salesTeam }, { text: "영업도 Autumn 캠페인" }, config);
         await postToChannel({ kind: "team", teamId: ids.team }, { text: "AUTUMN 카피 회의" }, config);
 
-        const hits = data(await call("channel.search", { query: "autumn" }, await as(cast.copy))).hits;
+        const hits = data(await call("project.search", { query: "autumn" }, await as(cast.copy))).hits;
         const rows = Array.isArray(hits) ? hits.map((hit: Readonly<Record<string, unknown>>) => [hit.match, hit.channel, hit.author, hit.text]) : [];
 
         expect(rows.sort()).toEqual([["message", channels.team, "김지수", "AUTUMN 카피 회의"]]);
@@ -205,7 +205,7 @@ describe("채널 찾기", () =>
 
     it("스레드 세션의 제목에서 찾은 것은 그 스레드의 뿌리 메시지를 가리킨다", async () =>
     {
-        const hits = data(await call("channel.search", { query: "카피도 붙여", channel: channels.project }, await as(cast.research))).hits;
+        const hits = data(await call("project.search", { query: "카피도 붙여", channel: channels.project }, await as(cast.research))).hits;
 
         expect(hits).toMatchObject([{ match: "thread", channel: channels.project, author: "카피" }]);
     });
@@ -240,6 +240,6 @@ describe("채널 요약의 도구(걷었다)", () =>
 {
     it("채널 요약을 고치던 summary.update 는 없다. 채널의 핵심 메모리(memory/MEMORY.md)는 코디네이터가 메모리 도구로 고친다(2026-11-06)", () =>
     {
-        expect([...CHANNEL_TOOLS, threadOpen].map((tool) => tool.name)).toEqual(["channel.read", "channel.search", "thread.open"]);
+        expect([...PROJECT_TOOLS, threadOpen].map((tool) => tool.name)).toEqual(["project.read", "project.search", "thread.open"]);
     });
 });

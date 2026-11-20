@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, type Principal } from "@os-playground/agents";
+import { blankConfig, type Principal, type TriggerTemplate } from "@os-playground/agents";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { installApp, getApp, listApps } from "./apps";
@@ -12,20 +12,22 @@ import { listSpace, listSpaces } from "./drive";
 import { grantTenant, sessionGrant, verifyGrant } from "./grants";
 import { signHook } from "./hooks";
 import { openDownload, signedFileUrl } from "./app-files";
-import { createAgent, getInstance, hire, listInstances } from "./instances";
+import { createAgent, getAgentInstance, hire, listAgentInstances } from "./instances";
 import { answer, flushSession, subscribe } from "./registry";
 import { tickClock } from "./scheduler";
 import { addTeamMember, createTeam, getTeam, listTeams } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
 import { startSession } from "./turns";
-import { hookSecret, receiveHook } from "./wake";
+import { projectTriggerSecret, receiveProjectHook } from "./project-triggers";
+import { inviteToProject } from "./projects";
+import { receiveTriggerAppEvent } from "./trigger-app-events";
+import { projectInLedger } from "./testing/fixtures";
 import { saveTemplate } from "./templates";
 import { previewInjection } from "./template-inject";
-import { receiveAppEvent } from "./app-event-inbox";
 
 /**
- * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을
+ * 조직 사이의 격리(12단계). 로컬 조직(나)과 이웃 조직(이웃)이 같은 DB 에 서고, 서로의 팀 · 채널 · 고용한 에이전트 · 세션 · 드라이브 공간 · 설치한 앱을
  * 보지 못한다. 사람 없이 실행되는 길은 DB 의 줄이나 서명한 키가 정한 조직에 선다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
@@ -37,7 +39,10 @@ const NEIGHBOR: Principal = { kind: "person", userId: NEIGHBOR_USER.id, role: "o
 let temp: TempRoot;
 let mine: KernelConfig;
 let theirs: KernelConfig;
-const cast = { team: "", deployment: "", theirDeployment: "", session: "" };
+const cast = { team: "", deployment: "", theirDeployment: "", session: "", theirProject: "", theirHook: "" };
+
+/** 아침 9시 스케줄러와 웹훅의 본. 에이전트를 프로젝트에 더하면 그 프로젝트의 트리거가 된다 */
+const TRIGGERS: ReadonlyArray<TriggerTemplate> = [{ kind: "schedule", cron: "0 9 * * *", timezone: "Asia/Seoul", message: TODAY }, { kind: "webhook", message: TODAY }];
 
 /** 세션의 턴이 끝날 때까지 기다린다 */
 const settle = async (sessionId: string, config: KernelConfig): Promise<void> =>
@@ -66,14 +71,23 @@ beforeAll(async () =>
     await mine.store.ensureTenant(NEIGHBOR_TENANT);
     await mine.store.ensureMember(NEIGHBOR_TENANT.id, { userId: NEIGHBOR_USER.id, role: "owner", name: NEIGHBOR_USER.name });
 
-    const agent = await createAgent(blankConfig("아침 정리"), mine);
-    const theirAgent = await createAgent(blankConfig("이웃 정리"), theirs);
+    const agent = await createAgent({ ...blankConfig("아침 정리"), triggers: TRIGGERS }, mine);
+    const theirAgent = await createAgent({ ...blankConfig("이웃 정리"), triggers: TRIGGERS }, theirs);
     const team = await createTeam("가 팀", mine);
 
     cast.team = team?.id ?? "";
-    cast.deployment = (await hire(agent.id, { name: "아침 정리", initialMessage: TODAY, schedule: { type: "cron", expression: "0 9 * * *", timezone: "Asia/Seoul" } }, mine, HIRED))?.id ?? "";
-    cast.theirDeployment = (await hire(theirAgent.id, { name: "이웃 정리", initialMessage: TODAY, schedule: { type: "cron", expression: "0 9 * * *", timezone: "Asia/Seoul" } }, theirs, HIRED))?.id ?? "";
+    cast.deployment = (await hire(agent.id, { name: "아침 정리", initialMessage: TODAY }, mine, HIRED))?.id ?? "";
+    cast.theirDeployment = (await hire(theirAgent.id, { name: "이웃 정리", initialMessage: TODAY }, theirs, HIRED))?.id ?? "";
     await addTeamMember(cast.team, { type: "instance", instanceId: cast.deployment }, mine);
+
+    // ⚠ 스케줄러 · 웹훅은 프로젝트의 트리거다(2026-11-18). 두 조직에 프로젝트를 열고 고용한 에이전트를 더해 그 에이전트 정의의 트리거를 줄로 복사한다
+    const myProject = await projectInLedger("가 출시", mine, { now: HIRED });
+    const theirProject = await projectInLedger("나 출시", theirs, { now: HIRED });
+
+    await inviteToProject(myProject.id, { type: "instance", instanceId: cast.deployment }, mine, HIRED);
+    await inviteToProject(theirProject.id, { type: "instance", instanceId: cast.theirDeployment }, theirs, HIRED);
+    cast.theirProject = theirProject.id;
+    cast.theirHook = (await theirs.store.listProjectTriggers(theirs.tenantId, theirProject.id)).find((row) => row.kind === "webhook")?.id ?? "";
 
     cast.session = (await startSession({ text: "가의 일" }, mine)).id;
     await settle(cast.session, mine);
@@ -85,13 +99,14 @@ afterAll(() => temp.cleanup());
 
 describe("두 조직의 사람", () =>
 {
-    it("서로의 팀 · 채널 · 배포 · 세션 · 드라이브 공간 · 설치한 앱을 목록에서 보지 못하고, 번호로 찾아도 없는 것으로 답한다", async () =>
+    it("서로의 팀 · 채널 · 고용한 에이전트 · 세션 · 드라이브 공간 · 설치한 앱을 목록에서 보지 못하고, 번호로 찾아도 없는 것으로 답한다", async () =>
     {
         expect((await listTeams(theirs)).map((team) => team.id)).not.toContain(cast.team);
         expect(await getTeam(cast.team, theirs)).toBeUndefined();
         expect(await channelFeed({ kind: "team", teamId: cast.team }, theirs)).toBeUndefined();
-        expect((await listInstances(theirs)).map((instance) => instance.id)).toEqual([cast.theirDeployment]);
-        expect(await getInstance(cast.deployment, theirs)).toBeUndefined();
+        expect((await listAgentInstances(theirs)).map((instance) => instance.id)).toContain(cast.theirDeployment);
+        expect((await listAgentInstances(theirs)).map((instance) => instance.id)).not.toContain(cast.deployment);
+        expect(await getAgentInstance(cast.deployment, theirs)).toBeUndefined();
         expect((await listSessions(theirs)).map((session) => session.id)).not.toContain(cast.session);
         expect(await sessionSummary(cast.session, theirs)).toBeUndefined();
         expect(await subscribe(cast.session, 0, () => undefined, theirs)).toBeUndefined();
@@ -138,53 +153,54 @@ describe("두 조직의 사람", () =>
 
 describe("사람 없이 실행되는 길", () =>
 {
-    it("시계는 조직마다 실행하고, 일정으로 실행한 세션은 그 배포의 조직에 서며 연 사람이 없다", async () =>
+    it("시계는 조직마다 실행하고, 프로젝트의 일정으로 실행한 세션은 그 프로젝트의 조직에 서며 연 사람이 없다", async () =>
     {
         expect(await tickClock(temp.config, NINE)).toMatchObject({ deployments: 2 });
 
-        const [run] = await mine.store.listRuns(mine.tenantId, cast.deployment);
-        const [theirRun] = await theirs.store.listRuns(theirs.tenantId, cast.theirDeployment);
-        const theirSession = await theirs.store.getSession(theirs.tenantId, theirRun?.sessionId ?? "");
+        const [session] = await mine.store.listSessions(mine.tenantId, { instanceId: cast.deployment });
+        const [theirSession] = await theirs.store.listSessions(theirs.tenantId, { instanceId: cast.theirDeployment });
 
-        expect(await mine.store.getSession(mine.tenantId, run?.sessionId ?? "")).toMatchObject({ instanceId: cast.deployment });
-        expect(theirSession).toMatchObject({ instanceId: cast.theirDeployment, tenantId: NEIGHBOR_TENANT.id });
+        expect(session).toMatchObject({ instanceId: cast.deployment, tenantId: mine.tenantId });
+        expect(theirSession).toMatchObject({ instanceId: cast.theirDeployment, tenantId: NEIGHBOR_TENANT.id, projectId: cast.theirProject });
         expect(theirSession?.openedBy).toBeUndefined();
-        expect(await mine.store.getSession(mine.tenantId, theirRun?.sessionId ?? "")).toBeUndefined();
+        expect(await mine.store.getSession(mine.tenantId, theirSession?.id ?? "")).toBeUndefined();
 
-        await settle(theirRun?.sessionId ?? "", theirs);
-        await settle(run?.sessionId ?? "", mine);
+        await settle(theirSession?.id ?? "", theirs);
+        await settle(session?.id ?? "", mine);
     });
 
-    it("웹훅은 DB 의 배포가 정한 조직으로 실행하고, 없는 배포면 조직을 찾지 못한다", async () =>
+    it("웹훅은 DB 의 트리거가 정한 조직으로 실행하고, 없는 트리거면 조직을 찾지 못한다", async () =>
     {
-        const config = await kernelForRow({ kind: "deployment", id: cast.theirDeployment }, "hook", temp.config);
+        const config = await kernelForRow({ kind: "project_trigger", id: cast.theirHook }, "hook", temp.config);
         const body = JSON.stringify({ message: "이웃에게 온 일" });
-        const secret = await hookSecret(cast.theirDeployment, { rotate: false }, theirs, NINE) ?? "";
+        const secret = await projectTriggerSecret(cast.theirProject, cast.theirHook, { rotate: false }, theirs);
+        const key = typeof secret === "object" ? secret.secret : "";
         const timestamp = String(Math.floor(NINE.getTime() / 1000));
-        const received = config === undefined ? undefined : await receiveHook(cast.theirDeployment, { headers: { id: "msg_t", timestamp, signature: signHook(secret, "msg_t", timestamp, body) }, body }, config, NINE);
+        const received = config === undefined ? undefined : await receiveProjectHook(cast.theirHook, { headers: { id: "msg_t", timestamp, signature: signHook(key, "msg_t", timestamp, body) }, body }, config, NINE);
 
         expect(config).toMatchObject({ tenantId: NEIGHBOR_TENANT.id, principal: { kind: "system", via: "hook" } });
         expect(received?.kind).toBe("ran");
-        expect(await kernelForRow({ kind: "deployment", id: "00000000-0000-4000-8000-0000000000ff" }, "hook", temp.config)).toBeUndefined();
-        expect(await receiveHook(cast.theirDeployment, { headers: { id: "msg_m", timestamp, signature: signHook(secret, "msg_m", timestamp, body) }, body }, systemKernel(mine.tenantId, "hook", mine), NINE)).toMatchObject({ kind: "rejected" });
+        expect(await kernelForRow({ kind: "project_trigger", id: "00000000-0000-4000-8000-0000000000ff" }, "hook", temp.config)).toBeUndefined();
+        expect(await receiveProjectHook(cast.theirHook, { headers: { id: "msg_m", timestamp, signature: signHook(key, "msg_m", timestamp, body) }, body }, systemKernel(mine.tenantId, "hook", mine), NINE)).toEqual({ kind: "rejected" });
 
-        const session = received?.kind === "ran" ? received.run.sessionId ?? "" : "";
-
-        await settle(session, theirs);
+        await settle(received?.kind === "ran" ? received.sessionId : "", theirs);
     });
 
-    it("앱 이벤트는 DB 의 구독이 정한 조직으로 받고, 다른 조직으로 호출하면 그 구독이 없는 것과 같다", async () =>
+    it("앱 이벤트는 DB 의 트리거가 정한 조직으로 받고, 다른 조직으로 호출하면 그 줄이 없는 것과 같다", async () =>
     {
         const secret = `whsec_${"A".repeat(43)}=`;
-        const subscription = await theirs.store.saveAppSubscription(theirs.tenantId, { id: crypto.randomUUID(), appId: "their-app", deploymentId: cast.theirDeployment, eventNames: ["card.added"], secret, status: "active", now: NINE.toISOString() });
+        const [row] = await theirs.store.addProjectTriggers(theirs.tenantId, [{ id: crypto.randomUUID(), projectId: cast.theirProject, instanceId: cast.theirDeployment, kind: "app_event", message: TODAY, appId: "their-app", eventName: "card.added", enabled: true, fromTemplate: false, createdAt: NINE.toISOString() }]) ?? [];
+
+        await theirs.store.setProjectTriggerSecret(theirs.tenantId, row?.id ?? "", secret);
+
         const body = JSON.stringify({ type: "verification", challenge: "c-1" });
         const timestamp = String(Math.floor(NINE.getTime() / 1000));
         const headers = { id: "evt_1", timestamp, signature: signHook(secret, "evt_1", timestamp, body) };
-        const config = await kernelForRow({ kind: "app_subscription", id: subscription?.id ?? "" }, "app-event", temp.config);
+        const config = await kernelForRow({ kind: "project_trigger", id: row?.id ?? "" }, "app-event", temp.config);
 
         expect(config).toMatchObject({ tenantId: NEIGHBOR_TENANT.id, principal: { kind: "system", via: "app-event" } });
-        expect(config === undefined ? undefined : await receiveAppEvent("their-app", subscription?.id ?? "", { headers, body }, config, NINE)).toEqual({ kind: "challenge", reply: { challenge: "c-1" } });
-        expect(await receiveAppEvent("their-app", subscription?.id ?? "", { headers, body }, systemKernel(mine.tenantId, "app-event", mine), NINE)).toEqual({ kind: "rejected" });
+        expect(config === undefined ? undefined : await receiveTriggerAppEvent(row?.id ?? "", { headers, body }, config, NINE)).toEqual({ kind: "challenge", reply: { challenge: "c-1" } });
+        expect(await receiveTriggerAppEvent(row?.id ?? "", { headers, body }, systemKernel(mine.tenantId, "app-event", mine), NINE)).toEqual({ kind: "rejected" });
     });
 
     it("앱의 키는 그 조직을 정하고, 다른 조직의 세션에는 듣지 않는다", () =>

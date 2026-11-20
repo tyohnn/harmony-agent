@@ -41,7 +41,7 @@ export const seedsSample = (env: NodeJS.ProcessEnv = process.env): boolean =>
 };
 
 /**
- * 서버가 에이전트의 폴더(자리의 작업 폴더 · 배포의 옛 홈)를 제 디스크에 펼치는가. 샌드박스 실행기면 펼치지 않는다(2026-11-15).
+ * 서버가 에이전트의 폴더(자리의 작업 폴더 · 고용한 에이전트의 옛 홈)를 제 디스크에 펼치는가. 샌드박스 실행기면 펼치지 않는다(2026-11-15).
  *
  * ⚠ 샌드박스 실행기에서는 자리의 디스크가 그 자리의 샌드박스에 있다. 작업 폴더는 샌드박스가 처음 뜰 때 펼치고(`runner/sandbox-install.ts` 의 `ensureWork`),
  *    명세의 경로도 샌드박스의 경로로 바뀐다(`runner/sandbox.ts` 의 `sandboxSpec`). 서버(Vercel 함수)의 디스크에 펼친 폴더는 아무도 읽지 않고,
