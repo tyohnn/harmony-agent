@@ -19,15 +19,14 @@ export interface FullRoster extends Roster
 
 export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
 {
-    const [members, instances, teams, projects, agents] = await Promise.all([
+    const [members, instances, projects, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
         config.store.listAgentInstances(config.tenantId),
-        config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
         config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), projects };
 };
 
 export type SeatSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header">;
@@ -108,7 +107,7 @@ export const visibleChannel = async (channel: ChannelScope, config: KernelConfig
     canSeeChannel(config.principal, channel, roster ?? await rosterOf(config));
 
 /** 공간의 이름을 지을 때 읽는 것. 고용한 에이전트와 사람의 이름은 에이전트 · DM 공간에만 쓰이고, 없으면 번호를 그대로 쓴다 */
-export interface SpaceNames extends Pick<Roster, "teams">
+export interface SpaceNames
 {
     readonly projects: ReadonlyArray<Pick<Project, "id" | "name">>;
     readonly instances?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
@@ -116,7 +115,7 @@ export interface SpaceNames extends Pick<Roster, "teams">
 }
 
 /**
- * 공간의 이름. 공용 공간은 「공용」, 팀과 프로젝트는 그 이름, 에이전트 공간은 고용한 에이전트의 이름, DM 공간은 「고용한 에이전트 · 사람」이다. 명부에 없으면 번호를
+ * 공간의 이름. 공용 공간은 「공용」, 프로젝트는 그 이름, 에이전트 공간은 고용한 에이전트의 이름, DM 공간은 「고용한 에이전트 · 사람」이다. 명부에 없으면 번호를
  * 그대로 쓴다. 드라이브 API 와 공유 창구가 함께 쓴다
  */
 export const spaceName = (roster: SpaceNames, scope: SpaceScope): string =>
@@ -127,8 +126,6 @@ export const spaceName = (roster: SpaceNames, scope: SpaceScope): string =>
     {
         case "org":
             return "공용";
-        case "team":
-            return roster.teams.find((team) => team.id === scope.teamId)?.name ?? scope.teamId;
         case "project":
             return roster.projects.find((project) => project.id === scope.projectId)?.name ?? scope.projectId;
         case "agent":

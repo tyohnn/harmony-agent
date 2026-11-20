@@ -16,11 +16,11 @@ import { sendMessage, startInstanceSession, type OutgoingMessage } from "./turns
 const PERSON = "사람";
 
 /**
- * 채널(10b). 팀 채널과 프로젝트 채널의 본문 메시지를 남기고, 받는 이를 선택해 그 메시지 아래 스레드의 세션을 연다
+ * 채널(10b). 프로젝트 채널의 본문 메시지를 남기고, 받는 이를 선택해 그 메시지 아래 스레드의 세션을 연다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 선택한다.** 호출한 구성원이 먼저이고, 아무도 호출하지 않으면 코디네이터(팀 채널은 팀장,
- *    프로젝트 채널은 프로젝트의 코디네이터 에이전트)다. 코디네이터가 없으면(팀장이 없는 팀 채널) 메시지만 남는다.
+ * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 선택한다.** 호출한 구성원이 먼저이고, 아무도 호출하지 않으면 프로젝트의 코디네이터
+ *    에이전트다. 팀 채널은 2026-11-20 에 걷었다.
  * ⚠ **세션은 (스레드, 고용한 에이전트)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 메시지로 간다.
  * ⚠ **코디네이터에게 가는 말은 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 말에는 그 스레드와 남긴 사람을 싣고
  *    (`inbound`), 코디네이터의 답은 그 스레드에 코디네이터의 줄(`ThreadReply.lines`)로 선다.
@@ -75,7 +75,7 @@ export interface ChannelFeed
     readonly name: string;
     /** 코디네이터의 채널 세션. 아직 서지 않았거나 코디네이터가 없으면 없다 */
     readonly channelSession?: ChannelSessionRef;
-    /** 이 채널의 코디네이터 에이전트. 팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터다 */
+    /** 이 채널의 코디네이터 에이전트. 프로젝트의 코디네이터다 */
     readonly coordinator?: Callable;
     /** @멘션으로 멘션할 수 있는 에이전트 구성원 */
     readonly roster: ReadonlyArray<Callable>;
@@ -101,16 +101,15 @@ interface Context
     readonly member: boolean;
 }
 
-/** 채널의 이름 · 구성원 · 코디네이터. 그 테넌트에 없는 팀이나 프로젝트면 `undefined` 다 */
+/** 채널의 이름 · 구성원 · 코디네이터. 그 테넌트에 없는 프로젝트면 `undefined` 다 */
 const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<Context | undefined> =>
 {
-    const [teams, instances, members, projects] = await Promise.all([
-        config.store.listTeams(config.tenantId),
+    const [instances, members, projects] = await Promise.all([
         config.store.listAgentInstances(config.tenantId),
         config.store.listMembers(config.tenantId),
         config.store.listProjects(config.tenantId),
     ]);
-    const people = { members, instanceIds: instances.map((instance) => instance.id), teams, projects };
+    const people = { members, instanceIds: instances.map((instance) => instance.id), projects };
 
     // ⚠ 볼 수 없는 채널은 없는 채널이다(부재). 본문 읽기 · 말 남기기 · 스레드에 답하기가 모두 이 자리를 지난다
     if (!canSeeChannel(config.principal, channel, people))
@@ -118,10 +117,9 @@ const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<C
         return undefined;
     }
 
-    const project = channel.kind === "project" ? projects.find((each) => each.id === channel.projectId) : undefined;
-    const name = channel.kind === "team" ? teams.find((team) => team.id === channel.teamId)?.name : project?.name;
+    const project = projects.find((each) => each.id === channel.projectId);
 
-    if (name === undefined)
+    if (project === undefined)
     {
         return undefined;
     }
@@ -130,16 +128,16 @@ const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<C
         ...instances.map((instance) => [instance.id, instance.name] as const),
         ...members.map((member) => [member.userId, member.name ?? PERSON] as const),
     ]);
-    const roster = channelAgents(channel, teams, project).flatMap((instanceId) =>
+    const roster = channelAgents(project).flatMap((instanceId) =>
     {
         const found = names.get(instanceId);
 
         return found === undefined ? [] : [{ instanceId, name: found }];
     });
-    const coordinatorId = coordinatorOf(channel, teams, project);
+    const coordinatorId = coordinatorOf(project);
     const coordinator = roster.find((member) => member.instanceId === coordinatorId);
 
-    return { name, roster, names, member: canCallAgents(config.principal, channel, people), ...(project === undefined ? {} : { project }), ...(coordinator === undefined ? {} : { coordinator }) };
+    return { name: project.name, roster, names, member: canCallAgents(config.principal, channel, people), project, ...(coordinator === undefined ? {} : { coordinator }) };
 };
 
 const replyOfSession = (session: SessionSummary, names: ReadonlyMap<string, string>): ThreadReply => ({
@@ -337,7 +335,7 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
  * 채널 본문에 말을 남기고 멘션과 상관없이 그 채널의 코디네이터에게 보낸다. 코디네이터의 채널 세션이 받고 답은 이 메시지의 스레드에 선다.
  * 프로젝트 템플릿의 첫 메시지(`tellCoordinator`)가 쓴다(2026-11-06). 코디네이터가 없는 채널이면 말만 남고 `nobody` 다.
  *
- * ⚠ 글은 멘션을 빼지 않고 그대로 넘긴다. 멘션한 팀원에게 맡길지는 코디네이터가 정한다.
+ * ⚠ 글은 멘션을 빼지 않고 그대로 넘긴다. 멘션한 에이전트에게 맡길지는 코디네이터가 정한다.
  */
 export const postToCoordinator = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Posted> =>
 {
@@ -455,10 +453,6 @@ export const callIntoThread = async (messageId: string, instanceId: string, mess
 export const channelMessages = async (channel: ChannelScope, config: KernelConfig): Promise<ReadonlyArray<ChannelMessage>> =>
     config.store.listChannelMessages(config.tenantId, channel);
 
-/** 그 고용한 에이전트가 코디네이터인 채널(팀장인 팀 · 코디네이터인 프로젝트) */
+/** 그 고용한 에이전트가 코디네이터인 채널(코디네이터인 프로젝트) */
 export const coordinatedBy = async (instanceId: string, config: KernelConfig): Promise<ReadonlyArray<ChannelScope>> =>
-{
-    const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);
-
-    return coordinatedChannels(instanceId, teams, projects);
-};
+    coordinatedChannels(instanceId, await config.store.listProjects(config.tenantId));

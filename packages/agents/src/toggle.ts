@@ -4,7 +4,7 @@
  * ⚠ **세 층이다.** 설치(이 조직에서 쓸 수 있다, 조직 소유자) · 연결(누구의 계정으로 들어가나) · 켜기(이 세션에서 쓰나). 이 파일은 켜기다.
  *    에이전트 정의(에이전트 정의의 MCP 서버 · 스킬 필터)는 그 에이전트의 일부라 켜기의 대상이 아니다.
  * ⚠ **기본은 켜짐이다.** DB 에는 끈 것만 (조직, 자리, 종류, 번호)로 적고, 적은 적 없는 것은 켜진 것이다. 새로 설치한 것은 켜진 채로 선다.
- * ⚠ 자리는 DM(고용한 에이전트 × 사람, 그 DM 의 스레드도)과 채널(팀 · 프로젝트, 채널 하나에 설정 하나)이다(`ToggleSeat`). 누가 바꾸는지는 커널이 정한다.
+ * ⚠ 자리는 DM(고용한 에이전트 × 사람, 그 DM 의 스레드도)과 채널(프로젝트, 채널 하나에 설정 하나)이다(`ToggleSeat`). 누가 바꾸는지는 커널이 정한다.
  * ⚠ 번호는 앱이면 앱 번호, 스킬이면 SDK 가 호출하는 이름이다(설치한 앱의 스킬 `<앱 번호>:<스킬 이름>` · 독립 스킬 `org:<이름>`).
  */
 export type ToggleKind = "app" | "skill";
@@ -24,18 +24,18 @@ export interface TurnedOff
 /** 켜기의 자리. DM 은 (고용한 에이전트, 사람)마다, 채널은 채널마다 하나다 */
 export type ToggleSeat =
     | { readonly kind: "dm"; readonly instanceId: string; readonly userId: string }
-    | { readonly kind: "team"; readonly teamId: string }
     | { readonly kind: "project"; readonly projectId: string };
 
-/** DB 에 적는 자리의 키(`dm:<고용한 에이전트>:<사람>` · `team:<팀>` · `project:<프로젝트>`). 마이그레이션의 `turned_off_seat_check` 와 짝이다 */
+/**
+ * DB 에 적는 자리의 키(`dm:<고용한 에이전트>:<사람>` · `project:<프로젝트>`). 마이그레이션의 `turned_off_seat_check` 와 짝이다.
+ * 걷은 팀 채널의 키(`team:<팀>`)는 검사 제약에 남아도 더 적지 않는다(2026-11-20)
+ */
 export const toggleSeatKey = (seat: ToggleSeat): string =>
 {
     switch (seat.kind)
     {
         case "dm":
             return `dm:${seat.instanceId}:${seat.userId}`;
-        case "team":
-            return `team:${seat.teamId}`;
         case "project":
             return `project:${seat.projectId}`;
     }

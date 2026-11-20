@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn, makerIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn, projectIn } from "./contract-fixtures";
 import type { DriveBody, FileAuthor } from "./drive";
 import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
@@ -39,33 +39,33 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
     /** 조직 공간 하나를 세우고 그 번호를 돌려준다 */
     const orgSpace = async (store: Store, tenantId: string): Promise<string> => (await store.ensureSpace(tenantId, { id: id(), scope: { kind: "org" }, createdAt: at(0) }))?.id ?? "";
 
-    it("공간은 조직에 하나, 팀과 프로젝트마다 하나씩 서고, 다시 세우면 있던 공간을 돌려준다", async () =>
+    it("공간은 조직에 하나, 프로젝트마다 하나씩 서고, 다시 세우면 있던 공간을 돌려준다", async () =>
     {
         const store = await ready();
-        const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(0) });
-        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id, coordinator: await coordinatorIn(store, a) });
+        const team = await projectIn(store, a, "마케팅");
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "캠페인", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, a) });
         const org = await store.ensureSpace(a, { id: id(), scope: { kind: "org" }, createdAt: at(1) });
-        const teamSpace = await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(1) });
+        const teamSpace = await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(1) });
         const projectSpace = await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: project?.id ?? "" }, createdAt: at(1) });
 
         expect(org).toMatchObject({ tenantId: a, scope: { kind: "org" }, createdAt: at(1) });
         expect(await store.ensureSpace(a, { id: id(), scope: { kind: "org" }, createdAt: at(2) })).toEqual(org);
-        expect(await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(2) })).toEqual(teamSpace);
+        expect(await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(2) })).toEqual(teamSpace);
         expect(await store.getSpace(a, { kind: "project", projectId: project?.id ?? "" })).toEqual(projectSpace);
         expect(new Set([org?.id, teamSpace?.id, projectSpace?.id]).size).toBe(3);
     });
 
-    it("없는 팀이나 다른 테넌트의 프로젝트에는 공간이 서지 않고, 다른 테넌트에서는 그 공간이 없는 것으로 답한다", async () =>
+    it("없는 프로젝트나 다른 테넌트의 프로젝트에는 공간이 서지 않고, 다른 테넌트에서는 그 공간이 없는 것으로 답한다", async () =>
     {
         const store = await ready();
         const theirs = await store.createProject(b, { createdBy: await makerIn(store, b), id: id(), name: "남의 것", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, b) });
-        const team = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(0) });
+        const team = await projectIn(store, a, "디자인");
 
-        await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(1) });
+        await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(1) });
 
-        expect(await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: id() }, createdAt: at(1) })).toBeUndefined();
+        expect(await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: id() }, createdAt: at(1) })).toBeUndefined();
         expect(await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: theirs?.id ?? "" }, createdAt: at(1) })).toBeUndefined();
-        expect(await store.getSpace(b, { kind: "team", teamId: team.id })).toBeUndefined();
+        expect(await store.getSpace(b, { kind: "project", projectId: team.id })).toBeUndefined();
     });
 
     it("파일을 쓰고 고치고 삭제할 때마다 버전 번호가 하나씩 오르고, 삭제한 파일을 다시 쓰면 번호가 이어지며, 누가 썼는지가 버전에 남는다", async () =>
@@ -169,9 +169,9 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
     it("한 공간의 파일은 다른 공간과 다른 테넌트에서 보이지 않는다", async () =>
     {
         const store = await ready();
-        const team = await store.createTeam(a, { id: id(), name: "조사", createdAt: at(0) });
+        const team = await projectIn(store, a, "조사");
         const mine = await orgSpace(store, a);
-        const other = (await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(0) }))?.id ?? "";
+        const other = (await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(0) }))?.id ?? "";
 
         await store.writeDriveFile(a, mine, { id: id(), fileId: id(), path: "a.md", blob: blob("공용"), author: person, now: at(1) });
 

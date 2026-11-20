@@ -14,9 +14,9 @@ import { installApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
-import { createTeam } from "./teams";
 import { publicShare, publishShare, setSharePolicy, sharePolicy, unpublishShare } from "./widget-share-links";
 import { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare } from "./widget-shares";
+import { projectInLedger } from "./testing/fixtures";
 
 /**
  * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 턴을 실행하지 않고 DB 에 `app.widget` 이벤트를 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
@@ -116,8 +116,8 @@ describe("앱 화면 공유", () =>
     it("볼 수 없는 세션(남의 DM · 비공개 채널 · 다른 조직)의 화면은 공유하지 못한다. 404 다", async () =>
     {
         const dm = await sessionWithWidget({ openedBy: JISU.userId, header: { dm: true } });
-        const secret = await createTeam("인수 준비", jisu, NOW, { visibility: "private" });
-        const hidden = await sessionWithWidget({ header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+        const secret = await projectInLedger("인수 준비", jisu, { now: NOW, visibility: "private" });
+        const hidden = await sessionWithWidget({ header: { channel: { key: `project:${secret?.id ?? ""}` } } });
 
         for (const sessionId of [dm, hidden])
         {
@@ -141,10 +141,10 @@ describe("앱 화면 공유", () =>
     it("DM · 비공개 채널의 화면을 확인 없이 공유하면 needs-confirm 으로 거절하고, 확인하면 공유한다. 공개 채널과 고용한 에이전트의 조직 세션은 확인 없이 공유한다", async () =>
     {
         const dm = await sessionWithWidget({ openedBy: JISU.userId, header: { dm: true } });
-        const secret = await createTeam("비공개 의논", jisu, NOW, { visibility: "private" });
-        const open = await createTeam("공개 의논", jisu, NOW, { visibility: "public" });
-        const hidden = await sessionWithWidget({ header: { channel: { key: `team:${secret?.id ?? ""}` } } });
-        const shown = await sessionWithWidget({ header: { channel: { key: `team:${open?.id ?? ""}` } } });
+        const secret = await projectInLedger("비공개 의논", jisu, { now: NOW, visibility: "private" });
+        const open = await projectInLedger("공개 의논", jisu, { now: NOW, visibility: "public" });
+        const hidden = await sessionWithWidget({ header: { channel: { key: `project:${secret?.id ?? ""}` } } });
+        const shown = await sessionWithWidget({ header: { channel: { key: `project:${open?.id ?? ""}` } } });
 
         for (const sessionId of [dm, hidden])
         {
@@ -331,10 +331,10 @@ describe("앱 화면 공유의 공개 링크", () =>
 
     it("DM · 비공개 채널의 화면은 공개할 때도 확인이 필요하다. 공개 채널과 고용한 에이전트의 조직 세션은 확인 없이 공개한다", async () =>
     {
-        const secret = await createTeam("공개 전 비공개", jisu, NOW, { visibility: "private" });
-        const open = await createTeam("공개 전 공개", jisu, NOW, { visibility: "public" });
+        const secret = await projectInLedger("공개 전 비공개", jisu, { now: NOW, visibility: "private" });
+        const open = await projectInLedger("공개 전 공개", jisu, { now: NOW, visibility: "public" });
         const dm = await sharedBy(jisu, { openedBy: JISU.userId, header: { dm: true } });
-        const hidden = await sharedBy(jisu, { header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+        const hidden = await sharedBy(jisu, { header: { channel: { key: `project:${secret?.id ?? ""}` } } });
 
         for (const shareId of [dm, hidden])
         {
@@ -342,7 +342,7 @@ describe("앱 화면 공유의 공개 링크", () =>
             expect(await publishShare(shareId, { confirm: true }, jisu, NOW)).toMatchObject({ ok: true });
         }
 
-        expect(await publishShare(await sharedBy(jisu, { header: { channel: { key: `team:${open?.id ?? ""}` } } }), { confirm: false }, jisu, NOW)).toMatchObject({ ok: true });
+        expect(await publishShare(await sharedBy(jisu, { header: { channel: { key: `project:${open?.id ?? ""}` } } }), { confirm: false }, jisu, NOW)).toMatchObject({ ok: true });
         expect(await publishShare(await sharedBy(jisu), { confirm: false }, jisu, NOW)).toMatchObject({ ok: true });
     });
 
@@ -450,9 +450,9 @@ describe("조직의 공유 목록", () =>
 
     it("남의 DM · 들어가지 않은 비공개 채널의 공유는 목록에 서지 않고, 원래 대화의 번호는 그 세션을 볼 수 있는 사람에게만 싣는다. 세션을 삭제한 공유는 서되 번호가 없다 — 목록이 링크를 모르는 사람에게 숨은 대화의 화면을 드러내지 않는다", async () =>
     {
-        const secret = await createTeam("목록 비공개", jisu, NOW, { visibility: "private" });
+        const secret = await projectInLedger("목록 비공개", jisu, { now: NOW, visibility: "private" });
         const dm = await shareIn(jisu, { openedBy: JISU.userId, header: { dm: true } });
-        const hidden = await shareIn(jisu, { header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+        const hidden = await shareIn(jisu, { header: { channel: { key: `project:${secret?.id ?? ""}` } } });
         const open = await shareIn(jisu);
         const gone = await shareIn(jisu);
 

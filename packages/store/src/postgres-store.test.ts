@@ -299,7 +299,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await client.query("update os.tenant_log_head set seq = 4 where tenant_id = $1", [tenantId]);
         await client.query("insert into os.tenant_event (tenant_id, seq, at, kind, topics) select $1, n, now(), 'future.kind', '{shell}' from generate_series(2, 4) as n", [tenantId]);
         await client.end();
-        await store.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:team:t1"], at: "2026-11-19T00:00:01.000Z" });
+        await store.appendTenantEvent(tenantId, { kind: "message.posted", topics: ["channel:project:p1"], at: "2026-11-19T00:00:01.000Z" });
 
         const unknown = await store.readTenantEvents(tenantId, 1, 2);
         const rest = await store.readTenantEvents(tenantId, unknown.through, 10);
@@ -309,43 +309,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(rest.through).toBe(5);
     });
 
-    it("「전체」 팀은 표가 지킨다: 삭제하거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼거나 다른 팀으로 옮기지 못하며, 조직을 삭제하면 함께 삭제된다", async () =>
-    {
-        const store = await fresh();
-        const tenantId = "00000000-0000-4000-8000-0000000000e5";
-        const person = "00000000-0000-4000-8000-0000000000e6";
-
-        await store.ensureTenant({ id: tenantId, name: "가" });
-        await store.ensureMember(tenantId, { userId: person, role: "member", name: "서준" });
-
-        const everyone = (await store.listTeams(tenantId)).find((team) => team.everyone === true);
-        const other = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: "2026-11-06T00:00:00.000Z" });
-        const client = new pg.Client({ connectionString: url });
-
-        await client.connect();
-
-        const attempt = (sql: string, values: ReadonlyArray<string>): Promise<string> => client.query(sql, [...values]).then(() => "done", (error: Error) => error.message);
-        const removed = await attempt("delete from os.team where id = $1", [everyone?.id ?? ""]);
-        const hidden = await attempt("update os.team set visibility = 'private' where id = $1", [everyone?.id ?? ""]);
-        const promoted = await attempt("update os.team set everyone = true where id = $1", [other.id]);
-        const left = await attempt("delete from os.team_member where team_id = $1 and user_id = $2", [everyone?.id ?? "", person]);
-        const moved = await attempt("update os.team_member set team_id = $1 where team_id = $2 and user_id = $3", [other.id, everyone?.id ?? "", person]);
-        const dropped = await attempt("delete from os.tenant where id = $1", [tenantId]);
-        const { rows } = await client.query("select count(*)::int as count from os.team where tenant_id = $1", [tenantId]);
-
-        await client.end();
-
-        // 마이그레이션의 거절 글이라 옛 말 그대로다(적용한 마이그레이션은 고치지 않는다)
-        expect(removed).toMatch(/지우지 못해요/);
-        expect(hidden).toMatch(/team_everyone_public/);
-        expect(promoted).toMatch(/바꾸지 못해요/);
-        expect(left).toMatch(/빼지 못해요/);
-        expect(moved).toMatch(/빼지 못해요/);
-        expect(dropped).toBe("done");
-        expect(rows).toEqual([{ count: 0 }]);
-    });
-
-    it("주인 공간의 팀을 삭제하면 그 팀이 공유한 파일의 공유도 함께 삭제되고, 공유받은 프로젝트를 삭제하면 그 공유가 삭제된다", async () =>
+    it("주인 공간의 프로젝트를 삭제하면 그 프로젝트가 공유한 파일의 공유도 함께 삭제되고, 공유받은 프로젝트를 삭제하면 그 공유가 삭제된다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e2";
@@ -355,12 +319,14 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await store.ensureTenant({ id: tenantId, name: "가" });
         await store.ensureMember(tenantId, { userId: person, role: "member", name: "서준" });
 
-        const design = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: now });
-        const planning = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "기획", createdAt: now });
-        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, createdBy: person, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
+        const coordinator = await coordinatorIn(store, tenantId);
+        const opened = async (name: string): Promise<string> => (await store.createProject(tenantId, { id: crypto.randomUUID(), name, createdAt: now, createdBy: person, pinned: false, coordinator }))?.id ?? "";
+        const design = await opened("디자인");
+        const planning = await opened("기획");
+        const project = { id: await opened("캠페인") };
         const space = async (scope: Parameters<typeof store.ensureSpace>[1]["scope"]): Promise<string> => (await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope, createdAt: now }))?.id ?? "";
-        const owner = await space({ kind: "team", teamId: design.id });
-        const kept = await space({ kind: "team", teamId: planning.id });
+        const owner = await space({ kind: "project", projectId: design });
+        const kept = await space({ kind: "project", projectId: planning });
         const target = await space({ kind: "project", projectId: project?.id ?? "" });
         const write = async (spaceId: string, path: string): Promise<string> =>
         {
@@ -378,7 +344,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         const count = async (): Promise<number> => (await client.query<{ n: number }>("select count(*)::integer as n from os.drive_share where tenant_id = $1", [tenantId])).rows[0]?.n ?? -1;
 
         await client.connect();
-        await client.query("delete from os.team where id = $1", [design.id]);
+        await client.query("delete from os.project where id = $1", [design]);
 
         const afterOwner = await count();
 

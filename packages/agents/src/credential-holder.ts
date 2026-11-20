@@ -1,7 +1,7 @@
 import { personHolder, type CredentialHolder } from "@os-playground/apps";
 
 import type { Principal } from "./identity";
-import type { Roster } from "./team";
+import type { Roster } from "./roster";
 
 /**
  * 앱의 자격 증명의 주인(2026-11-18, `docs/decisions/2026-11-18-앱과-연결은-사람마다이고-턴은-실행-주체의-것으로-돈다.md`).

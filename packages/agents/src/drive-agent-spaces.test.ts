@@ -6,7 +6,7 @@ import { canRead, canWrite, hasAgentSpace, readableSpaces, type SpaceScope } fro
 import { canEditFile, canManageShares, canReadFile, fileWriteVerdict, shareVerdict } from "./drive-share";
 import { blankConfig } from "./definition";
 import { harmonyConfig, managedInstanceIds } from "./harmony";
-import type { Actor, Roster, Team } from "./team";
+import type { Actor, ChannelVisibility, Roster } from "./roster";
 import type { Audience } from "./visibility";
 
 /**
@@ -25,31 +25,29 @@ const ID = { owner: "u-owner", minji: "u-minji", seojun: "u-seojun" } as const;
 const user = (userId: string): Actor => ({ type: "user", userId });
 const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 
-const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visibility"]): Team => ({
+/** 팀을 걷어(2026-11-20) 구성원이 있는 채널은 프로젝트다. 더한 이가 구성원이고, 사람이 있으면 첫 사람이 만든 사람이다 */
+const team = (id: string, members: ReadonlyArray<Actor>, visibility?: ChannelVisibility): Roster["projects"][number] => ({
     id,
-    tenantId: "t",
-    name: id,
-    slug: id,
-    createdAt: at,
-    members: members.map((member) => ({ ...member, joinedAt: at })),
+    createdBy: members.flatMap((member) => (member.type === "user" ? [member.userId] : []))[0] ?? "nobody",
+    coordinator: { type: "instance", instanceId: "harmony" },
+    invitees: members.map((member) => ({ ...member, invitedAt: at })),
     ...(visibility === undefined ? {} : { visibility }),
 });
 
 const roster: Roster = {
     members: [{ userId: ID.owner, role: "owner" }, { userId: ID.minji, role: "member" }, { userId: ID.seojun, role: "member" }],
     instanceIds: ["카피", "그림"],
-    teams: [
+    projects: [
         team("marketing", [user(ID.minji), user(ID.seojun), agent("카피")]),
         team("secret", [user(ID.minji), agent("카피")], "private"),
     ],
-    projects: [],
 };
 
 const copyHome: SpaceScope = { kind: "agent", instanceId: "카피" };
 const drawHome: SpaceScope = { kind: "agent", instanceId: "그림" };
 const minjiDm: SpaceScope = { kind: "dm", instanceId: "카피", userId: ID.minji };
-const marketing = { kind: "team", teamId: "marketing" } as const;
-const secret = { kind: "team", teamId: "secret" } as const;
+const marketing = { kind: "project", projectId: "marketing" } as const;
+const secret = { kind: "project", projectId: "secret" } as const;
 
 const dmMinji: Audience = { kind: "person", userId: ID.minji };
 const dmSeojun: Audience = { kind: "person", userId: ID.seojun };
@@ -115,8 +113,8 @@ describe("하모니에게는 에이전트 공간이 없다(2026-11-19)", () =>
         expect(canReadFile(withHarmony, user(ID.owner), file)).toBe(false);
         expect(canEditFile(withHarmony, user(ID.owner), file)).toBe(false);
         expect(canManageShares(withHarmony, user(ID.owner), harmonyHome)).toBe(false);
-        expect(shareVerdict(withHarmony, user(ID.owner), marketing, harmonyHome)).toBe("missing-target");
-        expect(shareVerdict(withHarmony, user(ID.owner), marketing, copyHome)).toBe("ok");
+        expect(shareVerdict(withHarmony, user(ID.owner), { kind: "org" }, harmonyHome)).toBe("missing-target");
+        expect(shareVerdict(withHarmony, user(ID.owner), { kind: "org" }, copyHome)).toBe("ok");
     });
 
     it("하모니의 공간에 공유해 둔 파일은 그 공유로 읽히지 않는다. 주인 공간에서는 그대로 읽힌다", () =>

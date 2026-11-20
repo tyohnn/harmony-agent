@@ -142,8 +142,6 @@ export const paths = {
         {
             case "org":
                 return "/drive";
-            case "team":
-                return `/drive/teams/${enc(space.teamId)}`;
             case "project":
                 return `/drive/projects/${enc(space.projectId)}`;
             case "agent":
@@ -329,7 +327,6 @@ export const paths = {
         `/api/drive/shares?space=${enc(spaceParam(space))}&path=${enc(path)}${share === undefined ? "" : `&share=${enc(share)}`}`,
     /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
     channelApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
-    channelJoinApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     /** 채널이 바뀌었다는 신호(SSE). `since` 는 화면이 그린 값의 지문이고, 그와 다를 때만 알린다 */
     channelChangesApi: (kind: "project", id: string, since: string): string => `/api/channels/${kind}/${enc(id)}/changes?since=${enc(since)}`,
     channelPurposeApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,

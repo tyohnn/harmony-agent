@@ -12,7 +12,7 @@ import { LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { emitter, flushSession, live, loadSession } from "./registry";
 import { tickClock } from "./scheduler";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { deliverThreadNotes, noteIdOf } from "./thread-notes";
 import { openInstanceSession } from "./turns";
@@ -24,9 +24,9 @@ import { openInstanceSession } from "./turns";
 let temp: TempRoot;
 let config: KernelConfig;
 const cast = { lead: "", copy: "" };
-let teamId = "";
+let projectId = "";
 
-const team = (): ChannelScope => ({ kind: "team", teamId });
+const project = (): ChannelScope => ({ kind: "project", projectId });
 
 const NOW = new Date("2026-11-19T01:00:00.000Z");
 
@@ -41,7 +41,7 @@ const notedIn = (sessionId: string): ReadonlyArray<Noted> => eventsOf(sessionId)
 /** 그 팀 채널의 채널 세션에 닿은 알림 */
 const channelNotes = async (): Promise<ReadonlyArray<Noted>> =>
 {
-    const info = await channelInfo(team(), config);
+    const info = await channelInfo(project(), config);
     const record = info === undefined ? undefined : await channelSession(info, config);
 
     return record === undefined ? [] : notedIn(record.id);
@@ -52,7 +52,7 @@ const rootMessage = async (text: string): Promise<string> =>
 {
     const id = randomUUID();
 
-    await config.store.addChannelMessage(config.tenantId, { id, channel: team(), author: { type: "user", userId: LOCAL_USER.id }, text, at: NOW.toISOString() });
+    await config.store.addChannelMessage(config.tenantId, { id, channel: project(), author: { type: "user", userId: LOCAL_USER.id }, text, at: NOW.toISOString() });
 
     return id;
 };
@@ -94,10 +94,7 @@ beforeAll(async () =>
     config = temp.config;
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
-    teamId = (await createTeam("마케팅", config))?.id ?? "";
-    await addTeamMember(teamId, { type: "instance", instanceId: cast.lead }, config);
-    await addTeamMember(teamId, { type: "instance", instanceId: cast.copy }, config);
-    await setTeamLead(teamId, cast.lead, config);
+    projectId = await ledProjectInLedger(config, "마케팅", { coordinator: cast.lead, invitees: [cast.copy] });
 });
 
 afterAll(() => temp.cleanup());
@@ -110,7 +107,7 @@ describe("스레드 끝 알림의 소비자", () =>
         const sessionId = await closingTurn(cast.copy, rootId, "카피 세 줄을 썼어요.");
         const appended = await recordThreadTurn(sessionId, config, NOW);
 
-        expect(appended).toMatchObject({ kind: "thread.closed", topics: expect.arrayContaining([threadTopic(rootId), `session:${sessionId}`, `channel:team:${teamId}`]) });
+        expect(appended).toMatchObject({ kind: "thread.closed", topics: expect.arrayContaining([threadTopic(rootId), `session:${sessionId}`, `channel:project:${projectId}`]) });
         expect(Object.keys(appended ?? {}).sort()).toEqual(["at", "kind", "seq", "topics"]);
         await vi.waitFor(async () => expect((await channelNotes()).some((note) => note.threadId === rootId)).toBe(true));
 
@@ -126,7 +123,7 @@ describe("스레드 끝 알림의 소비자", () =>
         // ⚠ 사람의 「완료하기」가 끝남을 적고 로그에 덧붙인 직후 멈춘 것과 같다. 빠른 길의 넘기기는 실행하지 않는다
         await config.store.closeThread(config.tenantId, { messageId: rootId, at: NOW.toISOString(), by: { type: "user", userId: LOCAL_USER.id }, result: "" });
 
-        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [threadTopic(rootId), `channel:team:${teamId}`], at: NOW.toISOString() });
+        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [threadTopic(rootId), `channel:project:${projectId}`], at: NOW.toISOString() });
 
         expect((await channelNotes()).some((note) => note.threadId === rootId)).toBe(false);
 
@@ -142,7 +139,7 @@ describe("스레드 끝 알림의 소비자", () =>
 
         await config.store.closeThread(config.tenantId, { messageId: rootId, at: NOW.toISOString(), by: { type: "user", userId: LOCAL_USER.id }, result: "" });
 
-        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [threadTopic(rootId), `channel:team:${teamId}`], at: NOW.toISOString() });
+        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [threadTopic(rootId), `channel:project:${projectId}`], at: NOW.toISOString() });
         // ⚠ 끝남의 기록을 읽는 DB 가 한 번 실패한다(시스템 경계의 가짜)
         const failing: Store = new Proxy(config.store, {
             get: (target, property, receiver) => (property === "listThreadClosures" ? async () => { throw new Error("시험의 가짜 DB"); } : Reflect.get(target, property, receiver)),

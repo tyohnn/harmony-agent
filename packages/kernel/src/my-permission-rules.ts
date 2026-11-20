@@ -8,13 +8,12 @@ import { personOf, type KernelConfig } from "./config";
  * `docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-DB에-자리와-사람마다-둔다.md`).
  *
  * ⚠ **사람 번호는 늘 호출한 설정(`config.principal`)에서 온다.** 창구가 남의 번호를 실을 길이 없어, 읽기도 거두기도 제 줄만 닿는다.
- * ⚠ **지금 볼 수 없게 된 자리의 이름은 싣지 않는다.** 빠진 비공개 채널 · 보관한 고용한 에이전트 · 삭제한 팀처럼 지금 그 사람이 볼 수 없는 자리의 규칙은
+ * ⚠ **지금 볼 수 없게 된 자리의 이름은 싣지 않는다.** 빠진 비공개 채널 · 보관한 고용한 에이전트 · 걷은 팀(2026-11-20)처럼 지금 그 사람이 볼 수 없는 자리의 규칙은
  *    `place: { kind: "hidden" }` 로만 서고, 그래도 거둘 수 있다. 제 줄이라 거두는 것은 막지 않는다.
  * ⚠ 거둔 규칙은 따로 할 일이 없다. 턴을 열 때마다 DB 를 읽으므로(`permission-rules.ts`) 그 사람이 시작한 다음 턴이 다시 묻는다.
  */
 export type RulePlace =
     | { readonly kind: "dm"; readonly agent: string }
-    | { readonly kind: "team"; readonly agent: string; readonly name: string }
     | { readonly kind: "project"; readonly agent: string; readonly name: string }
     | { readonly kind: "session"; readonly name: string }
     | { readonly kind: "hidden" };
@@ -64,12 +63,6 @@ const placeOf = async (seat: string, userId: string, roster: FullRoster, config:
     {
         case "dm":
             return id === userId ? { kind: "dm", agent: instance.name } : HIDDEN;
-        case "team":
-        {
-            const team = roster.teams.find((each) => each.id === id);
-
-            return team === undefined || !canSeeChannel(config.principal, { kind: "team", teamId: id }, roster) ? HIDDEN : { kind: "team", agent: instance.name, name: team.name };
-        }
         case "project":
         {
             const project = roster.projects.find((each) => each.id === id);

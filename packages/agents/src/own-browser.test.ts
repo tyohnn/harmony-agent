@@ -26,7 +26,7 @@ describe("사람의 브라우저 선택하기", () =>
     it("채널 · 프로젝트의 스레드와 코디네이터의 채널 세션은 사람의 브라우저를 선택하지 않고 자리의 브라우저로 간다", () =>
     {
         expect(browserTarget({ audience: channel, turnStarter: ME, link, now: NOW })).toEqual({ kind: "seat" });
-        expect(browserTarget({ audience: { kind: "channel", channel: { kind: "team", teamId: "t1" } }, turnStarter: ME, link, now: NOW })).toEqual({ kind: "seat" });
+        expect(browserTarget({ audience: { kind: "channel", channel: { kind: "project", projectId: "p2" } }, turnStarter: ME, link, now: NOW })).toEqual({ kind: "seat" });
     });
 
     it("고용한 에이전트가 실행한 턴(일정 · 웹훅 · 앱 이벤트 · 지금 실행)은 앉아 있는 사람이 없어 자리의 브라우저로 간다", () =>

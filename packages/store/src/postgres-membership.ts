@@ -1,7 +1,7 @@
 import type { Invitation, Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
-import { toMember, type MemberRow } from "./postgres-teams";
+import { toMember, type MemberRow } from "./postgres-members";
 
 export type MembershipLedger = Pick<Store, "setMemberRole" | "removeMember" | "createInvitation" | "listInvitations" | "revokeInvitation" | "acceptInvitation" | "findInvitation">;
 
@@ -75,7 +75,6 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
                 return false;
             }
 
-            await client.query("delete from os.team_member where tenant_id = $1 and user_id = $2", [tenantId, userId]);
             await client.query("delete from os.project_invitee where tenant_id = $1 and user_id = $2", [tenantId, userId]);
 
             return true;

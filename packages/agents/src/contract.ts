@@ -36,14 +36,13 @@ import { defaultProjectContract } from "./contract-default-projects";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
-import { everyoneTeamContract } from "./contract-everyone";
 import { projectTriggerContract } from "./contract-project-triggers";
-import { teamContract } from "./contract-teams";
+import { projectContract } from "./contract-projects";
 import { tenantLogContract } from "./contract-tenant-log";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
 
-export { coordinatorIn } from "./contract-fixtures";
+export { coordinatorIn, projectIn } from "./contract-fixtures";
 
 /**
  * DB 의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 DB 의 규칙이다.**
@@ -296,10 +295,9 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await store.writeMemory(B, mine.id, { id: id(), path: "a.md", content: "덮어쓰기", actor: { type: "user_actor", userId: "u" }, now: "2026-11-04T01:00:00.000Z" })).toBeUndefined();
         });
 
-        teamContract(ready, A, B);
+        projectContract(ready, A, B);
         defaultProjectContract(ready, A, B);
         projectTriggerContract(ready, A, B);
-        everyoneTeamContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);

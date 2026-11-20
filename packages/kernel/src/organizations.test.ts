@@ -9,7 +9,6 @@ import { NEIGHBOR_TENANT, SEED_PASSWORD } from "./auth/seed";
 import { listSessions } from "./catalog";
 import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig, type KernelEnv } from "./config";
 import { acceptInvitation, changeMember, createOrganization, invitationPreview, inviteMember, inviteTokenHash, membersPage, revokeInvitation } from "./organizations";
-import { addTeamMember, createTeam, getTeam } from "./teams";
 import { projectInLedger } from "./testing/fixtures";
 
 /**
@@ -212,7 +211,7 @@ describe("링크에서 계정 만들기(로컬 어댑터)", () =>
 
 describe("구성원 제거하기와 역할", () =>
 {
-    it("소유자가 구성원을 빼면 다음 요청부터 관문이 들이지 않고(다른 소속이 없으면 no-access), 팀원에서도 빠지며, 그 사람의 DM 은 남되 다른 구성원은 보지 못한다", async () =>
+    it("소유자가 구성원을 빼면 다음 요청부터 관문이 들이지 않고(다른 소속이 없으면 no-access), 초대받은 프로젝트에서도 빠지며, 그 사람의 DM 은 남되 다른 구성원은 보지 못한다", async () =>
     {
         const env = fresh();
         const owner = await founded(env);
@@ -221,9 +220,9 @@ describe("구성원 제거하기와 역할", () =>
         const cookies = cookieOf(joined.kind === "joined" ? joined.cookies : []);
         const admitted = await gate(jarOf(cookies), env, LATER, LOCAL);
         const peerId = admitted.kind === "admitted" && admitted.principal.kind === "person" ? admitted.principal.userId : "";
-        const team = await createTeam("마케팅", owner, LATER);
+        const project = await projectInLedger("마케팅", owner, { now: LATER });
 
-        await addTeamMember(team?.id ?? "", { type: "user", userId: peerId }, owner, LATER);
+        await env.store.inviteToProject(owner.tenantId, project.id, { type: "user", userId: peerId }, LATER.toISOString());
         await env.store.ensureMember(owner.tenantId, { userId: STRANGER.userId, role: "member", name: STRANGER.name });
 
         const header = { kind: "header", version: 1, prompt: "내 DM", model: "m", recordedAt: LATER.toISOString(), sdkVersion: "0" } as const;
@@ -231,7 +230,7 @@ describe("구성원 제거하기와 역할", () =>
 
         expect(await changeMember(owner, peerId, { kind: "remove" }, LATER)).toEqual({ kind: "changed" });
         expect(await gate(jarOf(cookies), env, LATER, LOCAL)).toEqual({ kind: "no-access" });
-        expect((await getTeam(team?.id ?? "", owner))?.members.map((member) => (member.type === "user" ? member.userId : member.instanceId))).toEqual([OWNER.userId]);
+        expect((await env.store.getProject(owner.tenantId, project.id))?.invitees.map((invitee) => (invitee.type === "user" ? invitee.userId : invitee.instanceId))).toEqual([OWNER.userId]);
         expect(await env.store.getSession(owner.tenantId, dm.id)).toBeDefined();
         expect((await listSessions(as(env, owner.tenantId, STRANGER, "member"))).map((row) => row.id)).not.toContain(dm.id);
         expect((await membersPage(owner, LATER)).members.map((row) => row.userId)).not.toContain(peerId);

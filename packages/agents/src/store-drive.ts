@@ -7,7 +7,7 @@ import type { FileShare, ShareAccess, SharedEntry } from "./drive-share";
  */
 export interface DriveStore
 {
-    /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 팀 · 프로젝트 · 고용한 에이전트 · 사람이면 `undefined` 다 */
+    /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 프로젝트 · 고용한 에이전트 · 사람이면 `undefined` 다 */
     ensureSpace(tenantId: string, space: { readonly id: string; readonly scope: SpaceScope; readonly createdAt: string }): Promise<DriveSpace | undefined>;
     getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
     /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */

@@ -5,7 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ensureTenant, localConfig } from "../config";
 import { writeDriveFile } from "../drive";
 import { shareDriveFile } from "../drive-shares";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger, projectInLedger, projectMadeBy } from "../testing/fixtures";
 import { DRIVE_TOOLS, WIDER_SPACE } from "./drive";
 import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
@@ -14,8 +13,9 @@ import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
  * 에이전트의 드라이브 도구와 공유받은 파일. `drive.list` 는 공간의 파일 뒤에 공유받은 파일을 그 표시와 함께 보이고, `drive.read` · `drive.write` 는
  * 그 파일을 주인 공간의 번호로 읽고 고친다. 꺼내는 범위와 쓰는 범위는 그 세션의 청중을 따른다(12b).
  *
- * 디자인팀(비공개)은 서준과 그림, 기획팀(비공개)은 민지와 기획봇이다. 비공개 프로젝트 「캠페인」을 두 팀이 함께 하고, 공개 프로젝트 「마당」에는
- * 기획봇이 초대받았다. 하린은 어느 팀에도 들지 않았다. 서준이 디자인팀 공간의 시안 D 를 캠페인에 고치기로 공유하고, 쓰기를 잴 때 마당에도 공유한다.
+ * 비공개 프로젝트 「디자인」은 서준이 만들었고 코디네이터는 그림이다. 비공개 프로젝트 「캠페인」은 민지가 만들었고 코디네이터는 기획봇이며 서준도 초대받았다.
+ * 공개 프로젝트 「마당」에는 기획봇이 초대받았다. 하린은 어느 프로젝트에도 들지 않았다. 서준이 디자인 공간의 시안 D 를 캠페인에 고치기로 공유하고,
+ * 쓰기를 잴 때 마당에도 공유한다. 팀은 2026-11-20 에 걷어 공유하는 쪽의 공간도 프로젝트 공간이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
@@ -66,18 +66,21 @@ beforeAll(async () =>
     }
 
     ids.planner = await hireInLedger(config, "기획봇");
-    ids.design = (await createTeam("디자인", config, new Date(), { visibility: "private" }))?.id ?? "";
 
-    const planning = (await createTeam("기획", config, new Date(), { visibility: "private" }))?.id ?? "";
+    // ⚠ 마당을 먼저 연다. `openProject` 는 하모니를 맞추며 옛 프로젝트의 코디네이터를 하모니로 옮긴다(`ensureHarmony`)
+    const square = await projectInLedger("마당", config);
+    const at = "2026-11-06T00:00:00.000Z";
 
-    await addTeamMember(ids.design, { type: "user", userId: people.seojun }, config);
-    await addTeamMember(planning, { type: "user", userId: people.minji }, config);
-    await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
-    await setTeamLead(planning, ids.planner, config);
+    ids.design = await projectMadeBy(people.seojun, { name: "디자인", coordinator: await hireInLedger(config, "그림"), visibility: "private" }, config);
+    await config.store.inviteToProject(config.tenantId, ids.design, { type: "user", userId: people.seojun }, at);
 
     // ⚠ 민지가 캠페인을 만든다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나다(2026-11-18)
-    const campaign = await projectMadeBy(people.minji, { name: "캠페인", teamIds: [planning, ids.design], coordinator: ids.planner, visibility: "private" }, config);
-    const square = await projectInLedger("마당", config);
+    const campaign = await projectMadeBy(people.minji, { name: "캠페인", coordinator: ids.planner, visibility: "private" }, config);
+
+    for (const userId of [people.minji, people.seojun])
+    {
+        await config.store.inviteToProject(config.tenantId, campaign, { type: "user", userId }, at);
+    }
 
     ids.campaign = campaign;
     ids.square = square.id;
@@ -85,8 +88,8 @@ beforeAll(async () =>
 
     const seojun = { type: "user_actor", userId: people.seojun } as const;
 
-    await writeDriveFile({ kind: "team", teamId: ids.design }, { path: DRAFT, content: "첫 시안", baseVersion: 0 }, seojun, config);
-    await shareDriveFile({ kind: "team", teamId: ids.design }, DRAFT, { kind: "project", projectId: ids.campaign }, "edit", seojun, config);
+    await writeDriveFile({ kind: "project", projectId: ids.design }, { path: DRAFT, content: "첫 시안", baseVersion: 0 }, seojun, config);
+    await shareDriveFile({ kind: "project", projectId: ids.design }, DRAFT, { kind: "project", projectId: ids.campaign }, "edit", seojun, config);
 });
 
 describe("드라이브 도구와 공유받은 파일", () =>
@@ -96,34 +99,34 @@ describe("드라이브 도구와 공유받은 파일", () =>
         const inCampaign = await session({ projectId: ids.campaign });
         const listed = data(await call("drive.list", { space: `project:${ids.campaign}` }, inCampaign));
 
-        expect(listed["files"]).toEqual([expect.objectContaining({ path: DRAFT, version: 1, shared: { space: `team:${ids.design}`, name: "디자인", access: "edit" } })]);
-        expect(data(await call("drive.read", { space: `team:${ids.design}`, path: DRAFT }, inCampaign))).toMatchObject({ content: "첫 시안", version: 1 });
-        expect((await call("drive.list", { space: `team:${ids.design}` }, inCampaign)).ok).toBe(false);
+        expect(listed["files"]).toEqual([expect.objectContaining({ path: DRAFT, version: 1, shared: { space: `project:${ids.design}`, name: "디자인", access: "edit" } })]);
+        expect(data(await call("drive.read", { space: `project:${ids.design}`, path: DRAFT }, inCampaign))).toMatchObject({ content: "첫 시안", version: 1 });
+        expect((await call("drive.list", { space: `project:${ids.design}` }, inCampaign)).ok).toBe(false);
     });
 
     it("세션을 보는 사람이 공유받은 공간을 볼 수 없으면 그 파일도 꺼내지 않는다", async () =>
     {
         const dm = await session({ openedBy: people.harin });
 
-        expect(await call("drive.read", { space: `team:${ids.design}`, path: DRAFT }, dm)).toMatchObject({ ok: false });
+        expect(await call("drive.read", { space: `project:${ids.design}`, path: DRAFT }, dm)).toMatchObject({ ok: false });
     });
 
-    it("고치기로 공유받은 파일도 그 파일을 보는 공간 모두가 지금 세션보다 넓지 않을 때만 고친다. 비공개 프로젝트의 세션은 비공개 팀의 파일을 고치지 못하고, 공개 프로젝트의 세션은 고친다", async () =>
+    it("고치기로 공유받은 파일도 그 파일을 보는 공간 모두가 지금 세션보다 넓지 않을 때만 고친다. 비공개 프로젝트의 세션은 다른 비공개 프로젝트의 파일을 고치지 못하고, 공개 프로젝트의 세션은 고친다", async () =>
     {
         const inCampaign = await session({ projectId: ids.campaign });
         const inSquare = await session({ projectId: ids.square });
 
-        await shareDriveFile({ kind: "team", teamId: ids.design }, DRAFT, { kind: "project", projectId: ids.square }, "edit", { type: "user_actor", userId: people.seojun }, config);
+        await shareDriveFile({ kind: "project", projectId: ids.design }, DRAFT, { kind: "project", projectId: ids.square }, "edit", { type: "user_actor", userId: people.seojun }, config);
 
-        expect(await call("drive.write", { space: `team:${ids.design}`, path: DRAFT, content: "캠페인에서 고친 시안", baseVersion: 1 }, inCampaign)).toEqual({ ok: false, message: WIDER_SPACE });
-        expect(data(await call("drive.write", { space: `team:${ids.design}`, path: DRAFT, content: "마당에서 고친 시안", baseVersion: 1 }, inSquare))).toMatchObject({ version: 2, operation: "modified" });
+        expect(await call("drive.write", { space: `project:${ids.design}`, path: DRAFT, content: "캠페인에서 고친 시안", baseVersion: 1 }, inCampaign)).toEqual({ ok: false, message: WIDER_SPACE });
+        expect(data(await call("drive.write", { space: `project:${ids.design}`, path: DRAFT, content: "마당에서 고친 시안", baseVersion: 1 }, inSquare))).toMatchObject({ version: 2, operation: "modified" });
     });
 
     it("사람 한 명이 연 세션의 에이전트가 그 사람보다 넓게 보는 공유받은 파일을 고치려 하면 묻지 않고 거절한다", async () =>
     {
-        const design = { kind: "team", teamId: ids.design } as const;
+        const design = { kind: "project", projectId: ids.design } as const;
         const mine = await session({ openedBy: people.minji });
-        const current = await call("drive.read", { space: `team:${ids.design}`, path: DRAFT }, mine);
+        const current = await call("drive.read", { space: `project:${ids.design}`, path: DRAFT }, mine);
         const version = Number(data(current)["version"]);
 
         expect(await writeDriveFile(design, { path: DRAFT, content: "DM 에서 고친 시안", baseVersion: version }, { type: "session_actor", sessionId: mine.sessionId }, config)).toEqual({ kind: "denied", wider: true });

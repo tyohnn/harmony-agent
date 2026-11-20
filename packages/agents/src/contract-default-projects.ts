@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import type { NewDefaultProject, Store } from "./store";
-import type { AgentActor } from "./team";
+import type { AgentActor } from "./roster";
 
 /**
  * DB 계약 가운데 사람마다 하나인 기본 프로젝트(2026-11-20, `default-project.ts`). `storeContract` 가 같은 묶음 안에서 호출한다.

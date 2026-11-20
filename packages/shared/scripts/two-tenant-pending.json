@@ -104,12 +104,5 @@
     "SessionRecordStore.deleteSession",
     "SessionRecordStore.getSession",
     "SessionRecordStore.listSessions",
-    "SessionRecordStore.updateSession",
-    "TeamStore.addTeamMember",
-    "TeamStore.createTeam",
-    "TeamStore.getTeam",
-    "TeamStore.listTeams",
-    "TeamStore.removeTeamMember",
-    "TeamStore.setTeamLead",
-    "TeamStore.setTeamPurpose"
+    "SessionRecordStore.updateSession"
 ]

@@ -121,11 +121,10 @@ describe("파일 DB", () =>
         expect(() => open({ [human]: { id: human, tenantId, name: "캠페인", createdAt: at, pinned: true, messages: [], coordinator: { type: "user", userId: "u" } } })).toThrow(human);
     });
 
-    it("12b 전에 쓴 DB 를 열면 팀과 프로젝트는 공개이고, 범위 없이 적은 기억은 조직 공개로 읽히며 그 범위에 이어 쓴다", async () =>
+    it("12b 전에 쓴 DB 를 열면 프로젝트는 공개이고, 범위 없이 적은 기억은 조직 공개로 읽히며 그 범위에 이어 쓴다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "before-12b-"));
         const tenantId = "00000000-0000-4000-8000-0000000000aa";
-        const teamId = "44444444-4444-4444-8444-444444444444";
         const projectId = "55555555-5555-4555-8555-555555555555";
         const storeId = "66666666-6666-4666-8666-666666666666";
         const at = "2026-11-05T00:00:00.000Z";
@@ -137,7 +136,6 @@ describe("파일 DB", () =>
             agents: {},
             versions: {},
             instances: {},
-            teams: { [teamId]: { id: teamId, tenantId, name: "마케팅", members: [], createdAt: at } },
             projects: { [projectId]: { id: projectId, tenantId, name: "캠페인", createdAt: at, pinned: false, messages: [], coordinator: { type: "instance", instanceId: "77777777-7777-4777-8777-777777777777" } } },
             memoryStores: { [storeId]: { id: storeId, tenantId, name: "카피", createdAt: at } },
             memories: { [storeId]: { "MEMORY.md": { storeId, path: "MEMORY.md", content: "지난 기억", updatedAt: at } } },
@@ -146,7 +144,6 @@ describe("파일 DB", () =>
 
         const store = fileStore(dir);
 
-        expect((await store.getTeam(tenantId, teamId))?.visibility).toBe("public");
         expect((await store.getProject(tenantId, projectId))?.visibility).toBe("public");
         expect(await store.listMemories(tenantId, storeId, "org")).toEqual([{ storeId, scope: "org", path: "MEMORY.md", content: "지난 기억", updatedAt: at }]);
         expect(await store.writeMemory(tenantId, storeId, { id: "v2", path: "MEMORY.md", content: "지난 기억", actor: { type: "session_actor", sessionId: "s" }, now: at, scope: "org" })).toBeUndefined();
@@ -199,21 +196,33 @@ describe("파일 DB", () =>
         expect(read).toEqual({ tenantId, appId: "sample-todo", holder: "person:u1", status: "connected", scope: "cards.read", missingScope: "cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" });
     });
 
-    it("슬러그 전에 쓴 DB 의 팀은 팀 번호로 슬러그를 받고, 다시 열어도 같다", async () =>
+    it("팀을 걷기 전(2026-11-20)에 쓴 DB 를 열면 팀의 표와 팀 공간 · 팀 채널의 줄을 걷고, 프로젝트의 줄은 그대로 읽는다", async () =>
     {
-        const dir = mkdtempSync(join(scratch, "slugs-"));
+        const dir = mkdtempSync(join(scratch, "teams-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ad";
-        const old = { id: "3f9a1c2b-0000-4000-8000-000000000001", tenantId, name: "마케팅", members: [], createdAt: "2026-11-05T00:01:00.000Z" };
+        const teamId = "3f9a1c2b-0000-4000-8000-000000000001";
+        const teamSpace = "3f9a1c2b-0000-4000-8000-000000000002";
+        const projectSpace = "3f9a1c2b-0000-4000-8000-000000000003";
+        const projectId = "3f9a1c2b-0000-4000-8000-000000000004";
+        const at = "2026-11-05T00:01:00.000Z";
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({
-            tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {},
-            teams: { [old.id]: old },
+            tenants: {}, sessions: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {},
+            projects: { [projectId]: { id: projectId, tenantId, name: "캠페인", createdAt: at, createdBy: "u1", pinned: false, messages: [], originTeamId: teamId, coordinator: { type: "instance", instanceId: "77777777-7777-4777-8777-777777777777" } } },
+            teams: { [teamId]: { id: teamId, tenantId, name: "마케팅", members: [], createdAt: at } },
+            projectTeams: { [projectId]: [teamId] },
+            spaces: { [teamSpace]: { id: teamSpace, tenantId, scope: { kind: "team", teamId }, createdAt: at }, [projectSpace]: { id: projectSpace, tenantId, scope: { kind: "project", projectId }, createdAt: at } },
+            channelMessages: [{ id: "m1", tenantId, channel: { kind: "team", teamId }, author: { type: "user", userId: "u1" }, text: "팀의 말", at }, { id: "m2", tenantId, channel: { kind: "project", projectId }, author: { type: "user", userId: "u1" }, text: "프로젝트의 말", at }],
         }));
 
-        const slugs = async (): Promise<ReadonlyArray<string>> => (await fileStore(dir).listTeams(tenantId)).map((team) => team.slug);
+        const store = fileStore(dir);
+        const project = await store.getProject(tenantId, projectId);
 
-        expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
-        expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
+        expect(project).toMatchObject({ id: projectId, name: "캠페인" });
+        expect(project !== undefined && ("originTeamId" in project || "teamIds" in project)).toBe(false);
+        expect(await store.getChannelMessage(tenantId, "m1")).toBeUndefined();
+        expect(await store.getChannelMessage(tenantId, "m2")).toMatchObject({ text: "프로젝트의 말" });
+        expect(await store.getSpace(tenantId, { kind: "project", projectId })).toMatchObject({ id: projectSpace });
     });
 
     it("2026-11-18 전에 쓴 DB 의 에이전트 정의는 MCP 서버 · 스킬 · 도구 권한 칸을 버리고 읽힌다", async () =>

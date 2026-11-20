@@ -9,8 +9,8 @@ import { loggingStore, memoryChangeBus } from "./changes";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
-import { createTeam } from "./teams";
 import { deleteThread, editComment, EMPTY_COMMENTS_VERSION, openThread, replyThread, resolveThread, widgetCommentsVersion, widgetThreads } from "./widget-comments";
+import { projectInLedger } from "./testing/fixtures";
 
 /**
  * 앱 화면에 다는 댓글(2026-11-09, 2a). 스레드는 그 세션을 볼 수 있는 사람이 함께 보고, 세션을 읽는 판정(`loadSession`)을 그대로 지난다.
@@ -95,8 +95,8 @@ describe("앱 화면 댓글", () =>
         await ready();
 
         const dm = await sessionWithWidget(jisu, { openedBy: JISU.userId, header: { dm: true } });
-        const secret = await createTeam("인수 준비", jisu, NOW, { visibility: "private" });
-        const hidden = await sessionWithWidget(jisu, { header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+        const secret = await projectInLedger("인수 준비", jisu, { now: NOW, visibility: "private" });
+        const hidden = await sessionWithWidget(jisu, { header: { channel: { key: `project:${secret?.id ?? ""}` } } });
 
         for (const sessionId of [dm, hidden])
         {
@@ -116,8 +116,8 @@ describe("앱 화면 댓글", () =>
     {
         await ready();
 
-        const open = await createTeam("공개 의논", jisu, NOW, { visibility: "public" });
-        const sessionId = await sessionWithWidget(jisu, { header: { channel: { key: `team:${open?.id ?? ""}` } } });
+        const open = await projectInLedger("공개 의논", jisu, { now: NOW, visibility: "public" });
+        const sessionId = await sessionWithWidget(jisu, { header: { channel: { key: `project:${open?.id ?? ""}` } } });
         const opened = await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "구성원의 의논" }, jisu, later(1));
         const threadId = opened.ok ? opened.value.id : "";
 
@@ -238,8 +238,8 @@ describe("앱 화면 댓글", () =>
         await ready();
 
         const dm = await sessionWithWidget(jisu, { openedBy: JISU.userId, header: { dm: true } });
-        const secret = await createTeam("버전 비밀", jisu, NOW, { visibility: "private" });
-        const hidden = await sessionWithWidget(jisu, { header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+        const secret = await projectInLedger("버전 비밀", jisu, { now: NOW, visibility: "private" });
+        const hidden = await sessionWithWidget(jisu, { header: { channel: { key: `project:${secret?.id ?? ""}` } } });
         const mine = await sessionWithWidget(jisu);
 
         expect(await widgetCommentsVersion(dm, jisu)).toBeTypeOf("string");

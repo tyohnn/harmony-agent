@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal, type Team } from "@os-playground/agents";
+import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal } from "@os-playground/agents";
 
 import { postToChannel } from "./channels";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
@@ -15,8 +15,6 @@ import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject, openProject } from "./projects";
 import { forgetSessions } from "./registry";
-import { addTeamMember, createTeam, memberRemovals, removeTeamMember, setTeamLead } from "./teams";
-import { hireInLedger } from "./testing/fixtures";
 import { runDeployment, setDeploymentStatus } from "./wake";
 
 /**
@@ -77,7 +75,6 @@ const founded = async (env: KernelEnv): Promise<KernelConfig> =>
     return kernelFor(created.kind === "created" ? created.tenant.id : "", { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name } satisfies Principal, env);
 };
 
-const everyoneOf = async (config: KernelConfig): Promise<Team | undefined> => (await config.store.listTeams(config.tenantId)).find((team) => team.everyone === true);
 
 describe("하모니의 고용", () =>
 {
@@ -93,60 +90,33 @@ describe("하모니의 고용", () =>
         expect(agent !== undefined && isHarmony(agent.config)).toBe(true);
     });
 
-    it("조직이 처음 서면 하모니가 「전체」 팀의 팀원이자 팀 코디네이터다 — 사람만 있는 첫 채널에도 답할 이가 있다", async () =>
-    {
-        const config = await founded(fresh());
-        const id = (await harmonyOf(config))?.id ?? "";
-        const everyone = await everyoneOf(config);
-
-        expect(id).not.toBe("");
-        expect(everyone?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
-        expect(everyone?.leadInstanceId).toBe(id);
-    });
-
-    it("foundTenant 를 다시 호출해도 하모니는 「전체」 팀에 한 번만 서고 코디네이터도 그대로다", async () =>
+    it("foundTenant 를 다시 호출해도 하모니는 하나다", async () =>
     {
         const env = fresh();
         const config = await founded(env);
-        const id = (await harmonyOf(config))?.id ?? "";
 
         await foundTenant(env, { id: config.tenantId, name: "새 조직" }, OWNER, NOW);
 
-        const everyone = await everyoneOf(config);
-
         expect((await env.store.listAgents(config.tenantId)).filter((agent) => isHarmony(agent.config))).toHaveLength(1);
         expect((await env.store.listAgentInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
-        expect(everyone?.members.filter((member) => member.type === "instance" && member.instanceId === id)).toHaveLength(1);
-        expect(everyone?.leadInstanceId).toBe(id);
     });
 });
 
 describe("옛 조직의 하모니", () =>
 {
-    it("하모니가 없거나 「전체」 팀에 없는 옛 조직은 서버가 뜰 때 맞춘다 — 그 전에 만든 조직에도 메인 봇이 있다", async () =>
+    it("하모니가 없는 옛 조직은 서버가 뜰 때 맞춘다 — 그 전에 만든 조직에도 메인 봇이 있다", async () =>
     {
         const env = fresh();
         const old = "00000000-0000-4000-8000-0000000002b1";
-        const founded2 = await founded(env);
-        const seated = await everyoneOf(founded2);
-        const harmonyId = (await harmonyOf(founded2))?.id ?? "";
 
         await env.store.ensureTenant({ id: old, name: "옛 조직" }, NOW.toISOString());
         await env.store.ensureMember(old, { userId: OWNER.userId, role: "owner", name: OWNER.name }, NOW.toISOString());
-        await env.store.removeTeamMember(founded2.tenantId, seated?.id ?? "", { type: "instance", instanceId: harmonyId });
 
         await ensureHarmonies(env, NOW);
 
-        for (const tenantId of [old, founded2.tenantId])
-        {
-            const config = kernelFor(tenantId, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
-            const id = (await harmonyOf(config))?.id ?? "";
-            const everyone = await everyoneOf(config);
+        const config = kernelFor(old, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
 
-            expect(id).not.toBe("");
-            expect(everyone?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
-            expect(everyone?.leadInstanceId).toBe(id);
-        }
+        expect((await harmonyOf(config))?.id ?? "").not.toBe("");
     });
 });
 
@@ -205,57 +175,18 @@ describe("조직은 하모니를 고치지 못한다", () =>
     });
 });
 
-describe("「전체」 팀의 하모니", () =>
+describe("기본 프로젝트의 하모니(2026-11-20)", () =>
 {
-    it("「전체」 팀에서 하모니를 빼거나, 코디네이터를 고용한 다른 에이전트로 바꾸거나 비우면 managed 로 거절한다 — 「전체」의 코디네이터는 운영이 정한다", async () =>
-    {
-        const config = await founded(fresh());
-        const id = (await harmonyOf(config))?.id ?? "";
-        const everyone = await everyoneOf(config);
-        const other = await hireInLedger(config, "리서처");
-
-        await config.store.addTeamMember(config.tenantId, everyone?.id ?? "", { type: "instance", instanceId: other }, NOW.toISOString());
-
-        expect(await removeTeamMember(everyone?.id ?? "", { type: "instance", instanceId: id }, config)).toEqual({ kind: "managed" });
-        expect(await setTeamLead(everyone?.id ?? "", other, config)).toBe("managed");
-        expect(await setTeamLead(everyone?.id ?? "", null, config)).toBe("managed");
-        expect(await everyoneOf(config)).toMatchObject({ leadInstanceId: id });
-        expect((await everyoneOf(config))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
-    });
-
-    it("팀원 화면의 「팀에서 제거하기」는 제거하기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 고용한 다른 에이전트는 뺀다", async () =>
-    {
-        const config = await founded(fresh());
-        const id = (await harmonyOf(config))?.id ?? "";
-        const other = await hireInLedger(config, "리서처");
-
-        await config.store.addTeamMember(config.tenantId, (await everyoneOf(config))?.id ?? "", { type: "instance", instanceId: other }, NOW.toISOString());
-
-        const everyone = await everyoneOf(config);
-
-        if (everyone === undefined)
-        {
-            throw new Error("「전체」 팀이 없어요");
-        }
-
-        const removals = await memberRemovals(everyone, config);
-        const removableOf = (match: (member: Team["members"][number]) => boolean): boolean | undefined => removals[everyone.members.findIndex(match)];
-
-        expect(removableOf((member) => member.type === "instance" && member.instanceId === id)).toBe(false);
-        expect(removableOf((member) => member.type === "user")).toBe(false);
-        expect(removableOf((member) => member.type === "instance" && member.instanceId === other)).toBe(true);
-    });
-
-    it("「전체」 채널에 멘션 없이 남긴 말은 하모니의 채널 세션이 받는다", async () =>
+    it("기본 프로젝트에 멘션 없이 남긴 말은 하모니의 채널 세션이 받는다 — 「전체」 팀 채널이 하던 일이다", async () =>
     {
         const config = await founded(sandboxed());
         const id = (await harmonyOf(config))?.id ?? "";
-        const teamId = (await everyoneOf(config))?.id ?? "";
-        const posted = await postToChannel({ kind: "team", teamId }, { text: "이번 주 공지를 정리해 줘" }, config, NOW);
+        const projectId = (await config.store.listProjects(config.tenantId)).find((project) => project.isDefault === true)?.id ?? "";
+        const posted = await postToChannel({ kind: "project", projectId }, { text: "이번 주 공지를 정리해 줘" }, config, NOW);
         const session = await config.store.getSession(config.tenantId, posted.kind === "posted" ? (posted.sessionId ?? "") : "");
 
         expect(posted).toMatchObject({ kind: "posted", route: "coordinator" });
-        expect(session).toMatchObject({ instanceId: id, header: { channel: { key: `team:${teamId}` } } });
+        expect(session).toMatchObject({ instanceId: id, header: { channel: { key: `project:${projectId}` } } });
     });
 });
 
@@ -272,20 +203,14 @@ describe("조직은 하모니를 실행하는 길을 열지 못한다", () =>
 
 describe("하모니는 DM 에서만 일한다", () =>
 {
-    it("하모니는 「전체」 밖의 팀원으로 더하거나 프로젝트에 초대하지 못하고, 프로젝트는 초대 없이 하모니가 코디네이터로 맡는다", async () =>
+    it("하모니는 프로젝트에 초대하지 못하고, 프로젝트는 초대 없이 하모니가 코디네이터로 맡는다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
-        const team = await createTeam("마케팅", config, NOW);
-        const everyone = await everyoneOf(config);
 
-        expect(await addTeamMember(everyone?.id ?? "", { type: "instance", instanceId: id }, config, NOW)).toMatchObject({ id: everyone?.id, leadInstanceId: id });
-
-        expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
-        expect((await config.store.listTeams(config.tenantId)).find((each) => each.id === team?.id)?.members).not.toContainEqual({ type: "instance", instanceId: id });
         expect(await inviteToProject("없는-프로젝트", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
         // ⚠ 프로젝트는 손님으로 초대하지 않아도 하모니가 코디네이터로 맡는다(2026-11-17). 코디네이터를 따로 넘기면 하모니여도 열지 않는다
-        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "" }, config, NOW)).toMatchObject({ kind: "opened", project: { coordinator: { type: "instance", instanceId: id } } });
-        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "", coordinator: { type: "instance", instanceId: id } }, config, NOW)).toEqual({ kind: "coordinator_fixed" });
+        expect(await openProject({ name: "공지" }, config, NOW)).toMatchObject({ kind: "opened", project: { coordinator: { type: "instance", instanceId: id } } });
+        expect(await openProject({ name: "공지", coordinator: { type: "instance", instanceId: id } }, config, NOW)).toEqual({ kind: "coordinator_fixed" });
     });
 });

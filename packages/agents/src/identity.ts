@@ -1,4 +1,4 @@
-import type { Member } from "./team";
+import type { Member } from "./roster";
 
 /**
  * 호출하는 쪽과 관문(12단계). 커널의 연산은 모두 「어느 조직에서, 누가」 호출하는지를 받는다. 조직은 커널 설정의 `tenantId` 가 들고, 누구인지는

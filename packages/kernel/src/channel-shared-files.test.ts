@@ -10,15 +10,15 @@ import { writeDriveFile } from "./drive";
 import { shareDriveFile } from "./drive-shares";
 import { PROJECT_TOOLS } from "./system-tools/channel";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger, projectInLedger, projectMadeBy } from "./testing/fixtures";
 
 /**
  * 드라이브의 공유받은 파일이 채널의 검색(`project.search`)과 브리핑에 서는지(2026-11-06, 사람의 결정). 판정은 지금의 공유 판정 그대로라, 그 대화의
  * 청중이 읽을 수 있는 파일만 서고 볼 수 없는 것은 없는 것처럼 빠진다. 실물 모델은 호출하지 않는다.
  *
- * 디자인팀(비공개)은 서준, 기획팀(비공개)은 민지와 기획봇이다. 비공개 프로젝트 「캠페인」을 두 팀이 함께 하고, 공개 프로젝트 「마당」에는 기획봇이
- * 초대받았다. 서준이 디자인팀 공간의 시안 D 를 캠페인에 고치기로 공유한다. 캠페인 공간에는 기획봇이 쓴 시안 메모도 있다.
+ * 비공개 프로젝트 「디자인」은 서준이 만들었다. 비공개 프로젝트 「캠페인」은 민지가 만들었고 기획봇이 코디네이터이며 서준도 초대받았다. 공개 프로젝트
+ * 「마당」에는 기획봇이 초대받았다. 서준이 디자인 공간의 시안 D 를 캠페인에 고치기로 공유한다. 캠페인 공간에는 민지가 쓴 시안 메모도 있다.
+ * 팀은 2026-11-20 에 걷어 공유하는 쪽의 공간도 프로젝트 공간이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
@@ -69,28 +69,29 @@ beforeAll(async () =>
     }
 
     ids.planner = await hireInLedger(config, "기획봇");
-    ids.design = (await createTeam("디자인", config, new Date(), { visibility: "private" }))?.id ?? "";
 
-    const planning = (await createTeam("기획", config, new Date(), { visibility: "private" }))?.id ?? "";
-
-    await addTeamMember(ids.design, { type: "user", userId: people.seojun }, config);
-    await addTeamMember(planning, { type: "user", userId: people.minji }, config);
-    await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
-    await setTeamLead(planning, ids.planner, config);
-
-    // ⚠ 민지가 캠페인을 만든다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나다(2026-11-18)
-    const campaign = await projectMadeBy(people.minji, { name: "캠페인", teamIds: [planning, ids.design], coordinator: ids.planner, visibility: "private" }, config);
+    // ⚠ 마당을 먼저 연다. `openProject` 는 하모니를 맞추며 옛 프로젝트의 코디네이터를 하모니로 옮긴다(`ensureHarmony`)
     const square = await projectInLedger("마당", config);
 
+    ids.design = await projectMadeBy(people.seojun, { name: "디자인", coordinator: ids.planner, visibility: "private" }, config);
+    await config.store.inviteToProject(config.tenantId, ids.design, { type: "user", userId: people.seojun }, "2026-11-06T00:00:00.000Z");
+
+    // ⚠ 민지가 캠페인을 만든다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나다(2026-11-18)
+    const campaign = await projectMadeBy(people.minji, { name: "캠페인", coordinator: ids.planner, visibility: "private" }, config);
+
+    for (const userId of [people.minji, people.seojun])
+    {
+        await config.store.inviteToProject(config.tenantId, campaign, { type: "user", userId }, "2026-11-06T00:00:00.000Z");
+    }
     ids.campaign = campaign;
     ids.square = square.id;
     await config.store.inviteToProject(config.tenantId, ids.square, { type: "instance", instanceId: ids.planner }, "2026-11-06T00:00:00.000Z");
 
     const seojun = { type: "user_actor", userId: people.seojun } as const;
-    const design: SpaceScope = { kind: "team", teamId: ids.design };
+    const design: SpaceScope = { kind: "project", projectId: ids.design };
 
     await writeDriveFile(design, { path: DRAFT, content: "첫 시안", baseVersion: 0 }, seojun, config);
-    await writeDriveFile(design, { path: "시안/비밀.md", content: "디자인팀만", baseVersion: 0 }, seojun, config);
+    await writeDriveFile(design, { path: "시안/비밀.md", content: "디자인에서만", baseVersion: 0 }, seojun, config);
     await shareDriveFile(design, DRAFT, { kind: "project", projectId: ids.campaign }, "edit", seojun, config);
     await writeDriveFile({ kind: "project", projectId: ids.campaign }, { path: MEMO, content: "메모", baseVersion: 0 }, { type: "user_actor", userId: people.minji }, config);
 });
@@ -103,7 +104,7 @@ describe("채널 검색과 공유받은 파일", () =>
         const files = hits.filter((hit) => hit["match"] === "file");
 
         expect(files).toHaveLength(2);
-        expect(files).toContainEqual(expect.objectContaining({ channel: `project:${ids.campaign}`, space: `team:${ids.design}`, path: DRAFT, shared: { space: `team:${ids.design}`, name: "디자인", access: "edit" } }));
+        expect(files).toContainEqual(expect.objectContaining({ channel: `project:${ids.campaign}`, space: `project:${ids.design}`, path: DRAFT, shared: { space: `project:${ids.design}`, name: "디자인", access: "edit" } }));
         expect(files).toContainEqual(expect.objectContaining({ channel: `project:${ids.campaign}`, space: `project:${ids.campaign}`, path: MEMO }));
         expect(files.find((hit) => hit["path"] === MEMO)).not.toHaveProperty("shared");
         expect(hits.some((hit) => hit["path"] === "시안/비밀.md")).toBe(false);
@@ -125,7 +126,7 @@ describe("브리핑과 공유받은 파일", () =>
         const text = await briefed(await threadIn(ids.campaign));
 
         expect(text).toContain("## 이 채널 공간에 공유받은 파일");
-        expect(text).toContain(`- ${DRAFT} · 주인 디자인(space=team:${ids.design}) · 고치기`);
+        expect(text).toContain(`- ${DRAFT} · 주인 디자인(space=project:${ids.design}) · 고치기`);
         expect(text).not.toContain(MEMO);
     });
 

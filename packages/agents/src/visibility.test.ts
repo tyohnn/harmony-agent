@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { Principal } from "./identity";
-import type { Actor, Roster, Team } from "./team";
-import { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, inAudience, isChannelMember } from "./visibility";
+import type { Actor, ChannelVisibility, Roster } from "./roster";
+import { audienceOf, canApprove, canCallAgents, canSeeChannel, canSeeSession, inAudience, isChannelMember } from "./visibility";
 
 /**
  * 조직 안에서 보기(12 · 12b). 채널은 공개와 비공개이고, DM 은 연 사람 것이며, 채널의 스레드는 채널 것이다.
  *
- * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 마케팅 팀(공개)에는 민지와 고용한 에이전트 카피가, 기밀 팀(비공개)에는 민지만 있다. 캠페인 프로젝트
- * (공개)는 서준이 만들었고 마케팅 팀이 참여하며 카피가 코디네이터다. 인수 프로젝트(비공개)는 주환이 만들었고 고용한 에이전트 법무봇만 있는 법무 팀이 참여하며
- * 사람은 서준만 초대했다.
+ * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 마케팅(공개)과 기밀(비공개)은 민지가 만든 프로젝트이고 마케팅에는 고용한 에이전트 카피를 더했다.
+ * 캠페인 프로젝트(공개)는 서준이 만들었고 민지와 카피가 참여하며 카피가 코디네이터다. 인수 프로젝트(비공개)는 주환이 만들었고 고용한 에이전트 법무봇이
+ * 코디네이터이며 사람은 서준만 초대했다. 팀은 2026-11-20 에 걷었다.
  */
 const at = "2026-11-05T00:00:00.000Z";
 
@@ -21,27 +21,23 @@ const ID = {
 
 const user = (userId: string): Actor => ({ type: "user", userId });
 
-const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visibility"]): Team => ({
+/** 민지가 만들고 하모니가 코디네이터인 프로젝트. 더한 이가 구성원이다 */
+const made = (id: string, members: ReadonlyArray<Actor>, visibility?: ChannelVisibility): Roster["projects"][number] => ({
     id,
-    tenantId: "t",
-    name: id,
-    slug: id,
-    createdAt: at,
-    members: members.map((member) => ({ ...member, joinedAt: at })),
+    createdBy: ID.minji,
+    coordinator: { type: "instance", instanceId: "하모니" },
+    invitees: members.map((member) => ({ ...member, invitedAt: at })),
     ...(visibility === undefined ? {} : { visibility }),
 });
 
 const roster: Roster = {
     members: [{ userId: ID.owner, role: "owner" }, { userId: ID.minji, role: "member" }, { userId: ID.seojun, role: "member" }],
-    instanceIds: ["카피", "법무봇"],
-    teams: [
-        team("marketing", [user(ID.minji), { type: "instance", instanceId: "카피" }]),
-        team("secret", [user(ID.minji)], "private"),
-        team("legal", [{ type: "instance", instanceId: "법무봇" }], "private"),
-    ],
+    instanceIds: ["카피", "법무봇", "하모니"],
     projects: [
-        { id: "campaign", createdBy: ID.seojun, teamIds: ["marketing"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "카피" }, invitees: [] },
-        { id: "merger", createdBy: ID.owner, teamIds: ["legal"], originTeamId: "legal", coordinator: { type: "instance", instanceId: "법무봇" }, invitees: [{ ...user(ID.seojun), invitedAt: at }], visibility: "private" },
+        made("marketing", [user(ID.minji), { type: "instance", instanceId: "카피" }]),
+        made("secret", [user(ID.minji)], "private"),
+        { id: "campaign", createdBy: ID.seojun, coordinator: { type: "instance", instanceId: "카피" }, invitees: [{ ...user(ID.minji), invitedAt: at }] },
+        { id: "merger", createdBy: ID.owner, coordinator: { type: "instance", instanceId: "법무봇" }, invitees: [{ ...user(ID.seojun), invitedAt: at }], visibility: "private" },
     ],
 };
 
@@ -51,8 +47,8 @@ const minji = person(ID.minji);
 const seojun = person(ID.seojun);
 const system: Principal = { kind: "system", via: "schedule" };
 
-const marketing = { kind: "team", teamId: "marketing" } as const;
-const secret = { kind: "team", teamId: "secret" } as const;
+const marketing = { kind: "project", projectId: "marketing" } as const;
+const secret = { kind: "project", projectId: "secret" } as const;
 const campaign = { kind: "project", projectId: "campaign" } as const;
 const merger = { kind: "project", projectId: "merger" } as const;
 
@@ -81,7 +77,7 @@ describe("채널을 보기(12b)", () =>
     it("명부에 없는 채널은 시스템도 보지 못하고, 명부에 있는 채널은 공개 여부와 상관없이 시스템이 본다", () =>
     {
         expect(canSeeChannel(system, secret, roster)).toBe(true);
-        expect(canSeeChannel(system, { kind: "team", teamId: "ghost" }, roster)).toBe(false);
+        expect(canSeeChannel(system, { kind: "project", projectId: "ghost" }, roster)).toBe(false);
         expect(canSeeChannel(owner, { kind: "project", projectId: "ghost" }, roster)).toBe(false);
     });
 
@@ -90,24 +86,25 @@ describe("채널을 보기(12b)", () =>
         expect(canSeeChannel(person("00000000-0000-4000-8000-000000000199"), marketing, roster)).toBe(false);
     });
 
-    it("채널의 구성원은 팀 채널이면 팀원, 프로젝트 채널이면 참여한 팀의 팀원 · 초대받은 이 · 코디네이터다", () =>
+    it("채널의 구성원은 프로젝트에 더한 이와 코디네이터다", () =>
     {
         expect(isChannelMember(roster, campaign, user(ID.minji))).toBe(true);
         expect(isChannelMember(roster, campaign, user(ID.seojun))).toBe(false);
         expect(isChannelMember(roster, merger, user(ID.seojun))).toBe(true);
+        expect(isChannelMember(roster, merger, { type: "instance", instanceId: "법무봇" })).toBe(true);
     });
 });
 
-describe("에이전트를 멘션하기와 들어오기(12b)", () =>
+describe("에이전트를 멘션하기(12b)", () =>
 {
-    it("에이전트를 멘션하려면 그 채널의 구성원이어야 한다. 공개 채널을 보는 것만으로는 호출하지 못하고, 소유자도 같다", () =>
+    it("에이전트를 멘션하려면 그 프로젝트를 만든 사람이어야 한다. 공개 채널을 보는 것만으로는 호출하지 못하고, 소유자도 같다", () =>
     {
         expect(canCallAgents(minji, marketing, roster)).toBe(true);
         expect(canCallAgents(seojun, marketing, roster)).toBe(false);
         expect(canCallAgents(owner, secret, roster)).toBe(false);
     });
 
-    it("프로젝트 채널에서 에이전트를 부르는 사람은 만든 사람 하나다. 참여한 팀의 팀원과 초대받은 사람은 보기만 한다", () =>
+    it("프로젝트 채널에서 에이전트를 부르는 사람은 만든 사람 하나다. 초대받은 사람은 보기만 한다", () =>
     {
         const campaign = { kind: "project", projectId: "campaign" } as const;
         const merger = { kind: "project", projectId: "merger" } as const;
@@ -119,21 +116,6 @@ describe("에이전트를 멘션하기와 들어오기(12b)", () =>
         expect(canCallAgents(owner, campaign, roster)).toBe(false);
     });
 
-    it("공개 팀 채널에서 구성원이 아닌 사람은 한 번에 들어올 수 있고, 이미 구성원이거나 비공개 채널이면 들어오는 길이 없다", () =>
-    {
-        expect(canJoinChannel(seojun, marketing, roster)).toBe(true);
-        expect(canJoinChannel(minji, marketing, roster)).toBe(false);
-        expect(canJoinChannel(seojun, secret, roster)).toBe(false);
-        expect(canJoinChannel(owner, secret, roster)).toBe(false);
-        expect(canJoinChannel(system, marketing, roster)).toBe(false);
-    });
-
-    it("프로젝트 채널은 공개여도 들어오는 길이 없다 — 프로젝트는 만든 사람 하나의 것이고 다른 조직원은 들어오지 않고 보기만 한다(2026-11-19)", () =>
-    {
-        expect(canSeeChannel(owner, campaign, roster)).toBe(true);
-        expect(canJoinChannel(owner, campaign, roster)).toBe(false);
-        expect(canJoinChannel(minji, campaign, roster)).toBe(false);
-    });
 });
 
 describe("세션을 보기(12b)", () =>

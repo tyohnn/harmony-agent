@@ -9,10 +9,9 @@ import { channelFeed, postToChannel } from "../channels";
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { readDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
-import { openProject } from "../projects";
+import { inviteToProject, openProject } from "../projects";
 import { flushSession } from "../registry";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { sessionInLedger } from "../testing/fixtures";
+import { ledProjectInLedger, sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 import { PROJECT_TOOLS, notCoordinator, roleWith } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
@@ -21,14 +20,14 @@ import { threadOpen } from "./thread-open";
 /**
  * 채널의 시스템 도구 넷. 읽기 · 찾기는 구성원인 채널만, 스레드 열기 · 요약 고치기는 그 채널의 코디네이터만 받는다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 영업팀: 영업팀장. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 그 프로젝트의 코디네이터다.
+ * 마케팅 프로젝트: 팀장(코디네이터) · 카피 · 조사. 영업 프로젝트: 영업팀장(코디네이터). 가을 캠페인은 하모니가 코디네이터이고 팀장 · 카피 · 조사를 더했다.
  * 바깥 고용한 에이전트는 어느 채널에도 들지 않는다.
  */
 let temp: TempRoot;
 let config: KernelConfig;
 const cast = { lead: "", copy: "", research: "", sales: "", outsider: "" };
-const ids = { team: "", salesTeam: "", project: "" };
-const channels = { team: "", sales: "", project: "" };
+const ids = { marketing: "", sales: "", project: "" };
+const channels = { marketing: "", sales: "", project: "" };
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
 
@@ -76,31 +75,26 @@ beforeAll(async () =>
     temp = tempRoot("kernel-channel-tools-");
     config = temp.config;
 
-    const team = await createTeam("마케팅", config);
-    const sales = await createTeam("영업", config);
-
-    ids.team = team?.id ?? "";
-    ids.salesTeam = sales?.id ?? "";
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
     cast.research = await deploy("조사");
     cast.sales = await deploy("영업팀장");
     cast.outsider = await deploy("바깥");
 
-    for (const member of [cast.lead, cast.copy, cast.research])
-    {
-        await addTeamMember(ids.team, { type: "instance", instanceId: member }, config);
-    }
-
-    await addTeamMember(ids.salesTeam, { type: "instance", instanceId: cast.sales }, config);
-    await setTeamLead(ids.team, cast.lead, config);
-    await setTeamLead(ids.salesTeam, cast.sales, config);
-
-    const opened = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: ids.team }, config);
+    // ⚠ 가을 캠페인을 먼저 연다. `openProject` 는 하모니를 맞추며 옛 프로젝트의 코디네이터를 하모니로 옮긴다(`ensureHarmony`)
+    const opened = await openProject({ name: "가을 캠페인" }, config);
 
     ids.project = opened.kind === "opened" ? opened.project.id : "";
-    channels.team = `team:${ids.team}`;
-    channels.sales = `team:${ids.salesTeam}`;
+
+    for (const member of [cast.lead, cast.copy, cast.research])
+    {
+        await inviteToProject(ids.project, { type: "instance", instanceId: member }, config);
+    }
+
+    ids.marketing = await ledProjectInLedger(config, "마케팅", { coordinator: cast.lead, invitees: [cast.copy, cast.research] });
+    ids.sales = await ledProjectInLedger(config, "영업", { coordinator: cast.sales });
+    channels.marketing = `project:${ids.marketing}`;
+    channels.sales = `project:${ids.sales}`;
     channels.project = `project:${ids.project}`;
 });
 
@@ -108,13 +102,11 @@ afterAll(() => temp.cleanup());
 
 describe("거절 글의 역할 이름", () =>
 {
-    it("팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터로 호출하고 받침에 맞는 조사를 붙인다", () =>
+    it("프로젝트 채널은 코디네이터로 호출하고 받침에 맞는 조사를 붙인다", () =>
     {
-        const team = { kind: "team", teamId: "t" } as const;
         const project = { kind: "project", projectId: "p" } as const;
 
-        expect([roleWith(team, "이"), roleWith(team, "은"), roleWith(project, "이"), roleWith(project, "은")]).toEqual(["팀 코디네이터가", "팀 코디네이터는", "코디네이터가", "코디네이터는"]);
-        expect(notCoordinator(team)).toBe("이 채널의 팀 코디네이터만 쓸 수 있는 도구예요.");
+        expect([roleWith(project, "이"), roleWith(project, "은")]).toEqual(["코디네이터가", "코디네이터는"]);
         expect(notCoordinator(project)).toBe("이 채널의 코디네이터만 쓸 수 있는 도구예요.");
     });
 });
@@ -123,14 +115,17 @@ describe("채널 읽기", () =>
 {
     it("채널 없이 읽으면 그 고용한 에이전트가 구성원인 채널과 그 채널에서의 역할을 받고, 어느 채널에도 들지 않은 고용한 에이전트는 빈 목록이다", async () =>
     {
-        expect(data(await call("project.read", {}, await as(cast.copy)))).toEqual({
-            channels: [
-                { channel: channels.team, name: "마케팅", kind: "team", coordinator: "팀장", role: "member" },
-                { channel: channels.project, name: "가을 캠페인", kind: "project", coordinator: "하모니", role: "member" },
-            ],
-        });
-        // ⚠ 프로젝트의 코디네이터는 하모니다(2026-11-17). 팀장은 팀 채널의 코디네이터이고 그 팀으로 연 프로젝트에서는 구성원이다
-        expect(data(await call("project.read", {}, await as(cast.lead)))).toMatchObject({ channels: [{ role: "coordinator" }, { role: "member" }] });
+        const copy = data(await call("project.read", {}, await as(cast.copy))).channels;
+        const lead = data(await call("project.read", {}, await as(cast.lead))).channels;
+
+        // ⚠ 프로젝트의 목록은 연 때의 차례라, 같은 때에 선 두 프로젝트의 차례는 견주지 않는다
+        expect(copy).toHaveLength(2);
+        expect(copy).toEqual(expect.arrayContaining([
+            { channel: channels.marketing, name: "마케팅", kind: "project", coordinator: "팀장", role: "member" },
+            { channel: channels.project, name: "가을 캠페인", kind: "project", coordinator: "하모니", role: "member" },
+        ]));
+        // ⚠ 팀장은 마케팅의 코디네이터이고, 하모니가 맡은 가을 캠페인에서는 구성원이다
+        expect(lead).toEqual(expect.arrayContaining([expect.objectContaining({ channel: channels.marketing, role: "coordinator" }), expect.objectContaining({ channel: channels.project, role: "member" })]));
         expect(data(await call("project.read", {}, await as(cast.outsider)))).toEqual({ channels: [] });
     });
 
@@ -178,8 +173,8 @@ describe("채널 읽기", () =>
         const feed = await channelFeed({ kind: "project", projectId: ids.project }, config);
 
         expect(await call("project.read", { channel: channels.sales }, await as(cast.copy))).toEqual(missing);
-        expect(await call("project.read", { channel: channels.team }, await as(cast.outsider))).toEqual(missing);
-        expect(await call("project.read", { channel: channels.team, thread: feed?.posts[0]?.id }, await as(cast.copy))).toEqual(missing);
+        expect(await call("project.read", { channel: channels.marketing }, await as(cast.outsider))).toEqual(missing);
+        expect(await call("project.read", { channel: channels.marketing, thread: feed?.posts[0]?.id }, await as(cast.copy))).toEqual(missing);
         expect(await call("project.search", { query: "말", channel: channels.sales }, await as(cast.copy))).toEqual(missing);
     });
 
@@ -193,13 +188,13 @@ describe("채널 찾기", () =>
 {
     it("구성원인 채널에서 본문의 글과 스레드 제목을 대소문자 없이 찾아 최근 것부터 돌려주고, 남의 채널은 찾지 않는다. 코디네이터가 채널 세션에서 받은 말은 스레드 세션이 없어 본문의 글로만 찾는다", async () =>
     {
-        await postToChannel({ kind: "team", teamId: ids.salesTeam }, { text: "영업도 Autumn 캠페인" }, config);
-        await postToChannel({ kind: "team", teamId: ids.team }, { text: "AUTUMN 카피 회의" }, config);
+        await postToChannel({ kind: "project", projectId: ids.sales }, { text: "영업도 Autumn 캠페인" }, config);
+        await postToChannel({ kind: "project", projectId: ids.marketing }, { text: "AUTUMN 카피 회의" }, config);
 
         const hits = data(await call("project.search", { query: "autumn" }, await as(cast.copy))).hits;
         const rows = Array.isArray(hits) ? hits.map((hit: Readonly<Record<string, unknown>>) => [hit.match, hit.channel, hit.author, hit.text]) : [];
 
-        expect(rows.sort()).toEqual([["message", channels.team, "김지수", "AUTUMN 카피 회의"]]);
+        expect(rows.sort()).toEqual([["message", channels.marketing, "김지수", "AUTUMN 카피 회의"]]);
         expect(JSON.stringify(hits)).not.toContain("영업도");
     });
 
@@ -215,24 +210,24 @@ describe("스레드 열기(코디네이터)", () =>
 {
     it("코디네이터가 호출하면 본문에 코디네이터 이름의 `@구성원 제목` 메시지가 서고, 그 아래 스레드에서 그 구성원의 세션이 위임장을 첫 메시지로 연다", async () =>
     {
-        const opened = await call("thread.open", { channel: channels.team, member: "카피", title: "가을 카피 초안", brief: "가을 캠페인 카피를 세 줄로 써 줘" }, await as(cast.lead));
-        const feed = await channelFeed({ kind: "team", teamId: ids.team }, config);
+        const opened = await call("thread.open", { channel: channels.marketing, member: "카피", title: "가을 카피 초안", brief: "가을 캠페인 카피를 세 줄로 써 줘" }, await as(cast.lead));
+        const feed = await channelFeed({ kind: "project", projectId: ids.marketing }, config);
         const post = feed?.posts.find((each) => each.id === data(opened).messageId);
 
-        expect(opened).toMatchObject({ ok: true, data: { channel: channels.team, member: "카피" } });
+        expect(opened).toMatchObject({ ok: true, data: { channel: channels.marketing, member: "카피" } });
         expect(post).toMatchObject({ text: "@카피 가을 카피 초안", author: { type: "instance", name: "팀장" } });
         expect(post?.threads.map((thread) => [thread.name, thread.sessionId])).toEqual([["카피", data(opened).sessionId]]);
         expect((await config.store.getSession(config.tenantId, String(data(opened).sessionId)))?.header.prompt).toBe("가을 캠페인 카피를 세 줄로 써 줘");
     });
 
-    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀 코디네이터)으로 호출한다", async () =>
+    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다", async () =>
     {
         const brief = { title: "일", brief: "해 줘" };
 
-        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀 코디네이터만 쓸 수 있는 도구예요." });
+        expect(await call("thread.open", { channel: channels.marketing, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 코디네이터만 쓸 수 있는 도구예요." });
         expect(await call("thread.open", { channel: channels.sales, member: "영업팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("찾지 못했어요") });
-        expect(await call("thread.open", { channel: channels.team, member: "디자이너", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("팀장 · 카피 · 조사") });
-        expect(await call("thread.open", { channel: channels.team, member: "팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
+        expect(await call("thread.open", { channel: channels.marketing, member: "디자이너", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("카피 · 조사 · 팀장") });
+        expect(await call("thread.open", { channel: channels.marketing, member: "팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
     });
 });
 

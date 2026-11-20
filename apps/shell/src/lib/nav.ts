@@ -109,7 +109,7 @@ export interface ProjectCard extends Named
     readonly pinned: boolean;
     /** 비공개 프로젝트다(12b). 구성원만 본다 */
     readonly closed: boolean;
-    /** 이름 아래 한 줄. 참여한 팀의 이름이고, 팀이 없으면 공개 범위다 */
+    /** 이름 아래 한 줄. 공개 범위다(참여한 팀은 2026-11-20 에 걷었다) */
     readonly subtitle: string;
     /** 그 프로젝트의 세션 가운데 답을 기다리는 것 · 실행 중인 것(시작하는 중 포함) · 모든 것의 수 */
     readonly waiting: number;

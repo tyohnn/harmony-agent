@@ -19,12 +19,12 @@ import { clipTokens } from "./channel-memory";
 type Note = Extract<SessionEvent, { kind: "channel.noted" }>;
 
 /**
- * 그 채널에서 코디네이터를 멘션하는 이름. 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」을 「코디네이터」로,
- * 「팀장」을 「팀 코디네이터」로 바꿨다). 코드의 식별자(`lead*`)는 그대로다.
+ * 그 채널에서 코디네이터를 멘션하는 이름. 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」을 「코디네이터」로 바꿨고,
+ * 팀 채널의 「팀 코디네이터」는 2026-11-20 에 팀과 함께 걷었다).
  */
-export const channelRole = (kind: ChannelScope["kind"]): string => (kind === "team" ? "팀 코디네이터" : "코디네이터");
+export const channelRole = (_kind: ChannelScope["kind"]): string => "코디네이터";
 
-/** 채널 세션의 제목. 「마케팅 · 팀 코디네이터」다. 채널마다 하나라 날짜를 넣지 않는다 */
+/** 채널 세션의 제목. 「가을 캠페인 · 코디네이터」다. 채널마다 하나라 날짜를 넣지 않는다 */
 export const channelSessionName = (name: string, kind: ChannelScope["kind"]): string => `${name} · ${channelRole(kind)}`;
 
 /** 턴을 연 말에서 출처를 읽는 칸 */

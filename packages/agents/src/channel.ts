@@ -1,28 +1,32 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
-import type { Actor, ProjectStaffing, Team } from "./team";
+import type { Actor, ProjectStaffing } from "./roster";
 
 /**
- * 채널(10b). 팀마다 팀 채널이 하나, 프로젝트마다 프로젝트 채널이 하나 있다. 채널 본문의 메시지 하나가 스레드의 뿌리이고,
+ * 채널(10b). 프로젝트마다 프로젝트 채널이 하나 있다(팀 채널은 2026-11-20 에 팀과 함께 걷었다). 채널 본문의 메시지 하나가 스레드의 뿌리이고,
  * 그 아래에서 답하는 에이전트마다 세션이 하나 선다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
  * ⚠ **에이전트는 채널 본문에 답하지 않는다.** 본문에서 @멘션하면 멘션된 에이전트가 그 메시지 아래 스레드로 답하고,
- *    아무도 호출하지 않으면 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터 에이전트)가 스레드로 받는다.
+ *    아무도 호출하지 않으면 채널의 코디네이터(프로젝트의 코디네이터 에이전트, 늘 하모니)가 스레드로 받는다.
  * ⚠ **세션의 단위는 (스레드, 에이전트) 하나다.** 같은 스레드에서 같은 에이전트를 다시 호출하면 그 세션을 잇고, 다른
  *    에이전트를 멘션하면 그 에이전트의 세션을 새로 연다.
  * ⚠ 받는 이에게 넘기는 글에서는 멘션을 뺀다. 멘션은 누구에게 보낼지를 정하는 표시이고 일의 내용이 아니다.
  * ⚠ **코디네이터에게 가는 말은 스레드 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 본문에 멘션 없이 남긴 말, 본문이나 스레드에서
  *    코디네이터를 멘션한 말, 코디네이터가 마지막으로 받은 스레드에 멘션 없이 남긴 답이 모두 그렇다. 코디네이터의 답은 그 스레드에 선다.
  */
-export const ChannelScope = Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("team"), teamId: Schema.String }),
-    Schema.Struct({ kind: Schema.Literal("project"), projectId: Schema.String }),
-]);
+/**
+ * 채널을 가리키는 값. 지금은 프로젝트 채널 하나뿐이지만 `kind` 를 두어 세션 머리 · 로그 토픽 · 알림에 적힌 옛 값과 모양을 맞춘다.
+ *
+ * ⚠ 걷은 팀 채널(`kind: "team"`)이 적힌 옛 기록은 이 모양으로 읽히지 않아 채널이 없는 것으로 다룬다(`decodeChannel`).
+ */
+export const ChannelScope = Schema.Struct({ kind: Schema.Literal("project"), projectId: Schema.String });
 
 export type ChannelScope = typeof ChannelScope.Type;
 
-export const sameChannel = (left: ChannelScope, right: ChannelScope): boolean =>
-    left.kind === "team" ? right.kind === "team" && right.teamId === left.teamId : right.kind === "project" && right.projectId === left.projectId;
+/** 기록에 적힌 채널을 읽는다. 걷은 팀 채널이나 모르는 모양이면 `undefined` 다 */
+export const decodeChannel = (value: unknown): ChannelScope | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(ChannelScope)(value));
+
+export const sameChannel = (left: ChannelScope, right: ChannelScope): boolean => right.projectId === left.projectId;
 
 /** 채널 본문의 메시지 하나. 스레드의 뿌리다. 스레드의 답은 이 메시지를 가리키는 세션들(`threadId`)이다 */
 export interface ChannelMessage
@@ -67,48 +71,17 @@ export interface Callable
 const instanceIdOf = (actor: Actor): ReadonlyArray<string> => (actor.type === "instance" ? [actor.instanceId] : []);
 
 /**
- * 그 채널의 에이전트 구성원(고용한 에이전트 번호). 팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 · 코디네이터다.
- * 턴은 팀원이 들어온 턴이고, 같은 고용한 에이전트는 한 번만 선다.
+ * 그 채널의 에이전트 구성원(고용한 에이전트 번호). 프로젝트 채널은 더한 에이전트 · 코디네이터다. 더한 턴이고, 같은 고용한 에이전트는 한 번만 선다.
  */
-export const channelAgents = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): ReadonlyArray<string> =>
-{
-    if (channel.kind === "team")
-    {
-        return teams.find((team) => team.id === channel.teamId)?.members.flatMap(instanceIdOf) ?? [];
-    }
+export const channelAgents = (project: ProjectStaffing | undefined): ReadonlyArray<string> =>
+    project === undefined ? [] : [...new Set([...project.invitees.flatMap(instanceIdOf), project.coordinator.instanceId])];
 
-    if (project === undefined)
-    {
-        return [];
-    }
+/** 채널의 코디네이터 에이전트(고용한 에이전트 번호). 그 프로젝트의 코디네이터다 */
+export const coordinatorOf = (project: ProjectStaffing | undefined): string | undefined => project?.coordinator.instanceId;
 
-    const ids = [
-        ...project.teamIds.flatMap((teamId) => teams.find((team) => team.id === teamId)?.members.flatMap(instanceIdOf) ?? []),
-        ...project.invitees.flatMap(instanceIdOf),
-        project.coordinator.instanceId,
-    ];
-
-    return [...new Set(ids)];
-};
-
-/** 채널의 코디네이터 에이전트(고용한 에이전트 번호). 팀 채널은 팀장(없으면 없다), 프로젝트 채널은 그 프로젝트의 코디네이터다 */
-export const coordinatorOf = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): string | undefined =>
-{
-    if (channel.kind === "team")
-    {
-        return teams.find((team) => team.id === channel.teamId)?.leadInstanceId;
-    }
-
-    return project?.coordinator.instanceId;
-};
-
-/** 그 고용한 에이전트가 코디네이터인 채널. 팀장인 팀의 팀 채널과, 코디네이터인 프로젝트의 프로젝트 채널이다 */
-export const coordinatedChannels = (instanceId: string, teams: ReadonlyArray<Team>, projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>): ReadonlyArray<ChannelScope> => [
-    ...teams.filter((team) => team.leadInstanceId === instanceId).map((team): ChannelScope => ({ kind: "team", teamId: team.id })),
-    ...projects
-        .filter((project) => project.coordinator.instanceId === instanceId)
-        .map((project): ChannelScope => ({ kind: "project", projectId: project.id })),
-];
+/** 그 고용한 에이전트가 코디네이터인 채널. 코디네이터인 프로젝트의 프로젝트 채널이다 */
+export const coordinatedChannels = (instanceId: string, projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>): ReadonlyArray<ChannelScope> =>
+    projects.filter((project) => project.coordinator.instanceId === instanceId).map((project): ChannelScope => ({ kind: "project", projectId: project.id }));
 
 /**
  * 글에서 멘션한 구성원. `@이름` 이 여럿이면 먼저 적은 것이고, 같은 자리에서 둘이 맞으면(「리서처」와 「리서처 2」) 이름이 긴 것이다.
@@ -137,15 +110,15 @@ export const withoutMention = (text: string, name: string): string =>
 export type Route<T extends Callable> =
     | { readonly kind: "mentioned"; readonly agent: T; readonly text: string }
     | { readonly kind: "coordinator"; readonly agent: T; readonly text: string }
-    /** 채널에 코디네이터가 없다(팀장이 없는 팀 채널). 메시지만 남고 아무도 받지 않는다 */
+    /** 채널에 코디네이터가 없다(하모니가 없는 옛 조직). 메시지만 남고 아무도 받지 않는다 */
     | { readonly kind: "nobody" };
 
 /**
  * 채널 본문에 남긴 말을 누가 받는가.
  *
  * - 구성원을 멘션하면 그 에이전트가 받는다. 코디네이터보다 앞선다.
- * - 아무도 호출하지 않거나 코디네이터를 멘션하면 코디네이터가 받는다(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터. 사람의 결정).
- * - 코디네이터가 없으면 아무도 받지 않는다. 팀장이 없는 팀 채널이 그렇다. 프로젝트는 늘 코디네이터 에이전트를 둔다.
+ * - 아무도 호출하지 않거나 코디네이터를 멘션하면 프로젝트의 코디네이터가 받는다(사람의 결정).
+ * - 코디네이터가 없으면 아무도 받지 않는다. 프로젝트는 늘 코디네이터 에이전트를 두므로 하모니가 사라진 때뿐이다.
  */
 export const routeOf = <T extends Callable>(
     text: string,

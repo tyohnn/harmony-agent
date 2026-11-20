@@ -1,5 +1,5 @@
 import { normalizeEmail, type MemberRole, type Principal } from "./identity";
-import type { Member } from "./team";
+import type { Member } from "./roster";
 
 /**
  * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 12단계는 시드의 조직과 구성원뿐이었고, 이 파일이 사람이 조직을 세우고 사람을 들이고 내보내는

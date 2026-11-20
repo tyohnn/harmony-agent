@@ -1,5 +1,5 @@
 import type { Project } from "./store-projects";
-import type { ChannelVisibility } from "./team";
+import type { ChannelVisibility } from "./roster";
 
 /**
  * 기본 프로젝트(2026-11-20, `docs/decisions/2026-11-20-팀을-걷고-사람마다-기본-프로젝트를-둔다.md`). 하모니와 이야기하는 자리이고,

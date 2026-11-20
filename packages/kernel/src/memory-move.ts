@@ -46,7 +46,7 @@ const targetOf = (memory: Memory, instanceId: string): { readonly scope: SpaceSc
     }
 
     return {
-        scope: channel.kind === "team" ? { kind: "team", teamId: channel.teamId } : { kind: "project", projectId: channel.projectId },
+        scope: { kind: "project", projectId: channel.projectId },
         path: `${MEMORY_FOLDER}/${instanceId}/${memory.path}`,
     };
 };

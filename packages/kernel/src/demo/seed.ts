@@ -118,7 +118,7 @@ export const seedDemo = async (env: KernelEnv, now: Date = new Date()): Promise<
         return { kind: "failed", step: "agents" };
     }
 
-    const autumn = await openProject({ name: DEMO_PROJECT_NAME, teamIds: [], visibility: "public", purpose: "캠프라인의 가을 시즌 캠페인을 기획하고 카피 · 이미지 · 성과 보고까지 마쳐요." }, owner, now);
+    const autumn = await openProject({ name: DEMO_PROJECT_NAME, visibility: "public", purpose: "캠프라인의 가을 시즌 캠페인을 기획하고 카피 · 이미지 · 성과 보고까지 마쳐요." }, owner, now);
 
     if (autumn.kind !== "opened")
     {
@@ -133,7 +133,7 @@ export const seedDemo = async (env: KernelEnv, now: Date = new Date()): Promise<
         }
     }
 
-    const launch = await openProject({ name: "차박 매트 출시", teamIds: [], visibility: "private", purpose: "12월 신제품 차박 매트의 출시 준비를 공개 전까지 이 안에서만 해요." }, owner, now);
+    const launch = await openProject({ name: "차박 매트 출시", visibility: "private", purpose: "12월 신제품 차박 매트의 출시 준비를 공개 전까지 이 안에서만 해요." }, owner, now);
 
     if (launch.kind !== "opened")
     {

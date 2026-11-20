@@ -1,6 +1,6 @@
 import type { LocalAccount, Membership } from "./identity";
 import type { Invitation, NewInvitation } from "./organization";
-import type { Member } from "./team";
+import type { Member } from "./roster";
 
 export interface Tenant
 {
@@ -38,20 +38,17 @@ export interface OrganizationStore
     /** 토큰의 해시로 초대를 찾는다(12c). 링크를 연 사람은 아직 어느 조직인지 모르므로 조직을 가리지 않는다 */
     findInvitation(tokenHash: string): Promise<Invitation | undefined>;
 
-    /**
-     * 조직을 세운다. 조직의 「전체」 팀이 없으면 함께 세우고 조직의 사람을 모두 넣는다(`team.ts` 의 `EVERYONE_TEAM_NAME`).
-     * `now` 는 그 팀을 세운 때와 팀원이 된 때다. 주지 않으면 메모리 DB 는 `LEDGER_EPOCH` 를, Postgres 는 DB 의 시각을 적는다
-     */
+    /** 조직을 세운다. 이미 있으면 이름을 바꾼다. 「전체」 팀은 세우지 않는다(2026-11-20, 팀을 걷었다). `now` 는 받기만 하고 적지 않는다 */
     ensureTenant(tenant: Tenant, now?: string): Promise<void>;
 
-    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다. 조직에서 뺀 사람이면 다시 구성원이 된다. 그 사람은 조직의 「전체」 팀에 든다(`now` 는 `ensureTenant` 와 같다) */
+    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다. 조직에서 뺀 사람이면 다시 구성원이 된다. 기본 프로젝트는 커널이 세운다(`now` 는 `ensureTenant` 와 같다) */
     ensureMember(tenantId: string, member: Omit<Member, "tenantId">, now?: string): Promise<Member>;
     /** 조직의 사람. 뺀 사람은 없다 */
     listMembers(tenantId: string): Promise<ReadonlyArray<Member>>;
     /** 구성원의 역할을 바꾼다(12c). 구성원이 아니면(뺀 사람 · 다른 조직의 사람) `undefined` 다 */
     setMemberRole(tenantId: string, userId: string, role: Member["role"]): Promise<Member | undefined>;
     /**
-     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
+     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 프로젝트의 초대에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
      * 남는다. 구성원이 아니었으면 `false` 다
      */
     removeMember(tenantId: string, userId: string, now: string): Promise<boolean>;

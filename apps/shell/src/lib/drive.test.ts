@@ -8,17 +8,17 @@ const NAMES = { users: { "user-1": "나" }, instances: { "inst-1": "리서처" }
 
 describe("드라이브 공간의 주소", () =>
 {
-    it("공용 · 팀 · 프로젝트 공간을 한 칸으로 적고 그대로 다시 읽는다", () =>
+    it("공용 · 프로젝트 · 에이전트 공간을 한 칸으로 적고 그대로 다시 읽는다", () =>
     {
-        for (const scope of [{ kind: "org" }, { kind: "team", teamId: "t-1" }, { kind: "project", projectId: "p-1" }] as const)
+        for (const scope of [{ kind: "org" }, { kind: "project", projectId: "p-1" }, { kind: "agent", instanceId: "i-1" }] as const)
         {
             expect(parseSpace(spaceParam(scope))).toEqual(scope);
         }
     });
 
-    it("모양이 다르거나 번호가 빈 칸은 공간으로 읽지 않는다", () =>
+    it("모양이 다르거나 번호가 빈 칸은 공간으로 읽지 않는다. 걷은 팀 공간(2026-11-20)도 읽지 않는다", () =>
     {
-        for (const value of [null, "", "team:", "project", "space:1", "ORG"])
+        for (const value of [null, "", "project:", "project", "space:1", "ORG", "team:t-1"])
         {
             expect(parseSpace(value)).toBeUndefined();
         }
@@ -26,7 +26,7 @@ describe("드라이브 공간의 주소", () =>
 
     it("번호에 쌍점이 있어도 첫 쌍점 뒤를 통째로 번호로 읽는다", () =>
     {
-        expect(parseSpace("team:a:b")).toEqual({ kind: "team", teamId: "a:b" });
+        expect(parseSpace("project:a:b")).toEqual({ kind: "project", projectId: "a:b" });
     });
 });
 

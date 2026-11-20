@@ -1,7 +1,7 @@
 import { sameChannel, type ChannelScope } from "./channel";
 import type { Principal } from "./identity";
 import { canControlProject } from "./project-control";
-import { inOrg, isOrgOwner, isParticipant, isTeamMember, visibilityOf, type Actor, type ChannelVisibility, type Roster } from "./team";
+import { inOrg, isOrgOwner, isParticipant, visibilityOf, type Actor, type ChannelVisibility, type Roster } from "./roster";
 
 /**
  * 조직 안에서 누가 무엇을 보는가(12 · 12b). 채널 · 스레드 · 세션을 볼 수 있는지는 이 파일의 판정만 쓰고, 커널의 목록 · 상세 · 창구가 모두
@@ -18,45 +18,31 @@ import { inOrg, isOrgOwner, isParticipant, isTeamMember, visibilityOf, type Acto
  *    `isOrgOwner` 를 호출하는 두 자리만 고친다.
  * ⚠ 스레드는 채널의 메시지 하나라서 채널을 볼 수 있으면 스레드도 본다.
  */
-export type { ChannelVisibility } from "./team";
+export type { ChannelVisibility } from "./roster";
 
 /** 그 채널이 명부에 있으면 공개 여부를, 없으면 `undefined` 를 돌려준다 */
 export const channelVisibility = (roster: Roster, channel: ChannelScope): ChannelVisibility | undefined =>
 {
-    if (channel.kind === "team")
-    {
-        const team = roster.teams.find((each) => each.id === channel.teamId);
-
-        return team === undefined ? undefined : visibilityOf(team);
-    }
-
     const project = roster.projects.find((each) => each.id === channel.projectId);
 
     return project === undefined ? undefined : visibilityOf(project);
 };
 
-/** 채널의 구성원인가. 팀 채널은 팀원, 프로젝트 채널은 참여한 이(참여한 팀의 팀원 · 초대받은 이 · 코디네이터)다 */
+/** 채널의 구성원인가. 프로젝트 채널은 참여한 이(더한 이 · 코디네이터)다 */
 export const isChannelMember = (roster: Roster, channel: ChannelScope, actor: Actor): boolean =>
 {
-    if (channel.kind === "team")
-    {
-        const team = roster.teams.find((each) => each.id === channel.teamId);
-
-        return team !== undefined && isTeamMember(team, actor);
-    }
-
     const project = roster.projects.find((each) => each.id === channel.projectId);
 
-    return project !== undefined && isParticipant(project, roster.teams, actor);
+    return project !== undefined && isParticipant(project, actor);
 };
 
 /**
- * 판정받는 쪽(사람 · 고용한 에이전트)이 그 채널을 보는가. 드라이브의 팀 · 프로젝트 공간을 읽는 판정도 이것이다.
+ * 판정받는 쪽(사람 · 고용한 에이전트)이 그 채널을 보는가. 드라이브의 프로젝트 공간을 읽는 판정도 이것이다.
  *
  * - 조직 밖의 이와 명부에 없는 채널은 보지 못한다.
  * - 조직의 소유자는 모든 채널을 본다.
  * - 사람은 공개 채널을 모두 보고, 비공개 채널은 구성원일 때만 본다.
- * - 에이전트는 공개 여부와 상관없이 구성원인 채널만 본다. 에이전트가 채널에 드는 길은 팀원이 되거나 초대받는 것이다.
+ * - 에이전트는 공개 여부와 상관없이 구성원인 채널만 본다. 에이전트가 채널에 드는 길은 프로젝트에 더해지는 것이다.
  */
 export const seesChannel = (roster: Roster, actor: Actor, channel: ChannelScope): boolean =>
 {
@@ -82,10 +68,10 @@ export const canSeeChannel = (principal: Principal, channel: ChannelScope, roste
     principal.kind === "system" ? channelVisibility(roster, channel) !== undefined : seesChannel(roster, personActor(principal), channel);
 
 /**
- * 그 채널에서 에이전트를 멘션할 수 있는가(본문에 말 남기기 · 스레드에 답하기 · 댓글). 팀 채널은 그 채널의 구성원이어야 한다(사람의 결정). 호출한 사람이
- * 그 턴의 비용과 승인의 주인이다. 소유자도 구성원이어야 호출한다.
+ * 그 채널에서 에이전트를 멘션할 수 있는가(본문에 말 남기기 · 스레드에 답하기 · 댓글). 호출한 사람이 그 턴의 비용과 승인의 주인이다.
  *
- * ⚠ **프로젝트 채널은 만든 사람만 호출한다**(2026-11-18, `canControlProject`). 초대받은 구성원과 소유자도 보기만 한다.
+ * ⚠ **프로젝트 채널은 만든 사람만 호출한다**(2026-11-18, `canControlProject`). 초대받은 구성원과 소유자도 보기만 한다. 채널에 들어오는 길은 없다
+ *    (2026-11-19, 공개 팀 채널의 「참여하기」는 팀과 함께 걷었다).
  */
 export const canCallAgents = (principal: Principal, channel: ChannelScope, roster: Roster): boolean =>
 {
@@ -94,26 +80,10 @@ export const canCallAgents = (principal: Principal, channel: ChannelScope, roste
         return channelVisibility(roster, channel) !== undefined;
     }
 
-    if (channel.kind === "project")
-    {
-        const project = roster.projects.find((each) => each.id === channel.projectId);
+    const project = roster.projects.find((each) => each.id === channel.projectId);
 
-        return project !== undefined && inOrg(roster, personActor(principal)) && canControlProject(project, principal);
-    }
-
-    return isChannelMember(roster, channel, personActor(principal));
+    return project !== undefined && inOrg(roster, personActor(principal)) && canControlProject(project, principal);
 };
-
-/**
- * 한 번에 들어올 수 있는가. 공개 팀 채널이고, 아직 구성원이 아닌 조직의 사람이다. 비공개 채널은 구성원이 더해 준다.
- * 프로젝트 채널은 들어오는 길이 없다(2026-11-19). 프로젝트는 만든 사람 하나의 것이고 다른 조직원은 공개 프로젝트를 보기만 한다(`canControlProject`).
- */
-export const canJoinChannel = (principal: Principal, channel: ChannelScope, roster: Roster): boolean =>
-    channel.kind === "team"
-    && principal.kind === "person"
-    && inOrg(roster, personActor(principal))
-    && channelVisibility(roster, channel) === "public"
-    && !isChannelMember(roster, channel, personActor(principal));
 
 /** 세션이 선 자리. 커널이 세션의 기록에서 찾아 넘긴다 */
 export interface SessionSeat

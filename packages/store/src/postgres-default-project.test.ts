@@ -8,7 +8,7 @@ import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
  * 기본 프로젝트의 표(2026-11-20, `20261120001000_default_project.sql`). 사람마다 하나는 DB 의 계약(`contract-default-projects.ts`)이 메모리 DB 와 함께 재고,
- * 여기서는 Postgres 만 갖는 것을 잰다: 지우기 · 바꾸기를 막는 트리거와 이미 있는 사람을 채우는 함수. `DATABASE_URL` 이 있을 때만 실행된다.
+ * 여기서는 Postgres 만 갖는 것을 잰다: 지우기 · 바꾸기를 막는 트리거와 이미 있는 사람을 채우는 함수, 그리고 조직을 세울 때 「전체」 팀을 세우지 않는 것(2026-11-20). `DATABASE_URL` 이 있을 때만 실행된다.
  *
  * ⚠ 테스트마다 테넌트를 통째로 비운다. 다른 일에 쓰는 DB 를 가리키지 않는다.
  */
@@ -77,6 +77,26 @@ describe.skipIf(url === undefined)("Postgres 의 기본 프로젝트", () =>
             expect(await store.updateProject(tenantId, made?.id ?? "", { purpose: "하모니와 이야기하는 자리" })).toMatchObject({ purpose: "하모니와 이야기하는 자리", isDefault: true });
             await client.query("delete from os.tenant where id = $1", [tenantId]);
             expect((await client.query("select 1 from os.project where id = $1", [made?.id])).rowCount).toBe(0);
+        }
+        finally
+        {
+            await client.end();
+        }
+    });
+
+    it("조직을 세워도 「전체」 팀은 서지 않는다", async () =>
+    {
+        const { store, client } = await fresh();
+        const { tenantId } = await organization(store, "가");
+
+        await store.ensureMember(tenantId, { userId: crypto.randomUUID(), role: "member", name: "동료" }, at);
+
+        try
+        {
+            const teams = (await client.query<{ n: number }>("select count(*)::integer as n from os.team where tenant_id = $1", [tenantId])).rows[0]?.n;
+            const members = (await client.query<{ n: number }>("select count(*)::integer as n from os.team_member where tenant_id = $1", [tenantId])).rows[0]?.n;
+
+            expect([teams, members]).toEqual([0, 0]);
         }
         finally
         {

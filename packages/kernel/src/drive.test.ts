@@ -1,25 +1,21 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DRIVE_FILE_LIMIT, type Actor, type SpaceScope } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, type SpaceScope } from "@os-playground/agents";
 
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
-import { openProject } from "./projects";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
-import { hireInLedger, sessionInLedger } from "./testing/fixtures";
+import { hireInLedger, ledProjectInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
  * 서버의 드라이브 API(10단계). 에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 쓰기는 모두 이 API 를 지난다.
  * 누가 어느 공간을 읽고 쓰는지는 도메인의 `canRead` · `canWrite` 가 정하고, 이 테스트는 그 판정이 API 의 문에 서는지를 잰다.
  *
- * 마케팅팀: 팀장 에이전트 · 카피 에이전트 · 사람 민지. 가을 캠페인은 마케팅팀이 연 프로젝트다. 조사 에이전트는 팀 밖이다.
+ * 가을 캠페인: 팀장 에이전트(코디네이터) · 카피 에이전트 · 초대한 사람 민지. 조사 에이전트는 프로젝트 밖이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
-const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
-
 const cast = { lead: "", copy: "", research: "", minji: "00000000-0000-4000-8000-0000000000a7" };
-const spaces: { team: SpaceScope; project: SpaceScope } = { team: { kind: "org" }, project: { kind: "org" } };
+const spaces: { project: SpaceScope } = { project: { kind: "org" } };
 const org: SpaceScope = { kind: "org" };
 const owner: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
 
@@ -30,30 +26,20 @@ beforeAll(async () =>
 {
     await ensureTenant(config);
 
-    const team = await createTeam("마케팅", config);
-    const teamId = team?.id ?? "";
-
     cast.lead = await hireInLedger(config, "마케팅 팀장");
     cast.copy = await hireInLedger(config, "카피");
     cast.research = await hireInLedger(config, "조사");
     await config.store.ensureMember(config.tenantId, { userId: cast.minji, role: "member", name: "민지" });
 
-    for (const member of [agent(cast.lead), agent(cast.copy), { type: "user", userId: cast.minji } as const])
-    {
-        await addTeamMember(teamId, member, config);
-    }
+    const projectId = await ledProjectInLedger(config, "가을 캠페인", { coordinator: cast.lead, invitees: [cast.copy] });
 
-    await setTeamLead(teamId, cast.lead, config);
-
-    const opened = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, config);
-
-    spaces.team = { kind: "team", teamId };
-    spaces.project = { kind: "project", projectId: opened.kind === "opened" ? opened.project.id : "" };
+    await config.store.inviteToProject(config.tenantId, projectId, { type: "user", userId: cast.minji }, new Date().toISOString());
+    spaces.project = { kind: "project", projectId };
 });
 
 describe("드라이브 API", () =>
 {
-    it("팀원 에이전트의 세션이 프로젝트 공간에 쓴 파일은 새 버전이 되고, 버전에 그 세션과 고용한 에이전트가 남으며, 팀의 사람과 소유자가 읽는다", async () =>
+    it("구성원 에이전트의 세션이 프로젝트 공간에 쓴 파일은 새 버전이 되고, 버전에 그 세션과 고용한 에이전트가 남으며, 그 프로젝트의 사람과 소유자가 읽는다", async () =>
     {
         const copy = await sessionOf(cast.copy);
         const written = await writeDriveFile(spaces.project, { path: "drafts/카피.md", content: "가을엔 산책" }, copy, config);
@@ -71,17 +57,16 @@ describe("드라이브 API", () =>
         const copy = await sessionOf(cast.copy);
 
         expect(await writeDriveFile(spaces.project, { path: "notes.md", content: "끼어들기" }, research, config)).toBeUndefined();
-        expect(await listSpace(spaces.team, research, config)).toBeUndefined();
+        expect(await listSpace(spaces.project, research, config)).toBeUndefined();
         expect(await readDriveFile(spaces.project, "drafts/카피.md", research, config)).toBeUndefined();
         expect(await writeDriveFile(org, { path: "notice.md", content: "모두 보세요" }, copy, config)).toEqual({ kind: "denied" });
-        expect(await writeDriveFile(spaces.team, { path: "guide.md", content: "톤은 다정하게" }, await sessionOf(cast.lead), config)).toMatchObject({ kind: "written" });
+        expect(await writeDriveFile(spaces.project, { path: "guide.md", content: "톤은 다정하게" }, await sessionOf(cast.lead), config)).toMatchObject({ kind: "written" });
     });
 
-    it("세션은 그 고용한 에이전트가 읽을 수 있는 공간을 이름 · 쓸 수 있는지와 함께 받는다. 팀원 에이전트는 공용 공간을 읽기만 하고 팀 공간과 프로젝트 공간에 쓴다", async () =>
+    it("세션은 그 고용한 에이전트가 읽을 수 있는 공간을 이름 · 쓸 수 있는지와 함께 받는다. 구성원 에이전트는 공용 공간을 읽기만 하고 프로젝트 공간에 쓴다", async () =>
     {
         expect(await listSpaces(await sessionOf(cast.copy), config)).toEqual([
             { scope: org, name: "공용", writable: false },
-            { scope: spaces.team, name: "마케팅", writable: true },
             { scope: spaces.project, name: "가을 캠페인", writable: true },
         ]);
         expect((await listSpaces(await sessionOf(cast.research), config))?.map((space) => space.scope)).toEqual([org]);
@@ -156,11 +141,11 @@ describe("드라이브 API", () =>
         expect(await writeDriveFile(org, { path: "handbook.md", content: "첫 버전" }, owner, config)).toEqual({ kind: "unchanged" });
     });
 
-    it("아직 아무도 쓰지 않은 공간은 빈 목록이고, 없는 팀의 공간은 없는 것으로 답한다", async () =>
+    it("아직 아무도 쓰지 않은 공간은 빈 목록이고, 없는 프로젝트의 공간은 없는 것으로 답한다", async () =>
     {
-        const quiet = await createTeam("조용한 팀", config);
+        const quiet = await ledProjectInLedger(config, "조용한 프로젝트", { coordinator: cast.lead });
 
-        expect(await listSpace({ kind: "team", teamId: quiet?.id ?? "" }, owner, config)).toEqual([]);
-        expect(await listSpace({ kind: "team", teamId: "00000000-0000-4000-8000-00000000dead" }, owner, config)).toBeUndefined();
+        expect(await listSpace({ kind: "project", projectId: quiet }, owner, config)).toEqual([]);
+        expect(await listSpace({ kind: "project", projectId: "00000000-0000-4000-8000-00000000dead" }, owner, config)).toBeUndefined();
     });
 });
