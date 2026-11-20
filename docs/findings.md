@@ -1373,3 +1373,18 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | `/vercel` 을 711 로 좁히고 그 안의 것(`sandbox` 밖)을 `go-rwx` 로 닫으면 `os-agent` 는 `/vercel/.config` · `.npm` 을 이름으로도 읽지 못하고 `seat` 에는 쓴다. 기본 사용자의 npm 은 그대로 된다 | 실물(보안 리뷰 뒤) |
 | root 로 `LC_ALL=C sudo -l -U os-agent` 는 규칙이 없으면 `User os-agent is not allowed to run sudo on …` 를, 명령 하나(`tee`)만 허락하면 그 규칙을, `sudo` 무리에 넣으면 `(ALL : ALL) ALL` 을 찍고 셋 다 0 으로 끝난다. 그래서 종료 코드가 아니라 「not allowed」 글을 본다. 앞서 쓴 `su … sudo -n true` 는 좁은 규칙을 놓쳤다 | 실물(보안 리뷰 뒤) |
 | 모델이 답하는 턴과 사람 쪽의 문지기 포트(9224)로 프레임을 받는 것은 이번에 재지 않았다 | 추측 |
+
+## 자리의 데스크톱(2026-11-20)
+
+모든 자리의 샌드박스에 Xvfb · openbox · D-Bus · AT-SPI 와 agent-desktop 1.3.1 을 깔고 턴마다 `os-agent` 로 띄우게 했다(`runner/sandbox-desktop.ts`).
+앱은 아직 깔지 않고 사람이 화면을 보는 길도 없다(사람의 결정, 다음 단계). Ubuntu 이미지 때처럼 Vercel MCP 로 같은 이미지 · 같은 정책의 샌드박스를 켜고,
+`ensureDesktop` · `startDesktop` 이 짓는 명령을 그대로 찍어 같은 사용자로 실행했다. 잰 뒤 삭제했다.
+
+| 본 것 | 근거 |
+|---|---|
+| apt 목록을 https 로 바꾼 뒤 `apt-get update` · 꾸러미 다섯(`xvfb` · `openbox` · `dbus` · `at-spi2-core` · `fonts-noto-cjk`) · agent-desktop 까지 24~29초다. 받은 양은 약 85MB(글꼴 61MB 포함)이고 자리의 디스크는 330MB 쯤 는다 | 실물 |
+| 창 관리자가 없으면 agent-desktop 이 창의 종류를 증명하지 못해 거절한다(`native_window_unproven`). openbox 를 띄우면 `status` 의 accessibility 가 `granted`, `list-apps` 가 `ok` 다 | 실물 |
+| root 로 깐 `/usr/local/bin/agent-desktop` 은 `os-agent` 가 고치지 못한다 | 실물 |
+| D-Bus 가 떠 있는지를 `pgrep -f "address=…"` 로 찾으면 띄우는 스크립트의 명령줄(같은 주소가 든다)에 걸려 D-Bus 를 띄우지 않았다. 명령줄의 맨 앞(`^dbus-daemon --session`)에 묶어 고쳤다 | 실물 |
+| `pgrep … \|\| setsid nohup X &` 는 목록 전체를 하위 셸로 보내 그 셸이 X 의 부모로 남았다. `{ setsid nohup X & }` 로 고치니 두 번 띄워도 Xvfb · openbox · 접근성 버스가 하나씩이고 남는 셸이 없다 | 실물 |
+| 모델이 실제 턴에서 `agent-desktop` 을 부르는 것과, 브라우저의 설치와 같은 자리에서 잇달아 까는 것은 실물로 재지 않았다(가짜 샌드박스의 시나리오만) | 추측 |

@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
 import { STREAM_PORT } from "./browser-gate";
 import { BROWSER_EXECUTABLE, sandboxEnv, sandboxHost, sandboxName, sandboxSpec } from "./sandbox";
+import { DESKTOP_ENV } from "./sandbox-desktop";
 import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_DEFAULT_USER, SANDBOX_PATHS, SANDBOX_ROOT, type RunnerBundle, type SandboxApi } from "./sandbox-port";
 import type { Seed } from "../workspace";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
@@ -19,6 +20,9 @@ import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wi
 const temp = mkdtempSync(join(tmpdir(), "os-playground-sandbox-"));
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+/** SDK 를 까는 npm(실행기의 자리에서). 데스크톱의 agent-desktop 을 까는 npm 과 가른다 */
+const sdkInstall = (run: { readonly cmd: string; readonly cwd?: string }): boolean => run.cmd === "npm" && run.cwd === SANDBOX_PATHS.runner;
 
 const hostWith = (fake: ReturnType<typeof fakeSandboxes>, current: () => RunnerBundle = () => bundle()) => sandboxHost(optionsWith(fake, current));
 
@@ -79,7 +83,7 @@ describe("샌드박스 실행기 어댑터", () =>
         hostWith(fake).open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
         await settle();
 
-        const npm = fake.runs.find((run) => run.cmd === "npm");
+        const npm = fake.runs.find(sdkInstall);
 
         expect(fake.spawned[0]?.user).toBe(SANDBOX_AGENT.name);
         expect(npm).toMatchObject({ cwd: SANDBOX_PATHS.runner });
@@ -104,7 +108,7 @@ describe("샌드박스 실행기 어댑터", () =>
         const script = setups[0]?.args.join(" ") ?? "";
 
         expect(setups).toHaveLength(2);
-        expect(fake.runs.findIndex((run) => run.sudo === true && run.cmd === "bash")).toBeLessThan(fake.runs.findIndex((run) => run.cmd === "npm"));
+        expect(fake.runs.findIndex((run) => run.sudo === true && run.cmd === "bash")).toBeLessThan(fake.runs.findIndex(sdkInstall));
         expect(script).toContain(`useradd --uid ${SANDBOX_AGENT.uid}`);
         expect(script).toContain(`install -d -o ${SANDBOX_AGENT.name} -g "$(id -gn ${SANDBOX_DEFAULT_USER})"`);
         expect(script).toContain(SANDBOX_PATHS.seat);
@@ -202,7 +206,7 @@ describe("샌드박스 실행기 어댑터", () =>
 
         const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
 
-        expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
+        expect(fake.runs.filter(sdkInstall)).toHaveLength(1);
         expect(fake.runs.filter((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"))).toHaveLength(1);
         expect(disk?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("묶음-1");
         expect(disk?.get(`${SANDBOX_PATHS.sample}/README.md`)).toBe("# 본보기");
@@ -273,7 +277,7 @@ describe("샌드박스 실행기 어댑터", () =>
         host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
         await settle();
 
-        expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(2);
+        expect(fake.runs.filter(sdkInstall)).toHaveLength(2);
         expect(fake.disks.get(sandboxName("os-test", "d1/project:p1"))?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("묶음-2");
     });
 
@@ -285,10 +289,9 @@ describe("샌드박스 실행기 어댑터", () =>
         await settle();
 
         expect(fake.opened[0]?.vcpus).toBe(4);
-        expect(fake.policies).toEqual([
-            { allow: ["api.github.com", "os.example.com", "registry.npmjs.org"] },
-            { allow: ["api.github.com", "os.example.com"] },
-        ]);
+        // 사이에는 데스크톱을 까는 동안의 정책이 선다(`sandbox-desktop.test.ts`)
+        expect(fake.policies.at(0)).toEqual({ allow: ["api.github.com", "os.example.com", "registry.npmjs.org"] });
+        expect(fake.policies.at(-1)).toEqual({ allow: ["api.github.com", "os.example.com"] });
     });
 
     it("자리의 규격이 없으면(읽지 못했으면) 모든 호스트로 열지 않고 꼭 닿을 호스트만 연 vCPU 둘로 켠다", async () =>
@@ -317,7 +320,7 @@ describe("샌드박스 실행기 어댑터", () =>
         await settle();
 
         expect(disk?.get(`${SANDBOX_PATHS.runner}/runner.mjs`)).toBe("// runner");
-        expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
+        expect(fake.runs.filter(sdkInstall)).toHaveLength(1);
     });
 
     it("진짜 모델 키가 실려 오면(KERNEL_TURN_PROXY=off) 샌드박스를 켜지 않는다", async () =>
@@ -398,6 +401,7 @@ describe("샌드박스 실행기 어댑터", () =>
             AGENT_BROWSER_EXECUTABLE_PATH: BROWSER_EXECUTABLE,
             AGENT_BROWSER_PROFILE: SANDBOX_PATHS.browserProfile,
             AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
+            ...DESKTOP_ENV,
         });
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
     });

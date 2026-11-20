@@ -15,7 +15,7 @@ import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall
 
 export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
-import { BROWSER_GUIDE, runnerEnv, type SeatComputer, type SeatSecrets } from "./runner/host";
+import { BROWSER_GUIDE, DESKTOP_GUIDE, runnerEnv, type SeatComputer, type SeatSecrets } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/select";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
@@ -85,6 +85,8 @@ export interface RealTurn
     readonly computer?: SeatComputer;
     /** 자리에 브라우저(13b)가 있는지. `runReal` 이 어댑터를 보고 채우고, 시스템 프롬프트에 브라우저의 안내가 붙는다 */
     readonly browser?: true;
+    /** 자리에 데스크톱(2026-11-19)이 있는지. `runReal` 이 어댑터를 보고 채우고, 시스템 프롬프트에 데스크톱의 안내가 붙는다 */
+    readonly desktop?: true;
     /** 자리의 환경이 든 비밀(푼 값). 어댑터가 실행기의 환경과 네트워크 정책에 싣는다(`runner/host.ts` 의 `SeatSecrets`). 명세에는 싣지 않는다 */
     readonly secrets?: SeatSecrets;
     /** 자리의 작업 폴더를 처음 펼칠 원본(환경의 저장소). 샌드박스 어댑터가 자리를 처음 켤 때 읽는다. 없으면 본보기다 */
@@ -159,8 +161,8 @@ const promptOf = (context: RunContext, turn: RealTurn): TurnSpec["prompt"] =>
  * 덧붙일 시스템 프롬프트: 정의의 것 · 자리의 드라이브 안내 · 브라우저의 안내(13b). 브라우저의 안내는 브라우저가 있는 어댑터에서만 붙인다.
  * 없는 곳에서 안내하면 모델이 없는 도구를 호출한다.
  */
-export const appendedPrompt = (definition: string | undefined, drive: string | undefined, browser: boolean): string =>
-    [definition ?? "", drive ?? "", browser ? BROWSER_GUIDE : ""].filter((part) => part !== "").join("\n\n");
+export const appendedPrompt = (definition: string | undefined, drive: string | undefined, browser: boolean, desktop = false): string =>
+    [definition ?? "", drive ?? "", browser ? BROWSER_GUIDE : "", desktop ? DESKTOP_GUIDE : ""].filter((part) => part !== "").join("\n\n");
 
 /**
  * 턴 명세를 조합한다(실행 구조 C-1). 입력칸의 선택한 것 · 정의 · 설치한 앱 · 시스템 도구 · 예산 · 이어 갈 세션을 실행기가 받을 값 하나로 모은다.
@@ -189,7 +191,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
             ...(definition === undefined ? {} : { autoMemoryEnabled: definition.autoMemory, autoDreamEnabled: false }),
             ...(turn.rules === undefined || turn.rules.allow.length === 0 ? {} : { permissions: { allow: [...turn.rules.allow] } }),
         },
-        appendSystemPrompt: appendedPrompt(definition?.appendSystemPrompt, turn.drive?.guide, turn.browser === true),
+        appendSystemPrompt: appendedPrompt(definition?.appendSystemPrompt, turn.drive?.guide, turn.browser === true, turn.desktop === true),
         allowedTools,
         disallowedTools,
         mcpServers: Object.fromEntries(Object.entries(mcpServers).map(([name, server]) => [name, {
@@ -276,7 +278,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         return true;
     });
 
-    link.send({ type: "start", spec: turnSpec(context, config, host.browser === undefined ? turn : { ...turn, browser: true }) });
+    link.send({ type: "start", spec: turnSpec(context, config, { ...turn, ...(host.browser === undefined ? {} : { browser: true }), ...(host.desktop === true ? { desktop: true } : {}) }) });
 
     try
     {
