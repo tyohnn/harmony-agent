@@ -7,7 +7,7 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
  * 조직 안의 채널 접근(12b). 채널 화면이 보일 호출하는 쪽의 처지(공개 여부 · 구성원인지 · 들어올 수 있는지)와 공개 채널에 들어오기.
  *
  * ⚠ **판정은 도메인의 `canSeeChannel` · `canCallAgents` · `canJoinChannel` 이다.** 이 파일은 명부를 읽어 넘기고, 들어오기를 DB 의 팀원 ·
- *    초대로 옮긴다. 팀 채널에 들어오면 팀원이 되고, 프로젝트 채널에 들어오면 그 프로젝트에 따로 초대받은 이가 된다.
+ *    초대로 옮긴다. 팀 채널에 들어오면 팀원이 된다. 프로젝트 채널은 들어오는 길이 없고(`closed`, 2026-11-19) 다른 조직원은 공개 프로젝트를 보기만 한다.
  * ⚠ 비공개 채널은 들어오는 길이 없다. 구성원이 팀 설정이나 프로젝트의 사람에서 더해 준다.
  * ⚠ 볼 수 없는 채널은 없는 채널이다(`undefined` · `missing`).
  */
@@ -39,7 +39,7 @@ export type Joined =
     | { readonly kind: "closed" }
     | { readonly kind: "missing" };
 
-/** 공개 채널에 호출하는 사람이 들어온다. 이미 구성원이면 그대로 `joined` 다 */
+/** 공개 팀 채널에 호출하는 사람이 들어온다. 이미 구성원이면 그대로 `joined` 다. 프로젝트 채널은 `closed` 다 */
 export const joinChannel = async (channel: ChannelScope, config: KernelConfig, now: Date = new Date()): Promise<Joined> =>
 {
     const before = await channelStanding(channel, config);
@@ -55,7 +55,7 @@ export const joinChannel = async (channel: ChannelScope, config: KernelConfig, n
         return { kind: "joined", standing: before };
     }
 
-    if (!before.canJoin)
+    if (!before.canJoin || channel.kind !== "team")
     {
         return { kind: "closed" };
     }
@@ -63,9 +63,7 @@ export const joinChannel = async (channel: ChannelScope, config: KernelConfig, n
     await ensureTenant(config);
 
     const actor = { type: "user", userId: person.userId } as const;
-    const added = channel.kind === "team"
-        ? await config.store.addTeamMember(config.tenantId, channel.teamId, actor, now.toISOString())
-        : await config.store.inviteToProject(config.tenantId, channel.projectId, actor, now.toISOString());
+    const added = await config.store.addTeamMember(config.tenantId, channel.teamId, actor, now.toISOString());
     const after = added === undefined ? undefined : await channelStanding(channel, config);
 
     return after === undefined ? { kind: "missing" } : { kind: "joined", standing: after };

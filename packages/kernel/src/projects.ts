@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { canEditPurpose, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
+import { listApps } from "./apps";
 import { listSessions, type SessionSummary } from "./catalog";
 import { postToCoordinator } from "./channels";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
@@ -135,9 +136,9 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
 /**
  * 조직의 에이전트를 프로젝트에 더한다. 그 프로젝트 공간을 읽고 쓰게 되고, 하모니가 일을 맡길 수 있다. 사람은 더하지 않는다(`person`, 2026-11-17).
- * 하모니는 이미 코디네이터라 따로 더하지 않는다(`managed`).
+ * 하모니는 이미 코디네이터라 따로 더하지 않는다(`managed`). 더하는 사람도 빼는 사람처럼 만든 사람 하나이고 다른 조직원은 `view-only` 다(2026-11-19).
  */
-export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | undefined> =>
+export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | "view-only" | undefined> =>
 {
     // ⚠ 프로젝트를 다루는 사람은 만든 사람 한 명이다(2026-11-17 · 2026-11-18). 사람을 들이는 길은 없고, 에이전트만 더한다
     if (invitee.type === "user")
@@ -150,9 +151,20 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
         return "managed";
     }
 
-    const before = await config.store.getProject(config.tenantId, id);
+    const before = await getProject(id, config);
+
+    if (before === undefined)
+    {
+        return undefined;
+    }
+
+    if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
+    {
+        return "view-only";
+    }
+
     const project = await config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
-    const joinedNow = before !== undefined && !before.invitees.some((row) => row.type === "instance" && row.instanceId === invitee.instanceId);
+    const joinedNow = !before.invitees.some((row) => row.type === "instance" && row.instanceId === invitee.instanceId);
 
     // ⚠ 새로 더한 에이전트만 그 에이전트 정의의 트리거를 프로젝트의 줄로 복사한다(2026-11-18). 이미 더한 에이전트를 다시 더해도 줄이 겹치지 않는다
     if (project !== undefined && joinedNow)
@@ -161,6 +173,23 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
     }
 
     return project;
+};
+
+/**
+ * 프로젝트의 앱(2026-11-19). 프로젝트의 턴은 만든 사람이 추가한 앱으로 돌아(`runnerOf`), 화면의 「앱」 탭은 보는 사람이 아니라 만든 사람의 앱 목록을 보인다.
+ * 이름과 번호만 돌려주고 그 사람의 연결 상태는 싣지 않는다(보는 것과 그 사람의 연결을 들여다보는 것은 다르다, 보안 리뷰 2026-11-18).
+ * 볼 수 없는 프로젝트는 `undefined` 다.
+ */
+export const projectMakerApps = async (id: string, config: KernelConfig): Promise<ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined> =>
+{
+    const project = await getProject(id, config);
+
+    if (project === undefined)
+    {
+        return undefined;
+    }
+
+    return (await listApps({ ...config, runner: { kind: "person", userId: project.createdBy } })).map((app) => ({ id: app.id, name: app.name }));
 };
 
 /**

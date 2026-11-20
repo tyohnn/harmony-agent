@@ -1,6 +1,7 @@
 import { canControlProject, coordinatesOthersProject, type ChannelScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
+import { isManagedDeployment } from "./managed";
 import { projectOfSession } from "./runner";
 
 /**
@@ -32,6 +33,9 @@ export const controlsSession = async (sessionId: string, config: KernelConfig): 
  * ⚠ 프로젝트를 맡은 배포의 턴(일정 · 웹훅 · 앱 이벤트 · 지금 실행)은 그 프로젝트를 만든 사람의 연결로 돈다(`runner.ts` 의 `projectOfDeployment`). 그래서
  *    그 배포의 웹훅 비밀 · 지금 실행 · 상태 · 웹훅 대상 · 환경 · 앱 이벤트 구독 · 컴퓨터 다시 띄우기도 만든 사람만 한다. 다른 조직원은 보기만 한다(`view-only`).
  * ⚠ 맡은 프로젝트가 없는 배포는 이 관문이 막지 않는다. 그 배포의 턴은 누른 사람의 것이거나 아무도 아니다.
+ * ⚠ 하모니는 모든 프로젝트의 코디네이터라 만든 사람으로 세면 하모니가 가리키는 환경을 아무도 고치지 못한다. 그래서 하모니는 조직 소유자가 움직인다
+ *    (2026-11-19, 보안 리뷰). 다른 조직원이 그 환경의 금고 줄 · 네트워크를 바꿔 남의 프로젝트에서 도는 하모니의 턴에 싣지 못하게 한다. 하모니 자신을 바꾸는
+ *    길은 `managed` 가 따로 막는다.
  */
 export const controlsDeployment = async (deploymentId: string, config: KernelConfig): Promise<boolean> => controlsDeployments([deploymentId], config);
 
@@ -46,7 +50,10 @@ export const controlsDeployments = async (deploymentIds: ReadonlyArray<string>, 
     const projects = await config.store.listProjects(config.tenantId);
     const caller = config.principal.userId;
 
-    return deploymentIds.every((deploymentId) => !coordinatesOthersProject(projects, deploymentId, caller));
+    const owner = config.principal.role === "owner";
+    const verdicts = await Promise.all(deploymentIds.map(async (deploymentId) => !coordinatesOthersProject(projects, deploymentId, caller) || (owner && await isManagedDeployment(deploymentId, config))));
+
+    return verdicts.every(Boolean);
 };
 
 /**

@@ -1,4 +1,4 @@
-import { isManagedDeployment, runDeployment } from "@os-playground/kernel";
+import { runDeployment } from "@os-playground/kernel";
 
 import { MANAGED_DEPLOYMENT } from "@/lib/deployments";
 
@@ -16,12 +16,12 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ id
 {
     const { id } = await params;
 
-    if (await isManagedDeployment(id, kernel))
+    const started = await runDeployment(id, kernel);
+
+    if (started === "managed")
     {
         return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
     }
-
-    const started = await runDeployment(id, kernel);
 
     if (started === "view-only")
     {
