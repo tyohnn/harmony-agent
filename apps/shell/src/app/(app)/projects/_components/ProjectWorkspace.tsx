@@ -164,7 +164,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
         : { key: "sessions", label: shown.title, title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />, tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={shown.threadId} done={shown.state === "done"} viewOnly={viewOnly} />, body: <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} /> };
     const panels: Record<ProjectTab, PanelSpec> = {
         sessions: sessionsPanel,
-        agents: { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} /> },
+        agents: { key: "agents", title: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} viewOnly={viewOnly} /> },
         drive: { key: "drive", title: "드라이브", tools: <ProjectDriveLink projectId={id} />, body: <ProjectDrivePanel projectId={id} view={view} /> },
         apps: { key: "apps", title: "앱", body: <ProjectAppsPanel projectId={id} values={tabs.apps} viewOnly={viewOnly} /> },
         settings: { key: "settings", title: "설정", body: <ProjectSettingsPanel projectId={id} values={tabs.settings} /> },

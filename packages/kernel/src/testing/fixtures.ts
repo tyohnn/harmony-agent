@@ -105,4 +105,4 @@ export const projectMadeBy = async (
 };
 
 /** 「지금 실행」의 답에서 연 세션만 꺼낸다. 보기만 하는 사람이 누른 답(`view-only`)은 연 세션이 없다 */
-export const startedOf = (result: StartedSession | "view-only" | undefined): StartedSession | undefined => (result === "view-only" ? undefined : result);
+export const startedOf = (result: StartedSession | "managed" | "view-only" | undefined): StartedSession | undefined => (typeof result === "string" ? undefined : result);

@@ -190,6 +190,7 @@ export const paths = {
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     projectRulesApi: (id: string): string => `/api/projects/${enc(id)}/rules`,
+    projectAppsApi: (id: string): string => `/api/projects/${enc(id)}/apps`,
     projectTriggersApi: (id: string): string => `/api/projects/${enc(id)}/triggers`,
     projectTriggerApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}`,
     projectTriggerSecretApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}/secret`,

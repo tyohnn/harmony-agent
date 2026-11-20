@@ -57,7 +57,7 @@ export { signHook } from "./hooks";
 export { onDeploymentEvent } from "./outbound";
 export type { OutboundListener } from "./outbound";
 export type { OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
-export { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, removeFromProject, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
+export { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectMakerApps, projectThreads, removeFromProject, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
 export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";

@@ -1,15 +1,14 @@
 import { Schema } from "effect";
 
 import { GET as agentGet } from "@/app/api/agents/[id]/route";
-import { GET as appsGet } from "@/app/api/apps/route";
 import { GET as togglesGet } from "@/app/api/channels/[kind]/[id]/toggles/route";
 import { GET as connectionsGet } from "@/app/api/connections/route";
 import { GET as purposeGet } from "@/app/api/channels/[kind]/[id]/purpose/route";
+import { GET as projectAppsGet } from "@/app/api/projects/[id]/apps/route";
 import { GET as rulesGet } from "@/app/api/projects/[id]/rules/route";
 import { GET as triggersGet } from "@/app/api/projects/[id]/triggers/route";
 import { ConnectionListing } from "@/components/apps/connectionRows";
 import { AgentDetail, type InstanceChoice } from "@/lib/agentsApi";
-import { InstalledApp } from "@/lib/installedApps";
 import { paths } from "@/lib/paths";
 import { projectAgents } from "@/lib/projectAgents";
 import { projectApps, type ProjectAgentApps } from "@/lib/projectApps";
@@ -27,8 +26,8 @@ import { readRoute } from "../../_lib/route";
  *
  * - 설정(`?tab=settings`): 목적 · 규칙 · 프로젝트의 트리거.
  * - 앱(`?tab=apps`): 에이전트마다 에이전트 정의에 적힌 앱과 연결 상태(`projectApps`), 커넥터 · 스킬 켜기. 걷은 「연결」 창의 자리다.
- *   앱과 연결은 사람마다라(2026-11-18) 보는 사람이 추가한 앱 · 그 사람의 연결로 상태를 짓는다. 프로젝트의 턴은 만든 사람의 것으로 돌아, 화면은
- *   만든 사람에게만 상태를 보인다(`ProjectAppsPanel` 의 `viewOnly`). 연결은 앱 상세에서 맺는다.
+ *   프로젝트는 만든 사람 하나의 것이고 턴은 그 사람이 추가한 앱으로 돈다. 그래서 앱 목록은 누가 보든 만든 사람의 것이다(`GET /api/projects/[id]/apps`, 2026-11-19).
+ *   연결 상태는 보는 사람의 연결로 짓고 만든 사람에게만 보인다(`ProjectAppsPanel` 의 `viewOnly`). 연결은 앱 상세에서 맺는다.
  *
  * ⚠ 읽지 못한 값은 `undefined` 이고 탭은 그 칸을 세우지 않는다. 탭이 닫혀 있으면 아무것도 읽지 않는다.
  * ⚠ 에이전트 정의는 에이전트 정의마다 하나씩 함께 읽는다(`Promise.all`). 프로젝트의 에이전트는 몇 안 되고, 정의와 버전을 한 번에 주는 창구가 따로 없다.
@@ -61,6 +60,9 @@ export interface ProjectContext
     readonly choices: Promise<ReadonlyArray<InstanceChoice>>;
 }
 
+/** 프로젝트를 만든 사람이 추가한 앱 */
+const MakerApps = Schema.Struct({ apps: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })) });
+
 const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
 
 const loadSettings = async (id: string): Promise<ProjectSettingsValues> =>
@@ -86,7 +88,7 @@ const loadApps = async (id: string, context: ProjectContext): Promise<ProjectApp
     const [staffing, choices, installed, toggles, listed] = await Promise.all([
         context.staffing,
         context.choices,
-        readRoute(Schema.Array(InstalledApp), appsGet, paths.appsApi(), { params: {} }),
+        readRoute(MakerApps, projectAppsGet, paths.projectAppsApi(id), { params: { id } }),
         readRoute(ChannelToggles, togglesGet, paths.channelTogglesApi("project", id), { params: { kind: "project", id } }),
         readRoute(ConnectionListing, connectionsGet, paths.connectionsApi(), { params: {} }),
     ]);
@@ -101,7 +103,7 @@ const loadApps = async (id: string, context: ProjectContext): Promise<ProjectApp
             agents: rows,
             choices,
             definitions: new Map(definitions.flatMap((entry) => (entry === undefined ? [] : [entry]))),
-            installed: valueOf(installed) ?? [],
+            installed: valueOf(installed)?.apps ?? [],
             connections: valueOf(listed)?.rows ?? [],
         }),
         toggles: valueOf(toggles),

@@ -104,9 +104,13 @@ export const canCallAgents = (principal: Principal, channel: ChannelScope, roste
     return isChannelMember(roster, channel, personActor(principal));
 };
 
-/** 한 번에 들어올 수 있는가. 공개 채널이고, 아직 구성원이 아닌 조직의 사람이다. 비공개 채널은 구성원이 더해 준다 */
+/**
+ * 한 번에 들어올 수 있는가. 공개 팀 채널이고, 아직 구성원이 아닌 조직의 사람이다. 비공개 채널은 구성원이 더해 준다.
+ * 프로젝트 채널은 들어오는 길이 없다(2026-11-19). 프로젝트는 만든 사람 하나의 것이고 다른 조직원은 공개 프로젝트를 보기만 한다(`canControlProject`).
+ */
 export const canJoinChannel = (principal: Principal, channel: ChannelScope, roster: Roster): boolean =>
-    principal.kind === "person"
+    channel.kind === "team"
+    && principal.kind === "person"
     && inOrg(roster, personActor(principal))
     && channelVisibility(roster, channel) === "public"
     && !isChannelMember(roster, channel, personActor(principal));

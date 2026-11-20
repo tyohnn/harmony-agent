@@ -213,10 +213,16 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
  *    그 실행을 시작한 사람(첫 메시지의 `by`)으로만 남아 그 턴의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 고용한 에이전트가 맡은 채널의 공간에 쓰지 못한다.
  * 없는 고용한 에이전트 · 보관한 고용한 에이전트 · 초기 메시지가 없는 고용한 에이전트, 세션을 열지 못한 실행(보관한 에이전트 정의)이면 `undefined` 다. 멈춘 고용한 에이전트도 지금 실행은 된다.
  */
-export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | "view-only" | undefined> =>
+export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | "managed" | "view-only" | undefined> =>
 {
     const deployment = await config.store.getAgentInstance(config.tenantId, instanceId);
     const message = deployment?.initialMessage;
+
+    // ⚠ 하모니는 조직이 실행하지 않는다(2026-11-19). 창구도 막지만 커널을 바로 부르는 길도 닫혀 있어야 한다
+    if (deployment !== undefined && await isManagedDeployment(instanceId, config))
+    {
+        return "managed";
+    }
 
     // ⚠ 다른 사람이 만든 프로젝트를 맡은 고용한 에이전트의 턴은 그 사람의 연결로 돈다. 보기만 하는 사람이 그 턴을 띄우지 못한다(2026-11-18)
     if (deployment !== undefined && !await controlsDeployment(instanceId, config))
