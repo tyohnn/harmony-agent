@@ -18,7 +18,7 @@ const keep = <T>(rows: Readonly<Record<string, T>>, kept: (row: T, key: string) 
 
 export const withOwnedAgents = (ledger: AgentLedgerRows): AgentLedgerRows =>
 {
-    const agents = keep(ledger.agents, (row) => row.createdBy !== undefined && row.createdBy !== "" || isManaged(row.config));
+    const agents = keep(ledger.agents, (row) => (row.createdBy !== undefined && row.createdBy !== "") || isManaged(row.config));
     const doomed = new Set(Object.keys(ledger.agents).filter((key) => agents[key] === undefined));
 
     if (doomed.size === 0)

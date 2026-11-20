@@ -92,7 +92,7 @@ export const deploymentContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.updateAgentInstance(A, deployment.id, { toolPermissions: { builtin: { bash: "off" } } }, "2026-11-05T03:00:00.000Z")).toBe("archived");
     });
 
-    it("두 조직 · 두 사람: 정의와 고용한 에이전트의 목록은 그 사람의 줄만 돌려준다", async () =>
+    it("두 조직: 정의와 고용한 에이전트의 목록은 그 조직에서도 그 사람의 줄만 돌려준다(두 사람)", async () =>
     {
         const store = await ready();
         const mine = await ownedPair(store, A, ME, "내 비서");

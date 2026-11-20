@@ -102,7 +102,7 @@ function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
 
 /**
  * ⚠ 내 에이전트 목록은 서버가 읽어 넘긴다(`agents`, `_lib/loadAgents.ts`). 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 템플릿 묶음이
- *    먼저 서고 조직의 묶음만 기다리는 줄로 선다.
+ *    먼저 서고 내 에이전트 묶음만 기다리는 줄로 선다.
  */
 export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentRow> | null })
 {
