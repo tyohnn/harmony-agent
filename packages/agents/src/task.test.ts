@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCount, actorOfTask, applyTask, canCreate, canSetNeeds, childrenSettled, readiness, transition, type Task, type TaskActor } from "./task";
+import { activeCount, actorOfTask, applyTask, childrenSettled, readiness, type Task, type TaskActor } from "./task";
+import { canCreate, canSetNeeds } from "./task-plan";
+import { transition } from "./task-transition";
 
 /**
  * 프로젝트 보드의 작업 규칙(2026-11-20, `docs/research/프로젝트-보드-계획.md` 「작업」). 상태 · 담당 · 막힘 · 위계 · 한도 · 버전을 잰다.
