@@ -315,11 +315,23 @@ export const deleteEnvironment = async (id: string, config: KernelConfig): Promi
 export const environmentDeployments = async (environment: Pick<Environment, "id">, config: KernelConfig): Promise<ReadonlyArray<AgentInstance>> =>
     (await config.store.listAgentInstances(config.tenantId)).filter((deployment) => deployment.environmentId === environment.id);
 
+/**
+ * 배포에 지금 적힌 환경을 호출한 사람이 가졌는가. 적힌 환경이 없는 배포(하모니처럼 DB 에 바로 고용한 배포)와 없는 배포는 참이다(없는 배포는 DB 가 답한다).
+ * 남이 바꾸면 그 배포로 도는 주인의 턴이 남이 정한 설정(네트워크 · 앱 자격 증명)으로 돈다(보안 리뷰 2026-11-20).
+ */
+const ownsWrittenEnvironment = async (id: string, config: KernelConfig): Promise<boolean> =>
+{
+    const written = (await config.store.getAgentInstance(config.tenantId, id))?.environmentId;
+    const environment = written === undefined ? undefined : await config.store.getEnvironment(config.tenantId, written);
+
+    return environment === undefined || ownsEnvironment(personOf(config), environment);
+};
+
 export type DeploymentEnvironmentResult = AgentInstance | "archived" | "managed" | "view-only" | "environment_missing" | "environment_archived" | undefined;
 
 /**
  * 고용한 에이전트가 가리키는 환경을 바꾼다. 보관한 고용한 에이전트는 `archived`, 하모니의 내부 줄(agent_instance)은 `managed`, 없거나 보관한 환경은
- * 그 이유이다. 남의 환경은 없는 환경이다.
+ * 그 이유이다. 남의 환경은 없는 환경이다. 지금 남의 환경이 적힌 배포는 `view-only` 다(그 환경의 주인만 바꾼다, `ownsWrittenEnvironment`).
  *
  * ⚠ 떠 있는 컴퓨터는 바뀌지 않는다. 다시 띄우기 전까지 옛 환경으로 떠 있고, 화면이 알린다.
  */
@@ -331,7 +343,7 @@ export const setDeploymentEnvironment = async (id: string, environmentId: string
     }
 
     // ⚠ 다른 사람이 만든 프로젝트를 맡은 고용한 에이전트는 만든 사람만 움직인다(`controlsDeployment`, 2026-11-18)
-    if (!await controlsDeployment(id, config))
+    if (!await controlsDeployment(id, config) || !await ownsWrittenEnvironment(id, config))
     {
         return "view-only";
     }

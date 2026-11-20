@@ -109,6 +109,23 @@ describe("환경의 주인", () =>
         expect((await owner.store.getAgentInstance(owner.tenantId, deployment))?.environmentId).not.toBe(theirs);
     });
 
+    it("두 사람: 다른 사람의 환경이 적힌 배포의 환경은 바꾸지 못한다", async () =>
+    {
+        const theirs = await made("동료의 환경", colleague);
+        const mine = await made("내 환경", owner);
+        const deployment = await deploy("동료의 배포", colleague, theirs) ?? "";
+        const bare = await bareDeployment();
+
+        expect(await setDeploymentEnvironment(deployment, mine, owner)).toBe("view-only");
+        expect((await owner.store.getAgentInstance(owner.tenantId, deployment))?.environmentId).toBe(theirs);
+        // ⚠ 환경이 적히지 않은 배포는 누구나 자기 환경을 적는다. 그다음부터는 그 환경의 주인만 바꾼다
+        expect(await setDeploymentEnvironment(bare?.id ?? "", mine, owner)).toMatchObject({ environmentId: mine });
+        expect(await setDeploymentEnvironment(bare?.id ?? "", theirs, colleague)).toBe("view-only");
+        const second = await made("동료의 둘째 환경", colleague);
+
+        expect(await setDeploymentEnvironment(deployment, second, colleague)).toMatchObject({ environmentId: second });
+    });
+
     it("두 사람: 조직 소유자가 다른 사람 환경의 비밀이나 설정을 바꾸려 하면 404 다(볼 수 없는 환경)", async () =>
     {
         const theirs = await made("동료의 환경", colleague, { secrets: { env_vars: [{ name: "MY_API_KEY", value: SECRET }], network: [] } });
@@ -260,7 +277,8 @@ describe("환경의 주인", () =>
         const mine = await made("내 환경", owner);
         const deployment = await deploy("동료의 배포", colleague, theirs) ?? "";
 
-        expect(await setDeploymentEnvironment(deployment, mine, owner)).toMatchObject({ environmentId: mine });
+        // ⚠ 남의 환경이 적힌 배포는 내가 옮기지 못해서, 그 주인이 옮긴 뒤처럼 DB 에 바로 적는다
+        expect(await owner.store.updateAgentInstance(owner.tenantId, deployment, { environmentId: mine }, new Date().toISOString())).toMatchObject({ environmentId: mine });
 
         const seen = await computerView(deployment, owner);
 
