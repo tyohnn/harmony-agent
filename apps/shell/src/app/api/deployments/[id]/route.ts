@@ -36,7 +36,7 @@ export const PATCH = asPerson(async (request, { params }: { params: Promise<{ id
         case "managed":
             return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
         case "view-only":
-            return Response.json({ error: "지금 적힌 환경을 만든 사람만 이 고용한 에이전트의 환경을 바꿀 수 있어요.", reason: "view-only" }, { status: 403 });
+            return Response.json({ error: "환경을 만든 사람만 환경을 바꿀 수 있어요.", reason: "view-only" }, { status: 403 });
         case "environment_missing":
             return Response.json({ error: "환경이 없어요." }, { status: 404 });
         case "environment_archived":

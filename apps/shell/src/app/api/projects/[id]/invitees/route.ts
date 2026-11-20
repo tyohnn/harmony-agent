@@ -47,6 +47,6 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
     }
 
     return project === undefined || project === "agent_missing"
-        ? Response.json({ error: "내가 고용한 에이전트만 더할 수 있어요." }, { status: 400 })
+        ? Response.json({ error: "내가 고용한 에이전트만 추가할 수 있어요." }, { status: 400 })
         : Response.json(project, { status: 201 });
 });

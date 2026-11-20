@@ -64,7 +64,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
         case "archived":
             return Response.json({ error: "보관한 고용한 에이전트의 컴퓨터는 다시 띄울 수 없어요." }, { status: 409 });
         case "view-only":
-            return Response.json({ error: "환경을 만든 사람만 컴퓨터를 다시 띄울 수 있어요.", reason: "view-only" }, { status: 403 });
+            return Response.json({ error: "환경을 만든 사람만 컴퓨터를 다시 시작할 수 있어요.", reason: "view-only" }, { status: 403 });
     }
 
     const view = await computerView(id, kernel);
