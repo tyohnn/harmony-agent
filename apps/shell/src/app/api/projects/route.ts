@@ -9,15 +9,13 @@ import { asPerson } from "../_lib/kernel";
 /**
  * 프로젝트 목록과 새 프로젝트.
  *
- * ⚠ 프로젝트는 팀 없이만 연다(`openProject`, 2026-11-20). 옛 화면이 보내던 팀 칸(`originTeamId` · `teamIds`)은 받기만 하고 읽지 않는다.
+ * ⚠ 프로젝트는 팀 없이만 연다(`openProject`, 2026-11-20).
  *    **코디네이터는 늘 그 조직의 하모니다**(2026-11-17, `docs/decisions/2026-11-17-사이드바에는-프로젝트만-카드로-세운다.md`). 코디네이터를 넘기면 400 이다.
  * ⚠ 목적(`purpose`)은 비워도 되고 200자를 넘으면 400 이다.
  * ⚠ 목록은 호출한 사람이 볼 수 있는 프로젝트만 준다(12b). 공개 여부(`visibility`)를 선택하지 않으면 공개이고, 연 사람이 참여한 이가 아니면 초대된다.
  */
 const Body = Schema.Struct({
     name: Schema.String,
-    originTeamId: Schema.optionalKey(Schema.String),
-    teamIds: Schema.optionalKey(Schema.Array(Schema.String)),
     coordinator: Schema.optionalKey(Actor),
     visibility: Schema.optionalKey(ChannelVisibility),
     purpose: Schema.optionalKey(Schema.String),
