@@ -1,6 +1,6 @@
 import { inTenant, ofTenant, type LedgerState } from "./ledger";
 import type { TaskStore } from "./store-tasks";
-import { applyTask, soundTask, TASK_LIMITS, type Task } from "./task";
+import { applyTask, soundTask, TASK_LIMITS, threadFits, type Task } from "./task";
 import { needsFit, tidyNeeds } from "./task-plan";
 import { sameActor } from "./team";
 
@@ -102,7 +102,9 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
                 return { kind: "conflict", task: structuredClone(found) };
             }
 
-            const referencesHere = (patch.assignee === undefined || patch.assignee === null || inTenant(state, tenantId, patch.assignee)) && instanceHere(tenantId, patch.candidateId);
+            const threadHere = patch.threadId === undefined || patch.threadId === null
+                || threadFits(found.projectId, state.channelMessages.find((message) => message.tenantId === tenantId && message.id === patch.threadId));
+            const referencesHere = (patch.assignee === undefined || patch.assignee === null || inTenant(state, tenantId, patch.assignee)) && instanceHere(tenantId, patch.candidateId) && threadHere;
 
             return referencesHere && soundTask(outcome.task) ? { kind: "updated", from: outcome.from, task: keep(outcome.task) } : { kind: "invalid" };
         },

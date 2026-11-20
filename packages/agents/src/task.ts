@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import type { ChannelScope } from "./channel";
 import { Actor, sameActor } from "./team";
 
 /**
@@ -202,6 +203,11 @@ export const applyTask = (task: Task, expected: number, patch: TaskPatch): Apply
 
 const within = (text: string | undefined, limit: number): boolean => text === undefined || text.length <= limit;
 
+/** ISO 8601 의 시각(`2026-11-20T03:00:00.000Z` · `+09:00`). 두 DB 구현이 같은 글만 받게 꼴을 좁힌다(Postgres 는 `now` · `tomorrow` 같은 말도 받는다) */
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+const isTime = (text: string | undefined): boolean => text === undefined || (ISO_TIME.test(text) && !Number.isNaN(Date.parse(text)));
+
 /**
  * 줄의 모양이 DB 의 검사와 맞는가(`20261120002000_task.sql`). 두 구현이 쓰기 전에 같은 규칙으로 보고, 맞지 않으면 쓰지 않는다.
  * 막힘이면 막힘의 이유가, 진행 중 · 막힘이면 담당자가 있고, 할 일에는 담당자가 없다.
@@ -209,8 +215,12 @@ const within = (text: string | undefined, limit: number): boolean => text === un
 export const soundTask = (task: Task): boolean =>
     task.title.trim() !== "" && within(task.title, TASK_TEXT_LIMITS.title) && within(task.brief, TASK_TEXT_LIMITS.brief)
     && within(task.result, TASK_TEXT_LIMITS.result) && within(task.block?.reason, TASK_TEXT_LIMITS.reason) && task.block?.reason !== ""
-    && within(task.idempotencyKey, TASK_TEXT_LIMITS.idempotencyKey) && task.idempotencyKey !== ""
+    && within(task.idempotencyKey, TASK_TEXT_LIMITS.idempotencyKey) && task.idempotencyKey !== "" && isTime(task.dueAt)
     && (task.status === "blocked") === (task.block !== undefined)
     && ((task.status === "in_progress" || task.status === "blocked") ? task.assignee !== undefined : true)
     && (task.status === "todo" ? task.assignee === undefined : true)
     && task.depth >= 1 && task.depth <= TASK_LIMITS.depth && (task.parentId === undefined) === (task.depth === 1);
+
+/** 작업 스레드의 뿌리 메시지가 그 프로젝트 채널의 것인가. `message` 는 그 조직에서 번호로 찾은 메시지다(없으면 `undefined`) */
+export const threadFits = (projectId: string, message: { readonly channel: ChannelScope } | undefined): boolean =>
+    message !== undefined && message.channel.kind === "project" && message.channel.projectId === projectId;

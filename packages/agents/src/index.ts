@@ -221,6 +221,7 @@ export {
     TASK_TEXT_LIMITS,
     TaskBlock,
     TaskStatus,
+    threadFits,
 } from "./task";
 export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
 export type { ApplyOutcome, Readiness, TaskActor, TaskPatch } from "./task";

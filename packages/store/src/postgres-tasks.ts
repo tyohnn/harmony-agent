@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import { applyTask, needsFit, sameActor, soundTask, TASK_LIMITS, tidyNeeds, type Actor, type Task, type TaskStore } from "@os-playground/agents";
+import { applyTask, needsFit, sameActor, soundTask, TASK_LIMITS, threadFits, tidyNeeds, type Actor, type Task, type TaskStore } from "@os-playground/agents";
 
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
@@ -97,6 +97,20 @@ const actorHere = async (client: pg.PoolClient, tenantId: string, actor: Actor |
 
 const instanceHere = async (client: pg.PoolClient, tenantId: string, instanceId: string | null | undefined): Promise<boolean> =>
     instanceId === null || instanceId === undefined || (isUuid(instanceId) && (await query(client, "select 1 from os.agent_instance where tenant_id = $1 and id = $2", [tenantId, instanceId])).length > 0);
+
+/** 작업 스레드의 뿌리 메시지가 그 조직 · 그 프로젝트 채널의 것인가(도메인의 `threadFits`). 비우면 참이고, uuid 꼴이 아니면 묻지 않는다 */
+const threadHere = async (client: pg.PoolClient, tenantId: string, projectId: string, threadId: string | null | undefined): Promise<boolean> =>
+{
+    if (threadId === null || threadId === undefined)
+    {
+        return true;
+    }
+
+    const [row] = isUuid(threadId) ? await query<{ team_id: string | null; project_id: string | null }>(client, "select team_id, project_id from os.channel_message where tenant_id = $1 and id = $2", [tenantId, threadId]) : [];
+    const message = row === undefined ? undefined : { channel: row.project_id === null ? { kind: "team", teamId: row.team_id ?? "" } as const : { kind: "project", projectId: row.project_id } as const };
+
+    return threadFits(projectId, message);
+};
 
 /** 앞선 작업이 모두 그 프로젝트의 다른 작업인가(도메인의 `needsFit`). 그 조직에서 번호로 찾은 줄만 넘긴다 */
 const needsHere = async (client: pg.PoolClient, tenantId: string, task: Pick<Task, "id" | "projectId">, needs: ReadonlyArray<string>): Promise<boolean> =>
@@ -260,7 +274,8 @@ export const postgresTasks = ({ rows, transaction }: Database): TaskStore =>
                     return outcome;
                 }
 
-                const valid = soundTask(outcome.task) && await actorHere(client, tenantId, patch.assignee) && await instanceHere(client, tenantId, patch.candidateId);
+                const valid = soundTask(outcome.task) && await actorHere(client, tenantId, patch.assignee) && await instanceHere(client, tenantId, patch.candidateId)
+                    && await threadHere(client, tenantId, current.projectId, patch.threadId);
 
                 if (!valid)
                 {

@@ -34,6 +34,10 @@ const sceneIn = async (store: Store, tenantId: string): Promise<Scene> =>
     return { person: { type: "user", userId: maker }, harmony, copy, design, projectId: project?.id ?? "" };
 };
 
+/** 그 프로젝트 채널에 남긴 사람의 글 하나. 작업 스레드의 뿌리 메시지로 쓴다 */
+const rootMessage = async (store: Store, tenantId: string, scene: Scene, projectId: string = scene.projectId): Promise<string> =>
+    (await store.addChannelMessage(tenantId, { id: id(), channel: { kind: "project", projectId }, author: scene.person, text: "브리프", at: at(1) }))?.id ?? "";
+
 const draft = (scene: Scene, title: string, extra: Partial<NewTask> = {}): NewTask => ({ id: id(), projectId: scene.projectId, title, createdBy: scene.person, now: at(1), ...extra });
 
 export const taskContract = (ready: () => Promise<Store>, a: string, b: string): void =>
@@ -106,12 +110,25 @@ export const taskContract = (ready: () => Promise<Store>, a: string, b: string):
         expect(await store.updateTask(a, id(), 1, { title: "없는 작업", now: at(3) })).toEqual({ kind: "missing" });
         // ⚠ 막힘에는 이유가 있어야 하는 것처럼 줄의 모양이 DB 의 검사와 맞지 않으면 쓰지 않는다
         expect(await store.updateTask(a, task?.id ?? "", 2, { status: "blocked", now: at(3) })).toEqual({ kind: "invalid" });
+        // ⚠ 작업 스레드는 그 프로젝트 채널의 메시지만 가리키고, 때는 ISO 시각이다. 다른 프로젝트 · 없는 메시지 · 꼴이 다른 값은 쓰지 않는다
+        const elsewhere = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "다른 일", createdAt: at(0), pinned: false, coordinator: scene.harmony });
 
-        const blocked = await store.updateTask(a, task?.id ?? "", 2, { status: "blocked", block: { kind: "awaiting_approval", reason: "올려도 될까요?" }, now: at(4) });
-        const released = await store.updateTask(a, task?.id ?? "", 3, { status: "todo", assignee: null, block: null, now: at(5) });
+        expect(await store.updateTask(a, task?.id ?? "", 2, { threadId: await rootMessage(store, a, scene, elsewhere?.id ?? ""), now: at(3) })).toEqual({ kind: "invalid" });
+        expect(await store.updateTask(a, task?.id ?? "", 2, { threadId: id(), now: at(3) })).toEqual({ kind: "invalid" });
+        expect(await store.updateTask(a, task?.id ?? "", 2, { threadId: "스레드", now: at(3) })).toEqual({ kind: "invalid" });
+        expect(await store.updateTask(a, task?.id ?? "", 2, { dueAt: "내일", now: at(3) })).toEqual({ kind: "invalid" });
+        expect(await store.getTask(a, task?.id ?? "")).toEqual(current);
 
-        expect(blocked).toMatchObject({ kind: "updated", from: "in_progress", task: { status: "blocked", block: { kind: "awaiting_approval", reason: "올려도 될까요?" }, revision: 3 } });
-        expect(released).toMatchObject({ kind: "updated", from: "blocked", task: { status: "todo", revision: 4 } });
+        const thread = await rootMessage(store, a, scene);
+        const linked = await store.updateTask(a, task?.id ?? "", 2, { threadId: thread, dueAt: at(40), now: at(3) });
+
+        expect(linked).toMatchObject({ kind: "updated", task: { threadId: thread, dueAt: at(40), revision: 3 } });
+
+        const blocked = await store.updateTask(a, task?.id ?? "", 3, { status: "blocked", block: { kind: "awaiting_approval", reason: "올려도 될까요?" }, now: at(4) });
+        const released = await store.updateTask(a, task?.id ?? "", 4, { status: "todo", assignee: null, block: null, now: at(5) });
+
+        expect(blocked).toMatchObject({ kind: "updated", from: "in_progress", task: { status: "blocked", block: { kind: "awaiting_approval", reason: "올려도 될까요?" }, revision: 4 } });
+        expect(released).toMatchObject({ kind: "updated", from: "blocked", task: { status: "todo", revision: 5 } });
         expect(released.kind === "updated" ? [released.task.assignee, released.task.block] : []).toEqual([undefined, undefined]);
     });
 
@@ -208,6 +225,7 @@ export const taskContract = (ready: () => Promise<Store>, a: string, b: string):
         expect(await store.updateTask(b, need?.id ?? "", 2, { status: "done", result: "남의 것", now: at(3) })).toEqual({ kind: "missing" });
         expect(await store.updateTask(a, task?.id ?? "", 1, { status: "in_progress", assignee: theirs.copy, now: at(3) })).toEqual({ kind: "invalid" });
         expect(await store.updateTask(a, task?.id ?? "", 1, { candidateId: theirs.design.instanceId, now: at(3) })).toEqual({ kind: "invalid" });
+        expect(await store.updateTask(a, task?.id ?? "", 1, { threadId: await rootMessage(store, b, theirs), now: at(3) })).toEqual({ kind: "invalid" });
         expect(await store.setTaskNeeds(b, task?.id ?? "", [], at(3))).toEqual({ kind: "missing" });
         expect(await store.deleteTask(b, task?.id ?? "")).toBe(false);
         expect(await store.createTask(b, draft(theirs, "남의 프로젝트에", { projectId: mine.projectId }))).toBeUndefined();
