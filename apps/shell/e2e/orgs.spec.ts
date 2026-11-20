@@ -72,6 +72,9 @@ test.describe("두 조직", () =>
         const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name: `이웃 비서 ${stamp}`, ...BLANK } }));
         const deployment = await json<{ id: string }>(request.post(`/api/agents/${agent.id}/instances`, { data: { name: `이웃 비서 ${stamp}` } }));
         const project = await json<{ id: string }>(request.post("/api/projects", { data: { name: `이웃 프로젝트 ${stamp}` } }));
+
+        // 프로젝트 안의 세션은 그 프로젝트에 더한 에이전트로만 연다(2026-11-20)
+        expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
         const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}`, instanceId: deployment.id, projectId: project.id } }));
 
         // 고용한 에이전트 없이 · 프로젝트 없이 여는 세션은 없다(2026-11-08 · 2026-11-17)
