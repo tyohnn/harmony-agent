@@ -157,7 +157,8 @@ const promptOf = (context: RunContext, turn: RealTurn): TurnSpec["prompt"] =>
 
 /**
  * 덧붙일 시스템 프롬프트: 에이전트 정의의 것 · 자리의 드라이브 안내 · 브라우저의 안내(13b). 브라우저의 안내는 브라우저가 있는 어댑터에서만 붙인다.
- * 없는 곳에서 안내하면 모델이 없는 도구를 호출한다.
+ * 없는 곳에서 안내하면 모델이 없는 도구를 호출한다. 데스크톱의 안내는 여기서 붙이지 않는다. 데스크톱은 턴마다 뜨는지가 다르므로
+ * 샌드박스 어댑터가 띄운 턴에만 그 맨 뒤에 붙인다(`runner/sandbox-desktop.ts` 의 `withDesktop`).
  */
 export const appendedPrompt = (parts: { readonly definition?: string; readonly drive?: string; readonly browser: boolean }): string =>
     [parts.definition ?? "", parts.drive ?? "", parts.browser ? BROWSER_GUIDE : ""].filter((part) => part !== "").join("\n\n");

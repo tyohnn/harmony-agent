@@ -103,6 +103,8 @@ describe("자리의 데스크톱", () =>
         // ⚠ 띄운 프로세스마다 하위 셸이 남지 않게 뒤로 보내는 것은 띄우는 명령 하나다
         expect(script).not.toMatch(/\|\| setsid/);
         expect(script).toContain("|| { setsid nohup openbox >/dev/null 2>&1 & }");
+        // ⚠ 띄우는 명령은 늘 성공하므로 화면의 소켓이 섰는지로 끝내야 「뜬 턴」을 가린다
+        expect(script.trimEnd().endsWith("[ -S /tmp/.X11-unix/X99 ]")).toBe(true);
     });
 
     it("데스크톱이 뜬 턴은 실행기의 환경에 화면 번호와 D-Bus 주소를, 시스템 프롬프트의 맨 뒤에 데스크톱의 안내를 싣는다", async () =>
