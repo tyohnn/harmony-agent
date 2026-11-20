@@ -9,7 +9,8 @@ import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Pri
 import { postToChannel } from "./channels";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
-import { ensureHarmonies, harmonyOf } from "./harmony";
+import { ensureHarmonies } from "./default-projects";
+import { harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject, openProject } from "./projects";

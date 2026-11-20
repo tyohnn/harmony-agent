@@ -173,20 +173,22 @@ export const projectCards = (input: {
 };
 
 /**
- * 「홈」(`/sessions`)이 갈 주소(2026-11-17). 세션이 가장 최근에 움직인 프로젝트로 가고, 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트,
- * 프로젝트가 없으면 프로젝트 목록이다. DM 과 첫 메시지 화면은 걷었다(세션은 프로젝트 안에서만 연다).
+ * 「홈」(`/sessions`)이 갈 주소(2026-11-17, 2026-11-20 에 다시 정했다). 마지막에 연 프로젝트(`lastProject.ts` 의 쿠키)로 가고, 없으면 그 사람의 기본 프로젝트,
+ * 그것도 없으면 프로젝트 목록이다. DM 과 첫 메시지 화면은 걷었다(세션은 프로젝트 안에서만 연다).
  *
- * ⚠ 프로젝트는 서버가 호출한 사람이 볼 수 있는 것만 준다. 목록에 없는 프로젝트의 세션으로는 가지 않는다.
+ * ⚠ 프로젝트는 서버가 호출한 사람이 볼 수 있는 것만 준다. 목록에 없는 프로젝트로는 가지 않는다(다른 조직 · 빠진 비공개 프로젝트의 번호가 쿠키에 남은 때).
+ * ⚠ 소유자는 남의 기본 프로젝트도 보므로 기본 프로젝트는 만든 사람(`me`)으로 고른다.
  */
-export const homeLanding = (input: { readonly sessions: ReadonlyArray<SessionLite>; readonly projects: ReadonlyArray<{ readonly id: string }> }): string =>
+export const homeLanding = (input: {
+    readonly lastProjectId?: string;
+    readonly me?: string;
+    readonly projects: ReadonlyArray<{ readonly id: string; readonly isDefault?: boolean; readonly createdBy?: string }>;
+}): string =>
 {
-    const known = new Set(input.projects.map((project) => project.id));
-    const latest = input.sessions
-        .filter((session) => session.projectId !== undefined && known.has(session.projectId))
-        .reduce<SessionLite | undefined>((best, session) => (best === undefined || (session.updatedAt ?? "") > (best.updatedAt ?? "") ? session : best), undefined);
-    const project = latest?.projectId ?? input.projects[0]?.id;
+    const last = input.lastProjectId === undefined ? undefined : input.projects.find((project) => project.id === input.lastProjectId);
+    const project = last ?? input.projects.find((project) => project.isDefault === true && input.me !== undefined && project.createdBy === input.me);
 
-    return project === undefined ? paths.projects() : paths.project(project);
+    return project === undefined ? paths.projects() : paths.project(project.id);
 };
 
 /** 승인을 기다리는 세션의 수(스레드도 센다). 「내 활동」 배지의 한 몫이다 */

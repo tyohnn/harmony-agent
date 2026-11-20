@@ -4,7 +4,8 @@ import type { Actor, ChannelScope, SpaceScope } from "@os-playground/agents";
 
 import { hashPassword } from "../auth/password";
 import { COLLEAGUE_USER, SEED_PASSWORD } from "../auth/seed";
-import { kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, type KernelConfig, type KernelEnv } from "../config";
+import { kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, systemKernel, type KernelConfig, type KernelEnv } from "../config";
+import { ensureDefaultProject } from "../default-projects";
 import { writeDriveFile } from "../drive";
 import { introduceMembers } from "../introductions";
 import { openProject } from "../projects";
@@ -47,6 +48,7 @@ const seedPeople = async (env: KernelEnv, now: Date): Promise<void> =>
     for (const person of DEMO_PEOPLE)
     {
         await env.store.ensureMember(LOCAL_TENANT.id, { userId: person.userId, role: "member", name: person.name }, iso(now));
+        await ensureDefaultProject(systemKernel(LOCAL_TENANT.id, "script", env), person.userId, now);
 
         if (await env.store.findLocalAccount(person.email) === undefined)
         {

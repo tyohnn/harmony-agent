@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { isPrefetch, projectOfPath } from "./lastProject";
 import { activeHref, activityBadge, channelOf, drillsDown, layerOf, homeLanding, PROJECT_TONES, projectCards, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
@@ -109,18 +110,26 @@ describe("사이드바의 프로젝트 카드", () =>
 
 describe("「홈」(/sessions)", () =>
 {
-    it("「홈」은 세션이 가장 최근에 움직인 프로젝트로 간다. 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트이고, 프로젝트가 없으면 프로젝트 목록이다", () =>
+    it("「홈」은 마지막에 연 프로젝트로 가고, 없으면 기본 프로젝트로 간다", () =>
     {
-        const projects = [{ id: "p-1" }, { id: "p-2" }, { id: "p-gone" }];
-        const sessions = [
-            { id: "s-1", title: "가", projectId: "p-1", updatedAt: "2026-11-17T01:00:00Z" },
-            { id: "s-2", title: "나", projectId: "p-2", updatedAt: "2026-11-17T03:00:00Z" },
-            { id: "s-x", title: "다", projectId: "p-hidden", updatedAt: "2026-11-17T09:00:00Z" },
+        const projects = [
+            { id: "p-1", createdBy: "u-me" },
+            { id: "p-theirs", isDefault: true, createdBy: "u-peer" },
+            { id: "p-mine", isDefault: true, createdBy: "u-me" },
         ];
 
-        expect(homeLanding({ sessions, projects })).toBe("/projects/p-2");
-        expect(homeLanding({ sessions: [], projects })).toBe("/projects/p-1");
-        expect(homeLanding({ sessions, projects: [] })).toBe("/projects");
+        expect(homeLanding({ lastProjectId: "p-1", me: "u-me", projects })).toBe("/projects/p-1");
+        expect(homeLanding({ me: "u-me", projects })).toBe("/projects/p-mine");
+        // ⚠ 볼 수 없게 된 프로젝트의 번호가 남았으면 기본 프로젝트로 가고, 소유자가 보는 남의 기본 프로젝트로는 가지 않는다
+        expect(homeLanding({ lastProjectId: "p-gone", me: "u-me", projects })).toBe("/projects/p-mine");
+        expect(homeLanding({ me: "u-other", projects })).toBe("/projects");
+
+        // ⚠ 프로젝트 화면으로 온 이동만 마지막에 연 프로젝트로 적고, 미리 읽기는 적지 않는다
+        expect(projectOfPath("/projects/p-1")).toBe("p-1");
+        expect(projectOfPath("/projects")).toBeUndefined();
+        expect(projectOfPath("/projects/p-1/settings")).toBeUndefined();
+        expect(isPrefetch((name) => (name === "next-router-prefetch" ? "1" : null))).toBe(true);
+        expect(isPrefetch(() => null)).toBe(false);
     });
 });
 

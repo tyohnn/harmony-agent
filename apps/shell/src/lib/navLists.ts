@@ -34,6 +34,9 @@ export type Visibility = "public" | "private";
 export interface NavTeam extends Named
 {
     readonly visibility?: Visibility;
+    /** 그 사람의 기본 프로젝트면 참이다(2026-11-20). 「홈」이 마지막에 연 프로젝트가 없을 때 간다 */
+    readonly isDefault?: boolean;
+    readonly createdBy?: string;
 }
 
 export interface NavProject extends Named
@@ -65,7 +68,7 @@ const isTeam = (value: unknown): value is NavTeam => isNamed(value) && isRecord(
 
 const isProject = (value: unknown): value is NavProject =>
     isNamed(value) && isRecord(value) && typeof value.pinned === "boolean" && Array.isArray(value.teamIds) && value.teamIds.every((id) => typeof id === "string") && optionalString(value.createdAt)
-    && isVisibility(value.visibility);
+    && isVisibility(value.visibility) && (value.isDefault === undefined || typeof value.isDefault === "boolean") && optionalString(value.createdBy);
 
 export interface NavLists
 {

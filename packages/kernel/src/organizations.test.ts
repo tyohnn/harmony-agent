@@ -277,7 +277,7 @@ describe("구성원 제거하기와 역할", () =>
         await env.store.ensureMember(owner.tenantId, { userId: PEER.userId, role: "member", name: PEER.name });
 
         expect(await changeMember(owner, PEER.userId, { kind: "remove" }, LATER)).toEqual({ kind: "changed" });
-        expect((await env.store.listProjects(otherId)).map((project) => project.createdBy)).toEqual([PEER.userId]);
+        expect((await env.store.listProjects(otherId)).filter((project) => project.isDefault !== true).map((project) => project.createdBy)).toEqual([PEER.userId]);
     });
 
     it("구성원은 다른 사람을 빼거나 역할을 바꾸지 못하고, 없는 사람은 없는 것으로 답한다", async () =>
