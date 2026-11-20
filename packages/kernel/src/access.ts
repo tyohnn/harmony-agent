@@ -1,4 +1,4 @@
-import { audienceOf, canSeeChannel, managedInstanceIds, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
+import { audienceOf, canSeeChannel, hirersOf, managedInstanceIds, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 
@@ -27,7 +27,7 @@ export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
         config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), teams, projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), hirers: hirersOf(instances), teams, projects };
 };
 
 export type SeatSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header">;

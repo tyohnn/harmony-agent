@@ -11,18 +11,3 @@ import type { Project } from "./store-projects";
  */
 export const canControlProject = (project: Pick<Project, "createdBy">, principal: Principal): boolean =>
     principal.kind === "system" || principal.userId === project.createdBy;
-
-/**
- * 그 고용한 에이전트가 다른 사람이 만든 프로젝트를 이미 맡았는가(보안 리뷰 2026-11-18). 그렇다면 `maker` 의 프로젝트의 코디네이터로 고르지 못한다.
- *
- * ⚠ 자리 없이 실행된 고용한 에이전트의 턴(일정 · 웹훅 · 앱 이벤트 · 지금 실행)은 그 고용한 에이전트가 맡은 프로젝트를 만든 사람의 연결로 돈다(커널의 `projectOfDeployment`).
- *    남이 그 고용한 에이전트를 제 프로젝트의 코디네이터로 고르면 맡은 프로젝트가 둘이 되어 실행 주체가 바뀐다. 그래서 고용한 에이전트 하나는 한 사람이 만든 프로젝트들만 맡는다.
- * ⚠ 코디네이터를 바꾸는 그 프로젝트(`except`)는 세지 않는다.
- */
-export const coordinatesOthersProject = (
-    projects: ReadonlyArray<Pick<Project, "id" | "createdBy" | "coordinator">>,
-    deploymentId: string,
-    maker: string,
-    except?: string,
-): boolean =>
-    projects.some((project) => project.id !== except && project.coordinator.type === "instance" && project.coordinator.instanceId === deploymentId && project.createdBy !== maker);

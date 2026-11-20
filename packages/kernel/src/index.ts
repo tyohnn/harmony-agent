@@ -36,7 +36,7 @@ export {
     subscribe,
     unqueue,
 } from "./sessions";
-export { agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./sessions";
+export { agentInstanceNames, agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { setDeploymentStatus, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
@@ -87,7 +87,7 @@ export { introduceMembers } from "./introductions";
 export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
 export { myPermissionRules, revokeMyPermissionRule } from "./my-permission-rules";
-export { ensureHarmonies } from "./harmony";
+export { ensureHarmonies, harmonyEntry } from "./harmony";
 export { isManagedDeployment } from "./managed";
 export { channelToggles, setChannelToggle, type ChannelToggles, type ToggleRow } from "./toggles";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";
@@ -109,7 +109,7 @@ export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
 export type { DriveCaller, DriveChange, DriveEntry, DriveWrite, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";
 export { resealVault } from "./vault-rotation";
-export { controlsAgent, controlsDeployment } from "./project-control";
+export { ownsDeployment } from "./project-control";
 export { sessionAppConfig, sessionSpec, sessionVisible, specHash, withDeploymentCredentials, withSessionCredentials, type SessionAppConfig } from "./session-spec";
 export type { SessionEnvironment } from "./session-spec";
 export type { ResealReport, ResealResult } from "./vault-rotation";

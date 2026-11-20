@@ -276,7 +276,8 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
 
     it("볼 수 없는 비공개 팀의 코디네이터인 고용한 에이전트를 보관하려 하면, 거절은 그 팀의 이름 · 번호 없이 수로만 알린다", async () =>
     {
-        const hidden = await ledTeamInLedger(me, "숨은 팀", "private");
+        // ⚠ 고용한 에이전트는 고용한 사람만 움직인다(2026-11-20). 동료가 고용한 에이전트가 동료가 볼 수 없는 비공개 팀의 팀장인 장면이다
+        const hidden = await ledTeamInLedger(colleague, "숨은 팀", "private");
 
         expect(await setDeploymentStatus(hidden.leadId, "archive", colleague)).toEqual({ kind: "coordinating", channels: [], hidden: 1 });
     });

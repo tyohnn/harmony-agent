@@ -32,6 +32,18 @@ export const harmonyOf = async (config: KernelConfig): Promise<AgentInstance | u
 };
 
 /**
+ * 하모니의 내부 줄과 그 정의(2026-11-20). 하모니는 어느 사람의 것도 아니라 사람이 부르는 목록(`listAgentInstances` · `listAgents`)에 서지 않는다.
+ * 사이드바의 하모니 자리 · 받는 이처럼 하모니를 가리켜 여는 창구가 이것으로 따로 싣는다. 보관한 하모니는 없는 것이다.
+ */
+export const harmonyEntry = async (config: KernelConfig): Promise<{ readonly instance: AgentInstance; readonly agent: Agent } | undefined> =>
+{
+    const agent = await harmonyAgent(config);
+    const instance = agent === undefined ? undefined : (await config.store.listAgentInstances(config.tenantId, agent.id)).find((row) => row.status !== "archived");
+
+    return agent === undefined || instance === undefined ? undefined : { instance, agent };
+};
+
+/**
  * 하모니를 「전체」 팀의 팀원이자 팀 코디네이터로 세운다(2026-11-10). 이미 그렇다면 아무것도 바꾸지 않는다.
  *
  * ⚠ DB 를 바로 써서 커널의 `managed` 판정(`addTeamMember` · `setTeamLead`)을 지나지 않는 길은 여기 하나다.

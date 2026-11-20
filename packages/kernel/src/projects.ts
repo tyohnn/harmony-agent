@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canEditPurpose, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canJoinProject, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listApps } from "./apps";
@@ -108,7 +108,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return plan;
     }
 
-    // ⚠ 코디네이터는 하모니라 모든 사람의 프로젝트를 맡는다. 그래서 `coordinatesOthersProject`(고용한 에이전트 하나는 한 사람의 프로젝트들만)를 걸지 않는다.
+    // ⚠ 코디네이터는 하모니라 모든 사람의 프로젝트를 맡는다. 하모니는 어느 사람의 것도 아니라 `canJoinProject`(만든 사람이 고용한 에이전트만)를 걸지 않는다.
     //    하모니의 자리 없는 턴은 맡은 프로젝트가 여럿이라 프로젝트 없는 턴이다(`runner.ts` 의 `projectOfDeployment`)
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
@@ -137,8 +137,9 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 /**
  * 조직의 에이전트를 프로젝트에 더한다. 그 프로젝트 공간을 읽고 쓰게 되고, 하모니가 일을 맡길 수 있다. 사람은 더하지 않는다(`person`, 2026-11-17).
  * 하모니는 이미 코디네이터라 따로 더하지 않는다(`managed`). 더하는 사람도 빼는 사람처럼 만든 사람 하나이고 다른 조직원은 `view-only` 다(2026-11-19).
+ * 더하는 에이전트는 만든 사람이 고용한 것만이고 남이 고용한 에이전트는 없는 에이전트와 같다(`agent_missing`, 2026-11-20).
  */
-export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | "view-only" | undefined> =>
+export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | "view-only" | "agent_missing" | undefined> =>
 {
     // ⚠ 프로젝트를 다루는 사람은 만든 사람 한 명이다(2026-11-17 · 2026-11-18). 사람을 들이는 길은 없고, 에이전트만 더한다
     if (invitee.type === "user")
@@ -161,6 +162,14 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
     if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
     {
         return "view-only";
+    }
+
+    // ⚠ 프로젝트에는 만든 사람이 고용한 에이전트만 더한다(2026-11-20, 도메인의 `canJoinProject`). 남이 고용한 에이전트는 없는 것과 같다
+    const agent = await config.store.getAgentInstance(config.tenantId, invitee.instanceId);
+
+    if (agent === undefined || !canJoinProject(before, agent))
+    {
+        return "agent_missing";
     }
 
     const project = await config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());

@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type AgentInstance } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { computerView, restartComputer } from "./computers";
+import { computerView, restartComputer, startComputer } from "./computers";
 import { kernelFor, systemKernel, type KernelConfig } from "./config";
 import {
     archiveEnvironment,
@@ -67,13 +67,30 @@ const deploy = async (name: string, config: KernelConfig, environmentId?: string
     return (await hire(agent.id, { name, ...(environmentId === undefined ? {} : { environmentId }) }, config))?.id;
 };
 
-/** 환경이 적히지 않은 고용한 에이전트(하모니처럼 DB 에 바로 고용한 에이전트) */
-const bareDeployment = async (): Promise<AgentInstance | undefined> =>
-{
-    const agent = await createAgent(blankConfig("환경 없는 에이전트"), owner);
-    const memory = await owner.store.createMemoryStore(owner.tenantId, { id: randomUUID(), name: "환경 없는 에이전트", createdAt: new Date().toISOString() });
+const userOf = (config: KernelConfig): string => (config.principal.kind === "person" ? config.principal.userId : "");
 
-    return owner.store.hire(owner.tenantId, { id: randomUUID(), agentId: agent.id, name: "환경 없는 에이전트", home: "/homes/bare", memoryStoreId: memory.id, hiredAt: new Date().toISOString() });
+/** 환경이 적히지 않은 고용한 에이전트(하모니처럼 DB 에 바로 고용한 에이전트). 고용한 사람은 그 설정의 사람이다 */
+const bareDeployment = async (hirer: KernelConfig = owner): Promise<AgentInstance | undefined> =>
+{
+    const agent = await createAgent(blankConfig("환경 없는 에이전트"), hirer);
+    const memory = await hirer.store.createMemoryStore(hirer.tenantId, { id: randomUUID(), name: "환경 없는 에이전트", createdAt: new Date().toISOString() });
+
+    return hirer.store.hire(hirer.tenantId, { id: randomUUID(), agentId: agent.id, name: "환경 없는 에이전트", home: "/homes/bare", memoryStoreId: memory.id, hiredAt: new Date().toISOString(), hiredBy: userOf(hirer) });
+};
+
+/**
+ * 고용한 사람과 적힌 환경의 주인이 다른 고용한 에이전트. 고용은 내 환경만 고르므로(2026-11-19) 지금은 DB 에 바로 적은 옛 줄에만 있다.
+ * 컴퓨터는 그 환경으로 뜬다
+ */
+const hiredWithOthersEnvironment = async (name: string, hirer: KernelConfig, environmentId: string): Promise<string> =>
+{
+    const agent = await createAgent(blankConfig(name), hirer);
+    const memory = await hirer.store.createMemoryStore(hirer.tenantId, { id: randomUUID(), name, createdAt: new Date().toISOString() });
+    const hired = await hirer.store.hire(hirer.tenantId, { id: randomUUID(), agentId: agent.id, name, home: `/homes/${name}`, memoryStoreId: memory.id, hiredAt: new Date().toISOString(), hiredBy: userOf(hirer), environmentId });
+
+    await startComputer(hired?.id ?? "", hirer, { fresh: true, now: new Date() });
+
+    return hired?.id ?? "";
 };
 
 /** 그 사람이 실행 주체인 턴의 설정 */
@@ -114,13 +131,16 @@ describe("환경의 주인", () =>
         const theirs = await made("동료의 환경", colleague);
         const mine = await made("내 환경", owner);
         const deployment = await deploy("동료의 에이전트", colleague, theirs) ?? "";
+        const legacy = await hiredWithOthersEnvironment("동료의 환경이 적힌 내 에이전트", owner, theirs);
         const bare = await bareDeployment();
 
-        expect(await setDeploymentEnvironment(deployment, mine, owner)).toBe("view-only");
+        // ⚠ 남이 고용한 에이전트는 없는 것이다(2026-11-20). 내가 고용했어도 남의 환경이 적혔으면 그 환경의 주인만 바꾼다
+        expect(await setDeploymentEnvironment(deployment, mine, owner)).toBeUndefined();
         expect((await owner.store.getAgentInstance(owner.tenantId, deployment))?.environmentId).toBe(theirs);
-        // ⚠ 환경이 적히지 않은 고용한 에이전트는 누구나 자기 환경을 적는다. 그다음부터는 그 환경의 주인만 바꾼다
+        expect(await setDeploymentEnvironment(legacy, mine, owner)).toBe("view-only");
+        // ⚠ 환경이 적히지 않은 고용한 에이전트는 고용한 사람이 자기 환경을 적는다
         expect(await setDeploymentEnvironment(bare?.id ?? "", mine, owner)).toMatchObject({ environmentId: mine });
-        expect(await setDeploymentEnvironment(bare?.id ?? "", theirs, colleague)).toBe("view-only");
+        expect(await setDeploymentEnvironment(bare?.id ?? "", theirs, colleague)).toBeUndefined();
         const second = await made("동료의 둘째 환경", colleague);
 
         expect(await setDeploymentEnvironment(deployment, second, colleague)).toMatchObject({ environmentId: second });
@@ -247,7 +267,7 @@ describe("환경의 주인", () =>
     it("두 사람: 고용한 에이전트의 컴퓨터를 남이 보면 환경의 이름과 옛 설정인지만 받고, 설정 · 컴퓨터 · 메타데이터 · 비밀의 이름은 받지 않는다", async () =>
     {
         const theirs = await made("동료의 환경", colleague, { metadata: { team: "growth-비밀팀" }, secrets: { env_vars: [{ name: "MY_API_KEY", value: SECRET }], network: [{ host: "api.github.com", header: "X-Token", value: SECRET }] } });
-        const deployment = await deploy("동료의 에이전트", colleague, theirs) ?? "";
+        const deployment = await hiredWithOthersEnvironment("동료의 환경이 적힌 내 에이전트", owner, theirs);
 
         await updateEnvironment(theirs, draft("동료의 환경", { config: { type: "cloud", networking: { type: "unrestricted" } }, metadata: { team: "growth-비밀팀" } }), colleague);
 
@@ -255,17 +275,20 @@ describe("환경의 주인", () =>
 
         expect(seen).toEqual({ kind: "others", environment: { name: "동료의 환경" }, drift: "changed" });
         expect(JSON.stringify(seen)).not.toMatch(/api\.example\.com|api\.github\.com|MY_API_KEY|X-Token|growth|unrestricted/);
-        expect(await computerView(deployment, colleague)).toMatchObject({ kind: "full", environment: { id: theirs, metadata: { team: "growth-비밀팀" } }, drift: "changed", changed: ["networking"] });
+        // 남이 고용한 에이전트의 컴퓨터는 환경의 주인에게도 없는 것이다(2026-11-20)
+        expect(await computerView(deployment, colleague)).toBeUndefined();
     });
 
-    it("두 사람: 고용한 에이전트의 컴퓨터는 그 고용한 에이전트에 적힌 환경의 주인만 새 설정으로 다시 띄우고, 다른 사람이 하면 view-only 다", async () =>
+    it("두 사람: 고용한 에이전트의 컴퓨터는 고용한 사람이 그 고용한 에이전트에 적힌 환경의 주인일 때만 새 설정으로 다시 띄우고, 남이 고용한 에이전트는 없는 것이다(missing)", async () =>
     {
         const theirs = await made("동료의 환경", colleague);
         const deployment = await deploy("동료의 에이전트", colleague, theirs) ?? "";
+        const legacy = await hiredWithOthersEnvironment("동료의 환경이 적힌 내 에이전트", owner, theirs);
         const before = await owner.store.getComputer(owner.tenantId, deployment);
         const later = new Date("2030-01-01T00:00:00.000Z");
 
-        expect(await restartComputer(deployment, owner, later)).toBe("view-only");
+        expect(await restartComputer(deployment, owner, later)).toBe("missing");
+        expect(await restartComputer(legacy, owner, later)).toBe("view-only");
         expect((await owner.store.getComputer(owner.tenantId, deployment))?.bootedAt).toBe(before?.bootedAt);
         expect(await restartComputer(deployment, colleague, later)).toMatchObject({ bootedAt: later.toISOString() });
         expect(await restartComputer("00000000-0000-4000-8000-000000000000", colleague)).toBe("missing");
@@ -275,7 +298,7 @@ describe("환경의 주인", () =>
     {
         const theirs = await made("동료의 환경", colleague, { config: { type: "cloud", networking: { type: "limited", allowed_hosts: ["internal.growth.example"] } } });
         const mine = await made("내 환경", owner);
-        const deployment = await deploy("동료의 에이전트", colleague, theirs) ?? "";
+        const deployment = await hiredWithOthersEnvironment("동료의 환경이 적힌 내 에이전트", owner, theirs);
 
         // ⚠ 남의 환경이 적힌 고용한 에이전트는 내가 옮기지 못해서, 그 주인이 옮긴 뒤처럼 DB 에 바로 적는다
         expect(await owner.store.updateAgentInstance(owner.tenantId, deployment, { environmentId: mine }, new Date().toISOString())).toMatchObject({ environmentId: mine });

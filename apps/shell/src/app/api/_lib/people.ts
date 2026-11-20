@@ -1,4 +1,4 @@
-import { listAgentInstances, listPeople, type Actor, type KernelConfig, type Team } from "@os-playground/kernel";
+import { agentInstanceNames, listPeople, type Actor, type KernelConfig, type Team } from "@os-playground/kernel";
 
 import type { ActorNames } from "@/lib/drive";
 
@@ -10,9 +10,10 @@ import type { ActorNames } from "@/lib/drive";
  */
 export const actorNames = async (kernel: KernelConfig): Promise<ActorNames> =>
 {
-    const [instances, people] = await Promise.all([listAgentInstances(kernel), listPeople(kernel)]);
+    // ⚠ 남이 고용한 에이전트도 팀원 · 코디네이터 · 쓴 이로 서므로 이름은 조직 모두에서 읽는다(이름만, 2026-11-20)
+    const [instances, people] = await Promise.all([agentInstanceNames(kernel), listPeople(kernel)]);
 
-    return { users: Object.fromEntries(people.map((person) => [person.userId, person.name ?? "사람"])), instances: Object.fromEntries(instances.map((instance) => [instance.id, instance.name])) };
+    return { users: Object.fromEntries(people.map((person) => [person.userId, person.name ?? "사람"])), instances };
 };
 
 export type NamedActor = Actor & { readonly name: string };
