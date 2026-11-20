@@ -186,6 +186,9 @@ describe("끝내기와 다시 열기", () =>
         expect(refusal(transition(taken, { kind: "complete", result: "  " }, copy, scene))).toBe("result_missing");
         expect(refusal(transition(taken, { kind: "complete", result: "첫 줄\n둘째 줄" }, copy, scene))).toBe("result_multiline");
         expect(refusal(transition(taken, { kind: "complete", result: "가".repeat(2001) }, copy, scene))).toBe("too_long");
+        // ⚠ 거절 이유와 같은 글도 결과 한 줄이다. 결과와 거절을 같은 글로 돌려주면 이 글이 거절로 읽힌다
+        expect(transition(taken, { kind: "complete", result: "too_long" }, copy, scene)).toEqual({ kind: "ok", patch: { status: "done", result: "too_long" } });
+        expect(transition(taken, { kind: "fail", result: "result_missing" }, copy, scene)).toEqual({ kind: "ok", patch: { status: "failed", result: "result_missing" } });
     });
 
     it("자식이 하나라도 끝나지 않은 작업은 완료하지 못한다 — 완료는 담당자의 검토다", () =>

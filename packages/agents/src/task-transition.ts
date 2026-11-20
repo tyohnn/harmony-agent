@@ -31,25 +31,26 @@ export type TransitionVerdict =
 
 const refused = (reason: TransitionRefusal): TransitionVerdict => ({ kind: "refused", reason });
 
+/** 다듬은 결과 한 줄이거나 거절의 이유. 결과 글이 거절 이유와 같은 글이어도 결과로 읽히게 둘을 칸으로 가른다 */
+type ResultLine = { readonly kind: "line"; readonly text: string } | { readonly kind: "refused"; readonly reason: TransitionRefusal };
+
 /** 결과 한 줄을 다듬는다. 앞뒤 빈칸을 떼고, 비었거나 여러 줄이거나 길면 거절의 이유다 */
-const resultLine = (text: string): string | TransitionRefusal =>
+const resultLine = (text: string): ResultLine =>
 {
     const trimmed = text.trim();
 
     if (trimmed === "")
     {
-        return "result_missing";
+        return { kind: "refused", reason: "result_missing" };
     }
 
     if (/[\r\n]/.test(trimmed))
     {
-        return "result_multiline";
+        return { kind: "refused", reason: "result_multiline" };
     }
 
-    return trimmed.length > TASK_TEXT_LIMITS.result ? "too_long" : trimmed;
+    return trimmed.length > TASK_TEXT_LIMITS.result ? { kind: "refused", reason: "too_long" } : { kind: "line", text: trimmed };
 };
-
-const isRefusal = (value: string): value is TransitionRefusal => value === "result_missing" || value === "result_multiline" || value === "too_long";
 
 const claim = (task: Task, actor: TaskActor, scene: TaskScene): TransitionVerdict =>
 {
@@ -87,12 +88,12 @@ const complete = (task: Task, text: string, scene: TaskScene): TransitionVerdict
 {
     const result = resultLine(text);
 
-    if (isRefusal(result))
+    if (result.kind === "refused")
     {
-        return refused(result);
+        return refused(result.reason);
     }
 
-    return childrenSettled(task, scene.tasks) ? { kind: "ok", patch: { status: "done", result } } : refused("open_children");
+    return childrenSettled(task, scene.tasks) ? { kind: "ok", patch: { status: "done", result: result.text } } : refused("open_children");
 };
 
 const fail = (text: string | undefined): TransitionVerdict =>
@@ -104,7 +105,7 @@ const fail = (text: string | undefined): TransitionVerdict =>
 
     const result = resultLine(text);
 
-    return isRefusal(result) ? refused(result) : { kind: "ok", patch: { status: "failed", result } };
+    return result.kind === "refused" ? refused(result.reason) : { kind: "ok", patch: { status: "failed", result: result.text } };
 };
 
 /** 그 동작을 할 수 있는 상태 */
