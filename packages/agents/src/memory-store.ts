@@ -21,6 +21,7 @@ import { memoryToggles } from "./memory-toggles";
 import { memoryGithubInstallations } from "./memory-github";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
+import { memoryTasks } from "./memory-tasks";
 import { memoryTenantLog } from "./memory-tenant-log";
 import { memoryTranscripts } from "./memory-transcripts";
 import { memoryConnectorConnections } from "./memory-connector-connections";
@@ -212,6 +213,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryTranscripts(state, hooks),
         ...memorySystemTurns(state, hooks.turnShelf),
         ...memoryTenantLog(state, hooks, save),
+        ...memoryTasks(state, save),
         ...memoryMarketplace(state, save),
         ...memoryConnectorConnections(state, save),
         ...memoryEnvironments(state, save),

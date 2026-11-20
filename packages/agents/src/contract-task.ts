@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import type { Store } from "./store";
-import type { NewTask, TaskStore } from "./store-tasks";
+import type { NewTask } from "./store-tasks";
 import type { Actor, AgentActor } from "./team";
 
 /**
@@ -23,8 +23,6 @@ interface Scene
     readonly projectId: string;
 }
 
-type Ready = () => Promise<Store & TaskStore>;
-
 const sceneIn = async (store: Store, tenantId: string): Promise<Scene> =>
 {
     const maker = await makerIn(store, tenantId);
@@ -38,7 +36,7 @@ const sceneIn = async (store: Store, tenantId: string): Promise<Scene> =>
 
 const draft = (scene: Scene, title: string, extra: Partial<NewTask> = {}): NewTask => ({ id: id(), projectId: scene.projectId, title, createdBy: scene.person, now: at(1), ...extra });
 
-export const taskContract = (ready: Ready, a: string, b: string): void =>
+export const taskContract = (ready: () => Promise<Store>, a: string, b: string): void =>
 {
     it("작업을 만들면 할 일로 서고, 같은 멱등 키로 다시 만들면 처음 만든 작업을 돌려준다", async () =>
     {

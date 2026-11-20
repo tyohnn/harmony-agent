@@ -38,6 +38,7 @@ import { membershipContract } from "./contract-membership";
 import { everyoneTeamContract } from "./contract-everyone";
 import { projectTriggerContract } from "./contract-project-triggers";
 import { teamContract } from "./contract-teams";
+import { taskContract } from "./contract-task";
 import { tenantLogContract } from "./contract-tenant-log";
 import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
@@ -49,7 +50,7 @@ export { coordinatorIn } from "./contract-fixtures";
  * DB 의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 DB 의 규칙이다.**
  *
  * ⚠ 구현마다 빈 DB 를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
- * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts` · `contract-project-triggers.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 호출한다.
+ * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts` · `contract-project-triggers.ts` · `contract-task.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 호출한다.
  */
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -333,5 +334,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         identityContract(ready, A, B);
         membershipContract(ready, A, B);
         agendaContract(ready, A, B);
+        taskContract(ready, A, B);
     });
 };
