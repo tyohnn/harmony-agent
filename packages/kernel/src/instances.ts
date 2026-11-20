@@ -123,7 +123,7 @@ export interface DeploymentSpec
     readonly agentVersion?: number;
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
-    /** 고용한 에이전트가 가리킬 환경. 선택하지 않으면 조직의 기본 환경이다 */
+    /** 고용한 에이전트가 가리킬 환경. 내 환경만 고른다. 선택하지 않으면 만든 사람의 기본 환경이다(2026-11-19) */
     readonly environmentId?: string;
 }
 
@@ -160,7 +160,7 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
         home,
         memoryStoreId: memory.id,
         hiredAt: now.toISOString(),
-        environmentId: environment.environment.id,
+        ...(environment.environment === undefined ? {} : { environmentId: environment.environment.id }),
         ...(spec.agentVersion === undefined ? {} : { agentVersion: spec.agentVersion }),
         ...(spec.initialMessage === undefined || spec.initialMessage.trim() === "" ? {} : { initialMessage: spec.initialMessage.trim() }),
         ...(spec.budgetUsd === undefined ? {} : { budgetUsd: spec.budgetUsd }),

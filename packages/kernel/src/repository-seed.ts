@@ -1,7 +1,7 @@
 import { repositoryLabel, type Environment, type RepositorySource } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
-import { defaultEnvironmentOf, environmentOfDeployment } from "./environments";
+import { defaultEnvironmentOf, environmentOfTurn } from "./environments";
 import { defaultGithubDeps, githubApp, type GithubApp, type GithubDeps } from "./github-app";
 import { repositoryAccess, repositoryTarball } from "./github-repository";
 import { untarGz } from "./untar";
@@ -141,16 +141,22 @@ export const seedForSession = async (session: { readonly id: string; readonly in
 {
     if (session.instanceId !== undefined)
     {
-        const computer = await config.store.getComputer(config.tenantId, session.instanceId);
+        const deployment = await config.store.getAgentInstance(config.tenantId, session.instanceId);
+
+        if (deployment === undefined)
+        {
+            return undefined;
+        }
+
+        // ⚠ 환경이 적히지 않은 배포의 컴퓨터는 기본 설정으로 떠 있다. 그 턴은 실행 주체의 기본 환경의 저장소로 펼친다(2026-11-19)
+        const computer = deployment.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
 
         if (computer !== undefined)
         {
             return seedOfEnvironment({ computer: computer.spec.computer }, config, github, deps);
         }
 
-        const deployment = await config.store.getAgentInstance(config.tenantId, session.instanceId);
-
-        return deployment === undefined ? undefined : seedOfEnvironment(await environmentOfDeployment(deployment, config), config, github, deps);
+        return seedOfEnvironment(await environmentOfTurn(deployment, config), config, github, deps);
     }
 
     const record = await config.store.getSession(config.tenantId, session.id);

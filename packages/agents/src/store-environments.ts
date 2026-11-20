@@ -4,7 +4,7 @@ import type { Metadata } from "./environment-metadata";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
 
 /** 환경을 만들 때 받는 칸. 비밀은 커널이 봉인한 모양(`sealedSecrets`)으로 넘기고, 초안의 `secrets`(값이 든 모양)는 DB 가 읽지 않는다 */
-export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string; readonly sealedSecrets?: StoredEnvironmentSecrets; readonly createdBy?: string };
+export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string; readonly sealedSecrets?: StoredEnvironmentSecrets; readonly createdBy: string };
 
 /** 환경의 고칠 칸. 받은 칸만 바꾼다. 설명을 `null` 로 주면 삭제한다 */
 export interface EnvironmentPatch
@@ -29,11 +29,16 @@ export interface EnvironmentStore
      * 목록은 만든 차례다
      */
     createEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
-    /** 조직의 기본 환경을 세운다. 이미 있으면 받은 칸은 버리고 있던 것을 돌려준다. 조직마다 하나다 */
+    /**
+     * 사람의 기본 환경을 세운다(2026-11-19). 그 사람(`environment.createdBy`)의 것이 이미 있으면 받은 칸은 버리고 있던 것을 돌려준다.
+     * (조직, 사람)마다 하나다
+     */
     ensureDefaultEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
-    defaultEnvironment(tenantId: string): Promise<Environment | undefined>;
+    defaultEnvironment(tenantId: string, createdBy: string): Promise<Environment | undefined>;
+    /** 번호로 읽는다. 조직으로만 좁힌다: 배포의 턴은 실행하는 사람과 상관없이 그 배포에 적힌 환경을 읽는다. 사람에게 보일지는 커널이 정한다 */
     getEnvironment(tenantId: string, id: string): Promise<Environment | undefined>;
-    listEnvironments(tenantId: string): Promise<ReadonlyArray<Environment>>;
+    /** 그 사람이 만든 환경. 만든 차례다 */
+    listEnvironments(tenantId: string, createdBy: string): Promise<ReadonlyArray<Environment>>;
     /** 받은 칸만 바꾸고 고친 때를 적는다. 보관한 환경은 읽기만 해서 `archived` 다 */
     updateEnvironment(tenantId: string, id: string, patch: EnvironmentPatch, now: string): Promise<Environment | "archived" | undefined>;
     /** 보관한다. 이미 보관했으면 처음 보관한 때를 둔다. 기본 환경은 보관하지 못해 `default` 다 */

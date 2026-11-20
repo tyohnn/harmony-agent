@@ -6,11 +6,12 @@ import { rosterOf, seatOf, seesSeat } from "./access";
 import { deploymentRunner, sessionRunner } from "./runner";
 
 import { type KernelConfig } from "./config";
-import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } from "./environments";
+import { defaultEnvironmentOf, environmentForSession, environmentOfTurn } from "./environments";
 
 /**
- * 세션이 실행되는 설정(13단계). 고용한 에이전트의 세션은 그 고용한 에이전트의 컴퓨터가 뜬 설정을, 고용한 에이전트 없는 세션은 그 세션이 적은 환경(없으면 조직의 기본 환경)의
- * 지금 설정을 따른다.
+ * 세션이 실행되는 설정(13단계). 고용한 에이전트의 세션은 그 고용한 에이전트의 컴퓨터가 뜬 설정을, 고용한 에이전트 없는 세션은 그 세션이 적은 환경
+ * (없으면 실행 주체의 기본 환경)의 지금 설정을 따른다. 환경이 적히지 않은 고용한 에이전트(하모니)의 세션은 실행 주체의 기본 환경이다
+ * (2026-11-19, `environments.ts` 의 `environmentOfTurn`).
  *
  * ⚠ **환경의 「앱 자격 증명」(`computer.app_credentials`)은 커널이 지킨다.** 세션 · 고용한 에이전트에 묶인 부름은 그 설정의 금고 줄을 설정에 싣고
  *    (`withSessionCredentials` · `withDeploymentCredentials`), 금고의 토큰을 꺼내는 `bearerFor` 가 그 줄에 없는 앱의 토큰을 내주지 않는다. 그 앱은
@@ -36,7 +37,8 @@ export const specHash = (spec: EnvironmentSpec): string => createHash("sha256").
 /** 세션을 열 때 적을 것: 세션이 실제로 실행된 환경과, 고용한 에이전트의 세션이면 그 컴퓨터가 뜬 설정의 지문과 뜬 때 */
 export interface SessionSetting
 {
-    readonly environmentId: string;
+    /** 실행 주체가 없고 환경이 적히지 않은 배포의 세션은 적지 않는다(기본 설정으로 돈다) */
+    readonly environmentId?: string;
     readonly computer?: { readonly environmentId: string; readonly spec: string; readonly bootedAt: string };
 }
 
@@ -49,8 +51,9 @@ export const sessionSetting = async (config: KernelConfig, instanceId?: string):
     const computer = instanceId === undefined ? undefined : await config.store.getComputer(config.tenantId, instanceId);
     const booted = computer === undefined ? undefined : await config.store.getEnvironment(config.tenantId, computer.environmentId);
     const environmentId = booted?.id ?? await environmentForSession(config, instanceId);
+    const recorded = environmentId === undefined ? {} : { environmentId };
 
-    return computer === undefined ? { environmentId } : { environmentId, computer: { environmentId: computer.environmentId, spec: specHash(computer.spec), bootedAt: computer.bootedAt } };
+    return computer === undefined ? recorded : { ...recorded, computer: { environmentId: computer.environmentId, spec: specHash(computer.spec), bootedAt: computer.bootedAt } };
 };
 
 /**
@@ -88,16 +91,17 @@ export const sessionEnvironment = async (record: SessionRecord, config: KernelCo
 /** 고용한 에이전트의 컴퓨터가 뜬 설정. 컴퓨터가 아직 없으면 고용한 에이전트가 가리키는 환경의 지금 설정이다. 없는 고용한 에이전트면 `undefined` 다 */
 const deploymentSpec = async (deploymentId: string, config: KernelConfig): Promise<EnvironmentSpec | undefined> =>
 {
-    const computer = await config.store.getComputer(config.tenantId, deploymentId);
-
-    if (computer !== undefined)
-    {
-        return computer.spec;
-    }
-
     const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
-    return deployment === undefined ? undefined : specOf(await environmentOfDeployment(deployment, config));
+    if (deployment === undefined)
+    {
+        return undefined;
+    }
+
+    // ⚠ 환경이 적히지 않은 배포의 컴퓨터는 기본 설정으로 떠 있다. 그 세션은 실행 주체의 기본 환경으로 돈다
+    const computer = deployment.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deploymentId);
+
+    return computer?.spec ?? specOf(await environmentOfTurn(deployment, config));
 };
 
 /** 세션이 지금 실행되는 설정 */

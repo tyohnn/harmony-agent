@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { validHost } from "./environment";
-import { canEditSecrets, envNameUsable, sealSecrets, secretHostUsable, secretIssues, secretsChanged, secretsView, SECRETS_LIMIT, type StoredEnvironmentSecrets } from "./environment-secrets";
+import { envNameUsable, sealSecrets, secretHostUsable, secretIssues, secretsChanged, secretsView, SECRETS_LIMIT, type StoredEnvironmentSecrets } from "./environment-secrets";
 
 /**
  * 환경의 비밀(2026-11-08). 값은 받는 모양에만 있고, 밖으로 내는 모양에는 이름 · 호스트 · 헤더만 있다.
@@ -88,15 +88,5 @@ describe("환경의 비밀", () =>
         expect(["CLAUDE_CONFIG_DIR", "ANTHROPIC_CUSTOM_HEADERS", "OS_PLAYGROUND_X", "NODE_OPTIONS", "1BAD"].some(envNameUsable)).toBe(false);
         expect(secretHostUsable("api.github.com", validHost)).toBe(true);
         expect(secretHostUsable("*.vercel.app", validHost)).toBe(false);
-    });
-
-    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 만든 사람이 없는 환경은 소유자만, 사람 없이 실행되는 길은 아무도 바꾸지 못한다", () =>
-    {
-        expect(canEditSecrets({ userId: "u1", role: "owner" }, "u2")).toBe(true);
-        expect(canEditSecrets({ userId: "u2", role: "member" }, "u2")).toBe(true);
-        expect(canEditSecrets({ userId: "u3", role: "member" }, "u2")).toBe(false);
-        expect(canEditSecrets({ userId: "u3", role: "member" }, undefined)).toBe(false);
-        expect(canEditSecrets({ userId: "u1", role: "owner" }, undefined)).toBe(true);
-        expect(canEditSecrets(undefined, "u2")).toBe(false);
     });
 });

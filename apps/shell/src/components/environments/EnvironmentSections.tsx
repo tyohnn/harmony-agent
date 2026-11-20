@@ -44,10 +44,7 @@ export function LocalLimitNotice()
     );
 }
 
-/** 비밀을 바꿀 수 없는 사람에게 단락 위에 서는 한 줄. 소유자와 만든 사람만 바꾼다(2026-11-08) */
-export const SECRETS_LOCKED = "조직 소유자와 이 환경을 만든 사람만 바꿀 수 있어요.";
-
-export function EnvironmentSections({ form, issues, metadataIssues, apps, hostingLocked, secretsLocked = false, onChange }: {
+export function EnvironmentSections({ form, issues, metadataIssues, apps, hostingLocked, onChange }: {
     readonly form: EnvironmentForm;
     readonly issues: Issues;
     /** 보내기 전에 잰 메타데이터 줄의 고칠 곳. 서버가 돌려준 것은 `issues` 로 합쳐 보인다 */
@@ -55,7 +52,6 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
     readonly apps: ReadonlyArray<{ readonly id: string; readonly name: string }>;
     readonly hostingLocked: boolean;
     /** 비밀 두 단락을 읽기만 한다. 이름 · 호스트는 보이고 값은 처음부터 보이지 않는다 */
-    readonly secretsLocked?: boolean;
     readonly onChange: FormChange;
 })
 {
@@ -117,16 +113,13 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
                 )
                 : null}
 
-            <fieldset disabled={secretsLocked} className="min-w-0 border-0 p-0">
-                <Section title="환경 변수" source="harmonybot" description="이 환경을 쓰는 모든 세션에서 에이전트가 읽을 수 있어요. 저장한 값은 다시 보이지 않아요.">
-                    {secretsLocked ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{SECRETS_LOCKED}</p> : null}
-                    <EnvVarFields rows={form.envVars} issues={issues} onChange={(envVars) => onChange({ envVars })} />
-                </Section>
+            <Section title="환경 변수" source="harmonybot" description="이 환경을 쓰는 모든 세션에서 에이전트가 읽을 수 있어요. 저장한 값은 다시 보이지 않아요.">
+                <EnvVarFields rows={form.envVars} issues={issues} onChange={(envVars) => onChange({ envVars })} />
+            </Section>
 
-                <Section title="네트워크 시크릿" source="harmonybot" description="적은 호스트로 가는 요청에만 붙여요. 에이전트에게는 보이지 않아요.">
-                    <NetworkSecretFields rows={form.networkSecrets} issues={issues} onChange={(networkSecrets) => onChange({ networkSecrets })} />
-                </Section>
-            </fieldset>
+            <Section title="네트워크 시크릿" source="harmonybot" description="적은 호스트로 가는 요청에만 붙여요. 에이전트에게는 보이지 않아요.">
+                <NetworkSecretFields rows={form.networkSecrets} issues={issues} onChange={(networkSecrets) => onChange({ networkSecrets })} />
+            </Section>
 
             <Section title="메타데이터" description="내가 정리하려고 적는 키와 값이에요. 에이전트에게는 보이지 않아요.">
                 <MetadataFields rows={form.metadata} issues={{ rows: rowIssues, ...(total === undefined ? {} : { total }) }} onChange={(metadata) => onChange({ metadata })} />

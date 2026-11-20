@@ -51,13 +51,13 @@ const deploy = async (name: string, environmentId?: string): Promise<string> =>
 
 describe("환경", () =>
 {
-    it("조직의 기본 환경은 처음 호출할 때 한 번만 서고, 목록의 맨 앞에 선다", async () =>
+    it("호출한 사람의 기본 환경은 처음 호출할 때 한 번만 그 사람의 것으로 서고, 목록의 맨 앞에 선다", async () =>
     {
         const first = await defaultEnvironmentOf(config);
         const again = await defaultEnvironmentOf(config);
 
         expect(again.id).toBe(first.id);
-        expect(first).toMatchObject({ name: "기본", isDefault: true, config: { networking: { type: "unrestricted" } } });
+        expect(first).toMatchObject({ name: "기본", isDefault: true, createdBy: config.principal.kind === "person" ? config.principal.userId : "", config: { networking: { type: "unrestricted" } } });
         expect((await listEnvironments(config))[0]?.id).toBe(first.id);
     });
 
@@ -74,7 +74,7 @@ describe("환경", () =>
             .toEqual({ kind: "invalid", issues: [{ kind: "invalid_host", at: "config.networking.allowed_hosts.0" }] });
     });
 
-    it("환경을 선택하지 않고 고용하면 조직의 기본 환경을 가리키고, 선택한 환경으로 고용하면 그 환경을 가리킨다", async () =>
+    it("환경을 선택하지 않고 고용하면 만든 사람의 기본 환경을 가리키고, 선택한 환경으로 고용하면 그 환경을 가리킨다", async () =>
     {
         const environmentId = await made("선택한 환경");
         const plain = await config.store.getAgentInstance(config.tenantId, await deploy("기본으로"));
@@ -82,7 +82,7 @@ describe("환경", () =>
 
         expect(plain?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
         expect(chosen?.environmentId).toBe(environmentId);
-        expect((await environmentDeployments({ id: environmentId, isDefault: false }, config)).map((deployment) => deployment.name)).toEqual(["선택해서"]);
+        expect((await environmentDeployments({ id: environmentId }, config)).map((deployment) => deployment.name)).toEqual(["선택해서"]);
     });
 
     it("보관한 환경이나 없는 환경으로는 새 에이전트를 고용하지 못하고, 기본 환경은 보관하지 못한다", async () =>
@@ -99,7 +99,7 @@ describe("환경", () =>
         expect(await updateEnvironment(environmentId, draft("되살리기"), config)).toBe("archived");
     });
 
-    it("고용한 에이전트가 연 세션은 그 고용한 에이전트의 컴퓨터가 뜬 환경을, 고용한 에이전트 없는 세션은 조직의 기본 환경을 기록한다. 고용한 에이전트의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
+    it("배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을, 배포 없는 세션은 연 사람의 기본 환경을 기록한다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
     {
         const environmentId = await made("세션의 환경");
         const deployment = await deploy("세션을 여는 배포", environmentId);

@@ -222,10 +222,3 @@ export const secretsChanged = (draft: EnvironmentSecretsDraft | undefined, exist
 
     return filled || names || hosts;
 };
-
-/**
- * 비밀을 바꿀 수 있는 사람(2026-11-08, 사람의 결정): 조직의 소유자와 그 환경을 만든 사람이다. 다른 구성원은 환경의 나머지 칸은 고쳐도 비밀은
- * 넣거나 바꾸거나 삭제하지 못한다. 만든 사람이 적히지 않은 환경(기본 환경 · 칸이 생기기 전의 환경)은 소유자만 바꾼다. 사람 없이 실행되는 길은 바꾸지 못한다.
- */
-export const canEditSecrets = (person: { readonly userId: string; readonly role: string } | undefined, createdBy: string | undefined): boolean =>
-    person !== undefined && (person.role === "owner" || (createdBy !== undefined && person.userId === createdBy));
