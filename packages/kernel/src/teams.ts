@@ -153,6 +153,17 @@ export const memberRemovals = async (team: Team, config: KernelConfig): Promise<
  * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 다른 고용한 에이전트로 바꾸거나 비우면 `managed` 다.
  */
 export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig): Promise<Team | "managed" | undefined> =>
-    await isEveryone(teamId, config) && (instanceId === null || !await isManagedDeployment(instanceId, config))
-        ? "managed"
-        : config.store.setTeamLead(config.tenantId, teamId, instanceId);
+{
+    if (await isEveryone(teamId, config) && (instanceId === null || !await isManagedDeployment(instanceId, config)))
+    {
+        return "managed";
+    }
+
+    // ⚠ 사람이 세우는 팀 코디네이터는 그 사람이 고용한 에이전트만이다(보안 리뷰 2026-11-20). 하모니는 「전체」의 자리라 위에서 다룬다
+    if (instanceId !== null && !await isManagedDeployment(instanceId, config) && !await ownsDeployment(instanceId, config))
+    {
+        return undefined;
+    }
+
+    return config.store.setTeamLead(config.tenantId, teamId, instanceId);
+};
