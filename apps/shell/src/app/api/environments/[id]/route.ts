@@ -1,13 +1,15 @@
 import { connection } from "next/server";
 
 import { decodeEnvironmentDraft } from "@os-playground/agents";
-import { deleteEnvironment, environmentDeployments, getEnvironment, secretsEditable, updateEnvironment } from "@os-playground/kernel";
+import { deleteEnvironment, environmentDeployments, ownEnvironment, updateEnvironment } from "@os-playground/kernel";
 
 import { environmentWritten } from "../../_lib/environments";
 import { asPerson } from "../../_lib/kernel";
 
 /**
  * 환경 하나. 읽기(이 환경을 가리키는 고용한 에이전트와 함께) · 고치기 · 삭제.
+ *
+ * ⚠ **주인만 읽고 고치고 삭제한다**(2026-11-19, 환경은 사람의 것). 남의 환경은 조직 소유자에게도 없는 환경이라 404 다.
  *
  * ⚠ 환경에는 버전이 없어서 고치면 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 고용한 에이전트 화면이 알린다.
  * ⚠ 보관한 환경은 고치지 못해 409 다. 가리키는 고용한 에이전트나 세션이 있는 환경과 기본 환경은 삭제하지 못해 409 다.
@@ -18,7 +20,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 {
     await connection();
 
-    const environment = await getEnvironment((await params).id, kernel);
+    const environment = await ownEnvironment((await params).id, kernel);
 
     if (environment === undefined)
     {
@@ -27,7 +29,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 
     const deployments = (await environmentDeployments(environment, kernel)).map(({ id, name, agentId, status }) => ({ id, name, agentId, status }));
 
-    return Response.json({ environment, deployments, secretsEditable: secretsEditable(environment, kernel) });
+    return Response.json({ environment, deployments });
 });
 
 export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>

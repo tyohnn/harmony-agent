@@ -33,8 +33,8 @@ export type EnvironmentRow = typeof EnvironmentRow.Type;
 
 const DeploymentLine = Schema.Struct({ id: Schema.String, name: Schema.String, agentId: Schema.String, status: Schema.Literals(["active", "paused", "archived"]) });
 
-/** 상세. `secretsEditable` 은 호출한 사람이 비밀을 바꿀 수 있는지(조직 소유자와 만든 사람)다 */
-export const EnvironmentDetail = Schema.Struct({ environment: EnvironmentRow, deployments: Schema.Array(DeploymentLine), secretsEditable: Schema.Boolean });
+/** 상세. 호출한 사람의 환경만 온다(남의 환경은 404). 볼 수 있으면 곧 내 것이라 모든 칸을 고친다(2026-11-19) */
+export const EnvironmentDetail = Schema.Struct({ environment: EnvironmentRow, deployments: Schema.Array(DeploymentLine) });
 
 export type EnvironmentDetail = typeof EnvironmentDetail.Type;
 
@@ -89,23 +89,32 @@ export const environmentSaveOf = (status: number, body: unknown): EnvironmentSav
 
 const Spec = Schema.Struct({ config: CloudConfig, computer: ComputerSpec });
 
-/** 고용한 에이전트의 컴퓨터: 고용한 에이전트가 지금 가리키는 환경과, 컴퓨터가 실행된 설정과, 둘이 맞는지 */
-export const ComputerView = Schema.Struct({
+const Drift = Schema.Literals(["current", "changed", "moved", "none"]);
+
+/** 고용한 에이전트의 컴퓨터: 고용한 에이전트가 지금 가리키는 환경과, 컴퓨터가 실행된 설정과, 둘이 맞는지. 환경의 주인에게만 온다 */
+const FullComputerView = Schema.Struct({
+    kind: Schema.Literal("full"),
     environment: EnvironmentRow,
     computer: Schema.optionalKey(Schema.Struct({
         environmentId: Schema.String,
         host: Schema.Literal("local"),
         location: Schema.String,
         status: Schema.Literals(["running", "stopped"]),
-        spec: Spec,
+        /** 뜬 설정. 그 설정을 띄운 환경이 내 것일 때만 온다(남의 환경으로 뜬 컴퓨터를 내 환경으로 옮긴 뒤에는 없다, 2026-11-19) */
+        spec: Schema.optionalKey(Spec),
         bootedAt: Schema.String,
         updatedAt: Schema.String,
     })),
-    drift: Schema.Literals(["current", "changed", "moved", "none"]),
+    drift: Drift,
     changed: Schema.Array(Schema.Literals(["networking", "packages", "resources", "app_credentials"])),
     /** 컴퓨터가 뜬 환경의 이름. 고용한 에이전트가 다른 환경으로 옮겨 갔을 때 적는다 */
     bootedFrom: Schema.optionalKey(Schema.String),
 });
+
+/** 다른 사람의 환경을 쓰는 고용한 에이전트의 컴퓨터. 환경의 이름과 옛 설정인지만 온다(2026-11-19) */
+const OthersComputerView = Schema.Struct({ kind: Schema.Literal("others"), environment: Schema.Struct({ name: Schema.String }), drift: Drift });
+
+export const ComputerView = Schema.Union([FullComputerView, OthersComputerView]);
 
 export type ComputerView = typeof ComputerView.Type;
 

@@ -205,7 +205,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await store.ensureTenant({ id: mine, name: "가" });
         await store.ensureTenant({ id: theirs, name: "나" });
 
-        const elsewhere = await store.createEnvironment(theirs, { ...defaultEnvironmentDraft(), name: "남의 환경", id: crypto.randomUUID(), now: "2026-11-05T00:00:00.000Z" });
+        const elsewhere = await store.createEnvironment(theirs, { ...defaultEnvironmentDraft(), name: "남의 환경", id: crypto.randomUUID(), now: "2026-11-05T00:00:00.000Z", createdBy: "00000000-0000-4000-8000-0000000000f3" });
         const header = { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" } as const;
 
         await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);

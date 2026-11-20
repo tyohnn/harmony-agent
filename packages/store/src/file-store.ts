@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type TenantEvent } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedEnvironments, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type TenantEvent } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -265,8 +265,10 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`). 다음 저장부터 걷은 모양으로 적힌다
         const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
         const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
+        // ⚠ 환경이 사람의 것이 되기 전(2026-11-19)의 주인 없는 환경(조직의 기본 환경)은 걷고 그 환경을 가리키던 칸을 비운다. Postgres 는 마이그레이션(20261119010000)이 한다
+        const owned = withOwnedEnvironments({ environments: loaded.environments ?? {}, environmentSecrets: loaded.environmentSecrets ?? {}, agentInstances, sessions: loaded.sessions ?? {} });
 
-        return memoryStore({ ...emptyLedger(), ...teamless, projects, agentInstances, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, agents, versions, ...moved, ...personOnly }, {
+        return memoryStore({ ...emptyLedger(), ...teamless, projects, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, agents, versions, ...moved, ...personOnly, ...owned }, {
             turnShelf: shelf,
             save: (state) =>
             {

@@ -8,10 +8,16 @@ import type { NewEnvironment, Store } from "./store";
 /**
  * DB 계약 가운데 환경과 고용한 에이전트의 컴퓨터(13단계). `storeContract` 가 같은 묶음 안에서 호출한다.
  *
- * ⚠ 누가 환경을 만들고 고치는지, 고용한 에이전트 없는 세션이 어느 환경을 적는지는 커널이 정한다. DB 는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
- *    않았는지)와 기본 환경이 조직마다 하나인지만 지킨다.
+ * ⚠ 누가 환경을 보고 고치는지(주인만), 고용한 에이전트 없는 세션이 어느 환경을 적는지는 커널이 정한다. DB 는 참조가 맞는지(그 테넌트의 환경인지, 보관하지
+ *    않았는지)와 기본 환경이 (조직, 사람)마다 하나인지, 목록 · 기본 환경을 그 사람으로 좁히는 것만 지킨다(2026-11-19).
  */
 const id = (): string => crypto.randomUUID();
+
+/** 환경의 주인 둘(2026-11-19). 환경은 만든 사람의 것이다 */
+const ME = "00000000-0000-4000-8000-000000000101";
+const OTHER = "00000000-0000-4000-8000-000000000102";
+
+const defaultFor = (createdBy: string, now: string, name?: string): NewEnvironment => ({ ...defaultEnvironmentDraft(), ...(name === undefined ? {} : { name }), id: id(), now, createdBy });
 
 const draft = (name: string, patch: Partial<EnvironmentDraft> = {}): NewEnvironment => ({
     ...blankEnvironmentDraft(),
@@ -20,6 +26,7 @@ const draft = (name: string, patch: Partial<EnvironmentDraft> = {}): NewEnvironm
     ...patch,
     id: id(),
     now: "2026-11-05T01:00:00.000Z",
+    createdBy: ME,
 });
 
 const header = { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" } as const;
@@ -54,31 +61,53 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
             hosting: "cloud",
             metadata: {},
             secrets: { env_vars: [], network: [] },
+            createdBy: ME,
             isDefault: false,
             createdAt: "2026-11-05T01:00:00.000Z",
             updatedAt: "2026-11-05T01:00:00.000Z",
         });
         expect(await store.getEnvironment(A, first.id)).toEqual(first);
         expect(await store.getEnvironment(B, first.id)).toBeUndefined();
-        expect((await store.listEnvironments(A)).map((row) => row.id)).toEqual([first.id, second.id]);
-        expect(await store.listEnvironments(B)).toEqual([]);
+        expect((await store.listEnvironments(A, ME)).map((row) => row.id)).toEqual([first.id, second.id]);
+        expect(await store.listEnvironments(B, ME)).toEqual([]);
     });
 
-    it("기본 환경은 조직마다 하나다: 처음 세우면 만들고, 다시 세우면 받은 칸은 버리고 있던 것을 돌려주며, 다른 조직의 기본 환경과 따로다", async () =>
+    it("기본 환경은 (조직, 사람)마다 하나다: 처음 세우면 만들고, 다시 세우면 받은 칸은 버리고 있던 것을 돌려주며, 같은 조직의 다른 사람 · 다른 조직의 기본 환경과 따로다", async () =>
     {
         const store = await ready();
 
-        expect(await store.defaultEnvironment(A)).toBeUndefined();
+        expect(await store.defaultEnvironment(A, ME)).toBeUndefined();
 
-        const made = await store.ensureDefaultEnvironment(A, { ...defaultEnvironmentDraft(), id: id(), now: "2026-11-05T01:00:00.000Z" });
-        const again = await store.ensureDefaultEnvironment(A, { ...defaultEnvironmentDraft(), name: "다른 이름", id: id(), now: "2026-11-05T02:00:00.000Z" });
-        const other = await store.ensureDefaultEnvironment(B, { ...defaultEnvironmentDraft(), id: id(), now: "2026-11-05T03:00:00.000Z" });
+        const made = await store.ensureDefaultEnvironment(A, defaultFor(ME, "2026-11-05T01:00:00.000Z"));
+        const again = await store.ensureDefaultEnvironment(A, defaultFor(ME, "2026-11-05T02:00:00.000Z", "다른 이름"));
+        const colleague = await store.ensureDefaultEnvironment(A, defaultFor(OTHER, "2026-11-05T03:00:00.000Z"));
+        const elsewhere = await store.ensureDefaultEnvironment(B, defaultFor(ME, "2026-11-05T04:00:00.000Z"));
 
-        expect(made).toMatchObject({ name: "기본", isDefault: true, config: { networking: { type: "unrestricted" } } });
+        expect(made).toMatchObject({ name: "기본", isDefault: true, createdBy: ME, config: { networking: { type: "unrestricted" } } });
         expect(again).toEqual(made);
-        expect(await store.defaultEnvironment(A)).toEqual(made);
-        expect(other.id).not.toBe(made.id);
-        expect((await store.listEnvironments(A)).filter((row) => row.isDefault)).toHaveLength(1);
+        expect(await store.defaultEnvironment(A, ME)).toEqual(made);
+        expect(colleague).toMatchObject({ isDefault: true, createdBy: OTHER });
+        expect(new Set([made.id, colleague.id, elsewhere.id]).size).toBe(3);
+        expect((await store.listEnvironments(A, ME)).filter((row) => row.isDefault)).toHaveLength(1);
+    });
+
+    it("두 조직: EnvironmentStore.listEnvironments · EnvironmentStore.defaultEnvironment 는 남의 조직의 환경을 싣지 않고, 같은 조직에서도 그 사람이 만든 환경만 돌려준다(두 사람)", async () =>
+    {
+        const store = await ready();
+        const mine = await store.createEnvironment(A, draft("내 것"));
+        const theirs = await store.createEnvironment(A, { ...draft("남의 것"), createdBy: OTHER });
+        const myDefault = await store.ensureDefaultEnvironment(A, defaultFor(ME, "2026-11-05T02:00:00.000Z"));
+        const neighbor = await store.createEnvironment(B, draft("이웃 조직의 것"));
+
+        await store.ensureDefaultEnvironment(B, defaultFor(ME, "2026-11-05T03:00:00.000Z"));
+
+        expect((await store.listEnvironments(A, ME)).map((row) => row.id)).toEqual([mine.id, myDefault.id]);
+        expect((await store.listEnvironments(A, OTHER)).map((row) => row.id)).toEqual([theirs.id]);
+        expect((await store.listEnvironments(B, ME)).map((row) => row.id)).not.toContain(mine.id);
+        expect((await store.listEnvironments(B, ME)).map((row) => row.id)).toContain(neighbor.id);
+        expect(await store.defaultEnvironment(A, OTHER)).toBeUndefined();
+        expect((await store.defaultEnvironment(B, ME))?.id).not.toBe(myDefault.id);
+        expect(await store.getEnvironment(B, mine.id)).toBeUndefined();
     });
 
     it("환경을 고치면 받은 칸만 바뀌고 고친 때가 바뀌며, 설명을 null 로 주면 삭제한다. 다른 테넌트의 환경은 고치지 못한다", async () =>
@@ -138,7 +167,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
     {
         const store = await ready();
         const made = await store.createEnvironment(A, draft("옛 환경"));
-        const fallback = await store.ensureDefaultEnvironment(A, { ...defaultEnvironmentDraft(), id: id(), now: "2026-11-05T01:00:00.000Z" });
+        const fallback = await store.ensureDefaultEnvironment(A, defaultFor(ME, "2026-11-05T01:00:00.000Z"));
         const archived = await store.archiveEnvironment(A, made.id, "2026-11-05T02:00:00.000Z");
 
         expect(archived).toMatchObject({ id: made.id, archivedAt: "2026-11-05T02:00:00.000Z" });
@@ -201,7 +230,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         const byDeployment = await store.createEnvironment(A, draft("배포가 씀"));
         const bySession = await store.createEnvironment(A, draft("세션이 씀"));
         const unused = await store.createEnvironment(A, draft("아무도 안 씀"));
-        const fallback = await store.ensureDefaultEnvironment(A, { ...defaultEnvironmentDraft(), id: id(), now: "2026-11-05T01:00:00.000Z" });
+        const fallback = await store.ensureDefaultEnvironment(A, defaultFor(ME, "2026-11-05T01:00:00.000Z"));
 
         await hireWith(store, A, byDeployment.id);
         await store.createSession({ id: id(), tenantId: A, header, createdAt: "2026-11-05T01:00:00.000Z", environmentId: bySession.id });
@@ -243,15 +272,15 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
     {
         const store = await ready();
         const sealedSecrets = { env_vars: [{ name: "MY_API_KEY", sealed: "v1.aaaaaaaa.iv.body" }], network: [{ host: "api.github.com", header: "Authorization", sealed: "v1.aaaaaaaa.iv.token" }] };
-        const made = await store.createEnvironment(A, { ...draft("깃허브"), sealedSecrets, createdBy: "00000000-0000-4000-8000-000000000101" });
+        const made = await store.createEnvironment(A, { ...draft("깃허브"), sealedSecrets });
         const shown = { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] };
 
         expect(made.secrets).toEqual(shown);
-        expect(made.createdBy).toBe("00000000-0000-4000-8000-000000000101");
-        expect(JSON.stringify([made, await store.getEnvironment(A, made.id), await store.listEnvironments(A)])).not.toContain("v1.");
+        expect(made.createdBy).toBe(ME);
+        expect(JSON.stringify([made, await store.getEnvironment(A, made.id), await store.listEnvironments(A, ME)])).not.toContain("v1.");
         expect(await store.environmentSecrets(A, made.id)).toEqual(sealedSecrets);
         expect(await store.environmentSecrets(B, made.id)).toBeUndefined();
-        expect(await store.listEnvironments(B)).toEqual([]);
+        expect(await store.listEnvironments(B, ME)).toEqual([]);
 
         const kept = await store.updateEnvironment(A, made.id, { name: "깃허브 2" }, "2026-11-05T02:00:00.000Z");
         const replaced = await store.updateEnvironment(A, made.id, { sealedSecrets: { env_vars: [], network: [] } }, "2026-11-05T03:00:00.000Z");

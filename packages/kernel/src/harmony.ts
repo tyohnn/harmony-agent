@@ -5,7 +5,6 @@ import { harmonyConfig, HARMONY_NAME, isHarmony, type Agent, type AgentInstance 
 
 import { startComputer } from "./computers";
 import type { KernelConfig } from "./config";
-import { defaultEnvironmentOf } from "./environments";
 import { homesDir } from "./instances";
 
 /**
@@ -52,7 +51,6 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstan
 {
     const agent = await harmonyAgent(config)
         ?? await config.store.createAgent(config.tenantId, { id: randomUUID(), config: harmonyConfig(), now: now.toISOString() });
-    const environment = await defaultEnvironmentOf(config, now);
     const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name: HARMONY_NAME, description: `「${HARMONY_NAME}」의 기억`, createdAt: now.toISOString() });
     const id = randomUUID();
     const hired = await config.store.hire(config.tenantId, {
@@ -62,7 +60,6 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstan
         home: join(homesDir(), id),
         memoryStoreId: memory.id,
         hiredAt: now.toISOString(),
-        environmentId: environment.id,
     });
 
     if (hired !== undefined)

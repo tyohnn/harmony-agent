@@ -21,7 +21,7 @@ import {
 
 import { kernelFor, personOf, systemKernel, type KernelConfig, type KernelEnv } from "./config";
 import { ensureDefaultProject } from "./default-projects";
-import { defaultEnvironmentOf } from "./environments";
+import { personalDefaultEnvironment } from "./environments";
 
 /**
  * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 이 파일은 DB 를 읽어 판정에 넘기고 그 답대로 적는다
@@ -51,7 +51,8 @@ export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Pe
 
     await env.store.ensureTenant(tenant, now.toISOString());
     await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name }, now.toISOString());
-    await defaultEnvironmentOf(config, now);
+    await personalDefaultEnvironment(owner.userId, config, now);
+    // ⚠ 기본 프로젝트를 세우며 하모니도 고용한다(`ensureDefaultProject` 가 `ensureHarmony` 를 부른다, 2026-11-20)
     await ensureDefaultProject(config, owner.userId, now);
 };
 
