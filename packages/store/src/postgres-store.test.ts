@@ -3,7 +3,6 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { blankConfig, defaultEnvironmentDraft } from "@os-playground/agents";
 import { coordinatorIn, storeContract } from "@os-playground/agents/contract";
-import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
@@ -253,8 +252,6 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await store.writeDriveFile(tenantId, space?.id ?? "", { id: crypto.randomUUID(), fileId: crypto.randomUUID(), path: "a.md", blob: { key: `drive/${tenantId}/${space?.id ?? ""}/f/${crypto.randomUUID()}`, size: 3, sha256: "a".repeat(64), mediaType: "text/markdown" }, author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:00:01.000Z" });
 
         const rewrite = await client.query("update os.drive_file_version set content = '고친 버전' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
-        const template = await store.createTemplate(tenantId, { id: crypto.randomUUID(), content: SEO_GEO_TEAM, now: "2026-11-05T00:00:02.000Z" });
-        const republish = await client.query("update os.template_version set content = '{}' where template_id = $1", [template.id]).then(() => "updated", (error: Error) => error.message);
         const call = await store.recordAppCall(tenantId, { id: crypto.randomUUID(), appId: "sample-todo", api: "notify", status: 200, at: "2026-11-05T00:00:03.000Z" });
         const forged = await client.query("update os.app_call set status = 403 where id = $1", [call.id]).then(() => "updated", (error: Error) => error.message);
 
@@ -262,7 +259,6 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         expect(update).toMatch(/덧붙이기만 하는 표/);
         expect(rewrite).toMatch(/덧붙이기만 하는 표/);
-        expect(republish).toMatch(/덧붙이기만 하는 표/);
         expect(forged).toMatch(/덧붙이기만 하는 표/);
     });
 

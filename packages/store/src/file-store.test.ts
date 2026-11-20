@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { storeContract } from "@os-playground/agents/contract";
-import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { fileStore } from "./file-store";
 
@@ -198,20 +197,6 @@ describe("파일 DB", () =>
         const read = await fileStore(dir).getAppCredential(tenantId, "sample-todo", "person:u1");
 
         expect(read).toEqual({ tenantId, appId: "sample-todo", holder: "person:u1", status: "connected", scope: "cards.read", missingScope: "cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" });
-    });
-
-    it("11단계 전에 쓴 DB 를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
-    {
-        const dir = mkdtempSync(join(scratch, "templates-"));
-        const tenantId = "00000000-0000-4000-8000-0000000000ac";
-
-        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} }));
-
-        expect(await fileStore(dir).listTemplates(tenantId)).toEqual([]);
-
-        const saved = await fileStore(dir).createTemplate(tenantId, { id: "44444444-4444-4444-8444-444444444444", content: SEO_GEO_TEAM, now: "2026-11-05T00:00:00.000Z" });
-
-        expect(await fileStore(dir).getTemplateVersion(tenantId, saved.id, 1)).toMatchObject({ content: SEO_GEO_TEAM });
     });
 
     it("슬러그 전에 쓴 DB 의 팀은 팀 번호로 슬러그를 받고, 다시 열어도 같다", async () =>

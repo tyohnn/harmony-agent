@@ -10,7 +10,6 @@ import { completeThread } from "./channel-wake";
 import { LOCAL_USER, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
-import { introduceMembers } from "./introductions";
 import { emitter, live } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { projectInLedger } from "./testing/fixtures";
@@ -155,8 +154,8 @@ describe("스레드 세션의 브리핑", () =>
 
     it("팀장의 소개처럼 코디네이터가 일을 넘기지 않고 쓴 메시지의 스레드에서 사람이 팀원을 멘션하면 위임으로 읽지 않는다", async () =>
     {
-        const introduced = await introduceMembers(teamId, [{ instanceId: cast.lead, text: "안녕하세요, 팀장이에요. 일을 나눠 맡을게요." }], config);
-        const rootId = introduced.kind === "introduced" ? introduced.ids[0] ?? "" : "";
+        const introduced = await config.store.addChannelMessage(config.tenantId, { id: crypto.randomUUID(), channel: { kind: "team", teamId }, author: { type: "instance", instanceId: cast.lead }, text: "안녕하세요, 팀장이에요. 일을 나눠 맡을게요.", at: new Date().toISOString() });
+        const rootId = introduced?.id ?? "";
         const replied = await replyInThread(rootId, { text: "@카피 카피도 붙여 줘" }, config);
         const [briefing] = briefings(await settled(replied.kind === "started" ? replied.sessionId : ""));
 

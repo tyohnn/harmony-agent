@@ -40,7 +40,6 @@ import { everyoneTeamContract } from "./contract-everyone";
 import { projectTriggerContract } from "./contract-project-triggers";
 import { teamContract } from "./contract-teams";
 import { tenantLogContract } from "./contract-tenant-log";
-import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
 
@@ -305,7 +304,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
         deploymentContract(ready, A, B);
-        templateContract(ready, A, B);
         channelContract(ready, A, B);
         appAccessContract(ready, A, B);
         appCredentialContract(ready, A, B);

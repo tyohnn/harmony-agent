@@ -27,7 +27,6 @@ import type { OrgSkill, SkillVersion } from "./skill";
 import type { AgentInstance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
-import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
 import type { StoredSkillAdd } from "./memory-skill-listings";
 import type { StoredSkillCall } from "./memory-skill-usage";
 import type { SkillListing } from "./store-skill-listings";
@@ -87,11 +86,6 @@ export interface LedgerState
     triggerSecrets: Record<string, { readonly tenantId: string; readonly secret: string }>;
     /** 트리거의 실행 한 줄. 잡은 차례대로 쌓는다 */
     triggerRuns: Array<{ readonly tenantId: string; readonly triggerId: string; readonly key: string; readonly at: string }>;
-    /** 팀 템플릿과 그 버전들(11단계) */
-    templates: Record<string, TemplateRecord>;
-    templateVersions: Record<string, Array<TemplateVersion>>;
-    /** 팀 번호마다 그 팀이 실행되는 템플릿 */
-    teamTemplates: Record<string, TeamTemplate>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
@@ -240,9 +234,6 @@ export const emptyLedger = (): LedgerState => ({
     projectTriggers: {},
     triggerSecrets: {},
     triggerRuns: [],
-    templates: {},
-    templateVersions: {},
-    teamTemplates: {},
     channelMessages: [],
     threadClosures: {},
     appGrants: {},

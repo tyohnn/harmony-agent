@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import type { ChannelScope } from "./channel";
-import { DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, mediaTypeOf, type DriveBlob } from "./drive-bytes";
+import { DRIVE_FILE_LIMIT, mediaTypeOf, type DriveBlob } from "./drive-bytes";
 import { validMemoryPath } from "./memory";
 import type { MemoryMeta } from "./memory-meta";
 import { inOrg, isOrgOwner, type Actor, type Roster } from "./team";
@@ -135,9 +135,6 @@ export const byteSize = (content: string): number => new TextEncoder().encode(co
 
 /** 글 하나가 파일 하나의 상한(`DRIVE_FILE_LIMIT`) 안인가 */
 export const fitsDrive = (content: string): boolean => byteSize(content) <= DRIVE_FILE_LIMIT;
-
-/** 글 하나가 글로 주고받는 상한(`DRIVE_TEXT_LIMIT`, 1MB) 안인가. 팀 템플릿의 프레임처럼 글로만 받는 자리가 쓴다 */
-export const fitsText = (content: string): boolean => byteSize(content) <= DRIVE_TEXT_LIMIT;
 
 /** 몸의 바이트 수 */
 export const bodySize = (body: DriveBody): number => (body.kind === "stored" ? body.blob.size : byteSize(body.text));

@@ -31,7 +31,7 @@ export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CL
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
 export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedPlan, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
-export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, hasAgentSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
+export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, hasAgentSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
@@ -58,14 +58,6 @@ export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, Project
 export { archiveVerdict, teamRemovalVerdict } from "./coordinator-guard";
 export type { ArchiveVerdict, TeamRemovalVerdict } from "./coordinator-guard";
 export { pickSlug, SLUG_LIMIT, SLUG_TAILS, slugBase, teamSlug, withSlugs } from "./team-slug";
-export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";
-export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";
-export { placeholdersIn, renderTemplate } from "./template-render";
-export type { Placeholder, Rendered, TemplateValues } from "./template-render";
-export { introductionsOf, planInjection } from "./template-plan";
-export type { InjectionInput, InjectionPlan, InstalledApp, Introduction, MissingApp, PlannedMember } from "./template-plan";
-export { diffTemplates, isEmptyDiff } from "./template-diff";
-export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./template-diff";
 export { ENVIRONMENT_PRESETS, presetById, presetDraft, type EnvironmentPreset, type PresetId } from "./environment-presets";
 export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, credentialAllowed, decodeEnvironmentDraft, DEFAULT_ENVIRONMENT_NAME, defaultEnvironmentDraft, DESCRIPTION_LIMIT, EnvironmentDraft, environmentIssues, hasPackages, hostAllowed, LimitedNetworking, managedAgentsBody, MEMORY_PER_VCPU_MB, memoryOf, NAME_LIMIT, Networking, PACKAGE_MANAGERS, Packages, UnrestrictedNetworking, VCPU_LIMIT, validHost } from "./environment";
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";

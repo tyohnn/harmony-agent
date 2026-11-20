@@ -14,7 +14,6 @@ import { getProject, listProjects, openProject, updateProject } from "./projects
 import { flushSession, subscribe } from "./registry";
 import { sessionVisible, withSessionCredentials } from "./session-spec";
 import { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember } from "./teams";
-import { exportTeam } from "./templates";
 import { ledTeamInLedger, projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession } from "./turn-controls";
@@ -249,10 +248,8 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
         expect(await readSessionFile(theirs, ".memory/카피/org/MEMORY.md", colleague)).toEqual({ ok: false, reason: "outside" });
     });
 
-    it("비공개 팀을 볼 수 없는 사람은 그 팀을 템플릿으로 뽑지도, 팀원을 빼지도 못한다", async () =>
+    it("비공개 팀을 볼 수 없는 사람은 그 팀원을 빼지 못한다", async () =>
     {
-        expect(await exportTeam(cast.secret, colleague)).toBeUndefined();
-        expect(await exportTeam(cast.secret, me)).toBeDefined();
         expect(await removeTeamMember(cast.secret, { type: "instance", instanceId: cast.copy }, colleague)).toEqual({ kind: "missing" });
         expect((await getTeam(cast.secret, me))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: cast.copy }));
     });
