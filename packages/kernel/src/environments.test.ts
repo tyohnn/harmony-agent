@@ -99,7 +99,7 @@ describe("환경", () =>
         expect(await updateEnvironment(environmentId, draft("되살리기"), config)).toBe("archived");
     });
 
-    it("배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을, 배포 없는 세션은 연 사람의 기본 환경을 기록한다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
+    it("고용한 에이전트가 연 세션은 그 고용한 에이전트의 컴퓨터가 뜬 환경을, 고용한 에이전트 없는 세션은 연 사람의 기본 환경을 기록한다. 고용한 에이전트의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
     {
         const environmentId = await made("세션의 환경");
         const deployment = await deploy("세션을 여는 배포", environmentId);

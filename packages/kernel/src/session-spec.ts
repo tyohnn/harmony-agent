@@ -37,7 +37,7 @@ export const specHash = (spec: EnvironmentSpec): string => createHash("sha256").
 /** 세션을 열 때 적을 것: 세션이 실제로 실행된 환경과, 고용한 에이전트의 세션이면 그 컴퓨터가 뜬 설정의 지문과 뜬 때 */
 export interface SessionSetting
 {
-    /** 실행 주체가 없고 환경이 적히지 않은 배포의 세션은 적지 않는다(기본 설정으로 돈다) */
+    /** 실행 주체가 없고 환경이 적히지 않은 고용한 에이전트의 세션은 적지 않는다(기본 설정으로 돈다) */
     readonly environmentId?: string;
     readonly computer?: { readonly environmentId: string; readonly spec: string; readonly bootedAt: string };
 }
@@ -98,7 +98,7 @@ const deploymentSpec = async (deploymentId: string, config: KernelConfig): Promi
         return undefined;
     }
 
-    // ⚠ 환경이 적히지 않은 배포의 컴퓨터는 기본 설정으로 떠 있다. 그 세션은 실행 주체의 기본 환경으로 돈다
+    // ⚠ 환경이 적히지 않은 고용한 에이전트의 컴퓨터는 기본 설정으로 떠 있다. 그 세션은 실행 주체의 기본 환경으로 돈다
     const computer = deployment.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deploymentId);
 
     return computer?.spec ?? specOf(await environmentOfTurn(deployment, config));

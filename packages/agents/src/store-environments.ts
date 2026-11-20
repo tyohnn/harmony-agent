@@ -35,7 +35,7 @@ export interface EnvironmentStore
      */
     ensureDefaultEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
     defaultEnvironment(tenantId: string, createdBy: string): Promise<Environment | undefined>;
-    /** 번호로 읽는다. 조직으로만 좁힌다: 배포의 턴은 실행하는 사람과 상관없이 그 배포에 적힌 환경을 읽는다. 사람에게 보일지는 커널이 정한다 */
+    /** 번호로 읽는다. 조직으로만 좁힌다: 고용한 에이전트의 턴은 실행하는 사람과 상관없이 그 고용한 에이전트에 적힌 환경을 읽는다. 사람에게 보일지는 커널이 정한다 */
     getEnvironment(tenantId: string, id: string): Promise<Environment | undefined>;
     /** 그 사람이 만든 환경. 만든 차례다 */
     listEnvironments(tenantId: string, createdBy: string): Promise<ReadonlyArray<Environment>>;

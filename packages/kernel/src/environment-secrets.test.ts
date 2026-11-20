@@ -137,7 +137,7 @@ describe("환경의 비밀", () =>
         }
     });
 
-    it("자리의 비밀은 배포의 컴퓨터가 뜬 환경의 것이고, 배포의 환경을 바꿔도 다시 띄우기 전에는 뜬 환경의 비밀이며, 배포 없는 세션은 연 사람의 기본 환경의 비밀이다", async () =>
+    it("자리의 비밀은 고용한 에이전트의 컴퓨터가 뜬 환경의 것이고, 고용한 에이전트의 환경을 바꿔도 다시 띄우기 전에는 뜬 환경의 비밀이며, 고용한 에이전트 없는 세션은 연 사람의 기본 환경의 비밀이다", async () =>
     {
         const first = await created({ name: "첫 환경" });
         const second = await created({ name: "둘째 환경", secrets: { env_vars: [{ name: "OTHER", value: "둘째" }], network: [] } });

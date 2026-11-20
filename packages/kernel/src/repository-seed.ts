@@ -148,7 +148,7 @@ export const seedForSession = async (session: { readonly id: string; readonly in
             return undefined;
         }
 
-        // ⚠ 환경이 적히지 않은 배포의 컴퓨터는 기본 설정으로 떠 있다. 그 턴은 실행 주체의 기본 환경의 저장소로 펼친다(2026-11-19)
+        // ⚠ 환경이 적히지 않은 고용한 에이전트의 컴퓨터는 기본 설정으로 떠 있다. 그 턴은 실행 주체의 기본 환경의 저장소로 펼친다(2026-11-19)
         const computer = deployment.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
 
         if (computer !== undefined)

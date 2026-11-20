@@ -7,7 +7,7 @@ import type { LedgerState } from "./ledger";
  * (`20261119010000_person_environment.sql`)이 한다.
  *
  * ⚠ 걷는 줄은 조직의 기본 환경이던 줄과 만든 사람 칸이 생기기 전의 줄이다. 그 환경의 봉인한 비밀도 함께 걷는다.
- * ⚠ 그 환경을 가리키던 배포된 에이전트 · 세션은 환경 칸을 비운다. 그 배포된 에이전트의 턴은 실행 주체의 기본 환경으로 돈다(커널의 `environmentOfTurn`).
+ * ⚠ 그 환경을 가리키던 고용한 에이전트 · 세션은 환경 칸을 비운다. 그 고용한 에이전트의 턴은 실행 주체의 기본 환경으로 돈다(커널의 `environmentOfTurn`).
  * ⚠ 두 번 호출해도 같다. 걷은 줄은 다음 쓰기에서 파일에서도 사라진다.
  */
 type LegacyEnvironment = Omit<Environment, "createdBy"> & { readonly createdBy?: string };

@@ -111,7 +111,7 @@ const FullComputerView = Schema.Struct({
     bootedFrom: Schema.optionalKey(Schema.String),
 });
 
-/** 다른 사람의 환경을 쓰는 배포된 에이전트의 컴퓨터. 환경의 이름과 옛 설정인지만 온다(2026-11-19) */
+/** 다른 사람의 환경을 쓰는 고용한 에이전트의 컴퓨터. 환경의 이름과 옛 설정인지만 온다(2026-11-19) */
 const OthersComputerView = Schema.Struct({ kind: Schema.Literal("others"), environment: Schema.Struct({ name: Schema.String }), drift: Drift });
 
 export const ComputerView = Schema.Union([FullComputerView, OthersComputerView]);

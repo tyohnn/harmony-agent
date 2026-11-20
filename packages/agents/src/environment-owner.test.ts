@@ -40,7 +40,7 @@ describe("환경의 주인", () =>
         expect((await store.listEnvironments(tenant, "u1")).map((row) => row.id)).toEqual(["e1"]);
     });
 
-    it("배포된 에이전트에 적힌 환경의 비밀은 실행 주체가 그 환경의 주인이고 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐일 때만 싣는다(프로젝트 채널 · 사람이 연 세션 · 사람 없이 연 그 프로젝트 배포된 에이전트의 세션)", () =>
+    it("고용한 에이전트에 적힌 환경의 비밀은 실행 주체가 그 환경의 주인이고 그 자리에서 턴을 시작하는 사람이 실행 주체 하나뿐일 때만 싣는다(프로젝트 채널 · 사람이 연 세션 · 사람 없이 연 그 프로젝트를 맡은 고용한 에이전트의 세션)", () =>
     {
         const environment = { createdBy: "u1" };
         const u1 = { kind: "person", userId: "u1" } as const;
@@ -53,7 +53,7 @@ describe("환경의 주인", () =>
         expect(carriesEnvironmentSecrets({ runner: { kind: "nobody" }, seat: {}, written: true, projectRun: false }, environment)).toBe(false);
     });
 
-    it("여러 사람이 말할 수 있는 자리(팀 채널 세션, 맡은 프로젝트가 없는 배포된 에이전트의 자리 없는 세션)에는 실행 주체가 주인이어도 비밀을 싣지 않는다", () =>
+    it("여러 사람이 말할 수 있는 자리(팀 채널 세션, 맡은 프로젝트가 없는 고용한 에이전트의 자리 없는 세션)에는 실행 주체가 주인이어도 비밀을 싣지 않는다", () =>
     {
         const environment = { createdBy: "u1" };
         const runner = { kind: "person", userId: "u1" } as const;
@@ -63,7 +63,7 @@ describe("환경의 주인", () =>
         expect(carriesEnvironmentSecrets({ runner, seat: {}, written: true, projectRun: false }, environment)).toBe(false);
     });
 
-    it("환경이 적히지 않은 배포된 에이전트와 배포된 에이전트 없는 세션은 실행 주체의 기본 환경 비밀을 프로젝트 채널 · 사람이 연 세션에만 싣고, 사람 없이 연 세션에는 싣지 않는다", () =>
+    it("환경이 적히지 않은 고용한 에이전트와 고용한 에이전트 없는 세션은 실행 주체의 기본 환경 비밀을 프로젝트 채널 · 사람이 연 세션에만 싣고, 사람 없이 연 세션에는 싣지 않는다", () =>
     {
         const environment = { createdBy: "u1" };
         const runner = { kind: "person", userId: "u1" } as const;

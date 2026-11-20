@@ -34,10 +34,10 @@ import { seal, unseal } from "./vault";
  * 실행 주체의 기본 환경을 적는다.
  *
  * ⚠ **환경은 만든 사람의 것이다**(2026-11-19, 도메인의 `ownsEnvironment`). 주인만 보고(목록 · 상세) 설정 · 컴퓨터 · 비밀 · 이름을 바꾸며 보관하고
- *    삭제한다. 조직 소유자도 남의 환경은 없는 환경으로 답한다(`ownEnvironment`, 창구는 404). 배포를 만들거나 배포의 환경을 바꿀 때도 내 환경만 고른다.
- * ⚠ **기본 환경은 (조직, 사람)마다 하나이고 처음 필요할 때 그 사람의 것으로 선다**(`personalDefaultEnvironment`). 목록 · 환경을 고르지 않은 배포 ·
- *    배포 없는 세션에서 세운다. 환경을 고르지 않은 배포는 만든 사람의 기본 환경을 적는다.
- * ⚠ **배포의 턴은 그 배포에 적힌 환경으로 돈다**(`environmentOfTurn`). 사람이 시작하지 않은 턴(일정 · 웹훅)도 같다. 환경이 적히지 않은 배포(하모니)는
+ *    삭제한다. 조직 소유자도 남의 환경은 없는 환경으로 답한다(`ownEnvironment`, 창구는 404). 에이전트를 고용하거나 고용한 에이전트의 환경을 바꿀 때도 내 환경만 고른다.
+ * ⚠ **기본 환경은 (조직, 사람)마다 하나이고 처음 필요할 때 그 사람의 것으로 선다**(`personalDefaultEnvironment`). 목록 · 환경을 고르지 않은 고용한 에이전트 ·
+ *    고용한 에이전트 없는 세션에서 세운다. 환경을 고르지 않은 고용한 에이전트는 만든 사람의 기본 환경을 적는다.
+ * ⚠ **고용한 에이전트의 턴은 그 고용한 에이전트에 적힌 환경으로 돈다**(`environmentOfTurn`). 사람이 시작하지 않은 턴(일정 · 웹훅)도 같다. 환경이 적히지 않은 고용한 에이전트(하모니)는
  *    그 턴의 실행 주체의 기본 환경으로, 실행 주체가 없으면 기본 설정(`defaultEnvironmentDraft`)으로 돈다.
  * ⚠ 조직은 호출한 쪽이 경계에서 넘긴 설정(`config.tenantId`)이다(12단계). 사람이면 관문이, 시스템이면 DB 의 줄이 정했다.
  * ⚠ 검사(`environmentIssues`)에 걸리면 만들지도 고치지도 않고 고칠 곳을 돌려준다. Managed Agents 가 400 으로 막는 자리다.
@@ -102,22 +102,22 @@ export const listEnvironments = async (config: KernelConfig): Promise<ReadonlyAr
 };
 
 /**
- * 배포가 가리키는 환경. 주인과 상관없이 그 배포에 적힌 환경이다(컴퓨터를 띄우고 턴의 규격을 읽는다). 적히지 않았으면(하모니) 기본 설정이다.
+ * 고용한 에이전트가 가리키는 환경. 주인과 상관없이 그 고용한 에이전트에 적힌 환경이다(컴퓨터를 띄우고 턴의 규격을 읽는다). 적히지 않았으면(하모니) 기본 설정이다.
  * 턴이 도는 환경은 `environmentOfTurn` 이다.
  *
- * ⚠ 주인을 보지 않고 읽으니 창구에 그대로 싣지 않는다. 배포 화면은 `computers.ts` 의 `computerView` 가 주인에게만 전체를, 다른 사람에게는 이름만 준다.
+ * ⚠ 주인을 보지 않고 읽으니 창구에 그대로 싣지 않는다. 고용한 에이전트 화면은 `computers.ts` 의 `computerView` 가 주인에게만 전체를, 다른 사람에게는 이름만 준다.
  */
 export const environmentOfDeployment = async (deployment: Pick<AgentInstance, "environmentId">, config: KernelConfig): Promise<Environment> =>
     (deployment.environmentId === undefined ? undefined : await config.store.getEnvironment(config.tenantId, deployment.environmentId)) ?? draftEnvironment(config.tenantId);
 
 /**
- * 턴이 도는 환경. 배포에 환경이 적혔으면 실행하는 사람과 상관없이 그 환경이고(일정 · 웹훅도), 적히지 않은 배포와 배포 없는 세션은 실행 주체의
+ * 턴이 도는 환경. 고용한 에이전트에 환경이 적혔으면 실행하는 사람과 상관없이 그 환경이고(일정 · 웹훅도), 적히지 않은 고용한 에이전트와 고용한 에이전트 없는 세션은 실행 주체의
  * 기본 환경, 실행 주체가 없으면 기본 설정이다
  */
 export const environmentOfTurn = async (deployment: Pick<AgentInstance, "environmentId"> | undefined, config: KernelConfig): Promise<Environment> =>
     deployment?.environmentId === undefined ? defaultEnvironmentOf(config) : environmentOfDeployment(deployment, config);
 
-/** 컴퓨터가 없을 때 세션이 적을 환경. 배포에 적힌 환경, 아니면 실행 주체의 기본 환경이다. 실행 주체가 없으면 적지 않는다 */
+/** 컴퓨터가 없을 때 세션이 적을 환경. 고용한 에이전트에 적힌 환경, 아니면 실행 주체의 기본 환경이다. 실행 주체가 없으면 적지 않는다 */
 export const environmentForSession = async (config: KernelConfig, instanceId?: string): Promise<string | undefined> =>
 {
     const deployment = instanceId === undefined ? undefined : await config.store.getAgentInstance(config.tenantId, instanceId);
@@ -126,11 +126,11 @@ export const environmentForSession = async (config: KernelConfig, instanceId?: s
     return environment.id === NO_ENVIRONMENT ? undefined : environment.id;
 };
 
-/** 새 배포가 가리킬 수 있는 환경인지. 없거나 보관했으면 그 이유이다 */
+/** 새 고용한 에이전트가 가리킬 수 있는 환경인지. 없거나 보관했으면 그 이유이다 */
 export type EnvironmentChoice = { readonly kind: "usable"; readonly environment?: Environment } | { readonly kind: "missing" } | { readonly kind: "archived" };
 
 /**
- * 새 배포가 가리킬 환경. 고르지 않으면 호출한 사람의 기본 환경이고(사람 없이 고용하면 적지 않는다), 고르면 내 환경이어야 한다. 남의 환경은 없는 환경이다
+ * 새 고용한 에이전트가 가리킬 환경. 고르지 않으면 호출한 사람의 기본 환경이고(사람 없이 고용하면 적지 않는다), 고르면 내 환경이어야 한다. 남의 환경은 없는 환경이다
  */
 export const chooseEnvironment = async (id: string | undefined, config: KernelConfig): Promise<EnvironmentChoice> =>
 {
@@ -303,21 +303,21 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
     return updated === undefined || updated === "archived" ? updated : { kind: "saved", environment: updated };
 };
 
-/** 보관한다. 읽기만 하고 새 배포가 가리키지 못한다. 이미 가리키는 배포와 세션은 그대로 간다. 기본 환경은 `default`, 남의 환경은 `undefined` 다 */
+/** 보관한다. 읽기만 하고 새 고용한 에이전트가 가리키지 못한다. 이미 가리키는 고용한 에이전트와 세션은 그대로 간다. 기본 환경은 `default`, 남의 환경은 `undefined` 다 */
 export const archiveEnvironment = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Environment | "default" | undefined> =>
     (await ownEnvironment(id, config)) === undefined ? undefined : config.store.archiveEnvironment(config.tenantId, id, now.toISOString());
 
-/** 삭제한다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default`, 남의 환경은 `undefined` 다 */
+/** 삭제한다. 가리키는 고용한 에이전트나 세션이 있으면 `in_use`, 기본 환경이면 `default`, 남의 환경은 `undefined` 다 */
 export const deleteEnvironment = async (id: string, config: KernelConfig): Promise<"deleted" | "in_use" | "default" | undefined> =>
     (await ownEnvironment(id, config)) === undefined ? undefined : config.store.deleteEnvironment(config.tenantId, id);
 
-/** 이 환경을 가리키는 배포. 환경을 적지 않은 배포(하모니)는 어느 환경의 배포도 아니다 */
+/** 이 환경을 가리키는 고용한 에이전트. 환경을 적지 않은 고용한 에이전트(하모니)는 어느 환경의 고용한 에이전트도 아니다 */
 export const environmentDeployments = async (environment: Pick<Environment, "id">, config: KernelConfig): Promise<ReadonlyArray<AgentInstance>> =>
     (await config.store.listAgentInstances(config.tenantId)).filter((deployment) => deployment.environmentId === environment.id);
 
 /**
- * 배포에 지금 적힌 환경을 호출한 사람이 가졌는가. 적힌 환경이 없는 배포(하모니처럼 DB 에 바로 고용한 배포)와 없는 배포는 참이다(없는 배포는 DB 가 답한다).
- * 남이 바꾸면 그 배포로 도는 주인의 턴이 남이 정한 설정(네트워크 · 앱 자격 증명)으로 돈다(보안 리뷰 2026-11-20).
+ * 고용한 에이전트에 지금 적힌 환경을 호출한 사람이 가졌는가. 적힌 환경이 없는 고용한 에이전트(하모니처럼 DB 에 바로 고용한 에이전트)와 없는 고용한 에이전트는 참이다(없는 고용한 에이전트는 DB 가 답한다).
+ * 남이 바꾸면 그 고용한 에이전트로 도는 주인의 턴이 남이 정한 설정(네트워크 · 앱 자격 증명)으로 돈다(보안 리뷰 2026-11-20).
  */
 const ownsWrittenEnvironment = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
@@ -331,7 +331,7 @@ export type DeploymentEnvironmentResult = AgentInstance | "archived" | "managed"
 
 /**
  * 고용한 에이전트가 가리키는 환경을 바꾼다. 보관한 고용한 에이전트는 `archived`, 하모니의 내부 줄(agent_instance)은 `managed`, 없거나 보관한 환경은
- * 그 이유이다. 남의 환경은 없는 환경이다. 지금 남의 환경이 적힌 배포는 `view-only` 다(그 환경의 주인만 바꾼다, `ownsWrittenEnvironment`).
+ * 그 이유이다. 남의 환경은 없는 환경이다. 지금 남의 환경이 적힌 고용한 에이전트는 `view-only` 다(그 환경의 주인만 바꾼다, `ownsWrittenEnvironment`).
  *
  * ⚠ 떠 있는 컴퓨터는 바뀌지 않는다. 다시 띄우기 전까지 옛 환경으로 떠 있고, 화면이 알린다.
  */
@@ -398,23 +398,23 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
 };
 
 /**
- * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포된 에이전트의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포된 에이전트가 가리키는 환경,
- * 환경이 적히지 않은 배포된 에이전트와 배포된 에이전트 없는 세션은 실행 주체의 기본 환경이다(`environmentOfTurn`, 실행 주체가 없으면 비밀이 없다).
+ * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 고용한 에이전트의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 고용한 에이전트가 가리키는 환경,
+ * 환경이 적히지 않은 고용한 에이전트와 고용한 에이전트 없는 세션은 실행 주체의 기본 환경이다(`environmentOfTurn`, 실행 주체가 없으면 비밀이 없다).
  * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
  *
  * ⚠ **싣는지는 도메인의 `carriesEnvironmentSecrets` 하나가 정한다**(보안 리뷰 2026-11-19). 그 턴의 실행 주체가 환경의 주인이고, 그 턴을 시작한
  *    사람(`starter`, 그 턴을 연 말의 말한 이, 사람 없이 시작한 턴이면 `undefined`)이 있으면 실행 주체와 같으며, 그 자리에서 턴을 시작하는
- *    사람이 실행 주체 하나뿐일 때(프로젝트 채널 · 사람이 연 세션, 배포된 에이전트에 적힌 환경이면 사람 없이 연 그 프로젝트 배포된 에이전트의 세션도)만
+ *    사람이 실행 주체 하나뿐일 때(프로젝트 채널 · 사람이 연 세션, 고용한 에이전트에 적힌 환경이면 사람 없이 연 그 프로젝트를 맡은 고용한 에이전트의 세션도)만
  *    싣는다. 팀 채널 세션에는 싣지 않는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
 export const seatSecrets = async (deployment: AgentInstance | undefined, seat: SessionSeat, starter: string | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
 {
-    // ⚠ 환경이 적히지 않은 배포의 컴퓨터는 기본 설정으로 떠 있다. 그 턴의 비밀은 컴퓨터가 아니라 실행 주체의 기본 환경에서 읽는다
+    // ⚠ 환경이 적히지 않은 고용한 에이전트의 컴퓨터는 기본 설정으로 떠 있다. 그 턴의 비밀은 컴퓨터가 아니라 실행 주체의 기본 환경에서 읽는다
     const computer = deployment?.environmentId === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
     const booted = computer === undefined || computer.environmentId === NO_ENVIRONMENT ? undefined : computer.environmentId;
     const environment = booted === undefined ? await environmentOfTurn(deployment, config) : await config.store.getEnvironment(config.tenantId, booted);
-    // ⚠ 자리 없이 연 배포의 세션은 그 배포가 맡은 프로젝트가 하나일 때 만든 사람만 턴을 시작한다(`runner.ts` 의 `projectOfSession` 과 같은 길)
+    // ⚠ 자리 없이 연 고용한 에이전트의 세션은 그 고용한 에이전트가 맡은 프로젝트가 하나일 때 만든 사람만 턴을 시작한다(`runner.ts` 의 `projectOfSession` 과 같은 길)
     const unseated = deployment !== undefined && seat.channel === undefined && seat.openedBy === undefined;
     const projectRun = unseated && (await projectOfDeployment(deployment.id, config)) !== undefined;
     const turn = { runner: runnerOfCall(config), seat, ...(starter === undefined ? {} : { starter }), written: deployment?.environmentId !== undefined, projectRun };
