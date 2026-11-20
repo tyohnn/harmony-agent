@@ -32,6 +32,11 @@ export interface AgentInstance
     readonly memoryStoreId: string;
     readonly hiredAt: string;
     /**
+     * 고용한 사람(2026-11-20, `agent-owner.ts`). 고용한 에이전트는 고용한 사람의 것이라 그 사람만 보고 움직이며 그 에이전트 공간을 읽고 쓴다.
+     * 없는 것은 하모니의 내부 줄뿐이다. 표 `os.agent_instance` 의 `hired_by` 와 짝이다(`20261120000000_person_agent.sql`)
+     */
+    readonly hiredBy?: string;
+    /**
      * 기본 제공 도구와 에이전트 정의의 앱 도구마다의 권한(2026-11-18, `deployment-tools.ts`). 정한 것이 없으면 칸이 없고 모두 자동이다.
      * 표 `os.agent_instance` 의 `tool_permissions`(jsonb, 비면 `{}`)와 짝이다
      */
@@ -60,7 +65,8 @@ export interface DeploymentStore
     /** 환경을 적었으면 그 테넌트의 보관하지 않은 환경이어야 고용한다. 아니면 `undefined` 다 */
     hire(tenantId: string, instance: NewAgentInstance): Promise<AgentInstance | undefined>;
     getAgentInstance(tenantId: string, id: string): Promise<AgentInstance | undefined>;
-    listAgentInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<AgentInstance>>;
+    /** 고용한 차례다. `hiredBy` 를 주면 그 사람이 고용한 줄만 돌려준다(2026-11-20) */
+    listAgentInstances(tenantId: string, agentId?: string, hiredBy?: string): Promise<ReadonlyArray<AgentInstance>>;
     /**
      * 상태 · 이유 · 환경 · 도구 권한을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 고용한 에이전트는 바꾸지 않고 `archived` 를 돌려준다.
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다

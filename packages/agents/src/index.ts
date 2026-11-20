@@ -95,6 +95,8 @@ export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCo
 export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
 export { canControlProject, coordinatesOthersProject } from "./project-control";
+export { withOwnedAgents } from "./agent-legacy";
+export type { AgentLedgerRows } from "./agent-legacy";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
