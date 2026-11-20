@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import { applyTask, soundTask, TASK_LIMITS, type Actor, type Task, type TaskStore } from "@os-playground/agents";
+import { applyTask, needsFit, soundTask, TASK_LIMITS, tidyNeeds, type Actor, type Task, type TaskStore } from "@os-playground/agents";
 
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
@@ -76,8 +76,6 @@ const toTask = (row: TaskRow): Task => ({
 
 const query = async <R extends pg.QueryResultRow>(client: pg.PoolClient, text: string, values: ReadonlyArray<unknown>): Promise<Array<R>> => (await client.query<R>(text, [...values])).rows;
 
-const tidy = (needs: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(needs)].sort();
-
 /** 그 조직의 사람이나 고용한 에이전트인가. 비어 있으면 참이다 */
 const actorHere = async (client: pg.PoolClient, tenantId: string, actor: Actor | null | undefined): Promise<boolean> =>
 {
@@ -99,10 +97,10 @@ const actorHere = async (client: pg.PoolClient, tenantId: string, actor: Actor |
 const instanceHere = async (client: pg.PoolClient, tenantId: string, instanceId: string | null | undefined): Promise<boolean> =>
     instanceId === null || instanceId === undefined || (isUuid(instanceId) && (await query(client, "select 1 from os.agent_instance where tenant_id = $1 and id = $2", [tenantId, instanceId])).length > 0);
 
-/** 앞선 작업이 모두 그 조직 · 그 프로젝트의 다른 작업인가 */
+/** 앞선 작업이 모두 그 프로젝트의 다른 작업인가(도메인의 `needsFit`). 그 조직에서 번호로 찾은 줄만 넘긴다 */
 const needsHere = async (client: pg.PoolClient, tenantId: string, task: Pick<Task, "id" | "projectId">, needs: ReadonlyArray<string>): Promise<boolean> =>
-    needs.every((need) => isUuid(need) && need !== task.id)
-    && Number((await query<{ count: string }>(client, "select count(*) as count from os.task where tenant_id = $1 and project_id = $2 and id = any($3::uuid[])", [tenantId, task.projectId, [...needs]]))[0]?.count ?? 0) === needs.length;
+    needsFit(task, needs, (await query<{ id: string; project_id: string }>(client, "select id, project_id from os.task where tenant_id = $1 and id = any($2::uuid[])", [tenantId, needs.filter(isUuid)]))
+        .map((row) => ({ id: row.id, projectId: row.project_id })));
 
 const readyNow = async (client: pg.PoolClient, task: Task): Promise<boolean> =>
     task.status === "todo"
@@ -158,7 +156,7 @@ export const postgresTasks = ({ rows, transaction }: Database): TaskStore =>
                 }
 
                 const parent = draft.parentId === undefined ? undefined : await one(client, tenantId, draft.parentId);
-                const needs = tidy(draft.needs ?? []);
+                const needs = tidyNeeds(draft.needs ?? []);
                 const [{ ordinal = 1 } = {}] = await query<{ ordinal: number }>(client,
                     "select coalesce(max(ordinal), 0) + 1 as ordinal from os.task where tenant_id = $1 and project_id = $2 and parent_id is not distinct from $3::uuid",
                     [tenantId, draft.projectId, draft.parentId ?? null]);
@@ -330,7 +328,7 @@ export const postgresTasks = ({ rows, transaction }: Database): TaskStore =>
                     return { kind: "missing" };
                 }
 
-                const tidied = tidy(needs);
+                const tidied = tidyNeeds(needs);
 
                 if (!await needsHere(client, tenantId, current, tidied))
                 {

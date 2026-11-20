@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { activeCount, actorOfTask, applyTask, childrenSettled, readiness, type Task, type TaskActor } from "./task";
-import { canCreate, canSetNeeds } from "./task-plan";
+import { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 import { transition } from "./task-transition";
 
 /**
@@ -295,6 +295,12 @@ describe("위계와 한도", () =>
         expect(refusal(canSetNeeds(sibling, ["sibling"], harmony, tasks))).toBe("cycle");
         // ⚠ 부모는 자식이 끝나야 완료하므로, 자식이 부모를 기다리면 둘 다 멈춘다
         expect(refusal(canSetNeeds(leaf, ["root"], harmony, tasks))).toBe("cycle");
+        // DB 의 두 구현이 쓰는 판정: 그 조직에서 찾은 줄 가운데 같은 프로젝트의 다른 작업만 앞선 작업이 된다
+        expect(needsFit(sibling, ["leaf"], tasks)).toBe(true);
+        expect(needsFit(sibling, ["far"], tasks)).toBe(false);
+        expect(needsFit(sibling, ["sibling"], tasks)).toBe(false);
+        expect(needsFit(sibling, ["x"], [task("x", { projectId: "p-2" })])).toBe(false);
+        expect(tidyNeeds(["b", "a", "b"])).toEqual(["a", "b"]);
     });
 
     it("상태 바꾸기는 읽은 버전이 지금과 같을 때만 된다 — 둘이 동시에 담당해도 한쪽만 이긴다", () =>

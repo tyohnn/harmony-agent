@@ -214,6 +214,7 @@ export {
     childrenSettled,
     isFinished,
     readiness,
+    soundTask,
     Task,
     TASK_LIMITS,
     TASK_STATUSES,
@@ -221,10 +222,9 @@ export {
     TaskBlock,
     TaskStatus,
 } from "./task";
-export { sound as soundTask } from "./store-tasks";
 export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
 export type { ApplyOutcome, Readiness, TaskActor, TaskPatch } from "./task";
 export { transition } from "./task-transition";
 export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
-export { canCreate, canSetNeeds } from "./task-plan";
+export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";

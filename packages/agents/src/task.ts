@@ -199,3 +199,18 @@ export const applyTask = (task: Task, expected: number, patch: TaskPatch): Apply
         },
     };
 };
+
+const within = (text: string | undefined, limit: number): boolean => text === undefined || text.length <= limit;
+
+/**
+ * 줄의 모양이 DB 의 검사와 맞는가(`20261120002000_task.sql`). 두 구현이 쓰기 전에 같은 규칙으로 보고, 맞지 않으면 쓰지 않는다.
+ * 막힘이면 막힘의 이유가, 진행 중 · 막힘이면 담당자가 있고, 할 일에는 담당자가 없다.
+ */
+export const soundTask = (task: Task): boolean =>
+    task.title.trim() !== "" && within(task.title, TASK_TEXT_LIMITS.title) && within(task.brief, TASK_TEXT_LIMITS.brief)
+    && within(task.result, TASK_TEXT_LIMITS.result) && within(task.block?.reason, TASK_TEXT_LIMITS.reason) && task.block?.reason !== ""
+    && within(task.idempotencyKey, TASK_TEXT_LIMITS.idempotencyKey) && task.idempotencyKey !== ""
+    && (task.status === "blocked") === (task.block !== undefined)
+    && ((task.status === "in_progress" || task.status === "blocked") ? task.assignee !== undefined : true)
+    && (task.status === "todo" ? task.assignee === undefined : true)
+    && task.depth >= 1 && task.depth <= TASK_LIMITS.depth && (task.parentId === undefined) === (task.depth === 1);

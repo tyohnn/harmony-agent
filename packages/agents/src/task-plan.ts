@@ -118,3 +118,10 @@ export const canSetNeeds = (task: Task, needs: ReadonlyArray<string>, actor: Tas
 
     return { kind: "ok" };
 };
+
+/** 앞선 작업의 번호를 다듬는다. 겹친 번호는 하나로, 번호 차례로. 두 DB 구현이 같은 차례로 적는다 */
+export const tidyNeeds = (needs: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(needs)].sort();
+
+/** 앞선 작업이 모두 그 프로젝트의 다른 작업인가. `found` 는 그 조직에서 그 번호들로 찾은 작업이다(DB 가 조직으로 좁혀 읽는다) */
+export const needsFit = (task: Pick<Task, "id" | "projectId">, needs: ReadonlyArray<string>, found: ReadonlyArray<Pick<Task, "id" | "projectId">>): boolean =>
+    needs.every((need) => need !== task.id && found.some((each) => each.id === need && each.projectId === task.projectId));

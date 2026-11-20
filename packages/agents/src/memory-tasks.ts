@@ -1,6 +1,7 @@
 import { inTenant, ofTenant, type LedgerState } from "./ledger";
-import { sound, type TaskStore } from "./store-tasks";
-import { applyTask, TASK_LIMITS, type Task } from "./task";
+import type { TaskStore } from "./store-tasks";
+import { applyTask, soundTask, TASK_LIMITS, type Task } from "./task";
+import { needsFit, tidyNeeds } from "./task-plan";
 import { sameActor } from "./team";
 
 /**
@@ -10,8 +11,6 @@ import { sameActor } from "./team";
  * ⚠ 읽고 쓰는 사이에 기다림이 없어(`await` 가 없다) 한 프로세스 안에서는 함께 담당해도 한쪽만 이긴다.
  */
 const oldestFirst = (left: Task, right: Task): number => left.createdAt.localeCompare(right.createdAt) || left.ordinal - right.ordinal || left.id.localeCompare(right.id);
-
-const tidy = (needs: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(needs)].sort();
 
 export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
 {
@@ -25,9 +24,8 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
 
         return structuredClone(task);
     };
-    /** 앞선 작업이 모두 같은 프로젝트의 다른 작업인가 */
     const needsHere = (tenantId: string, task: Pick<Task, "id" | "projectId">, needs: ReadonlyArray<string>): boolean =>
-        needs.every((need) => need !== task.id && ofTenant(state.tasks, tenantId, need)?.projectId === task.projectId);
+        needsFit(task, needs, needs.flatMap((need) => ofTenant(state.tasks, tenantId, need) ?? []));
     const isReady = (task: Task): boolean => task.status === "todo" && task.needs.every((need) => state.tasks[need]?.status === "done");
 
     return {
@@ -42,7 +40,7 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
 
             const parent = draft.parentId === undefined ? undefined : ofTenant(state.tasks, tenantId, draft.parentId);
             const depth = parent === undefined ? 1 : parent.depth + 1;
-            const needs = tidy(draft.needs ?? []);
+            const needs = tidyNeeds(draft.needs ?? []);
             const siblings = inProject(tenantId, draft.projectId).filter((each) => each.parentId === draft.parentId);
             const task: Task = {
                 id: draft.id,
@@ -70,7 +68,7 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
                 && inTenant(state, tenantId, draft.createdBy)
                 && instanceHere(tenantId, draft.candidateId)
                 && state.tasks[draft.id] === undefined
-                && sound(task);
+                && soundTask(task);
 
             return valid ? keep(task) : undefined;
         },
@@ -102,7 +100,7 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
 
             const referencesHere = (patch.assignee === undefined || patch.assignee === null || inTenant(state, tenantId, patch.assignee)) && instanceHere(tenantId, patch.candidateId);
 
-            return referencesHere && sound(outcome.task) ? { kind: "updated", from: outcome.from, task: keep(outcome.task) } : { kind: "invalid" };
+            return referencesHere && soundTask(outcome.task) ? { kind: "updated", from: outcome.from, task: keep(outcome.task) } : { kind: "invalid" };
         },
         claimNextTask: async (tenantId, projectId, assignee, now) =>
         {
@@ -127,7 +125,7 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
                 return { kind: "missing" };
             }
 
-            const tidied = tidy(needs);
+            const tidied = tidyNeeds(needs);
 
             if (!needsHere(tenantId, found, tidied))
             {
