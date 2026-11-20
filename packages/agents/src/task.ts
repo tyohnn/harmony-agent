@@ -121,7 +121,7 @@ const leadsParent = (task: Pick<Task, "parentId">, actor: TaskActor, tasks: Read
     return parent !== undefined && isAssignee(parent, actor);
 };
 
-/** 기다리는 일을 정하는 쪽: 부모의 담당자, 뿌리 작업이면 하모니 */
+/** 부모의 담당자 자리(풀기 · 앞선 작업 · 취소 · 다시 열기): 부모의 담당자, 뿌리 작업이면 하모니. 사람은 늘 이 자리다 */
 const decidesFor = (task: Pick<Task, "parentId">, actor: TaskActor, tasks: ReadonlyArray<Task>): boolean =>
     actor.kind === "person" || (task.parentId === undefined ? actor.kind === "harmony" : leadsParent(task, actor, tasks));
 
@@ -293,7 +293,8 @@ const allowed = (task: Task, action: TaskAction, actor: TaskActor, tasks: Readon
             return task.block?.kind === "needs_input" && decidesFor(task, actor, tasks);
         case "cancel":
         case "reopen":
-            return leadsParent(task, actor, tasks);
+            // ⚠ 뿌리 작업은 하모니가 부모의 담당자 자리를 맡는다(사람이 정했다, 2026-11-20)
+            return decidesFor(task, actor, tasks);
     }
 };
 

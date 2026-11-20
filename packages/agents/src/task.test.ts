@@ -223,6 +223,16 @@ describe("끝내기와 다시 열기", () =>
         expect(transition(leaf, { kind: "cancel" }, harmony, { tasks }).kind).toBe("refused");
         expect(transition(task("x", { parentId: "root", depth: 2 }), { kind: "cancel" }, harmony, { tasks })).toEqual({ kind: "ok", patch: { status: "canceled", block: null } });
         expect(refusal(transition(task("x", { parentId: "root", depth: 2 }), { kind: "cancel" }, copy, { tasks }))).toBe("forbidden");
+
+        // ⚠ 뿌리 작업은 부모가 없어 하모니가 부모의 담당자 자리를 맡는다(사람이 정했다, 2026-11-20). 뿌리의 담당자인 다른 에이전트는 다시 열지 못한다
+        const goal = held("goal", design, { status: "failed" });
+        const open = task("open-goal");
+
+        expect(transition(goal, { kind: "reopen" }, harmony, { tasks: [goal] })).toEqual(reopened);
+        expect(transition(goal, { kind: "reopen" }, person, { tasks: [goal] })).toEqual(reopened);
+        expect(refusal(transition(goal, { kind: "reopen" }, design, { tasks: [goal] }))).toBe("forbidden");
+        expect(transition(open, { kind: "cancel" }, harmony, { tasks: [open] })).toEqual({ kind: "ok", patch: { status: "canceled", block: null } });
+        expect(refusal(transition(open, { kind: "cancel" }, copy, { tasks: [open] }))).toBe("forbidden");
     });
 });
 
