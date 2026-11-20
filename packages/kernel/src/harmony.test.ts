@@ -9,7 +9,7 @@ import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Pri
 import { postToChannel } from "./channels";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
-import { ensureHarmonies } from "./default-projects";
+import { ensureHarmonyAndDefaultProjects } from "./default-projects";
 import { harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
@@ -112,7 +112,7 @@ describe("옛 조직의 하모니", () =>
         await env.store.ensureTenant({ id: old, name: "옛 조직" }, NOW.toISOString());
         await env.store.ensureMember(old, { userId: OWNER.userId, role: "owner", name: OWNER.name }, NOW.toISOString());
 
-        await ensureHarmonies(env, NOW);
+        await ensureHarmonyAndDefaultProjects(env, NOW);
 
         const config = kernelFor(old, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
 

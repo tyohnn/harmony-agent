@@ -10,7 +10,7 @@ import { ensureHarmony } from "./harmony";
  * 걷은 「전체」 팀 채널이 하던 일을 맡는다. 규칙은 도메인의 `default-project.ts` 다.
  *
  * ⚠ **조직을 세우거나 조직에 들어온 사람에게 하나 선다.** `foundTenant`(조직 만들기 · 시드)와 `acceptInvitation`(초대 받기)이 이 파일을 지난다.
- *    서버가 뜰 때(`ensureHarmonies`)도 조직의 사람마다 맞춰, 마이그레이션이 채우지 못한 조직(하모니가 없던 조직 · 파일 DB)도 갖게 한다.
+ *    서버가 뜰 때(`ensureHarmonyAndDefaultProjects`)도 조직의 사람마다 맞춰, 마이그레이션이 채우지 못한 조직(하모니가 없던 조직 · 파일 DB)도 갖게 한다.
  * ⚠ 코디네이터는 그 조직의 하모니다. 하모니가 없으면 여기서 고용한다(`ensureHarmony`, 멱등). 다시 불러도 둘째가 서지 않는다(DB 가 지킨다).
  * ⚠ 사람의 턴이 아니라 커널이 세우는 길이라 `openProject`(호출한 사람이 만든 사람이다)를 지나지 않는다.
  */
@@ -62,7 +62,7 @@ export const ensureDefaultProjects = async (config: KernelConfig, now: Date): Pr
  * ⚠ 한 조직에서 실패해도 다음 조직으로 넘어가고 로그만 남긴다. 서버의 기동을 막지 않는다.
  * ⚠ 사람 없이 실행되는 운영의 길이라 시스템(`script`)으로 호출한다.
  */
-export const ensureHarmonies = async (env: KernelEnv, now: Date): Promise<void> =>
+export const ensureHarmonyAndDefaultProjects = async (env: KernelEnv, now: Date): Promise<void> =>
 {
     await eachTenant(env, "script", async (config) =>
     {

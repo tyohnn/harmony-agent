@@ -81,7 +81,7 @@ export type { Actor } from "@os-playground/agents";
 export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
 export { myPermissionRules, revokeMyPermissionRule } from "./my-permission-rules";
-export { ensureDefaultProject, ensureHarmonies } from "./default-projects";
+export { ensureDefaultProject, ensureHarmonyAndDefaultProjects } from "./default-projects";
 export { isManagedDeployment } from "./managed";
 export { channelToggles, setChannelToggle, type ChannelToggles, type ToggleRow } from "./toggles";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";

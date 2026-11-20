@@ -7,7 +7,7 @@
 --    기본 프로젝트인지와 만든 사람도 바꾸지 못하고, 기본이 아닌 프로젝트를 기본으로 바꾸지도 못한다. 기본 프로젝트는 처음부터 기본으로 넣는다.
 -- ⚠ 이미 있는 사람의 기본 프로젝트는 os.fill_default_projects() 가 채운다. 코디네이터는 그 조직의 하모니(운영이 관리하는 에이전트 정의
 --    `metadata."os.managed" = 'harmony'` 를 가리키는 보관하지 않은 고용한 에이전트)라 하모니가 아직 없는 조직은 건너뛴다. 그런 조직은 서버가 뜰 때
---    커널(packages/kernel 의 ensureHarmonies → ensureDefaultProjects)이 하모니를 고용하며 함께 채운다. 다시 호출해도 둘째가 서지 않는다.
+--    커널(packages/kernel 의 ensureHarmonyAndDefaultProjects → ensureDefaultProjects)이 하모니를 고용하며 함께 채운다. 다시 호출해도 둘째가 서지 않는다.
 -- ⚠ 기본 프로젝트는 비공개라 그 사람을 구성원(project_invitee)으로 함께 넣는다. 커널의 openProject 가 연 사람을 초대하는 것과 같다.
 -- ⚠ 이름 「기본 프로젝트」 · 비공개 · 고정은 커널이 세우는 값(packages/agents 의 default-project.ts 의 DEFAULT_PROJECT_NAME)과 짝이다.
 -- ⚠ 팀의 표와 칸(team · team_member · project_team · project.origin_team_id · 템플릿 표)은 이번에 지우지 않는다. 코드가 더 읽고 쓰지 않게 한 뒤

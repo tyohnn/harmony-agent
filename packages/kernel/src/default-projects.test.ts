@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultProjectOf, emptyLedger, memoryStore, type Principal } from "@os-playground/agents";
 
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
-import { ensureHarmonies } from "./default-projects";
+import { ensureHarmonyAndDefaultProjects } from "./default-projects";
 import { harmonyOf } from "./harmony";
 import { acceptInvitation, changeMember, createOrganization, inviteMember } from "./organizations";
 import { listProjects } from "./projects";
@@ -74,8 +74,8 @@ describe("기본 프로젝트", () =>
 
         // ⚠ 기본 프로젝트가 서기 전의 구성원(초대를 지나지 않고 DB 에만 선 사람)
         await env.store.ensureMember(owner.tenantId, { userId: PEER.userId, role: "member", name: PEER.name });
-        await ensureHarmonies(env, LATER);
-        await ensureHarmonies(env, LATER);
+        await ensureHarmonyAndDefaultProjects(env, LATER);
+        await ensureHarmonyAndDefaultProjects(env, LATER);
 
         const projects = await env.store.listProjects(owner.tenantId);
 
