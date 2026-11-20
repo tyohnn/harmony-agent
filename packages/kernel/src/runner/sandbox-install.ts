@@ -12,6 +12,21 @@ import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_DEFAULT_USER, SAN
  */
 export const NPM_REGISTRY = "registry.npmjs.org";
 
+/** 깔 때 여는 Ubuntu 의 패키지 저장소(apt). 브라우저 · 데스크톱이 함께 쓴다 */
+export const UBUNTU_ARCHIVE_HOSTS: ReadonlyArray<string> = ["archive.ubuntu.com", "security.ubuntu.com"];
+
+/**
+ * 이미지의 apt 저장소 목록. 이미지는 `http://` 로 적어 두는데, 호스트 목록의 정책은 평문 http 를 어느 호스트로도 내보내지 않는다(2026-11-19 실물,
+ * 같은 호스트의 https 는 200). 그래서 깔기 전에 https 로 바꾼다. apt 는 서명으로 꾸러미를 확인하므로 https 로 바꿔도 잃는 것이 없다.
+ */
+export const APT_SOURCES = "/etc/apt/sources.list.d/ubuntu.sources";
+
+/** apt 저장소 목록을 https 로 바꾼다(root). 이미 바뀌었으면 그대로다 */
+export const aptOverHttps = async (machine: SandboxMachine): Promise<void> =>
+{
+    await ensured(machine, "sed", ["-i", "-E", "s#http://(archive|security)\\.ubuntu\\.com/#https://\\1.ubuntu.com/#g", APT_SOURCES], { sudo: true });
+};
+
 /** 무엇을 까는 동안만 그 호스트들을 더 연 정책 */
 export const withHosts = (policy: SandboxNetworkPolicy, hosts: ReadonlyArray<string>): SandboxNetworkPolicy =>
     policy === "allow-all" ? policy : { ...policy, allow: [...new Set([...policy.allow, ...hosts])] };

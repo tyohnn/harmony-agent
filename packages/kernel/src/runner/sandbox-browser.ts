@@ -4,7 +4,7 @@ import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
 import { queued } from "./queued";
 import type { BrowserAction, BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
 import { BROWSER_DAEMON_ENV, BROWSER_EXECUTABLE, BROWSER_INSTALL_HOME, openRequest, sandboxName, type SandboxHostOptions } from "./sandbox";
-import { ensureAgent, ensureRunner, frozenWhileWidened, NPM_REGISTRY, withHosts } from "./sandbox-install";
+import { aptOverHttps, ensureAgent, ensureRunner, frozenWhileWidened, NPM_REGISTRY, UBUNTU_ARCHIVE_HOSTS, withHosts } from "./sandbox-install";
 import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, utf8, type SandboxMachine } from "./sandbox-port";
 
 /**
@@ -33,13 +33,9 @@ export const AGENT_BROWSER_VERSION = "0.41.2";
  *    이미지가 Amazon Linux 이던 때는 dnf 의 거울로 `*.amazonaws.com` 을 열었는데, 누구나 버킷을 만들 수 있는 호스트라 Ubuntu 로 옮기며 걷었다(2026-11-19).
  *    실물에서 막히면 `docs/findings.md` 에 적고 고친다.
  */
-export const BROWSER_INSTALL_HOSTS: ReadonlyArray<string> = [NPM_REGISTRY, "storage.googleapis.com", "googlechromelabs.github.io", "edgedl.me.gvt1.com", "archive.ubuntu.com", "security.ubuntu.com"];
+export const BROWSER_INSTALL_HOSTS: ReadonlyArray<string> = [NPM_REGISTRY, "storage.googleapis.com", "googlechromelabs.github.io", "edgedl.me.gvt1.com", ...UBUNTU_ARCHIVE_HOSTS];
 
-/**
- * 이미지의 apt 저장소 목록. 이미지는 `http://` 로 적어 두는데, 호스트 목록의 정책은 평문 http 를 어느 호스트로도 내보내지 않는다(2026-11-19 실물,
- * 같은 호스트의 https 는 200). 그래서 깔기 전에 https 로 바꾼다. apt 는 서명으로 꾸러미를 확인하므로 https 로 바꿔도 잃는 것이 없다.
- */
-export const APT_SOURCES = "/etc/apt/sources.list.d/ubuntu.sources";
+export { APT_SOURCES } from "./sandbox-install";
 
 const NPM_PREFIX = `${SANDBOX_PATHS.browser}/npm`;
 
@@ -143,7 +139,7 @@ const installBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof
     await ensured(machine, "ln", ["-sf", BIN, "/usr/local/bin/agent-browser"], { sudo: true });
     // ⚠ `--with-deps` 는 Chromium 의 시스템 라이브러리를 apt 로 깐다. root 가 아니면 CLI 가 스스로 sudo 를 호출한다(agent-browser 문서).
     //    정책이 평문 http 를 막으므로 저장소 목록을 먼저 https 로 바꾼다(`APT_SOURCES`)
-    await ensured(machine, "sed", ["-i", "-E", "s#http://(archive|security)\\.ubuntu\\.com/#https://\\1.ubuntu.com/#g", APT_SOURCES], { sudo: true });
+    await aptOverHttps(machine);
     await ensured(machine, BIN, ["install", "--with-deps"], { env: installEnv() });
     // 버전이 붙은 Chromium 의 자리를 고정 경로로 잇는다. 데몬은 이 경로로 띄운다
     await ensured(machine, "bash", ["-c", `ln -sfn "$(ls -d ${BROWSER_INSTALL_HOME}/.agent-browser/browsers/chrome-*/chrome | sort -V | tail -1)" ${BROWSER_EXECUTABLE}`], { env: installEnv() });
