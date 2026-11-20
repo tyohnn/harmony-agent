@@ -38,7 +38,7 @@ import { useInstalledApps } from "./useInstalledApps";
 type Loaded =
     | { readonly kind: "loading" }
     | { readonly kind: "failed" }
-    | { readonly kind: "ready"; readonly environment?: EnvironmentRow; readonly secretsEditable: boolean; readonly form: EnvironmentForm };
+    | { readonly kind: "ready"; readonly environment?: EnvironmentRow; readonly form: EnvironmentForm };
 
 export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, onArchived }: {
     readonly open: boolean;
@@ -73,7 +73,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
         {
             const seed = formOf(blankEnvironmentDraft());
 
-            setLoaded({ kind: "ready", secretsEditable: true, form: seed });
+            setLoaded({ kind: "ready", form: seed });
             setForm(seed);
 
             return;
@@ -92,7 +92,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
 
             const seed = formOf(detail.environment);
 
-            setLoaded({ kind: "ready", environment: detail.environment, secretsEditable: detail.secretsEditable, form: seed });
+            setLoaded({ kind: "ready", environment: detail.environment, form: seed });
             setForm(seed);
         });
     }, [open, environmentId]);
@@ -195,7 +195,6 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
                                         metadataIssues={metadataIssues}
                                         apps={apps}
                                         hostingLocked={editing}
-                                        secretsLocked={!loaded.secretsEditable}
                                         onChange={(patch) => setForm({ ...form, ...patch })}
                                     />
                                 </fieldset>

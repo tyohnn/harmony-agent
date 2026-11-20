@@ -19,7 +19,7 @@ import {
 } from "@os-playground/agents";
 
 import { kernelFor, personOf, type KernelConfig, type KernelEnv } from "./config";
-import { defaultEnvironmentOf } from "./environments";
+import { personalDefaultEnvironment } from "./environments";
 import { ensureHarmony } from "./harmony";
 
 /**
@@ -50,7 +50,7 @@ export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Pe
 
     await env.store.ensureTenant(tenant, now.toISOString());
     await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name }, now.toISOString());
-    await defaultEnvironmentOf(config, now);
+    await personalDefaultEnvironment(owner.userId, config, now);
     await ensureHarmony(config, now);
 };
 

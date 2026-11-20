@@ -13,7 +13,7 @@ export type EnvironmentLedger = Pick<
  * 메모리 DB 의 환경과 고용한 에이전트의 컴퓨터(13단계). 고용한 에이전트 · 세션이 환경을 가리키는 규칙(그 테넌트의 보관하지 않은 환경)은 `memory-store.ts` 의 고용 ·
  * 세션 열기와 `memory-deployments.ts` 의 고침이 이 파일의 `usableEnvironment` 로 지킨다.
  *
- * ⚠ 기본 환경은 조직마다 하나다. Postgres 의 부분 유일 색인 `(tenant_id) where is_default` 와 같은 규칙이다.
+ * ⚠ 기본 환경은 (조직, 사람)마다 하나다. Postgres 의 부분 유일 색인 `(tenant_id, created_by) where is_default` 와 같은 규칙이다(2026-11-19).
  * ⚠ 컴퓨터는 고용한 에이전트 번호가 키라 고용한 에이전트마다 한 줄이다. 고용한 에이전트를 삭제하는 연산은 아직 없다.
  */
 const byCreation = (left: Environment, right: Environment): number => left.createdAt.localeCompare(right.createdAt) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
@@ -28,7 +28,7 @@ const recordOf = (tenantId: string, environment: NewEnvironment, isDefault: bool
     hosting: environment.hosting ?? "cloud",
     metadata: structuredClone(environment.metadata ?? {}),
     secrets: secretsView(environment.sealedSecrets),
-    ...(environment.createdBy === undefined ? {} : { createdBy: environment.createdBy }),
+    createdBy: environment.createdBy,
     isDefault,
     createdAt: environment.now,
     updatedAt: environment.now,
@@ -50,7 +50,8 @@ export const usableEnvironment = (state: LedgerState, tenantId: string, id: stri
 
 export const memoryEnvironments = (state: LedgerState, save: () => void): EnvironmentLedger =>
 {
-    const defaultOf = (tenantId: string): Environment | undefined => Object.values(state.environments).find((row) => row.tenantId === tenantId && row.isDefault);
+    const defaultOf = (tenantId: string, createdBy: string): Environment | undefined =>
+        Object.values(state.environments).find((row) => row.tenantId === tenantId && row.createdBy === createdBy && row.isDefault);
 
     /** 봉인한 비밀은 환경의 줄과 따로 둔다. 환경을 읽는 길은 이름만 든 모양(`secretsView`)을 싣는다 */
     const keepSecrets = (id: string, secrets: NewEnvironment["sealedSecrets"]): Environment["secrets"] =>
@@ -80,7 +81,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
         },
         ensureDefaultEnvironment: async (tenantId, environment) =>
         {
-            const found = defaultOf(tenantId);
+            const found = defaultOf(tenantId, environment.createdBy);
 
             if (found !== undefined)
             {
@@ -91,9 +92,9 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
 
             return put(recordOf(tenantId, environment, true));
         },
-        defaultEnvironment: async (tenantId) =>
+        defaultEnvironment: async (tenantId, createdBy) =>
         {
-            const found = defaultOf(tenantId);
+            const found = defaultOf(tenantId, createdBy);
 
             return found === undefined ? undefined : view(found);
         },
@@ -103,7 +104,8 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
 
             return found === undefined ? undefined : view(found);
         },
-        listEnvironments: async (tenantId) => Object.values(state.environments).filter((row) => row.tenantId === tenantId).sort(byCreation).map(view),
+        listEnvironments: async (tenantId, createdBy) =>
+            Object.values(state.environments).filter((row) => row.tenantId === tenantId && row.createdBy === createdBy).sort(byCreation).map(view),
         updateEnvironment: async (tenantId, id, patch, now) =>
         {
             const found = ofTenant(state.environments, tenantId, id);

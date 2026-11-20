@@ -11,7 +11,7 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ 칸은 Managed Agents 의 배포를 따른다(`_lib/deployBody.ts`). 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거라(2026-11-18) 옛 몸의
  *    `schedule` · `hookTarget` 이 있으면 400 이다.
- * ⚠ 환경을 선택하지 않으면 조직의 기본 환경을 가리킨다. 없는 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
+ * ⚠ 환경을 선택하지 않으면 만든 사람의 기본 환경을 가리킨다. 없는 환경과 남의 환경은 404, 보관한 환경은 409 다(Managed Agents 의 보관한 환경과 같다).
  * ⚠ 하모니의 에이전트 정의로는 고용하지 못해 409 다. 하모니는 운영이 조직마다 하나만 세운다(2026-11-19).
  */
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>

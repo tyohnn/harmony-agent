@@ -69,10 +69,11 @@ export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./te
 export { ENVIRONMENT_PRESETS, presetById, presetDraft, type EnvironmentPreset, type PresetId } from "./environment-presets";
 export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, credentialAllowed, decodeEnvironmentDraft, DEFAULT_ENVIRONMENT_NAME, defaultEnvironmentDraft, DESCRIPTION_LIMIT, EnvironmentDraft, environmentIssues, hasPackages, hostAllowed, LimitedNetworking, managedAgentsBody, MEMORY_PER_VCPU_MB, memoryOf, NAME_LIMIT, Networking, PACKAGE_MANAGERS, Packages, UnrestrictedNetworking, VCPU_LIMIT, validHost } from "./environment";
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
+export { carriesEnvironmentSecrets, newDefaultEnvironment, ownsEnvironment, type SecretsTurn } from "./environment-owner";
 export { RepositorySource, repositoryIssues, repositoryLabel, validBranch, validRepositoryName, validRepositoryOwner, type RepositoryIssue, type RepositoryIssueKind } from "./environment-repository";
 export { HOSTINGS, Metadata, METADATA_KEY_LIMIT, METADATA_LIMIT, METADATA_VALUE_LIMIT, metadataEntryIssues } from "./environment-metadata";
 export type { Hosting, MetadataEntryIssue, MetadataIssueKind } from "./environment-metadata";
-export { canEditSecrets, DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsChanged, secretsView } from "./environment-secrets";
+export { DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsView } from "./environment-secrets";
 export type { EnvironmentSecretsView, SecretIssue, SecretIssueKind, StoredEnvironmentSecrets } from "./environment-secrets";
 export { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
 export type { HeaderInjection, SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";
@@ -176,6 +177,7 @@ export { attachConnectorVerdict, canEditAppSkills, LEGACY_SKILL_PLUGIN, legacySk
 export type { AttachVerdict, NewOrgApp, OrgApp, SkillOwner } from "./org-app";
 export { withOrgApps } from "./org-app-legacy";
 export { withoutOrgScoped } from "./person-only-legacy";
+export { withOwnedEnvironments } from "./environment-legacy";
 export type { LegacyCredential, OrgScopedLedger } from "./person-only-legacy";
 export type { LegacyLedger, LegacyOrgSkill } from "./org-app-legacy";
 export {

@@ -80,15 +80,15 @@ const everyoneOf = async (config: KernelConfig): Promise<Team | undefined> => (a
 
 describe("하모니의 고용", () =>
 {
-    it("조직이 처음 서면 하모니가 기본 환경으로 고용된다. 하모니가 없는 조직은 없다", async () =>
+    it("조직이 처음 서면 하모니가 고용된다. 하모니가 없는 조직은 없다. 하모니는 환경을 적지 않아 그 턴의 실행 주체의 기본 환경으로 돈다", async () =>
     {
         const env = fresh();
         const config = await founded(env);
         const harmony = await harmonyOf(config);
-        const environment = await env.store.defaultEnvironment(config.tenantId);
         const agent = harmony === undefined ? undefined : await env.store.getAgent(config.tenantId, harmony.agentId);
 
-        expect(harmony).toMatchObject({ name: "하모니", status: "active", environmentId: environment?.id });
+        expect(harmony).toMatchObject({ name: "하모니", status: "active" });
+        expect(harmony?.environmentId).toBeUndefined();
         expect(agent !== undefined && isHarmony(agent.config)).toBe(true);
     });
 
@@ -195,7 +195,7 @@ describe("조직은 하모니를 고치지 못한다", () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
-        const environment = await config.store.defaultEnvironment(config.tenantId);
+        const environment = config.principal.kind === "person" ? await config.store.defaultEnvironment(config.tenantId, config.principal.userId) : undefined;
 
         expect(await setDeploymentStatus(id, "pause", config, NOW)).toBe("managed");
         expect(await setDeploymentStatus(id, "archive", config, NOW)).toBe("managed");

@@ -15,6 +15,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 
 import { restartComputerAction, setDeploymentEnvironmentAction } from "../../_lib/deploymentActions";
 import { wallTime } from "./labels";
+import { OthersComputer } from "./OthersComputer";
 
 /**
  * 고용한 에이전트 카드의 컴퓨터 줄. 고용한 에이전트가 가리키는 환경(선택기로 바꾸고 「편집」으로 고친다, 2026-11-11), 컴퓨터가 어느 설정으로 언제 떴는지, 그 뒤 환경이 바뀌었으면 옛 설정이라는 알림과
@@ -22,6 +23,8 @@ import { wallTime } from "./labels";
  *
  * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 고용한 에이전트가 다른 환경을 가리키게 되면 떠 있는 컴퓨터는 옛 설정이다. 다시 띄워야 지금 설정이 된다.
  * ⚠ 지금 컴퓨터는 로컬이라 설정을 적어 두기만 하고 지키지 않는다. 그 사실은 환경 양식 맨 위 한 곳에서만 알리고 여기서는 되풀이하지 않는다.
+ * ⚠ 다른 사람의 환경이면(`kind: "others"`, 2026-11-19) 창구가 이름과 옛 설정인지만 주고, 그 줄은 `OthersComputer` 가 그린다.
+ * ⚠ 남의 환경으로 뜬 컴퓨터를 내 환경으로 옮긴 뒤에는 창구가 뜬 설정을 싣지 않아(`computer.spec` 이 없다) 「실행된 설정」 줄을 세우지 않는다.
  */
 const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 떠요."; // ux-writing: 세션은 이 창의 메뉴 이름이다
 
@@ -43,8 +46,29 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
         return <p className="text-[length:var(--ui-text-sm)] text-destructive">컴퓨터를 읽지 못했어요. 다시 열어 주세요.</p>;
     }
 
-    const { environment, computer } = view;
     const stale = view.drift === "changed" || view.drift === "moved";
+
+    const restart = (): void =>
+    {
+        setError(null);
+        startTransition(async () =>
+        {
+            const sent = await restartComputerAction(deployment.id);
+
+            setError(sent.ok ? null : sent.error);
+        });
+    };
+
+    const restartAction = archived
+        ? null
+        : <AlertAction><Button size="sm" variant="outline" disabled={busy} onClick={restart}><RefreshCw data-icon="inline-start" aria-hidden />새 설정으로 재시작</Button></AlertAction>;
+
+    if (view.kind === "others")
+    {
+        return <OthersComputer name={view.environment.name} stale={stale} />;
+    }
+
+    const { environment, computer } = view;
 
     const choose = (environmentId: string): void =>
     {
@@ -66,17 +90,6 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
         });
     };
 
-    const restart = (): void =>
-    {
-        setError(null);
-        startTransition(async () =>
-        {
-            const sent = await restartComputerAction(deployment.id);
-
-            setError(sent.ok ? null : sent.error);
-        });
-    };
-
     return (
         <div role="group" aria-label="컴퓨터" className="flex flex-col gap-2 rounded-md bg-muted/40 p-3 text-[length:var(--ui-text-sm)]">
             <div className="flex flex-wrap items-center gap-2">
@@ -92,9 +105,13 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
                             <span className="text-muted-foreground">컴퓨터 · </span>
                             {computer.status === "running" ? "실행 중" : "멈춤"} · {wallTime(computer.bootedAt)}에 띄운 설정
                         </p>
-                        <p aria-label="실행된 설정" className="text-muted-foreground">
-                            {networkLabel(computer.spec.config)} · 패키지 {packagesLabel(computer.spec.config.packages)} · {computerLabel(computer.spec.computer)}
-                        </p>
+                        {computer.spec === undefined
+                            ? null
+                            : (
+                                <p aria-label="실행된 설정" className="text-muted-foreground">
+                                    {networkLabel(computer.spec.config)} · 패키지 {packagesLabel(computer.spec.config.packages)} · {computerLabel(computer.spec.computer)}
+                                </p>
+                            )}
                     </>
                 )}
             {stale
@@ -106,9 +123,7 @@ export function DeploymentComputer({ deployment, view, environments, onChange }:
                                 ? `이 컴퓨터는 ${view.bootedFrom ?? "이전 환경"}의 설정으로 떠 있어요.`
                                 : `이 컴퓨터는 바뀌기 전 설정으로 떠 있어요. 바뀐 곳: ${partsLabel(view.changed)}.`}
                         </AlertDescription>
-                        {archived
-                            ? null
-                            : <AlertAction><Button size="sm" variant="outline" disabled={busy} onClick={restart}><RefreshCw data-icon="inline-start" aria-hidden />새 설정으로 재시작</Button></AlertAction>}
+                        {restartAction}
                     </Alert>
                 )
                 : null}

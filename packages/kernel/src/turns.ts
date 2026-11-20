@@ -44,7 +44,7 @@ import { seedForSession } from "./repository-seed";
  *    모델 입력 앞에 붙인다. 사람의 메시지(`user.said`)는 그대로라 재생도 같은 말로 차례를 맞춘다.
  * ⚠ **고용한 에이전트가 연 세션의 실물 턴에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 고용한 에이전트 없이 연 세션에는 붙이지 않는다.
  *    재생 턴은 도구를 실행하지 않고, 재생에서도 실행되는 시스템 도구(`replays`, 받은편지함 보고)만 녹화의 입력으로 처리기를 다시 호출한다.
- * ⚠ **세션은 그 세션이 실행된 환경을 적는다**(`environments.ts`). 고용한 에이전트가 연 세션은 그 고용한 에이전트의 환경을, 고용한 에이전트 없는 세션은 조직의 기본 환경을 적고,
+ * ⚠ **세션은 그 세션이 실행된 환경을 적는다**(`environments.ts`). 고용한 에이전트가 연 세션은 그 고용한 에이전트의 환경을, 고용한 에이전트 없는 세션은 실행 주체의 기본 환경을 적고,
  *    고용한 에이전트가 연 세션은 그 고용한 에이전트의 컴퓨터를 먼저 세운다(`computers.ts`).
  * ⚠ **채널 스레드의 세션이면 턴마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 턴은 채널(목적 포함) · 메모리 · 스레드의 지금까지,
  *    다음 턴은 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 턴의 모델 입력 맨 앞에 붙인다.
@@ -305,7 +305,7 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const seat = await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config);
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(스케줄러 · 웹훅 · 앱 이벤트 · 채널 세션)과 고용한 에이전트의 실행(「지금 실행」)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, ...(environmentId === undefined ? {} : { environmentId }), ...opened });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
