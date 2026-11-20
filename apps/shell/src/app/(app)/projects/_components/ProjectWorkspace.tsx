@@ -111,7 +111,7 @@ function Intro({ feed }: { readonly feed: ChannelFeed })
             <p className="text-muted-foreground">
                 {feed.coordinator === undefined
                     ? "이 프로젝트에는 코디네이터가 없어요."
-                    : `${feed.coordinator.name}에게 일을 맡기면 팀원에게 나눠 세션을 열어요. 팀원의 세션은 오른쪽 「세션」 탭에 서요.`}
+                    : `${feed.coordinator.name}에게 일을 맡기면 프로젝트의 에이전트에게 나눠 세션을 열어요. 그 세션은 오른쪽 「세션」 탭에 서요.`}
             </p>
         </section>
     );
