@@ -219,4 +219,6 @@ export {
     TaskStatus,
     transition,
 } from "./task";
+export { sound as soundTask } from "./store-tasks";
+export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
 export type { ApplyOutcome, CreateRefusal, CreateVerdict, NeedsRefusal, Readiness, TaskAction, TaskActor, TaskPatch, TaskScene, TransitionRefusal, TransitionVerdict } from "./task";
