@@ -31,7 +31,7 @@ export const SANDBOX_PATHS = {
     sample: `${SANDBOX_ROOT}/.sample`,
     /** 브라우저(13b): agent-browser 의 설치와 보기 목록. 기본 사용자의 것이다 */
     browser: `${SANDBOX_ROOT}/.browser`,
-    /** 데스크톱(2026-11-19)을 깐 표지. 기본 사용자의 것이다 */
+    /** 데스크톱(2026-11-20)을 깐 표지. 기본 사용자의 것이다 */
     desktop: `${SANDBOX_ROOT}/.desktop`,
     /** 브라우저(13b)의 프로필. 데몬이 에이전트 사용자로 실행되어 그 사용자의 자리에 둔다 */
     browserProfile: `${SANDBOX_ROOT}/seat/.browser-profile`,

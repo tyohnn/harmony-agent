@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
 import { sandboxHost, sandboxName } from "./sandbox";
-import { AGENT_DESKTOP_VERSION, DESKTOP_ENV, DESKTOP_INSTALL_HOSTS } from "./sandbox-desktop";
+import { AGENT_DESKTOP_VERSION, DESKTOP_ENV, DESKTOP_GUIDE, DESKTOP_INSTALL_HOSTS } from "./sandbox-desktop";
 import { INSTALL_LOCK } from "./sandbox-install";
 import { SANDBOX_AGENT, SANDBOX_PATHS } from "./sandbox-port";
 import { sandboxBrowserHost } from "./sandbox-browser";
 
 /**
- * 자리의 데스크톱(2026-11-19). 모든 자리의 샌드박스에 가상 화면 · 창 관리자 · 접근성 버스와 agent-desktop 을 깔고, 에이전트가 Bash 로 부른다.
+ * 자리의 데스크톱(2026-11-20). 모든 자리의 샌드박스에 가상 화면 · 창 관리자 · 접근성 버스와 agent-desktop 을 깔고, 에이전트가 Bash 로 부른다.
  * 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 잰다. 진짜로 실행된 것은 `docs/findings.md` 「자리의 데스크톱」에 있다.
  */
 const seat = { key: "d1/project:p1", computer: { vcpus: 2, networking: { type: "limited" as const, allowed_hosts: ["docs.example.com"] } } };
@@ -17,6 +17,16 @@ const openTurn = async (fake: ReturnType<typeof fakeSandboxes>): Promise<void> =
 {
     sandboxHost(optionsWith(fake)).open(seat, {}).send({ type: "start", spec: spec() });
     await settle();
+};
+
+/** 실행기에 보낸 첫 말(`start`)의 덧붙일 시스템 프롬프트 */
+const startPrompt = (fake: ReturnType<typeof fakeSandboxes>): string =>
+{
+    const line = fake.spawned[0]?.input[0] ?? "";
+    const parsed: unknown = line === "" ? undefined : JSON.parse(line);
+
+    return typeof parsed === "object" && parsed !== null && "spec" in parsed && typeof parsed.spec === "object" && parsed.spec !== null
+        && "appendSystemPrompt" in parsed.spec && typeof parsed.spec.appendSystemPrompt === "string" ? parsed.spec.appendSystemPrompt : "";
 };
 
 const installs = (fake: ReturnType<typeof fakeSandboxes>) => fake.runs.filter((run) => run.cmd === "apt-get" && run.args[0] === "install" && run.args.includes("xvfb"));
@@ -95,13 +105,14 @@ describe("자리의 데스크톱", () =>
         expect(script).toContain("|| { setsid nohup openbox >/dev/null 2>&1 & }");
     });
 
-    it("실행기의 환경에 화면 번호와 D-Bus 주소를 실어, 에이전트의 셸이 따로 설정하지 않고 agent-desktop 을 부른다", async () =>
+    it("데스크톱이 뜬 턴은 실행기의 환경에 화면 번호와 D-Bus 주소를, 시스템 프롬프트의 맨 뒤에 데스크톱의 안내를 싣는다", async () =>
     {
         const fake = fakeSandboxes();
 
         await openTurn(fake);
 
         expect(fake.spawned[0]?.env).toMatchObject(DESKTOP_ENV);
+        expect(startPrompt(fake).endsWith(DESKTOP_GUIDE)).toBe(true);
         expect(DESKTOP_ENV.DBUS_SESSION_BUS_ADDRESS.startsWith(`unix:path=${SANDBOX_PATHS.home}/`)).toBe(true);
     });
 
@@ -125,7 +136,7 @@ describe("자리의 데스크톱", () =>
         expect(browser).toBeGreaterThan(takenAgain);
     });
 
-    it("데스크톱을 깔지 못해도 턴은 실행되고, 그 이유는 서버 기록에만 남는다", async () =>
+    it("데스크톱을 깔지 못해도 턴은 실행되고, 그 턴에는 데스크톱의 환경과 안내를 싣지 않으며, 그 이유는 서버 기록에만 남는다 — 없는 도구를 부르지 않게", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -135,5 +146,19 @@ describe("자리의 데스크톱", () =>
         expect(fake.spawned).toHaveLength(1);
         expect(fake.disks.get(sandboxName("os-test", seat.key))?.get(`${SANDBOX_PATHS.desktop}/version`)).toBeUndefined();
         expect(fake.runs.some((run) => run.user === SANDBOX_AGENT.name && run.args.join(" ").includes("Xvfb"))).toBe(false);
+        expect(fake.spawned[0]?.env).not.toHaveProperty("DISPLAY");
+        expect(startPrompt(fake)).not.toContain(DESKTOP_GUIDE);
+    });
+
+    it("깔았어도 띄우지 못한 턴에는 데스크톱의 환경과 안내를 싣지 않고 턴은 실행된다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        fake.answer = (cmd, args) => (cmd === "bash" && args.join(" ").includes("Xvfb") ? { exitCode: 1, stderr: "Xvfb: 화면을 열지 못함" } : undefined);
+        await openTurn(fake);
+
+        expect(fake.spawned).toHaveLength(1);
+        expect(fake.spawned[0]?.env).not.toHaveProperty("DBUS_SESSION_BUS_ADDRESS");
+        expect(startPrompt(fake)).not.toContain(DESKTOP_GUIDE);
     });
 });

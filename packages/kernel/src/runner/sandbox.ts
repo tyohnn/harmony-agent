@@ -4,7 +4,7 @@ import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPo
 
 import { GATE_PORT, STREAM_PORT } from "./browser-gate";
 import { ensureAgent, ensureRunner, ensureWork, frozenWhileWidened } from "./sandbox-install";
-import { DESKTOP_ENV, ensureDesktop, startDesktop } from "./sandbox-desktop";
+import { DESKTOP_ENV, ensureDesktop, startDesktop, withDesktop } from "./sandbox-desktop";
 import { ensurePlugins } from "./sandbox-plugins";
 import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest, type SandboxProcess } from "./sandbox-port";
 import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
@@ -81,8 +81,6 @@ export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): R
         LANG: "C.UTF-8",
         // ⚠ 에이전트의 agent-browser 가 사람이 보는 것과 같은 데몬 · 프로필을 쓰게 한다(13b). 데몬이 처음 뜰 때 읽으므로 실행기의 환경에 둔다
         ...BROWSER_DAEMON_ENV,
-        // 에이전트의 agent-desktop 이 자리의 화면과 접근성 버스에 붙는다(2026-11-19)
-        ...DESKTOP_ENV,
     });
 
 /** 명세의 서버 경로를 샌드박스 디스크의 자리로 바꾼다. 플러그인은 올린 자리(`plugins`: 서버 경로 → 샌드박스 경로)로, 올리지 못한 것은 뺀다 */
@@ -120,7 +118,6 @@ export const openRequest = (name: string, seat: RunnerSeat): SandboxOpenRequest 
  */
 export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
     isolatesSeats: true,
-    desktop: true,
     open: (seat: RunnerSeat, env): RunnerLink =>
     {
         const queue = messageQueue<FromRunner>();
@@ -184,13 +181,13 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             await ensureAgent(machine);
 
             const installing = frozenWhileWidened(machine);
-            let desktop = false;
+            let installed = false;
 
             try
             {
                 await ensureRunner(installing.machine, options.bundle(), policy);
                 // ⚠ 데스크톱도 같은 설치의 잠금 안에서 깐다. 깔지 못해도 던지지 않아 턴은 실행된다
-                desktop = await ensureDesktop(installing.machine, policy);
+                installed = await ensureDesktop(installing.machine, policy);
             }
             finally
             {
@@ -199,16 +196,13 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
                 await installing.thaw();
             }
 
-            if (desktop)
-            {
-                await startDesktop(machine).catch((error: unknown) =>
-                    console.error(`[kernel] 자리의 데스크톱을 띄우지 못했어요(${name}): ${error instanceof Error ? error.message : String(error)}`));
-            }
+            // ⚠ 데스크톱이 뜬 턴에만 그 환경과 안내를 싣는다. 깔거나 띄우지 못한 턴에 안내하면 모델이 없는 도구를 호출한다(2026-11-20)
+            const desktop = installed && await startDesktop(machine);
 
             await ensureWork(machine, seat.seed ?? (async () => ({ files: options.sample(), message: SAMPLE_MESSAGE })));
 
             const plugins = await ensurePlugins(machine, spec);
-            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, sandboxEnv(env)), user: SANDBOX_AGENT.name });
+            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, { ...sandboxEnv(env), ...(desktop ? DESKTOP_ENV : {}) }), user: SANDBOX_AGENT.name });
 
             void (async () =>
             {
@@ -237,7 +231,9 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
                 }
             })();
 
-            await started.write(encodeLine({ type: "start", spec: sandboxSpec(spec, plugins) }));
+            const placed = sandboxSpec(spec, plugins);
+
+            await started.write(encodeLine({ type: "start", spec: desktop ? withDesktop(placed) : placed }));
 
             return started;
         };

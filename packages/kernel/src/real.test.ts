@@ -4,7 +4,7 @@ import { HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 
 import { TASK_TOOLS } from "./builtin-tools";
 import { appendedPrompt, modelText, skillOptions, toolOptions } from "./real";
-import { BROWSER_GUIDE, DESKTOP_GUIDE } from "./runner/host";
+import { BROWSER_GUIDE } from "./runner/host";
 import { OBSERVED, REPLACING } from "./runner/execute";
 
 describe("듣는 훅", () =>
@@ -90,15 +90,8 @@ describe("덧붙일 시스템 프롬프트", () =>
 {
     it("브라우저의 안내는 브라우저가 있는 어댑터의 턴에만 붙고, 정의 · 드라이브의 안내 뒤에 선다", () =>
     {
-        expect(appendedPrompt("정의의 말", "드라이브 안내", false)).toBe("정의의 말\n\n드라이브 안내");
-        expect(appendedPrompt("정의의 말", undefined, true)).toBe(`정의의 말\n\n${BROWSER_GUIDE}`);
-        expect(appendedPrompt(undefined, undefined, false)).toBe("");
-    });
-
-    it("데스크톱의 안내는 데스크톱이 있는 어댑터의 턴에만 브라우저의 안내 뒤에 붙는다 — 없는 도구를 부르지 않게", () =>
-    {
-        expect(appendedPrompt("정의의 말", undefined, true, true)).toBe(`정의의 말\n\n${BROWSER_GUIDE}\n\n${DESKTOP_GUIDE}`);
-        expect(appendedPrompt(undefined, undefined, false, true)).toBe(DESKTOP_GUIDE);
-        expect(appendedPrompt(undefined, undefined, true, false)).toBe(BROWSER_GUIDE);
+        expect(appendedPrompt({ definition: "정의의 말", drive: "드라이브 안내", browser: false })).toBe("정의의 말\n\n드라이브 안내");
+        expect(appendedPrompt({ definition: "정의의 말", browser: true })).toBe(`정의의 말\n\n${BROWSER_GUIDE}`);
+        expect(appendedPrompt({ browser: false })).toBe("");
     });
 });

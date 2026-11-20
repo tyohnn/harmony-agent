@@ -35,8 +35,6 @@ export const AGENT_BROWSER_VERSION = "0.41.2";
  */
 export const BROWSER_INSTALL_HOSTS: ReadonlyArray<string> = [NPM_REGISTRY, "storage.googleapis.com", "googlechromelabs.github.io", "edgedl.me.gvt1.com", ...UBUNTU_ARCHIVE_HOSTS];
 
-export { APT_SOURCES } from "./sandbox-install";
-
 const NPM_PREFIX = `${SANDBOX_PATHS.browser}/npm`;
 
 const BIN = `${NPM_PREFIX}/bin/agent-browser`;
